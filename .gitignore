@@ -31,3 +31,8 @@
 **/mcp.json
 **/*credentials*
 **/*.pem
+
+# Generated local files inside otherwise tracked source/tool directories.
+**/__pycache__/
+**/*.py[cod]
+**/*.log

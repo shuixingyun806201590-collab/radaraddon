@@ -155,7 +155,7 @@ stub('com.yourname.radaraddon.munition.runtime.net.MunitionBatchPacket', '''publ
  java.util.List<MunitionSnapshot> snapshots,java.util.List<MunitionRemoval> removed){}
 ''')
 stub('com.yourname.radaraddon.munition.runtime.MunitionRecord', '''public class MunitionRecord {
- public java.util.UUID id; public long generation; public int kind; public boolean virtual;
+ public java.util.UUID id; public long generation; public int kind; public boolean virtual,pendingImpact,waitingTerrain; public int enginePhase; public double fuelMassKg;
  public net.minecraft.world.entity.Entity representation; public MunitionRecord state=this;
  public MunitionDefinition definition; public net.minecraft.nbt.CompoundTag profileSeed;
  public com.yourname.radaraddon.flight.FlightCommand command=new com.yourname.radaraddon.flight.FlightCommand();
@@ -251,6 +251,22 @@ public class FxHarness {
   check(mc.level.smoke==4096,"actual rocket callsite respects true 134 tick smoke lifetime");
   check(MissileSmokeBudget.reservedAlive()==mc.level.smoke,"budget has no premature smoke expiry");
   for(Entity e:salvo)check(e.physicsWrites==0,"visual does not call legacy propulsion");
+  mc.level=new ClientLevel();MunitionDisplay.clear();MissileSmokeBudget.clear();
+  UUID cold=UUID.randomUUID();
+  accept(new MunitionSnapshot(cold,1,1,-1,true,4,120,6,40,0,0,0,0,0,1,List.of(),false),1);tick(0);
+  check(mc.level.flame==0 && mc.level.smoke==0,"unignited/coasting rocket emits no engine FX");
+  accept(new MunitionSnapshot(cold,1,1,-1,true,4,120,6,40,0,0,0,0,0,1,List.of(),true),2);tick(1);
+  check(mc.level.flame==1,"ignition snapshot starts rocket FX");
+  accept(new MunitionSnapshot(cold,1,1,-1,true,4,120,6,40,0,0,0,0,0,1,List.of(),false),3);tick(2);
+  check(mc.level.flame==1,"burnout snapshot stops rocket FX");
+  UUID module=UUID.randomUUID();
+  accept(new MunitionSnapshot(module,1,5,-1,true,4,120,6,40,0,0,0,0,0,1,List.of(0,1,4),true),4);tick(3);
+  var mp=(com.yourname.radaraddon.ordnance.OrdinanceMissileEntity)proxy(module);
+  check(mp.engineLit() && Arrays.equals(mp.layout(),new byte[]{0,1,4}),"virtual module receives layout and engine phase");
+  check(com.yourname.radaraddon.ordnance.OrdinanceTrail.calls==1,"module FX dispatched from shared logical tick");
+  byte[] layoutRef=mp.layout();tick(4);check(mp.layout()==layoutRef,"unchanged layout is not reinstalled");
+  accept(new MunitionSnapshot(module,2,5,-1,true,4,120,6,40,0,0,0,0,0,1,List.of(0,1,4),false),5);tick(5);
+  check(!mp.engineLit() && com.yourname.radaraddon.ordnance.OrdinanceTrail.calls==2,"module cutoff stops FX across representation generation");
   System.out.println("PASS "+checks+" client FX assertions (API doubles, not game integration)");
  }
 }

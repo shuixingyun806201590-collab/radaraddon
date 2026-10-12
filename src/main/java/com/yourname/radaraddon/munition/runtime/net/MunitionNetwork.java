@@ -20,7 +20,7 @@ import java.util.*;
 /** Independent versioned channel: never consumes an ID in the legacy main channel. */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID)
 public final class MunitionNetwork {
-    // Layout bytes for modular missiles require the same build on both ends.
+    // Layout bytes and authoritative motor state require the same build on both ends.
     private static final String VERSION = "6";
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(RadarAddonMod.MOD_ID, "munition"), () -> VERSION, VERSION::equals, VERSION::equals);

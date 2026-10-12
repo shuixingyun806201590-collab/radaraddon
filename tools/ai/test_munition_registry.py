@@ -100,6 +100,13 @@ public class RegistryChecks {
   FriendlyByteBuf wire=new FriendlyByteBuf();MunitionBatchPacket.encode(packet(he),wire);
   var back=MunitionBatchPacket.decode(new FriendlyByteBuf(wire.bytes()));
   check(back.snapshots().get(0).layout().equals(List.of(0,1,3)),"layout bytes survive the munition channel");
+  check(!back.snapshots().get(0).powered(),"cold engine survives wire roundtrip");
+  var coldState=new com.yourname.radaraddon.flight.MunitionState();coldState.copyFrom(he.state);
+  he.state.enginePhase=com.yourname.radaraddon.flight.MunitionState.ENGINE_BOOST;he.state.fuelMassKg=1;he.command.throttle=1;
+  FriendlyByteBuf burning=new FriendlyByteBuf();MunitionBatchPacket.encode(packet(he),burning);
+  check(MunitionBatchPacket.decode(new FriendlyByteBuf(burning.bytes())).snapshots().get(0).powered(),"burning engine survives wire roundtrip");
+  he.waitingTerrain=true;check(!MunitionSnapshot.of(he).powered(),"terrain wait suppresses engine FX");he.waitingTerrain=false;
+  he.pendingImpact=true;check(!MunitionSnapshot.of(he).powered(),"pending impact suppresses engine FX");he.pendingImpact=false;he.state.copyFrom(coldState);
   MunitionRecord reloaded=MunitionCodec.load(MunitionCodec.save(he));
   check(reloaded!=null&&reloaded.profileSeed.getByteArray("ord_layout")[1]==1,"saved profile seed keeps the tank segment");
   rejects(()->{FriendlyByteBuf bare=new FriendlyByteBuf();MunitionBatchPacket.encode(packet(new MunitionRecord(UUID.randomUUID(),5,new CompoundTag())),bare);},"kind 5 without a layout is not sent");

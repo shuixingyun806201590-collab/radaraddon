@@ -4,6 +4,7 @@
 新重要修复按 [模板](../docs/ai/templates/lesson.md) 写入 `lessons/`，本页只加一行关键词+结论+链接。重复问题更新原条目。
 
 ## 高频定位
+- `虚拟IR丢跟踪 模块点火延迟 无尾烟 反复装配 powered` → [实体早退适配审查](lessons/munition-adapter-audit.md)；首批代码修复/替身已验，实机专项待验。
 - `失锁旧方向 哑弹继续飞 动态配置 穿透重复 船几何` → [寻的与接触事件](lessons/munition-guidance-contact.md)；核心替身已验，实机待验。
 - `滑翔定速 舵角存档 预测过期 未知高度 封存测试` → [控制与预测边界](lessons/munition-control-prediction.md)；G2核心/替身已验，滑翔弹实机未验。
 - `逻辑弹 重复UUID 存档复活 代次 实体切换 区块就绪 弹轴` → [逻辑弹药边界](lessons/munition-runtime.md)；2026-10-12源码/替身回归，游戏待验。
