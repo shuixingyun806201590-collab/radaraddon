@@ -1,0 +1,153 @@
+package com.yourname.radaraddon.deadlystrike;
+
+import com.yourname.radaraddon.LaserPodRackScan;
+import com.yourname.radaraddon.block.entity.AIMissileBlockEntity;
+import com.yourname.radaraddon.block.entity.BvrAirBrainBlockEntity;
+import com.yourname.radaraddon.block.entity.FighterAirBrainBlockEntity;
+import com.yourname.radaraddon.bread.cannon.ContraptionRackAccess;
+import com.yourname.radaraddon.ordnance.OrdinanceCoreBlockEntity;
+import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import com.yourname.radaraddon.world.ExistingBlockEntities;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.phys.AABB;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * 只扫已有 BE / 已组装挂架，不 getBlockEntity。
+ */
+public final class DsLoadoutScan {
+
+	private static final int MAX_SLOTS = 48;
+	private static final int TTL = 80;
+	private static final ConcurrentHashMap<Long, DsLoadout> CACHE = new ConcurrentHashMap<>();
+
+	private DsLoadoutScan() {
+	}
+
+	public static DsLoadout of(ServerLevel level, long shipId) {
+		if (level == null || shipId <= 0L) {
+			return DsLoadout.empty(shipId, 0L);
+		}
+		long now = level.getGameTime();
+		DsLoadout hit = CACHE.get(shipId);
+		if (hit != null && now - hit.scannedAt < TTL) {
+			return hit;
+		}
+		DsLoadout fresh = scan(level, shipId, now);
+		CACHE.put(shipId, fresh);
+		if (CACHE.size() > 256) {
+			CACHE.entrySet().removeIf(e -> now - e.getValue().scannedAt > TTL * 4L);
+		}
+		return fresh;
+	}
+
+	public static void invalidate(long shipId) {
+		if (shipId > 0L) {
+			CACHE.remove(shipId);
+		}
+	}
+
+	private static DsLoadout scan(ServerLevel level, long shipId, long now) {
+		Object ship = VS2ReflectionHelper.getLoadedShipById(level, shipId);
+		if (ship == null) {
+			ship = VS2ReflectionHelper.getShipById(level, shipId);
+		}
+		if (ship == null) {
+			return DsLoadout.empty(shipId, now);
+		}
+		List<DsWeaponSlot> slots = new ArrayList<>();
+		Set<Long> seen = new HashSet<>();
+		boolean[] air = {false};
+		AABB yard = VS2ReflectionHelper.getShipyardAABB(ship);
+		if (yard != null) {
+			ServerLevel yardLevel = VS2ReflectionHelper.resolveShipyardLevel(ship, level);
+			if (yardLevel == null) {
+				yardLevel = level;
+			}
+			ExistingBlockEntities.forEachBox(yardLevel,
+					(int) Math.floor(yard.minX), (int) Math.floor(yard.minY), (int) Math.floor(yard.minZ),
+					(int) Math.ceil(yard.maxX), (int) Math.ceil(yard.maxY), (int) Math.ceil(yard.maxZ),
+					be -> absorbBe(be, slots, seen, air));
+		}
+		AABB worldBox = VS2ReflectionHelper.getShipAABB(ship);
+		if (worldBox != null && slots.size() < MAX_SLOTS) {
+			List<LaserPodRackScan.Slot> extra = new ArrayList<>();
+			ContraptionRackAccess.collect(level, worldBox, shipId, true, extra);
+			for (LaserPodRackScan.Slot slot : extra) {
+				absorbSlot(slot, slots, seen);
+			}
+		}
+		return new DsLoadout(shipId, now, air[0], slots);
+	}
+
+	private static void absorbBe(BlockEntity be, List<DsWeaponSlot> slots, Set<Long> seen, boolean[] air) {
+		if (be == null) {
+			return;
+		}
+		if (be instanceof FighterAirBrainBlockEntity || be instanceof BvrAirBrainBlockEntity) {
+			air[0] = true;
+			return;
+		}
+		String cn = be.getClass().getName();
+		if (cn.contains(".ai_air.") || cn.contains(".experimental_ai.AiAir")) {
+			air[0] = true;
+			return;
+		}
+		if (be instanceof AIMissileBlockEntity) {
+			return;
+		}
+		if (slots.size() >= MAX_SLOTS) {
+			return;
+		}
+		BlockPos pos = be.getBlockPos();
+		if (!seen.add(pos.asLong())) {
+			return;
+		}
+		if (be instanceof OrdinanceCoreBlockEntity) {
+			slots.add(new DsWeaponSlot(DsWeaponChannel.ORDINANCE, pos, 35, true));
+			return;
+		}
+		LaserPodRackScan.Slot slot = LaserPodRackScan.classify(be.getBlockState(), pos, be);
+		if (slot == null || !slot.loaded()) {
+			seen.remove(pos.asLong());
+			return;
+		}
+		int kind = slot.kind();
+		if (kind == 34) {
+			seen.remove(pos.asLong());
+			return;
+		}
+		if (kind == 35) {
+			slots.add(new DsWeaponSlot(DsWeaponChannel.ORDINANCE, pos, 35, true));
+			return;
+		}
+		slots.add(new DsWeaponSlot(DsWeaponChannel.RACK, pos, kind, true));
+	}
+
+	private static void absorbSlot(LaserPodRackScan.Slot slot, List<DsWeaponSlot> slots, Set<Long> seen) {
+		if (slot == null || !slot.loaded() || slots.size() >= MAX_SLOTS) {
+			return;
+		}
+		BlockPos pos = slot.pos();
+		if (pos == null || !seen.add(pos.asLong())) {
+			return;
+		}
+		int kind = slot.kind();
+		if (kind == 34) {
+			seen.remove(pos.asLong());
+			return;
+		}
+		if (kind == 35) {
+			slots.add(new DsWeaponSlot(DsWeaponChannel.ORDINANCE, pos, 35, true));
+			return;
+		}
+		slots.add(new DsWeaponSlot(DsWeaponChannel.RACK, pos, kind, true));
+	}
+}

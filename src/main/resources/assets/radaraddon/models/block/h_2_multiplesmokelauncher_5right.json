@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/h2duo_zhong_pao_she_yan_wu_dan_5lu_se_you_",
+  "textures": {
+    "all": "radaraddon:block/duo_zhong_pao_she_yan_wu_dan_lu_se_fu_he_",
+    "particle": "radaraddon:block/duo_zhong_pao_she_yan_wu_dan_lu_se_fu_he_",
+    "0": "radaraddon:block/duo_zhong_pao_she_yan_wu_dan_lu_se_fu_he_"
+  },
+  "render_type": "solid"
+}

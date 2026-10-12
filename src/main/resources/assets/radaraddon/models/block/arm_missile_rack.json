@@ -1,0 +1,10 @@
+{
+  "parent": "radaraddon:custom/arm_missile_rack",
+  "textures": {
+    "all": "radaraddon:block/arm_missile_rack",
+    "particle": "radaraddon:block/arm_missile_rack",
+    "0": "radaraddon:block/arm_missile_rack",
+    "2": "radaraddon:block/arm_missile_rack"
+  },
+  "render_type": "solid"
+}

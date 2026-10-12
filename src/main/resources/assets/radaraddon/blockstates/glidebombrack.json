@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/glidebombrack"
+    },
+    "facing=east": {
+      "model": "radaraddon:block/glidebombrack",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/glidebombrack",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/glidebombrack",
+      "y": 270
+    }
+  }
+}

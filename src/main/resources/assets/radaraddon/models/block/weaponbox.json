@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/wu_qi_xiang_",
+  "textures": {
+    "all": "radaraddon:block/wu_qi_xiang_",
+    "particle": "radaraddon:block/wu_qi_xiang_",
+    "0": "radaraddon:block/wu_qi_xiang_"
+  },
+  "render_type": "solid"
+}

@@ -1,0 +1,33 @@
+# This workspace also holds caches, dependency jars, decompiles, logs and backups.
+# Those stay on disk. The repository tracks the mod that builds from src/.
+
+/*
+!/.gitignore
+!/README.md
+!/AGENTS.md
+!/AGENTS_DEADLY_STRIKE.md
+!/AGENTS_DEV_ENV.md
+!/AGENTS_HANDOFF.md
+!/GROK.md
+!/build.gradle
+!/settings.gradle
+!/gradle.properties
+!/gradlew
+!/gradlew.bat
+!/src/
+!/docs/
+!/gradle/
+!/tools/
+!/工作经验/
+!/.cursor/
+
+/tools/*
+!/tools/ai/
+
+/.cursor/*
+!/.cursor/rules/
+
+**/.env
+**/mcp.json
+**/*credentials*
+**/*.pem

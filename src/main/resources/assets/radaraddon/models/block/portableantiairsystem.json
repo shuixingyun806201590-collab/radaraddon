@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/bian_xi_fang_kong_xi_tong_",
+  "textures": {
+    "all": "radaraddon:block/bian_xi_fang_kong_xi_tong_",
+    "particle": "radaraddon:block/bian_xi_fang_kong_xi_tong_",
+    "0": "radaraddon:block/bian_xi_fang_kong_xi_tong_"
+  },
+  "render_type": "solid"
+}

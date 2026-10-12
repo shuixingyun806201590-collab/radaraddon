@@ -1,0 +1,7 @@
+{
+  "parent": "radaraddon:custom/yuan_cheng_lei_da_kong_zhi_qi_",
+  "textures": {
+    "2": "radaraddon:block/yuan_cheng_lei_da_kong_zhi_qi_5",
+    "particle": "radaraddon:item/yuan_cheng_lei_da_kong_zhi_qi_5"
+  }
+}

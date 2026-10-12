@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "facing=north,animation=0": { "model": "radaraddon:block/large_heli_rotor_3_blade" },
+    "facing=east,animation=0": { "model": "radaraddon:block/large_heli_rotor_3_blade", "y": 90 },
+    "facing=south,animation=0": { "model": "radaraddon:block/large_heli_rotor_3_blade", "y": 180 },
+    "facing=west,animation=0": { "model": "radaraddon:block/large_heli_rotor_3_blade", "y": 270 },
+    "facing=north,animation=1": { "model": "radaraddon:block/large_heli_rotor_3_blade" },
+    "facing=east,animation=1": { "model": "radaraddon:block/large_heli_rotor_3_blade", "y": 90 },
+    "facing=south,animation=1": { "model": "radaraddon:block/large_heli_rotor_3_blade", "y": 180 },
+    "facing=west,animation=1": { "model": "radaraddon:block/large_heli_rotor_3_blade", "y": 270 },
+    "facing=north,animation=2": { "model": "radaraddon:block/large_heli_rotor_3_blade" },
+    "facing=east,animation=2": { "model": "radaraddon:block/large_heli_rotor_3_blade", "y": 90 },
+    "facing=south,animation=2": { "model": "radaraddon:block/large_heli_rotor_3_blade", "y": 180 },
+    "facing=west,animation=2": { "model": "radaraddon:block/large_heli_rotor_3_blade", "y": 270 }
+  }
+}

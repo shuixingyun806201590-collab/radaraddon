@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/l4che_deng_you_sha_se_",
+  "textures": {
+    "all": "radaraddon:block/che_deng_you_offsha_se_",
+    "particle": "radaraddon:block/che_deng_you_offsha_se_",
+    "0": "radaraddon:block/che_deng_you_offsha_se_"
+  },
+  "render_type": "solid"
+}

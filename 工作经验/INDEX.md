@@ -1,0 +1,29 @@
+# 修复经验索引
+
+先按症状/类名搜索本页，再读命中条目；不默认读取全部经验。历史记录不等于当前已修或根因已证实。
+新重要修复按 [模板](../docs/ai/templates/lesson.md) 写入 `lessons/`，本页只加一行关键词+结论+链接。重复问题更新原条目。
+
+## 高频定位
+- `失锁旧方向 哑弹继续飞 动态配置 穿透重复 船几何` → [寻的与接触事件](lessons/munition-guidance-contact.md)；核心替身已验，实机待验。
+- `滑翔定速 舵角存档 预测过期 未知高度 封存测试` → [控制与预测边界](lessons/munition-control-prediction.md)；G2核心/替身已验，滑翔弹实机未验。
+- `逻辑弹 重复UUID 存档复活 代次 实体切换 区块就绪 弹轴` → [逻辑弹药边界](lessons/munition-runtime.md)；2026-10-12源码/替身回归，游戏待验。
+- `远距停飞 近似1835 等待1937 前探票 船坞缺块` → [远距续飞与租约](lessons/munition-farflight.md)；2026-10-12源码/替身回归，实机待验。
+- `虚拟弹无特效 烟预算超限 高度任务代次 ID冲突` → [特效与高度任务](lessons/munition-fx-height.md)；2026-10-12源码/替身回归，游戏待验。
+- `CNF NoClassDefFoundError ClassNotFoundException FakeLevel getBlockEntity Already building Tesselator` → [运行边界](lessons/runtime-boundaries.md)；历史防护约定，当前类加载根因仍需逐案核对。
+- `CBC TAOV 炮弹消失 鱼雷 船坞 pin discard` → [飞行弹坐标](lessons/projectile-shipyard.md)；历史回滚结论。
+- `GPS 火控只剩地图 scissor depth GUI` → [界面状态泄漏](lessons/gui-state.md)；历史修复经验。
+- `所有船消失 industry dropShips claim 维度` → [跨维度删船](lessons/ship-dimension.md)；历史高影响事故。
+- `VarInt too big 锁定掉线 256 registerMessage 协议` → [网络容量](lessons/network-capacity.md)；2026-10-12 静态核对。
+- `log刷屏 VMod Copycats 蓝图预览 AssertionError` → 当前待修记录在 [项目待验任务](../docs/ai/tasks/2026-10-12-stability-followup.md)，尚不写成已验证修复经验。
+
+## 旧笔记（按章节选读，环境/流程信息可能过期）
+- [世界tick与飞行弹](世界tick与飞行弹.md)：剖面区别、注油机、武器日志。
+- [机载FCR-世界图-性能与GUI](机载FCR-世界图-性能与GUI.md)：雷达 tick、GUI、工业维。
+- [远火箭弹道与激光制导](远火箭弹道与激光制导.md)：高抛、出膛速度、激光/IFF、体素命中。
+- [远距加固会话](远距加固会话.md)：类加载、扫描、坐标、历史事故。
+- 旧交接完整备份：`docs/ai/archive/2026-10-12-workflow/AGENTS_HANDOFF.md`，只按符号搜索；部署/协作规则以根入口为准。
+
+## 维护
+- 未验证假设留任务卡；保留反例、失败尝试与版本范围，不把“编译通过”写成“运行已修”。
+- 仅普适且重要的约束进入 AGENTS，其余留这里；单条目标 ≤3 KiB，索引 ≤6 KiB。
+- 归档不删除证据；每条能回答“下次怎样少走弯路、怎样确认没有复发”。

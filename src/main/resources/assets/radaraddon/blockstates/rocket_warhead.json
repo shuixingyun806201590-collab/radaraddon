@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "facing=north": { "model": "radaraddon:block/rocket_warhead" },
+    "facing=east": { "model": "radaraddon:block/rocket_warhead", "y": 90 },
+    "facing=south": { "model": "radaraddon:block/rocket_warhead", "y": 180 },
+    "facing=west": { "model": "radaraddon:block/rocket_warhead", "y": 270 },
+    "facing=up": { "model": "radaraddon:block/rocket_warhead", "x": -90 },
+    "facing=down": { "model": "radaraddon:block/rocket_warhead", "x": 90 }
+  }
+}

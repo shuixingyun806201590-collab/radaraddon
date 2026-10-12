@@ -1,0 +1,6 @@
+{
+  "parent": "item/generated",
+  "textures": {
+    "layer0": "radaraddon:item/fei_xing_yuan_tou_kui_wu_pin_"
+  }
+}

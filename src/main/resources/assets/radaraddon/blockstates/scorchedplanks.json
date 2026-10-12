@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=x": {
+      "model": "radaraddon:block/scorchedplanks",
+      "x": 90,
+      "y": 90
+    },
+    "axis=y": {
+      "model": "radaraddon:block/scorchedplanks"
+    },
+    "axis=z": {
+      "model": "radaraddon:block/scorchedplanks",
+      "x": 90
+    }
+  }
+}

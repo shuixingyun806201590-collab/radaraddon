@@ -1,0 +1,243 @@
+package com.yourname.radaraddon.client.display;
+
+import com.mojang.blaze3d.platform.NativeImage;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+
+/**
+ * 像素画布。颜色按 Mojang NativeImage 约定：setPixelRGBA(ABGR 打包，低字节为 R)。
+ */
+public final class PixelCanvas implements AutoCloseable {
+
+    public final int size;
+    private final NativeImage image;
+    private final DynamicTexture texture;
+    private boolean dirty;
+
+    public PixelCanvas(int size) {
+        this.size = size;
+        this.image = new NativeImage(NativeImage.Format.RGBA, size, size, false);
+        this.texture = new DynamicTexture(image);
+        // 亮青绿底，方便确认贴图是否上传成功
+        clear(0xFF083828);
+        upload();
+    }
+
+    public DynamicTexture texture() {
+        return texture;
+    }
+
+    public void clear(int argb) {
+        int px = pack(argb);
+        for (int y = 0; y < size; y++) {
+            for (int x = 0; x < size; x++) {
+                image.setPixelRGBA(x, y, px);
+            }
+        }
+        dirty = true;
+    }
+
+    public void fill(int x0, int y0, int x1, int y1, int argb) {
+        int px = pack(argb);
+        int xa = Math.max(0, Math.min(x0, x1));
+        int xb = Math.min(size, Math.max(x0, x1));
+        int ya = Math.max(0, Math.min(y0, y1));
+        int yb = Math.min(size, Math.max(y0, y1));
+        for (int y = ya; y < yb; y++) {
+            for (int x = xa; x < xb; x++) {
+                image.setPixelRGBA(x, y, px);
+            }
+        }
+        dirty = true;
+    }
+
+    public void set(int x, int y, int argb) {
+        if ((x | y) < 0 || x >= size || y >= size) return;
+        image.setPixelRGBA(x, y, pack(argb));
+        dirty = true;
+    }
+
+    /** Alpha 混合（src ARGB over dst）。用于扫描余晖 / 光晕。 */
+    public void blend(int x, int y, int argb) {
+        if ((x | y) < 0 || x >= size || y >= size) return;
+        int sa = (argb >>> 24) & 0xFF;
+        if (sa <= 0) return;
+        if (sa >= 255) {
+            image.setPixelRGBA(x, y, pack(argb));
+            dirty = true;
+            return;
+        }
+        int dst = image.getPixelRGBA(x, y); // ABGR
+        int da = (dst >>> 24) & 0xFF;
+        int db = (dst >>> 16) & 0xFF;
+        int dg = (dst >>> 8) & 0xFF;
+        int dr = dst & 0xFF;
+        int sr = (argb >>> 16) & 0xFF;
+        int sg = (argb >>> 8) & 0xFF;
+        int sb = argb & 0xFF;
+        int inv = 255 - sa;
+        int or = (sr * sa + dr * inv) / 255;
+        int og = (sg * sa + dg * inv) / 255;
+        int ob = (sb * sa + db * inv) / 255;
+        int oa = Math.min(255, sa + (da * inv) / 255);
+        image.setPixelRGBA(x, y, (oa << 24) | (ob << 16) | (og << 8) | or);
+        dirty = true;
+    }
+
+    public void blendLine(int x0, int y0, int x1, int y1, int argb) {
+        int dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0);
+        int sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+        int err = dx - dy;
+        int x = x0, y = y0;
+        while (true) {
+            blend(x, y, argb);
+            if (x == x1 && y == y1) break;
+            int e2 = 2 * err;
+            if (e2 > -dy) { err -= dy; x += sx; }
+            if (e2 < dx) { err += dx; y += sy; }
+        }
+    }
+
+    public void softDisk(int cx, int cy, int r, int argb) {
+        if (r <= 0) return;
+        int rr = r * r;
+        int sa = (argb >>> 24) & 0xFF;
+        int rgb = argb & 0x00FFFFFF;
+        int y0 = Math.max(0, cy - r);
+        int y1 = Math.min(size - 1, cy + r);
+        for (int y = y0; y <= y1; y++) {
+            int dy = y - cy;
+            int half = (int) Math.sqrt(rr - dy * dy);
+            int xa = Math.max(0, cx - half);
+            int xb = Math.min(size - 1, cx + half);
+            for (int x = xa; x <= xb; x++) {
+                int d2 = (x - cx) * (x - cx) + dy * dy;
+                float t = 1f - (float) d2 / (float) rr;
+                int a = Math.max(1, (int) (sa * t * t));
+                blend(x, y, (a << 24) | rgb);
+            }
+        }
+    }
+
+    public void hLine(int x0, int x1, int y, int argb) {
+        if (y < 0 || y >= size) return;
+        int a = Math.max(0, Math.min(x0, x1));
+        int b = Math.min(size - 1, Math.max(x0, x1));
+        int px = pack(argb);
+        for (int x = a; x <= b; x++) image.setPixelRGBA(x, y, px);
+        dirty = true;
+    }
+
+    public void vLine(int x, int y0, int y1, int argb) {
+        if (x < 0 || x >= size) return;
+        int a = Math.max(0, Math.min(y0, y1));
+        int b = Math.min(size - 1, Math.max(y0, y1));
+        int px = pack(argb);
+        for (int y = a; y <= b; y++) image.setPixelRGBA(x, y, px);
+        dirty = true;
+    }
+
+    public void line(int x0, int y0, int x1, int y1, int argb) {
+        int dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0);
+        int sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+        int err = dx - dy;
+        int x = x0, y = y0;
+        int px = pack(argb);
+        while (true) {
+            if ((x | y) >= 0 && x < size && y < size) {
+                image.setPixelRGBA(x, y, px);
+            }
+            if (x == x1 && y == y1) break;
+            int e2 = 2 * err;
+            if (e2 > -dy) { err -= dy; x += sx; }
+            if (e2 < dx) { err += dx; y += sy; }
+        }
+        dirty = true;
+    }
+
+    public void circle(int cx, int cy, int r, int argb) {
+        if (r <= 0) return;
+        int step = Math.max(2, 360 / Math.max(32, r));
+        int px = pack(argb);
+        for (int i = 0; i < 360; i += step) {
+            double rad = Math.toRadians(i);
+            int x = cx + (int) Math.round(r * Math.cos(rad));
+            int y = cy + (int) Math.round(r * Math.sin(rad));
+            if ((x | y) >= 0 && x < size && y < size) image.setPixelRGBA(x, y, px);
+        }
+        dirty = true;
+    }
+
+    public void filledCircle(int cx, int cy, int r, int argb) {
+        if (r <= 0) return;
+        int rr = r * r;
+        int px = pack(argb);
+        int y0 = Math.max(0, cy - r);
+        int y1 = Math.min(size - 1, cy + r);
+        for (int y = y0; y <= y1; y++) {
+            int dy = y - cy;
+            int half = (int) Math.sqrt(rr - dy * dy);
+            int xa = Math.max(0, cx - half);
+            int xb = Math.min(size - 1, cx + half);
+            for (int x = xa; x <= xb; x++) {
+                image.setPixelRGBA(x, y, px);
+            }
+        }
+        dirty = true;
+    }
+
+    /** Copy another canvas into this one at (dstX, dstY). Clips to bounds. */
+    public void blitFrom(PixelCanvas src, int dstX, int dstY) {
+        if (src == null) return;
+        int w = src.size;
+        int h = src.size;
+        for (int y = 0; y < h; y++) {
+            int dy = dstY + y;
+            if (dy < 0 || dy >= size) continue;
+            for (int x = 0; x < w; x++) {
+                int dx = dstX + x;
+                if (dx < 0 || dx >= size) continue;
+                image.setPixelRGBA(dx, dy, src.image.getPixelRGBA(x, y));
+            }
+        }
+        dirty = true;
+    }
+
+    /** 最近邻缩放绘制到目标矩形（用于窗口内嵌 PPI）。 */
+    public void blitScaled(PixelCanvas src, int dstX, int dstY, int dstW, int dstH) {
+        if (src == null || dstW <= 0 || dstH <= 0) return;
+        int sw = src.size;
+        int sh = src.size;
+        for (int y = 0; y < dstH; y++) {
+            int dy = dstY + y;
+            if (dy < 0 || dy >= size) continue;
+            int sy = y * sh / dstH;
+            for (int x = 0; x < dstW; x++) {
+                int dx = dstX + x;
+                if (dx < 0 || dx >= size) continue;
+                int sx = x * sw / dstW;
+                image.setPixelRGBA(dx, dy, src.image.getPixelRGBA(sx, sy));
+            }
+        }
+        dirty = true;
+    }
+
+    public void upload() {
+        if (!dirty) return;
+        com.yourname.radaraddon.client.ShaderPipelineCompat.aroundTextureUpload(texture::upload);
+        dirty = false;
+    }
+
+    @Override
+    public void close() {
+        texture.close();
+    }
+
+    /** ARGB → NativeImage.setPixelRGBA 所需的 ABGR 整型（低字节 R） */
+    private static int pack(int argb) {
+        int a = (argb >>> 24) & 0xFF;
+        int r = (argb >>> 16) & 0xFF;
+        int g = (argb >>> 8) & 0xFF;
+        int b = argb & 0xFF;
+        return (a << 24) | (b << 16) | (g << 8) | r;
+    }
+}

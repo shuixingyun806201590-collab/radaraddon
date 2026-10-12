@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/kong_dui_di_dao_dan_er_xing_gua_jia_",
+  "textures": {
+    "all": "radaraddon:block/kong_dui_di_dao_dan_er_xing_gua_jia_",
+    "particle": "radaraddon:block/kong_dui_di_dao_dan_er_xing_gua_jia_",
+    "2": "radaraddon:block/kong_dui_di_dao_dan_er_xing_gua_jia_"
+  },
+  "render_type": "solid"
+}

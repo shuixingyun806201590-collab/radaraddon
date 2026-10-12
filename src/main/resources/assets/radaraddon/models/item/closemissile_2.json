@@ -1,0 +1,7 @@
+{
+  "parent": "radaraddon:custom/jin_ju_chi_ge_dou_dao_dan_er_xing_",
+  "textures": {
+    "1": "radaraddon:block/jin_ju_chi_ge_dou_dao_dan_er_xing_",
+    "particle": "radaraddon:item/jin_ju_chi_ge_dou_dao_dan_er_xing_"
+  }
+}

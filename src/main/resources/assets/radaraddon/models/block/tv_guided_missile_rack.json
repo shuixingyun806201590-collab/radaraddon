@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/tv_guided_missile_rack",
+  "textures": {
+    "all": "radaraddon:block/tv_guided_missile_rack",
+    "particle": "radaraddon:block/tv_guided_missile_rack",
+    "2": "radaraddon:block/tv_guided_missile_rack"
+  },
+  "render_type": "solid"
+}

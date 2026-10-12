@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/ordinancecore",
+  "textures": {
+    "all": "radaraddon:block/solidsteel",
+    "particle": "radaraddon:block/solidsteel",
+    "2": "radaraddon:block/ordinancecore"
+  },
+  "render_type": "cutout"
+}

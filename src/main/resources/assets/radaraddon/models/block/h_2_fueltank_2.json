@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/you_xiang_2ge_ban_ge_gao_",
+  "textures": {
+    "all": "radaraddon:block/you_xiang_",
+    "particle": "radaraddon:block/you_xiang_",
+    "0": "radaraddon:block/you_xiang_"
+  },
+  "render_type": "solid"
+}

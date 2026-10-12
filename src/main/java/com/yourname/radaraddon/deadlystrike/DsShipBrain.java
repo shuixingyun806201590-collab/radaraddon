@@ -1,0 +1,105 @@
+package com.yourname.radaraddon.deadlystrike;
+
+import com.yourname.radaraddon.ai.AiMissileTargeting;
+import com.yourname.radaraddon.ai.BvrAirGhost;
+import com.yourname.radaraddon.munitions.AiCombatMass;
+import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import com.yourname.radaraddon.vs2.VsShipCache;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * TAOV AI 船，或挂了策略/程序的玩家船：用真武备交战。
+ */
+public final class DsShipBrain {
+
+	private DsShipBrain() {
+	}
+
+	public static void tickLevel(ServerLevel level) {
+		if (level == null || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
+			return;
+		}
+		long time = level.getGameTime();
+		if (time % 10L != 0L) {
+			return;
+		}
+		int n = 0;
+		for (VsShipCache.CachedShip ship : VsShipCache.all(level)) {
+			if (ship == null || ship.id() <= 0L) {
+				continue;
+			}
+			boolean ai = AiCombatMass.isTaovAi(ship.id());
+			boolean custom = DsPolicyStore.hasOverride(ship.id());
+			if (!ai && !custom) {
+				continue;
+			}
+			if (n++ >= 32) {
+				break;
+			}
+			tickShip(level, ship);
+		}
+	}
+
+	private static void tickShip(ServerLevel level, VsShipCache.CachedShip ship) {
+		long id = ship.id();
+		DsLoadout load = DsLoadoutScan.of(level, id);
+		if (load.hasAirBrain || BvrAirGhost.isPiloted(id)) {
+			return;
+		}
+		if (DsMissileShipAirframe.around(level, ship)) {
+			return;
+		}
+		if (load.slots.isEmpty()) {
+			return;
+		}
+		DsEngagePolicy policy = DsPolicyStore.policy(id);
+		if (DsFireGate.cooling(level, id, policy)) {
+			return;
+		}
+		Vec3 origin = ship.pos();
+		BlockPos hint = load.slots.get(0).pos;
+		long suggested = AiMissileTargeting.pickBvrShip(level, hint, id, policy.minRange, policy.maxRange);
+		DsWorldView view = new DsWorldView(id, origin, suggested, load.rackCount(), load.ordinanceCount(), policy,
+				true, false, 0.0, 0.0, 0.0, false, 1, Double.NaN, Double.NaN, Double.NaN, 400.0, 0.0,
+				level.getGameTime());
+		DsIntent intent = DsPolicyStore.program(id).tick(view);
+		if (intent == null || intent.kind == null || intent.kind.skipShipFire()) {
+			return;
+		}
+		long target = intent.targetShipId != 0L ? intent.targetShipId : suggested;
+		if (target == 0L) {
+			return;
+		}
+		if (!AiMissileTargeting.stillLegalBvr(level, hint, id, target, policy.minRange, policy.maxRange)) {
+			return;
+		}
+		if (policy.noseOn && !DsFireGate.noseOn(level, id, target)) {
+			return;
+		}
+		if (!DsFireGate.lockHeld(level, id, target, policy)) {
+			return;
+		}
+		int budget = Math.max(1, policy.salvo);
+		int fired = 0;
+		boolean airThreat = intent.kind == DsIntentKind.DEFEND;
+		for (DsWeaponSlot slot : load.slots) {
+			if (fired >= budget) {
+				break;
+			}
+			if (!policy.allows(slot)) {
+				continue;
+			}
+			if (airThreat && !slot.airToAir() && !slot.samLike() && slot.channel != DsWeaponChannel.ORDINANCE) {
+				continue;
+			}
+			if (DsFireGate.fireSlot(level, slot, target, policy, airThreat)) {
+				fired++;
+			}
+		}
+		if (fired > 0) {
+			DsFireGate.markFired(level, id, policy);
+		}
+	}
+}

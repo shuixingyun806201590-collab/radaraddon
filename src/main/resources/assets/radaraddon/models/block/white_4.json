@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/bai_se_4",
+  "textures": {
+    "all": "radaraddon:block/bai_se_4",
+    "particle": "radaraddon:block/bai_se_4",
+    "0": "radaraddon:block/bai_se_4"
+  },
+  "render_type": "cutout_mipped"
+}

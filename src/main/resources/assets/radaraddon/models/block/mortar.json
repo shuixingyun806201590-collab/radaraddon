@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/po_ji_pao_",
+  "textures": {
+    "all": "radaraddon:block/po_ji_pao_",
+    "particle": "radaraddon:block/po_ji_pao_",
+    "0": "radaraddon:block/po_ji_pao_"
+  },
+  "render_type": "solid"
+}

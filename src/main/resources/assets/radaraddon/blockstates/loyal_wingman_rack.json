@@ -1,0 +1,12 @@
+{
+  "multipart": [
+    { "when": { "facing": "north" }, "apply": { "model": "radaraddon:block/loyal_wingman_rack", "x": 180, "y": 270 } },
+    { "when": { "facing": "north" }, "apply": { "model": "radaraddon:block/loyal_wingman_rack_cap", "x": 180, "y": 270 } },
+    { "when": { "facing": "east" }, "apply": { "model": "radaraddon:block/loyal_wingman_rack", "x": 180 } },
+    { "when": { "facing": "east" }, "apply": { "model": "radaraddon:block/loyal_wingman_rack_cap", "x": 180 } },
+    { "when": { "facing": "south" }, "apply": { "model": "radaraddon:block/loyal_wingman_rack", "x": 180, "y": 90 } },
+    { "when": { "facing": "south" }, "apply": { "model": "radaraddon:block/loyal_wingman_rack_cap", "x": 180, "y": 90 } },
+    { "when": { "facing": "west" }, "apply": { "model": "radaraddon:block/loyal_wingman_rack", "x": 180, "y": 180 } },
+    { "when": { "facing": "west" }, "apply": { "model": "radaraddon:block/loyal_wingman_rack_cap", "x": 180, "y": 180 } }
+  ]
+}

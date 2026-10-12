@@ -1,0 +1,7 @@
+{
+  "parent": "radaraddon:custom/zhong_xing_ji_pao_wu_qi_zhan_pao_guan_",
+  "textures": {
+    "particle": "radaraddon:block/zhong_xing_ji_pao_wu_qi_zhan_pao_guan_",
+    "0": "radaraddon:block/zhong_xing_ji_pao_wu_qi_zhan_pao_guan_"
+  }
+}

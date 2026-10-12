@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/xin_pao_jing_",
+  "textures": {
+    "all": "radaraddon:block/xin_pao_jing_",
+    "particle": "radaraddon:block/xin_pao_jing_",
+    "2": "radaraddon:block/xin_pao_jing_"
+  },
+  "render_type": "solid"
+}

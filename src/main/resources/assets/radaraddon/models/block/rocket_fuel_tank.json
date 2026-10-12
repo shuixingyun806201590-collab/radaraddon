@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "radaraddon:block/rocket_fuel_tank"
+  }
+}

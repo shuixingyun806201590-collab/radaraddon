@@ -1,0 +1,996 @@
+{
+  "missile_launch": {
+    "sounds": [
+      "radaraddon:missile_launch"
+    ],
+    "subtitle": "subtitles.radaraddon.missile_launch"
+  },
+  "missile_explode": {
+    "sounds": [
+      "radaraddon:missile_explode"
+    ],
+    "subtitle": "subtitles.radaraddon.missile_explode"
+  },
+  "shell_explode": {
+    "sounds": [
+      "radaraddon:shell_explode"
+    ],
+    "subtitle": "subtitles.radaraddon.shell_explode"
+  },
+  "cannon_fire": {
+    "sounds": [
+      {
+        "type": "event",
+        "name": "createbigcannons:fire_big_cannon",
+        "volume": 1.0
+      },
+      "radaraddon:cannon_fire"
+    ],
+    "subtitle": "subtitles.radaraddon.cannon_fire"
+  },
+  "naval_cannon_fire": {
+    "sounds": [
+      {
+        "name": "radaraddon:naval_cannon_fire",
+        "volume": 12.0,
+        "stream": false,
+        "attenuation_distance": 800
+      }
+    ],
+    "subtitle": "subtitles.radaraddon.naval_cannon_fire"
+  },
+  "naval_cannon_fire_far": {
+    "sounds": [
+      {
+        "name": "radaraddon:naval_cannon_fire",
+        "volume": 14.0,
+        "stream": false,
+        "attenuation_distance": 2000
+      }
+    ],
+    "subtitle": "subtitles.radaraddon.naval_cannon_fire_far"
+  },
+  "auto_cannon_fire": {
+    "sounds": [
+      {
+        "type": "event",
+        "name": "createbigcannons:fire_autocannon",
+        "volume": 1.0
+      },
+      "radaraddon:auto_cannon_fire"
+    ],
+    "subtitle": "subtitles.radaraddon.auto_cannon_fire"
+  },
+  "emp_pulse": {
+    "sounds": [
+      "radaraddon:emp_pulse"
+    ],
+    "subtitle": "subtitles.radaraddon.emp_pulse"
+  },
+  "engine_start": {
+    "sounds": [
+      "radaraddon:engine_start"
+    ],
+    "subtitle": "subtitles.radaraddon.engine_start"
+  },
+  "engine_loop": {
+    "sounds": [
+      "radaraddon:engine_loop"
+    ],
+    "subtitle": "subtitles.radaraddon.engine_loop"
+  },
+  "sonar_ping": {
+    "sounds": [
+      {
+        "name": "radaraddon:sonar_ping",
+        "stream": true,
+        "volume": 0.85
+      }
+    ],
+    "subtitle": "subtitles.radaraddon.sonar_ping"
+  },
+  "rwr_warn": {
+    "sounds": [
+      {
+        "name": "radaraddon:rwr_warn",
+        "stream": false,
+        "volume": 1.0
+      }
+    ],
+    "subtitle": "subtitles.radaraddon.rwr_warn"
+  },
+  "rwr_lock": {
+    "sounds": [
+      {
+        "name": "radaraddon:rwr_lock",
+        "stream": false,
+        "volume": 0.95
+      }
+    ],
+    "subtitle": "subtitles.radaraddon.rwr_lock"
+  },
+  "rwr_search": {
+    "sounds": [
+      {
+        "name": "radaraddon:rwr_search",
+        "stream": false,
+        "volume": 0.7
+      }
+    ],
+    "subtitle": "subtitles.radaraddon.rwr_search"
+  },
+  "periscope_enter": {
+    "sounds": [
+      {
+        "type": "event",
+        "name": "minecraft:block.iron_trapdoor.close",
+        "volume": 0.7
+      }
+    ],
+    "subtitle": "subtitles.radaraddon.periscope_enter"
+  },
+  "periscope_exit": {
+    "sounds": [
+      {
+        "type": "event",
+        "name": "minecraft:block.iron_trapdoor.open",
+        "volume": 0.7
+      }
+    ],
+    "subtitle": "subtitles.radaraddon.periscope_exit"
+  },
+  "periscope_mast": {
+    "sounds": [
+      {
+        "type": "event",
+        "name": "minecraft:block.piston.extend",
+        "volume": 0.35
+      }
+    ],
+    "subtitle": "subtitles.radaraddon.periscope_mast"
+  },
+  "periscope_zoom": {
+    "sounds": [
+      {
+        "type": "event",
+        "name": "minecraft:ui.button.click",
+        "volume": 0.5
+      }
+    ],
+    "subtitle": "subtitles.radaraddon.periscope_zoom"
+  },
+  "periscope_water": {
+    "sounds": [
+      {
+        "type": "event",
+        "name": "minecraft:ambient.underwater.enter",
+        "volume": 0.6
+      }
+    ],
+    "subtitle": "subtitles.radaraddon.periscope_water"
+  },
+  "periscope_mark": {
+    "sounds": [
+      {
+        "type": "event",
+        "name": "minecraft:entity.experience_orb.pickup",
+        "volume": 0.8
+      }
+    ],
+    "subtitle": "subtitles.radaraddon.periscope_mark"
+  },
+  "periscope_limit": {
+    "sounds": [
+      {
+        "type": "event",
+        "name": "minecraft:block.note_block.hat",
+        "volume": 0.55,
+        "pitch": 1.4
+      }
+    ],
+    "subtitle": "subtitles.radaraddon.periscope_limit"
+  },
+  "radio_key": {
+    "sounds": [
+      {
+        "type": "event",
+        "name": "minecraft:block.note_block.hat",
+        "volume": 0.35,
+        "pitch": 1.6
+      }
+    ],
+    "subtitle": "subtitles.radaraddon.radio_key"
+  },
+  "radio_tx": {
+    "sounds": [
+      {
+        "type": "event",
+        "name": "minecraft:block.note_block.bit",
+        "volume": 0.7,
+        "pitch": 0.7
+      }
+    ],
+    "subtitle": "subtitles.radaraddon.radio_tx"
+  },
+  "radio_rx": {
+    "sounds": [
+      {
+        "type": "event",
+        "name": "minecraft:block.note_block.pling",
+        "volume": 0.55,
+        "pitch": 1.2
+      }
+    ],
+    "subtitle": "subtitles.radaraddon.radio_rx"
+  },
+  "radio_tune": {
+    "sounds": [
+      {
+        "type": "event",
+        "name": "minecraft:ui.button.click",
+        "volume": 0.5
+      }
+    ],
+    "subtitle": "subtitles.radaraddon.radio_tune"
+  },
+  "radio_ptt_on": {
+    "sounds": [
+      {
+        "name": "radaraddon:radio_ptt_on",
+        "volume": 0.95
+      }
+    ],
+    "subtitle": "subtitles.radaraddon.radio_ptt_on"
+  },
+  "radio_ptt_off": {
+    "sounds": [
+      {
+        "name": "radaraddon:radio_ptt_off",
+        "volume": 0.9
+      }
+    ],
+    "subtitle": "subtitles.radaraddon.radio_ptt_off"
+  },
+  "helirotor": {
+    "sounds": [
+      {
+        "name": "radaraddon:helirotor",
+        "stream": false,
+        "attenuation_distance": 56
+      }
+    ],
+    "subtitle": "subtitles.radaraddon.helirotor"
+  },
+  "helinear": {
+    "sounds": [
+      {
+        "name": "radaraddon:helinear",
+        "stream": false,
+        "attenuation_distance": 40
+      }
+    ],
+    "subtitle": "subtitles.radaraddon.helirotor"
+  },
+  "helifar": {
+    "sounds": [
+      {
+        "name": "radaraddon:helifar",
+        "stream": false,
+        "attenuation_distance": 96
+      }
+    ],
+    "subtitle": "subtitles.radaraddon.helirotor"
+  },
+  "antimangrenadelaunher": {
+    "sounds": [
+      {
+        "name": "radaraddon:2yue_22ri_",
+        "stream": false
+      }
+    ]
+  },
+  "medical_kits": {
+    "sounds": [
+      {
+        "name": "radaraddon:ni_de_yi_xiang_lai_liao_",
+        "stream": false
+      }
+    ]
+  },
+  "medical_pack": {
+    "sounds": [
+      {
+        "name": "radaraddon:2yue_22ri_1",
+        "stream": false
+      }
+    ]
+  },
+  "aps_fire": {
+    "sounds": [
+      {
+        "name": "radaraddon:apsfa_she_",
+        "stream": false
+      }
+    ]
+  },
+  "aps_on": {
+    "sounds": [
+      {
+        "name": "radaraddon:apsqi_dong_",
+        "stream": false
+      }
+    ]
+  },
+  "aps_off": {
+    "sounds": [
+      {
+        "name": "radaraddon:apsguan_bi_",
+        "stream": false
+      }
+    ]
+  },
+  "laserpressingsystem_on": {
+    "sounds": [
+      {
+        "name": "radaraddon:ji_guang_ya_zhi_xi_tong_qi_dong_",
+        "stream": false
+      }
+    ]
+  },
+  "smokelauncher": {
+    "sounds": [
+      {
+        "name": "radaraddon:pao_she_yan_wu_dan_fa_she_",
+        "stream": false
+      }
+    ]
+  },
+  "smokeexplode": {
+    "sounds": [
+      {
+        "name": "radaraddon:yan_wu_dan_bao_zha_",
+        "stream": false
+      }
+    ]
+  },
+  "rocket_launcher": {
+    "sounds": [
+      {
+        "name": "radaraddon:huo_jian_chao_fa_she_",
+        "stream": false
+      }
+    ]
+  },
+  "countermeasure_launcher": {
+    "subtitle": "subtitles.countermeasure_launcher",
+    "sounds": [
+      {
+        "name": "radaraddon:re_you_dan_fa_she_",
+        "stream": false
+      }
+    ]
+  },
+  "missile_launcher": {
+    "sounds": [
+      {
+        "name": "radaraddon:dao_dan_fa_she_qi_fa_she_",
+        "stream": false
+      }
+    ]
+  },
+  "missilelaunch": {
+    "sounds": [
+      {
+        "name": "radaraddon:chui_zhi_fa_she_qi_fa_she_",
+        "stream": false
+      }
+    ]
+  },
+  "mortar_launch": {
+    "sounds": [
+      {
+        "name": "radaraddon:po_ji_pao_fa_she_",
+        "stream": false
+      }
+    ]
+  },
+  "bomb_explode_3": {
+    "sounds": [
+      {
+        "name": "radaraddon:xin_zha_dan_bao_zha_2",
+        "stream": false
+      }
+    ]
+  },
+  "far_rockets_launch": {
+    "sounds": [
+      {
+        "name": "radaraddon:huo_jian_pao_fa_she_",
+        "stream": false
+      }
+    ]
+  },
+  "explode_far_sound": {
+    "sounds": [
+      {
+        "name": "radaraddon:yuan_chu_bao_zha_",
+        "stream": false
+      }
+    ]
+  },
+  "new_rocket_explode": {
+    "sounds": [
+      {
+        "name": "radaraddon:xin_huo_jian_dan_bao_zha_",
+        "stream": false
+      }
+    ]
+  },
+  "new_little_bomb_explode": {
+    "sounds": [
+      {
+        "name": "radaraddon:xin_xiao_zha_dan_bao_zha_",
+        "stream": false
+      }
+    ]
+  },
+  "explode_far_sound2": {
+    "sounds": [
+      {
+        "name": "radaraddon:yuan_chu_bao_zha_2",
+        "stream": false
+      }
+    ]
+  },
+  "explode_far_sound3": {
+    "sounds": [
+      {
+        "name": "radaraddon:xin_yuan_chu_bao_zha_",
+        "stream": false
+      }
+    ]
+  },
+  "explode_far_sound4": {
+    "sounds": [
+      {
+        "name": "radaraddon:xin_yuan_chu_bao_zha_",
+        "stream": false
+      }
+    ]
+  },
+  "explode_far_sound5": {
+    "sounds": [
+      {
+        "name": "radaraddon:bao_zha_yuan_chu_zhong_2",
+        "stream": false
+      }
+    ]
+  },
+  "new_mortar_explode2": {
+    "sounds": [
+      {
+        "name": "radaraddon:xin_po_ji_pao_bao_zha_",
+        "stream": false
+      }
+    ]
+  },
+  "autocannonfire_far_sound": {
+    "sounds": [
+      {
+        "name": "radaraddon:ji_pao_yuan_chu_",
+        "stream": false
+      }
+    ]
+  },
+  "turret_hurt": {
+    "sounds": [
+      {
+        "name": "radaraddon:pao_ta_shou_ji_yin_xiao_",
+        "stream": false
+      }
+    ]
+  },
+  "turret_damage": {
+    "sounds": [
+      {
+        "name": "radaraddon:pao_ta_shou_sun_",
+        "stream": false
+      }
+    ]
+  },
+  "drone_serching": {
+    "sounds": [
+      {
+        "name": "radaraddon:wu_ren_ji_kong_xian_",
+        "stream": false
+      }
+    ]
+  },
+  "drone_fly": {
+    "sounds": [
+      {
+        "name": "radaraddon:xin_wu_ren_ji_fei_xing_",
+        "stream": false
+      }
+    ]
+  },
+  "drone_alerm": {
+    "sounds": [
+      {
+        "name": "radaraddon:wu_ren_ji_jing_bao_",
+        "stream": false
+      }
+    ]
+  },
+  "drone_call": {
+    "sounds": [
+      {
+        "name": "radaraddon:wu_ren_ji_hu_jiao_",
+        "stream": false
+      }
+    ]
+  },
+  "nuke_explode": {
+    "sounds": [
+      {
+        "name": "radaraddon:he_dan_bao_zha_",
+        "stream": false,
+        "attenuation_distance": 4000
+      }
+    ]
+  },
+  "laser_fire": {
+    "sounds": [
+      {
+        "name": "radaraddon:ji_guang_pao_kai_huo_",
+        "stream": false
+      }
+    ]
+  },
+  "new_cannonfire_far": {
+    "sounds": [
+      {
+        "name": "radaraddon:ji_pao_yuan_chu_kai_huo_",
+        "stream": false
+      }
+    ]
+  },
+  "bullet_flyby": {
+    "sounds": [
+      {
+        "name": "radaraddon:zi_dan_fei_guo_",
+        "stream": false
+      }
+    ]
+  },
+  "new_autocannon_fire": {
+    "sounds": [
+      {
+        "name": "radaraddon:xin_ji_pao_kai_huo_",
+        "stream": false,
+        "attenuation_distance": 96
+      }
+    ]
+  },
+  "new_machinegun_fire": {
+    "sounds": [
+      {
+        "name": "radaraddon:xin_ji_qiang_kai_huo_",
+        "stream": false,
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "radio": {
+    "sounds": [
+      {
+        "name": "radaraddon:dian_tai_yin_xiao_",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.radio"
+  },
+  "helicopter_engin_far": {
+    "sounds": [
+      {
+        "name": "radaraddon:zhi_sheng_ji_yuan_chu_2",
+        "stream": false
+      }
+    ]
+  },
+  "helicopter_engin": {
+    "sounds": [
+      {
+        "name": "radaraddon:zhi_sheng_ji_yin_qing_2",
+        "stream": false
+      }
+    ]
+  },
+  "helicopter_engin_start": {
+    "sounds": [
+      {
+        "name": "radaraddon:yin_qing_qi_dong_",
+        "stream": false
+      }
+    ]
+  },
+  "rotary_cannon_fire": {
+    "sounds": [
+      {
+        "name": "radaraddon:jin_fang_pao_kai_huo_",
+        "stream": false
+      }
+    ]
+  },
+  "rotary_cannon_fire_far": {
+    "sounds": [
+      {
+        "name": "radaraddon:jin_fang_pao_yuan_chu_kai_huo_",
+        "stream": false
+      }
+    ]
+  },
+  "ciws_fire": {
+    "sounds": [
+      {
+        "name": "radaraddon:ciws_spin_fire",
+        "stream": false,
+        "volume": 5.0,
+        "attenuation_distance": 200
+      }
+    ],
+    "subtitle": "subtitles.radaraddon.ciws_fire"
+  },
+  "ciws_fire_far": {
+    "sounds": [
+      {
+        "name": "radaraddon:ciws_spin_fire_far",
+        "stream": false,
+        "volume": 4.2,
+        "attenuation_distance": 360
+      }
+    ],
+    "subtitle": "subtitles.radaraddon.ciws_fire"
+  },
+  "ciws_fire_loop": {
+    "sounds": [
+      {
+        "name": "radaraddon:ciws_fire_loop",
+        "stream": false,
+        "volume": 5.0,
+        "attenuation_distance": 200
+      }
+    ],
+    "subtitle": "subtitles.radaraddon.ciws_fire"
+  },
+  "ciws_fire_loop_far": {
+    "sounds": [
+      {
+        "name": "radaraddon:ciws_fire_loop_far",
+        "stream": false,
+        "volume": 4.2,
+        "attenuation_distance": 360
+      }
+    ],
+    "subtitle": "subtitles.radaraddon.ciws_fire"
+  },
+  "ciws_spindown": {
+    "sounds": [
+      {
+        "name": "radaraddon:ciws_spindown",
+        "stream": false,
+        "volume": 4.5,
+        "attenuation_distance": 160
+      }
+    ],
+    "subtitle": "subtitles.radaraddon.ciws_spindown"
+  },
+  "drone_track_walk": {
+    "sounds": [
+      {
+        "name": "radaraddon:wu_ren_che_xing_zou_",
+        "stream": false
+      }
+    ]
+  },
+  "drone_walking": {
+    "sounds": [
+      {
+        "name": "radaraddon:da_xing_wu_ren_ji_xing_zou_",
+        "stream": false
+      }
+    ]
+  },
+  "drone_walking2": {
+    "sounds": [
+      {
+        "name": "radaraddon:da_xing_wu_ren_ji_xing_zou_1",
+        "stream": false
+      }
+    ]
+  },
+  "drone_engine": {
+    "sounds": [
+      {
+        "name": "radaraddon:da_xing_wu_ren_ji_yin_qing_",
+        "stream": false
+      }
+    ]
+  },
+  "water_explosion": {
+    "sounds": [
+      {
+        "name": "radaraddon:shui_li_bao_zha_",
+        "stream": false
+      }
+    ]
+  },
+  "jdam_release": {
+    "sounds": [
+      {
+        "type": "event",
+        "name": "minecraft:block.metal_pressure_plate.click_off",
+        "volume": 1.0,
+        "pitch": 0.6
+      }
+    ],
+    "subtitle": "subtitles.radaraddon.jdam_release"
+  },
+  "jdam_fall": {
+    "sounds": [
+      {
+        "name": "radaraddon:jdam_whistle_fall",
+        "volume": 1.0,
+        "pitch": 1.0,
+        "stream": false,
+        "attenuation_distance": 500
+      }
+    ],
+    "subtitle": "subtitles.radaraddon.jdam_fall"
+  },
+  "jdam_incoming": {
+    "sounds": [
+      {
+        "name": "radaraddon:jdam_whistle_incoming",
+        "volume": 1.0,
+        "pitch": 0.95,
+        "stream": false,
+        "attenuation_distance": 500
+      }
+    ],
+    "subtitle": "subtitles.radaraddon.jdam_incoming"
+  },
+  "jdam_explode_near": {
+    "sounds": [
+      {
+        "name": "radaraddon:jdam_explode_near",
+        "volume": 4.0,
+        "pitch": 1.0,
+        "stream": false,
+        "attenuation_distance": 500
+      }
+    ],
+    "subtitle": "subtitles.radaraddon.jdam_explode_near"
+  },
+  "jdam_explode_far": {
+    "sounds": [
+      {
+        "name": "radaraddon:jdam_explode_far",
+        "volume": 4.0,
+        "pitch": 1.0,
+        "stream": false,
+        "attenuation_distance": 500
+      }
+    ],
+    "subtitle": "subtitles.radaraddon.jdam_explode_far"
+  },
+	"shell_rack_explode": {
+    "sounds": [
+      {
+        "name": "radaraddon:xun_bao_yin_xiao_",
+        "stream": false
+      }
+    ]
+  },
+  "warium_farblast": {
+    "sounds": [{ "name": "radaraddon:warium_farblast", "stream": false, "attenuation_distance": 500 }],
+    "subtitle": "subtitles.radaraddon.warium_farblast"
+  },
+  "warium_tinyblast": {
+    "sounds": [{ "name": "radaraddon:warium_tinyblast", "stream": false, "attenuation_distance": 400 }]
+  },
+  "warium_explosionsmall": {
+    "sounds": [{ "name": "radaraddon:warium_explosionsmall", "stream": false, "attenuation_distance": 400 }]
+  },
+  "warium_smallexplosiondistant": {
+    "sounds": [{ "name": "radaraddon:warium_smallexplosiondistant", "stream": false, "attenuation_distance": 500 }]
+  },
+  "warium_explosionlarge": {
+    "sounds": [{ "name": "radaraddon:warium_explosionlarge", "stream": false, "attenuation_distance": 500 }]
+  },
+  "warium_explosionlargefar": {
+    "sounds": [{ "name": "radaraddon:warium_explosionlargefar", "stream": false, "attenuation_distance": 500 }]
+  },
+  "warium_colossalexplosion": {
+    "sounds": [{ "name": "radaraddon:warium_colossalexplosion", "stream": false, "attenuation_distance": 500 }]
+  },
+  "warium_colossalexplosionfar": {
+    "sounds": [{ "name": "radaraddon:warium_colossalexplosionfar", "stream": false, "attenuation_distance": 500 }]
+  },
+  "warium_wizz1": {
+    "sounds": [{ "name": "radaraddon:warium_wizz1", "stream": false }]
+  },
+  "warium_wizz2": {
+    "sounds": [{ "name": "radaraddon:warium_wizz2", "stream": false }]
+  },
+  "warium_wizz3": {
+    "sounds": [{ "name": "radaraddon:warium_wizz3", "stream": false }]
+  },
+  "warium_crack1": {
+    "sounds": [{ "name": "radaraddon:warium_crack1", "stream": false }]
+  },
+  "warium_crack2": {
+    "sounds": [{ "name": "radaraddon:warium_crack2", "stream": false }]
+  },
+  "warium_crack3": {
+    "sounds": [{ "name": "radaraddon:warium_crack3", "stream": false }]
+  },
+  "warium_bounce": {
+    "sounds": [{ "name": "radaraddon:warium_bounce", "stream": false }]
+  },
+  "ordinance_launch": {
+    "sounds": [
+      {
+        "name": "radaraddon:ordinance_launch",
+        "volume": 6.0,
+        "stream": false,
+        "attenuation_distance": 360
+      }
+    ],
+    "subtitle": "subtitles.radaraddon.ordinance_launch"
+  },
+  "ordinance_launch_far": {
+    "sounds": [
+      {
+        "name": "radaraddon:ordinance_launch_far",
+        "volume": 7.0,
+        "stream": false,
+        "attenuation_distance": 2000
+      }
+    ],
+    "subtitle": "subtitles.radaraddon.ordinance_launch_far"
+  },
+  "ordinance_cruise": {
+    "sounds": [
+      {
+        "name": "radaraddon:xin_wu_ren_ji_fei_xing_",
+        "volume": 3.2,
+        "pitch": 0.72,
+        "stream": false,
+        "attenuation_distance": 900
+      }
+    ],
+    "subtitle": "subtitles.radaraddon.ordinance_cruise"
+  },
+  "ordinance_dive": {
+    "sounds": [
+      {
+        "name": "radaraddon:ordinance_dive",
+        "volume": 1.15,
+        "stream": false,
+        "attenuation_distance": 800
+      }
+    ],
+    "subtitle": "subtitles.radaraddon.ordinance_dive"
+  },
+  "ordinance_explode_near": {
+    "sounds": [
+      {
+        "name": "radaraddon:ordinance_explode_near",
+        "volume": 6.0,
+        "stream": false,
+        "attenuation_distance": 500
+      }
+    ],
+    "subtitle": "subtitles.radaraddon.ordinance_explode_near"
+  },
+  "ordinance_explode_far": {
+    "sounds": [
+      {
+        "name": "radaraddon:ordinance_explode_far",
+        "volume": 7.0,
+        "stream": false,
+        "attenuation_distance": 2000
+      }
+    ],
+    "subtitle": "subtitles.radaraddon.ordinance_explode_far"
+  },
+  "milu_volley_missile": {
+    "sounds": [
+      {
+        "name": "radaraddon:milu_volley_missile",
+        "volume": 1.0,
+        "stream": false,
+        "attenuation_distance": 2000
+      }
+    ],
+    "subtitle": "subtitles.radaraddon.milu_volley_missile"
+  },
+  "milu_volley_rocket": {
+    "sounds": [
+      {
+        "name": "radaraddon:milu_volley_rocket",
+        "volume": 1.0,
+        "stream": false,
+        "attenuation_distance": 2000
+      }
+    ],
+    "subtitle": "subtitles.radaraddon.milu_volley_rocket"
+  },
+  "milu_volley_cannon": {
+    "sounds": [
+      {
+        "name": "radaraddon:milu_volley_cannon",
+        "volume": 1.0,
+        "stream": false,
+        "attenuation_distance": 2000
+      }
+    ],
+    "subtitle": "subtitles.radaraddon.milu_volley_cannon"
+  },
+  "milu_volley_mortar": {
+    "sounds": [
+      {
+        "name": "radaraddon:milu_volley_mortar",
+        "volume": 1.0,
+        "stream": false,
+        "attenuation_distance": 2000
+      }
+    ],
+    "subtitle": "subtitles.radaraddon.milu_volley_mortar"
+  },
+  "milu_volley_heavy": {
+    "sounds": [
+      {
+        "name": "radaraddon:milu_volley_heavy",
+        "volume": 1.0,
+        "stream": false,
+        "attenuation_distance": 2000
+      }
+    ],
+    "subtitle": "subtitles.radaraddon.milu_volley_heavy"
+  },
+  "sonic_boom_near": {
+    "sounds": [
+      {
+        "name": "radaraddon:sonic_boom_near",
+        "volume": 3.4,
+        "stream": false,
+        "attenuation_distance": 360
+      }
+    ],
+    "subtitle": "subtitles.radaraddon.sonic_boom_near"
+  },
+  "sonic_boom_mid": {
+    "sounds": [
+      {
+        "name": "radaraddon:sonic_boom_mid",
+        "volume": 2.6,
+        "stream": false,
+        "attenuation_distance": 900
+      }
+    ],
+    "subtitle": "subtitles.radaraddon.sonic_boom_mid"
+  },
+  "sonic_boom_far": {
+    "sounds": [
+      {
+        "name": "radaraddon:sonic_boom_far",
+        "volume": 2.2,
+        "stream": false,
+        "attenuation_distance": 1800
+      }
+    ],
+    "subtitle": "subtitles.radaraddon.sonic_boom_far"
+  }
+}

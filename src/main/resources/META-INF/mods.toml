@@ -1,0 +1,126 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="MIT"
+
+[[mods]]
+modId="radaraddon"
+version="${version}"
+displayName="VS2 Search Radar"
+description="Radar, guided munitions and submarine controls for Valkyrien Skies. Sealed cabins / underwater air pockets are provided by optional Beyond Oxygen (vent + hermetic areas)."
+authors="YourName"
+
+[[dependencies.radaraddon]]
+    modId="forge"
+    mandatory=true
+    versionRange="[47,)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.radaraddon]]
+    modId="minecraft"
+    mandatory=true
+    versionRange="[1.20.1]"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.radaraddon]]
+    modId="valkyrienskies"
+    mandatory=true
+    versionRange="[2.3.0-beta.10,)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.radaraddon]]
+    modId="ldlib"
+    mandatory=false
+    versionRange="[1.0,)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.radaraddon]]
+    modId="createbigcannons"
+    mandatory=false
+    versionRange="[5.0.0,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.radaraddon]]
+    modId="cbcmoreshells"
+    mandatory=false
+    versionRange="[0.2.0,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.radaraddon]]
+    modId="cbc_at"
+    mandatory=false
+    versionRange="[0.1.0,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.radaraddon]]
+    modId="ritchiesprojectilelib"
+    mandatory=false
+    versionRange="[2.0.0,)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.radaraddon]]
+    modId="beyond_oxygen"
+    mandatory=false
+    versionRange="[0.12.0,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.radaraddon]]
+    modId="taov_core"
+    mandatory=false
+    versionRange="[0.4,)"
+    ordering="AFTER"
+    side="BOTH"
+
+# IA / WW 飞机模型·材质·引擎音已内置；以下仅作可选回退（装了也能共存）
+[[dependencies.radaraddon]]
+    modId="immersive_aircraft"
+    mandatory=false
+    versionRange="[1.1.0,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.radaraddon]]
+    modId="warfare_wings"
+    mandatory=false
+    versionRange="[1.0,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.radaraddon]]
+    modId="voicechat"
+    mandatory=false
+    versionRange="[1.20.1-2.5.0,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.radaraddon]]
+    modId="geckolib"
+    mandatory=true
+    versionRange="[4.2,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.radaraddon]]
+    modId="computercraft"
+    mandatory=false
+    versionRange="[1.100.0,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.radaraddon]]
+    modId="vscontrolcraft"
+    mandatory=false
+    versionRange="[2.20.0,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[mixins]]
+config="mixins.radaraddon.json"

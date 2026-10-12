@@ -1,0 +1,109 @@
+{
+    "variants":  {
+                     "facing=north,order=0":  {
+                                                  "model":  "radaraddon:block/engine_telegraph"
+                                              },
+                     "facing=east,order=0":  {
+                                                 "model":  "radaraddon:block/engine_telegraph",
+                                                 "y":  90
+                                             },
+                     "facing=south,order=0":  {
+                                                  "model":  "radaraddon:block/engine_telegraph",
+                                                  "y":  180
+                                              },
+                     "facing=west,order=0":  {
+                                                 "model":  "radaraddon:block/engine_telegraph",
+                                                 "y":  270
+                                             },
+                     "facing=north,order=1":  {
+                                                  "model":  "radaraddon:block/engine_telegraph"
+                                              },
+                     "facing=east,order=1":  {
+                                                 "model":  "radaraddon:block/engine_telegraph",
+                                                 "y":  90
+                                             },
+                     "facing=south,order=1":  {
+                                                  "model":  "radaraddon:block/engine_telegraph",
+                                                  "y":  180
+                                              },
+                     "facing=west,order=1":  {
+                                                 "model":  "radaraddon:block/engine_telegraph",
+                                                 "y":  270
+                                             },
+                     "facing=north,order=2":  {
+                                                  "model":  "radaraddon:block/engine_telegraph"
+                                              },
+                     "facing=east,order=2":  {
+                                                 "model":  "radaraddon:block/engine_telegraph",
+                                                 "y":  90
+                                             },
+                     "facing=south,order=2":  {
+                                                  "model":  "radaraddon:block/engine_telegraph",
+                                                  "y":  180
+                                              },
+                     "facing=west,order=2":  {
+                                                 "model":  "radaraddon:block/engine_telegraph",
+                                                 "y":  270
+                                             },
+                     "facing=north,order=3":  {
+                                                  "model":  "radaraddon:block/engine_telegraph"
+                                              },
+                     "facing=east,order=3":  {
+                                                 "model":  "radaraddon:block/engine_telegraph",
+                                                 "y":  90
+                                             },
+                     "facing=south,order=3":  {
+                                                  "model":  "radaraddon:block/engine_telegraph",
+                                                  "y":  180
+                                              },
+                     "facing=west,order=3":  {
+                                                 "model":  "radaraddon:block/engine_telegraph",
+                                                 "y":  270
+                                             },
+                     "facing=north,order=4":  {
+                                                  "model":  "radaraddon:block/engine_telegraph"
+                                              },
+                     "facing=east,order=4":  {
+                                                 "model":  "radaraddon:block/engine_telegraph",
+                                                 "y":  90
+                                             },
+                     "facing=south,order=4":  {
+                                                  "model":  "radaraddon:block/engine_telegraph",
+                                                  "y":  180
+                                              },
+                     "facing=west,order=4":  {
+                                                 "model":  "radaraddon:block/engine_telegraph",
+                                                 "y":  270
+                                             },
+                     "facing=north,order=5":  {
+                                                  "model":  "radaraddon:block/engine_telegraph"
+                                              },
+                     "facing=east,order=5":  {
+                                                 "model":  "radaraddon:block/engine_telegraph",
+                                                 "y":  90
+                                             },
+                     "facing=south,order=5":  {
+                                                  "model":  "radaraddon:block/engine_telegraph",
+                                                  "y":  180
+                                              },
+                     "facing=west,order=5":  {
+                                                 "model":  "radaraddon:block/engine_telegraph",
+                                                 "y":  270
+                                             },
+                     "facing=north,order=6":  {
+                                                  "model":  "radaraddon:block/engine_telegraph"
+                                              },
+                     "facing=east,order=6":  {
+                                                 "model":  "radaraddon:block/engine_telegraph",
+                                                 "y":  90
+                                             },
+                     "facing=south,order=6":  {
+                                                  "model":  "radaraddon:block/engine_telegraph",
+                                                  "y":  180
+                                              },
+                     "facing=west,order=6":  {
+                                                 "model":  "radaraddon:block/engine_telegraph",
+                                                 "y":  270
+                                             }
+                 }
+}

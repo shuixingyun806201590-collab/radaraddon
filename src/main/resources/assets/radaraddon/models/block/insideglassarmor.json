@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/fang_beng_luo_nei_chen_",
+  "textures": {
+    "all": "radaraddon:block/fang_beng_luo_nei_chen_",
+    "particle": "radaraddon:block/fang_beng_luo_nei_chen_",
+    "0": "radaraddon:block/fang_beng_luo_nei_chen_"
+  },
+  "render_type": "cutout"
+}

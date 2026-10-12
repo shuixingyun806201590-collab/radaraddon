@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "top": "radaraddon:block/carrier_top",
+    "front": "radaraddon:block/carrier_front",
+    "side": "radaraddon:block/carrier_side",
+    "particle": "radaraddon:block/carrier_side"
+  }
+}

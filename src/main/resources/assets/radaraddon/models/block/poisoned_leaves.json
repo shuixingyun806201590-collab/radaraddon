@@ -1,0 +1,7 @@
+{
+  "parent": "block/cube_all",
+  "textures": {
+    "all": "radaraddon:block/poisoned_leaves",
+    "particle": "radaraddon:block/poisoned_leaves"
+  }
+}

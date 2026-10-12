@@ -1,0 +1,6 @@
+{
+  "parent": "item/generated",
+  "textures": {
+    "layer0": "radaraddon:item/fang_kong_fan_dao_xi_tong_tu_biao_"
+  }
+}

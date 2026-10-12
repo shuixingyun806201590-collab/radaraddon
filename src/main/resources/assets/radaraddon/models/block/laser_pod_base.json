@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/laser_pod_base",
+  "textures": {
+    "all": "radaraddon:block/xin_ji_guang_zhi_shi_fang_kuai_sha_se_",
+    "particle": "radaraddon:block/xin_ji_guang_zhi_shi_fang_kuai_sha_se_",
+    "0": "radaraddon:block/xin_ji_guang_zhi_shi_fang_kuai_sha_se_"
+  },
+  "render_type": "solid"
+}

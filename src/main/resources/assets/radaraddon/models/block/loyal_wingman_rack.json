@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:block/ordinance_rail",
+  "render_type": "solid",
+  "textures": {
+    "2": "radaraddon:block/ordinancerocketfins",
+    "particle": "radaraddon:block/solidsteel",
+    "all": "radaraddon:block/solidsteel"
+  }
+}

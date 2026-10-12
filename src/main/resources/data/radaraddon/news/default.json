@@ -1,0 +1,30 @@
+{
+  "kind": "radaraddon_news",
+  "version": 1,
+  "current": "daily",
+  "issues": [
+    {
+      "id": "daily",
+      "title": "大冒险日报",
+      "subtitle": "呼叫电台 · 海上号外",
+      "date": "今日",
+      "volume": "创刊号",
+      "published": true,
+      "front": true,
+      "blocks": [
+        {"id": "by", "page": 0, "kind": "BYLINE", "x": 40, "y": 40, "w": 400, "h": 28, "title": "", "body": "编辑部 · 呼叫电台供稿", "image": "", "align": "left", "scale": 1},
+        {"id": "head", "page": 0, "kind": "HEADLINE", "x": 40, "y": 70, "w": 920, "h": 90, "title": "电台开张，科技与工厂同刊见报", "body": "", "image": "", "align": "center", "scale": 1.6},
+        {"id": "rule", "page": 0, "kind": "RULE", "x": 40, "y": 155, "w": 920, "h": 8, "title": "", "body": "", "image": "", "align": "left", "scale": 1},
+        {"id": "body", "page": 0, "kind": "BODY", "x": 40, "y": 230, "w": 450, "h": 520, "title": "", "body": "本报讯  呼叫电台即日起增发自制报纸。版面可自由摆头条、双栏正文、插图与广告，能力对齐电台内的科技树与工厂配方编辑器。\n\nTAOV《大冒险日报》仍是世界事件流水：击沉、占岛、商队与随机广告，条目写在语言文件里，打开物品时从世界统计里抽出来排版。它没有给OP改稿的入口。\n\n本刊补上这一块：保存到世界存档，可出版、可打印成物品、可把广告句塞进 TAOV 报纸的 customAd 栏。", "image": "", "align": "left", "scale": 1},
+        {"id": "img", "page": 0, "kind": "IMAGE", "x": 520, "y": 230, "w": 440, "h": 300, "title": "月下舰影", "body": "", "image": "taov_core:textures/gui/economy_daily/battleship_moon.png", "align": "left", "scale": 1},
+        {"id": "quote", "page": 0, "kind": "PULLQUOTE", "x": 520, "y": 560, "w": 440, "h": 180, "title": "", "body": "「没有什么能够阻止您与菜鸟航空的假日旅行。」——隔壁专栏广告", "image": "", "align": "center", "scale": 1.15},
+        {"id": "ad", "page": 0, "kind": "AD", "x": 40, "y": 780, "w": 920, "h": 180, "title": "今日广告", "body": "海军食堂新品：海军牛肉面 25 券。订购海员套餐赠海军气泡水。数量有限，先到先得。（本栏可改）", "image": "", "align": "left", "scale": 1},
+        {"id": "tick", "page": 0, "kind": "TICKER", "x": 40, "y": 960, "w": 920, "h": 32, "title": "", "body": "重大新闻 · 点呼叫电台「报纸」阅读 · OP 用 /gal news 打开编辑器", "image": "", "align": "left", "scale": 1},
+        {"id": "h2", "page": 1, "kind": "HEADLINE", "x": 40, "y": 70, "w": 920, "h": 90, "title": "编辑器怎么用", "body": "", "image": "", "align": "center", "scale": 1.6},
+        {"id": "b2", "page": 1, "kind": "BODY", "x": 40, "y": 230, "w": 920, "h": 360, "title": "", "body": "左列选期号，中间是报纸画布：拖块摆栏，角点缩放。右侧改标题/正文/插图（循环 TAOV 日报那套 news0–4、月下战舰、绿宝石热潮等）。\n\n底栏：新期、新块、新页、保存、发布、预览、导出、印发、注入TAOV。\n\n导出写到游戏目录 radaraddon/news/*.json，和科技包同级。export default 会写回开发目录，下次打包即成内置创刊号。", "image": "", "align": "left", "scale": 1},
+        {"id": "img2", "page": 1, "kind": "IMAGE", "x": 40, "y": 620, "w": 440, "h": 280, "title": "技术热", "body": "", "image": "taov_core:textures/gui/economy_daily/tech_fever.png", "align": "left", "scale": 1},
+        {"id": "box", "page": 1, "kind": "BOX", "x": 520, "y": 620, "w": 440, "h": 200, "title": "", "body": "插图来自 taov_core 日报 GUI。没装 TAOV 时显示缺纹理框，字稿仍可编。", "image": "", "align": "left", "scale": 1}
+      ]
+    }
+  ]
+}

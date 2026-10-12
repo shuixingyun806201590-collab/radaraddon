@@ -1,0 +1,7 @@
+{
+  "parent": "radaraddon:custom/zhong_xing_hang_kong_zha_dan_",
+  "textures": {
+    "1": "radaraddon:block/zhong_xing_hang_kong_zha_dan_",
+    "particle": "radaraddon:item/zhong_xing_hang_kong_zha_dan_"
+  }
+}

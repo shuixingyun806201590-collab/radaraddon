@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "radaraddon:block/aesa_array" },
+    "facing=east": { "model": "radaraddon:block/aesa_array", "y": 90 },
+    "facing=south": { "model": "radaraddon:block/aesa_array", "y": 180 },
+    "facing=west": { "model": "radaraddon:block/aesa_array", "y": 270 }
+  }
+}

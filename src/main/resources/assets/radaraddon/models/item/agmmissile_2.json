@@ -1,0 +1,7 @@
+{
+  "parent": "radaraddon:custom/kong_dui_di_dao_dan_gong_ding_",
+  "textures": {
+    "0": "radaraddon:block/kong_dui_di_dao_dan_gong_ding_",
+    "particle": "radaraddon:item/kong_dui_di_dao_dan_gong_ding_"
+  }
+}

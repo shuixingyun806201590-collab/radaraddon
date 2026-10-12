@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "bottom": "radaraddon:block/ammo_magazine_bottom",
+    "top": "radaraddon:block/ammo_magazine_top",
+    "side": "radaraddon:block/ammo_magazine_side",
+    "particle": "radaraddon:block/ammo_magazine_side"
+  }
+}

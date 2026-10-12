@@ -1,0 +1,778 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "metal": "radaraddon:block/cannon_scope_metal",
+    "brass": "radaraddon:block/cannon_scope_brass",
+    "lens": "radaraddon:block/cannon_scope_lens",
+    "particle": "radaraddon:block/cannon_scope_metal"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        30,
+        225,
+        0
+      ],
+      "translation": [
+        0,
+        1,
+        0
+      ],
+      "scale": [
+        0.85,
+        0.85,
+        0.85
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        75,
+        45,
+        0
+      ],
+      "translation": [
+        0,
+        2,
+        1
+      ],
+      "scale": [
+        0.4,
+        0.4,
+        0.4
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        135,
+        0
+      ],
+      "translation": [
+        0,
+        2,
+        0
+      ],
+      "scale": [
+        0.5,
+        0.5,
+        0.5
+      ]
+    },
+    "ground": {
+      "translation": [
+        0,
+        2,
+        0
+      ],
+      "scale": [
+        0.4,
+        0.4,
+        0.4
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        0,
+        90,
+        0
+      ],
+      "scale": [
+        0.7,
+        0.7,
+        0.7
+      ]
+    }
+  },
+  "elements": [
+    {
+      "name": "rail_clamp_inner",
+      "from": [
+        5.2,
+        4.5,
+        5
+      ],
+      "to": [
+        6.8,
+        10.5,
+        11
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            7,
+            7,
+            9,
+            13
+          ],
+          "texture": "#metal"
+        },
+        "east": {
+          "uv": [
+            5,
+            7,
+            11,
+            13
+          ],
+          "texture": "#metal"
+        },
+        "south": {
+          "uv": [
+            7,
+            7,
+            9,
+            13
+          ],
+          "texture": "#metal"
+        },
+        "west": {
+          "uv": [
+            5,
+            7,
+            11,
+            13
+          ],
+          "texture": "#brass"
+        },
+        "up": {
+          "uv": [
+            7,
+            5,
+            9,
+            11
+          ],
+          "texture": "#metal"
+        },
+        "down": {
+          "uv": [
+            7,
+            5,
+            9,
+            11
+          ],
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "rail_pad",
+      "from": [
+        4.6,
+        6.0,
+        6
+      ],
+      "to": [
+        5.2,
+        9.0,
+        10
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            6,
+            8,
+            7,
+            11
+          ],
+          "texture": "#brass"
+        },
+        "east": {
+          "uv": [
+            6,
+            8,
+            10,
+            11
+          ],
+          "texture": "#brass"
+        },
+        "south": {
+          "uv": [
+            6,
+            8,
+            7,
+            11
+          ],
+          "texture": "#brass"
+        },
+        "west": {
+          "uv": [
+            6,
+            8,
+            10,
+            11
+          ],
+          "texture": "#brass"
+        },
+        "up": {
+          "uv": [
+            6,
+            6,
+            7,
+            10
+          ],
+          "texture": "#brass"
+        },
+        "down": {
+          "uv": [
+            6,
+            6,
+            7,
+            10
+          ],
+          "texture": "#brass"
+        }
+      }
+    },
+    {
+      "name": "tube_main",
+      "from": [
+        6.5,
+        6.5,
+        2
+      ],
+      "to": [
+        9.5,
+        9.5,
+        13
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            6,
+            6,
+            9,
+            9
+          ],
+          "texture": "#brass"
+        },
+        "east": {
+          "uv": [
+            2,
+            6,
+            13,
+            9
+          ],
+          "texture": "#brass"
+        },
+        "south": {
+          "uv": [
+            6,
+            6,
+            9,
+            9
+          ],
+          "texture": "#metal"
+        },
+        "west": {
+          "uv": [
+            2,
+            6,
+            13,
+            9
+          ],
+          "texture": "#brass"
+        },
+        "up": {
+          "uv": [
+            2,
+            5,
+            13,
+            8
+          ],
+          "texture": "#brass"
+        },
+        "down": {
+          "uv": [
+            2,
+            5,
+            13,
+            8
+          ],
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "objective_ring",
+      "from": [
+        6.2,
+        6.2,
+        1.2
+      ],
+      "to": [
+        9.8,
+        9.8,
+        2.2
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            6,
+            6,
+            10,
+            10
+          ],
+          "texture": "#metal"
+        },
+        "east": {
+          "uv": [
+            1,
+            6,
+            2,
+            10
+          ],
+          "texture": "#metal"
+        },
+        "south": {
+          "uv": [
+            6,
+            6,
+            10,
+            10
+          ],
+          "texture": "#metal"
+        },
+        "west": {
+          "uv": [
+            1,
+            6,
+            2,
+            10
+          ],
+          "texture": "#metal"
+        },
+        "up": {
+          "uv": [
+            6,
+            1,
+            10,
+            2
+          ],
+          "texture": "#metal"
+        },
+        "down": {
+          "uv": [
+            6,
+            1,
+            10,
+            2
+          ],
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "objective_glass",
+      "from": [
+        6.6,
+        6.6,
+        1.05
+      ],
+      "to": [
+        9.4,
+        9.4,
+        1.35
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            6,
+            6,
+            10,
+            10
+          ],
+          "texture": "#lens"
+        },
+        "east": {
+          "uv": [
+            6,
+            6,
+            7,
+            10
+          ],
+          "texture": "#lens"
+        },
+        "south": {
+          "uv": [
+            6,
+            6,
+            10,
+            10
+          ],
+          "texture": "#lens"
+        },
+        "west": {
+          "uv": [
+            6,
+            6,
+            7,
+            10
+          ],
+          "texture": "#lens"
+        },
+        "up": {
+          "uv": [
+            6,
+            6,
+            10,
+            7
+          ],
+          "texture": "#lens"
+        },
+        "down": {
+          "uv": [
+            6,
+            6,
+            10,
+            7
+          ],
+          "texture": "#lens"
+        }
+      }
+    },
+    {
+      "name": "eyepiece_body",
+      "from": [
+        7.0,
+        6.8,
+        12.5
+      ],
+      "to": [
+        9.0,
+        8.8,
+        14.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            7,
+            7,
+            9,
+            9
+          ],
+          "texture": "#metal"
+        },
+        "east": {
+          "uv": [
+            12,
+            7,
+            14,
+            9
+          ],
+          "texture": "#metal"
+        },
+        "south": {
+          "uv": [
+            7,
+            7,
+            9,
+            9
+          ],
+          "texture": "#brass"
+        },
+        "west": {
+          "uv": [
+            12,
+            7,
+            14,
+            9
+          ],
+          "texture": "#metal"
+        },
+        "up": {
+          "uv": [
+            7,
+            12,
+            9,
+            14
+          ],
+          "texture": "#metal"
+        },
+        "down": {
+          "uv": [
+            7,
+            12,
+            9,
+            14
+          ],
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "eyepiece_glass",
+      "from": [
+        7.25,
+        7.05,
+        14.35
+      ],
+      "to": [
+        8.75,
+        8.55,
+        14.7
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            7,
+            7,
+            9,
+            9
+          ],
+          "texture": "#lens"
+        },
+        "east": {
+          "uv": [
+            7,
+            7,
+            8,
+            9
+          ],
+          "texture": "#lens"
+        },
+        "south": {
+          "uv": [
+            7,
+            7,
+            9,
+            9
+          ],
+          "texture": "#lens"
+        },
+        "west": {
+          "uv": [
+            7,
+            7,
+            8,
+            9
+          ],
+          "texture": "#lens"
+        },
+        "up": {
+          "uv": [
+            7,
+            7,
+            9,
+            8
+          ],
+          "texture": "#lens"
+        },
+        "down": {
+          "uv": [
+            7,
+            7,
+            9,
+            8
+          ],
+          "texture": "#lens"
+        }
+      }
+    },
+    {
+      "name": "brace_front",
+      "from": [
+        5.5,
+        7.5,
+        3.5
+      ],
+      "to": [
+        6.5,
+        8.5,
+        5.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            7,
+            7,
+            8,
+            8
+          ],
+          "texture": "#metal"
+        },
+        "east": {
+          "uv": [
+            3,
+            7,
+            5,
+            8
+          ],
+          "texture": "#metal"
+        },
+        "south": {
+          "uv": [
+            7,
+            7,
+            8,
+            8
+          ],
+          "texture": "#metal"
+        },
+        "west": {
+          "uv": [
+            3,
+            7,
+            5,
+            8
+          ],
+          "texture": "#metal"
+        },
+        "up": {
+          "uv": [
+            7,
+            3,
+            8,
+            5
+          ],
+          "texture": "#metal"
+        },
+        "down": {
+          "uv": [
+            7,
+            3,
+            8,
+            5
+          ],
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "brace_rear",
+      "from": [
+        5.5,
+        7.5,
+        10.5
+      ],
+      "to": [
+        6.5,
+        8.5,
+        12.2
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            7,
+            7,
+            8,
+            8
+          ],
+          "texture": "#metal"
+        },
+        "east": {
+          "uv": [
+            10,
+            7,
+            12,
+            8
+          ],
+          "texture": "#metal"
+        },
+        "south": {
+          "uv": [
+            7,
+            7,
+            8,
+            8
+          ],
+          "texture": "#metal"
+        },
+        "west": {
+          "uv": [
+            10,
+            7,
+            12,
+            8
+          ],
+          "texture": "#metal"
+        },
+        "up": {
+          "uv": [
+            7,
+            10,
+            8,
+            12
+          ],
+          "texture": "#metal"
+        },
+        "down": {
+          "uv": [
+            7,
+            10,
+            8,
+            12
+          ],
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "bolt_top",
+      "from": [
+        5.0,
+        10.0,
+        7.2
+      ],
+      "to": [
+        6.0,
+        10.9,
+        8.8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            7,
+            7,
+            8,
+            8
+          ],
+          "texture": "#brass"
+        },
+        "east": {
+          "uv": [
+            7,
+            7,
+            9,
+            8
+          ],
+          "texture": "#brass"
+        },
+        "south": {
+          "uv": [
+            7,
+            7,
+            8,
+            8
+          ],
+          "texture": "#brass"
+        },
+        "west": {
+          "uv": [
+            7,
+            7,
+            9,
+            8
+          ],
+          "texture": "#brass"
+        },
+        "up": {
+          "uv": [
+            7,
+            7,
+            8,
+            9
+          ],
+          "texture": "#brass"
+        },
+        "down": {
+          "uv": [
+            7,
+            7,
+            8,
+            9
+          ],
+          "texture": "#brass"
+        }
+      }
+    }
+  ]
+}

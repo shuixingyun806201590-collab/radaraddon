@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/wu_xian_zhong_duan_",
+  "textures": {
+    "all": "radaraddon:block/wu_xian_zhong_duan_",
+    "particle": "radaraddon:block/wu_xian_zhong_duan_",
+    "0": "radaraddon:block/wu_xian_zhong_duan_"
+  },
+  "render_type": "solid"
+}

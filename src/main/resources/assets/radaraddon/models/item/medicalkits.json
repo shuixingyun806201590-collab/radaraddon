@@ -1,0 +1,7 @@
+{
+  "parent": "radaraddon:custom/yi_liao_xiang_",
+  "textures": {
+    "1": "radaraddon:block/yi_liao_xiang_",
+    "particle": "radaraddon:item/yi_liao_xiang_"
+  }
+}

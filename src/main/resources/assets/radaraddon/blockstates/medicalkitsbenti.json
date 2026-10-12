@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/medicalkitsbenti"
+    },
+    "facing=east": {
+      "model": "radaraddon:block/medicalkitsbenti",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/medicalkitsbenti",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/medicalkitsbenti",
+      "y": 270
+    }
+  }
+}

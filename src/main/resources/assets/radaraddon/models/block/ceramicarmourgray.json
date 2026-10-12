@@ -1,0 +1,13 @@
+{
+  "parent": "block/cube",
+  "textures": {
+    "down": "radaraddon:block/tao_ci_zhuang_jia_gang_hui_se_",
+    "up": "radaraddon:block/tao_ci_zhuang_jia_gang_hui_se_",
+    "north": "radaraddon:block/tao_ci_zhuang_jia_gang_hui_se_",
+    "east": "radaraddon:block/jun_zhi_zhuang_jia_gang_hui_se_",
+    "south": "radaraddon:block/tao_ci_zhuang_jia_gang_hui_se_",
+    "west": "radaraddon:block/jun_zhi_zhuang_jia_gang_hui_se_",
+    "particle": "radaraddon:block/tao_ci_zhuang_jia_gang_hui_se_"
+  },
+  "render_type": "solid"
+}

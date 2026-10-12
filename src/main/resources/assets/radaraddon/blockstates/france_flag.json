@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/france_flag"
+    },
+    "facing=east": {
+      "model": "radaraddon:block/france_flag",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/france_flag",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/france_flag",
+      "y": 270
+    }
+  }
+}

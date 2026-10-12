@@ -1,0 +1,94 @@
+{
+  "id": "tutorial_iff",
+  "title": "教程·IFF / A射B导",
+  "published": true,
+  "builtin": true,
+  "nodes": [
+    {
+      "id": "n0",
+      "speaker": "米露",
+      "portrait": "idle",
+      "text": "第三课：ANT、IFF、FTT、A射B导。海里三艘 AI 船。B 船搜索发现目标并分享天线，A 船火控远程绑上才能锁定、再开火。",
+      "next": "n1",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n1",
+      "speaker": "米露",
+      "portrait": "talk_pout",
+      "text": "底栏 ANT。搜索/火控都有这一页。同船碟：点行或 ID 旁 SET 绑定。没绑就是 NO FEED。跨船：本舰先 SHR 分享，对面 ANT 输入编号远程绑（≤10km）。EXC 独占，CLR 解绑。",
+      "next": "n2",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n2",
+      "speaker": "米露",
+      "portrait": "wonder",
+      "text": "IFF 是四位数字。两艘船设成同一个非零码，PPI 上就是蓝点 FND。远程 ANT 和数据链都看这个码。IFF=0 不开放远程链，A 锁不到 B 探到的目标。",
+      "next": "n3",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n3",
+      "speaker": "米露",
+      "portrait": "smile",
+      "cmd": "flag set tutorial_iff_done",
+      "text": "A射B导：B 探测并照射，A 射弹。思索里 BRAVO 是 B，ALPHA 是 A。FTT 是航迹移交，左侧敌舰会闪蓝色外轮廓。点窗全屏。",
+      "next": "n4",
+      "media": "lesson:iff",
+      "choices": []
+    },
+    {
+      "id": "n4",
+      "speaker": "米露",
+      "portrait": "brow_open",
+      "text": "顺序：ANT SET 绑碟 → SHR → IFF 同码 → B 扫描探测 → 锁敌 → TO FC → A 的火控 ANT 远程绑 BRAVO → FTT 蓝框 → ALPHA 发射。",
+      "next": "n5",
+      "media": "lesson:iff",
+      "choices": []
+    },
+    {
+      "id": "n5",
+      "speaker": "米露",
+      "portrait": "wry",
+      "text": "小测验。友舰在 PPI 上是什么颜色？A 为什么能锁 B 探到的目标？",
+      "next": "",
+      "media": "",
+      "choices": [
+        { "label": "蓝点 FND；B 的 ANT 已 SHR，A 火控远程绑", "next": "n_ok" },
+        { "label": "磷光绿；同船 TO FC 就够了", "next": "n_bad" },
+        { "label": "不设 IFF 也能跨船绑碟", "next": "n_bad" }
+      ]
+    },
+    {
+      "id": "n_bad",
+      "speaker": "米露",
+      "portrait": "dislike",
+      "text": "回去看思索。同码是蓝点 FND。跨船必须 ANT SHR + 远程绑，还要 IFF 同码。单靠 TO FC 锁不到别人雷达的目标。",
+      "next": "n4",
+      "media": "lesson:iff",
+      "choices": []
+    },
+    {
+      "id": "n_ok",
+      "speaker": "米露",
+      "portrait": "smile",
+      "text": "对。蓝点别打。B 照射、A 射弹。左侧蓝框是 FTT。滚轮只放大左侧 3D，不会再自动缩回去。",
+      "next": "n6",
+      "media": "lesson:iff",
+      "choices": []
+    },
+    {
+      "id": "n6",
+      "speaker": "米露",
+      "portrait": "gentle",
+      "text": "实装：两船 IFF 同码。B 搜索 ANT 绑碟并 SHR。A 火控 ANT 输入 B 的编号 SET，左栏 RF ORIGIN REMOTE。空格暂停，R 重播思索。",
+      "next": "",
+      "media": "lesson:iff",
+      "choices": []
+    }
+  ]
+}

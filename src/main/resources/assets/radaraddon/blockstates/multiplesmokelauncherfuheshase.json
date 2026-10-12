@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "facing=north,pitch=0": { "model": "radaraddon:block/multiplesmokelauncherfuheshase" },
+    "facing=east,pitch=0": { "model": "radaraddon:block/multiplesmokelauncherfuheshase", "y": 90 },
+    "facing=south,pitch=0": { "model": "radaraddon:block/multiplesmokelauncherfuheshase", "y": 180 },
+    "facing=west,pitch=0": { "model": "radaraddon:block/multiplesmokelauncherfuheshase", "y": 270 },
+    "facing=north,pitch=1": { "model": "radaraddon:block/h_2_multiplesmokelauncherfuheshase" },
+    "facing=east,pitch=1": { "model": "radaraddon:block/h_2_multiplesmokelauncherfuheshase", "y": 90 },
+    "facing=south,pitch=1": { "model": "radaraddon:block/h_2_multiplesmokelauncherfuheshase", "y": 180 },
+    "facing=west,pitch=1": { "model": "radaraddon:block/h_2_multiplesmokelauncherfuheshase", "y": 270 },
+    "facing=north,pitch=2": { "model": "radaraddon:block/h_5_multiplesmokelauncherfuheshase" },
+    "facing=east,pitch=2": { "model": "radaraddon:block/h_5_multiplesmokelauncherfuheshase", "y": 90 },
+    "facing=south,pitch=2": { "model": "radaraddon:block/h_5_multiplesmokelauncherfuheshase", "y": 180 },
+    "facing=west,pitch=2": { "model": "radaraddon:block/h_5_multiplesmokelauncherfuheshase", "y": 270 }
+  }
+}

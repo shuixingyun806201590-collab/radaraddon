@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/highexplosivetorpedoblock"
+    },
+    "facing=east": {
+      "model": "radaraddon:block/highexplosivetorpedoblock",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/highexplosivetorpedoblock",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/highexplosivetorpedoblock",
+      "y": 270
+    }
+  }
+}

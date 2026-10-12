@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/farrocketherack"
+    },
+    "facing=east": {
+      "model": "radaraddon:block/farrocketherack",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/farrocketherack",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/farrocketherack",
+      "y": 270
+    }
+  }
+}

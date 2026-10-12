@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "facing=north,pitch=0": { "model": "radaraddon:block/multiplesmokelauncherfuhe" },
+    "facing=east,pitch=0": { "model": "radaraddon:block/multiplesmokelauncherfuhe", "y": 90 },
+    "facing=south,pitch=0": { "model": "radaraddon:block/multiplesmokelauncherfuhe", "y": 180 },
+    "facing=west,pitch=0": { "model": "radaraddon:block/multiplesmokelauncherfuhe", "y": 270 },
+    "facing=north,pitch=1": { "model": "radaraddon:block/h_2_multiplesmokelauncherfuhe" },
+    "facing=east,pitch=1": { "model": "radaraddon:block/h_2_multiplesmokelauncherfuhe", "y": 90 },
+    "facing=south,pitch=1": { "model": "radaraddon:block/h_2_multiplesmokelauncherfuhe", "y": 180 },
+    "facing=west,pitch=1": { "model": "radaraddon:block/h_2_multiplesmokelauncherfuhe", "y": 270 },
+    "facing=north,pitch=2": { "model": "radaraddon:block/h_5_multiplesmokelauncherfuhe" },
+    "facing=east,pitch=2": { "model": "radaraddon:block/h_5_multiplesmokelauncherfuhe", "y": 90 },
+    "facing=south,pitch=2": { "model": "radaraddon:block/h_5_multiplesmokelauncherfuhe", "y": 180 },
+    "facing=west,pitch=2": { "model": "radaraddon:block/h_5_multiplesmokelauncherfuhe", "y": 270 }
+  }
+}

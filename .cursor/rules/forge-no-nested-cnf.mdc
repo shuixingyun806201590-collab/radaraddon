@@ -1,0 +1,10 @@
+---
+description: 修改 Forge Java 路径时核对已知崩溃边界
+globs: "src/main/java/**/*.java"
+alwaysApply: false
+---
+
+根 `AGENTS.md` 保留最小运行约束；本文件不再重复注入全部历史事故。
+涉及 CNF、FakeLevel、采样、世界渲染或跨模组 Mixin 时，按需读 `工作经验/lessons/runtime-boundaries.md`。
+事件/Screen/tick/render/网络数据类型使用顶层类；FakeLevel 先防护，扫描仅已加载且已有的 BE；世界渲染自有缓冲。
+历史约束不是对本次根因的证明；核对最早异常、实际 jar 与加载器，不盲目重编或吞异常。

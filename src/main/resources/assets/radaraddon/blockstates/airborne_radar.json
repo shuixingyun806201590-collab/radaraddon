@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/airborne_radar"
+    },
+    "facing=east": {
+      "model": "radaraddon:block/airborne_radar",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/airborne_radar",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/airborne_radar",
+      "y": 270
+    }
+  }
+}

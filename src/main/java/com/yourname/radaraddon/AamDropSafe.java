@@ -1,0 +1,471 @@
+package com.yourname.radaraddon;
+
+import com.yourname.radaraddon.aam.AamRackSettings;
+import com.yourname.radaraddon.bread.procedures.RackVsLaunch;
+import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModItems;
+import com.yourname.radaraddon.bread.entity.Agm1tansheEntity;
+import com.yourname.radaraddon.bread.entity.Agm2tansheEntity;
+import com.yourname.radaraddon.bread.entity.Agm3tansheEntity;
+import com.yourname.radaraddon.bread.entity.Agm4tansheEntity;
+import com.yourname.radaraddon.bread.entity.AntiairmissiletansheEntity;
+import com.yourname.radaraddon.bread.entity.ArmmissiletansheEntity;
+import com.yourname.radaraddon.bread.entity.Closemissile1tansheEntity;
+import com.yourname.radaraddon.bread.entity.Closemissile2tansheEntity;
+import com.yourname.radaraddon.bread.entity.Farmissile1tansheEntity;
+import com.yourname.radaraddon.bread.entity.Farmissile2tansheEntity;
+import com.yourname.radaraddon.bread.entity.Missile2tansheEntity;
+import com.yourname.radaraddon.bread.entity.MissiletansheEntity;
+import com.yourname.radaraddon.network.RadarAddonNetwork;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.network.PacketDistributor;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.Iterator;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * 挂架空空弹（近/中/远）发射安全：
+ * <ul>
+ *   <li>冷发射：发动机未工作；姿态锁挂架轴（勿跟总速度——高速舰上速度≈舰速，会与挂架轴互撕）</li>
+ *   <li>2 秒内近炸不工作</li>
+ *   <li>发动机启动前落地 → 哑弹，可右键捡起；地上超过 45 秒消失</li>
+ * </ul>
+ */
+@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class AamDropSafe {
+
+    public static final String NBT_AAM = "radaraddon_aam_drop";
+    public static final String NBT_DUD = "radaraddon_aam_dud";
+    public static final String NBT_GROUND_TICK = "radaraddon_aam_ground_t";
+    public static final String NBT_LAUNCH_DX = "radaraddon_aam_ldx";
+    public static final String NBT_LAUNCH_DY = "radaraddon_aam_ldy";
+    public static final String NBT_LAUNCH_DZ = "radaraddon_aam_ldz";
+    public static final String NBT_IGNITE_TICKS = "radaraddon_aam_ignite";
+    public static final String NBT_PENDING_DIR = "radaraddon_aam_pending_dir";
+
+    public static final int FREEFALL_TICKS = 10;
+    public static final int PROX_SAFE_TICKS = 40;
+    public static final int GROUND_DESPAWN_TICKS = 45 * 20;
+    private static final double FREEFALL_MIN_FORWARD = 0.35;
+
+    /** 冷发射中：tick END 再盖挂架姿，盖掉 AbstractArrow 按舰速改朝向 */
+    private static final Map<Integer, ResourceKey<Level>> FREEFALL_ACTIVE = new ConcurrentHashMap<>();
+
+    private AamDropSafe() {}
+
+    public static boolean isAamMissile(Entity e) {
+        if (e == null) return false;
+        return e instanceof Closemissile1tansheEntity
+                || e instanceof Closemissile2tansheEntity
+                || e instanceof Missile2tansheEntity
+                || e instanceof Farmissile1tansheEntity
+                || e instanceof Farmissile2tansheEntity;
+    }
+
+    public static boolean isColdLaunchMissile(Entity e) {
+        if (e == null) return false;
+        return isAamMissile(e)
+                || e instanceof Agm1tansheEntity
+                || e instanceof Agm2tansheEntity
+                || e instanceof Agm3tansheEntity
+                || e instanceof Agm4tansheEntity
+                || e instanceof ArmmissiletansheEntity
+                || e instanceof MissiletansheEntity
+                || e instanceof AntiairmissiletansheEntity;
+    }
+
+    public static boolean isDropTagged(Entity e) {
+        if (e == null) return false;
+        if (e.getPersistentData().getBoolean("ai_controlled")) {
+            return e.getPersistentData().getBoolean(NBT_AAM);
+        }
+        return e.getPersistentData().getBoolean(NBT_AAM) || isAamMissile(e);
+    }
+
+    public static boolean isDud(Entity e) {
+        return e != null && e.getPersistentData().getBoolean(NBT_DUD);
+    }
+
+    public static int freefallTicks(Entity e) {
+        if (e == null) return FREEFALL_TICKS;
+        CompoundTag nbt = e.getPersistentData();
+        if (nbt.contains(NBT_IGNITE_TICKS)) {
+            return Math.max(0, nbt.getInt(NBT_IGNITE_TICKS));
+        }
+        return FREEFALL_TICKS;
+    }
+
+    public static void setIgniteTicks(Entity missile, int ticks) {
+        if (missile == null) return;
+        missile.getPersistentData().putInt(NBT_IGNITE_TICKS,
+                Math.max(0, Math.min(AamRackSettings.IGNITE_MAX, ticks)));
+    }
+
+    public static boolean inFreefall(Entity e) {
+        return isDropTagged(e) && !isDud(e) && e.tickCount <= freefallTicks(e);
+    }
+
+    public static boolean suppressProximity(Entity e) {
+        return isAamMissile(e) && isDropTagged(e) && (isDud(e) || e.tickCount < PROX_SAFE_TICKS);
+    }
+
+    public static void markFromRack(Entity missile, Level level, BlockPos rackPos) {
+        markFromRack(missile, level, rackPos, null);
+    }
+
+    public static void markFromRack(Entity missile, Level level, BlockPos rackPos, @Nullable Vec3 worldShootDir) {
+        if (missile == null) return;
+        if (com.yourname.radaraddon.diag.RadarDiagGate.on()) {
+            com.yourname.radaraddon.diag.RadarDiagWeapons.launch(missile);
+        }
+        if (!isColdLaunchMissile(missile)) return;
+        CompoundTag nbt = missile.getPersistentData();
+        nbt.putBoolean(NBT_AAM, true);
+        AamRackSettings.Data cfg = com.yourname.radaraddon.aam.RackTune.read(level, rackPos);
+        setIgniteTicks(missile, cfg.igniteTicks());
+        com.yourname.radaraddon.guidance.aam.IrUncage.stamp(missile, cfg);
+        if (worldShootDir != null && worldShootDir.lengthSqr() > 1.0e-8) {
+            setLaunchDir(missile, worldShootDir.normalize());
+        } else {
+            setLaunchDir(missile, dirFromLook(missile));
+        }
+        BreadMissileVsSafety.rememberLaunchContextAt(missile, rackPos);
+        BreadMissileVsSafety.applyLaunchInertiaNow(missile);
+        BreadMissileVsSafety.markLaunchNoclip(missile);
+        com.yourname.radaraddon.combat.MunitionFlightBudget.resetLaunch(missile);
+        reassertLaunchLook(missile, true);
+        BreadMissileVsSafety.snapOldTransform(missile);
+        trackFreefall(missile);
+        RackVsLaunch.logEntityOrient("markFromRack", missile, rackPos, worldShootDir);
+        if (!level.isClientSide()) {
+            if (missile.isAddedToWorld()) {
+                flushLaunchDirSync(missile);
+            } else {
+                missile.getPersistentData().putBoolean(NBT_PENDING_DIR, true);
+            }
+        }
+    }
+
+    /** 实体已进世界后发送挂架朝向（PersistentData 不同步） */
+    public static void flushLaunchDirSync(Entity missile) {
+        if (missile == null || missile.level() == null || missile.level().isClientSide()) return;
+        CompoundTag nbt = missile.getPersistentData();
+        Vec3 d = launchDir(missile);
+        if (d == null) {
+            nbt.remove(NBT_PENDING_DIR);
+            return;
+        }
+        nbt.remove(NBT_PENDING_DIR);
+        RadarAddonNetwork.INSTANCE.send(
+                PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> missile),
+                new com.yourname.radaraddon.network.AamLaunchDirPacket(
+                        missile.getId(), d.x, d.y, d.z));
+    }
+
+    @SubscribeEvent
+    public static void onEntityJoin(EntityJoinLevelEvent event) {
+        if (event.getLevel().isClientSide()) return;
+        Entity e = event.getEntity();
+        if (!isDropTagged(e)) return;
+        BreadMissileVsSafety.snapOldTransform(e);
+        if (e.getPersistentData().getBoolean(NBT_PENDING_DIR)) {
+            flushLaunchDirSync(e);
+        }
+        trackFreefall(e);
+    }
+
+    public static void setLaunchDir(Entity missile, Vec3 dir) {
+        if (missile == null || dir == null || dir.lengthSqr() < 1.0e-8) return;
+        Vec3 n = dir.normalize();
+        CompoundTag nbt = missile.getPersistentData();
+        nbt.putDouble(NBT_LAUNCH_DX, n.x);
+        nbt.putDouble(NBT_LAUNCH_DY, n.y);
+        nbt.putDouble(NBT_LAUNCH_DZ, n.z);
+        applyLook(missile, n, true);
+        trackFreefall(missile);
+    }
+
+    public static void reassertLaunchLook(Entity missile) {
+        reassertLaunchLook(missile, false);
+    }
+
+    public static void reassertLaunchLook(Entity missile, boolean snapOld) {
+        if (missile == null) return;
+        Vec3 d = launchDir(missile);
+        if (inFreefall(missile) && d != null) {
+            applyLook(missile, d, snapOld);
+            return;
+        }
+        Vec3 vel = missile.getDeltaMovement();
+        if (vel.lengthSqr() > 0.04 && !inFreefall(missile)) {
+            BreadMissileVsSafety.alignLookToFlight(missile, snapOld);
+            return;
+        }
+        if (d != null) applyLook(missile, d, snapOld);
+    }
+
+    public static void ensureLaunchAttitudeBeforePhysics(Entity missile) {
+        if (missile == null || !isDropTagged(missile)) return;
+        if(com.yourname.radaraddon.munition.runtime.MunitionRuntime.managed(missile))return;
+        if (missile.tickCount > freefallTicks(missile)) return;
+        if (launchDir(missile) == null) {
+            setLaunchDir(missile, dirFromLook(missile));
+        } else {
+            reassertLaunchLook(missile, false);
+        }
+        trackFreefall(missile);
+    }
+
+    private static void trackFreefall(Entity missile) {
+        if (missile == null || missile.level() == null || !inFreefall(missile)) return;
+        FREEFALL_ACTIVE.put(missile.getId(), missile.level().dimension());
+    }
+
+    /** 与 {@link #applyLook} / AbstractArrow 同一套 */
+    private static Vec3 dirFromLook(Entity missile) {
+        double y = Math.toRadians(missile.getYRot());
+        double x = Math.toRadians(missile.getXRot());
+        double cosX = Math.cos(x);
+        Vec3 dir = new Vec3(Math.sin(y) * cosX, Math.sin(x), Math.cos(y) * cosX);
+        if (dir.lengthSqr() < 1.0e-6) return new Vec3(0, 0, 1);
+        return dir.normalize();
+    }
+
+    /** @deprecated 易把舰速当成出膛轴；请用 setLaunchDir / dirFromLook */
+    public static void captureLaunchDir(Entity missile) {
+        if (missile == null) return;
+        setLaunchDir(missile, dirFromLook(missile));
+    }
+
+    @Nullable
+    public static Vec3 getLaunchDir(Entity missile) {
+        return launchDir(missile);
+    }
+
+    @Nullable
+    private static Vec3 launchDir(Entity missile) {
+        CompoundTag nbt = missile.getPersistentData();
+        if (!nbt.contains(NBT_LAUNCH_DX)) return null;
+        Vec3 d = new Vec3(nbt.getDouble(NBT_LAUNCH_DX), nbt.getDouble(NBT_LAUNCH_DY), nbt.getDouble(NBT_LAUNCH_DZ));
+        if (d.lengthSqr() < 1.0e-8) return null;
+        return d.normalize();
+    }
+
+    private static void applyLook(Entity missile, Vec3 dir, boolean snapOld) {
+        if (dir == null || dir.lengthSqr() < 1.0e-8) return;
+        double horiz = Math.sqrt(dir.x * dir.x + dir.z * dir.z);
+        float yRot = (float) (Math.toDegrees(Math.atan2(dir.x, dir.z)));
+        float xRot = (float) (Math.toDegrees(Math.atan2(dir.y, horiz)));
+        missile.setYRot(yRot);
+        missile.setXRot(xRot);
+        if (snapOld) {
+            missile.yRotO = yRot;
+            missile.xRotO = xRot;
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLevelTick(TickEvent.LevelTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) return;
+        if (event.level.isClientSide()) return;
+        tickFreefallLookEnd(event.level);
+    }
+
+    /**
+     * 箭矢会按世界速度改朝向。高速时世界速度≈航迹，模型应对准航迹而不是再盖回挂架轴。
+     */
+    public static void tickFreefallLookEnd(Level level) {
+        if (FREEFALL_ACTIVE.isEmpty()) return;
+        Iterator<Map.Entry<Integer, ResourceKey<Level>>> it = FREEFALL_ACTIVE.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<Integer, ResourceKey<Level>> e = it.next();
+            if (!e.getValue().equals(level.dimension())) continue;
+            Entity ent = level.getEntity(e.getKey());
+            if (ent == null || !ent.isAlive() || !inFreefall(ent)
+                    || com.yourname.radaraddon.munition.runtime.MunitionRuntime.managed(ent)) {
+                it.remove();
+                continue;
+            }
+            reassertLaunchLook(ent, false);
+        }
+    }
+
+    public static boolean tickSuppressFlight(Entity missile) {
+        if (missile == null) return false;
+        if(com.yourname.radaraddon.munition.runtime.MunitionRuntime.managed(missile))return true;
+        if (!isDropTagged(missile)) return false;
+        CompoundTag nbt = missile.getPersistentData();
+        if (!nbt.getBoolean(NBT_AAM) && isAamMissile(missile)) {
+            nbt.putBoolean(NBT_AAM, true);
+            if (!missile.level().isClientSide()) {
+                BreadMissileVsSafety.rememberLaunchContext(missile);
+            }
+        }
+        if (isDud(missile)) {
+            if (!missile.level().isClientSide()) tickDud(missile);
+            return true;
+        }
+        int ff = freefallTicks(missile);
+        if (missile.tickCount <= ff) {
+            if (launchDir(missile) == null) setLaunchDir(missile, dirFromLook(missile));
+            stabilizeFreefall(missile);
+            trackFreefall(missile);
+            if (missile.tickCount == 1 && !missile.level().isClientSide()) {
+                RackVsLaunch.logEntityOrient("freefall_t1", missile,
+                        BlockPos.containing(missile.position()), launchDir(missile));
+            }
+            if (com.yourname.radaraddon.munition.MissileBurnout.overRange(missile, 0)) {
+                com.yourname.radaraddon.munition.MissileBurnout.cutMotor(missile);
+                return false;
+            }
+            return true;
+        }
+        FREEFALL_ACTIVE.remove(missile.getId());
+        if (missile.tickCount == ff + 1) {
+            kickstartAfterFreefall(missile);
+        }
+        if (!missile.level().isClientSide()) {
+            missile.setNoGravity(true);
+        }
+        return false;
+    }
+
+    private static void stabilizeFreefall(Entity missile) {
+        missile.setNoGravity(false);
+        Vec3 launch = launchDir(missile);
+        if (launch == null) return;
+
+        if (!missile.level().isClientSide()) {
+            Vec3 vel = missile.getDeltaMovement();
+            Vec3 axis = launch.lengthSqr() > 1.0e-8
+                    ? com.yourname.radaraddon.flight.MunitionKinematics.toEntityDir(missile, launch).normalize()
+                    : null;
+            if (axis != null) {
+                double along = vel.dot(axis);
+                if (along < FREEFALL_MIN_FORWARD) {
+                    missile.setDeltaMovement(vel.add(axis.scale(FREEFALL_MIN_FORWARD - along)));
+                }
+            }
+        }
+        reassertLaunchLook(missile, false);
+    }
+
+    private static void kickstartAfterFreefall(Entity missile) {
+        reassertLaunchLook(missile, true);
+    }
+
+    public static boolean tryBecomeDudBeforeEngine(Entity missile) {
+        if (missile == null || missile.level().isClientSide()) return false;
+        if (!isAamMissile(missile) || isDud(missile)) return false;
+        if (missile.tickCount > freefallTicks(missile)) return false;
+        becomeDud(missile);
+        return true;
+    }
+
+    public static void becomeDud(Entity missile) {
+        if (missile == null) return;
+        CompoundTag nbt = missile.getPersistentData();
+        nbt.putBoolean(NBT_AAM, true);
+        nbt.putBoolean(NBT_DUD, true);
+        nbt.putInt(NBT_GROUND_TICK, 0);
+        missile.setDeltaMovement(Vec3.ZERO);
+        missile.setNoGravity(true);
+        missile.clearFire();
+        FREEFALL_ACTIVE.remove(missile.getId());
+        if (missile instanceof AbstractArrow arrow) {
+            arrow.setCritArrow(false);
+            arrow.setBaseDamage(0);
+            arrow.pickup = AbstractArrow.Pickup.ALLOWED;
+        }
+        nbt.remove("target_ship");
+        nbt.remove("ai_target_ship");
+        nbt.putBoolean("radaraddon_guided", false);
+    }
+
+    private static void tickDud(Entity missile) {
+        CompoundTag nbt = missile.getPersistentData();
+        int t = nbt.getInt(NBT_GROUND_TICK) + 1;
+        nbt.putInt(NBT_GROUND_TICK, t);
+        missile.setDeltaMovement(Vec3.ZERO);
+        missile.setNoGravity(true);
+        if (missile instanceof AbstractArrow arrow) {
+            try {
+                arrow.setDeltaMovement(Vec3.ZERO);
+            } catch (Throwable ignored) {}
+        }
+        if (t >= GROUND_DESPAWN_TICKS) {
+            missile.discard();
+        }
+    }
+
+    public static boolean handleInGroundTick(Entity missile) {
+        if (!isDropTagged(missile)) return false;
+        if (isDud(missile)) {
+            tickDud(missile);
+            return true;
+        }
+        if (missile.tickCount <= freefallTicks(missile)) {
+            becomeDud(missile);
+            return true;
+        }
+        return false;
+    }
+
+    public static ItemStack pickupStackFor(Entity missile) {
+        if (missile instanceof Closemissile2tansheEntity) {
+            return new ItemStack(MianbaosModernwarfareModItems.CLOSEMISSILE_2.get());
+        }
+        if (missile instanceof Closemissile1tansheEntity) {
+            return new ItemStack(MianbaosModernwarfareModItems.CLOSEMISSILE_1.get());
+        }
+        if (missile instanceof Farmissile2tansheEntity) {
+            return new ItemStack(MianbaosModernwarfareModItems.FAR_MISSILE_2.get());
+        }
+        if (missile instanceof Farmissile1tansheEntity) {
+            return new ItemStack(MianbaosModernwarfareModItems.FAR_MISSILE_1.get());
+        }
+        if (missile instanceof Missile2tansheEntity) {
+            return new ItemStack(MianbaosModernwarfareModItems.MEDIUM_MISSILE.get());
+        }
+        return ItemStack.EMPTY;
+    }
+
+    @SubscribeEvent
+    public static void onEntityInteract(PlayerInteractEvent.EntityInteract event) {
+        if (event.getLevel().isClientSide()) return;
+        Entity target = event.getTarget();
+        if (!isDud(target) || !isDropTagged(target)) return;
+        Player player = event.getEntity();
+        if (player == null) return;
+        ItemStack stack = pickupStackFor(target);
+        if (stack.isEmpty()) return;
+        if (!player.getInventory().add(stack)) {
+            player.drop(stack, false);
+        }
+        event.getLevel().playSound(null, target.blockPosition(), SoundEvents.ITEM_PICKUP,
+                SoundSource.PLAYERS, 0.6f, 1.0f);
+        target.discard();
+        event.setCanceled(true);
+        if (player instanceof ServerPlayer) {
+            player.swing(event.getHand() == null ? InteractionHand.MAIN_HAND : event.getHand(), true);
+        }
+    }
+}

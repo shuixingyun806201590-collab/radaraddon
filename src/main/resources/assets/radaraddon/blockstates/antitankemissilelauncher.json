@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/antitankemissilelauncher",
+      "y": 180
+    },
+    "facing=east": {
+      "model": "radaraddon:block/antitankemissilelauncher",
+      "y": 270
+    },
+    "facing=south": {
+      "model": "radaraddon:block/antitankemissilelauncher",
+      "y": 0
+    },
+    "facing=west": {
+      "model": "radaraddon:block/antitankemissilelauncher",
+      "y": 90
+    }
+  }
+}

@@ -1,0 +1,45 @@
+package com.yourname.radaraddon.munition.terrain;
+
+import net.minecraft.world.level.LevelHeightAccessor;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.core.Holder;
+import net.minecraft.core.HolderGetter;
+import net.minecraft.world.level.biome.BiomeSource;
+import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
+import net.minecraft.world.level.levelgen.synth.NormalNoise;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Detached vanilla column: immutable settings plus a generator/random pair per worker.
+ * It holds no Level and never calls the live world's generator or requests a chunk.
+ */
+public final class AmmoVanillaHeightColumn implements AmmoHeightColumn {
+    private final BiomeSource biomes;
+    private final Holder<NoiseGeneratorSettings> settings;
+    private final HolderGetter<NormalNoise.NoiseParameters> noises;
+    private final long seed;
+    private final ConcurrentHashMap<Thread, AmmoVanillaHeightSampler> samplers = new ConcurrentHashMap<>();
+    private final LevelHeightAccessor height;
+
+    public AmmoVanillaHeightColumn(BiomeSource biomes, Holder<NoiseGeneratorSettings> settings,
+                                   HolderGetter<NormalNoise.NoiseParameters> noises, long seed, LevelHeightAccessor height) {
+        this.biomes = biomes; this.settings = settings; this.noises = noises; this.seed = seed;
+        this.height = height;
+    }
+
+    @Override
+    public int sample(int blockX, int blockZ) {
+        if (settings == null || noises == null || height == null) return Integer.MIN_VALUE;
+        if (!Thread.currentThread().getName().startsWith("radaraddon-base-height-")) return Integer.MIN_VALUE;
+        if (Math.abs((long) blockX) > 30_000_000L || Math.abs((long) blockZ) > 30_000_000L) {
+            return Integer.MIN_VALUE;
+        }
+        try {
+            AmmoVanillaHeightSampler sampler = samplers.computeIfAbsent(Thread.currentThread(),
+                    unused -> new AmmoVanillaHeightSampler(biomes, settings, noises, seed));
+            return sampler.generator.getBaseHeight(blockX, blockZ, Heightmap.Types.WORLD_SURFACE_WG, height, sampler.random);
+        } catch (Throwable ignored) {
+            return Integer.MIN_VALUE;
+        }
+    }
+}

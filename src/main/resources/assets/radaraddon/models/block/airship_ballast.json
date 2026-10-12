@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "radaraddon:block/submersible_controller_side"
+  }
+}

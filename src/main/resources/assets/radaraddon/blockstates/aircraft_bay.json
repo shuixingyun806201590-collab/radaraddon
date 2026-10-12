@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "radaraddon:block/aircraft_bay" },
+    "facing=south": { "model": "radaraddon:block/aircraft_bay", "y": 180 },
+    "facing=west":  { "model": "radaraddon:block/aircraft_bay", "y": 270 },
+    "facing=east":  { "model": "radaraddon:block/aircraft_bay", "y": 90 }
+  }
+}

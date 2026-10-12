@@ -1,0 +1,126 @@
+{
+  "id": "tutorial_radar",
+  "title": "教程·简易雷达站",
+  "published": true,
+  "builtin": true,
+  "nodes": [
+    {
+      "id": "n0",
+      "speaker": "米露",
+      "portrait": "idle",
+      "text": "好。第一课：简易雷达站。先搭天线和馈源，船才能「看见」；再装搜索找人、火控死锁。",
+      "next": "n1",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n1",
+      "speaker": "米露",
+      "portrait": "wonder",
+      "text": "顺序别反。天线是机械轴承，前方组装反射面，正中插馈源——没馈源不辐射。搜索和火控都绑这面锅，必须同船。",
+      "next": "n2",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n2",
+      "speaker": "米露",
+      "portrait": "talk_pout",
+      "text": "控制台：右键打开。先看整页，再上电，再 ANT 绑定天线。波段 L/S/C 是距离跟分辨力的交易。SCAN 转圈找，点航迹锁定。",
+      "next": "n3",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n3",
+      "speaker": "米露",
+      "portrait": "smile",
+      "cmd": "flag set tutorial_radar_done",
+      "text": "右边大窗就是思索。会先搭天线和馈源，再打开和真机一样的搜索雷达 GUI：先看整页，再放大底栏、ANT、PPI。点进去看全屏，ESC 回来。",
+      "next": "n4",
+      "media": "lesson:radar_station",
+      "choices": []
+    },
+    {
+      "id": "n4",
+      "speaker": "米露",
+      "portrait": "gentle",
+      "text": "PPI 上的点就是回波。点它锁定，制导弹药才知道往哪飞。",
+      "next": "n5",
+      "media": "lesson:radar_station",
+      "choices": []
+    },
+    {
+      "id": "n5",
+      "speaker": "米露",
+      "portrait": "wry",
+      "text": "搜索雷达是「看见谁」。火控雷达是「盯死谁」。没有搜索，跟踪经常两眼一抹黑；没有跟踪，炮口对不准、导弹也喂不进稳定航迹。",
+      "next": "n6",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n6",
+      "speaker": "米露",
+      "portrait": "brow_open",
+      "text": "再看思索后半：火控雷达上场，搜索把接触交给它死锁。演习 PPI 上会出现船和飞机。",
+      "next": "n7",
+      "media": "lesson:radar_station",
+      "choices": []
+    },
+    {
+      "id": "n7",
+      "speaker": "米露",
+      "portrait": "idle",
+      "text": "实装顺序：天线+馈源，再搜索、再跟踪，都接电、同船。科技树先研究「搜索雷达」才能产，跟踪是下一节点。",
+      "next": "n8",
+      "media": "lesson:radar_station",
+      "choices": []
+    },
+    {
+      "id": "n8",
+      "speaker": "米露",
+      "portrait": "shade_sneer",
+      "text": "小测验。别蒙。简易雷达站里，搜索雷达和火控雷达各干什么？",
+      "next": "",
+      "media": "",
+      "choices": [
+        { "label": "搜索找 · 火控锁", "next": "n_ok" },
+        { "label": "两台都是装饰", "next": "n_bad" },
+        { "label": "火控负责扫海", "next": "n_bad" }
+      ]
+    },
+    {
+      "id": "n_bad",
+      "speaker": "米露",
+      "portrait": "dislike",
+      "text": "……你是在逗我吗。回去把那两段思索再看一遍。搜索找，火控锁。记不住就别往船上堆导弹。",
+      "next": "n6",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n_ok",
+      "speaker": "米露",
+      "portrait": "smirk",
+      "cmd": "flag set tutorial_radar_done",
+      "text": "及格。这一课记在你频道里了。大厅里点「科技」可以开始研究搜索雷达。下一章在右边目录：基础发射单元。",
+      "next": "n_end",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n_end",
+      "speaker": "米露",
+      "portrait": "gentle",
+      "text": "需要再看思索，随时回教程目录。挂断也行，我还在频道上。",
+      "next": "",
+      "media": "",
+      "choices": [
+        { "label": "教程目录", "next": "@tutorial_hub" },
+        { "label": "回大厅对话", "next": "@welcome" },
+        { "label": "挂断", "next": "" }
+      ]
+    }
+  ]
+}

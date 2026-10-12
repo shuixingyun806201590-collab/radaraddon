@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/fan_bu_bing_liu_dan_4sha_se_",
+  "textures": {
+    "all": "radaraddon:block/fan_bu_bing_liu_dan_sha_se_",
+    "particle": "radaraddon:block/fan_bu_bing_liu_dan_sha_se_",
+    "1": "radaraddon:block/fan_bu_bing_liu_dan_sha_se_"
+  },
+  "render_type": "solid"
+}

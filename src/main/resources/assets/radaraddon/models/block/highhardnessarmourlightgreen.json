@@ -1,0 +1,8 @@
+{
+  "parent": "block/cube_all",
+  "textures": {
+    "all": "radaraddon:block/gao_ying_du_zhuang_jia_gang_liang_lu_se_",
+    "particle": "radaraddon:block/gao_ying_du_zhuang_jia_gang_liang_lu_se_"
+  },
+  "render_type": "solid"
+}

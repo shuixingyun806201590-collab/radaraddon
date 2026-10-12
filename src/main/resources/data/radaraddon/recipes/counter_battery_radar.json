@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "IRI",
+    "RAR",
+    "ICI"
+  ],
+  "key": {
+    "I": { "item": "minecraft:iron_ingot" },
+    "R": { "item": "minecraft:redstone" },
+    "A": { "item": "radaraddon:radar_antenna" },
+    "C": { "item": "minecraft:comparator" }
+  },
+  "result": {
+    "item": "radaraddon:counter_battery_radar"
+  }
+}

@@ -1,0 +1,108 @@
+{
+  "id": "tutorial_launch",
+  "title": "教程·基础发射单元",
+  "published": true,
+  "builtin": true,
+  "nodes": [
+    {
+      "id": "n0",
+      "speaker": "米露",
+      "portrait": "idle",
+      "text": "第二课：基础发射单元。上一课让船「看见」。现在要盯死，再把弹打出去。",
+      "next": "n1",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n1",
+      "speaker": "米露",
+      "portrait": "talk_pout",
+      "text": "跟踪雷达（火控）和搜索同船、都要电、绑同一面锅。搜索找，火控锁。底栏 TO FC 把航迹交给它，输出 STT。",
+      "next": "n2",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n2",
+      "speaker": "米露",
+      "portrait": "wonder",
+      "text": "挂架两种放法。一：直接放甲板，火控能扫到就打。二：架在 CBC 火炮底座上，中心在底座上方 2 格，空着手右键组装，跟大炮一样俯仰偏航。空着手右键空架不会变成带弹的。",
+      "next": "n3",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n3",
+      "speaker": "米露",
+      "portrait": "smile",
+      "cmd": "flag set tutorial_launch_done",
+      "text": "右边思索按你那份原理图搭：空架、带弹的甲板架、底座上的带弹架。会打开和真机一样的火控 GUI：WEAPONS 点发射。锁飞机再打下来。点窗全屏。",
+      "next": "n4",
+      "media": "lesson:launch_unit",
+      "choices": []
+    },
+    {
+      "id": "n4",
+      "speaker": "米露",
+      "portrait": "brow_open",
+      "text": "演习顺序：搜索 SCAN 看见 AIR → 点航迹锁飞机 → 火控 WEAPONS 点那行「发射」。锁船打不掉那架飞机。",
+      "next": "n5",
+      "media": "lesson:launch_unit",
+      "choices": []
+    },
+    {
+      "id": "n5",
+      "speaker": "米露",
+      "portrait": "wry",
+      "text": "离架后挂架变回空的，再拿对应导弹右键装填。漏斗和机械臂也能装。很多弹没有锁就射不出去。",
+      "next": "n6",
+      "media": "lesson:launch_unit",
+      "choices": []
+    },
+    {
+      "id": "n6",
+      "speaker": "米露",
+      "portrait": "shade_sneer",
+      "text": "小测验。挂架只能放在火炮底座上吗？",
+      "next": "",
+      "media": "",
+      "choices": [
+        { "label": "甲板也能直接打", "next": "n_ok" },
+        { "label": "只能放底座上", "next": "n_bad" },
+        { "label": "空着手右键就能装弹", "next": "n_bad" }
+      ]
+    },
+    {
+      "id": "n_bad",
+      "speaker": "米露",
+      "portrait": "dislike",
+      "text": "回去看思索。甲板能直接放；底座是为了俯仰偏航。空着手右键装不了弹。",
+      "next": "n4",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n_ok",
+      "speaker": "米露",
+      "portrait": "smirk",
+      "cmd": "flag set tutorial_launch_done",
+      "text": "及格。甲板直接打，底座用来转。锁上飞机再 FIRE。下一章是垂发：先注油，火控或坐标指示器都能打。",
+      "next": "n_end",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n_end",
+      "speaker": "米露",
+      "portrait": "gentle",
+      "text": "右边目录随时换章。思索 ESC 回来。",
+      "next": "",
+      "media": "",
+      "choices": [
+        { "label": "教程目录", "next": "@tutorial_hub" },
+        { "label": "回大厅对话", "next": "@welcome" },
+        { "label": "挂断", "next": "" }
+      ]
+    }
+  ]
+}

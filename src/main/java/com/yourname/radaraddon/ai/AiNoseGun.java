@@ -1,0 +1,231 @@
+package com.yourname.radaraddon.ai;
+
+import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.registries.ForgeRegistries;
+import rbasamoyai.createbigcannons.munitions.autocannon.AbstractAutocannonProjectile;
+
+/**
+ * 机头固定机炮：炮弹沿当前机头飞，不跟踪。
+ * 一次攻击最长点射 3 秒，打满再冷却 5 秒；过靶/拉开后剩余点射作废，下一趟重新给满 3 秒。
+ * 顶层类，勿写内部 record。
+ */
+public final class AiNoseGun {
+
+	public static final float MUZZLE = 14.0f;
+	/** 格/秒；`MUZZLE` 是格/tick。 */
+	public static final double MUZZLE_MPS = MUZZLE * 20.0;
+	/** 原版重力 0.05 格/tick² → 0.5 * 0.05 * 20²。 */
+	public static final double DROP_K = 10.0;
+	public static final double TOF_MAX = 1.0;
+	/** 对空开火线：180 再提前约 1 秒接近（~70 格/秒）。450 只拉机头。 */
+	public static final double FIRE_HORIZ = 250.0;
+	/** 对空机头锥约 8°。4° 会拖到贴脸，16° 横切打空。 */
+	public static final double AIR_DOT = 0.99;
+	public static final int BURST_TICKS = 60;
+	public static final int COOL_TICKS = 100;
+	public static final float RPM = 900.0f;
+	private static final int IDLE_FLUSH = 10;
+	/** 约 16°：机头没拉到提前点就不打，避免 78° 锥里把点射打空再冷却。 */
+	public static final double MIN_DOT = 0.96;
+	private static final float SHOTS_PER_TICK = RPM / 60.0f / 20.0f;
+	private static final float SPREAD = 0.22f;
+	private static final int LIFE = 80;
+	private static final ResourceLocation AP_ID = new ResourceLocation("createbigcannons", "ap_autocannon");
+	private static final ResourceLocation FLAK_ID = new ResourceLocation("createbigcannons", "flak_autocannon");
+	private static final ResourceLocation SOUND_CBC = new ResourceLocation("createbigcannons", "fire_autocannon");
+	private static final ResourceLocation SOUND_OURS = new ResourceLocation("radaraddon", "auto_cannon_fire");
+
+	private int burstLeft;
+	private int coolLeft;
+	private float acc;
+	private int idleTicks;
+
+	public boolean bursting() {
+		return burstLeft > 0;
+	}
+
+	public boolean cooling() {
+		return coolLeft > 0;
+	}
+
+	/** 炮弹不继承本机速度：瞄准点 = 目标 + 目标速度(m/s)×飞行秒 + 重力抬高。 */
+	public static Vec3 intercept(Vec3 own, Vec3 tgt, Vec3 tgtVelMps) {
+		if (own == null || tgt == null) {
+			return tgt;
+		}
+		Vec3 tv = tgtVelMps == null ? Vec3.ZERO : tgtVelMps;
+		double t = own.distanceTo(tgt) / MUZZLE_MPS;
+		if (t > TOF_MAX) {
+			t = TOF_MAX;
+		}
+		Vec3 aim = tgt;
+		for (int i = 0; i < 3; i++) {
+			aim = new Vec3(
+					tgt.x + tv.x * t,
+					tgt.y + tv.y * t + DROP_K * t * t,
+					tgt.z + tv.z * t);
+			t = own.distanceTo(aim) / MUZZLE_MPS;
+			if (t > TOF_MAX) {
+				t = TOF_MAX;
+			}
+		}
+		return aim;
+	}
+
+	public static double fireDot(double range) {
+		return AIR_DOT;
+	}
+
+	public static double tofSec(Vec3 own, Vec3 aim) {
+		if (own == null || aim == null) {
+			return 0.0;
+		}
+		double t = own.distanceTo(aim) / MUZZLE_MPS;
+		return t > TOF_MAX ? TOF_MAX : t;
+	}
+
+	/** 本 tick 没进机炮窗口：冷却继续走，点射剩余超过半秒空隙就作废。 */
+	public void rest() {
+		idleTicks++;
+		if (coolLeft > 0) {
+			coolLeft--;
+		}
+		if (idleTicks >= IDLE_FLUSH && burstLeft > 0) {
+			burstLeft = 0;
+			acc = 0.0f;
+		}
+	}
+
+	public void tick(ServerLevel sl, Object ship, long myId, double tx, double ty, double tz) {
+		tick(sl, ship, myId, tx, ty, tz, MIN_DOT);
+	}
+
+	public void tick(ServerLevel sl, Object ship, long myId, double tx, double ty, double tz, double minDot) {
+		if (sl == null || ship == null || myId == 0L) {
+			return;
+		}
+		double need = minDot > 0.5 && minDot < 1.0 ? minDot : MIN_DOT;
+		if (!VS2ReflectionHelper.isLiveMinecraftLevel(sl)) {
+			return;
+		}
+		idleTicks = 0;
+		if (coolLeft > 0) {
+			coolLeft--;
+			return;
+		}
+		Vec3 center = VS2ReflectionHelper.getRawPositionInWorld(ship);
+		if (center == null) {
+			center = VS2ReflectionHelper.getShipPos(ship);
+		}
+		Vec3 nose = VS2ReflectionHelper.getShipNose(ship);
+		if (nose == null) {
+			nose = VS2ReflectionHelper.getShipForward(ship);
+		}
+		if (center == null || nose == null || nose.lengthSqr() < 1.0e-8) {
+			return;
+		}
+		nose = nose.normalize();
+		double fx = tx - center.x;
+		double fy = ty - center.y;
+		double fz = tz - center.z;
+		double ahead = fx * nose.x + fy * nose.y + fz * nose.z;
+		double nlen = Math.sqrt(fx * fx + fy * fy + fz * fz);
+		double ndot = nlen < 1.0e-4 ? 0.0 : ahead / nlen;
+		if (ahead <= 0.0) {
+			acc = 0.0f;
+			return;
+		}
+		if (ndot < need) {
+			acc = 0.0f;
+			return;
+		}
+		AABB box = VS2ReflectionHelper.getShipAABB(ship);
+		double half = 8.0;
+		if (box != null) {
+			half = Math.abs(nose.x) * box.getXsize() * 0.5
+					+ Math.abs(nose.y) * box.getYsize() * 0.5
+					+ Math.abs(nose.z) * box.getZsize() * 0.5;
+			if (half < 4.0) {
+				half = 4.0;
+			}
+		}
+		Vec3 spawn = center.add(nose.scale(half + 2.5));
+		if (box != null) {
+			AABB own = box.inflate(1.0);
+			for (int i = 0; i < 24 && own.contains(spawn); i++) {
+				spawn = spawn.add(nose.scale(1.2));
+			}
+		}
+		if (burstLeft <= 0) {
+			burstLeft = BURST_TICKS;
+			acc = 1.0f;
+		}
+		acc += SHOTS_PER_TICK;
+		while (acc >= 1.0f && burstLeft > 0) {
+			acc -= 1.0f;
+			boolean ap = spawnAlong(sl, spawn, nose, myId, true);
+			boolean flak = spawnAlong(sl, spawn, nose, myId, false);
+			if (ap || flak) {
+				playSound(sl, spawn);
+			}
+		}
+		burstLeft--;
+		if (burstLeft <= 0) {
+			coolLeft = COOL_TICKS;
+			acc = 0.0f;
+		}
+	}
+
+	private static boolean spawnAlong(ServerLevel sl, Vec3 spawn, Vec3 dir, long myId, boolean ap) {
+		EntityType<?> type = ForgeRegistries.ENTITY_TYPES.getValue(ap ? AP_ID : FLAK_ID);
+		if (type == null) {
+			return false;
+		}
+		Entity e = type.create(sl);
+		if (e == null) {
+			return false;
+		}
+		double len = dir.length();
+		if (len < 1.0e-4) {
+			return false;
+		}
+		double dx = dir.x / len;
+		double dy = dir.y / len;
+		double dz = dir.z / len;
+		e.setPos(spawn.x, spawn.y, spawn.z);
+		e.getPersistentData().putLong("radaraddon_host_ship", myId);
+		if (e instanceof AbstractAutocannonProjectile auto) {
+			auto.setLifetime(LIFE);
+			auto.setTracer(true);
+			auto.shoot(dx, dy, dz, MUZZLE, SPREAD);
+		} else if (e instanceof Projectile p) {
+			p.shoot(dx, dy, dz, MUZZLE, SPREAD);
+		} else {
+			e.setDeltaMovement(dx * MUZZLE, dy * MUZZLE, dz * MUZZLE);
+		}
+		sl.addFreshEntity(e);
+		return true;
+	}
+
+	private static void playSound(ServerLevel sl, Vec3 at) {
+		SoundEvent sound = ForgeRegistries.SOUND_EVENTS.getValue(SOUND_CBC);
+		if (sound == null) {
+			sound = ForgeRegistries.SOUND_EVENTS.getValue(SOUND_OURS);
+		}
+		if (sound == null) {
+			return;
+		}
+		float pitch = 0.9f + sl.random.nextFloat() * 0.25f;
+		sl.playSound(null, at.x, at.y, at.z, sound, SoundSource.BLOCKS, 2.4f, pitch);
+	}
+
+}

@@ -1,0 +1,7 @@
+{
+  "parent": "radaraddon:custom/yao_chi_",
+  "textures": {
+    "0": "radaraddon:block/yao_chi_",
+    "particle": "radaraddon:item/yao_chi_"
+  }
+}

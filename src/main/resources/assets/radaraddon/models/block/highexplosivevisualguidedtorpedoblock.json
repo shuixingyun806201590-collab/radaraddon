@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/gao_bao_shi_jue_zhi_dao_yu_lei_",
+  "textures": {
+    "all": "radaraddon:block/gao_bao_shi_jue_zhi_dao_yu_lei_",
+    "particle": "radaraddon:block/gao_bao_shi_jue_zhi_dao_yu_lei_",
+    "0": "radaraddon:block/gao_bao_shi_jue_zhi_dao_yu_lei_"
+  },
+  "render_type": "solid"
+}

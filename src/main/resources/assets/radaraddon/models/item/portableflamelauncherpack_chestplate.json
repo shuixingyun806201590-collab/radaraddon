@@ -1,0 +1,6 @@
+{
+  "parent": "item/generated",
+  "textures": {
+    "layer0": "radaraddon:item/dan_bing_pen_huo_qi_bei_bao_wu_pin_"
+  }
+}

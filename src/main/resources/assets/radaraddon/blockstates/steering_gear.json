@@ -1,0 +1,229 @@
+{
+    "variants":  {
+                     "facing=north,angle=0":  {
+                                                  "model":  "radaraddon:block/steering_gear"
+                                              },
+                     "facing=east,angle=0":  {
+                                                 "model":  "radaraddon:block/steering_gear",
+                                                 "y":  90
+                                             },
+                     "facing=south,angle=0":  {
+                                                  "model":  "radaraddon:block/steering_gear",
+                                                  "y":  180
+                                              },
+                     "facing=west,angle=0":  {
+                                                 "model":  "radaraddon:block/steering_gear",
+                                                 "y":  270
+                                             },
+                     "facing=north,angle=1":  {
+                                                  "model":  "radaraddon:block/steering_gear"
+                                              },
+                     "facing=east,angle=1":  {
+                                                 "model":  "radaraddon:block/steering_gear",
+                                                 "y":  90
+                                             },
+                     "facing=south,angle=1":  {
+                                                  "model":  "radaraddon:block/steering_gear",
+                                                  "y":  180
+                                              },
+                     "facing=west,angle=1":  {
+                                                 "model":  "radaraddon:block/steering_gear",
+                                                 "y":  270
+                                             },
+                     "facing=north,angle=2":  {
+                                                  "model":  "radaraddon:block/steering_gear"
+                                              },
+                     "facing=east,angle=2":  {
+                                                 "model":  "radaraddon:block/steering_gear",
+                                                 "y":  90
+                                             },
+                     "facing=south,angle=2":  {
+                                                  "model":  "radaraddon:block/steering_gear",
+                                                  "y":  180
+                                              },
+                     "facing=west,angle=2":  {
+                                                 "model":  "radaraddon:block/steering_gear",
+                                                 "y":  270
+                                             },
+                     "facing=north,angle=3":  {
+                                                  "model":  "radaraddon:block/steering_gear"
+                                              },
+                     "facing=east,angle=3":  {
+                                                 "model":  "radaraddon:block/steering_gear",
+                                                 "y":  90
+                                             },
+                     "facing=south,angle=3":  {
+                                                  "model":  "radaraddon:block/steering_gear",
+                                                  "y":  180
+                                              },
+                     "facing=west,angle=3":  {
+                                                 "model":  "radaraddon:block/steering_gear",
+                                                 "y":  270
+                                             },
+                     "facing=north,angle=4":  {
+                                                  "model":  "radaraddon:block/steering_gear"
+                                              },
+                     "facing=east,angle=4":  {
+                                                 "model":  "radaraddon:block/steering_gear",
+                                                 "y":  90
+                                             },
+                     "facing=south,angle=4":  {
+                                                  "model":  "radaraddon:block/steering_gear",
+                                                  "y":  180
+                                              },
+                     "facing=west,angle=4":  {
+                                                 "model":  "radaraddon:block/steering_gear",
+                                                 "y":  270
+                                             },
+                     "facing=north,angle=5":  {
+                                                  "model":  "radaraddon:block/steering_gear"
+                                              },
+                     "facing=east,angle=5":  {
+                                                 "model":  "radaraddon:block/steering_gear",
+                                                 "y":  90
+                                             },
+                     "facing=south,angle=5":  {
+                                                  "model":  "radaraddon:block/steering_gear",
+                                                  "y":  180
+                                              },
+                     "facing=west,angle=5":  {
+                                                 "model":  "radaraddon:block/steering_gear",
+                                                 "y":  270
+                                             },
+                     "facing=north,angle=6":  {
+                                                  "model":  "radaraddon:block/steering_gear"
+                                              },
+                     "facing=east,angle=6":  {
+                                                 "model":  "radaraddon:block/steering_gear",
+                                                 "y":  90
+                                             },
+                     "facing=south,angle=6":  {
+                                                  "model":  "radaraddon:block/steering_gear",
+                                                  "y":  180
+                                              },
+                     "facing=west,angle=6":  {
+                                                 "model":  "radaraddon:block/steering_gear",
+                                                 "y":  270
+                                             },
+                     "facing=north,angle=7":  {
+                                                  "model":  "radaraddon:block/steering_gear"
+                                              },
+                     "facing=east,angle=7":  {
+                                                 "model":  "radaraddon:block/steering_gear",
+                                                 "y":  90
+                                             },
+                     "facing=south,angle=7":  {
+                                                  "model":  "radaraddon:block/steering_gear",
+                                                  "y":  180
+                                              },
+                     "facing=west,angle=7":  {
+                                                 "model":  "radaraddon:block/steering_gear",
+                                                 "y":  270
+                                             },
+                     "facing=north,angle=8":  {
+                                                  "model":  "radaraddon:block/steering_gear"
+                                              },
+                     "facing=east,angle=8":  {
+                                                 "model":  "radaraddon:block/steering_gear",
+                                                 "y":  90
+                                             },
+                     "facing=south,angle=8":  {
+                                                  "model":  "radaraddon:block/steering_gear",
+                                                  "y":  180
+                                              },
+                     "facing=west,angle=8":  {
+                                                 "model":  "radaraddon:block/steering_gear",
+                                                 "y":  270
+                                             },
+                     "facing=north,angle=9":  {
+                                                  "model":  "radaraddon:block/steering_gear"
+                                              },
+                     "facing=east,angle=9":  {
+                                                 "model":  "radaraddon:block/steering_gear",
+                                                 "y":  90
+                                             },
+                     "facing=south,angle=9":  {
+                                                  "model":  "radaraddon:block/steering_gear",
+                                                  "y":  180
+                                              },
+                     "facing=west,angle=9":  {
+                                                 "model":  "radaraddon:block/steering_gear",
+                                                 "y":  270
+                                             },
+                     "facing=north,angle=10":  {
+                                                   "model":  "radaraddon:block/steering_gear"
+                                               },
+                     "facing=east,angle=10":  {
+                                                  "model":  "radaraddon:block/steering_gear",
+                                                  "y":  90
+                                              },
+                     "facing=south,angle=10":  {
+                                                   "model":  "radaraddon:block/steering_gear",
+                                                   "y":  180
+                                               },
+                     "facing=west,angle=10":  {
+                                                  "model":  "radaraddon:block/steering_gear",
+                                                  "y":  270
+                                              },
+                     "facing=north,angle=11":  {
+                                                   "model":  "radaraddon:block/steering_gear"
+                                               },
+                     "facing=east,angle=11":  {
+                                                  "model":  "radaraddon:block/steering_gear",
+                                                  "y":  90
+                                              },
+                     "facing=south,angle=11":  {
+                                                   "model":  "radaraddon:block/steering_gear",
+                                                   "y":  180
+                                               },
+                     "facing=west,angle=11":  {
+                                                  "model":  "radaraddon:block/steering_gear",
+                                                  "y":  270
+                                              },
+                     "facing=north,angle=12":  {
+                                                   "model":  "radaraddon:block/steering_gear"
+                                               },
+                     "facing=east,angle=12":  {
+                                                  "model":  "radaraddon:block/steering_gear",
+                                                  "y":  90
+                                              },
+                     "facing=south,angle=12":  {
+                                                   "model":  "radaraddon:block/steering_gear",
+                                                   "y":  180
+                                               },
+                     "facing=west,angle=12":  {
+                                                  "model":  "radaraddon:block/steering_gear",
+                                                  "y":  270
+                                              },
+                     "facing=north,angle=13":  {
+                                                   "model":  "radaraddon:block/steering_gear"
+                                               },
+                     "facing=east,angle=13":  {
+                                                  "model":  "radaraddon:block/steering_gear",
+                                                  "y":  90
+                                              },
+                     "facing=south,angle=13":  {
+                                                   "model":  "radaraddon:block/steering_gear",
+                                                   "y":  180
+                                               },
+                     "facing=west,angle=13":  {
+                                                  "model":  "radaraddon:block/steering_gear",
+                                                  "y":  270
+                                              },
+                     "facing=north,angle=14":  {
+                                                   "model":  "radaraddon:block/steering_gear"
+                                               },
+                     "facing=east,angle=14":  {
+                                                  "model":  "radaraddon:block/steering_gear",
+                                                  "y":  90
+                                              },
+                     "facing=south,angle=14":  {
+                                                   "model":  "radaraddon:block/steering_gear",
+                                                   "y":  180
+                                               },
+                     "facing=west,angle=14":  {
+                                                  "model":  "radaraddon:block/steering_gear",
+                                                  "y":  270
+                                              }
+                 }
+}

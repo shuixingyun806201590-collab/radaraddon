@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/lu_ji_chui_fa_xun_hang_dao_dan_",
+  "textures": {
+    "all": "radaraddon:block/lu_ji_chui_fa_xun_hang_dao_dan_",
+    "particle": "radaraddon:block/lu_ji_chui_fa_xun_hang_dao_dan_",
+    "0": "radaraddon:block/lu_ji_chui_fa_xun_hang_dao_dan_"
+  },
+  "render_type": "solid"
+}

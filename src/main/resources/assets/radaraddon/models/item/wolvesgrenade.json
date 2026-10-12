@@ -1,0 +1,7 @@
+{
+  "parent": "radaraddon:custom/lang_qun_shou_lei_",
+  "textures": {
+    "0": "radaraddon:block/lang_qun_shou_lei_",
+    "particle": "radaraddon:item/lang_qun_shou_lei_"
+  }
+}

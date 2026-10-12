@@ -1,0 +1,141 @@
+package com.yourname.radaraddon.guidance.aam;
+
+import net.minecraft.world.entity.Entity;
+
+/**
+ * 空空弹种（北约 FOX 呼叫）。
+ * <ul>
+ *   <li>FOX-2 IR：近距红外 — 易被热焰诱饵；无雷达制导</li>
+   *   <li>AA_IR_RADAR：舰载防空红外+雷达双模（portableantiairmissile_2）</li>
+   *   <li>VLS_SAM：陆基垂发防空（groundmissile_3）— 包线对齐远距空空；加速对齐远距空空，自身极速高于空空、低于火控 SAM</li>
+   *   <li>FOX-1 SARH：中距半主动 — 火控/机载持续锁目标则正常制导；脱锁立即丢目标</li>
+ *   <li>FOX-3 ARH：远距主动 — 惯性/数据链中制导，火控脱锁后仍可飞向目标</li>
+ * </ul>
+ */
+public enum AamKind {
+    NONE,
+    IR_FOX2,
+    /** 舰载防空：红外诱饵敏感 + 可用火控雷达锁舰 */
+    AA_IR_RADAR,
+    /** 陆基垂发防空：雷达 FOV+过载；飞距对齐远距空空，加速与远距空空相同，自身极速更高 */
+    VLS_SAM,
+    SARH_FOX1,
+    /** 中距主动档案。面包中距实体仍由 {@link #fromEntity} 标成 SARH。 */
+    ARH_FOX3_MED,
+    ARH_FOX3_FAR;
+
+    public static final String NBT_KIND = "radaraddon_aam_kind";
+
+    /** 垂发 {@code Groundmissile*tansheEntity} 类名里带 {@code missile2}，绝不能当中距空空。 */
+    public static boolean isVlsMunitionName(String cn) {
+        if (cn == null || cn.isEmpty()) return false;
+        String n = cn.toLowerCase();
+        return n.contains("groundmissile") || n.contains("groundnuclear") || n.contains("ground_nuclear");
+    }
+
+    /** kind 12：{@code Groundmissile3tansheEntity} / {@code groundmissile_3tanshe}。 */
+    public static boolean isVlsSamName(String cn) {
+        if (cn == null || cn.isEmpty()) return false;
+        String n = cn.toLowerCase();
+        return n.contains("groundmissile3") || n.contains("groundmissile_3");
+    }
+
+    /** kind 11 集束。 */
+    public static boolean isVlsClusterName(String cn) {
+        if (cn == null || cn.isEmpty()) return false;
+        String n = cn.toLowerCase();
+        if (isVlsSamName(n)) return false;
+        return n.contains("groundmissile2") || n.contains("groundmissile_2");
+    }
+
+    /** 远距空空 {@code Farmissile*tansheEntity}。 */
+    public static boolean isFarAamName(String cn) {
+        if (cn == null || isVlsMunitionName(cn)) return false;
+        return cn.toLowerCase().contains("farmissile");
+    }
+
+    /** 中距空空 {@code Missile2tansheEntity} / {@code missile_2tanshe}，不含垂发。 */
+    public static boolean isMediumAamName(String cn) {
+        if (isVlsMunitionName(cn) || cn == null) return false;
+        String n = cn.toLowerCase();
+        if (n.contains("closemissile") || n.contains("farmissile")) return false;
+        return n.contains("missile2")
+                || n.contains("mediummissile")
+                || n.contains("medium_missile")
+                || (n.contains("medium") && n.contains("missile"));
+    }
+
+    public static boolean isAamClassName(String cn) {
+        if (cn == null) return false;
+        if (isVlsSamName(cn)) return true;
+        if (isVlsMunitionName(cn)) return false;
+        String n = cn.toLowerCase();
+        return n.contains("closemissile")
+                || isFarAamName(n)
+                || n.contains("antiairmissiletanshe")
+                || n.contains("portableantiair")
+                || isMediumAamName(n);
+    }
+
+    public static AamKind fromEntity(Entity e) {
+        if (e == null) return NONE;
+        String cn0 = e.getClass().getName();
+        if (isVlsSamName(cn0)) {
+            String taggedSam = e.getPersistentData().getString(NBT_KIND);
+            if (taggedSam != null && !taggedSam.isEmpty()) {
+                try {
+                    AamKind k = valueOf(taggedSam);
+                    if (k == VLS_SAM) return VLS_SAM;
+                } catch (Exception ignored) {
+                }
+            }
+            return VLS_SAM;
+        }
+        // 必须先于 NBT：旧 tick 可能把垂发-2 错标成 SARH_FOX1
+        if (isVlsMunitionName(cn0)) {
+            e.getPersistentData().remove(NBT_KIND);
+            return NONE;
+        }
+        String tagged = e.getPersistentData().getString(NBT_KIND);
+        if (tagged != null && !tagged.isEmpty()) {
+            try {
+                AamKind k = valueOf(tagged);
+                if (k == ARH_FOX3_MED) return SARH_FOX1;
+                return k;
+            } catch (Exception ignored) {
+            }
+        }
+        String cn = e.getClass().getName().toLowerCase();
+        if (cn.contains("closemissile")) return IR_FOX2;
+        if (isFarAamName(cn)) return ARH_FOX3_FAR;
+        if (isMediumAamName(cn)) {
+            return SARH_FOX1;
+        }
+        if (cn.contains("antiairmissiletanshe") || cn.contains("portableantiair")) {
+            return IR_FOX2;
+        }
+        return NONE;
+    }
+
+    public void tag(Entity e) {
+        if (e != null) e.getPersistentData().putString(NBT_KIND, name());
+    }
+
+    public boolean isAam() {
+        return this != NONE;
+    }
+
+    public boolean isRadar() {
+        return this == SARH_FOX1 || this == ARH_FOX3_MED || this == ARH_FOX3_FAR
+                || this == AA_IR_RADAR || this == VLS_SAM;
+    }
+
+    public boolean isIr() {
+        return this == IR_FOX2 || this == AA_IR_RADAR;
+    }
+
+    /** 纯红外：火控可不绑雷达锁舰；仍可红外锥内自主截获 */
+    public boolean isIrOnly() {
+        return this == IR_FOX2;
+    }
+}

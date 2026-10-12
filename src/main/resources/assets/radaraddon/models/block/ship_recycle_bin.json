@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "top": "radaraddon:block/ship_recycle_bin_top",
+    "front": "radaraddon:block/ship_recycle_bin_front",
+    "side": "radaraddon:block/ship_recycle_bin_side",
+    "particle": "radaraddon:block/ship_recycle_bin_side"
+  }
+}

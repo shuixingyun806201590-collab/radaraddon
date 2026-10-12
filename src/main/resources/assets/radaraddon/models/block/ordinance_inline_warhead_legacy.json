@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/corewarheadconventional",
+  "textures": {
+    "all": "radaraddon:block/solidsteel",
+    "particle": "radaraddon:block/solidsteel",
+    "1": "radaraddon:block/coreheavywarhead"
+  },
+  "render_type": "solid"
+}

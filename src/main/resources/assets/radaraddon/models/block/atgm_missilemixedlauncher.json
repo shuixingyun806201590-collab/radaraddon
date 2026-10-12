@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/dao_dan_fu_he_fa_she_qi_er_xing_",
+  "textures": {
+    "all": "radaraddon:block/dao_dan_fu_he_fa_she_qi_er_xing_",
+    "particle": "radaraddon:block/dao_dan_fu_he_fa_she_qi_er_xing_",
+    "2": "radaraddon:block/dao_dan_fu_he_fa_she_qi_er_xing_"
+  },
+  "render_type": "solid"
+}

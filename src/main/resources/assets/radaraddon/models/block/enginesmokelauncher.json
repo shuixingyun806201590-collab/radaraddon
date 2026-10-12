@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/yin_qing_fa_yan_zhuang_zhi_",
+  "textures": {
+    "all": "radaraddon:block/yin_qing_fa_yan_zhuang_zhi_",
+    "particle": "radaraddon:block/yin_qing_fa_yan_zhuang_zhi_",
+    "0": "radaraddon:block/yin_qing_fa_yan_zhuang_zhi_"
+  },
+  "render_type": "solid"
+}

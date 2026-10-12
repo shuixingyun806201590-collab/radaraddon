@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:block",
+  "random_sequence": "radaraddon:blocks/far_missile_1rack",
+  "pools": [
+    {
+      "rolls": 1.0,
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "radaraddon:far_missile_1rack"
+        }
+      ]
+    }
+  ]
+}

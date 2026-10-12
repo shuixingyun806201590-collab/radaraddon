@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/er_xing_aps_4fa__lu_se_qi_dong_",
+  "textures": {
+    "all": "radaraddon:block/er_xing_aps_qi_dong_",
+    "particle": "radaraddon:block/er_xing_aps_qi_dong_",
+    "1": "radaraddon:block/er_xing_aps_qi_dong_"
+  },
+  "render_type": "solid"
+}

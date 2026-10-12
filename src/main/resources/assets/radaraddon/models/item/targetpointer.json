@@ -1,0 +1,7 @@
+{
+  "parent": "radaraddon:custom/wang_yuan_jing_",
+  "textures": {
+    "1": "radaraddon:block/wang_yuan_jing_",
+    "particle": "radaraddon:item/wang_yuan_jing_"
+  }
+}

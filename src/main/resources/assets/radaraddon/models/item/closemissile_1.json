@@ -1,0 +1,7 @@
+{
+  "parent": "radaraddon:custom/jin_ju_chi_ge_dou_dao_dan_",
+  "textures": {
+    "0": "radaraddon:block/jin_ju_chi_ge_dou_dao_dan_",
+    "particle": "radaraddon:item/jin_ju_chi_ge_dou_dao_dan_"
+  }
+}

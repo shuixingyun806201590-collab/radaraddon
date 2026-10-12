@@ -1,0 +1,7 @@
+{
+  "parent": "radaraddon:custom/fan_dao_dao_dan_",
+  "textures": {
+    "0": "radaraddon:block/fan_dao_dao_dan_",
+    "particle": "radaraddon:item/fan_dao_dao_dan_"
+  }
+}

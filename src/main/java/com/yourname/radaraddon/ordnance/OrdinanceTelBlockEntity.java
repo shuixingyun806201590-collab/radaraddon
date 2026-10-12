@@ -1,0 +1,649 @@
+package com.yourname.radaraddon.ordnance;
+
+import com.simibubi.create.content.contraptions.AbstractContraptionEntity;
+import com.simibubi.create.content.contraptions.Contraption;
+import com.simibubi.create.content.contraptions.ControlledContraptionEntity;
+import com.simibubi.create.content.contraptions.bearing.BearingBlock;
+import com.simibubi.create.content.contraptions.bearing.MechanicalBearingBlockEntity;
+import com.simibubi.create.foundation.utility.AngleHelper;
+import com.simibubi.create.foundation.utility.ServerSpeedProvider;
+import com.verr1.taov.mixinduck.ICannonAccess;
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.bread.cannon.ContraptionRackAccess;
+import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+import rbasamoyai.createbigcannons.cannon_control.cannon_mount.CannonMountInterfaceBlockEntity;
+import rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEntity;
+
+/**
+ * Create 机械轴承 + 自带伺服。不接轴也不会因转速 0 拆结构。
+ * 必须顶层类，禁止内部 record。
+ */
+public class OrdinanceTelBlockEntity extends MechanicalBearingBlockEntity implements ICannonAccess {
+
+	public static final String NBT_YAW = "ord_tel_yaw";
+	public static final String NBT_PITCH = "ord_tel_pitch";
+	public static final float DEFAULT_SLEW_DPS = 45.0F;
+	public static final float MIN_SLEW_DPS = 1.0F;
+	public static final float MAX_SLEW_DPS = 180.0F;
+
+	private float targetAngle;
+	private float slewDegPerSec = DEFAULT_SLEW_DPS;
+	private float minAngle = -180.0F;
+	private float maxAngle = 180.0F;
+	private boolean allowRedstoneFire;
+	private int lastRedstone;
+	private long lastUseTick = Long.MIN_VALUE;
+	private int holdStreak;
+	private boolean pendingAssemble;
+	private float prevYaw;
+	private float prevPitch;
+	private float lastCmdYaw;
+	private float lastCmdPitch;
+	private float restYaw;
+	private float pitchSign = -1.0F;
+	private boolean restPoseReady;
+	private float nestCreateTarget;
+	private float nestCreateAngle;
+	private int nestSyncTicks;
+
+	public OrdinanceTelBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
+		super(type, pos, state);
+	}
+
+	public OrdinanceTelBlockEntity(BlockPos pos, BlockState state) {
+		this(RadarAddonMod.ORDINANCE_TEL_BE.get(), pos, state);
+	}
+
+	public float currentAngle() {
+		return angle;
+	}
+
+	public float targetAngle() {
+		return targetAngle;
+	}
+
+	public float slewDegPerSec() {
+		return slewDegPerSec;
+	}
+
+	public float minAngle() {
+		return minAngle;
+	}
+
+	public float maxAngle() {
+		return maxAngle;
+	}
+
+	public boolean yawAxis() {
+		Direction f = facing();
+		return f.getAxis() == Direction.Axis.Y;
+	}
+
+	public Direction facing() {
+		BlockState st = getBlockState();
+		if (st != null && st.hasProperty(BearingBlock.FACING)) {
+			return st.getValue(BearingBlock.FACING);
+		}
+		return Direction.UP;
+	}
+
+	public void setServo(float target, float dps, float min, float max) {
+		this.slewDegPerSec = Mth.clamp(dps, MIN_SLEW_DPS, MAX_SLEW_DPS);
+		this.minAngle = Mth.clamp(min, -180.0F, 180.0F);
+		this.maxAngle = Mth.clamp(max, -180.0F, 180.0F);
+		if (this.maxAngle < this.minAngle) {
+			float t = this.minAngle;
+			this.minAngle = this.maxAngle;
+			this.maxAngle = t;
+		}
+		setTargetAngle(target);
+	}
+
+	public void setTargetAngle(float deg) {
+		this.targetAngle = clampToLimits(deg);
+		setChanged();
+		sendData();
+	}
+
+	public void setSlewDegPerSec(float dps) {
+		this.slewDegPerSec = Mth.clamp(dps, MIN_SLEW_DPS, MAX_SLEW_DPS);
+		setChanged();
+		sendData();
+	}
+
+	public void plantTarget(double v) {
+		setTargetAngle((float) v);
+	}
+
+	public void plantSpeed(double v) {
+		setSlewDegPerSec((float) v);
+	}
+
+	public void plantMin(double v) {
+		setServo(targetAngle, slewDegPerSec, (float) v, maxAngle);
+	}
+
+	public void plantMax(double v) {
+		setServo(targetAngle, slewDegPerSec, minAngle, (float) v);
+	}
+
+	public void plantAssemble(double v) {
+		if (level == null || level.isClientSide()) {
+			return;
+		}
+		if (v > 0.5) {
+			if (!running) {
+				assemble();
+			}
+		} else if (running) {
+			disassemble();
+		}
+	}
+
+	public void plantFire(double v) {
+		if (v > 0.5) {
+			taov$fire(15, true);
+			taov$fire(0, true);
+		}
+	}
+
+	public double plantOutAngle() {
+		return angle;
+	}
+
+	public double plantOutTarget() {
+		return targetAngle;
+	}
+
+	public double plantOutAssembled() {
+		return running ? 1.0 : 0.0;
+	}
+
+	/** 空手短按：延迟组装，长按会取消并改开 GUI。 */
+	public void requestAssembleToggle() {
+		pendingAssemble = true;
+	}
+
+	/**
+	 * @return true 表示已连点够长，应开 GUI
+	 */
+	public boolean noteUse(long gameTime) {
+		if (gameTime - lastUseTick <= 5L) {
+			holdStreak++;
+		} else {
+			holdStreak = 1;
+		}
+		lastUseTick = gameTime;
+		if (holdStreak >= 2) {
+			pendingAssemble = false;
+		}
+		return holdStreak >= 3;
+	}
+
+	public void onNeighborSignal(int power) {
+		int prev = lastRedstone;
+		lastRedstone = power;
+		if (!allowRedstoneFire || level == null || level.isClientSide()) {
+			return;
+		}
+		if (power > 0 && prev == 0) {
+			taov$fire(15, true);
+			taov$fire(0, true);
+		}
+	}
+
+	public float yaw() {
+		if (yawAxis()) {
+			return angle;
+		}
+		float nested = OrdinanceTelNestOps.readNested(this, true);
+		return Float.isNaN(nested) ? toCreateYaw(lastCmdYaw) : nested;
+	}
+
+	public float pitch() {
+		if (!yawAxis()) {
+			return angle;
+		}
+		float nested = OrdinanceTelNestOps.readNested(this, false);
+		return Float.isNaN(nested) ? toCreatePitch(lastCmdPitch) : nested;
+	}
+
+	public Vec3 aimDir() {
+		if (yawAxis()) {
+			float yawR = fromCreateYaw(angle) * ((float) Math.PI / 180.0F);
+			float pr = fromCreatePitch(pitch()) * ((float) Math.PI / 180.0F);
+			float ch = Mth.cos(pr);
+			return new Vec3(-Mth.sin(yawR) * ch, Mth.sin(pr), Mth.cos(yawR) * ch);
+		}
+		float a = angle * ((float) Math.PI / 180.0F);
+		Direction face = facing();
+		Vec3 axis = new Vec3(face.getStepX(), face.getStepY(), face.getStepZ());
+		Vec3 start = new Vec3(0.0, 1.0, 0.0);
+		if (Math.abs(axis.y) > 0.99) {
+			start = new Vec3(0.0, 0.0, 1.0);
+		}
+		return rotateAround(start, axis, a);
+	}
+
+	private static Vec3 rotateAround(Vec3 v, Vec3 axis, float rad) {
+		Vec3 k = axis.normalize();
+		double cos = Mth.cos(rad);
+		double sin = Mth.sin(rad);
+		Vec3 cross = k.cross(v);
+		double dot = k.dot(v);
+		return v.scale(cos).add(cross.scale(sin)).add(k.scale(dot * (1.0 - cos)));
+	}
+
+	@Override
+	public void assemble() {
+		if (level == null || level.isClientSide() || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
+			return;
+		}
+		if (!(getBlockState().getBlock() instanceof BearingBlock)) {
+			return;
+		}
+		Direction direction = facing();
+		OrdinanceTelContraption contraption = new OrdinanceTelContraption(direction);
+		try {
+			OrdinanceTelNestOps.prepareParent(contraption, level, worldPosition);
+			if (!contraption.assemble(level, worldPosition)) {
+				return;
+			}
+			lastException = null;
+			OrdinanceTelNestOps.peelAndPrepare(contraption, level);
+		} catch (com.simibubi.create.content.contraptions.AssemblyException e) {
+			lastException = e;
+			sendData();
+			return;
+		}
+		contraption.removeBlocksFromWorld(level, BlockPos.ZERO);
+		movedContraption = ControlledContraptionEntity.create(level, this, contraption);
+		BlockPos anchor = worldPosition.relative(direction);
+		movedContraption.setPos(anchor.getX(), anchor.getY(), anchor.getZ());
+		movedContraption.setRotationAxis(direction.getAxis());
+		OrdinanceTelNestOps.prebindKept(this, movedContraption);
+		level.addFreshEntity(movedContraption);
+		OrdinanceTelNestOps.spawnOn(this, movedContraption);
+		OrdinanceTelNestOps.bakeRestPose(this, contraption);
+		com.simibubi.create.AllSoundEvents.CONTRAPTION_ASSEMBLE.playOnServer(level, worldPosition);
+		running = true;
+		angle = 0.0F;
+		sendData();
+		updateGeneratedRotation();
+	}
+
+	@Override
+	public void onSpeedChanged(float previousSpeed) {
+		setChanged();
+	}
+
+	@Override
+	public float getAngularSpeed() {
+		float step = servoStep();
+		if (level != null && level.isClientSide()) {
+			step *= ServerSpeedProvider.get();
+			step += clientAngleDiff / 3.0F;
+		}
+		return step;
+	}
+
+	@Override
+	public void tick() {
+		if (level == null || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
+			return;
+		}
+		boolean userAssemble = assembleNextTick;
+		assembleNextTick = false;
+		if (!level.isClientSide() && pendingAssemble && level.getGameTime() - lastUseTick > 6L) {
+			userAssemble = true;
+			pendingAssemble = false;
+		}
+		super.tick();
+		OrdinanceTelNestOps.tick(this);
+		if (!level.isClientSide() && running && OrdinanceTelNestOps.hasPitchNest(this)) {
+			if (++nestSyncTicks >= 2) {
+				nestSyncTicks = 0;
+				sendData();
+			}
+		}
+		if (!level.isClientSide() && userAssemble) {
+			if (running) {
+				disassemble();
+			} else {
+				assemble();
+			}
+		}
+		if (running && isLimited()) {
+			angle = Mth.clamp(angle, minAngle, maxAngle);
+			applyRotation();
+		}
+		if (level.isClientSide()) {
+			expandContraptionCullBox();
+		}
+	}
+
+	@Override
+	public void write(CompoundTag compound, boolean clientPacket) {
+		compound.putFloat("TelTarget", targetAngle);
+		compound.putFloat("TelSlew", slewDegPerSec);
+		compound.putFloat("TelMin", minAngle);
+		compound.putFloat("TelMax", maxAngle);
+		compound.putBoolean("TelRedstoneFire", allowRedstoneFire);
+		compound.putFloat(NBT_YAW, yaw());
+		compound.putFloat(NBT_PITCH, pitch());
+		compound.putFloat("TelRestYaw", restYaw);
+		compound.putFloat("TelPitchSign", pitchSign);
+		compound.putBoolean("TelRestReady", restPoseReady);
+		compound.putFloat("TelNestTarget", nestCreateTarget);
+		compound.putFloat("TelNestAngle", nestCreateAngle);
+		super.write(compound, clientPacket);
+	}
+
+	@Override
+	protected void read(CompoundTag compound, boolean clientPacket) {
+		if (compound.contains("TelSlew")) {
+			slewDegPerSec = Mth.clamp(compound.getFloat("TelSlew"), MIN_SLEW_DPS, MAX_SLEW_DPS);
+		}
+		if (compound.contains("TelMin") || compound.contains("TelMax")) {
+			minAngle = compound.contains("TelMin") ? compound.getFloat("TelMin") : -180.0F;
+			maxAngle = compound.contains("TelMax") ? compound.getFloat("TelMax") : 180.0F;
+		}
+		allowRedstoneFire = compound.getBoolean("TelRedstoneFire");
+		super.read(compound, clientPacket);
+		if (compound.contains("TelTarget")) {
+			targetAngle = clampToLimits(compound.getFloat("TelTarget"));
+		} else if (compound.contains(NBT_YAW)) {
+			float legacy = yawAxis() ? compound.getFloat(NBT_YAW) : compound.getFloat(NBT_PITCH);
+			targetAngle = clampToLimits(legacy);
+			if (!clientPacket) {
+				angle = targetAngle;
+			}
+		}
+		lastCmdYaw = compound.getFloat(NBT_YAW);
+		lastCmdPitch = compound.getFloat(NBT_PITCH);
+		if (compound.contains("TelRestYaw")) {
+			restYaw = compound.getFloat("TelRestYaw");
+			pitchSign = compound.getFloat("TelPitchSign") >= 0.0F ? 1.0F : -1.0F;
+			restPoseReady = compound.getBoolean("TelRestReady");
+		}
+		if (compound.contains("TelNestTarget")) {
+			nestCreateTarget = compound.getFloat("TelNestTarget");
+		}
+		if (compound.contains("TelNestAngle")) {
+			nestCreateAngle = compound.getFloat("TelNestAngle");
+		}
+	}
+
+	public void setRestPose(float restYawDeg, float sign) {
+		this.restYaw = Mth.wrapDegrees(restYawDeg);
+		this.pitchSign = sign >= 0.0F ? 1.0F : -1.0F;
+		this.restPoseReady = true;
+	}
+
+	public boolean restPoseReady() {
+		return restPoseReady;
+	}
+
+	public void setNestCreateServo(float target, float ang) {
+		this.nestCreateTarget = target;
+		this.nestCreateAngle = ang;
+	}
+
+	public float nestCreateTarget() {
+		return nestCreateTarget;
+	}
+
+	public float nestCreateAngle() {
+		return nestCreateAngle;
+	}
+
+	public float toCreateYaw(float worldYaw) {
+		return Mth.wrapDegrees(restYaw - worldYaw);
+	}
+
+	public float fromCreateYaw(float createAngle) {
+		float h = Mth.wrapDegrees(restYaw - createAngle);
+		return h < 0.0F ? h + 360.0F : h;
+	}
+
+	public float toCreatePitch(float worldPitch) {
+		return Mth.wrapDegrees(pitchSign * wrapLookPitch(worldPitch));
+	}
+
+	public float fromCreatePitch(float createAngle) {
+		return wrapLookPitch(pitchSign * createAngle);
+	}
+
+	public static float wrapLookPitch(float deg) {
+		return Mth.clamp(Mth.wrapDegrees(deg), -90.0F, 90.0F);
+	}
+
+	private float servoStep() {
+		if (!running) {
+			return 0.0F;
+		}
+		float dest = clampToLimits(targetAngle);
+		float diff;
+		if (isLimited()) {
+			diff = dest - angle;
+		} else {
+			diff = AngleHelper.getShortestAngleDiff(angle, dest);
+		}
+		float maxStep = slewDegPerSec / 20.0F;
+		return Mth.clamp(diff, -maxStep, maxStep);
+	}
+
+	private boolean isLimited() {
+		return (maxAngle - minAngle) < 359.0F;
+	}
+
+	private float clampToLimits(float deg) {
+		if (!isLimited()) {
+			return Mth.wrapDegrees(deg);
+		}
+		return Mth.clamp(deg, minAngle, maxAngle);
+	}
+
+	/** 转台组装件转出局部盒时只关视锥裁剪，不改碰撞盒（否则甲板旁会卡进大方块）。 */
+	private void expandContraptionCullBox() {
+		ControlledContraptionEntity ent = movedContraption;
+		if (ent == null || !ent.isAlive()) {
+			return;
+		}
+		ent.noCulling = true;
+	}
+
+	@Override
+	public void taov$setYaw(float value) {
+		prevYaw = lastCmdYaw;
+		lastCmdYaw = value;
+		if (!restPoseReady) {
+			OrdinanceTelNestOps.bakeRestPose(this, null);
+		}
+		float create = toCreateYaw(value);
+		if (yawAxis()) {
+			setTargetAngle(create);
+		} else {
+			OrdinanceTelNestOps.driveYaw(this, create);
+		}
+	}
+
+	@Override
+	public float taov$getYaw() {
+		return fromCreateYaw(yaw());
+	}
+
+	@Override
+	public float taov$getPrevYaw() {
+		return prevYaw;
+	}
+
+	@Override
+	public void taov$setPitch(float value) {
+		float world = wrapLookPitch(value);
+		prevPitch = lastCmdPitch;
+		lastCmdPitch = world;
+		if (!restPoseReady) {
+			OrdinanceTelNestOps.bakeRestPose(this, null);
+		}
+		float create = toCreatePitch(world);
+		if (!yawAxis()) {
+			setTargetAngle(create);
+		} else {
+			OrdinanceTelNestOps.drivePitch(this, create);
+		}
+	}
+
+	@Override
+	public float taov$getPitch() {
+		return fromCreatePitch(pitch());
+	}
+
+	@Override
+	public float taov$getPrevPitch() {
+		return prevPitch;
+	}
+
+	@Override
+	public void taov$fire(int strength, boolean fireChanged) {
+		if (!fireChanged || strength <= 0 || !(level instanceof ServerLevel sl)) {
+			return;
+		}
+		ControlledContraptionEntity ace = movedContraption;
+		if (ace != null && ace.isAlive()) {
+			ContraptionRackAccess.fireAllOn(sl, ace);
+			OrdinanceTelNestOps.fireRiders(sl, ace);
+		}
+	}
+
+	@Override
+	public void taov$assemble() {
+		if (level != null && !level.isClientSide() && !running) {
+			assemble();
+		}
+	}
+
+	@Override
+	public void taov$disassemble() {
+		if (level != null && !level.isClientSide() && running) {
+			disassemble();
+		}
+	}
+
+	@Override
+	public boolean taov$isAssembled() {
+		return running && movedContraption != null && movedContraption.isAlive();
+	}
+
+	@Override
+	public Direction taov$getInitialDirection() {
+		return facing();
+	}
+
+	@Override
+	public PitchOrientedContraptionEntity taov$getContraption() {
+		return null;
+	}
+
+	@Override
+	public boolean taov$isRemoved() {
+		return isRemoved();
+	}
+
+	@Override
+	public BlockPos taov$getBlockPos() {
+		return worldPosition;
+	}
+
+	@Override
+	public ItemStack taov$reloadCannon(ItemStack stack, boolean simulate) {
+		if (stack == null || stack.isEmpty() || movedContraption == null) {
+			return stack == null ? ItemStack.EMPTY : stack;
+		}
+		ItemStack left = ContraptionRackAccess.tryInsert(movedContraption, stack, simulate);
+		return left == null ? stack : left;
+	}
+
+	@Override
+	public CannonMountInterfaceBlockEntity taov$getPitchInterface() {
+		return null;
+	}
+
+	@Override
+	public CannonMountInterfaceBlockEntity taov$getYawInterface() {
+		return null;
+	}
+
+	@Override
+	public Direction taovmod$facing() {
+		return facing();
+	}
+
+	@Override
+	public double taovmod$offset() {
+		return 0.0;
+	}
+
+	@Override
+	public double taov$getReloadTime() {
+		return 5.0;
+	}
+
+	@Override
+	public boolean taov$setExtraSpread(float additionalSpreadCoef) {
+		return true;
+	}
+
+	@Override
+	public boolean taov$canAutoControl() {
+		return true;
+	}
+
+	@Override
+	public double taov$getCannonAddedLifetime() {
+		return 400.0;
+	}
+
+	@Override
+	public void taov$setAllowFireByRedstone(boolean allow) {
+		this.allowRedstoneFire = allow;
+		setChanged();
+	}
+
+	@Override
+	public boolean taov$getAllowFireByRedstone() {
+		return allowRedstoneFire;
+	}
+
+	@Nullable
+	public AbstractContraptionEntity moved() {
+		return movedContraption;
+	}
+
+	@Nullable
+	public ControlledContraptionEntity releaseMoved() {
+		ControlledContraptionEntity e = movedContraption;
+		movedContraption = null;
+		running = false;
+		return e;
+	}
+
+	@Override
+	public void attach(ControlledContraptionEntity contraption) {
+		if (movedContraption != null && movedContraption.isAlive() && contraption != movedContraption) {
+			return;
+		}
+		super.attach(contraption);
+	}
+}

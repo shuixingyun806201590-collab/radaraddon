@@ -1,0 +1,10 @@
+{
+  "multipart": [
+    { "when": { "facing": "north" }, "apply": { "model": "radaraddon:block/torpedo_net", "y": 180 } },
+    { "when": { "facing": "south" }, "apply": { "model": "radaraddon:block/torpedo_net" } },
+    { "when": { "facing": "west" }, "apply": { "model": "radaraddon:block/torpedo_net", "y": 90 } },
+    { "when": { "facing": "east" }, "apply": { "model": "radaraddon:block/torpedo_net", "y": 270 } },
+    { "when": { "facing": "up" }, "apply": { "model": "radaraddon:block/torpedo_net", "x": 90, "y": 180 } },
+    { "when": { "facing": "down" }, "apply": { "model": "radaraddon:block/torpedo_net", "x": 270, "y": 180 } }
+  ]
+}

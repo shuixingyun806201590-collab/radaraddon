@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "radaraddon:block/counter_battery_radar" },
+    "facing=east": { "model": "radaraddon:block/counter_battery_radar", "y": 90 },
+    "facing=south": { "model": "radaraddon:block/counter_battery_radar", "y": 180 },
+    "facing=west": { "model": "radaraddon:block/counter_battery_radar", "y": 270 }
+  }
+}

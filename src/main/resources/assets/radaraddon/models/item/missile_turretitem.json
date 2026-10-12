@@ -1,0 +1,6 @@
+{
+  "parent": "item/generated",
+  "textures": {
+    "layer0": "radaraddon:item/dao_dan_pao_ta_tu_biao_"
+  }
+}

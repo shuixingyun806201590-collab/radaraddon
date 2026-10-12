@@ -1,0 +1,41 @@
+---
+description: VS2 physics — only VsPhysics for ship lookup, force, torque, setStatic (SP = dedicated)
+globs: "**/vs2/**,**/rotor/**,**/block/entity/**Submarine*,**/block/entity/**Submersible*,**/cannon/**,**/arena/**,**/mixin/vs/**"
+alwaysApply: false
+---
+
+# VS 物理唯一入口：`VsPhysics`
+
+此后本模组一切 Valyrian Skies 查船 / 施力 / 冻船，**只走** `com.yourname.radaraddon.vs2.VsPhysics`。单人与专用服同一路径。
+
+## 必须用
+
+| 目的 | API |
+|------|-----|
+| 查船 | `VsPhysics.shipAt` / `allShips` / `shipId` / `mass` / `worldPos` |
+| 线性力（牛顿） | `VsPhysics.applyForce` / `applyForceY` |
+| 力矩 | `VsPhysics.applyTorque` |
+| Δv 冲量 | `VsPhysics.applyDeltaV` |
+| 冻/解 | `VsPhysics.setStatic` |
+| 施力前唤醒 | `VsPhysics.wake` / `wakeById` |
+| Applier | `VsPhysics.attachApplier`（力矩需要；线性力可不依赖） |
+
+## 禁止
+
+1. **专用服上反射 `VSGameUtilsKt`**（DistCleaner / Issue #744）。查船走 `VS2ReflectionHelper`（已由 `VsPhysics` 封装）。
+2. **只调 `ship.setStatic` / 裸反射 setStatic**，不同步 `GameTickForceApplier.setStatic` —— VS 2.3 Applier 会在 `applyForces` 末尾再次 `physShip.setStatic(true)`。
+3. **假设只往 `GameTickForceApplier` 入队就一定出物理力** —— 线性力以冲量（`Δv = F/m/20`）为主通道；GTF 仅作后备。
+4. **用 QoS `FROZEN` 拦推力或周期性清速度** —— 休眠只靠 `setStatic`；`shouldBlockForces` 仅 INVALID。
+5. **新代码直接调 `VSCompat.applyForce*` / `attachGameTickForceApplier`** —— 那些是 `VsPhysics` 内部实现；业务层只 import `VsPhysics`。
+
+## 症状对照
+
+- GUI 有 FORCE、旋翼转、船不动 / 不下潜：多半是 static 与 Applier 不同步，或专用服查船失败。修入口，不要再加旁路。
+- SP 好、专用服坏：禁止用 ClientLevel 重载的 Kt API。
+
+## 改动清单（新功能）
+
+1. 在 `VsPhysics` 增加方法（若现有 API 不够），而不是在 BE / Arena 里新开反射。
+2. 冻船一律 `VsPhysics.setStatic(ship, true/false)`。
+3. 推力/升力/深度控：`wake`（或由 `applyForce` 内部唤醒）→ `applyForce`。
+4. 部署后客户端与**专用服** mods 同步同一 jar。

@@ -1,0 +1,5 @@
+{
+  "variants": {
+    "": { "model": "radaraddon:block/airship_gasbag" }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " I ",
+    "IPI",
+    " I "
+  ],
+  "key": {
+    "I": { "item": "minecraft:iron_ingot" },
+    "P": { "item": "radaraddon:ordinance_ballistic_pylon" }
+  },
+  "result": {
+    "item": "radaraddon:ordinance_ballistic_pylon_tail",
+    "count": 1
+  }
+}

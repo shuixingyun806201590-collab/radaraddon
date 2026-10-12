@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/xue_di_mi_cai_pian_",
+  "textures": {
+    "all": "radaraddon:block/xue_di_mi_cai_",
+    "particle": "radaraddon:block/xue_di_mi_cai_",
+    "0": "radaraddon:block/xue_di_mi_cai_"
+  },
+  "render_type": "cutout_mipped"
+}

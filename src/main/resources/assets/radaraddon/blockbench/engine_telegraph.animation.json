@@ -1,0 +1,39 @@
+{
+	"format_version": "1.8.0",
+	"animations": {
+		"idle": {
+			"loop": true,
+			"animation_length": 3.0,
+			"bones": {
+				"dial": {
+					"rotation": {
+						"0.0": { "vector": [0, 0, 0] },
+						"1.5": { "vector": [0.4, 0, 0] },
+						"3.0": { "vector": [0, 0, 0] }
+					}
+				}
+			}
+		},
+		"click": {
+			"loop": false,
+			"animation_length": 0.28,
+			"bones": {
+				"dial": {
+					"scale": {
+						"0.0": { "vector": [1, 1, 1] },
+						"0.06": { "vector": [1.045, 1.045, 1.02] },
+						"0.16": { "vector": [0.985, 0.985, 1] },
+						"0.28": { "vector": [1, 1, 1] }
+					}
+				},
+				"base": {
+					"position": {
+						"0.0": { "vector": [0, 0, 0] },
+						"0.05": { "vector": [0, -0.25, 0] },
+						"0.28": { "vector": [0, 0, 0] }
+					}
+				}
+			}
+		}
+	}
+}

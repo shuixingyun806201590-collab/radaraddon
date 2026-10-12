@@ -1,0 +1,7 @@
+{
+  "parent": "radaraddon:custom/re_you_dan_dan_yao_",
+  "textures": {
+    "missing": "radaraddon:block/re_you_dan_dan_yao_",
+    "particle": "radaraddon:item/re_you_dan_dan_yao_"
+  }
+}

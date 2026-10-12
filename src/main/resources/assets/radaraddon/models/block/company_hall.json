@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "top": "radaraddon:block/route_board_top",
+    "front": "radaraddon:block/route_board_front",
+    "side": "radaraddon:block/route_board_side",
+    "particle": "radaraddon:block/route_board_front"
+  }
+}

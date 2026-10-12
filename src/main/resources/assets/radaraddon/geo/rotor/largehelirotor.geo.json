@@ -1,0 +1,141 @@
+{
+	"format_version": "1.12.0",
+	"minecraft:geometry": [
+		{
+			"description": {
+				"identifier": "geometry.unknown",
+				"texture_width": 256,
+				"texture_height": 256,
+				"visible_bounds_width": 35,
+				"visible_bounds_height": 9,
+				"visible_bounds_offset": [0, 1.5, 0]
+			},
+			"bones": [
+				{
+					"name": "bone",
+					"pivot": [0, 8, 0],
+					"rotation": [-90, 0, 0],
+					"cubes": [
+						{"origin": [-8, 0, -6], "size": [16, 16, 14], "uv": [80, 127]},
+						{"origin": [-6, 2, -8], "size": [12, 12, 2], "uv": [80, 157]},
+						{"origin": [-3, 5, -42], "size": [6, 6, 34], "uv": [0, 127]}
+					]
+				},
+				{
+					"name": "Propeller",
+					"parent": "bone",
+					"pivot": [0, 8, -16],
+					"cubes": [
+						{"origin": [-5, 3, -32], "size": [10, 10, 10], "uv": [140, 145]}
+					]
+				},
+				{
+					"name": "Blades",
+					"parent": "Propeller",
+					"pivot": [0, 8, -24]
+				},
+				{
+					"name": "Blades3",
+					"parent": "Blades",
+					"pivot": [0, 8, -26],
+					"cubes": [
+						{"origin": [-41, 4, -26], "size": [36, 8, 1], "uv": [140, 127], "mirror": true},
+						{"origin": [-77, 4, -26], "size": [36, 8, 1], "uv": [140, 127], "mirror": true},
+						{"origin": [-113, 4, -26], "size": [36, 8, 1], "uv": [140, 127], "mirror": true},
+						{"origin": [-149, 4, -26], "size": [36, 8, 1], "uv": [140, 127], "mirror": true},
+						{"origin": [-185, 4, -26], "size": [36, 8, 1], "uv": [140, 136], "mirror": true},
+						{"origin": [4, 4, -26], "size": [36, 8, 1], "uv": [140, 127]},
+						{"origin": [40, 4, -26], "size": [36, 8, 1], "uv": [140, 127]},
+						{"origin": [76, 4, -26], "size": [36, 8, 1], "uv": [140, 127]},
+						{"origin": [112, 4, -26], "size": [36, 8, 1], "uv": [140, 127]},
+						{"origin": [148, 4, -26], "size": [36, 8, 1], "uv": [140, 136]}
+					]
+				},
+				{
+					"name": "Blades4",
+					"parent": "Blades",
+					"pivot": [0, 8, -26],
+					"rotation": [0, 0, 90],
+					"cubes": [
+						{"origin": [-41, 4, -26], "size": [36, 8, 1], "uv": [140, 127], "mirror": true},
+						{"origin": [-77, 4, -26], "size": [36, 8, 1], "uv": [140, 127], "mirror": true},
+						{"origin": [-113, 4, -26], "size": [36, 8, 1], "uv": [140, 127], "mirror": true},
+						{"origin": [-149, 4, -26], "size": [36, 8, 1], "uv": [140, 127], "mirror": true},
+						{"origin": [-185, 4, -26], "size": [36, 8, 1], "uv": [140, 136], "mirror": true},
+						{"origin": [4, 4, -26], "size": [36, 8, 1], "uv": [140, 127]},
+						{"origin": [40, 4, -26], "size": [36, 8, 1], "uv": [140, 127]},
+						{"origin": [76, 4, -26], "size": [36, 8, 1], "uv": [140, 127]},
+						{"origin": [112, 4, -26], "size": [36, 8, 1], "uv": [140, 127]},
+						{"origin": [148, 4, -26], "size": [36, 8, 1], "uv": [140, 136]}
+					]
+				},
+				{
+					"name": "Blur2",
+					"parent": "Blades",
+					"pivot": [0, 8, -25.5],
+					"cubes": [
+						{"origin": [-63.5, -55.5, -25.5], "size": [127, 127, 0], "uv": [0, 0]},
+						{"origin": [-71.5, -47.5, -25.5], "size": [127, 127, 0], "pivot": [-8, 8, 4], "rotation": [0, 0, 90], "uv": [0, 0]}
+					]
+				},
+				{
+					"name": "Blur",
+					"parent": "Propeller",
+					"pivot": [0, 8, -27]
+				},
+				{
+					"name": "Propeller2",
+					"parent": "bone",
+					"pivot": [0, 8, -36],
+					"cubes": [
+						{"origin": [-5, 3, -52], "size": [10, 10, 10], "uv": [140, 145]}
+					]
+				},
+				{
+					"name": "Blades6",
+					"parent": "Propeller2",
+					"pivot": [0, 8, -46],
+					"cubes": [
+						{"origin": [-41, 4, -46], "size": [36, 8, 1], "uv": [140, 127], "mirror": true},
+						{"origin": [-77, 4, -46], "size": [36, 8, 1], "uv": [140, 127], "mirror": true},
+						{"origin": [-113, 4, -46], "size": [36, 8, 1], "uv": [140, 127], "mirror": true},
+						{"origin": [-149, 4, -46], "size": [36, 8, 1], "uv": [140, 127], "mirror": true},
+						{"origin": [-185, 4, -46], "size": [36, 8, 1], "uv": [140, 136], "mirror": true},
+						{"origin": [4, 4, -46], "size": [36, 8, 1], "uv": [140, 127]},
+						{"origin": [40, 4, -46], "size": [36, 8, 1], "uv": [140, 127]},
+						{"origin": [76, 4, -46], "size": [36, 8, 1], "uv": [140, 127]},
+						{"origin": [112, 4, -46], "size": [36, 8, 1], "uv": [140, 127]},
+						{"origin": [148, 4, -46], "size": [36, 8, 1], "uv": [140, 136]}
+					]
+				},
+				{
+					"name": "Blades5",
+					"parent": "Propeller2",
+					"pivot": [0, 8, -46],
+					"rotation": [0, 0, 90],
+					"cubes": [
+						{"origin": [-41, 4, -46], "size": [36, 8, 1], "uv": [140, 127], "mirror": true},
+						{"origin": [-77, 4, -46], "size": [36, 8, 1], "uv": [140, 127], "mirror": true},
+						{"origin": [-113, 4, -46], "size": [36, 8, 1], "uv": [140, 127], "mirror": true},
+						{"origin": [-149, 4, -46], "size": [36, 8, 1], "uv": [140, 127], "mirror": true},
+						{"origin": [-185, 4, -46], "size": [36, 8, 1], "uv": [140, 136], "mirror": true},
+						{"origin": [4, 4, -46], "size": [36, 8, 1], "uv": [140, 127]},
+						{"origin": [40, 4, -46], "size": [36, 8, 1], "uv": [140, 127]},
+						{"origin": [76, 4, -46], "size": [36, 8, 1], "uv": [140, 127]},
+						{"origin": [112, 4, -46], "size": [36, 8, 1], "uv": [140, 127]},
+						{"origin": [148, 4, -46], "size": [36, 8, 1], "uv": [140, 136]}
+					]
+				},
+				{
+					"name": "Blur3",
+					"parent": "Propeller2",
+					"pivot": [0, 8, -45.5],
+					"cubes": [
+						{"origin": [-63.5, -55.5, -45.5], "size": [127, 127, 0], "uv": [0, 0]},
+						{"origin": [-71.5, -47.5, -45.5], "size": [127, 127, 0], "pivot": [-8, 8, -16], "rotation": [0, 0, 90], "uv": [0, 0]}
+					]
+				}
+			]
+		}
+	]
+}

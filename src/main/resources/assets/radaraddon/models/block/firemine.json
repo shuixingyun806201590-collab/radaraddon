@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/ran_shao_di_lei_",
+  "textures": {
+    "all": "radaraddon:block/ran_shao_di_lei_",
+    "particle": "radaraddon:block/ran_shao_di_lei_",
+    "0": "radaraddon:block/ran_shao_di_lei_"
+  },
+  "render_type": "solid"
+}

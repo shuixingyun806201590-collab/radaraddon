@@ -1,0 +1,7 @@
+{
+  "parent": "radaraddon:custom/du_qi_zha_dan_",
+  "textures": {
+    "0": "radaraddon:block/du_qi_zha_dan_",
+    "particle": "radaraddon:item/du_qi_zha_dan_"
+  }
+}

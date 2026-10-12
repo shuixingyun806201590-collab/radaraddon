@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/pla_sign"
+    },
+    "facing=east": {
+      "model": "radaraddon:block/pla_sign",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/pla_sign",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/pla_sign",
+      "y": 270
+    }
+  }
+}

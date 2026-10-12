@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:block",
+  "random_sequence": "radaraddon:blocks/antitankemissilelauncherh_2",
+  "pools": [
+    {
+      "rolls": 1.0,
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "radaraddon:antitankemissilelauncherh_2"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,134 @@
+package com.yourname.radaraddon.init;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.registries.RegistryObject;
+
+public class ModSounds {
+    public static final DeferredRegister<SoundEvent> SOUND_EVENTS = 
+        DeferredRegister.create(ForgeRegistries.SOUND_EVENTS, RadarAddonMod.MOD_ID);
+    
+    public static final RegistryObject<SoundEvent> MISSILE_LAUNCH = 
+        register("missile_launch");
+    public static final RegistryObject<SoundEvent> MISSILE_EXPLODE = 
+        register("missile_explode");
+    public static final RegistryObject<SoundEvent> SHELL_EXPLODE = 
+        register("shell_explode");
+    public static final RegistryObject<SoundEvent> EMP_PULSE = 
+        register("emp_pulse");
+    
+    public static final RegistryObject<SoundEvent> CANNON_FIRE = 
+        register("cannon_fire");
+    public static final RegistryObject<SoundEvent> AUTO_CANNON_FIRE = 
+        register("auto_cannon_fire");
+    /** 巨炮开火：用户视频音轨，近/远两层固定听距。 */
+    public static final RegistryObject<SoundEvent> NAVAL_CANNON_FIRE =
+        registerFixed("naval_cannon_fire", 800f);
+    public static final RegistryObject<SoundEvent> NAVAL_CANNON_FIRE_FAR =
+        registerFixed("naval_cannon_fire_far", 2000f);
+    public static final RegistryObject<SoundEvent> ENGINE_START =
+        register("engine_start");
+    public static final RegistryObject<SoundEvent> ENGINE_LOOP =
+        register("engine_loop");
+    /** CC0：BigSoundBank Sonar #1（Joseph Sardin） */
+    public static final RegistryObject<SoundEvent> SONAR_PING =
+        register("sonar_ping");
+    /** 机载 RWR：搜索照射 / 火控锁定 / 来袭导弹（禁止复用声纳） */
+    public static final RegistryObject<SoundEvent> RWR_WARN =
+        register("rwr_warn");
+    public static final RegistryObject<SoundEvent> RWR_LOCK =
+        register("rwr_lock");
+    public static final RegistryObject<SoundEvent> RWR_SEARCH =
+        register("rwr_search");
+
+    public static final RegistryObject<SoundEvent> PERISCOPE_ENTER = register("periscope_enter");
+    public static final RegistryObject<SoundEvent> PERISCOPE_EXIT = register("periscope_exit");
+    public static final RegistryObject<SoundEvent> PERISCOPE_MAST = register("periscope_mast");
+    public static final RegistryObject<SoundEvent> PERISCOPE_ZOOM = register("periscope_zoom");
+    public static final RegistryObject<SoundEvent> PERISCOPE_WATER = register("periscope_water");
+    public static final RegistryObject<SoundEvent> PERISCOPE_MARK = register("periscope_mark");
+    public static final RegistryObject<SoundEvent> PERISCOPE_LIMIT = register("periscope_limit");
+
+    /** 电台短音（event 映射原版，禁止 stream） */
+    public static final RegistryObject<SoundEvent> RADIO_KEY = register("radio_key");
+    public static final RegistryObject<SoundEvent> RADIO_TX = register("radio_tx");
+    public static final RegistryObject<SoundEvent> RADIO_RX = register("radio_rx");
+    public static final RegistryObject<SoundEvent> RADIO_TUNE = register("radio_tune");
+    public static final RegistryObject<SoundEvent> RADIO_PTT_ON = register("radio_ptt_on");
+    public static final RegistryObject<SoundEvent> RADIO_PTT_OFF = register("radio_ptt_off");
+
+    /** WariumVS heli rotor loops — fixed hear-range (blocks), independent of loudness. */
+    public static final RegistryObject<SoundEvent> HELI_ROTOR = registerFixed("helirotor", 56f);
+    public static final RegistryObject<SoundEvent> HELI_NEAR = registerFixed("helinear", 40f);
+    public static final RegistryObject<SoundEvent> HELI_FAR = registerFixed("helifar", 96f);
+
+    /** JDAM：投放 / 下落啸叫 / 地面远距来袭 / 爆炸 */
+    public static final RegistryObject<SoundEvent> JDAM_RELEASE = register("jdam_release");
+    /** 下落尖啸：固定听距 ≥250 格仍清晰（衰减后仍有余量，故用 500） */
+    public static final RegistryObject<SoundEvent> JDAM_FALL = registerFixed("jdam_fall", 500f);
+    public static final RegistryObject<SoundEvent> ORDINANCE_LAUNCH = registerFixed("ordinance_launch", 360f);
+    public static final RegistryObject<SoundEvent> ORDINANCE_LAUNCH_FAR = registerFixed("ordinance_launch_far", 2000f);
+    /** 场外支援：每轮远距齐射（听距大、音量走 json / playSound，不要贴脸）。 */
+    public static final RegistryObject<SoundEvent> MILU_VOLLEY_MISSILE =
+        registerFixed("milu_volley_missile", 2000f);
+    public static final RegistryObject<SoundEvent> MILU_VOLLEY_ROCKET =
+        registerFixed("milu_volley_rocket", 2000f);
+    public static final RegistryObject<SoundEvent> MILU_VOLLEY_CANNON =
+        registerFixed("milu_volley_cannon", 2000f);
+    public static final RegistryObject<SoundEvent> MILU_VOLLEY_MORTAR =
+        registerFixed("milu_volley_mortar", 2000f);
+    public static final RegistryObject<SoundEvent> MILU_VOLLEY_HEAVY =
+        registerFixed("milu_volley_heavy", 2000f);
+    /** VS 音爆：近/中/远三档（测试听距拉大）。 */
+    public static final RegistryObject<SoundEvent> SONIC_BOOM_NEAR =
+        registerFixed("sonic_boom_near", 360f);
+    public static final RegistryObject<SoundEvent> SONIC_BOOM_MID =
+        registerFixed("sonic_boom_mid", 900f);
+    public static final RegistryObject<SoundEvent> SONIC_BOOM_FAR =
+        registerFixed("sonic_boom_far", 2000f);
+    public static final RegistryObject<SoundEvent> ORDINANCE_CRUISE = registerFixed("ordinance_cruise", 900f);
+    public static final RegistryObject<SoundEvent> ORDINANCE_DIVE = registerFixed("ordinance_dive", 800f);
+    public static final RegistryObject<SoundEvent> ORDINANCE_EXPLODE_NEAR = registerFixed("ordinance_explode_near", 500f);
+    public static final RegistryObject<SoundEvent> ORDINANCE_EXPLODE_FAR = registerFixed("ordinance_explode_far", 2000f);
+    public static final RegistryObject<SoundEvent> JDAM_INCOMING = registerFixed("jdam_incoming", 500f);
+    /** 近/远爆：固定听距，远处也够响 */
+    public static final RegistryObject<SoundEvent> JDAM_EXPLODE_NEAR = registerFixed("jdam_explode_near", 500f);
+    public static final RegistryObject<SoundEvent> JDAM_EXPLODE_FAR = registerFixed("jdam_explode_far", 500f);
+
+    /** 近防炮：起转+开火 / 连续开火循环 / 远距层 / 停火转管。听距按格，音量走 sounds.json。 */
+    public static final RegistryObject<SoundEvent> CIWS_FIRE = registerFixed("ciws_fire", 200f);
+    public static final RegistryObject<SoundEvent> CIWS_FIRE_FAR = registerFixed("ciws_fire_far", 360f);
+    public static final RegistryObject<SoundEvent> CIWS_FIRE_LOOP = registerFixed("ciws_fire_loop", 200f);
+    public static final RegistryObject<SoundEvent> CIWS_FIRE_LOOP_FAR = registerFixed("ciws_fire_loop_far", 360f);
+    public static final RegistryObject<SoundEvent> CIWS_SPINDOWN = registerFixed("ciws_spindown", 160f);
+
+    /** Warium conventional blast + fragment flyby (fixed hear-range, volume in sounds.json / playLocalSound). */
+    public static final RegistryObject<SoundEvent> WARIUM_FARBLAST = registerFixed("warium_farblast", 500f);
+    public static final RegistryObject<SoundEvent> WARIUM_TINYBLAST = registerFixed("warium_tinyblast", 400f);
+    public static final RegistryObject<SoundEvent> WARIUM_EXPLOSIONSMALL = registerFixed("warium_explosionsmall", 400f);
+    public static final RegistryObject<SoundEvent> WARIUM_SMALLEXPLOSIONDISTANT = registerFixed("warium_smallexplosiondistant", 500f);
+    public static final RegistryObject<SoundEvent> WARIUM_EXPLOSIONLARGE = registerFixed("warium_explosionlarge", 500f);
+    public static final RegistryObject<SoundEvent> WARIUM_EXPLOSIONLARGEFAR = registerFixed("warium_explosionlargefar", 500f);
+    public static final RegistryObject<SoundEvent> WARIUM_COLOSSALEXPLOSION = registerFixed("warium_colossalexplosion", 500f);
+    public static final RegistryObject<SoundEvent> WARIUM_COLOSSALEXPLOSIONFAR = registerFixed("warium_colossalexplosionfar", 500f);
+    public static final RegistryObject<SoundEvent> WARIUM_WIZZ1 = register("warium_wizz1");
+    public static final RegistryObject<SoundEvent> WARIUM_WIZZ2 = register("warium_wizz2");
+    public static final RegistryObject<SoundEvent> WARIUM_WIZZ3 = register("warium_wizz3");
+    public static final RegistryObject<SoundEvent> WARIUM_CRACK1 = register("warium_crack1");
+    public static final RegistryObject<SoundEvent> WARIUM_CRACK2 = register("warium_crack2");
+    public static final RegistryObject<SoundEvent> WARIUM_CRACK3 = register("warium_crack3");
+    public static final RegistryObject<SoundEvent> WARIUM_BOUNCE = register("warium_bounce");
+
+    private static RegistryObject<SoundEvent> register(String name) {
+        return SOUND_EVENTS.register(name, () -> SoundEvent.createVariableRangeEvent(
+            new ResourceLocation(RadarAddonMod.MOD_ID, name)));
+    }
+
+    private static RegistryObject<SoundEvent> registerFixed(String name, float rangeBlocks) {
+        return SOUND_EVENTS.register(name, () -> SoundEvent.createFixedRangeEvent(
+            new ResourceLocation(RadarAddonMod.MOD_ID, name), rangeBlocks));
+    }
+}

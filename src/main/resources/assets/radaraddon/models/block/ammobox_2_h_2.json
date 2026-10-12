@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/dan_yao_he_2h2",
+  "textures": {
+    "all": "radaraddon:block/dan_yao_he_2",
+    "particle": "radaraddon:block/dan_yao_he_2",
+    "0": "radaraddon:block/dan_yao_he_2"
+  },
+  "render_type": "solid"
+}

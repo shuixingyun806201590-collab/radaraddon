@@ -1,0 +1,30 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "frame": "radaraddon:block/sensor_display_frame",
+    "screen": "radaraddon:block/sensor_display_screen",
+    "particle": "radaraddon:block/sensor_display_frame"
+  },
+  "elements": [
+    {
+      "name": "back",
+      "from": [0, 0, 0],
+      "to": [16, 16, 1],
+      "faces": {
+        "south": { "uv": [0, 0, 16, 16], "texture": "#frame" },
+        "east":  { "uv": [0, 0, 1, 16], "texture": "#frame" },
+        "west":  { "uv": [0, 0, 1, 16], "texture": "#frame" },
+        "up":    { "uv": [0, 0, 16, 1], "texture": "#frame" },
+        "down":  { "uv": [0, 0, 16, 1], "texture": "#frame" }
+      }
+    },
+    {
+      "name": "screen",
+      "from": [0, 0, 0.01],
+      "to": [16, 16, 1.2],
+      "faces": {
+        "north": { "uv": [0, 0, 16, 16], "texture": "#screen" }
+      }
+    }
+  ]
+}

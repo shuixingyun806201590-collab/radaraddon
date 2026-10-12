@@ -1,0 +1,8 @@
+{
+  "parent": "block/cube_all",
+  "textures": {
+    "all": "radaraddon:block/jiao_mu_ban_",
+    "particle": "radaraddon:block/jiao_mu_ban_"
+  },
+  "render_type": "solid"
+}

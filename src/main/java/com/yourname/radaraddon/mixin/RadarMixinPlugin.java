@@ -1,0 +1,196 @@
+package com.yourname.radaraddon.mixin;
+
+import com.yourname.radaraddon.vs2.facade.VsVersion;
+import org.objectweb.asm.tree.ClassNode;
+import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
+import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
+
+import java.util.List;
+import java.util.Set;
+
+/**
+ * 条件 Mixin：TAOV / ControlCraft 仅在对应类存在时启用。
+ * VS 2.4：跳过已删除的 GameTickForceApplier / 易碎 Krunch 内部注入。
+ * 注意：Manifest MixinConfigs 会在 ModList 就绪前 prepare，禁止调用 ModList.get()。
+ */
+public class RadarMixinPlugin implements IMixinConfigPlugin {
+
+    @Override
+    public void onLoad(String mixinPackage) {
+        System.out.println("[RadarAddon] Mixin plugin onLoad package=" + mixinPackage
+                + " vs24=" + VsVersion.isVs24OrNewer());
+    }
+
+    @Override
+    public String getRefMapperConfig() {
+        return null;
+    }
+
+    @Override
+    public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+        if (mixinClassName.contains(".taov.")) {
+            if (mixinClassName.contains("MixinTaovHelmPendulumWeather")) {
+                // 0.7.21 才有舵机横摇；只查 class 字节，勿 Class.forName 目标
+                return resourceHasUtf8(
+                        "com/verr1/taov/blocks/player_helm/PlayerHelmBlockEntity.class",
+                        "setRollAmplitude");
+            }
+            if (mixinClassName.contains("MixinExperimentalBigCannonGasAim")
+                    || mixinClassName.contains("MixinTaovExpCannonWeather")) {
+                // 勿 Class.forName：会把 cannon_control 父类提前 load → MixinTargetAlreadyLoadedException
+                return resourcePresent("com/verr1/taov/experimental_naval/weapon/big_cannon/ExperimentalBigCannonControllerBlockEntity.class");
+            }
+            // 勿用 ModList：early prepare 阶段为 null，会直接 FATAL
+            // 勿 Class.forName(AIBigCannon…)：会加载超类 CannonControllerBlockEntity，随后 ScopeHold FATAL
+            return resourcePresent("com/verr1/taov/TaovMod.class")
+                    || resourcePresent("com/verr1/taov/blocks/cannon_control/big_cannon/AIBigCannonControllerBlockEntity.class");
+        }
+        if (mixinClassName.contains("MixinCameraClientChunkCacheExtension")) {
+            return resourcePresent(
+                    "com/verr1/controlcraft/foundation/camera/CameraClientChunkCacheExtension.class");
+        }
+        if (mixinClassName.contains("MixinComputerServerLuaRadar25")) {
+            return resourcePresent(
+                    "com/verr1/controlcraft/content/links/computer/lua/libs/ServerPlantLib.class");
+        }
+        if (mixinClassName.contains("MixinComputerServerLuaRadar")) {
+            return resourcePresent(
+                    "com/verr1/controlcraft/content/links/computer/ComputerServerLua.class");
+        }
+        if (mixinClassName.contains("MixinCcPlantGetter")) {
+            return resourcePresent("com/verr1/controlcraft/foundation/cimulink/game/PlantGetter.class");
+        }
+        if (mixinClassName.contains(".controlcraft.")) {
+            return resourcePresent("com/verr1/controlcraft/foundation/vsapi/PhysShipWrapper.class");
+        }
+        if (mixinClassName.contains("MixinVsAdditionEntityDragger")) {
+            return resourcePresent(
+                    "io/github/xiewuzhiying/vs_addition/context/ExtendedEntityDragger.class");
+        }
+        if (mixinClassName.contains("MixinLivingEntityDismountChunkGuard")
+                || mixinClassName.contains("MixinEntityShipCollisionUnloadedFreeze")
+                || mixinClassName.contains("MixinServerChunkCacheShipYardGuard")
+                || mixinClassName.contains("MixinServerPlayerShipYardUntrackGuard")
+                || mixinClassName.contains("MixinClientChunkCacheShipYardGuard")
+                || mixinClassName.contains("MixinVSGameUtilsKtLaserPodCamera")
+                || mixinClassName.contains("MixinShipAssemblyKtIndustry")
+                || mixinClassName.contains("MixinShipAssemblerItemIndustry")
+                || mixinClassName.contains("MixinShipCreatorItemIndustry")) {
+            return resourcePresent("org/valkyrienskies/mod/common/VSGameUtilsKt.class")
+                    || resourcePresent("org/valkyrienskies/mod/common/ValkyrienSkiesMod.class")
+                    || resourcePresent("org/valkyrienskies/mod/common/assembly/ShipAssemblyKt.class");
+        }
+        // VS 2.4：这些目标类已删除或内部重构，强注会 FATAL
+        if (mixinClassName.contains("MixinGameTickForceApplier")) {
+            return resourcePresent("org/valkyrienskies/mod/common/util/GameTickForceApplier.class");
+        }
+        if (mixinClassName.contains("MixinPhysShipApplyQueuedForces")) {
+            // 2.4 PhysShipImpl 队列语义变了；缺类则跳过
+            return resourcePresent("org/valkyrienskies/core/impl/game/ships/PhysShipImpl.class");
+        }
+        if (mixinClassName.contains("MixinKrunchIslandTiming")
+                || mixinClassName.contains("MixinKrunchWorldPreStep")
+                || mixinClassName.contains("MixinVsPhysicsThreadBoost")
+                || mixinClassName.contains("MixinVsPhysicsTickBoost")
+                || mixinClassName.contains("MixinVsPhysicsThreadLambda")) {
+            // VS 2.4：shadow.At 等变为 interface / 包结构变了，强注会 InvalidMixinException
+            if (VsVersion.isVs24OrNewer()) {
+                return false;
+            }
+            // 2.3：目标不存在则跳过（只查资源，勿 Class.forName 目标）
+            if (targetClassName != null && !targetClassName.isEmpty()) {
+                String path = targetClassName.replace('.', '/') + ".class";
+                return resourcePresent(path);
+            }
+            return true;
+        }
+        if (mixinClassName.contains(".embeddium.")) {
+            // 禁止 Class.forName(DefaultChunkRenderer)：会提前加载目标 → MixinTargetAlreadyLoadedException
+            return resourcePresent("me/jellysquid/mods/sodium/client/SodiumClientMod.class")
+                    || resourcePresent("me/jellysquid/mods/sodium/client/gui/SodiumGameOptions.class");
+        }
+        if (mixinClassName.contains(".cc.")) {
+            return resourcePresent("dan200/computercraft/shared/turtle/core/TurtlePlaceCommand.class");
+        }
+        if (mixinClassName.contains(".polymorph.")) {
+            return resourcePresent("com/illusivesoulworks/polymorph/common/CommonEventsListener.class")
+                    || resourcePresent("com/illusivesoulworks/polymorph/common/impl/PolymorphCommon.class");
+        }
+        if (mixinClassName.contains(".mapsyncer.")) {
+            return resourcePresent("com/mapsyncer/MapSyncer.class");
+        }
+        if (mixinClassName.contains(".create.")) {
+            // 勿 Class.forName 目标类：会提前加载 → MixinTargetAlreadyLoadedException
+            return resourcePresent("com/simibubi/create/content/kinetics/base/KineticBlockEntity.class");
+        }
+        if (mixinClassName.contains("MixinMountedDualCannonFire")) {
+            return resourcePresent(
+                    "com/cainiao1053/cbcmoreshells/cannon_control/contraption/MountedDualCannonContraption.class");
+        }
+        if (mixinClassName.contains("MixinCannonTorpedoNetPenetration")) {
+            return resourcePresent(
+                    "com/cainiao1053/cbcmoreshells/munitions/big_cannon/AbstractCannonTorpedoProjectile.class");
+        }
+        if (mixinClassName.contains(".cbc.")) {
+            System.out.println("[RadarAddon] enabling CBC mixin: " + mixinClassName);
+            return true;
+        }
+        return true;
+    }
+
+    /** 只查资源，不触发类加载（避免 Mixin 目标被提前 load）。 */
+    private static boolean resourcePresent(String path) {
+        try {
+            ClassLoader cl = RadarMixinPlugin.class.getClassLoader();
+            return cl != null && cl.getResource(path) != null;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** class 文件里有该 UTF-8 常量才启用 mixin（方法/字段存在性，仍不 load 类）。 */
+    private static boolean resourceHasUtf8(String path, String needle) {
+        if (needle == null || needle.isEmpty()) return false;
+        try {
+            ClassLoader cl = RadarMixinPlugin.class.getClassLoader();
+            if (cl == null) return false;
+            try (java.io.InputStream in = cl.getResourceAsStream(path)) {
+                if (in == null) return false;
+                byte[] buf = in.readAllBytes();
+                byte[] n = needle.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                return indexOf(buf, n) >= 0;
+            }
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private static int indexOf(byte[] hay, byte[] needle) {
+        outer:
+        for (int i = 0; i <= hay.length - needle.length; i++) {
+            for (int j = 0; j < needle.length; j++) {
+                if (hay[i + j] != needle[j]) continue outer;
+            }
+            return i;
+        }
+        return -1;
+    }
+
+    @Override
+    public void acceptTargets(Set<String> myTargets, Set<String> otherTargets) {}
+
+    @Override
+    public List<String> getMixins() {
+        return null;
+    }
+
+    @Override
+    public void preApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {}
+
+    @Override
+    public void postApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {
+        if (mixinClassName != null && mixinClassName.contains(".vs.")) {
+            System.out.println("[RadarAddon] VS mixin OK: " + mixinClassName + " -> " + targetClassName);
+        }
+    }
+}

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/backlightlvse"
+    },
+    "facing=east": {
+      "model": "radaraddon:block/backlightlvse",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/backlightlvse",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/backlightlvse",
+      "y": 270
+    }
+  }
+}

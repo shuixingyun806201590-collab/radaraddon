@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/zhan_dou_ji_zuo_cang_",
+  "textures": {
+    "all": "radaraddon:block/zhan_dou_ji_zuo_cang_",
+    "particle": "radaraddon:block/zhan_dou_ji_zuo_cang_",
+    "0": "radaraddon:block/zhan_dou_ji_zuo_cang_"
+  },
+  "render_type": "cutout_mipped"
+}

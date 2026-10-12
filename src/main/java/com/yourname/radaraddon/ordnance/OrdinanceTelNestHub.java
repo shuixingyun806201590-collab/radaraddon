@@ -1,0 +1,42 @@
+package com.yourname.radaraddon.ordnance;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo;
+import rbasamoyai.createbigcannons.cannon_control.contraption.AbstractMountedCannonContraption;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * 一级转台结构上的二级锚。必须顶层类。
+ */
+public final class OrdinanceTelNestHub {
+
+	public static final int KIND_TEL = 1;
+	public static final int KIND_CBC_MOUNT = 2;
+	public static final int KIND_CBC_FIXED = 3;
+
+	public final int kind;
+	public final BlockPos worldPos;
+	public final BlockPos localPos;
+	public final Direction face;
+	public final CompoundTag nbt;
+	public final Map<BlockPos, StructureBlockInfo> peeled = new HashMap<>();
+	public final Map<BlockPos, BlockEntity> peeledBE = new HashMap<>();
+	public AbstractMountedCannonContraption cbc;
+
+	public OrdinanceTelNestHub(int kind, BlockPos worldPos, BlockPos localPos, Direction face, CompoundTag nbt) {
+		this.kind = kind;
+		this.worldPos = worldPos.immutable();
+		this.localPos = localPos.immutable();
+		this.face = face;
+		this.nbt = nbt == null ? new CompoundTag() : nbt.copy();
+	}
+
+	public boolean yawAxis() {
+		return face != null && face.getAxis() == Direction.Axis.Y;
+	}
+}

@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "top": "radaraddon:block/aircraft_bay_top",
+    "front": "radaraddon:block/aircraft_bay",
+    "side": "radaraddon:block/aircraft_bay_side"
+  }
+}

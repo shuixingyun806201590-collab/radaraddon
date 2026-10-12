@@ -1,0 +1,6 @@
+{
+  "parent": "item/handheld",
+  "textures": {
+    "layer0": "radaraddon:item/jian_xian_qian_"
+  }
+}

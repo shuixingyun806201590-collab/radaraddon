@@ -1,0 +1,7 @@
+{
+  "parent": "radaraddon:custom/ji_jiu_bao_",
+  "textures": {
+    "0": "radaraddon:block/ji_jiu_bao_",
+    "particle": "radaraddon:item/ji_jiu_bao_"
+  }
+}

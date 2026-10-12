@@ -1,0 +1,95 @@
+package com.yourname.radaraddon.bread.procedures;
+
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.util.RandomSource;
+import net.minecraft.util.Mth;
+import net.minecraft.core.particles.SimpleParticleType;
+
+import com.yourname.radaraddon.combat.CombatRangeConfig;
+import com.yourname.radaraddon.combat.MunitionFlightBudget;
+import com.yourname.radaraddon.MissileGuidanceSystem;
+import com.yourname.radaraddon.guidance.LivingAamGuidance;
+import com.yourname.radaraddon.guidance.aam.AamKind;
+import com.yourname.radaraddon.guidance.aam.AamProfile;
+import com.yourname.radaraddon.guidance.aam.AamSeekerOutcome;
+import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModParticleTypes;
+import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModMobEffects;
+import com.yourname.radaraddon.bread.entity.CountermeasureEntity;
+
+import java.util.List;
+import java.util.Comparator;
+
+public class Missile2trailProcedure {
+	public static void execute(LevelAccessor world, double x, double y, double z, Entity immediatesourceentity) {
+		if (immediatesourceentity == null)
+			return;
+		if (com.yourname.radaraddon.AamDropSafe.tickSuppressFlight(immediatesourceentity))
+			return;
+		double dis = 0;
+		double dis_x = 0;
+		double dis_y = 0;
+		double dis_z = 0;
+		double velocity = 0;
+		double angle = 0;
+		double dis_z2 = 0;
+		double dis_x2 = 0;
+		double dis_y2 = 0;
+		double dis2 = 0;
+		double angle2 = 0;
+		Entity target = null;
+		String channel = "";
+		immediatesourceentity.getPersistentData().putDouble("fadongji1", (immediatesourceentity.getPersistentData().getDouble("fadongji1") + 1));
+		immediatesourceentity.setNoGravity(!com.yourname.radaraddon.munition.MissileBurnout.wantsGravity(immediatesourceentity));
+		if (com.yourname.radaraddon.munition.MissileBurnout.showExhaust(immediatesourceentity)) {
+			world.addParticle((SimpleParticleType) (MianbaosModernwarfareModParticleTypes.ROCKETMISSILETRAIL_3.get()), x, y, z, 0, 0, 0);
+			world.addParticle((SimpleParticleType) (MianbaosModernwarfareModParticleTypes.NEWSMOKE_2.get()), x, y, z, (Mth.nextDouble(RandomSource.create(), -0.5, 0.5)), (Mth.nextDouble(RandomSource.create(), -0.5, 0.5)),
+					(Mth.nextDouble(RandomSource.create(), -0.5, 0.5)));
+			world.addParticle((SimpleParticleType) (MianbaosModernwarfareModParticleTypes.NEWSMOKE_2.get()), x, y, z, (Mth.nextDouble(RandomSource.create(), -0.5, 0.5)), (Mth.nextDouble(RandomSource.create(), -0.5, 0.5)),
+					(Mth.nextDouble(RandomSource.create(), -0.5, 0.5)));
+		}
+		if (immediatesourceentity.getPersistentData().getDouble("fadongji1") <= 10
+				&& !com.yourname.radaraddon.guidance.GuidanceAuthority.shouldSkipBreadHoming(immediatesourceentity)) {
+			immediatesourceentity.setDeltaMovement(
+					new Vec3((immediatesourceentity.getDeltaMovement().x() * Math.pow(5.5, 0.1)), (immediatesourceentity.getDeltaMovement().y() * Math.pow(5.5, 0.1)), (immediatesourceentity.getDeltaMovement().z() * Math.pow(5.5, 0.1))));
+		}
+		// 中距 SARH：锁舰后 MGS 独占舵面；频道生物也走同一 PN/FOV/G 模型。
+		boolean radarGuided = MissileGuidanceSystem.isRadarGuided(immediatesourceentity);
+		if (!radarGuided
+				&& !immediatesourceentity.getPersistentData().getBoolean(LivingAamGuidance.NBT_LOST)
+				&& immediatesourceentity.getPersistentData().getBoolean("\u9501\u5B9A\u6A21\u5F0F")) {
+			channel = immediatesourceentity.getPersistentData().getString("\u9891\u9053");
+			if (!immediatesourceentity.getPersistentData().getBoolean("jamed")) {
+				Entity entityiterator = com.yourname.radaraddon.guidance.ChannelLivingLookup.nearest(
+						world, new Vec3(x, y, z), immediatesourceentity, channel);
+				if (entityiterator instanceof LivingEntity living
+						&& !living.hasEffect(MianbaosModernwarfareModMobEffects.JAMED.get())) {
+					target = entityiterator;
+					if (!living.level().isClientSide()) {
+						living.addEffect(new MobEffectInstance(MianbaosModernwarfareModMobEffects.LOCKON_2.get(), 5, 1, false, false));
+						living.addEffect(new MobEffectInstance(MobEffects.GLOWING, 5, 1, false, false));
+					}
+				}
+			}
+			if (target != null && world instanceof net.minecraft.server.level.ServerLevel sl
+					&& immediatesourceentity.getPersistentData().getDouble("fadongji1") >= 10
+					&& immediatesourceentity.getPersistentData().getDouble("fadongji1") <= 6000) {
+				AamProfile profile = AamProfile.of(AamKind.fromEntity(immediatesourceentity));
+				AamSeekerOutcome outcome = LivingAamGuidance.guide(sl, immediatesourceentity, target, profile);
+				if (outcome == AamSeekerOutcome.AIRBURST
+						|| immediatesourceentity.position().distanceTo(target.position()) <= 10.0) {
+					Missile2explodeProcedure.execute(world, x, y, z, immediatesourceentity);
+				}
+			}
+		}
+		MunitionFlightBudget.rememberLaunch(immediatesourceentity);
+		if (com.yourname.radaraddon.munition.MissileBurnout.shouldExpire(immediatesourceentity, CombatRangeConfig.MEDIUM_AAM_FLY)) {
+			Missile2explodeProcedure.execute(world, x, y, z, immediatesourceentity);
+		}
+	}
+}

@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/pu_tong_zuo_yi_",
+  "textures": {
+    "all": "radaraddon:block/pu_tong_zuo_yi_",
+    "particle": "radaraddon:block/pu_tong_zuo_yi_",
+    "0": "radaraddon:block/pu_tong_zuo_yi_"
+  },
+  "render_type": "solid"
+}

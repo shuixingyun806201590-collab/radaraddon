@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/pao_dan_dan_ke_1",
+  "textures": {
+    "all": "radaraddon:block/pao_dan_dan_ke_",
+    "particle": "radaraddon:block/pao_dan_dan_ke_",
+    "0": "radaraddon:block/pao_dan_dan_ke_"
+  },
+  "render_type": "solid"
+}

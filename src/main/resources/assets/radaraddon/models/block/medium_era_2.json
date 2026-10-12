@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/zhong_xing_bao_fan_heng_zhi_",
+  "textures": {
+    "all": "radaraddon:block/zhong_xing_bao_fan_",
+    "particle": "radaraddon:block/zhong_xing_bao_fan_",
+    "1": "radaraddon:block/zhong_xing_bao_fan_"
+  },
+  "render_type": "solid"
+}

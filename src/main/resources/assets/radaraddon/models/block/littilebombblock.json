@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/xiao_xing_zha_dan_tou_fang_gua_jia_",
+  "textures": {
+    "all": "radaraddon:block/xiao_xing_zha_dan_tou_fang_gua_jia_",
+    "particle": "radaraddon:block/xiao_xing_zha_dan_tou_fang_gua_jia_",
+    "0": "radaraddon:block/xiao_xing_zha_dan_tou_fang_gua_jia_"
+  },
+  "render_type": "solid"
+}

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/nukedynamite"
+    },
+    "facing=east": {
+      "model": "radaraddon:block/nukedynamite",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/nukedynamite",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/nukedynamite",
+      "y": 270
+    }
+  }
+}

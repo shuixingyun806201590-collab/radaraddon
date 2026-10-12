@@ -1,0 +1,7 @@
+{
+  "parent": "radaraddon:custom/pin_dao_qie_huan_qi_",
+  "textures": {
+    "0": "radaraddon:block/pin_dao_qie_huan_qi_",
+    "particle": "radaraddon:item/pin_dao_qie_huan_qi_"
+  }
+}

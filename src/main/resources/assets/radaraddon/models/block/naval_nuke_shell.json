@@ -1,0 +1,24 @@
+{
+  "credit": "radaraddon naval cannon (player bbmodel)",
+  "parent": "minecraft:block/block",
+  "textures": {
+    "bottom": "radaraddon:block/naval_cannon/he_shell_bottom",
+    "top": "radaraddon:block/naval_cannon/he_shell_top",
+    "side": "radaraddon:block/naval_cannon/he_shell",
+    "particle": "radaraddon:block/naval_cannon/he_shell"
+  },
+  "elements": [
+    {
+      "from": [-4, 0, -4],
+      "to": [20, 32, 20],
+      "faces": {
+        "north": { "uv": [3.0, 0.0, 13.0, 16.0], "texture": "#side" },
+        "east": { "uv": [3.0, 0.0, 13.0, 16.0], "texture": "#side" },
+        "south": { "uv": [3.0, 0.0, 13.0, 16.0], "texture": "#side" },
+        "west": { "uv": [3.0, 0.0, 13.0, 16.0], "texture": "#side" },
+        "up": { "uv": [3.0, 3.0, 13.0, 13.0], "texture": "#top" },
+        "down": { "uv": [3.0, 3.0, 13.0, 13.0], "texture": "#bottom" }
+      }
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/san_luo_de_zi_dan_ke_",
+  "textures": {
+    "all": "radaraddon:block/san_luo_de_zi_dan_ke_",
+    "particle": "radaraddon:block/san_luo_de_zi_dan_ke_",
+    "0": "radaraddon:block/san_luo_de_zi_dan_ke_"
+  },
+  "render_type": "solid"
+}

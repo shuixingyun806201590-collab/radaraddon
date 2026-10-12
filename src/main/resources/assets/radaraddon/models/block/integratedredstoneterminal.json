@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/ji_cheng_hong_shi_zhong_duan_",
+  "textures": {
+    "all": "radaraddon:block/ji_cheng_hong_shi_zhong_duan_",
+    "particle": "radaraddon:block/ji_cheng_hong_shi_zhong_duan_",
+    "0": "radaraddon:block/ji_cheng_hong_shi_zhong_duan_"
+  },
+  "render_type": "solid"
+}

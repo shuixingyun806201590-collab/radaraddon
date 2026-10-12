@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/da_kai_de_dan_yao_he_",
+  "textures": {
+    "all": "radaraddon:block/da_kai_de_dan_yao_he_",
+    "particle": "radaraddon:block/da_kai_de_dan_yao_he_",
+    "0": "radaraddon:block/da_kai_de_dan_yao_he_"
+  },
+  "render_type": "solid"
+}

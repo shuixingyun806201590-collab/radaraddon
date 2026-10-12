@@ -1,0 +1,30 @@
+{
+  "variants": {
+    "facing=down": {
+      "model": "taov_core:block/antenna/block",
+      "x": 180
+    },
+    "facing=east": {
+      "model": "taov_core:block/antenna/block",
+      "x": 90,
+      "y": 90
+    },
+    "facing=north": {
+      "model": "taov_core:block/antenna/block",
+      "x": 90
+    },
+    "facing=south": {
+      "model": "taov_core:block/antenna/block",
+      "x": 90,
+      "y": 180
+    },
+    "facing=up": {
+      "model": "taov_core:block/antenna/block"
+    },
+    "facing=west": {
+      "model": "taov_core:block/antenna/block",
+      "x": 90,
+      "y": 270
+    }
+  }
+}

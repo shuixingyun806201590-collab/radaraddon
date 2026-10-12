@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/sha_dai_20",
+  "textures": {
+    "all": "radaraddon:block/sha_dai_",
+    "particle": "radaraddon:block/sha_dai_",
+    "1": "radaraddon:block/sha_dai_"
+  },
+  "render_type": "solid"
+}

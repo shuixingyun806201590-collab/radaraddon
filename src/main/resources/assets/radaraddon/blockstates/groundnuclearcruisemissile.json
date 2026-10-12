@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/groundnuclearcruisemissile"
+    },
+    "facing=east": {
+      "model": "radaraddon:block/groundnuclearcruisemissile",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/groundnuclearcruisemissile",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/groundnuclearcruisemissile",
+      "y": 270
+    },
+    "facing=up": {
+      "model": "radaraddon:block/groundnuclearcruisemissile",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "radaraddon:block/groundnuclearcruisemissile",
+      "x": 90
+    }
+  }
+}

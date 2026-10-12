@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:block",
+  "random_sequence": "radaraddon:blocks/ordinance_charge",
+  "pools": [
+    {
+      "rolls": 1.0,
+      "conditions": [ { "condition": "minecraft:survives_explosion" } ],
+      "entries": [ { "type": "minecraft:item", "name": "radaraddon:ordinance_charge" } ]
+    }
+  ]
+}

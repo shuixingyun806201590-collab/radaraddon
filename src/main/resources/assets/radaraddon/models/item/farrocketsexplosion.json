@@ -1,0 +1,7 @@
+{
+  "parent": "radaraddon:custom/gao_bao_huo_jian_dan_l",
+  "textures": {
+    "0": "radaraddon:block/gao_bao_huo_jian_dan_",
+    "particle": "radaraddon:item/gao_bao_huo_jian_dan_"
+  }
+}

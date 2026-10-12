@@ -1,0 +1,66 @@
+package com.yourname.radaraddon.mixin.taov;
+
+import com.verr1.taov.unstable.management.AIPool;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import java.lang.reflect.Method;
+
+/**
+ * 对战进行中禁止把已登记 AI 舰 discard 回池（防过远误删）。
+ * 战后 cleanup 会先 unbind 再 release，因此不受影响。
+ * <p>
+ * 织进 taov 后禁止硬引用 radaraddon（CNF），走 ModList ClassLoader 反射。
+ */
+@Mixin(value = AIPool.class, remap = false)
+public abstract class MixinAIPoolArenaKeep {
+
+    @Unique
+    private static boolean radarArena$resolved;
+    @Unique
+    private static Method radarArena$isActive;
+    @Unique
+    private static Method radarArena$sideOf;
+
+    @Inject(method = "discard", at = @At("HEAD"), cancellable = true, remap = false)
+    private void radar$blockArenaDiscard(long id, CallbackInfo ci) {
+        try {
+            radarArena$bind();
+            if (radarArena$isActive == null || radarArena$sideOf == null) return;
+            Object active = radarArena$isActive.invoke(null);
+            if (!(active instanceof Boolean b) || !b) return;
+            Object side = radarArena$sideOf.invoke(null, id);
+            if (side instanceof Enum<?> e && !"NONE".equals(e.name())) {
+                ci.cancel();
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    @Unique
+    private static ClassLoader radarArena$cl() {
+        try {
+            Object inst = net.minecraftforge.fml.ModList.get()
+                    .getModContainerById("radaraddon")
+                    .map(net.minecraftforge.fml.ModContainer::getMod)
+                    .orElse(null);
+            if (inst != null) {
+                return inst.getClass().getClassLoader();
+            }
+        } catch (Throwable ignored) {}
+        return Thread.currentThread().getContextClassLoader();
+    }
+
+    @Unique
+    private static void radarArena$bind() {
+        if (radarArena$resolved) return;
+        radarArena$resolved = true;
+        try {
+            Class<?> reg = Class.forName("com.yourname.radaraddon.arena.ArenaTeamRegistry", true, radarArena$cl());
+            radarArena$isActive = reg.getMethod("isActive");
+            radarArena$sideOf = reg.getMethod("sideOfShipRaw", long.class);
+        } catch (Throwable ignored) {}
+    }
+}

@@ -1,0 +1,24 @@
+{
+  "replace": false,
+  "values": [
+    "#radaraddon:missile",
+    "#radaraddon:bomb",
+    {"id": "radaraddon:highresistancebombtanshe", "required": false},
+    {"id": "radaraddon:groundnuclearcruisemissiletanshe", "required": false},
+    {"id": "radaraddon:rocketstanshewu", "required": false},
+    {"id": "radaraddon:farrocketexplosiontanshe", "required": false},
+    {"id": "radaraddon:farrocketlaserguidedtanshe", "required": false},
+    {"id": "radaraddon:farrocketfiretanshe", "required": false},
+    {"id": "radaraddon:farrocketwptanshe", "required": false},
+    {"id": "radaraddon:farrocketwpsubtanshe", "required": false},
+    {"id": "radaraddon:farrocketclustertanshe", "required": false},
+    {"id": "radaraddon:rocket_shrapnel", "required": false},
+    {"id": "radaraddon:shrapnel", "required": false},
+    {"id": "radaraddon:shrapnel_2", "required": false},
+    {"id": "radaraddon:nukeshrapnel", "required": false},
+    {"id": "radaraddon:highexplosivetorpedotanshe", "required": false},
+    {"id": "radaraddon:highexplosiveguidedtorpedotanshe", "required": false},
+    {"id": "radaraddon:countermeasure", "required": false},
+    {"id": "radaraddon:loyal_wingman", "required": false}
+  ]
+}

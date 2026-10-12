@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/mixedrack"
+    },
+    "facing=east": {
+      "model": "radaraddon:block/mixedrack",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/mixedrack",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/mixedrack",
+      "y": 270
+    }
+  }
+}

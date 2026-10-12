@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/laser_guided_missile_rack"
+    },
+    "facing=east": {
+      "model": "radaraddon:block/laser_guided_missile_rack",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/laser_guided_missile_rack",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/laser_guided_missile_rack",
+      "y": 270
+    }
+  }
+}

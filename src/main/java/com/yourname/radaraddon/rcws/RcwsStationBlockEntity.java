@@ -1,0 +1,599 @@
+package com.yourname.radaraddon.rcws;
+
+import com.yourname.radaraddon.IffRegistry;
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.guidance.LaserIlluminationIndex;
+import com.yourname.radaraddon.guidance.LaserIlluminationSnap;
+import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import com.yourname.radaraddon.vs2.WorldShipRayClip;
+import com.yourname.radaraddon.vs2.WorldShipRayHit;
+import com.yourname.radaraddon.vs2.WorldShipRayKind;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.Level;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+
+/** 机枪站和重机炮站共用。重机炮由方块类型区分。冷却按世界时间，不靠方块实体自己 tick。 */
+public class RcwsStationBlockEntity extends BlockEntity {
+
+    /** 负值朝上。机枪保持仰 85°、俯 60°。重机炮不用这组。 */
+    public static final float PITCH_MIN = -85.0F;
+    public static final float PITCH_MAX = 60.0F;
+    /** 重机炮：仰 60°、俯 60°。 */
+    public static final float HEAVY_PITCH_MIN = -60.0F;
+    public static final float HEAVY_PITCH_MAX = 60.0F;
+    /** 机炮吊舱：仰角 30°，俯角可以打到正下方。 */
+    public static final float POD_PITCH_MIN = -30.0F;
+    public static final float POD_PITCH_MAX = 90.0F;
+    private static final int MG_INTERVAL = 2;
+    private static final int CANNON_INTERVAL = 10;
+    private static final int HEAT_INTERVAL = 40;
+    private static final double MG_RANGE = 80.0;
+    private static final double CANNON_RANGE = 110.0;
+    private static final double AIM_RANGE = 256.0;
+    public static final int HEAT_CAP = 8;
+    /** 一箱机炮弹药。 */
+    public static final int CANNON_BOX = 100;
+    /** 同一弹药箱给机枪时装 250 发。 */
+    public static final int MG_BOX = 250;
+
+    private float yaw;
+    private float pitch = 8.0F;
+    private long nextGun;
+    private long nextHeat;
+    private long lockShip;
+    private boolean lockLocal;
+    private double lockLx;
+    private double lockLy;
+    private double lockLz;
+    private boolean lasing;
+    private boolean prox;
+    private int gunAmmo;
+    private int heatAmmo;
+    private int iffCode;
+    private double laserX;
+    private double laserY;
+    private double laserZ;
+    private boolean aimed;
+    private boolean laserListed;
+    /** 方块包节流。船坞坐标不再向全图广播。 */
+    private long lastNetSync = Long.MIN_VALUE;
+
+    public RcwsStationBlockEntity(BlockPos pos, BlockState state) {
+        this(RadarAddonMod.RCWS_BE.get(), pos, state);
+    }
+
+    public RcwsStationBlockEntity(net.minecraft.world.level.block.entity.BlockEntityType<?> type,
+                                   BlockPos pos, BlockState state) {
+        super(type, pos, state);
+    }
+
+    /** 重机炮和机炮吊舱同一套机炮炮弹。吊舱不装导弹。机枪不是。 */
+    public boolean heavy() {
+        net.minecraft.world.level.block.Block block = getBlockState().getBlock();
+        return block instanceof HeavyRcwsBlock || block instanceof CannonTurretBlock;
+    }
+
+    public boolean pod() {
+        return getBlockState().getBlock() instanceof CannonTurretBlock;
+    }
+
+    public float pitchFloor() {
+        if (pod()) return POD_PITCH_MIN;
+        if (heavy()) return HEAVY_PITCH_MIN;
+        return PITCH_MIN;
+    }
+
+    public float pitchCeil() {
+        if (pod()) return POD_PITCH_MAX;
+        if (heavy()) return HEAVY_PITCH_MAX;
+        return PITCH_MAX;
+    }
+
+    public int iffCode() {
+        return iffCode;
+    }
+
+    public void setIff(int code) {
+        iffCode = com.yourname.radaraddon.IffRegistry.clamp(code);
+        setChanged();
+        sync();
+    }
+
+    public float yaw() {
+        return yaw;
+    }
+
+    public float pitch() {
+        return pitch;
+    }
+
+    public long lockShip() {
+        return lockShip;
+    }
+
+    public boolean lasing() {
+        return lasing;
+    }
+
+    public boolean prox() {
+        return prox;
+    }
+
+    public int gunAmmo() {
+        return gunAmmo;
+    }
+
+    public int heatAmmo() {
+        return heatAmmo;
+    }
+
+    public boolean lockLocal() {
+        return lockLocal;
+    }
+
+    public double lockLx() {
+        return lockLx;
+    }
+
+    public double lockLy() {
+        return lockLy;
+    }
+
+    public double lockLz() {
+        return lockLz;
+    }
+
+    /** 空弹才能装。机炮最多 100，机枪最多 250。 */
+    public boolean loadGun(int rounds) {
+        if (rounds <= 0 || gunAmmo > 0) return false;
+        gunAmmo = Math.min(heavy() ? CANNON_BOX : MG_BOX, rounds);
+        setChanged();
+        sync();
+        return true;
+    }
+
+    public boolean loadHeat() {
+        if (pod() || !heavy() || heatAmmo >= HEAT_CAP) return false;
+        heatAmmo++;
+        setChanged();
+        sync();
+        return true;
+    }
+
+    public void toggleProx() {
+        if (!heavy()) return;
+        prox = !prox;
+        setChanged();
+        sync();
+    }
+
+    public int heatLeft() {
+        if (level == null) return 0;
+        return (int) Math.max(0L, nextHeat - level.getGameTime());
+    }
+
+    public int gunLeft() {
+        if (level == null) return 0;
+        return (int) Math.max(0L, nextGun - level.getGameTime());
+    }
+
+    /** 客户端立刻转模型，不等方块同步。 */
+    public void clientPreview(float nextYaw, float nextPitch) {
+        if (level != null && !level.isClientSide) return;
+        yaw = Mth.wrapDegrees(nextYaw);
+        pitch = Mth.clamp(nextPitch, pitchFloor(), pitchCeil());
+        aimed = true;
+    }
+
+    public void aim(float nextYaw, float nextPitch) {
+        yaw = Mth.wrapDegrees(nextYaw);
+        pitch = Mth.clamp(nextPitch, pitchFloor(), pitchCeil());
+        aimed = true;
+        setChanged();
+        sync();
+    }
+
+    public void toggleLaser(ServerLevel level) {
+        lasing = !lasing;
+        if (lasing) refreshLaser(level);
+        else dropGunLaser(level);
+        setChanged();
+        sync();
+    }
+
+    /** 重机炮照射。吊舱用自己的 ticker 调同一个发布。 */
+    public static void tickHeavy(Level level, BlockPos pos, BlockState state, RcwsStationBlockEntity be) {
+        if (!(level instanceof ServerLevel sl) || be == null) return;
+        if (!VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return;
+        if (!(state.getBlock() instanceof HeavyRcwsBlock)) return;
+        be.publishGunLaser(sl);
+    }
+
+    /** 机炮吊舱和重机炮：GUN 照射，带本站 IFF，0 再读船上的码。不写 IffRegistry。 */
+    public void publishGunLaser(ServerLevel sl) {
+        if (sl == null || !VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return;
+        if (!heavy()) {
+            dropGunLaser(sl);
+            return;
+        }
+        if (!lasing) {
+            dropGunLaser(sl);
+            return;
+        }
+        Vec3 aim = laserSpot(sl);
+        if (aim == null || Math.abs(aim.x) > 1.0E6 || Math.abs(aim.z) > 1.0E6) {
+            dropGunLaser(sl);
+            return;
+        }
+        long shipId = RcwsMountPose.ownShip(sl, getBlockPos());
+        int code = iffCode > 0 ? iffCode : (shipId != 0L ? IffRegistry.get(sl, shipId) : 0);
+        Vec3 op = stationPoint(sl, Vec3.atCenterOf(getBlockPos()));
+        if (op == null) op = Vec3.atCenterOf(getBlockPos());
+        LaserIlluminationIndex.putPod(sl, getBlockPos(), new LaserIlluminationSnap(
+                LaserIlluminationSnap.GUN, 2, code, aim, op, null, getBlockPos(), shipId));
+        laserListed = true;
+    }
+
+    public void dropGunLaser(ServerLevel sl) {
+        if (!laserListed || sl == null) return;
+        LaserIlluminationIndex.removePod(sl, getBlockPos());
+        laserListed = false;
+    }
+
+    public void lockAlongSight(ServerLevel level) {
+        if (!heavy() || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) return;
+        Vec3 from = stationMuzzle(level);
+        Vec3 dir = stationLook(level);
+        if (from == null || dir == null) return;
+        WorldShipRayHit hit = WorldShipRayClip.clip(level, from, from.add(dir.scale(AIM_RANGE)), ownShip(level));
+        lockLocal = false;
+        if (hit.kind() == WorldShipRayKind.SHIP && hit.shipId() > 0L) {
+            lockShip = hit.shipId();
+            laserX = hit.location().x;
+            laserY = hit.location().y;
+            laserZ = hit.location().z;
+            Object ship = VS2ReflectionHelper.getLoadedShipById(level, lockShip);
+            if (ship == null) ship = VS2ReflectionHelper.getShipById(level, lockShip);
+            Vec3 local = ship == null ? null
+                    : VS2ReflectionHelper.worldPosToShipyard(ship, laserX, laserY, laserZ);
+            if (local != null) {
+                lockLocal = true;
+                lockLx = local.x;
+                lockLy = local.y;
+                lockLz = local.z;
+            }
+        } else {
+            lockShip = 0L;
+        }
+        setChanged();
+        sync();
+    }
+
+    public void fireGun(ServerLevel level, @Nullable ServerPlayer owner) {
+        if (!VS2ReflectionHelper.isLiveMinecraftLevel(level)) return;
+        long now = level.getGameTime();
+        if (now < nextGun) return;
+        boolean cannon = heavy();
+        Vec3 from = shotFrom(owner);
+        Vec3 dir = shotDir(owner);
+        if (!shotLeaves(from, dir)) {
+            if (owner != null) {
+                owner.displayClientMessage(net.minecraft.network.chat.Component.literal("§e炮口还在船坞坐标，打不出去"), true);
+            }
+            nextGun = now + 10L;
+            return;
+        }
+        if (cannon) {
+            if (gunAmmo <= 0) {
+                if (owner != null) {
+                    owner.displayClientMessage(net.minecraft.network.chat.Component.literal(
+                            "§e机炮没有弹药，手持弹药箱右键武器站"), true);
+                }
+                nextGun = now + 10L;
+                return;
+            }
+            gunAmmo--;
+            RcwsShellFlight.launch(level, from, dir, prox, ownShip(level),
+                    owner == null ? null : owner.getUUID());
+        } else {
+            if (gunAmmo <= 0) {
+                if (owner != null) {
+                    owner.displayClientMessage(net.minecraft.network.chat.Component.literal(
+                            "§e机枪没有弹药，手持弹药箱右键武器站"), true);
+                }
+                nextGun = now + 10L;
+                return;
+            }
+            gunAmmo--;
+            RcwsGuns.hitscan(level, from, dir, MG_RANGE, 4.0F, owner, false, ownShip(level));
+        }
+        if (owner != null) {
+            Vec3 heard = from;
+            boolean far = heard == null || owner.distanceToSqr(heard) > 1600.0
+                    || Math.abs(heard.x) > 1.0E6 || Math.abs(heard.z) > 1.0E6;
+            if (far) {
+                owner.playNotifySound(cannon
+                                ? com.yourname.radaraddon.bread.init.MianbaosModernwarfareModSounds.NEW_AUTOCANNON_FIRE.get()
+                                : com.yourname.radaraddon.bread.init.MianbaosModernwarfareModSounds.NEW_MACHINEGUN_FIRE.get(),
+                        net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 1.0F);
+            }
+        }
+        nextGun = now + (cannon ? CANNON_INTERVAL : MG_INTERVAL);
+        setChanged();
+        sync();
+    }
+
+    public void fireHeat(ServerLevel level, @Nullable ServerPlayer owner) {
+        if (pod() || !heavy() || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) return;
+        long now = level.getGameTime();
+        if (now < nextHeat) return;
+        if (heatAmmo <= 0) {
+            if (owner != null) {
+                owner.displayClientMessage(net.minecraft.network.chat.Component.literal(
+                        "§e没有导弹，手持反坦克导弹右键武器站"), true);
+            }
+            nextHeat = now + 10L;
+            return;
+        }
+        if (lasing) refreshLaser(level);
+        Vec3 from = shotFrom(owner);
+        Vec3 dir = shotDir(owner);
+        if (!shotLeaves(from, dir)) {
+            if (owner != null) {
+                owner.displayClientMessage(net.minecraft.network.chat.Component.literal("§e炮口还在船坞坐标，打不出去"), true);
+            }
+            nextHeat = now + 10L;
+            return;
+        }
+        if (!RcwsHeatGuide.launch(level, owner, from, dir, lockShip, lasing,
+                laserX, laserY, laserZ, lockLocal, lockLx, lockLy, lockLz, worldPosition)) {
+            nextHeat = now + 10L;
+            return;
+        }
+        heatAmmo--;
+        nextHeat = now + HEAT_INTERVAL;
+        setChanged();
+        sync();
+    }
+
+    private static boolean shotLeaves(Vec3 from, Vec3 dir) {
+        return from != null && dir != null && dir.lengthSqr() > 1.0E-8
+                && Math.abs(from.x) <= 8.0E6 && Math.abs(from.z) <= 8.0E6;
+    }
+
+    /** 炮口世界坐标。方块在船坞、人在主世界时，用人所在的那艘船再变一次。 */
+    private Vec3 shotFrom(@Nullable ServerPlayer owner) {
+        Vec3 from = worldMuzzle();
+        if (from == null || owner == null) return from;
+        if (Math.abs(from.x) <= 1.0E6 && Math.abs(from.z) <= 1.0E6) return from;
+        Object ship = riderShip(owner);
+        if (ship == null) return from;
+        Vec3 world = VS2ReflectionHelper.shipyardPosToWorld(ship, muzzle().x, muzzle().y, muzzle().z);
+        return world != null ? world : from;
+    }
+
+    private Vec3 shotDir(@Nullable ServerPlayer owner) {
+        Vec3 dir = worldLook();
+        Vec3 raw = worldMuzzle();
+        boolean rawFar = raw != null && (Math.abs(raw.x) > 1.0E6 || Math.abs(raw.z) > 1.0E6);
+        if (!rawFar || owner == null) return dir;
+        Object ship = riderShip(owner);
+        if (ship == null) return dir;
+        Vec3 turned = VS2ReflectionHelper.transformDirectionToWorld(ship, look());
+        if (turned == null || turned.lengthSqr() < 1.0E-8) return dir;
+        return turned.normalize();
+    }
+
+    private Object riderShip(ServerPlayer owner) {
+        if (owner == null || owner.level() == null) return null;
+        Object ship = VS2ReflectionHelper.getShipManagingPos(owner.level(), owner.blockPosition());
+        if (ship != null) return ship;
+        Vec3 at = owner.position();
+        java.util.List<Object> ships = VS2ReflectionHelper.getAllShips(owner.level());
+        if (ships == null) return null;
+        for (Object each : ships) {
+            if (each == null) continue;
+            net.minecraft.world.phys.AABB box = VS2ReflectionHelper.getShipAABB(each);
+            if (box != null && box.inflate(8.0).contains(at)) return each;
+        }
+        return null;
+    }
+
+    public Vec3 worldMuzzle() {
+        ensureAimed();
+        return RcwsMountPose.worldPoint(level, worldPosition, muzzle());
+    }
+
+    public Vec3 worldLook() {
+        ensureAimed();
+        return RcwsMountPose.worldLook(level, worldPosition, yaw, pitch);
+    }
+
+    /** 激光当前落点。照射中每次都会重打射线。 */
+    public Vec3 laserSpot(ServerLevel level) {
+        if (lasing) refreshLaser(level);
+        return new Vec3(laserX, laserY, laserZ);
+    }
+
+    public Vec3 look() {
+        ensureAimed();
+        return RcwsMountPose.look(yaw, pitch);
+    }
+
+    public Vec3 muzzle() {
+        ensureAimed();
+        return RcwsMountPose.muzzle(worldPosition, getBlockState(), yaw, pitch);
+    }
+
+    private void refreshLaser(ServerLevel level) {
+        Vec3 from = stationMuzzle(level);
+        Vec3 dir = stationLook(level);
+        if (from == null || dir == null || dir.lengthSqr() < 1.0E-8) return;
+        WorldShipRayHit hit = WorldShipRayClip.clip(level, from, from.add(dir.scale(AIM_RANGE)), ownShip(level));
+        if (hit == null || hit.location() == null) return;
+        laserX = hit.location().x;
+        laserY = hit.location().y;
+        laserZ = hit.location().z;
+    }
+
+    /** 炮口还在船坞坐标时，按武器站自己的船变到世界，不看玩家站在哪。 */
+    private Vec3 stationMuzzle(ServerLevel level) {
+        return stationPoint(level, muzzle());
+    }
+
+    private Vec3 stationLook(ServerLevel level) {
+        Vec3 dir = worldLook();
+        Vec3 raw = worldMuzzle();
+        boolean rawFar = raw == null || Math.abs(raw.x) > 1.0E6 || Math.abs(raw.z) > 1.0E6;
+        if (!rawFar) return dir;
+        Object ship = stationShip(level);
+        if (ship == null) return dir;
+        Vec3 turned = VS2ReflectionHelper.transformDirectionToWorld(ship, look());
+        if (turned == null || turned.lengthSqr() < 1.0E-8) return dir;
+        return turned.normalize();
+    }
+
+    private Vec3 stationPoint(ServerLevel level, Vec3 shipyard) {
+        Vec3 world = RcwsMountPose.worldPoint(level, worldPosition, shipyard);
+        if (world != null && Math.abs(world.x) <= 1.0E6 && Math.abs(world.z) <= 1.0E6) return world;
+        Object ship = stationShip(level);
+        if (ship == null || shipyard == null) return world;
+        Vec3 mapped = VS2ReflectionHelper.shipyardPosToWorld(ship, shipyard.x, shipyard.y, shipyard.z);
+        return mapped != null ? mapped : world;
+    }
+
+    private Object stationShip(ServerLevel level) {
+        if (level == null || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) return null;
+        Object ship = VS2ReflectionHelper.getShipManagingPos(level, worldPosition);
+        if (ship != null) return ship;
+        long id = RcwsMountPose.ownShip(level, worldPosition);
+        if (id == 0L) return null;
+        ship = VS2ReflectionHelper.getLoadedShipById(level, id);
+        if (ship != null) return ship;
+        return VS2ReflectionHelper.getShipById(level, id);
+    }
+
+    private long ownShip(ServerLevel level) {
+        return RcwsMountPose.ownShip(level, worldPosition);
+    }
+
+    private void ensureAimed() {
+        if (aimed) return;
+        Direction facing = getBlockState().hasProperty(MgRcwsBlock.FACING)
+                ? getBlockState().getValue(MgRcwsBlock.FACING)
+                : Direction.NORTH;
+        if (facing == Direction.SOUTH) yaw = 0.0F;
+        else if (facing == Direction.EAST) yaw = -90.0F;
+        else if (facing == Direction.WEST) yaw = 90.0F;
+        else yaw = 180.0F;
+        aimed = true;
+    }
+
+    @Override
+    public void setRemoved() {
+        if (level instanceof ServerLevel sl) dropGunLaser(sl);
+        super.setRemoved();
+    }
+
+    /**
+     * 只把弹药和朝向交给正在操作的人。船坞格的 sendBlockUpdated 会走全图广播，
+     * 专服上把同一条连接里的机载雷达包挤掉。世界里的站最多四 tick 一次。
+     */
+    private void sync() {
+        if (!(level instanceof ServerLevel sl)) return;
+        if (!VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return;
+        long now = sl.getGameTime();
+        if (now - lastNetSync < 4L) return;
+        lastNetSync = now;
+        BlockPos at = getBlockPos();
+        boolean yard = at != null && (Math.abs((double) at.getX()) > 1.0E6 || Math.abs((double) at.getZ()) > 1.0E6);
+        if (!yard) {
+            sl.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+        }
+        if (sl.getServer() == null) return;
+        for (ServerPlayer player : sl.getServer().getPlayerList().getPlayers()) {
+            if (!(player.containerMenu instanceof RcwsStationMenu menu)) continue;
+            if (at == null || !at.equals(menu.pos())) continue;
+            Packet<ClientGamePacketListener> packet = getUpdatePacket();
+            if (packet == null) continue;
+            try {
+                player.connection.send(packet);
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    @Override
+    public CompoundTag getUpdateTag() {
+        CompoundTag tag = super.getUpdateTag();
+        write(tag);
+        return tag;
+    }
+
+    @Override
+    public @Nullable Packet<ClientGamePacketListener> getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    @Override
+    protected void saveAdditional(CompoundTag tag) {
+        super.saveAdditional(tag);
+        write(tag);
+    }
+
+    @Override
+    public void load(CompoundTag tag) {
+        super.load(tag);
+        yaw = tag.getFloat("Yaw");
+        pitch = tag.getFloat("Pitch");
+        nextGun = tag.getLong("NextGun");
+        nextHeat = tag.getLong("NextHeat");
+        lockShip = tag.getLong("Lock");
+        prox = tag.getBoolean("Prox");
+        gunAmmo = tag.getInt("GunAmmo");
+        heatAmmo = tag.getInt("HeatAmmo");
+        lockLocal = tag.getBoolean("LockLocal");
+        lockLx = tag.getDouble("Llx");
+        lockLy = tag.getDouble("Lly");
+        lockLz = tag.getDouble("Llz");
+        lasing = tag.getBoolean("Lase");
+        iffCode = tag.getInt("Iff");
+        pitch = Mth.clamp(pitch, pitchFloor(), pitchCeil());
+        laserX = tag.getDouble("Lx");
+        laserY = tag.getDouble("Ly");
+        laserZ = tag.getDouble("Lz");
+        aimed = tag.getBoolean("Aimed");
+    }
+
+    private void write(CompoundTag tag) {
+        tag.putFloat("Yaw", yaw);
+        tag.putFloat("Pitch", pitch);
+        tag.putLong("NextGun", nextGun);
+        tag.putLong("NextHeat", nextHeat);
+        tag.putLong("Lock", lockShip);
+        tag.putBoolean("Prox", prox);
+        tag.putInt("GunAmmo", gunAmmo);
+        tag.putInt("HeatAmmo", heatAmmo);
+        tag.putBoolean("LockLocal", lockLocal);
+        tag.putDouble("Llx", lockLx);
+        tag.putDouble("Lly", lockLy);
+        tag.putDouble("Llz", lockLz);
+        tag.putBoolean("Lase", lasing);
+        tag.putInt("Iff", iffCode);
+        tag.putDouble("Lx", laserX);
+        tag.putDouble("Ly", laserY);
+        tag.putDouble("Lz", laserZ);
+        tag.putBoolean("Aimed", aimed);
+    }
+}

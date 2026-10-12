@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/jin_ju_chi_ge_dou_dao_dan_gua_jia_",
+  "textures": {
+    "all": "radaraddon:block/jin_ju_chi_ge_dou_dao_dan_gua_jia_",
+    "particle": "radaraddon:block/jin_ju_chi_ge_dou_dao_dan_gua_jia_",
+    "2": "radaraddon:block/jin_ju_chi_ge_dou_dao_dan_gua_jia_"
+  },
+  "render_type": "solid"
+}

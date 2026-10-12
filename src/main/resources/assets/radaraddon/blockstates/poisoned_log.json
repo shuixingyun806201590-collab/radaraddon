@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=x": {
+      "model": "radaraddon:block/poisoned_log",
+      "x": 90,
+      "y": 90
+    },
+    "axis=y": {
+      "model": "radaraddon:block/poisoned_log"
+    },
+    "axis=z": {
+      "model": "radaraddon:block/poisoned_log",
+      "x": 90
+    }
+  }
+}

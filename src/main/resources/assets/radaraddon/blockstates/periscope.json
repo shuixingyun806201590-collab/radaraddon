@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "facing=down":  { "model": "radaraddon:block/periscope" },
+    "facing=up":    { "model": "radaraddon:block/periscope" },
+    "facing=north": { "model": "radaraddon:block/periscope" },
+    "facing=south": { "model": "radaraddon:block/periscope", "y": 180 },
+    "facing=west":  { "model": "radaraddon:block/periscope", "y": 270 },
+    "facing=east":  { "model": "radaraddon:block/periscope", "y": 90 }
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "parent": "radaraddon:custom/dan_huang_dao_wu_ren_ji_",
+  "textures": {
+    "0": "radaraddon:block/dan_huang_dao_wu_ren_ji_",
+    "particle": "radaraddon:item/dan_huang_dao_wu_ren_ji_"
+  }
+}

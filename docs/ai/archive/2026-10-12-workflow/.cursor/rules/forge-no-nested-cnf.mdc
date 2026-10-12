@@ -1,0 +1,23 @@
+---
+description: Forge 1.20.1 禁止再犯：内部类 CNF、假世界、getBlockEntity 采样
+alwaysApply: true
+---
+
+# Forge 崩端禁区（已连崩两次，禁止再犯）
+
+2026-08-29 同一天：`ShipLodOccupancyServer$CachedSnap` 打崩服务端 tick；`NavalFcCicPainter$Plot` 打开射击计算机打崩客户端。jar 里**有** `$Inner.class` 仍会 `ClassNotFoundException` / `NoClassDefFoundError`。这是 Forge `ModuleClassLoader` 的坑，不是「漏打进 jar」。
+
+## 禁止
+
+- 在 `@Mod.EventBusSubscriber`、Screen、每 tick/每帧会走到的类上写 **内部 record / 内部类**（`Outer$Inner`）。必须 **独立顶层 `.java`**（先例：`ShipLodOccupancySnap`、`NavalFcCicPlot`）。
+- 对 VMod/Create **FakeLevel** 做船查询、`getGameTime()`、动能 mixin。先 `VS2ReflectionHelper.isLiveMinecraftLevel()`，假世界直接跳过。
+- 采样/扫描世界时调用 `Level#getBlockEntity`（会 **新建** BE）。Farmers Delight 篮子 + Central Kitchen 已因此 NPE 崩退世界。只读已有 BE，或按类名判定。
+- 在 `RenderLevelStageEvent` / 世界渲染里用 **全局** `Tesselator.getInstance()`（Xaero `Already building!`）。用自有 `FAR_MESH`。
+- Mixin 织进别的 mod 后 **硬引用** radaraddon 类（会 CNF）。改 ClassLoader 反射。
+- 为了「扫到船上的块」对未加载 chunk 狂 `getBlockEntity` / 超大半径（会拖死 VS 加载）。
+
+## 必须
+
+- 新 GUI/事件类若需要数据包：用顶层 class，不要 nested record。
+- tick / 渲染 / 打开 Screen 的新路径：想一下会不会在假世界、卸载块、对方模组渲染中途跑到。
+- 发现 `NoClassDefFoundError: ...$Something`：抽顶层类，不要「再编一次 jar 碰运气」。

@@ -1,0 +1,363 @@
+package com.yourname.radaraddon.deadlystrike;
+
+import com.yourname.radaraddon.GuidanceMode;
+import com.yourname.radaraddon.LaserPodRackScan;
+import com.yourname.radaraddon.MissileGuidanceSystem;
+import com.yourname.radaraddon.RadarSeaMask;
+import com.yourname.radaraddon.ai.BvrShotWindow;
+import com.yourname.radaraddon.bread.cannon.ContraptionRackAccess;
+import com.yourname.radaraddon.bread.entity.Agm1tansheEntity;
+import com.yourname.radaraddon.bread.entity.LittlebombEntity;
+import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities;
+import com.yourname.radaraddon.bread.procedures.McreatorArrow;
+import com.yourname.radaraddon.bread.procedures.RackLaunchSpawn;
+import com.yourname.radaraddon.bread.procedures.RackVsLaunch;
+import com.yourname.radaraddon.guidance.AgmSeaSkim;
+import com.yourname.radaraddon.munitions.TaovHeBlast;
+import com.yourname.radaraddon.ordnance.OrdinanceFirePlan;
+import com.yourname.radaraddon.ordnance.OrdinanceLaunch;
+import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * 统一开火。真挂架 / 真弹道，不凭空刷弹。
+ */
+public final class DsFireGate {
+
+	private static final ConcurrentHashMap<Long, Long> NEXT_FIRE = new ConcurrentHashMap<>();
+	private static final ConcurrentHashMap<Long, Long> LOCK_TARGET = new ConcurrentHashMap<>();
+	private static final ConcurrentHashMap<Long, Long> LOCK_SINCE = new ConcurrentHashMap<>();
+
+	private DsFireGate() {
+	}
+
+	public static boolean cooling(ServerLevel level, long shipId, DsEngagePolicy policy) {
+		if (level == null || shipId <= 0L) {
+			return true;
+		}
+		long next = NEXT_FIRE.getOrDefault(shipId, 0L);
+		return level.getGameTime() < next;
+	}
+
+	public static boolean lockHeld(ServerLevel level, long shipId, long targetShipId, DsEngagePolicy policy) {
+		if (level == null || shipId <= 0L || targetShipId <= 0L) {
+			return false;
+		}
+		int need = policy == null ? 1 : Math.max(1, policy.lockTicks);
+		long now = level.getGameTime();
+		Long prev = LOCK_TARGET.get(shipId);
+		if (prev == null || prev != targetShipId) {
+			LOCK_TARGET.put(shipId, targetShipId);
+			LOCK_SINCE.put(shipId, now);
+			return need <= 1;
+		}
+		long since = LOCK_SINCE.getOrDefault(shipId, now);
+		return now - since >= need;
+	}
+
+	public static void markFired(ServerLevel level, long shipId, DsEngagePolicy policy) {
+		if (level == null || shipId <= 0L) {
+			return;
+		}
+		int cd = policy == null ? 40 : Math.max(4, policy.cooldownTicks);
+		NEXT_FIRE.put(shipId, level.getGameTime() + cd);
+		DsLoadoutScan.invalidate(shipId);
+	}
+
+	public static boolean fireSlot(ServerLevel level, DsWeaponSlot slot, long targetShipId, DsEngagePolicy policy) {
+		return fireSlot(level, slot, targetShipId, policy, false);
+	}
+
+	public static boolean fireSlot(ServerLevel level, DsWeaponSlot slot, long targetShipId, DsEngagePolicy policy,
+			boolean airThreat) {
+		if (level == null || slot == null || !slot.loaded) {
+			return false;
+		}
+		if (policy != null && !policy.allows(slot)) {
+			return false;
+		}
+		ServerLevel fireLevel = fireLevel(level, slot.pos);
+		boolean sam = airThreat || slot.airToAir();
+		DsLaunchContext.begin(targetShipId, sam);
+		try {
+			if (slot.channel == DsWeaponChannel.ORDINANCE) {
+				OrdinanceFirePlan plan = sam
+						? OrdinanceFirePlan.sam(GuidanceMode.PROPORTIONAL, targetShipId, null)
+						: OrdinanceFirePlan.cic(false, targetShipId, null);
+				return OrdinanceLaunch.tryFire(fireLevel, slot.pos, plan);
+			}
+			if (LaserPodRackScan.fire(fireLevel, slot.pos)) {
+				return true;
+			}
+			return ContraptionRackAccess.tryFire(fireLevel, slot.pos);
+		} catch (Throwable ignored) {
+			return false;
+		} finally {
+			DsLaunchContext.end();
+		}
+	}
+
+	public static boolean tryAirRack(ServerLevel level, BlockPos brainPos, long targetShipId, boolean close) {
+		if (level == null || brainPos == null) {
+			return false;
+		}
+		Object ship = VS2ReflectionHelper.getShipManagingPos(level, brainPos);
+		long id = ship == null ? 0L : VS2ReflectionHelper.getShipId(ship);
+		if (id == 0L) {
+			return false;
+		}
+		DsLoadout load = DsLoadoutScan.of(level, id);
+		DsEngagePolicy policy = DsPolicyStore.policy(id);
+		for (DsWeaponSlot slot : load.slots) {
+			if (slot.channel != DsWeaponChannel.RACK || !slot.airToAir()) {
+				continue;
+			}
+			if (close && !slot.closeAam()) {
+				continue;
+			}
+			if (!close && !slot.farAam()) {
+				continue;
+			}
+			if (fireSlot(level, slot, targetShipId, policy, true)) {
+				DsLoadoutScan.invalidate(id);
+				return true;
+			}
+		}
+		for (DsWeaponSlot slot : load.slots) {
+			if (slot.channel != DsWeaponChannel.RACK || !slot.airToAir()) {
+				continue;
+			}
+			if (fireSlot(level, slot, targetShipId, policy, true)) {
+				DsLoadoutScan.invalidate(id);
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** 轰炸机 FIRE 叶子：先打小航弹挂架，没有挂架则从船体投下 littlebomb。 */
+	public static boolean tryLittleBomb(ServerLevel level, BlockPos brainPos, long targetShipId) {
+		if (level == null || brainPos == null) {
+			return false;
+		}
+		Object ship = VS2ReflectionHelper.getShipManagingPos(level, brainPos);
+		long id = ship == null ? 0L : VS2ReflectionHelper.getShipId(ship);
+		if (id != 0L) {
+			DsLoadout load = DsLoadoutScan.of(level, id);
+			DsEngagePolicy policy = DsPolicyStore.policy(id);
+			for (DsWeaponSlot slot : load.slots) {
+				if (slot == null || !slot.littleBomb() || !slot.loaded) {
+					continue;
+				}
+				if (fireSlot(level, slot, targetShipId, policy, false)) {
+					DsLoadoutScan.invalidate(id);
+					return true;
+				}
+			}
+		}
+		return spawnLittleBomb(level, brainPos, ship);
+	}
+
+	/** AGM：先打对地导弹挂架，没有则从机头射出玩家同款 agm_1tanshe。 */
+	public static boolean tryAgm(ServerLevel level, BlockPos brainPos, long targetShipId) {
+		if (level == null || brainPos == null || targetShipId <= 0L) {
+			return false;
+		}
+		Object ship = VS2ReflectionHelper.getShipManagingPos(level, brainPos);
+		long id = ship == null ? 0L : VS2ReflectionHelper.getShipId(ship);
+		DsEngagePolicy policy = id == 0L ? null : DsPolicyStore.policy(id);
+		if (policy != null && !policy.allowAgm) {
+			return false;
+		}
+		if (id != 0L && cooling(level, id, policy)) {
+			return false;
+		}
+		if (id != 0L) {
+			DsLoadout load = DsLoadoutScan.of(level, id);
+			for (DsWeaponSlot slot : load.slots) {
+				if (slot == null || !slot.agm() || !slot.loaded) {
+					continue;
+				}
+				if (fireSlot(level, slot, targetShipId, policy, false)) {
+					DsLoadoutScan.invalidate(id);
+					markFired(level, id, policy);
+					return true;
+				}
+			}
+		}
+		if (spawnAgm(level, brainPos, ship, targetShipId)) {
+			if (id != 0L) {
+				markFired(level, id, policy);
+			}
+			return true;
+		}
+		return false;
+	}
+
+	private static boolean spawnAgm(ServerLevel level, BlockPos brainPos, Object ship, long targetShipId) {
+		DsLaunchContext.begin(targetShipId, false);
+		try {
+			RackLaunchSpawn launch = noseLaunch(level, ship, brainPos, targetShipId);
+			Projectile spawned = McreatorArrow.of(
+					new Agm1tansheEntity(MianbaosModernwarfareModEntities.AGM_1TANSHE.get(), level), 20, 5);
+			spawned.setPos(launch.x(), launch.y(), launch.z());
+			spawned.shoot(launch.dx(), launch.dy(), launch.dz(), 2.8f, 0.0f);
+			BvrShotWindow.lookAlong(spawned, launch.dir());
+			var nbt = spawned.getPersistentData();
+			nbt.putBoolean("ai_controlled", true);
+			nbt.putLong("ai_target_ship", targetShipId);
+			nbt.putLong("target_ship", targetShipId);
+			nbt.putString("radaraddon_guidance", "PROPORTIONAL");
+			nbt.putBoolean("radaraddon_guided", true);
+			nbt.putFloat(TaovHeBlast.NBT_AI_HE, TaovHeBlast.AGM1_POWER);
+			nbt.putBoolean("\u5750\u6807\u6A21\u5F0F", true);
+			nbt.putBoolean("\u9501\u5B9A\u6A21\u5F0D", false);
+			AgmSeaSkim.stamp(spawned, level);
+			Vec3 tgt = VS2ReflectionHelper.getShipPos(VS2ReflectionHelper.getShipById(level, targetShipId));
+			if (tgt != null) {
+				nbt.putDouble("target_x", tgt.x);
+				nbt.putDouble("target_y", tgt.y);
+				nbt.putDouble("target_z", tgt.z);
+				nbt.putDouble("x_target", tgt.x);
+				nbt.putDouble("y_target", tgt.y);
+				nbt.putDouble("z_target", tgt.z);
+			}
+			RackVsLaunch.stampShipVelocityBeforeSpawn(spawned, level, brainPos);
+			level.addFreshEntity(spawned);
+			DsLaunchContext.stampIfPending(spawned);
+			MissileGuidanceSystem.register(spawned, targetShipId);
+			com.yourname.radaraddon.airborne.PendingPgBind.onSpawned(spawned);
+			return true;
+		} catch (Throwable ignored) {
+			return false;
+		} finally {
+			DsLaunchContext.end();
+		}
+	}
+
+	/** 机头前方出膛，射向目标水平方位，略低头去贴海，不从空战脑方块朝向打。 */
+	private static RackLaunchSpawn noseLaunch(ServerLevel level, Object ship, BlockPos brainPos, long targetShipId) {
+		Vec3 center = ship == null ? null : VS2ReflectionHelper.getShipPos(ship);
+		if (center == null) {
+			center = new Vec3(brainPos.getX() + 0.5, brainPos.getY() + 0.5, brainPos.getZ() + 0.5);
+		}
+		Vec3 nose = ship == null ? null : VS2ReflectionHelper.getShipNose(ship);
+		if (nose == null && ship != null) {
+			nose = VS2ReflectionHelper.getShipForward(ship);
+		}
+		if (nose == null || nose.lengthSqr() < 1.0e-8) {
+			nose = new Vec3(0.0, 0.0, 1.0);
+		} else {
+			nose = nose.normalize();
+		}
+		double along = 10.0;
+		AABB box = ship == null ? null : VS2ReflectionHelper.getShipAABB(ship);
+		if (box != null) {
+			along = Math.abs(nose.x) * box.getXsize() * 0.5
+					+ Math.abs(nose.y) * box.getYsize() * 0.5
+					+ Math.abs(nose.z) * box.getZsize() * 0.5
+					+ 8.0;
+		}
+		Vec3 spawn = VS2ReflectionHelper.ejectOutsideShipWorld(level, center.add(nose.scale(along)), nose);
+		Vec3 tgt = VS2ReflectionHelper.getShipPos(VS2ReflectionHelper.getShipById(level, targetShipId));
+		Vec3 dir;
+		if (tgt != null) {
+			double hx = tgt.x - spawn.x;
+			double hz = tgt.z - spawn.z;
+			double horiz = Math.hypot(hx, hz);
+			if (horiz > 1.0) {
+				int sea = RadarSeaMask.seaLevel(level, spawn);
+				double wantY = sea + AgmSeaSkim.CLEAR;
+				double slope = (wantY - spawn.y) / Math.max(horiz * 0.45, 80.0);
+				if (slope < -0.10) {
+					slope = -0.10;
+				}
+				if (slope > 0.12) {
+					slope = 0.12;
+				}
+				dir = new Vec3(hx / horiz, slope, hz / horiz);
+				double len = dir.length();
+				dir = len > 1.0e-6 ? dir.scale(1.0 / len) : new Vec3(hx / horiz, 0.0, hz / horiz);
+			} else {
+				dir = new Vec3(nose.x, 0.0, nose.z);
+				if (dir.lengthSqr() < 1.0e-8) {
+					dir = nose;
+				} else {
+					dir = dir.normalize();
+				}
+			}
+		} else {
+			dir = new Vec3(nose.x, Math.max(0.0, nose.y), nose.z);
+			if (dir.lengthSqr() < 1.0e-8) {
+				dir = new Vec3(0.0, 0.05, 1.0);
+			} else {
+				dir = dir.normalize();
+			}
+		}
+		return new RackLaunchSpawn(spawn.x, spawn.y, spawn.z, dir.x, dir.y, dir.z);
+	}
+
+	private static boolean spawnLittleBomb(ServerLevel level, BlockPos brainPos, Object ship) {
+		try {
+			RackLaunchSpawn launch = RackVsLaunch.resolveBombDrop(level, brainPos.getX(), brainPos.getY(), brainPos.getZ());
+			if (launch == null) {
+				Vec3 pos = VS2ReflectionHelper.getShipPos(ship);
+				if (pos == null) {
+					pos = new Vec3(brainPos.getX() + 0.5, brainPos.getY() - 0.8, brainPos.getZ() + 0.5);
+				}
+				launch = new RackLaunchSpawn(pos.x, pos.y - 1.0, pos.z, 0.0, -1.0, 0.0);
+			}
+			Projectile spawned = McreatorArrow.of(
+					new LittlebombEntity(MianbaosModernwarfareModEntities.LITTLEBOMB.get(), level), 20, 5);
+			spawned.setPos(launch.x(), launch.y(), launch.z());
+			RackVsLaunch.tagBombDrop(spawned, level, brainPos, launch);
+			level.addFreshEntity(spawned);
+			return true;
+		} catch (Throwable ignored) {
+			return false;
+		}
+	}
+
+	public static boolean noseOn(ServerLevel level, long myShipId, long targetShipId) {
+		if (level == null || myShipId <= 0L || targetShipId <= 0L) {
+			return false;
+		}
+		Object mine = VS2ReflectionHelper.getShipById(level, myShipId);
+		Object tgt = VS2ReflectionHelper.getShipById(level, targetShipId);
+		if (mine == null || tgt == null) {
+			return true;
+		}
+		Vec3 from = VS2ReflectionHelper.getShipPos(mine);
+		Vec3 to = VS2ReflectionHelper.getShipPos(tgt);
+		Vec3 nose = VS2ReflectionHelper.getShipNose(mine);
+		if (nose == null) {
+			nose = VS2ReflectionHelper.getShipForward(mine);
+		}
+		if (from == null || to == null || nose == null) {
+			return true;
+		}
+		Vec3 dir = to.subtract(from);
+		if (dir.lengthSqr() < 1.0e-8) {
+			return true;
+		}
+		return nose.normalize().dot(dir.normalize()) > 0.15;
+	}
+
+	private static ServerLevel fireLevel(ServerLevel level, BlockPos pos) {
+		if (level == null || pos == null) {
+			return level;
+		}
+		Object ship = VS2ReflectionHelper.getShipManagingPos(level, pos);
+		if (ship == null) {
+			return level;
+		}
+		ServerLevel yard = VS2ReflectionHelper.resolveShipyardLevel(ship, level);
+		return yard == null ? level : yard;
+	}
+}

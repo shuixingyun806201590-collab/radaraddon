@@ -1,0 +1,24 @@
+---
+description: 并行会话必须读写 AGENTS_HANDOFF.md，避免互相覆盖 jar/源码
+alwaysApply: true
+---
+
+# 并行交接
+
+`D:\5` 常有两个 Cursor 会话同时改 `radaraddon`，彼此看不到聊天。
+
+## 每次开工
+
+1. **先 Read** `D:\5\AGENTS_HANDOFF.md` 和 `D:\5\AGENTS_DEV_ENV.md`。
+2. 改共享文件前再 Read 一遍 HANDOFF 快照（对方可能刚写完）。
+3. 发现对方符号（`FCR_MAX_SLOTS`、`appendRecycleAudit`、`FAR_MESH`、协议号等）**不要删**。
+
+## 每次收工 / 部署
+
+1. `reobfJar` 或拷 `mods\radar-standalone-1.5.5.jar` **之前**再读 HANDOFF：若对方 jar 更新、你这边没合进对方改动，先合再编。
+2. 拷完 mods 后 **立刻改 HANDOFF 快照**（协议、jar 时间戳/大小、你改了哪些文件）并 **追加一条流水**。
+3. 只改你那几行 + 追加流水，不要整文件覆盖，以免把对方刚写的条目抹掉。
+
+## 共享需先写看板再动
+
+`RadarAddonNetwork`、`ShipYardOps`、`ShipYardSnapshot`、`RecycleBinScreen`、`LaserPodRackScan`、`NukeSpectacleRenderer`

@@ -1,0 +1,7 @@
+{
+  "parent": "radaraddon:custom/arm_missile",
+  "textures": {
+    "0": "radaraddon:item/arm_missile",
+    "particle": "radaraddon:item/arm_missile"
+  }
+}

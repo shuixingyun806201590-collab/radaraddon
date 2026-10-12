@@ -1,0 +1,31 @@
+# Sound attributions (CC0 / public domain)
+
+## rwr_warn.ogg
+- Source: original synthesized RWR missile-alert chirp (AN/ALR-style rapid 2.7 kHz pulses)
+- Author: radaraddon
+- License: CC0
+- Notes: Short (~0.85s), not streamed. Do not reuse sonar_ping for airborne RWR.
+
+## re_you_dan_fa_she_.ogg
+- Source: ported from mianbao's modernwarfare (`countermeasure_launcher` / 热诱弹发射)
+- Notes: Used by radaraddon:countermeasure_launcher.
+
+## sonar_ping.ogg
+- Source: BigSoundBank — Sonar #1 (sound #1416)
+- Author: Joseph Sardin
+- License: CC0 (public-domain equivalent)
+- URL: https://bigsoundbank.com/sonar-s1416.html
+- Notes: Low-frequency active sonar beeps (~32s), intended for looping ambient.
+
+## radio_ptt_on.ogg
+- Source: BigSoundBank — Walkie talkie: Start (sound #589), trimmed first click (~0.45s)
+- Author: Joseph Sardin
+- License: CC0
+- URL: https://bigsoundbank.com/walkie-talkie-start-s0589.html
+
+## radio_ptt_off.ogg
+- Source: BigSoundBank — Walkie talkie: Start (sound #589), trimmed sharp release click (~0.08s)
+  (Squad-style channel squelch/tail click)
+- Author: Joseph Sardin
+- License: CC0
+- URL: https://bigsoundbank.com/walkie-talkie-start-s0589.html

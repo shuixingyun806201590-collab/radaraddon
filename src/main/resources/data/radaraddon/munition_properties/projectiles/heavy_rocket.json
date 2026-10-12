@@ -1,0 +1,22 @@
+{
+  "entity_damage": 30.0,
+  "durability_mass": 2.0,
+  "renders_invulnerable": false,
+  "ignores_invulnerability": true,
+  "ignores_entity_armor": true,
+  "gravity": -0.05,
+  "drag": 0.01,
+  "quadratic_drag": false,
+  "added_charge_power": 0,
+  "minimum_charge_power": 1.0,
+  "can_squib": true,
+  "added_recoil": 2.0,
+  "base_fuze": false,
+  "explosion_power": 4.0,
+  "shrapnel_spread": 1.25,
+  "shrapnel_count": 0,
+  "explosive_power": 4,
+  "penetration": 1,
+  "toughness": 1,
+  "deflection": 0.70
+}

@@ -1,0 +1,84 @@
+{
+  "format_version": "1.9.0",
+  "credit": "Made with Blockbench",
+  "elements": [
+    {
+      "name": "hexadecagon",
+      "from": [
+        3,
+        0,
+        3.00544
+      ],
+      "to": [
+        13,
+        3.5,
+        12.99456
+      ],
+      "rotation": {
+        "angle": 0,
+        "axis": "y",
+        "origin": [
+          8,
+          1,
+          8
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            16,
+            18,
+            26,
+            20
+          ],
+          "texture": "#missing"
+        },
+        "east": {
+          "uv": [
+            24,
+            30,
+            26,
+            32
+          ],
+          "texture": "#missing"
+        },
+        "south": {
+          "uv": [
+            20,
+            0,
+            30,
+            2
+          ],
+          "texture": "#missing"
+        },
+        "west": {
+          "uv": [
+            26,
+            30,
+            28,
+            32
+          ],
+          "texture": "#missing"
+        },
+        "up": {
+          "uv": [
+            30,
+            4,
+            20,
+            2
+          ],
+          "texture": "#missing"
+        },
+        "down": {
+          "uv": [
+            26,
+            20,
+            16,
+            22
+          ],
+          "texture": "#missing"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/weaponbox"
+    },
+    "facing=east": {
+      "model": "radaraddon:block/weaponbox",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/weaponbox",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/weaponbox",
+      "y": 270
+    }
+  }
+}

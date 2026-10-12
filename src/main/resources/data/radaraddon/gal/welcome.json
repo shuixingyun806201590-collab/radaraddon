@@ -1,0 +1,60 @@
+{
+  "id": "welcome",
+  "title": "米露·频道接通",
+  "published": true,
+  "builtin": true,
+  "nodes": [
+    {
+      "id": "n0",
+      "speaker": "米露",
+      "portrait": "idle",
+      "text": "嗨。我是米露——公会这边的经纪人。磷光频道接通了，别盯着扫描线发呆。",
+      "next": "n1",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n1",
+      "speaker": "米露",
+      "portrait": "smile",
+      "text": "今天想干什么？点「教程」进频道——四章在右边目录，滚轮能滑，不用在对话框里翻。闲聊的话……我也可以陪你浪费一点电。",
+      "next": "",
+      "media": "",
+      "choices": [
+        { "label": "教程", "next": "@tutorial_hub" },
+        { "label": "随便聊聊", "next": "n_chat" },
+        { "label": "先去大厅", "next": "" }
+      ]
+    },
+    {
+      "id": "n_chat",
+      "speaker": "米露",
+      "portrait": "gentle",
+      "text": "立绘会淡入淡出，对话框从下面滑上来——这就是这套 GUI 的节奏。想正经学东西，点「教程」。",
+      "next": "n_chat2",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n_chat2",
+      "speaker": "米露",
+      "portrait": "wry",
+      "text": "OP 用 /gal editor 能改我的台词。普通玩家只能播已发布的。教案我锁在内置剧本里，别想随手覆盖。",
+      "next": "n_chat3",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n_chat3",
+      "speaker": "米露",
+      "portrait": "smirk",
+      "text": "公司方块还在。合同以后会让位给导弹和雷达的生产线。我人留在这儿。有事再叫。",
+      "next": "",
+      "media": "",
+      "choices": [
+        { "label": "回目录", "next": "n1" },
+        { "label": "挂断", "next": "" }
+      ]
+    }
+  ]
+}

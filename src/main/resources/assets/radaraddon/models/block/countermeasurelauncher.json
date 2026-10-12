@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/re_you_dan_fa_she_qi_zhong_zhi_",
+  "textures": {
+    "all": "radaraddon:block/re_you_dan_fa_she_qi_zhong_zhi_",
+    "particle": "radaraddon:block/re_you_dan_fa_she_qi_zhong_zhi_",
+    "2": "radaraddon:block/re_you_dan_fa_she_qi_zhong_zhi_"
+  },
+  "render_type": "solid"
+}

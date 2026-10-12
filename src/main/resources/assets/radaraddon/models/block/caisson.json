@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/dan_yao_xiang_",
+  "textures": {
+    "all": "radaraddon:block/dan_yao_xiang_",
+    "particle": "radaraddon:block/dan_yao_xiang_",
+    "0": "radaraddon:block/dan_yao_xiang_"
+  },
+  "render_type": "solid"
+}

@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/zuan_di_dan_",
+  "textures": {
+    "all": "radaraddon:block/zuan_di_dan_",
+    "particle": "radaraddon:block/zuan_di_dan_",
+    "0": "radaraddon:block/zuan_di_dan_"
+  },
+  "render_type": "solid"
+}

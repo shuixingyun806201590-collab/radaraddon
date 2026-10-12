@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/l6tan_ke_ge_zha_wang_zuo_xie_",
+  "textures": {
+    "all": "radaraddon:block/tan_ke_ge_zha_wang_",
+    "particle": "radaraddon:block/tan_ke_ge_zha_wang_",
+    "0": "radaraddon:block/tan_ke_ge_zha_wang_"
+  },
+  "render_type": "solid"
+}

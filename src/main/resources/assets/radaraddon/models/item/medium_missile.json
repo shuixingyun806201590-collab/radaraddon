@@ -1,0 +1,7 @@
+{
+  "parent": "radaraddon:custom/zhong_ju_chi_kong_kong_dao_dan_",
+  "textures": {
+    "0": "radaraddon:block/zhong_ju_chi_kong_kong_dao_dan_",
+    "particle": "radaraddon:item/zhong_ju_chi_kong_kong_dao_dan_"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/h2che_wei_deng_sha_se_you_",
+  "textures": {
+    "all": "radaraddon:block/che_wei_deng_sha_se_you_",
+    "particle": "radaraddon:block/che_wei_deng_sha_se_you_",
+    "0": "radaraddon:block/che_wei_deng_sha_se_you_"
+  },
+  "render_type": "cutout_mipped"
+}

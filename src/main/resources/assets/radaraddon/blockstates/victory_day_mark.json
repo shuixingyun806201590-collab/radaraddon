@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/victory_day_mark"
+    },
+    "facing=east": {
+      "model": "radaraddon:block/victory_day_mark",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/victory_day_mark",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/victory_day_mark",
+      "y": 270
+    }
+  }
+}

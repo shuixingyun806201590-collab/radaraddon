@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/fu_he_gua_jia_gua_zai_ji_guang_4",
+  "textures": {
+    "all": "radaraddon:block/fu_he_gua_jia_gua_zai_ji_guang_",
+    "particle": "radaraddon:block/fu_he_gua_jia_gua_zai_ji_guang_",
+    "2": "radaraddon:block/fu_he_gua_jia_gua_zai_ji_guang_"
+  },
+  "render_type": "solid"
+}

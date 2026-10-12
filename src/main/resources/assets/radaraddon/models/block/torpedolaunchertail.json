@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/yu_lei_fa_she_guan_wei_bu_",
+  "textures": {
+    "all": "radaraddon:block/yu_lei_fa_she_guan_wei_bu_",
+    "particle": "radaraddon:block/yu_lei_fa_she_guan_wei_bu_",
+    "1": "radaraddon:block/yu_lei_fa_she_guan_wei_bu_"
+  },
+  "render_type": "solid"
+}

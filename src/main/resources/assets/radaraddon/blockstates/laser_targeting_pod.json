@@ -1,0 +1,5 @@
+{
+  "variants": {
+    "": { "model": "radaraddon:block/laser_targeting_pod" }
+  }
+}

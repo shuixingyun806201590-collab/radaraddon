@@ -1,0 +1,30 @@
+{
+  "AGENTS.md": {
+    "bytes": 4429,
+    "sha256": "a79a425976b40ce1942f111bf91f196ac0f5afb4883bcc35b95181cf5a7b1837"
+  },
+  "AGENTS_HANDOFF.md": {
+    "bytes": 852203,
+    "sha256": "451964463cd3868400a7d48d8ab2e35f0520191028d922272cdf3e57cb2ee972"
+  },
+  "AGENTS_DEV_ENV.md": {
+    "bytes": 6433,
+    "sha256": "ea99aa528b75c0927116d5ca12c266b3bea3a825541fb62a62bd549fa8043269"
+  },
+  "AGENTS_DEADLY_STRIKE.md": {
+    "bytes": 5328,
+    "sha256": "23cb5f81435a30b6989d7130f161c42f968a184896a0ab2df3a3016b2af7aaeb"
+  },
+  "README.md": {
+    "bytes": 4060,
+    "sha256": "6a8f2498414259971eaf83e7b3e267f47f42e125ed4b74a82ac6ad2a110aab6c"
+  },
+  ".cursor/rules/parallel-handoff.mdc": {
+    "bytes": 1075,
+    "sha256": "a18802edb29916ce1165b66677d33adf4a76455f9e3378d6c550d59df5814480"
+  },
+  ".cursor/rules/forge-no-nested-cnf.mdc": {
+    "bytes": 1747,
+    "sha256": "4a97af1f2384e53ba9e24a33680b65c3ab69a42b3e1bf59b1eaa422310fe1fef"
+  }
+}

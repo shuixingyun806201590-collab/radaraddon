@@ -1,0 +1,31 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "frame": "radaraddon:block/sensor_display_frame",
+    "screen": "radaraddon:block/sensor_display_screen",
+    "particle": "radaraddon:block/sensor_display_frame"
+  },
+  "elements": [
+    {
+      "name": "chassis",
+      "from": [0, 0, 0],
+      "to": [16, 16, 2],
+      "faces": {
+        "north": { "uv": [0, 0, 16, 16], "texture": "#frame" },
+        "south": { "uv": [0, 0, 16, 16], "texture": "#frame" },
+        "east":  { "uv": [0, 0, 2, 16], "texture": "#frame" },
+        "west":  { "uv": [0, 0, 2, 16], "texture": "#frame" },
+        "up":    { "uv": [0, 0, 16, 2], "texture": "#frame" },
+        "down":  { "uv": [0, 0, 16, 2], "texture": "#frame" }
+      }
+    },
+    {
+      "name": "recess",
+      "from": [0.5, 0.5, 0.01],
+      "to": [15.5, 15.5, 1.5],
+      "faces": {
+        "north": { "uv": [0, 0, 16, 16], "texture": "#screen" }
+      }
+    }
+  ]
+}

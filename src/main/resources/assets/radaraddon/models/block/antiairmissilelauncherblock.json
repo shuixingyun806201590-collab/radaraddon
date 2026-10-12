@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/fang_kong_dao_dan_fa_she_qi_",
+  "textures": {
+    "all": "radaraddon:block/fang_kong_dao_dan_fa_she_qi_",
+    "particle": "radaraddon:block/fang_kong_dao_dan_fa_she_qi_",
+    "0": "radaraddon:block/fang_kong_dao_dan_fa_she_qi_"
+  },
+  "render_type": "solid"
+}

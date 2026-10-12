@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/la_yan_qi_you_shang_",
+  "textures": {
+    "all": "radaraddon:block/la_yan_qi_",
+    "particle": "radaraddon:block/la_yan_qi_",
+    "1": "radaraddon:block/la_yan_qi_"
+  },
+  "render_type": "solid"
+}

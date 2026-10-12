@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/fan_tan_ke_dao_dan_fa_she_qi_er_xing_you_",
+  "textures": {
+    "all": "radaraddon:block/fan_tan_ke_dao_dan_er_xing_",
+    "particle": "radaraddon:block/fan_tan_ke_dao_dan_er_xing_",
+    "0": "radaraddon:block/fan_tan_ke_dao_dan_er_xing_"
+  },
+  "render_type": "solid"
+}

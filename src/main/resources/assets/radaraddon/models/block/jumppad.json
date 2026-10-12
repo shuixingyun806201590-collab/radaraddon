@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/tiao_ban_",
+  "textures": {
+    "all": "radaraddon:block/tiao_ban_",
+    "particle": "radaraddon:block/tiao_ban_",
+    "0": "radaraddon:block/tiao_ban_"
+  },
+  "render_type": "solid"
+}

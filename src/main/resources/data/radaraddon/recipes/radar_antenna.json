@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    { "item": "create:mechanical_bearing" },
+    { "item": "minecraft:redstone" },
+    { "item": "minecraft:compass" }
+  ],
+  "result": {
+    "item": "radaraddon:radar_antenna",
+    "count": 1
+  }
+}

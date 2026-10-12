@@ -1,0 +1,80 @@
+package com.yourname.radaraddon.sensor;
+
+/** Synchronous kernel query. Modes change gates/volume, not the radar equation. */
+public final class RadarQuery {
+    public long dimKey;
+    public double ox, oy, oz;
+    public double headingDeg;
+    /** Boresight elevation, +up, from the VS / feed / AESA vector (not world-flat). */
+    public double pitchDeg;
+    public double halfAzDeg = 40;
+    public double halfElDeg = 12;
+    /** Degrees below boresight still in the pattern (airborne look-down is this, often small). */
+    public double elBelowDeg = 12;
+    /** {@link #EL_FAN} ship search csc² ; {@link #EL_PENCIL} STT / airborne. */
+    public byte elPattern = EL_FAN;
+    public static final byte EL_FAN = 0;
+    public static final byte EL_PENCIL = 1;
+    public double maxRange = 8000;
+    public double peakPower = 1.0;
+    public double lambda = 0.10;
+    public double gain = 28;
+    public int rayBudget = 48;
+    public long ownId;
+    public int seaLevel = 63;
+    public long worldTick;
+    public long worldSeed;
+    public double minSpeedGate = 1.8;
+    public double detectSnr = 0.85;
+    public double cfarK = 2.0;
+    public int cfarWindow = 3;
+    public double prfHz = 400;
+    public boolean lookDown;
+    public RadarQueryMode mode = RadarQueryMode.RWS;
+    public long focusId;
+    public SensorBody[] overlay = new SensorBody[0];
+    public double minRange = 16;
+    /** NaN = no previous dwell (first paint uses current heading only). */
+    public double prevHeadingDeg = Double.NaN;
+    /** RWS searchlight: only this beam / swept arc this query. */
+    public boolean dwellPaint;
+    /** Nonzero when snapshot IFF is enabled; matches {@link SensorBody#iffCode}. */
+    public int ownIff;
+
+    public RadarQuery copy() {
+        RadarQuery q = new RadarQuery();
+        q.dimKey = dimKey;
+        q.ox = ox;
+        q.oy = oy;
+        q.oz = oz;
+        q.headingDeg = headingDeg;
+        q.pitchDeg = pitchDeg;
+        q.halfAzDeg = halfAzDeg;
+        q.halfElDeg = halfElDeg;
+        q.elBelowDeg = elBelowDeg;
+        q.elPattern = elPattern;
+        q.maxRange = maxRange;
+        q.peakPower = peakPower;
+        q.lambda = lambda;
+        q.gain = gain;
+        q.rayBudget = rayBudget;
+        q.ownId = ownId;
+        q.seaLevel = seaLevel;
+        q.worldTick = worldTick;
+        q.worldSeed = worldSeed;
+        q.minSpeedGate = minSpeedGate;
+        q.detectSnr = detectSnr;
+        q.cfarK = cfarK;
+        q.cfarWindow = cfarWindow;
+        q.prfHz = prfHz;
+        q.lookDown = lookDown;
+        q.mode = mode;
+        q.focusId = focusId;
+        q.overlay = overlay;
+        q.minRange = minRange;
+        q.prevHeadingDeg = prevHeadingDeg;
+        q.dwellPaint = dwellPaint;
+        q.ownIff = ownIff;
+        return q;
+    }
+}

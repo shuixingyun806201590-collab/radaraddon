@@ -1,0 +1,12 @@
+{
+  "variants": {
+    "facing=north,overheat=false": { "model": "radaraddon:block/flamelauncherbarrel" },
+    "facing=east,overheat=false": { "model": "radaraddon:block/flamelauncherbarrel", "y": 90 },
+    "facing=south,overheat=false": { "model": "radaraddon:block/flamelauncherbarrel", "y": 180 },
+    "facing=west,overheat=false": { "model": "radaraddon:block/flamelauncherbarrel", "y": 270 },
+    "facing=north,overheat=true": { "model": "radaraddon:block/flamelauncherbarrel_hot" },
+    "facing=east,overheat=true": { "model": "radaraddon:block/flamelauncherbarrel_hot", "y": 90 },
+    "facing=south,overheat=true": { "model": "radaraddon:block/flamelauncherbarrel_hot", "y": 180 },
+    "facing=west,overheat=true": { "model": "radaraddon:block/flamelauncherbarrel_hot", "y": 270 }
+  }
+}

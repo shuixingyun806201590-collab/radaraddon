@@ -1,0 +1,13 @@
+{
+  "parent": "block/cube",
+  "textures": {
+    "down": "radaraddon:block/liu_jie_jun_zhi_zhuang_jia_gang_sha_se_",
+    "up": "radaraddon:block/liu_jie_jun_zhi_zhuang_jia_gang_sha_se_",
+    "north": "radaraddon:block/che_wei_deng_fang_kuai_you_sha_se_",
+    "east": "radaraddon:block/liu_jie_jun_zhi_zhuang_jia_gang_sha_se_",
+    "south": "radaraddon:block/che_wei_deng_fang_kuai_zuo_sha_se_",
+    "west": "radaraddon:block/liu_jie_jun_zhi_zhuang_jia_gang_sha_se_",
+    "particle": "radaraddon:block/liu_jie_jun_zhi_zhuang_jia_gang_sha_se_"
+  },
+  "render_type": "solid"
+}

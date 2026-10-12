@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/er_xing_apswu_dan_yao_lu_se_",
+  "textures": {
+    "all": "radaraddon:block/er_xing_apswu_dan_yao_lu_se__",
+    "particle": "radaraddon:block/er_xing_apswu_dan_yao_lu_se__",
+    "0": "radaraddon:block/er_xing_apswu_dan_yao_lu_se__"
+  },
+  "render_type": "solid"
+}

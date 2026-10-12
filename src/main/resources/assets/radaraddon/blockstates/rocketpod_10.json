@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "radaraddon:block/rocketpod_10" },
+    "facing=east": { "model": "radaraddon:block/rocketpod_10", "y": 90 },
+    "facing=south": { "model": "radaraddon:block/rocketpod_10", "y": 180 },
+    "facing=west": { "model": "radaraddon:block/rocketpod_10", "y": 270 }
+  }
+}

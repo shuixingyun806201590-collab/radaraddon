@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/tan_ke_cang_gai_da_kai_bai_se_h7",
+  "textures": {
+    "all": "radaraddon:block/tan_ke_cang_gai_bai_se_",
+    "particle": "radaraddon:block/tan_ke_cang_gai_bai_se_",
+    "1": "radaraddon:block/tan_ke_cang_gai_bai_se_"
+  },
+  "render_type": "solid"
+}

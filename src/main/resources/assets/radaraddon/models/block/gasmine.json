@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/du_qi_di_lei_",
+  "textures": {
+    "all": "radaraddon:block/du_qi_di_lei_",
+    "particle": "radaraddon:block/du_qi_di_lei_",
+    "0": "radaraddon:block/du_qi_di_lei_"
+  },
+  "render_type": "solid"
+}

@@ -1,0 +1,7 @@
+{
+  "parent": "radaraddon:custom/xin_shou_lei_",
+  "textures": {
+    "0": "radaraddon:block/xin_shou_lei_",
+    "particle": "radaraddon:item/xin_shou_lei_"
+  }
+}

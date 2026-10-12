@@ -1,0 +1,7 @@
+{
+  "parent": "radaraddon:custom/pao_she_yan_wu_dan_dan_yao_",
+  "textures": {
+    "0": "radaraddon:block/pao_she_yan_wu_dan_dan_yao_",
+    "particle": "radaraddon:item/pao_she_yan_wu_dan_dan_yao_"
+  }
+}

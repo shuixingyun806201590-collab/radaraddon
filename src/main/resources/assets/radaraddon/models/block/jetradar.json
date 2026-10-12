@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/ji_zai_xiang_kong_zhen_lei_da_",
+  "textures": {
+    "all": "radaraddon:block/ji_zai_xiang_kong_zhen_lei_da_",
+    "particle": "radaraddon:block/ji_zai_xiang_kong_zhen_lei_da_",
+    "0": "radaraddon:block/ji_zai_xiang_kong_zhen_lei_da_"
+  },
+  "render_type": "solid"
+}

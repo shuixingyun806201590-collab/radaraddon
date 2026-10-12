@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/gao_bao_dan_yao_jia_da_xing_",
+  "textures": {
+    "all": "radaraddon:block/gao_bao_dan_yao_jia_",
+    "particle": "radaraddon:block/gao_bao_dan_yao_jia_",
+    "1": "radaraddon:block/gao_bao_dan_yao_jia_"
+  },
+  "render_type": "solid"
+}

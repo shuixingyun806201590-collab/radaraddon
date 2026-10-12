@@ -1,0 +1,49 @@
+package com.yourname.radaraddon.network;
+
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.loading.FMLEnvironment;
+import net.minecraftforge.network.NetworkRegistry;
+import net.minecraftforge.network.PacketDistributor;
+import net.minecraftforge.network.simple.SimpleChannel;
+
+/**
+ * 主通道只能有 256 个包。视奸图、馈源调频、诊断分块放这里，避免覆盖锁定包。
+ */
+public final class ExtNetwork {
+
+    private static final String PROTOCOL = "1";
+    public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
+            new ResourceLocation("radaraddon", "ext"),
+            () -> PROTOCOL,
+            PROTOCOL::equals,
+            PROTOCOL::equals);
+    private static int id = 0;
+    private static boolean ready;
+
+    private ExtNetwork() {}
+
+    public static void register() {
+        if (ready) return;
+        ready = true;
+        CHANNEL.registerMessage(id++, PeekCamImagePacket.class,
+                PeekCamImagePacket::encode, PeekCamImagePacket::decode, PeekCamImagePacket::handle);
+        CHANNEL.registerMessage(id++, RadarFeedTunePacket.class,
+                RadarFeedTunePacket::encode, RadarFeedTunePacket::decode, RadarFeedTunePacket::handle);
+        CHANNEL.registerMessage(id++, RadarDiagChunkPacket.class,
+                RadarDiagChunkPacket::encode, RadarDiagChunkPacket::decode, RadarDiagChunkPacket::handle);
+    }
+
+    public static <T> void sendToClient(ServerPlayer player, T packet) {
+        if (player == null || packet == null) return;
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), packet);
+    }
+
+    public static <T> void sendToServer(T packet) {
+        if (packet == null) return;
+        if (FMLEnvironment.dist == Dist.CLIENT) {
+            CHANNEL.sendToServer(packet);
+        }
+    }
+}

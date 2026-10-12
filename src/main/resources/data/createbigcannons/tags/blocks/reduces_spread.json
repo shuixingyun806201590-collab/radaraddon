@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "radaraddon:naval_cannon_barrel",
+    "radaraddon:naval_built_up_barrel",
+    "radaraddon:naval_built_up_chamber"
+  ]
+}

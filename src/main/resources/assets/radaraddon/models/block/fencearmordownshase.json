@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/tan_ke_ge_zha_wang_sha_se_xia_ban_",
+  "textures": {
+    "all": "radaraddon:block/tan_ke_ge_zha_wang_sha_se_",
+    "particle": "radaraddon:block/tan_ke_ge_zha_wang_sha_se_",
+    "0": "radaraddon:block/tan_ke_ge_zha_wang_sha_se_"
+  },
+  "render_type": "solid"
+}

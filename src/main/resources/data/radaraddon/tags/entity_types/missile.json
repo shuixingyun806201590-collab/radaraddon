@@ -1,0 +1,32 @@
+{
+  "replace": false,
+  "values": [
+    {"id": "radaraddon:antiairmissiletanshe", "required": false},
+    {"id": "radaraddon:antitankmissile_1tanshe", "required": false},
+    {"id": "radaraddon:antitankmissile_2tanshe", "required": false},
+    {"id": "radaraddon:antitankmissile_3tanshe", "required": false},
+    {"id": "radaraddon:antitankmissile_4tanshe", "required": false},
+    {"id": "radaraddon:antitankmissile_5tanshe", "required": false},
+    {"id": "radaraddon:antitankmissile_6tanshe", "required": false},
+    {"id": "radaraddon:closemissile_1tanshe", "required": false},
+    {"id": "radaraddon:cruisemissiletanshe", "required": false},
+    {"id": "radaraddon:farmissile_1tanshe", "required": false},
+    {"id": "radaraddon:groundmissile_2tanshe", "required": false},
+    {"id": "radaraddon:groundmissile_3tanshe", "required": false},
+    {"id": "radaraddon:groundmissiletanshe", "required": false},
+    {"id": "radaraddon:missile_2tanshe", "required": false},
+    {"id": "radaraddon:missiletanshe", "required": false},
+    {"id": "radaraddon:missileturret_missiletanshe", "required": false},
+    {"id": "radaraddon:portableantiairmissiletanshe", "required": false},
+    {"id": "radaraddon:portableantiairmissiletanshe_2", "required": false},
+    {"id": "radaraddon:portableantiairsystemmissiletanshe", "required": false},
+    {"id": "radaraddon:portableantimissilemissiletanshe", "required": false},
+    {"id": "radaraddon:nuclearcruisemissiletanshe", "required": false},
+    {"id": "radaraddon:agm_1tanshe", "required": false},
+    {"id": "radaraddon:agm_2tanshe", "required": false},
+    {"id": "radaraddon:tv_guided_tanshe", "required": false},
+    {"id": "radaraddon:lasermissilelaunchertanshe", "required": false},
+    {"id": "radaraddon:arm_missile_tanshe", "required": false},
+    {"id": "radaraddon:ordinance_missile", "required": false}
+  ]
+}

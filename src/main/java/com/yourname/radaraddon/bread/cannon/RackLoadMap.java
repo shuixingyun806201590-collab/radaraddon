@@ -1,0 +1,246 @@
+package com.yourname.radaraddon.bread.cannon;
+
+import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlocks;
+import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModItems;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.registries.ForgeRegistries;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * Empty / mixed pylon + munition item → next loaded {@link BlockState}.
+ * Mirrors the hand-reload procedures so Create arms / TAOV reload can share one path.
+ */
+public final class RackLoadMap {
+
+	private RackLoadMap() {}
+
+	@Nullable
+	public static BlockState nextLoaded(BlockState current, ItemStack stack) {
+		if (current == null || current.isAir() || stack == null || stack.isEmpty()) {
+			return null;
+		}
+		BlockState rocket = RocketpodOps.nextLoaded(current, stack);
+		if (rocket != null) {
+			return rocket;
+		}
+		Item item = stack.getItem();
+		Block cur = current.getBlock();
+		Block next = nextBlock(cur, item);
+		if (next == null) {
+			return null;
+		}
+		return MountableWeaponRack.copyFacing(current, next.defaultBlockState());
+	}
+
+	/**
+	 * 空手/导弹右键空挂架：按物品映射到对应满挂架，不走火箭巢。
+	 * 火箭弹仍由 {@link RocketpodOps#reload} 处理。
+	 */
+	public static boolean tryPlayerReload(LevelAccessor world, BlockPos pos, @Nullable Player player) {
+		if (world == null || pos == null || player == null) {
+			return false;
+		}
+		ItemStack held = player.getMainHandItem();
+		if (held.isEmpty() || RocketpodOps.isRocketAmmo(held)) {
+			return false;
+		}
+		BlockState cur = world.getBlockState(pos);
+		BlockState next = nextLoaded(cur, held);
+		if (next == null || next.getBlock() == cur.getBlock()) {
+			return false;
+		}
+		world.setBlock(pos, next, 3);
+		if (world instanceof Level level) {
+			var sound = ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation("block.candle.place"));
+			if (sound != null) {
+				if (!level.isClientSide()) {
+					level.playSound(null, pos, sound, SoundSource.BLOCKS, 1f, 1f);
+				} else {
+					level.playLocalSound(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
+							sound, SoundSource.BLOCKS, 1f, 1f, false);
+				}
+			}
+			if (!level.isClientSide() && !player.getAbilities().instabuild) {
+				held.shrink(1);
+			}
+			com.yourname.radaraddon.munition.MunitionLoad.onInserted(world, pos);
+		}
+		return true;
+	}
+
+	@Nullable
+	private static Block nextBlock(Block cur, Item item) {
+		// empty universal pylon
+		if (cur == MianbaosModernwarfareModBlocks.RACK.get()) {
+			if (item == MianbaosModernwarfareModItems.LASER_GUIDED_MISSILE.get()) {
+				return MianbaosModernwarfareModBlocks.LASER_GUIDED_MISSILE_RACK.get();
+			}
+			if (item == MianbaosModernwarfareModItems.BOMBITEM.get()) {
+				return MianbaosModernwarfareModBlocks.BOMBRACK.get();
+			}
+			if (item == MianbaosModernwarfareModItems.MEDIUM_MISSILE.get()) {
+				return MianbaosModernwarfareModBlocks.MEDIUM_MISSILE_RACK.get();
+			}
+			if (item == MianbaosModernwarfareModItems.JDAM_1.get()) {
+				return MianbaosModernwarfareModBlocks.JDAM_1RACK.get();
+			}
+			if (item == MianbaosModernwarfareModItems.JDAM_2.get()) {
+				return MianbaosModernwarfareModBlocks.JDAM_2RACK.get();
+			}
+			if (item == MianbaosModernwarfareModItems.GLIDEBOMBITEM.get()) {
+				return MianbaosModernwarfareModBlocks.GLIDEBOMBRACK.get();
+			}
+			if (item == MianbaosModernwarfareModItems.CLUSTERBOMBITEM.get()) {
+				return MianbaosModernwarfareModBlocks.CLUSTER_BOMBRACK.get();
+			}
+			if (item == MianbaosModernwarfareModItems.CLOSEMISSILE_1.get()) {
+				return MianbaosModernwarfareModBlocks.CLOSE_MISSILE_1RACK.get();
+			}
+			if (item == MianbaosModernwarfareModItems.CLOSEMISSILE_2.get()) {
+				return MianbaosModernwarfareModBlocks.CLOSE_MISSILE_2RACK.get();
+			}
+			if (item == MianbaosModernwarfareModItems.FAR_MISSILE_1.get()) {
+				return MianbaosModernwarfareModBlocks.FAR_MISSILE_1RACK.get();
+			}
+			if (item == MianbaosModernwarfareModItems.FAR_MISSILE_2.get()) {
+				return MianbaosModernwarfareModBlocks.FAR_MISSILE_2RACK.get();
+			}
+			if (item == MianbaosModernwarfareModItems.ARM_MISSILE.get()) {
+				return MianbaosModernwarfareModBlocks.ARM_MISSILE_RACK.get();
+			}
+			if (item == MianbaosModernwarfareModItems.EARTHPENETRATORBOMBITEM.get()) {
+				return MianbaosModernwarfareModBlocks.EARTHPENETRATORBOMBRACK.get();
+			}
+			if (item == MianbaosModernwarfareModItems.AGMMISSILE_1.get()) {
+				return MianbaosModernwarfareModBlocks.AGM_MISSILE_1RACK.get();
+			}
+			if (item == MianbaosModernwarfareModItems.AGMMISSILE_2.get()) {
+				return MianbaosModernwarfareModBlocks.AGM_MISSILE_2RACK.get();
+			}
+			if (item == MianbaosModernwarfareModItems.AGMMISSILE_3.get()) {
+				return MianbaosModernwarfareModBlocks.AGM_MISSILE_3RACK.get();
+			}
+			if (item == MianbaosModernwarfareModItems.AGMMISSILE_4.get()) {
+				return MianbaosModernwarfareModBlocks.AGM_MISSILE_4RACK.get();
+			}
+			if (item == MianbaosModernwarfareModItems.TVGUIDEDMISSILE.get()) {
+				return MianbaosModernwarfareModBlocks.TV_GUIDED_MISSILE_RACK.get();
+			}
+			if (item == MianbaosModernwarfareModItems.HIGHRESISTANCEBOMB.get()) {
+				return MianbaosModernwarfareModBlocks.HIGHRESISTANCEBOMBRACK.get();
+			}
+			if (item == MianbaosModernwarfareModItems.FIRE_BOMBITEM.get()) {
+				return MianbaosModernwarfareModBlocks.FIRE_BOMBRACK.get();
+			}
+			if (item == MianbaosModernwarfareModItems.GASBOMBITEM.get()) {
+				return MianbaosModernwarfareModBlocks.GASBOMBRACK.get();
+			}
+			if (item == MianbaosModernwarfareModItems.AIRMINE_AP_ITEM.get()) {
+				return MianbaosModernwarfareModBlocks.AIRMINE_AP_RACK.get();
+			}
+			if (item == MianbaosModernwarfareModItems.AIRMINE_AT_ITEM.get()) {
+				return MianbaosModernwarfareModBlocks.AIRMINE_AT_RACK.get();
+			}
+			if (item == MianbaosModernwarfareModItems.AIRMINE_FIRE_ITEM.get()) {
+				return MianbaosModernwarfareModBlocks.AIRMINE_FIRE_RACK.get();
+			}
+			if (item == MianbaosModernwarfareModItems.CRUISEMISSILEITEM.get()) {
+				return MianbaosModernwarfareModBlocks.CRUISEMISSILERACK.get();
+			}
+			if (item == MianbaosModernwarfareModItems.MEDIUM_BOMBITEM.get()) {
+				return MianbaosModernwarfareModBlocks.MEDIUM_BOMBRACK.get();
+			}
+			if (item == MianbaosModernwarfareModItems.NUCLEARBOMBITEM.get()) {
+				return MianbaosModernwarfareModBlocks.NUCLEARBOMBRACK.get();
+			}
+            if (item == MianbaosModernwarfareModItems.NUCLEARCRUISEMISSILEITEM.get()) {
+				return MianbaosModernwarfareModBlocks.NUCLEARCRUISEMISSILERACK.get();
+			}
+			if (item == MianbaosModernwarfareModItems.FARROCKETSEXPLOSION.get()) {
+				return MianbaosModernwarfareModBlocks.FARROCKETHERACK.get();
+			}
+			if (item == MianbaosModernwarfareModItems.FARROCKETSFIRE.get()) {
+				return MianbaosModernwarfareModBlocks.FARROCKETFIRERACK.get();
+			}
+			if (item == MianbaosModernwarfareModItems.FARROCKETSCLUSTER.get()) {
+				return MianbaosModernwarfareModBlocks.FARROCKETCLUSTERRACK.get();
+			}
+			if (item == MianbaosModernwarfareModItems.FARROCKETLASERGUIDED.get()) {
+				return MianbaosModernwarfareModBlocks.FARROCKETLASERGUIDEDRACK.get();
+			}
+			if (item == MianbaosModernwarfareModItems.FARROCKETSWP.get()) {
+				return MianbaosModernwarfareModBlocks.FARROCKETWPRACK.get();
+			}
+			if (item == MianbaosModernwarfareModItems.LITTLEBOMBITEM.get()) {
+				return MianbaosModernwarfareModBlocks.LITTILEBOMBRACK.get();
+			}
+			return null;
+		}
+
+		if (item == MianbaosModernwarfareModItems.LASER_GUIDED_MISSILE.get()) {
+			if (cur == MianbaosModernwarfareModBlocks.MIXEDRACK.get()) {
+				return MianbaosModernwarfareModBlocks.MIXEDRACKLASERMISSILE_1.get();
+			}
+			if (cur == MianbaosModernwarfareModBlocks.MIXEDRACKLASERMISSILE_1.get()) {
+				return MianbaosModernwarfareModBlocks.MIXEDRACKLASERMISSILE_2.get();
+			}
+			if (cur == MianbaosModernwarfareModBlocks.MIXEDRACKLASERMISSILE_2.get()) {
+				return MianbaosModernwarfareModBlocks.MIXEDRACKLASERMISSILE_3.get();
+			}
+			if (cur == MianbaosModernwarfareModBlocks.MIXEDRACKLASERMISSILE_3.get()) {
+				return MianbaosModernwarfareModBlocks.MIXEDRACKLASERMISSILE_4.get();
+			}
+		}
+
+		if (item == MianbaosModernwarfareModItems.MEDIUM_BOMBITEM.get()) {
+			if (cur == MianbaosModernwarfareModBlocks.MIXEDBOMBRACK.get()) {
+				return MianbaosModernwarfareModBlocks.MIXEDMEDIUMBOMBRACK_1.get();
+			}
+			if (cur == MianbaosModernwarfareModBlocks.MIXEDMEDIUMBOMBRACK_1.get()) {
+				return MianbaosModernwarfareModBlocks.MIXEDMEDIUMBOMBRACK_2.get();
+			}
+			if (cur == MianbaosModernwarfareModBlocks.MIXEDMEDIUMBOMBRACK_2.get()) {
+				return MianbaosModernwarfareModBlocks.MIXEDMEDIUMBOMBRACK_3.get();
+			}
+		}
+
+		if (item == MianbaosModernwarfareModItems.JDAM_1.get()) {
+			if (cur == MianbaosModernwarfareModBlocks.MIXEDBOMBRACK.get()) {
+				return MianbaosModernwarfareModBlocks.MIXEDJDAMRACK_1.get();
+			}
+			if (cur == MianbaosModernwarfareModBlocks.MIXEDJDAMRACK_1.get()) {
+				return MianbaosModernwarfareModBlocks.MIXEDJDAMRACK_2.get();
+			}
+			if (cur == MianbaosModernwarfareModBlocks.MIXEDJDAMRACK_2.get()) {
+				return MianbaosModernwarfareModBlocks.MIXEDJDAMRACK_3.get();
+			}
+		}
+
+		if (item == MianbaosModernwarfareModItems.GLIDEBOMBITEM.get()) {
+			if (cur == MianbaosModernwarfareModBlocks.MIXEDBOMBRACK.get()) {
+				return MianbaosModernwarfareModBlocks.MIXEDGLIDEBOMB_1.get();
+			}
+			if (cur == MianbaosModernwarfareModBlocks.MIXEDGLIDEBOMB_1.get()) {
+				return MianbaosModernwarfareModBlocks.MIXEDGLIDEBOMB_2.get();
+			}
+			if (cur == MianbaosModernwarfareModBlocks.MIXEDGLIDEBOMB_2.get()) {
+				return MianbaosModernwarfareModBlocks.MIXEDGLIDEBOMB_3.get();
+			}
+		}
+
+		return null;
+	}
+
+	public static boolean isAaAmmo(ItemStack stack) {
+		return AaLauncherAmmo.isAaAmmo(stack);
+	}
+}

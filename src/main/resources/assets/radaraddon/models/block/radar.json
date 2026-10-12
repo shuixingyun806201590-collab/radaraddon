@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/lei_da_",
+  "textures": {
+    "all": "radaraddon:block/lei_da_",
+    "particle": "radaraddon:block/lei_da_",
+    "0": "radaraddon:block/lei_da_"
+  },
+  "render_type": "solid"
+}

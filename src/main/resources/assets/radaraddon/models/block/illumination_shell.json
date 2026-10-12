@@ -1,0 +1,9 @@
+{
+  "parent": "createbigcannons:block/projectile_block",
+  "textures": {
+    "bottom": "radaraddon:block/projectile/illumination_shell_bottom",
+    "particle": "radaraddon:block/projectile/illumination_shell_top",
+    "side": "radaraddon:block/projectile/illumination_shell",
+    "top": "radaraddon:block/projectile/illumination_shell_top"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "radaraddon:block/gunner_seat" },
+    "facing=east": { "model": "radaraddon:block/gunner_seat", "y": 90 },
+    "facing=south": { "model": "radaraddon:block/gunner_seat", "y": 180 },
+    "facing=west": { "model": "radaraddon:block/gunner_seat", "y": 270 }
+  }
+}

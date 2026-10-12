@@ -1,0 +1,8 @@
+{
+  "parent": "block/cube_all",
+  "textures": {
+    "all": "radaraddon:block/fei_bao_zha_fan_ying_zhuang_jia_ni_tu_se_",
+    "particle": "radaraddon:block/fei_bao_zha_fan_ying_zhuang_jia_ni_tu_se_"
+  },
+  "render_type": "solid"
+}

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/russia_flag"
+    },
+    "facing=east": {
+      "model": "radaraddon:block/russia_flag",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/russia_flag",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/russia_flag",
+      "y": 270
+    }
+  }
+}

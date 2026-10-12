@@ -1,0 +1,149 @@
+"""Actual Runtime + terrain + RK4 work implementation; Minecraft/Forge boundaries are doubles.
+
+Validates state advancement, independent waits, lease lifetime and one-shot events.
+It is not an in-game TPS, terrain-generation, fluid-shape or VS integration test.
+"""
+from pathlib import Path
+import subprocess
+import tempfile
+from test_munition_terrain import STUBS as TERRAIN, java_tools
+from test_munition_runtime import STUBS as STORAGE
+
+ROOT=Path(__file__).resolve().parents[2]/'src/main/java/com/yourname/radaraddon'
+S=dict(TERRAIN)
+S.update(STORAGE)
+S['com/yourname/radaraddon/vs2/WorldShipRayHit.java']=TERRAIN['com/yourname/radaraddon/vs2/WorldShipRayHit.java']
+for name in ('TerrainHarness.java','BaseHeightHarness.java','FarFlightHarness.java'):
+    S.pop(name,None)
+
+def augment(name,text):
+    old=S[name];n=old.rfind('}');S[name]=old[:n]+text+old[n:]
+
+S['net/minecraft/world/phys/Vec3.java']=TERRAIN['net/minecraft/world/phys/Vec3.java']
+augment('net/minecraft/world/phys/Vec3.java',' public double length(){return Math.sqrt(x*x+y*y+z*z);} public double lengthSqr(){return x*x+y*y+z*z;} public double distanceTo(Vec3 v){return Math.sqrt(distanceToSqr(v));}')
+S['net/minecraft/world/phys/AABB.java']='''package net.minecraft.world.phys;
+import java.util.Optional;
+public class AABB {
+ public final double minX,minY,minZ,maxX,maxY,maxZ;
+ public AABB(double x,double y,double z,double a,double b,double c){minX=Math.min(x,a);minY=Math.min(y,b);minZ=Math.min(z,c);maxX=Math.max(x,a);maxY=Math.max(y,b);maxZ=Math.max(z,c);}
+ public AABB(Vec3 a,Vec3 b){this(a.x,a.y,a.z,b.x,b.y,b.z);}
+ public AABB inflate(double n){return new AABB(minX-n,minY-n,minZ-n,maxX+n,maxY+n,maxZ+n);}
+ public AABB minmax(AABB b){return new AABB(Math.min(minX,b.minX),Math.min(minY,b.minY),Math.min(minZ,b.minZ),Math.max(maxX,b.maxX),Math.max(maxY,b.maxY),Math.max(maxZ,b.maxZ));}
+ public boolean contains(Vec3 v){return v.x>=minX&&v.x<=maxX&&v.y>=minY&&v.y<=maxY&&v.z>=minZ&&v.z<=maxZ;}
+ public boolean intersects(AABB b){return maxX>=b.minX&&minX<=b.maxX&&maxY>=b.minY&&minY<=b.maxY&&maxZ>=b.minZ&&minZ<=b.maxZ;}
+ public Optional<Vec3> clip(Vec3 a,Vec3 b){return Optional.empty();}
+}'''
+S['net/minecraft/world/level/Level.java']='package net.minecraft.world.level; public class Level {public boolean isClientSide(){return false;}}'
+S['net/minecraft/server/level/ServerLevel.java']=TERRAIN['net/minecraft/server/level/ServerLevel.java'].replace('class ServerLevel {','class ServerLevel extends net.minecraft.world.level.Level {')
+augment('net/minecraft/server/level/ServerLevel.java','''
+ public final java.util.Map<java.util.UUID,net.minecraft.world.entity.Entity> entities=new java.util.HashMap<>();
+ public final java.util.List<net.minecraft.world.entity.Entity> players=new java.util.ArrayList<>();
+ public boolean entitiesReady=true;
+ private final net.minecraft.world.level.storage.DimensionDataStorage storage=new net.minecraft.world.level.storage.DimensionDataStorage();
+ public net.minecraft.world.level.storage.DimensionDataStorage getDataStorage(){return storage;}
+ public net.minecraft.world.entity.Entity getEntity(java.util.UUID id){return entities.get(id);}
+ public boolean addFreshEntity(net.minecraft.world.entity.Entity e){return entities.putIfAbsent(e.getUUID(),e)==null;}
+ public java.util.List<net.minecraft.world.entity.Entity> players(){return players;}
+ public java.util.List<net.minecraft.world.entity.Entity> getEntities(net.minecraft.world.entity.Entity ignored,net.minecraft.world.phys.AABB box,java.util.function.Predicate<net.minecraft.world.entity.Entity> filter){return java.util.List.of();}
+ public boolean isPositionEntityTicking(net.minecraft.core.BlockPos p){return entitiesReady;}
+ public boolean areEntitiesLoaded(long chunk){return entitiesReady&&source.chunks.containsKey(chunk);}
+''')
+augment('net/minecraft/world/entity/Entity.java','''
+
+ public Vec3 position(){return new Vec3(getX(),getY(),getZ());}
+ public Vec3 getDeltaMovement(){return velocity;}
+ public boolean isAlive(){return !isRemoved();} public boolean isPickable(){return true;}
+ public net.minecraft.world.phys.AABB getBoundingBox(){return new net.minecraft.world.phys.AABB(position(),position()).inflate(.5);}
+ public RemovalReason getRemovalReason(){return RemovalReason.DISCARDED;}
+ public enum RemovalReason {UNLOADED_TO_CHUNK,UNLOADED_WITH_PLAYER,DISCARDED}
+''')
+S['net/minecraft/world/phys/EntityHitResult.java']='package net.minecraft.world.phys; import net.minecraft.world.entity.Entity; public class EntityHitResult {public EntityHitResult(Entity e){} public EntityHitResult(Entity e,Vec3 p){}}'
+for name in ['BombtansheEntity','RocketstanshewuEntity']:
+    if 'onHitEntity(' not in S[f'com/yourname/radaraddon/bread/entity/{name}.java']: augment(f'com/yourname/radaraddon/bread/entity/{name}.java',' public void onHitEntity(net.minecraft.world.phys.EntityHitResult hit){}')
+augment('com/yourname/radaraddon/vs2/WorldShipRayHit.java',' public net.minecraft.core.BlockPos blockPos(){return net.minecraft.core.BlockPos.containing(location);} public net.minecraft.world.phys.BlockHitResult toBlockHit(){return new net.minecraft.world.phys.BlockHitResult(location);}')
+S['com/yourname/radaraddon/vs2/WorldShipRayTarget.java']='package com.yourname.radaraddon.vs2; public record WorldShipRayTarget(Object ship,long id,net.minecraft.world.phys.AABB bounds){}'
+vs_key='com/yourname/radaraddon/vs2/VS2ReflectionHelper.java'
+if 'chunkRegionTouchesShipyard' not in S.get(vs_key,''):
+    S[vs_key]=TERRAIN[vs_key]
+augment(vs_key,' public static net.minecraft.world.phys.AABB getShipAABB(Object ship){return null;}')
+S['com/yourname/radaraddon/vs2/VsPhysics.java']='package com.yourname.radaraddon.vs2; public class VsPhysics {public static java.util.List<Object> allShips(net.minecraft.server.level.ServerLevel l){return java.util.List.of();} public static long shipId(Object s){return 0;}}'
+S['com/yourname/radaraddon/BreadMissileVsSafety.java']='''package com.yourname.radaraddon;
+import net.minecraft.world.entity.Entity;public class BreadMissileVsSafety {
+ public static void rememberLaunchContext(Entity e){} public static void applyLaunchInertia(Entity e){} public static long launchShipId(Entity e){return 0;}
+ public static boolean isVsCollider(Entity e){return false;}
+ public static boolean shouldIgnoreImpact(Entity e,net.minecraft.world.phys.BlockHitResult h){return false;}
+ public static boolean skipLaunchHit(Entity e,net.minecraft.world.phys.EntityHitResult h){return false;}
+}'''
+S['com/yourname/radaraddon/BombDropSafe.java']='package com.yourname.radaraddon; public class BombDropSafe {public static boolean blockDetonation(net.minecraft.world.entity.Entity e){return false;} public static boolean suppressGuidance(net.minecraft.world.entity.Entity e){return false;}}'
+S['com/yourname/radaraddon/ActiveMissileIndex.java']='package com.yourname.radaraddon; public class ActiveMissileIndex {public static void put(net.minecraft.server.level.ServerLevel l,java.util.UUID id,net.minecraft.world.phys.Vec3 p){} public static void remove(net.minecraft.server.level.ServerLevel l,java.util.UUID id){}}'
+for name in ['BombexplodeProcedure','Rocket_explodeProcedure']:
+    S[f'com/yourname/radaraddon/bread/procedures/{name}.java']=f'''package com.yourname.radaraddon.bread.procedures; public class {name} {{public static int calls;public static void execute(net.minecraft.server.level.ServerLevel l,double x,double y,double z,net.minecraft.world.entity.Entity e){{calls++;}}}}'''
+S['com/yourname/radaraddon/flight/MunitionKinematics.java']='''package com.yourname.radaraddon.flight; import net.minecraft.world.entity.Entity; import net.minecraft.world.phys.Vec3; public class MunitionKinematics {public static Vec3 worldPos(Entity e){return e.position();}public static Vec3 worldDelta(Entity e){return e.getDeltaMovement();}public static Vec3 toWorldDir(Entity e,Vec3 v){return v;}}'''
+S['org/joml/Vector3d.java']='package org.joml; public class Vector3d {public double x,y,z; public Vector3d(){} public Vector3d(double x,double y,double z){this.x=x;this.y=y;this.z=z;} public Vector3d cross(Vector3d v,Vector3d dest){return dest;}}'
+S['org/joml/Quaterniond.java']='package org.joml; public class Quaterniond {public double x,y,z,w=1; public Quaterniond(){} public Quaterniond(double x,double y,double z,double w){this.x=x;this.y=y;this.z=z;this.w=w;} public Quaterniond rotationTo(Vector3d a,Vector3d b){return this;} public Vector3d transform(Vector3d v){return v;} public Quaterniond invert(){return this;}}'
+S['com/yourname/radaraddon/munition/runtime/net/MunitionNetwork.java']='''package com.yourname.radaraddon.munition.runtime.net; public class MunitionNetwork {public static void sync(net.minecraft.server.level.ServerLevel l,java.util.Collection<com.yourname.radaraddon.munition.runtime.MunitionRecord> r,com.yourname.radaraddon.munition.runtime.MunitionMetrics m){}}'''
+S['com/yourname/radaraddon/munition/runtime/net/MunitionClientBridge.java']='package com.yourname.radaraddon.munition.runtime.net; public class MunitionClientBridge {public static boolean apply(net.minecraft.world.entity.Entity e){return false;}}'
+S['com/yourname/radaraddon/flight/FlightKernel.java']='''package com.yourname.radaraddon.flight;
+public class FlightKernel {
+ public static void step(MunitionProfile p,MunitionState s,FlightCommand c,EnvironmentSnapshot e,FlightStepResult r,FlightScratch w){FlightKernelWork.step(p,s,c,e,r,w);}
+ public static void sampleEnvironment(long seed,long tick,double h,EnvironmentSnapshot e){FlightKernelWork.sampleEnvironment(seed,tick,h,e);}
+}'''
+S['FarRuntimeHarness.java']=r'''
+import com.yourname.radaraddon.munition.runtime.*;
+import com.yourname.radaraddon.munition.terrain.*;
+import com.yourname.radaraddon.vs2.*;
+import net.minecraft.server.level.*;import net.minecraft.world.level.*;import net.minecraft.world.level.chunk.*;import net.minecraft.world.phys.*;
+import java.util.*;
+public class FarRuntimeHarness {
+ static int checks;
+ static void check(boolean yes,String message){if(!yes)throw new AssertionError(message);checks++;}
+ static MunitionRecord add(ServerLevel l,double x){MunitionRecord r=new MunitionRecord(UUID.randomUUID(),1);r.state.positionX=x;r.state.positionY=160;r.state.positionZ=1;r.state.velocityX=40;r.virtual=true;r.representation=RepresentationAdapter.prepare(l,r);MunitionSavedData.get(l).records.put(r.id,r);return r;}
+ static void load(ServerLevel l,int x,int z){LevelChunk c=new LevelChunk();c.pos=new ChunkPos(x,z);l.source.chunks.put(c.pos.toLong(),c);}
+ static void tick(ServerLevel l){l.time++;MunitionRuntime.get(l).tick();AmmoChunkLeases.tick(l);}
+ public static void main(String[] args){
+  ServerLevel l=new ServerLevel();load(l,0,0);load(l,1,0);
+  AmmoTerrainProvider.query(l,new Vec3(1,160,1),new Vec3(31,160,1),0);l.source.chunks.clear();
+  MunitionRecord a=add(l,1),missing=add(l,1000);double fuel=a.state.fuelMassKg;
+  tick(l);MunitionRuntime rt=MunitionRuntime.get(l);
+  check(a.state.positionX>1&&a.state.elapsedSeconds==.05,"actual runtime advances approximate corridor");
+  check(rt.metrics.approximateTicks==1&&rt.metrics.noDataWaits==1,"approximate advance and unknown wait counted separately");
+  check(missing.state.positionX==1000&&missing.state.elapsedSeconds==0,"unknown munition alone waits with state retained");
+  double x=a.state.positionX;rt.tick();check(a.state.positionX==x&&rt.metrics.duplicateTicks==1,"duplicate tick cannot advance twice");
+  WorldShipRayClip.shipReady=false;tick(l);check(a.state.positionX==x&&rt.metrics.shipWaits==1,"missing ship geometry blocks actual runtime");WorldShipRayClip.shipReady=true;
+  tick(l);check(a.state.positionX>x&&a.state.elapsedSeconds==.1,"resume exactly one step without catching up past unknown");
+  check(a.state.fuelMassKg<=fuel,"terrain resume cannot refill fuel");
+  // Same input with and without a waiting companion must produce identical trajectory.
+  ServerLevel solo=new ServerLevel();load(solo,0,0);load(solo,1,0);AmmoTerrainProvider.query(solo,new Vec3(1,160,1),new Vec3(31,160,1),0);solo.source.chunks.clear();MunitionRecord only=add(solo,1);
+  tick(solo);solo.time=2;WorldShipRayClip.shipReady=false;MunitionRuntime.get(solo).tick();WorldShipRayClip.shipReady=true;tick(solo);
+  check(only.state.positionX==a.state.positionX&&only.state.fuelMassKg==a.state.fuelMassKg,"other munition count does not change flight state");
+  // Event preparation must not detonate before entity readiness and must release all lease purposes.
+  for(int cx=-8;cx<=8;cx++)for(int cz=-8;cz<=8;cz++)load(l,cx,cz);
+  a.pendingImpact=true;a.impact=a.position();l.entitiesReady=false;tick(l);
+  check(!a.terminated&&rt.metrics.eventWaits==1,"pending event waits for entities");
+  l.entitiesReady=true;tick(l);tick(l);
+  check(a.terminated&&rt.metrics.impacts==1&&com.yourname.radaraddon.bread.procedures.Rocket_explodeProcedure.calls==1,"event commits exactly once");
+  check(!AmmoChunkLeases.ready(l,a.id),"termination drops collision preparation and event leases");
+  for(int n=0;n<22;n++)tick(l);
+  check(missing.state.positionX==1000&&missing.state.elapsedSeconds==0&&AmmoChunkLeases.active(l)>0,"failed height preparation falls back to local tickets without treating unknown as air");
+  MunitionRuntime.clearAll();AmmoChunkLeases.clearAll();AmmoBaseHeightService.setEnabled(false);
+  System.out.println("PASS "+checks+" actual-runtime far-flight assertions (stubbed world/VS)");
+ }
+}'''
+
+def main(extra_files=()):
+    files=[ROOT/'flight'/f'{n}.java' for n in ('MunitionProfile','MunitionState','FlightCommand','FlightGuidance','ControlSurfaceProfile','FlightMassCenters','FlightAssemblyInput','FlightAssemblyModule','FlightAssemblyEngine','EnvironmentSnapshot','FlightStepResult','FlightScratch','FlightKernelWork','FlightSample','FlightWrite')]
+    files += list((ROOT/'munition/terrain').glob('*.java'))
+    files += [ROOT/'munition/runtime'/f'{n}.java' for n in ('MunitionRecord','MunitionHandle','MunitionCodec','MunitionSavedData','RepresentationAdapter','MunitionRuntime','MunitionMetrics','MunitionTiming','MunitionInteractionFrame','CloseMissileCommand','GlideBombGuidance')]
+    from munition_registry_test_support import NAMES
+    files += [ROOT/"munition/runtime"/f"{n}.java" for n in NAMES]
+    files += [ROOT/name for name in extra_files]
+    files=[p for p in files if "com/yourname/radaraddon/"+p.relative_to(ROOT).as_posix() not in S]
+    javac,java=java_tools()
+    with tempfile.TemporaryDirectory(prefix='munition-far-runtime-') as folder:
+        work=Path(folder)
+        for name,body in S.items():
+            path=work/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_text(body,encoding='utf-8')
+        subprocess.run([javac,'-encoding','UTF-8','-d',str(work/'out'),*map(str,files),*map(str,work.rglob('*.java'))],check=True)
+        subprocess.run([java,'-cp',str(work/'out'),'FarRuntimeHarness'],check=True)
+
+if __name__=='__main__':main()

@@ -1,0 +1,18 @@
+{
+  "replace": false,
+  "values": [
+    {"id": "radaraddon:bombtanshe", "required": false},
+    {"id": "radaraddon:clusterbombtanshe", "required": false},
+    {"id": "radaraddon:earthpenetratorbombtanshe", "required": false},
+    {"id": "radaraddon:fire_bombtanshe", "required": false},
+    {"id": "radaraddon:airminetanshe", "required": false},
+    {"id": "radaraddon:firebombfiretanshe", "required": false},
+    {"id": "radaraddon:jdam_1tanshe", "required": false},
+    {"id": "radaraddon:jdam_2_tanshe", "required": false},
+    {"id": "radaraddon:glidebombtanshe", "required": false},
+    {"id": "radaraddon:medium_bombtanshe", "required": false},
+    {"id": "radaraddon:littlebomb", "required": false},
+    {"id": "radaraddon:littlebomb_2", "required": false},
+    {"id": "radaraddon:nuclearbombtanshe", "required": false}
+  ]
+}

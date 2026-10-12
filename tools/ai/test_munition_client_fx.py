@@ -1,0 +1,296 @@
+"""Exercise real display, sound and rocket FX classes against minimal client API doubles.
+
+No Minecraft launch, renderer/audio backend or networking is simulated here. Assertions
+cover lifecycle ownership, ticking and budget admission; visual/audio quality needs game QA.
+"""
+from pathlib import Path
+import subprocess
+import tempfile
+from test_munition_terrain import java_tools
+
+STUBS = {}
+
+
+def stub(name, body):
+    package, _, short = name.rpartition('.')
+    STUBS[name.replace('.', '/') + '.java'] = f'package {package};\n' + body
+
+
+stub('org.joml.Quaternionf', '''public class Quaternionf {
+ public Quaternionf set(float x,float y,float z,float w){return this;}
+ public Quaternionf normalize(){return this;} public Quaternionf slerp(Quaternionf q,float a){return this;}}
+''')
+stub('org.joml.Vector3f', '''public class Vector3f { public float x,y,z;
+ public Vector3f set(float x,float y,float z){this.x=x;this.y=y;this.z=z;return this;}
+ public Vector3f rotate(Quaternionf q){return this;}}
+''')
+stub('com.mojang.blaze3d.vertex.BufferBuilder', 'public class BufferBuilder {public BufferBuilder(int size){}}')
+stub('com.mojang.blaze3d.vertex.PoseStack', '''public class PoseStack {
+ public void pushPose(){} public void popPose(){} public void translate(double x,double y,double z){}
+ public void mulPose(org.joml.Quaternionf q){}}
+''')
+stub('net.minecraft.core.BlockPos', '''public record BlockPos(int x,int y,int z) {
+ public static BlockPos containing(double x,double y,double z){return new BlockPos((int)Math.floor(x),(int)Math.floor(y),(int)Math.floor(z));}}
+''')
+stub('net.minecraft.world.phys.Vec3', '''public class Vec3 {
+ public final double x,y,z; public static final Vec3 ZERO=new Vec3(0,0,0);
+ public Vec3(double x,double y,double z){this.x=x;this.y=y;this.z=z;}
+ public double length(){return Math.sqrt(x*x+y*y+z*z);} public double lengthSqr(){return x*x+y*y+z*z;} public Vec3 scale(double n){return new Vec3(x*n,y*n,z*n);}
+ public double distanceTo(Vec3 v){return new Vec3(x-v.x,y-v.y,z-v.z).length();}}
+''')
+stub('net.minecraft.world.phys.AABB', 'public record AABB(double a,double b,double c,double d,double e,double f){}')
+stub('net.minecraft.core.particles.SimpleParticleType', 'public class SimpleParticleType {}')
+stub('net.minecraft.world.level.material.FluidState', 'public record FluidState(boolean isEmpty){}')
+stub('net.minecraft.world.level.LevelAccessor', '''public interface LevelAccessor {
+ boolean isClientSide(); net.minecraft.world.level.material.FluidState getFluidState(net.minecraft.core.BlockPos p);
+ java.util.Random getRandom(); void addParticle(net.minecraft.core.particles.SimpleParticleType p,double x,double y,double z,double vx,double vy,double vz);}
+''')
+stub('net.minecraft.client.multiplayer.ClientLevel', '''public class ClientLevel implements net.minecraft.world.level.LevelAccessor {
+ public long tick; public boolean loaded=true, wet; public int smoke, flame, fluidReads;
+ public final java.util.Map<Integer,net.minecraft.world.entity.Entity> entities=new java.util.HashMap<>();
+ public long getGameTime(){return tick;} public boolean isClientSide(){return true;}
+ public net.minecraft.world.entity.Entity getEntity(int id){return entities.get(id);}
+ public ClientLevel dimension(){return this;} public String location(){return "test";}
+ public boolean hasChunkAt(net.minecraft.core.BlockPos p){return loaded;}
+ public net.minecraft.world.level.material.FluidState getFluidState(net.minecraft.core.BlockPos p){
+  if(!loaded)throw new AssertionError("unloaded fluid query"); fluidReads++;
+  return new net.minecraft.world.level.material.FluidState(!wet);}
+ public java.util.Random getRandom(){return new java.util.Random(1);}
+ public void addParticle(net.minecraft.core.particles.SimpleParticleType p,double x,double y,double z,double vx,double vy,double vz){
+  if(p==com.yourname.radaraddon.bread.init.MianbaosModernwarfareModParticleTypes.NEWSMOKE_2.get())smoke++;else flame++;}}
+''')
+stub('net.minecraft.nbt.CompoundTag', 'public class CompoundTag {public float getFloat(String k){return 0;} public boolean getBoolean(String k){return false;} public double getDouble(String k){return 0;} public boolean contains(String k){return false;} public byte[] getByteArray(String k){return new byte[0];}}')
+stub('net.minecraft.world.entity.Entity', '''public class Entity {
+ private static int NEXT=1; private int id=NEXT++; private java.util.UUID uuid=java.util.UUID.randomUUID();
+ private final net.minecraft.client.multiplayer.ClientLevel world; private double x,y,z; private float yaw,pitch;
+ public double xo,yo,zo; public float yRotO,xRotO; public int tickCount; public boolean removed; public int physicsWrites;
+ private net.minecraft.world.phys.Vec3 velocity=net.minecraft.world.phys.Vec3.ZERO;
+ public Entity(Object type,net.minecraft.client.multiplayer.ClientLevel world){this.world=world;}
+ public Entity(net.minecraft.world.level.Level level){this(null,level instanceof net.minecraft.client.multiplayer.ClientLevel client?client:null);}
+ public net.minecraft.client.multiplayer.ClientLevel level(){return world;}
+ public int getId(){return id;} public void setId(int n){id=n;} public java.util.UUID getUUID(){return uuid;} public void setUUID(java.util.UUID u){uuid=u;}
+ public void setPos(double x,double y,double z){this.x=x;this.y=y;this.z=z;}
+ public double getX(){return x;} public double getY(){return y;} public double getZ(){return z;}
+ public float getYRot(){return yaw;} public float getXRot(){return pitch;}
+ public void setYRot(float n){yaw=n;} public void setXRot(float n){pitch=n;}
+ public boolean isRemoved(){return removed;} public boolean isAlive(){return !removed;}
+ public boolean isInWater(){return false;} public boolean isUnderWater(){return false;}
+ public void setDeltaMovement(double x,double y,double z){setDeltaMovement(new net.minecraft.world.phys.Vec3(x,y,z));}
+ public void setDeltaMovement(net.minecraft.world.phys.Vec3 v){physicsWrites++;velocity=v;}
+ public net.minecraft.world.phys.Vec3 getDeltaMovement(){return velocity;}
+ public void setNoGravity(boolean b){physicsWrites++;} public void discard(){removed=true;physicsWrites++;}
+ public net.minecraft.nbt.CompoundTag getPersistentData(){return new net.minecraft.nbt.CompoundTag();}}
+''')
+stub('net.minecraft.util.Mth', '''public class Mth {
+ public static float wrapDegrees(float f){return f;} public static double clamp(double v,double a,double b){return Math.max(a,Math.min(b,v));}
+ public static double nextDouble(java.util.Random r,double a,double b){return a+(b-a)*r.nextDouble();}}
+''')
+for entity in ('BombtansheEntity', 'RocketstanshewuEntity', 'MediumBombtansheEntity', 'Closemissile1tansheEntity', 'GlidebombtansheEntity'):
+    stub('com.yourname.radaraddon.bread.entity.'+entity, f'''public class {entity} extends net.minecraft.world.entity.Entity {{
+ public {entity}(Object type,net.minecraft.client.multiplayer.ClientLevel world){{super(type,world);}}}}
+''')
+stub('com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities', '''public class MianbaosModernwarfareModEntities {
+ public static final java.util.function.Supplier<Object> BOMBTANSHE=Object::new, ROCKETSTANSHEWU=Object::new, MEDIUM_BOMBTANSHE=Object::new, CLOSEMISSILE_1TANSHE=Object::new, GLIDEBOMBTANSHE=Object::new;}
+''')
+stub('com.yourname.radaraddon.bread.init.MianbaosModernwarfareModParticleTypes', '''public class MianbaosModernwarfareModParticleTypes {
+ private static final net.minecraft.core.particles.SimpleParticleType SMOKE=new net.minecraft.core.particles.SimpleParticleType(), FLAME=new net.minecraft.core.particles.SimpleParticleType();
+ public static final java.util.function.Supplier<net.minecraft.core.particles.SimpleParticleType> NEWSMOKE_2=()->SMOKE, ROCKETMISSILETRAIL_3SMALL=()->FLAME;}
+''')
+stub('com.yourname.radaraddon.bread.cannon.RocketpodOps', 'public class RocketpodOps {public static String NBT_MOTOR_CAP="cap";public static float LIGHT_MOTOR_CAP=2;}')
+stub('com.yourname.radaraddon.combat.MunitionFlightBudget', 'public class MunitionFlightBudget {public static void rememberLaunch(net.minecraft.world.entity.Entity e){throw new AssertionError("flight invoked from FX");}}')
+stub('com.yourname.radaraddon.munition.MissileBurnout', 'public class MissileBurnout {public static boolean overRange(net.minecraft.world.entity.Entity e,int r){throw new AssertionError("flight invoked from FX");}}')
+stub('com.yourname.radaraddon.RadarAddonMod', 'public class RadarAddonMod {public static final String MOD_ID="test";}')
+stub('com.yourname.radaraddon.init.ModSounds', 'public class ModSounds {public static final java.util.function.Supplier<Object> JDAM_FALL=Object::new;}')
+stub('net.minecraft.sounds.SoundSource', 'public enum SoundSource {WEATHER}')
+stub('net.minecraft.client.resources.sounds.SoundInstance', 'public interface SoundInstance {static Object createUnseededRandom(){return null;}}')
+stub('net.minecraft.client.resources.sounds.AbstractTickableSoundInstance', '''public abstract class AbstractTickableSoundInstance implements SoundInstance {
+ public enum Attenuation {NONE} public boolean looping,relative; public int delay; public Attenuation attenuation;
+ public float volume,pitch; public double x,y,z; private boolean stopped;
+ public AbstractTickableSoundInstance(Object event,net.minecraft.sounds.SoundSource source,Object random){}
+ public abstract void tick(); public void stop(){stopped=true;} public boolean isStopped(){return stopped;}}
+''')
+stub('net.minecraft.client.sounds.SoundManager', '''public class SoundManager {
+ public final java.util.List<net.minecraft.client.resources.sounds.AbstractTickableSoundInstance> sounds=new java.util.ArrayList<>();
+ public void play(net.minecraft.client.resources.sounds.AbstractTickableSoundInstance s){sounds.add(s);}
+ public void stop(net.minecraft.client.resources.sounds.AbstractTickableSoundInstance s){sounds.remove(s);}
+ public void tick(){for(var s:java.util.List.copyOf(sounds))s.tick();sounds.removeIf(s->s.isStopped());}
+ public long active(){return sounds.stream().filter(s->!s.isStopped()).count();}}
+''')
+stub('net.minecraft.client.Camera', 'public class Camera {public net.minecraft.world.phys.Vec3 getPosition(){return net.minecraft.world.phys.Vec3.ZERO;}}')
+stub('net.minecraft.client.renderer.GameRenderer', 'public class GameRenderer {public net.minecraft.client.Camera getMainCamera(){return new net.minecraft.client.Camera();}}')
+stub('net.minecraft.client.renderer.MultiBufferSource', '''public class MultiBufferSource {
+ public static BufferSource immediate(com.mojang.blaze3d.vertex.BufferBuilder b){return new BufferSource();}
+ public static class BufferSource {public void endBatch(){}}}
+''')
+stub('net.minecraft.client.renderer.LevelRenderer', 'public class LevelRenderer {public static int getLightColor(net.minecraft.client.multiplayer.ClientLevel l,net.minecraft.core.BlockPos p){return 0;}}')
+stub('net.minecraft.client.renderer.LightTexture', 'public class LightTexture {public static final int FULL_BRIGHT=0;}')
+stub('net.minecraft.client.renderer.entity.EntityRenderDispatcher', '''public class EntityRenderDispatcher {
+ public EntityRenderDispatcher getRenderer(net.minecraft.world.entity.Entity e){return this;}
+ public void render(net.minecraft.world.entity.Entity e,int yaw,float tick,com.mojang.blaze3d.vertex.PoseStack p,net.minecraft.client.renderer.MultiBufferSource.BufferSource b,int light){}}
+''')
+stub('net.minecraft.client.Minecraft', '''public class Minecraft {
+ private static final Minecraft INSTANCE=new Minecraft(); public static Minecraft getInstance(){return INSTANCE;}
+ public net.minecraft.client.multiplayer.ClientLevel level; public boolean paused;
+ public final net.minecraft.client.renderer.GameRenderer gameRenderer=new net.minecraft.client.renderer.GameRenderer();
+ public final net.minecraft.client.sounds.SoundManager sounds=new net.minecraft.client.sounds.SoundManager();
+ public net.minecraft.client.sounds.SoundManager getSoundManager(){return sounds;}
+ public boolean isPaused(){return paused;}
+ public net.minecraft.client.renderer.entity.EntityRenderDispatcher getEntityRenderDispatcher(){return new net.minecraft.client.renderer.entity.EntityRenderDispatcher();}}
+''')
+stub('net.minecraftforge.api.distmarker.Dist', 'public enum Dist {CLIENT}')
+stub('net.minecraftforge.api.distmarker.OnlyIn', 'public @interface OnlyIn {Dist value();}')
+stub('net.minecraftforge.fml.common.Mod', 'public @interface Mod {public @interface EventBusSubscriber {String modid();net.minecraftforge.api.distmarker.Dist value();}}')
+stub('net.minecraftforge.eventbus.api.SubscribeEvent', 'public @interface SubscribeEvent {}')
+stub('net.minecraftforge.event.TickEvent', 'public class TickEvent {public enum Phase {START,END} public static class ClientTickEvent {public Phase phase=Phase.END;}}')
+stub('net.minecraftforge.client.event.ClientPlayerNetworkEvent', 'public class ClientPlayerNetworkEvent {public static class LoggingOut{}}')
+stub('net.minecraftforge.event.level.LevelEvent', 'public class LevelEvent {public static class Unload{public Object getLevel(){return null;}}}')
+stub('net.minecraftforge.client.event.RenderLevelStageEvent', '''public class RenderLevelStageEvent {
+ public enum Stage{AFTER_ENTITIES} public Stage getStage(){return Stage.AFTER_ENTITIES;}
+ public net.minecraft.client.Camera getCamera(){return new net.minecraft.client.Camera();}
+ public com.mojang.blaze3d.vertex.PoseStack getPoseStack(){return new com.mojang.blaze3d.vertex.PoseStack();}
+ public float getPartialTick(){return .5f;} public RenderLevelStageEvent getFrustum(){return this;}
+ public boolean isVisible(net.minecraft.world.phys.AABB b){return true;}}
+''')
+stub('com.yourname.radaraddon.munition.runtime.net.MunitionBatchPacket', '''public record MunitionBatchPacket(java.util.UUID session,String dimension,long tick,
+ java.util.List<MunitionSnapshot> snapshots,java.util.List<MunitionRemoval> removed){}
+''')
+stub('com.yourname.radaraddon.munition.runtime.MunitionRecord', '''public class MunitionRecord {
+ public java.util.UUID id; public long generation; public int kind; public boolean virtual;
+ public net.minecraft.world.entity.Entity representation; public MunitionRecord state=this;
+ public MunitionDefinition definition; public net.minecraft.nbt.CompoundTag profileSeed;
+ public com.yourname.radaraddon.flight.FlightCommand command=new com.yourname.radaraddon.flight.FlightCommand();
+ public double positionX,positionY,positionZ,velocityX,velocityY,velocityZ,quaternionX,quaternionY,quaternionZ,quaternionW;}
+''')
+
+HARNESS = r'''package com.yourname.radaraddon.client;
+import com.yourname.radaraddon.munition.runtime.net.*;
+import com.yourname.radaraddon.munition.MissileSmokeBudget;
+import com.yourname.radaraddon.bread.entity.*;
+import com.yourname.radaraddon.bread.procedures.Rocket_trailProcedure;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
+import java.util.*;
+public class FxHarness {
+ static int checks; static Minecraft mc=Minecraft.getInstance(); static UUID session=UUID.randomUUID();
+ static void check(boolean ok,String why){checks++;if(!ok)throw new AssertionError(why);}
+ static MunitionSnapshot row(UUID id,long gen,int kind,int entityId,boolean virtual){
+  return new MunitionSnapshot(id,gen,kind,entityId,virtual,4,120,6,40,0,0,0,0,0,1);}
+ static void accept(MunitionSnapshot row,long tick){MunitionDisplay.accept(new MunitionBatchPacket(session,"test",tick,List.of(row),List.of()));}
+ static void remove(UUID id,long gen,long tick){MunitionDisplay.accept(new MunitionBatchPacket(session,"test",tick,List.of(),List.of(new MunitionRemoval(id,gen))));}
+ static void tick(long now){mc.level.tick=now;MunitionDisplay.onTick(new TickEvent.ClientTickEvent());mc.sounds.tick();}
+ static Entity proxy(UUID id)throws Exception{
+  var f=MunitionDisplay.class.getDeclaredField("TRACKS");f.setAccessible(true);
+  return ((Map<UUID,MunitionDisplayTrack>)f.get(null)).get(id).proxy;}
+ public static void main(String[] args)throws Exception{
+  mc.level=new ClientLevel();UUID bomb=UUID.randomUUID(),rocket=UUID.randomUUID();
+  accept(row(bomb,1,0,-1,true),100);accept(row(rocket,1,1,-1,true),100);tick(0);
+  check(mc.sounds.active()==1,"virtual bomb sound does not require level.getEntity");
+  check(mc.level.flame==1 && mc.level.smoke==1,"virtual rocket emits before any render");
+  Entity rp=proxy(rocket), bp=proxy(bomb);
+  accept(row(bomb,2,1,-1,true),101);tick(0);
+  check(proxy(bomb)==bp && mc.level.flame==1,"new generation cannot change a logical bomb into a rocket");
+  Entity wrongType=new RocketstanshewuEntity(null,mc.level);wrongType.setUUID(bomb);
+  check(!MunitionDisplay.apply(wrongType),"pose writer rejects entity of another registered type");
+  check(mc.level.entities.isEmpty(),"FX proxies never registered as entities");
+  Entity collision=new BombtansheEntity(null,mc.level);collision.setId(bp.getId());mc.level.entities.put(collision.getId(),collision);
+  JdamFallLoopSound.ensure(collision);mc.sounds.tick();
+  check(mc.sounds.active()==2,"logical UUID and vanilla numeric ID cannot alias sounds");
+  mc.level.entities.clear();mc.sounds.tick();
+  check(mc.sounds.active()==1,"vanilla removal cannot stop colliding logical sound");
+  check(rp.physicsWrites==0 && bp.physicsWrites==0,"FX never ticks or changes flight");
+  tick(0);check(mc.level.flame==1,"same client tick cannot duplicate emissions");
+  for(int n=0;n<12;n++)MunitionDisplay.onRender(new RenderLevelStageEvent());
+  check(mc.level.flame==1 && mc.sounds.active()==1,"render/PiP does not emit or start sounds");
+
+  Entity nearBomb=new BombtansheEntity(null,mc.level);nearBomb.setUUID(bomb);mc.level.entities.put(nearBomb.getId(),nearBomb);
+  Entity nearRocket=new RocketstanshewuEntity(null,mc.level);nearRocket.setUUID(rocket);mc.level.entities.put(nearRocket.getId(),nearRocket);
+  mc.level.tick=1;accept(row(bomb,2,0,nearBomb.getId(),false),101);accept(row(rocket,2,1,nearRocket.getId(),false),101);
+  check(MunitionDisplay.apply(nearBomb) && MunitionDisplay.apply(nearRocket),"near entities stay snapshot managed");
+  JdamFallLoopSound.ensure(nearBomb);tick(1);
+  check(mc.sounds.active()==1 && proxy(bomb)==bp,"near transition preserves one logical sound");
+  check(mc.level.flame==2 && proxy(rocket)==rp,"near transition preserves one emitter identity");
+  mc.level.entities.clear();mc.level.tick=2;
+  accept(row(bomb,3,0,-1,true),102);accept(row(rocket,3,1,-1,true),102);tick(2);
+  check(mc.sounds.active()==1 && mc.level.flame==3,"return to virtual keeps FX");
+  mc.level.wet=true;tick(3);check(mc.sounds.active()==0 && mc.level.flame==3,"loaded water stops sound and trail");
+  mc.level.wet=false;mc.level.loaded=false;int reads=mc.level.fluidReads;tick(4);
+  check(mc.level.fluidReads==reads && mc.sounds.active()==1,"far FX never request missing terrain");
+  mc.paused=true;tick(5);check(mc.level.flame==4,"pause produces no FX");mc.paused=false;
+  remove(bomb,3,104);remove(rocket,3,104);
+  check(mc.sounds.active()==0,"terminal snapshot immediately stops sound");
+  tick(6);check(mc.level.flame==4,"removed rocket stops emitting");
+  accept(row(bomb,2,0,-1,true),103);tick(7);check(mc.sounds.active()==0,"stale snapshot cannot restart a removed sound");
+  accept(row(bomb,4,0,-1,true),105);tick(8);check(mc.sounds.active()==1,"resubscription can create sound");
+  session=UUID.randomUUID();accept(row(rocket,1,1,-1,true),1);
+  check(mc.sounds.active()==0,"new session releases previous sound");
+  tick(9);int flames=mc.level.flame;tick(70);check(mc.level.flame==flames,"stale far track cannot emit indefinitely");
+
+  mc.level=new ClientLevel();MunitionDisplay.clear();MissileSmokeBudget.clear();
+  Entity legacy=new BombtansheEntity(null,mc.level);mc.level.entities.put(legacy.getId(),legacy);
+  JdamFallLoopSound.ensure(legacy);mc.sounds.tick();check(mc.sounds.active()==1,"legacy sound still works");
+  UUID handover=legacy.getUUID();accept(row(handover,1,0,legacy.getId(),false),10);tick(0);
+  check(mc.sounds.active()==1,"handover stops old entity sound before starting logical sound");
+  tick(61);check(mc.sounds.active()==0,"stale near track stops sound too");
+  check(MunitionDisplay.apply(legacy),"stale near entity never resumes local physics");
+  accept(row(handover,1,0,legacy.getId(),false),11);tick(62);check(mc.sounds.active()==1,"fresh update resumes sound");
+  MunitionDisplay.clear();check(mc.sounds.active()==0,"world/session cleanup stops all logical sounds");
+  Entity unmanaged=new BombtansheEntity(null,mc.level);mc.level.entities.put(unmanaged.getId(),unmanaged);
+  JdamFallLoopSound.ensure(unmanaged);check(mc.sounds.active()==1,"unmanaged sound starts before logout");
+  mc.level=new ClientLevel();MunitionDisplay.clear();
+  check(mc.sounds.active()==0,"logout clears legacy sounds even if audio engine no longer ticks them");
+  var live=JdamFallLoopSound.class.getDeclaredField("LIVE");live.setAccessible(true);
+  check(((Map<?,?>)live.get(null)).isEmpty(),"logout releases source entity and old world references");
+
+  // Use the actual rocket visual callsite: the old literal 40 allowed 6000 particles here.
+  mc.level=new ClientLevel();MissileSmokeBudget.clear();Entity[] salvo=new Entity[100];
+  for(int i=0;i<salvo.length;i++)salvo[i]=new RocketstanshewuEntity(null,mc.level);
+  for(int t=0;t<120;t+=2){mc.level.tick=t;for(Entity e:salvo){e.tickCount=t;Rocket_trailProcedure.visual(mc.level,t*2,0,0,e);}}
+  check(mc.level.smoke==4096,"actual rocket callsite respects true 134 tick smoke lifetime");
+  check(MissileSmokeBudget.reservedAlive()==mc.level.smoke,"budget has no premature smoke expiry");
+  for(Entity e:salvo)check(e.physicsWrites==0,"visual does not call legacy propulsion");
+  System.out.println("PASS "+checks+" client FX assertions (API doubles, not game integration)");
+ }
+}
+'''
+
+
+def main():
+    repo = Path(__file__).resolve().parents[2]
+    package = repo / 'src/main/java/com/yourname/radaraddon'
+    paths = ['client/MunitionDisplay.java', 'client/MunitionDisplayTrack.java',
+             'client/MunitionDisplayStamp.java', 'client/JdamFallLoopSound.java',
+             'munition/runtime/net/MunitionSnapshot.java', 'munition/runtime/net/MunitionRemoval.java',
+             'munition/runtime/net/MunitionSyncPolicy.java', 'munition/MissileSmokeBudget.java',
+             'munition/MissileSmokeEmitterState.java', 'bread/procedures/Rocket_trailProcedure.java']
+    particle = (package / 'bread/client/particle/Newsmoke2Particle.java').read_text(encoding='utf-8')
+    assert 'this.lifetime = com.yourname.radaraddon.munition.MissileSmokeBudget.NEWSMOKE2_LIFETIME;' in particle
+    javac, java = java_tools()
+    from munition_registry_test_support import extend, NAMES
+    extend(STUBS, client=True)
+    paths += ["munition/runtime/"+n+".java" for n in NAMES]
+    stub('com.yourname.radaraddon.munition.runtime.CloseMissileCommand', 'public class CloseMissileCommand {public static void observe(net.minecraft.server.level.ServerLevel l,net.minecraft.world.entity.Entity e,com.yourname.radaraddon.flight.MunitionState s,com.yourname.radaraddon.flight.FlightCommand c){}}')
+    key='net/minecraft/nbt/CompoundTag.java'
+    pos=STUBS[key].rfind('}')
+    STUBS[key]=STUBS[key][:pos]+' public CompoundTag copy(){return this;} public void putBoolean(String k,boolean v){}'+STUBS[key][pos:]
+    paths.append("munition/runtime/GlideBombGuidance.java")
+    stub('com.yourname.radaraddon.munition.runtime.MunitionRuntime', '''public final class MunitionRuntime {
+ public static MunitionRecord live(net.minecraft.world.entity.Entity entity){return null;}}
+''')
+    paths += ["flight/"+n+".java" for n in ("MunitionProfile","MunitionState","ControlSurfaceProfile", "FlightMassCenters", "FlightAssemblyInput", "FlightAssemblyModule", "FlightAssemblyEngine","FlightCommand","FlightGuidance")]
+    with tempfile.TemporaryDirectory(prefix='munition-client-fx-') as directory:
+        work = Path(directory)
+        for name, body in STUBS.items():
+            path = work / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(body, encoding='utf-8')
+        (work / 'FxHarness.java').write_text(HARNESS, encoding='utf-8')
+        sources = [package / name for name in paths] + list(work.rglob('*.java'))
+        subprocess.run([javac, '-encoding', 'UTF-8', '-d', str(work / 'out')] + [str(p) for p in sources], check=True)
+        subprocess.run([java, '-cp', str(work / 'out'), 'com.yourname.radaraddon.client.FxHarness'], check=True)
+
+
+if __name__ == '__main__':
+    main()

@@ -1,0 +1,40 @@
+package com.yourname.radaraddon.bread.cannon;
+
+import com.simibubi.create.content.contraptions.ContraptionType;
+import net.minecraft.resources.ResourceLocation;
+
+/**
+ * Create contraption types owned by radaraddon (CBC mount assemblies).
+ */
+public final class RadarAddonContraptionTypes {
+	public static final ContraptionType MOUNTED_ANTIAIR_LAUNCHER = ContraptionType.register(
+			new ResourceLocation("radaraddon", "mounted_antiair_launcher").toString(),
+			MountedAntiairLauncherContraption::new);
+	public static final ContraptionType MOUNTED_WEAPON_RACK = ContraptionType.register(
+			new ResourceLocation("radaraddon", "mounted_weapon_rack").toString(),
+			MountedRackContraption::new);
+	public static final ContraptionType MOUNTED_FLAME_LAUNCHER = ContraptionType.register(
+			new ResourceLocation("radaraddon", "mounted_flame_launcher").toString(),
+			MountedFlameLauncherContraption::new);
+	public static final ContraptionType MOUNTED_FAR_ROCKET_LAUNCHER = ContraptionType.register(
+			new ResourceLocation("radaraddon", "mounted_far_rocket_launcher").toString(),
+			MountedFarRocketContraption::new);
+	public static final ContraptionType MOUNTED_ORDINANCE = ContraptionType.register(
+			new ResourceLocation("radaraddon", "mounted_ordinance").toString(),
+			MountedOrdinanceContraption::new);
+	public static final ContraptionType MOUNTED_TARGET_POINTER = ContraptionType.register(
+			new ResourceLocation("radaraddon", "mounted_target_pointer").toString(),
+			MountedTargetPointerContraption::new);
+	public static final ContraptionType LOYAL_WINGMAN = ContraptionType.register(
+			new ResourceLocation("radaraddon", "loyal_wingman").toString(),
+			com.yourname.radaraddon.wingman.LoyalWingmanContraption::new);
+	public static final ContraptionType ORDINANCE_TEL = ContraptionType.register(
+			new ResourceLocation("radaraddon", "ordinance_tel").toString(),
+			com.yourname.radaraddon.ordnance.OrdinanceTelContraption::new);
+
+	private RadarAddonContraptionTypes() {}
+
+	public static void prepare() {
+		// Force class init so ContraptionType.register runs before worlds load.
+	}
+}

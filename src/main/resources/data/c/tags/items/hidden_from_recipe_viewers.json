@@ -1,0 +1,29 @@
+{
+  "replace": false,
+  "values": [
+    "radaraddon:runway",
+    "radaraddon:carrier",
+    "radaraddon:aircraft_bay",
+    "radaraddon:carrier_deck",
+    "radaraddon:ai_artillery",
+    "radaraddon:air_strike_controller",
+    "radaraddon:ai_deny_zone",
+    "radaraddon:hangar",
+    "radaraddon:adventure_daily",
+    "radaraddon:route_board",
+    "radaraddon:airship_gasbag",
+    "radaraddon:airship_ballast",
+    "radaraddon:airship_drive_coupler",
+    "radaraddon:airship_helm_console",
+    "radaraddon:dianzuan",
+    "radaraddon:chennelchanger",
+    "radaraddon:coordinatechanger",
+    "radaraddon:terminalconector",
+    "radaraddon:terminalsaver",
+    "radaraddon:movementtracker",
+    "radaraddon:heavy_rocket",
+    "radaraddon:rocket_warhead",
+    "radaraddon:rocket_fuel_tank",
+    "radaraddon:rocket_thruster"
+  ]
+}

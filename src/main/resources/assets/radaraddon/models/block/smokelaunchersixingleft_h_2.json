@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/pao_she_yan_wu_dan_san_xing_zuo_h2",
+  "textures": {
+    "all": "radaraddon:block/pao_she_yan_wu_dan_san_xing_",
+    "particle": "radaraddon:block/pao_she_yan_wu_dan_san_xing_",
+    "0": "radaraddon:block/pao_she_yan_wu_dan_san_xing_"
+  },
+  "render_type": "solid"
+}

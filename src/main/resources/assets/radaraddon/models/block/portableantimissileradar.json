@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/bian_xi_qu_yu_fan_dao_lei_da_wei_qi_dong_",
+  "textures": {
+    "all": "radaraddon:block/bian_xi_qu_yu_fan_dao_lei_da_wei_qi_dong_",
+    "particle": "radaraddon:block/bian_xi_qu_yu_fan_dao_lei_da_wei_qi_dong_",
+    "0": "radaraddon:block/bian_xi_qu_yu_fan_dao_lei_da_wei_qi_dong_"
+  },
+  "render_type": "solid"
+}

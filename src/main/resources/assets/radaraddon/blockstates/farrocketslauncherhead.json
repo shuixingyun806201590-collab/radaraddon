@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/farrocketslauncherhead"
+    },
+    "facing=east": {
+      "model": "radaraddon:block/farrocketslauncherhead",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/farrocketslauncherhead",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/farrocketslauncherhead",
+      "y": 270
+    }
+  }
+}

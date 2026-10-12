@@ -1,0 +1,13 @@
+{
+  "parent": "block/cube",
+  "textures": {
+    "down": "radaraddon:block/ge_zha_zhuang_jia_gang_dan_lan_se_",
+    "up": "radaraddon:block/ge_zha_zhuang_jia_gang_dan_lan_se_",
+    "north": "radaraddon:block/ge_zha_zhuang_jia_gang_ding_bu_dan_lan_se_",
+    "east": "radaraddon:block/ge_zha_zhuang_jia_gang_ding_bu_dan_lan_se_",
+    "south": "radaraddon:block/ge_zha_zhuang_jia_gang_ding_bu_dan_lan_se_",
+    "west": "radaraddon:block/ge_zha_zhuang_jia_gang_ding_bu_dan_lan_se_",
+    "particle": "radaraddon:block/ge_zha_zhuang_jia_gang_dan_lan_se_"
+  },
+  "render_type": "cutout_mipped"
+}

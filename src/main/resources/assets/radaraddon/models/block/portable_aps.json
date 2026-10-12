@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/dan_bing_bu_shu_xing_aps",
+  "textures": {
+    "all": "radaraddon:block/dan_bing_bu_shu_xing_aps",
+    "particle": "radaraddon:block/dan_bing_bu_shu_xing_aps",
+    "1": "radaraddon:block/dan_bing_bu_shu_xing_aps"
+  },
+  "render_type": "solid"
+}

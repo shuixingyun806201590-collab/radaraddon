@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/bai_lin_huo_jian_dan_gua_jia_",
+  "textures": {
+    "all": "radaraddon:block/bai_lin_huo_jian_dan_gua_jia_",
+    "particle": "radaraddon:block/bai_lin_huo_jian_dan_gua_jia_",
+    "2": "radaraddon:block/bai_lin_huo_jian_dan_gua_jia_"
+  },
+  "render_type": "solid"
+}

@@ -1,0 +1,110 @@
+{
+  "variants": {
+    "face=floor,facing=north,large=false": {
+      "model": "radaraddon:block/h_eshellrack"
+    },
+    "face=floor,facing=east,large=false": {
+      "model": "radaraddon:block/h_eshellrack",
+      "y": 90
+    },
+    "face=floor,facing=south,large=false": {
+      "model": "radaraddon:block/h_eshellrack",
+      "y": 180
+    },
+    "face=floor,facing=west,large=false": {
+      "model": "radaraddon:block/h_eshellrack",
+      "y": 270
+    },
+    "face=wall,facing=north,large=false": {
+      "model": "radaraddon:block/h_eshellrack",
+      "x": 90
+    },
+    "face=wall,facing=east,large=false": {
+      "model": "radaraddon:block/h_eshellrack",
+      "x": 90,
+      "y": 90
+    },
+    "face=wall,facing=south,large=false": {
+      "model": "radaraddon:block/h_eshellrack",
+      "x": 90,
+      "y": 180
+    },
+    "face=wall,facing=west,large=false": {
+      "model": "radaraddon:block/h_eshellrack",
+      "x": 90,
+      "y": 270
+    },
+    "face=ceiling,facing=north,large=false": {
+      "model": "radaraddon:block/h_eshellrack",
+      "x": 180,
+      "y": 180
+    },
+    "face=ceiling,facing=east,large=false": {
+      "model": "radaraddon:block/h_eshellrack",
+      "x": 180,
+      "y": 270
+    },
+    "face=ceiling,facing=south,large=false": {
+      "model": "radaraddon:block/h_eshellrack",
+      "x": 180
+    },
+    "face=ceiling,facing=west,large=false": {
+      "model": "radaraddon:block/h_eshellrack",
+      "x": 180,
+      "y": 90
+    },
+    "face=floor,facing=north,large=true": {
+      "model": "radaraddon:block/h_eshellrackbig"
+    },
+    "face=floor,facing=east,large=true": {
+      "model": "radaraddon:block/h_eshellrackbig",
+      "y": 90
+    },
+    "face=floor,facing=south,large=true": {
+      "model": "radaraddon:block/h_eshellrackbig",
+      "y": 180
+    },
+    "face=floor,facing=west,large=true": {
+      "model": "radaraddon:block/h_eshellrackbig",
+      "y": 270
+    },
+    "face=wall,facing=north,large=true": {
+      "model": "radaraddon:block/h_eshellrackbig",
+      "x": 90
+    },
+    "face=wall,facing=east,large=true": {
+      "model": "radaraddon:block/h_eshellrackbig",
+      "x": 90,
+      "y": 90
+    },
+    "face=wall,facing=south,large=true": {
+      "model": "radaraddon:block/h_eshellrackbig",
+      "x": 90,
+      "y": 180
+    },
+    "face=wall,facing=west,large=true": {
+      "model": "radaraddon:block/h_eshellrackbig",
+      "x": 90,
+      "y": 270
+    },
+    "face=ceiling,facing=north,large=true": {
+      "model": "radaraddon:block/h_eshellrackbig",
+      "x": 180,
+      "y": 180
+    },
+    "face=ceiling,facing=east,large=true": {
+      "model": "radaraddon:block/h_eshellrackbig",
+      "x": 180,
+      "y": 270
+    },
+    "face=ceiling,facing=south,large=true": {
+      "model": "radaraddon:block/h_eshellrackbig",
+      "x": 180
+    },
+    "face=ceiling,facing=west,large=true": {
+      "model": "radaraddon:block/h_eshellrackbig",
+      "x": 180,
+      "y": 90
+    }
+  }
+}

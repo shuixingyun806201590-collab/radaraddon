@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/dao_dan_chui_zhi_fa_she_qi_wei_bu_",
+  "textures": {
+    "all": "radaraddon:block/dao_dan_chui_zhi_fa_she_qi_wei_bu_",
+    "particle": "radaraddon:block/dao_dan_chui_zhi_fa_she_qi_wei_bu_",
+    "0": "radaraddon:block/dao_dan_chui_zhi_fa_she_qi_wei_bu_"
+  },
+  "render_type": "solid"
+}

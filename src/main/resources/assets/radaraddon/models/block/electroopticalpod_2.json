@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/ji_guang_diao_cang_zhan_dou_ji_",
+  "textures": {
+    "all": "radaraddon:block/ji_guang_diao_cang_zhan_dou_ji_",
+    "particle": "radaraddon:block/ji_guang_diao_cang_zhan_dou_ji_",
+    "0": "radaraddon:block/ji_guang_diao_cang_zhan_dou_ji_"
+  },
+  "render_type": "solid"
+}

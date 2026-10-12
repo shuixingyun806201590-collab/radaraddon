@@ -1,0 +1,17 @@
+{
+  "replace": false,
+  "values": [
+    "radaraddon:guided_shell",
+    "radaraddon:cannon_missile",
+    "radaraddon:cluster_munition",
+    "radaraddon:emp_shell",
+    "radaraddon:gas_shell",
+    "radaraddon:illumination_shell",
+    "radaraddon:rap_shell",
+    "radaraddon:naval_ap_shell",
+    "radaraddon:naval_he_shell",
+    "radaraddon:naval_nuke_shell",
+    "radaraddon:naval_landing_pod",
+    "radaraddon:naval_ap_shot"
+  ]
+}

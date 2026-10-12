@@ -1,0 +1,314 @@
+package com.yourname.radaraddon.munition.terrain;
+
+import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.IdentityHashMap;
+import java.util.Iterator;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/**
+ * Async base-height prefetch. Disabled until an explicit enable.
+ * Two workers, 128 pending keys, 1024 cached chunks per dimension.
+ * Results are approximate ceilings and never make a terrain query exact.
+ */
+public final class AmmoBaseHeightService {
+    public static final int WORKERS = 2;
+    public static final int MAX_PENDING = 128;
+    public static final int MAX_CACHE = 1024;
+    public static final int GRID = 9;
+    public static final double LOOKAHEAD_SECONDS = 2.0;
+
+    private static final BlockingQueue<AmmoHeightJob> QUEUE = new ArrayBlockingQueue<>(MAX_PENDING);
+    private static final BlockingQueue<AmmoHeightSample> RESULTS = new ArrayBlockingQueue<>(MAX_PENDING);
+    private static final Map<ServerLevel, AmmoHeightDimension> LEVELS = new IdentityHashMap<>();
+    private static final ConcurrentHashMap<Integer, AmmoHeightDimension> BY_ID = new ConcurrentHashMap<>();
+    private static final Set<AmmoHeightKey> PENDING = ConcurrentHashMap.newKeySet();
+    private static final AtomicInteger NEXT_ID = new AtomicInteger(1);
+    private static final AtomicInteger STARTED = new AtomicInteger();
+    private static volatile boolean enabled;
+
+    private AmmoBaseHeightService() {}
+
+    public static boolean enabled() { return enabled; }
+
+    public static void setEnabled(boolean on) {
+        enabled = on;
+        if (on) ensureStarted();
+        else discardAll();
+    }
+
+    public static int workers() { return STARTED.get(); }
+
+    public static boolean supported(ServerLevel level) {
+        if (!enabled || level == null) return false;
+        prepare(level);
+        AmmoHeightDimension dim = LEVELS.get(level);
+        return dim != null && dim.column != null;
+    }
+
+    /** Binds a reviewed vanilla column when the dimension fingerprint changes. */
+    public static void prepare(ServerLevel level) {
+        if (!enabled || level == null) return;
+        AmmoTerrainProvider.requireThread(level);
+        int fingerprint = AmmoVanillaHeightCapture.fingerprint(level);
+        AmmoHeightDimension dim = dimension(level);
+        if (dim.lastFingerprint == fingerprint) return;
+        dim.lastFingerprint = fingerprint;
+        // A transition to an unsupported generator must revoke the old sampler too.
+        invalidate(dim);
+        if (fingerprint == 0) return;
+        AmmoHeightCapture capture = AmmoVanillaHeightCapture.tryCapture(level);
+        if (capture == null) return;
+        bind(level, capture.column(), capture.configVersion());
+    }
+
+    public static void bind(ServerLevel level, AmmoHeightColumn column, int configVersion) {
+        if (level == null || column == null) return;
+        AmmoTerrainProvider.requireThread(level);
+        AmmoHeightDimension dim = dimension(level);
+        if (dim.column != null && dim.configVersion != configVersion) {
+            invalidate(dim);
+        }
+        dim.configVersion = configVersion;
+        dim.column = column;
+    }
+
+    /** False is backpressure, a disabled service, or an unsupported dimension. It is not clear air. */
+    public static boolean offer(ServerLevel level, int chunkX, int chunkZ) {
+        if (enabled && level != null) prepare(level);
+        return enqueue(level, chunkX, chunkZ) >= 0;
+    }
+
+    /**
+     * Enqueue chunks along the two-second horizontal flight corridor.
+     * Velocity is blocks/second. Unsampled gaps stay unknown.
+     * @return how many new keys were queued
+     */
+    public static int prefetch(ServerLevel level, Vec3 position, Vec3 velocity) {
+        if (!enabled || level == null || !finite(position) || !finite(velocity)) return 0;
+        prepare(level);
+        AmmoTerrainProvider.requireThread(level);
+        double scale = LOOKAHEAD_SECONDS;
+        Vec3 to = new Vec3(position.x + velocity.x * scale,
+                position.y + velocity.y * scale, position.z + velocity.z * scale);
+        if (!finite(to) || Math.abs(to.x) > 3.0e7 || Math.abs(to.z) > 3.0e7
+                || Math.abs(position.x) > 3.0e7 || Math.abs(position.z) > 3.0e7) return 0;
+        drain(level);
+        return walk(level, position, to);
+    }
+
+    public static AmmoHeightSample lookup(ServerLevel level, int chunkX, int chunkZ) {
+        if (!enabled || level == null) return null;
+        AmmoTerrainProvider.requireThread(level);
+        prepare(level);
+        drain(level);
+        AmmoHeightDimension dim = LEVELS.get(level);
+        if (dim == null) return null;
+        AmmoHeightSample sample = dim.cache.get(ChunkPos.asLong(chunkX, chunkZ));
+        if (sample == null || sample.generation() != dim.generation.get()
+                || sample.configVersion() != dim.configVersion) return null;
+        return sample;
+    }
+
+    /** Never {@link TerrainConfidence#EXACT}. A stored ceiling is only approximate. */
+    public static TerrainConfidence confidence(ServerLevel level, int chunkX, int chunkZ) {
+        return lookup(level, chunkX, chunkZ) == null ? TerrainConfidence.UNKNOWN : TerrainConfidence.APPROXIMATE;
+    }
+
+    public static void drain(ServerLevel level) {
+        if (level != null) AmmoTerrainProvider.requireThread(level);
+        AmmoHeightSample sample;
+        int applied = 0;
+        while (applied++ < 256 && (sample = RESULTS.poll()) != null) apply(sample);
+    }
+
+    public static int pending(ServerLevel level) {
+        AmmoHeightDimension dim = level == null ? null : LEVELS.get(level);
+        if (dim == null) return 0;
+        int count = 0;
+        for (AmmoHeightKey key : PENDING) if (key.dimensionId() == dim.id) count++;
+        return count;
+    }
+
+    public static int cached(ServerLevel level) {
+        AmmoHeightDimension dim = level == null ? null : LEVELS.get(level);
+        return dim == null ? 0 : dim.cache.size();
+    }
+
+    public static long rejected(ServerLevel level) {
+        AmmoHeightDimension dim = level == null ? null : LEVELS.get(level);
+        return dim == null ? 0 : dim.rejected;
+    }
+
+    public static long unsupported(ServerLevel level) {
+        AmmoHeightDimension dim = level == null ? null : LEVELS.get(level);
+        return dim == null ? 0 : dim.unsupported;
+    }
+
+    public static long discarded(ServerLevel level) {
+        AmmoHeightDimension dim = level == null ? null : LEVELS.get(level);
+        return dim == null ? 0 : dim.discarded;
+    }
+
+    public static boolean idle() {
+        return PENDING.isEmpty() && QUEUE.isEmpty() && RESULTS.isEmpty();
+    }
+
+    public static void discard(ServerLevel level) {
+        if (level == null) return;
+        AmmoHeightDimension dim = LEVELS.remove(level);
+        if (dim == null) return;
+        invalidate(dim);
+        BY_ID.remove(dim.id);
+    }
+
+    public static void discardAll() {
+        for (AmmoHeightDimension dim : BY_ID.values()) dim.generation.incrementAndGet();
+        BY_ID.clear();
+        LEVELS.clear();
+        PENDING.clear();
+        QUEUE.clear();
+        RESULTS.clear();
+    }
+
+    static AmmoHeightDimension dimension(int id) { return BY_ID.get(id); }
+
+    static int localColumn(int index) { return index == GRID - 1 ? 15 : index * 2; }
+
+    private static void ensureStarted() {
+        if (STARTED.get() >= WORKERS) return;
+        synchronized (AmmoBaseHeightService.class) {
+            while (STARTED.get() < WORKERS) {
+                int index = STARTED.get();
+                Thread thread = new Thread(new AmmoHeightWorker(QUEUE, RESULTS), "radaraddon-base-height-" + index);
+                thread.setDaemon(true);
+                thread.start();
+                STARTED.incrementAndGet();
+            }
+        }
+    }
+
+    private static AmmoHeightDimension dimension(ServerLevel level) {
+        AmmoHeightDimension dim = LEVELS.get(level);
+        if (dim != null) return dim;
+        dim = new AmmoHeightDimension(NEXT_ID.getAndIncrement());
+        LEVELS.put(level, dim);
+        BY_ID.put(dim.id, dim);
+        return dim;
+    }
+
+    /** 1 queued, 0 already pending or cached, -1 rejected or unsupported. */
+    private static int enqueue(ServerLevel level, int chunkX, int chunkZ) {
+        if (!enabled || level == null || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) return -1;
+        AmmoTerrainProvider.requireThread(level);
+        if (Math.abs((long) chunkX) > 1_875_000L || Math.abs((long) chunkZ) > 1_875_000L) {
+            dimension(level).rejected++;
+            return -1;
+        }
+        drain(level);
+        AmmoHeightDimension dim = dimension(level);
+        if (dim.column == null) {
+            dim.unsupported++;
+            return -1;
+        }
+        long chunk = ChunkPos.asLong(chunkX, chunkZ);
+        AmmoHeightSample cached = dim.cache.get(chunk);
+        if (cached != null && cached.generation() == dim.generation.get()
+                && cached.configVersion() == dim.configVersion) return 0;
+        AmmoHeightKey key = new AmmoHeightKey(dim.id, chunk, dim.generation.get());
+        if (PENDING.contains(key)) return 0;
+        if (PENDING.size() >= MAX_PENDING) {
+            dim.rejected++;
+            return -1;
+        }
+        PENDING.add(key);
+        if (!QUEUE.offer(new AmmoHeightJob(dim.id, chunk, chunkX, chunkZ, key.generation(),
+                dim.configVersion, dim.column))) {
+            PENDING.remove(key);
+            dim.rejected++;
+            return -1;
+        }
+        return 1;
+    }
+
+    private static int walk(ServerLevel level, Vec3 from, Vec3 to) {
+        int accepted = 0;
+        double dx = to.x - from.x, dz = to.z - from.z;
+        int cx = chunk(from.x), cz = chunk(from.z);
+        int sx = Double.compare(dx, 0), sz = Double.compare(dz, 0);
+        double tx = boundary(from.x, dx, cx, sx);
+        double tz = boundary(from.z, dz, cz, sz);
+        double dtx = sx == 0 ? Double.POSITIVE_INFINITY : 16.0 / Math.abs(dx);
+        double dtz = sz == 0 ? Double.POSITIVE_INFINITY : 16.0 / Math.abs(dz);
+        double entered = 0;
+        for (int n = 0; n < MAX_PENDING; n++) {
+            int status = enqueue(level, cx, cz);
+            if (status > 0) accepted++;
+            if (status < 0) break;
+            double exited = Math.min(1.0, Math.min(tx, tz));
+            if (entered >= 1.0 || (exited >= 1.0 && tx > 1.0 && tz > 1.0)) break;
+            boolean crossX = tx <= tz, crossZ = tz <= tx;
+            if (crossX && crossZ && sx != 0 && sz != 0) {
+                int sideX = enqueue(level, cx + sx, cz);
+                if (sideX > 0) accepted++;
+                if (sideX < 0) break;
+                int sideZ = enqueue(level, cx, cz + sz);
+                if (sideZ > 0) accepted++;
+                if (sideZ < 0) break;
+            }
+            if (crossX) { cx += sx; tx += dtx; }
+            if (crossZ) { cz += sz; tz += dtz; }
+            entered = exited;
+        }
+        return accepted;
+    }
+
+    private static void apply(AmmoHeightSample sample) {
+        PENDING.remove(new AmmoHeightKey(sample.dimensionId(), sample.chunkKey(), sample.generation()));
+        AmmoHeightDimension dim = BY_ID.get(sample.dimensionId());
+        if (dim == null || sample.generation() != dim.generation.get()
+                || sample.configVersion() != dim.configVersion || sample.maxHeight() == Integer.MIN_VALUE) {
+            if (dim != null) dim.discarded++;
+            return;
+        }
+        dim.cache.put(sample.chunkKey(), sample);
+        dim.completed++;
+        Iterator<Map.Entry<Long, AmmoHeightSample>> it = dim.cache.entrySet().iterator();
+        while (dim.cache.size() > MAX_CACHE && it.hasNext()) {
+            it.next();
+            it.remove();
+        }
+    }
+
+    private static void dropPending(int dimensionId) {
+        PENDING.removeIf(key -> key.dimensionId() == dimensionId);
+        QUEUE.removeIf(job -> job.dimensionId() == dimensionId);
+        RESULTS.removeIf(sample -> sample.dimensionId() == dimensionId);
+    }
+
+    private static void invalidate(AmmoHeightDimension dim) {
+        dim.generation.incrementAndGet();
+        dim.cache.clear();
+        dim.column = null;
+        dropPending(dim.id);
+    }
+
+    private static boolean finite(Vec3 point) {
+        return point != null && Double.isFinite(point.x) && Double.isFinite(point.y) && Double.isFinite(point.z);
+    }
+
+    private static int chunk(double block) { return (int) Math.floor(block) >> 4; }
+
+    private static double boundary(double block, double delta, int chunk, int step) {
+        if (step == 0) return Double.POSITIVE_INFINITY;
+        return Math.max(0, (((step > 0 ? chunk + 1 : chunk) * 16.0) - block) / delta);
+    }
+}

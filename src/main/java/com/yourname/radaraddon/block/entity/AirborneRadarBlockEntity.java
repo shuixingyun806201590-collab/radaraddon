@@ -1,0 +1,2124 @@
+package com.yourname.radaraddon.block.entity;
+
+import com.yourname.radaraddon.IffRegistry;
+import com.yourname.radaraddon.DataLinkRegistry;
+import com.yourname.radaraddon.JammingRegistry;
+import com.yourname.radaraddon.ew.EwJamEval;
+import com.yourname.radaraddon.ew.EwRwrOut;
+import com.yourname.radaraddon.ew.EwRwrSampler;
+import com.yourname.radaraddon.ScanExposureRegistry;
+import com.yourname.radaraddon.combat.CombatRangeConfig;
+import com.yourname.radaraddon.combat.IncomingMunitionFilter;
+import com.yourname.radaraddon.combat.RwrScan;
+import com.yourname.radaraddon.LaserPodRackScan;
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.RadarRegistry;
+import com.yourname.radaraddon.airborne.AirborneCrewBus;
+import com.yourname.radaraddon.VirtualTargetRegistry;
+import com.yourname.radaraddon.menu.AirborneRadarMenu;
+import com.yourname.radaraddon.network.AirborneRadarDataPacket;
+import com.yourname.radaraddon.network.AirbornePylonSnap;
+import com.yourname.radaraddon.network.RadarAddonNetwork;
+import com.yourname.radaraddon.radar.ScanContext;
+import com.yourname.radaraddon.radar.AntennaIndex;
+import com.yourname.radaraddon.radar.SensorHalt;
+import com.yourname.radaraddon.radar.SensorIdlePower;
+import com.yourname.radaraddon.radar.SensorTickGate;
+import com.yourname.radaraddon.guidance.aam.DecoyBreakLock;
+import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import com.yourname.radaraddon.vs2.VsShipCache;
+import com.yourname.radaraddon.vs2.ShipBlockAccess;
+import com.yourname.radaraddon.network.NetworkGuards;
+import com.yourname.radaraddon.GuidanceMode;
+import com.yourname.radaraddon.network.GuidanceModeSyncPacket;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.registries.ForgeRegistries;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvider {
+    static {
+        // List<AirborneRadarTarget> 泛型擦除：首次 tick 的 lambda 才加载，创造栏并发读 jar 后会 CNF。
+        Class<?> pin = AirborneRadarTarget.class;
+        pin = AirborneMissileTrack.class;
+        pin = AirborneCrewBus.class;
+        if (pin.getName().isEmpty()) {
+            throw new ExceptionInInitializerError("airborne radar types missing");
+        }
+    }
+
+    private boolean powered = true;
+    /** 玩家在面板上关掉的电源；墙屏/座舱渲染不得再 wake 开。 */
+    private boolean userPowerOff = false;
+    private boolean idleHalted;
+    private int tickCounter = 0;
+    private int iffCode = 0;
+
+    public enum AirborneMode {
+        TWS, SCR, STT, HMS;
+
+        public static AirborneMode parse(String raw) {
+            if (raw == null) return TWS;
+            if ("SCR".equalsIgnoreCase(raw)) return SCR;
+            if ("STT".equalsIgnoreCase(raw)) return STT;
+            if ("HMS".equalsIgnoreCase(raw)) return HMS;
+            return TWS;
+        }
+
+        public AirborneMode next() {
+            return switch (this) {
+                case TWS -> SCR;
+                case SCR -> STT;
+                case STT -> HMS;
+                case HMS -> TWS;
+            };
+        }
+    }
+    private AirborneMode mode = AirborneMode.TWS;
+
+    private static final int SEARCH_RANGE = 8000;
+    /** 本船装了光电吊舱时，这个距离内不看雷达波束，按光电锁定直接上图。 */
+    public static final double EO_FORCE_RANGE = 500.0;
+    private static final int SCAN_INTERVAL = 60;
+    private final List<AirborneRadarTarget> searchResults = new ArrayList<>();
+
+    // ???????????????????????????
+    private final List<Long> candidateShipIds = new ArrayList<>();
+
+    // ??????
+    private final List<Long> lockedShipIds = new ArrayList<>();
+    private final Map<Long, Integer> missCounts = new HashMap<>();
+    private final Map<Long, Integer> lockSettles = new HashMap<>();
+    private double antennaAngle = 0;
+    public static final double HMS_RANGE = 500.0;
+    private static final double HMS_LOCK_COS = 0.9781; // ~12°
+    private static final double LOCK_RANGE = 7000.0;
+    private static final double EXTENDED_LOCK_RANGE = 7000.0;
+    private static final double SCR_LOCK_RANGE = 7000.0;
+    private static final double LOCK_FOV = 15.0;
+    private static final double BURN_THROUGH_FOV = 30.0;
+    private static final double BURN_THROUGH_DIST = 100.0;
+    private static final int SETTLE_DURATION = 100;
+    /** 已点名的锁：坐标短暂丢失不要立刻拆（约 10s @ 5 tick）。 */
+    private static final int POS_COAST_MISS = 40;
+    /** 超距才拆锁。 */
+    private static final int RANGE_MISS = 10;
+
+    private float scrScanAngle = 0.0f;
+    /** 相控阵扫描俯仰中心（度，相对阵面）。鼠标上下拖动。 */
+    private float scrScanEl = 0.0f;
+    /** 自动挡：只在锁定后把扫描中心跟向目标，脱锁回到手动朝向。搜索到目标本身不跟。 */
+    private boolean scanAuto = false;
+    private boolean manualCueHeld = false;
+    private boolean cueWasTracking = false;
+    private int cueSurfaceMiss = 0;
+    private float manualScanAz = 0.0f;
+    private float manualScanEl = 0.0f;
+    private static final double SCR_HALF_ANGLE = 20.0;
+
+    private int threatDirection = -1;
+    private boolean isLocked = false;
+    private int missileThreatDir = -1;
+    private boolean missileThreatActive = false;
+    private BlockPos threatRadarPos = null;
+    private long threatRadarShipId = 0L;
+    private final Map<Long, BlockPos> radarSourceEmitters = new ConcurrentHashMap<>();
+
+    private static final int MISSILE_SCAN_RANGE = 3000;
+    private final List<AirborneMissileTrack> missileTracks = new ArrayList<>();
+
+    private String dataLinkChannel = "";
+    private boolean autoLink = true;
+    private String manualShortName = "";
+    private String callsign = "";
+    private final com.yourname.radaraddon.sensor.SensorDisplayField sensorField =
+            new com.yourname.radaraddon.sensor.SensorDisplayField();
+    private com.yourname.radaraddon.sensor.RadarFrame lastSensorFrame;
+    private float lastScanHeading = Float.NaN;
+
+    // === ???? ===
+    private boolean headTrackEnabled = false;
+    public static final Map<UUID, BlockPos> HEADTRACK_PLAYERS = new ConcurrentHashMap<>();
+    /** 打开过这块雷达的人。人还在这艘船上就直接送画面，不看船坞维度里有没有玩家。 */
+    public static final Map<UUID, BlockPos> PICTURE_VIEWERS = new ConcurrentHashMap<>();
+    /** 客户端面板正在查找的坐标。专服上它经常是世界坐标，和船坞方块不是同一个。 */
+    public static final Map<UUID, BlockPos> PICTURE_KEYS = new ConcurrentHashMap<>();
+    /** 正在看画面的人对应的雷达方块。坐标查找失败时锁定包直接用它。 */
+    public static final Map<UUID, AirborneRadarBlockEntity> PICTURE_HELD = new ConcurrentHashMap<>();
+    private static String lastViewerMiss;
+    private static boolean pictureSent;
+    /** ?????????????? TRACKING_CHUNK ?? */
+    private int lastSyncFingerprint = Integer.MIN_VALUE;
+
+    /** ??????????????*/
+    @Nullable
+    private BlockPos linkedLaserPod = null;
+    private static String lastPictureFail;
+
+    @Nullable
+    private BlockPos boundAnt;
+    private boolean antennaExclusive;
+    private boolean chunkUnloading;
+
+    public AirborneRadarBlockEntity(BlockPos pos, BlockState state) {
+        super(RadarAddonMod.AIRBORNE_RADAR_ENTITY.get(), pos, state);
+    }
+
+    public AirborneMode getMode() { return mode; }
+
+    public com.yourname.radaraddon.sensor.SensorDisplayField sensorField() { return sensorField; }
+
+    public void setLastSensorFrame(com.yourname.radaraddon.sensor.RadarFrame frame) {
+        this.lastSensorFrame = frame;
+    }
+
+    public com.yourname.radaraddon.sensor.RadarFrame lastSensorFrame() {
+        return lastSensorFrame;
+    }
+
+    public float peekLastScanHeading() {
+        return lastScanHeading;
+    }
+    public float getScrScanAngle() { return scrScanAngle; }
+    public float getScrScanEl() { return scrScanEl; }
+
+    public String effectiveCallsign() {
+        if (callsign != null && !callsign.isEmpty()) return callsign;
+        return DataLinkRegistry.defaultCallsign(DataLinkRegistry.Kind.AIRBORNE, worldPosition);
+    }
+
+    public void setCallsign(String raw) {
+        this.callsign = DataLinkRegistry.sanitizeCallsign(raw);
+        setChanged();
+        if (level instanceof ServerLevel sl && powered) publishLink(sl);
+    }
+
+    @Nullable
+    public BlockPos getBoundAntennaPos() {
+        return boundAnt;
+    }
+
+    public boolean isAntennaExclusive() {
+        return antennaExclusive;
+    }
+
+    public void setAntennaBind(@Nullable BlockPos dish, boolean exclusive) {
+        this.boundAnt = dish == null ? null : dish.immutable();
+        this.antennaExclusive = dish != null && exclusive;
+        setChanged();
+    }
+
+    private void publishLink(ServerLevel sl) {
+        if (!powered || AntennaIndex.rfBlockOf(sl, worldPosition) == null) {
+            DataLinkRegistry.unregister(sl, worldPosition);
+            return;
+        }
+        long sid = ScanContext.ownShipId(sl, worldPosition);
+        DataLinkRegistry.register(sl, worldPosition, new ArrayList<>(lockedShipIds), java.util.Set.of(),
+                DataLinkRegistry.Kind.AIRBORNE, sid, effectiveCallsign(),
+                com.yourname.radaraddon.IffRegistry.get(sl, sid));
+    }
+
+    public void driveAntenna(Level sl) {
+        if (sl == null || !powered) return;
+        if (TrackingRadarBlockEntity.hasActiveLockOnShip(sl, ScanContext.ownShipId(sl, worldPosition), worldPosition)) {
+            return;
+        }
+        AesaArrayBlockEntity aesa = AntennaIndex.findAesaForConsole(sl, worldPosition);
+        if (aesa != null) {
+            driveAesa(sl, aesa);
+            return;
+        }
+        RadarAntennaBlockEntity ant = AntennaIndex.findForConsole(sl, worldPosition);
+        if (ant == null) return;
+        if (mode == AirborneMode.HMS) {
+            return;
+        }
+        if (mode == AirborneMode.STT) {
+            float hdg = scrScanAngle;
+            if (!lockedShipIds.isEmpty() && sl instanceof ServerLevel srv) {
+                Vec3 tp = getTargetWorldPos(srv, lockedShipIds.get(0));
+                if (tp != null) hdg = ant.headingToward(tp);
+            }
+            ant.commandStare(RadarAntennaBlockEntity.PRI_AIRBORNE_STT, hdg, worldPosition);
+            return;
+        }
+        if (mode == AirborneMode.SCR) {
+            ant.commandSector(RadarAntennaBlockEntity.PRI_AIRBORNE_SCR, scrScanAngle, (float) SCR_HALF_ANGLE, worldPosition);
+        } else {
+            ant.commandSpin(RadarAntennaBlockEntity.PRI_AIRBORNE_TWS, worldPosition);
+        }
+    }
+
+    private void driveAesa(Level sl, AesaArrayBlockEntity aesa) {
+        if (mode == AirborneMode.HMS) {
+            aesa.commandElectronic(0, 0, false);
+            return;
+        }
+        if (mode == AirborneMode.STT) {
+            float yaw = 0f;
+            float pitch = 0f;
+            if (!lockedShipIds.isEmpty() && sl instanceof ServerLevel srv) {
+                Vec3 tp = getTargetWorldPos(srv, lockedShipIds.get(0));
+                if (tp != null) {
+                    Vec3 to = tp.subtract(aesa.worldCenter());
+                    Vec3 bore = aesa.boresightWorld();
+                    double tgtH = Math.toDegrees(Math.atan2(to.z, to.x));
+                    yaw = (float) ScanContext.normalizeAngle(tgtH - aesa.headingDeg());
+                    double tgtEl = Math.toDegrees(Math.atan2(to.y, Math.hypot(to.x, to.z)));
+                    double boreEl = Math.toDegrees(Math.atan2(bore.y, Math.hypot(bore.x, bore.z)));
+                    pitch = (float) (tgtEl - boreEl);
+                }
+            }
+            aesa.commandElectronic(yaw, pitch, false);
+            return;
+        }
+        float pitch = net.minecraft.util.Mth.clamp(scrScanEl, -AesaArrayBlockEntity.GIMBAL_MAX, AesaArrayBlockEntity.GIMBAL_MAX);
+        boolean track = scanAuto && !lockedShipIds.isEmpty();
+        if (mode == AirborneMode.SCR || track) {
+            float yaw = (float) ScanContext.normalizeAngle(scrScanAngle - aesa.headingDeg());
+            aesa.commandElectronic(yaw, pitch, true);
+        } else {
+            aesa.commandElectronic(0, pitch, true);
+        }
+    }
+    public List<Long> getLockedShipIds() { return new ArrayList<>(lockedShipIds); }
+    public long getPrimaryLockedShipId() { return lockedShipIds.isEmpty() ? 0 : lockedShipIds.get(0); }
+    public long getLockedShipId() { return getPrimaryLockedShipId(); }
+    public List<Long> getCandidates() { return new ArrayList<>(candidateShipIds); }
+
+    public boolean isHeadTrackEnabled() { return headTrackEnabled; }
+
+    @Nullable
+    public BlockPos getLinkedLaserPod() { return linkedLaserPod; }
+
+    public void setHeadTrackEnabled(boolean v, java.util.UUID playerUUID) {
+        if (this.headTrackEnabled == v) return;
+        this.headTrackEnabled = v;
+        if (v) {
+            HEADTRACK_PLAYERS.entrySet().removeIf(e -> e.getValue().equals(this.worldPosition));
+            HEADTRACK_PLAYERS.put(playerUUID, this.worldPosition);
+            PICTURE_HELD.put(playerUUID, this);
+            AirborneFcrBlockEntity.clearGpsOperator(playerUUID);
+        } else {
+            HEADTRACK_PLAYERS.remove(playerUUID);
+            if (!this.worldPosition.equals(PICTURE_VIEWERS.get(playerUUID))) {
+                PICTURE_HELD.remove(playerUUID, this);
+            }
+        }
+        setChanged();
+        if (this.level instanceof ServerLevel sl) syncToClients(sl);
+    }
+
+    public boolean isBurnThroughActive() {
+        if (lockedShipIds.isEmpty() || !(level instanceof ServerLevel sl)) return false;
+        Vec3 radarPos = VsShipCache.getRadarWorldPos(sl, worldPosition);
+        for (long id : lockedShipIds) {
+            var opt = VsShipCache.get(sl, id);
+            if (opt.isPresent()) {
+                double d = opt.get().pos().distanceTo(radarPos);
+                if (com.yourname.radaraddon.ew.EwBurnThrough.epGst(d, 0, com.yourname.radaraddon.ew.EwBurnThrough.man39(opt.get().vel())) < 0.28f) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    public static void tick(Level level, BlockPos pos, BlockState state, AirborneRadarBlockEntity e) {
+        if (level.isClientSide) return;
+        if (!VS2ReflectionHelper.isLiveMinecraftLevel(level)) return;
+        if (level instanceof ServerLevel slPic && (slPic.getGameTime() % 20L) == 0L) {
+            e.pushRemembered(slPic);
+        }
+        if (!e.powered) {
+            e.haltIfNeeded(level, pos);
+            if (level instanceof ServerLevel sl && (SensorIdlePower.isGuiOrWatch(sl, pos) || e.hasRemoteViewer())) {
+                if (!e.isUserPowerOff()) SensorIdlePower.wake(sl, pos);
+                if ((sl.getGameTime() % 20L) == 0L) e.syncRemoteViewers(sl);
+            }
+            return;
+        }
+        e.idleHalted = false;
+        if (level instanceof ServerLevel slIdle
+                && SensorIdlePower.tickIdle(slIdle, pos, e, SensorIdlePower.airborneHudOrUse(slIdle, pos))) {
+            return;
+        }
+        if (level instanceof ServerLevel slTouch) {
+            long sid = ScanContext.ownShipId(slTouch, pos);
+            if (sid != 0L) AirborneCrewBus.touchRadar(slTouch, sid, pos);
+        }
+        if (!SensorTickGate.shouldRun(level, pos)) {
+            e.driveAntenna(level);
+            return;
+        }
+        e.tickCounter++;
+        ServerLevel sl = (ServerLevel) level;
+        if (e.iffCode != 0 && e.tickCounter % 80 == 0) e.rebindIffRegistry();
+        BlockPos rf = AntennaIndex.rfBlockOf(sl, pos);
+        if (rf == null) {
+            com.yourname.radaraddon.guidance.RadiatingEmitterIndex.remove(sl, pos);
+            DataLinkRegistry.unregister(sl, pos);
+            e.searchResults.removeIf(t -> !t.iffFriend());
+            if (!e.lockedShipIds.isEmpty()) e.unlockAll(sl);
+            e.driveAntenna(sl);
+            if (e.tickCounter % 20 == 0) {
+                e.refreshIffFriends(sl, ScanContext.forAirborne(e, sl, pos));
+                e.performESM(sl, pos);
+                e.scanMissiles(sl, pos);
+                e.updateDataLink(sl);
+            }
+            if (e.tickCounter % 40 == 0) e.refreshLinkedLaserPod(sl);
+            e.tickScanCue(sl);
+            if (e.tickCounter % 20 == 0) e.maybeSyncToClients(sl, e.tickCounter % 40 == 0);
+            if (e.tickCounter % 20 == 0) e.cleanupHeadTrack(sl);
+            return;
+        }
+        long sid = ScanContext.ownShipId(sl, pos);
+        Vec3 jamPos = VsShipCache.getRadarWorldPos(sl, pos);
+        if (com.yourname.radaraddon.ew.AiGroundEwIndex.isJammed(sl, sid, jamPos) && !e.lockedShipIds.isEmpty()) {
+            e.unlockAll(sl);
+        }
+        com.yourname.radaraddon.guidance.RadiatingEmitterIndex.upsert(sl, pos, sid,
+                com.yourname.radaraddon.guidance.RadiatingEmitterKind.AIRBORNE, true, rf);
+        e.driveAntenna(sl);
+
+        if (e.mode != AirborneMode.HMS && e.tickCounter % SCAN_INTERVAL == 0) e.performScan(sl, pos);
+        else if (e.tickCounter % 20 == 0) {
+            ScanContext ictx = ScanContext.forAirborne(e, sl, pos);
+            e.refreshIffFriends(sl, ictx);
+            if (e.mode != AirborneMode.HMS) e.addEoContacts(sl, ictx);
+        }
+        if (e.tickCounter % 20 == 0) e.performESM(sl, pos);
+        if (e.tickCounter % 20 == 0) e.scanMissiles(sl, pos);
+        if (!e.lockedShipIds.isEmpty() && e.tickCounter % 5 == 0) e.updateTracking(sl, pos);
+        if (!e.lockedShipIds.isEmpty() && e.tickCounter % 100 == 0) e.applyRWR(sl);
+        if (e.tickCounter % 20 == 0) e.updateDataLink(sl);
+        if (e.tickCounter % 40 == 0) e.refreshLinkedLaserPod(sl);
+        e.tickScanCue(sl);
+        // ????+ ??????20tick / ?? 10tick??????????????40tick??
+        int syncEvery = e.lockedShipIds.isEmpty() ? 20 : 10;
+        if (e.tickCounter % syncEvery == 0) e.maybeSyncToClients(sl, e.tickCounter % 40 == 0);
+        if (e.tickCounter % 20 == 0) e.cleanupHeadTrack(sl);
+    }
+
+    // === ??????????????????/???? ??????===
+    private void cleanupHeadTrack(ServerLevel sl) {
+        if (!headTrackEnabled) return;
+        HEADTRACK_PLAYERS.entrySet().removeIf(entry -> {
+            if (!entry.getValue().equals(this.worldPosition)) return false;
+            var player = sl.getServer().getPlayerList().getPlayer(entry.getKey());
+            if (player == null) return true;
+            Object ship = VS2ReflectionHelper.getShipManagingPos(sl, this.worldPosition);
+            if (ship != null && player.level() != null) {
+                Object at = VS2ReflectionHelper.getShipManagingPos(player.level(), player.blockPosition());
+                if (at != null && VS2ReflectionHelper.getShipId(at) == VS2ReflectionHelper.getShipId(ship)) {
+                    return false;
+                }
+            }
+            return !ShipBlockAccess.isPlayerNear(player, sl, this.worldPosition, NetworkGuards.SENSOR_WATCH_RANGE);
+        });
+        // ?????????????????????
+        boolean stillBound = HEADTRACK_PLAYERS.values().stream().anyMatch(p -> p.equals(this.worldPosition));
+        if (!stillBound && headTrackEnabled) {
+            headTrackEnabled = false;
+            setChanged();
+            syncToClients(sl);
+        }
+    }
+
+    private void performScan(ServerLevel level, BlockPos pos) {
+        if (!powered) return;
+        ScanContext ctx = ScanContext.forAirborne(this, level, pos);
+        lastScanHeading = (float) ctx.headingDeg;
+        Vec3 radarPos = ctx.origin;
+        long myShipId = ctx.ownShipId;
+        if (!ctx.dishBound) {
+            searchResults.removeIf(t -> !t.iffFriend());
+            DataLinkRegistry.unregister(level, worldPosition);
+            refreshIffFriends(level, ctx);
+            addEoContacts(level, ctx);
+            setChanged();
+            return;
+        }
+        searchResults.clear();
+
+        boolean usedCore = false;
+        if (com.yourname.radaraddon.sensor.SensorCore.enabled()) {
+            try {
+                var frame = com.yourname.radaraddon.radar.SensorScanOps.fillAirborne(this, level, ctx);
+                if (frame != null) {
+                    searchResults.addAll(com.yourname.radaraddon.radar.SensorScanOps.toAirborne(
+                            frame, radarPos, level, SEARCH_RANGE, myShipId));
+                    usedCore = true;
+                }
+            } catch (Throwable t) {
+                RadarAddonMod.LOGGER.warn("[sensor] airborne core failed, legacy scan", t);
+            }
+        }
+
+        if (!usedCore) {
+            lastSensorFrame = null;
+            long now = level.getGameTime();
+            EwJamEval beam = EwJamEval.at(level, radarPos, Vec3.ZERO);
+            for (VsShipCache.CachedShip ship : VsShipCache.queryAround(level, radarPos, SEARCH_RANGE, Double.NEGATIVE_INFINITY)) {
+                long id = ship.id();
+                if (id == myShipId || id <= 0) continue;
+                Vec3 shipPos = ship.predictedPos(now);
+                if (!ctx.targetVisible(shipPos)) continue;
+                if (!ctx.inSector(shipPos)) continue;
+                if (!ctx.rfDetect(shipPos)) continue;
+
+                boolean jammed = beam.inBeam || JammingRegistry.isJamming(level, id, radarPos, SEARCH_RANGE)
+                        || com.yourname.radaraddon.ew.GroundEwIndex.isAirJammed(level, radarPos, myShipId);
+                if (beam.inBeam && !beam.hdn) jammed = true;
+                double dist = shipPos.distanceTo(radarPos);
+                searchResults.add(new AirborneRadarTarget(id, shipPos, ship.vel() != null ? ship.vel() : Vec3.ZERO, dist, jammed,
+                        isIffFriend(level, myShipId, id)));
+            }
+
+            long myHost = myShipId;
+            for (var g : com.yourname.radaraddon.carrier.GhostAircraftRegistry.inRange(level, radarPos, SEARCH_RANGE)) {
+                if (myHost != 0 && g.hostShipId() == myHost) continue;
+                if (!ctx.targetVisible(g.pos())) continue;
+                if (!ctx.inSector(g.pos())) continue;
+                if (!ctx.rfDetect(g.pos())) continue;
+                double dist = g.pos().distanceTo(radarPos);
+                boolean jammed = JammingRegistry.isJamming(level, g.id(), radarPos, SEARCH_RANGE)
+                        || com.yourname.radaraddon.ew.GroundEwIndex.isAirJammed(level, radarPos, myShipId);
+                searchResults.add(new AirborneRadarTarget(g.id(), g.pos(), g.vel(), dist, jammed,
+                        isIffFriend(level, myShipId, g.hostShipId())));
+            }
+        }
+        if (!usedCore && mode == AirborneMode.STT && !lockedShipIds.isEmpty()) {
+            long pid = lockedShipIds.get(0);
+            boolean have = searchResults.stream().anyMatch(t -> t.shipId() == pid);
+            if (!have) {
+                Vec3 tp = getTargetWorldPos(level, pid);
+                if (tp != null && ctx.targetVisible(tp) && ctx.rfLock(tp)) {
+                    Vec3 vel = Vec3.ZERO;
+                    var opt = VsShipCache.get(level, pid);
+                    if (opt.isPresent() && opt.get().vel() != null) vel = opt.get().vel();
+                    searchResults.add(new AirborneRadarTarget(pid, tp, vel, tp.distanceTo(radarPos), false,
+                            isIffFriend(level, myShipId, pid)));
+                }
+            }
+        }
+        refreshIffFriends(level, ctx);
+        EwJamEval beamEnd = EwJamEval.at(level, radarPos, Vec3.ZERO);
+        if (beamEnd.inBeam) {
+            boolean any = false;
+            java.util.ArrayList<AirborneRadarTarget> next = new java.util.ArrayList<>(searchResults.size());
+            for (AirborneRadarTarget t : searchResults) {
+                boolean hide = !t.iffFriend() && !beamEnd.hdn;
+                if (hide || t.jammed()) any = true;
+                next.add(new AirborneRadarTarget(t.shipId(), t.pos(), t.vel(), t.distance(),
+                        hide || t.jammed() || beamEnd.inBeam, t.iffFriend()));
+            }
+            searchResults.clear();
+            searchResults.addAll(next);
+            if (!any) {
+                searchResults.add(new AirborneRadarTarget(0L, radarPos.add(120000, 0, 0), Vec3.ZERO, 120000, true, false));
+            }
+        }
+        addEoContacts(level, ctx);
+        setChanged();
+    }
+
+    /**
+     * 光电近距锁定：本船有光电吊舱时，EO_FORCE_RANGE 内的非友方目标不经雷达俯仰/盲区直接进搜索结果，
+     * 不受 RF 干扰。放在列表最前，包里 96 条上限截不掉。
+     */
+    private void addEoContacts(ServerLevel level, ScanContext ctx) {
+        if (!powered || linkedLaserPod == null) return;
+        long myId = ctx.ownShipId;
+        if (myId == 0L || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) return;
+        Vec3 origin = ctx.origin;
+        if (origin == null) return;
+        long now = level.getGameTime();
+        List<AirborneRadarTarget> eo = new ArrayList<>();
+        for (VsShipCache.CachedShip ship : VsShipCache.queryAround(level, origin, EO_FORCE_RANGE, Double.NEGATIVE_INFINITY)) {
+            long id = ship.id();
+            if (id == myId || id <= 0) continue;
+            Vec3 p = ship.predictedPos(now);
+            if (p == null) continue;
+            double d = p.distanceTo(origin);
+            if (d > EO_FORCE_RANGE) continue;
+            if (isIffFriend(level, myId, id)) continue;
+            eo.add(new AirborneRadarTarget(id, p, ship.vel() != null ? ship.vel() : Vec3.ZERO, d, false, false));
+        }
+        for (var g : com.yourname.radaraddon.carrier.GhostAircraftRegistry.inRange(level, origin, EO_FORCE_RANGE)) {
+            if (g.hostShipId() == myId) continue;
+            double d = g.pos().distanceTo(origin);
+            if (d > EO_FORCE_RANGE) continue;
+            if (isIffFriend(level, myId, g.hostShipId())) continue;
+            eo.add(new AirborneRadarTarget(g.id(), g.pos(), g.vel() != null ? g.vel() : Vec3.ZERO, d, false, false));
+        }
+        if (eo.isEmpty()) return;
+        Set<Long> ids = new HashSet<>();
+        for (AirborneRadarTarget t : eo) ids.add(t.shipId());
+        searchResults.removeIf(t -> ids.contains(t.shipId()));
+        searchResults.addAll(0, eo);
+    }
+
+    public int getIffCode() {
+        return iffCode;
+    }
+
+    public void setIffCode(int code, long shipId) {
+        this.iffCode = IffRegistry.clamp(code);
+        setChanged();
+        if (!(level instanceof ServerLevel sl)) return;
+        long sid = shipId;
+        if (sid == 0L && VS2ReflectionHelper.isVS2Present()) {
+            Object ship = VS2ReflectionHelper.getShipManagingPos(sl, worldPosition);
+            if (ship != null) sid = VS2ReflectionHelper.getShipId(ship);
+        }
+        if (sid != 0L) IffRegistry.set(sl, sid, this.iffCode);
+        refreshIffFriends(sl, ScanContext.forAirborne(this, sl, worldPosition));
+        maybeSyncToClients(sl, true);
+        broadcastBlock(sl);
+    }
+
+    private int ownIff(ServerLevel sl, long myShipId) {
+        if (iffCode != 0) return iffCode;
+        return IffRegistry.get(sl, myShipId);
+    }
+
+    private boolean isIffFriend(ServerLevel sl, long myShipId, long otherId) {
+        if (otherId == 0L || otherId == myShipId) return false;
+        int mine = ownIff(sl, myShipId);
+        if (mine != 0) {
+            int other = IffRegistry.get(sl, otherId);
+            if (other != 0 && other == mine) return true;
+        }
+        return IffRegistry.isFriend(sl, myShipId, otherId);
+    }
+
+    /** 协同 IFF：不依赖碟/馈源。同码或 TAOV 友军全向上图。 */
+    private void refreshIffFriends(ServerLevel sl, ScanContext ctx) {
+        if (!powered) {
+            searchResults.removeIf(AirborneRadarTarget::iffFriend);
+            return;
+        }
+        Set<Long> live = new HashSet<>();
+        Vec3 origin = ctx.origin;
+        long myId = ctx.ownShipId;
+        for (VsShipCache.CachedShip ship : VsShipCache.queryAround(sl, origin, SEARCH_RANGE, Double.NEGATIVE_INFINITY)) {
+            long id = ship.id();
+            if (id == myId || id <= 0) continue;
+            if (!isIffFriend(sl, myId, id)) continue;
+            if (!ctx.targetVisible(ship.pos())) continue;
+            live.add(id);
+            replaceContact(new AirborneRadarTarget(id, ship.pos(), ship.vel() != null ? ship.vel() : Vec3.ZERO,
+                    ship.pos().distanceTo(origin), false, true));
+        }
+        for (var g : com.yourname.radaraddon.carrier.GhostAircraftRegistry.inRange(sl, origin, SEARCH_RANGE)) {
+            if (myId != 0 && g.hostShipId() == myId) continue;
+            if (!isIffFriend(sl, myId, g.hostShipId())) continue;
+            if (!ctx.targetVisible(g.pos())) continue;
+            live.add(g.id());
+            replaceContact(new AirborneRadarTarget(g.id(), g.pos(), g.vel(), g.pos().distanceTo(origin), false, true));
+        }
+        searchResults.removeIf(t -> t.iffFriend() && !live.contains(t.shipId()));
+    }
+
+    private void replaceContact(AirborneRadarTarget t) {
+        searchResults.removeIf(x -> x.shipId() == t.shipId());
+        searchResults.add(t);
+    }
+
+    private GuidanceMode guidanceMode = GuidanceMode.PROPORTIONAL;
+
+    public GuidanceMode getGuidanceMode() { return guidanceMode; }
+    public void setGuidanceMode(GuidanceMode mode) {
+        if (this.guidanceMode == mode) return;
+        this.guidanceMode = mode;
+        setChanged();
+        if (this.level != null && !this.level.isClientSide) {
+            syncToClients((ServerLevel) this.level);
+            RadarAddonNetwork.sendToNearbyPlayers((ServerLevel) this.level, worldPosition,
+                    new com.yourname.radaraddon.network.GuidanceModeSyncPacket(worldPosition, mode.name(), false));
+        }
+    }
+
+    private void performESM(ServerLevel level, BlockPos pos) {
+        long myShipId = getMyShipId(level, pos);
+        if (myShipId == 0) return;
+        Vec3 myPos = VsShipCache.getBlockWorldPos(level, pos);
+        EwRwrOut out = new EwRwrOut();
+        EwRwrSampler.sample(level, myShipId, myPos, out);
+        isLocked = out.locked;
+        threatDirection = out.threatDir;
+        threatRadarPos = out.radarPos;
+        threatRadarShipId = out.radarShipId;
+        missileThreatActive = false;
+        missileThreatDir = -1;
+        var inbound = RwrScan.nearestInbound(level, myShipId, myPos, CombatRangeConfig.ESM_MISSILE);
+        if (inbound != null) {
+            missileThreatDir = inbound.sector8();
+            missileThreatActive = true;
+        }
+    }
+
+    private void scanMissiles(ServerLevel level, BlockPos pos) {
+        Vec3 radarPos = VsShipCache.getRadarWorldPos(level, pos);
+        long myShipId = getMyShipId(level, pos);
+        missileTracks.clear();
+        for (var entry : com.yourname.radaraddon.ActiveMissileIndex.query(level, radarPos, MISSILE_SCAN_RANGE)) {
+            Entity ent = com.yourname.radaraddon.ActiveMissileIndex.resolve(level, entry.id());
+            if (ent == null || !ent.isAlive()) continue;
+            if (com.yourname.radaraddon.BreadMissileVsSafety.isFlameProjectile(ent)
+                    || com.yourname.radaraddon.BreadMissileVsSafety.isDecoyProjectile(ent)) continue;
+            if (RwrScan.isClutter(ent) || IncomingMunitionFilter.isInterceptor(ent)) continue;
+            if (!RwrScan.isMunition(ent)) continue;
+            double dist = ent.position().distanceTo(radarPos);
+            if (dist > MISSILE_SCAN_RANGE) continue;
+            boolean friendly = IncomingMunitionFilter.ignoreForWarnAndAps(level, myShipId, radarPos, ent);
+            long aim = ent.getPersistentData().getLong("target_ship");
+            if (aim == 0L) aim = ent.getPersistentData().getLong("ai_target_ship");
+            boolean active = seekerActive(level, ent, aim);
+            Vec3 aimPos = resolveAim(level, ent, aim);
+            missileTracks.add(new AirborneMissileTrack(
+                    ent.getUUID(), ent.position(), ent.getDeltaMovement(), dist, friendly, aim, active, aimPos));
+        }
+    }
+
+    /** 还有目标船或坐标锁才算在指引。脱锁清掉 target_ship 之后返回 null。 */
+    private static Vec3 resolveAim(ServerLevel level, Entity ent, long aim) {
+        if (aim != 0L && level != null) {
+            var ship = VsShipCache.get(level, aim);
+            if (ship.isPresent() && ship.get().pos() != null) {
+                return ship.get().predictedPos(level.getGameTime());
+            }
+            var vir = VirtualTargetRegistry.get(level, aim);
+            if (vir.isPresent()) return vir.get().worldPos();
+            var ghost = com.yourname.radaraddon.carrier.GhostAircraftRegistry.get(level, aim);
+            if (ghost.isPresent()) return ghost.get().pos();
+        }
+        CompoundTag tag = ent.getPersistentData();
+        if (aim == 0L && tag.contains("target_x")) {
+            return new Vec3(tag.getDouble("target_x"), tag.getDouble("target_y"), tag.getDouble("target_z"));
+        }
+        return null;
+    }
+
+    private static boolean seekerActive(ServerLevel level, Entity ent, long aim) {
+        if (aim == 0L || level == null) return false;
+        var ship = VsShipCache.get(level, aim);
+        if (ship.isEmpty() || ship.get().pos() == null) return false;
+        double d = ent.position().distanceTo(ship.get().predictedPos(level.getGameTime()));
+        double gate = com.yourname.radaraddon.guidance.MissileSeekerRuntime.TERMINAL_RANGE;
+        var kind = com.yourname.radaraddon.guidance.aam.AamKind.fromEntity(ent);
+        if (kind.isAam()) {
+            double pitbull = com.yourname.radaraddon.guidance.aam.AamProfile.of(kind).pitbullRange();
+            if (pitbull > 1.0) gate = pitbull;
+        }
+        return d <= gate;
+    }
+
+    private void updateTracking(ServerLevel level, BlockPos pos) {
+        ScanContext ctx = ScanContext.forAirborne(this, level, pos);
+        Vec3 radarPos = ctx.origin;
+        Iterator<Long> it = lockedShipIds.iterator();
+        boolean changed = false;
+
+        while (it.hasNext()) {
+            long shipId = it.next();
+            Vec3 targetPos = null;
+            Vec3 targetVel = Vec3.ZERO;
+
+            var realOpt = VsShipCache.get(level, shipId);
+            if (realOpt.isPresent()) {
+                targetPos = realOpt.get().predictedPos(level.getGameTime());
+                targetVel = realOpt.get().vel() != null ? realOpt.get().vel() : Vec3.ZERO;
+            } else {
+                var virOpt = VirtualTargetRegistry.get(level, shipId);
+                if (virOpt.isPresent()) targetPos = virOpt.get().worldPos();
+                else {
+                    var ghostOpt = com.yourname.radaraddon.carrier.GhostAircraftRegistry.get(level, shipId);
+                    if (ghostOpt.isPresent()) {
+                        targetPos = ghostOpt.get().pos();
+                        targetVel = ghostOpt.get().vel();
+                    }
+                }
+            }
+
+            if (targetPos != null && realOpt.isPresent()) {
+                Vec3 decoy = com.yourname.radaraddon.ew.EwPodIndex.decoyAim(
+                        level, shipId, radarPos, targetPos, targetVel);
+                if (decoy != null) targetPos = decoy;
+            }
+
+            if (targetPos == null) {
+                for (AirborneRadarTarget shown : searchResults) {
+                    if (shown == null || shown.shipId() != shipId || shown.pos() == null) continue;
+                    targetPos = shown.pos();
+                    targetVel = shown.vel() != null ? shown.vel() : Vec3.ZERO;
+                    break;
+                }
+            }
+
+            if (targetPos == null && VS2ReflectionHelper.isVS2Present()) {
+                Object live = VS2ReflectionHelper.getShipById(level, shipId);
+                if (live != null) {
+                    targetPos = VS2ReflectionHelper.getShipPosFromShipyard(live);
+                    if (targetPos == null) targetPos = VS2ReflectionHelper.getShipPos(live);
+                }
+            }
+
+            if (targetPos == null) {
+                int miss = missCounts.getOrDefault(shipId, 0) + 1;
+                missCounts.put(shipId, miss);
+                if (miss >= POS_COAST_MISS) {
+                    boolean wasPrimary = !lockedShipIds.isEmpty() && lockedShipIds.get(0) == shipId;
+                    removeLockInternal(shipId);
+                    it.remove(); changed = true;
+                    publishLocks(level);
+                }
+                continue;
+            }
+
+            if (DecoyBreakLock.tryBreakRadar(level, targetPos, 5)) {
+                removeLockInternal(shipId);
+                it.remove();
+                changed = true;
+                publishLocks(level);
+                continue;
+            }
+
+            Vec3 toTarget = targetPos.subtract(radarPos);
+            double dist = toTarget.length();
+
+            if (mode == AirborneMode.HMS) {
+                Vec3 origin = hmsOrigin(level, radarPos);
+                if (targetPos.distanceTo(origin) > HMS_RANGE) {
+                    removeLockInternal(shipId);
+                    it.remove();
+                    changed = true;
+                    publishLocks(level);
+                } else {
+                    missCounts.put(shipId, 0);
+                }
+                continue;
+            }
+
+            boolean isAircraft = targetPos.y > 80 || targetVel.length() > 40;
+            double maxRange;
+            if (mode == AirborneMode.SCR) {
+                maxRange = SCR_LOCK_RANGE;
+            } else if (mode == AirborneMode.STT) {
+                maxRange = EXTENDED_LOCK_RANGE;
+            } else {
+                maxRange = isAircraft ? EXTENDED_LOCK_RANGE : LOCK_RANGE;
+            }
+
+            // 已点名的锁不走 kernelSees/射频遮挡拆锁：SCAN 波束扫走、TWS 瞬时漏回波
+            // 大约 2.5–5s 就会 miss≥10。1.5.0beta 起点名锁只认超距/干扰/诱饵。
+            if (dist > maxRange || !ctx.targetVisible(targetPos)) {
+                int miss = missCounts.getOrDefault(shipId, 0) + 1;
+                missCounts.put(shipId, miss);
+                if (miss < RANGE_MISS) continue;
+                boolean wasPrimary = !lockedShipIds.isEmpty() && lockedShipIds.get(0) == shipId;
+                removeLockInternal(shipId);
+                it.remove(); changed = true;
+                publishLocks(level);
+                continue;
+            }
+
+            boolean burnThrough = com.yourname.radaraddon.ew.EwBurnThrough.epGst(
+                    dist,
+                    com.yourname.radaraddon.ew.EwBurnThrough.closing(radarPos, targetPos, Vec3.ZERO, targetVel),
+                    com.yourname.radaraddon.ew.EwBurnThrough.man39(targetVel)) < 0.28f;
+            EwJamEval beam = EwJamEval.at(level, radarPos, Vec3.ZERO);
+            if (beam.inBeam && !beam.hdn) {
+                int miss = missCounts.getOrDefault(shipId, 0) + 1;
+                missCounts.put(shipId, miss);
+                if (miss >= 12) {
+                    boolean wasPrimary = !lockedShipIds.isEmpty() && lockedShipIds.get(0) == shipId;
+                    removeLockInternal(shipId);
+                    it.remove(); changed = true;
+                    publishLocks(level);
+                }
+                continue;
+            }
+
+            if (!beam.hdn && (JammingRegistry.isJamming(level, shipId, radarPos, maxRange)
+                    || com.yourname.radaraddon.ew.GroundEwIndex.isAirJammed(level, radarPos, ctx.ownShipId))) {
+                int miss = missCounts.getOrDefault(shipId, 0) + (burnThrough ? 1 : 2);
+                missCounts.put(shipId, miss);
+                if (miss >= 12) {
+                    boolean wasPrimary = !lockedShipIds.isEmpty() && lockedShipIds.get(0) == shipId;
+                    removeLockInternal(shipId);
+                    it.remove(); changed = true;
+                    publishLocks(level);
+                }
+                continue;
+            }
+
+            int settle = lockSettles.getOrDefault(shipId, 0);
+            if (settle > 0) {
+                lockSettles.put(shipId, settle - 1);
+                continue;
+            }
+
+            missCounts.put(shipId, 0);
+        }
+
+        if (!lockedShipIds.isEmpty()) {
+            long primary = lockedShipIds.get(0);
+            var opt = VsShipCache.get(level, primary);
+            if (opt.isPresent()) {
+                Vec3 toTarget = opt.get().pos().subtract(radarPos);
+                double targetBearing = Math.toDegrees(Math.atan2(toTarget.z, toTarget.x));
+                double diff = normalizeAngle(targetBearing - antennaAngle);
+                antennaAngle += Math.signum(diff) * Math.min(Math.abs(diff), 5.0);
+            } else {
+                var virOpt = VirtualTargetRegistry.get(level, primary);
+                if (virOpt.isPresent()) {
+                    Vec3 toTarget = virOpt.get().worldPos().subtract(radarPos);
+                    double targetBearing = Math.toDegrees(Math.atan2(toTarget.z, toTarget.x));
+                    double diff = normalizeAngle(targetBearing - antennaAngle);
+                    antennaAngle += Math.signum(diff) * Math.min(Math.abs(diff), 5.0);
+                } else {
+                    com.yourname.radaraddon.carrier.GhostAircraftRegistry.get(level, primary).ifPresent(g -> {
+                        Vec3 toTarget = g.pos().subtract(radarPos);
+                        double targetBearing = Math.toDegrees(Math.atan2(toTarget.z, toTarget.x));
+                        double diff = normalizeAngle(targetBearing - antennaAngle);
+                        antennaAngle += Math.signum(diff) * Math.min(Math.abs(diff), 5.0);
+                    });
+                }
+            }
+        }
+
+        if (changed) {
+            setChanged();
+            syncToClients(level);
+        }
+    }
+
+    private void removeLockInternal(long shipId) {
+        missCounts.remove(shipId);
+        lockSettles.remove(shipId);
+    }
+
+    public int getMaxCandidates() {
+        return (mode == AirborneMode.TWS) ? 3 : 1;
+    }
+
+    // === TWS?????????????????===
+    public boolean addCandidate(long shipId) {
+        if (candidateShipIds.contains(shipId)) return false;
+        int max = getMaxCandidates();
+        if (candidateShipIds.size() >= max) {
+            if (this.level instanceof ServerLevel sl) {
+                double newDist = getShipDistance(sl, shipId);
+                if (newDist < 0) return false;
+                long farthestId = -1;
+                double farthestDist = -1;
+                for (long cid : candidateShipIds) {
+                    double d = getShipDistance(sl, cid);
+                    if (d > farthestDist) {
+                        farthestDist = d;
+                        farthestId = cid;
+                    }
+                }
+                if (farthestId != -1 && newDist < farthestDist) {
+                    removeCandidate(farthestId, false);
+                } else {
+                    return false;
+                }
+            } else {
+                return false;
+            }
+        }
+        candidateShipIds.add(shipId);
+        setChanged();
+        if (this.level instanceof ServerLevel sl) syncToClients(sl);
+        return true;
+    }
+
+    public void removeCandidate(long shipId) {
+        removeCandidate(shipId, true);
+    }
+
+    public void removeCandidate(long shipId, boolean dropLock) {
+        if (candidateShipIds.remove(shipId)) {
+            if (dropLock && this.level instanceof ServerLevel sl && lockedShipIds.contains(shipId)) {
+                unlock(shipId, sl);
+            }
+            setChanged();
+            if (this.level instanceof ServerLevel sl) syncToClients(sl);
+        }
+    }
+
+    private long lastWsoCueId;
+
+    /** 武器官反喊：写入黄框候选，不改绿锁。 */
+    public void offerWsoCue(long shipId) {
+        if (shipId == 0L) return;
+        boolean same = lastWsoCueId == shipId && candidateShipIds.contains(shipId);
+        lastWsoCueId = shipId;
+        if (lockedShipIds.contains(shipId)) return;
+        if (!candidateShipIds.contains(shipId)) {
+            candidateShipIds.add(0, shipId);
+            while (candidateShipIds.size() > Math.max(1, getMaxCandidates())) {
+                candidateShipIds.remove(candidateShipIds.size() - 1);
+            }
+            same = false;
+        }
+        if (same) return;
+        setChanged();
+        if (level instanceof ServerLevel sl) syncToClients(sl);
+    }
+
+    public long peekWsoCue() {
+        return lastWsoCueId;
+    }
+
+    /** 驾驶员接手或武器官移交：写绿锁，不让武器官 BE 直接改 lockedShipIds。 */
+    public boolean acceptWsoHandoff(long shipId, ServerLevel level) {
+        long id = shipId != 0L ? shipId : lastWsoCueId;
+        if (id == 0L) return false;
+        applyLock(id, level);
+        return lockedShipIds.contains(id);
+    }
+
+    /** HUD 黄框表：只换候选，已锁绿框不动。 */
+    public void setCues(List<Long> ids, ServerLevel level) {
+        int max = getMaxCandidates();
+        List<Long> next = new ArrayList<>();
+        if (ids != null) {
+            for (long id : ids) {
+                if (id == 0 || next.contains(id)) continue;
+                next.add(id);
+                if (next.size() >= max) break;
+            }
+        }
+        if (next.equals(candidateShipIds)) return;
+        candidateShipIds.clear();
+        candidateShipIds.addAll(next);
+        setChanged();
+        syncToClients(level);
+    }
+
+    /**
+     * 1.5.0beta：天线在雷达自己的世界上就上锁，没有世界坐标也上锁。
+     * 不再用射频遮挡把已经点名的目标挡掉。
+     */
+    public void lock(long shipId, ServerLevel level) {
+        lock(shipId, level, null);
+    }
+
+    public void lock(long shipId, ServerLevel level, Player actor) {
+        if (shipId == 0L) return;
+        ServerLevel home = this.level instanceof ServerLevel sl ? sl : level;
+        if (home == null) return;
+        if (AntennaIndex.rfBlockOf(home, this.worldPosition) != null) {
+            applyLock(shipId, home, actor);
+            return;
+        }
+        for (AirborneRadarTarget t : searchResults) {
+            if (t != null && t.shipId() == shipId) {
+                applyLock(shipId, home, actor);
+                return;
+            }
+        }
+    }
+
+    /** 头瞄 HMS：不走雷达探测/天线，500 格内准星锥即可锁。 */
+    public void lockHms(long shipId, ServerLevel level, Player player) {
+        if (player == null || shipId == 0) return;
+        Vec3 pos = getTargetWorldPos(level, shipId);
+        if (pos == null) return;
+        Vec3 eye = player.getEyePosition(1.0f);
+        double dist = eye.distanceTo(pos);
+        if (dist < 3.0 || dist > HMS_RANGE) return;
+        Vec3 to = pos.subtract(eye);
+        double len = to.length();
+        if (len < 1e-4) return;
+        if (player.getLookAngle().dot(to.scale(1.0 / len)) < HMS_LOCK_COS) return;
+        applyLock(shipId, this.level instanceof ServerLevel sl ? sl : level, player);
+    }
+
+    private void applyLock(long shipId, ServerLevel level) {
+        applyLock(shipId, level, null);
+    }
+
+    private void applyLock(long shipId, ServerLevel level, Player actor) {
+        long own = ScanContext.ownShipId(level, worldPosition);
+        if (com.yourname.radaraddon.ew.AiGroundEwIndex.tryJamLock(level, own, shipId, actor)) {
+            return;
+        }
+        for (long id : new ArrayList<>(lockedShipIds)) {
+            if (id != shipId) unlock(id, level);
+        }
+        if (!lockedShipIds.contains(shipId)) {
+            lockedShipIds.add(shipId);
+            missCounts.put(shipId, 0);
+            lockSettles.put(shipId, SETTLE_DURATION);
+            publishLocks(level);
+            setChanged();
+            syncToClients(level);
+        }
+    }
+
+    private Vec3 hmsOrigin(ServerLevel level, Vec3 radarPos) {
+        for (var e : HEADTRACK_PLAYERS.entrySet()) {
+            if (!e.getValue().equals(this.worldPosition)) continue;
+            var p = level.getServer().getPlayerList().getPlayer(e.getKey());
+            if (p != null) return p.getEyePosition(1.0f);
+        }
+        return radarPos;
+    }
+
+    public void unlock(long shipId, ServerLevel level) {
+        if (lockedShipIds.remove(shipId)) {
+            removeLockInternal(shipId);
+            publishLocks(level);
+            setChanged();
+            syncToClients(level);
+        }
+    }
+
+    public void unlockAll(ServerLevel level) {
+        for (long id : new ArrayList<>(lockedShipIds)) {
+            removeLockInternal(id);
+        }
+        lockedShipIds.clear();
+        publishLocks(level);
+        setChanged();
+        syncToClients(level);
+    }
+
+    // === ??????????????===
+    private double getShipDistance(ServerLevel level, long shipId) {
+        Vec3 radarPos = VsShipCache.getRadarWorldPos(level, this.worldPosition);
+        var opt = VsShipCache.get(level, shipId);
+        if (opt.isPresent()) return opt.get().pos().distanceTo(radarPos);
+        var virOpt = VirtualTargetRegistry.get(level, shipId);
+        if (virOpt.isPresent()) return virOpt.get().worldPos().distanceTo(radarPos);
+        var ghostOpt = com.yourname.radaraddon.carrier.GhostAircraftRegistry.get(level, shipId);
+        if (ghostOpt.isPresent()) return ghostOpt.get().pos().distanceTo(radarPos);
+        var wm = com.yourname.radaraddon.radar.RadarContactResolve.pos(level, shipId);
+        if (wm != null) return wm.distanceTo(radarPos);
+        return -1.0;
+    }
+
+    private Vec3 getTargetWorldPos(ServerLevel level, long shipId) {
+        var opt = VsShipCache.get(level, shipId);
+        if (opt.isPresent()) return opt.get().pos();
+        var virOpt = VirtualTargetRegistry.get(level, shipId);
+        if (virOpt.isPresent()) return virOpt.get().worldPos();
+        var ghostOpt = com.yourname.radaraddon.carrier.GhostAircraftRegistry.get(level, shipId);
+        if (ghostOpt.isPresent()) return ghostOpt.get().pos();
+        return com.yourname.radaraddon.radar.RadarContactResolve.pos(level, shipId);
+    }
+
+    // === ?????????????????index0=????????????==
+    private void sortLockedByDistance(ServerLevel level) {
+        Vec3 radarPos = VsShipCache.getRadarWorldPos(level, this.worldPosition);
+        lockedShipIds.sort((a, b) -> {
+            double da = getShipDistance(level, a);
+            double db = getShipDistance(level, b);
+            if (da < 0 && db < 0) return 0;
+            if (da < 0) return 1;
+            if (db < 0) return -1;
+            return Double.compare(da, db);
+        });
+    }
+
+    public void markRadarSource(ServerLevel level) {
+        if (!isLocked || threatRadarPos == null) return;
+
+        long targetId;
+        if (threatRadarShipId != 0) {
+            targetId = threatRadarShipId;
+        } else {
+            Vec3 worldPos = VsShipCache.getRadarWorldPos(level, threatRadarPos);
+            targetId = VirtualTargetRegistry.createVirtualTarget(level, threatRadarPos, worldPos);
+        }
+
+        addCandidate(targetId);
+        lock(targetId, level);
+        bindRadarSourceEmitter(targetId, threatRadarPos);
+
+        publishLink(level);
+    }
+
+    public void bindRadarSourceEmitter(long targetId, BlockPos emitterPos) {
+        if (targetId == 0 || emitterPos == null) return;
+        radarSourceEmitters.put(targetId, emitterPos.immutable());
+        setChanged();
+    }
+
+    public BlockPos getRadarSourceEmitter(long targetId) {
+        return radarSourceEmitters.get(targetId);
+    }
+
+    public void setMode(AirborneMode mode, ServerLevel level) {
+        if (this.mode == mode) return;
+        AirborneMode oldMode = this.mode;
+        this.mode = mode;
+        int maxSize = 1;
+
+        if (mode == AirborneMode.HMS) {
+            searchResults.clear();
+            candidateShipIds.clear();
+        }
+
+        if (mode != AirborneMode.TWS) {
+            List<Long> toRemove = new ArrayList<>();
+            for (long cid : candidateShipIds) {
+                if (!lockedShipIds.contains(cid)) toRemove.add(cid);
+            }
+            for (long cid : toRemove) removeCandidate(cid);
+        }
+
+        while (lockedShipIds.size() > maxSize) {
+            long old = lockedShipIds.remove(lockedShipIds.size() - 1); // ???????????
+            removeLockInternal(old);
+        }
+
+        if (!lockedShipIds.isEmpty()) {
+            publishLocks(level);
+        } else {
+            RadarRegistry.unregisterTracking(level, worldPosition);
+        }
+        setChanged();
+        syncToClients(level);
+        broadcastBlock(level);
+    }
+    private void publishLocks(ServerLevel level) {
+        if (lockedShipIds.isEmpty()) {
+            RadarRegistry.unregisterTracking(level, worldPosition);
+        } else {
+            RadarRegistry.syncLocks(level, worldPosition, lockedShipIds, lockedShipIds.get(0));
+        }
+    }
+
+    public void setScrScanAngle(float angle, ServerLevel level) {
+        setScrScan(angle, this.scrScanEl, level);
+    }
+
+    public void setScrScan(float angle, float el, ServerLevel level) {
+        float az = clampAesaAz(level, angle);
+        float pitch = net.minecraft.util.Mth.clamp(el, -AesaArrayBlockEntity.GIMBAL_MAX, AesaArrayBlockEntity.GIMBAL_MAX);
+        manualScanAz = az;
+        manualScanEl = pitch;
+        manualCueHeld = true;
+        if (scanCueLive()) return;
+        this.scrScanAngle = az;
+        this.scrScanEl = pitch;
+    }
+
+    public boolean isScanAuto() { return scanAuto; }
+
+    public void setScanAuto(boolean on, ServerLevel level) {
+        if (this.scanAuto == on) return;
+        this.scanAuto = on;
+        if (!on) {
+            cueWasTracking = false;
+            cueSurfaceMiss = 0;
+            manualScanAz = scrScanAngle;
+            manualScanEl = scrScanEl;
+            manualCueHeld = true;
+        }
+        setChanged();
+        syncToClients(level);
+    }
+
+    /** 船坞大坐标的方块更新会走坏的原版包，拖雷达图时把人踢下线。画面走 syncToClients。 */
+    private void broadcastBlock(ServerLevel level) {
+        if (level == null || worldPosition == null) return;
+        if (Math.abs(worldPosition.getX()) > 100_000 || Math.abs(worldPosition.getZ()) > 100_000) return;
+        if (!level.getChunkSource().hasChunk(worldPosition.getX() >> 4, worldPosition.getZ() >> 4)) return;
+        level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+    }
+
+    private boolean scanCueLive() {
+        return scanAuto && mode != AirborneMode.HMS && !lockedShipIds.isEmpty();
+    }
+
+    /**
+     * 自动挡不跟搜索航迹。锁定后把扫描中心转到目标；信号没了、被干扰、
+     * 出了相控阵最大锥、贴海杂波或贴地挡住时脱锁，扫描回到手动或默认朝向。
+     */
+    private void tickScanCue(ServerLevel sl) {
+        if (!powered || mode == AirborneMode.HMS) {
+            cueWasTracking = false;
+            return;
+        }
+        if (!scanCueLive()) {
+            if (cueWasTracking) restoreManualCue(sl);
+            cueWasTracking = false;
+            cueSurfaceMiss = 0;
+            return;
+        }
+        cueWasTracking = true;
+        long id = lockedShipIds.get(0);
+        Vec3 tp = getTargetWorldPos(sl, id);
+        Vec3 origin = airborneOrigin(sl);
+        if (tp == null || origin == null) return;
+        float az = (float) Math.toDegrees(Math.atan2(tp.z - origin.z, tp.x - origin.x));
+        float elRaw = scanElOf(sl, origin, tp);
+        if (outsideAesaCone(sl, origin, tp)
+                || Math.abs(elRaw) > AesaArrayBlockEntity.GIMBAL_MAX + 1.5f
+                || surfaceBreak(sl, origin, tp, id)) {
+            cueSurfaceMiss++;
+            if (cueSurfaceMiss < 60) return;
+            cueWasTracking = false;
+            restoreManualCue(sl);
+            return;
+        }
+        cueSurfaceMiss = 0;
+        float el = net.minecraft.util.Mth.clamp(elRaw, -AesaArrayBlockEntity.GIMBAL_MAX, AesaArrayBlockEntity.GIMBAL_MAX);
+        az = clampAesaAz(sl, az);
+        if (az == scrScanAngle && el == scrScanEl) return;
+        scrScanAngle = az;
+        scrScanEl = el;
+        setChanged();
+    }
+
+    private boolean outsideAesaCone(ServerLevel sl, Vec3 origin, Vec3 tp) {
+        AesaArrayBlockEntity aesa = AntennaIndex.findAesaForConsole(sl, worldPosition);
+        if (aesa == null) return false;
+        Vec3 face = aesa.boresightWorld();
+        Vec3 to = tp.subtract(origin);
+        if (face.lengthSqr() < 1e-8 || to.lengthSqr() < 1e-8) return false;
+        double ang = Math.toDegrees(Math.acos(net.minecraft.util.Mth.clamp(
+                face.normalize().dot(to.normalize()), -1.0, 1.0)));
+        return ang > AesaArrayBlockEntity.FOV_HALF + 1.5;
+    }
+
+    private boolean surfaceBreak(ServerLevel sl, Vec3 origin, Vec3 tp, long id) {
+        if (tickCounter % 5 != 0) return false;
+        Vec3 vel = Vec3.ZERO;
+        var opt = VsShipCache.get(sl, id);
+        if (opt.isPresent() && opt.get().vel() != null) vel = opt.get().vel();
+        var echo = com.yourname.radaraddon.radar.SearchEchoQuality.ofAir(
+                origin, tp, vel, tp.distanceTo(origin), false, sl);
+        if (echo.seaClutter() || echo.mask()) {
+            cueSurfaceMiss++;
+            return cueSurfaceMiss >= 3;
+        }
+        cueSurfaceMiss = 0;
+        return false;
+    }
+
+    private float scanElOf(ServerLevel sl, Vec3 origin, Vec3 tp) {
+        double boreEl = 0.0;
+        AesaArrayBlockEntity aesa = AntennaIndex.findAesaForConsole(sl, worldPosition);
+        if (aesa != null) {
+            Vec3 face = aesa.boresightWorld();
+            if (face.lengthSqr() > 1e-8) {
+                boreEl = Math.toDegrees(Math.atan2(face.y, Math.hypot(face.x, face.z)));
+            }
+        }
+        double dx = tp.x - origin.x;
+        double dy = tp.y - origin.y;
+        double dz = tp.z - origin.z;
+        double tgtEl = Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz)));
+        return (float) (tgtEl - boreEl);
+    }
+
+    private void restoreManualCue(ServerLevel sl) {
+        float az = manualCueHeld ? manualScanAz : defaultScanAz(sl);
+        float el = manualCueHeld ? manualScanEl : 0f;
+        scrScanAngle = clampAesaAz(sl, az);
+        scrScanEl = net.minecraft.util.Mth.clamp(el, -AesaArrayBlockEntity.GIMBAL_MAX, AesaArrayBlockEntity.GIMBAL_MAX);
+        cueSurfaceMiss = 0;
+        setChanged();
+        syncToClients(sl);
+    }
+
+    private float defaultScanAz(ServerLevel sl) {
+        AesaArrayBlockEntity aesa = AntennaIndex.findAesaForConsole(sl, worldPosition);
+        if (aesa != null) return (float) aesa.headingDeg();
+        Object ship = VS2ReflectionHelper.getShipManagingPos(sl, worldPosition);
+        Vec3 fwd = ship != null ? VS2ReflectionHelper.getShipForward(ship) : null;
+        if (fwd != null && fwd.horizontalDistanceSqr() > 1e-8) {
+            return (float) Math.toDegrees(Math.atan2(fwd.z, fwd.x));
+        }
+        return scrScanAngle;
+    }
+
+    private float clampAesaAz(ServerLevel sl, float angle) {
+        AesaArrayBlockEntity aesa = AntennaIndex.findAesaForConsole(sl, worldPosition);
+        if (aesa == null) return angle;
+        return aesa.clampToFov(angle);
+    }
+
+    public void setManualChannel(String shortName, ServerLevel level) {
+        if ("__AUTO__".equals(shortName)) {
+            this.manualShortName = "";
+            this.autoLink = true;
+            refreshDataLink(level);
+        } else if ("__CANCEL__".equals(shortName)) {
+            this.manualShortName = "";
+            this.dataLinkChannel = "";
+            this.autoLink = false;
+            DataLinkRegistry.unregister(level, worldPosition);
+        } else {
+            this.manualShortName = shortName != null ? shortName : "";
+            this.autoLink = false;
+            refreshDataLink(level);
+        }
+        setChanged();
+        syncToClients(level);
+    }
+
+    private void refreshDataLink(ServerLevel level) {
+        if (!manualShortName.isEmpty()) {
+            String full = DataLinkRegistry.findFullChannelByShortName(level, manualShortName);
+            if (full != null) {
+                var entry = DataLinkRegistry.getEntry(level, full);
+                if (entry != null && level.getGameTime() - entry.updateTick() <= 120) {
+                    this.dataLinkChannel = full;
+                    return;
+                }
+            }
+        }
+        if (autoLink) {
+            String nearest = DataLinkRegistry.findNearestChannel(level, worldPosition, -1);
+            this.dataLinkChannel = nearest != null ? nearest : "";
+        }
+    }
+
+    private void updateDataLink(ServerLevel level) {
+        publishLink(level);
+    }
+
+    private void applyRWR(ServerLevel level) {
+        var effect = ForgeRegistries.MOB_EFFECTS.getValue(
+                new ResourceLocation("radaraddon", "lockon_2")
+        );
+        if (effect == null) return;
+
+        for (long shipId : lockedShipIds) {
+            long myId = getMyShipId(level, worldPosition);
+            if (myId != 0L && IffRegistry.isFriend(level, myId, shipId)) continue;
+            VsShipCache.get(level, shipId).ifPresent(ship -> {
+                VS2ReflectionHelper.forPlayersNearShip(level, ship.pos(), ship.dx(), ship.dy(), ship.dz(), sp ->
+                        sp.addEffect(new MobEffectInstance(effect, 100, 1, false, false, false)));
+            });
+        }
+    }
+
+    private void maybeSyncToClients(ServerLevel level, boolean forceHeartbeat) {
+        try {
+            int fp = computeSyncFingerprint(level);
+            if (!forceHeartbeat && fp == lastSyncFingerprint) return;
+            lastSyncFingerprint = fp;
+            syncToClients(level);
+        } catch (Throwable t) {
+            RadarAddonMod.LOGGER.warn("[AirborneRadar] sync skipped: {}", t.toString());
+        }
+    }
+
+    private int computeSyncFingerprint(ServerLevel level) {
+        int h = powered ? 1 : 0;
+        h = 31 * h + mode.ordinal();
+        h = 31 * h + lockedShipIds.hashCode();
+        h = 31 * h + candidateShipIds.hashCode();
+        h = 31 * h + searchResults.size();
+        h = 31 * h + missileTracks.size();
+        h = 31 * h + (isLocked ? 1 : 0);
+        h = 31 * h + threatDirection;
+        h = 31 * h + missileThreatDir;
+        h = 31 * h + (missileThreatActive ? 1 : 0);
+        h = 31 * h + (headTrackEnabled ? 1 : 0);
+        h = 31 * h + (linkedLaserPod == null ? 0 : linkedLaserPod.hashCode());
+        h = 31 * h + Math.round(scrScanAngle / 4f);
+        h = 31 * h + Math.round(scrScanEl / 2f);
+        h = 31 * h + (scanAuto ? 1 : 0);
+        h = 31 * h + (int) (antennaAngle * 10);
+        long primary = lockedShipIds.isEmpty() ? 0 : lockedShipIds.get(0);
+        if (primary != 0) {
+            var opt = VsShipCache.get(level, primary);
+            if (opt.isPresent()) {
+                Vec3 p = opt.get().pos();
+                h = 31 * h + (int) Math.floor(p.x * 2);
+                h = 31 * h + (int) Math.floor(p.y * 2);
+                h = 31 * h + (int) Math.floor(p.z * 2);
+            } else {
+                h = 31 * h + Long.hashCode(primary);
+            }
+        }
+        return h;
+    }
+
+    /** 人在主世界、方块在船坞时，同维度的区块广播到不了打开面板的人。 */
+    private void pushToViewers(ServerLevel level, AirborneRadarDataPacket pkt) {
+        if (level.getServer() == null || pkt == null) return;
+        for (net.minecraft.server.level.ServerPlayer p : level.getServer().getPlayerList().getPlayers()) {
+            if (!isViewer(p)) continue;
+            BlockPos mp = p.containerMenu instanceof AirborneRadarMenu menu ? menu.getBlockPos() : null;
+            if (mp != null && !mp.equals(pkt.pos) && menuIsThis(level, mp)) {
+                handPicture(p, pkt.keyed(mp));
+            } else {
+                handPicture(p, pkt);
+            }
+        }
+    }
+
+    /** 和 1.5.0 一样交完整画面。只有写不进去或超过槽位上限才改精简包。 */
+    private static void handPicture(net.minecraft.server.level.ServerPlayer player, AirborneRadarDataPacket pkt) {
+        if (player == null || pkt == null) return;
+        AirborneRadarDataPacket local = pkt;
+        int bytes = AirborneRadarDataPacket.measure(pkt);
+        if (bytes < 0 || bytes > 30_000) local = pkt.slim();
+        com.yourname.radaraddon.network.SafeClientDispatch.run(
+                "airborneRadarData", AirborneRadarDataPacket.class, local);
+        BlockPos clientKey = PICTURE_KEYS.get(player.getUUID());
+        AirborneRadarDataPacket wire = local;
+        if (clientKey != null && pkt.pos != null && !clientKey.equals(pkt.pos)) {
+            wire = local.keyed(clientKey);
+        }
+        int wireBytes = AirborneRadarDataPacket.measure(wire);
+        String side = net.minecraftforge.fml.loading.FMLEnvironment.dist
+                == net.minecraftforge.api.distmarker.Dist.CLIENT ? "integrated" : "dedicated";
+        if (player.containerMenu instanceof com.yourname.radaraddon.menu.AirborneRadarMenu menu) {
+            try {
+                menu.offerPicture(wire);
+            } catch (Throwable t) {
+                notePictureFail("slot", t);
+            }
+        }
+        try {
+            RadarAddonNetwork.sendToClient(player, wire);
+            com.yourname.radaraddon.AirborneRadarTrace.line("send:" + player.getUUID(),
+                    "send " + side
+                            + " pos=" + (wire.pos == null ? "-" : wire.pos.toShortString())
+                            + " bytes=" + wireBytes
+                            + " powered=" + wire.powered
+                            + " targets=" + (wire.targets == null ? 0 : wire.targets.size()));
+        } catch (Throwable t) {
+            notePictureFail("send", t);
+            com.yourname.radaraddon.AirborneRadarTrace.line("sendfail:" + player.getUUID(),
+                    "send fail " + side + " " + t.getClass().getSimpleName());
+        }
+    }
+
+    private boolean hasRemoteViewer() {
+        if (!(this.level instanceof ServerLevel sl) || sl.getServer() == null) return false;
+        for (net.minecraft.server.level.ServerPlayer p : sl.getServer().getPlayerList().getPlayers()) {
+            if (isViewer(p)) return true;
+        }
+        return false;
+    }
+
+    private void syncRemoteViewers(ServerLevel sl) {
+        if (sl.getServer() == null) return;
+        for (net.minecraft.server.level.ServerPlayer p : sl.getServer().getPlayerList().getPlayers()) {
+            if (!isViewer(p)) continue;
+            BlockPos mp = p.containerMenu instanceof AirborneRadarMenu menu ? menu.getBlockPos() : null;
+            syncToPlayer(p, mp != null && menuIsThis(sl, mp) ? mp : worldPosition);
+        }
+    }
+
+    private boolean isViewer(net.minecraft.server.level.ServerPlayer p) {
+        if (p == null) return false;
+        if (p.containerMenu instanceof AirborneRadarMenu menu) {
+            BlockPos mp = menu.getBlockPos();
+            if (mp != null && menuIsThis(this.level instanceof ServerLevel sl ? sl : p.serverLevel(), mp)) return true;
+        }
+        return worldPosition.equals(HEADTRACK_PLAYERS.get(p.getUUID()))
+                || worldPosition.equals(PICTURE_VIEWERS.get(p.getUUID()));
+    }
+
+    public void notePictureViewer(net.minecraft.server.level.ServerPlayer player) {
+        notePictureViewer(player, null);
+    }
+
+    /** clientKey 是客户端面板上的坐标。后面的刷新都按这个坐标送，面板才找得到。 */
+    public void notePictureViewer(net.minecraft.server.level.ServerPlayer player, @Nullable BlockPos clientKey) {
+        if (player == null) return;
+        PICTURE_VIEWERS.put(player.getUUID(), worldPosition.immutable());
+        PICTURE_HELD.put(player.getUUID(), this);
+        if (clientKey != null) PICTURE_KEYS.put(player.getUUID(), clientKey.immutable());
+    }
+
+    /** 记下的人还在这艘船的世界盒里，就直接把画面交给他。 */
+    private void pushRemembered(ServerLevel sl) {
+        if (sl.getServer() == null) return;
+        var it = PICTURE_VIEWERS.entrySet().iterator();
+        while (it.hasNext()) {
+            var e = it.next();
+            if (!worldPosition.equals(e.getValue())) continue;
+            net.minecraft.server.level.ServerPlayer p = sl.getServer().getPlayerList().getPlayer(e.getKey());
+            if (p == null) {
+                PICTURE_KEYS.remove(e.getKey());
+                PICTURE_HELD.remove(e.getKey(), this);
+                it.remove();
+                continue;
+            }
+            boolean menuOpen = p.containerMenu instanceof AirborneRadarMenu;
+            if (!menuOpen && !wantsPicture(p) && !stillAboard(p, sl)) {
+                PICTURE_KEYS.remove(e.getKey());
+                PICTURE_HELD.remove(e.getKey(), this);
+                it.remove();
+                noteViewerMiss("left " + worldPosition.toShortString());
+                continue;
+            }
+            BlockPos asked = PICTURE_KEYS.get(p.getUUID());
+            BlockPos mp = p.containerMenu instanceof AirborneRadarMenu menu ? menu.getBlockPos() : null;
+            BlockPos key = asked != null ? asked : (mp != null ? mp : worldPosition);
+            try {
+                syncToPlayer(p, key);
+            } catch (Throwable t) {
+                noteViewerMiss("push " + t);
+            }
+        }
+    }
+
+    private boolean wantsPicture(net.minecraft.server.level.ServerPlayer p) {
+        if (p.containerMenu instanceof AirborneRadarMenu menu) {
+            BlockPos mp = menu.getBlockPos();
+            if (mp != null && menuIsThis(this.level instanceof ServerLevel sl ? sl : p.serverLevel(), mp)) return true;
+        }
+        return worldPosition.equals(HEADTRACK_PLAYERS.get(p.getUUID()));
+    }
+
+    @Nullable
+    public static AirborneRadarBlockEntity heldFor(UUID id) {
+        if (id == null) return null;
+        AirborneRadarBlockEntity held = PICTURE_HELD.get(id);
+        if (held == null) return null;
+        if (held.isRemoved() || held.getLevel() == null) {
+            PICTURE_HELD.remove(id, held);
+            return null;
+        }
+        return held;
+    }
+
+    public static boolean watching(BlockPos pos) {
+        if (pos == null) return false;
+        for (BlockPos p : PICTURE_VIEWERS.values()) if (pos.equals(p)) return true;
+        for (BlockPos p : HEADTRACK_PLAYERS.values()) if (pos.equals(p)) return true;
+        return false;
+    }
+
+    private boolean stillAboard(net.minecraft.server.level.ServerPlayer p, ServerLevel sl) {
+        Object ship = VS2ReflectionHelper.getShipManagingPos(sl, worldPosition);
+        if (ship != null) {
+            if (ShipBlockAccess.isPlayerNearKnownShip(p, sl, worldPosition, 256, ship)) return true;
+            net.minecraft.world.phys.AABB box = VS2ReflectionHelper.getShipAABB(ship);
+            if (box != null && box.inflate(24.0).contains(p.position())) return true;
+            if (p.level() != null) {
+                Object at = VS2ReflectionHelper.getShipManagingPos(p.level(), p.blockPosition());
+                if (at != null && VS2ReflectionHelper.getShipId(at) == VS2ReflectionHelper.getShipId(ship)) return true;
+            }
+        }
+        if (ShipBlockAccess.isPlayerNear(p, sl, worldPosition, NetworkGuards.SENSOR_WATCH_RANGE)) return true;
+        return p.level() != null && ShipBlockAccess.isPlayerNear(p, p.level(), worldPosition, NetworkGuards.SENSOR_WATCH_RANGE);
+    }
+
+    private static void noteViewerMiss(String msg) {
+        if (msg == null || msg.equals(lastViewerMiss)) return;
+        lastViewerMiss = msg;
+        com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[AirborneRadar] picture viewer {}", msg);
+    }
+
+    private boolean menuIsThis(@Nullable ServerLevel level, BlockPos mp) {
+        if (mp == null) return false;
+        if (mp.equals(worldPosition)) return true;
+        if (level == null) return false;
+        BlockEntity at = com.yourname.radaraddon.world.ExistingBlockEntities.sensorAt(level, mp);
+        if (at == this) return true;
+        Object ship = VS2ReflectionHelper.getShipManagingPos(level, worldPosition);
+        if (ship == null) return false;
+        BlockPos yard = VS2ReflectionHelper.worldToShipyard(ship, mp);
+        return worldPosition.equals(yard);
+    }
+
+    private void syncToClients(ServerLevel level) {
+        if (!lockedShipIds.isEmpty()) sortLockedByDistance(level);
+
+        Vec3 radarPos = airborneOrigin(level);
+        List<AirborneRadarTarget> targets = new ArrayList<>(searchResults);
+        List<AirborneMissileTrack> missiles = new ArrayList<>(missileTracks);
+
+        Vec3 tPos = Vec3.ZERO, tVel = Vec3.ZERO;
+        double dist = 0;
+        boolean burnThrough = false;
+        long primaryLocked = lockedShipIds.isEmpty() ? 0 : lockedShipIds.get(0);
+        if (primaryLocked != 0) {
+            var opt = VsShipCache.get(level, primaryLocked);
+            if (opt.isPresent()) {
+                tPos = opt.get().pos();
+                tVel = opt.get().vel();
+                dist = tPos.distanceTo(radarPos);
+                burnThrough = com.yourname.radaraddon.ew.EwBurnThrough.epGst(dist, 0, false) < 0.28f;
+            } else {
+                var virOpt = VirtualTargetRegistry.get(level, primaryLocked);
+                if (virOpt.isPresent()) {
+                    tPos = virOpt.get().worldPos();
+                    dist = tPos.distanceTo(radarPos);
+                } else {
+                    var ghostOpt = com.yourname.radaraddon.carrier.GhostAircraftRegistry.get(level, primaryLocked);
+                    if (ghostOpt.isPresent()) {
+                        tPos = ghostOpt.get().pos();
+                        tVel = ghostOpt.get().vel();
+                        dist = tPos.distanceTo(radarPos);
+                        burnThrough = com.yourname.radaraddon.ew.EwBurnThrough.epGst(dist, 0, false) < 0.28f;
+                    }
+                }
+            }
+        }
+
+        String shortName = effectiveCallsign();
+
+        boolean aesa = AntennaIndex.findAesaForConsole(level, worldPosition) != null;
+        double heading = airbornePktHeading(level);
+        AirborneRadarDataPacket pkt = buildPacket(radarPos, targets, missiles, tPos, tVel, dist, burnThrough, primaryLocked, shortName,
+                aesa, heading, worldPosition, true);
+        pushToViewers(level, pkt);
+        com.yourname.radaraddon.radar.AntennaBindOps.syncDirectory(level, worldPosition,
+                com.yourname.radaraddon.radar.AntennaBindOps.Kind.AIRBORNE);
+        com.yourname.radaraddon.display.SensorFeedWatchRegistry.forEachWatcher(level, worldPosition, this::syncToPlayer);
+    }
+
+    private Vec3 airborneOrigin(ServerLevel level) {
+        AesaArrayBlockEntity aesa = AntennaIndex.findAesaForConsole(level, worldPosition);
+        return aesa != null ? aesa.worldCenter() : VsShipCache.getRadarWorldPos(level, worldPosition);
+    }
+
+    private double airbornePktHeading(ServerLevel level) {
+        AesaArrayBlockEntity aesa = AntennaIndex.findAesaForConsole(level, worldPosition);
+        return aesa != null ? aesa.headingDeg() : antennaAngle;
+    }
+
+    private AirborneRadarDataPacket buildPacket(Vec3 radarPos,
+                                                List<AirborneRadarTarget> targets,
+                                                List<AirborneMissileTrack> missiles,
+                                                Vec3 tPos, Vec3 tVel, double dist, boolean burnThrough,
+                                                long primaryLocked, String shortName,
+                                                boolean aesa, double pktHeading, BlockPos packetPos,
+                                                boolean includePylons) {
+        com.yourname.radaraddon.sensor.SensorQuality q =
+                lastSensorFrame != null ? lastSensorFrame.quality : null;
+        // 炮塔坐标不能塞进光电吊舱字段。单个挂架写失败就跳过，不能再把整份清单留空。
+        BlockPos linked = linkedLaserPod;
+        AirborneRadarDataPacket pkt = new AirborneRadarDataPacket(
+                packetPos != null ? packetPos : worldPosition, radarPos, targets,
+                new ArrayList<>(lockedShipIds), primaryLocked, pktHeading,
+                tPos, tVel, dist, burnThrough,
+                threatDirection, isLocked, missileThreatDir, missileThreatActive,
+                missiles, powered, mode, scrScanAngle, shortName,
+                new ArrayList<>(candidateShipIds), guidanceMode.name(),
+                                                headTrackEnabled, linked,
+                includePylons ? pylonSnaps() : java.util.List.of(),
+                aesa,
+                lastSensorFrame != null && lastSensorFrame.spans != null
+                        ? new ArrayList<>(lastSensorFrame.spans) : java.util.List.of(),
+                lastSensorFrame != null && lastSensorFrame.clutter != null
+                        ? new ArrayList<>(lastSensorFrame.clutter) : java.util.List.of(),
+                q != null && q.budgetExhausted,
+                q != null && q.lookDown,
+                q != null && q.raining,
+                q != null && q.ducting,
+                q != null && q.thunderNoise,
+                ewSnap()
+        );
+        pkt.scrScanEl = scrScanEl;
+        pkt.scanAuto = scanAuto;
+        return pkt;
+    }
+
+    private java.util.List<com.yourname.radaraddon.network.AirbornePylonSnap> pylonSnaps() {
+        if (!(this.level instanceof ServerLevel sl)) return java.util.List.of();
+        try {
+            return AirbornePylonSnap.fromScan(sl, LaserPodRackScan.scan(sl, worldPosition, AirbornePylonSnap.MAX));
+        } catch (Throwable ignored) {
+            return java.util.List.of();
+        }
+    }
+
+    private com.yourname.radaraddon.ew.EwPodSnap ewSnap() {
+        if (!(this.level instanceof ServerLevel sl)) return com.yourname.radaraddon.ew.EwPodSnap.EMPTY;
+        try {
+            return com.yourname.radaraddon.ew.EwPodIndex.snapAt(sl, worldPosition);
+        } catch (Throwable ignored) {
+            return com.yourname.radaraddon.ew.EwPodSnap.EMPTY;
+        }
+    }
+
+    private void refreshLinkedLaserPod(ServerLevel sl) {
+        var shipScan = com.yourname.radaraddon.display.ShipSensorScan.scan(sl, worldPosition);
+        linkedLaserPod = shipScan.laserPod != null ? shipScan.laserPod.immutable() : null;
+    }
+
+    /** Laser pod EO shortcut from airborne radar GUI */
+    public boolean tryEnterLaserPod(net.minecraft.server.level.ServerPlayer player) {
+        if (!(level instanceof ServerLevel sl)) return false;
+        refreshLinkedLaserPod(sl);
+        if (linkedLaserPod == null) {
+            player.displayClientMessage(Component.literal("§e本机没有光电吊舱"), true);
+            return false;
+        }
+        BlockEntity be = sl.getBlockEntity(linkedLaserPod);
+        if (!(be instanceof LaserTargetingPodBlockEntity pod)) {
+            linkedLaserPod = null;
+            player.displayClientMessage(Component.literal("§eLaser pod invalid"), true);
+            return false;
+        }
+        if (pod.getUser() != null && !pod.getUser().equals(player.getUUID())) {
+            player.displayClientMessage(Component.literal("§cLaser pod in use"), true);
+            return false;
+        }
+        if (!pod.setUser(player.getUUID())) return false;
+        var state = sl.getBlockState(linkedLaserPod);
+        var facing = state.getValue(com.yourname.radaraddon.block.LaserTargetingPodBlock.FACING);
+        RadarAddonNetwork.sendToClient(player,
+                new com.yourname.radaraddon.network.EnterLaserPodPacket(
+                        linkedLaserPod, facing.getStepX(), facing.getStepZ(),
+                        pod.getZoom(), pod.getYawOffset(), pod.getPitchOffset(),
+                        pod.getLockedShipId(), pod.isLasing()));
+        return true;
+    }
+
+    /** 打开着的面板坐标。VS 右键坐标和方块 worldPosition 不是同一把钥匙时，画面仍按面板坐标找。 */
+    private BlockPos openMenuPos(net.minecraft.server.level.ServerPlayer player) {
+        if (!(player.containerMenu instanceof AirborneRadarMenu menu)) return null;
+        BlockPos mp = menu.getBlockPos();
+        if (mp == null) return null;
+        if (mp.equals(worldPosition)) return mp;
+        BlockEntity at = com.yourname.radaraddon.world.ExistingBlockEntities.sensorAt(level, mp);
+        if (at != this && level != null) {
+            try {
+                BlockEntity raw = level.getBlockEntity(mp);
+                if (raw != null) at = raw;
+            } catch (Throwable ignored) {
+            }
+        }
+        return at == this ? mp : null;
+    }
+
+    private static void notePictureFail(String where, Throwable t) {
+        if (t == null) return;
+        String msg = where + " " + t;
+        if (msg.equals(lastPictureFail)) return;
+        lastPictureFail = msg;
+        com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[AirborneRadar] {}", msg, t);
+    }
+
+    public void syncToPlayer(net.minecraft.server.level.ServerPlayer player) {
+        syncToPlayer(player, null);
+    }
+
+    /** requested 是客户端面板正在找的坐标。对得上才画得出来。 */
+    public void syncToPlayer(net.minecraft.server.level.ServerPlayer player, @Nullable BlockPos requested) {
+        if (player == null) return;
+        ServerLevel sl = level instanceof ServerLevel own ? own : player.serverLevel();
+        if (sl == null) return;
+        try {
+            syncToPlayerInner(player, sl, requested);
+        } catch (Throwable t) {
+            com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[AirborneRadar] syncToPlayer failed: {}", t.toString());
+            try {
+                BlockPos key = requested != null ? requested : worldPosition;
+                boolean aesa = false;
+                Vec3 radar = Vec3.ZERO;
+                try {
+                    aesa = AntennaIndex.findAesaForConsole(sl, worldPosition) != null;
+                    radar = airborneOrigin(sl);
+                } catch (Throwable ignored) {}
+                handPicture(player, AirborneRadarDataPacket.scopeFallback(key, true, aesa, radar));
+            } catch (Throwable ignored) {}
+        }
+    }
+
+    private void syncToPlayerInner(net.minecraft.server.level.ServerPlayer player, ServerLevel sl, @Nullable BlockPos requested) {
+        BlockPos view = openMenuPos(player);
+        if (!powered && !userPowerOff && view != null) {
+            SensorIdlePower.wake(sl, worldPosition);
+        }
+        if (!lockedShipIds.isEmpty()) sortLockedByDistance(sl);
+        Vec3 radarPos = airborneOrigin(sl);
+        List<AirborneRadarTarget> targets = new ArrayList<>(searchResults);
+        List<AirborneMissileTrack> missiles = new ArrayList<>(missileTracks);
+        Vec3 tPos = Vec3.ZERO, tVel = Vec3.ZERO;
+        double dist = 0;
+        boolean burnThrough = false;
+        long primaryLocked = lockedShipIds.isEmpty() ? 0 : lockedShipIds.get(0);
+        if (primaryLocked != 0) {
+            var opt = VsShipCache.get(sl, primaryLocked);
+            if (opt.isPresent()) {
+                tPos = opt.get().pos();
+                tVel = opt.get().vel();
+                dist = tPos.distanceTo(radarPos);
+                burnThrough = com.yourname.radaraddon.ew.EwBurnThrough.epGst(dist, 0, false) < 0.28f;
+            } else {
+                var virOpt = VirtualTargetRegistry.get(sl, primaryLocked);
+                if (virOpt.isPresent()) {
+                    tPos = virOpt.get().worldPos();
+                    dist = tPos.distanceTo(radarPos);
+                } else {
+                    var ghostOpt = com.yourname.radaraddon.carrier.GhostAircraftRegistry.get(sl, primaryLocked);
+                    if (ghostOpt.isPresent()) {
+                        tPos = ghostOpt.get().pos();
+                        tVel = ghostOpt.get().vel();
+                        dist = tPos.distanceTo(radarPos);
+                        burnThrough = com.yourname.radaraddon.ew.EwBurnThrough.epGst(dist, 0, false) < 0.28f;
+                    }
+                }
+            }
+        }
+        String shortName = effectiveCallsign();
+        BlockPos key = requested != null ? requested : (view != null ? view : worldPosition);
+        boolean aesa = AntennaIndex.findAesaForConsole(sl, worldPosition) != null;
+        double heading = airbornePktHeading(sl);
+        handPicture(player, buildPacket(radarPos, targets, missiles, tPos, tVel, dist, burnThrough, primaryLocked, shortName,
+                aesa, heading, key, true));
+        if (!pictureSent) {
+            pictureSent = true;
+            com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[AirborneRadar] picture sent {}", key.toShortString());
+        }
+        RadarAddonNetwork.sendToClient(player,
+                com.yourname.radaraddon.radar.AntennaBindOps.buildDirectory(sl, worldPosition,
+                        com.yourname.radaraddon.radar.AntennaBindOps.Kind.AIRBORNE, boundAnt, antennaExclusive));
+    }
+
+    private static long getMyShipId(Level level, BlockPos pos) {
+        if (!VS2ReflectionHelper.isVS2Present()) return 0;
+        Object ship = VS2ReflectionHelper.getShipManagingPos(level, pos);
+        return ship == null ? 0 : VS2ReflectionHelper.getShipId(ship);
+    }
+
+    private static int angleTo8Sector(double angle) {
+        double a = (angle + 360.0) % 360.0;
+        return (int) ((a + 22.5) / 45.0) % 8;
+    }
+
+    /** ?? ESM ???????????????????? */
+    private static double fuzzBearing(double bearingDeg, double dist, long seedA, long seedB) {
+        double maxFuzz = 6.0 + Math.min(28.0, dist / 80.0);
+        long h = seedA * 1315423911L ^ (seedB / 40L) * 2654435761L;
+        double u = ((h & 0xffff) / 65535.0) * 2.0 - 1.0;
+        return bearingDeg + u * maxFuzz;
+    }
+
+    private static double normalizeAngle(double a) {
+        while (a > 180) a -= 360;
+        while (a < -180) a += 360;
+        return a;
+    }
+
+    public void setPowered(boolean p) {
+        setPowered(p, false);
+    }
+
+    public void setPowered(boolean p, boolean fromUser) {
+        if (fromUser) this.userPowerOff = !p;
+        this.powered = p;
+        if (!p) {
+            if (!lockedShipIds.isEmpty() && level instanceof ServerLevel sl) {
+                unlockAll(sl);
+            }
+            haltIfNeeded(level, worldPosition);
+        } else {
+            idleHalted = false;
+        }
+        syncPoweredState();
+        setChanged();
+    }
+
+    public boolean isUserPowerOff() {
+        return userPowerOff;
+    }
+
+    private void haltIfNeeded(Level level, BlockPos pos) {
+        if (idleHalted) return;
+        idleHalted = true;
+        searchResults.clear();
+        AirborneCrewBus.forgetRadar(pos);
+        SensorHalt.haltRadar(level, pos);
+    }
+
+    private void syncPoweredState() {
+        if (level == null) return;
+        BlockState st = getBlockState();
+        if (st.hasProperty(BlockStateProperties.POWERED)
+                && st.getValue(BlockStateProperties.POWERED) != this.powered) {
+            level.setBlock(worldPosition, st.setValue(BlockStateProperties.POWERED, this.powered), Block.UPDATE_ALL);
+        }
+    }
+
+    @Override
+    public AABB getRenderBoundingBox() {
+        return new AABB(worldPosition).inflate(1.25, 1.4, 1.25).expandTowards(0, 0.8, 0);
+    }
+    public boolean isPowered() { return powered; }
+    public List<AirborneRadarTarget> getSearchResults() { return new ArrayList<>(searchResults); }
+
+    /** 僚机组装件不走世界 tick：由实体扫描后写入。 */
+    public void ingestExternalSearch(List<AirborneRadarTarget> hits) {
+        searchResults.clear();
+        if (hits != null && !hits.isEmpty()) {
+            searchResults.addAll(hits);
+        }
+        candidateShipIds.clear();
+        for (AirborneRadarTarget t : searchResults) {
+            if (t != null && t.shipId() != 0L && !t.iffFriend()) {
+                candidateShipIds.add(t.shipId());
+            }
+        }
+        setChanged();
+    }
+
+    public void forceLockId(long shipId) {
+        if (shipId != 0L && level instanceof ServerLevel sl) {
+            long own = ScanContext.ownShipId(sl, worldPosition);
+            if (com.yourname.radaraddon.ew.AiGroundEwIndex.tryJamLock(sl, own, shipId, null)) {
+                return;
+            }
+        }
+        lockedShipIds.clear();
+        if (shipId != 0L) {
+            lockedShipIds.add(shipId);
+        }
+        setChanged();
+    }
+    public List<AirborneMissileTrack> getMissileTracks() { return new ArrayList<>(missileTracks); }
+
+    @Override
+    public void onChunkUnloaded() {
+        this.chunkUnloading = true;
+        super.onChunkUnloaded();
+    }
+
+    @Override
+    public void setRemoved() {
+        HEADTRACK_PLAYERS.entrySet().removeIf(e -> e.getValue().equals(this.worldPosition));
+        PICTURE_VIEWERS.entrySet().removeIf(e -> {
+            if (!e.getValue().equals(this.worldPosition)) return false;
+            PICTURE_KEYS.remove(e.getKey());
+            PICTURE_HELD.remove(e.getKey(), this);
+            return true;
+        });
+        PICTURE_HELD.entrySet().removeIf(e -> e.getValue() == this);
+        AirborneCrewBus.forgetRadar(this.worldPosition);
+        if (this.level instanceof ServerLevel sl) {
+            DataLinkRegistry.unregister(sl, worldPosition);
+            if (!chunkUnloading) {
+                if (!lockedShipIds.isEmpty()) unlockAll(sl);
+                if (boundAnt != null) AntennaIndex.releaseConsole(sl, boundAnt, worldPosition);
+            }
+        }
+        super.setRemoved();
+    }
+
+    @Override public Component getDisplayName() { return Component.literal("Airborne Radar"); }
+    @Override public CompoundTag getUpdateTag() { return saveWithoutMetadata(); }
+    @Override public net.minecraft.network.protocol.Packet<net.minecraft.network.protocol.game.ClientGamePacketListener> getUpdatePacket() {
+        return net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket.create(this);
+    }
+    @Override public AbstractContainerMenu createMenu(int id, Inventory inv, Player p) {
+        return new AirborneRadarMenu(id, worldPosition);
+    }
+    @Override protected void saveAdditional(CompoundTag t) {
+        super.saveAdditional(t);
+        t.putBoolean("powered", powered);
+        t.putBoolean("user_power_off", userPowerOff);
+        t.putInt("mode", mode.ordinal());
+        t.putLongArray("locked", lockedShipIds.stream().mapToLong(Long::longValue).toArray());
+        t.putLongArray("candidates", candidateShipIds.stream().mapToLong(Long::longValue).toArray());
+        t.putDouble("antenna", antennaAngle);
+        t.putFloat("scr_angle", scrScanAngle);
+        t.putFloat("scr_el", scrScanEl);
+        t.putBoolean("scan_auto", scanAuto);
+        t.putBoolean("scan_manual_held", manualCueHeld);
+        t.putFloat("scan_manual_az", manualScanAz);
+        t.putFloat("scan_manual_el", manualScanEl);
+        t.putString("manual_ch", manualShortName);
+        t.putBoolean("auto_link", autoLink);
+        t.putString("dl_callsign", callsign == null ? "" : callsign);
+        t.putString("guidance_mode", guidanceMode.name());
+        t.putBoolean("head_track", headTrackEnabled);
+        t.putBoolean("ant_bound", boundAnt != null);
+        if (boundAnt != null) {
+            t.putInt("ant_x", boundAnt.getX());
+            t.putInt("ant_y", boundAnt.getY());
+            t.putInt("ant_z", boundAnt.getZ());
+        }
+        t.putBoolean("ant_excl", antennaExclusive);
+        t.putInt("iff_code", iffCode);
+    }
+    @Override public void load(CompoundTag t) {
+        super.load(t);
+        powered = t.contains("powered") ? t.getBoolean("powered") : true;
+        if (t.contains("user_power_off")) this.userPowerOff = t.getBoolean("user_power_off");
+        int mi = t.getInt("mode");
+        AirborneMode[] modes = AirborneMode.values();
+        mode = (mi >= 0 && mi < modes.length) ? modes[mi] : AirborneMode.TWS;
+        long[] arr = t.getLongArray("locked");
+        lockedShipIds.clear();
+        for (long v : arr) lockedShipIds.add(v);
+        long[] carr = t.getLongArray("candidates");
+        candidateShipIds.clear();
+        for (long v : carr) candidateShipIds.add(v);
+        antennaAngle = t.getDouble("antenna");
+        scrScanAngle = t.getFloat("scr_angle");
+        scrScanEl = t.getFloat("scr_el");
+        scanAuto = t.getBoolean("scan_auto");
+        manualCueHeld = t.getBoolean("scan_manual_held");
+        manualScanAz = t.getFloat("scan_manual_az");
+        manualScanEl = t.getFloat("scan_manual_el");
+        manualShortName = t.getString("manual_ch");
+        autoLink = t.getBoolean("auto_link");
+        if (t.contains("dl_callsign")) callsign = DataLinkRegistry.sanitizeCallsign(t.getString("dl_callsign"));
+        if (t.contains("guidance_mode")) this.guidanceMode = GuidanceMode.fromString(t.getString("guidance_mode"));
+        if (t.contains("head_track")) this.headTrackEnabled = t.getBoolean("head_track");
+        if (t.getBoolean("ant_bound")) {
+            this.boundAnt = new BlockPos(t.getInt("ant_x"), t.getInt("ant_y"), t.getInt("ant_z"));
+        } else {
+            this.boundAnt = null;
+        }
+        this.antennaExclusive = t.getBoolean("ant_excl");
+        if (t.contains("iff_code")) this.iffCode = IffRegistry.clamp(t.getInt("iff_code"));
+    }
+
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        syncPoweredState();
+        rebindIffRegistry();
+    }
+
+    private void rebindIffRegistry() {
+        if (!(level instanceof ServerLevel sl) || iffCode == 0) return;
+        if (!VS2ReflectionHelper.isVS2Present()) return;
+        Object ship = VS2ReflectionHelper.getShipManagingPos(sl, worldPosition);
+        if (ship == null) return;
+        long id = VS2ReflectionHelper.getShipId(ship);
+        if (id != 0L) IffRegistry.set(sl, id, iffCode);
+    }
+    public void forceSync() { if (level instanceof ServerLevel sl) syncToClients(sl); }
+}

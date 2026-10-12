@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/clusterbombblock"
+    },
+    "facing=east": {
+      "model": "radaraddon:block/clusterbombblock",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/clusterbombblock",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/clusterbombblock",
+      "y": 270
+    }
+  }
+}

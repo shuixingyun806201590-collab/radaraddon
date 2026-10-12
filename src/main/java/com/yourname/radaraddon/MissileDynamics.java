@@ -1,0 +1,89 @@
+package com.yourname.radaraddon;
+
+import com.yourname.radaraddon.munition.MissileBurnout;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * 可重复的简化空气动力学。让高度降低阻力，同时让低速/稀薄空气降低舵效。
+ */
+public final class MissileDynamics {
+
+    private MissileDynamics() {}
+
+    /** Minecraft 可用高度较短，密度变化故意温和，避免旧弹道突然失效。 */
+    public static double density(Entity missile) {
+        if (missile == null) return 1.0;
+        double aboveSea = Math.max(0.0, missile.getY() - 63.0);
+        return Mth.clamp(1.0 - aboveSea / 2300.0, 0.58, 1.0);
+    }
+
+    public static double effectiveDrag(Entity missile, double seaLevelDrag) {
+        double base = Mth.clamp(seaLevelDrag, 0.75, 1.0);
+        return 1.0 - (1.0 - base) * density(missile);
+    }
+
+    /**
+     * 动压舵效：结构 G 只是硬上限，低速或高空时达不到该上限。
+     */
+    public static double controlAuthority(Entity missile, MissileFlightProfile profile, double speedBpt) {
+        if (profile == null) return 1.0;
+        double ref = Math.max(0.35, profile.minControlSpeed());
+        double speedRatio = Math.max(0.0, speedBpt) / ref;
+        double dynamic = density(missile) * speedRatio * speedRatio;
+        return Mth.clamp(dynamic, 0.10, 1.0);
+    }
+
+    public static double availableG(Entity missile, MissileFlightProfile profile, double speedBpt,
+                                    boolean terminal, boolean ai) {
+        if (profile == null) return 120.0;
+        double g = profile.structG(terminal) * controlAuthority(missile, profile, speedBpt);
+        if (ai) g *= 0.32;
+        return Math.max(12.0, g);
+    }
+
+    public static double turnDegCap(Entity missile, MissileFlightProfile profile, double speedBpt,
+                                    boolean terminal, boolean ai) {
+        if (profile == null) return 1.0;
+        double v = Math.max(8.0, speedBpt * 20.0);
+        double fromG = Math.toDegrees(availableG(missile, profile, speedBpt, terminal, ai) / v) / 20.0;
+        return Math.min(Math.max(0.12, profile.maxTurnDegPerTick()), Math.max(0.12, fromG));
+    }
+
+    /** 每实体 tick 只调用一次；动力不再依赖中制导分频。 */
+    public static void applyPoweredFlight(Entity missile, MissileFlightProfile profile) {
+        if (missile == null || profile == null || !MissileBurnout.engineOn(missile)) return;
+        Vec3 velocity = missile.getDeltaMovement();
+        if (velocity == null || velocity.lengthSqr() < 1.0e-8) return;
+        double speed = velocity.length();
+        double next = speed * effectiveDrag(missile, profile.poweredDrag())
+                + profile.thrustAt(MissileBurnout.engineTicks(missile));
+        double cap = profile.maxSpeed();
+        com.yourname.radaraddon.guidance.aam.AamKind kind =
+                com.yourname.radaraddon.guidance.aam.AamKind.fromEntity(missile);
+        if (kind.isAam() && kind != com.yourname.radaraddon.guidance.aam.AamKind.VLS_SAM) {
+            cap += BreadMissileVsSafety.launchSpeedStackBpt(missile);
+        }
+        next = Math.max(profile.minSpeed(), Math.min(Math.max(profile.minSpeed(), cap), next));
+        if (!Double.isFinite(next)) return;
+        missile.setDeltaMovement(velocity.scale(next / speed));
+    }
+
+    /**
+     * 推力、空气阻力及转弯能量损失合并在一个位置，避免 trail 与 MGS 各自灌速。
+     */
+    public static double nextSpeed(Entity missile, MissileFlightProfile profile, double speedBpt,
+                                   double usedTurnFraction, double poweredSpeedCap) {
+        if (profile == null) return Math.max(0.05, speedBpt);
+        double speed = Math.max(0.0, speedBpt);
+        boolean powered = MissileBurnout.engineOn(missile);
+        if (powered) speed = Math.min(speed, Math.max(profile.minSpeed(), poweredSpeedCap));
+        else speed = Math.min(speed, MissileBurnout.coastSpeedCap(missile));
+        double u = Mth.clamp(usedTurnFraction, 0.0, 1.0);
+        if (u > 0.02) {
+            speed *= 1.0 - Math.min(0.24, profile.turnEnergyLoss() * u * u);
+        }
+        return Double.isFinite(speed) ? Math.max(0.03, speed) : Math.max(0.05, profile.minSpeed());
+    }
+}

@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/zhong_xing_hang_kong_zha_dan_gua_jia_",
+  "textures": {
+    "all": "radaraddon:block/zhong_xing_hang_kong_zha_dan_gua_jia_",
+    "particle": "radaraddon:block/zhong_xing_hang_kong_zha_dan_gua_jia_",
+    "2": "radaraddon:block/zhong_xing_hang_kong_zha_dan_gua_jia_"
+  },
+  "render_type": "solid"
+}

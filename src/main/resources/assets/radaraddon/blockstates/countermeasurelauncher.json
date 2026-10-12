@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/countermeasurelauncher"
+    },
+    "facing=east": {
+      "model": "radaraddon:block/countermeasurelauncher",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/countermeasurelauncher",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/countermeasurelauncher",
+      "y": 270
+    },
+    "facing=up": {
+      "model": "radaraddon:block/countermeasurelauncher",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "radaraddon:block/countermeasurelauncher",
+      "x": 90
+    }
+  }
+}

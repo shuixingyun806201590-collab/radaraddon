@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/ew_pod",
+  "textures": {
+    "all": "radaraddon:block/ew_pod",
+    "particle": "radaraddon:block/ew_pod",
+    "0": "radaraddon:block/ew_pod"
+  },
+  "render_type": "solid"
+}

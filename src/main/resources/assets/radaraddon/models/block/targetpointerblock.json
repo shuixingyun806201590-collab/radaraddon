@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/mu_biao_zhi_shi_qi_fang_kuai_",
+  "textures": {
+    "all": "radaraddon:block/mu_biao_zhi_shi_qi_fang_kuai_",
+    "particle": "radaraddon:block/mu_biao_zhi_shi_qi_fang_kuai_",
+    "1": "radaraddon:block/mu_biao_zhi_shi_qi_fang_kuai_"
+  },
+  "render_type": "solid"
+}

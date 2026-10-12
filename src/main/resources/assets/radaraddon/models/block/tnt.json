@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/zha_yao_",
+  "textures": {
+    "all": "radaraddon:block/zha_yao_",
+    "particle": "radaraddon:block/zha_yao_",
+    "0": "radaraddon:block/zha_yao_"
+  },
+  "render_type": "solid"
+}

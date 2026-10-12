@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/zhi_dao_huo_jian_dan_gua_jia_",
+  "textures": {
+    "all": "radaraddon:block/zhi_dao_huo_jian_dan_gua_jia_",
+    "particle": "radaraddon:block/zhi_dao_huo_jian_dan_gua_jia_",
+    "2": "radaraddon:block/zhi_dao_huo_jian_dan_gua_jia_"
+  },
+  "render_type": "solid"
+}

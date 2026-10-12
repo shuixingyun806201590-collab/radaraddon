@@ -1,0 +1,7 @@
+{
+  "parent": "radaraddon:custom/zhi_yuan_hu_jiao_qi_",
+  "textures": {
+    "1": "radaraddon:block/zhi_yuan_hu_jiao_qi_",
+    "particle": "radaraddon:item/zhi_yuan_hu_jiao_qi_"
+  }
+}

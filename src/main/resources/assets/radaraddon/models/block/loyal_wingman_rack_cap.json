@@ -1,0 +1,22 @@
+{
+  "parent": "block/block",
+  "textures": {
+    "all": "radaraddon:block/solidsteel",
+    "particle": "radaraddon:block/solidsteel"
+  },
+  "render_type": "solid",
+  "elements": [
+    {
+      "from": [-16, 14, 1],
+      "to": [32, 16, 15],
+      "faces": {
+        "north": { "uv": [0, 0, 16, 2], "texture": "#all" },
+        "east": { "uv": [0, 0, 16, 2], "texture": "#all" },
+        "south": { "uv": [0, 0, 16, 2], "texture": "#all" },
+        "west": { "uv": [0, 0, 16, 2], "texture": "#all" },
+        "up": { "uv": [0, 0, 16, 16], "texture": "#all" },
+        "down": { "uv": [0, 0, 16, 16], "texture": "#all" }
+      }
+    }
+  ]
+}

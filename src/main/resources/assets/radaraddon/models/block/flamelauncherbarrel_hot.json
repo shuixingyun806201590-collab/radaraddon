@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/huo_yan_pen_she_qi_pao_guan_",
+  "textures": {
+    "all": "radaraddon:block/huo_yan_pen_she_qi_pao_guan_hot",
+    "particle": "radaraddon:block/huo_yan_pen_she_qi_pao_guan_hot",
+    "0": "radaraddon:block/huo_yan_pen_she_qi_pao_guan_hot"
+  },
+  "render_type": "solid"
+}

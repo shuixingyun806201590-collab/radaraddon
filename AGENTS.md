@@ -1,0 +1,30 @@
+# radaraddon：GPT / Grok 共用入口
+
+用户指令优先。源码 `D:/5`；Minecraft 1.20.1 / Forge。当前聊天目录可能只是运行整合包。
+
+## 最少读取
+- 新任务先读本文件、[当前交接](AGENTS_HANDOFF.md)、指定任务卡；已在上下文中且未变的不重读。
+- 按需查 [模块路由](docs/ai/MODULES.md) 和 [经验索引](工作经验/INDEX.md)，只打开命中项；不默认加载旧流水、备份、整段日志。
+- 协作/排错方法首次看 [工作流程](docs/ai/WORKFLOW.md)；构建/发布时看 [环境说明](AGENTS_DEV_ENV.md)。
+- 协议、依赖、构建标识从源码/实际 jar 查；可用 `python tools/ai/workspace.py context`。不要复制历史“当前版本”。
+
+## 分工与交接
+- 用户定方向；GPT 负责架构、澄清、审查、重点优化；Grok 按任务卡实现。以本次明确 owner/任务为准，不自动派发。
+- 跨 AI / 复杂任务用 `docs/ai/tasks/` 一张卡交接；模板在 `docs/ai/templates/`。简单修正不另写长计划。
+- 改共享文件或打包前重读交接，登记 owner/文件范围；不覆盖他人更新，不依据模型名认定文件归属。
+- 重要 bug 修复后更新 `工作经验/lessons/` 与索引，保留证据/验证/无效试法；未知根因留任务卡，不写成定论。
+
+## 必须保留的约束
+- EventBus/Screen/tick/render/网络字段所需数据类型使用顶层类；这是本项目防回归约束，CNF 仍须查真实原因。
+- FakeLevel 先 `isLiveMinecraftLevel()`；扫描只读已有 BE/已加载块；世界渲染用自有 buffer；外部 Mixin 不硬引本模组实现。
+- CBC/TAOV 自有炮弹鱼雷不要 pin/discard“修坐标”；VS 物理业务走 `VsPhysics`，相关任务读模块路由的物理规则。
+- 不随意改 Registry ID、NBT、SavedData；不增加玩家船尺寸上限；船坞/回收/贸易/封存细则按需读 [边界约定](docs/ai/BOUNDARIES.md)。
+- 改包字段/编号/双端语义更新对应通道协议；主通道数量须核对，不能继续无检查地追加。
+- 游戏代码交付按现有授权执行 `reobfJar --offline`（须含 sealCores）并部署既定目标，除非用户指定暂不部署；打包前遵守环境说明。仅文档/工具改动不构建游戏 jar。
+- 修复报告区分：编译通过、运行已验、运行待验；不能用屏蔽日志/吞异常代替根因修复。
+
+## 节省上下文
+- 搜索先限定模块，先错误分组和关键堆栈再读原文；`python tools/ai/workspace.py log <路径>` 支持日志摘要。
+- 失败尝试写任务卡，无新证据不重复；已通过检查无新改动不重跑，不跳过必要验证。
+- 根入口 ≤4 KiB；交接 ≤6 KiB/70 行，仅活跃任务和最近 3 条结果；超预算归档，不能丢未完成事项。
+- 用 `python tools/ai/workspace.py check` 检查预算/链接。回复用简洁中文，说明实际修改、验证、是否部署和重启/入库要求。

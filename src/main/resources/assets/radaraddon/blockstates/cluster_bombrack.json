@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/cluster_bombrack"
+    },
+    "facing=east": {
+      "model": "radaraddon:block/cluster_bombrack",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/cluster_bombrack",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/cluster_bombrack",
+      "y": 270
+    }
+  }
+}

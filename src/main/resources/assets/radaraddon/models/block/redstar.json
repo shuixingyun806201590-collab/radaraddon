@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/hong_xing_biao_zhi_",
+  "textures": {
+    "all": "radaraddon:block/hong_xing_",
+    "particle": "radaraddon:block/hong_xing_",
+    "0": "radaraddon:block/hong_xing_"
+  },
+  "render_type": "cutout_mipped"
+}

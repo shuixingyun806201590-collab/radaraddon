@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/sha_mo_mi_cai_pian_",
+  "textures": {
+    "all": "radaraddon:block/sha_mo_mi_cai_",
+    "particle": "radaraddon:block/sha_mo_mi_cai_",
+    "0": "radaraddon:block/sha_mo_mi_cai_"
+  },
+  "render_type": "cutout_mipped"
+}

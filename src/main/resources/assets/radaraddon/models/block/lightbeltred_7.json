@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/hong_se_deng_tiao_7",
+  "textures": {
+    "all": "radaraddon:block/hong_se_deng_tiao_",
+    "particle": "radaraddon:block/hong_se_deng_tiao_",
+    "0": "radaraddon:block/hong_se_deng_tiao_"
+  },
+  "render_type": "solid"
+}

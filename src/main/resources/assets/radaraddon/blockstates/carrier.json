@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "radaraddon:block/carrier" },
+    "facing=south": { "model": "radaraddon:block/carrier", "y": 180 },
+    "facing=west":  { "model": "radaraddon:block/carrier", "y": 270 },
+    "facing=east":  { "model": "radaraddon:block/carrier", "y": 90 }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "type": "radaraddon:activity",
+  "generator": {
+    "type": "radaraddon:activity",
+    "biome_source": {
+      "type": "minecraft:fixed",
+      "biome": "minecraft:deep_ocean"
+    }
+  }
+}

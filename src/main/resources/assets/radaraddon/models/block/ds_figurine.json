@@ -1,0 +1,33 @@
+{
+  "textures": {
+    "particle": "minecraft:block/smooth_stone",
+    "stone": "minecraft:block/smooth_stone",
+    "trim": "minecraft:block/copper_block"
+  },
+  "elements": [
+    {
+      "from": [1, 0, 1],
+      "to": [15, 2, 15],
+      "faces": {
+        "up": { "uv": [0, 0, 16, 16], "texture": "#trim" },
+        "down": { "uv": [0, 0, 16, 16], "texture": "#stone" },
+        "north": { "uv": [0, 0, 16, 16], "texture": "#stone" },
+        "south": { "uv": [0, 0, 16, 16], "texture": "#stone" },
+        "west": { "uv": [0, 0, 16, 16], "texture": "#stone" },
+        "east": { "uv": [0, 0, 16, 16], "texture": "#stone" }
+      }
+    },
+    {
+      "from": [3, 2, 3],
+      "to": [13, 4, 13],
+      "faces": {
+        "up": { "uv": [0, 0, 16, 16], "texture": "#trim" },
+        "down": { "uv": [0, 0, 16, 16], "texture": "#stone" },
+        "north": { "uv": [0, 0, 16, 16], "texture": "#trim" },
+        "south": { "uv": [0, 0, 16, 16], "texture": "#trim" },
+        "west": { "uv": [0, 0, 16, 16], "texture": "#trim" },
+        "east": { "uv": [0, 0, 16, 16], "texture": "#trim" }
+      }
+    }
+  ]
+}

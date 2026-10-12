@@ -1,0 +1,9 @@
+---
+description: GPT/Grok 共用短入口与任务交接，按需读取上下文
+alwaysApply: true
+---
+
+先遵守 `D:/5/AGENTS.md`；已加载则不重复读。
+每个新任务读短 `AGENTS_HANDOFF.md` 和指定任务卡；不要全文读历史归档。
+共享文件修改/打包前核对交接与文件更新，结束时只更新自己条目。
+长期经验在 `工作经验/INDEX.md` 按关键词检索；具体流程按需看 `docs/ai/WORKFLOW.md`。

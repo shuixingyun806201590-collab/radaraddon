@@ -1,0 +1,736 @@
+package com.yourname.radaraddon.vs2;
+
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * 船只 QoS + 极致外围休眠。
+ * <p>
+ * <b>铁律（单人/多人一致）</b>：
+ * <ul>
+ *   <li>休眠只靠 {@code setStatic}；禁止用 FROZEN 拦推力、禁止周期性清速度</li>
+ *   <li>setStatic 失败则不记 FROZEN（避免「能 VMod/能漂、旋翼深度控假死」）</li>
+ *   <li>有人/近玩家 → 立即解冻并 unset static</li>
+ *   <li>仅 NaN/Inf 非法态进 INVALID 并拦力；查船失败不得当非法</li>
+ * </ul>
+ */
+public final class ShipQosManager {
+
+    public enum Life { ACTIVE, STANDBY, PARKED, FAR }
+
+    /** 冻结原因：决定是否允许自动解冻 */
+    public enum FreezeReason {
+        IDLE,
+        EMERGENCY,
+        CRITICAL_CALM,
+        CLOSE_PAIR,
+        INVALID,
+        MANUAL
+    }
+
+    /** 约 2 分钟（20 TPS）— 仅作 OK 负载下 PARKED 默认 */
+    public static final int IDLE_FREEZE_TICKS = 20 * 60 * 2;
+    public static final double IDLE_SPEED_EPS = 0.05;
+    public static final int CHECK_INTERVAL = 20; // 1s，过载时反应更快
+    /** 非法冲量阈值（牛顿量级粗门槛，防 NaN/爆炸力污染） */
+    public static final double INVALID_FORCE_MAG = 1.0e15;
+
+    private static final Set<Long> FROZEN = ConcurrentHashMap.newKeySet();
+    private static final Map<Long, FreezeReason> REASONS = new ConcurrentHashMap<>();
+    private static final Map<Long, Long> IDLE_SINCE = new ConcurrentHashMap<>();
+    private static final Set<Long> INVALID = ConcurrentHashMap.newKeySet();
+    private static final Map<Long, Long> LAST_CONTROL_WAKE_GT = new ConcurrentHashMap<>();
+    private static boolean autoSleepParked = false; // 默认关；与单人一致，诊断台可开
+    private static volatile long lastRecoveryUnfreezeAt = -1;
+    private static volatile long lastClosePairCalmAt = -1;
+    private static volatile long lastAutoSafeAt = -1;
+
+    private ShipQosManager() {}
+
+    public static boolean isAutoSleep() { return autoSleepParked; }
+
+    public static void setAutoSleep(boolean v) { autoSleepParked = v; }
+
+    public static boolean isFrozen(long id) { return FROZEN.contains(id); }
+
+    public static boolean isInvalid(long id) { return INVALID.contains(id); }
+
+    public static FreezeReason reason(long id) {
+        return REASONS.getOrDefault(id, FROZEN.contains(id) ? FreezeReason.IDLE : null);
+    }
+
+    public static long idleTicks(ServerLevel level, long shipId) {
+        Long since = IDLE_SINCE.get(shipId);
+        if (since == null) return 0;
+        return Math.max(0, level.getGameTime() - since);
+    }
+
+    public static Life classify(ServerLevel level, Object ship, Vec3 shipPos) {
+        if (shipPos == null && ship == null) return Life.FAR;
+        boolean occupied = isOccupied(level, ship);
+        double nearestPlayer = nearestPlayerDist(level, ship, shipPos);
+        Vec3 vel = VS2ReflectionHelper.getShipVelocity(ship);
+        double speed = vel == null ? 0 : vel.length();
+        if (occupied || speed >= 0.08) return Life.ACTIVE;
+        if (nearestPlayer <= 64) return Life.STANDBY;
+        if (nearestPlayer > 160) return Life.FAR;
+        return Life.PARKED;
+    }
+
+    public static boolean isOccupied(ServerLevel level, Object ship) {
+        if (ship == null || level == null) return false;
+        long shipId = VS2ReflectionHelper.getShipId(ship);
+        AABB aabb = VS2ReflectionHelper.getShipAABB(ship);
+        for (Player p : level.players()) {
+            Object at = VS2ReflectionHelper.getShipManagingPos(level,
+                    net.minecraft.core.BlockPos.containing(p.position()));
+            if (at != null && VS2ReflectionHelper.getShipId(at) == shipId) {
+                return true;
+            }
+            // 大船 / AABB 略偏：外扩加大；再用点到盒距离兜底
+            if (aabb != null) {
+                if (aabb.inflate(16.0).contains(p.position())) return true;
+                double d = distancePointToAabb(p.position(), aabb);
+                if (d <= 8.0) return true;
+            }
+        }
+        return false;
+    }
+
+    /** TAOV AI 船 slug 形如 ai_9 / ai_684，自动休眠/救急一律跳过 */
+    public static boolean isAiNamedShip(Object ship) {
+        if (ship == null) return false;
+        String slug = VS2ReflectionHelper.getShipSlug(ship);
+        if (slug == null || slug.isBlank()) return false;
+        String s = slug.trim().toLowerCase(java.util.Locale.ROOT);
+        return s.startsWith("ai_");
+    }
+
+    public static boolean freezeShip(ServerLevel level, long shipId) {
+        return freezeShip(level, shipId, FreezeReason.MANUAL);
+    }
+
+    public static boolean freezeShip(ServerLevel level, long shipId, FreezeReason reason) {
+        Object ship = VS2ReflectionHelper.getShipById(level, shipId);
+        if (ship == null) return false;
+        return markFrozen(ship, shipId, reason == null ? FreezeReason.MANUAL : reason);
+    }
+
+    /**
+     * 非法姿态/速度：清速 + static，记入 INVALID，有人也不自动解冻。
+     */
+    public static boolean freezeInvalid(ServerLevel level, long shipId) {
+        Object ship = VS2ReflectionHelper.getShipById(level, shipId);
+        if (ship == null) return false;
+        INVALID.add(shipId);
+        return markFrozen(ship, shipId, FreezeReason.INVALID);
+    }
+
+    public static boolean unfreezeShip(ServerLevel level, long shipId) {
+        Object ship = VS2ReflectionHelper.getShipById(level, shipId);
+        FROZEN.remove(shipId);
+        REASONS.remove(shipId);
+        IDLE_SINCE.remove(shipId);
+        // 手动解冻也可清非法标记（玩家明确操作）
+        INVALID.remove(shipId);
+        if (ship == null) return false;
+        VS2ReflectionHelper.setShipVelocityQuiet(ship, Vec3.ZERO);
+        return trySetStatic(ship, false);
+    }
+
+    /**
+     * 一键解冻：清 QoS 标记，并对本维度所有船强制 unset static。
+     * 避免「标记清了但 VS 仍 static → VMod 拖不动」的不同步。
+     */
+    public static int unfreezeAll(ServerLevel level) {
+        if (level == null) return 0;
+        int n = 0;
+        for (Long id : java.util.List.copyOf(FROZEN)) {
+            if (id != null && unfreezeShip(level, id)) n++;
+        }
+        FROZEN.clear();
+        REASONS.clear();
+        INVALID.clear();
+        IDLE_SINCE.clear();
+        // 硬唤醒：把残留 static 全清掉（管理员救急）
+        for (Object ship : VS2ReflectionHelper.getAllShips(level)) {
+            if (ship == null) continue;
+            VS2ReflectionHelper.setShipVelocityQuiet(ship, Vec3.ZERO);
+            if (trySetStatic(ship, false)) n++;
+        }
+        return n;
+    }
+
+    /** 一键休眠：仅 FAR/远距 PARK，近玩家/有人/AI 一律跳过 */
+    public static int sleepAllParked(ServerLevel level) {
+        int n = 0;
+        for (Object ship : VS2ReflectionHelper.getAllShips(level)) {
+            long id = VS2ReflectionHelper.getShipId(ship);
+            if (id <= 0) continue;
+            if (!calmEligible(level, ship, true)) continue;
+            Vec3 vel = VS2ReflectionHelper.getShipVelocity(ship);
+            double speed = vel == null ? 0 : vel.length();
+            if (speed >= IDLE_SPEED_EPS) continue;
+            if (freezeShip(level, id, FreezeReason.IDLE)) n++;
+        }
+        return n;
+    }
+
+    /**
+     * 压测收尾/PhysTPS 救急：无人且远离玩家的船清速度 + setStatic。
+     * 近玩家/有人船跳过，避免测完后身边船冻死。
+     */
+    public static int forceCalmAll(ServerLevel level) {
+        if (level == null) return 0;
+        int n = 0;
+        for (Object ship : VS2ReflectionHelper.getAllShips(level)) {
+            long id = VS2ReflectionHelper.getShipId(ship);
+            if (id <= 0) continue;
+            if (!calmEligible(level, ship, true)) continue;
+            if (calmOne(ship, id, FreezeReason.EMERGENCY)) n++;
+        }
+        return n;
+    }
+
+    /**
+     * 按距离分级强制收尾（忽略当前速度）。
+     */
+    /**
+     * 真服防误伤：有人船 / 近玩家（含体素暴涨加严）不冷静。
+     * {@code includeParked} 控制是否允许 PARKED。
+     */
+    public static boolean calmEligible(ServerLevel level, Object ship, boolean includeParked) {
+        if (ship == null || level == null) return false;
+        if (isAiNamedShip(ship)) return false;
+        if (isOccupied(level, ship)) return false;
+        Vec3 pos = VS2ReflectionHelper.getShipPos(ship);
+        Life life = classifyByDistance(level, ship, pos);
+        if (life == Life.ACTIVE || life == Life.STANDBY) return false;
+        if (life == Life.PARKED && !includeParked) return false;
+        double near = nearestPlayerDist(level, ship, pos);
+        int block = PhysicsVoxelGovernor.nearPlayerCalmBlock();
+        // 体素暴涨时把保护区扩到 max(block, 96)，避免玩家视野边/大船被冻
+        if (PhysicsVoxelGovernor.isVoxelElevated()) {
+            block = Math.max(block, 96);
+        } else {
+            block = Math.max(block, 72); // 默认保护区加大，防大船船心误判
+        }
+        if (near <= block) return false;
+        return life == Life.FAR || life == Life.PARKED;
+    }
+
+    public static double nearestPlayerDist(ServerLevel level, Vec3 shipPos) {
+        return nearestPlayerDist(level, null, shipPos);
+    }
+
+    /** 优先用船 AABB 到玩家的最短距离（大船不能只看船心）。 */
+    public static double nearestPlayerDist(ServerLevel level, Object ship, Vec3 shipPos) {
+        if (level == null) return Double.MAX_VALUE;
+        AABB aabb = ship != null ? VS2ReflectionHelper.getShipAABB(ship) : null;
+        double nearest = Double.MAX_VALUE;
+        for (Player p : level.players()) {
+            double d;
+            if (aabb != null) {
+                d = distancePointToAabb(p.position(), aabb);
+            } else if (shipPos != null) {
+                d = p.position().distanceTo(shipPos);
+            } else {
+                continue;
+            }
+            if (d < nearest) nearest = d;
+        }
+        return nearest;
+    }
+
+    private static double distancePointToAabb(Vec3 p, AABB box) {
+        double dx = Math.max(box.minX - p.x, Math.max(0.0, p.x - box.maxX));
+        double dy = Math.max(box.minY - p.y, Math.max(0.0, p.y - box.maxY));
+        double dz = Math.max(box.minZ - p.z, Math.max(0.0, p.z - box.maxZ));
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }
+
+    public static int forceCalmByLife(ServerLevel level, boolean includeParked) {
+        if (level == null) return 0;
+        int n = 0;
+        for (Object ship : VS2ReflectionHelper.getAllShips(level)) {
+            long id = VS2ReflectionHelper.getShipId(ship);
+            if (id <= 0) continue;
+            if (!calmEligible(level, ship, includeParked)) continue;
+            if (calmOne(ship, id, FreezeReason.CRITICAL_CALM)) n++;
+        }
+        return n;
+    }
+
+    private static boolean calmOne(Object ship, long id, FreezeReason reason) {
+        return markFrozen(ship, id, reason == null ? FreezeReason.CRITICAL_CALM : reason);
+    }
+
+    private static boolean markFrozen(Object ship, long id, FreezeReason reason) {
+        // 自动路径不冻 AI 船；诊断台手动冻结 / 非法隔离仍允许
+        if (isAiNamedShip(ship)
+                && reason != FreezeReason.MANUAL
+                && reason != FreezeReason.INVALID) {
+            return false;
+        }
+        try {
+            // 先 static：失败则不记 FROZEN（除非非法隔离必须钉死）
+            boolean staticOk = trySetStatic(ship, true);
+            if (!staticOk && reason != FreezeReason.INVALID && reason != FreezeReason.MANUAL) {
+                return false;
+            }
+            if (staticOk || reason == FreezeReason.INVALID || reason == FreezeReason.MANUAL) {
+                VS2ReflectionHelper.setShipVelocityQuiet(ship, Vec3.ZERO);
+            }
+            FROZEN.add(id);
+            REASONS.put(id, reason);
+            IDLE_SINCE.remove(id);
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /**
+     * 仅按「有人 / 距玩家」分类，忽略速度。
+     */
+    public static Life classifyByDistance(ServerLevel level, Object ship, Vec3 shipPos) {
+        if (shipPos == null && ship == null) return Life.FAR;
+        if (isOccupied(level, ship)) return Life.ACTIVE;
+        double nearestPlayer = nearestPlayerDist(level, ship, shipPos);
+        if (nearestPlayer <= 64) return Life.STANDBY; // 大船保护半径加大
+        if (nearestPlayer > 160) return Life.FAR;
+        return Life.PARKED;
+    }
+
+    /**
+     * CRITICAL：清速休眠最热岛上所有已映射无人船（整簇），再可选收 FAR。
+     */
+    public static int forceCalmHottestIsland(ServerLevel level, int maxShips) {
+        if (level == null || maxShips <= 0) return 0;
+        int n = 0;
+        Set<Long> hot = PhysicsIslandTelemetry.hottestIslandShipIds();
+        long hotRep = 0;
+        try {
+            var snap = PhysicsIslandTelemetry.peek();
+            if (snap != null) hotRep = snap.hottestIslandShipId();
+        } catch (Throwable ignored) {}
+
+        List<Object> ships = new ArrayList<>(VS2ReflectionHelper.getAllShips(level));
+        // FAR 优先，减轻有人附近误伤
+        ships.sort(Comparator.comparingInt(s -> {
+            Life l = classifyByDistance(level, s, VS2ReflectionHelper.getShipPos(s));
+            return switch (l) {
+                case FAR -> 0;
+                case PARKED -> 1;
+                case STANDBY -> 2;
+                default -> 3;
+            };
+        }));
+
+        for (Object ship : ships) {
+            if (n >= maxShips) break;
+            long id = VS2ReflectionHelper.getShipId(ship);
+            if (id <= 0) continue;
+            // 热岛整簇也遵守近玩家保护（不再只看 isOccupied）
+            if (!calmEligible(level, ship, true)) continue;
+            boolean onHot = (hot != null && hot.contains(id))
+                    || (hotRep > 0 && id == hotRep)
+                    || PhysicsIslandTelemetry.isHottestIslandShip(id);
+            if (!onHot) continue;
+            if (calmOne(ship, id, FreezeReason.CRITICAL_CALM)) n++;
+        }
+        return n;
+    }
+
+    /**
+     * 近距巨盒对：冻掉无人侧（优先 FAR/PARK），减轻互卡。
+     */
+    public static int forceCalmClosePairs(ServerLevel level, int maxPairs) {
+        if (level == null || maxPairs <= 0) return 0;
+        int n = 0;
+        Set<Long> done = ConcurrentHashMap.newKeySet();
+        for (var pair : PhysicsTelemetry.closePairsSnapshot(level)) {
+            if (n >= maxPairs) break;
+            long a = pair[0];
+            long b = pair[1];
+            if (a <= 0 || b <= 0) continue;
+            if (done.contains(a) || done.contains(b)) continue;
+            Object sa = VS2ReflectionHelper.getShipById(level, a);
+            Object sb = VS2ReflectionHelper.getShipById(level, b);
+            if (sa == null || sb == null) continue;
+            long pick = pickClosePairVictim(level, sa, a, sb, b);
+            if (pick <= 0) continue;
+            Object ship = pick == a ? sa : sb;
+            // 近玩家保护：拆对也不能冻身边船（否则 VMod/驾驶立刻废）
+            if (!calmEligible(level, ship, true)) continue;
+            if (calmOne(ship, pick, FreezeReason.CLOSE_PAIR)) {
+                done.add(a);
+                done.add(b);
+                n++;
+            }
+        }
+        return n;
+    }
+
+    private static long pickClosePairVictim(ServerLevel level, Object sa, long a, Object sb, long b) {
+        boolean oa = isOccupied(level, sa);
+        boolean ob = isOccupied(level, sb);
+        if (oa && ob) return 0;
+        if (oa) return b;
+        if (ob) return a;
+        Life la = classifyByDistance(level, sa, VS2ReflectionHelper.getShipPos(sa));
+        Life lb = classifyByDistance(level, sb, VS2ReflectionHelper.getShipPos(sb));
+        int saScore = lifeCalmPriority(la);
+        int sbScore = lifeCalmPriority(lb);
+        if (saScore != sbScore) return saScore < sbScore ? a : b;
+        // 体积更大的优先冻（巨盒更贵）
+        double va = aabbVolume(VS2ReflectionHelper.getShipAABB(sa));
+        double vb = aabbVolume(VS2ReflectionHelper.getShipAABB(sb));
+        return va >= vb ? a : b;
+    }
+
+    private static int lifeCalmPriority(Life l) {
+        return switch (l) {
+            case FAR -> 0;
+            case PARKED -> 1;
+            case STANDBY -> 2;
+            default -> 3;
+        };
+    }
+
+    private static double aabbVolume(AABB aabb) {
+        if (aabb == null) return 0;
+        return aabb.getXsize() * aabb.getYsize() * aabb.getZsize();
+    }
+
+    /**
+     * 紧急休眠：按负载冻结 FAR/PARK（危急时含闲置 STANDBY）。
+     */
+    public static int emergencySleep(ServerLevel level) {
+        if (!autoSleepParked) return 0;
+        // STANDBY 永不进紧急休眠（近玩家）；只冻 FAR/远 PARK
+        int n = 0;
+        for (Object ship : VS2ReflectionHelper.getAllShips(level)) {
+            long id = VS2ReflectionHelper.getShipId(ship);
+            if (id <= 0 || FROZEN.contains(id)) continue;
+            if (!calmEligible(level, ship, true)) continue;
+            Vec3 vel = VS2ReflectionHelper.getShipVelocity(ship);
+            double speed = vel == null ? 0 : vel.length();
+            if (speed >= IDLE_SPEED_EPS) continue;
+            if (freezeShip(level, id, FreezeReason.EMERGENCY)) n++;
+        }
+        PhysicsLoadGovernor.recordEmergency(n);
+        return n;
+    }
+
+    /** 扫描并隔离非法船；并自动解除「姿态已正常」的误伤隔离 */
+    public static int containInvalidShips(ServerLevel level) {
+        if (level == null) return 0;
+        int n = 0;
+        for (Object ship : VS2ReflectionHelper.getAllShips(level)) {
+            long id = VS2ReflectionHelper.getShipId(ship);
+            if (id <= 0) continue;
+            if (!VS2ReflectionHelper.isShipPhysicallyValid(ship)) {
+                if (freezeInvalid(level, id)) n++;
+            } else if (INVALID.contains(id)) {
+                // 查船失败曾被误标为非法：姿态已正常则解除，恢复推力
+                FreezeReason fr = REASONS.get(id);
+                if (fr == FreezeReason.INVALID || fr == null) {
+                    unfreezeShip(level, id);
+                }
+            }
+        }
+        return n;
+    }
+
+    /**
+     * 负载回升后阶梯解冻：每批最多 {@code max} 艘，优先 FAR 的应急/危急/拆对。
+     * 不碰 INVALID / MANUAL / IDLE（IDLE 由有人上船解冻）。
+     */
+    public static int stagedRecoveryUnfreeze(ServerLevel level, int max) {
+        if (level == null || max <= 0) return 0;
+        EnumSet<FreezeReason> ok = EnumSet.of(
+                FreezeReason.EMERGENCY, FreezeReason.CRITICAL_CALM, FreezeReason.CLOSE_PAIR);
+        List<long[]> candidates = new ArrayList<>();
+        for (Long id : java.util.List.copyOf(FROZEN)) {
+            if (id == null || id <= 0) continue;
+            FreezeReason r = REASONS.get(id);
+            if (r == null || !ok.contains(r)) continue;
+            if (INVALID.contains(id)) continue;
+            Object ship = VS2ReflectionHelper.getShipById(level, id);
+            if (ship == null) continue;
+            Life life = classifyByDistance(level, ship, VS2ReflectionHelper.getShipPos(ship));
+            candidates.add(new long[]{id, lifeCalmPriority(life)});
+        }
+        candidates.sort(Comparator.comparingLong(a -> a[1]));
+        int n = 0;
+        for (long[] c : candidates) {
+            if (n >= max) break;
+            // 有人的交给 occupied 分支；这里只解冻无人应急船
+            Object ship = VS2ReflectionHelper.getShipById(level, c[0]);
+            if (ship != null && isOccupied(level, ship)) continue;
+            if (unfreezeShip(level, c[0])) n++;
+        }
+        return n;
+    }
+
+    /** 软调档回到 OK 时由 SoftTuner 回调 */
+    public static void onSoftRecovery(ServerLevel level) {
+        if (level == null) return;
+        long gt = level.getGameTime();
+        if (lastRecoveryUnfreezeAt >= 0 && gt - lastRecoveryUnfreezeAt < 40) return;
+        int n = stagedRecoveryUnfreeze(level, 4);
+        lastRecoveryUnfreezeAt = gt;
+        if (n > 0) {
+            PhysicsLoadGovernor.note("回升解冻 " + n + " 艘");
+        }
+    }
+
+    public static void serverTick(ServerLevel level) {
+        if (!VS2ReflectionHelper.isVS2Present()) return;
+        if (level.getGameTime() % CHECK_INTERVAL != 0) return;
+
+        long gt = level.getGameTime();
+        boolean scoreBlocks = PhysScoreRunner.busy() && !PhysScoreRunner.optsAllowed();
+
+        // 非法态优先隔离（跑分也不放过，避免污染采样）
+        containInvalidShips(level);
+
+        // CRITICAL：热岛整簇 + 近距拆对 + 分级 forceCalm
+        if (!scoreBlocks && autoSleepParked && PhysicsLoadGovernor.shouldCriticalCalm()) {
+            long lastCalm = PhysicsLoadGovernor.lastCriticalCalmAt();
+            if (lastCalm < 0 || gt - lastCalm >= 40) {
+                boolean includeParked = VSPhysicsSoftTuner.calmIncludeParked();
+                int n = forceCalmHottestIsland(level, 24);
+                if (lastClosePairCalmAt < 0 || gt - lastClosePairCalmAt >= 60) {
+                    int cp = forceCalmClosePairs(level, 4);
+                    if (cp > 0) lastClosePairCalmAt = gt;
+                    n += cp;
+                }
+                n += forceCalmByLife(level, includeParked);
+                PhysicsLoadGovernor.recordCriticalCalm(n);
+            }
+        }
+
+        // 体素暴涨：优先 FAR；若同时 WARN+ 再扫热岛
+        if (!scoreBlocks && autoSleepParked && PhysicsLoadGovernor.isExtremeMode()
+                && PhysicsVoxelGovernor.isVoxelElevated()
+                && PhysicsLoadGovernor.rawLoad() != PhysicsLoad.OK) {
+            long last = PhysicsLoadGovernor.lastEmergencyAt();
+            if (last < 0 || gt - last >= 60) {
+                int n = forceCalmByLife(level, false); // 只 FAR
+                if (PhysicsLoadGovernor.rawLoad() == PhysicsLoad.CRITICAL
+                        || PhysicsLoadGovernor.rawLoad() == PhysicsLoad.WARN) {
+                    n += forceCalmHottestIsland(level, 12);
+                }
+                if (n > 0) PhysicsLoadGovernor.recordEmergency(n);
+            }
+        }
+
+        // PhysTPS 告警：立刻批量冻闲船
+        if (!scoreBlocks && autoSleepParked && PhysicsLoadGovernor.shouldEmergencySleep()) {
+            long last = PhysicsLoadGovernor.lastEmergencyAt();
+            if (last < 0 || gt - last >= 40 || PhysicsLoadGovernor.lastEmergencyFrozen() == 0) {
+                emergencySleep(level);
+            }
+        }
+
+        // CRIT 持久：自动执行 SAFE 止血项（不开跑分/归因）
+        if (!scoreBlocks && PhysicsLoadGovernor.shouldAutoSafeAdvice()) {
+            if (lastAutoSafeAt < 0 || gt - lastAutoSafeAt >= 200) {
+                int n = PhysicsAdvisor.executeAutoSafe(level, null);
+                lastAutoSafeAt = gt;
+                if (n > 0) PhysicsLoadGovernor.note("自动SAFE×" + n);
+            }
+        }
+
+        // 负载 OK 阶梯回升解冻
+        if (!scoreBlocks && PhysicsLoadGovernor.okStreak() >= 100) {
+            if (lastRecoveryUnfreezeAt < 0 || gt - lastRecoveryUnfreezeAt >= 40) {
+                int n = stagedRecoveryUnfreeze(level, 4);
+                if (n > 0) {
+                    lastRecoveryUnfreezeAt = gt;
+                    PhysicsLoadGovernor.note("回升解冻 " + n + " 艘");
+                }
+            }
+        }
+
+        Set<Long> seen = ConcurrentHashMap.newKeySet();
+
+        for (Object ship : VS2ReflectionHelper.getAllShips(level)) {
+            long id = VS2ReflectionHelper.getShipId(ship);
+            if (id <= 0) continue;
+            seen.add(id);
+
+            // 已被自动冻住的 AI 船：立刻解冻，避免旧会话残留
+            if (isAiNamedShip(ship) && FROZEN.contains(id) && !INVALID.contains(id)
+                    && REASONS.get(id) != FreezeReason.MANUAL) {
+                unfreezeShip(level, id);
+                continue;
+            }
+
+            boolean occupied = isOccupied(level, ship);
+            Vec3 vel = VS2ReflectionHelper.getShipVelocity(ship);
+            double speed = vel == null ? 0 : vel.length();
+            boolean still = speed < IDLE_SPEED_EPS;
+            Vec3 pos = VS2ReflectionHelper.getShipPos(ship);
+            Life life = classify(level, ship, pos);
+
+            if (occupied) {
+                IDLE_SINCE.remove(id);
+                // 非法态：有人也不自动解冻，避免再次污染
+                if (FROZEN.contains(id) && !INVALID.contains(id)
+                        && REASONS.get(id) != FreezeReason.INVALID
+                        && REASONS.get(id) != FreezeReason.MANUAL) {
+                    // 必须走完整解冻：只清 FROZEN 不清 static → 旋翼/深度控「有力不动」
+                    unfreezeShip(level, id);
+                } else if (!INVALID.contains(id) && REASONS.get(id) != FreezeReason.MANUAL) {
+                    // 标记已空但仍可能残留 static（上次解冻失败）
+                    trySetStatic(ship, false);
+                }
+                continue;
+            }
+
+            // 靠近玩家的非手动/非法冻结：自动解冻（含 IDLE/休眠停泊误伤）
+            if (FROZEN.contains(id) && !INVALID.contains(id)) {
+                FreezeReason fr = REASONS.get(id);
+                if (fr != FreezeReason.MANUAL && fr != FreezeReason.INVALID) {
+                    Life near = classifyByDistance(level, ship, pos);
+                    if (near == Life.ACTIVE || near == Life.STANDBY) {
+                        unfreezeShip(level, id);
+                        continue;
+                    }
+                }
+            } else if (!INVALID.contains(id)) {
+                // 近玩家且未标记冻结：仍清残留 static，避免施力被 VS 静船吞掉
+                Life near = classifyByDistance(level, ship, pos);
+                if (near == Life.ACTIVE || near == Life.STANDBY) {
+                    trySetStatic(ship, false);
+                }
+            }
+
+            if (!still) {
+                IDLE_SINCE.remove(id);
+                continue;
+            }
+
+            if (FROZEN.contains(id)) {
+                // 休眠只靠 setStatic，禁止周期性清速度——否则 VMod/浮力还在时
+                // 旋翼与深度控算出的力会被下一秒清速抵消，表现为「LINK 有力但不下潜/不抬」。
+                continue;
+            }
+
+            if (!autoSleepParked || scoreBlocks) {
+                IDLE_SINCE.remove(id);
+                continue;
+            }
+
+            long need = PhysicsLoadGovernor.idleTicksRequired(life);
+            if (need == Long.MAX_VALUE) {
+                IDLE_SINCE.remove(id);
+                continue;
+            }
+
+            // 体素暴涨时 FAR 立即冻（仍受近玩家保护区约束）
+            if (PhysicsVoxelGovernor.isVoxelElevated() && life == Life.FAR
+                    && PhysicsLoadGovernor.rawLoad() != PhysicsLoad.OK
+                    && calmEligible(level, ship, false)) {
+                need = 0;
+            }
+
+            IDLE_SINCE.putIfAbsent(id, gt);
+            long idleFor = gt - IDLE_SINCE.getOrDefault(id, gt);
+            if (idleFor >= need) {
+                freezeShip(level, id, FreezeReason.IDLE);
+            }
+        }
+
+        FROZEN.removeIf(id -> !seen.contains(id));
+        REASONS.keySet().removeIf(id -> !FROZEN.contains(id));
+        INVALID.removeIf(id -> !seen.contains(id));
+        IDLE_SINCE.keySet().removeIf(id -> !seen.contains(id));
+        LAST_CONTROL_WAKE_GT.keySet().removeIf(id -> !seen.contains(id));
+    }
+
+    /**
+     * 冻结/解冻：委托 {@link VsPhysics#setStatic}（船 + PhysShip + GameTickForceApplier 一体）。
+     */
+    private static boolean trySetStatic(Object ship, boolean value) {
+        return VsPhysics.setStatic(ship, value);
+    }
+
+    /** 施力前公开入口 → {@link VsPhysics#wake} */
+    public static void unsetStaticForControl(Object ship) {
+        VsPhysics.wake(ship);
+    }
+
+    public static int countByLife(ServerLevel level, Life want) {
+        int n = 0;
+        for (Object ship : VS2ReflectionHelper.getAllShips(level)) {
+            Vec3 pos = VS2ReflectionHelper.getShipPos(ship);
+            if (classify(level, ship, pos) == want) n++;
+        }
+        return n;
+    }
+
+    /**
+     * 仅非法隔离才丢弃施力。
+     * 不要用 FROZEN 拦力：休眠应靠 setStatic；FROZEN 与 static 一旦不同步
+     *（VMod 拖得动、还能漂，但旋翼/深度控 GUI 出力却不动）就会整船推力假死。
+     */
+    public static boolean shouldBlockForces(long shipId) {
+        return shipId > 0 && INVALID.contains(shipId);
+    }
+
+    public static boolean isForceMagnitudeInvalid(double mag) {
+        return !Double.isFinite(mag) || Math.abs(mag) >= INVALID_FORCE_MAG;
+    }
+
+    /**
+     * 旋翼/深度控/舵机施力前唤醒：清自动冻结并 unset static。
+     * 手动冻结与非法隔离不唤醒。返回是否允许继续施力。
+     */
+    public static boolean ensureAwakeForControl(long shipId) {
+        if (shipId <= 0) return true;
+        if (INVALID.contains(shipId)) return false;
+        FreezeReason fr = REASONS.get(shipId);
+        if (fr == FreezeReason.MANUAL) return false;
+        boolean frozen = FROZEN.contains(shipId);
+        // 非冻结时每秒最多清一次残留 static，避免每 tick 反射
+        if (!frozen) {
+            long gt = PhysicsLoadGovernor.gameTime();
+            Long last = LAST_CONTROL_WAKE_GT.putIfAbsent(shipId, gt);
+            if (last != null) {
+                if (gt - last < 20) return true;
+                LAST_CONTROL_WAKE_GT.put(shipId, gt);
+            }
+        }
+        try {
+            var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+            if (server == null) return !frozen;
+            for (ServerLevel level : server.getAllLevels()) {
+                Object ship = VS2ReflectionHelper.getShipById(level, shipId);
+                if (ship == null) continue;
+                if (frozen) {
+                    unfreezeShip(level, shipId);
+                } else {
+                    trySetStatic(ship, false);
+                }
+                LAST_CONTROL_WAKE_GT.put(shipId, PhysicsLoadGovernor.gameTime());
+                return !shouldBlockForces(shipId);
+            }
+        } catch (Throwable ignored) {}
+        return !shouldBlockForces(shipId);
+    }
+}

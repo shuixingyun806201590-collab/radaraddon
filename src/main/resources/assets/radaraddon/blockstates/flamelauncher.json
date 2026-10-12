@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "radaraddon:block/flamelauncher" },
+    "facing=east": { "model": "radaraddon:block/flamelauncher", "y": 90 },
+    "facing=south": { "model": "radaraddon:block/flamelauncher", "y": 180 },
+    "facing=west": { "model": "radaraddon:block/flamelauncher", "y": 270 }
+  }
+}

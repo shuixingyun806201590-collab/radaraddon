@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/ba__jun_hui_4",
+  "textures": {
+    "all": "radaraddon:block/ba__jun_hui_4",
+    "particle": "radaraddon:block/ba__jun_hui_4",
+    "2": "radaraddon:block/ba__jun_hui_4"
+  },
+  "render_type": "cutout_mipped"
+}

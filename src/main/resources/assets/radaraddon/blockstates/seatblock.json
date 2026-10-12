@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "radaraddon:block/seatblock" },
+    "facing=east": { "model": "radaraddon:block/seatblock", "y": 90 },
+    "facing=south": { "model": "radaraddon:block/seatblock", "y": 180 },
+    "facing=west": { "model": "radaraddon:block/seatblock", "y": 270 }
+  }
+}

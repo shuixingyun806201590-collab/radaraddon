@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/tie_shi_zi_biao_zhi_",
+  "textures": {
+    "all": "radaraddon:block/tie_shi_zi_biao_zhi_",
+    "particle": "radaraddon:block/tie_shi_zi_biao_zhi_",
+    "0": "radaraddon:block/tie_shi_zi_biao_zhi_"
+  },
+  "render_type": "cutout_mipped"
+}

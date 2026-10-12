@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/mei_guo_kong_jun_di_ke_shi_hua_",
+  "textures": {
+    "all": "radaraddon:block/mei_guo_kong_jun_di_ke_shi_hua_",
+    "particle": "radaraddon:block/mei_guo_kong_jun_di_ke_shi_hua_",
+    "1": "radaraddon:block/mei_guo_kong_jun_di_ke_shi_hua_"
+  },
+  "render_type": "cutout_mipped"
+}

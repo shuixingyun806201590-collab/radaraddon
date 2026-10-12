@@ -1,0 +1,44 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "radaraddon:ds_figurine",
+          "functions": [
+            {
+              "function": "minecraft:copy_nbt",
+              "source": "block_entity",
+              "ops": [
+                {"source": "fig", "target": "BlockEntityTag.fig", "op": "replace"},
+                {"source": "ship", "target": "BlockEntityTag.ship", "op": "replace"},
+                {"source": "sx", "target": "BlockEntityTag.sx", "op": "replace"},
+                {"source": "sy", "target": "BlockEntityTag.sy", "op": "replace"},
+                {"source": "sz", "target": "BlockEntityTag.sz", "op": "replace"},
+                {"source": "gen", "target": "BlockEntityTag.gen", "op": "replace"},
+                {"source": "view", "target": "BlockEntityTag.view", "op": "replace"},
+                {"source": "zoom", "target": "BlockEntityTag.zoom", "op": "replace"},
+                {"source": "yaw", "target": "BlockEntityTag.yaw", "op": "replace"},
+                {"source": "nx", "target": "BlockEntityTag.nx", "op": "replace"},
+                {"source": "ny", "target": "BlockEntityTag.ny", "op": "replace"},
+                {"source": "nz", "target": "BlockEntityTag.nz", "op": "replace"},
+                {"source": "kind", "target": "BlockEntityTag.kind", "op": "replace"},
+                {"source": "grain", "target": "BlockEntityTag.grain", "op": "replace"},
+                {"source": "pal", "target": "BlockEntityTag.pal", "op": "replace"},
+                {"source": "vox", "target": "BlockEntityTag.vox", "op": "replace"},
+                {"source": "crew", "target": "BlockEntityTag.crew", "op": "replace"}
+              ]
+            }
+          ]
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ]
+    }
+  ]
+}

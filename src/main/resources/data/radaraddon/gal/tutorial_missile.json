@@ -1,0 +1,116 @@
+{
+  "id": "tutorial_missile",
+  "title": "教程·导弹挂架",
+  "published": true,
+  "builtin": true,
+  "nodes": [
+    {
+      "id": "n0",
+      "speaker": "米露",
+      "portrait": "idle",
+      "text": "挂架。空架装弹、搜索锁、STORES 开火。上一课停在「锁定之后弹药才知道往哪飞」。",
+      "next": "n1",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n1",
+      "speaker": "米露",
+      "portrait": "talk_pout",
+      "text": "挂架必须跟搜索雷达同船。空架子放甲板上，手里拿对应导弹右键，它会变成带弹的架子。空着手右键没戏。漏斗和 Create 机械臂也能装。",
+      "next": "n2",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n2",
+      "speaker": "米露",
+      "portrait": "wonder",
+      "text": "很多弹要锁。搜索 SCAN 找到人，点航迹锁定，制导才有去处。挂架自己不找人。",
+      "next": "n3",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n3",
+      "speaker": "米露",
+      "portrait": "smile",
+      "text": "开火走弹药页：机载叫 STORES，舰上火控 WEAPONS，都是同一套挂架。MASTER ARM 拔销，再 FIRE。没锁、没弹、没 ARM，按了也没反应。",
+      "next": "n4",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n4",
+      "speaker": "米露",
+      "portrait": "gentle",
+      "text": "右边大窗就是思索。会先亮挂架，再装填、锁、ARM、离架。点进去看全屏，ESC 回来。",
+      "next": "n5",
+      "media": "lesson:missile_rack",
+      "choices": []
+    },
+    {
+      "id": "n5",
+      "speaker": "米露",
+      "portrait": "wry",
+      "text": "离架之后挂架变回空的。下一发还是拿导弹右键。别指望墙上屏幕给你拖弹药——没有那种墙。",
+      "next": "n6",
+      "media": "lesson:missile_rack",
+      "choices": []
+    },
+    {
+      "id": "n6",
+      "speaker": "米露",
+      "portrait": "brow_open",
+      "text": "近距格斗弹、不少防空弹都要搜索或火控锁。激光弹还要吊舱。这一课只把「装填 → 锁定 → 发射」走通。",
+      "next": "n7",
+      "media": "lesson:missile_rack",
+      "choices": []
+    },
+    {
+      "id": "n7",
+      "speaker": "米露",
+      "portrait": "shade_sneer",
+      "text": "小测验。空挂架怎么变成带弹的？",
+      "next": "",
+      "media": "",
+      "choices": [
+        { "label": "手里拿对应导弹右键", "next": "n_ok" },
+        { "label": "空着手右键就行", "next": "n_bad" },
+        { "label": "从墙上屏幕拖进去", "next": "n_bad" }
+      ]
+    },
+    {
+      "id": "n_bad",
+      "speaker": "米露",
+      "portrait": "dislike",
+      "text": "……回去看思索。空挂架，手里拿对的那发导弹，右键。墙上没有魔法屏幕。",
+      "next": "n4",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n_ok",
+      "speaker": "米露",
+      "portrait": "smirk",
+      "cmd": "flag set tutorial_missile_done",
+      "text": "及格。这一课也记在频道里了。船坞进出、机载雷达还在桌上。你先去船上装挂架。",
+      "next": "n_end",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n_end",
+      "speaker": "米露",
+      "portrait": "gentle",
+      "text": "需要再看思索，随时回教程目录。",
+      "next": "",
+      "media": "",
+      "choices": [
+        { "label": "教程目录", "next": "@tutorial_hub" },
+        { "label": "回大厅对话", "next": "@welcome" },
+        { "label": "挂断", "next": "" }
+      ]
+    }
+  ]
+}

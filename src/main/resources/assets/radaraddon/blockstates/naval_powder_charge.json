@@ -1,0 +1,30 @@
+{
+  "variants": {
+    "axis=x,damp=false": {
+      "model": "radaraddon:block/naval_powder_charge",
+      "x": 90,
+      "y": 90
+    },
+    "axis=x,damp=true": {
+      "model": "radaraddon:block/naval_powder_charge",
+      "x": 90,
+      "y": 90
+    },
+    "axis=y,damp=false": {
+      "model": "radaraddon:block/naval_powder_charge"
+    },
+    "axis=y,damp=true": {
+      "model": "radaraddon:block/naval_powder_charge"
+    },
+    "axis=z,damp=false": {
+      "model": "radaraddon:block/naval_powder_charge",
+      "x": 90,
+      "y": 180
+    },
+    "axis=z,damp=true": {
+      "model": "radaraddon:block/naval_powder_charge",
+      "x": 90,
+      "y": 180
+    }
+  }
+}

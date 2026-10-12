@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/liu_dan_ji_pao_",
+  "textures": {
+    "all": "radaraddon:block/liu_dan_ji_pao_",
+    "particle": "radaraddon:block/liu_dan_ji_pao_",
+    "1": "radaraddon:block/liu_dan_ji_pao_"
+  },
+  "render_type": "solid"
+}

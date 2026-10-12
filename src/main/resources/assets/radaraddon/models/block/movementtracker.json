@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/xing_dong_zhen_ce_qi_",
+  "textures": {
+    "all": "radaraddon:block/xing_dong_zhen_ce_qi_",
+    "particle": "radaraddon:block/xing_dong_zhen_ce_qi_",
+    "1": "radaraddon:block/xing_dong_zhen_ce_qi_"
+  },
+  "render_type": "solid"
+}

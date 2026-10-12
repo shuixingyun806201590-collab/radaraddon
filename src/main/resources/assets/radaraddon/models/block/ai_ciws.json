@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "radaraddon:item/jin_fang_pao_xi_tong_tu_biao_"
+  }
+}

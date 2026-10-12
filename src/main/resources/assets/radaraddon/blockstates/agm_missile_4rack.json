@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/agm_missile_4rack"
+    },
+    "facing=east": {
+      "model": "radaraddon:block/agm_missile_4rack",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/agm_missile_4rack",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/agm_missile_4rack",
+      "y": 270
+    }
+  }
+}

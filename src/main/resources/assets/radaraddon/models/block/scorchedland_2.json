@@ -1,0 +1,11 @@
+{
+  "parent": "block/grass_block",
+  "textures": {
+    "bottom": "radaraddon:block/jiao_tu_bottom",
+    "top": "radaraddon:block/jiao_tu_2top",
+    "side": "radaraddon:block/jiao_tu_2side",
+    "overlay": "radaraddon:block/jiao_tu_2side",
+    "particle": "radaraddon:block/jiao_tu_bottom"
+  },
+  "render_type": "solid"
+}

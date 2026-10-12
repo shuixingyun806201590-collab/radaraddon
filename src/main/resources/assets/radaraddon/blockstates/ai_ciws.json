@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "radaraddon:block/ai_ciws" },
+    "facing=east": { "model": "radaraddon:block/ai_ciws", "y": 90 },
+    "facing=south": { "model": "radaraddon:block/ai_ciws", "y": 180 },
+    "facing=west": { "model": "radaraddon:block/ai_ciws", "y": 270 }
+  }
+}

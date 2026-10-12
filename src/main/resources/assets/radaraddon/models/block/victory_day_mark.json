@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/wei_guo_zhan_zheng_sheng_li_ri_biao_zhi_",
+  "textures": {
+    "all": "radaraddon:block/wei_guo_zhan_zheng_sheng_li_ri_biao_zhi_",
+    "particle": "radaraddon:block/wei_guo_zhan_zheng_sheng_li_ri_biao_zhi_",
+    "0": "radaraddon:block/wei_guo_zhan_zheng_sheng_li_ri_biao_zhi_"
+  },
+  "render_type": "cutout_mipped"
+}

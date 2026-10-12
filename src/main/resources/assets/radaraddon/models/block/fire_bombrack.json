@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/ning_gu_qi_you_dan_gua_jia_",
+  "textures": {
+    "all": "radaraddon:block/ning_gu_qi_you_dan_gua_jia_",
+    "particle": "radaraddon:block/ning_gu_qi_you_dan_gua_jia_",
+    "2": "radaraddon:block/ning_gu_qi_you_dan_gua_jia_"
+  },
+  "render_type": "solid"
+}

@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/gong_ding_di_lei_",
+  "textures": {
+    "all": "radaraddon:block/gong_ding_di_lei_",
+    "particle": "radaraddon:block/gong_ding_di_lei_",
+    "0": "radaraddon:block/gong_ding_di_lei_"
+  },
+  "render_type": "solid"
+}

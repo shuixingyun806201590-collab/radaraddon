@@ -1,0 +1,10 @@
+{
+  "parent": "minecraft:block/orientable_with_bottom",
+  "textures": {
+    "particle": "radaraddon:block/submersible_controller_side",
+    "bottom": "radaraddon:block/submersible_controller_bottom",
+    "top": "radaraddon:block/submersible_controller_top",
+    "front": "radaraddon:block/submersible_controller_front",
+    "side": "radaraddon:block/submersible_controller_side"
+  }
+}

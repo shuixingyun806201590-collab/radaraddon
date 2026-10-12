@@ -1,0 +1,7 @@
+{
+  "parent": "radaraddon:custom/ji_pao_diao_cang_",
+  "textures": {
+    "particle": "radaraddon:block/ji_pao_diao_cang_",
+    "0": "radaraddon:block/ji_pao_diao_cang_"
+  }
+}

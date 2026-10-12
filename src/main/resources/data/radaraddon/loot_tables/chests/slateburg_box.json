@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "rolls": { "min": 6, "max": 10 },
+      "entries": [
+        { "type": "minecraft:item", "name": "createbigcannons:he_shell", "weight": 5, "functions": [{ "function": "minecraft:set_count", "count": { "min": 2, "max": 6 } }] },
+        { "type": "minecraft:item", "name": "createbigcannons:ap_shell", "weight": 5, "functions": [{ "function": "minecraft:set_count", "count": { "min": 2, "max": 6 } }] },
+        { "type": "minecraft:item", "name": "createbigcannons:ap_shot", "weight": 4, "functions": [{ "function": "minecraft:set_count", "count": { "min": 2, "max": 6 } }] },
+        { "type": "minecraft:item", "name": "createbigcannons:shrapnel_shell", "weight": 4, "functions": [{ "function": "minecraft:set_count", "count": { "min": 2, "max": 6 } }] },
+        { "type": "minecraft:item", "name": "createbigcannons:solid_shot", "weight": 3, "functions": [{ "function": "minecraft:set_count", "count": { "min": 2, "max": 6 } }] },
+        { "type": "minecraft:item", "name": "createbigcannons:bag_of_grapeshot", "weight": 3, "functions": [{ "function": "minecraft:set_count", "count": { "min": 2, "max": 4 } }] },
+        { "type": "minecraft:item", "name": "createbigcannons:powder_charge", "weight": 4, "functions": [{ "function": "minecraft:set_count", "count": { "min": 2, "max": 6 } }] },
+        { "type": "minecraft:item", "name": "cbcmoreshells:apbc_shell", "weight": 4, "functions": [{ "function": "minecraft:set_count", "count": { "min": 2, "max": 4 } }] },
+        { "type": "minecraft:item", "name": "cbcmoreshells:hesh_shell", "weight": 3, "functions": [{ "function": "minecraft:set_count", "count": { "min": 2, "max": 4 } }] },
+        { "type": "minecraft:item", "name": "cbcmoreshells:incendiary_he_shell", "weight": 3, "functions": [{ "function": "minecraft:set_count", "count": { "min": 2, "max": 4 } }] },
+        { "type": "minecraft:item", "name": "createbigcannons:steel_cannon_barrel", "weight": 2 },
+        { "type": "minecraft:item", "name": "createbigcannons:steel_cannon_chamber", "weight": 2 },
+        { "type": "minecraft:item", "name": "createbigcannons:steel_screw_breech", "weight": 2 },
+        { "type": "minecraft:item", "name": "createbigcannons:steel_sliding_breech", "weight": 2 },
+        { "type": "minecraft:item", "name": "createbigcannons:built_up_steel_cannon_barrel", "weight": 1 },
+        { "type": "minecraft:item", "name": "createbigcannons:built_up_steel_cannon_chamber", "weight": 1 },
+        { "type": "minecraft:item", "name": "cbcmoreshells:steel_single_cannon_barrel", "weight": 1 },
+        { "type": "minecraft:item", "name": "cbcmoreshells:steel_single_cannon_chamber", "weight": 1 },
+        { "type": "minecraft:item", "name": "cbcmoreshells:large_steel_single_cannon_barrel", "weight": 1 },
+        { "type": "minecraft:item", "name": "cbcmoreshells:large_steel_single_cannon_quickfiring_breech", "weight": 1 }
+      ]
+    }
+  ]
+}

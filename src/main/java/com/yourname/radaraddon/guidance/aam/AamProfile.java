@@ -1,0 +1,110 @@
+package com.yourname.radaraddon.guidance.aam;
+
+import com.yourname.radaraddon.combat.CombatRangeConfig;
+
+/**
+ * 空空弹性能档案 — 对齐 DCS/WT 简化模型：
+ * 视场锥、诱饵敏感度、陷波窗、ECM、照射需求、pitbull 距离。
+ */
+public record AamProfile(
+        AamKind kind,
+        /** 飞行中导引头半锥角（度）；挂架截获见 {@link #railHalfConeDeg()} */
+        double seekerHalfConeDeg,
+        /** 最大导引头作用距离（格） */
+        double seekerRange,
+        /** 红外：视场内热焰每 tick 被诱偏概率 */
+        double flareSeduceChance,
+        /** 雷达：陷波（目标相对速度近似 0）时每 tick 丢锁概率 */
+        double notchLoseChance,
+        /** 目标舰受电子干扰时每 tick 丢锁概率 */
+        double ecmLoseChance,
+        /** 半主动：全程需要发射平台照射 */
+        boolean requiresIllumination,
+        /** 主动弹：进入该距离开导引头（pitbull） */
+        double pitbullRange,
+        /** 近炸/空爆：脱靶超过该距离自毁（IR 尤其） */
+        double selfDestructMiss,
+        /** 爆炸力相对面包默认的倍率（SARH 更大） */
+        float warheadScale,
+        /** 导引头万向节机械限位（度） */
+        double gimbalLimitDeg,
+        /** 导引头每 tick 最大跟踪角速度（度） */
+        double gimbalSlewDeg,
+        /** 出锥后进入惯导前的短记忆 */
+        int memoryHoldTicks,
+        /** 出锥后判定丢锁/空爆的上限 */
+        int memoryLostTicks,
+        String displayName
+) {
+    public boolean isIr() { return kind.isIr(); }
+    public boolean isRadar() { return kind.isRadar(); }
+
+    /**
+     * 频道锁生物由频道本身提供连续照射；仍保留同弹种 FOV、诱饵、ECM 与过靶规则。
+     */
+    public AamProfile forLivingTarget() {
+        if (!requiresIllumination) return this;
+        return new AamProfile(kind, seekerHalfConeDeg, seekerRange,
+                flareSeduceChance, notchLoseChance, ecmLoseChance,
+                false, seekerRange, selfDestructMiss, warheadScale,
+                gimbalLimitDeg, gimbalSlewDeg, memoryHoldTicks, memoryLostTicks, displayName);
+    }
+
+    /**
+     * 未发射：挂架/HUD 截获半锥，比飞行中宽。出膛后仍用 {@link #seekerHalfConeDeg}。
+     */
+    public double railHalfConeDeg() {
+        return switch (kind) {
+            case IR_FOX2, AA_IR_RADAR -> 45.0;
+            case SARH_FOX1, ARH_FOX3_MED -> 62.0;
+            case ARH_FOX3_FAR -> 58.0;
+            case VLS_SAM -> 36.0;
+            default -> seekerHalfConeDeg;
+        };
+    }
+
+    public static AamProfile of(AamKind kind) {
+        return switch (kind) {
+            case IR_FOX2 -> new AamProfile(
+                    kind, 25.0, CombatRangeConfig.CLOSE_AAM_LOCK,
+                    0.42, 0.0, 0.0,
+                    false, 0.0, 12.0, 1.0f,
+                    45.0, 12.0, 10, 25,
+                    "FOX-2 IR 近距");
+            case AA_IR_RADAR -> new AamProfile(
+                    kind, 25.0, CombatRangeConfig.AA_DUAL_LOCK,
+                    0.36, 0.10, 0.05,
+                    false, 0.0, 12.0, 1.0f,
+                    42.0, 9.0, 10, 28,
+                    "防空 红外+雷达");
+            case VLS_SAM -> new AamProfile(
+                    kind, 22.0, CombatRangeConfig.VLS_SAM_LOCK,
+                    0.10, 0.08, 0.05,
+                    false, 0.0, 14.0, 0.55f,
+                    35.0, 6.0, 12, 32,
+                    "垂发防空");
+            case SARH_FOX1 -> new AamProfile(
+                    kind, 18.0, CombatRangeConfig.MEDIUM_AAM_LOCK,
+                    0.0, 0.12, 0.07,
+                    true, 0.0, 18.0, 1.45f,
+                    32.0, 5.5, 10, 20,
+                    "FOX-1 SARH 中距");
+            case ARH_FOX3_MED -> new AamProfile(
+                    kind, 18.0, CombatRangeConfig.MEDIUM_AAM_LOCK,
+                    0.0, 0.11, 0.06,
+                    false, CombatRangeConfig.MEDIUM_AAM_LOCK * 0.55, 18.0, 1.2f,
+                    35.0, 6.0, 12, 24,
+                    "FOX-3 ARH 中距");
+            case ARH_FOX3_FAR -> new AamProfile(
+                    kind, 16.0, CombatRangeConfig.FAR_AAM_FLY,
+                    0.0, 0.10, 0.05,
+                    false, CombatRangeConfig.FAR_AAM_ACTIVE_AFTER, 20.0, 1.25f,
+                    30.0, 5.0, 14, 26,
+                    "FOX-3 ARH 远距");
+            default -> new AamProfile(
+                    AamKind.NONE, 45.0, 500.0,
+                    0, 0, 0, false, 0, 30, 1f,
+                    45.0, 10.0, 12, 24, "非空空");
+        };
+    }
+}

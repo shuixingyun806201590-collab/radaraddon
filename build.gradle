@@ -1,0 +1,158 @@
+plugins {
+    id 'eclipse'
+    id 'idea'
+    id 'net.minecraftforge.gradle' version '[6.0,6.2)'
+}
+
+version = '1.5.5'
+group = 'com.yourname.radaraddon'
+
+base {
+    archivesName = 'radar-standalone'
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+jar {
+    manifest {
+        attributes([
+                'MixinConfigs': 'mixins.radaraddon.json',
+                'Specification-Title': 'radaraddon',
+                'Specification-Version': '1',
+                'Implementation-Title': project.name,
+                'Implementation-Version': project.version
+        ])
+    }
+}
+
+// Production Forge needs SRG names — never deploy the Mojmap jar alone.
+tasks.named('jar').configure { finalizedBy('reobfJar') }
+
+sourceSets {
+    sealtool {
+        java.srcDir 'tools/seal'
+    }
+}
+
+tasks.register('sealCores', JavaExec) {
+    dependsOn tasks.named('reobfJar'), tasks.named('compileSealtoolJava')
+    classpath = sourceSets.sealtool.output
+    mainClass.set('sealtool.SealJar')
+    doFirst {
+        def paths = new LinkedHashSet<String>()
+        tasks.named('reobfJar').get().outputs.files.files.each { File f ->
+            if (f.name.endsWith('.jar')) {
+                paths.add(f.absolutePath)
+            }
+        }
+        File libs = file("build/libs/radar-standalone-${project.version}.jar")
+        if (libs.exists()) {
+            paths.add(libs.absolutePath)
+        }
+        if (paths.isEmpty()) {
+            throw new GradleException('sealCores: no jar')
+        }
+        args = paths.toList()
+        println('seal ' + paths)
+    }
+}
+
+minecraft {
+    mappings channel: 'official', version: '1.20.1'
+    copyIdeResources = true
+
+    runs {
+        configureEach {
+            workingDirectory project.file('run')
+            property 'forge.logging.markers', 'REGISTRIES'
+            property 'forge.logging.console.level', 'debug'
+            mods {
+                radaraddon {
+                    source sourceSets.main
+                }
+            }
+        }
+        client {
+        }
+        server {
+        }
+    }
+}
+afterEvaluate {
+    tasks.named('reobfJar').configure { finalizedBy('sealCores') }
+}
+
+repositories {
+    mavenCentral()
+    flatDir {
+        dirs 'libs'
+    }
+    // 如果需要通过 Maven 自动拉取 Create Big Cannons，取消下面注释：
+    // maven { url = "https://cursemaven.com" }
+    // maven { url = "https://maven.tterrag.com/" }
+    // maven { url = "https://maven.realrobotix.me/master/" }
+}
+
+dependencies {
+    minecraft 'net.minecraftforge:forge:1.20.1-47.2.0'
+    compileOnly 'org.joml:joml:1.10.4'
+    implementation 'org.spongepowered:mixin:0.8.5'
+    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+
+    // VS 2.3.0-beta.10（TAOV 生产栈）。2.4 jar 仍在 libs/，勿同时进 classpath。
+    implementation files('libs/_backup_vs23_valkyrienskies-120-2.3.0-beta.10.jar')
+
+    // Create 5 + CBC（TAOV 包运行时同栈）
+    implementation fg.deobf(files('libs/createbigcannons-5.8.3edited.jar'))
+    implementation fg.deobf(files('libs/create-1.20.1-0.5.1.j.jar'))
+    // Flywheel（Create jarjar 内嵌；Mixin 签名需要 VirtualRenderWorld）
+    compileOnly fg.deobf(files('libs/flywheel-forge-1.20.1-0.6.11-13.jar'))
+    // cbcmoreshells 已经是 deobfuscated 的，直接引用
+    compileOnly files('libs/cbcmoreshells-0.2.23.jar')
+
+    // TAOV：compileOnly（Mixin 目标对照）；运行时由整合包提供
+    compileOnly files('libs/The Adventure of Valkyrien-Skies Forge-1.20.1-0.7.2-all.jar')
+    // ControlCraft PhysShipWrapper 依赖 VS Ship 接口；正式 VS jar 未导出该 api 类，用 stub 仅供编译
+    compileOnly files('libs/vs-api-ship-stub.jar')
+    // VS core api（jarjar 内嵌）：ShipForcesInducer / PhysShip，供旋翼·深度控物理线程施力
+    compileOnly files('libs/vs-core-api-2.3.jar')
+    // 控制学（ControlCraft）：PhysShipWrapper 施力削峰 Mixin
+    compileOnly files('libs/controlcraft-2.24.13.jar')
+    compileOnly files('libs/luaj-3.0.2.jar')
+    compileOnly files('libs/cc-tweaked-1.20.1-forge-1.115.0.jar')
+
+    // Immersive Aircraft / Warfare Wings：航母幽灵机为运行时反射软依赖，无需 compileOnly
+
+    // Simple Voice Chat：电台 PTT 定位转发（不打包）
+    compileOnly files('libs/voicechat-forge-1.20.1-2.6.11.jar')
+
+    // GeckoLib：旋翼 geo 渲染（运行时由整合包提供，不打包）
+    compileOnly fg.deobf(files('libs/geckolib-forge-1.20.1-4.7.jar'))
+
+    // Polymorph：专用服 0.49.3 LinkedList NPE 会跳过全部 BE（compileOnly，不打包）
+    compileOnly files('libs/polymorph-forge-0.49.3+1.20.1.jar')
+
+    // Embeddium：船坞面剔除修补（compileOnly，运行时由整合包提供）
+    compileOnly files('libs/embeddium-0.3.31+mc1.20.1.jar')
+
+    // 如果需要通过 Maven 自动拉取 CBC / RPL，取消下面注释：
+    // compileOnly fg.deobf("curse.maven:createbigcannons-646668:6064368")
+    // compileOnly fg.deobf("com.rbasamoyai:ritchiesprojectilelib:2.0.0+mc.1.20.1-forge-build.182") { transitive = false }
+}
+
+processResources {
+    filteringCharset = 'UTF-8'
+
+    def buildProps = [
+        'version': version,
+        'mc_version': '1.20.1'
+    ]
+    inputs.properties buildProps
+    filesMatching('META-INF/mods.toml') {
+        expand buildProps
+    }
+}

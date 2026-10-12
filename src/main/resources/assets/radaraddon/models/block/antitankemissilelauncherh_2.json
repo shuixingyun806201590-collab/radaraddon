@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/fan_tan_ke_dao_dan_fa_she_qi_zhong_zhi_h2",
+  "textures": {
+    "all": "radaraddon:block/fan_tan_ke_dao_dan_fa_she_qi_zhong_zhi_",
+    "particle": "radaraddon:block/fan_tan_ke_dao_dan_fa_she_qi_zhong_zhi_",
+    "1": "radaraddon:block/fan_tan_ke_dao_dan_fa_she_qi_zhong_zhi_"
+  },
+  "render_type": "solid"
+}

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/cruisemissileblock"
+    },
+    "facing=east": {
+      "model": "radaraddon:block/cruisemissileblock",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/cruisemissileblock",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/cruisemissileblock",
+      "y": 270
+    }
+  }
+}

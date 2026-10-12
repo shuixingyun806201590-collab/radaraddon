@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "top": "radaraddon:block/ballistic_assist_top",
+    "front": "radaraddon:block/ballistic_assist",
+    "side": "radaraddon:block/ballistic_assist_side"
+  }
+}

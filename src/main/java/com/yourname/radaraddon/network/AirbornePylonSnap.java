@@ -1,0 +1,229 @@
+package com.yourname.radaraddon.network;
+
+import com.yourname.radaraddon.LaserPodRackScan;
+import com.yourname.radaraddon.munition.MunitionLoad;
+import com.yourname.radaraddon.munition.MunitionLoadHud;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.Level;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * 机载雷达 S2C 挂架快照。必须是普通顶层类：record 走 BE tick 会被 Forge ModuleClassLoader CNF。
+ */
+public final class AirbornePylonSnap {
+    public static final int MAX = LaserPodRackScan.FCR_MAX_SLOTS;
+
+    public final byte kind;
+    public final byte count;
+    public final boolean loaded;
+    public final BlockPos pos;
+    public final byte armingPct;
+    public final byte readyCount;
+    public final byte tubeMax;
+    public final byte fuelPct;
+    public final byte fuelTgt;
+    public final String call;
+
+    public AirbornePylonSnap(byte kind, byte count, boolean loaded, BlockPos pos,
+                             byte armingPct, byte readyCount, byte tubeMax, byte fuelPct, byte fuelTgt,
+                             String call) {
+        this.kind = kind;
+        this.count = count;
+        this.loaded = loaded;
+        this.pos = pos;
+        this.armingPct = armingPct;
+        this.readyCount = readyCount;
+        this.tubeMax = tubeMax;
+        this.fuelPct = fuelPct;
+        this.fuelTgt = fuelTgt;
+        this.call = call == null ? "" : call;
+    }
+
+    public byte kind() { return kind; }
+    public byte count() { return count; }
+    public boolean loaded() { return loaded; }
+    public BlockPos pos() { return pos; }
+    public byte armingPct() { return armingPct; }
+    public byte readyCount() { return readyCount; }
+    public byte tubeMax() { return tubeMax; }
+    public byte fuelPct() { return fuelPct; }
+    public byte fuelTgt() { return fuelTgt; }
+    public String call() { return call == null ? "" : call; }
+
+    public static void write(FriendlyByteBuf buf, AirbornePylonSnap s) {
+        if (buf == null || s == null || s.pos == null) {
+            throw new IllegalArgumentException("pylon");
+        }
+        buf.writeByte(s.kind);
+        buf.writeByte(s.count);
+        buf.writeBoolean(s.loaded);
+        buf.writeBlockPos(s.pos);
+        buf.writeByte(s.armingPct);
+        buf.writeByte(s.readyCount);
+        buf.writeByte(s.tubeMax);
+        buf.writeByte(s.fuelPct);
+        buf.writeByte(s.fuelTgt);
+        buf.writeUtf(capCall(s.call()), com.yourname.radaraddon.aam.AamRackSettings.CALL_MAX);
+    }
+
+    /** writeUtf(max) 超长会 EncoderException，把整份机载雷达包丢掉。 */
+    private static String capCall(String call) {
+        String s = com.yourname.radaraddon.aam.AamRackSettings.sanitizeCall(call);
+        int max = com.yourname.radaraddon.aam.AamRackSettings.CALL_MAX;
+        if (s.length() > max) s = s.substring(0, max);
+        byte[] utf = s.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        int cap = max * 3;
+        if (utf.length <= cap) return s;
+        int n = s.length();
+        while (n > 0 && s.substring(0, n).getBytes(java.nio.charset.StandardCharsets.UTF_8).length > cap) n--;
+        return n <= 0 ? "" : s.substring(0, n);
+    }
+
+    public static AirbornePylonSnap read(FriendlyByteBuf buf) {
+        return new AirbornePylonSnap(buf.readByte(), buf.readByte(), buf.readBoolean(), buf.readBlockPos(),
+                buf.readByte(), buf.readByte(), buf.readByte(), buf.readByte(), buf.readByte(),
+                buf.readUtf(com.yourname.radaraddon.aam.AamRackSettings.CALL_MAX));
+    }
+
+    public static void skip(FriendlyByteBuf buf) {
+        read(buf);
+    }
+
+    public static List<AirbornePylonSnap> fromScan(List<LaserPodRackScan.Slot> slots) {
+        return fromScan(null, slots);
+    }
+
+    public static List<AirbornePylonSnap> fromScan(Level level, List<LaserPodRackScan.Slot> slots) {
+        List<AirbornePylonSnap> out = new ArrayList<>();
+        if (slots == null || slots.isEmpty()) return out;
+        int n = Math.min(MAX, slots.size());
+        for (int i = 0; i < n; i++) {
+            try {
+                LaserPodRackScan.Slot s = slots.get(i);
+                if (s == null || s.pos() == null) continue;
+                MunitionLoadHud h = MunitionLoadHud.NONE;
+                if (level != null) {
+                    try {
+                        h = MunitionLoad.hud(level, s.pos(), s.kind(), s.count());
+                    } catch (Throwable ignored) {
+                        h = MunitionLoadHud.NONE;
+                    }
+                    if (h == null) h = MunitionLoadHud.NONE;
+                }
+                out.add(new AirbornePylonSnap(
+                        s.kind(),
+                        (byte) Mth.clamp(s.count(), 0, 127),
+                        s.loaded(),
+                        s.pos().immutable(),
+                        h.armingPct(),
+                        h.ready(),
+                        h.tubes(),
+                        h.fuelPct(),
+                        h.fuelTgt(),
+                        level != null ? com.yourname.radaraddon.aam.AamRackSettings.readCallLoaded(level, s.pos()) : ""));
+            } catch (Throwable ignored) {
+                // 一个挂架炸了不能把整份清单和雷达包一起丢掉
+            }
+        }
+        return out;
+    }
+
+    public boolean fireReady() {
+        return new MunitionLoadHud(armingPct, readyCount, tubeMax, fuelPct, fuelTgt).fireReady(kind, loaded);
+    }
+
+    public String hudTag() {
+        return switch (kind) {
+            case 0 -> "LGB";
+            case 3 -> "JDM";
+            case 1 -> "MIX";
+            case 2 -> "空";
+            case 4 -> "GBU";
+            case 5 -> "CRU";
+            case 6 -> "PEN";
+            case 7 -> "AGM";
+            case 8 -> "AGM+";
+            case 9 -> "AGMx";
+            case 10 -> "VLS-H";
+            case 11 -> "VLS-C";
+            case 12 -> "VLS-K";
+            case 13 -> "AAM-C";
+            case 14 -> "AAM-L";
+            case 15 -> "ARM";
+            case 16 -> "AAM-C2";
+            case 17 -> "AAM-L2";
+            case 18 -> "AGM2";
+            case 19 -> "AGM2+";
+            case 20 -> "AAM-M";
+            case 21 -> "SAM";
+            case 22 -> "NUKE";
+            case 23 -> "BOMB";
+            case 24 -> "CLB";
+            case 25 -> "INC";
+            case 45 -> "GAS";
+            case 26 -> "MBB";
+            case 27 -> "DRG";
+            case 28 -> "NCR";
+            case 29 -> "MIXB";
+            case 30 -> "GLD";
+            case 31 -> "RKT";
+            case 32 -> "MRKT";
+            case 33 -> "TVG";
+            case 34 -> "CM";
+            case 35 -> "SAMH";
+            case 36 -> "MAP";
+            case 37 -> "MAT";
+            case 38 -> "MFI";
+            case 39 -> "FR-HE";
+            case 40 -> "FR-FI";
+            case 41 -> "FR-CL";
+            case 42 -> "FR-LS";
+            case 43 -> "FR-WP";
+            case 44 -> "LBMB";
+            default -> "MSL";
+        };
+    }
+
+    public String label() {
+        return LaserPodRackScan.zhName(kind, count & 0xFF);
+    }
+
+    public boolean aamFamily() {
+        return kind == 13 || kind == 14 || kind == 16 || kind == 17 || kind == 20;
+    }
+
+    public boolean irAam() {
+        return kind == 13 || kind == 16;
+    }
+
+    public boolean radarAam() {
+        return kind == 14 || kind == 17 || kind == 20;
+    }
+
+    public com.yourname.radaraddon.guidance.aam.AamKind aamKind() {
+        if (irAam()) return com.yourname.radaraddon.guidance.aam.AamKind.IR_FOX2;
+        if (kind == 20) return com.yourname.radaraddon.guidance.aam.AamKind.SARH_FOX1;
+        if (kind == 14 || kind == 17) return com.yourname.radaraddon.guidance.aam.AamKind.ARH_FOX3_FAR;
+        return com.yourname.radaraddon.guidance.aam.AamKind.NONE;
+    }
+
+    public boolean jdam() {
+        return LaserPodRackScan.isJdamKind(kind);
+    }
+
+    public boolean agm() {
+        return LaserPodRackScan.isAgmKind(kind);
+    }
+
+    public boolean arm() {
+        return LaserPodRackScan.isArmKind(kind);
+    }
+
+    public boolean pgWeapon() {
+        return LaserPodRackScan.isPgWeaponKind(kind);
+    }
+}

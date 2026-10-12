@@ -1,0 +1,6 @@
+{
+  "variants": {
+    "base=true": { "model": "radaraddon:block/ds_figurine" },
+    "base=false": { "model": "radaraddon:block/ds_figurine_empty" }
+  }
+}

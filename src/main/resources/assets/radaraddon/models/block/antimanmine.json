@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/fan_bu_bing_di_lei_",
+  "textures": {
+    "all": "radaraddon:block/fan_bu_bing_di_lei_",
+    "particle": "radaraddon:block/fan_bu_bing_di_lei_",
+    "1": "radaraddon:block/fan_bu_bing_di_lei_"
+  },
+  "render_type": "solid"
+}

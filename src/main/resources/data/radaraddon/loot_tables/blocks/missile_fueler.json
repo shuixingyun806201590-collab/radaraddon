@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:block",
+  "random_sequence": "radaraddon:blocks/missile_fueler",
+  "pools": [
+    {
+      "rolls": 1.0,
+      "bonus_rolls": 0.0,
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "radaraddon:missile_fueler"
+        }
+      ]
+    }
+  ]
+}

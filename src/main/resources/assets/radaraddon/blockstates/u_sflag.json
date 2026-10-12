@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/u_sflag"
+    },
+    "facing=east": {
+      "model": "radaraddon:block/u_sflag",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/u_sflag",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/u_sflag",
+      "y": 270
+    }
+  }
+}

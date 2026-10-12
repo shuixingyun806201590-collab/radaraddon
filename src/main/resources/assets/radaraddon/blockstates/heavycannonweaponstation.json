@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "radaraddon:block/heavycannonweaponstation" },
+    "facing=east": { "model": "radaraddon:block/heavycannonweaponstation", "y": 90 },
+    "facing=south": { "model": "radaraddon:block/heavycannonweaponstation", "y": 180 },
+    "facing=west": { "model": "radaraddon:block/heavycannonweaponstation", "y": 270 }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "radaraddon:block/missile_warning" },
+    "facing=east": { "model": "radaraddon:block/missile_warning", "y": 90 },
+    "facing=south": { "model": "radaraddon:block/missile_warning", "y": 180 },
+    "facing=west": { "model": "radaraddon:block/missile_warning", "y": 270 }
+  }
+}

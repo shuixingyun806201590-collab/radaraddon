@@ -1,0 +1,88 @@
+package com.yourname.radaraddon.bread.procedures;
+
+import net.minecraftforge.registries.ForgeRegistries;
+
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.util.RandomSource;
+import net.minecraft.util.Mth;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.core.BlockPos;
+
+import com.yourname.radaraddon.bread.network.MianbaosModernwarfareModVariables;
+
+import java.util.List;
+import java.util.Comparator;
+
+public class BombexplodeProcedure {
+	public static void execute(LevelAccessor world, double x, double y, double z, Entity immediatesourceentity) {
+		if (immediatesourceentity == null)
+			return;
+		if (com.yourname.radaraddon.munition.runtime.MunitionRuntime.interceptImpact(immediatesourceentity, new Vec3(x,y,z))) return;
+		if (com.yourname.radaraddon.munitions.WeaponFxGate.skipForeign(immediatesourceentity)) return;
+		if (immediatesourceentity.level().isClientSide())
+			return;
+		if (com.yourname.radaraddon.BombDropSafe.blockDetonation(immediatesourceentity))
+			return;
+		if (com.yourname.radaraddon.BreadMissileVsSafety.isOwnShipBlast(immediatesourceentity, new Vec3(x, y, z)))
+			return;
+		boolean heavy = immediatesourceentity instanceof com.yourname.radaraddon.bread.entity.BombtansheEntity;
+		float he = heavy ? com.yourname.radaraddon.munitions.TaovHeBlast.HEAVY_BOMB_POWER : 20.0F;
+		com.yourname.radaraddon.munitions.WeaponSpectacle.from(world, x, y, z, immediatesourceentity);
+		com.yourname.radaraddon.munitions.AiCombatMass.onBurst(world, x, y, z, he, immediatesourceentity);
+		if (world instanceof Level _level && !_level.isClientSide())
+			_level.explode(immediatesourceentity, x, y, z, he, Level.ExplosionInteraction.BLOCK);
+		if (world instanceof ServerLevel sl) {
+			com.yourname.radaraddon.munitions.TaovHeBlast.splashNearbyShips(
+					sl, immediatesourceentity, new Vec3(x, y, z), he, null);
+		}
+		BreadBoomSounds.heavyBomb(world, x, y, z);
+		if (heavy) {
+			com.yourname.radaraddon.munitions.TaovHeBlast.craterForHe(world, x, y, z, he);
+		} else {
+			com.yourname.radaraddon.munitions.BlastDestroyPass.crater(world, x, y, z, 17, 13, true);
+		}
+		Explosionshrapnel1Procedure.execute(world, x, y, z);
+		{
+			final Vec3 _center = new Vec3((x + 0.5), (y + 0.5), (z + 0.5));
+			double hurtR = heavy ? com.yourname.radaraddon.munitions.TaovHeBlast.bombHurtRadius(he) : (41 / 2d);
+			float hurt = heavy ? com.yourname.radaraddon.munitions.TaovHeBlast.bombHurt(he) : 100.0F;
+			List<Entity> _entfound = world.getEntitiesOfClass(Entity.class, new AABB(_center, _center).inflate(hurtR), e -> true).stream().sorted(Comparator.comparingDouble(_entcnd -> _entcnd.distanceToSqr(_center))).toList();
+			for (Entity entityiterator : _entfound) {
+				entityiterator.hurt(new DamageSource(world.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(DamageTypes.EXPLOSION)), hurt);
+				if (entityiterator instanceof Player || entityiterator instanceof ServerPlayer) {
+					{
+						boolean _setval = true;
+						entityiterator.getCapability(MianbaosModernwarfareModVariables.PLAYER_VARIABLES_CAPABILITY, null).ifPresent(capability -> {
+							capability.camera_shake = _setval;
+							capability.syncPlayerVariables(entityiterator);
+						});
+					}
+					{
+						double _setval = 100;
+						entityiterator.getCapability(MianbaosModernwarfareModVariables.PLAYER_VARIABLES_CAPABILITY, null).ifPresent(capability -> {
+							capability.camera_shake_time = _setval;
+							capability.syncPlayerVariables(entityiterator);
+						});
+					}
+				}
+			}
+		}
+		if (!immediatesourceentity.level().isClientSide()) {
+			if (immediatesourceentity.level() instanceof ServerLevel _sl) {
+				com.yourname.radaraddon.MissileChaseChunkSupport.notifyDestroyed(_sl, immediatesourceentity.getId());
+			}
+			immediatesourceentity.discard();
+		}
+	}
+}

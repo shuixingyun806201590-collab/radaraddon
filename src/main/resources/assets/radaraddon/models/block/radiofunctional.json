@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/dian_tai_",
+  "textures": {
+    "all": "radaraddon:block/dian_tai_",
+    "particle": "radaraddon:block/dian_tai_",
+    "1": "radaraddon:block/dian_tai_"
+  },
+  "render_type": "solid"
+}

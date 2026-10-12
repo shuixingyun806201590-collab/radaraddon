@@ -1,0 +1,118 @@
+package com.yourname.radaraddon.munition;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * Bounded cosmetic smoke admission. No Minecraft/client types: common procedures may
+ * call this after their client-side guard without loading client classes on a server.
+ * Reservations expire at the supplied maximum particle lifetime; this is a conservative
+ * upper bound, not a count read back from the particle engine. No flight state is touched.
+ */
+public final class MissileSmokeBudget {
+    public static final int NEWSMOKE2_LIFETIME = 134;
+    public static final int MAX_PER_TICK = 256;
+    public static final int MAX_RESERVED_ALIVE = 4096;
+    private static final int WINDOW = 256;
+    private static final int MAX_EMITTERS = 4096;
+    private static final Map<Object, MissileSmokeEmitterState> EMITTERS = new HashMap<>();
+    private static final int[] EXPIRING = new int[WINDOW];
+    private static Object world;
+    private static long lastTick = Long.MIN_VALUE;
+    private static int generated, reservedAlive;
+    private static boolean hasCamera;
+    private static double cameraX, cameraY, cameraZ;
+
+    private MissileSmokeBudget() {}
+
+    public static void clear() {
+        world = null;
+        lastTick = Long.MIN_VALUE;
+        generated = reservedAlive = 0;
+        hasCamera = false;
+        EMITTERS.clear();
+        java.util.Arrays.fill(EXPIRING, 0);
+    }
+
+    /** Called by the client tick subscriber, including when the player changes worlds. */
+    public static void setCamera(Object level, double x, double y, double z) {
+        if (level != world) {
+            clear();
+            world = level;
+        }
+        hasCamera = level != null && Double.isFinite(x) && Double.isFinite(y) && Double.isFinite(z);
+        cameraX = x;
+        cameraY = y;
+        cameraZ = z;
+    }
+
+    public static boolean tryReserve(Object level, long tick, int emitterId,
+                                     double x, double y, double z, int count, int lifetime) {
+        return reserve(level, tick, emitterId, emitterId, x, y, z, count, lifetime);
+    }
+
+    /** Stable logical emitter identity, in a different namespace from vanilla entity IDs. */
+    public static boolean tryReserve(Object level, long tick, java.util.UUID emitterId,
+                                     double x, double y, double z, int count, int lifetime) {
+        return emitterId != null && reserve(level, tick, emitterId, emitterId.hashCode(), x, y, z, count, lifetime);
+    }
+
+    private static boolean reserve(Object level, long tick, Object emitterId, int phase,
+                                     double x, double y, double z, int count, int lifetime) {
+        if (level == null || count <= 0 || lifetime <= 0 || lifetime >= WINDOW
+                || !Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)) return false;
+        advance(level, tick);
+        double dx = x - cameraX, dy = y - cameraY, dz = z - cameraZ;
+        double distanceSq = hasCamera ? dx * dx + dy * dy + dz * dz : 0;
+        if (distanceSq > 512.0 * 512.0) return false;
+        int interval = distanceSq > 256.0 * 256.0 ? 4 : distanceSq > 96.0 * 96.0 ? 2 : 1;
+        if (Math.floorMod(tick + phase, interval) != 0) return false;
+        MissileSmokeEmitterState state = EMITTERS.get(emitterId);
+        if (state != null) {
+            long age = tick - state.lastTick;
+            if (age <= 0) return false;
+            double sx = x - state.x, sy = y - state.y, sz = z - state.z;
+            double spacing = interval == 4 ? 6.0 : interval == 2 ? 3.0 : 1.0;
+            if (age < interval * 3L && sx * sx + sy * sy + sz * sz < spacing * spacing) return false;
+        }
+        if (count > MAX_PER_TICK - generated || count > MAX_RESERVED_ALIVE - reservedAlive) return false;
+        if (state == null) {
+            if (EMITTERS.size() >= MAX_EMITTERS) return false;
+            state = new MissileSmokeEmitterState();
+            EMITTERS.put(emitterId, state);
+        }
+        state.lastTick = tick;
+        state.x = x;
+        state.y = y;
+        state.z = z;
+        generated += count;
+        reservedAlive += count;
+        EXPIRING[Math.floorMod(tick + lifetime, WINDOW)] += count;
+        return true;
+    }
+
+    private static void advance(Object level, long tick) {
+        if (level != world || (lastTick != Long.MIN_VALUE && tick < lastTick)) {
+            clear();
+            world = level;
+        }
+        if (tick == lastTick) return;
+        if (lastTick == Long.MIN_VALUE || tick - lastTick >= WINDOW) {
+            java.util.Arrays.fill(EXPIRING, 0);
+            reservedAlive = 0;
+            EMITTERS.clear();
+        } else {
+            for (long t = lastTick + 1; t <= tick; t++) {
+                int slot = Math.floorMod(t, WINDOW);
+                reservedAlive -= EXPIRING[slot];
+                EXPIRING[slot] = 0;
+            }
+        }
+        if (tick % 20 == 0) EMITTERS.entrySet().removeIf(e -> tick - e.getValue().lastTick >= WINDOW);
+        lastTick = tick;
+        generated = 0;
+    }
+
+    public static int reservedAlive() { return reservedAlive; }
+    public static int generatedThisTick() { return generated; }
+}

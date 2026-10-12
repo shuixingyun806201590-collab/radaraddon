@@ -1,0 +1,82 @@
+{
+  "credit": "radaraddon naval cannon (player bbmodel)",
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "bottom": "radaraddon:block/naval_cannon/screw_breech_bottom",
+    "top": "radaraddon:block/naval_cannon/screw_breech_top",
+    "side": "radaraddon:block/naval_cannon/screw_breech_side",
+    "particle": "radaraddon:block/naval_cannon/screw_breech_side"
+  },
+  "elements": [
+    {
+      "from": [
+        -10,
+        0,
+        -10
+      ],
+      "to": [
+        26,
+        8,
+        26
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0.0,
+            8.0,
+            16.0,
+            16.0
+          ],
+          "texture": "#side"
+        },
+        "east": {
+          "uv": [
+            0.0,
+            8.0,
+            16.0,
+            16.0
+          ],
+          "texture": "#side"
+        },
+        "south": {
+          "uv": [
+            0.0,
+            8.0,
+            16.0,
+            16.0
+          ],
+          "texture": "#side"
+        },
+        "west": {
+          "uv": [
+            0.0,
+            8.0,
+            16.0,
+            16.0
+          ],
+          "texture": "#side"
+        },
+        "up": {
+          "uv": [
+            0.0,
+            0.0,
+            16.0,
+            16.0
+          ],
+          "texture": "#top"
+        },
+        "down": {
+          "uv": [
+            0.0,
+            0.0,
+            16.0,
+            16.0
+          ],
+          "texture": "#bottom",
+          "rotation": 180
+        }
+      }
+    }
+  ]
+}

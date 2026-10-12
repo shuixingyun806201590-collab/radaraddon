@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "radaraddon:block/search_radar" },
+    "facing=east": { "model": "radaraddon:block/search_radar", "y": 90 },
+    "facing=south": { "model": "radaraddon:block/search_radar", "y": 180 },
+    "facing=west": { "model": "radaraddon:block/search_radar", "y": 270 }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    { "item": "minecraft:compass" },
+    { "item": "minecraft:gold_ingot" },
+    { "item": "minecraft:redstone" }
+  ],
+  "result": {
+    "item": "radaraddon:hover_yaw",
+    "count": 1
+  }
+}

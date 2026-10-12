@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/apsji_zuo_",
+  "textures": {
+    "all": "radaraddon:block/apsji_zuo_sha_se_",
+    "particle": "radaraddon:block/apsji_zuo_sha_se_",
+    "0": "radaraddon:block/apsji_zuo_sha_se_"
+  },
+  "render_type": "solid"
+}

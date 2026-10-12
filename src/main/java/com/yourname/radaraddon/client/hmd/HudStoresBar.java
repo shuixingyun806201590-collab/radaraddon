@@ -1,0 +1,208 @@
+package com.yourname.radaraddon.client.hmd;
+
+import com.yourname.radaraddon.client.display.SensorFeedCache;
+import com.yourname.radaraddon.network.AirbornePylonSnap;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
+
+import java.util.List;
+
+/**
+ * 战争雷霆式挂架条：物品栏图标 + 简写在下 + 同类聚合。
+ */
+public final class HudStoresBar {
+
+    private static HudStoresLayout last;
+    private static int selected = 0;
+
+    private HudStoresBar() {}
+
+    public static int selectedIndex() {
+        return selected;
+    }
+
+    public static void select(int index) {
+        selected = Math.max(0, index);
+    }
+
+    public static HudStoresLayout lastLayout() {
+        return last;
+    }
+
+    public static void render(GuiGraphics g, Font font, Minecraft mc, BlockPos radarPos,
+                              SensorFeedCache.AirborneFeed feed, float alpha, boolean showButtons,
+                              int mx, int my) {
+        int sw = mc.getWindow().getGuiScaledWidth();
+        int sh = mc.getWindow().getGuiScaledHeight();
+        List<AirbornePylonSnap> pylons = feed != null && feed.pylons != null ? feed.pylons : List.of();
+        List<StoresVisuals.Group> groups = StoresVisuals.group(pylons);
+        HudRadarLayout radar = HudRadarScope.lastLayout();
+        HudFcrMapLayout map = HudFcrMapPanel.lastLayout();
+        int right = radar != null ? radar.x - 8 : sw - 12;
+        HudStoresLayout L = new HudStoresLayout();
+        int n = Math.max(1, groups.size());
+        float ss = HudLayoutPrefs.stores();
+        int icon = Math.max(18, Math.round(22 * ss));
+        int tagH = 9;
+        int pipH = 7;
+        int pad = 3;
+        int tileW = Math.max(38, icon + 14);
+        int tileH = pad + icon + 1 + tagH + pipH + 2;
+        int gap = Math.max(3, Math.round(4 * ss));
+        int plate = 5;
+        int footH = 13;
+        int maxW = Math.max(64, right - 8);
+        int cols = Math.max(1, (maxW - plate * 2) / (tileW + gap));
+        int rows = Math.max(1, (n + cols - 1) / cols);
+        L.w = Math.min(maxW, cols * (tileW + gap) - gap + plate * 2);
+        L.h = rows * (tileH + gap) - gap + plate + footH + 4;
+        L.x = 8;
+        L.y = sh - L.h - 6;
+        if (radar != null) {
+            L.y = Math.min(L.y, radar.y + radar.h - L.h - 2);
+        }
+        if (map != null && !HudLayoutPrefs.placed(HudLayoutPrefs.Piece.STORES)) {
+            int nx = map.x + map.w + 6;
+            int ny = map.y + map.h - L.h;
+            if (ny < 4) ny = map.y;
+            if (nx + L.w <= right) {
+                L.x = nx;
+                L.y = Mth.clamp(ny, 4, Math.max(4, sh - L.h - 4));
+            } else {
+                L.x = map.x;
+                L.y = Math.max(4, map.y - L.h - 4);
+            }
+        }
+        if (HudLayoutPrefs.placed(HudLayoutPrefs.Piece.STORES)) {
+            L.x = Mth.clamp(HudLayoutPrefs.posX(HudLayoutPrefs.Piece.STORES), 0, Math.max(0, sw - L.w));
+            L.y = Mth.clamp(HudLayoutPrefs.posY(HudLayoutPrefs.Piece.STORES), 0, Math.max(0, sh - L.h));
+        }
+        last = L;
+
+        if (groups.isEmpty()) {
+            return;
+        }
+        snapSelection(pylons, groups);
+
+        int plateCol = HmdSymbology.withAlpha(0xFF08140C, alpha * 0.08f);
+        g.fill(L.x, L.y, L.x + L.w, L.y + L.h, plateCol);
+        HmdSymbology.corners(g, L.x, L.y, L.w, L.h, 7,
+                HmdSymbology.withAlpha(HmdSymbology.PHOS, alpha * 0.45f));
+
+        for (int i = 0; i < groups.size(); i++) {
+            StoresVisuals.Group gp = groups.get(i);
+            int col = i % cols;
+            int row = i / cols;
+            int x = L.x + plate + col * (tileW + gap);
+            int y = L.y + 3 + row * (tileH + gap);
+            int x1 = x + tileW;
+            int y1 = y + tileH;
+            boolean on = gp.contains(selected);
+            boolean hover = showButtons && mx >= x && mx < x1 && my >= y && my < y1;
+            if (on) {
+                g.fill(x, y, x1, y1, HmdSymbology.withAlpha(0xFF1A4A28, alpha * 0.18f));
+            } else if (hover) {
+                g.fill(x, y, x1, y1, HmdSymbology.withAlpha(0xFF143820, alpha * 0.12f));
+            }
+            int colc = colorOf(gp, alpha);
+            if (on) {
+                HmdSymbology.corners(g, x, y, tileW, tileH, 6,
+                        HmdSymbology.withAlpha(HmdSymbology.WHITE, alpha));
+                int mid = x + tileW / 2;
+                g.fill(mid - 3, y - 3, mid + 4, y + 1, HmdSymbology.withAlpha(HmdSymbology.WHITE, alpha));
+            } else if (!gp.loaded()) {
+                HmdSymbology.corners(g, x, y, tileW, tileH, 4,
+                        HmdSymbology.withAlpha(HmdSymbology.DIM, alpha * 0.9f));
+            } else {
+                g.fill(x, y, x1, y + 1, HmdSymbology.withAlpha(HmdSymbology.DIM, alpha * 0.6f));
+                g.fill(x, y1 - 1, x1, y1, HmdSymbology.withAlpha(HmdSymbology.DIM, alpha * 0.6f));
+            }
+            int ix = x + (tileW - icon) / 2;
+            int iy = y + pad;
+            StoresVisuals.blitIcon(g, gp.kind(), ix, iy, icon, !gp.loaded());
+            if (gp.ammo() > 1) {
+                String cnt = "x" + gp.ammo();
+                int cw = Math.round(font.width(cnt) * 0.7f);
+                int bx = x1 - cw - 3;
+                int by = y + 2;
+                HmdSymbology.textScaled(g, font, cnt, bx, by, colc, 0.7f);
+            }
+            AirbornePylonSnap sample = pylons.get(gp.selectIndex());
+            String tag = gp.call() != null && !gp.call().isEmpty() ? gp.call() : sample.hudTag();
+            StoresVisuals.blitTag(g, font, tag, x + tileW / 2, iy + icon + 1, colc);
+            StoresLoadGlyphs.draw(g, font, x + 3, y1 - pipH - 1, tileW - 6, pipH, gp.kind(),
+                    gp.armingPct(), gp.ready(), gp.tubes(), gp.fuelPct(), gp.fuelTgt(), alpha, false);
+            L.hits.add(new HudStoresHit(gp.selectIndex(), x, y, x1, y1));
+        }
+
+        StoresVisuals.Group curG = groups.get(StoresVisuals.groupIndexOf(groups, selected));
+        int fy = L.y + L.h - footH - 1;
+        g.fill(L.x + 3, fy, L.x + L.w - 3, fy + 1, HmdSymbology.withAlpha(HmdSymbology.PHOS, alpha * 0.22f));
+        String cap = StoresVisuals.caption(curG);
+        int capMax = L.w - 10;
+        if (font.width(cap) > capMax) {
+            while (cap.length() > 1 && font.width(cap + "…") > capMax) {
+                cap = cap.substring(0, cap.length() - 1);
+            }
+            cap = cap + "…";
+        }
+        HmdSymbology.text(g, font, cap, L.x + 6, fy + 3,
+                HmdSymbology.withAlpha(curG.loaded() ? HmdSymbology.PHOS : HmdSymbology.DIM, alpha * 0.95f));
+    }
+
+    public static boolean contains(int mx, int my) {
+        HudStoresLayout L = last;
+        return L != null && mx >= L.x && mx < L.x + L.w && my >= L.y && my < L.y + L.h;
+    }
+
+    public static boolean click(int mx, int my) {
+        HudStoresLayout L = last;
+        if (L == null) return false;
+        for (HudStoresHit h : L.hits) {
+            if (h.contains(mx, my)) {
+                selected = h.index();
+                return true;
+            }
+        }
+        return mx >= L.x && mx < L.x + L.w && my >= L.y && my < L.y + L.h;
+    }
+
+    public static void cycle(int dir, int count) {
+        if (count <= 0) return;
+        selected = Math.floorMod(selected + dir, count);
+    }
+
+    public static void cycle(int dir, List<AirbornePylonSnap> pylons) {
+        List<StoresVisuals.Group> groups = StoresVisuals.group(pylons);
+        if (groups.isEmpty()) return;
+        int gi = StoresVisuals.groupIndexOf(groups, selected);
+        gi = Math.floorMod(gi + dir, groups.size());
+        selected = groups.get(gi).selectIndex();
+    }
+
+    private static void snapSelection(List<AirbornePylonSnap> pylons, List<StoresVisuals.Group> groups) {
+        if (groups.isEmpty()) return;
+        if (selected < 0 || selected >= pylons.size() || !groupsContain(groups, selected)) {
+            selected = groups.get(0).selectIndex();
+        }
+    }
+
+    private static boolean groupsContain(List<StoresVisuals.Group> groups, int pylonIndex) {
+        for (StoresVisuals.Group g : groups) {
+            if (g.contains(pylonIndex)) return true;
+        }
+        return false;
+    }
+
+    private static int colorOf(StoresVisuals.Group g, float alpha) {
+        if (!g.loaded()) return HmdSymbology.withAlpha(HmdSymbology.DIM, alpha);
+        if (g.kind() == 13 || g.kind() == 14 || g.kind() == 16 || g.kind() == 17 || g.kind() == 20) {
+            return HmdSymbology.withAlpha(HmdSymbology.PHOS, alpha);
+        }
+        if (g.kind() == 15) return HmdSymbology.withAlpha(HmdSymbology.AMBER, alpha);
+        return HmdSymbology.withAlpha(HmdSymbology.PHOS, alpha * 0.85f);
+    }
+}

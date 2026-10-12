@@ -1,0 +1,329 @@
+package com.yourname.radaraddon.client.worldmap;
+
+import com.yourname.radaraddon.client.MiluHoldClient;
+import com.yourname.radaraddon.client.RadioNatoPick;
+import com.yourname.radaraddon.client.RadioNetClient;
+import com.yourname.radaraddon.client.screen.RadarWorkstationUi;
+import com.yourname.radaraddon.network.MiluStrikeFirePacket;
+import com.yourname.radaraddon.network.RadarAddonNetwork;
+import com.yourname.radaraddon.network.RadioNetActionPacket;
+import com.yourname.radaraddon.radionet.RadioMarkSnap;
+import com.yourname.radaraddon.radionet.RadioNatoCatalog;
+import com.yourname.radaraddon.radionet.RadioNatoType;
+import com.yourname.radaraddon.radionet.RadioNetOps;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * GPS/COP 右键多级兵牌菜单。顶层类，禁止塞进 Screen。
+ */
+public final class RadioNatoMenu {
+
+    private static final int W = 196;
+    private static final int ROW = 16;
+    private static final int HEAD = 16;
+    private static final int PAD = 4;
+    private static final int MAX_VIS = 14;
+    private static final int MAX_ROWS = 32;
+
+    private static final int ST_ROOT = 0;
+    private static final int ST_AFF = 1;
+    private static final int ST_CAT = 2;
+    private static final int ST_TYPE = 3;
+
+    private static final int K_AFF = 1;
+    private static final int K_CAT = 2;
+    private static final int K_TYPE = 3;
+    private static final int K_CHANGE = 4;
+    private static final int K_UNMARK = 5;
+    private static final int K_FCR = 6;
+    private static final int K_CIC = 7;
+    private static final int K_BACK = 8;
+    private static final int K_CANCEL = 9;
+    private static final int K_MILU = 10;
+
+    private static boolean open;
+    private static int stage;
+    private static int x;
+    private static int y;
+    private static int visH;
+    private static double wx;
+    private static double wy;
+    private static double wz;
+    private static BlockPos radio = BlockPos.ZERO;
+    private static int markCode = -1;
+    private static boolean mine;
+    private static boolean patching;
+    private static int scroll;
+    private static String title = "";
+    private static final String[] rowText = new String[MAX_ROWS];
+    private static final int[] rowKind = new int[MAX_ROWS];
+    private static final int[] rowArg = new int[MAX_ROWS];
+    private static final byte[] rowFn = new byte[MAX_ROWS];
+    private static int rowN;
+
+    private RadioNatoMenu() {}
+
+    public static void openPlace(int px, int py, Vec3 hit, BlockPos station) {
+        if (hit == null) return;
+        arm(px, py, hit.x, hit.y, hit.z, station, -1, false);
+        patching = false;
+        goAff();
+    }
+
+    public static void openMark(int px, int py, RadioMarkSnap mark, BlockPos station) {
+        if (mark == null) return;
+        UUID self = null;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null) self = mc.player.getUUID();
+        boolean own = self != null && mark.owner != null && self.equals(mark.owner);
+        arm(px, py, mark.x, mark.y, mark.z, station, mark.code, own);
+        patching = false;
+        RadioNatoPick.aff = mark.affiliation;
+        RadioNatoPick.fn = mark.function;
+        RadioNatoType t = RadioNatoCatalog.byFn(mark.function);
+        if (t != null) RadioNatoPick.cat = t.cat;
+        goRoot();
+    }
+
+    public static boolean isOpen() {
+        return open;
+    }
+
+    public static void close() {
+        open = false;
+        rowN = 0;
+    }
+
+    public static boolean click(double mx, double my, int button) {
+        if (!open) return false;
+        if (button != 0 && button != 1) return true;
+        int h = HEAD + visH + PAD;
+        boolean inside = mx >= x && my >= y && mx <= x + W && my <= y + h;
+        if (!inside) {
+            close();
+            return true;
+        }
+        int row = (int) ((my - y - HEAD) / ROW);
+        if (row < 0 || row >= visibleCount()) return true;
+        int idx = scroll + row;
+        if (idx < 0 || idx >= rowN) return true;
+        activate(rowKind[idx], rowArg[idx], rowFn[idx]);
+        return true;
+    }
+
+    public static boolean scroll(double mx, double my, double delta) {
+        if (!open) return false;
+        int h = HEAD + visH + PAD;
+        if (mx < x || my < y || mx > x + W || my > y + h) return false;
+        int max = Math.max(0, rowN - MAX_VIS);
+        scroll = (int) Math.max(0, Math.min(max, scroll - delta));
+        return true;
+    }
+
+    public static void draw(GuiGraphics g, Font font, int mouseX, int mouseY) {
+        if (!open || g == null || font == null) return;
+        int vis = visibleCount();
+        visH = vis * ROW;
+        int h = HEAD + visH + PAD;
+        clamp(Minecraft.getInstance());
+        g.fill(x, y, x + W, y + h, 0xF2101418);
+        g.fill(x, y, x + 3, y + h, RadarWorkstationUi.MIL_AMBER);
+        g.drawString(font, title, x + 8, y + 4, RadarWorkstationUi.MIL_PHOS, false);
+        for (int i = 0; i < vis; i++) {
+            int idx = scroll + i;
+            int ry = y + HEAD + i * ROW;
+            boolean hi = mouseX >= x && mouseX <= x + W && mouseY >= ry && mouseY < ry + ROW;
+            if (hi) g.fill(x + 3, ry, x + W, ry + ROW, 0x88C87818);
+            int kind = rowKind[idx];
+            int col = (kind == K_CANCEL || kind == K_BACK)
+                    ? RadarWorkstationUi.MIL_MUTED
+                    : (hi ? RadarWorkstationUi.MIL_AMBER : RadarWorkstationUi.MIL_TEXT);
+            if (kind == K_UNMARK) col = hi ? 0xFFFF8060 : 0xFFE07050;
+            if (kind == K_MILU) col = hi ? 0xFFFFD060 : 0xFFE8C14A;
+            int tx = x + 8;
+            if (kind == K_AFF || kind == K_TYPE) {
+                byte aff = kind == K_AFF ? (byte) rowArg[idx] : RadioNatoPick.aff;
+                byte fn = kind == K_TYPE ? rowFn[idx] : RadioNatoPick.fn;
+                RadioNatoSymbology.drawSymbol(g, font, x + 14, ry + 8, aff, fn, "", null, 7);
+                tx = x + 26;
+            }
+            g.drawString(font, rowText[idx], tx, ry + 4, col, false);
+        }
+    }
+
+    private static void arm(int px, int py, double hx, double hy, double hz, BlockPos station,
+                             int code, boolean own) {
+        open = true;
+        x = px;
+        y = py;
+        wx = hx;
+        wy = hy;
+        wz = hz;
+        markCode = code;
+        mine = own;
+        scroll = 0;
+        if (station != null && !BlockPos.ZERO.equals(station)) {
+            radio = station.immutable();
+        } else {
+            radio = RadioNetClient.radio == null ? BlockPos.ZERO : RadioNetClient.radio.immutable();
+        }
+        clamp(Minecraft.getInstance());
+    }
+
+    private static void goRoot() {
+        stage = ST_ROOT;
+        title = markCode > 0 ? ("标记 " + String.format("%02d", markCode)) : "兵牌";
+        clearRows();
+        if (MiluHoldClient.holding()) add("开始打击", K_MILU, 0);
+        if (mine) {
+            add("更改标识", K_CHANGE, 0);
+            add("删除标识", K_UNMARK, 0);
+        }
+        add("送机载火控", K_FCR, 0);
+        add("送射击计算机", K_CIC, 0);
+        add("取消", K_CANCEL, 0);
+        finishRows();
+    }
+
+    private static void goAff() {
+        stage = ST_AFF;
+        title = patching ? "更改 · 敌友" : "放置 · 敌友";
+        clearRows();
+        if (MiluHoldClient.holding() && !patching) add("开始打击", K_MILU, 0);
+        add("敌军", K_AFF, RadioMarkSnap.AFF_HOSTILE);
+        add("友军", K_AFF, RadioMarkSnap.AFF_FRIEND);
+        add("中立", K_AFF, RadioMarkSnap.AFF_NEUTRAL);
+        add("未知", K_AFF, RadioMarkSnap.AFF_UNKNOWN);
+        add("返回", K_BACK, 0);
+        finishRows();
+    }
+
+    private static void goCat() {
+        stage = ST_CAT;
+        title = RadioNatoPick.affZh() + " · 大类";
+        clearRows();
+        for (byte cat : RadioNatoCatalog.cats()) {
+            add(RadioNatoCatalog.catZh(cat), K_CAT, cat);
+        }
+        add("返回", K_BACK, 0);
+        finishRows();
+    }
+
+    private static void goType() {
+        stage = ST_TYPE;
+        title = RadioNatoPick.affZh() + " · " + RadioNatoCatalog.catZh(RadioNatoPick.cat);
+        clearRows();
+        List<RadioNatoType> types = RadioNatoCatalog.ofCat(RadioNatoPick.cat);
+        for (RadioNatoType t : types) {
+            if (rowN >= MAX_ROWS - 1) break;
+            addType(t.zh, t.fn);
+        }
+        add("返回", K_BACK, 0);
+        finishRows();
+    }
+
+    private static void activate(int kind, int arg, byte fn) {
+        switch (kind) {
+            case K_CHANGE -> {
+                patching = true;
+                goAff();
+            }
+            case K_UNMARK -> {
+                RadarAddonNetwork.sendToServer(RadioNetActionPacket.unmark(radio, markCode));
+                close();
+            }
+            case K_FCR -> {
+                RadarAddonNetwork.sendToServer(RadioNetActionPacket.handoff(radio, RadioNetOps.DEST_FCR, wx, wy, wz));
+                close();
+            }
+            case K_CIC -> {
+                RadarAddonNetwork.sendToServer(RadioNetActionPacket.handoff(radio, RadioNetOps.DEST_CIC, wx, wy, wz));
+                close();
+            }
+            case K_MILU -> {
+                RadarAddonNetwork.sendToServer(MiluStrikeFirePacket.fire(radio, wx, wy, wz));
+                close();
+            }
+            case K_CANCEL -> close();
+            case K_BACK -> {
+                if (stage == ST_TYPE) goCat();
+                else if (stage == ST_CAT) goAff();
+                else if (stage == ST_AFF && markCode > 0) goRoot();
+                else close();
+            }
+            case K_AFF -> {
+                RadioNatoPick.aff = (byte) arg;
+                goCat();
+            }
+            case K_CAT -> {
+                RadioNatoPick.cat = (byte) arg;
+                List<RadioNatoType> types = RadioNatoCatalog.ofCat((byte) arg);
+                if (!types.isEmpty()) RadioNatoPick.fn = types.get(0).fn;
+                goType();
+            }
+            case K_TYPE -> {
+                RadioNatoPick.fn = fn;
+                RadioNatoPick.cat = RadioNatoCatalog.byFn(fn) == null
+                        ? RadioNatoPick.cat : RadioNatoCatalog.byFn(fn).cat;
+                int meta = RadioNatoPick.meta(RadioMarkSnap.SRC_WALKIE);
+                if (patching && markCode > 0) {
+                    RadarAddonNetwork.sendToServer(RadioNetActionPacket.patch(radio, markCode, meta));
+                } else {
+                    RadioNatoPalette.place(radio, new Vec3(wx, wy, wz));
+                }
+                close();
+            }
+            default -> close();
+        }
+    }
+
+    private static void clearRows() {
+        rowN = 0;
+        scroll = 0;
+    }
+
+    private static void add(String text, int kind, int arg) {
+        if (rowN >= MAX_ROWS) return;
+        rowText[rowN] = text;
+        rowKind[rowN] = kind;
+        rowArg[rowN] = arg;
+        rowFn[rowN] = 0;
+        rowN++;
+    }
+
+    private static void addType(String text, byte fn) {
+        if (rowN >= MAX_ROWS) return;
+        rowText[rowN] = text;
+        rowKind[rowN] = K_TYPE;
+        rowArg[rowN] = fn & 0xFF;
+        rowFn[rowN] = fn;
+        rowN++;
+    }
+
+    private static void finishRows() {
+        visH = visibleCount() * ROW;
+        clamp(Minecraft.getInstance());
+    }
+
+    private static int visibleCount() {
+        return Math.min(MAX_VIS, Math.max(1, rowN));
+    }
+
+    private static void clamp(Minecraft mc) {
+        if (mc == null) return;
+        int sw = mc.getWindow().getGuiScaledWidth();
+        int sh = mc.getWindow().getGuiScaledHeight();
+        int h = HEAD + visibleCount() * ROW + PAD;
+        if (x + W > sw - 4) x = Math.max(4, sw - W - 4);
+        if (y + h > sh - 4) y = Math.max(4, sh - h - 4);
+        if (x < 4) x = 4;
+        if (y < 4) y = 4;
+    }
+}

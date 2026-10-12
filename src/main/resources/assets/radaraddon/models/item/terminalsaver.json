@@ -1,0 +1,7 @@
+{
+  "parent": "radaraddon:custom/xin_zhong_duan_lian_jie_qi_",
+  "textures": {
+    "0": "radaraddon:block/xin_zhong_duan_lian_jie_qi_",
+    "particle": "radaraddon:item/xin_zhong_duan_lian_jie_qi_"
+  }
+}

@@ -1,0 +1,80 @@
+package com.yourname.radaraddon.guidance;
+
+import com.yourname.radaraddon.MissileDynamics;
+import com.yourname.radaraddon.MissileFlightProfiles;
+import com.yourname.radaraddon.flight.FlightPublisher;
+import com.yourname.radaraddon.flight.MunitionKinematics;
+import com.yourname.radaraddon.vs2.VsShipCache;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * 面包导弹的比例导引入口。上一拍目标速度记在弹的 NBT 里，不用内部类。
+ */
+public final class BreadPnSteer {
+
+	private static final String PREV_X = "radaraddon_pn_pvx";
+	private static final String PREV_Y = "radaraddon_pn_pvy";
+	private static final String PREV_Z = "radaraddon_pn_pvz";
+	private static final String PREV_OK = "radaraddon_pn_ok";
+
+	private BreadPnSteer() {}
+
+	public static void toward(Entity missile, Vec3 aim, boolean terminal, double speedCap, boolean flattenHoriz) {
+		toward(missile, aim, terminal, speedCap, flattenHoriz, 0.0);
+	}
+
+	public static void toward(Entity missile, Vec3 aim, boolean terminal, double speedCap,
+			boolean flattenHoriz, double climb) {
+		if (missile == null || aim == null) return;
+		Vec3 dir = command(missile, aim, flattenHoriz, climb);
+		if (dir.lengthSqr() < 1.0e-8) return;
+		Vec3 pos = MunitionKinematics.worldPos(missile);
+		double dist = pos.distanceTo(aim);
+		FlightPublisher.steer(missile, dir, MissileFlightProfiles.forEntity(missile), terminal, dist, speedCap);
+	}
+
+	public static Vec3 command(Entity missile, Vec3 aim, boolean flattenHoriz, double climb) {
+		Vec3 pos = MunitionKinematics.worldPos(missile);
+		Vec3 vel = missile.getDeltaMovement();
+		if (vel == null) vel = Vec3.ZERO;
+		CompoundTag tag = missile.getPersistentData();
+		long shipId = tag.getLong("target_ship");
+		if (shipId == 0L) shipId = tag.getLong("ai_target_ship");
+		Vec3 targetVel = Vec3.ZERO;
+		boolean moving = false;
+		if (shipId > 0L && missile.level() instanceof ServerLevel level) {
+			var cached = VsShipCache.get(level, shipId);
+			if (cached.isPresent() && cached.get().vel() != null) {
+				targetVel = cached.get().vel();
+				moving = targetVel.lengthSqr() > 1.0e-6;
+			}
+		}
+		Vec3 prev = null;
+		if (tag.getBoolean(PREV_OK)) {
+			prev = new Vec3(tag.getDouble(PREV_X), tag.getDouble(PREV_Y), tag.getDouble(PREV_Z));
+		}
+		tag.putDouble(PREV_X, targetVel.x);
+		tag.putDouble(PREV_Y, targetVel.y);
+		tag.putDouble(PREV_Z, targetVel.z);
+		tag.putBoolean(PREV_OK, true);
+		ProportionalNavCmd cmd = ProportionalNav.compute(pos, vel, aim, targetVel, prev, moving && prev != null, null);
+		double gMax = MissileDynamics.availableG(missile, MissileFlightProfiles.forEntity(missile),
+				vel.length(), false, SeekerGLimit.isAi(missile));
+		cmd = SeekerGLimit.clamp(cmd, vel.length(), gMax);
+		Vec3 dir = cmd.desiredDir() == null ? aim.subtract(pos) : cmd.desiredDir();
+		if (flattenHoriz) {
+			dir = new Vec3(dir.x, 0.0, dir.z);
+			if (dir.lengthSqr() < 1.0e-8) {
+				dir = new Vec3(aim.x - pos.x, 0.0, aim.z - pos.z);
+			}
+		}
+		if (climb != 0.0) {
+			dir = new Vec3(dir.x, dir.y + climb, dir.z);
+		}
+		if (dir.lengthSqr() < 1.0e-8) return Vec3.ZERO;
+		return dir.normalize();
+	}
+}

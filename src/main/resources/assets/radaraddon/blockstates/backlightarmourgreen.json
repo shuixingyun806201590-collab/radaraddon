@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/backlightarmourgreen"
+    },
+    "facing=east": {
+      "model": "radaraddon:block/backlightarmourgreen",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/backlightarmourgreen",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/backlightarmourgreen",
+      "y": 270
+    }
+  }
+}

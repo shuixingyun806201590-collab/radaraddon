@@ -1,0 +1,7 @@
+{
+  "parent": "radaraddon:custom/tv_guided_missile",
+  "textures": {
+    "0": "radaraddon:block/tv_guided_missile",
+    "particle": "radaraddon:block/tv_guided_missile"
+  }
+}

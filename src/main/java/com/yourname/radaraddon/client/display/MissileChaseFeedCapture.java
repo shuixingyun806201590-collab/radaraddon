@@ -1,0 +1,419 @@
+package com.yourname.radaraddon.client.display;
+
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.pipeline.TextureTarget;
+import com.mojang.blaze3d.platform.GlStateManager;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.client.DesignatorRtsHudRenderer;
+import com.yourname.radaraddon.client.MissileChaseCamController;
+import com.yourname.radaraddon.entity.PeriscopeCameraEntity;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.ViewportEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import org.jetbrains.annotations.Nullable;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL30;
+
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * 导弹跟飞：锁定目标 + 低频 GPU 弹尾实景。
+ * <p>
+ * 抓帧策略（光影安全）：
+ * <ul>
+ *   <li>只在主缓冲上渲（全窗口尺寸），再 blit 到 320 feed</li>
+ *   <li>渲前备份主缓冲像素，渲后原样还原</li>
+ *   <li>假镜头眼高=1.62，避免蹲起</li>
+ *   <li>间隔 ≥2s，结束强制 repair 主 RT 尺寸</li>
+ * </ul>
+ */
+@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT)
+public final class MissileChaseFeedCapture {
+
+    public static final int FEED_W = 320;
+    public static final int FEED_H = 320;
+    private static final long TRACK_INTERVAL_MS = 200;
+    private static final long CAPTURE_INTERVAL_MS = 500;
+    private static final float CAPTURE_FOV = 70f;
+    private static final double CHASE_BACK = 14.0;
+    private static final double CHASE_UP = 3.0;
+
+    private static final ResourceLocation TEX =
+            new ResourceLocation(RadarAddonMod.MOD_ID, "dynamic/missile_chase_feed");
+
+    @Nullable private static TextureTarget feed;
+    @Nullable private static TextureTarget mainBackup;
+    @Nullable private static PeriscopeCameraEntity camEntity;
+    private static boolean textureRegistered;
+    private static boolean hasFrame;
+    private static boolean capturing;
+    private static boolean applyFov;
+    private static boolean wallWatching;
+    private static long lastTrackMs;
+    private static long lastCaptureMs;
+    private static long wantUntilMs;
+    @Nullable private static UUID wantId;
+    private static long frameId;
+    private static String status = "IDLE";
+    private static double trackDist = -1;
+    private static double trackAlt = Double.NaN;
+    private static String trackName = "";
+    private static boolean submergedHold;
+
+    private MissileChaseFeedCapture() {}
+
+    public static boolean isCapturing() { return capturing; }
+    public static boolean hasFrame() { return hasFrame && colorTextureId() > 0; }
+    public static int colorTextureId() { return feed != null ? feed.getColorTextureId() : 0; }
+    public static ResourceLocation textureLocation() { return TEX; }
+    public static String status() { return status; }
+    public static long frameId() { return frameId; }
+    public static double trackDist() { return trackDist; }
+    public static double trackAlt() { return trackAlt; }
+    public static String trackName() { return trackName; }
+    public static boolean hasTrack() {
+        return wantId != null && !"NO MSL".equals(status) && !"IDLE".equals(status);
+    }
+
+    /** 弹体或跟飞镜头在水中：此时不刷新 GPU 实景 */
+    public static boolean isSubmergedTrack() {
+        return submergedHold;
+    }
+
+    public static void requestWall() {
+        wallWatching = true;
+        wantUntilMs = System.currentTimeMillis() + 900;
+    }
+
+    @Nullable
+    public static Entity findMissile(Minecraft mc) {
+        return pickRandomMissile(mc);
+    }
+
+    @Nullable
+    private static Entity pickRandomMissile(Minecraft mc) {
+        if (mc.level == null || mc.player == null) return null;
+        AABB box = mc.player.getBoundingBox().inflate(384);
+        List<Entity> list = mc.level.getEntities(mc.player, box, MissileChaseFeedCapture::isChaseable);
+        if (list.isEmpty()) return null;
+        if (list.size() == 1) return list.get(0);
+        return list.get(java.util.concurrent.ThreadLocalRandom.current().nextInt(list.size()));
+    }
+
+    private static boolean isChaseable(Entity e) {
+        return MissileChaseCamController.isChaseable(e);
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void onFov(ViewportEvent.ComputeFov event) {
+        if (applyFov) event.setFOV(CAPTURE_FOV);
+    }
+
+    @SubscribeEvent
+    public static void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) return;
+        if (DesignatorRtsHudRenderer.rtsModeActive || MissileChaseCamController.isActive()) return;
+
+        Minecraft mc = Minecraft.getInstance();
+        long now = System.currentTimeMillis();
+        if (!wallWatching) {
+            if (now > wantUntilMs) clearTrack();
+            return;
+        }
+        wallWatching = false;
+        if (now > wantUntilMs) {
+            clearTrack();
+            return;
+        }
+        if (now - lastTrackMs < TRACK_INTERVAL_MS) return;
+        if (mc.level == null || mc.player == null) return;
+        lastTrackMs = now;
+
+        Entity missile = resolveMissile(mc);
+        if (missile == null) {
+            onLostTarget(mc);
+            return;
+        }
+        wantId = missile.getUUID();
+        trackName = missile.getName().getString();
+        status = trackName;
+        Vec3 p = missile.position();
+        trackDist = mc.player.position().distanceTo(p);
+        trackAlt = p.y;
+    }
+
+    private static void onLostTarget(Minecraft mc) {
+        wantId = null;
+        status = "NO MSL";
+        trackDist = -1;
+        trackAlt = Double.NaN;
+        trackName = "";
+        hasFrame = false;
+        submergedHold = false;
+        // 丢目标瞬间最容易残留小 viewport → 画面被拉扯缩小
+        FeedCaptureGlState.forceFullRestore(mc);
+    }
+
+    @SubscribeEvent
+    public static void onRenderTick(TickEvent.RenderTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) return;
+        if (capturing || PeriscopeFeedCapture.isCapturing() || DesignatorFeedCapture.isCapturing()
+                || FcrBarrelFeedCapture.isCapturing() || WingmanEoFeedCapture.isCapturing()) return;
+        if (DesignatorRtsHudRenderer.rtsModeActive || MissileChaseCamController.isActive()) return;
+        if (OptClientSettings.quality() == OptClientSettings.Quality.OFF) return;
+        if (!hasTrack()) return;
+
+        long now = System.currentTimeMillis();
+        if (now > wantUntilMs) return;
+        if (now - lastCaptureMs < CAPTURE_INTERVAL_MS) return;
+
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null || mc.gameRenderer == null) return;
+        Entity missile = resolveMissile(mc);
+        if (missile == null) {
+            onLostTarget(mc);
+            return;
+        }
+
+        // 水下抓帧会触发光影水下管线，还原后玩家视角易抽搐 → 入水后冻结上一帧
+        if (isWorldWater(mc, missile.position()) || isWorldWater(mc, chaseCamTip(missile, event.renderTickTime))) {
+            submergedHold = true;
+            lastCaptureMs = now;
+            return;
+        }
+        submergedHold = false;
+
+        lastCaptureMs = now;
+        capture(mc, missile, event.renderTickTime);
+    }
+
+    private static Vec3 chaseCamTip(Entity missile, float partial) {
+        Vec3 pos = missile.getPosition(partial);
+        Vec3 vel = missile.getDeltaMovement();
+        Vec3 dir = vel.lengthSqr() > 1e-6 ? vel.normalize() : new Vec3(0, 0, 1);
+        if (dir.lengthSqr() < 1e-6) dir = new Vec3(0, 0, 1);
+        double back = Math.max(CHASE_BACK, Math.max(missile.getBbWidth(), missile.getBbHeight()) * 6.0);
+        return pos.subtract(dir.scale(back)).add(0, CHASE_UP, 0);
+    }
+
+    private static boolean isWorldWater(Minecraft mc, Vec3 tip) {
+        if (mc.level == null || tip == null) return false;
+        try {
+            var fluid = net.minecraft.tags.FluidTags.WATER;
+            if (mc.level.getFluidState(net.minecraft.core.BlockPos.containing(tip)).is(fluid)) return true;
+            if (mc.level.getFluidState(net.minecraft.core.BlockPos.containing(tip.x, tip.y + 0.25, tip.z)).is(fluid)) {
+                return true;
+            }
+            // 刚入水时镜头可能仍在水面附近
+            return mc.level.getFluidState(net.minecraft.core.BlockPos.containing(tip.x, tip.y - 0.5, tip.z)).is(fluid);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    @Nullable
+    private static Entity resolveMissile(Minecraft mc) {
+        if (wantId != null) {
+            var found = mc.level.getEntities(mc.player, mc.player.getBoundingBox().inflate(400),
+                    e -> wantId.equals(e.getUUID()));
+            if (!found.isEmpty()) return found.get(0);
+            return null;
+        }
+        return pickRandomMissile(mc);
+    }
+
+    private static void capture(Minecraft mc, Entity missile, float partial) {
+        if (com.yourname.radaraddon.client.ShaderPipelineCompat.skipNestedLevelRender()) return;
+        Vec3 pos = missile.getPosition(partial);
+        Vec3 vel = missile.getDeltaMovement();
+        Vec3 dir = vel.lengthSqr() > 1e-6 ? vel.normalize() : new Vec3(0, 0, 1);
+        if (dir.lengthSqr() < 1e-6) dir = new Vec3(0, 0, 1);
+        double back = Math.max(CHASE_BACK, Math.max(missile.getBbWidth(), missile.getBbHeight()) * 6.0);
+        Vec3 camPos = pos.subtract(dir.scale(back)).add(0, CHASE_UP, 0);
+        float yaw = (float) (Mth.atan2(-dir.x, dir.z) * (180.0 / Math.PI));
+        float pitch = (float) (Mth.atan2(-dir.y, Math.sqrt(dir.x * dir.x + dir.z * dir.z)) * (180.0 / Math.PI));
+
+        FeedCaptureSnapshot gl = FeedCaptureGlState.push(mc);
+        capturing = true;
+        applyFov = true;
+        Entity prevCam = mc.getCameraEntity();
+        boolean prevHide = mc.options.hideGui;
+        RenderTarget main = mc.getMainRenderTarget();
+        boolean saved = false;
+
+        try {
+            ensureFeed(mc);
+            ensureCam(mc);
+            ensureTexture(mc);
+            if (main == null || feed == null) return;
+
+            // 备份玩家已画好的主画面
+            saved = backupMain(mc, main);
+
+            FeedCaptureEyeFix.beginCapture(mc, "msl");
+            camEntity.snapTo(camPos, yaw, pitch);
+            mc.setCameraEntity(camEntity);
+            mc.options.hideGui = true;
+            FeedCaptureEyeFix.forceEyeHeight(mc, PeriscopeCameraEntity.LENS_EYE);
+            forcePose(mc, camPos, yaw, pitch);
+
+            // 必须用主缓冲全尺寸（光影认 main）；禁止 bind feed 再 renderLevel
+            int vw = Math.max(main.viewWidth, gl.winW);
+            int vh = Math.max(main.viewHeight, gl.winH);
+            main.bindWrite(true);
+            RenderSystem.viewport(0, 0, vw, vh);
+            RenderSystem.clearColor(0.08f, 0.12f, 0.2f, 1f);
+            RenderSystem.clear(16640, Minecraft.ON_OSX);
+            forcePose(mc, camPos, yaw, pitch);
+            mc.gameRenderer.renderLevel(partial, System.nanoTime(), new PoseStack());
+
+            RenderTarget after = mc.getMainRenderTarget() != null ? mc.getMainRenderTarget() : main;
+            blitToFeed(after);
+            hasFrame = true;
+            frameId++;
+        } catch (Throwable t) {
+            System.err.println("[radaraddon] msl feed: " + t.getMessage());
+        } finally {
+            try {
+                mc.setCameraEntity(prevCam != null ? prevCam : mc.player);
+                mc.options.hideGui = prevHide;
+                FeedCaptureEyeFix.restoreAfterCapture(mc, prevCam);
+            } catch (Throwable ignored) {}
+            try {
+                if (saved) restoreMain(mc, main);
+            } catch (Throwable ignored) {}
+            applyFov = false;
+            capturing = false;
+            FeedCaptureGlState.forceFullRestore(mc);
+        }
+    }
+
+    private static void ensureFeed(Minecraft mc) {
+        if (feed == null || feed.width != FEED_W || feed.height != FEED_H) {
+            if (feed != null) feed.destroyBuffers();
+            feed = new TextureTarget(FEED_W, FEED_H, true, Minecraft.ON_OSX);
+            FeedCaptureGlState.afterAuxTargetTouch(mc);
+            hasFrame = false;
+        }
+    }
+
+    private static void ensureTexture(Minecraft mc) {
+        if (textureRegistered || mc.getTextureManager() == null) return;
+        mc.getTextureManager().register(TEX, new AbstractTexture() {
+            @Override public void load(ResourceManager m) {}
+            @Override public int getId() {
+                int id = colorTextureId();
+                return id > 0 ? id : super.getId();
+            }
+            @Override public void bind() {
+                int id = getId();
+                if (id > 0) RenderSystem.bindTexture(id);
+                else super.bind();
+            }
+        });
+        textureRegistered = true;
+    }
+
+    private static void ensureCam(Minecraft mc) {
+        if (camEntity == null || camEntity.level() != mc.level) {
+            camEntity = new PeriscopeCameraEntity(mc.level);
+        }
+    }
+
+    private static void blitToFeed(RenderTarget src) {
+        if (feed == null || src == null) return;
+        int fullW = src.width;
+        int fullH = src.height;
+        float aspect = FEED_W / (float) FEED_H;
+        int vw = fullW;
+        int vh = fullH;
+        if (fullW / (float) fullH > aspect) vw = Math.round(fullH * aspect);
+        else vh = Math.round(fullW / aspect);
+        int x0 = (fullW - vw) / 2;
+        int y0 = (fullH - vh) / 2;
+        GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, src.frameBufferId);
+        GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, feed.frameBufferId);
+        GL30.glBlitFramebuffer(x0, y0, x0 + vw, y0 + vh, 0, 0, FEED_W, FEED_H,
+                GL11.GL_COLOR_BUFFER_BIT, GL11.GL_LINEAR);
+        GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, src.frameBufferId);
+    }
+
+    private static boolean backupMain(Minecraft mc, RenderTarget main) {
+        try {
+            if (mainBackup == null || mainBackup.width != main.width || mainBackup.height != main.height) {
+                if (mainBackup != null) mainBackup.destroyBuffers();
+                mainBackup = new TextureTarget(main.width, main.height, true, Minecraft.ON_OSX);
+                FeedCaptureGlState.afterAuxTargetTouch(mc);
+            }
+            blitRaw(main, mainBackup);
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private static void restoreMain(Minecraft mc, RenderTarget main) {
+        if (main == null || mainBackup == null) return;
+        try {
+            blitRaw(mainBackup, main);
+            main.bindWrite(true);
+            RenderSystem.viewport(0, 0,
+                    Math.max(main.viewWidth, mc.getWindow().getWidth()),
+                    Math.max(main.viewHeight, mc.getWindow().getHeight()));
+        } catch (Throwable ignored) {}
+    }
+
+    private static void blitRaw(RenderTarget src, RenderTarget dst) {
+        GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, src.frameBufferId);
+        GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, dst.frameBufferId);
+        GL30.glBlitFramebuffer(0, 0, src.width, src.height, 0, 0, dst.width, dst.height,
+                GL11.GL_COLOR_BUFFER_BIT, GL11.GL_NEAREST);
+        GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, src.frameBufferId);
+    }
+
+    private static void forcePose(Minecraft mc, Vec3 tip, float yaw, float pitch) {
+        try {
+            camEntity.snapTo(tip, yaw, pitch);
+            mc.setCameraEntity(camEntity);
+            var camera = mc.gameRenderer.getMainCamera();
+            var setPos = net.minecraft.client.Camera.class.getDeclaredMethod(
+                    "setPosition", double.class, double.class, double.class);
+            setPos.setAccessible(true);
+            setPos.invoke(camera, tip.x, tip.y, tip.z);
+            var setRot = net.minecraft.client.Camera.class.getDeclaredMethod(
+                    "setRotation", float.class, float.class);
+            setRot.setAccessible(true);
+            setRot.invoke(camera, yaw, pitch);
+            FeedCaptureEyeFix.forceEyeHeight(mc, PeriscopeCameraEntity.LENS_EYE);
+            try {
+                var m = camera.getClass().getMethod("setPositionVS", Vec3.class);
+                m.invoke(camera, tip);
+            } catch (Throwable ignored) {}
+        } catch (Throwable ignored) {}
+    }
+
+    private static void clearTrack() {
+        wantId = null;
+        status = "IDLE";
+        trackDist = -1;
+        trackAlt = Double.NaN;
+        trackName = "";
+        hasFrame = false;
+        submergedHold = false;
+        FeedCaptureGlState.forceFullRestore(Minecraft.getInstance());
+    }
+}

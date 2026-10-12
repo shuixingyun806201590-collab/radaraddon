@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/jun_bei_xiang_",
+  "textures": {
+    "all": "radaraddon:block/jun_bei_xiang_",
+    "particle": "radaraddon:block/jun_bei_xiang_",
+    "0": "radaraddon:block/jun_bei_xiang_"
+  },
+  "render_type": "solid"
+}

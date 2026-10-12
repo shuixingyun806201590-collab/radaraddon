@@ -1,0 +1,30 @@
+{
+  "variants": {
+    "facing=down": {
+      "model": "radaraddon:block/naval_cannon_barrel",
+      "x": 180
+    },
+    "facing=east": {
+      "model": "radaraddon:block/naval_cannon_barrel",
+      "x": 90,
+      "y": 90
+    },
+    "facing=north": {
+      "model": "radaraddon:block/naval_cannon_barrel",
+      "x": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/naval_cannon_barrel",
+      "x": 90,
+      "y": 180
+    },
+    "facing=up": {
+      "model": "radaraddon:block/naval_cannon_barrel"
+    },
+    "facing=west": {
+      "model": "radaraddon:block/naval_cannon_barrel",
+      "x": 90,
+      "y": 270
+    }
+  }
+}

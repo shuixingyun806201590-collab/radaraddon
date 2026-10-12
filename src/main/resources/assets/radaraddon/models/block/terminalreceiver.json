@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/zhong_duan_jie_shou_qi_",
+  "textures": {
+    "all": "radaraddon:block/zhong_duan_jie_shou_qi_",
+    "particle": "radaraddon:block/zhong_duan_jie_shou_qi_",
+    "0": "radaraddon:block/zhong_duan_jie_shou_qi_"
+  },
+  "render_type": "solid"
+}

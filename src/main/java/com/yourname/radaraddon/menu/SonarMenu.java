@@ -1,0 +1,33 @@
+package com.yourname.radaraddon.menu;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.vs2.ShipBlockAccess;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.item.ItemStack;
+
+public class SonarMenu extends AbstractContainerMenu {
+
+    private final BlockPos blockPos;
+
+    public SonarMenu(int containerId, Inventory playerInventory, BlockPos blockPos) {
+        super(RadarAddonMod.SONAR_MENU.get(), containerId);
+        this.blockPos = blockPos;
+    }
+
+    public BlockPos getBlockPos() {
+        return blockPos;
+    }
+
+    @Override
+    public ItemStack quickMoveStack(Player player, int index) {
+        return ItemStack.EMPTY;
+    }
+
+    @Override
+    public boolean stillValid(Player player) {
+        return ShipBlockAccess.isPlayerNear(player, player.level(), blockPos, 48.0);
+    }
+}

@@ -1,0 +1,98 @@
+{
+  "id": "tutorial_vls",
+  "title": "教程·垂发导弹",
+  "published": true,
+  "builtin": true,
+  "nodes": [
+    {
+      "id": "n0",
+      "speaker": "米露",
+      "portrait": "idle",
+      "text": "第四课：垂发。陆基垂发单元要先注油。空油时火控那一行只有「注油」，点发射会被拒。满油：高爆约六千格、集束约五千、防空约八千（与远距空空同）。",
+      "next": "n1",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n1",
+      "speaker": "米露",
+      "portrait": "talk_pout",
+      "text": "加油：创造栏「导弹注油机」，邻接柴油/汽油罐或管道。桶右键也能灌。有 FE 更快。火控远程点「注油」会打开同一页：左 VLS CELLS，右油面。",
+      "next": "n2",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n2",
+      "speaker": "米露",
+      "portrait": "wonder",
+      "text": "发射装置两条。一：火控雷达锁航迹，WEAPONS 点发射。二：垂发坐标指示器，GPS 地图点目标或点接触，再「发送到火控」，火控队列里会出现这个点。",
+      "next": "n3",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n3",
+      "speaker": "米露",
+      "portrait": "smile",
+      "cmd": "flag set tutorial_vls_done",
+      "text": "弹出管先垂直爬升，再转向目标，不是平射。思索按你那份 4.nbt：天线、搜索/火控、油罐泵、注油机、两发垂发、坐标指示器。A 打 B，打两次。点窗全屏。",
+      "next": "n4",
+      "media": "lesson:vls",
+      "choices": []
+    },
+    {
+      "id": "n4",
+      "speaker": "米露",
+      "portrait": "brow_open",
+      "text": "先看火控这条：搜索锁 B → TO FC → 火控「注油」→ 加满 → 「发射」→ 垂直爬升命中。再看指示器：GPS 点 B → SAT FEED → 发送到火控 → 再打一发。",
+      "next": "n5",
+      "media": "lesson:vls",
+      "choices": []
+    },
+    {
+      "id": "n5",
+      "speaker": "米露",
+      "portrait": "wry",
+      "text": "小测验。垂发没注油时，火控那一行右侧是什么？",
+      "next": "",
+      "media": "",
+      "choices": [
+        { "label": "注油；点了打不出去", "next": "n_ok" },
+        { "label": "发射；空油也能打", "next": "n_bad" },
+        { "label": "空挂架；跟甲板弹一样", "next": "n_bad" }
+      ]
+    },
+    {
+      "id": "n_bad",
+      "speaker": "米露",
+      "portrait": "dislike",
+      "text": "回去看思索。空油只有「注油」。坐标指示器是 GPS 地图「发送到火控」，不是 TO FC，也不是 SHR。",
+      "next": "n4",
+      "media": "lesson:vls",
+      "choices": []
+    },
+    {
+      "id": "n_ok",
+      "speaker": "米露",
+      "portrait": "smile",
+      "text": "对。空油注油，满油发射。指示器点地图再发送到火控。弹先升后转。",
+      "next": "n6",
+      "media": "lesson:vls",
+      "choices": []
+    },
+    {
+      "id": "n6",
+      "speaker": "米露",
+      "portrait": "gentle",
+      "text": "实装：同船注油机+柴油/汽油。火控锁或指示器 GPS 都能打。空格暂停，R 重播思索。",
+      "next": "",
+      "media": "lesson:vls",
+      "choices": [
+        { "label": "教程目录", "next": "@tutorial_hub" },
+        { "label": "回大厅对话", "next": "@welcome" },
+        { "label": "挂断", "next": "" }
+      ]
+    }
+  ]
+}

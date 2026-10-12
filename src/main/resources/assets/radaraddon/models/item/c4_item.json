@@ -1,0 +1,7 @@
+{
+  "parent": "radaraddon:custom/c4wu_pin_",
+  "textures": {
+    "0": "radaraddon:block/c4wu_pin_",
+    "particle": "radaraddon:item/c4wu_pin_"
+  }
+}

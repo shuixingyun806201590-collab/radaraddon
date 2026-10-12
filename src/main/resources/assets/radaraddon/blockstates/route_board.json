@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "radaraddon:block/route_board" },
+    "facing=south": { "model": "radaraddon:block/route_board", "y": 180 },
+    "facing=west":  { "model": "radaraddon:block/route_board", "y": 270 },
+    "facing=east":  { "model": "radaraddon:block/route_board", "y": 90 }
+  }
+}

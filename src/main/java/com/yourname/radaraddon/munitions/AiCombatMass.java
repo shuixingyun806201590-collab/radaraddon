@@ -1,0 +1,403 @@
+package com.yourname.radaraddon.munitions;
+
+import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import com.yourname.radaraddon.vs2.VsShipCache;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+import javax.annotation.Nullable;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+/**
+ * TAOV AI 血条是 VS 质量，HE 常把方块换成低抗爆实心块，质量几乎不掉。
+ * 对本模组导弹/炸弹命中的 AI 船记一笔「等效质量」，只改 AI 管理器的 HP/沉没判定。
+ */
+public final class AiCombatMass {
+
+	private static final double CAP = 0.95;
+	public static final double ORDINANCE_HE_FRACTION = 0.85;
+	public static final double NAVAL_CANNON_FRACTION = 0.20;
+	/** 巨炮高爆：相对 TAOV AI 最大等效质量 15%。其它巨炮弹仍 20%。 */
+	public static final double NAVAL_HE_FRACTION = 0.15;
+	private static final double HIT_NEAR_M = 40.0;
+	private static final ConcurrentHashMap<Long, Debit> BY_SHIP = new ConcurrentHashMap<>();
+	private static final ConcurrentHashMap<Long, Long> DEBITED_THIS_TICK = new ConcurrentHashMap<>();
+	private static final ConcurrentHashMap<Long, Long> HEAT_TICK = new ConcurrentHashMap<>();
+	private static final ConcurrentHashMap<Long, Long> GAS_TICK = new ConcurrentHashMap<>();
+
+	private static final AtomicBoolean RESOLVED = new AtomicBoolean();
+	private static volatile Method isAiMethod;
+	private static volatile Method discardMethod;
+	private static volatile Object aiManager;
+	private static final ThreadLocal<Boolean> SUPPRESS_CRASH = ThreadLocal.withInitial(() -> Boolean.FALSE);
+
+	private AiCombatMass() {}
+
+	public static void beginNukeSink() {
+		SUPPRESS_CRASH.set(Boolean.TRUE);
+	}
+
+	public static void endNukeSink() {
+		SUPPRESS_CRASH.remove();
+	}
+
+	public static boolean suppressCrashExplode() {
+		return Boolean.TRUE.equals(SUPPRESS_CRASH.get());
+	}
+
+	public static void sinkNow(long shipId, double vsMass) {
+		applyFraction(shipId, vsMass, CAP);
+	}
+
+	public static boolean discardAi(long shipId) {
+		if (shipId <= 0L) return false;
+		ensureAi();
+		Method m = discardMethod;
+		Object mgr = aiManager;
+		if (m == null || mgr == null) return false;
+		try {
+			m.invoke(mgr, shipId);
+			return true;
+		} catch (Throwable t) {
+			return false;
+		}
+	}
+
+	public static double effectiveMass(long shipId, double vsMass) {
+		Debit d = BY_SHIP.get(shipId);
+		if (d == null) return vsMass;
+		return Math.max(1.0, vsMass - d.debit);
+	}
+
+	public static boolean hasDebit(long shipId) {
+		return BY_SHIP.containsKey(shipId);
+	}
+
+	public static boolean belowDeadline(long shipId, double vsMass, double initialMass, double massDeadline) {
+		if (initialMass <= 1.0e-3) return false;
+		double deadline = massDeadline * initialMass;
+		return effectiveMass(shipId, vsMass) < deadline;
+	}
+
+	public static void clear(long shipId) {
+		if (shipId <= 0L) return;
+		BY_SHIP.remove(shipId);
+	}
+
+	public static void onBurst(LevelAccessor world, double x, double y, double z, float power, @Nullable Entity source) {
+		onBurst(world, x, y, z, power, source, 0L);
+	}
+
+	public static void onBurst(LevelAccessor world, double x, double y, double z, float power,
+							   @Nullable Entity source, long preferredShipId) {
+		if (!(world instanceof ServerLevel sl) || sl.isClientSide()) return;
+		if (source != null && !WeaponFxGate.isOurWeapon(source)) return;
+		if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)) return;
+		float p = Math.max(0.0F, power);
+		if (p < 1.0F) return;
+
+		Vec3 at = new Vec3(x, y, z);
+		Object ship = resolveAiShip(sl, at, preferredShipId);
+		long shipId = VsPhysics.shipId(ship);
+		if (ship == null || shipId <= 0L || !isTaovAi(shipId)) return;
+
+		long tick = sl.getGameTime();
+		long dedupe = mix(sourceKey(source), shipId);
+		Long prev = DEBITED_THIS_TICK.put(dedupe, tick);
+		if (prev != null && prev == tick) return;
+		if (DEBITED_THIS_TICK.size() > 4096) {
+			DEBITED_THIS_TICK.entrySet().removeIf(e -> tick - e.getValue() > 2L);
+		}
+
+		applyFraction(shipId, VsPhysics.mass(ship), fractionForPower(p), sl, source, at, false);
+	}
+
+	public static void onPercent(LevelAccessor world, double x, double y, double z,
+			@Nullable Entity source, long preferredShipId, double fraction) {
+		if (!(world instanceof ServerLevel sl) || sl.isClientSide()) return;
+		if (source != null && !WeaponFxGate.isOurWeapon(source)) return;
+		if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)) return;
+		if (fraction <= 0.0 || !Double.isFinite(fraction)) return;
+
+		Vec3 at = new Vec3(x, y, z);
+		Object ship = resolveAiShip(sl, at, preferredShipId);
+		long shipId = VsPhysics.shipId(ship);
+		if (ship == null || shipId <= 0L || !isTaovAi(shipId)) return;
+
+		long tick = sl.getGameTime();
+		long dedupe = mix(sourceKey(source), shipId);
+		Long prev = DEBITED_THIS_TICK.put(dedupe, tick);
+		if (prev != null && prev == tick) return;
+		if (DEBITED_THIS_TICK.size() > 4096) {
+			DEBITED_THIS_TICK.entrySet().removeIf(e -> tick - e.getValue() > 2L);
+		}
+
+		applyFraction(shipId, VsPhysics.mass(ship), fraction, sl, source, at, true);
+	}
+
+	/**
+	 * 喷火器持续灼烧：每船最多每 10 tick 扣一次等效质量（约 1.6%/s），
+	 * 和导弹 {@link #onBurst} 同一套 HP / 沉没判定。
+	 */
+	public static void onSustainedHeat(LevelAccessor world, double x, double y, double z, @Nullable Entity source) {
+		if (!(world instanceof ServerLevel sl) || sl.isClientSide()) {
+			return;
+		}
+		if (source != null && !WeaponFxGate.isOurWeapon(source)) {
+			return;
+		}
+		if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)) {
+			return;
+		}
+		Vec3 at = new Vec3(x, y, z);
+		Object ship = VsPhysics.shipAt(sl, BlockPos.containing(at));
+		long shipId = VsPhysics.shipId(ship);
+		if (ship == null || shipId <= 0L) {
+			return;
+		}
+		if (!isTaovAi(shipId)) {
+			return;
+		}
+		long tick = sl.getGameTime();
+		Long prev = HEAT_TICK.put(shipId, tick);
+		if (prev != null && tick - prev < 10L) {
+			return;
+		}
+		if (HEAT_TICK.size() > 2048) {
+			HEAT_TICK.entrySet().removeIf(e -> tick - e.getValue() > 40L);
+		}
+		applyFraction(shipId, VsPhysics.mass(ship), 0.008, sl, source, at, false);
+	}
+
+	/**
+	 * 毒气云：范围内 TAOV AI 船每 10 tick 扣一次等效质量（0.4%/10t = 0.8%/s）。
+	 * 多朵毒雾共用 {@link #GAS_TICK}，不会叠加快扣。
+	 */
+	public static void onGasCloud(ServerLevel sl, Vec3 center, double radius, @Nullable Entity source) {
+		if (sl == null || sl.isClientSide() || center == null) {
+			return;
+		}
+		if (!Double.isFinite(center.x) || !Double.isFinite(center.y) || !Double.isFinite(center.z)) {
+			return;
+		}
+		double r = Math.max(4.0, radius);
+		for (VsShipCache.CachedShip ship : VsShipCache.queryAround(sl, center, r + 48.0, Double.NEGATIVE_INFINITY)) {
+			if (ship == null || ship.id() <= 0L) {
+				continue;
+			}
+			double hitR = r + ship.maxDim() * 0.45;
+			if (center.distanceToSqr(ship.pos()) > hitR * hitR) {
+				continue;
+			}
+			AiGasBlind.mark(ship.id(), sl.getGameTime());
+			drainGas(sl, ship.id(), source, center);
+		}
+	}
+
+	/** 单船毒气扣血。同一 tick 窗口内第二次调用直接跳过。 */
+	public static void drainGas(ServerLevel sl, long shipId) {
+		drainGas(sl, shipId, null, null);
+	}
+
+	public static void drainGas(ServerLevel sl, long shipId, @Nullable Entity source, @Nullable Vec3 center) {
+		if (sl == null || sl.isClientSide() || shipId <= 0L || !isTaovAi(shipId)) {
+			return;
+		}
+		long tick = sl.getGameTime();
+		if (GAS_TICK.size() > 2048) {
+			GAS_TICK.entrySet().removeIf(e -> tick - e.getValue() > 40L);
+		}
+		Long prev = GAS_TICK.put(shipId, tick);
+		if (prev != null && tick - prev < 10L) {
+			return;
+		}
+		Object raw = VS2ReflectionHelper.getShipById(sl, shipId);
+		if (raw == null) {
+			return;
+		}
+		applyFraction(shipId, VsPhysics.mass(raw), 0.004, sl, source, center, false);
+	}
+
+	/**
+	 * 近防炮 hitscan：按 TAOV 等效质量扣血。飞机更快，水面舰只啃一层。
+	 * 多座炮同一 tick 允许叠加。
+	 */
+	public static void onCiwsHit(ServerLevel sl, long shipId, boolean aircraft) {
+		if (sl == null || sl.isClientSide() || shipId <= 0L || !isTaovAi(shipId)) {
+			return;
+		}
+		Object raw = VS2ReflectionHelper.getLoadedShipById(sl, shipId);
+		if (raw == null) {
+			raw = VS2ReflectionHelper.getShipById(sl, shipId);
+		}
+		if (raw == null) return;
+		Vec3 at = VsPhysics.worldPos(raw);
+		applyFraction(shipId, VsPhysics.mass(raw), aircraft ? 0.012 : 0.002, sl, null, at, false);
+	}
+
+	static void applyFraction(long shipId, double vsMass, double fraction) {
+		applyFraction(shipId, vsMass, fraction, null, null, null, false);
+	}
+
+	static void applyFraction(long shipId, double vsMass, double fraction,
+			@Nullable ServerLevel level, @Nullable Entity source, @Nullable Vec3 at, boolean zone) {
+		if (shipId <= 0L || fraction <= 0.0 || !Double.isFinite(vsMass)) return;
+		double[] added = new double[1];
+		BY_SHIP.compute(shipId, (id, cur) -> {
+			double baseline = cur == null ? Math.max(vsMass, 1.0) : cur.baseline;
+			double prev = cur == null ? 0.0 : cur.debit;
+			double next = Math.min(prev + baseline * fraction, baseline * CAP);
+			added[0] = Math.max(0.0, next - prev);
+			return new Debit(baseline, next);
+		});
+		if (added[0] < 1.0 || level == null) return;
+		TaovHitCredit.note(level, shipId, source, added[0]);
+		if (zone && at != null) {
+			com.yourname.radaraddon.strike.StrikeZoneOps.noteWeapon(level, at, source,
+					(float) Math.min(24.0, fraction * 80.0));
+		}
+	}
+
+	public static double fractionForPower(float power) {
+		if (power >= 28.0F) return 0.28;
+		if (power >= 15.0F) return 0.18;
+		if (power >= 13.0F) return 0.15;
+		if (power >= 10.0F) return 0.12;
+		if (power >= 6.0F) return 0.08;
+		return 0.05;
+	}
+
+	public static boolean isTaovAi(long shipId) {
+		if (shipId <= 0L) return false;
+		ensureAi();
+		Method m = isAiMethod;
+		Object mgr = aiManager;
+		if (m == null || mgr == null) return false;
+		try {
+			Object r = m.invoke(mgr, shipId);
+			return r instanceof Boolean b && b;
+		} catch (Throwable t) {
+			return false;
+		}
+	}
+
+	private static void ensureAi() {
+		if (RESOLVED.get()) return;
+		synchronized (AiCombatMass.class) {
+			if (RESOLVED.get()) return;
+			try {
+				Class<?> clz = Class.forName("com.verr1.taov.unstable.AIServer");
+				Field f = clz.getField("MANAGER");
+				Object mgr = f.get(null);
+				if (mgr != null) {
+					isAiMethod = mgr.getClass().getMethod("isAI", long.class);
+					try {
+						discardMethod = mgr.getClass().getMethod("discard", long.class);
+					} catch (Throwable ignored) {
+					}
+					aiManager = mgr;
+				}
+			} catch (Throwable ignored) {
+			}
+			RESOLVED.set(true);
+		}
+	}
+
+	private static long sourceKey(@Nullable Entity source) {
+		if (source == null) return 0L;
+		return source.getUUID().getLeastSignificantBits() ^ source.getUUID().getMostSignificantBits();
+	}
+
+	private static long mix(long a, long b) {
+		return a * 31L + b;
+	}
+
+	/**
+	 * 爆心格未必在船体素上（引信/跳飞/近炸）。无制导巨炮弹也没有 {@code target_ship}。
+	 * 先认爆心船，再认 preferred，再扫附近 TAOV AI。
+	 */
+	@Nullable
+	private static Object resolveAiShip(ServerLevel sl, Vec3 at, long preferredShipId) {
+		Object ship = VsPhysics.shipAt(sl, BlockPos.containing(at));
+		long id = VsPhysics.shipId(ship);
+		if (id > 0L && isTaovAi(id)) {
+			return ship;
+		}
+		if (preferredShipId > 0L && isTaovAi(preferredShipId)) {
+			Object pref = VS2ReflectionHelper.getLoadedShipById(sl, preferredShipId);
+			if (pref == null) {
+				pref = VS2ReflectionHelper.getShipById(sl, preferredShipId);
+			}
+			if (pref != null && nearShip(pref, at, HIT_NEAR_M)) {
+				return pref;
+			}
+		}
+		Object best = null;
+		double bestDist = HIT_NEAR_M;
+		for (VsShipCache.CachedShip cached : VsShipCache.queryAround(sl, at, HIT_NEAR_M + 48.0, Double.NEGATIVE_INFINITY)) {
+			if (cached == null || cached.id() <= 0L || !isTaovAi(cached.id())) {
+				continue;
+			}
+			Object raw = VS2ReflectionHelper.getLoadedShipById(sl, cached.id());
+			if (raw == null) {
+				raw = VS2ReflectionHelper.getShipById(sl, cached.id());
+			}
+			if (raw == null) {
+				continue;
+			}
+			double dist = hullDist(raw, cached, at);
+			if (dist < bestDist) {
+				bestDist = dist;
+				best = raw;
+			}
+		}
+		return best;
+	}
+
+	private static double hullDist(Object ship, VsShipCache.CachedShip cached, Vec3 at) {
+		try {
+			AABB box = VS2ReflectionHelper.getShipAABB(ship);
+			if (box != null) {
+				Vec3 c = new Vec3(
+						Mth.clamp(at.x, box.minX, box.maxX),
+						Mth.clamp(at.y, box.minY, box.maxY),
+						Mth.clamp(at.z, box.minZ, box.maxZ));
+				return c.distanceTo(at);
+			}
+		} catch (Throwable ignored) {
+		}
+		Vec3 pos = cached != null ? cached.pos() : VsPhysics.worldPos(ship);
+		return pos == null ? Double.POSITIVE_INFINITY : pos.distanceTo(at);
+	}
+
+	private static boolean nearShip(@Nullable Object ship, Vec3 at, double radius) {
+		if (ship == null || at == null) return false;
+		try {
+			AABB box = VS2ReflectionHelper.getShipAABB(ship);
+			if (box != null) return box.inflate(radius).contains(at);
+			Vec3 pos = VsPhysics.worldPos(ship);
+			return pos != null && pos.distanceToSqr(at) <= radius * radius;
+		} catch (Throwable t) {
+			return false;
+		}
+	}
+
+	private static final class Debit {
+		final double baseline;
+		final double debit;
+
+		Debit(double baseline, double debit) {
+			this.baseline = baseline;
+			this.debit = debit;
+		}
+	}
+}

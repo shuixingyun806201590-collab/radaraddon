@@ -1,0 +1,8 @@
+{
+  "parent": "block/cube_all",
+  "textures": {
+    "all": "radaraddon:block/ge_zha_zhuang_jia_bo_li_gang_an_huang_lu_se_",
+    "particle": "radaraddon:block/ge_zha_zhuang_jia_bo_li_gang_an_huang_lu_se_"
+  },
+  "render_type": "cutout_mipped"
+}

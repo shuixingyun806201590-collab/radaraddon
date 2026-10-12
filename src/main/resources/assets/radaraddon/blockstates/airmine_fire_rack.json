@@ -1,0 +1,8 @@
+{
+  "multipart": [
+    { "when": { "facing": "north" }, "apply": { "model": "radaraddon:block/fire_bombrack" } },
+    { "when": { "facing": "east" }, "apply": { "model": "radaraddon:block/fire_bombrack", "y": 90 } },
+    { "when": { "facing": "south" }, "apply": { "model": "radaraddon:block/fire_bombrack", "y": 180 } },
+    { "when": { "facing": "west" }, "apply": { "model": "radaraddon:block/fire_bombrack", "y": 270 } }
+  ]
+}
