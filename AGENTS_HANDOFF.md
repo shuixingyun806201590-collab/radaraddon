@@ -1,9 +1,9 @@
 # 当前交接（短索引，禁止追加长流水）
 
 更新时间：2026-10-13；维护本页前先重读，只修改自己的条目。
-旧会话已加载的长指令可能仍在上下文：请重新读根 AGENTS；新规则不要求全文读取历史。
 
 ## 当前任务与范围
+- `ds-ai-workbench-v2` / Grok待实施、GPT代码验收：[AI工坊V2](docs/ai/tasks/2026-10-13-ds-ai-workbench-grok.md)。完整蓝图、一键能力模块、逐文件施工与代码验收规格已就绪；未改游戏代码，未部署。
 - `agm-complete-20261013` / Grok待实施、GPT待验收：[AGM总交接](docs/ai/tasks/2026-10-13-agm-complete-grok.md)。统领下列两卡；补齐AGM1–4、trail乘速/GPS极速旁路及12项验收。未修改游戏代码。
 - `munition-terrain-perf-20261013` / Grok待实施、GPT待验收：[区块/碰撞优化](docs/ai/tasks/2026-10-13-munition-terrain-perf-grok.md)。气动修复后独立实施；查区块票、射线/流体重复读取，复用已有Runtime。无新性能实测。
 - `missile-aero-20261013` / Grok待实施、GPT待验收：[气动/AGM过靶修复](docs/ai/tasks/2026-10-13-missile-aero-grok.md)。用户指定Grok修改；先修单位/增能，再调阻力和弹种/过靶状态。未构建部署，未验收。
@@ -32,7 +32,6 @@
 
 ## 共享文件
 `RadarAddonNetwork`、`ShipYardOps`、`ShipYardSnapshot`、`RecycleBinScreen`、`LaserPodRackScan`、`NukeSpectacleRenderer`。
-使用任务卡写明 owner/基线/文件范围/下一步；文件交接不是互斥锁，不能两边同时覆盖同一文件。
 
 ## 最近结果（最多 3 条）
 - 2026-10-12 GPT验收：修虚拟IR寻的、重复接入解析、点火错峰和尾烟。final_runtime36、registry65、client141、原核心/存档回归通过；封存g4core9408。GitHub main获用户授权；实机未验。
@@ -42,4 +41,4 @@
 ## 去哪里查
 - 重要修复经验：[索引](工作经验/INDEX.md)；过程/失败试法在本任务卡，原始日志保留原路径。
 - 完整旧交接与原始规则：[归档目录说明](docs/ai/ARCHIVE.md)。不要从头读取 852 KB 旧文件。
-- 活跃交接不放历史符号长名单、完整堆栈、聊天、重复协议史；按关键词搜索归档或对应模块。
+
