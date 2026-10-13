@@ -1,5 +1,7 @@
 # Grok：弹药区块读取与碰撞热路径优化
 
+> 总交接：[AGM完整任务](2026-10-13-agm-complete-grok.md)。
+
 - 状态：planned；owner：Grok / munition-terrain-perf-20261013；reviewer：GPT。
 - 基线：dc8adca67eeff4467c8eaf22b3519a072f8062a9；该提交只改文档，源码沿用7419db6。开工核对实际HEAD。
 - 用户要求：检查截图所述区块读取问题并优化，可参考简化区块缓存，也可采用更合适方案。

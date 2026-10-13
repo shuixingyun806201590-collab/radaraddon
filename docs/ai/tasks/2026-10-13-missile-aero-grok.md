@@ -1,5 +1,7 @@
 # Grok：导弹能量与 AGM 过靶回追修复
 
+> 总交接：[AGM完整任务](2026-10-13-agm-complete-grok.md)。
+
 - 状态：planned；owner：Grok / missile-aero-20261013；reviewer：GPT（本聊天）。
 - 基线：`7419db684e49d2ee3f417a64004e87b1e05201f4`。开工记录HEAD/差异。
 - 用户目标：AGM/对地对海弹首次扑空高速空中目标后，几乎不能极限回转命中；空空/地空只在剩余能量与几何允许时少量成功。
