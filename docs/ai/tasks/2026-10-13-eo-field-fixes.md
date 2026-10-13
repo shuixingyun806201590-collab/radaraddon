@@ -1,6 +1,6 @@
 # 光电实测返修与热像重写
 
-- owner：GPT 当前会话；状态封存待安装；源码基线 `7d76704`。本卡产物取代此前独立光电候选包。
+- owner：GPT 当前会话；状态三包已部署、实机待验；源码基线 `7d76704`。本卡末尾为最新合包/部署记录。
 - 工作副本 `D:/5-eo-20261013`；原 `D:/5` 其他会话改动保留。用户授权修复、封存、GitHub推送；最新明确“暂不退出，先保留待安装包”，本轮不覆盖三包或专用服。
 - 文件范围：EO发射/快照、吊舱/跟弹客户端与面板、选弹预览、thermal模型/表面/合成、相应资源/回归；不改弹头伤害、气动或雷达目标合同。
 
@@ -44,3 +44,6 @@
 - 合包构建 `reobfJar --offline`/`sealCores` 成功（57秒），日志 `build/eo/field-debug-merged-release.log`。检查发行class同时含四类探针、光电控制权保护、热像/列表/预览；原logger字节一致，封存三dat/无Work.class确认。
 - **当前待安装包**：`C:/Users/3k9s/Desktop/mcmc/.minecraft/radaraddon-updates/20261013-eo-debug-merged/radar-standalone-1.5.5.jar`；57,723,314字节；SHA256 `DAB03EC7C9A00AEBF02DA95A5663EC8D24A5483BC8086901076F555C2ED95384`。主353/弹药6/optical2/schema3不变，GitHub main随本次提交更新。
 - 给Cursor：后续弹药debug以此合并版本为基线，不用D:/5旧整树打包覆盖光电/热像。D:/5仍保留你的未提交源码；需要继续移植的是新差量，不是覆盖四个整文件。当前近距红外不制导仍待实机定位；用户会截图转交，不声称已直接发送到Cursor。
+
+## 最新部署（取代上方待安装状态）
+2026-10-13 19:37（上海），用户明确“覆盖就行”。覆盖前无Minecraft Java进程；海猴V1.0、TAOV2 Sea Power、2.3c全部替换为DAB03EC7合包且完整SHA256一致。原7150556D包逐包备份至 `.minecraft/radaraddon-updates/backup-before-eo-debug-merged-7150556D/`，清单在合包目录 `deployment.json`。专用服未部署；无需重新入库；实机尚未验证。
