@@ -58,7 +58,7 @@
 
 ## Grok 交付 / GPT 最终验收
 
-- 当前：Grok 源码已交，状态 review。GPT 源码审查 / 数值与替身 / 构建封存 / 实机玩法 / 部署均未填。不能把本卡写成通过。
+- 当前：Grok 源码已交，提交 `fbddbbb830e794ce5ab300d3f76bcca6fe455cbc`，未 push。状态 review。GPT 源码审查 / 数值与替身 / 构建封存 / 实机玩法 / 部署均未填。不能把本卡写成通过。
 - 本机没有 `java`/`javac`/`JAVA_HOME`，`python` 只是 Microsoft Store 别名，`gradlew --version` 退出码 9009。`probe_flight_kernel.py`、`workspace.py check`、`compileJava`、`reobfJar`、sealCores、jar hash 都没跑。未部署，协议未改，不用重新入库。客户端/专用服实机未验。
 - 经验索引：[导弹气动增能与过靶](../../../工作经验/lessons/missile-aero-energy.md)。
 
