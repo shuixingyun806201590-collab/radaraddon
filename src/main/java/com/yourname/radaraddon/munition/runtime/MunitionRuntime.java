@@ -69,7 +69,15 @@ public final class MunitionRuntime {
             else if(r.representation!=e) { e.getPersistentData().putBoolean(RepresentationAdapter.TRANSFER,true); e.discard(); }
             return true;
         }
-        if(!runtime.enabled() || e.tickCount>1 || MunitionTypes.CATALOG.byEntity(e)==null)return false;
+        MunitionDefinition pending=MunitionTypes.CATALOG.byEntity(e);
+        if(!runtime.enabled() || e.tickCount>1 || pending==null) {
+            // #region agent log
+            if(pending!=null && e.tickCount<=2)
+                com.yourname.radaraddon.deadlystrike.DsNdjson.log("A","MunitionRuntime.entityTick","reject",
+                    "{\"kind\":"+pending.kind()+",\"enabled\":"+runtime.enabled()+",\"tick\":"+e.tickCount+"}");
+            // #endregion
+            return false;
+        }
         runtime.adopt(e);
         return true;
     }
@@ -96,6 +104,10 @@ public final class MunitionRuntime {
         data.records.put(r.id,r); data.setDirty();
         com.yourname.radaraddon.WeaponFlightChunkSupport.forget(level,r.id);
         ActiveMissileIndex.put(level,r.id,p);
+        // #region agent log
+        com.yourname.radaraddon.deadlystrike.DsNdjson.log("A","MunitionRuntime.adopt","adopted",
+            "{\"kind\":"+r.kind+",\"spd\":"+Math.sqrt(v.x*v.x+v.y*v.y+v.z*v.z)+",\"y\":"+p.y+",\"tick\":"+e.tickCount+"}");
+        // #endregion
     }
 
     public void tick() {
@@ -255,7 +267,13 @@ public final class MunitionRuntime {
         for(var player:level.players())distance=Math.min(distance,player.position().distanceToSqr(r.position()));
         boolean virtual=r.virtual?distance>256*256:distance>384*384;
         if(!virtual && !level.isPositionEntityTicking(BlockPos.containing(r.position())))virtual=true;
-        if(RepresentationAdapter.change(level,r,virtual))metrics.transitions++;
+        if(RepresentationAdapter.change(level,r,virtual)) {
+            metrics.transitions++;
+            // #region agent log
+            com.yourname.radaraddon.deadlystrike.DsNdjson.log("E","MunitionRuntime.updateRepresentation","switch",
+                "{\"kind\":"+r.kind+",\"virtual\":"+virtual+"}");
+            // #endregion
+        }
     }
     private void requestImpact(MunitionRecord r,Vec3 pos) {
         if(r.terminated || r.pendingImpact)return;
@@ -317,10 +335,18 @@ public final class MunitionRuntime {
             if(decision==MunitionContactDecision.WAIT) { metrics.eventWaits++; return; }
             if(decision==MunitionContactDecision.PENETRATE) {
                 r.state.velocityX*=.92; r.state.velocityY*=.92; r.state.velocityZ*=.92;
+                // #region agent log
+                com.yourname.radaraddon.deadlystrike.DsNdjson.log("D","MunitionRuntime.commitImpact","penetrate",
+                    "{\"kind\":"+r.kind+"}");
+                // #endregion
             }
             if(decision==MunitionContactDecision.CONTINUE || decision==MunitionContactDecision.PENETRATE) { resumeAfterContact(r); return; }
         }
         r.committing=true; r.terminated=true; // Guard precedes any reentrant explosion callbacks.
+        // #region agent log
+        com.yourname.radaraddon.deadlystrike.DsNdjson.log("D","MunitionRuntime.commitImpact","detonate",
+            "{\"kind\":"+r.kind+",\"priorImpacts\":"+metrics.impacts+"}");
+        // #endregion
         RepresentationAdapter.apply(r.representation,r);
         Vec3 p=r.impact;
         try {

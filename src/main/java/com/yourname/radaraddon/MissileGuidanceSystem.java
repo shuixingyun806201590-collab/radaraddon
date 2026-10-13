@@ -185,7 +185,14 @@ public class MissileGuidanceSystem {
     public static void refreshLogicalSeeker(ServerLevel level,Entity missile) {
         if(!com.yourname.radaraddon.munition.runtime.CloseMissileCommand.owns(missile)
                 || !missile.isAlive() || AamDropSafe.isDud(missile) || AamDropSafe.inFreefall(missile)
-                || missile.tickCount<8)return;
+                || missile.tickCount<8) {
+            // #region agent log
+            com.yourname.radaraddon.deadlystrike.DsNdjson.log("C2","MissileGuidanceSystem.refreshLogicalSeeker","skip",
+                "{\"tick\":"+missile.tickCount+",\"alive\":"+missile.isAlive()
+                +",\"dud\":"+AamDropSafe.isDud(missile)+",\"freefall\":"+AamDropSafe.inFreefall(missile)+"}");
+            // #endregion
+            return;
+        }
         var logical=com.yourname.radaraddon.munition.runtime.MunitionRuntime.live(missile);
         if(logical==null)return;
         boolean restore=!logical.seekerAttached;

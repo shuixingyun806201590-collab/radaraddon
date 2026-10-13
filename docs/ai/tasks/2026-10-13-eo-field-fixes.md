@@ -34,3 +34,13 @@
 - 安装需退出游戏后双端使用同一jar；主353/弹药6/optical2/schema3；本轮不需要重新入库。原D:/5其他会话未提交内容没有混入；后续整合其他协议变化须重新核对合同。
 - 使用：吊舱按P → 在途导弹/人在回路，选择导弹后进入导引头；返回瞄准显示选中弹灰度小窗。绿色锁框表示当前发射条件满足；离轴指引显示“弹上待捕获”。
 - GitHub：本轮源码提交至已授权的origin/main；最终提交号见Git历史。实机验收仍按上方清单执行。
+
+## 追加：合入Cursor弹药诊断
+- 用户明确授权合入并打包；通知方式改为用户截图转交Cursor。本轮基线 `ed8390d`，只从D:/5当前工作区提取四文件诊断补丁，没有复制整个旧文件或混入工坊/学习脑/主354网络改动。
+- 合入 `MissileGuidanceSystem` 的C2跳过/弹龄记录，`CloseMissileCommand` 的点火/寻的/哑弹记录，`GlideBombGuidance` 的manual/laser/GPS来源记录，`MunitionRuntime` 的接管/拒绝/切换/穿透/引爆记录。保留光电制导控制权、10Hz观测、锁框、回舱、列表、小窗和热像重写。
+- 日志仍是 `D:/5/debug-7be50b.log`，原sessionId/runId/分类不改；logger与已安装探针包字节一致。本包只合并诊断，不宣称近距红外不制导根因已修。日志含同步磁盘追加，诊断包不能直接当无探针性能基线。
+- 回归首次因独立测试没有DsNdjson边界而编译失败；补充仅测试用无磁盘写入边界，不修改生产logger。最终runtime42、G3生命周期30、G2观测/存档18、EO武器72+接线4全部通过。
+- 原光电待安装包AE39…不包含这些探针；下方新合包将其取代，旧包保留可追溯。仍遵守用户“暂不退出，先保留待安装包”，不覆盖任何mods。
+- 合包构建 `reobfJar --offline`/`sealCores` 成功（57秒），日志 `build/eo/field-debug-merged-release.log`。检查发行class同时含四类探针、光电控制权保护、热像/列表/预览；原logger字节一致，封存三dat/无Work.class确认。
+- **当前待安装包**：`C:/Users/3k9s/Desktop/mcmc/.minecraft/radaraddon-updates/20261013-eo-debug-merged/radar-standalone-1.5.5.jar`；57,723,314字节；SHA256 `DAB03EC7C9A00AEBF02DA95A5663EC8D24A5483BC8086901076F555C2ED95384`。主353/弹药6/optical2/schema3不变，GitHub main随本次提交更新。
+- 给Cursor：后续弹药debug以此合并版本为基线，不用D:/5旧整树打包覆盖光电/热像。D:/5仍保留你的未提交源码；需要继续移植的是新差量，不是覆盖四个整文件。当前近距红外不制导仍待实机定位；用户会截图转交，不声称已直接发送到Cursor。

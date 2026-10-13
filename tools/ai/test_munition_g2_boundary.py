@@ -5,7 +5,7 @@ import subprocess
 from test_munition_runtime import STUBS
 from test_munition_client_fx import java_tools
 
-S={k:v for k,v in STUBS.items() if k.startswith('net/') or k.endswith('/BombtansheEntity.java') or k.endswith('/RocketstanshewuEntity.java')}
+S={k:v for k,v in STUBS.items() if k.startswith('net/') or k.endswith(('/BombtansheEntity.java','/RocketstanshewuEntity.java','/DsNdjson.java'))}
 P='com/yourname/radaraddon/'
 S[P+'BombDropSafe.java']='package com.yourname.radaraddon; public class BombDropSafe {public static boolean suppressed; public static boolean suppressGuidance(net.minecraft.world.entity.Entity e){return suppressed;}}'
 S[P+'vs2/VS2ReflectionHelper.java']='package com.yourname.radaraddon.vs2; public class VS2ReflectionHelper {public static boolean live=true;public static boolean isLiveMinecraftLevel(net.minecraft.server.level.ServerLevel l){return live;}}'
