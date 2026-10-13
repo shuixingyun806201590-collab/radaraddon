@@ -12,4 +12,4 @@
 
 顺序：入口登记/基线 → 气动与全部旁路 → 弹种/过靶 → 区块优化 → 分批迁移 → Grok回填A01–A12 → GPT独立验收。仓库以本机实际路径为准；不自动继续无关历史批次。
 
-S1–S3 已改，回填仍在 [A01–A12](docs/ai/evidence/2026-10-13-aero-review/a01-a12.md)。[返修卡](docs/ai/tasks/2026-10-13-missile-aero-gpt-review.md)记录 3e72ee4 不通过。GPT 尚未验收这次修改。
+GPT已静态审查228f83e：S1/S2生产代码通过；按用户指令补齐S3探针T1/T2，见[当前返修卡](docs/ai/tasks/2026-10-13-missile-aero-gpt-review.md)。用户要求只看代码，本阶段不跑测试/构建/游戏。

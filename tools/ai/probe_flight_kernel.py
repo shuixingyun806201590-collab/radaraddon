@@ -107,10 +107,34 @@ public class AeroProbe {
   return s;
  }
  static double cruise(int kind) { return kind==0?3.3:kind==2?6.0:5.0; }
+ // Planar fixtures: gravity is disabled, so these are the production world-vector angles in X/Z.
+ static double angleRad(double ax, double az, double bx, double bz) {
+  double a=Math.hypot(ax, az), b=Math.hypot(bx, bz);
+  if (a<=1e-6 || b<=1e-6) return 0;
+  return Math.acos(Math.max(-1, Math.min(1, (ax*bx+az*bz)/(a*b))));
+ }
  static final class Shot {
-  boolean early, firstHit, separated, second, steeredAfter;
-  double approachMin=1e9, reopenMin=1e9, jinkDist, sepDist, sepRearDeg, sepRadius, contactRear, turnDeg, sepVx, sepVz;
+  boolean early, firstHit, separated, second, steeredAfter, overshot, wasAft;
+  double approachMin=1e9, reopenMin=1e9, jinkDist, sepDist, sepOpeningDeg, sepRadius, contactLosDeg;
+  double maxLosDeg, turnPathDeg, signedTurnDeg, maxHeadingExcursionDeg;
   int sepTick=-1, endTick, phase=-1;
+ }
+ static void resetHistory(Shot s, double losRad) {
+  s.maxLosDeg=Math.toDegrees(losRad);
+  s.wasAft=losRad>Math.PI/2;
+  s.turnPathDeg=0; s.signedTurnDeg=0; s.maxHeadingExcursionDeg=0;
+ }
+ static void observeHistory(Shot s, double beforeLos, double afterLos,
+                            double oldVx, double oldVz, double vx, double vz) {
+  s.maxLosDeg=Math.max(s.maxLosDeg, Math.toDegrees(Math.max(beforeLos, afterLos)));
+  s.wasAft |= beforeLos>Math.PI/2 || afterLos>Math.PI/2;
+  if (Math.hypot(oldVx, oldVz)>1e-6 && Math.hypot(vx, vz)>1e-6) {
+   // Unwrap each tick rather than comparing only the two endpoint headings.
+   double delta=Math.toDegrees(Math.atan2(oldVx*vz-oldVz*vx, oldVx*vx+oldVz*vz));
+   s.turnPathDeg+=Math.abs(delta);
+   s.signedTurnDeg+=delta;
+   s.maxHeadingExcursionDeg=Math.max(s.maxHeadingExcursionDeg, Math.abs(s.signedTurnDeg));
+  }
  }
  static Shot flyShot(int kind, boolean gate, double tx0, double tz0, double flee, int tJink, boolean jink) {
   Shot out=new Shot();
@@ -124,66 +148,70 @@ public class AeroProbe {
    double dx=tx-m.x, dz=tz-m.z, dist=Math.hypot(dx, dz);
    if (jink && t==tJink && dist<4) { out.early=true; out.firstHit=true; out.jinkDist=dist; out.endTick=t; break; }
    double sp=Math.hypot(m.vx, m.vz);
-   double rvx=m.vx-tvx, rvz=m.vz-tvz, rsp=Math.hypot(rvx, rvz);
-   double rear=0;
-   if (rsp>1e-6 && dist>1e-6) {
-    double dot=(rvx*dx+rvz*dz)/(rsp*dist);
-    rear=Math.acos(Math.max(-1, Math.min(1, dot)));
+   double relativeOpening=angleRad(m.vx-tvx, m.vz-tvz, dx, dz);
+   double losAspect=angleRad(m.vx, m.vz, dx, dz);
+   if (!separated && dist<out.approachMin) {
+    out.approachMin=dist;
+    resetHistory(out, losAspect);
    }
    FlightSample probe=roleKind(kind);
    probe.vx=m.vx; probe.vy=m.vy; probe.vz=m.vz; probe.py=m.y;
    double lat=FlightKernelWork.availableG(probe, m.y, sp);
-   if (kind==0) SurfacePass.advance(snap, t, t, false, true, 7L, dist, rear, sp, lat);
+   if (kind==0) SurfacePass.advance(snap, t, t, false, true, 7L, dist, relativeOpening, sp, lat);
    boolean allow=true;
    if (gate) {
     if (kind==0) allow=snap.phase!=SurfacePassSnap.MISSED;
-    else allow=AamRecover.allow(rear, Math.toRadians(90), sp, lat, dist);
+    else {
+     // Player medium-AAM/SAM fixtures: match markOvershoot's persistent loss of this target.
+     // AI IR's explicit exemption is not represented by these fixtures.
+     if (!out.overshot && !AamRecover.allow(losAspect, Math.toRadians(90), sp, lat, dist)) {
+      out.overshot=true;
+     }
+     allow=!out.overshot;
+    }
    }
    FlightSample s=roleKind(kind);
    s.px=m.x; s.py=m.y; s.pz=m.z; s.vx=m.vx; s.vy=m.vy; s.vz=m.vz;
    s.bodyX=m.bx; s.bodyY=m.by; s.bodyZ=m.bz;
    if (allow && dist>1e-6) { s.desiredX=dx/dist; s.desiredZ=dz/dist; }
    else { s.desiredX=sp>1e-6?m.vx/sp:1; s.desiredZ=sp>1e-6?m.vz/sp:0; }
+   double oldVx=m.vx, oldVz=m.vz;
    FlightWrite w=fly(s);
    m.x+=w.vx; m.y+=w.vy; m.z+=w.vz; m.vx=w.vx; m.vy=w.vy; m.vz=w.vz;
    m.bx=w.bodyX; m.by=w.bodyY; m.bz=w.bodyZ;
    tx+=tvx; tz+=tvz;
    dx=tx-m.x; dz=tz-m.z; dist=Math.hypot(dx, dz);
    sp=Math.hypot(m.vx, m.vz);
-   rvx=m.vx-tvx; rvz=m.vz-tvz; rsp=Math.hypot(rvx, rvz);
-   rear=0;
-   if (rsp>1e-6 && dist>1e-6) {
-    double dot=(rvx*dx+rvz*dz)/(rsp*dist);
-    rear=Math.acos(Math.max(-1, Math.min(1, dot)));
+   relativeOpening=angleRad(m.vx-tvx, m.vz-tvz, dx, dz);
+   double afterLos=angleRad(m.vx, m.vz, dx, dz);
+   if (!separated && dist<out.approachMin) {
+    out.approachMin=dist;
+    resetHistory(out, afterLos);
+   } else {
+    observeHistory(out, losAspect, afterLos, oldVx, oldVz, m.vx, m.vz);
    }
    FlightSample now=roleKind(kind);
    now.vx=m.vx; now.vy=m.vy; now.vz=m.vz; now.py=m.y;
    double latNow=FlightKernelWork.availableG(now, m.y, sp);
    if (jink && t==tJink) out.jinkDist=dist;
    if (!separated) {
-    if (dist<out.approachMin) out.approachMin=dist;
     if (dist<4) {
      if (t<tJink) out.early=true;
      out.firstHit=true; out.endTick=t; break;
     }
     boolean opening=dist>out.approachMin+6 && out.approachMin>6 && out.approachMin<48;
-    if (jink && t>tJink+3 && rear>Math.toRadians(100) && opening) aft++;
+    if (jink && t>tJink+3 && relativeOpening>Math.toRadians(100) && opening) aft++;
     else aft=0;
     if (aft>=4) {
      separated=true; out.separated=true; out.sepTick=t; out.sepDist=dist;
-     out.sepRearDeg=Math.toDegrees(rear); out.sepVx=m.vx; out.sepVz=m.vz;
+     out.sepOpeningDeg=Math.toDegrees(relativeOpening);
      double vBps=sp*20.0;
      out.sepRadius=latNow>1.0?(vBps*vBps)/latNow:1.0e9;
     }
    } else {
     if (allow) out.steeredAfter=true;
     if (dist<4) {
-     out.second=true; out.reopenMin=dist; out.contactRear=Math.toDegrees(rear); out.endTick=t;
-     double sepSp=Math.hypot(out.sepVx, out.sepVz);
-     if (sepSp>1e-6 && sp>1e-6) {
-      double h=(out.sepVx*m.vx+out.sepVz*m.vz)/(sepSp*sp);
-      out.turnDeg=Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, h))));
-     }
+     out.second=true; out.reopenMin=dist; out.contactLosDeg=Math.toDegrees(afterLos); out.endTick=t;
      break;
     }
     if (dist<out.reopenMin) out.reopenMin=dist;
@@ -194,7 +222,7 @@ public class AeroProbe {
   return out;
  }
  static int[] matrix(int kind, boolean gate) {
-  int second=0, valid=0, early=0, first=0, aft=0, n=0;
+  int second=0, valid=0, early=0, first=0, aft=0, largeTurn=0, n=0;
   double[] flee={2.4, 3.2, 4.0};
   double[] z0={1.0, 2.5};
   int[] when={20, 28};
@@ -208,13 +236,15 @@ public class AeroProbe {
    if (s.firstHit) first++;
    if (validMiss) valid++;
    if (validMiss && s.second) second++;
-   if (validMiss && s.second && s.contactRear>90) aft++;
+   if (validMiss && s.second && s.wasAft) aft++;
+   if (validMiss && s.second && s.maxHeadingExcursionDeg>=90) largeTurn++;
    System.out.printf(java.util.Locale.ROOT,
-    "%s case %d flee=%.1f z=%.0f when=%d jinkDist=%.2f approach=%.2f sep=%s sepTick=%d sepDist=%.2f rear=%.1f radius=%.1f reopen=%.2f second=%s steered=%s contactRear=%.1f turn=%.1f first=%s early=%s phase=%d%n",
-    name, n, f, z, tJink, s.jinkDist, s.approachMin, s.separated, s.sepTick, s.sepDist, s.sepRearDeg, s.sepRadius,
-    s.reopenMin>1e8?-1:s.reopenMin, s.second, s.steeredAfter, s.contactRear, s.turnDeg, s.firstHit, s.early, s.phase);
+    "%s gate=%s case %d flee=%.1f z=%.1f when=%d jinkDist=%.2f approach=%.2f sep=%s sepTick=%d sepDist=%.2f opening=%.1f radius=%.1f reopen=%.2f second=%s steered=%s overshot=%s contactLos=%.1f maxLos=%.1f wasAft=%s turnPath=%.1f maxHeadingExcursion=%.1f first=%s early=%s phase=%d%n",
+    name, gate, n, f, z, tJink, s.jinkDist, s.approachMin, s.separated, s.sepTick, s.sepDist, s.sepOpeningDeg, s.sepRadius,
+    s.reopenMin>1e8?-1:s.reopenMin, s.second, s.steeredAfter, s.overshot, s.contactLosDeg, s.maxLosDeg, s.wasAft,
+    s.turnPathDeg, s.maxHeadingExcursionDeg, s.firstHit, s.early, s.phase);
   }
-  return new int[]{second, valid, early, first, aft};
+  return new int[]{second, valid, early, first, aft, largeTurn};
  }
  static void gates() {
   check("agm g below medium aam", FlightAeroCoeff.AGM_G_MID<FlightAeroCoeff.AAM_MED_G_MID);
@@ -228,9 +258,13 @@ public class AeroProbe {
   int[] open=matrix(0, false);
   check("no contacts before evasion", agm[2]==0 && aam[2]==0 && sam[2]==0 && open[2]==0);
   check("agm second hits are zero", agm[0]==0 && agm[1]==12 && agm[3]==0);
-  check("aft hemisphere does not recontact", aam[1]==12 && sam[1]==12 && aam[4]==0 && sam[4]==0 && agm[4]==0);
+  check("aam and sam matrix has valid first misses", aam[1]==12 && sam[1]==12);
+  // Keep the proposed total-contact limit; diagnostic geometry must not exempt failed samples.
+  check("aam and sam second contacts stay rare", aam[0]<=2 && sam[0]<=2);
   check("ungated baseline still reintercepts", open[0]>0 && open[1]==12);
-  System.out.printf(java.util.Locale.ROOT, "forward reacquire aam=%d sam=%d; suggested cap 2 counts a different geometry%n", aam[0], sam[0]);
+  System.out.printf(java.util.Locale.ROOT,
+   "second contacts aam=%d (aft history=%d, large turn=%d) sam=%d (aft history=%d, large turn=%d)%n",
+   aam[0], aam[4], aam[5], sam[0], sam[4], sam[5]);
   check("close aft aspect is denied", !AamRecover.allow(Math.PI, Math.toRadians(90), 5, FlightAeroCoeff.AAM_MED_G_MID, 24));
   check("far aft aspect can still be allowed", AamRecover.allow(Math.PI, Math.toRadians(90), 5, FlightAeroCoeff.AAM_MED_G_MID, 200));
   Body m=new Body(); m.y=80; m.vx=2.4; m.bx=1;
@@ -260,11 +294,15 @@ public class AeroProbe {
   check("reachable ship attack hits", min<4 && snap.phase!=SurfacePassSnap.MISSED);
   Body lead=new Body(); lead.y=80; lead.vx=5.0; lead.bx=1;
   double leadMin=1e9;
+  boolean leadOvershot=false;
   for (int t=0;t<80;t++) {
    double tx=20+t*2.0, dx=tx-lead.x, dist=Math.abs(dx);
    double sp=Math.abs(lead.vx);
    double rear=dx*lead.vx<0 && sp>1e-6 && dist>1e-6 ? Math.PI : 0;
-   boolean allow=AamRecover.allow(rear, Math.toRadians(90), sp, FlightAeroCoeff.AAM_MED_G_MID, dist);
+   if (!leadOvershot && !AamRecover.allow(rear, Math.toRadians(90), sp, FlightAeroCoeff.AAM_MED_G_MID, dist)) {
+    leadOvershot=true;
+   }
+   boolean allow=!leadOvershot;
    FlightSample s=role(false);
    s.px=lead.x; s.py=lead.y; s.pz=lead.z; s.vx=lead.vx; s.vy=lead.vy; s.vz=lead.vz;
    s.bodyX=lead.bx; s.bodyY=lead.by; s.bodyZ=lead.bz;
@@ -296,7 +334,7 @@ public class AeroProbe {
   check("stale write loses to sync", !FlightStepGuard.accept(8, 8, 7, 8));
   check("sync write replaces pending", FlightStepGuard.accept(8, 7, 8, 8));
   check("old bank write is rejected", !FlightStepGuard.accept(0, 0, 3, 8));
-  System.out.println("aamValid="+aam[1]+" aamForward="+aam[0]+" aamAft="+aam[4]+" agmEarly="+agm[2]);
+  System.out.println("aamValid="+aam[1]+" aamSecond="+aam[0]+" aamAftHistory="+aam[4]+" agmEarly="+agm[2]);
  }
  public static void main(String[] args) {
   units();

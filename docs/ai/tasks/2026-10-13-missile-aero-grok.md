@@ -58,8 +58,9 @@
 - 正常攻击对照：静止/匀速/转弯舰船，AGM1贴海、AGM2攻顶、近远发射、舰上/机上发射。正常可达用例仍须命中，不能全面削废。
 - 客户端/专服分别记录，未运行写未验，无采样不报性能提升。
 
-## Grok 交付 / GPT 最终验收
+## Grok 交付 / GPT 静态审查
 
-- 原实现fbddbbb、返修7dcc2be，GPT在3e72ee4完成二轮：**不通过**。具体位置、复现及下一步见[当前返修卡S1–S3](2026-10-13-missile-aero-gpt-review.md)。
-- R1–R4有进展；原两个探针exit 0，但追加“规避前不应命中”断言exit 1。区块代码存在API和高度语义错误。AGM总卡A11仍未迁移。
-- Gradle启动仍被loopback错误阻塞；无新jar、封存、实机/性能或部署结果。[原交付历史](../evidence/2026-10-13-aero-review/grok-delivery-607773a.txt)。
+- 原实现 `fbddbbb`、返修 `7dcc2be` 的历史问题，经 `228f83e` 继续修复。GPT第三轮对 S1 流体调色板 API、S2 高度加1静态审查通过。
+- GPT已按用户指令补齐S3探针剩余T1/T2：生产角度契约、拒绝锁存、全程回转统计及二次接触总数门槛。见[当前返修卡](2026-10-13-missile-aero-gpt-review.md)。
+- 本轮只静态检查，未执行新探针、构建或游戏；旧输出不能作为新探针通过证据。没有新jar或部署。AGM总卡A11仍未迁移。
+- [原交付历史](../evidence/2026-10-13-aero-review/grok-delivery-607773a.txt)；[旧探针报告](../evidence/2026-10-13-aero-review/a01-a12.md)。
