@@ -132,6 +132,7 @@ public class MissileGuidanceSystem {
     /** 由 ServerEvents 在写入 target_ship 后调用，避免与 Join 事件竞态漏注册。 */
     public static void register(Entity entity, long shipId) {
         if (shipId == 0 || entity == null) return;
+        if (com.yourname.radaraddon.eo.OpticalWeaponService.owns(entity)) return;
         if (BreadMissileVsSafety.rejectsFireControlLock(entity)) return;
         if (entity instanceof com.yourname.radaraddon.ordnance.OrdinanceMissileEntity) {
             entity.getPersistentData().putLong("target_ship", shipId);
@@ -362,6 +363,7 @@ public class MissileGuidanceSystem {
         }
         if (!(event.getLevel() instanceof ServerLevel level)) return;
         Entity entity = event.getEntity();
+        if (com.yourname.radaraddon.eo.OpticalWeaponService.owns(entity)) return;
         if (com.yourname.radaraddon.munition.runtime.MunitionRuntime.managed(entity)) return;
         if (!isBreadModMissile(entity)) return;
 
@@ -523,6 +525,11 @@ public class MissileGuidanceSystem {
             }
 
             ActiveMissileIndex.put(level, uuid, missile.position());
+            if (com.yourname.radaraddon.eo.OpticalWeaponService.owns(missile)) {
+                it.remove(); TRACK_DATA.remove(uuid); MissileSeekerRuntime.remove(uuid);
+                SMOOTH_TARGET_VEL.remove(uuid); PREV_TARGET_VEL_MPS.remove(uuid);
+                continue;
+            }
 
             BreadMissileVsSafety.rememberLaunchContext(missile);
             if (com.yourname.radaraddon.munition.runtime.MunitionRuntime.managed(missile)

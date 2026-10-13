@@ -38,7 +38,7 @@ public class LaserPodAimPacket {
             ServerPlayer player = c.getSender();
             if (player == null) return;
             LaserTargetingPodBlockEntity pod = com.yourname.radaraddon.wingman.WingmanLaserBridge.require(player, pkt.pos);
-            if (pod != null) {
+            if (pod != null && !pod.eo().hasSession() && !(pod instanceof com.yourname.radaraddon.eo.EoWingmanDevice)) {
                 pod.setLook(pkt.yaw, pkt.pitch);
                 pod.setZoom(pkt.zoom);
             }

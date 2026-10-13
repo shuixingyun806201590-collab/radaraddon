@@ -113,6 +113,7 @@
         "MixinBlockEntityRackVisualShift"
     ],
     "client": [
+        "client.MixinMouseHandlerEo",
         "embeddium.MixinEmbeddiumShipFaceCulling",
         "embeddium.MixinEmbeddiumWingmanEoTerrain",
         "client.MixinCameraWingmanEo",

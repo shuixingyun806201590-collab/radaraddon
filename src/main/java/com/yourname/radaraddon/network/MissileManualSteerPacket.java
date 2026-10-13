@@ -63,6 +63,7 @@ public class MissileManualSteerPacket {
                 return;
             }
 
+            if (com.yourname.radaraddon.eo.OpticalWeaponService.owns(e)) return; // UUID/session EO channel owns new visual weapons.
             double dx = e.getX() - player.getX();
             double dy = e.getY() - player.getY();
             double dz = e.getZ() - player.getZ();

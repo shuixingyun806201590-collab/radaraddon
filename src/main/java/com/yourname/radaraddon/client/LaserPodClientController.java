@@ -2,6 +2,15 @@ package com.yourname.radaraddon.client;
 
 import com.simibubi.create.content.contraptions.AbstractContraptionEntity;
 import com.yourname.radaraddon.EoOptics;
+import com.yourname.radaraddon.client.eo.EoCameraMath;
+import com.yourname.radaraddon.client.eo.EoMouseInput;
+import com.yourname.radaraddon.client.eo.EoSlewLimiter;
+import com.yourname.radaraddon.client.eo.EoKeys;
+import com.yourname.radaraddon.client.eo.EoClientSession;
+import com.yourname.radaraddon.client.eo.EoControlScreen;
+import com.yourname.radaraddon.eo.net.EoAction;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import com.yourname.radaraddon.bread.procedures.RackVsLaunch;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.block.ElectroOpticalPod2Block;
 import com.yourname.radaraddon.block.LaserTargetingPodBlock;
@@ -102,6 +111,15 @@ public final class LaserPodClientController {
     private static final float SLEW_SENS_MAX = 3.00f;
     private static float targetFovMul = 0.28f;
     private static float smoothFovMul = 1.0f;
+    private static long lastRenderNanos;
+    private static double frameSeconds = 1.0 / 60.0;
+    private static final EoSlewLimiter SLEW = new EoSlewLimiter();
+    private static long lastAreaSampleNanos;
+    private static boolean movedLastFrame;
+    private static CameraType savedCameraType;
+    private static Vec3 mountForward = new Vec3(0, 0, 1);
+    private static Vec3 mountRight = new Vec3(1, 0, 0);
+    private static Vec3 mountUp = new Vec3(0, 1, 0);
     private static float lookYaw = 0f;
     private static float lookPitch = 0f;
     private static Vec3 tipPos = Vec3.ZERO;
@@ -140,6 +158,16 @@ public final class LaserPodClientController {
     private static boolean wasTDown = false;
     private static boolean wasNDown = false;
     private static boolean wasVDown = false;
+    private static boolean wasPanelDown;
+    private static long lastOpticalTick = -1;
+    private static long lastOpticalAck = Long.MIN_VALUE;
+    private static com.yourname.radaraddon.eo.OpticalTargetRef followedTarget;
+    private static boolean retargetOnRelease;
+    private static boolean sendRetarget;
+    private static long followBlockedUntilSeq = -1L;
+    private static boolean enforceMechanical, mechanicalLimited, manualIntent, bodyIntent;
+    private static float frameMechanicalYaw, frameMechanicalPitch, bodyGoalYaw, bodyGoalPitch;
+    private static double manualIdleSeconds;
     private static boolean wasHDown = false;
     private static boolean wasJDown = false;
     private static boolean wasKDown = false;
@@ -191,29 +219,48 @@ public final class LaserPodClientController {
     public static boolean isStabEnabled() { return stabEnabled; }
     public static int getSelectedRack() { return selectedRack; }
     public static java.util.List<LaserPodRackEntry> getRackSlots() { return rackSlots; }
-    public static String getModeName() { return EoOptics.modeName(lasing, lockedShipId); }
+    public static String getModeName() {
+        var state = EoClientSession.state();
+        return state != null ? state.trackState : EoOptics.modeName(lasing, lockedShipId);
+    }
+    public static float getSlewSensitivity() { return slewSensMul; }
+    public static boolean isMechanicallyLimited() { return mechanicalLimited; }
+    public static CameraType getReturnCameraType() { return savedCameraType == null ? mc.options.getCameraType() : savedCameraType; }
+    public static void setSlewSensitivity(float value) { slewSensMul = Mth.clamp(value, SLEW_SENS_MIN, SLEW_SENS_MAX); }
+    public static void sendCurrentAim() {
+        if (activePodPos == null) return;
+        EoClientSession.sendAim(yawOffset, pitchOffset, targetFovMul);
+    }
+    public static void recenter() {
+        yawOffset = 0f;
+        pitchOffset = 0f;
+        worldLookDir = mountToWorld(0f, 0f);
+        followedTarget = null;
+        stabPointValid = false;
+        needsStabRecapture = true;
+        EoMouseInput.BUFFER.clear();
+        SLEW.clear();
+        sendCurrentAim();
+        EoClientSession.action(EoAction.RECENTER);
+        followBlockedUntilSeq = EoClientSession.lastSentSequence();
+    }
     public static boolean isWsoSession() { return wsoSession; }
     public static Vec3 getLookDir() { return lookDir; }
     public static double getLastFovDeg() { return lastFovDeg; }
 
-    /** 识别完成后把该舰设为吊舱主锁（看向舰心，避免锥外落空）。 */
+    /** Compatibility caller: acquire the actual current sightline, never authorize a ship ID. */
     public static void commitLock(long shipId) {
         if (activePodPos == null || mc.level == null || shipId == 0L) return;
-        Vec3 from = tipPos != null && tipPos.lengthSqr() > 1 ? tipPos : lookDir;
-        Object ship = VS2ReflectionHelper.getShipById(mc.level, shipId);
-        Vec3 pos = ship != null ? VS2ReflectionHelper.getShipPos(ship) : null;
-        Vec3 look = lookDir;
-        if (pos != null && from != null) {
-            Vec3 d = pos.subtract(from);
-            if (d.lengthSqr() > 1.0e-8) look = d.normalize();
-        }
-        RadarAddonNetwork.sendToServer(new LaserPodLockPacket(
-                activePodPos, false, look.x, look.y, look.z, shipId));
+        sendCurrentAim();
+        EoClientSession.action(EoAction.TRACK);
+        followBlockedUntilSeq = EoClientSession.lastSentSequence();
     }
 
     public static void commitUnlock() {
         if (activePodPos == null) return;
-        RadarAddonNetwork.sendToServer(new LaserPodLockPacket(activePodPos, true, 0, 0, 0));
+        sendCurrentAim();
+        EoClientSession.action(EoAction.UNTRACK);
+        followBlockedUntilSeq = EoClientSession.lastSentSequence();
         lockedShipId = 0L;
     }
 
@@ -266,10 +313,24 @@ public final class LaserPodClientController {
     /** 无信号左键回舱：必须先松手，避免同一下开火。 */
     public static void holdFireUntilClickRelease() {
         fireGateOpen = false;
-        fireSuppressTicks = Math.max(fireSuppressTicks, 24);
+        fireSuppressTicks = 0;
         wasLmbDown = true;
         wasSpaceDown = true;
-        fireBlockedUntilMs = Math.max(fireBlockedUntilMs, System.currentTimeMillis() + 450);
+        fireBlockedUntilMs = 0;
+    }
+
+    public static void resumeAfterControlPanel() {
+        holdFireUntilClickRelease();
+        wasEscDown = GLFW.glfwGetKey(mc.getWindow().getWindow(), GLFW.GLFW_KEY_ESCAPE) == GLFW.GLFW_PRESS;
+        wasPanelDown = EoKeys.down(EoKeys.PANEL);
+        wasFDown = EoKeys.down(EoKeys.TRACK);
+        wasGDown = EoKeys.down(EoKeys.UNTRACK);
+        EoMouseInput.BUFFER.clear();
+        SLEW.clear();
+        manualIntent = bodyIntent = mechanicalLimited = false;
+        stabPointValid = false;
+        needsStabRecapture = stabEnabled;
+        lastRenderNanos = 0L;
     }
 
     /** MITL 进弹头前：会话保留，鼠标走原版 delta。 */
@@ -327,13 +388,10 @@ public final class LaserPodClientController {
                         WingmanPodProfile.STRIKE.ordinal()));
             }
         }
-        if (!fireGateOpen || fireSuppressTicks > 0) return;
-        long now = System.currentTimeMillis();
-        if (now < fireBlockedUntilMs) return;
-        if (now - lastFireRequestMs < 250) return;
-        lastFireRequestMs = now;
-        RadarAddonNetwork.sendToServer(new LaserPodFirePacket(activePodPos));
-        onFeedback("§7发射指令已发送…");
+        if (!fireGateOpen) return;
+        if (!EoClientSession.ready()) { onFeedback("§e光电连接中"); return; }
+        sendCurrentAim();
+        EoClientSession.action(EoAction.FIRE);
     }
 
     private static void sendWingmanMode(com.yourname.radaraddon.wingman.WingmanMode mode) {
@@ -363,10 +421,10 @@ public final class LaserPodClientController {
 
     public static void armEnterFromGui() {
         fireGateOpen = false;
-        fireSuppressTicks = 60;
+        fireSuppressTicks = 0;
         wasLmbDown = true;
         wasSpaceDown = true;
-        fireBlockedUntilMs = System.currentTimeMillis() + 3000;
+        fireBlockedUntilMs = 0;
         pendingWsoSession = true;
     }
 
@@ -378,7 +436,7 @@ public final class LaserPodClientController {
     public static void enter(BlockPos pos, int faceX, int faceZ, float zoom, float yaw, float pitch,
                              long lock, boolean lase, int wingmanId, BlockPos localPod) {
         if (mc.player == null || mc.level == null) return;
-        if (exitGuardTicks > 0) return;
+        if (!isActive) savedCameraType = mc.options.getCameraType();
         if (PeriscopeClientController.isActive) PeriscopeClientController.exitPeriscopeMode();
         if (MissileChaseCamController.isActive()) MissileChaseCamController.exit();
 
@@ -390,7 +448,22 @@ public final class LaserPodClientController {
         yawOffset = yaw;
         pitchOffset = pitch;
         targetFovMul = Mth.clamp(zoom > 0.01f ? zoom : 0.28f, MIN_FOV, MAX_FOV);
-        smoothFovMul = 1.0f;
+        smoothFovMul = targetFovMul;
+        lastRenderNanos = 0L;
+        lastAreaSampleNanos = 0L;
+        movedLastFrame = false;
+        EoMouseInput.BUFFER.clear();
+        SLEW.clear();
+        followedTarget = null;
+        lastOpticalTick = -1L;
+        lastOpticalAck = Long.MIN_VALUE;
+        retargetOnRelease = sendRetarget = false;
+        enforceMechanical = mechanicalLimited = manualIntent = bodyIntent = false;
+        manualIdleSeconds = 0.0;
+        followBlockedUntilSeq = -1L;
+        wasTDown = EoKeys.down(KeyBindings.HUD_EO);
+        wasFDown = EoKeys.down(EoKeys.TRACK);
+        wasPanelDown = EoKeys.down(EoKeys.PANEL);
         lockedShipId = lock;
         lasing = lase;
         LaserPodTrackClient.clear();
@@ -412,11 +485,11 @@ public final class LaserPodClientController {
         pendingWsoSession = false;
 
         float[] base = computeShipBaseAngles();
-        yawOffset = Mth.clamp(yawOffset, -LaserTargetingPodBlockEntity.MAX_YAW, LaserTargetingPodBlockEntity.MAX_YAW);
+        yawOffset = Mth.clamp(yawOffset, -yawLimit(), yawLimit());
         pitchOffset = Mth.clamp(pitchOffset,
-                LaserTargetingPodBlockEntity.MIN_PITCH, LaserTargetingPodBlockEntity.MAX_PITCH);
-        worldLookDir = dirFromYawPitch(wrapYaw(base[0] + yawOffset),
-                Mth.clamp(base[1] + pitchOffset, -89.5f, 89.5f));
+                minPitch(), maxPitch());
+        refreshMountBasis(posePartial());
+        worldLookDir = mountToWorld(yawOffset, pitchOffset);
         lastLoggedLook = worldLookDir;
 
         refreshPose();
@@ -432,25 +505,21 @@ public final class LaserPodClientController {
         fireGateOpen = false;
         wasLmbDown = true;
         wasSpaceDown = true;
-        if (onWingman) {
-            fireSuppressTicks = 8;
-            fireBlockedUntilMs = System.currentTimeMillis() + 400;
-        } else {
-            fireSuppressTicks = Math.max(fireSuppressTicks, 60);
-            fireBlockedUntilMs = Math.max(fireBlockedUntilMs, System.currentTimeMillis() + 2500);
-        }
+        fireSuppressTicks = 0;
+        fireBlockedUntilMs = 0;
         flirMode = false;
         wasNDown = false;
         edgeGraceTicks = 40;
         LaserPodFlirEffects.onFlirChanged(false);
         if (mc.mouseHandler != null) mc.mouseHandler.grabMouse();
+        EoClientSession.begin(activePodPos);
     }
 
     public static void exit() {
         if (!isActive) return;
         if (activePodPos != null && mc.getConnection() != null) {
-            RadarAddonNetwork.sendToServer(new LaserPodAimPacket(activePodPos, yawOffset, pitchOffset, targetFovMul));
-            RadarAddonNetwork.sendToServer(new ExitLaserPodPacket(activePodPos));
+            sendCurrentAim();
+            EoClientSession.end();
         }
         finishExit();
     }
@@ -461,14 +530,15 @@ public final class LaserPodClientController {
     }
 
     private static void finishExit() {
+        EoClientSession.end();
         isActive = false;
         activePodPos = null;
         wingmanEntityId = 0;
         wingmanLocalPod = null;
         lastWingmanState = null;
         lastWingmanMount = Vec3.ZERO;
-        exitGuardTicks = 10;
-        cameraRestoreTicks = 25;
+        exitGuardTicks = 0;
+        cameraRestoreTicks = 0;
         fireSuppressTicks = 0;
         edgeGraceTicks = 0;
         fireGateOpen = false;
@@ -479,6 +549,7 @@ public final class LaserPodClientController {
         }
         if (mc.player != null) {
             mc.setCameraEntity(mc.player);
+            if (savedCameraType != null) mc.options.setCameraType(savedCameraType);
             mc.player.getPersistentData().putBoolean("laser_pod_mode", false);
             if (hasBodyLook) {
                 mc.player.setYRot(bodyYaw);
@@ -489,6 +560,8 @@ public final class LaserPodClientController {
         stabIdleFrames = 0;
         pendingStabYaw = 0f;
         pendingStabPitch = 0f;
+        EoMouseInput.BUFFER.clear();
+        lastRenderNanos = 0L;
         needsStabRecapture = false;
         hasBodyLook = false;
         wasEscDown = wasFDown = wasLaseKeyDown = wasGDown = wasTDown = wasNDown = wasVDown = wasLmbDown = wasSpaceDown = false;
@@ -523,6 +596,7 @@ public final class LaserPodClientController {
     public static void onSync(float yaw, float pitch, float zoom, long lock, boolean lase,
                               double ax, double ay, double az, double range) {
         if (!isActive) return;
+        if (EoClientSession.ready()) return;
         // 变焦由客户端权威：服务端回推的旧 zoom 会和滚轮打架，造成 1x↔2x 来回跳
         lasing = lase;
         if (LaserPodTrackClient.acceptServerLock(lock)) {
@@ -536,31 +610,38 @@ public final class LaserPodClientController {
         aimRange = range;
     }
 
-    /** 用原版 MouseHandler 转出的玩家朝向差拨杆，不再 hook GLFW 光标。 */
+    /** One render-frame drain; vanilla sensitivity is applied before the input interception. */
     private static void stealMouseLook() {
         if (!isActive || mc.player == null || !hasBodyLook) return;
         if (MissileChaseCamController.isActive()) return;
-        float nowYaw = mc.player.getYRot();
-        float nowPitch = mc.player.getXRot();
-        float dYaw = wrapYaw(nowYaw - bodyYaw);
-        float dPitch = nowPitch - bodyPitch;
-        mc.player.setYRot(bodyYaw);
-        mc.player.setXRot(bodyPitch);
-        mc.player.yRotO = bodyYaw;
-        mc.player.xRotO = bodyPitch;
-        if (Math.abs(dYaw) + Math.abs(dPitch) < 0.05f) return;
-        // 坐垫/传送跳变不要甩万向节
-        if (Math.abs(dYaw) > 20f || Math.abs(dPitch) > 20f) return;
-        dYaw *= slewSensMul;
-        dPitch *= slewSensMul;
+        double baseFov = mc.options.fov().get();
+        double gain = EoCameraMath.screenGain(baseFov * smoothFovMul, baseFov) * slewSensMul;
+        float dYaw = (float) (EoMouseInput.BUFFER.takeYaw() * gain);
+        float dPitch = (float) (EoMouseInput.BUFFER.takePitch() * gain);
+        boolean moving = dYaw != 0f || dPitch != 0f;
+        manualIdleSeconds = moving ? 0.0 : manualIdleSeconds + frameSeconds;
+        if (moving) manualIntent = true;
+        if (moving && followedTarget != null) {
+            retargetOnRelease = true;
+            stabEnabled = true;
+            followedTarget = null;
+        }
+        if (movedLastFrame && !moving) {
+            if (stabEnabled) needsStabRecapture = true;
+            if (retargetOnRelease) { sendRetarget = true; retargetOnRelease = false; }
+        }
+        movedLastFrame = moving;
+        if (!moving) return;
+        mouseSlewing = true;
         if (stabEnabled) {
             pendingStabYaw += dYaw;
             pendingStabPitch += dPitch;
         } else {
-            yawOffset = Mth.clamp(yawOffset + dYaw,
-                    -LaserTargetingPodBlockEntity.MAX_YAW, LaserTargetingPodBlockEntity.MAX_YAW);
-            pitchOffset = Mth.clamp(pitchOffset + dPitch,
-                    LaserTargetingPodBlockEntity.MIN_PITCH, LaserTargetingPodBlockEntity.MAX_PITCH);
+            refreshMountBasis(posePartial());
+            worldLookDir = slewWorldLook(mountToWorld(bodyIntent ? bodyGoalYaw : yawOffset,
+                    bodyIntent ? bodyGoalPitch : pitchOffset), dYaw, dPitch);
+            applyGimbalClamp(0f, 0f);
+            bodyGoalYaw = yawOffset; bodyGoalPitch = pitchOffset; bodyIntent = true;
         }
     }
 
@@ -636,8 +717,8 @@ public final class LaserPodClientController {
             }
         }
         BlockState state = mc.level.getBlockState(activePodPos);
-        if (!(state.getBlock() instanceof LaserTargetingPodBlock)) return out;
-        Direction face = state.getValue(LaserTargetingPodBlock.FACING);
+        if (state.isAir()) return out;
+        Direction face = RackVsLaunch.facing(state);
         Vec3 localLook = Vec3.atLowerCornerOf(face.getNormal()).normalize();
         Vec3 worldLook = localLook;
         Object ship = VS2ReflectionHelper.getShipManagingPos(mc.level, activePodPos);
@@ -653,6 +734,43 @@ public final class LaserPodClientController {
 
     private static void refreshPose() {
         refreshPose(posePartial());
+    }
+
+    private static void refreshMountBasis(float partialTick) {
+        if (activePodPos == null || mc.level == null) return;
+        BlockState state = mc.level.getBlockState(activePodPos);
+        AbstractContraptionEntity ace = null;
+        if (wingmanEntityId != 0 && wingmanLocalPod != null
+                && mc.level.getEntity(wingmanEntityId) instanceof AbstractContraptionEntity mounted
+                && mounted.getContraption() != null) {
+            var info = mounted.getContraption().getBlocks().get(wingmanLocalPod);
+            if (info == null) return;
+            state = info.state();
+            ace = mounted;
+        }
+        if (state == null || state.isAir()) return;
+        Direction facing = RackVsLaunch.facing(state);
+        Vec3 forward = Vec3.atLowerCornerOf(facing.getNormal());
+        Vec3 up = facing.getAxis() == Direction.Axis.Y ? new Vec3(0, 0, -1) : new Vec3(0, 1, 0);
+        if (ace != null) {
+            forward = ace.applyRotation(forward, partialTick);
+            up = ace.applyRotation(up, partialTick);
+        } else {
+            Object ship = VsPhysics.shipAt(mc.level, activePodPos);
+            if (ship != null) {
+                forward = VsPhysics.directionToWorld(ship, forward, true);
+                up = VsPhysics.directionToWorld(ship, up, true);
+            }
+        }
+        if (forward == null || up == null || forward.lengthSqr() < 1.0e-10) return;
+        mountForward = forward.normalize();
+        mountRight = up.cross(mountForward).normalize();
+        mountUp = mountForward.cross(mountRight).normalize();
+    }
+
+    private static Vec3 mountToWorld(float yaw, float pitch) {
+        Vec3 local = dirFromYawPitch(yaw, pitch);
+        return mountRight.scale(local.x).add(mountUp.scale(local.y)).add(mountForward.scale(local.z)).normalize();
     }
 
     private static void refreshPose(float partialTick) {
@@ -688,24 +806,35 @@ public final class LaserPodClientController {
             }
         } else {
             state = mc.level.getBlockState(activePodPos);
-            if (!(state.getBlock() instanceof LaserTargetingPodBlock)) return;
+            if (state.isAir()) return;
             double sx = activePodPos.getX() + 0.5;
             double sy = activePodPos.getY() + 0.5;
             double sz = activePodPos.getZ() + 0.5;
             mountPos = new Vec3(sx, sy, sz);
-            ship = VS2ReflectionHelper.getShipManagingPos(mc.level, activePodPos);
-            if (ship == null) ship = VSCompat.getShipAt(mc.level, activePodPos);
+            ship = VsPhysics.shipAt(mc.level, activePodPos);
             if (ship != null) {
-                Vec3 w = VS2ReflectionHelper.shipyardPosToWorld(ship, sx, sy, sz);
+                Vec3 w = VsPhysics.pointToWorld(ship, mountPos, true);
                 if (w != null) mountPos = w;
             }
         }
 
         float[] base = computeShipBaseAngles(partialTick);
+        refreshMountBasis(partialTick);
         float baseYaw = base[0];
         float basePitch = base[1];
 
-        if (stabEnabled) {
+        if (followedTarget != null && !mouseSlewing) {
+            Vec3 point = followedTarget.point();
+            if (followedTarget.kind() == com.yourname.radaraddon.eo.OpticalTargetKind.SHIP) {
+                Object targetShip = VsPhysics.shipById(mc.level, followedTarget.shipId());
+                point = targetShip == null ? null : VsPhysics.pointToWorld(targetShip, point, true);
+            } else if (followedTarget.kind() != com.yourname.radaraddon.eo.OpticalTargetKind.WORLD_POINT) {
+                point = aimPoint;
+            }
+            if (point != null) { stabPoint = point; stabPointValid = true; }
+        }
+
+        if (stabEnabled || followedTarget != null) {
             // 每帧先回看落点，鼠标增量叠在稳定视线之上，拨杆时也不松开。
             if (stabPointValid) {
                 Vec3 from = tipPos.lengthSqr() > 1e-6 ? tipPos : mountPos;
@@ -723,9 +852,9 @@ public final class LaserPodClientController {
             if (slewing || !stabPointValid || needsStabRecapture) {
                 applyGimbalClamp(baseYaw, basePitch);
                 Vec3 tipForCap = computeTipPos(state, mountPos, ship, worldLookDir, wingmanAce, partialTick);
-                if (!stabPointValid || needsStabRecapture) {
+                if (needsStabRecapture || System.nanoTime() - lastAreaSampleNanos >= 100_000_000L) {
                     captureStabPoint(tipForCap, worldLookDir, ship);
-                } else {
+                } else if (stabPointValid) {
                     double range = Math.max(8.0, stabPoint.distanceTo(tipForCap));
                     stabPoint = tipForCap.add(worldLookDir.scale(range));
                     stabPointValid = true;
@@ -743,10 +872,25 @@ public final class LaserPodClientController {
             mouseSlewing = false;
         } else {
             // —— BODY：相对机体，跟机头走 ——
-            worldLookDir = dirFromYawPitch(wrapYaw(baseYaw + yawOffset),
-                    Mth.clamp(basePitch + pitchOffset, -89.5f, 89.5f));
+            worldLookDir = mountToWorld(bodyIntent ? bodyGoalYaw : yawOffset, bodyIntent ? bodyGoalPitch : pitchOffset);
             applyGimbalClamp(baseYaw, basePitch);
             stabPointValid = false;
+        }
+
+        if (enforceMechanical) {
+            if (manualIntent && manualIdleSeconds >= .1 - 1e-9 && followedTarget == null) {
+                yawOffset = frameMechanicalYaw; pitchOffset = frameMechanicalPitch;
+                worldLookDir = mountToWorld(yawOffset, pitchOffset);
+                bodyIntent = manualIntent = false;
+                stabPointValid = false;
+                needsStabRecapture = stabEnabled;
+            }
+            var actual = EoCameraMath.limitGimbal(frameMechanicalYaw, frameMechanicalPitch,
+                    yawOffset, pitchOffset, frameSeconds);
+            mechanicalLimited = Math.abs(actual.yaw() - yawOffset) > 1e-5 || Math.abs(actual.pitch() - pitchOffset) > 1e-5;
+            yawOffset = (float) actual.yaw(); pitchOffset = (float) actual.pitch();
+            worldLookDir = mountToWorld(yawOffset, pitchOffset);
+            if (!mechanicalLimited) { manualIntent = false; bodyIntent = false; }
         }
 
         lookDir = worldLookDir.normalize();
@@ -770,6 +914,14 @@ public final class LaserPodClientController {
     private static Vec3 computeTipPos(BlockState state, Vec3 mountPos, Object ship, Vec3 look,
                                       AbstractContraptionEntity ace, float partialTick) {
         Vec3 mount = mountPos;
+        if (ace == null && state != null && !(state.getBlock() instanceof LaserTargetingPodBlock)
+                && mc.level != null && activePodPos != null) {
+            Vec3 forward = Vec3.atLowerCornerOf(RackVsLaunch.facing(state).getNormal());
+            Vec3 local = new Vec3(activePodPos.getX() + 0.5, activePodPos.getY() - 1.0,
+                    activePodPos.getZ() + 0.5).add(forward.scale(2.6));
+            Vec3 world = ship == null ? local : VsPhysics.pointToWorld(ship, local, true);
+            return world == null ? mountPos : world;
+        }
         if (ace != null && wingmanLocalPod != null && ace.getContraption() != null) {
             var be = ace.getContraption().presentBlockEntities.get(wingmanLocalPod);
             if (be instanceof LaserTargetingPodBlockEntity pod) {
@@ -790,23 +942,34 @@ public final class LaserPodClientController {
         }
         if (mc.level != null && activePodPos != null
                 && mc.level.getBlockEntity(activePodPos) instanceof LaserTargetingPodBlockEntity pod) {
-            mount = mount.add(pod.visualShiftWorld(ship));
+            Vec3 shift = new Vec3(pod.getShiftX() / 16.0, pod.getShiftY() / 16.0, pod.getShiftZ() / 16.0);
+            Vec3 worldShift = ship == null ? shift : VsPhysics.directionToWorld(ship, shift, true);
+            if (worldShift != null) mount = mount.add(worldShift);
         }
-        return EoOptics.opticalTip(state, mount, look, ship);
+        return EoOptics.opticalTip(state, mount, look, ship, mountForward);
     }
+
+    public static boolean isRackView() {
+        return wingmanEntityId == 0 && activePodPos != null && mc.level != null
+                && !(mc.level.getBlockState(activePodPos).getBlock() instanceof LaserTargetingPodBlock);
+    }
+
+    private static float yawLimit() { return isRackView() ? 60f : LaserTargetingPodBlockEntity.MAX_YAW; }
+    private static float minPitch() { return isRackView() ? -60f : LaserTargetingPodBlockEntity.MIN_PITCH; }
+    private static float maxPitch() { return isRackView() ? 60f : LaserTargetingPodBlockEntity.MAX_PITCH; }
 
     /** @return 是否撞到万向节限位 */
     private static boolean applyGimbalClamp(float baseYaw, float basePitch) {
-        float[] yp = yawPitchFromDir(worldLookDir);
-        float relYaw = wrapYaw(yp[0] - baseYaw);
-        float relPitch = yp[1] - basePitch;
-        float cYaw = Mth.clamp(relYaw, -LaserTargetingPodBlockEntity.MAX_YAW, LaserTargetingPodBlockEntity.MAX_YAW);
+        Vec3 local = new Vec3(worldLookDir.dot(mountRight), worldLookDir.dot(mountUp), worldLookDir.dot(mountForward));
+        float[] yp = yawPitchFromDir(local);
+        float relYaw = yawOffset + Mth.wrapDegrees(yp[0] - yawOffset);
+        float relPitch = yp[1];
+        float cYaw = Mth.clamp(relYaw, -yawLimit(), yawLimit());
         float cPitch = Mth.clamp(relPitch,
-                LaserTargetingPodBlockEntity.MIN_PITCH, LaserTargetingPodBlockEntity.MAX_PITCH);
+                minPitch(), maxPitch());
         boolean hitLimit = cYaw != relYaw || cPitch != relPitch;
         if (hitLimit) {
-            worldLookDir = dirFromYawPitch(wrapYaw(baseYaw + cYaw),
-                    Mth.clamp(basePitch + cPitch, -89.5f, 89.5f));
+            worldLookDir = mountToWorld(cYaw, cPitch);
         }
         yawOffset = cYaw;
         pitchOffset = cPitch;
@@ -817,7 +980,7 @@ public final class LaserPodClientController {
     }
 
     /**
-     * 采世界落点：跳过本船 AABB，避免「钉在机身上跟着飞」；打空则用远处虚拟点。
+     * 采真实表面并跳过本船；打空保留方向，不生成可发射的虚构落点。
      */
     private static void captureStabPoint(Vec3 from, Vec3 dir, Object ownShip) {
         if (mc.level == null || from == null || dir == null) return;
@@ -825,9 +988,12 @@ public final class LaserPodClientController {
         long ownId = ownShip != null ? VS2ReflectionHelper.getShipId(ownShip) : 0L;
         Vec3 end = from.add(d.scale(LaserTargetingPodBlockEntity.MAX_LASE_RANGE));
         WorldShipRayHit hit = WorldShipRayClip.clip(mc.level, from, end, ownId);
-        Vec3 chosen = hit.miss()
-                ? from.add(d.scale(LaserTargetingPodBlockEntity.MAX_LASE_RANGE))
-                : hit.location();
+        lastAreaSampleNanos = System.nanoTime();
+        if (hit == null || hit.miss()) {
+            stabPointValid = false;
+            return;
+        }
+        Vec3 chosen = hit.location();
 
         stabPoint = chosen;
         stabPointValid = true;
@@ -957,16 +1123,15 @@ public final class LaserPodClientController {
         return best;
     }
 
-    private static void toggleStab() {
+    public static void toggleStab() {
         stabEnabled = !stabEnabled;
         mouseSlewing = false;
         stabIdleFrames = 0;
         pendingStabYaw = 0f;
         pendingStabPitch = 0f;
         if (stabEnabled) {
-            float[] base = computeShipBaseAngles();
-            worldLookDir = dirFromYawPitch(wrapYaw(base[0] + yawOffset),
-                    Mth.clamp(base[1] + pitchOffset, -89.5f, 89.5f));
+            refreshMountBasis(posePartial());
+            worldLookDir = mountToWorld(yawOffset, pitchOffset);
             needsStabRecapture = true;
             stabPointValid = false;
         } else {
@@ -1007,25 +1172,12 @@ public final class LaserPodClientController {
         return String.format("%.2f", v);
     }
 
-    /** 鼠标在世界系里拨动瞄准（绕世界 Y + 绕视线右轴） */
+    /** Screen-axis movement; horizontal sensitivity stays usable when looking almost straight down. */
     private static Vec3 slewWorldLook(Vec3 dir, float dYawDeg, float dPitchDeg) {
         if (dir == null || dir.lengthSqr() < 1e-8) dir = new Vec3(0, 0, 1);
-        dir = dir.normalize();
-        // 偏航：绕世界上
-        dir = rotateAround(dir, new Vec3(0, 1, 0), -dYawDeg);
-        // 俯仰：绕视线右轴
-        Vec3 right = dir.cross(new Vec3(0, 1, 0));
-        if (right.lengthSqr() < 1e-6) {
-            right = new Vec3(1, 0, 0);
-        } else {
-            right = right.normalize();
-        }
-        dir = rotateAround(dir, right, -dPitchDeg);
-        // 避免完全竖直导致后续叉积崩
-        if (Math.abs(dir.y) > 0.999) {
-            dir = new Vec3(dir.x, Math.copySign(0.999, dir.y), dir.z).normalize();
-        }
-        return dir.normalize();
+        float[] angles = yawPitchFromDir(dir.normalize());
+        var next = EoCameraMath.slewScreenIntent(angles[0], angles[1], dYawDeg, dPitchDeg);
+        return dirFromYawPitch((float) next.yaw(), (float) next.pitch());
     }
 
     private static Vec3 rotateAround(Vec3 v, Vec3 axis, float deg) {
@@ -1055,30 +1207,29 @@ public final class LaserPodClientController {
     }
 
     private static void applyTipStabilizer(Vec3 rawPos) {
-        if (!stabInit) {
-            tipPosStable = rawPos;
-            tipPos = rawPos;
-            stabInit = true;
-            return;
-        }
-        double jump = tipPosStable.distanceToSqr(rawPos);
-        if (jump > 4.0) {
-            tipPosStable = rawPos;
-            tipPos = rawPos;
-            return;
-        }
-        // 关键贴 VS renderTransform：相机与船体同姿态源，避免「机身抽、镜头拖」
-        // 仅入镜瞬间略软，防止第一帧跳变刺眼
-        float follow = enterStabBoostTicks > 0 ? 0.55f : 0.92f;
-        if (enterStabBoostTicks > 0) enterStabBoostTicks--;
-        tipPosStable = tipPosStable.lerp(rawPos, follow);
-        tipPos = tipPosStable;
+        // The mount already uses the interpolated ship pose. A second frame-based filter drags the lens.
+        tipPosStable = tipPos = rawPos;
+        stabInit = true;
     }
 
     private static float wrapYaw(float yaw) {
         while (yaw > 180f) yaw -= 360f;
         while (yaw < -180f) yaw += 360f;
         return yaw;
+    }
+
+    @SubscribeEvent
+    public static void onLogout(net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) {
+        EoClientSession.resetLocal();
+        if (isActive) finishExit();
+        LaserPodTrackClient.clear();
+        EoMouseInput.BUFFER.clear();
+        SLEW.clear();
+        followedTarget = null;
+        lastPodMunitionId = -1;
+        lastPodMunitionUuid = null;
+        lastOpticalTick = -1L;
+        lastOpticalAck = Long.MIN_VALUE;
     }
 
     @SubscribeEvent
@@ -1096,7 +1247,28 @@ public final class LaserPodClientController {
         if (mc.player != null && (mc.player.tickCount % 10) == 0) {
             MitlFlightRoster.harvestLocal();
         }
-        LaserPodTrackClient.tick();
+        if (MissileChaseCamController.isMitlSteer()) LaserPodTrackClient.tick();
+        {
+            var optical = EoClientSession.state();
+            if (optical != null && (optical.tick != lastOpticalTick || optical.ackSeq != lastOpticalAck)) {
+                lastOpticalTick = optical.tick;
+                lastOpticalAck = optical.ackSeq;
+                lasing = optical.laser;
+                lockedShipId = optical.shipId;
+                aimPoint = optical.aim;
+                aimRange = tipPos.distanceTo(aimPoint);
+                if (!movedLastFrame && !retargetOnRelease && !sendRetarget && optical.ackSeq >= followBlockedUntilSeq
+                        && !"ACQUIRING".equals(optical.trackState)) {
+                    if ("TRACKING".equals(optical.trackState)) followedTarget = optical.target;
+                    else if ("MEMORY".equals(optical.trackState) && mc.level != null)
+                        followedTarget = com.yourname.radaraddon.eo.OpticalTargetRef.world(mc.level.dimension().location(), optical.aim);
+                    else followedTarget = null;
+                    followBlockedUntilSeq = -1L;
+                }
+                boolean thermal = optical.channel == 1;
+                if (thermal != flirMode) { flirMode = thermal; LaserPodFlirEffects.onFlirChanged(flirMode); }
+            }
+        }
         // 弹头 MITL 占用镜头时，吊舱会话保留但不抢相机/按键
         if (MissileChaseCamController.isActive()) return;
         if (mc.player == null || mc.level == null) {
@@ -1104,7 +1276,6 @@ public final class LaserPodClientController {
             return;
         }
 
-        refreshPose();
         if (wingmanEntityId != 0) {
             if (edgeGraceTicks > 0) edgeGraceTicks--;
             if (edgeGraceTicks <= 0 && wingmanAtLoadEdge()) {
@@ -1113,7 +1284,6 @@ public final class LaserPodClientController {
                 return;
             }
         }
-        updateCameraEntity();
         suppressForeignKeys();
         // 冻结快捷栏，防止滚轮/数字键切物品
         if (mc.player != null) {
@@ -1122,19 +1292,34 @@ public final class LaserPodClientController {
 
         long win = mc.getWindow().getWindow();
         boolean esc = GLFW.glfwGetKey(win, GLFW.GLFW_KEY_ESCAPE) == GLFW.GLFW_PRESS;
-        if (esc && !wasEscDown) exit();
+        if (esc && !wasEscDown && !(mc.screen instanceof EoControlScreen)) exit();
         wasEscDown = esc;
 
-        boolean f = GLFW.glfwGetKey(win, GLFW.GLFW_KEY_F) == GLFW.GLFW_PRESS;
+        if (mc.screen instanceof EoControlScreen) { sendCurrentAim(); return; }
+        boolean panel = EoKeys.down(EoKeys.PANEL);
+        if (panel && !wasPanelDown) {
+            EoMouseInput.BUFFER.clear(); SLEW.clear();
+            manualIntent = bodyIntent = mechanicalLimited = false;
+            stabPointValid = false; needsStabRecapture = stabEnabled;
+            wasPanelDown = true;
+            mc.setScreen(new EoControlScreen());
+            sendCurrentAim();
+            return;
+        }
+        wasPanelDown = panel;
+        boolean f = EoKeys.down(EoKeys.TRACK);
         if (f && !wasFDown && activePodPos != null) {
-            Vec3 from = tipPos != null && tipPos.lengthSqr() > 1 ? tipPos : lookDir;
-            onWingmanF(from, lookDir);
+            sendCurrentAim(); EoClientSession.action(EoAction.TRACK);
+            followBlockedUntilSeq = EoClientSession.lastSentSequence();
         }
         wasFDown = f;
-        boolean g = GLFW.glfwGetKey(win, GLFW.GLFW_KEY_G) == GLFW.GLFW_PRESS;
+        boolean g = EoKeys.down(EoKeys.UNTRACK);
         if (g && !wasGDown && activePodPos != null) {
-            LaserPodTrackClient.clear();
-            commitUnlock();
+            sendCurrentAim(); EoClientSession.action(EoAction.UNTRACK);
+            followBlockedUntilSeq = EoClientSession.lastSentSequence();
+            stabPoint = tipPos.add(worldLookDir.scale(Math.max(8.0, aimRange)));
+            stabPointValid = aimRange > 0.0;
+            followedTarget = null;
             onFeedback("§7POINT 解锁");
         }
         wasGDown = g;
@@ -1206,22 +1391,23 @@ public final class LaserPodClientController {
         }
 
         // L = 激光（避开光影重载 R）
-        boolean laseKey = GLFW.glfwGetKey(win, GLFW.GLFW_KEY_L) == GLFW.GLFW_PRESS;
+        boolean laseKey = EoKeys.down(EoKeys.LASER);
         if (laseKey && !wasLaseKeyDown && activePodPos != null) {
-            RadarAddonNetwork.sendToServer(new LaserPodLasePacket(activePodPos, !lasing));
+            sendCurrentAim(); EoClientSession.action(EoAction.LASER);
         }
         wasLaseKeyDown = laseKey;
 
-        boolean t = GLFW.glfwGetKey(win, GLFW.GLFW_KEY_T) == GLFW.GLFW_PRESS;
+        boolean t = EoKeys.down(KeyBindings.HUD_EO);
         if (t && !wasTDown) {
-            toggleStab();
+            exit();
+            return;
         }
         wasTDown = t;
 
         // N = CCD / FLIR 热成像
-        boolean n = GLFW.glfwGetKey(win, GLFW.GLFW_KEY_N) == GLFW.GLFW_PRESS;
+        boolean n = EoKeys.down(EoKeys.CHANNEL);
         if (n && !wasNDown) {
-            flirMode = !flirMode;
+            EoClientSession.action(EoAction.CHANNEL);
             if (flirMode) {
                 LaserPodFlirEffects.resetChainFailure();
             }
@@ -1232,14 +1418,14 @@ public final class LaserPodClientController {
         wasNDown = n;
 
         // V = 进入最近/上一枚吊舱弹药弹头视角
-        boolean v = GLFW.glfwGetKey(win, GLFW.GLFW_KEY_V) == GLFW.GLFW_PRESS;
+        boolean v = EoKeys.down(EoKeys.SEEKER);
         if (v && !wasVDown) {
             tryEnterSeeker();
         }
         wasVDown = v;
 
-        boolean bl = GLFW.glfwGetKey(win, GLFW.GLFW_KEY_LEFT_BRACKET) == GLFW.GLFW_PRESS;
-        boolean br = GLFW.glfwGetKey(win, GLFW.GLFW_KEY_RIGHT_BRACKET) == GLFW.GLFW_PRESS;
+        boolean bl = EoKeys.down(EoKeys.PREVIOUS);
+        boolean br = EoKeys.down(EoKeys.NEXT);
         if (bl && !wasBracketL) {
             MitlFlightRoster.harvestLocal();
             MitlFlightSlot s = MitlFlightRoster.cycle(-1, null);
@@ -1289,11 +1475,10 @@ public final class LaserPodClientController {
         }
 
         // 激光线控时每 tick 同步准星，光斑才能跟得上改向
-        int aimEvery = lasing ? 1 : 3;
+        int aimEvery = 1;
         if (++syncCooldown >= aimEvery && activePodPos != null) {
             syncCooldown = 0;
-            RadarAddonNetwork.sendToServer(new LaserPodAimPacket(
-                    activePodPos, yawOffset, pitchOffset, targetFovMul));
+            sendCurrentAim();
         }
     }
 
@@ -1301,21 +1486,28 @@ public final class LaserPodClientController {
     public static void onRenderTick(TickEvent.RenderTickEvent event) {
         if (event.phase != TickEvent.Phase.START || !isActive) return;
         if (MissileChaseCamController.isActive()) return;
-        stealMouseLook();
+        long now = System.nanoTime();
+        frameSeconds = lastRenderNanos == 0L ? 1.0 / 60.0 : EoCameraMath.deltaSeconds(lastRenderNanos, now);
+        lastRenderNanos = now;
+        smoothFovMul = (float) EoCameraMath.smoothZoom(smoothFovMul, targetFovMul, frameSeconds);
+        frameMechanicalYaw = yawOffset; frameMechanicalPitch = pitchOffset;
+        enforceMechanical = true;
+        if (!(mc.screen instanceof EoControlScreen)) stealMouseLook();
         refreshPose();
+        enforceMechanical = false;
+        if (sendRetarget && !mechanicalLimited) {
+            sendRetarget = false;
+            sendCurrentAim(); EoClientSession.action(EoAction.TRACK);
+            followBlockedUntilSeq = EoClientSession.lastSentSequence();
+        }
         updateCameraEntity();
         // 按渲染帧插值 FOV，避免 20tps 阶跃导致缩放发卡
-        smoothFovMul += (targetFovMul - smoothFovMul) * 0.22f;
-        if (Math.abs(targetFovMul - smoothFovMul) < 0.00015f) {
-            smoothFovMul = targetFovMul;
-        }
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onCameraAngles(ViewportEvent.ComputeCameraAngles event) {
         if (!isActive) return;
         if (MissileChaseCamController.isActive()) return;
-        refreshPose((float) event.getPartialTick());
         event.setYaw(lookYaw);
         event.setPitch(lookPitch);
         forceCameraToPod(event.getCamera());
@@ -1368,7 +1560,7 @@ public final class LaserPodClientController {
             drain(mc.options.keyCommand);
         } catch (Throwable ignored) {
         }
-        if (mc.screen != null
+        if (mc.screen != null && !(mc.screen instanceof EoControlScreen)
                 && !(mc.screen instanceof net.minecraft.client.gui.screens.DeathScreen)) {
             mc.setScreen(null);
         }
@@ -1387,6 +1579,7 @@ public final class LaserPodClientController {
     public static void onMouseButton(InputEvent.MouseButton.Pre event) {
         if (!isActive) return;
         if (MissileChaseCamController.isActive()) return;
+        if (mc.screen instanceof EoControlScreen) return;
         if (event.getButton() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
             if (event.getAction() == GLFW.GLFW_RELEASE) {
                 // 松手后才允许后续开火
@@ -1407,6 +1600,7 @@ public final class LaserPodClientController {
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onScreenOpen(ScreenEvent.Opening event) {
         if (!isActive) return;
+        if (event.getScreen() instanceof EoControlScreen || event.getScreen() == null) return;
         if (event.isCancelable()) {
             event.setCanceled(true);
         }
@@ -1428,31 +1622,11 @@ public final class LaserPodClientController {
     public static void onMouse(InputEvent.MouseScrollingEvent event) {
         if (!isActive) return;
         if (MissileChaseCamController.isActive()) return;
-        if (wingmanEntityId != 0) {
-            if (Screen.hasControlDown()) {
-                applySlewSensScroll(event.getScrollDelta());
-                finishMouseScroll(event);
-                return;
-            }
-            if (Screen.hasShiftDown() && clientProfile == WingmanPodProfile.CRUISE && activePodPos != null) {
-                int delta = event.getScrollDelta() > 0 ? 4 : -4;
-                RadarAddonNetwork.INSTANCE.sendToServer(new com.yourname.radaraddon.network.DroneStationActionPacket(
-                        activePodPos, com.yourname.radaraddon.network.DroneStationActionPacket.Action.CRUISE_ALT, delta));
-                finishMouseScroll(event);
-                return;
-            }
-            applyZoomScroll(event.getScrollDelta());
-            finishMouseScroll(event);
-            return;
-        }
-        if (Screen.hasControlDown() && MitlFlightRoster.size() > 0) {
-            MitlFlightSlot s = MitlFlightRoster.cycle(event.getScrollDelta() > 0 ? -1 : 1, null);
-            announceRosterPick(s);
-            finishMouseScroll(event);
-            return;
-        }
-        if (Screen.hasControlDown()) {
-            applySlewSensScroll(event.getScrollDelta());
+        if (mc.screen instanceof EoControlScreen) return;
+        if (Screen.hasShiftDown()) {
+            int size = rackSlots == null ? 0 : rackSlots.size();
+            selectedRack = EoWeapons.cycleRack(selectedRack, size, event.getScrollDelta());
+            EoWeapons.sendSelect(activePodPos, selectedRack, size);
             finishMouseScroll(event);
             return;
         }
@@ -1478,7 +1652,6 @@ public final class LaserPodClientController {
         mag = Math.exp(logMag);
         mag = snapZoomMag(mag);
         targetFovMul = Mth.clamp((float) (1.0 / mag), MIN_FOV, MAX_FOV);
-        smoothFovMul += (targetFovMul - smoothFovMul) * 0.55f;
     }
 
     private static double snapZoomMag(double mag) {

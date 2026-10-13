@@ -75,6 +75,10 @@ import net.minecraft.world.entity.Entity;public class BreadMissileVsSafety {
  public static boolean skipLaunchHit(Entity e,net.minecraft.world.phys.EntityHitResult h){return false;}
 }'''
 S['com/yourname/radaraddon/BombDropSafe.java']='package com.yourname.radaraddon; public class BombDropSafe {public static boolean blockDetonation(net.minecraft.world.entity.Entity e){return false;} public static boolean suppressGuidance(net.minecraft.world.entity.Entity e){return false;}}'
+S['com/yourname/radaraddon/eo/OpticalSeekerAdapter.java']='''package com.yourname.radaraddon.eo; public class OpticalSeekerAdapter {
+ public static int calls;
+ public static void observe(net.minecraft.server.level.ServerLevel level,net.minecraft.world.entity.Entity e,com.yourname.radaraddon.flight.MunitionState state,com.yourname.radaraddon.flight.FlightCommand command){calls++;command.guidance.set(.4,-.1,.8,true,Math.PI,state.elapsedSeconds+.3);}
+}'''
 S['com/yourname/radaraddon/ActiveMissileIndex.java']='package com.yourname.radaraddon; public class ActiveMissileIndex {public static void put(net.minecraft.server.level.ServerLevel l,java.util.UUID id,net.minecraft.world.phys.Vec3 p){} public static void remove(net.minecraft.server.level.ServerLevel l,java.util.UUID id){}}'
 for name in ['BombexplodeProcedure','Rocket_explodeProcedure']:
     S[f'com/yourname/radaraddon/bread/procedures/{name}.java']=f'''package com.yourname.radaraddon.bread.procedures; public class {name} {{public static int calls;public static void execute(net.minecraft.server.level.ServerLevel l,double x,double y,double z,net.minecraft.world.entity.Entity e){{calls++;}}}}'''

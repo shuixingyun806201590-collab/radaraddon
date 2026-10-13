@@ -58,7 +58,17 @@ public class Agm1trailProcedure {
 		// 禁止每 tick /forceload —— 永久占块 + 拖死服务器；临时加载由 WeaponFlight / MissileChaseChunkSupport 负责
 		immediatesourceentity.getPersistentData().putDouble("fadongji", (immediatesourceentity.getPersistentData().getDouble("fadongji") + 1));
 		immediatesourceentity.setNoGravity(!com.yourname.radaraddon.munition.MissileBurnout.wantsGravity(immediatesourceentity));
-		boolean radarGuided = com.yourname.radaraddon.guidance.GuidanceAuthority.shouldSkipBreadHoming(immediatesourceentity);
+		var opticalContext = com.yourname.radaraddon.eo.OpticalWeaponService.flightContext(immediatesourceentity);
+		if (opticalContext != null && opticalContext.mode() == com.yourname.radaraddon.eo.WeaponSeekerMode.GPS
+				&& opticalContext.aim() != null && com.yourname.radaraddon.BreadMissileVsSafety.isArmed(immediatesourceentity)) {
+			Vec3 gpsDelta = opticalContext.aim().subtract(immediatesourceentity.position());
+			double gpsHorizontal = Math.hypot(gpsDelta.x, gpsDelta.z);
+			if (!com.yourname.radaraddon.guidance.AgmSeaSkim.cruise(immediatesourceentity, gpsHorizontal) && (gpsDelta.lengthSqr() <= 25 || (gpsHorizontal <= 6 && Math.abs(gpsDelta.y) <= 12))) {
+				AgmexplodeProcedure.execute(world, x, y, z, immediatesourceentity); return;
+			}
+		}
+		boolean opticalGuided = com.yourname.radaraddon.eo.OpticalWeaponService.guide(immediatesourceentity);
+		boolean radarGuided = opticalGuided || com.yourname.radaraddon.guidance.GuidanceAuthority.shouldSkipBreadHoming(immediatesourceentity);
 		velocity = Math.sqrt(immediatesourceentity.getDeltaMovement().x() * immediatesourceentity.getDeltaMovement().x() + immediatesourceentity.getDeltaMovement().y() * immediatesourceentity.getDeltaMovement().y()
 				+ immediatesourceentity.getDeltaMovement().z() * immediatesourceentity.getDeltaMovement().z());
 		if (com.yourname.radaraddon.munition.MissileBurnout.showExhaust(immediatesourceentity)) {

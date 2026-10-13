@@ -25,6 +25,7 @@ public final class CloseMissileCommand {
 
     /** Latest seeker direction. Does not change velocity or the command. */
     public static void offer(Entity missile, Vec3 desiredDirection) {
+        if(com.yourname.radaraddon.eo.OpticalWeaponService.owns(missile))return;
         MunitionRecord record=MunitionRuntime.live(missile);
         if(record==null || record.kind!=KIND || record.representation!=missile || !(missile.level() instanceof ServerLevel level))return;
         if(desiredDirection==null || desiredDirection.lengthSqr()<1e-12 || !Double.isFinite(desiredDirection.x)

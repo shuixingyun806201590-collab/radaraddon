@@ -22,8 +22,11 @@ public final class FarRocketLaserGuide {
 		if (rocket == null) {
 			return;
 		}
-		LaserIlluminationSnap illum = LaserIlluminationIndex.pick(world, rocket, true);
-		boolean locked = illum != null && illum.aim != null;
+        boolean optical = com.yourname.radaraddon.eo.OpticalWeaponService.owns(rocket);
+        LaserIlluminationSnap illum = optical ? null : LaserIlluminationIndex.pick(world, rocket, true);
+        Vec3 opticalAim = optical ? com.yourname.radaraddon.eo.OpticalSeekerAdapter.observedAim(rocket) : null;
+        Vec3 aim = optical ? opticalAim : illum == null ? null : illum.aim;
+        boolean locked = aim != null;
 		FarRocketOps.tickBallistic(rocket, locked);
 		FarRocketOps.trailFx(world, rocket, x, y, z);
 		Vec3 vel = rocket.getDeltaMovement();
@@ -33,8 +36,8 @@ public final class FarRocketLaserGuide {
 			return;
 		}
 		if (locked && rocket.tickCount >= 5) {
-			steerTowardLaser(rocket, vel, speed, illum.aim);
-			maybeWire(rocket, illum.aim);
+            steerTowardLaser(rocket, vel, speed, aim);
+            maybeWire(rocket, aim);
 		} else if (!locked) {
 			LaserSpotGuidance.clearIllum(rocket);
 		}

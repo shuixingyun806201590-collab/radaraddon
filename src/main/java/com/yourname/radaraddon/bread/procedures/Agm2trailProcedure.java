@@ -59,7 +59,17 @@ public class Agm2trailProcedure {
 		velocity = Math.sqrt(Math.pow(immediatesourceentity.getDeltaMovement().x(), 2) + Math.pow(immediatesourceentity.getDeltaMovement().y(), 2) + Math.pow(immediatesourceentity.getDeltaMovement().z(), 2));
 		immediatesourceentity.getPersistentData().putDouble("fadongji", (immediatesourceentity.getPersistentData().getDouble("fadongji") + 1));
 		immediatesourceentity.setNoGravity(!com.yourname.radaraddon.munition.MissileBurnout.wantsGravity(immediatesourceentity));
-		boolean radarGuided = com.yourname.radaraddon.guidance.GuidanceAuthority.shouldSkipBreadHoming(immediatesourceentity);
+		var opticalContext = com.yourname.radaraddon.eo.OpticalWeaponService.flightContext(immediatesourceentity);
+		if (opticalContext != null && opticalContext.mode() == com.yourname.radaraddon.eo.WeaponSeekerMode.GPS
+				&& opticalContext.aim() != null && com.yourname.radaraddon.BreadMissileVsSafety.isArmed(immediatesourceentity)) {
+			Vec3 gpsDelta = opticalContext.aim().subtract(immediatesourceentity.position());
+			double gpsHorizontal = Math.hypot(gpsDelta.x, gpsDelta.z);
+			if ((gpsDelta.lengthSqr() <= 25 || (gpsHorizontal <= 6 && Math.abs(gpsDelta.y) <= 12))) {
+				Agm2explodeProcedure.execute(world, x, y, z, immediatesourceentity); return;
+			}
+		}
+		boolean opticalGuided = com.yourname.radaraddon.eo.OpticalWeaponService.guide(immediatesourceentity);
+		boolean radarGuided = opticalGuided || com.yourname.radaraddon.guidance.GuidanceAuthority.shouldSkipBreadHoming(immediatesourceentity);
 		if (com.yourname.radaraddon.munition.MissileBurnout.showExhaust(immediatesourceentity)) {
 			world.addParticle((SimpleParticleType) (MianbaosModernwarfareModParticleTypes.ROCKETMISSILETRAIL_3.get()), x, y, z, 0, 0, 0);
 			world.addParticle((SimpleParticleType) (MianbaosModernwarfareModParticleTypes.NEWSMOKE_2.get()), x, y, z, (Mth.nextDouble(RandomSource.create(), -0.5, 0.5)), (Mth.nextDouble(RandomSource.create(), -0.5, 0.5)),

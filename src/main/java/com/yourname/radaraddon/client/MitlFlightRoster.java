@@ -27,6 +27,11 @@ public final class MitlFlightRoster {
 
     private MitlFlightRoster() {}
 
+    public static void reset() {
+        SLOTS.clear();
+        selected = -1;
+    }
+
     public static int size() {
         return SLOTS.size();
     }

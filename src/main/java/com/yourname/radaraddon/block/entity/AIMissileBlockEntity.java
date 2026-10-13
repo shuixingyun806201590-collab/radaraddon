@@ -5,8 +5,12 @@ import com.yourname.radaraddon.RadarRegistry;
 import com.yourname.radaraddon.ai.AiLockWarnServer;
 import com.yourname.radaraddon.ai.AiMissileKind;
 import com.yourname.radaraddon.ai.AiMissileTargeting;
+import com.yourname.radaraddon.ai.BvrShotWindow;
 import com.yourname.radaraddon.bread.procedures.RackLaunchSpawn;
 import com.yourname.radaraddon.bread.procedures.RackVsLaunch;
+import com.yourname.radaraddon.eo.OpticalAiLaunches;
+import com.yourname.radaraddon.eo.OpticalWeaponService;
+import com.yourname.radaraddon.eo.WeaponLaunchContext;
 import com.yourname.radaraddon.menu.AIMissileMenu;
 import com.yourname.radaraddon.munition.VlsFlight;
 import com.yourname.radaraddon.munitions.TaovHeBlast;
@@ -17,7 +21,6 @@ import com.yourname.radaraddon.vs2.VsShipCache;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
@@ -110,7 +113,8 @@ public class AIMissileBlockEntity extends BlockEntity implements MenuProvider {
 					e.finishSalvo(sl);
 					break;
 				}
-				e.fireOne(sl);
+				// Pending capture or failed world insertion cannot consume a salvo slot or start cooldown.
+				if (!e.fireOne(sl)) break;
 				e.fireIndex++;
 				e.salvoGap = SALVO_GAP;
 				if (e.fireIndex >= e.salvoSize) {
@@ -161,6 +165,7 @@ public class AIMissileBlockEntity extends BlockEntity implements MenuProvider {
 	}
 
 	private void abortLock(ServerLevel level, boolean cooldown) {
+		OpticalAiLaunches.consumed(level, worldPosition);
 		pulseLock(level, false);
 		this.state = cooldown ? 4 : 0;
 		this.lockTimer = 0;
@@ -171,6 +176,7 @@ public class AIMissileBlockEntity extends BlockEntity implements MenuProvider {
 	}
 
 	private void finishSalvo(ServerLevel level) {
+		OpticalAiLaunches.consumed(level, worldPosition);
 		pulseLock(level, false);
 		this.state = 4;
 		this.cooldownLeft = this.cooldownTicks;
@@ -180,15 +186,10 @@ public class AIMissileBlockEntity extends BlockEntity implements MenuProvider {
 		markAndSync(level);
 	}
 
-	private void fireOne(ServerLevel level) {
+	private boolean fireOne(ServerLevel level) {
 		AiMissileKind kind = kind();
 		EntityType<?> type = ForgeRegistries.ENTITY_TYPES.getValue(kind.entityId());
-		if (type == null) {
-			type = ForgeRegistries.ENTITY_TYPES.getValue(new ResourceLocation("radaraddon:agm_2tanshe"));
-		}
-		if (type == null) return;
-		Entity missile = type.create(level);
-		if (missile == null) return;
+		if (type == null) return false;
 
 		Vec3 targetPos = targetWorldPos(level);
 		Vec3 radarPos = VsShipCache.getRadarWorldPos(level, worldPosition);
@@ -207,9 +208,18 @@ public class AIMissileBlockEntity extends BlockEntity implements MenuProvider {
 			spawnPos = radarPos.add(dir.scale(5.0));
 			launchVel = dir.scale(3.0).add(0, -0.15, 0);
 		}
+		WeaponLaunchContext optical = null;
+		if (kind == AiMissileKind.AGM2) {
+			Vec3 axis = useVls ? launch.dir() : opticalAxis(level);
+			optical = OpticalAiLaunches.request(level, worldPosition, spawnPos, axis, targetShipId);
+			if (optical == null) return false;
+		}
+		Entity missile = type.create(level);
+		if (missile == null) return false;
 
 		missile.setPos(spawnPos);
 		missile.setDeltaMovement(launchVel);
+		if (optical != null) BvrShotWindow.lookAlong(missile, launchVel);
 
 		CompoundTag nbt = missile.getPersistentData();
 		nbt.putBoolean("ai_controlled", true);
@@ -234,10 +244,22 @@ public class AIMissileBlockEntity extends BlockEntity implements MenuProvider {
 		}
 
 		RackVsLaunch.stampShipVelocityBeforeSpawn(missile, level, this.worldPosition);
-		level.addFreshEntity(missile);
+		if (optical != null && !OpticalWeaponService.bindObservedAgm(missile, optical)) return false;
+		if (!level.addFreshEntity(missile)) return false;
+		if (optical != null) OpticalAiLaunches.consumed(level, worldPosition);
 		if (useVls) {
 			VlsFlight.leaveTube(missile, launch);
 		}
+		return true;
+	}
+
+	private Vec3 opticalAxis(ServerLevel level) {
+		Object ship = VS2ReflectionHelper.getShipManagingPos(level, worldPosition);
+		Vec3 nose = ship == null ? null : VS2ReflectionHelper.getShipNose(ship);
+		if (nose == null && ship != null) nose = VS2ReflectionHelper.getShipForward(ship);
+		// This controller has no rotating turret or facing property. Use its fixed physical frame.
+		return nose != null ? nose : RackVsLaunch.seekerBoresight(level,
+				worldPosition.getX(), worldPosition.getY(), worldPosition.getZ());
 	}
 
 	private Vec3 targetWorldPos(ServerLevel level) {
@@ -247,6 +269,7 @@ public class AIMissileBlockEntity extends BlockEntity implements MenuProvider {
 	}
 
 	public void forceTestFire(ServerLevel level) {
+		OpticalAiLaunches.consumed(level, worldPosition);
 		this.cooldownLeft = 0;
 		this.state = 0;
 		this.lockTimer = 0;
@@ -255,8 +278,7 @@ public class AIMissileBlockEntity extends BlockEntity implements MenuProvider {
 		RadarRegistry.unregisterTracking(level, worldPosition);
 		beginLockIfFound(level);
 		if (this.targetShipId != 0L) {
-			fireOne(level);
-			finishSalvo(level);
+			if (fireOne(level)) finishSalvo(level);
 		} else {
 			markAndSync(level);
 		}
@@ -273,7 +295,7 @@ public class AIMissileBlockEntity extends BlockEntity implements MenuProvider {
 		this.salvoSize = Mth.clamp(salvo, 1, 8);
 		this.vls = vls;
 		this.seaSkimming = seaSkimming;
-		if (this.level instanceof ServerLevel sl && this.state == 1) {
+		if (this.level instanceof ServerLevel sl && (this.state == 1 || this.state == 3)) {
 			abortLock(sl, false);
 		}
 		setChanged();
@@ -427,6 +449,7 @@ public class AIMissileBlockEntity extends BlockEntity implements MenuProvider {
 	@Override
 	public void setRemoved() {
 		if (this.level instanceof ServerLevel sl) {
+			OpticalAiLaunches.consumed(sl, this.worldPosition);
 			if (this.targetShipId != 0L) pulseLock(sl, false);
 			RadarRegistry.unregisterTracking(sl, this.worldPosition);
 		}

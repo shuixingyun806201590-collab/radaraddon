@@ -27,34 +27,14 @@ public final class WingmanLaserBridge {
 	@Nullable
 	public static LaserTargetingPodBlockEntity resolve(ServerPlayer player, BlockPos pos) {
 		if (player == null || pos == null || !(player.level() instanceof ServerLevel sl)) return null;
-		BlockEntity world = sl.getBlockEntity(pos);
+		BlockEntity world = sl.hasChunkAt(pos) ? sl.getExistingBlockEntity(pos) : null;
 		if (world instanceof LaserTargetingPodBlockEntity pod) return pod;
-		if (world instanceof DroneStationBlockEntity || WingmanOps.isStationBlock(sl, pos)) {
-			LoyalWingmanEntity wm = DroneStationIndex.findWingman(sl, pos);
-			BlockPos local = WingmanPilotIndex.localPodOf(player.getUUID());
-			if (wm != null && local != null) return podOn(wm, local);
-			if (wm != null) {
-				BlockPos first = wm.firstLocalPod();
-				return first != null ? podOn(wm, first) : null;
-			}
-		}
-		UUID wmId = WingmanPilotIndex.wingmanOf(player.getUUID());
-		if (wmId != null) {
-			var e = sl.getEntity(wmId);
-			if (e instanceof LoyalWingmanEntity wm) {
-				BlockPos local = WingmanPilotIndex.localPodOf(player.getUUID());
-				if (local == null) local = wm.firstLocalPod();
-				return local != null ? podOn(wm, local) : null;
-			}
-		}
-		return null;
+        return com.yourname.radaraddon.eo.EoWingmanStations.resolve(player,pos);
 	}
 
 	@Nullable
 	public static LaserTargetingPodBlockEntity podOn(LoyalWingmanEntity wm, BlockPos local) {
-		if (wm == null || local == null || wm.getContraption() == null) return null;
-		BlockEntity be = wm.getContraption().presentBlockEntities.get(local);
-		return be instanceof LaserTargetingPodBlockEntity pod ? pod : null;
+        return com.yourname.radaraddon.eo.EoWingmanStations.podOn(wm,local);
 	}
 
 	public static boolean allow(ServerPlayer player, BlockPos pktPos, LaserTargetingPodBlockEntity pod) {

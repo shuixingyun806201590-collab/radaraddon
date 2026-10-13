@@ -1,6 +1,8 @@
 package com.yourname.radaraddon.block.entity;
 
 import com.yourname.radaraddon.EoOptics;
+import com.yourname.radaraddon.eo.*;
+import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.LaserPodRackFire;
 import com.yourname.radaraddon.LaserPodRackScan;
 import com.yourname.radaraddon.LaserPodRegistry;
@@ -60,7 +62,7 @@ public class LaserTargetingPodBlockEntity extends BlockEntity {
     public static final float MIN_PITCH = -12f;
     public static final float MAX_PITCH = 89.5f;
     /** 斜距上限：射线 / 光斑 / F 锁 / STAB 虚点 / 光束同一常量 */
-    public static final double MAX_LASE_RANGE = 2048.0;
+    public static final double MAX_LASE_RANGE = 5000.0;
     /** 镜头沿视线推出，避免埋进模型 */
     public static final float TIP_OUT = 0.95f;
     /**
@@ -81,6 +83,8 @@ public class LaserTargetingPodBlockEntity extends BlockEntity {
     private int shiftY;
     private int shiftZ;
 
+    private final EoStationRuntime eo = new EoStationRuntime(this);
+    public EoStationRuntime eo() { return eo; }
     private UUID currentUser = null;
     private float yawOffset = 0f;
     private float pitchOffset = 35f;
@@ -110,26 +114,14 @@ public class LaserTargetingPodBlockEntity extends BlockEntity {
     }
 
     public boolean setUser(@Nullable UUID user) {
-        if (user != null && System.currentTimeMillis() - lastExitTime < EXIT_COOLDOWN_MS) {
-            return false;
-        }
-        this.currentUser = user;
+        if (user != null && currentUser != null && !currentUser.equals(user)) return false;
+        currentUser = user;
+        fireGuardUntilGameTime = -1;
         if (user == null) {
-            lastExitTime = System.currentTimeMillis();
-            setLasing(false);
-            fireGuardUntilGameTime = -1;
-            // clear any operator mapped to this pod
+            eo.close();
             LaserPodRegistry.clearOperatorForPod(worldPosition);
-        } else {
-            LaserPodRegistry.setOperator(user, worldPosition);
-            if (level instanceof ServerLevel sl) {
-                boolean wingman = user != null
-                        && com.yourname.radaraddon.wingman.WingmanPilotIndex.stationOf(user) != null;
-                fireGuardUntilGameTime = sl.getGameTime() + (wingman ? 8 : 40);
-            }
-        }
+        } else LaserPodRegistry.setOperator(user, worldPosition);
         setChanged();
-        sync();
         return true;
     }
 
@@ -218,7 +210,8 @@ public class LaserTargetingPodBlockEntity extends BlockEntity {
     public void setLook(float yaw, float pitch) {
         float ny = Mth.clamp(yaw, -MAX_YAW, MAX_YAW);
         float np = Mth.clamp(pitch, MIN_PITCH, MAX_PITCH);
-        if (Math.abs(ny - yawOffset) < 0.05f && Math.abs(np - pitchOffset) < 0.05f) return;
+        if (!Float.isFinite(ny) || !Float.isFinite(np)) return;
+        if (ny == yawOffset && np == pitchOffset) return;
         this.yawOffset = ny;
         this.pitchOffset = np;
         setChanged();
@@ -260,6 +253,7 @@ public class LaserTargetingPodBlockEntity extends BlockEntity {
 
     /** 仅「激光+锁定」时登记 VS 交接；纯线控 LGB 只追 Laserpoint。 */
     private void refreshPaintRegistry() {
+        if (eo.hasSession()) return;
         if (!(level instanceof ServerLevel sl)) return;
         if (lasing && lockedShipId != 0L) {
             LaserPodRegistry.register(sl, worldPosition, lockedShipId);
@@ -270,6 +264,7 @@ public class LaserTargetingPodBlockEntity extends BlockEntity {
 
     public void onBlockRemoved() {
         if (level instanceof ServerLevel sl) {
+            EoStations.remove(sl,this);
             LaserPodRegistry.unregister(sl, worldPosition);
             LaserIlluminationIndex.removePod(sl, worldPosition);
             discardSpot();
@@ -300,43 +295,11 @@ public class LaserTargetingPodBlockEntity extends BlockEntity {
             }
         }
 
-        // 没人坐舱却 lase=true（存档/掉线）：每 tick 2048 格 DDA，Spark 会顶在这
-        if (be.currentUser == null) {
-            if (be.lasing) be.setLasing(false);
-            else {
-                LaserIlluminationIndex.removePod(sl, pos);
-                if (be.spotEntityId != null) be.discardSpot();
-            }
-            return;
-        }
-
-        long gt = sl.getGameTime();
-        if ((gt & 1L) == 0L) {
-            // 开 L 才打超远射线；HUD 准星由客户端自己 clip
-            if (be.lasing) {
-                be.updateAim(sl, state);
-                be.ensureSpot(sl);
-                be.publishIllumination(sl);
-            } else {
-                LaserIlluminationIndex.removePod(sl, pos);
-            }
-            ServerPlayer user = sl.getServer().getPlayerList().getPlayer(be.currentUser);
-            if (user != null) {
-                RadarAddonNetwork.sendToClient(user, new LaserPodSyncPacket(
-                        pos, be.yawOffset, be.pitchOffset, be.zoom,
-                        be.lockedShipId, be.lasing,
-                        be.aimPoint.x, be.aimPoint.y, be.aimPoint.z, be.aimRange));
-            }
-        }
-        if (gt % 10L == 0L) {
-            if (be.lockedShipId != 0L
-                    && !VsShipCache.exists(sl, be.lockedShipId)
-                    && VS2ReflectionHelper.getShipById(sl, be.lockedShipId) == null) {
-                be.setLockedShipId(0L);
-            }
-            be.refreshRackCache();
-            be.syncRacksToUser();
-            be.sync();
+        if (!VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return;
+        EoStations.touch(sl,be);
+        be.eo.tick(sl);
+        if (sl.getGameTime() % 10L == 0 && be.currentUser != null) {
+            be.refreshRackCache(); be.syncRacksToUser();
         }
     }
 
@@ -432,6 +395,19 @@ public class LaserTargetingPodBlockEntity extends BlockEntity {
         }
 
         byte kind = slot.kind();
+        if (LaserPodRackScan.isOpticalSeekerKind(kind)) {
+            WeaponLaunchContext context = eo.launchContext(sl.getGameTime());
+            if (context == null) return "§e" + eo.weaponState();
+            if (!LaserPodRackScan.supportsOpticalMode(kind, context.mode())) return "§c该武器不支持所选导引头";
+            Entity fired = OpticalWeaponService.fireUsing(sl,slot.pos(),context,() -> {
+                boolean launched = fireAssembledOrWorld(sl,slot.pos());
+                return launched || LaserPodRackFire.fireDirect(sl,slot.pos());
+            });
+            if (fired == null) return "§c发射未完成，检查挂架";
+            lastFireGameTime = sl.getGameTime(); notifyMunitionSpawn(fired);
+            refreshRackCache(); syncRacksToUser();
+            return "§a" + context.mode().name() + " " + ammoLabel(kind) + " 已发射";
+        }
         boolean rocketKind = LaserPodRackScan.isRocketKind(kind);
         boolean dualAtgm = LaserPodRackScan.isAtgmDualKind(kind);
         boolean laserKind = LaserPodRackScan.isLaserSeekerKind(kind)
@@ -597,7 +573,10 @@ public class LaserTargetingPodBlockEntity extends BlockEntity {
         return best;
     }
 
+    public boolean eoCanUse(ServerPlayer user) { return isUserInRange(user); }
+
     private boolean isUserInRange(ServerPlayer user) {
+        if (user != null && user.level() != level) return false;
         if (user == null) return false;
         BlockPos station = com.yourname.radaraddon.wingman.WingmanPilotIndex.stationOf(user.getUUID());
         if (station != null) {
@@ -674,25 +653,73 @@ public class LaserTargetingPodBlockEntity extends BlockEntity {
         return tipWorld(sl, state, worldPosition, center, look);
     }
 
-    public Vec3 computeLookDir(BlockState state) {
-        Direction face = state.getValue(LaserTargetingPodBlock.FACING);
-        Vec3 localLook = Vec3.atLowerCornerOf(face.getNormal()).normalize();
-        Vec3 worldLook = localLook;
-        if (level instanceof ServerLevel sl) {
-            Object ship = VS2ReflectionHelper.getShipManagingPos(sl, worldPosition);
-            if (ship != null) {
-                Vec3 tw = VS2ReflectionHelper.transformDirectionToWorld(ship, localLook);
-                if (tw != null) worldLook = tw.normalize();
-            }
+    public Vec3 computeLookDir(BlockState state) { return eoDirection(yawOffset,pitchOffset); }
+
+    public Vec3 eoDirection(float yaw,float pitch) {
+        Direction face=getBlockState().getValue(LaserTargetingPodBlock.FACING);
+        double base=Math.atan2(-face.getStepX(),face.getStepZ());
+        double yr=base+Math.toRadians(Mth.clamp(yaw,-MAX_YAW,MAX_YAW));
+        double pr=Math.toRadians(Mth.clamp(pitch,MIN_PITCH,MAX_PITCH));
+        Vec3 local=new Vec3(-Math.sin(yr)*Math.cos(pr),-Math.sin(pr),Math.cos(yr)*Math.cos(pr));
+        Object ship=level==null?null:VsPhysics.shipAt(level,worldPosition);
+        Vec3 world=ship==null?local:VsPhysics.directionToWorld(ship,local,false);
+        return world==null?local:world.normalize();
+    }
+    public Vec3 eoOrigin() {
+        Vec3 center=level instanceof ServerLevel sl?VsShipCache.getBlockWorldPos(sl,worldPosition):Vec3.atCenterOf(worldPosition);
+        return level instanceof ServerLevel sl?tipWorld(sl,getBlockState(),center,computeLookDir(getBlockState())):center;
+    }
+    public long eoOwnShipId() { return level==null?0:VsPhysics.shipId(VsPhysics.shipAt(level,worldPosition)); }
+    public boolean eoCanIlluminate() { return true; }
+    @Nullable public Vec3 eoRackOrigin(BlockPos rack) {
+        return level instanceof ServerLevel sl?com.yourname.radaraddon.eo.OpticalWeaponService.rackOrigin(sl,rack):null;
+    }
+    @Nullable public Vec3 eoRackDirection(BlockPos rack) {
+        return level instanceof ServerLevel sl?com.yourname.radaraddon.eo.OpticalWeaponService.rackDirection(sl,rack):null;
+    }
+    public void eoSlewToward(Vec3 world,float maxDegrees) {
+        if (world==null||world.lengthSqr()<1e-12) return;
+        Object ship=level==null?null:VsPhysics.shipAt(level,worldPosition);
+        Vec3 local=ship==null?world:VsPhysics.directionToLocal(ship,world,false);
+        if(local==null)return;local=local.normalize();
+        Direction face=getBlockState().getValue(LaserTargetingPodBlock.FACING);
+        double base=Math.toDegrees(Math.atan2(-face.getStepX(),face.getStepZ()));
+        float y=Mth.clamp(Mth.wrapDegrees((float)(Math.toDegrees(Math.atan2(-local.x,local.z))-base)),-MAX_YAW,MAX_YAW);
+        float p=Mth.clamp((float)Math.toDegrees(Math.asin(Mth.clamp(-local.y,-1,1))),MIN_PITCH,MAX_PITCH);
+        float dy=y-yawOffset,dp=p-pitchOffset;double length=Math.hypot(dy,dp),scale=length>maxDegrees?maxDegrees/length:1;
+        setLook(yawOffset+(float)(dy*scale),pitchOffset+(float)(dp*scale));
+    }
+    @Nullable public BlockPos eoSelectedRack() {
+        if(cachedRacks.isEmpty())refreshRackCache();
+        if(cachedRacks.isEmpty())return null;
+        selectedRackSlot=Mth.clamp(selectedRackSlot,0,cachedRacks.size()-1);
+        return cachedRacks.get(selectedRackSlot).pos();
+    }
+    public void eoSetObservation(Vec3 point,double range,long ship,boolean validLaser) {
+        aimPoint=point;aimRange=range;lockedShipId=ship;lasing=validLaser;
+    }
+    private long eoClientPoseTick=Long.MIN_VALUE;
+    public void eoApplyClientPose(com.yourname.radaraddon.eo.net.EoPosePacket p) {
+        if(level==null||!level.isClientSide||p.tick()<eoClientPoseTick||!Float.isFinite(p.yaw())||!Float.isFinite(p.pitch())
+                ||!Float.isFinite(p.zoom())||!Double.isFinite(p.range())||!com.yourname.radaraddon.eo.OpticalTargetRef.finite(p.aim()))return;
+        eoClientPoseTick=p.tick();yawOffset=p.yaw();pitchOffset=p.pitch();zoom=p.zoom();
+        eoSetObservation(p.aim(),p.range(),p.ship(),p.laser());
+    }
+    public void eoPublishObservation() {
+        // One publication per measurement, without destroying/recreating a spot during intermediate states.
+        if(level instanceof ServerLevel sl){
+            if(lasing){ensureSpot(sl);publishIllumination(sl);}
+            else {discardSpot();LaserIlluminationIndex.removePod(sl,worldPosition);}
+            com.yourname.radaraddon.eo.net.EoNetwork.observe(sl,new com.yourname.radaraddon.eo.net.EoPosePacket(
+                    sl.dimension().location(),worldPosition,sl.getGameTime(),yawOffset,pitchOffset,zoom,aimPoint,aimRange,lockedShipId,lasing));
         }
-        float baseYaw = (float) Math.toDegrees(Math.atan2(-worldLook.x, worldLook.z));
-        float basePitch = (float) Math.toDegrees(Math.asin(Mth.clamp(-worldLook.y, -1, 1)));
-        float yaw = baseYaw + yawOffset;
-        float pitch = Mth.clamp(basePitch + pitchOffset, -89.5f, 89.5f);
-        float yr = yaw * ((float) Math.PI / 180f);
-        float pr = pitch * ((float) Math.PI / 180f);
-        float cosP = Mth.cos(pr);
-        return new Vec3(-Mth.sin(yr) * cosP, -Mth.sin(pr), Mth.cos(yr) * cosP).normalize();
+    }
+    @Override public void onLoad() {
+        super.onLoad();if(level instanceof ServerLevel sl)EoStations.touch(sl,this);
+    }
+    @Override public void setRemoved() {
+        if(level instanceof ServerLevel sl){EoStations.remove(sl,this);LaserIlluminationIndex.removePod(sl,worldPosition);discardSpot();}
+        super.setRemoved();
     }
 
     private void ensureSpot(ServerLevel sl) {
@@ -750,8 +777,7 @@ public class LaserTargetingPodBlockEntity extends BlockEntity {
         tag.putFloat("yaw", yawOffset);
         tag.putFloat("pitch", pitchOffset);
         tag.putFloat("zoom", zoom);
-        tag.putLong("lock", lockedShipId);
-        tag.putBoolean("lase", lasing);
+        CompoundTag optical=new CompoundTag();eo.save(optical);tag.put("optical",optical);
         tag.putInt("rack", selectedRackSlot);
         tag.putByte("sx", (byte) shiftX);
         tag.putByte("sy", (byte) shiftY);
@@ -765,8 +791,8 @@ public class LaserTargetingPodBlockEntity extends BlockEntity {
         pitchOffset = tag.contains("pitch") ? tag.getFloat("pitch") : 35f;
         pitchOffset = Mth.clamp(pitchOffset, MIN_PITCH, MAX_PITCH);
         zoom = tag.contains("zoom") ? tag.getFloat("zoom") : 0.28f;
-        lockedShipId = tag.getLong("lock");
-        lasing = tag.getBoolean("lase");
+        lockedShipId = 0; lasing = false;
+        eo.load(tag.getCompound("optical"));
         if (tag.contains("rack")) {
             selectedRackSlot = Mth.clamp(tag.getInt("rack"), 0, LaserPodRackScan.FCR_MAX_SLOTS - 1);
         }

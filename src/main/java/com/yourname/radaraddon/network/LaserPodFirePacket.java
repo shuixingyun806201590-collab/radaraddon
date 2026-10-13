@@ -32,7 +32,7 @@ public class LaserPodFirePacket {
             ServerPlayer player = c.getSender();
             if (player == null) return;
             LaserTargetingPodBlockEntity pod = com.yourname.radaraddon.wingman.WingmanLaserBridge.require(player, pkt.pos);
-            if (pod == null) return;
+            if (pod == null || pod.eo().hasSession() || pod instanceof com.yourname.radaraddon.eo.EoWingmanDevice) return;
             var station = com.yourname.radaraddon.wingman.WingmanPilotIndex.stationOf(player.getUUID());
             var wm = station != null
                     ? com.yourname.radaraddon.wingman.WingmanOps.resolveWingman(player.serverLevel(), player, station)

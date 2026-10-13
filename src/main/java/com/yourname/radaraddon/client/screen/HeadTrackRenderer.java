@@ -194,6 +194,12 @@ public class HeadTrackRenderer {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
         tickAltCursor(mc);
+        if (mc.screen == null && !LaserPodClientController.isActive() && !MissileChaseCamController.isActive()
+                && !PeriscopeClientController.isActive && !CannonScopeClientController.isActive
+                && !BatteryTelescopeClientController.isActive) {
+            while (KeyBindings.HUD_EO.consumeClick())
+                com.yourname.radaraddon.client.eo.EoClientSession.requestEnter();
+        }
         if (activeRadarPos == null && activeFcrPos == null) return;
         if (HudScaleScreen.isOpen(mc)) {
             if (activeRadarPos != null) HudRadarScope.tickCues(mc, activeRadarPos);
@@ -331,7 +337,7 @@ public class HeadTrackRenderer {
             com.yourname.radaraddon.client.hmd.AirborneFcrHud.markArm(activeFcrPos);
         }
         while (KeyBindings.HUD_EO.consumeClick()) {
-            HudRadarScope.enterEo(activeFcrPos);
+            com.yourname.radaraddon.client.eo.EoClientSession.requestEnter();
         }
         while (KeyBindings.HUD_GUN.consumeClick()) {
         }
@@ -381,7 +387,7 @@ public class HeadTrackRenderer {
             HudRadarScope.markArm(activeRadarPos);
         }
         while (KeyBindings.HUD_EO.consumeClick()) {
-            HudRadarScope.enterEo(activeRadarPos);
+            com.yourname.radaraddon.client.eo.EoClientSession.requestEnter();
         }
         while (KeyBindings.HUD_GUN.consumeClick()) {
         }

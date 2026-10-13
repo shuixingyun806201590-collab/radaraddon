@@ -129,6 +129,7 @@ public class FireBlockEntity extends BlockEntity {
 		}
 
 		BlockPos fuel = entity.resolveFuel(level, pos);
+		if (sl.getGameTime() % 10 == 0) com.yourname.radaraddon.eo.OpticalObscurants.fire(sl, pos);
 		if (fuel == null) {
 			entity.extinguish(level, pos);
 			return;

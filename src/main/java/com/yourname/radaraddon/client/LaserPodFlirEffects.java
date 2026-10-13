@@ -62,6 +62,11 @@ public final class LaserPodFlirEffects {
     private static boolean chainFailed;
     private static boolean loggedFail;
     private static boolean flirReentry;
+    private static net.minecraft.client.multiplayer.ClientLevel heatLevel;
+    private static long heatTick = Long.MIN_VALUE;
+    private static Vec3 heatOrigin = Vec3.ZERO;
+    private static final java.util.List<BlockPos> heatBlocks = new java.util.ArrayList<>();
+    private static final java.util.List<Entity> heatEntities = new java.util.ArrayList<>();
 
     private LaserPodFlirEffects() {}
 
@@ -93,6 +98,10 @@ public final class LaserPodFlirEffects {
         flirChain = null;
         chainW = -1;
         chainH = -1;
+        heatLevel = null;
+        heatTick = Long.MIN_VALUE;
+        heatBlocks.clear();
+        heatEntities.clear();
     }
 
     private static void ensureChain() {
@@ -252,8 +261,10 @@ public final class LaserPodFlirEffects {
         BufferBuilder buf = EoRenderMesh.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
         try {
             Matrix4f worldMat = pose.last().pose();
+            refreshHeat(origin);
             drawWorldHeat(buf, worldMat, origin);
-            for (Entity e : mc.level.entitiesForRendering()) {
+            for (Entity e : heatEntities) {
+                if (e.isRemoved()) continue;
                 if (!shouldHighlightEntity(e, origin, maxRangeSq)) continue;
                 emitSolidBox(buf, worldMat, e.getBoundingBox().inflate(0.04), 1f, 0f, 1f, 0.95f);
             }
@@ -270,6 +281,19 @@ public final class LaserPodFlirEffects {
     }
 
     private static void drawWorldHeat(BufferBuilder buf, Matrix4f mat, Vec3 origin) {
+        for (BlockPos pos : heatBlocks) emitCube(buf, mat, pos.getX(), pos.getY(), pos.getZ(),
+                pos.getX() + 1, pos.getY() + 1, pos.getZ() + 1, 1f, 0f, 1f, 1f);
+    }
+
+    /** Environment collection is 2 Hz, never a block/world scan per rendered view. */
+    private static void refreshHeat(Vec3 origin) {
+        long tick = mc.level.getGameTime();
+        if (heatLevel == mc.level && tick >= heatTick && tick - heatTick < 10 && heatOrigin.distanceToSqr(origin) < 64) return;
+        heatLevel = mc.level; heatTick = tick; heatOrigin = origin;
+        heatBlocks.clear(); heatEntities.clear();
+        for (Entity e : mc.level.entitiesForRendering()) {
+            if (shouldHighlightEntity(e, origin, 1024 * 1024)) heatEntities.add(e);
+        }
         int r = 12;
         int ox = Mth.floor(origin.x);
         int oy = Mth.floor(origin.y);
@@ -285,7 +309,7 @@ public final class LaserPodFlirEffects {
                     if (!mc.level.isLoaded(cursor)) continue;
                     BlockState state = mc.level.getBlockState(cursor);
                     if (!isHeatBlock(state)) continue;
-                    emitCube(buf, mat, x, y, z, x + 1, y + 1, z + 1, 1f, 0f, 1f, 1f);
+                    heatBlocks.add(cursor.immutable());
                     n++;
                 }
             }

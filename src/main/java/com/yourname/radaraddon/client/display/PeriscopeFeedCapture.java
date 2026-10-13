@@ -482,6 +482,11 @@ public final class PeriscopeFeedCapture {
     }
 
     private static void runOfflineCapture(Minecraft mc, Slot s, float partialTick, long now, boolean wetSafe) {
+        if (!com.yourname.radaraddon.client.eo.EoSubviewBudget.claim("periscope:"+s.peri.asLong(),1)) return;
+        try { runBudgetedCapture(mc,s,partialTick,now,wetSafe); }
+        finally { com.yourname.radaraddon.client.eo.EoSubviewBudget.finish(); }
+    }
+    private static void runBudgetedCapture(Minecraft mc, Slot s, float partialTick, long now, boolean wetSafe) {
         float prevFov = PeriscopeClientController.wallCaptureFovMul;
         captureCtx = s;
         try {

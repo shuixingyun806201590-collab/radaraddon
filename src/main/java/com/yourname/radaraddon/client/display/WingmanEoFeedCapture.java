@@ -11,7 +11,6 @@ import com.yourname.radaraddon.cannon.CannonScopeAim;
 import com.yourname.radaraddon.client.CannonScopeClientController;
 import com.yourname.radaraddon.client.MissileChaseCamController;
 import com.yourname.radaraddon.client.screen.DroneStationScreen;
-import com.yourname.radaraddon.client.worldmap.WorldMapWingmanWeapons;
 import com.yourname.radaraddon.entity.PeriscopeCameraEntity;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.WorldShipRayClip;
@@ -97,6 +96,8 @@ public final class WingmanEoFeedCapture {
 	private static int lastRangeM = -1;
 	@Nullable private static Entity savedCam;
 	private static boolean savedHide;
+	private static long followAfterSeq = -1L;
+	private static Vec3 mountForward = new Vec3(0, 0, 1), mountRight = new Vec3(1, 0, 0), mountUp = new Vec3(0, 1, 0);
 
 	private WingmanEoFeedCapture() {}
 
@@ -141,11 +142,14 @@ public final class WingmanEoFeedCapture {
 	@Nullable public static Vec3 tip() { return wantTip; }
 
 	public static float gimbalYaw() {
-		return Mth.wrapDegrees(wantYaw - bodyYaw);
+		Vec3 look = lookDir();
+		return Mth.clamp((float) Math.toDegrees(Math.atan2(-look.dot(mountRight), look.dot(mountForward))),
+				-LaserTargetingPodBlockEntity.MAX_YAW, LaserTargetingPodBlockEntity.MAX_YAW);
 	}
 
 	public static float gimbalPitch() {
-		return Mth.clamp(wantPitch - bodyPitch, -80f, 80f);
+		return Mth.clamp((float) Math.toDegrees(Math.asin(Mth.clamp(-lookDir().dot(mountUp), -1, 1))),
+				LaserTargetingPodBlockEntity.MIN_PITCH, LaserTargetingPodBlockEntity.MAX_PITCH);
 	}
 
 	public static float zoomMul() {
@@ -174,16 +178,19 @@ public final class WingmanEoFeedCapture {
 	}
 
 	public static void armFollowLock() {
+		slewYaw = gimbalYaw(); slewPitch = gimbalPitch();
 		followLock = true;
-		slewYaw = 0f;
-		slewPitch = 0f;
+		followAfterSeq = com.yourname.radaraddon.client.eo.EoClientSession.ready()
+				? com.yourname.radaraddon.client.eo.EoClientSession.lastSentSequence() : Long.MAX_VALUE;
 		stabPoint = null;
 	}
 
+	public static void markTrackRequest(long sequence) { followAfterSeq = sequence; }
+
 	public static void holdLookAsGimbal() {
 		followLock = false;
-		slewYaw = Mth.wrapDegrees(wantYaw - bodyYaw);
-		slewPitch = Mth.clamp(wantPitch - bodyPitch, -80f, 80f);
+		slewYaw = gimbalYaw();
+		slewPitch = gimbalPitch();
 	}
 
 	public static void lookDirAsGimbal(Vec3 dir) {
@@ -219,24 +226,16 @@ public final class WingmanEoFeedCapture {
 			stabSlewIdle = STAB_SETTLE;
 			return;
 		}
-		slewYaw += dYaw;
-		slewPitch += dPitch;
-		slewYaw = Mth.wrapDegrees(slewYaw);
-		slewPitch = Mth.clamp(slewPitch, -80f, 80f);
+		Vec3 next = slewDir(lookDir(), dYaw, dPitch);
+		wantYaw = CannonScopeAim.yawFromLook(next); wantPitch = CannonScopeAim.pitchFromLook(next);
+		slewYaw = gimbalYaw(); slewPitch = gimbalPitch();
 	}
 
 	private static Vec3 slewDir(Vec3 dir, float dYawDeg, float dPitchDeg) {
 		if (dir == null || dir.lengthSqr() < 1.0e-8) dir = new Vec3(0, 0, 1);
-		dir = dir.normalize();
-		dir = rotateAround(dir, new Vec3(0, 1, 0), -dYawDeg);
-		Vec3 right = dir.cross(new Vec3(0, 1, 0));
-		if (right.lengthSqr() < 1.0e-6) right = new Vec3(1, 0, 0);
-		else right = right.normalize();
-		dir = rotateAround(dir, right, -dPitchDeg);
-		if (Math.abs(dir.y) > 0.999) {
-			dir = new Vec3(dir.x, Math.copySign(0.999, dir.y), dir.z).normalize();
-		}
-		return dir.normalize();
+		var angles = com.yourname.radaraddon.client.eo.EoCameraMath.slewScreenIntent(
+				CannonScopeAim.yawFromLook(dir), CannonScopeAim.pitchFromLook(dir), dYawDeg, dPitchDeg);
+		return fromYawPitch((float) angles.yaw(), (float) angles.pitch());
 	}
 
 	private static Vec3 rotateAround(Vec3 v, Vec3 axis, float deg) {
@@ -307,6 +306,11 @@ public final class WingmanEoFeedCapture {
 		return new Vec3(-Mth.sin(yaw) * cp, -Mth.sin(pitch), Mth.cos(yaw) * cp);
 	}
 
+	private static Vec3 gimbalToWorld(float yaw, float pitch) {
+		Vec3 local = fromYawPitch(yaw, pitch);
+		return mountRight.scale(local.x).add(mountUp.scale(local.y)).add(mountForward.scale(local.z)).normalize();
+	}
+
 	/** 无锁沿机头 BODY；有锁朝船。实体不在 NO SIGNAL，无吊舱 NO OPTIC。 */
 	public static void pulse(DroneStationMenu menu, float partial, boolean live) {
 		everyFrame = live;
@@ -340,9 +344,20 @@ public final class WingmanEoFeedCapture {
 		var info = wm.getContraption().getBlocks().get(local);
 		if (info != null) state = info.state();
 		Vec3 mount = wm.toCameraGlobal(Vec3.atCenterOf(local), partial);
-		Vec3 worldFwd = wm.applyRotation(new Vec3(0, 0, 1), partial);
+		var rawPod = wm.getContraption().presentBlockEntities.get(local);
+		if (rawPod instanceof LaserTargetingPodBlockEntity mountedPod) {
+			Vec3 shift = new Vec3(mountedPod.getShiftX() / 16.0, mountedPod.getShiftY() / 16.0, mountedPod.getShiftZ() / 16.0);
+			mount = mount.add(wm.applyRotation(shift, partial));
+		}
+		Vec3 localForward = state != null && state.hasProperty(com.yourname.radaraddon.block.LaserTargetingPodBlock.FACING)
+				? Vec3.atLowerCornerOf(state.getValue(com.yourname.radaraddon.block.LaserTargetingPodBlock.FACING).getNormal())
+				: new Vec3(0, 0, 1);
+		Vec3 worldFwd = wm.applyRotation(localForward, partial);
 		if (worldFwd.lengthSqr() < 1.0e-8) worldFwd = new Vec3(0, 0, 1);
 		else worldFwd = worldFwd.normalize();
+		mountForward = worldFwd;
+		mountRight = wm.applyRotation(new Vec3(0, 1, 0), partial).cross(mountForward).normalize();
+		mountUp = mountForward.cross(mountRight).normalize();
 		hasAcPose = true;
 		acHdg = wm.getYRot();
 		acPitch = wm.getXRot();
@@ -355,24 +370,20 @@ public final class WingmanEoFeedCapture {
 		float bodyPitchNow = CannonScopeAim.pitchFromLook(worldFwd);
 		bodyYaw = bodyYawNow;
 		bodyPitch = bodyPitchNow;
-		Vec3 look = worldFwd;
+		Vec3 look = gimbalToWorld(slewYaw, slewPitch);
 		lastRangeM = -1;
-		long lock = WorldMapWingmanWeapons.lockId(menu.getBlockPos());
-		boolean strike = WingmanPodProfile.byOrdinal(menu.profileOrd) == WingmanPodProfile.STRIKE;
-		if (strike) followLock = false;
-		if (!strike && followLock && lock != 0L) {
-			Object ship = VS2ReflectionHelper.getShipById(mc.level, lock);
-			Vec3 shipPos = ship != null ? VS2ReflectionHelper.getShipPos(ship) : null;
-			if (shipPos != null) {
-				look = shipPos.subtract(mount);
+		var observation = com.yourname.radaraddon.client.eo.EoClientSession.state();
+		if (followLock && observation != null && observation.pos.equals(menu.getBlockPos())
+				&& observation.ackSeq >= followAfterSeq
+				&& ("TRACKING".equals(observation.trackState) || "MEMORY".equals(observation.trackState)
+				) && observation.target != null) {
+			Vec3 observedPoint = observation.aim;
+			if (observedPoint != null) {
+				look = observedPoint.subtract(mount);
 				if (look.lengthSqr() < 1.0e-8) look = worldFwd;
 				else look = look.normalize();
-				lastRangeM = (int) Math.round(mount.distanceTo(shipPos));
-			} else {
-				look = fromYawPitch(bodyYawNow + slewYaw, Mth.clamp(bodyPitchNow + slewPitch, -80f, 80f));
+				lastRangeM = (int) Math.round(mount.distanceTo(observedPoint));
 			}
-		} else {
-			look = fromYawPitch(bodyYawNow + slewYaw, Mth.clamp(bodyPitchNow + slewPitch, -80f, 80f));
 		}
 		boolean stabHold = stabPoint != null;
 		if (stabHold) {
@@ -393,8 +404,8 @@ public final class WingmanEoFeedCapture {
 					recaptureStab(mc, tip, look);
 				}
 			} else {
-				slewYaw = Mth.wrapDegrees(wantYaw - bodyYawNow);
-				slewPitch = Mth.clamp(wantPitch - bodyPitchNow, -80f, 80f);
+				slewYaw = gimbalYaw();
+				slewPitch = gimbalPitch();
 			}
 		}
 		failMsg = null;
@@ -409,8 +420,7 @@ public final class WingmanEoFeedCapture {
 			stabPoint = hit.location();
 			return;
 		}
-		double keep = lastRangeM > 8 ? lastRangeM : 64.0;
-		stabPoint = tip.add(look.scale(keep));
+		stabPoint = null;
 	}
 
 	@SubscribeEvent
@@ -529,6 +539,7 @@ public final class WingmanEoFeedCapture {
 			}
 		} catch (Throwable ignored) {}
 	}
+
 
 	public static void draw(GuiGraphics g, int x, int y, int w, int h) {
 		Minecraft mc = Minecraft.getInstance();

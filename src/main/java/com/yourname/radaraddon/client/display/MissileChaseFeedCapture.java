@@ -197,8 +197,9 @@ public final class MissileChaseFeedCapture {
         }
         submergedHold = false;
 
+        if (!com.yourname.radaraddon.client.eo.EoSubviewBudget.claim("missile",2)) return;
         lastCaptureMs = now;
-        capture(mc, missile, event.renderTickTime);
+        try { capture(mc, missile, event.renderTickTime); } finally { com.yourname.radaraddon.client.eo.EoSubviewBudget.finish(); }
     }
 
     private static Vec3 chaseCamTip(Entity missile, float partial) {

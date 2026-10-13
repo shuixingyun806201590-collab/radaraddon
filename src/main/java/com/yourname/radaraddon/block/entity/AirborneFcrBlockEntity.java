@@ -351,16 +351,8 @@ public class AirborneFcrBlockEntity extends BlockEntity implements MenuProvider 
         UUID user = pod.getUser();
         if (user != null && worldPosition.equals(FCR_PLAYERS.get(user))) {
             eoOccupiedByWso = true;
-            long lock = pod.getLockedShipId();
-            if (lock != 0L && lock != wsoDesignatedId) {
-                designateFromEo(sl, lock, null);
-            }
-            if (pod.isLasing() && pod.getAimPoint() != null && pod.getAimRange() > 8.0) {
-                Vec3 ap = pod.getAimPoint();
-                if (!hasGps || gpsAim.distanceToSqr(ap) > 4.0) {
-                    designateFromEo(sl, 0L, ap);
-                }
-            }
+            // Optical tracking and laser task are independent; cue transfer is explicit.
+
         }
     }
 
