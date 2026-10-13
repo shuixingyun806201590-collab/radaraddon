@@ -1,9 +1,9 @@
 # 当前交接（短索引，禁止追加长流水）
 
 更新时间：2026-10-13；维护本页前先重读，只修改自己的条目。
-旧会话已加载的长指令可能仍在上下文：请重新读根 AGENTS；新规则不要求全文读取历史。
 
 ## 当前任务与范围
+- `ds-ai-workbench-v2` / Grok待实施、GPT代码验收：[工坊](docs/ai/tasks/2026-10-13-ds-ai-workbench-grok.md)；[学习脑/联合AI](docs/ai/tasks/2026-10-13-ds-learning-brain-grok.md)。蓝图模块与学习/协同规格就绪，已补雷达导弹实际接口及64项代码检查；未实现、训练或部署。
 - `agm-complete-20261013` / 总范围未完：[AGM总交接](docs/ai/tasks/2026-10-13-agm-complete-grok.md)。A11未迁移，实机未验。
 - `munition-terrain-perf-20261013` / P1已交：[区块卡](docs/ai/tasks/2026-10-13-munition-terrain-perf-grok.md)。无性能采样，不能标达成。
 - `missile-aero-20261013` / GPT补齐T1/T2：[返修卡](docs/ai/tasks/2026-10-13-missile-aero-gpt-review.md)。仅静态检查，未运行新探针。
@@ -32,7 +32,6 @@
 
 ## 共享文件
 `RadarAddonNetwork`、`ShipYardOps`、`ShipYardSnapshot`、`RecycleBinScreen`、`LaserPodRackScan`、`NukeSpectacleRenderer`。
-使用任务卡写明 owner/基线/文件范围/下一步；文件交接不是互斥锁，不能两边同时覆盖同一文件。
 
 ## 最近结果（最多 3 条）
 - 2026-10-13 GPT：补齐探针角度、停追锁存及回转历史统计；S1/S2静态通过。未测试/构建/部署。
@@ -42,4 +41,3 @@
 ## 去哪里查
 - 重要修复经验：[索引](工作经验/INDEX.md)；过程/失败试法在本任务卡，原始日志保留原路径。
 - 完整旧交接与原始规则：[归档目录说明](docs/ai/ARCHIVE.md)。不要从头读取 852 KB 旧文件。
-- 活跃交接不放历史符号长名单、完整堆栈、聊天、重复协议史；按关键词搜索归档或对应模块。
