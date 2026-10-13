@@ -2,12 +2,21 @@
 This does NOT certify Forge/CBC/VS integration or game performance.
 """
 from pathlib import Path
+import os
+import shutil
 import subprocess
 import tempfile
 from test_munition_runtime import STUBS as BASE
 
 ROOT = Path(__file__).resolve().parents[2]
 JDK = Path('C:/Program Files/BellSoft/LibericaJDK-17/bin')
+
+def tool(name):
+    """Windows dev box keeps its pinned JDK; elsewhere use JAVA_HOME or PATH."""
+    for exe in (JDK/(name+'.exe'), Path(os.environ.get('JAVA_HOME',''))/'bin'/name):
+        if exe.is_file():
+            return str(exe)
+    return shutil.which(name) or name
 STUBS = {k: v for k, v in BASE.items() if k.startswith('net/minecraft/nbt/')}
 STUBS.update({
 'net/minecraft/world/phys/Vec3.java': '''package net.minecraft.world.phys;
@@ -130,6 +139,12 @@ public class DestructionTest {
   var frame=DestructionDomain.ship(level,new Object(),new Vec3(2,3,4));
   Vec3 local=frame.origin.add(frame.vector(new Vec3(5,-2,7))),backVec=frame.worldOffset(local);
   check(backVec.subtract(new Vec3(5,-2,7)).lengthSqr()<1e-12,"frozen rotated ship transform round trip");
+  // VS shipyard storage sits near +-2.8e7: a position-derived DDA cell stalled there and threw.
+  java.util.Random far=new java.util.Random(5);
+  for(int k=0;k<40;k++){
+   Vec3 c=new Vec3(-28672000+far.nextDouble()*200,64+far.nextDouble()*10,12288000+far.nextDouble()*200);
+   var fj=new DestructionJob(new DestructionRequest(new UUID(3,k),null,null,far.nextLong(),c,Vec3.ZERO,new WarheadDestructionProfile(10,16,1536,0)),0);
+   fj.domains.add(DestructionDomain.terrain(level,c));finish(fj,new WeaponDestructionService(),4096,false);check(fj.ray==1536,"far shipyard ray finished "+k);}
   System.out.println("PASS "+checks+" actual-job/math/codec assertions; cells="+baseline.damage.size()+" upper/lower="+upper/lower+" front/back="+front/back);
  }
 }'''
@@ -146,8 +161,8 @@ def main():
             (root / package / (name+'.java')).write_text((ROOT/'src/main/java'/package/(name+'.java')).read_text(encoding='utf-8'), encoding='utf-8')
         (root/package/'DestructionTest.java').write_text(HARNESS,encoding='utf-8')
         sources = [str(p) for p in root.rglob('*.java')]
-        subprocess.run([str(JDK/'javac.exe'),'-encoding','UTF-8','-d',str(root/'out'),*sources],check=True)
-        subprocess.run([str(JDK/'java.exe'),'-Xmx512m','-cp',str(root/'out'),'com.yourname.radaraddon.destruction.DestructionTest'],check=True)
+        subprocess.run([tool('javac'),'-encoding','UTF-8','-d',str(root/'out'),*sources],check=True)
+        subprocess.run([tool('java'),'-Xmx512m','-cp',str(root/'out'),'com.yourname.radaraddon.destruction.DestructionTest'],check=True)
 
 if __name__ == '__main__':
     main()

@@ -38,6 +38,8 @@ public final class WeaponDestructionService extends SavedData {
     private static final DestructionCell EMPTY=new DestructionCell(new DamageCellRef("",0,0),Blocks.AIR.defaultBlockState(),0,0,List.of(),false);
     final ArrayDeque<DestructionJob> jobs=new ArrayDeque<>();
     final LinkedHashSet<UUID> completed=new LinkedHashSet<>();
+    // Open contact job per cell. Fire/CIWS call every tick; one job accumulates instead of flooding the queue.
+    private final Map<DamageCellRef,DestructionJob> pendingContacts=new HashMap<>();
     private final DestructionShipIndex shipIndex=new DestructionShipIndex();
     private final long[] timings=new long[512];
     private int timingCount,timingCursor;
@@ -72,16 +74,24 @@ public final class WeaponDestructionService extends SavedData {
         var id=UUID.randomUUID();var request=new DestructionRequest(id,null,null,id.getLeastSignificantBits(),world,Vec3.ZERO,WarheadDestructionProfile.he(1));
         var service=get(level);var job=new DestructionJob(request,level.getGameTime());
         var domain=ship==null?DestructionDomain.terrain(level,world):DestructionDomain.ship(level,ship,world);
-        if(domain==null||!allowedContact())return false;job.domains.add(domain);
+        if(domain==null||!allowedContact())return false;
+        var key=new DamageCellRef(domain.dimension,domain.shipId,pos.asLong());
+        if(!immediate){
+            var open=service.pendingContacts.get(key);var queued=open==null?null:open.cells.get(key);
+            if(queued!=null&&!queued.committed&&!queued.stale&&queued.state==level.getBlockState(pos)){
+                queued.dose+=amount;service.setDirty();return true;
+            }
+        }
+        job.domains.add(domain);
         var cell=service.sample(level,job,domain,pos);if(cell==null||cell==EMPTY||cell.hardness==Double.MAX_VALUE)return false;
-        cell.dose=amount;cell.kinetic=true;job.ray=request.profile().rays();
+        cell.dose=amount;cell.kinetic=true;job.ray=request.profile().rays();job.contact=true;
         if(MinecraftForge.EVENT_BUS.post(new ExplosionEvent.Start(level,descriptor(level,request,domain.origin))))return false;
         if(immediate){
             job.commits=new ArrayList<>(List.of(cell));service.filterEvents(level,job);
             if(!cell.committed)service.commit(level,job,cell);
             return level.getBlockState(pos).isAir();
         }
-        service.jobs.add(job);service.submitted++;service.setDirty();return true;
+        service.jobs.add(job);service.pendingContacts.put(key,job);service.submitted++;service.setDirty();return true;
     }
 
     public boolean submit(ServerLevel level,DestructionRequest request){
@@ -118,7 +128,11 @@ public final class WeaponDestructionService extends SavedData {
         Vec3 center=Vec3.atCenterOf(ref.pos());
         if(ref.shipId()!=0){
             Object ship=VsPhysics.shipById(level,ref.shipId());
-            if(ship==null){unknown++;return false;}
+            if(ship==null){
+                // Magazine's ship was destroyed/recycled: its remaining pulses have nowhere to happen.
+                if(shipGone(level,job,ref.shipId())){job.deferredCookoff=null;job.ray=job.request.profile().rays();return true;}
+                unknown++;return false;
+            }
             center=VsPhysics.pointToWorld(ship,center,false);if(center==null){unknown++;return false;}
         }
         var old=job.request;job.request=new DestructionRequest(old.id(),old.source(),old.owner(),old.seed(),center,old.direction(),old.profile());
@@ -153,6 +167,14 @@ public final class WeaponDestructionService extends SavedData {
         return true;
     }
 
+    /** True only when VS no longer lists the ship; an unloaded ship keeps waiting. */
+    static boolean shipGone(ServerLevel level,DestructionJob job,long shipId){
+        if(shipId==0)return false;
+        if(job.goneShips.contains(shipId))return true;
+        if(VsPhysics.shipById(level,shipId)!=null||VsPhysics.allShips(level).stream().anyMatch(s->VsPhysics.shipId(s)==shipId))return false;
+        job.goneShips.add(shipId);return true;
+    }
+
     static ServerLevel dimension(ServerLevel root,String name){
         return root.getServer().getLevel(ResourceKey.create(Registries.DIMENSION,new ResourceLocation(name)));
     }
@@ -163,7 +185,10 @@ public final class WeaponDestructionService extends SavedData {
         if(job.wasAir(domain,pos))return EMPTY;
         ServerLevel level=dimension(root,domain.dimension);
         if(level==null)return null;
-        if(!level.isOutsideBuildHeight(pos)&&!ready(level,job,domain.shipId,pos))return null;
+        if(!level.isOutsideBuildHeight(pos)&&!ready(level,job,domain.shipId,pos)){
+            if(shipGone(level,job,domain.shipId)){job.rememberAir(domain,pos);return EMPTY;}
+            return null;
+        }
         var state=level.isOutsideBuildHeight(pos)?Blocks.AIR.defaultBlockState():level.getBlockState(pos);
         // Ship storage voxels are sampled only in their explicit ship domain.
         if(domain.shipId==0&&VsPhysics.shipAt(level,pos)!=null)state=Blocks.AIR.defaultBlockState();
@@ -197,7 +222,11 @@ public final class WeaponDestructionService extends SavedData {
         for(var cell:job.commits){
             if(cell.committed||cell.stale)continue;
             ServerLevel level=dimension(root,cell.ref.dimension());
-            if(level==null||!ready(level,job,cell.ref.shipId(),cell.ref.pos()))return false;
+            if(level==null)return false;
+            if(!ready(level,job,cell.ref.shipId(),cell.ref.pos())){
+                if(shipGone(level,job,cell.ref.shipId())){cell.stale=true;continue;}
+                return false;
+            }
         }
         // Preserve Forge's affected-block filtering; never execute explode()/finalizeExplosion().
         for(var frame:job.domains){
@@ -208,6 +237,9 @@ public final class WeaponDestructionService extends SavedData {
             MinecraftForge.EVENT_BUS.post(new ExplosionEvent.Detonate(level,explosion,new ArrayList<>()));
             Set<BlockPos> retained=new HashSet<>(explosion.getToBlow());
             for(var cell:job.commits)if(cell.ref.shipId()==frame.shipId&&cell.ref.dimension().equals(frame.dimension)&&!retained.contains(cell.ref.pos()))cell.committed=true;
+            // ServerEvents skips DestructionExplosion, so blast integrity damage (rotors) is applied here once.
+            for(var cell:job.commits)if(!cell.kinetic&&!cell.committed&&!cell.stale&&cell.ref.shipId()==frame.shipId&&cell.ref.dimension().equals(frame.dimension))
+                com.yourname.radaraddon.ship.AirshipCombatHooks.onExplosionAffect(level,cell.ref.pos(),0.28f);
         }
         return true;
     }
@@ -216,7 +248,10 @@ public final class WeaponDestructionService extends SavedData {
         if(cell.stale||!(cell.kinetic?allowedContact():allowed())){stale++;return true;}
         ServerLevel level=dimension(root,cell.ref.dimension());if(level==null)return false;
         BlockPos pos=cell.ref.pos();
-        if(!ready(level,job,cell.ref.shipId(),pos))return false;
+        if(!ready(level,job,cell.ref.shipId(),pos)){
+            if(shipGone(level,job,cell.ref.shipId())){stale++;return true;}
+            return false;
+        }
         if(level.getBlockState(pos)!=cell.state){stale++;return true;}
         Vec3 world=Vec3.atCenterOf(pos);
         if(cell.ref.shipId()!=0){
@@ -266,8 +301,10 @@ public final class WeaponDestructionService extends SavedData {
     /** Called only for successful Level.setBlock. Snapshot geometry stays fixed; replacement loses old dose. */
     public static void blockChanged(Level level,BlockPos pos){
         if(level.isClientSide())return;
-        String dim=level.dimension().location().toString();long packed=pos.asLong();
-        for(var service:LIVE.values())for(var job:service.jobs)for(var frame:job.domains){
+        String dim=null;long packed=0;
+        for(var service:LIVE.values())if(!service.jobs.isEmpty())for(var job:service.jobs)for(var frame:job.domains){
+            // Every server setBlock lands here: allocate only when some job is actually queued.
+            if(dim==null){dim=level.dimension().location().toString();packed=pos.asLong();}
             if(!dim.equals(frame.dimension))continue;
             var cell=job.cells.get(new DamageCellRef(dim,frame.shipId,packed));
             if(cell!=null){cell.stale=true;service.setDirty();}
@@ -291,7 +328,9 @@ public final class WeaponDestructionService extends SavedData {
             boolean done=job.step(service,level);visits++;if(job.commit>before)commits++;
             service.setDirty();if(job.waits>waits){blocked.add(job);service.jobs.remove(job);service.jobs.addLast(job);}
             if(done){
-                service.jobs.remove(job);service.remember(job.request.id());service.finished++;
+                service.jobs.remove(job);service.finished++;
+                // Contact ids are random and never deduplicated; keeping them would evict terminal/nuke ids.
+                if(job.contact)service.pendingContacts.values().remove(job);else service.remember(job.request.id());
                 service.maxDelay=Math.max(service.maxDelay,level.getGameTime()-job.createdTick);
                 for(var l:levels)AmmoChunkLeases.release(l,job.request.id(),LeasePurpose.EVENT);
                 active.remove(index);blocked.remove(job);
@@ -315,7 +354,10 @@ public final class WeaponDestructionService extends SavedData {
     private static WeaponDestructionService load(CompoundTag n,ServerLevel level){
         if(n.getInt("schema")!=1)throw new IllegalStateException("Unsupported weapon destruction schema");
         var service=new WeaponDestructionService();
-        for(Tag a:n.getList("jobs",Tag.TAG_COMPOUND))service.jobs.add(DestructionJob.load((CompoundTag)a,level));
+        for(Tag a:n.getList("jobs",Tag.TAG_COMPOUND)){
+            var job=DestructionJob.load((CompoundTag)a,level);service.jobs.add(job);
+            if(job.contact&&job.cells.size()==1)service.pendingContacts.put(job.cells.keySet().iterator().next(),job);
+        }
         for(Tag a:n.getList("completed",Tag.TAG_COMPOUND))service.remember(((CompoundTag)a).getUUID("id"));return service;
     }
 }
