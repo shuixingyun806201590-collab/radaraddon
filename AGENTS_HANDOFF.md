@@ -1,9 +1,10 @@
 # 当前交接（短索引，禁止追加长流水）
 
-更新时间：2026-10-12；维护本页前先重读，只修改自己的条目。
+更新时间：2026-10-13；维护本页前先重读，只修改自己的条目。
 旧会话已加载的长指令可能仍在上下文：请重新读根 AGENTS；新规则不要求全文读取历史。
 
 ## 当前任务与范围
+- `missile-aero-20261013` / Grok待实施、GPT待验收：[气动/AGM过靶修复](docs/ai/tasks/2026-10-13-missile-aero-grok.md)。用户指定Grok修改；先修单位/增能，再调阻力和弹种/过靶状态。未构建部署，未验收。
 - `munition-final-audit` / GPT：[全批验收与修复](docs/ai/tasks/2026-10-12-munition-final-audit.md)，本轮代码修复/封存/三包部署完成，无占用。仍仅kind0–5首批，不能写全弹种G0–G4通过；实机/压力/弹间扫掠等缺口见卡。
 - `munition-g34-core` / GPT：[G3修复/G4接口已交付](docs/ai/tasks/2026-10-12-munition-g34-core.md)，占用结束。失锁/哑弹已修，计算器与穿透接口已补。G4首批见下方，整批未实机验收。
 - `munition-g2-core` / GPT：[控制/预测前置](docs/ai/tasks/2026-10-12-munition-g2-core.md)已交付，无占用。最新发行见下方 G4。
