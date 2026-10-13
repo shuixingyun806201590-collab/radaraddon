@@ -3,7 +3,7 @@
 更新时间：2026-10-13；维护本页前先重读，只修改自己的条目。
 
 ## 当前任务与范围
-- `ds-ai-workbench-v2` / Grok待实施、GPT代码验收：[AI工坊V2](docs/ai/tasks/2026-10-13-ds-ai-workbench-grok.md)。完整蓝图、一键能力模块、逐文件施工与代码验收规格已就绪；未改游戏代码，未部署。
+- `ds-ai-workbench-v2` / Grok待实施、GPT代码验收：[工坊](docs/ai/tasks/2026-10-13-ds-ai-workbench-grok.md)；[学习脑/联合AI](docs/ai/tasks/2026-10-13-ds-learning-brain-grok.md)。蓝图模块与神经决策/训练/协同规格就绪；未实现、训练或部署。
 - `agm-complete-20261013` / Grok待实施、GPT待验收：[AGM总交接](docs/ai/tasks/2026-10-13-agm-complete-grok.md)。统领下列两卡；补齐AGM1–4、trail乘速/GPS极速旁路及12项验收。未修改游戏代码。
 - `munition-terrain-perf-20261013` / Grok待实施、GPT待验收：[区块/碰撞优化](docs/ai/tasks/2026-10-13-munition-terrain-perf-grok.md)。气动修复后独立实施；查区块票、射线/流体重复读取，复用已有Runtime。无新性能实测。
 - `missile-aero-20261013` / Grok待实施、GPT待验收：[气动/AGM过靶修复](docs/ai/tasks/2026-10-13-missile-aero-grok.md)。用户指定Grok修改；先修单位/增能，再调阻力和弹种/过靶状态。未构建部署，未验收。
