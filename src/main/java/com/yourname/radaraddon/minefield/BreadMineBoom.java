@@ -94,7 +94,8 @@ public final class BreadMineBoom {
             level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
         }
         GhostMineKind k = kind == null ? GhostMineKind.HE : kind;
-        Vec3 p = com.yourname.radaraddon.destruction.BlastWorldPoint.fromStorage(level,new Vec3(pos.getX() + 0.5, pos.getY() + 0.2, pos.getZ() + 0.5)).value();
+        Vec3 p = com.yourname.radaraddon.destruction.BlastWorldPoint.worldOrNull(level,new Vec3(pos.getX() + 0.5, pos.getY() + 0.2, pos.getZ() + 0.5));
+        if (p == null) return;
         playBoom(level, p);
         switch (k) {
             case GAS -> detonateGas(level, p);

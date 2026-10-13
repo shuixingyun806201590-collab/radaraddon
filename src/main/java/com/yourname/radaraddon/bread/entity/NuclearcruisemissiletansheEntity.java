@@ -80,7 +80,11 @@ public class NuclearcruisemissiletansheEntity extends AbstractArrow implements I
 		if (com.yourname.radaraddon.BreadMissileVsSafety.skipLaunchHit(this, blockHitResult)) return;
 		super.onHitBlock(blockHitResult);
 		if (com.yourname.radaraddon.BombDropSafe.blockDetonation(this)) return;
-		net.minecraft.world.phys.Vec3 blast = com.yourname.radaraddon.destruction.BlastWorldPoint.fromStorage(level(), net.minecraft.world.phys.Vec3.atCenterOf(blockHitResult.getBlockPos())).value();
+		net.minecraft.world.phys.Vec3 blast = com.yourname.radaraddon.destruction.BlastWorldPoint.worldOrNull(level(), net.minecraft.world.phys.Vec3.atCenterOf(blockHitResult.getBlockPos()));
+		if (blast == null) {
+			if (!this.level().isClientSide()) this.discard();
+			return;
+		}
         Nuke_dynamite_explodeProcedure.execute(level(), blast.x, blast.y, blast.z, this);
 		com.yourname.radaraddon.munitions.TaovNukeStrike.onNuclearBomb(
 				this.level(),

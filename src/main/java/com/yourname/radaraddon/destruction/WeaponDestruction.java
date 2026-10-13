@@ -35,7 +35,8 @@ public final class WeaponDestruction {
     }
     public static void atStorage(net.minecraft.world.level.Level level,Entity source,double x,double y,double z,double power){
         if(level.isClientSide())return;
-        Vec3 at=BlastWorldPoint.fromStorage(level,new Vec3(x,y,z)).value();
+        Vec3 at=BlastWorldPoint.worldOrNull(level,new Vec3(x,y,z));
+        if(at==null)return;
         withEntityDamage(level,source,at.x,at.y,at.z,power);
     }
     public static boolean submit(LevelAccessor world,Entity source,Vec3 center,Vec3 direction,WarheadDestructionProfile profile,UUID childEvent){
@@ -59,6 +60,8 @@ public final class WeaponDestruction {
     }
     public static boolean beginTerminal(Entity source,Vec3 center,double power){
         if(source==null||source.level().isClientSide()||WeaponFxGate.skipForeign(source))return false;
+        // No world point (ship transform gone): end the munition rather than blast a guessed spot.
+        if(center==null){source.discard();return false;}
         var tag=source.getPersistentData();
         if(tag.getBoolean("radaraddon_destruction_terminal"))return false;
         tag.putBoolean("radaraddon_destruction_terminal",true);

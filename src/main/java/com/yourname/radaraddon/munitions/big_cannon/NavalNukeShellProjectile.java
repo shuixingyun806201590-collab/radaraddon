@@ -61,7 +61,8 @@ public class NavalNukeShellProjectile extends NavalFuzedShellProjectile {
 		this.detonated = true;
 		if (this.level() instanceof ServerLevel sl) {
 			NukeDetonationGuard.ensureBlastChunks(sl, position.x(), position.z());
-			net.minecraft.world.phys.Vec3 blast = com.yourname.radaraddon.destruction.BlastWorldPoint.fromStorage(sl, new net.minecraft.world.phys.Vec3(position.x(), position.y(), position.z())).value();
+			net.minecraft.world.phys.Vec3 blast = com.yourname.radaraddon.destruction.BlastWorldPoint.worldOrNull(sl, new net.minecraft.world.phys.Vec3(position.x(), position.y(), position.z()));
+			if (blast == null) return;
             Nuke_dynamite_explodeProcedure.execute(sl, blast.x, blast.y, blast.z, this);
 			TaovNukeStrike.onNuclearBomb(sl, blast.x, blast.y, blast.z, this);
 		}
