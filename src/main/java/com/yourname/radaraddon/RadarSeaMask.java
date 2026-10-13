@@ -149,7 +149,8 @@ public final class RadarSeaMask {
     private static int seaFromChunk(LevelChunk chunk, int x, int z, int declared, int minY, int maxY) {
         int surface;
         try {
-            surface = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
+            // Level.getHeight 是区块高度再加 1，这里保持同一含义。
+            surface = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) + 1;
         } catch (Throwable t) {
             return declared;
         }

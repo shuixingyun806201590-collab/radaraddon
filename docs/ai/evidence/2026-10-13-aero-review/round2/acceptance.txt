@@ -1,0 +1,7 @@
+same tick integrations=2 bodyZ=0.069801307 -> 0.069801307 velocityDelta=0.000000000
+PASS duplicate steer preserves committed result
+receding normal phase=2 skim phase=2 skim recede=4
+PASS committed terminal pass cannot reenter shaping grace
+gate with MGS mps missed=true converted bpt missed=true
+PASS MGS velocity units preserve receding classification
+FAILED 0 independent acceptance invariants; no game simulation

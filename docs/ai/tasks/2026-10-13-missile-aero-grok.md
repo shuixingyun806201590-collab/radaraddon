@@ -60,6 +60,6 @@
 
 ## Grok 交付 / GPT 最终验收
 
-- Grok实现提交 `fbddbbb`，交付卡 `607773a`；[原交付记录](../evidence/2026-10-13-aero-review/grok-delivery-607773a.txt)历史记录。
-- **GPT本轮不通过**：[验收返修卡、修改位置与提示词](2026-10-13-missile-aero-gpt-review.md)。新增探针5项失败，独立生产入口替身3项失败；旧kernel/G2/G3/G4回归通过。
-- R1–R4已改，两探针退出0。编译/jar/实机未做。回填见总卡证据。
+- 原实现fbddbbb、返修7dcc2be，GPT在3e72ee4完成二轮：**不通过**。具体位置、复现及下一步见[当前返修卡S1–S3](2026-10-13-missile-aero-gpt-review.md)。
+- R1–R4有进展；原两个探针exit 0，但追加“规避前不应命中”断言exit 1。区块代码存在API和高度语义错误。AGM总卡A11仍未迁移。
+- Gradle启动仍被loopback错误阻塞；无新jar、封存、实机/性能或部署结果。[原交付历史](../evidence/2026-10-13-aero-review/grok-delivery-607773a.txt)。

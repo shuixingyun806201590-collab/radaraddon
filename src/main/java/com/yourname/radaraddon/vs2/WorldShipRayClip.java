@@ -342,10 +342,15 @@ public final class WorldShipRayClip {
         LevelChunkSection sec = sections[idx];
         if (sec == null) return true;
         try {
-            return sec.getFluids().maybeHas(state -> state != null && !state.isEmpty());
+            return sec.getStates().maybeHas(WorldShipRayClip::paletteHasFluid);
         } catch (Throwable ignored) {
             return true;
         }
+    }
+
+    /** 1.20.1 的段没有流体调色板入口。方块状态上的流体包含水方块和含水方块。 */
+    private static boolean paletteHasFluid(BlockState state) {
+        return state != null && !state.getFluidState().isEmpty();
     }
 
     @Nullable
