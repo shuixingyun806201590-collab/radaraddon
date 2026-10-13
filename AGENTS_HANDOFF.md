@@ -4,7 +4,7 @@
 旧会话已加载的长指令可能仍在上下文：请重新读根 AGENTS；新规则不要求全文读取历史。
 
 ## 当前任务与范围
-- `missile-aero-20261013` / Grok待实施、GPT待验收：[气动/AGM过靶修复](docs/ai/tasks/2026-10-13-missile-aero-grok.md)。用户指定Grok修改；先修单位/增能，再调阻力和弹种/过靶状态。未构建部署，未验收。
+- `missile-aero-20261013` / Grok已提交、GPT待验收：[气动/AGM过靶修复](docs/ai/tasks/2026-10-13-missile-aero-grok.md)。源码已改单位、增能、阻力与过靶状态。本机无 JDK/Python，探针、compileJava、reobfJar、部署均未跑。协议未升。实机未验。
 - `munition-final-audit` / GPT：[全批验收与修复](docs/ai/tasks/2026-10-12-munition-final-audit.md)，本轮代码修复/封存/三包部署完成，无占用。仍仅kind0–5首批，不能写全弹种G0–G4通过；实机/压力/弹间扫掠等缺口见卡。
 - `munition-g34-core` / GPT：[G3修复/G4接口已交付](docs/ai/tasks/2026-10-12-munition-g34-core.md)，占用结束。失锁/哑弹已修，计算器与穿透接口已补。G4首批见下方，整批未实机验收。
 - `munition-g2-core` / GPT：[控制/预测前置](docs/ai/tasks/2026-10-12-munition-g2-core.md)已交付，无占用。最新发行见下方 G4。
@@ -33,9 +33,9 @@
 使用任务卡写明 owner/基线/文件范围/下一步；文件交接不是互斥锁，不能两边同时覆盖同一文件。
 
 ## 最近结果（最多 3 条）
+- 2026-10-13 Grok：导弹气动改单位/增能/AGM过靶停追。证据在气动任务卡。探针与封存未跑，jar 未部署。
 - 2026-10-12 GPT验收：修虚拟IR寻的、重复接入解析、点火错峰和尾烟。final_runtime36、registry65、client141、原核心/存档回归通过；封存g4core9408。GitHub main获用户授权；实机未验。
 - 2026-10-12：G3 低空哑弹替身仍有效。地形高度第3–7项未做。
-- 2026-10-12 GPT：G34 计算器/穿透接口是本批依据。远距 15 发属于上一包，不是本包实测。
 
 ## 去哪里查
 - 重要修复经验：[索引](工作经验/INDEX.md)；过程/失败试法在本任务卡，原始日志保留原路径。

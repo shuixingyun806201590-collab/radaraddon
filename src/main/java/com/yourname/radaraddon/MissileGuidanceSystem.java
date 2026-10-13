@@ -605,6 +605,12 @@ public class MissileGuidanceSystem {
             }
 
             if (shipId == 0) {
+                if (com.yourname.radaraddon.guidance.SeekerGLimit.overshot(missile)
+                        || com.yourname.radaraddon.guidance.SurfacePassGate.missed(missile)) {
+                    com.yourname.radaraddon.flight.FlightPublisher.hold(missile);
+                    TRACK_DATA.put(uuid, new MissileTrackSnap(track.dimension(), track.shipId(), track.className(), fadongji, lostTicks));
+                    continue;
+                }
                 if (AntiRadiationHelper.hasLostLock(missile)) {
                     lostTicks++;
                     runtime.markLost();
@@ -1201,10 +1207,6 @@ public class MissileGuidanceSystem {
         Vec3 vel = com.yourname.radaraddon.flight.MunitionKinematics.worldDelta(missile);
         MissileFlightProfile profile = MissileFlightProfiles.forEntity(missile);
         double speed = vel.length();
-        if (com.yourname.radaraddon.munition.MissileBurnout.keepMinSpeed(missile)
-                && speed < profile.minSpeed()) {
-            speed = profile.minSpeed();
-        }
 
         double distAim = pos.distanceTo(impactAim);
         double horiz = Math.sqrt(
@@ -1227,6 +1229,7 @@ public class MissileGuidanceSystem {
             return null;
         }
         if (com.yourname.radaraddon.guidance.SeekerGLimit.overshot(missile)) {
+            com.yourname.radaraddon.flight.FlightPublisher.hold(missile);
             return null;
         }
         // 炸弹/巡航离架窗口：禁止制导推力，保持重力下落
@@ -1309,7 +1312,36 @@ public class MissileGuidanceSystem {
             mode = GuidanceMode.PURSUIT;
         }
 
-        Vec3 aimPos;
+        long passId = missile.getPersistentData().getLong("target_ship");
+        if (passId == 0L) passId = missile.getPersistentData().getLong("ai_target_ship");
+        boolean shaping = (profile.topAttack() && horiz > 90.0)
+                || AgmSeaSkim.cruise(missile, horiz)
+                || (className.contains("groundmissile") && fadongji < 40 && vel.y > 0.15);
+        if (com.yourname.radaraddon.guidance.SurfacePassGate.suppress(
+                missile, impactAim, targetVelMps, shaping, passId)) {
+            com.yourname.radaraddon.flight.FlightPublisher.hold(missile);
+            return null;
+        }
+        if (AamKind.fromEntity(missile).isAam()) {
+            Vec3 los = impactAim.subtract(pos);
+            double losLen = los.length();
+            double losRad = 0.0;
+            if (vel.lengthSqr() > 1.0e-8 && losLen > 1.0e-6) {
+                double dot = Math.max(-1.0, Math.min(1.0, vel.normalize().dot(los.normalize())));
+                losRad = Math.acos(dot);
+            }
+            double gateG = MissileDynamics.availableG(missile, profile, vel.length(), terminalPhase,
+                    com.yourname.radaraddon.guidance.SeekerGLimit.isAi(missile));
+            if (!com.yourname.radaraddon.guidance.AamRecover.allow(losRad,
+                    com.yourname.radaraddon.guidance.SeekerGLimit.overshootRad(
+                            com.yourname.radaraddon.guidance.SeekerGLimit.isAi(missile)),
+                    vel.length(), gateG, losLen)) {
+                com.yourname.radaraddon.guidance.SeekerGLimit.markOvershoot(missile);
+                com.yourname.radaraddon.flight.FlightPublisher.hold(missile);
+                return null;
+            }
+        }
+
         double horizToCenter = horiz;
         double relAlt = pos.y - centerPos.y;
 
@@ -1389,7 +1421,7 @@ public class MissileGuidanceSystem {
 
         // 兜底：旧碰撞三角
         double speedMps = Math.max(speed * 20.0, 15.0);
-        aimPos = computeInterceptPoint(pos, speedMps, impactAim, targetVelMps);
+        Vec3 aimPos = computeInterceptPoint(pos, speedMps, impactAim, targetVelMps);
         Vec3 toAim = aimPos.subtract(pos);
         if (toAim.lengthSqr() < 1.0 || (vel.dot(toAim) < 0 && distAim < 80)) {
             aimPos = impactAim;

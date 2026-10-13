@@ -19,7 +19,9 @@ public record MissileFlightProfile(
         double turnEnergyLoss,
         double structGMid,
         double structGTerminal,
-        double minControlSpeed
+        double minControlSpeed,
+        double dragCoeff,
+        double inducedCoeff
 ) {
     public double thrustAt(int engineTicks) {
         if (burnTicks <= 0 || engineTicks >= burnTicks) return 0.0;

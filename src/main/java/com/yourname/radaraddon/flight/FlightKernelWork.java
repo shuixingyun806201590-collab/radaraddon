@@ -1,8 +1,8 @@
 package com.yourname.radaraddon.flight;
 
 /**
- * Pure flight formulas, sealed at packaging. Legacy integration is retained unchanged;
- * the versioned prototype API uses fixed-step rigid-body integration in blocks and seconds.
+ * Pure flight formulas, sealed at packaging. The rigid step() path is unchanged.
+ * Legacy aero integration keeps speed while turning and converts structural G with /400.
  */
 public final class FlightKernelWork {
 
@@ -335,23 +335,9 @@ public final class FlightKernelWork {
         double dot = clamp(cx * want[0] + cy * want[1] + cz * want[2], -1.0, 1.0);
         double angle = Math.acos(dot);
         if (!Double.isFinite(angle)) angle = 0.0;
-        if (sample.aam && angle > sample.overshootRad) {
-            speed = thrustSpeed(sample, py, speed);
-            out.overshot = true;
-            out.vx = cx * speed;
-            out.vy = cy * speed;
-            out.vz = cz * speed;
-            out.bodyX = cx;
-            out.bodyY = cy;
-            out.bodyZ = cz;
-            out.px = px + out.vx;
-            out.py = py + out.vy;
-            out.pz = pz + out.vz;
-            return out;
-        }
-        double turnDeg = sample.maxTurnDegPerTick * Math.max(0.05, sample.turnScale);
+        double turnDeg = sample.maxTurnDegPerTick * Math.max(0.0, sample.turnScale);
         turnDeg = Math.min(turnDeg, turnDegCap(sample, py, speed));
-        double maxAngle = Math.toRadians(Math.max(0.05, turnDeg)) / steps;
+        double maxAngle = Math.toRadians(Math.max(0.0, turnDeg)) / steps;
         double nx;
         double ny;
         double nz;
@@ -424,8 +410,17 @@ public final class FlightKernelWork {
         return out;
     }
 
-    /** 弹轴与速度分开。四亚步合成一 tick，直飞最高速与点质量一致。 */
+    /** 内核独占的垂直速度增量（格/tick）。sample.gravity 为真时改由实体重力负责，这里不再加。 */
+    private static final double KERNEL_GRAVITY_BPT = 0.025;
+    private static final int AERO_STEPS = 4;
+
+    /**
+     * 弹轴与速度分开。固定四子步。
+     * 结构过载是格/秒²，加到格/tick 速度须除以 400，再按子步均分。
+     * 纯转向只旋转速度方向；推力、二次阻力、诱导阻力和重力分开积分。
+     */
     private static FlightWrite integrateAero(FlightSample sample, FlightWrite out, int steps) {
+        steps = AERO_STEPS;
         double px = sample.px;
         double py = sample.py;
         double pz = sample.pz;
@@ -453,111 +448,88 @@ public final class FlightKernelWork {
             bz /= bl;
         }
         double[] want = diveClamp(sample.desiredX, sample.desiredY, sample.desiredZ, sample.maxDiveAngleDeg);
-        double speed0 = Math.sqrt(vx * vx + vy * vy + vz * vz);
-        if (speed0 > 1.0e-6) {
-            double dot = clamp((vx * want[0] + vy * want[1] + vz * want[2]) / speed0, -1.0, 1.0);
-            double angle = Math.acos(dot);
-            if (sample.aam && angle > sample.overshootRad) {
-                double sp = thrustSpeed(sample, py, speed0);
-                out.overshot = true;
-                out.vx = vx / speed0 * sp;
-                out.vy = vy / speed0 * sp;
-                out.vz = vz / speed0 * sp;
-                out.bodyX = bx;
-                out.bodyY = by;
-                out.bodyZ = bz;
-                out.px = px + out.vx;
-                out.py = py + out.vy;
-                out.pz = pz + out.vz;
-                return out;
-            }
-        }
-        double align = Math.PI;
-        double bodyOff = 0.0;
-        if (speed0 > 1.0e-6) {
-            double vd = clamp((vx * want[0] + vy * want[1] + vz * want[2]) / speed0, -1.0, 1.0);
-            align = Math.acos(vd);
-            double bd = clamp((bx * vx + by * vy + bz * vz) / speed0, -1.0, 1.0);
-            bodyOff = Math.acos(bd);
-        }
-        double straight = Math.toRadians(0.5);
-        if (align < straight && bodyOff < straight) {
-            steps = 1;
-        }
         double maxAoA = Math.toRadians(sample.maxAoADeg > 1.0 ? sample.maxAoADeg : 20.0);
-        double turn = Math.toRadians(Math.max(0.05,
-                turnDegCap(sample, py, Math.max(speed0, sample.minSpeed)) * Math.max(0.05, sample.turnScale))) / steps;
+        double dt = TICK_SECONDS / steps;
         for (int i = 0; i < steps; i++) {
             double speed = Math.sqrt(vx * vx + vy * vy + vz * vz);
-            if (speed < 1.0e-6) {
-                speed = sample.powered ? sample.minSpeed : 0.03;
-                vx = want[0] * speed;
-                vy = want[1] * speed;
-                vz = want[2] * speed;
-            }
-            double[] body = slew(bx, by, bz, want[0], want[1], want[2], turn);
+            if (!Double.isFinite(speed)) break;
+            double aMax = availableG(sample, py, speed);
+            double airTurn = speed > 1.0e-4 ? (aMax / (speed * 20.0)) * dt : 0.0;
+            double actuator = Math.toRadians(Math.max(0.0, sample.maxTurnDegPerTick)
+                    * Math.max(0.0, sample.turnScale)) / steps;
+            if (airTurn > actuator) airTurn = actuator;
+            double[] body = rotateToward(bx, by, bz, want[0], want[1], want[2], airTurn);
             bx = body[0];
             by = body[1];
             bz = body[2];
-            double inv = 1.0 / speed;
-            double hx = vx * inv;
-            double hy = vy * inv;
-            double hz = vz * inv;
-            double facing = clamp(bx * hx + by * hy + bz * hz, -1.0, 1.0);
-            double aoa = Math.acos(facing);
-            if (aoa > maxAoA) {
-                double[] pulled = slew(bx, by, bz, hx, hy, hz, aoa - maxAoA);
-                bx = pulled[0];
-                by = pulled[1];
-                bz = pulled[2];
-                facing = clamp(bx * hx + by * hy + bz * hz, -1.0, 1.0);
+            double hx = 1.0;
+            double hy = 0.0;
+            double hz = 0.0;
+            double aoa = 0.0;
+            if (speed > 1.0e-6) {
+                hx = vx / speed;
+                hy = vy / speed;
+                hz = vz / speed;
+                double facing = clamp(bx * hx + by * hy + bz * hz, -1.0, 1.0);
                 aoa = Math.acos(facing);
+                if (!Double.isFinite(aoa)) aoa = 0.0;
+                if (aoa > maxAoA) {
+                    double[] pulled = rotateToward(bx, by, bz, hx, hy, hz, aoa - maxAoA);
+                    bx = pulled[0];
+                    by = pulled[1];
+                    bz = pulled[2];
+                    facing = clamp(bx * hx + by * hy + bz * hz, -1.0, 1.0);
+                    aoa = Math.acos(facing);
+                    if (!Double.isFinite(aoa)) aoa = maxAoA;
+                }
             }
             double frac = maxAoA > 1.0e-6 ? clamp(aoa / maxAoA, 0.0, 1.0) : 0.0;
-            double dragPow = sample.powered
-                    ? Math.pow(effectiveDrag(py, sample.poweredDrag), 1.0 / steps)
-                    : Math.pow(effectiveDrag(py, sample.coastDrag), 1.0 / steps);
-            double axial = speed * dragPow;
-            if (!sample.powered && sample.coastCap > 0.0) {
-                axial = Math.min(axial, sample.coastCap);
+            if (speed > 1.0e-6 && frac > 0.0 && aMax > 0.0) {
+                double turn = Math.min(aoa, (aMax * frac / (speed * 20.0)) * dt);
+                double[] dir = rotateToward(hx, hy, hz, bx, by, bz, turn);
+                vx = dir[0] * speed;
+                vy = dir[1] * speed;
+                vz = dir[2] * speed;
             }
-            double lx = bx - hx * facing;
-            double ly = by - hy * facing;
-            double lz = bz - hz * facing;
-            double ll = Math.sqrt(lx * lx + ly * ly + lz * lz);
-            double lift = availableG(sample, py, speed) / 20.0 * frac / steps;
-            double tx = sample.powered ? bx * (sample.thrustAt() / steps) : 0.0;
-            double ty = sample.powered ? by * (sample.thrustAt() / steps) : 0.0;
-            double tz = sample.powered ? bz * (sample.thrustAt() / steps) : 0.0;
-            vx = hx * axial + tx;
-            vy = hy * axial + ty;
-            vz = hz * axial + tz;
-            if (ll > 1.0e-8 && lift > 0.0) {
-                vx += lx / ll * lift;
-                vy += ly / ll * lift;
-                vz += lz / ll * lift;
+            if (sample.powered) {
+                double thrust = sample.thrustAt() / steps;
+                vx += bx * thrust;
+                vy += by * thrust;
+                vz += bz * thrust;
             }
-            double tickLoss = Math.min(0.24, sample.inducedK * frac * frac);
-            double keep = 1.0 - tickLoss / steps;
-            vx *= keep;
-            vy *= keep;
-            vz *= keep;
-            vy -= 0.025 / steps;
             speed = Math.sqrt(vx * vx + vy * vy + vz * vz);
+            if (speed > 1.0e-8 && sample.dragCoeff > 0.0) {
+                double vBps = speed * 20.0;
+                double q = density(py) * vBps * vBps;
+                double aDrag = sample.dragCoeff * q + sample.inducedCoeff * q * frac * frac;
+                double dv = aDrag * dt / 20.0;
+                double next = speed - dv;
+                if (next < 0.0) next = 0.0;
+                double scale = next / speed;
+                vx *= scale;
+                vy *= scale;
+                vz *= scale;
+                speed = next;
+            }
+            if (!sample.gravity) {
+                vy -= KERNEL_GRAVITY_BPT / steps;
+                speed = Math.sqrt(vx * vx + vy * vy + vz * vz);
+            }
             double cap = sample.maxSpeed + (sample.aam ? sample.speedStack : 0.0);
             double limited = speed;
-            if (sample.powered) {
-                limited = Math.min(Math.max(sample.minSpeed, speed), Math.max(sample.minSpeed, cap));
-            } else if (sample.coastCap > 0.0) {
-                limited = Math.min(speed, sample.coastCap);
-            }
-            limited = Math.max(0.03, limited);
-            if (speed > 1.0e-8 && limited != speed) {
+            if (sample.powered && cap > 0.0 && speed > cap) limited = cap;
+            else if (!sample.powered && sample.coastCap > 0.0 && speed > sample.coastCap) limited = sample.coastCap;
+            if (speed > 1.0e-8 && limited < speed) {
                 double scale = limited / speed;
                 vx *= scale;
                 vy *= scale;
                 vz *= scale;
             }
+        }
+        if (!Double.isFinite(vx) || !Double.isFinite(vy) || !Double.isFinite(vz)) {
+            vx = 0.0;
+            vy = 0.0;
+            vz = 0.0;
         }
         out.steered = true;
         out.vx = vx;
@@ -572,26 +544,61 @@ public final class FlightKernelWork {
         return out;
     }
 
-    private static double availableG(FlightSample sample, double y, double speedBpt) {
-        double ref = Math.max(0.35, sample.minControlSpeed);
+    /** 动压连续降到 0，不再用 10% 舵效或 12 格/秒²托底。 */
+    static double availableG(FlightSample sample, double y, double speedBpt) {
+        double ref = Math.max(1.0e-3, sample.minControlSpeed);
         double speedRatio = Math.max(0.0, speedBpt) / ref;
         double dynamic = density(y) * speedRatio * speedRatio;
-        double authority = clamp(dynamic, 0.10, 1.0);
+        double authority = clamp(dynamic, 0.0, 1.0);
         double g = sample.structG * authority;
         if (sample.ai) g *= 0.32;
-        return Math.max(12.0, g);
+        return g > 0.0 ? g : 0.0;
     }
 
-    private static double[] slew(double x, double y, double z, double tx, double ty, double tz, double maxRad) {
+    /** 绕稳定转轴旋转，反向向量不会归一化回原方向或一步翻过去。 */
+    private static double[] rotateToward(double x, double y, double z, double tx, double ty, double tz, double maxRad) {
+        double fl = Math.sqrt(x * x + y * y + z * z);
+        if (fl < 1.0e-8) return new double[] {tx, ty, tz};
+        x /= fl;
+        y /= fl;
+        z /= fl;
+        if (maxRad <= 0.0) return new double[] {x, y, z};
+        double tl = Math.sqrt(tx * tx + ty * ty + tz * tz);
+        if (tl < 1.0e-8) return new double[] {x, y, z};
+        tx /= tl;
+        ty /= tl;
+        tz /= tl;
         double dot = clamp(x * tx + y * ty + z * tz, -1.0, 1.0);
         double ang = Math.acos(dot);
-        if (!Double.isFinite(ang) || ang < 1.0e-6) return new double[] {tx, ty, tz};
-        double t = Math.min(1.0, maxRad / ang);
-        double nx = x + (tx - x) * t;
-        double ny = y + (ty - y) * t;
-        double nz = z + (tz - z) * t;
+        if (!Double.isFinite(ang) || ang < 1.0e-8) return new double[] {tx, ty, tz};
+        double step = Math.min(maxRad, ang);
+        double kx = y * tz - z * ty;
+        double ky = z * tx - x * tz;
+        double kz = x * ty - y * tx;
+        double kl = Math.sqrt(kx * kx + ky * ky + kz * kz);
+        if (kl < 1.0e-8) {
+            double ux = Math.abs(y) < 0.9 ? 0.0 : 1.0;
+            double uy = Math.abs(y) < 0.9 ? 1.0 : 0.0;
+            kx = y * 0.0 - z * uy;
+            ky = z * ux - x * 0.0;
+            kz = x * uy - y * ux;
+            kl = Math.sqrt(kx * kx + ky * ky + kz * kz);
+            if (kl < 1.0e-8) return new double[] {x, y, z};
+        }
+        kx /= kl;
+        ky /= kl;
+        kz /= kl;
+        double cx = ky * z - kz * y;
+        double cy = kz * x - kx * z;
+        double cz = kx * y - ky * x;
+        double cos = Math.cos(step);
+        double sin = Math.sin(step);
+        double along = kx * x + ky * y + kz * z;
+        double nx = x * cos + cx * sin + kx * along * (1.0 - cos);
+        double ny = y * cos + cy * sin + ky * along * (1.0 - cos);
+        double nz = z * cos + cz * sin + kz * along * (1.0 - cos);
         double nl = Math.sqrt(nx * nx + ny * ny + nz * nz);
-        if (nl < 1.0e-8) return new double[] {tx, ty, tz};
+        if (nl < 1.0e-8 || !Double.isFinite(nl)) return new double[] {x, y, z};
         return new double[] {nx / nl, ny / nl, nz / nl};
     }
 
@@ -614,16 +621,11 @@ public final class FlightKernelWork {
     }
 
     private static double turnDegCap(FlightSample sample, double y, double speedBpt) {
-        double ref = Math.max(0.35, sample.minControlSpeed);
-        double speedRatio = Math.max(0.0, speedBpt) / ref;
-        double dynamic = density(y) * speedRatio * speedRatio;
-        double authority = clamp(dynamic, 0.10, 1.0);
-        double g = sample.structG * authority;
-        if (sample.ai) g *= 0.32;
-        g = Math.max(12.0, g);
-        double v = Math.max(8.0, speedBpt * 20.0);
-        double fromG = Math.toDegrees(g / v) / 20.0;
-        return Math.min(Math.max(0.12, sample.maxTurnDegPerTick), Math.max(0.12, fromG));
+        double g = availableG(sample, y, speedBpt);
+        double vBps = Math.max(0.0, speedBpt) * 20.0;
+        if (vBps < 1.0e-3 || g <= 0.0) return 0.0;
+        double fromG = Math.toDegrees(g / vBps) / 20.0;
+        return Math.min(Math.max(0.0, sample.maxTurnDegPerTick), Math.max(0.0, fromG));
     }
 
     private static double[] diveClamp(double x, double y, double z, double maxDiveDeg) {
