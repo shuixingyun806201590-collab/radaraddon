@@ -89,6 +89,6 @@ public final class RcwsGuns {
         if (state.isAir()) return;
         float hard = state.getDestroySpeed(level, pos);
         if (hard < 0.0F || hard > 2.0F) return;
-        level.destroyBlock(pos, false);
+        com.yourname.radaraddon.destruction.WeaponDestructionService.damageCell(level,pos,10,true);
     }
 }

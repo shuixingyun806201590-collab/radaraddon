@@ -63,9 +63,9 @@ public final class TaovNukeStrike {
 	private static final double ISLAND_RANGE_MIN = 128.0;
 	private static final double BUILDING_DAMAGE = 0.55;
 	private static final int DETERRENCE_SUPPORT = 200;
-	private static final long DEDUPE_TICKS = 10L;
+
 	private static final String NBT_OWNER = "radaraddon_nuke_owner";
-	private static final ConcurrentHashMap<Long, Long> DEDUPE = new ConcurrentHashMap<>();
+
 
 	private TaovNukeStrike() {}
 
@@ -83,15 +83,18 @@ public final class TaovNukeStrike {
 	}
 
 	public static void onNuclearBomb(LevelAccessor world, double x, double y, double z, @Nullable Entity bomb) {
+        onNuclearBomb(world,x,y,z,bomb,bomb==null?UUID.randomUUID():bomb.getUUID());
+    }
+
+    public static void onNuclearBomb(LevelAccessor world,double x,double y,double z,@Nullable Entity bomb,UUID detonationId) {
 		if (!(world instanceof ServerLevel sl) || sl.isClientSide()) return;
 		if (!ModList.get().isLoaded(MOD)) return;
 		if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)) return;
 
-		long tick = sl.getGameTime();
-		if (recentlySettled(tick, x, z)) return;
-		if (DEDUPE.size() > 256) {
-			DEDUPE.entrySet().removeIf(e -> tick - e.getValue() > 40L);
-		}
+        // Independent AI settlement identity; nearby other bombs are not duplicates.
+        UUID event = UUID.nameUUIDFromBytes((detonationId
+                + ":nuclear-ai").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        if (!com.yourname.radaraddon.destruction.WeaponDestructionService.get(sl).claimTerminal(event)) return;
 
 		Vec3 at = new Vec3(x, y, z);
 		ServerPlayer actor = actorOf(sl, bomb, at);
@@ -128,18 +131,6 @@ public final class TaovNukeStrike {
 		}
 	}
 
-	private static boolean recentlySettled(long tick, double x, double z) {
-		int ix = (int) Math.floor(x);
-		int iz = (int) Math.floor(z);
-		for (int dx = -2; dx <= 2; dx++) {
-			for (int dz = -2; dz <= 2; dz++) {
-				Long prev = DEDUPE.get(BlockPos.asLong(ix + dx, 0, iz + dz));
-				if (prev != null && tick - prev <= DEDUPE_TICKS) return true;
-			}
-		}
-		DEDUPE.put(BlockPos.asLong(ix, 0, iz), tick);
-		return false;
-	}
 
 	/** 挂架投弹时记下 owner，爆炸时 {@link #playerDataKey} 才能对上 TAOV 团队存档。 */
 	public static void stampDropOwner(Entity bomb, LevelAccessor world, double x, double y, double z) {

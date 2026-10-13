@@ -35,6 +35,7 @@ public class LittleBombexplodeProcedure {
 
 	public static void execute(LevelAccessor world, double x, double y, double z, Entity immediatesourceentity) {
 		if (com.yourname.radaraddon.munitions.WeaponFxGate.skipForeign(immediatesourceentity)) return;
+		if (immediatesourceentity != null && !com.yourname.radaraddon.destruction.WeaponDestruction.beginTerminal(immediatesourceentity, new Vec3(x,y,z), com.yourname.radaraddon.munitions.TaovHeBlast.LITTLE_BOMB_POWER)) return;
 		com.yourname.radaraddon.munitions.WeaponSpectacle.from(world, x, y, z, immediatesourceentity);
 		float he = com.yourname.radaraddon.munitions.TaovHeBlast.LITTLE_BOMB_POWER;
 		com.yourname.radaraddon.munitions.AiCombatMass.onBurst(world, x, y, z, he, immediatesourceentity);
@@ -58,8 +59,8 @@ public class LittleBombexplodeProcedure {
 			}
 		}
 		if (world instanceof Level _level && !_level.isClientSide())
-			_level.explode(null, x, y, z, he, Level.ExplosionInteraction.BLOCK);
-		com.yourname.radaraddon.munitions.TaovHeBlast.craterForHe(world, x, y, z, he);
+			com.yourname.radaraddon.destruction.WeaponDestruction.highExplosive(world, immediatesourceentity, x, y, z, he);
+
 		{
 			final Vec3 _center = new Vec3((x + 0.5), (y + 0.5), (z + 0.5));
 			List<Entity> _entfound = world.getEntitiesOfClass(Entity.class, new AABB(_center, _center).inflate(

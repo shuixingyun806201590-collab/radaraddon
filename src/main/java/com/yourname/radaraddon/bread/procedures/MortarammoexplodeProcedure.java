@@ -33,13 +33,14 @@ public class MortarammoexplodeProcedure {
 		if (immediatesourceentity == null)
 			return;
 		if (com.yourname.radaraddon.munitions.WeaponFxGate.skipForeign(immediatesourceentity)) return;
+		if (!com.yourname.radaraddon.destruction.WeaponDestruction.beginTerminal(immediatesourceentity, new Vec3(x,y,z), 4)) return;
 		com.yourname.radaraddon.munitions.WeaponSpectacle.from(world, x, y, z, immediatesourceentity);
 		double explosion_radius = 0;
 		double particleRadius = 0;
 		double particleAmount = 0;
 		com.yourname.radaraddon.munitions.AiCombatMass.onBurst(world, x, y, z, 4, immediatesourceentity);
 		if (world instanceof Level _level && !_level.isClientSide())
-			_level.explode(null, x, y, z, 4, Level.ExplosionInteraction.BLOCK);
+			com.yourname.radaraddon.destruction.WeaponDestruction.highExplosive(world, immediatesourceentity, x, y, z, 4);
 		if (world instanceof Level _level) {
 			if (!_level.isClientSide()) {
 				_level.playSound(null, BlockPos.containing(x, y, z), ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation("radaraddon:new_mortar_explode2")), SoundSource.NEUTRAL, 12,

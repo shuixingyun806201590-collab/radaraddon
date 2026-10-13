@@ -33,10 +33,11 @@ public class FarRocketexplodeProcedure {
 		if (immediatesourceentity == null)
 			return;
 		if (com.yourname.radaraddon.munitions.WeaponFxGate.skipForeign(immediatesourceentity)) return;
+		if (!com.yourname.radaraddon.destruction.WeaponDestruction.beginTerminal(immediatesourceentity, new Vec3(x,y,z), 6)) return;
 		com.yourname.radaraddon.munitions.WeaponSpectacle.from(world, x, y, z, immediatesourceentity);
 		com.yourname.radaraddon.munitions.AiCombatMass.onBurst(world, x, y, z, 6, immediatesourceentity);
 		if (world instanceof Level _level && !_level.isClientSide())
-			_level.explode(null, x, y, z, 6, Level.ExplosionInteraction.BLOCK);
+			com.yourname.radaraddon.destruction.WeaponDestruction.highExplosive(world, immediatesourceentity, x, y, z, 6);
 		if (world instanceof Level _level) {
 			if (!_level.isClientSide()) {
 				_level.playSound(null, BlockPos.containing(x, y, z), ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation("radaraddon:bomb_explode_3")), SoundSource.NEUTRAL, 12,
@@ -77,23 +78,7 @@ public class FarRocketexplodeProcedure {
 				}
 			}
 		}
-		int horizontalRadiusSphere = (int) 3 - 1;
-		int verticalRadiusSphere = (int) 3 - 1;
-		int yIterationsSphere = verticalRadiusSphere;
-		for (int i = -yIterationsSphere; i <= yIterationsSphere; i++) {
-			for (int xi = -horizontalRadiusSphere; xi <= horizontalRadiusSphere; xi++) {
-				for (int zi = -horizontalRadiusSphere; zi <= horizontalRadiusSphere; zi++) {
-					double distanceSq = (xi * xi) / (double) (horizontalRadiusSphere * horizontalRadiusSphere) + (i * i) / (double) (verticalRadiusSphere * verticalRadiusSphere)
-							+ (zi * zi) / (double) (horizontalRadiusSphere * horizontalRadiusSphere);
-					if (distanceSq <= 1.0) {
-						if (com.yourname.radaraddon.radionet.MiluStrikeOps.mayBreak(immediatesourceentity)
-								&& world.getBlockState(BlockPos.containing(x + xi, y + i, z + zi)).getDestroySpeed(world, BlockPos.containing(x + xi, y + i, z + zi)) > 0) {
-							world.destroyBlock(BlockPos.containing(x + xi, y + i, z + zi), false);
-						}
-					}
-				}
-			}
-		}
+
 		if (!immediatesourceentity.level().isClientSide())
 			immediatesourceentity.discard();
 	}

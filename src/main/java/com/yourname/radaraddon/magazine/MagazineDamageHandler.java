@@ -69,6 +69,8 @@ public final class MagazineDamageHandler {
 
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onExplosionDetonate(ExplosionEvent.Detonate event) {
+        // The unified service marks the actual cause at commit, after filtering and CBC threshold.
+        if(event.getExplosion() instanceof com.yourname.radaraddon.destruction.DestructionExplosion)return;
         Level level = event.getLevel();
         if (level.isClientSide || !(level instanceof ServerLevel sl)) return;
         if (!VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return;

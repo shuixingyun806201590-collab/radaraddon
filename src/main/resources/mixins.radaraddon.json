@@ -6,6 +6,9 @@
     "refmap": "mixins.radaraddon.refmap.json",
     "plugin": "com.yourname.radaraddon.mixin.RadarMixinPlugin",
     "mixins": [
+        "MixinDestructionBlockRevision",
+        "MixinDestructionParticles",
+        "cbc.MixinOwnCannonDestruction",
         "taov.MixinAIBigCannonTargeting",
         "taov.MixinTaovAiCannonWeather",
         "taov.MixinExperimentalBigCannonGasAim",

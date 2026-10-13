@@ -36,6 +36,7 @@ public class Missile2explodeProcedure {
 		if (com.yourname.radaraddon.AamDropSafe.isDud(immediatesourceentity)
 				|| com.yourname.radaraddon.AamDropSafe.inFreefall(immediatesourceentity))
 			return;
+		if (!com.yourname.radaraddon.destruction.WeaponDestruction.beginTerminal(immediatesourceentity, new Vec3(x,y,z), 6)) return;
 		com.yourname.radaraddon.munitions.WeaponSpectacle.from(world, x, y, z, immediatesourceentity);
 		com.yourname.radaraddon.munitions.TaovHeBlast.strike(world, immediatesourceentity, x, y, z, 6.0F, true);
 		// 临时飞行票随实体移除自动释放；禁止 /forceload remove all。

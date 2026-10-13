@@ -358,6 +358,7 @@ public class CannonMissileProjectile extends FuzedBigCannonProjectile {
 
     @Override
     protected void detonate(Position position) {
+        if (!com.yourname.radaraddon.destruction.WeaponDestruction.beginTerminal(this, com.yourname.radaraddon.destruction.BlastWorldPoint.fromStorage(level(), new net.minecraft.world.phys.Vec3(position.x(),position.y(),position.z())).value(), getAllProperties().explosion().explosivePower())) return;
         if (!level().isClientSide()) {
             WeaponSpectacle.from(level(), position.x(), position.y(), position.z(), this);
         }
@@ -365,14 +366,8 @@ public class CannonMissileProjectile extends FuzedBigCannonProjectile {
         if (!level().isClientSide()) {
             level().playSound(null, position.x(), position.y(), position.z(), ModSounds.MISSILE_EXPLODE.get(), SoundSource.BLOCKS, 2.0f, 1.0f);
         }
-        ShellExplosion explosion = new ShellExplosion(
-                this.level(), this, this.indirectArtilleryFire(false),
-                position.x(), position.y(), position.z(),
-                this.getAllProperties().explosion().explosivePower(),
-                false,
-                CBCConfigs.SERVER.munitions.damageRestriction.get().explosiveInteraction()
-        );
-        CreateBigCannons.handleCustomExplosion(this.level(), explosion);
+        com.yourname.radaraddon.destruction.WeaponDestruction.atStorage(
+                level(), this, position.x(), position.y(), position.z(), getAllProperties().explosion().explosivePower());
     }
 
     @Override

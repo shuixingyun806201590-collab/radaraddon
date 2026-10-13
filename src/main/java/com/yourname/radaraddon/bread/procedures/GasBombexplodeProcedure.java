@@ -23,8 +23,9 @@ public class GasBombexplodeProcedure {
 		if (com.yourname.radaraddon.BombDropSafe.blockDetonation(immediatesourceentity)) {
 			return;
 		}
+        if (!com.yourname.radaraddon.destruction.WeaponDestruction.beginTerminal(immediatesourceentity,new net.minecraft.world.phys.Vec3(x,y,z),5)) return;
 		if (world instanceof Level level && !level.isClientSide()) {
-			level.explode(null, x, y, z, 5.0F, Level.ExplosionInteraction.NONE);
+			if (level instanceof ServerLevel sl) com.yourname.radaraddon.destruction.WeaponEntityBlast.apply(sl,immediatesourceentity,new net.minecraft.world.phys.Vec3(x,y,z),5.0F);
 		}
 		play(world, x, y, z, MianbaosModernwarfareModSounds.SMOKEEXPLODE.get(), 8.0F, 0.8, 1.0);
 		play(world, x, y, z, MianbaosModernwarfareModSounds.EXPLODE_FAR_SOUND.get(), 16.0F, 0.7, 1.0);

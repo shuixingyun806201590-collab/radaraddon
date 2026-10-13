@@ -42,10 +42,8 @@ public final class AgmVsBlastHelper {
 		double len = Math.min(Math.max(length, 4.0), MAX_RADIUS);
 		long shipId = targetShipId != 0L ? targetShipId : TaovHeBlast.nearestShipId(level, origin, MAX_RADIUS);
 		AiCombatMass.onBurst(level, origin.x, origin.y, origin.z, corePower, source, shipId);
-		TaovHeBlast.detonate(level, source, origin, Math.max(8.0F, corePower * 0.75F));
-		TaovHeBlast.detonate(level, source, origin.add(dir.scale(len * 0.45)), corePower);
-		TaovHeBlast.detonate(level, source, origin.add(dir.scale(len * 0.85)), Math.max(8.0F, corePower * 0.7F));
-		TaovHeBlast.splashNearbyShips(level, source, origin, corePower, dir);
+        com.yourname.radaraddon.destruction.WeaponDestruction.directed(level, source, origin, dir, corePower);
+        TaovHeBlast.splashNearbyShips(level,source,origin,corePower,dir);
 		TaovHeBlast.punchShip(level, shipId, dir, impulseFor(corePower));
 	}
 

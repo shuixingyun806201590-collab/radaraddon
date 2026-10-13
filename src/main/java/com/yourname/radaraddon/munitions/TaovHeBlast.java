@@ -18,13 +18,7 @@ import rbasamoyai.createbigcannons.munitions.ShellExplosion;
 
 import javax.annotation.Nullable;
 
-/**
- * 对地/对舰 HE：走 CBC {@link ShellExplosion}，让 TAOV 0.7 的
- * {@code MixinExplosion} + {@code WorldWithExplosionQuery} 按船坞实心方块和装甲重算破坏。
- * <p>
- * GPS / 卫星 / 坐标制导在世界坐标爆炸，原点往往在水里或空中，旁边船体吃不到。
- * {@link #splashNearbyShips} 在近处船体最近点再补一次世界坐标 HE（不在船坞 destroyBlock）。
- */
+/** Compatibility facade: one world-space block event, separate AI health and ship impulse. */
 public final class TaovHeBlast {
 	/** TAOV Hellfire JSON 下限约 10；AGM 略强于机载反坦克弹。 */
 	public static final float AGM1_POWER = 12.0F;
@@ -59,8 +53,6 @@ public final class TaovHeBlast {
 	public static final float AGM2_IMPULSE = 1.2e5F;
 	public static final float VLS_IMPULSE = 2.2e5F;
 	public static final float PENETRATOR_IMPULSE = 3.6e5F;
-	/** 世界坐标补炸近船：一发不要对整港每艘都 ShellExplosion。 */
-	private static final int MAX_SPLASH_SHIPS = 6;
 
 	private TaovHeBlast() {}
 
@@ -105,7 +97,7 @@ public final class TaovHeBlast {
 	}
 
 	public static void craterForHe(net.minecraft.world.level.LevelAccessor world, double x, double y, double z, float he) {
-		BlastDestroyPass.crater(world, x, y, z, craterH(he), craterV(he), true);
+		// Primary HE service already owns all block damage; legacy supplemental crater retired.
 	}
 
 	public static float aiHePower(@Nullable Entity source, float fallback) {
@@ -127,102 +119,33 @@ public final class TaovHeBlast {
 		explodeAt(level, source, pos, power);
 	}
 
-	/**
-	 * 导弹打中 VS 碰撞盒时，爆心常在空气里。按目标船补炸船壳，并带船 id 扣 TAOV AI 血。
-	 * 附近没有船时，{@code worldBlastIfNoShip} 才走原来的世界爆炸。
-	 */
-	public static void strike(net.minecraft.world.level.LevelAccessor world, @Nullable Entity source,
-							  double x, double y, double z, float power, boolean worldBlastIfNoShip) {
-		if (!(world instanceof ServerLevel level) || level.isClientSide()) return;
-		if (source != null && !WeaponFxGate.isOurWeapon(source)) return;
-		if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)) return;
-		Vec3 pos = new Vec3(x, y, z);
-		long shipId = resolveStrikeShip(level, source, pos, power);
-		AiCombatMass.onBurst(level, x, y, z, power, source, shipId);
-		if (shipId != 0L && blastHull(level, source, pos, power, shipId)) return;
-		if (worldBlastIfNoShip) {
-			try {
-				level.explode(null, x, y, z, Math.max(2.0F, Math.min(power, MAX_SHELL_POWER)),
-						Level.ExplosionInteraction.BLOCK);
-			} catch (Throwable ignored) {}
-		}
-	}
+    /** One world-space event; ship blocks are part of the same solver. */
+    public static void strike(net.minecraft.world.level.LevelAccessor world, @Nullable Entity source,
+            double x,double y,double z,float power,boolean worldBlastIfNoShip) {
+        if(!(world instanceof ServerLevel level)||WeaponFxGate.skipForeign(source))return;
+        AiCombatMass.onBurst(level,x,y,z,power,source);
+        com.yourname.radaraddon.destruction.WeaponDestruction.highExplosive(level,source,x,y,z,power);
+    }
 
-	/**
-	 * GPS/卫星等世界坐标爆炸：把爆心半径内的 VS 船按距离衰减再炸一次船体最近点。
-	 * 爆心已经在实心船块上才跳过该船，避免和直接命中船壳叠两次。空盒子里的空气不算。
-	 */
-	public static void splashNearbyShips(ServerLevel level, @Nullable Entity source, Vec3 pos, float power,
-										 @Nullable Vec3 impulseDir) {
-		splashNearbyShips(level, source, pos, power, impulseDir, true);
-	}
-
-	public static void splashNearbyShips(ServerLevel level, @Nullable Entity source, Vec3 pos, float power,
-										 @Nullable Vec3 impulseDir, boolean debitAi) {
-		if (level == null || pos == null || !VS2ReflectionHelper.isVS2Present()) return;
-		if (source != null && !WeaponFxGate.isOurWeapon(source)) return;
-		if (!Double.isFinite(pos.x) || !Double.isFinite(pos.y) || !Double.isFinite(pos.z)) return;
-		float base = Math.max(2.0F, Math.min(power, MAX_SHELL_POWER));
-		double radius = Math.max(12.0, Math.min(base * 2.0, 72.0));
-		long originShip = VsPhysics.shipId(VsPhysics.shipAt(level, BlockPos.containing(pos)));
-		boolean originSolid = originOnSolid(level, pos);
-		long launchShip = source != null ? BreadMissileVsSafety.launchShipId(source) : 0L;
-		Vec3 fallbackDir = impulseDir != null && impulseDir.lengthSqr() > 1.0e-8
-				? impulseDir : new Vec3(0.0, -1.0, 0.0);
-
-		Object[] hitShip = new Object[MAX_SPLASH_SHIPS];
-		AABB[] hitBox = new AABB[MAX_SPLASH_SHIPS];
-		double[] hitDist = new double[MAX_SPLASH_SHIPS];
-		int n = 0;
-		double worst = -1.0;
-		int worstI = 0;
-		for (Object ship : VsPhysics.allShips(level)) {
-			long id = VsPhysics.shipId(ship);
-			if (id <= 0L) continue;
-			AABB box = VS2ReflectionHelper.getShipAABB(ship);
-			if (box == null) continue;
-			double dist = closestOnAabb(box, pos).distanceTo(pos);
-			if (dist > radius) continue;
-			if (id == originShip && dist < 2.0 && originSolid) continue;
-			if (launchShip != 0L && id == launchShip) continue;
-			if (n < MAX_SPLASH_SHIPS) {
-				hitShip[n] = ship;
-				hitBox[n] = box;
-				hitDist[n] = dist;
-				if (dist > worst) {
-					worst = dist;
-					worstI = n;
-				}
-				n++;
-				continue;
-			}
-			if (dist >= worst) continue;
-			hitShip[worstI] = ship;
-			hitBox[worstI] = box;
-			hitDist[worstI] = dist;
-			worst = hitDist[0];
-			worstI = 0;
-			for (int i = 1; i < MAX_SPLASH_SHIPS; i++) {
-				if (hitDist[i] > worst) {
-					worst = hitDist[i];
-					worstI = i;
-				}
-			}
-		}
-
-		for (int i = 0; i < n; i++) {
-			Vec3 hull = hullSolidTowardCore(level, hitShip[i], pos, hitBox[i]);
-			double dist = hull.distanceTo(pos);
-			float p = (float) (base * Mth.clamp(1.0 - dist / radius, 0.35, 1.0));
-			explodeAt(level, source, hull, p);
-			Vec3 punch = hull.subtract(pos);
-			if (punch.lengthSqr() < 1.0e-6) punch = fallbackDir;
-			punchShip(level, VsPhysics.shipId(hitShip[i]), punch, impulseFor(p));
-			if (debitAi) {
-				AiCombatMass.onBurst(level, pos.x, pos.y, pos.z, p, source, VsPhysics.shipId(hitShip[i]));
-			}
-		}
-	}
+    /** AI health and impulse only. Never relocate the blast or create additional block explosions. */
+    public static void splashNearbyShips(ServerLevel level,@Nullable Entity source,Vec3 pos,float power,@Nullable Vec3 impulseDir) {
+        splashNearbyShips(level,source,pos,power,impulseDir,true);
+    }
+    public static void splashNearbyShips(ServerLevel level,@Nullable Entity source,Vec3 pos,float power,@Nullable Vec3 impulseDir,boolean debitAi) {
+        if(level==null||pos==null||WeaponFxGate.skipForeign(source))return;
+        double radius=Math.max(12,Math.min(power*2,72));
+        long launch=source==null?0:BreadMissileVsSafety.launchShipId(source);
+        long primaryAi=source==null?AiCombatMass.primaryAiShip(level,pos):0;
+        for(Object ship:com.yourname.radaraddon.destruction.WeaponDestructionService.shipCandidates(level,new AABB(pos,pos).inflate(radius))){
+            long id=VsPhysics.shipId(ship);AABB box=VsPhysics.worldBounds(ship);
+            if(id<=0||id==launch||box==null)continue;
+            Vec3 hull=closestOnAabb(box,pos);double distance=hull.distanceTo(pos);if(distance>radius)continue;
+            float p=(float)(power*Mth.clamp(1-distance/radius,.35,1));
+            if(debitAi&&id!=primaryAi)AiCombatMass.onBurst(level,pos.x,pos.y,pos.z,p,source,id);
+            Vec3 direction=hull.subtract(pos);if(direction.lengthSqr()<1e-8)continue;
+            punchShip(level,id,direction,p>=28?PENETRATOR_IMPULSE:p>=15?VLS_IMPULSE:p>=13?AGM2_IMPULSE:AGM1_IMPULSE);
+        }
+    }
 
 	public static long nearestShipId(ServerLevel level, Vec3 pos, double radius) {
 		if (level == null || pos == null || !VS2ReflectionHelper.isVS2Present()) return 0L;
@@ -250,142 +173,10 @@ public final class TaovHeBlast {
 		} catch (Throwable ignored) {}
 	}
 
-	private static void explodeAt(ServerLevel level, Entity source, Vec3 pos, float power) {
-		if (level == null || pos == null) return;
-		if (source != null && !WeaponFxGate.isOurWeapon(source)) return;
-		if (!Double.isFinite(pos.x) || !Double.isFinite(pos.y) || !Double.isFinite(pos.z)) return;
-		float p = Math.max(2.0F, Math.min(power, MAX_SHELL_POWER));
-		BlockPos bp = BlockPos.containing(pos);
-		if (!level.getChunkSource().hasChunk(bp.getX() >> 4, bp.getZ() >> 4)) {
-			try {
-				level.explode(source, pos.x, pos.y, pos.z, Math.min(p, 4.0F), Level.ExplosionInteraction.NONE);
-			} catch (Throwable ignored) {}
-			return;
-		}
-		try {
-			ShellExplosion explosion = new ShellExplosion(
-					level, source, null,
-					pos.x, pos.y, pos.z,
-					p,
-					false,
-					CBCConfigs.SERVER.munitions.damageRestriction.get().explosiveInteraction());
-			CreateBigCannons.handleCustomExplosion(level, explosion);
-		} catch (Throwable t) {
-			RadarAddonLog.warn("[TaovHeBlast] ShellExplosion failed: " + t.getClass().getSimpleName());
-			try {
-				level.explode(source, pos.x, pos.y, pos.z, Math.min(p, 6.0F), Level.ExplosionInteraction.TNT);
-			} catch (Throwable ignored) {}
-		}
-	}
-
-	private static Vec3 hullSolidTowardCore(ServerLevel level, Object ship, Vec3 from, AABB box) {
-		Vec3 onBox = closestOnAabb(box, from);
-		Vec3 core = VS2ReflectionHelper.getShipPos(ship);
-		if (core == null) core = box.getCenter();
-		ServerLevel yard = VS2ReflectionHelper.getShipyardLevel(ship);
-		if (yard == null) yard = level;
-		Vec3 dir = core.subtract(onBox);
-		if (dir.lengthSqr() < 1.0e-6) return core;
-		Vec3 step = dir.normalize().scale(1.0);
-		int n = Math.min(48, (int) dir.length() + 6);
-		Vec3 p = onBox;
-		for (int i = 0; i < n; i++) {
-			p = p.add(step);
-			BlockPos worldBp = BlockPos.containing(p);
-			BlockPos yardPos = VS2ReflectionHelper.worldToShipyard(ship, worldBp);
-			if (yardPos == null) continue;
-			if (!yard.getChunkSource().hasChunk(yardPos.getX() >> 4, yardPos.getZ() >> 4)) continue;
-			var st = yard.getBlockState(yardPos);
-			if (!WeaponSolids.passesThrough(st) && st.getDestroySpeed(yard, yardPos) >= 0.0F) {
-				return p;
-			}
-		}
-		return core;
-	}
-
-	private static Vec3 closestOnAabb(AABB box, Vec3 pos) {
-		return new Vec3(
-				Mth.clamp(pos.x, box.minX, box.maxX),
-				Mth.clamp(pos.y, box.minY, box.maxY),
-				Mth.clamp(pos.z, box.minZ, box.maxZ));
-	}
-
-	private static float impulseFor(float power) {
-		if (power >= 28.0F) return PENETRATOR_IMPULSE;
-		if (power >= 15.0F) return VLS_IMPULSE;
-		if (power >= 13.0F) return AGM2_IMPULSE;
-		return AGM1_IMPULSE;
-	}
-
-	private static long resolveStrikeShip(ServerLevel level, @Nullable Entity source, Vec3 pos, float power) {
-		if (!VS2ReflectionHelper.isVS2Present()) return 0L;
-		float base = Math.max(2.0F, Math.min(power, MAX_SHELL_POWER));
-		double reach = Math.max(12.0, Math.min(base * 2.0, 72.0));
-		long launch = source != null ? BreadMissileVsSafety.launchShipId(source) : 0L;
-		long nbt = 0L;
-		if (source != null) {
-			CompoundTag tag = source.getPersistentData();
-			nbt = tag.getLong("target_ship");
-			if (nbt == 0L) nbt = tag.getLong("ai_target_ship");
-		}
-		if (nbt != 0L && nbt != launch && shipWithin(level, nbt, pos, reach)) return nbt;
-		long at = VsPhysics.shipId(VsPhysics.shipAt(level, BlockPos.containing(pos)));
-		if (at != 0L && at != launch) return at;
-		double best = reach;
-		long bestId = 0L;
-		for (Object ship : VsPhysics.allShips(level)) {
-			long id = VsPhysics.shipId(ship);
-			if (id <= 0L || id == launch) continue;
-			AABB box = VS2ReflectionHelper.getShipAABB(ship);
-			if (box == null) continue;
-			double dist = closestOnAabb(box, pos).distanceTo(pos);
-			if (dist < best) {
-				best = dist;
-				bestId = id;
-			}
-		}
-		return bestId;
-	}
-
-	private static boolean blastHull(ServerLevel level, @Nullable Entity source, Vec3 pos, float power, long shipId) {
-		Object ship = shipById(level, shipId);
-		if (ship == null) return false;
-		AABB box = VS2ReflectionHelper.getShipAABB(ship);
-		if (box == null) return false;
-		Vec3 hull = hullSolidTowardCore(level, ship, pos, box);
-		explodeAt(level, source, hull, power);
-		Vec3 punch = hull.subtract(pos);
-		if (punch.lengthSqr() < 1.0e-6) punch = new Vec3(0.0, -1.0, 0.0);
-		punchShip(level, shipId, punch, impulseFor(power));
-		return true;
-	}
-
-	private static boolean originOnSolid(ServerLevel level, Vec3 pos) {
-		BlockPos bp = BlockPos.containing(pos);
-		Object ship = VsPhysics.shipAt(level, bp);
-		if (ship == null) return false;
-		ServerLevel yard = VS2ReflectionHelper.getShipyardLevel(ship);
-		if (yard == null) yard = level;
-		BlockPos yardPos = VS2ReflectionHelper.worldToShipyard(ship, bp);
-		if (yardPos == null) return false;
-		if (!yard.getChunkSource().hasChunk(yardPos.getX() >> 4, yardPos.getZ() >> 4)) return false;
-		var st = yard.getBlockState(yardPos);
-		return !WeaponSolids.passesThrough(st) && st.getDestroySpeed(yard, yardPos) >= 0.0F;
-	}
-
-	private static boolean shipWithin(ServerLevel level, long shipId, Vec3 pos, double radius) {
-		Object ship = shipById(level, shipId);
-		if (ship == null) return false;
-		AABB box = VS2ReflectionHelper.getShipAABB(ship);
-		if (box == null) return false;
-		return closestOnAabb(box, pos).distanceTo(pos) <= radius;
-	}
-
-	@Nullable
-	private static Object shipById(ServerLevel level, long shipId) {
-		if (shipId == 0L) return null;
-		Object ship = VS2ReflectionHelper.getLoadedShipById(level, shipId);
-		if (ship == null) ship = VS2ReflectionHelper.getShipById(level, shipId);
-		return ship;
-	}
+    private static void explodeAt(ServerLevel level,Entity source,Vec3 pos,float power) {
+        if(pos!=null)com.yourname.radaraddon.destruction.WeaponDestruction.highExplosive(level,source,pos.x,pos.y,pos.z,power);
+    }
+    private static Vec3 closestOnAabb(AABB box,Vec3 pos) {
+        return new Vec3(Mth.clamp(pos.x,box.minX,box.maxX),Mth.clamp(pos.y,box.minY,box.maxY),Mth.clamp(pos.z,box.minZ,box.maxZ));
+    }
 }

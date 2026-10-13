@@ -86,7 +86,7 @@ public class NuclearcruisemissiletrailProcedure {
 						immediatesourceentity.getPersistentData().getDouble("target_z")))) == Blocks.AIR.defaultBlockState() && dis <= 1) {
 					if (!immediatesourceentity.level().isClientSide())
 						immediatesourceentity.discard();
-					Nuke_dynamite_explodeProcedure.execute(world, x, y, z);
+					Nuke_dynamite_explodeProcedure.execute(world, x, y, z, immediatesourceentity);
 					com.yourname.radaraddon.munitions.TaovNukeStrike.onNuclearBomb(world, x, y, z, immediatesourceentity);
 				}
 			}
@@ -95,7 +95,7 @@ public class NuclearcruisemissiletrailProcedure {
 				com.yourname.radaraddon.combat.CombatRangeConfig.CRUISE_FLY)) {
 			if (!immediatesourceentity.level().isClientSide())
 				immediatesourceentity.discard();
-			Nuke_dynamite_explodeProcedure.execute(world, x, y, z);
+			Nuke_dynamite_explodeProcedure.execute(world, x, y, z, immediatesourceentity);
 			com.yourname.radaraddon.munitions.TaovNukeStrike.onNuclearBomb(world, x, y, z, immediatesourceentity);
 		}
 	}

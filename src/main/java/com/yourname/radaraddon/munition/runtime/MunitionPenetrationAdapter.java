@@ -20,7 +20,7 @@ public final class MunitionPenetrationAdapter {
         var block=level.getBlockState(cell);
         if(WeaponSolids.passesThrough(block))return MunitionContactDecision.CONTINUE;
         double cost=EarthPenetratorOps.logicalResistance(level,cell,block);
-        if(!Double.isFinite(cost) || cost>=90)return MunitionContactDecision.DETONATE;
+        if(!Double.isFinite(cost) || cost>=90 || cost>state.remainingLayers)return MunitionContactDecision.DETONATE;
         // Commit budget before invoking neighbor callbacks. A repeated sequence cannot punch twice.
         state.remainingLayers=Math.max(0,state.remainingLayers-cost);
         state.appliedSequence=state.sequence;

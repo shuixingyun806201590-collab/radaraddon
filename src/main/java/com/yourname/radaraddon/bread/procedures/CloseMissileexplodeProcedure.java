@@ -43,6 +43,7 @@ public class CloseMissileexplodeProcedure {
 			com.yourname.radaraddon.munitions.TaovHeBlast.strike(world, immediatesourceentity, x, y, z, 16.0F, false);
 			return;
 		}
+		if (!com.yourname.radaraddon.destruction.WeaponDestruction.beginTerminal(immediatesourceentity, new Vec3(x,y,z), 4)) return;
 		com.yourname.radaraddon.munitions.WeaponSpectacle.from(world, x, y, z, immediatesourceentity);
 		com.yourname.radaraddon.munitions.TaovHeBlast.strike(world, immediatesourceentity, x, y, z, 16.0F, true);
 		if (world instanceof Level _level) {

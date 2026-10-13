@@ -47,6 +47,7 @@ public class Agm2explodeProcedure {
 		if (com.yourname.radaraddon.munitions.WeaponFxGate.skipForeign(immediatesourceentity)) return;
 		if (!com.yourname.radaraddon.BreadMissileVsSafety.isArmed(immediatesourceentity))
 			return;
+		if (!com.yourname.radaraddon.destruction.WeaponDestruction.beginTerminal(immediatesourceentity, new Vec3(x,y,z), TaovHeBlast.AGM2_POWER)) return;
 		com.yourname.radaraddon.munitions.WeaponSpectacle.from(world, x, y, z, immediatesourceentity);
 
 		Vec3 origin = new Vec3(x, y, z);

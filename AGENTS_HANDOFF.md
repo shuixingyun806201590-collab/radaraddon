@@ -3,7 +3,7 @@
 更新时间：2026-10-13；维护本页前先重读，只修改自己的条目。
 
 ## 当前任务与范围
-- independent-eo / GPT：[光电+弹药探针](docs/ai/tasks/2026-10-13-eo-field-fixes.md)。合包DAB03EC7已按最新授权覆盖三包，旧包已备份。GitHub main交付，实机待验；D:/5未合并，无占用。
+- GPT：[破坏候选版/待验](docs/ai/tasks/2026-10-13-weapon-destruction.md)：三包1BC157C8已备份部署；保留Cursor C3/H1/H2；3093回归/54入口源码过，游戏、压力及剩余架构缺口未过。D:/5其他工作不合并。
 - `ds-ai-workbench-v2` / Grok待实施、GPT代码验收：[工坊](docs/ai/tasks/2026-10-13-ds-ai-workbench-grok.md)；[学习脑/联合AI](docs/ai/tasks/2026-10-13-ds-learning-brain-grok.md)。蓝图模块与学习/协同规格就绪，已补雷达导弹实际接口及64项代码检查；未实现、训练或部署。
 - `agm-complete-20261013` / 总范围未完：[AGM总交接](docs/ai/tasks/2026-10-13-agm-complete-grok.md)。A11未迁移，实机未验。
 - `munition-terrain-perf-20261013` / P1已交：[区块卡](docs/ai/tasks/2026-10-13-munition-terrain-perf-grok.md)。无性能采样，不能标达成。

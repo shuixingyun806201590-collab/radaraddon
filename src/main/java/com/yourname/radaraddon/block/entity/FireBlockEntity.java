@@ -155,7 +155,7 @@ public class FireBlockEntity extends BlockEntity {
 			entity.crackFuel(sl, fuel, level.getBlockState(fuel));
 			entity.cookTicks++;
 			if (entity.cookTicks >= FORCE_CHAR_TICKS) {
-				entity.fallbackReplaceOrBreak(sl, fuel, level.getBlockState(fuel));
+				entity.crackFuel(sl, fuel, level.getBlockState(fuel));
 				entity.cookTicks = 0;
 			}
 		} else {
@@ -184,39 +184,12 @@ public class FireBlockEntity extends BlockEntity {
 			}
 		}
 		try {
-			CreateBigCannons.BLOCK_DAMAGE.damageBlock(fuel, added, fuelState, sl, this::onArmorFail);
+			com.yourname.radaraddon.destruction.WeaponDestructionService.damageCell(sl, fuel, added, false);
 		} catch (Throwable ignored) {
-			this.fallbackReplaceOrBreak(sl, fuel, fuelState);
+			com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("Fire material damage could not be queued at {}", fuel);
 		}
 	}
 
-	private void onArmorFail(Level lvl, BlockPos p) {
-		this.fallbackReplaceOrBreak(lvl, p, lvl.getBlockState(p));
-	}
-
-	private void fallbackReplaceOrBreak(Level level, BlockPos pos, BlockState oldState) {
-		if (!isFuel(oldState)) {
-			return;
-		}
-		boolean alreadyChar = this.charred || isScorchedProduct(oldState);
-		if (alreadyChar || RANDOM.nextFloat() < 0.82f) {
-			if (level instanceof ServerLevel sl) {
-				WeakFireNerf.clear(sl, pos);
-			}
-			level.removeBlock(pos, false);
-			this.charred = false;
-			this.heat = 0.35f;
-			this.publishedPos = null;
-			puff(level, pos);
-			return;
-		}
-		Block product = PRODUCTS[RANDOM.nextInt(PRODUCTS.length)];
-		level.setBlock(pos, product.defaultBlockState(), 3);
-		this.charred = true;
-		this.heat = 1.0f;
-		this.publishNerf();
-		puff(level, pos);
-	}
 
 	private void publishNerf() {
 		if (!(this.level instanceof ServerLevel sl) || this.burnTargetPos == null) {

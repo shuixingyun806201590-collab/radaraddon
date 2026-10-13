@@ -99,7 +99,7 @@ public class NuclearbombtansheEntity extends AbstractArrow implements ItemSuppli
 		}
 		detonated = true;
 		Vec3 p = this.position();
-		Nuke_dynamite_explodeProcedure.executeAirbomb(this.level(), p.x, p.y, p.z);
+		Nuke_dynamite_explodeProcedure.executeAirbomb(this.level(), p.x, p.y, p.z, this);
 		TaovNukeStrike.onNuclearBomb(this.level(), p.x, p.y, p.z, this);
 		this.discard();
 	}

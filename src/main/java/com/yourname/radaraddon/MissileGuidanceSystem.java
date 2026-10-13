@@ -909,9 +909,9 @@ public class MissileGuidanceSystem {
         boolean airbomb = TaovNukeStrike.isNuclearAirbomb(missile);
         if (nuclear) {
             if (airbomb) {
-                Nuke_dynamite_explodeProcedure.executeAirbomb(level, p.x, p.y, p.z);
+                Nuke_dynamite_explodeProcedure.executeAirbomb(level, p.x, p.y, p.z, missile);
             } else {
-                Nuke_dynamite_explodeProcedure.execute(level, p.x, p.y, p.z);
+                Nuke_dynamite_explodeProcedure.execute(level, p.x, p.y, p.z, missile);
             }
             TaovNukeStrike.onNuclearBomb(level, p.x, p.y, p.z, missile);
             if (missile.isAlive()) missile.discard();

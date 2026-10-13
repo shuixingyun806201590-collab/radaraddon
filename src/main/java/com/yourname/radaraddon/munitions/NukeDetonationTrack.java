@@ -10,6 +10,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** 核弹飞行票。独立顶层类，禁止挂在 EventBus 的 {@code NukeDetonationGuard} 上。 */
 public final class NukeDetonationTrack {
+    public final java.util.UUID id;
 	public final ResourceKey<Level> dim;
 	public final boolean airbomb;
 	public Vec3 pos;
@@ -21,6 +22,7 @@ public final class NukeDetonationTrack {
 	public long fuseUntil;
 
 	public NukeDetonationTrack(ServerLevel level, Entity e) {
+        this.id=e.getUUID();
 		this.dim = level.dimension();
 		this.airbomb = TaovNukeStrike.isNuclearAirbomb(e);
 		this.pos = e.position();

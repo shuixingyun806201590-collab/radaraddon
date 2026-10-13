@@ -60,6 +60,7 @@ public final class MunitionAirburst {
 
     @SubscribeEvent(priority = EventPriority.NORMAL)
     public static void onExplosionDetonate(ExplosionEvent.Detonate event) {
+        if(event.getExplosion() instanceof com.yourname.radaraddon.destruction.DestructionExplosion)return;
         Level level = event.getLevel();
         if (level == null || level.isClientSide || !(level instanceof ServerLevel sl)) return;
         Explosion explosion = event.getExplosion();

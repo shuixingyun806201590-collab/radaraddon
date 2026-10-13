@@ -89,11 +89,12 @@ public final class BreadMineBoom {
             return;
         }
         BlockState cur = level.getBlockState(pos);
+        if (!(cur.getBlock() instanceof BreadMineBlock)) return;
         if (cur.getBlock() instanceof BreadMineBlock) {
             level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
         }
         GhostMineKind k = kind == null ? GhostMineKind.HE : kind;
-        Vec3 p = new Vec3(pos.getX() + 0.5, pos.getY() + 0.2, pos.getZ() + 0.5);
+        Vec3 p = com.yourname.radaraddon.destruction.BlastWorldPoint.fromStorage(level,new Vec3(pos.getX() + 0.5, pos.getY() + 0.2, pos.getZ() + 0.5)).value();
         playBoom(level, p);
         switch (k) {
             case GAS -> detonateGas(level, p);
@@ -103,7 +104,7 @@ public final class BreadMineBoom {
     }
 
     private static void detonateHe(ServerLevel level, Vec3 p) {
-        TaovHeBlast.detonate(level, null, p, 6.5F);
+        if (!com.yourname.radaraddon.destruction.WeaponDestruction.highExplosive(level,null,p.x,p.y,p.z,6.5F)) return;
         TaovHeBlast.splashNearbyShips(level, null, p, 6.5F, null);
         AABB box = new AABB(p, p).inflate(5.5);
         for (Entity e : level.getEntities(null, box)) {
