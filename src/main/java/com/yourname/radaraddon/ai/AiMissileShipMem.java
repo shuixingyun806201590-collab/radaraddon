@@ -7,6 +7,7 @@ public final class AiMissileShipMem {
 
 	public int mslCool;
 	public int salvoLeft;
+	public int launchFails;
 	public int salvoGap;
 	public long tgtId;
 	public int smokeCool;

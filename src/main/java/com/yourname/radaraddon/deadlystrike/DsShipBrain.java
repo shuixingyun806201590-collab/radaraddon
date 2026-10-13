@@ -44,6 +44,8 @@ public final class DsShipBrain {
 
 	private static void tickShip(ServerLevel level, VsShipCache.CachedShip ship) {
 		long id = ship.id();
+        if (com.yourname.radaraddon.deadlystrike.v2.DsStagingGate.blocks(id)) return;
+        if (com.yourname.radaraddon.deadlystrike.v2.DsV2Bindings.engaged(id)) return;
 		DsLoadout load = DsLoadoutScan.of(level, id);
 		if (load.hasAirBrain || BvrAirGhost.isPiloted(id)) {
 			return;

@@ -2,6 +2,7 @@ package com.yourname.radaraddon.block.entity;
 
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.ai.FighterAirPilot;
+import com.yourname.radaraddon.deadlystrike.DsBrainV2Attach;
 import com.yourname.radaraddon.deadlystrike.DsBomberAirframe;
 import com.yourname.radaraddon.deadlystrike.DsConsoleHost;
 import com.yourname.radaraddon.deadlystrike.DsAirPilotClaim;
@@ -26,6 +27,16 @@ public class BvrAirBrainBlockEntity extends BlockEntity implements DsConsoleHost
 	private DsEngagePolicy policy = DsEngagePolicy.fromDifficulty(2);
 	private boolean customProgram;
 	private DsGraphProgram program;
+	private String brainV2 = "";
+    private net.minecraft.nbt.Tag rawBrainV2;
+    private String runtimeV2 = "";
+	private String deployMarker = "";
+	private boolean savedBomber;
+	private boolean savedAgm;
+	private boolean savedBvr;
+	private boolean savedFox2;
+	private boolean savedHeli;
+	private boolean savedHeliAgm;
 	private boolean bomber;
 	private boolean agm;
 	private boolean fox2;
@@ -53,8 +64,37 @@ public class BvrAirBrainBlockEntity extends BlockEntity implements DsConsoleHost
 		return program;
 	}
 
+	public void applyBrainV2(String text) {
+		rawBrainV2 = null;
+        brainV2 = text == null ? "" : text;
+		setChanged();
+	}
+
+	public String brainText() {
+		return rawBrainV2 != null && !(rawBrainV2 instanceof net.minecraft.nbt.StringTag) ? "invalid-v2-nbt" : (brainV2 == null ? "" : brainV2);
+	}
+
+	public String deployMarker() {
+		return deployMarker == null ? "" : deployMarker;
+	}
+
+	public void savedTokens(java.util.List<String> into) {
+		if (into == null) {
+			return;
+		}
+		if (savedBomber) into.add("flag:dsBomber");
+		if (savedAgm) into.add("flag:dsAgm");
+		if (savedBvr) into.add("flag:dsBvr");
+		if (savedFox2) into.add("flag:dsFox2");
+		if (savedHeli) into.add("flag:dsHeli");
+		if (savedHeliAgm) into.add("flag:dsHeliAgm");
+	}
+
 	@Override
 	public DsGraphProgram defaultProgram() {
+		if (!brainText().isBlank()) {
+			return program == null ? DsGraphProgram.starter() : program;
+		}
 		rememberBomber();
 		rememberBvr();
 		rememberFox2();
@@ -84,6 +124,7 @@ public class BvrAirBrainBlockEntity extends BlockEntity implements DsConsoleHost
 
 	@Override
 	public void applyLocal(DsEngagePolicy next, boolean custom, DsGraphProgram graph) {
+        if (!brainText().isBlank()) return;
 		policy = next == null ? DsEngagePolicy.fromDifficulty(2) : next;
 		customProgram = custom && graph != null && !graph.isEmpty();
 		program = customProgram ? new DsGraphProgram(graph.copyNodes()) : null;
@@ -95,7 +136,7 @@ public class BvrAirBrainBlockEntity extends BlockEntity implements DsConsoleHost
 	public void detach() {
 		Level world = getLevel();
 		long ship = DsConsoleOps.shipOf(world, getBlockPos());
-		if (ship > 0L) {
+		if (ship > 0L && DsBrainV2Attach.release(getLevel(), getBlockPos(), ship)) {
 			DsHooks.clear(ship);
 		}
 	}
@@ -112,16 +153,20 @@ public class BvrAirBrainBlockEntity extends BlockEntity implements DsConsoleHost
 		if (myId == 0L) {
 			return;
 		}
-		if (!e.agm && (sl.getGameTime() % 20L) == 0L && e.bomberScanLeft < 40) {
-			e.rememberBomber();
-			if (!e.agm) {
-				e.bomberScanLeft++;
+		if (!com.yourname.radaraddon.deadlystrike.DsRtbExchange.hostReady(sl, pos, e.deployMarker())) return;
+        DsBrainV2Attach.ensure(sl, pos, e.brainText(), e.runtimeV2);
+		if (e.brainText().isBlank()) {
+			if (!e.agm && (sl.getGameTime() % 20L) == 0L && e.bomberScanLeft < 40) {
+				e.rememberBomber();
+				if (!e.agm) {
+					e.bomberScanLeft++;
+				}
 			}
-		}
-		if (!e.bvr && !e.fox2 && !e.heli && (sl.getGameTime() % 20L) == 0L) {
-			e.rememberBvr();
-			e.rememberFox2();
-			e.rememberHeli();
+			if (!e.bvr && !e.fox2 && !e.heli && (sl.getGameTime() % 20L) == 0L) {
+				e.rememberBvr();
+				e.rememberFox2();
+				e.rememberHeli();
+			}
 		}
 		DsConsoleOps.push(e);
 		if (DsAirPilotClaim.tryOnce(myId, sl.getGameTime())) {
@@ -144,6 +189,7 @@ public class BvrAirBrainBlockEntity extends BlockEntity implements DsConsoleHost
 	@Override
 	protected void saveAdditional(CompoundTag tag) {
 		super.saveAdditional(tag);
+        if (!deployMarker().isBlank()) tag.putString("dsDeploy", deployMarker());
 		pilot.save(tag);
 		tag.put("pol", policy.save());
 		tag.putBoolean("custom", customProgram);
@@ -168,6 +214,12 @@ public class BvrAirBrainBlockEntity extends BlockEntity implements DsConsoleHost
 		if (customProgram && program != null) {
 			tag.put("prog", program.save());
 		}
+		if (rawBrainV2 != null) tag.put("dsBrainV2", rawBrainV2.copy());
+        else if (brainV2 != null && !brainV2.isBlank()) tag.putString("dsBrainV2", brainV2);
+        if (!brainText().isBlank()) {
+            runtimeV2 = DsBrainV2Attach.state(level, worldPosition, runtimeV2);
+            tag.putString("dsBrainV2Runtime", runtimeV2);
+        }
 	}
 
 	@Override
@@ -177,6 +229,30 @@ public class BvrAirBrainBlockEntity extends BlockEntity implements DsConsoleHost
 		policy = DsEngagePolicy.load(tag.getCompound("pol"));
 		customProgram = tag.getBoolean("custom");
 		program = customProgram ? DsGraphProgram.load(tag.getCompound("prog")) : null;
+		rawBrainV2 = tag.contains("dsBrainV2") ? tag.get("dsBrainV2").copy() : null;
+        brainV2 = tag.getString("dsBrainV2");
+        runtimeV2 = tag.getString("dsBrainV2Runtime");
+		deployMarker = tag.getString("dsDeploy");
+		savedBomber = tag.getBoolean("dsBomber");
+		savedAgm = tag.getBoolean("dsAgm");
+		savedBvr = tag.getBoolean("dsBvr");
+		savedFox2 = tag.getBoolean("dsFox2");
+		savedHeli = tag.getBoolean("dsHeli");
+		savedHeliAgm = tag.getBoolean("dsHeliAgm");
+		if (program != null && program.isEmpty() && (brainV2 == null || brainV2.isBlank())) {
+			customProgram = false;
+			program = null;
+		}
+		if (!brainText().isBlank()) {
+			agm = tag.getBoolean("dsAgm");
+			bvr = tag.getBoolean("dsBvr");
+			fox2 = tag.getBoolean("dsFox2");
+			heliAgm = tag.getBoolean("dsHeliAgm");
+			heli = tag.getBoolean("dsHeli");
+			bomber = tag.getBoolean("dsBomber");
+			bomberScanLeft = agm ? 40 : 0;
+			return;
+		}
 		if (program != null && program.isEmpty()) {
 			customProgram = false;
 			program = null;

@@ -1,7 +1,9 @@
 package com.yourname.radaraddon.client;
 
 import com.yourname.radaraddon.deadlystrike.DsBuiltinGroups;
+import com.yourname.radaraddon.deadlystrike.DsFileWrite;
 import com.yourname.radaraddon.deadlystrike.DsGraphProgram;
+import com.yourname.radaraddon.deadlystrike.DsGroupPreserve;
 import com.yourname.radaraddon.deadlystrike.DsLibraryEntry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.nbt.CompoundTag;
@@ -44,6 +46,9 @@ public final class DsGroupFiles {
 	}
 
 	public static void ensurePreset() {
+		if (!DsGroupPreserve.mayDeleteWhileListing(LEGACY_AGM + EXT)) {
+			return;
+		}
 		try {
 			Files.deleteIfExists(dir().resolve(sanitize(LEGACY_AGM) + EXT));
 		} catch (IOException ignored) {
@@ -134,8 +139,9 @@ public final class DsGroupFiles {
 		e.time = System.currentTimeMillis();
 		e.note = "group";
 		Path dest = dir().resolve(e.name + EXT);
-		byte[] raw = toBytes(e.save());
-		Files.write(dest, raw);
+		if (!DsFileWrite.write(dest, toBytes(e.save()))) {
+			throw new IOException("group write failed");
+		}
 	}
 
 	public static void delete(String name) {

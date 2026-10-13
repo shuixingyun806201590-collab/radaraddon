@@ -1,9 +1,13 @@
 # 当前交接（短索引，禁止追加长流水）
 
-更新时间：2026-10-12；维护本页前先重读，只修改自己的条目。
+更新时间：2026-10-13；维护本页前先重读，只修改自己的条目。
 旧会话已加载的长指令可能仍在上下文：请重新读根 AGENTS；新规则不要求全文读取历史。
 
 ## 当前任务与范围
+- GPT：[破坏候选版/待验](D:/5-eo-20261013/docs/ai/tasks/2026-10-13-weapon-destruction.md)：三包1BC157C8已备份部署；保留Cursor C3/H1/H2；3093回归/54入口源码过，游戏、压力及剩余架构缺口未过。D:/5其他工作不合并。
+- `ds-ai-workbench-v2` / Grok：[清单待验收](docs/ai/tasks/2026-10-13-ds-ai-workbench-grok.md)。旧图/能力/伴随/支付已接。协议7，352项，未部署，不放行V3。
+- `stability-net` / Grok：[编号](docs/ai/tasks/2026-10-12-stability-followup.md)。视奸请求改走 ext。主 354 / ext 2。未打包，实机未验。
+- `ds-learning-b2` / Grok：[返修中](docs/ai/tasks/2026-10-13-ds-learning-b2-fix.md)。接线已补，284项；封存被工坊挡住，未放行B3，未部署。
 - `munition-final-audit` / GPT：[全批验收与修复](docs/ai/tasks/2026-10-12-munition-final-audit.md)，本轮代码修复/封存/三包部署完成，无占用。仍仅kind0–5首批，不能写全弹种G0–G4通过；实机/压力/弹间扫掠等缺口见卡。
 - `munition-g34-core` / GPT：[G3修复/G4接口已交付](docs/ai/tasks/2026-10-12-munition-g34-core.md)，占用结束。失锁/哑弹已修，计算器与穿透接口已补。G4首批见下方，整批未实机验收。
 - `munition-g2-core` / GPT：[控制/预测前置](docs/ai/tasks/2026-10-12-munition-g2-core.md)已交付，无占用。最新发行见下方 G4。
@@ -18,11 +22,11 @@
 - `workflow-20261012` / GPT：[工作模式整理已完成](docs/ai/tasks/2026-10-12-workspace-workflow.md)，没有占用游戏源码。
 - `munition-g4-heap` / Grok：[G4 HE/AP](docs/ai/tasks/2026-10-12-munition-grok-batches.md)。kind 5。通道 5，主353/schema3。CORE/导引/特殊弹头仍走旧路径。三包已覆盖，实机未验。
 - `munition-terrain-baseheight` / Grok：[基础高度](docs/ai/tasks/2026-10-12-munition-terrain-followup.md)。第1–2项完成，服务默认关。第3–7项未做。
-- [稳定性待验](docs/ai/tasks/2026-10-12-stability-followup.md)：尚未开始修复；owner 待分配，不能写成“已解决”。
+- [稳定性待验](docs/ai/tasks/2026-10-12-stability-followup.md)：网络编号已改代码。预览、类加载、手办仍待运行。
 - 原有其他会话是否仍在运行未知；不要把旧流水的职责表当实时锁。动共享文件前核对文件变化和用户当前任务。
 
 ## 运行/发布基线（有日期的快照，不替代现场核对）
-- 2026-10-12 GPT验收修复：海猴/TAOV2/2.3c同 SHA256 `2923C5744B8EA5F34642BC843F0498076424FC609B31A98109BD92092A9F458C`，57443825字节。主353/弹药6/schema3。覆盖前无Java；专用服未部署。旧Grok G4包 `7E416326…`已备份。
+- 2026-10-13 近距寻的探针：海猴/TAOV2/2.3c同包，57,753,757字节，SHA256 `261A10922CD318131A5CD46ED272BF5971282F5E2817D4CF1465CCE18CBB8AD8`。源码 `D:/5-eo-20261013`。覆盖时海猴仍开着，须全退再进。主353/弹药6。专用服未部署。
 - 日常动态信息：`python tools/ai/workspace.py context`；部署前加 `--hash`，核对所有目标与源码范围。
 - 构建/部署及双端要求：[环境说明](AGENTS_DEV_ENV.md)。**必须双端同jar全退再进**，不用重新入库。schema3存档降级旧jar需配套旧存档。
 - `D:/5-hot352` 为旧玩家测试样品，不能把主线升协议包放进去；细则见 [边界约定](docs/ai/BOUNDARIES.md)。
@@ -33,8 +37,8 @@
 
 ## 最近结果（最多 3 条）
 - 2026-10-12 GPT验收：修虚拟IR寻的、重复接入解析、点火错峰和尾烟。final_runtime36、registry65、client141、原核心/存档回归通过；封存g4core9408。GitHub main获用户授权；实机未验。
-- 2026-10-12：G3 低空哑弹替身仍有效。地形高度第3–7项未做。
-- 2026-10-12 GPT：G34 计算器/穿透接口是本批依据。远距 15 发属于上一包，不是本包实测。
+- 2026-10-13：学习B2补齐弹体、落盘、动作环境和导弹合同，284项。封存被工坊挡住，未部署。
+- 2026-10-13：近距两发无跳过也无锁上。已加guide/tracked探针，三包57,753,757。制导逻辑未改。
 
 ## 去哪里查
 - 重要修复经验：[索引](工作经验/INDEX.md)；过程/失败试法在本任务卡，原始日志保留原路径。

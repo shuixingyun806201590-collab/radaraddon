@@ -66,6 +66,7 @@ public final class AiHeliGun {
 
 	public void tick(ServerLevel sl, Object ship, long myId, Object tgtShip, Vec3 tgtVel,
 			double fx, double fy, double fz) {
+		spawned = 0;
 		if (sl == null || ship == null || myId == 0L) {
 			return;
 		}
@@ -276,7 +277,15 @@ public final class AiHeliGun {
 		return aim;
 	}
 
-	private static boolean spawnAlong(ServerLevel sl, Vec3 spawn, Vec3 dir, long myId, boolean ap) {
+	private int spawned;
+
+	public int takeSpawned() {
+		int n = spawned;
+		spawned = 0;
+		return n;
+	}
+
+	private boolean spawnAlong(ServerLevel sl, Vec3 spawn, Vec3 dir, long myId, boolean ap) {
 		EntityType<?> type = ForgeRegistries.ENTITY_TYPES.getValue(ap ? AP_ID : FLAK_ID);
 		if (type == null) {
 			return false;
@@ -303,7 +312,8 @@ public final class AiHeliGun {
 		} else {
 			e.setDeltaMovement(dx * MUZZLE, dy * MUZZLE, dz * MUZZLE);
 		}
-		sl.addFreshEntity(e);
+		if (!sl.addFreshEntity(e)) return false;
+		spawned++;
 		return true;
 	}
 

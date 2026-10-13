@@ -17,6 +17,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class BvrAirGhost {
 
 	private static final ConcurrentHashMap<Long, FighterAirPilot> PILOTS = new ConcurrentHashMap<>();
+	private static final ConcurrentHashMap<Long, ServerLevel> WORLDS = new ConcurrentHashMap<>();
 	private static final ConcurrentHashMap<Long, Long> LAST_TICK = new ConcurrentHashMap<>();
 	private static final ConcurrentHashMap<Long, Long> FIT_AT = new ConcurrentHashMap<>();
 	private static final ConcurrentHashMap<Long, Byte> FIT = new ConcurrentHashMap<>();
@@ -40,11 +41,15 @@ public final class BvrAirGhost {
 		if (ship == null) return;
 		long myId = VS2ReflectionHelper.getShipId(ship);
 		if (myId == 0L) return;
+		ServerLevel previous = WORLDS.get(myId);
+		if (previous != null && previous != sl) removePilot(myId, previous);
 		long gt = sl.getGameTime();
+		WORLDS.put(myId, sl);
 		if (!shouldRun(sl, pos, myId, gt)) return;
 		if (!DsAirPilotClaim.tryOnce(myId, gt)) return;
 		LAST_TICK.put(myId, gt);
 		FighterAirPilot pilot = PILOTS.computeIfAbsent(myId, k -> new FighterAirPilot());
+		WORLDS.put(myId, sl);
 		pilot.tick(sl, pos, ship, myId);
 		if ((gt & 255L) == 0L) prune(sl);
 	}
@@ -58,8 +63,10 @@ public final class BvrAirGhost {
 		BvrAirFitScan scan = BvrAirFitScan.scan(sl, pos);
 		FIT_AT.put(myId, gt);
 		if (scan.brain || !scan.gear) {
+			removePilot(myId, sl);
+			WORLDS.put(myId, sl);
+			FIT_AT.put(myId, gt);
 			FIT.put(myId, FIT_SKIP);
-			PILOTS.remove(myId);
 			return false;
 		}
 		FIT.put(myId, FIT_RUN);
@@ -72,16 +79,32 @@ public final class BvrAirGhost {
 		return n.contains(".ai_air.") || n.contains(".experimental_ai.AiAir");
 	}
 
-	private static void prune(ServerLevel sl) {
+	public static void prune(ServerLevel sl) {
 		Iterator<Map.Entry<Long, FighterAirPilot>> it = PILOTS.entrySet().iterator();
 		while (it.hasNext()) {
 			long id = it.next().getKey();
-			if (VS2ReflectionHelper.getShipById(sl, id) == null) {
-				it.remove();
-				LAST_TICK.remove(id);
-				FIT_AT.remove(id);
-				FIT.remove(id);
+			Long last = LAST_TICK.get(id);
+			if (WORLDS.get(id) == sl && (VS2ReflectionHelper.getLoadedShipById(sl, id) == null
+					|| last == null || sl.getGameTime() - last > FIT_TTL)) {
+				removePilot(id, sl);
 			}
 		}
+	}
+
+	private static void removePilot(long id, ServerLevel level) {
+		FighterAirPilot pilot = PILOTS.remove(id);
+		if (pilot != null) pilot.onRemoved(level, null);
+		WORLDS.remove(id);
+		LAST_TICK.remove(id);
+		FIT_AT.remove(id);
+		FIT.remove(id);
+	}
+
+	public static void closeWorld(ServerLevel level) {
+		for (long id : WORLDS.keySet()) if (WORLDS.get(id) == level) removePilot(id, level);
+	}
+
+	public static void closeAll() {
+		for (long id : WORLDS.keySet()) removePilot(id, WORLDS.get(id));
 	}
 }
