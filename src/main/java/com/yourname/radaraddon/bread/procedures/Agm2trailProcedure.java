@@ -67,10 +67,6 @@ public class Agm2trailProcedure {
 			world.addParticle((SimpleParticleType) (MianbaosModernwarfareModParticleTypes.NEWSMOKE_2.get()), x, y, z, (Mth.nextDouble(RandomSource.create(), -0.5, 0.5)), (Mth.nextDouble(RandomSource.create(), -0.5, 0.5)),
 					(Mth.nextDouble(RandomSource.create(), -0.5, 0.5)));
 		}
-		if (immediatesourceentity.getPersistentData().getDouble("fadongji") <= 10) {
-			immediatesourceentity.setDeltaMovement(
-					new Vec3((immediatesourceentity.getDeltaMovement().x() * Math.pow(4.5, 0.1)), (immediatesourceentity.getDeltaMovement().y() * Math.pow(4.5, 0.1)), (immediatesourceentity.getDeltaMovement().z() * Math.pow(4.5, 0.1))));
-		}
 		if (!radarGuided && immediatesourceentity.getPersistentData().getBoolean("\u9501\u5B9A\u6A21\u5F0F") == true && immediatesourceentity.getPersistentData().getBoolean("\u5750\u6807\u6A21\u5F0F") == false) {
 			if (false && !world.getEntitiesOfClass(LivingEntity.class, AABB.ofSize(new Vec3(x, y, z), 600, 600, 600), e -> true).isEmpty() && !immediatesourceentity.getPersistentData().getBoolean("jamed")) {
 				{
@@ -117,15 +113,15 @@ public class Agm2trailProcedure {
 				angle = Math.toDegrees(Math.acos((dis_x * immediatesourceentity.getDeltaMovement().x() + dis_y * immediatesourceentity.getDeltaMovement().y() + dis_z * immediatesourceentity.getDeltaMovement().z()) / (dis * velocity)));
 				immediatesourceentity.getPersistentData().putDouble("fadongji2", (immediatesourceentity.getPersistentData().getDouble("fadongji2") + 1));
 				if (target_entity != null && immediatesourceentity.getPersistentData().getDouble("fadongji2") >= 11 && immediatesourceentity.getPersistentData().getDouble("fadongji2") <= 30) {
-					com.yourname.radaraddon.guidance.BreadPnSteer.toward(immediatesourceentity, target_entity.position(), false, 9.0, true, 0.5);
+					com.yourname.radaraddon.guidance.BreadPnSteer.toward(immediatesourceentity, target_entity.position(), false, 0.0, true, 0.5);
 				}
 				if (target_entity != null && immediatesourceentity.getPersistentData().getDouble("fadongji2") > 30) {
 					double horizLock = Math.sqrt(Math.pow(dis_x, 2) + Math.pow(dis_z, 2));
 					if (horizLock > 100) {
-						com.yourname.radaraddon.guidance.BreadPnSteer.toward(immediatesourceentity, target_entity.position(), false, 9.0, true);
+						com.yourname.radaraddon.guidance.BreadPnSteer.toward(immediatesourceentity, target_entity.position(), false, 0.0, true);
 					}
 					if (horizLock <= 100) {
-						com.yourname.radaraddon.guidance.BreadPnSteer.toward(immediatesourceentity, target_entity.position(), true, 9.0, false);
+						com.yourname.radaraddon.guidance.BreadPnSteer.toward(immediatesourceentity, target_entity.position(), true, 0.0, false);
 					}
 				}
 			}
@@ -152,15 +148,15 @@ public class Agm2trailProcedure {
 						immediatesourceentity.getPersistentData().getDouble("target_z"));
 				double fadongji = immediatesourceentity.getPersistentData().getDouble("fadongji");
 				if (fadongji < 10) {
-					com.yourname.radaraddon.guidance.BreadPnSteer.toward(immediatesourceentity, aim, false, 9.0, true);
+					com.yourname.radaraddon.guidance.BreadPnSteer.toward(immediatesourceentity, aim, false, 0.0, true);
 				} else if (fadongji >= 10 && fadongji <= 30) {
-					com.yourname.radaraddon.guidance.BreadPnSteer.toward(immediatesourceentity, aim, false, 9.0, true, 0.5);
+					com.yourname.radaraddon.guidance.BreadPnSteer.toward(immediatesourceentity, aim, false, 0.0, true, 0.5);
 				} else if (!MunitionFlightBudget.exceeded(immediatesourceentity, CombatRangeConfig.AGM_FLY)
 						&& fadongji <= 3000) {
 					if (horiz > 100) {
-						com.yourname.radaraddon.guidance.BreadPnSteer.toward(immediatesourceentity, aim, false, 9.0, true);
+						com.yourname.radaraddon.guidance.BreadPnSteer.toward(immediatesourceentity, aim, false, 0.0, true);
 					} else {
-						com.yourname.radaraddon.guidance.BreadPnSteer.toward(immediatesourceentity, aim, true, 9.0, false);
+						com.yourname.radaraddon.guidance.BreadPnSteer.toward(immediatesourceentity, aim, true, 0.0, false);
 					}
 				}
 			}

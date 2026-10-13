@@ -11,3 +11,5 @@
 唯一总入口：[AGM 完整修复与优化](docs/ai/tasks/2026-10-13-agm-complete-grok.md)。先读总卡，再按其链接读气动、区块两张子卡及验收细则。总卡新增AGM1–4、旧trail乘速、GPS极速旁路与模式/分类一致性要求，不能只执行之前两卡。
 
 顺序：入口登记/基线 → 气动与全部旁路 → 弹种/过靶 → 区块优化 → 分批迁移 → Grok回填A01–A12 → GPT独立验收。仓库以本机实际路径为准；不自动继续无关历史批次。
+
+返修 R1–R5 已改，回填见 [A01–A12](docs/ai/evidence/2026-10-13-aero-review/a01-a12.md)。[返修卡](docs/ai/tasks/2026-10-13-missile-aero-gpt-review.md)仍记录 607773a 不通过。GPT 尚未验收本次提交。

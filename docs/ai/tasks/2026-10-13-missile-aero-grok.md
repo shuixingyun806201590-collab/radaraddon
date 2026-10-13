@@ -2,7 +2,7 @@
 
 > 总交接：[AGM完整任务](2026-10-13-agm-complete-grok.md)。
 
-- 状态：review；owner：Grok / missile-aero-20261013；reviewer：GPT（本聊天）。Grok 不填写通过。
+- 状态：changes requested；owner：Grok / missile-aero-20261013；reviewer：GPT（本聊天）。Grok 不填写通过。
 - 基线：开工 `dc8adca67eeff4467c8eaf22b3519a072f8062a9`。本机工作区无 `D:\5`。
 - 用户目标：AGM/对地对海弹首次扑空高速空中目标后，几乎不能极限回转命中；空空/地空只在剩余能量与几何允许时少量成功。
 - 范围：旧气动、弹种差异、过靶与回归。不迁移全弹种，不改伤害/引信/配方/外部弹。
@@ -60,30 +60,6 @@
 
 ## Grok 交付 / GPT 最终验收
 
-- 当前：Grok 源码已交，提交 `fbddbbb830e794ce5ab300d3f76bcca6fe455cbc`，未 push。状态 review。GPT 源码审查 / 数值与替身 / 构建封存 / 实机玩法 / 部署均未填。不能把本卡写成通过。
-- 本机没有 `java`/`javac`/`JAVA_HOME`，`python` 只是 Microsoft Store 别名，`gradlew --version` 退出码 9009。`probe_flight_kernel.py`、`workspace.py check`、`compileJava`、`reobfJar`、sealCores、jar hash 都没跑。未部署，协议未改，不用重新入库。客户端/专用服实机未验。
-- 经验索引：[导弹气动增能与过靶](../../../工作经验/lessons/missile-aero-energy.md)。
-
-### 实际差异
-
-- `FlightKernelWork.integrateAero`：固定 4 子步。结构过载（格/秒²）变成格/tick 速度增量时除以 400，再除子步。纯转向用罗德里格旋转保持速率；推力、二次阻力、诱导阻力、重力分开加。零速不再补到 `minSpeed`。反向目标不再停在 0° 或一步翻面。`sample.gravity==false` 时内核每 tick 减 `0.025` 并让实体 `noGravity`；为 true 时内核不加，留给原版箭。内核不再用期望方向宣布过靶。
-- `availableG` / `turnDegCap` 与 `MissileDynamics` 去掉 10% 舵效、12 格/秒²、0.12° 和 8 格/秒速度地板。低动压连续变弱。`step()` 六自由度路径没改。
-- 二次阻力系数 `dragCoeff = 推力 / 极速²`，诱导系数单独存。AGM 持续过载 160/200 → 84/110，诱导 0.0095；中距空空 170/215 → 176/228，诱导 0.0016。巡航 60/78、反辐射 74/98、对地垂发 90/118。保留率字段仍留给点质量和条例高抛旧公式，气动积分不把它当 Cd。
-- `FlightPublisher` 同一游戏刻只从本刻快照积分一次；更旧的 bank 结果不能覆盖。关 flightCore 也走这条，不再走会补最低速的旧 `MissileSteering` 公式。
-- 对地/对海 `SurfacePass`：离架 12 tick、贴海、攻顶、垂发爬升不判错过。末段要连续 4 tick 远离、后向角 >100°、且转弯半径大于当前距离，才停同一目标的回头舵。空空/地空用 `AamRecover`：没过视场就继续，过了视场只有半径 < 距离×0.55 才允许再追。错过或过靶后跟踪循环仍 `hold`，不删弹、不改近炸。新 NBT：`radaraddon_pass_phase/min/recede/stamp/target`。没改 `radaraddon_overshoot` 的旧含义，没改协议和注册。
-
-### 箭矢边界（代码清点，未实测）
-
-实体 `tick` 先 `super.tick()`（箭矢 0.99 阻力；`noGravity` 时不加 0.05 重力），再跑 trail。制导在关卡 tick 末尾写速度。因此内核看到的输入已经含上一拍箭阻。没有全局关掉 `AbstractArrow` 阻力。发射后前 10 tick 的面包 `4.5^0.1` 加速仍留在 trail，属于离架边界，不是飞行中补最低速。
-
-### 固定场景（探针里，尚未执行）
-
-12 条预先写死：侧向位移 28/44，逃离速度 2.4/3.2/4.0，变向 tick 14/20。AGM 断言二次命中 0 且 12 条都是有效脱靶；空空二次命中 ≤2。另有静止目标直飞、贴海/攻顶整形不误判、同 tick 不重复计时、快照字段可恢复。容差写在探针断言里。
-
-### GPT 验收栏
-
-- 源码审查：
-- 数值与替身：
-- 构建封存：
-- 实机玩法：
-- 部署：
+- Grok实现提交 `fbddbbb`，交付卡 `607773a`；[原交付记录](../evidence/2026-10-13-aero-review/grok-delivery-607773a.txt)历史记录。
+- **GPT本轮不通过**：[验收返修卡、修改位置与提示词](2026-10-13-missile-aero-gpt-review.md)。新增探针5项失败，独立生产入口替身3项失败；旧kernel/G2/G3/G4回归通过。
+- R1–R4已改，两探针退出0。编译/jar/实机未做。回填见总卡证据。

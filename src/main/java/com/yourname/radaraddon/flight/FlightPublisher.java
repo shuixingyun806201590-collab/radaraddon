@@ -23,6 +23,10 @@ public final class FlightPublisher {
     static final String NBT_PRE_VX = "radaraddon_pre_vx";
     static final String NBT_PRE_VY = "radaraddon_pre_vy";
     static final String NBT_PRE_VZ = "radaraddon_pre_vz";
+    static final String NBT_PRE_HAS_BODY = "radaraddon_pre_has_body";
+    static final String NBT_PRE_BX = "radaraddon_pre_bx";
+    static final String NBT_PRE_BY = "radaraddon_pre_by";
+    static final String NBT_PRE_BZ = "radaraddon_pre_bz";
     static final String NBT_STEP = "radaraddon_flight_step";
     static final String NBT_STEP_WRITE = "radaraddon_flight_write";
 
@@ -177,24 +181,22 @@ public final class FlightPublisher {
         s.dragCoeff = profile.dragCoeff();
         s.inducedCoeff = profile.inducedCoeff();
         var tag = missile.getPersistentData();
-        if (s.aero && tag.contains(NBT_BODY_X)) {
+        boolean frozen = tag.getLong(NBT_PRE_TICK) == s.gameTime && tag.contains(NBT_PRE_VX);
+        boolean frozenBody = frozen && tag.getInt(NBT_PRE_HAS_BODY) == 1;
+        if (s.aero && frozenBody) {
+            Vec3 stored = new Vec3(tag.getDouble(NBT_PRE_BX), tag.getDouble(NBT_PRE_BY), tag.getDouble(NBT_PRE_BZ));
+            Vec3 body = MunitionKinematics.toWorldDir(missile, stored);
+            s.bodyX = body.x;
+            s.bodyY = body.y;
+            s.bodyZ = body.z;
+            alignBodyToVelocity(s, body, vel, kind);
+        } else if (s.aero && !frozen && tag.contains(NBT_BODY_X)) {
             Vec3 stored = new Vec3(tag.getDouble(NBT_BODY_X), tag.getDouble(NBT_BODY_Y), tag.getDouble(NBT_BODY_Z));
             Vec3 body = MunitionKinematics.toWorldDir(missile, stored);
             s.bodyX = body.x;
             s.bodyY = body.y;
             s.bodyZ = body.z;
-            if (kind.isIr() && vel.lengthSqr() > 1.0e-6) {
-                double sp = vel.length();
-                double bl = Math.sqrt(body.x * body.x + body.y * body.y + body.z * body.z);
-                double align = bl > 1.0e-6
-                        ? (body.x * vel.x + body.y * vel.y + body.z * vel.z) / (bl * sp)
-                        : 1.0;
-                if (align < 0.0) {
-                    s.bodyX = vel.x / sp;
-                    s.bodyY = vel.y / sp;
-                    s.bodyZ = vel.z / sp;
-                }
-            }
+            alignBodyToVelocity(s, body, vel, kind);
         } else {
             double sp = vel.length();
             if (sp > 1.0e-6) {
@@ -242,6 +244,20 @@ public final class FlightPublisher {
         return s;
     }
 
+    private static void alignBodyToVelocity(FlightSample s, Vec3 body, Vec3 vel, AamKind kind) {
+        if (!kind.isIr() || vel.lengthSqr() <= 1.0e-6) return;
+        double sp = vel.length();
+        double bl = Math.sqrt(body.x * body.x + body.y * body.y + body.z * body.z);
+        double align = bl > 1.0e-6
+                ? (body.x * vel.x + body.y * vel.y + body.z * vel.z) / (bl * sp)
+                : 1.0;
+        if (align < 0.0) {
+            s.bodyX = vel.x / sp;
+            s.bodyY = vel.y / sp;
+            s.bodyZ = vel.z / sp;
+        }
+    }
+
     private static void rememberMotion(Entity missile) {
         if (missile == null) return;
         long now = gameTime(missile);
@@ -253,6 +269,14 @@ public final class FlightPublisher {
         tag.putDouble(NBT_PRE_VX, vel.x);
         tag.putDouble(NBT_PRE_VY, vel.y);
         tag.putDouble(NBT_PRE_VZ, vel.z);
+        if (tag.contains(NBT_BODY_X)) {
+            tag.putInt(NBT_PRE_HAS_BODY, 1);
+            tag.putDouble(NBT_PRE_BX, tag.getDouble(NBT_BODY_X));
+            tag.putDouble(NBT_PRE_BY, tag.getDouble(NBT_BODY_Y));
+            tag.putDouble(NBT_PRE_BZ, tag.getDouble(NBT_BODY_Z));
+        } else {
+            tag.putInt(NBT_PRE_HAS_BODY, 0);
+        }
     }
 
     private static Vec3 motionForStep(Entity missile) {

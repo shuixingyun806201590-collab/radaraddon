@@ -68,10 +68,6 @@ public class Agm1trailProcedure {
 			world.addParticle((SimpleParticleType) (MianbaosModernwarfareModParticleTypes.NEWSMOKE_2.get()), x, y, z, (Mth.nextDouble(RandomSource.create(), -0.5, 0.5)), (Mth.nextDouble(RandomSource.create(), -0.5, 0.5)),
 					(Mth.nextDouble(RandomSource.create(), -0.5, 0.5)));
 		}
-		if (immediatesourceentity.getPersistentData().getDouble("fadongji") <= 10) {
-			immediatesourceentity.setDeltaMovement(
-					new Vec3((immediatesourceentity.getDeltaMovement().x() * Math.pow(4.5, 0.1)), (immediatesourceentity.getDeltaMovement().y() * Math.pow(4.5, 0.1)), (immediatesourceentity.getDeltaMovement().z() * Math.pow(4.5, 0.1))));
-		}
 		if (!radarGuided && immediatesourceentity.getPersistentData().getBoolean("\u9501\u5B9A\u6A21\u5F0F") == true && immediatesourceentity.getPersistentData().getBoolean("\u5750\u6807\u6A21\u5F0F") == false) {
 			channel = immediatesourceentity.getPersistentData().getString("\u9891\u9053");
 			// 禁止 600 格全实体扫描：VS2 会膨胀 AABB 并拖死服务器；火控制导已接管
@@ -122,7 +118,7 @@ public class Agm1trailProcedure {
 		if (MunitionFlightBudget.exceeded(immediatesourceentity, CombatRangeConfig.AGM_FLY)
 				|| immediatesourceentity.getPersistentData().getDouble("fadongji") > 3000) {
 					if (angle <= 90 && target != null) {
-						com.yourname.radaraddon.guidance.BreadPnSteer.toward(immediatesourceentity, target.position(), dis <= 80.0, 9.0, false);
+						com.yourname.radaraddon.guidance.BreadPnSteer.toward(immediatesourceentity, target.position(), dis <= 80.0, 0.0, false);
 					}
 				}
 			}
@@ -155,7 +151,7 @@ public class Agm1trailProcedure {
 					&& immediatesourceentity.getPersistentData().getDouble("fadongji") <= 3000
 					&& dis > 5.0 && velocity > 0.05) {
 				com.yourname.radaraddon.guidance.BreadPnSteer.toward(immediatesourceentity, steerAim,
-						dis <= 80.0, 9.0, false);
+						dis <= 80.0, 0.0, false);
 			}
 		}
 		boolean gpsHome = !radarGuided && immediatesourceentity.getPersistentData().getBoolean("\u9501\u5B9A\u6A21\u5F0F") == false

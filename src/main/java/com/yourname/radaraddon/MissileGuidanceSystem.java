@@ -943,7 +943,8 @@ public class MissileGuidanceSystem {
         if (full.contains("nuclear") || simple.contains("nuclear") || full.contains("nuke")) {
             return new String[]{"Nuke_dynamite_explodeProcedure"};
         }
-        if (simple.contains("agm2") || full.contains("agm2") || full.contains("agm_2")) {
+        if (com.yourname.radaraddon.guidance.AgmFamily.topAttack(simple)
+                || com.yourname.radaraddon.guidance.AgmFamily.topAttack(full)) {
             return new String[]{"Agm2explodeProcedure", "AgmexplodeProcedure"};
         }
         if (simple.contains("agm") || full.contains("agm")) {

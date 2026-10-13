@@ -1,0 +1,2 @@
+Controlled 10000 steps allocated bytes: 0
+PASS 9408 G4+G2 assertions; actual core/predictor, no game performance claim

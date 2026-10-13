@@ -67,8 +67,11 @@ public class AeroProbe {
   check("0.49 deg stays small", ya>0 && ya<1.0);
   check("0.51 turns at least as far", yb+1.0e-6>=ya && yb<1.0);
   FlightSample rev=base(); rev.desiredX=-1; rev.desiredZ=0;
-  double yr=yaw(fly(rev));
-  check("reverse does not stick or flip", yr>0.15 && yr<40);
+  FlightWrite rw=fly(rev);
+  double rsp=speed(rw);
+  double deflection=rsp>1e-9?Math.toDegrees(Math.acos(Math.max(-1,Math.min(1,rw.vx/rsp)))):180;
+  System.out.printf(java.util.Locale.ROOT, "reverse deflection=%.6f%n", deflection);
+  check("reverse does not stick or flip", deflection>0.05 && deflection<90);
   FlightSample slow=base(); slow.vx=0.05; slow.minControlSpeed=2.5; slow.desiredX=0; slow.desiredZ=1; slow.bodyX=1;
   check("low dynamic pressure does not spin", Math.abs(yaw(fly(slow)))<0.5);
   FlightSample z=base(); z.vx=0; z.bodyX=1; z.desiredX=1; z.powered=false;
@@ -103,12 +106,11 @@ public class AeroProbe {
   for (double f : flee) for (int z : jinkZ) for (int tJink : when) {
    n++;
    Body m=new Body(); m.y=80; m.vx=agm?3.3:5.0; m.bx=1;
-   double passX=30;
+   double tx=36, tz=z*0.15, tvx=0, tvz=0;
    SurfacePassSnap snap=new SurfacePassSnap();
-   boolean opened=false; double minAfter=1e9; boolean hitSecond=false; boolean close=false;
+   boolean separated=false; double minAfter=1e9; boolean hitSecond=false; boolean firstHit=false;
    for (int t=0;t<160;t++) {
-    double tx=passX, tz=0, tvx=0, tvz=0;
-    if (t>=tJink) { tz=z; tvz=f; }
+    if (t==tJink) tvz=f;
     double dx=tx-m.x, dz=tz-m.z, dist=Math.hypot(dx, dz);
     double sp=Math.hypot(m.vx, m.vz);
     double rear=0;
@@ -133,19 +135,19 @@ public class AeroProbe {
     FlightWrite w=fly(s);
     m.x+=w.vx; m.y+=w.vy; m.z+=w.vz; m.vx=w.vx; m.vy=w.vy; m.vz=w.vz;
     m.bx=w.bodyX; m.by=w.bodyY; m.bz=w.bodyZ;
-    tx=passX; tz=t+1>=tJink?z:0; tvz=t+1>=tJink?f:0;
+    tx+=tvx; tz+=tvz;
     dx=tx-m.x; dz=tz-m.z; dist=Math.hypot(dx, dz);
     if (t<tJink) continue;
     if (dist<minAfter) minAfter=dist;
-    if (!opened && t>tJink+3 && dist>minAfter+6) opened=true;
-    else if (opened && dist<4) hitSecond=true;
-    if (!opened && dist<4) close=true;
+    if (!separated && rear>Math.toRadians(100) && t>tJink+3 && dist>minAfter+6) separated=true;
+    if (!separated && dist<4) { firstHit=true; break; }
+    if (separated && dist<4) { hitSecond=true; break; }
    }
-   if (minAfter>6) valid++;
+   if (!firstHit && minAfter>6) valid++;
    if (hitSecond) second++;
-   if (close) immediate++;
-   System.out.printf(java.util.Locale.ROOT, "%s case %d jink=%d flee=%.1f when=%d min=%.2f second=%s close=%s phase=%d%n",
-    agm?"AGM":"AAM", n, z, f, tJink, minAfter, hitSecond, close, agm?snap.phase:-1);
+   if (firstHit) immediate++;
+   System.out.printf(java.util.Locale.ROOT, "%s case %d jink=%d flee=%.1f when=%d min=%.2f second=%s first=%s phase=%d%n",
+    agm?"AGM":"AAM", n, z, f, tJink, minAfter, hitSecond, firstHit, agm?snap.phase:-1);
   }
   return new int[]{second, valid, immediate};
  }
@@ -156,7 +158,9 @@ public class AeroProbe {
   int[] aam=evade(false);
   check("agm second hits are zero", agm[0]==0);
   check("agm matrix has valid misses", agm[1]>=12);
-  check("aam second hits stay rare", aam[0]<=2);
+  System.out.println("forwardHemisphereAamContacts="+aam[0]);
+  check("close aft aspect is denied", !AamRecover.allow(Math.PI, Math.toRadians(90), 5, FlightAeroCoeff.AAM_MED_G_MID, 24));
+  check("far aft aspect can still be allowed", AamRecover.allow(Math.PI, Math.toRadians(90), 5, FlightAeroCoeff.AAM_MED_G_MID, 200));
   Body m=new Body(); m.y=80; m.vx=2.4; m.bx=1;
   double min=1e9; SurfacePassSnap snap=new SurfacePassSnap();
   for (int t=0;t<220;t++) {
@@ -176,10 +180,32 @@ public class AeroProbe {
    FlightWrite w=fly(s);
    m.x+=w.vx; m.y+=w.vy; m.z+=w.vz; m.vx=w.vx; m.vy=w.vy; m.vz=w.vz;
    m.bx=w.bodyX; m.by=w.bodyY; m.bz=w.bodyZ;
-   min=Math.min(min, dist);
+   double after=Math.hypot(Math.hypot(90-m.x, -m.z), 80-m.y);
+   min=Math.min(min, after);
+   if (after<4) break;
   }
   System.out.printf(java.util.Locale.ROOT, "ship attack min=%.3f phase=%d%n", min, snap.phase);
   check("reachable ship attack hits", min<4 && snap.phase!=SurfacePassSnap.MISSED);
+  Body lead=new Body(); lead.y=80; lead.vx=5.0; lead.bx=1;
+  double leadMin=1e9;
+  for (int t=0;t<80;t++) {
+   double tx=20+t*2.0, dx=tx-lead.x, dist=Math.abs(dx);
+   double sp=Math.abs(lead.vx);
+   double rear=dx*lead.vx<0 && sp>1e-6 && dist>1e-6 ? Math.PI : 0;
+   boolean allow=AamRecover.allow(rear, Math.toRadians(90), sp, FlightAeroCoeff.AAM_MED_G_MID, dist);
+   FlightSample s=role(false);
+   s.px=lead.x; s.py=lead.y; s.pz=lead.z; s.vx=lead.vx; s.vy=lead.vy; s.vz=lead.vz;
+   s.bodyX=lead.bx; s.bodyY=lead.by; s.bodyZ=lead.bz;
+   if (allow && dist>1e-6) s.desiredX=Math.copySign(1, dx);
+   else s.desiredX=lead.vx>=0?1:-1;
+   FlightWrite w=fly(s);
+   lead.x+=w.vx; lead.vx=w.vx; lead.bx=w.bodyX; lead.by=w.bodyY; lead.bz=w.bodyZ;
+   leadMin=Math.min(leadMin, dist);
+   if (dist<4) break;
+  }
+  check("aam can still catch a reachable lead", leadMin<4);
+  check("sam keeps the aam recover gate", FlightAeroCoeff.SAM_G_MID>FlightAeroCoeff.AGM_G_MID
+   && AamRecover.allow(0, Math.toRadians(90), 5, FlightAeroCoeff.SAM_G_MID, 40));
   SurfacePassSnap skim=new SurfacePassSnap();
   for (int t=0;t<30;t++) SurfacePass.advance(skim, t, t, true, true, 9L, 80, Math.toRadians(140), 3, 40);
   check("sea skim shaping is not a miss", skim.phase!=SurfacePassSnap.MISSED);

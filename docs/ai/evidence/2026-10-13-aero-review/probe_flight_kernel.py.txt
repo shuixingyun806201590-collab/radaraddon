@@ -1,0 +1,80 @@
+FlightSample.java SHA256 ad63492bef222fe12a5522b37fff320a4ed541b53fb24e6169b881baba8e0131
+FlightWrite.java SHA256 11a584f96d32bf5962c2d0f80c3680308dbe9ad7c181dad7aea844f547075c64
+FlightKernelWork.java SHA256 b7d8ed75df5fc758cd1cb98027366cc72015f6a609653c661f3787ccd01492fd
+FlightAeroCoeff.java SHA256 a5520e62d63b3204fa345899ccfa90ecbe12505cfc992fa33b322bf77f875d2d
+FlightStepGuard.java SHA256 5de943f5845a3b15b8ee9a4fc69524ddcfee7b52ff0f28ed9d199943067c9eb3
+MunitionProfile.java SHA256 00da296343b79c48226a1fe97269d2a145a9dd0c4bdb5da10572dda7e4837695
+MunitionState.java SHA256 0428b2a98971de47d1d48b5dc184f2ac664365f19bedd4b52759baa55cafaf94
+FlightCommand.java SHA256 256d6e5e03f2d8de4e59bbb98ee4c41c58bf72a8e2bc963d2fde9057bd43be31
+FlightGuidance.java SHA256 a6f2e56bf009c0fb8780d0c167c7210159b0822a05e7be7771fa2a812ccadf6f
+ControlSurfaceProfile.java SHA256 a4374055313a5db352da546154807b4633711691a16f12b235413eed296329ff
+FlightMassCenters.java SHA256 84b63f20bd9a7383bc7f33a3729b6cc8d8a5a26859ab8d8be8e062c1caf9d134
+FlightAssemblyInput.java SHA256 0ba53b617fd3ffd31220b37c32516adaff2d35439bcb1ffd9efa597c9901656b
+FlightAssemblyModule.java SHA256 afdd646cf8335525e8ca923a45a7ddf01c336cee1447321c5841528d6e8c1ada
+FlightAssemblyEngine.java SHA256 487bdea55e24b63b41d7864bbc2205213a6b4103a8bc2485dcfc3b0fbb5f000b
+EnvironmentSnapshot.java SHA256 c638d6df9df03dbf39aa54c9b171105a86248dd072221e7c01bd6b349bdc57c9
+FlightStepResult.java SHA256 1a981eec69debccc0483b70de01ed7321edbd16566e2502484b7a60284330e20
+FlightScratch.java SHA256 e716292b78ce2b1ba065fb84e57a7e673d069bc2f2ec881bf08707686bd6e1af
+SurfacePassSnap.java SHA256 e741a97254d2323f0a52fbd6afca0cc2ab02bb1582e62d117c25e0588a3377fe
+SurfacePass.java SHA256 c6716babd929f338b502a269104a7d0d18d02c5e23071d8a13a12a0744805aac
+AamRecover.java SHA256 4d4a4ca3837100abf563af215bcf1c504f8e3de97b61813f538c155d469e2973
+OK pure turn keeps speed
+OK pure turn is finite
+OK drag removes energy
+OK gravity energy stays near conserved
+OK thin air turns less
+OK ai command is weaker
+OK 0.49 deg stays small
+OK 0.51 turns at least as far
+FAIL reverse does not stick or flip
+OK low dynamic pressure does not spin
+OK coast does not invent speed
+OK thrust adds speed without min-speed fill
+OK agm g below medium aam
+OK agm induced above medium aam
+AGM case 1 jink=28 flee=2.4 when=14 min=34.59 second=false close=false phase=2
+AGM case 2 jink=28 flee=2.4 when=20 min=48.40 second=false close=false phase=2
+AGM case 3 jink=44 flee=2.4 when=14 min=0.30 second=true close=false phase=2
+AGM case 4 jink=44 flee=2.4 when=20 min=59.11 second=false close=false phase=2
+AGM case 5 jink=28 flee=3.2 when=14 min=34.59 second=false close=false phase=2
+AGM case 6 jink=28 flee=3.2 when=20 min=48.40 second=false close=false phase=2
+AGM case 7 jink=44 flee=3.2 when=14 min=0.30 second=true close=false phase=2
+AGM case 8 jink=44 flee=3.2 when=20 min=59.11 second=false close=false phase=2
+AGM case 9 jink=28 flee=4.0 when=14 min=34.59 second=false close=false phase=2
+AGM case 10 jink=28 flee=4.0 when=20 min=48.40 second=false close=false phase=2
+AGM case 11 jink=44 flee=4.0 when=14 min=0.30 second=true close=false phase=2
+AGM case 12 jink=44 flee=4.0 when=20 min=59.11 second=false close=false phase=2
+AAM case 1 jink=28 flee=2.4 when=14 min=0.01 second=true close=false phase=-1
+AAM case 2 jink=28 flee=2.4 when=20 min=0.01 second=true close=false phase=-1
+AAM case 3 jink=44 flee=2.4 when=14 min=1.43 second=true close=false phase=-1
+AAM case 4 jink=44 flee=2.4 when=20 min=1.43 second=true close=false phase=-1
+AAM case 5 jink=28 flee=3.2 when=14 min=0.01 second=true close=false phase=-1
+AAM case 6 jink=28 flee=3.2 when=20 min=0.01 second=true close=false phase=-1
+AAM case 7 jink=44 flee=3.2 when=14 min=1.43 second=true close=false phase=-1
+AAM case 8 jink=44 flee=3.2 when=20 min=1.43 second=true close=false phase=-1
+AAM case 9 jink=28 flee=4.0 when=14 min=0.01 second=true close=false phase=-1
+AAM case 10 jink=28 flee=4.0 when=20 min=0.01 second=true close=false phase=-1
+AAM case 11 jink=44 flee=4.0 when=14 min=1.43 second=true close=false phase=-1
+AAM case 12 jink=44 flee=4.0 when=20 min=1.43 second=true close=false phase=-1
+FAIL agm second hits are zero
+FAIL agm matrix has valid misses
+FAIL aam second hits stay rare
+ship attack min=1.607 phase=2
+FAIL reachable ship attack hits
+OK sea skim shaping is not a miss
+OK top attack shaping is not a miss
+OK same tick does not double count
+OK restored snap continues
+OK stale write loses to sync
+OK sync write replaces pending
+OK old bank write is rejected
+aamValid=0 aamSecond=12 agmImmediate=0
+FAILED 5
+Traceback (most recent call last):
+  File "C:\Users\ZhuanZ（无密码）\AppData\Local\Temp\radar-review-607773a\tools\ai\probe_flight_kernel.py", line 245, in <module>
+    main()
+  File "C:\Users\ZhuanZ（无密码）\AppData\Local\Temp\radar-review-607773a\tools\ai\probe_flight_kernel.py", line 241, in main
+    subprocess.run([java, "-cp", folder, "com.yourname.radaraddon.flight.AeroProbe"], check=True)
+  File "C:\Users\ZhuanZ（无密码）\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['C:\\Users\\ZhuanZ（无密码）\\AppData\\Local\\Temp\\radar-review-jdk17\\jdk-17.0.20.1+1\\bin\\java.exe', '-cp', 'C:\\Users\\ZHUANZ~1\\AppData\\Local\\Temp\\radar-aero-probe-jwo1pkkm', 'com.yourname.radaraddon.flight.AeroProbe']' returned non-zero exit status 1.

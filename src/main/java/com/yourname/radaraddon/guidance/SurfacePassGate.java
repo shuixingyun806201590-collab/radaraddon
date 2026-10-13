@@ -35,6 +35,7 @@ public final class SurfacePassGate {
     }
 
     /**
+     * @param targetVel 目标速度，单位是格/秒，和制导层 {@code targetVelMps} 一致
      * @return true 时调用方只许惯性推进，不许再追这个目标
      */
     public static boolean suppress(Entity missile, Vec3 trueTarget, Vec3 targetVel, boolean shaping, long targetId) {
@@ -43,15 +44,17 @@ public final class SurfacePassGate {
         SurfacePassSnap snap = load(missile);
         boolean wasMissed = snap.phase == SurfacePassSnap.MISSED;
         if (wasMissed && (targetId == 0L || targetId == snap.targetId)) return true;
-        Vec3 pos = missile.position();
-        Vec3 vel = missile.getDeltaMovement();
+        Vec3 pos = com.yourname.radaraddon.flight.MunitionKinematics.worldPos(missile);
+        Vec3 vel = com.yourname.radaraddon.flight.MunitionKinematics.worldDelta(missile);
+        if (pos == null) pos = missile.position();
         if (vel == null) vel = Vec3.ZERO;
         Vec3 aim = trueTarget == null ? pos : trueTarget;
         Vec3 los = aim.subtract(pos);
         double dist = los.length();
         double rear = 0.0;
-        Vec3 tgtVel = targetVel == null ? Vec3.ZERO : targetVel;
-        Vec3 rel = vel.subtract(tgtVel);
+        // 制导层传入格/秒。相对速度必须先换成格/tick，不能和弹体速度直接相减。
+        Vec3 tgtMps = targetVel == null ? Vec3.ZERO : targetVel;
+        Vec3 rel = vel.subtract(tgtMps.scale(1.0 / 20.0));
         if (rel.lengthSqr() > 1.0e-8 && dist > 1.0e-6) {
             rear = Math.acos(clamp(rel.normalize().dot(los.scale(1.0 / dist))));
             if (!Double.isFinite(rear)) rear = 0.0;

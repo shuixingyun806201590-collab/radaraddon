@@ -28,11 +28,11 @@ public final class SurfacePass {
             snap.targetId = targetId;
         }
         if (targetId != 0L) snap.targetId = targetId;
-        if (shaping || !lock || age < LAUNCH_GRACE_TICKS || dist < 0.0) {
-            snap.recede = 0;
-            return;
-        }
         if (snap.phase == SurfacePassSnap.MID) {
+            if (shaping || !lock || age < LAUNCH_GRACE_TICKS || dist < 0.0) {
+                snap.recede = 0;
+                return;
+            }
             if (dist > TERMINAL_RANGE) return;
             snap.phase = SurfacePassSnap.TERMINAL;
             snap.minDist = dist;

@@ -112,8 +112,7 @@ public final class MissileFlightProfiles {
                     FlightAeroCoeff.balance(0.055, 4.2), FlightAeroCoeff.ARM_INDUCED);
         }
         if (agm || className.contains("tvguided")) {
-            boolean topAttack = className.contains("agm2") || className.contains("agm_2")
-                    || className.contains("top_attack");
+            boolean topAttack = com.yourname.radaraddon.guidance.AgmFamily.topAttack(className);
             return p(6.0, 0.045, 3.8, 1.05, 75.0, false, topAttack,
                     45, 500, 1.25, 0.9992, 0.993, 0.018,
                     FlightAeroCoeff.AGM_G_MID, FlightAeroCoeff.AGM_G_TERM, 2.5,

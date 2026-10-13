@@ -26,11 +26,11 @@ public final class AgmSeaSkim {
 		if (missile == null) {
 			return false;
 		}
-		String n = missile.getClass().getName().toLowerCase();
-		if (n.contains("agm2") || n.contains("agm_2")) {
+		String n = missile.getClass().getName();
+		if (AgmFamily.topAttack(n)) {
 			return false;
 		}
-		if (n.contains("agm1") || n.contains("agm_1") || n.contains("agm1tanshe")) {
+		if (AgmFamily.seaSkim(n)) {
 			return true;
 		}
 		return missile.getPersistentData().getString("flight_phase").contains(PHASE);
