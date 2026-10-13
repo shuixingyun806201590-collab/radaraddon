@@ -76,7 +76,7 @@ public class GroundMissileexplodeProcedure {
 			com.yourname.radaraddon.RadarAddonLog.warn("[VlsExplode] blast failed: " + t.getMessage());
 		}
 		try {
-			damageNearbyLiving(sl, center, power / Math.max(1.0f, basePower), entityDamage, entityRadius);
+			damageNearbyLiving(sl, immediatesourceentity, center, power / Math.max(1.0f, basePower), entityDamage, entityRadius);
 		} catch (Throwable ignored) {}
 		try {
 			compactParticles(sl, center);
@@ -87,7 +87,7 @@ public class GroundMissileexplodeProcedure {
 		}
 	}
 
-	private static void damageNearbyLiving(ServerLevel world, Vec3 center, float scale,
+	private static void damageNearbyLiving(ServerLevel world, Entity missile, Vec3 center, float scale,
 			float entityDamage, double entityRadius) {
 		AABB box = new AABB(center, center).inflate(entityRadius);
 		List<LivingEntity> found = world.getEntitiesOfClass(LivingEntity.class, box, LivingEntity::isAlive);
@@ -96,9 +96,11 @@ public class GroundMissileexplodeProcedure {
 			double dist = ent.position().distanceTo(center);
 			if (dist > entityRadius) continue;
 			float falloff = (float) (1.0 - dist / entityRadius);
+			float applied = dmg * (0.35F + 0.65F * falloff);
 			ent.hurt(new DamageSource(world.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE)
 							.getHolderOrThrow(DamageTypes.EXPLOSION)),
-					dmg * (0.35F + 0.65F * falloff));
+					applied);
+			com.yourname.radaraddon.deadlystrike.DsLearnHits.blast(missile, ent, applied, !ent.isAlive());
 			if (ent instanceof Player || ent instanceof ServerPlayer) {
 				ent.getCapability(MianbaosModernwarfareModVariables.PLAYER_VARIABLES_CAPABILITY, null).ifPresent(capability -> {
 					capability.camera_shake = true;
