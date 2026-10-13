@@ -114,6 +114,7 @@
     ],
     "client": [
         "client.MixinMouseHandlerEo",
+        "client.MixinGameRendererThermal",
         "embeddium.MixinEmbeddiumShipFaceCulling",
         "embeddium.MixinEmbeddiumWingmanEoTerrain",
         "client.MixinCameraWingmanEo",

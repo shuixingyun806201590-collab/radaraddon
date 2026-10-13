@@ -11,6 +11,7 @@ public final class EoClientSession {
     private static boolean confirmed;
     private static long sequence, lastTick=-1;
     private static EoStatePacket state;
+    private static long receivedNanos;
     private static float yaw,pitch,zoom=.28f;
     private EoClientSession() {}
     public static void begin(BlockPos p){if(session!=null)end();pos=p.immutable();session=UUID.randomUUID();confirmed=false;sequence=0;lastTick=-1;state=null;
@@ -20,12 +21,13 @@ public final class EoClientSession {
     public static long lastSentSequence(){return sequence-1;}
     public static void requestEnter(){EoNetwork.send(new EoIntentPacket(BlockPos.ZERO,UUID.randomUUID(),0,EoAction.ENTER,0,0,.28f,0,1688,0,null));}
     public static EoStatePacket state(){return state;}
+    public static boolean observationFresh(){return ready()&&state!=null&&System.nanoTime()-receivedNanos<500_000_000L;}
     public static void receive(EoStatePacket p){
         if(pos==null||!pos.equals(p.pos))return;
         if(session==null||!session.equals(p.session))return;
         if(!confirmed){if(p.ackSeq!=-1)return;confirmed=true;}
         if(!session.equals(p.session)||p.tick<lastTick||(state!=null&&p.ackSeq<state.ackSeq))return;
-        state=p;lastTick=p.tick;
+        state=p;lastTick=p.tick;receivedNanos=System.nanoTime();
     }
     public static void sendAim(float y,float p,float z){yaw=y;pitch=p;zoom=z;action(EoAction.AIM);}
     public static void action(EoAction action){

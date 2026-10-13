@@ -37,7 +37,7 @@ def main():
         public void setChanged(){dirty++;}public BlockPos eoSelectedRack(){return rack;}public String tryFireSelectedRack(ServerPlayer p){fires++;return "fire";}
         public void setUser(UUID p){}public BlockState getBlockState(){return new BlockState();}public BlockPos getBlockPos(){return new BlockPos(0,0,0);}
         public Vec3 computeLookDir(BlockState s){return look;}public Vec3 eoOrigin(){return Vec3.ZERO;}public long eoOwnShipId(){return 0;}
-        public void eoSlewToward(Vec3 d,float rate){}public Vec3 eoRackOrigin(BlockPos r){return Vec3.ZERO;}public Vec3 eoRackDirection(BlockPos r){return look;}
+        public void eoSlewToward(Vec3 d,float rate){}public Vec3 eoRackOrigin(BlockPos r){return Vec3.ZERO;}public Vec3 rackLook=new Vec3(0,0,1);public Vec3 eoRackDirection(BlockPos r){return rackLook;}
         public void eoSetObservation(Vec3 p,double range,long ship,boolean laser){aim=p;this.laser=laser;}public Vec3 getAimPoint(){return aim;}
         public boolean isLasing(){return laser;}public double getAimRange(){return 0;}public void eoPublishObservation(){}
       }''')
@@ -76,6 +76,11 @@ def main():
           pod.illuminator=false;action(EoAction.LASER);steps(2);ok(!pod.isLasing(),"seeker head cannot create a laser transmitter");pod.illuminator=true;
           action(EoAction.TRACK);ok(r.launchContext(l.time)==null,"pending retarget revokes old launch");steps(2);
           ok(r.launchContext(l.time)==null,"pending retarget cannot reissue old imaging permission");steps(16);
+          pod.rackLook=new net.minecraft.world.phys.Vec3(1,0,0);steps(2);
+          ok(r.launchContext(l.time)!=null&&r.launchContext(l.time).podCue(),"pod track authorizes off-axis launch cue");
+          ok(r.weaponState().contains("待捕获"),"off-axis cue is not mislabeled as seeker lock");
+          pod.rackLook=new net.minecraft.world.phys.Vec3(0,0,1);steps(10);
+          ok(r.launchContext(l.time)!=null&&!r.launchContext(l.time).podCue(),"aligned seeker returns to real independent capture");
           int calls=OpticalVisibilityService.calls;r.tick(l);ok(calls==OpticalVisibilityService.calls,"duplicate tick does not observe twice");
           action(EoAction.UNTRACK);ok(r.launchContext(l.time)==null,"unlock revokes cached launch before next tick");ok(pod.dirty>0,"unlock persisted");
           lock();action(EoAction.CHANNEL);ok(r.launchContext(l.time)==null,"channel change revokes launch");

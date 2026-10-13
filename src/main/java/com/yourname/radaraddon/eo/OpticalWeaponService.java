@@ -49,11 +49,15 @@ public final class OpticalWeaponService {
             return WeaponSeekerMode.VISIBLE;
         BlockEntity be = rackEntity(level,rack);
         CompoundTag data = rackData(level,rack);
-        if (data == null) return WeaponSeekerMode.VISIBLE;
-        if (data.contains(NBT_PRESET)) return WeaponSeekerMode.parse(data.getCompound(NBT_PRESET).getString("mode"));
-        if (data.getBoolean("坐标模式") || data.getBoolean("radaraddon_gps_only")) return WeaponSeekerMode.GPS;
         var carriedState=EoWingmanStations.rackState(level,rack);
         var slot = LaserPodRackScan.classify(level, carriedState==null?level.getBlockState(rack):carriedState, rack, be);
+        // Mixed laser racks are palette-only blocks. Physical capability must not depend on a BE.
+        if (data != null && data.contains(NBT_PRESET)) {
+            WeaponSeekerMode preset=WeaponSeekerMode.parse(data.getCompound(NBT_PRESET).getString("mode"));
+            if (slot != null && LaserPodRackScan.supportsOpticalMode(slot.kind(), preset)) return preset;
+        }
+        if (data != null && (data.getBoolean("坐标模式") || data.getBoolean("radaraddon_gps_only"))
+                && slot != null && LaserPodRackScan.supportsOpticalMode(slot.kind(), WeaponSeekerMode.GPS)) return WeaponSeekerMode.GPS;
         if (slot != null) {
             if (LaserPodRackScan.isLaserSeekerKind(slot.kind())) return WeaponSeekerMode.LASER;
             if (LaserPodRackScan.isDualModeBombKind(slot.kind())) return WeaponSeekerMode.GPS;
@@ -134,6 +138,8 @@ public final class OpticalWeaponService {
         if (c.mode() == WeaponSeekerMode.GPS || c.mode() == WeaponSeekerMode.LASER) return true;
         if (c.mode() == WeaponSeekerMode.TV && c.target() == null) return true;
         if (c.target() == null) return false;
+        // A server-frozen pod observation authorizes launch-and-capture, not a fabricated seeker lock.
+        if (c.podCue()) return validContext(level, c);
         Vec3 origin = rackOrigin(level,rack);
         Vec3 axis = rackDirection(level,rack);
         long skip = EoWingmanStations.rackState(level,rack)!=null?0L

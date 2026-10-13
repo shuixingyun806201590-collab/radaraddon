@@ -19,6 +19,8 @@
 - `VarInt too big 锁定掉线 256 registerMessage 协议` → [网络容量](lessons/network-capacity.md)；2026-10-12 静态核对。
 - `log刷屏 VMod Copycats 蓝图预览 AssertionError` → 当前待修记录在 [项目待验任务](../docs/ai/tasks/2026-10-12-stability-followup.md)，尚不写成已验证修复经验。
 
+- `激光挂架 无BE 离轴 MITL 白屏 热像 大块体素` → [光电实测/热像表面](lessons/eo-field-thermal.md)；GPU/生产类回归通过，游戏画面待验。
+
 ## 旧笔记（按章节选读，环境/流程信息可能过期）
 - [世界tick与飞行弹](世界tick与飞行弹.md)：剖面区别、注油机、武器日志。
 - [机载FCR-世界图-性能与GUI](机载FCR-世界图-性能与GUI.md)：雷达 tick、GUI、工业维。

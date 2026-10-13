@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.UUID;
 
 /** Configures a pod without losing its camera, zoom or optical track. */
-public final class EoControlScreen extends Screen {
+public final class EoControlScreen extends EoPanelScreen {
     private static final String[] HEADS = {"可见光", "红外", "半主动激光", "电视遥控", "GPS"};
     private EditBox code, group;
     private int head;
@@ -53,7 +53,9 @@ public final class EoControlScreen extends Screen {
             LaserPodClientController.sendCurrentAim(); EoClientSession.action(EoAction.ACQUIRE_WEAPON);
             message = "已请求导引头截获；以武器状态确认为准";
         }).bounds(x + 160, y + 160, 150, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("返回瞄准"), b -> onClose()).bounds(x, y + 218, 310, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("在途导弹 / 人在回路"), b -> minecraft.setScreen(new EoMissileScreen()))
+                .bounds(x, y + 218, 180, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("返回瞄准"), b -> onClose()).bounds(x + 190, y + 218, 120, 20).build());
     }
     private void sensitivity(float change) {
         LaserPodClientController.setSlewSensitivity(LaserPodClientController.getSlewSensitivity() + change);

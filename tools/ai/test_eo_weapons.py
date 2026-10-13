@@ -60,7 +60,7 @@ stub('net/minecraft/world/entity/Entity', '''import java.util.UUID; import net.m
 }''')
 stub(P+'vs2/VS2ReflectionHelper', '''public class VS2ReflectionHelper {public static boolean isLiveMinecraftLevel(net.minecraft.server.level.ServerLevel l){return l!=null;}}''')
 stub(P+'vs2/VsPhysics', '''public class VsPhysics {public static Object shipAt(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return null;} public static long shipId(Object x){return 0;} public static Object shipById(net.minecraft.server.level.ServerLevel l,long id){return id>0?id:null;} public static net.minecraft.world.phys.Vec3 worldPos(Object s){return s==null?null:new net.minecraft.world.phys.Vec3(0,0,100);} public static net.minecraft.world.phys.Vec3 pointToLocal(Object s,net.minecraft.world.phys.Vec3 p,boolean r){return p;}public static net.minecraft.world.phys.Vec3 directionToLocal(Object s,net.minecraft.world.phys.Vec3 p,boolean r){return p;}public static net.minecraft.world.phys.Vec3 pointToWorld(Object s,net.minecraft.world.phys.Vec3 p,boolean r){return p;}public static net.minecraft.world.phys.Vec3 directionToWorld(Object s,net.minecraft.world.phys.Vec3 p,boolean r){return p;}}''')
-stub(P+'LaserPodRackScan', '''public class LaserPodRackScan {public record Slot(byte kind){} public static Slot classify(net.minecraft.server.level.ServerLevel l,Object state,net.minecraft.core.BlockPos p,net.minecraft.world.level.block.entity.BlockEntity be){return null;} public static boolean isLaserSeekerKind(byte k){return false;} public static boolean isDualModeBombKind(byte k){return false;} public static boolean isOpticalMitlKind(byte k){return false;} public static boolean fire(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return false;}}''')
+stub(P+'LaserPodRackScan', '''public class LaserPodRackScan {public static byte kind=7; public record Slot(byte kind){} public static Slot classify(net.minecraft.server.level.ServerLevel l,Object state,net.minecraft.core.BlockPos p,net.minecraft.world.level.block.entity.BlockEntity be){return new Slot(kind);} public static boolean supportsOpticalMode(byte k,com.yourname.radaraddon.eo.WeaponSeekerMode m){return k==7||k==1&&m==com.yourname.radaraddon.eo.WeaponSeekerMode.LASER;} public static boolean isLaserSeekerKind(byte k){return k==1;} public static boolean isDualModeBombKind(byte k){return false;} public static boolean isOpticalMitlKind(byte k){return false;} public static boolean fire(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return false;}}''')
 stub(P+'bread/procedures/RackLaunchSpawn', '''public record RackLaunchSpawn(net.minecraft.world.phys.Vec3 pos){}''')
 stub(P+'bread/procedures/RackVsLaunch', '''public class RackVsLaunch {public static net.minecraft.world.phys.Vec3 opticalOrigin(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return net.minecraft.world.phys.Vec3.ZERO;} public static RackLaunchSpawn resolve(net.minecraft.server.level.ServerLevel l,double x,double y,double z,double a,double b,double c){return new RackLaunchSpawn(net.minecraft.world.phys.Vec3.ZERO);} public static net.minecraft.world.phys.Vec3 seekerBoresight(net.minecraft.server.level.ServerLevel l,double x,double y,double z){return new net.minecraft.world.phys.Vec3(0,0,1);}}''')
 stub(P+'guidance/AgmFamily', '''public class AgmFamily {public static final int NONE=0;public static int role(net.minecraft.world.entity.Entity e){return e.agm?1:0;}}''')
@@ -183,6 +183,30 @@ public class EoWeaponChecks {
   check(OpticalAiLaunches.pendingCount(ai)==64,"AI prelaunch queue is bounded");
   ai.time+=61;OpticalAiLaunches.tick(new net.minecraftforge.event.TickEvent.LevelTickEvent(net.minecraftforge.event.TickEvent.Phase.END,ai));
   check(OpticalAiLaunches.pendingCount(ai)==0,"expired AI requests release the queue");
+  // Field regressions: palette-only mixed laser rack and explicit off-axis launch cue.
+  com.yourname.radaraddon.LaserPodRackScan.kind=1;
+  l.blocks.remove(rack);
+  check(OpticalWeaponService.mode(l,rack)==WeaponSeekerMode.LASER,"mixed laser rack without BE retains physical seeker");
+  l.blocks.put(rack,new BlockEntity());OpticalWeaponService.configure(l,rack,WeaponSeekerMode.VISIBLE);
+  check(OpticalWeaponService.mode(l,rack)==WeaponSeekerMode.LASER,"unsupported preset cannot override fixed laser capability");
+  com.yourname.radaraddon.LaserPodRackScan.kind=7;
+  var cue=context(l,WeaponSeekerMode.VISIBLE,op,null).withPodCue();
+  check(WeaponLaunchContext.load(cue.save()).podCue(),"cue saved with immutable launch contract");
+  var oldTag=cue.save();oldTag.putInt("version",1);oldTag.remove("podCue");
+  check(!WeaponLaunchContext.load(oldTag).podCue(),"old airborne save never gains new launch-cue authority");
+  OpticalVisibilityService.clear=false;OpticalVisibilityService.measured=new Vec3(900,0,0);
+  Entity offAxis=launch(l,rack,cue);check(offAxis!=null,"pod-authorized off-axis spawn binds exact entity");
+  l.time+=30;Vec3 cueAim=OpticalSeekerAdapter.observedAim(offAxis);
+  check(cueAim!=null&&cueAim.equals(cue.aim()),"launch turn uses frozen cue, never hidden target truth");
+  l.time+=91;check(OpticalSeekerAdapter.observedAim(offAxis)==null,"unacquired cue expires after six seconds");
+  check(launchRejected(l,rack,cue),"stale pod cue cannot authorize another launch");
+  Entity cueRestore=new Entity(l);cueRestore.n.put(OpticalWeaponService.NBT_CONTEXT,cue.save());
+  check(OpticalSeekerAdapter.observedAim(cueRestore)==null,"reload cannot revive launch cue as an observation");
+  var next=context(l,WeaponSeekerMode.VISIBLE,op,null).withPodCue();Entity acquireAfterLaunch=launch(l,rack,next);
+  OpticalVisibilityService.clear=true;OpticalVisibilityService.measured=new Vec3(0,0,100);l.time+=2;
+  check(OpticalSeekerAdapter.observedAim(acquireAfterLaunch)!=null,"cue missile can capture with its own seeker");
+  OpticalVisibilityService.clear=false;l.time+=22;
+  check(OpticalSeekerAdapter.observedAim(acquireAfterLaunch)==null,"after capture loss uses normal one-second memory, not launch cue");
   System.out.println("EO weapons: "+count+" checks passed");
  }
  static boolean launchRejected(ServerLevel l,BlockPos p,WeaponLaunchContext c){return OpticalWeaponService.fireUsing(l,p,c,()->{throw new AssertionError("must not launch");})==null;}

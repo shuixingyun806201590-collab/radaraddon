@@ -146,9 +146,12 @@ public final class EoStationRuntime {
             Vec3 origin=pod.eoRackOrigin(rack);
             if(origin==null){weaponState="挂架位置未确认";return;}
             OpticalObservation receiver=OpticalVisibilityService.observe(level,origin,spot.target(),OpticalChannel.LASER,own);metrics.measurements++;
-            if(!OpticalTrack.usable(receiver,now)){weaponState="导引头不可见光斑";return;}
             launch=new WeaponLaunchContext(taskOwner,pod.getBlockPos(),mode,spot.target(),spot.point(),Vec3.ZERO,now,selectedSource,code,1);
-            weaponState="激光可发射";return;
+            Vec3 axis=pod.eoRackDirection(rack);
+            if(!OpticalTrack.usable(receiver,now)||axis==null||!inView(origin,axis,spot.point(),Math.toRadians(40))) {
+                launch=launch.withPodCue();weaponState="照射源指引／可发射，弹上待捕获";
+            } else weaponState="激光可发射";
+            return;
         }
         if(mode==WeaponSeekerMode.GPS){
             // GPS remains an explicit fixed world-point mission, never an imaging-loss fallback.
@@ -163,12 +166,15 @@ public final class EoStationRuntime {
         Vec3 origin=pod.eoRackOrigin(rack);
         Vec3 boresight=pod.eoRackDirection(rack);
         if(origin==null||boresight==null){weaponState="挂架位置未确认";return;}
-        if(!inView(origin,boresight,obs.position(),Math.toRadians(40))){seeker.update(null,now);weaponState="目标超出导引头视场";return;}
+        if(!inView(origin,boresight,obs.position(),Math.toRadians(40))){
+            seeker.clear();launch=context(mode,obs,now).withPodCue();
+            weaponState="吊舱指引／可发射，弹上待捕获";return;
+        }
         OpticalChannel seekerChannel=mode==WeaponSeekerMode.INFRARED?OpticalChannel.THERMAL:OpticalChannel.TV;
         OpticalObservation measured=OpticalVisibilityService.observe(level,origin,obs.target(),seekerChannel,own);metrics.measurements++;
         if(seeker.target()==null || !seeker.target().equals(obs.target()))seeker.acquire(measured,now);else seeker.update(measured,now);
         if(seeker.valid(now)){launch=context(mode,seeker.observation(),now);weaponState="成像截获／可发射";}
-        else weaponState=seeker.state(now)==OpticalTrackState.MEMORY?"导引头遮挡记忆":seeker.state(now)==OpticalTrackState.LOST?"导引头失锁":"导引头截获中";
+        else {launch=context(mode,obs,now).withPodCue();weaponState="吊舱指引／可发射，弹上待捕获";}
     }
     private WeaponLaunchContext context(WeaponSeekerMode mode,OpticalObservation o,long now){
         return new WeaponLaunchContext(taskOwner,pod.getBlockPos(),mode,o==null?null:o.target(),o==null?null:o.position(),

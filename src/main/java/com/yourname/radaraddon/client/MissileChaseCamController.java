@@ -133,6 +133,10 @@ public final class MissileChaseCamController {
     public static boolean isActive() {
         return active || noSignalTicks > 0;
     }
+    public static boolean isThermalSeeker() {
+        return active && noSignalTicks<=0 && targetId!=null
+                && com.yourname.radaraddon.client.eo.EoClientSession.flightMode(targetId)==1;
+    }
 
     public static boolean isMitlSteer() {
         return active && mitlSteer && noSignalTicks <= 0;
@@ -719,12 +723,7 @@ public final class MissileChaseCamController {
             }
             updateCamera();
             if (noSignalTicks <= 0) {
-                MitlFlightRoster.prune();
-                MitlFlightSlot next = MitlFlightRoster.selectedSlot();
-                if (next != null && sessionMitl) {
-                    enterSlot(next, true);
-                    return;
-                }
+                // Destruction ends this view, even if another (possibly stale) roster slot exists.
                 LaserPodClientController.holdFireUntilClickRelease();
                 exit();
             }

@@ -60,7 +60,8 @@ public final class LaserPodHudRenderer {
             drawSoftVignette(g, cx, cy, w, h, mag, flir);
             drawCompass(g, cx, 8, LaserPodClientController.getLookYaw());
             drawEoReticle(g, cx, cy, locked, lase, range, mag);
-            LaserPodTrackClient.drawHudBoxes(g);
+            if (optical == null) LaserPodTrackClient.drawHudBoxes(g);
+            else drawOpticalTarget(g, w, h);
             drawStatus(g, 8, 20, locked, lase, stab, flir, range, mag, mode);
             if (LaserPodClientController.wingmanEntityId != 0
                     && LaserPodClientController.clientProfile == com.yourname.radaraddon.wingman.WingmanPodProfile.LOYAL) {
@@ -72,10 +73,29 @@ public final class LaserPodHudRenderer {
             drawForBox(g, cx, h - 44);
             drawFireLamp(g, cx, cy);
             drawInflight(g, w - 140, Math.max(160, h / 2 - 8));
+            com.yourname.radaraddon.client.eo.EoSeekerPreview.draw(g,w,h);
             drawHint(g, w, h);
         } finally {
             HmdSymbology.PHOS = prev;
         }
+    }
+
+    private static void drawOpticalTarget(GuiGraphics g, int w, int h) {
+        var s=com.yourname.radaraddon.client.eo.EoClientSession.state();
+        if(s==null||s.target==null||s.aim==null)return;
+        boolean fresh=com.yourname.radaraddon.client.eo.EoClientSession.observationFresh();
+        boolean tracking=fresh&&"TRACKING".equals(s.trackState);
+        boolean memory=!fresh||"MEMORY".equals(s.trackState);
+        if(!tracking&&!memory&&!"ACQUIRING".equals(s.trackState))return;
+        int[] p=com.yourname.radaraddon.client.hmd.HudWorldProjector.projectOnScreen(mc,s.aim,w,h);
+        if(p==null)return;
+        boolean ready=tracking&&s.weaponState.contains("可发射");
+        int color=memory?0xFFFFBF55:ready?0xFF63FF93:0xFFF1F5F3;
+        if(memory)HmdSymbology.drawDashedBox(g,p[0],p[1],19,color);
+        else HmdSymbology.drawBox(g,p[0],p[1],19,color,true);
+        String label=memory?"观测记忆":ready?"可发射":tracking?"吊舱已跟踪":"捕获中";
+        HmdSymbology.textCentered(g,mc.font,label,p[0],p[1]-31,color);
+        if(ready&&s.weaponState.contains("待捕获"))HmdSymbology.textCentered(g,mc.font,"弹上待捕获",p[0],p[1]+24,0xFFFFBF55);
     }
 
     private static void drawSoftVignette(GuiGraphics g, int cx, int cy, int w, int h, float mag, boolean flir) {
@@ -126,7 +146,7 @@ public final class LaserPodHudRenderer {
 
         int br = 26 + (int) Mth.clamp(mag, 0f, 6f);
         // 已有目标绿框时不再叠一层屏幕中心大门，避免远距看起来像错位锁框
-        if (LaserPodTrackClient.tracks().isEmpty()) {
+        if (!locked && LaserPodTrackClient.tracks().isEmpty()) {
             HmdSymbology.drawBox(g, cx, cy, br, HmdSymbology.withAlpha(col, 0.75f), true);
         }
 

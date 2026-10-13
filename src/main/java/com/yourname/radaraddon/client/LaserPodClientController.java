@@ -675,6 +675,8 @@ public final class LaserPodClientController {
     /** Camera.setup 之后把主镜头钉回吊舱尖端，避免跟玩家实体。 */
     public static void forceCameraToPod(net.minecraft.client.Camera camera) {
         if (!isActive || camera == null) return;
+        // The pod keeps its session while the selected seeker renders its own view.
+        if (com.yourname.radaraddon.client.display.MissileChaseFeedCapture.isCapturing()) return;
         if (MissileChaseCamController.isActive()) return;
         if (tipPos == null || tipPos.lengthSqr() < 1.0) return;
         trySetPositionVS(camera, tipPos);
@@ -1292,10 +1294,10 @@ public final class LaserPodClientController {
 
         long win = mc.getWindow().getWindow();
         boolean esc = GLFW.glfwGetKey(win, GLFW.GLFW_KEY_ESCAPE) == GLFW.GLFW_PRESS;
-        if (esc && !wasEscDown && !(mc.screen instanceof EoControlScreen)) exit();
+        if (esc && !wasEscDown && !(mc.screen instanceof com.yourname.radaraddon.client.eo.EoPanelScreen)) exit();
         wasEscDown = esc;
 
-        if (mc.screen instanceof EoControlScreen) { sendCurrentAim(); return; }
+        if (mc.screen instanceof com.yourname.radaraddon.client.eo.EoPanelScreen) { sendCurrentAim(); return; }
         boolean panel = EoKeys.down(EoKeys.PANEL);
         if (panel && !wasPanelDown) {
             EoMouseInput.BUFFER.clear(); SLEW.clear();
@@ -1492,7 +1494,7 @@ public final class LaserPodClientController {
         smoothFovMul = (float) EoCameraMath.smoothZoom(smoothFovMul, targetFovMul, frameSeconds);
         frameMechanicalYaw = yawOffset; frameMechanicalPitch = pitchOffset;
         enforceMechanical = true;
-        if (!(mc.screen instanceof EoControlScreen)) stealMouseLook();
+        if (!(mc.screen instanceof com.yourname.radaraddon.client.eo.EoPanelScreen)) stealMouseLook();
         refreshPose();
         enforceMechanical = false;
         if (sendRetarget && !mechanicalLimited) {
@@ -1507,6 +1509,7 @@ public final class LaserPodClientController {
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onCameraAngles(ViewportEvent.ComputeCameraAngles event) {
         if (!isActive) return;
+        if (com.yourname.radaraddon.client.display.MissileChaseFeedCapture.isCapturing()) return;
         if (MissileChaseCamController.isActive()) return;
         event.setYaw(lookYaw);
         event.setPitch(lookPitch);
@@ -1560,7 +1563,7 @@ public final class LaserPodClientController {
             drain(mc.options.keyCommand);
         } catch (Throwable ignored) {
         }
-        if (mc.screen != null && !(mc.screen instanceof EoControlScreen)
+        if (mc.screen != null && !(mc.screen instanceof com.yourname.radaraddon.client.eo.EoPanelScreen)
                 && !(mc.screen instanceof net.minecraft.client.gui.screens.DeathScreen)) {
             mc.setScreen(null);
         }
@@ -1579,7 +1582,7 @@ public final class LaserPodClientController {
     public static void onMouseButton(InputEvent.MouseButton.Pre event) {
         if (!isActive) return;
         if (MissileChaseCamController.isActive()) return;
-        if (mc.screen instanceof EoControlScreen) return;
+        if (mc.screen instanceof com.yourname.radaraddon.client.eo.EoPanelScreen) return;
         if (event.getButton() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
             if (event.getAction() == GLFW.GLFW_RELEASE) {
                 // 松手后才允许后续开火
@@ -1600,7 +1603,7 @@ public final class LaserPodClientController {
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onScreenOpen(ScreenEvent.Opening event) {
         if (!isActive) return;
-        if (event.getScreen() instanceof EoControlScreen || event.getScreen() == null) return;
+        if (event.getScreen() instanceof com.yourname.radaraddon.client.eo.EoPanelScreen || event.getScreen() == null) return;
         if (event.isCancelable()) {
             event.setCanceled(true);
         }
@@ -1622,7 +1625,7 @@ public final class LaserPodClientController {
     public static void onMouse(InputEvent.MouseScrollingEvent event) {
         if (!isActive) return;
         if (MissileChaseCamController.isActive()) return;
-        if (mc.screen instanceof EoControlScreen) return;
+        if (mc.screen instanceof com.yourname.radaraddon.client.eo.EoPanelScreen) return;
         if (Screen.hasShiftDown()) {
             int size = rackSlots == null ? 0 : rackSlots.size();
             selectedRack = EoWeapons.cycleRack(selectedRack, size, event.getScrollDelta());
@@ -1665,6 +1668,7 @@ public final class LaserPodClientController {
     @SubscribeEvent
     public static void onFov(ViewportEvent.ComputeFov event) {
         if (!isActive) return;
+        if (com.yourname.radaraddon.client.display.MissileChaseFeedCapture.isCapturing()) return;
         if (mc.getCameraEntity() != cameraEntity) return;
         event.setFOV(event.getFOV() * smoothFovMul);
         lastFovDeg = event.getFOV();

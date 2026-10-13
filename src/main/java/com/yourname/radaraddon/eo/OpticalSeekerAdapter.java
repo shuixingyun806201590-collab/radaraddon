@@ -39,14 +39,16 @@ public final class OpticalSeekerAdapter {
                 OpticalObservation o = OpticalVisibilityService.observe(level, e.position(), ref, c.mode().channel(), skip);
                 if (o != null && o.position() != null && o.visibility().clear() && o.quality() > 0.0 && withinCone(e, o.position())) {
                     s.point = o.position(); s.velocity = o.velocity() == null ? Vec3.ZERO : o.velocity();
-                    s.observedTick = now; s.lost = false;
+                    s.observedTick = now; s.lost = false; s.captured = true;
                 }
             }
         }
         long age = now - s.observedTick;
-        if (s.point == null || age < 0 || age > MEMORY_TICKS) { s.lost = true; return null; }
+        int memory = c.podCue() && !s.captured ? 120 : MEMORY_TICKS;
+        if (s.point == null || age < 0 || age > memory) { s.lost = true; return null; }
         // Laser loss uses a last-position memory, never hidden source/target coordinates or another emitter.
-        return s.point.add(s.velocity.scale(age / 20.0));
+        // Before capture only the frozen launch cue is available; no live hidden-target updates.
+        return s.point.add(s.velocity.scale(Math.min(age, MEMORY_TICKS) / 20.0));
     }
     /** Observation-only bridge for weapons which already own a specialized ballistic integrator. */
     public static Vec3 observedAim(Entity e) {
