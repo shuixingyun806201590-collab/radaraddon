@@ -397,7 +397,7 @@ public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         return;
     }
 
-    // 底栏分组框：馈源波段只读 / 模式 / 视图
+    // C10-3 底栏分组框：馈源波段只读 / 模式 / 视图
     RadarWorkstationUi.drawGroupBox(g, this.font, softBandX - 2, softY, 72, softH, "RF");
     String rf = String.format("%s %.1f 由馈源决定", lastReceivedBand != null ? lastReceivedBand.code : "S",
             lastReceivedFreqGHz);

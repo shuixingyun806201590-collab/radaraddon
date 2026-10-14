@@ -1,6 +1,6 @@
 # C10 雷达/导弹技术债（来自学习脑设计 04 §1，按普通 bug 修）
 
-- 类型：**代码**（部分项需游戏核对，已标注）｜优先：中｜owner：待指定｜reviewer：非作者
+- 类型：**代码**（部分项需游戏核对，已标注）｜优先：中｜状态：已按审查改｜owner：Grok｜reviewer：非作者
 - 协调：与 [导弹返修](2026-10-14-missile-authority-ir-rework.md)、[AGM 总卡](2026-10-13-agm-complete-grok.md) 改的是相邻文件。**开工前和这两张卡的 owner 对齐文件范围**，有冲突的项让给他们。
 - 来源：`docs/ai/designs/ds-learning-brain/04-radar-missile-learning.md` §1（GPT 的事实表，已抽查属实）；学习脑已暂停，这些不再为学习服务，只按 bug 处理。
 
@@ -32,3 +32,13 @@
 - 第7项被改写成“C9 已改成轮转游标，不必再改”，但分支 `DsShipBrain` 里 `if (n++ >= 32) break;` 仍在。须恢复原文或真正改掉。
 - “每项一个提交”未遵守。
 - 制导/齐射行为部分（`MissileGuidanceSystem`、`AamSalvoCoordinator` 等）本审查只核对编译，未审行为。
+
+## 返修（2026-10-14，未验收）
+合入 `origin/main` `5d68e7c` 后在 `cr-rework-half` 单独提交 3/4/6。1/2/5/8 仍不动。不改 C9 战术代码。
+
+- 3：搜索/跟踪雷达界面 RF 只读「由馈源决定」，无假波段按钮（`SearchRadarScreen`/`TrackingRadarScreen`）。
+- 4：`SensorScanOps` 显示合并用 `getGameTime()`；`SensorDisplayField` 按游戏 tick 保持。
+- 6：`AamSalvoCoordinator.onMissileDone` 按 shot 减计数；`ActiveMissileIndex.clearDimension` 顺带清齐射计数。
+- 7：`DsShipBrain` 仍有 `n++ >= 32`。清单保持原文（C9 未改轮转，本卡不改战术）。
+- `test_c10_sensor_salvo.py` PASS 9；空间索引替身补 `AamSalvoCoordinator`。
+- 产物 **58021285** SHA256 `4CA7711CB0F5863A4B201F0B83B9BDF58AD31FDAD6C6E0E632F555FC27B3DBB9`；协议 **353**。运行待验。不写已验收。

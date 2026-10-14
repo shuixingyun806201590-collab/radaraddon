@@ -57,6 +57,7 @@ public final class AamSalvoCoordinator {
         return c == null ? 0 : Math.max(0, c.get());
     }
 
+    /** Dimension unload; {@link com.yourname.radaraddon.ActiveMissileIndex#clearDimension} supplies {@code location|}. */
     public static void clearDimension(String dimPrefix) {
         if (dimPrefix == null) return;
         COUNTERS.keySet().removeIf(k -> k.startsWith(dimPrefix));

@@ -502,6 +502,7 @@ public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTi
     int ry = this.topPos + modeBtnY;
     RadarWorkstationUi.drawGroupBox(graphics, this.font, railX - 2, ry - 2, 122, 18, "MODE");
     RadarWorkstationUi.drawGroupBox(graphics, this.font, railX + 122, ry - 2, Math.max(48, panelW - 122), 18, "RF");
+    // C10-3: RF is feed-derived; no band button.
     graphics.drawString(this.font, String.format("%s %.2fGHz 由馈源决定",
                     lastReceivedBand != null ? lastReceivedBand.code : "S",
                     lastReceivedFreqGHz),
