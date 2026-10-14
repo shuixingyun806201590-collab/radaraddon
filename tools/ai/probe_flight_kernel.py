@@ -336,9 +336,43 @@ public class AeroProbe {
   check("old bank write is rejected", !FlightStepGuard.accept(0, 0, 3, 8));
   System.out.println("aamValid="+aam[1]+" aamSecond="+aam[0]+" aamAftHistory="+aam[4]+" agmEarly="+agm[2]);
  }
+ static void closeMissile() {
+  MunitionProfile v1=MunitionProfile.prototypeCloseMissileV1();
+  MunitionProfile v2=MunitionProfile.prototypeCloseMissile();
+  check("close missile profile is version 2", v2.version==2 && v1.version==1);
+  double q=0.5*1.225*132*132;
+  double v1Lift=q*v1.referenceArea*v1.maxLiftCoefficient/12;
+  double v2Lift=q*v2.referenceArea*v2.maxLiftCoefficient/12;
+  double v2Drag=q*v2.referenceArea*v2.zeroLiftDragCoefficient;
+  System.out.printf(java.util.Locale.ROOT, "close lift v1=%.2f v2=%.2f drag=%.2f%n", v1Lift, v2Lift, v2Drag);
+  check("version 2 lift is above the rocket copy", v2Lift>80 && v1Lift<5);
+  check("version 2 zero-lift drag still matches sustain thrust", Math.abs(v2Drag-38.42)<0.2);
+  double lat=track(v2);
+  double old=track(v1);
+  System.out.printf(java.util.Locale.ROOT, "close track lateral v1=%.2f v2=%.2f%n", old, lat);
+  check("version 2 track develops lateral speed", lat>25 && lat>old*4);
+ }
+ static double track(MunitionProfile profile) {
+  MunitionState state=new MunitionState();
+  state.velocityZ=132; state.quaternionW=1; state.fuelMassKg=2; state.massKg=12;
+  state.enginePhase=MunitionState.ENGINE_SUSTAIN; state.elapsedSeconds=1; state.engineElapsedSeconds=2;
+  FlightCommand command=new FlightCommand();
+  command.guidance.set(1, 0, 0, true, Math.PI, 30);
+  EnvironmentSnapshot env=new EnvironmentSnapshot();
+  env.gravityY=0;
+  FlightStepResult out=new FlightStepResult();
+  FlightScratch scratch=new FlightScratch();
+  for (int i=0;i<40;i++) {
+   FlightKernelWork.step(profile, state, command, env, out, scratch);
+   if (!out.valid) return -1;
+   state.copyFrom(out.nextState);
+  }
+  return Math.hypot(state.velocityX, state.velocityY);
+ }
  public static void main(String[] args) {
   units();
   continuity();
+  closeMissile();
   gates();
   if (fails!=0) { System.out.println("FAILED "+fails); System.exit(1); }
   System.out.println("ALL PASSED");

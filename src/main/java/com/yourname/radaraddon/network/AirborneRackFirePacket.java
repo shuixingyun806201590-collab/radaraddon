@@ -145,22 +145,27 @@ public class AirborneRackFirePacket {
                 targetId = gpsShip;
             }
             if (irAam) {
-                if (pkt.seekerShipId == 0L) {
+                long cue = pkt.seekerShipId != 0L ? pkt.seekerShipId : targetId;
+                if (cue == 0L) {
                     player.displayClientMessage(Component.literal("§c红外未锁定"), true);
+                    return;
+                }
+                if (targetId != 0L && pkt.seekerShipId != 0L && pkt.seekerShipId != targetId) {
+                    player.displayClientMessage(Component.literal("§c红外目标与雷达不一致"), true);
                     return;
                 }
                 Object ownShip = VS2ReflectionHelper.getShipManagingPos(sl, pkt.radarPos);
                 long ownId = ownShip != null ? VS2ReflectionHelper.getShipId(ownShip) : 0L;
-                if (pkt.seekerShipId == ownId) {
+                if (ownId != 0L && cue == ownId) {
                     player.displayClientMessage(Component.literal("§c不能锁定本机"), true);
                     return;
                 }
                 VsShipCache.update(sl);
-                if (VsShipCache.get(sl, pkt.seekerShipId).isEmpty()) {
+                if (VsShipCache.get(sl, cue).isEmpty()) {
                     player.displayClientMessage(Component.literal("§c红外目标丢失"), true);
                     return;
                 }
-                targetId = pkt.seekerShipId;
+                targetId = cue;
             } else if (pkt.seekerShipId != 0L && targetId == 0L) {
                 targetId = pkt.seekerShipId;
             }

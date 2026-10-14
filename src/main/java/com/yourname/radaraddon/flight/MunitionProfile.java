@@ -125,18 +125,29 @@ public final class MunitionProfile {
     }
 
     /**
-     * Kind 3 IR close missile. Aero coefficients match {@link #prototypeRocket()} so this is not a new drag curve.
-     * Sustain thrust 38.42 N is the sea-level equilibrium at 132 blocks/s (the existing 6.60 blocks/tick cap)
-     * with density 1.225, area 0.02 and Cd 0.18. Boost is that thrust times the existing 1.40 multiplier.
-     * Stages are the existing 35-tick boost and 320-tick burn. The warhead stays in CloseMissileexplodeProcedure.
+     * Kind 3 IR close missile, profile version 2. Version 1 reused the unguided rocket lift
+     * (area 0.02, ClMax 0.15), about 2.7 blocks/s² at 132 blocks/s. Version 2 keeps that
+     * zero-lift drag force and the 38.42 N sustain thrust, and raises lift area so a full
+     * coefficient is about 200 blocks/s². Saved version 1 loads onto this profile without
+     * resetting fuel or attitude. The warhead stays in CloseMissileexplodeProcedure.
      */
     public static MunitionProfile prototypeCloseMissile() {
+        return closeMissile(2, .16, .0225, .1625, 4.5, 1.40, .012);
+    }
+
+    /** Version 1 coefficients. Kept so a save can be recognized; new flights use version 2. */
+    public static MunitionProfile prototypeCloseMissileV1() {
+        return closeMissile(1, .02, .18, 1.3, .3, .15, .03);
+    }
+
+    private static MunitionProfile closeMissile(int version, double area, double drag, double crossflow,
+                                                double liftSlope, double liftMax, double induced) {
         ControlSurfaceProfile surfaces = new ControlSurfaceProfile(
                 ControlSurfaceProfile.X | ControlSurfaceProfile.Y,
                 Math.toRadians(20), Math.toRadians(160), 1, .2, 0);
-        return new MunitionProfile("radaraddon:prototype_close_missile", 1, 24, 10, 2,
+        return new MunitionProfile("radaraddon:prototype_close_missile", version, 24, 10, 2,
                 1.5, 1.5, .12, .4, .4, .08,
-                .02, .18, 1.3, .3, .15, .03, .18, .03,
+                area, drag, crossflow, liftSlope, liftMax, induced, .18, .03,
                 0, 12, 100, new double[] {1.75, 14.25}, new double[] {53.79, 38.42}, new double[] {0.2286, 0.1123})
                 .withControls(surfaces);
     }
