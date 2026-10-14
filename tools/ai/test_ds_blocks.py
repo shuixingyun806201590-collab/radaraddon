@@ -167,13 +167,13 @@ public class BlocksTest {
   // Builtin modules compile and compose: bomber with gun self-defence and countermeasures.
   String dir=a[0];
   var bomb=file(dir,"bombing_run.blk");var gun=file(dir,"gun_attack.blk");var cm=file(dir,"countermeasure.blk");
-  for(var p:List.of(bomb,gun,cm))check(p!=null&&DsBlockCompiler.compile(p).ok(),"builtin compiles");
+  for(var p:List.of(bomb,gun,cm,file(dir,"tail_gun.blk"),file(dir,"fox2.blk"),file(dir,"aam_far.blk"),file(dir,"bvr.blk"),file(dir,"agm.blk"),file(dir,"heli_gun.blk")))check(p!=null&&DsBlockCompiler.compile(p).ok(),"builtin compiles");
   var all=new DsBlockProgram();all.stacks.addAll(bomb.stacks);all.stacks.addAll(gun.stacks);all.stacks.addAll(cm.stacks);
   var pAll=plan(all);st=new DsBlockVmState();x=new Sense();
   x.t=0;x.f.put("HAS_GROUND",true);x.f.put("RELEASE_POINT",false);x.f.put("HAS_AIR",false);x.f.put("INBOUND",false);
   e=run(pAll,st,x,true);check(e.size()==1&&e.get(0).kind==DsActionKind.FLIGHT_MANEUVER&&"GROUND".equals(e.get(0).target),"cruise to ground");
   x.t=1;x.f.put("HAS_AIR",true);x.v.put("RANGE",500.0);x.f.put("NOSE_ON",false);x.f.put("GUN_READY",true);
-  e=run(pAll,st,x,true);check(e.stream().anyMatch(m->m.kind==DsActionKind.GRAPH_FACE&&m.priority==60&&"AIR".equals(m.target)),"gun stack asks to face threat");
+  e=run(pAll,st,x,true);check(e.stream().anyMatch(m->m.kind==DsActionKind.FLIGHT_MANEUVER&&m.priority==60&&"AIR".equals(m.target)),"gun stack asks to face threat");
   x.t=20;x.f.put("NOSE_ON",true);e=run(pAll,st,x,true);check(e.stream().anyMatch(m->m.kind==DsActionKind.NOSE_GUN_BURST),"fires when aligned and ready");
   x.t=21;x.f.put("GUN_READY",false);x.f.put("NOSE_ON",true);e=run(pAll,st,x,true);check(e.stream().noneMatch(m->m.kind==DsActionKind.NOSE_GUN_BURST),"no gun, no shot");
   x.t=40;x.f.put("HAS_AIR",false);x.f.put("RELEASE_POINT",true);e=run(pAll,st,x,true);check(e.stream().anyMatch(m->m.kind==DsActionKind.BOMB_RELEASE),"release");

@@ -8,9 +8,15 @@ import com.yourname.radaraddon.deadlystrike.v2.DsSituationSnapshot;
  */
 public final class DsSnapshotSense implements DsBlockSense {
 	private final DsSituationSnapshot snap;
+	private final boolean gunCooling;
 
 	public DsSnapshotSense(DsSituationSnapshot snap) {
+		this(snap, false);
+	}
+
+	public DsSnapshotSense(DsSituationSnapshot snap, boolean gunCooling) {
 		this.snap = snap;
+		this.gunCooling = gunCooling;
 	}
 
 	@Override
@@ -24,12 +30,14 @@ public final class DsSnapshotSense implements DsBlockSense {
 			case HAS_AIR -> snap.air != null && snap.air.usable(snap.dimension, snap.gameTime);
 			case HAS_GROUND -> snap.ground != null && snap.ground.usable(snap.dimension, snap.gameTime);
 			case INBOUND -> snap.inbound;
-			case GUN_READY -> !snap.nosePresent ? Boolean.FALSE
+			case GUN_READY -> gunCooling ? Boolean.FALSE
+					: !snap.nosePresent ? Boolean.FALSE
 					: snap.noseAmmo == Integer.MIN_VALUE ? null : snap.noseAmmo == -1 || snap.noseAmmo > 0;
 			case NOSE_ON -> snap.noseAligned;
 			case FC_LOCK -> snap.fcLock;
 			case AGM_LOCK -> snap.agmLock;
 			case BOMB_COMMIT -> snap.bombCommit;
+			case HARD_SAFETY -> snap.hardSafety;
 			case RELEASE_POINT -> snap.bombRelease;
 			default -> null;
 		};

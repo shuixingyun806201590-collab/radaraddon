@@ -16,6 +16,7 @@ public interface DsBlockSense {
 	String RELEASE_POINT = "RELEASE_POINT";
 	String RANGE = "RANGE";
 	String ALTITUDE = "ALTITUDE";
+	String HARD_SAFETY = "HARD_SAFETY";
 
 	long gameTime();
 

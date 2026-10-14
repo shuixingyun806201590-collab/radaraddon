@@ -1,8 +1,14 @@
 package com.yourname.radaraddon.deadlystrike.v2;
 
+import com.yourname.radaraddon.deadlystrike.v2.blocks.DsBlockCodec;
+import com.yourname.radaraddon.deadlystrike.v2.blocks.DsBlockCompiler;
+import com.yourname.radaraddon.deadlystrike.v2.blocks.DsBlockPlan;
+import com.yourname.radaraddon.deadlystrike.v2.blocks.DsBlockProgram;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /** Pure compiler. It does not read a world, a client, or TAOV. */
@@ -11,8 +17,6 @@ public final class DsModuleCompiler {
 	private static final Set<String> EXECUTORS = Set.of(
 			"BOMBING_RUN", "GUN_ATTACK", "TAIL_GUN", "HELI_GUN", "LEGACY_GRAPH", "USER_GRAPH",
 			"AAM_CLOSE", "AAM_FAR", "AGM_FIRE", "COUNTERMEASURE");
-	private static DsCompiledBrain cache;
-	private static String cacheHash = "";
 
 	private DsModuleCompiler() {
 	}
@@ -63,13 +67,24 @@ public final class DsModuleCompiler {
 		if (!errors.isEmpty()) {
 			return new DsCompileResult(null, errors);
 		}
-		String hash = DsAssetCodec.hashBrain(spec);
-		if (hash.equals(cacheHash) && cache != null) {
-			return new DsCompileResult(cache, List.of());
+		Map<String, DsBlockPlan> plans = new LinkedHashMap<>();
+		for (DsModuleInstance inst : spec.instances) {
+			if (inst.blockText == null || inst.blockText.isBlank()) continue;
+			DsBlockProgram program = DsBlockCodec.decode(inst.blockText);
+			if (program == null) {
+				errors.add(new DsGraphDiagnostic("BLOCK_TEXT", inst.instanceId, "积木文本无法读取"));
+				continue;
+			}
+			var result = DsBlockCompiler.compile(program);
+			if (!result.ok()) {
+				String detail = result.diagnostics.isEmpty() ? "积木不能编译" : result.diagnostics.get(0).message;
+				errors.add(new DsGraphDiagnostic("BLOCK_TEXT", inst.instanceId, detail));
+				continue;
+			}
+			plans.put(inst.instanceId, result.plan);
 		}
-		cache = new DsCompiledBrain(spec, VERSION, hash);
-		cacheHash = hash;
-		return new DsCompileResult(cache, List.of());
+		if (!errors.isEmpty()) return new DsCompileResult(null, errors);
+		return new DsCompileResult(new DsCompiledBrain(spec, VERSION, DsAssetCodec.hashBrain(spec), plans), List.of());
 	}
 
 	private static boolean callsCycle(DsModuleDefinition def, int depth, Set<String> stack) {

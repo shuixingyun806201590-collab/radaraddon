@@ -66,6 +66,7 @@ public final class DsBlockCatalog {
 		cond(m, "fc_lock", "火控已锁定", DsBlockSense.FC_LOCK);
 		cond(m, "agm_lock", "对地已锁定", DsBlockSense.AGM_LOCK);
 		cond(m, "bomb_commit", "已进入投弹航段", DsBlockSense.BOMB_COMMIT);
+		cond(m, "hard_safety", "硬安全打断", DsBlockSense.HARD_SAFETY);
 		cond(m, "release_point", "到达投弹点", DsBlockSense.RELEASE_POINT);
 		compare(m, "range_lt", "目标距离小于 {dist} 格", DsBlockSense.RANGE, "dist", "距离", 1, 4000, 300);
 		compare(m, "range_gt", "目标距离大于 {dist} 格", DsBlockSense.RANGE, "dist", "距离", 1, 4000, 800);
