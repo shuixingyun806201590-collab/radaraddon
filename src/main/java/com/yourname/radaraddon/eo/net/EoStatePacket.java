@@ -20,9 +20,17 @@ public final class EoStatePacket {
     public final OpticalTargetRef target;
     public final List<UUID> sources;
     public final UUID selectedSource;
+    /** Pod-designated GPS point for the next GPS round, or null. Since EO protocol 3. */
+    public final Vec3 gps;
     public EoStatePacket(BlockPos pos, UUID session, long seq, long tick, String track, boolean laser,
                          String weapon, String reason, Vec3 aim, OpticalTargetRef target,
                          int channel, int mode, int code, int group, UUID source, List<UUID> sources) {
+        this(pos,session,seq,tick,track,laser,weapon,reason,aim,target,channel,mode,code,group,source,sources,null);
+    }
+    public EoStatePacket(BlockPos pos, UUID session, long seq, long tick, String track, boolean laser,
+                         String weapon, String reason, Vec3 aim, OpticalTargetRef target,
+                         int channel, int mode, int code, int group, UUID source, List<UUID> sources, Vec3 gps) {
+        this.gps=gps;
         this.pos=pos;this.session=session;ackSeq=seq;this.tick=tick;trackState=track;this.laser=laser;
         weaponState=weapon;this.reason=reason;this.aim=aim;this.target=target;shipId=target==null?0:target.shipId();
         this.channel=channel;seekerMode=mode;laserCode=code;this.group=group;selectedSource=source;
@@ -35,6 +43,7 @@ public final class EoStatePacket {
         b.writeVarInt(p.channel);b.writeVarInt(p.seekerMode);b.writeVarInt(p.laserCode);b.writeVarInt(p.group);
         b.writeBoolean(p.selectedSource!=null);if(p.selectedSource!=null)b.writeUUID(p.selectedSource);
         b.writeVarInt(p.sources.size());for(UUID source:p.sources)b.writeUUID(source);
+        b.writeBoolean(p.gps!=null);if(p.gps!=null){b.writeDouble(p.gps.x);b.writeDouble(p.gps.y);b.writeDouble(p.gps.z);}
     }
     public static EoStatePacket decode(FriendlyByteBuf b) {
         BlockPos pos=b.readBlockPos();UUID session=b.readUUID();long seq=b.readLong(),tick=b.readLong();
@@ -43,7 +52,8 @@ public final class EoStatePacket {
         int channel=b.readVarInt(),mode=b.readVarInt(),code=b.readVarInt(),group=b.readVarInt();UUID source=b.readBoolean()?b.readUUID():null;
         int count=b.readVarInt();if(count<0||count>32)throw new IllegalArgumentException("EO source count");
         List<UUID> sources=new ArrayList<>(count);for(int i=0;i<count;i++)sources.add(b.readUUID());
-        return new EoStatePacket(pos,session,seq,tick,track,laser,weapon,reason,aim,target,channel,mode,code,group,source,sources);
+        Vec3 gps=b.readBoolean()?new Vec3(b.readDouble(),b.readDouble(),b.readDouble()):null;
+        return new EoStatePacket(pos,session,seq,tick,track,laser,weapon,reason,aim,target,channel,mode,code,group,source,sources,gps);
     }
     public static void handle(EoStatePacket p,Supplier<NetworkEvent.Context> ctx) {
         ctx.get().enqueueWork(() -> SafeClientDispatch.run("com.yourname.radaraddon.client.eo.EoClientSession","receive",EoStatePacket.class,p));

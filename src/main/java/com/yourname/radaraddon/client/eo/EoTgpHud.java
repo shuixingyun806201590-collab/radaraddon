@@ -71,6 +71,7 @@ public final class EoTgpHud {
 
         crosshair(g, L, tracking ? 26 : 16);
         gate(g, font, mc, s, track, code, w, h, now);
+        gpsMark(g, font, mc, s, w, h);
         status(g, font, L, s, code, now);
         heading(g, font, cx, L.headingY, L.headingHalf, LaserPodClientController.getLookYaw());
         fovSteps(g, L.fovX, L.fovY);
@@ -158,6 +159,26 @@ public final class EoTgpHud {
         g.fill(cx, cy, cx + 1, cy + 1, SYM);
     }
 
+    /** Designated GPS point: an open diamond with a small "GPS" tag, the usual pod symbol for a stored coordinate. */
+    private static void gpsMark(GuiGraphics g, Font font, Minecraft mc, EoStatePacket s, int w, int h) {
+        if (s == null || s.gps == null) return;
+        int[] p = HudWorldProjector.projectOnScreen(mc, s.gps, w, h);
+        if (p == null) return;
+        int r = 6;
+        for (int i = 0; i <= r; i++) {
+            dot(g, p[0] - r + i, p[1] - i);
+            dot(g, p[0] + r - i, p[1] - i);
+            dot(g, p[0] - r + i, p[1] + i);
+            dot(g, p[0] + r - i, p[1] + i);
+        }
+        text(g, font, "GPS", p[0] + r + 3, p[1] - 4, SYM_DIM);
+    }
+
+    private static void dot(GuiGraphics g, int x, int y) {
+        g.fill(x - 1, y - 1, x + 2, y + 2, SHADOW);
+        g.fill(x, y, x + 1, y + 1, SYM);
+    }
+
     private static void gate(GuiGraphics g, Font font, Minecraft mc, EoStatePacket s, Vec3 track, String code,
                              int w, int h, long now) {
         if (s == null || track == null || "SRCH".equals(code) || "----".equals(code)) return;
@@ -214,6 +235,12 @@ public final class EoTgpHud {
             ly += 10;
         } else {
             laserSeconds(false, now);
+        }
+        if (s != null && s.gps != null) {
+            Vec3 tip = LaserPodClientController.getTipPos();
+            String r = tip == null ? "" : "  " + EoTgpText.range(tip.distanceTo(s.gps));
+            text(g, font, "GPS SET" + r, x, ly, SYM);
+            ly += 10;
         }
         if (!LaserPodClientController.isStabEnabled()) { text(g, font, "BODY", x, ly, CAUTION); ly += 10; }
         if (s == null) text(g, font, "连接中", x, ly, CAUTION);
@@ -293,7 +320,8 @@ public final class EoTgpHud {
         String a = key(EoKeys.TRACK) + " 锁定/解锁   " + key(EoKeys.LASER) + " 激光   " + key(EoKeys.CHANNEL)
                 + " TV/白热/黑热   滚轮 视场   Shift+滚轮 挂架";
         String b = key(EoKeys.SEEKER) + " 弹头   " + key(EoKeys.PREVIOUS) + key(EoKeys.NEXT) + " 选弹   "
-                + key(EoKeys.PANEL) + " 面板   " + key(EoKeys.DECLUTTER) + " 完整显示   " + key(KeyBindings.HUD_EO) + " 退出";
+                + key(EoKeys.GPS) + " 装定GPS   " + key(EoKeys.PANEL) + " 面板   " + key(EoKeys.DECLUTTER) + " 完整显示   "
+                + key(KeyBindings.HUD_EO) + " 退出";
         text(g, font, a, L.statusX, L.hintY0, SYM_DIM);
         text(g, font, b, L.statusX, L.hintY1, SYM_DIM);
     }

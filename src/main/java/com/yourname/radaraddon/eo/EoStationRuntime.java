@@ -21,6 +21,8 @@ public final class EoStationRuntime {
     private boolean acquiring, seeking, laseRequested;
     private OpticalTargetRef resumeTarget;
     private Vec3 desiredWorld;
+    /** GPS point set from the pod (M / panel); used by the GPS seeker mode and pushed to a same-ship WSO seat. */
+    private Vec3 designatedGps;
     private OpticalObservation sight;
     private String reason="", weaponState="未截获";
     private long manualUntil=-1, resumeUntil=-1;
@@ -40,7 +42,7 @@ public final class EoStationRuntime {
         if(selectedSource==null)selectedSource=sourceId;
         send(player);
     }
-    public void close(){session.close();launch=null;seeker.clear();seeking=false;weaponState="未截获";}
+    public void close(){session.close();launch=null;seeker.clear();seeking=false;weaponState="未截获";designatedGps=null;}
     public void remove(ServerLevel level){close();OpticalLaserSources.remove(level,sourceId);track.clear();seeker.clear();}
     public void intent(ServerPlayer player,EoIntentPacket p){
         if(!session.accept(player.getUUID(),p.session(),p.sequence()))return;
@@ -68,6 +70,7 @@ public final class EoStationRuntime {
                 seeker.clear();launch=null;weaponState="配置确认中";seeking=true;pod.setChanged();reason="下一发配置已更新";
             }
             case FIRE -> reason=pod.tryFireSelectedRack(player);
+            case DESIGNATE_GPS -> reason=designateGps(level,player);
             case EXIT -> {pod.setUser(null);return;}
             default -> {}
         }
@@ -155,7 +158,7 @@ public final class EoStationRuntime {
         }
         if(mode==WeaponSeekerMode.GPS){
             // GPS remains an explicit fixed world-point mission, never an imaging-loss fallback.
-            Vec3 saved=OpticalWeaponService.savedGpsAim(level,rack);
+            Vec3 saved=designatedGps!=null?designatedGps:OpticalWeaponService.savedGpsAim(level,rack);
             if(saved!=null){
                 launch=new WeaponLaunchContext(taskOwner,pod.getBlockPos(),mode,null,saved,Vec3.ZERO,now,null,code,1);
             }else if(obs!=null && obs.target().kind()==OpticalTargetKind.WORLD_POINT)launch=context(mode,obs,now);
@@ -185,13 +188,30 @@ public final class EoStationRuntime {
     private static boolean inView(Vec3 origin,Vec3 look,Vec3 point,double angle){
         Vec3 d=point.subtract(origin);return d.lengthSqr()>1e-8&&look.normalize().dot(d.normalize())>=Math.cos(angle);
     }
+    /**
+     * Fix a GPS point from the server's own picture: the tracked point (a ship's position at this moment), else
+     * where the boresight meets the ground. Never a client coordinate.
+     */
+    private String designateGps(ServerLevel level,ServerPlayer player){
+        long now=level.getGameTime();
+        Vec3 point=null;
+        if(track.valid(now)){point=track.estimate(now);if(point==null&&track.observation()!=null)point=track.observation().position();}
+        if(point==null&&pod.getAimRange()>8.0)point=pod.getAimPoint();
+        if(point==null||!Double.isFinite(point.x)||!Double.isFinite(point.y)||!Double.isFinite(point.z))return "准星无地面交点，无法装定GPS";
+        designatedGps=point;launch=null;pod.setChanged();
+        // A weapons officer on the same aircraft gets the same point for FCR-released GPS weapons.
+        com.yourname.radaraddon.airborne.AirborneCrewBus.onPodLasePoint(level,pod.getBlockPos(),point);
+        String text=String.format(java.util.Locale.ROOT,"GPS 已装定 %.0f %.0f %.0f",point.x,point.y,point.z);
+        player.displayClientMessage(net.minecraft.network.chat.Component.literal("§a"+text),true);
+        return text;
+    }
     public void send(ServerPlayer player){
         ServerLevel level=player.serverLevel();BlockPos rack=pod.eoSelectedRack();
         WeaponSeekerMode mode=rack==null?WeaponSeekerMode.VISIBLE:OpticalWeaponService.mode(level,rack);
         List<UUID> sources=OpticalLaserSources.available(level,code,group).stream().map(OpticalLaserSpot::sourceId).toList();
         EoNetwork.send(player,new EoStatePacket(pod.getBlockPos(),session.id(),session.sequence(),level.getGameTime(),
                 acquiring?"ACQUIRING":track.state(level.getGameTime()).name(),pod.isLasing(),weaponState,reason==null?"":reason,pod.getAimPoint(),track.target(),
-                channel.ordinal(),mode.ordinal(),code,group,selectedSource,sources));metrics.packets++;
+                channel.ordinal(),mode.ordinal(),code,group,selectedSource,sources,designatedGps));metrics.packets++;
     }
     public void save(CompoundTag tag){
         tag.putInt("version",1);tag.putUUID("source",sourceId);tag.putInt("code",code);tag.putInt("group",group);tag.putString("channel",channel.name());

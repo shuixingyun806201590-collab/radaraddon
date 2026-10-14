@@ -413,6 +413,8 @@ public final class MunitionRuntime {
     private void cleanup(MunitionRecord r) {
         CloseMissileCommand.forget(r.id);
         ActiveMissileIndex.remove(level,r.id); AmmoChunkLeases.release(level,r.id);
+        // A virtual representation never leaves the world, so tell the in-flight lists here.
+        com.yourname.radaraddon.network.MitlRosterNotice.gone(level,r.id,r.representation,r.owner);
         if(r.representation!=null && !r.representation.isRemoved())r.representation.discard();
         data.setDirty();
     }

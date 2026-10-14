@@ -44,8 +44,14 @@ public final class EoControlScreen extends EoPanelScreen {
             source = index + 1 < available.size() ? available.get(index + 1) : null;
             b.setMessage(sourceLabel());
         }));
-        addRenderableWidget(new EoPanelButton(x, y + 166, 150, 18, Component.literal("应用下一发配置"), true, null, b -> apply()));
-        addRenderableWidget(new EoPanelButton(x + 160, y + 166, 150, 18, Component.literal("导引头截获目标"), false, null, b -> {
+        addRenderableWidget(new EoPanelButton(x, y + 166, 100, 18, Component.literal("应用配置"), true, null, b -> apply()));
+        addRenderableWidget(new EoPanelButton(x + 210, y + 166, 100, 18, Component.literal("装定GPS"), false,
+                () -> { var s = EoClientSession.state(); return s != null && s.gps != null; }, b -> {
+            if (!EoClientSession.ready()) { message = "光电连接中"; return; }
+            LaserPodClientController.sendCurrentAim(); EoClientSession.action(EoAction.DESIGNATE_GPS);
+            message = "已请求装定GPS：跟踪中取跟踪点，否则取准星地面点";
+        }));
+        addRenderableWidget(new EoPanelButton(x + 105, y + 166, 100, 18, Component.literal("导引头截获"), false, null, b -> {
             if (!EoClientSession.ready()) { message = "光电连接中"; return; }
             LaserPodClientController.sendCurrentAim(); EoClientSession.action(EoAction.ACQUIRE_WEAPON);
             message = "已请求导引头截获；以武器状态确认为准";

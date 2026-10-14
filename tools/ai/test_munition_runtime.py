@@ -18,6 +18,8 @@ STUBS = {
 public final class DsNdjson {public static void log(String id,String where,String message,String json){}}''',
     'com/yourname/radaraddon/guidance/aam/IrLaunchCueService.java': '''package com.yourname.radaraddon.guidance.aam;
 public final class IrLaunchCueService {public static final String NBT_SHOT="radaraddon_ir_shot";}''',
+    'com/yourname/radaraddon/network/MitlRosterNotice.java': '''package com.yourname.radaraddon.network;
+public final class MitlRosterNotice {public static void gone(net.minecraft.server.level.ServerLevel l,java.util.UUID m,net.minecraft.world.entity.Entity e,java.util.UUID o){}}''',
     'com/yourname/radaraddon/guidance/aam/IrShotTrace.java': '''package com.yourname.radaraddon.guidance.aam;
 public final class IrShotTrace {public static void note(long shot,String stage,String detail){}
 public static void noteEntity(net.minecraft.world.entity.Entity e,String stage,String detail){}}''',

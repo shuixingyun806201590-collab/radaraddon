@@ -25,7 +25,12 @@ def main():
     stub('net/minecraft/server/level/ServerPlayer', '''public class ServerPlayer {
       public final java.util.UUID id=java.util.UUID.randomUUID();public final ServerLevel level;
       public ServerPlayer(ServerLevel level){this.level=level;}public java.util.UUID getUUID(){return id;}public ServerLevel serverLevel(){return level;}
+      public String lastMessage;public void displayClientMessage(net.minecraft.network.chat.Component c,boolean bar){lastMessage=c.text;}
     }''')
+    stub('net/minecraft/network/chat/Component', '''public class Component {public final String text;private Component(String t){text=t;}
+      public static Component literal(String t){return new Component(t);}}''')
+    stub(base+'airborne/AirborneCrewBus', '''public final class AirborneCrewBus {public static net.minecraft.world.phys.Vec3 lastPoint;
+      public static void onPodLasePoint(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p,net.minecraft.world.phys.Vec3 v){lastPoint=v;}}''')
     stub('net/minecraft/world/level/block/state/BlockState', 'public class BlockState {public Object getBlock(){return null;}}')
     stub(base+'block/ElectroOpticalPod2Block', 'public class ElectroOpticalPod2Block {}')
     stub(base+'block/entity/LaserTargetingPodBlockEntity', '''import java.util.*;import net.minecraft.core.BlockPos;
@@ -63,7 +68,7 @@ def main():
         public static OpticalObservation observe(ServerLevel l,Vec3 o,OpticalTargetRef t,OpticalChannel c,long own,OpticalSensorSpec... spec){return result(l,t,c);}
       }''')
     sources['StationProbe.java'] = '''import java.util.*;import com.yourname.radaraddon.eo.*;import com.yourname.radaraddon.eo.net.*;
-      import com.yourname.radaraddon.block.entity.LaserTargetingPodBlockEntity;import net.minecraft.server.level.*;import net.minecraft.core.BlockPos;
+      import com.yourname.radaraddon.block.entity.LaserTargetingPodBlockEntity;import com.yourname.radaraddon.airborne.AirborneCrewBus;import net.minecraft.server.level.*;import net.minecraft.core.BlockPos;
       public class StationProbe {
         static int n;static long seq;static ServerLevel l=new ServerLevel();static ServerPlayer p=new ServerPlayer(l);
         static LaserTargetingPodBlockEntity pod=new LaserTargetingPodBlockEntity();static EoStationRuntime r=new EoStationRuntime(pod);
@@ -96,6 +101,11 @@ def main():
           r.close();ok(r.launchContext(l.time)==null,"closing session retires operator launch");
           p=new ServerPlayer(l);r.begin(p,UUID.randomUUID());seq=0;ok(r.launchContext(l.time)==null,"new operator never inherits old contract");lock();
           action(EoAction.RECENTER);ok(r.launchContext(l.time)==null,"recenter cannot launch old track");
+          // GPS from the pod: no track and no ground point -> refused; tracked point -> stored and pushed to the WSO seat.
+          AirborneCrewBus.lastPoint=null;action(EoAction.DESIGNATE_GPS);
+          ok(AirborneCrewBus.lastPoint==null&&p.lastMessage==null,"no ground point, no GPS");
+          lock();action(EoAction.DESIGNATE_GPS);
+          ok(AirborneCrewBus.lastPoint!=null&&p.lastMessage!=null&&p.lastMessage.contains("GPS"),"tracked point becomes GPS");
           var saved=new net.minecraft.nbt.CompoundTag();r.save(saved);var resumed=new EoStationRuntime(pod);resumed.load(saved);
           ok(resumed.launchContext(l.time)==null&&!resumed.hasSession(),"restart restores no transient authority");
           System.out.println("EO production station assertions: "+n+" passed");

@@ -21,6 +21,7 @@ public final class EoKeys {
     public static final KeyMapping NEXT = key("光电：下一枚在途弹", GLFW.GLFW_KEY_RIGHT_BRACKET);
     public static final KeyMapping PANEL = key("光电：控制面板", GLFW.GLFW_KEY_P);
     public static final KeyMapping DECLUTTER = key("光电：精简／完整显示", GLFW.GLFW_KEY_X);
+    public static final KeyMapping GPS = key("光电：装定GPS点（跟踪点或准星地面点）", GLFW.GLFW_KEY_M);
     private EoKeys() {}
     private static KeyMapping key(String name, int code) {
         return new KeyMapping(name, InputConstants.Type.KEYSYM, code, "key.categories.radaraddon");
@@ -34,6 +35,6 @@ public final class EoKeys {
                 : InputConstants.isKeyDown(window, key.getValue());
     }
     @SubscribeEvent public static void register(RegisterKeyMappingsEvent event) {
-        for (KeyMapping key : new KeyMapping[]{TRACK, UNTRACK, LASER, CHANNEL, SEEKER, PREVIOUS, NEXT, PANEL, DECLUTTER}) event.register(key);
+        for (KeyMapping key : new KeyMapping[]{TRACK, UNTRACK, LASER, CHANNEL, SEEKER, PREVIOUS, NEXT, PANEL, DECLUTTER, GPS}) event.register(key);
     }
 }

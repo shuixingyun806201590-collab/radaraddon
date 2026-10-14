@@ -276,6 +276,11 @@ public final class WeaponFlightChunkSupport {
 
     private static void notifyOwnerRoster(Entity e, boolean alive) {
         if (e == null || !looksMitlable(e)) return;
+        if (!alive && e.level() instanceof ServerLevel sl) {
+            // Owner, pod operator or both: rack launches have no projectile owner.
+            com.yourname.radaraddon.network.MitlRosterNotice.gone(sl, e.getUUID(), e, null);
+            return;
+        }
         if (!(e instanceof Projectile p)) return;
         if (!(p.getOwner() instanceof ServerPlayer sp)) return;
         int id = alive ? e.getId() : -1;

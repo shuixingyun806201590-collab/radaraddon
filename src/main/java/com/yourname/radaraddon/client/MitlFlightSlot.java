@@ -11,6 +11,9 @@ public final class MitlFlightSlot {
     public UUID uuid;
     public String label;
     public long bornMs;
+    /** Last time and place this client saw the munition; 0 / NaN until first seen. */
+    public long seenMs;
+    public double seenX = Double.NaN, seenY, seenZ;
 
     public MitlFlightSlot(int entityId, UUID uuid, String label, long bornMs) {
         this.entityId = entityId;

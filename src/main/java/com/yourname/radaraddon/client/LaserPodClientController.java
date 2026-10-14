@@ -156,6 +156,7 @@ public final class LaserPodClientController {
     private static boolean wasEscDown = false;
     private static boolean wasFDown = false;
     private static boolean wasLaseKeyDown = false;
+    private static boolean wasGpsKeyDown = false;
     private static boolean wasGDown = false;
     private static boolean wasTDown = false;
     private static boolean wasNDown = false;
@@ -279,6 +280,11 @@ public final class LaserPodClientController {
     public static void onMunitionSpawn(int entityId, java.util.UUID uuid) {
         if (uuid != null && entityId < 0) {
             MitlFlightRoster.noteGone(uuid);
+            // Forget the last pod shot too, or V re-adds the dead missile and flies to its blast point.
+            if (uuid.equals(lastPodMunitionUuid)) {
+                lastPodMunitionId = -1;
+                lastPodMunitionUuid = null;
+            }
             return;
         }
         if (mc.level != null && entityId >= 0) {
@@ -351,8 +357,14 @@ public final class LaserPodClientController {
         MitlFlightRoster.prune();
         MitlFlightSlot slot = MitlFlightRoster.selectedSlot();
         if (slot == null && lastPodMunitionUuid != null) {
-            MitlFlightRoster.noteSpawn(lastPodMunitionId, lastPodMunitionUuid, null, true);
-            slot = MitlFlightRoster.selectedSlot();
+            // Only a shot this client can still see may come back; a missed "gone" notice must not revive it.
+            if (MissileChaseCamController.findByUuid(lastPodMunitionUuid) != null) {
+                MitlFlightRoster.noteSpawn(lastPodMunitionId, lastPodMunitionUuid, null, true);
+                slot = MitlFlightRoster.selectedSlot();
+            } else {
+                lastPodMunitionId = -1;
+                lastPodMunitionUuid = null;
+            }
         }
         if (slot != null) {
             MissileChaseCamController.enterSlot(slot, true);
@@ -1430,6 +1442,13 @@ public final class LaserPodClientController {
             sendCurrentAim(); EoClientSession.action(EoAction.LASER);
         }
         wasLaseKeyDown = laseKey;
+
+        // M = GPS point from the pod (server uses its own track / boresight ground point). Wingman M stays "goto".
+        boolean gpsKey = wingmanEntityId == 0 && EoKeys.down(EoKeys.GPS);
+        if (gpsKey && !wasGpsKeyDown && EoClientSession.ready()) {
+            sendCurrentAim(); EoClientSession.action(EoAction.DESIGNATE_GPS);
+        }
+        wasGpsKeyDown = gpsKey;
 
         boolean t = EoKeys.down(KeyBindings.HUD_EO);
         if (t && !wasTDown) {
