@@ -404,7 +404,7 @@ public final class LaserPodHudRenderer {
         boolean rack = LaserPodClientController.isRackView();
         float nx = Mth.clamp(yaw / (rack ? 60f : LaserTargetingPodBlockEntity.MAX_YAW), -1f, 1f);
         float p0 = rack ? -60f : LaserTargetingPodBlockEntity.MIN_PITCH;
-        float p1 = rack ? 60f : LaserTargetingPodBlockEntity.MAX_PITCH;
+        float p1 = LaserPodClientController.gimbalMaxPitch();
         float ny = Mth.clamp((pitch - p0) / (p1 - p0), 0f, 1f);
         int px = cx + Math.round(nx * (bw / 2f - 6));
         int py = y + 6 + Math.round(ny * (bh - 12));

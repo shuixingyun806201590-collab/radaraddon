@@ -14,7 +14,13 @@ import com.yourname.radaraddon.eo.net.*;
 public final class EoStationRuntime {
     private final LaserTargetingPodBlockEntity pod;
     private final EoControlSession session = new EoControlSession();
-    private final OpticalTrack track = new OpticalTrack(), seeker = new OpticalTrack();
+    /** Pod track: one confirming look, then three seconds of coasting through a turn or a cloud of smoke. */
+    public static final long POD_ACQUIRE_TICKS = 2, POD_MEMORY_TICKS = 60;
+    /** Capture gate around the cross: ring radii as fractions of the half field, rays per ring. */
+    private static final double[] GATE_RINGS = {.06, .12};
+    private static final int GATE_SPOKES = 8;
+    private static final double AIM_RANGE = 5064;
+    private final OpticalTrack track = new OpticalTrack(POD_ACQUIRE_TICKS, POD_MEMORY_TICKS), seeker = new OpticalTrack();
     private UUID sourceId=UUID.randomUUID(), selectedSource, taskOwner;
     private OpticalChannel channel=OpticalChannel.TV;
     private int code=1688, group;
@@ -51,6 +57,12 @@ public final class EoStationRuntime {
         if(p.action()==EoAction.AIM){
             Vec3 next=pod.eoDirection(p.yaw(),p.pitch());
             if(next!=null){if(desiredWorld==null||desiredWorld.distanceToSqr(next)>1e-10)manualUntil=level.getGameTime()+4;desiredWorld=next;}
+            pod.setZoom(p.zoom());
+        }
+        if(p.action()==EoAction.AIM_WORLD){
+            // World terms: the carrier's motion between the client's frame and this tick no longer moves the sight.
+            Vec3 next=worldAim(p);
+            if(next!=null){desiredWorld=next;if((p.mode()&EoIntentPacket.AIM_SLEWING)!=0)manualUntil=level.getGameTime()+4;}
             pod.setZoom(p.zoom());
         }
         switch(p.action()){
@@ -108,9 +120,13 @@ public final class EoStationRuntime {
             if(track.target()!=null && track.state(now)!=OpticalTrackState.LOST){
                 OpticalObservation obs=OpticalVisibilityService.observe(level,origin,track.target(),channel,own,sensorSpec());
                 if(obs.position()!=null && !inView(origin,look,obs.position(),Math.toRadians(sensorSpec().verticalFovDegrees()*.55)))obs=null;
-                track.update(obs,now);metrics.measurements++;
+                metrics.measurements++;
+                // The tracked hull point turned away or was shot off: keep the same ship by any part still in sight.
+                if(!OpticalTrack.usable(obs,now)){OpticalObservation other=reanchor(level,origin,look,own,now);if(other!=null)obs=other;}
+                track.update(obs,now);
             }
             if(track.valid(now)&&!acquiring&&now>manualUntil) sight=track.observation();
+            else if(acquiring) sight=gateAcquire(level,origin,look,own,now);
             else {sight=OpticalVisibilityService.acquire(level,origin,look,5000,channel,own,sensorSpec());metrics.measurements++;}
             if(sight.visibility().visibility()==OpticalVisibility.UNKNOWN)metrics.unknown++;
             if(acquiring){
@@ -189,6 +205,56 @@ public final class EoStationRuntime {
     }
     public WeaponLaunchContext launchContext(long now){return launch!=null && session.operator()!=null && session.operator().equals(launch.operator()) && java.util.Objects.equals(seekerRack,pod.eoSelectedRack()) && now>=launch.observedTick() && now-launch.observedTick()<=5?launch:null;}
     public String weaponState(){return weaponState;}
+    /** The client's world sight point (from this pod's own optics) or, without one, its world look angles. */
+    private Vec3 worldAim(EoIntentPacket p){
+        Vec3 origin=pod.eoOrigin();
+        if(p.point()!=null&&OpticalTargetRef.finite(p.point())&&origin!=null){
+            Vec3 d=p.point().subtract(origin);double length=d.length();
+            if(length>2&&length<AIM_RANGE)return d.scale(1/length);
+        }
+        double y=Math.toRadians(p.yaw()),pr=Math.toRadians(p.pitch());
+        Vec3 d=new Vec3(-Math.sin(y)*Math.cos(pr),-Math.sin(pr),Math.cos(y)*Math.cos(pr));
+        return d.lengthSqr()>1e-8?d.normalize():null;
+    }
+    /**
+     * F captures what is near the cross, not only the one pixel under it: the centre ray, then two rings of rays
+     * inside a small gate. A ship, vehicle or munition in the gate wins over the ground under the cross.
+     */
+    private OpticalObservation gateAcquire(ServerLevel level,Vec3 origin,Vec3 look,long own,long now){
+        OpticalSensorSpec spec=sensorSpec();
+        OpticalObservation center=OpticalVisibilityService.acquire(level,origin,look,5000,channel,own,spec);metrics.measurements++;
+        if(body(center,now))return center;
+        Vec3 f=look.normalize();
+        Vec3 r=f.cross(Math.abs(f.y)<.95?new Vec3(0,1,0):new Vec3(1,0,0)).normalize(),u=r.cross(f).normalize();
+        double half=Math.toRadians(spec.verticalFovDegrees()*.5);
+        for(int ring=0;ring<GATE_RINGS.length;ring++){
+            double t=Math.tan(half*GATE_RINGS[ring]);
+            for(int i=0;i<GATE_SPOKES;i++){
+                double a=(i+ring*.5)*2*Math.PI/GATE_SPOKES;
+                Vec3 d=f.add(r.scale(Math.cos(a)*t)).add(u.scale(Math.sin(a)*t)).normalize();
+                OpticalObservation o=OpticalVisibilityService.acquire(level,origin,d,5000,channel,own,spec);metrics.measurements++;
+                if(body(o,now))return o;
+            }
+        }
+        return center;
+    }
+    private static boolean body(OpticalObservation o,long now){
+        return OpticalTrack.usable(o,now)&&o.target().kind()!=OpticalTargetKind.WORLD_POINT;
+    }
+    /** A ship track whose surface point is hidden: look again at the predicted point and the hull's middle. */
+    private OpticalObservation reanchor(ServerLevel level,Vec3 origin,Vec3 look,long own,long now){
+        OpticalTargetRef target=track.target();
+        if(target==null||target.kind()!=OpticalTargetKind.SHIP)return null;
+        OpticalSensorSpec spec=sensorSpec();
+        double gate=Math.toRadians(spec.verticalFovDegrees()*.55);
+        for(Vec3 p:new Vec3[]{track.estimate(now),OpticalTargets.bodyCenter(level,target)}){
+            if(p==null||!inView(origin,look,p,gate))continue;
+            Vec3 d=p.subtract(origin);double length=d.length();if(length<1)continue;
+            OpticalObservation o=OpticalVisibilityService.acquire(level,origin,d,length+64,channel,own,spec);metrics.measurements++;
+            if(OpticalTrack.usable(o,now)&&o.target().kind()==OpticalTargetKind.SHIP&&o.target().shipId()==target.shipId())return o;
+        }
+        return null;
+    }
     private static boolean inView(Vec3 origin,Vec3 look,Vec3 point,double angle){
         Vec3 d=point.subtract(origin);return d.lengthSqr()>1e-8&&look.normalize().dot(d.normalize())>=Math.cos(angle);
     }

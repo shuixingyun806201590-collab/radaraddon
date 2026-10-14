@@ -242,7 +242,9 @@ public final class EoTgpHud {
             text(g, font, "GPS SET" + r, x, ly, SYM);
             ly += 10;
         }
-        if (!LaserPodClientController.isStabEnabled()) { text(g, font, "BODY", x, ly, CAUTION); ly += 10; }
+        // Same line either way: STB holds the sight on the ground/hull point, BODY follows the airframe.
+        boolean stb = LaserPodClientController.isStabEnabled();
+        text(g, font, stb ? "STB" : "BODY", x, ly, stb ? SYM_DIM : CAUTION); ly += 10;
         if (s == null) text(g, font, "连接中", x, ly, CAUTION);
         else if (s.reason != null && !s.reason.isEmpty() && ("LOST".equals(code) || "MEM".equals(code)))
             text(g, font, s.reason, x, ly, CAUTION);
@@ -303,7 +305,7 @@ public final class EoTgpHud {
         boolean rack = LaserPodClientController.isRackView();
         float maxYaw = rack ? 60f : LaserTargetingPodBlockEntity.MAX_YAW;
         float p0 = rack ? -60f : LaserTargetingPodBlockEntity.MIN_PITCH;
-        float p1 = rack ? 60f : LaserTargetingPodBlockEntity.MAX_PITCH;
+        float p1 = LaserPodClientController.gimbalMaxPitch();
         float yaw = LaserPodClientController.getYawOffset(), pitch = LaserPodClientController.getPitchOffset();
         boolean nearLimit = Math.abs(yaw) > maxYaw - 6f || pitch < p0 + 4f || pitch > p1 - 4f;
         int c = nearLimit ? CAUTION : SYM_DIM;

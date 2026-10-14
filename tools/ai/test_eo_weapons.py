@@ -38,6 +38,7 @@ stub('net/minecraft/world/phys/Vec3', '''public class Vec3 {
  public Vec3 add(Vec3 p){return new Vec3(x+p.x,y+p.y,z+p.z);} public Vec3 subtract(Vec3 p){return new Vec3(x-p.x,y-p.y,z-p.z);}
  public Vec3 scale(double s){return new Vec3(x*s,y*s,z*s);} public double lengthSqr(){return x*x+y*y+z*z;} public double length(){return Math.sqrt(lengthSqr());}
  public Vec3 normalize(){return length()<1e-12?ZERO:scale(1/length());} public double dot(Vec3 p){return x*p.x+y*p.y+z*p.z;}
+ public Vec3 cross(Vec3 p){return new Vec3(y*p.z-z*p.y,z*p.x-x*p.z,x*p.y-y*p.x);}
  public double distanceTo(Vec3 p){return subtract(p).length();} public double distanceToSqr(Vec3 p){return subtract(p).lengthSqr();}
  public boolean equals(Object o){return o instanceof Vec3 p&&x==p.x&&y==p.y&&z==p.z;} public int hashCode(){return java.util.Objects.hash(x,y,z);}
 }''')

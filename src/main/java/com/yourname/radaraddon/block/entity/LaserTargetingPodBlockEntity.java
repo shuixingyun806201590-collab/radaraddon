@@ -61,6 +61,12 @@ public class LaserTargetingPodBlockEntity extends BlockEntity {
      */
     public static final float MIN_PITCH = -12f;
     public static final float MAX_PITCH = 89.5f;
+    /**
+     * Pod gimbal pitch limit past the nadir ("over the top", toward the rear), like a Litening/Sniper head.
+     * A sight line held on a ground point while flying over it then sweeps on through the vertical instead of
+     * needing an instant 180-degree yaw flip.
+     */
+    public static final float OVER_PITCH = 150f;
     /** 斜距上限：射线 / 光斑 / F 锁 / STAB 虚点 / 光束同一常量 */
     public static final double MAX_LASE_RANGE = 5000.0;
     /** 镜头沿视线推出，避免埋进模型 */
@@ -209,7 +215,7 @@ public class LaserTargetingPodBlockEntity extends BlockEntity {
 
     public void setLook(float yaw, float pitch) {
         float ny = Mth.clamp(yaw, -MAX_YAW, MAX_YAW);
-        float np = Mth.clamp(pitch, MIN_PITCH, MAX_PITCH);
+        float np = Mth.clamp(pitch, MIN_PITCH, OVER_PITCH);
         if (!Float.isFinite(ny) || !Float.isFinite(np)) return;
         if (ny == yawOffset && np == pitchOffset) return;
         this.yawOffset = ny;
@@ -657,10 +663,9 @@ public class LaserTargetingPodBlockEntity extends BlockEntity {
 
     public Vec3 eoDirection(float yaw,float pitch) {
         Direction face=getBlockState().getValue(LaserTargetingPodBlock.FACING);
-        double base=Math.atan2(-face.getStepX(),face.getStepZ());
-        double yr=base+Math.toRadians(Mth.clamp(yaw,-MAX_YAW,MAX_YAW));
-        double pr=Math.toRadians(Mth.clamp(pitch,MIN_PITCH,MAX_PITCH));
-        Vec3 local=new Vec3(-Math.sin(yr)*Math.cos(pr),-Math.sin(pr),Math.cos(yr)*Math.cos(pr));
+        double base=Math.toDegrees(Math.atan2(-face.getStepX(),face.getStepZ()));
+        double[] d=com.yourname.radaraddon.eo.EoGimbalMath.direction(base+Mth.clamp(yaw,-MAX_YAW,MAX_YAW),Mth.clamp(pitch,MIN_PITCH,OVER_PITCH));
+        Vec3 local=new Vec3(d[0],d[1],d[2]);
         Object ship=level==null?null:VsPhysics.shipAt(level,worldPosition);
         Vec3 world=ship==null?local:VsPhysics.directionToWorld(ship,local,false);
         return world==null?local:world.normalize();
@@ -683,9 +688,11 @@ public class LaserTargetingPodBlockEntity extends BlockEntity {
         Vec3 local=ship==null?world:VsPhysics.directionToLocal(ship,world,false);
         if(local==null)return;local=local.normalize();
         Direction face=getBlockState().getValue(LaserTargetingPodBlock.FACING);
-        double base=Math.toDegrees(Math.atan2(-face.getStepX(),face.getStepZ()));
-        float y=Mth.clamp(Mth.wrapDegrees((float)(Math.toDegrees(Math.atan2(-local.x,local.z))-base)),-MAX_YAW,MAX_YAW);
-        float p=Mth.clamp((float)Math.toDegrees(Math.asin(Mth.clamp(-local.y,-1,1))),MIN_PITCH,MAX_PITCH);
+        double b=Math.atan2(-face.getStepX(),face.getStepZ()),cb=Math.cos(b),sb=Math.sin(b);
+        // Into the mount frame (yaw measured from FACING), then the nearest normal or over-the-top pose.
+        double[] a=com.yourname.radaraddon.eo.EoGimbalMath.solve(local.x*cb+local.z*sb,local.y,local.z*cb-local.x*sb,
+                yawOffset,pitchOffset,MAX_YAW,MIN_PITCH,OVER_PITCH);
+        float y=(float)a[0],p=(float)a[1];
         float dy=y-yawOffset,dp=p-pitchOffset;double length=Math.hypot(dy,dp),scale=length>maxDegrees?maxDegrees/length:1;
         setLook(yawOffset+(float)(dy*scale),pitchOffset+(float)(dp*scale));
     }
@@ -789,7 +796,7 @@ public class LaserTargetingPodBlockEntity extends BlockEntity {
         super.load(tag);
         yawOffset = tag.getFloat("yaw");
         pitchOffset = tag.contains("pitch") ? tag.getFloat("pitch") : 35f;
-        pitchOffset = Mth.clamp(pitchOffset, MIN_PITCH, MAX_PITCH);
+        pitchOffset = Mth.clamp(pitchOffset, MIN_PITCH, OVER_PITCH);
         zoom = tag.contains("zoom") ? tag.getFloat("zoom") : 0.28f;
         lockedShipId = 0; lasing = false;
         eo.load(tag.getCompound("optical"));

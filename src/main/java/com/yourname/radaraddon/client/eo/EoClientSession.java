@@ -34,6 +34,13 @@ public final class EoClientSession {
         state=p;lastTick=p.tick;receivedNanos=System.nanoTime();
     }
     public static void sendAim(float y,float p,float z){yaw=y;pitch=p;zoom=z;action(EoAction.AIM);}
+    /** World look angles (and the held sight point, if any); see {@link EoAction#AIM_WORLD}. */
+    public static void sendAimWorld(float y,float p,float z,boolean slewing,net.minecraft.world.phys.Vec3 point){
+        yaw=y;pitch=p;zoom=z;
+        if(!ready())return;
+        EoNetwork.send(new EoIntentPacket(pos,session,sequence++,EoAction.AIM_WORLD,yaw,pitch,zoom,slewing?EoIntentPacket.AIM_SLEWING:0,
+                state==null?1688:state.laserCode,state==null?0:state.group,state==null?null:state.selectedSource,point));
+    }
     public static void action(EoAction action){
         if(!ready())return;
         EoNetwork.send(new EoIntentPacket(pos,session,sequence++,action,yaw,pitch,zoom,
