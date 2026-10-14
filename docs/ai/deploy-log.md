@@ -1,6 +1,6 @@
 # 部署记录
 
-交接页只链本文件。追加：`python tools/ai/workspace.py deploy-log --note "说明"`（推断提交须写明）。本轮未执行 `reobfJar`。
+交接页只链本文件。追加：`python tools/ai/workspace.py deploy-log --commit <SHA> --note "说明"`（推断提交须写明「推断」）。拷贝步骤见 `AGENTS_DEV_ENV.md`。
 
 | 时间 | 目标 | 字节 | SHA256 | 协议 | 提交 | 注 |
 |---|---|---|---|---|---|---|
@@ -8,3 +8,6 @@
 | 2026-10-14 18:57:36 | TAOV2 `TAOV2 Sea Power/mods/radar-standalone-1.5.5.jar` | 57774316 | 同上 | 源码主 354 | 同上 | 三包一致 |
 | 2026-10-14 18:57:36 | 2.3c `2.3c/mods/radar-standalone-1.5.5.jar` | 57774316 | 同上 | 源码主 354 | 同上 | 三包一致 |
 | 2026-10-14 | 专用服 | — | — | — | — | **未同步 / 未知** |
+| 2026-10-14 20:13:22 | `大冒险海权论V2.3 海猴V1.0/mods/radar-standalone-1.5.5.jar` | 58021285 | `4CA7711CB0F5863A4B201F0B83B9BDF58AD31FDAD6C6E0E632F555FC27B3DBB9` | 353 | 推断：b5f7778（C10 代码树） | G5返修重记；提交源码协议353；F3/日志加载未做；专用服未同步 |
+| 2026-10-14 20:13:22 | `TAOV2 Sea Power/mods/radar-standalone-1.5.5.jar` | 58021285 | `4CA7711CB0F5863A4B201F0B83B9BDF58AD31FDAD6C6E0E632F555FC27B3DBB9` | 353 | 推断：b5f7778（C10 代码树） | G5返修重记；提交源码协议353；F3/日志加载未做；专用服未同步 |
+| 2026-10-14 20:13:22 | `2.3c/mods/radar-standalone-1.5.5.jar` | 58021285 | `4CA7711CB0F5863A4B201F0B83B9BDF58AD31FDAD6C6E0E632F555FC27B3DBB9` | 353 | 推断：b5f7778（C10 代码树） | G5返修重记；提交源码协议353；F3/日志加载未做；专用服未同步 |
