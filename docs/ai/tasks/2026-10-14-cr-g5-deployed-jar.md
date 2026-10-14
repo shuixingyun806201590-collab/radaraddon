@@ -17,3 +17,10 @@
 ## 交付
 - 表格：包名、路径、SHA256、加载协议、对应提交（确认/推断）。
 - 与三份文档不一致之处列出，交给 C7 修正交接页。
+
+## 审查结论（2026-10-14 Claude，静态审查，未运行）
+**结论：驳回。**
+- 提交 `338a202`（分支 `cr-half-g5-c7-c3-c10`，基线 `78bab59`）**编译不过**：`AiMissileDbg` 已删但 `ai/AiMissileShip.java:94-96,109,177,196,232`、`deadlystrike/DsMissileShipAirframe.java:66-72` 仍调用；`MunitionEvents.java:58` 引用分支内不存在的 `MunitionSalvoOps`。“compileJava 过/已部署”来自本机未提交工作区，不能作验收依据。
+- 返修前先合 main（与 main 在 `MissileGuidanceSystem`/`DsFireGate`/`MunitionRuntime`/`CloseMissileCommand`/`GlideBombGuidance` 有代码冲突），每张卡单独提交，用提交本身构建再取证。
+- 卡与 deploy-log 写“源码主 354”，分支 `RadarAddonNetwork.java:21` 为 353，二者矛盾。
+- 第2项（F3/日志核协议）、第3项（jar 对应源码提交）、第4项（专用服）未做；“推断非本会话打包”不算对应。

@@ -26,3 +26,11 @@
 ## 验收
 - 现有 `tools/ai/test_munition_*` 全部通过且不放宽断言；新增：半径 96 事件票数 ≤ 1、租约释放复杂度用例、等待超时用例。
 - 本机编译通过；性能与行为交 G1/G2。
+
+## 审查结论（2026-10-14 Claude，静态审查，未运行）
+**结论：驳回（代码随 `338a202` 提交，未单独交付）。**
+- 提交 `338a202`（分支 `cr-half-g5-c7-c3-c10`，基线 `78bab59`）**编译不过**：`AiMissileDbg` 已删但 `ai/AiMissileShip.java:94-96,109,177,196,232`、`deadlystrike/DsMissileShipAirframe.java:66-72` 仍调用；`MunitionEvents.java:58` 引用分支内不存在的 `MunitionSalvoOps`。“compileJava 过/已部署”来自本机未提交工作区，不能作验收依据。
+- 返修前先合 main（与 main 在 `MissileGuidanceSystem`/`DsFireGate`/`MunitionRuntime`/`CloseMissileCommand`/`GlideBombGuidance` 有代码冲突），每张卡单独提交，用提交本身构建再取证。
+- 高：`MunitionRuntime.java:116-122` 空维度累计 100 tick 后调用全局 `AmmoBaseHeightService.setEnabled(false)`，清空所有维度高度缓存。下界/末地常年无弹，主世界每拍被清空又重开，近似地形永远拿不到结果。须按维度统计、全部空闲才关。
+- 高：`MunitionRuntime.java:326-329` EVENT 就绪检查从整个 `eventRadius` 缩成只查落点区块，并删去 `requiredChunks`/命中格区块租约（:333、:345），超时后无条件提交，违反本卡“结算范围不变，只改加载方式”。
+- EVENT 一票、owner→keys 索引、等待上限、`managed()` 守卫、预测服务冻结可保留。

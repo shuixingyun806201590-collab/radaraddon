@@ -24,3 +24,11 @@
 ## 验收
 - 代码：上述测试通过；本机编译通过。
 - 游戏实测：5 与 8 需进游戏确认（无人 AI 船雷达持续扫描、锁定沉降体感）；其余随 G6 基准回归。
+
+## 审查结论（2026-10-14 Claude，静态审查，未运行）
+**结论：驳回（3/4/6 可在修好编译后单独重交）。**
+- 提交 `338a202`（分支 `cr-half-g5-c7-c3-c10`，基线 `78bab59`）**编译不过**：`AiMissileDbg` 已删但 `ai/AiMissileShip.java:94-96,109,177,196,232`、`deadlystrike/DsMissileShipAirframe.java:66-72` 仍调用；`MunitionEvents.java:58` 引用分支内不存在的 `MunitionSalvoOps`。“compileJava 过/已部署”来自本机未提交工作区，不能作验收依据。
+- 返修前先合 main（与 main 在 `MissileGuidanceSystem`/`DsFireGate`/`MunitionRuntime`/`CloseMissileCommand`/`GlideBombGuidance` 有代码冲突），每张卡单独提交，用提交本身构建再取证。
+- 第7项被改写成“C9 已改成轮转游标，不必再改”，但分支 `DsShipBrain` 里 `if (n++ >= 32) break;` 仍在。须恢复原文或真正改掉。
+- “每项一个提交”未遵守。
+- 制导/齐射行为部分（`MissileGuidanceSystem`、`AamSalvoCoordinator` 等）本审查只核对编译，未审行为。

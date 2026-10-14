@@ -38,3 +38,16 @@
 
 PvP AI（**手感需调**）
 22. 原生 PVP AI 船朝目标转向且不持续自旋；记录转向是否过猛。
+
+## 审查结论（2026-10-14 Claude，静态审查，未运行）
+**结论：驳回。**
+- 提交 `dca0fef`（分支 `g4-pr1-regression`，父 `338a202`）**编译不过**：`DsMissileShipAirframe.java:66-72` 仍调用已删的 `AiMissileDbg`。“海猴包已验证”的 jar 不是这个提交构建的；lesson `ai-missile-ship-identity.md` 描述的修复（只认本船 schematic BE）也不在提交代码里（仍无条件 `rememberSchematic`）。所有运行结论需用提交构建后重测。
+- 验收被改写：第6（保存重进数量）、11（出库后损毁才可理赔）、13（位置恢复）、14（`/forceload query`）、17（损坏存档/强制异常）、21（岛屿复原/报价/AI缓存）、22 被删减；新增“模拟”状态不算实机，须标“未运行”；第4/5项“雪藏不测”但 RTS 包仍注册（`RadarAddonNetwork.java:157-181,262-289`），要么测要么移除。除第9、15项外“通过”均无日志路径/计数。
+- 新缺陷：
+  1. 保险可刷船（`ShipYardOps.java:1093-1106`）：只在无已出库船时检查且按船名匹配；先出库便宜船再理赔，或改名仓库记录即可绕过。应绑定 `storageId` 并无条件检查。
+  2. 弹药库漏斗刷物品/吞物品（`MagazineBlockEntity.java:102,497`）：`LazyOptional` 缓存旧区 handler，区合并后漏斗仍读写被吸收区的 `items`。应在 `attachZone` 失效重建或用委托 handler。
+  3. 锁船距离检查查错对象（`LockShipPacket.java:45`、`findTracking`）：检查客户端传来的 `sourcePos`，而非实际被锁雷达，最远约 190 格可锁他人火控雷达，第3项未真正成立。
+  4. AI 火炮界面卡状态（`AIArtilleryBlockEntity.java:124` + `AIArtilleryScreen.java:148-151`）：回到空闲不同步，界面一直显示冷却/锁定。
+  5. `/radar_munition salvo`、`/aiprobe salvo` 调 `MunitionRuntime.enabled(true)` 并 setDirty，一次就永久打开原型弹药运行时且无提示。
+  6. `MunitionSalvoOps.java:58`、`AiProbeCommands.java:94,196` 吞异常。
+- 可保留：主通道 353→354、ext 1→2 且主通道恰 256 条带上限守卫；各包 `enqueueWork`；船坞 `mayUse` 门控；客户端代码隔离；未改 NBT/SavedData 键。
