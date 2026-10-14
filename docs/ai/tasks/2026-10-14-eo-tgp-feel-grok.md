@@ -1,7 +1,7 @@
 # 吊舱手感与显示（战争雷霆风格）：Grok 收尾与实测
 
 - 状态：runtime-pending｜owner：Grok（下方 G1–G6 实施 + 实测）｜reviewer：Claude 或 GPT（非本卡作者）
-- 基线：分支 `eo-tgp-feel`（基于 main `5d68e7c`）。**未构建、未部署**；本机无 Forge 依赖，客户端类只做了语法解析和纯函数测试。
+- 基线：已合入 main（分支 `eo-tgp-feel` 的 `3c7a06e`）；Grok 从 main 开分支实施。**未构建、未部署**；本机无 Forge 依赖，客户端类只做了语法解析和纯函数测试。
 - 预览（非游戏截图）：<https://claude.ai/artifact/62yRfAiPtBvF2mkH8BoL3g>
 - 边界：只改吊舱镜头、显示和热像画面。**不改**服务端观测/跟踪判定、发射合同、导引头、弹药制导与瞄准解算；跟踪平滑只影响画面。`radaraddon:optical` 协议、NBT、注册 ID 均未改。
 
