@@ -10,6 +10,7 @@ public final class WeaponFlightTrack {
 	public int missing;
 	public boolean held;
 	public int radius;
+	public boolean bombLike;
 	public boolean skipShipyardReject;
 	/** 上次真正 addRegionTicket 的 gameTime；同 chunk 不必每 tick 刷票。 */
 	public long lastHoldGameTime;

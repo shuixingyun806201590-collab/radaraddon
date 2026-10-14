@@ -148,7 +148,7 @@ public final class WeaponFlightChunkSupport {
             if (t.dimKey != dimKey) continue;
             if (t.ticket != null) {
                 tickets++;
-                if (t.radius <= BOMB_RADIUS) bomb++;
+                if (t.bombLike) bomb++;
                 else missile++;
                 int d = 2 * t.radius + 1;
                 cells += d * d;
@@ -433,8 +433,9 @@ public final class WeaponFlightChunkSupport {
                 vz *= s;
             }
         }
+        if (entity != null) t.bombLike = bombLike(entity);
         int r = entity != null ? ticketRadius(entity, vx, vz)
-                : (t.radius > 0 ? t.radius : WeaponFlightTicketMath.radius(vx, vz, false));
+                : (t.radius > 0 ? t.radius : WeaponFlightTicketMath.radius(vx, vz, t.bombLike));
         var src = level.getChunkSource();
         int rawCx = Mth.floor(x) >> 4;
         int rawCz = Mth.floor(z) >> 4;

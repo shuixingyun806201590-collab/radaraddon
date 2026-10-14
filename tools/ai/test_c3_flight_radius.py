@@ -25,13 +25,14 @@ def main():
             "public class C3Radius {\n"
             " static void check(boolean b,String s){if(!b)throw new AssertionError(s);}\n"
             " public static void main(String[] a){\n"
-            "  check(WeaponFlightTicketMath.radius(0,0,false)==1,\"slow missile min 1\");\n"
+            "  check(WeaponFlightTicketMath.MISSILE_MIN==2,\"missile min is entity-tick radius 2\");\n"
+            "  check(WeaponFlightTicketMath.radius(0,0,false)==2,\"slow missile min 2\");\n"
             "  check(WeaponFlightTicketMath.radius(16,0,false)==2,\"16 b/t -> 2\");\n"
             "  check(WeaponFlightTicketMath.radius(48,0,false)==4,\"fast clamped 4\");\n"
             "  check(WeaponFlightTicketMath.radius(0,0,true)==2,\"bomb min 2\");\n"
             "  check(WeaponFlightTicketMath.radius(80,0,true)==2,\"bomb max 2\");\n"
-            "  check(WeaponFlightTicketMath.radius(Double.NaN,0,false)==1,\"nan missile\");\n"
-            "  System.out.println(\"PASS 6 c3 radius\");\n"
+            "  check(WeaponFlightTicketMath.radius(Double.NaN,0,false)==2,\"nan missile\");\n"
+            "  System.out.println(\"PASS 7 c3 radius\");\n"
             " }\n"
             "}\n",
             encoding="utf-8",
