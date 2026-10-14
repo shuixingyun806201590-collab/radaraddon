@@ -27,6 +27,8 @@ public final class DestructionJob {
     final Set<Long> goneShips=new HashSet<>();
     final Map<Long,Integer> appliedBlocks=new HashMap<>();
     long createdTick, waits, notBeforeTick;
+    /** Item drops spawned by this blast; transient, a reload only allows a few more. */
+    int drops;
     private final double[] directionBuffer = new double[3];
     private Vec3 worldDirection,localDirection;
     // Integer DDA cursor. Never re-derive the cell from origin+dir*t: at VS shipyard

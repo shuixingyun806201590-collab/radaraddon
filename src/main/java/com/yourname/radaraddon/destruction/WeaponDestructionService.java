@@ -277,7 +277,11 @@ public final class WeaponDestructionService extends SavedData {
             CreateBigCannons.BLOCK_DAMAGE.damageBlock(pos,added,cell.state,level,(l,p)->{
                 if(cell.kinetic)com.yourname.radaraddon.magazine.MagazineBreakCause.markAp(p);
                 else com.yourname.radaraddon.magazine.MagazineBreakCause.markBlast(p);
-                l.destroyBlock(p,true);
+                // Container contents still spill (block removal); the block itself drops only like vanilla
+                // explosion decay, capped per blast. Dropping every block left tens of thousands of items.
+                boolean drop=DestructionDrops.roll(cell.ref.shipId(),job.request.profile().power(),job.drops,l.random.nextDouble());
+                if(drop)job.drops++;
+                l.destroyBlock(p,drop);
             });
             applied++;
             job.noteBlock(cell.ref.shipId());
