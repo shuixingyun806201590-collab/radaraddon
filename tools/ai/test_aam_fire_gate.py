@@ -16,6 +16,7 @@ import com.yourname.radaraddon.guidance.aam.IrCaptureRules;
 import com.yourname.radaraddon.guidance.aam.IrCaptureView;
 import com.yourname.radaraddon.guidance.aam.IrCaptureSession;
 import com.yourname.radaraddon.guidance.aam.IrLockEpoch;
+import com.yourname.radaraddon.guidance.aam.IrMotionHeat;
 import com.yourname.radaraddon.guidance.aam.IrRackLaunchPolicy;
 public class AamFireGateProbe {
  static int fails;
@@ -68,6 +69,15 @@ public class AamFireGateProbe {
   check("detail fits ack message", IrCaptureDetail.guard("x".repeat(200)).length()<=IrCaptureDetail.MAX_LEN);
   check("every code has a short name", !IrCaptureDetail.shortCode(IrCaptureRules.WARMUP).startsWith("?")
     && !IrCaptureDetail.shortCode(IrCaptureRules.STALE).startsWith("?"));
+  // TAOV AI aircraft have no readable thruster: motion stands in for engine heat.
+  double jet=300000, gate=jet*0.05;
+  check("parked hull stays cold", IrMotionHeat.of(0, 0, jet)==0);
+  check("drift under 5 b/s stays cold", IrMotionHeat.of(3, 3, jet)==0);
+  check("falling wreck (vertical only) stays cold", IrMotionHeat.of(0.5, 0.5, jet)==0);
+  check("slow flyer 10 b/s is hot", IrMotionHeat.of(10, 0, jet)>=gate);
+  check("cruise 60 b/s is one jet", Math.abs(IrMotionHeat.of(36, 48, jet)-jet)<1e-6);
+  check("fast flyer capped below a flare", IrMotionHeat.of(400, 0, jet)<2.5*jet);
+  check("NaN speed is cold", IrMotionHeat.of(Double.NaN, 0, jet)==0);
   if (fails!=0) { System.out.println("FAILED "+fails); System.exit(1); }
   System.out.println("ALL PASSED");
  }
@@ -93,6 +103,7 @@ def main():
         root / "guidance/aam/IrCaptureKey.java",
         root / "guidance/aam/IrCaptureSession.java",
         root / "guidance/aam/IrLockEpoch.java",
+        root / "guidance/aam/IrMotionHeat.java",
         root / "guidance/aam/IrRackLaunchPolicy.java",
         root / "client/hmd/AamFireGate.java",
     ]

@@ -38,3 +38,8 @@
 ## 验证
 - `test_aam_fire_gate.py` 全过（原有 + 新增 11 项）；改动的 Java 文件做了语法解析。
 - **未编译、未构建、未部署**（本机无 Forge）。G1：`compileJava --offline` + `reobfJar --offline`，三包同 jar，双端全退再进。
+
+## 实测结果与修复（2026-10-14）
+- 用户实测 HUD 显示 `COLD H0<15000`：锁 TAOV AI 机（swallow）时服务端热度 0。根因：`IrHeatIndex` 只认可读推力的推进块，TAOV AI 靠舵机自身出力、没有我们能读的推进块。
+- 修复：推力读数为 0 时按船体**水平**速度推算发动机热度（`IrMotionHeat`：<5 格/秒为冷；60 格/秒≈1 台参考喷口；封顶 2 台，低于热焰 2.5 台，热焰仍能诱骗）。停着的铁板船、只在下坠的残骸仍为 0。`test_aam_fire_gate.py` 加 7 项。
+- 待验：同场景重锁应出现 `WARM`→LOCK；发射后用 `/radardiag irtrace` 看是否 `register`→`guide steer`。
