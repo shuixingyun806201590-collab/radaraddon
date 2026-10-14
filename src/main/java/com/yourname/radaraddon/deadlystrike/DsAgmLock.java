@@ -78,6 +78,16 @@ public final class DsAgmLock {
 		return shipId > 0L ? REASON.getOrDefault(shipId, REASON_NONE) : REASON_NONE;
 	}
 
+	/** Past this range the pilot must release; leaving the old held flag freezes a lock. */
+	public static final double LOCK_RANGE = 1200.0;
+
+	public static boolean releaseOutOfRange(long targetId, double range) {
+		if (targetId <= 0L) {
+			return false;
+		}
+		return !Double.isFinite(range) || range > LOCK_RANGE;
+	}
+
 	public static boolean held(long shipId) {
 		return shipId > 0L && Boolean.TRUE.equals(LOCKED.get(shipId));
 	}

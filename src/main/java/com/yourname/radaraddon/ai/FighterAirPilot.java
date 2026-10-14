@@ -958,10 +958,12 @@ public final class FighterAirPilot {
 			float lockCone = DsGraphProgram.knobOf(prog, DsNodeKind.CFG_LOCK_CONE, 45.0f);
 			float lockSec = DsGraphProgram.knobOf(prog, DsNodeKind.CFG_LOCK_SEC, 3.0f);
 			float trackCone = DsGraphProgram.knobOf(prog, DsNodeKind.CFG_TRACK_CONE, 75.0f);
-			boolean lockRange = targetShipId == 0L || (Double.isFinite(range) && range <= 1200.0);
+			boolean lockRange = !DsAgmLock.releaseOutOfRange(targetShipId, range);
 			if (lockRange) {
 				DsAgmLock.tick(myId, targetShipId, noseDeg, radar.quality * 100.0f, radar.quality,
 						lockCone, lockSec, trackCone);
+			} else {
+				DsAgmLock.clear(myId);
 			}
 		} else {
 			DsAgmLock.clear(myId);
