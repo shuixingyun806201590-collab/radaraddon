@@ -19,6 +19,7 @@ import net.minecraftforge.fml.ModList;
 import javax.annotation.Nullable;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -52,8 +53,8 @@ public final class AiMissileTargeting {
 
 		if (ArenaAiTargeting.shouldOverride(myShipId, selfShip)) {
 			@SuppressWarnings("rawtypes")
-			List ships = ArenaAiTargeting.collectEnemyShips(level, myShipId, selfShip, origin, maxRange);
-			return nearestFromList(level, ships, origin, minRange, maxRange);
+			List ships = enemyShips(level, myShipId, selfShip, origin, maxRange);
+			return claimedNearest(level, myShipId, ships, origin, minRange, maxRange, false);
 		}
 
 		SelfSnap self = selfSnap(level, myShipId);
@@ -84,10 +85,10 @@ public final class AiMissileTargeting {
 
 		if (ArenaAiTargeting.shouldOverride(myShipId, selfShip)) {
 			@SuppressWarnings("rawtypes")
-			List ships = ArenaAiTargeting.collectEnemyShips(level, myShipId, selfShip, origin, maxRange);
+			List ships = enemyShips(level, myShipId, selfShip, origin, maxRange);
 			long occupied = nearestOccupied(level, ships, origin, minRange);
-			if (occupied != 0L) return occupied;
-			return nearestBvrFromList(level, myShipId, ships, origin, minRange, maxRange);
+			if (occupied != 0L && TacticalWing.claim(level, myShipId, occupied) == occupied) return occupied;
+			return claimedNearest(level, myShipId, ships, origin, minRange, maxRange, true);
 		}
 
 		SelfSnap self = selfSnap(level, myShipId);
@@ -173,12 +174,7 @@ public final class AiMissileTargeting {
 			if (JammingRegistry.isJamming(level, targetId, origin, maxRange)) return false;
 			if (IffRegistry.isFriend(level, myShipId, targetId)) return false;
 			if (TaovAllyIff.isSameTeamOrAlly(level, myShipId, targetId)) return false;
-			@SuppressWarnings("rawtypes")
-			List ships = ArenaAiTargeting.collectEnemyShips(level, myShipId, selfShip, origin, maxRange);
-			for (Object ship : ships) {
-				if (VS2ReflectionHelper.getShipId(ship) == targetId) return true;
-			}
-			return false;
+			return contact(level, myShipId, selfShip, targetId);
 		}
 		SelfSnap self = selfSnap(level, myShipId);
 		if (self.artillerySupport) return false;
@@ -233,16 +229,70 @@ public final class AiMissileTargeting {
 		if (ArenaAiTargeting.shouldOverride(myShipId, selfShip)) {
 			if (!inRange(level, origin, targetId, minRange, maxRange)) return false;
 			if (JammingRegistry.isJamming(level, targetId, origin, maxRange)) return false;
-			@SuppressWarnings("rawtypes")
-			List ships = ArenaAiTargeting.collectEnemyShips(level, myShipId, selfShip, origin, maxRange);
-			for (Object ship : ships) {
-				if (VS2ReflectionHelper.getShipId(ship) == targetId) return true;
-			}
-			return false;
+			return contact(level, myShipId, selfShip, targetId);
 		}
 		SelfSnap self = selfSnap(level, myShipId);
 		if (self.artillerySupport) return false;
 		return isLegal(level, myShipId, targetId, origin, minRange, maxRange, self);
+	}
+
+	@SuppressWarnings({"rawtypes", "unchecked"})
+	private static List enemyShips(ServerLevel level, long myShipId, Object selfShip, Vec3 origin, double maxRange) {
+		String world = TacticalWing.world(level);
+		long team = TacticalWing.team(level, myShipId);
+		long tick = level.getGameTime();
+		if (!TeamContactTable.ready(world, team, tick)) {
+			List built = ArenaAiTargeting.collectEnemyShips(level, myShipId, selfShip, null, TacticalConfig.CONTACT_RANGE);
+			long[] ids = new long[built.size()];
+			int n = 0;
+			for (Object ship : built) {
+				long id = VS2ReflectionHelper.getShipId(ship);
+				if (id > 0L) ids[n++] = id;
+			}
+			if (n != ids.length) {
+				long[] trimmed = new long[n];
+				System.arraycopy(ids, 0, trimmed, 0, n);
+				ids = trimmed;
+			}
+			TeamContactTable.store(world, team, tick, ids);
+		}
+		long[] ids = TeamContactTable.ids(world, team, tick);
+		List out = new ArrayList();
+		for (long id : ids) {
+			if (origin != null && !inRange(level, origin, id, 0.0, maxRange)) continue;
+			Object ship = VS2ReflectionHelper.getShipById(level, id);
+			if (ship != null) out.add(ship);
+		}
+		return out;
+	}
+
+	private static boolean contact(ServerLevel level, long myShipId, Object selfShip, long targetId) {
+		String world = TacticalWing.world(level);
+		long team = TacticalWing.team(level, myShipId);
+		long tick = level.getGameTime();
+		if (!TeamContactTable.ready(world, team, tick)) {
+			enemyShips(level, myShipId, selfShip, null, TacticalConfig.CONTACT_RANGE);
+		}
+		return TeamContactTable.contains(world, team, tick, targetId);
+	}
+
+	@SuppressWarnings("rawtypes")
+	private static long claimedNearest(ServerLevel level, long myShipId, List ships, Vec3 origin,
+			double minRange, double maxRange, boolean bvr) {
+		List left = ships;
+		for (int n = 0; n < 8 && left != null && !left.isEmpty(); n++) {
+			long id = bvr
+					? nearestBvrFromList(level, myShipId, left, origin, minRange, maxRange)
+					: nearestFromList(level, left, origin, minRange, maxRange);
+			if (id == 0L) return 0L;
+			if (TacticalWing.claim(level, myShipId, id) == id) return id;
+			List next = new ArrayList();
+			for (Object ship : left) {
+				if (VS2ReflectionHelper.getShipId(ship) != id) next.add(ship);
+			}
+			left = next;
+		}
+		return 0L;
 	}
 
 	@SuppressWarnings("rawtypes")

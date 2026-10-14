@@ -151,11 +151,16 @@ public final class ShipDamageLedger {
 		}
 	}
 
-	/** Recent mass damage clamped to a 0–1 ratio. Block counts are not included. */
+	/** Running sum of posted fractions, clamped to 0–1. The 600-tick window does not clear it, and block counts are not included. */
 	public static double damageRatio(String world, long target, long now) {
-		double sum = recentMass(world, target, now);
-		if (!Double.isFinite(sum) || sum <= 0.0) return 0.0;
-		return Math.min(1.0, sum);
+		if (world == null || target <= 0L) return 0.0;
+		synchronized (LOCK) {
+			ShipDamageBook book = WORLDS.get(world);
+			if (book == null) return 0.0;
+			Double sum = book.fraction.get(target);
+			if (sum == null || !Double.isFinite(sum) || sum <= 0.0) return 0.0;
+			return Math.min(1.0, sum);
+		}
 	}
 
 	public static long lastAttacker(String world, long target, long now) {
@@ -267,6 +272,9 @@ public final class ShipDamageLedger {
 		book.massTarget[i] = target;
 		book.massAmount[i] = amount;
 		book.masses++;
+		double next = book.fraction.getOrDefault(target, 0.0) + amount;
+		if (!Double.isFinite(next) || next < 0.0) next = 0.0;
+		book.fraction.put(target, Math.min(1.0, next));
 	}
 
 	private static double recentMassLocked(ShipDamageBook book, long target, long now) {
@@ -339,6 +347,7 @@ final class ShipDamageBook {
 	final long[] massTick = empty();
 	final long[] massTarget = new long[128];
 	final double[] massAmount = new double[128];
+	final HashMap<Long, Double> fraction = new HashMap<>();
 
 	ShipDamageBook() {
 		for (int i = 0; i < player.length; i++) {

@@ -2,6 +2,7 @@ package com.yourname.radaraddon.munitions;
 
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.combat.ShipDamageEvents;
+import com.yourname.radaraddon.combat.ShipDamageFraction;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.vs2.VsShipCache;
@@ -282,17 +283,20 @@ public final class AiCombatMass {
 			@Nullable ServerLevel level, @Nullable Entity source, @Nullable Vec3 at, boolean zone) {
 		if (shipId <= 0L || fraction <= 0.0 || !Double.isFinite(vsMass)) return 0.0;
 		double[] added = new double[1];
+		double[] baseline = new double[1];
 		BY_SHIP.compute(shipId, (id, cur) -> {
-			double baseline = cur == null ? Math.max(vsMass, 1.0) : cur.baseline;
+			double base = cur == null ? Math.max(vsMass, 1.0) : cur.baseline;
+			baseline[0] = base;
 			double prev = cur == null ? 0.0 : cur.debit;
-			double next = Math.min(prev + baseline * fraction, baseline * CAP);
+			double next = Math.min(prev + base * fraction, base * CAP);
 			added[0] = Math.max(0.0, next - prev);
-			return new Debit(baseline, next);
+			return new Debit(base, next);
 		});
 		double removed = added[0];
-		if (removed > 0.0 && level != null && !Boolean.TRUE.equals(SINKING.get())) {
+		double posted = ShipDamageFraction.posted(removed, baseline[0]);
+		if (posted > 0.0 && level != null && !Boolean.TRUE.equals(SINKING.get())) {
 			try {
-				ShipDamageEvents.mass(level, shipId, source, removed);
+				ShipDamageEvents.mass(level, shipId, source, posted);
 			} catch (Throwable t) {
 				RadarAddonMod.LOGGER.warn("船体损伤事件失败 ship={}: {}", shipId, t.toString());
 			}
