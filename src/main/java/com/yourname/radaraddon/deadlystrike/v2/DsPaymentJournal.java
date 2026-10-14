@@ -25,8 +25,10 @@ public final class DsPaymentJournal {
 		}
 		String where = spawn == null ? "" : spawn;
 		return switch (phase) {
-			case "RESERVED", "UNKNOWN", "REFUNDING" -> "HOLD";
-			case "TAKEN" -> "ABSENT".equals(where) ? "REFUND" : "READY".equals(where) ? "DONE" : "HOLD";
+			case "RESERVED", "REFUNDING" -> "HOLD";
+			// FAILED means the ledger proves no ship exists; UNKNOWN alone still waits for an operator.
+			case "UNKNOWN" -> "FAILED".equals(where) ? "REFUND" : "HOLD";
+			case "TAKEN" -> "ABSENT".equals(where) || "FAILED".equals(where) ? "REFUND" : "READY".equals(where) ? "DONE" : "HOLD";
 			case "SETTLED", "REFUNDED", "ABORTED" -> "DONE";
 			default -> "HOLD";
 		};

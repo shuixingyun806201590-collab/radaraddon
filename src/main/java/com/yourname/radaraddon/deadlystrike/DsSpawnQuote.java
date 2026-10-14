@@ -146,7 +146,8 @@ public final class DsSpawnQuote {
 		}
 		finally { com.yourname.radaraddon.deadlystrike.v2.DsSpawnReceipt.consume(player.getUUID().toString(), request); }
 		if (!spawned) {
-			if (!"ABSENT".equals(DsRtbExchange.spawnStatus(player, nearId, asset, request))) {
+			String status = DsRtbExchange.spawnStatus(player, nearId, asset, request);
+			if (!"ABSENT".equals(status) && !"FAILED".equals(status)) {
 				try { journal.put(request, "UNKNOWN", hold.price); } catch (Exception ignored) { }
 				return new DsQuoteOutcome("BLOCKED", "已扣费，生成或绑定结果待核对；未自动退款或重造");
 			}

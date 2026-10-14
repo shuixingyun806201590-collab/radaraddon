@@ -86,6 +86,7 @@ public final class DsAssetTransferPacket {
                             DsAssetResult saved = DsAiPackage.read(repo, null, actor, "world", body, request, false,
                                     hull -> com.yourname.radaraddon.shipyard.BlueprintImportScan.inspect(DsRtbExchange.decodeHull(hull)).passed);
                             code = saved.code;
+                            if (saved.ok() && saved.asset != null) com.yourname.radaraddon.deadlystrike.v2.DsAssetOwners.claim(root, saved.asset.ref.assetId, sender.getUUID());
                         }
                     }
 				}

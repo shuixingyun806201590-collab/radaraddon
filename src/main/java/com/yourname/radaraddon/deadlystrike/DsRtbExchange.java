@@ -61,8 +61,15 @@ public final class DsRtbExchange {
 			DsDeployment row = ledger(player.serverLevel()).findMarker(marker);
 			if (row == null) return "ABSENT";
 			if (row.oldShipId != nearId || !row.brain.equals(DsAssetCodec.encode(asset))) return "CONFLICT";
-			return "READY".equals(row.phase) ? "READY" : "PENDING";
+			return phaseOf(row);
 		} catch (Exception ex) { return "UNKNOWN"; }
+	}
+
+	/** FAILED is reported separately: it is the only non-absent phase that proves no ship was left behind. */
+	private static String phaseOf(DsDeployment row) {
+		if ("READY".equals(row.phase)) return "READY";
+		if ("FAILED".equals(row.phase)) return "FAILED";
+		return "PENDING";
 	}
 
 	/** Ledger phase only. Recovery uses this when the asset bytes are not in memory. */
@@ -72,7 +79,7 @@ public final class DsRtbExchange {
 			String marker = "dsspawn-" + DsAssetCodec.hash(player.getUUID() + ":" + request);
 			DsDeployment row = ledger(player.serverLevel()).findMarker(marker);
 			if (row == null) return "ABSENT";
-			return "READY".equals(row.phase) ? "READY" : "PENDING";
+			return phaseOf(row);
 		} catch (Exception ex) { return "UNKNOWN"; }
 	}
 
@@ -147,7 +154,8 @@ public final class DsRtbExchange {
         long id = VS2ReflectionHelper.getShipId(created);
         if (created == null || id <= 0 || id == oldId) {
             // In particular, never discard the source if the adapter returns it by mistake.
-            ledger.phase(marker, "BLOCKED");
+            // FAILED = provably no new ship exists, so a charged spawn may be refunded.
+            ledger.phase(marker, "FAILED");
             return false;
         }
         DsStagingGate.hold(id);
@@ -165,7 +173,8 @@ public final class DsRtbExchange {
             row.phase = "COMPANIONS";
             ledger.flush();
             if (!DsCompanionGroup.attach(level, created, extras)) {
-                ledger.phase(marker, "BLOCKED");
+                // attach() deletes the parent and any partial companions on failure.
+                ledger.phase(marker, VS2ReflectionHelper.getShipById(level, id) == null ? "FAILED" : "BLOCKED");
                 return false;
             }
         }
