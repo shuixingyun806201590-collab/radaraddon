@@ -186,7 +186,7 @@ public class SensorDisplayRenderer implements BlockEntityRenderer<SensorDisplayB
                     maybeRequestSync(ship.airborne, SensorDisplayMode.AIRBORNE, 0);
                 }
                 if (ThreatDesktop.mslBodyRectPx(pos) != null) {
-                    MissileChaseFeedCapture.requestWall();
+                    MissileChaseFeedCapture.requestWall(pos);
                 }
             }
             if (source != null) {

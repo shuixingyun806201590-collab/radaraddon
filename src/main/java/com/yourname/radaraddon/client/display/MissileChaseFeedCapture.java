@@ -65,6 +65,8 @@ public final class MissileChaseFeedCapture {
     private static boolean wallWatching;
     private static long lastTrackMs;
     private static long lastCaptureMs;
+    /** Wall-clock cost of the last nested world render, ms. */
+    private static long lastCaptureCostMs;
     private static long wantUntilMs;
     @Nullable private static UUID wantId;
     private static long frameId;
@@ -110,11 +112,36 @@ public final class MissileChaseFeedCapture {
         return submergedHold;
     }
 
+    /** A wall/desk MSL window being painted; uses the display position the painter is drawing, if any. */
     public static void requestWall() {
+        requestWall(SensorDisplayPainters.displayOverride);
+    }
+
+    /**
+     * Each capture renders the whole world again. A display only earns that while the player stands at it:
+     * a screen seen from across the deck kept re-rendering every half second and halved the frame rate.
+     */
+    public static void requestWall(@Nullable net.minecraft.core.BlockPos display) {
+        if (display != null && !playerAtDisplay(display)) return;
         if(selectedSeeker&&System.currentTimeMillis()<=wantUntilMs)return;
         selectedSeeker=false;
         wallWatching = true;
         wantUntilMs = System.currentTimeMillis() + 900;
+    }
+
+    private static final double WALL_READ_RANGE = 12.0;
+
+    private static boolean playerAtDisplay(net.minecraft.core.BlockPos pos) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null) return false;
+        Vec3 at = Vec3.atCenterOf(pos);
+        Object ship = com.yourname.radaraddon.vs2.VsPhysics.shipAt(mc.level, pos);
+        if (ship != null) {
+            Vec3 world = com.yourname.radaraddon.vs2.VsPhysics.pointToWorld(ship, at, true);
+            if (world == null) return false;
+            at = world;
+        }
+        return mc.player.getEyePosition().distanceToSqr(at) <= WALL_READ_RANGE * WALL_READ_RANGE;
     }
 
     @Nullable
@@ -199,7 +226,9 @@ public final class MissileChaseFeedCapture {
 
         long now = System.currentTimeMillis();
         if (now > wantUntilMs) return;
-        if (now - lastCaptureMs < (selectedSeeker?200:CAPTURE_INTERVAL_MS)) return;
+        // Back off by the measured cost: about a tenth of the frame time at most goes to this view.
+        long interval = Math.max(selectedSeeker ? 200 : CAPTURE_INTERVAL_MS, lastCaptureCostMs * 10L);
+        if (now - lastCaptureMs < interval) return;
 
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null || mc.gameRenderer == null) return;
@@ -222,7 +251,11 @@ public final class MissileChaseFeedCapture {
 
         if (!com.yourname.radaraddon.client.eo.EoSubviewBudget.claim("missile",2)) return;
         lastCaptureMs = now;
-        try { capture(mc, missile, event.renderTickTime); } finally { com.yourname.radaraddon.client.eo.EoSubviewBudget.finish(); }
+        long t0 = System.nanoTime();
+        try { capture(mc, missile, event.renderTickTime); } finally {
+            com.yourname.radaraddon.client.eo.EoSubviewBudget.finish();
+            lastCaptureCostMs = Math.min(1000L, (System.nanoTime() - t0) / 1_000_000L);
+        }
     }
 
     /** Body axis for the warhead view: the weapon's own attitude, then its velocity; never a fixed south. */
