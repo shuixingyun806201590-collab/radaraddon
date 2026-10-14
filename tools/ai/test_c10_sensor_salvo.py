@@ -17,8 +17,9 @@ def write(path: Path, text: str):
 
 def main():
     jdk = os.environ.get("JAVA_HOME")
-    javac = str(Path(jdk) / "bin" / "javac.exe") if jdk else "javac"
-    java = str(Path(jdk) / "bin" / "java.exe") if jdk else "java"
+    fallback = Path(r"C:\Program Files\BellSoft\LibericaJDK-17\bin")
+    javac = str(Path(jdk) / "bin" / "javac.exe") if jdk else str(fallback / "javac.exe")
+    java = str(Path(jdk) / "bin" / "java.exe") if jdk else str(fallback / "java.exe")
     with tempfile.TemporaryDirectory(prefix="c10-debt-") as tmp:
         work = Path(tmp)
         src = work / "src"
@@ -33,6 +34,7 @@ def main():
             "com/yourname/radaraddon/sensor/IlluminatePulse.java",
             "com/yourname/radaraddon/sensor/IlluminateKind.java",
             "com/yourname/radaraddon/guidance/aam/AamSalvoCoordinator.java",
+            "com/yourname/radaraddon/guidance/aam/AamSalvoBook.java",
         ]
         for rel in copies:
             dest = src / rel
@@ -51,6 +53,7 @@ def main():
             "public class CompoundTag {\n"
             " private final Map<String,Integer> i=new HashMap<>();\n"
             " public void putInt(String k,int v){i.put(k,v);} public int getInt(String k){return i.getOrDefault(k,0);}\n"
+            " public boolean contains(String k){return i.containsKey(k);}\n"
             "}\n",
         )
         write(
@@ -59,6 +62,8 @@ def main():
             "public class Entity {\n"
             " public final UUID id=UUID.randomUUID(); public final CompoundTag nbt=new CompoundTag();\n"
             " public UUID getUUID(){return id;} public CompoundTag getPersistentData(){return nbt;}\n"
+            " public RemovalReason getRemovalReason(){return RemovalReason.DISCARDED;}\n"
+            " public enum RemovalReason { KILLED, DISCARDED }\n"
             "}\n",
         )
         write(
@@ -89,11 +94,34 @@ def main():
             "import net.minecraft.world.level.dimension.DimensionType;\n"
             "public class Level {\n"
             " public ResourceKey<DimensionType> dimension(){return new ResourceKey<>();}\n"
+            " public boolean isClientSide(){return false;}\n"
             "}\n",
         )
         write(
             src / "net/minecraft/server/level/ServerLevel.java",
             "package net.minecraft.server.level;\npublic class ServerLevel extends net.minecraft.world.level.Level {}\n",
+        )
+        write(
+            src / "com/yourname/radaraddon/RadarAddonMod.java",
+            "package com.yourname.radaraddon;\npublic final class RadarAddonMod { public static final String MOD_ID=\"radaraddon\"; }\n",
+        )
+        write(
+            src / "net/minecraftforge/fml/common/Mod.java",
+            "package net.minecraftforge.fml.common;\nimport java.lang.annotation.*;\n"
+            "public @interface Mod { String value() default \"\";\n"
+            " @Retention(RetentionPolicy.RUNTIME) @interface EventBusSubscriber { String modid(); Bus bus(); enum Bus { FORGE } }\n"
+            "}\n",
+        )
+        write(
+            src / "net/minecraftforge/eventbus/api/SubscribeEvent.java",
+            "package net.minecraftforge.eventbus.api;\nimport java.lang.annotation.*;\n"
+            "@Retention(RetentionPolicy.RUNTIME) public @interface SubscribeEvent {}\n",
+        )
+        write(
+            src / "net/minecraftforge/event/entity/EntityLeaveLevelEvent.java",
+            "package net.minecraftforge.event.entity;\nimport net.minecraft.world.entity.Entity;\n"
+            "import net.minecraft.world.level.Level;\npublic class EntityLeaveLevelEvent {\n"
+            " public Level getLevel(){return null;} public Entity getEntity(){return null;}\n}\n",
         )
         harness = src / "C10Harness.java"
         write(

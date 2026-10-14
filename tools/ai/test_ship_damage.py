@@ -1,11 +1,12 @@
 """Pile tests for the ship-damage ledger and the production emit points."""
+import os
 import subprocess
 import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "src/main/java"
-JAVA = Path(r"C:\Program Files\BellSoft\LibericaJDK-17\bin")
+JAVA = Path(os.environ["JAVA_HOME"]) / "bin" if os.environ.get("JAVA_HOME") else Path(r"C:\Program Files\BellSoft\LibericaJDK-17\bin")
 FILES = [
     SRC / "com/yourname/radaraddon/combat/ShipDamageKind.java",
     SRC / "com/yourname/radaraddon/combat/ShipLostReason.java",
