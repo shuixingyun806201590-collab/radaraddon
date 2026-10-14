@@ -5,18 +5,25 @@ import net.minecraft.world.phys.Vec3;
 /** No world access: a remembered target can only extrapolate the last real observation. */
 public final class OpticalTrack {
     public static final long FRESH_TICKS = 5, MEMORY_TICKS = 20, ACQUIRE_TICKS = 6;
+    private final long acquireTicks, memoryTicks;
     private OpticalObservation last;
     private OpticalTargetRef candidate;
     private long candidateSince = -1, candidateLast = -1;
     private boolean obstructed;
 
+    public OpticalTrack() { this(ACQUIRE_TICKS, MEMORY_TICKS); }
+    /** An operator's pod confirms faster and coasts longer than a weapon seeker. */
+    public OpticalTrack(long acquireTicks, long memoryTicks) {
+        this.acquireTicks = Math.max(0, acquireTicks);
+        this.memoryTicks = Math.max(FRESH_TICKS, memoryTicks);
+    }
     public boolean acquire(OpticalObservation observation, long now) {
         if (!usable(observation, now)) { candidate = null; candidateSince = -1; return false; }
         if (!sameObject(candidate, observation.target()) || now - candidateLast > FRESH_TICKS) {
             candidate = observation.target(); candidateSince = now;
         }
         candidateLast = now;
-        if (now - candidateSince < ACQUIRE_TICKS) return false;
+        if (now - candidateSince < acquireTicks) return false;
         last = observation; obstructed = false; candidate = null; candidateSince = -1;
         return true;
     }
@@ -42,7 +49,7 @@ public final class OpticalTrack {
     public OpticalTrackState state(long now) {
         if (last == null) return candidate == null ? OpticalTrackState.SEARCHING : OpticalTrackState.ACQUIRING;
         long age = now - last.tick();
-        if (age < 0 || age > MEMORY_TICKS) return OpticalTrackState.LOST;
+        if (age < 0 || age > memoryTicks) return OpticalTrackState.LOST;
         return !obstructed && age <= FRESH_TICKS ? OpticalTrackState.TRACKING : OpticalTrackState.MEMORY;
     }
     public boolean valid(long now) { return state(now) == OpticalTrackState.TRACKING; }

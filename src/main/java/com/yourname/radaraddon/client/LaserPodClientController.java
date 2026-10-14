@@ -91,6 +91,11 @@ public final class LaserPodClientController {
      * 关=BODY 机体系（跟机头走）。
      */
     private static boolean stabEnabled = true;
+    /** Picture roll near the zenith/nadir: the image keeps its "up" instead of spinning with the yaw. */
+    private static final com.yourname.radaraddon.client.eo.EoViewRoll VIEW_ROLL = new com.yourname.radaraddon.client.eo.EoViewRoll();
+    private static float lookRoll;
+    /** Last mouse movement of the sight; the server follows the operator, not its own track, while this is recent. */
+    private static long lastSlewNanos;
     private static boolean mouseSlewing = false;
     private static boolean needsStabRecapture = false;
     private static int stabIdleFrames = 0;
@@ -230,10 +235,20 @@ public final class LaserPodClientController {
     public static boolean isMechanicallyLimited() { return mechanicalLimited; }
     public static CameraType getReturnCameraType() { return savedCameraType == null ? mc.options.getCameraType() : savedCameraType; }
     public static void setSlewSensitivity(float value) { slewSensMul = Mth.clamp(value, SLEW_SENS_MIN, SLEW_SENS_MAX); }
+    /**
+     * World-frame sight, never mount angles: the server converts it with its own pose of the carrier, so a turning
+     * or climbing aircraft no longer moves the server's line of sight off what is on screen. With area stabilisation
+     * the held ground/hull point itself is sent.
+     */
     public static void sendCurrentAim() {
         if (activePodPos == null) return;
-        EoClientSession.sendAim(yawOffset, pitchOffset, targetFovMul);
+        Vec3 dir = lookDir != null && lookDir.lengthSqr() > 1.0e-8 ? lookDir : worldLookDir;
+        float[] a = yawPitchFromDir(dir);
+        Vec3 point = followedTarget == null && stabEnabled && stabPointValid ? stabPoint : null;
+        boolean slewing = System.nanoTime() - lastSlewNanos < 150_000_000L;
+        EoClientSession.sendAimWorld(a[0], a[1], targetFovMul, slewing, point);
     }
+    public static float getLookRoll() { return lookRoll; }
     public static void recenter() {
         yawOffset = 0f;
         pitchOffset = 0f;
@@ -498,6 +513,8 @@ public final class LaserPodClientController {
         LaserPodTrackClient.clear();
         if (lock != 0L) LaserPodTrackClient.noteServerLock(lock);
         stabInit = false;
+        VIEW_ROLL.reset();
+        lookRoll = 0f;
         // 僚机默认 BODY：STAB 会钉世界点，飞机飞走镜头还在回看，像跟不上机。
         boolean onWingman = wingmanId != 0;
         enterStabBoostTicks = onWingman ? 0 : 12;
@@ -572,6 +589,9 @@ public final class LaserPodClientController {
         edgeGraceTicks = 0;
         fireGateOpen = false;
         stabInit = false;
+        VIEW_ROLL.reset();
+        lookRoll = 0f;
+        com.yourname.radaraddon.client.hmd.HudWorldProjector.setViewRoll(0f);
         if (cameraEntity != null) {
             cameraEntity.discard();
             cameraEntity = null;
@@ -649,6 +669,7 @@ public final class LaserPodClientController {
         float dYaw = (float) (EoMouseInput.BUFFER.takeYaw() * gain);
         float dPitch = (float) (EoMouseInput.BUFFER.takePitch() * gain);
         boolean moving = dYaw != 0f || dPitch != 0f;
+        if (moving) lastSlewNanos = System.nanoTime();
         manualIdleSeconds = moving ? 0.0 : manualIdleSeconds + frameSeconds;
         if (moving) manualIntent = true;
         if (moving && followedTarget != null) {
@@ -934,6 +955,10 @@ public final class LaserPodClientController {
         float[] cam = yawPitchFromDir(lookDir);
         lookYaw = cam[0];
         lookPitch = cam[1];
+        // Once per rendered frame (the render-tick pass); other refreshes keep the frame's roll.
+        if (enforceMechanical) {
+            lookRoll = (float) VIEW_ROLL.update(lookDir.x, lookDir.y, lookDir.z, lookYaw, lookPitch, frameSeconds);
+        }
 
         Vec3 rawTip = computeTipPos(state, mountPos, ship, lookDir, wingmanAce, partialTick);
         // STAB 硬贴；僚机空速高，BODY 也不做 tip 滤波，否则镜头拖在机身后
@@ -993,18 +1018,23 @@ public final class LaserPodClientController {
 
     private static float yawLimit() { return isRackView() ? 60f : LaserTargetingPodBlockEntity.MAX_YAW; }
     private static float minPitch() { return isRackView() ? -60f : LaserTargetingPodBlockEntity.MIN_PITCH; }
-    private static float maxPitch() { return isRackView() ? 60f : LaserTargetingPodBlockEntity.MAX_PITCH; }
+    /** Pods sweep over the top past the nadir; a wingman's pod device still stops at straight down. */
+    private static float maxPitch() {
+        if (isRackView()) return 60f;
+        return wingmanEntityId != 0 ? LaserTargetingPodBlockEntity.MAX_PITCH : LaserTargetingPodBlockEntity.OVER_PITCH;
+    }
+    /** HUD gimbal box: the pitch range this view can use. */
+    public static float gimbalMaxPitch() { return maxPitch(); }
 
     /** @return 是否撞到万向节限位 */
     private static boolean applyGimbalClamp(float baseYaw, float basePitch) {
-        Vec3 local = new Vec3(worldLookDir.dot(mountRight), worldLookDir.dot(mountUp), worldLookDir.dot(mountForward));
-        float[] yp = yawPitchFromDir(local);
-        float relYaw = yawOffset + Mth.wrapDegrees(yp[0] - yawOffset);
-        float relPitch = yp[1];
-        float cYaw = Mth.clamp(relYaw, -yawLimit(), yawLimit());
-        float cPitch = Mth.clamp(relPitch,
-                minPitch(), maxPitch());
-        boolean hitLimit = cYaw != relYaw || cPitch != relPitch;
+        // Nearest normal or over-the-top pose: through the nadir the yaw axis does not flip 180 degrees.
+        double[] solved = com.yourname.radaraddon.eo.EoGimbalMath.solve(worldLookDir.dot(mountRight),
+                worldLookDir.dot(mountUp), worldLookDir.dot(mountForward), yawOffset, pitchOffset,
+                yawLimit(), minPitch(), maxPitch());
+        float cYaw = (float) solved[0];
+        float cPitch = (float) solved[1];
+        boolean hitLimit = solved[2] > 0;
         if (hitLimit) {
             worldLookDir = mountToWorld(cYaw, cPitch);
         }
@@ -1213,6 +1243,13 @@ public final class LaserPodClientController {
     private static Vec3 slewWorldLook(Vec3 dir, float dYawDeg, float dPitchDeg) {
         if (dir == null || dir.lengthSqr() < 1e-8) dir = new Vec3(0, 0, 1);
         float[] angles = yawPitchFromDir(dir.normalize());
+        // Near the zenith/nadir, or while the picture is rolled, move along the picture's own axes: yaw/pitch
+        // there would swing the sight around the pole instead of where the mouse points.
+        if (Math.abs(VIEW_ROLL.roll()) > 0.5 || Math.abs(angles[1]) > 75f) {
+            Vec3 d = dir.normalize();
+            double[] n = VIEW_ROLL.slew(d.x, d.y, d.z, dYawDeg, dPitchDeg);
+            return new Vec3(n[0], n[1], n[2]);
+        }
         var next = EoCameraMath.slewScreenIntent(angles[0], angles[1], dYawDeg, dPitchDeg);
         return dirFromYawPitch((float) next.yaw(), (float) next.pitch());
     }
@@ -1578,10 +1615,25 @@ public final class LaserPodClientController {
     public static void onCameraAngles(ViewportEvent.ComputeCameraAngles event) {
         if (!isActive) return;
         if (com.yourname.radaraddon.client.display.MissileChaseFeedCapture.isCapturing()) return;
-        if (MissileChaseCamController.isActive()) return;
+        if (MissileChaseCamController.isActive()) {
+            com.yourname.radaraddon.client.hmd.HudWorldProjector.setViewRoll(0f);
+            return;
+        }
         event.setYaw(lookYaw);
         event.setPitch(lookPitch);
+        // Roll belongs to the pod picture only, never to a display feed rendered inside this frame.
+        if (!nestedFeedCapture()) {
+            event.setRoll(lookRoll);
+            com.yourname.radaraddon.client.hmd.HudWorldProjector.setViewRoll(lookRoll);
+        }
         forceCameraToPod(event.getCamera());
+    }
+
+    private static boolean nestedFeedCapture() {
+        return com.yourname.radaraddon.client.display.PeriscopeFeedCapture.isCapturing()
+                || com.yourname.radaraddon.client.display.DesignatorFeedCapture.isCapturing()
+                || com.yourname.radaraddon.client.display.FcrBarrelFeedCapture.isCapturing()
+                || com.yourname.radaraddon.client.display.WingmanEoFeedCapture.isCapturing();
     }
 
     private static void trySetPositionVS(net.minecraft.client.Camera camera, Vec3 tip) {
