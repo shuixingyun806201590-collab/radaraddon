@@ -141,6 +141,14 @@ public class DestructionTest {
   check(thin.damage.equals(baseline.damage),"thin copycat hull layer damaged and shields like a full block");
   long holes=thin.damage.entrySet().stream().filter(e->e.getKey().pos().getX()==0&&e.getValue()>=60).count();
   check(holes>=9,"blast breaches a toughness-6 copycat hull, not one cell "+holes);
+  // Blast trace: silent for an ordinary ground crater, one line naming the stage when a ship is involved.
+  check(DestructionTrace.line("a",0,0,0,10,1536,"","",50,0,0,0,30,0,3)==null,"ground blast that broke blocks stays silent");
+  check(DestructionTrace.line("a",0,0,0,10,1536,"","",0,0,0,0,0,0,3)==null,"empty air blast stays silent");
+  check(DestructionTrace.line("a",0,0,0,10,1536,"","",50,0,0,0,0,0,3).endsWith("below-break"),"dosed but unbroken ground is reported");
+  check(DestructionTrace.line("a",0,0,0,10,1536,"","7",0,0,0,0,0,0,101).endsWith("ship-dropped"),"ship that never got a domain");
+  check(DestructionTrace.line("a",0,0,0,10,1536,"7","",40,30,40,0,0,0,3).endsWith("all-filtered"),"protection listener removed every cell");
+  check(DestructionTrace.line("a",0,0,0,10,1536,"7","",40,30,0,0,10,0,3).endsWith("ship-unbroken"),"ground broke, the ship did not");
+  check(DestructionTrace.line("a",0,0,0,10,1536,"7","",40,30,0,0,10,4,3).endsWith("ok"),"ship hit that broke hull");
   var frame=DestructionDomain.ship(level,new Object(),new Vec3(2,3,4));
   Vec3 local=frame.origin.add(frame.vector(new Vec3(5,-2,7))),backVec=frame.worldOffset(local);
   check(backVec.subtract(new Vec3(5,-2,7)).lengthSqr()<1e-12,"frozen rotated ship transform round trip");
@@ -162,7 +170,7 @@ def main():
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(source, encoding='utf-8')
         package = Path('com/yourname/radaraddon/destruction')
-        for name in ['DamageCellRef','DestructionCell','DestructionDomain','DestructionMath','DestructionRayHit','DestructionRequest','WarheadDestructionProfile','DestructionJob']:
+        for name in ['DamageCellRef','DestructionCell','DestructionDomain','DestructionMath','DestructionRayHit','DestructionRequest','DestructionTrace','WarheadDestructionProfile','DestructionJob']:
             (root / package / (name+'.java')).write_text((ROOT/'src/main/java'/package/(name+'.java')).read_text(encoding='utf-8'), encoding='utf-8')
         (root/package/'DestructionTest.java').write_text(HARNESS,encoding='utf-8')
         sources = [str(p) for p in root.rglob('*.java')]
