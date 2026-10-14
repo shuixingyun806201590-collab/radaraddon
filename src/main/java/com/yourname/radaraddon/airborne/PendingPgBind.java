@@ -13,13 +13,21 @@ public final class PendingPgBind {
 
     private static Vec3 aim;
     private static long shipId;
+    private static long shotId;
+    private static Entity spawned;
     private static boolean active;
 
     private PendingPgBind() {}
 
     public static void begin(@Nullable Vec3 gpsAim, long sid) {
+        begin(gpsAim, sid, 0L);
+    }
+
+    public static void begin(@Nullable Vec3 gpsAim, long sid, long shot) {
         aim = gpsAim;
         shipId = sid;
+        shotId = shot;
+        spawned = null;
         active = true;
     }
 
@@ -27,6 +35,11 @@ public final class PendingPgBind {
         active = false;
         aim = null;
         shipId = 0L;
+    }
+
+    @Nullable
+    public static Entity spawned() {
+        return spawned;
     }
 
     public static long peekShipId() {
@@ -40,6 +53,11 @@ public final class PendingPgBind {
 
     public static void onSpawned(@Nullable Entity e) {
         if (!active || e == null) return;
+        spawned = e;
+        if (shotId != 0L) {
+            e.getPersistentData().putLong(com.yourname.radaraddon.guidance.aam.IrLaunchCueService.NBT_SHOT, shotId);
+            com.yourname.radaraddon.guidance.aam.IrShotTrace.note(shotId, "spawn", String.valueOf(e.getUUID()));
+        }
         if (com.yourname.radaraddon.eo.OpticalWeaponService.owns(e)) return;
         if (shipId != 0L) {
             e.getPersistentData().remove("radaraddon_gps_only");

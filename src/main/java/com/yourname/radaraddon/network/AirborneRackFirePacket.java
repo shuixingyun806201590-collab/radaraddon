@@ -31,7 +31,7 @@ import java.util.function.Supplier;
 public class AirborneRackFirePacket {
     public final BlockPos radarPos;
     public final BlockPos rackPos;
-    /** 红外预热锁舰；中/远距也可带上 LCK。0=沿用雷达锁。 */
+    /** 客户端导引头请求。0 不是红外锁，服务端仍要自己判定捕获。 */
     public final long seekerShipId;
 
     public AirborneRackFirePacket(BlockPos radarPos, BlockPos rackPos) {
@@ -144,28 +144,16 @@ public class AirborneRackFirePacket {
             if (gpsShip != 0L && (gpsCapable || LaserPodRackScan.isRadarSeekerKind(hit.kind()))) {
                 targetId = gpsShip;
             }
+            com.yourname.radaraddon.guidance.aam.IrLaunchDecision ir = null;
             if (irAam) {
-                long cue = pkt.seekerShipId != 0L ? pkt.seekerShipId : targetId;
-                if (cue == 0L) {
-                    player.displayClientMessage(Component.literal("§c红外未锁定"), true);
+                ir = com.yourname.radaraddon.guidance.aam.IrLaunchCueService.evaluate(
+                        sl, player, pkt.radarPos, pkt.rackPos, targetId, pkt.seekerShipId,
+                        sameShip(sl, pkt.radarPos, pkt.rackPos), true, hit.kind());
+                if (!ir.captured()) {
+                    player.displayClientMessage(Component.literal(ir.message), true);
                     return;
                 }
-                if (targetId != 0L && pkt.seekerShipId != 0L && pkt.seekerShipId != targetId) {
-                    player.displayClientMessage(Component.literal("§c红外目标与雷达不一致"), true);
-                    return;
-                }
-                Object ownShip = VS2ReflectionHelper.getShipManagingPos(sl, pkt.radarPos);
-                long ownId = ownShip != null ? VS2ReflectionHelper.getShipId(ownShip) : 0L;
-                if (ownId != 0L && cue == ownId) {
-                    player.displayClientMessage(Component.literal("§c不能锁定本机"), true);
-                    return;
-                }
-                VsShipCache.update(sl);
-                if (VsShipCache.get(sl, cue).isEmpty()) {
-                    player.displayClientMessage(Component.literal("§c红外目标丢失"), true);
-                    return;
-                }
-                targetId = cue;
+                targetId = ir.targetId;
             } else if (pkt.seekerShipId != 0L && targetId == 0L) {
                 targetId = pkt.seekerShipId;
             }
@@ -198,7 +186,8 @@ public class AirborneRackFirePacket {
             } else if (gpsCoordOk) {
                 pendingAim = fcr.resolveAim(sl);
             }
-            com.yourname.radaraddon.airborne.PendingPgBind.begin(pendingAim, pendingShip);
+            com.yourname.radaraddon.airborne.PendingPgBind.begin(pendingAim, pendingShip,
+                    ir != null ? ir.shotId : 0L);
             boolean ok;
             try {
                 if (LaserPodRackScan.isOrdinanceKind(hit.kind()) && pendingShip != 0L) {
@@ -216,8 +205,28 @@ public class AirborneRackFirePacket {
             } finally {
                 com.yourname.radaraddon.airborne.PendingPgBind.end();
             }
+            Entity spawned = com.yourname.radaraddon.airborne.PendingPgBind.spawned();
             if (!ok) {
+                if (ir != null) {
+                    com.yourname.radaraddon.guidance.aam.IrShotTrace.note(ir.shotId, "spawn", "fail");
+                }
                 player.displayClientMessage(Component.literal("§c发射失败"), true);
+                return;
+            }
+            if (irAam) {
+                if (spawned == null) {
+                    com.yourname.radaraddon.guidance.aam.IrShotTrace.note(ir.shotId, "spawn", "missing");
+                    player.displayClientMessage(Component.literal("§c红外未交接"), true);
+                    return;
+                }
+                com.yourname.radaraddon.combat.MunitionFlightBudget.rememberLaunch(spawned);
+                com.yourname.radaraddon.guidance.aam.IrShotTrace.note(ir.shotId, "bind", "entity");
+                BreadMissileVsSafety.scheduleUnstickIfRidingMunition(sl, player);
+                LaserPodRackScan.invalidateCacheNear(pkt.radarPos);
+                player.displayClientMessage(Component.literal("§a红外已交接"), true);
+                if (radar != null) radar.forceSync();
+                if (fcr != null) fcr.forceSync();
+                ctx.get().setPacketHandled(true);
                 return;
             }
             LaserPodRackScan.invalidateCacheNear(pkt.radarPos);

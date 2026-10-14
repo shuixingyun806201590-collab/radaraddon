@@ -268,7 +268,7 @@ public final class AamWarmupClient {
         drawCardinals(g, lcx, lcy, largeR, col);
         HmdSymbology.drawHudRing(g, scx, scy, smallR, col);
 
-        String lab = locked ? "LOCK" : (irMode ? "IR RDY" : "SLV");
+        String lab = locked ? "LOCK" : (irMode && radarLok(feed) != 0L ? "CUE" : (irMode ? "IR RDY" : "SLV"));
         HmdSymbology.textCentered(g, font, lab, scx, scy - smallR - 10, col);
         if (locked) {
             HmdSymbology.textCentered(g, font, "SPC FIRE", scx, scy + smallR + 4,

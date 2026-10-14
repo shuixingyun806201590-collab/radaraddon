@@ -145,6 +145,10 @@ public class MissileGuidanceSystem {
             entity.getPersistentData().remove("target_ship");
             return;
         }
+        if (entity.getPersistentData().getLong("target_ship") == shipId
+                && TRACK_DATA.containsKey(entity.getUUID())) {
+            return;
+        }
         entity.getPersistentData().putLong("target_ship", shipId);
         TRACKED_MISSILES.add(entity.getUUID());
         TRACK_DATA.put(entity.getUUID(),
@@ -1332,6 +1336,11 @@ public class MissileGuidanceSystem {
         boolean shaping = (profile.topAttack() && horiz > 90.0)
                 || AgmSeaSkim.cruise(missile, horiz)
                 || (className.contains("groundmissile") && fadongji < 40 && vel.y > 0.15);
+        if (com.yourname.radaraddon.guidance.AamPassGate.suppress(
+                missile, impactAim, targetVelMps, shaping, passId)) {
+            com.yourname.radaraddon.flight.FlightPublisher.hold(missile);
+            return null;
+        }
         if (com.yourname.radaraddon.guidance.SurfacePassGate.suppress(
                 missile, impactAim, targetVelMps, shaping, passId)) {
             com.yourname.radaraddon.flight.FlightPublisher.hold(missile);
