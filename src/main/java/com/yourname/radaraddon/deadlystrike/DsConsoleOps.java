@@ -64,7 +64,9 @@ public final class DsConsoleOps {
 		if (remote == null) {
 			return false;
 		}
-		DsEditGrant.remember(player.getUUID(), remote.getBlockPos(), shipId);
+		String dim = dimensionOf(remote.getLevel());
+		DsEditGrant.remember(player.getUUID(), remote.getBlockPos(), shipId, dim,
+				DsHostGeneration.current(dim, shipId, remote.getBlockPos()));
 		sendEditor(player, remote);
 		return true;
 	}
@@ -104,10 +106,16 @@ public final class DsConsoleOps {
 		if (console == null || !allow(player, pkt.pos, console)) {
 			return;
 		}
-		DsGraphProgram graph = pkt.program == null ? null : pkt.program.readyToInstall();
+		if (hasV2(console) || com.yourname.radaraddon.deadlystrike.v2.DsV2Bindings.engaged(shipOf(console.getLevel(), console.getBlockPos()))) {
+            player.displayClientMessage(net.minecraft.network.chat.Component.literal("V2方案请在AI工坊修改"), false);
+            return;
+        }
+        DsGraphProgram graph = pkt.program == null ? null : pkt.program.readyToInstall();
 		boolean custom = graph != null && !graph.isEmpty();
 		DsEngagePolicy merged = DsEngagePolicy.fromProgram(graph, DsPolicySyncPacket.copyPolicy(pkt.policy));
 		console.applyLocal(merged, custom, graph);
+		DsHostGeneration.bump(dimensionOf(console.getLevel()), shipOf(console.getLevel(), console.getBlockPos()),
+				console.getBlockPos());
 		stampAirHosts(console, merged, custom, graph);
 		long ship = shipOf(console.getLevel(), console.getBlockPos());
 		if (ship > 0L) {
@@ -132,6 +140,7 @@ public final class DsConsoleOps {
 		if (ship <= 0L) {
 			return;
 		}
+        if (hasV2(console) || com.yourname.radaraddon.deadlystrike.v2.DsV2Bindings.engaged(ship)) return;
 		if (com.yourname.radaraddon.strike.BomberRaidOps.isMember(ship)) {
 			return;
 		}
@@ -182,47 +191,53 @@ public final class DsConsoleOps {
 				slug == null ? "" : slug);
 	}
 
-	public static void stampAirHosts(DsConsoleHost source, DsEngagePolicy policy, boolean custom,
+	public static boolean stampAirHosts(DsConsoleHost source, DsEngagePolicy policy, boolean custom,
 			DsGraphProgram graph) {
 		if (source == null || !source.airConsole()) {
-			return;
+			return false;
 		}
 		Level level = source.getLevel();
 		BlockPos origin = source.getBlockPos();
 		if (!(level instanceof ServerLevel sl) || origin == null) {
-			return;
+			return false;
 		}
 		long ship = shipOf(sl, origin);
 		if (ship <= 0L) {
-			return;
+			return false;
 		}
 		Object vs = VS2ReflectionHelper.getLoadedShipManagingPos(sl, origin);
 		if (vs == null) {
 			vs = VS2ReflectionHelper.getShipManagingPos(sl, origin);
 		}
 		AABB yard = vs == null ? null : VS2ReflectionHelper.getShipyardAABB(vs);
-		ServerLevel yardLevel = vs == null ? sl : VS2ReflectionHelper.resolveShipyardLevel(vs, sl);
+		if (!DsHostScope.include(yard != null, ship, ship)) {
+			return false;
+		}
+		ServerLevel yardLevel = VS2ReflectionHelper.resolveShipyardLevel(vs, sl);
 		if (yardLevel == null) {
 			yardLevel = sl;
 		}
 		java.util.function.Consumer<BlockEntity> stamp = be -> {
-			if (!(be instanceof DsConsoleHost host) || !host.airConsole()) {
+			if (!(be instanceof DsConsoleHost host) || !host.airConsole() || host.getBlockPos() == null) {
 				return;
 			}
 			if (origin.equals(host.getBlockPos())) {
 				return;
 			}
+			if (hasV2(host)) return;
+            long hostShip = shipOf(host.getLevel() == null ? sl : host.getLevel(), host.getBlockPos());
+			if (!DsHostScope.include(true, ship, hostShip)) {
+				return;
+			}
 			DsGraphProgram copy = graph == null ? null : new DsGraphProgram(graph.copyNodes());
 			host.applyLocal(DsPolicySyncPacket.copyPolicy(policy), custom, copy);
+			DsHostGeneration.bump(dimensionOf(host.getLevel()), hostShip, host.getBlockPos());
 		};
-		if (yard != null) {
-			ExistingBlockEntities.forEachBox(yardLevel,
-					(int) Math.floor(yard.minX), (int) Math.floor(yard.minY), (int) Math.floor(yard.minZ),
-					(int) Math.ceil(yard.maxX), (int) Math.ceil(yard.maxY), (int) Math.ceil(yard.maxZ),
-					stamp);
-		} else {
-			ExistingBlockEntities.forEach(sl, origin, 32, 24, 32, stamp);
-		}
+		ExistingBlockEntities.forEachBox(yardLevel,
+				(int) Math.floor(yard.minX), (int) Math.floor(yard.minY), (int) Math.floor(yard.minZ),
+				(int) Math.ceil(yard.maxX), (int) Math.ceil(yard.maxY), (int) Math.ceil(yard.maxZ),
+				stamp);
+		return true;
 	}
 
 	public static long shipOf(Level level, BlockPos pos) {
@@ -261,26 +276,22 @@ public final class DsConsoleOps {
 	}
 
 	private static DsConsoleHost findRemote(ServerPlayer player, long shipId, BlockPos pos) {
-		if (player == null || player.server == null || pos == null) {
+		if (player == null || player.server == null || pos == null || shipId <= 0L) {
 			return null;
 		}
 		String dim = DsPolicyStore.hostDim(shipId);
-		if (dim != null && !dim.isBlank()) {
-			try {
-				ResourceLocation rl = new ResourceLocation(dim);
-				ServerLevel sl = player.server.getLevel(ResourceKey.create(Registries.DIMENSION, rl));
-				BlockEntity be = ExistingBlockEntities.get(sl, pos);
-				if (be instanceof DsConsoleHost host) {
-					return host;
-				}
-			} catch (Exception ignored) {
-			}
+		if (dim == null || dim.isBlank()) {
+			return null;
 		}
-		for (ServerLevel sl : player.server.getAllLevels()) {
+		try {
+			ResourceLocation rl = new ResourceLocation(dim);
+			ServerLevel sl = player.server.getLevel(ResourceKey.create(Registries.DIMENSION, rl));
 			BlockEntity be = ExistingBlockEntities.get(sl, pos);
-			if (be instanceof DsConsoleHost host) {
+			if (be instanceof DsConsoleHost host
+					&& DsHostScope.sameShip(shipId, shipOf(sl, host.getBlockPos()))) {
 				return host;
 			}
+		} catch (Exception ignored) {
 		}
 		return null;
 	}
@@ -289,8 +300,13 @@ public final class DsConsoleOps {
 		if (player == null || console == null) {
 			return false;
 		}
-		if (DsEditGrant.allowed(player.getUUID(), asked)
-				|| (console.getBlockPos() != null && DsEditGrant.allowed(player.getUUID(), console.getBlockPos()))) {
+		String dim = dimensionOf(console.getLevel());
+		long consoleShip = shipOf(console.getLevel(), console.getBlockPos());
+		int askedGen = DsHostGeneration.current(dim, consoleShip, asked);
+		int hostGen = DsHostGeneration.current(dim, consoleShip, console.getBlockPos());
+		if (DsEditGrant.matches(player.getUUID(), asked, consoleShip, dim, askedGen)
+				|| (console.getBlockPos() != null && DsEditGrant.matches(player.getUUID(), console.getBlockPos(),
+				consoleShip, dim, hostGen))) {
 			return true;
 		}
 		if (NetworkGuards.requireNearBlock(player, asked, 24.0)) {
@@ -301,8 +317,19 @@ public final class DsConsoleOps {
 			return true;
 		}
 		long playerShip = shipOf(player.serverLevel(), player.blockPosition());
-		Level consoleLevel = console.getLevel() instanceof ServerLevel sl ? sl : player.serverLevel();
-		long consoleShip = shipOf(consoleLevel, console.getBlockPos());
 		return playerShip > 0L && playerShip == consoleShip;
 	}
+
+	static String dimensionOf(Level level) {
+		if (level == null || level.dimension() == null || level.dimension().location() == null) {
+			return "";
+		}
+		return level.dimension().location().toString();
+	}
+
+    public static boolean hasV2(DsConsoleHost host) {
+        if (host instanceof com.yourname.radaraddon.block.entity.BvrAirBrainBlockEntity b) return !b.brainText().isBlank();
+        if (host instanceof com.yourname.radaraddon.block.entity.DsConsoleBlockEntity c) return !c.brainText().isBlank();
+        return false;
+    }
 }

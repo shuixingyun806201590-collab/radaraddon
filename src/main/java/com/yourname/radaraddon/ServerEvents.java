@@ -34,6 +34,7 @@ public class ServerEvents {
     @SubscribeEvent
     public static void onWorldLoad(LevelEvent.Load event) {
         if (!(event.getLevel() instanceof ServerLevel level)) return;
+        com.yourname.radaraddon.deadlystrike.learn.DsLearnPilot.open(level);
         // 清掉会话内残留的 QoS static，避免单人重进世界拖不动船
         try {
             com.yourname.radaraddon.vs2.ShipQosManager.unfreezeAll(level);
@@ -124,6 +125,8 @@ public class ServerEvents {
     public static void onWorldUnload(LevelEvent.Unload event) {
         if (!(event.getLevel() instanceof ServerLevel level)) return;
         var dim = level.dimension();
+        unloadClear(() -> com.yourname.radaraddon.ai.BvrAirGhost.closeWorld(level));
+        unloadClear(() -> com.yourname.radaraddon.deadlystrike.learn.DsLearnPilot.close(level));
         unloadClear(() -> com.yourname.radaraddon.magazine.MagazineHitIndex.clearDimension(dim));
         unloadClear(() -> ActiveMissileIndex.clearDimension(dim));
         unloadClear(() -> VsShipCache.clearDimension(dim));

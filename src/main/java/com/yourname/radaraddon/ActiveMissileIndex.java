@@ -34,13 +34,19 @@ public final class ActiveMissileIndex {
         if(level==null||id==null)return;
         ActiveMissileDimension d=BY_DIM.get(level.dimension()); if(d==null)return;
         ActiveMissileSnap old=d.all.remove(id); if(old!=null)unindex(d,old);
+        com.yourname.radaraddon.guidance.aam.AamSalvoCoordinator.onMissileDone(id);
     }
     public static void cleanup(ServerLevel level,long maxAgeTicks) {
         ActiveMissileDimension d=BY_DIM.get(level.dimension()); if(d==null)return;
         long now=level.getGameTime();
         for(ActiveMissileSnap s:d.all.values())if(now-s.tick()>maxAgeTicks)remove(level,s.id());
     }
-    public static void clearDimension(ResourceKey<Level> dim) { if(dim!=null)BY_DIM.remove(dim); }
+    public static void clearDimension(ResourceKey<Level> dim) {
+        if(dim==null)return;
+        BY_DIM.remove(dim);
+        var loc=dim.location();
+        if(loc!=null)com.yourname.radaraddon.guidance.aam.AamSalvoCoordinator.clearDimension(loc+"|");
+    }
     /** Resolve logical identity first, so a virtual projectile remains targetable. */
     public static Entity resolve(ServerLevel level,UUID id) {
         if(level==null||id==null)return null;

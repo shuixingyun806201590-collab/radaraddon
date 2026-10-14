@@ -83,37 +83,21 @@ public final class DsFigurineZoomPacket {
 		int zoom = clamp(pkt.zoom);
 		LevelChunk chunk = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
 		if (chunk == null || chunk.getBlockState(pos).getBlock() != RadarAddonMod.DS_FIGURINE_BLOCK.get()) {
-			// #region agent log
-			DsNdjson.log("G", "DsFigurineZoomPacket.apply", "zoom-miss",
-					"{\"x\":" + pos.getX() + ",\"y\":" + pos.getY() + ",\"z\":" + pos.getZ() + "}");
-			// #endregion
-			return;
+						return;
 		}
 		if (!lookingAt(player, pos) && player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) > 100.0) {
-			// #region agent log
-			DsNdjson.log("G", "DsFigurineZoomPacket.apply", "zoom-far",
-					"{\"x\":" + pos.getX() + ",\"y\":" + pos.getY() + ",\"z\":" + pos.getZ() + "}");
-			// #endregion
-			return;
+						return;
 		}
 		BlockEntity raw = chunk.getBlockEntities().get(pos);
 		if (!(raw instanceof DsFigurineBlockEntity fig)) {
-			// #region agent log
-			DsNdjson.log("G", "DsFigurineZoomPacket.apply", "zoom-be-miss",
-					"{\"x\":" + pos.getX() + ",\"y\":" + pos.getY() + ",\"z\":" + pos.getZ() + "}");
-			// #endregion
-			return;
+						return;
 		}
 		fig.zoom = zoom;
 		fig.setChanged();
 		DsFigurineZoomPacket out = new DsFigurineZoomPacket(pos, zoom);
 		DsFigurineChannel.sendTracking(level, pos, out);
 		DsFigurineChannel.sendToClient(player, out);
-		// #region agent log
-		DsNdjson.log("G", "DsFigurineZoomPacket.apply", "zoom-ok",
-				"{\"zoom\":" + zoom + ",\"x\":" + pos.getX() + ",\"y\":" + pos.getY() + ",\"z\":" + pos.getZ() + "}");
-		// #endregion
-	}
+			}
 
 	private static boolean lookingAt(ServerPlayer player, BlockPos pos) {
 		Vec3 eye = player.getEyePosition();

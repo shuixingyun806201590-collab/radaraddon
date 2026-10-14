@@ -65,6 +65,8 @@ public final class WeaponFlightChunkSupport {
     private static final int MISSING_GRACE = 200;
 
     private static final Map<UUID, WeaponFlightTrack> TRACKS = new ConcurrentHashMap<>();
+    /** per dimKey: [addsThisTick, dropsThisTick] */
+    private static final Map<Integer, int[]> TICK_IO = new ConcurrentHashMap<>();
 
     private static Method rplQueueForceLoad;
     private static boolean rplResolved;
@@ -138,14 +140,39 @@ public final class WeaponFlightChunkSupport {
         tickLevel(sl);
     }
 
+    public static String report(ServerLevel level) {
+        if (level == null) return "AGM票=0";
+        int dimKey = System.identityHashCode(level.dimension());
+        int tickets = 0, bomb = 0, missile = 0, pending = 0, cells = 0;
+        for (WeaponFlightTrack t : TRACKS.values()) {
+            if (t.dimKey != dimKey) continue;
+            if (t.ticket != null) {
+                tickets++;
+                if (t.bombLike) bomb++;
+                else missile++;
+                int d = 2 * t.radius + 1;
+                cells += d * d;
+            }
+            if (t.delayDrop != null) pending++;
+        }
+        int[] io = TICK_IO.get(dimKey);
+        int adds = io == null ? 0 : io[0];
+        int drops = io == null ? 0 : io[1];
+        return "AGM票=" + tickets + "/弹" + missile + "/航弹" + bomb
+                + "/覆盖格" + cells + "/本tick加" + adds + "/放" + drops + "/延迟" + pending;
+    }
+
     public static void tickLevel(ServerLevel level) {
         if (level == null) return;
         int dimKey = System.identityHashCode(level.dimension());
+        TICK_IO.put(dimKey, new int[]{0, 0});
+        long now = level.getGameTime();
         Iterator<Map.Entry<UUID, WeaponFlightTrack>> it = TRACKS.entrySet().iterator();
         while (it.hasNext()) {
             Map.Entry<UUID, WeaponFlightTrack> en = it.next();
             WeaponFlightTrack t = en.getValue();
             if (t.dimKey != dimKey) continue;
+            flushDelay(level, t, false, now);
             Entity e = level.getEntity(en.getKey());
             if (e != null && !isChunkloadWeapon(e)) {
                 dropTicket(level, t);
@@ -377,21 +404,16 @@ public final class WeaponFlightChunkSupport {
         return false;
     }
 
-    private static int ticketRadius(Entity e) {
-        if (e == null) {
-            return RADIUS;
-        }
-        if (BombFallAudio.isBombClass(e)) {
-            return BOMB_RADIUS;
-        }
-        if (e instanceof com.yourname.radaraddon.wingman.LoyalWingmanEntity) {
-            return RADIUS;
-        }
+    private static boolean bombLike(Entity e) {
+        if (e == null) return false;
+        if (BombFallAudio.isBombClass(e)) return true;
+        if (e instanceof com.yourname.radaraddon.wingman.LoyalWingmanEntity) return false;
         String n = (e.getType().toShortString() + " " + e.getClass().getSimpleName()).toLowerCase();
-        if (n.contains("airmine") || n.contains("minedispenser") || n.contains("glide")) {
-            return BOMB_RADIUS;
-        }
-        return RADIUS;
+        return n.contains("airmine") || n.contains("minedispenser") || n.contains("glide");
+    }
+
+    private static int ticketRadius(Entity e, double vx, double vz) {
+        return WeaponFlightTicketMath.radius(vx, vz, bombLike(e));
     }
 
     private static int trackRadius(WeaponFlightTrack t) {
@@ -411,7 +433,9 @@ public final class WeaponFlightChunkSupport {
                 vz *= s;
             }
         }
-        int r = entity != null ? ticketRadius(entity) : trackRadius(t);
+        if (entity != null) t.bombLike = bombLike(entity);
+        int r = entity != null ? ticketRadius(entity, vx, vz)
+                : (t.radius > 0 ? t.radius : WeaponFlightTicketMath.radius(vx, vz, t.bombLike));
         var src = level.getChunkSource();
         int rawCx = Mth.floor(x) >> 4;
         int rawCz = Mth.floor(z) >> 4;
@@ -483,9 +507,10 @@ public final class WeaponFlightChunkSupport {
         }
 
         if (t.ticket != null && (t.ticket.x != center.x || t.ticket.z != center.z || t.radius != r)) {
-            dropTicketAt(level, t.ticket, trackRadius(t), t.skipShipyardReject);
+            scheduleDelay(level, t, t.ticket, trackRadius(t), t.skipShipyardReject, now);
         }
         src.addRegionTicket(TICKET, center, r, center, true);
+        noteAdd(level);
         t.ticket = center;
         t.radius = r;
         t.held = true;
@@ -505,9 +530,39 @@ public final class WeaponFlightChunkSupport {
     }
 
     private static void dropTicket(ServerLevel level, WeaponFlightTrack t) {
-        if (level == null || t == null || t.ticket == null) return;
+        if (level == null || t == null) return;
+        flushDelay(level, t, true, level.getGameTime());
+        if (t.ticket == null) return;
         dropTicketAt(level, t.ticket, trackRadius(t), t.skipShipyardReject);
+        noteDrop(level);
         t.ticket = null;
+    }
+
+    private static void scheduleDelay(ServerLevel level, WeaponFlightTrack t, ChunkPos pos, int radius,
+                                      boolean ignoreShipyard, long now) {
+        flushDelay(level, t, true, now);
+        t.delayDrop = pos;
+        t.delayDropRadius = radius;
+        t.delayDropIgnoreYard = ignoreShipyard;
+        t.delayDropAt = now + 1L;
+    }
+
+    private static void flushDelay(ServerLevel level, WeaponFlightTrack t, boolean force, long now) {
+        if (t == null || t.delayDrop == null) return;
+        if (!force && t.delayDropAt > now) return;
+        dropTicketAt(level, t.delayDrop, t.delayDropRadius, t.delayDropIgnoreYard);
+        noteDrop(level);
+        t.delayDrop = null;
+    }
+
+    private static void noteAdd(ServerLevel level) {
+        int[] io = TICK_IO.get(System.identityHashCode(level.dimension()));
+        if (io != null) io[0]++;
+    }
+
+    private static void noteDrop(ServerLevel level) {
+        int[] io = TICK_IO.get(System.identityHashCode(level.dimension()));
+        if (io != null) io[1]++;
     }
 
     private static void dropTicketAt(ServerLevel level, ChunkPos pos, int radius, boolean ignoreShipyard) {

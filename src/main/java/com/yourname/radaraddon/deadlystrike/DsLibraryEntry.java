@@ -5,7 +5,7 @@ import net.minecraft.nbt.CompoundTag;
 /**
  * 命名作战程序。顶层类，禁止做成内部 record。
  */
-public final class DsLibraryEntry {
+public final class DsLibraryEntry implements DsNamedRow {
 
 	public static final int SRC_SAVED = 0;
 	public static final int SRC_LIVE = 1;
@@ -95,5 +95,21 @@ public final class DsLibraryEntry {
 			return "轰炸机";
 		}
 		return air ? "战斗机" : "水面";
+	}
+
+	@Override
+	public String dsName() {
+		return name;
+	}
+
+	@Override
+	public int dsSource() {
+		return source;
+	}
+
+	@Override
+	public void dsMarkLocal() {
+		source = SRC_LOCAL;
+		local = true;
 	}
 }

@@ -46,6 +46,13 @@ public final class AiTailGun {
 
 	public void tick(ServerLevel sl, Object ship, BlockPos worldPosition, long myId,
 			double range, int burstTicks, int coolTicks) {
+		tickTarget(sl, ship, worldPosition, myId, range, burstTicks, coolTicks, 0L);
+	}
+
+	/** V2 uses the arbitrated target; zero retains the legacy independent search. */
+	public void tickTarget(ServerLevel sl, Object ship, BlockPos worldPosition, long myId,
+			double range, int burstTicks, int coolTicks, long assignedTarget) {
+		spawned = 0;
 		if (sl == null || ship == null || myId == 0L) {
 			return;
 		}
@@ -90,6 +97,7 @@ public final class AiTailGun {
 		double tz = 0.0;
 		double best = useRange + 1.0;
 		for (VsShipCache.CachedShip other : VsShipCache.all(sl)) {
+			if (other != null && assignedTarget > 0 && other.id() != assignedTarget) continue;
 			if (other == null || other.id() == myId) {
 				continue;
 			}
@@ -157,6 +165,8 @@ public final class AiTailGun {
 			acc -= 1.0f;
 			boolean ap = spawnRound(sl, spawn, tx, ty, tz, myId, true);
 			boolean flak = spawnRound(sl, spawn, tx, ty, tz, myId, false);
+			if (ap) spawned++;
+			if (flak) spawned++;
 			if (ap || flak) {
 				playSound(sl, spawn);
 			}
@@ -166,6 +176,14 @@ public final class AiTailGun {
 			coolLeft = useCool;
 			acc = 0.0f;
 		}
+	}
+
+	private int spawned;
+
+	public int takeSpawned() {
+		int n = spawned;
+		spawned = 0;
+		return n;
 	}
 
 	private static boolean spawnRound(ServerLevel sl, Vec3 spawn, double tx, double ty, double tz,
@@ -199,8 +217,7 @@ public final class AiTailGun {
 		} else {
 			e.setDeltaMovement(dx * MUZZLE, dy * MUZZLE, dz * MUZZLE);
 		}
-		sl.addFreshEntity(e);
-		return true;
+		return sl.addFreshEntity(e);
 	}
 
 	private static void playSound(ServerLevel sl, Vec3 at) {

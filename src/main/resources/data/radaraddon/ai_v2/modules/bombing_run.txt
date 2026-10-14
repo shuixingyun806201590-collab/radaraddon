@@ -1,0 +1,4 @@
+radaraddon:bombing_run revision 1
+executor BOMBING_RUN
+resources LOCOMOTION
+required

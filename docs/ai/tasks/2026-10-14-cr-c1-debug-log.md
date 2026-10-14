@@ -1,6 +1,6 @@
 # C1 删除发行代码中的同步调试日志
 
-- 类型：**代码**｜优先：高｜状态：planned｜owner：待指定（建议 Grok）｜reviewer：GPT 或 Claude
+- 类型：**代码**｜优先：高｜状态：审查通过｜owner：Grok｜reviewer：Claude｜运行待验
 - 基线：main `b69fbb0`｜索引：[审查总索引](2026-10-14-cr-index.md)
 
 ## 问题（已核实）
@@ -25,3 +25,17 @@
 - 删除 `AiMissileDbg` 直接导致编译失败；`RadarAddonMod.java:1902` 预加载列表仍有该类名字符串。要么先删全部调用，要么暂不删类。
 - `DsServerTick.java:87` 改成 `catch (Throwable ignored) {}`，吞掉 AiMissileShip/DsShipBrain/DsRtbRefresh 每拍异常，违反 AGENTS。参考 `fix/ds-review-20261014` 的分子系统隔离 + 限频 LOGGER 写法。`DsFigurineMeshes.java:120` 空 catch 同样处理。
 - DsNdjson 调用已清零，这部分可保留。
+
+## 返修（2026-10-14，未验收）
+合入 `origin/main` `5d68e7c` 后在 `cr-rework-half` 单独提交本卡。
+
+- 恢复空实现 `AiMissileDbg`（`log` 不写盘；`esc` 签名保留）。不改 G4 占用的 `AiMissileShip` 调用点。
+- 撤回 `MunitionEvents` 的 `salvo` / `MunitionSalvoOps`（G4 探针，不进本批）。
+- `DsServerTick`：`AiMissileShip`/`DsShipBrain`/`DsRtbRefresh` 等分子系统 `guard` + 200 tick 限频 `LOGGER.error`。
+- `DsFigurineMeshes` 绘制空 catch 同样限频日志，`finally` 仍 `unbind`。
+- `src/main/java` 中 `DsNdjson.log` 与写死 `debug-` 路径为 0。
+- `compileJava --offline` 通过；`reobfJar --offline` + `sealCores` 通过。
+- 产物 `build/libs/radar-standalone-1.5.5.jar` **58020790** SHA256 `7DFBA1BF731A72F447252E73D98601AA20E0EDFA7149911121783DA6B18E8EFF`；源码主协议 **353**。运行（kind3/滑翔弹不再写 `debug-7be50b.log`）**待验**。不写已验收。
+
+## 二次审查（2026-10-14 Claude，分支仍停 `dba501c`）
+**通过**，可合 main。运行仍待验。本卡提交 `9a0a41f`。

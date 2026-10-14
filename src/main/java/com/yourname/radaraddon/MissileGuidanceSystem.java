@@ -186,11 +186,6 @@ public class MissileGuidanceSystem {
         if(!com.yourname.radaraddon.munition.runtime.CloseMissileCommand.owns(missile)
                 || !missile.isAlive() || AamDropSafe.isDud(missile) || AamDropSafe.inFreefall(missile)
                 || missile.tickCount<8) {
-            // #region agent log
-            com.yourname.radaraddon.deadlystrike.DsNdjson.log("C2","MissileGuidanceSystem.refreshLogicalSeeker","skip",
-                "{\"tick\":"+missile.tickCount+",\"alive\":"+missile.isAlive()
-                +",\"dud\":"+AamDropSafe.isDud(missile)+",\"freefall\":"+AamDropSafe.inFreefall(missile)+"}");
-            // #endregion
             return;
         }
         var logical=com.yourname.radaraddon.munition.runtime.MunitionRuntime.live(missile);
@@ -840,7 +835,7 @@ public class MissileGuidanceSystem {
                 Vec3 fix = impactAim.subtract(
                         isInvalidVec(missile.position()) ? centerPos.add(0, 40, 0) : missile.position());
                 if (isInvalidVec(fix) || fix.lengthSqr() < 1.0e-6) fix = new Vec3(0, -1, 0);
-                if (!com.yourname.radaraddon.munition.runtime.CloseMissileCommand.owns(missile)) {
+                if (!com.yourname.radaraddon.munition.runtime.MunitionRuntime.managed(missile)) {
                     missile.setPos(centerPos.x, centerPos.y + Math.max(shipDy * 0.5, 20), centerPos.z);
                     missile.setDeltaMovement(fix.normalize().scale(2.5));
                 }
@@ -882,7 +877,7 @@ public class MissileGuidanceSystem {
      */
     private static void detonateGuidedMissile(Entity missile, ServerLevel level) {
         if (missile == null || !missile.isAlive()) return;
-        if (com.yourname.radaraddon.munition.runtime.CloseMissileCommand.owns(missile)) {
+        if (com.yourname.radaraddon.munition.runtime.MunitionRuntime.managed(missile)) {
             if (AamDropSafe.isDud(missile) || AamDropSafe.inFreefall(missile)) return;
             com.yourname.radaraddon.munition.runtime.MunitionRuntime.interceptImpact(missile, missile.position());
             return;

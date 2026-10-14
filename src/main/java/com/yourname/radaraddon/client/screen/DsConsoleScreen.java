@@ -1157,13 +1157,14 @@ public class DsConsoleScreen extends Screen {
 		entry.policy = policy;
 		try {
 			DsProgramFiles.write(entry);
-		} catch (Exception ignored) {
+		} catch (Exception ex) {
+			tell("本地保存失败");
+			return;
 		}
 		DsPolicyChannel.sendToServer(new DsLibraryActionPacket(
 				pos, DsLibraryActionPacket.SAVE_STAY, name, "", entry.bomber, graph, policy));
 		docName = name;
 		DsEditorDoc.accept(name, false);
-		toast("已保存「" + name + "」");
 	}
 
 	private void toast(String msg) {

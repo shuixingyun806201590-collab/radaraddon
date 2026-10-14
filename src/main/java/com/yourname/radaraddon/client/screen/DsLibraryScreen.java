@@ -10,9 +10,11 @@ import com.yourname.radaraddon.deadlystrike.DsEngagePolicy;
 import com.yourname.radaraddon.deadlystrike.DsGraphProgram;
 import com.yourname.radaraddon.deadlystrike.DsLibraryActionPacket;
 import com.yourname.radaraddon.deadlystrike.DsLibraryEntry;
+import com.yourname.radaraddon.deadlystrike.DsLibraryMerge;
 import com.yourname.radaraddon.deadlystrike.DsLibraryListPacket;
 import com.yourname.radaraddon.deadlystrike.DsPolicyChannel;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
@@ -112,27 +114,9 @@ public class DsLibraryScreen extends Screen {
 	}
 
 	private void mergeLocal() {
-		for (DsLibraryEntry local : DsProgramFiles.list()) {
-			boolean found = false;
-			for (DsLibraryEntry e : entries) {
-				if (e.name != null && e.name.equals(local.name) && e.source != DsLibraryEntry.SRC_LIVE) {
-					if (e.program == null || e.program.isEmpty()) {
-						e.program = local.program;
-						e.policy = local.policy;
-					}
-					e.local = true;
-					if (e.source == DsLibraryEntry.SRC_SAVED) {
-						e.source = DsLibraryEntry.SRC_LOCAL;
-					}
-					found = true;
-					break;
-				}
-			}
-			if (!found) {
-				local.source = DsLibraryEntry.SRC_LOCAL;
-				entries.add(local);
-			}
-		}
+		List<DsLibraryEntry> merged = DsLibraryMerge.merge(entries, DsProgramFiles.list(), DsLibraryEntry.SRC_LOCAL);
+		entries.clear();
+		entries.addAll(merged);
 	}
 
 	private void rebuildShown() {
@@ -214,6 +198,11 @@ public class DsLibraryScreen extends Screen {
 		wide(bx, by, "插入本机 TAOV AI", DsLibraryActionPacket.REGISTER_TAOV);
 		by += 18;
 		wide(bx, by, "生成此编制", DsLibraryActionPacket.SPAWN);
+		addRenderableWidget(Button.builder(Component.literal("AI工坊"), b -> {
+			if (minecraft != null) {
+				minecraft.setScreen(new DsAiWorkbenchScreen(pos, shipId));
+			}
+		}).bounds(left + 14, top + 6, 72, 16).build());
 	}
 
 	private void btn(int x, int y, int w, String label, int action) {

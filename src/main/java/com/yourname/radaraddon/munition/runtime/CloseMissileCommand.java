@@ -48,7 +48,6 @@ public final class CloseMissileCommand {
         if (record == null || record.kind != KIND) return;
         Entity entity = record.representation;
         boolean motor = entity == null || (!AamDropSafe.inFreefall(entity) && !AamDropSafe.isDud(entity));
-        boolean was = record.command.ignitionRequested;
         record.command.ignitionRequested = motor;
         record.command.throttle = motor ? 1.0 : 0.0;
         if(!motor)record.command.guidance.clear();
@@ -58,11 +57,6 @@ public final class CloseMissileCommand {
         record.command.bodyTorqueX = 0;
         record.command.bodyTorqueY = 0;
         record.command.bodyTorqueZ = 0;
-        // #region agent log
-        if(was!=motor)
-            com.yourname.radaraddon.deadlystrike.DsNdjson.log("C","CloseMissileCommand.arm","motor",
-                "{\"on\":"+motor+"}");
-        // #endregion
     }
 
     /** Scheduled by the runtime. Writes the guidance observation and nothing else. */
@@ -71,13 +65,6 @@ public final class CloseMissileCommand {
         boolean motor = !AamDropSafe.inFreefall(entity) && !AamDropSafe.isDud(entity);
         if(motor)com.yourname.radaraddon.MissileGuidanceSystem.refreshLogicalSeeker(level,entity);
         MunitionRecord record=MunitionRuntime.live(entity);
-        if(level.getGameTime()%20L==0) {
-            // #region agent log
-            com.yourname.radaraddon.deadlystrike.DsNdjson.log("C","CloseMissileCommand.observe","seeker",
-                "{\"motor\":"+motor+",\"active\":"+(record!=null&&record.seekerObservation.active)
-                +",\"dud\":"+AamDropSafe.isDud(entity)+",\"freefall\":"+AamDropSafe.inFreefall(entity)+"}");
-            // #endregion
-        }
         if(!motor || record==null || !record.seekerObservation.active || record.seekerTick==Long.MIN_VALUE)return;
         long age=level.getGameTime()-record.seekerTick;
         if(age<0 || age>=5)return;
@@ -91,9 +78,6 @@ public final class CloseMissileCommand {
                 || !AamDropSafe.isDropTagged(record.representation))return false;
         if(!AamDropSafe.isDud(record.representation)) {
             AamDropSafe.becomeDud(record.representation);
-            // #region agent log
-            com.yourname.radaraddon.deadlystrike.DsNdjson.log("C","CloseMissileCommand.coldContact","dud","{\"kind\":3}");
-            // #endregion
         }
         freezeDud(record); return true;
     }

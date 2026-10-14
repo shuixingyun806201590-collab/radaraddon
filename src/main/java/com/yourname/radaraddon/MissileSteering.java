@@ -16,7 +16,7 @@ public final class MissileSteering {
      * @return true 表示执行了舵令；false 表示无效、湿发射或已经过靶。
      */
     public static boolean apply(Entity missile, Vec3 desiredDir, MissileFlightProfile profile, boolean terminal) {
-        if (com.yourname.radaraddon.munition.runtime.CloseMissileCommand.owns(missile)) {
+        if (com.yourname.radaraddon.munition.runtime.MunitionRuntime.managed(missile)) {
             com.yourname.radaraddon.munition.runtime.CloseMissileCommand.offer(missile, desiredDir);
             return true;
         }
