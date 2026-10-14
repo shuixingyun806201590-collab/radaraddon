@@ -105,7 +105,10 @@ public final class WeaponDestructionService extends SavedData {
         if(!startChecked&&MinecraftForge.EVENT_BUS.post(new ExplosionEvent.Start(level,explosion))){remember(request.id());setDirty();return false;}
         var job=new DestructionJob(request,level.getGameTime());job.domains.add(DestructionDomain.terrain(level,request.center()));
         job.secondaryPending=true;job.notBeforeTick=level.getGameTime()+1;
-        if(!allowed()||!blocksAllowed){job.ray=request.profile().rays();jobs.add(job);submitted++;setDirty();return true;}
+        if(!allowed()||!blocksAllowed){
+            refusal(level,request,!allowed()?"CBC damageRestriction forbids explosive block damage":"no-grief / strike-zone protection at the weapon");
+            job.ray=request.profile().rays();jobs.add(job);submitted++;setDirty();return true;
+        }
         captureShips(level,job);
         jobs.add(job);submitted++;setDirty();return true;
     }
@@ -159,14 +162,14 @@ public final class WeaponDestructionService extends SavedData {
         while(iterator.hasNext()){
             long id=iterator.next();Object ship=VsPhysics.shipById(level,id);
             if(ship==null){
-                if(over||VsPhysics.allShips(level).stream().noneMatch(s->VsPhysics.shipId(s)==id)){iterator.remove();continue;}
+                if(over||VsPhysics.allShips(level).stream().noneMatch(s->VsPhysics.shipId(s)==id)){if(over)job.droppedShips.add(id);iterator.remove();continue;}
                 unknown++;return false;
             }
             AABB bounds=VsPhysics.worldBounds(ship);
-            if(bounds==null){if(over){iterator.remove();continue;}unknown++;return false;}
+            if(bounds==null){if(over){job.droppedShips.add(id);iterator.remove();continue;}unknown++;return false;}
             if(bounds.intersects(new AABB(job.request.center(),job.request.center()).inflate(job.request.profile().radius()))){
                 var frame=DestructionDomain.ship(level,ship,job.request.center());
-                if(frame==null){if(over){iterator.remove();continue;}unknown++;return false;}
+                if(frame==null){if(over){job.droppedShips.add(id);iterator.remove();continue;}unknown++;return false;}
                 job.domains.add(frame);
             }
             iterator.remove();
@@ -244,7 +247,7 @@ public final class WeaponDestructionService extends SavedData {
                 explosion.getToBlow().add(cell.ref.pos());
             MinecraftForge.EVENT_BUS.post(new ExplosionEvent.Detonate(level,explosion,new ArrayList<>()));
             Set<BlockPos> retained=new HashSet<>(explosion.getToBlow());
-            for(var cell:job.commits)if(cell.ref.shipId()==frame.shipId&&cell.ref.dimension().equals(frame.dimension)&&!retained.contains(cell.ref.pos()))cell.committed=true;
+            for(var cell:job.commits)if(cell.ref.shipId()==frame.shipId&&cell.ref.dimension().equals(frame.dimension)&&!retained.contains(cell.ref.pos())){if(!cell.committed)job.filtered++;cell.committed=true;}
             // ServerEvents skips DestructionExplosion, so blast integrity damage (rotors) is applied here once.
             for(var cell:job.commits)if(!cell.kinetic&&!cell.committed&&!cell.stale&&cell.ref.shipId()==frame.shipId&&cell.ref.dimension().equals(frame.dimension))
                 com.yourname.radaraddon.ship.AirshipCombatHooks.onExplosionAffect(level,cell.ref.pos(),0.28f);
@@ -281,6 +284,7 @@ public final class WeaponDestructionService extends SavedData {
                 // explosion decay, capped per blast. Dropping every block left tens of thousands of items.
                 boolean drop=DestructionDrops.roll(cell.ref.shipId(),job.request.profile().power(),job.drops,l.random.nextDouble());
                 if(drop)job.drops++;
+                job.broken++;if(cell.ref.shipId()!=0)job.shipBroken++;
                 l.destroyBlock(p,drop);
             });
             applied++;
@@ -344,6 +348,7 @@ public final class WeaponDestructionService extends SavedData {
             boolean done=job.step(service,level);visits++;if(job.commit>before)commits++;
             service.setDirty();if(job.waits>waits){blocked.add(job);service.jobs.remove(job);service.jobs.addLast(job);}
             if(done){
+                if(!job.contact)trace(level,job);
                 reportBlocks(level,job);
                 service.jobs.remove(job);service.finished++;
                 // Contact ids are random and never deduplicated; keeping them would evict terminal/nuke ids.
@@ -355,6 +360,29 @@ public final class WeaponDestructionService extends SavedData {
         }
         long elapsed=System.nanoTime()-start;
         for(var level:levels){var service=get(level);service.lastNanos=elapsed;service.maxNanos=Math.max(service.maxNanos,elapsed);service.lastVisits=visits;service.lastCommits=commits;if(visits>0){service.timings[service.timingCursor++%512]=elapsed;service.timingCount=Math.min(512,service.timingCount+1);}}
+    }
+
+    /** One line when a blast reached a ship or broke nothing it dosed; see DestructionTrace. */
+    private static void trace(ServerLevel level,DestructionJob job){
+        int dosed=0,shipDosed=0,stale=0;
+        if(job.commits!=null)for(var c:job.commits){dosed++;if(c.ref.shipId()!=0)shipDosed++;if(c.stale)stale++;}
+        StringBuilder ships=new StringBuilder();
+        for(var d:job.domains)if(d.shipId!=0){if(ships.length()>0)ships.append(',');ships.append(d.shipId);}
+        StringBuilder dropped=new StringBuilder();
+        for(long id:job.droppedShips){if(dropped.length()>0)dropped.append(',');dropped.append(id);}
+        var r=job.request;var c=r.center();
+        String line=DestructionTrace.line(r.id().toString().substring(0,8),c.x,c.y,c.z,r.profile().power(),r.profile().rays(),
+            ships.toString(),dropped.toString(),dosed,shipDosed,job.filtered,stale,job.broken,job.shipBroken,level.getGameTime()-job.createdTick);
+        if(line!=null)RadarAddonMod.LOGGER.info(line);
+    }
+
+    private static long lastRefusalLog=Long.MIN_VALUE;
+    /** A blast accepted but allowed to break nothing; at most one line a minute. */
+    private static void refusal(ServerLevel level,DestructionRequest request,String why){
+        long now=level.getGameTime();if(lastRefusalLog!=Long.MIN_VALUE&&now>=lastRefusalLog&&now-lastRefusalLog<1200)return;lastRefusalLog=now;
+        var c=request.center();
+        RadarAddonMod.LOGGER.info(String.format(Locale.ROOT,"[weapon-destruction] blast %s at %.1f %.1f %.1f breaks no blocks: %s",
+            request.id().toString().substring(0,8),c.x,c.y,c.z,why));
     }
 
     private static void reportBlocks(ServerLevel level,DestructionJob job){

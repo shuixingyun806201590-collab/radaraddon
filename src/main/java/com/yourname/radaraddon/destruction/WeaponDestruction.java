@@ -93,6 +93,10 @@ public final class WeaponDestruction {
         if(source!=null&&source.getPersistentData().contains("radaraddon_destruction_start"))return source.getPersistentData().getBoolean("radaraddon_destruction_start");
         boolean allowed=!net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new net.minecraftforge.event.level.ExplosionEvent.Start(level,new DestructionExplosion(level,source,center,(float)power)));
         if(source!=null)source.getPersistentData().putBoolean("radaraddon_destruction_start",allowed);
+        // Computed once per weapon: a listener cancelling it (own-ship safety, a protection mod) means no blast at all.
+        if(!allowed)com.yourname.radaraddon.RadarAddonMod.LOGGER.info(String.format(java.util.Locale.ROOT,
+                "[weapon-destruction] blast start cancelled by an ExplosionEvent.Start listener: source=%s at %.1f %.1f %.1f",
+                source==null?"none":source.getClass().getSimpleName(),center.x,center.y,center.z));
         return allowed;
     }
 }
