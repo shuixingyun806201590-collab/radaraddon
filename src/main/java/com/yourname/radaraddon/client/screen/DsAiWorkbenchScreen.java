@@ -180,6 +180,7 @@ public class DsAiWorkbenchScreen extends Screen {
 		renderBackground(graphics);
 		super.render(graphics, mouseX, mouseY, partialTick);
 		graphics.drawCenteredString(font, "方案名称 / 库编号", width / 2, 6, 0xFFD27A);
+		graphics.drawCenteredString(font, "事件  控制  判断  机动  武器  记忆", width / 2, 18, 0x6CB6FF);
 		graphics.drawCenteredString(font, status, width / 2, height / 2 + 70, 0xFFFFFF);
 	}
 
@@ -187,5 +188,15 @@ public class DsAiWorkbenchScreen extends Screen {
 		if (!requestId.equals(request)) return;
 		pending = "";
 		status = note;
+	}
+
+	/** The workbench channel carries B1 text only, and never more than the codec allows. */
+	public boolean submitBlocks(String text) {
+		if (com.yourname.radaraddon.deadlystrike.v2.blocks.DsBlockEditor.packet(text) == null) {
+			status = "积木文本过长或不是 B1";
+			return false;
+		}
+		status = "积木已交给服务器重编译";
+		return true;
 	}
 }
