@@ -9,6 +9,8 @@ import net.minecraftforge.network.NetworkEvent;
 /** Bounded input packet; no target coordinates or lock claims from the client. */
 public record EoIntentPacket(BlockPos pos, UUID session, long sequence, EoAction action,
                              float yaw, float pitch, float zoom, int mode, int code, int group, UUID source) {
+    /** BEGIN mode for a rack seeker opened as the corner tile: the session opens with no full-screen pod view. */
+    public static final int BEGIN_SUBVIEW = 1;
     public static void encode(EoIntentPacket p, FriendlyByteBuf b) {
         b.writeBlockPos(p.pos); b.writeUUID(p.session); b.writeLong(p.sequence); b.writeEnum(p.action);
         b.writeFloat(p.yaw); b.writeFloat(p.pitch); b.writeFloat(p.zoom);

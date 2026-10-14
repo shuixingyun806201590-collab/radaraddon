@@ -18,7 +18,7 @@ def main():
     }''')
     stub(P+'eo/net/EoNetwork','''public class EoNetwork {public static final java.util.List<Object> sent=new java.util.ArrayList<>();public static void send(Object packet){sent.add(packet);}}''')
     stub(P+'eo/net/EoIntentPacket','''public record EoIntentPacket(net.minecraft.core.BlockPos pos,java.util.UUID session,long sequence,EoAction action,
-      float yaw,float pitch,float zoom,int mode,int code,int group,java.util.UUID source){}''')
+      float yaw,float pitch,float zoom,int mode,int code,int group,java.util.UUID source){public static final int BEGIN_SUBVIEW=1;}''')
     stub(P+'eo/net/EoTvIntentPacket','''public record EoTvIntentPacket(java.util.UUID missile,java.util.UUID session,long sequence,boolean begin,boolean clear,net.minecraft.world.phys.Vec3 direction){}''')
     stub(P+'eo/net/EoFlightPacket','public record EoFlightPacket(java.util.UUID missile,int mode){}')
     stub(P+'eo/net/EoStatePacket','''public class EoStatePacket {
