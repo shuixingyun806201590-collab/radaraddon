@@ -51,8 +51,19 @@ public final class DsFigurineMeshes {
 	/** 相对世界里 100% 拓印的放大。用户要大约 260%。 */
 	public static final float CARRIED_ZOOM = 2.6f;
 	private static Level bound;
+	private static final Map<String, Long> LAST_DRAW_FAIL = new HashMap<>();
 
 	private DsFigurineMeshes() {
+	}
+
+	private static void logDrawFail(String part, Throwable t) {
+		Level level = Minecraft.getInstance().level;
+		long now = level == null ? 0L : level.getGameTime();
+		Long last = LAST_DRAW_FAIL.get(part);
+		if (last == null || now - last >= 200L || now < last) {
+			LAST_DRAW_FAIL.put(part, now);
+			RadarAddonMod.LOGGER.error("[ds-figurine] {} draw failed (repeats suppressed for 200 ticks)", part, t);
+		}
 	}
 
 	public static void draw(PoseStack pose, float partial, DsFigurineBlockEntity be,
@@ -98,7 +109,8 @@ public final class DsFigurineMeshes {
 				mesh.buffer.bind();
 				try {
 					mesh.buffer.drawWithShader(pose.last().pose(), RenderSystem.getProjectionMatrix(), RenderSystem.getShader());
-				} catch (Throwable ignored) {
+				} catch (Throwable t) {
+					logDrawFail("pack-draw", t);
 				} finally {
 					VertexBuffer.unbind();
 				}
@@ -118,7 +130,8 @@ public final class DsFigurineMeshes {
 		try {
 			mesh.buffer.drawWithShader(pose.last().pose(), RenderSystem.getProjectionMatrix(), RenderSystem.getShader());
 		} catch (Throwable ex) {
-					} finally {
+			logDrawFail("draw", ex);
+		} finally {
 			VertexBuffer.unbind();
 			RenderSystem.enableCull();
 		}

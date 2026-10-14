@@ -17,6 +17,7 @@ import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class DsServerTick {
 	private static boolean learnDir;
+	private static final java.util.Map<String, Long> LAST_FAILURE_LOG = new java.util.HashMap<>();
 
 	private DsServerTick() {
 	}
@@ -74,17 +75,30 @@ if (event.phase == TickEvent.Phase.START) { DsRtbExchange.prepare(level); return
 			}
 		}
 		com.yourname.radaraddon.deadlystrike.learn.DsLearnPilot.tick(level, level.getGameTime());
+		long now = level.getGameTime();
+		// Isolated: one failing workbench service must not skip the existing ship AI every tick.
+		guard(level, "ghost-prune", () -> { if (now % 20L == 0L) com.yourname.radaraddon.ai.BvrAirGhost.prune(level); });
+		guard(level, "asset-transfers", () -> DsAssetTransfers.live().expire(level.getServer().getTickCount()));
+		guard(level, "rtb-exchange", () -> DsRtbExchange.resume(level));
+		guard(level, "spawn-quote", () -> {
+			if (now % 20L == 0L) for (net.minecraft.server.level.ServerPlayer player : level.players()) DsSpawnQuote.resume(player);
+		});
+		guard(level, "missile-ship", () -> AiMissileShip.tickLevel(level));
+		guard(level, "ship-brain", () -> DsShipBrain.tickLevel(level));
+		guard(level, "rtb-refresh", () -> DsRtbRefresh.tick(level));
+	}
+
+	private static void guard(ServerLevel level, String part, Runnable work) {
 		try {
-			if (level.getGameTime() % 20L == 0L) com.yourname.radaraddon.ai.BvrAirGhost.prune(level);
-			DsAssetTransfers.live().expire(level.getServer().getTickCount());
-            DsRtbExchange.resume(level);
-			if (level.getGameTime() % 20L == 0L) {
-				for (net.minecraft.server.level.ServerPlayer player : level.players()) DsSpawnQuote.resume(player);
+			work.run();
+		} catch (Throwable t) {
+			long tick = level.getGameTime();
+			String key = level.dimension().location() + "/" + part;
+			Long last = LAST_FAILURE_LOG.get(key);
+			if (last == null || tick - last >= 200L || tick < last) {
+				LAST_FAILURE_LOG.put(key, tick);
+				RadarAddonMod.LOGGER.error("[deadly-strike] {} failed in {} (repeats suppressed for 200 ticks)", part, level.dimension().location(), t);
 			}
-            AiMissileShip.tickLevel(level);
-			DsShipBrain.tickLevel(level);
-			DsRtbRefresh.tick(level);
-		} catch (Throwable ignored) {
 		}
 	}
 }
