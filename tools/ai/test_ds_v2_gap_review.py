@@ -106,6 +106,8 @@ public class GapReview {
 }
 '''
 def main():
+ # The harness journals into a fixed tmp folder; a previous run's SETTLED receipts made reruns fail.
+ import shutil;shutil.rmtree(Path(tempfile.gettempdir())/'ds-pay-gap',ignore_errors=True)
  with tempfile.TemporaryDirectory(prefix='ds-gap-') as t:
   work=Path(t);files=[]
   for name,body in STUBS.items():

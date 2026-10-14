@@ -4,6 +4,7 @@ import com.yourname.radaraddon.block.entity.BvrAirBrainBlockEntity;
 import com.yourname.radaraddon.block.entity.DsConsoleBlockEntity;
 import com.yourname.radaraddon.deadlystrike.v2.DsAiAsset;
 import com.yourname.radaraddon.deadlystrike.v2.DsAssetCodec;
+import com.yourname.radaraddon.deadlystrike.v2.DsAssetOwners;
 import com.yourname.radaraddon.deadlystrike.v2.DsAssetRef;
 import com.yourname.radaraddon.deadlystrike.v2.DsAssetRepository;
 import com.yourname.radaraddon.deadlystrike.v2.DsAssetResult;
@@ -164,18 +165,30 @@ public final class DsAssetCommandPacket {
 							Path root = sender.getServer().getWorldPath(LevelResource.ROOT).resolve("ds-ai-v2");
 							DsAssetRepository repo = new DsAssetRepository(root);
 							DsAssetRef ref = new DsAssetRef(assetKey(repo, shop, pkt.name, actual), 1);
-							DsAssetResult saved = shop.savePlan(repo, ref, pkt.name, sender.getUUID() + ":" + pkt.requestId);
-							code = saved.code;
-							note = saved.ok() ? shop.note : saved.code;
+							if (!DsAssetOwners.mayWrite(root, ref.assetId, repo.load(ref.assetId) != null, sender.getUUID().toString(), sender.hasPermissions(2), actual)) {
+								code = "REJECTED";
+								note = "这份方案属于其他玩家，请换个名字另存";
+							} else {
+								DsAssetResult saved = shop.savePlan(repo, ref, pkt.name, sender.getUUID() + ":" + pkt.requestId);
+								if (saved.ok()) DsAssetOwners.claim(root, ref.assetId, sender.getUUID());
+								code = saved.code;
+								note = saved.ok() ? shop.note : saved.code;
+							}
 						} else if ("FULL".equals(pkt.op)) {
 							Path root = sender.getServer().getWorldPath(LevelResource.ROOT).resolve("ds-ai-v2");
 							Object ship = VS2ReflectionHelper.getShipById(sender.serverLevel(), actual);
 							byte[] hull = DsHullCapture.capture(sender.serverLevel(), ship);
 							DsAssetRef ref = new DsAssetRef(assetKey(new DsAssetRepository(root), shop, pkt.name, actual), 1);
-							DsAssetResult saved = shop.saveFull(new DsAssetRepository(root), ref, pkt.name, hull, sender.getUUID() + ":" + pkt.requestId);
-							code = saved.code;
-							note = saved.ok() ? shop.note : (saved.code == null ? shop.note : saved.code);
-							if ("PLAN_ONLY".equals(saved.code)) note = shop.note;
+							if (!DsAssetOwners.mayWrite(root, ref.assetId, new DsAssetRepository(root).load(ref.assetId) != null, sender.getUUID().toString(), sender.hasPermissions(2), actual)) {
+								code = "REJECTED";
+								note = "这份蓝图属于其他玩家，请换个名字另存";
+							} else {
+								DsAssetResult saved = shop.saveFull(new DsAssetRepository(root), ref, pkt.name, hull, sender.getUUID() + ":" + pkt.requestId);
+								if (saved.ok()) DsAssetOwners.claim(root, ref.assetId, sender.getUUID());
+								code = saved.code;
+								note = saved.ok() ? shop.note : (saved.code == null ? shop.note : saved.code);
+								if ("PLAN_ONLY".equals(saved.code)) note = shop.note;
+							}
 						} else if ("PREVIEW".equals(pkt.op)) {
 							java.util.List<String> lines = com.yourname.radaraddon.deadlystrike.v2.DsLogicPreview.run(
 									shop.draft, com.yourname.radaraddon.deadlystrike.v2.DsSituationSnapshot.cruise(sender.serverLevel().getGameTime()));
@@ -294,6 +307,7 @@ public final class DsAssetCommandPacket {
 			int fulls = 0;
 			StringBuilder names = new StringBuilder();
 			for (DsAiAsset item : repo.list()) {
+				if (!DsAssetOwners.mayRead(root, item.ref.assetId, sender.getUUID().toString(), sender.hasPermissions(2))) continue;
 				if ("FULL".equals(item.kind)) fulls++;
 				else plans++;
 				if (names.length() < 1800) {
@@ -309,7 +323,7 @@ public final class DsAssetCommandPacket {
 			if (!brainText(be).isBlank() && DsAssetCodec.decode(brainText(be)) == null) {
 				return new String[] {"REJECTED", "损坏的V2不会被库方案覆盖"};
 			}
-			if (asset == null || asset.brain == null) {
+			if (asset == null || asset.brain == null || !DsAssetOwners.mayRead(root, asset.ref.assetId, sender.getUUID().toString(), sender.hasPermissions(2))) {
 				return new String[] {code, note};
 			}
 			DsWorkbenchHost.drop(sender.getUUID(), actual);
@@ -324,7 +338,8 @@ public final class DsAssetCommandPacket {
 		}
 		DsAiAsset asset = repo.load(pkt.name == null ? "" : pkt.name.trim());
 		if (asset == null && shop != null) asset = repo.load(shop.storedId());
-		if (asset == null) {
+		// Same answer as a missing asset: do not confirm that another player's id exists.
+		if (asset == null || !DsAssetOwners.mayRead(root, asset.ref.assetId, sender.getUUID().toString(), sender.hasPermissions(2))) {
 			return new String[] {code, note};
 		}
 		byte[] hull = "FULL".equals(asset.kind) ? repo.loadHull(asset) : new byte[0];

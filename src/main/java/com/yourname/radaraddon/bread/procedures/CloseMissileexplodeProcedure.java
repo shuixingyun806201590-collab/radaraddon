@@ -69,6 +69,7 @@ public class CloseMissileexplodeProcedure {
 			List<Entity> _entfound = world.getEntitiesOfClass(Entity.class, new AABB(_center, _center).inflate(36 / 2d), e -> true).stream().sorted(Comparator.comparingDouble(_entcnd -> _entcnd.distanceToSqr(_center))).toList();
 			for (Entity entityiterator : _entfound) {
 				entityiterator.hurt(new DamageSource(world.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(DamageTypes.EXPLOSION)), 90);
+				com.yourname.radaraddon.deadlystrike.DsLearnHits.blast(immediatesourceentity, entityiterator, 90.0, !entityiterator.isAlive());
 				if (entityiterator instanceof Player || entityiterator instanceof ServerPlayer) {
 					{
 						boolean _setval = true;

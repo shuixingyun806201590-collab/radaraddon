@@ -36,6 +36,19 @@ public final class DsLearnStore {
         worker.start();
     }
 
+    /**
+     * Server stop: write what is queued, then forget this world's folder. Without this the next
+     * world opened in the same JVM (single player) kept writing into the previous save.
+     */
+    public static synchronized void unbind() {
+        for (int i = 0; i <= MAX_QUEUE && queued() > 0; i++) if (drain() == 0 && queued() > 0) break;
+        synchronized (QUEUE) {
+            QUEUE.clear();
+            dir = null;
+            used = 0L;
+        }
+    }
+
     public static void limitForTest(long bytes) { synchronized (QUEUE) { ceiling = Math.max(0L, bytes); } }
 
     public static boolean offer(DsLearnEpisode episode) {

@@ -128,8 +128,13 @@ public final class DsRtbRefresh {
 				continue;
 			}
 			if (!job.spawned) {
-				spawn(level, job);
+				// Persist first: a restart after this point must not issue a second /cai spawn.
 				job.spawned = true;
+				saveJobs(level);
+				// Clear the slot before spawning: the old hull at the same coordinates made the copy overlap it,
+				// and keeping it after a failed adoption left two full ships.
+				retireOld(level, job);
+				spawn(level, job);
 			}
 			long newId = findNewShip(level, job);
 			if (newId > 0L) {
@@ -170,7 +175,6 @@ public final class DsRtbRefresh {
 			return 0L;
 		}
 		long found = 0L;
-		int count = 0;
 		double bestD = 80.0 * 80.0;
 		for (Object ship : VS2ReflectionHelper.getAllShips(level)) {
 			if (ship == null) {
@@ -190,24 +194,16 @@ public final class DsRtbRefresh {
 			if (d >= bestD) {
 				continue;
 			}
-			count++;
+			// Only ships that appeared after begin() are candidates; a blueprint with companions spawns
+			// several, so take the nearest instead of refusing (which left the copy without its program).
+			bestD = d;
 			found = id;
 		}
-		return count == 1 ? found : 0L;
+		return found;
 	}
 
 	private static void adopt(ServerLevel level, DsRtbJob job, long shipId) {
-		if (job.oldShipId > 0L && job.oldShipId != shipId) {
-			Object old = VS2ReflectionHelper.getLoadedShipById(level, job.oldShipId);
-			if (old == null) {
-				old = VS2ReflectionHelper.getShipById(level, job.oldShipId);
-			}
-			DsHooks.clear(job.oldShipId);
-			if (old != null) {
-				VS2ShipOps.deleteShip(level, old);
-			}
-			HOLD.remove(job.oldShipId);
-		}
+		if (job.oldShipId != shipId) retireOld(level, job);
 		if (job.graph != null) {
 			DsHooks.setProgram(shipId, job.graph);
 		}
@@ -236,6 +232,19 @@ public final class DsRtbRefresh {
 				com.yourname.radaraddon.deadlystrike.v2.DsV2Bindings.remember(shipId, asset);
 			}
 		}
+	}
+
+	private static void retireOld(ServerLevel level, DsRtbJob job) {
+		if (job.oldShipId <= 0L) return;
+		Object old = VS2ReflectionHelper.getLoadedShipById(level, job.oldShipId);
+		if (old == null) {
+			old = VS2ReflectionHelper.getShipById(level, job.oldShipId);
+		}
+		DsHooks.clear(job.oldShipId);
+		if (old != null) {
+			VS2ShipOps.deleteShip(level, old);
+		}
+		HOLD.remove(job.oldShipId);
 	}
 
 	private static Vec3 shipPos(Object ship) {
@@ -317,7 +326,7 @@ public final class DsRtbRefresh {
 				}
 				lines.add(job.dim + "\t" + job.ns + "\t" + job.name + "\t" + job.x + "\t" + job.y + "\t" + job.z + "\t"
 						+ job.yawRad + "\t" + job.dueTick + "\t" + job.oldShipId + "\t" + job.assetId + "\t"
-						+ job.assetRevision + "\t" + seenText(job.seenIds));
+						+ job.assetRevision + "\t" + seenText(job.seenIds) + "\t" + job.spawned);
 				if (job.brainText != null && !job.brainText.isBlank() && job.oldShipId > 0L) {
 					Files.writeString(file.getParent().resolve("ds-rtb-" + job.oldShipId + ".txt"), job.brainText,
 							StandardCharsets.UTF_8);
@@ -371,6 +380,8 @@ public final class DsRtbRefresh {
 		} else {
 			job.seenIds = new long[0];
 		}
+		// Field 13 was added later; older lines have not spawned yet.
+		job.spawned = p.length > 12 && Boolean.parseBoolean(p[12]);
 		Path brain = dir.resolve("ds-rtb-" + job.oldShipId + ".txt");
 		try {
 			if (Files.exists(brain)) {

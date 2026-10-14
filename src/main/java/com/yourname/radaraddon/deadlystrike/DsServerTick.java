@@ -45,6 +45,9 @@ public final class DsServerTick {
 	public static void onStop(ServerStoppingEvent event) {
 		com.yourname.radaraddon.ai.BvrAirGhost.closeAll();
 		com.yourname.radaraddon.deadlystrike.learn.DsLearnPilot.closeAll();
+		// closeAll seals and queues episodes; flush them into this world before unbinding.
+		com.yourname.radaraddon.deadlystrike.learn.DsLearnStore.unbind();
+		learnDir = false;
 		com.yourname.radaraddon.deadlystrike.v2.DsV2Bindings.clear();
 		DsWorkbenchHost.clear();
         DsBrainV2Attach.clear();

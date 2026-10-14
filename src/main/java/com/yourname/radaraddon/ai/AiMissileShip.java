@@ -122,6 +122,8 @@ public final class AiMissileShip {
 			Map.Entry<Long, AiMissileShipMem> e = it.next();
 			AiMissileShipMem m = e.getValue();
 			if (m == null || now - m.lastSeen > 200L) {
+				// Each missile ship used to keep its slot forever; 64 leaks silenced every fighter's gun.
+				if (m != null) DsLearnPilot.retire(m.learnLease, now);
 				it.remove();
 			}
 		}
@@ -370,7 +372,11 @@ public final class AiMissileShip {
 			nbt.putDouble("z_target", tgt.z);
 			RackVsLaunch.stampShipVelocityBeforeSpawn(spawned, level, hint);
 			var lease = DsLearnPilot.lease(level, ship.id());
-			if (lease == null) lease = DsLearnPilot.attach(level, ship.id(), level.getGameTime());
+			if (lease == null) {
+				lease = DsLearnPilot.attach(level, ship.id(), level.getGameTime());
+				AiMissileShipMem owner = MEM.get(ship.id());
+				if (lease != null && owner != null) owner.learnLease = lease;
+			}
 			shot = DsLearnGuide.reserve(lease, level.getGameTime(), DsLearnGuide.PROPORTIONAL, tgtId, "xgetl-vls", ship.id(), origin.distanceTo(tgt));
 			added = level.addFreshEntity(spawned);
 			if (!added) {

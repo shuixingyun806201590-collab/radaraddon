@@ -1,0 +1,2 @@
+B1
+[(on_air_target#ga_s1 priority=60) (if#ga_b0 :cond (range_lt#ga_c0 dist=800) :then [(if_else#ga_b1 :cond (and#ga_c1 :a (nose_on_target#ga_c2) :b (gun_ready#ga_c3)) :then [(nose_gun#ga_a1)] :else [(face#ga_a2 target=AIR)])])]
