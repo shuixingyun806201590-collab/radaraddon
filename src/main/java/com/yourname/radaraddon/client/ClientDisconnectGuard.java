@@ -52,7 +52,7 @@ public final class ClientDisconnectGuard {
         invokeStatic("com.yourname.radaraddon.client.RadarFeedFxRenderer", "forgetAll");
         // 俯视/RTS 模式：只清本地，不发包（否则重连后每帧 setPos 到旧坐标劫持玩家）
         invokeStatic("com.yourname.radaraddon.client.CarrierTacticalController", "resetForDisconnect");
-        invokeStatic("com.yourname.radaraddon.client.RtsCameraController", "resetForDisconnect");
+        invokeStatic("com.yourname.radaraddon.client.screen.RtsCameraController", "resetForDisconnect");
         invokeStatic("com.yourname.radaraddon.client.DesignatorRtsController", "resetForDisconnect");
         invokeStatic("com.yourname.radaraddon.client.NukeSpectacleRenderer", "clearAll");
         invokeStatic("com.yourname.radaraddon.client.AesaBeamRenderer", "forgetAll");

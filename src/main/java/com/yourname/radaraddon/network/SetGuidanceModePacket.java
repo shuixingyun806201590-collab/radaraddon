@@ -35,8 +35,15 @@ public class SetGuidanceModePacket {
             if (sender == null) return;
             var level = sender.level();
             if (level == null || level.isClientSide) return;
-            if (!NetworkGuards.allowSensorC2S(sender, pkt.pos)) return;
-            BlockEntity be = level.getBlockEntity(pkt.pos);
+            BlockEntity be;
+            if (pkt.isTracking) {
+                if (!NetworkGuards.allowSensorC2S(sender, pkt.pos)) return;
+                be = level.getBlockEntity(pkt.pos);
+            } else {
+                // 机载雷达：与其它机载雷达操作包一致（已开菜单 / 画面观看者 / 近距）
+                be = com.yourname.radaraddon.world.ExistingBlockEntities.radarAction(sender, pkt.pos);
+                if (!com.yourname.radaraddon.world.ExistingBlockEntities.radarActionNear(sender, pkt.pos, be)) return;
+            }
             GuidanceMode mode = GuidanceMode.fromString(pkt.mode);
             if (pkt.isTracking && be instanceof TrackingRadarBlockEntity radar) {
                 radar.setGuidanceMode(mode);

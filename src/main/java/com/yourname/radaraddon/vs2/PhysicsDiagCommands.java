@@ -114,6 +114,9 @@ public final class PhysicsDiagCommands {
 
     @SubscribeEvent
     public static void onStop(ServerStoppingEvent event) {
+        // 静态锁/排队唤醒按船 id 记：集成服换存档 id 会复用，不能带过去
+        VsPhysics.releaseAllStaticHolds();
+        ShipQosManager.clearPendingControlWakes();
         try {
             com.yourname.radaraddon.debug.WorldTelemetry.stop();
         } catch (Throwable ignored) {

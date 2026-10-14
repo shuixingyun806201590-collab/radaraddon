@@ -687,6 +687,11 @@ public final class ShipQosManager {
         return !VsPhysics.isStaticHeld(shipId);
     }
 
+    /** 关服：丢弃未执行的排队唤醒（船 id 只在本世界有效）。 */
+    static void clearPendingControlWakes() {
+        PENDING_CONTROL_WAKES.clear();
+    }
+
     /** 服务端每 tick 调：执行物理线程等非主线程排队的控制唤醒。 */
     public static void drainPendingControlWakes() {
         if (PENDING_CONTROL_WAKES.isEmpty()) return;
