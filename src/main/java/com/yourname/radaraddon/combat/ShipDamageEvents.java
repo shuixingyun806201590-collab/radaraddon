@@ -72,14 +72,16 @@ public final class ShipDamageEvents {
 				try {
 					MinecraftForge.EVENT_BUS.post(new ShipDamageEvent(level, note.targetShipId, note.attackerShipId,
 							player(level, note.playerId), note.sourceType, note.kind, note.amount, note.tick));
-				} catch (Throwable ignored) {
+				} catch (Throwable t) {
+					RadarAddonMod.LOGGER.warn("船体损伤事件失败 ship={}: {}", note.targetShipId, t.toString());
 				}
 			}
 			for (ShipLostNote note : ShipDamageLedger.drainLost(world)) {
 				try {
 					MinecraftForge.EVENT_BUS.post(new ShipLostEvent(level, note.targetShipId, note.reason,
 							note.attackerShipId, note.tick));
-				} catch (Throwable ignored) {
+				} catch (Throwable t) {
+					RadarAddonMod.LOGGER.warn("船体丢失事件失败 ship={}: {}", note.targetShipId, t.toString());
 				}
 			}
 		} finally {

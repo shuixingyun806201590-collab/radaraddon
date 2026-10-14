@@ -80,6 +80,11 @@ public class ShipDamageHarness {
     ShipDamageLedger.clearAll();
     check(ShipDamageLedger.lostCount(world) == 0 && ShipDamageLedger.lastAttacker(world, 20L, 10L) == 0L,
         "server stop clears every world");
+    ShipDamageLedger.note(world, 0L, 9L, 4L, "", "nuke", ShipDamageKind.SINK, 1.0);
+    check(ShipDamageLedger.lost(world, 0L, 9L, ShipLostReason.SUNK), "nuke sink records one loss");
+    check(!ShipDamageLedger.lost(world, 120L, 9L, ShipLostReason.DISCARDED), "discard 120 ticks after sink adds nothing");
+    check(ShipDamageLedger.lostCount(world) == 1, "lost count stays 1 after the late discard");
+    check(ShipDamageLedger.lostReason(world, 9L) == ShipLostReason.SUNK, "late discard leaves the sink reason");
     System.out.println("ship-damage checks " + n);
   }
 }

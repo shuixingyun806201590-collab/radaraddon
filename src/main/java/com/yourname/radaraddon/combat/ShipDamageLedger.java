@@ -116,6 +116,32 @@ public final class ShipDamageLedger {
 		}
 	}
 
+	/** Read-only dump for /radar_diag shipdamage. Does not roll or drain. */
+	public static String describe(String world, long target, long now) {
+		if (world == null || target <= 0L) return "ship " + target + " none";
+		synchronized (LOCK) {
+			ShipDamageBook book = WORLDS.get(world);
+			if (book == null) return "ship " + target + " none";
+			StringBuilder text = new StringBuilder();
+			text.append("ship ").append(target);
+			int rows = 0;
+			for (int i = 0; i < book.n; i++) {
+				if (book.target[i] != target) continue;
+				rows++;
+				text.append(" kind=").append(ShipDamageKind.values()[book.kind[i]].name());
+				text.append(" amount=").append(book.amount[i]);
+				text.append(" attacker=").append(book.attacker[i]);
+			}
+			if (rows == 0) text.append(" kind=none amount=0");
+			text.append(" attacker=").append(lastAttackerLocked(book, target, now));
+			int slot = findLost(book, target);
+			ShipLostReason reason = slot < 0 ? null : ShipLostReason.byOrdinal(book.lostReason[slot]);
+			if (reason == null && sunkRecently(book, target, now)) reason = ShipLostReason.SUNK;
+			text.append(" lost=").append(reason == null ? "none" : reason.name());
+			return text.toString();
+		}
+	}
+
 	public static long lastAttacker(String world, long target, long now) {
 		synchronized (LOCK) {
 			ShipDamageBook book = WORLDS.get(world);
@@ -177,8 +203,16 @@ public final class ShipDamageLedger {
 		if (book.tick == tick) return;
 		book.tick = tick;
 		book.n = 0;
-		book.lostN = 0;
 		book.overflow = 0;
+		int kept = 0;
+		for (int i = 0; i < book.lostN; i++) {
+			if (ShipLostReason.byOrdinal(book.lostReason[i]) != ShipLostReason.SUNK) continue;
+			book.lostTarget[kept] = book.lostTarget[i];
+			book.lostReason[kept] = book.lostReason[i];
+			book.lostAttacker[kept] = book.lostAttacker[i];
+			kept++;
+		}
+		book.lostN = kept;
 	}
 
 	private static int find(ShipDamageBook book, long target, long attacker, ShipDamageKind kind) {
@@ -218,7 +252,7 @@ public final class ShipDamageLedger {
 			if (i < 0) i += HISTORY;
 			if (book.sinkTarget[i] != target) continue;
 			long tick = book.sinkTick[i];
-			if (tick != Long.MIN_VALUE && now >= tick && now - tick <= ATTACKER_WINDOW) return true;
+			if (tick != Long.MIN_VALUE && now >= tick) return true;
 		}
 		return false;
 	}

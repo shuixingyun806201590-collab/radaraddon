@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.munitions;
 
+import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.combat.ShipDamageEvents;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VsPhysics;
@@ -67,7 +68,8 @@ public final class AiCombatMass {
 			if (level != null && shipId > 0L) {
 				try {
 					ShipDamageEvents.sink(level, shipId, null, removed);
-				} catch (Throwable ignored) {
+				} catch (Throwable t) {
+					RadarAddonMod.LOGGER.warn("船体损伤事件失败 ship={}: {}", shipId, t.toString());
 				}
 			}
 		} finally {
@@ -93,7 +95,8 @@ public final class AiCombatMass {
 		if (level != null) {
 			try {
 				ShipDamageEvents.discarded(level, shipId);
-			} catch (Throwable ignored) {
+			} catch (Throwable t) {
+				RadarAddonMod.LOGGER.warn("船体丢失事件失败 ship={}: {}", shipId, t.toString());
 			}
 		}
 		return true;
@@ -290,7 +293,8 @@ public final class AiCombatMass {
 		if (removed > 0.0 && level != null && !Boolean.TRUE.equals(SINKING.get())) {
 			try {
 				ShipDamageEvents.mass(level, shipId, source, removed);
-			} catch (Throwable ignored) {
+			} catch (Throwable t) {
+				RadarAddonMod.LOGGER.warn("船体损伤事件失败 ship={}: {}", shipId, t.toString());
 			}
 		}
 		if (removed < 1.0 || level == null) return removed;
