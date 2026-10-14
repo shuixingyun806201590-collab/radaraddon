@@ -30,7 +30,7 @@ public final class FlightPublisher {
 
     /** 这一拍不转向时仍推进推力或滑翔，避免发动机计数走了速度却不加。 */
     public static void hold(Entity missile) {
-        if (com.yourname.radaraddon.munition.runtime.CloseMissileCommand.owns(missile)) {
+        if (com.yourname.radaraddon.munition.runtime.MunitionRuntime.managed(missile)) {
             com.yourname.radaraddon.munition.runtime.CloseMissileCommand.offer(missile, null);
             return;
         }
@@ -70,7 +70,7 @@ public final class FlightPublisher {
      */
     public static boolean steer(Entity missile, Vec3 desiredDir, MissileFlightProfile profile,
                                 boolean terminal, double distAim, double speedCap) {
-        if (com.yourname.radaraddon.munition.runtime.CloseMissileCommand.owns(missile)) {
+        if (com.yourname.radaraddon.munition.runtime.MunitionRuntime.managed(missile)) {
             com.yourname.radaraddon.munition.runtime.CloseMissileCommand.offer(missile, desiredDir);
             return true;
         }
@@ -106,7 +106,7 @@ public final class FlightPublisher {
     }
 
     public static void apply(Entity missile, FlightWrite write) {
-        if (com.yourname.radaraddon.munition.runtime.CloseMissileCommand.owns(missile)) return;
+        if (com.yourname.radaraddon.munition.runtime.MunitionRuntime.managed(missile)) return;
         if (missile == null || write == null) return;
         if (!Double.isFinite(write.vx) || !Double.isFinite(write.vy) || !Double.isFinite(write.vz)) return;
         Vec3 entVel = MunitionKinematics.toEntityDir(missile, new Vec3(write.vx, write.vy, write.vz));

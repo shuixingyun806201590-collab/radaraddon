@@ -23,13 +23,7 @@ public final class DsFigurineClientHooks {
 			return;
 		}
 		BlockEntity be = ExistingBlockEntities.get(mc.level, pkt.pos);
-		// #region agent log
-		com.yourname.radaraddon.deadlystrike.DsNdjson.log("C", "DsFigurineClientHooks.bake",
-				be instanceof DsFigurineBlockEntity ? "pkt-be" : "pkt-miss",
-				"{\"part\":" + pkt.part + ",\"parts\":" + pkt.parts + ",\"total\":" + pkt.total
-						+ ",\"gen\":" + pkt.gen + ",\"n\":" + pkt.n + "}");
-		// #endregion
-		if (be instanceof DsFigurineBlockEntity fig) {
+				if (be instanceof DsFigurineBlockEntity fig) {
 			fig.accept(pkt);
 		}
 	}
@@ -46,12 +40,7 @@ public final class DsFigurineClientHooks {
 		if (be instanceof DsFigurineBlockEntity fig) {
 			fig.zoom = DsFigurineZoomPacket.clamp(pkt.zoom);
 		}
-		// #region agent log
-		com.yourname.radaraddon.deadlystrike.DsNdjson.log("G", "DsFigurineClientHooks.zoom",
-				be instanceof DsFigurineBlockEntity ? "zoom-apply" : "zoom-miss",
-				"{\"zoom\":" + pkt.zoom + "}");
-		// #endregion
-	}
+			}
 
 	public static void yaw(DsFigurineYawPacket pkt) {
 		if (pkt == null || pkt.pos == null) {
@@ -65,10 +54,5 @@ public final class DsFigurineClientHooks {
 		if (be instanceof DsFigurineBlockEntity fig) {
 			fig.yawDeg = DsFigurineYawPacket.wrap(pkt.yaw);
 		}
-		// #region agent log
-		com.yourname.radaraddon.deadlystrike.DsNdjson.log("G", "DsFigurineClientHooks.yaw",
-				be instanceof DsFigurineBlockEntity ? "yaw-apply" : "yaw-miss",
-				"{\"yaw\":" + pkt.yaw + "}");
-		// #endregion
-	}
+			}
 }

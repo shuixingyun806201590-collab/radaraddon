@@ -10,7 +10,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import java.util.UUID;
 
-/** Server-side snapshot boundary; all dimensions share one lazily started prediction worker. */
+/** Frozen/unwired (C2). Server-side snapshot boundary; all dimensions share one lazily started prediction worker. */
 @Mod.EventBusSubscriber(modid="radaraddon",bus=Mod.EventBusSubscriber.Bus.FORGE)
 public final class MunitionPredictions {
     private static FlightPredictionService service;

@@ -13,6 +13,11 @@ public final class WeaponFlightTrack {
 	public boolean skipShipyardReject;
 	/** 上次真正 addRegionTicket 的 gameTime；同 chunk 不必每 tick 刷票。 */
 	public long lastHoldGameTime;
+	/** 跨块时旧票延迟释放，避免先摘后加出现空洞。 */
+	public ChunkPos delayDrop;
+	public int delayDropRadius;
+	public boolean delayDropIgnoreYard;
+	public long delayDropAt;
 	/** 原地跳舞计时。锚点是开始几乎不动的那一格，stillTicks 只在实体还在时累加。 */
 	public double anchorX, anchorY, anchorZ;
 	public int stillTicks;

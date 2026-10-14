@@ -97,7 +97,8 @@ import java.util.*;
 public class FarRuntimeHarness {
  static int checks;
  static void check(boolean yes,String message){if(!yes)throw new AssertionError(message);checks++;}
- static MunitionRecord add(ServerLevel l,double x){MunitionRecord r=new MunitionRecord(UUID.randomUUID(),1);r.state.positionX=x;r.state.positionY=160;r.state.positionZ=1;r.state.velocityX=40;r.virtual=true;r.representation=RepresentationAdapter.prepare(l,r);MunitionSavedData.get(l).records.put(r.id,r);return r;}
+ static MunitionRecord add(ServerLevel l,double x){return add(l,x,1);}
+ static MunitionRecord add(ServerLevel l,double x,int kind){MunitionRecord r=new MunitionRecord(UUID.randomUUID(),kind);r.state.positionX=x;r.state.positionY=160;r.state.positionZ=1;r.state.velocityX=40;r.virtual=true;r.representation=RepresentationAdapter.prepare(l,r);MunitionSavedData.get(l).records.put(r.id,r);return r;}
  static void load(ServerLevel l,int x,int z){LevelChunk c=new LevelChunk();c.pos=new ChunkPos(x,z);l.source.chunks.put(c.pos.toLong(),c);}
  static void tick(ServerLevel l){l.time++;MunitionRuntime.get(l).tick();AmmoChunkLeases.tick(l);}
  public static void main(String[] args){
@@ -125,6 +126,14 @@ public class FarRuntimeHarness {
   check(!AmmoChunkLeases.ready(l,a.id),"termination drops collision preparation and event leases");
   for(int n=0;n<22;n++)tick(l);
   check(missing.state.positionX==1000&&missing.state.elapsedSeconds==0&&AmmoChunkLeases.active(l)>0,"failed height preparation falls back to local tickets without treating unknown as air");
+  for(int n=0;n<180;n++)tick(l);
+  check(missing.terminated&&rt.metrics.waitTimeouts>=1,"wait timeout isolates stalled munition");
+  ServerLevel ev=new ServerLevel();ev.entitiesReady=false;
+  for(int cx=-8;cx<=8;cx++)for(int cz=-8;cz<=8;cz++)load(ev,cx,cz);
+  MunitionRecord bomb=add(ev,1,0);bomb.pendingImpact=true;bomb.impact=bomb.position();
+  for(int n=0;n<24;n++)tick(ev);
+  check(AmmoChunkLeases.eventTicketRadius(96)==6&&AmmoChunkLeases.active(ev,LeasePurpose.EVENT)<=1,"radius-96 event uses one ticket");
+  check(!bomb.terminated,"event still waits without entity tick");
   MunitionRuntime.clearAll();AmmoChunkLeases.clearAll();AmmoBaseHeightService.setEnabled(false);
   System.out.println("PASS "+checks+" actual-runtime far-flight assertions (stubbed world/VS)");
  }

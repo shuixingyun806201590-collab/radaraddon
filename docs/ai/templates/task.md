@@ -1,8 +1,9 @@
 # <任务标题>
 
 - 状态：planned / implementing / review / runtime-pending / done / blocked
-- owner：GPT 或 Grok + 可区分会话的短标识；reviewer：
-- 基线：源码提交；尚无 Git 时写关键文件校验值/备份位置，不能用 jar hash 代替源码版本
+- owner：GPT 或 Grok + 可区分会话的短标识；构建负责人：；reviewer：非规格作者
+- 基线：分支 + 源码提交；尚无 Git 时写关键文件校验值/备份位置，不能用 jar hash 代替源码版本
+- 规格作者不验收自己规格的实现
 - 目标包/运行构建：路径、jar SHA256、相关通道协议（按需）
 - 文件范围：允许修改的目录/共享文件；不涉及的危险边界
 

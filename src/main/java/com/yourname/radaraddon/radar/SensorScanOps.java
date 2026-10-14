@@ -48,7 +48,7 @@ public final class SensorScanOps {
         q.overlay = overlays(sl, ctx, origin, range);
         q.rayBudget = SensorTickGate.shouldRun(sl, pos) ? 48 : 24;
         RadarFrame raw = SensorCore.query(q);
-        RadarFrame shown = be.sensorField().merge(raw, System.currentTimeMillis());
+        RadarFrame shown = be.sensorField().merge(raw, sl.getGameTime());
         be.setLastSensorFrame(shown);
         List<ShipScanResult> hits = new ArrayList<>();
         for (RadarSpan s : shown.spans) {
@@ -86,7 +86,7 @@ public final class SensorScanOps {
             q.focusId = be.getLockedShipIds().get(0);
         }
         RadarFrame raw = SensorCore.query(q);
-        RadarFrame shown = be.sensorField().merge(raw, System.currentTimeMillis());
+        RadarFrame shown = be.sensorField().merge(raw, sl.getGameTime());
         be.setLastSensorFrame(shown);
         for (var p : raw.illuminates) SensorIlluminateIndex.publish(sl, p);
         return shown;

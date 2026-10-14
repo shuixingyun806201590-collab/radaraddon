@@ -75,7 +75,9 @@ public final class CloseMissileCommand {
     public static boolean coldContact(MunitionRecord record) {
         if(record.kind!=KIND || record.state.enginePhase!=MunitionState.ENGINE_UNIGNITED
                 || !AamDropSafe.isDropTagged(record.representation))return false;
-        if(!AamDropSafe.isDud(record.representation))AamDropSafe.becomeDud(record.representation);
+        if(!AamDropSafe.isDud(record.representation)) {
+            AamDropSafe.becomeDud(record.representation);
+        }
         freezeDud(record); return true;
     }
     public static boolean dud(MunitionRecord record) {

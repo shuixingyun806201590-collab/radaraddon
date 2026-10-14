@@ -84,13 +84,7 @@ if (event.phase == TickEvent.Phase.START) { DsRtbExchange.prepare(level); return
             AiMissileShip.tickLevel(level);
 			DsShipBrain.tickLevel(level);
 			DsRtbRefresh.tick(level);
-		} catch (Throwable t) {
-			if (level.getGameTime() % 80L == 0L) {
-				// #region agent log
-				com.yourname.radaraddon.ai.AiMissileDbg.log("B", "DsServerTick.java:tick", "throw",
-						"{\"err\":\"" + com.yourname.radaraddon.ai.AiMissileDbg.esc(String.valueOf(t)) + "\"}");
-				// #endregion
-			}
+		} catch (Throwable ignored) {
 		}
 	}
 }

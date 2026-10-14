@@ -50,8 +50,6 @@ public final class DsFigurineMeshes {
 	private static final int CARRIED_CAP = 6;
 	/** 相对世界里 100% 拓印的放大。用户要大约 260%。 */
 	public static final float CARRIED_ZOOM = 2.6f;
-	private static final java.util.HashSet<Long> DRAW_FAIL = new java.util.HashSet<>();
-	private static final java.util.HashSet<Long> SHADER_LOG = new java.util.HashSet<>();
 	private static Level bound;
 
 	private DsFigurineMeshes() {
@@ -108,14 +106,7 @@ public final class DsFigurineMeshes {
 			if (buffers != null) {
 				DsFigurineCrew.drawLit(pose, buffers, light, be);
 			}
-			// #region agent log
-			if (SHADER_LOG.add(key)) {
-				int quads = mesh.lit == null ? 0 : mesh.lit.quads;
-				com.yourname.radaraddon.deadlystrike.DsNdjson.log("S", "DsFigurineMeshes.draw", "shader",
-						"{\"quads\":" + quads + ",\"light\":" + light + "}");
-			}
-			// #endregion
-			pose.popPose();
+						pose.popPose();
 			return;
 		}
 		RenderSystem.enableDepthTest();
@@ -127,13 +118,7 @@ public final class DsFigurineMeshes {
 		try {
 			mesh.buffer.drawWithShader(pose.last().pose(), RenderSystem.getProjectionMatrix(), RenderSystem.getShader());
 		} catch (Throwable ex) {
-			// #region agent log
-			if (DRAW_FAIL.add(key)) {
-				com.yourname.radaraddon.deadlystrike.DsNdjson.log("E", "DsFigurineMeshes.draw", "draw-fail",
-						"{\"err\":\"" + ex.getClass().getSimpleName() + "\"}");
-			}
-			// #endregion
-		} finally {
+					} finally {
 			VertexBuffer.unbind();
 			RenderSystem.enableCull();
 		}
@@ -227,11 +212,7 @@ public final class DsFigurineMeshes {
 			}
 			mc.player.displayClientMessage(Component.literal("手办：朝向 " + nextYaw + "°"), true);
 			DsFigurineChannel.sendToServer(new DsFigurineYawPacket(pos, nextYaw));
-			// #region agent log
-			com.yourname.radaraddon.deadlystrike.DsNdjson.log("G", "DsFigurineMeshes.onScroll", "yaw-send",
-					"{\"yaw\":" + nextYaw + ",\"x\":" + pos.getX() + ",\"y\":" + pos.getY() + ",\"z\":" + pos.getZ() + "}");
-			// #endregion
-			return;
+						return;
 		}
 		int cur = raw instanceof DsFigurineBlockEntity fig ? fig.zoom : DsFigurineZoomPacket.NORMAL;
 		int next = DsFigurineZoomPacket.step(cur, event.getScrollDelta());
@@ -240,12 +221,7 @@ public final class DsFigurineMeshes {
 		}
 		mc.player.displayClientMessage(Component.literal("手办：" + next + "%"), true);
 		DsFigurineChannel.sendToServer(new DsFigurineZoomPacket(pos, next));
-		// #region agent log
-		com.yourname.radaraddon.deadlystrike.DsNdjson.log("G", "DsFigurineMeshes.onScroll", "zoom-send",
-				"{\"zoom\":" + next + ",\"hasBe\":" + (raw instanceof DsFigurineBlockEntity)
-						+ ",\"x\":" + pos.getX() + ",\"y\":" + pos.getY() + ",\"z\":" + pos.getZ() + "}");
-		// #endregion
-	}
+			}
 
 	@SubscribeEvent
 	public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
@@ -266,8 +242,6 @@ public final class DsFigurineMeshes {
 			}
 		}
 		CARRIED.clear();
-		DRAW_FAIL.clear();
-		SHADER_LOG.clear();
 		DsFigurineCrew.clear();
 	}
 
@@ -385,11 +359,7 @@ public final class DsFigurineMeshes {
 			vb.bind();
 			vb.upload(buf.end());
 			VertexBuffer.unbind();
-			// #region agent log
-			com.yourname.radaraddon.deadlystrike.DsNdjson.log("D", "DsFigurineMeshes.upload", "mesh-ok",
-					"{\"n\":" + draw + ",\"span\":" + span + ",\"rev\":" + be.revision + "}");
-			// #endregion
-			VertexBuffer shadow = buildShadow(be, pix, ox, oz);
+						VertexBuffer shadow = buildShadow(be, pix, ox, oz);
 			return new DsFigurineMesh(vb, shadow, DsFigurineLit.end(), be.revision);
 		} catch (Throwable ex) {
 			DsFigurineLit.abort();
@@ -398,11 +368,7 @@ public final class DsFigurineMeshes {
 			} catch (Throwable ignored) {
 			}
 			VertexBuffer.unbind();
-			// #region agent log
-			com.yourname.radaraddon.deadlystrike.DsNdjson.log("D", "DsFigurineMeshes.upload", "mesh-fail",
-					"{\"err\":\"" + (ex.getClass().getSimpleName()) + "\"}");
-			// #endregion
-			return null;
+						return null;
 		}
 	}
 
@@ -422,12 +388,7 @@ public final class DsFigurineMeshes {
 			vb.bind();
 			vb.upload(buf.end());
 			VertexBuffer.unbind();
-			// #region agent log
-			com.yourname.radaraddon.deadlystrike.DsNdjson.log("D", "DsFigurineMeshes.upload", "mesh-ok",
-					"{\"n\":" + n + ",\"span\":" + span + ",\"rev\":" + be.revision
-							+ ",\"model\":" + stats[0] + ",\"fall\":" + stats[1] + "}");
-			// #endregion
-			return new DsFigurineMesh(vb, shadowOf(fill, pix, ox, oz), DsFigurineLit.end(), be.revision);
+						return new DsFigurineMesh(vb, shadowOf(fill, pix, ox, oz), DsFigurineLit.end(), be.revision);
 		} catch (Throwable ex) {
 			DsFigurineLit.abort();
 			try {
@@ -435,11 +396,7 @@ public final class DsFigurineMeshes {
 			} catch (Throwable ignored) {
 			}
 			VertexBuffer.unbind();
-			// #region agent log
-			com.yourname.radaraddon.deadlystrike.DsNdjson.log("D", "DsFigurineMeshes.upload", "mesh-fail",
-					"{\"err\":\"" + ex.getClass().getSimpleName() + "\"}");
-			// #endregion
-			return null;
+						return null;
 		}
 	}
 
@@ -555,11 +512,7 @@ public final class DsFigurineMeshes {
 			vb.bind();
 			vb.upload(buf.end());
 			VertexBuffer.unbind();
-			// #region agent log
-			com.yourname.radaraddon.deadlystrike.DsNdjson.log("J", "DsFigurineMeshes.upload", "shadow",
-					"{\"quads\":" + quads + ",\"core\":" + fill.size() + "}");
-			// #endregion
-			return vb;
+						return vb;
 		} catch (Throwable ex) {
 			try {
 				buf.discard();

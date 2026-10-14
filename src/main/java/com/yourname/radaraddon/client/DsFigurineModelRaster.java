@@ -6,7 +6,6 @@ import com.google.gson.JsonParser;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.yourname.radaraddon.deadlystrike.DsFigurineBlockEntity;
 import com.yourname.radaraddon.deadlystrike.DsFigurineShape;
-import com.yourname.radaraddon.deadlystrike.DsNdjson;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.model.BakedQuad;
@@ -154,11 +153,7 @@ public final class DsFigurineModelRaster {
 			faces += wrote;
 			model++;
 		}
-		// #region agent log
-		DsNdjson.log("K", "DsFigurineModelRaster.fill", "faces",
-				"{\"model\":" + model + ",\"fall\":" + fall + ",\"quads\":" + faces + ",\"item\":" + items + "}");
-		// #endregion
-		return new int[]{model, fall, faces};
+				return new int[]{model, fall, faces};
 	}
 
 	private static BlockState at(BlockState[] pal, int index) {

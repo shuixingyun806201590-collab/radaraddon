@@ -109,13 +109,7 @@ public final class DsFigurinePlaque {
 			note = "。" + roman(be.plaqueRare) + " " + kindName(be.plaqueKind);
 		}
 		DsFigurineLuckyIndex.sync(be);
-		// #region agent log
-		DsNdjson.log("P", "DsFigurinePlaque.stamp", "roll",
-				"{\"ship\":" + be.sourceShip + ",\"rare\":" + be.plaqueRare + ",\"kind\":" + be.plaqueKind
-						+ ",\"span\":" + Math.max(be.spanX, Math.max(be.spanY, be.spanZ))
-						+ ",\"cells\":" + be.count + "}");
-		// #endregion
-		return note;
+				return note;
 	}
 
 	public static boolean plain(DsFigurineBlockEntity be) {

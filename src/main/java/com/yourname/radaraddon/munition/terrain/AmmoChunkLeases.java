@@ -14,6 +14,7 @@ import net.minecraftforge.fml.common.Mod;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.Map;
@@ -35,17 +36,32 @@ public final class AmmoChunkLeases {
     private static final TicketType<AmmoLeaseKey> TICKET = TicketType.create(
             "radaraddon_logical_ammo", Comparator.<AmmoLeaseKey>naturalOrder(), 40);
     private static final Map<ServerLevel, AmmoLeaseDimension> LEVELS = new IdentityHashMap<>();
+    private static int lastRetainWalks;
 
     private AmmoChunkLeases() {}
 
+    /** Block-radius → addRegionTicket distance. Blast 96 → 6, covering the event area with one ticket. */
+    public static int eventTicketRadius(int eventRadiusBlocks) {
+        int blocks = Math.max(0, eventRadiusBlocks);
+        return Math.max(2, (blocks + 15) / 16);
+    }
+
+    public static int lastRetainWalks() {
+        return lastRetainWalks;
+    }
+
     /** False means rejected by bounds/backpressure; it never means the location is clear. */
     public static boolean request(ServerLevel level, UUID owner, ChunkPos chunk, LeasePurpose purpose) {
+        return request(level, owner, chunk, purpose, purpose == null ? 2 : purpose.radius);
+    }
+
+    public static boolean request(ServerLevel level, UUID owner, ChunkPos chunk, LeasePurpose purpose, int ticketRadius) {
         if (level == null || owner == null || chunk == null || purpose == null) return false;
         AmmoTerrainProvider.requireThread(level);
         AmmoLeaseDimension dim = LEVELS.computeIfAbsent(level, unused -> new AmmoLeaseDimension());
         if (Math.abs((long) chunk.x) > 1_875_000 || Math.abs((long) chunk.z) > 1_875_000
                 || !VS2ReflectionHelper.isLiveMinecraftLevel(level)
-                || VS2ReflectionHelper.chunkRegionTouchesShipyard(level, chunk.x, chunk.z, purpose.radius)) {
+                || VS2ReflectionHelper.chunkRegionTouchesShipyard(level, chunk.x, chunk.z, Math.max(purpose.radius, ticketRadius))) {
             dim.rejected++;
             return false;
         }
@@ -59,15 +75,25 @@ public final class AmmoChunkLeases {
                 while(queued.hasNext()) {
                     var old=queued.next();
                     if(old.getKey().purpose().priority()>purpose.priority()) {
-                        drop(level,old.getKey(),old.getValue()); queued.remove(); freed=true; break;
+                        drop(level,old.getKey(),old.getValue());
+                        unindexLease(dim, old.getKey(), old.getValue());
+                        queued.remove(); freed=true; break;
                     }
                 }
                 if(!freed) { dim.rejected++; return false; }
             }
             lease = new AmmoChunkLease();
+            lease.ticketRadius = Math.max(1, ticketRadius);
             dim.leases.put(key, lease);
+        } else {
+            int want = Math.max(1, ticketRadius);
+            if (want > lease.ticketRadius) {
+                if (lease.added) drop(level, key, lease);
+                lease.ticketRadius = want;
+            }
         }
         lease.owners.put(owner, level.getGameTime() + OWNER_TTL);
+        dim.byOwner.computeIfAbsent(owner, unused -> new HashSet<>()).add(key);
         return true;
     }
 
@@ -87,12 +113,16 @@ public final class AmmoChunkLeases {
         AmmoTerrainProvider.requireThread(level);
         AmmoLeaseDimension dim = LEVELS.get(level);
         if (dim == null) return false;
+        HashSet<AmmoLeaseKey> owned = dim.byOwner.get(owner);
+        if (owned == null || owned.isEmpty()) return false;
+        long now = level.getGameTime();
         boolean found = false;
-        for (var entry : dim.leases.entrySet()) {
-            Long expiry = entry.getValue().owners.get(owner);
-            if (expiry == null || expiry <= level.getGameTime()) continue;
+        for (AmmoLeaseKey key : owned) {
+            AmmoChunkLease lease = dim.leases.get(key);
+            Long expiry = lease == null ? null : lease.owners.get(owner);
+            if (expiry == null || expiry <= now) continue;
             found = true;
-            ChunkPos chunk = new ChunkPos(entry.getKey().chunk());
+            ChunkPos chunk = new ChunkPos(key.chunk());
             if (level.getChunkSource().getChunkNow(chunk.x, chunk.z) == null) return false;
         }
         return found;
@@ -108,19 +138,32 @@ public final class AmmoChunkLeases {
 
     /** Reconcile one purpose without remove/add churn on retained shared tickets. */
     public static void retain(ServerLevel level, UUID owner, LeasePurpose purpose, java.util.Set<Long> chunks) {
+        lastRetainWalks = 0;
         if (level == null || owner == null) return;
         AmmoTerrainProvider.requireThread(level);
         AmmoLeaseDimension dim = LEVELS.get(level);
         if (dim == null) return;
-        Iterator<Map.Entry<AmmoLeaseKey, AmmoChunkLease>> it = dim.leases.entrySet().iterator();
-        while (it.hasNext()) {
-            var entry = it.next();
-            if (purpose != null && entry.getKey().purpose() != purpose) continue;
-            if (chunks.contains(entry.getKey().chunk())) continue;
-            entry.getValue().owners.remove(owner);
-            if (entry.getValue().owners.isEmpty()) {
-                drop(level, entry.getKey(), entry.getValue());
-                it.remove();
+        HashSet<AmmoLeaseKey> owned = dim.byOwner.get(owner);
+        if (owned == null || owned.isEmpty()) return;
+        if (purpose == LeasePurpose.COLLISION) {
+            boolean any = false;
+            for (AmmoLeaseKey key : owned) {
+                if (key.purpose() == LeasePurpose.COLLISION) { any = true; break; }
+            }
+            if (!any) return;
+        }
+        for (AmmoLeaseKey key : new ArrayList<>(owned)) {
+            lastRetainWalks++;
+            if (purpose != null && key.purpose() != purpose) continue;
+            if (chunks.contains(key.chunk())) continue;
+            AmmoChunkLease lease = dim.leases.get(key);
+            owned.remove(key);
+            if (owned.isEmpty()) dim.byOwner.remove(owner);
+            if (lease == null) continue;
+            lease.owners.remove(owner);
+            if (lease.owners.isEmpty()) {
+                drop(level, key, lease);
+                dim.leases.remove(key);
             }
         }
     }
@@ -137,13 +180,20 @@ public final class AmmoChunkLeases {
         if (dim.tick == now) return;
         dim.tick = now;
         dim.adds = 0;
+        dim.drops = 0;
         dim.renews = 0;
         int active = 0;
         Iterator<Map.Entry<AmmoLeaseKey, AmmoChunkLease>> it = dim.leases.entrySet().iterator();
         while (it.hasNext()) {
             var entry = it.next();
             AmmoChunkLease lease = entry.getValue();
-            lease.owners.values().removeIf(expiry -> expiry <= now);
+            Iterator<Map.Entry<UUID, Long>> owners = lease.owners.entrySet().iterator();
+            while (owners.hasNext()) {
+                var owner = owners.next();
+                if (owner.getValue() > now) continue;
+                owners.remove();
+                unindexOwnerKey(dim, owner.getKey(), entry.getKey());
+            }
             if (lease.owners.isEmpty()) {
                 drop(level, entry.getKey(), lease);
                 it.remove();
@@ -175,8 +225,9 @@ public final class AmmoChunkLeases {
 
     private static void add(ServerLevel level, AmmoLeaseKey key, AmmoChunkLease lease, long now) {
         LeasePurpose purpose = key.purpose();
+        int radius = lease.ticketRadius > 0 ? lease.ticketRadius : purpose.radius;
         level.getChunkSource().addRegionTicket(TICKET, new ChunkPos(key.chunk()),
-                purpose.radius, key, purpose.forceTicks);
+                radius, key, purpose.forceTicks);
         lease.added = true;
         lease.lastAdded = now;
     }
@@ -184,9 +235,23 @@ public final class AmmoChunkLeases {
     private static void drop(ServerLevel level, AmmoLeaseKey key, AmmoChunkLease lease) {
         if (!lease.added) return;
         LeasePurpose purpose = key.purpose();
+        int radius = lease.ticketRadius > 0 ? lease.ticketRadius : purpose.radius;
         level.getChunkSource().removeRegionTicket(TICKET, new ChunkPos(key.chunk()),
-                purpose.radius, key, purpose.forceTicks);
+                radius, key, purpose.forceTicks);
         lease.added = false;
+        AmmoLeaseDimension dim = LEVELS.get(level);
+        if (dim != null) dim.drops++;
+    }
+
+    private static void unindexLease(AmmoLeaseDimension dim, AmmoLeaseKey key, AmmoChunkLease lease) {
+        for (UUID owner : new ArrayList<>(lease.owners.keySet())) unindexOwnerKey(dim, owner, key);
+    }
+
+    private static void unindexOwnerKey(AmmoLeaseDimension dim, UUID owner, AmmoLeaseKey key) {
+        HashSet<AmmoLeaseKey> owned = dim.byOwner.get(owner);
+        if (owned == null) return;
+        owned.remove(key);
+        if (owned.isEmpty()) dim.byOwner.remove(owner);
     }
 
     public static int pending(ServerLevel level) {
@@ -198,11 +263,36 @@ public final class AmmoChunkLeases {
     }
 
     public static int active(ServerLevel level) {
+        return active(level, null);
+    }
+
+    public static int active(ServerLevel level, LeasePurpose purpose) {
         AmmoLeaseDimension dim = LEVELS.get(level);
         if (dim == null) return 0;
         int count = 0;
-        for (AmmoChunkLease lease : dim.leases.values()) if (lease.added) count++;
+        for (var entry : dim.leases.entrySet()) {
+            if (!entry.getValue().added) continue;
+            if (purpose != null && entry.getKey().purpose() != purpose) continue;
+            count++;
+        }
         return count;
+    }
+
+    /** Bounded counters for `/radar_munition status`. Cost is one table walk. */
+    public static String report(ServerLevel level) {
+        AmmoLeaseDimension dim = LEVELS.get(level);
+        if (dim == null) return "租约票=0";
+        int collision = 0, event = 0, other = 0, tickets = 0;
+        for (var entry : dim.leases.entrySet()) {
+            if (!entry.getValue().added) continue;
+            tickets++;
+            LeasePurpose p = entry.getKey().purpose();
+            if (p == LeasePurpose.COLLISION) collision++;
+            else if (p == LeasePurpose.EVENT) event++;
+            else other++;
+        }
+        return "租约票=" + tickets + "/碰撞" + collision + "/EVENT" + event + "/其他" + other
+                + "/本tick加" + dim.adds + "/放" + dim.drops + "/续" + dim.renews;
     }
 
     /** Cumulative rejected requests, including retries, for explicit local backpressure diagnostics. */
@@ -215,7 +305,10 @@ public final class AmmoChunkLeases {
         if (level == null) return;
         AmmoTerrainProvider.requireThread(level);
         AmmoLeaseDimension dim = LEVELS.remove(level);
-        if (dim != null) for (var entry : dim.leases.entrySet()) drop(level, entry.getKey(), entry.getValue());
+        if (dim != null) {
+            for (var entry : dim.leases.entrySet()) drop(level, entry.getKey(), entry.getValue());
+            dim.byOwner.clear();
+        }
         AmmoTerrainProvider.clear(level);
     }
 
@@ -230,7 +323,10 @@ public final class AmmoChunkLeases {
     @SubscribeEvent public static void onUnload(LevelEvent.Unload event) {
         if (event.getLevel() instanceof ServerLevel level) clear(level);
     }
-    @SubscribeEvent public static void onStop(ServerStoppedEvent event) { clearAll(); }
+    @SubscribeEvent public static void onStop(ServerStoppedEvent event) {
+        clearAll();
+        AmmoBaseHeightService.setEnabled(false);
+    }
     @SubscribeEvent public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         // Player-owned observation leases end on logout. Projectile-owned leases use expiry/release.
         UUID owner = event.getEntity().getUUID();

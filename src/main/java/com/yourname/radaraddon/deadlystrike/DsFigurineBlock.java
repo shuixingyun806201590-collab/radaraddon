@@ -75,21 +75,13 @@ public class DsFigurineBlock extends BaseEntityBlock {
 			if (!(be instanceof DsFigurineBlockEntity)) {
 				be = ExistingBlockEntities.sensorFor(sp, pos);
 			}
-			// #region agent log
-			DsNdjson.log("A", "DsFigurineBlock.use", be instanceof DsFigurineBlockEntity ? "be-hit" : "be-miss",
-					"{\"x\":" + pos.getX() + ",\"y\":" + pos.getY() + ",\"z\":" + pos.getZ() + "}");
-			// #endregion
-			if (be instanceof DsFigurineBlockEntity fig) {
+						if (be instanceof DsFigurineBlockEntity fig) {
 				if (sp.isShiftKeyDown()) {
 					fig.displayMode = fig.displayMode == 0 ? 1 : 0;
 					fig.setChanged();
 					level.sendBlockUpdated(pos, state, state, 3);
 					sp.displayClientMessage(Component.literal(fig.displayMode == 0 ? "手办：固定" : "手办：旋转"), true);
-					// #region agent log
-					DsNdjson.log("F", "DsFigurineBlock.use", "view-mode",
-							"{\"mode\":" + fig.displayMode + "}");
-					// #endregion
-				} else {
+									} else {
 					DsFigurineBake.begin(fig, sp);
 				}
 			}
