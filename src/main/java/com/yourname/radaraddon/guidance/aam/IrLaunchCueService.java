@@ -73,6 +73,74 @@ public final class IrLaunchCueService {
         return decision;
     }
 
+    /**
+     * 红石/无 HUD：光轴评估并维护自主捕获会话。单脉冲只算一拍预热，未捕获走无锁发射，不得删弹。
+     */
+    public static IrLaunchDecision evaluateAutonomous(ServerLevel level, BlockPos rackPos, byte rackKind) {
+        if (level == null || rackPos == null) {
+            return new IrLaunchDecision(IrCaptureRules.NONE, 0L, 0L, 0L, 0L, IrCaptureRules.message(IrCaptureRules.NONE));
+        }
+        long candidate = pickBoresight(level, rackPos, rackKind);
+        if (candidate == 0L) {
+            return new IrLaunchDecision(IrCaptureRules.NONE, 0L, 0L, 0L, 0L, IrCaptureRules.message(IrCaptureRules.NONE));
+        }
+        IrCaptureView view = measure(level, rackPos, rackPos, 0L, candidate, rackKind);
+        boolean onShip = !VS2ReflectionHelper.isVS2Present()
+                || VS2ReflectionHelper.getShipManagingPos(level, rackPos) != null;
+        boolean geometry = geometryHolds(view, 0L, candidate, true, onShip, 1L);
+        long now = level.getGameTime();
+        long fresh = IrLockEpoch.observe(view.candidate, view.present);
+        IrCaptureSession session = IrCaptureSession.get(0L, rackPos.asLong());
+        session.touch(0L, rackPos.asLong(), view.candidate, fresh, now, geometry);
+        int code = IrCaptureSession.judge(session, now, fresh, view.own, 0L, candidate, true, onShip, view.present,
+                view.angle, view.cone, view.range, view.maxRange, view.heat, IrHeatIndex.COLD_GATE, view.occluded, view.friend);
+        if (code != IrCaptureRules.CAPTURED || view.candidate == 0L) {
+            return new IrLaunchDecision(code, 0L, 0L, 0L, candidate, IrCaptureRules.message(code));
+        }
+        long shot = nextShot();
+        IrLaunchDecision decision = new IrLaunchDecision(code, view.candidate, shot, 0L, candidate, IrCaptureRules.message(code));
+        IrShotTrace.note(shot, "request", "autonomous");
+        IrShotTrace.note(shot, "capture", code + " target=" + view.candidate);
+        return decision;
+    }
+
+    private static long pickBoresight(ServerLevel level, BlockPos rackPos, byte rackKind) {
+        if (level == null || rackPos == null || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) return 0L;
+        Vec3 from = RackVsLaunch.opticalOrigin(level, rackPos);
+        Vec3 nose = RackVsLaunch.seekerBoresight(level, rackPos.getX(), rackPos.getY(), rackPos.getZ());
+        if (from == null || nose == null || nose.lengthSqr() < 1.0e-8) return 0L;
+        AamKind kind = rackKind == 16 ? AamKind.AA_IR_RADAR : AamKind.IR_FOX2;
+        AamProfile profile = AamProfile.of(kind);
+        double cone = profile.railHalfConeDeg();
+        double maxRange = profile.seekerRange();
+        Object rackShip = VS2ReflectionHelper.getShipManagingPos(level, rackPos);
+        long own = rackShip == null ? 0L : VS2ReflectionHelper.getShipId(rackShip);
+        VsShipCache.update(level);
+        Vec3 dir = nose.normalize();
+        double bestApp = -1.0;
+        long best = 0L;
+        for (VsShipCache.CachedShip ship : VsShipCache.queryAround(level, from, maxRange, Double.NEGATIVE_INFINITY)) {
+            if (ship.id() == 0L || ship.id() == own) continue;
+            if (own != 0L && IffRegistry.isFriend(level, own, ship.id())) continue;
+            Vec3 to = ship.pos().subtract(from);
+            double dist = to.length();
+            if (dist < 8.0 || dist > maxRange) continue;
+            double cos = dir.dot(to.scale(1.0 / dist));
+            cos = Math.max(-1.0, Math.min(1.0, cos));
+            double ang = Math.toDegrees(Math.acos(cos));
+            if (ang > cone) continue;
+            double heat = IrHeatIndex.heatOfShip(level, ship.id());
+            if (!IrHeatIndex.isHot(heat)) continue;
+            if (!SensorScanOps.irClear(level, from, ship.pos())) continue;
+            double app = IrHeatIndex.apparent(heat, dist);
+            if (app > bestApp) {
+                bestApp = app;
+                best = ship.id();
+            }
+        }
+        return best;
+    }
+
     private static boolean geometryHolds(IrCaptureView view, long cue, long request, boolean permitted, boolean rackOnShip, long fresh) {
         int code = IrCaptureRules.decide(view.own, cue, request, permitted, rackOnShip, true, view.present,
                 fresh, fresh, 0, IrCaptureRules.WARMUP_TICKS, view.angle, view.cone, view.range, view.maxRange,

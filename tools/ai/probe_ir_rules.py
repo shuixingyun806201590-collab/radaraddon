@@ -11,6 +11,7 @@ import tempfile
 
 SOURCE = r'''
 package com.yourname.radaraddon.guidance.aam;
+import com.yourname.radaraddon.client.hmd.AamFireGate;
 import com.yourname.radaraddon.guidance.BombRoleCatalog;
 public class IrRuleProbe {
  static int fails;
@@ -77,6 +78,32 @@ public class IrRuleProbe {
   check("a removed entity is not a receipt", !new IrLaunchReceipt(true, true, true, true).committed());
   check("an unbound insert is not a receipt", !new IrLaunchReceipt(true, true, false, false).committed());
   check("an inserted bound entity is a receipt", new IrLaunchReceipt(true, true, false, true).committed());
+  check("radar AAM locks without IR ack", AamFireGate.isLocked(true, false, 9, -1, 0L, Long.MIN_VALUE, 10, 0, 0, 0, 0));
+  check("radar AAM space fires without IR ack", AamFireGate.spaceAction(true,
+    AamFireGate.isLocked(true, false, 9, -1, 0L, Long.MIN_VALUE, 10, 0, 0, 0, 0))==2);
+  check("IR without ack cannot fire", !AamFireGate.isLocked(true, true, 9, -1, 0L, Long.MIN_VALUE, 10, 1, 1, 0, 1));
+  check("IR captured matching rack and session can fire", AamFireGate.isLocked(true, true, 9, IrCaptureRules.CAPTURED, 9, 12, 15, 5, 5, 3, 3));
+  check("IR wrong rack cannot fire", !AamFireGate.isLocked(true, true, 9, IrCaptureRules.CAPTURED, 9, 12, 15, 4, 5, 3, 3));
+  check("2-tick delay ack is acceptable", AamFireGate.ackAcceptable(1, 1, 5, 5, 1, 3, 0));
+  check("2-tick delay still locks", AamFireGate.isLocked(true, true, 9, IrCaptureRules.CAPTURED, 9, 12, 15, 5, 5, 1, 1));
+  check("4-tick delay ack is acceptable", AamFireGate.ackAcceptable(1, 1, 5, 5, 1, 5, 0));
+  check("4-tick delay still locks", AamFireGate.isLocked(true, true, 9, IrCaptureRules.CAPTURED, 9, 12, 16, 5, 5, 1, 1));
+  check("reopen session rejects old seq1", !AamFireGate.ackAcceptable(1, 2, 5, 5, 1, 1, 0));
+  check("rack A-B-A rejects old A session", !AamFireGate.ackAcceptable(1, 3, 5, 5, 1, 1, 0));
+  check("older than accepted seq ignored", !AamFireGate.ackAcceptable(1, 1, 5, 5, 1, 4, 3));
+  check("wrong rack ack is ignored", !AamFireGate.ackAcceptable(1, 1, 4, 5, 3, 3, 0));
+  check("stale ack older than hold is ignored", !AamFireGate.irCaptured(IrCaptureRules.CAPTURED, 9, 9, 1, 20, 5, 5, 3, 3));
+  check("redstone LOAL keeps the round", IrRackLaunchPolicy.keepSpawn(false, false));
+  check("redstone capture without bind discards", !IrRackLaunchPolicy.keepSpawn(true, false));
+  check("redstone capture with bind keeps", IrRackLaunchPolicy.keepSpawn(true, true));
+  IrCaptureSession auto=IrCaptureSession.get(0, 13);
+  long autoEp=IrLockEpoch.observe(11, true);
+  auto.touch(0, 13, 11, autoEp, 20, true);
+  int pulse=IrCaptureSession.judge(auto, 20, autoEp, 1, 0, 11, true, true, true, 3, 45, 100, 800, 20000, 15000, false, false);
+  check("redstone single pulse is warmup", pulse==IrCaptureRules.WARMUP && auto.goodTicks==1);
+  auto.touch(0, 13, 11, autoEp, 21, true);
+  int second=IrCaptureSession.judge(auto, 21, autoEp, 1, 0, 11, true, true, true, 3, 45, 100, 800, 20000, 15000, false, false);
+  check("redstone second pulse captures", second==IrCaptureRules.CAPTURED);
   IrCaptureSession held=IrCaptureSession.get(4, 6);
   long heldEpoch=IrLockEpoch.observe(4, true);
   for (int t=1; t<=50; t++) held.touch(4, 6, 4, heldEpoch, t, true);
@@ -127,6 +154,8 @@ def main():
         "guidance/aam/IrCueKey.java",
         "guidance/aam/IrShotTraceLine.java",
         "guidance/BombRoleCatalog.java",
+        "guidance/aam/IrRackLaunchPolicy.java",
+        "client/hmd/AamFireGate.java",
     ]
     # IrShotTrace pulls Forge. The harness checks the rules and catalog only,
     # then a tiny local trace double is not used: compile IrShotTrace only if forge is absent by skipping it.

@@ -39,6 +39,11 @@ public final class PendingPgBind {
         active = false;
         aim = null;
         shipId = 0L;
+        shotId = 0L;
+    }
+
+    public static boolean active() {
+        return active;
     }
 
     @Nullable

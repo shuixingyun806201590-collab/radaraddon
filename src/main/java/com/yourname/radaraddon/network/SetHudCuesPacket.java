@@ -11,7 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 
-/** HUD 黄框候选表：替换 cues，不碰已锁定的绿框。协议 354 起包尾可带一拍红外观测。 */
+/** HUD 黄框候选表：替换 cues，不碰已锁定的绿框。协议 356 起红外观测带请求序号和会话代次。 */
 public class SetHudCuesPacket {
     public final BlockPos pos;
     public final List<Long> ids;
@@ -19,18 +19,31 @@ public class SetHudCuesPacket {
     public final BlockPos rack;
     public final long request;
     public final long cue;
+    public final int requestSeq;
+    public final int sessionEpoch;
 
     public SetHudCuesPacket(BlockPos pos, List<Long> ids) {
-        this(pos, ids, false, BlockPos.ZERO, 0L, 0L);
+        this(pos, ids, false, BlockPos.ZERO, 0L, 0L, 0, 0);
     }
 
     public SetHudCuesPacket(BlockPos pos, List<Long> ids, boolean irObserve, BlockPos rack, long request, long cue) {
+        this(pos, ids, irObserve, rack, request, cue, 0, 0);
+    }
+
+    public SetHudCuesPacket(BlockPos pos, List<Long> ids, boolean irObserve, BlockPos rack, long request, long cue, int requestSeq) {
+        this(pos, ids, irObserve, rack, request, cue, requestSeq, 0);
+    }
+
+    public SetHudCuesPacket(BlockPos pos, List<Long> ids, boolean irObserve, BlockPos rack, long request, long cue,
+                            int requestSeq, int sessionEpoch) {
         this.pos = pos;
         this.ids = ids != null ? ids : List.of();
         this.irObserve = irObserve;
         this.rack = rack == null ? BlockPos.ZERO : rack;
         this.request = request;
         this.cue = cue;
+        this.requestSeq = requestSeq;
+        this.sessionEpoch = sessionEpoch;
     }
 
     public static void encode(SetHudCuesPacket pkt, FriendlyByteBuf buf) {
@@ -42,6 +55,8 @@ public class SetHudCuesPacket {
         buf.writeBlockPos(pkt.rack);
         buf.writeVarLong(pkt.request);
         buf.writeVarLong(pkt.cue);
+        buf.writeVarInt(pkt.requestSeq);
+        buf.writeVarInt(pkt.sessionEpoch);
     }
 
     public static SetHudCuesPacket decode(FriendlyByteBuf buf) {
@@ -51,7 +66,8 @@ public class SetHudCuesPacket {
         for (int i = 0; i < n; i++) ids.add(buf.readLong());
         boolean ir = buf.readBoolean();
         BlockPos rack = buf.readBlockPos();
-        return new SetHudCuesPacket(pos, ids, ir, rack, buf.readVarLong(), buf.readVarLong());
+        return new SetHudCuesPacket(pos, ids, ir, rack, buf.readVarLong(), buf.readVarLong(),
+                buf.readVarInt(), buf.readVarInt());
     }
 
     public static void handle(SetHudCuesPacket pkt, Supplier<NetworkEvent.Context> ctx) {
@@ -90,6 +106,7 @@ public class SetHudCuesPacket {
                 airborne, permitted, slot.kind());
         long ship = pkt.request != 0L ? pkt.request : pkt.cue;
         if (code == com.yourname.radaraddon.guidance.aam.IrCaptureRules.NONE) ship = 0L;
-        RadarAddonNetwork.sendToClient(sender, new HandoffAckPacket(pkt.pos, ship, code == 0, "", code, pkt.rack));
+        RadarAddonNetwork.sendToClient(sender, new HandoffAckPacket(
+                pkt.pos, ship, code == 0, "", code, pkt.rack, pkt.requestSeq, pkt.sessionEpoch));
     }
 }
