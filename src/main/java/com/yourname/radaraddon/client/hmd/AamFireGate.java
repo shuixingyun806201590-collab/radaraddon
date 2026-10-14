@@ -59,6 +59,20 @@ public final class AamFireGate {
         return locked ? 2 : 3;
     }
 
+    /**
+     * 未锁时圈下方显示的原因。没有可用回执时区分“没收到”和“收到但被会话/序号规则丢弃”，
+     * 否则显示服务端给的原因文本（如 "FOV 23.4>18.0"、"COLD H0<15000"、"DENY rack-far"）。
+     */
+    public static String reason(int serverCode, long serverTick, long rejectTick, long now, String detail) {
+        boolean fresh = serverTick != Long.MIN_VALUE && now - serverTick <= ACK_HOLD_TICKS;
+        if (!fresh) {
+            boolean rejected = rejectTick != Long.MIN_VALUE && now - rejectTick <= ACK_HOLD_TICKS;
+            return rejected ? "ACK REJ" : "NO ACK";
+        }
+        if (detail != null && !detail.isEmpty()) return detail;
+        return com.yourname.radaraddon.guidance.aam.IrCaptureDetail.shortCode(serverCode);
+    }
+
     public static int nextSeq(int current) {
         return current == Integer.MAX_VALUE ? 1 : current + 1;
     }

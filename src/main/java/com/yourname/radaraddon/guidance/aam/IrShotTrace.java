@@ -69,6 +69,7 @@ public final class IrShotTrace {
         IrCueClock.clear();
         IrCaptureSession.clear();
         IrLockEpoch.clear();
+        IrLaunchCueService.clearLog();
     }
 
     @SubscribeEvent

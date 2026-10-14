@@ -10,6 +10,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
@@ -20,6 +21,8 @@ public final class IrLaunchCueService {
 
     public static final String NBT_SHOT = "radaraddon_ir_shot";
     private static final AtomicLong SHOTS = new AtomicLong(1L);
+    /** 每个玩家+挂架上一次记日志的判定码；只在变化时写一行，供实测定位。 */
+    private static final ConcurrentHashMap<IrCaptureKey, Integer> LAST_LOGGED = new ConcurrentHashMap<>();
 
     private IrLaunchCueService() {}
 
@@ -42,6 +45,12 @@ public final class IrLaunchCueService {
     /** 观测一拍并累加会话。不分配弹号。 */
     public static int observe(ServerLevel level, ServerPlayer player, BlockPos radarPos, BlockPos rackPos,
                               long cue, long request, boolean rackOnShip, boolean permitted, byte rackKind) {
+        return observeDetailed(level, player, radarPos, rackPos, cue, request, rackOnShip, permitted, rackKind).code;
+    }
+
+    /** 同 {@link #observe}，另带拒绝原因文本；判定码变化时写一行日志。 */
+    public static IrObserveResult observeDetailed(ServerLevel level, ServerPlayer player, BlockPos radarPos, BlockPos rackPos,
+                                                  long cue, long request, boolean rackOnShip, boolean permitted, byte rackKind) {
         IrCaptureView view = measure(level, radarPos, rackPos, cue, request, rackKind);
         long now = level == null ? 0L : level.getGameTime();
         long fresh = IrLockEpoch.observe(view.candidate, view.present);
@@ -50,8 +59,28 @@ public final class IrLaunchCueService {
         IrCaptureSession session = IrCaptureSession.get(playerId, rackId);
         boolean geometry = geometryHolds(view, cue, request, permitted, rackOnShip, fresh);
         session.touch(playerId, rackId, view.candidate, fresh, now, geometry);
-        return IrCaptureSession.judge(session, now, fresh, view.own, cue, request, permitted, rackOnShip, view.present,
+        int code = IrCaptureSession.judge(session, now, fresh, view.own, cue, request, permitted, rackOnShip, view.present,
                 view.angle, view.cone, view.range, view.maxRange, view.heat, IrHeatIndex.COLD_GATE, view.occluded, view.friend);
+        String detail = IrCaptureDetail.of(code, view, IrHeatIndex.COLD_GATE);
+        logChange(playerId, rackId, view.candidate, code, detail);
+        return new IrObserveResult(code, detail);
+    }
+
+    /** 观测包在判定前被挡下时也记一次，HUD 才不会只剩“CUE”。 */
+    public static void logGuard(ServerPlayer player, BlockPos rackPos, String why) {
+        logChange(playerKey(player), rackPos == null ? 0L : rackPos.asLong(), 0L, IrCaptureRules.DENIED,
+                IrCaptureDetail.guard(why));
+    }
+
+    private static void logChange(long playerId, long rackId, long candidate, int code, String detail) {
+        Integer prev = LAST_LOGGED.put(new IrCaptureKey(playerId, rackId), code);
+        if (prev != null && prev == code) return;
+        com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[ir-capture] rack={} target={} {}",
+                BlockPos.of(rackId).toShortString(), candidate, detail);
+    }
+
+    public static void clearLog() {
+        LAST_LOGGED.clear();
     }
 
     public static IrLaunchDecision evaluate(ServerLevel level, ServerPlayer player,

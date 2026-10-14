@@ -11,7 +11,9 @@ import tempfile
 
 SOURCE = r'''
 package com.yourname.radaraddon.client.hmd;
+import com.yourname.radaraddon.guidance.aam.IrCaptureDetail;
 import com.yourname.radaraddon.guidance.aam.IrCaptureRules;
+import com.yourname.radaraddon.guidance.aam.IrCaptureView;
 import com.yourname.radaraddon.guidance.aam.IrCaptureSession;
 import com.yourname.radaraddon.guidance.aam.IrLockEpoch;
 import com.yourname.radaraddon.guidance.aam.IrRackLaunchPolicy;
@@ -50,6 +52,22 @@ public class AamFireGateProbe {
   auto.touch(0, 13, 9, ep, 21, true);
   int second=IrCaptureSession.judge(auto, 21, ep, 1, 0, 9, true, true, true, 3, 45, 100, 800, 20000, 15000, false, false);
   check("redstone second pulse captures", second==IrCaptureRules.CAPTURED);
+  // HUD reason under the gate: no reply, rejected reply, or the server's own reason.
+  check("reason: nothing received is NO ACK", AamFireGate.reason(-1, Long.MIN_VALUE, Long.MIN_VALUE, 50, "").equals("NO ACK"));
+  check("reason: old ack is NO ACK", AamFireGate.reason(IrCaptureRules.FOV, 30, Long.MIN_VALUE, 50, "FOV 30.0>18.0").equals("NO ACK"));
+  check("reason: dropped by session rules is ACK REJ", AamFireGate.reason(-1, Long.MIN_VALUE, 48, 50, "").equals("ACK REJ"));
+  check("reason: fresh ack shows server detail", AamFireGate.reason(IrCaptureRules.COLD, 49, Long.MIN_VALUE, 50, "COLD H0<15000").equals("COLD H0<15000"));
+  check("reason: fresh ack without detail shows code", AamFireGate.reason(IrCaptureRules.OCCLUDED, 49, Long.MIN_VALUE, 50, "").equals("OCCL"));
+  IrCaptureView v=new IrCaptureView();
+  v.angle=23.44; v.cone=18; v.range=640; v.maxRange=1200; v.heat=0;
+  check("detail FOV angle", IrCaptureDetail.of(IrCaptureRules.FOV, v, 15000).equals("FOV 23.4>18.0"));
+  v.angle=5; v.range=1500;
+  check("detail FOV range", IrCaptureDetail.of(IrCaptureRules.FOV, v, 15000).equals("FOV R1500>1200"));
+  check("detail COLD", IrCaptureDetail.of(IrCaptureRules.COLD, v, 15000).equals("COLD H0<15000"));
+  check("detail DENY guard", IrCaptureDetail.guard("rack-far").equals("DENY rack-far"));
+  check("detail fits ack message", IrCaptureDetail.guard("x".repeat(200)).length()<=IrCaptureDetail.MAX_LEN);
+  check("every code has a short name", !IrCaptureDetail.shortCode(IrCaptureRules.WARMUP).startsWith("?")
+    && !IrCaptureDetail.shortCode(IrCaptureRules.STALE).startsWith("?"));
   if (fails!=0) { System.out.println("FAILED "+fails); System.exit(1); }
   System.out.println("ALL PASSED");
  }
@@ -70,6 +88,8 @@ def main():
     root = Path(__file__).resolve().parents[2] / "src/main/java/com/yourname/radaraddon"
     files = [
         root / "guidance/aam/IrCaptureRules.java",
+        root / "guidance/aam/IrCaptureDetail.java",
+        root / "guidance/aam/IrCaptureView.java",
         root / "guidance/aam/IrCaptureKey.java",
         root / "guidance/aam/IrCaptureSession.java",
         root / "guidance/aam/IrLockEpoch.java",

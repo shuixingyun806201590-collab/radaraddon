@@ -45,6 +45,8 @@ public final class AamWarmupClient {
     private static BlockPos serverRack;
     private static int serverSeq;
     private static int serverSession;
+    private static String serverDetail = "";
+    private static long rejectTick = Long.MIN_VALUE;
     private static int observeSeq;
     private static int sessionEpoch;
     private static long dingedShip;
@@ -75,11 +77,17 @@ public final class AamWarmupClient {
     }
 
     public static void acceptServer(long ship, int code, BlockPos rack, int seq, int session) {
+        acceptServer(ship, code, rack, seq, session, "");
+    }
+
+    public static void acceptServer(long ship, int code, BlockPos rack, int seq, int session, String detail) {
         if (!warm) return;
         if (!AamFireGate.ackAcceptable(session, sessionEpoch, rackKey(rack), rackKey(lastRack),
                 seq, observeSeq, serverSeq)) {
+            rejectTick = lastLockTick;
             return;
         }
+        serverDetail = detail == null ? "" : detail;
         serverShip = ship;
         serverCode = code;
         serverTick = lastLockTick;
@@ -95,6 +103,8 @@ public final class AamWarmupClient {
         serverRack = null;
         serverSeq = 0;
         serverSession = 0;
+        serverDetail = "";
+        rejectTick = Long.MIN_VALUE;
     }
 
     private static void beginSession() {
@@ -334,8 +344,10 @@ public final class AamWarmupClient {
             HmdSymbology.textCentered(g, font, "SPC FIRE", scx, scy + smallR + 4,
                     HmdSymbology.withAlpha(HmdSymbology.AMBER, alpha));
         } else if (irMode) {
-            HmdSymbology.textCentered(g, font, "GATE", scx, scy + smallR + 4,
-                    HmdSymbology.withAlpha(col, 0.7f));
+            // Server's reason, not a fixed "GATE": the pilot (and a bug report) can see which check refuses.
+            String why = AamFireGate.reason(serverCode, serverTick, rejectTick, lastLockTick, serverDetail);
+            HmdSymbology.textCentered(g, font, why, scx, scy + smallR + 4,
+                    HmdSymbology.withAlpha(HmdSymbology.AMBER, alpha));
         }
     }
 
