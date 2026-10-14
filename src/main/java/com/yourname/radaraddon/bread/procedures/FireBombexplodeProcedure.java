@@ -35,8 +35,9 @@ public class FireBombexplodeProcedure {
 			z = snap.z;
 		}
 		boolean wet = immediatesourceentity.isInWater();
+        if (!com.yourname.radaraddon.destruction.WeaponDestruction.beginTerminal(immediatesourceentity,new net.minecraft.world.phys.Vec3(x,y,z),6)) return;
 		if (world instanceof Level level && !level.isClientSide()) {
-			level.explode(null, x, y, z, 6.0F, Level.ExplosionInteraction.NONE);
+			if (level instanceof ServerLevel sl) com.yourname.radaraddon.destruction.WeaponEntityBlast.apply(sl,immediatesourceentity,new net.minecraft.world.phys.Vec3(x,y,z),6.0F);
 		}
 		com.yourname.radaraddon.munitions.WeaponSpectacle.from(world, x, y, z, immediatesourceentity);
 		BreadBoomSounds.heavyBomb(world, x, y, z);

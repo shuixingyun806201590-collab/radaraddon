@@ -49,7 +49,7 @@ public final class BreadSpreadFields {
 	private static final int NAPALM_MUTATIONS = 640;
 	private static final int MAX_HURT = 24;
 	private static final double SEE = 128.0;
-	private static final int FLAGS = 2;
+	private static final int FLAGS = 3;
 	private static final TagKey<EntityType<?>> NO_EFFECT = TagKey.create(Registries.ENTITY_TYPE,
 			new ResourceLocation("radaraddon", "no_effect_by_everything"));
 	private static final TagKey<net.minecraft.world.level.block.Block> PLANTS = BlockTags.create(
@@ -87,7 +87,7 @@ public final class BreadSpreadFields {
 						puffs++;
 					}
 					BlockState st = sl.getBlockState(pos);
-					if (st.isAir() && Blocks.FIRE.defaultBlockState().canSurvive(sl, pos)) {
+					if (st.isAir() && com.yourname.radaraddon.destruction.WeaponDestructionService.mayAlterSurface(sl,pos) && Blocks.FIRE.defaultBlockState().canSurvive(sl, pos)) {
 						sl.setBlock(pos, Blocks.FIRE.defaultBlockState(), 3);
 						fires++;
 					}
@@ -305,6 +305,7 @@ public final class BreadSpreadFields {
 	}
 
 	private static boolean paint(ServerLevel sl, BlockPos pos, boolean napalm) {
+        if (!com.yourname.radaraddon.destruction.WeaponDestructionService.mayAlterSurface(sl,pos)) return false;
 		BlockState block = sl.getBlockState(pos);
 		if (block.isAir()) {
 			if (napalm && !sl.getBlockState(pos.below()).isAir()
@@ -315,35 +316,11 @@ public final class BreadSpreadFields {
 			}
 			return false;
 		}
-		if (napalm) {
-			if (block.is(BlockTags.LOGS)) {
-				sl.setBlock(pos, withAxis(block, MianbaosModernwarfareModBlocks.SCORCHEDWOOD.get().defaultBlockState()), FLAGS);
-				return true;
-			}
-			if (block.is(BlockTags.PLANKS) || block.is(BlockTags.WOODEN_SLABS) || block.is(BlockTags.WOODEN_STAIRS)) {
-				sl.setBlock(pos, withAxis(block, MianbaosModernwarfareModBlocks.SCORCHEDPLANKS.get().defaultBlockState()), FLAGS);
-				return true;
-			}
-			if (block.is(BlockTags.DIRT) || block.is(Blocks.GRASS_BLOCK)) {
-				float roll = sl.random.nextFloat();
-				BlockState land = roll < 0.4f
-						? MianbaosModernwarfareModBlocks.SCORCHEDLAND.get().defaultBlockState()
-						: roll < 0.8f
-						? MianbaosModernwarfareModBlocks.SCORCHEDLAND_2.get().defaultBlockState()
-						: Blocks.COARSE_DIRT.defaultBlockState();
-				sl.setBlock(pos, land, FLAGS);
-				return true;
-			}
-			if (block.is(PLANTS) || block.is(Blocks.SNOW) || block.is(Blocks.SNOW_BLOCK) || block.is(Blocks.POWDER_SNOW)) {
-				sl.setBlock(pos, Blocks.AIR.defaultBlockState(), FLAGS);
-				return true;
-			}
-			if (block.is(Blocks.ICE) || block.is(Blocks.PACKED_ICE) || block.is(Blocks.BLUE_ICE) || block.is(Blocks.FROSTED_ICE)) {
-				sl.setBlock(pos, Blocks.WATER.defaultBlockState(), FLAGS);
-				return true;
-			}
-			return false;
-		}
+        if (napalm) {
+            // Heat may accumulate through CBC, but cannot replace intact wood/stone with weaker material.
+            return com.yourname.radaraddon.destruction.WeaponDestructionService.damageCell(sl,pos,4,false);
+        }
+
 		if (block.is(BlockTags.LEAVES)) {
 			sl.setBlock(pos, MianbaosModernwarfareModBlocks.POISONED_LEAVES.get().defaultBlockState(), FLAGS);
 			return true;
@@ -353,7 +330,7 @@ public final class BreadSpreadFields {
 			return true;
 		}
 		if (block.is(PLANTS)) {
-			sl.setBlock(pos, Blocks.AIR.defaultBlockState(), FLAGS);
+			com.yourname.radaraddon.destruction.WeaponDestructionService.damageCell(sl,pos,2,false);
 			return true;
 		}
 		return false;

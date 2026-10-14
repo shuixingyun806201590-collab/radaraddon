@@ -234,6 +234,8 @@ public class DroneStationScreen extends AbstractContainerScreen<DroneStationMenu
 		if (iff != null && iff.box != null && iff.box.isFocused()) {
 			return super.keyPressed(key, scan, mods);
 		}
+        layoutMap();
+        if(DroneStationTgpKeys.keyPressed(menu,key,scan,pipX,pipY,pipW,pipH,v->selectedStore=v))return true;
 		if (key == GLFW.GLFW_KEY_TAB) {
 			eoFocus = !eoFocus;
 			return true;
@@ -242,10 +244,6 @@ public class DroneStationScreen extends AbstractContainerScreen<DroneStationMenu
 			WingmanPodProfile n = WingmanPodProfile.byOrdinal(menu.profileOrd).next();
 			setProfile(n);
 			hint(n.labelZh);
-			return true;
-		}
-		layoutMap();
-		if (DroneStationTgpKeys.keyPressed(menu, key, pipX, pipY, pipW, pipH, v -> selectedStore = v)) {
 			return true;
 		}
 		return super.keyPressed(key, scan, mods);
@@ -382,6 +380,7 @@ public class DroneStationScreen extends AbstractContainerScreen<DroneStationMenu
 		}
 		boolean mapHit = inMap(mx, my);
 		boolean pipHit = inPip(mx, my);
+        if(pipHit && DroneStationTgpKeys.mousePressed(menu,btn))return true;
 		if (btn == 0 && pipHit && (!eoFocus || !mapHit)) {
 			blurIff();
 			eoFocus = true;
@@ -441,6 +440,7 @@ public class DroneStationScreen extends AbstractContainerScreen<DroneStationMenu
 	@Override
 	public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
 		if (eoDragging) {
+            DroneStationTgpKeys.control(menu);
 			WingmanEoFeedCapture.slewPixels(dx, dy, pipW, pipH);
 			eoDragPx += (int) Math.abs(dx) + (int) Math.abs(dy);
 			return true;
@@ -523,52 +523,27 @@ public class DroneStationScreen extends AbstractContainerScreen<DroneStationMenu
 	@Override
 	public boolean mouseScrolled(double mx, double my, double delta) {
 		layoutMap();
-		if (WorldMapWingmanWeapons.inBar((int) mx, (int) my, storeX, storeY, storeW, storeH)) {
-			selectedStore = WorldMapWingmanWeapons.cycle(menu.getBlockPos(), selectedStore, delta > 0 ? -1 : 1);
-			return true;
-		}
-		if (inMap(mx, my)) {
-			mapView.zoomAt(mx, my, mapX, mapY, mapW, mapH, delta > 0 ? 1.15 : 1.0 / 1.15);
-			return true;
-		}
-		if (inPip(mx, my)) {
-			if (hasControlDown()) {
-				return DroneStationTgpKeys.scrollSens(delta);
-			}
-			WingmanEoFeedCapture.zoom(delta);
-			return true;
-		}
+        if(inPip(mx,my)||WorldMapWingmanWeapons.inBar((int)mx,(int)my,storeX,storeY,storeW,storeH)){
+            if(hasShiftDown()){
+                selectedStore=WorldMapWingmanWeapons.cycle(menu.getBlockPos(),selectedStore,delta>0?-1:1);
+                DroneStationTgpKeys.select(menu,selectedStore);
+            }else{
+                DroneStationTgpKeys.control(menu);WingmanEoFeedCapture.zoom(delta);
+            }
+            return true;
+        }
+        if(inMap(mx,my)){
+            mapView.zoomAt(mx,my,mapX,mapY,mapW,mapH,delta>0?1.15:1.0/1.15);return true;
+        }
 		return super.mouseScrolled(mx, my, delta);
 	}
 
 	private void clickSpi(double mx, double my) {
-		if (this.minecraft == null || this.minecraft.level == null) return;
-		if (!VS2ReflectionHelper.isLiveMinecraftLevel(this.minecraft.level)) return;
-		Vec3 tip = WingmanEoFeedCapture.tip();
-		if (tip == null) return;
-		Vec3 dir = WingmanEoFeedCapture.pixelDir(mx, my, pipX, pipY, pipW, pipH);
-		if (dir.lengthSqr() < 1.0e-8) return;
-		Vec3 to = tip.add(dir.scale(256.0));
-		WorldShipRayHit hit = WorldShipRayClip.clip(this.minecraft.level, tip, to, 0L);
-		if (hit != null && hit.kind() == WorldShipRayKind.SHIP && hit.shipId() != 0L) {
-			WingmanEoFeedCapture.armFollowLock();
-			eoFocus = true;
-			hint("锁舰 #" + hit.shipId());
-			RadarAddonNetwork.INSTANCE.sendToServer(SetGpsAimPacket.ship(menu.getBlockPos(), hit.shipId()));
-			return;
-		}
-		Vec3 loc;
-		if (hit != null && hit.kind() == WorldShipRayKind.BLOCK) {
-			loc = hit.location();
-		} else {
-			loc = tip.add(dir.scale(64.0));
-		}
-		Vec3 at = orderPoint(loc);
-		if (at == null) return;
-		WingmanEoFeedCapture.lookDirAsGimbal(dir);
-		hint(String.format("前往 %.0f,%.0f", at.x, at.z));
-		RadarAddonNetwork.INSTANCE.sendToServer(SetGpsAimPacket.point(menu.getBlockPos(), at));
-	}
+        Vec3 dir=WingmanEoFeedCapture.pixelDir(mx,my,pipX,pipY,pipW,pipH);
+        if(WingmanEoFeedCapture.tip()==null||dir.lengthSqr()<1e-8)return;
+        WingmanEoFeedCapture.lookDirAsGimbal(dir);
+        DroneStationTgpKeys.track(menu);eoFocus=true;hint("光电捕获请求");
+    }
 
 	private void fireSelectedStore() {
 		BlockPos station = menu.getBlockPos();
@@ -578,6 +553,10 @@ public class DroneStationScreen extends AbstractContainerScreen<DroneStationMenu
 					new DroneStationActionPacket(station, DroneStationActionPacket.Action.CONFIRM_FIRE));
 			return;
 		}
+        if(com.yourname.radaraddon.LaserPodRackScan.isOpticalSeekerKind(pylon.kind())
+                ||com.yourname.radaraddon.LaserPodRackScan.isOpticalMitlKind(pylon.kind())||pylon.kind()==9){
+            DroneStationTgpKeys.fire(menu,selectedStore);hint("光电发射请求");return;
+        }
 		long lock = WorldMapWingmanWeapons.lockId(station);
 		RadarAddonNetwork.INSTANCE.sendToServer(new AirborneRackFirePacket(station, pylon.pos(), lock));
 		hint("发射指令");

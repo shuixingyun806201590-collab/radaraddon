@@ -3,7 +3,6 @@ package com.yourname.radaraddon.flight;
 import com.yourname.radaraddon.BreadMissileVsSafety;
 import com.yourname.radaraddon.MissileFlightProfile;
 import com.yourname.radaraddon.MissileFlightProfiles;
-import com.yourname.radaraddon.MissileSteering;
 import com.yourname.radaraddon.guidance.SeekerGLimit;
 import com.yourname.radaraddon.guidance.aam.AamKind;
 import com.yourname.radaraddon.munition.MissileBurnout;
@@ -20,6 +19,16 @@ public final class FlightPublisher {
     static final String NBT_BODY_X = "radaraddon_body_x";
     static final String NBT_BODY_Y = "radaraddon_body_y";
     static final String NBT_BODY_Z = "radaraddon_body_z";
+    static final String NBT_PRE_TICK = "radaraddon_pre_tick";
+    static final String NBT_PRE_VX = "radaraddon_pre_vx";
+    static final String NBT_PRE_VY = "radaraddon_pre_vy";
+    static final String NBT_PRE_VZ = "radaraddon_pre_vz";
+    static final String NBT_PRE_HAS_BODY = "radaraddon_pre_has_body";
+    static final String NBT_PRE_BX = "radaraddon_pre_bx";
+    static final String NBT_PRE_BY = "radaraddon_pre_by";
+    static final String NBT_PRE_BZ = "radaraddon_pre_bz";
+    static final String NBT_STEP = "radaraddon_flight_step";
+    static final String NBT_STEP_WRITE = "radaraddon_flight_write";
 
     private FlightPublisher() {}
 
@@ -34,27 +43,30 @@ public final class FlightPublisher {
             com.yourname.radaraddon.munition.runtime.CloseMissileCommand.offer(missile, null);
             return;
         }
-        if (!FlightCore.enabled() || missile == null || MissileBurnout.inWetAscent(missile)) return;
-        if (consumePending(missile)) return;
-        Vec3 vel = missile.getDeltaMovement();
-        if (vel == null || vel.lengthSqr() < 1.0e-8) return;
+        if (missile == null || MissileBurnout.inWetAscent(missile)) return;
+        rememberMotion(missile);
+        if (FlightCore.enabled() && consumePending(missile)) return;
+        Vec3 dir = motionForStep(missile);
+        if (dir.lengthSqr() < 1.0e-8) {
+            if (!MissileBurnout.engineOn(missile)) return;
+            dir = missile.getLookAngle();
+            if (dir == null || dir.lengthSqr() < 1.0e-8) dir = new Vec3(0.0, 0.0, 1.0);
+        }
         MissileFlightProfile profile = MissileFlightProfiles.forEntity(missile);
-        FlightSample sample = capture(missile, vel, profile, false, 1.0e9);
-        apply(missile, FlightCore.integrateNow(sample));
+        apply(missile, FlightCore.integrateNow(capture(missile, dir.normalize(), profile, false, 1.0e9)));
     }
 
     private static boolean consumePending(Entity missile) {
         if (!FlightCore.enabled() || missile == null) return false;
-        long now = missile.tickCount;
-        if (missile.level() != null) {
-            now = missile.level().getGameTime();
-        }
+        rememberMotion(missile);
+        long now = gameTime(missile);
         FlightWrite write = FlightCore.bank().takeFresh(
                 missile.getUUID().getMostSignificantBits(),
                 missile.getUUID().getLeastSignificantBits(),
                 now);
         if (write != null) apply(missile, write);
-        return write != null;
+        return write != null && missile.getPersistentData().getLong(NBT_STEP) == now
+                && missile.getPersistentData().getLong(NBT_STEP_WRITE) == write.gameTime;
     }
 
     /**
@@ -75,29 +87,33 @@ public final class FlightPublisher {
             return true;
         }
         if (!FlightCore.enabled()) {
-            return MissileSteering.apply(missile, desiredDir, profile, terminal);
+            return stepUnlocked(missile, desiredDir, profile, terminal, distAim, speedCap);
         }
         if (missile == null || profile == null || desiredDir == null || desiredDir.lengthSqr() < 1.0e-10) {
             return false;
         }
         if (MissileBurnout.inWetAscent(missile)) return false;
+        return stepUnlocked(missile, desiredDir, profile, terminal, distAim, speedCap);
+    }
+
+    /** 关 flightCore 时也走同一套积分，避免旧舵面把最低速和固定转角补回来。 */
+    public static boolean stepUnlocked(Entity missile, Vec3 desiredDir, MissileFlightProfile profile,
+                                       boolean terminal, double distAim, double speedCap) {
+        if (missile == null || profile == null || desiredDir == null || desiredDir.lengthSqr() < 1.0e-10) {
+            return false;
+        }
+        rememberMotion(missile);
         FlightSample sample = capture(missile, desiredDir, profile, terminal, distAim);
         if (speedCap > 0.0) sample.maxSpeed = Math.max(sample.maxSpeed, speedCap);
-        double speed = Math.sqrt(sample.vx * sample.vx + sample.vy * sample.vy + sample.vz * sample.vz);
-        boolean near = distAim < Math.max(speed * 2.0, FUSE_BLOCKS);
-        boolean fresh = FlightCore.bank().hasFresh(sample.uuidMost, sample.uuidLeast, sample.gameTime);
-        if (terminal || near || !fresh) {
-            apply(missile, FlightCore.integrateNow(sample));
-            return !SeekerGLimit.overshot(missile);
-        }
-        FlightCore.offer(sample);
-        return true;
+        apply(missile, FlightCore.integrateNow(sample));
+        return !SeekerGLimit.overshot(missile);
     }
 
     /** 弹药防空弹等同 tick 同步积分。高抛和炸弹不走这里。 */
     public static void steerNow(Entity missile, Vec3 desiredDir, MissileFlightProfile profile,
                                 boolean terminal, double speedCap) {
         if (missile == null || profile == null || desiredDir == null || desiredDir.lengthSqr() < 1.0e-10) return;
+        rememberMotion(missile);
         FlightSample sample = capture(missile, desiredDir, profile, terminal, 1.0e9);
         sample.aero = true;
         sample.aam = false;
@@ -109,6 +125,11 @@ public final class FlightPublisher {
         if (com.yourname.radaraddon.munition.runtime.MunitionRuntime.managed(missile)) return;
         if (missile == null || write == null) return;
         if (!Double.isFinite(write.vx) || !Double.isFinite(write.vy) || !Double.isFinite(write.vz)) return;
+        long now = gameTime(missile);
+        var stepTag = missile.getPersistentData();
+        if (!FlightStepGuard.accept(stepTag.getLong(NBT_STEP), stepTag.getLong(NBT_STEP_WRITE), write.gameTime, now)) {
+            return;
+        }
         Vec3 entVel = MunitionKinematics.toEntityDir(missile, new Vec3(write.vx, write.vy, write.vz));
         missile.setDeltaMovement(entVel.x, entVel.y, entVel.z);
         missile.setNoGravity(!write.gravity);
@@ -131,6 +152,8 @@ public final class FlightPublisher {
             MissileBurnout.captureCoastSpeed(missile);
             missile.setNoGravity(!MissileBurnout.wantsGravity(missile));
         }
+        missile.getPersistentData().putLong(NBT_STEP, now);
+        missile.getPersistentData().putLong(NBT_STEP_WRITE, write.gameTime);
     }
 
     private static FlightSample capture(Entity missile, Vec3 desired, MissileFlightProfile profile,
@@ -144,7 +167,7 @@ public final class FlightPublisher {
         s.px = worldPos.x;
         s.py = worldPos.y;
         s.pz = worldPos.z;
-        Vec3 vel = MunitionKinematics.worldDelta(missile);
+        Vec3 vel = motionForStep(missile);
         s.vx = vel.x;
         s.vy = vel.y;
         s.vz = vel.z;
@@ -155,25 +178,25 @@ public final class FlightPublisher {
         s.aero = !bomb && !profile.useGravity();
         s.maxAoADeg = MAX_AOA_DEG;
         s.inducedK = profile.turnEnergyLoss();
+        s.dragCoeff = profile.dragCoeff();
+        s.inducedCoeff = profile.inducedCoeff();
         var tag = missile.getPersistentData();
-        if (s.aero && tag.contains(NBT_BODY_X)) {
+        boolean frozen = tag.getLong(NBT_PRE_TICK) == s.gameTime && tag.contains(NBT_PRE_VX);
+        boolean frozenBody = frozen && tag.getInt(NBT_PRE_HAS_BODY) == 1;
+        if (s.aero && frozenBody) {
+            Vec3 stored = new Vec3(tag.getDouble(NBT_PRE_BX), tag.getDouble(NBT_PRE_BY), tag.getDouble(NBT_PRE_BZ));
+            Vec3 body = MunitionKinematics.toWorldDir(missile, stored);
+            s.bodyX = body.x;
+            s.bodyY = body.y;
+            s.bodyZ = body.z;
+            alignBodyToVelocity(s, body, vel, kind);
+        } else if (s.aero && !frozen && tag.contains(NBT_BODY_X)) {
             Vec3 stored = new Vec3(tag.getDouble(NBT_BODY_X), tag.getDouble(NBT_BODY_Y), tag.getDouble(NBT_BODY_Z));
             Vec3 body = MunitionKinematics.toWorldDir(missile, stored);
             s.bodyX = body.x;
             s.bodyY = body.y;
             s.bodyZ = body.z;
-            if (kind.isIr() && vel.lengthSqr() > 1.0e-6) {
-                double sp = vel.length();
-                double bl = Math.sqrt(body.x * body.x + body.y * body.y + body.z * body.z);
-                double align = bl > 1.0e-6
-                        ? (body.x * vel.x + body.y * vel.y + body.z * vel.z) / (bl * sp)
-                        : 1.0;
-                if (align < 0.0) {
-                    s.bodyX = vel.x / sp;
-                    s.bodyY = vel.y / sp;
-                    s.bodyZ = vel.z / sp;
-                }
-            }
+            alignBodyToVelocity(s, body, vel, kind);
         } else {
             double sp = vel.length();
             if (sp > 1.0e-6) {
@@ -219,5 +242,54 @@ public final class FlightPublisher {
             s.powered = false;
         }
         return s;
+    }
+
+    private static void alignBodyToVelocity(FlightSample s, Vec3 body, Vec3 vel, AamKind kind) {
+        if (!kind.isIr() || vel.lengthSqr() <= 1.0e-6) return;
+        double sp = vel.length();
+        double bl = Math.sqrt(body.x * body.x + body.y * body.y + body.z * body.z);
+        double align = bl > 1.0e-6
+                ? (body.x * vel.x + body.y * vel.y + body.z * vel.z) / (bl * sp)
+                : 1.0;
+        if (align < 0.0) {
+            s.bodyX = vel.x / sp;
+            s.bodyY = vel.y / sp;
+            s.bodyZ = vel.z / sp;
+        }
+    }
+
+    private static void rememberMotion(Entity missile) {
+        if (missile == null) return;
+        long now = gameTime(missile);
+        var tag = missile.getPersistentData();
+        if (tag.getLong(NBT_PRE_TICK) == now && tag.contains(NBT_PRE_VX)) return;
+        Vec3 vel = MunitionKinematics.worldDelta(missile);
+        if (vel == null) vel = Vec3.ZERO;
+        tag.putLong(NBT_PRE_TICK, now);
+        tag.putDouble(NBT_PRE_VX, vel.x);
+        tag.putDouble(NBT_PRE_VY, vel.y);
+        tag.putDouble(NBT_PRE_VZ, vel.z);
+        if (tag.contains(NBT_BODY_X)) {
+            tag.putInt(NBT_PRE_HAS_BODY, 1);
+            tag.putDouble(NBT_PRE_BX, tag.getDouble(NBT_BODY_X));
+            tag.putDouble(NBT_PRE_BY, tag.getDouble(NBT_BODY_Y));
+            tag.putDouble(NBT_PRE_BZ, tag.getDouble(NBT_BODY_Z));
+        } else {
+            tag.putInt(NBT_PRE_HAS_BODY, 0);
+        }
+    }
+
+    private static Vec3 motionForStep(Entity missile) {
+        var tag = missile.getPersistentData();
+        if (tag.getLong(NBT_PRE_TICK) == gameTime(missile) && tag.contains(NBT_PRE_VX)) {
+            return new Vec3(tag.getDouble(NBT_PRE_VX), tag.getDouble(NBT_PRE_VY), tag.getDouble(NBT_PRE_VZ));
+        }
+        Vec3 live = MunitionKinematics.worldDelta(missile);
+        return live == null ? Vec3.ZERO : live;
+    }
+
+    private static long gameTime(Entity missile) {
+        if (missile.level() != null) return missile.level().getGameTime();
+        return missile.tickCount;
     }
 }

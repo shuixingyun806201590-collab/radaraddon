@@ -477,6 +477,7 @@ public class ServerEvents {
 
     @SubscribeEvent
     public static void onExplosionDetonate(ExplosionEvent.Detonate event) {
+        if(event.getExplosion() instanceof com.yourname.radaraddon.destruction.DestructionExplosion)return;
         Explosion explosion = event.getExplosion();
         Entity source = explosion.getExploder();
 

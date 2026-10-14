@@ -196,29 +196,8 @@ public class LoyalWingmanEntity extends OrientedContraptionEntity {
 	}
 
 	private void tickRemotePods() {
-		if (!(this.level() instanceof ServerLevel sl) || this.getContraption() == null) return;
-		WingmanPodServer.tick(this);
-		if ((this.tickCount % 5) != 0) return;
-		BlockPos station = !this.stationPos.equals(BlockPos.ZERO)
-				? this.stationPos
-				: DroneStationIndex.stationOf(this.getUUID());
-		for (var e : this.getContraption().presentBlockEntities.entrySet()) {
-			if (!(e.getValue() instanceof com.yourname.radaraddon.block.entity.LaserTargetingPodBlockEntity pod)) {
-				continue;
-			}
-			if (pod.getUser() == null) continue;
-			if (pod.getLevel() != sl) {
-				pod.setLevel(sl);
-			}
-			if (this.lockShipId != 0L) {
-				pod.setLockedShipId(this.lockShipId);
-			}
-			pod.refreshRackCache();
-			BlockPos key = com.yourname.radaraddon.wingman.WingmanPilotIndex.stationOf(pod.getUser());
-			if (key == null) key = station;
-			pod.syncRacksToUserKeyed(key != null ? key : e.getKey());
-		}
-	}
+        WingmanPodServer.tick(this);
+    }
 
 	@Override
 	public boolean collisionEnabled() {
@@ -914,6 +893,7 @@ public class LoyalWingmanEntity extends OrientedContraptionEntity {
 
 	@Override
 	protected void writeAdditional(CompoundTag compound, boolean spawnPacket) {
+        com.yourname.radaraddon.eo.EoWingmanStations.flush(this);
 		super.writeAdditional(compound, spawnPacket);
 		compound.putInt("WingmanMode", mode.ordinal());
 		compound.putLong("HomeRack", homeRack.asLong());
@@ -963,6 +943,7 @@ public class LoyalWingmanEntity extends OrientedContraptionEntity {
 
 	@Override
 	public void remove(RemovalReason reason) {
+        com.yourname.radaraddon.eo.EoWingmanStations.remove(this);
 		if (reason != null && reason.shouldDestroy()) {
 			AirborneCrewBus.forgetEntity(this.getUUID());
 			BlockPos st = this.stationPos;

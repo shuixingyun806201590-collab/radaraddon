@@ -157,10 +157,10 @@ public final class BombDropSafe {
                 || arrow instanceof com.yourname.radaraddon.bread.entity.GroundnuclearcruisemissiletansheEntity) {
             if (arrow instanceof com.yourname.radaraddon.bread.entity.NuclearbombtansheEntity) {
                 com.yourname.radaraddon.bread.procedures.Nuke_dynamite_explodeProcedure.executeAirbomb(
-                        arrow.level(), x, y, z);
+                        arrow.level(), x, y, z, arrow);
             } else {
                 com.yourname.radaraddon.bread.procedures.Nuke_dynamite_explodeProcedure.execute(
-                        arrow.level(), x, y, z);
+                        arrow.level(), x, y, z, arrow);
             }
             com.yourname.radaraddon.munitions.TaovNukeStrike.onNuclearBomb(arrow.level(), x, y, z, arrow);
         } else if (arrow instanceof com.yourname.radaraddon.bread.entity.FireBombtansheEntity) {

@@ -57,7 +57,7 @@ public class ExplosionblastworkProcedure {
 				}
 			}
 		}
-		com.yourname.radaraddon.munitions.BlastDestroyPass.crater(world, x, y, z, 17, 13, true);
+
 		while (particleRadius < 10 && !no_air) {
 			block2 = (world.getBlockState(
 					BlockPos.containing(x + 0 + Mth.nextInt(RandomSource.create(), -1, 1) * particleRadius, y + 0 + Mth.nextInt(RandomSource.create(), -1, 1) * particleRadius, z + 0 + Mth.nextInt(RandomSource.create(), -1, 1) * particleRadius)));

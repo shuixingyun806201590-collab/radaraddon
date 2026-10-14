@@ -147,10 +147,14 @@ public final class MunitionRuntime {
             // Motor timing is per physics tick, independent of staggered seeker observations.
             if(r.kind==com.yourname.radaraddon.ordnance.OrdinanceAssembly.KIND)
                 com.yourname.radaraddon.ordnance.OrdinanceIgnition.observe(level,r.representation,r.state,r.command);
-            if(r.definition.guidance()!=MunitionGuidanceAdapter.NONE && (!r.guidanceObserved
-                    || Math.floorMod(now,4)==Math.floorMod(r.id.hashCode(),4))) {
+            boolean optical=com.yourname.radaraddon.eo.OpticalWeaponService.owns(r.representation);
+            int observationPeriod=optical?2:4;
+            if((r.definition.guidance()!=MunitionGuidanceAdapter.NONE || optical) && (!r.guidanceObserved
+                    || Math.floorMod(now,observationPeriod)==Math.floorMod(r.id.hashCode(),observationPeriod))) {
                 r.command.guidance.clear();
-                r.definition.guidance().observe(level,r.representation,r.state,r.command);
+                if(optical)
+                    com.yourname.radaraddon.eo.OpticalSeekerAdapter.observe(level,r.representation,r.state,r.command);
+                else r.definition.guidance().observe(level,r.representation,r.state,r.command);
                 r.guidanceObserved=true;
             }
             FlightKernel.step(r.profile,r.state,r.command,r.environment,r.result,r.scratch);
@@ -354,7 +358,7 @@ public final class MunitionRuntime {
             }
         }
         r.committing=true; r.terminated=true; // Guard precedes any reentrant explosion callbacks.
-                RepresentationAdapter.apply(r.representation,r);
+        RepresentationAdapter.apply(r.representation,r);
         Vec3 p=r.impact;
         try {
             Entity target=r.impactEntity==null?null:level.getEntity(r.impactEntity);

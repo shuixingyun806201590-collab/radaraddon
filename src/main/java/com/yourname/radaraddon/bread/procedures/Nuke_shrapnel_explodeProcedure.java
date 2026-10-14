@@ -16,11 +16,12 @@ public class Nuke_shrapnel_explodeProcedure {
 		if (immediatesourceentity == null)
 			return;
 		if (com.yourname.radaraddon.munitions.WeaponFxGate.skipForeign(immediatesourceentity)) return;
+        if (!com.yourname.radaraddon.destruction.WeaponDestruction.beginTerminal(immediatesourceentity, new net.minecraft.world.phys.Vec3(x,y,z), 5)) return;
 		if (!immediatesourceentity.level().isClientSide())
 			immediatesourceentity.discard();
 		com.yourname.radaraddon.munitions.AiCombatMass.onBurst(world, x, y, z, 5, immediatesourceentity);
 		if (world instanceof Level _level && !_level.isClientSide())
-			_level.explode(null, x, y, z, 5, Level.ExplosionInteraction.BLOCK);
+			_level.explode(null, x, y, z, 5, Level.ExplosionInteraction.NONE);
 		if (world instanceof Level _level) {
 			if (!_level.isClientSide()) {
 				_level.playSound(null, BlockPos.containing(x, y, z), ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation("radaraddon:explode_far_sound4")), SoundSource.NEUTRAL, 20,

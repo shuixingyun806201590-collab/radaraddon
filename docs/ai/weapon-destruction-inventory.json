@@ -1,0 +1,328 @@
+{
+  "baseline": "5f796a6",
+  "status": "source_migration_candidate_game_acceptance_pending",
+  "groups": {
+    "air_bombs": [
+      {
+        "source": "bread/procedures/BombexplodeProcedure.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      },
+      {
+        "source": "bread/procedures/LittleBombexplodeProcedure.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      },
+      {
+        "source": "bread/procedures/MediumBombexplodeProcedure.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      },
+      {
+        "source": "bread/procedures/GlideBombexplodeProcedure.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      },
+      {
+        "source": "bread/procedures/ClusterBombexplodebyhitProcedure.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      },
+      {
+        "source": "bread/procedures/ClusterBombexplodebyexplosionProcedure.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      }
+    ],
+    "missiles_rockets_mortars": [
+      {
+        "source": "bread/procedures/AgmexplodeProcedure.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      },
+      {
+        "source": "bread/procedures/Agm2explodeProcedure.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      },
+      {
+        "source": "bread/procedures/AgmVsBlastHelper.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      },
+      {
+        "source": "bread/procedures/Antitankmissile1explodeProcedure.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      },
+      {
+        "source": "bread/procedures/CloseMissileexplodeProcedure.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      },
+      {
+        "source": "bread/procedures/FarMissileexplodeProcedure.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      },
+      {
+        "source": "bread/procedures/GroundMissileexplodeProcedure.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      },
+      {
+        "source": "bread/procedures/Missile2explodeProcedure.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      },
+      {
+        "source": "bread/procedures/MissileexplodeProcedure.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      },
+      {
+        "source": "bread/procedures/FarRocketexplodeProcedure.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      },
+      {
+        "source": "bread/procedures/Rocket_explodeProcedure.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      },
+      {
+        "source": "bread/procedures/MortarammoexplodeProcedure.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      },
+      {
+        "source": "bread/procedures/MortarfireammoexplodeProcedure.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      },
+      {
+        "source": "bread/procedures/MortarairbursttrailProcedure.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      }
+    ],
+    "own_cbc_projectiles": [
+      {
+        "source": "munitions/big_cannon/CannonMissileProjectile.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      },
+      {
+        "source": "munitions/big_cannon/GuidedShellProjectile.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      },
+      {
+        "source": "munitions/big_cannon/RAPProjectile.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      },
+      {
+        "source": "munitions/big_cannon/NavalFuzedShellProjectile.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      },
+      {
+        "source": "munitions/big_cannon/NavalBurst.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      },
+      {
+        "source": "munitions/big_cannon/ClusterSubProjectile.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      },
+      {
+        "source": "munitions/big_cannon/NavalShellBreach.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      },
+      {
+        "source": "munitions/big_cannon/NavalApImpact.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      },
+      {
+        "source": "munitions/rocket/HeavyRocketProjectile.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      },
+      {
+        "source": "mixin/cbc/MixinOwnCannonDestruction.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      }
+    ],
+    "modular_torpedo_mine": [
+      {
+        "source": "ordnance/OrdinanceWarhead.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      },
+      {
+        "source": "torpedo/TorpedoOps.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      },
+      {
+        "source": "minefield/BreadMineBoom.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      },
+      {
+        "source": "munitions/EarthPenetratorOps.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      },
+      {
+        "source": "munition/runtime/MunitionPenetrationAdapter.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      },
+      {
+        "source": "munitions/ClusterSubOps.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      },
+      {
+        "source": "munitions/TaovHeBlast.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      },
+      {
+        "source": "munitions/BlastDestroyPass.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      }
+    ],
+    "heat_cookoff_small_arms": [
+      {
+        "source": "fire/FireSpreadHandler.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      },
+      {
+        "source": "block/entity/FireBlockEntity.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      },
+      {
+        "source": "munitions/BreadSpreadFields.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      },
+      {
+        "source": "bread/procedures/Fireball_tanshe_explodeProcedure.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      },
+      {
+        "source": "magazine/MagazinePartialBlast.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      },
+      {
+        "source": "rcws/RcwsShellFlight.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      },
+      {
+        "source": "rcws/RcwsGuns.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      },
+      {
+        "source": "aps/CiwsVsTargeting.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      },
+      {
+        "source": "bread/procedures/FireBombexplodeProcedure.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      },
+      {
+        "source": "bread/procedures/GasBombexplodeProcedure.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      }
+    ],
+    "nuclear_zero_blocks": [
+      {
+        "source": "bread/procedures/Nuke_dynamite_explodeProcedure.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      },
+      {
+        "source": "bread/procedures/Nuke_shrapnel_explodeProcedure.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      },
+      {
+        "source": "munitions/NukeDetonationGuard.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      },
+      {
+        "source": "munitions/big_cannon/NavalNukeShellProjectile.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      },
+      {
+        "source": "munitions/TaovNukeStrike.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      }
+    ],
+    "visual_only": [
+      {
+        "source": "bread/procedures/ExplosionblastworkProcedure.java",
+        "source_migrated": true,
+        "game_test": "pending"
+      }
+    ]
+  },
+  "excluded": {
+    "combat/TorpedoNetOps.java": "Existing external CBCMS torpedo-net wear; external projectile behavior not taken over.",
+    "munitions/big_cannon/IlluminationShellProjectile.java": "Temporary light removal, not weapon structural damage.",
+    "wreck/AiWreckOps.java": "Existing TAOV AI death cleanup; nuclear policy explicitly preserves this.",
+    "magazine/MagazineCookoff.java": "Removal of already-detonated magazine blocks and inventory accounting retained; surrounding damage uses MagazinePartialBlast.",
+    "ordnance/OrdinanceLaunch.java": "Assembly consumed at launch; not hit damage."
+  },
+  "remaining_validation": [
+    "Game Forge event cancellation, containers/drops, same-state block replacement",
+    "Moving/inverted VS ships and overlapping ships",
+    "Normal save/reload with CBC ledger and pending service jobs",
+    "1/8/32 bursts: full MSPT, completion delay, unknown chunks, client frame time",
+    "All weapon entries in this inventory need gameplay evidence; source migration is not full acceptance"
+  ],
+  "retained_nonstructural": [
+    "munitions/big_cannon/ClusterMunitionProjectile.java",
+    "munitions/big_cannon/EMPProjectile.java",
+    "munitions/big_cannon/GasShellProjectile.java",
+    "bread/procedures/FarRocketClusterTrail.java",
+    "bread/procedures/FarRocketWpExplode.java",
+    "bread/procedures/FireBombexplodebyhitProcedure.java",
+    "bread/procedures/FireBombexplodebyexplosionProcedure.java",
+    "bread/procedures/MortargasammoexplodeProcedure.java",
+    "bread/procedures/PortableantimissilemissiletansheexplodeProcedure.java",
+    "bread/procedures/Portable_aps_lifeProcedure.java",
+    "bread/procedures/Shellrackexplode2Procedure.java",
+    "bread/procedures/ShellrackexplodeProcedure.java",
+    "bread/procedures/WhitePhosphorusSubExplode.java"
+  ],
+  "retained_nonstructural_note": "Existing NONE explosions, smoke/EMP/container effects remain; fire structural damage delegates to shared heat service. These are not certified gameplay passes.",
+  "implementation_gaps": [
+    "Queued event admission has no disk-spooled hard memory ceiling; active work, ray radius and per-tick visits/commits are bounded, backlog is not.",
+    "Immediate AP contact settlement remains synchronous so penetration can stop correctly; it is not charged to the HE tick budget.",
+    "Candidate sorting and Forge affected-block callbacks are not preemptible; 4ms is a cooperative target, not a hard deadline.",
+    "If a ship transform is initially unavailable the job waits and captures the first usable frame; exact historical impact-frame recovery is not implemented.",
+    "Owner UUID is saved, but Forge source attribution after the projectile is discarded/restart is incomplete.",
+    "Manual legacy living-damage loops retain damage grades; per-entity Forge cancellation/filters require a separate complete audit."
+  ]
+}

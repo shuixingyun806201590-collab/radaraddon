@@ -35,6 +35,7 @@ public class Rocket_explodeProcedure {
 			return;
 		if (com.yourname.radaraddon.munition.runtime.MunitionRuntime.interceptImpact(immediatesourceentity, new Vec3(x,y,z))) return;
 		if (com.yourname.radaraddon.munitions.WeaponFxGate.skipForeign(immediatesourceentity)) return;
+		if (!com.yourname.radaraddon.destruction.WeaponDestruction.beginTerminal(immediatesourceentity, new Vec3(x,y,z), 3)) return;
 		com.yourname.radaraddon.munitions.WeaponSpectacle.from(world, x, y, z, immediatesourceentity);
 		double velocity = 0;
 		double t = 0;
@@ -56,22 +57,9 @@ public class Rocket_explodeProcedure {
 			}
 		}
 		velocity = Math.sqrt(Math.pow(immediatesourceentity.getDeltaMovement().x(), 2) + Math.pow(immediatesourceentity.getDeltaMovement().y(), 2) + Math.pow(immediatesourceentity.getDeltaMovement().z(), 2));
-		if (velocity > 1.0E-6) {
-		while (!(world.getBlockState(BlockPos.containing(x, y, z))).is(BlockTags.create(new ResourceLocation("radaraddon:era")))
-				&& !(world.getBlockState(BlockPos.containing(x, y, z))).is(BlockTags.create(new ResourceLocation("radaraddon:fencearmor")))
-				&& world.getBlockState(BlockPos.containing(x + 0.5 + (immediatesourceentity.getDeltaMovement().x() / velocity) * t, y + 0.5 + (immediatesourceentity.getDeltaMovement().y() / velocity) * t,
-						z + 0.5 + (immediatesourceentity.getDeltaMovement().z() / velocity) * t))
-						.getDestroySpeed(world, BlockPos.containing(x + 0.5 + (immediatesourceentity.getDeltaMovement().x() / velocity) * t, y + 0.5 + (immediatesourceentity.getDeltaMovement().y() / velocity) * t,
-								z + 0.5 + (immediatesourceentity.getDeltaMovement().z() / velocity) * t)) > 0
-				&& t < 2) {
-			world.destroyBlock(BlockPos.containing(x + 0.5 + (immediatesourceentity.getDeltaMovement().x() / velocity) * t, y + 0.5 + (immediatesourceentity.getDeltaMovement().y() / velocity) * t,
-					z + 0.5 + (immediatesourceentity.getDeltaMovement().z() / velocity) * t), false);
-			t = t + 1;
-		}
-		}
 		com.yourname.radaraddon.munitions.AiCombatMass.onBurst(world, x, y, z, 3, immediatesourceentity);
 		if (world instanceof Level _level && !_level.isClientSide())
-			_level.explode(null, x, y, z, 3, Level.ExplosionInteraction.BLOCK);
+			com.yourname.radaraddon.destruction.WeaponDestruction.highExplosive(world, immediatesourceentity, x, y, z, 3);
 		
 		Explosionshrapnel2Procedure.execute(world, x, y, z);
 		{

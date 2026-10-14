@@ -79,6 +79,7 @@ public final class LaserSpotGuidance {
 
     public static void tagFromPod(Entity munition, UUID spotId, BlockPos podPos) {
         if (munition == null) return;
+        if (com.yourname.radaraddon.eo.OpticalWeaponService.owns(munition)) return;
         CompoundTag tag = munition.getPersistentData();
         if (spotId != null) tag.putUUID(NBT_SPOT, spotId);
         tag.putBoolean(NBT_FROM_POD, true);
@@ -146,6 +147,7 @@ public final class LaserSpotGuidance {
     @Nullable
     public static Vec3 resolveLaserPoint(LevelAccessor world, Entity munition) {
         if (munition == null) return null;
+        if (com.yourname.radaraddon.eo.OpticalWeaponService.owns(munition)) return null;
         boolean far = isFarLaserRocket(munition);
         if (isLaserCapable(munition)) {
             LaserIlluminationSnap illum = LaserIlluminationIndex.pick(world, munition, far);
@@ -235,6 +237,7 @@ public final class LaserSpotGuidance {
      */
     public static boolean tryMitlGuide(LevelAccessor world, Entity munition, double speedScale, double turnCap) {
         if (munition == null) return false;
+        if (com.yourname.radaraddon.eo.OpticalWeaponService.guide(munition)) return true;
         CompoundTag tag = munition.getPersistentData();
         boolean coord = tag.getBoolean("radaraddon_gps_only") || JdamGpsSteer.coordMode(munition);
         boolean fromPod = tag.getBoolean(NBT_FROM_POD);
@@ -407,6 +410,7 @@ public final class LaserSpotGuidance {
     /** VS 舰锁：手动瞄准或吊舱仍在 L 线控时让路。 */
     public static boolean shouldSkipVsGuidance(Entity missile, ServerLevel level) {
         if (missile == null || level == null) return false;
+        if (com.yourname.radaraddon.eo.OpticalWeaponService.owns(missile)) return true;
         CompoundTag tag = missile.getPersistentData();
         if (tag.getBoolean(NBT_MANUAL)) return true;
         if (tag.getBoolean(LaserPointerOps.NBT_WIRED)) return true;

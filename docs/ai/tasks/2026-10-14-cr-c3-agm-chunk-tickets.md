@@ -1,6 +1,6 @@
 # C3 旧 AGM 飞行区块票
 
-- 类型：**代码**（基线数据来自 [G2](2026-10-14-cr-g2-chunk-baseline.md)）｜优先：高｜状态：待返修｜owner：Grok（本会话 g5+c7+c3+c10）｜构建负责人：Grok｜reviewer：GPT 或 Claude
+- 类型：**代码**（基线数据来自 [G2](2026-10-14-cr-g2-chunk-baseline.md)）｜优先：高｜owner：待指定｜reviewer：GPT 或 Claude
 - 基线：main `b69fbb0`｜相关：[terrain-perf](2026-10-13-munition-terrain-perf-grok.md)、[AGM 总卡](2026-10-13-agm-complete-grok.md)
 
 ## 问题
@@ -17,10 +17,10 @@
 - AGM 飞行/命中行为不变（远距不在未加载区块里穿地、不丢目标）：交 G2 复测。
 - 本机编译通过。
 
-## 本轮交付（待返修，未打包）
-- P0：`AmmoChunkLeases.report` + `WeaponFlightChunkSupport.report` 挂到 `/radar_munition status`。
-- 半径：`WeaponFlightTicketMath.radius` = `clamp(ceil(|v|/16)+1, 1, 4)`，航弹 2。
-- 跨块：先 `addRegionTicket` 新中心，旧票 `delayDropAt = now+1` 再摘。
-- P1 ThreadLocal：**未证实收益**，未改 `ShipRayQuery`。
-- MSPT 前后对比交 G2，**运行待验**。不迁 AGM 进 `MunitionTypes`。
-- 替身：`python tools/ai/test_c3_flight_radius.py`。
+## 审查结论（2026-10-14 Claude，静态审查，未运行）
+**结论：驳回。**
+- 提交 `338a202`（分支 `cr-half-g5-c7-c3-c10`，基线 `78bab59`）**编译不过**：`AiMissileDbg` 已删但 `ai/AiMissileShip.java:94-96,109,177,196,232`、`deadlystrike/DsMissileShipAirframe.java:66-72` 仍调用；`MunitionEvents.java:58` 引用分支内不存在的 `MunitionSalvoOps`。“compileJava 过/已部署”来自本机未提交工作区，不能作验收依据。
+- 返修前先合 main（与 main 在 `MissileGuidanceSystem`/`DsFireGate`/`MunitionRuntime`/`CloseMissileCommand`/`GlideBombGuidance` 有代码冲突），每张卡单独提交，用提交本身构建再取证。
+- 回归：`WeaponFlightTicketMath.MISSILE_MIN = 1`，水平速度为 0 时半径 1；同仓 `WeaponFlightChunkSupport.java:61` 注释明确“禁止改成 1（level 32 只 block-tick，弹会冻在空中）”。僚机/垂发远离玩家会冻住，导弹 40 tick 后被 discard。`test_c3_flight_radius.py` 把 `radius(0,0,false)==1` 写成断言，须改。速度 ≤16 时半径 2 也比原来的 4 少了 entity-tick 圈。
+- P0 诊断失真：`WeaponFlightChunkSupport.java:151` 用 `radius <= BOMB_RADIUS` 判航弹，低速导弹被计为航弹。
+- 先加新票、延迟摘旧票的实现本身无泄漏，可保留。

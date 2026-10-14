@@ -2,8 +2,10 @@ package com.yourname.radaraddon;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 
@@ -125,6 +127,11 @@ public final class RadarSeaMask {
         int declared = declaredSea(level);
         int minY = level.getMinBuildHeight();
         int maxY = level.getMaxBuildHeight() - 1;
+        if (level instanceof ServerLevel server) {
+            LevelChunk chunk = server.getChunkSource().getChunkNow(x >> 4, z >> 4);
+            if (chunk == null) return declared;
+            return seaFromChunk(chunk, x, z, declared, minY, maxY);
+        }
         if (!level.hasChunk(x >> 4, z >> 4)) return declared;
         int surface;
         try {
@@ -136,7 +143,25 @@ public final class RadarSeaMask {
         if (hasFluid(level, x, surface - 1, z, minY, maxY)) {
             return Mth.clamp(surface, minY, maxY);
         }
-        // 干燥超平坦 / 自定义低地：声明海平面在半空，用地表当有效海面
+        return dryOrDeclared(surface, declared, minY, maxY);
+    }
+
+    private static int seaFromChunk(LevelChunk chunk, int x, int z, int declared, int minY, int maxY) {
+        int surface;
+        try {
+            // Level.getHeight 是区块高度再加 1，这里保持同一含义。
+            surface = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) + 1;
+        } catch (Throwable t) {
+            return declared;
+        }
+        if (hasFluid(chunk, x, declared - 1, z, minY, maxY)) return declared;
+        if (hasFluid(chunk, x, surface - 1, z, minY, maxY)) {
+            return Mth.clamp(surface, minY, maxY);
+        }
+        return dryOrDeclared(surface, declared, minY, maxY);
+    }
+
+    private static int dryOrDeclared(int surface, int declared, int minY, int maxY) {
         if (surface < declared - DRY_BELOW_SEA) {
             return Mth.clamp(surface, minY, maxY);
         }
@@ -147,6 +172,15 @@ public final class RadarSeaMask {
         if (y < minY || y > maxY) return false;
         try {
             return !level.getFluidState(new BlockPos(x, y, z)).isEmpty();
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private static boolean hasFluid(LevelChunk chunk, int x, int y, int z, int minY, int maxY) {
+        if (y < minY || y > maxY) return false;
+        try {
+            return !chunk.getFluidState(new BlockPos(x, y, z)).isEmpty();
         } catch (Throwable t) {
             return false;
         }

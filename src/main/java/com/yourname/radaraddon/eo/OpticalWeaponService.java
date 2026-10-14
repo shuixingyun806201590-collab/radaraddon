@@ -1,0 +1,244 @@
+package com.yourname.radaraddon.eo;
+
+import java.util.Map;
+import java.util.UUID;
+import java.util.WeakHashMap;
+import java.util.function.BooleanSupplier;
+import com.yourname.radaraddon.LaserPodRackScan;
+import com.yourname.radaraddon.guidance.AgmFamily;
+import com.yourname.radaraddon.guidance.GuidanceContract;
+import com.yourname.radaraddon.guidance.LaserSpotGuidance;
+import com.yourname.radaraddon.munition.runtime.MunitionRuntime;
+import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.phys.Vec3;
+
+/** Main-thread EO launch boundary. Radar never supplies or replaces this contract. */
+public final class OpticalWeaponService {
+    public static final String NBT_CONTEXT = "radaraddon_eo_weapon_v1";
+    public static final String NBT_PRESET = "radaraddon_eo_preset_v1";
+    private static final ThreadLocal<OpticalLaunchScope> LAUNCH = new ThreadLocal<>();
+    private static final Map<Entity, OpticalFlightState> FLIGHTS = new WeakHashMap<>();
+    private OpticalWeaponService() {}
+
+    private static BlockEntity rackEntity(ServerLevel level,BlockPos rack) {
+        BlockEntity carried=EoWingmanStations.rackEntity(level,rack);
+        return carried!=null?carried:level.isLoaded(rack)?level.getExistingBlockEntity(rack):null;
+    }
+    private static CompoundTag rackData(ServerLevel level,BlockPos rack) {
+        CompoundTag carried=EoWingmanStations.rackData(level,rack);
+        if(carried!=null)return carried;
+        if(!level.isLoaded(rack))return null;
+        BlockEntity be=level.getExistingBlockEntity(rack);return be==null?null:be.getPersistentData();
+    }
+    public static Vec3 rackOrigin(ServerLevel level,BlockPos rack) {
+        Vec3 carried=EoWingmanStations.rackOrigin(level,rack);
+        return carried!=null?carried:com.yourname.radaraddon.bread.procedures.RackVsLaunch.opticalOrigin(level,rack);
+    }
+    public static Vec3 rackDirection(ServerLevel level,BlockPos rack) {
+        Vec3 carried=EoWingmanStations.rackDirection(level,rack);
+        return carried!=null?carried:com.yourname.radaraddon.bread.procedures.RackVsLaunch.seekerBoresight(level,rack.getX(),rack.getY(),rack.getZ());
+    }
+
+    public static WeaponSeekerMode mode(ServerLevel level, BlockPos rack) {
+        if (level == null || rack == null || !VS2ReflectionHelper.isLiveMinecraftLevel(level))
+            return WeaponSeekerMode.VISIBLE;
+        BlockEntity be = rackEntity(level,rack);
+        CompoundTag data = rackData(level,rack);
+        var carriedState=EoWingmanStations.rackState(level,rack);
+        var slot = LaserPodRackScan.classify(level, carriedState==null?level.getBlockState(rack):carriedState, rack, be);
+        // Mixed laser racks are palette-only blocks. Physical capability must not depend on a BE.
+        if (data != null && data.contains(NBT_PRESET)) {
+            WeaponSeekerMode preset=WeaponSeekerMode.parse(data.getCompound(NBT_PRESET).getString("mode"));
+            if (slot != null && LaserPodRackScan.supportsOpticalMode(slot.kind(), preset)) return preset;
+        }
+        if (data != null && (data.getBoolean("坐标模式") || data.getBoolean("radaraddon_gps_only"))
+                && slot != null && LaserPodRackScan.supportsOpticalMode(slot.kind(), WeaponSeekerMode.GPS)) return WeaponSeekerMode.GPS;
+        if (slot != null) {
+            if (LaserPodRackScan.isLaserSeekerKind(slot.kind())) return WeaponSeekerMode.LASER;
+            if (LaserPodRackScan.isDualModeBombKind(slot.kind())) return WeaponSeekerMode.GPS;
+            if (LaserPodRackScan.isOpticalMitlKind(slot.kind())) return WeaponSeekerMode.TV;
+        }
+        return WeaponSeekerMode.VISIBLE;
+    }
+    public static void configure(ServerLevel level, BlockPos rack, WeaponSeekerMode mode) {
+        if (level == null || rack == null || mode == null) return;
+        prepare(level, rack, new WeaponLaunchContext(null, null, mode, null, null, Vec3.ZERO, 0, null, 1688, 1));
+    }
+    /** Explicit persisted coordinate mission; no current sensor lock is needed for GPS. */
+    public static Vec3 savedGpsAim(ServerLevel level, BlockPos rack) {
+        if (level == null || rack == null || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) return null;
+        CompoundTag data=rackData(level,rack);
+        if (data == null || mode(level, rack) != WeaponSeekerMode.GPS) return null;
+        return coordinates(data);
+    }
+    private static Vec3 coordinates(CompoundTag n) {
+        String x="target_x", y="target_y", z="target_z";
+        if (!n.contains(x) || !n.contains(y) || !n.contains(z)) { x="x_target"; y="y_target"; z="z_target"; }
+        if (!n.contains(x) || !n.contains(y) || !n.contains(z)) return null;
+        Vec3 point=new Vec3(n.getDouble(x),n.getDouble(y),n.getDouble(z));
+        return Double.isFinite(point.x)&&Double.isFinite(point.y)&&Double.isFinite(point.z)?point:null;
+    }
+    /** Before consuming a rack. Visible/IR/laser launches require a validated active launch transaction. */
+    public static boolean canLaunchAgm(ServerLevel level, BlockPos rack) {
+        OpticalLaunchScope scope=LAUNCH.get();
+        if(scope!=null&&scope.level==level&&scope.rack.equals(rack)&&validContext(level,scope.context))return true;
+        return savedGpsAim(level,rack)!=null || mode(level,rack)==WeaponSeekerMode.TV;
+    }
+
+    /** Stores configuration intent only. A saved rack never stores a valid target lock. */
+    public static void prepare(ServerLevel level, BlockPos rack, WeaponLaunchContext context) {
+        if (rack==null || !VS2ReflectionHelper.isLiveMinecraftLevel(level) || context == null) return;
+        BlockEntity be = rackEntity(level,rack);
+        CompoundTag data=rackData(level,rack);if(data==null)return;
+        CompoundTag preset = new CompoundTag();
+        preset.putString("mode", context.mode().name()); preset.putInt("code", context.laserCode());
+        preset.putInt("config", context.configVersion());
+        data.put(NBT_PRESET, preset); if(be!=null&&be.getLevel()==level)be.setChanged();
+    }
+    public static void clearPreset(ServerLevel level, BlockPos rack) {
+        if (rack==null || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) return;
+        BlockEntity be = rackEntity(level,rack);
+        CompoundTag data=rackData(level,rack);
+        if (data != null) { data.remove(NBT_PRESET); if(be!=null&&be.getLevel()==level)be.setChanged(); }
+    }
+    public static Entity fire(ServerLevel level, BlockPos rack, WeaponLaunchContext context) {
+        return fireUsing(level, rack, context, () -> LaserPodRackScan.fire(level, rack));
+    }
+    /** Supports assembled mounts without introducing a second launch/nearby-search path. */
+    public static Entity fireUsing(ServerLevel level, BlockPos rack, WeaponLaunchContext context, BooleanSupplier launcher) {
+        if (level == null || rack == null || context == null || launcher == null || LAUNCH.get() != null
+                || !VS2ReflectionHelper.isLiveMinecraftLevel(level) || !validContext(level, context)
+                || !canAcquire(level, rack, context)) return null;
+        OpticalLaunchScope scope = new OpticalLaunchScope(level, rack, context);
+        LAUNCH.set(scope);
+        try {
+            if (!launcher.getAsBoolean()) return null;
+            Entity e = scope.spawned;
+            if(e==null || level.getEntity(e.getUUID())!=e && MunitionRuntime.live(e)==null)return null;
+            OpticalFlightNotifications.launched(level,e,context);
+            return e;
+        } finally { LAUNCH.remove(); }
+    }
+    private static boolean validContext(ServerLevel level, WeaponLaunchContext c) {
+        if (c.target() != null && !level.dimension().location().equals(c.target().dimension())) return false;
+        if (c.mode() == WeaponSeekerMode.TV && c.target() == null) return true;
+        if (c.mode() == WeaponSeekerMode.GPS) return c.aim() != null;
+        if (c.mode() == WeaponSeekerMode.LASER)
+            return c.laserSourceId() != null && OpticalLaserSources.get(level, c.laserSourceId(), c.laserCode()) != null;
+        return c.aim() != null && c.target() != null && c.observedTick() <= level.getGameTime()
+                && level.getGameTime() - c.observedTick() <= 5;
+    }
+    public static boolean canAcquire(ServerLevel level, BlockPos rack, WeaponLaunchContext c) {
+        if (c == null || level == null || rack == null) return false;
+        if (c.mode() == WeaponSeekerMode.GPS || c.mode() == WeaponSeekerMode.LASER) return true;
+        if (c.mode() == WeaponSeekerMode.TV && c.target() == null) return true;
+        if (c.target() == null) return false;
+        // A server-frozen pod observation authorizes launch-and-capture, not a fabricated seeker lock.
+        if (c.podCue()) return validContext(level, c);
+        Vec3 origin = rackOrigin(level,rack);
+        Vec3 axis = rackDirection(level,rack);
+        long skip = EoWingmanStations.rackState(level,rack)!=null?0L
+                :com.yourname.radaraddon.vs2.VsPhysics.shipId(com.yourname.radaraddon.vs2.VsPhysics.shipAt(level, rack));
+        var observation = OpticalVisibilityService.observe(level, origin, c.target(), c.mode().channel(), skip);
+        if (observation == null || observation.position() == null || !observation.visibility().clear() || observation.quality() <= 0) return false;
+        Vec3 line = observation.position().subtract(origin);
+        return line.lengthSqr() < 1.0e-8 || axis.normalize().dot(line.normalize()) >= 0.5;
+    }
+    /** For AI nose launchers: validate their already acquired optical contract at the actual launch point. */
+    public static boolean bindObservedAgm(Entity e, WeaponLaunchContext context) {
+        if(e==null||!(e.level() instanceof ServerLevel level)||context==null||context.mode()!=WeaponSeekerMode.VISIBLE
+                ||!validContext(level,context))return false;
+        long skip=e.getPersistentData().getLong(com.yourname.radaraddon.BreadMissileVsSafety.NBT_LAUNCH_SHIP);
+        OpticalObservation observation=OpticalVisibilityService.observe(level,e.position(),context.target(),OpticalChannel.TV,skip);
+        if(observation==null||observation.position()==null||!observation.visibility().clear()||observation.quality()<.1)return false;
+        Vec3 delta=observation.position().subtract(e.position());
+        if(delta.lengthSqr()>1e-10&&e.getLookAngle().normalize().dot(delta.normalize())<.5)return false;
+        bind(e,context);return true;
+    }
+
+    /** Called after launch velocity stamping, before addFreshEntity and its Join listeners. */
+    public static void bindBeforeSpawn(Entity e, BlockPos rack) {
+        if (e == null || !(e.level() instanceof ServerLevel level) || rack == null || owns(e)) return;
+        OpticalLaunchScope scope = LAUNCH.get();
+        if (scope == null || scope.level != level || !scope.rack.equals(rack) || scope.spawned != null) return;
+        bind(e, scope.context); scope.spawned = e;
+    }
+    /** Returns false before spawn when a fresh imaging weapon has no independently acquired target. */
+    public static boolean defaultAgmBeforeSpawn(Entity e, BlockPos rack) {
+        if (e == null || !(e.level() instanceof ServerLevel level)) return false;
+        if (AgmFamily.role(e) == AgmFamily.NONE) return true;
+        if (owns(e)) { WeaponLaunchContext context=flightContext(e); return context!=null&&validContext(level,context); }
+        CompoundTag n = e.getPersistentData();
+        // Old airborne saves never call this fresh-spawn gate. Explicit coordinates remain fixed missions.
+        Vec3 gps=(n.getBoolean("radaraddon_gps_only") || n.getBoolean("坐标模式")) ? coordinates(n) : null;
+        if(gps==null && rack!=null)gps=savedGpsAim(level,rack);
+        WeaponSeekerMode mode = gps==null?WeaponSeekerMode.VISIBLE:WeaponSeekerMode.GPS;
+        int code = 1688, config = 1;
+        if (rack != null) {
+            CompoundTag data=rackData(level,rack);
+            if (data != null && data.contains(NBT_PRESET)) {
+                CompoundTag p = data.getCompound(NBT_PRESET);
+                if(gps==null)mode = WeaponSeekerMode.parse(p.getString("mode"));
+                code = p.getInt("code"); config = Math.max(1, p.getInt("config"));
+            }
+        }
+        if(mode!=WeaponSeekerMode.TV && gps==null)return false;
+        bind(e, new WeaponLaunchContext(null, rack, mode, gps==null?null:OpticalTargetRef.world(level.dimension().location(),gps),
+                gps, Vec3.ZERO, level.getGameTime(), null, code, config));
+        return true;
+    }
+    private static void bind(Entity e, WeaponLaunchContext context) {
+        CompoundTag n = e.getPersistentData();
+        n.put(NBT_CONTEXT, context.save());
+        n.remove(GuidanceContract.NBT_CONTRACT); n.remove(GuidanceContract.NBT_OWNS);
+        n.remove("target_ship"); n.remove("ai_target_ship"); n.remove("radaraddon_guided");
+        n.remove("radaraddon_track_id"); n.remove("radaraddon_gps_only");
+        n.putBoolean("坐标模式", false); n.putBoolean("锁定模式", false);
+        n.remove(LaserSpotGuidance.NBT_FROM_POD); n.remove(LaserSpotGuidance.NBT_SPOT);
+        FLIGHTS.put(e, new OpticalFlightState(context));
+    }
+    /** The tag, including corrupt/unsupported versions, reserves ownership; fail inertial, never radar. */
+    public static boolean owns(Entity e) { return e != null && e.getPersistentData().contains(NBT_CONTEXT); }
+    public static WeaponLaunchContext flightContext(Entity e) {
+        OpticalFlightState state = state(e); return state == null ? null : state.context;
+    }
+    static OpticalFlightState state(Entity e) {
+        if (!owns(e)) return null;
+        OpticalFlightState state = FLIGHTS.get(e);
+        if (state == null) {
+            WeaponLaunchContext c = WeaponLaunchContext.load(e.getPersistentData().getCompound(NBT_CONTEXT));
+            if (c != null) {
+                state = new OpticalFlightState(c);
+                // A restored intent is not a restored sensor observation. First flight sample must re-observe.
+                if (c.mode() != WeaponSeekerMode.GPS) { state.point = null; state.observedTick = Long.MIN_VALUE; }
+                FLIGHTS.put(e, state);
+            }
+        }
+        return state;
+    }
+    public static boolean guide(Entity e) { return OpticalSeekerAdapter.guide(e); }
+    /** Network intent only. The next authoritative tick submits this direction to the existing flight owner. */
+    public static boolean steerTelevision(Entity e, UUID operator, Vec3 direction) {
+        if (e == null || operator == null || direction == null || !(e.level() instanceof ServerLevel level)
+                || !Double.isFinite(direction.x) || !Double.isFinite(direction.y) || !Double.isFinite(direction.z)
+                || direction.lengthSqr() < 1.0e-12 || !Double.isFinite(direction.lengthSqr())) return false;
+        OpticalFlightState state = state(e);
+        if (state == null || state.context.mode() != WeaponSeekerMode.TV || !operator.equals(state.context.operator())) return false;
+        state.manualDirection = direction.normalize(); state.manualExpires = level.getGameTime() + 5;
+        return true;
+    }
+    public static boolean retarget(ServerLevel level, UUID munition, UUID operator, WeaponLaunchContext next) {
+        if (level == null || munition == null || operator == null || next == null) return false;
+        Entity e = com.yourname.radaraddon.ActiveMissileIndex.resolve(level, munition);
+        WeaponLaunchContext old = flightContext(e);
+        if (old == null || old.mode() != WeaponSeekerMode.TV || next.mode() != WeaponSeekerMode.TV
+                || !operator.equals(old.operator()) || !operator.equals(next.operator()) || !validContext(level, next)) return false;
+        // SurfacePass remains authoritative: selecting the same target cannot erase a missed attack.
+        bind(e, next); return true;
+    }
+}

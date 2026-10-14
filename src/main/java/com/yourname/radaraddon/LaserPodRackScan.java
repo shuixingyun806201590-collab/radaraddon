@@ -317,6 +317,24 @@ public final class LaserPodRackScan {
         return kind == 33;
     }
 
+    public static boolean isOpticalSeekerKind(byte kind) {
+        return kind == 7 || kind == 8 || kind == 18 || kind == 19 || kind == 33 || kind == 9
+                || isLaserSeekerKind(kind) || isDualModeBombKind(kind);
+    }
+
+    /** Physical seeker capability, independent from whatever target the radar currently selected. */
+    public static boolean supportsOpticalMode(byte kind, com.yourname.radaraddon.eo.WeaponSeekerMode mode) {
+        if (mode == null) return false;
+        if (kind == 7 || kind == 8 || kind == 18 || kind == 19) return true;
+        if (kind == 33) return mode == com.yourname.radaraddon.eo.WeaponSeekerMode.TV;
+        if (kind == 9) return mode == com.yourname.radaraddon.eo.WeaponSeekerMode.VISIBLE
+                || mode == com.yourname.radaraddon.eo.WeaponSeekerMode.LASER;
+        if (isLaserSeekerKind(kind)) return mode == com.yourname.radaraddon.eo.WeaponSeekerMode.LASER;
+        if (isDualModeBombKind(kind)) return mode == com.yourname.radaraddon.eo.WeaponSeekerMode.LASER
+                || mode == com.yourname.radaraddon.eo.WeaponSeekerMode.GPS;
+        return false;
+    }
+
     public static boolean isArmKind(byte kind) {
         return kind == 15;
     }
@@ -372,7 +390,7 @@ public final class LaserPodRackScan {
     /** AGM / 空空 / 垂发 / 反辐射等：雷达锁舰制导。 */
     public static boolean isRadarSeekerKind(byte kind) {
         return switch (kind) {
-            case 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 28, 35 -> true;
+            case 9, 10, 11, 12, 13, 14, 15, 16, 17, 20, 21, 28, 35 -> true;
             default -> false;
         };
     }
@@ -920,6 +938,7 @@ public final class LaserPodRackScan {
                 || b instanceof AgmMissile2rackBlock
                 || b instanceof AgmMissile3rackBlock
                 || b instanceof AgmMissile4rackBlock) {
+            if (!com.yourname.radaraddon.eo.OpticalWeaponService.canLaunchAgm(sl, rackPos)) return false;
             AgmMissilerackgoProcedure.execute(sl, rackPos.getX(), rackPos.getY(), rackPos.getZ());
             return true;
         }

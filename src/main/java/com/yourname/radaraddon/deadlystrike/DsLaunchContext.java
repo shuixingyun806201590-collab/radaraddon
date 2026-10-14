@@ -33,6 +33,7 @@ public final class DsLaunchContext {
 		}
 		CompoundTag nbt = entity.getPersistentData();
 		nbt.putBoolean("ai_controlled", true);
+        if (com.yourname.radaraddon.eo.OpticalWeaponService.owns(entity)) return;
 		if (cur.targetShipId != 0L) {
 			nbt.putLong("ai_target_ship", cur.targetShipId);
 			nbt.putLong("target_ship", cur.targetShipId);

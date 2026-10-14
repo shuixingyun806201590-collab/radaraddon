@@ -39,6 +39,7 @@ import com.yourname.radaraddon.bread.procedures.McreatorArrow;
 
 public class AgmMissilerackgoProcedure {
 	public static void execute(LevelAccessor world, double x, double y, double z) {
+		if (!(world instanceof ServerLevel live) || !com.yourname.radaraddon.eo.OpticalWeaponService.canLaunchAgm(live, BlockPos.containing(x,y,z))) return;
 		double fromZ = 0;
 		double fromX = 0;
 		double fromY = 0;
@@ -59,55 +60,44 @@ public class AgmMissilerackgoProcedure {
 				Projectile _entityToSpawn = McreatorArrow.of(new Agm1tansheEntity(MianbaosModernwarfareModEntities.AGM_1TANSHE.get(), projectileLevel), 20, 5);
 				_entityToSpawn.setPos(fromX, fromY, fromZ);
 				_entityToSpawn.shoot(launch.dx(), launch.dy(), launch.dz(), 2, 0);
-				RackVsLaunch.stampShipVelocityBeforeSpawn(_entityToSpawn, projectileLevel, BlockPos.containing(x, y, z));
-				projectileLevel.addFreshEntity(_entityToSpawn);
+				copyLaunchData(world, BlockPos.containing(x, y, z), _entityToSpawn);
 				com.yourname.radaraddon.airborne.PendingPgBind.onSpawned(_entityToSpawn);
+				RackVsLaunch.stampShipVelocityBeforeSpawn(_entityToSpawn, projectileLevel, BlockPos.containing(x, y, z));
+				if (!com.yourname.radaraddon.eo.OpticalWeaponService.defaultAgmBeforeSpawn(_entityToSpawn, BlockPos.containing(x, y, z))) return;
+				if (!projectileLevel.addFreshEntity(_entityToSpawn)) return;
 			}
 		} else if ((world.getBlockState(BlockPos.containing(x, y, z))).getBlock() == MianbaosModernwarfareModBlocks.AGM_MISSILE_2RACK.get()) {
 			if (world instanceof ServerLevel projectileLevel) {
 				Projectile _entityToSpawn = McreatorArrow.of(new Agm2tansheEntity(MianbaosModernwarfareModEntities.AGM_2TANSHE.get(), projectileLevel), 20, 5);
 				_entityToSpawn.setPos(fromX, fromY, fromZ);
 				_entityToSpawn.shoot(launch.dx(), launch.dy(), launch.dz(), 2, 0);
-				RackVsLaunch.stampShipVelocityBeforeSpawn(_entityToSpawn, projectileLevel, BlockPos.containing(x, y, z));
-				projectileLevel.addFreshEntity(_entityToSpawn);
+				copyLaunchData(world, BlockPos.containing(x, y, z), _entityToSpawn);
 				com.yourname.radaraddon.airborne.PendingPgBind.onSpawned(_entityToSpawn);
+				RackVsLaunch.stampShipVelocityBeforeSpawn(_entityToSpawn, projectileLevel, BlockPos.containing(x, y, z));
+				if (!com.yourname.radaraddon.eo.OpticalWeaponService.defaultAgmBeforeSpawn(_entityToSpawn, BlockPos.containing(x, y, z))) return;
+				if (!projectileLevel.addFreshEntity(_entityToSpawn)) return;
 			}
 		} else if ((world.getBlockState(BlockPos.containing(x, y, z))).getBlock() == MianbaosModernwarfareModBlocks.AGM_MISSILE_3RACK.get()) {
 			if (world instanceof ServerLevel projectileLevel) {
 				Projectile _entityToSpawn = McreatorArrow.of(new Agm3tansheEntity(MianbaosModernwarfareModEntities.AGM_3TANSHE.get(), projectileLevel), 20, 5);
 				_entityToSpawn.setPos(fromX, fromY, fromZ);
 				_entityToSpawn.shoot(launch.dx(), launch.dy(), launch.dz(), 2, 0);
-				RackVsLaunch.stampShipVelocityBeforeSpawn(_entityToSpawn, projectileLevel, BlockPos.containing(x, y, z));
-				projectileLevel.addFreshEntity(_entityToSpawn);
+				copyLaunchData(world, BlockPos.containing(x, y, z), _entityToSpawn);
 				com.yourname.radaraddon.airborne.PendingPgBind.onSpawned(_entityToSpawn);
+				RackVsLaunch.stampShipVelocityBeforeSpawn(_entityToSpawn, projectileLevel, BlockPos.containing(x, y, z));
+				if (!com.yourname.radaraddon.eo.OpticalWeaponService.defaultAgmBeforeSpawn(_entityToSpawn, BlockPos.containing(x, y, z))) return;
+				if (!projectileLevel.addFreshEntity(_entityToSpawn)) return;
 			}
 		} else if ((world.getBlockState(BlockPos.containing(x, y, z))).getBlock() == MianbaosModernwarfareModBlocks.AGM_MISSILE_4RACK.get()) {
 			if (world instanceof ServerLevel projectileLevel) {
 				Projectile _entityToSpawn = McreatorArrow.of(new Agm4tansheEntity(MianbaosModernwarfareModEntities.AGM_4TANSHE.get(), projectileLevel), 20, 5);
 				_entityToSpawn.setPos(fromX, fromY, fromZ);
 				_entityToSpawn.shoot(launch.dx(), launch.dy(), launch.dz(), 2, 0);
-				RackVsLaunch.stampShipVelocityBeforeSpawn(_entityToSpawn, projectileLevel, BlockPos.containing(x, y, z));
-				projectileLevel.addFreshEntity(_entityToSpawn);
+				copyLaunchData(world, BlockPos.containing(x, y, z), _entityToSpawn);
 				com.yourname.radaraddon.airborne.PendingPgBind.onSpawned(_entityToSpawn);
-			}
-		}
-		{
-			final Vec3 _center = new Vec3(fromX, fromY, fromZ);
-			List<Entity> _entfound = world.getEntitiesOfClass(Entity.class, new AABB(_center, _center).inflate(1 / 2d), e -> true).stream().sorted(Comparator.comparingDouble(_entcnd -> _entcnd.distanceToSqr(_center))).toList();
-			for (Entity entityiterator : _entfound) {
-				if (entityiterator instanceof Agm1tansheEntity || entityiterator instanceof Agm2tansheEntity
-						|| entityiterator instanceof Agm3tansheEntity || entityiterator instanceof Agm4tansheEntity) {
-					boolean hudBound = com.yourname.radaraddon.airborne.PendingPgBind.alreadyBound(entityiterator);
-					if (hudBound) {
-						continue;
-					}
-					entityiterator.getPersistentData().putBoolean("\u5750\u6807\u6A21\u5F0F", (BlockPersistentNbt.getBoolean(world, BlockPos.containing(x, y, z), "\u5750\u6807\u6A21\u5F0F")));
-					entityiterator.getPersistentData().putBoolean("\u9501\u5B9A\u6A21\u5F0F", (BlockPersistentNbt.getBoolean(world, BlockPos.containing(x, y, z), "\u9501\u5B9A\u6A21\u5F0F")));
-					entityiterator.getPersistentData().putString("\u9891\u9053", (BlockPersistentNbt.getString(world, BlockPos.containing(x, y, z), "\u9891\u9053")));
-					entityiterator.getPersistentData().putDouble("target_x", (BlockPersistentNbt.getDouble(world, BlockPos.containing(x, y, z), "target_x")));
-					entityiterator.getPersistentData().putDouble("target_y", (BlockPersistentNbt.getDouble(world, BlockPos.containing(x, y, z), "target_y")));
-					entityiterator.getPersistentData().putDouble("target_z", (BlockPersistentNbt.getDouble(world, BlockPos.containing(x, y, z), "target_z")));
-				}
+				RackVsLaunch.stampShipVelocityBeforeSpawn(_entityToSpawn, projectileLevel, BlockPos.containing(x, y, z));
+				if (!com.yourname.radaraddon.eo.OpticalWeaponService.defaultAgmBeforeSpawn(_entityToSpawn, BlockPos.containing(x, y, z))) return;
+				if (!projectileLevel.addFreshEntity(_entityToSpawn)) return;
 			}
 		}
 		{
@@ -125,4 +115,14 @@ public class AgmMissilerackgoProcedure {
 			world.setBlock(_bp, _bs, 3);
 		}
 	}
+    private static void copyLaunchData(LevelAccessor world, BlockPos rack, Entity entity) {
+        var n = entity.getPersistentData();
+        n.putBoolean("坐标模式", BlockPersistentNbt.getBoolean(world, rack, "坐标模式"));
+        n.putBoolean("锁定模式", BlockPersistentNbt.getBoolean(world, rack, "锁定模式"));
+        n.putString("频道", BlockPersistentNbt.getString(world, rack, "频道"));
+        n.putDouble("target_x", BlockPersistentNbt.getDouble(world, rack, "target_x"));
+        n.putDouble("target_y", BlockPersistentNbt.getDouble(world, rack, "target_y"));
+        n.putDouble("target_z", BlockPersistentNbt.getDouble(world, rack, "target_z"));
+    }
+
 }

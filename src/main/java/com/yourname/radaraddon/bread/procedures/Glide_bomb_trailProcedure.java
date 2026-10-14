@@ -25,6 +25,8 @@ public class Glide_bomb_trailProcedure {
 		if (bomb.getPersistentData().getDouble("fadongji") <= 10)
 			return;
 
+		if (com.yourname.radaraddon.eo.OpticalWeaponService.guide(bomb)) return;
+
 		bomb.setNoGravity(true);
 		bomb.push(0.0, -0.01, 0.0);
 

@@ -69,6 +69,8 @@ public final class RackMunitionLaunch {
 		if (arrow == null) {
 			return false;
 		}
+		if (com.yourname.radaraddon.guidance.AgmFamily.role(arrow) != com.yourname.radaraddon.guidance.AgmFamily.NONE
+				&& !com.yourname.radaraddon.eo.OpticalWeaponService.canLaunchAgm(sl, tagPos)) return false;
 		arrow.setBaseDamage(20);
 		arrow.setKnockback(5);
 		arrow.setSilent(true);
@@ -107,6 +109,7 @@ public final class RackMunitionLaunch {
 				com.yourname.radaraddon.BreadMissileVsSafety.stampPodRocketFuse(arrow, sl, tagPos);
 			}
 		}
+		if (!com.yourname.radaraddon.eo.OpticalWeaponService.defaultAgmBeforeSpawn(arrow, tagPos)) return false;
 		if (!sl.addFreshEntity(arrow)) {
 			return false;
 		}

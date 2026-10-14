@@ -70,7 +70,7 @@ public class NuclearcruisemissiletansheEntity extends AbstractArrow implements I
 		if (com.yourname.radaraddon.BreadMissileVsSafety.skipLaunchHit(this, entityHitResult)) return;
 		super.onHitEntity(entityHitResult);
 		if (com.yourname.radaraddon.BombDropSafe.blockDetonation(this)) return;
-		Nuke_dynamite_explodeProcedure.execute(this.level(), this.getX(), this.getY(), this.getZ());
+		Nuke_dynamite_explodeProcedure.execute(this.level(), this.getX(), this.getY(), this.getZ(), this);
 		com.yourname.radaraddon.munitions.TaovNukeStrike.onNuclearBomb(this.level(), this.getX(), this.getY(), this.getZ(), this);
 		if (!this.level().isClientSide()) this.discard();
 	}
@@ -80,12 +80,17 @@ public class NuclearcruisemissiletansheEntity extends AbstractArrow implements I
 		if (com.yourname.radaraddon.BreadMissileVsSafety.skipLaunchHit(this, blockHitResult)) return;
 		super.onHitBlock(blockHitResult);
 		if (com.yourname.radaraddon.BombDropSafe.blockDetonation(this)) return;
-		Nuke_dynamite_explodeProcedure.execute(this.level(), blockHitResult.getBlockPos().getX(), blockHitResult.getBlockPos().getY(), blockHitResult.getBlockPos().getZ());
+		net.minecraft.world.phys.Vec3 blast = com.yourname.radaraddon.destruction.BlastWorldPoint.worldOrNull(level(), net.minecraft.world.phys.Vec3.atCenterOf(blockHitResult.getBlockPos()));
+		if (blast == null) {
+			if (!this.level().isClientSide()) this.discard();
+			return;
+		}
+        Nuke_dynamite_explodeProcedure.execute(level(), blast.x, blast.y, blast.z, this);
 		com.yourname.radaraddon.munitions.TaovNukeStrike.onNuclearBomb(
 				this.level(),
-				blockHitResult.getBlockPos().getX(),
-				blockHitResult.getBlockPos().getY(),
-				blockHitResult.getBlockPos().getZ(),
+				blast.x,
+                blast.y,
+                blast.z,
 				this);
 		if (!this.level().isClientSide()) this.discard();
 	}

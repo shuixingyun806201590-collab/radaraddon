@@ -42,20 +42,21 @@ public class MediumBombexplodeProcedure {
 			immediatesourceentity.getPersistentData().putBoolean("cluster_done", true);
 		}
 		float he = com.yourname.radaraddon.munitions.TaovHeBlast.bombHe(immediatesourceentity);
+		if (!com.yourname.radaraddon.destruction.WeaponDestruction.beginTerminal(immediatesourceentity, new Vec3(x,y,z), he)) return;
 		com.yourname.radaraddon.munitions.WeaponSpectacle.from(world, x, y, z, immediatesourceentity);
 		com.yourname.radaraddon.munitions.AiCombatMass.onBurst(world, x, y, z, he, immediatesourceentity);
 		double explosion_radius = 0;
 		double particleRadius = 0;
 		double particleAmount = 0;
 		if (world instanceof Level _level && !_level.isClientSide())
-			_level.explode(null, x, y, z, he, Level.ExplosionInteraction.BLOCK);
+			com.yourname.radaraddon.destruction.WeaponDestruction.highExplosive(world, immediatesourceentity, x, y, z, he);
 		if (world instanceof ServerLevel sl) {
 			com.yourname.radaraddon.munitions.TaovHeBlast.splashNearbyShips(
 					sl, immediatesourceentity, new Vec3(x, y, z), he, null);
 		}
 		BreadBoomSounds.mediumOrJdam(world, x, y, z,
 				com.yourname.radaraddon.munitions.TaovHeBlast.isJdam(immediatesourceentity));
-		com.yourname.radaraddon.munitions.TaovHeBlast.craterForHe(world, x, y, z, he);
+
 		Explosionshrapnel1Procedure.execute(world, x, y, z);
 		if (cluster) {
 			scatterClusterSubmunitions(world, x, y, z);

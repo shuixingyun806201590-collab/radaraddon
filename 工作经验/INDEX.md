@@ -5,10 +5,9 @@
 
 ## 高频定位
 - `半球坑 480 限额 船心补炸 穿甲方洞 核爆拉块` → [统一破坏边界](lessons/weapon-destruction.md)；2026-10-13源码/替身通过，游戏与性能待验。
-- `学习脑 齐射串结果 日志缺字段 退役不结算 溢出索引` → [B2体验记录](lessons/ds-learning-experience.md)；41项新增回归已过，生产结果/训练接线缺口仍阻止B3。
+- `光电卡手 假锁 解锁误发 无人机横滚 串弹` → [光电观测与发射边界](lessons/eo-observation-authority.md)；2026-10-13源码/生产类替身回归，实机待验。
+- `导弹过靶 增能 integrateAero AGM回追 /400` → [气动能量与过靶](lessons/missile-aero-energy.md)；2026-10-13 源码与探针口径已返修；最新探针/封存/实机未验。
 - `工坊 上传 下载串包 付费重放 dsDeploy 船坞坐标 假发射` → [部署与传输](lessons/ds-workbench-deployment.md)；已修生产接缝，V2缺口仍未放行。
-- `学习脑 世界复活 64名额 幽灵缓存 提前量 假发射` → [B1生命周期](lessons/ds-learning-lifecycle.md)；生产门/机炮/幽灵管理器回归已验，游戏未验。
-- `学习脑 世代倒退 同拍重复 fresh 并发表` → [学习脑调度](lessons/ds-learning-schedule.md)；B0 乱序与并发回归已验，B1 接入待做。
 - `工坊 保存重试 CAS 旧草稿覆盖 hullHash 半资产` → [工坊保存事务](lessons/ds-workbench-transactions.md)；2026-10-13生产Java及故障注入已验，游戏未验。
 - `虚拟IR丢跟踪 模块点火延迟 无尾烟 反复装配 powered` → [实体早退适配审查](lessons/munition-adapter-audit.md)；首批代码修复/替身已验，实机专项待验。
 - `失锁旧方向 哑弹继续飞 动态配置 穿透重复 船几何` → [寻的与接触事件](lessons/munition-guidance-contact.md)；核心替身已验，实机待验。
@@ -26,6 +25,8 @@
 - `VarInt too big 锁定掉线 256 registerMessage 协议` → [网络容量](lessons/network-capacity.md)；2026-10-13 末包已迁出，实机未验。
 - `DsNdjson debug-7be50b D:/5 主线程同步日志` → [发行热路径禁止写死盘符](lessons/sync-debug-log.md)；调用已删，kind3/滑翔弹运行待验。
 - `log刷屏 VMod Copycats 蓝图预览 AssertionError` → 当前待修记录在 [项目待验任务](../docs/ai/tasks/2026-10-12-stability-followup.md)，尚不写成已验证修复经验。
+
+- `激光挂架 无BE 离轴 MITL 白屏 热像 大块体素` → [光电实测/热像表面](lessons/eo-field-thermal.md)；GPU/生产类回归通过，游戏画面待验。
 
 ## 旧笔记（按章节选读，环境/流程信息可能过期）
 - [世界tick与飞行弹](世界tick与飞行弹.md)：剖面区别、注油机、武器日志。

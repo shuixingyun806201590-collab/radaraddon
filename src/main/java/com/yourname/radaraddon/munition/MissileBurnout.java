@@ -109,11 +109,7 @@ public final class MissileBurnout {
                 && e.getPersistentData().getDouble("fadongji1") < 10.0) {
             return;
         }
-        boolean flightCore = com.yourname.radaraddon.flight.FlightCore.enabled();
         if (engineOn(e)) {
-            if (!flightCore) {
-                MissileDynamics.applyPoweredFlight(e, MissileFlightProfiles.forEntity(e));
-            }
             int on = tag.getInt(NBT_ENG) + 1;
             tag.putInt(NBT_ENG, on);
             if (on >= burnTicks(e)) {
@@ -121,9 +117,7 @@ public final class MissileBurnout {
             }
         } else {
             tag.putInt(NBT_COAST, tag.getInt(NBT_COAST) + 1);
-            if (!flightCore) {
-                applyCoastLimit(e);
-            }
+            if (drowned(e) || (submerged(e) && !inWetAscent(e))) applyCoastLimit(e);
         }
     }
 

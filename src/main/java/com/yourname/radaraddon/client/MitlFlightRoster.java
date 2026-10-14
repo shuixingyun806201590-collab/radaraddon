@@ -27,6 +27,11 @@ public final class MitlFlightRoster {
 
     private MitlFlightRoster() {}
 
+    public static void reset() {
+        SLOTS.clear();
+        selected = -1;
+    }
+
     public static int size() {
         return SLOTS.size();
     }
@@ -137,6 +142,7 @@ public final class MitlFlightRoster {
             return;
         }
         long now = System.currentTimeMillis();
+        UUID selectedId=selectedSlot()==null?null:selectedSlot().uuid;
         for (int i = SLOTS.size() - 1; i >= 0; i--) {
             MitlFlightSlot s = SLOTS.get(i);
             if (now - s.bornMs > MAX_AGE_MS) {
@@ -156,6 +162,7 @@ public final class MitlFlightRoster {
         if (selected >= SLOTS.size()) selected = SLOTS.size() - 1;
         if (SLOTS.isEmpty()) selected = -1;
         else if (selected < 0) selected = SLOTS.size() - 1;
+        selectUuid(selectedId);
     }
 
     /** 把本机附近、属于自己的在途弹补进花名册（FCR / 炮射等没有吊舱出膛包的）。 */

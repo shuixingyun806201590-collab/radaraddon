@@ -1,0 +1,95 @@
+cmm
+  public int a(dhk$a, int, int);
+    Code:
+       0: iload_2
+       1: ldc_w         #283                // int -30000000
+       4: if_icmplt     26
+       7: iload_3
+       8: ldc_w         #283                // int -30000000
+      11: if_icmplt     26
+      14: iload_2
+      15: ldc           #73                 // int 30000000
+      17: if_icmpge     26
+      20: iload_3
+      21: ldc           #73                 // int 30000000
+      23: if_icmplt     37
+      26: aload_0
+      27: invokevirtual #445                // Method t_:()I
+      30: iconst_1
+      31: iadd
+      32: istore        4
+      34: goto          89
+      37: aload_0
+      38: iload_2
+      39: invokestatic  #291                // Method hx.a:(I)I
+      42: iload_3
+      43: invokestatic  #291                // Method hx.a:(I)I
+      46: invokevirtual #448                // Method b:(II)Z
+      49: ifeq          83
+      52: aload_0
+      53: iload_2
+      54: invokestatic  #291                // Method hx.a:(I)I
+      57: iload_3
+      58: invokestatic  #291                // Method hx.a:(I)I
+      61: invokevirtual #294                // Method d:(II)Ldei;
+      64: aload_1
+      65: iload_2
+      66: bipush        15
+      68: iand
+      69: iload_3
+      70: bipush        15
+      72: iand
+      73: invokevirtual #450                // Method dei.a:(Ldhk$a;II)I
+      76: iconst_1
+      77: iadd
+      78: istore        4
+      80: goto          89
+      83: aload_0
+      84: invokevirtual #453                // Method C_:()I
+      87: istore        4
+      89: iload         4
+      91: ireturn
+
+ddx
+  public int a(dhk$a, int, int);
+    Code:
+       0: aload_0
+       1: getfield      #96                 // Field h:Ljava/util/Map;
+       4: aload_1
+       5: invokeinterface #277,  2          // InterfaceMethod java/util/Map.get:(Ljava/lang/Object;)Ljava/lang/Object;
+      10: checkcast     #19                 // class dhk
+      13: astore        4
+      15: aload         4
+      17: ifnonnull     72
+      20: getstatic     #283                // Field aa.aS:Z
+      23: ifeq          49
+      26: aload_0
+      27: instanceof    #285                // class dei
+      30: ifeq          49
+      33: getstatic     #150                // Field n:Lorg/slf4j/Logger;
+      36: aload_1
+      37: iload_2
+      38: iload_3
+      39: invokedynamic #297,  0            // InvokeDynamic #1:makeConcatWithConstants:(Ldhk$a;II)Ljava/lang/String;
+      44: invokeinterface #301,  2          // InterfaceMethod org/slf4j/Logger.error:(Ljava/lang/String;)V
+      49: aload_0
+      50: aload_1
+      51: invokestatic  #307                // Method java/util/EnumSet.of:(Ljava/lang/Enum;)Ljava/util/EnumSet;
+      54: invokestatic  #310                // Method dhk.a:(Lddx;Ljava/util/Set;)V
+      57: aload_0
+      58: getfield      #96                 // Field h:Ljava/util/Map;
+      61: aload_1
+      62: invokeinterface #277,  2          // InterfaceMethod java/util/Map.get:(Ljava/lang/Object;)Ljava/lang/Object;
+      67: checkcast     #19                 // class dhk
+      70: astore        4
+      72: aload         4
+      74: iload_2
+      75: bipush        15
+      77: iand
+      78: iload_3
+      79: bipush        15
+      81: iand
+      82: invokevirtual #313                // Method dhk.a:(II)I
+      85: iconst_1
+      86: isub
+      87: ireturn

@@ -35,7 +35,7 @@ public class LaserPodLasePacket {
             ServerPlayer player = c.getSender();
             if (player == null) return;
             LaserTargetingPodBlockEntity pod = com.yourname.radaraddon.wingman.WingmanLaserBridge.require(player, pkt.pos);
-            if (pod == null) return;
+            if (pod == null || pod.eo().hasSession() || pod instanceof com.yourname.radaraddon.eo.EoWingmanDevice) return;
             pod.setLasing(pkt.lasing);
             String msg = pkt.lasing
                     ? "§cLASE ON（光斑跟随准星）"

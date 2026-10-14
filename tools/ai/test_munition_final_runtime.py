@@ -44,6 +44,20 @@ EXTRA=r'''
   var shell=module.representation;shell.tickCount=0;
   check(!MunitionRuntime.admissionEnabled(shell),"prototype off prevents costly eligibility probe");MunitionRuntime.get(audit).enabled(true);
   check(MunitionRuntime.admissionEnabled(shell),"new spawn admission enabled");shell.tickCount=2;check(!MunitionRuntime.admissionEnabled(shell),"legacy flight is never re-probed after spawn");
+  ServerLevel eoWorld=new ServerLevel();for(int cx=-4;cx<=4;cx++)for(int cz=-4;cz<=4;cz++)load(eoWorld,cx,cz);
+  var eo=new MunitionRecord(new UUID(0,1),3);eo.state.positionY=160;eo.state.velocityZ=40;eo.virtual=true;eo.representation=RepresentationAdapter.prepare(eoWorld,eo);
+  eo.representation.getPersistentData().putBoolean("test_eo_owned",true);MunitionSavedData.get(eoWorld).records.put(eo.id,eo);
+  int priorAcquisitions=com.yourname.radaraddon.MissileGuidanceSystem.acquisitions;
+  tick(eoWorld);
+  check(com.yourname.radaraddon.eo.OpticalSeekerAdapter.calls==1&&eo.command.guidance.active&&eo.command.guidance.x==.4,"runtime EO selects its observer and writes one command");
+  check(com.yourname.radaraddon.MissileGuidanceSystem.acquisitions==priorAcquisitions,"runtime EO bypasses original radar seeker observation");
+  double eoElapsed=eo.state.elapsedSeconds;MunitionRuntime.get(eoWorld).tick();
+  check(com.yourname.radaraddon.eo.OpticalSeekerAdapter.calls==1&&eo.state.elapsedSeconds==eoElapsed,"duplicate level callback does not observe or integrate EO twice");
+  CloseMissileCommand.offer(eo.representation,null);
+  check(eo.command.guidance.active&&eo.command.guidance.x==.4,"legacy publisher cannot clear EO runtime command");
+  tick(eoWorld);
+  check(com.yourname.radaraddon.eo.OpticalSeekerAdapter.calls==1&&eo.state.elapsedSeconds>eoElapsed,"non-observation tick still advances EO flight physics");
+  tick(eoWorld);check(com.yourname.radaraddon.eo.OpticalSeekerAdapter.calls==2,"EO observer runs at fixed ten Hz");
 '''
 S['FarRuntimeHarness.java']=S['FarRuntimeHarness.java'].replace('  System.out.println(',EXTRA+'  System.out.println(').replace('actual-runtime far-flight assertions','final audit runtime assertions')
 if __name__=='__main__':base.main(('ordnance/OrdinanceIgnition.java',))

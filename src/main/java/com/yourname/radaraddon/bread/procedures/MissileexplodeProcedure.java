@@ -35,6 +35,7 @@ public class MissileexplodeProcedure {
 		if (com.yourname.radaraddon.munitions.WeaponFxGate.skipForeign(immediatesourceentity)) return;
 		if (!com.yourname.radaraddon.BreadMissileVsSafety.isArmed(immediatesourceentity))
 			return;
+		if (!com.yourname.radaraddon.destruction.WeaponDestruction.beginTerminal(immediatesourceentity, new Vec3(x,y,z), 6)) return;
 		com.yourname.radaraddon.munitions.WeaponSpectacle.from(world, x, y, z, immediatesourceentity);
 		com.yourname.radaraddon.munitions.TaovHeBlast.strike(world, immediatesourceentity, x, y, z, 6.0F, true);
 		// 临时飞行票随实体移除自动释放；绝不能清空本维其他系统的强加载。
@@ -80,22 +81,6 @@ public class MissileexplodeProcedure {
 		}
 		if (!immediatesourceentity.level().isClientSide())
 			immediatesourceentity.discard();
-		int horizontalRadiusSphere = (int) 3 - 1;
-		int verticalRadiusSphere = (int) 3 - 1;
-		int yIterationsSphere = verticalRadiusSphere;
-		for (int i = -yIterationsSphere; i <= yIterationsSphere; i++) {
-			for (int xi = -horizontalRadiusSphere; xi <= horizontalRadiusSphere; xi++) {
-				for (int zi = -horizontalRadiusSphere; zi <= horizontalRadiusSphere; zi++) {
-					double distanceSq = (xi * xi) / (double) (horizontalRadiusSphere * horizontalRadiusSphere) + (i * i) / (double) (verticalRadiusSphere * verticalRadiusSphere)
-							+ (zi * zi) / (double) (horizontalRadiusSphere * horizontalRadiusSphere);
-					if (distanceSq <= 1.0) {
-						if (com.yourname.radaraddon.radionet.MiluStrikeOps.mayBreak(immediatesourceentity)
-								&& world.getBlockState(BlockPos.containing(x + xi, y + i, z + zi)).getDestroySpeed(world, BlockPos.containing(x + xi, y + i, z + zi)) > 0) {
-							world.destroyBlock(BlockPos.containing(x + xi, y + i, z + zi), false);
-						}
-					}
-				}
-			}
-		}
+
 	}
 }

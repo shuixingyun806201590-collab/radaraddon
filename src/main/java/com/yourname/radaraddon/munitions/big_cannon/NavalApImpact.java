@@ -43,22 +43,10 @@ public final class NavalApImpact {
 
 	private NavalApImpact() {}
 
-	public static boolean tryMagazine(AbstractBigCannonProjectile self, BlockState state, BlockHitResult hit) {
-		if (state == null || hit == null || self == null) {
-			return false;
-		}
-		if (!state.is(RadarAddonMod.AMMO_MAGAZINE.get())) {
-			return false;
-		}
-		Level level = self.level();
-		if (level == null || level.isClientSide() || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
-			return true;
-		}
-		BlockPos pos = hit.getBlockPos();
-		com.yourname.radaraddon.magazine.MagazineBreakCause.markAp(pos);
-		level.destroyBlock(pos, false);
-		return true;
-	}
+    public static boolean tryMagazine(AbstractBigCannonProjectile self,BlockState state,BlockHitResult hit) {
+        // Magazines pass through the same material/remaining-energy classification as every block.
+        return false;
+    }
 
 	public static AbstractCannonProjectile.ImpactResult apply(
 			AbstractBigCannonProjectile self,
@@ -120,6 +108,10 @@ public final class NavalApImpact {
 			self.setProjectileMass(incidentVel < 1.0e-4 ? 0.0F : Math.max(self.getProjectileMass() - durabilityPenalty, 0.0F));
 			if (!level.isClientSide() && ctx.griefState() != CBCCfgMunitions.GriefState.NO_DAMAGE) {
 				NavalShellBreach.punchLayer(level, pos, hit.getDirection());
+                if (!level.getBlockState(pos).isAir()) {
+                    self.setProjectileMass(0);
+                    return new AbstractCannonProjectile.ImpactResult(AbstractCannonProjectile.ImpactResult.KinematicOutcome.STOP, false);
+                }
 			}
 			armOrBurst(self, hitLoc, true);
 		} else {

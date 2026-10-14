@@ -438,7 +438,7 @@ public class FireSpreadHandler {
 		} catch (Throwable ignored) {
 		}
 		try {
-			CreateBigCannons.BLOCK_DAMAGE.damageBlock(solid, added, st, sl, (lvl, p) -> { });
+			com.yourname.radaraddon.destruction.WeaponDestructionService.damageCell(sl, solid, added, false);
 		} catch (Throwable ignored) {
 		}
 	}

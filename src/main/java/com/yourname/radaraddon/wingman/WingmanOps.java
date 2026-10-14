@@ -44,7 +44,7 @@ public final class WingmanOps {
 	private WingmanOps() {}
 
 	public static boolean isStationBlock(Level level, BlockPos pos) {
-		if (level == null || pos == null) return false;
+		if (level == null || pos == null || !com.yourname.radaraddon.vs2.VsPhysics.isLiveLevel(level) || !level.hasChunkAt(pos)) return false;
 		return level.getBlockState(pos).is(RadarAddonMod.DRONE_STATION.get());
 	}
 
@@ -134,6 +134,13 @@ public final class WingmanOps {
 			player.displayClientMessage(Component.literal("§c未绑定僚机"), true);
 			return false;
 		}
+        if (inEo(player)) {
+            var device=com.yourname.radaraddon.eo.EoWingmanStations.resolve(player,stationPos);
+            if(device==null || !rackPos.equals(device.eoSelectedRack()))return false;
+            String result=device.tryFireSelectedRack(player);
+            player.displayClientMessage(Component.literal(result),true);
+            return result.startsWith("§a");
+        }
 		LaserPodRackScan.Slot slot = ContraptionRackAccess.classifyAt(sl, rackPos);
 		boolean lasing = false;
 		UUID spot = null;
@@ -225,7 +232,6 @@ public final class WingmanOps {
 			facing = info.state().getValue(com.yourname.radaraddon.block.LaserTargetingPodBlock.FACING);
 		}
 		WingmanPilotIndex.enterEo(player.getUUID(), stationPos, wm.getUUID(), local);
-		if (wm.lockShipId != 0L) pod.setLockedShipId(wm.lockShipId);
 		pod.refreshRackCache();
 		pod.syncRacksToUserKeyed(stationPos);
 		RadarAddonNetwork.sendToClient(player, new EnterLaserPodPacket(

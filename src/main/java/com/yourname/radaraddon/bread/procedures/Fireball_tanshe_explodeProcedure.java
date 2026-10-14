@@ -51,26 +51,7 @@ public class Fireball_tanshe_explodeProcedure {
 		} catch (Throwable ignored) {
 		}
 
-		if (world instanceof net.minecraft.server.level.ServerLevel sl
-				&& FireSpreadHandler.chunkReady(sl, hitPos)) {
-			BlockState hit_block = sl.getBlockState(hitPos);
-			if ((hit_block.is(BlockTags.LOGS) || hit_block.is(BlockTags.PLANKS) || hit_block.is(BlockTags.MINEABLE_WITH_AXE)
-					|| hit_block.is(BlockTags.LEAVES) || hit_block.is(BlockTags.MINEABLE_WITH_HOE))
-					&& Blocks.FIRE.defaultBlockState().canSurvive(sl, hitPos)) {
-				sl.destroyBlock(hitPos, false);
-				sl.setBlock(hitPos, Blocks.FIRE.defaultBlockState(), 3);
-			}
-			if (hit_block.is(BlockTags.DIRT)) {
-				if (Math.random() < 0.78) {
-					sl.destroyBlock(hitPos, false);
-				} else {
-					BlockState scorched = Math.random() < 0.5
-							? MianbaosModernwarfareModBlocks.SCORCHEDLAND.get().defaultBlockState()
-							: MianbaosModernwarfareModBlocks.SCORCHEDLAND_2.get().defaultBlockState();
-					sl.setBlock(hitPos, scorched, 3);
-				}
-			}
-		}
+
 		if (!immediatesourceentity.level().isClientSide()) {
 			immediatesourceentity.discard();
 		}

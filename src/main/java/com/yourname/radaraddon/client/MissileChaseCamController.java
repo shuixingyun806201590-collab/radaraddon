@@ -10,6 +10,11 @@ import com.yourname.radaraddon.network.RadarAddonNetwork;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.WorldShipRayClip;
 import net.minecraft.client.CameraType;
+import com.yourname.radaraddon.client.eo.EoCameraMath;
+import com.yourname.radaraddon.client.eo.EoMouseInput;
+import com.yourname.radaraddon.client.eo.EoSlewLimiter;
+import com.yourname.radaraddon.client.eo.EoKeys;
+import com.yourname.radaraddon.client.eo.EoSeekerView;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -77,6 +82,13 @@ public final class MissileChaseCamController {
     private static int serverMissTicks = 0;
     private static final int SERVER_MISS_LIMIT = 160;
     private static final float MITL_MOUSE_GAIN = 0.55f;
+    private static final EoSlewLimiter EO_SLEW = new EoSlewLimiter();
+    private static final java.util.LinkedHashMap<UUID, EoSeekerView> EO_VIEWS = new java.util.LinkedHashMap<>();
+    private static float eoZoom = 1f, eoSmoothZoom = 1f;
+    private static long eoFrameNanos;
+    private static double eoFrameSeconds = 1.0 / 60.0;
+    private static CameraType previousCameraType;
+    private static boolean wasUntrackDown, wasReturnDown;
     /** Alt 拖瞄框时镜头追随准星（每渲染帧），靠边更快。 */
     private static final float ALT_CAM_FOLLOW_MIN = 0.20f;
     private static final float ALT_CAM_FOLLOW_MAX = 0.55f;
@@ -90,6 +102,7 @@ public final class MissileChaseCamController {
     /** 巡航/AGM：屏幕瞄框（GUI 像素），Alt 拖动；F 锁 VS */
     private static double boxPx = -1, boxPy = -1;
     private static long trackedShipId = 0L;
+    private static Vec3 trackedSurfaceLocal;
     private static boolean wasFDown = false;
     private static boolean boxAltHeld = false;
     @javax.annotation.Nullable
@@ -120,6 +133,10 @@ public final class MissileChaseCamController {
     public static boolean isActive() {
         return active || noSignalTicks > 0;
     }
+    public static boolean isThermalSeeker() {
+        return active && noSignalTicks<=0 && targetId!=null
+                && com.yourname.radaraddon.client.eo.EoClientSession.flightMode(targetId)==1;
+    }
 
     public static boolean isMitlSteer() {
         return active && mitlSteer && noSignalTicks <= 0;
@@ -132,6 +149,12 @@ public final class MissileChaseCamController {
 
     public static void applyVsTrack(long shipId) {
         trackedShipId = shipId;
+        trackedSurfaceLocal = LaserPodTrackClient.localSurface(shipId);
+    }
+
+    public static Vec3 trackReticleDirection() {
+        ensureBoxCentered();
+        return seekerHemisphere ? screenToLookDir(boxPx, boxPy) : Vec3.directionFromRotation(camPitch, camYaw);
     }
 
     public static double getLastFovDeg() {
@@ -214,6 +237,9 @@ public final class MissileChaseCamController {
     }
 
     private static void beginSession(boolean mitl) {
+        previousCameraType = LaserPodClientController.isActive()
+                ? LaserPodClientController.getReturnCameraType() : mc.options.getCameraType();
+        EoMouseInput.BUFFER.clear(); EO_SLEW.clear(); eoFrameNanos = 0L;
         if (DesignatorRtsHudRenderer.rtsModeActive) DesignatorRtsController.exitRtsMode();
         if (PeriscopeClientController.isActive) PeriscopeClientController.exitPeriscopeMode();
         if (CarrierTacticalController.active) CarrierTacticalController.exit();
@@ -253,6 +279,9 @@ public final class MissileChaseCamController {
 
     private static void bindTarget(int entityId, UUID uuid, @javax.annotation.Nullable Entity live,
                                    boolean mitl, boolean switching) {
+        rememberView();
+        EoMouseInput.BUFFER.clear(); EO_SLEW.clear(); eoFrameNanos = 0L;
+        wasReturnDown = EoKeys.down(KeyBindings.HUD_EO);
         noSignalTicks = 0;
         hasServerPose = false;
         serverMissTicks = 0;
@@ -261,6 +290,7 @@ public final class MissileChaseCamController {
         sessionMitl = mitl;
         seekerHemisphere = mitl && (live != null ? isHemisphereMunition(live) : true);
         trackedShipId = switching ? 0L : LaserPodTrackClient.primaryId();
+        trackedSurfaceLocal = trackedShipId == 0L ? null : LaserPodTrackClient.localSurface(trackedShipId);
         sawLiveMissile = live != null;
         loadedGoneTicks = 0;
         boxPx = -1;
@@ -284,6 +314,12 @@ public final class MissileChaseCamController {
             }
             updateCamera();
         }
+        EoSeekerView view = uuid == null ? null : EO_VIEWS.get(uuid);
+        eoZoom = eoSmoothZoom = view == null ? 1f : view.zoom();
+        if (view != null && mitl) {
+            camYaw = view.yaw(); camPitch = view.pitch();
+            trackedShipId = view.trackedShip(); lastWorldAim = view.aim(); trackedSurfaceLocal = view.localSurface();
+        }
         RadarAddonNetwork.sendToServer(new MissileChaseCamPacket(
                 MissileChaseCamPacket.START, entityId, camX, camY, camZ));
         if (cameraEntity == null || cameraEntity.level() != mc.level) spawnCamera();
@@ -303,11 +339,11 @@ public final class MissileChaseCamController {
         if (switching) {
             mc.player.displayClientMessage(
                     net.minecraft.network.chat.Component.literal("§a切弹" + roster + "  " + name
-                            + (n > 1 ? "  ·  滚轮/V/[ ]" : "")), true);
+                            + (n > 1 ? "  ·  [ ]切弹" : "")), true);
             return;
         }
         if (mitl) {
-            String extra = n > 1 ? "  ·  滚轮/V/[ ]切弹  1-9直选" : "";
+            String extra = n > 1 ? "  ·  [ ]切弹  滚轮变焦" : "  ·  滚轮变焦";
             mc.player.displayClientMessage(
                     net.minecraft.network.chat.Component.literal(
                             seekerHemisphere
@@ -345,15 +381,16 @@ public final class MissileChaseCamController {
     private static void pollInflightKeys() {
         if (mc.getWindow() == null) return;
         long window = mc.getWindow().getWindow();
-        boolean v = GLFW.glfwGetKey(window, GLFW.GLFW_KEY_V) == GLFW.GLFW_PRESS;
+        boolean v = EoKeys.down(EoKeys.SEEKER);
         if (v && !wasVDown) {
-            boolean prev = GLFW.glfwGetKey(window, GLFW.GLFW_KEY_LEFT_SHIFT) == GLFW.GLFW_PRESS
-                    || GLFW.glfwGetKey(window, GLFW.GLFW_KEY_RIGHT_SHIFT) == GLFW.GLFW_PRESS;
-            cycleInflight(prev ? -1 : 1);
+            exit(); return;
         }
         wasVDown = v;
-        boolean bl = GLFW.glfwGetKey(window, GLFW.GLFW_KEY_LEFT_BRACKET) == GLFW.GLFW_PRESS;
-        boolean br = GLFW.glfwGetKey(window, GLFW.GLFW_KEY_RIGHT_BRACKET) == GLFW.GLFW_PRESS;
+        boolean back = EoKeys.down(KeyBindings.HUD_EO);
+        if (back && !wasReturnDown) { exit(); return; }
+        wasReturnDown = back;
+        boolean bl = EoKeys.down(EoKeys.PREVIOUS);
+        boolean br = EoKeys.down(EoKeys.NEXT);
         if (bl && !wasBracketL) cycleInflight(-1);
         if (br && !wasBracketR) cycleInflight(1);
         wasBracketL = bl;
@@ -371,8 +408,11 @@ public final class MissileChaseCamController {
 
     public static void exit() {
         if (!active && noSignalTicks <= 0) return;
+        rememberView();
+        EoMouseInput.BUFFER.clear(); EO_SLEW.clear(); eoFrameNanos = 0L;
         boolean wasMitl = mitlSteer;
         int steerId = targetEntityId;
+        UUID steerUuid = targetId;
         boolean backToPod = resumeLaserPod && LaserPodClientController.isActive();
 
         active = false;
@@ -397,6 +437,9 @@ public final class MissileChaseCamController {
         if (wasMitl && steerId >= 0) {
             RadarAddonNetwork.sendToServer(MissileManualSteerPacket.clear(steerId));
         }
+        if (wasMitl && steerUuid != null)
+            com.yourname.radaraddon.client.eo.EoClientSession.television(steerUuid,
+                    Vec3.directionFromRotation(camPitch, camYaw), true);
         if (mc.player != null) {
             mc.player.setYRot(returnYaw);
             mc.player.setXRot(returnPitch);
@@ -420,6 +463,7 @@ public final class MissileChaseCamController {
             LaserPodClientController.reattachAfterSeeker();
         } else if (mc.player != null) {
             mc.setCameraEntity(mc.player);
+            if (previousCameraType != null) mc.options.setCameraType(previousCameraType);
             LaserPodClientController.restoreVanillaMouse();
         }
     }
@@ -478,6 +522,7 @@ public final class MissileChaseCamController {
         if (targetEntityId >= 0) {
             RadarAddonNetwork.sendToServer(MissileManualSteerPacket.clear(targetEntityId));
         }
+        if (targetId != null) com.yourname.radaraddon.client.eo.EoClientSession.television(targetId, Vec3.ZERO, true);
         targetId = null;
         targetEntityId = -1;
     }
@@ -635,6 +680,24 @@ public final class MissileChaseCamController {
     }
 
     @SubscribeEvent
+    public static void onLogout(net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) {
+        boolean hadView = active || noSignalTicks > 0;
+        active = mitlSteer = sessionMitl = resumeLaserPod = hasServerPose = false;
+        noSignalTicks = 0;
+        targetId = null;
+        targetEntityId = -1;
+        trackedShipId = 0L;
+        trackedSurfaceLocal = lastWorldAim = null;
+        EO_VIEWS.clear();
+        MitlFlightRoster.reset();
+        EoMouseInput.BUFFER.clear();
+        EO_SLEW.clear();
+        discardCamera();
+        MitlFpvEffects.onSessionChanged(false);
+        if (hadView && previousCameraType != null) mc.options.setCameraType(previousCameraType);
+    }
+
+    @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END || mc.player == null) return;
 
@@ -660,12 +723,7 @@ public final class MissileChaseCamController {
             }
             updateCamera();
             if (noSignalTicks <= 0) {
-                MitlFlightRoster.prune();
-                MitlFlightSlot next = MitlFlightRoster.selectedSlot();
-                if (next != null && sessionMitl) {
-                    enterSlot(next, true);
-                    return;
-                }
+                // Destruction ends this view, even if another (possibly stale) roster slot exists.
                 LaserPodClientController.holdFireUntilClickRelease();
                 exit();
             }
@@ -725,7 +783,8 @@ public final class MissileChaseCamController {
         Entity missile = null;
         if (targetEntityId >= 0 && mc.level != null) {
             Entity byId = mc.level.getEntity(targetEntityId);
-            if (byId != null && byId.isAlive() && !byId.isRemoved()) missile = byId;
+            if (byId != null && byId.isAlive() && !byId.isRemoved()
+                    && (targetId == null || targetId.equals(byId.getUUID()))) missile = byId;
         }
         if (missile == null && targetId != null && mc.level != null) {
             var list = mc.level.getEntities(mc.player, mc.player.getBoundingBox().inflate(ENTITY_QUERY_INFLATE),
@@ -754,8 +813,7 @@ public final class MissileChaseCamController {
                 updateChasePosition(missile);
                 Vec3 aim = tickSeekerAim(missile);
                 if (aim != null) {
-                    RadarAddonNetwork.sendToServer(MissileManualSteerPacket.aim(
-                            missile.getId(), aim.x, aim.y, aim.z));
+                    sendSeekerAim(aim);
                 }
                 if (!mc.mouseHandler.isMouseGrabbed()) mc.mouseHandler.grabMouse();
             } else {
@@ -771,8 +829,7 @@ public final class MissileChaseCamController {
             if (mitlSteer) {
                 Vec3 aim = tickSeekerAim(null);
                 if (aim != null && targetEntityId >= 0) {
-                    RadarAddonNetwork.sendToServer(MissileManualSteerPacket.aim(
-                            targetEntityId, aim.x, aim.y, aim.z));
+                    sendSeekerAim(aim);
                 }
                 if (!mc.mouseHandler.isMouseGrabbed()) mc.mouseHandler.grabMouse();
             }
@@ -840,6 +897,10 @@ public final class MissileChaseCamController {
     public static void onRenderTick(TickEvent.RenderTickEvent event) {
         if (event.phase != TickEvent.Phase.START) return;
         if (!active && noSignalTicks <= 0) return;
+        long now = System.nanoTime();
+        eoFrameSeconds = eoFrameNanos == 0L ? 1.0 / 60.0 : EoCameraMath.deltaSeconds(eoFrameNanos, now);
+        eoFrameNanos = now;
+        eoSmoothZoom = (float) EoCameraMath.smoothZoom(eoSmoothZoom, eoZoom, eoFrameSeconds);
         if (mitlSteer && noSignalTicks <= 0) stealMitlMouse();
         updateCamera();
     }
@@ -847,20 +908,15 @@ public final class MissileChaseCamController {
     /** 原版鼠标 delta → 弹头视线，不再 hook GLFW。 */
     private static void stealMitlMouse() {
         if (mc.player == null || !hasFreezeLook) return;
-        float nowYaw = mc.player.getYRot();
-        float nowPitch = mc.player.getXRot();
-        float dYaw = wrapCamYaw(nowYaw - freezeYaw);
-        float dPitch = nowPitch - freezePitch;
-        mc.player.setYRot(freezeYaw);
-        mc.player.setXRot(freezePitch);
-        mc.player.yRotO = freezeYaw;
-        mc.player.xRotO = freezePitch;
+        double baseFov = mc.options.fov().get();
+        double gain = EoCameraMath.screenGain(baseFov * eoSmoothZoom, baseFov) * LaserPodClientController.getSlewSensitivity();
+        EO_SLEW.step(EoMouseInput.BUFFER.takeYaw() * gain, EoMouseInput.BUFFER.takePitch() * gain, eoFrameSeconds);
+        float dYaw = (float) EO_SLEW.yaw(), dPitch = (float) EO_SLEW.pitch();
         if (seekerHemisphere) {
             boxAltHeld = altHeld();
             if (boxAltHeld) aimArmed = true;
         }
-        boolean jump = Math.abs(dYaw) > 40f || Math.abs(dPitch) > 40f;
-        boolean moved = Math.abs(dYaw) + Math.abs(dPitch) >= 0.02f && !jump;
+        boolean moved = dYaw != 0f || dPitch != 0f;
         if (moved) aimArmed = true;
         if (seekerHemisphere) {
             ensureBoxCentered();
@@ -868,8 +924,7 @@ public final class MissileChaseCamController {
                 if (moved) {
                     int sw = mc.getWindow().getGuiScaledWidth();
                     int sh = mc.getWindow().getGuiScaledHeight();
-                    double s = mc.options.sensitivity().get() * 0.6 + 0.2;
-                    float k = (float) (s * s * 48.0);
+                    float k = (float) (sh / (2.0 * Math.tan(Math.toRadians(lastFovDeg * 0.5))) * Math.PI / 180.0);
                     boxPx = Mth.clamp(boxPx + dYaw * k, 8, sw - 9);
                     boxPy = Mth.clamp(boxPy + dPitch * k, 8, sh - 9);
                 }
@@ -877,14 +932,16 @@ public final class MissileChaseCamController {
                 return;
             }
             if (!moved) return;
-            camYaw = wrapCamYaw(camYaw + dYaw * MITL_MOUSE_GAIN);
-            camPitch = Mth.clamp(camPitch + dPitch * MITL_MOUSE_GAIN, -89.5f, 89.5f);
+            var desired = EoCameraMath.slewScreenIntent(camYaw, camPitch, dYaw, dPitch);
+            var angles = EoCameraMath.limitGimbal(camYaw, camPitch, desired.yaw(), desired.pitch(), eoFrameSeconds);
+            camYaw = (float) angles.yaw(); camPitch = (float) angles.pitch();
             clampMitlLookToHemisphere(null);
             return;
         }
         if (!moved) return;
-        camYaw = wrapCamYaw(camYaw + dYaw * MITL_MOUSE_GAIN);
-        camPitch = Mth.clamp(camPitch + dPitch * MITL_MOUSE_GAIN, -89.5f, 89.5f);
+        var desired = EoCameraMath.slewScreenIntent(camYaw, camPitch, dYaw, dPitch);
+        var angles = EoCameraMath.limitGimbal(camYaw, camPitch, desired.yaw(), desired.pitch(), eoFrameSeconds);
+        camYaw = (float) angles.yaw(); camPitch = (float) angles.pitch();
         clampMitlLookToHemisphere(null);
     }
 
@@ -903,12 +960,15 @@ public final class MissileChaseCamController {
         double ey = Math.abs(boxPy / sh - 0.5) * 2.0;
         float follow = Mth.lerp((float) Mth.clamp(Math.max(ex, ey), 0.0, 1.0),
                 ALT_CAM_FOLLOW_MIN, ALT_CAM_FOLLOW_MAX);
+        follow = (float) (1.0 - Math.pow(1.0 - follow, eoFrameSeconds * 60.0));
         Vec3 blended = cur.scale(1.0 - follow).add(want.scale(follow));
         if (blended.lengthSqr() < 1.0e-8) return;
         blended = blended.normalize();
-        camYaw = wrapCamYaw((float) (Math.toDegrees(Math.atan2(-blended.x, blended.z))));
-        camPitch = Mth.clamp((float) Math.toDegrees(Math.atan2(-blended.y,
-                Math.sqrt(blended.x * blended.x + blended.z * blended.z))), -89.5f, 89.5f);
+        double goalYaw = camYaw + Mth.wrapDegrees((float) Math.toDegrees(Math.atan2(-blended.x, blended.z)) - camYaw);
+        double goalPitch = Mth.clamp(Math.toDegrees(Math.atan2(-blended.y,
+                Math.sqrt(blended.x * blended.x + blended.z * blended.z))), -89.5, 89.5);
+        var actual = EoCameraMath.limitGimbal(camYaw, camPitch, goalYaw, goalPitch, eoFrameSeconds);
+        camYaw = (float) actual.yaw(); camPitch = (float) actual.pitch();
         clampMitlLookToHemisphere(null);
         int[] sp = lookDirToScreen(want);
         if (sp == null) return;
@@ -969,9 +1029,9 @@ public final class MissileChaseCamController {
 
     private static void tickSeekerFKey() {
         long win = mc.getWindow().getWindow();
-        boolean f = GLFW.glfwGetKey(win, GLFW.GLFW_KEY_F) == GLFW.GLFW_PRESS;
+        boolean f = EoKeys.down(EoKeys.TRACK);
         if (f && !wasFDown) {
-            Vec3 dir = screenToLookDir(boxPx, boxPy);
+            Vec3 dir = trackReticleDirection();
             Vec3 from = new Vec3(camX, camY, camZ);
             LaserPodTrackClient.onFPress(from, dir);
             aimArmed = true;
@@ -981,12 +1041,18 @@ public final class MissileChaseCamController {
             // #endregion
         }
         wasFDown = f;
+        boolean clear = EoKeys.down(EoKeys.UNTRACK);
+        if (clear && !wasUntrackDown) {
+            trackedShipId = 0L; trackedSurfaceLocal = null; LaserPodTrackClient.clear();
+            // Preserve the current sightline when leaving target tracking.
+            lastWorldAim = new Vec3(camX, camY, camZ).add(Vec3.directionFromRotation(camPitch, camYaw).scale(2048));
+        }
+        wasUntrackDown = clear;
     }
 
     private static void tickBoxFollowShip() {
         if (boxAltHeld || trackedShipId == 0L || mc.level == null) return;
-        Object ship = VS2ReflectionHelper.getShipById(mc.level, trackedShipId);
-        Vec3 pos = ship != null ? VS2ReflectionHelper.getShipPos(ship) : null;
+        Vec3 pos = trackedSurfaceWorld();
         if (pos == null) {
             trackedShipId = 0L;
             return;
@@ -998,6 +1064,22 @@ public final class MissileChaseCamController {
         int sh = mc.getWindow().getGuiScaledHeight();
         boxPx = Mth.clamp(sp[0], 8, sw - 9);
         boxPy = Mth.clamp(sp[1], 8, sh - 9);
+    }
+
+    private static Vec3 trackedSurfaceWorld() {
+        if (trackedSurfaceLocal == null || mc.level == null || trackedShipId == 0L) return null;
+        Object ship = com.yourname.radaraddon.vs2.VsPhysics.shipById(mc.level, trackedShipId);
+        return ship == null ? null : com.yourname.radaraddon.vs2.VsPhysics.pointToWorld(ship, trackedSurfaceLocal, true);
+    }
+
+    private static void sendSeekerAim(Vec3 aim) {
+        int mode = com.yourname.radaraddon.client.eo.EoClientSession.flightMode(targetId);
+        if (mode == 3 || mode < 0) {
+            com.yourname.radaraddon.client.eo.EoClientSession.television(targetId, aim, false);
+        }
+        if (mode < 0 && targetEntityId >= 0) {
+            RadarAddonNetwork.sendToServer(MissileManualSteerPacket.aim(targetEntityId, aim.x, aim.y, aim.z));
+        }
     }
 
     private static void tickBoxWorldLock() {
@@ -1014,8 +1096,7 @@ public final class MissileChaseCamController {
     private static Vec3 resolveBoxAimDir() {
         Vec3 from = new Vec3(camX, camY, camZ);
         if (!boxAltHeld && trackedShipId != 0L && mc.level != null) {
-            Object ship = VS2ReflectionHelper.getShipById(mc.level, trackedShipId);
-            Vec3 pos = ship != null ? VS2ReflectionHelper.getShipPos(ship) : null;
+            Vec3 pos = trackedSurfaceWorld();
             if (pos != null) {
                 lastWorldAim = pos;
                 Vec3 d = pos.subtract(from);
@@ -1156,6 +1237,7 @@ public final class MissileChaseCamController {
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onFov(ViewportEvent.ComputeFov event) {
         if (!active && noSignalTicks <= 0) return;
+        event.setFOV(event.getFOV() * eoSmoothZoom);
         lastFovDeg = event.getFOV();
         LaserPodTrackClient.noteFov(lastFovDeg);
         com.yourname.radaraddon.client.hmd.HudWorldProjector.noteWorldFov(lastFovDeg);
@@ -1294,12 +1376,11 @@ public final class MissileChaseCamController {
         String cellV = String.format("%.2f v", 3.50 + 0.70 * frac);
         g.drawString(mc.font, packV, bx, by + 14, col, false);
         g.drawString(mc.font, cellV, bx + 34, by + 14, col, false);
-        g.drawString(mc.font, trackedShipId != 0L ? "VS TRACK" : "NONE FOLLOWING", bx, by + 26, col, false);
+        int opticalMode = com.yourname.radaraddon.client.eo.EoClientSession.flightMode(targetId);
+        String authority = opticalMode == 3 ? "电视遥控" : opticalMode >= 0 ? "只读在途视图" : "旧弹遥控兼容";
+        g.drawString(mc.font, authority, bx, by + 26, col, false);
         if (seekerHemisphere) {
-            String keys = trackedShipId != 0L ? "F 取消锁舰 / 再F识别" : "Alt 瞄框·视角跟随   F 识别锁舰";
-            if (MitlFlightRoster.size() > 1) {
-                keys = keys + "   滚轮/V/[ ]切弹";
-            }
+            String keys = "F跟踪 G解除 滚轮变焦 [ ]切弹 V返回";
             g.drawString(mc.font, keys, bx + 110, by + 26, 0xA8F0F0F0, false);
         }
         LaserPodTrackClient.drawHudBoxes(g);
@@ -1474,8 +1555,13 @@ public final class MissileChaseCamController {
         if (!active && noSignalTicks <= 0) return;
         if (event.isCancelable()) event.setCanceled(true);
         if (noSignalTicks > 0) return;
-        if (mitlSteer && altHeld()) return;
         if (event.getScrollDelta() == 0) return;
-        cycleInflight(event.getScrollDelta() > 0 ? -1 : 1);
+        eoZoom = Mth.clamp((float) (eoZoom * Math.exp(-event.getScrollDelta() * 0.22)), 0.05f, 1f);
+    }
+
+    private static void rememberView() {
+        if (targetId == null || !active) return;
+        if (EO_VIEWS.size() >= 64 && !EO_VIEWS.containsKey(targetId)) EO_VIEWS.remove(EO_VIEWS.keySet().iterator().next());
+        EO_VIEWS.put(targetId, new EoSeekerView(camYaw, camPitch, eoZoom, trackedShipId, lastWorldAim, trackedSurfaceLocal));
     }
 }

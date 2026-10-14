@@ -49,8 +49,15 @@ public final class FlightSample {
     /** 三力积分。点质量弹保持 false。 */
     public boolean aero;
     public double maxAoADeg;
-    /** 满迎角时一 tick 的速度保留损失，对齐 turnEnergyLoss。 */
+    /** 满迎角时一 tick 的速度保留损失，对齐 turnEnergyLoss。点质量路径仍可读；气动积分用 inducedCoeff。 */
     public double inducedK;
+    /**
+     * 二次阻力系数。加速度（格/秒²）= dragCoeff × 密度 × v²，v 为格/秒。
+     * 0 表示这发样本不加二次阻力。不能把每 tick 保留率直接填进来。
+     */
+    public double dragCoeff;
+    /** 满迎角额外二次阻力系数，与 dragCoeff 同一单位。 */
+    public double inducedCoeff;
 
     public double thrustAt() {
         if (burnTicks <= 0 || engineTicks >= burnTicks) return 0.0;

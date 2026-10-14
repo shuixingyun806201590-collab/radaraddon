@@ -34,12 +34,14 @@ public final class LaserIlluminationIndex {
     public static void putHandheld(ServerLevel level, UUID player, LaserIlluminationSnap snap) {
         if (level == null || player == null || snap == null) return;
         HANDHELD.computeIfAbsent(level.dimension(), k -> new ConcurrentHashMap<>()).put(player, snap);
+        publishOpticalSource(level, player, snap);
     }
 
     public static void removeHandheld(ServerLevel level, UUID player) {
         if (level == null || player == null) return;
         Map<UUID, LaserIlluminationSnap> map = HANDHELD.get(level.dimension());
         if (map != null) map.remove(player);
+        com.yourname.radaraddon.eo.OpticalLaserSources.remove(level, player);
     }
 
     @Nullable
@@ -65,12 +67,15 @@ public final class LaserIlluminationIndex {
     public static void putPod(ServerLevel level, BlockPos pos, LaserIlluminationSnap snap) {
         if (level == null || pos == null || snap == null) return;
         PODS.computeIfAbsent(level.dimension(), k -> new ConcurrentHashMap<>()).put(pos.immutable(), snap);
+        // New EO pods publish their own persisted device UUID. Bridge only legacy weapon stations here.
+        if (snap.source == LaserIlluminationSnap.GUN) publishOpticalSource(level, legacySourceId(level, pos), snap);
     }
 
     public static void removePod(ServerLevel level, BlockPos pos) {
         if (level == null || pos == null) return;
         Map<BlockPos, LaserIlluminationSnap> map = PODS.get(level.dimension());
         if (map != null) map.remove(pos);
+        com.yourname.radaraddon.eo.OpticalLaserSources.remove(level, legacySourceId(level, pos));
     }
 
     public static void markWired(ServerLevel level, UUID munitionId, boolean on) {
@@ -78,6 +83,24 @@ public final class LaserIlluminationIndex {
         Map<UUID, Boolean> map = WIRED.computeIfAbsent(level.dimension(), k -> new ConcurrentHashMap<>());
         if (on) map.put(munitionId, Boolean.TRUE);
         else map.remove(munitionId);
+    }
+
+    private static UUID legacySourceId(ServerLevel level, BlockPos pos) {
+        return UUID.nameUUIDFromBytes((level.dimension().location() + ":laser-station:" + pos.asLong())
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+    private static void publishOpticalSource(ServerLevel level, UUID id, LaserIlluminationSnap s) {
+        if (!VS2ReflectionHelper.isLiveMinecraftLevel(level) || s.operatorPos == null || s.aim == null) return;
+        Vec3 ray = s.aim.subtract(s.operatorPos);
+        var observation = com.yourname.radaraddon.eo.OpticalVisibilityService.acquire(level, s.operatorPos, ray,
+                ray.length() + 0.25, com.yourname.radaraddon.eo.OpticalChannel.LASER, s.ownerShipId);
+        if (observation != null && observation.target() != null && observation.position() != null
+                && observation.position().distanceToSqr(s.aim) <= 0.25
+                && observation.visibility().clear() && observation.quality() > 0.0) {
+            com.yourname.radaraddon.eo.OpticalLaserSources.publish(level,
+                    new com.yourname.radaraddon.eo.OpticalLaserSpot(id, 1688, 0, s.operatorPos,
+                            observation.position(), observation.target(), level.getGameTime(), s.playerId));
+        } else com.yourname.radaraddon.eo.OpticalLaserSources.remove(level, id);
     }
 
     public static void clearDimension(ResourceKey<Level> dim) {

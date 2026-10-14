@@ -40,6 +40,7 @@ public final class PendingPgBind {
 
     public static void onSpawned(@Nullable Entity e) {
         if (!active || e == null) return;
+        if (com.yourname.radaraddon.eo.OpticalWeaponService.owns(e)) return;
         if (shipId != 0L) {
             e.getPersistentData().remove("radaraddon_gps_only");
             MissileGuidanceSystem.register(e, shipId);
@@ -58,6 +59,7 @@ public final class PendingPgBind {
 
     public static boolean alreadyBound(@Nullable Entity e) {
         if (e == null) return false;
+        if (com.yourname.radaraddon.eo.OpticalWeaponService.owns(e)) return true;
         var nbt = e.getPersistentData();
         return nbt.getBoolean("radaraddon_gps_only")
                 || nbt.getLong("target_ship") != 0L

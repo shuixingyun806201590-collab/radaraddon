@@ -73,10 +73,23 @@ public final class MissileChaseFeedCapture {
     private static double trackAlt = Double.NaN;
     private static String trackName = "";
     private static boolean submergedHold;
+    private static boolean selectedSeeker;
+    private static int selectedEntityId=-1;
+    private static net.minecraft.client.renderer.PostChain grayscale;
+    private static RenderTarget grayscaleOwner;
+    private static int grayscaleWidth,grayscaleHeight;
 
     private MissileChaseFeedCapture() {}
 
     public static boolean isCapturing() { return capturing; }
+    public static boolean isSelectedSeeker() { return selectedSeeker; }
+    public static boolean selectedFrame(UUID id) { return id!=null&&id.equals(wantId)&&selectedSeeker&&hasFrame(); }
+    public static void requestSelected(com.yourname.radaraddon.client.MitlFlightSlot slot) {
+        if(slot==null)return;
+        if(!slot.uuid.equals(wantId)||!selectedSeeker){hasFrame=false;lastCaptureMs=0;status="等待导引头画面";}
+        wantId=slot.uuid;selectedEntityId=slot.entityId;selectedSeeker=true;
+        wantUntilMs=System.currentTimeMillis()+450;
+    }
     public static boolean hasFrame() { return hasFrame && colorTextureId() > 0; }
     public static int colorTextureId() { return feed != null ? feed.getColorTextureId() : 0; }
     public static ResourceLocation textureLocation() { return TEX; }
@@ -95,6 +108,8 @@ public final class MissileChaseFeedCapture {
     }
 
     public static void requestWall() {
+        if(selectedSeeker&&System.currentTimeMillis()<=wantUntilMs)return;
+        selectedSeeker=false;
         wallWatching = true;
         wantUntilMs = System.currentTimeMillis() + 900;
     }
@@ -130,7 +145,7 @@ public final class MissileChaseFeedCapture {
 
         Minecraft mc = Minecraft.getInstance();
         long now = System.currentTimeMillis();
-        if (!wallWatching) {
+        if (!wallWatching && !selectedSeeker) {
             if (now > wantUntilMs) clearTrack();
             return;
         }
@@ -157,6 +172,7 @@ public final class MissileChaseFeedCapture {
     }
 
     private static void onLostTarget(Minecraft mc) {
+        if(selectedSeeker){status="远距画面未接收";hasFrame=false;lastCaptureMs=System.currentTimeMillis();return;}
         wantId = null;
         status = "NO MSL";
         trackDist = -1;
@@ -175,11 +191,11 @@ public final class MissileChaseFeedCapture {
                 || FcrBarrelFeedCapture.isCapturing() || WingmanEoFeedCapture.isCapturing()) return;
         if (DesignatorRtsHudRenderer.rtsModeActive || MissileChaseCamController.isActive()) return;
         if (OptClientSettings.quality() == OptClientSettings.Quality.OFF) return;
-        if (!hasTrack()) return;
+        if (!hasTrack() && !selectedSeeker) return;
 
         long now = System.currentTimeMillis();
         if (now > wantUntilMs) return;
-        if (now - lastCaptureMs < CAPTURE_INTERVAL_MS) return;
+        if (now - lastCaptureMs < (selectedSeeker?200:CAPTURE_INTERVAL_MS)) return;
 
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null || mc.gameRenderer == null) return;
@@ -197,8 +213,9 @@ public final class MissileChaseFeedCapture {
         }
         submergedHold = false;
 
+        if (!com.yourname.radaraddon.client.eo.EoSubviewBudget.claim("missile",2)) return;
         lastCaptureMs = now;
-        capture(mc, missile, event.renderTickTime);
+        try { capture(mc, missile, event.renderTickTime); } finally { com.yourname.radaraddon.client.eo.EoSubviewBudget.finish(); }
     }
 
     private static Vec3 chaseCamTip(Entity missile, float partial) {
@@ -206,6 +223,7 @@ public final class MissileChaseFeedCapture {
         Vec3 vel = missile.getDeltaMovement();
         Vec3 dir = vel.lengthSqr() > 1e-6 ? vel.normalize() : new Vec3(0, 0, 1);
         if (dir.lengthSqr() < 1e-6) dir = new Vec3(0, 0, 1);
+        if(selectedSeeker)return pos.add(dir.scale(Math.max(.8,missile.getBbWidth())));
         double back = Math.max(CHASE_BACK, Math.max(missile.getBbWidth(), missile.getBbHeight()) * 6.0);
         return pos.subtract(dir.scale(back)).add(0, CHASE_UP, 0);
     }
@@ -228,6 +246,11 @@ public final class MissileChaseFeedCapture {
     @Nullable
     private static Entity resolveMissile(Minecraft mc) {
         if (wantId != null) {
+            if(selectedSeeker){
+                Entity e=mc.level.getEntity(selectedEntityId);
+                if(e!=null&&wantId.equals(e.getUUID())&&e.isAlive())return e;
+                return null; // A preview never silently jumps to another missile.
+            }
             var found = mc.level.getEntities(mc.player, mc.player.getBoundingBox().inflate(400),
                     e -> wantId.equals(e.getUUID()));
             if (!found.isEmpty()) return found.get(0);
@@ -243,7 +266,7 @@ public final class MissileChaseFeedCapture {
         Vec3 dir = vel.lengthSqr() > 1e-6 ? vel.normalize() : new Vec3(0, 0, 1);
         if (dir.lengthSqr() < 1e-6) dir = new Vec3(0, 0, 1);
         double back = Math.max(CHASE_BACK, Math.max(missile.getBbWidth(), missile.getBbHeight()) * 6.0);
-        Vec3 camPos = pos.subtract(dir.scale(back)).add(0, CHASE_UP, 0);
+        Vec3 camPos = selectedSeeker?chaseCamTip(missile,partial):pos.subtract(dir.scale(back)).add(0, CHASE_UP, 0);
         float yaw = (float) (Mth.atan2(-dir.x, dir.z) * (180.0 / Math.PI));
         float pitch = (float) (Mth.atan2(-dir.y, Math.sqrt(dir.x * dir.x + dir.z * dir.z)) * (180.0 / Math.PI));
 
@@ -282,6 +305,16 @@ public final class MissileChaseFeedCapture {
             mc.gameRenderer.renderLevel(partial, System.nanoTime(), new PoseStack());
 
             RenderTarget after = mc.getMainRenderTarget() != null ? mc.getMainRenderTarget() : main;
+            if(selectedSeeker){
+                if(grayscale==null||grayscaleOwner!=after){
+                    if(grayscale!=null)grayscale.close();
+                    grayscale=new net.minecraft.client.renderer.PostChain(mc.getTextureManager(),mc.getResourceManager(),after,
+                            new ResourceLocation("radaraddon","shaders/post/seeker_preview.json"));grayscaleOwner=after;grayscaleWidth=grayscaleHeight=0;
+                }
+                if(grayscaleWidth!=after.width||grayscaleHeight!=after.height){grayscaleWidth=after.width;grayscaleHeight=after.height;grayscale.resize(after.width,after.height);}
+                grayscale.process(partial);
+                after.bindWrite(true);
+            }
             blitToFeed(after);
             hasFrame = true;
             frameId++;
@@ -407,6 +440,7 @@ public final class MissileChaseFeedCapture {
     }
 
     private static void clearTrack() {
+        selectedSeeker=false;selectedEntityId=-1;
         wantId = null;
         status = "IDLE";
         trackDist = -1;

@@ -118,6 +118,19 @@ public final class ShipRayGrid {
         return pick[pickSlot];
     }
 
+    /** A volume query for shared explosion broadphase. Large queries fall back to all indices. */
+    public int collect(AABB box) {
+        if(box==null||shipCount==0)return 0;
+        if(++generation==Integer.MAX_VALUE){generation=1;Arrays.fill(stamp,0);}
+        if(pick.length<shipCount)pick=new int[shipCount];
+        int x0=cell(box.minX),x1=cell(box.maxX),y0=cell(box.minY),y1=cell(box.maxY),z0=cell(box.minZ),z1=cell(box.maxZ);
+        long count=(long)(x1-x0+1)*(y1-y0+1)*(z1-z0+1);
+        if(count<=0||count>4096){for(int i=0;i<shipCount;i++)pick[i]=i;return shipCount;}
+        int n=take(always,alwaysCount,0);
+        for(int x=x0;x<=x1;x++)for(int y=y0;y<=y1;y++)for(int z=z0;z<=z1;z++)n=take(cells.get(key(x,y,z)),-1,n);
+        return n;
+    }
+
     private int take(int[] list, int count, int n) {
         if (list == null) return n;
         int limit = count < 0 ? list.length : count;

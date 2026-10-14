@@ -1,0 +1,20 @@
+package com.yourname.radaraddon.client.eo;
+
+import com.yourname.radaraddon.client.LaserPodClientController;
+import com.yourname.radaraddon.client.MissileChaseCamController;
+
+/** Input ownership shared by a pod and its missile view. Vanilla has already applied sensitivity. */
+public final class EoMouseInput {
+    public static final EoInputBuffer BUFFER = new EoInputBuffer();
+    private EoMouseInput() {}
+
+    public static boolean capture(double yaw, double pitch) {
+        if (!LaserPodClientController.isActive() && !MissileChaseCamController.isActive()) return false;
+        if (net.minecraft.client.Minecraft.getInstance().screen != null) { BUFFER.clear(); return true; }
+        if (!MissileChaseCamController.isActive() || MissileChaseCamController.isMitlSteer()) {
+            // Entity.turn normally converts these input units to degrees with the same factor.
+            BUFFER.add(yaw * 0.15, pitch * 0.15);
+        }
+        return true;
+    }
+}

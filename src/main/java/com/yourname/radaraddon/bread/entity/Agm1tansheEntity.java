@@ -118,7 +118,11 @@ public class Agm1tansheEntity extends AbstractArrow implements ItemSupplier {
 		entityarrow.setCritArrow(false);
 		entityarrow.setBaseDamage(damage);
 		entityarrow.setKnockback(knockback);
-		world.addFreshEntity(entityarrow);
+		if (!com.yourname.radaraddon.eo.OpticalWeaponService.defaultAgmBeforeSpawn(entityarrow, null)) {
+			if (entity instanceof net.minecraft.server.level.ServerPlayer player) player.displayClientMessage(net.minecraft.network.chat.Component.literal("AGM 成像弹需要在挂架导引头视角完成截获后发射"), true);
+			return null;
+		}
+		if (!world.addFreshEntity(entityarrow)) return null;
 		return entityarrow;
 	}
 
@@ -132,7 +136,11 @@ public class Agm1tansheEntity extends AbstractArrow implements ItemSupplier {
 		entityarrow.setBaseDamage(40);
 		entityarrow.setKnockback(5);
 		entityarrow.setCritArrow(false);
-		entity.level().addFreshEntity(entityarrow);
+		if (!com.yourname.radaraddon.eo.OpticalWeaponService.defaultAgmBeforeSpawn(entityarrow, null)) {
+			if (entity instanceof net.minecraft.server.level.ServerPlayer player) player.displayClientMessage(net.minecraft.network.chat.Component.literal("AGM 成像弹需要在挂架导引头视角完成截获后发射"), true);
+			return null;
+		}
+		if (!entity.level().addFreshEntity(entityarrow)) return null;
 		return entityarrow;
 	}
 }

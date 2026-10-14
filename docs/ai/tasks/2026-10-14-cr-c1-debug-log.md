@@ -1,6 +1,6 @@
 # C1 删除发行代码中的同步调试日志
 
-- 类型：**代码**｜优先：高｜状态：待验收｜owner：Grok（本会话）｜reviewer：GPT 或 Claude
+- 类型：**代码**｜优先：高｜状态：planned｜owner：待指定（建议 Grok）｜reviewer：GPT 或 Claude
 - 基线：main `b69fbb0`｜索引：[审查总索引](2026-10-14-cr-index.md)
 
 ## 问题（已核实）
@@ -18,10 +18,10 @@
 - 本机 `compileJava --offline` + `reobfJar --offline` 通过。
 - 游戏内放一发 kind3 和一次滑翔弹，`D:/5/debug-7be50b.log` 不再增长。
 
-## 本轮结果（2026-10-14）
-- **代码**：删除全部 `DsNdjson.log` 调用与类；删除无调用的 `IngameProbeDbg` / `AiMissileDbg`（写死 `debug-0d9172.log`）。弹药/手办业务未改。未迁到 `AgentDebugLog`。
-- **残留字样**：`TechPackIO` / `NewsPaperPackIO` 注释仍写「禁止在玩家磁盘根创建 D:\\5」，不是写入器。
-- **编译**：`compileJava --offline` 通过；`reobfJar --offline` + `sealCores` 通过。产物 `radar-standalone-1.5.5.jar` 57,747,056 字节，SHA256 `9343424AC14DC0ADE1501EDD3B5E0BA3C69AA49CBDF73C3822A2E4AB3740BEA7`。包内无 `DsNdjson.class`。
-- **部署**：海猴 / TAOV2 Sea Power / 2.3c 三包 `mods/radar-standalone-1.5.5.jar` 已覆盖，hash 一致。协议仍主 354，未 bump。
-- **运行**：**待验**。未实机放 kind3 / 滑翔弹；须双端同 jar、全退再进后再看 `debug-7be50b.log` 是否停止增长。
-- **顺带**：为让并行 G4 探针能编过，`SetIffCodePacket` / `LockShipPacket` / `ToggleJammingPacket` 抽出 `apply` 并走 `NetworkGuards.allowSensorC2S`；`VS2ShipOps` 补回 `import java.lang.reflect.Method`。不宣称 G0–G6 或整张审查清单完成。
+## 审查结论（2026-10-14 Claude，静态审查，未运行）
+**结论：驳回。**
+- 提交 `338a202`（分支 `cr-half-g5-c7-c3-c10`，基线 `78bab59`）**编译不过**：`AiMissileDbg` 已删但 `ai/AiMissileShip.java:94-96,109,177,196,232`、`deadlystrike/DsMissileShipAirframe.java:66-72` 仍调用；`MunitionEvents.java:58` 引用分支内不存在的 `MunitionSalvoOps`。“compileJava 过/已部署”来自本机未提交工作区，不能作验收依据。
+- 返修前先合 main（与 main 在 `MissileGuidanceSystem`/`DsFireGate`/`MunitionRuntime`/`CloseMissileCommand`/`GlideBombGuidance` 有代码冲突），每张卡单独提交，用提交本身构建再取证。
+- 删除 `AiMissileDbg` 直接导致编译失败；`RadarAddonMod.java:1902` 预加载列表仍有该类名字符串。要么先删全部调用，要么暂不删类。
+- `DsServerTick.java:87` 改成 `catch (Throwable ignored) {}`，吞掉 AiMissileShip/DsShipBrain/DsRtbRefresh 每拍异常，违反 AGENTS。参考 `fix/ds-review-20261014` 的分子系统隔离 + 限频 LOGGER 写法。`DsFigurineMeshes.java:120` 空 catch 同样处理。
+- DsNdjson 调用已清零，这部分可保留。

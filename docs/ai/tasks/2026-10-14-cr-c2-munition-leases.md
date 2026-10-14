@@ -1,6 +1,6 @@
 # C2 弹药运行时：区块票粒度、租约索引、等待弹过期
 
-- 类型：**代码**（完成后交 [G1](2026-10-14-cr-g1-munition-stress.md)/[G2](2026-10-14-cr-g2-chunk-baseline.md) 实测）｜优先：高｜状态：待验收｜owner：Grok（本会话）｜reviewer：GPT 或 Claude
+- 类型：**代码**（完成后交 [G1](2026-10-14-cr-g1-munition-stress.md)/[G2](2026-10-14-cr-g2-chunk-baseline.md) 实测）｜优先：高｜owner：待指定｜reviewer：GPT 或 Claude
 - 基线：main `b69fbb0`｜相关：[runtime](2026-10-12-munition-runtime.md)、[terrain-followup](2026-10-12-munition-terrain-followup.md)、[final-audit](2026-10-12-munition-final-audit.md)
 
 ## 问题（已核实）
@@ -27,8 +27,10 @@
 - 现有 `tools/ai/test_munition_*` 全部通过且不放宽断言；新增：半径 96 事件票数 ≤ 1、租约释放复杂度用例、等待超时用例。
 - 本机编译通过；性能与行为交 G1/G2。
 
-## 本轮结果（2026-10-14）
-- **代码**：EVENT 落点一张票，距离 `ceil(r/16)`；`AmmoChunkLeases` owner→keys 索引，无 COLLISION 则 `release` 直接返回；非 EVENT 等待 200 tick 隔离，EVENT 40 tick 降级提交；推进守卫改 `managed`（kind3 `owns` 仅 IR）；无逻辑弹后关基础高度，停服复位。预测服务冻结未接线。爆炸半径未改。
-- **测试**：`test_munition_*` 全过（含 terrain 172、farflight 15）。新增：半径 96 票 ≤1、索引 `lastRetainWalks==0`、等待超时隔离。
-- **编译/部署**：`compileJava` + `reobfJar`/`sealCores` 通过。`radar-standalone-1.5.5.jar` 57,773,221 字节，SHA256 `4402732FE99BB445A089CD7BEEBC0033EE2BE20A91B5614DC65FE81FCBCDF466`。海猴/TAOV2/2.3c 已覆盖。协议仍主 354。
-- **运行**：**待验**（G1/G2）。须双端同 jar、全退再进。不宣称整张审查清单完成。
+## 审查结论（2026-10-14 Claude，静态审查，未运行）
+**结论：驳回（代码随 `338a202` 提交，未单独交付）。**
+- 提交 `338a202`（分支 `cr-half-g5-c7-c3-c10`，基线 `78bab59`）**编译不过**：`AiMissileDbg` 已删但 `ai/AiMissileShip.java:94-96,109,177,196,232`、`deadlystrike/DsMissileShipAirframe.java:66-72` 仍调用；`MunitionEvents.java:58` 引用分支内不存在的 `MunitionSalvoOps`。“compileJava 过/已部署”来自本机未提交工作区，不能作验收依据。
+- 返修前先合 main（与 main 在 `MissileGuidanceSystem`/`DsFireGate`/`MunitionRuntime`/`CloseMissileCommand`/`GlideBombGuidance` 有代码冲突），每张卡单独提交，用提交本身构建再取证。
+- 高：`MunitionRuntime.java:116-122` 空维度累计 100 tick 后调用全局 `AmmoBaseHeightService.setEnabled(false)`，清空所有维度高度缓存。下界/末地常年无弹，主世界每拍被清空又重开，近似地形永远拿不到结果。须按维度统计、全部空闲才关。
+- 高：`MunitionRuntime.java:326-329` EVENT 就绪检查从整个 `eventRadius` 缩成只查落点区块，并删去 `requiredChunks`/命中格区块租约（:333、:345），超时后无条件提交，违反本卡“结算范围不变，只改加载方式”。
+- EVENT 一票、owner→keys 索引、等待上限、`managed()` 守卫、预测服务冻结可保留。

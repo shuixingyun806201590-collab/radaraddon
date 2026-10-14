@@ -65,6 +65,7 @@ public final class MitlFpvEffects {
     @SubscribeEvent
     public static void onAfterLevel(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) return;
+        if (MissileChaseCamController.isThermalSeeker()) return;
         boolean want = MissileChaseCamController.isMitlSteer() || MissileChaseCamController.isNoSignal();
         if (!want) {
             if (chain != null) destroy();

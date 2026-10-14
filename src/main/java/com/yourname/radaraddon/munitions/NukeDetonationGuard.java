@@ -83,24 +83,11 @@ public final class NukeDetonationGuard {
 		TRACKS.entrySet().removeIf(e -> dim.equals(e.getValue().dim));
 	}
 
-	/** 引爆点周围临时加载，伤害/船缓存能扫到。 */
-	public static void ensureBlastChunks(ServerLevel level, double x, double z) {
-		if (level == null || !Double.isFinite(x) || !Double.isFinite(z)) return;
-		if (FarCoordEntityGuard.isLethalWorldPos(x, 64.0, z) || VS2ShipOps.looksLikeShipyardCoord(new Vec3(x, 64.0, z))) {
-			return;
-		}
-		int cx = Mth.floor(x) >> 4;
-		int cz = Mth.floor(z) >> 4;
-		ChunkPos center = new ChunkPos(cx, cz);
-		level.getChunkSource().addRegionTicket(BLAST, center, BLAST_RADIUS, center, true);
-		int r = BLAST_RADIUS;
-		for (int dx = -r; dx <= r; dx++) {
-			for (int dz = -r; dz <= r; dz++) {
-				if (level.getChunkSource().getChunkNow(cx + dx, cz + dz) != null) continue;
-				level.getChunk(cx + dx, cz + dz);
-			}
-		}
-	}
+    /** No terrain blast exists for nuclear weapons; never synchronously generate a 13x13 square. */
+    public static void ensureBlastChunks(ServerLevel level,double x,double z) {
+        // Existing kill rules query active living entities and the TAOV AI registry.
+        // Flight/collision preparation already owns the impact region's lease.
+    }
 
 	@SubscribeEvent
 	public static void onJoin(EntityJoinLevelEvent event) {
@@ -148,14 +135,15 @@ public final class NukeDetonationGuard {
 					&& !FarCoordEntityGuard.isLethalWorldPos(tr.pos.x, tr.pos.y, tr.pos.z)
 					&& !VS2ShipOps.looksLikeShipyardCoord(tr.pos)
 					&& level.getChunkSource().getChunkNow(missCx, missCz) == null) {
-				level.getChunk(missCx, missCz);
+				com.yourname.radaraddon.munition.terrain.AmmoChunkLeases.request(level,tr.id,new net.minecraft.world.level.ChunkPos(missCx,missCz),com.yourname.radaraddon.munition.terrain.LeasePurpose.EVENT);
+                continue; // Unknown terrain stays pending instead of forcing a synchronous load.
 			}
 			e = level.getEntity(en.getKey());
 			if (e != null && e.isAlive()) {
 				tr.missingTicks = 0;
 				continue;
 			}
-			if (Nuke_dynamite_explodeProcedure.recentlyExploded(tr.pos.x, tr.pos.y, tr.pos.z, level.getGameTime())) {
+			if (Nuke_dynamite_explodeProcedure.recentlyExploded(level, tr.id)) {
 				tr.detonated = true;
 				if (tr.ticket != null) {
 					dropFlightTicket(level, tr);
@@ -242,17 +230,9 @@ public final class NukeDetonationGuard {
 		tr.detonated = true;
 		Vec3 p = entity != null && entity.isAlive() ? entity.position() : tr.pos;
 		ensureBlastChunks(level, p.x, p.z);
-		AABB killBox = new AABB(p.x - KILL_RADIUS, p.y - KILL_RADIUS, p.z - KILL_RADIUS,
-				p.x + KILL_RADIUS, p.y + KILL_RADIUS, p.z + KILL_RADIUS);
-		for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class, killBox)) {
-			victim.hurt(level.damageSources().genericKill(), Float.MAX_VALUE);
-		}
-		if (tr.airbomb) {
-			Nuke_dynamite_explodeProcedure.executeAirbomb(level, p.x, p.y, p.z);
-		} else {
-			Nuke_dynamite_explodeProcedure.execute(level, p.x, p.y, p.z);
-		}
-		TaovNukeStrike.onNuclearBomb(level, p.x, p.y, p.z, entity);
+        Nuke_dynamite_explodeProcedure.execute(level,p.x,p.y,p.z,tr.airbomb,tr.id,true);
+		TaovNukeStrike.onNuclearBomb(level, p.x, p.y, p.z, entity, tr.id);
+        com.yourname.radaraddon.munition.terrain.AmmoChunkLeases.release(level,tr.id,com.yourname.radaraddon.munition.terrain.LeasePurpose.EVENT);
 		if (entity != null && entity.isAlive()) {
 			entity.discard();
 		}

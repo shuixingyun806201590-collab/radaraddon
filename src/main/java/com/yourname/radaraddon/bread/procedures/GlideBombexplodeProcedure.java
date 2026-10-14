@@ -31,19 +31,14 @@ public class GlideBombexplodeProcedure {
 		if (com.yourname.radaraddon.munitions.WeaponFxGate.skipForeign(immediatesourceentity)) return;
 		if (com.yourname.radaraddon.BombDropSafe.blockDetonation(immediatesourceentity))
 			return;
+		if (!com.yourname.radaraddon.destruction.WeaponDestruction.beginTerminal(immediatesourceentity, new Vec3(x,y,z), 10)) return;
 		com.yourname.radaraddon.munitions.WeaponSpectacle.from(world, x, y, z, immediatesourceentity);
 		com.yourname.radaraddon.munitions.AiCombatMass.onBurst(world, x, y, z, 10.0F, immediatesourceentity);
-		if (world instanceof Level _level && !_level.isClientSide()) {
-			_level.explode(null, x, y, z, 10, Level.ExplosionInteraction.BLOCK);
-			_level.explode(null, x, y, z, 12, Level.ExplosionInteraction.NONE);
-		}
-		if (world instanceof ServerLevel sl) {
-			com.yourname.radaraddon.munitions.TaovHeBlast.splashNearbyShips(
-					sl, immediatesourceentity, new Vec3(x, y, z), 10.0F, null);
-		}
+        com.yourname.radaraddon.destruction.WeaponDestruction.highExplosive(world, immediatesourceentity, x, y, z, 10);
+        if(world instanceof ServerLevel level)com.yourname.radaraddon.munitions.TaovHeBlast.splashNearbyShips(level,immediatesourceentity,new Vec3(x,y,z),10,null);
+
 		BreadBoomSounds.heavyBomb(world, x, y, z);
 
-		com.yourname.radaraddon.munitions.BlastDestroyPass.crater(world, x, y, z, 17, 13, true);
 		Explosionshrapnel1Procedure.execute(world, x, y, z);
 		WaterexplosionblastworkProcedure.execute(world, x, y, z);
 		{

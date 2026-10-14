@@ -384,7 +384,8 @@ public final class MiluStrikeOps {
             FarRocketOps.lockBallistic(spawned);
         }
         BreadMissileVsSafety.rememberLaunchContext(spawned);
-        sl.addFreshEntity(spawned);
+        if (!com.yourname.radaraddon.eo.OpticalWeaponService.defaultAgmBeforeSpawn(spawned, null)) return false;
+        if (!sl.addFreshEntity(spawned)) return false;
         WeaponFlightChunkSupport.pulse(sl, spawned);
         return true;
     }

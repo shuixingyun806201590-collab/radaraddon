@@ -29,11 +29,24 @@ public final class BreadPnSteer {
 	public static void toward(Entity missile, Vec3 aim, boolean terminal, double speedCap,
 			boolean flattenHoriz, double climb) {
 		if (missile == null || aim == null) return;
+		Vec3 pos = MunitionKinematics.worldPos(missile);
+		CompoundTag tag = missile.getPersistentData();
+		Vec3 truth = tag.contains("target_x")
+				? new Vec3(tag.getDouble("target_x"), tag.getDouble("target_y"), tag.getDouble("target_z"))
+				: aim;
+		long targetId = tag.getLong("target_ship");
+		if (targetId == 0L) targetId = tag.getLong("ai_target_ship");
+		double horiz = Math.hypot(truth.x - pos.x, truth.z - pos.z);
+		com.yourname.radaraddon.MissileFlightProfile profile = MissileFlightProfiles.forEntity(missile);
+		boolean shaping = AgmSeaSkim.cruise(missile, horiz) || (profile.topAttack() && horiz > 90.0);
+		if (SurfacePassGate.suppress(missile, truth, Vec3.ZERO, shaping, targetId)) {
+			FlightPublisher.hold(missile);
+			return;
+		}
 		Vec3 dir = command(missile, aim, flattenHoriz, climb);
 		if (dir.lengthSqr() < 1.0e-8) return;
-		Vec3 pos = MunitionKinematics.worldPos(missile);
 		double dist = pos.distanceTo(aim);
-		FlightPublisher.steer(missile, dir, MissileFlightProfiles.forEntity(missile), terminal, dist, speedCap);
+		FlightPublisher.steer(missile, dir, profile, terminal, dist, speedCap);
 	}
 
 	public static Vec3 command(Entity missile, Vec3 aim, boolean flattenHoriz, double climb) {
