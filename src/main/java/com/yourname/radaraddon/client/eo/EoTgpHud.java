@@ -26,7 +26,7 @@ import net.minecraft.world.phys.Vec3;
 public final class EoTgpHud {
     static final int SYM = 0xFFF2F2F2;
     static final int SYM_DIM = 0xB0F2F2F2;
-    static final int SHADOW = 0x90000000;
+    static final int SHADOW = 0xB4000000;
     static final int CAUTION = 0xFFFFC14D;
     static final int LASE = 0xFFFF5A4A;
 
@@ -124,12 +124,19 @@ public final class EoTgpHud {
         }
     }
 
+    /** Text with a full dark outline: a drop shadow alone vanishes on a bright black-hot picture. */
     static void text(GuiGraphics g, Font font, String s, int x, int y, int c) {
-        if (s != null && !s.isEmpty()) g.drawString(font, s, x, y, c, true);
+        if (s == null || s.isEmpty()) return;
+        int o = SHADOW;
+        g.drawString(font, s, x - 1, y, o, false);
+        g.drawString(font, s, x + 1, y, o, false);
+        g.drawString(font, s, x, y - 1, o, false);
+        g.drawString(font, s, x, y + 1, o, false);
+        g.drawString(font, s, x, y, c, false);
     }
 
     static void centered(GuiGraphics g, Font font, String s, int cx, int y, int c) {
-        if (s != null && !s.isEmpty()) g.drawString(font, s, cx - font.width(s) / 2, y, c, true);
+        if (s != null && !s.isEmpty()) text(g, font, s, cx - font.width(s) / 2, y, c);
     }
 
     // ---- elements ----

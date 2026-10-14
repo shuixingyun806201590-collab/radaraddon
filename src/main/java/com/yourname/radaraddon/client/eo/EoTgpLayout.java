@@ -61,7 +61,8 @@ public final class EoTgpLayout {
 		int cx = w / 2;
 		int cy = h / 2;
 		int statusX = pad;
-		int statusY = pad;
+		// Leave the top-left corner to FPS/minimap overlays other mods commonly draw there.
+		int statusY = pad + 14;
 		int statusW = Math.min(110, Math.max(72, w / 6));
 		int statusH = 52;
 		int headingH = 34;

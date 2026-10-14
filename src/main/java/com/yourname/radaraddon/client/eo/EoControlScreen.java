@@ -4,7 +4,6 @@ import com.yourname.radaraddon.client.KeyBindings;
 import com.yourname.radaraddon.client.LaserPodClientController;
 import com.yourname.radaraddon.eo.net.EoAction;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -26,36 +25,44 @@ public final class EoControlScreen extends EoPanelScreen {
         var state = EoClientSession.state();
         head = state == null ? 0 : Math.max(0, Math.min(4, state.seekerMode));
         source = state == null ? null : state.selectedSource;
-        int x = width / 2 - 155, y = Math.max(20, height / 2 - 126);
-        addRenderableWidget(Button.builder(stabLabel(), b -> {
-            LaserPodClientController.toggleStab(); b.setMessage(stabLabel());
-        }).bounds(x, y + 25, 150, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("视线归中"), b -> {
-            LaserPodClientController.recenter(); message = "视线已归中";
-        }).bounds(x + 160, y + 25, 150, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("灵敏度 −"), b -> sensitivity(-0.1f)).bounds(x, y + 50, 150, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("灵敏度 +"), b -> sensitivity(0.1f)).bounds(x + 160, y + 50, 150, 20).build());
-        addRenderableWidget(Button.builder(headLabel(), b -> { head = (head + 1) % HEADS.length; b.setMessage(headLabel()); })
-                .bounds(x, y + 80, 310, 20).build());
-        code = new EditBox(font, x + 72, y + 108, 75, 20, Component.literal("激光编码"));
-        code.setMaxLength(4); code.setValue(Integer.toString(state == null ? 1688 : state.laserCode)); addRenderableWidget(code);
-        group = new EditBox(font, x + 238, y + 108, 72, 20, Component.literal("协同组"));
-        group.setMaxLength(8); group.setValue(Integer.toString(state == null ? 0 : state.group)); addRenderableWidget(group);
-        addRenderableWidget(Button.builder(sourceLabel(), b -> {
+        int x = left(), y = top();
+        // SENSOR
+        addRenderableWidget(new EoPanelButton(x, y + 32, 150, 18, stabLabel(), false,
+                LaserPodClientController::isStabEnabled, b -> { LaserPodClientController.toggleStab(); b.setMessage(stabLabel()); }));
+        addRenderableWidget(new EoPanelButton(x + 160, y + 32, 150, 18, Component.literal("视线归中"), false, null,
+                b -> { LaserPodClientController.recenter(); message = "视线已归中"; }));
+        addRenderableWidget(new EoPanelButton(x, y + 54, 70, 18, Component.literal("灵敏度 −"), false, null, b -> sensitivity(-0.1f)));
+        addRenderableWidget(new EoPanelButton(x + 240, y + 54, 70, 18, Component.literal("灵敏度 +"), false, null, b -> sensitivity(0.1f)));
+        // NEXT ROUND
+        addRenderableWidget(new EoPanelButton(x, y + 94, 310, 18, headLabel(), false, null,
+                b -> { head = (head + 1) % HEADS.length; b.setMessage(headLabel()); }));
+        code = field(x + 62, y + 118, 78, 4, Integer.toString(state == null ? 1688 : state.laserCode), "激光编码");
+        group = field(x + 232, y + 118, 78, 8, Integer.toString(state == null ? 0 : state.group), "协同组");
+        addRenderableWidget(new EoPanelButton(x, y + 142, 310, 18, sourceLabel(), false, null, b -> {
             var current = EoClientSession.state(); List<UUID> available = current == null ? List.of() : current.sources;
             int index = source == null ? -1 : available.indexOf(source);
             source = index + 1 < available.size() ? available.get(index + 1) : null;
             b.setMessage(sourceLabel());
-        }).bounds(x, y + 135, 310, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("应用下一发配置"), b -> apply()).bounds(x, y + 160, 150, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("导引头截获目标"), b -> {
+        }));
+        addRenderableWidget(new EoPanelButton(x, y + 166, 150, 18, Component.literal("应用下一发配置"), true, null, b -> apply()));
+        addRenderableWidget(new EoPanelButton(x + 160, y + 166, 150, 18, Component.literal("导引头截获目标"), false, null, b -> {
             if (!EoClientSession.ready()) { message = "光电连接中"; return; }
             LaserPodClientController.sendCurrentAim(); EoClientSession.action(EoAction.ACQUIRE_WEAPON);
             message = "已请求导引头截获；以武器状态确认为准";
-        }).bounds(x + 160, y + 160, 150, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("在途导弹 / 人在回路"), b -> minecraft.setScreen(new EoMissileScreen()))
-                .bounds(x, y + 218, 180, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("返回瞄准"), b -> onClose()).bounds(x + 190, y + 218, 120, 20).build());
+        }));
+        // FOOTER
+        addRenderableWidget(new EoPanelButton(x, y + 226, 180, 18, Component.literal("在途导弹 / 人在回路"), false, null,
+                b -> minecraft.setScreen(new EoMissileScreen())));
+        addRenderableWidget(new EoPanelButton(x + 190, y + 226, 120, 18, Component.literal("返回瞄准"), false, null, b -> onClose()));
+    }
+    private int left() { return width / 2 - 155; }
+    private int top() { return Math.max(20, height / 2 - 128); }
+    /** Frameless edit box placed inside a frame drawn by {@link #render}. */
+    private EditBox field(int x, int y, int w, int max, String value, String name) {
+        EditBox box = new EditBox(font, x + 5, y + 5, w - 10, 10, Component.literal(name));
+        box.setBordered(false); box.setMaxLength(max); box.setTextColor(EoPanelButton.LEGEND); box.setValue(value);
+        addRenderableWidget(box);
+        return box;
     }
     private void sensitivity(float change) {
         LaserPodClientController.setSlewSensitivity(LaserPodClientController.getSlewSensitivity() + change);
@@ -83,12 +90,44 @@ public final class EoControlScreen extends EoPanelScreen {
         if (minecraft != null) { minecraft.setScreen(null); minecraft.mouseHandler.grabMouse(); }
     }
     @Override public void render(GuiGraphics g, int mx, int my, float partial) {
-        renderBackground(g); int x = width / 2 - 155, y = Math.max(20, height / 2 - 126);
-        g.fill(x - 10, y - 10, x + 320, y + 246, 0xDD0C1720);
-        g.drawString(font, title, x, y + 3, 0xFFE3ECEC, false);
-        g.drawString(font, "激光编码", x, y + 114, 0xFFE3ECEC, false);
-        g.drawString(font, "协同组", x + 175, y + 114, 0xFFE3ECEC, false);
-        g.drawWordWrap(font, Component.literal(message), x, y + 187, 310, 0xFFB2DCCD);
+        renderBackground(g);
+        int x = left(), y = top();
+        // Display bezel: dark glass, thin frame, title strip.
+        g.fill(x - 10, y - 10, x + 320, y + 254, 0xEE070D10);
+        EoPanelButton.frame(g, x - 10, y - 10, x + 320, y + 254, EoPanelButton.FRAME);
+        g.fill(x - 10, y - 10, x + 320, y + 12, 0xFF0F1C21);
+        g.drawString(font, "EO CONTROL", x, y - 3, EoPanelButton.LEGEND, false);
+        g.drawString(font, title, x + 70, y - 3, EoPanelButton.LEGEND_OFF, false);
+        String mode = modeLine();
+        g.drawString(font, mode, x + 310 - font.width(mode), y - 3, EoPanelButton.LIT, false);
+        section(g, x, y + 20, "SENSOR  传感器");
+        String sens = String.format(java.util.Locale.ROOT, "SENS  %.2f", LaserPodClientController.getSlewSensitivity());
+        g.drawString(font, sens, x + 155 - font.width(sens) / 2, y + 59, EoPanelButton.LEGEND, false);
+        section(g, x, y + 82, "NEXT ROUND  下一发");
+        g.drawString(font, "激光编码", x, y + 123, EoPanelButton.LEGEND_OFF, false);
+        g.drawString(font, "协同组", x + 180, y + 123, EoPanelButton.LEGEND_OFF, false);
+        boxFrame(g, x + 62, y + 118, 78, code.isFocused());
+        boxFrame(g, x + 232, y + 118, 78, group.isFocused());
+        g.drawWordWrap(font, Component.literal(message), x, y + 192, 310, 0xFFB2DCCD);
+        g.fill(x, y + 216, x + 310, y + 217, 0x803F5A5C);
         super.render(g, mx, my, partial);
+    }
+    private void section(GuiGraphics g, int x, int y, String name) {
+        g.drawString(font, name, x, y, EoPanelButton.LEGEND_OFF, false);
+        int w = font.width(name) + 6;
+        g.fill(x + w, y + 4, x + 310, y + 5, 0x803F5A5C);
+    }
+    private void boxFrame(GuiGraphics g, int x, int y, int w, boolean focused) {
+        g.fill(x, y, x + w, y + 18, 0xF0050A0C);
+        EoPanelButton.frame(g, x, y, x + w, y + 18, focused ? EoPanelButton.FRAME_HOVER : EoPanelButton.FRAME);
+    }
+    /** "IR WHT · PT" style summary of the live pod state in the title strip. */
+    private String modeLine() {
+        var s = EoClientSession.state();
+        String channel = EoTgpText.channel(LaserPodClientController.isFlirMode(),
+                com.yourname.radaraddon.client.LaserPodFlirEffects.isBlackHot());
+        if (s == null) return channel;
+        boolean point = s.target != null && s.target.kind() == com.yourname.radaraddon.eo.OpticalTargetKind.WORLD_POINT;
+        return channel + "  ·  " + EoTgpText.track(s.trackState, point);
     }
 }
