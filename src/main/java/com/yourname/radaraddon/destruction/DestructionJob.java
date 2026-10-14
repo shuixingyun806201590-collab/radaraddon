@@ -25,6 +25,7 @@ public final class DestructionJob {
     boolean contact;
     // Ships confirmed deleted during this event; their cells read as empty/stale. Rechecked after reload.
     final Set<Long> goneShips=new HashSet<>();
+    final Map<Long,Integer> appliedBlocks=new HashMap<>();
     long createdTick, waits, notBeforeTick;
     private final double[] directionBuffer = new double[3];
     private Vec3 worldDirection,localDirection;
@@ -123,6 +124,7 @@ public final class DestructionJob {
     private static int offset(BlockPos p){return ((p.getY()&15)<<8)|((p.getZ()&15)<<4)|(p.getX()&15);}
     boolean wasAir(DestructionDomain frame,BlockPos pos){var bits=airSections.get(section(frame,pos));return bits!=null&&bits.get(offset(pos));}
     void rememberAir(DestructionDomain frame,BlockPos pos){airSections.computeIfAbsent(section(frame,pos),k->new BitSet(4096)).set(offset(pos));}
+    void noteBlock(long shipId){if(shipId>0)appliedBlocks.merge(shipId,1,Integer::sum);}
 
     static double[] interval(Vec3 o,Vec3 v,AABB b,double lo,double hi){
         if(b==null)return new double[]{lo,hi};

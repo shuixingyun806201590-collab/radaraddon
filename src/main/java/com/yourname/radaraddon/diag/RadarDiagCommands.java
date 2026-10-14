@@ -1,10 +1,13 @@
 package com.yourname.radaraddon.diag;
 
+import com.mojang.brigadier.arguments.LongArgumentType;
 import com.mojang.brigadier.CommandDispatcher;
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.combat.ShipDamageLedger;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -22,6 +25,27 @@ public final class RadarDiagCommands {
                 .requires(s -> s.hasPermission(2))
                 .then(Commands.literal("pack").executes(ctx -> pack(ctx.getSource(), false)))
                 .then(Commands.literal("profile").executes(ctx -> pack(ctx.getSource(), true))));
+        d.register(Commands.literal("radar_diag")
+                .requires(s -> s.hasPermission(2))
+                .then(Commands.literal("shipdamage")
+                        .then(Commands.argument("id", LongArgumentType.longArg(1))
+                                .executes(ctx -> shipDamage(ctx.getSource(), LongArgumentType.getLong(ctx, "id"))))));
+    }
+
+    private static int shipDamage(CommandSourceStack source, long shipId) {
+        ServerLevel level = source.getLevel();
+        long now;
+        String world;
+        try {
+            now = level.getGameTime();
+            world = level.dimension().location().toString();
+        } catch (Throwable ignored) {
+            source.sendFailure(Component.literal("读不到这个世界的船体账本"));
+            return 0;
+        }
+        String text = ShipDamageLedger.describe(world, shipId, now);
+        source.sendSuccess(() -> Component.literal(text), false);
+        return 1;
     }
 
     private static int pack(CommandSourceStack source, boolean profile) {

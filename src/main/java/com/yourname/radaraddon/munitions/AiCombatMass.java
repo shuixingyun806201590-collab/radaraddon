@@ -1,5 +1,7 @@
 package com.yourname.radaraddon.munitions;
 
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.combat.ShipDamageEvents;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.vs2.VsShipCache;
@@ -39,6 +41,7 @@ public final class AiCombatMass {
 	private static volatile Method discardMethod;
 	private static volatile Object aiManager;
 	private static final ThreadLocal<Boolean> SUPPRESS_CRASH = ThreadLocal.withInitial(() -> Boolean.FALSE);
+	private static final ThreadLocal<Boolean> SINKING = ThreadLocal.withInitial(() -> Boolean.FALSE);
 
 	private AiCombatMass() {}
 
@@ -58,7 +61,27 @@ public final class AiCombatMass {
 		applyFraction(shipId, vsMass, CAP);
 	}
 
+	public static void sinkNow(@Nullable ServerLevel level, long shipId, double vsMass) {
+		SINKING.set(Boolean.TRUE);
+		try {
+			double removed = applyFraction(shipId, vsMass, CAP, level, null, null, false);
+			if (level != null && shipId > 0L) {
+				try {
+					ShipDamageEvents.sink(level, shipId, null, removed);
+				} catch (Throwable t) {
+					RadarAddonMod.LOGGER.warn("船体损伤事件失败 ship={}: {}", shipId, t.toString());
+				}
+			}
+		} finally {
+			SINKING.remove();
+		}
+	}
+
 	public static boolean discardAi(long shipId) {
+		return discardAi(null, shipId);
+	}
+
+	public static boolean discardAi(@Nullable ServerLevel level, long shipId) {
 		if (shipId <= 0L) return false;
 		ensureAi();
 		Method m = discardMethod;
@@ -66,10 +89,17 @@ public final class AiCombatMass {
 		if (m == null || mgr == null) return false;
 		try {
 			m.invoke(mgr, shipId);
-			return true;
 		} catch (Throwable t) {
 			return false;
 		}
+		if (level != null) {
+			try {
+				ShipDamageEvents.discarded(level, shipId);
+			} catch (Throwable t) {
+				RadarAddonMod.LOGGER.warn("船体丢失事件失败 ship={}: {}", shipId, t.toString());
+			}
+		}
+		return true;
 	}
 
 	public static double effectiveMass(long shipId, double vsMass) {
@@ -244,13 +274,13 @@ public final class AiCombatMass {
 		applyFraction(shipId, VsPhysics.mass(raw), aircraft ? 0.012 : 0.002, sl, null, at, false);
 	}
 
-	static void applyFraction(long shipId, double vsMass, double fraction) {
-		applyFraction(shipId, vsMass, fraction, null, null, null, false);
+	static double applyFraction(long shipId, double vsMass, double fraction) {
+		return applyFraction(shipId, vsMass, fraction, null, null, null, false);
 	}
 
-	static void applyFraction(long shipId, double vsMass, double fraction,
+	static double applyFraction(long shipId, double vsMass, double fraction,
 			@Nullable ServerLevel level, @Nullable Entity source, @Nullable Vec3 at, boolean zone) {
-		if (shipId <= 0L || fraction <= 0.0 || !Double.isFinite(vsMass)) return;
+		if (shipId <= 0L || fraction <= 0.0 || !Double.isFinite(vsMass)) return 0.0;
 		double[] added = new double[1];
 		BY_SHIP.compute(shipId, (id, cur) -> {
 			double baseline = cur == null ? Math.max(vsMass, 1.0) : cur.baseline;
@@ -259,12 +289,21 @@ public final class AiCombatMass {
 			added[0] = Math.max(0.0, next - prev);
 			return new Debit(baseline, next);
 		});
-		if (added[0] < 1.0 || level == null) return;
+		double removed = added[0];
+		if (removed > 0.0 && level != null && !Boolean.TRUE.equals(SINKING.get())) {
+			try {
+				ShipDamageEvents.mass(level, shipId, source, removed);
+			} catch (Throwable t) {
+				RadarAddonMod.LOGGER.warn("船体损伤事件失败 ship={}: {}", shipId, t.toString());
+			}
+		}
+		if (removed < 1.0 || level == null) return removed;
 		TaovHitCredit.note(level, shipId, source, added[0]);
 		if (zone && at != null) {
 			com.yourname.radaraddon.strike.StrikeZoneOps.noteWeapon(level, at, source,
 					(float) Math.min(24.0, fraction * 80.0));
 		}
+		return removed;
 	}
 
 	public static double fractionForPower(float power) {
