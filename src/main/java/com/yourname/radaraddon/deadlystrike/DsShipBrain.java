@@ -3,6 +3,7 @@ package com.yourname.radaraddon.deadlystrike;
 import com.yourname.radaraddon.ai.AiMissileTargeting;
 import com.yourname.radaraddon.ai.BvrAirGhost;
 import com.yourname.radaraddon.munitions.AiCombatMass;
+import com.yourname.radaraddon.radar.SensorAiLease;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VsShipCache;
 import net.minecraft.core.BlockPos;
@@ -44,6 +45,7 @@ public final class DsShipBrain {
 
 	private static void tickShip(ServerLevel level, VsShipCache.CachedShip ship) {
 		long id = ship.id();
+		SensorAiLease.grant(id, level.getGameTime());
 		DsLoadout load = DsLoadoutScan.of(level, id);
 		if (load.hasAirBrain || BvrAirGhost.isPiloted(id)) {
 			return;

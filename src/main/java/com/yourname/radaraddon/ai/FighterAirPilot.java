@@ -250,6 +250,7 @@ public final class FighterAirPilot {
 	public void tick(ServerLevel sl, BlockPos worldPosition, Object ship, long myId) {
 		if (sl == null || worldPosition == null || myId == 0L) return;
 		if (!VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return;
+		com.yourname.radaraddon.radar.SensorAiLease.grant(myId, sl.getGameTime());
 		tickCounter++;
 		if ((tickCounter & 19) == 0) {
 			AiFarKeep.touch(sl, ship, myId, worldPosition);

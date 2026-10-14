@@ -71,7 +71,14 @@ public final class SensorTickGate {
         if (SensorIdlePower.isGuiOrWatch(sl, pos)) return true;
         if (SensorIdlePower.airborneHudOrUse(sl, pos)) return true;
         if (SensorIdlePower.fcrHudOrUse(sl, pos)) return true;
+        if (leasedByAi(sl, pos)) return true;
         return anyPlayerNear(sl, pos, NetworkGuards.SENSOR_WATCH_RANGE);
+    }
+
+    private static boolean leasedByAi(ServerLevel sl, BlockPos pos) {
+        Object ship = VS2ReflectionHelper.getShipManagingPos(sl, pos);
+        if (ship == null) return false;
+        return SensorAiLease.active(VS2ReflectionHelper.getShipId(ship), sl.getGameTime());
     }
 
     /** 指示器 RTS 可能离方块很远，维度内有人开 RTS 也跑。 */
