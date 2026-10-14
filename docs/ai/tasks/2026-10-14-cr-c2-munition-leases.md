@@ -1,6 +1,6 @@
 # C2 弹药运行时：区块票粒度、租约索引、等待弹过期
 
-- 类型：**代码**（完成后交 [G1](2026-10-14-cr-g1-munition-stress.md)/[G2](2026-10-14-cr-g2-chunk-baseline.md) 实测）｜优先：高｜状态：已按审查改｜owner：Grok｜reviewer：GPT 或 Claude
+- 类型：**代码**（完成后交 [G1](2026-10-14-cr-g1-munition-stress.md)/[G2](2026-10-14-cr-g2-chunk-baseline.md) 实测）｜优先：高｜状态：审查通过｜owner：Grok｜reviewer：Claude｜运行待验
 - 基线：main `b69fbb0`｜相关：[runtime](2026-10-12-munition-runtime.md)、[terrain-followup](2026-10-12-munition-terrain-followup.md)、[final-audit](2026-10-12-munition-final-audit.md)
 
 ## 问题（已核实）
@@ -42,3 +42,6 @@
 - EVENT 仍落点一张票；提交前等 eventRadius 内全部区块 `getChunkNow`+实体就绪；飞行段 `requiredChunks` 未加载则等，超时降级计数。爆炸半径数值不变。
 - 替身：`test_munition_farflight_runtime.py` 17（含全半径等待 + 空维不关高度服务）、`test_munition_terrain.py` 173、`test_munition_runtime.py` 70；其余 `test_munition_*` 除空间索引（C10 `AamSalvoCoordinator` 替身缺口，非本卡）通过。
 - `reobfJar --offline` + `sealCores`：`radar-standalone-1.5.5.jar` **58021053** SHA256 `FCFE84E37323D84166174B82A1A7651E2574B51FF607B1B766D8A328D76A1AEB`；协议 **353**。G1/G2 运行待验。不写已验收。
+
+## 二次审查（2026-10-14 Claude，分支仍停 `dba501c`）
+**通过**，可合 main。运行仍待验。本卡提交 `ce3d0b2`。

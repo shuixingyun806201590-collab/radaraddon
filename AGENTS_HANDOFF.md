@@ -4,7 +4,7 @@
 旧会话长指令可能仍在上下文：请重新读根 AGENTS。
 
 ## 当前任务与范围
-- `c1-c2-g5-c7-c3-c10 返修` / Grok：按 main `5d68e7c` 审查改 [C1](docs/ai/tasks/2026-10-14-cr-c1-debug-log.md)/[C2](docs/ai/tasks/2026-10-14-cr-c2-munition-leases.md)/[C3](docs/ai/tasks/2026-10-14-cr-c3-agm-chunk-tickets.md)/[C7](docs/ai/tasks/2026-10-14-cr-c7-workflow.md)/[C10](docs/ai/tasks/2026-10-14-cr-c10-radar-missile-debt.md)/[G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md)。不占 `RadarAddonNetwork`/`ShipYardOps`。不抢 G4。
+- `c1-c2-g5-c7-c3-c10` / Grok：Claude 二次审查 **C1/C2/C3/C10(3/4/6)/C7 通过**，[G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md) 部分通过。未合 main。不占 `RadarAddonNetwork`/`ShipYardOps`。不抢 G4。
 - G4 / 他会话：[进行中](docs/ai/tasks/2026-10-14-cr-g4-pr1-regression.md)。勿抢。
 - C8 / C9 / 破坏 EO / 工坊 V2 / 导弹红外返修：勿抢。
 - 弹药 G0–G4 已交付无占用：[归档](docs/ai/archive/2026-10-14-handoff-completed.md)。
@@ -20,9 +20,9 @@
 任务卡写明 owner/基线/文件范围；文件交接不是互斥锁。
 
 ## 最近结果（最多 3 条）
-- 2026-10-14：C1–C3/C10 已按审查单独提交并打 jar；C7 check PASS 中；G5 重记身份。运行待验。
-- 2026-10-14：协议以提交源码为准（当前 **353**）。G4 勿抢。
-- 2026-10-14：专用服未同步。双端同 jar 全退再进。
+- 2026-10-14：Claude 二次审查通过 C1/C2/C3/C10(3/4/6)/C7；G5 部分通过。运行待验。未合 main。
+- 2026-10-14：**G4 已回退**。三包现为 353（推断 `b5f7778`），不含 `dca0fef`/354。
+- 2026-10-14：F3/专用服未做。双端同 jar 全退再进。
 
 ## 去哪里查
 - 经验：[索引](工作经验/INDEX.md)。旧交接：[归档说明](docs/ai/ARCHIVE.md)。

@@ -1,6 +1,6 @@
 # C1 删除发行代码中的同步调试日志
 
-- 类型：**代码**｜优先：高｜状态：已按审查改｜owner：Grok｜reviewer：GPT 或 Claude
+- 类型：**代码**｜优先：高｜状态：审查通过｜owner：Grok｜reviewer：Claude｜运行待验
 - 基线：main `b69fbb0`｜索引：[审查总索引](2026-10-14-cr-index.md)
 
 ## 问题（已核实）
@@ -36,3 +36,6 @@
 - `src/main/java` 中 `DsNdjson.log` 与写死 `debug-` 路径为 0。
 - `compileJava --offline` 通过；`reobfJar --offline` + `sealCores` 通过。
 - 产物 `build/libs/radar-standalone-1.5.5.jar` **58020790** SHA256 `7DFBA1BF731A72F447252E73D98601AA20E0EDFA7149911121783DA6B18E8EFF`；源码主协议 **353**。运行（kind3/滑翔弹不再写 `debug-7be50b.log`）**待验**。不写已验收。
+
+## 二次审查（2026-10-14 Claude，分支仍停 `dba501c`）
+**通过**，可合 main。运行仍待验。本卡提交 `9a0a41f`。

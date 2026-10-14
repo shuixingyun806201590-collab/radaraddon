@@ -1,6 +1,6 @@
 # C10 雷达/导弹技术债（来自学习脑设计 04 §1，按普通 bug 修）
 
-- 类型：**代码**（部分项需游戏核对，已标注）｜优先：中｜状态：已按审查改｜owner：Grok｜reviewer：非作者
+- 类型：**代码**（部分项需游戏核对，已标注）｜优先：中｜状态：审查通过（仅 3/4/6）｜owner：Grok｜reviewer：Claude｜运行待验
 - 协调：与 [导弹返修](2026-10-14-missile-authority-ir-rework.md)、[AGM 总卡](2026-10-13-agm-complete-grok.md) 改的是相邻文件。**开工前和这两张卡的 owner 对齐文件范围**，有冲突的项让给他们。
 - 来源：`docs/ai/designs/ds-learning-brain/04-radar-missile-learning.md` §1（GPT 的事实表，已抽查属实）；学习脑已暂停，这些不再为学习服务，只按 bug 处理。
 
@@ -42,3 +42,6 @@
 - 7：`DsShipBrain` 仍有 `n++ >= 32`。清单保持原文（C9 未改轮转，本卡不改战术）。
 - `test_c10_sensor_salvo.py` PASS 9；空间索引替身补 `AamSalvoCoordinator`。
 - 产物 **58021285** SHA256 `4CA7711CB0F5863A4B201F0B83B9BDF58AD31FDAD6C6E0E632F555FC27B3DBB9`；协议 **353**。运行待验。不写已验收。
+
+## 二次审查（2026-10-14 Claude，分支仍停 `dba501c`）
+**通过（仅 3/4/6）**，可合 main。1/2/5/7/8 未做。运行仍待验。本卡提交 `b5f7778`。

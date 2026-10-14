@@ -1,6 +1,6 @@
 # C7 协作流程与工具整理
 
-- 类型：**代码**（文档与 `tools/ai/` 脚本）｜优先：中｜状态：已按审查改｜owner：Grok｜reviewer：用户
+- 类型：**代码**（文档与 `tools/ai/` 脚本）｜优先：中｜状态：审查通过｜owner：Grok｜reviewer：Claude
 - 基线：main `b69fbb0`
 
 ## 问题
@@ -31,3 +31,6 @@
 
 ## 返修（2026-10-14）
 合入 `origin/main` 后：`workspace.py check` 必须 PASS。交接只链本树存在的文件。INDEX 缺课改纯文本。工坊审查里缺失的 `.log` 改为无链接。`AGENTS_DEV_ENV.md` 部署步骤接 `python tools/ai/workspace.py deploy-log`。VMod/类加载拆卡 owner 仍待指定。本卡不打游戏 jar。
+
+## 二次审查（2026-10-14 Claude，分支仍停 `dba501c`）
+**通过**，可合 main。本卡提交 `4c783a4`。

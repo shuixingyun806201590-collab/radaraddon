@@ -1,6 +1,6 @@
 # C3 旧 AGM 飞行区块票
 
-- 类型：**代码**（基线数据来自 [G2](2026-10-14-cr-g2-chunk-baseline.md)）｜优先：高｜状态：已按审查改｜owner：Grok｜reviewer：GPT 或 Claude
+- 类型：**代码**（基线数据来自 [G2](2026-10-14-cr-g2-chunk-baseline.md)）｜优先：高｜状态：审查通过｜owner：Grok｜reviewer：Claude｜运行待验
 - 基线：main `b69fbb0`｜相关：[terrain-perf](2026-10-13-munition-terrain-perf-grok.md)、[AGM 总卡](2026-10-13-agm-complete-grok.md)
 
 ## 问题
@@ -32,3 +32,6 @@
 - `test_c3_flight_radius.py`：`radius(0,0,false)==2`（PASS 7）。
 - `/radar_munition status` 用 `WeaponFlightTrack.bombLike` 计航弹，不用 `radius<=2`。
 - 产物 **58021078** SHA256 `E50436C6FB9738D0D7140CFE4FFDD9267ED1346B47C0D51BBFD221C4BD315261`；协议 **353**。MSPT 仍交 G2，运行待验。不写已验收。
+
+## 二次审查（2026-10-14 Claude，分支仍停 `dba501c`）
+**通过**，可合 main。运行仍待验。本卡提交 `51a6ce4`。
