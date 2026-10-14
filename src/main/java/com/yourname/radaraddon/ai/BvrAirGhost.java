@@ -51,7 +51,8 @@ public final class BvrAirGhost {
 
 	private static boolean shouldRun(ServerLevel sl, BlockPos pos, long myId, long gt) {
 		Long at = FIT_AT.get(myId);
-		if (at != null && gt - at < FIT_TTL) {
+		// gt < at：换存档后 gameTime 变小，旧缓存不能永久有效
+		if (at != null && gt >= at && gt - at < FIT_TTL) {
 			Byte f = FIT.get(myId);
 			return f != null && f == FIT_RUN;
 		}
@@ -72,16 +73,24 @@ public final class BvrAirGhost {
 		return n.contains(".ai_air.") || n.contains(".experimental_ai.AiAir");
 	}
 
+	/** FIT_AT 覆盖所有扫过的船（含 SKIP，那些不在 PILOTS 里） */
 	private static void prune(ServerLevel sl) {
-		Iterator<Map.Entry<Long, FighterAirPilot>> it = PILOTS.entrySet().iterator();
+		Iterator<Map.Entry<Long, Long>> it = FIT_AT.entrySet().iterator();
 		while (it.hasNext()) {
 			long id = it.next().getKey();
 			if (VS2ReflectionHelper.getShipById(sl, id) == null) {
 				it.remove();
+				PILOTS.remove(id);
 				LAST_TICK.remove(id);
-				FIT_AT.remove(id);
 				FIT.remove(id);
 			}
 		}
+	}
+
+	public static void clearAll() {
+		PILOTS.clear();
+		LAST_TICK.clear();
+		FIT_AT.clear();
+		FIT.clear();
 	}
 }

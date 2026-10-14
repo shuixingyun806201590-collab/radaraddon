@@ -251,7 +251,7 @@ public final class FighterAirPilot {
 		if (sl == null || worldPosition == null || myId == 0L) return;
 		if (!VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return;
 		tickCounter++;
-		if ((tickCounter & 19) == 0) {
+		if (tickCounter % 20 == 0) {
 			AiFarKeep.touch(sl, ship, myId, worldPosition);
 		}
 		if (!noseGunPulse) {
@@ -1241,7 +1241,7 @@ public final class FighterAirPilot {
 			nbt.putInt(BreadMissileVsSafety.NBT_ARM_TICKS, fox2 ? 8 : 12);
 		} else {
 			nbt.putBoolean("\u5750\u6807\u6A21\u5F0F", true);
-			nbt.putBoolean("\u9501\u5B9A\u6A21\u5F0D", false);
+			nbt.putBoolean("\u9501\u5B9A\u6A21\u5F0F", false);
 		}
 		nbt.putDouble("target_x", targetPos.x);
 		nbt.putDouble("target_y", targetPos.y);

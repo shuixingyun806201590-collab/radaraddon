@@ -49,6 +49,16 @@ public final class TacOsDesktopIndex {
 
     private TacOsDesktopIndex() {}
 
+    /** 服务端停服（单机退档）：静态表跨存档残留，全部丢弃。见 {@link TacOsServerStopReset}。 */
+    public static void clearAll() {
+        DESKS.clear();
+        POINTERS.clear();
+        PLAYS.clear();
+        GRABS.clear();
+        LAST_POINTER_MS.clear();
+        LAST_GAME_MS.clear();
+    }
+
     @SubscribeEvent
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;

@@ -616,7 +616,7 @@ public final class BvrAirPilot {
 		nbt.putDouble("y_target", targetPos.y);
 		nbt.putDouble("z_target", targetPos.z);
 		nbt.putBoolean("\u5750\u6807\u6A21\u5F0F", true);
-		nbt.putBoolean("\u9501\u5B9A\u6A21\u5F0D", false);
+		nbt.putBoolean("\u9501\u5B9A\u6A21\u5F0F", false);
 
 		RackVsLaunch.stampShipVelocityBeforeSpawn(missile, sl, worldPosition);
 		if (optical != null && !OpticalWeaponService.bindObservedAgm(missile, optical)) return false;

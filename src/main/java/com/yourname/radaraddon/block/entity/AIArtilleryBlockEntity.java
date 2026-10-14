@@ -12,6 +12,10 @@ import com.google.gson.JsonParser;
 import com.google.gson.JsonSyntaxException;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -413,6 +417,22 @@ public class AIArtilleryBlockEntity extends BlockEntity implements MenuProvider 
     @Override
     public void handleUpdateTag(CompoundTag tag) {
         super.handleUpdateTag(tag);
+        readSyncFields(tag);
+    }
+
+    @Override
+    public Packet<ClientGamePacketListener> getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    /** markUpdated() 的增量包只带状态/计时；不走默认 load()，否则客户端配置被缺省值覆盖。 */
+    @Override
+    public void onDataPacket(Connection net, ClientboundBlockEntityDataPacket pkt) {
+        CompoundTag tag = pkt.getTag();
+        if (tag != null) readSyncFields(tag);
+    }
+
+    private void readSyncFields(CompoundTag tag) {
         if (tag.contains("state")) this.state = tag.getInt("state");
         if (tag.contains("cdTimer")) this.cooldownTimer = tag.getInt("cdTimer");
         if (tag.contains("barrageTimer")) this.barrageTimer = tag.getInt("barrageTimer");

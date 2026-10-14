@@ -42,6 +42,33 @@ public final class WingmanPilotIndex {
 		LOCAL_POD.remove(player);
 	}
 
+	/** 关站台/火控界面：光电（本机吊舱）仍在用时保留，否则普通吊舱会按旧站台判距离踢人。 */
+	public static void closeStation(UUID player, BlockPos station) {
+		if (player == null || station == null) return;
+		if (LOCAL_POD.containsKey(player)) return;
+		if (!station.equals(STATION.get(player))) return;
+		STATION.remove(player);
+		WINGMAN.remove(player);
+	}
+
+	/** 站台方块被拆：指向它的条目全部作废。 */
+	public static void forgetStation(BlockPos station) {
+		if (station == null) return;
+		for (Map.Entry<UUID, BlockPos> e : STATION.entrySet()) {
+			if (!station.equals(e.getValue())) continue;
+			UUID player = e.getKey();
+			STATION.remove(player, e.getValue());
+			WINGMAN.remove(player);
+			LOCAL_POD.remove(player);
+		}
+	}
+
+	public static void clearAll() {
+		STATION.clear();
+		WINGMAN.clear();
+		LOCAL_POD.clear();
+	}
+
 	@Nullable
 	public static BlockPos stationOf(UUID player) {
 		return player == null ? null : STATION.get(player);

@@ -25,6 +25,8 @@ public class Portable_aps_particalProcedure {
 				BlockState _bs = world.getBlockState(_bp);
 				if (_blockEntity != null)
 					_blockEntity.getPersistentData().putDouble("partical", (BlockPersistentNbt.getDouble(world, BlockPos.containing(x, y, z), "partical") + 1));
+				if (_blockEntity != null)
+					_blockEntity.setChanged();
 				if (world instanceof Level _level)
 					_level.sendBlockUpdated(_bp, _bs, _bs, 3);
 			}
@@ -40,6 +42,8 @@ public class Portable_aps_particalProcedure {
 				BlockState _bs = world.getBlockState(_bp);
 				if (_blockEntity != null)
 					_blockEntity.getPersistentData().putDouble("partical", 0);
+				if (_blockEntity != null)
+					_blockEntity.setChanged();
 				if (world instanceof Level _level)
 					_level.sendBlockUpdated(_bp, _bs, _bs, 3);
 			}

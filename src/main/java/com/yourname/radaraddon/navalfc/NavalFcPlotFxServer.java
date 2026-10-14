@@ -25,6 +25,12 @@ public final class NavalFcPlotFxServer {
 
     private NavalFcPlotFxServer() {}
 
+    /** 维度卸载 / 关服：按船 id 缓存，不清会一直涨且带进下一个存档 */
+    public static void clearAll() {
+        ARCS.clear();
+        LAST.clear();
+    }
+
     public static void beginShip(long shipId) {
         if (shipId == 0L) return;
         ARCS.put(shipId, new ArrayList<>(4));

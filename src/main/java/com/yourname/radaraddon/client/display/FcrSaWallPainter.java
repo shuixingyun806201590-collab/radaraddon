@@ -26,6 +26,11 @@ public final class FcrSaWallPainter {
 
     private FcrSaWallPainter() {}
 
+    /** 断线/退档：BlockPos 键在新存档无意义，全部丢弃。 */
+    public static void clearAll() {
+        GLOW.clear();
+    }
+
     public static void paint(PixelCanvas c, int x, int y, int size, SensorFeedCache.TrackingFeed f) {
         if (c == null || size < 24) return;
         int cx = x + size / 2;

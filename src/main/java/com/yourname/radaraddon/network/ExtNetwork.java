@@ -13,7 +13,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
  */
 public final class ExtNetwork {
 
-    private static final String PROTOCOL = "1";
+    private static final String PROTOCOL = "2";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("radaraddon", "ext"),
             () -> PROTOCOL,
@@ -33,6 +33,9 @@ public final class ExtNetwork {
                 RadarFeedTunePacket::encode, RadarFeedTunePacket::decode, RadarFeedTunePacket::handle);
         CHANNEL.registerMessage(id++, RadarDiagChunkPacket.class,
                 RadarDiagChunkPacket::encode, RadarDiagChunkPacket::decode, RadarDiagChunkPacket::handle);
+        // 从主通道迁来（主通道第 257 个包会回绕覆盖 0 号判别号）。
+        CHANNEL.registerMessage(id++, PeekCamRequestPacket.class,
+                PeekCamRequestPacket::encode, PeekCamRequestPacket::decode, PeekCamRequestPacket::handle);
     }
 
     public static <T> void sendToClient(ServerPlayer player, T packet) {

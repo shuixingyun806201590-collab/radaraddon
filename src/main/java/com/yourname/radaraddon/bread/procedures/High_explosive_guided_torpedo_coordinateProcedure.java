@@ -81,6 +81,7 @@ public class High_explosive_guided_torpedo_coordinateProcedure {
                 _bs = world.getBlockState(_bp);
                 if (_blockEntity != null) {
                     _blockEntity.getPersistentData().putBoolean("\u5750\u6807\u6a21\u5f0f", true);
+                    _blockEntity.setChanged();
                 }
                 if (world instanceof Level) {
                     _level = (Level)world;
@@ -223,6 +224,7 @@ public class High_explosive_guided_torpedo_coordinateProcedure {
                 _bs = world.getBlockState(_bp);
                 if (_blockEntity != null) {
                     _blockEntity.getPersistentData().putBoolean("\u5750\u6807\u6a21\u5f0f", false);
+                    _blockEntity.setChanged();
                 }
                 if (world instanceof Level) {
                     _level = (Level)world;
@@ -235,6 +237,7 @@ public class High_explosive_guided_torpedo_coordinateProcedure {
                 _bs = world.getBlockState(_bp);
                 if (_blockEntity != null) {
                     _blockEntity.getPersistentData().putString("\u9891\u9053", "");
+                    _blockEntity.setChanged();
                 }
                 if (world instanceof Level) {
                     _level = (Level)world;
@@ -247,6 +250,7 @@ public class High_explosive_guided_torpedo_coordinateProcedure {
                 _bs = world.getBlockState(_bp);
                 if (_blockEntity != null) {
                     _blockEntity.getPersistentData().putDouble("target_x", 0.0);
+                    _blockEntity.setChanged();
                 }
                 if (world instanceof Level) {
                     _level = (Level)world;
@@ -259,6 +263,7 @@ public class High_explosive_guided_torpedo_coordinateProcedure {
                 _bs = world.getBlockState(_bp);
                 if (_blockEntity != null) {
                     _blockEntity.getPersistentData().putDouble("target_y", 0.0);
+                    _blockEntity.setChanged();
                 }
                 if (world instanceof Level) {
                     _level = (Level)world;
@@ -271,6 +276,7 @@ public class High_explosive_guided_torpedo_coordinateProcedure {
                 _bs = world.getBlockState(_bp);
                 if (_blockEntity != null) {
                     _blockEntity.getPersistentData().putDouble("target_z", 0.0);
+                    _blockEntity.setChanged();
                 }
                 if (world instanceof Level) {
                     _level = (Level)world;

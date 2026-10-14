@@ -128,7 +128,7 @@ public final class MountReload {
 			return stack;
 		}
 		if (!simulate) {
-			level.setBlock(pos, next, 3);
+			RackStateSwap.setKeepingData(level, pos, next);
 			com.yourname.radaraddon.munition.MunitionLoad.onInserted(level, pos);
 		}
 		return copyRemainder(stack);
@@ -155,12 +155,14 @@ public final class MountReload {
 		if (type1 && m2 == 0 && m1 < cap) {
 			if (!simulate) {
 				data.putDouble("missile1ammo", m1 + 1);
+				be.setChanged();
 			}
 			return true;
 		}
 		if (type2 && m1 == 0 && m2 < cap) {
 			if (!simulate) {
 				data.putDouble("missile2ammo", m2 + 1);
+				be.setChanged();
 			}
 			return true;
 		}

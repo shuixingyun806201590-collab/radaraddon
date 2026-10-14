@@ -2,8 +2,12 @@ package com.yourname.radaraddon.vs2;
 
 import com.yourname.radaraddon.vs2.facade.ForceBus;
 import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
@@ -14,6 +18,22 @@ import net.minecraft.world.phys.AABB;
 import net.minecraftforge.server.ServerLifecycleHooks;
 
 public final class VsPhysics {
+   private static final String[] SET_STATIC_NAMES = new String[]{"setStatic", "setIsStatic", "setPhysicallyStatic"};
+   private static final String[] NESTED_SHIP_GETTERS = new String[]{"getPhysShip", "getShipData", "asPhysShip"};
+   /** 每个具体类解析一次 setStatic 系列方法（含未命中），不再每次调用都抛 NoSuchMethodException。 */
+   private static final ClassValue<Method[]> SET_STATIC_METHODS = new ClassValue<>() {
+      @Override
+      protected Method[] computeValue(Class<?> type) {
+         return resolveSetStaticMethods(type);
+      }
+   };
+   /**
+    * 外部显式 {@link #setStatic}(true) 的船（活动冻结 / 竞技场 AI 待命等）。
+    * 施力唤醒（{@link #wake}、{@link ShipQosManager#ensureAwakeForControl}）与 QoS 自动解冻都不得清这些船的 static；
+    * 只有外部 setStatic(false) 或管理员一键解冻会释放。
+    */
+   private static final Set<Long> STATIC_HOLDS = ConcurrentHashMap.newKeySet();
+
    private VsPhysics() {
    }
 
@@ -124,15 +144,49 @@ public final class VsPhysics {
       return new Vec3(p.dot(y.cross(z)) / det, p.dot(z.cross(x)) / det, p.dot(x.cross(y)) / det);
    }
 
+   /**
+    * 外部显式切换 static：true 记入静态锁（施力/自动解冻不再清），false 释放静态锁。
+    * QoS 自动冻结/解冻走 {@link #applyStatic}，不动静态锁。
+    */
    public static boolean setStatic(@Nullable Object ship, boolean value) {
+      if (ship == null) {
+         return false;
+      } else {
+         long id = shipId(ship);
+         if (id > 0L) {
+            if (value) {
+               STATIC_HOLDS.add(id);
+            } else {
+               STATIC_HOLDS.remove(id);
+            }
+         }
+
+         return applyStatic(ship, value);
+      }
+   }
+
+   public static boolean isStaticHeld(long shipId) {
+      return shipId > 0L && STATIC_HOLDS.contains(shipId);
+   }
+
+   /** 管理员一键解冻用：释放全部外部静态锁。 */
+   static void releaseAllStaticHolds() {
+      STATIC_HOLDS.clear();
+   }
+
+   /** 只切 VS 侧 static（船 + PhysShip + 施力器），不改静态锁。 */
+   static boolean applyStatic(@Nullable Object ship, boolean value) {
       if (ship == null) {
          return false;
       } else {
          boolean ok = invokeSetStatic(ship, value);
 
-         for (String getter : new String[]{"getPhysShip", "getShipData", "asPhysShip"}) {
+         for (String getter : NESTED_SHIP_GETTERS) {
+            Method g = ReflectCache.publicMethod(ship.getClass(), getter);
+            if (g == null) {
+               continue;
+            }
             try {
-               Method g = ship.getClass().getMethod(getter);
                Object nested = g.invoke(ship);
                if (nested != null && nested != ship && invokeSetStatic(nested, value)) {
                   ok = true;
@@ -149,16 +203,19 @@ public final class VsPhysics {
       }
    }
 
+   /**
+    * 施力前唤醒。手动冻结 / 非法隔离 / 外部静态锁一律不清 static，返回 false（不应继续施力）。
+    * 自动冻结与残留 static 由 {@link ShipQosManager#ensureAwakeForControl} 负责（每船节流；非服务端线程只排队）。
+    */
    public static boolean wake(@Nullable Object ship) {
       if (ship == null) {
          return false;
       } else {
          long id = shipId(ship);
-         if (id > 0L && !ShipQosManager.ensureAwakeForControl(id)) {
-            setStatic(ship, false);
-            return !ShipQosManager.shouldBlockForces(id);
+         if (id > 0L) {
+            return ShipQosManager.ensureAwakeForControl(id);
          } else {
-            setStatic(ship, false);
+            applyStatic(ship, false);
             return true;
          }
       }
@@ -172,7 +229,7 @@ public final class VsPhysics {
       } else {
          Object ship = resolveShip(shipId);
          if (ship != null) {
-            setStatic(ship, false);
+            applyStatic(ship, false);
          }
 
          return true;
@@ -267,36 +324,43 @@ public final class VsPhysics {
          return false;
       } else {
          boolean ok = false;
-         String[] names = new String[]{"setStatic", "setIsStatic", "setPhysicallyStatic"};
 
-         for (Class<?> c = target.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
-            for (String name : names) {
-               try {
-                  Method m = c.getDeclaredMethod(name, boolean.class);
-                  m.setAccessible(true);
-                  m.invoke(target, value);
-                  ok = true;
-                  if (value) {
-                     return true;
-                  }
-               } catch (NoSuchMethodException var11) {
-               } catch (Throwable var12) {
+         for (Method m : SET_STATIC_METHODS.get(target.getClass())) {
+            try {
+               m.invoke(target, value);
+               ok = true;
+               if (value) {
+                  return true;
                }
-
-               try {
-                  Method m = c.getMethod(name, boolean.class);
-                  m.invoke(target, value);
-                  ok = true;
-                  if (value) {
-                     return true;
-                  }
-               } catch (Throwable var10) {
-               }
+            } catch (Throwable var10) {
             }
          }
 
          return ok;
       }
+   }
+
+   /** 与旧版逐类 getDeclaredMethod(+setAccessible) / getMethod 的查找顺序一致，去重后缓存。 */
+   private static Method[] resolveSetStaticMethods(Class<?> type) {
+      Set<Method> found = new LinkedHashSet<>();
+
+      for (Class<?> c = type; c != null && c != Object.class; c = c.getSuperclass()) {
+         for (String name : SET_STATIC_NAMES) {
+            try {
+               Method m = c.getDeclaredMethod(name, boolean.class);
+               m.setAccessible(true);
+               found.add(m);
+            } catch (Throwable var8) {
+            }
+
+            try {
+               found.add(c.getMethod(name, boolean.class));
+            } catch (Throwable var7) {
+            }
+         }
+      }
+
+      return new ArrayList<>(found).toArray(new Method[0]);
    }
 
    private static boolean syncForceApplierStatic(Object ship, boolean value) {

@@ -50,6 +50,20 @@ public final class ClientDisconnectGuard {
         invokeStatic("com.yourname.radaraddon.client.hmd.AamWarmupClient", "reset");
         invokeStatic("com.yourname.radaraddon.client.RadarSightRenderer", "forgetAll");
         invokeStatic("com.yourname.radaraddon.client.RadarFeedFxRenderer", "forgetAll");
+        // 俯视/RTS 模式：只清本地，不发包（否则重连后每帧 setPos 到旧坐标劫持玩家）
+        invokeStatic("com.yourname.radaraddon.client.CarrierTacticalController", "resetForDisconnect");
+        invokeStatic("com.yourname.radaraddon.client.RtsCameraController", "resetForDisconnect");
+        invokeStatic("com.yourname.radaraddon.client.DesignatorRtsController", "resetForDisconnect");
+        invokeStatic("com.yourname.radaraddon.client.NukeSpectacleRenderer", "clearAll");
+        invokeStatic("com.yourname.radaraddon.client.AesaBeamRenderer", "forgetAll");
+        invokeStatic("com.yourname.radaraddon.client.AirborneRadarAudio", "clearAll");
+        // BlockPos 键缓存：新存档同坐标会串数据
+        invokeStatic("com.yourname.radaraddon.client.display.PpiReplayBuffer", "clearAll");
+        invokeStatic("com.yourname.radaraddon.client.display.PpiTrailStore", "clearAll");
+        invokeStatic("com.yourname.radaraddon.client.display.SonarPpiPainter", "clearAll");
+        invokeStatic("com.yourname.radaraddon.client.display.FcrSaWallPainter", "clearAll");
+        invokeStatic("com.yourname.radaraddon.client.display.AirbornePpiPainter", "clearAll");
+        invokeStatic("com.yourname.radaraddon.client.display.DisplayTexturePool", "clearAll");
     }
 
     private static void invokeStatic(String cn, String method) {

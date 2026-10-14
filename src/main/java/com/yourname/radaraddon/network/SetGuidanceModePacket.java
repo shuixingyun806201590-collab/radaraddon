@@ -35,6 +35,7 @@ public class SetGuidanceModePacket {
             if (sender == null) return;
             var level = sender.level();
             if (level == null || level.isClientSide) return;
+            if (!NetworkGuards.allowSensorC2S(sender, pkt.pos)) return;
             BlockEntity be = level.getBlockEntity(pkt.pos);
             GuidanceMode mode = GuidanceMode.fromString(pkt.mode);
             if (pkt.isTracking && be instanceof TrackingRadarBlockEntity radar) {

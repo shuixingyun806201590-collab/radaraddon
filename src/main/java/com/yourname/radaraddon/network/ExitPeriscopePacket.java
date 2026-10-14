@@ -51,15 +51,18 @@ public class ExitPeriscopePacket {
         if (sender != null) {
             // 客户端 → 服务端
             ctx.get().enqueueWork(() -> {
-                if (pkt.periscopePos != BlockPos.ZERO) {
+                boolean hasPos = !BlockPos.ZERO.equals(pkt.periscopePos);
+                // 只读已加载区块；只释放发送者自己占用的潜望镜
+                if (hasPos && sender.level().hasChunkAt(pkt.periscopePos)) {
                     BlockEntity be = sender.level().getBlockEntity(pkt.periscopePos);
-                    if (be instanceof PeriscopeBlockEntity periscope) {
+                    if (be instanceof PeriscopeBlockEntity periscope
+                            && sender.getUUID().equals(periscope.getUser())) {
                         periscope.setUser(null);
                     }
                 }
+                if (!Float.isFinite(pkt.returnYaw) || !Float.isFinite(pkt.returnPitch)) return;
                 // 仅还原进入前身体朝向；不要用镜内朝向或 0,0 去改玩家
-                if (pkt.returnYaw != 0 || pkt.returnPitch != 0
-                        || pkt.periscopePos != BlockPos.ZERO) {
+                if (pkt.returnYaw != 0 || pkt.returnPitch != 0 || hasPos) {
                     sender.setYRot(pkt.returnYaw);
                     sender.setXRot(pkt.returnPitch);
                     sender.yRotO = pkt.returnYaw;

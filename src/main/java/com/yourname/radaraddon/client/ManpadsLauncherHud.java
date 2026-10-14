@@ -35,6 +35,8 @@ public final class ManpadsLauncherHud {
 	private static NativeImage sightLive;
 	private static DynamicTexture sightTex;
 	private static boolean[] greenPx;
+	/** 脉冲只随 tickCount 变：同一 tick 不重写像素/不重复上传 */
+	private static int lastPulseTick = Integer.MIN_VALUE;
 
 	private ManpadsLauncherHud() {}
 
@@ -42,7 +44,12 @@ public final class ManpadsLauncherHud {
 		if (!prepareSight(mc) || sightTex == null || greenPx == null) {
 			return SIGHT_UI;
 		}
-		float pulse = 0.42f + 0.58f * (0.5f + 0.5f * Mth.sin(mc.player.tickCount * 0.28f));
+		int tick = mc.player.tickCount;
+		if (tick == lastPulseTick) {
+			return SIGHT_LIVE;
+		}
+		lastPulseTick = tick;
+		float pulse = 0.42f + 0.58f * (0.5f + 0.5f * Mth.sin(tick * 0.28f));
 		int rv = Mth.clamp((int) (255 * pulse), 90, 255);
 		int w = sightBase.getWidth();
 		int h = sightBase.getHeight();

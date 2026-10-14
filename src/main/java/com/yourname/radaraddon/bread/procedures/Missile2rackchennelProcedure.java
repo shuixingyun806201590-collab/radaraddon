@@ -36,6 +36,8 @@ public class Missile2rackchennelProcedure {
 				BlockState _bs = world.getBlockState(_bp);
 				if (_blockEntity != null)
 					_blockEntity.getPersistentData().putBoolean("\u9501\u5B9A\u6A21\u5F0F", true);
+				if (_blockEntity != null)
+					_blockEntity.setChanged();
 				if (world instanceof Level _level)
 					_level.sendBlockUpdated(_bp, _bs, _bs, 3);
 			}
@@ -45,6 +47,8 @@ public class Missile2rackchennelProcedure {
 				BlockState _bs = world.getBlockState(_bp);
 				if (_blockEntity != null)
 					_blockEntity.getPersistentData().putString("\u9891\u9053", ((entity instanceof LivingEntity _livEnt ? _livEnt.getMainHandItem() : ItemStack.EMPTY).getOrCreateTag().getString("\u9891\u9053")));
+				if (_blockEntity != null)
+					_blockEntity.setChanged();
 				if (world instanceof Level _level)
 					_level.sendBlockUpdated(_bp, _bs, _bs, 3);
 			}
@@ -65,6 +69,8 @@ public class Missile2rackchennelProcedure {
 				BlockState _bs = world.getBlockState(_bp);
 				if (_blockEntity != null)
 					_blockEntity.getPersistentData().putBoolean("\u9501\u5B9A\u6A21\u5F0F", false);
+				if (_blockEntity != null)
+					_blockEntity.setChanged();
 				if (world instanceof Level _level)
 					_level.sendBlockUpdated(_bp, _bs, _bs, 3);
 			}
@@ -74,6 +80,8 @@ public class Missile2rackchennelProcedure {
 				BlockState _bs = world.getBlockState(_bp);
 				if (_blockEntity != null)
 					_blockEntity.getPersistentData().putString("\u9891\u9053", "");
+				if (_blockEntity != null)
+					_blockEntity.setChanged();
 				if (world instanceof Level _level)
 					_level.sendBlockUpdated(_bp, _bs, _bs, 3);
 			}

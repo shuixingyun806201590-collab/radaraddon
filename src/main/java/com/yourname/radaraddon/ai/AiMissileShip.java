@@ -118,10 +118,15 @@ public final class AiMissileShip {
 		while (it.hasNext()) {
 			Map.Entry<Long, AiMissileShipMem> e = it.next();
 			AiMissileShipMem m = e.getValue();
-			if (m == null || now - m.lastSeen > 200L) {
+			// now < lastSeen：换存档后 gameTime 变小，旧条目也要清
+			if (m == null || now < m.lastSeen || now - m.lastSeen > 200L) {
 				it.remove();
 			}
 		}
+	}
+
+	public static void clearAll() {
+		MEM.clear();
 	}
 
 	private static void tickOne(ServerLevel level, VsShipCache.CachedShip ship, long now) {

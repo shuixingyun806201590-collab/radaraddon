@@ -58,7 +58,7 @@ public final class RackLoadMap {
 		if (next == null || next.getBlock() == cur.getBlock()) {
 			return false;
 		}
-		world.setBlock(pos, next, 3);
+		RackStateSwap.setKeepingData(world, pos, next);
 		if (world instanceof Level level) {
 			var sound = ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation("block.candle.place"));
 			if (sound != null) {

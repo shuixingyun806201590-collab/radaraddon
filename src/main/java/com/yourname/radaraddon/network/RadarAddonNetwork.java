@@ -18,7 +18,7 @@ import org.apache.logging.log4j.Logger;
 
 public class RadarAddonNetwork {
    private static final Logger LOGGER = LogManager.getLogger();
-	private static final String PROTOCOL_VERSION = "353";
+	private static final String PROTOCOL_VERSION = "354";
    public static final SimpleChannel INSTANCE = NetworkRegistry.newSimpleChannel(
       new ResourceLocation("radaraddon", "main"), () -> PROTOCOL_VERSION, PROTOCOL_VERSION::equals, PROTOCOL_VERSION::equals
    );
@@ -492,8 +492,11 @@ public class RadarAddonNetwork {
       INSTANCE.registerMessage(id++, ModernCannonScopeActionPacket.class, ModernCannonScopeActionPacket::encode, ModernCannonScopeActionPacket::decode, ModernCannonScopeActionPacket::handle);
       INSTANCE.registerMessage(id++, ModernCannonScopeRangePacket.class, ModernCannonScopeRangePacket::encode, ModernCannonScopeRangePacket::decode, ModernCannonScopeRangePacket::handle);
       INSTANCE.registerMessage(id++, StrikeZoneSyncPacket.class, StrikeZoneSyncPacket::encode, StrikeZoneSyncPacket::decode, StrikeZoneSyncPacket::handle);
-      // Forge 判别号只留低 8 位。超过 255 会覆盖 0–4，锁定包会被当成诊断包读，VarInt too big 把人踢下线。
-      INSTANCE.registerMessage(id++, PeekCamRequestPacket.class, PeekCamRequestPacket::encode, PeekCamRequestPacket::decode, PeekCamRequestPacket::handle);
+      // Forge 判别号只留低 8 位：主通道最多 256 个包（id 0–255），第 257 个会覆盖 0 号 SetGuidanceModePacket。
+      // PeekCamRequestPacket 已迁到 ExtNetwork；新包一律放扩展通道。
+      if (id > 256) {
+         throw new IllegalStateException("radaraddon:main has " + id + " packets; Forge discriminators wrap at 256");
+      }
       try {
          com.yourname.radaraddon.debug.AgentDebugLog.info(
                  com.yourname.radaraddon.debug.AgentDebugLog.CAT_NET,

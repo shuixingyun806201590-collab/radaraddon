@@ -206,9 +206,12 @@ public final class ArenaOps {
     /** 对战中退出观战：还原背包/模式并送回原位 */
     private static String leaveSpectatorDuringMatch(ServerPlayer player, ArenaParticipant p) {
         ArenaRoom room = ArenaRoom.get();
-        ArenaInventoryGuard.clearAll(player);
-        ArenaInventoryGuard.restore(player, p.inventorySnapshot);
-        p.inventorySnapshot = null;
+        if (p.inventorySnapshot != null) {
+            ArenaInventoryGuard.clearAll(player);
+            ArenaInventoryGuard.restore(player, p.inventorySnapshot);
+            p.inventorySnapshot = null;
+        }
+        ArenaRestoreBackup.clear(player);
 
         ServerLevel home = resolveLevel(player.server, p.returnDim);
         if (home == null) home = player.server.overworld();
@@ -495,6 +498,8 @@ public final class ArenaOps {
             p.returnYRot = sp.getYRot();
             p.returnXRot = sp.getXRot();
             p.inventorySnapshot = ArenaInventoryGuard.snapshot(sp);
+            // 磁盘备份：断线/关服/崩溃后内存快照会丢，下次登录由 ArenaRestoreBackup 还原
+            ArenaRestoreBackup.write(sp, p);
             ArenaInventoryGuard.clearAll(sp);
             if (p.isFighter()) {
                 ArenaTeamRegistry.bindPlayer(p.playerId, p.side);
@@ -1256,6 +1261,7 @@ public final class ArenaOps {
                 if (p.inventorySnapshot != null) {
                     ArenaInventoryGuard.restore(sp, p.inventorySnapshot);
                     p.inventorySnapshot = null;
+                    ArenaRestoreBackup.clear(sp);
                 }
                 ServerLevel dest = resolveLevel(server, p.returnDim);
                 if (dest == null) dest = home;
@@ -1392,10 +1398,14 @@ public final class ArenaOps {
         for (ArenaParticipant p : room.all()) {
             if (p.isDevBot) continue;
             ServerPlayer sp = server.getPlayerList().getPlayer(p.playerId);
-            if (sp == null) continue;
-            ArenaInventoryGuard.clearAll(sp);
-            ArenaInventoryGuard.restore(sp, p.inventorySnapshot);
-            p.inventorySnapshot = null;
+            if (sp == null) continue; // 离线者：快照已在玩家 NBT（ArenaRestoreBackup），下次登录还原
+            // 开赛时离线的人没有快照：不能清空他的真背包
+            if (p.inventorySnapshot != null) {
+                ArenaInventoryGuard.clearAll(sp);
+                ArenaInventoryGuard.restore(sp, p.inventorySnapshot);
+                p.inventorySnapshot = null;
+            }
+            ArenaRestoreBackup.clear(sp);
 
             ServerLevel home = resolveLevel(server, p.returnDim);
             if (home == null) home = server.overworld();
@@ -1429,6 +1439,28 @@ public final class ArenaOps {
         }
     }
 
+    /**
+     * 关服：房间是静态单例，集成服换存档时会带到下一个世界。
+     * 在线参赛者的快照已写入玩家 NBT（开赛时），关服后随玩家存档落盘、下次登录还原；
+     * 这里不在停服途中跨维传送，只清内存态。不删船（VS id 可能在另一个存档复用）。
+     */
+    public static void onServerStopping(MinecraftServer server) {
+        ArenaRoom room = ArenaRoom.get();
+        if (room.isBusyState() && server != null) {
+            for (ArenaParticipant p : room.all()) {
+                if (p.isDevBot || p.inventorySnapshot == null) continue;
+                ServerPlayer sp = server.getPlayerList().getPlayer(p.playerId);
+                if (sp != null) ArenaRestoreBackup.write(sp, p);
+            }
+        }
+        ArenaTeamRegistry.clear();
+        com.yourname.radaraddon.arena.ai.PvpAiBridge.clearControllers();
+        room.hardReset();
+        room.pveMode = false;
+        room.devToolsEnabled = false;
+        room.setLoseHpPercent(ArenaConfig.LOSE_HP_DEFAULT);
+    }
+
     public static ServerLevel resolveArenaLevel(MinecraftServer server) {
         ServerLevel lvl = server.getLevel(ResourceKey.create(Registries.DIMENSION, ArenaConfig.DIM_PRIMARY));
         if (lvl != null) return lvl;
@@ -1437,7 +1469,7 @@ public final class ArenaOps {
         return server.getLevel(ResourceKey.create(Registries.DIMENSION, ArenaConfig.DIM_FALLBACK2));
     }
 
-    private static ServerLevel resolveLevel(MinecraftServer server, String id) {
+    static ServerLevel resolveLevel(MinecraftServer server, String id) {
         if (id == null || id.isEmpty()) return server.overworld();
         ResourceLocation rl = ResourceLocation.tryParse(id);
         if (rl == null) return server.overworld();

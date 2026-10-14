@@ -74,9 +74,14 @@ public final class PvpAiController {
 
         Vec3 vel = VS2ReflectionHelper.getShipVelocity(ship);
         Vec3 flat = new Vec3(dir.x, 0, dir.z);
-        if (flat.lengthSqr() > 1e-6) {
-            double yawTorque = 35_000.0 * (mass / 100000.0);
-            VsFacade.applyTorque(ship, new Vec3(0, flat.x * yawTorque * 0.02, 0));
+        Vec3 fwd = VS2ReflectionHelper.getShipForward(ship);
+        if (flat.lengthSqr() > 1e-6 && fwd != null) {
+            // 机头→目标的航向误差（绕世界 +Y）+ 偏航角速度阻尼；惯量按 5×7 船体近似 m·6
+            flat = flat.normalize();
+            double err = Math.atan2(fwd.z * flat.x - fwd.x * flat.z, fwd.x * flat.x + fwd.z * flat.z);
+            double yawRate = VS2ReflectionHelper.getShipOmega(ship).y;
+            double inertia = mass * 6.0;
+            VsFacade.applyTorque(ship, new Vec3(0, inertia * (0.6 * err - 1.6 * yawRate), 0));
         }
         if (vel != null && vel.lengthSqr() > 4) {
             VsFacade.applyForce(ship, applier, vel.scale(-mass * 0.4));

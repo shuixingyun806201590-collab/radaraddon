@@ -35,6 +35,9 @@ public final class PhysicsDiagCommands {
         int tc = event.getServer().getTickCount();
         boolean scoreBusy = PhysScoreRunner.busy();
 
+        // 物理线程施力只排队唤醒，这里在服务端线程执行（不在物理线程遍历维度/改 static）
+        ShipQosManager.drainPendingControlWakes();
+
         // 跑分施力：仅忙碌时每 tick；空闲几乎零开销
         for (ServerLevel level : event.getServer().getAllLevels()) {
             PhysScoreRunner.tick(level);

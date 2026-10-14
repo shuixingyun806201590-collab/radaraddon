@@ -36,6 +36,8 @@ public class RackcontrolterminalcormoderesetProcedure {
 				BlockState _bs = world.getBlockState(_bp);
 				if (_blockEntity != null)
 					_blockEntity.getPersistentData().putBoolean("\u9501\u5B9A\u6A21\u5F0F", false);
+				if (_blockEntity != null)
+					_blockEntity.setChanged();
 				if (world instanceof Level _level)
 					_level.sendBlockUpdated(_bp, _bs, _bs, 3);
 			}
@@ -45,6 +47,8 @@ public class RackcontrolterminalcormoderesetProcedure {
 				BlockState _bs = world.getBlockState(_bp);
 				if (_blockEntity != null)
 					_blockEntity.getPersistentData().putBoolean("\u5750\u6807\u6A21\u5F0F", false);
+				if (_blockEntity != null)
+					_blockEntity.setChanged();
 				if (world instanceof Level _level)
 					_level.sendBlockUpdated(_bp, _bs, _bs, 3);
 			}

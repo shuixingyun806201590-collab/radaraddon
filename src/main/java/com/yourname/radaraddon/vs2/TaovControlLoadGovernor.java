@@ -43,29 +43,33 @@ public final class TaovControlLoadGovernor {
         }
         if (scale >= 0.999) return;
 
+        final double fScale = scale;
         try {
-            Object chunkSource = level.getChunkSource();
-            Object chunkMap = chunkSource.getClass().getDeclaredField("chunkMap").get(chunkSource);
-            @SuppressWarnings("unchecked")
-            Map<?, ?> visible = (Map<?, ?>) chunkMap.getClass().getDeclaredField("visibleChunkMap").get(chunkMap);
-            for (Object holder : visible.values()) {
-                Object chunk = holder.getClass().getMethod("getFullChunk").invoke(holder);
-                if (!(chunk instanceof LevelChunk lc)) continue;
+            boolean ok = LoadedChunkScan.forEachLoadedChunk(level, lc -> {
                 for (BlockEntity be : lc.getBlockEntities().values()) {
                     if (be == null) continue;
+                    boolean player = playerHelmClz != null && playerHelmClz.isInstance(be);
+                    if (!player && (aiHelmClz == null || !aiHelmClz.isInstance(be))) continue;
                     // EMP 生效时别改，避免和 EmpPulseTracker 抢
                     if (com.yourname.radaraddon.munitions.EmpPulseTracker.isBlockPosAffected(level, be.getBlockPos())) {
                         continue;
                     }
-                    if (playerHelmClz != null && playerHelmClz.isInstance(be)) {
-                        scaleContext(be, playerCtxField, playerLerpedThrust, playerLerpedPivot, scale);
-                    } else if (aiHelmClz != null && aiHelmClz.isInstance(be)) {
-                        scaleContext(be, aiCtxField, aiLerpedThrust, aiLerpedPivot, scale);
+                    if (player) {
+                        scaleContext(be, playerCtxField, playerLerpedThrust, playerLerpedPivot, fScale);
+                    } else {
+                        scaleContext(be, aiCtxField, aiLerpedThrust, aiLerpedPivot, fScale);
                     }
                 }
+            });
+            if (ok) {
+                failStreak = 0;
+            } else if (++failStreak > 20) {
+                present = false;
             }
-        } catch (Throwable ignored) {
-            failStreak++;
+        } catch (Throwable t) {
+            if (failStreak++ == 0) {
+                com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[TaovControlLoadGovernor] helm scale scan failed", t);
+            }
             if (failStreak > 20) present = false;
         }
     }

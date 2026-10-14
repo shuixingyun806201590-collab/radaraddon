@@ -78,6 +78,11 @@ public final class ShipLodOccupancyPacket {
         byte[] solidBytes = buf.readByteArray();
         byte[] detailBytes = buf.readByteArray();
         int nRgb = buf.readVarInt();
+        // 每个颜色 3 字节；长度不可超过剩余字节，防伪造长度分配大数组
+        if (nRgb < 0 || nRgb > buf.readableBytes() / 3) {
+            throw new io.netty.handler.codec.DecoderException("ShipLodOccupancyPacket rgb length " + nRgb
+                    + " exceeds readable " + buf.readableBytes());
+        }
         int[] rgb = new int[nRgb];
         for (int i = 0; i < nRgb; i++) {
             rgb[i] = buf.readMedium() & 0xFFFFFF;

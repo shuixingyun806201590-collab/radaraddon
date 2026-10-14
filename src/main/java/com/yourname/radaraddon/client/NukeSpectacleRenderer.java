@@ -23,11 +23,13 @@ import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
@@ -113,8 +115,11 @@ public final class NukeSpectacleRenderer {
 		final byte kind;
 		final int life;
 		final Puff[] puffs;
+		/** 产生时所在维度；换维/换档后 gameTime 不可比，必须按维度丢弃 */
+		final ResourceKey<Level> dim;
 
-		Burst(double x, double y, double z, byte kind, long start, int life, Puff[] puffs) {
+		Burst(double x, double y, double z, byte kind, long start, int life, Puff[] puffs, ResourceKey<Level> dim) {
+			this.dim = dim;
 			this.x = x;
 			this.y = y;
 			this.z = z;
@@ -144,7 +149,7 @@ public final class NukeSpectacleRenderer {
 			Puff[] puffs = sampleNukePuffs(rng);
 			int life = 1;
 			for (Puff p : puffs) life = Math.max(life, p.life);
-			BURSTS.add(new Burst(msg.x, msg.y, msg.z, msg.kind, mc.level.getGameTime(), life, puffs));
+			BURSTS.add(new Burst(msg.x, msg.y, msg.z, msg.kind, mc.level.getGameTime(), life, puffs, mc.level.dimension()));
 			return;
 		}
 		// 航弹/导弹火球走粒子引擎。自绘图集云在 Embeddium/Oculus 下画不出来，看起来就像爆炸没了。
@@ -716,8 +721,32 @@ public final class NukeSpectacleRenderer {
 		FarParticleCull.captureAndPull(Minecraft.getInstance());
 	}
 
+	/** 断线/退档：丢弃全部蘑菇云，避免远雾被强制拉远到新存档。 */
+	public static void clearAll() {
+		BURSTS.clear();
+	}
+
+	/** 丢弃过期、他维度、或 gameTime 倒退（换档）的爆点；否则永不过期且远雾一直被拉到 1e6。 */
+	private static void pruneBursts(Minecraft mc) {
+		if (BURSTS.isEmpty()) return;
+		if (mc.level == null) {
+			BURSTS.clear();
+			return;
+		}
+		long now = mc.level.getGameTime();
+		ResourceKey<Level> dim = mc.level.dimension();
+		Iterator<Burst> it = BURSTS.iterator();
+		while (it.hasNext()) {
+			Burst b = it.next();
+			if (b.dim != dim || now < b.startGameTime || now - b.startGameTime > b.life) it.remove();
+		}
+	}
+
 	@SubscribeEvent(priority = EventPriority.LOW)
 	public static void onRender(RenderLevelStageEvent event) {
+		if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
+			pruneBursts(Minecraft.getInstance());
+		}
 		boolean deep = FarParticleCull.needDeepFar() || !BURSTS.isEmpty();
 		if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS && deep) {
 			savedFogStart = RenderSystem.getShaderFogStart();
@@ -746,11 +775,7 @@ public final class NukeSpectacleRenderer {
 		if (mc.level == null || mc.player == null) return;
 
 		long now = mc.level.getGameTime();
-		Iterator<Burst> it = BURSTS.iterator();
-		while (it.hasNext()) {
-			Burst b = it.next();
-			if (now - b.startGameTime > b.life) it.remove();
-		}
+		pruneBursts(mc);
 		if (BURSTS.isEmpty()) return;
 
 		Vec3 camPos = event.getCamera().getPosition();

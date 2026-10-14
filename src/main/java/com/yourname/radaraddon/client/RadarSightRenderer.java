@@ -41,6 +41,9 @@ import org.joml.Matrix4f;
 public final class RadarSightRenderer {
 
     private static final ImmediateMeshGuard MESH = new ImmediateMeshGuard("radarsight", 65536);
+    /** 标签自有批次：endBatch() 只冲自己的字，不提前冲掉原版全局 bufferSource 里其它待画批次 */
+    private static final net.minecraft.client.renderer.MultiBufferSource.BufferSource LABELS =
+            net.minecraft.client.renderer.MultiBufferSource.immediate(new BufferBuilder(2048));
     private static final int MAX_VERTS = 16000;
 
     private static volatile boolean enabled;
@@ -177,7 +180,7 @@ public final class RadarSightRenderer {
             MESH.exit();
         }
 
-        var buffers = mc.renderBuffers().bufferSource();
+        var buffers = LABELS;
         int nLabel = 0;
         for (RadarSightHit h : f.hits) {
             if (h == null || h.kind == RadarSightHit.UNKNOWN || h.kind == RadarSightHit.JAM_SPARK) continue;

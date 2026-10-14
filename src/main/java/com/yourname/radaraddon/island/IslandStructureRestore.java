@@ -293,6 +293,11 @@ public final class IslandStructureRestore {
 				|| b == Blocks.JIGSAW;
 	}
 
+	/** 服务端停止：丢弃进行中的复原，避免单人切档后把上一个世界的结构放进新世界。 */
+	public static void clear() {
+		job = null;
+	}
+
 	private static void fail(String msg) {
 		Job j = job;
 		job = null;

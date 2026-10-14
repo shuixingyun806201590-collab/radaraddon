@@ -215,7 +215,6 @@ import com.yourname.radaraddon.munitions.rocket.HeavyRocketProjectile;
 import com.yourname.radaraddon.item.NewsPaperItem;
 import com.yourname.radaraddon.network.RadarAddonNetwork;
 import com.yourname.radaraddon.rotor.HeliRotorBlockEntity;
-import com.yourname.radaraddon.rotor.RotorKind;
 import com.yourname.radaraddon.rotor.RotorRegistry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
@@ -1632,9 +1631,6 @@ public class RadarAddonMod {
       () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(FireBlockEntity::new, new Block[]{(Block)FIRE_BLOCK.get()}).build(null)
    );
    public static final RegistryObject<BlockEntityType<HeliRotorBlockEntity>> HELI_ROTOR_ENTITY = RotorRegistry.createEntityType();
-   public static final RegistryObject<Item> HELI_ROTOR_ITEM = RotorRegistry.ITEMS.get(RotorKind.HELI_2);
-   public static final RegistryObject<Item> LARGE_HELI_ROTOR_ITEM = RotorRegistry.ITEMS.get(RotorKind.LARGE_2);
-   public static final RegistryObject<Item> TAIL_ROTOR_ITEM = RotorRegistry.ITEMS.get(RotorKind.TAIL);
    public static final RegistryObject<CreativeModeTab> RADAR_ADDON_TAB = CREATIVE_MODE_TABS.register(
       "radaraddon_tab", RadarAddonCreativeTabs::all
    );
