@@ -10,7 +10,8 @@ public record WarheadDestructionProfile(double power, double radius, int rays, d
     public static WarheadDestructionProfile he(double power) {
         if(!Double.isFinite(power)||power<=0)throw new IllegalArgumentException("Invalid blast power");
         double p=Math.min(40,power);
-        return new WarheadDestructionProfile(p,Math.min(48,p*1.6),1536,0);
+        double radius=Math.min(48,p*1.6);
+        return new WarheadDestructionProfile(p,radius,DestructionSchedule.raysForRadius(radius),0);
     }
     public WarheadDestructionProfile directed(){return new WarheadDestructionProfile(power,radius,rays,.8);}
 }

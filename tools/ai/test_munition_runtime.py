@@ -37,6 +37,10 @@ public class CompoundTag extends Tag {
  public boolean contains(String k){return values.containsKey(k);}
  public void putByteArray(String k,byte[] v){values.put(k,v==null?new byte[0]:v.clone());}
  public byte[] getByteArray(String k){return values.get(k) instanceof byte[] b?b.clone():new byte[0];}
+ public void putLongArray(String k,long[] v){values.put(k,v==null?new long[0]:v.clone());}
+ public long[] getLongArray(String k){return values.get(k) instanceof long[] a?a.clone():new long[0];}
+ public void putIntArray(String k,int[] v){values.put(k,v==null?new int[0]:v.clone());}
+ public int[] getIntArray(String k){return values.get(k) instanceof int[] a?a.clone():new int[0];}
  public boolean contains(String k,int t){Object v=values.get(k);return t==TAG_ANY_NUMERIC?v instanceof Number:contains(k);}
  public CompoundTag getCompound(String k){return values.get(k) instanceof CompoundTag c?c:new CompoundTag();}
  public ListTag getList(String k,int t){return values.get(k) instanceof ListTag l?l:new ListTag();}

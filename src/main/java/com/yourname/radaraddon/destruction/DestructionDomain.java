@@ -9,13 +9,17 @@ import net.minecraft.world.phys.Vec3;
 /** Frozen affine frame for a single event. Translation is kept relative to its center. */
 public final class DestructionDomain {
     final long shipId;final String dimension;final Vec3 origin,x,y,z;final AABB bounds;
+    transient ServerLevel bound;
     DestructionDomain(long id,String dim,Vec3 o,Vec3 x,Vec3 y,Vec3 z,AABB bounds){this.shipId=id;dimension=dim;origin=o;this.x=x;this.y=y;this.z=z;this.bounds=bounds;}
-    public static DestructionDomain terrain(ServerLevel level,Vec3 center){return new DestructionDomain(0,level.dimension().location().toString(),center,new Vec3(1,0,0),new Vec3(0,1,0),new Vec3(0,0,1),null);}
+    public static DestructionDomain terrain(ServerLevel level,Vec3 center){var d=new DestructionDomain(0,level.dimension().location().toString(),center,new Vec3(1,0,0),new Vec3(0,1,0),new Vec3(0,0,1),null);d.bound=level;return d;}
     public static DestructionDomain ship(ServerLevel level,Object ship,Vec3 center){
         Vec3 o=VsPhysics.pointToLocal(ship,center,false),a=VsPhysics.pointToLocal(ship,center.add(1,0,0),false),b=VsPhysics.pointToLocal(ship,center.add(0,1,0),false),c=VsPhysics.pointToLocal(ship,center.add(0,0,1),false);
         if(o==null||a==null||b==null||c==null||VsPhysics.localBounds(ship)==null)return null;
         if(!finite(o)||!finite(a)||!finite(b)||!finite(c)||Math.abs(a.subtract(o).dot(b.subtract(o).cross(c.subtract(o))))<1e-12)return null;
-        return new DestructionDomain(VsPhysics.shipId(ship),VsPhysics.shipLevel(level,ship).dimension().location().toString(),o,a.subtract(o),b.subtract(o),c.subtract(o),VsPhysics.localBounds(ship));
+        Object found=VsPhysics.shipLevel(level,ship);
+        ServerLevel shipLevel=found instanceof ServerLevel s?s:level;
+        var d=new DestructionDomain(VsPhysics.shipId(ship),shipLevel.dimension().location().toString(),o,a.subtract(o),b.subtract(o),c.subtract(o),VsPhysics.localBounds(ship));
+        d.bound=shipLevel;return d;
     }
     private static boolean finite(Vec3 p){return Double.isFinite(p.x)&&Double.isFinite(p.y)&&Double.isFinite(p.z);}
     Vec3 vector(Vec3 d){return x.scale(d.x).add(y.scale(d.y)).add(z.scale(d.z));}

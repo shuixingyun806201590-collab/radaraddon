@@ -25,6 +25,7 @@ public final class DestructionJob {
     boolean contact;
     // Ships confirmed deleted during this event; their cells read as empty/stale. Rechecked after reload.
     final Set<Long> goneShips=new HashSet<>();
+    final Map<Long,Integer> shipWaits=new HashMap<>();
     long createdTick, waits, notBeforeTick;
     private final double[] directionBuffer = new double[3];
     private Vec3 worldDirection,localDirection;
@@ -90,6 +91,7 @@ public final class DestructionJob {
             // A segment of length L crosses at most |dx|+|dy|+|dz|+3 <= sqrt(3)L+3 cells.
             cellLimit=(int)Math.ceil((end-t)*1.75)+4;
         }
+        if(t>=DestructionSchedule.maxRayTravel(request.profile().power(),request.profile().directional())){domain++;t=-1;localDirection=null;return false;}
         if(t>=end-1e-8||cellSteps>cellLimit){domain++;t=-1;localDirection=null;return false;}
         BlockPos pos=new BlockPos(cellX,cellY,cellZ);
         double bx=DestructionMath.nextBoundary(frame.origin.x,dir.x,cellX),by=DestructionMath.nextBoundary(frame.origin.y,dir.y,cellY),
@@ -136,32 +138,73 @@ public final class DestructionJob {
     }
 
     CompoundTag save(){
+        CompoundTag n=header();
+        n.putInt("fmt",2);
+        boolean commitPhase=commits!=null;
+        n.putBoolean("commitPhase",commitPhase);
+        if(!commitPhase){n.putInt("ray",0);return n;}
+        n.putInt("ray",ray);n.putInt("commit",commit);n.putBoolean("filtered",eventsFiltered);
+        int m=commits.size();
+        long[] pos=new long[m],ship=new long[m];int[] doseBits=new int[m],dimIndex=new int[m];
+        List<String> dims=new ArrayList<>();ListTag states=new ListTag();byte[] kinetic=new byte[m];
+        for(int i=0;i<m;i++){
+            DestructionCell c=commits.get(i);
+            pos[i]=c.ref.position();ship[i]=c.ref.shipId();doseBits[i]=Float.floatToIntBits((float)c.dose);
+            dimIndex[i]=dimIndex(dims,c.ref.dimension());
+            states.add(NbtUtils.writeBlockState(c.state));
+            kinetic[i]=c.kinetic?(byte)1:0;
+        }
+        n.putLongArray("pos",pos);n.putLongArray("ship",ship);n.putIntArray("doseBits",doseBits);n.putIntArray("dimIndex",dimIndex);
+        ListTag dimTags=new ListTag();for(String dim:dims){CompoundTag a=new CompoundTag();a.putString("dim",dim);dimTags.add(a);}n.put("dims",dimTags);
+        n.put("state",states);n.putByteArray("kinetic",kinetic);return n;
+    }
+
+    private CompoundTag header(){
         CompoundTag n=new CompoundTag();var r=request;var p=r.profile();
         n.putUUID("id",r.id());if(r.source()!=null)n.putUUID("source",r.source());if(r.owner()!=null)n.putUUID("owner",r.owner());
         n.putLong("seed",r.seed());DestructionDomain.put(n,"center",r.center());DestructionDomain.put(n,"direction",r.direction());
         n.putDouble("power",p.power());n.putDouble("radius",p.radius());n.putInt("rays",p.rays());n.putDouble("directional",p.directional());
-        n.putInt("ray",ray);n.putBoolean("filtered",eventsFiltered);n.putLong("created",createdTick);n.putLong("waits",waits);n.putLong("notBefore",notBeforeTick);
+        n.putLong("created",createdTick);n.putLong("waits",waits);n.putLong("notBefore",notBeforeTick);
         n.putBoolean("secondary",secondaryPending);n.putBoolean("contact",contact);
         if(deferredCookoff!=null){n.putString("cookoffDim",deferredCookoff.dimension());n.putLong("cookoffShip",deferredCookoff.shipId());n.putLong("cookoffPos",deferredCookoff.position());}
         ListTag ds=new ListTag();for(var d:domains)ds.add(d.save());n.put("domains",ds);
         ListTag ps=new ListTag();for(long id:pendingShips){CompoundTag a=new CompoundTag();a.putLong("id",id);ps.add(a);}n.put("pendingShips",ps);
-        ListTag cs=new ListTag();for(var c:cells.values()){
-            CompoundTag a=new CompoundTag();a.putString("dim",c.ref.dimension());a.putLong("ship",c.ref.shipId());a.putLong("pos",c.ref.position());
-            a.put("state",NbtUtils.writeBlockState(c.state));a.putDouble("hardness",c.hardness);a.putBoolean("fluid",c.fluid);
-            a.putDouble("dose",c.dose);a.putBoolean("committed",c.committed);a.putBoolean("stale",c.stale);
-            a.putBoolean("kinetic",c.kinetic);
-            ListTag boxes=new ListTag();for(var b:c.shape){CompoundTag bn=new CompoundTag();DestructionDomain.put(bn,"a",new Vec3(b.minX,b.minY,b.minZ));DestructionDomain.put(bn,"b",new Vec3(b.maxX,b.maxY,b.maxZ));boxes.add(bn);}a.put("shape",boxes);cs.add(a);
-        }n.put("cells",cs);
-        ListTag air=new ListTag();for(var entry:airSections.entrySet()){
-            CompoundTag a=new CompoundTag();a.putString("dim",entry.getKey().dimension());a.putLong("ship",entry.getKey().shipId());a.putLong("section",entry.getKey().position());a.putByteArray("bits",entry.getValue().toByteArray());air.add(a);
-        }n.put("air",air);return n;
+        return n;
+    }
+
+    private static int dimIndex(List<String> dims,String dim){
+        int at=dims.indexOf(dim);if(at>=0)return at;dims.add(dim);return dims.size()-1;
     }
 
     static DestructionJob load(CompoundTag n,ServerLevel level){
-        var profile=new WarheadDestructionProfile(n.getDouble("power"),n.getDouble("radius"),n.getInt("rays"),n.getDouble("directional"));
-        var request=new DestructionRequest(n.getUUID("id"),n.hasUUID("source")?n.getUUID("source"):null,n.hasUUID("owner")?n.getUUID("owner"):null,n.getLong("seed"),DestructionDomain.get(n,"center"),DestructionDomain.get(n,"direction"),profile);
-        var job=new DestructionJob(request,n.getLong("created"));job.ray=n.getInt("ray");job.eventsFiltered=n.getBoolean("filtered");job.waits=n.getLong("waits");job.notBeforeTick=n.getLong("notBefore");
-        job.secondaryPending=n.getBoolean("secondary");job.contact=n.getBoolean("contact");
+        if(n.getInt("fmt")==2)return loadCompact(n,level);
+        return loadSnapshots(n,level);
+    }
+
+    private static DestructionJob loadCompact(CompoundTag n,ServerLevel level){
+        DestructionJob job=blank(n,level);
+        for(Tag a:n.getList("domains",Tag.TAG_COMPOUND))job.domains.add(DestructionDomain.load((CompoundTag)a));
+        for(Tag a:n.getList("pendingShips",Tag.TAG_COMPOUND))job.pendingShips.add(((CompoundTag)a).getLong("id"));
+        if(!n.getBoolean("commitPhase")){job.ray=0;return job;}
+        job.ray=n.getInt("ray");job.commit=n.getInt("commit");job.eventsFiltered=n.getBoolean("filtered");
+        long[] pos=n.getLongArray("pos"),ship=n.getLongArray("ship");int[] doseBits=n.getIntArray("doseBits"),dimIndex=n.getIntArray("dimIndex");
+        ListTag dims=n.getList("dims",Tag.TAG_COMPOUND),states=n.getList("state",Tag.TAG_COMPOUND);byte[] kinetic=n.getByteArray("kinetic");
+        job.commits=new ArrayList<>(pos.length);
+        for(int i=0;i<pos.length;i++){
+            String dim=i<dimIndex.length&&dimIndex[i]>=0&&dimIndex[i]<dims.size()?dims.getCompound(dimIndex[i]).getString("dim"):"";
+            var ref=new DamageCellRef(dim,i<ship.length?ship[i]:0,pos[i]);
+            var state=NbtUtils.readBlockState(level.registryAccess().lookupOrThrow(Registries.BLOCK),i<states.size()?states.getCompound(i):new CompoundTag());
+            var cell=new DestructionCell(ref,state,0,0,List.of(),false);
+            cell.dose=i<doseBits.length?Float.intBitsToFloat(doseBits[i]):0;
+            cell.committed=i<job.commit;cell.kinetic=i<kinetic.length&&kinetic[i]!=0;
+            job.commits.add(cell);job.cells.put(ref,cell);
+        }
+        return job;
+    }
+
+    private static DestructionJob loadSnapshots(CompoundTag n,ServerLevel level){
+        DestructionJob job=blank(n,level);
+        job.ray=n.getInt("ray");job.eventsFiltered=n.getBoolean("filtered");
         if(n.contains("cookoffDim"))job.deferredCookoff=new DamageCellRef(n.getString("cookoffDim"),n.getLong("cookoffShip"),n.getLong("cookoffPos"));
         for(Tag a:n.getList("domains",Tag.TAG_COMPOUND))job.domains.add(DestructionDomain.load((CompoundTag)a));
         for(Tag a:n.getList("pendingShips",Tag.TAG_COMPOUND))job.pendingShips.add(((CompoundTag)a).getLong("id"));
@@ -175,7 +218,16 @@ public final class DestructionJob {
             cell.dose=c.getDouble("dose");cell.committed=c.getBoolean("committed");cell.stale=c.getBoolean("stale");job.cells.put(ref,cell);
             cell.kinetic=c.getBoolean("kinetic");
         }
-        // An unfinished ray has not deposited any energy. Restart it against the saved snapshots.
+        return job;
+    }
+
+    private static DestructionJob blank(CompoundTag n,ServerLevel level){
+        var profile=new WarheadDestructionProfile(n.getDouble("power"),n.getDouble("radius"),n.getInt("rays"),n.getDouble("directional"));
+        var request=new DestructionRequest(n.getUUID("id"),n.hasUUID("source")?n.getUUID("source"):null,n.hasUUID("owner")?n.getUUID("owner"):null,n.getLong("seed"),DestructionDomain.get(n,"center"),DestructionDomain.get(n,"direction"),profile);
+        var job=new DestructionJob(request,n.getLong("created"));
+        job.waits=n.getLong("waits");job.notBeforeTick=n.getLong("notBefore");
+        job.secondaryPending=n.getBoolean("secondary");job.contact=n.getBoolean("contact");
+        if(n.contains("cookoffDim"))job.deferredCookoff=new DamageCellRef(n.getString("cookoffDim"),n.getLong("cookoffShip"),n.getLong("cookoffPos"));
         return job;
     }
 }

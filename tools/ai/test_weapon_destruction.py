@@ -145,7 +145,22 @@ public class DestructionTest {
    Vec3 c=new Vec3(-28672000+far.nextDouble()*200,64+far.nextDouble()*10,12288000+far.nextDouble()*200);
    var fj=new DestructionJob(new DestructionRequest(new UUID(3,k),null,null,far.nextLong(),c,Vec3.ZERO,new WarheadDestructionProfile(10,16,1536,0)),0);
    fj.domains.add(DestructionDomain.terrain(level,c));finish(fj,new WeaponDestructionService(),4096,false);check(fj.ray==1536,"far shipyard ray finished "+k);}
-  System.out.println("PASS "+checks+" actual-job/math/codec assertions; cells="+baseline.damage.size()+" upper/lower="+upper/lower+" front/back="+front/back);
+  check(WarheadDestructionProfile.he(2).rays()==128,"power 2 uses 128 rays");
+  check(WarheadDestructionProfile.he(10).rays()==1536,"power 10 stays at the ray cap");
+  check((WarheadDestructionProfile.he(2).rays()&1)==0,"ray count stays even");
+  var coarse=new WeaponDestructionService();var coarseJob=finish(job(128,0),coarse,64,false);
+  double coarseDose=coarseJob.cells.values().stream().mapToDouble(c->c.dose).sum();
+  double baseDose=original.cells.values().stream().mapToDouble(c->c.dose).sum();
+  check(coarseDose/baseDose>.75&&coarseDose/baseDose<1.25,"fewer rays keep the normalized dose");
+  check(DestructionSchedule.boxesOverlap(0,0,0,4,5,0,0,4),"overlapping blasts wait");
+  check(!DestructionSchedule.boxesOverlap(0,0,0,2,10,0,0,2),"separated blasts do not wait");
+  check(DestructionSchedule.throttleRays(1536,8)==768,"backlog halves the ray count");
+  check(DestructionSchedule.shipWaitExpired(200)&&!DestructionSchedule.shipWaitExpired(199),"a ship without bounds times out");
+  check(!DestructionSchedule.guard(()->{throw new IllegalStateException("boom");}),"one job failure stays inside the guard");
+  check(DestructionSchedule.guard(()->{}),"a healthy step passes the guard");
+  check(!DestructionSchedule.knownSchema(9)&&DestructionSchedule.knownSchema(1)&&DestructionSchedule.knownSchema(2),"unknown schemas are not parsed");
+  check(DestructionSchedule.maxRayTravel(10,0)>16,"power 10 still covers the tested radius");
+  System.out.println("PASS scenes=wall,reboot,commit-cursor,far-ship,rotation,hardness,ray-budget,overlap,schema classes=DestructionSchedule,DestructionJob,WarheadDestructionProfile,DestructionMath,DestructionDomain checks="+checks+" cells="+baseline.damage.size()+" upper/lower="+upper/lower+" front/back="+front/back);
  }
 }'''
 
@@ -157,7 +172,7 @@ def main():
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(source, encoding='utf-8')
         package = Path('com/yourname/radaraddon/destruction')
-        for name in ['DamageCellRef','DestructionCell','DestructionDomain','DestructionMath','DestructionRayHit','DestructionRequest','WarheadDestructionProfile','DestructionJob']:
+        for name in ['DamageCellRef','DestructionCell','DestructionDomain','DestructionMath','DestructionRayHit','DestructionRequest','DestructionSchedule','WarheadDestructionProfile','DestructionJob']:
             (root / package / (name+'.java')).write_text((ROOT/'src/main/java'/package/(name+'.java')).read_text(encoding='utf-8'), encoding='utf-8')
         (root/package/'DestructionTest.java').write_text(HARNESS,encoding='utf-8')
         sources = [str(p) for p in root.rglob('*.java')]
