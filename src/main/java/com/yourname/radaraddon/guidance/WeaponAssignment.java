@@ -145,6 +145,7 @@ public final class WeaponAssignment {
      */
     public static long assign(ServerLevel level, Entity missile, @Nullable WeaponLockHit hit) {
         if (level == null || missile == null || hit == null || hit.shipId() == 0L) return 0L;
+        if (com.yourname.radaraddon.eo.OpticalWeaponService.owns(missile)) return 0L;
 
         Vec3 pos = Vec3.ZERO;
         Vec3 vel = Vec3.ZERO;

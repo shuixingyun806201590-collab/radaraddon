@@ -31,7 +31,7 @@ public final class ShipDamageEvents {
 		note(level, targetShipId, source, ShipDamageKind.MASS_FRACTION, amount);
 	}
 
-	/** 破坏服务按船汇总方块数后调用。本工作区还没有 WeaponDestructionService。 */
+	/** 破坏服务每批按船汇总实际打碎的方块后调用。 */
 	public static void blocks(ServerLevel level, long targetShipId, @Nullable Entity source, double blockCount) {
 		note(level, targetShipId, source, ShipDamageKind.BLOCKS, blockCount);
 	}

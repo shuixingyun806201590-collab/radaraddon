@@ -88,7 +88,7 @@ public final class OrdinanceWarhead {
 				missile.discard();
 			}
 			case NOSE_NUKE -> {
-				Nuke_dynamite_explodeProcedure.executeAirbomb(missile.level(), x, y, z);
+				Nuke_dynamite_explodeProcedure.executeAirbomb(missile.level(), x, y, z, missile);
 				TaovNukeStrike.onNuclearBomb(missile.level(), x, y, z, missile);
 				if (missile.isAlive()) {
 					missile.discard();

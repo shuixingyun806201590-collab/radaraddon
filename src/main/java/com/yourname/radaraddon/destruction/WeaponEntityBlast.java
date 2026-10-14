@@ -1,0 +1,36 @@
+package com.yourname.radaraddon.destruction;
+
+import java.util.ArrayList;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.enchantment.ProtectionEnchantment;
+import net.minecraft.world.level.Explosion;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.level.ExplosionEvent;
+
+/** Vanilla living-damage curve without running the vanilla block ray solver a second time. */
+public final class WeaponEntityBlast {
+    private WeaponEntityBlast(){}
+    public static void apply(ServerLevel level,Entity source,Vec3 center,float power){
+        double reach=power*2;
+        if(reach<=0)return;
+        var explosion=new DestructionExplosion(level,source,center,power);
+        var entities=new ArrayList<>(level.getEntities((Entity)null,new AABB(center,center).inflate(reach),e->e!=source));
+        MinecraftForge.EVENT_BUS.post(new ExplosionEvent.Detonate(level,explosion,entities));
+        for(Entity entity:entities){
+            if(entity.ignoreExplosion())continue;
+            double distance=Math.sqrt(entity.distanceToSqr(center))/reach;if(distance>1)continue;
+            Vec3 direction=new Vec3(entity.getX()-center.x,entity.getEyeY()-center.y,entity.getZ()-center.z).normalize();
+            double strength=(1-distance)*Explosion.getSeenPercent(center,entity);
+            entity.hurt(level.damageSources().explosion(source,explosion.getIndirectSourceEntity()),(float)((strength*strength+strength)*.5*7*reach+1));
+            double knock=entity instanceof LivingEntity living?ProtectionEnchantment.getExplosionKnockbackAfterDampener(living,strength):strength;
+            entity.setDeltaMovement(entity.getDeltaMovement().add(direction.scale(knock)));
+            entity.hurtMarked=true;
+        }
+        level.playSound(null,center.x,center.y,center.z,net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE,net.minecraft.sounds.SoundSource.BLOCKS,4,1);
+        level.sendParticles(net.minecraft.core.particles.ParticleTypes.EXPLOSION,center.x,center.y,center.z,1,0,0,0,0);
+    }
+}

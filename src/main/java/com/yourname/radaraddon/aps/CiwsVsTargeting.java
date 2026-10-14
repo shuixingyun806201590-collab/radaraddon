@@ -136,7 +136,7 @@ public final class CiwsVsTargeting {
             int added = aircraft ? 12 : 8;
             WeaponFxGate.enterBlockFx();
             try {
-                CreateBigCannons.BLOCK_DAMAGE.damageBlock(hull, added, st, level, (lvl, p) -> { });
+                com.yourname.radaraddon.destruction.WeaponDestructionService.damageCell(level, hull, added, false);
             } finally {
                 WeaponFxGate.leaveBlockFx();
             }

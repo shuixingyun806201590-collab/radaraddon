@@ -45,6 +45,13 @@ public class Missile3trailProcedure {
 			}
 			world.addParticle((SimpleParticleType) (MianbaosModernwarfareModParticleTypes.COUNTERMEASURETRAIL_1.get()), x, y, z, 0, 0, 0);
 		}
+		if (com.yourname.radaraddon.eo.OpticalWeaponService.guide(immediatesourceentity)) {
+			if (com.yourname.radaraddon.munition.MissileBurnout.shouldExpire(immediatesourceentity,
+					com.yourname.radaraddon.combat.CombatRangeConfig.AGM_FLY)) {
+				MissileexplodeProcedure.execute(world, x, y, z, immediatesourceentity);
+			}
+			return;
+		}
 		if (immediatesourceentity.getPersistentData().getDouble("fadongji1") <= 10) {
 			immediatesourceentity
 					.setDeltaMovement(new Vec3((immediatesourceentity.getDeltaMovement().x() * Math.pow(7, 0.1)), (immediatesourceentity.getDeltaMovement().y() * Math.pow(7, 0.1)), (immediatesourceentity.getDeltaMovement().z() * Math.pow(7, 0.1))));

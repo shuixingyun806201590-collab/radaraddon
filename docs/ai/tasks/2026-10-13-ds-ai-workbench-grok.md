@@ -1,6 +1,7 @@
 # AI 工坊 V2：完整蓝图与一键能力组合（Grok实施，GPT代码验收）
 
 - 状态：2026-10-13 清单四项已接生产路径，仍待验收，不放行V3。协议7。未部署，实机未验。
+- 2026-10-14 范围收缩见 [C5](2026-10-14-cr-c5-workbench-scope.md)。支付架构以 [06-payment](../designs/ds-ai-workbench-v2/06-payment.md) 为准。
 - owner：GPT（用户在本会话明确授权接手二审修复）；范围为v2、工坊网络/host、FighterAirPilot接缝、返航门控及测试。不部署。
 - GPT本轮复审修复完成，无源码占用；不改学习脑返修源码。不开始V3、不部署。
 - 设计基线：`54e47927c82e66816addb07a8c42cae3aa34f8a6`，2026-10-13。Grok开工记录实际base/head并核对新差异。

@@ -5,6 +5,9 @@ import com.yourname.radaraddon.RadarBand;
 import com.yourname.radaraddon.bread.cannon.CountermeasureLauncherOps;
 import com.yourname.radaraddon.bread.procedures.RackVsLaunch;
 import com.yourname.radaraddon.deadlystrike.DsFireGate;
+import com.yourname.radaraddon.eo.OpticalAiLaunches;
+import com.yourname.radaraddon.eo.OpticalWeaponService;
+import com.yourname.radaraddon.eo.WeaponLaunchContext;
 import com.yourname.radaraddon.combat.IncomingMunitionFilter;
 import com.yourname.radaraddon.compat.taov.TaovAirFlightBridge;
 import com.yourname.radaraddon.compat.taov.TaovAllyIff;
@@ -578,13 +581,20 @@ public final class BvrAirPilot {
 		double horiz = Math.hypot(targetPos.x - radarPos.x, targetPos.z - radarPos.z);
 		boolean air = BvrAirShot.airTarget(radarPos.y, targetPos.y, tgtBox);
 		ResourceLocation id = BvrAirShot.entityId(air, horiz);
+		Vec3 dir = BvrShotWindow.launchDir(radarPos, targetPos);
+		Vec3 spawnPos = radarPos.add(dir.scale(6.0));
+		WeaponLaunchContext optical = null;
+		if (BvrAirShot.AGM.equals(id)) {
+			// A radar cue only starts capture; the physical aircraft nose bounds the imaging head.
+			optical = OpticalAiLaunches.request(sl, worldPosition, spawnPos, nose, targetShipId);
+			if (optical == null) return false;
+		}
 		EntityType<?> type = ForgeRegistries.ENTITY_TYPES.getValue(id);
 		if (type == null) return false;
 		Entity missile = type.create(sl);
 		if (missile == null) return false;
 
-		Vec3 dir = BvrShotWindow.launchDir(radarPos, targetPos);
-		missile.setPos(radarPos.add(dir.scale(6.0)));
+		missile.setPos(spawnPos);
 		missile.setDeltaMovement(dir.scale(3.0));
 		BvrShotWindow.lookAlong(missile, dir);
 
@@ -610,7 +620,9 @@ public final class BvrAirPilot {
 		nbt.putBoolean("\u9501\u5B9A\u6A21\u5F0D", false);
 
 		RackVsLaunch.stampShipVelocityBeforeSpawn(missile, sl, worldPosition);
-		sl.addFreshEntity(missile);
+		if (optical != null && !OpticalWeaponService.bindObservedAgm(missile, optical)) return false;
+		if (!sl.addFreshEntity(missile)) return false;
+		if (optical != null) OpticalAiLaunches.consumed(sl, worldPosition);
 		return true;
 	}
 

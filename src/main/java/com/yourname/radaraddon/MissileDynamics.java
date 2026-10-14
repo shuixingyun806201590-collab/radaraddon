@@ -28,27 +28,29 @@ public final class MissileDynamics {
      * 动压舵效：结构 G 只是硬上限，低速或高空时达不到该上限。
      */
     public static double controlAuthority(Entity missile, MissileFlightProfile profile, double speedBpt) {
-        if (profile == null) return 1.0;
-        double ref = Math.max(0.35, profile.minControlSpeed());
+        if (profile == null) return 0.0;
+        double ref = Math.max(1.0e-3, profile.minControlSpeed());
         double speedRatio = Math.max(0.0, speedBpt) / ref;
         double dynamic = density(missile) * speedRatio * speedRatio;
-        return Mth.clamp(dynamic, 0.10, 1.0);
+        return Mth.clamp(dynamic, 0.0, 1.0);
     }
 
     public static double availableG(Entity missile, MissileFlightProfile profile, double speedBpt,
                                     boolean terminal, boolean ai) {
-        if (profile == null) return 120.0;
+        if (profile == null) return 0.0;
         double g = profile.structG(terminal) * controlAuthority(missile, profile, speedBpt);
         if (ai) g *= 0.32;
-        return Math.max(12.0, g);
+        return Math.max(0.0, g);
     }
 
     public static double turnDegCap(Entity missile, MissileFlightProfile profile, double speedBpt,
                                     boolean terminal, boolean ai) {
-        if (profile == null) return 1.0;
-        double v = Math.max(8.0, speedBpt * 20.0);
-        double fromG = Math.toDegrees(availableG(missile, profile, speedBpt, terminal, ai) / v) / 20.0;
-        return Math.min(Math.max(0.12, profile.maxTurnDegPerTick()), Math.max(0.12, fromG));
+        if (profile == null) return 0.0;
+        double g = availableG(missile, profile, speedBpt, terminal, ai);
+        double vBps = Math.max(0.0, speedBpt) * 20.0;
+        if (vBps < 1.0e-3 || g <= 0.0) return 0.0;
+        double fromG = Math.toDegrees(g / vBps) / 20.0;
+        return Math.min(Math.max(0.0, profile.maxTurnDegPerTick()), Math.max(0.0, fromG));
     }
 
     /** 每实体 tick 只调用一次；动力不再依赖中制导分频。 */
@@ -65,7 +67,7 @@ public final class MissileDynamics {
         if (kind.isAam() && kind != com.yourname.radaraddon.guidance.aam.AamKind.VLS_SAM) {
             cap += BreadMissileVsSafety.launchSpeedStackBpt(missile);
         }
-        next = Math.max(profile.minSpeed(), Math.min(Math.max(profile.minSpeed(), cap), next));
+        if (cap > 0.0) next = Math.min(next, cap);
         if (!Double.isFinite(next)) return;
         missile.setDeltaMovement(velocity.scale(next / speed));
     }
@@ -78,12 +80,13 @@ public final class MissileDynamics {
         if (profile == null) return Math.max(0.05, speedBpt);
         double speed = Math.max(0.0, speedBpt);
         boolean powered = MissileBurnout.engineOn(missile);
-        if (powered) speed = Math.min(speed, Math.max(profile.minSpeed(), poweredSpeedCap));
-        else speed = Math.min(speed, MissileBurnout.coastSpeedCap(missile));
+        if (powered) {
+            if (poweredSpeedCap > 0.0) speed = Math.min(speed, poweredSpeedCap);
+        } else speed = Math.min(speed, MissileBurnout.coastSpeedCap(missile));
         double u = Mth.clamp(usedTurnFraction, 0.0, 1.0);
         if (u > 0.02) {
             speed *= 1.0 - Math.min(0.24, profile.turnEnergyLoss() * u * u);
         }
-        return Double.isFinite(speed) ? Math.max(0.03, speed) : Math.max(0.05, profile.minSpeed());
+        return Double.isFinite(speed) ? Math.max(0.0, speed) : 0.0;
     }
 }

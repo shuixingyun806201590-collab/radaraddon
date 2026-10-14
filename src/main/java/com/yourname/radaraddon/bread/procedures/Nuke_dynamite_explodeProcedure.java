@@ -40,32 +40,16 @@ import java.util.concurrent.ConcurrentHashMap;
 public class Nuke_dynamite_explodeProcedure {
 	private static final double FLASH_RANGE = 4000.0;
 	private static final double HEAR_RANGE = 4000.0;
-	private static final ConcurrentHashMap<Long, Long> DEDUPE = new ConcurrentHashMap<>();
-
-	public static void execute(LevelAccessor world, double x, double y, double z) {
-		execute(world, x, y, z, false);
-	}
-
-	public static void executeAirbomb(LevelAccessor world, double x, double y, double z) {
-		execute(world, x, y, z, true);
-	}
-
-	public static void execute(LevelAccessor world, double x, double y, double z, boolean announceDrop) {
-		if (!(world instanceof ServerLevel sl) || sl.isClientSide()) return;
-		if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)) return;
-
-		Vec3 worldAt = VsShipCache.getBlockWorldPos(sl, BlockPos.containing(x, y, z));
-		x = worldAt.x;
-		y = worldAt.y;
-		z = worldAt.z;
-
-		long tick = sl.getGameTime();
-		long key = BlockPos.asLong((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z));
-		Long prev = DEDUPE.put(key, tick);
-		if (prev != null && tick - prev <= 2L) return;
-		if (DEDUPE.size() > 256) {
-			DEDUPE.entrySet().removeIf(e -> tick - e.getValue() > 2L);
-		}
+    public static void execute(LevelAccessor world,double x,double y,double z){execute(world,x,y,z,false,null,false);}
+    public static void executeAirbomb(LevelAccessor world,double x,double y,double z){execute(world,x,y,z,true,null,false);}
+    public static void execute(LevelAccessor world,double x,double y,double z,boolean announceDrop){execute(world,x,y,z,announceDrop,null,false);}
+    public static void execute(LevelAccessor world,double x,double y,double z,Entity source){execute(world,x,y,z,false,source==null?null:source.getUUID(),false);}
+    public static void executeAirbomb(LevelAccessor world,double x,double y,double z,Entity source){execute(world,x,y,z,true,source==null?null:source.getUUID(),false);}
+    public static void execute(LevelAccessor world,double x,double y,double z,boolean announceDrop,java.util.UUID eventId,boolean guaranteedKill){
+        if(!(world instanceof ServerLevel sl)||!Double.isFinite(x)||!Double.isFinite(y)||!Double.isFinite(z))return;
+        java.util.UUID id=eventId==null?java.util.UUID.randomUUID():eventId;
+        if(!com.yourname.radaraddon.destruction.WeaponDestructionService.get(sl).claimTerminal(id))return;
+        // This contract takes a world-space blast point. Storage-space hits are converted by their caller.
 
 		double particleRadius = 0;
 		double fromZ = 0;
@@ -82,7 +66,7 @@ public class Nuke_dynamite_explodeProcedure {
 			final Vec3 _center = new Vec3(x, y, z);
 			List<Entity> _entfound = world.getEntitiesOfClass(Entity.class, new AABB(_center, _center).inflate(200 / 2d), e -> true).stream().sorted(Comparator.comparingDouble(_entcnd -> _entcnd.distanceToSqr(_center))).toList();
 			for (Entity entityiterator : _entfound) {
-				entityiterator.hurt(new DamageSource(world.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(DamageTypes.EXPLOSION)), 1000);
+				entityiterator.hurt(guaranteedKill ? sl.damageSources().genericKill() : new DamageSource(world.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(DamageTypes.EXPLOSION)), guaranteedKill ? Float.MAX_VALUE : 1000);
 			}
 		}
 		{
@@ -156,11 +140,9 @@ public class Nuke_dynamite_explodeProcedure {
 	}
 
 	/** 实体已自行引爆后，Guard 不再补爆。 */
-	public static boolean recentlyExploded(double x, double y, double z, long tick) {
-		long key = BlockPos.asLong((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z));
-		Long prev = DEDUPE.get(key);
-		return prev != null && tick - prev <= 40L;
-	}
+    public static boolean recentlyExploded(ServerLevel level,java.util.UUID id){
+        return com.yourname.radaraddon.destruction.WeaponDestructionService.get(level).completed(id);
+    }
 
 	private static void flashNearbyPlayers(ServerLevel sl, double x, double y, double z) {
 		Vec3 at = new Vec3(x, y, z);

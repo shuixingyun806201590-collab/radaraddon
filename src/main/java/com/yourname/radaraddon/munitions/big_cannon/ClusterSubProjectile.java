@@ -77,7 +77,7 @@ public class ClusterSubProjectile extends Entity {
         exploded = true;
         if (level() instanceof ServerLevel sl) {
             // 小范围爆炸，威力约为普通炮弹的 1/3
-            sl.explode(this, getX(), getY(), getZ(), 2.0f, false, Level.ExplosionInteraction.BLOCK);
+            com.yourname.radaraddon.destruction.WeaponDestruction.atStorage(sl, this, getX(), getY(), getZ(), 2.0f);
         }
         discard();
     }

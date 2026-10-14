@@ -54,6 +54,8 @@ public class LaserPodLockPacket {
         c.enqueueWork(() -> {
             ServerPlayer player = c.getSender();
             if (player == null || !(player.level() instanceof ServerLevel sl)) return;
+            LaserTargetingPodBlockEntity pod = com.yourname.radaraddon.wingman.WingmanLaserBridge.require(player, pkt.pos);
+            if (pod == null || pod.eo().hasSession() || pod instanceof com.yourname.radaraddon.eo.EoWingmanDevice) return;
             if (pkt.clear) {
                 if (com.yourname.radaraddon.wingman.WingmanOps.isStationBlock(sl, pkt.pos)) {
                     com.yourname.radaraddon.wingman.WingmanOps.clearPointLock(sl, player, pkt.pos);
@@ -66,9 +68,6 @@ public class LaserPodLockPacket {
                 player.displayClientMessage(Component.literal("§7POINT 解锁"), true);
                 return;
             }
-            LaserTargetingPodBlockEntity pod = com.yourname.radaraddon.wingman.WingmanLaserBridge.require(player, pkt.pos);
-            if (pod == null) return;
-
             VsShipCache.update(sl);
             Vec3 look = new Vec3(pkt.lookX, pkt.lookY, pkt.lookZ);
             if (look.lengthSqr() < 1.0e-6 && pkt.shipId == 0L) return;

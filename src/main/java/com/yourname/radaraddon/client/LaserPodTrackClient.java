@@ -43,6 +43,7 @@ public final class LaserPodTrackClient {
         public boolean primary;
         public long startMs;
         public int durationMs;
+        public Vec3 localPoint;
 
         Track(long shipId) {
             this.shipId = shipId;
@@ -167,20 +168,15 @@ public final class LaserPodTrackClient {
         }
         Track t = TRACKS.get(hit);
         if (t == null) {
-            startAcquire(hit, from);
+            startAcquire(hit, from, dir);
             return;
         }
         if (!t.locked) {
-            TRACKS.remove(hit);
-            AgentDebugLog.emit("EO", "LaserPodTrackClient.onFPress", "cancel",
-                    "{\"id\":" + hit + "}", true);
+            t.localPoint = surfaceLocal(hit, from, dir);
             return;
         }
-        if (t.primary) {
-            drop(hit);
-        } else {
-            setPrimary(hit, true);
-        }
+        t.localPoint = surfaceLocal(hit, from, dir);
+        setPrimary(hit, true);
     }
 
     public static void tick() {
@@ -201,6 +197,13 @@ public final class LaserPodTrackClient {
             if (ship == null) {
                 dead.add(t.shipId);
                 continue;
+            }
+            if (!t.locked && (tick & 1) == 0) {
+                Vec3 origin = mc.gameRenderer.getMainCamera().getPosition();
+                Vec3 direction = MissileChaseCamController.isMitlSteer()
+                        ? MissileChaseCamController.trackReticleDirection()
+                        : Vec3.directionFromRotation(mc.gameRenderer.getMainCamera().getXRot(), mc.gameRenderer.getMainCamera().getYRot());
+                if (pickVsShip(origin, direction) != t.shipId) { dead.add(t.shipId); continue; }
             }
             if (!t.locked && now - t.startMs >= t.durationMs) {
                 t.locked = true;
@@ -351,26 +354,34 @@ public final class LaserPodTrackClient {
         return best;
     }
 
-    private static void startAcquire(long shipId, Vec3 from) {
-        Track old = null;
-        for (Track t : TRACKS.values()) old = t;
-        if (old != null && old.shipId == shipId && !old.locked) return;
-        TRACKS.clear();
-        if (old != null && old.locked && old.shipId != shipId) {
-            LaserPodClientController.commitUnlock();
-            if (MissileChaseCamController.isMitlSteer()) {
-                MissileChaseCamController.applyVsTrack(0L);
-            }
-        }
+    private static void startAcquire(long shipId, Vec3 from, Vec3 direction) {
+        Track existing = TRACKS.get(shipId);
+        if (existing != null && !existing.locked) return;
+        // A replacement candidate never removes the previously valid track before success.
+        TRACKS.entrySet().removeIf(entry -> !entry.getValue().primary);
         Track t = new Track(shipId);
         t.startMs = System.currentTimeMillis();
         t.durationMs = identMs(shipId, from);
         t.locked = false;
         t.primary = false;
+        t.localPoint = surfaceLocal(shipId, from, direction);
         TRACKS.put(shipId, t);
         hold(shipId, t.durationMs + 2500);
         AgentDebugLog.emit("EO", "LaserPodTrackClient.startAcquire", "id",
                 "{\"id\":" + shipId + ",\"ms\":" + t.durationMs + "}", true);
+    }
+
+    private static Vec3 surfaceLocal(long shipId, Vec3 from, Vec3 direction) {
+        var hit = com.yourname.radaraddon.vs2.WorldShipRayClip.clip(mc.level, from,
+                from.add(direction.normalize().scale(LaserTargetingPodBlockEntity.MAX_LASE_RANGE)), ownShipId());
+        if (hit == null || hit.miss() || hit.shipId() != shipId) return null;
+        Object ship = com.yourname.radaraddon.vs2.VsPhysics.shipById(mc.level, shipId);
+        return ship == null ? null : com.yourname.radaraddon.vs2.VsPhysics.pointToLocal(ship, hit.location(), true);
+    }
+
+    public static Vec3 localSurface(long shipId) {
+        Track track = TRACKS.get(shipId);
+        return track == null ? null : track.localPoint;
     }
 
     private static int identMs(long shipId, Vec3 from) {
@@ -397,11 +408,11 @@ public final class LaserPodTrackClient {
             TRACKS.put(shipId, t);
         }
         if (commit && t != null && t.locked) {
+            TRACKS.entrySet().removeIf(entry -> entry.getKey() != shipId);
             hold(shipId, 2500);
-            LaserPodClientController.commitLock(shipId);
             if (MissileChaseCamController.isMitlSteer()) {
                 MissileChaseCamController.applyVsTrack(shipId);
-            }
+            } else LaserPodClientController.commitLock(shipId);
         }
     }
 
@@ -448,24 +459,8 @@ public final class LaserPodTrackClient {
     private static long pickVsShip(Vec3 from, Vec3 dir) {
         Vec3 to = from.add(dir.scale(LaserTargetingPodBlockEntity.MAX_LASE_RANGE));
         long own = ownShipId();
-        long bestId = 0L;
-        double bestSq = Double.POSITIVE_INFINITY;
-        for (Object ship : VS2ReflectionHelper.getAllShips(mc.level)) {
-            long id = VS2ReflectionHelper.getShipId(ship);
-            if (id == 0L || id == own) continue;
-            AABB box = VS2ReflectionHelper.getShipAABB(ship);
-            if (box == null) continue;
-            AABB fat = box.inflate(0.08);
-            if (fat.contains(from)) continue;
-            var p = fat.clip(from, to);
-            if (p.isEmpty()) continue;
-            double d = from.distanceToSqr(p.get());
-            if (d < bestSq) {
-                bestSq = d;
-                bestId = id;
-            }
-        }
-        return bestId;
+        var hit = com.yourname.radaraddon.vs2.WorldShipRayClip.clip(mc.level, from, to, own);
+        return hit != null && hit.kind() == com.yourname.radaraddon.vs2.WorldShipRayKind.SHIP ? hit.shipId() : 0L;
     }
 
     public static long ownShipId() {

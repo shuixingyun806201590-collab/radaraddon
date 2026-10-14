@@ -10,6 +10,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.AABB;
 import net.minecraftforge.server.ServerLifecycleHooks;
 
 public final class VsPhysics {
@@ -27,6 +28,17 @@ public final class VsPhysics {
       return list == null ? Collections.emptyList() : list;
    }
 
+   /** Shared VS spatial broadphase, copied because the helper's scratch view is reused. */
+   public static List<Object> rayShips(Level level, Vec3 from, Vec3 to) {
+      if (!isLiveLevel(level)) return Collections.emptyList();
+      int count = VS2ReflectionHelper.prepareRayShips(level, from, to);
+      List<Object> ships = new java.util.ArrayList<>(count);
+      for (int i = 0; i < count; i++) {
+         Object ship = VS2ReflectionHelper.rayShip(i); if (ship != null) ships.add(ship);
+      }
+      return ships;
+   }
+
    public static long shipId(@Nullable Object ship) {
       return ship == null ? 0L : VS2ReflectionHelper.getShipId(ship);
    }
@@ -38,6 +50,78 @@ public final class VsPhysics {
    @Nullable
    public static Vec3 worldPos(@Nullable Object ship) {
       return ship == null ? null : VS2ReflectionHelper.getShipPos(ship);
+   }
+
+   public static boolean isLiveLevel(Level level) {
+      return level != null && VS2ReflectionHelper.isLiveMinecraftLevel(level);
+   }
+
+   @Nullable
+   public static Object shipById(Level level, long id) {
+      return isLiveLevel(level) && id > 0 ? VS2ReflectionHelper.getShipById(level, id) : null;
+   }
+
+   @Nullable
+   public static AABB worldBounds(Object ship) { return ship == null ? null : VS2ReflectionHelper.getShipAABB(ship); }
+   @Nullable
+   public static AABB localBounds(Object ship) { return ship == null ? null : VS2ReflectionHelper.getShipyardAABB(ship); }
+   public static Level shipLevel(Level fallback, Object ship) {
+      ServerLevel yard = ship == null ? null : VS2ReflectionHelper.getShipyardLevel(ship);
+      return yard != null ? yard : fallback;
+   }
+   public static Vec3 pointVelocity(Object ship, Vec3 worldPoint) {
+      return ship == null ? Vec3.ZERO : VS2ReflectionHelper.getPointWorldVelocity(ship, worldPoint);
+   }
+
+   /** render=false uses the simulation transform on both sides of the conversion. */
+   @Nullable
+   public static Vec3 pointToWorld(Object ship, Vec3 local, boolean render) {
+      if (ship == null || local == null) return null;
+      if (render) return VS2ReflectionHelper.shipyardPosToWorld(ship, local.x, local.y, local.z);
+      Vec3 anchor = worldPos(ship);
+      if (anchor == null) return null;
+      // Centre the inverse around the ship, not world zero: shipyard coordinates can be huge.
+      Vec3 o = VS2ReflectionHelper.worldPosToShipyard(ship, anchor.x, anchor.y, anchor.z);
+      Vec3 x = VS2ReflectionHelper.worldPosToShipyard(ship, anchor.x + 1, anchor.y, anchor.z);
+      Vec3 y = VS2ReflectionHelper.worldPosToShipyard(ship, anchor.x, anchor.y + 1, anchor.z);
+      Vec3 z = VS2ReflectionHelper.worldPosToShipyard(ship, anchor.x, anchor.y, anchor.z + 1);
+      if (o == null || x == null || y == null || z == null) return null;
+      Vec3 relative = inverseBasis(local.subtract(o), x.subtract(o), y.subtract(o), z.subtract(o));
+      return relative == null ? null : anchor.add(relative);
+   }
+   @Nullable
+   public static Vec3 pointToLocal(Object ship, Vec3 world, boolean render) {
+      if (ship == null || world == null) return null;
+      if (!render) return VS2ReflectionHelper.worldPosToShipyard(ship, world.x, world.y, world.z);
+      AABB box = localBounds(ship);
+      Vec3 anchor = box == null ? Vec3.ZERO : box.getCenter();
+      Vec3 o = pointToWorld(ship, anchor, true);
+      Vec3 x = pointToWorld(ship, anchor.add(1, 0, 0), true);
+      Vec3 y = pointToWorld(ship, anchor.add(0, 1, 0), true);
+      Vec3 z = pointToWorld(ship, anchor.add(0, 0, 1), true);
+      if (o == null || x == null || y == null || z == null) return null;
+      Vec3 p = inverseBasis(world.subtract(o), x.subtract(o), y.subtract(o), z.subtract(o));
+      return p == null ? null : anchor.add(p);
+   }
+   @Nullable
+   public static Vec3 directionToWorld(Object ship, Vec3 local, boolean render) {
+      AABB box = localBounds(ship);
+      Vec3 anchor = box == null ? Vec3.ZERO : box.getCenter();
+      Vec3 a = pointToWorld(ship, anchor, render);
+      Vec3 b = local == null ? null : pointToWorld(ship, anchor.add(local), render);
+      return a == null || b == null ? null : b.subtract(a);
+   }
+   @Nullable
+   public static Vec3 directionToLocal(Object ship, Vec3 world, boolean render) {
+      Vec3 anchor = worldPos(ship);
+      if (anchor == null || world == null) return null;
+      Vec3 a = pointToLocal(ship, anchor, render), b = pointToLocal(ship, anchor.add(world), render);
+      return a == null || b == null ? null : b.subtract(a);
+   }
+   private static Vec3 inverseBasis(Vec3 p, Vec3 x, Vec3 y, Vec3 z) {
+      double det = x.dot(y.cross(z));
+      if (!Double.isFinite(det) || Math.abs(det) < 1e-12) return null;
+      return new Vec3(p.dot(y.cross(z)) / det, p.dot(z.cross(x)) / det, p.dot(x.cross(y)) / det);
    }
 
    public static boolean setStatic(@Nullable Object ship, boolean value) {

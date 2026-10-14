@@ -102,13 +102,9 @@ public abstract class NavalFuzedShellProjectile extends FuzedBigCannonProjectile
 
 	@Override
 	protected void detonate(Position position) {
-		ShellExplosion explosion = new ShellExplosion(
-				this.level(), this, this.indirectArtilleryFire(false),
-				position.x(), position.y(), position.z(),
-				this.getAllProperties().explosion().explosivePower(),
-				false,
-				CBCConfigs.SERVER.munitions.damageRestriction.get().explosiveInteraction());
-		CreateBigCannons.handleCustomExplosion(this.level(), explosion);
+        if (!com.yourname.radaraddon.destruction.WeaponDestruction.beginTerminal(this, com.yourname.radaraddon.destruction.BlastWorldPoint.worldOrNull(level(), new net.minecraft.world.phys.Vec3(position.x(),position.y(),position.z())), getAllProperties().explosion().explosivePower())) return;
+		com.yourname.radaraddon.destruction.WeaponDestruction.atStorage(
+                level(), this, position.x(), position.y(), position.z(), getAllProperties().explosion().explosivePower());
 	}
 
 	@Override

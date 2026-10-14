@@ -83,6 +83,18 @@ public final class DsFireGate {
 			return false;
 		}
 		ServerLevel fireLevel = fireLevel(level, slot.pos);
+        if (slot.agm()) {
+            Vec3 sourceOrigin=com.yourname.radaraddon.eo.OpticalWeaponService.rackOrigin(fireLevel,slot.pos);
+            Vec3 sourceAxis=com.yourname.radaraddon.eo.OpticalWeaponService.rackDirection(fireLevel,slot.pos);
+            var optical = com.yourname.radaraddon.eo.OpticalAiLaunches.request(fireLevel,slot.pos,sourceOrigin,sourceAxis,targetShipId);
+            if (optical == null) return false;
+            var fired = com.yourname.radaraddon.eo.OpticalWeaponService.fireUsing(fireLevel,slot.pos,optical,
+                    () -> LaserPodRackScan.fire(fireLevel,slot.pos) || ContraptionRackAccess.tryFire(fireLevel,slot.pos));
+            if(fired==null)return false;
+            fired.getPersistentData().putBoolean("ai_controlled",true);
+            com.yourname.radaraddon.eo.OpticalAiLaunches.consumed(fireLevel,slot.pos);
+            return true;
+        }
 		boolean sam = airThreat || slot.airToAir();
 		DsLaunchContext.begin(targetShipId, sam);
 		try {
@@ -218,9 +230,13 @@ public final class DsFireGate {
 	}
 
 	private static boolean spawnAgm(ServerLevel level, BlockPos brainPos, Object ship, long targetShipId) {
-		DsLaunchContext.begin(targetShipId, false);
+        RackLaunchSpawn launch = noseLaunch(level, ship, brainPos, targetShipId);
+        Vec3 physicalNose=ship==null?launch.dir():VS2ReflectionHelper.getShipNose(ship);
+        if(physicalNose==null&&ship!=null)physicalNose=VS2ReflectionHelper.getShipForward(ship);
+        if(physicalNose==null)return false;
+        var optical = com.yourname.radaraddon.eo.OpticalAiLaunches.request(level,brainPos,launch.pos(),physicalNose,targetShipId);
+        if(optical==null)return false;
 		try {
-			RackLaunchSpawn launch = noseLaunch(level, ship, brainPos, targetShipId);
 			Projectile spawned = McreatorArrow.of(
 					new Agm1tansheEntity(MianbaosModernwarfareModEntities.AGM_1TANSHE.get(), level), 20, 5);
 			spawned.setPos(launch.x(), launch.y(), launch.z());
@@ -228,34 +244,19 @@ public final class DsFireGate {
 			BvrShotWindow.lookAlong(spawned, launch.dir());
 			var nbt = spawned.getPersistentData();
 			nbt.putBoolean("ai_controlled", true);
-			nbt.putLong("ai_target_ship", targetShipId);
-			nbt.putLong("target_ship", targetShipId);
-			nbt.putString("radaraddon_guidance", "PROPORTIONAL");
-			nbt.putBoolean("radaraddon_guided", true);
 			nbt.putFloat(TaovHeBlast.NBT_AI_HE, TaovHeBlast.AGM1_POWER);
-			nbt.putBoolean("\u5750\u6807\u6A21\u5F0F", true);
-			nbt.putBoolean("\u9501\u5B9A\u6A21\u5F0D", false);
 			AgmSeaSkim.stamp(spawned, level);
-			Vec3 tgt = VS2ReflectionHelper.getShipPos(VS2ReflectionHelper.getShipById(level, targetShipId));
-			if (tgt != null) {
-				nbt.putDouble("target_x", tgt.x);
-				nbt.putDouble("target_y", tgt.y);
-				nbt.putDouble("target_z", tgt.z);
-				nbt.putDouble("x_target", tgt.x);
-				nbt.putDouble("y_target", tgt.y);
-				nbt.putDouble("z_target", tgt.z);
-			}
 			RackVsLaunch.stampShipVelocityBeforeSpawn(spawned, level, brainPos);
-			if (!level.addFreshEntity(spawned)) return false;
+			if (!com.yourname.radaraddon.eo.OpticalWeaponService.bindObservedAgm(spawned, optical)
+					|| !level.addFreshEntity(spawned)) return false;
+			com.yourname.radaraddon.eo.OpticalAiLaunches.consumed(level, brainPos);
 			DsLaunchContext.stampIfPending(spawned);
 			MissileGuidanceSystem.register(spawned, targetShipId);
 			com.yourname.radaraddon.airborne.PendingPgBind.onSpawned(spawned);
 			return true;
 		} catch (Throwable ignored) {
 			return false;
-		} finally {
-			DsLaunchContext.end();
-		}
+        }
 	}
 
 	/** 机头前方出膛，射向目标水平方位，略低头去贴海，不从空战脑方块朝向打。 */

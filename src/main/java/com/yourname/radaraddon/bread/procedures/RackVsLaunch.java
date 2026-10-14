@@ -53,6 +53,7 @@ public final class RackVsLaunch {
     /** 投弹收尾：软抛离 + 挂架朝向锁 + 发射舰/舰速 */
     public static void tagBombDrop(Entity entity, Level level, BlockPos rackPos, @Nullable RackLaunchSpawn launch) {
         if (entity == null || level == null) return;
+        com.yourname.radaraddon.eo.OpticalWeaponService.bindBeforeSpawn(entity, rackPos);
         if (launch == null) {
             stampShipVelocityBeforeSpawn(entity, level, rackPos);
             return;
@@ -78,6 +79,7 @@ public final class RackVsLaunch {
      */
     public static void stampShipVelocityBeforeSpawn(Entity entity, Level level, BlockPos rackPos, boolean barrelBoost) {
         if (entity == null || level == null) return;
+        com.yourname.radaraddon.eo.OpticalWeaponService.bindBeforeSpawn(entity, rackPos);
         com.yourname.radaraddon.BreadMissileVsSafety.rememberLaunchContextAt(entity, rackPos);
         com.yourname.radaraddon.combat.MunitionFlightBudget.resetLaunch(entity);
         if (barrelBoost) {
@@ -92,7 +94,22 @@ public final class RackVsLaunch {
      * 导引头光轴：挂架朝向、无下抛偏置（冷发射阶段视场应对准机头/挂架前向，勿跟重力速度低头）。
      */
     public static Vec3 seekerBoresight(LevelAccessor world, double x, double y, double z) {
-        return resolve(world, x, y, z, 2.6, -1.0, 0.0).dir();
+        BlockPos rack=BlockPos.containing(x,y,z);
+        Direction face=facing(world.getBlockState(rack));
+        Vec3 local=new Vec3(face.getStepX(),face.getStepY(),face.getStepZ());
+        Object ship=world instanceof Level level?com.yourname.radaraddon.vs2.VsPhysics.shipAt(level,rack):null;
+        Vec3 transformed=ship==null?local:com.yourname.radaraddon.vs2.VsPhysics.directionToWorld(ship,local,false);
+        return transformed==null?local:transformed.normalize();
+    }
+
+    /** Read-only seeker origin, without launch side effects or per-observation launch logging. */
+    public static Vec3 opticalOrigin(Level level,BlockPos rack) {
+        Direction face=facing(level.getBlockState(rack));
+        Vec3 local=new Vec3(rack.getX()+.5+face.getStepX()*2.6,rack.getY()-1+face.getStepY()*2.6,
+                rack.getZ()+.5+face.getStepZ()*2.6);
+        Object ship=com.yourname.radaraddon.vs2.VsPhysics.shipAt(level,rack);
+        Vec3 transformed=ship==null?local:com.yourname.radaraddon.vs2.VsPhysics.pointToWorld(ship,local,false);
+        return transformed==null?local:transformed;
     }
 
     public static Direction facing(BlockState bs) {

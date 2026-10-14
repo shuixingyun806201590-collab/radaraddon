@@ -51,6 +51,7 @@ public final class GuidanceContract {
 
     public static void applyToEntity(Entity entity, GuidanceContractSpec spec) {
         if (entity == null || spec == null) return;
+        if (com.yourname.radaraddon.eo.OpticalWeaponService.owns(entity)) return;
         CompoundTag nbt = entity.getPersistentData();
         nbt.putLong(TrackFile.NBT_TRACK_ID, spec.trackId());
         nbt.putLong("target_ship", spec.shipId());

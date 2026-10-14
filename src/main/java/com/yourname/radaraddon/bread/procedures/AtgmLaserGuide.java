@@ -44,6 +44,10 @@ public final class AtgmLaserGuide {
 					Mth.nextDouble(RandomSource.create(), -0.5, 0.5));
 			world.addParticle((SimpleParticleType) MianbaosModernwarfareModParticleTypes.COUNTERMEASURETRAIL_1.get(), x, y, z, 0, 0, 0);
 		}
+		if (com.yourname.radaraddon.eo.OpticalWeaponService.guide(missile)) {
+			if (MissileBurnout.shouldExpire(missile, 1200) && !missile.level().isClientSide()) missile.discard();
+			return;
+		}
 		if (age <= 10) {
 			double k = Math.pow(7, 0.1);
 			Vec3 v = missile.getDeltaMovement();

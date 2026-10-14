@@ -58,7 +58,17 @@ public class Agm1trailProcedure {
 		// 禁止每 tick /forceload —— 永久占块 + 拖死服务器；临时加载由 WeaponFlight / MissileChaseChunkSupport 负责
 		immediatesourceentity.getPersistentData().putDouble("fadongji", (immediatesourceentity.getPersistentData().getDouble("fadongji") + 1));
 		immediatesourceentity.setNoGravity(!com.yourname.radaraddon.munition.MissileBurnout.wantsGravity(immediatesourceentity));
-		boolean radarGuided = com.yourname.radaraddon.guidance.GuidanceAuthority.shouldSkipBreadHoming(immediatesourceentity);
+		var opticalContext = com.yourname.radaraddon.eo.OpticalWeaponService.flightContext(immediatesourceentity);
+		if (opticalContext != null && opticalContext.mode() == com.yourname.radaraddon.eo.WeaponSeekerMode.GPS
+				&& opticalContext.aim() != null && com.yourname.radaraddon.BreadMissileVsSafety.isArmed(immediatesourceentity)) {
+			Vec3 gpsDelta = opticalContext.aim().subtract(immediatesourceentity.position());
+			double gpsHorizontal = Math.hypot(gpsDelta.x, gpsDelta.z);
+			if (!com.yourname.radaraddon.guidance.AgmSeaSkim.cruise(immediatesourceentity, gpsHorizontal) && (gpsDelta.lengthSqr() <= 25 || (gpsHorizontal <= 6 && Math.abs(gpsDelta.y) <= 12))) {
+				AgmexplodeProcedure.execute(world, x, y, z, immediatesourceentity); return;
+			}
+		}
+		boolean opticalGuided = com.yourname.radaraddon.eo.OpticalWeaponService.guide(immediatesourceentity);
+		boolean radarGuided = opticalGuided || com.yourname.radaraddon.guidance.GuidanceAuthority.shouldSkipBreadHoming(immediatesourceentity);
 		velocity = Math.sqrt(immediatesourceentity.getDeltaMovement().x() * immediatesourceentity.getDeltaMovement().x() + immediatesourceentity.getDeltaMovement().y() * immediatesourceentity.getDeltaMovement().y()
 				+ immediatesourceentity.getDeltaMovement().z() * immediatesourceentity.getDeltaMovement().z());
 		if (com.yourname.radaraddon.munition.MissileBurnout.showExhaust(immediatesourceentity)) {
@@ -67,10 +77,6 @@ public class Agm1trailProcedure {
 					(Mth.nextDouble(RandomSource.create(), -0.5, 0.5)));
 			world.addParticle((SimpleParticleType) (MianbaosModernwarfareModParticleTypes.NEWSMOKE_2.get()), x, y, z, (Mth.nextDouble(RandomSource.create(), -0.5, 0.5)), (Mth.nextDouble(RandomSource.create(), -0.5, 0.5)),
 					(Mth.nextDouble(RandomSource.create(), -0.5, 0.5)));
-		}
-		if (immediatesourceentity.getPersistentData().getDouble("fadongji") <= 10) {
-			immediatesourceentity.setDeltaMovement(
-					new Vec3((immediatesourceentity.getDeltaMovement().x() * Math.pow(4.5, 0.1)), (immediatesourceentity.getDeltaMovement().y() * Math.pow(4.5, 0.1)), (immediatesourceentity.getDeltaMovement().z() * Math.pow(4.5, 0.1))));
 		}
 		if (!radarGuided && immediatesourceentity.getPersistentData().getBoolean("\u9501\u5B9A\u6A21\u5F0F") == true && immediatesourceentity.getPersistentData().getBoolean("\u5750\u6807\u6A21\u5F0F") == false) {
 			channel = immediatesourceentity.getPersistentData().getString("\u9891\u9053");
@@ -122,7 +128,7 @@ public class Agm1trailProcedure {
 		if (MunitionFlightBudget.exceeded(immediatesourceentity, CombatRangeConfig.AGM_FLY)
 				|| immediatesourceentity.getPersistentData().getDouble("fadongji") > 3000) {
 					if (angle <= 90 && target != null) {
-						com.yourname.radaraddon.guidance.BreadPnSteer.toward(immediatesourceentity, target.position(), dis <= 80.0, 9.0, false);
+						com.yourname.radaraddon.guidance.BreadPnSteer.toward(immediatesourceentity, target.position(), dis <= 80.0, 0.0, false);
 					}
 				}
 			}
@@ -155,7 +161,7 @@ public class Agm1trailProcedure {
 					&& immediatesourceentity.getPersistentData().getDouble("fadongji") <= 3000
 					&& dis > 5.0 && velocity > 0.05) {
 				com.yourname.radaraddon.guidance.BreadPnSteer.toward(immediatesourceentity, steerAim,
-						dis <= 80.0, 9.0, false);
+						dis <= 80.0, 0.0, false);
 			}
 		}
 		boolean gpsHome = !radarGuided && immediatesourceentity.getPersistentData().getBoolean("\u9501\u5B9A\u6A21\u5F0F") == false

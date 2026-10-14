@@ -121,8 +121,9 @@ public final class DesignatorFeedCapture {
         Vec3 focus = wantFocus;
         if (focus == null) return;
 
+        if (!com.yourname.radaraddon.client.eo.EoSubviewBudget.claim("designator",0)) return;
         lastCaptureMs = now;
-        capture(mc, focus, event.renderTickTime);
+        try { capture(mc, focus, event.renderTickTime); } finally { com.yourname.radaraddon.client.eo.EoSubviewBudget.finish(); }
     }
 
     private static void capture(Minecraft mc, Vec3 focus, float partial) {

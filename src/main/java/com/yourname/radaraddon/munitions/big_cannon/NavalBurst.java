@@ -33,9 +33,10 @@ public final class NavalBurst {
 		if (level == null || pos == null || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
 			return;
 		}
-		Vec3 at = new Vec3(pos.x(), pos.y(), pos.z());
+		Vec3 at = com.yourname.radaraddon.destruction.BlastWorldPoint.worldOrNull(level, new Vec3(pos.x(), pos.y(), pos.z()));
+		if (at == null) return;
 		WeaponSpectacle.broadcast(level, at.x, at.y, at.z, WeaponSpectacle.SMALL, 4.0F);
-		TaovHeBlast.detonate(level, source, at, 4.0F);
+		com.yourname.radaraddon.destruction.WeaponDestruction.withEntityDamage(level, source, at.x, at.y, at.z, 4.0F);
 	}
 
 	public static void at(ServerLevel level, @Nullable Entity source, Position pos,
@@ -46,12 +47,15 @@ public final class NavalBurst {
 		if (!Double.isFinite(pos.x()) || !Double.isFinite(pos.y()) || !Double.isFinite(pos.z())) {
 			return;
 		}
-		Vec3 at = new Vec3(pos.x(), pos.y(), pos.z());
+		Vec3 at = com.yourname.radaraddon.destruction.BlastWorldPoint.worldOrNull(level, new Vec3(pos.x(), pos.y(), pos.z()));
+		if (source != null && !com.yourname.radaraddon.destruction.WeaponDestruction.beginTerminal(source,at,power)) return;
+		if (at == null) return;
 		WeaponSpectacle.broadcast(level, at.x, at.y, at.z, kind, power);
 		OrdinanceFlightAudio.playDetonate(level, at.x, at.y, at.z);
 		Vec3 impulse = source != null ? source.getDeltaMovement() : new Vec3(0.0, -1.0, 0.0);
 		long shipId = AgmVsBlastHelper.targetShipId(source);
 		AgmVsBlastHelper.sphereBlast(level, source, at, power, shipId, impulse, false);
+        com.yourname.radaraddon.destruction.WeaponDestruction.withEntityDamage(level, source, at.x, at.y, at.z, power);
 		AiCombatMass.onPercent(level, at.x, at.y, at.z, source, shipId, aiFraction);
 	}
 }

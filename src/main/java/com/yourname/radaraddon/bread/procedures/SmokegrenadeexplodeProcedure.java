@@ -35,6 +35,7 @@ public class SmokegrenadeexplodeProcedure {
 				.spawn(sl, BlockPos.containing(x, y, z), MobSpawnType.MOB_SUMMONED);
 		if (cloud != null) {
 			cloud.setYRot(sl.getRandom().nextFloat() * 360F);
+			com.yourname.radaraddon.eo.OpticalObscurants.smoke(cloud, 0);
 		}
 		RandomSource rng = sl.getRandom();
 		sl.playSound(null, BlockPos.containing(x, y, z),

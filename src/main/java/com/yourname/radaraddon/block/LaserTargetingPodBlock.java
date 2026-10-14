@@ -79,6 +79,7 @@ public class LaserTargetingPodBlock extends BaseEntityBlock {
     @Override
     public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player,
                                   InteractionHand hand, BlockHitResult hit) {
+        if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
         if (level.isClientSide) return InteractionResult.sidedSuccess(true);
         if (!(player instanceof ServerPlayer serverPlayer)) return InteractionResult.PASS;
 
@@ -91,20 +92,9 @@ public class LaserTargetingPodBlock extends BaseEntityBlock {
                 RadarAddonNetwork.sendToClient(serverPlayer, new ExitLaserPodPacket(pos));
                 return InteractionResult.SUCCESS;
             }
-            player.displayClientMessage(Component.literal("§c吊舱正在被其他玩家使用"), true);
-            return InteractionResult.FAIL;
         }
-
-        if (!pod.setUser(player.getUUID())) {
-            return InteractionResult.FAIL;
-        }
-
-        Direction facing = state.getValue(FACING);
-        RadarAddonNetwork.sendToClient(serverPlayer,
-                new EnterLaserPodPacket(pos, facing.getStepX(), facing.getStepZ(),
-                        pod.getZoom(), pod.getYawOffset(), pod.getPitchOffset(),
-                        pod.getLockedShipId(), pod.isLasing()));
-        return InteractionResult.SUCCESS;
+        return com.yourname.radaraddon.eo.EoControlAccess.enter(serverPlayer, pod, player.isShiftKeyDown())
+                ? InteractionResult.SUCCESS : InteractionResult.FAIL;
     }
 
     @Override

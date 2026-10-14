@@ -53,6 +53,7 @@ public class GroundMissileexplodeProcedure {
 			immediatesourceentity.discard();
 			return;
 		}
+		if (!com.yourname.radaraddon.destruction.WeaponDestruction.beginTerminal(immediatesourceentity, new Vec3(x,y,z), POWER)) return;
 		com.yourname.radaraddon.munitions.WeaponSpectacle.from(world, x, y, z, immediatesourceentity);
 
 		Vec3 center = new Vec3(x, y, z);

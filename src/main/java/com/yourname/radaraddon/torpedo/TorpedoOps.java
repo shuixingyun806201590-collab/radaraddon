@@ -217,6 +217,7 @@ public final class TorpedoOps {
 			return;
 		}
 		Vec3 center = new Vec3(x, y, z);
+        if (!com.yourname.radaraddon.destruction.WeaponDestruction.beginTerminal(src,center,TaovHeBlast.aiHePower(src,TaovHeBlast.TORPEDO_POWER))) return;
 		WeaponSpectacle.from(world, x, y, z, src);
 		playBoom(sl, x, y, z);
 		long shipId = AgmVsBlastHelper.targetShipId(src);

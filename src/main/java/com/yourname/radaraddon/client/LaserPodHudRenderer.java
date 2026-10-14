@@ -44,6 +44,9 @@ public final class LaserPodHudRenderer {
         long lock = LaserPodTrackClient.primaryId();
         if (lock == 0L) lock = LaserPodClientController.getLockedShipId();
         boolean locked = lock != 0L;
+        var optical = com.yourname.radaraddon.client.eo.EoClientSession.state();
+        if (optical != null)
+            locked = "TRACKING".equals(optical.trackState);
         boolean lase = LaserPodClientController.isLasing();
         double range = LaserPodClientController.getAimRange();
         float zoom = LaserPodClientController.getZoomDisplay();
@@ -57,7 +60,8 @@ public final class LaserPodHudRenderer {
             drawSoftVignette(g, cx, cy, w, h, mag, flir);
             drawCompass(g, cx, 8, LaserPodClientController.getLookYaw());
             drawEoReticle(g, cx, cy, locked, lase, range, mag);
-            LaserPodTrackClient.drawHudBoxes(g);
+            if (optical == null) LaserPodTrackClient.drawHudBoxes(g);
+            else drawOpticalTarget(g, w, h);
             drawStatus(g, 8, 20, locked, lase, stab, flir, range, mag, mode);
             if (LaserPodClientController.wingmanEntityId != 0
                     && LaserPodClientController.clientProfile == com.yourname.radaraddon.wingman.WingmanPodProfile.LOYAL) {
@@ -69,10 +73,29 @@ public final class LaserPodHudRenderer {
             drawForBox(g, cx, h - 44);
             drawFireLamp(g, cx, cy);
             drawInflight(g, w - 140, Math.max(160, h / 2 - 8));
+            com.yourname.radaraddon.client.eo.EoSeekerPreview.draw(g,w,h);
             drawHint(g, w, h);
         } finally {
             HmdSymbology.PHOS = prev;
         }
+    }
+
+    private static void drawOpticalTarget(GuiGraphics g, int w, int h) {
+        var s=com.yourname.radaraddon.client.eo.EoClientSession.state();
+        if(s==null||s.target==null||s.aim==null)return;
+        boolean fresh=com.yourname.radaraddon.client.eo.EoClientSession.observationFresh();
+        boolean tracking=fresh&&"TRACKING".equals(s.trackState);
+        boolean memory=!fresh||"MEMORY".equals(s.trackState);
+        if(!tracking&&!memory&&!"ACQUIRING".equals(s.trackState))return;
+        int[] p=com.yourname.radaraddon.client.hmd.HudWorldProjector.projectOnScreen(mc,s.aim,w,h);
+        if(p==null)return;
+        boolean ready=tracking&&s.weaponState.contains("可发射");
+        int color=memory?0xFFFFBF55:ready?0xFF63FF93:0xFFF1F5F3;
+        if(memory)HmdSymbology.drawDashedBox(g,p[0],p[1],19,color);
+        else HmdSymbology.drawBox(g,p[0],p[1],19,color,true);
+        String label=memory?"观测记忆":ready?"可发射":tracking?"吊舱已跟踪":"捕获中";
+        HmdSymbology.textCentered(g,mc.font,label,p[0],p[1]-31,color);
+        if(ready&&s.weaponState.contains("待捕获"))HmdSymbology.textCentered(g,mc.font,"弹上待捕获",p[0],p[1]+24,0xFFFFBF55);
     }
 
     private static void drawSoftVignette(GuiGraphics g, int cx, int cy, int w, int h, float mag, boolean flir) {
@@ -123,7 +146,7 @@ public final class LaserPodHudRenderer {
 
         int br = 26 + (int) Mth.clamp(mag, 0f, 6f);
         // 已有目标绿框时不再叠一层屏幕中心大门，避免远距看起来像错位锁框
-        if (LaserPodTrackClient.tracks().isEmpty()) {
+        if (!locked && LaserPodTrackClient.tracks().isEmpty()) {
             HmdSymbology.drawBox(g, cx, cy, br, HmdSymbology.withAlpha(col, 0.75f), true);
         }
 
@@ -194,6 +217,19 @@ public final class LaserPodHudRenderer {
                                    double range, float mag, String mode) {
         int col = "LASE".equals(mode) ? HmdSymbology.MISSILE
                 : ("TRACK".equals(mode) ? HmdSymbology.PHOS : HmdSymbology.withAlpha(HmdSymbology.PHOS, 0.55f));
+        var optical = com.yourname.radaraddon.client.eo.EoClientSession.state();
+        if (com.yourname.radaraddon.client.eo.EoClientSession.ready() || LaserPodClientController.wingmanEntityId == 0) {
+            String track = optical == null ? "连接中" : switch (optical.trackState) {
+                case "TRACKING" -> "跟踪"; case "ACQUIRING" -> "捕获中";
+                case "MEMORY" -> "遮挡记忆"; case "LOST" -> "失锁"; default -> "搜索";
+            };
+            HmdSymbology.text(g, mc.font, "吊舱：" + track + "  激光：" + (lase ? "照射" : "关闭"), x, y, col);
+            HmdSymbology.text(g, mc.font, String.format(java.util.Locale.ROOT, "%s  ×%.1f  %.0fm  %s", flir ? "热成像" : "可见光", mag, range, stab ? "稳定" : "随动"), x, y + 12, col);
+            if (optical != null) HmdSymbology.text(g, mc.font, optical.reason, x, y + 24, HmdSymbology.AMBER);
+            if (LaserPodClientController.isMechanicallyLimited())
+                HmdSymbology.text(g, mc.font, "云台转动中 · 120°/秒", x, y + 36, HmdSymbology.AMBER);
+            return;
+        }
         lamp(g, x, y, col, mode);
         lamp(g, x + 46, y, locked ? HmdSymbology.PHOS : HmdSymbology.DIM, locked ? "LOCK" : "IDLE");
         lamp(g, x + 90, y, lase ? HmdSymbology.MISSILE : HmdSymbology.DIM, lase ? "LASE" : "OFF");
@@ -342,9 +378,10 @@ public final class LaserPodHudRenderer {
 
         float yaw = LaserPodClientController.getYawOffset();
         float pitch = LaserPodClientController.getPitchOffset();
-        float nx = Mth.clamp(yaw / LaserTargetingPodBlockEntity.MAX_YAW, -1f, 1f);
-        float p0 = LaserTargetingPodBlockEntity.MIN_PITCH;
-        float p1 = LaserTargetingPodBlockEntity.MAX_PITCH;
+        boolean rack = LaserPodClientController.isRackView();
+        float nx = Mth.clamp(yaw / (rack ? 60f : LaserTargetingPodBlockEntity.MAX_YAW), -1f, 1f);
+        float p0 = rack ? -60f : LaserTargetingPodBlockEntity.MIN_PITCH;
+        float p1 = rack ? 60f : LaserTargetingPodBlockEntity.MAX_PITCH;
         float ny = Mth.clamp((pitch - p0) / (p1 - p0), 0f, 1f);
         int px = cx + Math.round(nx * (bw / 2f - 6));
         int py = y + 6 + Math.round(ny * (bh - 12));
@@ -433,6 +470,12 @@ public final class LaserPodHudRenderer {
     }
 
     private static void drawFireLamp(GuiGraphics g, int cx, int cy) {
+        if (com.yourname.radaraddon.client.eo.EoClientSession.ready() || LaserPodClientController.wingmanEntityId == 0) {
+            var optical = com.yourname.radaraddon.client.eo.EoClientSession.state();
+            String state = optical == null ? "连接中" : optical.weaponState;
+            HmdSymbology.textCentered(g, mc.font, "武器：" + state, cx, cy - 58, HmdSymbology.PHOS);
+            return;
+        }
         String fb = LaserPodClientController.getFeedback();
         String lamp;
         int color;
@@ -493,19 +536,33 @@ public final class LaserPodHudRenderer {
     }
 
     private static void drawHint(GuiGraphics g, int w, int h) {
-        String hint = LaserPodClientController.wingmanEntityId != 0
-                ? wingmanHint()
-                : (LaserPodClientController.isWsoSession()
-                ? "F锁  L线控  V弹头  [ ]切在途弹  1-9/Shift滚轮  Ctrl滚轮切弹  射击  T稳像  N热成像  ESC"
-                : "F锁  L线控  V弹头  [ ]切在途弹  1-9/Shift滚轮  Ctrl滚轮切弹  射击  T稳像  N热成像  ESC  可驾驶");
-        HmdSymbology.text(g, mc.font, hint, 8, h - 12, HmdSymbology.withAlpha(HmdSymbology.PHOS, 0.38f));
+        int color = HmdSymbology.withAlpha(HmdSymbology.PHOS, 0.38f);
+        if (LaserPodClientController.wingmanEntityId != 0) {
+            HmdSymbology.text(g, mc.font, wingmanHint(), 8, h - 12, color);
+            return;
+        }
+        String first = keyHint(com.yourname.radaraddon.client.eo.EoKeys.TRACK, "跟踪") + "  "
+                + keyHint(com.yourname.radaraddon.client.eo.EoKeys.UNTRACK, "解除") + "  "
+                + keyHint(com.yourname.radaraddon.client.eo.EoKeys.LASER, "照射") + "  "
+                + keyHint(com.yourname.radaraddon.client.eo.EoKeys.CHANNEL, "通道") + "  滚轮变焦  Shift滚轮挂架";
+        String second = keyHint(com.yourname.radaraddon.client.eo.EoKeys.PREVIOUS, "上枚") + "  "
+                + keyHint(com.yourname.radaraddon.client.eo.EoKeys.NEXT, "下枚") + "  "
+                + keyHint(com.yourname.radaraddon.client.eo.EoKeys.SEEKER, "弹头") + "  "
+                + keyHint(com.yourname.radaraddon.client.eo.EoKeys.PANEL, "面板") + "  "
+                + keyHint(KeyBindings.HUD_EO, "退出");
+        HmdSymbology.text(g, mc.font, first, 8, h - 24, color);
+        HmdSymbology.text(g, mc.font, second, 8, h - 12, color);
+    }
+
+    private static String keyHint(net.minecraft.client.KeyMapping mapping, String label) {
+        return mapping.getTranslatedKeyMessage().getString() + label;
     }
 
     private static String wingmanHint() {
         return switch (LaserPodClientController.clientProfile) {
-            case CRUISE -> "C模式  滚轮变焦  Shift高度  F前往  L照射  Ctrl灵敏度  J/K/U  ESC";
-            case STRIKE -> "C模式  滚轮变焦  1-6挂架  F锁地/船/实体  Ctrl灵敏度  射击  ESC";
-            case LOYAL -> "C模式  H跟随船  F雷达锁  滚轮变焦  1-6挂架  Ctrl灵敏度  ESC";
+            case CRUISE -> "C模式  滚轮变焦  F跟踪  M前往  L照射  P面板  J/K/U  T退出";
+            case STRIKE -> "C模式  滚轮变焦  Shift滚轮挂架  F跟踪  P面板  T退出";
+            case LOYAL -> "C模式  H跟随船  F跟踪  滚轮变焦  Shift滚轮挂架  P面板  T退出";
         };
     }
 

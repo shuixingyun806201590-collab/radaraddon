@@ -1,0 +1,23 @@
+# C4 破坏服务：性能、存档体积、齐射一致性、真 Service 测试
+
+- 类型：**代码**（实测交 [G3](2026-10-14-cr-g3-destruction-runtime.md)）｜优先：中高｜owner：待指定｜reviewer：GPT 或 Claude
+- 基线：main `b69fbb0`；**先合 PR #1**（`claude/audit-fixes-1` 已含：单任务异常隔离、未知 schema 原样回存、射线按能量上界截止、无包围盒船超时）
+- 相关：[weapon-destruction](2026-10-13-weapon-destruction.md)、[grok-test](2026-10-13-weapon-destruction-grok-test.md)
+
+## 问题
+1. **射线数固定 1536**（`WarheadDestructionProfile.java:13`）：威力 2、半径 3.2 的子弹药也打 1536 条；威力 10 滑翔弹约 2.5–4 万次访问，一枚吃满单 tick 全局 32768 预算。
+2. **每次 setBlock 扫全部任务**（`WeaponDestructionService.java:302` `blockChanged`）：遍历所有任务所有域并 new `DamageCellRef`；火焰接触任务常驻，“无任务不分配”很少生效；本服务自己的 `destroyBlock` 又触发扫描。`dimension()`（`:178`）每次新格子解析 ResourceLocation。
+3. **存档体积无上限**（`DestructionJob.java:148`）：每格存字符串维度、完整方块状态、碰撞盒 6 个带键 double；一个滑翔弹任务约 0.5MB，殉爆半径 48 数万格；completed 8192 个 UUID 各一个 compound；每步 setDirty，自动保存在主线程整表写出。
+4. **同点多发齐射结果依赖调度**：同维度最多 8 个任务在任一提交前快照同一区域，A 拆的格在 B 里变 stale 被丢弃，B 也打不到更深。8 发同点 ≠ 8 发依次。
+5. **测试只覆盖数学与 DDA**：`tools/ai/test_weapon_destruction.py` 用假 Service（只重写 sample/commit/filterEvents），调度、预算、pendingContacts、blockChanged、shipGone、Service 存读档、completed 去重、CBC 结算都没执行。3093 条中 3072 条是 `:109` 的射线方向自检。系数 10→20 只是对齐假世界硬度 1，不是平衡标定。
+
+## 本轮只做
+1. 射线数 `clamp(偶数(k·4πr²),128,1536)`；总剂量已按射线数归一，验证结果分布不变。
+2. 每维度 `Long2Object(pos→cells)` 索引在 sample 时登记、任务结束移除；域内缓存 ServerLevel 引用。
+3. 存档：射线阶段快照不持久化（读档后重算射线阶段），只存请求 + 射线后的提交表（pos `long[]`、剂量 `float[]`、游标）；completed 改 `long[]`；积压超阈值时降射线数而非无限排队。schema 升 2，旧 1 可读。
+4. 包围盒重叠的任务按到达顺序串行（后者等前者提交后再开始射线阶段）。
+5. 测试：把调度器抽成不依赖 MC 的纯类，或编译真实 Service 只替换 VsPhysics/CBC/EventBus 接口；补齐 PR #1 五项修复与上面 1–4 的用例。报告改为“场景数 + 覆盖的生产类”。
+
+## 验收
+- 改前/改后同场景剂量分布与弹坑统计一致（给数值比）；新增用例全过、不放宽旧断言。
+- schema 1 旧档读入后能续跑；本机编译通过。游戏内交 G3。

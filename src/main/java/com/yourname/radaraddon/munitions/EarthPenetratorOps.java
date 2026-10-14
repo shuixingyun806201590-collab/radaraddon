@@ -130,6 +130,7 @@ public final class EarthPenetratorOps {
 			source.getPersistentData().putBoolean(NBT_BOOM, false);
 			return;
 		}
+		if (!com.yourname.radaraddon.destruction.WeaponDestruction.beginTerminal(source,at,POWER)) return;
 		WeaponSpectacle.from(sl, at.x, at.y, at.z, source);
 		Vec3 impulse = source.getDeltaMovement();
 		if (impulse.lengthSqr() < 1.0e-6) impulse = new Vec3(0, -1, 0);
@@ -143,8 +144,8 @@ public final class EarthPenetratorOps {
 		}
 		hurtLiving(sl, at);
 		// JDAM 走原版 BLOCK 爆炸（22/26）。钻地弹当量 32，但之前只靠 480 格封顶的坑，外圈焦化还没轮到额度就没了。
-		digPastJdam(sl, source, at, power);
-		BlastDestroyPass.paintScorchedShell(sl, at.x, at.y, at.z, 26, 20, 420);
+
+
 		if (!source.level().isClientSide()) {
 			source.discard();
 		}
@@ -197,14 +198,12 @@ public final class EarthPenetratorOps {
 	 * 船坞格上的爆心在千万坐标，玩家看不到坑，船体也不掉块。
 	 * 爆心用弹体世界坐标；接触点在船坞时再按船坞格挖一圈。
 	 */
-	private static void boom(AbstractArrow arrow, ServerLevel sl, BlockPos pos) {
-		boolean yard = pos != null && (Math.abs(pos.getX()) > 8_000_000.0 || Math.abs(pos.getZ()) > 8_000_000.0);
-		Vec3 at = yard || pos == null ? arrow.position() : Vec3.atCenterOf(pos);
-		detonate(arrow, at);
-		if (yard && arrow.getPersistentData().getBoolean(NBT_BOOM)) {
-			BlastDestroyPass.crater(sl, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 14, 11, false);
-		}
-	}
+    private static void boom(AbstractArrow arrow,ServerLevel level,BlockPos pos) {
+        Vec3 at=pos==null?arrow.position():Vec3.atCenterOf(pos);
+        Object ship=pos==null?null:com.yourname.radaraddon.vs2.VsPhysics.shipAt(level,pos);
+        if(ship!=null){Vec3 world=com.yourname.radaraddon.vs2.VsPhysics.pointToWorld(ship,at,false);if(world==null)return;at=world;}
+        detonate(arrow,at);
+    }
 
 	/** @return true if the bomb detonated */
 	private static boolean consume(AbstractArrow arrow, ServerLevel sl, BlockPos pos) {
@@ -224,8 +223,10 @@ public final class EarthPenetratorOps {
 			boom(arrow, sl, pos);
 			return true;
 		}
-		punch(sl, pos, st);
-		budget -= eq;
+        if(budget < eq){boom(arrow,sl,pos);return true;}
+        punch(sl,pos,st);
+        if(!sl.getBlockState(pos).isAir()){boom(arrow,sl,pos);return true;}
+        budget -= eq;
 		arrow.getPersistentData().putFloat(NBT_BUDGET, budget);
 		nudge(arrow);
 		BreadMissileVsSafety.clearInGround(arrow);
@@ -280,16 +281,6 @@ public final class EarthPenetratorOps {
 	}
 
 	/** 原版方块爆炸，威力高于 JDAM-2 的 26。船坞坐标不在这里炸。 */
-	private static void digPastJdam(ServerLevel sl, Entity source, Vec3 at, float power) {
-		if (sl == null || at == null) return;
-		if (Math.abs(at.x) > 8_000_000.0 || Math.abs(at.z) > 8_000_000.0) return;
-		BlockPos bp = BlockPos.containing(at);
-		if (!sl.getChunkSource().hasChunk(bp.getX() >> 4, bp.getZ() >> 4)) return;
-		try {
-			sl.explode(source, at.x, at.y, at.z, power, Level.ExplosionInteraction.BLOCK);
-		} catch (Throwable ignored) {
-		}
-	}
 
 	private static void punch(ServerLevel sl, BlockPos pos, BlockState st) {
 		BlastDestroyPass.breakSolid(sl, pos);

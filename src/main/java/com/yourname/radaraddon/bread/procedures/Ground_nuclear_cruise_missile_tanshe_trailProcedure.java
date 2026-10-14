@@ -93,7 +93,7 @@ public class Ground_nuclear_cruise_missile_tanshe_trailProcedure {
 			}
 			if (dis <= 1 && com.yourname.radaraddon.BreadMissileVsSafety.isArmed(immediatesourceentity)
 					&& !com.yourname.radaraddon.BreadMissileVsSafety.isOwnShipBlast(immediatesourceentity, new Vec3(x, y, z))) {
-				Nuke_dynamite_explodeProcedure.execute(world, x, y, z);
+				Nuke_dynamite_explodeProcedure.execute(world, x, y, z, immediatesourceentity);
 				com.yourname.radaraddon.munitions.TaovNukeStrike.onNuclearBomb(world, x, y, z, immediatesourceentity);
 				if (!immediatesourceentity.level().isClientSide())
 					immediatesourceentity.discard();
@@ -105,7 +105,7 @@ public class Ground_nuclear_cruise_missile_tanshe_trailProcedure {
 			return;
 		}
 		if (immediatesourceentity.getPersistentData().getDouble("fadongji1") >= 1200) {
-			Nuke_dynamite_explodeProcedure.execute(world, x, y, z);
+			Nuke_dynamite_explodeProcedure.execute(world, x, y, z, immediatesourceentity);
 			com.yourname.radaraddon.munitions.TaovNukeStrike.onNuclearBomb(world, x, y, z, immediatesourceentity);
 			if (!immediatesourceentity.level().isClientSide())
 				immediatesourceentity.discard();

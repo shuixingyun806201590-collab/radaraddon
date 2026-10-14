@@ -13,6 +13,7 @@ public final class GuidanceAuthority {
 
     /** trail 里：true = 跳过面包原制导，只留烟/推力包线 */
     public static boolean shouldSkipBreadHoming(Entity missile) {
+        if (com.yourname.radaraddon.eo.OpticalWeaponService.owns(missile)) return true;
         if (missile != null && missile.getPersistentData().getBoolean(LaserSpotGuidance.NBT_MANUAL)) {
             return true;
         }

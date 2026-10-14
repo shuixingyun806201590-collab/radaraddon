@@ -1,0 +1,12 @@
+AGM: pre-evade contact cases 12/12
+AAM: pre-evade contact cases 12/12
+Official 1.20.1 server mappings: https://piston-data.mojang.com/v1/objects/0b4dba049482496c507b2387a73a913230ebbd76/server.txt
+net.minecraft.world.level.chunk.LevelChunkSection -> dej:
+getFluids present: False
+    47:47:net.minecraft.world.level.material.FluidState getFluidState(int,int,int) -> b
+    148:148:net.minecraft.world.level.chunk.PalettedContainer getStates() -> h
+    180:180:boolean maybeHas(java.util.function.Predicate) -> a
+Official server.jar SHA1 verified: 84194a2f286ef7c14ed7ce0090dba59902951553
+javap Level.getHeight: calls LevelChunk.getHeight, then iconst_1/iadd (offsets 73-77).
+javap ChunkAccess.getHeight: calls Heightmap, then iconst_1/isub (offsets 82-86).
+Forge sources download returned HTTP 403; not used as API evidence.

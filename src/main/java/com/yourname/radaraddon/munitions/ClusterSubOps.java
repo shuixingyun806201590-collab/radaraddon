@@ -97,10 +97,10 @@ public final class ClusterSubOps {
 			src.getPersistentData().putBoolean("cluster_done", true);
 		}
 		float power = Mth.clamp(he, TaovHeBlast.LITTLE_BOMB_POWER, TaovHeBlast.MAX_SHELL_POWER);
+		if (!com.yourname.radaraddon.destruction.WeaponDestruction.withEntityDamage(sl, src, x, y, z, power)) return;
 		WeaponSpectacle.from(world, x, y, z, src);
 		com.yourname.radaraddon.bread.procedures.BreadBoomSounds.heavyBomb(world, x, y, z);
 		AiCombatMass.onBurst(world, x, y, z, power, src);
-		sl.explode(null, x, y, z, power, Level.ExplosionInteraction.BLOCK);
 		TaovHeBlast.splashNearbyShips(sl, src, new Vec3(x, y, z), power, null);
 		TaovHeBlast.craterForHe(sl, x, y, z, power);
 		scatter(sl, x, y, z, bombs);
@@ -120,9 +120,9 @@ public final class ClusterSubOps {
 			return;
 		}
 		float he = TaovHeBlast.LITTLE_BOMB_POWER;
+		if (!com.yourname.radaraddon.destruction.WeaponDestruction.withEntityDamage(sl, null, x, y, z, he)) return;
 		WeaponSpectacle.broadcast(sl, x, y, z, WeaponSpectacle.SMALL, he);
 		AiCombatMass.onBurst(sl, x, y, z, he, null);
-		sl.explode(null, x, y, z, he, Level.ExplosionInteraction.BLOCK);
 		TaovHeBlast.craterForHe(sl, x, y, z, he);
 	}
 

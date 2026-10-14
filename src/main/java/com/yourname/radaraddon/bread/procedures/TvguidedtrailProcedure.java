@@ -68,6 +68,13 @@ public class TvguidedtrailProcedure {
 			world.addParticle((SimpleParticleType) (MianbaosModernwarfareModParticleTypes.NEWSMOKE_2.get()), x, y, z, (Mth.nextDouble(RandomSource.create(), -0.5, 0.5)), (Mth.nextDouble(RandomSource.create(), -0.5, 0.5)),
 					(Mth.nextDouble(RandomSource.create(), -0.5, 0.5)));
 		}
+		if (com.yourname.radaraddon.eo.OpticalWeaponService.guide(immediatesourceentity)) {
+			if (com.yourname.radaraddon.munition.MissileBurnout.shouldExpire(immediatesourceentity,
+					com.yourname.radaraddon.combat.CombatRangeConfig.AGM_FLY)) {
+				AgmexplodeProcedure.execute(world, x, y, z, immediatesourceentity);
+			}
+			return;
+		}
 		if (immediatesourceentity.getPersistentData().getDouble("fadongji") <= 10) {
 			immediatesourceentity.setDeltaMovement(
 					new Vec3((immediatesourceentity.getDeltaMovement().x() * Math.pow(4.5, 0.1)), (immediatesourceentity.getDeltaMovement().y() * Math.pow(4.5, 0.1)), (immediatesourceentity.getDeltaMovement().z() * Math.pow(4.5, 0.1))));

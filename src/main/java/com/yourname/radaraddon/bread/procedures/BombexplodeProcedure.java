@@ -38,20 +38,16 @@ public class BombexplodeProcedure {
 			return;
 		boolean heavy = immediatesourceentity instanceof com.yourname.radaraddon.bread.entity.BombtansheEntity;
 		float he = heavy ? com.yourname.radaraddon.munitions.TaovHeBlast.HEAVY_BOMB_POWER : 20.0F;
+		if (!com.yourname.radaraddon.destruction.WeaponDestruction.beginTerminal(immediatesourceentity, new Vec3(x,y,z), he)) return;
 		com.yourname.radaraddon.munitions.WeaponSpectacle.from(world, x, y, z, immediatesourceentity);
 		com.yourname.radaraddon.munitions.AiCombatMass.onBurst(world, x, y, z, he, immediatesourceentity);
 		if (world instanceof Level _level && !_level.isClientSide())
-			_level.explode(immediatesourceentity, x, y, z, he, Level.ExplosionInteraction.BLOCK);
+			com.yourname.radaraddon.destruction.WeaponDestruction.highExplosive(world, immediatesourceentity, x, y, z, he);
 		if (world instanceof ServerLevel sl) {
 			com.yourname.radaraddon.munitions.TaovHeBlast.splashNearbyShips(
 					sl, immediatesourceentity, new Vec3(x, y, z), he, null);
 		}
 		BreadBoomSounds.heavyBomb(world, x, y, z);
-		if (heavy) {
-			com.yourname.radaraddon.munitions.TaovHeBlast.craterForHe(world, x, y, z, he);
-		} else {
-			com.yourname.radaraddon.munitions.BlastDestroyPass.crater(world, x, y, z, 17, 13, true);
-		}
 		Explosionshrapnel1Procedure.execute(world, x, y, z);
 		{
 			final Vec3 _center = new Vec3((x + 0.5), (y + 0.5), (z + 0.5));

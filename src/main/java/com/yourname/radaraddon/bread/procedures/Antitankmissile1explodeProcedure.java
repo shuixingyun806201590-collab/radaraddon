@@ -34,6 +34,7 @@ public class Antitankmissile1explodeProcedure {
 		if (immediatesourceentity == null)
 			return;
 		if (com.yourname.radaraddon.munitions.WeaponFxGate.skipForeign(immediatesourceentity)) return;
+		if (!com.yourname.radaraddon.destruction.WeaponDestruction.beginTerminal(immediatesourceentity, new Vec3(x,y,z), 2)) return;
 		com.yourname.radaraddon.munitions.WeaponSpectacle.from(world, x, y, z, immediatesourceentity);
 		double velocity = 0;
 		double t = 0;
@@ -57,40 +58,10 @@ public class Antitankmissile1explodeProcedure {
 				_level.playLocalSound(x, y, z, ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation("radaraddon:explode_far_sound3")), SoundSource.NEUTRAL, 32, (float) Mth.nextDouble(RandomSource.create(), 0.7, 1), false);
 			}
 		}
-		if (velocity > 1.0E-6) {
-		while (!(world.getBlockState(BlockPos.containing(x, y, z))).is(BlockTags.create(new ResourceLocation("radaraddon:era")))
-				&& !(world.getBlockState(BlockPos.containing(x, y, z))).is(BlockTags.create(new ResourceLocation("radaraddon:fencearmor")))
-				&& world.getBlockState(BlockPos.containing(x + 0.5 + (immediatesourceentity.getDeltaMovement().x() / velocity) * t, y + 0.5 + (immediatesourceentity.getDeltaMovement().y() / velocity) * t,
-						z + 0.5 + (immediatesourceentity.getDeltaMovement().z() / velocity) * t))
-						.getDestroySpeed(world, BlockPos.containing(x + 0.5 + (immediatesourceentity.getDeltaMovement().x() / velocity) * t, y + 0.5 + (immediatesourceentity.getDeltaMovement().y() / velocity) * t,
-								z + 0.5 + (immediatesourceentity.getDeltaMovement().z() / velocity) * t)) > 0
-				&& t < 2) {
-			world.destroyBlock(BlockPos.containing(x + 0.5 + (immediatesourceentity.getDeltaMovement().x() / velocity) * t, y + 0.5 + (immediatesourceentity.getDeltaMovement().y() / velocity) * t,
-					z + 0.5 + (immediatesourceentity.getDeltaMovement().z() / velocity) * t), false);
-			t = t + 1;
-		}
-		}
 		boolean rcws = immediatesourceentity.getPersistentData().getBoolean("radaraddon_rcws_heat");
 		float boom = rcws ? 3.2F : 2.0F;
 		com.yourname.radaraddon.munitions.TaovHeBlast.strike(world, immediatesourceentity, x, y, z, boom, true);
-		int horizontalRadiusSphere = (int) (rcws ? 3 : 2) - 1;
-		int verticalRadiusSphere = (int) (rcws ? 3 : 2) - 1;
-		int yIterationsSphere = verticalRadiusSphere;
-		for (int i = -yIterationsSphere; i <= yIterationsSphere; i++) {
-			for (int xi = -horizontalRadiusSphere; xi <= horizontalRadiusSphere; xi++) {
-				for (int zi = -horizontalRadiusSphere; zi <= horizontalRadiusSphere; zi++) {
-					double distanceSq = (xi * xi) / (double) (horizontalRadiusSphere * horizontalRadiusSphere) + (i * i) / (double) (verticalRadiusSphere * verticalRadiusSphere)
-							+ (zi * zi) / (double) (horizontalRadiusSphere * horizontalRadiusSphere);
-					if (distanceSq <= 1.0) {
-						if (!(ForgeRegistries.BLOCKS.getKey((world.getBlockState(BlockPos.containing(x, y, z))).getBlock()).toString()).contains("era")
-								&& !(ForgeRegistries.BLOCKS.getKey((world.getBlockState(BlockPos.containing(x, y, z))).getBlock()).toString()).contains("glassarmor")
-								&& world.getBlockState(BlockPos.containing(x + xi, y + i, z + zi)).getDestroySpeed(world, BlockPos.containing(x + xi, y + i, z + zi)) > 0) {
-							world.destroyBlock(BlockPos.containing(x + xi, y + i, z + zi), false);
-						}
-					}
-				}
-			}
-		}
+
 		
 		Explosionshrapnel2Procedure.execute(world, x, y, z);
 		{
@@ -115,9 +86,6 @@ public class Antitankmissile1explodeProcedure {
 					}
 				}
 			}
-		}
-		if ((world.getBlockState(BlockPos.containing(x, y, z))).is(BlockTags.create(new ResourceLocation("radaraddon:era")))) {
-			world.destroyBlock(BlockPos.containing(x, y, z), false);
 		}
 	}
 }

@@ -78,6 +78,11 @@ public final class WorldShipRayClip {
 
     /** Readiness only: no shipyard tickets, no terrain generation. Includes corner-touch columns. */
     private static boolean loadedColumns(Level level, Vec3 from, Vec3 to) {
+        if (!ShipRayQuery.active()) {
+            try (ShipRayQuery ignored = ShipRayQuery.open()) {
+                return loadedColumns(level, from, to);
+            }
+        }
         double dx = to.x - from.x, dz = to.z - from.z;
         int x = Mth.floor(from.x) >> 4, z = Mth.floor(from.z) >> 4;
         int sx = Double.compare(dx, 0), sz = Double.compare(dz, 0);
@@ -98,9 +103,15 @@ public final class WorldShipRayClip {
 
     /** Nearest loaded fluid surface, including flowing/waterlogged block shapes. */
     public static BlockHitResult clipFluid(Level level, Vec3 from, Vec3 to) {
+        if (!ShipRayQuery.active()) {
+            try (ShipRayQuery ignored = ShipRayQuery.open()) {
+                return clipFluid(level, from, to);
+            }
+        }
         return BlockGetter.traverseBlocks(from, to, Boolean.TRUE, (unused, pos) -> {
             LevelChunk chunk = loadedChunk(level, pos.getX() >> 4, pos.getZ() >> 4);
             if (chunk == null) return null;
+            if (!sectionMayHaveFluid(chunk, pos.getY())) return null;
             var fluid = chunk.getFluidState(pos);
             if (fluid.isEmpty()) return null;
             return fluid.getShape(level, pos).clip(from, to, pos);
@@ -226,6 +237,11 @@ public final class WorldShipRayClip {
      * 假世界不走分段，避免去问游戏时间或把区块拉进来。
      */
     private static BlockHitResult clipBlocks(Level level, Vec3 from, Vec3 to) {
+        if (!ShipRayQuery.active()) {
+            try (ShipRayQuery ignored = ShipRayQuery.open()) {
+                return clipBlocks(level, from, to);
+            }
+        }
         if (!VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
             return clipBlocksDirect(level, from, to, from, to);
         }
@@ -318,13 +334,29 @@ public final class WorldShipRayClip {
         return !WeaponSolids.passesThrough(state);
     }
 
+    /** 调色板不能证明无液体时仍逐格读流体，不用“只有空气”推断没水。 */
+    private static boolean sectionMayHaveFluid(LevelChunk chunk, int y) {
+        int idx = chunk.getSectionIndex(y);
+        LevelChunkSection[] sections = chunk.getSections();
+        if (sections == null || idx < 0 || idx >= sections.length) return true;
+        LevelChunkSection sec = sections[idx];
+        if (sec == null) return true;
+        try {
+            return sec.getStates().maybeHas(WorldShipRayClip::paletteHasFluid);
+        } catch (Throwable ignored) {
+            return true;
+        }
+    }
+
+    /** 1.20.1 的段没有流体调色板入口。方块状态上的流体包含水方块和含水方块。 */
+    private static boolean paletteHasFluid(BlockState state) {
+        return state != null && !state.getFluidState().isEmpty();
+    }
+
     @Nullable
     private static LevelChunk loadedChunk(Level level, int cx, int cz) {
-        if (level instanceof ServerLevel sl) {
-            return sl.getChunkSource().getChunkNow(cx, cz);
-        }
-        if (!level.getChunkSource().hasChunk(cx, cz)) return null;
-        return level.getChunk(cx, cz);
+        if (ShipRayQuery.active()) return ShipRayQuery.chunk(level, cx, cz);
+        return ShipRayQuery.fetch(level, cx, cz);
     }
 
     /**

@@ -48,13 +48,9 @@ public class NavalNukeShellProjectile extends NavalFuzedShellProjectile {
 	@Override
 	protected AbstractCannonProjectile.ImpactResult calculateBlockPenetration(
 			ProjectileContext projectileContext, BlockState state, BlockHitResult blockHitResult) {
-		AbstractCannonProjectile.ImpactResult result =
-				super.calculateBlockPenetration(projectileContext, state, blockHitResult);
-		if (result.kinematics() == AbstractCannonProjectile.ImpactResult.KinematicOutcome.PENETRATE
-				&& projectileContext.griefState() != CBCCfgMunitions.GriefState.NO_DAMAGE) {
-			NavalShellBreach.punchLayer(this.level(), blockHitResult.getBlockPos(), blockHitResult.getDirection());
-		}
-		return result;
+        // Nuclear contact triggers the fuse; it never excavates a kinetic channel.
+        return new AbstractCannonProjectile.ImpactResult(
+                AbstractCannonProjectile.ImpactResult.KinematicOutcome.STOP, false);
 	}
 
 	@Override
@@ -65,8 +61,10 @@ public class NavalNukeShellProjectile extends NavalFuzedShellProjectile {
 		this.detonated = true;
 		if (this.level() instanceof ServerLevel sl) {
 			NukeDetonationGuard.ensureBlastChunks(sl, position.x(), position.z());
-			Nuke_dynamite_explodeProcedure.execute(sl, position.x(), position.y(), position.z());
-			TaovNukeStrike.onNuclearBomb(sl, position.x(), position.y(), position.z(), this);
+			net.minecraft.world.phys.Vec3 blast = com.yourname.radaraddon.destruction.BlastWorldPoint.worldOrNull(sl, new net.minecraft.world.phys.Vec3(position.x(), position.y(), position.z()));
+			if (blast == null) return;
+            Nuke_dynamite_explodeProcedure.execute(sl, blast.x, blast.y, blast.z, this);
+			TaovNukeStrike.onNuclearBomb(sl, blast.x, blast.y, blast.z, this);
 		}
 	}
 }

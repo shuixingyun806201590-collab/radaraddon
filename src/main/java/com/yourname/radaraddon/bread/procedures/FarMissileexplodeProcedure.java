@@ -38,6 +38,7 @@ public class FarMissileexplodeProcedure {
 			return;
 		if (!com.yourname.radaraddon.munition.MissileDetonateGate.claim(immediatesourceentity))
 			return;
+		if (!com.yourname.radaraddon.destruction.WeaponDestruction.beginTerminal(immediatesourceentity, new Vec3(x,y,z), 8)) return;
 		com.yourname.radaraddon.munitions.WeaponSpectacle.from(world, x, y, z, immediatesourceentity);
 		com.yourname.radaraddon.munitions.TaovHeBlast.strike(world, immediatesourceentity, x, y, z, 18.0F, true);
 		if (world instanceof Level _level) {

@@ -38,8 +38,8 @@ public class ClusterBombexplodebyhitProcedure {
 			BreadBoomSounds.heavyBomb(world, x, y, z);
 			com.yourname.radaraddon.munitions.AiCombatMass.onBurst(world, x, y, z, com.yourname.radaraddon.munitions.TaovHeBlast.CLUSTER_POWER, null);
 			if (world instanceof Level _level && !_level.isClientSide())
-				_level.explode(null, x, y, z, com.yourname.radaraddon.munitions.TaovHeBlast.CLUSTER_POWER, Level.ExplosionInteraction.BLOCK);
-			com.yourname.radaraddon.munitions.TaovHeBlast.craterForHe(world, x, y, z, com.yourname.radaraddon.munitions.TaovHeBlast.CLUSTER_POWER);
+				com.yourname.radaraddon.destruction.WeaponDestruction.withEntityDamage(world, null, x, y, z, com.yourname.radaraddon.munitions.TaovHeBlast.CLUSTER_POWER);
+
 			Explosionshrapnel1Procedure.execute(world, x, y, z);
 			com.yourname.radaraddon.munitions.ClusterSubOps.scatter(world, x, y, z);
 		}

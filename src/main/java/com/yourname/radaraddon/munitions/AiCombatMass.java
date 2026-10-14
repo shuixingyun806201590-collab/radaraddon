@@ -348,9 +348,12 @@ public final class AiCombatMass {
 	}
 
 	private static long sourceKey(@Nullable Entity source) {
-		if (source == null) return 0L;
+		// Source-less submunitions are independent events, not one shared zero-ID weapon.
+		if (source == null) return java.util.concurrent.ThreadLocalRandom.current().nextLong();
 		return source.getUUID().getLeastSignificantBits() ^ source.getUUID().getMostSignificantBits();
 	}
+
+    public static long primaryAiShip(ServerLevel level,Vec3 at){return VsPhysics.shipId(resolveAiShip(level,at,0));}
 
 	private static long mix(long a, long b) {
 		return a * 31L + b;

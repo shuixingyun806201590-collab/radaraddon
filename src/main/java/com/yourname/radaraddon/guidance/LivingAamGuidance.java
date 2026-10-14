@@ -98,6 +98,27 @@ public final class LivingAamGuidance {
             nbt.putDouble(PREV_VY, targetVel.y);
             nbt.putDouble(PREV_VZ, targetVel.z);
         }
+        if (desired != null && desired.lengthSqr() > 1.0e-8
+                && com.yourname.radaraddon.guidance.aam.AamKind.fromEntity(missile).isAam()) {
+            Vec3 los = aim.subtract(missilePos);
+            double losLen = los.length();
+            double losRad = 0.0;
+            if (speed > 1.0e-6 && losLen > 1.0e-6) {
+                Vec3 velNow = missile.getDeltaMovement();
+                if (velNow != null && velNow.lengthSqr() > 1.0e-8) {
+                    double dot = Math.max(-1.0, Math.min(1.0, velNow.normalize().dot(los.normalize())));
+                    losRad = Math.acos(dot);
+                }
+            }
+            double gateG = MissileDynamics.availableG(missile, flight, speed, terminal, SeekerGLimit.isAi(missile));
+            if (!AamRecover.allow(losRad, SeekerGLimit.overshootRad(SeekerGLimit.isAi(missile)),
+                    speed, gateG, losLen)) {
+                SeekerGLimit.markOvershoot(missile);
+                com.yourname.radaraddon.flight.FlightPublisher.hold(missile);
+                lose(missile);
+                return result.outcome();
+            }
+        }
         if (desired == null || desired.lengthSqr() < 1.0e-8
                 || !com.yourname.radaraddon.flight.FlightPublisher.steer(
                         missile, desired, flight, terminal, dist)) {

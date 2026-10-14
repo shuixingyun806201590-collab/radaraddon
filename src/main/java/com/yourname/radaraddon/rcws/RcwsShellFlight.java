@@ -195,18 +195,7 @@ public final class RcwsShellFlight {
     /** 铁块三发。CBC 裂纹打满才碎，打不满就留裂纹。弹药库要走 CBC 才会记成穿甲引爆。 */
     private static void chip(ServerLevel level, BlockPos pos, BlockState state) {
         if (StrikeZoneOps.protectsBlocks(level, pos)) return;
-        WeaponFxGate.enterBlockFx();
-        try {
-            if (state.getDestroySpeed(level, pos) <= SOFT && !state.is(RadarAddonMod.AMMO_MAGAZINE.get())) {
-                level.destroyBlock(pos, false);
-                return;
-            }
-            CreateBigCannons.BLOCK_DAMAGE.damageBlock(pos, AP, state, level);
-        } catch (Throwable ignored) {
-            level.destroyBlock(pos, false);
-        } finally {
-            WeaponFxGate.leaveBlockFx();
-        }
+        com.yourname.radaraddon.destruction.WeaponDestructionService.damageCell(level,pos,AP,true);
     }
 
     private static ServerLevel levelOf(MinecraftServer server, String key) {

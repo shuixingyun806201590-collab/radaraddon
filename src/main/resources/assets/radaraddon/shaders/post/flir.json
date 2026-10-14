@@ -1,12 +1,28 @@
 {
   "targets": [
-    "swap"
+    "swap",
+    "heat",
+    "scene"
   ],
   "passes": [
     {
       "name": "radaraddon:flir",
       "intarget": "minecraft:main",
-      "outtarget": "swap"
+      "outtarget": "swap",
+      "auxtargets": [
+        {
+          "name": "HeatSampler",
+          "id": "heat"
+        },
+        {
+          "name": "HeatDepth",
+          "id": "heat:depth"
+        },
+        {
+          "name": "SceneDepth",
+          "id": "scene:depth"
+        }
+      ]
     },
     {
       "name": "blit",

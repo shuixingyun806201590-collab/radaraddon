@@ -170,6 +170,18 @@ public class AamRackConfigScreen extends Screen {
         nameBox.setValue(call == null ? "" : call);
         nameBox.setHint(Component.literal("自定义名称，相同名称合并"));
         addRenderableWidget(nameBox);
+        if (blockPos != null && minecraft != null && minecraft.level != null) {
+            byte kind = com.yourname.radaraddon.LaserPodRackScan.kindOf(minecraft.level.getBlockState(blockPos));
+            if (com.yourname.radaraddon.LaserPodRackScan.isOpticalSeekerKind(kind)) {
+                addRenderableWidget(net.minecraft.client.gui.components.Button.builder(Component.literal("导引头视角"), b -> {
+                    saveAndClose();
+                    com.yourname.radaraddon.client.LaserPodClientController.armEnterFromGui();
+                    com.yourname.radaraddon.eo.net.EoNetwork.send(new com.yourname.radaraddon.eo.net.EoIntentPacket(
+                            blockPos, java.util.UUID.randomUUID(), 0, com.yourname.radaraddon.eo.net.EoAction.BEGIN,
+                            0, 0, .28f, 0, 1688, 0, null));
+                }).bounds(cx - 110, Math.min(height - 26, cy + (ir ? 102 : mine ? 86 : 70)), 220, 20).build());
+            }
+        }
     }
 
     private boolean physicalRmbDown() {

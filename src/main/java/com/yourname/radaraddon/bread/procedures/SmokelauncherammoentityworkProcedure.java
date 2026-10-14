@@ -11,7 +11,11 @@ public class SmokelauncherammoentityworkProcedure {
 		if (entity instanceof SmokelauncherammoentityEntity _datEntSetI)
 			_datEntSetI.getEntityData().set(SmokelauncherammoentityEntity.DATA_time, (int) ((entity instanceof SmokelauncherammoentityEntity _datEntI ? _datEntI.getEntityData().get(SmokelauncherammoentityEntity.DATA_time) : 0) + 1));
 		int time = entity instanceof SmokelauncherammoentityEntity _datEntI ? _datEntI.getEntityData().get(SmokelauncherammoentityEntity.DATA_time) : 0;
+		time = com.yourname.radaraddon.eo.OpticalObscurants.age(entity, time);
+		if (entity instanceof SmokelauncherammoentityEntity smoke)
+			smoke.getEntityData().set(SmokelauncherammoentityEntity.DATA_time, time);
 		if (time % 8 == 0) {
+			com.yourname.radaraddon.eo.OpticalObscurants.smoke(entity, time);
 			SmokegrenadeexplodeProcedure.puffCloud(entity.level(), entity);
 		}
 		if (time >= 320) {

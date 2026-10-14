@@ -122,8 +122,10 @@ public final class FcrBarrelFeedCapture {
         Vec3 tip = wantTip;
         if (tip == null) return;
 
+        if (!com.yourname.radaraddon.client.eo.EoSubviewBudget.claim("barrel",1)) return;
         lastCaptureMs = now;
-        capture(mc, tip, wantYaw, wantPitch, event.renderTickTime);
+        try { capture(mc, tip, wantYaw, wantPitch, event.renderTickTime); }
+        finally { com.yourname.radaraddon.client.eo.EoSubviewBudget.finish(); }
     }
 
     private static void capture(Minecraft mc, Vec3 tip, float yaw, float pitch, float partial) {

@@ -1,0 +1,2 @@
+Steady-state allocated bytes / 10000 steps: 0
+PASS: 73841 checks; pure kernel/facade only, no in-game TPS claim.
