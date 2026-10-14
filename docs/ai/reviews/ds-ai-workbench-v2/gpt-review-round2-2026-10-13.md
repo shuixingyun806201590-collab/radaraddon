@@ -4,9 +4,9 @@
 
 ## 亲自验证的范围
 
-- 上轮9条生产红测试全部转绿，证据快照 [gpt-round2-oldtests.log](gpt-round2-oldtests.log)。没有删减旧断言；runner只增加可选日志名参数。
+- 上轮9条生产红测试全部转绿，证据快照 gpt-round2-oldtests.log (gpt-round2-oldtests.log)。没有删减旧断言；runner只增加可选日志名参数。
 - 原内核44项、G0纯逻辑92项均通过。
-- 新增服务层/事务/首次投弹复现 [gpt-round2.py](gpt-round2.py)：5项FAIL，Java退出1。[日志及V2源文件SHA256](gpt-round2.log)。直接调用生产Java，IO失败用真实临时目录制造，不用模拟仓库代替实现。
+- 新增服务层/事务/首次投弹复现 [gpt-round2.py](gpt-round2.py)：5项FAIL，Java退出1。日志及V2源文件SHA256 (gpt-round2.log)。直接调用生产Java，IO失败用真实临时目录制造，不用模拟仓库代替实现。
 - 权限handler、实际态势适配、host tick、RTB为静态审查，不冒充Forge接缝测试。`compileJava`仍仅据实现者报告成功，本轮未复跑；`reobfJar/sealCores`、游戏、部署均NOT_RUN。
 
 已确认改善：普通字段的codec往返、缓存区分参数、正常路径保存船体、完全不变方案热更保留冷却、缺枪不暂停主任务、repository直接同请求重放、第二次保存新版本。requestId回执、QUEUED文案及通道协议2也已落地。以下仍属于原验收契约，不是新增功能要求。

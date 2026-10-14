@@ -1,6 +1,6 @@
 # GPT 代码验收：不通过，退回返修
 
-2026-10-13；审查对象为未提交工作区。设计 base `54e47927c82e66816addb07a8c42cae3aa34f8a6`，现场 HEAD `7419db684e49d2ee3f417a64004e87b1e05201f4`，不能把 HEAD 当本次交付 SHA。新 V2 文件尚未跟踪；逐文件 SHA256 见 [复现日志](gpt-regressions.log)。审查以真实 diff、新增源码、生产调用检索及测试为依据，不按截图总结放行。
+2026-10-13；审查对象为未提交工作区。设计 base `54e47927c82e66816addb07a8c42cae3aa34f8a6`，现场 HEAD `7419db684e49d2ee3f417a64004e87b1e05201f4`，不能把 HEAD 当本次交付 SHA。新 V2 文件尚未跟踪；逐文件 SHA256 见 复现日志 (gpt-regressions.log)。审查以真实 diff、新增源码、生产调用检索及测试为依据，不按截图总结放行。
 
 本轮只增加审查脚本/报告并更新任务卡、短交接；未改游戏源码、未打包、未部署、未进游戏。不需要重启或重新入库。实现仍由 Grok 负责。
 
@@ -8,7 +8,7 @@
 
 - 亲自运行 `python tools/ai/test_ds_v2_model.py`：PASS 44，退出 0。
 - 亲自运行 `python tools/ai/test_ds_workbench_g0.py`：PASS 92，退出 0。仅证明各脚本已覆盖的逻辑，不等于阶段放行。
-- 新增并运行 `python docs/ai/reviews/ds-ai-workbench-v2/gpt-regressions.py`：9 个契约断言均 FAIL，退出 1；脚本直接编译/调用 `deadlystrike/v2/*.java`，没有重写生产模型。[脚本](gpt-regressions.py)、[完整输出/版本/源文件哈希](gpt-regressions.log)。它是保留给返修的红测试，修好后应退出 0。
+- 新增并运行 `python docs/ai/reviews/ds-ai-workbench-v2/gpt-regressions.py`：9 个契约断言均 FAIL，退出 1；脚本直接编译/调用 `deadlystrike/v2/*.java`，没有重写生产模型。[脚本](gpt-regressions.py)、完整输出/版本/源文件哈希 (gpt-regressions.log)。它是保留给返修的红测试，修好后应退出 0。
 - `compileJava`：实现者报告成功；本轮未复跑。现有 kernel 证据仍写 PASS 35，与当前44项不一致。`reobfJar/sealCores`：NOT_RUN，不满足 G6。已有确定失败，无需为拒绝结论重复构建。
 - 网络 handler、实际飞控、NBT、返航为静态调用链审查；没有声称跑过 Forge、真实 host round-trip 或游戏行为。
 

@@ -21,7 +21,7 @@ $env:JAVA_TOOL_OPTIONS = '-Xmx1024m'
 发行包应有 `assets/radaraddon/seal/f.dat`、`r.dat`、`p.dat`，且三个 Work.class 不在包里。不要打印密钥。
 
 ## 部署与验证
-- 既定目标在 `C:/Users/3k9s/Desktop/mcmc/.minecraft/versions/` 下：`大冒险海权论V2.3 海猴V1.0`、`TAOV2 Sea Power`、`2.3c` 的 `mods/radar-standalone-1.5.5.jar`。
+- 既定目标在 `C:/Users/3k9s/Desktop/mcmc/.minecraft/versions/` 下：`大冒险海权论V2.3 海猴V1.0`、`TAOV2 Sea Power`、`2.3c` 的 `mods/radar-standalone-1.5.5.jar`。拷贝完成后执行 `python tools/ai/workspace.py deploy-log --commit <git SHA> --note "说明"`（推断提交须写明「推断」）。
 - 代码交付沿用原部署授权，用户指定暂不部署时遵守。覆盖前核对交接、源码更新、已验证构建与运行状态；保留可追溯旧产物。
 - 避免游戏运行中替换 jar 后继续测试，旧进程仍可能使用旧类；不自动强杀游戏/服务器。运行中则把部署标为待安全退出，并明确下一步。
 - 专用服位置未确定或无法访问时不能声称已同步。记录实际覆盖目标、hash、协议与未完成目标。
