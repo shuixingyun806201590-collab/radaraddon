@@ -57,22 +57,6 @@ public final class DsMissileShipAirframe {
 		boolean found = scan(sl, id);
 		HIT.put(id, found);
 		AT.put(id, now);
-		if (sl.getGameTime() % 80L == 0L) {
-			// #region agent log
-			Object vs = VS2ReflectionHelper.getLoadedShipById(sl, id);
-			if (vs == null) {
-				vs = VS2ReflectionHelper.getShipById(sl, id);
-			}
-			com.yourname.radaraddon.ai.AiMissileDbg.log("A", "DsMissileShipAirframe.java:scan",
-					found ? "hit" : "miss",
-					"{\"id\":" + id
-							+ ",\"found\":" + found
-							+ ",\"name\":\"" + com.yourname.radaraddon.ai.AiMissileDbg.esc(DsPolicyStore.hostName(id))
-							+ "\",\"slug\":\"" + com.yourname.radaraddon.ai.AiMissileDbg.esc(DsPolicyStore.hostSlug(id))
-							+ "\",\"vs\":\"" + com.yourname.radaraddon.ai.AiMissileDbg.esc(VS2ReflectionHelper.getShipSlug(vs))
-							+ "\"}");
-			// #endregion
-		}
 		return found;
 	}
 
