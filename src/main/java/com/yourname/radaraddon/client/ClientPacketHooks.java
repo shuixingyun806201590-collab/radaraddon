@@ -3,6 +3,7 @@ package com.yourname.radaraddon.client;
 import com.yourname.radaraddon.AamDropSafe;
 import com.yourname.radaraddon.BombDropSafe;
 import com.yourname.radaraddon.GuidanceMode;
+import com.yourname.radaraddon.block.entity.AIArtilleryBlockEntity;
 import com.yourname.radaraddon.block.entity.SubmersibleControllerBlockEntity;
 import com.yourname.radaraddon.client.CrewBusClient;
 import com.yourname.radaraddon.client.worldmap.WorldMapApi;
@@ -623,6 +624,13 @@ public final class ClientPacketHooks {
    }
 
    public static void aiArtilleryData(AIArtilleryDataPacket pkt) {
+      var level = Minecraft.getInstance().level;
+      if (level != null) {
+         var be = level.getBlockEntity(pkt.pos);
+         if (be instanceof AIArtilleryBlockEntity artillery) {
+            artillery.applyClientStatus(pkt.state, pkt.cooldownTimer, pkt.barrageTimer, pkt.lockTimer);
+         }
+      }
       if (Minecraft.getInstance().screen instanceof AIArtilleryScreen screen && ((AIArtilleryMenu)screen.getMenu()).getBlockPos().equals(pkt.pos)) {
          screen.updateConfig(
             pkt.detectRange,
@@ -636,6 +644,7 @@ public final class ClientPacketHooks {
             pkt.shellNbt,
             pkt.targetMode
          );
+         screen.updateStatus(pkt.state, pkt.cooldownTimer, pkt.barrageTimer, pkt.lockTimer);
       }
    }
 

@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.shipyard;
 
+import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.arena.ArenaOps;
 import com.yourname.radaraddon.blueprint.AircraftBlueprint;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
@@ -21,8 +22,12 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
 
 /** 玩家设计局：目录、科技树前置、即时出库 / 蓝图建造订单。 */
+@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class DesignBureauOps {
 
     private static final UUID NIL = new UUID(0, 0);
@@ -34,6 +39,19 @@ public final class DesignBureauOps {
         if (player == null) return;
         if (bureauId == null || isNil(bureauId)) VIEWED.remove(player.getUUID());
         else VIEWED.put(player.getUUID(), bureauId);
+    }
+
+    public static UUID viewedOf(UUID playerId) {
+        return playerId == null ? null : VIEWED.get(playerId);
+    }
+
+    public static void clearSession() {
+        VIEWED.clear();
+    }
+
+    @SubscribeEvent
+    public static void onServerStopped(ServerStoppedEvent event) {
+        clearSession();
     }
 
     public static DesignBureau find(ShipYardSavedData data, UUID id) {
@@ -336,7 +354,7 @@ public final class DesignBureauOps {
     }
 
     public static String openBureau(ServerPlayer player, UUID bureauId) {
-        if (player == null) return "§c无效玩家";
+        if (guard(player) != null) return guard(player);
         setViewed(player, bureauId);
         return null;
     }
@@ -529,6 +547,7 @@ public final class DesignBureauOps {
 
     private static String guard(ServerPlayer player) {
         if (player == null) return "§c无效玩家";
+        if (!ShipYardPlayerAccess.mayUse(player)) return ShipYardPlayerAccess.DENY;
         if (ArenaOps.blocksShipYard(player)) return "§c对战中禁用";
         return null;
     }

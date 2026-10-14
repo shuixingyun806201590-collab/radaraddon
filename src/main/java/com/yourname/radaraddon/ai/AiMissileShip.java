@@ -42,7 +42,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * xgetl 导弹船：300–2000m 齐射 3 枚 groundmissile_1（间隔 1s，轮冷 30s），
- * 100–300m 朝玩家扇面抛 10 发烟雾弹（轮冷 30s，5 轮后 300s）。不依赖 ai_smoke / VLS 单元格。
+ * 100–300m 朝玩家扇面抛 16 发烟雾弹（轮冷 30s，5 轮后 300s）。不依赖 ai_smoke / VLS 单元格。
  */
 public final class AiMissileShip {
 
@@ -54,7 +54,7 @@ public final class AiMissileShip {
 	public static final int SALVO = 3;
 	public static final int GAP = 20;
 	public static final int MSL_COOL = 600;
-	public static final int SMOKE_COUNT = 10;
+	public static final int SMOKE_COUNT = 16;
 	public static final int SMOKE_COOL = 600;
 	public static final int SMOKE_BURSTS = 5;
 	public static final int SMOKE_LONG = 6000;
@@ -70,10 +70,6 @@ public final class AiMissileShip {
 		}
 		long now = level.getGameTime();
 		int n = 0;
-		int ai = 0;
-		int hit = 0;
-		int cache = VsShipCache.all(level).size();
-		String sample = "";
 		for (VsShipCache.CachedShip ship : VsShipCache.all(level)) {
 			if (ship == null || ship.id() <= 0L) {
 				continue;
@@ -81,35 +77,13 @@ public final class AiMissileShip {
 			if (!AiCombatMass.isTaovAi(ship.id())) {
 				continue;
 			}
-			ai++;
-			if (ai <= 3) {
-				Object vs0 = VS2ReflectionHelper.getLoadedShipById(level, ship.id());
-				if (vs0 == null) {
-					vs0 = VS2ReflectionHelper.getShipById(level, ship.id());
-				}
-				if (!sample.isEmpty()) {
-					sample += ";";
-				}
-				sample += ship.id() + ":"
-						+ AiMissileDbg.esc(DsPolicyStore.hostName(ship.id()))
-						+ "/" + AiMissileDbg.esc(DsPolicyStore.hostSlug(ship.id()))
-						+ "/" + AiMissileDbg.esc(VS2ReflectionHelper.getShipSlug(vs0));
-			}
 			if (!DsMissileShipAirframe.around(level, ship)) {
 				continue;
 			}
-			hit++;
 			if (n++ >= 16) {
 				break;
 			}
 			tickOne(level, ship, now);
-		}
-		if (now % 80L == 0L) {
-			// #region agent log
-			AiMissileDbg.log("A", "AiMissileShip.java:scan", "tick",
-					"{\"cache\":" + cache + ",\"ai\":" + ai + ",\"hit\":" + hit
-							+ ",\"t\":" + now + ",\"sample\":\"" + sample + "\"}");
-			// #endregion
 		}
 		if (now % 200L == 0L) {
 			prune(now);
@@ -129,8 +103,10 @@ public final class AiMissileShip {
 
 	private static void tickOne(ServerLevel level, VsShipCache.CachedShip ship, long now) {
 		long id = ship.id();
-        if (com.yourname.radaraddon.deadlystrike.v2.DsStagingGate.blocks(id)) return;
-        if (com.yourname.radaraddon.deadlystrike.v2.DsV2Bindings.engaged(id)) return;
+		if (com.yourname.radaraddon.deadlystrike.v2.DsStagingGate.blocks(id)
+				|| com.yourname.radaraddon.deadlystrike.v2.DsV2Bindings.engaged(id)) {
+			return;
+		}
 		AiMissileShipMem mem = MEM.computeIfAbsent(id, k -> new AiMissileShipMem());
 		if (mem.tickAt == now) {
 			return;
@@ -166,17 +142,13 @@ public final class AiMissileShip {
 		double smokeH = smokePl == null ? -1.0 : hypot(origin, smokePl.position());
 		if (mem.smokeLong == 0 && mem.smokeCool == 0 && smokePl != null
 				&& smokeH >= SMOKE_MIN && smokeH <= SMOKE_MAX) {
-			int nSmoke = throwSmoke(level, ship, origin, smokePl.position());
+			throwSmoke(level, ship, origin, smokePl.position());
 			mem.smokeUsed++;
 			mem.smokeCool = SMOKE_COOL;
 			if (mem.smokeUsed >= SMOKE_BURSTS) {
 				mem.smokeLong = SMOKE_LONG;
 				mem.smokeUsed = 0;
 			}
-			// #region agent log
-			AiMissileDbg.log("C", "AiMissileShip.java:smoke", "throw",
-					"{\"ship\":" + id + ",\"n\":" + nSmoke + ",\"horiz\":" + Math.round(smokeH) + "}");
-			// #endregion
 		}
 
 		long tgt = mem.tgtId;
@@ -190,15 +162,6 @@ public final class AiMissileShip {
 				mem.salvoLeft = SALVO;
 				mem.salvoGap = 0;
 			}
-		}
-		if (now % 40L == 0L) {
-			// #region agent log
-			AiMissileDbg.log("C", "AiMissileShip.java:pick", "wait",
-					"{\"ship\":" + id + ",\"tgt\":" + tgt + ",\"horiz\":" + Math.round(horiz)
-							+ ",\"smokeH\":" + Math.round(smokeH) + ",\"cool\":" + mem.mslCool
-							+ ",\"salvo\":" + mem.salvoLeft + ",\"pl\":" + (smokePl != null)
-							+ ",\"sCool\":" + mem.smokeCool + ",\"sLong\":" + mem.smokeLong + "}");
-			// #endregion
 		}
 
 		if (mem.salvoLeft <= 0) {
@@ -228,10 +191,6 @@ public final class AiMissileShip {
 			return;
 		}
 		mem.launchFails = 0;
-		// #region agent log
-		AiMissileDbg.log("D", "AiMissileShip.java:fire", "shot",
-				"{\"ship\":" + id + ",\"tgt\":" + mem.tgtId + ",\"ok\":" + ok + ",\"idx\":" + idx + "}");
-		// #endregion
 		mem.salvoLeft--;
 		if (mem.salvoLeft > 0) {
 			mem.salvoGap = GAP;
@@ -417,17 +376,17 @@ public final class AiMissileShip {
 		}
 		Vec3 to = new Vec3(player.x - origin.x, 0.0, player.z - origin.z).normalize();
 		double spread = Math.atan2(hull * 0.45, horiz);
-		if (spread < Math.toRadians(10.0)) {
-			spread = Math.toRadians(10.0);
+		if (spread < Math.toRadians(22.0)) {
+			spread = Math.toRadians(22.0);
 		}
-		if (spread > Math.toRadians(42.0)) {
-			spread = Math.toRadians(42.0);
+		if (spread > Math.toRadians(58.0)) {
+			spread = Math.toRadians(58.0);
 		}
-		double top = box != null ? box.maxY + 1.5 : origin.y + 6.0;
+		double top = box != null ? box.maxY + 4.0 : origin.y + 10.0;
 		Vec3 deck = VS2ReflectionHelper.ejectOutsideShipWorld(level,
-				new Vec3(origin.x, top, origin.z).add(to.scale(2.0)), to.add(0.0, 0.45, 0.0));
-		float speed = (float) Math.max(2.4, Math.min(5.2, 0.22 * Math.sqrt(horiz)));
-		int life = Math.max(40, Math.min(100, (int) (horiz / (speed * 0.72)) + 12));
+				new Vec3(origin.x, top, origin.z).add(to.scale(2.0)), to.add(0.0, 0.9, 0.0));
+		float speed = (float) Math.max(3.2, Math.min(6.4, 0.28 * Math.sqrt(horiz)));
+		int life = Math.max(28, Math.min(52, (int) (horiz / (speed * 1.15)) + 16));
 		int n = 0;
 		BlockPos hint = hintPos(ship.id(), origin);
 		level.playSound(null, deck.x, deck.y, deck.z,
@@ -439,7 +398,7 @@ public final class AiMissileShip {
 			double sin = Math.sin(yaw);
 			double fx = to.x * cos - to.z * sin;
 			double fz = to.x * sin + to.z * cos;
-			double pitch = 0.32 + horiz / 900.0;
+			double pitch = 0.95 + horiz / 420.0 + Math.abs(t) * 0.18;
 			Vec3 dir = new Vec3(fx, pitch, fz).normalize();
 			try {
 				AbstractArrow grenade = new SmokelauncherammogoEntity(
@@ -454,6 +413,7 @@ public final class AiMissileShip {
 					AamDropSafe.setLaunchDir(grenade, dir);
 				}
 				grenade.getPersistentData().putInt("ai_smoke_life", life);
+				grenade.getPersistentData().putBoolean("ai_smoke_screen", true);
 				BreadMissileVsSafety.rememberLaunchContextAt(grenade, hint);
 				BreadMissileVsSafety.applyLaunchInertiaNow(grenade);
 				level.addFreshEntity(grenade);

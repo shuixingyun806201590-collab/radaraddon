@@ -99,7 +99,7 @@ public class MagazineBlockEntity extends BlockEntity implements MenuProvider {
         }
     };
 
-    private LazyOptional<IItemHandler> itemCap = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> itemCap = LazyOptional.of(this::getItems);
 
     /** 本库负责的炮架冷却（造船坐标 → 剩余 tick） */
     private final Map<BlockPos, Integer> mountCooldown = new HashMap<>();
@@ -494,7 +494,7 @@ public class MagazineBlockEntity extends BlockEntity implements MenuProvider {
     @Override
     public void reviveCaps() {
         super.reviveCaps();
-        itemCap = LazyOptional.of(() -> items);
+        itemCap = LazyOptional.of(this::getItems);
     }
 
     @Override

@@ -3,6 +3,7 @@ package com.yourname.radaraddon.network;
 import com.yourname.radaraddon.block.entity.ESMBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraftforge.network.NetworkEvent;
 
@@ -27,17 +28,19 @@ public class ToggleJammingPacket {
     }
 
     public static void handle(ToggleJammingPacket pkt, Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            var sender = ctx.get().getSender();
-            if (sender == null) return;
-            var level = sender.level();
-            if (level == null || level.isClientSide) return;
-            BlockEntity be = level.getBlockEntity(pkt.pos);
-            if (be instanceof ESMBlockEntity esm) {
-                if (pkt.start) esm.startJamming();
-                else esm.stopJammingManual();
-            }
-        });
+        ctx.get().enqueueWork(() -> apply(ctx.get().getSender(), pkt.pos, pkt.start));
         ctx.get().setPacketHandled(true);
+    }
+
+    public static void apply(ServerPlayer sender, BlockPos pos, boolean start) {
+        if (sender == null) return;
+        if (!NetworkGuards.allowSensorC2S(sender, pos)) return;
+        var level = sender.level();
+        if (level == null || level.isClientSide) return;
+        BlockEntity be = level.getBlockEntity(pos);
+        if (be instanceof ESMBlockEntity esm) {
+            if (start) esm.startJamming();
+            else esm.stopJammingManual();
+        }
     }
 }

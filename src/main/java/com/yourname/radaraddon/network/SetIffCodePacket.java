@@ -9,6 +9,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraftforge.network.NetworkEvent;
 
@@ -34,54 +35,56 @@ public class SetIffCodePacket {
     }
 
     public static void handle(SetIffCodePacket pkt, Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            var sender = ctx.get().getSender();
-            if (sender == null || !(sender.level() instanceof ServerLevel sl)) return;
-            BlockEntity be = sl.getBlockEntity(pkt.pos);
-            long shipId = 0L;
-            if (VS2ReflectionHelper.isVS2Present()) {
-                Object ship = VS2ReflectionHelper.getShipManagingPos(sl, pkt.pos);
-                if (ship != null) shipId = VS2ReflectionHelper.getShipId(ship);
-            }
-            if (be instanceof SearchRadarBlockEntity search) {
-                search.setIffCode(pkt.code, shipId);
-            } else if (be instanceof TrackingRadarBlockEntity track) {
-                track.setIffCode(pkt.code, shipId);
-            } else if (be instanceof com.yourname.radaraddon.block.entity.AirborneRadarBlockEntity air) {
-                air.setIffCode(pkt.code, shipId);
-            } else if (be instanceof com.yourname.radaraddon.block.entity.AirborneFcrBlockEntity fcr) {
-                RadioStationPublish.bindFcrIff(sl, fcr, pkt.code);
-            } else if (be instanceof com.yourname.radaraddon.block.entity.CiwsBlockEntity ciws) {
-                ciws.setIffCode(pkt.code, shipId);
-            } else if (be instanceof com.yourname.radaraddon.wingman.DroneStationBlockEntity station) {
-                station.setIffCode(pkt.code);
-            } else if (be instanceof com.yourname.radaraddon.block.entity.GroundEwBlockEntity groundEw) {
-                groundEw.setIffCode(pkt.code);
-                if (pkt.code == 0) {
-                    sender.sendSystemMessage(Component.literal("§e地面干扰站 IFF 已清除"));
-                } else {
-                    sender.sendSystemMessage(Component.literal(
-                            String.format("§a地面干扰站 IFF %04d（同码飞机不致盲）", pkt.code)));
-                }
-                return;
-            } else {
-                return;
-            }
-            // 再解析一次（造船后可能刚挂上）
-            if (shipId == 0L && VS2ReflectionHelper.isVS2Present()) {
-                Object ship = VS2ReflectionHelper.getShipManagingPos(sl, pkt.pos);
-                if (ship != null) shipId = VS2ReflectionHelper.getShipId(ship);
-            }
-            if (pkt.code == 0) {
-                sender.sendSystemMessage(Component.literal("§eIFF 已清除"));
-            } else if (shipId == 0L) {
-                sender.sendSystemMessage(Component.literal(
-                        String.format("§aIFF %04d 已写入雷达（上船后自动绑本舰）", pkt.code)));
-            } else {
-                sender.sendSystemMessage(Component.literal(
-                        String.format("§aIFF 已绑定 %04d（双方同码=友军）", pkt.code)));
-            }
-        });
+        ctx.get().enqueueWork(() -> apply(ctx.get().getSender(), pkt.pos, pkt.code));
         ctx.get().setPacketHandled(true);
+    }
+
+    public static void apply(ServerPlayer sender, BlockPos pos, int code) {
+        if (sender == null || !(sender.level() instanceof ServerLevel sl)) return;
+        if (!NetworkGuards.allowSensorC2S(sender, pos)) return;
+        BlockEntity be = sl.getBlockEntity(pos);
+        long shipId = 0L;
+        if (VS2ReflectionHelper.isVS2Present()) {
+            Object ship = VS2ReflectionHelper.getShipManagingPos(sl, pos);
+            if (ship != null) shipId = VS2ReflectionHelper.getShipId(ship);
+        }
+        if (be instanceof SearchRadarBlockEntity search) {
+            search.setIffCode(code, shipId);
+        } else if (be instanceof TrackingRadarBlockEntity track) {
+            track.setIffCode(code, shipId);
+        } else if (be instanceof com.yourname.radaraddon.block.entity.AirborneRadarBlockEntity air) {
+            air.setIffCode(code, shipId);
+        } else if (be instanceof com.yourname.radaraddon.block.entity.AirborneFcrBlockEntity fcr) {
+            RadioStationPublish.bindFcrIff(sl, fcr, code);
+        } else if (be instanceof com.yourname.radaraddon.block.entity.CiwsBlockEntity ciws) {
+            ciws.setIffCode(code, shipId);
+        } else if (be instanceof com.yourname.radaraddon.wingman.DroneStationBlockEntity station) {
+            station.setIffCode(code);
+        } else if (be instanceof com.yourname.radaraddon.block.entity.GroundEwBlockEntity groundEw) {
+            groundEw.setIffCode(code);
+            if (code == 0) {
+                sender.sendSystemMessage(Component.literal("§e地面干扰站 IFF 已清除"));
+            } else {
+                sender.sendSystemMessage(Component.literal(
+                        String.format("§a地面干扰站 IFF %04d（同码飞机不致盲）", code)));
+            }
+            return;
+        } else {
+            return;
+        }
+        // 再解析一次（造船后可能刚挂上）
+        if (shipId == 0L && VS2ReflectionHelper.isVS2Present()) {
+            Object ship = VS2ReflectionHelper.getShipManagingPos(sl, pos);
+            if (ship != null) shipId = VS2ReflectionHelper.getShipId(ship);
+        }
+        if (code == 0) {
+            sender.sendSystemMessage(Component.literal("§eIFF 已清除"));
+        } else if (shipId == 0L) {
+            sender.sendSystemMessage(Component.literal(
+                    String.format("§aIFF %04d 已写入雷达（上船后自动绑本舰）", code)));
+        } else {
+            sender.sendSystemMessage(Component.literal(
+                    String.format("§aIFF 已绑定 %04d（双方同码=友军）", code)));
+        }
     }
 }

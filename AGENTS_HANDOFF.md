@@ -9,7 +9,7 @@
 - `cr-c1-debug-log` / Grok：[待验收](docs/ai/tasks/2026-10-14-cr-c1-debug-log.md)。kind3/滑翔弹日志运行待验。
 - `cr-c8-ship-damage` / Grok：[进行中](docs/ai/tasks/2026-10-14-cr-c8-ship-damage-event.md)。勿抢。
 - `cr-c9-tactical` / Grok：[进行中](docs/ai/tasks/2026-10-14-cr-c9-tactical-ai.md)。勿抢。
-- G4 / 本会话：[进行中](docs/ai/tasks/2026-10-14-cr-g4-pr1-regression.md)。1–3/6–10/12/14/16已过（探针已删）。修15站距误踢；剩余11/13/15/17–22自动/模拟。新包 `98707EBC…` 未拷（游戏仍开）。
+- G4 / 本会话：[收尾](docs/ai/tasks/2026-10-14-cr-g4-pr1-regression.md)。1–3/6–18/20–22已过。仅19需开HUD泡10分钟。三包 SHA `98707EBC…`。
 - GPT：[破坏候选/待验](D:/5-eo-20261013/docs/ai/tasks/2026-10-13-weapon-destruction.md)。D:/5 不合并。
 - `ds-ai-workbench-v2` / Grok：[待验收](docs/ai/tasks/2026-10-13-ds-ai-workbench-grok.md)。未部署，不放行 V3。
 - `stability-net` / Grok：[编号](docs/ai/tasks/2026-10-12-stability-followup.md)。主 354 / ext 2。未打包。VMod/类加载已拆卡，owner 待指定。

@@ -37,6 +37,12 @@ public class RecycleBinActionPacket {
             ServerPlayer player = ctx.get().getSender();
             if (player == null) return;
             try {
+                if (!com.yourname.radaraddon.shipyard.ShipYardPlayerAccess.mayUse(player)
+                        && (pkt.action == Action.DEPLOY || pkt.action == Action.DELETE)) {
+                    player.displayClientMessage(Component.literal(
+                            com.yourname.radaraddon.shipyard.ShipYardPlayerAccess.DENY), false);
+                    return;
+                }
                 if (com.yourname.radaraddon.arena.ArenaOps.blocksShipYard(player)
                         && pkt.action != Action.REFRESH && pkt.action != Action.TOGGLE_AUTO_RECLAIM
                         && pkt.action != Action.CLAIM_ITEM) {

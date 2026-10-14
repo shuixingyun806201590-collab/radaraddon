@@ -1090,6 +1090,20 @@ public final class ShipYardOps {
         if (pol == null || !pol.isActive(now)) {
             return "§c没有有效保单";
         }
+        if (prof.primaryBoundId() == 0L) {
+            boolean stillInVault = false;
+            for (StoredShipRecord rec : prof.vault) {
+                if (rec == null) continue;
+                String n = rec.displayName;
+                if (n != null && n.equals(pol.shipName)) {
+                    stillInVault = true;
+                    break;
+                }
+            }
+            if (stillInVault) {
+                return "§c原船仍在保管库。出库并损毁后才可理赔";
+            }
+        }
         if (!player.hasPermissions(2) && prof.onCooldown(now)) {
             return "§c出库冷却中，剩余 " + (prof.cooldownLeftMs(now) / 1000) + " 秒（理赔共用）";
         }
