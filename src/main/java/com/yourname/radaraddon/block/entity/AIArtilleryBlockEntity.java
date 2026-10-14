@@ -12,9 +12,12 @@ import com.google.gson.JsonParser;
 import com.google.gson.JsonSyntaxException;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -117,6 +120,18 @@ public class AIArtilleryBlockEntity extends BlockEntity implements MenuProvider 
                     entity.setChanged();
                 }
                 break;
+        }
+        if (entity.state != 0 && (entity.tickCounter % 10) == 0) {
+            entity.markUpdated();
+            entity.syncOpenMenus(sl);
+        }
+    }
+
+    private void syncOpenMenus(ServerLevel sl) {
+        for (ServerPlayer p : sl.players()) {
+            if (p.containerMenu instanceof AIArtilleryMenu menu && worldPosition.equals(menu.getBlockPos())) {
+                syncConfigToClient(p);
+            }
         }
     }
 
@@ -401,6 +416,19 @@ public class AIArtilleryBlockEntity extends BlockEntity implements MenuProvider 
     }
 
     @Override
+    public ClientboundBlockEntityDataPacket getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    @Override
+    public void onDataPacket(Connection net, ClientboundBlockEntityDataPacket pkt) {
+        CompoundTag tag = pkt.getTag();
+        if (tag != null) {
+            handleUpdateTag(tag);
+        }
+    }
+
+    @Override
     public CompoundTag getUpdateTag() {
         CompoundTag tag = super.getUpdateTag();
         tag.putInt("state", state);
@@ -431,6 +459,13 @@ public class AIArtilleryBlockEntity extends BlockEntity implements MenuProvider 
     public int getCooldownTimer() { return cooldownTimer; }
     public int getBarrageTimer() { return barrageTimer; }
     public int getLockTimer() { return lockTimer; }
+    public int getTickCounter() { return tickCounter; }
+    public void applyClientStatus(int st, int cd, int barrage, int lock) {
+        this.state = st;
+        this.cooldownTimer = cd;
+        this.barrageTimer = barrage;
+        this.lockTimer = lock;
+    }
     public int getDetectRange() { return detectRange; }
     public int getCooldownTicks() { return cooldownTicks; }
     public int getBarrageDuration() { return barrageDuration; }

@@ -23,6 +23,7 @@ public class AIArtilleryScreen extends AbstractContainerScreen<AIArtilleryMenu> 
     private EditBox rangeEdit, cooldownEdit, durationEdit, intervalEdit, lockEdit, dropEdit, spreadEdit, entityEdit, nbtEdit;
     private Button targetModeBtn, saveBtn;
     private int savedFlash = 0;
+    private int liveState = -1, liveCd, liveBarrage, liveLock;
 
     private static final String[] TARGET_MODE_NAMES = {"检测玩家", "检测舰船"};
     private static final String[] STATUS_NAMES = {"§a待机", "§e锁定中", "§c§l炮击中", "§7冷却中"};
@@ -116,6 +117,13 @@ public class AIArtilleryScreen extends AbstractContainerScreen<AIArtilleryMenu> 
         if (targetModeBtn != null) targetModeBtn.setMessage(Component.literal("目标: " + TARGET_MODE_NAMES[targetMode]));
     }
 
+    public void updateStatus(int state, int cooldownTimer, int barrageTimer, int lockTimer) {
+        this.liveState = state;
+        this.liveCd = cooldownTimer;
+        this.liveBarrage = barrageTimer;
+        this.liveLock = lockTimer;
+    }
+
     @Override
     public void render(GuiGraphics g, int mx, int my, float pt) {
         this.renderBackground(g);
@@ -137,10 +145,10 @@ public class AIArtilleryScreen extends AbstractContainerScreen<AIArtilleryMenu> 
         BlockEntity be = Minecraft.getInstance().level.getBlockEntity(menu.getBlockPos());
         String statusText = "§7状态: 未加载";
         if (be instanceof AIArtilleryBlockEntity artillery) {
-            int st = artillery.getState();
-            int cd = artillery.getCooldownTimer();
-            int barrage = artillery.getBarrageTimer();
-            int lock = artillery.getLockTimer();
+            int st = liveState >= 0 ? liveState : artillery.getState();
+            int cd = liveState >= 0 ? liveCd : artillery.getCooldownTimer();
+            int barrage = liveState >= 0 ? liveBarrage : artillery.getBarrageTimer();
+            int lock = liveState >= 0 ? liveLock : artillery.getLockTimer();
             String extra = "";
             if (st == 1) extra = " (" + String.format("%.1f", lock / 20.0f) + "s)";
             else if (st == 2) extra = " (剩余" + String.format("%.1f", barrage / 20.0f) + "s)";

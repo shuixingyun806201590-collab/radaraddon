@@ -1,7 +1,7 @@
 package com.yourname.radaraddon.peek;
 
+import com.yourname.radaraddon.network.ExtNetwork;
 import com.yourname.radaraddon.network.PeekCamRequestPacket;
-import com.yourname.radaraddon.network.RadarAddonNetwork;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -56,7 +56,7 @@ public final class PeekCamOps {
 		}
 		PENDING.put(token, new PeekCamJob(token, target.getUUID(), shown, now));
 		LAST_MS.put(target.getUUID(), now);
-		RadarAddonNetwork.sendToClient(target, new PeekCamRequestPacket(token));
+		ExtNetwork.sendToClient(target, new PeekCamRequestPacket(token));
 		return "§a正在拍 " + shown + " 的第三人称";
 	}
 

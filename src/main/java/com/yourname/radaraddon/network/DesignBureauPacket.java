@@ -71,6 +71,11 @@ public class DesignBureauPacket {
             ServerPlayer player = ctx.get().getSender();
             if (player == null) return;
             try {
+                if (!com.yourname.radaraddon.shipyard.ShipYardPlayerAccess.mayUse(player)) {
+                    player.displayClientMessage(Component.literal(
+                            com.yourname.radaraddon.shipyard.ShipYardPlayerAccess.DENY), false);
+                    return;
+                }
                 String msg = switch (pkt.op) {
                     case CREATE -> DesignBureauOps.create(player, pkt.name, pkt.tagline, pkt.intro);
                     case UPDATE -> DesignBureauOps.updateMeta(player, pkt.name, pkt.tagline, pkt.intro);

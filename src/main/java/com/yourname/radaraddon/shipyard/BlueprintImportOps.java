@@ -218,6 +218,10 @@ public final class BlueprintImportOps {
 
     public static void beginUpload(ServerPlayer player, String name, int size, int chunks, String sha) {
         if (player == null) return;
+        if (!ShipYardPlayerAccess.mayUse(player)) {
+            fail(player, name, "管理员已关闭普通玩家的 /myship 与船坞界面");
+            return;
+        }
         if (ArenaOps.blocksShipYard(player)) {
             fail(player, name, "对战中禁用");
             return;

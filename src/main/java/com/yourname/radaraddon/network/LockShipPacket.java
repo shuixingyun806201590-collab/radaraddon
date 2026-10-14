@@ -35,47 +35,50 @@ public class LockShipPacket {
     }
 
     public static void handle(LockShipPacket pkt, Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            ServerPlayer sender = ctx.get().getSender();
-            if (sender == null) return;
-            var level = sender.level();
-            if (level == null) return;
-
-            TrackingRadarBlockEntity nearest = findTracking(level, pkt.sourcePos);
-
-            if (nearest != null) {
-                if (pkt.shipId == 0) {
-                    nearest.unlock();
-                    sender.sendSystemMessage(Component.literal("火控雷达已解锁"));
-                    ack(sender, pkt, false, "UNLOCK");
-                } else {
-                    nearest.addToQueue(pkt.shipId);
-                    if (nearest.isLocked() && nearest.getLockedShipId() != pkt.shipId) {
-                        nearest.unlock();
-                    }
-                    String msg;
-                    if (!nearest.isLocked()) {
-                        nearest.lock(pkt.shipId, sender);
-                        if (nearest.isLocked() && nearest.getLockedShipId() == pkt.shipId) {
-                            msg = "LOCK #" + pkt.shipId;
-                            sender.sendSystemMessage(Component.literal("已锁定目标 #" + pkt.shipId));
-                            ack(sender, pkt, true, suffixChannel(sender, nearest, msg));
-                        } else {
-                            sender.sendSystemMessage(Component.literal("未能锁定 #" + pkt.shipId + "：无天线、超距或地形遮挡"));
-                            ack(sender, pkt, false, "LOCK FAIL");
-                        }
-                    } else {
-                        msg = "QUEUE #" + pkt.shipId;
-                        sender.sendSystemMessage(Component.literal("目标 #" + pkt.shipId + " 已是当前锁定"));
-                        ack(sender, pkt, true, suffixChannel(sender, nearest, msg));
-                    }
-                }
-            } else {
-                sender.sendSystemMessage(Component.literal("附近没有找到火控雷达"));
-                ack(sender, pkt, false, "NO FC NEARBY");
-            }
-        });
+        ctx.get().enqueueWork(() -> apply(ctx.get().getSender(), pkt.sourcePos, pkt.shipId));
         ctx.get().setPacketHandled(true);
+    }
+
+    public static void apply(ServerPlayer sender, BlockPos sourcePos, long shipId) {
+        if (sender == null) return;
+        if (!NetworkGuards.allowSensorC2S(sender, sourcePos)) return;
+        var level = sender.level();
+        if (level == null) return;
+
+        TrackingRadarBlockEntity nearest = findTracking(level, sourcePos);
+        LockShipPacket ackPkt = new LockShipPacket(sourcePos, shipId);
+
+        if (nearest != null) {
+            if (shipId == 0) {
+                nearest.unlock();
+                sender.sendSystemMessage(Component.literal("火控雷达已解锁"));
+                ack(sender, ackPkt, false, "UNLOCK");
+            } else {
+                nearest.addToQueue(shipId);
+                if (nearest.isLocked() && nearest.getLockedShipId() != shipId) {
+                    nearest.unlock();
+                }
+                String msg;
+                if (!nearest.isLocked()) {
+                    nearest.lock(shipId, sender);
+                    if (nearest.isLocked() && nearest.getLockedShipId() == shipId) {
+                        msg = "LOCK #" + shipId;
+                        sender.sendSystemMessage(Component.literal("已锁定目标 #" + shipId));
+                        ack(sender, ackPkt, true, suffixChannel(sender, nearest, msg));
+                    } else {
+                        sender.sendSystemMessage(Component.literal("未能锁定 #" + shipId + "：无天线、超距或地形遮挡"));
+                        ack(sender, ackPkt, false, "LOCK FAIL");
+                    }
+                } else {
+                    msg = "QUEUE #" + shipId;
+                    sender.sendSystemMessage(Component.literal("目标 #" + shipId + " 已是当前锁定"));
+                    ack(sender, ackPkt, true, suffixChannel(sender, nearest, msg));
+                }
+            }
+        } else {
+            sender.sendSystemMessage(Component.literal("附近没有找到火控雷达"));
+            ack(sender, ackPkt, false, "NO FC NEARBY");
+        }
     }
 
     private static String suffixChannel(ServerPlayer sender, TrackingRadarBlockEntity nearest, String msg) {

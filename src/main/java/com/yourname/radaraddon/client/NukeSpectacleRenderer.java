@@ -69,10 +69,24 @@ public final class NukeSpectacleRenderer {
 	private static final Field PARTICLE_ZO = particleField("zo", "f_107211_");
 
 	private static final List<Burst> BURSTS = new ArrayList<>();
+	private static net.minecraft.client.multiplayer.ClientLevel lastLevel;
 	/** 不用全局 Tesselator：begin 没 end 会把 Xaero/ImmediatelyFast 的 HUD 批次卡死。 */
 	private static final BufferBuilder FAR_MESH = new BufferBuilder(65536);
 
 	private NukeSpectacleRenderer() {}
+
+	public static int burstCount() {
+		return BURSTS.size();
+	}
+
+	public static void clearAll() {
+		BURSTS.clear();
+		if (!Float.isNaN(savedFogStart)) {
+			RenderSystem.setShaderFogStart(savedFogStart);
+			RenderSystem.setShaderFogEnd(savedFogEnd);
+			savedFogStart = Float.NaN;
+		}
+	}
 
 	private static final class Puff {
 		float ox, oy, oz;
@@ -684,12 +698,23 @@ public final class NukeSpectacleRenderer {
 
 	@SubscribeEvent(priority = EventPriority.HIGHEST)
 	public static void onClientTick(TickEvent.ClientTickEvent event) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.level != lastLevel) {
+			lastLevel = mc.level;
+			clearAll();
+		}
 		if (event.phase == TickEvent.Phase.START) {
 			FarParticleCull.restoreForSimulate();
 			return;
 		}
-		if (Minecraft.getInstance().isPaused()) return;
+		if (mc.isPaused()) return;
 		stepFireClouds();
+	}
+
+	@SubscribeEvent
+	public static void onClientLogout(net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) {
+		lastLevel = null;
+		clearAll();
 	}
 
 	private static void stepFireClouds() {

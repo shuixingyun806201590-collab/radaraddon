@@ -26,6 +26,7 @@
 - `VarInt too big 锁定掉线 256 registerMessage 协议` → [网络容量](lessons/network-capacity.md)；2026-10-13 末包已迁出，实机未验。
 - `DsNdjson debug-7be50b D:/5 主线程同步日志` → [发行热路径禁止写死盘符](lessons/sync-debug-log.md)；调用已删，kind3/滑翔弹运行待验。
 - `log刷屏 VMod Copycats 蓝图预览 AssertionError` → 当前待修记录在 [项目待验任务](../docs/ai/tasks/2026-10-12-stability-followup.md)，尚不写成已验证修复经验。
+- `吊舱旧站踢人 TickTask立刻跑 运行中盖jar CNF HUD堆差值` → [G4回归](lessons/g4-pr1-regression.md)；15/9/12 实机已验，19 的 10 分钟浸泡未做。
 
 ## 旧笔记（按章节选读，环境/流程信息可能过期）
 - [世界tick与飞行弹](世界tick与飞行弹.md)：剖面区别、注油机、武器日志。
