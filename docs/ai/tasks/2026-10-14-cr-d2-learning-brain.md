@@ -21,5 +21,5 @@
 
 ## 暂停后的处理
 - `ds-learning-b2` 分支冻结保留，不合并 main；学习卡状态改“paused”。工坊 V2 不得依赖 `deadlystrike/learn/`（C5 要求拆分提交）。
-- 方案 1 里的脚本/效用 AI、对战基准、船体损伤事件**尚未立卡**，等用户确认要做再拆代码卡。
-- 04 §1 技术债清单可随时按普通 bug 拆给雷达/导弹 owner，不依赖学习脑。
+- 用户确认按方案 1 立卡（2026-10-14）：[C8 船体损伤事件](2026-10-14-cr-c8-ship-damage-event.md) → [G6 对战基准](2026-10-14-cr-g6-ai-benchmark.md)（先跑基线）→ [C9 战术 AI](2026-10-14-cr-c9-tactical-ai.md)；技术债见 [C10](2026-10-14-cr-c10-radar-missile-debt.md)。
+
