@@ -4,7 +4,7 @@ import com.yourname.radaraddon.deadlystrike.v2.DsActionKind;
 
 /** One instruction of a compiled stack. Flat with absolute jump targets; built once, read every tick. */
 public final class DsBlockOp {
-	static final int JUMP_UNLESS = 1, JUMP = 2, ACTION = 3, WAIT = 4, SET = 5, ADD = 6, END = 7;
+	static final int JUMP_UNLESS = 1, JUMP = 2, ACTION = 3, WAIT = 4, SET = 5, ADD = 6, END = 7, HALT = 8;
 
 	final int op;
 	final String blockId;

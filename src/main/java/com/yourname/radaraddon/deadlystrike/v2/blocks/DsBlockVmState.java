@@ -20,6 +20,10 @@ public final class DsBlockVmState {
 		return vars.getOrDefault(name, 0.0);
 	}
 
+	public boolean unused() {
+		return planHash.isEmpty();
+	}
+
 	public int pc(int stack) {
 		return stack < stacks.size() ? stacks.get(stack).pc : -1;
 	}

@@ -122,8 +122,15 @@ public final class DsBlockVm {
 					s.pc++;
 				}
 				case DsBlockOp.WAIT -> {
-					s.waitUntil = now + op.holdTicks;
+					int here = s.pc;
+					s.waitUntil = now + Math.max(1, op.holdTicks);
 					s.pc++;
+					if (op.action != null) {
+						emits.add(new DsBlockEmit(index, op, plan.priority, true, here, now));
+					}
+					return steps;
+				}
+				case DsBlockOp.HALT -> {
 					return steps;
 				}
 				case DsBlockOp.ACTION -> {

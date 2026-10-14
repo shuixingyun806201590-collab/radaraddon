@@ -21,4 +21,11 @@ public final class DsBlockStackPlan {
 	public int size() {
 		return ops.size();
 	}
+
+	public boolean hasBackEdge() {
+		for (DsBlockOp op : ops) {
+			if (op.backEdge) return true;
+		}
+		return false;
+	}
 }

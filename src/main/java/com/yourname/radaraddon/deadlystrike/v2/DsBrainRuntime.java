@@ -4,6 +4,7 @@ import com.yourname.radaraddon.deadlystrike.v2.blocks.DsBlockEmit;
 import com.yourname.radaraddon.deadlystrike.v2.blocks.DsBlockPlan;
 import com.yourname.radaraddon.deadlystrike.v2.blocks.DsBlockVm;
 import com.yourname.radaraddon.deadlystrike.v2.blocks.DsBlockVmState;
+import com.yourname.radaraddon.deadlystrike.v2.blocks.DsLegacyBlocks;
 import com.yourname.radaraddon.deadlystrike.v2.blocks.DsSnapshotSense;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -185,6 +186,12 @@ public final class DsBrainRuntime {
 				continue;
 			}
 			DsBlockPlan plan = compiled.plan(inst.instanceId);
+			boolean lowered = false;
+			if (plan == null && inst.params.get("graph") != null) {
+				plan = DsLegacyBlocks.compile(DsLegacyGraph.parse(inst.params.get("graph")),
+						"ROTOR".equals(inst.params.get("frame")));
+				lowered = plan != null;
+			}
 			if (plan == null) {
 				if (inst.params.get("graph") != null) {
 					DsActionProposal legacy = legacy(inst, st, snap, nose, index++, speedOf(false),
@@ -197,7 +204,13 @@ public final class DsBrainRuntime {
 				st.phase = "INACTIVE";
 				continue;
 			}
-			DsBlockVmState vm = programs.computeIfAbsent(inst.instanceId, id -> new DsBlockVmState());
+			DsBlockVmState vm = programs.get(inst.instanceId);
+			if (vm == null || (lowered && st.memory != null && st.memory.startsWith("S1|") && vm.unused())) {
+				vm = lowered && st.memory != null && st.memory.startsWith("S1|")
+						? DsBlockVmState.load(st.memory) : new DsBlockVmState();
+				programs.put(inst.instanceId, vm);
+			}
+			if (lowered) st.phase = "LOWERED";
 			for (DsBlockEmit emit : DsBlockVm.tick(plan, vm, sense)) {
 				DsActionProposal proposal = fromEmit(inst, emit, snap, index++);
 				proposals.add(proposal);
@@ -232,6 +245,16 @@ public final class DsBrainRuntime {
 		for (DsActionProposal proposal : frame.denied) {
 			Pending bind = pending.get(proposal.proposalId);
 			if (bind != null) DsBlockVm.settle(bind.plan, bind.vm, bind.emit, false);
+		}
+		for (DsModuleInstance inst : compiled.spec.ordered()) {
+			if (!"LOWERED".equals(states.get(inst.instanceId) == null ? "" : states.get(inst.instanceId).phase)) continue;
+			DsBlockVmState vm = programs.get(inst.instanceId);
+			DsModuleState st = states.get(inst.instanceId);
+			if (vm != null && st != null) {
+				st.memory = vm.save();
+				st.cursor = vm.pc(0);
+				st.phase = "RUNNING";
+			}
 		}
 		lastReceipts = List.copyOf(receipts);
 		lastFrame = frame;
