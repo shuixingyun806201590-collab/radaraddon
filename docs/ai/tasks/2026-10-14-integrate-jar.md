@@ -37,7 +37,7 @@
 1. 红外：锁 TAOV AI 机，圈下应 `WARM`→LOCK（不再 `COLD H0`）；发射后 `/radardiag irtrace` 截图。
 2. 吊舱：[G1–G6 清单](2026-10-14-eo-tgp-feel-grok.md) 1–8 项。
 3. C1–C3：AI 船持续工作、慢速 AGM 跨区块不冻、爆炸区块完整。
-4. 破坏：导弹打 AI 船、打地面各一发都应掉方块，船上应先在外壳开洞（不再只碎内部部件），地上掉落物只有零星几十个（不再上万）；`/radar_destruction status` 的 applied 增长、jobs 不堆积。
+4. 破坏：导弹打 AI 船、打地面各一发都应掉方块，船上应先在外壳开洞（不再只碎内部部件），地上掉落物只有零星几十个（不再上万）；`/radar_destruction status` 的 applied 增长、jobs 不堆积。打船后 `latest.log` 搜 `[weapon-destruction]`：每发碰到船的爆炸有一行，末尾 `-> ok` 才算船上碎了；其他结论（`ship-dropped`/`all-filtered`/`below-break`/`ship-unbroken`/`start cancelled`/`breaks no blocks`）连同这行发回。
 5. V 键：一发炸后按 V 应提示无在途弹，不再飞回爆点。
 6. GPS：吊舱跟踪目标或对准地面按 M，状态区出现 `GPS SET`、画面有菱形；FCR 挂架的 GPS 武器可发射。
 7. 弹头小窗：刚发射显示 ON RAIL，离架后是弹头前方画面，看不到自己的弹体；V 全屏同。
