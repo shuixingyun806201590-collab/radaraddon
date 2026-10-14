@@ -1,6 +1,7 @@
 # Grok：AGM 完整修复与优化总任务
 
-- 状态：review；owner：Grok / agm-complete-20261013；reviewer：GPT（本聊天）。
+- 状态：review；owner：Grok / g4-a11-rework；reviewer：GPT（本聊天）。
+- A11：2026-10-14 源码已迁 kind 6–9；实机未验。
 - 基线：9462c6db5ccd0ee8199c373e3c84fd4776318a33；前两次为文档提交，游戏源码尚未改。
 - 用户要求：补齐AGM问题交Grok修改，GPT验收。本卡统一范围/顺序，子卡提供细则。
 - 范围为本轮已知问题与调用链，不宣称穷尽全仓库缺陷；事实/风险/未测分开报告。
@@ -30,7 +31,7 @@
 - A08【必须验证】制导所有权及失锁回退：`guidance/GuidanceAuthority`、`GuidanceContract`、`BreadPnSteer`与trail。雷达/锁舰、GPS坐标、手动/激光等实际支持的模式逐一追踪。普通短暂失锁可按合同记忆；“本次攻击已错过”不能因清除owns标志回落旧GPS追踪。仅旧NBT字段尚在不能自动复活目标。PN/APN/PUR与AI/玩家入口都测。
 - A09【必须保留的行为】发射惯性、冷投/哑弹/安全期、动力耗尽、入水与贴海、超射程寿命、接触/坐标引爆。AGM1命中点有流体豁免，不能简单复制AAM入水规则。保留原引信/伤害并保证一次命中一次事件；不能以扩大近炸或提前爆炸伪装修复。
 - A10【源码已证实/成本待测】旧实体飞行票、getChunkNow逐格重复查询、固体/流体双遍历、缓存仅高度上界、事件区准备。按区块卡P0–P2处理；hasChunk保护和getChunkNow不等于已证实同步加载。disabled的`false &&`600格实体扫描不是当前热点，不恢复它。
-- A11【源码已证实】MunitionTypes未接AGM；只改现有kind0–5不能解决旧AGM沿途加载。按P3迁移明确实体类型，保留UUID/燃油/阶段/过靶状态/合同/惯性/安全期，旧实体tick返回后不得再推进。未知地形显式等待/准备，不当空气；缓存只做粗筛，最终真实形状命中。
+- A11【源码已迁，实机未验】kind 6–9（AGM1–4）已入 `MunitionTypes`/`AgmCommand`。adopt 用实体 UUID+NBT，不重置燃油/阶段。`entityTick` 早退后不再跑 trail/`super.tick`。未知地形仍走 Runtime 等待。EVENT 半径仍 96。`/radar_munition prototype_on` 后才接管新弹。测试：`test_munition_agm.py`、registry 89、runtime 70、farflight 12、client FX 141。500 弹/Spark/实机未跑。
 - A12【必须验证】客户端尾烟/声音/跟飞/雷达与APS/存档重连/多玩家/专服。在虚拟化后通过逻辑身份查询；尾烟按动力且受预算，客户端不算权威物理。飞行/跟飞/事件票各自释放，终止不留弹、不重生、不重炸；不能把外观错误或摄像头额外加载遗漏在验收外。
 
 ## 开工登记（Grok填写后再按登记范围改）

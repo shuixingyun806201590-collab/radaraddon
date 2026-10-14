@@ -57,7 +57,8 @@ public class RegistryChecks {
  static FriendlyByteBuf invalidType(String id,int version){FriendlyByteBuf b=new FriendlyByteBuf();b.writeUUID(UUID.randomUUID());b.writeResourceLocation(new ResourceLocation("minecraft:overworld"));b.writeLong(1);b.writeVarInt(1);b.writeUUID(UUID.randomUUID());b.writeVarLong(1);b.writeUtf(id,128);b.writeVarInt(version);return new FriendlyByteBuf(b.bytes());}
  public static void main(String[] args) {
   var bomb=MunitionTypes.CATALOG.requireKind(0);var rocket=MunitionTypes.CATALOG.requireKind(1);var third=MunitionTypes.CATALOG.requireKind(300);ServerLevel level=new ServerLevel();
-  check(MunitionTypes.CATALOG.definitions().size()==7,"production ordinance plus test-only third");
+  check(MunitionTypes.CATALOG.definitions().size()==11,"production AGM1-4 plus ordinance plus test-only third");
+  for(int agm:new int[]{6,7,8,9}) check(MunitionTypes.CATALOG.requireKind(agm).guidance()!=MunitionGuidanceAdapter.NONE,"AGM observe adapter registered");
   var reverse=new MunitionCatalog(List.of(third,rocket,bomb));
   check(reverse.byId(bomb.id())==bomb&&reverse.byKind(300)==third,"lookup independent of registration order");
   check(reverse.byEntity(new SubRocket(level))==null,"unregistered subclass not adopted");
@@ -70,7 +71,7 @@ public class RegistryChecks {
   try{reverse.definitions().clear();throw new AssertionError("mutable registry");}catch(UnsupportedOperationException ok){cases++;}
   var wrong=copy(bomb,4,"radaraddon:wrong_factory",rocket.entityClass());
   try{wrong.create(level);throw new AssertionError("wrong factory admitted");}catch(IllegalStateException ok){cases++;}
-  for(int kind:new int[]{0,1,2,3,4,300}){
+  for(int kind:new int[]{0,1,2,3,4,6,7,8,9,300}){
    MunitionRecord r=new MunitionRecord(UUID.randomUUID(),kind);r.state.elapsedSeconds=.5;r.state.positionX=123;r.generation=7;
    r.representation=RepresentationAdapter.prepare(level,r);
    check(r.representation.getClass()==r.definition.entityClass(),"factory bound to registered type");
@@ -119,7 +120,7 @@ public class RegistryChecks {
 
 def main():
     files=[ROOT/'flight'/f'{n}.java' for n in ('MunitionProfile','MunitionState','FlightCommand','FlightGuidance','ControlSurfaceProfile','FlightMassCenters','FlightAssemblyInput','FlightAssemblyModule','FlightAssemblyEngine','EnvironmentSnapshot','FlightStepResult','FlightScratch')]
-    files += [ROOT/'munition/runtime'/f'{n}.java' for n in ('MunitionRecord','MunitionHandle','MunitionCodec','MunitionSavedData','RepresentationAdapter','CloseMissileCommand','GlideBombGuidance',*NAMES) if n!='MunitionTypes']
+    files += [ROOT/'munition/runtime'/f'{n}.java' for n in ('MunitionRecord','MunitionHandle','MunitionCodec','MunitionSavedData','RepresentationAdapter','CloseMissileCommand','AgmCommand','GlideBombGuidance',*NAMES) if n!='MunitionTypes']
     S['com/yourname/radaraddon/munition/runtime/MunitionRuntime.java']='''package com.yourname.radaraddon.munition.runtime;
 import net.minecraft.world.entity.Entity;
 public final class MunitionRuntime { public static MunitionRecord live(Entity entity){return null;} }'''

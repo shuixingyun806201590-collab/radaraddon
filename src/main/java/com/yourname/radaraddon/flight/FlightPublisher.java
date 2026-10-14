@@ -86,6 +86,10 @@ public final class FlightPublisher {
             com.yourname.radaraddon.munition.runtime.CloseMissileCommand.offer(missile, desiredDir);
             return true;
         }
+        if (com.yourname.radaraddon.munition.runtime.AgmCommand.owns(missile)) {
+            com.yourname.radaraddon.munition.runtime.AgmCommand.offer(missile, desiredDir);
+            return true;
+        }
         if (!FlightCore.enabled()) {
             return stepUnlocked(missile, desiredDir, profile, terminal, distAim, speedCap);
         }

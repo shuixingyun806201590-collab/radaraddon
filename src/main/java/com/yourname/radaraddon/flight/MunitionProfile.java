@@ -142,6 +142,21 @@ public final class MunitionProfile {
     }
 
     /**
+     * AGM1–4 share this envelope. Lifetime is the existing 3000-tick {@code fadongji} cutoff.
+     * Aero numbers match {@link #prototypeCloseMissile()} so this is not a retune.
+     */
+    public static MunitionProfile prototypeAgm() {
+        ControlSurfaceProfile surfaces = new ControlSurfaceProfile(
+                ControlSurfaceProfile.X | ControlSurfaceProfile.Y,
+                Math.toRadians(20), Math.toRadians(160), 1, .2, 0);
+        return new MunitionProfile("radaraddon:prototype_agm", 1, 150, 24, 4,
+                1.5, 1.5, .12, .4, .4, .08,
+                .02, .18, 1.3, .3, .15, .03, .18, .03,
+                0, 12, 100, new double[] {1.75, 14.25}, new double[] {53.79, 38.42}, new double[] {0.2286, 0.1123})
+                .withControls(surfaces);
+    }
+
+    /**
      * Template for {@link com.yourname.radaraddon.ordnance.OrdinanceModuleMap} v1.
      * Mass, inertia and thrust are replaced per layout. Aero numbers are gameplay placeholders,
      * not a retune of {@link com.yourname.radaraddon.ordnance.OrdinanceWarhead}.

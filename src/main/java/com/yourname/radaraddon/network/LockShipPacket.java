@@ -42,6 +42,9 @@ public class LockShipPacket {
             if (level == null) return;
 
             TrackingRadarBlockEntity nearest = findTracking(level, pkt.sourcePos);
+            if (nearest != null && !NetworkGuards.allowSensorC2S(sender, nearest.getBlockPos())) {
+                nearest = null;
+            }
 
             if (nearest != null) {
                 if (pkt.shipId == 0) {

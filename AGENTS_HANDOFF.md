@@ -3,11 +3,12 @@
 更新时间：2026-10-14；维护本页前先重读，只修改自己的条目。
 
 ## 当前任务与范围
-- `eo-tgp-g1-g6` / Grok：[占用](docs/ai/tasks/2026-10-14-eo-tgp-feel-grok.md) G1–G6 已构建三包，运行待验。不占 `RadarAddonNetwork`/`ShipYardOps`。不抢 G4/C8/C9。
+- 本会话 / Grok：**空闲**。[G4 六缺陷](docs/ai/tasks/2026-10-14-cr-g4-pr1-regression.md)+[A11](docs/ai/tasks/2026-10-13-agm-complete-grok.md) 源码已交，分支 `g4-a11-rework` 推 GitHub 供审查。三包 SHA `25D8F107…` 57789551 协议 **353**。运行待验。不占共享文件。不含红外 356。不合 `g4-pr1-regression`。
+- `eo-tgp-g1-g6` / Grok：已合 main，运行待验。不占共享文件。
 - GPT：[破坏候选版/待验](docs/ai/tasks/2026-10-13-weapon-destruction.md)：三包1BC157C8已备份部署；保留Cursor C3/H1/H2；3093回归/54入口源码过，游戏、压力及剩余架构缺口未过。D:/5其他工作不合并。
 - Claude修破坏5项(未构建)；Grok实测:[卡](docs/ai/tasks/2026-10-13-weapon-destruction-grok-test.md)
 - `ds-ai-workbench-v2` / Grok待实施、GPT代码验收：[工坊](docs/ai/tasks/2026-10-13-ds-ai-workbench-grok.md)；[学习脑/联合AI](docs/ai/tasks/2026-10-13-ds-learning-brain-grok.md)。设计就绪，64项检查；[机动/IR修复](docs/ai/tasks/2026-10-14-missile-authority-ir-grok.md)待Grok实施。未实现、训练或部署。
-- `agm-complete-20261013` / 总范围未完：[AGM总交接](docs/ai/tasks/2026-10-13-agm-complete-grok.md)。A11未迁移，实机未验。
+- `agm-complete-20261013` / A11源码已迁：[AGM总交接](docs/ai/tasks/2026-10-13-agm-complete-grok.md)。kind 6–9 已注册；实机/Spark 未验。
 - `munition-terrain-perf-20261013` / P1已交：[区块卡](docs/ai/tasks/2026-10-13-munition-terrain-perf-grok.md)。无性能采样，不能标达成。
 - `missile-aero-20261013` / GPT补齐T1/T2：[返修卡](docs/ai/tasks/2026-10-13-missile-aero-gpt-review.md)。仅静态检查，未运行新探针。
 - `munition-final-audit` / GPT：[全批验收与修复](docs/ai/tasks/2026-10-12-munition-final-audit.md)，本轮代码修复/封存/三包部署完成，无占用。仍仅kind0–5首批，不能写全弹种G0–G4通过；实机/压力/弹间扫掠等缺口见卡。
@@ -37,9 +38,9 @@
 `RadarAddonNetwork`、`ShipYardOps`、`ShipYardSnapshot`、`RecycleBinScreen`、`LaserPodRackScan`、`NukeSpectacleRenderer`。
 
 ## 最近结果（最多 3 条）
+- 2026-10-14 Grok：G4 六缺陷+AGM A11。协议 353。三包 `25D8F107…`。运行待验。
 - 2026-10-13 GPT：补齐探针角度、停追锁存及回转历史统计；S1/S2静态通过。未测试/构建/部署。
 - 2026-10-12 GPT验收：修虚拟IR寻的、重复接入解析、点火错峰和尾烟。final_runtime36、registry65、client141、原核心/存档回归通过；封存g4core9408。GitHub main获用户授权；实机未验。
-- 2026-10-12：G3 低空哑弹替身仍有效。地形高度第3–7项未做。
 
 ## 去哪里查
 - 重要修复经验：[索引](工作经验/INDEX.md)；过程/失败试法在本任务卡，原始日志保留原路径。

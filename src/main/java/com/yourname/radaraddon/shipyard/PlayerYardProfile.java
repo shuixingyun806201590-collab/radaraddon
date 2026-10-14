@@ -81,6 +81,17 @@ public final class PlayerYardProfile {
         return null;
     }
 
+    public BoundEntry findBoundByOrigin(UUID storageId) {
+        if (storageId == null
+                || (storageId.getMostSignificantBits() == 0 && storageId.getLeastSignificantBits() == 0)) {
+            return null;
+        }
+        for (BoundEntry e : boundShips) {
+            if (e != null && storageId.equals(e.originStorageId)) return e;
+        }
+        return null;
+    }
+
     public BoundEntry addBound(long shipId) {
         if (shipId <= 0) return null;
         BoundEntry existing = findBound(shipId);
@@ -244,6 +255,8 @@ public final class PlayerYardProfile {
         public double lastX;
         public double lastY;
         public double lastZ;
+        /** 出库来源保管记录；旧绑定缺省为空。 */
+        public UUID originStorageId;
 
         public CompoundTag save() {
             CompoundTag t = new CompoundTag();
@@ -254,6 +267,10 @@ public final class PlayerYardProfile {
             t.putDouble("x", lastX);
             t.putDouble("y", lastY);
             t.putDouble("z", lastZ);
+            if (originStorageId != null
+                    && (originStorageId.getMostSignificantBits() != 0 || originStorageId.getLeastSignificantBits() != 0)) {
+                t.putUUID("orig", originStorageId);
+            }
             return t;
         }
 
@@ -269,6 +286,7 @@ public final class PlayerYardProfile {
             e.lastX = t.getDouble("x");
             e.lastY = t.getDouble("y");
             e.lastZ = t.getDouble("z");
+            if (t.hasUUID("orig")) e.originStorageId = t.getUUID("orig");
             return e;
         }
     }

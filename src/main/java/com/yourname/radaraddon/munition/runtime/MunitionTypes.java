@@ -2,12 +2,18 @@ package com.yourname.radaraddon.munition.runtime;
 
 import com.yourname.radaraddon.AamDropSafe;
 import com.yourname.radaraddon.BombDropSafe;
+import com.yourname.radaraddon.bread.entity.Agm1tansheEntity;
+import com.yourname.radaraddon.bread.entity.Agm2tansheEntity;
+import com.yourname.radaraddon.bread.entity.Agm3tansheEntity;
+import com.yourname.radaraddon.bread.entity.Agm4tansheEntity;
 import com.yourname.radaraddon.bread.entity.BombtansheEntity;
 import com.yourname.radaraddon.bread.entity.Closemissile1tansheEntity;
 import com.yourname.radaraddon.bread.entity.GlidebombtansheEntity;
 import com.yourname.radaraddon.bread.entity.MediumBombtansheEntity;
 import com.yourname.radaraddon.bread.entity.RocketstanshewuEntity;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities;
+import com.yourname.radaraddon.bread.procedures.Agm2explodeProcedure;
+import com.yourname.radaraddon.bread.procedures.AgmexplodeProcedure;
 import com.yourname.radaraddon.bread.procedures.BombexplodeProcedure;
 import com.yourname.radaraddon.bread.procedures.CloseMissileexplodeProcedure;
 import com.yourname.radaraddon.bread.procedures.GlideBombexplodeProcedure;
@@ -72,6 +78,38 @@ public final class MunitionTypes {
             OrdinanceAssembly::blocksDetonation,40,
             (level,entity,pos,target)->OrdinanceWarhead.detonate((OrdinanceMissileEntity)entity),
             MunitionVisualStyle.ORDINANCE_TRAIL, MunitionGuidanceAdapter.NONE,
-            OrdinanceAssembly::resolve, OrdinanceContact::commit)
+            OrdinanceAssembly::resolve, OrdinanceContact::commit),
+        new MunitionDefinition(AgmCommand.KIND_AGM1,"radaraddon:agm_1tanshe",Agm1tansheEntity.class,
+            MunitionProfile.prototypeAgm(),
+            level->new Agm1tansheEntity(MianbaosModernwarfareModEntities.AGM_1TANSHE.get(),level),
+            entity->AamDropSafe.isDud(entity)||AamDropSafe.inFreefall(entity),96,
+            (level,entity,pos,target)->{
+                if(target!=null)((Agm1tansheEntity)entity).onHitEntity(new EntityHitResult(target,pos));
+                else AgmexplodeProcedure.execute(level,pos.x,pos.y,pos.z,entity);
+            },MunitionVisualStyle.ROCKET_TRAIL, AgmCommand::observe),
+        new MunitionDefinition(AgmCommand.KIND_AGM2,"radaraddon:agm_2tanshe",Agm2tansheEntity.class,
+            MunitionProfile.prototypeAgm(),
+            level->new Agm2tansheEntity(MianbaosModernwarfareModEntities.AGM_2TANSHE.get(),level),
+            entity->AamDropSafe.isDud(entity)||AamDropSafe.inFreefall(entity),96,
+            (level,entity,pos,target)->{
+                if(target!=null)((Agm2tansheEntity)entity).onHitEntity(new EntityHitResult(target,pos));
+                else Agm2explodeProcedure.execute(level,pos.x,pos.y,pos.z,entity);
+            },MunitionVisualStyle.ROCKET_TRAIL, AgmCommand::observe),
+        new MunitionDefinition(AgmCommand.KIND_AGM3,"radaraddon:agm_3tanshe",Agm3tansheEntity.class,
+            MunitionProfile.prototypeAgm(),
+            level->new Agm3tansheEntity(MianbaosModernwarfareModEntities.AGM_3TANSHE.get(),level),
+            entity->AamDropSafe.isDud(entity)||AamDropSafe.inFreefall(entity),96,
+            (level,entity,pos,target)->{
+                if(target!=null)((Agm3tansheEntity)entity).onHitEntity(new EntityHitResult(target,pos));
+                else AgmexplodeProcedure.execute(level,pos.x,pos.y,pos.z,entity);
+            },MunitionVisualStyle.ROCKET_TRAIL, AgmCommand::observe),
+        new MunitionDefinition(AgmCommand.KIND_AGM4,"radaraddon:agm_4tanshe",Agm4tansheEntity.class,
+            MunitionProfile.prototypeAgm(),
+            level->new Agm4tansheEntity(MianbaosModernwarfareModEntities.AGM_4TANSHE.get(),level),
+            entity->AamDropSafe.isDud(entity)||AamDropSafe.inFreefall(entity),96,
+            (level,entity,pos,target)->{
+                if(target!=null)((Agm4tansheEntity)entity).onHitEntity(new EntityHitResult(target,pos));
+                else Agm2explodeProcedure.execute(level,pos.x,pos.y,pos.z,entity);
+            },MunitionVisualStyle.ROCKET_TRAIL, AgmCommand::observe)
     ));
 }

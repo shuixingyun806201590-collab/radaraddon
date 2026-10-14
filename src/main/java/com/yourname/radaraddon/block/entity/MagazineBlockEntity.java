@@ -99,7 +99,46 @@ public class MagazineBlockEntity extends BlockEntity implements MenuProvider {
         }
     };
 
-    private LazyOptional<IItemHandler> itemCap = LazyOptional.of(() -> items);
+    private final IItemHandler itemDelegate = new IItemHandler() {
+        private ItemStackHandler live() {
+            return getItems();
+        }
+
+        @Override
+        public int getSlots() {
+            return live().getSlots();
+        }
+
+        @Override
+        @NotNull
+        public ItemStack getStackInSlot(int slot) {
+            return live().getStackInSlot(slot);
+        }
+
+        @Override
+        @NotNull
+        public ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
+            return live().insertItem(slot, stack, simulate);
+        }
+
+        @Override
+        @NotNull
+        public ItemStack extractItem(int slot, int amount, boolean simulate) {
+            return live().extractItem(slot, amount, simulate);
+        }
+
+        @Override
+        public int getSlotLimit(int slot) {
+            return live().getSlotLimit(slot);
+        }
+
+        @Override
+        public boolean isItemValid(int slot, @NotNull ItemStack stack) {
+            return live().isItemValid(slot, stack);
+        }
+    };
+
+    private LazyOptional<IItemHandler> itemCap = LazyOptional.of(() -> itemDelegate);
 
     /** 本库负责的炮架冷却（造船坐标 → 剩余 tick） */
     private final Map<BlockPos, Integer> mountCooldown = new HashMap<>();
@@ -128,6 +167,12 @@ public class MagazineBlockEntity extends BlockEntity implements MenuProvider {
         this.zoneId = id;
         this.controllerPos = worldPosition.immutable();
         this.formed = true;
+        refreshItemCap();
+    }
+
+    private void refreshItemCap() {
+        itemCap.invalidate();
+        itemCap = LazyOptional.of(() -> itemDelegate);
     }
 
     public void applyZoneSnap(java.util.UUID id, CompoundTag snap) {
@@ -494,7 +539,7 @@ public class MagazineBlockEntity extends BlockEntity implements MenuProvider {
     @Override
     public void reviveCaps() {
         super.reviveCaps();
-        itemCap = LazyOptional.of(() -> items);
+        itemCap = LazyOptional.of(() -> itemDelegate);
     }
 
     @Override

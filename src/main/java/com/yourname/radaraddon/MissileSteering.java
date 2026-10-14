@@ -20,6 +20,10 @@ public final class MissileSteering {
             com.yourname.radaraddon.munition.runtime.CloseMissileCommand.offer(missile, desiredDir);
             return true;
         }
+        if (com.yourname.radaraddon.munition.runtime.AgmCommand.owns(missile)) {
+            com.yourname.radaraddon.munition.runtime.AgmCommand.offer(missile, desiredDir);
+            return true;
+        }
         if (missile == null || profile == null || invalid(desiredDir) || desiredDir.lengthSqr() < 1.0e-10) {
             return false;
         }

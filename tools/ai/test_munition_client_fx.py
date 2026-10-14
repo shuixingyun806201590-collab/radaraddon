@@ -24,6 +24,7 @@ stub('org.joml.Vector3f', '''public class Vector3f { public float x,y,z;
  public Vector3f set(float x,float y,float z){this.x=x;this.y=y;this.z=z;return this;}
  public Vector3f rotate(Quaternionf q){return this;}}
 ''')
+stub('com.yourname.radaraddon.deadlystrike.DsNdjson', 'public final class DsNdjson {public static void log(String a,String b,String c,String d){}}')
 stub('com.mojang.blaze3d.vertex.BufferBuilder', 'public class BufferBuilder {public BufferBuilder(int size){}}')
 stub('com.mojang.blaze3d.vertex.PoseStack', '''public class PoseStack {
  public void pushPose(){} public void popPose(){} public void translate(double x,double y,double z){}
@@ -85,12 +86,12 @@ stub('net.minecraft.util.Mth', '''public class Mth {
  public static float wrapDegrees(float f){return f;} public static double clamp(double v,double a,double b){return Math.max(a,Math.min(b,v));}
  public static double nextDouble(java.util.Random r,double a,double b){return a+(b-a)*r.nextDouble();}}
 ''')
-for entity in ('BombtansheEntity', 'RocketstanshewuEntity', 'MediumBombtansheEntity', 'Closemissile1tansheEntity', 'GlidebombtansheEntity'):
+for entity in ('BombtansheEntity', 'RocketstanshewuEntity', 'MediumBombtansheEntity', 'Closemissile1tansheEntity', 'GlidebombtansheEntity', 'Agm1tansheEntity', 'Agm2tansheEntity', 'Agm3tansheEntity', 'Agm4tansheEntity'):
     stub('com.yourname.radaraddon.bread.entity.'+entity, f'''public class {entity} extends net.minecraft.world.entity.Entity {{
  public {entity}(Object type,net.minecraft.client.multiplayer.ClientLevel world){{super(type,world);}}}}
 ''')
 stub('com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities', '''public class MianbaosModernwarfareModEntities {
- public static final java.util.function.Supplier<Object> BOMBTANSHE=Object::new, ROCKETSTANSHEWU=Object::new, MEDIUM_BOMBTANSHE=Object::new, CLOSEMISSILE_1TANSHE=Object::new, GLIDEBOMBTANSHE=Object::new;}
+ public static final java.util.function.Supplier<Object> BOMBTANSHE=Object::new, ROCKETSTANSHEWU=Object::new, MEDIUM_BOMBTANSHE=Object::new, CLOSEMISSILE_1TANSHE=Object::new, GLIDEBOMBTANSHE=Object::new, AGM_1TANSHE=Object::new, AGM_2TANSHE=Object::new, AGM_3TANSHE=Object::new, AGM_4TANSHE=Object::new;}
 ''')
 stub('com.yourname.radaraddon.bread.init.MianbaosModernwarfareModParticleTypes', '''public class MianbaosModernwarfareModParticleTypes {
  private static final net.minecraft.core.particles.SimpleParticleType SMOKE=new net.minecraft.core.particles.SimpleParticleType(), FLAME=new net.minecraft.core.particles.SimpleParticleType();
@@ -288,6 +289,7 @@ def main():
     extend(STUBS, client=True)
     paths += ["munition/runtime/"+n+".java" for n in NAMES]
     stub('com.yourname.radaraddon.munition.runtime.CloseMissileCommand', 'public class CloseMissileCommand {public static void observe(net.minecraft.server.level.ServerLevel l,net.minecraft.world.entity.Entity e,com.yourname.radaraddon.flight.MunitionState s,com.yourname.radaraddon.flight.FlightCommand c){}}')
+    stub('com.yourname.radaraddon.munition.runtime.AgmCommand', 'public class AgmCommand {public static final int KIND_AGM1=6,KIND_AGM2=7,KIND_AGM3=8,KIND_AGM4=9; public static void observe(net.minecraft.server.level.ServerLevel l,net.minecraft.world.entity.Entity e,com.yourname.radaraddon.flight.MunitionState s,com.yourname.radaraddon.flight.FlightCommand c){}}')
     key='net/minecraft/nbt/CompoundTag.java'
     pos=STUBS[key].rfind('}')
     STUBS[key]=STUBS[key][:pos]+' public CompoundTag copy(){return this;} public void putBoolean(String k,boolean v){}'+STUBS[key][pos:]

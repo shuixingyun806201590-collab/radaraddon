@@ -292,6 +292,18 @@ public final class ShipYardOps {
         return false;
     }
 
+    private static boolean isZeroUuid(UUID id) {
+        return id == null || (id.getMostSignificantBits() == 0 && id.getLeastSignificantBits() == 0);
+    }
+
+    private static boolean vaultHolds(ShipYardSavedData data, UUID storageId) {
+        if (data == null || isZeroUuid(storageId)) return false;
+        for (PlayerYardProfile p : data.profiles.values()) {
+            if (p != null && p.findVault(storageId) != null) return true;
+        }
+        return false;
+    }
+
     /** AI / 系统船：名字以 ai_ 或 ai- 开头则永不自动进回收站 */
     public static boolean isAiOrSystemShip(Object ship) {
         if (ship == null) return false;
@@ -780,7 +792,11 @@ public final class ShipYardOps {
             if (rec.blueprint != null) rec.blueprint.name = name;
         }
 
-        vault.addBound(newId);
+        PlayerYardProfile.BoundEntry bound = vault.addBound(newId);
+        if (bound != null) bound.originStorageId = rec.storageId;
+        if (vault.insurance != null && rec.storageId != null && rec.storageId.equals(vault.insurance.storageId)) {
+            vault.insurance.liveShipId = newId;
+        }
         data.worldClaims.put(newId, vault.playerId);
         data.unclaimedSeenSince.remove(newId);
         if (!player.hasPermissions(2)) {
@@ -1069,6 +1085,8 @@ public final class ShipYardOps {
         pol.expiresAtMs = now + ShipYardConfig.INSURE_DURATION_MS;
         pol.claimsLeft = ShipYardConfig.INSURE_CLAIMS;
         pol.blueprint = frozen;
+        pol.storageId = rec.storageId;
+        pol.liveShipId = 0;
         prof.insurance = pol;
         audit(prof, "投保", pol.shipName + " · " + pol.blocks + "块 · " + price + "支票",
                 player.getGameProfile().getName());
@@ -1093,9 +1111,24 @@ public final class ShipYardOps {
         if (!player.hasPermissions(2) && prof.onCooldown(now)) {
             return "§c出库冷却中，剩余 " + (prof.cooldownLeftMs(now) / 1000) + " 秒（理赔共用）";
         }
+        UUID insuredId = pol.storageId;
+        if (!isZeroUuid(insuredId) && vaultHolds(data, insuredId)) {
+            return "§c投保船体仍在保管库，不能理赔";
+        }
+        long wreckId = pol.liveShipId;
+        if (wreckId <= 0 && !isZeroUuid(insuredId)) {
+            PlayerYardProfile.BoundEntry origin = prof.findBoundByOrigin(insuredId);
+            if (origin != null) wreckId = origin.shipId;
+        }
+        if (isZeroUuid(insuredId)) {
+            if (prof.vaultUsed() > 0 || prof.boundCount() > 0) {
+                return "§c旧保单无法核验船体，请先清空保管库并解绑后再理赔";
+            }
+        } else if (wreckId <= 0 && prof.boundCount() > 0) {
+            return "§c无法确认投保船体残骸，拒赔以免刷船";
+        }
         ServerLevel wreckLevel = null;
         Object wreck = null;
-        long wreckId = prof.primaryBoundId();
         if (wreckId != 0) {
             VS2ShipOps.LocatedShip loc = VS2ShipOps.findOnServer(player.server, wreckId);
             if (loc != null) {
@@ -1103,7 +1136,7 @@ public final class ShipYardOps {
                 wreck = loc.ship;
             }
             if (wreck == null) {
-                return "§c当前绑定残骸未加载。请靠近船上或等区块加载后再理赔（避免凭空多一艘）";
+                return "§c投保船体残骸未加载。请靠近船上或等区块加载后再理赔（避免凭空多一艘）";
             }
         }
         ServerLevel level = player.serverLevel();

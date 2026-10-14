@@ -623,6 +623,12 @@ public final class ClientPacketHooks {
    }
 
    public static void aiArtilleryData(AIArtilleryDataPacket pkt) {
+      if (Minecraft.getInstance().level != null) {
+         var be = Minecraft.getInstance().level.getBlockEntity(pkt.pos);
+         if (be instanceof com.yourname.radaraddon.block.entity.AIArtilleryBlockEntity artillery) {
+            artillery.applyClientStatus(pkt.state, pkt.cooldownTimer, pkt.barrageTimer, pkt.lockTimer);
+         }
+      }
       if (Minecraft.getInstance().screen instanceof AIArtilleryScreen screen && ((AIArtilleryMenu)screen.getMenu()).getBlockPos().equals(pkt.pos)) {
          screen.updateConfig(
             pkt.detectRange,

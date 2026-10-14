@@ -142,6 +142,7 @@ public final class MunitionRuntime {
             long pt=System.nanoTime();
             FlightKernel.sampleEnvironment(level.getSeed(),now,r.state.positionY,r.environment);
             CloseMissileCommand.arm(r);
+            AgmCommand.arm(r);
             // Motor timing is per physics tick, independent of staggered seeker observations.
             if(r.kind==com.yourname.radaraddon.ordnance.OrdinanceAssembly.KIND)
                 com.yourname.radaraddon.ordnance.OrdinanceIgnition.observe(level,r.representation,r.state,r.command);

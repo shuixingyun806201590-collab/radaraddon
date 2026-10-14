@@ -12,7 +12,12 @@ import com.google.gson.JsonParser;
 import com.google.gson.JsonSyntaxException;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.MenuProvider;
@@ -397,7 +402,32 @@ public class AIArtilleryBlockEntity extends BlockEntity implements MenuProvider 
     private void markUpdated() {
         if (level != null && !level.isClientSide) {
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+            if (level instanceof ServerLevel sl) {
+                for (ServerPlayer p : sl.players()) {
+                    if (p.containerMenu instanceof AIArtilleryMenu menu && worldPosition.equals(menu.getBlockPos())) {
+                        syncConfigToClient(p);
+                    }
+                }
+            }
         }
+    }
+
+    @Override
+    public Packet<ClientGamePacketListener> getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    @Override
+    public void onDataPacket(Connection net, ClientboundBlockEntityDataPacket pkt) {
+        CompoundTag tag = pkt.getTag();
+        if (tag != null) handleUpdateTag(tag);
+    }
+
+    public void applyClientStatus(int state, int cooldownTimer, int barrageTimer, int lockTimer) {
+        this.state = state;
+        this.cooldownTimer = cooldownTimer;
+        this.barrageTimer = barrageTimer;
+        this.lockTimer = lockTimer;
     }
 
     @Override

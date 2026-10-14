@@ -71,6 +71,7 @@ public class Agm1tansheEntity extends AbstractArrow implements ItemSupplier {
 			com.yourname.radaraddon.BreadMissileVsSafety.unstickLaunchCollision(this);
 			return;
 		}
+		if (com.yourname.radaraddon.munition.runtime.MunitionRuntime.interceptImpact(this, entityHitResult.getLocation())) return;
 		super.onHitEntity(entityHitResult);
 		AgmexplodeProcedure.execute(this.level(), this.getX(), this.getY(), this.getZ(), this);
 	}
@@ -81,6 +82,7 @@ public class Agm1tansheEntity extends AbstractArrow implements ItemSupplier {
 			com.yourname.radaraddon.BreadMissileVsSafety.unstickLaunchCollision(this);
 			return;
 		}
+		if (com.yourname.radaraddon.munition.runtime.MunitionRuntime.interceptImpact(this, blockHitResult.getLocation())) return;
 		if (!this.level().getFluidState(blockHitResult.getBlockPos()).isEmpty()) {
 			com.yourname.radaraddon.BreadMissileVsSafety.unstickLaunchCollision(this);
 			return;
@@ -90,7 +92,13 @@ public class Agm1tansheEntity extends AbstractArrow implements ItemSupplier {
 	}
 
 	@Override
+	public boolean shouldBeSaved() {
+		return !com.yourname.radaraddon.munition.runtime.MunitionRuntime.managed(this) && super.shouldBeSaved();
+	}
+
+	@Override
 	public void tick() {
+		if (com.yourname.radaraddon.munition.runtime.MunitionRuntime.entityTick(this)) return;
 		super.tick();
 		Agm1trailProcedure.execute(this.level(), this.getX(), this.getY(), this.getZ(), this);
 		if (this.inGround) {

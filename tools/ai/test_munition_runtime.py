@@ -108,8 +108,20 @@ public class Closemissile1tansheEntity extends Projectile {public Closemissile1t
     "com/yourname/radaraddon/bread/entity/GlidebombtansheEntity.java": r'''package com.yourname.radaraddon.bread.entity;
 import net.minecraft.world.entity.projectile.Projectile;import net.minecraft.server.level.ServerLevel;
 public class GlidebombtansheEntity extends Projectile {public GlidebombtansheEntity(Object type,ServerLevel l){super(l);} public void onHitEntity(net.minecraft.world.phys.EntityHitResult hit){} }''',
+    "com/yourname/radaraddon/bread/entity/Agm1tansheEntity.java": r'''package com.yourname.radaraddon.bread.entity;
+import net.minecraft.world.entity.projectile.Projectile;import net.minecraft.server.level.ServerLevel;
+public class Agm1tansheEntity extends Projectile {public Agm1tansheEntity(Object type,ServerLevel l){super(l);} public void onHitEntity(net.minecraft.world.phys.EntityHitResult hit){} }''',
+    "com/yourname/radaraddon/bread/entity/Agm2tansheEntity.java": r'''package com.yourname.radaraddon.bread.entity;
+import net.minecraft.world.entity.projectile.Projectile;import net.minecraft.server.level.ServerLevel;
+public class Agm2tansheEntity extends Projectile {public Agm2tansheEntity(Object type,ServerLevel l){super(l);} public void onHitEntity(net.minecraft.world.phys.EntityHitResult hit){} }''',
+    "com/yourname/radaraddon/bread/entity/Agm3tansheEntity.java": r'''package com.yourname.radaraddon.bread.entity;
+import net.minecraft.world.entity.projectile.Projectile;import net.minecraft.server.level.ServerLevel;
+public class Agm3tansheEntity extends Projectile {public Agm3tansheEntity(Object type,ServerLevel l){super(l);} public void onHitEntity(net.minecraft.world.phys.EntityHitResult hit){} }''',
+    "com/yourname/radaraddon/bread/entity/Agm4tansheEntity.java": r'''package com.yourname.radaraddon.bread.entity;
+import net.minecraft.world.entity.projectile.Projectile;import net.minecraft.server.level.ServerLevel;
+public class Agm4tansheEntity extends Projectile {public Agm4tansheEntity(Object type,ServerLevel l){super(l);} public void onHitEntity(net.minecraft.world.phys.EntityHitResult hit){} }''',
     "com/yourname/radaraddon/bread/init/MianbaosModernwarfareModEntities.java": r'''package com.yourname.radaraddon.bread.init;
-public class MianbaosModernwarfareModEntities {public static final Holder BOMBTANSHE=new Holder(),ROCKETSTANSHEWU=new Holder(),MEDIUM_BOMBTANSHE=new Holder(),CLOSEMISSILE_1TANSHE=new Holder(),GLIDEBOMBTANSHE=new Holder();public static class Holder {public Object get(){return this;}} }''',
+public class MianbaosModernwarfareModEntities {public static final Holder BOMBTANSHE=new Holder(),ROCKETSTANSHEWU=new Holder(),MEDIUM_BOMBTANSHE=new Holder(),CLOSEMISSILE_1TANSHE=new Holder(),GLIDEBOMBTANSHE=new Holder(),AGM_1TANSHE=new Holder(),AGM_2TANSHE=new Holder(),AGM_3TANSHE=new Holder(),AGM_4TANSHE=new Holder();public static class Holder {public Object get(){return this;}} }''',
     "com/yourname/radaraddon/WeaponFlightChunkSupport.java": r'''package com.yourname.radaraddon;
 import java.util.UUID;import net.minecraft.server.level.ServerLevel;
 public class WeaponFlightChunkSupport {public static void forget(ServerLevel l,UUID u){} }''',
@@ -229,7 +241,7 @@ def main():
     files = [source / "flight" / (n + ".java") for n in
              ("MunitionProfile", "MunitionState", "FlightCommand", "FlightGuidance", "ControlSurfaceProfile", "FlightMassCenters", "FlightAssemblyInput", "FlightAssemblyModule", "FlightAssemblyEngine", "EnvironmentSnapshot", "FlightStepResult", "FlightScratch")]
     files.extend(source / "munition/runtime" / (n + ".java") for n in
-                 ("MunitionRecord", "MunitionHandle", "MunitionCodec", "MunitionSavedData", "RepresentationAdapter", "CloseMissileCommand", "GlideBombGuidance", *REGISTRY_NAMES))
+                 ("MunitionRecord", "MunitionHandle", "MunitionCodec", "MunitionSavedData", "RepresentationAdapter", "CloseMissileCommand", "AgmCommand", "GlideBombGuidance", *REGISTRY_NAMES))
     with tempfile.TemporaryDirectory(prefix="radar-munition-runtime-") as folder:
         generated = []
         for name, body in STUBS.items():

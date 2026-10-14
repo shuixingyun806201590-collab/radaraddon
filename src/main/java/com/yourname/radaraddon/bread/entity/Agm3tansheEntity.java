@@ -67,18 +67,26 @@ public class Agm3tansheEntity extends AbstractArrow implements ItemSupplier {
 
 	@Override
 	public void onHitEntity(EntityHitResult entityHitResult) {
+		if (com.yourname.radaraddon.munition.runtime.MunitionRuntime.interceptImpact(this, entityHitResult.getLocation())) return;
 		super.onHitEntity(entityHitResult);
 		AgmexplodeProcedure.execute(this.level(), this.getX(), this.getY(), this.getZ(), this);
 	}
 
 	@Override
 	public void onHitBlock(BlockHitResult blockHitResult) {
+		if (com.yourname.radaraddon.munition.runtime.MunitionRuntime.interceptImpact(this, blockHitResult.getLocation())) return;
 		super.onHitBlock(blockHitResult);
 		AgmexplodeProcedure.execute(this.level(), this.getX(), this.getY(), this.getZ(), this);
 	}
 
 	@Override
+	public boolean shouldBeSaved() {
+		return !com.yourname.radaraddon.munition.runtime.MunitionRuntime.managed(this) && super.shouldBeSaved();
+	}
+
+	@Override
 	public void tick() {
+		if (com.yourname.radaraddon.munition.runtime.MunitionRuntime.entityTick(this)) return;
 		super.tick();
 		Agm1trailProcedure.execute(this.level(), this.getX(), this.getY(), this.getZ(), this);
 		if (this.inGround) {
