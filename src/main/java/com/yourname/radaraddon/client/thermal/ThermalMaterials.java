@@ -28,7 +28,14 @@ public final class ThermalMaterials {
         // Cold ships still have surface contrast. Never replace a hull with its broadphase box.
         var key=ForgeRegistries.BLOCKS.getKey(s.getBlock());
         String name=key==null?"":key.getPath();
-        if(ship&&(name.contains("engine")||name.contains("motor")||name.contains("turbine")||name.contains("exhaust")))return 187;
-        return ship?149:0;
+        // Engine rooms, stacks and propulsion read as hot spots, so a hull is not one flat grey slab.
+        if(ship&&isPowerplant(name))return 218;
+        return ship?142:0;
     }
+    static boolean isPowerplant(String name){
+        for(String part:POWERPLANT)if(name.contains(part))return true;
+        return false;
+    }
+    private static final String[] POWERPLANT={"engine","motor","turbine","exhaust","thruster","jet","propeller","rotor",
+            "boiler","burner","furnace","smokestack","funnel","chimney","generator","reactor","helm"};
 }

@@ -12,6 +12,7 @@ in vec2 texCoord;
 out vec4 fragColor;
 
 float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+float lumaAt(vec2 uv) { return luma(texture(DiffuseSampler, uv).rgb); }
 
 float hash(vec2 p) {
     p = fract(p * vec2(123.34, 456.21));
@@ -29,38 +30,68 @@ bool visibleHeat(vec2 uv, out float temperature) {
     return heat.a > 0.5 && sd < 0.9999999 && abs(hd - sd) <= tolerance;
 }
 
+// Brightest visible hot neighbour on a ring; nothing glows through a wall.
+float ring(vec2 px, float radius) {
+    float best = 0.0;
+    for (int i = 0; i < 8; i++) {
+        float a = float(i) * 0.785398 + radius * 0.37;
+        float t;
+        if (visibleHeat(texCoord + vec2(cos(a), sin(a)) * px * radius, t)) best = max(best, t);
+    }
+    return best;
+}
+
 void main() {
     vec2 px = 1.0 / InSize;
-    float base = luma(texture(DiffuseSampler, texCoord).rgb);
+    float base = clamp(lumaAt(texCoord), 0.0, 1.0);
     float sd = texture(SceneDepth, texCoord).r;
     bool sky = sd >= 0.9999999;
-    // High-pass of the visible scene keeps terrain and hull texture readable without using colour as heat.
-    float mean = 0.25 * (luma(texture(DiffuseSampler, texCoord + vec2(px.x * 2.0, 0.0)).rgb)
-            + luma(texture(DiffuseSampler, texCoord - vec2(px.x * 2.0, 0.0)).rgb)
-            + luma(texture(DiffuseSampler, texCoord + vec2(0.0, px.y * 2.0)).rgb)
-            + luma(texture(DiffuseSampler, texCoord - vec2(0.0, px.y * 2.0)).rgb));
-    float detail = clamp(base - mean, -0.25, 0.25);
-    // Background: subdued, sky colder than anything on the ground.
-    float ambient = sky ? 0.035 : mix(0.09, 0.33, sqrt(clamp(base, 0.0, 1.0))) + detail * 0.35;
+
+    // Two-scale unsharp mask: imagers look crisp, with hard edges on hulls, blocks and shorelines.
+    float nearMean = 0.25 * (lumaAt(texCoord + vec2(px.x * 2.0, 0.0)) + lumaAt(texCoord - vec2(px.x * 2.0, 0.0))
+            + lumaAt(texCoord + vec2(0.0, px.y * 2.0)) + lumaAt(texCoord - vec2(0.0, px.y * 2.0)));
+    float wideMean = 0.25 * (lumaAt(texCoord + px * vec2(6.0, 6.0)) + lumaAt(texCoord + px * vec2(-6.0, 6.0))
+            + lumaAt(texCoord + px * vec2(6.0, -6.0)) + lumaAt(texCoord + px * vec2(-6.0, -6.0)));
+    float detail = clamp((base - nearMean) * 0.7 + (base - wideMean) * 0.35, -0.3, 0.3);
+
+    float signal;
+    if (sky) {
+        // Coldest thing in the picture, a touch warmer towards the horizon (texCoord.y = 0 at the bottom).
+        signal = mix(0.08, 0.025, clamp(texCoord.y * 1.4, 0.0, 1.0));
+    } else {
+        // Background: wide but calm grey range so terrain reads; distance washes towards haze.
+        float ground = 0.11 + 0.30 * smoothstep(0.02, 0.85, base) + detail * 0.55;
+        float haze = smoothstep(0.9990, 0.99998, sd);
+        signal = mix(ground, 0.17 + detail * 0.15, haze * 0.65);
+    }
 
     float temperature;
-    float signal;
     if (visibleHeat(texCoord, temperature)) {
-        // Hot objects keep their own form: modulate temperature by visible shading, never by hue.
-        signal = temperature * (0.82 + 0.30 * clamp(base, 0.0, 1.0)) + detail * 0.25;
+        // Hot objects keep their own form: modulate temperature by visible shading and edges, never by hue.
+        signal = temperature * (0.78 + 0.34 * base) + detail * 0.35;
     } else {
-        // Sensor bloom from visible hot neighbours only, so nothing glows through a wall.
-        float halo = 0.0;
-        for (int i = 0; i < 8; i++) {
-            float a = float(i) * 0.785398;
-            float neighbour;
-            if (visibleHeat(texCoord + vec2(cos(a), sin(a)) * px * 3.0, neighbour)) halo = max(halo, neighbour);
-        }
-        signal = halo > ambient ? mix(ambient, halo, 0.35) : ambient;
+        // Sensor bloom: a tight ring for any heat, a wider soft ring only for really hot sources.
+        float nearHot = ring(px, 3.0);
+        float farHot = ring(px, 7.0);
+        float glow = max(nearHot * 0.45, max(farHot - 0.55, 0.0) * 0.9);
+        signal = max(signal, mix(signal, max(nearHot, farHot), clamp(glow, 0.0, 0.6)));
     }
-    // Imager grain, refreshed 24 times a second.
-    signal += (hash(floor(texCoord * InSize) + floor(Time * 24.0) * vec2(17.0, 59.0)) - 0.5) * 0.03;
+
+    // Gentle S-curve for the punchy look of a real pod picture.
     signal = clamp(signal, 0.0, 1.0);
-    if (Polarity > 0.5) signal = 1.0 - signal;
+    signal = mix(signal, signal * signal * (3.0 - 2.0 * signal), 0.35);
+
+    // Detector noise: 24 Hz temporal grain plus a faint fixed column pattern.
+    vec2 cell = floor(texCoord * InSize);
+    signal += (hash(cell + floor(Time * 24.0) * vec2(17.0, 59.0)) - 0.5) * 0.024;
+    signal += (hash(vec2(cell.x, 7.0)) - 0.5) * 0.010;
+    signal = clamp(signal, 0.0, 1.0);
+
+    // Black-hot keeps the background a mid-light grey so white symbology stays readable.
+    if (Polarity > 0.5) signal = 0.08 + 0.74 * (1.0 - signal);
+
+    // Optics fall-off at the corners.
+    vec2 d = texCoord - 0.5;
+    signal *= 1.0 - 0.22 * dot(d, d) * 2.0;
     fragColor = vec4(vec3(signal), 1.0);
 }

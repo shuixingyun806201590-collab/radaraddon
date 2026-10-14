@@ -61,12 +61,7 @@ public final class LaserPodHudRenderer {
             int prevPhos = HmdSymbology.pushPhos(0xF2F2F2);
             try {
                 com.yourname.radaraddon.client.eo.EoTgpHud.draw(g, w, h);
-                if (com.yourname.radaraddon.client.eo.EoTgpHud.full()) {
-                    drawRwr(g, 52, Math.max(86, h / 2 - 78));
-                    drawRackList(g, 8, Math.max(160, h / 2 - 8));
-                    drawEsm(g, w - 132, Math.max(36, h / 2 - 78));
-                    drawInflight(g, w - 140, Math.max(160, h / 2 - 8));
-                }
+                if (com.yourname.radaraddon.client.eo.EoTgpHud.full()) drawSidePanels(g, w, h);
                 com.yourname.radaraddon.client.eo.EoSeekerPreview.draw(g, w, h);
             } finally {
                 HmdSymbology.PHOS = prevPhos;
@@ -77,17 +72,31 @@ public final class LaserPodHudRenderer {
         try {
             com.yourname.radaraddon.client.eo.EoTgpHud.drawWingman(
                     g, w, h, LaserPodClientController.clientProfile.labelZh, wingmanHint());
-            if (com.yourname.radaraddon.client.eo.EoTgpHud.full()) {
-                drawRwr(g, 52, Math.max(86, h / 2 - 78));
-                drawRackList(g, 8, Math.max(160, h / 2 - 8));
-                drawEsm(g, w - 132, Math.max(36, h / 2 - 78));
-                drawInflight(g, w - 140, Math.max(160, h / 2 - 8));
-            }
+            if (com.yourname.radaraddon.client.eo.EoTgpHud.full()) drawSidePanels(g, w, h);
             if (LaserPodClientController.clientProfile == com.yourname.radaraddon.wingman.WingmanPodProfile.LOYAL) {
                 drawLoyalTd(g, w, h);
             }
             drawFireLamp(g, cx, cy);
             com.yourname.radaraddon.client.eo.EoSeekerPreview.draw(g, w, h);
+        } finally {
+            HmdSymbology.PHOS = prev;
+        }
+    }
+
+    /**
+     * Full-display side panels, each in its own quadrant clear of the crosshair line and the chrome
+     * ({@link com.yourname.radaraddon.client.eo.EoTgpPanels}); a panel that does not fit is skipped. Drawn a step
+     * dimmer than the pod symbology so the picture stays the focus.
+     */
+    private static void drawSidePanels(GuiGraphics g, int w, int h) {
+        var layout = com.yourname.radaraddon.client.eo.EoTgpLayout.of(w, h);
+        var p = com.yourname.radaraddon.client.eo.EoTgpPanels.of(layout);
+        int prev = HmdSymbology.pushPhos(0xB9C3C3);
+        try {
+            if (p.rwr) drawRwr(g, p.rwrX, p.rwrY);
+            if (p.stores) drawRackList(g, p.storesX, p.storesY);
+            if (p.esm) drawEsm(g, p.esmX, p.esmY);
+            if (p.infl) drawInflight(g, p.inflX, p.inflY);
         } finally {
             HmdSymbology.PHOS = prev;
         }
