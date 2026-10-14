@@ -9,4 +9,4 @@
 半径 96 的爆炸曾对每个区块各加一张 `EVENT(2,true)` 票（最多 169 张）。`release(COLLISION)` 扫全表。等待中的逻辑弹不涨寿命，永不过期。实体推进只认 kind 3 `owns`。
 
 ## 修复
-落点一张票，`addRegionTicket` 距离 `ceil(r/16)`。`byOwner` 索引；无 COLLISION 键则 `release` 直接返回。非 EVENT 等待 200 tick 隔离；EVENT 40 tick 按已加载部分结算。推进守卫改 `MunitionRuntime.managed`。无逻辑弹一段时间后关基础高度，停服复位。预测服务冻结未接线。
+落点一张票，`addRegionTicket` 距离 `ceil(r/16)`。提交前仍等 **eventRadius 覆盖到的全部区块** `getChunkNow`（飞行段 `requiredChunks` 一并等），超时才降级计数，爆炸半径数值不变。`byOwner` 索引；无 COLLISION 键则 `release` 直接返回。非 EVENT 等待 200 tick 隔离；EVENT 40 tick 按已加载部分结算。推进守卫改 `MunitionRuntime.managed`。空闲按维度 `discard(level)`；全局 `setEnabled(false)` 仅停服。预测服务冻结未接线。

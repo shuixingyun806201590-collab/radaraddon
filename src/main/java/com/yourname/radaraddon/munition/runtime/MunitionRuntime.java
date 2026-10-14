@@ -114,7 +114,10 @@ public final class MunitionRuntime {
         if(lastTick==now) { metrics.duplicateTicks++; return; }
         lastTick=now;
         if(data.records.isEmpty()) {
-            if(++emptyTicks>=HEIGHT_IDLE_TICKS)AmmoBaseHeightService.setEnabled(false);
+            if(++emptyTicks>=HEIGHT_IDLE_TICKS) {
+                emptyTicks=HEIGHT_IDLE_TICKS;
+                AmmoBaseHeightService.discard(level);
+            }
             MunitionNetwork.sync(level,records(),metrics); return;
         }
         emptyTicks=0;
@@ -282,6 +285,15 @@ public final class MunitionRuntime {
         }
         terminate(r);
     }
+    private boolean eventAreaReady(Vec3 impact, int radius) {
+        int minX=(int)Math.floor(impact.x-radius)>>4,maxX=(int)Math.floor(impact.x+radius)>>4;
+        int minZ=(int)Math.floor(impact.z-radius)>>4,maxZ=(int)Math.floor(impact.z+radius)>>4;
+        for(int x=minX;x<=maxX;x++) for(int z=minZ;z<=maxZ;z++) {
+            ChunkPos cp=new ChunkPos(x,z);
+            if(level.getChunkSource().getChunkNow(x,z)==null || !level.areEntitiesLoaded(cp.toLong())) return false;
+        }
+        return true;
+    }
     private boolean eventWaitExpired(MunitionRecord r) {
         if(r.eventWaitTicks>=EVENT_WAIT_LIMIT_TICKS) return true;
         r.waitingTerrain=true;
@@ -323,18 +335,22 @@ public final class MunitionRuntime {
             RepresentationAdapter.apply(r.representation,r);
             return;
         }
-        // One ticket at the impact chunk; distance covers eventRadius. Blast math is unchanged.
+        // One ticket at the impact chunk; wait until every eventRadius chunk is present. Blast math is unchanged.
         int radius=r.definition.eventRadius();
         BlockPos impactBlock=BlockPos.containing(r.impact);
         ChunkPos impactChunk=new ChunkPos(impactBlock.getX()>>4,impactBlock.getZ()>>4);
         AmmoChunkLeases.request(level,r.id,impactChunk,LeasePurpose.EVENT,AmmoChunkLeases.eventTicketRadius(radius));
-        boolean impactReady=level.getChunkSource().getChunkNow(impactChunk.x,impactChunk.z)!=null
-                && level.areEntitiesLoaded(impactChunk.toLong());
-        if(!impactReady && !eventWaitExpired(r)) return;
+        if(!eventAreaReady(r.impact,radius) && !eventWaitExpired(r)) return;
         if(r.contact!=null && r.definition.contactHandler()!=MunitionContactHandler.DETONATE) {
             interactionFrame.candidates(new AABB(r.contact.from(),r.contact.to()),shipCandidates);
             TerrainResult exact=AmmoTerrainProvider.queryFlight(level,r.contact.from(),r.contact.to(),BreadMissileVsSafety.launchShipId(r.representation),false,shipCandidates);
-            if(!exact.exact() && !eventWaitExpired(r)) return;
+            if(!exact.exact()) {
+                for(ChunkPos cp:exact.requiredChunks()) {
+                    if(level.getChunkSource().getChunkNow(cp.x,cp.z)==null)
+                        AmmoChunkLeases.request(level,r.id,cp,LeasePurpose.COLLISION);
+                }
+                if(!eventWaitExpired(r)) return;
+            }
             if(exact.exact()) {
             if(!exact.hasHit()) { resumeAfterContact(r); return; }
             r.contact=new MunitionContact(r.contact.from(),r.contact.to(),exact.hit());

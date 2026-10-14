@@ -138,6 +138,14 @@ public class FarRuntimeHarness {
   for(int n=0;n<24;n++)tick(ev);
   check(AmmoChunkLeases.eventTicketRadius(96)==6&&AmmoChunkLeases.active(ev,LeasePurpose.EVENT)<=1,"radius-96 event uses one ticket");
   check(!bomb.terminated,"event still waits without entity tick");
+  ServerLevel sparse=new ServerLevel();sparse.entitiesReady=true;load(sparse,0,0);
+  MunitionRecord edge=add(sparse,1,0);edge.pendingImpact=true;edge.impact=edge.position();
+  tick(sparse);
+  check(!edge.terminated&&MunitionRuntime.get(sparse).metrics.eventWaits>=1,"event waits for every eventRadius chunk not just the impact cell");
+  AmmoBaseHeightService.setEnabled(true);
+  ServerLevel idle=new ServerLevel();
+  for(int n=0;n<110;n++){idle.time++;MunitionRuntime.get(idle).tick();}
+  check(AmmoBaseHeightService.enabled(),"empty dimension idle discards that dimension only and does not disable the height service");
   MunitionRuntime.clearAll();AmmoChunkLeases.clearAll();AmmoBaseHeightService.setEnabled(false);
   System.out.println("PASS "+checks+" actual-runtime far-flight assertions (stubbed world/VS)");
  }

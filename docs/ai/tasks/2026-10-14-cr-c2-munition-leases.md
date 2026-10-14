@@ -1,6 +1,6 @@
 # C2 弹药运行时：区块票粒度、租约索引、等待弹过期
 
-- 类型：**代码**（完成后交 [G1](2026-10-14-cr-g1-munition-stress.md)/[G2](2026-10-14-cr-g2-chunk-baseline.md) 实测）｜优先：高｜owner：待指定｜reviewer：GPT 或 Claude
+- 类型：**代码**（完成后交 [G1](2026-10-14-cr-g1-munition-stress.md)/[G2](2026-10-14-cr-g2-chunk-baseline.md) 实测）｜优先：高｜状态：已按审查改｜owner：Grok｜reviewer：GPT 或 Claude
 - 基线：main `b69fbb0`｜相关：[runtime](2026-10-12-munition-runtime.md)、[terrain-followup](2026-10-12-munition-terrain-followup.md)、[final-audit](2026-10-12-munition-final-audit.md)
 
 ## 问题（已核实）
@@ -34,3 +34,11 @@
 - 高：`MunitionRuntime.java:116-122` 空维度累计 100 tick 后调用全局 `AmmoBaseHeightService.setEnabled(false)`，清空所有维度高度缓存。下界/末地常年无弹，主世界每拍被清空又重开，近似地形永远拿不到结果。须按维度统计、全部空闲才关。
 - 高：`MunitionRuntime.java:326-329` EVENT 就绪检查从整个 `eventRadius` 缩成只查落点区块，并删去 `requiredChunks`/命中格区块租约（:333、:345），超时后无条件提交，违反本卡“结算范围不变，只改加载方式”。
 - EVENT 一票、owner→keys 索引、等待上限、`managed()` 守卫、预测服务冻结可保留。
+
+## 返修（2026-10-14，未验收）
+合入 `origin/main` `5d68e7c` 后在 `cr-rework-half` 单独提交本卡。
+
+- 空维度只对该维 `AmmoBaseHeightService.discard(level)`；`setEnabled(false)` 仅 `ServerStopped`/`clearAll`。
+- EVENT 仍落点一张票；提交前等 eventRadius 内全部区块 `getChunkNow`+实体就绪；飞行段 `requiredChunks` 未加载则等，超时降级计数。爆炸半径数值不变。
+- 替身：`test_munition_farflight_runtime.py` 17（含全半径等待 + 空维不关高度服务）、`test_munition_terrain.py` 173、`test_munition_runtime.py` 70；其余 `test_munition_*` 除空间索引（C10 `AamSalvoCoordinator` 替身缺口，非本卡）通过。
+- `reobfJar --offline` + `sealCores`：`radar-standalone-1.5.5.jar` **58021053** SHA256 `FCFE84E37323D84166174B82A1A7651E2574B51FF607B1B766D8A328D76A1AEB`；协议 **353**。G1/G2 运行待验。不写已验收。
