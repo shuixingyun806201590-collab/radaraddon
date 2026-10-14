@@ -69,7 +69,11 @@ public final class EoStationRuntime {
                 else selectedSource=p.source(); // Keep the requested identity even while absent; never silently keep an old emitter.
                 seeker.clear();launch=null;weaponState="配置确认中";seeking=true;pod.setChanged();reason="下一发配置已更新";
             }
-            case FIRE -> reason=pod.tryFireSelectedRack(player);
+            case FIRE -> {
+                reason=pod.tryFireSelectedRack(player);
+                // The HUD shows reasons only when the track is lost; a refused release must still be seen.
+                if(reason!=null&&!reason.isEmpty())player.displayClientMessage(net.minecraft.network.chat.Component.literal(reason),true);
+            }
             case DESIGNATE_GPS -> reason=designateGps(level,player);
             case EXIT -> {pod.setUser(null);return;}
             default -> {}

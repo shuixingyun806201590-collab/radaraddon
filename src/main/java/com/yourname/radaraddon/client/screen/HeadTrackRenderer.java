@@ -248,8 +248,22 @@ public class HeadTrackRenderer {
     }
 
     /** 火箭巢按住 X 连发；空空 X/空格开预热圈，锁定后空格发射，未锁空格关圈；其余导弹/航弹仍是点按 X + 15 tick。 */
+    private static boolean wasRackSeekerDown;
+
     private static void tickHudFire(BlockPos pos) {
         if (pos == null) return;
+        // I: look out of the selected weapon's seeker while it is still on the pylon (MITL before release).
+        boolean rackKey = com.yourname.radaraddon.client.eo.EoKeys.down(com.yourname.radaraddon.client.eo.EoKeys.RACK_SEEKER);
+        if (rackKey && !wasRackSeekerDown) {
+            var p = HudRadarScope.selectedPylon(pos);
+            if (p != null && p.loaded() && p.pos() != null && com.yourname.radaraddon.LaserPodRackScan.isOpticalSeekerKind(p.kind())) {
+                com.yourname.radaraddon.client.LaserPodClientController.enterRackSeeker(p.pos());
+            } else if (Minecraft.getInstance().player != null) {
+                Minecraft.getInstance().player.displayClientMessage(
+                        net.minecraft.network.chat.Component.literal("§e选中挂架没有导引头视角"), true);
+            }
+        }
+        wasRackSeekerDown = rackKey;
         if (HudRadarScope.selectedStoreIsOrdinance(pos)) {
             if (AamWarmupClient.isWarm()) AamWarmupClient.reset();
             while (KeyBindings.HUD_FIRE.consumeClick()) {
