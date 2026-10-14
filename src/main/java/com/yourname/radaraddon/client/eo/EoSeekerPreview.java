@@ -14,9 +14,14 @@ public final class EoSeekerPreview {
 
     public static void draw(GuiGraphics g, int width, int height) {
         var slot = MitlFlightRoster.selectedSlot();
-        if (slot == null) return;
+        if (slot == null && !RackSeekerTile.active()) return;
         EoTgpPanels p = EoTgpPanels.of(EoTgpLayout.of(width, height), true);
         if (!p.preview) return;
+        if (slot == null) {
+            // Nothing in flight: the selected rack's seeker, slaved to the pod's line of sight.
+            RackSeekerTile.draw(g, p.previewX, p.previewY, p.previewSize);
+            return;
+        }
         var mc = Minecraft.getInstance();
         MissileChaseFeedCapture.requestSelected(slot);
         int x = p.previewX, y = p.previewY, size = p.previewSize;

@@ -254,16 +254,18 @@ public class HeadTrackRenderer {
         if (pos == null) return;
         // I: look out of the selected weapon's seeker while it is still on the pylon (MITL before release).
         boolean rackKey = com.yourname.radaraddon.client.eo.EoKeys.down(com.yourname.radaraddon.client.eo.EoKeys.RACK_SEEKER);
-        if (rackKey && !wasRackSeekerDown) {
-            var p = HudRadarScope.selectedPylon(pos);
-            if (p != null && p.loaded() && p.pos() != null && com.yourname.radaraddon.LaserPodRackScan.isOpticalSeekerKind(p.kind())) {
-                com.yourname.radaraddon.client.LaserPodClientController.enterRackSeeker(p.pos());
-            } else if (Minecraft.getInstance().player != null) {
-                Minecraft.getInstance().player.displayClientMessage(
-                        net.minecraft.network.chat.Component.literal("§e选中挂架没有导引头视角"), true);
-            }
-        }
+        if (rackKey && !wasRackSeekerDown) com.yourname.radaraddon.client.eo.RackSeekerTile.toggleControl();
         wasRackSeekerDown = rackKey;
+        // Uncaged rack seeker: the fire key releases from its lock (server checks the seeker contract).
+        if (com.yourname.radaraddon.client.eo.RackSeekerTile.controlling()) {
+            while (KeyBindings.HUD_FIRE.consumeClick()) {
+                if (fireCoolTicks <= 0) {
+                    com.yourname.radaraddon.client.eo.RackSeekerTile.fire();
+                    fireCoolTicks = 15;
+                }
+            }
+            return;
+        }
         if (HudRadarScope.selectedStoreIsOrdinance(pos)) {
             if (AamWarmupClient.isWarm()) AamWarmupClient.reset();
             while (KeyBindings.HUD_FIRE.consumeClick()) {

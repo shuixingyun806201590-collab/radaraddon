@@ -157,7 +157,6 @@ public final class LaserPodClientController {
     private static boolean wasFDown = false;
     private static boolean wasLaseKeyDown = false;
     private static boolean wasGpsKeyDown = false;
-    private static boolean wasRackSeekerDown = false;
     private static boolean wasGDown = false;
     private static boolean wasTDown = false;
     private static boolean wasNDown = false;
@@ -371,8 +370,6 @@ public final class LaserPodClientController {
             MissileChaseCamController.enterSlot(slot, true);
             return;
         }
-        // Nothing in flight: the selected weapon's own seeker, still on its rail.
-        if (enterSelectedRackSeeker(false)) return;
         Entity target = MissileChaseCamController.pickMissile();
         if (target == null) {
             onFeedback("§e附近无可控弹药");
@@ -381,36 +378,13 @@ public final class LaserPodClientController {
         MissileChaseCamController.enterMitl(target);
     }
 
-    /** The pod's selected rack, if it holds a weapon with its own seeker. */
+    /** The pod's selected rack, if it holds a weapon with its own seeker (shown slaved in the corner tile). */
     @javax.annotation.Nullable
-    private static BlockPos selectedSeekerRack() {
+    public static BlockPos selectedSeekerRack() {
         int i = getSelectedRack();
         if (rackSlots == null || i < 0 || i >= rackSlots.size()) return null;
         var e = rackSlots.get(i);
         return e != null && e.loaded() && com.yourname.radaraddon.LaserPodRackScan.isOpticalSeekerKind(e.kind()) ? e.rackPos() : null;
-    }
-
-    private static boolean enterSelectedRackSeeker(boolean explain) {
-        BlockPos rack = selectedSeekerRack();
-        if (rack == null) {
-            if (explain) onFeedback("§e选中挂架没有导引头视角");
-            return false;
-        }
-        enterRackSeeker(rack);
-        return true;
-    }
-
-    /**
-     * Look out of a weapon's seeker while it is still on the rack (lock with F, fire from here). The server's
-     * rack adapter answers BEGIN with an enter packet; a laser-only weapon cannot be released from this view.
-     */
-    public static void enterRackSeeker(BlockPos rack) {
-        if (rack == null) return;
-        if (isActive()) exit();
-        armEnterFromGui();
-        com.yourname.radaraddon.eo.net.EoNetwork.send(new com.yourname.radaraddon.eo.net.EoIntentPacket(
-                rack, java.util.UUID.randomUUID(), 0, EoAction.BEGIN, 0, 0, .28f, 0, 1688, 0, null));
-        onFeedback("§a挂架导引头视角  F 锁定  开火键发射");
     }
 
     private static void announceRosterPick(MitlFlightSlot slot) {
@@ -1477,11 +1451,6 @@ public final class LaserPodClientController {
             sendCurrentAim(); EoClientSession.action(EoAction.LASER);
         }
         wasLaseKeyDown = laseKey;
-
-        // I = the selected rack's seeker view (from the pod: switch to that weapon's own head).
-        boolean rackKey = wingmanEntityId == 0 && EoKeys.down(EoKeys.RACK_SEEKER);
-        if (rackKey && !wasRackSeekerDown && !isRackView()) enterSelectedRackSeeker(true);
-        wasRackSeekerDown = rackKey;
 
         // M = GPS point from the pod (server uses its own track / boresight ground point). Wingman M stays "goto".
         boolean gpsKey = wingmanEntityId == 0 && EoKeys.down(EoKeys.GPS);

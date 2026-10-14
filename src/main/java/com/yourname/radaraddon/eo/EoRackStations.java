@@ -40,6 +40,11 @@ public final class EoRackStations {
             // A player can operate only one rack head; releasing does not mutate another player's view.
             for(var entry:devices.values())if(player.getUUID().equals(entry.getUser()))entry.setUser(null);
             candidate.setUser(player.getUUID());devices.put(packet.pos().immutable(),candidate);
+            if(packet.mode()==EoIntentPacket.BEGIN_SUBVIEW){
+                // Corner seeker tile: open the session at once and leave the player's own view alone.
+                candidate.eo().begin(player,packet.session());
+                return true;
+            }
             Direction face=RackVsLaunch.facing(level.getBlockState(packet.pos()));
             RadarAddonNetwork.sendToClient(player,new EnterLaserPodPacket(packet.pos(),face.getStepX(),face.getStepZ(),candidate.getZoom(),0,0,0,false));
             return true;
