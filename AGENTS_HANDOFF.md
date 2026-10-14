@@ -37,9 +37,9 @@
 `RadarAddonNetwork`、`ShipYardOps`、`ShipYardSnapshot`、`RecycleBinScreen`、`LaserPodRackScan`、`NukeSpectacleRenderer`。
 
 ## 最近结果（最多 3 条）
+- 2026-10-14：类加载/VMod/手办/地形只读，未改游戏。
 - 2026-10-13 GPT：补齐探针角度、停追锁存及回转历史统计；S1/S2静态通过。未测试/构建/部署。
 - 2026-10-12 GPT验收：修虚拟IR寻的、重复接入解析、点火错峰和尾烟。final_runtime36、registry65、client141、原核心/存档回归通过；封存g4core9408。GitHub main获用户授权；实机未验。
-- 2026-10-12：G3 低空哑弹替身仍有效。地形高度第3–7项未做。
 
 ## 去哪里查
 - 重要修复经验：[索引](工作经验/INDEX.md)；过程/失败试法在本任务卡，原始日志保留原路径。
