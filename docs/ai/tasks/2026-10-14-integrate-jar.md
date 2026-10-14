@@ -1,6 +1,6 @@
 # 整合包 `integrate-20261014`：一个 jar 装下目前已审的更新
 
-- 状态：待构建｜构建/部署：Grok（D:/5，`libs/` 只在本机）｜整合：Claude｜协议：主通道 **356**（源码 `RadarAddonNetwork`）
+- 状态：待构建｜构建/部署：Grok（D:/5，`libs/` 只在本机）｜整合：Claude｜协议：主通道 **356**（源码 `RadarAddonNetwork`）；EO 通道 **3**（`EoNetwork`）
 - 未合 main：等实测后再决定。打出来的包与旧 353 包不兼容，**双端同 jar、全退再进**；不用重新入库。
 
 ## 包含（按合并顺序）
@@ -10,6 +10,7 @@
 | `cr-rework-half` | C1 日志与隔离、C2 爆炸区块/高度缓存、C3 飞行票、C10 第3/4/6项、C7、G5 文档；含工坊 V2 存档 `78bab59` | 通过，运行待验 |
 | `ds-blocks-core` | 工坊 V2/学习 B2 生命周期修复 `1c413a9` + 积木编程核心 `bffba20` | Claude 自写，运行待验 |
 | `grok/missile-authority-ir` | 红外返修（会话/序号/预热，协议 356）+ HUD 拒绝原因 + TAOV 冷目标热度 | GPT/Claude 审，运行待验 |
+| `eo-fixes-20261014` | 导弹打船不破坏方块（船坞坐标爆心/船等待上限）；V 键回爆点；吊舱装定 GPS（M/面板，EO 通道协议 2→3）；弹头小窗不再卡进弹体、离架提示；弹头视角与小窗重画 | Claude 自写，运行待验 |
 | `cr-c8-c9` | C8 船体损伤事件/账本 + `/radar_diag shipdamage`；C9 战术层（目标预约、脱离/重整、轮转游标） | 代码通过；**本包即 G6 对战基准**，C9 合 main 前要数字 |
 
 ## 不包含
@@ -36,4 +37,8 @@
 1. 红外：锁 TAOV AI 机，圈下应 `WARM`→LOCK（不再 `COLD H0`）；发射后 `/radardiag irtrace` 截图。
 2. 吊舱：[G1–G6 清单](2026-10-14-eo-tgp-feel-grok.md) 1–8 项。
 3. C1–C3：AI 船持续工作、慢速 AGM 跨区块不冻、爆炸区块完整。
-4. G6（C9）：[基准卡](2026-10-14-cr-g6-ai-benchmark.md) 的击杀/损失比、同目标平均追击架数、交战时长、MSPT；打到 AI 船后 `/radar_diag shipdamage <id>` 应有攻击者与数量。
+4. 破坏：导弹打 AI 船、打地面各一发都应掉方块；`/radar_destruction status` 的 applied 增长、jobs 不堆积。
+5. V 键：一发炸后按 V 应提示无在途弹，不再飞回爆点。
+6. GPS：吊舱跟踪目标或对准地面按 M，状态区出现 `GPS SET`、画面有菱形；FCR 挂架的 GPS 武器可发射。
+7. 弹头小窗：刚发射显示 ON RAIL，离架后是弹头前方画面，看不到自己的弹体；V 全屏同。
+8. G6（C9）：[基准卡](2026-10-14-cr-g6-ai-benchmark.md) 的击杀/损失比、同目标平均追击架数、交战时长、MSPT；打到 AI 船后 `/radar_diag shipdamage <id>` 应有攻击者与数量。
