@@ -46,3 +46,58 @@
 - 推到远端分支 `grok/missile-authority-ir`，**不直接合 main**。写明 base/head SHA。
 - 附：文件与方法清单、完整测试命令和输出、`compileJava --offline` + `reobfJar --offline`（含 sealCores）结果。依赖缺失写 BLOCKED，不得写通过。
 - 代码结论与游戏实测结论分开写；未在游戏内复现的不能写“已修好”。
+
+## e6f0ac4 审查三项返修（2026-10-14）
+
+施工：worktree `D:/5-ir-rework`，基线 `e6f0ac4`，不合 main，不改 `g4-pr1-regression`。F2–F5 未重做。
+
+| 项 | 结论 | 说明 |
+|---|---|---|
+| P1 雷达弹被红外 ACK 空锁 | 代码 **PASS**，游戏 **运行待验** | `AamFireGate`：kind 13/16 要 CAPTURED 且 rack+seq 匹配；14/17/20 走雷达馈源锁，不发 `irObserve`。`AirborneRackFirePacket.evaluate` 仍只对 13/16。 |
+| P1 近距红石无事务删弹 | 代码 **PASS**，游戏 **运行待验** | `IrLaunchCueService.evaluateAutonomous` 光轴评估；已捕获 `PendingPgBind.begin`；未捕获走 LOAL，spawn 后不 `discard`。 |
+| P2 旧 ACK 污染新架 | 代码 **PASS**，游戏 **运行待验** | `SetHudCuesPacket`/`HandoffAckPacket` 带回 `requestSeq`；客户端同时校当前挂架和最新序号；换架/换种清 ACK。协议 **354→355**。 |
+
+文件：`AamFireGate`、`IrRackLaunchPolicy`、`AamWarmupClient`、`CloseMissile1rackgoProcedure`、`IrLaunchCueService.evaluateAutonomous`、`PendingPgBind.active`、`HandoffAckPacket`、`SetHudCuesPacket`、`ClientPacketHooks.handoffAck`、`RadarAddonNetwork`（仅协议字符串，无新主通道 id）。
+
+测试（未放宽旧断言）：
+- `python tools/ai/probe_ir_rules.py --jdk "C:\Program Files\BellSoft\LibericaJDK-17"` → ALL PASSED
+- `python tools/ai/test_aam_fire_gate.py --jdk "C:\Program Files\BellSoft\LibericaJDK-17"` → ALL PASSED
+
+构建：`compileJava --offline` 过；`reobfJar --offline` 含 `sealCores` 过。产物 `D:/5-ir-rework/build/libs/radar-standalone-1.5.5.jar`，SHA256 `51E76643B189FCE89607317F7F245B992E54B443A1E1851DB816A7EDA85C671D`，有 `f.dat`/`r.dat`/`p.dat`，无三个 Work.class。
+
+部署：**未覆盖三包**（交接现包是 G4，禁止占用 live jar）。中距空格、近距红石、换架 HUD 标运行待验。进游戏须双端同 355 jar 全退再进。未推远端（未收到 commit/push 指令）。
+
+## 延迟 ACK / 会话 / 红石预热（2026-10-14）
+
+355 精确序号匹配在 2 tick 往返下无法锁定。本轮在同一 worktree 上补时序，协议 **355→356**。不合 main，不覆盖三包。
+
+| 项 | 结论 | 说明 |
+|---|---|---|
+| P1 延迟回包锁不上 | 代码 **PASS**，游戏 **运行待验** | `issuedSeq`/`acceptedSeq` 分离。同会话、同挂架、`0 < ackSeq <= issued` 且不比已接受更旧即可收下。LOCK 看已接受 CAPTURED，不要求等于最新发出序号。 |
+| P2 重开/换架旧包冒充 | 代码 **PASS**，游戏 **运行待验** | `sessionEpoch` 关圈、重开、换架、换种 +1；观察/回执带回代次。旧会话 seq=1 不能锁新会话。 |
+| P2 红石跳过预热 | 代码 **PASS**，游戏 **运行待验** | `evaluateAutonomous` 走 `IrCaptureSession.get(0, rack)`。单脉冲 WARMUP + LOAL；连续两拍几何合格才 CAPTURED。 |
+
+测试：`probe_ir_rules.py`、`test_aam_fire_gate.py` ALL PASSED（含 2/4 tick 延迟、重开、A→B→A、红石单脉冲）。旧捕获规则/航弹断言未放宽。
+
+构建：`compileJava --offline` 过；`reobfJar --offline` 含 `sealCores` 过。产物 `D:/5-ir-rework/build/libs/radar-standalone-1.5.5.jar`，SHA256 `1ABA117245FACC0D9C17AB48136217B42B9911F668A1D65D3D77EEB639F4BBE7`，有 `f.dat`/`r.dat`/`p.dat`。协议 **356**，未覆盖三包。进游戏须双端同 356 jar 全退再进。未 commit/push。
+
+## GPT 复核与游戏验收卡（2026-10-14）
+
+**结论：本轮三项时序返修源码审查通过，可进入游戏验收；不代表整个 F0–F5 通过。** 审查对象为 `e6f0ac4` 基线之上的本地未提交返修，工作区 `D:/5-ir-rework`。本节提交只发布任务卡，不把本地源码或 jar 一并发布；远端基线源码不能当作协议 356 候选。
+
+- 源码核对：ACK 按会话、挂架与已发/已收序号窗口接受；LOCK 不再绑定最新发出序号。关闭重开、换架和换种更新会话。红石使用真实 `IrCaptureSession`，单拍预热，未捕获允许 LOAL。
+- GPT 实际重跑：上述 `probe_ir_rules.py` 和 `test_aam_fire_gate.py` 均 ALL PASSED，覆盖 2/4 tick 延迟、旧会话、A→B→A、红石单拍及第二拍。属于纯类测试，不是游戏网络或方块触发集成测试。
+- GPT 实际核对：候选 jar SHA256 与上节一致，源码协议 356。构建/封存成功为实施方记录，本轮没有重新构建；没有合 main、覆盖 G4 或部署。
+
+### 待执行游戏用例（全部 NOT_RUN）
+
+前提：测试端和服务器使用同一候选 jar，核对 SHA256/协议 356，全退再进。记录游戏/服务器版本、单人或专用服、网络延迟及诊断日志时间。
+
+- [ ] kind 14/17/20：雷达锁定后空格可发射，不依赖红外 ACK；无锁不能误显示可射。
+- [ ] kind 13/16：0/100/200ms 往返延迟持续观察，能够获得并保持有效 LOCK；冷目标、遮挡、视场外不得误锁。
+- [ ] 关闭重开、挂架 A→B→A、换弹种：在回包仍在途时操作，旧会话不能点亮新会话；重新有效观测后可正常锁定。
+- [ ] 红石单脉冲：未完成预热时弹体正常出生，不因缺绑定被删除，不冒充已捕获；检查离架后的自主搜索/捕获与制导。
+- [ ] 红石连续捕获：核对实际方块触发能否提供连续有效观测，再确认已捕获弹绑定正确目标。纯类“两拍”通过不等于持续供电自动完成预热。
+- [ ] 同时发射、断锁重获：每发目标与弹体身份一致，无重复扣弹、串弹或重复绑定。
+
+每项回填：弹种/挂架、操作步骤、延迟、预期与实际、PASS/FAIL、日志或录像定位。发现失败保留原日志，不以纯类测试替代实测。所有用例完成后单独给出游戏放行结论；合主线与部署另记。
