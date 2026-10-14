@@ -17,17 +17,27 @@ public final class WeaponDestruction {
         if(!Double.isFinite(power)||power<=0)return false;
         return submit(world,source,new Vec3(x,y,z),Vec3.ZERO,WarheadDestructionProfile.he(power),null);
     }
+    /**
+     * Many missile procedures pass the hit block's position, which on a VS ship is in shipyard space (about 2.8e7
+     * away). Every entry converts here, so a ship hit blasts the hull where it is in the world. A world point
+     * comes back unchanged; null means the ship has no transform and the event is abandoned.
+     */
+    static Vec3 worldCenter(net.minecraft.world.level.Level level,Vec3 center){
+        return BlastWorldPoint.worldOrNull(level,center);
+    }
     /** For entries whose old primary explosion was the only source of living damage. */
     public static boolean withEntityDamage(LevelAccessor world,Entity source,double x,double y,double z,double power){
         if(!Double.isFinite(power)||power<=0)return false;
         if(WeaponFxGate.skipForeign(source)||source!=null&&TaovNukeStrike.isNuclearWarhead(source))return false;
-        if(!(world instanceof ServerLevel server)||!allowStart(server,source,new Vec3(x,y,z),power))return false;
-        submitChecked(world,source,new Vec3(x,y,z),Vec3.ZERO,WarheadDestructionProfile.he(power),null,true);
+        if(!(world instanceof ServerLevel server))return false;
+        Vec3 at=worldCenter(server,new Vec3(x,y,z));
+        if(at==null||!allowStart(server,source,at,power))return false;
+        submitChecked(world,source,at,Vec3.ZERO,WarheadDestructionProfile.he(power),null,true);
         if(source!=null){
             if(source.getPersistentData().getBoolean("radaraddon_destruction_living"))return false;
             source.getPersistentData().putBoolean("radaraddon_destruction_living",true);
         }
-        WeaponEntityBlast.apply(server,source,new Vec3(x,y,z),(float)power);
+        WeaponEntityBlast.apply(server,source,at,(float)power);
         return true;
     }
     public static boolean directed(LevelAccessor world,Entity source,Vec3 center,Vec3 direction,double power){
@@ -47,6 +57,13 @@ public final class WeaponDestruction {
         if(source!=null&&TaovNukeStrike.isNuclearWarhead(source))return false;
         boolean blocksAllowed=source==null||com.yourname.radaraddon.radionet.MiluStrikeOps.mayBreak(source);
         if(!Double.isFinite(center.x)||!Double.isFinite(center.y)||!Double.isFinite(center.z))return false;
+        Object ship=com.yourname.radaraddon.vs2.VsPhysics.shipAt(level,net.minecraft.core.BlockPos.containing(center));
+        if(ship!=null){
+            Vec3 dir=direction.lengthSqr()>1e-12?com.yourname.radaraddon.vs2.VsPhysics.directionToWorld(ship,direction,false):direction;
+            center=worldCenter(level,center);
+            if(center==null)return false;
+            if(dir!=null)direction=dir;
+        }
         if(!startChecked&&!allowStart(level,source,center,profile.power()))return false;
         UUID sourceId=source==null?null:source.getUUID();
         UUID id=childEvent!=null?childEvent:sourceId==null?UUID.randomUUID():UUID.nameUUIDFromBytes((sourceId+":main-blast").getBytes(StandardCharsets.UTF_8));
@@ -65,7 +82,9 @@ public final class WeaponDestruction {
         var tag=source.getPersistentData();
         if(tag.getBoolean("radaraddon_destruction_terminal"))return false;
         tag.putBoolean("radaraddon_destruction_terminal",true);
-        if(!(source.level() instanceof ServerLevel level)||!allowStart(level,source,center,power)){
+        if(!(source.level() instanceof ServerLevel level)){source.discard();return false;}
+        Vec3 at=worldCenter(level,center);
+        if(at==null||!allowStart(level,source,at,power)){
             source.discard();return false;
         }
         return true;

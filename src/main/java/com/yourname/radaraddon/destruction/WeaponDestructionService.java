@@ -149,18 +149,25 @@ public final class WeaponDestructionService extends SavedData {
         com.yourname.radaraddon.strike.StrikeZoneOps.onForgeExplosion(level,descriptor(level,job.request,job.request.center()));
     }
 
+    /** Ships that never become usable stop holding up the blast; terrain still breaks and the ship is skipped. */
+    static final long SHIP_WAIT_TICKS=100;
+    static boolean shipWaitOver(ServerLevel level,DestructionJob job){return level.getGameTime()-job.createdTick>SHIP_WAIT_TICKS;}
+
     boolean resolveDomains(ServerLevel level,DestructionJob job){
         var iterator=job.pendingShips.iterator();
+        boolean over=shipWaitOver(level,job);
         while(iterator.hasNext()){
             long id=iterator.next();Object ship=VsPhysics.shipById(level,id);
             if(ship==null){
-                if(VsPhysics.allShips(level).stream().noneMatch(s->VsPhysics.shipId(s)==id)){iterator.remove();continue;}
+                if(over||VsPhysics.allShips(level).stream().noneMatch(s->VsPhysics.shipId(s)==id)){iterator.remove();continue;}
                 unknown++;return false;
             }
             AABB bounds=VsPhysics.worldBounds(ship);
-            if(bounds==null){unknown++;return false;}
+            if(bounds==null){if(over){iterator.remove();continue;}unknown++;return false;}
             if(bounds.intersects(new AABB(job.request.center(),job.request.center()).inflate(job.request.profile().radius()))){
-                var frame=DestructionDomain.ship(level,ship,job.request.center());if(frame==null){unknown++;return false;}job.domains.add(frame);
+                var frame=DestructionDomain.ship(level,ship,job.request.center());
+                if(frame==null){if(over){iterator.remove();continue;}unknown++;return false;}
+                job.domains.add(frame);
             }
             iterator.remove();
         }
@@ -186,7 +193,8 @@ public final class WeaponDestructionService extends SavedData {
         ServerLevel level=dimension(root,domain.dimension);
         if(level==null)return null;
         if(!level.isOutsideBuildHeight(pos)&&!ready(level,job,domain.shipId,pos)){
-            if(shipGone(level,job,domain.shipId)){job.rememberAir(domain,pos);return EMPTY;}
+            // Ship chunks get no lease; after the wait an unloaded ship cell counts as empty instead of stalling.
+            if(shipGone(level,job,domain.shipId)||domain.shipId!=0&&shipWaitOver(level,job)){job.rememberAir(domain,pos);return EMPTY;}
             return null;
         }
         var state=level.isOutsideBuildHeight(pos)?Blocks.AIR.defaultBlockState():level.getBlockState(pos);
@@ -224,7 +232,7 @@ public final class WeaponDestructionService extends SavedData {
             ServerLevel level=dimension(root,cell.ref.dimension());
             if(level==null)return false;
             if(!ready(level,job,cell.ref.shipId(),cell.ref.pos())){
-                if(shipGone(level,job,cell.ref.shipId())){cell.stale=true;continue;}
+                if(shipGone(level,job,cell.ref.shipId())||cell.ref.shipId()!=0&&shipWaitOver(level,job)){cell.stale=true;continue;}
                 return false;
             }
         }

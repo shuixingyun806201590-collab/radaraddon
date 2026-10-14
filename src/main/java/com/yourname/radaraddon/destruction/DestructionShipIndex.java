@@ -18,7 +18,7 @@ final class DestructionShipIndex {
             List<AABB> boxes=new ArrayList<>(ships.size());unknown=new ArrayList<>();for(Object ship:ships){AABB box=VsPhysics.worldBounds(ship);boxes.add(box);if(box==null)unknown.add(ship);}grid.build(boxes);
         }
         int count=grid.collect(area);List<Object> found=new ArrayList<>(count);
-        found.addAll(unknown);
+        // Ships without world bounds are unloaded or mid-delete; they cannot be at a blast that just happened.
         for(int i=0;i<count;i++){Object ship=ships.get(grid.shipIndex(i));AABB box=VsPhysics.worldBounds(ship);if(box!=null&&box.intersects(area))found.add(ship);}
         return found;
     }
