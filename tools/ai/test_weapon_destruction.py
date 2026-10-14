@@ -65,7 +65,7 @@ public class VsPhysics {
 import java.util.*;import net.minecraft.server.level.ServerLevel;import net.minecraft.core.BlockPos;import net.minecraft.world.phys.*;import net.minecraft.world.level.block.state.BlockState;
 public class WeaponDestructionService {
  private static final DestructionCell EMPTY=new DestructionCell(new DamageCellRef("test:world",0,0),new BlockState(true),0,0,List.of(),false);
- public boolean unknown;public int axis;public double hardness=1;public int depth=7;
+ public boolean unknown,layer;public int axis;public double hardness=1;public int depth=7;
  public final Map<DamageCellRef,Integer> damage=new HashMap<>();
  DestructionCell sample(ServerLevel level,DestructionJob job,DestructionDomain d,BlockPos p){
   if(unknown)return null;
@@ -75,7 +75,7 @@ public class WeaponDestructionService {
   int side=axis==0?p.getY():p.getX(); int side2=axis==2?p.getY():p.getZ();
   boolean solid=front>=0&&front<depth&&Math.abs(side)<13&&Math.abs(side2)<13;
   if(!solid){job.rememberAir(d,p);return EMPTY;}
-  var cell=new DestructionCell(ref,new BlockState(!solid),0,solid?hardness:0,solid?List.of(new AABB(0,0,0,1,1,1)):List.of(),false);
+  var cell=new DestructionCell(ref,new BlockState(!solid),0,solid?hardness:0,solid?List.of(layer?new AABB(0,0,0,.125,1,1):new AABB(0,0,0,1,1,1)):List.of(),false);
   job.cells.put(ref,cell);return cell;
  }
  boolean filterEvents(ServerLevel l,DestructionJob j){return true;}
@@ -136,6 +136,11 @@ public class DestructionTest {
    check(total/base>.9&&total/base<1.1,"rotation has no systematic power bias axis "+axis);}
   var hard=new WeaponDestructionService();hard.hardness=5;var h=finish(job(1536,0),hard,128,false);
   check(h.cells.values().stream().mapToDouble(c->c.dose).sum()<original.cells.values().stream().mapToDouble(c->c.dose).sum(),"harder wall not easier to damage");
+  // AI hulls are copycat layers (1/8 thick). A block counts as its whole cell, as in vanilla: same dose, same shielding.
+  var thin=new WeaponDestructionService();thin.layer=true;var lj=finish(job(1536,0),thin,64,false);
+  check(thin.damage.equals(baseline.damage),"thin copycat hull layer damaged and shields like a full block");
+  long holes=thin.damage.entrySet().stream().filter(e->e.getKey().pos().getX()==0&&e.getValue()>=60).count();
+  check(holes>=9,"blast breaches a toughness-6 copycat hull, not one cell "+holes);
   var frame=DestructionDomain.ship(level,new Object(),new Vec3(2,3,4));
   Vec3 local=frame.origin.add(frame.vector(new Vec3(5,-2,7))),backVec=frame.worldOffset(local);
   check(backVec.subtract(new Vec3(5,-2,7)).lengthSqr()<1e-12,"frozen rotated ship transform round trip");

@@ -102,13 +102,10 @@ public final class DestructionJob {
         double next=Math.max(t,Math.min(end,Math.min(bx,Math.min(by,bz))));
         DestructionCell cell=service.sample(level,this,frame,pos);
         if(cell==null){waits++;return false;}
-        for(AABB box:cell.shape){
-            if(box.minX==0&&box.minY==0&&box.minZ==0&&box.maxX==1&&box.maxY==1&&box.maxZ==1){
-                hits.add(new DestructionRayHit(cell,t,next-t));continue;
-            }
-            double[] clip=interval(frame.origin,dir,box.move(pos),t,next);
-            if(clip!=null&&clip[1]>clip[0])hits.add(new DestructionRayHit(cell,clip[0],clip[1]-clip[0]));
-        }
+        // Whole cell, as vanilla explosions do: CBC removes a block whole, and VS hulls are mostly copycat layers and
+        // slices. Clipping rays to those thin shapes gave the hull a fraction of the dose and let the blast pass
+        // through it into the full blocks behind (interior parts broke, the hull stayed whole).
+        if(!cell.shape.isEmpty()&&next>t)hits.add(new DestructionRayHit(cell,t,next-t));
         t=next;cellSteps++;
         if(axis==0)cellX+=dir.x>0?1:-1;else if(axis==1)cellY+=dir.y>0?1:-1;else cellZ+=dir.z>0?1:-1;
         return false;
