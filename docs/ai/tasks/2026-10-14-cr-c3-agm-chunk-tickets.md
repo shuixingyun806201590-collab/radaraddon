@@ -19,8 +19,8 @@
 
 ## 本轮交付（待返修，未打包）
 - P0：`AmmoChunkLeases.report` + `WeaponFlightChunkSupport.report` 挂到 `/radar_munition status`。
-- 半径：`WeaponFlightTicketMath.radius` = `clamp(ceil(|v|/16)+1, 1, 4)`，航弹 2。
-- 跨块：先 `addRegionTicket` 新中心，旧票 `delayDropAt = now+1` 再摘。
+- 半径保持导弹 4、航弹 2。G2 没有实测前不按速度缩小。
+- 跨块：先 `addRegionTicket` 新中心，旧票 20 tick 后再摘。同一弹最多一张待摘票。
 - P1 ThreadLocal：**未证实收益**，未改 `ShipRayQuery`。
 - MSPT 前后对比交 G2，**运行待验**。不迁 AGM 进 `MunitionTypes`。
-- 替身：`python tools/ai/test_c3_flight_radius.py`。
+- 替身：`python tools/ai/test_offline_cards.py`。

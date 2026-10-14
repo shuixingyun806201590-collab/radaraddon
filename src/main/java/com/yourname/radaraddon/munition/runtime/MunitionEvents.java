@@ -42,7 +42,8 @@ public final class MunitionEvents {
                 ServerLevel sl = c.getSource().getLevel();
                 c.getSource().sendSuccess(() -> Component.literal(
                         MunitionRuntime.get(sl).report() + "; " + MunitionServerTiming.report()
-                                + "; " + com.yourname.radaraddon.WeaponFlightChunkSupport.report(sl)), false);
+                                + "; " + com.yourname.radaraddon.WeaponFlightChunkSupport.report(sl)
+                                + "; " + com.yourname.radaraddon.munition.terrain.AmmoChunkLeases.report(sl)), false);
                 return 1;
             }))
             .then(Commands.literal("reset_metrics").executes(c->{MunitionServerTiming.reset();MunitionRuntime.get(c.getSource().getLevel()).resetMetrics();c.getSource().sendSuccess(()->Component.literal("诊断窗口已清空；弹药状态保持连续。"),false);return 1;}))

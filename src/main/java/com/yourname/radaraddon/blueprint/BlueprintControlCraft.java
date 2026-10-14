@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.blueprint;
 
+import com.yourname.radaraddon.combat.ShipLostReason;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VS2ShipOps;
 import net.minecraft.core.BlockPos;
@@ -774,11 +775,15 @@ public final class BlueprintControlCraft {
     }
 
     public static void deleteCompanionShips(ServerLevel level, List<CompanionPart> companions) {
+        deleteCompanionShips(level, companions, ShipLostReason.UNKNOWN);
+    }
+
+    public static void deleteCompanionShips(ServerLevel level, List<CompanionPart> companions, ShipLostReason reason) {
         if (level == null || companions == null) return;
         Set<Long> done = new HashSet<>();
         for (CompanionPart p : companions) {
             if (p == null || p.oldShipId <= 0 || !done.add(p.oldShipId)) continue;
-            VS2ShipOps.deleteShipById(level, p.oldShipId);
+            VS2ShipOps.deleteShipById(level, p.oldShipId, reason == null ? ShipLostReason.UNKNOWN : reason);
         }
     }
 

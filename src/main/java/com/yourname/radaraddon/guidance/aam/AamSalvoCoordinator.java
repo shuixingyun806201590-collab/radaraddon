@@ -1,16 +1,18 @@
 package com.yourname.radaraddon.guidance.aam;
 
+import com.yourname.radaraddon.RadarAddonMod;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
 
-import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * 同目标多弹错峰：后发弹推迟 pitbull / 末段开机，减少互抢同一预测点。
  */
+@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class AamSalvoCoordinator {
 
     public static final String NBT_SALVO_INDEX = "radaraddon_salvo_idx";
@@ -18,9 +20,6 @@ public final class AamSalvoCoordinator {
 
     /** 每发相对前一发推迟的 tick */
     public static final int STAGGER_TICKS = 12;
-
-    private static final Map<String, AtomicInteger> COUNTERS = new ConcurrentHashMap<>();
-    private static final Map<UUID, String> SHOTS = new ConcurrentHashMap<>();
 
     private AamSalvoCoordinator() {}
 
@@ -32,10 +31,9 @@ public final class AamSalvoCoordinator {
     public static void assign(ServerLevel level, Entity missile, long shipId) {
         if (level == null || missile == null || shipId == 0L) return;
         String k = key(level, shipId);
-        int idx = COUNTERS.computeIfAbsent(k, unused -> new AtomicInteger(0)).getAndIncrement();
+        int idx = AamSalvoBook.note(k, missile.getUUID());
         missile.getPersistentData().putInt(NBT_SALVO_INDEX, idx);
         missile.getPersistentData().putInt(NBT_PITBULL_DELAY, idx * STAGGER_TICKS);
-        SHOTS.put(missile.getUUID(), k);
     }
 
     public static int pitbullDelayTicks(Entity missile) {
@@ -52,30 +50,29 @@ public final class AamSalvoCoordinator {
     }
 
     public static int active(String counterKey) {
-        if (counterKey == null) return 0;
-        AtomicInteger c = COUNTERS.get(counterKey);
-        return c == null ? 0 : Math.max(0, c.get());
+        return AamSalvoBook.active(counterKey);
     }
 
     public static void clearDimension(String dimPrefix) {
-        if (dimPrefix == null) return;
-        COUNTERS.keySet().removeIf(k -> k.startsWith(dimPrefix));
-        SHOTS.entrySet().removeIf(e -> e.getValue().startsWith(dimPrefix));
+        AamSalvoBook.clearPrefix(dimPrefix);
     }
 
-    /** 按 shot 减计数；重复调用幂等。 */
+    /** 按 shot 减计数；重复调用幂等。区块卸载不走这里。 */
     public static void onMissileDone(UUID id) {
-        if (id == null) return;
-        String k = SHOTS.remove(id);
-        if (k == null) return;
-        AtomicInteger c = COUNTERS.get(k);
-        if (c == null) return;
-        int left = c.decrementAndGet();
-        if (left <= 0) COUNTERS.remove(k, c);
+        AamSalvoBook.done(id);
+    }
+
+    @SubscribeEvent
+    public static void onLeave(EntityLeaveLevelEvent event) {
+        if (event == null || event.getLevel() == null || event.getLevel().isClientSide()) return;
+        Entity entity = event.getEntity();
+        if (entity == null || !entity.getPersistentData().contains(NBT_SALVO_INDEX)) return;
+        Entity.RemovalReason reason = entity.getRemovalReason();
+        if (reason != Entity.RemovalReason.KILLED && reason != Entity.RemovalReason.DISCARDED) return;
+        onMissileDone(entity.getUUID());
     }
 
     public static void resetForTest() {
-        COUNTERS.clear();
-        SHOTS.clear();
+        AamSalvoBook.reset();
     }
 }

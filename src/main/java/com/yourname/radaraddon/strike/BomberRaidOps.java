@@ -532,7 +532,7 @@ public final class BomberRaidOps {
 			payKill(sl, raid, p);
 			if (p.shipId > 0L) {
 				try {
-					AiCombatMass.discardAi(p.shipId);
+					AiCombatMass.discardAi(sl, p.shipId);
 					VS2ShipOps.deleteShipById(sl, p.shipId);
 				} catch (Throwable ignored) {
 				}
@@ -699,7 +699,7 @@ public final class BomberRaidOps {
 					continue;
 				}
 				try {
-					AiCombatMass.discardAi(p.shipId);
+					AiCombatMass.discardAi(sl, p.shipId);
 					VS2ShipOps.deleteShipById(sl, p.shipId);
 				} catch (Throwable ignored) {
 				}

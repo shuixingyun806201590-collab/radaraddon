@@ -375,6 +375,7 @@ public final class MunitionRuntime {
     private void cleanup(MunitionRecord r) {
         CloseMissileCommand.forget(r.id);
         ActiveMissileIndex.remove(level,r.id); AmmoChunkLeases.release(level,r.id);
+        com.yourname.radaraddon.guidance.aam.AamSalvoCoordinator.onMissileDone(r.id);
         if(r.representation!=null && !r.representation.isRemoved())r.representation.discard();
         data.setDirty();
     }

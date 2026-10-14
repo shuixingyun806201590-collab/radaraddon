@@ -28,6 +28,6 @@
 ## 本轮交付（仅 3/4/6，待返修，未打包）
 - 3：搜索/火控界面 RF 只读并写「由馈源决定」；`setRadarBand` / `SetRadarBandPacket` 仍为空。波段按钮原本已无。
 - 4：`SensorScanOps` 合并改 `level.getGameTime()`；`SPAN_HOLD_TICKS=80`。
-- 6：`AamSalvoCoordinator.onMissileDone` 按 shot 减计数；`ActiveMissileIndex.remove` 调用；`clearDimension` 已有。
+- 6：`AamSalvoBook` 按 shot 减计数；实体 `KILLED`/`DISCARDED` 才释放，区块卸载不减。`clearDimension` 已有。
 - 1/2 留给导弹返修/AGM；5/8 需进游戏，不在本轮。7 已由 C9 做。
-- 替身：`python tools/ai/test_c10_sensor_salvo.py`。
+- 替身：`python tools/ai/test_offline_cards.py`。

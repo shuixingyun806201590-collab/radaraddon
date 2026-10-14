@@ -505,11 +505,14 @@ public final class WeaponFlightChunkSupport {
             }
         }
 
-        if (t.ticket != null && (t.ticket.x != center.x || t.ticket.z != center.z || t.radius != r)) {
-            scheduleDelay(level, t, t.ticket, trackRadius(t), t.skipShipyardReject, now);
-        }
+        ChunkPos previous = t.ticket;
+        int previousRadius = trackRadius(t);
+        boolean moved = previous != null && (previous.x != center.x || previous.z != center.z || t.radius != r);
         src.addRegionTicket(TICKET, center, r, center, true);
         noteAdd(level);
+        if (moved) {
+            scheduleDelay(level, t, previous, previousRadius, t.skipShipyardReject, now);
+        }
         t.ticket = center;
         t.radius = r;
         t.held = true;
@@ -543,7 +546,7 @@ public final class WeaponFlightChunkSupport {
         t.delayDrop = pos;
         t.delayDropRadius = radius;
         t.delayDropIgnoreYard = ignoreShipyard;
-        t.delayDropAt = now + 1L;
+        t.delayDropAt = WeaponFlightTicketMath.releaseAt(now);
     }
 
     private static void flushDelay(ServerLevel level, WeaponFlightTrack t, boolean force, long now) {

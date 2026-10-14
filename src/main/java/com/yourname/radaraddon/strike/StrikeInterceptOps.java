@@ -311,7 +311,7 @@ public final class StrikeInterceptOps {
 					FOCUS.remove(id);
 					MISSILES.remove(id);
 					BORN_AT.remove(id);
-					AiCombatMass.discardAi(id);
+					AiCombatMass.discardAi(sl, id);
 				}
 			}
 		}
@@ -523,7 +523,7 @@ public final class StrikeInterceptOps {
 					continue;
 				}
 				if (!TEAM.equals(team)) continue;
-				AiCombatMass.discardAi(VS2ReflectionHelper.getShipId(ship));
+				AiCombatMass.discardAi(sl, VS2ReflectionHelper.getShipId(ship));
 			}
 		} catch (Throwable ignored) {}
 	}

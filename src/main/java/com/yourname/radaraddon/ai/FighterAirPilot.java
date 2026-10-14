@@ -510,20 +510,27 @@ public final class FighterAirPilot {
 	}
 
 	private void tickCommit(ServerLevel sl, BlockPos worldPosition, long myId) {
+		TacticalOrder tactical = TacticalWing.assess(sl, myId, roundsLeft, lastHoriz);
+		if (tactical == TacticalOrder.DISENGAGE || tactical == TacticalOrder.REGROUP) {
+			TacticalWing.release(sl, myId);
+			if (phase != FighterAirPhase.NOTCH) enterNotch(myId);
+			return;
+		}
 		if (targetShipId == 0L) {
 			if (tickCounter % BvrAirPilot.SCAN_INTERVAL != 0) {
 				move = FighterManeuver.LEAD;
 				return;
 			}
 			long id = pick(sl, worldPosition, myId);
-			if (id == 0L) {
+			if (id == 0L || TacticalWing.claim(sl, myId, id) == 0L) {
 				move = FighterManeuver.LEAD;
 				return;
 			}
 			adopt(sl, id);
 		} else if (tickCounter % BvrAirPilot.SCAN_INTERVAL == 0 && !shiftOn) {
 			long smaller = pick(sl, worldPosition, myId);
-			if (smaller != 0L && smaller != targetShipId && closerSmall(sl, worldPosition, smaller)) {
+			if (smaller != 0L && smaller != targetShipId && closerSmall(sl, worldPosition, smaller)
+					&& TacticalWing.claim(sl, myId, smaller) != 0L) {
 				adopt(sl, smaller);
 			}
 		}

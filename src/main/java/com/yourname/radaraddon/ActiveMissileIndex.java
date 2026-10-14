@@ -34,7 +34,6 @@ public final class ActiveMissileIndex {
         if(level==null||id==null)return;
         ActiveMissileDimension d=BY_DIM.get(level.dimension()); if(d==null)return;
         ActiveMissileSnap old=d.all.remove(id); if(old!=null)unindex(d,old);
-        com.yourname.radaraddon.guidance.aam.AamSalvoCoordinator.onMissileDone(id);
     }
     public static void cleanup(ServerLevel level,long maxAgeTicks) {
         ActiveMissileDimension d=BY_DIM.get(level.dimension()); if(d==null)return;
