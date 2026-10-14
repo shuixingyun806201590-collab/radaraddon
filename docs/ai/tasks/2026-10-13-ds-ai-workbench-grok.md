@@ -1,5 +1,7 @@
 # AI 工坊 V2：完整蓝图与一键能力组合（Grok实施，GPT代码验收）
 
+- **2026-10-14：** 范围收缩与修复见 [C5](2026-10-14-cr-c5-workbench-scope.md)；支付已定做，架构以 [06-payment](../designs/ds-ai-workbench-v2/06-payment.md) 为准（取代 01 §7）。
+
 - 状态：planned；本轮已完成代码研究和设计，尚未实施游戏代码。
 - owner：Grok / ds-ai-workbench-v2；reviewer：GPT（仅代码验收）。
 - 设计基线：`54e47927c82e66816addb07a8c42cae3aa34f8a6`，2026-10-13。Grok开工记录实际base/head并核对新差异。

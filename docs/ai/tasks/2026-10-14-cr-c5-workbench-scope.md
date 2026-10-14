@@ -1,6 +1,6 @@
 # C5 AI 工坊 V2：收缩到最小纵向切片并修复已知缺陷
 
-- 类型：**代码**（先等 [D1](2026-10-14-cr-d1-workbench-economy.md) 用户决定）｜优先：高｜owner：待指定｜reviewer：**非规格作者**（GPT 写的规格，验收换人）
+- 类型：**代码**（[D1](2026-10-14-cr-d1-workbench-economy.md) 已定：做支付，按 [06-payment](../designs/ds-ai-workbench-v2/06-payment.md)）｜优先：高｜owner：待指定｜reviewer：**非规格作者**（GPT 写的规格，验收换人）
 - 基线：设计 `docs/ai/designs/ds-ai-workbench-v2/`；实现分支 `ds-ai-workbench-v2`(78bab59) + `fix/ds-review-20261014`(1c413a9)；相关 [原卡](2026-10-13-ds-ai-workbench-grok.md)
 
 ## 问题（对照分支代码）
@@ -16,7 +16,8 @@
 ## 本轮只做（最小切片）
 - 内置能力模块（数据驱动，去掉写死执行器）+ 仲裁器 + host NBT 存储 + 一键安装 + 游戏内冒烟。
 - 修 4、5、6、7：快照每个字段写明真实 provider 来源并有反例测试；威胁条件写成模块参数（距离/接近率/被锁定/持续时间），候选复用雷达/传感器缓存；全服每 tick 预算 + 轮转，决策降频 2–4 tick；provider 状态以 shipId+mount 独立存储。
-- 支付/退款/伴随船/仓库/包传输/TAOV 登记/RTB 交换**移出本卡**，等 D1；若保留支付，权威状态放 SavedData，“缺席”退款需正面证据（FAILED 记录且全维度查无），其余 HOLD 给管理员。
+- **阶段 P（支付，D1 已定）**：按 06-payment 实现 `DsQuoteService/DsPaymentService/DsPaymentSavedData/DsSpawnPlacer/DsPaymentAdmin`；删除 `DsPaymentJournal`、`DsSpawnReceipt`、自动退款与 `ds-ai-v2/payments`、`ds-deploy-v2` 旁路文件；含伴随船与 RTB 差价；按 06 §9 迁移旧数据。验收 06 §11 的 P01–P07（代码）与 G-P1–G-P5（游戏实测）。
+- 顺序：先完成最小切片（能力模块+仲裁+host NBT+冒烟），再做阶段 P；仓库/包传输/TAOV 登记仍移出本卡。
 - 拆分提交：学习脑 `deadlystrike/learn/` 不得与工坊同 commit。main 上任务卡和交接同步真实状态。
 
 ## 验收
