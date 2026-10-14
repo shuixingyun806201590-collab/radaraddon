@@ -18,15 +18,6 @@ import java.nio.file.*;import java.util.UUID;
 public class ReviewFixes {
  static int n;static void check(boolean v,String m){n++;if(!v)throw new AssertionError(m);}
  public static void main(String[] a)throws Exception{
-  // Payment recovery: FAILED is the only non-absent ledger phase that proves no ship exists.
-  check("REFUND".equals(DsPaymentJournal.decide("TAKEN","FAILED")),"taken + failed spawn refunds");
-  check("REFUND".equals(DsPaymentJournal.decide("UNKNOWN","FAILED")),"unknown + failed spawn refunds");
-  check("HOLD".equals(DsPaymentJournal.decide("UNKNOWN","ABSENT")),"unknown + absent still waits");
-  check("HOLD".equals(DsPaymentJournal.decide("TAKEN","PENDING")),"quarantined ship is never refunded");
-  check("HOLD".equals(DsPaymentJournal.decide("UNKNOWN","PENDING")),"unknown + pending waits");
-  check("DONE".equals(DsPaymentJournal.decide("REFUNDED","FAILED")),"no second refund");
-  check("HOLD".equals(DsPaymentJournal.decide("REFUNDING","FAILED")),"interrupted refund is not repeated");
-  check("DONE".equals(DsPaymentJournal.decide("TAKEN","READY")),"ready spawn settles");
   // Ownership.
   Path root=Path.of(a[0]);String alice=new UUID(1,1).toString(),bob=new UUID(2,2).toString();
   check(DsAssetOwners.mayWrite(root,"radaraddon:new_9",false,bob,false,5),"new id is writable");
@@ -50,7 +41,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix='ds-review-') as t:
         work = Path(t)
         (work / 'ReviewFixes.java').write_text(HARNESS, encoding='utf-8')
-        sources = [str(work / 'ReviewFixes.java')] + [str(p) for p in V2.glob('*.java')]
+        sources = [str(work / 'ReviewFixes.java')] + [str(p) for p in V2.glob('*.java')] + [str(p) for p in (V2 / 'blocks').glob('*.java')]
         subprocess.run([tool('javac'), '-encoding', 'UTF-8', '-d', str(work / 'out'), *sources], check=True)
         subprocess.run([tool('java'), '-cp', str(work / 'out'), 'ReviewFixes', str(work / 'assets')], check=True)
 

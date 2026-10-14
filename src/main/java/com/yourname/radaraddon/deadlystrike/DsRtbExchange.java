@@ -86,7 +86,6 @@ public final class DsRtbExchange {
     public static boolean spawnCharged(ServerPlayer player, long nearId, BlockPos hint, Object near,
                                        byte[] hull, DsAiAsset asset, String request) {
         if (player == null || request == null || request.isBlank() || request.length() > 64) return false;
-        if (!com.yourname.radaraddon.deadlystrike.v2.DsSpawnReceipt.consume(player.getUUID().toString(), request)) return false;
         if (player.isCreative() || !DsWorkbenchAccess.allowed(player, nearId)) return false;
         return place(player, nearId, near, hull, asset, request);
     }

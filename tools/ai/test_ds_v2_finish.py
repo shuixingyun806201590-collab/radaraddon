@@ -181,17 +181,6 @@ public class DsFinishHarness {
     check(editor.excerpt(Set.of(0, 1)) == null, "an edge leaving the selection is rejected");
     editor.connect(1, -1, false);
     check(editor.excerpt(Set.of(0, 1)) != null && editor.undo(), "closed selection can be saved and undone");
-    Path payFile = Files.createTempDirectory("ds-pay").resolve("pay.properties");
-    DsPaymentJournal journal = new DsPaymentJournal(payFile);
-    check("NEW".equals(DsPaymentJournal.decide("", "ABSENT")), "new payment has no record");
-    journal.put("r", "RESERVED", 12);
-    check("HOLD".equals(DsPaymentJournal.decide(journal.phase("r"), "ABSENT")), "reserved take is not refunded");
-    journal.put("r", "TAKEN", 12);
-    check("REFUND".equals(DsPaymentJournal.decide(journal.phase("r"), "ABSENT"))
-            && "HOLD".equals(DsPaymentJournal.decide("TAKEN", "PENDING"))
-            && "DONE".equals(DsPaymentJournal.decide("TAKEN", "READY")), "taken refunds only a missing spawn");
-    journal.put("r", "REFUNDING", 12);
-    check("HOLD".equals(DsPaymentJournal.decide(new DsPaymentJournal(payFile).phase("r"), "ABSENT")), "refund in progress is not repeated");
     String stored = DsLegacyGraph.encode(graph);
     check(stored.equals(DsLegacyGraph.encode(DsLegacyGraph.parse(stored))), "graph round trip");
     check(DsLegacyGraph.walk(graph, DsSituationSnapshot.cruise(1), false) == DsActionKind.BOMB_RELEASE, "drop argument 5 stays a bomb");

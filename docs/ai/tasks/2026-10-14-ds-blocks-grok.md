@@ -30,3 +30,12 @@
 - 本机 `compileJava --offline`；涉及游戏代码交付时按环境说明 `reobfJar`。
 - 游戏冒烟（C5 要求）：轰炸机 + 机炮卡，服务端 trace 计数 提案/获准/回执/FIRED 与预期一致；水面船 V2 脑能动。
 - 未运行写“未验”，不宣称性能达标。
+
+## 本轮结果（2026-10-14，分支 cr-ds-blocks，未合 main，未打包）
+
+- P2：已安装能力走 `DsBlockVm`。内置 `.blk` 补了尾炮、近距、远距、BVR、AGM、直升机机枪。`test_ds_blocks.py` PASS 169，`test_ds_blocks_p2.py` PASS 5。
+- P3：`DsUnitController` 串起快照、虚拟机和适配器。飞机和水面船都走它。冷却按船和挂架留在 `DsMountStock`，并写入世界存档 `DsMountMemory`，不跟脑 hash 一起清掉。`test_ds_blocks_p3.py` PASS 4。
+- P4：调色板、吸附、字段范围、撤销、复制换 id、预演和能力卡在 `DsBlockEditor`。界面列出分类。网络只接受 `B1` 且不超过 `DsBlockCodec.MAX_TEXT`。改内置能力另存为修订 1 的用户模块。`test_ds_blocks_p4.py` PASS 12。
+- P5：能结构化的旧图编译成带回头边的计划，运行时走虚拟机。表达式 `IF` 和汇合仍走 `DsLegacyGraph.step`。`test_ds_blocks_p5.py` PASS 11，`test_ds_v2_finish.py` PASS 103。
+- `compileJava --offline` 通过。游戏冒烟未验。
+
