@@ -12,14 +12,15 @@ import org.lwjgl.glfw.GLFW;
 
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class EoKeys {
-    public static final KeyMapping TRACK = key("光电：跟踪准星目标", GLFW.GLFW_KEY_F);
+    public static final KeyMapping TRACK = key("光电：锁定／解锁（准星下目标；空地即区域跟踪）", GLFW.GLFW_KEY_F);
     public static final KeyMapping UNTRACK = key("光电：解除跟踪", GLFW.GLFW_KEY_G);
     public static final KeyMapping LASER = key("光电：激光照射", GLFW.GLFW_KEY_L);
-    public static final KeyMapping CHANNEL = key("光电：可见光／热成像", GLFW.GLFW_KEY_N);
+    public static final KeyMapping CHANNEL = key("光电：电视→热像白热→热像黑热", GLFW.GLFW_KEY_N);
     public static final KeyMapping SEEKER = key("光电：弹头视图", GLFW.GLFW_KEY_V);
     public static final KeyMapping PREVIOUS = key("光电：上一枚在途弹", GLFW.GLFW_KEY_LEFT_BRACKET);
     public static final KeyMapping NEXT = key("光电：下一枚在途弹", GLFW.GLFW_KEY_RIGHT_BRACKET);
     public static final KeyMapping PANEL = key("光电：控制面板", GLFW.GLFW_KEY_P);
+    public static final KeyMapping DECLUTTER = key("光电：精简／完整显示", GLFW.GLFW_KEY_X);
     private EoKeys() {}
     private static KeyMapping key(String name, int code) {
         return new KeyMapping(name, InputConstants.Type.KEYSYM, code, "key.categories.radaraddon");
@@ -33,6 +34,6 @@ public final class EoKeys {
                 : InputConstants.isKeyDown(window, key.getValue());
     }
     @SubscribeEvent public static void register(RegisterKeyMappingsEvent event) {
-        for (KeyMapping key : new KeyMapping[]{TRACK, UNTRACK, LASER, CHANNEL, SEEKER, PREVIOUS, NEXT, PANEL}) event.register(key);
+        for (KeyMapping key : new KeyMapping[]{TRACK, UNTRACK, LASER, CHANNEL, SEEKER, PREVIOUS, NEXT, PANEL, DECLUTTER}) event.register(key);
     }
 }

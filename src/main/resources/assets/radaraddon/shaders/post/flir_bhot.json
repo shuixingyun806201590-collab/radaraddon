@@ -1,0 +1,41 @@
+{
+  "targets": [
+    "swap",
+    "heat",
+    "scene"
+  ],
+  "passes": [
+    {
+      "name": "radaraddon:flir",
+      "intarget": "minecraft:main",
+      "outtarget": "swap",
+      "auxtargets": [
+        {
+          "name": "HeatSampler",
+          "id": "heat"
+        },
+        {
+          "name": "HeatDepth",
+          "id": "heat:depth"
+        },
+        {
+          "name": "SceneDepth",
+          "id": "scene:depth"
+        }
+      ],
+      "uniforms": [
+        {
+          "name": "Polarity",
+          "values": [
+            1.0
+          ]
+        }
+      ]
+    },
+    {
+      "name": "blit",
+      "intarget": "swap",
+      "outtarget": "minecraft:main"
+    }
+  ]
+}
