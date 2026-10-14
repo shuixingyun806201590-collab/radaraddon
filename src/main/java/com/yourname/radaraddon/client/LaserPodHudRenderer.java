@@ -90,7 +90,7 @@ public final class LaserPodHudRenderer {
      */
     private static void drawSidePanels(GuiGraphics g, int w, int h) {
         var layout = com.yourname.radaraddon.client.eo.EoTgpLayout.of(w, h);
-        var p = com.yourname.radaraddon.client.eo.EoTgpPanels.of(layout);
+        var p = com.yourname.radaraddon.client.eo.EoTgpPanels.of(layout, MitlFlightRoster.selectedSlot() != null);
         int prev = HmdSymbology.pushPhos(0xB9C3C3);
         try {
             if (p.rwr) drawRwr(g, p.rwrX, p.rwrY);

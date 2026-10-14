@@ -627,7 +627,9 @@ public final class MissileChaseCamController {
             Vec3 body = seekerHeading(0f, missile);
             if (body.lengthSqr() < 1.0e-6) body = Vec3.directionFromRotation(camPitch, camYaw);
             lastSeekerBody = body;
-            double fwd = Math.max(NOSE_FWD, missile.getBbWidth() * 0.85 + missile.getBbHeight() * 0.55);
+            int segments = missile instanceof com.yourname.radaraddon.ordnance.OrdinanceMissileEntity om ? om.segmentCount() : 0;
+            double fwd = com.yourname.radaraddon.client.eo.EoSeekerEye.reach(missile.getBbWidth(), missile.getBbHeight(), segments);
+            SeekerViewHide.ride(missile.getId());
             Vec3 cam = pos.add(body.scale(fwd)).add(0, NOSE_UP, 0);
             camX = cam.x;
             camY = cam.y;
@@ -1308,91 +1310,31 @@ public final class MissileChaseCamController {
         }
     }
 
+    private static final com.yourname.radaraddon.client.eo.EoWeaponViewData VIEW =
+            new com.yourname.radaraddon.client.eo.EoWeaponViewData();
+
+    /** Fills the frame data; the drawing lives in EoWeaponViewHud so it matches the targeting pod. */
     private static void drawSeekerHud(GuiGraphics g, int w, int h, float partialTick) {
-        int cx = w / 2;
-        int cy = h / 2;
-        int col = 0xE8F0F0F0;
-
-        // 轻暗角（shader 已有 vignette，这里只压 HUD 可读区）
-        g.fill(0, 0, w, 22, 0x66000000);
-        g.fill(0, h - 52, w, h, 0x66000000);
-
-        // 中心：视角只留小十字。巡航/AGM 的瞄准框与弹头指向分开画。
-        if (!seekerHemisphere) {
-            int inn = 10;
-            g.fill(cx - inn, cy - inn, cx - inn + 7, cy - inn + 1, col);
-            g.fill(cx - inn, cy - inn, cx - inn + 1, cy - inn + 7, col);
-            g.fill(cx + inn - 7, cy - inn, cx + inn, cy - inn + 1, col);
-            g.fill(cx + inn - 1, cy - inn, cx + inn, cy - inn + 7, col);
-            g.fill(cx - inn, cy + inn - 1, cx - inn + 7, cy + inn, col);
-            g.fill(cx - inn, cy + inn - 7, cx - inn + 1, cy + inn, col);
-            g.fill(cx + inn - 7, cy + inn - 1, cx + inn, cy + inn, col);
-            g.fill(cx + inn - 1, cy + inn - 7, cx + inn, cy + inn, col);
-        }
-        g.fill(cx - 1, cy - 1, cx + 2, cy + 2, 0x88F0F0F0);
-
+        var d = VIEW;
+        d.hemisphere = seekerHemisphere;
+        d.heading = null;
         if (seekerHemisphere) {
             ensureBoxCentered();
-            int[] hdg = headingScreen(partialTick);
-            if (hdg != null) {
-                int hx = Mth.clamp(hdg[0], 14, w - 15);
-                int hy = Mth.clamp(hdg[1], 14, h - 15);
-                drawHeadingStub(g, cx, cy, hx, hy, 0xA88CFFC2);
-                drawDiamondGate(g, hx, hy, 11, 0xE88CFFC2);
-            }
-            int gx = (int) Math.round(boxPx);
-            int gy = (int) Math.round(boxPy);
-            int bc = trackedShipId != 0L ? 0xE8FFE080 : (boxAltHeld ? 0xE8FFFFFF : 0xE8FFD090);
-            drawCornerBox(g, gx, gy, 13, 8, bc);
-            g.fill(gx - 1, gy - 1, gx + 2, gy + 2, bc);
+            d.heading = headingScreen(partialTick);
+            d.boxX = (int) Math.round(boxPx);
+            d.boxY = (int) Math.round(boxPy);
         }
-
-        float frac = Mth.clamp(mitlRemainTicks / (float) MITL_MAX_TICKS, 0f, 1f);
-        int sec = Math.max(0, mitlElapsedTicks / 20);
-        String timer = String.format("fly mn   %02d:%02d", sec / 60, sec % 60);
-        g.drawString(mc.font, timer, 8, 6, col, false);
-
-        // 右上：信号格 + LQ
-        int lq = Mth.clamp(Math.round(frac * 99f), 0, 99);
-        drawSignalBars(g, w - 78, 6, frac, col);
-        g.drawString(mc.font, String.format("%02d", lq), w - 42, 6, col, false);
-        g.drawString(mc.font, "LQ " + Math.max(1, Math.round(frac * 9)) + ":100", w - 78, 16, col, false);
-
-        if (MitlFlightRoster.size() > 0) {
-            MitlFlightRoster.drawStrip(g, mc.font, w / 2 - 52, 4, 0xE8F0F0F0, 0x88AABBCC, targetId);
-        }
-        if (!aimArmed && MitlFlightRoster.size() > 1) {
-            String hold = "未接管  ·  Alt 拖框或转视角";
-            int hw = mc.font.width(hold);
-            g.drawString(mc.font, hold, w / 2 - hw / 2, 28, 0xE8FFE080, false);
-        }
-
-        // 左下：双电池（总包 + 单芯）取代读条
-        int bx = 8;
-        int by = h - 44;
-        drawBattery(g, bx, by, 28, 12, frac, col);
-        drawBattery(g, bx + 34, by, 22, 10, Mth.clamp(frac * 1.05f, 0f, 1f), col);
-        String packV = String.format("%.1f v", 12.4 + 4.4 * frac);
-        String cellV = String.format("%.2f v", 3.50 + 0.70 * frac);
-        g.drawString(mc.font, packV, bx, by + 14, col, false);
-        g.drawString(mc.font, cellV, bx + 34, by + 14, col, false);
-        int opticalMode = com.yourname.radaraddon.client.eo.EoClientSession.flightMode(targetId);
-        String authority = opticalMode == 3 ? "电视遥控" : opticalMode >= 0 ? "只读在途视图" : "旧弹遥控兼容";
-        g.drawString(mc.font, authority, bx, by + 26, col, false);
-        if (seekerHemisphere) {
-            String keys = "F跟踪 G解除 滚轮变焦 [ ]切弹 V返回";
-            g.drawString(mc.font, keys, bx + 110, by + 26, 0xA8F0F0F0, false);
-        }
-        LaserPodTrackClient.drawHudBoxes(g);
-
-        // 右下：速度 + 高度
-        String spd = String.format("%d km/h", Math.max(0, (int) Math.round(lastSpeedKmh)));
-        String alt = String.format("ALT %d m", (int) Math.round(lastAltM));
-        int sw = mc.font.width(spd);
-        g.fill(w - sw - 28, h - 28, w - sw - 16, h - 16, col);
-        g.fill(w - sw - 22, h - 32, w - sw - 20, h - 12, col);
-        g.drawString(mc.font, spd, w - sw - 12, h - 28, col, false);
-        g.drawString(mc.font, alt, w - mc.font.width(alt) - 12, h - 16, col, false);
+        d.tracked = trackedShipId != 0L;
+        d.altHeld = boxAltHeld;
+        d.armed = aimArmed;
+        d.elapsedTicks = mitlElapsedTicks;
+        d.remainTicks = mitlRemainTicks;
+        d.maxTicks = MITL_MAX_TICKS;
+        d.authority = com.yourname.radaraddon.client.eo.EoClientSession.flightMode(targetId);
+        d.speedKmh = lastSpeedKmh;
+        d.altitudeM = lastAltM;
+        d.watching = targetId;
+        com.yourname.radaraddon.client.eo.EoWeaponViewHud.draw(g, w, h, d);
     }
 
     @javax.annotation.Nullable
@@ -1467,66 +1409,6 @@ public final class MissileChaseCamController {
         int px = (int) Math.round((nx + 1.0) * 0.5 * sw);
         int py = (int) Math.round((1.0 - ny) * 0.5 * sh);
         return new int[]{px, py};
-    }
-
-    private static void drawHeadingStub(GuiGraphics g, int x0, int y0, int x1, int y1, int col) {
-        int dx = x1 - x0;
-        int dy = y1 - y0;
-        int steps = Math.max(1, Math.max(Math.abs(dx), Math.abs(dy)));
-        if (steps > 48) steps = 48;
-        for (int i = 4; i < steps; i += 2) {
-            int x = x0 + dx * i / steps;
-            int y = y0 + dy * i / steps;
-            g.fill(x, y, x + 1, y + 1, col);
-        }
-    }
-
-    private static void drawCornerBox(GuiGraphics g, int x, int y, int s, int arm, int col) {
-        g.fill(x - s, y - s, x - s + arm, y - s + 1, col);
-        g.fill(x - s, y - s, x - s + 1, y - s + arm, col);
-        g.fill(x + s - arm + 1, y - s, x + s + 1, y - s + 1, col);
-        g.fill(x + s, y - s, x + s + 1, y - s + arm, col);
-        g.fill(x - s, y + s, x - s + arm, y + s + 1, col);
-        g.fill(x - s, y + s - arm + 1, x - s + 1, y + s + 1, col);
-        g.fill(x + s - arm + 1, y + s, x + s + 1, y + s + 1, col);
-        g.fill(x + s, y + s - arm + 1, x + s + 1, y + s + 1, col);
-    }
-
-    private static void drawDiamondGate(GuiGraphics g, int x, int y, int s, int col) {
-        g.fill(x - 1, y - s, x + 2, y - s + 2, col);
-        g.fill(x - 1, y + s - 1, x + 2, y + s + 1, col);
-        g.fill(x - s, y - 1, x - s + 2, y + 2, col);
-        g.fill(x + s - 1, y - 1, x + s + 1, y + 2, col);
-        g.fill(x - s + 2, y - s + 2, x - s + 5, y - s + 3, col);
-        g.fill(x + s - 4, y - s + 2, x + s - 1, y - s + 3, col);
-        g.fill(x - s + 2, y + s - 2, x - s + 5, y + s - 1, col);
-        g.fill(x + s - 4, y + s - 2, x + s - 1, y + s - 1, col);
-        g.fill(x - 1, y - 1, x + 2, y + 2, col);
-    }
-
-    private static void drawSignalBars(GuiGraphics g, int x, int y, float frac, int col) {
-        int n = 5;
-        int lit = Mth.clamp((int) Math.ceil(frac * n), 0, n);
-        for (int i = 0; i < n; i++) {
-            int bh = 3 + i * 2;
-            int px = x + i * 4;
-            int py = y + (12 - bh);
-            int c = i < lit ? col : 0x66FFFFFF;
-            g.fill(px, py, px + 3, y + 12, c);
-        }
-    }
-
-    private static void drawBattery(GuiGraphics g, int x, int y, int bw, int bh, float frac, int col) {
-        g.fill(x, y, x + bw, y + 1, col);
-        g.fill(x, y + bh - 1, x + bw, y + bh, col);
-        g.fill(x, y, x + 1, y + bh, col);
-        g.fill(x + bw - 1, y, x + bw, y + bh, col);
-        g.fill(x + bw, y + 3, x + bw + 2, y + bh - 3, col);
-        int inner = Math.max(0, Math.round((bw - 4) * Mth.clamp(frac, 0f, 1f)));
-        if (inner > 0) {
-            int fillCol = frac > 0.22f ? col : 0xE8FF5555;
-            g.fill(x + 2, y + 2, x + 2 + inner, y + bh - 2, fillCol);
-        }
     }
 
     private static void drawNoSignal(GuiGraphics g, float partialTick) {

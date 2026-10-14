@@ -74,6 +74,8 @@ public final class MissileChaseFeedCapture {
     private static String trackName = "";
     private static boolean submergedHold;
     private static boolean selectedSeeker;
+    /** The selected weapon is still seated on (or creeping off) its rail; the preview says so instead of filming the rack. */
+    private static boolean railHold;
     private static int selectedEntityId=-1;
     private static net.minecraft.client.renderer.PostChain grayscale;
     private static RenderTarget grayscaleOwner;
@@ -94,6 +96,7 @@ public final class MissileChaseFeedCapture {
     public static int colorTextureId() { return feed != null ? feed.getColorTextureId() : 0; }
     public static ResourceLocation textureLocation() { return TEX; }
     public static String status() { return status; }
+    public static boolean railHold() { return railHold; }
     public static long frameId() { return frameId; }
     public static double trackDist() { return trackDist; }
     public static double trackAlt() { return trackAlt; }
@@ -180,6 +183,7 @@ public final class MissileChaseFeedCapture {
         trackName = "";
         hasFrame = false;
         submergedHold = false;
+        railHold = false;
         // 丢目标瞬间最容易残留小 viewport → 画面被拉扯缩小
         FeedCaptureGlState.forceFullRestore(mc);
     }
@@ -205,6 +209,9 @@ public final class MissileChaseFeedCapture {
             return;
         }
 
+        railHold = selectedSeeker && com.yourname.radaraddon.client.eo.EoSeekerEye.onRail(
+                missile.getDeltaMovement().length(), missile.tickCount);
+        if (railHold) return;
         // 水下抓帧会触发光影水下管线，还原后玩家视角易抽搐 → 入水后冻结上一帧
         if (isWorldWater(mc, missile.position()) || isWorldWater(mc, chaseCamTip(missile, event.renderTickTime))) {
             submergedHold = true;
@@ -218,12 +225,27 @@ public final class MissileChaseFeedCapture {
         try { capture(mc, missile, event.renderTickTime); } finally { com.yourname.radaraddon.client.eo.EoSubviewBudget.finish(); }
     }
 
+    /** Body axis for the warhead view: the weapon's own attitude, then its velocity; never a fixed south. */
+    private static Vec3 bodyAxis(Entity missile, float partial) {
+        Vec3 look = missile.getViewVector(partial);
+        if (look.lengthSqr() > 1e-8) return look.normalize();
+        Vec3 vel = missile.getDeltaMovement();
+        return vel.lengthSqr() > 1e-6 ? vel.normalize() : new Vec3(0, 0, 1);
+    }
+
+    /** Eye just ahead of the nose, so the picture is the seeker's, not the inside of the missile. */
+    private static Vec3 noseEye(Entity missile, float partial) {
+        int segments = missile instanceof com.yourname.radaraddon.ordnance.OrdinanceMissileEntity om ? om.segmentCount() : 0;
+        double reach = com.yourname.radaraddon.client.eo.EoSeekerEye.reach(missile.getBbWidth(), missile.getBbHeight(), segments);
+        return missile.getPosition(partial).add(0, missile.getBbHeight() * 0.45, 0).add(bodyAxis(missile, partial).scale(reach));
+    }
+
     private static Vec3 chaseCamTip(Entity missile, float partial) {
         Vec3 pos = missile.getPosition(partial);
         Vec3 vel = missile.getDeltaMovement();
         Vec3 dir = vel.lengthSqr() > 1e-6 ? vel.normalize() : new Vec3(0, 0, 1);
         if (dir.lengthSqr() < 1e-6) dir = new Vec3(0, 0, 1);
-        if(selectedSeeker)return pos.add(dir.scale(Math.max(.8,missile.getBbWidth())));
+        if(selectedSeeker)return noseEye(missile, partial);
         double back = Math.max(CHASE_BACK, Math.max(missile.getBbWidth(), missile.getBbHeight()) * 6.0);
         return pos.subtract(dir.scale(back)).add(0, CHASE_UP, 0);
     }
@@ -263,7 +285,7 @@ public final class MissileChaseFeedCapture {
         if (com.yourname.radaraddon.client.ShaderPipelineCompat.skipNestedLevelRender()) return;
         Vec3 pos = missile.getPosition(partial);
         Vec3 vel = missile.getDeltaMovement();
-        Vec3 dir = vel.lengthSqr() > 1e-6 ? vel.normalize() : new Vec3(0, 0, 1);
+        Vec3 dir = selectedSeeker ? bodyAxis(missile, partial) : vel.lengthSqr() > 1e-6 ? vel.normalize() : new Vec3(0, 0, 1);
         if (dir.lengthSqr() < 1e-6) dir = new Vec3(0, 0, 1);
         double back = Math.max(CHASE_BACK, Math.max(missile.getBbWidth(), missile.getBbHeight()) * 6.0);
         Vec3 camPos = selectedSeeker?chaseCamTip(missile,partial):pos.subtract(dir.scale(back)).add(0, CHASE_UP, 0);
@@ -302,7 +324,12 @@ public final class MissileChaseFeedCapture {
             RenderSystem.clearColor(0.08f, 0.12f, 0.2f, 1f);
             RenderSystem.clear(16640, Minecraft.ON_OSX);
             forcePose(mc, camPos, yaw, pitch);
-            mc.gameRenderer.renderLevel(partial, System.nanoTime(), new PoseStack());
+            com.yourname.radaraddon.client.SeekerViewHide.beginCapture(missile);
+            try {
+                mc.gameRenderer.renderLevel(partial, System.nanoTime(), new PoseStack());
+            } finally {
+                com.yourname.radaraddon.client.SeekerViewHide.endCapture();
+            }
 
             RenderTarget after = mc.getMainRenderTarget() != null ? mc.getMainRenderTarget() : main;
             if(selectedSeeker){

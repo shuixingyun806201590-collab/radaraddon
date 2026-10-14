@@ -14,8 +14,17 @@ public final class EoTgpPanels {
 
 	public final int rwrX, rwrY, storesX, storesY, esmX, esmY, inflX, inflY;
 	public final boolean rwr, stores, esm, infl;
+	/** Weapon (seeker) video tile, top right under the FOV steps; label row above, two text rows below. */
+	public final int previewX, previewY, previewSize;
+	public final boolean preview;
 
-	private EoTgpPanels(EoTgpLayout L) {
+	private EoTgpPanels(EoTgpLayout L, boolean wantPreview) {
+		int size = Math.min(112, L.h / 3);
+		previewSize = size;
+		previewX = L.w - L.pad - size;
+		previewY = L.fovY + L.fovH + 22;
+		int[] previewBox = {previewX - 2, previewY - 12, previewX + size + 2, previewY + size + 24};
+		preview = wantPreview && L.w >= 480 && L.h >= 270 && fits(L, previewBox, chrome(L));
 		// Left column: RWR under the status block (with room for the wingman mode line), stores below the horizon line.
 		rwrX = L.statusX + RWR_R + 4;
 		rwrY = L.statusY + L.statusH + 26 + RWR_R + 10;
@@ -23,7 +32,8 @@ public final class EoTgpPanels {
 		storesY = L.cy + 12;
 		// Right column: ESM under the FOV steps, missiles in flight below the horizon line.
 		esmX = L.w - L.pad - ESM_W - 14;
-		esmY = L.fovY + L.fovH + 24;
+		// With the weapon video up, ESM moves below it (and drops out if that no longer fits above the horizon).
+		esmY = preview ? previewBox[3] + 14 : L.fovY + L.fovH + 24;
 		inflX = L.w - L.pad - INFLT_W;
 		inflY = L.cy + 12;
 
@@ -36,11 +46,15 @@ public final class EoTgpPanels {
 		rwr = fits(L, rwrBox, chrome) && rwrBox[3] < L.cy - 2;
 		esm = fits(L, esmBox, chrome) && esmBox[3] < L.cy - 2;
 		stores = fits(L, storesBox, chrome);
-		infl = fits(L, inflBox, chrome) && !overlaps(inflBox, storesBox);
+		infl = fits(L, inflBox, chrome) && !overlaps(inflBox, storesBox) && !(preview && overlaps(inflBox, previewBox));
 	}
 
 	public static EoTgpPanels of(EoTgpLayout L) {
-		return new EoTgpPanels(L);
+		return new EoTgpPanels(L, false);
+	}
+
+	public static EoTgpPanels of(EoTgpLayout L, boolean wantPreview) {
+		return new EoTgpPanels(L, wantPreview);
 	}
 
 	/** Every drawn panel is on-screen and clear of chrome, the centre and each other. */
@@ -49,7 +63,8 @@ public final class EoTgpPanels {
 				rwr ? new int[] {rwrX - RWR_R, rwrY - RWR_R - 12, rwrX + RWR_R + RWR_LAMPS, rwrY + RWR_R + 2} : null,
 				stores ? new int[] {storesX, storesY, storesX + STORES_W, storesY + STORES_H} : null,
 				esm ? new int[] {esmX - 10, esmY - 12, esmX + ESM_W + 14, esmY + ESM_H + 2} : null,
-				infl ? new int[] {inflX, inflY, inflX + INFLT_W, inflY + INFLT_H} : null};
+				infl ? new int[] {inflX, inflY, inflX + INFLT_W, inflY + INFLT_H} : null,
+				preview ? new int[] {previewX - 2, previewY - 12, previewX + previewSize + 2, previewY + previewSize + 24} : null};
 		int[][] chrome = chrome(L);
 		for (int i = 0; i < boxes.length; i++) {
 			if (boxes[i] == null) continue;

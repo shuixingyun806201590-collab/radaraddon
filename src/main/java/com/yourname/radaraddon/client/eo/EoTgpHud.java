@@ -326,7 +326,7 @@ public final class EoTgpHud {
         text(g, font, b, L.statusX, L.hintY1, SYM_DIM);
     }
 
-    private static String key(net.minecraft.client.KeyMapping k) {
+    static String key(net.minecraft.client.KeyMapping k) {
         return k.getTranslatedKeyMessage().getString();
     }
 }
