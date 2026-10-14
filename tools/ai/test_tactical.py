@@ -1,11 +1,12 @@
 """Pile tests for the tactical reservation, hysteresis, cursor, and contact table."""
+import os
 import subprocess
 import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "src/main/java/com/yourname/radaraddon/ai"
-JAVA = Path(r"C:\Program Files\BellSoft\LibericaJDK-17\bin")
+JAVA = Path(os.environ["JAVA_HOME"]) / "bin" if os.environ.get("JAVA_HOME") else Path(r"C:\Program Files\BellSoft\LibericaJDK-17\bin")
 FILES = [
     "TacticalOrder.java",
     "TacticalConfig.java",
@@ -22,6 +23,10 @@ FILES = [
 NEEDLES = [
     (SRC / "FighterAirPilot.java", "TacticalWing.assess"),
     (SRC / "FighterAirPilot.java", "enterNotch"),
+    (SRC / "FighterAirPilot.java", "TacticalWing.claim(sl, myId, id)"),
+    (SRC / "TacticalWing.java", "IffRegistry.get"),
+    (SRC / "TacticalWing.java", "ShipDamageLedger.damageRatio"),
+    (SRC / "TacticalWing.java", "VsShipCache.all"),
     (SRC / "BvrAirPilot.java", "TacticalWing.claim"),
     (SRC / "AiMissileTargeting.java", "TeamContactTable.store"),
     (SRC.parent / "deadlystrike/DsShipBrain.java", "ShipBrainCursor.start"),
@@ -78,6 +83,8 @@ public class TacticalHarness {
     check(!TacticalBudget.allow(world, 11), "over budget slows the next ticks");
     check(!TacticalBudget.allow(world, 13), "the slow period lasts three ticks");
     check(TacticalBudget.allow(world, 14), "evaluation returns on the fourth tick");
+    TacticalBrain.assess(world, 3, 20, sample(0, 4, 2, 0), TacticalConfig.BUDGET_NANOS + 1);
+    check(!TacticalBudget.allow(world, 21), "an injected clock is counted after the decision");
 
     check(ShipBrainCursor.start(40, 30) == 30, "cursor starts where it stopped");
     check(ShipBrainCursor.advance(40, 30, 32) == 22, "cursor wraps after a full batch");

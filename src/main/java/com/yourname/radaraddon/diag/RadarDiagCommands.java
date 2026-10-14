@@ -33,7 +33,7 @@ public final class RadarDiagCommands {
     }
 
     private static int shipDamage(CommandSourceStack source, long shipId) {
-        if (!(source.getLevel() instanceof ServerLevel level)) return 0;
+        ServerLevel level = source.getLevel();
         long now;
         String world;
         try {

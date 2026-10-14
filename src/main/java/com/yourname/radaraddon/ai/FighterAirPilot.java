@@ -460,7 +460,14 @@ public final class FighterAirPilot {
 			if ((tickCounter & 3) == 0) pulse(sl, worldPosition, myId);
 			return;
 		}
-		if (roundsLeft <= 0) return;
+		if (roundsLeft <= 0) {
+			TacticalOrder dry = TacticalWing.assess(sl, myId, roundsLeft, lastHoriz);
+			if (dry == TacticalOrder.DISENGAGE || dry == TacticalOrder.REGROUP) {
+				TacticalWing.release(sl, myId);
+				if (phase != FighterAirPhase.NOTCH) enterNotch(myId);
+			}
+			return;
+		}
 		if (defendLeft > 0) defendLeft--;
 		if ((!graphDriven || graphKind == DsIntentKind.DEFEND) && phase != FighterAirPhase.NOTCH
 				&& defendLeft <= 0 && hasInbound(sl, worldPosition, myId)) {
@@ -522,10 +529,11 @@ public final class FighterAirPilot {
 				return;
 			}
 			long id = pick(sl, worldPosition, myId);
-			if (id == 0L || TacticalWing.claim(sl, myId, id) == 0L) {
+			if (id == 0L) {
 				move = FighterManeuver.LEAD;
 				return;
 			}
+			TacticalWing.claim(sl, myId, id);
 			adopt(sl, id);
 		} else if (tickCounter % BvrAirPilot.SCAN_INTERVAL == 0 && !shiftOn) {
 			long smaller = pick(sl, worldPosition, myId);

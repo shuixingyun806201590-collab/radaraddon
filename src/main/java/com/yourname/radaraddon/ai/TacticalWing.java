@@ -1,8 +1,11 @@
 package com.yourname.radaraddon.ai;
 
+import com.yourname.radaraddon.IffRegistry;
 import com.yourname.radaraddon.arena.ArenaSide;
 import com.yourname.radaraddon.arena.ArenaTeamRegistry;
+import com.yourname.radaraddon.combat.ShipDamageLedger;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import com.yourname.radaraddon.vs2.VsShipCache;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.AABB;
 
@@ -30,6 +33,11 @@ public final class TacticalWing {
 			}
 		} catch (Throwable ignored) {
 		}
+		try {
+			int iff = IffRegistry.get(level, shipId);
+			if (iff != 0) return iff;
+		} catch (Throwable ignored) {
+		}
 		return shipId;
 	}
 
@@ -37,9 +45,11 @@ public final class TacticalWing {
 		if (level == null || shipId <= 0L) return TacticalOrder.CONTINUE;
 		long tick = time(level);
 		double safeRange = range < 0.0 ? 0.0 : range;
-		TacticalSample sample = new TacticalSample(0.0, ammo, 1.0, safeRange, 0.0, 0.0, 1);
-		long started = System.nanoTime();
-		return TacticalBrain.assess(world(level), shipId, tick, sample, System.nanoTime() - started);
+		String world = world(level);
+		double ratio = ShipDamageLedger.damageRatio(world, shipId, tick);
+		double recent = ShipDamageLedger.recentMass(world, shipId, tick);
+		TacticalSample sample = new TacticalSample(ratio, ammo, 1.0, safeRange, 0.0, recent, friends(level, shipId));
+		return TacticalBrain.assess(world, shipId, tick, sample);
 	}
 
 	public static long claim(ServerLevel level, long shipId, long targetId) {
@@ -71,6 +81,20 @@ public final class TacticalWing {
 		} catch (Throwable t) {
 			return 0L;
 		}
+	}
+
+	private static int friends(ServerLevel level, long shipId) {
+		long team = team(level, shipId);
+		int count = 0;
+		try {
+			for (VsShipCache.CachedShip ship : VsShipCache.all(level)) {
+				if (ship == null || ship.id() <= 0L || ship.id() == shipId) continue;
+				if (team(level, ship.id()) == team) count++;
+			}
+		} catch (Throwable ignored) {
+			return 0;
+		}
+		return count;
 	}
 
 	private static boolean large(ServerLevel level, long shipId) {

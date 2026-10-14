@@ -25,6 +25,7 @@ public final class ShipDamageLedger {
 			ShipDamageBook book = book(world);
 			roll(book, tick);
 			if (kind == ShipDamageKind.SINK) rememberSink(book, target, tick);
+			if (kind == ShipDamageKind.MASS_FRACTION && amount > 0.0) rememberMass(book, target, amount, tick);
 			if (attacker > 0L) rememberAttacker(book, target, attacker, tick);
 			int slot = find(book, target, attacker, kind);
 			if (slot >= 0) {
@@ -142,6 +143,21 @@ public final class ShipDamageLedger {
 		}
 	}
 
+	public static double recentMass(String world, long target, long now) {
+		if (world == null || target <= 0L) return 0.0;
+		synchronized (LOCK) {
+			ShipDamageBook book = WORLDS.get(world);
+			return book == null ? 0.0 : recentMassLocked(book, target, now);
+		}
+	}
+
+	/** Recent mass damage clamped to a 0–1 ratio. Block counts are not included. */
+	public static double damageRatio(String world, long target, long now) {
+		double sum = recentMass(world, target, now);
+		if (!Double.isFinite(sum) || sum <= 0.0) return 0.0;
+		return Math.min(1.0, sum);
+	}
+
 	public static long lastAttacker(String world, long target, long now) {
 		synchronized (LOCK) {
 			ShipDamageBook book = WORLDS.get(world);
@@ -245,6 +261,28 @@ public final class ShipDamageLedger {
 		book.sinks++;
 	}
 
+	private static void rememberMass(ShipDamageBook book, long target, double amount, long tick) {
+		int i = (int) (book.masses % HISTORY);
+		book.massTick[i] = tick;
+		book.massTarget[i] = target;
+		book.massAmount[i] = amount;
+		book.masses++;
+	}
+
+	private static double recentMassLocked(ShipDamageBook book, long target, long now) {
+		double sum = 0.0;
+		int seen = (int) Math.min(book.masses, HISTORY);
+		for (int n = 0; n < seen; n++) {
+			int i = (int) ((book.masses - 1 - n) % HISTORY);
+			if (i < 0) i += HISTORY;
+			if (book.massTarget[i] != target) continue;
+			long tick = book.massTick[i];
+			if (tick == Long.MIN_VALUE || now < tick || now - tick > ATTACKER_WINDOW) continue;
+			sum += book.massAmount[i];
+		}
+		return sum;
+	}
+
 	private static boolean sunkRecently(ShipDamageBook book, long target, long now) {
 		int seen = (int) Math.min(book.sinks, HISTORY);
 		for (int n = 0; n < seen; n++) {
@@ -297,6 +335,10 @@ final class ShipDamageBook {
 	long sinks;
 	final long[] sinkTick = empty();
 	final long[] sinkTarget = new long[128];
+	long masses;
+	final long[] massTick = empty();
+	final long[] massTarget = new long[128];
+	final double[] massAmount = new double[128];
 
 	ShipDamageBook() {
 		for (int i = 0; i < player.length; i++) {

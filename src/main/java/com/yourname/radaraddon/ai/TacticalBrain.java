@@ -5,6 +5,14 @@ public final class TacticalBrain {
 	private TacticalBrain() {
 	}
 
+	public static TacticalOrder assess(String world, long ship, long tick, TacticalSample sample) {
+		if (!TacticalBudget.allow(world, tick)) return TacticalUtility.current(world, ship);
+		long started = System.nanoTime();
+		TacticalOrder order = TacticalUtility.decide(world, ship, tick, sample);
+		TacticalBudget.note(world, tick, System.nanoTime() - started);
+		return order;
+	}
+
 	public static TacticalOrder assess(String world, long ship, long tick, TacticalSample sample, long elapsedNanos) {
 		if (!TacticalBudget.allow(world, tick)) return TacticalUtility.current(world, ship);
 		TacticalOrder order = TacticalUtility.decide(world, ship, tick, sample);
