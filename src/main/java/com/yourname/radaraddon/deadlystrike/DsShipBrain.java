@@ -56,7 +56,9 @@ public final class DsShipBrain {
 		DsV2Bindings.poll(id);
 		DsBrainRuntime runtime = DsV2Bindings.get(id);
 		if (DsV2Bindings.engaged(id) && runtime != null) {
+			DsMountMemory.ensure(level, id);
 			DsUnitController.tick(id, runtime, DsSurfaceSense.of(level, ship), new DsSurfaceDriver(level, id));
+			DsMountMemory.store(level, id);
 			return;
 		}
 		if (DsMissileShipAirframe.around(level, ship)) {

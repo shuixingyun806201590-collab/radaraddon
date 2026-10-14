@@ -2917,7 +2917,9 @@ public final class FighterAirPilot implements com.yourname.radaraddon.deadlystri
 		composedShip = ship;
 		composedPos = worldPosition;
 		composedId = myId;
+		com.yourname.radaraddon.deadlystrike.DsMountMemory.ensure(sl, myId);
 		com.yourname.radaraddon.deadlystrike.v2.DsUnitController.tick(myId, runtime, picture, this);
+		com.yourname.radaraddon.deadlystrike.DsMountMemory.store(sl, myId);
 		return true;
 	}
 
