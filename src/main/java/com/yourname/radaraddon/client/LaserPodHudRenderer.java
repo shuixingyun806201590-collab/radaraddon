@@ -73,26 +73,21 @@ public final class LaserPodHudRenderer {
             }
             return;
         }
-        int prev = HmdSymbology.pushPhos(HmdSymbology.DEF_PHOS);
+        int prev = HmdSymbology.pushPhos(0xF2F2F2);
         try {
-            drawSoftVignette(g, cx, cy, w, h, mag, flir);
-            drawCompass(g, cx, 8, LaserPodClientController.getLookYaw());
-            drawEoReticle(g, cx, cy, locked, lase, range, mag);
-            if (optical == null) LaserPodTrackClient.drawHudBoxes(g);
-            else drawOpticalTarget(g, w, h);
-            drawStatus(g, 8, 20, locked, lase, stab, flir, range, mag, mode);
-            if (LaserPodClientController.wingmanEntityId != 0
-                    && LaserPodClientController.clientProfile == com.yourname.radaraddon.wingman.WingmanPodProfile.LOYAL) {
+            com.yourname.radaraddon.client.eo.EoTgpHud.drawWingman(
+                    g, w, h, LaserPodClientController.clientProfile.labelZh, wingmanHint());
+            if (com.yourname.radaraddon.client.eo.EoTgpHud.full()) {
+                drawRwr(g, 52, Math.max(86, h / 2 - 78));
+                drawRackList(g, 8, Math.max(160, h / 2 - 8));
+                drawEsm(g, w - 132, Math.max(36, h / 2 - 78));
+                drawInflight(g, w - 140, Math.max(160, h / 2 - 8));
+            }
+            if (LaserPodClientController.clientProfile == com.yourname.radaraddon.wingman.WingmanPodProfile.LOYAL) {
                 drawLoyalTd(g, w, h);
             }
-            drawRwr(g, 52, Math.max(86, h / 2 - 78));
-            drawRackList(g, 8, Math.max(160, h / 2 - 8));
-            drawEsm(g, w - 132, Math.max(36, h / 2 - 78));
-            drawForBox(g, cx, h - 44);
             drawFireLamp(g, cx, cy);
-            drawInflight(g, w - 140, Math.max(160, h / 2 - 8));
-            com.yourname.radaraddon.client.eo.EoSeekerPreview.draw(g,w,h);
-            drawHint(g, w, h);
+            com.yourname.radaraddon.client.eo.EoSeekerPreview.draw(g, w, h);
         } finally {
             HmdSymbology.PHOS = prev;
         }

@@ -32,20 +32,36 @@ public final class EoTgpHud {
 
     private static boolean full;
     private static long enteredNanos;
+    private static long laserOnNanos;
+    private static boolean laserWasOn;
 
     private EoTgpHud() {}
 
     public static boolean full() { return full; }
+    public static void setFull(boolean value) { full = value; }
     public static void toggleDeclutter() { full = !full; }
-    public static void noteEnter() { enteredNanos = System.nanoTime(); }
+    public static void noteEnter() {
+        enteredNanos = System.nanoTime();
+        laserOnNanos = 0L;
+        laserWasOn = false;
+    }
 
     public static void draw(GuiGraphics g, int w, int h) {
+        draw(g, w, h, false, null, null);
+    }
+
+    public static void drawWingman(GuiGraphics g, int w, int h, String modeLabel, String hint) {
+        draw(g, w, h, true, modeLabel, hint);
+    }
+
+    private static void draw(GuiGraphics g, int w, int h, boolean wingman, String modeLabel, String hint) {
         Minecraft mc = Minecraft.getInstance();
         Font font = mc.font;
         long now = System.nanoTime();
+        EoTgpLayout L = EoTgpLayout.of(w, h);
         EoStatePacket s = EoClientSession.state();
         boolean fresh = EoClientSession.observationFresh();
-        int cx = w / 2, cy = h / 2;
+        int cx = L.cx, cy = L.cy;
 
         Vec3 track = s == null ? null : EoTrackFollow.point(mc, s, fresh, mc.getFrameTime());
         boolean worldPoint = s != null && s.target != null && s.target.kind() == OpticalTargetKind.WORLD_POINT;
@@ -53,16 +69,27 @@ public final class EoTgpHud {
         String code = EoTgpText.track(trackState, worldPoint);
         boolean tracking = "PT".equals(code) || "AREA".equals(code);
 
-        crosshair(g, cx, cy, w, h, tracking ? 26 : 16);
+        crosshair(g, L, tracking ? 26 : 16);
         gate(g, font, mc, s, track, code, w, h, now);
-        status(g, font, s, code, now);
-        heading(g, font, cx, 6, LaserPodClientController.getLookYaw());
-        fovSteps(g, w - 70, 8);
-        bottom(g, font, cx, h, track);
-        gimbal(g, font, w - 46, h - 44);
+        status(g, font, L, s, code, now);
+        heading(g, font, cx, L.headingY, L.headingHalf, LaserPodClientController.getLookYaw());
+        fovSteps(g, L.fovX, L.fovY);
+        bottom(g, font, L, track);
+        gimbal(g, font, L);
         String fb = LaserPodClientController.getFeedback();
-        if (fb != null && !fb.isEmpty()) centered(g, font, fb.replaceAll("§.", ""), cx, cy + 46, SYM);
-        if (EoTgpText.showHints(enteredNanos, now, full)) hints(g, font, h);
+        if (fb != null && !fb.isEmpty()) centered(g, font, fb.replaceAll("§.", ""), cx, L.feedbackY, SYM);
+        if (wingman) {
+            drawWingmanChrome(g, font, L, modeLabel, hint);
+        } else if (EoTgpText.showHints(enteredNanos, now, full)) {
+            hints(g, font, L);
+        }
+    }
+
+    private static void drawWingmanChrome(GuiGraphics g, Font font, EoTgpLayout L, String modeLabel, String hint) {
+        if (modeLabel != null && !modeLabel.isEmpty()) {
+            text(g, font, "C  " + modeLabel, L.wingmanModeX, L.wingmanModeY, SYM);
+        }
+        if (hint != null && !hint.isEmpty()) text(g, font, hint, L.statusX, L.hintY0, SYM_DIM);
     }
 
     // ---- primitives: 1 px lines with a 1 px dark outline so they read on white-hot and black-hot ----
@@ -108,18 +135,18 @@ public final class EoTgpHud {
     // ---- elements ----
 
     /** Full-screen thin cross with an open centre and evenly spaced stadia ticks. */
-    private static void crosshair(GuiGraphics g, int cx, int cy, int w, int h, int gap) {
+    private static void crosshair(GuiGraphics g, EoTgpLayout L, int gap) {
+        int cx = L.cx, cy = L.cy, w = L.w, h = L.h;
         hLine(g, 0, cx - gap, cy, SYM_DIM);
         hLine(g, cx + gap, w - 1, cy, SYM_DIM);
-        // The vertical line stops short of the heading tape and the range/weapon lines so both stay readable.
-        vLine(g, cx, 34, cy - gap, SYM_DIM);
-        vLine(g, cx, cy + gap, h - 56, SYM_DIM);
+        vLine(g, cx, L.crossTop, cy - gap, SYM_DIM);
+        vLine(g, cx, cy + gap, L.crossBottom, SYM_DIM);
         int step = Math.max(24, Math.min(w, h) / 10);
         for (int i = 1; i <= 4; i++) {
             int dx = gap + step * i, dy = gap + step * i;
             vLine(g, cx - dx, cy - 3, cy + 3, SYM_DIM); vLine(g, cx + dx, cy - 3, cy + 3, SYM_DIM);
-            if (cy - dy > 34) hLine(g, cx - 3, cx + 3, cy - dy, SYM_DIM);
-            if (cy + dy < h - 56) hLine(g, cx - 3, cx + 3, cy + dy, SYM_DIM);
+            if (cy - dy > L.crossTop) hLine(g, cx - 3, cx + 3, cy - dy, SYM_DIM);
+            if (cy + dy < L.crossBottom) hLine(g, cx - 3, cx + 3, cy + dy, SYM_DIM);
         }
         g.fill(cx, cy, cx + 1, cy + 1, SYM);
     }
@@ -152,8 +179,21 @@ public final class EoTgpHud {
         if (s.laser && EoTgpText.blink(now, 4.0)) centered(g, font, "L", p[0] + half + 7, p[1] - 4, LASE);
     }
 
-    private static void status(GuiGraphics g, Font font, EoStatePacket s, String code, long now) {
-        int x = 8, y = 8;
+    private static int laserSeconds(boolean on, long now) {
+        if (!on) {
+            laserWasOn = false;
+            laserOnNanos = 0L;
+            return 0;
+        }
+        if (!laserWasOn) {
+            laserOnNanos = now;
+            laserWasOn = true;
+        }
+        return EoTgpText.laserElapsedSeconds(laserOnNanos, now);
+    }
+
+    private static void status(GuiGraphics g, Font font, EoTgpLayout L, EoStatePacket s, String code, long now) {
+        int x = L.statusX, y = L.statusY;
         boolean thermal = LaserPodClientController.isFlirMode();
         double fov = LaserPodClientController.getLastFovDeg();
         text(g, font, EoTgpText.channel(thermal, LaserPodFlirEffects.isBlackHot()), x, y, SYM);
@@ -162,13 +202,11 @@ public final class EoTgpHud {
         text(g, font, code, x, y + 20, "MEM".equals(code) || "LOST".equals(code) ? CAUTION : SYM);
         int ly = y + 30;
         if (s != null) {
-            String laser = String.format(Locale.ROOT, "LSR %04d", s.laserCode);
-            if (s.laser) {
-                if (EoTgpText.blink(now, 2.0)) text(g, font, laser + "  LASE", x, ly, LASE);
-            } else {
-                text(g, font, laser, x, ly, SYM_DIM);
-            }
+            String laser = EoTgpText.laserLine(s.laserCode, s.laser, laserSeconds(s.laser, now));
+            text(g, font, laser, x, ly, s.laser ? LASE : SYM_DIM);
             ly += 10;
+        } else {
+            laserSeconds(false, now);
         }
         if (!LaserPodClientController.isStabEnabled()) { text(g, font, "BODY", x, ly, CAUTION); ly += 10; }
         if (s == null) text(g, font, "连接中", x, ly, CAUTION);
@@ -177,10 +215,9 @@ public final class EoTgpHud {
     }
 
     /** Compact heading tape: 10-degree ticks, numbers every 30, caret on the line of sight. */
-    private static void heading(GuiGraphics g, Font font, int cx, int y, float yawMc) {
+    private static void heading(GuiGraphics g, Font font, int cx, int y, int half, float yawMc) {
         float hdg = Mth.wrapDegrees(yawMc + 180f);
         if (hdg < 0f) hdg += 360f;
-        int half = 90;
         float pxPerDeg = half / 45f;
         int first = (int) Math.floor((hdg - 45) / 10f) * 10;
         for (int d = first; d <= hdg + 45; d += 10) {
@@ -205,7 +242,7 @@ public final class EoTgpHud {
         }
     }
 
-    private static void bottom(GuiGraphics g, Font font, int cx, int h, Vec3 track) {
+    private static void bottom(GuiGraphics g, Font font, EoTgpLayout L, Vec3 track) {
         Vec3 tip = LaserPodClientController.getTipPos();
         double range = track != null && tip != null ? tip.distanceTo(track) : LaserPodClientController.getAimRange();
         List<LaserPodRackEntry> slots = LaserPodClientController.getRackSlots();
@@ -215,7 +252,7 @@ public final class EoTgpHud {
             double tof = range / Math.max(1.0, EoWeapons.tofSpeedSelected(slots, sel));
             line += String.format(Locale.ROOT, "   TOF %.1f", tof);
         }
-        centered(g, font, line, cx, h - 50, SYM);
+        centered(g, font, line, L.cx, L.rangeY, SYM);
         String weapon = "NO WPN";
         if (slots != null && sel >= 0 && sel < slots.size() && slots.get(sel).loaded()) {
             LaserPodRackEntry e = slots.get(sel);
@@ -223,11 +260,12 @@ public final class EoTgpHud {
         }
         EoStatePacket s = EoClientSession.state();
         String state = s == null || s.weaponState == null ? "" : s.weaponState;
-        centered(g, font, weapon + (state.isEmpty() ? "" : "   " + state), cx, h - 38, SYM_DIM);
+        centered(g, font, weapon + (state.isEmpty() ? "" : "   " + state), L.cx, L.weaponY, SYM_DIM);
     }
 
     /** Line-of-sight position inside the pod's field of regard; amber near a mechanical limit. */
-    private static void gimbal(GuiGraphics g, Font font, int cx, int cy) {
+    private static void gimbal(GuiGraphics g, Font font, EoTgpLayout L) {
+        int cx = L.gimbalCx, cy = L.gimbalCy;
         boolean rack = LaserPodClientController.isRackView();
         float maxYaw = rack ? 60f : LaserTargetingPodBlockEntity.MAX_YAW;
         float p0 = rack ? -60f : LaserTargetingPodBlockEntity.MIN_PITCH;
@@ -244,13 +282,13 @@ public final class EoTgpHud {
         if (nearLimit) centered(g, font, "GIMBAL", cx, cy + hh + 3, CAUTION);
     }
 
-    private static void hints(GuiGraphics g, Font font, int h) {
+    private static void hints(GuiGraphics g, Font font, EoTgpLayout L) {
         String a = key(EoKeys.TRACK) + " 锁定/解锁   " + key(EoKeys.LASER) + " 激光   " + key(EoKeys.CHANNEL)
                 + " TV/白热/黑热   滚轮 视场   Shift+滚轮 挂架";
         String b = key(EoKeys.SEEKER) + " 弹头   " + key(EoKeys.PREVIOUS) + key(EoKeys.NEXT) + " 选弹   "
                 + key(EoKeys.PANEL) + " 面板   " + key(EoKeys.DECLUTTER) + " 完整显示   " + key(KeyBindings.HUD_EO) + " 退出";
-        text(g, font, a, 8, h - 24, SYM_DIM);
-        text(g, font, b, 8, h - 12, SYM_DIM);
+        text(g, font, a, L.statusX, L.hintY0, SYM_DIM);
+        text(g, font, b, L.statusX, L.hintY1, SYM_DIM);
     }
 
     private static String key(net.minecraft.client.KeyMapping k) {

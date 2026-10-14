@@ -1,7 +1,7 @@
 # 吊舱手感与显示（战争雷霆风格）：Grok 收尾与实测
 
-- 状态：runtime-pending｜owner：Grok（下方 G1–G6 实施 + 实测）｜reviewer：Claude 或 GPT（非本卡作者）
-- 基线：已合入 main（分支 `eo-tgp-feel` 的 `3c7a06e`）；Grok 从 main 开分支实施。**未构建、未部署**；本机无 Forge 依赖，客户端类只做了语法解析和纯函数测试。
+- 状态：runtime-pending｜owner：Grok（下方 G1–G6 已实施，实测未运行）｜reviewer：Claude 或 GPT（非本卡作者）
+- 基线：已合入 main（`b50e432`）；实施分支 `eo-tgp-g1-g6`。**已构建、已部署三包**；游戏内 1–8 **未运行**。
 - 预览（非游戏截图）：<https://claude.ai/artifact/62yRfAiPtBvF2mkH8BoL3g>
 - 边界：只改吊舱镜头、显示和热像画面。**不改**服务端观测/跟踪判定、发射合同、导引头、弹药制导与瞄准解算；跟踪平滑只影响画面。`radaraddon:optical` 协议、NBT、注册 ID 均未改。
 
@@ -22,15 +22,27 @@
 - **G5 界面缩放**：GUI 缩放 1–4、16:9/21:9/16:10 下检查 HUD 元素不重叠不出屏；必要时按 `w/h` 比例调整 `EoTgpHud` 中的固定偏移（只改位置，不改元素）。
 - **G6 僚机吊舱显示统一**：`LaserPodHudRenderer` 中 `wingmanEntityId != 0 && !EoClientSession.ready()` 的旧路径改用 `EoTgpHud` 风格（白色描边），保留僚机专属的模式行与按键提示。不改僚机控制逻辑。
 
+## Grok 交付（2026-10-14，未验收）
+分支 `eo-tgp-g1-g6`（基线 main `b50e432`）。未改 `radaraddon:optical` / NBT / 注册 ID / `RadarAddonNetwork`（源码主协议 **353**）。不抢 G4。
+
+- **G1**：`compileJava --offline` 通过（无类型错误可改）。`reobfJar --offline` + `sealCores` 通过。`test_eo_tgp_feel.py` **348**（原 340 + 激光行/秒数/6 组 layout）；`test_eo_field_client` 17、`test_eo_camera` 2429、`test_eo_client_session` 18、`test_eo_views` 16。
+- **G2**：`EoTgpClientConfig`（`ModConfig.Type.CLIENT`，`radaraddon-eo-tgp-client.toml`）存 `fullHud` / `blackHot` / `slewSensMul` / `cues`。进舱 `applyTgpPrefs()`；X/N/灵敏度滚轮写回。不存服务端。
+- **G3**：`EoTgpCues` 边沿音（TRACKING 高音、MEM/LOST 低音、激光开关 click）；同态不重复；`cues=false` 静音。
+- **G4**：`LSR 1688  LASE  12s`；`s.laser` 假→真开始计时，变假清零。
+- **G5**：`EoTgpLayout.of(w,h)` 按边距摆状态区/航向带/视场格/万向节/底部/提示。桩测 1920×1080、2560×1080、1920×1200、1280×720、854×480、480×270 `chromeOk`。
+- **G6**：僚机未就绪路径改 `EoTgpHud.drawWingman`（白描边 + 模式行 + `wingmanHint`），保留 LOYAL `drawLoyalTd` 与 `drawFireLamp`。未改 C/H/J/K/U 控制。
+
+产物 `build/libs/radar-standalone-1.5.5.jar` **57775419** SHA256 `D3CA2F3381376B93163E99C59C79CDA2E230B191535C10331894656C41BB7329`。三包已覆盖（海猴 / TAOV2 / 2.3c 同 SHA）。专用服未同步。双端同 jar 全退再进。无需重新入库。不写已验收。
+
 ## 实测清单（每项写 通过/失败/未运行 + 帧率 + 截图或日志）
-1. 宽视场快速甩鼠标 90°，镜头跟到位，停手后不漂、不回弹；撞限位时右下 GIMBAL 变琥珀。
-2. 点跟踪横穿的载具/生物：30/60/144 FPS 下画面连续无 10 Hz 跳动；目标被烟遮挡时跟踪框不贴在烟后的真实目标上（只停在记忆点）。
-3. 跟踪船：船体转向时跟踪框稳定。
-4. 滚轮一格一档，5 档都能到；Shift+滚轮仍切挂架；不同玩家 FOV（70/90/110）下吊舱视场一致。
-5. F 在 搜索/跟踪/记忆 各状态的切换行为；G 仍能解锁；锁定空地为 AREA。
-6. N 循环三态；黑热切换无闪烁；关光影/开 Oculus 光影各一遍，记录热像是否正常、帧时间变化。
-7. 热像观感：人物/载具有明暗不是剪纸；天空最暗（白热）；墙后热源无光晕透出。
-8. X 切换完整显示；精简模式屏幕中央无多余面板。
+1. 宽视场快速甩鼠标 90°，镜头跟到位，停手后不漂、不回弹；撞限位时右下 GIMBAL 变琥珀。 **未运行**
+2. 点跟踪横穿的载具/生物：30/60/144 FPS 下画面连续无 10 Hz 跳动；目标被烟遮挡时跟踪框不贴在烟后的真实目标上（只停在记忆点）。 **未运行**
+3. 跟踪船：船体转向时跟踪框稳定。 **未运行**
+4. 滚轮一格一档，5 档都能到；Shift+滚轮仍切挂架；不同玩家 FOV（70/90/110）下吊舱视场一致。 **未运行**
+5. F 在 搜索/跟踪/记忆 各状态的切换行为；G 仍能解锁；锁定空地为 AREA。 **未运行**
+6. N 循环三态；黑热切换无闪烁；关光影/开 Oculus 光影各一遍，记录热像是否正常、帧时间变化。 **未运行**
+7. 热像观感：人物/载具有明暗不是剪纸；天空最暗（白热）；墙后热源无光晕透出。 **未运行**
+8. X 切换完整显示；精简模式屏幕中央无多余面板。 **未运行**
 
 ## 部署
-- 未部署。构建通过后按环境说明三包同 jar，双端全退再进；无需重新入库。
+- 已部署三包同 jar `D3CA2F33…` / 57775419 / 协议 353。双端全退再进；无需重新入库。专用服未同步。游戏内 1–8 未运行。

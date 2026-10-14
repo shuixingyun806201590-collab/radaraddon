@@ -56,4 +56,16 @@ public final class EoTgpText {
     public static boolean showHints(long enteredNanos, long nowNanos, boolean full) {
         return full || nowNanos - enteredNanos < 8_000_000_000L;
     }
+
+    /** Status-line laser code. Seconds are appended only while the laser is on. */
+    public static String laserLine(int code, boolean on, int seconds) {
+        String base = String.format(Locale.ROOT, "LSR %04d", Math.floorMod(code, 10000));
+        if (!on) return base;
+        return base + "  LASE  " + Math.max(0, seconds) + "s";
+    }
+
+    public static int laserElapsedSeconds(long startedNanos, long nowNanos) {
+        if (startedNanos <= 0L || nowNanos < startedNanos) return 0;
+        return (int) Math.min(Integer.MAX_VALUE, (nowNanos - startedNanos) / 1_000_000_000L);
+    }
 }

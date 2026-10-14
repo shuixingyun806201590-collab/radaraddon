@@ -75,6 +75,10 @@ public class TgpFeelTest {
   for(long t=0;t<2_000_000_000L;t+=7_000_000L){double s=EoTgpText.acquireScale(t);check(s>=1.0-1e-9&&s<=1.6+1e-9,"acquire scale");}
   check(EoTgpText.blink(0,2)&&!EoTgpText.blink(260_000_000L,2),"blink phase");
   check(EoTgpText.showHints(0,7_000_000_000L,false)&&!EoTgpText.showHints(0,9_000_000_000L,false)&&EoTgpText.showHints(0,9_000_000_000L,true),"hints");
+  check(EoTgpText.laserLine(1688,false,9).equals("LSR 1688")&&EoTgpText.laserLine(8,true,12).equals("LSR 0008  LASE  12s"),"laser line");
+  check(EoTgpText.laserElapsedSeconds(1_000_000_000L,13_000_000_000L)==12&&EoTgpText.laserElapsedSeconds(0,9)==0,"laser seconds");
+  int[][] sizes={{1920,1080},{2560,1080},{1920,1200},{1280,720},{854,480},{480,270}};
+  for(int[] s:sizes){var L=EoTgpLayout.of(s[0],s[1]);check(L.chromeOk(),"layout "+s[0]+"x"+s[1]);}
   System.out.println("PASS "+n+" tgp feel");
  }
 }'''
@@ -84,7 +88,7 @@ def main():
         work = Path(t)
         test = work / 'TgpFeelTest.java'
         test.write_text(HARNESS, encoding='utf-8')
-        sources = [str(test)] + [str(EO / (n + '.java')) for n in ('EoAngles', 'EoCameraMath', 'EoTgpText')]
+        sources = [str(test)] + [str(EO / (n + '.java')) for n in ('EoAngles', 'EoCameraMath', 'EoTgpText', 'EoTgpLayout')]
         subprocess.run([tool('javac'), '-encoding', 'UTF-8', '-d', str(work / 'out'), *sources], check=True)
         subprocess.run([tool('java'), '-cp', str(work / 'out'), 'com.yourname.radaraddon.client.eo.TgpFeelTest'], check=True)
 
