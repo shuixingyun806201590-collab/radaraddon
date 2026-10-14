@@ -54,7 +54,9 @@ public final class ShipDamageEvents {
 
 	public static long attackerShip(ServerLevel level, @Nullable Entity source) {
 		if (source == null) return 0L;
-		long ownerShip = shipOf(level, ownerOf(source));
+		// A projectile's owner, or the shooter itself when the munition was already gone (destruction jobs).
+		Entity owner = source instanceof Projectile ? ownerOf(source) : source;
+		long ownerShip = shipOf(level, owner);
 		long launchShip = 0L;
 		try {
 			launchShip = source.getPersistentData().getLong(HOST_SHIP);
