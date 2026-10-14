@@ -34,7 +34,7 @@ import com.yourname.radaraddon.bread.procedures.BlockPersistentNbt;
 import com.yourname.radaraddon.bread.procedures.McreatorArrow;
 
 public class CloseMissile1rackgoProcedure {
-	public static void execute(LevelAccessor world, double x, double y, double z) {
+	public static boolean execute(LevelAccessor world, double x, double y, double z) {
 		AamRackSettings.Data cfg = com.yourname.radaraddon.aam.RackTune.read(world, BlockPos.containing(x, y, z));
 		RackLaunchSpawn launch = RackVsLaunch.resolve(world, x, y, z, 2.6, -1.0,
 				AamRackSettings.pitchBiasFromDeg(cfg.pitchDeg()));
@@ -50,16 +50,49 @@ public class CloseMissile1rackgoProcedure {
 			}
 		}
 		if (world instanceof ServerLevel projectileLevel) {
-			boolean isType2 = world.getBlockState(BlockPos.containing(x, y, z)).getBlock()
+			BlockPos rackPos = BlockPos.containing(x, y, z);
+			boolean isType2 = world.getBlockState(rackPos).getBlock()
 					== MianbaosModernwarfareModBlocks.CLOSE_MISSILE_2RACK.get();
+			boolean ownTx = false;
+			boolean requireBind = com.yourname.radaraddon.airborne.PendingPgBind.active();
+			if (!requireBind) {
+				byte kind = (byte) (isType2 ? 16 : 13);
+				var ir = com.yourname.radaraddon.guidance.aam.IrLaunchCueService.evaluateAutonomous(
+						projectileLevel, rackPos, kind);
+				if (ir.captured()) {
+					com.yourname.radaraddon.airborne.PendingPgBind.begin(null, ir.targetId, ir.shotId);
+					ownTx = true;
+					requireBind = true;
+				}
+			}
 			Projectile _entityToSpawn = McreatorArrow.of(isType2 ? new Closemissile2tansheEntity(MianbaosModernwarfareModEntities.CLOSEMISSILE_2TANSHE.get(), projectileLevel) : new Closemissile1tansheEntity(MianbaosModernwarfareModEntities.CLOSEMISSILE_1TANSHE.get(), projectileLevel), 20, 5);
 			_entityToSpawn.setPos(fromX, fromY, fromZ);
 			// 弹道略下抛；光轴/视场锁挂架前向（不低头）
 			_entityToSpawn.shoot(launch.dx(), launch.dy(), launch.dz(), 2, 0);
 			com.yourname.radaraddon.AamDropSafe.setLaunchDir(_entityToSpawn, seeker);
-			com.yourname.radaraddon.AamDropSafe.markFromRack(_entityToSpawn, (Level) world, BlockPos.containing(x, y, z), seeker);
-			projectileLevel.addFreshEntity(_entityToSpawn);
+			com.yourname.radaraddon.AamDropSafe.markFromRack(_entityToSpawn, (Level) world, rackPos, seeker);
+			boolean inserted = false;
+			try {
+				inserted = projectileLevel.addFreshEntity(_entityToSpawn) && !_entityToSpawn.isRemoved();
+				if (!inserted) {
+					com.yourname.radaraddon.airborne.PendingPgBind.reject();
+					return false;
+				}
+				if (requireBind) {
+					com.yourname.radaraddon.airborne.PendingPgBind.acceptAdded(_entityToSpawn);
+					if (!com.yourname.radaraddon.guidance.aam.IrRackLaunchPolicy.keepSpawn(true,
+							com.yourname.radaraddon.airborne.PendingPgBind.committed())) {
+						_entityToSpawn.discard();
+						com.yourname.radaraddon.airborne.PendingPgBind.reject();
+						return false;
+					}
+				}
+			} finally {
+				if (ownTx) com.yourname.radaraddon.airborne.PendingPgBind.end();
+			}
 			com.yourname.radaraddon.AamDropSafe.flushLaunchDirSync(_entityToSpawn);
+		} else {
+			return false;
 		}
 		{
 			final Vec3 _center = new Vec3(fromX, fromY, fromZ);
@@ -100,5 +133,6 @@ public class CloseMissile1rackgoProcedure {
 				}
 			}
 		}
+		return true;
 	}
 }

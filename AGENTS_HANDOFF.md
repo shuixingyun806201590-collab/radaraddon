@@ -12,6 +12,7 @@
 - C8 / C9 / 破坏 EO / 工坊 V2 / 导弹红外返修：勿抢。
 - 弹药 G0–G4 已交付无占用：[归档](docs/ai/archive/2026-10-14-handoff-completed.md)。
 - 动共享文件前核对变化；不以旧职责表当实时锁。
+- 红外返修 `grok/missile-authority-ir` / Claude：[发射链卡](docs/ai/tasks/2026-10-14-ir-launch-chain-claude.md)。HUD 原因显示 + TAOV 冷目标热度修复；运行待验。
 
 ## 运行/发布基线
 - 三包身份与协议：[deploy-log](docs/ai/deploy-log.md)，核对 [G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md)。

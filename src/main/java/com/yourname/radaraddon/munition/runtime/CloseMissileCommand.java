@@ -65,6 +65,10 @@ public final class CloseMissileCommand {
         boolean motor = !AamDropSafe.inFreefall(entity) && !AamDropSafe.isDud(entity);
         if(motor)com.yourname.radaraddon.MissileGuidanceSystem.refreshLogicalSeeker(level,entity);
         MunitionRecord record=MunitionRuntime.live(entity);
+        if(level.getGameTime()%20L==0) {
+            com.yourname.radaraddon.guidance.aam.IrShotTrace.noteEntity(entity, "guide",
+                    motor && record != null && record.seekerObservation.active ? "steer" : "hold");
+        }
         if(!motor || record==null || !record.seekerObservation.active || record.seekerTick==Long.MIN_VALUE)return;
         long age=level.getGameTime()-record.seekerTick;
         if(age<0 || age>=5)return;

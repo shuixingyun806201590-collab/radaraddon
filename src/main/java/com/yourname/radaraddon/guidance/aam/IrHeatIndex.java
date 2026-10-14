@@ -9,6 +9,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 import java.lang.reflect.Field;
@@ -17,7 +18,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * VS 船红外热度：只认推进/动力块的实时推力，铁板船为 0。
+ * VS 船红外热度：优先读推进/动力块的实时推力；读不到推力时按水平速度推算（{@link IrMotionHeat}），停着的铁板船仍为 0。
  * 采样 {@link ExistingBlockEntities#forEachBox}，禁止 {@code getBlockEntity}。
  */
 public final class IrHeatIndex {
@@ -121,10 +122,13 @@ public final class IrHeatIndex {
                 n[0]++;
             }
         });
-        if (n[0] <= 0) {
-            return ledgerFallback(shipId, 0);
+        double read = n[0] <= 0 ? ledgerFallback(shipId, 0) : sum[0];
+        if (read > 0.0) {
+            return read;
         }
-        return sum[0];
+        // No readable thrust (e.g. TAOV AI helm): infer engine heat from horizontal speed instead of reading 0.
+        Vec3 v = VS2ReflectionHelper.getShipVelocity(ship);
+        return v == null ? 0.0 : IrMotionHeat.of(v.x, v.z, JET_UNIT);
     }
 
     private static double ledgerFallback(long shipId, int scanned) {

@@ -145,6 +145,10 @@ public class MissileGuidanceSystem {
             entity.getPersistentData().remove("target_ship");
             return;
         }
+        if (entity.getPersistentData().getLong("target_ship") == shipId
+                && TRACK_DATA.containsKey(entity.getUUID())) {
+            return;
+        }
         entity.getPersistentData().putLong("target_ship", shipId);
         TRACKED_MISSILES.add(entity.getUUID());
         TRACK_DATA.put(entity.getUUID(),
@@ -852,6 +856,13 @@ public class MissileGuidanceSystem {
 
             String fuseReason = guideMissile(missile, impactAim, centerPos, targetVel, shipDx, shipDy, shipDz,
                     track.className(), fadongji);
+            long irShot = missile.getPersistentData().getLong(
+                    com.yourname.radaraddon.guidance.aam.IrLaunchCueService.NBT_SHOT);
+            if (irShot != 0L && (fuseReason != null || fadongji % 20 == 0)) {
+                com.yourname.radaraddon.guidance.aam.IrShotTrace.note(irShot,
+                        fuseReason == null ? "guide" : "result",
+                        fuseReason == null ? "steer" : fuseReason);
+            }
             if (fuseReason != null) {
                 logMissileDetonate(missile, fuseReason, impactAim, centerPos, shipDx, shipDy, shipDz, shipIdFinal);
                 detonateGuidedMissile(missile, level);
@@ -1327,6 +1338,11 @@ public class MissileGuidanceSystem {
         boolean shaping = (profile.topAttack() && horiz > 90.0)
                 || AgmSeaSkim.cruise(missile, horiz)
                 || (className.contains("groundmissile") && fadongji < 40 && vel.y > 0.15);
+        if (com.yourname.radaraddon.guidance.AamPassGate.suppress(
+                missile, impactAim, targetVelMps, shaping, passId)) {
+            com.yourname.radaraddon.flight.FlightPublisher.hold(missile);
+            return null;
+        }
         if (com.yourname.radaraddon.guidance.SurfacePassGate.suppress(
                 missile, impactAim, targetVelMps, shaping, passId)) {
             com.yourname.radaraddon.flight.FlightPublisher.hold(missile);
