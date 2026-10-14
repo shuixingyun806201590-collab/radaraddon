@@ -6,3 +6,8 @@
 - 另一个永久卡死：世界包围盒为 null 的船被加进每次查询，`resolveDomains` 等它有边界，一艘这样的船卡住所有爆炸。
 - 修复：`WeaponDestruction` 所有入口用 `BlastWorldPoint.worldOrNull` 换算爆心（定向爆炸方向一并转到世界系）；船域/船格最多等 100 tick，过后跳过该船、地形照常破坏；null 边界船不再进入查询。
 - 验证：`test_weapon_destruction.py` 3133 项通过（桩里无真实船，换算路径未被测到）。需进游戏：导弹打 AI 船、打地面各一发，`/radar_destruction status` 看 applied 增长。
+
+## 掉落物上万（同日）
+- 现象：一发炸弹后地上掉落物上万，帧率 21、最低 0。
+- 根因：破坏服务提交时 `destroyBlock(p,true)`，每碎一块都掉物品；原版爆炸按 1/威力 概率掉。
+- 修复：`DestructionDrops`：船上方块不掉；地面按 1/威力，单次爆炸最多 48 个；容器内容照常洒出（方块移除时）。`test_destruction_drops.py` 6 项。
