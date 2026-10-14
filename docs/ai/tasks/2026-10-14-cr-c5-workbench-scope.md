@@ -23,3 +23,5 @@
 ## 验收
 - 矩阵只保留与切片相关约 15 项；桩测之外，必须有一次游戏内冒烟：服务端 trace 计数（提案/获准/回执/FIRED）与预期一致。
 - 本机编译通过。
+
+- 补充（2026-10-14 Claude）：“内置能力模块去写死”改由积木编程承接：[07-blocks](../designs/ds-ai-workbench-v2/07-blocks.md)、[Grok 卡](2026-10-14-ds-blocks-grok.md)，核心在分支 `ds-blocks-core`。
