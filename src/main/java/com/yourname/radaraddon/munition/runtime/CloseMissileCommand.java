@@ -72,6 +72,8 @@ public final class CloseMissileCommand {
         if(motor)com.yourname.radaraddon.MissileGuidanceSystem.refreshLogicalSeeker(level,entity);
         MunitionRecord record=MunitionRuntime.live(entity);
         if(level.getGameTime()%20L==0) {
+            com.yourname.radaraddon.guidance.aam.IrShotTrace.noteEntity(entity, "guide",
+                    motor && record != null && record.seekerObservation.active ? "steer" : "hold");
             // #region agent log
             com.yourname.radaraddon.deadlystrike.DsNdjson.log("C","CloseMissileCommand.observe","seeker",
                 "{\"motor\":"+motor+",\"active\":"+(record!=null&&record.seekerObservation.active)

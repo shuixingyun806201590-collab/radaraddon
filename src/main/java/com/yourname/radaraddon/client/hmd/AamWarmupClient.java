@@ -38,6 +38,9 @@ public final class AamWarmupClient {
     private static byte lastKind;
     private static BlockPos lastSeat;
     private static long lockShipId;
+    private static long serverShip;
+    private static int serverCode = -1;
+    private static long serverTick = Long.MIN_VALUE;
     private static long dingedShip;
     private static int acquireTicks;
     private static int loseTicks;
@@ -57,11 +60,23 @@ public final class AamWarmupClient {
     }
 
     public static boolean isLocked() {
-        return warm && lockShipId != 0L;
+        return warm && serverLocked();
     }
 
     public static long fireShipId() {
-        return isLocked() ? lockShipId : 0L;
+        return serverLocked() ? serverShip : 0L;
+    }
+
+    public static void acceptServer(long ship, int code) {
+        serverShip = ship;
+        serverCode = code;
+        serverTick = lastLockTick;
+    }
+
+    private static boolean serverLocked() {
+        if (serverCode != com.yourname.radaraddon.guidance.aam.IrCaptureRules.CAPTURED || serverShip == 0L) return false;
+        if (serverShip != lockShipId) return false;
+        return serverTick != Long.MIN_VALUE && lastLockTick - serverTick <= 8L;
     }
 
     public static void reset() {
@@ -70,6 +85,9 @@ public final class AamWarmupClient {
         lastKind = 0;
         lastSeat = null;
         lockShipId = 0L;
+        serverShip = 0L;
+        serverCode = -1;
+        serverTick = Long.MIN_VALUE;
         dingedShip = 0L;
         acquireTicks = 0;
         loseTicks = 0;
@@ -131,7 +149,7 @@ public final class AamWarmupClient {
      */
     public static int spaceAction() {
         if (!warm) return 1;
-        if (lockShipId != 0L) return 2;
+        if (serverLocked()) return 2;
         return 3;
     }
 
@@ -139,7 +157,7 @@ public final class AamWarmupClient {
      * @deprecated 用 {@link #pollSpaceEdge} + {@link #spaceAction}
      */
     public static boolean consumeFirePress(Minecraft mc) {
-        return pollSpaceEdge(mc) && warm && lockShipId != 0L;
+        return pollSpaceEdge(mc) && warm && serverLocked();
     }
 
     @SubscribeEvent
@@ -221,6 +239,11 @@ public final class AamWarmupClient {
                 }
             }
             applyLock(mc, cand);
+            if (irMode && pylon.pos() != null) {
+                com.yourname.radaraddon.network.RadarAddonNetwork.INSTANCE.sendToServer(
+                        new com.yourname.radaraddon.network.SetHudCuesPacket(
+                                seat, java.util.List.of(), true, pylon.pos(), cand, radarLok(feed)));
+            }
         }
 
         AamProfile prof = tickProf != null ? tickProf : AamProfile.of(pylon.aamKind());
@@ -260,7 +283,7 @@ public final class AamWarmupClient {
             }
         }
 
-        boolean locked = lockShipId != 0L;
+        boolean locked = serverLocked();
         int col = HmdSymbology.withAlpha(locked ? HmdSymbology.MISSILE : (irMode ? 0xFFE8F0F8 : HmdSymbology.PHOS), alpha);
         if (!draw) return;
 
@@ -268,7 +291,10 @@ public final class AamWarmupClient {
         drawCardinals(g, lcx, lcy, largeR, col);
         HmdSymbology.drawHudRing(g, scx, scy, smallR, col);
 
-        String lab = locked ? "LOCK" : (irMode && radarLok(feed) != 0L ? "CUE" : (irMode ? "IR RDY" : "SLV"));
+        boolean cue = irMode && (lockShipId != 0L || radarLok(feed) != 0L);
+        String lab = locked ? "LOCK" : (cue
+                ? (serverCode == com.yourname.radaraddon.guidance.aam.IrCaptureRules.WARMUP ? "捕获中" : "CUE")
+                : (irMode ? "IR RDY" : "SLV"));
         HmdSymbology.textCentered(g, font, lab, scx, scy - smallR - 10, col);
         if (locked) {
             HmdSymbology.textCentered(g, font, "SPC FIRE", scx, scy + smallR + 4,
@@ -287,11 +313,11 @@ public final class AamWarmupClient {
         AamProfile prof = tickProf;
         int largeR = prof != null ? coneRadiusPx(prof.railHalfConeDeg(), sh) : Math.max(48, sh / 4);
         int smallR = tickSmallR > 0 ? tickSmallR : Math.max(12, largeR / 3);
-        int col = HmdSymbology.withAlpha(lockShipId != 0L ? HmdSymbology.MISSILE : HmdSymbology.PHOS, alpha);
+        int col = HmdSymbology.withAlpha(serverLocked() ? HmdSymbology.MISSILE : HmdSymbology.PHOS, alpha);
         HmdSymbology.drawHudRing(g, cx, cy, largeR, col);
         drawCardinals(g, cx, cy, largeR, col);
         HmdSymbology.drawHudRing(g, cx, cy, smallR, col);
-        HmdSymbology.textCentered(g, font, lockShipId != 0L ? "LOCK" : "RDY", cx, cy - smallR - 10, col);
+        HmdSymbology.textCentered(g, font, serverLocked() ? "LOCK" : "CUE", cx, cy - smallR - 10, col);
     }
 
     private static void applyLock(Minecraft mc, long cand) {

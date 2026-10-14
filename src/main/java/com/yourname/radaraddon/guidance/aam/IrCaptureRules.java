@@ -29,14 +29,13 @@ public final class IrCaptureRules {
                              long generation, long seenGeneration, int cueAgeTicks, int warmupTicks,
                              double angleDeg, double halfConeDeg, double range, double maxRange,
                              double heat, double coldGate, boolean occluded, boolean friend) {
-        if (request != 0L && cue != 0L && request != cue) return MISMATCH;
         long candidate = request != 0L ? request : cue;
         if (candidate == 0L) return NONE;
         if (!permitted || !rackOnShip || !sameDimension) return DENIED;
         if (ownShip != 0L && candidate == ownShip) return OWN;
         if (friend) return FRIEND;
-        if (request == 0L && cueAgeTicks > MAX_CUE_AGE) return STALE;
-        if (generation != 0L && seenGeneration != generation) return STALE;
+        if (cueAgeTicks > MAX_CUE_AGE) return STALE;
+        if (seenGeneration != generation) return STALE;
         if (!shipPresent) return LOST;
         if (!Double.isFinite(angleDeg) || !Double.isFinite(range)
                 || range > maxRange || angleDeg > halfConeDeg) return FOV;

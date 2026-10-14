@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.guidance.aam;
 
 import com.yourname.radaraddon.IffRegistry;
+import com.yourname.radaraddon.bread.procedures.RackVsLaunch;
 import com.yourname.radaraddon.radar.SensorScanOps;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VsShipCache;
@@ -13,6 +14,7 @@ import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * 服务端红外捕获。雷达/火控只提供 cue，视场、热度、遮挡和预热不过就不能当锁。
+ * 预热只来自 {@link IrCaptureSession}，发射请求本身不加一拍。
  */
 public final class IrLaunchCueService {
 
@@ -27,59 +29,94 @@ public final class IrLaunchCueService {
         return id;
     }
 
+    public static boolean racksAgree(ServerLevel level, BlockPos radar, BlockPos rack) {
+        if (level == null || radar == null || rack == null) return false;
+        if (!VS2ReflectionHelper.isVS2Present()) return radar.distSqr(rack) <= 96L * 96L;
+        Object sa = VS2ReflectionHelper.getShipManagingPos(level, radar);
+        Object sb = VS2ReflectionHelper.getShipManagingPos(level, rack);
+        if (sa == null && sb == null) return radar.distSqr(rack) <= 96L * 96L;
+        if (sa == null || sb == null) return false;
+        return VS2ReflectionHelper.getShipId(sa) == VS2ReflectionHelper.getShipId(sb);
+    }
+
+    /** 观测一拍并累加会话。不分配弹号。 */
+    public static int observe(ServerLevel level, ServerPlayer player, BlockPos radarPos, BlockPos rackPos,
+                              long cue, long request, boolean rackOnShip, boolean permitted, byte rackKind) {
+        IrCaptureView view = measure(level, radarPos, rackPos, cue, request, rackKind);
+        long now = level == null ? 0L : level.getGameTime();
+        long fresh = IrLockEpoch.observe(view.candidate, view.present);
+        long playerId = playerKey(player);
+        long rackId = rackPos == null ? 0L : rackPos.asLong();
+        IrCaptureSession session = IrCaptureSession.get(playerId, rackId);
+        boolean geometry = geometryHolds(view, cue, request, permitted, rackOnShip, fresh);
+        session.touch(playerId, rackId, view.candidate, fresh, now, geometry);
+        return IrCaptureSession.judge(session, now, fresh, view.own, cue, request, permitted, rackOnShip, view.present,
+                view.angle, view.cone, view.range, view.maxRange, view.heat, IrHeatIndex.COLD_GATE, view.occluded, view.friend);
+    }
+
     public static IrLaunchDecision evaluate(ServerLevel level, ServerPlayer player,
                                             BlockPos radarPos, BlockPos rackPos,
                                             long cue, long request,
                                             boolean rackOnShip, boolean permitted, byte rackKind) {
         long shot = nextShot();
-        long own = 0L;
-        Object ownShip = radarPos == null ? null : VS2ReflectionHelper.getShipManagingPos(level, radarPos);
-        if (ownShip != null) own = VS2ReflectionHelper.getShipId(ownShip);
-        long candidate = request != 0L ? request : cue;
-        boolean present = false;
-        long generation = 0L;
-        double angle = 180.0;
-        double range = 1.0e9;
-        double heat = 0.0;
-        boolean occluded = true;
-        boolean friend = false;
-        AamKind kind = rackKind == 16 ? AamKind.AA_IR_RADAR : AamKind.IR_FOX2;
-        AamProfile profile = AamProfile.of(kind);
-        if (candidate != 0L && level != null) {
-            VsShipCache.update(level);
-            var opt = VsShipCache.get(level, candidate);
-            present = opt.isPresent();
-            if (present) {
-                VsShipCache.CachedShip ship = opt.get();
-                generation = ship.updateTick();
-                Vec3 from = radarPos == null ? null : VsShipCache.getBlockWorldPos(level, radarPos);
-                Vec3 nose = ownShip == null ? null : VS2ReflectionHelper.getShipNose(ownShip);
-                if (nose == null && ownShip != null) nose = VS2ReflectionHelper.getShipForward(ownShip);
-                if (from != null && nose != null && nose.lengthSqr() > 1.0e-8) {
-                    Vec3 to = ship.pos().subtract(from);
-                    range = to.length();
-                    if (range > 1.0e-6) {
-                        double dot = nose.normalize().dot(to.scale(1.0 / range));
-                        dot = Math.max(-1.0, Math.min(1.0, dot));
-                        angle = Math.toDegrees(Math.acos(dot));
-                    }
-                    occluded = !SensorScanOps.irClear(level, from, ship.pos());
-                }
-                heat = IrHeatIndex.heatOfShip(level, candidate);
-                friend = own != 0L && IffRegistry.isFriend(level, own, candidate);
-            }
-        }
-        int warmup = request != 0L
-                ? IrCaptureRules.WARMUP_TICKS
-                : IrCueClock.heldTicks(player == null ? 0L : player.getUUID().getMostSignificantBits(),
-                candidate, level == null ? 0L : level.getGameTime());
-        int age = request != 0L || (cue != 0L && candidate == cue) ? 0 : IrCaptureRules.MAX_CUE_AGE + 1;
-        int code = IrCaptureRules.decide(own, cue, request, permitted, rackOnShip, true, present,
-                generation, generation, age, warmup, angle, profile.railHalfConeDeg(), range, profile.seekerRange(),
-                heat, IrHeatIndex.COLD_GATE, occluded, friend);
-        long target = code == IrCaptureRules.CAPTURED ? candidate : 0L;
+        IrCaptureView view = measure(level, radarPos, rackPos, cue, request, rackKind);
+        long now = level == null ? 0L : level.getGameTime();
+        long fresh = IrLockEpoch.observe(view.candidate, view.present);
+        IrCaptureSession session = IrCaptureSession.find(playerKey(player), rackPos == null ? 0L : rackPos.asLong());
+        if (session != null && session.candidate != view.candidate) session = null;
+        int code = IrCaptureSession.judge(session, now, fresh, view.own, cue, request, permitted, rackOnShip, view.present,
+                view.angle, view.cone, view.range, view.maxRange, view.heat, IrHeatIndex.COLD_GATE, view.occluded, view.friend);
+        long target = code == IrCaptureRules.CAPTURED ? view.candidate : 0L;
         IrLaunchDecision decision = new IrLaunchDecision(code, target, shot, cue, request, IrCaptureRules.message(code));
+        IrShotTrace.note(shot, "request", "cue=" + cue + " request=" + request);
         IrShotTrace.note(shot, "capture", code + " cue=" + cue + " request=" + request + " target=" + target);
         return decision;
+    }
+
+    private static boolean geometryHolds(IrCaptureView view, long cue, long request, boolean permitted, boolean rackOnShip, long fresh) {
+        int code = IrCaptureRules.decide(view.own, cue, request, permitted, rackOnShip, true, view.present,
+                fresh, fresh, 0, IrCaptureRules.WARMUP_TICKS, view.angle, view.cone, view.range, view.maxRange,
+                view.heat, IrHeatIndex.COLD_GATE, view.occluded, view.friend);
+        return code == IrCaptureRules.CAPTURED;
+    }
+
+    private static long playerKey(ServerPlayer player) {
+        return player == null ? 0L : IrCaptureSession.playerKey(player.getUUID());
+    }
+
+    private static IrCaptureView measure(ServerLevel level, BlockPos radarPos, BlockPos rackPos, long cue, long request, byte rackKind) {
+        IrCaptureView view = new IrCaptureView();
+        view.candidate = request != 0L ? request : cue;
+        AamKind kind = rackKind == 16 ? AamKind.AA_IR_RADAR : AamKind.IR_FOX2;
+        AamProfile profile = AamProfile.of(kind);
+        view.cone = profile.railHalfConeDeg();
+        view.maxRange = profile.seekerRange();
+        if (view.candidate == 0L || level == null || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) return view;
+        Object rackShip = rackPos == null ? null : VS2ReflectionHelper.getShipManagingPos(level, rackPos);
+        Object radarShip = radarPos == null ? null : VS2ReflectionHelper.getShipManagingPos(level, radarPos);
+        if (rackShip != null) view.own = VS2ReflectionHelper.getShipId(rackShip);
+        else if (radarShip != null) view.own = VS2ReflectionHelper.getShipId(radarShip);
+        VsShipCache.update(level);
+        var opt = VsShipCache.get(level, view.candidate);
+        view.present = opt.isPresent();
+        if (!view.present) return view;
+        VsShipCache.CachedShip ship = opt.get();
+        if (rackPos != null) {
+            Vec3 from = RackVsLaunch.opticalOrigin(level, rackPos);
+            Vec3 nose = RackVsLaunch.seekerBoresight(level, rackPos.getX(), rackPos.getY(), rackPos.getZ());
+            if (from != null && nose != null && nose.lengthSqr() > 1.0e-8) {
+                Vec3 to = ship.pos().subtract(from);
+                view.range = to.length();
+                if (view.range > 1.0e-6) {
+                    double dot = nose.normalize().dot(to.scale(1.0 / view.range));
+                    dot = Math.max(-1.0, Math.min(1.0, dot));
+                    view.angle = Math.toDegrees(Math.acos(dot));
+                }
+                view.occluded = !SensorScanOps.irClear(level, from, ship.pos());
+            }
+        }
+        view.heat = IrHeatIndex.heatOfShip(level, view.candidate);
+        view.friend = view.own != 0L && IffRegistry.isFriend(level, view.own, view.candidate);
+        return view;
     }
 }

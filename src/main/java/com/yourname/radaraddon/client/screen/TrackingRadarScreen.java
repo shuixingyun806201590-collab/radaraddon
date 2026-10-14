@@ -1468,6 +1468,14 @@ protected void containerTick() {
     super.containerTick();
     RadarFieldFocus.tick(iff != null ? iff.box : null, antCsInput);
     pollWeapons();
+    if (selectedWeapon >= 0 && selectedWeapon < weapons.size()) {
+        FcrWeaponListEntry selected = weapons.get(selectedWeapon);
+        if (selected.kind() == 13 || selected.kind() == 16) {
+            com.yourname.radaraddon.network.RadarAddonNetwork.INSTANCE.sendToServer(
+                    new com.yourname.radaraddon.network.SetHudCuesPacket(
+                            menu.getBlockPos(), java.util.List.of(), true, selected.rackPos(), lockedShipId, lockedShipId));
+        }
+    }
 }
 
 @Override

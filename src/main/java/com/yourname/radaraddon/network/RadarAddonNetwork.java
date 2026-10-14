@@ -18,7 +18,7 @@ import org.apache.logging.log4j.Logger;
 
 public class RadarAddonNetwork {
    private static final Logger LOGGER = LogManager.getLogger();
-	private static final String PROTOCOL_VERSION = "353";
+	private static final String PROTOCOL_VERSION = "354";
    public static final SimpleChannel INSTANCE = NetworkRegistry.newSimpleChannel(
       new ResourceLocation("radaraddon", "main"), () -> PROTOCOL_VERSION, PROTOCOL_VERSION::equals, PROTOCOL_VERSION::equals
    );
@@ -492,7 +492,8 @@ public class RadarAddonNetwork {
       INSTANCE.registerMessage(id++, ModernCannonScopeActionPacket.class, ModernCannonScopeActionPacket::encode, ModernCannonScopeActionPacket::decode, ModernCannonScopeActionPacket::handle);
       INSTANCE.registerMessage(id++, ModernCannonScopeRangePacket.class, ModernCannonScopeRangePacket::encode, ModernCannonScopeRangePacket::decode, ModernCannonScopeRangePacket::handle);
       INSTANCE.registerMessage(id++, StrikeZoneSyncPacket.class, StrikeZoneSyncPacket::encode, StrikeZoneSyncPacket::decode, StrikeZoneSyncPacket::handle);
-      // Forge 判别号只留低 8 位。超过 255 会覆盖 0–4，锁定包会被当成诊断包读，VarInt too big 把人踢下线。
+      // Forge 判别号只留低 8 位。超过 255 会覆盖 0–4。本文件注册已到 257，PeekCam 的号是 256。
+      // 红外确认不新增第 258 条，改写 SetHudCuesPacket / HandoffAckPacket 的包尾，协议 354。
       INSTANCE.registerMessage(id++, PeekCamRequestPacket.class, PeekCamRequestPacket::encode, PeekCamRequestPacket::decode, PeekCamRequestPacket::handle);
       try {
          com.yourname.radaraddon.debug.AgentDebugLog.info(

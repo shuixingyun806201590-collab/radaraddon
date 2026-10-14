@@ -861,6 +861,13 @@ public class MissileGuidanceSystem {
 
             String fuseReason = guideMissile(missile, impactAim, centerPos, targetVel, shipDx, shipDy, shipDz,
                     track.className(), fadongji);
+            long irShot = missile.getPersistentData().getLong(
+                    com.yourname.radaraddon.guidance.aam.IrLaunchCueService.NBT_SHOT);
+            if (irShot != 0L && (fuseReason != null || fadongji % 20 == 0)) {
+                com.yourname.radaraddon.guidance.aam.IrShotTrace.note(irShot,
+                        fuseReason == null ? "guide" : "result",
+                        fuseReason == null ? "steer" : fuseReason);
+            }
             if (fuseReason != null) {
                 logMissileDetonate(missile, fuseReason, impactAim, centerPos, shipDx, shipDy, shipDz, shipIdFinal);
                 detonateGuidedMissile(missile, level);

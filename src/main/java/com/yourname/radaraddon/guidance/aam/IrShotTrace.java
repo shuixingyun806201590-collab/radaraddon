@@ -30,6 +30,11 @@ public final class IrShotTrace {
         if (!on) clear();
     }
 
+    public static void noteEntity(net.minecraft.world.entity.Entity entity, String stage, String detail) {
+        if (entity == null) return;
+        note(entity.getPersistentData().getLong(IrLaunchCueService.NBT_SHOT), stage, detail);
+    }
+
     public static void note(long shotId, String stage, String detail) {
         if (!enabled || shotId == 0L) return;
         IrShotTraceLine line = new IrShotTraceLine();
@@ -62,6 +67,8 @@ public final class IrShotTrace {
             count = 0;
         }
         IrCueClock.clear();
+        IrCaptureSession.clear();
+        IrLockEpoch.clear();
     }
 
     @SubscribeEvent

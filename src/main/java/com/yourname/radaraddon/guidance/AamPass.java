@@ -18,15 +18,17 @@ public final class AamPass {
     public static void advance(AamPassSnap snap, long token, int age, boolean shaping, boolean lock,
                                long targetId, double dist, double rearRad) {
         if (snap == null || !Double.isFinite(dist)) return;
-        if (snap.stamp == token) return;
-        snap.stamp = token;
-        if (snap.phase == AamPassSnap.MISSED) {
-            if (targetId == 0L || targetId == snap.targetId) return;
+        boolean switched = targetId != 0L && snap.targetId != 0L && targetId != snap.targetId;
+        if (switched) {
             snap.phase = AamPassSnap.APPROACH;
             snap.minDist = -1.0;
             snap.recede = 0;
             snap.targetId = targetId;
+            snap.stamp = Long.MIN_VALUE;
         }
+        if (snap.stamp == token) return;
+        snap.stamp = token;
+        if (snap.phase == AamPassSnap.MISSED && (targetId == 0L || targetId == snap.targetId)) return;
         if (targetId != 0L) snap.targetId = targetId;
         if (shaping || !lock || age < LAUNCH_GRACE_TICKS) {
             snap.recede = 0;

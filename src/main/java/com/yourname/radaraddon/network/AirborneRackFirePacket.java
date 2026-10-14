@@ -148,7 +148,9 @@ public class AirborneRackFirePacket {
             if (irAam) {
                 ir = com.yourname.radaraddon.guidance.aam.IrLaunchCueService.evaluate(
                         sl, player, pkt.radarPos, pkt.rackPos, targetId, pkt.seekerShipId,
-                        sameShip(sl, pkt.radarPos, pkt.rackPos), true, hit.kind());
+                        sameShip(sl, pkt.radarPos, pkt.rackPos),
+                        NetworkGuards.requireNearBlock(player, pkt.rackPos, NetworkGuards.DEFAULT_BLOCK_RANGE),
+                        hit.kind());
                 if (!ir.captured()) {
                     player.displayClientMessage(Component.literal(ir.message), true);
                     return;
@@ -214,7 +216,7 @@ public class AirborneRackFirePacket {
                 return;
             }
             if (irAam) {
-                if (spawned == null) {
+                if (!com.yourname.radaraddon.airborne.PendingPgBind.committed()) {
                     com.yourname.radaraddon.guidance.aam.IrShotTrace.note(ir.shotId, "spawn", "missing");
                     player.displayClientMessage(Component.literal("§c红外未交接"), true);
                     return;

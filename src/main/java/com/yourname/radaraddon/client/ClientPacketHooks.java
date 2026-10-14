@@ -271,6 +271,10 @@ public final class ClientPacketHooks {
    }
 
    public static void handoffAck(HandoffAckPacket pkt) {
+      if (pkt.irCode >= 0) {
+         com.yourname.radaraddon.client.hmd.AamWarmupClient.acceptServer(pkt.shipId, pkt.irCode);
+         return;
+      }
       if (Minecraft.getInstance().screen instanceof SearchRadarScreen screen
               && screen.getRadarMenu().getBlockPos().equals(pkt.searchPos)) {
          screen.onHandoffAck(pkt.ok, pkt.message);

@@ -104,15 +104,24 @@ public class FcrWeaponActionPacket {
             boolean isDumb = LaserPodRackScan.isDumbBombKind(hit.kind());
             boolean irAam = hit.kind() == 13 || hit.kind() == 16;
             long targetId = fcr.getLockedShipId();
+            boolean permitted = player.containerMenu instanceof com.yourname.radaraddon.menu.TrackingRadarMenu menu
+                    && pkt.fcrPos.equals(menu.getBlockPos())
+                    && menu.stillValid(player);
             com.yourname.radaraddon.guidance.aam.IrLaunchDecision ir = null;
             if (irAam) {
                 ir = com.yourname.radaraddon.guidance.aam.IrLaunchCueService.evaluate(
-                        sl, player, pkt.fcrPos, pkt.rackPos, targetId, 0L, true, true, hit.kind());
+                        sl, player, pkt.fcrPos, pkt.rackPos, targetId, 0L,
+                        com.yourname.radaraddon.guidance.aam.IrLaunchCueService.racksAgree(sl, pkt.fcrPos, pkt.rackPos),
+                        permitted, hit.kind());
                 if (!ir.captured()) {
                     player.displayClientMessage(Component.literal(ir.message), true);
                     return;
                 }
                 targetId = ir.targetId;
+            }
+            if (!permitted) {
+                player.displayClientMessage(Component.literal("§c不在火控席"), true);
+                return;
             }
             // 反辐射 / 舰载防空 / 火箭巢 / 热诱弹 / 非制导航弹 / 模块化弹：允许无锁定发射
             if (targetId == 0L && !isArm && !isAaLauncher && !isRocket && !isDecoy && !isDumb && !isOrdinance) {
@@ -148,7 +157,7 @@ public class FcrWeaponActionPacket {
                 return;
             }
             if (irAam) {
-                if (irSpawned == null) {
+                if (!com.yourname.radaraddon.airborne.PendingPgBind.committed()) {
                     com.yourname.radaraddon.guidance.aam.IrShotTrace.note(ir.shotId, "spawn", "missing");
                     player.displayClientMessage(Component.literal("§c红外未交接"), true);
                     return;

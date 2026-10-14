@@ -277,6 +277,14 @@ public class AeroProbe {
   check("aam and sam matrix has valid first misses", aam[1]==12 && sam[1]==12);
   // Keep the proposed total-contact limit; diagnostic geometry must not exempt failed samples.
   check("aam and sam second contacts stay rare", aam[0]<=2 && sam[0]<=2);
+  AamPassSnap switched=new AamPassSnap();
+  switched.phase=AamPassSnap.MISSED; switched.targetId=8L; switched.minDist=10; switched.recede=4; switched.stamp=5;
+  AamPass.advance(switched, 5, 40, false, true, 9L, 30, 0);
+  check("a reachable new target can be intercepted after a miss", switched.phase!=AamPassSnap.MISSED && switched.targetId==9L && switched.minDist==30 && switched.recede==0);
+  AamPassSnap sameTick=new AamPassSnap();
+  sameTick.targetId=8L; sameTick.minDist=20; sameTick.recede=3; sameTick.stamp=6;
+  AamPass.advance(sameTick, 6, 40, false, true, 9L, 200, Math.toRadians(140));
+  check("a same-tick target change clears the old pass", sameTick.targetId==9L && sameTick.recede==0 && sameTick.phase!=AamPassSnap.MISSED);
   check("ungated baseline still reintercepts", open[0]>0 && open[1]==12);
   System.out.printf(java.util.Locale.ROOT,
    "second contacts aam=%d (aft history=%d, large turn=%d) sam=%d (aft history=%d, large turn=%d)%n",

@@ -16,6 +16,8 @@ public final class PendingPgBind {
     private static long shotId;
     private static Entity spawned;
     private static boolean active;
+    private static boolean added;
+    private static boolean bound;
 
     private PendingPgBind() {}
 
@@ -28,6 +30,8 @@ public final class PendingPgBind {
         shipId = sid;
         shotId = shot;
         spawned = null;
+        added = false;
+        bound = false;
         active = true;
     }
 
@@ -51,6 +55,33 @@ public final class PendingPgBind {
         return active ? aim : null;
     }
 
+    public static void reject() {
+        added = false;
+        bound = false;
+        spawned = null;
+    }
+
+    public static void acceptAdded(@Nullable Entity e) {
+        if (e == null || e.isRemoved()) {
+            added = false;
+            bound = false;
+            return;
+        }
+        added = true;
+        onSpawned(e);
+        bound = shipId != 0L && e.getPersistentData().getLong("target_ship") == shipId;
+    }
+
+    public static com.yourname.radaraddon.guidance.aam.IrLaunchReceipt receipt() {
+        boolean present = spawned != null;
+        boolean removed = present && spawned.isRemoved();
+        return new com.yourname.radaraddon.guidance.aam.IrLaunchReceipt(added, present, removed, bound);
+    }
+
+    public static boolean committed() {
+        return receipt().committed();
+    }
+
     public static void onSpawned(@Nullable Entity e) {
         if (!active || e == null) return;
         spawned = e;
@@ -62,6 +93,9 @@ public final class PendingPgBind {
         if (shipId != 0L) {
             e.getPersistentData().remove("radaraddon_gps_only");
             MissileGuidanceSystem.register(e, shipId);
+            if (shotId != 0L) {
+                com.yourname.radaraddon.guidance.aam.IrShotTrace.note(shotId, "register", String.valueOf(shipId));
+            }
             if (aim != null) {
                 AirbornePgBoard.applyGps(e, aim);
             }

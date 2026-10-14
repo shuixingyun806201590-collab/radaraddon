@@ -34,7 +34,7 @@ import com.yourname.radaraddon.bread.procedures.BlockPersistentNbt;
 import com.yourname.radaraddon.bread.procedures.McreatorArrow;
 
 public class CloseMissile1rackgoProcedure {
-	public static void execute(LevelAccessor world, double x, double y, double z) {
+	public static boolean execute(LevelAccessor world, double x, double y, double z) {
 		AamRackSettings.Data cfg = com.yourname.radaraddon.aam.RackTune.read(world, BlockPos.containing(x, y, z));
 		RackLaunchSpawn launch = RackVsLaunch.resolve(world, x, y, z, 2.6, -1.0,
 				AamRackSettings.pitchBiasFromDeg(cfg.pitchDeg()));
@@ -58,8 +58,20 @@ public class CloseMissile1rackgoProcedure {
 			_entityToSpawn.shoot(launch.dx(), launch.dy(), launch.dz(), 2, 0);
 			com.yourname.radaraddon.AamDropSafe.setLaunchDir(_entityToSpawn, seeker);
 			com.yourname.radaraddon.AamDropSafe.markFromRack(_entityToSpawn, (Level) world, BlockPos.containing(x, y, z), seeker);
-			projectileLevel.addFreshEntity(_entityToSpawn);
+			boolean inserted = projectileLevel.addFreshEntity(_entityToSpawn) && !_entityToSpawn.isRemoved();
+			if (!inserted) {
+				com.yourname.radaraddon.airborne.PendingPgBind.reject();
+				return false;
+			}
+			com.yourname.radaraddon.airborne.PendingPgBind.acceptAdded(_entityToSpawn);
+			if (!com.yourname.radaraddon.airborne.PendingPgBind.committed()) {
+				_entityToSpawn.discard();
+				com.yourname.radaraddon.airborne.PendingPgBind.reject();
+				return false;
+			}
 			com.yourname.radaraddon.AamDropSafe.flushLaunchDirSync(_entityToSpawn);
+		} else {
+			return false;
 		}
 		{
 			final Vec3 _center = new Vec3(fromX, fromY, fromZ);
@@ -100,5 +112,6 @@ public class CloseMissile1rackgoProcedure {
 				}
 			}
 		}
+		return true;
 	}
 }

@@ -38,7 +38,7 @@ public class IrRuleProbe {
   int none=call(1, 0, 0, true, true, true, true, 4, 4, 0, 2, 3, 45, 100, 800, 20000, false, false);
   check("no cue and no request stays unlocked", none==IrCaptureRules.NONE);
   int mismatch=call(1, 9, 8, true, true, true, true, 4, 4, 0, 2, 3, 45, 100, 800, 20000, false, false);
-  check("request must match the cue", mismatch==IrCaptureRules.MISMATCH);
+  check("radar lock A does not veto infrared B", mismatch==IrCaptureRules.CAPTURED);
   int own=call(9, 9, 0, true, true, true, true, 4, 4, 0, 2, 3, 45, 100, 800, 20000, false, false);
   check("own ship is rejected", own==IrCaptureRules.OWN);
   int friend=call(1, 9, 0, true, true, true, true, 4, 4, 0, 2, 3, 45, 100, 800, 20000, false, true);
@@ -51,6 +51,39 @@ public class IrRuleProbe {
   check("warmup is not a lock", warm==IrCaptureRules.WARMUP);
   int request=call(1, 0, 9, true, true, true, true, 4, 4, 0, 2, 3, 45, 100, 800, 20000, false, false);
   check("a verified request can capture without a radar cue", request==IrCaptureRules.CAPTURED);
+  IrCaptureSession.clear();
+  IrLockEpoch.clear();
+  long epoch=IrLockEpoch.observe(9, true);
+  IrCaptureSession session=IrCaptureSession.get(3, 5);
+  session.touch(3, 5, 9, epoch, 10, true);
+  int one=IrCaptureSession.judge(session, 10, epoch, 1, 8, 9, true, true, true, 3, 45, 100, 800, 20000, 15000, false, false);
+  check("one observation is still warming", one==IrCaptureRules.WARMUP && session.goodTicks==1);
+  session.touch(3, 5, 9, epoch, 10, true);
+  check("the same tick does not count twice", session.goodTicks==1);
+  session.touch(3, 5, 9, epoch, 11, true);
+  int two=IrCaptureSession.judge(session, 11, epoch, 1, 8, 9, true, true, true, 3, 45, 100, 800, 20000, 15000, false, false);
+  check("two observations capture B while the cue is A", two==IrCaptureRules.CAPTURED);
+  int bare=IrCaptureSession.judge(null, 11, epoch, 1, 8, 9, true, true, true, 3, 45, 100, 800, 20000, 15000, false, false);
+  check("a request without a session is not warmed", bare==IrCaptureRules.WARMUP);
+  session.touch(3, 5, 9, epoch, 11, false);
+  int lostGeo=IrCaptureSession.judge(session, 11, epoch, 1, 8, 9, true, true, true, 80, 45, 100, 800, 20000, 15000, false, false);
+  check("a failed observation clears warmup", session.goodTicks==0 && lostGeo==IrCaptureRules.FOV);
+  IrLockEpoch.observe(9, false);
+  long returned=IrLockEpoch.observe(9, true);
+  check("a ship that leaves and returns changes epoch", returned!=epoch);
+  int staleEpoch=IrCaptureSession.judge(session, 12, returned, 1, 8, 9, true, true, true, 3, 45, 100, 800, 20000, 15000, false, false);
+  check("the old session does not survive the new epoch", staleEpoch==IrCaptureRules.STALE);
+  check("insert without a world add is not a receipt", !new IrLaunchReceipt(false, true, false, true).committed());
+  check("a removed entity is not a receipt", !new IrLaunchReceipt(true, true, true, true).committed());
+  check("an unbound insert is not a receipt", !new IrLaunchReceipt(true, true, false, false).committed());
+  check("an inserted bound entity is a receipt", new IrLaunchReceipt(true, true, false, true).committed());
+  IrCaptureSession held=IrCaptureSession.get(4, 6);
+  long heldEpoch=IrLockEpoch.observe(4, true);
+  for (int t=1; t<=50; t++) held.touch(4, 6, 4, heldEpoch, t, true);
+  int heldCode=IrCaptureSession.judge(held, 50, heldEpoch, 1, 8, 4, true, true, true, 3, 45, 100, 800, 20000, 15000, false, false);
+  check("a continuous hold does not expire", heldCode==IrCaptureRules.CAPTURED);
+  int gapCode=IrCaptureSession.judge(held, 53, heldEpoch, 1, 8, 4, true, true, true, 3, 45, 100, 800, 20000, 15000, false, false);
+  check("a two-tick gap is stale", gapCode==IrCaptureRules.STALE);
   int[] dumb={23,24,25,26,27,36,37,38,44,45};
   for (int kind : dumb) check("dumb bomb "+kind+" does not chase", BombRoleCatalog.role(kind)==BombRoleCatalog.DUMB
     && !BombRoleCatalog.mayChaseAircraft(kind));
@@ -86,6 +119,10 @@ def main():
     root = Path(__file__).resolve().parents[2] / "src/main/java/com/yourname/radaraddon"
     names = [
         "guidance/aam/IrCaptureRules.java",
+        "guidance/aam/IrCaptureSession.java",
+        "guidance/aam/IrCaptureKey.java",
+        "guidance/aam/IrLockEpoch.java",
+        "guidance/aam/IrLaunchReceipt.java",
         "guidance/aam/IrCueClock.java",
         "guidance/aam/IrCueKey.java",
         "guidance/aam/IrShotTraceLine.java",

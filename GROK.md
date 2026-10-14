@@ -12,4 +12,4 @@
 
 顺序：入口登记/基线 → 气动与全部旁路 → 弹种/过靶 → 区块优化 → 分批迁移 → Grok回填A01–A12 → GPT独立验收。仓库以本机实际路径为准；不自动继续无关历史批次。
 
-当前实施：[红外返修](docs/ai/tasks/2026-10-14-missile-authority-ir-rework.md)。雷达锁只作提示。编译未通过，未部署。
+当前实施：[红外返修](docs/ai/tasks/2026-10-14-missile-authority-ir-rework.md)。R1–R6已改，主通道354，游戏和compileJava未跑，未部署。
