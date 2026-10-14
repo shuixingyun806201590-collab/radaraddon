@@ -3,8 +3,13 @@ package com.yourname.radaraddon.deadlystrike.v2.blocks;
 import com.yourname.radaraddon.deadlystrike.v2.DsSituationSnapshot;
 
 /**
- * Block facts read from the existing V2 snapshot. This adapter only maps fields; whether the snapshot
- * itself is measured or hard-coded is the snapshot builder's job (see C5 item 4).
+ * Block facts read from the existing V2 snapshot. This adapter only maps fields.
+ * Real sources, filled by the pilot or {@code DsSurfaceSense} before the program runs:
+ * ground/air from the ship cache or the pilot's last legal contact,
+ * bombCommit/release from the bomb bay and the little-bomb release check,
+ * hardSafety from the pilot's safety flag, noseAligned from the nose dot,
+ * nosePresent/ammo from the nose mount, inbound from the missile-warning sense,
+ * range/altitude from the ship positions, agmLock from {@code DsAgmLock}, fcLock from the fire-control sense.
  */
 public final class DsSnapshotSense implements DsBlockSense {
 	private final DsSituationSnapshot snap;

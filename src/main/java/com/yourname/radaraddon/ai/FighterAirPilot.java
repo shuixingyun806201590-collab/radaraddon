@@ -78,7 +78,7 @@ import java.util.List;
  * 空战脑：远距弹 300–1500 格且通视，近距弹 300–400 格锁 3 秒。贴太近拉开，100 格内机炮。
  * 顶层类，勿写内部 record，勿对枚举做 switch。
  */
-public final class FighterAirPilot {
+public final class FighterAirPilot implements com.yourname.radaraddon.deadlystrike.v2.DsUnitAdapter {
 
 	public static final double CLOSE_RANGE = 400.0;
 	public static final int LOCK_TICKS = 60;
@@ -246,6 +246,10 @@ public final class FighterAirPilot {
 	private int tailGunBurst = 60;
 	private int tailGunCool = 100;
 	private long composedGroundId;
+	private ServerLevel composedLevel;
+	private Object composedShip;
+	private BlockPos composedPos;
+	private long composedId;
     private long composedAirId;
     private int bombSalvoLeft;
 	private int bombSalvoCool;
@@ -2909,8 +2913,19 @@ public final class FighterAirPilot {
 		}
 		DsSituationSnapshot picture = senseComposed(sl, ship, worldPosition, myId);
 		DsV2Bindings.situation(myId, picture);
-		runtime.tick(picture, (proposal, unused) -> applyComposed(sl, ship, worldPosition, myId, proposal, picture));
+		composedLevel = sl;
+		composedShip = ship;
+		composedPos = worldPosition;
+		composedId = myId;
+		com.yourname.radaraddon.deadlystrike.v2.DsUnitController.tick(myId, runtime, picture, this);
 		return true;
+	}
+
+	@Override
+	public com.yourname.radaraddon.deadlystrike.v2.DsExecutionReceipt apply(
+			com.yourname.radaraddon.deadlystrike.v2.DsActionProposal proposal,
+			com.yourname.radaraddon.deadlystrike.v2.DsSituationSnapshot snap) {
+		return applyComposed(composedLevel, composedShip, composedPos, composedId, proposal, snap);
 	}
 
     private DsSituationSnapshot senseComposed(ServerLevel sl, Object ship, BlockPos pos, long myId) {

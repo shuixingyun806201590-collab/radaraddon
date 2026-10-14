@@ -3,6 +3,9 @@ package com.yourname.radaraddon.deadlystrike;
 import com.yourname.radaraddon.ai.AiMissileTargeting;
 import com.yourname.radaraddon.ai.BvrAirGhost;
 import com.yourname.radaraddon.munitions.AiCombatMass;
+import com.yourname.radaraddon.deadlystrike.v2.DsBrainRuntime;
+import com.yourname.radaraddon.deadlystrike.v2.DsUnitController;
+import com.yourname.radaraddon.deadlystrike.v2.DsV2Bindings;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VsShipCache;
 import net.minecraft.core.BlockPos;
@@ -48,6 +51,12 @@ public final class DsShipBrain {
         if (com.yourname.radaraddon.deadlystrike.v2.DsV2Bindings.engaged(id)) return;
 		DsLoadout load = DsLoadoutScan.of(level, id);
 		if (load.hasAirBrain || BvrAirGhost.isPiloted(id)) {
+			return;
+		}
+		DsV2Bindings.poll(id);
+		DsBrainRuntime runtime = DsV2Bindings.get(id);
+		if (DsV2Bindings.engaged(id) && runtime != null) {
+			DsUnitController.tick(id, runtime, DsSurfaceSense.of(level, ship), new DsSurfaceDriver(level, id));
 			return;
 		}
 		if (DsMissileShipAirframe.around(level, ship)) {

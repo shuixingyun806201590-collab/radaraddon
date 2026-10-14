@@ -137,6 +137,19 @@ public final class DsBrainRuntime {
 		return stock == null ? 0 : stock.cooldown;
 	}
 
+	public int noseAmmo() {
+		DsWeaponStock stock = weapons.get("NOSE_GUN");
+		return stock == null ? -1 : stock.ammo;
+	}
+
+	/** Puts a mount's saved cooldown back. A rebuilt brain must not zero it. */
+	public void importNose(int cooldown, int ammo) {
+		DsWeaponStock stock = weapons.get("NOSE_GUN");
+		if (stock == null) return;
+		stock.cooldown = Math.max(0, cooldown);
+		if (ammo != Integer.MIN_VALUE) stock.ammo = ammo;
+	}
+
 	public List<DsExecutionReceipt> receipts() {
 		return lastReceipts;
 	}
