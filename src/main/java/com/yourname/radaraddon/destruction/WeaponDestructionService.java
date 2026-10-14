@@ -272,6 +272,7 @@ public final class WeaponDestructionService extends SavedData {
                 l.destroyBlock(p,true);
             });
             applied++;
+            job.noteBlock(cell.ref.shipId());
         }finally{DestructionParticleBudget.leave();WeaponFxGate.leaveBlockFx();}
         return true;
     }
@@ -287,7 +288,10 @@ public final class WeaponDestructionService extends SavedData {
     @SubscribeEvent public static void unload(net.minecraftforge.event.level.LevelEvent.Unload event){
         if(event.getLevel() instanceof ServerLevel level){
             var service=LIVE.remove(level);
-            if(service!=null)for(var job:service.jobs)AmmoChunkLeases.release(level,job.request.id(),LeasePurpose.EVENT);
+            if(service!=null)for(var job:service.jobs){
+                reportBlocks(level,job);
+                AmmoChunkLeases.release(level,job.request.id(),LeasePurpose.EVENT);
+            }
         }
     }
 
@@ -328,6 +332,7 @@ public final class WeaponDestructionService extends SavedData {
             boolean done=job.step(service,level);visits++;if(job.commit>before)commits++;
             service.setDirty();if(job.waits>waits){blocked.add(job);service.jobs.remove(job);service.jobs.addLast(job);}
             if(done){
+                reportBlocks(level,job);
                 service.jobs.remove(job);service.finished++;
                 // Contact ids are random and never deduplicated; keeping them would evict terminal/nuke ids.
                 if(job.contact)service.pendingContacts.values().remove(job);else service.remember(job.request.id());
@@ -338,6 +343,23 @@ public final class WeaponDestructionService extends SavedData {
         }
         long elapsed=System.nanoTime()-start;
         for(var level:levels){var service=get(level);service.lastNanos=elapsed;service.maxNanos=Math.max(service.maxNanos,elapsed);service.lastVisits=visits;service.lastCommits=commits;if(visits>0){service.timings[service.timingCursor++%512]=elapsed;service.timingCount=Math.min(512,service.timingCount+1);}}
+    }
+
+    private static void reportBlocks(ServerLevel level,DestructionJob job){
+        if(job.appliedBlocks.isEmpty())return;
+        Entity attacker=attackerOf(level,job.request.source());
+        if(attacker==null)attacker=attackerOf(level,job.request.owner());
+        for(var entry:job.appliedBlocks.entrySet())
+            com.yourname.radaraddon.combat.ShipDamageEvents.blocks(level,entry.getKey(),attacker,entry.getValue());
+        job.appliedBlocks.clear();
+    }
+
+    private static Entity attackerOf(ServerLevel level,UUID id){
+        if(level==null||id==null)return null;
+        Entity found=level.getEntity(id);
+        if(found!=null)return found;
+        if(level.getServer()==null)return null;
+        return level.getServer().getPlayerList().getPlayer(id);
     }
 
     private void remember(UUID id){completed.add(id);while(completed.size()>8192)completed.remove(completed.iterator().next());}

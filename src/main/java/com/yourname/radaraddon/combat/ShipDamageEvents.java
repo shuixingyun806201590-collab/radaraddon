@@ -1,0 +1,201 @@
+package com.yourname.radaraddon.combat;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.level.LevelEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import javax.annotation.Nullable;
+import java.util.UUID;
+
+/**
+ * 把已合并的船体损伤在心跳末尾发出。只通知，不改伤害数字。
+ */
+@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class ShipDamageEvents {
+	private static final ThreadLocal<Boolean> FLUSHING = ThreadLocal.withInitial(() -> Boolean.FALSE);
+	private static final String HOST_SHIP = "radaraddon_host_ship";
+
+	private ShipDamageEvents() {
+	}
+
+	public static void mass(ServerLevel level, long targetShipId, @Nullable Entity source, double amount) {
+		note(level, targetShipId, source, ShipDamageKind.MASS_FRACTION, amount);
+	}
+
+	/** 破坏服务每批按船汇总实际打碎的方块后调用。 */
+	public static void blocks(ServerLevel level, long targetShipId, @Nullable Entity source, double blockCount) {
+		note(level, targetShipId, source, ShipDamageKind.BLOCKS, blockCount);
+	}
+
+	public static void sink(ServerLevel level, long targetShipId, @Nullable Entity source, double amount) {
+		note(level, targetShipId, source, ShipDamageKind.SINK, amount > 0.0 ? amount : 0.0);
+		lost(level, targetShipId, ShipLostReason.SUNK);
+	}
+
+	public static void discarded(ServerLevel level, long targetShipId) {
+		lost(level, targetShipId, ShipLostReason.DISCARDED);
+	}
+
+	public static void lost(ServerLevel level, long targetShipId, ShipLostReason reason) {
+		if (!live(level) || targetShipId <= 0L) return;
+		long tick = time(level);
+		if (tick < 0L) return;
+		ShipDamageLedger.lost(world(level), tick, targetShipId, reason);
+	}
+
+	public static long attackerShip(ServerLevel level, @Nullable Entity source) {
+		if (source == null) return 0L;
+		// A projectile's owner, or the shooter itself when the munition was already gone (destruction jobs).
+		Entity owner = source instanceof Projectile ? ownerOf(source) : source;
+		long ownerShip = shipOf(level, owner);
+		long launchShip = 0L;
+		try {
+			launchShip = source.getPersistentData().getLong(HOST_SHIP);
+		} catch (Throwable ignored) {
+		}
+		return ShipDamageAttacker.resolve(ownerShip, launchShip);
+	}
+
+	public static void flush(ServerLevel level) {
+		if (!live(level) || Boolean.TRUE.equals(FLUSHING.get())) return;
+		FLUSHING.set(Boolean.TRUE);
+		try {
+			String world = world(level);
+			for (ShipDamageNote note : ShipDamageLedger.drainDamage(world)) {
+				try {
+					MinecraftForge.EVENT_BUS.post(new ShipDamageEvent(level, note.targetShipId, note.attackerShipId,
+							player(level, note.playerId), note.sourceType, note.kind, note.amount, note.tick));
+				} catch (Throwable t) {
+					RadarAddonMod.LOGGER.warn("船体损伤事件失败 ship={}: {}", note.targetShipId, t.toString());
+				}
+			}
+			for (ShipLostNote note : ShipDamageLedger.drainLost(world)) {
+				try {
+					MinecraftForge.EVENT_BUS.post(new ShipLostEvent(level, note.targetShipId, note.reason,
+							note.attackerShipId, note.tick));
+				} catch (Throwable t) {
+					RadarAddonMod.LOGGER.warn("船体丢失事件失败 ship={}: {}", note.targetShipId, t.toString());
+				}
+			}
+		} finally {
+			FLUSHING.set(Boolean.FALSE);
+		}
+	}
+
+	@SubscribeEvent
+	public static void onTick(TickEvent.LevelTickEvent event) {
+		if (event.phase != TickEvent.Phase.END || !(event.level instanceof ServerLevel level)) return;
+		flush(level);
+	}
+
+	@SubscribeEvent
+	public static void onUnload(LevelEvent.Unload event) {
+		if (event.getLevel() instanceof ServerLevel level) ShipDamageLedger.clearWorld(world(level));
+	}
+
+	@SubscribeEvent
+	public static void onStop(ServerStoppedEvent event) {
+		ShipDamageLedger.clearAll();
+	}
+
+	private static void note(ServerLevel level, long targetShipId, @Nullable Entity source, ShipDamageKind kind, double amount) {
+		if (!live(level) || targetShipId <= 0L) return;
+		long tick = time(level);
+		if (tick < 0L) return;
+		ShipDamageLedger.note(world(level), tick, targetShipId, attackerShip(level, source), playerId(source),
+				typeOf(source), kind, amount);
+	}
+
+	private static boolean live(@Nullable ServerLevel level) {
+		return level != null && !level.isClientSide();
+	}
+
+	private static long time(ServerLevel level) {
+		try {
+			return level.getGameTime();
+		} catch (Throwable t) {
+			return -1L;
+		}
+	}
+
+	private static String world(ServerLevel level) {
+		try {
+			return level.dimension().location().toString();
+		} catch (Throwable t) {
+			return "level-" + System.identityHashCode(level);
+		}
+	}
+
+	@Nullable
+	private static Entity ownerOf(Entity source) {
+		if (!(source instanceof Projectile projectile)) return null;
+		try {
+			return projectile.getOwner();
+		} catch (Throwable t) {
+			return null;
+		}
+	}
+
+	private static long shipOf(ServerLevel level, @Nullable Entity entity) {
+		if (entity == null) return 0L;
+		try {
+			long host = entity.getPersistentData().getLong(HOST_SHIP);
+			if (host > 0L) return host;
+		} catch (Throwable ignored) {
+		}
+		try {
+			long id = VS2ReflectionHelper.getShipId(VS2ReflectionHelper.getShipManagingPos(level, entity.blockPosition()));
+			return id > 0L ? id : 0L;
+		} catch (Throwable t) {
+			return 0L;
+		}
+	}
+
+	private static String playerId(@Nullable Entity source) {
+		ServerPlayer player = playerEntity(source);
+		if (player == null) return "";
+		try {
+			return player.getUUID().toString();
+		} catch (Throwable t) {
+			return "";
+		}
+	}
+
+	@Nullable
+	private static ServerPlayer playerEntity(@Nullable Entity source) {
+		if (source == null) return null;
+		Entity owner = ownerOf(source);
+		if (owner instanceof ServerPlayer player) return player;
+		if (source instanceof ServerPlayer player) return player;
+		return null;
+	}
+
+	private static String typeOf(@Nullable Entity source) {
+		if (source == null) return "";
+		try {
+			Object key = net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getKey(source.getType());
+			return key == null ? source.getClass().getSimpleName() : key.toString();
+		} catch (Throwable t) {
+			return source.getClass().getSimpleName();
+		}
+	}
+
+	@Nullable
+	private static ServerPlayer player(ServerLevel level, String id) {
+		if (id == null || id.isEmpty() || level.getServer() == null) return null;
+		try {
+			return level.getServer().getPlayerList().getPlayer(UUID.fromString(id));
+		} catch (Throwable t) {
+			return null;
+		}
+	}
+}

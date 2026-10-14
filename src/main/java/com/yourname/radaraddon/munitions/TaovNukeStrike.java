@@ -846,7 +846,7 @@ public final class TaovNukeStrike {
 			Object board = blackboardOf(ship);
 			if (isFriendlyAi(board)) continue;
 			stampContribution(board, team);
-			AiCombatMass.sinkNow(id, VsPhysics.mass(ship));
+			AiCombatMass.sinkNow(sl, id, VsPhysics.mass(ship));
 			if (!forceNormalSink(sl, ship, id, board, at)) {
 				notifyDestroy(sl, board, id, at);
 				scheduleDiscard(sl, id);
@@ -895,11 +895,11 @@ public final class TaovNukeStrike {
 
 	private static void scheduleDiscard(ServerLevel sl, long id) {
 		if (sl.getServer() == null) {
-			AiCombatMass.discardAi(id);
+			AiCombatMass.discardAi(sl, id);
 			return;
 		}
 		int when = sl.getServer().getTickCount() + 120;
-		sl.getServer().tell(new TickTask(when, () -> AiCombatMass.discardAi(id)));
+		sl.getServer().tell(new TickTask(when, () -> AiCombatMass.discardAi(sl, id)));
 	}
 
 	private static boolean tryInvoke(Object o, String name, Object... args) {

@@ -10,14 +10,15 @@
 | `cr-rework-half` | C1 日志与隔离、C2 爆炸区块/高度缓存、C3 飞行票、C10 第3/4/6项、C7、G5 文档；含工坊 V2 存档 `78bab59` | 通过，运行待验 |
 | `ds-blocks-core` | 工坊 V2/学习 B2 生命周期修复 `1c413a9` + 积木编程核心 `bffba20` | Claude 自写，运行待验 |
 | `grok/missile-authority-ir` | 红外返修（会话/序号/预热，协议 356）+ HUD 拒绝原因 + TAOV 冷目标热度 | GPT/Claude 审，运行待验 |
+| `cr-c8-c9` | C8 船体损伤事件/账本 + `/radar_diag shipdamage`；C9 战术层（目标预约、脱离/重整、轮转游标） | 代码通过；**本包即 G6 对战基准**，C9 合 main 前要数字 |
 
 ## 不包含
 - G4 `dca0fef`（审查驳回，6 项缺陷未修）。
-- `cr-offline-20261014` 的 C8/C9（C9 驳回：受损单位错，一挨打就脱离；且该分支混有 G4）。
 - `claude/audit-fixes-1`（WIP 快照）。
 
 ## 合并处理
 - `DsServerTick`：C1 与积木核心都改了 `guard`，内容等价，取一份；核对过所有 tick/clear 钩子都在。
+- `RadarDiagCommands`：红外 `/radardiag irtrace` 与 C8 `/radar_diag shipdamage` 都保留。
 - `CloseMissileCommand`：保留红外追踪的 `guide steer/hold`，去掉 C1 已清理的 `DsNdjson` 调试日志。
 - 测试桩：`test_munition_runtime.py` 补 `IrLaunchCueService`/`IrShotTrace` 桩（合并后 `MunitionRuntime` 引用了它们）。
 - 文档：删去指向 GPT 本机未入库文件的死链接。
@@ -35,3 +36,4 @@
 1. 红外：锁 TAOV AI 机，圈下应 `WARM`→LOCK（不再 `COLD H0`）；发射后 `/radardiag irtrace` 截图。
 2. 吊舱：[G1–G6 清单](2026-10-14-eo-tgp-feel-grok.md) 1–8 项。
 3. C1–C3：AI 船持续工作、慢速 AGM 跨区块不冻、爆炸区块完整。
+4. G6（C9）：[基准卡](2026-10-14-cr-g6-ai-benchmark.md) 的击杀/损失比、同目标平均追击架数、交战时长、MSPT；打到 AI 船后 `/radar_diag shipdamage <id>` 应有攻击者与数量。

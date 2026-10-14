@@ -118,7 +118,7 @@ public final class BvrAirPilot {
 		if (roundsLeft <= 0) return;
 		if (tickCounter % SCAN_INTERVAL != 0) return;
 		BvrAirAim aim = pickAim(sl, worldPosition, myId);
-		if (aim.isEmpty()) return;
+		if (aim.isEmpty() || TacticalWing.claim(sl, myId, aim.shipId) == 0L) return;
 		adopt(aim);
 		phase = BvrAirPhase.WARM;
 		warmLeft = WARM_TICKS;
@@ -128,7 +128,8 @@ public final class BvrAirPilot {
 	private void tickWarm(ServerLevel sl, BlockPos worldPosition, long myId) {
 		if ((tickCounter % SCAN_INTERVAL) == 0 && !AiMissileTargeting.shipHasPlayer(sl, targetShipId)) {
 			BvrAirAim occ = pickAim(sl, worldPosition, myId);
-			if (!occ.isEmpty() && occ.shipId != targetShipId && AiMissileTargeting.shipHasPlayer(sl, occ.shipId)) {
+			if (!occ.isEmpty() && occ.shipId != targetShipId && AiMissileTargeting.shipHasPlayer(sl, occ.shipId)
+					&& TacticalWing.claim(sl, myId, occ.shipId) != 0L) {
 				adopt(occ);
 				stableTicks = 0;
 				pursuitCmd = false;
@@ -231,7 +232,7 @@ public final class BvrAirPilot {
 		}
 		if (!lockStillGood(sl, worldPosition, myId)) {
 			BvrAirAim aim = pickAim(sl, worldPosition, myId);
-			if (aim.isEmpty()) {
+			if (aim.isEmpty() || TacticalWing.claim(sl, myId, aim.shipId) == 0L) {
 				abort(sl, worldPosition, false);
 				return;
 			}
