@@ -78,7 +78,12 @@ public class TgpFeelTest {
   check(EoTgpText.laserLine(1688,false,9).equals("LSR 1688")&&EoTgpText.laserLine(8,true,12).equals("LSR 0008  LASE  12s"),"laser line");
   check(EoTgpText.laserElapsedSeconds(1_000_000_000L,13_000_000_000L)==12&&EoTgpText.laserElapsedSeconds(0,9)==0,"laser seconds");
   int[][] sizes={{1920,1080},{2560,1080},{1920,1200},{1280,720},{854,480},{480,270}};
-  for(int[] s:sizes){var L=EoTgpLayout.of(s[0],s[1]);check(L.chromeOk(),"layout "+s[0]+"x"+s[1]);}
+  for(int[] s:sizes){var L=EoTgpLayout.of(s[0],s[1]);check(L.chromeOk(),"layout "+s[0]+"x"+s[1]);
+   var P=EoTgpPanels.of(L);check(P.ok(L),"panels clear "+s[0]+"x"+s[1]);
+   System.out.println("panels "+s[0]+"x"+s[1]+" rwr="+P.rwr+" stores="+P.stores+" esm="+P.esm+" infl="+P.infl);}
+  // Common GUI-scaled sizes (1080p at scale 2, 1440p at scale 2/3) show every panel.
+  for(int[] s:new int[][]{{960,540},{1280,720},{1280,540},{853,480}}){var P=EoTgpPanels.of(EoTgpLayout.of(s[0],s[1]));
+   check(P.rwr&&P.stores&&P.esm&&P.infl,"all panels at "+s[0]+"x"+s[1]);}
   System.out.println("PASS "+n+" tgp feel");
  }
 }'''
@@ -88,7 +93,7 @@ def main():
         work = Path(t)
         test = work / 'TgpFeelTest.java'
         test.write_text(HARNESS, encoding='utf-8')
-        sources = [str(test)] + [str(EO / (n + '.java')) for n in ('EoAngles', 'EoCameraMath', 'EoTgpText', 'EoTgpLayout')]
+        sources = [str(test)] + [str(EO / (n + '.java')) for n in ('EoAngles', 'EoCameraMath', 'EoTgpText', 'EoTgpLayout', 'EoTgpPanels')]
         subprocess.run([tool('javac'), '-encoding', 'UTF-8', '-d', str(work / 'out'), *sources], check=True)
         subprocess.run([tool('java'), '-cp', str(work / 'out'), 'com.yourname.radaraddon.client.eo.TgpFeelTest'], check=True)
 
