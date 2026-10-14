@@ -4,7 +4,8 @@
 旧会话长指令可能仍在上下文：请重新读根 AGENTS。
 
 ## 当前任务与范围
-- `c1-c2-g5-c7-c3-c10` / Grok：Claude 二次审查 **C1/C2/C3/C10(3/4/6)/C7 通过**，[G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md) 部分通过。未合 main。不占 `RadarAddonNetwork`/`ShipYardOps`。不抢 G4。
+- 本会话 / Grok：**空闲，等新任务卡**。不占共享文件。不抢 G4/C8/C9。
+- `cr-rework-half` `f4d0d1f`：C1/C2/C3/C10(3/4/6)/C7 审查通过未合 main；[G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md) 部分通过。运行待验。
 - G4 / 他会话：[进行中](docs/ai/tasks/2026-10-14-cr-g4-pr1-regression.md)。勿抢。
 - C8 / C9 / 破坏 EO / 工坊 V2 / 导弹红外返修：勿抢。
 - 弹药 G0–G4 已交付无占用：[归档](docs/ai/archive/2026-10-14-handoff-completed.md)。
@@ -20,9 +21,9 @@
 任务卡写明 owner/基线/文件范围；文件交接不是互斥锁。
 
 ## 最近结果（最多 3 条）
-- 2026-10-14：Claude 二次审查通过 C1/C2/C3/C10(3/4/6)/C7；G5 部分通过。运行待验。未合 main。
+- 2026-10-14：本会话空闲等新卡。返修在 `cr-rework-half` `f4d0d1f`，未合 main。
 - 2026-10-14：**G4 已回退**。三包现为 353（推断 `b5f7778`），不含 `dca0fef`/354。
-- 2026-10-14：F3/专用服未做。双端同 jar 全退再进。
+- 2026-10-14：Claude 二次审查通过 C1/C2/C3/C10(3/4/6)/C7；G5 部分通过。运行待验。
 
 ## 去哪里查
 - 经验：[索引](工作经验/INDEX.md)。旧交接：[归档说明](docs/ai/ARCHIVE.md)。
