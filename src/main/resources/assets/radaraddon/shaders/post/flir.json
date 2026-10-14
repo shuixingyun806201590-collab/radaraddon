@@ -22,6 +22,14 @@
           "name": "SceneDepth",
           "id": "scene:depth"
         }
+      ],
+      "uniforms": [
+        {
+          "name": "Polarity",
+          "values": [
+            0.0
+          ]
+        }
       ]
     },
     {

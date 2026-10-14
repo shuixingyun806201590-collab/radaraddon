@@ -45,8 +45,11 @@ def main():
   forceCameraToPod(c);onCameraAngles(a);onFov(f);
   FieldClientProbe.check(c.pins==2&&a.yaw==17&&a.pitch==-6,"normal pod pose resumes after nested capture");
   FieldClientProbe.check(f.fov==17.5&&lastFovDeg==17.5&&LaserPodTrackClient.notes==1,"normal pod zoom resumes after capture");
+  var wide=new ViewportEvent.ComputeFov();wide.fov=110;onFov(wide);
+  FieldClientProbe.check(wide.fov==17.5,"pod optics ignore the player's own FOV setting");
  }
 }
+class EoCameraMath {static final double REF_FOV=70.0;}
 class Camera {int pins;}
 class MissileChaseFeedCapture {static boolean capturing;static boolean isCapturing(){return capturing;}}
 class MissileChaseCamController {static boolean isActive(){return false;}}

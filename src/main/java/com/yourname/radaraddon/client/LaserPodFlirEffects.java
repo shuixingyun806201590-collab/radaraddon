@@ -31,6 +31,9 @@ import org.joml.Matrix4f;
 public final class LaserPodFlirEffects {
     private static final Minecraft MC=Minecraft.getInstance();
     private static final ResourceLocation POST=new ResourceLocation("radaraddon","shaders/post/flir.json");
+    private static final ResourceLocation POST_BHOT=new ResourceLocation("radaraddon","shaders/post/flir_bhot.json");
+    /** Display polarity only (white-hot / black-hot); the server's IR channel is unchanged. */
+    private static boolean blackHot;
     private static final ThermalSurfaceCache SURFACES=new ThermalSurfaceCache();
     private static final Set<String> FAILED_RENDERERS=new HashSet<>();
     private static final MultiBufferSource.BufferSource BUFFERS=MultiBufferSource.immediate(new BufferBuilder(262144));
@@ -52,6 +55,11 @@ public final class LaserPodFlirEffects {
                 ||WingmanEoFeedCapture.isCapturing()&&DroneStationTgpKeys.flirWanted();
     }
     public static boolean drawingMask(){return drawing;}
+    public static boolean isBlackHot(){return blackHot;}
+    public static void setBlackHot(boolean value){
+        // Rebuild only the post chain; the surface heat cache is built over many frames and stays valid.
+        if(blackHot!=value){blackHot=value;if(chain!=null)chain.close();chain=null;owner=null;maskReady=false;}
+    }
     public static void onFlirChanged(boolean enabled){if(!enabled)destroy();}
     public static void resetChainFailure(){failed=false;FAILED_RENDERERS.clear();ThermalRenderTypes.reset();destroy();}
     private static void destroy(){if(chain!=null)chain.close();chain=null;owner=null;maskReady=false;SURFACES.reset();}
@@ -61,7 +69,7 @@ public final class LaserPodFlirEffects {
         if(chain!=null&&owner!=main)destroy();
         if(failed)return false;
         try{
-            if(chain==null){chain=new PostChain(MC.getTextureManager(),MC.getResourceManager(),main,POST);owner=main;width=height=0;}
+            if(chain==null){chain=new PostChain(MC.getTextureManager(),MC.getResourceManager(),main,blackHot?POST_BHOT:POST);owner=main;width=height=0;}
             if(width!=main.width||height!=main.height){width=main.width;height=main.height;chain.resize(width,height);}
             return true;
         }catch(Exception e){fail("initialize",e);return false;}

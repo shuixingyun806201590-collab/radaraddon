@@ -55,6 +55,24 @@ public final class LaserPodHudRenderer {
         boolean flir = LaserPodClientController.isFlirMode();
         String mode = LaserPodClientController.getModeName();
 
+        boolean eoPath = com.yourname.radaraddon.client.eo.EoClientSession.ready() || LaserPodClientController.wingmanEntityId == 0;
+        if (eoPath) {
+            // Targeting-pod display: white symbology, secondary panels only in the full display.
+            int prevPhos = HmdSymbology.pushPhos(0xF2F2F2);
+            try {
+                com.yourname.radaraddon.client.eo.EoTgpHud.draw(g, w, h);
+                if (com.yourname.radaraddon.client.eo.EoTgpHud.full()) {
+                    drawRwr(g, 52, Math.max(86, h / 2 - 78));
+                    drawRackList(g, 8, Math.max(160, h / 2 - 8));
+                    drawEsm(g, w - 132, Math.max(36, h / 2 - 78));
+                    drawInflight(g, w - 140, Math.max(160, h / 2 - 8));
+                }
+                com.yourname.radaraddon.client.eo.EoSeekerPreview.draw(g, w, h);
+            } finally {
+                HmdSymbology.PHOS = prevPhos;
+            }
+            return;
+        }
         int prev = HmdSymbology.pushPhos(HmdSymbology.DEF_PHOS);
         try {
             drawSoftVignette(g, cx, cy, w, h, mag, flir);

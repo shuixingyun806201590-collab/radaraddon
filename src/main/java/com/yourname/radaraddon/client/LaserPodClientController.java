@@ -114,6 +114,8 @@ public final class LaserPodClientController {
     private static long lastRenderNanos;
     private static double frameSeconds = 1.0 / 60.0;
     private static final EoSlewLimiter SLEW = new EoSlewLimiter();
+    private static double zoomWheelRemainder;
+    private static boolean wasDeclutterDown;
     private static long lastAreaSampleNanos;
     private static boolean movedLastFrame;
     private static CameraType savedCameraType;
@@ -447,8 +449,12 @@ public final class LaserPodClientController {
         clientProfile = WingmanPodProfile.byOrdinal(WingmanHudClient.profileOrd);
         yawOffset = yaw;
         pitchOffset = pitch;
-        targetFovMul = Mth.clamp(zoom > 0.01f ? zoom : 0.28f, MIN_FOV, MAX_FOV);
+        targetFovMul = Mth.clamp((float) EoCameraMath.fovMulOfLevel(
+                EoCameraMath.levelOfFovMul(zoom > 0.01f ? zoom : 0.28f)), MIN_FOV, MAX_FOV);
         smoothFovMul = targetFovMul;
+        zoomWheelRemainder = 0.0;
+        com.yourname.radaraddon.client.eo.EoTrackFollow.reset();
+        com.yourname.radaraddon.client.eo.EoTgpHud.noteEnter();
         lastRenderNanos = 0L;
         lastAreaSampleNanos = 0L;
         movedLastFrame = false;
@@ -615,7 +621,8 @@ public final class LaserPodClientController {
         if (!isActive || mc.player == null || !hasBodyLook) return;
         if (MissileChaseCamController.isActive()) return;
         double baseFov = mc.options.fov().get();
-        double gain = EoCameraMath.screenGain(baseFov * smoothFovMul, baseFov) * slewSensMul;
+        // Pod optics are absolute; at the widest step the mouse feels like the player's own view.
+        double gain = EoCameraMath.screenGain(EoCameraMath.REF_FOV * smoothFovMul, baseFov) * slewSensMul;
         float dYaw = (float) (EoMouseInput.BUFFER.takeYaw() * gain);
         float dPitch = (float) (EoMouseInput.BUFFER.takePitch() * gain);
         boolean moving = dYaw != 0f || dPitch != 0f;
@@ -826,6 +833,10 @@ public final class LaserPodClientController {
         float basePitch = base[1];
 
         if (followedTarget != null && !mouseSlewing) {
+            // Interpolated between 10 Hz observations; falls back to the old resolution below.
+            Vec3 smooth = com.yourname.radaraddon.client.eo.EoTrackFollow.point(mc,
+                    com.yourname.radaraddon.client.eo.EoClientSession.state(),
+                    com.yourname.radaraddon.client.eo.EoClientSession.observationFresh(), partialTick);
             Vec3 point = followedTarget.point();
             if (followedTarget.kind() == com.yourname.radaraddon.eo.OpticalTargetKind.SHIP) {
                 Object targetShip = VsPhysics.shipById(mc.level, followedTarget.shipId());
@@ -833,6 +844,7 @@ public final class LaserPodClientController {
             } else if (followedTarget.kind() != com.yourname.radaraddon.eo.OpticalTargetKind.WORLD_POINT) {
                 point = aimPoint;
             }
+            if (smooth != null) point = smooth;
             if (point != null) { stabPoint = point; stabPointValid = true; }
         }
 
@@ -888,7 +900,7 @@ public final class LaserPodClientController {
                 needsStabRecapture = stabEnabled;
             }
             var actual = EoCameraMath.limitGimbal(frameMechanicalYaw, frameMechanicalPitch,
-                    yawOffset, pitchOffset, frameSeconds);
+                    yawOffset, pitchOffset, frameSeconds, EoCameraMath.POD_GIMBAL_RATE);
             mechanicalLimited = Math.abs(actual.yaw() - yawOffset) > 1e-5 || Math.abs(actual.pitch() - pitchOffset) > 1e-5;
             yawOffset = (float) actual.yaw(); pitchOffset = (float) actual.pitch();
             worldLookDir = mountToWorld(yawOffset, pitchOffset);
@@ -1310,13 +1322,24 @@ public final class LaserPodClientController {
         }
         wasPanelDown = panel;
         boolean f = EoKeys.down(EoKeys.TRACK);
+        // One lock key, as in War Thunder: press to track what is under the cross, press again to release.
+        boolean untrackByF = false;
         if (f && !wasFDown && activePodPos != null) {
-            sendCurrentAim(); EoClientSession.action(EoAction.TRACK);
-            followBlockedUntilSeq = EoClientSession.lastSentSequence();
+            var st = EoClientSession.state();
+            String ts = st == null ? "" : st.trackState;
+            if ("TRACKING".equals(ts) || "ACQUIRING".equals(ts) || "MEMORY".equals(ts)) {
+                untrackByF = true;
+            } else {
+                sendCurrentAim(); EoClientSession.action(EoAction.TRACK);
+                followBlockedUntilSeq = EoClientSession.lastSentSequence();
+            }
         }
         wasFDown = f;
+        boolean x = EoKeys.down(EoKeys.DECLUTTER);
+        if (x && !wasDeclutterDown) com.yourname.radaraddon.client.eo.EoTgpHud.toggleDeclutter();
+        wasDeclutterDown = x;
         boolean g = EoKeys.down(EoKeys.UNTRACK);
-        if (g && !wasGDown && activePodPos != null) {
+        if ((g && !wasGDown || untrackByF) && activePodPos != null) {
             sendCurrentAim(); EoClientSession.action(EoAction.UNTRACK);
             followBlockedUntilSeq = EoClientSession.lastSentSequence();
             stabPoint = tipPos.add(worldLookDir.scale(Math.max(8.0, aimRange)));
@@ -1409,12 +1432,19 @@ public final class LaserPodClientController {
         // N = CCD / FLIR 热成像
         boolean n = EoKeys.down(EoKeys.CHANNEL);
         if (n && !wasNDown) {
-            EoClientSession.action(EoAction.CHANNEL);
-            if (flirMode) {
-                LaserPodFlirEffects.resetChainFailure();
+            if (flirMode && !LaserPodFlirEffects.isBlackHot()) {
+                // Polarity is display-only: no server round trip, the IR channel stays as it is.
+                LaserPodFlirEffects.setBlackHot(true);
+                feedbackMsg = "IR BHOT";
+            } else {
+                if (flirMode) LaserPodFlirEffects.setBlackHot(false);
+                EoClientSession.action(EoAction.CHANNEL);
+                if (flirMode) {
+                    LaserPodFlirEffects.resetChainFailure();
+                }
+                LaserPodFlirEffects.onFlirChanged(flirMode);
+                feedbackMsg = flirMode ? "TV" : "IR WHOT";
             }
-            LaserPodFlirEffects.onFlirChanged(flirMode);
-            feedbackMsg = flirMode ? "FLIR" : "CCD";
             feedbackUntilMs = System.currentTimeMillis() + 1200;
         }
         wasNDown = n;
@@ -1491,7 +1521,7 @@ public final class LaserPodClientController {
         long now = System.nanoTime();
         frameSeconds = lastRenderNanos == 0L ? 1.0 / 60.0 : EoCameraMath.deltaSeconds(lastRenderNanos, now);
         lastRenderNanos = now;
-        smoothFovMul = (float) EoCameraMath.smoothZoom(smoothFovMul, targetFovMul, frameSeconds);
+        smoothFovMul = (float) EoCameraMath.smoothZoomLog(smoothFovMul, targetFovMul, frameSeconds);
         frameMechanicalYaw = yawOffset; frameMechanicalPitch = pitchOffset;
         enforceMechanical = true;
         if (!(mc.screen instanceof com.yourname.radaraddon.client.eo.EoPanelScreen)) stealMouseLook();
@@ -1648,29 +1678,25 @@ public final class LaserPodClientController {
         onFeedback(String.format("§a灵敏度 %.2f", slewSensMul));
     }
 
+    /** One wheel notch = one optics step (WIDE/MED/NAR...), like a real pod's field-of-view switch. */
     private static void applyZoomScroll(double scrollDelta) {
-        double mag = 1.0 / Math.max(0.001, targetFovMul);
-        double logMag = Math.log(mag);
-        logMag += scrollDelta * 0.22;
-        mag = Math.exp(logMag);
-        mag = snapZoomMag(mag);
-        targetFovMul = Mth.clamp((float) (1.0 / mag), MIN_FOV, MAX_FOV);
+        double[] steps = EoCameraMath.wheelSteps(zoomWheelRemainder, scrollDelta);
+        zoomWheelRemainder = steps[1];
+        if (steps[0] == 0.0) return;
+        int level = EoCameraMath.levelOfFovMul(targetFovMul) + (int) steps[0];
+        level = Mth.clamp(level, 0, EoCameraMath.POD_FOV.length - 1);
+        targetFovMul = Mth.clamp((float) EoCameraMath.fovMulOfLevel(level), MIN_FOV, MAX_FOV);
     }
 
-    private static double snapZoomMag(double mag) {
-        double[] stops = {1.0, 2.0, 4.0, 8.0, 16.0};
-        for (double s : stops) {
-            if (Math.abs(mag - s) < 0.045 * s) return s;
-        }
-        return mag;
-    }
+    public static int getZoomLevel() { return EoCameraMath.levelOfFovMul(targetFovMul); }
 
     @SubscribeEvent
     public static void onFov(ViewportEvent.ComputeFov event) {
         if (!isActive) return;
         if (com.yourname.radaraddon.client.display.MissileChaseFeedCapture.isCapturing()) return;
         if (mc.getCameraEntity() != cameraEntity) return;
-        event.setFOV(event.getFOV() * smoothFovMul);
+        // Fixed pod optics, independent of the player's FOV setting and speed effects.
+        event.setFOV(EoCameraMath.REF_FOV * smoothFovMul);
         lastFovDeg = event.getFOV();
         LaserPodTrackClient.noteFov(lastFovDeg);
     }
