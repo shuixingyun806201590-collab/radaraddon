@@ -556,7 +556,9 @@ public final class MissileChaseFeedCapture {
         trackDist = -1;
         trackAlt = Double.NaN;
         trackName = "";
-        hasFrame = false;
+        // Runs every client tick while no missile is watched; a rack seeker picture lives between its captures
+        // (200 ms or more apart), so wiping it here made the corner tile blink to the placeholder.
+        if (!(poseWanted && lastFrameWasPose)) hasFrame = false;
         submergedHold = false;
         FeedCaptureGlState.forceFullRestore(Minecraft.getInstance());
     }
