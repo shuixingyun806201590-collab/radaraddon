@@ -455,6 +455,8 @@ public final class LaserPodClientController {
         zoomWheelRemainder = 0.0;
         com.yourname.radaraddon.client.eo.EoTrackFollow.reset();
         com.yourname.radaraddon.client.eo.EoTgpHud.noteEnter();
+        applyTgpPrefs();
+        com.yourname.radaraddon.client.eo.EoTgpCues.reset();
         lastRenderNanos = 0L;
         lastAreaSampleNanos = 0L;
         movedLastFrame = false;
@@ -1257,7 +1259,11 @@ public final class LaserPodClientController {
                 mc.setCameraEntity(mc.player);
             }
         }
-        if (!isActive) return;
+        if (!isActive) {
+            com.yourname.radaraddon.client.eo.EoTgpCues.reset();
+            return;
+        }
+        com.yourname.radaraddon.client.eo.EoTgpCues.tick();
         if (mc.player != null && (mc.player.tickCount % 10) == 0) {
             MitlFlightRoster.harvestLocal();
         }
@@ -1336,7 +1342,10 @@ public final class LaserPodClientController {
         }
         wasFDown = f;
         boolean x = EoKeys.down(EoKeys.DECLUTTER);
-        if (x && !wasDeclutterDown) com.yourname.radaraddon.client.eo.EoTgpHud.toggleDeclutter();
+        if (x && !wasDeclutterDown) {
+            com.yourname.radaraddon.client.eo.EoTgpHud.toggleDeclutter();
+            com.yourname.radaraddon.client.eo.EoTgpClientConfig.setFullHud(com.yourname.radaraddon.client.eo.EoTgpHud.full());
+        }
         wasDeclutterDown = x;
         boolean g = EoKeys.down(EoKeys.UNTRACK);
         if ((g && !wasGDown || untrackByF) && activePodPos != null) {
@@ -1446,6 +1455,7 @@ public final class LaserPodClientController {
                 feedbackMsg = flirMode ? "TV" : "IR WHOT";
             }
             feedbackUntilMs = System.currentTimeMillis() + 1200;
+            com.yourname.radaraddon.client.eo.EoTgpClientConfig.setBlackHot(LaserPodFlirEffects.isBlackHot());
         }
         wasNDown = n;
 
@@ -1675,7 +1685,14 @@ public final class LaserPodClientController {
     private static void applySlewSensScroll(double scrollDelta) {
         float step = scrollDelta > 0 ? 0.12f : -0.12f;
         slewSensMul = Mth.clamp(slewSensMul + step, SLEW_SENS_MIN, SLEW_SENS_MAX);
+        com.yourname.radaraddon.client.eo.EoTgpClientConfig.setSlewSensMul(slewSensMul);
         onFeedback(String.format("§a灵敏度 %.2f", slewSensMul));
+    }
+
+    private static void applyTgpPrefs() {
+        com.yourname.radaraddon.client.eo.EoTgpHud.setFull(com.yourname.radaraddon.client.eo.EoTgpClientConfig.fullHud());
+        LaserPodFlirEffects.setBlackHot(com.yourname.radaraddon.client.eo.EoTgpClientConfig.blackHot());
+        setSlewSensitivity(com.yourname.radaraddon.client.eo.EoTgpClientConfig.slewSensMul());
     }
 
     /** One wheel notch = one optics step (WIDE/MED/NAR...), like a real pod's field-of-view switch. */

@@ -1658,6 +1658,12 @@ public class RadarAddonMod {
       com.yourname.radaraddon.deadlystrike.DsFigurineLuckyAura.EFFECTS.register(bus);
       CREATIVE_MODE_TABS.register(bus);
       MianbaosModernwarfareMod.hook(bus);
+      if (net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) {
+         net.minecraftforge.fml.ModLoadingContext.get().registerConfig(
+            net.minecraftforge.fml.config.ModConfig.Type.CLIENT,
+            com.yourname.radaraddon.client.eo.EoTgpClientConfig.SPEC,
+            "radaraddon-eo-tgp-client.toml");
+      }
       com.yourname.radaraddon.vs2.RadarShipForceInducer.register();
       bus.addListener((net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent event) -> event.enqueueWork(
                () -> {
