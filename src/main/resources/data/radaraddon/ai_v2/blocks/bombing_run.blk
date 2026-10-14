@@ -1,0 +1,2 @@
+B1
+[(on_ground_target#br_s1 priority=40) (if_else#br_b1 :cond (release_point#br_c1) :then [(bomb#br_a1)] :else [(fly_to_target#br_a2 target=GROUND)])]

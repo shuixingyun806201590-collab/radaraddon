@@ -1,0 +1,2 @@
+B1
+[(on_threat#cm_s1 priority=90) (flare#cm_a1) (defend#cm_a2) (wait#cm_w1 sec=2)]
