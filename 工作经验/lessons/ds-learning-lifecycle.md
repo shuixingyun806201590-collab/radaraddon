@@ -2,7 +2,7 @@
 
 - 状态：生产类加边界替身回归通过；游戏未验。
 - 范围：DsLearnPilot / AiNoseGun / BvrAirGhost，2026-10-13。
-- 来源：[任务卡](../../docs/ai/tasks/2026-10-13-ds-learning-b1-fix.md)、[原反例](../../docs/ai/reviews/ds-learning-brain/gpt-b1-regressions.py)。
+- 来源：[任务卡](../../docs/ai/tasks/2026-10-13-ds-learning-b1-fix.md)、原反例 `gpt-b1-regressions.py`（GPT 本机，未入库）。
 
 ## 根因与修复
 

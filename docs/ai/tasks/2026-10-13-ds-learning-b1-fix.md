@@ -9,9 +9,9 @@
 
 ## 构建记录
 
-- [最终构建日志](../reviews/ds-learning-brain/gpt-b1-build-final.log)：BUILD SUCCESSFUL，1m3s。
+- `gpt-b1-build-final.log`（GPT 本机，未入库）：BUILD SUCCESSFUL，1m3s。
 - 候选包 57,607,196 字节，SHA256 `b09f7ae5d217ff1699000e05895280c6c211eed16e3f6643379f1884e45e1ed5`。
-- 三份 seal 数据存在、三份 Work 类不在包里；新许可/会话类已入包。[19份相关源码摘要](../reviews/ds-learning-brain/gpt-b1-source-hashes.json)确认构建前后未变。
+- 三份 seal 数据存在、三份 Work 类不在包里；新许可/会话类已入包。`gpt-b1-source-hashes.json`（GPT 本机，未入库）确认构建前后未变。
 - 未改协议，未部署游戏或专用服，不要求本次重启/重新入库。不是学习模型训练完成，也不是实机验收通过。
 
 ## 接口与实际行为

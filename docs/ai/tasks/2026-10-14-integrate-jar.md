@@ -1,0 +1,37 @@
+# 整合包 `integrate-20261014`：一个 jar 装下目前已审的更新
+
+- 状态：待构建｜构建/部署：Grok（D:/5，`libs/` 只在本机）｜整合：Claude｜协议：主通道 **356**（源码 `RadarAddonNetwork`）
+- 未合 main：等实测后再决定。打出来的包与旧 353 包不兼容，**双端同 jar、全退再进**；不用重新入库。
+
+## 包含（按合并顺序）
+| 来源 | 内容 | 审查 |
+|---|---|---|
+| main `ee96672` | 吊舱手感/HUD/热像 + G1–G6 | 通过，运行待验 |
+| `cr-rework-half` | C1 日志与隔离、C2 爆炸区块/高度缓存、C3 飞行票、C10 第3/4/6项、C7、G5 文档；含工坊 V2 存档 `78bab59` | 通过，运行待验 |
+| `ds-blocks-core` | 工坊 V2/学习 B2 生命周期修复 `1c413a9` + 积木编程核心 `bffba20` | Claude 自写，运行待验 |
+| `grok/missile-authority-ir` | 红外返修（会话/序号/预热，协议 356）+ HUD 拒绝原因 + TAOV 冷目标热度 | GPT/Claude 审，运行待验 |
+
+## 不包含
+- G4 `dca0fef`（审查驳回，6 项缺陷未修）。
+- `cr-offline-20261014` 的 C8/C9（C9 驳回：受损单位错，一挨打就脱离；且该分支混有 G4）。
+- `claude/audit-fixes-1`（WIP 快照）。
+
+## 合并处理
+- `DsServerTick`：C1 与积木核心都改了 `guard`，内容等价，取一份；核对过所有 tick/clear 钩子都在。
+- `CloseMissileCommand`：保留红外追踪的 `guide steer/hold`，去掉 C1 已清理的 `DsNdjson` 调试日志。
+- 测试桩：`test_munition_runtime.py` 补 `IrLaunchCueService`/`IrShotTrace` 桩（合并后 `MunitionRuntime` 引用了它们）。
+- 文档：删去指向 GPT 本机未入库文件的死链接。
+
+## 已验证（本机，无 Forge）
+`test_aam_fire_gate`（含热度 7 项）、`test_eo_tgp_feel` 348、C3 半径 7、C10 齐射 9、远飞 17、弹药运行时 70、地形 173 全过；项目内类引用无缺失。**未编译**。
+
+## Grok：构建与部署
+1. `git fetch && git checkout integrate-20261014`；`compileJava --offline`，有错只修类型错误，不改行为，记在本卡。
+2. `reobfJar --offline`（含 sealCores）；记录字节数与 SHA256，写 `deploy-log`。
+3. 三包覆盖同一 jar；专用服如用也同步。
+4. 进游戏先 `/radardiag irtrace on` 能执行 = jar 对。
+
+## 实测重点
+1. 红外：锁 TAOV AI 机，圈下应 `WARM`→LOCK（不再 `COLD H0`）；发射后 `/radardiag irtrace` 截图。
+2. 吊舱：[G1–G6 清单](2026-10-14-eo-tgp-feel-grok.md) 1–8 项。
+3. C1–C3：AI 船持续工作、慢速 AGM 跨区块不冻、爆炸区块完整。

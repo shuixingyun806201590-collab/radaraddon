@@ -16,6 +16,11 @@ STUBS = {
     # Diagnostics are an I/O boundary: probes must not append to the live game log.
     'com/yourname/radaraddon/deadlystrike/DsNdjson.java': '''package com.yourname.radaraddon.deadlystrike;
 public final class DsNdjson {public static void log(String id,String where,String message,String json){}}''',
+    'com/yourname/radaraddon/guidance/aam/IrLaunchCueService.java': '''package com.yourname.radaraddon.guidance.aam;
+public final class IrLaunchCueService {public static final String NBT_SHOT="radaraddon_ir_shot";}''',
+    'com/yourname/radaraddon/guidance/aam/IrShotTrace.java': '''package com.yourname.radaraddon.guidance.aam;
+public final class IrShotTrace {public static void note(long shot,String stage,String detail){}
+public static void noteEntity(net.minecraft.world.entity.Entity e,String stage,String detail){}}''',
     "com/yourname/radaraddon/eo/OpticalWeaponService.java": 'package com.yourname.radaraddon.eo; public class OpticalWeaponService {public static boolean owns(net.minecraft.world.entity.Entity e){return e!=null&&e.getPersistentData().getBoolean("test_eo_owned");}}',
     "net/minecraft/nbt/Tag.java": r'''package net.minecraft.nbt;
 public abstract class Tag { public static final int TAG_COMPOUND=10,TAG_ANY_NUMERIC=99,TAG_DOUBLE=6,TAG_INT=3,TAG_LONG=4,TAG_STRING=8; public abstract Tag copy(); }''',

@@ -18,7 +18,7 @@
 
 `DsRuleSchedule.retire` 直接 `put`，退役 20 → 退役 10 会使拍 15 获准。此例无需并发即可复现。至少应保持退役时间单调不减，并结合真实会话/载具世代确保旧对象失效。
 
-上述三个反例：[gpt-b1-regressions.py](gpt-b1-regressions.py)，运行 `python docs/ai/reviews/ds-learning-brain/gpt-b1-regressions.py`。编译的是全部生产 learn 类，发射器用计数回调验证是否被调用。
+上述三个反例：`gpt-b1-regressions.py`（GPT 本机，未入库），运行 `python docs/ai/reviews/ds-learning-brain/gpt-b1-regressions.py`。编译的是全部生产 learn 类，发射器用计数回调验证是否被调用。
 
 ## P2：生产入口没有传入真实提前时间
 
