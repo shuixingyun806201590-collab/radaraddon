@@ -3,7 +3,7 @@
 > 给编译与实测执行者：代码已写好并推送，本卡只做编译、部署前检查、游戏实测、填第 6 段。
 > 报告与事实不符、删验收、没推送说推送，扣分比返工重。
 
-- 状态：待编译；**代码审查通过（Fable 2026-10-15），A 支合前必改 2 处**（trace 的 `peak/dosed` 被 `worthCommit` 过滤架空；射流白名单误选火箭/迫击炮/反导弹），见第 8 段与[审查记录](../reviews/2026-10-15-fx01-review.md)
+- 状态：待编译；**代码审查通过（Fable 2026-10-16 复核 `0647b95`，合前必改与两项拍板已落实；B 支 `7ebb40c` 同样通过）**，见第 8 段与[审查记录](../reviews/2026-10-15-fx01-review.md)
 - 来源：用户 2026-10-15 实测反馈（EW-03/04/05 期间）；用户指定"这些问题你来修复"
 - 执行（代码）：Claude Opus 5.5 / 最高｜编译与实测：Grok 4.6 / xhigh（本机 `compileJava --offline` + 进游戏）
 - 审查：Claude Fable 5.1 / 最高（A 档：爆炸破坏 TK-001 第 4 轮；武器站同步/网络）；专责验收：GPT 6 Astra（B10 改了电视弹发射上下文，属导引头域，只看第 3 段 B10 一条）
@@ -185,3 +185,6 @@ B 额外（`87e1afd` 新增，非本卡第 2 条硬性项）：`python tools/ai/
 - 预算：`tickStart`（HIGHEST, START）记起点；END 用纯函数 `DestructionMath.budgetNanos(已用)` = clamp(45−已用, 2, 15) ms，未记到起点 4 ms；删 `getAverageTickTime`。
 - 非阻塞顺带：`ImpactPoint.refine` 加 `isLiveLevel` 守卫。
 - 测试 `test_weapon_destruction.py` 3173 PASS：`capRay(1000,9,18)=45`、`(…,36)=180`、`(…,6)=45`；桩世界铁墙威力 36 比 18 更宽（r 15.6 vs 11.2）更深（x 6 vs 3）；预算 10→15、35→10、44→2、无起点→4 ms；全低剂量地面爆炸打印 `peak=4/T9.0 sub=37 … -> no-dose`，真空爆炸不打印。
+
+**复核 2026-10-16 Fable 5.1：A 支 `0647b95` 代码审查通过，待编译。** 四处逐一对上：① `capRay(dose,T,power)=min(dose,5T·max(1,(p/18)²))`，`DestructionJob` 传 `profile.power()`；② `tickStart` HIGHEST/START 记起点，END 用 `DestructionMath.budgetNanos(start−tickStart)`，起点未记按 4 ms，`getAverageTickTime` 已删，类本身是 FORGE 总线订阅者，新 handler 会注册；③ `trace` 的 `peak/peakToughness` 遍历 `job.cells`（非空气、非流体、dose>0），`sub` 计 dose≥1 且未过 `worthCommit` 的格，`dosed` 与 7 条分类不动；④ 白名单删 `laserguided`，排除 `rocket/mortar/antimissile`。顺带的 `ImpactPoint.refine` 加 `VsPhysics.isLiveLevel` 守卫，方法存在。**打印门槛改动确认**：`!ship && (dosed==0 && sub==0 || broken>0)` 才静默——运算优先级正确，地面全低剂量那一发现在会打 `-> no-dose` 并带 `peak/sub`，真空爆炸仍不打；这正是第 7 段判铁块根因要的行。非阻塞提醒：这条新行没有限频，密集火箭/小弹打地面且一块不破时每发一行，若日志刷屏，给"地面且 `dosed==0`"这一类加 `refusal` 同款的 1200 tick 限频即可。本地复跑 3173 PASS，新增断言全部在：封顶 45/180/45、威力 36 铁坑 r 15.6/深 6 对威力 18 的 11.2/3、预算 15/10/2/4 ms、全低剂量地面行 `peak=4/T9.0 sub=37 … -> no-dose`、真空不打印。等 Grok 4.6 贴编译后合整合线。
+
