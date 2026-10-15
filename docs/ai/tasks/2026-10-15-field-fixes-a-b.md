@@ -7,7 +7,7 @@
 - 来源：用户 2026-10-15 实测反馈（EW-03/04/05 期间）；用户指定"这些问题你来修复"
 - 执行（代码）：Claude Opus 5.5 / 最高｜编译与实测：Grok 4.6 / xhigh（本机 `compileJava --offline` + 进游戏）
 - 审查：Claude Fable 5.1 / 最高（A 档：爆炸破坏 TK-001 第 4 轮；武器站同步/网络）；专责验收：GPT 6 Astra（B10 改了电视弹发射上下文，属导引头域，只看第 3 段 B10 一条）
-- 基线：`integrate-20261014@b5f3702`｜分支：`fix-blast-20261015@0647b95`（A；cae0429 + Fable A-1/A-2 + 用户两项拍板）、`fix-eo-field-20261015@87e1afd`（B；7ebb40c + Astra B10-1 修复）
+- 基线：`integrate-20261014@b5f3702`｜分支：`fix-blast-20261015@f0eb12f`（A；0647b95 复核通过 + 低剂量地面日志限频 1200 tick）、`fix-eo-field-20261015@87e1afd`（B；7ebb40c + Astra B10-1 修复）
 - 部署：两支分别审查，合整合线后由 Grok 4.6 按 EW-02 流程部署；分支 jar 只在复制实例里试
 - 相关技术卡：[TK-001](../../../工作经验/tech/TK-001-vs-shipyard-blast.md)（不变量全部保留：世界坐标爆心、整格计剂量、船域等待上限、trace 一行）
 - 不许碰：注册 ID、存档键（破坏任务 NBT 只新增 `penetration/jet/toughness/bored`，旧档读入为 0）、主通道协议号
@@ -188,3 +188,5 @@ B 额外（`87e1afd` 新增，非本卡第 2 条硬性项）：`python tools/ai/
 
 **复核 2026-10-16 Fable 5.1：A 支 `0647b95` 代码审查通过，待编译。** 四处逐一对上：① `capRay(dose,T,power)=min(dose,5T·max(1,(p/18)²))`，`DestructionJob` 传 `profile.power()`；② `tickStart` HIGHEST/START 记起点，END 用 `DestructionMath.budgetNanos(start−tickStart)`，起点未记按 4 ms，`getAverageTickTime` 已删，类本身是 FORGE 总线订阅者，新 handler 会注册；③ `trace` 的 `peak/peakToughness` 遍历 `job.cells`（非空气、非流体、dose>0），`sub` 计 dose≥1 且未过 `worthCommit` 的格，`dosed` 与 7 条分类不动；④ 白名单删 `laserguided`，排除 `rocket/mortar/antimissile`。顺带的 `ImpactPoint.refine` 加 `VsPhysics.isLiveLevel` 守卫，方法存在。**打印门槛改动确认**：`!ship && (dosed==0 && sub==0 || broken>0)` 才静默——运算优先级正确，地面全低剂量那一发现在会打 `-> no-dose` 并带 `peak/sub`，真空爆炸仍不打；这正是第 7 段判铁块根因要的行。非阻塞提醒：这条新行没有限频，密集火箭/小弹打地面且一块不破时每发一行，若日志刷屏，给"地面且 `dosed==0`"这一类加 `refusal` 同款的 1200 tick 限频即可。本地复跑 3173 PASS，新增断言全部在：封顶 45/180/45、威力 36 铁坑 r 15.6/深 6 对威力 18 的 11.2/3、预算 15/10/2/4 ms、全低剂量地面行 `peak=4/T9.0 sub=37 … -> no-dose`、真空不打印。等 Grok 4.6 贴编译后合整合线。
 
+
+- 2026-10-16 Opus：按 Fable 非阻塞提醒，全低剂量地面日志行限频每 1200 tick 一行（同 refusal），`f0eb12f`；3173 PASS。编译以 `f0eb12f` 为准。
