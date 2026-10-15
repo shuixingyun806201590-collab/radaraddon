@@ -59,9 +59,90 @@
 9. 日志无新异常堆栈（`workspace.py log` 摘要）。
 
 ## 5 自检（执行者勾）
-- [ ] 编译输出已贴 ｜ [ ] 测试数已贴 ｜ [ ] 游戏内 3–8 每项"已验 / 未运行（原因）"
+- [x] 编译输出已贴 ｜ [x] 测试数已贴 ｜ [x] 游戏内 3–8 每项"已验 / 未运行（原因）"
 
 ## 6 结果（执行者填）
+执行：Grok 4.6 / xhigh。独立 worktree，未改功能、未部署三包、未推送 `fx-test` / 未合 `integrate-20261014`。编译未改任何源码。
+
+### 工作树与提交
+- A：`D:/5-fx-blast` `origin/fix-blast-20261015@cae04296274ed274824badaae3b7fb491517c27a`（干净，无编译修复）
+- B：`D:/5-fx-eo` `origin/fix-eo-field-20261015@7ebb40c4230dbe6464b75c319abd0e066fb578e3`（干净，无编译修复）
+- 测试包：`D:/5-fx-test` 本地分支 `fx-test`（不推送）。基线 `b5f3702` fast-forward A 后 merge B → `cc26f8034cda6e64cbcc2761149d7cb93ef7b1d6`。无冲突。
+
+### 1 编译
+A `D:/5-fx-blast` `./gradlew compileJava --offline` 末 20 行（javac 警告原文在 PowerShell 管道里是 GBK/UTF-16 混码；结尾 ASCII 如下）：
+
+```
+    private static void initServerLevelAccess(ClassLoader cl) {
+                        ^
+注: 某些输入文件使用或覆盖了已过时的 API。
+注: 有关详细信息, 请使用 -Xlint:deprecation 重新编译。
+注: 某些输入文件使用了未经检查或不安全的操作。
+注: 有关详细信息, 请使用 -Xlint:unchecked 重新编译。
+77 个警告
+
+BUILD SUCCESSFUL in 51s
+1 actionable task: 1 executed
+```
+
+B `D:/5-fx-eo` 同上命令：
+
+```
+    private static void initServerLevelAccess(ClassLoader cl) {
+                        ^
+注: 某些输入文件使用或覆盖了已过时的 API。
+注: 有关详细信息, 请使用 -Xlint:deprecation 重新编译。
+注: 某些输入文件使用了未经检查或不安全的操作。
+注: 有关详细信息, 请使用 -Xlint:unchecked 重新编译。
+77 个警告
+
+BUILD SUCCESSFUL in 52s
+1 actionable task: 1 executed
+```
+
+合并后 `D:/5-fx-test` `./gradlew reobfJar --offline`（含 sealCores）：
+
+```
+> Task :reobfJar
+> Task :compileSealtoolJava
+> Task :processSealtoolResources NO-SOURCE
+> Task :sealtoolClasses
+> Task :sealCores
+seal [D:\5-fx-test\build\libs\early-warning-1.0.0.jar]
+sealed D:\5-fx-test\build\libs\early-warning-1.0.0.jar
+
+BUILD SUCCESSFUL in 1m 52s
+10 actionable tasks: 10 executed
+```
+
+产物：`D:\5-fx-test\build\libs\early-warning-1.0.0.jar` 58492066 字节 SHA256 `8362F282EC4C379B5CCED3890B6D21BA7D2B42C31ABCC78B8566E9A83A2E144B`。jar 内 `radaraddon/build.properties`：
+
+```
+version=1.0.0
+commit=cc26f8034cda
+dirty=false
+built=2026-10-15T17:44:04.609365900Z
+```
+
+编译修复：无。
+
+### 2 测试
+A `python tools/ai/test_weapon_destruction.py`：`PASS 3162 actual-job/math/codec assertions; cells=1653 upper/lower=1.0144364422268852 front/back=4.32446615564503`（另有 `wall dose max=370 total=164170`）
+A `python tools/ai/test_destruction_drops.py`：`PASS 6 destruction drops`
+A `python tools/ai/check_destruction_inventory.py`：`PASS source migration gate: 54 entries; gameplay pending=54`
+B `python tools/ai/test_eo_weapons.py`：`EO weapons: 72 checks passed` / `EO actual launch/runtime wiring: 4 checks passed`
+
+### 游戏实例（未启动）
+复制海猴到 `D:/5-tests/FX01-instance`，只换该副本 `mods/early-warning-1.0.0.jar`。PCL 版本名 `EW-TEST-FX01`（junction `versions/EW-TEST-FX01` → 该副本）。三包 `mods/` 未由本会话写入。复制窗口内三包海猴/TAOV2/2.3c 的 `early-warning-1.0.0.jar` 被**其他会话**于 2026-10-16 01:47:26 换成 SHA `2B2DABAC…` 58513006（不是本测试包 `8362F282`）；本会话未还原、未覆盖。
+
+### 3–9 游戏项
+3 A1：未运行（复制实例已就绪，用户尚未启动 `EW-TEST-FX01`）
+4 A2：未运行（同上）
+5 B10：未运行（同上）
+6 B2：未运行（同上）
+7 B6：未运行（同上）
+8 B12：未运行（同上）
+9 日志：未运行（无 `D:/5-tests/FX01-instance/logs/latest.log`）
 
 ## 7 风险与未知
 - 铁块不破的真实原因未证实；若新 trace 显示 `peak` 远低于 `10×T` 或 T 远大于 9，说明运行包的 CBC 数值与源码不同，需按 trace 重新标定（只改 `CBC_DAMAGE_PER_ENERGY` / `blastHardness`）。
