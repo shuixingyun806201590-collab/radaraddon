@@ -155,18 +155,73 @@ K2（杂波射线）、K3（干扰一致）、K4（统一散射体，1.2）都�
 - 游戏内检查项：无（纯测试）。
 
 ## 5 自检（交付前逐条勾）
-- [ ] 已推送 `k1-radar-golden`，提交号：
-- [ ] 基线 `git merge-base origin/integrate-20261014 HEAD` = `b1008b4`
-- [ ] `python tools/ai/test_radar_k1_golden.py --jdk <JDK17>` 两次 PASS（贴输出）
-- [ ] `--mutate all` 9/9 失败在目标场景（贴输出）
-- [ ] 验收 2/4/5/7 的断言在脚本里，输出可见
-- [ ] 生产代码 0 行改动（`git diff --stat` 贴输出）
-- [ ] 没有读、打印、写入封存钥匙；黄金表和日志里没有钥匙
-- [ ] 协议 / 存档键 / 注册 ID：未改
-- [ ] 与整合线冲突文件（`git merge-tree --write-tree origin/integrate-20261014 HEAD`）：应为无
-- [ ] 第 6 段写了录到的怪处（只记不修）
+- [x] 已推送 `k1-radar-golden`，首录提交号：`7c5bd275d69ae9e47b690ea56a03ef0b1648476e`
+- [x] 基线 `git merge-base origin/integrate-20261014 HEAD` = `b1008b4`
+- [ ] `python tools/ai/test_radar_k1_golden.py --jdk <JDK17>` 两次 PASS：没有 PASS 行。两次 Java JSON 的 sha256 相同，两次脚本 stdout 逐字节相同。L 在规定网格内没有从帧里消失，断言因此失败。输出在第 6 段。
+- [x] `--mutate all` 9/9 失败在目标场景（贴输出）
+- [x] 验收 2/4/5/7 的断言在脚本里。S3、S4、S6 打出了通过；S1 的「消失两侧」对 L 失败并退出，所以没有继续打 PASS
+- [x] 生产代码 0 行改动（`git diff --stat` 贴输出）
+- [x] 没有读、打印、写入封存钥匙；黄金表和日志里没有钥匙
+- [x] 协议 / 存档键 / 注册 ID：未改
+- [x] 与整合线冲突文件（`git merge-tree --write-tree origin/integrate-20261014 HEAD`）：exit 0，无冲突
+- [x] 第 6 段写了录到的怪处（只记不修）
 
 ## 6 结果（执行者填）
+
+首录提交 `7c5bd27`（完整号 `7c5bd275d69ae9e47b690ea56a03ef0b1648476e`），说明「K1 首录，基线 b1008b4」。已推送 `origin/k1-radar-golden`。本段记在 `docs-agent-workflow`，并抄到该分支上，好让验收 13 的 diff 能看到这张卡。
+
+JDK：BellSoft Liberica 17.0.19（`javac --release 17`）。一次测量 compile 1.275 s，run 5.238 s。条目 2204，场景 S1–S9。没有砍场景。
+
+不带参数连跑两次（当前脚本）：Java stdout 的 JSON sha256 都是 `92c7ae80644f317a2b6fb8eb9f9f2ee23d5e845d68924effccfec4ba42db515b`；脚本 stdout sha256 都是 `ba67a2d127d1e9250399e03dc257f03fc8d29415fb6bf24113f2292fea94638e`，122 字节，逐字节相同。退出码都是 1。stdout：
+
+```
+sha256 92c7ae80644f317a2b6fb8eb9f9f2ee23d5e845d68924effccfec4ba42db515b
+S0 ok
+assert S3 ok
+assert S4 ok
+assert S6 ok
+S1 L did not record both sides of disappearance last=L/R=3000 present=True snr=0.6823749542236328 pd=0.5519247055053711 pass=False
+```
+
+验收 2 对 L 不成立，所以没有 PASS 行。卡规定 R 从 100 到 3000、每 50 一格。L 在 R=3000 仍在帧里（snr 0.682，pd 0.552，pdPass 从 R=2850 起为假）。S 从 R=2900 起不出现，X（PRF 1000）从 R=1600 起不出现；这两条的消失两侧，以及三条曲线里 SNR∈(1, 64)、pd∈(0.3, 0.9) 的点，都在表里（L 的中段例子：R=2500，snr=1.41497，pd=0.81075）。按卡没有把网格向外扩，也没有改断言去放过 L。
+
+S6 立方体边长 a=4，写进 case 名，运行时不再重搜。基线上 R=300、PRF 40000 的 peakPower=10.917999267578125，落在 (8, 64)。
+
+S7 C2 第 0 号方位最远命中 r0=368，第 40 号=40。第 2 段推算是 376/56，不一致，照实录。扇形 C3/C4/C6 在 r0=7900 时仍有杂波方位：向下的射线打到环内已知海面（高 62），所以这些方位的「最远 r0」顶在网格末端，不是悬崖被射线打到的距离。笔形 C2 在 r0=200 时只有前 22 个方位有杂波，r0=400 时一个都没有，和写卡时的探针一致。
+
+薄墙 `X/thin`：excess=0，clarity=1。与第 7 段第 1 条一致，未修。
+
+`--mutate all` 退出码 0：
+
+```
+M1 fails S1,S4,S5,S6,S8
+M2 fails S2
+M3 fails S3
+M4 fails S4
+M5 fails S5
+M6 fails S6
+M7 fails S7
+M8 fails S8
+M9 fails S9
+mutate 9/9
+```
+
+每个突变的替换次数都是 1。M1 连带打到查询场景；M7 把 C2 的 far0/far40 从 368/40 改成 376/368。
+
+`--record` 在黄金表已存在且没给 `--allow` 时拒写，仓库黄金表 sha256 不变。`--mutate M7 --record --allow S1 --golden <临时副本>` 拒写，列出的差异都在 S7；仓库黄金表和临时副本都没改。
+
+`git diff --stat origin/integrate-20261014...7c5bd27`：
+
+```
+ tools/ai/golden/radar_k1.json        |   1 +
+ tools/ai/radar_k1/RadarK1Golden.java | 647 +++++++++++++++++++++++++++++++++++
+ tools/ai/test_radar_k1_golden.py     | 309 +++++++++++++++++
+ 3 files changed, 957 insertions(+)
+```
+
+没有 `src/`。本卡是随后的提交另加上的，尖端 diff 只应再多这一份 markdown。`git merge-tree --write-tree origin/integrate-20261014 7c5bd27` 退出码 0，无冲突。
+
+没有读、打印或写入 `SealLoad` 的钥匙。未构建、未部署游戏 jar。协议、存档键、注册 ID 未改。内核问题只记在这里，没有改生产代码。
 
 ## 7 风险与未知
 - **随机性**：内核没有随机数，探测掷骰是 `unit01(seed, tick, id)` 整数哈希，固定种子就完全可复现。剩下的风险是 `Math.exp`/`Math.pow` 在不同 JVM 上最后一位可能不同：`pd` 紧贴掷骰值时，`pdPass` 和 `passCount1000` 可能差 1。真的出现时，在第 6 段写明是哪一条、哪个 JDK，申请改卡，**不要自己放宽**。
