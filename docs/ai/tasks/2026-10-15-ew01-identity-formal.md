@@ -11,7 +11,7 @@
 - 基线：`integrate-20261014@b1008b4`｜分支名：`ew01-identity`
 - 部署：本卡不部署（合并后由 [EW-02](2026-10-15-ew02-build-deploy.md) 部署）
 - 相关技术卡：TK-001（"用 jar 里有没有某类判断版本"是无效试法；同名 jar 多次覆盖）
-- 不许碰：modid `radaraddon`、所有注册名、语言**键**、存档键、网络包、`seal` 密钥逻辑（EW-03 管）
+- 不许碰：modid `radaraddon`、所有注册名、语言**键**、存档键、网络包、`seal` 密钥逻辑（EW-14 管）
 
 ## 1 目标与玩家可见结果
 每个 jar 都能说出自己是哪个提交；对外名字变成 Early Warning 1.0.0，许可证不再允许随意复制。
@@ -60,7 +60,7 @@
 - `deploy-log`：`--commit` 必填且至少 7 位十六进制；从每个目标 jar 内读 `radaraddon/build.properties`。提交一致的判定：`arg.startswith(jar12)` 或 `jar12.startswith(arg)`。提交不一致、`commit=unknown`、`dirty=true`、读不到，**任一即拒记并退出非 0**。协议列写 jar 内身份行的全部协议。
 - 新增检查：目标 mods 目录同时存在 `radar-standalone-*.jar` 与 `early-warning-*.jar` 时报错（两个同 modid 的 jar 会让 Forge 启动失败），提示只删旧名这一个文件。
 - `AGENTS_DEV_ENV.md`、`README.md` 里的产物名同步；`AGENTS_DEV_ENV.md:24` 的"推断提交须写明「推断」"改为"`--commit` 必填，工具核对 jar 内提交，不再接受推断"。
-**明确不做**：logo/图标（等 UI 卡）；混淆与钥匙（EW-03/后续）；任何玩法改动。
+**明确不做**：logo/图标（等 UI 卡）；钥匙（EW-14）与混淆（PL-001 #15）；任何玩法改动。
 
 ## 4 验收（不许删改）
 1. `tools/ai/test_build_identity.py`（新）编译真实 `BuildIdentity`：完整 properties → 期望行逐字相等（含 `bread=1`）；缺文件 → `build=unknown dirty=true`；`commit=unknown` 的 properties → 行里 `dirty=true`；协议顺序保持。**交付时演示：把 `line()` 改回不含 commit，测试失败。**
@@ -83,7 +83,7 @@
 
 ## 7 风险与未知
 - 旧名 jar 若留在 mods，Forge 会报重复 modid；EW-02 部署步骤必须先删旧名。
-- `dirty=false` 只覆盖 git 跟踪的文件；`libs/`、`tools/seal/` 不入库，封存工具本身的版本不在身份里（EW-03 处理）。
+- `dirty=false` 只覆盖 git 跟踪的文件；`libs/`、`tools/seal/` 不入库，封存工具本身的版本不在身份里（EW-14 处理）。
 - 已经按 MIT 发出去的旧版本没法追溯收回；ARR 只对 1.0.0 起的版本生效。
 - `deploy-log` 遇到 `dirty=true` 就拒记，意味着以后**只能在干净工作树上出可部署的包**；共享 `D:/5` 常有别人未提交的改动，部署要用 EW-02 的专用目录 `D:/5-deploy`。
 - 验收 3 的两次构建用 `ew01-identity` 分支上的两个真实提交（如 LICENSE、README 各一个），不在共享 `D:/5` 做临时提交（Fable 复审备注 1）。
