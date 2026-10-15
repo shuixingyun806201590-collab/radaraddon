@@ -6,7 +6,22 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DS = ROOT / "src/main/java/com/yourname/radaraddon/deadlystrike"
-JDK = Path(r"C:\Program Files\BellSoft\LibericaJDK-17\bin")
+def jdk_bin():
+    home = os.environ.get("JAVA_HOME")
+    if home:
+        exe = Path(home) / "bin" / ("javac.exe" if os.name == "nt" else "javac")
+        if exe.exists():
+            return exe.parent
+    win = Path(r"C:\Program Files\BellSoft\LibericaJDK-17\bin")
+    if win.exists():
+        return win
+    which = os.popen("command -v javac").read().strip()
+    if which:
+        return Path(which).parent
+    return win
+
+
+JDK = jdk_bin()
 HARNESS = r"""
 import com.yourname.radaraddon.deadlystrike.*;
 import java.nio.file.*;
@@ -79,8 +94,58 @@ public class PayTest {
     check("PENDING".equals(boom.code) && live.value == 16 && live.given == 1, "a placement exception is not refunded");
     check("玩家不在，未退".equals(DsPaymentTxn.resolve(ships, live, "ship", "refund", null)) && "BIND_PENDING".equals(ships.find("ship").phase),
         "an offline refund does not change the row");
-    check("已退".equals(DsPaymentTxn.resolve(ships, live, "ship", "refund", "p")) && live.value == 28, "refund goes to the recorded player once");
-    check("已经退过".equals(DsPaymentTxn.resolve(ships, live, "ship", "refund", "p")) && live.value == 28, "an admin refund cannot be repeated");
+    check(DsPaymentResume.blocksAdminRefund("READY") && DsPaymentResume.blocksAdminRefund("PENDING"),
+        "admin refund is blocked when a hull exists or is still spawning");
+    check(!DsPaymentResume.blocksAdminRefund("FAILED") && !DsPaymentResume.blocksAdminRefund("ABSENT"),
+        "admin refund is allowed only when the ledger proves no hull");
+    check("船已生成或仍在生成".equals(DsPaymentTxn.resolve(ships, live, "ship", "refund", "p", "READY"))
+        && "BIND_PENDING".equals(ships.find("ship").phase) && live.value == 16,
+        "an admin refund of a generated hull does not pay out");
+    check("船已生成或仍在生成".equals(DsPaymentTxn.resolve(ships, live, "ship", "refund", "p", "PENDING"))
+        && live.value == 16, "an in-progress spawn is not refunded either");
+    ships.find("ship").phase = "STUCK";
+    check("船已生成或仍在生成".equals(DsPaymentTxn.resolve(ships, live, "ship", "refund", "p", "READY"))
+        && "STUCK".equals(ships.find("ship").phase) && live.value == 16,
+        "a stuck bill is still refused when the ledger says the hull exists");
+    DsPaymentRecord miss = draft("miss", 12, 1400);
+    DsPaymentTxn.markPending(ships, miss);
+    check("已退".equals(DsPaymentTxn.resolve(ships, live, "miss", "refund", "p", "FAILED")) && live.value == 28
+        && "ADMIN_REFUNDED".equals(ships.find("miss").phase), "refund goes to the recorded player once when the ledger is empty");
+    check("已经退过".equals(DsPaymentTxn.resolve(ships, live, "miss", "refund", "p", "FAILED")) && live.value == 28,
+        "an admin refund cannot be repeated");
+    check(DsPaymentResume.of("READY", true) == DsPaymentResume.SETTLE
+        && DsPaymentResume.of("FAILED", true) == DsPaymentResume.REFUND
+        && DsPaymentResume.of("ABSENT", true) == DsPaymentResume.REFUND
+        && DsPaymentResume.of("PENDING", true) == DsPaymentResume.WAIT
+        && DsPaymentResume.of("READY", false) == DsPaymentResume.SKIP,
+        "continuation reads the spawn ledger instead of a constant false");
+    DsPaymentBook lateBook = new DsPaymentBook();
+    DsPaymentRecord lateReady = draft("lateReady", 12, 0);
+    DsPaymentTxn.markPending(lateBook, lateReady);
+    DsPaymentTxn.resume(lateBook, DsPaymentTxn.BIND_LIMIT, row -> DsPaymentResume.of("READY", true), row -> live);
+    check("SETTLED".equals(lateBook.find("lateReady").phase) && lateBook.find("lateReady").price == 12,
+        "a READY ledger row settles instead of sticking after five minutes");
+    DsPaymentRecord lateFail = draft("lateFail", 12, 0);
+    DsPaymentTxn.markPending(lateBook, lateFail);
+    int beforeFail = live.value;
+    DsPaymentTxn.resume(lateBook, DsPaymentTxn.BIND_LIMIT, row -> DsPaymentResume.of("FAILED", true), row -> live);
+    check("SETTLED".equals(lateBook.find("lateFail").phase) && lateBook.find("lateFail").price == 0 && live.value == beforeFail + 12,
+        "a FAILED ledger row refunds the same way as a same-call miss");
+    DsPaymentRecord lateAbsent = draft("lateAbs", 9, 0);
+    DsPaymentTxn.markPending(lateBook, lateAbsent);
+    int beforeAbs = live.value;
+    DsPaymentTxn.resume(lateBook, DsPaymentTxn.BIND_LIMIT, row -> DsPaymentResume.of("ABSENT", true), row -> live);
+    check("SETTLED".equals(lateBook.find("lateAbs").phase) && lateBook.find("lateAbs").price == 0 && live.value == beforeAbs + 9,
+        "an ABSENT ledger row refunds the same way as a same-call miss");
+    DsPaymentRecord lateOffline = draft("lateOff", 12, 0);
+    DsPaymentTxn.markPending(lateBook, lateOffline);
+    DsPaymentTxn.resume(lateBook, DsPaymentTxn.BIND_LIMIT, row -> DsPaymentResume.of("FAILED", false), row -> null);
+    check("BIND_PENDING".equals(lateBook.find("lateOff").phase) && lateBook.find("lateOff").price == 12,
+        "an offline player is skipped this round and not refunded");
+    DsPaymentRecord stub = draft("stub", 12, 0);
+    DsPaymentTxn.markPending(lateBook, stub);
+    DsPaymentTxn.resume(lateBook, DsPaymentTxn.BIND_LIMIT, row -> false);
+    check("STUCK".equals(lateBook.find("stub").phase), "the old constant-false continuation still sticks, so the READY settle above fails if that check is removed");
     System.out.println("PASS " + n + " payment");
   }
 }
@@ -100,12 +165,23 @@ def main():
     allowed = {"DsPaymentService.java", "DsPaymentAdmin.java"}
     if set(hits) - allowed:
         raise SystemExit("workbench money call outside the payment service: " + ",".join(sorted(set(hits))))
+    service = (DS / "DsPaymentService.java").read_text(encoding="utf-8")
+    admin = (DS / "DsPaymentAdmin.java").read_text(encoding="utf-8")
+    txn = (DS / "DsPaymentTxn.java").read_text(encoding="utf-8")
+    if "spawnPhase" not in service or "row -> false" in service:
+        raise SystemExit("bind continuation no longer reads the spawn ledger")
+    if "spawnPhase" not in admin:
+        raise SystemExit("admin refund no longer reads the spawn ledger")
+    if "blocksAdminRefund" not in txn:
+        raise SystemExit("admin refund no longer refuses a live hull")
     work = Path(tempfile.mkdtemp(prefix="ds-pay-"))
     src = work / "PayTest.java"
     src.write_text(HARNESS, encoding="utf-8")
-    files = [src, DS / "DsPaymentRecord.java", DS / "DsPaymentBook.java", DS / "DsSpawnOutcome.java", DS / "DsPaymentTxn.java", DS / "DsPaymentFiles.java"]
-    subprocess.run([str(JDK / "javac.exe"), "-encoding", "UTF-8", "-d", str(work), *map(str, files)], check=True)
-    subprocess.run([str(JDK / "java.exe"), "-cp", str(work), "PayTest"], check=True)
+    javac = JDK / ("javac.exe" if os.name == "nt" else "javac")
+    java = JDK / ("java.exe" if os.name == "nt" else "java")
+    files = [src, DS / "DsPaymentRecord.java", DS / "DsPaymentBook.java", DS / "DsSpawnOutcome.java", DS / "DsPaymentTxn.java", DS / "DsPaymentFiles.java", DS / "DsPaymentResume.java"]
+    subprocess.run([str(javac), "-encoding", "UTF-8", "-d", str(work), *map(str, files)], check=True)
+    subprocess.run([str(java), "-cp", str(work), "PayTest"], check=True)
 
 
 if __name__ == "__main__":

@@ -1,15 +1,32 @@
 """Production quote/payment entry and download store; only MC/currency/deployment boundaries are faked."""
 from pathlib import Path
-import subprocess,tempfile
+import os,subprocess,tempfile
 ROOT=Path(__file__).resolve().parents[2]
 SRC=ROOT/'src/main/java/com/yourname/radaraddon'
-JAVA=Path(r'C:\Program Files\BellSoft\LibericaJDK-17\bin')
+def jdk_bin():
+    home=os.environ.get('JAVA_HOME')
+    if home:
+        exe=Path(home)/'bin'/('javac.exe' if os.name=='nt' else 'javac')
+        if exe.exists(): return exe.parent
+    win=Path(r'C:\Program Files\BellSoft\LibericaJDK-17\bin')
+    if win.exists(): return win
+    return win
+JAVA=jdk_bin()
 B='com.yourname.radaraddon'
 STUBS={
 'net.minecraft.core.BlockPos':'public class BlockPos {}',
 'net.minecraft.server.MinecraftServer':'''public class MinecraftServer {
  public java.nio.file.Path getWorldPath(Object resource){return java.nio.file.Path.of(System.getProperty("java.io.tmpdir"),"ds-pay-gap");}
- public net.minecraft.server.level.ServerLevel overworld(){return null;}}''',
+ public net.minecraft.server.level.ServerLevel overworld(){return null;}
+ public PlayerList getPlayerList(){return new PlayerList();}
+ public static class PlayerList {
+  public net.minecraft.server.level.ServerPlayer getPlayer(java.util.UUID id){
+   if(id==null) return null;
+   net.minecraft.server.level.ServerPlayer p=new net.minecraft.server.level.ServerPlayer();
+   return p.getUUID().equals(id)?p:null;
+  }
+ }
+}''',
 'net.minecraft.world.level.storage.LevelResource':'public class LevelResource { public static final LevelResource ROOT=new LevelResource(); }',
 'net.minecraft.server.level.ServerLevel':'''public class ServerLevel {
  public long getGameTime(){return 1L;}
@@ -122,6 +139,31 @@ public class GapReview {
   var contact=new DsSituationSnapshot(2,"minecraft:overworld",null,air,false,false,false,true,true,-1,0,0,0);
   var attack=rt.tick(contact,(proposal,snap)->DsExecutionReceipt.blocked(proposal,"empty rack"));
   check(attack.granted.get(0).resources.contains("LOCOMOTION")&&attack.granted.get(0).speedMps>0,"missile main keeps flight authority when rack is empty");
+  reset();DsSpawnQuote.quote(p,a,hull);DsRtbExchange.next="PENDING";DsRtbExchange.result=false;
+  check("BLOCKED".equals(DsSpawnQuote.pay(p,1,null,null,a,hull,"pend").code)&&ChequeCurrency.paid==10&&ChequeCurrency.refunded==0,"pending spawn stays charged");
+  DsRtbExchange.status="READY";
+  DsPaymentService.continueBinds(p.server,1L+DsPaymentTxn.BIND_LIMIT);
+  var readyRow=DsPaymentSavedData.get(p.server).book.find("pend");
+  check(readyRow!=null&&"SETTLED".equals(readyRow.phase)&&readyRow.price==10&&ChequeCurrency.refunded==0,"READY ledger settles past five minutes; the old always-wait check would leave it STUCK");
+  reset();DsSpawnQuote.quote(p,a,hull);DsRtbExchange.next="PENDING";DsRtbExchange.result=false;
+  DsSpawnQuote.pay(p,1,null,null,a,hull,"fail");
+  DsRtbExchange.status="FAILED";
+  DsPaymentService.continueBinds(p.server,1L+DsPaymentTxn.BIND_LIMIT);
+  var failRow=DsPaymentSavedData.get(p.server).book.find("fail");
+  check(failRow!=null&&"SETTLED".equals(failRow.phase)&&failRow.price==0&&ChequeCurrency.refunded==10,"FAILED ledger refunds online; dropping the check would stick it and keep the coupons");
+  reset();DsSpawnQuote.quote(p,a,hull);DsRtbExchange.next="PENDING";DsRtbExchange.result=false;
+  DsSpawnQuote.pay(p,1,null,null,a,hull,"gone");
+  DsRtbExchange.status="ABSENT";
+  DsPaymentService.continueBinds(p.server,1L+DsPaymentTxn.BIND_LIMIT);
+  var goneRow=DsPaymentSavedData.get(p.server).book.find("gone");
+  check(goneRow!=null&&"SETTLED".equals(goneRow.phase)&&goneRow.price==0&&ChequeCurrency.refunded==10,"ABSENT ledger refunds online the same way");
+  reset();
+  var off=new DsPaymentRecord("off","00000000-0000-0000-0000-000000000099","SPAWN");
+  off.price=10;off.gameTime=0L;
+  DsPaymentTxn.markPending(DsPaymentSavedData.get(p.server).book,off);
+  DsRtbExchange.status="FAILED";
+  DsPaymentService.continueBinds(p.server,DsPaymentTxn.BIND_LIMIT);
+  check("BIND_PENDING".equals(DsPaymentSavedData.get(p.server).book.find("off").phase)&&ChequeCurrency.refunded==0,"an offline player is skipped and not refunded");
   System.out.println("PASS "+n+" V2 gap regressions");
  }
 }
@@ -136,7 +178,7 @@ def main():
    p.write_text('package '+name.rsplit('.',1)[0]+';\n'+body,encoding='utf-8');files.append(p)
   p=work/'GapReview.java';p.write_text(HARNESS,encoding='utf-8');files.append(p)
   files.extend((SRC/'deadlystrike/v2').glob('*.java'));files.extend((SRC/'deadlystrike/v2/blocks').glob('*.java'))
-  for name in ['DsSpawnQuote.java','DsPaymentService.java','DsPaymentSavedData.java','DsPaymentTxn.java','DsPaymentRecord.java','DsPaymentBook.java','DsPaymentFiles.java','DsSpawnOutcome.java']:
+  for name in ['DsSpawnQuote.java','DsPaymentService.java','DsPaymentSavedData.java','DsPaymentTxn.java','DsPaymentRecord.java','DsPaymentBook.java','DsPaymentFiles.java','DsSpawnOutcome.java','DsPaymentResume.java']:
    files.append(SRC/'deadlystrike'/name)
   subprocess.run([str(JAVA/'javac.exe'),'-encoding','UTF-8','-d',str(work),*map(str,files)],check=True)
   subprocess.run([str(JAVA/'java.exe'),'-cp',str(work),B+'.deadlystrike.GapReview'],check=True)

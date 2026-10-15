@@ -44,12 +44,34 @@ public final class DsPaymentService {
 		return new DsQuoteOutcome(code, result.note);
 	}
 
-	/** Bind continuation never takes or returns coupons. */
+	/** Bind continuation never takes or returns coupons except a proved-empty ledger row. */
 	public static void continueBinds(MinecraftServer server, long now) {
-		if (server == null) return;
+		if (server == null) {
+			return;
+		}
 		DsPaymentSavedData data = DsPaymentSavedData.get(server);
-		DsPaymentTxn.resume(data.book, now, row -> false);
+		DsPaymentTxn.resume(data.book, now, row -> {
+			ServerPlayer player = online(server, row.player);
+			if (player == null) {
+				return DsPaymentResume.SKIP;
+			}
+			return DsPaymentResume.of(DsRtbExchange.spawnPhase(player, row.requestId), true);
+		}, row -> {
+			ServerPlayer player = online(server, row.player);
+			return player == null ? null : wallet(player);
+		});
 		data.setDirty();
+	}
+
+	static ServerPlayer online(MinecraftServer server, String id) {
+		if (server == null || id == null || id.isBlank()) {
+			return null;
+		}
+		try {
+			return server.getPlayerList().getPlayer(java.util.UUID.fromString(id));
+		} catch (IllegalArgumentException ex) {
+			return null;
+		}
 	}
 
 	static DsPaymentTxn.Wallet wallet(ServerPlayer player) {

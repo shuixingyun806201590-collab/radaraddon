@@ -2,9 +2,10 @@ package com.yourname.radaraddon.deadlystrike;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.function.ToIntFunction;
 
 /**
  * One payment call. A failed precheck does not touch the wallet or the book.
@@ -87,15 +88,9 @@ public final class DsPaymentTxn {
 		}
 		if (outcome == null) outcome = new DsSpawnOutcome(0L, "UNKNOWN");
 		if (outcome.provedEmpty()) {
-			if (draft.price > 0) wallet.give(draft.price);
-			DsPaymentRecord failed = new DsPaymentRecord(draft.requestId, draft.player, draft.kind);
-			failed.price = 0;
-			failed.phase = "SETTLED";
-			failed.gameTime = draft.gameTime;
-			failed.note = "生成失败，已当场退回";
-			failed.hullHash = draft.hullHash;
-			book.put(failed);
-			return new Result("REFUNDED", failed.note);
+			refundEmpty(wallet, draft);
+			book.put(draft);
+			return new Result("REFUNDED", draft.note);
 		}
 		draft.shipId = Math.max(0L, outcome.shipId);
 		if (outcome.ready()) {
@@ -116,17 +111,55 @@ public final class DsPaymentTxn {
 		book.put(draft);
 	}
 
-	/** Continues a bind or marks it stuck. The wallet is not used. */
+	/** Same-call and continuation refund when the ledger proves no ship was left. */
+	public static void refundEmpty(Wallet wallet, DsPaymentRecord row) {
+		if (row == null) {
+			return;
+		}
+		if (wallet != null && row.price > 0) {
+			wallet.give(row.price);
+		}
+		row.price = 0;
+		row.phase = "SETTLED";
+		row.note = "生成失败，已当场退回";
+	}
+
+	/** Continues a bind or marks it stuck. The old predicate only settles or waits. */
 	public static int resume(DsPaymentBook book, long now, Predicate<DsPaymentRecord> ready) {
-		if (book == null) return 0;
+		return resume(book, now, row -> ready != null && ready.test(row) ? DsPaymentResume.SETTLE : DsPaymentResume.WAIT,
+				row -> null);
+	}
+
+	public static int resume(DsPaymentBook book, long now, ToIntFunction<DsPaymentRecord> judge,
+			Function<DsPaymentRecord, Wallet> wallets) {
+		if (book == null) {
+			return 0;
+		}
 		int changed = 0;
 		for (DsPaymentRecord row : new ArrayList<>(book.all())) {
-			if (!"BIND_PENDING".equals(row.phase)) continue;
-			if (ready != null && ready.test(row)) {
+			if (!"BIND_PENDING".equals(row.phase)) {
+				continue;
+			}
+			int action = judge == null ? DsPaymentResume.WAIT : judge.applyAsInt(row);
+			if (action == DsPaymentResume.SKIP) {
+				continue;
+			}
+			if (action == DsPaymentResume.SETTLE) {
 				row.phase = "SETTLED";
 				row.note = "绑定完成";
 				changed++;
-			} else if (now - row.gameTime >= BIND_LIMIT) {
+				continue;
+			}
+			if (action == DsPaymentResume.REFUND) {
+				Wallet wallet = wallets == null ? null : wallets.apply(row);
+				if (wallet == null) {
+					continue;
+				}
+				refundEmpty(wallet, row);
+				changed++;
+				continue;
+			}
+			if (now - row.gameTime >= BIND_LIMIT) {
 				row.phase = "STUCK";
 				row.note = "绑定超时，等管理员";
 				changed++;
@@ -140,10 +173,16 @@ public final class DsPaymentTxn {
 	 * A missing wallet means the player is offline or the command came from the console.
 	 */
 	public static String resolve(DsPaymentBook book, Wallet wallet, String requestId, String action, String walletPlayer) {
+		return resolve(book, wallet, requestId, action, walletPlayer, "");
+	}
+
+	public static String resolve(DsPaymentBook book, Wallet wallet, String requestId, String action, String walletPlayer,
+			String spawnPhase) {
 		DsPaymentRecord row = book == null ? null : book.find(requestId);
 		if (row == null) return "没有这笔";
 		if ("refund".equals(action)) {
 			if ("ADMIN_REFUNDED".equals(row.phase)) return "已经退过";
+			if (DsPaymentResume.blocksAdminRefund(spawnPhase)) return "船已生成或仍在生成";
 			if (wallet == null || walletPlayer == null || walletPlayer.isBlank() || !walletPlayer.equals(row.player)) {
 				return "玩家不在，未退";
 			}

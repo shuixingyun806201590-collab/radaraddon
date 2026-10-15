@@ -36,15 +36,17 @@ public final class DsPaymentAdmin {
 		ServerPlayer executor = ctx.getSource().getPlayer();
 		DsPaymentTxn.Wallet wallet = null;
 		String walletPlayer = null;
+		String spawnPhase = "";
 		if ("refund".equals(action) && executor != null) {
 			DsPaymentRecord row = data.book.find(id);
 			ServerPlayer owner = row == null ? null : online(ctx.getSource().getServer(), row.player);
 			if (owner != null) {
 				wallet = DsPaymentService.wallet(owner);
 				walletPlayer = owner.getUUID().toString();
+				spawnPhase = DsRtbExchange.spawnPhase(owner, id);
 			}
 		}
-		String note = DsPaymentTxn.resolve(data.book, wallet, id, action, walletPlayer);
+		String note = DsPaymentTxn.resolve(data.book, wallet, id, action, walletPlayer, spawnPhase);
 		data.setDirty();
 		ctx.getSource().sendSuccess(() -> Component.literal(note), true);
 		return 1;

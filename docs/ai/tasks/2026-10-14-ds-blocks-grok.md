@@ -47,3 +47,12 @@
 - 已接管的水面船走控制器。目标用 `pickBvrShip`。推进用 `VsPhysics.applyForce`。有空中脑的仍交给飞机。
 - `test_ds_blocks.py` PASS 170。`test_ds_v2_model.py` PASS 44。`test_ds_v2_finish.py` PASS 103。`test_ds_workbench_repair.py` PASS 31。`compileJava --offline` 通过。游戏冒烟未验。
 
+## B1 续接（2026-10-15，对 GitHub 审查 `8676242`）
+
+审查：`docs/ai/reviews/2026-10-15-ds-blocks-rework-review.md`（`docs-agent-workflow`）。`continueBinds` 原先 `resume(..., row -> false)`，BIND_PENDING 永远不会 SETTLED，5 分钟全变 STUCK；FAILED 不自动退；管理员退 STUCK 不查台账会刷船。
+
+- `DsPaymentResume.of`：在线且台账 `READY` → SETTLED；`FAILED`/`ABSENT` → 与当场退款同一条路径；离线 SKIP。
+- `DsPaymentAdmin` 退款前 `blocksAdminRefund`：`READY`/`PENDING` 拒退「船已生成或仍在生成」。
+- `python tools/ai/test_ds_payment.py` PASS 29。`python tools/ai/test_ds_v2_gap_review.py` PASS 34。后者直接走 `continueBinds`：READY 超过 5 分钟仍结账；FAILED/ABSENT 在线退；离线跳过。临时改回恒等待时，READY 那条失败（变成 STUCK）。临时去掉管理员船检查时，支付测试失败。管理员对 READY/PENDING，包括已经 STUCK 的账单，拒退。`compileJava --offline` 通过。游戏未验。
+- 本版仍冻结不合 main，未打包。占位 shipId、扣费中显示成失败、水面推力未改。这两份测试改为先找 JAVA_HOME。
+
