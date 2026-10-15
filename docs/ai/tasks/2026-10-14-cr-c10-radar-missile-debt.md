@@ -34,7 +34,7 @@
 - 制导/齐射行为部分（`MissileGuidanceSystem`、`AamSalvoCoordinator` 等）本审查只核对编译，未审行为。
 
 ## 本轮（2026-10-14，`cr-c10-rest`，从 `origin/main` `8c28eb8`，未推 main、未打包）
-- 第 1 项：两项信号都是 0 时不再推进锁定，原因码 `REASON_NO_SIGNAL`。只把 `q` 改成 0 仍会被 `max(sec/22, q)` 慢慢锁上，所以直接返回。`tools/ai/test_c10_agm_signal.py` PASS。
+- 第 1 项已撤回。两项信号都是 0 时直接返回，会把没有回波圈的普通目标也锁死。`DsAgmLock` 恢复为两项都是 0 时照常推进；`tools/ai/test_c10_agm_signal.py` 已删除。有回波圈但该方向确实为 0 时不推进，等 EW-09 卡再做。
 - 第 2 项：超出 1200 显式 `clear`。`tools/ai/test_c10_agm_range.py` PASS。
 - 第 5 项：`SensorAiLease` TTL 100 tick。飞机脑和水面脑续租，船离开 `VsShipCache` 或维度卸载时释放。供电和天线规则未改。`tools/ai/test_c10_sensor_lease.py` PASS。游戏内无人船扫描未验。
 - 第 8 项：`TrackingRadarBlockEntity.SETTLE_DURATION` 仍是 100。这次没有新的玩家体感计时，未调参。

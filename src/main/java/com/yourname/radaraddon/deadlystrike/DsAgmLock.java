@@ -8,15 +8,9 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class DsAgmLock {
 
-	public static final int REASON_NONE = 0;
-	public static final int REASON_NO_SIGNAL = 1;
-	public static final int REASON_ACQUIRING = 2;
-	public static final int REASON_HELD = 3;
-
 	private static final ConcurrentHashMap<Long, Long> TARGET = new ConcurrentHashMap<>();
 	private static final ConcurrentHashMap<Long, Integer> TICKS = new ConcurrentHashMap<>();
 	private static final ConcurrentHashMap<Long, Boolean> LOCKED = new ConcurrentHashMap<>();
-	private static final ConcurrentHashMap<Long, Integer> REASON = new ConcurrentHashMap<>();
 
 	private DsAgmLock() {
 	}
@@ -32,17 +26,13 @@ public final class DsAgmLock {
 		}
 		double detect = Float.isFinite(detectPct) ? Math.max(0.0, detectPct / 100.0) : 0.0;
 		double echo = Float.isFinite(echoQ) ? Math.max(0.0, echoQ) : 0.0;
+		double q = detect <= 0.0 && echo <= 0.0 ? 1.0 : detect * Math.max(0.15, echo);
 		long prev = TARGET.getOrDefault(shipId, 0L);
 		if (prev != targetId) {
 			TARGET.put(shipId, targetId);
 			TICKS.put(shipId, 0);
 			LOCKED.put(shipId, Boolean.FALSE);
 		}
-		if (detect <= 0.0 && echo <= 0.0) {
-			REASON.put(shipId, REASON_NO_SIGNAL);
-			return;
-		}
-		double q = detect * Math.max(0.15, echo);
 		double cone = acquireCone > 1.0 ? acquireCone : 45.0;
 		double track = trackCone > 1.0 ? trackCone : 75.0;
 		double sec = baseSec > 0.2 ? baseSec : 3.0;
@@ -53,9 +43,6 @@ public final class DsAgmLock {
 			if (noseDeg > track) {
 				LOCKED.put(shipId, Boolean.FALSE);
 				TICKS.put(shipId, 0);
-				REASON.put(shipId, REASON_ACQUIRING);
-			} else {
-				REASON.put(shipId, REASON_HELD);
 			}
 			return;
 		}
@@ -64,18 +51,10 @@ public final class DsAgmLock {
 			TICKS.put(shipId, n);
 			if (n >= need) {
 				LOCKED.put(shipId, Boolean.TRUE);
-				REASON.put(shipId, REASON_HELD);
-			} else {
-				REASON.put(shipId, REASON_ACQUIRING);
 			}
 		} else {
 			TICKS.put(shipId, 0);
-			REASON.put(shipId, REASON_ACQUIRING);
 		}
-	}
-
-	public static int reason(long shipId) {
-		return shipId > 0L ? REASON.getOrDefault(shipId, REASON_NONE) : REASON_NONE;
 	}
 
 	/** Past this range the pilot must release; leaving the old held flag freezes a lock. */
@@ -99,6 +78,5 @@ public final class DsAgmLock {
 		TARGET.remove(shipId);
 		TICKS.remove(shipId);
 		LOCKED.remove(shipId);
-		REASON.remove(shipId);
 	}
 }
