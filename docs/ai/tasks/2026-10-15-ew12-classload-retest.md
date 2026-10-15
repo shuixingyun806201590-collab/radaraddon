@@ -78,7 +78,7 @@
 6. 第 6 段已提交并推送，写提交号。
 
 ## 5 自检（交付前逐条勾）
-- [x] 已推送，提交号：（本卡第 6 段随 `docs-agent-workflow` 推送，填完后写）
+- [x] 已推送，提交号：`a056ea982de2b0ca486647a8b327c3f78e8ebad2`（`docs-agent-workflow`；本行补记于后续提交）
 - [x] 第 0 步三包 SHA 与 deploy-log 对比结果
 - [x] 每份崩溃都过了第 2 步，写明命中第几条
 - [x] 有效崩溃都有 `workspace.py log` 输出（无类加载有效崩溃；仍附 latest.log 分组）
@@ -125,6 +125,8 @@ TAOV2 / 2.3c：部署后无新 crash-report。2.3c `latest.log` 无 EW-02 后身
 
 ### 结论
 无「有效崩溃·未复现」、无「有效崩溃·可复现·已交 A 档」。唯一新 crash-report 是 EW-02 手动 F3+C，不是类加载，也不属于运行中覆盖。经验文件未改（没有证实第 2 步②）。
+
+文档提交：`a056ea982de2b0ca486647a8b327c3f78e8ebad2`（`docs-agent-workflow`）。
 
 ## 7 风险与未知
 - 依赖 EW-01：mod 构造阶段（身份行打印之前）就崩的，崩溃报告里不会有 `Early Warning build` 段，只能靠 jar SHA、文件修改时间和部署时间对，多半落到"身份不明"。
