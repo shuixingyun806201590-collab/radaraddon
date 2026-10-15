@@ -1,8 +1,10 @@
 package com.yourname.radaraddon.client.thermal;
 
 import java.util.*;
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.VertexBuffer;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.ShaderInstance;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -15,7 +17,10 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
-/** Bounded, incremental real baked surfaces. No ship boxes, forced chunks or per-frame volume scans. */
+/**
+ * Bounded, incremental real baked surfaces. No ship boxes, forced chunks or per-frame volume scans.
+ * Each finished section lives in its own static GPU buffer; a frame costs one draw per visible section.
+ */
 public final class ThermalSurfaceCache {
     private final LinkedHashMap<ThermalSectionKey,ThermalSectionMesh> meshes=new LinkedHashMap<>();
     private final ArrayDeque<ThermalSectionKey> queue=new ArrayDeque<>();
@@ -27,7 +32,10 @@ public final class ThermalSurfaceCache {
     private int cell,quadCount;
     public long builtSections,missingSections;
     private static final int MAX_SECTIONS=192,MAX_QUADS=100_000,CELL_BUDGET=512;
-    public void reset(){meshes.clear();queue.clear();ships.clear();building=null;cell=quadCount=0;world=null;prepared=Long.MIN_VALUE;}
+    /** Rebuild age. Shot-off blocks vanish at once anyway: the post pass rejects heat whose depth disagrees. */
+    private static final int REFRESH_TICKS=100;
+    private final BufferBuilder builder=new BufferBuilder(262144);
+    public void reset(){meshes.values().forEach(ThermalSectionMesh::close);meshes.clear();queue.clear();ships.clear();building=null;cell=quadCount=0;world=null;prepared=Long.MIN_VALUE;}
     public void prepare(Minecraft mc,Vec3 camera) {
         if(world!=mc.level){reset();world=mc.level;}
         long tick=mc.level.getGameTime();
@@ -61,10 +69,10 @@ public final class ThermalSurfaceCache {
         if(wanted.size()>MAX_SECTIONS)wanted=new ArrayList<>(wanted.subList(0,MAX_SECTIONS));
         for(var key:wanted){var mesh=meshes.get(key);if(mesh!=null)mesh.lastWantedTick=tick;}
         meshes.entrySet().removeIf(e->{boolean drop=e.getKey().ship()!=0&&!ships.containsKey(e.getKey().ship())||tick-e.getValue().lastWantedTick>80;
-            if(drop)quadCount-=e.getValue().quads.size();return drop;});
+            if(drop){quadCount-=e.getValue().quadTotal;e.getValue().close();}return drop;});
         // Missing sections first; refresh existing meshes gradually instead of expiring the entire scene together.
         for(var key:wanted)if(!meshes.containsKey(key))queue.add(key);
-        for(var key:wanted){var old=meshes.get(key);if(old!=null&&tick-old.builtTick>=20)queue.add(key);}
+        for(var key:wanted){var old=meshes.get(key);if(old!=null&&tick-old.builtTick>=REFRESH_TICKS)queue.add(key);}
     }
     private static void addWorld(List<ThermalSectionKey> list,Vec3 p,int r){
         int x=Mth.floor(p.x)>>4,y=Mth.floor(p.y)>>4,z=Mth.floor(p.z)>>4;
@@ -108,37 +116,32 @@ public final class ThermalSurfaceCache {
         }
     }
     private void finish(){
-        var old=meshes.remove(building.key);if(old!=null)quadCount-=old.quads.size();
+        var old=meshes.remove(building.key);if(old!=null){quadCount-=old.quadTotal;old.close();}
         while(!meshes.isEmpty()&&(meshes.size()>=MAX_SECTIONS||quadCount+building.quads.size()>MAX_QUADS)){
-            var key=meshes.keySet().iterator().next();quadCount-=meshes.remove(key).quads.size();
+            var key=meshes.keySet().iterator().next();var evicted=meshes.remove(key);quadCount-=evicted.quadTotal;evicted.close();
         }
-        quadCount+=building.quads.size();meshes.put(building.key,building);building=null;builtSections++;
+        building.upload(builder);
+        quadCount+=building.quadTotal;meshes.put(building.key,building);building=null;builtSections++;
     }
-    public void draw(Minecraft mc,PoseStack pose,Vec3 camera,VertexConsumer out){
-        for(var mesh:meshes.values()){
-            if(mesh.quads.isEmpty())continue;
-            var k=mesh.key;Vec3 anchor=new Vec3(k.x()*16.0,k.y()*16.0,k.z()*16.0);
-            Object ship=k.ship()==0?null:ships.get(k.ship());if(k.ship()!=0&&ship==null)continue;
-            Vec3 origin=ship==null?anchor:VsPhysics.pointToWorld(ship,anchor,true);if(origin==null)continue;
-            Vec3 bx=ship==null?new Vec3(1,0,0):VsPhysics.directionToWorld(ship,new Vec3(1,0,0),true);
-            Vec3 by=ship==null?new Vec3(0,1,0):VsPhysics.directionToWorld(ship,new Vec3(0,1,0),true);
-            Vec3 bz=ship==null?new Vec3(0,0,1):VsPhysics.directionToWorld(ship,new Vec3(0,0,1),true);
-            if(bx==null||by==null||bz==null)continue;
-            if(!mc.levelRenderer.getFrustum().isVisible(new AABB(origin,origin.add(bx.add(by).add(bz).scale(16))).inflate(28)))continue;
-            pose.pushPose();pose.translate(origin.x-camera.x,origin.y-camera.y,origin.z-camera.z);
-            pose.mulPoseMatrix(new Matrix4f().m00((float)bx.x).m01((float)bx.y).m02((float)bx.z)
-                    .m10((float)by.x).m11((float)by.y).m12((float)by.z).m20((float)bz.x).m21((float)bz.y).m22((float)bz.z));
-            Matrix4f mat=pose.last().pose();
-            for(var surface:mesh.quads){
-                int[] vertices=surface.quad().getVertices();int stride=vertices.length/4;
-                int color=(int)(surface.heat()*(.86+.14*Math.abs(surface.quad().getDirection().getStepY())));
-                for(int i=0;i<4;i++){
-                    int offset=i*stride;
-                    out.vertex(mat,surface.x()+Float.intBitsToFloat(vertices[offset]),surface.y()+Float.intBitsToFloat(vertices[offset+1]),surface.z()+Float.intBitsToFloat(vertices[offset+2]))
-                            .color(color,color,color,255).uv(Float.intBitsToFloat(vertices[offset+4]),Float.intBitsToFloat(vertices[offset+5])).endVertex();
-                }
+    public void draw(Minecraft mc,Matrix4f view,Matrix4f projection,Vec3 camera,RenderType type,ShaderInstance shader){
+        type.setupRenderState();
+        try{
+            for(var mesh:meshes.values()){
+                if(mesh.gpu==null)continue;
+                var k=mesh.key;Vec3 anchor=new Vec3(k.x()*16.0,k.y()*16.0,k.z()*16.0);
+                Object ship=k.ship()==0?null:ships.get(k.ship());if(k.ship()!=0&&ship==null)continue;
+                Vec3 origin=ship==null?anchor:VsPhysics.pointToWorld(ship,anchor,true);if(origin==null)continue;
+                Vec3 bx=ship==null?new Vec3(1,0,0):VsPhysics.directionToWorld(ship,new Vec3(1,0,0),true);
+                Vec3 by=ship==null?new Vec3(0,1,0):VsPhysics.directionToWorld(ship,new Vec3(0,1,0),true);
+                Vec3 bz=ship==null?new Vec3(0,0,1):VsPhysics.directionToWorld(ship,new Vec3(0,0,1),true);
+                if(bx==null||by==null||bz==null)continue;
+                if(!mc.levelRenderer.getFrustum().isVisible(new AABB(origin,origin.add(bx.add(by).add(bz).scale(16))).inflate(28)))continue;
+                Matrix4f modelView=new Matrix4f(view).translate((float)(origin.x-camera.x),(float)(origin.y-camera.y),(float)(origin.z-camera.z))
+                        .mul(new Matrix4f().m00((float)bx.x).m01((float)bx.y).m02((float)bx.z)
+                        .m10((float)by.x).m11((float)by.y).m12((float)by.z).m20((float)bz.x).m21((float)bz.y).m22((float)bz.z));
+                mesh.gpu.bind();
+                mesh.gpu.drawWithShader(modelView,projection,shader);
             }
-            pose.popPose();
-        }
+        }finally{VertexBuffer.unbind();type.clearRenderState();}
     }
 }

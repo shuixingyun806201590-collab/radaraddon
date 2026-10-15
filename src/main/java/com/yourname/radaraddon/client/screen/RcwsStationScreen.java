@@ -316,6 +316,14 @@ public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> 
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
         if (button == 0 && heavy && iffPanel != null && iffPanel.clickDigits(this, mx, my)) return true;
+        if (button == 0) {
+            for (RcwsClickZone zone : clickZones) {
+                if (zone.contains(mx, my)) {
+                    zone.action().run();
+                    return true;
+                }
+            }
+        }
         return super.mouseClicked(mx, my, button);
     }
 
@@ -662,7 +670,11 @@ public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> 
         RcwsHudPaint.text(g, font, "连接", ex - 18 - font.width("连接") - 4, y + 3, RcwsHudPaint.CONN);
     }
 
+    /** Rebuilt with the rail each frame, so hit boxes always match what is drawn (UI-002 hid the old buttons). */
+    private final java.util.List<RcwsClickZone> clickZones = new java.util.ArrayList<>();
+
     private void drawRail(GuiGraphics g, int x, int y, int w, int h) {
+        clickZones.clear();
         RcwsStationBlockEntity station = station();
         int gap = 4;
         int cy = y;
@@ -689,6 +701,7 @@ public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> 
             int missiles = station == null ? 0 : station.heatAmmo();
             int heatWait = station == null ? 0 : station.heatLeft();
             final int yMsl = cy;
+            clickZones.add(new RcwsClickZone(x, yMsl, x + w, yMsl + 28, () -> send(4, 0, 0)));
             cy += railBlock(g, x, yMsl, w, 28, () -> {
                 RcwsHudPaint.text(g, font, "导弹", x + 4, yMsl + 3, RcwsHudPaint.SYM_DIM);
                 int cell = Math.max(6, (w - 16) / 8);
@@ -710,6 +723,11 @@ public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> 
             boolean lasing = station != null && station.lasing();
             boolean prox = station != null && station.prox();
             final int yMode = cy;
+            int mcw = (w - 10) / 2, mch = 12;
+            clickZones.add(new RcwsClickZone(x + 3, yMode + 3, x + 3 + mcw, yMode + 3 + mch, () -> send(2, 0, 0)));
+            clickZones.add(new RcwsClickZone(x + 5 + mcw, yMode + 3, x + 5 + 2 * mcw, yMode + 3 + mch, () -> send(3, 0, 0)));
+            clickZones.add(new RcwsClickZone(x + 3, yMode + 17, x + 3 + mcw, yMode + 17 + mch, () -> send(6, 0, 0)));
+            clickZones.add(new RcwsClickZone(x + 5 + mcw, yMode + 17, x + 5 + 2 * mcw, yMode + 17 + mch, () -> thermal = !thermal));
             cy += railBlock(g, x, yMode, w, 32, () -> {
                 int cw = (w - 10) / 2, ch = 12;
                 RcwsHudPaint.modeCell(g, font, x + 3, yMode + 3, cw, ch, "F 锁定", locked ? 1 : 0);
@@ -735,9 +753,13 @@ public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> 
             final int restH = rest;
             railBlock(g, x, yFov, w, restH, () -> {
                 String[] fov = {"WFOV", "MFOV", "NFOV"};
+                float[] fovZoom = {1.5F, 4.0F, 8.0F};
                 String cur = fovName();
                 int cx0 = x + 4;
-                for (String f : fov) {
+                for (int i = 0; i < fov.length; i++) {
+                    String f = fov[i];
+                    float z = fovZoom[i];
+                    clickZones.add(new RcwsClickZone(cx0 - 2, yFov + 2, cx0 + font.width(f) + 2, yFov + 13, () -> zoom = z));
                     if (f.equals(cur)) RcwsHudPaint.invertText(g, font, f, cx0, yFov + 4);
                     else RcwsHudPaint.text(g, font, f, cx0, yFov + 4, RcwsHudPaint.SYM_DIM);
                     cx0 += font.width(f) + 8;

@@ -67,7 +67,9 @@ public class RcwsStationBlockEntity extends BlockEntity {
     private boolean aimed;
     private boolean laserListed;
     /** 方块包节流。船坞坐标不再向全图广播。 */
-    private long lastNetSync = Long.MIN_VALUE;
+    /** Not Long.MIN_VALUE: {@code now - MIN_VALUE} overflows negative and the throttle never opened. */
+    private long lastNetSync = -100L;
+    private boolean syncPending, broadcastPending;
     private double lockVx;
     private double lockVy;
     private double lockVz;
@@ -226,6 +228,7 @@ public class RcwsStationBlockEntity extends BlockEntity {
         if (!(state.getBlock() instanceof HeavyRcwsBlock)) return;
         be.sampleLockVel(sl);
         be.publishGunLaser(sl);
+        be.flushSync();
     }
 
     public Vec3 lockVel() {
@@ -576,14 +579,33 @@ public class RcwsStationBlockEntity extends BlockEntity {
      * 专服上把同一条连接里的机载雷达包挤掉。世界里的站最多四 tick 一次。
      */
     private void sync() {
+        syncPending = true;
+        broadcastPending = true;
+        flushSync();
+    }
+
+    /**
+     * Every server tick while an operator has the screen open: a throttled change is delayed, never dropped,
+     * and a held lock streams its measured velocity (the lead circle) to the operator only.
+     */
+    void serviceSync() {
+        if (lockShip > 0L) syncPending = true;
+        flushSync();
+    }
+
+    private void flushSync() {
+        if (!syncPending) return;
         if (!(level instanceof ServerLevel sl)) return;
         if (!VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return;
         long now = sl.getGameTime();
         if (now - lastNetSync < 4L) return;
         lastNetSync = now;
+        syncPending = false;
+        boolean broadcast = broadcastPending;
+        broadcastPending = false;
         BlockPos at = getBlockPos();
         boolean yard = at != null && (Math.abs((double) at.getX()) > 1.0E6 || Math.abs((double) at.getZ()) > 1.0E6);
-        if (!yard) {
+        if (!yard && broadcast) {
             sl.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
         }
         if (sl.getServer() == null) return;

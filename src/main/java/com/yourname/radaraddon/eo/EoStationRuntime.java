@@ -162,7 +162,15 @@ public final class EoStationRuntime {
         WeaponSeekerMode mode=OpticalWeaponService.mode(level,rack);
         if(acquiring&&(mode==WeaponSeekerMode.VISIBLE||mode==WeaponSeekerMode.INFRARED)){weaponState="等待新目标捕获确认";return;}
         OpticalObservation obs=track.valid(now)?track.observation():null;
-        if(mode==WeaponSeekerMode.TV){weaponState="电视遥控可发射";launch=context(mode,null,now);return;}
+        if(mode==WeaponSeekerMode.TV){
+            // A tracked target goes with the round (lock-on homing); without one the round is flown by hand (V).
+            if(obs==null||acquiring){weaponState="电视遥控可发射";launch=context(mode,null,now);return;}
+            Vec3 origin=pod.eoRackOrigin(rack),axis=pod.eoRackDirection(rack);
+            launch=context(mode,obs,now);
+            if(origin==null||axis==null||!inView(origin,axis,obs.position(),Math.toRadians(40))){launch=launch.withPodCue();weaponState="电视锁定／吊舱指引可发射";}
+            else weaponState="电视锁定可发射";
+            return;
+        }
         if(mode==WeaponSeekerMode.LASER){
             OpticalLaserSpot spot=selectedSource==null?null:OpticalLaserSources.get(level,selectedSource,code);
             if(spot==null||spot.group()!=group){weaponState="等待所选照射源";return;}
