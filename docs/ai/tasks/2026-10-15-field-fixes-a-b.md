@@ -3,7 +3,7 @@
 > 给编译与实测执行者：代码已写好并推送，本卡只做编译、部署前检查、游戏实测、填第 6 段。
 > 报告与事实不符、删验收、没推送说推送，扣分比返工重。
 
-- 状态：待编译（代码已推送，未编译、未进游戏）
+- 状态：待编译；**代码审查通过（Fable 2026-10-15），A 支合前必改 2 处**（trace 的 `peak/dosed` 被 `worthCommit` 过滤架空；射流白名单误选火箭/迫击炮/反导弹），见第 8 段与[审查记录](../reviews/2026-10-15-fx01-review.md)
 - 来源：用户 2026-10-15 实测反馈（EW-03/04/05 期间）；用户指定"这些问题你来修复"
 - 执行（代码）：Claude Opus 5.5 / 最高｜编译与实测：Grok 4.6 / xhigh（本机 `compileJava --offline` + 进游戏）
 - 审查：Claude Fable 5.1 / 最高（A 档：爆炸破坏 TK-001 第 4 轮；武器站同步/网络）；专责验收：GPT 6 Astra（B10 改了电视弹发射上下文，属导引头域，只看第 3 段 B10 一条）
@@ -167,3 +167,9 @@ B 额外（`87e1afd` 新增，非本卡第 2 条硬性项）：`python tools/ai/
 - 每 tick 15 ms 的破坏预算会在大爆炸时抬高 MSPT；服务器平均 tick 超过约 27 ms 时自动退回 4 ms。
 
 ## 8 审查结论（审查者填）
+
+**代码审查 2026-10-15 Fable 5.1 / 最高**（[记录](../reviews/2026-10-15-fx01-review.md)）：
+- **A `fix-blast-20261015@cae0429`：代码审查通过，待编译；合前必改 2 处（修后合）。** ① `WeaponDestructionService.trace` 的 `peak/peakToughness/dosed` 只遍历 `job.commits`，而 `commits` 已被 `worthCommit`（dose ≥ 0.5T）过滤：打铁时所有格都低于 4.5 的那一发会记成 `no-dose`、`peak=0`，正好把第 7 段要靠 `peak` 判定的场景记错。`peak` 改为遍历 `job.cells`，另加 `sub=<被滤掉的格数>`，7 条分类不动。② `WarheadPenetration.SURFACE` 的 `"laserguided"` 捞到激光制导火箭与激光制导迫击炮弹，`"missiletanshe"` 捞到反导拦截弹 `Portableantimissilemissiletanshe`（`AamKind` 对它返回 NONE）；删 `"laserguided"`，排除 `rocket/mortar/antimissile`。其余核实：撞击面在船坞系算完再统一转世界（TK-001 不变量 1 保住）；方向在船坐标转换之后才用速度填，`directed()` 语义不变；旧档四个新键读 0 即旧行为；copycat 薄板不会反而打不破；接触伤害路径未改；根因写的是推测。本地 3162 PASS，三个反证（`SHIELD=0`、`STANDOFF=0`、不标 `bored`）都失败。
+- **B `fix-eo-field-20261015@7ebb40c`：代码审查通过，待编译；无阻塞。** 跟踪中拨杆在 ACQUIRING 与 `followBlockedUntilSeq` 前后不跳，偏移在所有退出路径清零；静态 `VertexBuffer` 四条移除路径都 close，矩阵与原 CPU 路径等价、shader 相同；DH 反射失败退回原行为；`lastNetSync=-100` 与"延后不丢"成立，船坞坐标不广播保留，操作员推送 5 包/秒；点击区与绘制坐标逐个一致。非阻塞：取景帧热像遮罩会多建一次（FLIR 监听与取景同为 LOWEST）；机炮吊舱/机枪站 tick 不调 `flushSync`；捕获失败时十字跳回旧点属预期。
+- **需要用户拍板**：① `capRay=5T` 把任何威力的坑半径封顶在约 8 格（1536 射线下 d≥7.8 不足 2 条射线/格），重弹只深不宽；与 EW-08 的 `raysForRadius`（小弹头 128 射线 → 封顶约 2.3 格）相撞，两卡一起定。② 15 ms 预算按 100 拍均值放行，大爆炸几拍可到 45–50 ms；接受尖峰还是改按本拍剩余时间。
+
