@@ -3,7 +3,7 @@
 > 给执行者：照步骤做，每步留输出。任何一步不符就停下写在第 6 段，不要"差不多"继续。
 > 一次部署零偏差 +10；部署非整合线 jar −10。
 
-- 状态：可开工（Fable 复审通过；EW-01 已合入整合线 `d79d78d`，2026-10-15）
+- 状态：待审查（Grok 4.6 已部署三包；游戏内第 7 步运行待验；专用服未同步）
 - 来源：[PL-001](../plans/PL-001-review-20261015.md) #2
 - 执行：Grok 4.6 / xhigh（唯一部署者）；允许替代：无
 - 准入：本机 D:/5、三包目录可写、能推送 GitHub
@@ -68,13 +68,30 @@
 - 之后把 [整合卡](2026-10-14-integrate-jar.md) 的实测清单交给用户（PL-001 #3–#5）。
 
 ## 5 自检
-- [ ] 第 2 步 `rev-parse HEAD` 与 `status --porcelain` 输出
-- [ ] 第 3 步 build.properties 内容、SHA256、sealCores 成功的输出行
-- [ ] 第 4 步每个包 mods 里同类文件的列表（删之前、拷之后）
-- [ ] 第 5 步工具输出；第 6 步推送输出
-- [ ] 第 7 步日志行、崩溃报告段、两张截图
+- [x] 第 2 步 `rev-parse HEAD` 与 `status --porcelain` 输出
+- [x] 第 3 步 build.properties 内容、SHA256、sealCores 成功的输出行
+- [x] 第 4 步每个包 mods 里同类文件的列表（删之前、拷之后）
+- [x] 第 5 步工具输出；第 6 步推送输出
+- [ ] 第 7 步日志行、崩溃报告段、两张截图（运行待验：请用户开海猴进旧存档）
 
 ## 6 结果（执行者填）
+
+工作树 `D:/5-deploy` detach `d79d78ddb019af6ad353ccbbd32ab87800e50dea`。`status --porcelain` 空。`libs/`、`tools/seal/` junction 指回 `D:/5`。未改源码。专用服未同步。
+
+**第 3 步** `reobfJar --offline`：`BUILD SUCCESSFUL in 1m 43s`；`sealCores` `sealed D:\5-deploy\build\libs\early-warning-1.0.0.jar`。
+```
+version=1.0.0
+commit=d79d78ddb019
+dirty=false
+built=2026-10-15T09:10:13.951592100Z
+```
+SHA256 `347A9C385678E682FAF78197631F86269C5ED237B5731D5FD23736CFB6BF6E05`，58218601 字节。
+
+**第 4 步** 删前三包均仅 `radar-standalone-1.5.5.jar` 58211982。删后拷入 `early-warning-1.0.0.jar`，三包 SHA 与上式一致，无 `radar-standalone-*`。
+
+**第 5–6 步** `deploy-log` 退出 0，三行同一 SHA / `d79d78ddb019af6ad353ccbbd32ab87800e50dea` / `main=356 eo=4 … bread=1` / 注「专用服未同步」。porcelain 仅 `docs/ai/deploy-log.md`。推送 `d79d78d..90c2c82` → `integrate-20261014`。记账提交 **`90c2c82db498f8204aae6753f1ba1fd2d8110f37`**。
+
+**第 7 步** 运行待验。请开海猴、进已有旧存档：贴 `Early Warning 1.0.0 build=`、模组列表截图、船坞/保管库截图、F3+C 崩溃报告 `Early Warning build` 段。须双端同 jar 全退再进。
 
 ## 7 风险
 - 专用服：部署前问用户路径；拿不到就在部署记录备注写"专用服未同步"，并提醒用户双端必须同 jar。
