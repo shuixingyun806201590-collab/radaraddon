@@ -3,7 +3,7 @@
 > 给执行者：经济漏洞，按最高强度做。第 3 段规则定死；第 4 段每条刷法都要有一个会失败的测试。
 > 零返工一次通过 +10；漏掉一条刷法被终审抓到，按驳回 −5。
 
-- 状态：已审（v3 Fable 复审通过；开工前三条备注已落卡，2026-10-15）——可开工
+- 状态：**待编译 + 代码终审**（执行完成 `ew06-insurance@d4df5fd`，2026-10-15；Grok 4.6 编译与游戏验证 → Fable 5.1 终审）
 - 来源：[PL-001](../plans/PL-001-review-20261015.md) #6（热修，独立于 A 线）
 - 执行：Claude Opus 5.5 / 最高；编译与游戏验证：Grok 4.6 / xhigh（本机跑并贴输出）
 - 准入：执行者能推送 GitHub；编译者能在 D:/5 `compileJava --offline`
@@ -116,16 +116,37 @@
 - 游戏内（交实测，截聊天提示）：用例 1、3、10（自己拆光后理赔）、4a（被另一名非伙伴玩家用本模组炸弹/导弹击毁后理赔）、11 的无主 AI 一项（被 TAOV AI 击毁后理赔 → 拒）。
 
 ## 5 自检
-- [ ] 已推送，提交号：
-- [ ] 编译输出（Grok 4.6 贴）
-- [ ] 验收 1–20（含 4a/4b/4c、11a、11b、11c）通过数；每条去掉规则/追踪后失败的输出
-- [ ] 只新增存档键（5 个）；旧档读入测试通过
-- [ ] 两个监听器（`InsuranceDamageListener`、`InsuranceSalvageListener`）是顶层类，只查一次索引，无 IO
-- [ ] 全部删船调用点列表（grep 输出），确认都经过 `VS2ShipOps.deleteShip`
-- [ ] 无吞异常；`shipPresence` 失败打堆栈；事件处理无 IO、无全表扫描
-- [ ] 与整合线冲突文件（`git merge-tree --write-tree origin/integrate-20261014 HEAD`）
+- [x] 已推送，提交号：`ew06-insurance@d4df5fd`（基线改用当时的整合线头 `integrate-20261014@2702135`，不是卡头的 `b1008b4`；对整合线 `merge-tree` 无冲突）
+- [ ] 编译输出（Grok 4.6 贴）——**待编译者**；本会话没有 MC 依赖，只做了 javac 语法解析（改动的 15 个 Java 文件 parse errors=0）
+- [x] 验收 1–20（含 4a/4b/4c、11a、11b、11c）通过数：25/25；反例演示 25/25（每条去掉规则/追踪后该用例失败）
+- [x] 只新增存档键（5 个：`sid` `live` `gone` `fblk` `sblk`）；旧档读入测试通过（用例 17，桩的 `getUUID` 缺键会抛）
+- [x] 两个监听器（`InsuranceDamageListener`、`InsuranceSalvageListener`）是顶层类，只查一次索引，无 IO；拆方块监听器 LOWEST 且跳过已取消
+- [x] 全部删船调用点：除 `VS2ShipOps` 自身外 19 处，全部是 `VS2ShipOps.deleteShip` / `deleteShipById`；`grep` 不经过它的删船为 0（`TaovAiBridge:280` 是传送，不是删船）
+- [x] 无吞异常；`shipPresence` 失败打堆栈；事件处理无 IO、无全表扫描
+- [x] 与整合线冲突文件：无
 
 ## 6 结果（执行者填）
+
+**执行：Claude Opus 5.5 / 最高（本会话，2026-10-15）。分支 `ew06-insurance@d4df5fd`。未合整合线、未部署。** 编译与游戏验证待 Grok 4.6；代码终审待 Fable。
+
+**改了什么**
+- 存档：`HullInsurancePolicy` 加 5 个键；`load` 用 `hasUUID("sid")` 判断。
+- 新顶层类：`InsuranceLineage`（追踪动作与外人判定，纯函数）、`InsuranceClaimRule` + `InsuranceClaimInput` + `InsuranceVerdict`（判定，纯函数）、`InsuranceClaimFlow`（理赔流程，世界与存档操作经 `Ports` 注入，**Ports 里没有删船能力**）、`InsuranceHooks`（服务端调用点与瞬态索引 `ShipYardSavedData.insuredLive`）、`InsuranceDamageListener`、`InsuranceSalvageListener`、`vs2.ShipPresence`。
+- 调用点：`insureBuy`（onInsured）、`retrieve`（retrieved）、`store` 与 `reclaimWorldShipToOwnerVault` 进库主库（stored）、`listOnMarket` / `transferStored` / `abandonStored`（voidIfInsured，提示"该船保单已作废"）、`PhysAutoRemediation` 迁移 worldClaims 处（remapped）、`VS2ShipOps.deleteShip`（try 外先取 id；`lost` 与 `InsuranceHooks.onModDeleted` 共用；id 取不到打带堆栈的 warn）。
+- `VS2ShipOps.shipPresence`：直接查 VS ship world 的 `getAllShips()`（含未加载），不走 `ensureIndex`；失败一律 UNKNOWN 并打堆栈。
+- `insureClaim` 改写：删掉 `primaryBoundId` 取残骸和全部删船代码；拒赔只返回文案、不改保单/次数/冷却；`REFUSE_LEGACY` 先作废再退费；ALLOW 时先查世界绑定名额，放出以返回值为准。
+- `ShipYardConfig`：`INSURE_MAX_SELF_SALVAGE=0.10`、`INSURE_MIN_OUTSIDER_FRACTION=0.30`。
+
+**验证**：`python tools/ai/test_insurance_claim.py` → `ALL PASS`（25 个用例）+ `demos 25/25`。JDK 从 `RADAR_JAVAC`/`JAVA_HOME`/`PATH` 找，不写死路径。
+
+**偏离卡面的地方（请终审定）**
+1. 服务端胶水放在新类 `InsuranceHooks`，没塞进 `InsuranceLineage`：这样 `InsuranceLineage` 不依赖 `ShipYardSavedData`，测试能直接编译真实类。卡上写的 `InsuranceLineage.onModDeleted(server, id)` 对应 `InsuranceHooks.onModDeleted(server, id)`。
+2. 放出中途抛异常（可能留下半条船）时**作废保单**，审计并提示联系管理员，不自动重试。卡上只写了"审计、提示管理员、不自动重试"，没说保单怎么办；不作废的话玩家可以反复点理赔，每次都可能留下半条船，所以选了安全一侧。
+3. ALLOW 时如果世界绑定已满（`canBindMore` 为假），先拒并提示"保单未消耗"。原代码会顶替主绑定船（`replaceBound`），新规则理赔不碰旧船，只能先拒。
+4. 验收 18 的"`deleteShip` 调用次数 = 0"：`InsuranceClaimFlow.Ports` 根本没有删船方法，测试改为断言 ALLOW 路径的调用序列**恰好**是 `liveStored → presence → canBind → deploy → bind → consume → audit`；反例是在 ALLOW 路径多插一步，用例失败。
+5. 拆方块计数在 `insuredLive` 为空时直接返回，不做 `getShipManagingPos`，避免每次挖方块都查船。
+
+**游戏内待验（交实测，截聊天提示）**：用例 1、3、10、4a（另一名非伙伴玩家用本模组炸弹/导弹击毁）、11 的无主 AI 一项。
 
 ## 7 风险与未知
 - **只认本模组武器的损伤**：CBC 炮弹、TAOV 鱼雷等不经 `WeaponDestructionService` 的伤害现在不记账，被它们打沉的玩家船不赔。这是先保证不被刷的取舍，已告知用户；要扩大范围，另立卡订阅爆炸事件。

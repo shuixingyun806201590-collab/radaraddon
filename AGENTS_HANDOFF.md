@@ -8,7 +8,7 @@
 - `integrate-20261014` / Claude：[整合包卡](docs/ai/tasks/2026-10-14-integrate-jar.md)。main+cr-rework-half+ds-blocks-core+红外返修+C8/C9，协议356；**不含** G4。待 Grok 构建。
 - 吊舱：[G1–G6](docs/ai/tasks/2026-10-14-eo-tgp-feel-grok.md) 已合 main，运行待验。
 - 本会话 / Grok C：EW-02 第 7 步日志+崩溃已填第 6 段（`build=d79d78ddb019`）。下一步 R0 四格对照，用三包现 jar、不改代码。不覆盖三包。
-- 本会话 / Grok 4.6：R6 已推 `origin/r6-rcws-naming` `28dc557`，未部署。EW-12 无新类加载崩溃（仅 EW-02 F3+C）。验收 6 因 srgutils-0.4.11 离线缓存缺失跳过。
+- 本会话 / Grok 4.6：R6 已推 `origin/r6-rcws-naming` `28dc557`，已合 integrate `25854d8`，**未部署三包**。隔离 `r6-rcws-test` 用基线 jar 建档再换 R6 jar 读入，无 `laser_targeting_pod` 缺块；6a/b/d/e/f 与 VS 组装仍运行待验。EW-12 复核仍无新类加载崩溃（仅 EW-02 F3+C）。
 - `cr-rework-half`：C1/C2/C3/C10(3/4/6)/C7 审查通过，已进整合分支 `integrate-20261014`；[G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md) 部分通过。运行待验。
 - G4 / 他会话：[进行中](docs/ai/tasks/2026-10-14-cr-g4-pr1-regression.md)。勿抢。
 - C8 / C9 / 破坏 EO / 工坊 V2 / 导弹红外返修：勿抢。
@@ -28,7 +28,7 @@
 任务卡写明 owner/基线/文件范围；文件交接不是互斥锁。
 
 ## 最近结果（最多 3 条）
-- 2026-10-15：R6 `origin/r6-rcws-naming` `28dc557` 待审，未部署；EW-12 无新类加载崩溃。
+- 2026-10-15：R6 `28dc557` 已合 integrate、未部署三包；隔离旧档已读入。EW-12 无新类加载崩溃。
 - 2026-10-15：Grok C 填 EW-02 第 6 段第 7 步（身份行+F3+C）。船坞截图仍缺。R0 四格待用户进游戏。
 - 2026-10-14：**G4 已回退**。三包现为 353（推断 `b5f7778`），不含 `dca0fef`/354。
 
