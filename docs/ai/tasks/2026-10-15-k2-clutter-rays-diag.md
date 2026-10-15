@@ -85,19 +85,67 @@
 - 游戏内检查项（交整合卡清单，GPT 6 Astra 看 a–c）：a) 一座离搜索雷达 1.5–2 km 的山（先飞过去让地形加载），把雷达船停在山的东、南、西、北四个方向各看一次：PPI 上都有这座山的杂波，山后的船在四个方向都被同样压住；b) 同一处、附近没玩家时（B=24）再看一次北半边（−Z）也有杂波；c) 开阔海面上 `DIM` 不比旧版更常亮；d) `/radar_diag kernel` 三行都有数字，`/radar_diag kernel reset` 后回到"尚无样本"；e) 同一存档、同一位置开 3 部雷达跑 5 分钟，`/radar_diag kernel` 的 p50/p95 和 F3 的 MSPT 记进整合卡。
 
 ## 5 自检（交付前逐条勾）
-- [ ] 已推送，提交号：
-- [ ] 开工基线（K1 合入后的整合线提交号）写在第 6 段
-- [ ] 编译通过（命令 + 输出末几行）
-- [ ] K1 黄金测试与本卡测试全跑，各自通过数；失败照实写
-- [ ] 验收 2a、2b 在 `b1008b4` 上失败（贴输出）
-- [ ] 验收 4 两边中位数与 p95 贴出
-- [ ] Work 里无 MC 类型、无内部类/匿名类；新类都是顶层类
-- [ ] `RadarKernelStats` 无 IO、无日志；静态状态在停服时清理
-- [ ] 协议 / 存档键 / 注册 ID：未改
-- [ ] 与整合线冲突文件（`git merge-tree --write-tree origin/integrate-20261014 HEAD`）
-- [ ] 没碰"不许碰"清单（`git diff --stat` 贴出）
+- [x] 已推送，提交号：`2531671`（实现）、`48c501f`（只更新 S7）
+- [x] 开工基线（K1 合入后的整合线提交号）写在第 6 段
+- [x] 编译通过（命令 + 输出末几行）
+- [x] K1 黄金测试与本卡测试全跑，各自通过数；失败照实写
+- [x] 验收 2a、2b 在 `b1008b4` 上失败（贴输出）
+- [x] 验收 4 两边中位数与 p95 贴出
+- [x] Work 里无 MC 类型、无内部类/匿名类；新类都是顶层类
+- [x] `RadarKernelStats` 无 IO、无日志；静态状态在停服时清理
+- [x] 协议 / 存档键 / 注册 ID：未改
+- [x] 与整合线冲突文件（`git merge-tree --write-tree origin/integrate-20261014 HEAD`）
+- [x] 没碰"不许碰"清单（`git diff --stat` 贴出）
 
 ## 6 结果（执行者填）
+
+开工基线是当时的 `origin/integrate-20261014` = `68c31a99fd727e5bfaa85a0699f8ec894e38b82d`。调度和卡头写的 `156119f0922fac46d39851aa646c92d242c2afcf` 是 K1 合入提交，仍是这个头的祖先；中间只多了 R3 和 UI-002。`sensor/`、`RadarDiagCommands`、`SensorScanOps`、`RadarAddonNetwork` 相对 `156119f` 无差异。这个头上的 K1 黄金测试先跑过：`PASS 2254 cases, 9 scenarios`，JSON sha256 `26f679d938e81473ee8eccbefb3e3cf81366d407ecce07b5ad125a7e67c2b37f`。分支 `k2-clutter-rays`，工作区 `D:\5-k2`，没有动共享的 `D:\5`。
+
+笔形全周、B=48、`maxRange=8000`、base=16：`g=1.229462347459048`，`s=23`。环形山内半径 r0=5000，离最近采样点 268.88 格（大于半个基础步长 8）。首个落进山里的采样距离 `5268.884810039538`，距离档 15。四个例子的公比（同样 8000/16）：N=48 `g=1.229462347459048`；N=6 `g=1.0912462309934199`；N=24 `g=1.704735433217138`；N=1 `g=2.598685447941534`。
+
+`b1008b4` 的 `RadarKernelWork` 跑环形山，退出码 1：
+
+```
+FAIL 2a
+fan48 missing 48 bins, have -1 samples 0
+pencil48 missing 48 bins, have -1 samples 0
+fan24 missing 48 bins, have -1 samples 0
+fan8 missing 48 bins, have -1 samples 0
+```
+
+新代码 2a 通过（扇形和笔形，B=48，48 格同一档且 ≥15）。2b 没有通过：B=24 时 `s=11`、`g=1.704735433217138`，进山前最后一个采样点是 4683.42（档 14），下一步就是 `maxRange` 且按原规则不记杂波；B=8 全周 `N=8`、`s=3`、`g=21.84390297117352`，进山前最后一个采样点是 365.50。5000–7000 的环里没有采样点。2c 的 2000 次随机查询、2d 的四例和三种抽稀分支通过。2e 近处山：旧命中 48.0，新命中 52.097，相差 4.10，小于 base 16。步数按命中时所在的采样序号累计（没命中记 `s`）。若按命中距离除以 base，8000 格会超过 `s=23`，2c 的 `stepsUsed ≤ S(N)` 就不成立。
+
+同一进程两个类加载器，热身 200 次后各 1000 次，单位纳秒：
+
+| 场景 | 旧中位数 | 旧 p95 | 新中位数 | 新 p95 |
+| --- | ---: | ---: | ---: | ---: |
+| 海面全周笔形 B=48 | 9000 | 22600 | 19900 | 37900 |
+| 环形山扇形 B=48 | 22000 | 28300 | 34400 | 62900 |
+| STT 半角 5° B=48 | 4400 | 6600 | 7400 | 25100 |
+
+海面和环形山变慢，是因为 48 条射线都走到最大距离（每条 23 步），不再越往后越短。STT 只有几条射线，中位数接近，p95 波动更大。
+
+K1 黄金测试更新后 `PASS 2254 cases, 9 scenarios`，sha256 `79a0cd001030514f3933cd912be986eb5b8e0f1fd4468766898adb3898c4dab7`。`--diff` 只有 S7，共 798 处：bitmap 528、budgetExhausted 266、far 4。S7 的 C2 最远命中从 368/40 变成 6000/6000。其它场景没有字段变化。单独提交 `48c501f`。统计测试通过（1500 条留 1200，百分位、分模式、每拍合计、reset 后「雷达内核：尚无样本」）。
+
+`gradlew.bat reobfJar --offline`：`compileJava` 通过（77 条原有警告），`sealCores` 打出 `sealed D:\5-k2\build\libs\early-warning-1.0.0.jar`，`BUILD SUCCESSFUL in 1m 13s`。发行包 58269005 字节，有 `assets/radaraddon/seal/r.dat`（以及 f.dat、p.dat），没有 `RadarKernelWork.class`、`PropagationChannelWork.class`、`FlightKernelWork.class`，有 `ClutterRayPlan.class`、`RadarKernelStats.class`。第一次 sealCores 因工作区没有 git 忽略的 `tools/seal` 而找不到主类，从 `D:\5\tools\seal` 拷入后再打，没有把该工具入库。三个游戏 mods 目录都没有覆盖。协议仍是 356，EO 仍是 4。
+
+`git merge-tree --write-tree origin/integrate-20261014 HEAD` 退出码 0，结果树 `a631eb616989569b8da8fb0493d08afec0d83be6`。相对基线的 `git diff --stat`：
+
+```
+RadarDiagCommands.java    |  14 +-
+RadarKernelDiag.java      |  24 +++
+ClutterRayPlan.java       | 116 +++
+RadarKernel.java          |   9 +-
+RadarKernelStats.java     | 135 +++
+RadarKernelWork.java      |  87 ++--
+SensorQuality.java        |  17 ++
+tools/ai/golden/radar_k1.json | 2 +-
+tools/ai/radar_k2/*       | 四个新测试类
+tools/ai/test_radar_clutter_rays.py
+tools/ai/test_radar_kernel_stats.py
+```
+
+`firstReturn` 不在 diff 里。K3 没有开工：整合线头仍是 `68c31a9`，不含这两个提交。
 
 ## 7 风险与未知
 - **远处步长仍然粗**：近密远疏后，近处仍是 8/16 格一步，但 B=48 全周、8000 格时远端几步可达数百格，远处窄山丘仍可能漏掉。这是"保成本"的代价，GPT 6 Astra 手感验收看。
@@ -107,6 +155,8 @@
 - 主动雷达导引头（PITBULL，B=8）的杂波也跟着变（以前只有 0°–60° 有射线）。数值不变、只是方位补齐；导引头手感若有变化记第 6 段，交 GPT 6 Astra。
 - K3 也改 `RadarKernelWork`/`RadarKernel`（干扰段与新方法）；两卡同一执行者，按先 K2 后 K3 或反过来串行做，后做的那张开工前先合前一张。[W4](2026-10-15-pl004-w4-ai-rwr-sense.md) 在同一个 `radar_diag` 字面量下加 `airwr`，合并时会有文本冲突，两边都是追加 `.then(...)`，保留两者。
 - 开工时若 K1 还没合，或整合线已不在 K1 合入后的提交上，停下请写卡人改基线。
+- **验收 2b 实测没过（2026-10-15 执行）**：B=24 全周 `s=11`，采样从 4683 直接跳到 8000；B=8 全周 `N=8`、`s=3`，采样从 366 跳到 8000。环厚 2000 格，小于这两档步长，所以 5000–7000 里没有采样点，48 格都没有杂波。2a（B=48、`s=23`）有采样点 5268，通过。步数公式和「命中 ≥ maxRange 不记杂波」都没改。要 2b 通过，得改步数上界或改环形山范围，这两处都超出本卡第 3 段。
+
 **已定（用户 2026-10-15 同意写卡人建议）**：
 - 步长改成近密远疏，本卡就做（第 3 段 A-5），不另开卡。
 - `DIM/OVL` 改为"有方位或仰角被抽稀才亮"。
