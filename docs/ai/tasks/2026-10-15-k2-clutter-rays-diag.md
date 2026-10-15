@@ -1,0 +1,111 @@
+# K2 杂波射线预算语义修正 + 雷达耗时诊断
+
+> 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
+> 零返工一次通过 +10 分（[scoreboard](../scoreboard.md)）。报告与事实不符、删验收、没推送说推送，扣分比返工重。
+
+- 状态：草稿（待审卡）
+- 来源：策划卡 [PL-005](../plans/PL-005-radar-core-20261015.md) K2（用户 2026-10-15 拍板：K1–K3 在 1.1 期间开）
+- 执行：Grok 4.7 / xhigh（本机）；允许替代：无
+- 准入：**K1 已合进整合线**（[K1 黄金场景测试](2026-10-15-k1-radar-golden-tests.md) 在树上且全绿）；本机 D:/5 能 `compileJava --offline`、`reobfJar --offline`（含 sealCores）、能进游戏、能推送 GitHub；做不到不许接
+- 审查：Claude Opus 5.5 / 高；不是本卡作者，也不是执行会话；专责验收：GPT 6 Astra（杂波与地形遮挡手感，按 PL-005 第 6 段；只看第 4 段游戏内项和黄金值变化说明，不改任何数值）
+- 基线：开工基线 = K1 合入后的 `integrate-20261014` 头（开工时写进第 6 段）；本卡事实核对用 `integrate-20261014@b1008b4`｜分支名：`k2-clutter-rays`
+- 部署：本卡不部署；合整合线后随下一次 EW-02 式部署（Grok 4.6）
+- 相关技术卡：已查，无（[技术卡索引](../../../工作经验/tech/INDEX.md) 只有 TK-001，不相关）。经验：[机载FCR-世界图-性能与GUI](../../../工作经验/机载FCR-世界图-性能与GUI.md) 第 2 节（看 inclusive 调用栈、不靠降频掩盖、地形只读已加载/快照）
+- 不许碰：`RadarKernelWork` 里杂波射线以外的部分（雷达方程、`ridgeClarity/ridgePeak/ridgeExcess` 刀刃、`seaMultipath`、MTI、PRF、`jamAt`——干扰归 K3/K6）；`firstReturn` 与 `RadarSightServer`；`PropagationChannel`/`PropagationChannelWork`；`EchoRing`/`EchoRingCache`；`ClutterSample.AZ_BINS/RNG_BINS`（客户端 PPI 按它画、包里带）；`SensorScanOps` 里各处 `rayBudget` 取值（48/24/8）与 `SensorTickGate`；`ScanDataPacket` 和任何网络包；`RadarDiagCommands` 已有子命令；AI 感知（`ai/`、`deadlystrike/`、`EwRwrSampler`——PL-004 W4/W5）；EW-09 的 AGM 锁定文件（`DsAgmLock`、`BvrRadarGate`、`FighterAirPilot`）；干扰物理数值（K6）；K1 黄金值里除"杂波图各方位射线长度"以外的任何一项
+
+## 1 目标与玩家可见结果
+雷达的杂波/地形阴影射线每条都能走到最大距离，射线条数和每条走多少步分开算，总步数不超过现在的上限；绕雷达一圈各方位同样对待。另给 `/radar_diag kernel`，报每次内核查询的耗时、射线数和步数。
+看得见：一座在雷达 2 km 外、玩家刚飞过（地形已加载或 2 分钟内见过）的山，不管在雷达哪个方向，PPI 上都有杂波和山后阴影，山后的船在各方位表现一致；`/radar_diag kernel` 有数字。
+
+## 2 已证事实（`integrate-20261014@b1008b4`）
+**射线数和步数混在一个预算里（`sensor/RadarKernelWork.java`）**
+- `:27` `budget = Math.max(8, q.rayBudget)`；`:34` `azSamples = Math.min(azBins, budget)`；`:35` 步长 `dwellPaint ? 8 : 16`；`:36` 扇形仰角 3 条、笔形 1 条。
+- `:37-43` 外层按方位序号 `i = 0…azSamples-1` 走，内层每条射线 `rays++` 后调 `firstHit(…, budget - rays, step)`。`firstHit`（`:392-413`）走 `min(remain, maxRange/step)` 步（`:400`）。所以第 k 条射线只能走 `B-k` 步：B=48、步长 8 时第 1 条约 376 格、第 41 条 56 格、第 48 条 0 步；步长 16 时翻倍。`q.maxRange` 默认 8000（`RadarQuery.java:18`）。这就是策划卡第 3 段第 1 条，**已核实**。
+- 方位只取前 `min(48, B)` 个格：`az = (i+0.5)·7.5°`，`SensorMath.azDeg = atan2(dz, dx)`（`SensorMath.java:86-87`，0°=+X，90°=+Z）。B=24（`SensorScanOps.java:49`，附近没玩家时）只有 0°–180°（+Z 半边）有射线；B=8（`:192`，主动雷达导引头）只有 0°–60°。扇形仰角时每格吃 3 条，B=48 到第 16 格就用完，后 32 格没有射线。
+- 射线打到的距离映射到 24 个距离档（`:45`，8000 格时一档 333 格），并把后面的档标阴影、杂波 ×0.35（`:50-53`）；目标落在阴影档门限 ×1.8（`:158`）。射线走不远 → 阴影只在雷达附近几档、而且随方位序号变短。
+- 质量：`:212-216` `budgetExhausted = rays >= budget`、`coverage01 = rays/budget`（`SensorQuality.java:5-12`）。`budgetExhausted` 进包（`ScanDataPacket.java:267,291`），客户端显示 `DIM`（`SearchPpiPainter.java:411`）/`OVL`（`HudRadarScope.java:550`）。`coverage01` 没人读。
+- 现状的步数上界：第 k 条射线最多 `B-k` 步，N 条射线最多 `S(N)=Σ_{k=1..N}(B-k) = N·B − N(N+1)/2` 步，一次查询最多 `S(B)=B(B−1)/2`（B=48 → 1128，24 → 276，8 → 28）。这是第 3 段成本上界的依据。
+- 地形来源：快照高度图每格 8 格（`SensorHeightGrid.java:7`），半径最多 80 格 ×8 = 640 格（`SensorPlatform.java:180`）；更远只有"见过的地形"（`SeenTerrainAtlas.java:36` 保留 2400 tick），没见过的 `heightAt` 返回未知、射线跳过（`:408`）。所以"远处的山"只有加载过或 2 分钟内见过才挡。
+- `firstReturn`（`:292-300`）固定 96 步，给 `RadarSightServer` 画图用，本卡不动。
+
+**耗时现在量不了**
+- `RadarKernel.query`（`sensor/RadarKernel.java:43-49`）只转发 MethodHandle，没计时；`sensor/`、`radar/` 两个包里没有任何 `nanoTime`（`git grep` 为 0）。全部内核查询都经过它（`SensorCore.java:65-69`；调用方 `SensorScanOps.java:50,89,138,194`）。
+- 现有诊断：整拍耗时环（`diag/RadarDiagHealth.java:41-56`）；`/radardiag profile` 是 20 秒线程栈采样（`RadarDiagCommands.java:27`）；都分不出单次雷达查询。
+- `/radar_diag` 现在只有 `shipdamage <id>`（`RadarDiagCommands.java:32-36`，权限 2）；`/radardiag` 有 `pack|profile|irtrace`（`:24-31`）。[W4](2026-10-15-pl004-w4-ai-rwr-sense.md) 计划加 `/radar_diag airwr`。
+- 吊舱那套（要照的样子）：`eo/EoDiagnostics.java:16-41` 每拍累加、`LevelTickEvent` 结束时入环，命令 `/radaraddon_eo` 和 `reset`；`eo/EoMetrics.java:4-13` 定长 1200 的环，查询时才复制排序，tick 里不排序、不写盘。
+
+**封存**：`RadarKernelWork` 是封存内核（`RadarSeal.java:11-13` 找不到类时解 `r.dat`），`RadarKernel` 是转发外壳。`build.gradle:41-62,86`：每次 `reobfJar` 后 `sealCores` 重新加密 Work 类。改 Work 源码不需要额外动作，EW-14 的封存流程照常处理；只须遵守[边界约定](../BOUNDARIES.md)「飞行 / 射线 / 封存」：Work 里不引入 Minecraft 类型、不写内部类/匿名类，外部要调的新方法在 `RadarKernel` 加 MethodHandle。
+
+## 3 设计（定死）
+**A. 射线计划（新顶层类 `sensor/ClutterRayPlan`，无 MC 类型，全 `final` 字段）**
+字段：`budget`（B）、`dwellBins`、`elSamples`（实际用的仰角条数）、`azStride`、`rays`（N）、`stepBudget`（S(N)）、`stepsPerRay`（s）、`stepLen`（L）、`decimated`。
+`RadarKernelWork` 新增常量（把现有字面量起名，不改值）：`MIN_RAY_BUDGET = 8`（原 `:27`）、`CLUTTER_STEP_PAINT = 8.0`、`CLUTTER_STEP_SWEEP = 16.0`（原 `:35,:298`）、`EL_FAN_RAYS = 3`（原 `:36`）。新增 `static ClutterRayPlan clutterPlan(RadarQuery q, int dwellBins)`，规则：
+1. `B = max(MIN_RAY_BUDGET, q.rayBudget)`；`base = dwellPaint ? 8 : 16`。
+2. 驻留方位格：**全部 48 格**逐个用 `SensorMath.inDwell((a+0.5)·7.5, q)` 判断（不再只看前 B 格），按方位序号排成列表，长度 = `dwellBins`。
+3. `el = 扇形 ? 3 : 1`，`full = dwellBins × el`。
+   - `full ≤ B`：全打，`elSamples = el`，`azStride = 1`；
+   - 否则 `dwellBins ≤ B`：仰角收成 1 条（取 `sampleEl(q,0,1)` 即 `q.pitchDeg`），`azStride = 1`；
+   - 否则：仰角 1 条，`azStride = ⌈dwellBins / B⌉`，只打列表里第 0、stride、2·stride… 格；这条射线的结果（杂波与阴影）写到它所在的整组 `stride` 个格。
+   - `decimated = (elSamples < el) || azStride > 1`。
+4. `N` = 实际射线数（必然 ≤ B）。`S(N) = N·B − N(N+1)/2`（现状给 N 条射线的步数总和，见第 2 段）。
+5. `s = min(⌊S(N)/N⌋, ⌈maxRange/base⌉)`；`L = max(base, maxRange / s)`。每条射线都走 `s` 步、步长 `L`，所以都能到 `maxRange`；总步数 `N·s ≤ S(N) ≤ B(B−1)/2`，**不超过现状对同样射线数的上界，也不超过现状单次查询的上界**。
+   例（审查者照此核）：B=48、N=48 → S=1128、s=23、8000 格时 L≈348；B=48、N=6 → S=267、s=44；B=24、N=24 → S=276、s=11；B=8、N=1 → S=7、s=7。
+6. `firstHit` 改成收 `(steps, stepLen)`：`i = 1…steps`，`r = i·stepLen`，`r > maxRange` 就停；命中判据（`:409-410`）一字不改。返回命中距离，调用方按 `命中 ? r/L : s` 累计实际步数。
+7. `query` 的杂波循环（`:34-55`）改成按计划走；杂波功率、阴影 ×0.35、距离档映射、CFAR 全部不变。
+8. `SensorQuality` 加字段 `stepsUsed`、`stepBudget`、`stepLen`、`azStride`（新增构造重载，旧构造给 0）；`raysUsed = N`、`raysBudget = B`、`budgetExhausted = decimated`、`coverage01 = N / full`。客户端 `DIM/OVL` 因此改为"有方位或仰角被抽稀"时亮；包格式不变。
+9. `firstReturn` 只把字面量换成同值常量，行为不变。
+
+**B. 耗时诊断**
+- 新顶层类 `sensor/RadarKernelStats`（无 MC 类型；方法 `synchronized`）：定长环 1200（每次查询的 `nanos`、`rays`、`steps`、`stepBudget`、`mode`、`decimated`），另一个定长环 1200 存每拍合计；`record(…)`、`endTick()`、`report()`、`reset()`。百分位只在 `report()` 里复制排序。**不写盘、不打日志、不分配大对象**。
+- 采样点：`RadarKernel.query` 外壳里 `System.nanoTime()` 包住 `QUERY.invokeExact`，成功后 `RadarKernelStats.record(纳秒, frame.quality.raysUsed, stepsUsed, stepBudget, q.mode.ordinal(), budgetExhausted)`。异常路径照旧 `SealLoad.raise`，不记录。Work 里不加任何计时代码。
+- 新顶层类 `diag/RadarKernelDiag`（`@Mod.EventBusSubscriber`，FORGE 总线）：`ServerTickEvent` 结束阶段调 `endTick()`；`ServerStoppedEvent` 调 `reset()`。
+- 命令：在 `RadarDiagCommands.java:32-36` 的 `radar_diag` 字面量下加 `kernel`（打印）与 `kernel reset`（清空）；权限沿用 2。不碰 `shipdamage`。
+- 输出（一条消息三行；没有样本时只打"雷达内核：尚无样本"）：
+  `雷达内核 近{n}次查询：耗时 p50 {a} / p95 {b} / p99 {c} / 最大 {d} ms；每拍合计 p95 {e} / p99 {f} ms（近{t}拍）`
+  `射线 平均 {r} 最多 {R}；步数 平均 {s} 最多 {S}，占上限 平均 {u}%；抽稀 {k} 次`
+  `分模式 RWS {n1}次 p95 {x1}ms · TWS … · STT … · PITBULL …`
+- 线程：查询都在服务端线程；`synchronized` 只为防将来挪线程。
+
+**存档/网络**：都不改。主通道协议 356（`RadarAddonNetwork.java:21`）、EO 通道 4（`eo/net/EoNetwork.java:10`）不变。
+
+**明确不做**：不改 `rayBudget` 的取值；不改杂波功率与阴影系数；不做近密远疏的变步长；不改 `firstReturn`/`/radarsight`；不改干扰；不加降频。
+
+## 4 验收（不许删改；要改先在卡上申请）
+测试一律编译真实生产类（`RadarKernelWork`、`ClutterRayPlan`、`SensorQuality`、`RadarKernelStats` 等，编译与桩沿用 K1 的做法）；不许有 grep 源码的检查。标"演示"的，交付时贴它在 `b1008b4` 的 `RadarKernelWork` 上失败的输出。
+1. **K1 黄金测试**：除"杂波图各方位射线长度"一项外全部原值通过；这一项按新语义更新黄金值，提交说明写原因（射线数与步数分开、每条射线到最大距离）。`git diff` 证明黄金文件只动了这一项。其他任何一项变了就停下，写第 7 段找写卡人，不许顺手改。
+2. 新测试 `tools/ai/test_radar_clutter_rays.py`：
+   - a. **射线到最大距离**（**演示**）：环形山（距雷达 5000–7000 格、比海面高 60，全方位；厚度大于任何一档步长），海面 63、雷达高 80，全周（`dwellPaint=false`、半角 180）、B=48、`maxRange=8000`，扇形与笔形各跑一次：48 个方位格都有杂波样本，且距离档全部相同、≥15（按第 3 段算，首个落进山里的采样点约 5217 格）。旧代码失败（射线最远 752 格）。
+   - b. **各方位一致**（**演示**）：同场景 B=24、B=8：每个 B 下 48 格全部有杂波样本，距离档全部相同、≥15。旧代码失败（B=24 时 24–47 格无射线，B=8 时 8–47 格无射线）。
+   - c. **成本上界**：固定种子随机 2000 次查询（B∈{8,24,48}、扇形/笔形、`dwellPaint` 真假、扇区 4°–180°、`maxRange`∈{1500,4000,8000}），全海面无命中（最坏情况）：每次 `stepsUsed ≤ stepBudget = S(N) ≤ B(B−1)/2`，`raysUsed ≤ B`，`stepsPerRay × stepLen ≥ maxRange`（从 `ClutterRayPlan` 取）。
+   - d. **计划表**：第 3 段 A-5 的四个例子逐项断言 `N/S/s/L/azStride/decimated`；再加 `full ≤ B`（不抽稀）、仰角收拢、方位抽稀三种分支各一例。
+   - e. **命中判据没变**：近处（100 格内）一座山、B=48、单方位：新旧命中距离相差不超过一个新步长 L。
+3. **诊断**：`tools/ai/test_radar_kernel_stats.py` 编译真实 `RadarKernelStats`：记 1500 条后只留最近 1200；已知输入的 p50/p95/p99/最大；分模式计数；`endTick()` 合计；`reset()` 清空；`report()` 没样本时的文案。
+4. **耗时对比**：同一进程里对 a 的海面场景、a 的环形山场景、一个 STT 窄波束场景（半角 5°、B=48），分别用 `b1008b4` 的 `RadarKernelWork` 和新的跑 1000 次（先热身 200 次），贴两边的中位数和 p95（纳秒）。不设阈值；审查者对照 c 的步数上界判断是否合理，变慢的场景在第 6 段写原因。
+5. 编译与封存：`reobfJar --offline`（含 sealCores）末几行；发行包里有 `assets/radaraddon/seal/r.dat`，没有 `RadarKernelWork.class`，有 `ClutterRayPlan.class`、`RadarKernelStats.class`。
+- 游戏内检查项（交整合卡清单，GPT 6 Astra 看 a–c）：a) 一座离搜索雷达 1.5–2 km 的山（先飞过去让地形加载），把雷达船停在山的东、南、西、北四个方向各看一次：PPI 上都有这座山的杂波，山后的船在四个方向都被同样压住；b) 同一处、附近没玩家时（B=24）再看一次北半边（−Z）也有杂波；c) 开阔海面上 `DIM` 不比旧版更常亮；d) `/radar_diag kernel` 三行都有数字，`/radar_diag kernel reset` 后回到"尚无样本"；e) 同一存档、同一位置开 3 部雷达跑 5 分钟，`/radar_diag kernel` 的 p50/p95 和 F3 的 MSPT 记进整合卡。
+
+## 5 自检（交付前逐条勾）
+- [ ] 已推送，提交号：
+- [ ] 开工基线（K1 合入后的整合线提交号）写在第 6 段
+- [ ] 编译通过（命令 + 输出末几行）
+- [ ] K1 黄金测试与本卡测试全跑，各自通过数；失败照实写
+- [ ] 验收 2a、2b 在 `b1008b4` 上失败（贴输出）
+- [ ] 验收 4 两边中位数与 p95 贴出
+- [ ] Work 里无 MC 类型、无内部类/匿名类；新类都是顶层类
+- [ ] `RadarKernelStats` 无 IO、无日志；静态状态在停服时清理
+- [ ] 协议 / 存档键 / 注册 ID：未改
+- [ ] 与整合线冲突文件（`git merge-tree --write-tree origin/integrate-20261014 HEAD`）
+- [ ] 没碰"不许碰"清单（`git diff --stat` 贴出）
+
+## 6 结果（执行者填）
+
+## 7 风险与未知
+- **步长变粗**：B=48 全周时每条射线约 23 步、步长约 350 格，宽度小于一步的小山丘会漏掉，只抓得住大山；旧版是近处 8 格一步、远处没有。这是"保成本"的代价，GPT 6 Astra 手感验收看；要近密远疏另开卡，本卡不做。
+- **远处的地形本来就可能是未知**：快照高度图半径只有 640 格，更远靠"见过的地形"（2 分钟过期）。游戏内检查 a 必须先让玩家飞过那座山；没见过的山照样不挡，这不是本卡的缺陷（K7 处理）。
+- `DIM/OVL` 改成"被抽稀才亮"：B=48、扇形时扇区超过约 120° 才亮，和旧版阈值接近（旧版也是扇形 16 格用完预算），但 B=24 时会比旧版少亮（旧版只看前 24 格）。
+- `/radarsight` 的地形回波用 `firstReturn`（96 步，没改），画出来的遮挡距离会和新杂波图不同。要对齐另开卡。
+- 主动雷达导引头（PITBULL，B=8）的杂波也跟着变（以前只有 0°–60° 有射线）。数值不变、只是方位补齐；导引头手感若有变化记第 6 段，交 GPT 6 Astra。
+- K3 也改 `RadarKernelWork`/`RadarKernel`（干扰段与新方法）；两卡同一执行者，按先 K2 后 K3 或反过来串行做，后做的那张开工前先合前一张。[W4](2026-10-15-pl004-w4-ai-rwr-sense.md) 在同一个 `radar_diag` 字面量下加 `airwr`，合并时会有文本冲突，两边都是追加 `.then(...)`，保留两者。
+- 开工时若 K1 还没合，或整合线已不在 K1 合入后的提交上，停下请写卡人改基线。
+
+## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）
