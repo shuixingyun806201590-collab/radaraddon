@@ -3,11 +3,11 @@
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 > 零返工一次通过 +10 分（[scoreboard](../scoreboard.md)）。报告与事实不符、删验收、没推送说推送，扣分比返工重。
 
-- 状态：可开工（作者改三处文字后）（2026-10-15 Fable 审卡）
+- 状态：可开工（2026-10-15 Fable 审卡通过，作者已改三处文字）
 - 来源：策划卡 [PL-005](../plans/PL-005-radar-core-20261015.md) K1（拍板：K1 先录现状，K2 等 K1 完成）
 - 执行：Claude Sonnet 5.5 / 高；允许替代：无
 - 准入：执行者能推送 GitHub、能用 JDK 17 跑 `tools/ai` 测试（`javac --release 17`）；做不到不许接
-- 审查：Claude Opus 5.5 / 高（不是写卡会话，也不是执行会话）；专责验收：GPT 6 Astra，只核场景选点有没有覆盖物理上的关键点，不定数值
+- 审查：Claude Opus 5.5 / 高；不是执行会话（写卡人可审）；专责验收：GPT 6 Astra，只核场景选点有没有覆盖物理上的关键点，不定数值
 - 基线：`integrate-20261014@b1008b4`｜分支名：`k1-radar-golden`
 - 部署：不部署（只加测试，不构建游戏 jar）
 - 相关技术卡：已查，无。经验索引里只有「机载FCR-世界图-性能与GUI」，讲的是 tick 和界面，和内核方程无关
@@ -104,7 +104,7 @@ K2（杂波射线）、K3（干扰一致）、K4（统一散射体，1.2）都�
 | **S6 PRF 折叠** | `unambRange` 取 PRF = 0.5、1、350、800、2500、8000、10000、12000、37000、38000；`query` 用 X/8000（rUnamb = 375），`oy = 66`、目标 `y = 66`，目标用边长 a 的立方体（a 由执行者首录前试定：R = 300 不折叠时 SNR 落在 (8, 64)；a 写进 case 名），径向速度 +20，R = 300、370、380、386、500、745、755、760、1200；每个 R 再用 PRF 40000（不折叠）跑一次做对照 | `unambRange`、`query` | `rUnamb`；每个 R 两次查询的 S1 全部字段 |
 | **S7 杂波图各方位射线长度** | 悬崖环：水平距离 ≥ r0 的格子高 200，以内是海（62，已知）；`oy = 80`；r0 从 16 到 1040 每 8 一个，再加 1500、3000、6000、7900；6 种配置：C1 整圈笔形步长 16 预算 48；C2 整圈笔形步长 8（`dwellPaint`）预算 48；C3 整圈扇形（`halfElDeg = 42`、`elBelowDeg = 5`）步长 16 预算 48；C4 方位 ±40°（默认 `halfAzDeg`）、扇形 42/5、步长 16、预算 48；C5 同 C1 但预算 24；C6 旋转波束：`dwellPaint`、半角 6°、`headingDeg = 90`、`prevHeadingDeg = NaN`、扇形 42/5、预算 48。笔形（C1、C2、C5）`pitchDeg = 0`。另录 `clutterPower`：生物群系 UNKNOWN/OCEAN/COAST/FOREST/DESERT/SNOW/MOUNTAIN/SWAMP × lookDown 是/否 × `rain01` 0/1 × 波段 L/X，`hitR = 200`，仰角 −3° 和 0.5° | `query`、`clutterPower` | 每个（配置, r0）：48 位方位位图（`#`/`.` 字符串）、`raysUsed`、`budgetExhausted`；每个配置算出每个方位的最远命中 r0（48 个整数，没打中记 0）——这就是"各方位射线长度"；`clutterPower` 值 |
 | **S8 干扰现状**（写卡人补：K3 依赖 K1，要有网） | S1 的 X 目标（PRF 1000）在 R = 600；干扰源 `range = 2000`，功率 1 和 10；位置：雷达处、雷达到目标的中点、目标处、离雷达 1999、离雷达 2001、目标正侧 500 | `query` | S1 的全部字段 |
-| **S9 回波圈路径**（用户 2026-10-15 同意补录：1.2 的 K4 会改这条路径） | 手工造一个 `EchoRing`（`complete=true`、`radar=true`，X 波段 36 个方位填已知、互不相同的值）放进 `EchoRingCache`（船 id 固定）；观察方向 8 个：正对船头、正后、两正侧、两个 45°、俯视、仰视；另造一个固定的小 `EchoVolume` | `EchoRingCache.sigma(…)` 8 次；`RadarKernel.sampleEcho(vol, index)` 取 4 个 index；用完 `EchoRingCache.clear` | 每次调用的返回值 |
+| **S9 回波圈路径**（用户 2026-10-15 同意补录：1.2 的 K4 会改这条路径） | 手工造一个 `EchoRing`（`complete=true`、`radar=true`，X 波段 36 个方位填已知、互不相同的值）放进 `EchoRingCache`（船 id 固定）；观察方向 8 个：正对船头、正后、两正侧、两个 45°、俯视、仰视；另造一个固定的小 `EchoVolume` | `EchoRingCache.sigma(…)` 8 次（波长取 X 波段）；再用 8.2 GHz（λ = 0.299792/8.2）调 1 次——环里 C 波段（band 2）和 X 波段（band 3）填不同的值，这样 M9 改了 `bandOf` 的边界就会落到另一档；`RadarKernel.sampleEcho(vol, index)` 取 4 个 index；用完 `EchoRingCache.clear` | 每次调用的返回值 |
 
 **场景数据的约束**
 - 所有输入都写在 `RadarK1Golden.java` 里，不读外部文件、不读时间、不用 `Random`。同一 JVM 跑两次，输出逐字节相同（验收 10 会检查）。
@@ -147,18 +147,18 @@ K2（杂波射线）、K3（干扰一致）、K4（统一散射体，1.2）都�
     | M6 | `RadarKernelWork:14` | `3.0e6` → `3.03e6` | S6 |
     | M7 | `RadarKernelWork:43` | `budget - rays` → `budget` | S7 |
     | M8 | `RadarKernelWork:426` | `toT * 0.002` → `toT * 0.0025` | S8 |
-    | M9 | `EchoRingCache.sigma` 或 `RadarKernelWork.sampleEcho`（`:450` 起）里任选一处插值/取值系数，执行者开工时写定 | 改一个系数 | S9 |
+    | M9 | `EchoRingCache.bandOf`（`EchoRingCache.java:62`） | `ghz < 8.0` → `ghz < 8.5` | S9 |
 12. 生产类真跑：测试编译的是 `src/main/java` 下的真实源码（脚本从那里复制，不在测试里另写一份内核）；不用反射调私有方法；没有任何"grep 源码"的断言 → 审查者读脚本核对，并把 `src/main/java/.../sensor/RadarKernelWork.java` 的 `K_EQ` 临时改一位后跑一次，确认失败（审查者自己做，跑完还原）。
 13. 不碰生产代码：`git diff --stat origin/integrate-20261014...k1-radar-golden` 只有 `tools/ai/test_radar_k1_golden.py`、`tools/ai/radar_k1/RadarK1Golden.java`、`tools/ai/golden/radar_k1.json` 和本卡 → 贴输出。
 14. 更新规则可用：`--record` 在黄金表已存在时不给 `--allow` 会拒写；`--mutate M7 --record --allow S1 --golden <临时副本>` 会拒写（差异在 S7）→ 贴两次输出（只动临时副本，仓库里的黄金表不变）。
-15. 规模：贴最终的 `PASS <条目数> cases, 8 scenarios, compile … s, run … s`（S0 不算）。目标是总耗时 30 秒以内，超了照实写，不砍场景。
+15. 规模：贴最终的 `PASS <条目数> cases, 9 scenarios, compile … s, run … s`（S0 不算，S1–S9）。目标是总耗时 30 秒以内，超了照实写，不砍场景。
 - 游戏内检查项：无（纯测试）。
 
 ## 5 自检（交付前逐条勾）
 - [ ] 已推送 `k1-radar-golden`，提交号：
 - [ ] 基线 `git merge-base origin/integrate-20261014 HEAD` = `b1008b4`
 - [ ] `python tools/ai/test_radar_k1_golden.py --jdk <JDK17>` 两次 PASS（贴输出）
-- [ ] `--mutate all` 8/8 失败在目标场景（贴输出）
+- [ ] `--mutate all` 9/9 失败在目标场景（贴输出）
 - [ ] 验收 2/4/5/7 的断言在脚本里，输出可见
 - [ ] 生产代码 0 行改动（`git diff --stat` 贴输出）
 - [ ] 没有读、打印、写入封存钥匙；黄金表和日志里没有钥匙
@@ -189,3 +189,5 @@ K2（杂波射线）、K3（干扰一致）、K4（统一散射体，1.2）都�
 ## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）
 
 **审卡 2026-10-15 Fable 5.1：通过**（[记录](../reviews/2026-10-15-cards-r0-r3-n0-n1-k1-k3-fable.md)）。封存加载方式、常数行号、零 MC 引用、杂波射线推算全部核实；场景覆盖方程每一项。作者开工前改三处文字：M9 定死（建议 `bandOf` 的 `< 8.0`→`< 8.5`）并把自检 8/8 改 9/9；验收 15 的 8 scenarios 改 9；卡头审查文字与新规则一致。不复审。
+
+**作者改字 2026-10-15（Opus 5.5）**：按审卡 1–3 改完：M9 定死为 `bandOf` 的 `< 8.0 → < 8.5`，S9 加一次 8.2 GHz 调用让它生效；验收 15 改 9 scenarios；自检改 9/9；卡头审查改成写卡人可审。不复审，可开工。
