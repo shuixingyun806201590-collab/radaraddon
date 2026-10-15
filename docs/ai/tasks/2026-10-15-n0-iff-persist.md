@@ -3,7 +3,7 @@
 > 给执行者：第 3 段规则定死；读者接口（`get`/`isFriend`）签名一个字都不许改。每条"抢写/清码"路径都要有一个会失败的测试。
 > 零返工一次通过 +10；漏改一个写入点被审查抓到，按返工 −5；改读者签名按驳回 −5。
 
-- 状态：待作者修后 Fable 看第 3 段 B（2026-10-15 Fable 审卡）
+- 状态：作者已按审卡修改（2026-10-15），待 Fable 看第 3 段 B 后可开工
 - 来源：[PL-003](../plans/PL-003-tacnet-20261015.md) N0（用户 2026-10-15 拍板：1.0 内热修）
 - 执行：Claude Sonnet 5.5 / 高（云端写代码与纯函数测试）；编译与游戏验证：Grok 4.6 / xhigh（本机贴输出）
 - 准入：执行者能推送 GitHub；编译者能在 D:/5 `compileJava --offline` 并进游戏
@@ -33,14 +33,15 @@
 - `IffRegistry` 的内存表改为它的缓存：首次 `get` 某维时从 SavedData 载入；`clearDimension` 只清缓存，不清存档。
 
 **B. 写入 API（替换全部 14 处调用，原 `set` 删除或改为 private）**
-- `static void setByPlayer(ServerLevel, long ship, int code, String source, @Nullable ServerPlayer p)`：权威写。`code==0` = 玩家明确清码（删条目）。写存档 + `setDirty()` + 审计一行 `iff set ship=<id> code=<c> src=<source> by=<玩家>`。
+- `static void setByPlayer(ServerLevel, long ship, int code, String source, @Nullable ServerPlayer p)`：权威写。`code==0` = 玩家明确清码：**不删条目，写一条 `code=0` 的墓碑**（source、时间照记），这样重进存档后方块自存的旧码不会被 `adopt` 写回。写存档 + `setDirty()` + 审计一行 `iff set ship=<id> code=<c> src=<source> by=<玩家>`。
 - `static int adopt(ServerLevel, long ship, int blockCode, String source)`：读档/周期路径专用。规则：
-  1. 船已有码 → **不写**，返回船码；若 `blockCode != 0 && blockCode != 船码`，审计一行 `iff conflict` 且**每船每次启动最多一行**。
-  2. 船无码且 `blockCode != 0` → 写入（source 记方块）并返回 `blockCode`。
-  3. 船无码且 `blockCode == 0` → 什么都不做，返回 0（修 bug 1）。
+  1. 船**已有条目（含墓碑 `code=0`）** → **不写**，返回条目码（墓碑返回 0）；若 `blockCode != 0 && blockCode != 条目码`，审计一行 `iff conflict` 且**每船每次启动最多一行**（用一张内存集合记已报的船，`clearDimension` 时一并清空）。
+  2. 船无条目且 `blockCode != 0` → 写入（source 记方块）并返回 `blockCode`。
+  3. 船无条目且 `blockCode == 0` → 什么都不做，返回 0（修 bug 1）。
+- `get` 对墓碑返回 0；`isFriend` 语义不变（0 不算友军）。
 - `static void setTransient(ServerLevel, long contactId, int code)`：僚机这类非 VS 船键，进单独内存表，**不存档**；`get` 两表都查。
 **C. 调用点改法**
-- 8 处玩家改码 → `setByPlayer`（source 用方块类名短名 + 坐标，如 `ciws@x,y,z`；有玩家就传玩家）。
+- 8 处玩家改码 → `setByPlayer`（source 用方块类名短名 + 船 id，如 `ciws@ship=123`——船上方块坐标是船坞坐标，太长；有玩家就传玩家）。
 - 5 处 rebind → `this.iffCode = IffRegistry.adopt(...)`，并 `setChanged()`（方块跟上船码，界面显示真实值）。
 - `NavalFcSlewBridgeInner:272` 的 80 tick 强写 → 改为 `board.iffCode = IffRegistry.adopt(...)`（修 bug 2）。
 - 僚机 → `setTransient`。
@@ -48,7 +49,7 @@
 **明确不做**：队伍/网（N3）、IFF 界面重做、改码权限（谁能改）、旧存档里方块码的批量迁移（由 adopt 在加载时自然完成）。
 
 ## 4 验收（不许删改）
-`tools/ai/test_iff_registry.py`（新）编译真实 `IffRegistry` 与 `IffSavedData`（level/存档用桩），每条一个用例，**交付时演示：去掉 adopt 规则 3 后用例 2 失败、恢复 80 tick 强写后用例 4 失败**：
+`tools/ai/test_iff_registry.py`（新）编译真实 `IffRegistry` 与 `IffSavedData`（level/存档用桩），每条一个用例，**交付时演示：把 adopt 改成"码 0 也照写（等于删码）"后用例 2 失败、恢复 80 tick 强写后用例 4 失败**：
 1. `setByPlayer` 后存档往返（save→load 新实例）码不变。
 2. 船有码 1234，一个码为 0 的电台 `adopt` → 船码仍 1234（bug 1）。
 3. 船有码 1234，码 5678 的雷达 `adopt` → 返回 1234、船码不变、审计 1 行 conflict；同船第二次冲突不再加行。
@@ -57,6 +58,7 @@
 6. `setTransient` 的僚机码 `get` 可读、存档里没有。
 7. `clearDimension` 后再 `get` 从存档恢复。
 8. 旧档（无 `radaraddon_iff`）：首次加载为空表、不抛。
+9. 清码墓碑：船码 1234 → `setByPlayer(0)` → 存档往返 → 方块自存 1234 的 `adopt` 返回 0，船码仍 0。**演示：把清码改回删条目后本例失败。**
 - `grep -rn "IffRegistry.set(" src/main/java` 结果为空（贴输出）。
 - 编译：Grok 4.6 本机 `compileJava --offline` 输出贴第 5 段。
 - 游戏内（交实测）：①雷达改 1234 → 重启 → 近防炮界面显示 1234；②同船放一台码 0 的战术电台 → 重启后友军判定仍有效；③有火控的船在雷达改码，等 10 秒不被改回。
@@ -64,7 +66,7 @@
 ## 5 自检
 - [ ] 已推送，提交号：
 - [ ] 编译输出（Grok 4.6 贴）
-- [ ] 验收 1–8 通过数；两条反例失败输出
+- [ ] 验收 1–9 通过数；两条反例失败输出
 - [ ] 14 处写入点逐个列出改成了什么
 - [ ] 读者签名 diff 为空；只新增存档键
 - [ ] 无吞异常
