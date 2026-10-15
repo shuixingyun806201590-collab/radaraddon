@@ -1,0 +1,88 @@
+# R3 武器站弹道服务（CS2 式：服务器算命中，客户端只画曳光）+ 对空提前量
+
+> 给执行者：第 3 段架构已定。纯函数先写先测，再接服务器和客户端。验收第 1 条的"按提前量开火必中"是本卡的灵魂，不过不交。
+> 零返工一次通过 +10；吞异常、用 FIFO 丢弹凑上限、客户端判伤害，按驳回 −5。
+
+- 状态：可开工（代码）；游戏实测等 PL-001 #4 吊舱实测有结论后与 R2 一起合
+- 来源：[PL-002](../plans/PL-002-rcws-20261015.md) R3（用户 2026-10-15 改方向：弹丸提速、CS2 式非实体弹道）+ 用户报"光电锁定提前量打飞机没起作用"
+- 执行：Claude Opus 5.5 / 最高（写代码与纯函数测试）；编译与游戏验证：Grok 4.6 / xhigh（本机贴输出）
+- 准入：执行者能推送 GitHub；编译者能在 D:/5 `compileJava --offline` 并进游戏
+- 审查：Claude Fable 5.1 / 最高（网络 + VS 坐标 + 性能，A 档）；不是本卡作者会话
+- 基线：`integrate-20261014@b1008b4`｜分支名：`r3-rcws-rounds`
+- 部署：本卡不部署；终审通过后合整合线，随下一次 EW-02 式部署
+- 相关技术卡：TK-001（世界/船坞坐标：进破坏前先换世界坐标；本卡的命中点同理）
+- 不许碰：伤害数值（AP 40、软块阈值、近炸 3/1 格、机枪伤害）、CBC 裂纹规则、存档键、注册 ID、R2 范围（瞄准同步、锁定捕获）、导弹
+
+## 1 目标与玩家可见结果
+- 机炮弹快到能打飞机：默认 **400 m/s**（现 84 m/s），机枪 **600 m/s**（现为瞬间命中射线）。数值是常量，用户可再调。
+- 子弹不是实体：服务器每 tick 算到哪、打没打中、伤害多少；客户端只收"开了一枪"和"打中了哪"，自己画曳光和弹着火花。
+- 锁定目标后，黄色提前量圆圈落在**真的会命中**的位置；算不出就在目标旁写 `无解`（目标太快/超射程），不再把圆画在目标身上骗人。
+- 三站同屏齐射、几百发在天上，炮弹不会凭空消失；切存档/维度不会带上一档的弹。
+
+## 2 已证事实（作者读代码，2026-10-15）
+- 机枪：`RcwsGuns.hitscan` 瞬间射线 80 格（已是 CS2 式但无飞行时间）；曳光是服务器发的粒子（`RcwsFireFx.machineGun`）。
+- 机炮：`RcwsShellFlight` 全服一张静态 `FLYING` 表，`SPEED=4.2` 格/tick、`LIFE=48`，`size()>48` 时删最早一发（**丢弹**）；不随维度/存档清理。每 2 tick 由服务器发一次尾烟粒子（`cannonTrail`）。
+- 近炸 `nearest()` 每发每 tick 调 `VsShipCache.queryAround(level, at, 1.0E6, …)`——查询半径一百万格。
+- 船命中：每 tick 用船**当前**姿态测 `pos→pos+vel` 线段，没扣目标船这一 tick 的位移。目标横向快速移动时会穿过去。
+- 提前量：`RcwsStationScreen.drawLead`（:559）只在 `heavy` 时画；目标速度用客户端 `VS2ReflectionHelper.getPointWorldVelocity`（客户端是否有效未证）；`RcwsLead.intercept` 无解返回 null 后，**圆画在 `target` 上**（:592 `pip = lead != null ? lead : target`）。
+- 弹速 84 m/s 时，任何快于它的飞机都无解 → 这是"打飞机提前量没用"的主因（代码推断，实测确认）。
+- 通道 `RcwsNetwork.PROTOCOL="1"`；服务器 tick 入口 `ServerEvents.java:250`。
+
+## 3 设计（定死）
+**A. 纯函数 `rcws.RcwsBallistics`（无 MC 依赖，可单测；顶层类）**
+- `record Spec(double speedMps, double gravity, int lifeTicks)`；常量 `CANNON = (400, 0, 60)`、`MG = (600, 0, 40)`。重力字段保留，默认 0（与现在一致）。
+- `static Vec3d step(pos, vel, spec)` / 每 tick 位移 = `vel/20`。
+- `static Intercept lead(Vec3d muzzle, Vec3d target, Vec3d targetVelMps, Vec3d shooterVelMps, Spec)`：用**同一套 step 模型**解相遇时间（重力为 0 时二次方程闭式；非 0 时 6 次以内迭代），返回 `aimPoint`、`timeSec`，或 `NONE(reason: TOO_FAST | OUT_OF_RANGE | BEHIND)`。射程 = `speed * lifeTicks / 20`。
+- 发射速度 = `dir * speed`（**不继承**本船速度，与现在一致；`shooterVelMps` 只为将来留口，本卡传 0）。
+- `static double sweptHit(Vec3d p0, Vec3d p1, Vec3d targetVelPerTick, Aabb localBox, Transform world→local)`：在目标船系里测线段 `T⁻¹(p0 + u) → T⁻¹(p1)`（u = 目标该点本 tick 位移），即扣掉目标运动的扫掠测试。返回 0..1 或 -1。
+
+**B. 服务器 `rcws.RcwsRoundService`（顶层类）**
+- 替代 `RcwsShellFlight.FLYING`：`Map<ResourceKey<Level>, List<Round>>`，`LevelEvent.Unload` 与 `ServerStoppingEvent` 清空该维/全部。
+- 每维上限 512 发；**满了拒绝开火**（站提示"弹道饱和"，`nextGun` 推迟 10 tick），绝不删已飞的弹。
+- 每 tick：`p1 = step(p0)`；先测方块/船（`WorldShipRayClip` 对非自船，命中点进 `sweptHit` 复核快速船），再 `strikeLiving`；命中走**现有** `impact`/伤害/裂纹代码（搬过来，不改数值）。近炸 `nearest` 查询半径改成 `ARM + 本 tick 位移`。
+- 机枪改走同一服务（`Spec MG`），伤害与软块规则沿用 `RcwsGuns`；`RcwsGuns.hitscan` 只留给旧调用方或删除（调用方全改）。
+- 所有世界点、命中点一律世界坐标；`|x|,|z| > 8e6` 直接结束该弹（沿用）。
+
+**C. 网络（`RcwsNetwork` 升 `PROTOCOL="2"`）**
+- `RcwsShotPacket`（S2C，顶层类）：`roundId:int, weapon:byte, origin:Vec3, dir:Vec3(float), serverTick:long`。发给 256 格内玩家。每发一包；机枪连射可合并为 `count + intervalTicks`。
+- `RcwsImpactPacket`（S2C）：`roundId, at:Vec3, kind:byte(BLOCK|SHIP|BODY|PROX|EXPIRE)`。
+- 服务器**不再**为弹道发尾烟/曳光粒子；炮口焰与命中火花保留现有 `RcwsFireFx`（只在发射和命中各一次）。
+
+**D. 客户端 `client.rcws.RcwsTracerRenderer`（顶层类，自有 buffer 画，不借原版粒子）**
+- 收到 Shot：本地按 `Spec` 外推（用 `serverTick` 补延迟），画亮线段曳光（机炮每发，机枪每 3 发一发曳光）；收到 Impact 或寿命到即停在该点。客户端**不判命中、不算伤害**。
+- 每帧最多画 512 条；超出跳过最旧的**渲染**（不影响服务器）。
+
+**E. 提前量（与 B 同一模型）**
+- 服务器在站 BE 同步里加 `lockVel`（目标锁定点世界速度，m/s）：由服务器对锁定点**连续两 tick 世界坐标差分**求得，低通 0.5。客户端不再读 VS 客户端速度。
+- `drawLead` 改调 `RcwsBallistics.lead(...)`；`NONE` 时圆不画，在目标框旁画 `无解`（`TOO_FAST`）或 `超射程`；有解时圆旁写飞行时间 `0.8s`。
+- 机枪站：锁定能力属 R2；本卡只保证 `drawLead` 不再写死 `heavy`，按"站当前有锁定"画，并用 `Spec MG`。
+
+**明确不做**：延迟补偿回滚（CS2 的 lag compensation）、弹道下坠调参、炮弹继承载具速度、伤害统一、弹药运行时并入（BACKLOG）。
+
+## 4 验收（不许删改）
+`tools/ai/test_rcws_ballistics.py`（新）编译真实 `RcwsBallistics`，**交付时演示：把 `lead` 改回"无解返回目标点"后第 2 条失败**：
+1. 移动目标（横穿 120 m/s、距离 600 m、高度差 150 m）：按 `lead.aimPoint` 方向开火，用 `step` 逐 tick 推进，与目标最近距离 < 0.5 格。
+2. 目标以 450 m/s 背离（快于机炮）→ `NONE(TOO_FAST)`；超射程 → `NONE(OUT_OF_RANGE)`。
+3. `sweptHit`：目标 8 格/tick 横穿、弹 20 格/tick 正交，"当前姿态"测法漏判而扫掠测法命中（两种都跑，断言前者 -1、后者 ≥0）。
+4. 服务单元（可用桩 level key）：A 维 512 发满 → 第 513 发被拒、已有 512 发都在；卸载 A 维后 B 维的弹不受影响。
+5. `RcwsNetwork` 协议字符串为 `"2"`；Shot/Impact 包编解码往返。
+- 编译：Grok 4.6 本机 `compileJava --offline` 输出贴第 5 段。
+- 游戏内（交实测）：①锁一架飞过的 VS 飞机，套圆开火能命中；②目标过快时显示 `无解`；③三站齐射 30 秒，没有弹凭空消失（服务器日志无"饱和"以外的丢弃），MSPT 记录；④曳光在客户端顺滑，服务器不再刷尾烟粒子包。
+
+## 5 自检
+- [ ] 已推送，提交号：
+- [ ] 编译输出（Grok 4.6 贴）
+- [ ] 验收 1–5 通过数；第 2 条反例失败输出
+- [ ] 伤害数值 diff 为空（AP、软块、近炸、机枪伤害）
+- [ ] 协议已升 "2"；存档键 / 注册 ID 未改
+- [ ] 无吞异常；无 FIFO 删弹
+- [ ] 与整合线冲突文件
+
+## 6 结果（执行者填）
+
+## 7 风险与未知
+- VS 客户端船速是否有效未知——本卡改由服务器差分，绕开它；若服务器差分抖动大，低通系数在审查时可调，不许改成读客户端。
+- 400 m/s × 60 tick = 1200 格射程，超出加载区的船 `WorldShipRayClip` 行为未知；超出加载区按 `EXPIRE` 结束。
+- 与 R2（世界系瞄准）同改 `RcwsStationScreen`/站 BE 同步：R2 先合，本卡合并时解决冲突，不在本卡里做 R2 的事。
+
+## 8 审查结论（终审填）
