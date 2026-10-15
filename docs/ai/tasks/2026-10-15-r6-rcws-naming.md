@@ -3,7 +3,7 @@
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 > 零返工一次通过 +5（小卡）；改了语言键、注册 ID 或表外文字，按返工 −5。
 
-- 状态：**已合整合线** `integrate-20261014@25854d8`（2026-10-15 Opus 代码审查通过）；游戏内 6a–6f 运行待验
+- 状态：**已合整合线** `integrate-20261014@25854d8`（2026-10-15 Opus 代码审查通过）；隔离进档已做，6a/b/d/e/f 与 VS 组装仍运行待验
 - 来源：[PL-002](../plans/PL-002-rcws-20261015.md) R6（用户 2026-10-15 拍板：旧遥控站隐藏；随 PL-001 #13 正式化）
 - 执行：Grok 4.6 / xhigh（本机，构建部署档的"小实现卡"）；允许替代：Grok 4.7 / xhigh
   - 为什么不是 D 档 Haiku：隐藏创造栏要改游戏代码（`RadarAddonCreativeTabs.hidden`），容器标题也要改 `RcwsStationOpener`。按 ROSTER，D 档不碰游戏代码。另外验收要求本机 `compileJava` 和进游戏，云端会话做不到（`libs/` 不入库）。改动只有两处，用不着 Grok 4.7。
@@ -124,7 +124,7 @@
 **分支 / 提交**：`r6-rcws-naming` `28dc557c9d6ef85c5306b4ee99e10daf842a0159`  
 推送：https://github.com/shuixingyun806201590-collab/radaraddon/tree/r6-rcws-naming  
 **开工基线**：`68c31a99fd727e5bfaa85a0699f8ec894e38b82d`（`Merge R3 … and UI-002 into integrate`；祖先含 EW-01 `d79d78d`）  
-**未部署**；未覆盖海猴 / TAOV2 Sea Power / 2.3c。未合 integrate。
+**未部署**；未覆盖海猴 / TAOV2 Sea Power / 2.3c。审查者已合 `integrate-20261014@25854d8`（本执行者未再 merge）。
 
 **改动文件**（`git diff --stat 68c31a9..HEAD`，卡在 `docs-agent-workflow` 另推，不在本分支）：
 ```
@@ -147,11 +147,15 @@ tools/ai/test_r6_naming.py          | 115 +++++++++++++++++++++
 **验收 5**：`GRADLE_USER_HOME=C:\Users\3k9s\.gradle` `JAVA_TOOL_OPTIONS=-Xmx1024m` `gradlew.bat compileJava --offline`  
 `BUILD SUCCESSFUL in 49s`（首次）；复跑 `BUILD SUCCESSFUL in 9s` / `compileJava UP-TO-DATE`。
 
-**验收 6 游戏内：未做（跳过）**。`D:/5-r6-baseline` 上 `runServer --offline` 失败：`Could not download srgutils-0.4.11.jar (net.minecraftforge:srgutils:0.4.11): No cached version available for offline mode`（BUILD FAILED 1m 54s）。第二次 Gradle 启动同样失败。协调员 HARD STOP：不再试 `runClient`/`runServer`。未用三包建旧档、未部署。6a–6f 运行待验。
+**验收 6 游戏内（隔离 `r6-rcws-test`，未部署三包）**：Forge `runServer --offline` 仍缺 `srgutils-0.4.11` 缓存。改用海猴同版本隔离 gameDir（硬链 mods，只换本模组 jar）本机进游戏。证据：`docs/ai/evidence/2026-10-15-r6/`。
+- 开工基线 jar `build=68c31a99fd72` 建档「新的世界」（R6Tester）。datapack `r6_place` 在玩家旁 `setblock` 地面 `radaraddon:laser_targeting_pod` + 橡木平台上旧吊舱/三站/`vs_eureka:oak_ship_helm`；`[R6Tester] R6 setup placed`（基线 `latest.log` 21:47:30）。热键栏有该物品（`placed.png`）。
+- 退出后只把隔离 `mods/early-warning-1.0.0.jar` 换成 R6 `commit=28dc557c9d6e` dirty=false（SHA256 `3AD2A3963A7B16076D2998900C4ED9AAB421EBCA912F30BB1BD1A73B6D59776E`，58278980 字节）。同一存档再进：身份行 `Early Warning 1.0.0 build=28dc557c9d6e dirty=false protocols main=356 eo=4 munition=6 ext=1 rcws=2 …`；坐标仍是 `-241.55, 74.80, 92.92`；热键栏物品仍在（`r6-ingame.png`）。**日志无任何 `laser_targeting_pod` 行，无该方块的 Unknown block entity**。
+- VS 船：helm 已 setblock，本机 GLFW 收不到进游戏后的 SendInput，未能右键组装。6c「在 VS 船上」未完成。
+- 6a 创造栏搜索隐藏、6b 悬停新名/tooltip、6d `[R6] rcws container title=`、6e 挂架进镜、6f 英文名：**运行待验**（进游戏后键鼠注入无效，无法开关创造栏/开容器/切语言）。基线创造栏：`after-e3.png`（预警机 7/9）。
 
-**merge-tree**：`git merge-tree --write-tree origin/integrate-20261014 HEAD` → 树 `0a9b7cbda2dba5146be68fd7aff38f4c27741a29`，无文字冲突。N1 尚未合入整合线。
+**merge-tree**（开工时 vs 当时整合线）：树 `0a9b7cbda2dba5146be68fd7aff38f4c27741a29`，无文字冲突。现头已含本提交。
 
-**用户**：合入并部署前无需重启本卡产物（没有新 jar）。验收 6 需另开本机 `runClient`（先补 srgutils 缓存）或随下次整合部署实测。
+**用户**：本卡 jar **不要**拷进三包、无需为 R6 重启海猴。6a/b/d/e/f 与 VS 组装需人手在隔离档或下次整合部署后点一次。
 
 ## 7 风险与未知
 - **界面标题统一要 UI-002 配合**：`RcwsStationScreen.java:389` 在 UI-002 的范围里，本卡不改。要让玩家在界面上看到统一后的名字，UI-002 标题栏的"站全名"应该画 `this.title`（本卡 C 节之后它就是方块名），不要再写死字面量。这一点需要在 UI-002 卡上补一句（用户或写卡人定）；在那之前，界面上仍显示旧的写死标题。

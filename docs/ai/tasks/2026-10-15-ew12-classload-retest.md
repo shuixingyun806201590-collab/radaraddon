@@ -128,6 +128,8 @@ TAOV2 / 2.3c：部署后无新 crash-report。2.3c `latest.log` 无 EW-02 后身
 
 文档提交：`a056ea982de2b0ca486647a8b327c3f78e8ebad2`（`docs-agent-workflow`）。
 
+**复核 2026-10-15 21:50（仍不改代码/不换三包 jar）**：海猴 `crash-reports/` 部署后仍只有 `crash-2026-10-15_20.25.25-client.txt`（F3+C）。复跑 `python tools/ai/workspace.py log <海猴 latest.log> --groups 8 --frames 4 --match ClassNotFoundException`：2 组，仍是 EventBus 找 `kotlin.jvm.internal.Lambda` / `AbstractTexture`，无 `com.yourname.radaraddon.*`。无新 crash-report。不是运行中覆盖。第 5 步七项仍未运行（本会话在隔离 `r6-rcws-test` 测 R6，未冷启动海猴做那七项）。不写「已修」。
+
 ## 7 风险与未知
 - 依赖 EW-01：mod 构造阶段（身份行打印之前）就崩的，崩溃报告里不会有 `Early Warning build` 段，只能靠 jar SHA、文件修改时间和部署时间对，多半落到"身份不明"。
 - `latest.log` 每行只有时分秒没有日期，跨天要靠崩溃报告 `Time:` 和滚动日志文件名补；补不出来就写"时间不确定"，不猜。
