@@ -83,7 +83,15 @@ public class MountedRackContraption extends AbstractMountedCannonContraption imp
 
 	@Override
 	public void tick(Level level, PitchOrientedContraptionEntity entity) {
-		// Do not call super: CBC bakes rotation into an inflated AABB that overlaps the ship.
+		// Fleet launch lids finish before the server creates the projectile, also while mounted.
+        if (!level.isClientSide) for (var entry : new java.util.ArrayList<>(presentBlockEntities.entrySet())) {
+            if (entry.getValue() instanceof com.yourname.radaraddon.fleet.FleetLauncherBlockEntity fleet) {
+                var info = getBlocks().get(entry.getKey());
+                if (info != null) fleet.setBlockState(info.state());
+                fleet.advance(entity, entry.getKey(), anchor.offset(entry.getKey()));
+            }
+        }
+        // Do not call super: CBC bakes rotation into an inflated AABB that overlaps the ship.
 		this.bounds = tightBounds();
 	}
 

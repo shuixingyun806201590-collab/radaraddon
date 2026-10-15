@@ -1,0 +1,41 @@
+package com.yourname.radaraddon.fleet;
+
+import net.minecraft.core.*;
+import net.minecraft.world.*;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.*;
+import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.entity.*;
+import net.minecraft.world.level.block.state.*;
+import net.minecraft.world.level.block.state.properties.*;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.*;
+public class FleetLauncherBlock extends BaseEntityBlock {
+ public static final DirectionProperty FACING=HorizontalDirectionalBlock.FACING;
+ public static final IntegerProperty AMMO=IntegerProperty.create("ammo",0,8);
+ public final FleetLauncherKind kind;
+ public FleetLauncherBlock(FleetLauncherKind k){super(Properties.of().strength(3,12).sound(SoundType.METAL).noOcclusion());kind=k;registerDefaultState(stateDefinition.any().setValue(FACING,Direction.NORTH).setValue(AMMO,0));}
+ @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){b.add(FACING,AMMO);}
+ @Override public BlockState getStateForPlacement(BlockPlaceContext c){return defaultBlockState().setValue(FACING,c.getHorizontalDirection().getOpposite());}
+ @Override public BlockState rotate(BlockState s,Rotation r){return s.setValue(FACING,r.rotate(s.getValue(FACING)));}
+ @Override public BlockState mirror(BlockState s,Mirror m){return rotate(s,m.getRotation(s.getValue(FACING)));}
+ @Override public RenderShape getRenderShape(BlockState s){return RenderShape.ENTITYBLOCK_ANIMATED;}
+ @Override public BlockEntity newBlockEntity(BlockPos p,BlockState s){return new FleetLauncherBlockEntity(p,s);}
+ @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level l,BlockState s,BlockEntityType<T> t){return l.isClientSide?null:createTickerHelper(t,FleetRegistry.LAUNCHER_BE.get(),FleetLauncherBlockEntity::tickWorld);}
+ @Override public InteractionResult use(BlockState s,Level l,BlockPos p,Player player,InteractionHand hand,BlockHitResult hit){
+  if(!(l.getBlockEntity(p) instanceof FleetLauncherBlockEntity be))return InteractionResult.PASS;
+  if(l.isClientSide)return InteractionResult.SUCCESS;
+  if(player.getItemInHand(hand).getItem()==FleetRegistry.AMMO.get(kind.round).get()){
+   if(be.reload()){if(!player.getAbilities().instabuild)player.getItemInHand(hand).shrink(1);}return InteractionResult.CONSUME;
+  }
+  if(player.isShiftKeyDown())be.selectNext();else if(player.getItemInHand(hand).isEmpty())be.toggleHatch();
+  player.displayClientMessage(net.minecraft.network.chat.Component.translatable("fleet.radaraddon.launcher_status",be.selected()+1,be.ammo(),kind.cells,be.busy()?"…":""),true);
+  return InteractionResult.CONSUME;
+ }
+ @Override public void neighborChanged(BlockState s,Level l,BlockPos p,Block b,BlockPos from,boolean moving){
+  if(l.isClientSide||!(l.getBlockEntity(p) instanceof FleetLauncherBlockEntity be))return;
+  boolean powered=l.hasNeighborSignal(p);if(powered&&!be.powered)be.request(null,p,p);be.powered=powered;be.setChanged();
+ }
+ @Override public boolean canConnectRedstone(BlockState s,BlockGetter l,BlockPos p,Direction d){return true;}
+}

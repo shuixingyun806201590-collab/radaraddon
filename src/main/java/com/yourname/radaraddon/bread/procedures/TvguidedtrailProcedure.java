@@ -61,7 +61,7 @@ public class TvguidedtrailProcedure {
 		boolean radarGuided = com.yourname.radaraddon.guidance.GuidanceAuthority.shouldSkipBreadHoming(immediatesourceentity);
 		velocity = Math.sqrt(immediatesourceentity.getDeltaMovement().x() * immediatesourceentity.getDeltaMovement().x() + immediatesourceentity.getDeltaMovement().y() * immediatesourceentity.getDeltaMovement().y()
 				+ immediatesourceentity.getDeltaMovement().z() * immediatesourceentity.getDeltaMovement().z());
-		if (com.yourname.radaraddon.munition.MissileBurnout.showExhaust(immediatesourceentity)) {
+		if (com.yourname.radaraddon.fleet.FleetRound.of(immediatesourceentity) == null && com.yourname.radaraddon.munition.MissileBurnout.showExhaust(immediatesourceentity)) {
 			world.addParticle((SimpleParticleType) (MianbaosModernwarfareModParticleTypes.ROCKETMISSILETRAIL_3.get()), x, y, z, 0, 0, 0);
 			world.addParticle((SimpleParticleType) (MianbaosModernwarfareModParticleTypes.NEWSMOKE_2.get()), x, y, z, (Mth.nextDouble(RandomSource.create(), -0.5, 0.5)), (Mth.nextDouble(RandomSource.create(), -0.5, 0.5)),
 					(Mth.nextDouble(RandomSource.create(), -0.5, 0.5)));
@@ -70,7 +70,7 @@ public class TvguidedtrailProcedure {
 		}
 		if (com.yourname.radaraddon.eo.OpticalWeaponService.guide(immediatesourceentity)) {
 			if (com.yourname.radaraddon.munition.MissileBurnout.shouldExpire(immediatesourceentity,
-					com.yourname.radaraddon.combat.CombatRangeConfig.AGM_FLY)) {
+					com.yourname.radaraddon.munition.MissileBurnout.envelope(immediatesourceentity))) {
 				AgmexplodeProcedure.execute(world, x, y, z, immediatesourceentity);
 			}
 			return;
@@ -81,7 +81,7 @@ public class TvguidedtrailProcedure {
 		}
 		if (immediatesourceentity.getPersistentData().getDouble("fadongji") > 10
 				&& com.yourname.radaraddon.guidance.LaserSpotGuidance.tryMitlGuide(world, immediatesourceentity, 9.0, 5.0)) {
-			if (com.yourname.radaraddon.munition.MissileBurnout.shouldExpire(immediatesourceentity, CombatRangeConfig.AGM_FLY)) {
+			if (com.yourname.radaraddon.munition.MissileBurnout.shouldExpire(immediatesourceentity, com.yourname.radaraddon.munition.MissileBurnout.envelope(immediatesourceentity))) {
 				AgmexplodeProcedure.execute(world, x, y, z, immediatesourceentity);
 			}
 			return;
@@ -133,7 +133,7 @@ public class TvguidedtrailProcedure {
 				dis = Math.sqrt(Math.pow(dis_x, 2) + Math.pow(dis_y, 2) + Math.pow(dis_z, 2));
 				angle = Math.toDegrees(Math.acos((dis_x * immediatesourceentity.getDeltaMovement().x() + dis_y * immediatesourceentity.getDeltaMovement().y() + dis_z * immediatesourceentity.getDeltaMovement().z()) / (dis * velocity)));
 				MunitionFlightBudget.rememberLaunch(immediatesourceentity);
-		if (MunitionFlightBudget.exceeded(immediatesourceentity, CombatRangeConfig.AGM_FLY)
+		if (MunitionFlightBudget.exceeded(immediatesourceentity, com.yourname.radaraddon.munition.MissileBurnout.envelope(immediatesourceentity))
 				|| immediatesourceentity.getPersistentData().getDouble("fadongji") > 3000) {
 					if (angle <= 90 && target != null) {
 						com.yourname.radaraddon.guidance.BreadPnSteer.toward(immediatesourceentity, target.position(), dis <= 80.0, 9.0, false);
@@ -154,7 +154,7 @@ public class TvguidedtrailProcedure {
 				AgmexplodeProcedure.execute(world, x, y, z, immediatesourceentity);
 				return;
 			}
-			if (!MunitionFlightBudget.exceeded(immediatesourceentity, CombatRangeConfig.AGM_FLY)
+			if (!MunitionFlightBudget.exceeded(immediatesourceentity, com.yourname.radaraddon.munition.MissileBurnout.envelope(immediatesourceentity))
 					&& immediatesourceentity.getPersistentData().getDouble("fadongji") <= 3000
 					&& dis > 5.0 && velocity > 0.05) {
 				com.yourname.radaraddon.guidance.BreadPnSteer.toward(immediatesourceentity, new Vec3(
@@ -167,7 +167,7 @@ public class TvguidedtrailProcedure {
 		boolean gpsHome = !radarGuided && immediatesourceentity.getPersistentData().getBoolean("\u9501\u5B9A\u6A21\u5F0F") == false
 				&& immediatesourceentity.getPersistentData().getBoolean("\u5750\u6807\u6A21\u5F0F") == true;
 		double fd = immediatesourceentity.getPersistentData().getDouble("fadongji");
-		if (com.yourname.radaraddon.munition.MissileBurnout.shouldExpire(immediatesourceentity, CombatRangeConfig.AGM_FLY)) {
+		if (com.yourname.radaraddon.munition.MissileBurnout.shouldExpire(immediatesourceentity, com.yourname.radaraddon.munition.MissileBurnout.envelope(immediatesourceentity))) {
 			AgmexplodeProcedure.execute(world, x, y, z, immediatesourceentity);
 		}
 	}

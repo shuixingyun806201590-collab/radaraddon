@@ -1560,5 +1560,20 @@
   "ship.default.il-28AGM": "伊尔-28AGM",
   "ship.default.rseji": "海蟹直升机",
   "ship.default.rseji-AGM": "海蟹直升机AGM",
-  "ship.default.xgetl": "导弹船"
+  "ship.default.xgetl": "导弹船",
+  "item.radaraddon.rgm84_harpoon": "RGM-84 鱼叉反舰导弹",
+  "item.radaraddon.spike_nlos": "SPIKE NLOS 长钉导弹",
+  "item.radaraddon.p800_oniks": "P-800 玛瑙反舰导弹",
+  "item.radaraddon.p15_termit": "P-15 冥河反舰导弹",
+  "block.radaraddon.rgm84_rack": "鱼叉通用挂架",
+  "block.radaraddon.spike_nlos_box": "长钉发射箱",
+  "block.radaraddon.spike_nlos_twin": "长钉双联发射架",
+  "block.radaraddon.p800_canister": "玛瑙单联发射筒",
+  "block.radaraddon.p800_twin_launcher": "玛瑙双联发射器",
+  "block.radaraddon.3s14_vls": "3S14 八单元垂直发射系统",
+  "block.radaraddon.p15_rack": "冥河发射轨架",
+  "block.radaraddon.p15_launcher": "冥河箱式发射器",
+  "itemGroup.radaraddon.fleet_missiles": "舰载导弹与发射器",
+  "fleet.radaraddon.round_stats": "游戏射程 %s 格 / 速度上限 %s 格/秒 / 弹头等级 %s",
+  "fleet.radaraddon.launcher_status": "选中单元 %s | 装填 %s/%s %s；潜行右键换格，空手开关盖，红石开火"
 }

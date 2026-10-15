@@ -104,7 +104,7 @@ public final class FlightPublisher {
         }
         rememberMotion(missile);
         FlightSample sample = capture(missile, desiredDir, profile, terminal, distAim);
-        if (speedCap > 0.0) sample.maxSpeed = Math.max(sample.maxSpeed, speedCap);
+        if (speedCap > 0.0 && com.yourname.radaraddon.fleet.FleetRound.of(missile) == null) sample.maxSpeed = Math.max(sample.maxSpeed, speedCap);
         apply(missile, FlightCore.integrateNow(sample));
         return !SeekerGLimit.overshot(missile);
     }

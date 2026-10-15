@@ -1,0 +1,31 @@
+package com.yourname.radaraddon.fleet.client;
+import com.yourname.radaraddon.fleet.client.model.*;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.model.geom.*;
+import net.minecraft.client.model.geom.builders.LayerDefinition;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.resources.ResourceLocation;
+import java.util.function.*;
+public enum FleetVisual {
+ HARPOON(ModelRgm84Harpoon.LAYER_LOCATION,ModelRgm84Harpoon::createBodyLayer,ModelRgm84Harpoon::new),
+ SPIKE(ModelSpikeNlosFlight.LAYER_LOCATION,ModelSpikeNlosFlight::createBodyLayer,ModelSpikeNlosFlight::new),
+ SPIKE_STOWED(ModelSpikeNlosStowed.LAYER_LOCATION,ModelSpikeNlosStowed::createBodyLayer,ModelSpikeNlosStowed::new),
+ SPIKE_BOX(ModelSpikeNlosCanister.LAYER_LOCATION,ModelSpikeNlosCanister::createBodyLayer,ModelSpikeNlosCanister::new),
+ SPIKE_TWIN(ModelSpikeNlosTwinRack.LAYER_LOCATION,ModelSpikeNlosTwinRack::createBodyLayer,ModelSpikeNlosTwinRack::new),
+ ONIKS(ModelP800Oniks.LAYER_LOCATION,ModelP800Oniks::createBodyLayer,ModelP800Oniks::new),
+ ONIKS_STOWED(ModelP800Stowed.LAYER_LOCATION,ModelP800Stowed::createBodyLayer,ModelP800Stowed::new),
+ ONIKS_TUBE(ModelP800Canister.LAYER_LOCATION,ModelP800Canister::createBodyLayer,ModelP800Canister::new),
+ ONIKS_CRADLE(ModelP800Cradle.LAYER_LOCATION,ModelP800Cradle::createBodyLayer,ModelP800Cradle::new),
+ ONIKS_TWIN(ModelP800TwinLauncher.LAYER_LOCATION,ModelP800TwinLauncher::createBodyLayer,ModelP800TwinLauncher::new),
+ VLS(Model3S14Closed.LAYER_LOCATION,Model3S14Closed::createBodyLayer,Model3S14Closed::new),
+ TERMIT(ModelP15MissileLaunch.LAYER_LOCATION,ModelP15MissileLaunch::createBodyLayer,ModelP15MissileLaunch::new),
+ TERMIT_CRUISE(ModelP15MissileCruise.LAYER_LOCATION,ModelP15MissileCruise::createBodyLayer,ModelP15MissileCruise::new),
+ TERMIT_RACK(ModelP15Rack.LAYER_LOCATION,ModelP15Rack::createBodyLayer,ModelP15Rack::new),
+ TERMIT_LOADED(ModelP15RackLoaded.LAYER_LOCATION,ModelP15RackLoaded::createBodyLayer,ModelP15RackLoaded::new),
+ TERMIT_BOX(ModelP15LauncherClosed.LAYER_LOCATION,ModelP15LauncherClosed::createBodyLayer,ModelP15LauncherClosed::new);
+ public final ModelLayerLocation layer;
+ public final Supplier<LayerDefinition> definition;
+ public final Function<ModelPart,EntityModel<Entity>> factory;
+ public final ResourceLocation texture;
+ FleetVisual(ModelLayerLocation l,Supplier<LayerDefinition> d,Function<ModelPart,EntityModel<Entity>> f){layer=l;definition=d;factory=f;texture=new ResourceLocation("radaraddon","textures/fleet/"+name().toLowerCase(java.util.Locale.ROOT)+".png");}
+}

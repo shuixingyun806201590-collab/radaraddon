@@ -1,0 +1,98 @@
+[
+  {
+    "visual": "HARPOON",
+    "source": "rgm84_harpoon\\v2\\ModelRgm84Harpoon.java",
+    "source_sha256": "0b255baf0baadd600e949af267d082e1e88fa147f4895e3b878464c9fcf49fa2",
+    "texture_sha256": "99d71319777b985ee00f0f555f64584b1683f0017b5b07d3edde461bd609cde5"
+  },
+  {
+    "visual": "SPIKE",
+    "source": "spike_nlos\\v2\\flight\\ModelSpikeNlosFlight.java",
+    "source_sha256": "3ec51436e8d6d5cbb5f4d38e765981419b420b12a0830a0a9363b6521b7deb72",
+    "texture_sha256": "da12372e47b87f7b48af8d6467cf479e43f25a92a6162e9d2e3c988b579e2c79"
+  },
+  {
+    "visual": "SPIKE_STOWED",
+    "source": "spike_nlos\\v2\\stowed\\ModelSpikeNlosStowed.java",
+    "source_sha256": "2db687e200a5c63a1f23b8bd0a1b43ab418ce482cfacb471c78f9e190fbff984",
+    "texture_sha256": "bb09f0b1dec0bb0c6643e35c8ea9417c240116d6a0f0ca1d6bcc61d984b2fc4d"
+  },
+  {
+    "visual": "SPIKE_BOX",
+    "source": "spike_nlos\\v2\\canister\\ModelSpikeNlosCanister.java",
+    "source_sha256": "5a7cf7fe4f5aeeadc0aa728919beeacb4b05b6c0656e8df3dfed700a6d511d82",
+    "texture_sha256": "3a894dd0c521f768d91ec52c1780799a50b4fe9493f0a21f6c08ab6fa97b9475"
+  },
+  {
+    "visual": "SPIKE_TWIN",
+    "source": "spike_nlos\\v2\\twin_rack\\ModelSpikeNlosTwinRack.java",
+    "source_sha256": "b71d78d8425aa8c554240985a89fe482de9a9c8b0958a5d18d72f76510cb155a",
+    "texture_sha256": "c5af3cc77b58f057dd969c6d48407dea81ee81ddbc1f2deb7903799588367b35"
+  },
+  {
+    "visual": "ONIKS",
+    "source": "p800_oniks\\ModelP800Oniks.java",
+    "source_sha256": "a5545af585dec0499dc1641e645a7f6e8f471e6619dc8c22fcb5b3304b7cb13b",
+    "texture_sha256": "441002883c3540be4acf9d3f9af0b0ecd417cb539d77e70b000bd250e3fe8726"
+  },
+  {
+    "visual": "ONIKS_STOWED",
+    "source": "p800_oniks\\launcher_set\\stowed\\ModelP800Stowed.java",
+    "source_sha256": "c74a0a946308e38e9e515b643fb17debc26d5abab7a20dbb8069ce5fdd27f0d2",
+    "texture_sha256": "cbb126b669c9116ef6e33caf879d2870e298ae16ad297af7a561413eae91c85f"
+  },
+  {
+    "visual": "ONIKS_TUBE",
+    "source": "p800_oniks\\launcher_set\\canister\\ModelP800Canister.java",
+    "source_sha256": "cdbd02dcc39aa1434ae9255b1df4f0c5e23417d77e6e8b670f1c2fcb186c0c10",
+    "texture_sha256": "fd69d1d0ac9e1a0a3ff8def2c5b46254ec9ffe7ce2f44f19d5b030682a9f2f64"
+  },
+  {
+    "visual": "ONIKS_CRADLE",
+    "source": "p800_oniks\\launcher_set\\cradle\\ModelP800Cradle.java",
+    "source_sha256": "5a93f262c68426a523ead28611b52fc281ee8242b300680eaaeebaa947293cad",
+    "texture_sha256": "20833d0a8e36ca8482141d5825e7ed04caa1a05943a4336483d3fe7dbd1ad763"
+  },
+  {
+    "visual": "ONIKS_TWIN",
+    "source": "p800_oniks\\launcher_set\\twin_launcher\\ModelP800TwinLauncher.java",
+    "source_sha256": "db5085afbe253cee9048fb494312a9b0beb0d6ae0fcbfe0fac6893009ecfb937",
+    "texture_sha256": "86191e6756c1bc76607156768899433b7c6b20470e5cf9c075ba0cfa328e8b9a"
+  },
+  {
+    "visual": "VLS",
+    "source": "3s14_vls\\closed\\Model3S14Closed.java",
+    "source_sha256": "f9dd071b3c09144d1b264001dc159410a990513e01f412c31935a7ef01976db2",
+    "texture_sha256": "aa0dea2ac2f3fd25f4e5a45c5a72f6175a481fdf74094a58e2fac181ae6bef94"
+  },
+  {
+    "visual": "TERMIT",
+    "source": "p15_termit\\missile_launch\\ModelP15MissileLaunch.java",
+    "source_sha256": "7bf37f1d9c20b951921c4fdbf65037a40ae6ddf6b36896cf5ccb96e56c2b72c8",
+    "texture_sha256": "a686473db092a763f4ee991dd7c8149479b9fe00300562a47d13dc110d5e257d"
+  },
+  {
+    "visual": "TERMIT_CRUISE",
+    "source": "p15_termit\\missile_cruise\\ModelP15MissileCruise.java",
+    "source_sha256": "6d721e440b9adaf5d2c37203d7c694363a4ab266f2b0e5179e7fddafa425b946",
+    "texture_sha256": "59876834b7e3f6fc9c13dc30a88819d81ce3d74bee5d787b63956658f601ce17"
+  },
+  {
+    "visual": "TERMIT_RACK",
+    "source": "p15_termit\\rack\\ModelP15Rack.java",
+    "source_sha256": "08b68b041bbf29989c1444550c2783c839e953d2f60c6b1ea0af4a62ab93e487",
+    "texture_sha256": "379d08f0dd0d8b4795fa89e68c83a4313c5e7482fa1884c805b47773e3c4e519"
+  },
+  {
+    "visual": "TERMIT_LOADED",
+    "source": "p15_termit\\rack_loaded\\ModelP15RackLoaded.java",
+    "source_sha256": "10a9089d8aeb6263f737e97662d76fc4cfca93667461e0949de424acbe1ff8f5",
+    "texture_sha256": "a7047263acd7c88f1ae34ec9631d213c322ceee9802cc49fcccc40fb6e618808"
+  },
+  {
+    "visual": "TERMIT_BOX",
+    "source": "p15_termit\\launcher_closed\\ModelP15LauncherClosed.java",
+    "source_sha256": "82c06f89e388663b5f303641aed776f9d24ed74d07027a4448560311dbaba063",
+    "texture_sha256": "6d80425a7d65279562b1bb9a5a95ec45864fc025464b736cb6754036605921c3"
+  }
+]

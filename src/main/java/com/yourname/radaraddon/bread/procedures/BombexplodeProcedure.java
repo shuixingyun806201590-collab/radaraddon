@@ -37,7 +37,8 @@ public class BombexplodeProcedure {
 		if (com.yourname.radaraddon.BreadMissileVsSafety.isOwnShipBlast(immediatesourceentity, new Vec3(x, y, z)))
 			return;
 		boolean heavy = immediatesourceentity instanceof com.yourname.radaraddon.bread.entity.BombtansheEntity;
-		float he = heavy ? com.yourname.radaraddon.munitions.TaovHeBlast.HEAVY_BOMB_POWER : 20.0F;
+		var fleet = com.yourname.radaraddon.fleet.FleetRound.of(immediatesourceentity);
+        float he = fleet != null ? fleet.power : heavy ? com.yourname.radaraddon.munitions.TaovHeBlast.HEAVY_BOMB_POWER : 20.0F;
 		if (!com.yourname.radaraddon.destruction.WeaponDestruction.beginTerminal(immediatesourceentity, new Vec3(x,y,z), he)) return;
 		com.yourname.radaraddon.munitions.WeaponSpectacle.from(world, x, y, z, immediatesourceentity);
 		com.yourname.radaraddon.munitions.AiCombatMass.onBurst(world, x, y, z, he, immediatesourceentity);

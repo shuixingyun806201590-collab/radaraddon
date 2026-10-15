@@ -1494,5 +1494,20 @@
   "ship.default.il-28AGM": "Il-28 AGM",
   "ship.default.rseji": "Rseji helicopter",
   "ship.default.rseji-AGM": "Rseji helicopter AGM",
-  "ship.default.xgetl": "Missile ship"
+  "ship.default.xgetl": "Missile ship",
+  "item.radaraddon.rgm84_harpoon": "RGM84 HARPOON",
+  "item.radaraddon.spike_nlos": "SPIKE NLOS",
+  "item.radaraddon.p800_oniks": "P800 ONIKS",
+  "item.radaraddon.p15_termit": "P15 TERMIT",
+  "block.radaraddon.rgm84_rack": "RGM84 RACK",
+  "block.radaraddon.spike_nlos_box": "SPIKE NLOS BOX",
+  "block.radaraddon.spike_nlos_twin": "SPIKE NLOS TWIN",
+  "block.radaraddon.p800_canister": "P800 CANISTER",
+  "block.radaraddon.p800_twin_launcher": "P800 TWIN LAUNCHER",
+  "block.radaraddon.3s14_vls": "3S14 VLS",
+  "block.radaraddon.p15_rack": "P15 RACK",
+  "block.radaraddon.p15_launcher": "P15 LAUNCHER",
+  "itemGroup.radaraddon.fleet_missiles": "Fleet missiles and launchers",
+  "fleet.radaraddon.round_stats": "Game range %s blocks / max speed %s blocks/s / warhead tier %s",
+  "fleet.radaraddon.launcher_status": "Cell %s | Loaded %s/%s %s; sneak-use selects, empty hand toggles lid, redstone fires"
 }

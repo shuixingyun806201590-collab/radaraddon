@@ -638,6 +638,10 @@ public final class LaserPodRackScan {
                                 @Nullable net.minecraft.world.level.block.entity.BlockEntity be) {
         Block b = state.getBlock();
         BlockPos p = pos != null ? pos : BlockPos.ZERO;
+        if (b instanceof com.yourname.radaraddon.fleet.FleetLauncherBlock f) {
+            int count = Math.min(f.kind.cells, state.getValue(com.yourname.radaraddon.fleet.FleetLauncherBlock.AMMO));
+            return new Slot(p, count > 0, count, f.kind.round.rackKind());
+        }
         if (OrdinanceKind.isSeekerBlock(b)) {
             if (lv == null && be != null) {
                 lv = be.getLevel();
@@ -864,6 +868,7 @@ public final class LaserPodRackScan {
         BlockState state = sl.getBlockState(rackPos);
         BlockEntity be = sl.getBlockEntity(rackPos);
         Block b = state.getBlock();
+        if (b instanceof com.yourname.radaraddon.fleet.FleetLauncherBlock && be instanceof com.yourname.radaraddon.fleet.FleetLauncherBlockEntity fleet) return fleet.request(null, rackPos, rackPos);
         if (OrdinanceKind.isSeekerBlock(b)) {
             return OrdinanceLaunch.tryFire(sl, rackPos);
         }

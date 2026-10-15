@@ -1,0 +1,20 @@
+package com.yourname.radaraddon.fleet.client;
+
+import com.yourname.radaraddon.fleet.*;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.client.renderer.entity.*;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.ResourceLocation;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
+import net.minecraft.util.Mth;
+public class FleetMissileRenderer<T extends Entity> extends EntityRenderer<T> {
+ public FleetMissileRenderer(EntityRendererProvider.Context c){super(c);}
+ @Override public ResourceLocation getTextureLocation(T e){return FleetModels.missile(FleetRound.of(e)).texture;}
+ @Override public void render(T e,float yaw,float pt,PoseStack p,MultiBufferSource b,int light){
+  float age=e instanceof FleetCruisemissileEntity f?f.flightAge():((SpikeTvguidedEntity)e).flightAge();
+  p.pushPose();p.mulPose(Axis.YP.rotationDegrees(Mth.rotLerp(pt,e.yRotO,e.getYRot())));p.mulPose(Axis.XP.rotationDegrees(-90-Mth.lerp(pt,e.xRotO,e.getXRot())));
+  FleetModels.missile(FleetRound.of(e),age+pt,p,b,light,OverlayTexture.NO_OVERLAY);p.popPose();super.render(e,yaw,pt,p,b,light);
+ }
+}
