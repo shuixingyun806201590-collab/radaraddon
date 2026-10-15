@@ -4,7 +4,7 @@
 旧会话长指令可能仍在上下文：请重新读根 AGENTS。
 
 ## 当前任务与范围
-- 策划 / Claude Fable（**只写策划卡、审查任务卡**，用户 10-15 定）：[PL-001](docs/ai/plans/PL-001-review-20261015.md) **已拍板**（2026-10-15）：版本 Early Warning 1.0.0「Devastating Strike」，A 线方案二，B 线 B1+B2，内部 id 不改。等 Opus 按第 6 段写卡。[PL-002 武器站](docs/ai/plans/PL-002-rcws-20261015.md) 已拍板（方案一，R0 座椅交互 bug 可先开卡）。 [PL-003 战术网](docs/ai/plans/PL-003-tacnet-20261015.md) **已拍板**：N0 IFF 持久化 1.0 内热修，1.1 主题「联合火力」，电台改名随正式化。 [PL-004 AI 任务扩展](docs/ai/plans/PL-004-ai-strike-20261015.md) **已拆卡** W1–W5（Fable 写，待 Opus 审卡）；W6–W10 等 1.1。分支 `docs-agent-workflow`，未合 main。
+- 策划 / Claude Fable（**只写策划卡、审查任务卡**，用户 10-15 定）：[PL-001](docs/ai/plans/PL-001-review-20261015.md) **已拍板**（2026-10-15）：版本 Early Warning 1.0.0「Devastating Strike」，A 线方案二，B 线 B1+B2，内部 id 不改。等 Opus 按第 6 段写卡。[PL-002 武器站](docs/ai/plans/PL-002-rcws-20261015.md) 已拍板（方案一，R0 座椅交互 bug 可先开卡）。 [PL-003 战术网](docs/ai/plans/PL-003-tacnet-20261015.md) **已拍板**：N0 IFF 持久化 1.0 内热修，1.1 主题「联合火力」，电台改名随正式化。 [PL-004 AI 任务扩展](docs/ai/plans/PL-004-ai-strike-20261015.md) **已拆卡** W1–W5（Fable 写，待 Opus 审卡）；W6–W10 等 1.1。 [PL-005 雷达内核](docs/ai/plans/PL-005-radar-core-20261015.md) 已出方案待拍板。分支 `docs-agent-workflow`，未合 main。
 - `integrate-20261014` / Claude：[整合包卡](docs/ai/tasks/2026-10-14-integrate-jar.md)。main+cr-rework-half+ds-blocks-core+红外返修+C8/C9，协议356；**不含** G4。待 Grok 构建。
 - 吊舱：[G1–G6](docs/ai/tasks/2026-10-14-eo-tgp-feel-grok.md) 已合 main，运行待验。
 - 本会话 / Grok：**空闲，等新任务卡**。不占共享文件。不抢 G4/C8/C9。
