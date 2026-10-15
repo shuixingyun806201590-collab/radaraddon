@@ -125,6 +125,9 @@ public class RcwsBallisticsChecks {
     double swept=RcwsBallistics.sweptHit(p0,p1,u,box,toLocal);
     check(pose<0,"current pose misses a ship crossing 8 m/tick");
     check(swept>=0,"swept hit catches the same crossing, t="+swept);
+    RcwsBallistics.Aabb hull=new RcwsBallistics.Aabb(new RcwsBallistics.Vec3d(-0.2,2.5,-0.2),new RcwsBallistics.Vec3d(0.2,3.5,0.2));
+    double hullT=RcwsBallistics.sweptHit(p0,p1,u,hull,toLocal);
+    check(hullT<0,"AABB gate is not a hull hit, t="+hullT);
   }
     static void item4(){
     RcwsRoundBook.clearAll();

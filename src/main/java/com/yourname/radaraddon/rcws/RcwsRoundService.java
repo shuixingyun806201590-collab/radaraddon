@@ -184,9 +184,6 @@ public final class RcwsRoundService {
                     hit = swept;
                     block = true;
                 }
-            } else if (hit.kind() == WorldShipRayKind.SHIP && hit.shipId() > 0L) {
-                WorldShipRayHit swept = sweptOne(level, round, p0, p1, hit.shipId());
-                if (swept != null) hit = swept;
             }
         }
         Vec3 end = block ? hit.location() : p1;
@@ -261,8 +258,10 @@ public final class RcwsRoundService {
                 world.x() - center.x, world.y() - center.y, world.z() - center.z);
         double t = RcwsBallistics.sweptHit(v(p0), v(p1), u, local, toLocal);
         if (t < 0.0) return null;
-        Vec3 at = p0.add(p1.subtract(p0).scale(t));
-        return new WorldShipRayHit(at, WorldShipRayKind.SHIP, shipId, net.minecraft.core.BlockPos.containing(at));
+        Vec3 from = p0.add(u.x(), u.y(), u.z());
+        WorldShipRayHit voxel = WorldShipRayClip.clipShip(level, shipId, from, p1);
+        if (voxel == null || voxel.miss() || voxel.location() == null) return null;
+        return voxel;
     }
 
     private static void sendShot(ServerLevel level, RcwsRound round, Vec3 from, Vec3 dir) {

@@ -3,9 +3,9 @@ package com.yourname.radaraddon.client.rcws;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.client.ImmediateMeshGuard;
 import com.yourname.radaraddon.network.RcwsImpactPacket;
 import com.yourname.radaraddon.network.RcwsShotPacket;
 import com.yourname.radaraddon.rcws.RcwsBallistics;
@@ -17,7 +17,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
@@ -26,6 +28,7 @@ import net.minecraftforge.fml.common.Mod;
 public final class RcwsTracerRenderer {
 
     private static final int MAX = 512;
+    private static final ImmediateMeshGuard MESH = new ImmediateMeshGuard("rcws-tracer", 8192);
     private static final List<RcwsTrace> LIVE = new ArrayList<>();
 
     private RcwsTracerRenderer() {}
@@ -65,44 +68,60 @@ public final class RcwsTracerRenderer {
     }
 
     @SubscribeEvent
+    public static void onUnload(LevelEvent.Unload event) {
+        if (event.getLevel() != null && event.getLevel().isClientSide()) LIVE.clear();
+    }
+
+    @SubscribeEvent
+    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        LIVE.clear();
+    }
+
+    @SubscribeEvent
     public static void onRender(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
         if (LIVE.isEmpty()) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
+        if (!MESH.tryEnter()) return;
         long game = mc.level.getGameTime();
         Vec3 cam = event.getCamera().getPosition();
-        Tesselator tess = Tesselator.getInstance();
-        BufferBuilder buf = tess.getBuilder();
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
-        buf.begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
-        Iterator<RcwsTrace> it = LIVE.iterator();
-        int drawn = 0;
-        while (it.hasNext()) {
-            RcwsTrace t = it.next();
-            while (t.tick < game && t.age < t.spec.lifeTicks() && !t.dead) {
-                t.pos = RcwsBallistics.step(t.pos, t.vel, t.spec);
-                t.vel = RcwsBallistics.stepVel(t.vel, t.spec);
-                t.tick++;
-                t.age++;
+        try {
+            RenderSystem.enableBlend();
+            RenderSystem.defaultBlendFunc();
+            RenderSystem.setShader(GameRenderer::getPositionColorShader);
+            BufferBuilder buf = MESH.begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
+            Iterator<RcwsTrace> it = LIVE.iterator();
+            int drawn = 0;
+            while (it.hasNext()) {
+                RcwsTrace t = it.next();
+                while (t.tick < game && t.age < t.spec.lifeTicks() && !t.dead) {
+                    t.pos = RcwsBallistics.step(t.pos, t.vel, t.spec);
+                    t.vel = RcwsBallistics.stepVel(t.vel, t.spec);
+                    t.tick++;
+                    t.age++;
+                }
+                if (t.age > t.spec.lifeTicks() || t.dead) {
+                    it.remove();
+                    continue;
+                }
+                RcwsBallistics.Vec3d tip = RcwsBallistics.step(t.pos, t.vel, t.spec);
+                if (drawn < MAX) {
+                    float g = t.spec == RcwsBallistics.MG ? 0.85f : 0.55f;
+                    float b = t.spec == RcwsBallistics.MG ? 0.2f : 0.15f;
+                    vertex(buf, cam, t.pos, 1f, g, b, 0.95f);
+                    vertex(buf, cam, tip, 1f, g, b, 0.15f);
+                    drawn++;
+                }
             }
-            if (t.age > t.spec.lifeTicks() || t.dead) {
-                it.remove();
-                continue;
-            }
-            RcwsBallistics.Vec3d tip = RcwsBallistics.step(t.pos, t.vel, t.spec);
-            if (drawn < MAX) {
-                float g = t.spec == RcwsBallistics.MG ? 0.85f : 0.55f;
-                float b = t.spec == RcwsBallistics.MG ? 0.2f : 0.15f;
-                vertex(buf, cam, t.pos, 1f, g, b, 0.95f);
-                vertex(buf, cam, tip, 1f, g, b, 0.15f);
-                drawn++;
-            }
+            if (drawn > 0) MESH.drawIfBuilding();
+            else MESH.discardQuiet();
+        } catch (Throwable t) {
+            MESH.discardQuiet();
+        } finally {
+            RenderSystem.disableBlend();
+            MESH.exit();
         }
-        tess.end();
-        RenderSystem.disableBlend();
     }
 
     private static void vertex(BufferBuilder buf, Vec3 cam, RcwsBallistics.Vec3d p, float r, float g, float b, float a) {

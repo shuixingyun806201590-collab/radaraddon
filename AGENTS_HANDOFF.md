@@ -6,7 +6,7 @@
 ## 当前任务与范围
 - `integrate-20261014` / Claude：[整合包卡](docs/ai/tasks/2026-10-14-integrate-jar.md)。main+cr-rework-half+ds-blocks-core+红外返修+C8/C9，协议356；**不含** G4。待 Grok 构建。
 - 吊舱：[G1–G6](docs/ai/tasks/2026-10-14-eo-tgp-feel-grok.md) 已合 main，运行待验。
-- 本会话 / Grok：[R3](docs/ai/tasks/2026-10-15-r3-rcws-rounds.md) 用户特批按修订卡补齐 `r3-rcws-rounds`（射程 200/80、每拍 256、每站一次宽相、未加载 EXPIRE），协议 rcws `2`，**不部署**，不合 integrate。游戏实测等吊舱 #4。
+- 本会话 / Grok：[R3](docs/ai/tasks/2026-10-15-r3-rcws-rounds.md) Fable 两处阻断已修（扫掠只做门+自有 buffer），`r3-rcws-rounds`，协议 rcws `2`，**不部署**，不合 integrate。卡头写 Opus、实际 Grok（用户特批）。游戏实测等吊舱 #4。
 - `cr-rework-half`：C1/C2/C3/C10(3/4/6)/C7 审查通过，已进整合分支 `integrate-20261014`；[G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md) 部分通过。运行待验。
 - G4 / 他会话：[进行中](docs/ai/tasks/2026-10-14-cr-g4-pr1-regression.md)。勿抢。
 - C8 / C9 / 破坏 EO / 工坊 V2 / 导弹红外返修：勿抢。
@@ -24,7 +24,7 @@
 任务卡写明 owner/基线/文件范围；文件交接不是互斥锁。
 
 ## 最近结果（最多 3 条）
-- 2026-10-15：R3 用户特批补齐修订卡（200/80、256/拍、未加载 EXPIRE），`r3-rcws-rounds`，不合 integrate，不部署。
+- 2026-10-15：R3 扫掠门+自有 buffer 已修，`r3-rcws-rounds`，不合 integrate，不部署。执行者 Grok 非卡头 Opus。
 - 2026-10-15：UI-002 武器站界面已画，`ui002-rcws-screen`，基线 `b1008b4`，不合 integrate。运行待验。
 - 2026-10-14：**G4 已回退**。三包现为 353（推断 `b5f7778`），不含 `dca0fef`/354。
 
