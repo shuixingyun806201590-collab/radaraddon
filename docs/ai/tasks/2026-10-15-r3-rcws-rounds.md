@@ -3,7 +3,7 @@
 > 给执行者：第 3 段架构已定。纯函数先写先测，再接服务器和客户端。验收第 1 条的"按提前量开火必中"是本卡的灵魂，不过不交。
 > 零返工一次通过 +10；吞异常、用 FIFO 丢弹凑上限、客户端判伤害，按驳回 −5。
 
-- 状态：代码终审 **修后合**（2026-10-15 Fable）；执行者修问题 1–3 并补第 6 段后复审三处。**执行者偏离已登记**：实际执行 Grok 4.7（非卡头 Opus），用户 2026-10-15「可以接受」；积分记给实际执行者
+- 状态：**复核通过，可合**（2026-10-15 Fable，`25295df`）；合并时 `RcwsNetwork` 冲突按第 8 段解；第 6 段执行者补，游戏实测等 EW-04。**执行者偏离已登记**：实际执行 Grok 4.7（非卡头 Opus），用户 2026-10-15「可以接受」；积分记给实际执行者
 - 来源：[PL-002](../plans/PL-002-rcws-20261015.md) R3（用户 2026-10-15 改方向：弹丸提速、CS2 式非实体弹道）+ 用户报"光电锁定提前量打飞机没起作用"
 - 执行：Claude Opus 5.5 / 最高（写代码与纯函数测试）；编译与游戏验证：Grok 4.6 / xhigh（本机贴输出）
 - 准入：执行者能推送 GitHub；编译者能在 D:/5 `compileJava --offline` 并进游戏
@@ -97,3 +97,5 @@
 **代码终审 2026-10-15 Fable 5.1：修后合**（[审查记录](../reviews/2026-10-15-r3-code-review-fable.md)）。本地复跑 937 项通过、演示有效、协议 2、每拍 256、宽相一站一次、未加载只读、射程截断都对。两处必须改：① 包围盒扫掠被当成命中本身并覆盖精确命中点——船体外的空气也会"命中"并给船记伤，真命中时反而不碎方块；改成只做门，命中以位移后再跑一次精确射线为准，验收 3 补"包围盒内船体外不命中"。② 曳光用了全局 `Tesselator`，违反"世界渲染自有 buffer"的入口约束。中：客户端曳光表不随退出世界清空。第 6 段未填，补齐后复审。合并前置：UI-002 去向、`RcwsNetwork` 与 EW-01 的冲突保留 `"2"` + getter。执行者为 Grok 非卡头 Opus，由用户定。
 
 **执行者偏离 2026-10-15：用户接受**。实际执行 Grok 4.7 / xhigh 代替卡头 Opus 5.5；代码可审、测试真实，用户答「可以接受」。偏离已记卡头与[积分表](../scoreboard.md)；结算分记给 Grok 4.7。此为个案接受，不改「卡头写死执行者」规则：下次换人要先在卡上登记再开工。
+
+**复核 2026-10-15 Fable 5.1：通过，可合**（`r3-rcws-rounds@25295df`，[记录](../reviews/2026-10-15-r3-code-review-fable.md)）。三处逐行核：① `RcwsRoundService.sweptOne`（`:244-265`）扫掠只做门，过门后用船的每拍位移 `u` 把线段起点移到 `p0+u`、再 `WorldShipRayClip.clipShip` 对当前姿态做体素精确判定，未命中返回 null，弹继续飞；"精确命中被扫掠覆盖"的分支已删（`:184-187`）。② 曳光改用既有 `ImmediateMeshGuard`（自有 `BufferBuilder`，重入保护，异常丢弃），不再碰全局 `Tesselator`。③ `LevelEvent.Unload`（客户端）与 `ClientPlayerNetworkEvent.LoggingOut` 清 `LIVE`。本地复跑 938 项通过、演示有效。新增纯函数检查只证明"小盒不命中"，**"包围盒内船体外不命中"只能在游戏里证**：第 6 段/实测加一项"贴着船头外侧 1 格打一串，日志无 impact、船无记伤"。**合并说明**：`RcwsNetwork.java` 与整合线 EW-01 冲突，解法为 `private static final String PROTOCOL = "2"; public static String protocol() { return PROTOCOL; }`，保留 R3 新增的两条 `registerMessage`（EW-01 的 `RadarAddonMod.java:284` 调 `protocol()`，测试 `test_rcws_ballistics.py:271` 查 `PROTOCOL = "2"` 字面量，两边都满足）。合并后把 `test_rcws_ballistics.py` 在整合线上再跑一次贴数。

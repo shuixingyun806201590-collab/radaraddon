@@ -27,3 +27,11 @@
 
 ## 结论：**修后合**
 由执行者修问题 1–3（问题 4 顺手做），补第 6 段（自检逐条、编译输出、测试输出、`merge-tree` 结果），推送后我只复审 `RcwsRoundService.finish/sweptShip/sweptOne`、`RcwsTracerRenderer` 和新增的验收 3 用例。合并前置：UI-002 的去向、`RcwsNetwork` 冲突按上面解。执行者身份与积分由用户定。
+
+## 复核（2026-10-15，`r3-rcws-rounds@25295df`）：通过，可合
+- 问题 1（扫掠误当命中）：`RcwsRoundService.java:178-187` 现为"当前姿态精确判定 → 未命中才扫掠门"；`sweptOne :244-265` 过门后 `from = p0 + u`（`u` = 船心世界速度/20，即本拍位移），`WorldShipRayClip.clipShip(level, shipId, from, p1)` 体素判定，`miss` 返回 null。相对运动推导：船从 c0 到 c1=c0+u，弹相对起点 = p0−c0 = (p0+u)−c1，所以在当前船系里线段是 (p0+u)→p1，方向正确。旋转仍按平移近似，可接受。覆盖精确命中的 `else if` 分支已删。
+- 问题 2（全局 Tesselator）：改用 `client/ImmediateMeshGuard`（初始导入即有，21 处在用），自建 `BufferBuilder`，`tryEnter/exit` 防重入，异常 `discardQuiet`。初始容量 8192 字节，512 条线 ×2 顶点 ×16 字节 = 16 KiB，`BufferBuilder` 自动扩容，不是上限。
+- 问题 3（曳光表不清）：`LevelEvent.Unload`（仅客户端世界）与 `ClientPlayerNetworkEvent.LoggingOut` 清 `LIVE`。
+- 测试：本地 `python tools/ai/test_rcws_ballistics.py` → `938 checks passed`，演示失败有效，`PROTOCOL is 2`。新增检查 `AABB gate is not a hull hit` 只是纯函数的小盒不命中，不能替代游戏验证；"包围盒内船体外不命中"列为运行待验。
+- 合并：`git merge-tree origin/integrate-20261014 origin/r3-rcws-rounds` 仍只冲突 `RcwsNetwork.java`（整合线 EW-01 把常量改私有并加 `protocol()`，R3 改成 `"2"` 并加两条注册）。解法：`private static final String PROTOCOL = "2"; public static String protocol() { return PROTOCOL; }` + 保留两条 `registerMessage`。R3 叠在 `ui002-rcws-screen@286340d` 上，两者一起合。
+- 第 6 段空：执行者从 `docs-agent-workflow` 拉卡补齐（提交号、测试数、AI 船判据、游戏待验清单）。不阻塞合并，阻塞结算。
