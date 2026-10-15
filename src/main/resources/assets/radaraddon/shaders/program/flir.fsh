@@ -3,6 +3,8 @@ uniform sampler2D DiffuseSampler;
 uniform sampler2D HeatSampler;
 uniform sampler2D HeatDepth;
 uniform sampler2D SceneDepth;
+// Distant Horizons LOD depth when available; otherwise the same texture as SceneDepth.
+uniform sampler2D DhDepth;
 uniform vec2 InSize;
 // 0 = white-hot, 1 = black-hot. Display polarity only.
 uniform float Polarity;
@@ -45,7 +47,9 @@ void main() {
     vec2 px = 1.0 / InSize;
     float base = clamp(lumaAt(texCoord), 0.0, 1.0);
     float sd = texture(SceneDepth, texCoord).r;
-    bool sky = sd >= 0.9999999;
+    // Far-plane vanilla depth is sky only where Distant Horizons drew no LOD terrain either.
+    bool lod = sd >= 0.9999999 && texture(DhDepth, texCoord).r < 0.9999999;
+    bool sky = sd >= 0.9999999 && !lod;
 
     // Two-scale unsharp mask: imagers look crisp, with hard edges on hulls, blocks and shorelines.
     float nearMean = 0.25 * (lumaAt(texCoord + vec2(px.x * 2.0, 0.0)) + lumaAt(texCoord - vec2(px.x * 2.0, 0.0))
@@ -61,7 +65,7 @@ void main() {
     } else {
         // Background: wide but calm grey range so terrain reads; distance washes towards haze.
         float ground = 0.11 + 0.30 * smoothstep(0.02, 0.85, base) + detail * 0.55;
-        float haze = smoothstep(0.9990, 0.99998, sd);
+        float haze = lod ? 1.0 : smoothstep(0.9990, 0.99998, sd);
         signal = mix(ground, 0.17 + detail * 0.15, haze * 0.65);
     }
 

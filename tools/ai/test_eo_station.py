@@ -43,7 +43,7 @@ def main():
         public void setChanged(){dirty++;}public BlockPos eoSelectedRack(){return rack;}public String tryFireSelectedRack(ServerPlayer p){fires++;return "fire";}
         public void setUser(UUID p){}public BlockState getBlockState(){return new BlockState();}public BlockPos getBlockPos(){return new BlockPos(0,0,0);}
         public Vec3 computeLookDir(BlockState s){return look;}public Vec3 eoOrigin(){return origin;}public long eoOwnShipId(){return 0;}
-        public Vec3 slewed;public void eoSlewToward(Vec3 d,float rate){slewed=d;}public Vec3 origin=Vec3.ZERO;public Vec3 eoRackOrigin(BlockPos r){return Vec3.ZERO;}public Vec3 rackLook=new Vec3(0,0,1);public Vec3 eoRackDirection(BlockPos r){return rackLook;}
+        public Vec3 slewed;public void eoSlewToward(Vec3 d,float rate){slewed=d;}public Vec3 origin=Vec3.ZERO;public Vec3 rackOrigin=Vec3.ZERO;public Vec3 eoRackOrigin(BlockPos r){return rackOrigin;}public Vec3 rackLook=new Vec3(0,0,1);public Vec3 eoRackDirection(BlockPos r){return rackLook;}
         public void eoSetObservation(Vec3 p,double range,long ship,boolean laser){aim=p;this.laser=laser;}public Vec3 getAimPoint(){return aim;}
         public boolean isLasing(){return laser;}public double getAimRange(){return 0;}public void eoPublishObservation(){}
       }''')
@@ -66,7 +66,7 @@ def main():
     }''')
     stub(base+'eo/OpticalVisibilityService', '''import net.minecraft.server.level.ServerLevel;import net.minecraft.world.phys.Vec3;
       public class OpticalVisibilityService {
-        public static boolean blocked,anchorHidden,groundAtCentre,allGround;public static int calls;public static Vec3 look=new Vec3(0,0,1);
+        public static boolean blocked,anchorHidden,groundAtCentre,allGround,rackBlocked;public static int calls;public static Vec3 look=new Vec3(0,0,1);
         public static OpticalTargetRef ground=OpticalTargetRef.world(new net.minecraft.resources.ResourceLocation("test:world"),new Vec3(0,-50,100));
         public static OpticalTargetRef other=OpticalTargetRef.ship(new net.minecraft.resources.ResourceLocation("test:world"),1,new Vec3(3,1,98));
         public static OpticalTargetRef target=OpticalTargetRef.ship(new net.minecraft.resources.ResourceLocation("test:world"),1,new Vec3(0,0,100));
@@ -77,6 +77,7 @@ def main():
           if(allGround||(groundAtCentre&&centre))return result(l,ground,c);
           return result(l,anchorHidden?other:target,c);}
         public static OpticalObservation observe(ServerLevel l,Vec3 o,OpticalTargetRef t,OpticalChannel c,long own,OpticalSensorSpec... spec){
+          if(rackBlocked&&o.y<-.5&&c==OpticalChannel.TV){calls++;return new OpticalObservation(t,null,Vec3.ZERO,l.time,c,0,new OpticalVisibilityResult(OpticalVisibility.BLOCKED,t.point(),0,"rack line blocked"));}
           if(anchorHidden&&t.point().equals(target.point())){calls++;return new OpticalObservation(t,null,Vec3.ZERO,l.time,c,0,new OpticalVisibilityResult(OpticalVisibility.BLOCKED,t.point(),0,"occluded"));}
           return result(l,t,c);}
       }''')
@@ -155,6 +156,21 @@ def main():
           ok(r.track().valid(l.time),"same ship keeps the track through a turn");
           ok(r.track().target().point().equals(OpticalVisibilityService.other.point()),"track moved to the visible hull point");
           OpticalVisibilityService.anchorHidden=false;OpticalTargets.center=null;
+          // TV rack (FX-01 B10): a pod lock goes with the round; a rack that cannot see it with TV only gets a cue.
+          action(EoAction.UNTRACK);steps(3);OpticalWeaponService.mode=WeaponSeekerMode.TV;steps(2);
+          var tv0=r.launchContext(l.time);ok(tv0!=null&&tv0.target()==null&&!tv0.podCue(),"TV without a track is flown by hand");
+          lock();var tv1=r.launchContext(l.time);
+          ok(tv1!=null&&tv1.target()!=null&&!tv1.podCue()&&r.weaponState().equals("电视锁定可发射"),"TV with a clear rack line carries the target");
+          pod.rackOrigin=new net.minecraft.world.phys.Vec3(0,-1,0);OpticalVisibilityService.rackBlocked=true;steps(2);
+          var tv2=r.launchContext(l.time);
+          ok(tv2!=null&&tv2.target()!=null&&tv2.podCue()&&r.weaponState().contains("待捕获"),"in the rack's field but rack TV blocked: pod cue, not a seeker lock");
+          ok(r.track().valid(l.time),"the pod's own track is unaffected by the rack's line");
+          OpticalVisibilityService.rackBlocked=false;pod.rackLook=new net.minecraft.world.phys.Vec3(1,0,0);steps(2);
+          var tv3=r.launchContext(l.time);ok(tv3!=null&&tv3.target()!=null&&tv3.podCue(),"off-axis TV lock is a cue");
+          action(EoAction.TRACK);steps(2);
+          ok(r.launchContext(l.time)!=null&&r.launchContext(l.time).target()==null,"capturing a new target never ships the old one");
+          pod.rackLook=new net.minecraft.world.phys.Vec3(0,0,1);pod.rackOrigin=net.minecraft.world.phys.Vec3.ZERO;OpticalWeaponService.mode=WeaponSeekerMode.VISIBLE;
+          steps(20);
           var saved=new net.minecraft.nbt.CompoundTag();r.save(saved);var resumed=new EoStationRuntime(pod);resumed.load(saved);
           ok(resumed.launchContext(l.time)==null&&!resumed.hasSession(),"restart restores no transient authority");
           System.out.println("EO production station assertions: "+n+" passed");
@@ -185,6 +201,8 @@ def demo_station(sources, names, javac, runner):
         ('gate 16 rays', runtime.replace('GATE_SPOKES = 8', 'GATE_SPOKES = 4')),
         ('confirm on tick 3', runtime.replace('POD_ACQUIRE_TICKS = 2', 'POD_ACQUIRE_TICKS = 3')),
         ('memory 45 ticks', runtime.replace('POD_MEMORY_TICKS = 60', 'POD_MEMORY_TICKS = 45')),
+        ('TV rack line not checked', runtime.replace('if(OpticalTrack.usable(rackView,now))', 'if(rackView!=null)')),
+        ('TV ignores the track', runtime.replace('if(obs==null||acquiring){weaponState="电视遥控可发射"', 'if(true){weaponState="电视遥控可发射"')),
     ]
     for label, mutated in cases:
         with tempfile.TemporaryDirectory(prefix='eo-station-demo-') as temp:

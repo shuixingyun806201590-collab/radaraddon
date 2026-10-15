@@ -69,7 +69,11 @@ public final class LaserPodFlirEffects {
         if(chain!=null&&owner!=main)destroy();
         if(failed)return false;
         try{
-            if(chain==null){chain=new PostChain(MC.getTextureManager(),MC.getResourceManager(),main,blackHot?POST_BHOT:POST);owner=main;width=height=0;}
+            if(chain==null){
+                chain=new PostChain(MC.getTextureManager(),MC.getResourceManager(),main,blackHot?POST_BHOT:POST);owner=main;width=height=0;
+                PostChain built=chain;
+                ThermalDhDepth.attach(built,()->built.getTempTarget("scene").getDepthTextureId(),main.width,main.height);
+            }
             if(width!=main.width||height!=main.height){width=main.width;height=main.height;chain.resize(width,height);}
             return true;
         }catch(Exception e){fail("initialize",e);return false;}
@@ -100,8 +104,7 @@ public final class LaserPodFlirEffects {
             PoseStack pose=new PoseStack();pose.mulPoseMatrix(VIEW);
             drawing=true;
             SURFACES.prepare(MC,camera);SURFACES.advance(MC);
-            SURFACES.draw(MC,pose,camera,BUFFERS.getBuffer(ThermalRenderTypes.mask(TextureAtlas.LOCATION_BLOCKS)));
-            BUFFERS.endBatch();
+            SURFACES.draw(MC,VIEW,PROJECTION,camera,ThermalRenderTypes.mask(TextureAtlas.LOCATION_BLOCKS),ThermalShaders.surface());
             for(Entity entity:MC.level.entitiesForRendering()){
                 if(entity==MC.getCameraEntity()||entity==MC.player||entity.isRemoved())continue;
                 int heat=ThermalMaterials.entity(entity);
