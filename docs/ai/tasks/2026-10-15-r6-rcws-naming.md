@@ -8,7 +8,7 @@
 - 执行：Grok 4.6 / xhigh（本机，构建部署档的"小实现卡"）；允许替代：Grok 4.7 / xhigh
   - 为什么不是 D 档 Haiku：隐藏创造栏要改游戏代码（`RadarAddonCreativeTabs.hidden`），容器标题也要改 `RcwsStationOpener`。按 ROSTER，D 档不碰游戏代码。另外验收要求本机 `compileJava` 和进游戏，云端会话做不到（`libs/` 不入库）。改动只有两处，用不着 Grok 4.7。
 - 准入：EW-01 已合进 `integrate-20261014`（两卡都改 `zh_cn.json`/`en_us.json`）；本机 `D:/5` 能 `compileJava --offline`、能进游戏（`runClient` 或整合 jar）、能推送 GitHub
-- 审查：Claude Opus 5.5 / 高（不是本卡作者会话）；专责验收：无
+- 审查：Claude Opus 5.5 / 高（不是执行会话，写卡人可审）；专责验收：无
 - 基线：事实核对于 `integrate-20261014@b1008b4`；**开工基线 = EW-01 合入后的 `origin/integrate-20261014` 头**（开工时写进第 6 段）｜分支名：`r6-rcws-naming`
 - 部署：本卡不部署；合并整合线后由 Grok 4.6 随下一次部署
 - 相关技术卡：已查，无

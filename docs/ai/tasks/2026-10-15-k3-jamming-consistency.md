@@ -8,7 +8,7 @@
 - 来源：策划卡 [PL-005](../plans/PL-005-radar-core-20261015.md) K3（用户 2026-10-15 拍板：K1–K3 在 1.1 期间开；先选"显示读内核"）
 - 执行：Grok 4.7 / xhigh（本机）；允许替代：无
 - 准入：**K1 已合进整合线**（[K1 黄金场景测试](2026-10-15-k1-radar-golden-tests.md) 在树上且全绿）；本机 D:/5 能 `compileJava --offline`、`reobfJar --offline`（含 sealCores）、能进游戏（要两名玩家或一名玩家 + 一艘带吊舱的船）、能推送 GitHub；做不到不许接
-- 审查：Claude Opus 5.5 / 高；不是本卡作者，也不是执行会话；专责验收：无
+- 审查：Claude Opus 5.5 / 高；不是执行会话（写卡人可审）；专责验收：无
 - 基线：开工基线 = K1 合入后的 `integrate-20261014` 头（开工时写进第 6 段）；本卡事实核对用 `integrate-20261014@b1008b4`｜分支名：`k3-jam-consistent`
 - 部署：本卡不部署；合整合线后随下一次 EW-02 式部署（Grok 4.6）
 - 相关技术卡：已查，无（[技术卡索引](../../../工作经验/tech/INDEX.md) 只有 TK-001，不相关）。经验：[运行边界](../../../工作经验/lessons/runtime-boundaries.md)（新数据类型一律顶层类）

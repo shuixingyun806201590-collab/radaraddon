@@ -7,7 +7,7 @@
 - 来源：[PL-001](../plans/PL-001-review-20261015.md) #1 + #13（同卡）
 - 执行：Grok 4.6 / xhigh；允许替代：Grok 4.7 / xhigh
 - 准入：本机 D:/5 能 `compileJava --offline` 与 `reobfJar --offline`、能推送 GitHub
-- 审查：Claude Opus 5.5 / 高（不是本卡作者会话）；专责验收：无
+- 审查：Claude Opus 5.5 / 高（不是执行会话，写卡人可审）；专责验收：无
 - 基线：`integrate-20261014@b1008b4`｜分支名：`ew01-identity`
 - 部署：本卡不部署（合并后由 [EW-02](2026-10-15-ew02-build-deploy.md) 部署）
 - 相关技术卡：TK-001（"用 jar 里有没有某类判断版本"是无效试法；同名 jar 多次覆盖）
