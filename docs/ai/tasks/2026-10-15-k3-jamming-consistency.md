@@ -4,7 +4,7 @@
 > 零返工一次通过 +10 分（[scoreboard](../scoreboard.md)）。报告与事实不符、删验收、没推送说推送，扣分比返工重。
 > **本卡只让内核、显示、锁定读同一份"束内/烧穿"结论，不改任何干扰数值。** 主瓣/旁瓣、烧穿进内核是 K6（1.2）的事。
 
-- 状态：待作者修后 Fable 看第 3、4 段（2026-10-15 Fable 审卡）
+- 状态：作者已按审卡改第 3、4 段，待 Fable 看第 3、4 段（2026-10-15）
 - 来源：策划卡 [PL-005](../plans/PL-005-radar-core-20261015.md) K3（用户 2026-10-15 拍板：K1–K3 在 1.1 期间开；先选"显示读内核"）
 - 执行：Grok 4.7 / xhigh（本机）；允许替代：无
 - 准入：**K1 已合进整合线**（[K1 黄金场景测试](2026-10-15-k1-radar-golden-tests.md) 在树上且全绿）；本机 D:/5 能 `compileJava --offline`、`reobfJar --offline`（含 sealCores）、能进游戏（要两名玩家或一名玩家 + 一艘带吊舱的船）、能推送 GitHub；做不到不许接
@@ -97,18 +97,24 @@ static boolean burnLamp(RadarJamVerdict v, boolean targetBurn)
 
 **F. 存档/网络**：不改。客户端已有的布尔字段足够，协议主通道 356、EO 通道 4 都不升。`lastJam`、`lastTargetBurn`、`burnByTarget` 只在内存。
 
+**H. 提交顺序（定死，三个提交，每个单独跑 K1 黄金和本卡测试，审查按提交看）**
+1. 内核 + `RadarJamVerdict` / `RadarJamRules` / `JamLockState` + 测试（可以单独合）；
+2. 搜索雷达；
+3. 跟踪雷达 + 机载雷达。
+三个雷达方块实体和 W5（开关机段）、N0（IFF 段）同文件：后合的一方先合进前者再改，冲突只在本卡改动的段落内解决。
+
 **G. 明确不做**：不改任何干扰数值；不加旁瓣；每目标烧穿不搬进内核（K6）；不改 AI、僚机、AAM 导引头、PITBULL 的干扰读法；不改干扰机一侧；不碰 `JammingRegistry` 等现有类的方法；不删 `JAMMERS` 死代码。
 
 ## 4 验收（不许删改；要改先在卡上申请）
 测试一律编译真实生产类（`RadarKernelWork`、`RadarJamVerdict`、`RadarJamRules`、`JamLockState`、`SensorJamSource`、`RadarQuery`、`RadarFrame`、`SensorDisplayField`，以及做对照用的 `EwJamSpot`、`EwBurnThrough`，MC 类用桩；编译方式沿用 K1）；不许有 grep 源码的检查。标"演示"的，交付时贴它在 `b1008b4` 上失败的输出。
 1. 新测试 `tools/ai/test_radar_jam_consistency.py`，场景表至少含第 2 段 A–H 加"无干扰"、"AI 致盲"、"机载在敌方罩内 300 格"、"PITBULL 在 A 的位置"。每个场景断言三处结论一致：
-   - 内核：`frame.jam` 与 `jamVerdict(snap.jams, q)` 逐字段相同；经 `SensorDisplayField.merge` 后的 `jam` 仍相同；有干扰与无干扰两次查询的目标 SNR 之比 < 1 **只在** `inBeam || dome` 时出现（PITBULL 场景除外，它照旧压噪）；反过来不要求——被罩住但离源中心超过 `range` 时强度公式本来就给 0，公式不改。
+   - 内核：`frame.jam` 与 `jamVerdict(snap.jams, q)` 逐字段相同；**同一拍、同一输入，`fillSearch` 写回的 `lastJam` 与 `jamVerdict` 直接算的结果逐字段相同**（把"以 `raw.jam` 为准"变成被测的行为，覆盖快照同拍与现采两种来源）；经 `SensorDisplayField.merge` 后的 `jam` 仍相同；有干扰与无干扰两次查询的目标 SNR 之比 < 1 **只在** `inBeam || dome` 时出现（PITBULL 场景除外，它照旧压噪）；反过来不要求——被罩住但离源中心超过 `range` 时强度公式本来就给 0，公式不改。
    - 显示：`suppressed`（搜索/机载藏目标）、`anyJam`（J）、`burnLamp`（BT）。
    - 锁定：新锁允许 ⇔ `!suppressed`；`lockState ≠ CLEAR` ⇔ 显示藏目标。
    - 期望值：无干扰 → 全 false、SNR 比 1；A、B → `inBeam=false`、SNR 比 1、可锁；C（同 IFF / <80 格）→ `dome=false`、SNR 比 1；D（舰载在敌罩）→ `dome=false`、SNR 比 1；机载在敌罩 300 格 → `dome=true`、SNR 比 <1、拒锁、`DOME`；E（束外、目标 200 格、接近率 10、未 39）→ BT 亮、`CLEAR`；束内非 HDN（F、G）→ `suppressed`、拒锁、`BEAM`、BT 不亮；H（束内 HDN）→ 不藏、可锁、`CLEAR`、BT 亮；AI 致盲 → `BLIND`、拒锁、SNR 比 1；PITBULL 在 A 位置 → SNR 比 <1。
    - **演示**：用 `b1008b4` 的 `RadarKernelWork` 加旧 `collectJams` 的映射（束 → 瞄准点为心的球）跑 A 与 D：内核 SNR 比 <1，而 `EwJamSpot.covers` 为假 / 舰载不判罩——显示与内核不一致。用 `b1008b4` 的 `EwBurnThrough` 跑 E：显示公式 `epGst(d,0,false)<0.28` 为假，锁定公式 `epGst(d,10,false)<0.28` 为真。贴输出。
 2. 对照（证明没改干扰物理）：固定种子 5000 个随机点与束，内核的束覆盖判定与真实 `EwJamSpot.covers` 完全相同；HDN 与真实 `EwBurnThrough.closing(...) > FAST_CLOSING` 相同；罩判定在 d ∈ {60, 79, 80, 81, 300, 479, 480, 481}、IFF 相同/不同/0、本船/他船 的组合上与 `GroundEwIndex.java:57-64` 的规则表相同；`lockBurn` 与原表达式相同。
-3. **K1 黄金测试全部原值通过**。若 K1 录了干扰场景且结果变了，停下写第 7 段找写卡人，不许改黄金值。
+3. **K1 黄金测试除 S8 外全部原值通过**。S8（干扰现状）的 SNR 比会因覆盖门生效而变（A/B 位置不再压噪），按本卡语义用 `--allow S8` 更新黄金值，**单独一个提交**，提交说明写原因；其余场景有任何变化就停下写第 7 段找写卡人。
 4. 编译与封存：`reobfJar --offline`（含 sealCores）末几行；发行包里有 `r.dat`，没有 `RadarKernelWork.class`，有 `RadarJamVerdict.class`、`RadarJamRules.class`、`JamLockState.class`。
 - 游戏内检查项（交整合卡清单；A 船装吊舱开压制，B 是被压的一方）：a) A 指定 B 的雷达、B 距 A 300 格且在束内：B 搜索屏 JAM、敌方点消失；B 跟踪雷达 STT 点 A 的船锁不上；B 已有的锁 5 秒内掉；B 机载雷达点锁也锁不上。b) B 距 A 1000 格（束外）再指定：B 屏不显示 JAM，A 的船照常显示、照常能锁，距离与没开干扰时一样。c) A 以高接近率冲向 B（HDN）：B 屏上 A 的船照常显示，锁保持，BT 灯亮。d) 不开干扰，B 跟踪雷达锁一条 200 格内高速冲来、没做 39 机动的船：BT 灯亮。e) B 的飞机飞进敌方地面干扰站罩（离站 100–480 格）：机载屏 JAM、锁不上；同 IFF 的站或离站 80 格内：不 JAM、目标不变淡。f) B 的舰载搜索雷达停在敌方地面站罩里：不 JAM，目标距离与站外一样。g) `/radarsight` 的雷达火花与屏上 JAM 同步。
 
@@ -144,3 +150,5 @@ static boolean burnLamp(RadarJamVerdict v, boolean targetBurn)
 ## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）
 
 **审卡 2026-10-15 Fable 5.1：修后开工**（[记录](../reviews/2026-10-15-cards-r0-r3-n0-n1-k1-k3-fable.md)）。束常量、无调用方的两条、球化、搜索雷达只看束、STT 免干扰、BT 灯恒灭全部核实；设计是 K3 要的东西。中：改十几处方块实体逻辑单次提交审不动，拆成固定顺序三提交（内核+规则+测试 / 搜索 / 跟踪+机载），执行档是否升一档由用户定；中：同拍快照与现采两种来源，加"同拍同输入 lastJam 与 jamVerdict 一致"的验收；低：K1 的 S8 干扰场景黄金值会变，第 4 段第 3 条改成"除 S8 外原值通过，S8 按本卡更新"。改完我看第 3、4 段。
+
+**作者修 2026-10-15（Opus 5.5）**：按审卡 1–3 改：第 3 段加 H（三个提交、顺序固定、每个单独跑测试）；验收 1 加同拍一致性；验收 3 改为 S8 按本卡语义单独提交更新黄金值。执行档不升（仍 Grok 4.7，靠三提交控制审查粒度；用户要升再改）。卡头审查文字已是"写卡人可审"。请 Fable 看第 3、4 段。
