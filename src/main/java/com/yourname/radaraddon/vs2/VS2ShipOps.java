@@ -64,15 +64,64 @@ public final class VS2ShipOps {
    }
 
    public static boolean deleteShip(ServerLevel level, Object ship, ShipLostReason reason) {
+      // 删之前取 id：删掉以后反射可能拿不到。保险钩子和 lost 共用这一个值（EW-06）。
+      long id = ship == null ? -1L : VS2ReflectionHelper.getShipId(ship);
+      if (ship != null && id <= 0L) {
+         com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[VS2ShipOps] deleteShip: ship id unavailable, insurance hook skipped",
+               new IllegalStateException("ship id " + id));
+      }
       boolean deleted = deleteLoaded(level, ship);
-      if (deleted) {
+      if (deleted && id > 0L) {
          try {
-            long id = VS2ReflectionHelper.getShipId(ship);
             ShipDamageEvents.lost(level, id, reason == null ? ShipLostReason.UNKNOWN : reason);
          } catch (Throwable ignored) {
          }
+         try {
+            com.yourname.radaraddon.shipyard.InsuranceHooks.onModDeleted(level.getServer(), id);
+         } catch (RuntimeException e) {
+            // 船已经删了，不能让钩子异常打断调用方（入库、回收会接着写记录）。
+            com.yourname.radaraddon.RadarAddonMod.LOGGER.error("[VS2ShipOps] insurance hook failed for ship #" + id, e);
+         }
       }
       return deleted;
+   }
+
+   /**
+    * 直接查 VS 的全部船表（含未加载的船，不走 {@code ensureIndex} 缓存）。
+    * VS 不在、拿不到 ship world、任何异常都返回 UNKNOWN 并打堆栈。
+    */
+   public static ShipPresence shipPresence(MinecraftServer server, long shipId) {
+      if (server == null || shipId <= 0L || !VS2ReflectionHelper.isVS2Present()) {
+         return ShipPresence.UNKNOWN;
+      }
+      try {
+         Object world = getShipObjectWorld(server.overworld());
+         if (world == null) {
+            com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[VS2ShipOps] shipPresence: no ship world",
+                  new IllegalStateException("ship world null"));
+            return ShipPresence.UNKNOWN;
+         }
+         Object all = world.getClass().getMethod("getAllShips").invoke(world);
+         if (all == null) {
+            com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[VS2ShipOps] shipPresence: getAllShips returned null",
+                  new IllegalStateException("all ships null"));
+            return ShipPresence.UNKNOWN;
+         }
+         if (!(all instanceof Iterable<?> it)) {
+            com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[VS2ShipOps] shipPresence: unexpected ship table",
+                  new IllegalStateException(all.getClass().getName()));
+            return ShipPresence.UNKNOWN;
+         }
+         for (Object s : it) {
+            if (s != null && VS2ReflectionHelper.getShipId(s) == shipId) {
+               return ShipPresence.PRESENT;
+            }
+         }
+         return ShipPresence.ABSENT;
+      } catch (Exception e) {
+         com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[VS2ShipOps] shipPresence failed for #" + shipId, e);
+         return ShipPresence.UNKNOWN;
+      }
    }
 
    public static boolean deleteShipById(ServerLevel level, long shipId) {
