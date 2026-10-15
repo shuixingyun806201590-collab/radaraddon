@@ -17,6 +17,7 @@
 效果图画布：https://claude.ai/artifact/Xr6C4BzD2QFNWZPnjTzVDN（私有，需用户分享给实现者或截图转交）
 - A Maverick 电视画面（选为底子）｜B 多功能显示器页（取信息）｜C 圆形视场（未选）
 - **定稿草案 "A + B 信息"**：画布最上方那张，即本卡第 3 段。
+- **定稿效果图 PNG（实现者看这张）**：[skr-tile-final.png](../designs/ui001/skr-tile-final.png)（仓库路径 `docs/ai/designs/ui001/skr-tile-final.png`，`docs-agent-workflow` 分支）
 
 ## 3 视觉规格（用户 2026-10-15 确认，已写死）
 **位置尺寸**：沿用现有 `size = min(112, h/3)`、右上 `x = w - size - 10, y = 46`（GUI 缩放像素）。画面外**不再**画上方 `SKR <名>` 行和下方两行字——信息全进画面四角。
