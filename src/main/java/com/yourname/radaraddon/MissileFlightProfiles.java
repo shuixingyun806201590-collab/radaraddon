@@ -14,6 +14,8 @@ public final class MissileFlightProfiles {
 
     public static MissileFlightProfile forEntity(Entity missile) {
         if (missile == null) return fallback();
+        var fleet = com.yourname.radaraddon.fleet.FleetRound.of(missile);
+        if (fleet != null) return fleet.profile();
         String className = missile.getClass().getName().toLowerCase();
         AamKind kind = AamKind.fromEntity(missile);
         boolean manpads = missile.getPersistentData().getBoolean("radaraddon_manpads");

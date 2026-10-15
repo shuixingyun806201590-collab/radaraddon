@@ -326,6 +326,7 @@ public final class ContraptionRackAccess {
 			return stack;
 		}
 		BlockEntity be = c.presentBlockEntities.get(local);
+        if (be instanceof com.yourname.radaraddon.fleet.FleetLauncherBlockEntity fleet && fleet.busy()) return stack;
 		if (be instanceof FarrocketslauncherheadBlockEntity head && FarRocketOps.isAmmo(stack)) {
 			ItemStack left = FarRocketOps.insert(head, stack, simulate);
 			if (left.getCount() < stack.getCount()) {
@@ -394,6 +395,12 @@ public final class ContraptionRackAccess {
 			if (nbt != null) {
 				nbt = nbt.copy();
 			}
+            if (next.getBlock() instanceof com.yourname.radaraddon.fleet.FleetLauncherBlock
+                    && !(info.state().getBlock() instanceof com.yourname.radaraddon.fleet.FleetLauncherBlock)) {
+                CompoundTag fresh = new com.yourname.radaraddon.fleet.FleetLauncherBlockEntity(local,next).saveWithFullMetadata();
+                if (nbt != null && nbt.contains("ForgeData")) fresh.put("ForgeData",nbt.getCompound("ForgeData").copy());
+                nbt = fresh;
+            }
 			ace.setBlock(local, new StructureBlockInfo(local, next, nbt));
 			com.yourname.radaraddon.munition.MunitionLoad.onInserted(ace.level(), hit.original());
 		}
@@ -464,6 +471,11 @@ public final class ContraptionRackAccess {
 	}
 
 	private static boolean fireHitNow(ServerLevel sl, ContraptionRackHit hit) {
+        if (hit.info().state().getBlock() instanceof com.yourname.radaraddon.fleet.FleetLauncherBlock
+            && hit.contraption().presentBlockEntities.get(hit.local()) instanceof com.yourname.radaraddon.fleet.FleetLauncherBlockEntity fleet) {
+            fleet.setBlockState(hit.info().state());
+            return fleet.request(hit.ace(), hit.local(), hit.original());
+        }
 		LaserPodRackScan.Slot slot = LaserPodRackScan.classify(hit.info().state(), hit.original(),
 				hit.contraption().presentBlockEntities.get(hit.local()));
 		if (slot == null || !slot.loaded()) {

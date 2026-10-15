@@ -297,6 +297,8 @@ public final class MissileBurnout {
 
     public static double envelope(Entity e) {
         if (e == null) return 4000;
+        var fleet = com.yourname.radaraddon.fleet.FleetRound.of(e);
+        if (fleet != null) return fleet.range;
         AamKind kind = AamKind.fromEntity(e);
         if (kind.isAam()) {
             return switch (kind) {

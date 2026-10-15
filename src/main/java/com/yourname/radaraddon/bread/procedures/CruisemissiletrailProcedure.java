@@ -65,7 +65,7 @@ public class CruisemissiletrailProcedure {
 				&& LaserSpotGuidance.tryMitlGuide(world, immediatesourceentity, 5.0, CombatRangeConfig.CRUISE_MITL_TURN)) {
 			immediatesourceentity.setNoGravity(!com.yourname.radaraddon.munition.MissileBurnout.wantsGravity(immediatesourceentity));
 			MunitionFlightBudget.rememberLaunch(immediatesourceentity);
-		if (com.yourname.radaraddon.munition.MissileBurnout.shouldExpire(immediatesourceentity, CombatRangeConfig.CRUISE_FLY)) {
+		if (com.yourname.radaraddon.munition.MissileBurnout.shouldExpire(immediatesourceentity, com.yourname.radaraddon.munition.MissileBurnout.envelope(immediatesourceentity))) {
 				BombexplodeProcedure.execute(world, x, y, z, immediatesourceentity);
 			}
 			return;
@@ -90,7 +90,7 @@ public class CruisemissiletrailProcedure {
 			if (immediatesourceentity.getPersistentData().getDouble("fadongji") >= BombDropSafe.CRUISE_MOTOR_TICKS) {
 				immediatesourceentity.setNoGravity(!com.yourname.radaraddon.munition.MissileBurnout.wantsGravity(immediatesourceentity));
 			}
-			if (com.yourname.radaraddon.munition.MissileBurnout.showExhaust(immediatesourceentity)) {
+			if (com.yourname.radaraddon.fleet.FleetRound.of(immediatesourceentity) == null && com.yourname.radaraddon.munition.MissileBurnout.showExhaust(immediatesourceentity)) {
 				if (world instanceof ServerLevel _level)
 					_level.getServer().getCommands().performPrefixedCommand(new CommandSourceStack(CommandSource.NULL, new Vec3(x, y, z), Vec2.ZERO, _level, 4, "", Component.literal(""), _level.getServer(), null).withSuppressedOutput(),
 							"particle radaraddon:rocketmissiletrail_3 ~ ~ ~ 0 0 0 0 1 force");
@@ -148,7 +148,7 @@ public class CruisemissiletrailProcedure {
 			}
 		}
 		MunitionFlightBudget.rememberLaunch(immediatesourceentity);
-		if (com.yourname.radaraddon.munition.MissileBurnout.shouldExpire(immediatesourceentity, CombatRangeConfig.CRUISE_FLY)) {
+		if (com.yourname.radaraddon.munition.MissileBurnout.shouldExpire(immediatesourceentity, com.yourname.radaraddon.munition.MissileBurnout.envelope(immediatesourceentity))) {
 			BombexplodeProcedure.execute(world, x, y, z, immediatesourceentity);
 		}
 	}

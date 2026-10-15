@@ -1,0 +1,77 @@
+package com.yourname.radaraddon.fleet.client;
+
+import com.yourname.radaraddon.fleet.*;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.renderer.*;
+import net.minecraft.world.entity.Entity;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
+import java.util.EnumMap;
+import java.util.function.Consumer;
+public final class FleetModels {
+ private static final EnumMap<FleetVisual,FleetBakedModel> MODELS=new EnumMap<>(FleetVisual.class);
+ public static void reset(){MODELS.clear();}
+ public static void draw(FleetVisual v,PoseStack p,MultiBufferSource b,int light,int overlay,Consumer<ModelPart> pose){
+  FleetBakedModel baked=MODELS.computeIfAbsent(v,k->{
+   EntityModel<Entity> m=k.factory.apply(Minecraft.getInstance().getEntityModels().bakeLayer(k.layer));
+   ModelPart root=((FleetGeometry)m).fleetRoot();return new FleetBakedModel(m,root,root.getAllParts().toList());
+  });
+  EntityModel<Entity> m=baked.model();ModelPart root=baked.root();
+  for(ModelPart part:baked.parts()){part.resetPose();part.visible=true;}
+  if(pose!=null)pose.accept(root);
+  m.renderToBuffer(p,b.getBuffer(RenderType.entityCutout(v.texture)),light,overlay,1,1,1,1);
+ }
+ private static void cap(ModelPart root,String name,float a){if(root.hasChild(name)){var c=root.getChild(name);c.y-=a*4;c.x+=a*12*(name.startsWith("left_")?-1:1);}}
+ public static FleetVisual missile(FleetRound r){return switch(r){case HARPOON->FleetVisual.HARPOON;case SPIKE->FleetVisual.SPIKE;case ONIKS->FleetVisual.ONIKS;case TERMIT->FleetVisual.TERMIT;};}
+ public static void missile(FleetRound r,float age,PoseStack p,MultiBufferSource b,int light,int overlay){
+  draw(missile(r),p,b,light,overlay,root->{
+   if(r==FleetRound.HARPOON||r==FleetRound.TERMIT){
+    float drop=Math.max(0,age-r.boost);for(String n:new String[]{"booster","booster_outlet","booster_mounts"})if(root.hasChild(n)){
+     var part=root.getChild(n);part.visible=drop<20;part.y+=drop*1.8f;part.z-=drop*drop*.035f;
+    }
+   }
+   if(r==FleetRound.SPIKE||r==FleetRound.ONIKS){
+    float open=Math.max(0,Math.min(1,(age-(r==FleetRound.SPIKE?2:8))/12f));
+    for(int i=1;i<=4;i++)for(String prefix:new String[]{"main_wing_","tail_fin_"})if(root.hasChild(prefix+i)){
+     var wing=root.getChild(prefix+i);
+     // Art deployment: fold each radial wing towards the missile axis, with its own quadrant.
+     double angle=Math.toRadians((r==FleetRound.SPIKE?45:0)+(i-1)*90);
+     org.joml.Quaternionf roll=new org.joml.Quaternionf().rotationY((float)angle);
+     org.joml.Quaternionf fold;
+     if(r==FleetRound.SPIKE){
+      fold=new org.joml.Quaternionf().rotationAxis((1-open)*(float)Math.toRadians(120),new org.joml.Vector3f(-1,1,-1).normalize());
+      boolean tail=prefix.startsWith("tail");
+      var t=new org.joml.Vector3f(tail?2.95f:3.28f,tail?22.7f:9.35f,tail?20f:6.225f).rotate(roll).mul(1-open);
+      wing.x=t.x;wing.y=t.y;wing.z=t.z;
+     }else fold=new org.joml.Quaternionf().rotationZ((1-open)*(float)Math.toRadians(80));
+     var q=new org.joml.Quaternionf(roll).mul(fold).mul(new org.joml.Quaternionf(roll).conjugate());
+     var e=q.getEulerAnglesZYX(new org.joml.Vector3f());wing.xRot=e.x;wing.yRot=e.y;wing.zRot=e.z;
+    }
+   }
+  });
+ }
+ public static void launcher(FleetLauncherKind k,int mask,float[] hatch,PoseStack p,MultiBufferSource b,int light,int overlay){
+  if(k==FleetLauncherKind.HARPOON_RACK){
+   Minecraft.getInstance().getBlockRenderer().renderSingleBlock(com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlocks.RACK.get().defaultBlockState(),p,b,light,overlay);
+   if(mask!=0){p.pushPose();p.translate(.5,-.55,.5);p.mulPose(Axis.XP.rotationDegrees(-90));p.scale(1,-1,1);draw(FleetVisual.HARPOON,p,b,light,overlay,null);p.popPose();}return;
+  }
+  p.pushPose();p.translate(.5,.5,.5);
+  if(k==FleetLauncherKind.ONIKS_TUBE)p.translate(0,4.5,0);
+  if(k==FleetLauncherKind.ONIKS_TWIN)p.translate(0,4.65,0);
+  if(!k.vertical())p.mulPose(Axis.XP.rotationDegrees(-90));
+  p.scale(1,-1,1);
+  FleetVisual visual=switch(k){case SPIKE_BOX->FleetVisual.SPIKE_BOX;case SPIKE_TWIN->FleetVisual.SPIKE_TWIN;case ONIKS_TUBE->FleetVisual.ONIKS_TUBE;case ONIKS_TWIN->FleetVisual.ONIKS_TWIN;case VLS->FleetVisual.VLS;case TERMIT_RACK->mask==0?FleetVisual.TERMIT_RACK:FleetVisual.TERMIT_LOADED;case TERMIT_BOX->FleetVisual.TERMIT_BOX;default->FleetVisual.HARPOON;};
+  draw(visual,p,b,light,overlay,root->{
+   if(k==FleetLauncherKind.VLS){for(int i=0;i<8;i++)root.getChild("hatch_"+(i+1)).xRot=(i<4?1:-1)*(float)Math.toRadians(100)*hatch[i];}
+   else if(k==FleetLauncherKind.TERMIT_BOX){root.getChild("front_door").xRot-=hatch[0]*(float)Math.toRadians(105);root.getChild("rear_door").xRot+=hatch[0]*(float)Math.toRadians(85);}
+   else if(k.cells==2){cap(root,"left_front_cap",hatch[0]);cap(root,"right_front_cap",hatch[1]);}
+   else cap(root,"front_cap",hatch[0]);
+  });
+  if(k==FleetLauncherKind.VLS){for(int i=0;i<8;i++)if((mask&(1<<i))!=0&&hatch[i]>0){p.pushPose();p.translate(-1.38+.92*(i%4),3.85,i<4?-.46:.46);draw(FleetVisual.ONIKS_STOWED,p,b,light,overlay,null);p.popPose();}}
+  if(k==FleetLauncherKind.SPIKE_BOX||k==FleetLauncherKind.SPIKE_TWIN){for(int i=0;i<k.cells;i++)if((mask&(1<<i))!=0&&hatch[i]>0){p.pushPose();if(k.cells==2)p.translate(i==0?-.192:.192,0,0);draw(FleetVisual.SPIKE_STOWED,p,b,light,overlay,null);p.popPose();}}
+  if(k==FleetLauncherKind.TERMIT_BOX&&mask!=0){p.pushPose();p.translate(0,0,2);p.mulPose(Axis.XP.rotationDegrees(-11.5f));draw(FleetVisual.TERMIT,p,b,light,overlay,null);p.popPose();}
+  p.popPose();
+ }
+}

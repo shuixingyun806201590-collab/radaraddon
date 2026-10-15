@@ -1,0 +1,16 @@
+package com.yourname.radaraddon.fleet;
+
+/** Display geometry and capacity; independent from missile flight profile. */
+public enum FleetLauncherKind {
+ HARPOON_RACK("rgm84_rack",FleetRound.HARPOON,1,0),
+ SPIKE_BOX("spike_nlos_box",FleetRound.SPIKE,1,12),
+ SPIKE_TWIN("spike_nlos_twin",FleetRound.SPIKE,2,12),
+ ONIKS_TUBE("p800_canister",FleetRound.ONIKS,1,24),
+ ONIKS_TWIN("p800_twin_launcher",FleetRound.ONIKS,2,24),
+ VLS("3s14_vls",FleetRound.ONIKS,8,36),
+ TERMIT_RACK("p15_rack",FleetRound.TERMIT,1,0),
+ TERMIT_BOX("p15_launcher",FleetRound.TERMIT,1,24);
+ public final String id; public final FleetRound round; public final int cells,openTicks;
+ FleetLauncherKind(String id,FleetRound r,int cells,int open){this.id=id;round=r;this.cells=cells;openTicks=open;}
+ public boolean vertical(){return this==VLS||this==ONIKS_TUBE||this==ONIKS_TWIN;}
+}

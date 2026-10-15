@@ -1,0 +1,16 @@
+package com.yourname.radaraddon.fleet.client;
+
+import com.yourname.radaraddon.fleet.*;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.client.event.EntityRenderersEvent;
+@Mod.EventBusSubscriber(modid="radaraddon",bus=Mod.EventBusSubscriber.Bus.MOD,value=Dist.CLIENT)
+public final class FleetClient {
+ @SubscribeEvent public static void layers(EntityRenderersEvent.RegisterLayerDefinitions e){for(var v:FleetVisual.values())e.registerLayerDefinition(v.layer,v.definition);}
+ @SubscribeEvent public static void renderers(EntityRenderersEvent.RegisterRenderers e){
+  e.registerEntityRenderer(FleetRegistry.HARPOON.get(),FleetMissileRenderer::new);e.registerEntityRenderer(FleetRegistry.ONIKS.get(),FleetMissileRenderer::new);e.registerEntityRenderer(FleetRegistry.TERMIT.get(),FleetMissileRenderer::new);e.registerEntityRenderer(FleetRegistry.SPIKE.get(),FleetMissileRenderer::new);
+  e.registerBlockEntityRenderer(FleetRegistry.LAUNCHER_BE.get(),FleetLauncherRenderer::new);
+ }
+ @SubscribeEvent public static void reload(EntityRenderersEvent.AddLayers e){FleetModels.reset();}
+}
