@@ -4,11 +4,11 @@ plugins {
     id 'net.minecraftforge.gradle' version '[6.0,6.2)'
 }
 
-version = '1.5.5'
+version = '1.0.0'
 group = 'com.yourname.radaraddon'
 
 base {
-    archivesName = 'radar-standalone'
+    archivesName = 'early-warning'
 }
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
@@ -17,15 +17,58 @@ tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
 
+def ewGit(List<String> args) {
+    try {
+        def pb = new ProcessBuilder(['git'] + args)
+        pb.directory(project.projectDir)
+        pb.redirectErrorStream(true)
+        def proc = pb.start()
+        def text = new String(proc.inputStream.bytes, 'UTF-8').trim()
+        def code = proc.waitFor()
+        return code == 0 ? text : ''
+    } catch (Exception ignored) {
+        return ''
+    }
+}
+
+def ewIdentity() {
+    def commit = ewGit(['rev-parse', '--short=12', 'HEAD'])
+    if (commit.isEmpty()) {
+        return [commit: 'unknown', dirty: true]
+    }
+    def porcelain = ewGit(['status', '--porcelain'])
+    return [commit: commit, dirty: !porcelain.isEmpty()]
+}
+
+tasks.register('writeBuildInfo') {
+    def destDir = file('build/generated/buildinfo/radaraddon')
+    outputs.dir(file('build/generated/buildinfo'))
+    outputs.upToDateWhen { false }
+    doLast {
+        destDir.mkdirs()
+        def id = ewIdentity()
+        def built = java.time.Instant.now().toString()
+        file("$destDir/build.properties").setText(
+                "version=${project.version}\ncommit=${id.commit}\ndirty=${id.dirty}\nbuilt=${built}\n",
+                'UTF-8')
+        project.ext.ewCommit = id.commit
+    }
+}
+
 jar {
+    dependsOn tasks.named('writeBuildInfo')
     manifest {
         attributes([
                 'MixinConfigs': 'mixins.radaraddon.json',
                 'Specification-Title': 'radaraddon',
                 'Specification-Version': '1',
-                'Implementation-Title': project.name,
+                'Implementation-Title': 'Early Warning',
                 'Implementation-Version': project.version
         ])
+    }
+    doFirst {
+        def commit = project.hasProperty('ewCommit') ? project.ext.ewCommit : ewIdentity().commit
+        manifest.attributes('Implementation-Commit': commit)
     }
 }
 
@@ -33,6 +76,11 @@ jar {
 tasks.named('jar').configure { finalizedBy('reobfJar') }
 
 sourceSets {
+    main {
+        resources {
+            srcDir 'build/generated/buildinfo'
+        }
+    }
     sealtool {
         java.srcDir 'tools/seal'
     }
@@ -49,7 +97,7 @@ tasks.register('sealCores', JavaExec) {
                 paths.add(f.absolutePath)
             }
         }
-        File libs = file("build/libs/radar-standalone-${project.version}.jar")
+        File libs = file("build/libs/early-warning-${project.version}.jar")
         if (libs.exists()) {
             paths.add(libs.absolutePath)
         }
@@ -145,6 +193,7 @@ dependencies {
 }
 
 processResources {
+    dependsOn tasks.named('writeBuildInfo')
     filteringCharset = 'UTF-8'
 
     def buildProps = [

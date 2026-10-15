@@ -1,10 +1,20 @@
 """Regression checks for summaries: grouping must not hide distinct root causes."""
 import gzip
+import io
+import sys
 import tempfile
 import unittest
+import zipfile
+from argparse import Namespace
 from pathlib import Path
 
-from workspace import sequential_packets, summarize
+from workspace import (
+    artifact_jar_name,
+    deploy_log,
+    dual_identity_jars,
+    sequential_packets,
+    summarize,
+)
 
 
 class SummaryTests(unittest.TestCase):
@@ -72,5 +82,83 @@ class SummaryTests(unittest.TestCase):
         self.assertEqual(sequential_packets(source), ['First', 'com.mod.FullyQualified', 'Last'])
 
 
+def _write_jar(path: Path, commit: str, dirty: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(path, 'w') as zipped:
+        zipped.writestr(
+            'radaraddon/build.properties',
+            f'version=1.0.0\ncommit={commit}\ndirty={dirty}\nbuilt=2026-10-15T00:00:00Z\n',
+        )
+
+
+class DeployLogTests(unittest.TestCase):
+    def setUp(self):
+        self._err, self._out = io.StringIO(), io.StringIO()
+        self._old_err, self._old_out = sys.stderr, sys.stdout
+        sys.stderr, sys.stdout = self._err, self._out
+
+    def tearDown(self):
+        sys.stderr, sys.stdout = self._old_err, self._old_out
+
+    def _run(self, commit, versions, packs, log_path, note=''):
+        return deploy_log(Namespace(commit=commit, note=note), versions=versions, packs=packs, log_path=log_path)
+
+    def test_rejects_missing_commit(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            failed = self._run('', root, ['pack'], root / 'log.md')
+            self.assertTrue(failed)
+            self.assertIn('--commit', self._err.getvalue())
+
+    def test_rejects_dirty_jar(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            jar = root / 'p' / 'mods' / artifact_jar_name()
+            _write_jar(jar, 'abc123def456', 'true')
+            failed = self._run('abc123def456', root, ['p'], root / 'log.md')
+            self.assertTrue(failed)
+            self.assertIn('dirty', self._err.getvalue())
+            self.assertFalse((root / 'log.md').exists())
+
+    def test_rejects_commit_mismatch(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            jar = root / 'p' / 'mods' / artifact_jar_name()
+            _write_jar(jar, 'abc123def456', 'false')
+            failed = self._run('deadbee', root, ['p'], root / 'log.md')
+            self.assertTrue(failed)
+            self.assertIn('does not match', self._err.getvalue())
+            self.assertFalse((root / 'log.md').exists())
+
+    def test_writes_row_with_eo_protocol(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            log = root / 'log.md'
+            jar = root / 'p' / 'mods' / artifact_jar_name()
+            _write_jar(jar, 'abc123def456', 'false')
+            failed = self._run('abc123def45699', root, ['p'], log)
+            self.assertFalse(failed)
+            text = log.read_text(encoding='utf-8')
+            self.assertIn('eo=4', text)
+            self.assertIn('abc123def45699', text)
+            self.assertIn('main=356', text)
+            self.assertIn('bread=1', text)
+
+    def test_rejects_dual_identity_jars(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            mods = root / 'p' / 'mods'
+            _write_jar(mods / artifact_jar_name(), 'abc123def456', 'false')
+            (mods / 'radar-standalone-1.5.5.jar').write_bytes(b'old')
+            self.assertTrue(dual_identity_jars(mods))
+            failed = self._run('abc123def456', root, ['p'], root / 'log.md')
+            self.assertTrue(failed)
+            err = self._err.getvalue()
+            self.assertIn('radar-standalone', err)
+            self.assertIn('early-warning', err)
+            self.assertFalse((root / 'log.md').exists())
+
+
 if __name__ == '__main__':
     unittest.main()
+

@@ -17,6 +17,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 public final class DsFigurineChannel {
 
 	private static final String PROTOCOL = "5";
+	public static String protocol() { return PROTOCOL; }
 	public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
 			new ResourceLocation("radaraddon", "ds_figurine"),
 			() -> PROTOCOL,

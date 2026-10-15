@@ -1,6 +1,8 @@
-# radaraddon
+# Early Warning 1.0.0
 
-`radaraddon` 是“瓦尔基里大冒险”整合包使用的 Forge 1.20.1 扩展模组，不只是搜索雷达。它同时承载 VS2 舰船传感器、火控与电子战、舰载机、弹药和船坞等系统，并保留了大量整合包兼容层。
+Early Warning（模组 id 仍为 `radaraddon`）是“瓦尔基里大冒险”整合包使用的 Forge 1.20.1 扩展模组。许可证为 All Rights Reserved。`bread/` 移植自 jhf13 的「面包军火库」，经许可使用，版权归 jhf13。
+
+它同时承载 VS2 舰船传感器、火控与电子战、舰载机、弹药和船坞等系统，并保留了大量整合包兼容层。
 
 ## 运行与兼容基线
 
@@ -33,7 +35,7 @@ Set-Location D:\5
 .\gradlew.bat reobfJar --offline
 ```
 
-可部署产物为 `build\libs\radar-standalone-1.5.5.jar`。生产 Forge 需要 reobf 后的 SRG jar，不要只部署未经 reobf 的 Mojmap 产物。
+可部署产物为 `build\libs\early-warning-1.0.0.jar`。生产 Forge 需要 reobf 后的 SRG jar，不要只部署未经 reobf 的 Mojmap 产物。
 
 ## 生产禁区
 

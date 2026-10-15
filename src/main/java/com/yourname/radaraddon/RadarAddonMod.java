@@ -249,6 +249,49 @@ import rbasamoyai.createbigcannons.munitions.config.MunitionPropertiesHandler;
 public class RadarAddonMod {
    public static final String MOD_ID = "radaraddon";
    public static final Logger LOGGER = LoggerFactory.getLogger("radaraddon");
+   public static java.util.Properties BUILD;
+   public static String BUILD_LINE = "Early Warning 1.0.0 build=unknown dirty=true";
+
+   public static String buildVersion() {
+      if (BUILD == null) {
+         BUILD = loadBuildProps();
+      }
+      return BUILD.getProperty("version", "1.0.0");
+   }
+
+   public static String buildCommit() {
+      if (BUILD == null) {
+         BUILD = loadBuildProps();
+      }
+      return BUILD.getProperty("commit", "unknown");
+   }
+
+   static java.util.Properties loadBuildProps() {
+      try (java.io.InputStream in = RadarAddonMod.class.getResourceAsStream("/radaraddon/build.properties")) {
+         return BuildIdentity.load(in);
+      } catch (Exception ignored) {
+         return BuildIdentity.load(null);
+      }
+   }
+
+   static void installBuildIdentity() {
+      BUILD = loadBuildProps();
+      java.util.LinkedHashMap<String, String> protocols = new java.util.LinkedHashMap<>();
+      protocols.put("main", RadarAddonNetwork.protocol());
+      protocols.put("eo", com.yourname.radaraddon.eo.net.EoNetwork.VERSION);
+      protocols.put("munition", com.yourname.radaraddon.munition.runtime.net.MunitionNetwork.protocol());
+      protocols.put("ext", com.yourname.radaraddon.network.ExtNetwork.protocol());
+      protocols.put("rcws", com.yourname.radaraddon.network.RcwsNetwork.protocol());
+      protocols.put("dsAsset", com.yourname.radaraddon.deadlystrike.DsAssetChannel.protocol());
+      protocols.put("dsFigurine", com.yourname.radaraddon.deadlystrike.DsFigurineChannel.protocol());
+      protocols.put("dsPolicy", com.yourname.radaraddon.deadlystrike.DsPolicyChannel.protocol());
+      protocols.put("bread", MianbaosModernwarfareMod.protocol());
+      BUILD_LINE = BuildIdentity.line(BUILD, protocols);
+      LOGGER.info(BUILD_LINE);
+      com.yourname.radaraddon.debug.AgentDebugLog.event(
+            com.yourname.radaraddon.debug.AgentDebugLog.CAT_NET, "INFO", "OK", "BuildIdentity", BUILD_LINE, "{}", null);
+      net.minecraftforge.fml.CrashReportCallables.registerCrashCallable("Early Warning build", () -> BUILD_LINE);
+   }
    public static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, "radaraddon");
    public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, "radaraddon");
    public static final RegistryObject<Item> RAM_SPRAY_ITEM = ITEMS.register(
@@ -1667,6 +1710,7 @@ public class RadarAddonMod {
       com.yourname.radaraddon.vs2.RadarShipForceInducer.register();
       bus.addListener((net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent event) -> event.enqueueWork(
                () -> {
+                  installBuildIdentity();
                   com.yourname.radaraddon.vs2.RadarShipForceInducer.register();
                   com.yourname.radaraddon.bread.cannon.RadarAddonContraptionTypes.prepare();
                   com.yourname.radaraddon.ordnance.OrdinanceTelNestOps.boot();

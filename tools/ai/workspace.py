@@ -6,6 +6,7 @@ import gzip
 import hashlib
 import re
 import sys
+import zipfile
 from collections import Counter
 from pathlib import Path
 from urllib.parse import unquote
@@ -136,7 +137,7 @@ def context(args):
         print('ATTENTION: sequential registration count EXCEEDS 256; check ID wrap/collision immediately. This command does not fix it.')
     elif len(packets) == 256:
         print('ATTENTION: main channel has no sequential 8-bit ID capacity remaining; verify before adding packets.')
-    name = f'radar-standalone-{version}.jar'
+    name = artifact_jar_name()
     files = [('build', ROOT / 'build/libs' / name)] + [(p, VERSIONS / p / 'mods' / name) for p in PACKS]
     for label, path in files:
         if not path.exists():
@@ -166,19 +167,108 @@ def protocol_version() -> str:
     return found.group(1) if found else '?'
 
 
-def deploy_log(args):
+HEX_COMMIT = re.compile(r'^[0-9a-fA-F]{7,}$')
+
+
+def artifact_jar_name(gradle: str | None = None) -> str:
+    text = gradle if gradle is not None else read(ROOT / 'build.gradle')
+    version = re.search(r"(?m)^version\s*=\s*['\"]([^'\"]+)", text)
+    archives = re.search(r"archivesName\s*=\s*['\"]([^'\"]+)", text)
+    ver = version.group(1) if version else 'unknown'
+    name = archives.group(1) if archives else 'early-warning'
+    return f'{name}-{ver}.jar'
+
+
+def protocol_tokens() -> str:
+    specs = (
+        ('main', JAVA / 'network/RadarAddonNetwork.java', r'PROTOCOL_VERSION\s*=\s*"([^"]+)"'),
+        ('eo', JAVA / 'eo/net/EoNetwork.java', r'VERSION\s*=\s*"([^"]+)"'),
+        ('munition', JAVA / 'munition/runtime/net/MunitionNetwork.java', r'VERSION\s*=\s*"([^"]+)"'),
+        ('ext', JAVA / 'network/ExtNetwork.java', r'PROTOCOL\s*=\s*"([^"]+)"'),
+        ('rcws', JAVA / 'network/RcwsNetwork.java', r'PROTOCOL\s*=\s*"([^"]+)"'),
+        ('dsAsset', JAVA / 'deadlystrike/DsAssetChannel.java', r'PROTOCOL\s*=\s*"([^"]+)"'),
+        ('dsFigurine', JAVA / 'deadlystrike/DsFigurineChannel.java', r'PROTOCOL\s*=\s*"([^"]+)"'),
+        ('dsPolicy', JAVA / 'deadlystrike/DsPolicyChannel.java', r'PROTOCOL\s*=\s*"([^"]+)"'),
+        ('bread', JAVA / 'bread/MianbaosModernwarfareMod.java', r'PROTOCOL_VERSION\s*=\s*"([^"]+)"'),
+    )
+    parts = []
+    for key, path, pattern in specs:
+        found = re.search(pattern, read(path))
+        parts.append(f'{key}={found.group(1) if found else "?"}')
+    return ' '.join(parts)
+
+
+def read_jar_build_properties(jar: Path) -> dict | None:
+    try:
+        with zipfile.ZipFile(jar) as zipped:
+            raw = zipped.read('radaraddon/build.properties')
+    except (OSError, zipfile.BadZipFile, KeyError):
+        return None
+    props: dict[str, str] = {}
+    for line in raw.decode('utf-8', errors='replace').splitlines():
+        if not line or line.startswith('#') or '=' not in line:
+            continue
+        key, _, value = line.partition('=')
+        props[key.strip()] = value.strip()
+    return props
+
+
+def commit_matches(arg: str, jar12: str) -> bool:
+    if not arg or not jar12 or jar12 == 'unknown':
+        return False
+    a, jar = arg.lower(), jar12.lower()
+    return a.startswith(jar) or jar.startswith(a)
+
+
+def dual_identity_jars(mods: Path) -> bool:
+    if not mods.is_dir():
+        return False
+    old = list(mods.glob('radar-standalone-*.jar'))
+    new = list(mods.glob('early-warning-*.jar'))
+    return bool(old) and bool(new)
+
+
+def deploy_reject(commit: str, props: dict | None) -> str | None:
+    if not commit or not HEX_COMMIT.match(commit):
+        return 'need --commit of at least 7 hex digits'
+    if props is None:
+        return 'jar has no radaraddon/build.properties'
+    jar12 = props.get('commit', '')
+    if not jar12 or jar12 == 'unknown':
+        return 'jar commit is unknown'
+    if props.get('dirty', '').lower() == 'true':
+        return 'jar is dirty'
+    if not commit_matches(commit, jar12):
+        return 'commit does not match jar'
+    return None
+
+
+def deploy_log(args, versions: Path | None = None, packs: list[str] | None = None, log_path: Path | None = None):
     from datetime import datetime
-    log = ROOT / 'docs/ai/deploy-log.md'
-    proto = protocol_version()
+    log = log_path if log_path is not None else ROOT / 'docs/ai/deploy-log.md'
+    roots = versions if versions is not None else VERSIONS
+    pack_names = packs if packs is not None else PACKS
     note = getattr(args, 'note', '') or ''
-    commit = getattr(args, 'commit', '') or '推断：未给提交'
+    commit = getattr(args, 'commit', '') or ''
+    if not HEX_COMMIT.match(commit):
+        print('ERROR: --commit required (at least 7 hex digits)', file=sys.stderr)
+        return True
+    name = artifact_jar_name()
+    proto = protocol_tokens()
     now = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
     rows = []
-    for pack in PACKS:
-        path = VERSIONS / pack / 'mods' / 'radar-standalone-1.5.5.jar'
-        if not path.exists():
-            rows.append(f'| {now} | `{pack}` | — | missing | {proto} | {commit} | {note} |')
-            continue
+    for pack in pack_names:
+        mods = roots / pack / 'mods'
+        if dual_identity_jars(mods):
+            print('ERROR: both radar-standalone-*.jar and early-warning-*.jar in', mods, file=sys.stderr)
+            print('delete only the old radar-standalone jar', file=sys.stderr)
+            return True
+        path = mods / name
+        props = read_jar_build_properties(path) if path.exists() else None
+        reason = deploy_reject(commit, props)
+        if reason:
+            print('ERROR:', reason, path, file=sys.stderr)
+            return True
         rows.append(
             f'| {now} | `{pack}/mods/{path.name}` | {path.stat().st_size} | `{digest(path).upper()}` | {proto} | {commit} | {note} |'
         )
@@ -190,6 +280,7 @@ def deploy_log(args):
     print('appended', len(rows), 'rows to', log)
     for row in rows:
         print(row)
+    return False
 
 
 def check(_args):
@@ -256,7 +347,7 @@ def main():
     sub.add_parser('check', help='validate context budgets and local Markdown links').set_defaults(run=check)
     d = sub.add_parser('deploy-log', help='append three-pack jar SHA rows to docs/ai/deploy-log.md')
     d.add_argument('--note', default='', help='row note')
-    d.add_argument('--commit', default='', help='source commit; mark 推断 if guessed')
+    d.add_argument('--commit', required=True, help='source commit; required, matched against jar build.properties')
     d.set_defaults(run=deploy_log)
     args = parser.parse_args()
     try:

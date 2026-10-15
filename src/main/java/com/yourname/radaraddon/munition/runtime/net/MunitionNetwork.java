@@ -22,6 +22,7 @@ import java.util.*;
 public final class MunitionNetwork {
     // Layout bytes and authoritative motor state require the same build on both ends.
     private static final String VERSION = "6";
+    public static String protocol() { return VERSION; }
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(RadarAddonMod.MOD_ID, "munition"), () -> VERSION, VERSION::equals, VERSION::equals);
     private static final Map<ServerLevel, MunitionAudience> WORLDS = new WeakHashMap<>();

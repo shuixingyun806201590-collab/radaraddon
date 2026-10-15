@@ -11,6 +11,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 public final class RcwsNetwork {
 
     private static final String PROTOCOL = "1";
+    public static String protocol() { return PROTOCOL; }
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("radaraddon", "rcws"),
             () -> PROTOCOL,

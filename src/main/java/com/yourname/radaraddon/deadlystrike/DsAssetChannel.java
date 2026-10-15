@@ -12,6 +12,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 public final class DsAssetChannel {
 
 	private static final String PROTOCOL = "7";
+	public static String protocol() { return PROTOCOL; }
 	public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
 			new ResourceLocation("radaraddon", "ds_assets_v2"),
 			() -> PROTOCOL,
