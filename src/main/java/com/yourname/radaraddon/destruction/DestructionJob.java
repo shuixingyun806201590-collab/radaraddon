@@ -140,23 +140,27 @@ public final class DestructionJob {
     CompoundTag save(){
         CompoundTag n=header();
         n.putInt("fmt",2);
-        boolean commitPhase=commits!=null;
+        // Contact jobs never enter the ray phase; keep the open cell so accumulated dose survives reload.
+        List<DestructionCell> table=commits!=null?commits:contact&&!cells.isEmpty()?new ArrayList<>(cells.values()):null;
+        boolean commitPhase=table!=null;
         n.putBoolean("commitPhase",commitPhase);
         if(!commitPhase){n.putInt("ray",0);return n;}
         n.putInt("ray",ray);n.putInt("commit",commit);n.putBoolean("filtered",eventsFiltered);
-        int m=commits.size();
+        int m=table.size();
         long[] pos=new long[m],ship=new long[m];int[] doseBits=new int[m],dimIndex=new int[m];
-        List<String> dims=new ArrayList<>();ListTag states=new ListTag();byte[] kinetic=new byte[m];
+        List<String> dims=new ArrayList<>();ListTag states=new ListTag();byte[] kinetic=new byte[m],committed=new byte[m],stale=new byte[m];
         for(int i=0;i<m;i++){
-            DestructionCell c=commits.get(i);
+            DestructionCell c=table.get(i);
             pos[i]=c.ref.position();ship[i]=c.ref.shipId();doseBits[i]=Float.floatToIntBits((float)c.dose);
             dimIndex[i]=dimIndex(dims,c.ref.dimension());
             states.add(NbtUtils.writeBlockState(c.state));
             kinetic[i]=c.kinetic?(byte)1:0;
+            committed[i]=c.committed?(byte)1:0;
+            stale[i]=c.stale?(byte)1:0;
         }
         n.putLongArray("pos",pos);n.putLongArray("ship",ship);n.putIntArray("doseBits",doseBits);n.putIntArray("dimIndex",dimIndex);
         ListTag dimTags=new ListTag();for(String dim:dims){CompoundTag a=new CompoundTag();a.putString("dim",dim);dimTags.add(a);}n.put("dims",dimTags);
-        n.put("state",states);n.putByteArray("kinetic",kinetic);return n;
+        n.put("state",states);n.putByteArray("kinetic",kinetic);n.putByteArray("committed",committed);n.putByteArray("stale",stale);return n;
     }
 
     private CompoundTag header(){
@@ -190,13 +194,17 @@ public final class DestructionJob {
         long[] pos=n.getLongArray("pos"),ship=n.getLongArray("ship");int[] doseBits=n.getIntArray("doseBits"),dimIndex=n.getIntArray("dimIndex");
         ListTag dims=n.getList("dims",Tag.TAG_COMPOUND),states=n.getList("state",Tag.TAG_COMPOUND);byte[] kinetic=n.getByteArray("kinetic");
         job.commits=new ArrayList<>(pos.length);
+        byte[] committed=n.getByteArray("committed"),stale=n.getByteArray("stale");
         for(int i=0;i<pos.length;i++){
             String dim=i<dimIndex.length&&dimIndex[i]>=0&&dimIndex[i]<dims.size()?dims.getCompound(dimIndex[i]).getString("dim"):"";
             var ref=new DamageCellRef(dim,i<ship.length?ship[i]:0,pos[i]);
             var state=NbtUtils.readBlockState(level.registryAccess().lookupOrThrow(Registries.BLOCK),i<states.size()?states.getCompound(i):new CompoundTag());
             var cell=new DestructionCell(ref,state,0,0,List.of(),false);
             cell.dose=i<doseBits.length?Float.intBitsToFloat(doseBits[i]):0;
-            cell.committed=i<job.commit;cell.kinetic=i<kinetic.length&&kinetic[i]!=0;
+            cell.kinetic=i<kinetic.length&&kinetic[i]!=0;
+            // Per-cell flags: plugin-filtered cells sit past the cursor and must not become a live blast after reload.
+            cell.committed=committed.length==pos.length?committed[i]!=0:i<job.commit;
+            cell.stale=stale.length==pos.length&&stale[i]!=0;
             job.commits.add(cell);job.cells.put(ref,cell);
         }
         return job;

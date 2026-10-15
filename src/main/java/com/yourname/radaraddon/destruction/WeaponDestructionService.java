@@ -356,10 +356,10 @@ public final class WeaponDestructionService extends SavedData {
             int before=job.commit;
             boolean done;
             try{done=job.step(service,level);}
-            catch(Throwable t){
-                INDEX.remove(job);service.jobs.remove(job);
+            catch(Exception t){
+                INDEX.drop(job,service.jobs,service.pendingContacts);
                 if(!job.contact)service.remember(job.request.id());
-                RadarAddonMod.LOGGER.warn("破坏任务失败 id={}: {}",job.request.id(),t.toString());
+                RadarAddonMod.LOGGER.warn("破坏任务失败 id="+job.request.id(),t);
                 active.remove(index);blocked.remove(job);continue;
             }
             visits++;if(job.commit>before)commits++;
@@ -379,12 +379,12 @@ public final class WeaponDestructionService extends SavedData {
     }
 
     private static boolean heldBack(ArrayDeque<DestructionJob> queue,DestructionJob job){
-        if(job.ray>0||job.t>=0||job.commits!=null)return false;
+        if(DestructionSchedule.started(job.ray,job.t,job.commits!=null))return false;
         double ar=job.request.profile().radius();Vec3 a=job.request.center();
         for(DestructionJob earlier:queue){
             if(earlier==job)return false;
             double br=earlier.request.profile().radius();Vec3 b=earlier.request.center();
-            if(DestructionSchedule.boxesOverlap(a.x,a.y,a.z,ar,b.x,b.y,b.z,br))return true;
+            if(DestructionSchedule.waitForEarlierOverlap(false,true,DestructionSchedule.boxesOverlap(a.x,a.y,a.z,ar,b.x,b.y,b.z,br)))return true;
         }
         return false;
     }
@@ -392,7 +392,7 @@ public final class WeaponDestructionService extends SavedData {
     private void remember(UUID id){completed.add(id);while(completed.size()>8192)completed.remove(completed.iterator().next());}
     public boolean claimTerminal(UUID id){if(completed.contains(id))return false;remember(id);setDirty();return true;}
     public boolean completed(UUID id){return completed.contains(id);}
-    @SubscribeEvent public static void stop(ServerStoppedEvent event){LIVE.clear();roundRobin=0;}
+    @SubscribeEvent public static void stop(ServerStoppedEvent event){LIVE.clear();roundRobin=0;INDEX.clear();}
 
     public String diagnostics(){long[] sorted=Arrays.copyOf(timings,timingCount);Arrays.sort(sorted);long p95=timingCount==0?0:sorted[(int)Math.ceil(timingCount*.95)-1];return "jobs="+jobs.size()+" submitted="+submitted+" finished="+finished+" duplicate="+duplicates+" unknown="+unknown+" applied="+applied+" stale="+stale+" visits="+lastVisits+" commits="+lastCommits+" globalUs="+lastNanos/1000+" activeP95Us="+p95/1000+" maxUs="+maxNanos/1000+" maxDelayTicks="+maxDelay;}
 

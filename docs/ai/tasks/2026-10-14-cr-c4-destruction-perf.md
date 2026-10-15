@@ -24,5 +24,12 @@
 
 ## 结果（2026-10-14，`cr-c4-destruction-perf`）
 - 射线：`he(2)=128`，`he(10)=1536`。128 与 1536 的总剂量比落在 0.75–1.25。旧墙面、远船坞、旋转、硬度断言未放宽。
-- `blockChanged` 走每维度格子索引；域缓存 `ServerLevel`。schema 2 只存请求和提交表（位置 `long[]`、剂量 float bits、游标、方块状态），completed 为 `long[]`。schema 1 仍按旧快照续跑。未知 schema 原样回存。积压每 8 个任务把射线数减半，下限 128。重叠任务按到达顺序等前一个开始射线后再跑。无包围盒的船等满 200 次后移出。单任务异常只丢掉该任务。
-- `python tools/ai/test_weapon_destruction.py` PASS。场景：墙面、中途读档、提交游标、远船坞、旋转、硬度、射线预算、重叠、schema。覆盖 `DestructionSchedule`、`DestructionJob`、`WarheadDestructionProfile`、`DestructionMath`、`DestructionDomain`。`compileJava --offline` 通过。游戏内未测，留给 G3。未打包，未推 main。
+- `blockChanged` 走每维度格子索引；域缓存 `ServerLevel`。schema 2 只存请求和提交表（位置 `long[]`、剂量 float bits、游标、方块状态），completed 为 `long[]`。schema 1 仍按旧快照续跑。未知 schema 原样回存。积压每 8 个任务把射线数减半，下限 128。重叠任务按到达顺序等前一个**完成并离队**后再跑（不是“开始射线”）。无包围盒的船等满 200 次后移出。单任务异常只丢掉该任务。
+
+## 审查返修（2026-10-15，合并前）
+- 接触任务连同格子一起写入 schema 2；读档后剂量还在，不会变成威力 1 空爆炸。
+- 提交表逐格保存 `committed`/`stale`；插件剔掉但排在游标后面的格子读档后仍跳过。
+- `ServerStoppedEvent` 清空静态 `INDEX`，避免单机换存档后旧格子和服务对象留在内存。
+- 任务异常：`catch (Exception)` 打堆栈；接触任务移出 `pendingContacts`；不吞 `Error`。删除生产未用的 `DestructionSchedule.guard`。
+- 测试补：schema 1 快照续跑、弹坑（dose≥1：1536 射线 1637 格 / 128 射线 551 格）、排队等到完成、格子索引、异常隔离。`python tools/ai/test_weapon_destruction.py` PASS，3155 项。覆盖类加上 `DestructionCellIndex`。
+- 不合 `integrate-20261014`；`WeaponDestructionService`/`DestructionJob` 与整合包冲突仍须手工解，保留本分支按时间等待无包围盒船的那套。游戏内仍交 G3，运行待验。jar `8E393EE9…` 57789810，协议仍本分支基线。未覆盖三包（现跑整合 356）。

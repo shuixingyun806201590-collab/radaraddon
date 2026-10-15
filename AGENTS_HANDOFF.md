@@ -1,8 +1,9 @@
 # 当前交接（短索引，禁止追加长流水）
 
-更新时间：2026-10-14；维护本页前先重读，只修改自己的条目。
+更新时间：2026-10-15；维护本页前先重读，只修改自己的条目。
 
 ## 当前任务与范围
+- 本会话 / Grok：**待审查** C4 五项返修，分支 `cr-c4-destruction-perf`。[C4](docs/ai/tasks/2026-10-14-cr-c4-destruction-perf.md)。不占共享文件。不合 `integrate-20261014`。未覆盖三包。
 - `eo-tgp-g1-g6` / Grok：[占用](docs/ai/tasks/2026-10-14-eo-tgp-feel-grok.md) G1–G6 已构建三包，运行待验。不占 `RadarAddonNetwork`/`ShipYardOps`。不抢 G4/C8/C9。
 - GPT：[破坏候选版/待验](docs/ai/tasks/2026-10-13-weapon-destruction.md)：三包1BC157C8已备份部署；保留Cursor C3/H1/H2；3093回归/54入口源码过，游戏、压力及剩余架构缺口未过。D:/5其他工作不合并。
 - Claude修破坏5项(未构建)；Grok实测:[卡](docs/ai/tasks/2026-10-13-weapon-destruction-grok-test.md)
@@ -37,9 +38,9 @@
 `RadarAddonNetwork`、`ShipYardOps`、`ShipYardSnapshot`、`RecycleBinScreen`、`LaserPodRackScan`、`NukeSpectacleRenderer`。
 
 ## 最近结果（最多 3 条）
+- 2026-10-15 Grok：C4 审查五项已改（接触存档、逐格 committed、INDEX 停服清空、异常隔离、删 guard）。3155 项替身过。运行待验。未覆盖三包。
 - 2026-10-13 GPT：补齐探针角度、停追锁存及回转历史统计；S1/S2静态通过。未测试/构建/部署。
-- 2026-10-12 GPT验收：修虚拟IR寻的、重复接入解析、点火错峰和尾烟。final_runtime36、registry65、client141、原核心/存档回归通过；封存g4core9408。GitHub main获用户授权；实机未验。
-- 2026-10-12：G3 低空哑弹替身仍有效。地形高度第3–7项未做。
+- 2026-10-12：G3 低空哑弹替身仍有效。地形高度第3–7项未做。见 [地形后续卡](docs/ai/tasks/2026-10-12-munition-terrain-followup.md)。
 
 ## 去哪里查
 - 重要修复经验：[索引](工作经验/INDEX.md)；过程/失败试法在本任务卡，原始日志保留原路径。

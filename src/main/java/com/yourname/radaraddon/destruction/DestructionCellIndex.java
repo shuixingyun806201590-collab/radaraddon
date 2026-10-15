@@ -43,6 +43,17 @@ final class DestructionCellIndex {
 		}
 	}
 
+	/** Drop a failed job from the cell index, the live queue, and the open-contact map. */
+	void drop(DestructionJob job, java.util.Collection<DestructionJob> jobs, Map<DamageCellRef, DestructionJob> contacts) {
+		remove(job);
+		if (jobs != null) jobs.remove(job);
+		if (contacts != null) contacts.values().remove(job);
+	}
+
+	void clear() {
+		byDim.clear();
+	}
+
 	static final class Hit {
 		final DestructionCell cell;
 		final WeaponDestructionService service;
