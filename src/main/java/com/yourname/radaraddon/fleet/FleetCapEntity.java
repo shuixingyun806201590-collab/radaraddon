@@ -17,6 +17,19 @@ public class FleetCapEntity extends Entity {
  private static final EntityDataAccessor<Integer> STYLE=SynchedEntityData.defineId(FleetCapEntity.class,EntityDataSerializers.INT);
  private BlockPos launcher=BlockPos.ZERO;
  private int cell;
+ private int lerpSteps;
+ private double lerpX,lerpY,lerpZ;
+ private float lerpYaw,lerpPitch;
+ @Override public void lerpTo(double x,double y,double z,float yaw,float pitch,int steps,boolean teleport){
+  if(teleport){setPos(x,y,z);setYRot(yaw);setXRot(pitch);lerpSteps=0;return;}
+  lerpX=x;lerpY=y;lerpZ=z;lerpYaw=yaw;lerpPitch=pitch;lerpSteps=Math.max(1,steps);
+ }
+ private void clientTick(){
+  if(lerpSteps<=0)return;
+  double t=1.0/lerpSteps;setPos(getX()+(lerpX-getX())*t,getY()+(lerpY-getY())*t,getZ()+(lerpZ-getZ())*t);
+  setYRot(getYRot()+net.minecraft.util.Mth.wrapDegrees(lerpYaw-getYRot())*(float)t);
+  setXRot(getXRot()+net.minecraft.util.Mth.wrapDegrees(lerpPitch-getXRot())*(float)t);lerpSteps--;
+ }
  private long expires;
  public FleetCapEntity(EntityType<? extends FleetCapEntity> t,Level l){super(t,l);}
  @Override protected void defineSynchedData(){entityData.define(STYLE,0);}
@@ -29,7 +42,7 @@ public class FleetCapEntity extends Entity {
  @Override public boolean canBeHitByProjectile(){return false;}
  @Override public boolean isPickable(){return true;}
  @Override public void tick(){
-  super.tick();if(level().isClientSide)return;
+  super.tick();if(level().isClientSide){clientTick();return;}
   if(level().getGameTime()>=expires){discard();return;}
   // Brief cosmetic clearance out of the coarse launcher cells, then ordinary block collision.
   noPhysics=tickCount<=4;Vec3 v=getDeltaMovement().add(0,-.04,0);move(MoverType.SELF,v);

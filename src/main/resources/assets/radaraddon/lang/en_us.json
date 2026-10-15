@@ -1510,5 +1510,6 @@
   "itemGroup.radaraddon.fleet_missiles": "Fleet missiles and launchers",
   "fleet.radaraddon.round_stats": "Game range %s blocks / max speed %s blocks/s / warhead tier %s",
   "fleet.radaraddon.launcher_status": "Cell %s | Loaded %s/%s %s; sneak-use selects, empty hand toggles lid, redstone fires",
-  "fleet.radaraddon.space_required": "Launcher space is occupied or unloaded. 3S14 needs a 4x2 shaft nine blocks below its deck."
+  "fleet.radaraddon.space_required": "Not enough space: the full loaded footprint must be clear. Shift-placing 3S14 requires a 9-block empty shaft below.",
+  "fleet.radaraddon.vls_placement": "Place on the bottom; Shift-place at deck level with a 9-block empty shaft below."
 }

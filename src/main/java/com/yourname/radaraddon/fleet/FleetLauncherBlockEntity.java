@@ -110,6 +110,9 @@ public class FleetLauncherBlockEntity extends BlockEntity {
   }
   if(from==null||tip==null||!Double.isFinite(from.lengthSqr())){cancel(ace,local);return;}
   Vec3 dir=tip.subtract(from).normalize();
+  Vec3 heading=worldPoint(base.add(Vec3.atLowerCornerOf(getBlockState().getValue(FleetLauncherBlock.FACING).getNormal())),ace,original);
+  if(heading!=null)FleetFlight.course(arrow,heading.subtract(from));
+  arrow.getPersistentData().putBoolean("FleetVerticalLaunch",kind().vertical());
   if(!FleetLaunch.spawn(sl,arrow,original,from,dir)){cancel(ace,local);return;}
   mask=FleetMagazine.commit(mask,pendingCell,true);selected=(pendingCell+1)%kind().cells;pendingCell=-1;pending=new CompoundTag();
   setCount(ace,local);
@@ -147,6 +150,8 @@ public class FleetLauncherBlockEntity extends BlockEntity {
   Vec3 sideWorld=worldPoint(pos.add(side),ace,original);if(sideWorld==null||!Double.isFinite(sideWorld.lengthSqr()))return false;
   cap.setup(kind(),cell,original,world,tip.subtract(world).normalize(),sideWorld.subtract(world).normalize());
   if(!sl.addFreshEntity(cap))return false;
+  sl.playSound(null,world.x,world.y,world.z,net.minecraft.sounds.SoundEvents.IRON_TRAPDOOR_OPEN,net.minecraft.sounds.SoundSource.BLOCKS,1.4f,.65f);
+  sl.playSound(null,world.x,world.y,world.z,net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE,net.minecraft.sounds.SoundSource.BLOCKS,.35f,1.8f);
   capGone|=1<<cell;capIds[cell]=cap.getUUID();changed(ace,local);return true;
  }
  public boolean restoreCap(int cell,java.util.UUID expected){return restoreCap(cell,expected,null,worldPosition);}

@@ -1,5 +1,5 @@
 # 当前交接（短索引，禁止追加长流水）
-- 新模型返修 / GPT：D:/5-missile-models，`fix/fleet-model-runtime`；壳体缺面、铰链/抛盖、碰撞占位、悬空、尾烟与玛瑙开翼。卡 `docs/ai/tasks/2026-10-16-fleet-runtime-fixes.md`，游戏/独立审查待验，暂不覆盖整合包。
+- 新模型返修 / GPT：D:/5-missile-models，`fix/fleet-model-runtime` PR #5；第二轮动力/朝向、全占位红石、3S14放置、物品显示/透光、长钉碰撞、玛瑙装弹/抛盖。fleet协议3；32组飞行、3476结构/信号/碰撞测试通过；实机/独立审查待验。卡 `docs/ai/tasks/2026-10-16-fleet-runtime-fixes.md`。
 
 更新时间：2026-10-15；维护本页前先重读，只修改自己的条目。
 旧会话长指令可能仍在上下文：请重新读根 AGENTS。

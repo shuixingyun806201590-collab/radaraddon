@@ -3,7 +3,6 @@ package com.yourname.radaraddon.fleet;
 import com.yourname.radaraddon.MissileFlightProfile;
 import com.yourname.radaraddon.flight.FlightAeroCoeff;
 import net.minecraft.world.entity.Entity;
-import net.minecraftforge.registries.ForgeRegistries;
 /** Game balance only; BPT, ticks, blocks. No real weapon performance claim. */
 public enum FleetRound {
     HARPOON("rgm84_harpoon", 3.2, .035, 80, 1000, 8000, 20),
@@ -20,7 +19,7 @@ public enum FleetRound {
     public byte rackKind() { return (byte)(this==SPIKE?33:5); }
     public MissileFlightProfile profile() {
         return new MissileFlightProfile(this==SPIKE?6:4,thrust,speed,.8,75,false,false,
-            boost,burn,1.25,.9995,.994,.012,this==SPIKE?110:85,this==SPIKE?135:110,1.2,
+            boost,burn,1.25,.9995,.994,.012,this==SPIKE?110:85,this==SPIKE?135:110,.4,
             FlightAeroCoeff.balance(thrust,speed),.003);
     }
     public static FleetRound of(Entity e) {

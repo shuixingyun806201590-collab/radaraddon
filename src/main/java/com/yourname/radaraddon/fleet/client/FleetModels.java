@@ -81,6 +81,9 @@ public final class FleetModels {
    else if(k==FleetLauncherKind.ONIKS_TWIN){root.getChild("left_front_cap").visible=(capGone&1)==0;root.getChild("right_front_cap").visible=(capGone&2)==0;}
    else if(k==FleetLauncherKind.ONIKS_TUBE)root.getChild("front_cap").visible=(capGone&1)==0;
   });
+  if(k==FleetLauncherKind.ONIKS_TUBE||k==FleetLauncherKind.ONIKS_TWIN){for(int i=0;i<k.cells;i++)if((mask&(1<<i))!=0){
+   p.pushPose();if(k.cells==2)p.translate(i==0?-.65:.65,0,0);draw(FleetVisual.ONIKS_STOWED,p,b,light,overlay,null);p.popPose();
+  }}
   if(k==FleetLauncherKind.VLS){for(int i=0;i<8;i++)if((mask&(1<<i))!=0&&hatch[i]>0){p.pushPose();p.translate(-1.38+.92*(i%4),3.85,i<4?-.46:.46);draw(FleetVisual.ONIKS_STOWED,p,b,light,overlay,null);p.popPose();}}
   if(k==FleetLauncherKind.SPIKE_BOX||k==FleetLauncherKind.SPIKE_TWIN){for(int i=0;i<k.cells;i++)if((mask&(1<<i))!=0&&hatch[i]>0){p.pushPose();if(k.cells==2)p.translate(i==0?-.192:.192,0,0);draw(FleetVisual.SPIKE_STOWED,p,b,light,overlay,null);p.popPose();}}
   if(k==FleetLauncherKind.TERMIT_BOX&&mask!=0){p.pushPose();p.translate(0,0,2);p.mulPose(Axis.XP.rotationDegrees(-11.5f));draw(FleetVisual.TERMIT,p,b,light,overlay,null);p.popPose();}

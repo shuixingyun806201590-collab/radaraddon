@@ -16,11 +16,13 @@ public class FleetCruisemissileEntity extends CruisemissiletansheEntity {
     }
     @Override protected void defineSynchedData(){super.defineSynchedData();entityData.define(AGE,0);}
     public int flightAge(){return entityData.get(AGE);}
-    @Override public void tick(){super.tick();if(!level().isClientSide&&!isRemoved()){
+    @Override public void tick(){float previousYaw=getYRot(),previousPitch=getXRot();super.tick();
+     if(level().isClientSide){FleetFlight.clientPose(this,previousYaw,previousPitch);return;}
+     if(!isRemoved()){
      com.yourname.radaraddon.munition.MissileBurnout.tick(this);
      if(getPersistentData().getLong("radaraddon_flight_step")!=level().getGameTime()
         && !com.yourname.radaraddon.guidance.GuidanceAuthority.ownsSteering(this))
-         com.yourname.radaraddon.flight.FlightPublisher.hold(this);
+         FleetFlight.hold(this);
      entityData.set(AGE,flightAge()+1);FleetExhaust.tick(this);
     }}
     @Override public void addAdditionalSaveData(CompoundTag n){super.addAdditionalSaveData(n);n.putInt("FleetFlightAge",flightAge());}

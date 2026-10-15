@@ -14,7 +14,7 @@ public class FleetMissileRenderer<T extends Entity> extends EntityRenderer<T> {
  @Override public ResourceLocation getTextureLocation(T e){return FleetModels.missile(FleetRound.of(e)).texture;}
  @Override public void render(T e,float yaw,float pt,PoseStack p,MultiBufferSource b,int light){
   float age=e instanceof FleetCruisemissileEntity f?f.flightAge():((SpikeTvguidedEntity)e).flightAge();
-  p.pushPose();p.mulPose(Axis.YP.rotationDegrees(Mth.rotLerp(pt,e.yRotO,e.getYRot())));p.mulPose(Axis.XP.rotationDegrees(-90-Mth.lerp(pt,e.xRotO,e.getXRot())));
+  p.pushPose();p.mulPose(Axis.YP.rotationDegrees(Mth.rotLerp(pt,e.yRotO,e.getYRot())));p.mulPose(Axis.XP.rotationDegrees(-90-Mth.rotLerp(pt,e.xRotO,e.getXRot())));
   FleetModels.missile(FleetRound.of(e),age+pt,p,b,light,OverlayTexture.NO_OVERLAY);p.popPose();super.render(e,yaw,pt,p,b,light);
  }
 }
