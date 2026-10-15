@@ -3,7 +3,7 @@
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 > 零返工一次通过 +10 分（[scoreboard](../scoreboard.md)）。报告与事实不符、删验收、没推送说推送，扣分比返工重。
 
-- 状态：草稿（待审卡）
+- 状态：可开工（2026-10-15 Fable 审卡通过）
 - 来源：[PL-001](../plans/PL-001-review-20261015.md) #10；正式化旧卡 [G1](2026-10-14-cr-g1-munition-stress.md) 的第 0 步与场景 1–2（G1 场景 3–6 不在本卡）
 - 执行：Claude Sonnet 5.5 / 高（碰存档读数）；允许替代：无
 - 准入：执行者能推送 GitHub、能在检出根目录用 JDK 17 跑 `python3 tools/ai/test_munition_*.py`；`compileJava --offline` / `reobfJar --offline`（含 sealCores）由 Grok 4.6 在本机 `D:/5` 跑，输出贴第 6 段。做不到不许接
@@ -127,3 +127,5 @@
 - 齐射不支持 kind 5（缺装配快照），命令遇到 kind 5 直接拒绝并说明原因。
 
 ## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）
+
+**审卡 2026-10-15 Fable 5.1：通过，可开工**（[记录](../reviews/2026-10-15-cards-ew08-ew10-ew11-fable.md)）。命令现状、接管条件、`MunitionSavedData.records` 是运行时活表（停服时读到的就是内存态，与存盘只差"未终止"过滤）、`generation+1`、租约常数全部核实。齐射不自动开开关、失败带堆栈，正好补 EW-07 D5/D6。第 7 段 `ServerStoppingEvent` 顺序由执行者核实的写法正确。

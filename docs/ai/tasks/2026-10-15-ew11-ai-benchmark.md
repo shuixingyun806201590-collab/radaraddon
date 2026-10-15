@@ -3,7 +3,7 @@
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 > 零返工一次通过 +10 分（[scoreboard](../scoreboard.md)）。报告与事实不符、删验收、没推送说推送，扣分比返工重。
 
-- 状态：草稿（待审卡）
+- 状态：可开工（2026-10-15 Fable 审卡通过；W3 已改为只加场景）
 - 来源：[PL-001](../plans/PL-001-review-20261015.md) #11；正式化旧卡 [G6](2026-10-14-cr-g6-ai-benchmark.md) 的第 0 步与场景 1；[PL-004](../plans/PL-004-ai-strike-20261015.md) W3 在本卡第 0 步上加场景
 - 执行：Claude Sonnet 5.5 / 中；允许替代：无
 - 准入：执行者能推送 GitHub、能在检出根目录用 JDK 17 跑 `python3 tools/ai/test_*.py`；`compileJava --offline` / `reobfJar --offline`（含 sealCores）由 Grok 4.6 在本机 `D:/5` 跑，输出贴第 6 段。做不到不许接
@@ -154,3 +154,5 @@
 - "C9 关"的对照包不进三包，只在本机单独实例里跑，结果标"对照包，非整合线"。
 
 ## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）
+
+**审卡 2026-10-15 Fable 5.1：通过，可开工**（[记录](../reviews/2026-10-15-cards-ew08-ew10-ew11-fable.md)）。C8 事件字段、队伍解析、空战脑判据、TAOV 生成路径、竞技场工具全部核实；`server.tickTimes` 在 1.20.1 官方映射里是公开 `long[100]`，可用。"只量不调"、不引 C9 类、`piloted` 挡非本模组 AI，这三条让数字能当门槛用。W3 第 0 步归本卡：W3 卡头已记，等本卡合入后由 Fable 按 `.properties` 格式改写 W3 第 3/4 段（两个场景、`static=true` 船目标、追加 `radarRadiatingTicks`/`radarSilentWindows` 两列、"目标船被毁即结束"条件）。

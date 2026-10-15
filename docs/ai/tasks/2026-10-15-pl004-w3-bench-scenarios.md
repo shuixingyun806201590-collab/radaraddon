@@ -3,7 +3,7 @@
 > 给执行者：这是"量尺"，不是 AI 改动。没有它，W4–W9 的任何效果都只是感觉。先把 G6 第 0 步的命令做出来，再加两个场景并跑出**现状基线**（现在的 AI 还不会 SEAD，基线就是它现在的样子）。
 > 零返工一次通过 +10；只挑好看的场景报数 −8。
 
-- 状态：待开工（1.1 期间可做）
+- 状态：**待改写**（2026-10-15 用户定：G6 第 0 步 `/radar_bench` 归 [EW-11](2026-10-15-ew11-ai-benchmark.md)，本卡不再自己做命令、JSON 场景与 CSV。等 EW-11 合入后 Fable 按它的 `.properties` 场景格式改写第 3/4 段：只加 `sead_4v1`、`torp_2v1` 两个场景文件（`static=true` 船目标），给 EW-11 的 CSV 追加 `radarRadiatingTicks`、`radarSilentWindows` 两列，加 `endOnTargetLost` 结束条件；`TacticalBudget` 读数不做。改写前不开工）
 - 来源：[PL-004](../plans/PL-004-ai-strike-20261015.md) W3；吸收 [G6](2026-10-14-cr-g6-ai-benchmark.md) 第 0 步（至今无人实现）
 - 执行：Grok 4.7 / xhigh（本机，要开竞技场维度跑局）；允许替代：无
 - 准入：本机能 `reobfJar --offline` 并进单人世界；有竞技场维度与至少两份可用的 AI 蓝图（战斗机、雷达船、驱逐舰）
