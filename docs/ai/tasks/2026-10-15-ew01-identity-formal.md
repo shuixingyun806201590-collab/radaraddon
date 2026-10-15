@@ -22,7 +22,7 @@
 5. 游戏内（交 EW-02 实测清单）：日志身份行与部署日志提交号一致；模组列表 Early Warning 1.0.0；旧存档照常进；按住 F3+C 10 秒触发调试崩溃，崩溃报告含 `Early Warning build` 段；`agent.jsonl` 有同一身份行；遥测文件头 `mod=1.0.0`、`commit` 与身份行一致、`proto=356`；创造栏和按键分类显示"预警线 · …" / "Early Warning: …"。
 
 ## 5 自检（交付前逐条勾）
-- [x] 已推送，提交号：见分支 `ew01-identity` HEAD（本卡填写后推送）
+- [x] 已推送，提交号：填写后推送 `ew01-identity`（见第 6 段提交列表）
 - [x] compileJava / reobfJar 输出末几行
 - [x] 验收 1、2 通过数；验收 1 的反例失败输出
 - [x] 无吞异常；`BuildIdentity` 读失败走 unknown 而不是抛出
@@ -63,7 +63,17 @@ Implementation-Version: 1.0.0
 Implementation-Commit: fc7fa00a99ca
 ```
 
-第二次 `reobfJar` 的包内 commit 见本段稍后补记（本提交之后再打一次包）。
+第二次（提交 `d73fcc9d3eba`，干净树，`BUILD SUCCESSFUL in 1m 3s`，writeBuildInfo 未 UP-TO-DATE）：
+```
+version=1.0.0
+commit=d73fcc9d3eba
+dirty=false
+built=2026-10-15T08:51:28.878269800Z
+Implementation-Title: Early Warning
+Implementation-Version: 1.0.0
+Implementation-Commit: d73fcc9d3eba
+```
+包内 commit 已从 `fc7fa00a99ca` 变成 `d73fcc9d3eba`。
 
 基线 `RackSeekerTile` 误 import `client.screen.HeadTrackRenderer`（类在 `client` 包）。只改 import 使 integrate 能编；未改 HUD。
 
