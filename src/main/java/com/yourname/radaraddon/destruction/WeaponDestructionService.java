@@ -394,10 +394,18 @@ public final class WeaponDestructionService extends SavedData {
         String line=DestructionTrace.line(r.id().toString().substring(0,8),c.x,c.y,c.z,r.profile().power(),r.profile().rays(),
             ships.toString(),dropped.toString(),dosed,shipDosed,job.filtered,stale,job.broken,job.shipBroken,level.getGameTime()-job.createdTick,
             peak,peakToughness,r.profile().penetration(),sub);
-        if(line!=null)RadarAddonMod.LOGGER.info(line);
+        if(line==null)return;
+        // An all-faint ground blast (no ship, nothing committed): at most one line a minute, like refusal().
+        if(ships.length()==0&&dropped.length()==0&&dosed==0){
+            long now=level.getGameTime();
+            if(lastFaintLog!=Long.MIN_VALUE&&now>=lastFaintLog&&now-lastFaintLog<1200)return;
+            lastFaintLog=now;
+        }
+        RadarAddonMod.LOGGER.info(line);
     }
 
     private static long lastRefusalLog=Long.MIN_VALUE;
+    private static long lastFaintLog=Long.MIN_VALUE;
     /** A blast accepted but allowed to break nothing; at most one line a minute. */
     private static void refusal(ServerLevel level,DestructionRequest request,String why){
         long now=level.getGameTime();if(lastRefusalLog!=Long.MIN_VALUE&&now>=lastRefusalLog&&now-lastRefusalLog<1200)return;lastRefusalLog=now;
