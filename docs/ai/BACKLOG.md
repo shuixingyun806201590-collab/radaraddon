@@ -21,7 +21,8 @@
 | 值得做 | 吊舱测试补证：修回编译失败的 field_client 测试，给客户端层（提示音/偏好/LASE/发世界方向/天顶）加真断言 | [EO-T1](tasks/2026-10-15-eo-t1-pod-test-evidence.md) |
 | 必须修 | IFF 不存档、一船多方块各存一码、最后加载者说了算（近防炮打自己飞机一类不可排查） | [PL-003](plans/PL-003-tacnet-20261015.md) N0 |
 | 以后 | 1.1 主题候选「联合火力」：战术网 + 共享标点 + 支援任务板 + ESM 可侦测通信 | [PL-003](plans/PL-003-tacnet-20261015.md) |
-| 以后 | 1.2 主题候选「Wild Weasel」：AI 任务包、精确制导投放、鱼雷空投、SEAD/DEAD；1.1 期间可做动作契约/鱼雷包线/G6 新场景三件预备件 | [PL-004](plans/PL-004-ai-strike-20261015.md) |
+| 值得做 | PL-004 预备件（1.1 期间）：W1 动作契约、W2 鱼雷空投、W3 对战基准命令与两个场景 | [W1](tasks/2026-10-15-pl004-w1-action-contract.md) [W2](tasks/2026-10-15-pl004-w2-torpedo-airdrop.md) [W3](tasks/2026-10-15-pl004-w3-bench-scenarios.md) |
+| 以后 | 1.2「Wild Weasel」：W4 AI 告警感知（前置 W1）、W5 雷达方会躲（前置 W4、C10 第 5 项）、W6–W10 等 1.1 战术网与 W6 架构 | [W4](tasks/2026-10-15-pl004-w4-ai-rwr-sense.md) [W5](tasks/2026-10-15-pl004-w5-radar-evade.md) [PL-004](plans/PL-004-ai-strike-20261015.md) |
 | 值得做 | 核心包混淆（B2），类加载复测有结论后做；A 档先定不许动的名字清单 | [PL-001](plans/PL-001-review-20261015.md) #15 |
 | 值得做 | 吊舱 STB / 闸门捕获 / 过顶万向节实测 | [整合卡](tasks/2026-10-14-integrate-jar.md) 第 9 项 |
 | 以后 | A11 AGM 迁入弹药运行时（GPT 6 Astra 验收）；本版冻结 | 分支 `g4-a11-rework` |
