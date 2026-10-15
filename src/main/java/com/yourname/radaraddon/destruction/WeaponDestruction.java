@@ -57,12 +57,22 @@ public final class WeaponDestruction {
         if(source!=null&&TaovNukeStrike.isNuclearWarhead(source))return false;
         boolean blocksAllowed=source==null||com.yourname.radaraddon.radionet.MiluStrikeOps.mayBreak(source);
         if(!Double.isFinite(center.x)||!Double.isFinite(center.y)||!Double.isFinite(center.z))return false;
+        center=ImpactPoint.refine(level,source,center);
         Object ship=com.yourname.radaraddon.vs2.VsPhysics.shipAt(level,net.minecraft.core.BlockPos.containing(center));
         if(ship!=null){
             Vec3 dir=direction.lengthSqr()>1e-12?com.yourname.radaraddon.vs2.VsPhysics.directionToWorld(ship,direction,false):direction;
             center=worldCenter(level,center);
             if(center==null)return false;
             if(dir!=null)direction=dir;
+        }
+        if(profile.penetration()<=0&&source!=null){
+            // World-space flight direction at impact; the jet is traced before the blast rays (DestructionJob).
+            double jet=WarheadPenetration.of(source,profile.power());
+            Vec3 v=source.getDeltaMovement();
+            if(jet>0&&v!=null&&v.lengthSqr()>1e-6){
+                if(direction.lengthSqr()<1e-12)direction=v.normalize();
+                profile=profile.withPenetration(jet);
+            }
         }
         if(!startChecked&&!allowStart(level,source,center,profile.power()))return false;
         UUID sourceId=source==null?null:source.getUUID();

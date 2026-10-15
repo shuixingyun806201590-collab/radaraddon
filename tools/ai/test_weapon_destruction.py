@@ -65,7 +65,7 @@ public class VsPhysics {
 import java.util.*;import net.minecraft.server.level.ServerLevel;import net.minecraft.core.BlockPos;import net.minecraft.world.phys.*;import net.minecraft.world.level.block.state.BlockState;
 public class WeaponDestructionService {
  private static final DestructionCell EMPTY=new DestructionCell(new DamageCellRef("test:world",0,0),new BlockState(true),0,0,List.of(),false);
- public boolean unknown,layer;public int axis;public double hardness=1;public int depth=7;
+ public boolean unknown,layer,rawHardness;public int axis;public double hardness=1,toughness=0;public int depth=7;
  public final Map<DamageCellRef,Integer> damage=new HashMap<>();
  DestructionCell sample(ServerLevel level,DestructionJob job,DestructionDomain d,BlockPos p){
   if(unknown)return null;
@@ -75,7 +75,8 @@ public class WeaponDestructionService {
   int side=axis==0?p.getY():p.getX(); int side2=axis==2?p.getY():p.getZ();
   boolean solid=front>=0&&front<depth&&Math.abs(side)<13&&Math.abs(side2)<13;
   if(!solid){job.rememberAir(d,p);return EMPTY;}
-  var cell=new DestructionCell(ref,new BlockState(!solid),0,solid?hardness:0,solid?List.of(layer?new AABB(0,0,0,.125,1,1):new AABB(0,0,0,1,1,1)):List.of(),false);
+  var cell=new DestructionCell(ref,new BlockState(!solid),0,solid?hardness:0,solid?List.of(layer?new AABB(0,0,0,.125,1,1):new AABB(0,0,0,1,1,1)):List.of(),false,solid?toughness:0);
+  if(solid&&toughness>0&&!rawHardness)cell=new DestructionCell(ref,cell.state,0,DestructionMath.blastHardness(hardness,toughness),cell.shape,false,toughness);
   job.cells.put(ref,cell);return cell;
  }
  boolean filterEvents(ServerLevel l,DestructionJob j){return true;}
@@ -96,6 +97,12 @@ public class DestructionTest {
   var j=new DestructionJob(new DestructionRequest(new UUID(1,2),null,null,17,p,Vec3.ZERO,new WarheadDestructionProfile(10,16,rays,0)),0);
   j.domains.add(DestructionDomain.terrain(level,p));return j;
  }
+ static DestructionJob jetJob(double power,double jet){
+  Vec3 p=new Vec3(-.25,.5,.5);
+  var j=new DestructionJob(new DestructionRequest(new UUID(7,8),null,null,17,p,new Vec3(1,0,0),new WarheadDestructionProfile(power,Math.min(48,power*1.6),1536,0,jet)),0);
+  j.domains.add(DestructionDomain.terrain(level,p));return j;
+ }
+ static double layerDose(DestructionJob j,int x){double d=0;for(var c:j.cells.values())if(c.ref.pos().getX()==x)d+=c.dose;return d;}
  static DestructionJob finish(DestructionJob j,WeaponDestructionService s,int quantum,boolean reboot){
   int steps=0;boolean restored=false;
   while(true){for(int i=0;i<quantum;i++){
@@ -158,6 +165,43 @@ public class DestructionTest {
    Vec3 c=new Vec3(-28672000+far.nextDouble()*200,64+far.nextDouble()*10,12288000+far.nextDouble()*200);
    var fj=new DestructionJob(new DestructionRequest(new UUID(3,k),null,null,far.nextLong(),c,Vec3.ZERO,new WarheadDestructionProfile(10,16,1536,0)),0);
    fj.domains.add(DestructionDomain.terrain(level,c));finish(fj,new WeaponDestructionService(),4096,false);check(fj.ray==1536,"far shipyard ray finished "+k);}
+  // Impact point: an integer block corner is moved to just outside the face the munition came through.
+  Vec3 top=ImpactGeometry.entry(new Vec3(.5,5,.5),0,0,0);
+  check(Math.abs(top.x-.5)<1e-9&&Math.abs(top.y-1.25)<1e-9&&Math.abs(top.z-.5)<1e-9,"deck hit blasts above the deck "+top.y);
+  Vec3 side=ImpactGeometry.entry(new Vec3(-3,.5,.5),0,0,0);
+  check(Math.abs(side.x+.25)<1e-9,"side hit blasts outside the wall "+side.x);
+  Vec3 inside=ImpactGeometry.entry(new Vec3(.4,.6,.5),0,0,0);
+  check(Math.abs(inside.x-.5)<1e-9&&Math.abs(inside.y-.5)<1e-9,"munition already inside: block centre");
+  Vec3 far2=ImpactGeometry.entry(new Vec3(-28672000.5+3,70,12288000.5),-28672000,64,12288000);
+  check(far2.y>65&&far2.y<65.3&&far2.x>-28672000&&far2.x<-28671998,"shipyard-scale coordinates: just above the top face "+far2.y);
+  // Armour shielding: an intact tough front wall holds the blast; a weak one lets it through as before.
+  var open=new WeaponDestructionService();open.toughness=0;var oj=finish(job(1536,0),open,512,false);
+  var armour=new WeaponDestructionService();armour.toughness=30;var aj=finish(job(1536,0),armour,512,false);
+  check(layerDose(aj,6)<layerDose(oj,6)*.5,"unbroken armour shields the far layer "+layerDose(aj,6)+" vs "+layerDose(oj,6));
+  check(aj.cells.values().stream().anyMatch(c->c.ref.pos().getX()==0&&c.dose>0),"the armour face itself still takes the blast");
+  // Same attenuation, only toughness differs: the shield rule alone must cut what reaches the back layers.
+  var held=new WeaponDestructionService();held.toughness=30;held.rawHardness=true;var hj=finish(job(1536,0),held,512,false);
+  check(layerDose(hj,4)<layerDose(oj,4)*.5,"shield rule: intact plates hold the blast "+layerDose(hj,4)+" vs "+layerDose(oj,4));
+  var soft=new WeaponDestructionService();soft.toughness=.5;var sj=finish(job(1536,0),soft,512,false);
+  check(!DestructionMath.holds(2,DestructionMath.blastHardness(1,.5),.5)&&layerDose(sj,2)>layerDose(aj,2)*3,"breakable soft blocks do not shield "+layerDose(sj,2)+" vs "+layerDose(aj,2));
+  check(DestructionMath.holds(2.8,1,9)&&!DestructionMath.holds(2.95,1,9),"iron holds where 48(E-h) is under its break line 90");
+  check(!DestructionMath.worthCommit(2,9,false)&&DestructionMath.worthCommit(5,9,false)&&DestructionMath.worthCommit(2,9,true),"sub half-stage blast dose skipped, contact kept");
+  // Shaped charge: a 28-point jet holes four toughness-6 cells on its line and the blast reaches past them.
+  var plates=new WeaponDestructionService();plates.toughness=6;var pj=finish(jetJob(6,28),plates,512,false);
+  long holed=pj.cells.values().stream().filter(c->c.bored).count();
+  check(holed==4,"jet holes four plates "+holed);
+  for(int x=0;x<4;x++){final int fx=x;check(pj.cells.values().stream().anyMatch(c->c.bored&&c.ref.pos().getX()==fx&&c.ref.pos().getY()==0&&c.ref.pos().getZ()==0&&c.dose>=60),"holed plate breaks at 10T x="+x);}
+  var plain=new WeaponDestructionService();plain.toughness=6;var nj=finish(jetJob(6,0),plain,512,false);
+  check(nj.cells.values().stream().noneMatch(c->c.bored),"plain HE bores nothing");
+  double behindJet=pj.cells.values().stream().filter(c->!c.bored&&c.ref.pos().getX()>=1).mapToDouble(c->c.dose).sum();
+  double behindPlain=nj.cells.values().stream().filter(c->c.ref.pos().getX()>=1).mapToDouble(c->c.dose).sum();
+  check(behindJet>behindPlain*1.2,"blast goes through the jet hole into the plates behind "+behindJet+" vs "+behindPlain);
+  int plainDepth=plain.damage.entrySet().stream().filter(e->e.getValue()>=60).mapToInt(e->e.getKey().pos().getX()).max().orElse(-1);
+  int jetDepth=plates.damage.entrySet().stream().filter(e->e.getValue()>=60).mapToInt(e->e.getKey().pos().getX()).max().orElse(-1);
+  check(plainDepth<=1,"power-6 plain HE only scabs the face of toughness-6 plating, depth "+plainDepth);
+  check(jetDepth>=3,"the jet holes through four plates, depth "+jetDepth);
+  var saveJet=jetJob(6,28);var reloaded=DestructionJob.load(saveJet.save(),level);
+  check(reloaded.jetPending&&reloaded.request.profile().penetration()==28,"jet survives a checkpoint");
   System.out.println("PASS "+checks+" actual-job/math/codec assertions; cells="+baseline.damage.size()+" upper/lower="+upper/lower+" front/back="+front/back);
  }
 }'''
@@ -170,7 +214,7 @@ def main():
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(source, encoding='utf-8')
         package = Path('com/yourname/radaraddon/destruction')
-        for name in ['DamageCellRef','DestructionCell','DestructionDomain','DestructionMath','DestructionRayHit','DestructionRequest','DestructionTrace','WarheadDestructionProfile','DestructionJob']:
+        for name in ['DamageCellRef','DestructionCell','DestructionDomain','DestructionMath','DestructionRayHit','DestructionRequest','DestructionTrace','WarheadDestructionProfile','DestructionJob','ImpactGeometry']:
             (root / package / (name+'.java')).write_text((ROOT/'src/main/java'/package/(name+'.java')).read_text(encoding='utf-8'), encoding='utf-8')
         (root/package/'DestructionTest.java').write_text(HARNESS,encoding='utf-8')
         sources = [str(p) for p in root.rglob('*.java')]

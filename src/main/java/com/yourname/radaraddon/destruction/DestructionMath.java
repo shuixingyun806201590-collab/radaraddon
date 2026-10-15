@@ -2,8 +2,26 @@ package com.yourname.radaraddon.destruction;
 
 /** Pure deterministic sampling/attenuation; no level or tick budget enters these functions. */
 public final class DestructionMath {
-    // Initial game calibration: CBC breaks at ten toughness units. Rebalance only this scale/profiles, not ray counts.
-    public static final double CBC_DAMAGE_PER_ENERGY=20;
+    // CBC breaks at ten toughness units. 2026-10-15 calibration (user: a plain bomb must hole iron to about r=5,
+    // same blast range, every weapon scaled alike): 48 per energy with toughness-driven attenuation (blastHardness)
+    // gives power 18 on iron r~5 depth 4, stone r~6, dirt r~9 (scratch sim). Rebalance here, not ray counts.
+    public static final double CBC_DAMAGE_PER_ENERGY=48;
+    /**
+     * Per-block blast attenuation from toughness, not from CBC's ricochet hardness alone: a cannon pack can raise
+     * hardness for shells and silently make blasts stop at the first block. CBC hardness still counts, capped.
+     */
+    public static double blastHardness(double cbcHardness,double toughness){
+        double h=Double.isFinite(cbcHardness)&&cbcHardness>0?Math.min(3,cbcHardness):0;
+        double t=Double.isFinite(toughness)&&toughness>0?toughness:0;
+        return Math.max(h,1.5+.25*t);
+    }
+    /**
+     * One ray carries 4*pi*d^2/rays of the sphere: far out a single ray could hole an isolated block alone, which
+     * peppered decks with lone holes well past the crater. A ray gives a block at most half its break line.
+     */
+    public static double capRay(double dose,double toughness){
+        return toughness>0?Math.min(dose,5*toughness):dose;
+    }
     private DestructionMath(){}
     public static long mix(long x){x=(x^(x>>>30))*0xbf58476d1ce4e5b9L;x=(x^(x>>>27))*0x94d049bb133111ebL;return x^(x>>>31);}
     public static double unit(long x){return (mix(x)>>>11)*0x1.0p-53;}
@@ -27,6 +45,23 @@ public final class DestructionMath {
         if(energy<=hardness)return 0;
         // Integrated angular flux; doubling identical samples leaves the sum unchanged.
         return CBC_DAMAGE_PER_ENERGY*(energy-hardness)*Math.max(0,thickness)*4*Math.PI*Math.max(.25,distance*distance)/rays;
+    }
+    /** Extra energy an intact armour block takes out of a ray, per block of path, per toughness unit. */
+    public static final double SHIELD=.5;
+    /**
+     * A block this ray could not break even if every ray through it were as strong (20(E-h) under CBC's 10T
+     * line) holds the blast behind it: an unbroken deck shields the hold, a broken one lets the blast in.
+     */
+    public static boolean holds(double energy,double hardness,double toughness){
+        return toughness>0&&CBC_DAMAGE_PER_ENERGY*Math.max(0,energy-hardness)<10*toughness;
+    }
+    /** Jet cost of one cell: its toughness over the path length, never less than a third of a block. */
+    public static double jetCost(double toughness,double length){
+        return Math.max(1,toughness)*Math.max(.33,length);
+    }
+    /** Commit floor: a blast dose under half a CBC crack stage is invisible and not worth a block update. */
+    public static boolean worthCommit(double dose,double toughness,boolean kinetic){
+        return dose>=1&&(kinetic||toughness<=0||dose>=toughness*.5);
     }
     public static double nextBoundary(double origin,double direction,int cell){
         if(Math.abs(direction)<1e-14)return Double.POSITIVE_INFINITY;

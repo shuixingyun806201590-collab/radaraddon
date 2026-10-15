@@ -15,6 +15,17 @@ public final class DestructionTrace {
     public static String line(String id, double x, double y, double z, double power, int rays, String shipDomains,
                               String droppedShips, int dosed, int shipDosed, int filtered, int stale, int broken,
                               int shipBroken, long ticks) {
+        return line(id, x, y, z, power, rays, shipDomains, droppedShips, dosed, shipDosed, filtered, stale, broken,
+                shipBroken, ticks, 0, 0, 0);
+    }
+
+    /**
+     * {@code peak}/{@code peakToughness}: the strongest committed dose and that block's CBC toughness (it breaks
+     * at 10x). "below-break" with peak far under 10x toughness means the dose itself was short, not a filter.
+     */
+    public static String line(String id, double x, double y, double z, double power, int rays, String shipDomains,
+                              String droppedShips, int dosed, int shipDosed, int filtered, int stale, int broken,
+                              int shipBroken, long ticks, double peak, double peakToughness, double jet) {
         boolean ship = !shipDomains.isEmpty() || !droppedShips.isEmpty() || shipDosed > 0;
         if (!ship && (dosed == 0 || broken > 0)) return null;
         String verdict;
@@ -25,7 +36,7 @@ public final class DestructionTrace {
         else if (ship && shipBroken == 0) verdict = "ship-unbroken";
         else verdict = "ok";
         return String.format(Locale.ROOT,
-                "[weapon-destruction] blast %s at %.1f %.1f %.1f power=%.1f rays=%d ships=[%s] dropped=[%s] dosed=%d shipDosed=%d filtered=%d stale=%d broken=%d shipBroken=%d ticks=%d -> %s",
-                id, x, y, z, power, rays, shipDomains, droppedShips, dosed, shipDosed, filtered, stale, broken, shipBroken, ticks, verdict);
+                "[weapon-destruction] blast %s at %.1f %.1f %.1f power=%.1f rays=%d jet=%.0f ships=[%s] dropped=[%s] dosed=%d shipDosed=%d filtered=%d stale=%d broken=%d shipBroken=%d peak=%.0f/T%.1f ticks=%d -> %s",
+                id, x, y, z, power, rays, jet, shipDomains, droppedShips, dosed, shipDosed, filtered, stale, broken, shipBroken, peak, peakToughness, ticks, verdict);
     }
 }

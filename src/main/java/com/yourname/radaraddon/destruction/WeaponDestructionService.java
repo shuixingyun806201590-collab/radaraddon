@@ -32,8 +32,16 @@ import java.util.*;
 public final class WeaponDestructionService extends SavedData {
     private static final Map<ServerLevel,WeaponDestructionService> LIVE=new IdentityHashMap<>();
     private static final String KEY="radaraddon_weapon_destruction_v1";
-    private static final int MAX_VISITS=32768,MAX_COMMITS=384,ACTIVE_PER_DIMENSION=8;
-    private static final long MAX_NANOS=4_000_000L;
+    private static final int MAX_VISITS=131072,MAX_COMMITS=2048,ACTIVE_PER_DIMENSION=8;
+    /**
+     * Wall-clock share per server tick. A fixed 4 ms spread one bomb's crater over about three seconds; now the
+     * share grows to 15 ms while the server has headroom (average tick under ~27 ms) and falls back to 4 ms.
+     */
+    private static final long MIN_NANOS=4_000_000L,MAX_NANOS=15_000_000L;
+    static long budgetNanos(double averageTickMs){
+        double spare=Double.isFinite(averageTickMs)?42.0-averageTickMs:0;
+        return Math.max(MIN_NANOS,Math.min(MAX_NANOS,(long)(spare*1_000_000L)));
+    }
     private static int roundRobin;
     private static final DestructionCell EMPTY=new DestructionCell(new DamageCellRef("",0,0),Blocks.AIR.defaultBlockState(),0,0,List.of(),false);
     final ArrayDeque<DestructionJob> jobs=new ArrayDeque<>();
@@ -208,18 +216,24 @@ public final class WeaponDestructionService extends SavedData {
         boolean fluid=!state.getFluidState().isEmpty()&&boxes.isEmpty();
         if(fluid&&boxes.isEmpty())boxes=List.of(new AABB(0,0,0,1,1,1));
         else if(!state.isAir()&&boxes.isEmpty())boxes=state.getShape(level,pos).toAabbs();
-        double hardness=0;
+        double hardness=0,toughness=0;
         if(!boxes.isEmpty()){
             if(fluid)hardness=1.2; // Separate propagation attenuation, never an underwater cavity fill.
             else if(state.getDestroySpeed(level,pos)<0)hardness=Double.MAX_VALUE;
             else {
                 WeaponFxGate.enterBlockFx();
-                try{hardness=BlockArmorPropertiesHandler.getProperties(state).hardness(level,state,pos,true);}
+                try{
+                    var armor=BlockArmorPropertiesHandler.getProperties(state);
+                    hardness=armor.hardness(level,state,pos,true);
+                    toughness=armor.toughness(level,state,pos,true);
+                }
                 finally{WeaponFxGate.leaveBlockFx();}
                 if(!Double.isFinite(hardness)||hardness<0)hardness=Math.max(.3,Math.max(state.getDestroySpeed(level,pos),state.getBlock().getExplosionResistance()/5));
+                if(!Double.isFinite(toughness)||toughness<0)toughness=state.getBlock().getExplosionResistance();
+                hardness=DestructionMath.blastHardness(hardness,toughness);
             }
         }
-        var cell=new DestructionCell(ref,state,0,hardness,boxes,fluid);job.cells.put(ref,cell);return cell;
+        var cell=new DestructionCell(ref,state,0,hardness,boxes,fluid,toughness);job.cells.put(ref,cell);return cell;
     }
 
     private boolean ready(ServerLevel level,DestructionJob job,long shipId,BlockPos pos){
@@ -338,8 +352,8 @@ public final class WeaponDestructionService extends SavedData {
         List<DestructionJob> active=new ArrayList<>();Map<DestructionJob,ServerLevel> owners=new IdentityHashMap<>();
         for(var level:levels){int count=0;for(var job:get(level).jobs){if(job.notBeforeTick>level.getGameTime())continue;if(count++>=ACTIVE_PER_DIMENSION)break;active.add(job);owners.put(job,level);}}
         Set<DestructionJob> blocked=Collections.newSetFromMap(new IdentityHashMap<>());
-        int visits=0,commits=0;
-        while(!active.isEmpty()&&visits<MAX_VISITS&&commits<MAX_COMMITS&&System.nanoTime()-start<MAX_NANOS){
+        int visits=0,commits=0;long budget=budgetNanos(event.getServer().getAverageTickTime());
+        while(!active.isEmpty()&&visits<MAX_VISITS&&commits<MAX_COMMITS&&System.nanoTime()-start<budget){
             int index=Math.floorMod(roundRobin++,active.size());var job=active.get(index);
             if(blocked.size()>=active.size())break;
             if(blocked.contains(job))continue;
@@ -364,15 +378,17 @@ public final class WeaponDestructionService extends SavedData {
 
     /** One line when a blast reached a ship or broke nothing it dosed; see DestructionTrace. */
     private static void trace(ServerLevel level,DestructionJob job){
-        int dosed=0,shipDosed=0,stale=0;
-        if(job.commits!=null)for(var c:job.commits){dosed++;if(c.ref.shipId()!=0)shipDosed++;if(c.stale)stale++;}
+        int dosed=0,shipDosed=0,stale=0;double peak=0,peakToughness=0;
+        if(job.commits!=null)for(var c:job.commits){dosed++;if(c.ref.shipId()!=0)shipDosed++;if(c.stale)stale++;
+            if(c.dose>peak){peak=c.dose;peakToughness=c.toughness;}}
         StringBuilder ships=new StringBuilder();
         for(var d:job.domains)if(d.shipId!=0){if(ships.length()>0)ships.append(',');ships.append(d.shipId);}
         StringBuilder dropped=new StringBuilder();
         for(long id:job.droppedShips){if(dropped.length()>0)dropped.append(',');dropped.append(id);}
         var r=job.request;var c=r.center();
         String line=DestructionTrace.line(r.id().toString().substring(0,8),c.x,c.y,c.z,r.profile().power(),r.profile().rays(),
-            ships.toString(),dropped.toString(),dosed,shipDosed,job.filtered,stale,job.broken,job.shipBroken,level.getGameTime()-job.createdTick);
+            ships.toString(),dropped.toString(),dosed,shipDosed,job.filtered,stale,job.broken,job.shipBroken,level.getGameTime()-job.createdTick,
+            peak,peakToughness,r.profile().penetration());
         if(line!=null)RadarAddonMod.LOGGER.info(line);
     }
 
