@@ -7,7 +7,7 @@
 - 来源：用户 2026-10-15 实测反馈（EW-03/04/05 期间）；用户指定"这些问题你来修复"
 - 执行（代码）：Claude Opus 5.5 / 最高｜编译与实测：Grok 4.6 / xhigh（本机 `compileJava --offline` + 进游戏）
 - 审查：Claude Fable 5.1 / 最高（A 档：爆炸破坏 TK-001 第 4 轮；武器站同步/网络）；专责验收：GPT 6 Astra（B10 改了电视弹发射上下文，属导引头域，只看第 3 段 B10 一条）
-- 基线：`integrate-20261014@b5f3702`｜分支：`fix-blast-20261015@f0eb12f`（A；0647b95 复核通过 + 低剂量地面日志限频 1200 tick）、`fix-eo-field-20261015@87e1afd`（B；7ebb40c + Astra B10-1 修复）
+- 基线：`integrate-20261014@b5f3702`｜分支：`fix-blast-20261015@af4cd2a`（A；f0eb12f + 直击核心，用户 2026-10-16）、`fix-eo-field-20261015@87e1afd`（B；7ebb40c + Astra B10-1 修复）
 - 部署：两支分别审查，合整合线后由 Grok 4.6 按 EW-02 流程部署；分支 jar 只在复制实例里试
 - 相关技术卡：[TK-001](../../../工作经验/tech/TK-001-vs-shipyard-blast.md)（不变量全部保留：世界坐标爆心、整格计剂量、船域等待上限、trace 一行）
 - 不许碰：注册 ID、存档键（破坏任务 NBT 只新增 `penetration/jet/toughness/bored`，旧档读入为 0）、主通道协议号
@@ -168,3 +168,6 @@ B 先前 `test_eo_weapons.py`：`EO weapons: 72 checks passed` / `EO actual laun
 
 
 - 2026-10-16 Opus：按 Fable 非阻塞提醒，全低剂量地面日志行限频每 1200 tick 一行（同 refusal），`f0eb12f`；3173 PASS。编译以 `f0eb12f` 为准。
+
+**用户 2026-10-16 追加要求（实测：导弹直击外层装甲一点坑都没有）**：直击区域除基岩类不可破坏方块外全部破坏，约半径 5 格。Opus 实现 → `af4cd2a`：爆炸射线前，对每个域里撞击点周围半径 `coreRadius=clamp(1.5+0.2p, 2, 6)`（p6≈2.7、p12≈3.9、p18≈5.1、≥22.5 为 6）的格子逐格采样，可破坏的直接打到 CBC 破坏线并标记打通（爆炸从洞里穿过）；空气、液体、不可破坏方块不动，保护过滤照常；只对有武器实体的命中生效（殉爆、接触、被拒的任务不加）。存档 `core/coreIndex`。测试 3179 PASS；关掉核心时"核心打穿 T=60 装甲"一项失败。**需 Fable 复核这一处**（新增玩法规则，A 档）。
+- 实测待确认：用户这次截图用的 jar 是否已含 A 支；请 Grok 贴该发的 `[weapon-destruction]` 行。
