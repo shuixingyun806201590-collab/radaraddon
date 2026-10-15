@@ -1,0 +1,49 @@
+# EW-02 整合包构建部署（含 EW-01）
+
+> 给执行者：照步骤做，每步留输出。任何一步不符就停下写在第 6 段，不要"差不多"继续。
+> 一次部署零偏差 +10；部署非整合线 jar −10。
+
+- 状态：草稿（等 EW-01 合进整合线）
+- 来源：[PL-001](../plans/PL-001-review-20261015.md) #2
+- 执行：Grok 4.6 / xhigh（唯一部署者）；允许替代：无
+- 准入：本机 D:/5、三包目录可写、能推送 GitHub
+- 审查：Claude Opus 5.5 / 高（核对提交号与 SHA）
+- 基线：`integrate-20261014` 在 EW-01 合并后的提交（由 Opus 合并时写在这里：`______`）
+- 部署：本卡即部署
+- 相关技术卡：TK-001（"用 jar 里有没有某类判断版本"是无效试法）
+- 不许碰：任何源码；整合线以外的分支
+
+## 1 目标
+三包（海猴、TAOV2 Sea Power、2.3c）跑同一个、来自整合线、身份可查的 jar。
+
+## 2 已证事实
+- 10-14/15 三包被非整合线 jar 覆盖过，部署日志全是"推断"（[deploy-log](../deploy-log.md)）。
+- 10-15 海猴 00:36 局跑协议 356 的 jar，提交未知；无法判断"打船不掉块"是否已修。
+
+## 3 步骤
+1. 确认游戏和服务器都已退出（运行中替换 jar 会导致类加载崩溃）。
+2. `git fetch origin && git checkout --detach <第 1 段基线提交>`；`git status --porcelain` 必须为空。
+3. `gradlew reobfJar --offline`（环境见 [AGENTS_DEV_ENV](../../../AGENTS_DEV_ENV.md)），确认 sealCores 成功；产物 `build/libs/early-warning-1.0.0.jar`；`unzip -p … radaraddon/build.properties` 的 commit 与基线前 12 位一致、`dirty=false`。
+4. 每个包：删 `mods/radar-standalone-1.5.5.jar`（只删这一个文件名），拷入新 jar。
+5. `python tools/ai/workspace.py deploy-log --commit <基线提交> --note "EW-02 整合包 1.0.0"`；必须成功（工具会核对 jar 内提交）。
+6. 推送 deploy-log 改动到整合线（只改 `docs/ai/deploy-log.md`）。
+7. 启动海猴一次进世界，复制 `latest.log` 中 `Early Warning 1.0.0 build=` 那一行贴到第 6 段，退出。
+
+## 4 验收（不许删改）
+- 三行部署记录：同一 SHA256、提交号与基线一致、协议列含 `main=356 eo=4`。
+- 三包 mods 里只有 `early-warning-1.0.0.jar`，无 `radar-standalone-*`。
+- 第 7 步日志行与基线提交一致。
+- 之后把 [整合卡](2026-10-14-integrate-jar.md) 的实测清单交给用户（PL-001 #3–#5）。
+
+## 5 自检
+- [ ] 第 2 步工作树干净
+- [ ] 第 3 步 build.properties 内容
+- [ ] 第 5 步工具输出
+- [ ] 第 7 步日志行
+
+## 6 结果（执行者填）
+
+## 7 风险
+- 专用服若存在，未同步要写明"未同步"。
+
+## 8 审查结论（审查者填）
