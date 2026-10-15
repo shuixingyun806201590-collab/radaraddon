@@ -56,18 +56,29 @@ public final class RcwsGuns {
                                     @Nullable java.util.UUID ownerId, float damage) {
         if (level == null || from == null || to == null || from.distanceToSqr(to) < 1.0E-4) return null;
         AABB scan = new AABB(from, to).inflate(1.0);
+        return strikeLiving(level, from, to, owner, ownerId, damage,
+                level.getEntitiesOfClass(LivingEntity.class, scan, LivingEntity::isAlive));
+    }
+
+    /** Same clip as {@link #strikeLiving}, against a list already queried this tick. */
+    public static Vec3 strikeLiving(ServerLevel level, Vec3 from, Vec3 to, @Nullable Entity owner,
+                                    @Nullable java.util.UUID ownerId, float damage,
+                                    java.util.List<LivingEntity> living) {
+        if (level == null || from == null || to == null || living == null) return null;
+        if (from.distanceToSqr(to) < 1.0E-4) return null;
         LivingEntity best = null;
         Vec3 bestAt = null;
         double bestD = Double.MAX_VALUE;
-        for (LivingEntity living : level.getEntitiesOfClass(LivingEntity.class, scan, LivingEntity::isAlive)) {
-            if (owner != null && living == owner) continue;
-            if (ownerId != null && ownerId.equals(living.getUUID())) continue;
-            var clip = living.getBoundingBox().inflate(0.2).clip(from, to);
+        for (LivingEntity body : living) {
+            if (body == null || !body.isAlive()) continue;
+            if (owner != null && body == owner) continue;
+            if (ownerId != null && ownerId.equals(body.getUUID())) continue;
+            var clip = body.getBoundingBox().inflate(0.2).clip(from, to);
             if (clip.isEmpty()) continue;
             Vec3 at = clip.get();
             double d = at.distanceToSqr(from);
             if (d < 0.16 || d >= bestD) continue;
-            best = living;
+            best = body;
             bestAt = at;
             bestD = d;
         }
@@ -80,7 +91,7 @@ public final class RcwsGuns {
     }
 
     /** 机枪只拆硬度不超过木板（2.0）的方块。更硬的留下。 */
-    private static void chipSoft(ServerLevel level, Vec3 from, WorldShipRayHit hit) {
+    public static void chipSoft(ServerLevel level, Vec3 from, WorldShipRayHit hit) {
         if (hit == null || hit.kind() == WorldShipRayKind.MISS || hit.blockPos() == null) return;
         BlockPos pos = hit.blockPos();
         if (!level.isLoaded(pos)) return;

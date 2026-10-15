@@ -17,6 +17,7 @@ public class CannonTurretBlockEntity extends RcwsStationBlockEntity {
     public static void tick(Level level, BlockPos pos, BlockState state, CannonTurretBlockEntity be) {
         if (!(level instanceof ServerLevel sl) || be == null) return;
         if (!VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return;
+        be.sampleLockVel(sl);
         be.publishGunLaser(sl);
     }
 }

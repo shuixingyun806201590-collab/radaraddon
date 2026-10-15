@@ -10,7 +10,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
  */
 public final class RcwsNetwork {
 
-    private static final String PROTOCOL = "1";
+    private static final String PROTOCOL = "2";
     public static String protocol() { return PROTOCOL; }
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("radaraddon", "rcws"),
@@ -31,5 +31,9 @@ public final class RcwsNetwork {
                 RequestEnterCannonTurretPacket::encode,
                 RequestEnterCannonTurretPacket::decode,
                 RequestEnterCannonTurretPacket::handle);
+        CHANNEL.registerMessage(id++, RcwsShotPacket.class,
+                RcwsShotPacket::encode, RcwsShotPacket::decode, RcwsShotPacket::handle);
+        CHANNEL.registerMessage(id++, RcwsImpactPacket.class,
+                RcwsImpactPacket::encode, RcwsImpactPacket::decode, RcwsImpactPacket::handle);
     }
 }

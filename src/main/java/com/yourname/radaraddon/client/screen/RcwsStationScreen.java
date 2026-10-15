@@ -5,7 +5,7 @@ import com.yourname.radaraddon.cannon.ModernCannonScopeBind;
 import com.yourname.radaraddon.client.display.RcwsFeedCapture;
 import com.yourname.radaraddon.network.RcwsActionPacket;
 import com.yourname.radaraddon.network.RcwsNetwork;
-import com.yourname.radaraddon.rcws.RcwsLead;
+import com.yourname.radaraddon.rcws.RcwsBallistics;
 import com.yourname.radaraddon.rcws.RcwsStationBlockEntity;
 import com.yourname.radaraddon.rcws.RcwsStationMenu;
 import com.yourname.radaraddon.rcws.RcwsMountPose;
@@ -133,12 +133,14 @@ public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> 
     }
 
     private void layoutFeed() {
-        int side = Math.min(SIDE, Math.max(120, imageWidth / 4));
-        feedW = imageWidth - 16 - side;
-        int bottom = heavy ? 52 : 22;
-        feedH = Math.max(80, imageHeight - 26 - bottom);
-        feedX = leftPos + 8;
-        feedY = topPos + 26;
+        int title = 12;
+        int keys = 26;
+        int rail = heavy ? Math.max(150, Math.round(imageWidth * 0.28F))
+                : Math.max(92, Math.round(imageWidth * 0.28F) - 6);
+        feedX = leftPos + 4;
+        feedY = topPos + title;
+        feedW = Math.max(120, imageWidth - 8 - rail);
+        feedH = Math.max(72, imageHeight - title - keys);
     }
 
     @Override
@@ -376,188 +378,144 @@ public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> 
 
     @Override
     public void render(GuiGraphics g, int mx, int my, float partial) {
-        g.fill(0, 0, this.width, this.height, 0xFF050A08);
+        g.fill(0, 0, this.width, this.height, 0xCC05080A);
         super.render(g, mx, my, partial);
     }
 
     @Override
     protected void renderBg(GuiGraphics g, float partial, int mx, int my) {
         layoutFeed();
+        hideLegacyButtons();
         int x = leftPos;
         int y = topPos;
-        RadarGuiTheme.drawWindow(g, x, y, imageWidth, imageHeight);
-        RadarGuiTheme.drawTitle(g, font, pod ? "机炮吊舱" : (heavy ? "重型机炮遥控" : "机枪遥控"), x, y, imageWidth);
-        g.fill(feedX - 1, feedY - 1, feedX + feedW + 1, feedY + feedH + 1, 0xFF000000);
+        g.fill(x, y, x + imageWidth, y + imageHeight, 0xFF0A0E10);
+        RcwsHudPaint.box(g, x, y, x + imageWidth - 1, y + imageHeight - 1, RcwsHudPaint.RAIL_EDGE);
+        drawTitleBar(g, x, y);
+        g.fill(feedX, feedY, feedX + feedW, feedY + feedH, 0xFF000000);
         RcwsFeedCapture.draw(g, feedX, feedY, feedW, feedH);
+        g.enableScissor(feedX, feedY, feedX + feedW, feedY + feedH);
         drawAzimuth(g, feedX, feedY, feedW);
-        drawPitchLadder(g, feedX + feedW - 28, feedY + 14, feedH - 28);
+        drawPitchLadder(g, feedX + feedW - 22, feedY + 16, feedH - 28);
         drawCross(g, feedX, feedY, feedW, feedH, thermal);
         drawLead(g);
         drawFeedReadout(g, feedX, feedY, feedW, feedH);
-        RadarGuiTheme.drawCornerBrackets(g, feedX - 2, feedY - 2, feedW + 4, feedH + 4, RadarGuiTheme.C_ACCENT, 10);
-
-        int sx = feedX + feedW + 8;
-        int sy = feedY;
-        int sw = x + imageWidth - 8 - sx;
-        RadarGuiTheme.drawSectionLabel(g, font, "瞄准", sx, sy, sw);
-        sy += 16;
-        g.drawString(font, String.format("方位 %6.1f", yaw), sx, sy, RadarGuiTheme.C_TEXT, false);
-        RadarGuiTheme.drawProgressBar(g, sx, sy + 11, sw, 6, RadarGuiTheme.C_ACCENT,
-                (Mth.wrapDegrees(yaw) + 180.0F) / 360.0F);
-        sy += 24;
-        g.drawString(font, String.format("俯仰 %5.1f", pitch), sx, sy, RadarGuiTheme.C_TEXT, false);
-        float pitchSpan = pitchHi() - pitchLo();
-        RadarGuiTheme.drawProgressBar(g, sx, sy + 11, sw, 6, RadarGuiTheme.C_ACCENT,
-                (pitch - pitchLo()) / pitchSpan);
-        sy += 24;
-        g.drawString(font, String.format("灵敏度 %.2f", sens), sx, sy, RadarGuiTheme.C_TEXT, false);
-        RadarGuiTheme.drawProgressBar(g, sx, sy + 11, sw, 6, RadarGuiTheme.C_ACCENT,
-                (sens - 0.05F) / (4.0F - 0.05F));
-        sy += 24;
-        g.drawString(font, String.format("变焦 %4.1fx", zoom), sx, sy, RadarGuiTheme.C_TEXT, false);
-        RadarGuiTheme.drawProgressBar(g, sx, sy + 11, sw, 6, RadarGuiTheme.C_ACCENT,
-                (zoom - 1.5F) / (10.0F - 1.5F));
-        sy += 26;
-        RadarGuiTheme.drawSectionLabel(g, font, "状态", sx, sy, sw);
-        sy += 16;
-        RcwsStationBlockEntity station = station();
-        int gun = station == null ? 0 : station.gunLeft();
-        boolean gunReady = gun <= 0;
-        RadarGuiTheme.drawLamp(g, sx, sy, 8, gunReady ? RadarGuiTheme.C_ACCENT : RadarGuiTheme.C_AMBER, true);
-        String gunName = heavy ? "机炮" : "机枪";
-        g.drawString(font, gunReady ? gunName + "  就绪" : String.format("%s  %.1f 秒", gunName, gun / 20.0F),
-                sx + 12, sy, gunReady ? RadarGuiTheme.C_ACCENT : RadarGuiTheme.C_AMBER, false);
-        if (heavy) {
-            sy += 14;
-            boolean locked = station != null && station.lockShip() > 0L;
-            RadarGuiTheme.drawLamp(g, sx, sy, 8, RadarGuiTheme.C_ACCENT, locked);
-            g.drawString(font, locked ? "锁定  已锁定" : "锁定  未锁定", sx + 12, sy,
-                    locked ? RadarGuiTheme.C_ACCENT : RadarGuiTheme.C_MUTED, false);
-            sy += 14;
-            boolean lasing = station != null && station.lasing();
-            RadarGuiTheme.drawLamp(g, sx, sy, 8, RadarGuiTheme.C_AMBER, lasing);
-            g.drawString(font, lasing ? "激光  照射" : "激光  关闭", sx + 12, sy,
-                    lasing ? RadarGuiTheme.C_AMBER : RadarGuiTheme.C_MUTED, false);
-            if (!pod) {
-                sy += 14;
-                int heat = station == null ? 0 : station.heatLeft();
-                boolean heatReady = heat <= 0;
-                RadarGuiTheme.drawLamp(g, sx, sy, 8, heatReady ? RadarGuiTheme.C_ACCENT : RadarGuiTheme.C_AMBER, true);
-                g.drawString(font, heatReady ? "HEAT  就绪" : String.format("HEAT  %.1f 秒", heat / 20.0F),
-                        sx + 12, sy, heatReady ? RadarGuiTheme.C_ACCENT : RadarGuiTheme.C_AMBER, false);
-            }
-            sy += 14;
-            int code = station == null ? 0 : station.iffCode();
-            RadarGuiTheme.drawLamp(g, sx, sy, 8, RadarGuiTheme.C_ACCENT, code > 0);
-            g.drawString(font, code > 0 ? String.format("IFF  %04d", code) : "IFF  ----",
-                    sx + 12, sy, code > 0 ? RadarGuiTheme.C_ACCENT : RadarGuiTheme.C_MUTED, false);
-        }
-        if (heavy && iffPanel != null) {
-            int code = station == null ? 0 : station.iffCode();
-            iffPanel.layout(x + 8, y + imageHeight - 24);
-            iffPanel.draw(g, font, code);
-        }
-        String help = pod
-                ? "WASD  滚轮变焦  F跟锁  G近炸  L激光  T稳像  N热成像    点四格输入，同码才能引导"
-                : (heavy
-                ? "WASD  滚轮变焦  F跟锁  G近炸  L激光  R弹  T稳像  N热成像    点四格输入，同码才能引导"
-                : "WASD  滚轮变焦  Ctrl滚轮灵敏度  T稳像  N热成像");
-        int helpLimit = Math.max(40, feedW - 8);
-        String shown = font.plainSubstrByWidth(help, helpLimit);
-        g.drawString(font, shown, x + 10, y + imageHeight - (heavy ? 40 : 12), RadarGuiTheme.C_MUTED, false);
+        g.disableScissor();
+        int sx = feedX + feedW + 4;
+        int sw = x + imageWidth - 4 - sx;
+        drawRail(g, sx, feedY, sw, feedH);
+        drawKeyRow(g, x + 4, y + imageHeight - 24, imageWidth - 8);
     }
 
     private void drawAzimuth(GuiGraphics g, int x, int y, int w) {
-        g.fill(x, y, x + w, y + 12, 0xAA050A08);
-        float px = 3.2F;
-        int from = Mth.floor(yaw - w / (2.0F * px)) - 1;
-        int to = Mth.ceil(yaw + w / (2.0F * px)) + 1;
-        for (int deg = from; deg <= to; deg++) {
-            int wrapped = Math.floorMod(deg, 360);
-            if (wrapped % 10 != 0) continue;
-            float tx = x + w / 2.0F + (deg - yaw) * px;
-            if (tx < x + 2 || tx > x + w - 2) continue;
-            int h = wrapped % 30 == 0 ? 8 : 4;
-            g.fill((int) tx, y + 12 - h, (int) tx + 1, y + 12, RadarGuiTheme.C_ACCENT);
-            if (wrapped % 30 == 0) {
-                String label = Integer.toString(wrapped);
-                g.drawString(font, label, (int) tx - font.width(label) / 2, y + 1, RadarGuiTheme.C_ACCENT, false);
+        int band = 14;
+        g.fill(x, y, x + w, y + band, 0x88050A08);
+        float px = w / 30.0F;
+        int cx = x + w / 2;
+        for (int d = -15; d <= 15; d++) {
+            int deg = Math.floorMod(Math.round(yaw) + d, 360);
+            int tx = cx + Math.round(d * px);
+            if (tx < x + 4 || tx > x + w - 4) continue;
+            int tick = deg % 10 == 0 ? 6 : 3;
+            if (deg % 5 != 0 && deg % 10 != 0) continue;
+            RcwsHudPaint.vLine(g, tx, y + band - tick, y + band - 1, RcwsHudPaint.SYM_DIM);
+            if (deg % 10 == 0 && Math.abs(d) > 2) {
+                String label = String.format("%03d", deg);
+                RcwsHudPaint.centered(g, font, label, tx, y + 1, RcwsHudPaint.SYM_DIM);
             }
         }
+        String now = String.format("%03d", Math.floorMod(Math.round(yaw), 360));
+        int nw = font.width(now) + 6;
+        RcwsHudPaint.box(g, cx - nw / 2, y + 1, cx + nw / 2, y + 11, RcwsHudPaint.SYM);
+        RcwsHudPaint.centered(g, font, now, cx, y + 3, RcwsHudPaint.SYM);
+        int tri = cx;
+        RcwsHudPaint.hLine(g, tri - 3, tri + 3, y + band, RcwsHudPaint.SYM);
+        RcwsHudPaint.vLine(g, tri, y + band - 3, y + band, RcwsHudPaint.SYM);
     }
 
     private void drawPitchLadder(GuiGraphics g, int x, int y, int h) {
-        g.fill(x, y, x + 26, y + h, 0x66050A08);
-        float px = 2.4F;
-        float center = y + h / 2.0F;
-        int markFrom;
-        int markTo;
-        if (pod) {
-            markFrom = -30;
-            markTo = 90;
-        } else if (heavy) {
-            markFrom = -60;
-            markTo = 60;
-        } else {
-            markFrom = -90;
-            markTo = 60;
+        float lo = pitchLo();
+        float hi = pitchHi();
+        int cx = x + 8;
+        RcwsHudPaint.vLine(g, cx, y, y + h, RcwsHudPaint.SYM_DIM);
+        for (int mark = Math.round(lo / 10f) * 10; mark <= hi; mark += 10) {
+            float t = (mark - lo) / (hi - lo);
+            int ty = y + h - Math.round(t * h);
+            if (ty < y + 2 || ty > y + h - 2) continue;
+            RcwsHudPaint.hLine(g, cx - 5, cx, ty, RcwsHudPaint.SYM_DIM);
+            RcwsHudPaint.text(g, font, Integer.toString(mark), cx + 3, ty - 4, RcwsHudPaint.SYM_DIM);
         }
-        for (int mark = markFrom; mark <= markTo; mark += 10) {
-            float ty = center + (pitch - mark) * px;
-            if (ty < y + 1 || ty > y + h - 2) continue;
-            g.fill(x + 2, (int) ty, x + 10, (int) ty + 1, RadarGuiTheme.C_ACCENT);
-            g.drawString(font, Integer.toString(mark), x + 12, (int) ty - 3, RadarGuiTheme.C_TEXT, false);
-        }
-        g.fill(x, (int) center, x + 12, (int) center + 1, 0xFFFFFFFF);
+        float cur = (pitch - lo) / (hi - lo);
+        int py = y + h - Math.round(Mth.clamp(cur, 0f, 1f) * h);
+        RcwsHudPaint.hLine(g, cx - 7, cx + 2, py, RcwsHudPaint.SYM);
+        RcwsHudPaint.vLine(g, cx - 7, py - 2, py + 2, RcwsHudPaint.SYM);
     }
 
     private void drawFeedReadout(GuiGraphics g, int x, int y, int w, int h) {
-        g.fill(x + 4, y + 16, x + 168, y + 64, 0xAA050A08);
-        g.drawString(font, String.format("%.1fx", zoom), x + 8, y + 18, RadarGuiTheme.C_ACCENT, false);
-        g.drawString(font, thermal ? "热成像" : "日光", x + 48, y + 18,
-                thermal ? RadarGuiTheme.C_AMBER : RadarGuiTheme.C_TEXT, false);
-        g.drawString(font, stab ? "稳像" : "随动", x + 8, y + 30,
-                stab ? RadarGuiTheme.C_ACCENT : RadarGuiTheme.C_MUTED, false);
-        String range = rangeM < 0 ? "距离  ----" : String.format("距离  %d m", rangeM);
-        g.drawString(font, range, x + 40, y + 30, RadarGuiTheme.C_TEXT, false);
-        if (heavy) {
-            RcwsStationBlockEntity station = station();
-            int rounds = station == null ? 0 : station.gunAmmo();
-            boolean prox = station != null && station.prox();
-            boolean follow = station != null && station.lockShip() > 0L;
-            g.drawString(font, "炮弹 " + rounds, x + 8, y + 42, rounds > 0 ? RadarGuiTheme.C_ACCENT : RadarGuiTheme.C_AMBER, false);
-            if (!pod) {
-                int missiles = station == null ? 0 : station.heatAmmo();
-                g.drawString(font, "导弹 " + missiles, x + 56, y + 42, missiles > 0 ? RadarGuiTheme.C_ACCENT : RadarGuiTheme.C_MUTED, false);
-            }
-            g.drawString(font, prox ? "近炸" : "碰炸", x + (pod ? 56 : 104), y + 42, prox ? RadarGuiTheme.C_AMBER : RadarGuiTheme.C_MUTED, false);
-            g.drawString(font, follow ? "跟锁" : "", x + (pod ? 96 : 132), y + 42, RadarGuiTheme.C_ACCENT, false);
+        double fov = 70.0 / Math.max(1.5, zoom);
+        String ch = thermal ? "WHOT" : "TV";
+        RcwsHudPaint.text(g, font, ch + "  " + fovName() + String.format(" %.1f°", fov), x + 4, y + 16, RcwsHudPaint.SYM);
+        int stbW = font.width("STB") + 6;
+        int sx = x + w - 6 - stbW;
+        RcwsHudPaint.box(g, sx, y + 15, sx + stbW, y + 25, stab ? RcwsHudPaint.SYM : RcwsHudPaint.SYM_DIM);
+        RcwsHudPaint.text(g, font, "STB", sx + 3, y + 17, stab ? RcwsHudPaint.SYM : RcwsHudPaint.SYM_DIM);
+
+        drawHullIcon(g, x + 5, y + h - 28);
+        String rel = String.format("相对船头 %03.0f°", Math.floorMod(Math.round(yaw), 360) * 1.0);
+        RcwsHudPaint.text(g, font, rel, x + 28, y + h - 26, RcwsHudPaint.SYM_DIM);
+        RcwsHudPaint.text(g, font, String.format("俯仰 %+.1f°", pitch), x + 28, y + h - 16, RcwsHudPaint.SYM_DIM);
+
+        String lrf = rangeM < 0 ? "LRF  ----" : String.format(java.util.Locale.ROOT, "LRF  %,d m", rangeM);
+        int lx = x + w - 6 - font.width(lrf);
+        RcwsHudPaint.text(g, font, lrf, lx, y + h - 26, RcwsHudPaint.SYM);
+        RcwsStationBlockEntity station = station();
+        int gun = station == null ? 0 : station.gunLeft();
+        int ammo = station == null ? 0 : station.gunAmmo();
+        if (ammo <= 0) {
+            RcwsHudPaint.cautionBadge(g, font, "NO AMMO", x + w - 6 - font.width("NO AMMO"), y + h - 16);
+        } else if (gun > 0) {
+            String wait = String.format(java.util.Locale.ROOT, "%.1f s", gun / 20.0F);
+            RcwsHudPaint.cautionBadge(g, font, wait, x + w - 6 - font.width(wait), y + h - 16);
         } else {
-            RcwsStationBlockEntity station = station();
-            int rounds = station == null ? 0 : station.gunAmmo();
-            g.drawString(font, "弹药 " + rounds, x + 8, y + 42,
-                    rounds > 0 ? RadarGuiTheme.C_ACCENT : RadarGuiTheme.C_AMBER, false);
+            RcwsHudPaint.invertText(g, font, "RDY", x + w - 6 - font.width("RDY"), y + h - 16);
         }
-        g.fill(x + w - 14, y + 18, x + w - 6, y + h - 18, 0x66050A08);
-        float span = 10.0F - 1.5F;
-        int bar = y + h - 18 - (int) ((zoom - 1.5F) / span * (h - 36));
-        g.fill(x + w - 14, bar, x + w - 6, bar + 2, RadarGuiTheme.C_ACCENT);
+    }
+
+    private void drawHullIcon(GuiGraphics g, int x, int y) {
+        int w = 18, h = 12;
+        RcwsHudPaint.box(g, x, y, x + w, y + h, RcwsHudPaint.SYM_DIM);
+        g.fill(x + 2, y + 3, x + w - 2, y + h - 3, 0x66F2F2F2);
+        double a = Math.toRadians(yaw);
+        int cx = x + w / 2, cy = y + h / 2;
+        int ex = cx + (int) Math.round(Math.sin(a) * 7);
+        int ey = cy - (int) Math.round(Math.cos(a) * 5);
+        RcwsHudPaint.hLine(g, cx, ex, cy, RcwsHudPaint.SYM);
+        RcwsHudPaint.vLine(g, ex, cy, ey, RcwsHudPaint.SYM);
     }
 
     private void drawCross(GuiGraphics g, int x, int y, int w, int h, boolean hot) {
         int cx = x + w / 2;
         int cy = y + h / 2;
-        int c = hot ? RadarGuiTheme.C_AMBER : RadarGuiTheme.C_ACCENT;
-        g.fill(cx - 18, cy, cx - 5, cy + 1, c);
-        g.fill(cx + 5, cy, cx + 18, cy + 1, c);
-        g.fill(cx, cy - 14, cx + 1, cy - 5, c);
-        g.fill(cx, cy + 5, cx + 1, cy + 14, c);
-        g.fill(cx, cy, cx + 1, cy + 1, 0xFFFFFFFF);
+        int gap = 7;
+        int arm = Math.max(18, Math.round(w * 0.16F));
+        int up = Math.max(16, Math.round(h * 0.22F));
+        int down = Math.max(10, Math.round(h * 0.12F));
+        int c = RcwsHudPaint.SYM;
+        RcwsHudPaint.hLine(g, cx - arm, cx - gap, cy, c);
+        RcwsHudPaint.hLine(g, cx + gap, cx + arm, cy, c);
+        RcwsHudPaint.vLine(g, cx, cy - up, cy - gap, c);
+        RcwsHudPaint.vLine(g, cx, cy + gap, cy + down, c);
+        int[] marks = {500, 1000, 1500};
+        for (int i = 0; i < marks.length; i++) {
+            int ty = cy + down + 6 + i * 10;
+            if (ty > y + h - 8) break;
+            RcwsHudPaint.hLine(g, cx - 4, cx + 4, ty, RcwsHudPaint.SYM_DIM);
+            RcwsHudPaint.text(g, font, Integer.toString(marks[i]), cx + 6, ty - 4, RcwsHudPaint.SYM_DIM);
+        }
     }
 
-    /** 锁定后：目标框、速度方向线、提前量空心圆。十字仍是炮口，套到圆上再开火。 */
+    /** 锁定后：目标框、提前量空心圆。十字仍是炮口，套到圆上再开火。 */
     private void drawLead(GuiGraphics g) {
-        if (!heavy || minecraft == null || minecraft.level == null) return;
+        if (minecraft == null || minecraft.level == null) return;
         RcwsStationBlockEntity station = station();
         if (station == null || station.lockShip() <= 0L) return;
         Object ship = VS2ReflectionHelper.getShipById(minecraft.level, station.lockShip());
@@ -569,7 +527,7 @@ public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> 
         }
         if (target == null) target = VS2ReflectionHelper.getShipPos(ship);
         if (target == null) return;
-        Vec3 vel = VS2ReflectionHelper.getPointWorldVelocity(ship, target);
+        Vec3 vel = station.lockVel();
         if (vel == null) vel = Vec3.ZERO;
         Vec3 muzzle = RcwsMountPose.worldPoint(minecraft.level, menu.pos(),
                 RcwsMountPose.muzzle(menu.pos(), station.getBlockState(), yaw, pitch));
@@ -580,19 +538,31 @@ public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> 
         forward = forward.normalize();
         int[] tgt = projectSight(eye, forward, target);
         if (tgt == null) return;
-        drawBrackets(g, tgt[0], tgt[1], 0xFF7CFF9A);
-        Vec3 lead = RcwsLead.intercept(muzzle, target, vel);
-        if (vel.lengthSqr() > 0.25) {
-            Vec3 dir = vel.normalize();
-            Vec3 tip = lead != null
-                    ? lead.add(dir.scale(Math.max(5.0, vel.length() * 0.2)))
-                    : target.add(dir.scale(18.0));
-            int[] end = projectSight(eye, forward, tip);
-            if (end != null) stroke(g, tgt[0], tgt[1], end[0], end[1], 0xFF9DFF6A);
+        int hw = 10, hh = 7;
+        RcwsHudPaint.box(g, tgt[0] - hw, tgt[1] - hh, tgt[0] + hw, tgt[1] + hh, RcwsHudPaint.SYM);
+        double kn = vel.length() * 1.943844;
+        String slug = VS2ReflectionHelper.getShipSlug(ship);
+        if (slug == null || slug.isEmpty()) slug = "船";
+        RcwsHudPaint.centered(g, font, String.format(java.util.Locale.ROOT, "TRK %s · %.0f kn", slug, kn),
+                tgt[0], tgt[1] - hh - 10, RcwsHudPaint.SYM);
+        RcwsBallistics.Spec spec = heavy ? RcwsBallistics.CANNON : RcwsBallistics.MG;
+        RcwsBallistics.Intercept lead = RcwsBallistics.lead(
+                new RcwsBallistics.Vec3d(muzzle.x, muzzle.y, muzzle.z),
+                new RcwsBallistics.Vec3d(target.x, target.y, target.z),
+                new RcwsBallistics.Vec3d(vel.x, vel.y, vel.z),
+                RcwsBallistics.Vec3d.ZERO, spec);
+        if (lead == null || !lead.hit()) {
+            String miss = lead != null && lead.reason() == RcwsBallistics.Reason.OUT_OF_RANGE ? "超射程" : "无解";
+            RcwsHudPaint.text(g, font, miss, tgt[0] + hw + 4, tgt[1] - 4, RcwsHudPaint.CAUTION);
+            return;
         }
-        Vec3 pip = lead != null ? lead : target;
+        Vec3 pip = new Vec3(lead.aimPoint().x(), lead.aimPoint().y(), lead.aimPoint().z());
         int[] at = projectSight(eye, forward, pip);
-        if (at != null) ring(g, at[0], at[1], 6, 0xFFFFE14A);
+        if (at != null) {
+            ring(g, at[0], at[1], 6, RcwsHudPaint.SYM);
+            RcwsHudPaint.text(g, font, String.format(java.util.Locale.ROOT, "LEAD  %.1fs", lead.timeSec()),
+                    at[0] + 8, at[1] - 4, RcwsHudPaint.SYM_DIM);
+        }
     }
 
     private int[] projectSight(Vec3 eye, Vec3 forward, Vec3 world) {
@@ -664,6 +634,157 @@ public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> 
 
     private boolean inFeed(int x, int y) {
         return x >= feedX + 2 && x < feedX + feedW - 2 && y >= feedY + 13 && y < feedY + feedH - 2;
+    }
+
+    private void hideLegacyButtons() {
+        if (fireBtn != null) fireBtn.visible = false;
+        if (lockBtn != null) lockBtn.visible = false;
+        if (laserBtn != null) laserBtn.visible = false;
+        if (heatBtn != null) heatBtn.visible = false;
+    }
+
+    private void drawTitleBar(GuiGraphics g, int x, int y) {
+        g.fill(x + 1, y + 1, x + imageWidth - 1, y + 12, 0xFF12161A);
+        String type = pod ? "CT-30" : (heavy ? "HRCWS" : "MG");
+        String name = pod ? "机炮吊舱" : (heavy ? "重型机炮遥控" : "机枪遥控");
+        String ship = "";
+        if (minecraft != null && minecraft.level != null) {
+            Object own = VS2ReflectionHelper.getShipManagingPos(minecraft.level, menu.pos());
+            ship = VS2ReflectionHelper.getShipSlug(own);
+        }
+        String left = name + "  " + type + (ship == null || ship.isEmpty() ? "" : "  " + ship);
+        RcwsHudPaint.text(g, font, left, x + 6, y + 3, RcwsHudPaint.SYM);
+        String esc = "ESC 退出";
+        int ex = x + imageWidth - 8 - font.width(esc);
+        RcwsHudPaint.text(g, font, esc, ex, y + 3, RcwsHudPaint.SYM_DIM);
+        RcwsHudPaint.box(g, ex - 18, y + 2, ex - 8, y + 10, RcwsHudPaint.CONN);
+        g.fill(ex - 16, y + 4, ex - 10, y + 8, RcwsHudPaint.CONN);
+        RcwsHudPaint.text(g, font, "连接", ex - 18 - font.width("连接") - 4, y + 3, RcwsHudPaint.CONN);
+    }
+
+    private void drawRail(GuiGraphics g, int x, int y, int w, int h) {
+        RcwsStationBlockEntity station = station();
+        int gap = 4;
+        int cy = y;
+        int ammo = station == null ? 0 : station.gunAmmo();
+        int cap = heavy ? RcwsStationBlockEntity.CANNON_BOX : RcwsStationBlockEntity.MG_BOX;
+        int gunWait = station == null ? 0 : station.gunLeft();
+        int block = Math.max(36, Math.min(48, (h - gap * 4) / (heavy ? (pod ? 4 : 5) : 2)));
+        final int yAmmo = cy;
+        cy += railBlock(g, x, yAmmo, w, block, () -> {
+            String n = heavy ? "机炮" : "机枪";
+            RcwsHudPaint.text(g, font, n + "  " + (heavy ? "120 rds/min" : "600 rds/min"), x + 4, yAmmo + 3, RcwsHudPaint.SYM_DIM);
+            String big = Integer.toString(ammo);
+            RcwsHudPaint.text(g, font, big, x + 4, yAmmo + 13, RcwsHudPaint.SYM);
+            RcwsHudPaint.text(g, font, "/ " + cap, x + 4 + font.width(big) + 4, yAmmo + 16, RcwsHudPaint.SYM_DIM);
+            String ready = gunWait > 0 ? String.format(java.util.Locale.ROOT, "%.1fs", gunWait / 20.0F) : "就绪";
+            RcwsHudPaint.text(g, font, ready, x + w - 6 - font.width(ready), yAmmo + 14,
+                    gunWait > 0 ? RcwsHudPaint.CAUTION : RcwsHudPaint.CONN);
+            int barY = yAmmo + block - 8;
+            g.fill(x + 4, barY, x + w - 4, barY + 3, 0xFF1A1E22);
+            int fill = Math.round((w - 8) * (cap <= 0 ? 0 : ammo / (float) cap));
+            g.fill(x + 4, barY, x + 4 + fill, barY + 3, RcwsHudPaint.SYM);
+        });
+        if (heavy && !pod) {
+            int missiles = station == null ? 0 : station.heatAmmo();
+            int heatWait = station == null ? 0 : station.heatLeft();
+            final int yMsl = cy;
+            cy += railBlock(g, x, yMsl, w, 28, () -> {
+                RcwsHudPaint.text(g, font, "导弹", x + 4, yMsl + 3, RcwsHudPaint.SYM_DIM);
+                int cell = Math.max(6, (w - 16) / 8);
+                for (int i = 0; i < 8; i++) {
+                    int cx0 = x + 4 + i * cell;
+                    if (i < missiles) g.fill(cx0, yMsl + 12, cx0 + cell - 2, yMsl + 18, RcwsHudPaint.SYM);
+                    else RcwsHudPaint.box(g, cx0, yMsl + 12, cx0 + cell - 2, yMsl + 18, RcwsHudPaint.SYM_DIM);
+                }
+                String cnt = missiles + " / 8";
+                RcwsHudPaint.text(g, font, cnt, x + 4, yMsl + 20, RcwsHudPaint.SYM_DIM);
+                if (heatWait > 0) {
+                    String t = String.format(java.util.Locale.ROOT, "%.1fs", heatWait / 20.0F);
+                    RcwsHudPaint.text(g, font, t, x + w - 6 - font.width(t), yMsl + 20, RcwsHudPaint.CAUTION);
+                }
+            });
+        }
+        if (heavy) {
+            boolean locked = station != null && station.lockShip() > 0L;
+            boolean lasing = station != null && station.lasing();
+            boolean prox = station != null && station.prox();
+            final int yMode = cy;
+            cy += railBlock(g, x, yMode, w, 32, () -> {
+                int cw = (w - 10) / 2, ch = 12;
+                RcwsHudPaint.modeCell(g, font, x + 3, yMode + 3, cw, ch, "F 锁定", locked ? 1 : 0);
+                RcwsHudPaint.modeCell(g, font, x + 5 + cw, yMode + 3, cw, ch, "L 激光", lasing ? 2 : 0);
+                RcwsHudPaint.modeCell(g, font, x + 3, yMode + 17, cw, ch, "G 近炸", prox ? 1 : 0);
+                RcwsHudPaint.modeCell(g, font, x + 5 + cw, yMode + 17, cw, ch, "N 热像", thermal ? 1 : 0);
+            });
+            int code = station == null ? 0 : station.iffCode();
+            final int yIff = cy;
+            if (iffPanel != null) {
+                iffPanel.layout(x + 2, yIff + 2);
+                iffPanel.setVisible(true);
+            }
+            cy += railBlock(g, x, yIff, w, 20, () -> {
+                if (iffPanel != null) iffPanel.draw(g, font, code);
+            });
+        } else if (iffPanel != null) {
+            iffPanel.setVisible(false);
+        }
+        int rest = y + h - cy;
+        if (rest > 22) {
+            final int yFov = cy;
+            final int restH = rest;
+            railBlock(g, x, yFov, w, restH, () -> {
+                String[] fov = {"WFOV", "MFOV", "NFOV"};
+                String cur = fovName();
+                int cx0 = x + 4;
+                for (String f : fov) {
+                    if (f.equals(cur)) RcwsHudPaint.invertText(g, font, f, cx0, yFov + 4);
+                    else RcwsHudPaint.text(g, font, f, cx0, yFov + 4, RcwsHudPaint.SYM_DIM);
+                    cx0 += font.width(f) + 8;
+                }
+                RcwsHudPaint.text(g, font, String.format(java.util.Locale.ROOT, "灵敏度 %.2f", sens),
+                        x + 4, yFov + 16, RcwsHudPaint.SYM_DIM);
+                int barY = yFov + restH - 8;
+                g.fill(x + 4, barY, x + w - 4, barY + 3, 0xFF1A1E22);
+                int fill = Math.round((w - 8) * (sens - 0.05F) / (4.0F - 0.05F));
+                g.fill(x + 4, barY, x + 4 + Math.max(0, fill), barY + 3, RcwsHudPaint.SYM);
+            });
+        }
+    }
+
+    private int railBlock(GuiGraphics g, int x, int y, int w, int h, Runnable body) {
+        RcwsHudPaint.rail(g, x, y, w, h);
+        body.run();
+        return h + 4;
+    }
+
+    private void drawKeyRow(GuiGraphics g, int x, int y, int maxW) {
+        String[][] keys = pod
+                ? new String[][]{{"WASD", "转动"}, {"滚轮", "视场"}, {"Ctrl+滚轮", "灵敏度"}, {"F", "锁定"},
+                {"L", "激光"}, {"G", "近炸"}, {"T", "稳像"}, {"N", "热像"}, {"H", "精简显示"}, {"ESC", "退出"}}
+                : heavy
+                ? new String[][]{{"WASD", "转动"}, {"滚轮", "视场"}, {"Ctrl+滚轮", "灵敏度"}, {"F", "锁定"},
+                {"L", "激光"}, {"G", "近炸"}, {"R", "导弹"}, {"T", "稳像"}, {"N", "热像"}, {"H", "精简显示"}, {"ESC", "退出"}}
+                : new String[][]{{"WASD", "转动"}, {"滚轮", "视场"}, {"Ctrl+滚轮", "灵敏度"},
+                {"T", "稳像"}, {"N", "热像"}, {"H", "精简显示"}, {"ESC", "退出"}};
+        int cx = x, cy = y;
+        for (String[] k : keys) {
+            int cap = Math.max(10, font.width(k[0]) + 6);
+            int need = cap + 4 + font.width(k[1]) + 8;
+            if (cx + need > x + maxW) {
+                cx = x;
+                cy += 12;
+            }
+            int cw = RcwsHudPaint.keycap(g, font, cx, cy, k[0]);
+            RcwsHudPaint.text(g, font, k[1], cx + cw + 3, cy + 2, RcwsHudPaint.SYM_DIM);
+            cx += need;
+        }
+    }
+
+    private String fovName() {
+        if (zoom < 2.6F) return "WFOV";
+        if (zoom < 5.5F) return "MFOV";
+        return "NFOV";
     }
 
     @Override

@@ -6,7 +6,6 @@ import com.yourname.radaraddon.munitions.AiCombatMass;
 import com.yourname.radaraddon.munitions.WeaponFxGate;
 import com.yourname.radaraddon.strike.StrikeZoneOps;
 import com.yourname.radaraddon.vs2.VsShipCache;
-import com.yourname.radaraddon.vs2.WorldShipRayClip;
 import com.yourname.radaraddon.vs2.WorldShipRayHit;
 import com.yourname.radaraddon.vs2.WorldShipRayKind;
 import net.minecraft.core.BlockPos;
@@ -20,8 +19,6 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import rbasamoyai.createbigcannons.CreateBigCannons;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.UUID;
 
 /**
@@ -37,66 +34,40 @@ public final class RcwsShellFlight {
     private static final float SOFT = 2.0F;
     private static final double ARM = 3.0;
     private static final double HARD = 1.0;
-    private static final List<RcwsShell> FLYING = new ArrayList<>();
 
     private RcwsShellFlight() {}
 
-    public static void launch(ServerLevel level, Vec3 from, Vec3 look, boolean prox, long ownShip, UUID owner) {
-        if (level == null || from == null || look == null || look.lengthSqr() < 1.0E-8) return;
-        if (Math.abs(from.x) > 8.0E6 || Math.abs(from.z) > 8.0E6) return;
-        if (FLYING.size() > 48) FLYING.remove(0);
-        Vec3 dir = look.normalize();
-        Vec3 pos = from.add(dir.scale(0.45));
-        RcwsShell shell = new RcwsShell(pos, dir.scale(SPEED), prox, ownShip, owner);
-        shell.levelKey = level.dimension().location().toString();
-        FLYING.add(shell);
-        RcwsFireFx.cannonMuzzle(level, from, dir);
-        level.playSound(null, pos.x, pos.y, pos.z,
-                com.yourname.radaraddon.bread.init.MianbaosModernwarfareModSounds.NEW_AUTOCANNON_FIRE.get(),
-                SoundSource.BLOCKS, 2.0F, 1.0F);
+    public static boolean launch(ServerLevel level, Vec3 from, Vec3 look, boolean prox, long ownShip, UUID owner) {
+        return RcwsRoundService.launch(level, from, look, false, prox, ownShip, owner);
     }
 
     public static void tick(MinecraftServer server) {
-        if (server == null || FLYING.isEmpty()) return;
-        for (int i = FLYING.size() - 1; i >= 0; i--) {
-            RcwsShell shell = FLYING.get(i);
-            ServerLevel level = levelOf(server, shell.levelKey);
-            if (level == null || !step(level, shell)) {
-                FLYING.remove(i);
-            }
-        }
+        RcwsRoundService.tick(server);
     }
 
-    private static boolean step(ServerLevel level, RcwsShell shell) {
-        shell.age++;
-        if (shell.age > LIFE) return false;
-        if (Math.abs(shell.pos.x) > 8.0E6 || Math.abs(shell.pos.z) > 8.0E6) return false;
-        Vec3 next = shell.pos.add(shell.vel);
-        WorldShipRayHit hit = null;
-        boolean block = false;
-        if (shell.age > 2) {
-            hit = WorldShipRayClip.clip(level, shell.pos, next, shell.ownShip);
-            block = hit != null && !hit.miss() && hit.location() != null
-                    && hit.location().distanceToSqr(shell.pos) <= shell.vel.lengthSqr() + 0.2;
-        }
-        Vec3 end = block ? hit.location() : next;
-        Vec3 body = RcwsGuns.strikeLiving(level, shell.pos, end, null, shell.owner, 8.0F);
-        if (body != null) {
-            level.playSound(null, body.x, body.y, body.z, SoundEvents.GENERIC_EXPLODE, SoundSource.BLOCKS, 0.45F, 1.5F);
-            RcwsFireFx.cannonHit(level, body, false);
-            return false;
-        }
-        if (block) {
-            impact(level, shell, hit);
-            return false;
-        }
-        if (shell.age > 2 && shell.prox && prox(level, shell, next)) return false;
-        shell.pos = next;
-        if ((shell.age & 1) == 0) RcwsFireFx.cannonTrail(level, shell.pos);
-        return true;
+    static boolean prox(ServerLevel level, RcwsRound round, Vec3 at) {
+        RcwsShell shell = view(round);
+        boolean boom = proxShell(level, shell, at);
+        round.inBand = shell.inBand;
+        round.best = shell.best;
+        return boom;
     }
 
-    private static boolean prox(ServerLevel level, RcwsShell shell, Vec3 at) {
+    private static RcwsShell view(RcwsRound round) {
+        Vec3 pos = new Vec3(round.pos.x(), round.pos.y(), round.pos.z());
+        Vec3 vel = new Vec3(round.velMps.x(), round.velMps.y(), round.velMps.z()).scale(1.0 / 20.0);
+        RcwsShell shell = new RcwsShell(pos, vel, round.prox, round.ownShip, round.owner);
+        shell.inBand = round.inBand;
+        shell.best = round.best;
+        shell.age = round.age;
+        return shell;
+    }
+
+    static void impact(ServerLevel level, RcwsRound round, WorldShipRayHit hit) {
+        impact(level, view(round), hit);
+    }
+
+    private static boolean proxShell(ServerLevel level, RcwsShell shell, Vec3 at) {
         double dist = nearest(level, shell, at);
         if (dist <= HARD) {
             burst(level, shell, at);
@@ -116,12 +87,13 @@ public final class RcwsShellFlight {
 
     private static double nearest(ServerLevel level, RcwsShell shell, Vec3 at) {
         double best = 99.0;
-        for (VsShipCache.CachedShip ship : VsShipCache.queryAround(level, at, 1.0E6, Double.NEGATIVE_INFINITY)) {
+        double reach = ARM + (shell.vel == null ? 0.0 : shell.vel.length());
+        for (VsShipCache.CachedShip ship : VsShipCache.queryAround(level, at, reach + 1.0, Double.NEGATIVE_INFINITY)) {
             if (ship.id() == shell.ownShip) continue;
             AABB box = shipBox(ship);
             if (box == null) continue;
             double dist = Math.sqrt(box.distanceToSqr(at));
-            if (dist > ARM + 1.0) continue;
+            if (dist > reach + 1.0) continue;
             best = Math.min(best, dist);
         }
         AABB scan = new AABB(at, at).inflate(ARM + 0.4);
