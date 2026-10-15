@@ -1,72 +1,96 @@
 # PL004-W2 鱼雷空投：投放包线、入水、自导启动、船体命中世界坐标（预备件）
 
 > 给执行者：复用现有鱼雷实体和鱼雷管，不新增挂架 kind、不新增实体。包线数字由 GPT 6 Astra 验收，第 3 段给的是**结构**和默认值的来源，不是最终数值。
-> 零返工一次通过 +10；TK-001 不变量违反算阻断。
+> 零返工一次通过 +10；TK-001 不变量违反算阻断；**现有舰船鱼雷行为被改变算阻断**。
 
-- 状态：修后开工（2026-10-15 Opus 审卡，改动大，见第 8 段；改后交 Fable 复审）
+- 状态：v2 已按审卡改（2026-10-15 Opus），待 Fable 复审后开工（1.1 期间可做，不依赖战术网）
 - 来源：[PL-004](../plans/PL-004-ai-strike-20261015.md) W2
-- 执行：Grok 4.7 / xhigh（本机，要进游戏投一次）；允许替代：Claude Sonnet 5.5（纯函数部分）
-- 准入：本机 `compileJava --offline`；能在单人世界放一艘船和一架带鱼雷管的飞机
-- 审查：Claude Opus 5.5 / 高；专责验收：GPT 6 Astra（投放包线与入水规则）
-- 基线：`integrate-20261014@b1008b4`｜分支名：`pl004-w2-torpedo-airdrop`
+- 执行：Grok 4.7 / xhigh（本机，要进游戏投一次）；允许替代：Claude Sonnet 5.5（只限纯函数与测试部分）
+- 准入：本机 `compileJava --offline`；能在单人世界放一艘带鱼雷管的水面船和一架带鱼雷管的飞机
+- 审查：卡由 Fable 写、Opus 改；审卡复审 Claude Fable 5.1；代码审查 Claude Opus 5.5 / 高；专责验收：GPT 6 Astra（投放包线与入水规则的数值）
+- 基线：`integrate-20261014` 开工时的头（写进第 6 段；本卡事实按 `2702135` 核过，`torpedo/`、`BreadMissileVsSafety`、`destruction/` 与 `b1008b4` 相同）｜分支名：`pl004-w2-torpedo-airdrop`
 - 部署：不部署（合整合线后随下一次 EW-02 式部署）
-- 相关技术卡：TK-001（爆心/命中点必须是世界坐标）
-- 不许碰：鱼雷实体类（面包移植）、鱼雷管方块的存档键与弹仓逻辑、`TorpedoFlight.steer` 的水下转向参数、声学索引、鱼雷威力常量
+- 相关技术卡：[TK-001](../../../工作经验/tech/TK-001-vs-shipyard-blast.md)（交给爆炸的任何位置先经 `BlastWorldPoint.worldOrNull` 换世界坐标，换不了就放弃）
+- 不许碰：鱼雷实体类（面包移植，含 `onHitBlock`）、鱼雷管方块的存档键与弹仓逻辑、`TorpedoFlight.steer` 的水下转向参数、声学索引本身、鱼雷威力常量、通用的 `BreadMissileVsSafety.isArmed`（20 个文件共用）
 
 ## 1 目标与玩家可见结果
-飞机（玩家或 AI）机体上装鱼雷管，在空中触发投放：鱼雷脱离后按抛体下落、保持姿态，入水时按入水速度和角度判定"正常入水 / 跳弹 / 损毁"，正常入水后直航一段再开自导，命中船体在世界坐标上判定并引爆。投放过高、过快、角度过陡会失败并在日志里写明原因（玩家在聊天栏看到一行）。
+飞机（玩家或 AI）机体上装鱼雷管，在空中触发投放：鱼雷脱离后按抛体下落，入水时按入水速度和角度判定"正常入水 / 跳弹 / 损毁"，正常入水后水平直航一段再开自导，命中船体在世界坐标上判定并引爆。投放过高、过快、角度过陡、前方无水会失败，聊天栏和日志各一行原因。**水面舰和岸上的鱼雷管一切照旧。**
 
-## 2 已证事实（`b1008b4`）
-- 投放入口：`torpedo/TorpedoOps.spawnFromTube`（`:240-261`）用 `RackVsLaunch.resolve` 算船上管口的世界位姿（船坞坐标安全），然后 `sinkToWater(spawn.pos())` 把生成点压到水面，`shoot(dir,0.9F)`；`finishSpawn`（`:262-281`）标记制导、拷 GPS、`stampShipVelocityBeforeSpawn`、制导弹 `SonarHoming.stamp`、`rejectOwnShipTarget`、发布声学索引。手持投放要求人在水里（`:159-162`）。
-- 飞行：`TorpedoFlight.tick`（`:32-61`）：不在水里 → 开重力、不转向；在水里 → 关重力、`steer`（直航弹只保持水平航向，制导弹每 5 tick `SonarHoming.maintainAim`，HIT_PAD 内引爆）；每 2 tick 且已解保险时 `clipShips`；`LIFE_TICKS=1200` 到寿引爆。
-- 命中：`clipShips`（`:118-149`）用 `VsShipCache.queryAround` 的**世界 AABB** 做 `fat.clip`，命中点 `at` 是世界坐标；跳过本船和 IFF 友军。
-- 引爆：`TorpedoOps.detonate`（`:201-239`）：未解保险（`BreadMissileVsSafety.ARMING_TICKS`）不炸；`WeaponDestruction.beginTerminal(src, center, power)` + `AgmVsBlastHelper.sphereBlast` + 伤害 + 水花。`center` 来自 `clipShips` 的世界坐标，符合 TK-001。
-- 鱼雷管：`isGuidedTube/isDumbTube`（`:84-91`）、`insertIntoTube`（`:92`）、红石触发（`:184-199`）、弹仓槽 `findAmmoSlot`（`:312`）。制导管 `HighexplosiveguidedtorpedoblockBlockEntity` 带弹仓。
-- 挂架种类表里没有鱼雷（`LaserPodRackScan.java`）；W1 已约定 AI 的 `TORPEDO` 武器组提供器就是机体上的鱼雷管。
-- 没有任何鱼雷相关的 `tools/ai` 测试。
+## 2 已证事实（`2702135`）
+- 投放入口 `torpedo/TorpedoOps.spawnFromTube`（`:240-260`）：`RackVsLaunch.resolve` 取船上管口的世界位姿（管前 2.1 格、低 0.45 格，`:241`，船坞坐标安全）→ `sinkToWater(spawn.pos())`（`:243`）→ `shoot(dir, 0.9F)`（`:250`）→ `finishSpawn`。`finishSpawn`（`:262-280`）：标制导、拷 GPS、`RackVsLaunch.stampShipVelocityBeforeSpawn`（**已经把载机的点速度和沿管口的推力加给鱼雷**，并前移 0.55 格，`BreadMissileVsSafety.java:465-490`）、制导弹 `SonarHoming.stamp` 与 `rejectOwnShipTarget`、发布声学索引。全程不 `setOwner`，也不写 `radaraddon_host_ship`。
+- **`sinkToWater`（`:330-339`）从管口向下每步 0.7 格、最多 18 步找水，即最深 12.6 格**；找不到返回最低点。所以现在甲板比水面高 3–12.6 格的舰船鱼雷管都能正常落水发射。航母鱼雷机的投放高度约在目标上方 10 格（`CarrierConfig.java:304`），光看高度分不出"高甲板的水面舰"和"低飞的飞机"。
+- 触发口有两个：红石 `onRedstone`（`:184-199`）；以及**制导管方块的 ticker**，有信号就每拍调 `fireGuidedTube`（`HighexplosiveguidedtorpedoblockBlock.java:174-180`）。无制导管一次性，发射后方块被删（`TorpedoOps.java:150`）。手持投放要求人在水里（`:159-162`）。
+- 飞行 `TorpedoFlight.tick`（`:34-64`）：年龄用 NBT `"time"` 计（`:39-40`）；不在水里 → 开重力、不转向；在水里 → 关重力、`steer`（`:66-104`）：直航弹只保持水平航向（`:87`）；制导弹每 5 拍 `SonarHoming.maintainAim`（`:71-74`），但 `stamp` 已写好 `target_X/Y/Z`，`steer` 还会经 `readAim` 往目标转；没目标时 `want=heading`，带俯仰。进 HIT_PAD 引爆要求已解保险（`:80`）。姿态写法 `setXRot(-xRot)`（`:100-103`），与原版箭/渲染器的俯仰符号相反。每 2 拍且已解保险时 `clipShips`（`:55`）；寿命 `LIFE_TICKS=1200`（常量在 `TorpedoOps.java:66`，在 `TorpedoFlight.java:58` 和 `time` 比）。声学索引每拍 `publish`（`:54`），不分是否在水里。
+- 命中：`clipShips`（`:125-150`）用 `VsShipCache.queryAround`（半径 36，从船心算，`:131`）+ `VS2ReflectionHelper.getShipAABB`（世界 AABB）做 `fat.clip`，命中点世界坐标（`:144`）；跳过本船（`:133`）与 IFF 友军（`:134`）。
+- 引爆 `TorpedoOps.detonate`（`:201-238`）有 5 个调用方：`clipShips`、寿命到期、HIT_PAD 三条传世界坐标；**实体 `onHitBlock` 传 `blockHitResult.getBlockPos()`**（`HighexplosiveguidedtorpedotansheEntity.java:100`，直航弹实体同一行，经 `TorpedoexplodeProcedure:9`），打在船上时那是**船坞坐标**。`WeaponDestruction.beginTerminal` 只在内部换算做判断（`WeaponDestruction.java:78-91`），`detonate` 后面的特效、`nearestShipId`、伤害、水花、`sphereBlast` 里的 `AiCombatMass.onBurst` 都用原坐标——这是现存的 TK-001 违例。
+- 保险门：`detonate` 里是 `!isArmed && tickCount < 25`（`:211`），**过了 25 拍没解保险也放行**；`isArmed`（`BreadMissileVsSafety.java:803-825`）按 `tickCount` 计，`ARMING_TICKS=25`（`:52`），可被 NBT `radaraddon_arm_ticks` 覆盖（`:53`）。
+- 鱼雷命中会走 `sphereBlast → … → WeaponDestructionService → ShipDamageEvents.blocks`，但鱼雷没有 owner 和 `host_ship`，攻击方为空——EW-06 保险把它判"来源不明"（本卡不改，已记积压）。
+- 船判据：没有通用的"这艘船是飞机"标记；`TaovAiBridge.looksLikeAircraft`、`TaovAllyIff.isAircraft` 都只对 AI 船。
+- 测试样板 `tools/ai/test_eo_station.py`：给 MC/mod 类写源码桩、编译真实类。`TorpedoFlight` 约需 20 个桩（mod 7 个：`BreadMissileVsSafety`、`IffRegistry`、`SonarHoming`、`VS2ReflectionHelper`、`VsShipCache`、`TorpedoOps`、`TorpedoAcousticIndex`；MC 约 12 个；`test_eo_weapons.py`、`munition_farflight_stubs.py` 里有可补的现成桩）。没有任何鱼雷测试。
 
 ## 3 设计（定死）
-**A. 空投入口（`TorpedoOps` 新增 `airDrop(ServerLevel, BlockPos tubePos, boolean guided, Vec3 carrierVel, @Nullable BlockEntity gpsSrc)`）**：复用 `RackVsLaunch.resolve` 取管口世界位姿；**不**调 `sinkToWater`；初速 = 载机速度 + 管口方向 × 小分离速度；`finishSpawn` 照旧；额外写 NBT：`radar_torp_air=true`、`radar_torp_dropY`（投放高度）、`radar_torp_dropV`（投放速率）。红石触发的鱼雷管若管口不在水里且在空中（管下方 3 格内无水面），自动走 `airDrop`（现有在水里/水面的行为不变）。
+**A. 判"空中"与分流（新顶层纯函数类 `torpedo/TorpedoAirborne`）**
+- 判据只看**载机船体**，不看管口高度：管口所在的 VS 船（`VS2ReflectionHelper.getShipManagingPos`）存在，且它的世界 AABB 底面比正下方水面（从 AABB 底面向下最多找 64 格）**高 ≥ 2 格** → 空中；船体接触或浸入水面 → 不是空中。**不在船上的管（岸基、地面）一律不是空中**。正下方 64 格内找不到水 → 空中但"前方无水"，交给包线拒发。
+- 纯函数部分 `isAirborne(hullBottomY, waterY 或 NaN)` 可单测；世界查询留在 `TorpedoOps`。
+- **分流点在 `spawnFromTube` 内部**（`onRedstone` 和制导管 ticker 都经 `fireGuidedTube/fireDumbTube` 走到这里），所以两个触发口一起生效；不是空中时，现有代码一行不变地走 `sinkToWater`。扣弹与 `FIRE_INTERVAL` 沿用现有路径；包线拒发时**不扣弹**、写 `NBT_LAST_FIRE` 防止 ticker 每拍重试，聊天提示发给 32 格内的玩家（同一管 2 秒一次）。
 
-**B. 投放包线（新顶层类 `torpedo/TorpedoDropEnvelope`，纯函数，可单测）**：输入 高度 AGL、速率、俯仰角、前方水面距离；输出 `DropVerdict`（顶层枚举）`OK / TOO_HIGH / TOO_FAST / TOO_STEEP / NO_WATER_AHEAD`。默认门限：高度 ≤ 60、速率 ≤ 1.8 格/tick、俯仰 |θ| ≤ 15°、前方 ≥ 40 格内有水；**门限常量集中在一处，由 GPT 6 Astra 在验收时改定**。`airDrop` 在生成前调用它，不合格不生成并返回原因串；AI 侧（W8）在提案前也调用它（W1 的 `envelopeOk`）。
+**B. 空投生成（`TorpedoOps` 新增私有 `airDrop(...)`，由 A 分流进入）**：取 `RackVsLaunch.resolve` 的管口位姿；**不**调 `sinkToWater`；初速只给"沿管口方向的小分离速度"（默认 0.15 格/拍），**载机速度不手加**——交给 `finishSpawn` 里已有的 `stampShipVelocityBeforeSpawn`（给 `finishSpawn` 加一个参数，空投时走它 `barrelBoost=false` 的那个重载，不再叠管口推力）。额外写 NBT：`radar_torp_air=true`、`radar_torp_dropY`、`radar_torp_dropV`。包线用的速度就是这个最终初速。
 
-**C. 干段与入水（`TorpedoFlight`，只在 `radar_torp_air` 时生效）**：
-- 干段：保持重力；姿态随速度向量（现有 `setYRot/setXRot` 逻辑复用）；`clipShips` 在干段**不**生效（避免空中撞自己的船），入水后恢复。
-- 入水判定（第一次 `wet==true` 的那一拍）：读入水速度与角度；超过"损毁速度"或角度超过"跳弹角" → 按 `DropVerdict` 同一套常量判 `BROKEN`（直接 `discard`，日志一行）或 `SKIP`（反弹一次，速度减半，继续干段）；正常 → 写 `radar_torp_wetTick`，转水下。
-- 自导延迟：制导弹入水后先直航 `ARM_RUN_TICKS`（默认 40）再开始 `maintainAim`；`BreadMissileVsSafety` 的解保险计时**从入水拍起算**（不从生成起算），干段不解保险。
-- 寿命：`LIFE_TICKS` 从入水起算；干段单独上限 200 tick（掉太久就 `discard`）。
+**C. 投放包线（新顶层类 `torpedo/TorpedoDropEnvelope` + 顶层枚举 `DropVerdict`，纯函数）**：输入 高度 AGL、速率、俯仰角、前方水面距离；输出 `OK / TOO_HIGH / TOO_FAST / TOO_STEEP / NO_WATER_AHEAD`。默认门限（占位，GPT 6 Astra 验收时改定）：高度 ≤ 60、速率 ≤ 1.8 格/拍、俯仰 |θ| ≤ 15°、前方 40 格内有水。门限常量集中在一处。AI 侧（W8）在提案前也调它（W1 的 `envelopeOk`）。
 
-**D. 命中与引爆**：不改。`clipShips` 的世界 AABB 和 `detonate` 的世界坐标路径保持；执行者在第 5 段贴出 `clipShips→detonate→beginTerminal` 三处坐标来源的核对（TK-001 不变量逐条对照）。
+**D. 干段与入水（`TorpedoFlight`，只在 `radar_torp_air` 时生效）**：
+- 干段：保持重力；**不写姿态**（交给原版箭按速度对姿态；不复用 `steer` 的 `setXRot(-xRot)`）；**不调 `TorpedoAcousticIndex.publish`**（空中不上声纳）；`clipShips` 干段不调用（它本来就要求已解保险，干段永不解保险，见 E）。每个干段拍把速度写进 NBT `radar_torp_dryV`。
+- 入水判定（第一次 `wet==true` 的那一拍）：用**上一拍的干段速度**（`radar_torp_dryV`，避免读到已乘水阻的速度）判入水速度与角度：超"损毁速度"→ `BROKEN`（discard，日志一行）；超"跳弹角"→ `SKIP`（反弹一次，竖直速度取反减半，继续干段）；否则写 `radar_torp_wetTick = time`，转水下。阈值与 C 段同一处常量。
+- 直航段：入水后 `ARM_RUN_TICKS`（默认 40）内**按直航弹分支走**：航向拉平到水平、**跳过 `readAim` 与 `maintainAim`、跳过 HIT_PAD**；之后才按原逻辑自导。
+- 寿命：`LIFE_TICKS` 从入水拍起算；干段单独上限 200 拍（超了 discard，日志一行）。
 
-**E. 日志**：投放失败、入水损毁、跳弹各一行 `[torpedo-air] ... -> <原因>`，照 TK-001 的 trace 风格；不刷屏（同一管 2 秒内只记一次）。
+**E. 保险与引爆（鱼雷专用门，不动 `isArmed`）**
+- 空投雷的"已解保险"= `radar_torp_wetTick` 存在且 `time - wetTick ≥ ARMING_TICKS`。这个门加在三处：`detonate` 开头、`clipShips` 之前、HIT_PAD 之前。
+- **干段撞到方块（走实体 `onHitBlock → TorpedoexplodeProcedure → detonate`）按哑弹处理**：`radar_torp_air` 且没有 `wetTick` → 不起爆、discard、日志 `[torpedo-air] … -> dud on deck`。
+- **`detonate` 开头统一换世界坐标**（对所有鱼雷生效，修现存 TK-001 违例）：`center = BlastWorldPoint.worldOrNull(level, new Vec3(x,y,z))`；为 null → discard、日志一行、不起爆；之后的特效、伤害、`nearestShipId`、`sphereBlast` 全用换算后的点。
 
-**明确不做**：AI 投放决策（W8）；新挂架 kind；玩家 HUD 的投放提示（可只用聊天栏一行）；鱼雷性能平衡。
+**F. 日志**：投放拒发、入水损毁、跳弹、哑弹、换算失败各一行 `[torpedo-air] … -> <原因>`，照 TK-001 的 trace 风格；同一管 / 同一枚 2 秒内只记一次。
+
+**明确不做**：AI 投放决策（W8）；新挂架 kind；玩家 HUD 的投放提示（只用聊天栏一行）；鱼雷性能平衡；鱼雷的 owner / host_ship（积压另立卡）。
 
 ## 4 验收（不许删改）
-1. `tools/ai/test_torpedo_envelope.py`（新，编译真实 `TorpedoDropEnvelope`、`DropVerdict`）：五种结论各至少一例，边界值各一例（恰在门限上为 OK，超一点为对应拒）；**演示**：门限改错一处 → 对应用例失败。
-2. `tools/ai/test_torpedo_airdrop.py`（新，照 `test_eo_station.py` 的桩方式编译真实 `TorpedoFlight`，世界/实体用桩）：干段不触发 `clipShips`；第一次 wet 时写 `wetTick`；正常入水后 `ARM_RUN_TICKS` 内不调 `maintainAim`、之后调；损毁速度入水 → `discard`；跳弹角入水 → 速度减半且仍干；`LIFE_TICKS` 从入水起算。**演示**：去掉"干段不 clipShips"→ 对应用例失败；把解保险改回从生成起算 → 对应用例失败。
-3. 既有鱼雷管行为回归：水面/水下的 `fireGuidedTube/fireDumbTube` 路径代码未改（`git diff` 证明），并在游戏里各发一次照常。
+1. `tools/ai/test_torpedo_envelope.py`（新，编译真实 `TorpedoDropEnvelope`、`DropVerdict`、`TorpedoAirborne`）：包线五种结论各至少一例，边界值各一例（恰在门限上 OK，超一点为对应拒）；`isAirborne`：船底高于水面 2 格 → 真，1.9 格 → 假，无水 → 真（交包线），不在船上 → 假。**演示**：门限改错一处 → 对应用例失败。
+2. `tools/ai/test_torpedo_airdrop.py`（新，照 `test_eo_station.py` 的桩方式编译真实 `TorpedoFlight` 与 `TorpedoOps` 的空投/引爆部分，世界/实体用桩）：
+   - 干段不调 `clipShips`、不 `publish`、不写姿态；
+   - 第一次 wet 时写 `wetTick`，入水判定用的是上一拍的干段速度；
+   - 正常入水后 `ARM_RUN_TICKS` 内航向保持水平、不调 `readAim/maintainAim`，之后调；
+   - 损毁速度入水 → discard；跳弹角入水 → 竖直速度取反减半、仍在干段；
+   - `LIFE_TICKS` 从入水起算；干段 200 拍上限；
+   - 干段 `detonate`（模拟 `onHitBlock`）→ 哑弹、不起爆；
+   - `detonate` 收到船坞坐标 → 起爆点是换算后的世界坐标；换算返回 null → 不起爆；
+   - 空投雷入水后未满 `ARMING_TICKS` 时 `detonate` 不起爆（即使 `tickCount > 25`）。
+   - **演示**：去掉"干段不 clipShips/不 publish"→ 对应用例失败；把保险改回按 `tickCount` → 最后一条失败；去掉 `detonate` 的坐标换算 → 换算那条失败。
+3. **舰船鱼雷不回归**：桩测试——船体底面接触水面、管口比水面高 3、8、12 格三种情况，`spawnFromTube` 都走 `sinkToWater` 分支（断言 `airDrop` 未被调用）；游戏内水面舰的制导管、无制导管各发一次，与改前一致（落水、直航/自导、命中）。
 4. 游戏内（Grok 本机，贴日志与截图）：
-   - 飞机上的鱼雷管在 40 格高、合规速度红石触发 → 鱼雷落水、直航、自导、命中静止 AI 船并掉方块；`latest.log` 有 `[weapon-destruction] ... -> ok`。
-   - 120 格高触发 → 不投放，聊天栏与日志有 `TOO_HIGH`。
+   - 飞机上的鱼雷管在约 40 格高、合规速度红石触发 → 鱼雷落水、直航、自导、命中静止 AI 船并掉方块；`latest.log` 有 `[weapon-destruction] … -> ok`，爆心 |x|,|z| < 1e6。
+   - 120 格高触发 → 不投放、不扣弹，聊天栏与日志有 `TOO_HIGH`。
    - 俯冲 40° 触发 → 入水 `BROKEN` 或 `SKIP`（按门限），日志一行。
-   - 船坞坐标核对：命中日志里的爆心是世界坐标（|x|,|z| < 1e6）。
+   - 空投雷直接砸到敌舰甲板 → 日志 `dud on deck`，不爆。
 5. `compileJava --offline` 输出；`python tools/ai/workspace.py check` 无新增失败。
 
 ## 5 自检
 - [ ] 已推送，提交号：
-- [ ] 验收 1、2 通过数与演示失败输出；验收 4 日志/截图路径
-- [ ] TK-001 不变量逐条对照（三处坐标来源）
-- [ ] `git diff --stat`：只含 `torpedo/TorpedoOps.java`、`torpedo/TorpedoFlight.java`、新纯函数类、新测试、（若需要）鱼雷管方块的红石触发分支
+- [ ] 验收 1、2、3 通过数与演示失败输出；验收 4 日志/截图路径
+- [ ] TK-001 不变量逐条对照（`detonate` 五个调用方的坐标来源，换算后各处用的是哪个点）
+- [ ] `git diff --stat`：只含 `torpedo/TorpedoOps.java`、`torpedo/TorpedoFlight.java`、新纯函数类（`TorpedoAirborne`、`TorpedoDropEnvelope`、`DropVerdict`）、新测试；没有改鱼雷实体类和 `isArmed`
 - [ ] 无吞异常；失败路径都有日志一行
 - [ ] 与整合线冲突：`git merge-tree --write-tree origin/integrate-20261014 HEAD`
 
 ## 6 结果（执行者填）
 
 ## 7 风险与未知
-- 面包鱼雷实体是 `AbstractArrow`，干段姿态可能被原版箭的旋转逻辑覆盖；若实测抖动，只在干段每拍重设姿态，不改实体类。
-- `sinkToWater` 的现有调用场景（船上鱼雷管管口略高于水面）必须保持；判"空中"的阈值（管下 3 格无水）要在船上实测一次不误判。
-- 包线默认值是占位，GPT 6 Astra 未验收前不能写"已标定"。
+- 带鱼雷管的现有船模板仓库里没有，"水面舰管口离水多高"只能实测；验收 3 的三种高度就是为此设的。
+- 原版 `AbstractArrow` 在空中会按速度对姿态（本机没有 MC 源码，未逐行核）；若实测干段姿态异常，只在干段做最小修正，不改实体类。
+- 桩里没有原版箭的水中阻力（0.6），入水速度相关的问题以游戏内验收 4 为准。
+- `detonate` 换世界坐标会改变**所有**鱼雷撞船时的特效/伤害位置（从错误的船坞坐标改成正确位置），这是修 bug；若发现别处依赖旧坐标，停下写第 6 段。
+- 包线与入水阈值是占位，GPT 6 Astra 未验收前不能写"已标定"。
 
 ## 8 审查结论（审查者填）
 **审卡 2026-10-15 Opus 5.5：修后开工**（[审卡记录](../reviews/2026-10-15-pl004-w1-w5-card-review.md)）。阻断："管下 3 格无水就空投"会把甲板高 3–12.6 格的舰船鱼雷管误判（`sinkToWater` 向下找 12.6 格），改按船体是否接触水面判。高：甲板命中 `onHitBlock` 传船坞坐标（TK-001），`detonate` 开头换世界坐标；制导管 ticker 第二触发口；载机速度叠两遍；入水直航段仍经 `readAim` 转向；`detonate` 的保险门 25 拍后放行。中：入水速度读数、干段姿态符号、空中上声纳、鱼雷命中攻击方为空（EW-06 跨卡）。
+
+**改卡 2026-10-15（v2，Opus 5.5，用户指示）**：按审卡全部落实——"空中"改按载机船体底面与水面判（新 `TorpedoAirborne`），岸基管不算；分流点放进 `spawnFromTube`，两个触发口一起生效，拒发不扣弹；初速只给分离速度，载机速度交给已有的 `stampShipVelocityBeforeSpawn`；干段不写姿态、不上声纳，入水用上一拍干段速度；直航段跳过 `readAim`；鱼雷专用保险门；干段撞甲板按哑弹；`detonate` 开头对所有鱼雷换世界坐标（修现存 TK-001 违例）；新增验收 3 证明舰船鱼雷不回归。owner/host_ship 留积压。请 Fable 复审第 2–4 段。
