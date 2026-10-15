@@ -147,5 +147,10 @@
 
 - **与 [PL004-W3 卡](2026-10-15-pl004-w3-bench-scenarios.md) 重叠**：W3 卡（Fable 写，状态"待开工"）也自己实现 `/radar_bench` 与 G6 第 0 步，设计不同（`diag/RadarBench*`、`config/` 下 JSON 场景、`TaovAiBridge.spawn` 按原理图键生成、`VS2ShipOps.deleteShip` 清场、CSV 列不同、要读 `TacticalBudget` 纳秒——该类目前没有读取方法，`ai/TacticalBudget.java:12-31`）。两张卡只能留一个第 0 步，审卡时先定；本卡按 PL-004 W3"依赖 G6 第 0 步"写，W3 应只加场景文件和它需要的指标。
 - `server.tickTimes` 在 1.20.1 是公开的 100 格数组，这是按版本推断，仓库里没有用到它的代码可核；执行者编译时确认，不行就改用 START/END 计时并在第 6 段说明。
+**已定（用户 2026-10-15 同意写卡人建议）**：
+- 基准命令（G6 第 0 步，`/radar_bench`）**归本卡**（1.0，PL-001 #11）。[PL004-W3](2026-10-15-pl004-w3-bench-scenarios.md) 只在本卡的命令上加场景，不再自己做第 0 步；W3 卡由写它的会话按此改。
+- 场景 1 的两种 TAOV 战斗机：部署后用 `/radar_bench units` 列出可用机型，由用户选定后写进第 6 段。
+- "同一目标被几架同时追"本版不量，不给 `FighterAirPilot` 加 getter。
+- "C9 关"的对照包不进三包，只在本机单独实例里跑，结果标"对照包，非整合线"。
 
 ## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）

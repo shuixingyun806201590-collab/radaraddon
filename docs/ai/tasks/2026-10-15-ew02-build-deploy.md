@@ -81,6 +81,7 @@
 - `D:/5-deploy` 里的 `libs/`、`tools/seal/` 是联接，内容跟 `D:/5` 走。`dirty=false` 不覆盖这两处（封存工具版本由 EW-14 处理）。
 - 删除 `D:/5-deploy` 前不先拆联接，可能删掉 `D:/5` 的真目录（见第 2 步）。
 - 新目录第一次离线构建可能缺 ForgeGradle 缓存；缺了就停下报告，由用户决定是否联网一次。
+- **EW-08（C4）合入后不能直接退回旧 jar**：新 jar 把破坏服务存档写成 schema 2，旧 jar 读到会抛异常。真要回退，先停服、删 `data/radaraddon_weapon_destruction_v1.dat`（只丢进行中的爆炸任务），再换 jar；部署日志备注写明。
 
 ## 8 审查结论（审查者填）
 

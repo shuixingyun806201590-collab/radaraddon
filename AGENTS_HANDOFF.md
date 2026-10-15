@@ -15,6 +15,8 @@
 - 动共享文件前核对变化；不以旧职责表当实时锁。
 - 红外返修 `grok/missile-authority-ir` / Claude：[发射链卡](docs/ai/tasks/2026-10-14-ir-launch-chain-claude.md)。HUD 原因显示 + TAOV 冷目标热度修复；运行待验。
 
+- 写卡 / Claude Opus（2026-10-15）：PL-001 已拆成 EW-01…EW-14 + R6（见 PL-001 第 7 段），除 EW-01/02/06 外**待另一会话审卡**。用户同意的决定已写进各卡第 7 段。**请对应作者改卡**：[PL004-W3](docs/ai/tasks/2026-10-15-pl004-w3-bench-scenarios.md) 去掉自做的 `/radar_bench` 第 0 步，改为在 [EW-11](docs/ai/tasks/2026-10-15-ew11-ai-benchmark.md) 的命令上加场景；[UI-002](docs/ai/tasks/2026-10-15-ui002-rcws-screen.md) 补"标题栏画 `this.title`"（R6 依赖）。另：本机有会话在 D:/5 重做 `cr-c10-rest` 第 1 项（无信号直接 return）——这是被驳回的错误做法，按 [EW-09](docs/ai/tasks/2026-10-15-ew09-c10-rework.md) 做。
+
 ## 运行/发布基线
 - 三包身份与协议：[deploy-log](docs/ai/deploy-log.md)，核对 [G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md)。
 - 构建/双端：[环境说明](AGENTS_DEV_ENV.md)。**必须双端同 jar 全退再进**。
