@@ -53,6 +53,8 @@ import com.yourname.radaraddon.guidance.aam.CountermeasureCloud;
 import com.yourname.radaraddon.guidance.aam.DecoyCloudIndex;
 import com.yourname.radaraddon.munitions.TaovHeBlast;
 import com.yourname.radaraddon.radar.SearchEchoQuality;
+import com.yourname.radaraddon.radar.SensorAiLease;
+import com.yourname.radaraddon.radar.SensorIdlePower;
 import com.yourname.radaraddon.vs2.ShipScanResult;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VsShipCache;
@@ -267,6 +269,7 @@ public final class FighterAirPilot {
 	public void tick(ServerLevel sl, BlockPos worldPosition, Object ship, long myId) {
 		if (sl == null || worldPosition == null || myId == 0L) return;
 		if (!VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return;
+		SensorAiLease.grant(myId, sl.getGameTime());
 		if (com.yourname.radaraddon.deadlystrike.v2.DsStagingGate.blocks(myId)) return;
 		if (DsRtbRefresh.holding(myId)) {
 			com.yourname.radaraddon.deadlystrike.learn.DsGameTrainAdapter.rtb(learnLease);
@@ -275,6 +278,7 @@ public final class FighterAirPilot {
 		tickCounter++;
 		if ((tickCounter & 19) == 0) {
 			AiFarKeep.touch(sl, ship, myId, worldPosition);
+			SensorIdlePower.wakeAiShip(sl, myId);
 		}
 		if (!noseGunPulse) {
 			noseGun.rest();
@@ -1003,9 +1007,10 @@ public final class FighterAirPilot {
 			float lockCone = DsGraphProgram.knobOf(prog, DsNodeKind.CFG_LOCK_CONE, 45.0f);
 			float lockSec = DsGraphProgram.knobOf(prog, DsNodeKind.CFG_LOCK_SEC, 3.0f);
 			float trackCone = DsGraphProgram.knobOf(prog, DsNodeKind.CFG_TRACK_CONE, 75.0f);
-			boolean lockRange = targetShipId == 0L || (Double.isFinite(range) && range <= 1200.0);
-			if (lockRange) {
-				DsAgmLock.tick(myId, targetShipId, noseDeg, radar.quality * 100.0f, radar.quality,
+			if (DsAgmLock.releaseOutOfRange(targetShipId, range)) {
+				DsAgmLock.clear(myId);
+			} else {
+				DsAgmLock.tick(myId, targetShipId, noseDeg, radar.hasRing, radar.quality * 100.0f, radar.quality,
 						lockCone, lockSec, trackCone);
 			}
 		} else {
