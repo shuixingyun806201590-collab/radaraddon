@@ -31,3 +31,4 @@
 | 以后 | 类加载崩溃复测：对崩溃时间与部署时间 | [复测卡](tasks/2026-10-14-stability-classload.md) |
 | 以后 | 雷达内核现状疑点（K1 录现状时发现，只记不修）：薄山脊（<约 16 格）被刀刃采样跳过；刀刃在掠射处跳变；`gain` 填 dB 却被平方当倍数（先请 GPT 6 Astra 判断是否有意）；COAST 在 MTI 里算海、在杂波功率里不算；两个多径函数取目标高度口径不一 | [K1](tasks/2026-10-15-k1-radar-golden-tests.md) 第 7 段；归 1.2 K4/K7 |
 | 值得做 | `/radarsight` 的 `firstReturn`（固定 96 步）与 K2 新杂波图对齐 | [K2](tasks/2026-10-15-k2-clutter-rays-diag.md) 第 7 段 |
+| 值得做 | 武器站界面标题栏改画 `this.title`（`RcwsStationScreen.java:649` 仍写死"机炮吊舱/重型机炮遥控/机枪遥控"），R6 统一的名字才会显示 | [R6](tasks/2026-10-15-r6-rcws-naming.md) 第 8 段；归 UI-002 后续 |
