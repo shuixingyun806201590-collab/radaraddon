@@ -6,14 +6,16 @@ package com.yourname.radaraddon.rcws;
  */
 public final class RcwsBallistics {
 
-    public static final Spec CANNON = new Spec(400.0, 0.0, 60);
-    public static final Spec MG = new Spec(600.0, 0.0, 40);
+    public static final Spec CANNON = new Spec(400.0, 0.0, 200.0);
+    public static final Spec MG = new Spec(600.0, 0.0, 80.0);
 
     private RcwsBallistics() {}
 
-    public record Spec(double speedMps, double gravity, int lifeTicks) {
-        public double rangeMetres() {
-            return speedMps * lifeTicks / 20.0;
+    public record Spec(double speedMps, double gravity, double rangeBlocks) {
+        public int lifeTicks() {
+            double per = speedPerTick();
+            if (!(per > 1.0E-9) || !(rangeBlocks > 0.0)) return 1;
+            return Math.max(1, (int) Math.ceil(rangeBlocks / per));
         }
 
         public double speedPerTick() {
@@ -37,7 +39,27 @@ public final class RcwsBallistics {
         public double distanceTo(Vec3d o) { return subtract(o).length(); }
     }
 
-    public record Aabb(Vec3d min, Vec3d max) {}
+    public record Aabb(Vec3d min, Vec3d max) {
+        public Aabb inflate(double pad) {
+            return new Aabb(new Vec3d(min.x - pad, min.y - pad, min.z - pad),
+                    new Vec3d(max.x + pad, max.y + pad, max.z + pad));
+        }
+
+        public Aabb union(Aabb o) {
+            if (o == null) return this;
+            return new Aabb(
+                    new Vec3d(Math.min(min.x, o.min.x), Math.min(min.y, o.min.y), Math.min(min.z, o.min.z)),
+                    new Vec3d(Math.max(max.x, o.max.x), Math.max(max.y, o.max.y), Math.max(max.z, o.max.z)));
+        }
+
+        public static Aabb segment(Vec3d a, Vec3d b) {
+            return new Aabb(
+                    new Vec3d(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.min(a.z, b.z)),
+                    new Vec3d(Math.max(a.x, b.x), Math.max(a.y, b.y), Math.max(a.z, b.z)));
+        }
+    }
+
+    public record Step(Vec3d pos, Vec3d vel, double traveled, boolean expired) {}
 
     @FunctionalInterface
     public interface WorldToLocal {
@@ -57,10 +79,8 @@ public final class RcwsBallistics {
     }
 
     public static Vec3d step(Vec3d pos, Vec3d velMps, Spec spec) {
-        if (pos == null || velMps == null || spec == null) return pos;
-        double g = spec.gravity;
-        Vec3d nextVel = g == 0.0 ? velMps : new Vec3d(velMps.x, velMps.y - g / 20.0, velMps.z);
-        return pos.add(nextVel.scale(1.0 / 20.0));
+        Step s = advance(pos, velMps, spec, 0.0);
+        return s == null ? pos : s.pos;
     }
 
     public static Vec3d stepVel(Vec3d velMps, Spec spec) {
@@ -68,16 +88,38 @@ public final class RcwsBallistics {
         return new Vec3d(velMps.x, velMps.y - spec.gravity / 20.0, velMps.z);
     }
 
+    /** One tick of motion; clips the last segment so traveled never exceeds rangeBlocks. */
+    public static Step advance(Vec3d pos, Vec3d velMps, Spec spec, double traveled) {
+        if (pos == null || velMps == null || spec == null) {
+            return new Step(pos, velMps, traveled, true);
+        }
+        double g = spec.gravity;
+        Vec3d nextVel = g == 0.0 ? velMps : new Vec3d(velMps.x, velMps.y - g / 20.0, velMps.z);
+        Vec3d delta = nextVel.scale(1.0 / 20.0);
+        double want = delta.length();
+        double gone = Math.max(0.0, traveled);
+        double remaining = spec.rangeBlocks - gone;
+        if (remaining <= 1.0E-9) {
+            return new Step(pos, nextVel, spec.rangeBlocks, true);
+        }
+        if (want >= remaining) {
+            Vec3d clipped = want < 1.0E-12 ? pos : pos.add(delta.scale(remaining / want));
+            return new Step(clipped, nextVel, spec.rangeBlocks, true);
+        }
+        return new Step(pos.add(delta), nextVel, gone + want, false);
+    }
+
     /**
      * Intercept using the same step model. shooterVelMps is ignored this card (pass zero).
+     * Range is {@code spec.rangeBlocks}, not speed·life/20.
      */
     public static Intercept lead(Vec3d muzzle, Vec3d target, Vec3d targetVelMps, Vec3d shooterVelMps, Spec spec) {
         if (muzzle == null || target == null || spec == null) return Intercept.none(Reason.OUT_OF_RANGE);
         Vec3d tv = targetVelMps == null ? Vec3d.ZERO : targetVelMps;
         Vec3d r = target.subtract(muzzle);
         double s = spec.speedMps;
-        double range = spec.rangeMetres();
-        double life = spec.lifeTicks / 20.0;
+        double range = spec.rangeBlocks;
+        double life = spec.lifeTicks() / 20.0;
         if (r.length() > range + tv.length() * life + 1.0E-6) return Intercept.none(Reason.OUT_OF_RANGE);
         double recede = r.dot(tv);
         if (recede > 0.0 && tv.length() >= s - 1.0E-6) return Intercept.none(Reason.TOO_FAST);

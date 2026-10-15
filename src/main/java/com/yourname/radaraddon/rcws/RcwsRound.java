@@ -16,11 +16,18 @@ public final class RcwsRound {
     public final boolean prox;
     public final long ownShip;
     public final UUID owner;
+    public final long stationKey;
+    public double traveled;
     public boolean inBand;
     public double best = 99.0;
 
     public RcwsRound(int id, byte weapon, String dim, RcwsBallistics.Vec3d pos, RcwsBallistics.Vec3d velMps,
                      boolean prox, long ownShip, UUID owner) {
+        this(id, weapon, dim, pos, velMps, prox, ownShip, owner, 0L);
+    }
+
+    public RcwsRound(int id, byte weapon, String dim, RcwsBallistics.Vec3d pos, RcwsBallistics.Vec3d velMps,
+                     boolean prox, long ownShip, UUID owner, long stationKey) {
         this.id = id;
         this.weapon = weapon;
         this.dim = dim;
@@ -29,6 +36,7 @@ public final class RcwsRound {
         this.prox = prox;
         this.ownShip = ownShip;
         this.owner = owner;
+        this.stationKey = stationKey;
     }
 
     public RcwsBallistics.Spec spec() {

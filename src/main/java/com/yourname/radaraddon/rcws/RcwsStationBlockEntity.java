@@ -355,7 +355,7 @@ public class RcwsStationBlockEntity extends BlockEntity {
             }
             gunAmmo--;
             if (!RcwsRoundService.launch(level, from, dir, false, prox, ownShip(level),
-                    owner == null ? null : owner.getUUID())) {
+                    owner == null ? null : owner.getUUID(), getBlockPos().asLong())) {
                 gunAmmo++;
                 if (owner != null) {
                     owner.displayClientMessage(net.minecraft.network.chat.Component.literal("§e弹道饱和"), true);
@@ -374,7 +374,7 @@ public class RcwsStationBlockEntity extends BlockEntity {
             }
             gunAmmo--;
             if (!RcwsRoundService.launch(level, from, dir, true, false, ownShip(level),
-                    owner == null ? null : owner.getUUID())) {
+                    owner == null ? null : owner.getUUID(), getBlockPos().asLong())) {
                 gunAmmo++;
                 if (owner != null) {
                     owner.displayClientMessage(net.minecraft.network.chat.Component.literal("§e弹道饱和"), true);

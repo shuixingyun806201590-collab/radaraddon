@@ -57,35 +57,53 @@ public class RcwsBallisticsChecks {
     System.out.println("rcws ballistics: "+n+" checks passed");
   }
   static void item1(){
-    RcwsBallistics.Vec3d muzzle=new RcwsBallistics.Vec3d(0,0,0);
-    RcwsBallistics.Vec3d target=new RcwsBallistics.Vec3d(600,150,0);
+    RcwsBallistics.Vec3d target=new RcwsBallistics.Vec3d(150,40,0);
     RcwsBallistics.Vec3d tv=new RcwsBallistics.Vec3d(0,0,120);
-    RcwsBallistics.Intercept i=RcwsBallistics.lead(muzzle,target,tv,RcwsBallistics.Vec3d.ZERO,RcwsBallistics.CANNON);
-    check(i.hit(),"crossing target has a solution");
+    flyLead(target,tv,RcwsBallistics.CANNON);
+    flyLead(target,tv,new RcwsBallistics.Spec(400.0,2.0,200.0));
+  }
+  static void flyLead(RcwsBallistics.Vec3d target,RcwsBallistics.Vec3d tv,RcwsBallistics.Spec spec){
+    RcwsBallistics.Vec3d muzzle=new RcwsBallistics.Vec3d(0,0,0);
+    RcwsBallistics.Intercept i=RcwsBallistics.lead(muzzle,target,tv,RcwsBallistics.Vec3d.ZERO,spec);
+    check(i.hit(),"crossing target has a solution g="+spec.gravity());
     RcwsBallistics.Vec3d dir=i.aimPoint().subtract(muzzle).normalize();
     RcwsBallistics.Vec3d pos=muzzle;
-    RcwsBallistics.Vec3d vel=dir.scale(RcwsBallistics.CANNON.speedMps());
+    RcwsBallistics.Vec3d vel=dir.scale(spec.speedMps());
     RcwsBallistics.Vec3d tgt=target;
     double best=1e9;
-    for(int t=0;t<RcwsBallistics.CANNON.lifeTicks();t++){
-      RcwsBallistics.Vec3d next=RcwsBallistics.step(pos,vel,RcwsBallistics.CANNON);
-      vel=RcwsBallistics.stepVel(vel,RcwsBallistics.CANNON);
+    double traveled=0;
+    for(int t=0;t<spec.lifeTicks();t++){
+      RcwsBallistics.Step st=RcwsBallistics.advance(pos,vel,spec,traveled);
       RcwsBallistics.Vec3d tgtNext=tgt.add(tv.scale(1.0/20.0));
-      best=Math.min(best,segSeg(pos,next,tgt,tgtNext));
-      pos=next;
+      best=Math.min(best,segSeg(pos,st.pos(),tgt,tgtNext));
+      pos=st.pos();
+      vel=st.vel();
+      traveled=st.traveled();
       tgt=tgtNext;
+      if(st.expired()) break;
     }
-    check(best<0.5,"fire along lead stays within 0.5 of the target, best="+best);
+    check(best<0.5,"fire along lead stays within 0.5 of the target, best="+best+" g="+spec.gravity());
   }
   static void item2(){
     RcwsBallistics.Vec3d muzzle=new RcwsBallistics.Vec3d(0,0,0);
-    RcwsBallistics.Vec3d target=new RcwsBallistics.Vec3d(200,0,0);
+    RcwsBallistics.Vec3d target=new RcwsBallistics.Vec3d(50,0,0);
     RcwsBallistics.Vec3d tv=new RcwsBallistics.Vec3d(450,0,0);
     RcwsBallistics.Intercept fast=RcwsBallistics.lead(muzzle,target,tv,RcwsBallistics.Vec3d.ZERO,RcwsBallistics.CANNON);
     check(fast.reason()==RcwsBallistics.Reason.TOO_FAST && fast.aimPoint()==null,"450 m/s recede is TOO_FAST");
-    RcwsBallistics.Vec3d far=new RcwsBallistics.Vec3d(5000,0,0);
+    RcwsBallistics.Vec3d far=new RcwsBallistics.Vec3d(250,0,0);
     RcwsBallistics.Intercept out=RcwsBallistics.lead(muzzle,far,RcwsBallistics.Vec3d.ZERO,RcwsBallistics.Vec3d.ZERO,RcwsBallistics.CANNON);
-    check(out.reason()==RcwsBallistics.Reason.OUT_OF_RANGE,"5000 m is OUT_OF_RANGE");
+    check(out.reason()==RcwsBallistics.Reason.OUT_OF_RANGE,"250 m is OUT_OF_RANGE");
+    RcwsBallistics.Vec3d pos=muzzle;
+    RcwsBallistics.Vec3d vel=new RcwsBallistics.Vec3d(400,0,0);
+    double traveled=0;
+    RcwsBallistics.Step last=null;
+    for(int t=0;t<RcwsBallistics.CANNON.lifeTicks()+4;t++){
+      last=RcwsBallistics.advance(pos,vel,RcwsBallistics.CANNON,traveled);
+      pos=last.pos(); vel=last.vel(); traveled=last.traveled();
+      if(last.expired()) break;
+    }
+    check(last!=null && last.expired(),"full range EXPIRE");
+    check(Math.abs(last.traveled()-200.0)<0.01,"expire path 200±0.01 got="+last.traveled());
     RcwsBallistics.Intercept broken=brokenLeadPaintsTarget(muzzle,target,tv);
     boolean item2WouldPass=broken.reason()==RcwsBallistics.Reason.TOO_FAST && broken.aimPoint()==null;
     check(!item2WouldPass,"demo: painting NONE on the target makes item 2 fail");
@@ -120,9 +138,45 @@ public class RcwsBallisticsChecks {
     check(RcwsRoundBook.count("a:dim")==0,"A unloaded");
     check(RcwsRoundBook.count("b:dim")==1,"B untouched");
     RcwsRoundBook.clearAll();
+    java.util.HashSet<Integer> seen=new java.util.HashSet<>();
+    for(int i=0;i<400;i++){
+      check(RcwsRoundBook.occupy("c:dim", dummy("c:dim", i)),"400 slot "+i);
+    }
+    java.util.List<RcwsRound> first=RcwsRoundBook.take("c:dim", RcwsRoundBook.TICK);
+    check(first.size()==256,"tick 1 processes 256");
+    check(RcwsRoundBook.count("c:dim")==400,"400 still in book");
+    for(RcwsRound r:first) seen.add(r.id);
+    java.util.List<RcwsRound> second=RcwsRoundBook.take("c:dim", RcwsRoundBook.TICK);
+    check(second.size()==256,"tick 2 advances 256 without dropping");
+    for(RcwsRound r:second) seen.add(r.id);
+    check(seen.size()==400,"two ticks cover all 400");
+    RcwsRoundBook.clearAll();
+    java.util.List<RcwsRoundSim.Seg> segs=new java.util.ArrayList<>();
+    for(int i=0;i<50;i++){
+      RcwsRound r=dummy("d:dim", i, 7L);
+      r.pos=new RcwsBallistics.Vec3d(i,64,0);
+      r.velMps=new RcwsBallistics.Vec3d(400,0,0);
+      RcwsBallistics.Step st=RcwsBallistics.advance(r.pos,r.velMps,r.spec(),0);
+      segs.add(new RcwsRoundSim.Seg(r,r.pos,st.pos(),st));
+    }
+    int[] queries={0};
+    int calls=RcwsRoundSim.queryStations(segs, box -> queries[0]++);
+    check(calls==1 && queries[0]==1,"one living query per station, calls="+calls);
+    int[] loads={0};
+    RcwsRoundSim.Chunks probe=new RcwsRoundSim.Chunks(){
+      public boolean loaded(int x,int z){ return x>=0 && x<16 && z>=0 && z<16; }
+      public void requestLoad(int x,int z){ loads[0]++; }
+    };
+    RcwsBallistics.Vec3d p0=new RcwsBallistics.Vec3d(8,64,8);
+    RcwsBallistics.Vec3d p1=new RcwsBallistics.Vec3d(40,64,8);
+    check(!RcwsRoundSim.chunksReady(p0,p1,probe),"p1 unloaded expires");
+    check(loads[0]==0,"unloaded path never requests a chunk load");
   }
   static RcwsRound dummy(String dim,int id){
-    return new RcwsRound(id,(byte)0,dim,RcwsBallistics.Vec3d.ZERO,RcwsBallistics.Vec3d.ZERO,false,0,null);
+    return dummy(dim,id,0L);
+  }
+  static RcwsRound dummy(String dim,int id,long station){
+    return new RcwsRound(id,(byte)0,dim,RcwsBallistics.Vec3d.ZERO,RcwsBallistics.Vec3d.ZERO,false,0,null,station);
   }
   static void item5(){
     RcwsShotPacket shot=new RcwsShotPacket(9,(byte)0,new Vec3(1,2,3),0f,1f,0f,40L);
@@ -197,6 +251,7 @@ def main():
             JAVA / (P + 'rcws/RcwsBallistics.java'),
             JAVA / (P + 'rcws/RcwsRound.java'),
             JAVA / (P + 'rcws/RcwsRoundBook.java'),
+            JAVA / (P + 'rcws/RcwsRoundSim.java'),
             JAVA / (P + 'network/RcwsShotPacket.java'),
             JAVA / (P + 'network/RcwsImpactPacket.java'),
         ]

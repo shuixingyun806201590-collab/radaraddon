@@ -8,13 +8,18 @@ import com.yourname.radaraddon.vs2.VsShipCache;
 import com.yourname.radaraddon.vs2.WorldShipRayClip;
 import com.yourname.radaraddon.vs2.WorldShipRayHit;
 import com.yourname.radaraddon.vs2.WorldShipRayKind;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.level.LevelEvent;
@@ -71,6 +76,11 @@ public final class RcwsRoundService {
 
     public static boolean launch(ServerLevel level, Vec3 from, Vec3 look, boolean mg, boolean prox,
                                  long ownShip, UUID owner) {
+        return launch(level, from, look, mg, prox, ownShip, owner, 0L);
+    }
+
+    public static boolean launch(ServerLevel level, Vec3 from, Vec3 look, boolean mg, boolean prox,
+                                 long ownShip, UUID owner, long stationKey) {
         if (level == null || from == null || look == null || look.lengthSqr() < 1.0E-8) return false;
         if (Math.abs(from.x) > 8.0E6 || Math.abs(from.z) > 8.0E6) return false;
         String dim = dimOf(level);
@@ -80,7 +90,8 @@ public final class RcwsRoundService {
         RcwsBallistics.Vec3d pos = v(from.add(dir.scale(0.45)));
         RcwsBallistics.Vec3d vel = v(dir.scale(spec.speedMps()));
         int id = NEXT_ID.getAndIncrement();
-        RcwsRound round = new RcwsRound(id, mg ? RcwsRound.MG : RcwsRound.CANNON, dim, pos, vel, prox && !mg, ownShip, owner);
+        RcwsRound round = new RcwsRound(id, mg ? RcwsRound.MG : RcwsRound.CANNON, dim, pos, vel,
+                prox && !mg, ownShip, owner, stationKey);
         if (!occupy(dim, round)) return false;
         if (mg) {
             level.playSound(null, from.x, from.y, from.z,
@@ -99,30 +110,68 @@ public final class RcwsRoundService {
     public static void tick(MinecraftServer server) {
         if (server == null) return;
         for (ServerLevel level : server.getAllLevels()) {
-            String dim = dimOf(level);
-            List<RcwsRound> list = RcwsRoundBook.list(dim);
-            if (list.isEmpty()) continue;
-            for (int i = list.size() - 1; i >= 0; i--) {
-                if (!step(level, list.get(i))) list.remove(i);
+            tickDim(level);
+        }
+    }
+
+    private static void tickDim(ServerLevel level) {
+        String dim = dimOf(level);
+        List<RcwsRound> all = RcwsRoundBook.list(dim);
+        if (all.isEmpty()) return;
+        if (all.size() > RcwsRoundBook.TICK && (level.getGameTime() % 100L) == 0L) {
+            RadarAddonMod.LOGGER.info("[radaraddon] rcws deferred {} rounds in {}",
+                    all.size() - RcwsRoundBook.TICK, dim);
+        }
+        List<RcwsRound> batch = RcwsRoundBook.take(dim, RcwsRoundBook.TICK);
+        List<RcwsRoundSim.Seg> segs = new ArrayList<>(batch.size());
+        for (RcwsRound round : batch) {
+            RcwsRoundSim.Seg seg = prepare(level, round);
+            if (seg == null) {
+                RcwsRoundBook.remove(dim, round);
+                continue;
+            }
+            segs.add(seg);
+        }
+        Map<Long, List<LivingEntity>> living = new HashMap<>();
+        for (var e : RcwsRoundSim.stationBoxes(segs, 1.0).entrySet()) {
+            RcwsBallistics.Aabb b = e.getValue();
+            AABB box = new AABB(b.min().x(), b.min().y(), b.min().z(), b.max().x(), b.max().y(), b.max().z());
+            living.put(e.getKey(), level.getEntitiesOfClass(LivingEntity.class, box, LivingEntity::isAlive));
+        }
+        for (RcwsRoundSim.Seg seg : segs) {
+            List<LivingEntity> bodies = living.getOrDefault(seg.round().stationKey, List.of());
+            if (!finish(level, seg, bodies)) {
+                RcwsRoundBook.remove(dim, seg.round());
             }
         }
     }
 
-    private static boolean step(ServerLevel level, RcwsRound round) {
+    private static RcwsRoundSim.Seg prepare(ServerLevel level, RcwsRound round) {
         RcwsBallistics.Spec spec = round.spec();
         round.age++;
         if (round.age > spec.lifeTicks()) {
             sendImpact(level, round, mc(round.pos), RcwsImpactPacket.EXPIRE);
-            return false;
+            return null;
         }
         if (Math.abs(round.pos.x()) > 8.0E6 || Math.abs(round.pos.z()) > 8.0E6) {
             sendImpact(level, round, mc(round.pos), RcwsImpactPacket.EXPIRE);
-            return false;
+            return null;
         }
-        Vec3 p0 = mc(round.pos);
-        RcwsBallistics.Vec3d next = RcwsBallistics.step(round.pos, round.velMps, spec);
-        RcwsBallistics.Vec3d nextVel = RcwsBallistics.stepVel(round.velMps, spec);
-        Vec3 p1 = mc(next);
+        RcwsBallistics.Step st = RcwsBallistics.advance(round.pos, round.velMps, spec, round.traveled);
+        RcwsBallistics.Vec3d p0 = round.pos;
+        RcwsBallistics.Vec3d p1 = st.pos();
+        RcwsRoundSim.Chunks chunks = (x, z) -> level.hasChunkAt(new BlockPos(x, 0, z));
+        if (!RcwsRoundSim.chunksReady(p0, p1, chunks)) {
+            sendImpact(level, round, mc(p0), RcwsImpactPacket.EXPIRE);
+            return null;
+        }
+        return new RcwsRoundSim.Seg(round, p0, p1, st);
+    }
+
+    private static boolean finish(ServerLevel level, RcwsRoundSim.Seg seg, List<LivingEntity> bodies) {
+        RcwsRound round = seg.round();
+        Vec3 p0 = mc(seg.p0());
+        Vec3 p1 = mc(seg.p1());
         WorldShipRayHit hit = null;
         boolean block = false;
         if (round.age > 2) {
@@ -142,7 +191,7 @@ public final class RcwsRoundService {
         }
         Vec3 end = block ? hit.location() : p1;
         float dmg = round.weapon == RcwsRound.MG ? 4.0F : 8.0F;
-        Vec3 body = RcwsGuns.strikeLiving(level, p0, end, null, round.owner, dmg);
+        Vec3 body = RcwsGuns.strikeLiving(level, p0, end, null, round.owner, dmg, bodies);
         if (body != null) {
             if (round.weapon == RcwsRound.CANNON) {
                 level.playSound(null, body.x, body.y, body.z, SoundEvents.GENERIC_EXPLODE, SoundSource.BLOCKS, 0.45F, 1.5F);
@@ -167,8 +216,14 @@ public final class RcwsRoundService {
             sendImpact(level, round, p1, RcwsImpactPacket.PROX);
             return false;
         }
-        round.pos = next;
-        round.velMps = nextVel;
+        RcwsBallistics.Step st = seg.step();
+        round.pos = st.pos();
+        round.velMps = st.vel();
+        round.traveled = st.traveled();
+        if (st.expired()) {
+            sendImpact(level, round, p1, RcwsImpactPacket.EXPIRE);
+            return false;
+        }
         return true;
     }
 
