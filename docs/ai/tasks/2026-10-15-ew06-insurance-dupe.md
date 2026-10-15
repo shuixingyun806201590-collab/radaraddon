@@ -3,7 +3,7 @@
 > 给执行者：经济漏洞，按最高强度做。第 3 段规则定死；第 4 段每条刷法都要有一个会失败的测试。
 > 零返工一次通过 +10；漏掉一条刷法被终审抓到，按驳回 −5。
 
-- 状态：**待编译 + 代码终审**（执行完成 `ew06-insurance@d4df5fd`，2026-10-15；Grok 4.6 编译与游戏验证 → Fable 5.1 终审）
+- 状态：**待游戏验证 + 代码终审**（`ew06-insurance@d4df5fd` 本机 `compileJava --offline` 与 `test_insurance_claim.py` 已过，2026-10-15 Grok 4.6；游戏内仍待验 → Fable 5.1 终审）
 - 来源：[PL-001](../plans/PL-001-review-20261015.md) #6（热修，独立于 A 线）
 - 执行：Claude Opus 5.5 / 最高；编译与游戏验证：Grok 4.6 / xhigh（本机跑并贴输出）
 - 准入：执行者能推送 GitHub；编译者能在 D:/5 `compileJava --offline`
@@ -117,8 +117,71 @@
 
 ## 5 自检
 - [x] 已推送，提交号：`ew06-insurance@d4df5fd`（基线改用当时的整合线头 `integrate-20261014@2702135`，不是卡头的 `b1008b4`；对整合线 `merge-tree` 无冲突）
-- [ ] 编译输出（Grok 4.6 贴）——**待编译者**；本会话没有 MC 依赖，只做了 javac 语法解析（改动的 15 个 Java 文件 parse errors=0）
-- [x] 验收 1–20（含 4a/4b/4c、11a、11b、11c）通过数：25/25；反例演示 25/25（每条去掉规则/追踪后该用例失败）
+- [x] 编译输出（Grok 4.6，`D:/5-ew06-insurance` detached `d4df5fdd898476702e2204eb596c34a74280b54d`，未动脏的 `D:/5`，未部署、未覆盖三包）
+```
+$env:GRADLE_USER_HOME='C:\Users\3k9s\.gradle'; $env:JAVA_TOOL_OPTIONS='-Xmx1024m'; .\gradlew.bat compileJava --offline
+...
+注: 有关详细信息, 请使用 -Xlint:unchecked 重新编译。
+77 个警告
+BUILD SUCCESSFUL in 43s
+1 actionable task: 1 executed
+```
+`python tools/ai/test_insurance_claim.py`：
+```
+CASE 1 PASS
+CASE 2 PASS
+CASE 3 PASS
+CASE 4a PASS
+CASE 4b PASS
+CASE 4c PASS
+CASE 5 PASS
+CASE 6 PASS
+CASE 7 PASS
+CASE 8 PASS
+CASE 9 PASS
+CASE 10 PASS
+CASE 11 PASS
+CASE 11a PASS
+CASE 11b PASS
+CASE 11c PASS
+CASE 12 PASS
+CASE 13 PASS
+CASE 14 PASS
+CASE 15 PASS
+CASE 16 PASS
+CASE 17 PASS
+CASE 18 PASS
+CASE 19 PASS
+CASE 20 PASS
+ALL PASS
+demo 1: InsuranceClaimRule.java mutated -> case 1 FAIL (as required)
+demo 2: InsuranceLineage.java mutated -> case 2 FAIL (as required)
+demo 3: InsuranceClaimRule.java mutated -> case 3 FAIL (as required)
+demo 4a: InsuranceLineage.java mutated -> case 4a FAIL (as required)
+demo 4b: InsuranceClaimRule.java mutated -> case 4b FAIL (as required)
+demo 4c: InsuranceClaimRule.java mutated -> case 4c FAIL (as required)
+demo 5: InsuranceLineage.java mutated -> case 5 FAIL (as required)
+demo 6: InsuranceLineage.java mutated -> case 6 FAIL (as required)
+demo 7: InsuranceLineage.java mutated -> case 7 FAIL (as required)
+demo 8: InsuranceLineage.java mutated -> case 8 FAIL (as required)
+demo 9: InsuranceClaimRule.java mutated -> case 9 FAIL (as required)
+demo 10: InsuranceClaimRule.java mutated -> case 10 FAIL (as required)
+demo 11: InsuranceLineage.java mutated -> case 11 FAIL (as required)
+demo 11a: InsuranceClaimRule.java mutated -> case 11a FAIL (as required)
+demo 11b: InsuranceLineage.java mutated -> case 11b FAIL (as required)
+demo 11c: InsuranceLineage.java mutated -> case 11c FAIL (as required)
+demo 12: InsuranceLineage.java mutated -> case 12 FAIL (as required)
+demo 13: InsuranceLineage.java mutated -> case 13 FAIL (as required)
+demo 14: InsuranceClaimRule.java mutated -> case 14 FAIL (as required)
+demo 15: InsuranceClaimRule.java mutated -> case 15 FAIL (as required)
+demo 16: InsuranceClaimFlow.java mutated -> case 16 FAIL (as required)
+demo 17: HullInsurancePolicy.java mutated -> case 17 FAIL (as required)
+demo 18: InsuranceClaimFlow.java mutated -> case 18 FAIL (as required)
+demo 19: InsuranceClaimFlow.java mutated -> case 19 FAIL (as required)
+demo 20: InsuranceLineage.java mutated -> case 20 FAIL (as required)
+demos 25/25: every case fails when its rule or tracking action is removed
+```
+- [x] 验收 1–20（含 4a/4b/4c、11a、11b、11c）通过数：25/25；反例演示 25/25（每条去掉规则/追踪后该用例失败）。Grok 4.6 本机复跑同上。
 - [x] 只新增存档键（5 个：`sid` `live` `gone` `fblk` `sblk`）；旧档读入测试通过（用例 17，桩的 `getUUID` 缺键会抛）
 - [x] 两个监听器（`InsuranceDamageListener`、`InsuranceSalvageListener`）是顶层类，只查一次索引，无 IO；拆方块监听器 LOWEST 且跳过已取消
 - [x] 全部删船调用点：除 `VS2ShipOps` 自身外 19 处，全部是 `VS2ShipOps.deleteShip` / `deleteShipById`；`grep` 不经过它的删船为 0（`TaovAiBridge:280` 是传送，不是删船）
