@@ -72,6 +72,22 @@ public final class DestructionMath {
     public static double jetCost(double toughness,double length){
         return Math.max(1,toughness)*Math.max(.33,length);
     }
+    /**
+     * Direct-hit core radius (user 2026-10-16: whatever the warhead hits directly goes, bedrock-like blocks aside).
+     * 1.5+0.2p clamped 2..6: light rack missile p=6 -> 2.7, AGM p=12 -> 3.9, plain bomb p=18 -> 5.1, p>=22.5 -> 6.
+     */
+    public static double coreRadius(double power){
+        if(!Double.isFinite(power)||power<=0)return 0;
+        return Math.max(2,Math.min(6,1.5+.2*power));
+    }
+    /** Integer cell offsets whose centres can lie within r of a point inside the origin cell, nearest first. */
+    public static java.util.List<int[]> coreOffsets(double r){
+        int n=(int)Math.ceil(r)+1;java.util.List<int[]> out=new java.util.ArrayList<>();
+        for(int x=-n;x<=n;x++)for(int y=-n;y<=n;y++)for(int z=-n;z<=n;z++)
+            if((Math.abs(x)-1)*(Math.abs(x)-1)*(x!=0?1:0)+(Math.abs(y)-1)*(Math.abs(y)-1)*(y!=0?1:0)+(Math.abs(z)-1)*(Math.abs(z)-1)*(z!=0?1:0)<=r*r)out.add(new int[]{x,y,z});
+        out.sort(java.util.Comparator.comparingInt(o->o[0]*o[0]+o[1]*o[1]+o[2]*o[2]));
+        return out;
+    }
     /** Commit floor: a blast dose under half a CBC crack stage is invisible and not worth a block update. */
     public static boolean worthCommit(double dose,double toughness,boolean kinetic){
         return dose>=1&&(kinetic||toughness<=0||dose>=toughness*.5);

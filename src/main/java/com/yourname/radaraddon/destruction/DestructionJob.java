@@ -26,6 +26,13 @@ public final class DestructionJob {
      * the cells it can afford (toughness x path) and the blast then passes through that hole into the target.
      */
     boolean jetPending;
+    /**
+     * Direct-hit core still to settle: every breakable cell within {@link DestructionMath#coreRadius} of the impact
+     * is holed (dose to CBC's break line, blast passes through) before the rays. Weapon impacts only (a source).
+     */
+    boolean corePending;
+    int coreIndex;
+    private java.util.List<int[]> coreOffsets;
     /** Jet length cap in blocks; the toughness budget normally runs out first. */
     static final double JET_RANGE=16;
     // Single-cell heat/kinetic job; later contacts on the same cell add dose here instead of queueing.
@@ -48,6 +55,7 @@ public final class DestructionJob {
     DestructionJob(DestructionRequest request,long tick){
         this.request=request;createdTick=tick;
         jetPending=request.profile().penetration()>0&&request.direction()!=null&&request.direction().lengthSqr()>1e-12;
+        corePending=request.source()!=null&&DestructionMath.coreRadius(request.profile().power())>0;
     }
 
     /** One voxel visit, one ray reduction, or one commit. No unbounded world scan in a step. */
@@ -70,6 +78,7 @@ public final class DestructionJob {
             }
             return commit>=commits.size();
         }
+        if(corePending&&!core(service,level))return false;
         if(worldDirection==null){
             if(jetPending)worldDirection=request.direction().normalize();
             else{
@@ -136,6 +145,24 @@ public final class DestructionJob {
         return false;
     }
 
+    /** One core cell per step; true once every domain's core is settled. Air, fluids and unbreakables are left. */
+    private boolean core(WeaponDestructionService service,ServerLevel level){
+        double r=DestructionMath.coreRadius(request.profile().power());
+        if(coreOffsets==null)coreOffsets=DestructionMath.coreOffsets(r);
+        int per=coreOffsets.size(),total=per*domains.size();
+        if(coreIndex>=total){corePending=false;return true;}
+        var frame=domains.get(coreIndex/per);int[] o=coreOffsets.get(coreIndex%per);
+        BlockPos pos=BlockPos.containing(frame.origin).offset(o[0],o[1],o[2]);
+        Vec3 centre=Vec3.atCenterOf(pos);
+        if(centre.subtract(frame.origin).lengthSqr()>r*r||frame.bounds!=null&&!frame.bounds.inflate(1).contains(centre)){coreIndex++;return false;}
+        DestructionCell cell=service.sample(level,this,frame,pos);
+        if(cell==null){waits++;return false;}
+        if(!cell.shape.isEmpty()&&!cell.fluid&&!cell.state.isAir()&&cell.hardness<Double.MAX_VALUE){
+            cell.bored=true;cell.dose=Math.max(cell.dose,10*cell.toughness+1);
+        }
+        coreIndex++;return false;
+    }
+
     /** Jet pass over the sorted hits of one line: hole what the budget pays for, scar the cell where it stops. */
     private void bore(){
         double budget=request.profile().penetration();
@@ -179,7 +206,7 @@ public final class DestructionJob {
         n.putUUID("id",r.id());if(r.source()!=null)n.putUUID("source",r.source());if(r.owner()!=null)n.putUUID("owner",r.owner());
         n.putLong("seed",r.seed());DestructionDomain.put(n,"center",r.center());DestructionDomain.put(n,"direction",r.direction());
         n.putDouble("power",p.power());n.putDouble("radius",p.radius());n.putInt("rays",p.rays());n.putDouble("directional",p.directional());
-        n.putDouble("penetration",p.penetration());n.putBoolean("jet",jetPending);
+        n.putDouble("penetration",p.penetration());n.putBoolean("jet",jetPending);n.putBoolean("core",corePending);n.putInt("coreIndex",coreIndex);
         n.putInt("ray",ray);n.putBoolean("filtered",eventsFiltered);n.putLong("created",createdTick);n.putLong("waits",waits);n.putLong("notBefore",notBeforeTick);
         n.putBoolean("secondary",secondaryPending);n.putBoolean("contact",contact);
         if(deferredCookoff!=null){n.putString("cookoffDim",deferredCookoff.dimension());n.putLong("cookoffShip",deferredCookoff.shipId());n.putLong("cookoffPos",deferredCookoff.position());}
@@ -202,7 +229,7 @@ public final class DestructionJob {
         var profile=new WarheadDestructionProfile(n.getDouble("power"),n.getDouble("radius"),n.getInt("rays"),n.getDouble("directional"),
             Math.max(0,Math.min(400,n.getDouble("penetration"))));
         var request=new DestructionRequest(n.getUUID("id"),n.hasUUID("source")?n.getUUID("source"):null,n.hasUUID("owner")?n.getUUID("owner"):null,n.getLong("seed"),DestructionDomain.get(n,"center"),DestructionDomain.get(n,"direction"),profile);
-        var job=new DestructionJob(request,n.getLong("created"));job.jetPending=n.getBoolean("jet");job.ray=n.getInt("ray");job.eventsFiltered=n.getBoolean("filtered");job.waits=n.getLong("waits");job.notBeforeTick=n.getLong("notBefore");
+        var job=new DestructionJob(request,n.getLong("created"));job.jetPending=n.getBoolean("jet");job.corePending=n.getBoolean("core");job.coreIndex=n.getInt("coreIndex");job.ray=n.getInt("ray");job.eventsFiltered=n.getBoolean("filtered");job.waits=n.getLong("waits");job.notBeforeTick=n.getLong("notBefore");
         job.secondaryPending=n.getBoolean("secondary");job.contact=n.getBoolean("contact");
         if(n.contains("cookoffDim"))job.deferredCookoff=new DamageCellRef(n.getString("cookoffDim"),n.getLong("cookoffShip"),n.getLong("cookoffPos"));
         for(Tag a:n.getList("domains",Tag.TAG_COMPOUND))job.domains.add(DestructionDomain.load((CompoundTag)a));

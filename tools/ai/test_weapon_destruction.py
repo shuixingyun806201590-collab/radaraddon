@@ -35,6 +35,7 @@ import net.minecraft.world.phys.Vec3;
 public record BlockPos(int x,int y,int z){
  public int getX(){return x;} public int getY(){return y;} public int getZ(){return z;}
  public static BlockPos containing(Vec3 p){return new BlockPos((int)Math.floor(p.x),(int)Math.floor(p.y),(int)Math.floor(p.z));}
+ public BlockPos offset(int a,int b,int c){return new BlockPos(x+a,y+b,z+c);}
  public long asLong(){return ((long)x&0x3ffffff)<<38|((long)z&0x3ffffff)<<12|((long)y&0xfff);}
  public static BlockPos of(long p){return new BlockPos((int)(p>>38),(int)(p<<52>>52),(int)(p<<26>>38));}
 }''',
@@ -44,6 +45,8 @@ public class AABB {
  public final double minX,minY,minZ,maxX,maxY,maxZ;
  public AABB(double a,double b,double c,double d,double e,double f){minX=a;minY=b;minZ=c;maxX=d;maxY=e;maxZ=f;}
  public AABB(Vec3 a,Vec3 b){this(a.x,a.y,a.z,b.x,b.y,b.z);}
+ public AABB inflate(double d){return new AABB(minX-d,minY-d,minZ-d,maxX+d,maxY+d,maxZ+d);}
+ public boolean contains(Vec3 v){return v.x>=minX&&v.x<maxX&&v.y>=minY&&v.y<maxY&&v.z>=minZ&&v.z<maxZ;}
  public AABB move(BlockPos p){return new AABB(minX+p.getX(),minY+p.getY(),minZ+p.getZ(),maxX+p.getX(),maxY+p.getY(),maxZ+p.getZ());}
 }''',
 'net/minecraft/world/level/block/state/BlockState.java': '''package net.minecraft.world.level.block.state;
@@ -100,6 +103,11 @@ public class DestructionTest {
  static DestructionJob jetJob(double power,double jet){
   Vec3 p=new Vec3(-.25,.5,.5);
   var j=new DestructionJob(new DestructionRequest(new UUID(7,8),null,null,17,p,new Vec3(1,0,0),new WarheadDestructionProfile(power,Math.min(48,power*1.6),1536,0,jet)),0);
+  j.domains.add(DestructionDomain.terrain(level,p));return j;
+ }
+ static DestructionJob coreJob(double power,boolean weapon){
+  Vec3 p=new Vec3(-.25,.5,.5);
+  var j=new DestructionJob(new DestructionRequest(new UUID(9,9),weapon?new UUID(5,5):null,null,17,p,Vec3.ZERO,new WarheadDestructionProfile(power,Math.min(48,power*1.6),1536,0)),0);
   j.domains.add(DestructionDomain.terrain(level,p));return j;
  }
  static double layerDose(DestructionJob j,int x){double d=0;for(var c:j.cells.values())if(c.ref.pos().getX()==x)d+=c.dose;return d;}
@@ -221,6 +229,19 @@ public class DestructionTest {
   String faint=DestructionTrace.line("a",0,0,0,18,1536,"","",0,0,0,0,0,0,3,4.2,9,0,37);
   check(faint!=null&&faint.contains("peak=4/T9.0")&&faint.contains("sub=37")&&faint.endsWith("no-dose"),"all-faint ground blast reported: "+faint);
   check(DestructionTrace.line("a",0,0,0,18,1536,"","",0,0,0,0,0,0,3,0,0,0,0)==null,"truly empty ground blast stays silent");
+  // Direct-hit core (user 2026-10-16): every breakable cell within coreRadius of a weapon impact goes.
+  check(Math.abs(DestructionMath.coreRadius(6)-2.7)<1e-9&&Math.abs(DestructionMath.coreRadius(18)-5.1)<1e-9&&DestructionMath.coreRadius(40)==6&&DestructionMath.coreRadius(2)==2,"core radius 1.5+0.2p in 2..6");
+  var armourWall=new WeaponDestructionService();armourWall.toughness=60;var cw=finish(coreJob(6,true),armourWall,512,false);
+  long coreHoles=armourWall.damage.entrySet().stream().filter(e->e.getValue()>=600).count();
+  boolean allNear=cw.cells.values().stream().filter(c->!c.state.isAir()&&Vec3.atCenterOf(c.ref.pos()).subtract(new Vec3(-.25,.5,.5)).lengthSqr()<=2.7*2.7).allMatch(c->c.dose>=601&&c.bored);
+  check(allNear&&coreHoles>=10,"weapon core holes armour a power-6 blast cannot scratch, holes="+coreHoles);
+  check(armourWall.damage.entrySet().stream().filter(e->e.getValue()>=600).allMatch(e->Vec3.atCenterOf(e.getKey().pos()).subtract(new Vec3(-.25,.5,.5)).lengthSqr()<=2.7*2.7+1e-9),"nothing outside the core reaches the break line");
+  var noSource=new WeaponDestructionService();noSource.toughness=60;finish(coreJob(6,false),noSource,512,false);
+  check(noSource.damage.values().stream().noneMatch(d->d>=600),"no core without a weapon source (cook-off, scripted blasts)");
+  var bedrock=new WeaponDestructionService();bedrock.toughness=60;bedrock.rawHardness=true;bedrock.hardness=Double.MAX_VALUE;var bj=finish(coreJob(6,true),bedrock,512,false);
+  check(bj.cells.values().stream().noneMatch(c->c.bored),"unbreakable blocks are never cored");
+  var coreSave=coreJob(6,true);var coreBack=DestructionJob.load(coreSave.save(),level);
+  check(coreBack.corePending&&coreBack.coreIndex==0,"core survives a checkpoint");
   var saveJet=jetJob(6,28);var reloaded=DestructionJob.load(saveJet.save(),level);
   check(reloaded.jetPending&&reloaded.request.profile().penetration()==28,"jet survives a checkpoint");
   System.out.println("PASS "+checks+" actual-job/math/codec assertions; cells="+baseline.damage.size()+" upper/lower="+upper/lower+" front/back="+front/back);
