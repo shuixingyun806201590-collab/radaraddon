@@ -7,7 +7,7 @@
 - 来源：用户 2026-10-15 实测反馈（EW-03/04/05 期间）；用户指定"这些问题你来修复"
 - 执行（代码）：Claude Opus 5.5 / 最高｜编译与实测：Grok 4.6 / xhigh（本机 `compileJava --offline` + 进游戏）
 - 审查：Claude Fable 5.1 / 最高（A 档：爆炸破坏 TK-001 第 4 轮；武器站同步/网络）；专责验收：GPT 6 Astra（B10 改了电视弹发射上下文，属导引头域，只看第 3 段 B10 一条）
-- 基线：`integrate-20261014@b5f3702`｜分支：`fix-blast-20261015@cae0429`（A）、`fix-eo-field-20261015@7ebb40c`（B）
+- 基线：`integrate-20261014@b5f3702`｜分支：`fix-blast-20261015@cae0429`（A）、`fix-eo-field-20261015@87e1afd`（B；7ebb40c + Astra B10-1 修复）
 - 部署：两支分别审查，合整合线后由 Grok 4.6 按 EW-02 流程部署；分支 jar 只在复制实例里试
 - 相关技术卡：[TK-001](../../../工作经验/tech/TK-001-vs-shipyard-blast.md)（不变量全部保留：世界坐标爆心、整格计剂量、船域等待上限、trace 一行）
 - 不许碰：注册 ID、存档键（破坏任务 NBT 只新增 `penetration/jet/toughness/bored`，旧档读入为 0）、主通道协议号
@@ -42,7 +42,7 @@
 - trace 行新增 `jet=…` 和 `peak=剂量/T韧性`。
 
 **B（`fix-eo-field-20261015`）**
-- B10 `EoStationRuntime.updateWeapon`：TV 模式有有效跟踪且不在捕获中 → 带目标的上下文；不在挂架 40° 视场 → 吊舱指引（`withPodCue`）。
+- B10 `EoStationRuntime.updateWeapon`：TV 模式有有效跟踪且不在捕获中 → 带目标；挂架 40° 视场内再从挂架原点用 TV 观测，可见才是非 cue（用挂架这次观测），看不见或在视场外 → 吊舱指引（`withPodCue`），状态"吊舱指引／可发射，弹上待捕获"（Astra B10-1，`87e1afd`）。
 - B2 `LaserPodClientController`：跟踪中鼠标增量累加为 `trackSlewYaw/Pitch`，叠在指向目标的视线上；停手 ≥0.12 s 发 TRACK；新跟踪落地后偏移清零。
 - B6 `ThermalSectionMesh/ThermalSurfaceCache`：每个区段一次上传静态 `VertexBuffer`，每帧一次 draw；刷新 20→100 tick。`ThermalDhDepth`：软反射取 DH 深度纹理，挂到 FLIR 第一个 pass 的 `DhDepth`；JSON 默认 `DhDepth=scene:depth`，取不到时等同原行为。
 - B12：`lastNetSync=-100`；节流改为"延后不丢"；菜单 `broadcastChanges` 每 tick 调 `serviceSync`（锁定时向操作员持续推送目标速度）；`RcwsClickZone` 顶层记录，模式格/导弹栏/视场可点；`RcwsFeedCapture.onStage` 在拷贝取景前先画热像遮罩并合成。
