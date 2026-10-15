@@ -17,10 +17,23 @@ public final class DestructionMath {
     }
     /**
      * One ray carries 4*pi*d^2/rays of the sphere: far out a single ray could hole an isolated block alone, which
-     * peppered decks with lone holes well past the crater. A ray gives a block at most half its break line.
+     * peppered decks with lone holes well past the crater. A ray gives a block at most half its break line, scaled
+     * by (power/18)^2 above the plain bomb (user 2026-10-15: crater radius grows with power). With 1536 rays the
+     * last radius where two rays still reach a cell is sqrt(1536*c/(10*4pi)): c=5 gives 7.8 blocks, and c
+     * proportional to power^2 makes that radius proportional to power (18 -> 7.8, 30 -> 13, 40 -> 17).
      */
-    public static double capRay(double dose,double toughness){
-        return toughness>0?Math.min(dose,5*toughness):dose;
+    public static double capRay(double dose,double toughness,double power){
+        if(toughness<=0)return dose;
+        double scale=Double.isFinite(power)?Math.max(1,(power/18)*(power/18)):1;
+        return Math.min(dose,5*toughness*scale);
+    }
+    /**
+     * Destruction share of this server tick: what is left of 45 ms after the tick so far, between 2 and 15 ms
+     * (user 2026-10-15: no spikes past the tick). {@code elapsedThisTickNanos < 0} = tick start unknown: 4 ms.
+     */
+    public static long budgetNanos(long elapsedThisTickNanos){
+        if(elapsedThisTickNanos<0)return 4_000_000L;
+        return Math.max(2_000_000L,Math.min(15_000_000L,45_000_000L-elapsedThisTickNanos));
     }
     private DestructionMath(){}
     public static long mix(long x){x=(x^(x>>>30))*0xbf58476d1ce4e5b9L;x=(x^(x>>>27))*0x94d049bb133111ebL;return x^(x>>>31);}

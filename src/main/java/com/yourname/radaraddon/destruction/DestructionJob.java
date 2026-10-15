@@ -95,7 +95,7 @@ public final class DestructionJob {
                 if(!cell.fluid){
                     Vec3 p=direction.scale(hit.entry());
                     double dose=DestructionMath.deposition(energy,cell.hardness,hit.entry(),hit.length(),request.profile().rays());
-                    cell.dose+=DestructionMath.capRay(dose*DestructionMath.noise(p.x,p.y,p.z,request.seed()),cell.toughness);
+                    cell.dose+=DestructionMath.capRay(dose*DestructionMath.noise(p.x,p.y,p.z,request.seed()),cell.toughness,request.profile().power());
                 }
                 previous=Math.max(previous,hit.entry()+hit.length());
                 if(cell.bored)continue; // the jet's hole: the blast goes through it

@@ -200,6 +200,27 @@ public class DestructionTest {
   int jetDepth=plates.damage.entrySet().stream().filter(e->e.getValue()>=60).mapToInt(e->e.getKey().pos().getX()).max().orElse(-1);
   check(plainDepth<=1,"power-6 plain HE only scabs the face of toughness-6 plating, depth "+plainDepth);
   check(jetDepth>=3,"the jet holes through four plates, depth "+jetDepth);
+  // User 2026-10-15: crater radius grows with power (per-ray cap 5T*max(1,(p/18)^2)); budget = rest of a 45 ms tick.
+  check(DestructionMath.capRay(1000,9,18)==45,"cap at power 18 is 5T");
+  check(DestructionMath.capRay(1000,9,36)==180,"cap at power 36 is 4x");
+  check(DestructionMath.capRay(1000,9,6)==45,"small warheads keep the 5T cap");
+  var iron18=new WeaponDestructionService();iron18.toughness=9;finish(jetJob(18,0),iron18,512,false);
+  var iron36=new WeaponDestructionService();iron36.toughness=9;finish(jetJob(36,0),iron36,512,false);
+  double r18=iron18.damage.entrySet().stream().filter(e->e.getValue()>=90&&e.getKey().pos().getX()==0).mapToDouble(e->Math.hypot(e.getKey().pos().getY(),e.getKey().pos().getZ())).max().orElse(0);
+  double r36=iron36.damage.entrySet().stream().filter(e->e.getValue()>=90&&e.getKey().pos().getX()==0).mapToDouble(e->Math.hypot(e.getKey().pos().getY(),e.getKey().pos().getZ())).max().orElse(0);
+  int x18=iron18.damage.entrySet().stream().filter(e->e.getValue()>=90).mapToInt(e->e.getKey().pos().getX()).max().orElse(-1);
+  int x36=iron36.damage.entrySet().stream().filter(e->e.getValue()>=90).mapToInt(e->e.getKey().pos().getX()).max().orElse(-1);
+  System.out.println("iron crater power18 r="+r18+" depth="+x18+"  power36 r="+r36+" depth="+x36);
+  check(x36>x18,"power-36 iron crater reaches further than power 18 ("+x36+" vs "+x18+")");
+  check(r36>r18,"power-36 iron crater is wider than power 18 ("+r36+" vs "+r18+")");
+  check(DestructionMath.budgetNanos(10_000_000L)==15_000_000L,"10 ms used -> 15 ms");
+  check(DestructionMath.budgetNanos(35_000_000L)==10_000_000L,"35 ms used -> 10 ms");
+  check(DestructionMath.budgetNanos(44_000_000L)==2_000_000L,"44 ms used -> 2 ms");
+  check(DestructionMath.budgetNanos(-1)==4_000_000L,"no tick start -> 4 ms");
+  // Trace: an all-faint ground blast is still reported with its peak and the count of uncommitted cells.
+  String faint=DestructionTrace.line("a",0,0,0,18,1536,"","",0,0,0,0,0,0,3,4.2,9,0,37);
+  check(faint!=null&&faint.contains("peak=4/T9.0")&&faint.contains("sub=37")&&faint.endsWith("no-dose"),"all-faint ground blast reported: "+faint);
+  check(DestructionTrace.line("a",0,0,0,18,1536,"","",0,0,0,0,0,0,3,0,0,0,0)==null,"truly empty ground blast stays silent");
   var saveJet=jetJob(6,28);var reloaded=DestructionJob.load(saveJet.save(),level);
   check(reloaded.jetPending&&reloaded.request.profile().penetration()==28,"jet survives a checkpoint");
   System.out.println("PASS "+checks+" actual-job/math/codec assertions; cells="+baseline.damage.size()+" upper/lower="+upper/lower+" front/back="+front/back);

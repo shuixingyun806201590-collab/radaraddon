@@ -11,11 +11,13 @@ import net.minecraft.world.entity.Entity;
 public final class WarheadPenetration {
     private WarheadPenetration(){}
     private static final String[] SURFACE={"agm","tvguided","antitank","missiletanshe","missile2tanshe","cruisemissile",
-            "groundmissile","armmissile","laserguided"};
+            "groundmissile","armmissile"};
     public static double of(Entity source,double power){
         if(source==null||!Double.isFinite(power)||power<=0)return 0;
         String n=source.getClass().getName().toLowerCase(java.util.Locale.ROOT);
-        if(n.contains("nuclear")||n.contains("bomb")||n.contains("torpedo"))return 0;
+        // Rockets, mortar rounds (laser-guided ones included) and missile interceptors are plain HE.
+        if(n.contains("nuclear")||n.contains("bomb")||n.contains("torpedo")||n.contains("rocket")||n.contains("mortar")
+            ||n.contains("antimissile"))return 0;
         boolean surface=false;
         for(String s:SURFACE)if(n.contains(s)){surface=true;break;}
         if(!surface)return 0;

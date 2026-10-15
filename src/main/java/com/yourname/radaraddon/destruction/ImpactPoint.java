@@ -16,7 +16,7 @@ public final class ImpactPoint {
     private ImpactPoint(){}
     /** Level glue: only integer block corners from a live munition near the block are moved. */
     static Vec3 refine(ServerLevel level,Entity source,Vec3 center){
-        if(source==null||center==null)return center;
+        if(source==null||center==null||!VsPhysics.isLiveLevel(level))return center;
         if(center.x!=Math.floor(center.x)||center.y!=Math.floor(center.y)||center.z!=Math.floor(center.z))return center;
         BlockPos pos=BlockPos.containing(center);
         if(level.getChunkSource().getChunkNow(pos.getX()>>4,pos.getZ()>>4)==null||level.getBlockState(pos).isAir())return center;

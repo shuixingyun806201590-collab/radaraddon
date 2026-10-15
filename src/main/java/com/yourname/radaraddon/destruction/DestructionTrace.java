@@ -16,18 +16,19 @@ public final class DestructionTrace {
                               String droppedShips, int dosed, int shipDosed, int filtered, int stale, int broken,
                               int shipBroken, long ticks) {
         return line(id, x, y, z, power, rays, shipDomains, droppedShips, dosed, shipDosed, filtered, stale, broken,
-                shipBroken, ticks, 0, 0, 0);
+                shipBroken, ticks, 0, 0, 0, 0);
     }
 
     /**
-     * {@code peak}/{@code peakToughness}: the strongest committed dose and that block's CBC toughness (it breaks
-     * at 10x). "below-break" with peak far under 10x toughness means the dose itself was short, not a filter.
+     * {@code peak}/{@code peakToughness}: the strongest dose on any cell and that block's CBC toughness (it breaks
+     * at 10x). {@code sub}: cells dosed but under half a crack stage, not committed. A ground blast whose cells
+     * were all {@code sub} is still reported (as no-dose, with its peak), so "only cracks" can be diagnosed.
      */
     public static String line(String id, double x, double y, double z, double power, int rays, String shipDomains,
                               String droppedShips, int dosed, int shipDosed, int filtered, int stale, int broken,
-                              int shipBroken, long ticks, double peak, double peakToughness, double jet) {
+                              int shipBroken, long ticks, double peak, double peakToughness, double jet, int sub) {
         boolean ship = !shipDomains.isEmpty() || !droppedShips.isEmpty() || shipDosed > 0;
-        if (!ship && (dosed == 0 || broken > 0)) return null;
+        if (!ship && (dosed == 0 && sub == 0 || broken > 0)) return null;
         String verdict;
         if (!droppedShips.isEmpty() && shipDomains.isEmpty()) verdict = "ship-dropped";
         else if (dosed == 0) verdict = "no-dose";
@@ -36,7 +37,7 @@ public final class DestructionTrace {
         else if (ship && shipBroken == 0) verdict = "ship-unbroken";
         else verdict = "ok";
         return String.format(Locale.ROOT,
-                "[weapon-destruction] blast %s at %.1f %.1f %.1f power=%.1f rays=%d jet=%.0f ships=[%s] dropped=[%s] dosed=%d shipDosed=%d filtered=%d stale=%d broken=%d shipBroken=%d peak=%.0f/T%.1f ticks=%d -> %s",
-                id, x, y, z, power, rays, jet, shipDomains, droppedShips, dosed, shipDosed, filtered, stale, broken, shipBroken, peak, peakToughness, ticks, verdict);
+                "[weapon-destruction] blast %s at %.1f %.1f %.1f power=%.1f rays=%d jet=%.0f ships=[%s] dropped=[%s] dosed=%d shipDosed=%d filtered=%d stale=%d broken=%d shipBroken=%d peak=%.0f/T%.1f sub=%d ticks=%d -> %s",
+                id, x, y, z, power, rays, jet, shipDomains, droppedShips, dosed, shipDosed, filtered, stale, broken, shipBroken, peak, peakToughness, sub, ticks, verdict);
     }
 }
