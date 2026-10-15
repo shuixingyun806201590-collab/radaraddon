@@ -54,7 +54,8 @@ public final class RadarK1Golden {
         for (String name : names) {
             boolean seen = false;
             boolean gone = false;
-            for (int r = 100; r <= 3000; r += 50) {
+            int end = "L".equals(name) ? 5500 : 3000;
+            for (int r = 100; r <= end; r += 50) {
                 RadarQuery q = band(name);
                 if ("X".equals(name)) q.prfHz = 1000;
                 q.oy = 66;
