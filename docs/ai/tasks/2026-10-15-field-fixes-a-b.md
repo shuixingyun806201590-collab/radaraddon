@@ -62,15 +62,15 @@
 - [x] 编译输出已贴 ｜ [x] 测试数已贴 ｜ [x] 游戏内 3–8 每项"已验 / 未运行（原因）"
 
 ## 6 结果（执行者填）
-执行：Grok 4.6 / xhigh。独立 worktree，未改功能、未部署三包、未推送 `fx-test` / 未合 `integrate-20261014`。编译未改任何源码。
+执行：Grok 4.6 / xhigh。独立 worktree，未改功能、未部署三包、未推送 `fx-test` / 未把 A 合进 `integrate-20261014`。编译未改任何源码。
 
-### 工作树与提交
-- A：`D:/5-fx-blast` `origin/fix-blast-20261015@cae04296274ed274824badaae3b7fb491517c27a`（干净，无编译修复）
-- B：先按原指令编 `7ebb40c`；卡头改为 `87e1afd`（Astra B10-1）后，`D:/5-fx-eo` 改到 `87e1afd3158b101a67fa7d7d0b04941a80f78d1f` 再编一次（干净，无编译修复）
-- 测试包：`D:/5-fx-test` 本地分支 `fx-test`（不推送）。基线 `b5f3702` fast-forward A，再 merge `7ebb40c` → `cc26f80`，再 merge `87e1afd` → `ec5fd1c9fb6c9d6e0ffd34b61fad82f6af95e229`。两次 merge 均无冲突。
+### 本轮（A `f0eb12f`，基线 `aac08ca`）
+- A：`D:/5-fx-blast` `fix-blast-20261015@f0eb12f34aef1f920c3fba6f38f0c83ec90fa1dc`（`0647b95` + 地面日志限频；干净，无编译修复）
+- B：已在 `integrate-20261014@aac08ca713f6907c43314b0b180207461069647a`（含 `87e1afd`）。本轮未再编 B。
+- 测试包：`D:/5-fx-test` 本地 `fx-test` 重置到 `aac08ca` 后 merge `origin/fix-blast-20261015` → `1a3c46849860a49e050f019fddf546241b9de24b`（不推送）。无冲突。
 
 ### 1 编译
-A `D:/5-fx-blast` `./gradlew compileJava --offline` 末 20 行（javac 警告原文在 PowerShell 管道里是 GBK/UTF-16 混码；结尾 ASCII 如下）：
+A `D:/5-fx-blast@f0eb12f` `./gradlew compileJava --offline` 末行：
 
 ```
     private static void initServerLevelAccess(ClassLoader cl) {
@@ -81,39 +81,13 @@ A `D:/5-fx-blast` `./gradlew compileJava --offline` 末 20 行（javac 警告原
 注: 有关详细信息, 请使用 -Xlint:unchecked 重新编译。
 77 个警告
 
-BUILD SUCCESSFUL in 51s
+BUILD SUCCESSFUL in 37s
 1 actionable task: 1 executed
 ```
 
-B `D:/5-fx-eo@7ebb40c` 同上命令（52s）。卡头改为 `87e1afd` 后再编一次，`cmd` 重定向末行：
+B 先前 `87e1afd`：`BUILD SUCCESSFUL in 50s`（本轮未再编）。
 
-```
-注: 某些输入文件使用或覆盖了已过时的 API。
-注: 有关详细信息, 请使用 -Xlint:deprecation 重新编译。
-注: 某些输入文件使用了未经检查或不安全的操作。
-注: 有关详细信息, 请使用 -Xlint:unchecked 重新编译。
-77 个警告
-
-BUILD SUCCESSFUL in 50s
-1 actionable task: 1 executed
-```
-
-B `D:/5-fx-eo@7ebb40c` 第一次（保留）：
-
-```
-    private static void initServerLevelAccess(ClassLoader cl) {
-                        ^
-注: 某些输入文件使用或覆盖了已过时的 API。
-注: 有关详细信息, 请使用 -Xlint:deprecation 重新编译。
-注: 某些输入文件使用了未经检查或不安全的操作。
-注: 有关详细信息, 请使用 -Xlint:unchecked 重新编译。
-77 个警告
-
-BUILD SUCCESSFUL in 52s
-1 actionable task: 1 executed
-```
-
-合并后 `D:/5-fx-test` `./gradlew reobfJar --offline`（含 sealCores）两次均过。第一次 `cc26f80`（A+`7ebb40c`）1m 52s；第二次 `ec5fd1c`（再合 `87e1afd`）末行：
+本轮测试包 `D:/5-fx-test` 重置 `aac08ca` 后 merge `f0eb12f`，`./gradlew reobfJar --offline`（含 sealCores）：
 
 ```
 > Task :reobfJar
@@ -124,33 +98,37 @@ BUILD SUCCESSFUL in 52s
 seal [D:\5-fx-test\build\libs\early-warning-1.0.0.jar]
 sealed D:\5-fx-test\build\libs\early-warning-1.0.0.jar
 
-BUILD SUCCESSFUL in 2m 36s
+BUILD SUCCESSFUL in 1m 21s
 10 actionable tasks: 7 executed, 3 up-to-date
 ```
 
-现用产物：`D:\5-fx-test\build\libs\early-warning-1.0.0.jar` 58492081 字节 SHA256 `277AD222755BE207EEC4AD6C956EF8F549FAD831B9A28A7ED54AA7BBF6BABA64`。jar 内 `radaraddon/build.properties`：
+现用产物：`D:\5-fx-test\build\libs\early-warning-1.0.0.jar` 58492556 字节 SHA256 `283F7904563FD77D9D495067AC96D340F362DDCFE2FA875C6EBA109AEC5F2AB9`。jar 内 `radaraddon/build.properties`：
 
 ```
 version=1.0.0
-commit=ec5fd1c9fb6c
+commit=1a3c46849860
 dirty=false
-built=2026-10-15T17:55:50.959102Z
+built=2026-10-15T18:17:55.254211600Z
 ```
 
 编译修复：无。
 
 ### 2 测试
-A `python tools/ai/test_weapon_destruction.py`：`PASS 3162 actual-job/math/codec assertions; cells=1653 upper/lower=1.0144364422268852 front/back=4.32446615564503`（另有 `wall dose max=370 total=164170`）
-A `python tools/ai/test_destruction_drops.py`：`PASS 6 destruction drops`
-A `python tools/ai/check_destruction_inventory.py`：`PASS source migration gate: 54 entries; gameplay pending=54`
-B `python tools/ai/test_eo_weapons.py`（`7ebb40c` 与 `87e1afd` 各一次）：`EO weapons: 72 checks passed` / `EO actual launch/runtime wiring: 4 checks passed`
-B 额外（`87e1afd` 新增，非本卡第 2 条硬性项）：`python tools/ai/test_eo_station.py` → `EO production station assertions: 51 passed`
+A `python tools/ai/test_weapon_destruction.py`（`f0eb12f`）：
+```
+wall dose max=370 total=164170
+iron crater power18 r=11.180339887498949 depth=3  power36 r=15.620499351813308 depth=6
+PASS 3173 actual-job/math/codec assertions; cells=1653 upper/lower=1.0144364422268852 front/back=4.32446615564503
+```
+先前 `cae0429` 为 PASS 3162；本轮目标 ≥3173，已达。
+A 先前 `test_destruction_drops.py`：`PASS 6 destruction drops`；`check_destruction_inventory.py`：`PASS source migration gate: 54 entries; gameplay pending=54`（本轮未重跑，A 本轮指令只要求 destruction 主测）。
+B 先前 `test_eo_weapons.py`：`EO weapons: 72 checks passed` / `EO actual launch/runtime wiring: 4 checks passed`。
 
-### 游戏实例（未启动）
-复制海猴到 `D:/5-tests/FX01-instance`，只换该副本 `mods/early-warning-1.0.0.jar`（现为 `277AD222` / `commit=ec5fd1c9fb6c`）。PCL 版本名 `EW-TEST-FX01`（junction `versions/EW-TEST-FX01` → 该副本）。三包 `mods/` 未由本会话写入。复制窗口内三包被其他会话换成 SHA `2B2DABAC…` 58513006（交接记 `ac3b57a` fleet 3）；不是本测试包。本会话未还原、未覆盖。
+### 游戏实例
+复制海猴 `D:/5-tests/FX01-instance`，PCL 版本 `EW-TEST-FX01`。本轮只替换该副本 `mods/early-warning-1.0.0.jar` 为上述 `283F7904…` / `commit=1a3c46849860`。三包本体未写；本轮覆盖前后海猴 jar 均为 SHA `F7344625…` 58521552（其他会话产物，不是本测试包）。
 
 ### 3–9 游戏项
-3 A1：未运行（复制实例已就绪，用户尚未启动 `EW-TEST-FX01`）
+3 A1：未运行（jar 已换成 `1a3c468`，用户尚未在 `EW-TEST-FX01` 投弹；无 `[weapon-destruction]` 原文）
 4 A2：未运行（同上）
 5 B10：未运行（同上）
 6 B2：未运行（同上）
