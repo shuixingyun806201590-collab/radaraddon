@@ -3,7 +3,7 @@
 > 给执行者：这张卡就是你的提示词。第 3 段步骤已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 > 本卡不改代码。每项写 通过 / 不通过 / 未运行，附截图、日志原文或数字；"感觉还行"不算结论。
 
-- 状态：修后开工（2026-10-15 Fable 审卡：第 2 段 GPS 一条事实写反、第 7 段补"C2 第 1 步预计不通过"后可开工，不复审；第 4 段不动；准入 EW-02 已部署 `7f97e89`）
+- 状态：可开工（Fable 审卡要求的第 2 段更正与第 7 段补句已改，2026-10-15；准入 EW-02 已部署 `7f97e89`）
 - 来源：[PL-001](../plans/PL-001-review-20261015.md) #5；对应[整合卡](2026-10-14-integrate-jar.md)实测第 1、4（后半）、5、6 项。整合卡以 `origin/integrate-20261014` 上的版本为准
 - 执行：用户实测（进游戏操作、截图）+ Grok 4.6 / xhigh（读日志、整理、填第 6 段、推送）；允许替代：无
 - 失败去向：C 档本机 Grok 4.7 / xhigh 返修卡；标了"导引头参数"的项另加专责验收 GPT 6 Astra
@@ -27,7 +27,7 @@
 - 已在弹头视角里时按 `V` 是退出（`client/MissileChaseCamController.java:384-387`）。
 - 座舱里（不在吊舱）`V` 默认是"机载 HUD 电子战模式"（`client/KeyBindings.java:109-113`，`client/screen/HeadTrackRenderer.java:343,393`），不是本项要测的功能。
 **GPS**
-- 吊舱里 `M` 装定 GPS（`EoKeys.java:24`；服务端入口 `eo/EoStationRuntime.java:89`）。服务端取自己的跟踪点，没有就取准星与地面交点（瞄准距离 >8）；成功时动作栏（屏幕下方，不是聊天）显示 `GPS 已装定 <x> <y> <z>`（`EoStationRuntime.java:265-276`）。失败时**不发动作栏**，只把 `准星无地面交点，无法装定GPS` 写进状态原因（`:270`），而吊舱 HUD 只在 `MEM`/`LOST` 时显示原因（`EoTgpHud.java:249-250`），所以对天按 M 多半看不到任何提示。
+- 吊舱里 `M` 装定 GPS（`EoKeys.java:24`；服务端入口 `eo/EoStationRuntime.java:89`）。有人在吊舱时，准星点由 `LaserTargetingPodBlockEntity.updateAim`（`:619-627`）取 `WorldShipRayClip.hitOrEnd(tip, tip+look·MAX_LASE_RANGE)`，`MAX_LASE_RANGE=5000`（`:71`）；射线**没打中时返回终点**（`WorldShipRayClip.java:122-123`），`aimRange` 就是 5000。`designateGps`（`EoStationRuntime.java:265-276`）只检查 `getAimRange()>8` 和坐标有限——所以**对天按 M 会把 GPS 装定在 5000 格外的天上**，动作栏照样显示 `GPS 已装定 <x> <y> <z>`，状态区照样 `GPS SET R 5000`。`准星无地面交点，无法装定GPS`（`:270`）只在坐标非有限时出现，实际几乎不可达。（Fable 审卡 2026-10-15 更正）
 - 退出吊舱会清掉吊舱自己的 GPS 点（`EoStationRuntime.java:51` `close()` 里 `designatedGps=null`）。
 - 装定后推给同机的机载火控雷达（`EoStationRuntime.java:273` → `airborne/AirborneCrewBus.java:96-100` → `AirborneFcrBlockEntity.designateFromEo`，`block/entity/AirborneFcrBlockEntity.java:359`）。"机载火控雷达"是双座武器官座（语言文件 `block.radaraddon.airborne_fcr.tooltip`）。
 - 火控雷达绑定挂架时只认已装载的 GPS 挂架，否则提示 `请选择已装载的 GPS 挂架（炸弹/巡航/AGM/ARM/弹道）`（`airborne/AirbornePgBoard.java:419-421`）。
@@ -137,7 +137,7 @@
 - C4 的 70% 和 25 帧是本卡定的判据（原问题是投弹后约 21 帧），不是代码里的常数；基线帧数本身很低（<40）时第 6 段注明，由审查者判断。
 - F3 的 `Integrated server @ … ms ticks`、`/execute if entity`、`/kill @e[type=…]` 是原版功能，本仓库核不到。
 - 动作栏消息（`GPS 已装定`、`附近无可控弹药` 一类 HUD 提示）按原版不进 `latest.log`，只能截图；`/radardiag irtrace` 的命令回显是否进日志也没核实，截图为准。
-- 对天按 M 的失败提示几乎看不到（第 2 段），这是显示上的缺口，不算本卡不通过；第 6 段记一笔，交返修卡决定要不要补提示。
+- **C2 第 1 步按现码预计不通过，根因已知**：`designateGps` 不区分射线未命中，对天按 M 会装定到 5000 格外并显示 `GPS SET R 5000`。看到这个就记"不通过 → 返修"，不用再查。返修修法：`updateAim` 记下是否命中（或 `aimRange ≥ MAX_LASE_RANGE−1` 视为未命中），`designateGps` 遇未命中拒绝、发动作栏提示，不推给火控。
 - TAOV 刷不出 AI 飞机时 C5 记"未运行"，不能算通过；`/vsphys ops ai` 只加快刷新，不保证刷飞机。
 - 截图不入库，存本机 `D:/5-tests/EW-05/`；审查时由用户发给审查会话。
 - 聊天写进 `latest.log` 是原版行为，本仓库核不到；找不到 `EW05 C` 就按时间戳对。
