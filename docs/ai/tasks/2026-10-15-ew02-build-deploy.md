@@ -53,3 +53,5 @@
 2. 中：第 6 步不能在 detached HEAD 上提交。拷完 jar 先 `git switch integrate-20261014 && git pull --ff-only`，再跑 deploy-log，只提交 deploy-log。
 3. 中：EW-01 验收 5 里的模组列表、旧存档、F3+C 崩溃报告三项，要加进第 7 步或交给用户的实测清单。
 4. 低：验收里的协议改成"与基线源码常量一致"；遇到别的 `radar-standalone-*.jar` 就停下报告，不要自己删。
+
+**复审 2026-10-15 Fable 5.1：驳回（卡身未按审卡意见改）**（[复审记录](../reviews/2026-10-15-ew-card-rereview-fable.md)）。第 3、4 段仍是审卡前的内容：共享目录 detach、detached HEAD 提交、写死协议、只删一个文件名、EW-01 验收 5 无落点。作者按复审记录 6 条改第 3、4、7 段（专用 worktree + `mklink /J` 挂 `libs`/`tools/seal`、porcelain 非空即停且禁 stash/reset、切回整合线再提交 deploy-log、加三项游戏内核对、协议改"与基线常量一致"、Windows 用 python zipfile 读 build.properties、专用服写明未同步）。改完把第 3 段给复审者看即可，不整卡复审。**未通过前不发 Grok。**
