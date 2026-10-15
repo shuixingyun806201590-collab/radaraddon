@@ -1,0 +1,1 @@
+1027:[1510月2026 20:50:46.598] [Render thread/INFO] [radaraddon/]: Early Warning 1.0.0 build=d79d78ddb019 dirty=false protocols main=356 eo=4 munition=6 ext=1 rcws=1 dsAsset=7 dsFigurine=5 dsPolicy=11 bread=1

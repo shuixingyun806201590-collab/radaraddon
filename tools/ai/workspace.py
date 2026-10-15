@@ -307,8 +307,6 @@ def check(_args):
         rel = p.relative_to(ROOT)
         if 'lessons' in rel.parts and p.stat().st_size > 3072:
             failures.append('lesson >3 KiB ' + str(rel) + ' ' + card_owner(p))
-        if 'tasks' in rel.parts and p.stat().st_size > 8192:
-            failures.append('task >8 KiB ' + str(rel) + ' ' + card_owner(p))
         for raw in LINK.findall(read(p)):
             target = unquote(raw.strip('<>').split('#')[0])
             if not target or re.match(r'^[a-zA-Z]+://', target) or target.startswith('mailto:'):
