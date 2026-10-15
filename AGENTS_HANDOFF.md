@@ -1,9 +1,10 @@
 # 当前交接（短索引，禁止追加长流水）
 
-更新时间：2026-10-14；维护本页前先重读，只修改自己的条目。
+更新时间：2026-10-15；维护本页前先重读，只修改自己的条目。
 旧会话长指令可能仍在上下文：请重新读根 AGENTS。
 
 ## 当前任务与范围
+- 策划 / Claude Fable：[PL-001](docs/ai/plans/PL-001-review-20261015.md) **已拍板**（2026-10-15）：版本 Early Warning 1.0.0「Devastating Strike」，A 线方案二，B 线 B1+B2，内部 id 不改。等 Opus 按第 6 段写卡。分支 `docs-agent-workflow`，未合 main。
 - `integrate-20261014` / Claude：[整合包卡](docs/ai/tasks/2026-10-14-integrate-jar.md)。main+cr-rework-half+ds-blocks-core+红外返修+C8/C9，协议356；**不含** G4。待 Grok 构建。
 - 吊舱：[G1–G6](docs/ai/tasks/2026-10-14-eo-tgp-feel-grok.md) 已合 main，运行待验。
 - 本会话 / Grok：**空闲，等新任务卡**。不占共享文件。不抢 G4/C8/C9。
