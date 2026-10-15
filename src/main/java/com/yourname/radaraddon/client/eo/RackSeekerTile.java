@@ -11,6 +11,9 @@ import com.yourname.radaraddon.client.hmd.HudRadarScope;
 import com.yourname.radaraddon.client.HeadTrackRenderer;
 import com.yourname.radaraddon.eo.net.EoAction;
 import com.yourname.radaraddon.eo.net.EoStatePacket;
+import com.yourname.radaraddon.network.AirbornePylonSnap;
+import com.yourname.radaraddon.network.LaserPodRackEntry;
+import java.util.Locale;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -186,43 +189,163 @@ public final class RackSeekerTile {
     public static void draw(GuiGraphics g, int x, int y, int size) {
         if (rack == null) return;
         Font font = Minecraft.getInstance().font;
-        String head = "SKR  " + label;
-        if (font.width(head) > size) head = font.plainSubstrByWidth(head, size);
-        EoTgpHud.text(g, font, head, x, y - 11, EoTgpHud.SYM);
+        EoStatePacket s = sessionOurs || slaved ? EoClientSession.state() : null;
+        String code = s == null ? "SRCH" : EoTgpText.track(s.trackState,
+                s.target != null && s.target.kind() == com.yourname.radaraddon.eo.OpticalTargetKind.WORLD_POINT);
+        boolean locked = "PT".equals(code) || "AREA".equals(code) || "MEM".equals(code);
+        boolean tracking = "PT".equals(code) || "AREA".equals(code);
+        boolean ready = s != null && s.weaponState != null && s.weaponState.contains("可发射");
+        byte kind = kind();
+        boolean laser = LaserPodRackScan.isLaserSeekerKind(kind);
 
-        boolean video = MissileChaseFeedCapture.poseFrame();
-        if (video) {
+        g.enableScissor(x, y, x + size, y + size);
+        if (MissileChaseFeedCapture.poseFrame()) {
             g.blit(MissileChaseFeedCapture.textureLocation(), x, y, size, size, 0f, 320f, 320, -320, 320, 320);
         } else {
             g.fill(x, y, x + size, y + size, 0xC0060B0D);
-            EoTgpHud.centered(g, font, "SKR VIDEO", x + size / 2, y + size / 2 - 4, EoTgpHud.SYM_DIM);
+            EoTgpHud.centered(g, font, "NO VIDEO", x + size / 2, y + size / 2 - 4, EoTgpHud.SYM_DIM);
         }
-        int cx = x + size / 2, cy = y + size / 2;
-        EoTgpHud.hLine(g, cx - 7, cx - 3, cy, EoTgpHud.SYM);
-        EoTgpHud.hLine(g, cx + 3, cx + 7, cy, EoTgpHud.SYM);
-        EoTgpHud.vLine(g, cx, cy - 7, cy - 3, EoTgpHud.SYM);
-        EoTgpHud.vLine(g, cx, cy + 3, cy + 7, EoTgpHud.SYM);
-        EoTgpHud.brackets(g, cx, cy, size / 2, Math.max(8, size / 6), EoTgpHud.SYM);
 
-        // Track gate where the session's target falls in this picture.
-        EoStatePacket s = sessionOurs || slaved ? EoClientSession.state() : null;
-        String code = s == null ? (slaved ? "SLAVE" : controlling ? "SRCH" : "CAGED") : EoTgpText.track(s.trackState,
-                s.target != null && s.target.kind() == com.yourname.radaraddon.eo.OpticalTargetKind.WORLD_POINT);
-        if (s != null && s.aim != null && eye != null && look != null && frameUp != null
-                && ("PT".equals(code) || "AREA".equals(code) || "MEM".equals(code))) {
+        int cx = x + size / 2, cy = y + size / 2;
+        int gap = Math.max(2, Math.round(size * 0.08f));
+        int edge = Math.max(1, Math.round(size * 0.06f));
+        int top = y + Math.round(size * 0.14f);
+        int bot = y + Math.round(size * 0.84f);
+        EoTgpHud.tileH(g, x + edge, cx - gap, cy, EoTgpHud.SYM);
+        EoTgpHud.tileH(g, cx + gap, x + size - edge, cy, EoTgpHud.SYM);
+        EoTgpHud.tileV(g, cx, top, cy - gap, EoTgpHud.SYM);
+        EoTgpHud.tileV(g, cx, cy + gap, bot, EoTgpHud.SYM);
+
+        if (controlling() && !locked) {
+            int hw = Math.max(4, Math.round(size * 0.22f / 2f));
+            int hh = Math.max(3, Math.round(size * 0.16f / 2f));
+            EoTgpHud.dashedRect(g, cx - hw, cy - hh, cx + hw, cy + hh, EoTgpHud.SYM);
+        }
+        if (locked && s != null && s.aim != null && eye != null && look != null && frameUp != null) {
             double[] p = RackSeekerMath.project(arr(look), arr(frameUp), arr(s.aim.subtract(eye)), FOV);
             if (p != null) {
-                int gx = cx + (int) Math.round(p[0] * size / 2.0), gy = cy - (int) Math.round(p[1] * size / 2.0);
-                int c = "MEM".equals(code) ? EoTgpHud.CAUTION : EoTgpHud.SYM;
-                EoTgpHud.brackets(g, gx, gy, 7, 4, c);
+                int gx = cx + (int) Math.round(p[0] * size / 2.0);
+                int gy = cy - (int) Math.round(p[1] * size / 2.0);
+                int hw = Math.max(6, Math.round(size * 0.34f / 2f));
+                int hh = Math.max(4, Math.round(size * 0.20f / 2f));
+                int c = "MEM".equals(code) || laser ? EoTgpHud.CAUTION : EoTgpHud.SYM;
+                EoTgpHud.box(g, gx - hw, gy - hh, gx + hw, gy + hh, c);
             }
         }
-        boolean ready = s != null && s.weaponState != null && s.weaponState.contains("可发射");
-        String mode = slaved ? "SLAVE" : controlling ? "UNCAGED" : "CAGED";
-        EoTgpHud.text(g, font, mode + "  " + code + (ready ? "  RDY" : ""), x, y + size + 3,
-                ready ? EoTgpHud.SYM : EoTgpHud.SYM_DIM);
-        String keys = slaved ? "吊舱锁定 / 发射" : controlling ? "F 锁定  开火 发射  I 释放" : "I 接管导引头";
-        EoTgpHud.text(g, font, keys, x + size - font.width(keys), y + size + 13, EoTgpHud.SYM_DIM);
+
+        int inset = 3;
+        String store = storesLine(font, size - inset * 2);
+        EoTgpHud.text(g, font, store, x + inset, y + inset, EoTgpHud.SYM);
+
+        String mode = slaved ? "SLAVE" : !controlling ? "CAGE" : tracking ? "TRK" : "MEM".equals(code) ? "MEM" : "SRCH";
+        int modeC = "MEM".equals(mode) ? EoTgpHud.CAUTION : EoTgpHud.SYM;
+        int mw = font.width(mode);
+        int mx = x + size - inset - mw, my = y + inset;
+        if ("TRK".equals(mode)) EoTgpHud.box(g, mx - 2, my - 1, mx + mw + 1, my + 8, EoTgpHud.SYM);
+        EoTgpHud.text(g, font, mode, mx, my, modeC);
+
+        drawGimbal(g, x + inset, y + size - inset - Math.max(8, Math.round(size * 0.12f)), size);
+
+        String range = "— km";
+        if (locked && s != null && s.aim != null && eye != null) {
+            double m = s.aim.distanceTo(eye);
+            range = m < 1000.0 ? String.format(Locale.ROOT, "%.0f m", m)
+                    : String.format(Locale.ROOT, "%.1f km", m / 1000.0);
+        }
+        int brX = x + size - inset - font.width(range);
+        int brY = y + size - inset - font.lineHeight * 2;
+        EoTgpHud.text(g, font, range, brX, brY, EoTgpHud.SYM_DIM);
+        if (slaved) {
+            String st = "POD";
+            EoTgpHud.text(g, font, st, x + size - inset - font.width(st), brY + font.lineHeight, EoTgpHud.SYM_DIM);
+        } else if (laser && (locked || ready)) {
+            String st = "NO LCH";
+            EoTgpHud.cautionBadge(g, font, st, x + size - inset - font.width(st), brY + font.lineHeight);
+        } else if (ready) {
+            String st = "RDY";
+            EoTgpHud.invertText(g, font, st, x + size - inset - font.width(st), brY + font.lineHeight);
+        } else {
+            String st = controlling ? "F 锁定" : "I 接管";
+            EoTgpHud.text(g, font, st, x + size - inset - font.width(st), brY + font.lineHeight, EoTgpHud.SYM_DIM);
+        }
+
+        if (laser && locked) {
+            int boxW = Math.min(size - 8, font.width("激光弹 · 需吊舱照射") + 8);
+            int boxH = font.lineHeight * 2 + 6;
+            int bx = x + (size - boxW) / 2;
+            int by = y + Math.round(size * 0.58f);
+            g.fill(bx, by, bx + boxW, by + boxH, 0xCC140E00);
+            EoTgpHud.box(g, bx, by, bx + boxW - 1, by + boxH - 1, EoTgpHud.CAUTION);
+            EoTgpHud.centered(g, font, "激光弹 · 需吊舱照射", cx, by + 2, EoTgpHud.CAUTION);
+            EoTgpHud.centered(g, font, "此视角不能发射", cx, by + 2 + font.lineHeight, EoTgpHud.CAUTION);
+        }
+        g.disableScissor();
+
+        String keys = slaved ? "吊舱锁定 / 发射" : controlling() ? "F 锁定 · 开火 发射 · I 释放" : "I 接管";
+        EoTgpHud.text(g, font, keys, x + size - font.width(keys), y + size + 3, EoTgpHud.SYM_DIM);
+    }
+
+    private static byte kind() {
+        Minecraft mc = Minecraft.getInstance();
+        if (slaved) {
+            var slots = LaserPodClientController.getRackSlots();
+            int i = LaserPodClientController.getSelectedRack();
+            if (slots != null && i >= 0 && i < slots.size()) {
+                LaserPodRackEntry e = slots.get(i);
+                if (e != null) return e.kind();
+            }
+        } else {
+            AirbornePylonSnap p = selectedSnap();
+            if (p != null) return p.kind();
+        }
+        if (mc.level == null || rack == null) return 0;
+        return LaserPodRackScan.kindOf(mc.level.getBlockState(rack));
+    }
+
+    private static String storesLine(Font font, int maxW) {
+        String name;
+        int count = 0, tubes = 0;
+        if (slaved) {
+            var slots = LaserPodClientController.getRackSlots();
+            int i = LaserPodClientController.getSelectedRack();
+            LaserPodRackEntry e = slots != null && i >= 0 && i < slots.size() ? slots.get(i) : null;
+            byte k = e != null ? e.kind() : kind();
+            count = e != null ? e.count() : 0;
+            name = LaserPodRackScan.zhName(k, count);
+        } else {
+            AirbornePylonSnap p = selectedSnap();
+            if (p != null) {
+                name = p.hudTag();
+                count = p.count() & 0xFF;
+                tubes = p.tubeMax() & 0xFF;
+            } else {
+                name = label == null || label.isEmpty() ? "SKR" : label;
+            }
+        }
+        if (name == null || name.isEmpty()) name = "SKR";
+        String line = tubes > 0 ? name + " " + count + "/" + tubes : name;
+        if (font.width(line) > maxW) line = font.plainSubstrByWidth(line, maxW);
+        return line;
+    }
+
+    private static AirbornePylonSnap selectedSnap() {
+        BlockPos seat = HeadTrackRenderer.activeFcrPos != null ? HeadTrackRenderer.activeFcrPos : HeadTrackRenderer.activeRadarPos;
+        AirbornePylonSnap p = seat == null ? null : HudRadarScope.selectedPylon(seat);
+        return p != null && rack != null && rack.equals(p.pos()) ? p : null;
+    }
+
+    private static void drawGimbal(GuiGraphics g, int bx, int by, int size) {
+        int bw = Math.max(10, Math.round(size * 0.17f));
+        int bh = Math.max(8, Math.round(size * 0.12f));
+        EoTgpHud.box(g, bx, by, bx + bw, by + bh, EoTgpHud.SYM_DIM);
+        int mx = bx + bw / 2, my = by + bh / 2;
+        EoTgpHud.hLine(g, bx + 1, bx + bw - 1, my, EoTgpHud.SYM_DIM);
+        EoTgpHud.vLine(g, mx, by + 1, by + bh - 1, EoTgpHud.SYM_DIM);
+        float nx = Math.max(-1f, Math.min(1f, yaw / RackSeekerMath.LIMIT));
+        float ny = Math.max(-1f, Math.min(1f, pitch / RackSeekerMath.LIMIT));
+        int px = mx + Math.round(nx * (bw / 2f - 3)) - 1;
+        int py = my + Math.round(ny * (bh / 2f - 3)) - 1;
+        g.fill(px, py, px + 4, py + 4, EoTgpHud.SYM);
     }
 
     private static void say(Minecraft mc, String text) {

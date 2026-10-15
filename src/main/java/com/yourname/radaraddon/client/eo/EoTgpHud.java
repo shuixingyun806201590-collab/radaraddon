@@ -140,6 +140,72 @@ public final class EoTgpHud {
         if (s != null && !s.isEmpty()) text(g, font, s, cx - font.width(s) / 2, y, c);
     }
 
+    /** 1 px stroke with a 0x8C000000 outline, for the SKR tile cross on a bright picture. */
+    static void tileH(GuiGraphics g, int x0, int x1, int y, int c) {
+        if (x1 < x0) { int t = x0; x0 = x1; x1 = t; }
+        g.fill(x0 - 1, y - 1, x1 + 2, y + 2, 0x8C000000);
+        g.fill(x0, y, x1 + 1, y + 1, c);
+    }
+
+    static void tileV(GuiGraphics g, int x, int y0, int y1, int c) {
+        if (y1 < y0) { int t = y0; y0 = y1; y1 = t; }
+        g.fill(x - 1, y0 - 1, x + 2, y1 + 2, 0x8C000000);
+        g.fill(x, y0, x + 1, y1 + 1, c);
+    }
+
+    static void box(GuiGraphics g, int x0, int y0, int x1, int y1, int c) {
+        hLine(g, x0, x1, y0, c);
+        hLine(g, x0, x1, y1, c);
+        vLine(g, x0, y0, y1, c);
+        vLine(g, x1, y0, y1, c);
+    }
+
+    /** Dashed rectangle, 3 px on / 2 px off. */
+    static void dashedRect(GuiGraphics g, int x0, int y0, int x1, int y1, int c) {
+        dashH(g, x0, x1, y0, c);
+        dashH(g, x0, x1, y1, c);
+        dashV(g, x0, y0, y1, c);
+        dashV(g, x1, y0, y1, c);
+    }
+
+    private static void dashH(GuiGraphics g, int x0, int x1, int y, int c) {
+        if (x1 < x0) { int t = x0; x0 = x1; x1 = t; }
+        boolean on = true;
+        for (int x = x0; x <= x1; ) {
+            int run = on ? 3 : 2;
+            int e = Math.min(x1, x + run - 1);
+            if (on) hLine(g, x, e, y, c);
+            x = e + 1;
+            on = !on;
+        }
+    }
+
+    private static void dashV(GuiGraphics g, int x, int y0, int y1, int c) {
+        if (y1 < y0) { int t = y0; y0 = y1; y1 = t; }
+        boolean on = true;
+        for (int y = y0; y <= y1; ) {
+            int run = on ? 3 : 2;
+            int e = Math.min(y1, y + run - 1);
+            if (on) vLine(g, x, y, e, c);
+            y = e + 1;
+            on = !on;
+        }
+    }
+
+    static void invertText(GuiGraphics g, Font font, String s, int x, int y) {
+        if (s == null || s.isEmpty()) return;
+        int w = font.width(s);
+        g.fill(x - 1, y - 1, x + w + 1, y + font.lineHeight, SYM);
+        g.drawString(font, s, x, y, 0xFF111111, false);
+    }
+
+    static void cautionBadge(GuiGraphics g, Font font, String s, int x, int y) {
+        if (s == null || s.isEmpty()) return;
+        int w = font.width(s);
+        g.fill(x - 1, y - 1, x + w + 1, y + font.lineHeight, CAUTION);
+        g.drawString(font, s, x, y, 0xFF111111, false);
+    }
+
     // ---- elements ----
 
     /** Full-screen thin cross with an open centre and evenly spaced stadia ticks. */
