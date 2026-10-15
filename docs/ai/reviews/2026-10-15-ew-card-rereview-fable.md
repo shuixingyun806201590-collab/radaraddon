@@ -39,7 +39,7 @@ v2 的方向是对的：默认拒、要正面证据才赔、理赔不删船。�
 
 中：
 3. **中：排障重放会白白作废保单。** `PhysAutoRemediation.java:318-320` 捕获→删→重放后已经把 `worldClaims` 和绑定迁到新 id（主人不变）。按 B 段，删的那一步让 `gone=true`，之后没有重新绑定，玩家保单就此不能赔，而排障是系统自动触发的。→ 在 `PhysAutoRemediation` 迁移 `worldClaims` 的同一处加一行：主人保单 `live == 旧id` → `live = 新id`，`gone=false`，`fblk`/`sblk` 保留。一行代码，去掉最常见的"冤"。`DsRtbExchange`、竞技场清船仍按卡上处理（作废）。
-4. **中：`AiCombatMass` 行号与结论要改写。** 卡写"`SUNK`/`MASS_FRACTION` 只给 TAOV AI 船用（`AiCombatMass.java:71,299`）"。整合线上 `AiCombatMass.java:299` 调的是 `ShipDamageEvents.mass`（MASS_FRACTION）；`ShipDamageEvents.sink`（SINK + lost(SUNK)）在整合线 `src/` 里**没有调用方**（执行者开工时再 grep 一次确认）。结论不变——玩家船确实没有 SUNK——但第 2 段要写准：`sink` 无调用方，`mass` 只在 `AiCombatMass:299`。
+4. **更正（复审者自己的错，不是卡的问题）**：我首稿写"`ShipDamageEvents.sink` 无调用方"，复核后 `AiCombatMass.java:71` 确实调用 `sink`（SINK + lost(SUNK)），`:299` 调用 `mass`。卡第 2 段"SUNK/MASS_FRACTION 只给 TAOV AI 船用（71,299）"属实，不用改。
 5. **中：验收 4 的"≥30% 后消失"要拆成两条，证明两条规则各自有效。** 现在验收 4 同时满足 `fblk` 够、`presence=ABSENT`、`gone=false`、`sblk=0`（加第 1 条后），去掉规则 8 或新加的自拆规则都可能照样过。→ 分成：4a 外人打 30%、未自拆、ABSENT → `ALLOW`；4b 同 4a 但 `fblk` 只有 29% → `REFUSE_NO_COMBAT`；4c 同 4a 但 `sblk` 11% → `REFUSE_SELF_SALVAGE`。
 
 低：
