@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.vs2;
 
+import com.yourname.radaraddon.radar.SensorAiLease;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
@@ -26,6 +27,7 @@ public class VsShipCache {
     }
 
     public static void update(ServerLevel level) {
+        Map<Long, CachedShip> previous = CACHE.get(level.dimension());
         Map<Long, CachedShip> map = new ConcurrentHashMap<>();
         List<Object> ships = VS2ReflectionHelper.getAllShips(level);
 
@@ -56,11 +58,19 @@ public class VsShipCache {
             map.put(id, new CachedShip(id, pos, vel, dx, dy, dz, level.getGameTime()));
         }
 
+        if (previous != null) {
+            for (Long id : previous.keySet()) {
+                if (!map.containsKey(id)) SensorAiLease.release(id);
+            }
+        }
         CACHE.put(level.dimension(), map);
     }
 
     public static void clearDimension(ResourceKey<Level> dim) {
-        if (dim != null) CACHE.remove(dim);
+        if (dim == null) return;
+        Map<Long, CachedShip> previous = CACHE.remove(dim);
+        if (previous == null) return;
+        for (Long id : previous.keySet()) SensorAiLease.release(id);
     }
 
     public static Optional<CachedShip> get(ServerLevel level, long shipId) {

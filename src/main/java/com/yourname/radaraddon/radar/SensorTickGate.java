@@ -71,7 +71,8 @@ public final class SensorTickGate {
         if (SensorIdlePower.isGuiOrWatch(sl, pos)) return true;
         if (SensorIdlePower.airborneHudOrUse(sl, pos)) return true;
         if (SensorIdlePower.fcrHudOrUse(sl, pos)) return true;
-        return anyPlayerNear(sl, pos, NetworkGuards.SENSOR_WATCH_RANGE);
+        if (anyPlayerNear(sl, pos, NetworkGuards.SENSOR_WATCH_RANGE)) return true;
+        return SensorAiLease.coversPos(sl, pos);
     }
 
     /** 指示器 RTS 可能离方块很远，维度内有人开 RTS 也跑。 */

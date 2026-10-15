@@ -17,6 +17,7 @@ import com.yourname.radaraddon.menu.MissileWarningMenu;
 import com.yourname.radaraddon.menu.SearchRadarMenu;
 import com.yourname.radaraddon.menu.SonarMenu;
 import com.yourname.radaraddon.menu.TrackingRadarMenu;
+import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
@@ -38,6 +39,9 @@ public final class SensorIdlePower {
 
     private static final Map<ResourceKey<Level>, ConcurrentHashMap<Long, Long>> LAST_USE =
             new ConcurrentHashMap<>();
+    /** 闲置关机记下的船载雷达：维度 → 船 id → 位置。 */
+    private static final Map<ResourceKey<Level>, ConcurrentHashMap<Long, ConcurrentHashMap<Long, Boolean>>> IDLE_SLEPT =
+            new ConcurrentHashMap<>();
 
     private SensorIdlePower() {}
 
@@ -50,6 +54,7 @@ public final class SensorIdlePower {
     public static void wake(Level level, BlockPos pos) {
         if (!(level instanceof ServerLevel sl) || pos == null) return;
         touch(sl, pos);
+        forgetIdleSleep(sl, pos);
         BlockEntity be = sl.getBlockEntity(pos);
         if (be instanceof SearchRadarBlockEntity r) {
             if (!r.isPowered() && !r.isWarmingUp()) r.setPowered(true);
@@ -80,6 +85,10 @@ public final class SensorIdlePower {
             return false;
         }
         if (sl.getGameTime() % 20L != 0L) return false;
+        if (SensorAiLease.coversPos(sl, pos)) {
+            touch(sl, pos);
+            return false;
+        }
         ConcurrentHashMap<Long, Long> map = LAST_USE.computeIfAbsent(sl.dimension(), d -> new ConcurrentHashMap<>());
         long key = pos.asLong();
         Long last = map.get(key);
@@ -89,6 +98,7 @@ public final class SensorIdlePower {
         }
         if (sl.getGameTime() - last < IDLE_TICKS) return false;
         sleep(be);
+        rememberIdleSleep(sl, pos);
         map.remove(key);
         return true;
     }
@@ -122,7 +132,41 @@ public final class SensorIdlePower {
     }
 
     public static void clearDimension(ResourceKey<Level> dim) {
-        if (dim != null) LAST_USE.remove(dim);
+        if (dim == null) return;
+        LAST_USE.remove(dim);
+        IDLE_SLEPT.remove(dim);
+    }
+
+    public static void wakeAiShip(ServerLevel sl, long shipId) {
+        if (sl == null || shipId <= 0L) return;
+        ConcurrentHashMap<Long, ConcurrentHashMap<Long, Boolean>> byShip = IDLE_SLEPT.get(sl.dimension());
+        if (byShip == null) return;
+        ConcurrentHashMap<Long, Boolean> poses = byShip.get(shipId);
+        if (poses == null || poses.isEmpty()) return;
+        for (Long packed : poses.keySet()) {
+            BlockPos pos = BlockPos.of(packed);
+            if (!SensorTickGate.chunkLoaded(sl, pos)) continue;
+            wake(sl, pos);
+        }
+    }
+
+    private static void rememberIdleSleep(ServerLevel sl, BlockPos pos) {
+        Object ship = VS2ReflectionHelper.getShipManagingPos(sl, pos);
+        if (ship == null) return;
+        long id = VS2ReflectionHelper.getShipId(ship);
+        if (id <= 0L) return;
+        IDLE_SLEPT.computeIfAbsent(sl.dimension(), d -> new ConcurrentHashMap<>())
+                .computeIfAbsent(id, k -> new ConcurrentHashMap<>())
+                .put(pos.asLong(), Boolean.TRUE);
+    }
+
+    private static void forgetIdleSleep(ServerLevel sl, BlockPos pos) {
+        ConcurrentHashMap<Long, ConcurrentHashMap<Long, Boolean>> byShip = IDLE_SLEPT.get(sl.dimension());
+        if (byShip == null) return;
+        long packed = pos.asLong();
+        for (ConcurrentHashMap<Long, Boolean> poses : byShip.values()) {
+            poses.remove(packed);
+        }
     }
 
     private static void sleep(BlockEntity be) {
