@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.rcws;
 
+import com.mojang.logging.LogUtils;
 import com.yourname.radaraddon.world.ExistingBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -13,6 +14,7 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraftforge.network.NetworkHooks;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
 
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -20,12 +22,20 @@ import java.util.concurrent.ConcurrentHashMap;
 /** 打开遥控界面。独立顶层类，避免写在事件类里。 */
 public final class RcwsStationOpener implements MenuProvider {
 
+    private static final Logger LOG = LogUtils.getLogger();
+
     private final BlockPos station;
     private final BlockPos scope;
+    private final Component title;
 
     public RcwsStationOpener(BlockPos station, BlockPos scope) {
+        this(station, scope, null);
+    }
+
+    public RcwsStationOpener(BlockPos station, BlockPos scope, Component title) {
         this.station = station == null ? BlockPos.ZERO : station.immutable();
         this.scope = scope == null ? BlockPos.ZERO : scope.immutable();
+        this.title = title;
     }
 
     public static BlockPos findNear(Level level, BlockPos pos) {
@@ -68,7 +78,9 @@ public final class RcwsStationOpener implements MenuProvider {
         }
         BlockPos scope = scopePos == null ? player.blockPosition() : scopePos.immutable();
         BlockPos station = stationPos.immutable();
-        NetworkHooks.openScreen(player, new RcwsStationOpener(station, scope), buf -> {
+        Component title = level.getBlockState(station).getBlock().getName();
+        LOG.info("[R6] rcws container title={}", title.getString());
+        NetworkHooks.openScreen(player, new RcwsStationOpener(station, scope, title), buf -> {
             buf.writeBlockPos(station);
             buf.writeBlockPos(scope);
         });
@@ -76,6 +88,9 @@ public final class RcwsStationOpener implements MenuProvider {
 
     @Override
     public @NotNull Component getDisplayName() {
+        if (title != null) {
+            return title;
+        }
         return Component.translatable("container.radaraddon.rcws");
     }
 

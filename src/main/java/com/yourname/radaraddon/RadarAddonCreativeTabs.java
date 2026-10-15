@@ -291,6 +291,7 @@ public final class RadarAddonCreativeTabs {
 				|| "rocket_warhead".equals(path)
 				|| "rocket_fuel_tank".equals(path)
 				|| "rocket_thruster".equals(path)
+				|| "laser_targeting_pod".equals(path)
 				|| com.yourname.radaraddon.bread.deco.BreadDecoBlocks.isDeco(path);
 	}
 
