@@ -166,9 +166,13 @@ public final class EoStationRuntime {
             // A tracked target goes with the round (lock-on homing); without one the round is flown by hand (V).
             if(obs==null||acquiring){weaponState="电视遥控可发射";launch=context(mode,null,now);return;}
             Vec3 origin=pod.eoRackOrigin(rack),axis=pod.eoRackDirection(rack);
-            launch=context(mode,obs,now);
-            if(origin==null||axis==null||!inView(origin,axis,obs.position(),Math.toRadians(40))){launch=launch.withPodCue();weaponState="电视锁定／吊舱指引可发射";}
-            else weaponState="电视锁定可发射";
+            // In the rack's field is not the same as seen by the rack: look from the rack with TV. Only a clear rack
+            // line is a seeker lock (the release gate re-checks it); otherwise the round goes out on the pod's cue.
+            if(origin!=null&&axis!=null&&inView(origin,axis,obs.position(),Math.toRadians(40))){
+                OpticalObservation rackView=OpticalVisibilityService.observe(level,origin,obs.target(),OpticalChannel.TV,own);metrics.measurements++;
+                if(OpticalTrack.usable(rackView,now)){launch=context(mode,rackView,now);weaponState="电视锁定可发射";return;}
+            }
+            launch=context(mode,obs,now).withPodCue();weaponState="吊舱指引／可发射，弹上待捕获";
             return;
         }
         if(mode==WeaponSeekerMode.LASER){
