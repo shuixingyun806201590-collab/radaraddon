@@ -35,7 +35,7 @@ Set-Location D:\5
 .\gradlew.bat reobfJar --offline
 ```
 
-可部署产物为 `build\libs\early-warning-1.0.0.jar`。生产 Forge 需要 reobf 后的 SRG jar，不要只部署未经 reobf 的 Mojmap 产物。
+可部署产物为 `build\libs\early-warning-1.0.0.jar`。包内 `radaraddon/build.properties` 与 manifest `Implementation-Commit` 写出构建提交。生产 Forge 需要 reobf 后的 SRG jar，不要只部署未经 reobf 的 Mojmap 产物。
 
 ## 生产禁区
 
