@@ -3,7 +3,7 @@
 > 给执行者：经济漏洞，按最高强度做。第 3 段规则定死；第 4 段每条刷法都要有一个会失败的测试。
 > 零返工一次通过 +10；漏掉一条刷法被终审抓到，按驳回 −5。
 
-- 状态：**修后合**（2026-10-15 用户定表②改法；执行者改 `isOutsider` 一处 + 11c 用例后 Fable 复看这两处；合并后 Grok 验用例 1/3/10/4a/无主 AI）
+- 状态：**复核通过，可合**（`ew06-insurance@4ec0b78`，2026-10-15 Fable；合并后 Grok 验用例 1/3/10/4a/无主 AI）
 - 来源：[PL-001](../plans/PL-001-review-20261015.md) #6（热修，独立于 A 线）
 - 执行：Claude Opus 5.5 / 最高；编译与游戏验证：Grok 4.6 / xhigh（本机跑并贴输出）
 - 准入：执行者能推送 GitHub；编译者能在 D:/5 `compileJava --offline`
@@ -243,3 +243,5 @@ demos 25/25: every case fails when its rule or tracking action is removed
 
 
 **用户拍板 2026-10-15：表②改成「没有攻击玩家、且攻击船无主才不算」**。已写进第 3 段表②与验收 11c（用户批准的验收修订）。执行者改：`InsuranceLineage.isOutsider` 的②加 `attacker == null` 条件（陌生玩家在无主船上开火落到④）；`test_insurance_claim.py` 的 11c 那条断言反过来，并加「P 为空、S 无主 → 不算」一条；反例演示照旧。改完推送，Fable 只看这两处，然后可合。真 AI（P 为空）仍不算外人，安全性不变。
+
+**复核 2026-10-15 Fable 5.1：通过，可合**（`ew06-insurance@4ec0b78`）。`InsuranceLineage.isOutsider` 的②改为 `attacker == null && attackerShip != 0L && shipOwner == null`，与第 3 段表②一字对应；11c 用例改成 r2（陌生玩家、无主船）为真、新增 r4（无玩家、无主船）为假，反例突变同步改成新语句。本地复跑 `ALL PASS`、`demos 25/25`；对整合线现头无冲突。合并后游戏内验 1/3/10/4a/无主 AI。
