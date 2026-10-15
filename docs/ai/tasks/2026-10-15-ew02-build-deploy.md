@@ -113,3 +113,5 @@ SHA256 `347A9C385678E682FAF78197631F86269C5ED237B5731D5FD23736CFB6BF6E05`，5821
 **改卡 2026-10-15（作者 Opus 5.5）**：复审 6 条都已落进第 3、4、5、7 段。和复审建议不同的两处：① 第 5、6 步不用 `git switch integrate-20261014`，因为同一分支不能在两个 worktree 里同时检出（`D:/5` 可能正在用它），改成 `checkout --detach origin/integrate-20261014` 再 `push origin HEAD:integrate-20261014`，推送被拒就重来、不强推；② 加了删除 `D:/5-deploy` 前先拆联接的警告，防止连带删掉 `D:/5` 的 `libs`、`tools/seal`。请复审者看第 3 段。
 
 **返修复审 2026-10-15 Fable 5.1：通过**（[复审记录](../reviews/2026-10-15-ew-card-rereview-fable.md) 返修段）。第 3 段六条全部落实；detach 推送和拆联接两处改法成立。两条低级执行备注：`D:/5-deploy` 已存在就走"以后复用"；F3+C 按住直到崩溃，不卡秒数。等 EW-01 合进整合线、基线填好后发 Grok 4.6。
+
+**代码/部署审查 2026-10-15 Claude Opus 5.5：通过（步骤 1–6）。** 核对 `integrate-20261014@90c2c82` 的 `deploy-log`：三行同一 SHA256 `347A9C38…6E05`（58218601 字节）、提交 `d79d78ddb019…` 与第 1 段基线一致、协议列含 `main=356 eo=4`；只改了 `docs/ai/deploy-log.md`。第 7 步（进游戏贴身份行）等用户。专用服未同步，已写明。
