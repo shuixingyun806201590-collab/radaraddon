@@ -30,16 +30,16 @@ public class PayTest {
     Purse purse = new Purse(50);
     int[] placed = new int[1];
     DsPaymentBook book = new DsPaymentBook();
-    DsPaymentTxn.Result blocked = DsPaymentTxn.pay(book, purse, () -> { placed[0]++; return 1L; }, draft("a", 12, 0), "对战中");
+    DsPaymentTxn.Result blocked = DsPaymentTxn.pay(book, purse, () -> { placed[0]++; return new DsSpawnOutcome(1L, "READY"); }, draft("a", 12, 0), "对战中");
     check("BLOCKED".equals(blocked.code) && purse.value == 50 && purse.taken == 0 && placed[0] == 0 && book.find("a") == null,
         "a failed precheck leaves money, ships and the book alone");
-    DsPaymentTxn.Result poor = DsPaymentTxn.pay(book, new Purse(1), () -> 1L, draft("b", 12, 0), "");
+    DsPaymentTxn.Result poor = DsPaymentTxn.pay(book, new Purse(1), () -> new DsSpawnOutcome(1L, "READY"), draft("b", 12, 0), "");
     check("BLOCKED".equals(poor.code) && book.find("b") == null, "short balance does not write a record");
-    DsPaymentTxn.Result failed = DsPaymentTxn.pay(book, purse, () -> 0L, draft("c", 12, 100), "");
+    DsPaymentTxn.Result failed = DsPaymentTxn.pay(book, purse, () -> new DsSpawnOutcome(0L, "FAILED"), draft("c", 12, 100), "");
     check("REFUNDED".equals(failed.code) && purse.value == 50 && purse.given == 1 && book.find("c").price == 0,
         "a failed placement returns the same amount and records a zero price");
-    DsPaymentTxn.Result ok = DsPaymentTxn.pay(book, purse, () -> 7L, draft("d", 12, 200), "");
-    DsPaymentTxn.Result again = DsPaymentTxn.pay(book, purse, () -> 9L, draft("d", 12, 200), "");
+    DsPaymentTxn.Result ok = DsPaymentTxn.pay(book, purse, () -> new DsSpawnOutcome(7L, "READY"), draft("d", 12, 200), "");
+    DsPaymentTxn.Result again = DsPaymentTxn.pay(book, purse, () -> new DsSpawnOutcome(9L, "READY"), draft("d", 12, 200), "");
     check("OK".equals(ok.code) && "DONE".equals(again.code) && purse.taken == 2 && purse.value == 38 && book.find("d").shipId == 7L,
         "the same request charges and spawns once");
     DsPaymentRecord pending = draft("e", 12, 300);
@@ -67,6 +67,20 @@ public class PayTest {
     check(Files.exists(dir.resolve("u.properties.migrated")) && !Files.exists(dir.resolve("u.properties")), "the old file is renamed");
     check("STUCK".equals(DsPaymentTxn.importPhase("REFUNDING")) && "SETTLED".equals(DsPaymentTxn.importPhase("ABORTED")),
         "every old phase has a home and none of them refund");
+    DsPaymentTxn.resetLimits();
+    Purse live = new Purse(40);
+    DsPaymentBook ships = new DsPaymentBook();
+    DsPaymentTxn.Result kept = DsPaymentTxn.pay(ships, live, () -> new DsSpawnOutcome(4L, "BINDING"), draft("ship", 12, 1000), "");
+    check("PENDING".equals(kept.code) && live.value == 28 && live.given == 0 && ships.find("ship").shipId == 4L
+        && "BIND_PENDING".equals(ships.find("ship").phase), "a ship that still exists is not refunded");
+    DsPaymentTxn.Result none = DsPaymentTxn.pay(ships, live, () -> new DsSpawnOutcome(0L, "ABSENT"), draft("gone", 12, 1100), "");
+    check("REFUNDED".equals(none.code) && live.value == 28 && ships.find("gone").price == 0, "no ship still refunds the same amount");
+    DsPaymentTxn.Result boom = DsPaymentTxn.pay(ships, live, () -> { throw new IllegalStateException("place"); }, draft("boom", 12, 1200), "");
+    check("PENDING".equals(boom.code) && live.value == 16 && live.given == 1, "a placement exception is not refunded");
+    check("玩家不在，未退".equals(DsPaymentTxn.resolve(ships, live, "ship", "refund", null)) && "BIND_PENDING".equals(ships.find("ship").phase),
+        "an offline refund does not change the row");
+    check("已退".equals(DsPaymentTxn.resolve(ships, live, "ship", "refund", "p")) && live.value == 28, "refund goes to the recorded player once");
+    check("已经退过".equals(DsPaymentTxn.resolve(ships, live, "ship", "refund", "p")) && live.value == 28, "an admin refund cannot be repeated");
     System.out.println("PASS " + n + " payment");
   }
 }
@@ -89,7 +103,7 @@ def main():
     work = Path(tempfile.mkdtemp(prefix="ds-pay-"))
     src = work / "PayTest.java"
     src.write_text(HARNESS, encoding="utf-8")
-    files = [src, DS / "DsPaymentRecord.java", DS / "DsPaymentBook.java", DS / "DsPaymentTxn.java", DS / "DsPaymentFiles.java"]
+    files = [src, DS / "DsPaymentRecord.java", DS / "DsPaymentBook.java", DS / "DsSpawnOutcome.java", DS / "DsPaymentTxn.java", DS / "DsPaymentFiles.java"]
     subprocess.run([str(JDK / "javac.exe"), "-encoding", "UTF-8", "-d", str(work), *map(str, files)], check=True)
     subprocess.run([str(JDK / "java.exe"), "-cp", str(work), "PayTest"], check=True)
 

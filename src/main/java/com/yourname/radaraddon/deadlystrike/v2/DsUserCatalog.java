@@ -40,6 +40,19 @@ public final class DsUserCatalog {
 		return null;
 	}
 
+	/** A compiled B1 program becomes revision 1 of a new id. An id that already exists is left alone. */
+	public DsUserModule saveBlocks(String id, String text) throws IOException {
+		if (id == null || id.isBlank() || id.length() > 48 || latest(id) != 0) return null;
+		if (com.yourname.radaraddon.deadlystrike.v2.blocks.DsBlockEditor.packet(text) == null) return null;
+		var program = com.yourname.radaraddon.deadlystrike.v2.blocks.DsBlockCodec.decode(text);
+		if (program == null || !com.yourname.radaraddon.deadlystrike.v2.blocks.DsBlockCompiler.compile(program).ok()) return null;
+		List<DsUserModule> rows = modules.computeIfAbsent(id, key -> new ArrayList<>());
+		DsUserModule saved = new DsUserModule(id, 1, text);
+		rows.add(saved);
+		store();
+		return saved;
+	}
+
 	public DsUserModule save(String id, List<DsLegacyNode> nodes) throws IOException {
 		if (id == null || id.isBlank() || id.length() > 48 || nodes == null || nodes.isEmpty()) {
 			return null;
@@ -66,8 +79,12 @@ public final class DsUserCatalog {
 		}
 		List<DsModuleInstance> items = new ArrayList<>(host.instances);
 		List<String> order = new ArrayList<>(host.arbitrationOrder);
-		items.add(new DsModuleInstance(instanceId, "radaraddon:user_graph", 1, true, "TASK", null, 30,
-				Map.of("graph", module.graph, "ref", id + "@" + revision, "frame", "WING"), ""));
+		Map<String, String> params = new LinkedHashMap<>();
+		if (module.graph.startsWith("B1")) params.put("b1", module.graph);
+		else params.put("graph", module.graph);
+		params.put("ref", id + "@" + revision);
+		params.put("frame", "WING");
+		items.add(new DsModuleInstance(instanceId, "radaraddon:user_graph", 1, true, "TASK", null, 30, params, ""));
 		order.add(instanceId);
 		return new DsBrainSpec(host.airframe, host.mainInstanceId, items, order);
 	}

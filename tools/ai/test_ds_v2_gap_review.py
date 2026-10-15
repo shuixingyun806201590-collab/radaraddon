@@ -8,12 +8,33 @@ B='com.yourname.radaraddon'
 STUBS={
 'net.minecraft.core.BlockPos':'public class BlockPos {}',
 'net.minecraft.server.MinecraftServer':'''public class MinecraftServer {
- public java.nio.file.Path getWorldPath(Object resource){return java.nio.file.Path.of(System.getProperty("java.io.tmpdir"),"ds-pay-gap");}}''',
+ public java.nio.file.Path getWorldPath(Object resource){return java.nio.file.Path.of(System.getProperty("java.io.tmpdir"),"ds-pay-gap");}
+ public net.minecraft.server.level.ServerLevel overworld(){return null;}}''',
 'net.minecraft.world.level.storage.LevelResource':'public class LevelResource { public static final LevelResource ROOT=new LevelResource(); }',
+'net.minecraft.server.level.ServerLevel':'''public class ServerLevel {
+ public long getGameTime(){return 1L;}
+ public net.minecraft.resources.ResourceKey dimension(){return new net.minecraft.resources.ResourceKey();}
+ public net.minecraft.world.level.saveddata.DimensionDataStorage getDataStorage(){return null;} }''',
+'net.minecraft.resources.ResourceLocation':'public class ResourceLocation { public String toString(){return "minecraft:overworld";} }',
+'net.minecraft.resources.ResourceKey':'public class ResourceKey { public ResourceLocation location(){return new ResourceLocation();} }',
+'net.minecraft.nbt.Tag':'public class Tag { public static final int TAG_COMPOUND=10; }',
+'net.minecraft.nbt.CompoundTag':'''public class CompoundTag {
+ public boolean getBoolean(String k){return false;} public int getInt(String k){return 0;} public long getLong(String k){return 0L;}
+ public String getString(String k){return "";} public ListTag getList(String k,int t){return new ListTag();}
+ public void putBoolean(String k,boolean v){} public void putInt(String k,int v){} public void putLong(String k,long v){}
+ public void putString(String k,String v){} public void put(String k,Object v){} }''',
+'net.minecraft.nbt.ListTag':'public class ListTag { public int size(){return 0;} public CompoundTag getCompound(int i){return new CompoundTag();} public void add(CompoundTag t){} }',
+'net.minecraft.world.level.saveddata.SavedData':'''public class SavedData { public void setDirty(){}
+ public net.minecraft.nbt.CompoundTag save(net.minecraft.nbt.CompoundTag tag){return tag;} }''',
+'net.minecraft.world.level.saveddata.DimensionDataStorage':'''public class DimensionDataStorage {
+ public <T extends SavedData> T computeIfAbsent(java.util.function.Function<net.minecraft.nbt.CompoundTag,T> load, java.util.function.Supplier<T> factory, String name){return factory.get();} }''',
 'net.minecraft.server.level.ServerPlayer':'''public class ServerPlayer {
  public final net.minecraft.server.MinecraftServer server=new net.minecraft.server.MinecraftServer();
  public java.util.UUID getUUID(){return new java.util.UUID(1,2);}
- public Object getInventory(){return this;} }''',
+ public Object getInventory(){return this;}
+ public boolean isCreative(){return false;}
+ public boolean hasPermissions(int n){return false;}
+ public net.minecraft.server.level.ServerLevel serverLevel(){return new net.minecraft.server.level.ServerLevel();} }''',
 B+'.arena.ArenaOps':'public class ArenaOps {public static boolean blocksShipYard(net.minecraft.server.level.ServerPlayer p){return false;}}',
 B+'.blueprint.AircraftBlueprint':'public class AircraftBlueprint {public java.util.List<Object> companions=java.util.List.of();}',
 B+'.shipyard.BlueprintImportScan':'''public class BlueprintImportScan {public static class Result {
@@ -114,7 +135,9 @@ def main():
    p=work/(name.replace('.','/')+'.java');p.parent.mkdir(parents=True,exist_ok=True)
    p.write_text('package '+name.rsplit('.',1)[0]+';\n'+body,encoding='utf-8');files.append(p)
   p=work/'GapReview.java';p.write_text(HARNESS,encoding='utf-8');files.append(p)
-  files.extend((SRC/'deadlystrike/v2').glob('*.java'));files.extend((SRC/'deadlystrike/v2/blocks').glob('*.java'));files.append(SRC/'deadlystrike/DsSpawnQuote.java')
+  files.extend((SRC/'deadlystrike/v2').glob('*.java'));files.extend((SRC/'deadlystrike/v2/blocks').glob('*.java'))
+  for name in ['DsSpawnQuote.java','DsPaymentService.java','DsPaymentSavedData.java','DsPaymentTxn.java','DsPaymentRecord.java','DsPaymentBook.java','DsPaymentFiles.java','DsSpawnOutcome.java']:
+   files.append(SRC/'deadlystrike'/name)
   subprocess.run([str(JAVA/'javac.exe'),'-encoding','UTF-8','-d',str(work),*map(str,files)],check=True)
   subprocess.run([str(JAVA/'java.exe'),'-cp',str(work),B+'.deadlystrike.GapReview'],check=True)
 if __name__=='__main__':main()

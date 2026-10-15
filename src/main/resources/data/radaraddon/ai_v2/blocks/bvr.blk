@@ -1,2 +1,3 @@
 B1
+[(on_tick#bvr_fly priority=70) (fly_to_target#bvr_a2 target=AIR)]
 [(on_air_target#bvr_s1 priority=50) (aam_far#bvr_a1)]

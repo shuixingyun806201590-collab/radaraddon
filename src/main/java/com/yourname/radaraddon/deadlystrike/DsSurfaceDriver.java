@@ -5,6 +5,7 @@ import com.yourname.radaraddon.deadlystrike.v2.DsExecutionReceipt;
 import com.yourname.radaraddon.deadlystrike.v2.DsSituationSnapshot;
 import com.yourname.radaraddon.deadlystrike.v2.DsUnitAdapter;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
 
@@ -33,8 +34,10 @@ public final class DsSurfaceDriver implements DsUnitAdapter {
 		double dz = snap.aimZ - own.z;
 		double len = Math.sqrt(dx * dx + dz * dz);
 		if (len < 1.5) return DsExecutionReceipt.accepted(proposal);
-		double speed = Math.max(2.0, Math.min(12.0, proposal.speedMps <= 0 ? 6.0 : proposal.speedMps));
-		VS2ReflectionHelper.setShipVelocityQuiet(body, new Vec3(dx / len * speed, 0.0, dz / len * speed));
+		double mass = Math.max(1000.0, VsPhysics.mass(body));
+		double rate = Math.max(2.0, Math.min(12.0, proposal.speedMps <= 0 ? 6.0 : proposal.speedMps));
+		double mag = mass * (rate / 80.0);
+		VsPhysics.applyForce(body, new Vec3(dx / len * mag, 0.0, dz / len * mag));
 		return DsExecutionReceipt.accepted(proposal);
 	}
 }

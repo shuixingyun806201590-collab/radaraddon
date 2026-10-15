@@ -16,6 +16,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -162,6 +163,10 @@ public class DsAiWorkbenchScreen extends Screen {
 		if ("IMPORT".equals(pending) && (pkt.note == null || !pkt.note.startsWith("END"))) {
 			return;
 		}
+		if ("BLOCKS".equals(pending) && "OK".equals(pkt.code) && pkt.note != null
+				&& (pkt.note.startsWith("BEGIN") || pkt.note.startsWith("CHUNK"))) {
+			return;
+		}
 		pending = "";
 		status = pkt.note == null || pkt.note.isBlank() ? pkt.code : pkt.note;
 	}
@@ -196,7 +201,26 @@ public class DsAiWorkbenchScreen extends Screen {
 			status = "积木文本过长或不是 B1";
 			return false;
 		}
-		status = "积木已交给服务器重编译";
+		if (!pending.isEmpty()) return false;
+		byte[] body = text.getBytes(StandardCharsets.UTF_8);
+		if (body.length == 0 || body.length > DsAssetLimits.MAX_BYTES) {
+			status = "积木文本过长或不是 B1";
+			return false;
+		}
+		int size = DsAssetLimits.MAX_CHUNK;
+		int count = (body.length + size - 1) / size;
+		String hash = DsBlueprintService.sha(body);
+		String id = "blk" + System.currentTimeMillis();
+		pending = "BLOCKS";
+		requestId = id;
+		status = "正在交给服务器";
+		DsAssetChannel.sendToServer(new DsAssetTransferPacket(id, "BEGIN", 0, body.length, count, hash, new byte[0]));
+		for (int i = 0; i < count; i++) {
+			int from = i * size;
+			byte[] part = Arrays.copyOfRange(body, from, Math.min(body.length, from + size));
+			DsAssetChannel.sendToServer(new DsAssetTransferPacket(id, "CHUNK", i, body.length, count, hash, part));
+		}
+		DsAssetChannel.sendToServer(new DsAssetTransferPacket(id, "END", count, body.length, count, hash, new byte[0]));
 		return true;
 	}
 }

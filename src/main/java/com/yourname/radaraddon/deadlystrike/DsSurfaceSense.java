@@ -1,8 +1,10 @@
 package com.yourname.radaraddon.deadlystrike;
 
+import com.yourname.radaraddon.ai.AiMissileTargeting;
 import com.yourname.radaraddon.deadlystrike.v2.DsSituationSnapshot;
 import com.yourname.radaraddon.deadlystrike.v2.DsTargetRef;
 import com.yourname.radaraddon.vs2.VsShipCache;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 
 /** Surface snapshot from the ship cache. Does not scan every ship in the world. */
@@ -16,12 +18,15 @@ public final class DsSurfaceSense {
 		VsShipCache.CachedShip nearest = null;
 		double best = Double.MAX_VALUE;
 		if (level != null && self != null && self.pos() != null) {
-			for (VsShipCache.CachedShip other : VsShipCache.all(level)) {
-				if (other == null || other.id() == self.id() || other.pos() == null) continue;
-				double distance = self.pos().distanceToSqr(other.pos());
-				if (distance < best) {
-					best = distance;
+			DsEngagePolicy policy = DsPolicyStore.policy(self.id());
+			long picked = policy == null ? 0L : AiMissileTargeting.pickBvrShip(level,
+					BlockPos.containing(self.pos()), self.id(), policy.minRange, policy.maxRange);
+			if (picked > 0L) {
+				for (VsShipCache.CachedShip other : VsShipCache.all(level)) {
+					if (other == null || other.id() != picked || other.pos() == null) continue;
 					nearest = other;
+					best = self.pos().distanceToSqr(other.pos());
+					break;
 				}
 			}
 		}

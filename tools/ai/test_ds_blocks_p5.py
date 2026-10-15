@@ -52,6 +52,20 @@ public class P5Test {
     check(fires == 3, "a loop asks once per tick");
     check(DsLegacyBlocks.compile(List.of(new DsLegacyNode(0, "START", 1, -1, 0), new DsLegacyNode(1, "IF", 2, 3, 0)), false) == null,
         "an expression stays on the old graph");
+    List<DsLegacyNode> chaff = List.of(new DsLegacyNode(0, "START", 1, -1, 0), new DsLegacyNode(1, "CHAFF", 2, -1, 0),
+        new DsLegacyNode(2, "HOLD", -1, -1, 0));
+    DsBlockVmState chaffState = new DsBlockVmState();
+    check(vm(chaff, DsSituationSnapshot.cruise(0), chaffState) == DsActionKind.COUNTERMEASURE, "chaff asks once");
+    check(vm(chaff, DsSituationSnapshot.cruise(1), chaffState) == null, "chaff holds");
+    check(vm(chaff, DsSituationSnapshot.cruise(12), chaffState) == DsActionKind.FLIGHT_MANEUVER, "flight follows the chaff hold");
+    DsGraphStep chaffStep = DsLegacyGraph.step(chaff, DsSituationSnapshot.cruise(0), false, -1, Long.MIN_VALUE, "");
+    DsGraphStep chaffQuiet = DsLegacyGraph.step(chaff, DsSituationSnapshot.cruise(1), false, chaffStep.cursor, chaffStep.waitUntil, chaffStep.memory);
+    check(chaffStep.action == DsActionKind.COUNTERMEASURE && chaffQuiet.action == null, "old chaff also holds 12 ticks");
+    List<DsLegacyNode> tail = List.of(new DsLegacyNode(0, "START", 1, -1, 0), new DsLegacyNode(1, "TAIL_GUN", 2, -1, 0),
+        new DsLegacyNode(2, "FIRE_CLOSE", -1, -1, 5));
+    DsGraphStep tailStep = DsLegacyGraph.step(tail, DsSituationSnapshot.cruise(1), false, -1, Long.MIN_VALUE, "");
+    check(vm(tail, DsSituationSnapshot.cruise(1), new DsBlockVmState()) == DsActionKind.BOMB_RELEASE
+        && tailStep.action == DsActionKind.BOMB_RELEASE, "tail gun is skipped the same way as the old graph");
     System.out.println("PASS " + n + " p5");
   }
 }

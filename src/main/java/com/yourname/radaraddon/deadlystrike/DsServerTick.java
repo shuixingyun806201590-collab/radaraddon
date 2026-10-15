@@ -58,6 +58,13 @@ public final class DsServerTick {
         DsRtbExchange.clear();
 	}
 
+	@SubscribeEvent
+	public static void onUnload(net.minecraftforge.event.level.LevelEvent.Unload event) {
+		if (event.getLevel() == null || event.getLevel().isClientSide()) return;
+		com.yourname.radaraddon.deadlystrike.v2.DsMountStock.clear();
+		DsPaymentTxn.resetLimits();
+	}
+
     @SubscribeEvent
     public static void onLogout(net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {
         DsAssetTransfers.live().disconnect(event.getEntity().getUUID().toString());

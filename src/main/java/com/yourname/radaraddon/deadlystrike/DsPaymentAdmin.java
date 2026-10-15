@@ -33,12 +33,30 @@ public final class DsPaymentAdmin {
 	private static int act(com.mojang.brigadier.context.CommandContext<net.minecraft.commands.CommandSourceStack> ctx, String action) {
 		String id = StringArgumentType.getString(ctx, "id");
 		DsPaymentSavedData data = DsPaymentSavedData.get(ctx.getSource().getServer());
-		ServerPlayer online = ctx.getSource().getPlayer();
-		String note = DsPaymentTxn.resolve(data.book, "refund".equals(action) && online != null
-				? DsPaymentService.wallet(online) : null, id, action);
+		ServerPlayer executor = ctx.getSource().getPlayer();
+		DsPaymentTxn.Wallet wallet = null;
+		String walletPlayer = null;
+		if ("refund".equals(action) && executor != null) {
+			DsPaymentRecord row = data.book.find(id);
+			ServerPlayer owner = row == null ? null : online(ctx.getSource().getServer(), row.player);
+			if (owner != null) {
+				wallet = DsPaymentService.wallet(owner);
+				walletPlayer = owner.getUUID().toString();
+			}
+		}
+		String note = DsPaymentTxn.resolve(data.book, wallet, id, action, walletPlayer);
 		data.setDirty();
 		ctx.getSource().sendSuccess(() -> Component.literal(note), true);
 		return 1;
+	}
+
+	private static ServerPlayer online(net.minecraft.server.MinecraftServer server, String id) {
+		if (server == null || id == null || id.isBlank()) return null;
+		try {
+			return server.getPlayerList().getPlayer(java.util.UUID.fromString(id));
+		} catch (IllegalArgumentException ex) {
+			return null;
+		}
 	}
 
 	private static String list(net.minecraft.server.MinecraftServer server) {

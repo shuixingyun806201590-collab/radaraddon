@@ -6,7 +6,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/** One locomotion owner and one action per weapon group. Input order does not matter. */
+/** One locomotion owner and one action per weapon group. Two stacks of one module may both be granted when they ask for different resources. Input order does not matter. */
 public final class DsActionArbiter {
 	private DsActionArbiter() {
 	}
@@ -20,12 +20,7 @@ public final class DsActionArbiter {
 		Set<String> taken = new HashSet<>();
 		List<DsActionProposal> granted = new ArrayList<>();
 		List<DsActionProposal> denied = new ArrayList<>();
-		Set<String> seenInstance = new HashSet<>();
 		for (DsActionProposal p : sorted) {
-			if (!seenInstance.add(p.instanceId)) {
-				denied.add(p);
-				continue;
-			}
 			boolean clash = false;
 			for (String resource : p.resources) {
 				if (taken.contains(resource)) {

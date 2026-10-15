@@ -5,7 +5,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
-/** The only workbench call that takes coupons. Placement failure is refunded in this same call. */
+/** The only workbench call that takes coupons. A proved-empty placement is refunded in this same call. */
 public final class DsPaymentService {
 	private DsPaymentService() {
 	}
@@ -21,15 +21,26 @@ public final class DsPaymentService {
 		draft.price = price;
 		draft.hullHash = hold.hullHash;
 		draft.assetId = asset == null || asset.displayName == null ? "" : asset.displayName;
-		draft.gameTime = player.serverLevel().getGameTime();
-		draft.dimension = player.serverLevel().dimension().location().toString();
+		draft.gameTime = 0L;
+		draft.dimension = "minecraft:overworld";
+		if (player.serverLevel() != null) {
+			draft.gameTime = player.serverLevel().getGameTime();
+			if (player.serverLevel().dimension() != null && player.serverLevel().dimension().location() != null) {
+				draft.dimension = player.serverLevel().dimension().location().toString();
+			}
+		}
 		DsPaymentTxn.Wallet wallet = wallet(player);
 		DsPaymentTxn.Result result = DsPaymentTxn.pay(data.book, wallet, () -> {
 			boolean placed = DsRtbExchange.spawnCharged(player, nearId, pos, near, hull, asset, request);
-			return placed ? 1L : 0L;
+			String phase = DsRtbExchange.spawnStatus(player, nearId, asset, request);
+			if (phase == null || phase.isBlank()) phase = "UNKNOWN";
+			if (placed && "READY".equals(phase)) return new DsSpawnOutcome(1L, "READY");
+			if (placed) return new DsSpawnOutcome(1L, phase);
+			if ("FAILED".equals(phase) || "ABSENT".equals(phase)) return new DsSpawnOutcome(0L, phase);
+			return new DsSpawnOutcome(0L, phase);
 		}, draft, "");
 		data.setDirty();
-		String code = "OK".equals(result.code) ? "OK" : "BLOCKED";
+		String code = "OK".equals(result.code) || "DONE".equals(result.code) ? "OK" : "BLOCKED";
 		return new DsQuoteOutcome(code, result.note);
 	}
 

@@ -27,6 +27,9 @@ public final class DsSpawnQuote {
 
 	public static void clear() {
 		HOLDS.clear();
+		DsPaymentTxn.resetLimits();
+		com.yourname.radaraddon.deadlystrike.v2.DsMountStock.clear();
+		DsPaymentSavedData.forgetUnsaved();
 	}
 
 	public static DsQuoteOutcome quote(ServerPlayer player, DsAiAsset asset, byte[] hull) {

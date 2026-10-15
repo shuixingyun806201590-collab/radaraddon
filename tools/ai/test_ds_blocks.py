@@ -183,7 +183,10 @@ public class BlocksTest {
   var snap=new DsSituationSnapshot(5,"minecraft:overworld",ground,null,true,false,false,true,true,Integer.MIN_VALUE,0,0,0,false,Double.NaN,70,false,false);
   var sense=new DsSnapshotSense(snap);
   check(Boolean.TRUE.equals(sense.flag("HAS_GROUND"))&&Boolean.FALSE.equals(sense.flag("HAS_AIR")),"targets");
-  check(sense.flag("GUN_READY")==null,"unknown ammo is unknown");
+  check(Boolean.TRUE.equals(sense.flag("GUN_READY")),"unmeasured ammo with a gun is ready");
+  var emptyGun=new DsSituationSnapshot(6,"minecraft:overworld",ground,null,true,false,false,true,true,0,0,0,0,false,Double.NaN,70,false,false);
+  var loadedGun=new DsSituationSnapshot(7,"minecraft:overworld",ground,null,true,false,false,true,true,3,0,0,0,false,Double.NaN,70,false,false);
+  check(Boolean.FALSE.equals(new DsSnapshotSense(emptyGun).flag("GUN_READY"))&&Boolean.TRUE.equals(new DsSnapshotSense(loadedGun).flag("GUN_READY")),"mount rounds decide the gun");
   check(Double.isNaN(sense.value("RANGE"))&&sense.value("ALTITUDE")==70,"values");
   System.out.println("PASS "+n+" block language core");
  }

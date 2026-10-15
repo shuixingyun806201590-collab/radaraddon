@@ -62,6 +62,7 @@ public final class DsAssetTransferPacket {
 				return;
 			}
 			String code = "REJECTED";
+			String blockNote = "";
 			try {
 				DsAssetTransfer transfer = DsAssetTransfers.live();
 				String actor = sender.getUUID().toString();
@@ -75,7 +76,8 @@ public final class DsAssetTransferPacket {
                     Path root = sender.getServer().getWorldPath(LevelResource.ROOT).resolve("ds-ai-v2");
                     DsAssetRepository repo = new DsAssetRepository(root);
                     String request = actor + ":" + pkt.transferId;
-                    DsAssetResult replay = DsAiPackage.replayImport(repo, actor, "world", request, pkt.hash);
+                    boolean blocks = pkt.transferId.startsWith("blk");
+                    DsAssetResult replay = blocks ? null : DsAiPackage.replayImport(repo, actor, "world", request, pkt.hash);
                     if (replay != null) {
                         transfer.cancel(actor, pkt.transferId);
                         code = replay.code;
@@ -83,10 +85,16 @@ public final class DsAssetTransferPacket {
                         code = transfer.end(actor, pkt.transferId, pkt.hash);
                         if ("OK".equals(code)) {
                             byte[] body = transfer.take(actor, pkt.transferId);
-                            DsAssetResult saved = DsAiPackage.read(repo, null, actor, "world", body, request, false,
-                                    hull -> com.yourname.radaraddon.shipyard.BlueprintImportScan.inspect(DsRtbExchange.decodeHull(hull)).passed);
-                            code = saved.code;
-                            if (saved.ok() && saved.asset != null) com.yourname.radaraddon.deadlystrike.v2.DsAssetOwners.claim(root, saved.asset.ref.assetId, sender.getUUID());
+                            if (blocks) {
+                                String[] accepted = acceptBlocks(root, body);
+                                code = accepted[0];
+                                blockNote = accepted[1];
+                            } else {
+                                DsAssetResult saved = DsAiPackage.read(repo, null, actor, "world", body, request, false,
+                                        hull -> com.yourname.radaraddon.shipyard.BlueprintImportScan.inspect(DsRtbExchange.decodeHull(hull)).passed);
+                                code = saved.code;
+                                if (saved.ok() && saved.asset != null) com.yourname.radaraddon.deadlystrike.v2.DsAssetOwners.claim(root, saved.asset.ref.assetId, sender.getUUID());
+                            }
                         }
                     }
 				}
@@ -96,9 +104,40 @@ public final class DsAssetTransferPacket {
 				code = "IO";
 			}
 			String phaseNote = (pkt.phase == null ? "" : pkt.phase) + " " + code;
+			if (pkt.transferId != null && pkt.transferId.startsWith("blk") && "END".equals(pkt.phase)) {
+				phaseNote = blockNote == null || blockNote.isBlank() ? code : blockNote;
+			}
 			if (phaseNote.length() > 80) phaseNote = phaseNote.substring(0, 80);
 			DsAssetChannel.sendToClient(sender, new DsAssetResultPacket(0L, code, phaseNote, pkt.transferId));
 		});
 		ctx.get().setPacketHandled(true);
+	}
+
+	/** Recompile B1 from a finished upload. Success stores revision 1 of a new user module. */
+	private static String[] acceptBlocks(Path root, byte[] body) {
+		if (body == null) return new String[] {"REJECTED", "积木文本过长或不是 B1"};
+		String text = new String(body, java.nio.charset.StandardCharsets.UTF_8);
+		if (com.yourname.radaraddon.deadlystrike.v2.blocks.DsBlockEditor.packet(text) == null) {
+			return new String[] {"REJECTED", "积木文本过长或不是 B1"};
+		}
+		var program = com.yourname.radaraddon.deadlystrike.v2.blocks.DsBlockCodec.decode(text);
+		if (program == null) return new String[] {"REJECTED", "积木文本过长或不是 B1"};
+		var compiled = com.yourname.radaraddon.deadlystrike.v2.blocks.DsBlockCompiler.compile(program);
+		if (compiled == null || !compiled.ok()) {
+			String why = compiled == null || compiled.diagnostics.isEmpty() ? "积木不能编译" : compiled.diagnostics.get(0).message;
+			return new String[] {"REJECTED", why};
+		}
+		try {
+			com.yourname.radaraddon.deadlystrike.v2.DsUserCatalog catalog = new com.yourname.radaraddon.deadlystrike.v2.DsUserCatalog(
+					root.resolve("user-modules.properties"));
+			String id = "u" + com.yourname.radaraddon.deadlystrike.v2.DsBlueprintService.sha(body).substring(0, 12);
+			com.yourname.radaraddon.deadlystrike.v2.DsUserModule have = catalog.find(id, 1);
+			if (have != null && text.equals(have.graph)) return new String[] {"OK", "已交给服务器"};
+			com.yourname.radaraddon.deadlystrike.v2.DsUserModule saved = catalog.saveBlocks(id, text);
+			if (saved == null || saved.revision != 1) return new String[] {"REJECTED", "没能存成新能力"};
+			return new String[] {"OK", "已交给服务器"};
+		} catch (Exception ex) {
+			return new String[] {"IO", ex.getClass().getSimpleName()};
+		}
 	}
 }

@@ -39,3 +39,11 @@
 - P5：能结构化的旧图编译成带回头边的计划，运行时走虚拟机。表达式 `IF` 和汇合仍走 `DsLegacyGraph.step`。`test_ds_blocks_p5.py` PASS 11，`test_ds_v2_finish.py` PASS 103。
 - `compileJava --offline` 通过。游戏冒烟未验。
 
+## 返修（审查 59ba86d 之后）
+
+- 机炮按挂架余量判断能否开火。余量还没量到、炮在、且不在冷却时视为可射击。空中目标消失时追击计数清零。
+- 近距、远距、BVR、对地这些内置能力在请求武器之外补了飞向目标。没降成积木的旧图按动作种类带空速。
+- 箔条保持 12 tick。尾炮和旧 `step` 一样跳过，不发尾炮。`test_ds_blocks_p5.py` PASS 16。
+- 已接管的水面船走控制器。目标用 `pickBvrShip`。推进用 `VsPhysics.applyForce`。有空中脑的仍交给飞机。
+- `test_ds_blocks.py` PASS 170。`test_ds_v2_model.py` PASS 44。`test_ds_v2_finish.py` PASS 103。`test_ds_workbench_repair.py` PASS 31。`compileJava --offline` 通过。游戏冒烟未验。
+

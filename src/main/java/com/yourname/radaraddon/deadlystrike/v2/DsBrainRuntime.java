@@ -173,10 +173,12 @@ public final class DsBrainRuntime {
 		}
 		List<DsActionProposal> proposals = new ArrayList<>();
 		Map<String, Pending> pending = new HashMap<>();
-		DsSnapshotSense sense = new DsSnapshotSense(snap, nose != null && nose.cooldown > 0);
+		int seenAmmo = snap.noseAmmo == Integer.MIN_VALUE && nose != null ? nose.ammo : snap.noseAmmo;
+		DsSnapshotSense sense = new DsSnapshotSense(snap, nose != null && nose.cooldown > 0, seenAmmo);
 		int index = 0;
 		for (DsModuleInstance inst : compiled.spec.ordered()) {
 			DsModuleState st = states.computeIfAbsent(inst.instanceId, id -> new DsModuleState());
+			if (gunInstance(inst.instanceId) && airId(snap).isBlank()) st.chaseTicks = 0;
 			if (!inst.enabled) {
 				st.phase = "INACTIVE";
 				continue;
@@ -194,8 +196,7 @@ public final class DsBrainRuntime {
 			}
 			if (plan == null) {
 				if (inst.params.get("graph") != null) {
-					DsActionProposal legacy = legacy(inst, st, snap, nose, index++, speedOf(false),
-							airId(snap), groundId(snap));
+					DsActionProposal legacy = legacy(inst, st, snap, nose, index++, airId(snap), groundId(snap));
 					if (legacy != null) proposals.add(legacy);
 				}
 				continue;
@@ -225,10 +226,8 @@ public final class DsBrainRuntime {
 			if (bind == null) continue;
 			boolean won = grantedIds.contains(proposal.proposalId);
 			DsModuleState st = states.get(proposal.instanceId);
-			if (st != null && proposal.resources.contains("LOCOMOTION")) {
-				st.suspended = !won;
-				if (!proposal.targetId.isBlank()) st.targetId = proposal.targetId;
-			}
+			if (st != null && proposal.resources.contains("LOCOMOTION")) st.suspended = !won;
+			if (st != null && !proposal.targetId.isBlank()) st.targetId = proposal.targetId;
 		}
 		List<DsExecutionReceipt> receipts = new ArrayList<>();
 		for (DsActionProposal proposal : frame.granted) {
@@ -319,7 +318,7 @@ public final class DsBrainRuntime {
 	}
 
 	private DsActionProposal legacy(DsModuleInstance inst, DsModuleState st, DsSituationSnapshot snap, DsWeaponStock nose,
-			int index, double speed, String air, String ground) {
+			int index, String air, String ground) {
 		DsGraphStep stepped = DsLegacyGraph.step(DsLegacyGraph.parse(inst.params.get("graph")), snap,
 				"ROTOR".equals(inst.params.get("frame")), st.cursor, st.waitUntil, st.memory);
 		DsActionKind kind = stepped.action;
@@ -356,7 +355,7 @@ public final class DsBrainRuntime {
 		remember(st, stepped);
 		st.targetId = target;
 		st.phase = "RUNNING";
-		double used = flight || kind == DsActionKind.BOMB_RELEASE ? speed : 0;
+		double used = flight || kind == DsActionKind.BOMB_RELEASE ? speedOf(true) : 0;
 		return new DsActionProposal(inst.instanceId + ":" + kind.name() + ":" + snap.gameTime, inst.instanceId, kind,
 				target, resources, inst.priority, index, true, used);
 	}

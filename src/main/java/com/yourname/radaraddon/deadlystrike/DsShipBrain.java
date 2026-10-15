@@ -48,17 +48,18 @@ public final class DsShipBrain {
 	private static void tickShip(ServerLevel level, VsShipCache.CachedShip ship) {
 		long id = ship.id();
         if (com.yourname.radaraddon.deadlystrike.v2.DsStagingGate.blocks(id)) return;
-        if (com.yourname.radaraddon.deadlystrike.v2.DsV2Bindings.engaged(id)) return;
 		DsLoadout load = DsLoadoutScan.of(level, id);
 		if (load.hasAirBrain || BvrAirGhost.isPiloted(id)) {
 			return;
 		}
 		DsV2Bindings.poll(id);
-		DsBrainRuntime runtime = DsV2Bindings.get(id);
-		if (DsV2Bindings.engaged(id) && runtime != null) {
-			DsMountMemory.ensure(level, id);
-			DsUnitController.tick(id, runtime, DsSurfaceSense.of(level, ship), new DsSurfaceDriver(level, id));
-			DsMountMemory.store(level, id);
+		if (DsV2Bindings.engaged(id)) {
+			DsBrainRuntime runtime = DsV2Bindings.get(id);
+			if (runtime != null) {
+				DsMountMemory.ensure(level, id);
+				DsUnitController.tick(id, runtime, DsSurfaceSense.of(level, ship), new DsSurfaceDriver(level, id));
+				DsMountMemory.store(level, id);
+			}
 			return;
 		}
 		if (DsMissileShipAirframe.around(level, ship)) {

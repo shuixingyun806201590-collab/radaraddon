@@ -15,19 +15,37 @@ public final class DsPaymentSavedData extends SavedData {
 	public static final String NAME = "radaraddon_ds_workbench_payments";
 	public final DsPaymentBook book = new DsPaymentBook();
 	private boolean migrated;
+	private static DsPaymentSavedData memory;
+
+	/** Drop the book used when no world storage is open, so the next world does not inherit it. */
+	public static void forgetUnsaved() {
+		memory = null;
+	}
+
+	private static DsPaymentSavedData held() {
+		if (memory == null) memory = new DsPaymentSavedData();
+		return memory;
+	}
 
 	public static DsPaymentSavedData get(MinecraftServer server) {
-		if (server == null) return new DsPaymentSavedData();
-		ServerLevel overworld = server.overworld();
+		if (server == null) return held();
+		ServerLevel overworld;
+		try {
+			overworld = server.overworld();
+		} catch (RuntimeException ex) {
+			System.err.println("[DS payment] world " + ex.getClass().getName());
+			return held();
+		}
+		if (overworld == null || overworld.getDataStorage() == null) return held();
 		DsPaymentSavedData data = overworld.getDataStorage().computeIfAbsent(DsPaymentSavedData::load, DsPaymentSavedData::new, NAME);
-		if (!data.migrated) {
-			data.migrated = true;
+		if (data.migrated) return data;
+		try {
 			Path root = server.getWorldPath(LevelResource.ROOT);
-			try {
-				DsPaymentFiles.importPayments(root.resolve("ds-ai-v2").resolve("payments"), data.book);
-			} catch (Exception ignored) {
-				// A bad old file stays for an operator. Nothing is refunded.
-			}
+			DsPaymentFiles.importPayments(root.resolve("ds-ai-v2").resolve("payments"), data.book);
+			data.migrated = true;
+			data.setDirty();
+		} catch (Exception ex) {
+			System.err.println("[DS payment] import " + ex.getClass().getName());
 			data.setDirty();
 		}
 		return data;

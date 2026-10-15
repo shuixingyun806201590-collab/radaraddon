@@ -8,7 +8,7 @@ import java.util.function.Predicate;
 
 /**
  * One payment call. A failed precheck does not touch the wallet or the book.
- * A failed placement gives the same amount back before the call returns.
+ * Coupons come back in the same call only when the ledger proves no ship was left.
  */
 public final class DsPaymentTxn {
 	public static final int QUOTE_TICKS = 12000;
@@ -28,7 +28,7 @@ public final class DsPaymentTxn {
 	}
 
 	public interface Placer {
-		long place();
+		DsSpawnOutcome place();
 	}
 
 	public static final class Result {
@@ -78,13 +78,15 @@ public final class DsPaymentTxn {
 		if (draft.price > 0 && wallet.balance() < draft.price) return new Result("BLOCKED", "券不足，未扣费");
 		LAST.put(draft.player, draft.gameTime);
 		if (draft.price > 0 && !wallet.take(draft.price)) return new Result("BLOCKED", "扣款失败，未生成");
-		long ship = 0L;
+		DsSpawnOutcome outcome;
 		try {
-			ship = placer == null ? 0L : placer.place();
+			outcome = placer == null ? new DsSpawnOutcome(0L, "ABSENT") : placer.place();
 		} catch (RuntimeException ex) {
-			ship = 0L;
+			System.err.println("[DS payment] place " + draft.requestId + " " + ex.getClass().getName());
+			outcome = new DsSpawnOutcome(0L, "UNKNOWN");
 		}
-		if (ship <= 0L) {
+		if (outcome == null) outcome = new DsSpawnOutcome(0L, "UNKNOWN");
+		if (outcome.provedEmpty()) {
 			if (draft.price > 0) wallet.give(draft.price);
 			DsPaymentRecord failed = new DsPaymentRecord(draft.requestId, draft.player, draft.kind);
 			failed.price = 0;
@@ -95,11 +97,17 @@ public final class DsPaymentTxn {
 			book.put(failed);
 			return new Result("REFUNDED", failed.note);
 		}
-		draft.shipId = ship;
-		draft.phase = "SETTLED";
-		if (draft.note == null || draft.note.isBlank()) draft.note = "已生成";
+		draft.shipId = Math.max(0L, outcome.shipId);
+		if (outcome.ready()) {
+			draft.phase = "SETTLED";
+			if (draft.note == null || draft.note.isBlank()) draft.note = "已生成";
+			book.put(draft);
+			return new Result("OK", "已扣 " + draft.price + " 券并生成");
+		}
+		draft.phase = "BIND_PENDING";
+		draft.note = "已生成，正在完成绑定";
 		book.put(draft);
-		return new Result("OK", "已扣 " + draft.price + " 券并生成");
+		return new Result("PENDING", draft.note);
 	}
 
 	public static void markPending(DsPaymentBook book, DsPaymentRecord draft) {
@@ -127,11 +135,19 @@ public final class DsPaymentTxn {
 		return changed;
 	}
 
-	public static String resolve(DsPaymentBook book, Wallet wallet, String requestId, String action) {
+	/**
+	 * Refund only the player named on the row, and only once.
+	 * A missing wallet means the player is offline or the command came from the console.
+	 */
+	public static String resolve(DsPaymentBook book, Wallet wallet, String requestId, String action, String walletPlayer) {
 		DsPaymentRecord row = book == null ? null : book.find(requestId);
 		if (row == null) return "没有这笔";
 		if ("refund".equals(action)) {
-			if (row.price > 0 && wallet != null) wallet.give(row.price);
+			if ("ADMIN_REFUNDED".equals(row.phase)) return "已经退过";
+			if (wallet == null || walletPlayer == null || walletPlayer.isBlank() || !walletPlayer.equals(row.player)) {
+				return "玩家不在，未退";
+			}
+			if (row.price > 0) wallet.give(row.price);
 			row.phase = "ADMIN_REFUNDED";
 			row.note = "管理员退回";
 			return "已退";

@@ -71,7 +71,7 @@ public final class DsLegacyBlocks {
 		}
 		if ("GOTO".equals(node.kind)) return jump(node);
 		if ("SET_VAR".equals(node.kind)) return set(node);
-		if ("WAIT".equals(node.kind) || "COOLDOWN".equals(node.kind)) return wait(node);
+		if ("WAIT".equals(node.kind) || "COOLDOWN".equals(node.kind) || "CHAFF".equals(node.kind)) return wait(node);
 		if (node.kind.startsWith("IF_") || "IF".equals(node.kind)) return branch(node);
 		DsActionKind kind = action(node);
 		if (kind == null) {
@@ -195,7 +195,7 @@ public final class DsLegacyBlocks {
 	}
 
 	private static boolean skip(String kind) {
-		return "START".equals(kind) || kind.startsWith("CFG_") || "NOTE".equals(kind);
+		return "START".equals(kind) || kind.startsWith("CFG_") || "NOTE".equals(kind) || "TAIL_GUN".equals(kind);
 	}
 
 	private static boolean holds(String kind) {
@@ -213,6 +213,7 @@ public final class DsLegacyBlocks {
 			case "TURN_RIGHT", "TURN_CRANK" -> Math.max(8, Math.round(Math.abs(arg == 0.0f ? 45.0f : arg) / 6.0f));
 			case "CLIMB", "DIVE" -> 16;
 			case "CLIMB_BY", "DIVE_BY" -> node.arg1 > 0 ? node.arg1 : 20;
+			case "CHAFF" -> 12;
 			case "FACE" -> 10;
 			default -> 1;
 		};
