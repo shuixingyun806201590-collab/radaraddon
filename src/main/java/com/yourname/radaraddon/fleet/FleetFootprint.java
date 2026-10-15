@@ -1,0 +1,25 @@
+package com.yourname.radaraddon.fleet;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Fixed local cell bounds; VLS anchor is at the deck, nine cells descend below it. */
+public record FleetFootprint(int minX,int minY,int minZ,int maxX,int maxY,int maxZ) {
+ public static FleetFootprint of(FleetLauncherKind kind){return switch(kind){
+  case VLS -> new FleetFootprint(-2,-9,-1,1,0,0);
+  case ONIKS_TUBE -> new FleetFootprint(0,0,0,0,9,0);
+  case ONIKS_TWIN -> new FleetFootprint(-1,0,-1,1,9,1);
+  case SPIKE_BOX,SPIKE_TWIN -> new FleetFootprint(0,0,-1,0,0,1);
+  case TERMIT_RACK,TERMIT_BOX -> new FleetFootprint(-1,0,-4,1,3,4);
+  case HARPOON_RACK -> new FleetFootprint(0,0,0,0,0,0);
+ };}
+ public static BlockPos rotate(BlockPos p,Direction facing){int x=p.getX(),y=p.getY(),z=p.getZ();return switch(facing){case SOUTH->new BlockPos(-x,y,-z);case EAST->new BlockPos(-z,y,x);case WEST->new BlockPos(z,y,-x);default->p;};}
+ public List<BlockPos> cells(Direction facing){
+  List<BlockPos> out=new ArrayList<>();
+  for(int y=minY;y<=maxY;y++)for(int x=minX;x<=maxX;x++)for(int z=minZ;z<=maxZ;z++)
+   out.add(rotate(new BlockPos(x,y,z),facing));
+  return out;
+ }
+}

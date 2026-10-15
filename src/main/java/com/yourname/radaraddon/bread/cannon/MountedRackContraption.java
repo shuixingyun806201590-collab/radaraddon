@@ -61,6 +61,17 @@ public class MountedRackContraption extends AbstractMountedCannonContraption imp
 		if (!MountableWeaponRack.isFamily(state)) {
 			return false;
 		}
+        if (state.getBlock() instanceof com.yourname.radaraddon.fleet.FleetLauncherBlock) {
+            for (BlockPos offset : com.yourname.radaraddon.fleet.FleetStructure.cells(state)) {
+                if (offset.equals(BlockPos.ZERO)) continue;
+                BlockPos partPos=origin.offset(offset);
+                if (!com.yourname.radaraddon.fleet.FleetStructure.owns(level,partPos,origin)) return false;
+                CompoundTag partTag=this.getBlockEntityNBT(level,partPos);
+                this.getBlocks().put(offset,new StructureBlockInfo(offset,level.getBlockState(partPos),partTag));
+                BlockEntity part=BlockEntity.loadStatic(offset,level.getBlockState(partPos),partTag);
+                if(part!=null){part.setLevel(level);this.presentBlockEntities.put(offset,part);}
+            }
+        }
 		CompoundTag nbt = this.getBlockEntityNBT(level, origin);
 		this.getBlocks().put(BlockPos.ZERO, new StructureBlockInfo(BlockPos.ZERO, state, nbt));
 		if (nbt != null) {

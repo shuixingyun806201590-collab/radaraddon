@@ -26,6 +26,9 @@ public class FleetLauncherBlock extends BaseEntityBlock {
  @Override public InteractionResult use(BlockState s,Level l,BlockPos p,Player player,InteractionHand hand,BlockHitResult hit){
   if(!(l.getBlockEntity(p) instanceof FleetLauncherBlockEntity be))return InteractionResult.PASS;
   if(l.isClientSide)return InteractionResult.SUCCESS;
+  if(!be.structured&&!FleetStructure.fill(l,p,s,player)){
+   player.displayClientMessage(net.minecraft.network.chat.Component.translatable("fleet.radaraddon.space_required"),true);return InteractionResult.CONSUME;
+  }
   if(player.getItemInHand(hand).getItem()==FleetRegistry.AMMO.get(kind.round).get()){
    if(be.reload()){if(!player.getAbilities().instabuild)player.getItemInHand(hand).shrink(1);}return InteractionResult.CONSUME;
   }
@@ -37,5 +40,10 @@ public class FleetLauncherBlock extends BaseEntityBlock {
   if(l.isClientSide||!(l.getBlockEntity(p) instanceof FleetLauncherBlockEntity be))return;
   boolean powered=l.hasNeighborSignal(p);if(powered&&!be.powered)be.request(null,p,p);be.powered=powered;be.setChanged();
  }
+ @Override public void onRemove(BlockState s,Level l,BlockPos p,BlockState next,boolean moving){
+  if(!s.is(next.getBlock())&&!l.isClientSide)FleetStructure.clear(l,p,s);
+  super.onRemove(s,l,p,next,moving);
+ }
+ @Override public void tick(BlockState s,net.minecraft.server.level.ServerLevel l,BlockPos p,net.minecraft.util.RandomSource r){FleetStructure.check(l,p,s);}
  @Override public boolean canConnectRedstone(BlockState s,BlockGetter l,BlockPos p,Direction d){return true;}
 }

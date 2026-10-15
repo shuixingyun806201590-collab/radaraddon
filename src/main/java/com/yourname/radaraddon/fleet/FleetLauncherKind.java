@@ -12,5 +12,6 @@ public enum FleetLauncherKind {
  TERMIT_BOX("p15_launcher",FleetRound.TERMIT,1,24);
  public final String id; public final FleetRound round; public final int cells,openTicks;
  FleetLauncherKind(String id,FleetRound r,int cells,int open){this.id=id;round=r;this.cells=cells;openTicks=open;}
+ public boolean ejectsCap(){return this==ONIKS_TUBE||this==ONIKS_TWIN;}
  public boolean vertical(){return this==VLS||this==ONIKS_TUBE||this==ONIKS_TWIN;}
 }

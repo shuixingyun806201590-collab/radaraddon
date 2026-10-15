@@ -1,5 +1,5 @@
 # 当前交接（短索引，禁止追加长流水）
-- GPT / 新导弹资产接入：`feat/missile-model-integration`，基线 `84ca872`；[任务与游戏验收卡](docs/ai/tasks/2026-10-15-fleet-model-integration.md)。四弹/八发射器、CBC 薄适配、16 模型；自动回归/封存通过，游戏与独立审查待验，未部署，不抢整合线。
+- 新模型返修 / GPT：D:/5-missile-models，`fix/fleet-model-runtime`；壳体缺面、铰链/抛盖、碰撞占位、悬空、尾烟与玛瑙开翼。卡 `docs/ai/tasks/2026-10-16-fleet-runtime-fixes.md`，游戏/独立审查待验，暂不覆盖整合包。
 
 更新时间：2026-10-15；维护本页前先重读，只修改自己的条目。
 旧会话长指令可能仍在上下文：请重新读根 AGENTS。

@@ -1,0 +1,22 @@
+package com.yourname.radaraddon.fleet.client;
+import com.yourname.radaraddon.fleet.*;
+import net.minecraft.client.renderer.entity.*;
+import net.minecraft.client.renderer.*;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.ResourceLocation;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
+import net.minecraft.util.Mth;
+
+public class FleetCapRenderer extends EntityRenderer<FleetCapEntity> {
+ public FleetCapRenderer(EntityRendererProvider.Context c){super(c);}
+ @Override public ResourceLocation getTextureLocation(FleetCapEntity e){return (e.style()==0?FleetVisual.ONIKS_TUBE:FleetVisual.ONIKS_TWIN).texture;}
+ @Override public void render(FleetCapEntity e,float yaw,float pt,PoseStack p,MultiBufferSource b,int light){
+  p.pushPose();p.mulPose(Axis.YP.rotationDegrees(Mth.rotLerp(pt,e.yRotO,e.getYRot())));p.mulPose(Axis.XP.rotationDegrees(-90-Mth.rotLerp(pt,e.xRotO,e.getXRot())));
+  p.translate(e.style()==0?0:e.style()==1?.65:-.65,4.61,0);
+  FleetModels.draw(e.style()==0?FleetVisual.ONIKS_TUBE:FleetVisual.ONIKS_TWIN,p,b,light,OverlayTexture.NO_OVERLAY,root->{
+   root.getAllParts().forEach(part->part.visible=false);root.visible=true;
+   root.getChild(e.style()==0?"front_cap":e.style()==1?"left_front_cap":"right_front_cap").getAllParts().forEach(part->part.visible=true);
+  });p.popPose();
+ }
+}

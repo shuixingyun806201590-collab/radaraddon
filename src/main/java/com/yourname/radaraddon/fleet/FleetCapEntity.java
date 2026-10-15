@@ -1,0 +1,48 @@
+package com.yourname.radaraddon.fleet;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.syncher.*;
+import net.minecraft.world.*;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.network.NetworkHooks;
+
+/** Cosmetic lid with block collision/gravity, never an ammunition item or a damage source. */
+public class FleetCapEntity extends Entity {
+ private static final EntityDataAccessor<Integer> STYLE=SynchedEntityData.defineId(FleetCapEntity.class,EntityDataSerializers.INT);
+ private BlockPos launcher=BlockPos.ZERO;
+ private int cell;
+ private long expires;
+ public FleetCapEntity(EntityType<? extends FleetCapEntity> t,Level l){super(t,l);}
+ @Override protected void defineSynchedData(){entityData.define(STYLE,0);}
+ public void setup(FleetLauncherKind kind,int cell,BlockPos root,Vec3 pos,Vec3 dir,Vec3 lateral){
+  entityData.set(STYLE,kind==FleetLauncherKind.ONIKS_TWIN?cell+1:0);this.cell=cell;launcher=root.immutable();expires=level().getGameTime()+600;
+  setPos(pos);setDeltaMovement(dir.scale(.35).add(lateral.scale(.45)).add(0,.12,0));
+  setYRot((float)Math.toDegrees(Math.atan2(dir.x,dir.z)));setXRot((float)Math.toDegrees(Math.asin(dir.y)));
+ }
+ public int style(){return entityData.get(STYLE);}
+ @Override public boolean canBeHitByProjectile(){return false;}
+ @Override public boolean isPickable(){return true;}
+ @Override public void tick(){
+  super.tick();if(level().isClientSide)return;
+  if(level().getGameTime()>=expires){discard();return;}
+  // Brief cosmetic clearance out of the coarse launcher cells, then ordinary block collision.
+  noPhysics=tickCount<=4;Vec3 v=getDeltaMovement().add(0,-.04,0);move(MoverType.SELF,v);
+  if(onGround())v=new Vec3(v.x*.6,0,v.z*.6);
+  else {setXRot(getXRot()+7);setYRot(getYRot()+3);}
+  setDeltaMovement(v.scale(.98));
+ }
+ @Override public InteractionResult interact(Player p,InteractionHand hand){
+  if(level().isClientSide)return InteractionResult.SUCCESS;
+  if(level().hasChunkAt(launcher)&&level().mayInteract(p,launcher)&&level().getBlockEntity(launcher) instanceof FleetLauncherBlockEntity be&&be.restoreCap(cell,getUUID()))return InteractionResult.CONSUME;
+  return InteractionResult.PASS;
+ }
+ @Override protected void addAdditionalSaveData(CompoundTag n){n.putInt("Style",style());n.putLong("Launcher",launcher.asLong());n.putInt("Cell",cell);n.putLong("Expires",expires);}
+ @Override protected void readAdditionalSaveData(CompoundTag n){entityData.set(STYLE,Math.max(0,Math.min(2,n.getInt("Style"))));launcher=BlockPos.of(n.getLong("Launcher"));cell=Math.max(0,Math.min(1,n.getInt("Cell")));expires=n.getLong("Expires");}
+ @Override public Packet<ClientGamePacketListener> getAddEntityPacket(){return NetworkHooks.getEntitySpawningPacket(this);}
+}
