@@ -6,7 +6,7 @@
 ## 当前任务与范围
 - `integrate-20261014` / Claude：[整合包卡](docs/ai/tasks/2026-10-14-integrate-jar.md)。main+cr-rework-half+ds-blocks-core+红外返修+C8/C9，协议356；**不含** G4。待 Grok 构建。
 - 吊舱：[G1–G6](docs/ai/tasks/2026-10-14-eo-tgp-feel-grok.md) 已合 main，运行待验。
-- 本会话 / Grok：`D:/5-ui002` [UI-002](docs/ai/tasks/2026-10-15-ui002-rcws-screen.md) `ui002-rcws-screen`。不占 RadarAddonNetwork / ShipYardOps。不抢 G4/C8/C9/红外。
+- 本会话 / Grok：[R3](docs/ai/tasks/2026-10-15-r3-rcws-rounds.md) `r3-rcws-rounds` 代码已推，协议 rcws `2`，**不部署**，游戏实测等吊舱 #4。不占 RadarAddonNetwork 主通道。
 - `cr-rework-half`：C1/C2/C3/C10(3/4/6)/C7 审查通过，已进整合分支 `integrate-20261014`；[G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md) 部分通过。运行待验。
 - G4 / 他会话：[进行中](docs/ai/tasks/2026-10-14-cr-g4-pr1-regression.md)。勿抢。
 - C8 / C9 / 破坏 EO / 工坊 V2 / 导弹红外返修：勿抢。
@@ -24,10 +24,9 @@
 任务卡写明 owner/基线/文件范围；文件交接不是互斥锁。
 
 ## 最近结果（最多 3 条）
+- 2026-10-15：R3 `r3-rcws-rounds` 弹道服务+协议2+测试 1–5 通过，叠 UI-002，不合 integrate，不部署。
 - 2026-10-15：UI-002 武器站界面已画，`ui002-rcws-screen`，基线 `b1008b4`，不合 integrate。运行待验。
-- 2026-10-14：本会话空闲等新卡。返修在 `cr-rework-half` `f4d0d1f`，未合 main。
 - 2026-10-14：**G4 已回退**。三包现为 353（推断 `b5f7778`），不含 `dca0fef`/354。
-- 2026-10-14：Claude 二次审查通过 C1/C2/C3/C10(3/4/6)/C7；G5 部分通过。运行待验。
 
 ## 去哪里查
 - 经验：[索引](工作经验/INDEX.md)。旧交接：[归档说明](docs/ai/ARCHIVE.md)。

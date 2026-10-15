@@ -68,6 +68,13 @@ public class RcwsStationBlockEntity extends BlockEntity {
     private boolean laserListed;
     /** 方块包节流。船坞坐标不再向全图广播。 */
     private long lastNetSync = Long.MIN_VALUE;
+    private double lockVx;
+    private double lockVy;
+    private double lockVz;
+    private double lastLockX;
+    private double lastLockY;
+    private double lastLockZ;
+    private boolean lockPrev;
 
     public RcwsStationBlockEntity(BlockPos pos, BlockState state) {
         this(RadarAddonMod.RCWS_BE.get(), pos, state);
@@ -217,7 +224,43 @@ public class RcwsStationBlockEntity extends BlockEntity {
         if (!(level instanceof ServerLevel sl) || be == null) return;
         if (!VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return;
         if (!(state.getBlock() instanceof HeavyRcwsBlock)) return;
+        be.sampleLockVel(sl);
         be.publishGunLaser(sl);
+    }
+
+    public Vec3 lockVel() {
+        return new Vec3(lockVx, lockVy, lockVz);
+    }
+
+    void sampleLockVel(ServerLevel level) {
+        if (level == null || lockShip <= 0L) {
+            lockPrev = false;
+            lockVx = lockVy = lockVz = 0.0;
+            return;
+        }
+        Object ship = VS2ReflectionHelper.getLoadedShipById(level, lockShip);
+        if (ship == null) ship = VS2ReflectionHelper.getShipById(level, lockShip);
+        Vec3 at = null;
+        if (lockLocal && ship != null) {
+            at = VS2ReflectionHelper.shipyardPosToWorld(ship, lockLx, lockLy, lockLz);
+        }
+        if (at == null && ship != null) at = VS2ReflectionHelper.getShipPos(ship);
+        if (at == null) {
+            lockPrev = false;
+            return;
+        }
+        if (lockPrev) {
+            double mx = (at.x - lastLockX) * 20.0;
+            double my = (at.y - lastLockY) * 20.0;
+            double mz = (at.z - lastLockZ) * 20.0;
+            lockVx = lockVx * 0.5 + mx * 0.5;
+            lockVy = lockVy * 0.5 + my * 0.5;
+            lockVz = lockVz * 0.5 + mz * 0.5;
+        }
+        lastLockX = at.x;
+        lastLockY = at.y;
+        lastLockZ = at.z;
+        lockPrev = true;
     }
 
     /** 机炮吊舱和重机炮：GUN 照射，带本站 IFF，0 再读船上的码。不写 IffRegistry。 */
@@ -294,6 +337,13 @@ public class RcwsStationBlockEntity extends BlockEntity {
             nextGun = now + 10L;
             return;
         }
+        if (!RcwsRoundService.canAccept(level)) {
+            if (owner != null) {
+                owner.displayClientMessage(net.minecraft.network.chat.Component.literal("§e弹道饱和"), true);
+            }
+            nextGun = now + 10L;
+            return;
+        }
         if (cannon) {
             if (gunAmmo <= 0) {
                 if (owner != null) {
@@ -304,8 +354,15 @@ public class RcwsStationBlockEntity extends BlockEntity {
                 return;
             }
             gunAmmo--;
-            RcwsShellFlight.launch(level, from, dir, prox, ownShip(level),
-                    owner == null ? null : owner.getUUID());
+            if (!RcwsRoundService.launch(level, from, dir, false, prox, ownShip(level),
+                    owner == null ? null : owner.getUUID())) {
+                gunAmmo++;
+                if (owner != null) {
+                    owner.displayClientMessage(net.minecraft.network.chat.Component.literal("§e弹道饱和"), true);
+                }
+                nextGun = now + 10L;
+                return;
+            }
         } else {
             if (gunAmmo <= 0) {
                 if (owner != null) {
@@ -316,7 +373,15 @@ public class RcwsStationBlockEntity extends BlockEntity {
                 return;
             }
             gunAmmo--;
-            RcwsGuns.hitscan(level, from, dir, MG_RANGE, 4.0F, owner, false, ownShip(level));
+            if (!RcwsRoundService.launch(level, from, dir, true, false, ownShip(level),
+                    owner == null ? null : owner.getUUID())) {
+                gunAmmo++;
+                if (owner != null) {
+                    owner.displayClientMessage(net.minecraft.network.chat.Component.literal("§e弹道饱和"), true);
+                }
+                nextGun = now + 10L;
+                return;
+            }
         }
         if (owner != null) {
             Vec3 heard = from;
@@ -538,6 +603,9 @@ public class RcwsStationBlockEntity extends BlockEntity {
     public CompoundTag getUpdateTag() {
         CompoundTag tag = super.getUpdateTag();
         write(tag);
+        tag.putDouble("Lvx", lockVx);
+        tag.putDouble("Lvy", lockVy);
+        tag.putDouble("Lvz", lockVz);
         return tag;
     }
 
@@ -574,6 +642,11 @@ public class RcwsStationBlockEntity extends BlockEntity {
         laserY = tag.getDouble("Ly");
         laserZ = tag.getDouble("Lz");
         aimed = tag.getBoolean("Aimed");
+        if (tag.contains("Lvx")) {
+            lockVx = tag.getDouble("Lvx");
+            lockVy = tag.getDouble("Lvy");
+            lockVz = tag.getDouble("Lvz");
+        }
     }
 
     private void write(CompoundTag tag) {

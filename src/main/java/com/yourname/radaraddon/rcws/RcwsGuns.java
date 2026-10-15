@@ -80,7 +80,7 @@ public final class RcwsGuns {
     }
 
     /** 机枪只拆硬度不超过木板（2.0）的方块。更硬的留下。 */
-    private static void chipSoft(ServerLevel level, Vec3 from, WorldShipRayHit hit) {
+    public static void chipSoft(ServerLevel level, Vec3 from, WorldShipRayHit hit) {
         if (hit == null || hit.kind() == WorldShipRayKind.MISS || hit.blockPos() == null) return;
         BlockPos pos = hit.blockPos();
         if (!level.isLoaded(pos)) return;

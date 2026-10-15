@@ -5,7 +5,7 @@ import com.yourname.radaraddon.cannon.ModernCannonScopeBind;
 import com.yourname.radaraddon.client.display.RcwsFeedCapture;
 import com.yourname.radaraddon.network.RcwsActionPacket;
 import com.yourname.radaraddon.network.RcwsNetwork;
-import com.yourname.radaraddon.rcws.RcwsLead;
+import com.yourname.radaraddon.rcws.RcwsBallistics;
 import com.yourname.radaraddon.rcws.RcwsStationBlockEntity;
 import com.yourname.radaraddon.rcws.RcwsStationMenu;
 import com.yourname.radaraddon.rcws.RcwsMountPose;
@@ -513,9 +513,9 @@ public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> 
         }
     }
 
-    /** 锁定后：目标框、速度方向线、提前量空心圆。十字仍是炮口，套到圆上再开火。 */
+    /** 锁定后：目标框、提前量空心圆。十字仍是炮口，套到圆上再开火。 */
     private void drawLead(GuiGraphics g) {
-        if (!heavy || minecraft == null || minecraft.level == null) return;
+        if (minecraft == null || minecraft.level == null) return;
         RcwsStationBlockEntity station = station();
         if (station == null || station.lockShip() <= 0L) return;
         Object ship = VS2ReflectionHelper.getShipById(minecraft.level, station.lockShip());
@@ -527,7 +527,7 @@ public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> 
         }
         if (target == null) target = VS2ReflectionHelper.getShipPos(ship);
         if (target == null) return;
-        Vec3 vel = VS2ReflectionHelper.getPointWorldVelocity(ship, target);
+        Vec3 vel = station.lockVel();
         if (vel == null) vel = Vec3.ZERO;
         Vec3 muzzle = RcwsMountPose.worldPoint(minecraft.level, menu.pos(),
                 RcwsMountPose.muzzle(menu.pos(), station.getBlockState(), yaw, pitch));
@@ -545,17 +545,23 @@ public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> 
         if (slug == null || slug.isEmpty()) slug = "船";
         RcwsHudPaint.centered(g, font, String.format(java.util.Locale.ROOT, "TRK %s · %.0f kn", slug, kn),
                 tgt[0], tgt[1] - hh - 10, RcwsHudPaint.SYM);
-        Vec3 lead = RcwsLead.intercept(muzzle, target, vel);
-        if (lead == null) {
-            double range = muzzle.distanceTo(target);
-            String miss = range > 110.0 ? "超射程" : "无解";
+        RcwsBallistics.Spec spec = heavy ? RcwsBallistics.CANNON : RcwsBallistics.MG;
+        RcwsBallistics.Intercept lead = RcwsBallistics.lead(
+                new RcwsBallistics.Vec3d(muzzle.x, muzzle.y, muzzle.z),
+                new RcwsBallistics.Vec3d(target.x, target.y, target.z),
+                new RcwsBallistics.Vec3d(vel.x, vel.y, vel.z),
+                RcwsBallistics.Vec3d.ZERO, spec);
+        if (lead == null || !lead.hit()) {
+            String miss = lead != null && lead.reason() == RcwsBallistics.Reason.OUT_OF_RANGE ? "超射程" : "无解";
             RcwsHudPaint.text(g, font, miss, tgt[0] + hw + 4, tgt[1] - 4, RcwsHudPaint.CAUTION);
             return;
         }
-        int[] at = projectSight(eye, forward, lead);
+        Vec3 pip = new Vec3(lead.aimPoint().x(), lead.aimPoint().y(), lead.aimPoint().z());
+        int[] at = projectSight(eye, forward, pip);
         if (at != null) {
             ring(g, at[0], at[1], 6, RcwsHudPaint.SYM);
-            RcwsHudPaint.text(g, font, "LEAD", at[0] + 8, at[1] - 4, RcwsHudPaint.SYM_DIM);
+            RcwsHudPaint.text(g, font, String.format(java.util.Locale.ROOT, "LEAD  %.1fs", lead.timeSec()),
+                    at[0] + 8, at[1] - 4, RcwsHudPaint.SYM_DIM);
         }
     }
 
