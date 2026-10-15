@@ -689,6 +689,7 @@ public final class ShipYardOps {
 
         StoredShipRecord rec = new StoredShipRecord(UUID.randomUUID(), vaultOwner, bp.name, bp);
         vault.vault.add(rec);
+        InsuranceHooks.stored(data, vault, shipId, rec.storageId);
         data.worldClaims.remove(shipId);
         data.unclaimedSeenSince.remove(shipId);
         vault.removeBound(shipId);
@@ -784,6 +785,7 @@ public final class ShipYardOps {
         vault.addBound(newId);
         data.worldClaims.put(newId, vault.playerId);
         data.unclaimedSeenSince.remove(newId);
+        InsuranceHooks.retrieved(data, vault, sid, newId);
         if (!player.hasPermissions(2)) {
             actor.lastActionMs = now;
         }
@@ -807,6 +809,8 @@ public final class ShipYardOps {
             if (rec == null) continue;
             if (rec.listed) return "§c请先下架再放弃";
             UUID sid = rec.storageId;
+            String voided = InsuranceHooks.voidIfInsured(data, vault, sid, "放弃到无主池",
+                    player.getGameProfile().getName());
             vault.vault.removeIf(r -> r.storageId.equals(sid));
             UnclaimedShipRecord u = new UnclaimedShipRecord(UUID.randomUUID(), rec.blueprint, "玩家放弃入库船");
             u.formerOwnerId = vault.playerId;
@@ -819,7 +823,7 @@ public final class ShipYardOps {
             audit(vault, "放弃", rec.displayName == null ? "?" : rec.displayName,
                     player.getGameProfile().getName());
             data.setDirty();
-            return "§e已送入无人认领（保留至 " + formatTime(u.expiresAtMs()) + "）";
+            return "§e已送入无人认领（保留至 " + formatTime(u.expiresAtMs()) + "）" + voided;
         }
         return "§c找不到该船";
     }
@@ -908,6 +912,8 @@ public final class ShipYardOps {
             return "§c对方保管库已满（" + to.vaultUsed() + "/" + to.slotCap() + "）";
         }
 
+        String voided = InsuranceHooks.voidIfInsured(data, from, storageId, "过户给 " + toName,
+                player.getGameProfile().getName());
         from.vault.removeIf(r -> r.storageId.equals(storageId));
         rec.ownerId = toId;
         rec.listed = false;
@@ -921,7 +927,7 @@ public final class ShipYardOps {
             online.displayClientMessage(Component.literal(
                     "§a收到船只过户「" + shipLabel + "」来自 " + player.getGameProfile().getName()), false);
         }
-        return "§a已过户「" + shipLabel + "」→ " + toName;
+        return "§a已过户「" + shipLabel + "」→ " + toName + voided;
     }
 
     public static String listOnMarket(ServerPlayer player, UUID storageId, String title, String desc, int price) {
@@ -942,11 +948,13 @@ public final class ShipYardOps {
         if (title.length() > 32) title = title.substring(0, 32);
         if (desc != null && desc.length() > 120) desc = desc.substring(0, 120);
         rec.listed = true;
+        String voided = InsuranceHooks.voidIfInsured(data, seller, storageId, "上架",
+                player.getGameProfile().getName());
         MarketListing m = new MarketListing(UUID.randomUUID(), player.getUUID(),
                 player.getGameProfile().getName(), storageId, title, desc, price);
         data.market.add(m);
         data.setDirty();
-        return "§a已上架「" + m.title + "」价格 " + price + " 支票";
+        return "§a已上架「" + m.title + "」价格 " + price + " 支票" + voided;
     }
 
     public static String unlist(ServerPlayer player, UUID listingId) {
@@ -1070,6 +1078,7 @@ public final class ShipYardOps {
         pol.expiresAtMs = now + ShipYardConfig.INSURE_DURATION_MS;
         pol.claimsLeft = ShipYardConfig.INSURE_CLAIMS;
         pol.blueprint = frozen;
+        InsuranceLineage.onInsured(pol, rec.storageId);
         prof.insurance = pol;
         audit(prof, "投保", pol.shipName + " · " + pol.blocks + "块 · " + price + "支票",
                 player.getGameProfile().getName());
@@ -1094,84 +1103,103 @@ public final class ShipYardOps {
         if (!player.hasPermissions(2) && prof.onCooldown(now)) {
             return "§c出库冷却中，剩余 " + (prof.cooldownLeftMs(now) / 1000) + " 秒（理赔共用）";
         }
-        ServerLevel wreckLevel = null;
-        Object wreck = null;
-        long wreckId = prof.primaryBoundId();
-        if (wreckId != 0) {
-            VS2ShipOps.LocatedShip loc = VS2ShipOps.findOnServer(player.server, wreckId);
-            if (loc != null) {
-                wreckLevel = loc.level;
-                wreck = loc.ship;
+        final String actorName = player.getGameProfile().getName();
+        final boolean admin = player.hasPermissions(2);
+        final long claimNow = now;
+        InsuranceClaimFlow.Outcome out = InsuranceClaimFlow.run(pol, new InsuranceClaimFlow.Ports() {
+            @Override
+            public boolean sidStored(UUID storageId) {
+                for (PlayerYardProfile p : data.profiles.values()) {
+                    if (p.findVault(storageId) != null) return true;
+                }
+                return false;
             }
-            if (wreck == null) {
-                return "§c当前绑定残骸未加载。请靠近船上或等区块加载后再理赔（避免凭空多一艘）";
-            }
-        }
-        ServerLevel level = player.serverLevel();
-        BlockPos origin = FullShipIO.originAbovePlayer(player.position(), pol.blueprint, level);
-        AABB spawnBox = new AABB(origin).inflate(64.0);
-        Set<UUID> beforeItems = snapshotItemEntities(level, spawnBox);
-        Object ship = FullShipIO.deployKeepItems(level, pol.blueprint, origin, Rotation.NONE);
-        if (ship == null) {
-            removeNewItemEntities(level, spawnBox, beforeItems);
-            return "§c放出失败，保单未消耗，残骸未动";
-        }
-        removeNewItemEntities(level, spawnBox, beforeItems);
-        long newId = VS2ReflectionHelper.getShipId(ship);
-        if (pol.shipName != null && !pol.shipName.isBlank()) {
-            VS2ShipOps.renameShip(ship, pol.shipName);
-        }
-        data.worldClaims.put(newId, player.getUUID());
-        data.unclaimedSeenSince.remove(newId);
-        if (wreckId != 0 && wreckId != newId) {
-            prof.replaceBound(wreckId, newId);
-            data.worldClaims.remove(wreckId);
-            data.unclaimedSeenSince.remove(wreckId);
-        } else {
-            prof.addBound(newId);
-        }
-        healBinding(player.server, data, prof);
-        if (wreck != null && wreckLevel != null && wreckId != 0 && wreckId != newId) {
-            AABB worldBox = VS2ReflectionHelper.getShipAABB(wreck);
-            Set<UUID> wreckItems = snapshotItemEntities(wreckLevel, worldBox);
-            AABB yard = VS2ReflectionHelper.getShipyardAABB(wreck);
-            ServerLevel yardLevel = VS2ReflectionHelper.resolveShipyardLevel(wreck, wreckLevel);
-            if (yardLevel == null) yardLevel = wreckLevel;
-            boolean deleted = false;
-            ShipYardCaptureGuard.begin();
-            try {
-                if (yard != null) {
-                    for (long cid : BlueprintControlCraft.discoverCompanionShipIds(yardLevel, yard, wreckId, wreck)) {
-                        if (cid == newId || cid <= 0) continue;
-                        for (ServerLevel lv : player.server.getAllLevels()) {
-                            if (VS2ShipOps.deleteShipById(lv, cid, ShipLostReason.DELETED_BY_SHIPYARD)) break;
-                        }
+
+            @Override
+            public boolean liveStored(long shipId) {
+                for (PlayerYardProfile p : data.profiles.values()) {
+                    for (StoredShipRecord r : p.vault) {
+                        if (r.blueprint != null && r.blueprint.sourceShipId == shipId) return true;
                     }
                 }
-                deleted = VS2ShipOps.deleteShip(wreckLevel, wreck, ShipLostReason.DELETED_BY_SHIPYARD);
-            } catch (Exception e) {
-                System.err.println("[ShipYard] insurance claim delete wreck #" + wreckId + " failed: " + e);
-            } finally {
-                ShipYardCaptureGuard.end();
-                removeNewItemEntities(wreckLevel, worldBox, wreckItems);
+                for (UnclaimedShipRecord u : data.unclaimed) {
+                    if (u.blueprint != null && u.blueprint.sourceShipId == shipId) return true;
+                }
+                return false;
             }
-            if (!deleted) {
-                audit(prof, "理赔", pol.shipName + " · 旧船#" + wreckId + "删失败已解绑",
-                        player.getGameProfile().getName());
+
+            @Override
+            public com.yourname.radaraddon.vs2.ShipPresence presence(long shipId) {
+                return VS2ShipOps.shipPresence(player.server, shipId);
             }
+
+            @Override
+            public boolean canBind() {
+                return prof.canBindMore();
+            }
+
+            @Override
+            public long deployHull() {
+                ServerLevel level = player.serverLevel();
+                BlockPos origin = FullShipIO.originAbovePlayer(player.position(), pol.blueprint, level);
+                AABB spawnBox = new AABB(origin).inflate(64.0);
+                Set<UUID> beforeItems = snapshotItemEntities(level, spawnBox);
+                try {
+                    Object ship = FullShipIO.deployKeepItems(level, pol.blueprint, origin, Rotation.NONE);
+                    if (ship == null) return 0L;
+                    long id = VS2ReflectionHelper.getShipId(ship);
+                    if (id > 0L && pol.shipName != null && !pol.shipName.isBlank()) {
+                        VS2ShipOps.renameShip(ship, pol.shipName);
+                    }
+                    return Math.max(0L, id);
+                } finally {
+                    removeNewItemEntities(level, spawnBox, beforeItems);
+                }
+            }
+
+            @Override
+            public void bindNew(long newShipId) {
+                data.worldClaims.put(newShipId, player.getUUID());
+                data.unclaimedSeenSince.remove(newShipId);
+                prof.addBound(newShipId);
+                healBinding(player.server, data, prof);
+            }
+
+            @Override
+            public void consumePolicy() {
+                data.insuredLive.remove(pol.liveShipId);
+                pol.claimsLeft = 0;
+                pol.blueprint = null;
+                prof.insurance = null;
+                if (!admin) prof.lastActionMs = claimNow;
+                data.setDirty();
+            }
+
+            @Override
+            public void voidPolicy() {
+                data.insuredLive.remove(pol.liveShipId);
+                prof.insurance = null;
+                data.setDirty();
+            }
+
+            @Override
+            public void refundPremium(int amount) {
+                if (amount > 0) ChequeCurrency.giveChequePoints(player, amount);
+            }
+
+            @Override
+            public void audit(String detail) {
+                ShipYardOps.audit(prof, "理赔", (pol.shipName == null ? "?" : pol.shipName) + " · " + detail,
+                        actorName);
+                data.setDirty();
+            }
+        });
+        if (!out.verdict().allowed() && out.verdict() != InsuranceVerdict.REFUSE_LEGACY) {
+            com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[ShipYard] insurance claim refused player={} verdict={} sid={} live={} gone={} fblk={} sblk={} blocks={}",
+                    actorName, out.verdict(), pol.storageId, pol.liveShipId, pol.gone, pol.foreignBlocks,
+                    pol.selfBlocks, pol.blocks);
         }
-        String shipName = pol.shipName == null || pol.shipName.isBlank() ? "?" : pol.shipName;
-        int blocks = pol.blocks;
-        pol.claimsLeft = 0;
-        pol.blueprint = null;
-        prof.insurance = null;
-        if (!player.hasPermissions(2)) {
-            prof.lastActionMs = now;
-        }
-        audit(prof, "理赔", shipName + " · " + blocks + "块 · 新船#" + newId,
-                player.getGameProfile().getName());
-        data.setDirty();
-        return "§a理赔完成：空仓船体 #" + newId + "「" + shipName + "」已放出并绑定（残骸不掉落）";
+        return out.message();
     }
 
     /**
@@ -1278,6 +1306,7 @@ public final class ShipYardOps {
                 String name = bp.name == null || bp.name.isBlank() ? ("#" + id) : bp.name;
                 StoredShipRecord rec = new StoredShipRecord(UUID.randomUUID(), ownerId, name, bp);
                 vault.vault.add(rec);
+                InsuranceHooks.stored(data, vault, id, rec.storageId);
                 audit(vault, "离线入库", name + "（" + reason + "）", null);
             } else {
                 UnclaimedShipRecord u = new UnclaimedShipRecord(UUID.randomUUID(), bp,

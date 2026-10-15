@@ -37,6 +37,8 @@ public class ShipYardSavedData extends SavedData {
     public final Map<UUID, LinkedHashSet<UUID>> bureauUnlocks = new HashMap<>();
     /** shipId → 回收豁免到期时间（飞机库坞申请，毫秒 epoch） */
     public final Map<Long, Long> bayProtectUntil = new HashMap<>();
+    /** 投保船的世界 id → 投保人（EW-06 瞬态索引，不存盘；读档时重建，见 {@link InsuranceHooks}） */
+    public final Map<Long, UUID> insuredLive = new HashMap<>();
     /** 世上无人认领船满 24h 自动入库回收站（可在 vsphys GUI 开关） */
     public boolean autoReclaimUnclaimedWorld = false;
     /** 主人离线 7 天：世界认领船自动收进其保管库（vsphys 开关） */
@@ -317,6 +319,7 @@ public class ShipYardSavedData extends SavedData {
             if (o != null && !o.claimed) d.bureauOrders.add(o);
         }
         DesignBureauOps.loadUnlocks(d, tag);
+        InsuranceHooks.rebuildIndex(d);
         return d;
     }
 }

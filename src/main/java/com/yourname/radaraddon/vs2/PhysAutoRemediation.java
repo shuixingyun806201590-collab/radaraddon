@@ -318,6 +318,8 @@ public final class PhysAutoRemediation {
                 data.worldClaims.put(newId, owner);
                 PlayerYardProfile p = data.profile(owner);
                 p.addBound(newId);
+                // EW-06：同一条船换了 id，保单跟着迁过去（主人不变，累计数保留）。
+                com.yourname.radaraddon.shipyard.InsuranceHooks.remapped(data, owner, shipId, newId);
             }
             data.setDirty();
 

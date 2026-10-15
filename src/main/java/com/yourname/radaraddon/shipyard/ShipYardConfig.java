@@ -48,6 +48,10 @@ public final class ShipYardConfig {
     public static final int INSURE_MAX_PRICE = 2000;
     public static final int INSURE_CLAIMS = 1;
     public static final long INSURE_DURATION_MS = TimeUnit.DAYS.toMillis(2);
+    /** 自己人亲手拆走超过船体方块数这一比例，理赔一律拒（防"外人打一点、自己拆空"）。 */
+    public static final double INSURE_MAX_SELF_SALVAGE = 0.10;
+    /** 外人打碎的方块至少占船体方块数这一比例，才算"被其他玩家击毁"。 */
+    public static final double INSURE_MIN_OUTSIDER_FRACTION = 0.30;
 
     private ShipYardConfig() {}
 
