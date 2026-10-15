@@ -3,7 +3,7 @@
 > 给执行者：照步骤做，每步留输出。任何一步不符就停下写在第 6 段，不要"差不多"继续。
 > 一次部署零偏差 +10；部署非整合线 jar −10。
 
-- 状态：草稿（审卡：修后开工；等 EW-01 合进整合线）
+- 状态：草稿（2026-10-15 按复审意见改了第 3、4、5、7 段，待复审者看第 3 段；等 EW-01 合进整合线）
 - 来源：[PL-001](../plans/PL-001-review-20261015.md) #2
 - 执行：Grok 4.6 / xhigh（唯一部署者）；允许替代：无
 - 准入：本机 D:/5、三包目录可写、能推送 GitHub
@@ -21,30 +21,66 @@
 - 10-15 海猴 00:36 局跑协议 356 的 jar，提交未知；无法判断"打船不掉块"是否已修。
 
 ## 3 步骤
-1. 确认游戏和服务器都已退出（运行中替换 jar 会导致类加载崩溃）。
-2. `git fetch origin && git checkout --detach <第 1 段基线提交>`；`git status --porcelain` 必须为空。
-3. `gradlew reobfJar --offline`（环境见 [AGENTS_DEV_ENV](../../../AGENTS_DEV_ENV.md)），确认 sealCores 成功；产物 `build/libs/early-warning-1.0.0.jar`；`unzip -p … radaraddon/build.properties` 的 commit 与基线前 12 位一致、`dirty=false`。
-4. 每个包：删 `mods/radar-standalone-1.5.5.jar`（只删这一个文件名），拷入新 jar。
-5. `python tools/ai/workspace.py deploy-log --commit <基线提交> --note "EW-02 整合包 1.0.0"`；必须成功（工具会核对 jar 内提交）。
-6. 推送 deploy-log 改动到整合线（只改 `docs/ai/deploy-log.md`）。
-7. 启动海猴一次进世界，复制 `latest.log` 中 `Early Warning 1.0.0 build=` 那一行贴到第 6 段，退出。
+**构建目录**：只在专用目录 `D:/5-deploy` 构建，**不在共享 `D:/5` 里切提交**（那里常有别的会话没提交的改动；EW-01 起 `dirty=true` 的包会被部署工具拒记）。`libs/`、`tools/seal/` 不入库（`.gitignore` 白名单），用目录联接从 `D:/5` 挂进来；它们被 `.gitignore` 忽略，不影响 `git status --porcelain`。
+
+任何一步出现下面情况就停，写进第 6 段：`git status --porcelain` 非空、命令报错、提交号对不上、mods 里有意外的 jar。**禁止** `git stash`、`git reset`、`git checkout -- .`、`git clean`，也不准删除或改动任何不是自己这一步造出来的文件。
+
+1. 确认游戏、服务器都已退出（运行中换 jar 会类加载崩溃）。问用户有没有专用服、路径在哪；没有答复就按"专用服未同步"处理。
+2. 准备目录（PowerShell，在 `D:/5` 执行 git 命令）：
+   ```powershell
+   git fetch origin
+   # 第一次：
+   git worktree add --detach D:/5-deploy <第 1 段基线提交>
+   cmd /c mklink /J D:\5-deploy\libs D:\5\libs
+   cmd /c mklink /J D:\5-deploy\tools\seal D:\5\tools\seal
+   # 以后复用：
+   git -C D:/5-deploy checkout --detach <第 1 段基线提交>
+   ```
+   然后 `git -C D:/5-deploy rev-parse HEAD` 必须等于基线，`git -C D:/5-deploy status --porcelain` 必须为空。
+   `D:/5-deploy` 长期保留复用。真要删除，**先用 `cmd /c rmdir D:\5-deploy\libs` 和 `cmd /c rmdir D:\5-deploy\tools\seal` 拆掉两个联接**，再 `git worktree remove D:/5-deploy`。不拆就删，可能连带删掉 `D:/5` 里的真目录。
+3. 在 `D:/5-deploy` 里 `.\gradlew.bat reobfJar --offline`（环境变量照 [AGENTS_DEV_ENV](../../../AGENTS_DEV_ENV.md)），确认 `sealCores` 成功，产物是 `build/libs/early-warning-1.0.0.jar`。读包内身份：
+   ```powershell
+   python -c "import zipfile,sys;print(zipfile.ZipFile(sys.argv[1]).read('radaraddon/build.properties').decode())" build/libs/early-warning-1.0.0.jar
+   ```
+   `commit` 必须等于基线前 12 位，`dirty=false`。记下 jar 的 SHA256（`Get-FileHash`）。新目录第一次离线构建如果缺依赖，就停下报告，**不要改回在 `D:/5` 里构建**。
+4. 每个包（海猴、TAOV2 Sea Power、2.3c）：先列出 `mods/` 里文件名含 `radar-standalone` 或 `early-warning` 的所有文件。**只有一个 `radar-standalone-1.5.5.jar`** 时，删掉这一个文件，再拷入新 jar；出现任何别的同类文件（其他版本号、多个本模组 jar），停下报告，不自己删。拷完核对 SHA256 和第 3 步一致。专用服如果有路径，同样处理；没有就跳过。
+5. 切到整合线最新提交再记账（同一分支不能在两个 worktree 里同时检出，所以用 detach）：
+   ```powershell
+   git -C D:/5-deploy fetch origin
+   git -C D:/5-deploy checkout --detach origin/integrate-20261014
+   python D:/5-deploy/tools/ai/workspace.py deploy-log --commit <基线完整提交> --note "EW-02 整合包 1.0.0；专用服<已同步/未同步>"
+   ```
+   工具必须成功退出（它会核对每个 jar 里的提交和 dirty）；失败就停。
+6. 只提交 deploy-log：`git -C D:/5-deploy add docs/ai/deploy-log.md`，`git -C D:/5-deploy status --porcelain` 只能有这一个文件，然后提交并 `git -C D:/5-deploy push origin HEAD:integrate-20261014`。推送被拒（整合线又前进了）就回到第 5 步重来，不要强推。
+7. 启动海猴，进一个**已有的旧存档**：
+   - 复制 `latest.log` 里 `Early Warning 1.0.0 build=` 那一行，贴到第 6 段；
+   - 模组列表截图：显示 Early Warning、版本 1.0.0；
+   - 旧存档正常进入，船坞和保管库还在（截图）；
+   - 按住 F3+C 10 秒触发调试崩溃，把 `crash-reports/` 里最新报告中的 `Early Warning build` 一段贴到第 6 段。
+   做完退出。
 
 ## 4 验收（不许删改）
-- 三行部署记录：同一 SHA256、提交号与基线一致、协议列含 `main=356 eo=4`。
-- 三包 mods 里只有 `early-warning-1.0.0.jar`，无 `radar-standalone-*`。
-- 第 7 步日志行与基线提交一致。
+- 三行部署记录：同一 SHA256、提交号与基线一致、协议列与基线源码常量一致（预计 `main=356 eo=4`）。
+- 三包 mods 里只有一个本模组 jar：`early-warning-1.0.0.jar`，没有 `radar-standalone-*`。
+- 第 7 步的日志行、崩溃报告段和基线提交一致；模组列表显示 Early Warning 1.0.0；旧存档正常进入。
+- `docs/ai/deploy-log.md` 的提交只改这一个文件，已推到 `integrate-20261014`。
+- 专用服：已同步，或者在部署记录备注列写明"专用服未同步"。
 - 之后把 [整合卡](2026-10-14-integrate-jar.md) 的实测清单交给用户（PL-001 #3–#5）。
 
 ## 5 自检
-- [ ] 第 2 步工作树干净
-- [ ] 第 3 步 build.properties 内容
-- [ ] 第 5 步工具输出
-- [ ] 第 7 步日志行
+- [ ] 第 2 步 `rev-parse HEAD` 与 `status --porcelain` 输出
+- [ ] 第 3 步 build.properties 内容、SHA256、sealCores 成功的输出行
+- [ ] 第 4 步每个包 mods 里同类文件的列表（删之前、拷之后）
+- [ ] 第 5 步工具输出；第 6 步推送输出
+- [ ] 第 7 步日志行、崩溃报告段、两张截图
 
 ## 6 结果（执行者填）
 
 ## 7 风险
-- 专用服若存在，未同步要写明"未同步"。
+- 专用服：部署前问用户路径；拿不到就在部署记录备注写"专用服未同步"，并提醒用户双端必须同 jar。
+- `D:/5-deploy` 里的 `libs/`、`tools/seal/` 是联接，内容跟 `D:/5` 走。`dirty=false` 不覆盖这两处（封存工具版本由 EW-03 处理）。
+- 删除 `D:/5-deploy` 前不先拆联接，可能删掉 `D:/5` 的真目录（见第 2 步）。
+- 新目录第一次离线构建可能缺 ForgeGradle 缓存；缺了就停下报告，由用户决定是否联网一次。
 
 ## 8 审查结论（审查者填）
 
@@ -55,3 +91,5 @@
 4. 低：验收里的协议改成"与基线源码常量一致"；遇到别的 `radar-standalone-*.jar` 就停下报告，不要自己删。
 
 **复审 2026-10-15 Fable 5.1：驳回（卡身未按审卡意见改）**（[复审记录](../reviews/2026-10-15-ew-card-rereview-fable.md)）。第 3、4 段仍是审卡前的内容：共享目录 detach、detached HEAD 提交、写死协议、只删一个文件名、EW-01 验收 5 无落点。作者按复审记录 6 条改第 3、4、7 段（专用 worktree + `mklink /J` 挂 `libs`/`tools/seal`、porcelain 非空即停且禁 stash/reset、切回整合线再提交 deploy-log、加三项游戏内核对、协议改"与基线常量一致"、Windows 用 python zipfile 读 build.properties、专用服写明未同步）。改完把第 3 段给复审者看即可，不整卡复审。**未通过前不发 Grok。**
+
+**改卡 2026-10-15（作者 Opus 5.5）**：复审 6 条都已落进第 3、4、5、7 段。和复审建议不同的两处：① 第 5、6 步不用 `git switch integrate-20261014`，因为同一分支不能在两个 worktree 里同时检出（`D:/5` 可能正在用它），改成 `checkout --detach origin/integrate-20261014` 再 `push origin HEAD:integrate-20261014`，推送被拒就重来、不强推；② 加了删除 `D:/5-deploy` 前先拆联接的警告，防止连带删掉 `D:/5` 的 `libs`、`tools/seal`。请复审者看第 3 段。
