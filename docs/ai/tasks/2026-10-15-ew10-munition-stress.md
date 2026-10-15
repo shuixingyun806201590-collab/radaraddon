@@ -1,0 +1,126 @@
+# EW-10 弹药压测入口 + 场景 1–2
+
+> 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
+> 零返工一次通过 +10 分（[scoreboard](../scoreboard.md)）。报告与事实不符、删验收、没推送说推送，扣分比返工重。
+
+- 状态：草稿（待审卡）
+- 来源：[PL-001](../plans/PL-001-review-20261015.md) #10；正式化旧卡 [G1](2026-10-14-cr-g1-munition-stress.md) 的第 0 步与场景 1–2（G1 场景 3–6 不在本卡）
+- 执行：Claude Sonnet 5.5 / 高（碰存档读数）；允许替代：无
+- 准入：执行者能推送 GitHub、能在检出根目录用 JDK 17 跑 `python3 tools/ai/test_munition_*.py`；`compileJava --offline` / `reobfJar --offline`（含 sealCores）由 Grok 4.6 在本机 `D:/5` 跑，输出贴第 6 段。做不到不许接
+- 审查：Claude Opus 5.5 / 高；不是本卡规格作者，也不是执行会话；专责验收：无
+- 实测：用户；Grok 4.6 整理日志与记录表（第 4 段 B）
+- 基线：`integrate-20261014@b1008b4`｜分支名：`ew10-munition-stress`
+- 部署：本卡不部署；审查通过合整合线，随下一次 EW-02 式部署（Grok 4.6）后再做第 4 段 B
+- 相关技术卡：已查 [技术卡索引](../../../工作经验/tech/INDEX.md)，无弹药相关技术卡；经验读 [运行边界](../../../工作经验/lessons/runtime-boundaries.md)
+- 不许碰：弹药运行时内部逻辑**只读**——`MunitionRuntime`（tick/collide/commitImpact/等待/隔离）、`AmmoChunkLeases`、`MunitionCodec`、`MunitionSavedData`（键名与读写）、`MunitionTypes` 注册表、`MunitionNetwork` 协议 `"6"`、主通道协议；任何阈值常量（`WAIT_LIMIT_TICKS`、`EVENT_WAIT_LIMIT_TICKS`、`MAX_ACTIVE`、`MAX_ADDS_PER_TICK`）。例外只有两处：`MunitionEvents.commands` 里挂新子命令、`MunitionServerTiming` 加只读 getter
+
+## 1 目标与玩家可见结果
+弹药运行时（kind 0–5）已经在整合线上，游戏证据只有 G0 的 15 发火箭。本卡做两件事：
+- **代码**：管理员能一条命令打出 200/500 发弹药，一条命令看到服务端当前的在飞/等待/隔离/区块票/耗时数字，一条命令核对"保存退出再进来"前后每一发弹是否对得上。
+- **实测**：用户跑场景 1（200 发、500 发）和场景 2（齐射中保存退出重进），填第 4 段 B 的记录表。
+
+看得见：聊天栏和 `latest.log` 里有 `MUNSTAT …` 和 `MUNSAVE …` 两种固定格式的行，数字能直接抄进表。
+
+**以后新增任何弹种（往 `MunitionTypes.CATALOG` 加定义）之前，必须先跑本卡场景 1–2，把新弹种的数字贴进那张卡。** 执行者在 `docs/ai/MODULES.md` 弹药那一行加这句。
+
+## 2 已证事实（`integrate-20261014@b1008b4`）
+- 现有命令 `/radar_munition`（权限 2）只有 `status`、`reset_metrics`、`prototype_on`、`prototype_off`（`munition/runtime/MunitionEvents.java:37-48`），**没有齐射命令**。
+- 旧齐射探针被撤回：`338a202` 里 `MunitionEvents.java:51,58` 引用了 `MunitionSalvoOps`，但这个类从没入库，分支编译不过（[C2 审查](2026-10-14-cr-c2-munition-leases.md)）；`9a0a41f` 把 `salvo` 撤掉（"G4 探针，不进本批"，旧参数 `kind 0..5`、`count 1..80`）。本机 `D:/5` 可能还留着未提交的 `MunitionSalvoOps`，**不许搬**，按本卡重写。
+- `status` 现在输出：`MunitionRuntime.report()`（`MunitionRuntime.java:429-431`）+ `MunitionServerTiming.report()` + `WeaponFlightChunkSupport.report(sl)`（`MunitionEvents.java:41-43`）。都是累计计数和 p95/p99，**没有按 kind 的当前数量、没有 p50、没有"现在有多少在等"**。
+- `MunitionMetrics`（`MunitionMetrics.java:4-8`）公开字段：`total/physics/collision` 计时、`impacts`、`invalidSteps`、`waitTimeouts`、`eventTimeouts`、各等待计数。`MunitionTiming` 是 1200 格环形缓冲，`percentile()` 只在调用时排序（`MunitionTiming.java:5-15`）。
+- `MunitionServerTiming` 量的是整服 tick 事件区间，不是挂钟 TPS（`MunitionServerTiming.java:9`）；`times`、`over50`、`ticks` 都是 private，只有拼好的字符串 `report()`（`:24-26`）。
+- 逻辑弹记录：`MunitionRuntime.records()` 只读视图（`MunitionRuntime.java:43`）；`MunitionRecord` 公开字段 `kind`、`virtual`、`waitingTerrain`、`pendingImpact`、`dudTicks`、`generation`、`state`（`MunitionRecord.java:12-47`）。
+- 接入条件：新弹只有在本维度 `enabled()` 为真、实体 `tickCount<=1`、类在 `MunitionTypes.CATALOG` 里时才被接管（`MunitionRuntime.java:80-85`）。`enabled` 是本维度 SavedData 布尔，默认 false，只有 `prototype_on` 会打开（`MunitionSavedData.java:14,20`；`MunitionEvents.java:47`）。
+- 弹种：kind 0 炸弹、1 火箭、2 中型炸弹、3 近距导弹、4 滑翔炸弹、5 组装导弹（`MunitionTypes.java:31-76`；`OrdinanceAssembly.java:12`）。实体由 `MunitionDefinition.create(level)` 生成（`MunitionDefinition.java:45-50`）。kind 5 的 profile 要从装配快照解析，缺快照会抛异常（`OrdinanceAssembly.java:44-57`）。
+- 存档：SavedData 名 `radaraddon_munition_runtime_v1`，键 `enabled`/`munitions`/`unread`（`MunitionSavedData.java:11,33-37`）；读档失败或重复 id 的记录进 `unread`（隔离，`:26-28`），`unread` 是 public。单条记录 schema `VERSION=3`（`MunitionCodec.java:9`），存位置/速度/四元数/elapsed/燃料/`impactPending` 等（`:13-45`）。
+- **读档会把 `generation` 加 1**（`MunitionCodec.java:82-84`），读回的记录一律 `virtual=true`；实体随区块卸载时 `onLeave` 也会 `generation++`（`MunitionRuntime.java:421-427`）。所以"前后对得上"不能比 generation 相等。
+- 等待上限：`WAIT_LIMIT_TICKS=200`、`EVENT_WAIT_LIMIT_TICKS=40`（`MunitionRuntime.java:31-32`），超时走 `isolateWait`（`:288-297`）。
+- 区块票：`AmmoChunkLeases.MAX_ACTIVE=512`、`MAX_ADDS_PER_TICK=8`（`AmmoChunkLeases.java:30,32`）；只读计数 `active(level)`（`:265`）、`pending(level)`（`:257`）、`rejected(level)`（`:299`），每次调用走一遍表。
+- 停服清理：`MunitionEvents.stop` → `MunitionRuntime.clearAll()`（`MunitionEvents.java:30`；`MunitionRuntime.java:38-42`）；维度卸载 `MunitionRuntime.clear`（`MunitionEvents.java:24-29`）。
+- 1.20.1 没有 `/tick freeze`，不能把世界停住再比。
+
+## 3 设计（定死）
+新包 `com.yourname.radaraddon.munition.stress`，全部顶层类。纯 Java 类不 import 任何 `net.minecraft`/`net.minecraftforge`，供测试直接编译。
+
+**A. 齐射 `/radar_munition salvo`**
+- 语法：`/radar_munition salvo <kind> <count> [spread] [speed] [seed]`，以及 `/radar_munition salvo mix <count> [spread] [speed] [seed]`。`kind` 取 0–4；`mix` 按 0,1,2,3,4 轮流。`count` 1–500，`spread` 0–64 格（默认 4），`speed` 0–400 m/s（默认 60），`seed` 默认 1001。权限沿用 `/radar_munition` 的 2。
+- 拒绝（`sendFailure`，不排队）：执行者不是玩家；kind 5（提示"组装导弹需要装配快照，本入口不支持"）；本维度 `enabled()` 为假（提示先 `/radar_munition prototype_on`，**不自动打开**，那会写存档）；本维度已有未发完的齐射。
+- 纯类 `MunitionSalvoPlan`：`static List<MunitionSalvoShot> plan(double ox,double oy,double oz,double lx,double ly,double lz,int[] kinds,int count,double spread,double speed,long seed)`。`MunitionSalvoShot` 是顶层 record `(int kind,double x,double y,double z,double vx,double vy,double vz)`，速度单位 m/s。规则：起点 = 眼睛 + 视线×6；在垂直视线的平面内用 `new java.util.Random(seed)` 均匀撒在半径 `spread` 的圆内；速度 = 视线单位向量×`speed`。参数越界抛 `IllegalArgumentException`。
+- MC 类 `MunitionSalvoQueue`：每维度一个队列，在 `TickEvent.LevelTickEvent` END 每 tick 最多生成 **25** 发：`def.create(level)` → 按速度设朝向 → `setDeltaMovement(v/20)` → 是 `Projectile` 就 `setOwner(player)` → `level.addFreshEntity`。生成失败 `LOGGER.warn` 带堆栈，`failed++`，继续下一发。`LevelEvent.Unload` 清该维度队列，`ServerStoppedEvent` 清全部。
+- 成功提示 + `LOGGER.info`：`MUNSALVO kind=<k|mix> count= spread= speed= seed= origin=x,y,z look=x,y,z perTick=25`。
+
+**B. 状态 `MUNSTAT` 行**
+- `status` 原有中文那行**一字不改**，后面换行追加一行 `MUNSTAT …`，同时 `LOGGER.info` 同一行。只在执行命令时计算一次，不进 tick。
+- 纯类：顶层 record `MunitionStatRow(int kind,boolean virtual,boolean waitingTerrain,boolean pendingImpact,boolean dud)`；`MunitionStatLine.count(Iterable<MunitionStatRow>)` 返回计数，状态**互斥**按顺序判：`dud`（`dudTicks>0`）→ `waitEvent`（`pendingImpact`）→ `waitTerrain`（`waitingTerrain`）→ 其余 `flying`。`virtual` 单独计。`MunitionStatLine.line(...)` 按下面固定顺序拼：
+  ```
+  MUNSTAT t=<gameTime> dim=<维度id> total= k0= k1= k2= k3= k4= k5= flying= waitTerrain= waitEvent= dud= virtual= quarantine= tickets= ticketsPending= ticketsRejected= rtP50= rtP95= srvP50= srvP95= srvOver50= impacts= waitTimeouts= eventTimeouts= invalid= salvoQueued= salvoFailed=
+  ```
+- 数据来源：行 ← `MunitionRuntime.get(level).records()`；`quarantine` ← `MunitionSavedData.get(level).unread.size()`；`tickets*` ← `AmmoChunkLeases.active/pending/rejected`；`rtP50/rtP95` ← `metrics.total.percentile(.5/.95)`；`srv*` ← 给 `MunitionServerTiming` 新加的只读 `percentile(double)`、`over50()`、`ticks()`；`impacts` 等 ← `metrics` 公开字段；`salvo*` ← `MunitionSalvoQueue`。毫秒保留 3 位小数，`Locale.ROOT`。
+
+**C. 存档核对 `/radar_munition savecheck`**
+- `savecheck`：置位"已布防"（静态布尔，服务端线程），提示"现在保存并退出，再进同一个存档"。`savecheck result`：打印最近一次 `MUNSAVE` 行（没有就说没有）。
+- 纯类：顶层 record `MunitionSaveRow(String dim,UUID id,int kind,long generation,double px,double py,double pz,double vx,double vy,double vz,double elapsed,double fuel,int dudTicks,boolean pendingImpact)`；`MunitionSaveCheck.toCsv/fromCsv`（double 用 `Double.toString`，往返必须逐位相等）；`MunitionSaveCheck.compare(before,after)` 返回顶层 record `MunitionSaveResult(int before,int after,int matched,int missing,int extra,int changed,int generationNotNewer,int duplicate)`，`line(int quarantine)` 输出：
+  ```
+  MUNSAVE before= after= matched= missing= extra= changed= genNotNewer= duplicate= quarantine=
+  ```
+  按 `(dim,id)` 配对。`changed`：kind、px..vz、elapsed、fuel、dudTicks、pendingImpact 任一不**逐位相等**。`genNotNewer`：after.generation ≤ before.generation（读档应 +1，只要求变大，不要求正好 +1）。`duplicate`：同一侧出现重复 `(dim,id)`。
+- MC 类 `MunitionSaveCheckEvents`（`@EventBusSubscriber` FORGE）：
+  - `ServerStoppingEvent`：已布防才做。对 `server.getAllLevels()` 里每个 `isLiveMinecraftLevel` 的维度，从 `MunitionSavedData.get(level).records` 取未终止的记录（和 `save()` 同一过滤），写 `<游戏目录>/logs/radar_munition/savecheck-<存档文件夹名>-before.csv`，然后撤防。停服路径不在 tick 里，允许同步写。
+  - `ServerStartedEvent`：存在对应 `-before.csv` 才做。对所有维度读 `MunitionSavedData.get(level).records`，`quarantine` = 各维度 `unread.size()` 之和；比较；写 `-after.csv`、`-result.txt`；`LOGGER.info` MUNSAVE 行；把 before 文件改名加时间戳，免得下次重用。
+  - `ServerStoppedEvent`：撤防、清空最近结果。
+- 只读：只读 SavedData 里的记录，不改任何字段，不 `setDirty`。
+
+**D. 其他**
+- 存档 / 网络 / 注册 ID：都不改。不新增 SavedData 键。
+- 明确不做：G1 场景 3–6（切维度/切存档、双人、专用服、Spark）；kind 5 齐射；改阈值；改 `status` 原有中文行；性能优化。
+
+## 4 验收（不许删改；要改先在卡上申请）
+**A. 代码（审查者逐条核）**
+1. 新增 `tools/ai/test_munition_stress.py`，用 javac 编译**真实的** `MunitionSalvoShot`、`MunitionSalvoPlan`、`MunitionStatRow`、`MunitionStatLine`、`MunitionSaveRow`、`MunitionSaveResult`、`MunitionSaveCheck`（不许为它们写替身）：
+   - 齐射：同 seed 两次结果逐项相等；换 seed 不同；`count=500` 得 500 发；每发偏离视线轴 ≤ spread；`|v| = speed`（误差 1e-9）；`mix` 的 kind 序列是 0,1,2,3,4,0…；`count` 0/501、`spread` 65、`speed` 401 抛 `IllegalArgumentException`。
+   - 状态：一条既 dud 又 pendingImpact 的记录只算 dud；k0..k5 之和 = total；flying+waitTerrain+waitEvent+dud = total；固定输入下 `line()` 与期望字符串逐字相等。
+   - 存档核对：两边相同 → matched=n、其余 0；少一条 → missing=1；多一条 → extra=1；**条数相同但 id 不同 → missing=1、extra=1**；px 差 1e-9 → changed=1；after.generation 等于 before → genNotNewer=1；after 重复 id → duplicate=1；CSV 往返后 double 逐位相等。
+   - **回归演示**：把 `compare` 改成只比条数，"条数相同但 id 不同"那条失败；把状态判定改成不互斥，"只算 dud"那条失败。两次失败输出贴第 6 段。
+2. 现有 `tools/ai/test_munition_*.py` 全部通过，逐个写通过数；不放宽、不删已有断言。
+3. `git diff b1008b4 --stat` 里 `MunitionRuntime.java`、`AmmoChunkLeases.java`、`MunitionCodec.java`、`MunitionSavedData.java`、`MunitionTypes.java`、`MunitionNetwork.java` 为空；`MunitionEvents.java` 只动 `commands`；`MunitionServerTiming.java` 只加 getter。
+4. 没有新代码在 tick 里遍历全部记录或做文件 IO（审查者读 diff 确认；队列每 tick ≤25 发）；新静态状态（齐射队列、布防标志、最近结果）在维度卸载/停服时清掉。
+5. Grok 4.6 本机 `compileJava --offline` 与 `reobfJar --offline`（sealCores 成功）输出末几行。
+
+**B. 实测（合并部署后；用户跑，Grok 4.6 整理）**
+准备：新建单人世界（普通地形，种子写进表），开作弊；`/radar_munition prototype_on`；每个场景前 `/radar_munition reset_metrics`。站在离地 100 格的柱子上。每个场景记三次 `MUNSTAT`：开火前、最后一发生成后 3 秒（峰值）、`total` 回到 0 时（120 秒还没回 0 就记那一刻，并记"滞留"）。场景结束跑 `python tools/ai/workspace.py log <latest.log> --match radaraddon`，记新的错误组数。
+- 场景 1（吞吐）：
+  - 1a：kind 0、1、2、3、4 各一次 `salvo <k> 200 8 60 1001`，平视。
+  - 1b：`salvo mix 500 8 60 1001`，平视，陆地。
+  - 1c：同 1b，站在深海上空。
+  - 1d：`salvo mix 500 8 200 1001`，仰 30°（打远、跨区块、大部分转虚拟）。
+  - 判定（只判正确性，性能先只记不设线）：不崩；`quarantine=0`；`salvoFailed=0`；120 秒内 `total` 回 0；radaraddon 新错误组 0。
+- 场景 2（存档退出重进）：
+  - 2a：`savecheck` → `salvo mix 500 8 120 1001`（仰 30°）→ 等 `salvoQueued=0` → Esc 保存并退出 → 重进同一存档 → `savecheck result`。
+  - 2b：同 2a，但 `speed=200`，退出前 `MUNSTAT` 的 `virtual>0`。
+  - 判定：`MUNSAVE` 行 `missing=0 extra=0 changed=0 genNotNewer=0 duplicate=0 quarantine=0`，`before` 等于退出前最后一次 `MUNSTAT` 的 `total`（允许最后一次 MUNSTAT 之后又有弹落地：差额写明）；重进后 `impacts` 最终值 ≤ `after`（没有重复爆炸）；120 秒内 `total` 回 0。
+- 记录表（Grok 4.6 填进第 6 段，一个场景一行）：
+  | 场景 | jar 提交 | 世界种子 | 前 MUNSTAT | 峰值 MUNSTAT | 末 MUNSTAT | 回 0 用时 s | MUNSAVE（场景 2） | 新错误组 | 判定 | 原始日志路径 |
+  |---|---|---|---|---|---|---|---|---|---|---|
+
+## 5 自检（交付前逐条勾）
+- [ ] 已推送，提交号：
+- [ ] 编译通过（Grok 4.6 本机命令 + 输出末几行）
+- [ ] 验收 1 通过数；两条回归演示的失败输出
+- [ ] 验收 2 各文件通过数；失败照实写
+- [ ] 无吞异常；新静态状态在维度卸载/停服时清理
+- [ ] 协议 / 存档键 / 注册 ID：未改
+- [ ] `git merge-tree --write-tree origin/integrate-20261014 HEAD` 冲突列表
+- [ ] 验收 3 的 `git diff --stat` 输出
+- [ ] `docs/ai/MODULES.md` 弹药行已加"新增弹种前先跑 EW-10 场景 1–2"
+
+## 6 结果（执行者填）
+
+## 7 风险与未知
+- `ServerStoppingEvent` 一定在世界停止 tick 之后、存档写盘之前触发——这是按 Forge 1.20.1 行为推断，仓库里没有 Forge 源码可核。执行者要在 Forge 47 源码或实际日志里确认顺序；如果顺序不对，`before` 不等于存盘内容，停下写第 6 段，不要放宽比较。
+- 停服时实体卸载会触发 `onLeave`，改 `entityData`/`generation`/`virtual`，但不改位置速度；所以比较不含这三项（generation 只要求变大）。
+- kind 3 近距导弹没有目标时怎么飞（直飞、自毁还是哑弹）没核，按实际记录。
+- `prototype_on` 默认关、按维度存。三包的存档里是否打开过不知道，所以"kind 2–5 已经在三包里跑"不一定成立——本卡在新世界里测，不回答这个问题。
+- 25 发/tick 是拍的数，目的是 500 发在 1 秒内打完又不把单个 tick 撑爆；审卡可改。
+- `MunitionServerTiming` 只量 tick 事件区间；挂钟 MSPT 以 F3 / `/forge tps` 截图为辅，不当判定。
+
+## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）

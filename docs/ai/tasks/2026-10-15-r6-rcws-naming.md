@@ -1,0 +1,132 @@
+# R6 武器站命名统一 + 旧遥控站隐藏
+
+> 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
+> 零返工一次通过 +5（小卡）；改了语言键、注册 ID 或表外文字，按返工 −5。
+
+- 状态：草稿（待审卡）
+- 来源：[PL-002](../plans/PL-002-rcws-20261015.md) R6（用户 2026-10-15 拍板：旧遥控站隐藏；随 PL-001 #13 正式化）
+- 执行：Grok 4.6 / xhigh（本机，构建部署档的"小实现卡"）；允许替代：Grok 4.7 / xhigh
+  - 为什么不是 D 档 Haiku：隐藏创造栏要改游戏代码（`RadarAddonCreativeTabs.hidden`），容器标题也要改 `RcwsStationOpener`。按 ROSTER，D 档不碰游戏代码。另外验收要求本机 `compileJava` 和进游戏，云端会话做不到（`libs/` 不入库）。改动只有两处，用不着 Grok 4.7。
+- 准入：EW-01 已合进 `integrate-20261014`（两卡都改 `zh_cn.json`/`en_us.json`）；本机 `D:/5` 能 `compileJava --offline`、能进游戏（`runClient` 或整合 jar）、能推送 GitHub
+- 审查：Claude Opus 5.5 / 高（不是本卡作者会话）；专责验收：无
+- 基线：事实核对于 `integrate-20261014@b1008b4`；**开工基线 = EW-01 合入后的 `origin/integrate-20261014` 头**（开工时写进第 6 段）｜分支名：`r6-rcws-naming`
+- 部署：本卡不部署；合并整合线后由 Grok 4.6 随下一次部署
+- 相关技术卡：已查，无
+- 不许碰：注册 ID、语言**键**（只改值）、方块实体类型、存档键、网络包；`RcwsStationScreen.java`（UI-002 在改）；`RcwsStationMenu.java`、`ModernCannonScope*`（R0 范围）；R2/R3 范围；`LaserTargetingPodBlock` / `LaserTargetingPodBlockEntity` / `EoRackDevice` 的行为
+
+## 1 目标与玩家可见结果
+三个武器站的方块、物品、容器用同一套名字；旧的「激光瞄准吊舱」不再出现在创造栏，名字带"（已弃用）"，提示文字告诉玩家改用什么。已放置的照常工作，旧存档照常读。
+怎么看出来：创造栏搜"激光瞄准"搜不到；`/give` 拿得到，物品名和提示都写着已弃用；进武器站界面时，容器标题就是这个站的方块名。
+
+## 2 已证事实（`origin/integrate-20261014@b1008b4`）
+**注册（`RadarAddonMod.java`）**
+| 站 | 方块 / 物品 / BE 注册 | 注册名 |
+|---|---|---|
+| 机炮吊舱 | `:1146` `CANNON_TURRET`、`:1149` `CANNON_TURRET_ITEM`、`:1152` `CANNON_TURRET_BE` | `cannonturret` |
+| 机枪站 | `:1158` `MG_RCWS`、`:1161` `MG_RCWS_ITEM` | `weaponcontrolsystem_2` |
+| 重机炮站 | `:1164` `HEAVY_RCWS`、`:1167` `HEAVY_RCWS_ITEM` | `heavycannonweaponstation` |
+| 重机炮炮管 | `:1170` `HEAVY_RCWS_BARREL`、`:1173` `HEAVY_RCWS_BARREL_ITEM` | `heavycannonweaponstationbarrel` |
+| 两站共用 BE | `:1176-1177` `RCWS_BE` | `rcws_station` |
+| 过时遥控站 | `:1412` `LASER_TARGETING_POD_BLOCK`、`:1418` `LASER_TARGETING_POD_ITEM`、`:1567` `LASER_TARGETING_POD_ENTITY` | `laser_targeting_pod` |
+
+`CannonTurretBlockEntity extends RcwsStationBlockEntity`（`rcws/CannonTurretBlockEntity.java:11`），三站都走 `RcwsStationOpener.openFromBlock`。
+
+**语言值（现值）**
+| 键 | zh_cn 行 / 值 | en_us 行 / 值 |
+|---|---|---|
+| `block.`/`item.radaraddon.weaponcontrolsystem_2` | 76 / 843：机枪遥控武器站 | 73 / 802：MG Remote Weapon Station |
+| `block.`/`item.radaraddon.heavycannonweaponstation` | 77 / 844：重型机炮遥控武器站 | 74 / 803：Heavy Cannon Remote Station |
+| `block.`/`item.radaraddon.heavycannonweaponstationbarrel` | 78 / 845：重型机炮炮管 | 75 / 804：Heavy Cannon Barrel |
+| `block.`/`item.radaraddon.cannonturret` | 75 / 842：轻型机炮吊舱 | 72 / 801：Light Cannon Pod |
+| `container.radaraddon.rcws` | 666：遥控武器站 | 639：Remote Weapon Station |
+| `block.`/`item.radaraddon.laser_targeting_pod` | 50 / 829：激光瞄准吊舱 | 50 / 791：Laser Targeting Pod |
+| `block.radaraddon.laser_targeting_pod.tooltip` | 51：过时遥控站，仍可用 | 51：Legacy gimbal station (still works) |
+
+上表每个键在两个文件里都只出现一次（用 `object_pairs_hook` 核过）。zh_cn 全文另有 2 个重复键，与本卡无关。只有这两个语言文件。
+
+**界面与容器标题**
+- 界面标题是写死的字面量：`client/screen/RcwsStationScreen.java:389` `pod ? "机炮吊舱" : (heavy ? "重型机炮遥控" : "机枪遥控")`，和方块名对不上。这一行在 `renderBg` 里，归 [UI-002](2026-10-15-ui002-rcws-screen.md)（只许改 `renderBg`/布局；它的规格写的是标题栏左边显示"站全名 + 型号码 + 本船名"）。
+- 容器标题：`rcws/RcwsStationOpener.java:77-80` `getDisplayName()` 固定返回 `container.radaraddon.rcws`；构造器 `:26`；`openFromBlock` `:63-74` 里有 `level` 和 `stationPos`，`:71` `new RcwsStationOpener(station, scope)`。
+
+**创造栏（`RadarAddonCreativeTabs.java`）**
+- `:58` `fillSensors` 列了 `LASER_TARGETING_POD_ITEM`；`:74-75` `fillShip` 列了三站和炮管。
+- `:253-264` `appendLeftovers` 会把所有 `radaraddon:*` 物品补到末尾，所以光从列表里删掉不够。
+- `:266-295` `hidden(path)` 是隐藏名单；`:315-318` `add()` 遇到隐藏的物品只记进 `seen`、不放进创造栏。**往 `hidden()` 加一行，两条路径都会生效。**
+- 创造栏注册在 `RadarAddonMod.java:1638-1639`。
+
+**旧遥控站仍在用（隐藏后不能坏）**
+- 提示文字：`block/LaserTargetingPodBlock.java:111-115` `appendHoverText` 用 `block.radaraddon.laser_targeting_pod.tooltip`（灰色）。`ElectroOpticalPod2Block extends LaserTargetingPodBlock`（`:29`），但它在 `:83` 重写了 `appendHoverText`，不会继承这条弃用提示。
+- `eo/EoRackDevice.java:23,33`：挂架导引头用 `LASER_TARGETING_POD_BLOCK` 的默认状态当内存里的显示状态；`wingman/LoyalWingmanEntity.java:837`、`LoyalWingmanGlueScan.java:290` 认这个方块；`AirborneFcrBlockEntity:347,634`、`AirborneRadarBlockEntity:1787` 认它的 BE。所以方块、物品、BE 都必须留在注册表里。
+- 配方：`data/` 下这 5 个方块只有战利品表（`loot_tables/blocks/*.json`），没有配方。隐藏之后只能靠 `/give` 拿到，或者拆已经放置的方块拿回。
+- 方块名会显示在别处：`blueprint/BlueprintShipAnalysis.java:246`、`BlueprintIO.java:342`、挂架终端 `bread/procedures/Rackcontrolterminalblockname*Procedure.java:24`。已放置的旧遥控站在这些地方会显示"（已弃用）"，这是预期。
+- 写死的文字不在本卡范围：`cannon/ModernCannonScopeInteract.java:45` 与 `item/ModernCannonScopeItem.java:51` 的"已绑定遥控武器站"（R0 范围，泛称）；`client/lesson/LessonGear.java:140` 已经写着"不是过时的激光瞄准吊舱"，与本卡一致。
+
+## 3 设计（定死）
+**A. 新旧名对照（只改值，键与注册 ID 不动）**
+命名规则：站 =「<武器>遥控武器站」/「<Weapon> Remote Weapon Station」；吊舱保留「吊舱 / Pod」；界面标题和容器标题都等于方块名。
+| 键 | zh_cn 新值 | en_us 新值 |
+|---|---|---|
+| `block.`/`item.radaraddon.weaponcontrolsystem_2` | 机枪遥控武器站（不变） | MG Remote Weapon Station（不变） |
+| `block.`/`item.radaraddon.heavycannonweaponstation` | 重型机炮遥控武器站（不变） | **Heavy Cannon Remote Weapon Station** |
+| `block.`/`item.radaraddon.heavycannonweaponstationbarrel` | 重型机炮炮管（不变） | Heavy Cannon Barrel（不变） |
+| `block.`/`item.radaraddon.cannonturret` | 轻型机炮吊舱（不变） | Light Cannon Pod（不变） |
+| `container.radaraddon.rcws` | 遥控武器站（不变，只作后备） | Remote Weapon Station（不变） |
+| `block.`/`item.radaraddon.laser_targeting_pod` | **激光瞄准吊舱（已弃用）** | **Laser Targeting Pod (Deprecated)** |
+| `block.radaraddon.laser_targeting_pod.tooltip` | **已弃用：新装请用光电吊舱II型；已放置的照常可用** | **Deprecated: use Electro-Optical Pod II for new builds; placed pods keep working** |
+| 界面标题（UI-002 画） | 机枪遥控 → 机枪遥控武器站；重型机炮遥控 → 重型机炮遥控武器站；机炮吊舱 → 轻型机炮吊舱 | — |
+括号用全角"（）"（zh）和半角"()"（en）。
+
+**B. 隐藏旧遥控站**（`RadarAddonCreativeTabs.java`）
+- 只在 `hidden(path)` 里加一行 `|| "laser_targeting_pod".equals(path)`。
+- `:58` 列表里的 `LASER_TARGETING_POD_ITEM` **不删**：`add()` 在 `:315-318` 已经会跳过隐藏物品，隐藏名单只保留 `hidden()` 这一处。
+- 不改注册、不改 BE、不改方块行为、不加配方。
+
+**C. 容器标题取方块名**（`RcwsStationOpener.java`）
+- 加字段 `private final Component title;`。新增三参构造 `RcwsStationOpener(BlockPos station, BlockPos scope, Component title)`；原来的两参构造保留，委托给三参构造，title 传 `null`。
+- `openFromBlock` 在 `:71` 改为传 `level.getBlockState(station).getBlock().getName()`（服务端线程，同步调用，不额外访问区块）。
+- `getDisplayName()`：`title != null` 时返回 `title`，否则返回 `Component.translatable("container.radaraddon.rcws")`。
+- 网络包、菜单类型、`RcwsStationMenu` 都不动。客户端屏幕的 `this.title` 会变成方块名；屏幕上画不画它由 UI-002 决定。
+
+**D. 测试**：新增 `tools/ai/test_r6_naming.py`（只用 Python 标准库），读工作树里的两个正式语言文件：
+1. 表 A 每个键的值逐字相等；
+2. 两个文件的键集合与开工基线完全一致（基线文件用 `git show <基线>:<路径>` 取），一个不多一个不少；
+3. 表 A 里的键都没有重复（`object_pairs_hook`）；
+4. 两个文件都能被 `json.loads` 读入。
+
+**明确不做**：`RcwsStationScreen.java:389` 的标题字面量（归 UI-002，见第 7 段）；JEI 隐藏；删除或迁移旧遥控站；改"已绑定遥控武器站"等 Java 写死文字；三站 tooltip 改写。
+
+## 4 验收（不许删改）
+1. `python tools/ai/test_r6_naming.py` 通过（贴输出）。**交付时演示：把 `zh_cn.json` 临时换回基线版本再跑，测试失败**（贴失败输出，然后恢复）。
+2. `git diff --stat <开工基线>..HEAD` 只有：`zh_cn.json`、`en_us.json`、`RadarAddonCreativeTabs.java`、`RcwsStationOpener.java`、`tools/ai/test_r6_naming.py`、本卡。
+3. 键名不变：`git diff -U0 <开工基线>..HEAD -- '*.json' | grep '^[-+] ' | sed 's/:.*//' | sort | uniq -u` 输出为空（贴输出）。
+4. 注册 ID 不变：`git diff <开工基线>..HEAD -- src/main/java/com/yourname/radaraddon/RadarAddonMod.java` 为空。
+5. `compileJava --offline` 通过（贴末几行）。
+6. 游戏内（本机 `runClient` 或整合 jar；交整合卡实测清单）：
+   - a. 创造栏翻遍本模组页、搜"激光瞄准"和"Laser Targeting"：看不到旧遥控站；三个站和重机炮炮管仍在原位置（截图）。
+   - b. `/give @s radaraddon:laser_targeting_pod` 能拿到；物品名是"激光瞄准吊舱（已弃用）"，悬停提示是表 A 的新文字（截图）。放下后右键照常进光电画面。
+   - c. 旧存档：先用开工基线的 jar 建档，在地面放一个旧遥控站，在 VS 船上放旧遥控站 + 三个武器站各一个，存档退出；换 R6 的 jar 读同一存档：方块都在、都能用（旧遥控站能进光电，三站能开界面）；日志里没有 `Missing`/`Unknown block entity`/`radaraddon:laser_targeting_pod` 相关的报错（贴日志 grep 结果）。
+   - d. 三站各开一次界面：容器标题（`this.title`，可用调试输出或 UI-002 合入后直接看）分别是"机枪遥控武器站""重型机炮遥控武器站""轻型机炮吊舱"。
+   - e. 挂架导引头（EO 挂架）进镜照常（这条路径用旧遥控站的方块状态）。
+   - f. 英文语言下，重机炮站叫 "Heavy Cannon Remote Weapon Station"，旧遥控站叫 "Laser Targeting Pod (Deprecated)"。
+
+## 5 自检（交付前逐条勾）
+- [ ] 已推送，提交号：
+- [ ] 开工基线提交号（含 EW-01 合并提交）：
+- [ ] 编译通过（命令 + 输出末几行）
+- [ ] `test_r6_naming.py` 通过数；在基线语言文件上失败的输出
+- [ ] 无吞异常；没有新增静态状态
+- [ ] 协议 / 存档键 / 注册 ID：未改
+- [ ] 与整合线冲突文件（`git merge-tree --write-tree origin/integrate-20261014 HEAD`）；特别注意与 N1（同改语言文件）的冲突
+- [ ] 没碰 `RcwsStationScreen.java`、`RcwsStationMenu.java`
+
+## 6 结果（执行者填）
+
+## 7 风险与未知
+- **界面标题统一要 UI-002 配合**：`RcwsStationScreen.java:389` 在 UI-002 的范围里，本卡不改。要让玩家在界面上看到统一后的名字，UI-002 标题栏的"站全名"应该画 `this.title`（本卡 C 节之后它就是方块名），不要再写死字面量。这一点需要在 UI-002 卡上补一句（用户或写卡人定）；在那之前，界面上仍显示旧的写死标题。
+- JEI 一类的配方查看器可能照样列出旧遥控站（本模组没有 JEI 插件；JEI 默认列出全部注册物品，未核实），本卡不处理。
+- 玩家背包和箱子里已有的旧遥控站会直接显示新名字，这是预期。
+- 吊舱名沿用"轻型机炮吊舱"，用户口头叫它"机炮吊舱"。如果要改成"机炮吊舱"，只改表 A 一格（用户定）。
+- N1 也在 EW-01 之后改这两个语言文件。两卡改的行不相邻，文字冲突的可能小，合并顺序不限。
+- 验收 6c 必须用开工基线（不是 R6 分支）的 jar 建档，否则不算旧档验证。
+
+## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）

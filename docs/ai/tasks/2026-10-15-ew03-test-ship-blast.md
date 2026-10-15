@@ -1,0 +1,165 @@
+# EW-03 实测 A：炸弹/导弹打船掉块
+
+> 给执行者：这张卡就是你的提示词。第 3 段步骤已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
+> 本卡不改代码。每一发都要有日志原文；"看起来碎了"不算证据。报告与事实不符、删验收、没推送说推送，扣分比返工重（[scoreboard](../scoreboard.md)）。
+
+- 状态：草稿（待审卡）
+- 来源：[PL-001](../plans/PL-001-review-20261015.md) #3；对应[整合卡](2026-10-14-integrate-jar.md)实测第 4 项前半（打船）。整合卡以 `origin/integrate-20261014` 上的版本为准
+- 执行：用户实测（进游戏操作、截图）+ Grok 4.6 / xhigh（读日志、配对每一发、填第 6 段、写 TK-001 复发记录、推送）；允许替代：无
+- 失败去向：A 档 Claude Fable 5.1 / 最高 出根因卡。这是 TK-001 第 4 轮，PL-001 第 5 段定了"第 4 轮仍失败直接升 A 档，不再派 C 档"
+- 准入：[EW-02](2026-10-15-ew02-build-deploy.md) 部署完成；三包 jar 启动后 `latest.log` 都有 `Early Warning 1.0.0 build=` 身份行，且提交号与 [deploy-log](../deploy-log.md) 里 EW-02 记的提交一致。缺一项不许开测。Grok 能读本机三包日志、能推送 GitHub
+- 审查：Claude Opus 5.5 / 高（不是写本卡的会话，也不是执行会话）；专责验收：无
+- 基线：EW-02 部署的整合线提交（开测时把身份行贴第 6 段）；第 2 段事实按 `integrate-20261014@b1008b4` 核对｜分支名：无（不改代码）
+- 部署：不部署
+- 相关技术卡：[TK-001](../../../工作经验/tech/TK-001-vs-shipyard-blast.md)（本卡就是它的第 4 轮复测）
+- 不许碰：任何源码、jar；第 3 段指定的测试存档以外的存档；文档只许改本卡第 6 段和 TK-001「复发记录」
+
+## 1 目标与玩家可见结果
+炸弹和导弹打中 VS 船，命中处的**外壳**当场开洞（不是只碎内部部件），船上方块不变成掉落物。每一发在日志里都有一行结论，末尾是 `-> ok`。先打冻结（不动）的 AI 船，排除 C9 战术 AI 躲避造成的干扰；再打正在活动的 AI 船。
+看得见：命中处外壳出现缺口，能看进船内；`latest.log` 每发一行 `[weapon-destruction] blast … -> ok`；`/radar_destruction status` 的 `jobs` 回到 0。
+
+## 2 已证事实（`integrate-20261014@b1008b4`）
+**日志结论行（DestructionTrace）**
+- 格式（`destruction/DestructionTrace.java:28`）：
+  `[weapon-destruction] blast <id前8位> at <x> <y> <z> power=<p> rays=<n> ships=[<船id,…>] dropped=[<船id,…>] dosed=<n> shipDosed=<n> filtered=<n> stale=<n> broken=<n> shipBroken=<n> ticks=<n> -> <结论>`
+  坐标是世界坐标（入口先换算：`destruction/WeaponDestruction.java:60-64`）。
+- 什么时候打这一行（`DestructionTrace.java:18-19`）：碰到了船（`ships` 或 `dropped` 非空，或 `shipDosed>0`），或者有剂量但一块没碎。**普通地面爆炸碎了方块不打这一行。**
+- 结论 6 种，按顺序判（`DestructionTrace.java:21-26`；含义见类注释 `:5-8`）：
+  - `ship-dropped`：船在范围里但一直没拿到船域，等满 `SHIP_WAIT_TICKS`=100 tick 后跳过（`destruction/WeaponDestructionService.java:156-157`）
+  - `no-dose`：没有任何格吃到剂量
+  - `all-filtered`：吃到剂量的格全被保护监听器过滤
+  - `below-break`：一块都没碎（剂量不到破坏线）
+  - `ship-unbroken`：碎了别的，但船上一块没碎
+  - `ok`：船上碎了
+- 任务结束时才打；接触任务（单格动能命中）不打（`WeaponDestructionService.java:351,366-377`）。
+- 同前缀、也算"这一发结论"的另外三种行：
+  - `[weapon-destruction] blast start cancelled by an ExplosionEvent.Start listener: source=<类名> at x y z`：有监听器取消，整发不炸（`WeaponDestruction.java:97-99`）
+  - `[weapon-destruction] blast <id8> at x y z breaks no blocks: <原因>`，原因只有 `CBC damageRestriction forbids explosive block damage` 或 `no-grief / strike-zone protection at the weapon`（`WeaponDestructionService.java:108-110,381-385`）。**每 1200 tick（1 分钟）最多打一次**（`:382`）
+  - `[RadarAddon WARN] [weapon-destruction] ship <id> has no transform; blast at storage <坐标> abandoned`：船坐标换不出来，放弃这一发（`destruction/BlastWorldPoint.java:26`，前缀见 `RadarAddonLog.java:44-46`）
+**命令**
+- `/radar_destruction status`（权限 2）：回显并写进 latest.log，字段 `jobs submitted finished duplicate unknown applied stale visits commits globalUs activeP95Us maxUs maxDelayTicks serverAverageMSPT`（`destruction/DestructionDiagnostics.java:15-19`，`WeaponDestructionService.java:410`）。
+- `/radar_diag shipdamage <船id>`（权限 2）：`ship <id> kind=BLOCKS amount=<n> attacker=<…> … lost=<…>`（`diag/RadarDiagCommands.java:32-36`，`combat/ShipDamageLedger.java:121-142`）。账本只在内存。
+- `/vsphys unfreeze`（权限 3）：本维度**所有**船取消 static，并清 QoS 冻结标记（`vs2/PhysicsDiagCommands.java:141,485-489`，`vs2/ShipQosManager.java:156-173`）。
+- **本模组没有"冻结某一条 AI 船"的命令**：`/vsphys calm` 跳过 AI 船和玩家附近的船（`ShipQosManager.java:194-231`，`:215`）；`TaovAiBridge.setShipStatic` 只在竞技场倒计时里被调用（`arena/ArenaOps.java:653,783`），没有命令入口；C9 战术层没有开关（`ai/TacticalConfig.java` 全是常量）。
+- `/vsphys ops ai <100-400>`：只加快 TAOV 刷船（`PhysicsDiagCommands.java:613-621`）。
+**武器与按键**
+- 航空炸弹（`BombtansheEntity.java:71,78` → `BombexplodeProcedure`）、激光/复合制导炸弹（`Jdam1tansheEntity.java:70,76`、`Jdam2TansheEntity.java:71,77` → `MediumBombexplodeProcedure`）、空对地导弹（`Agm1tansheEntity.java:75` → `AgmexplodeProcedure`）都走 `WeaponDestruction`。
+- 座舱：`,` 上一挂架、`N` 下一挂架、`X` 发射（航弹/导弹点按 X）（`client/KeyBindings.java:94-98,146-158`；`client/screen/HeadTrackRenderer.java:250,269-276`）。`T` 进吊舱，吊舱里 `F` 锁定（`client/eo/EoKeys.java:15`）。
+**掉落物**：船上方块不掉落；地面每发最多 48 个（`destruction/DestructionDrops.java:9,18-20`）。
+**协议**：主通道 356（`network/RadarAddonNetwork.java:21`）；EO 通道 4（`eo/net/EoNetwork.java:10`）。
+**文件位置**：TK-001 和本卡只在 `docs-agent-workflow` 分支上，整合线上没有（`git ls-tree origin/integrate-20261014` 查不到 `工作经验/tech/`）。
+
+**TK-001 不变量（抄）**
+- 交给爆炸的任何位置，先经 `BlastWorldPoint.worldOrNull` 换成世界坐标（`WeaponDestruction` 所有入口已做）；换不了就放弃这次爆炸，不猜。
+- 方块按整格计剂量和衰减（同原版爆炸），不按碰撞盒长度。
+- 船域等待有上限（`SHIP_WAIT_TICKS`=100），过后跳过该船，地形照常。
+- 爆炸在船上一块没碎，必须在日志里留下 `[weapon-destruction] blast … -> <结论>` 一行（`DestructionTrace`）。
+
+**TK-001 无效试法（抄）**
+- 只把剂量改成整格、衰减仍按薄层厚度：正对爆心的格够了，斜射线从薄层后的空气穿过，面上只破 2 格（整块墙 118 格）。
+- 只看 `latest.log`：破坏服务原本不记日志，查不出卡在哪一步（因此加了 trace）。
+- 用"jar 里有这个类/方法"判断运行版本：同名 jar 多次覆盖，必须看部署日志提交号或启动协议行。
+
+**TK-001 复发记录（抄，本卡要往下续一行）**
+- 2026-10-14｜船坞坐标爆心｜`eo-fixes-20261014` d04156b
+- 2026-10-14｜薄 copycat 外壳｜e78c6d5
+- 2026-10-15｜炸弹打船一块不掉，运行 jar 不明｜加 trace facff2a，待用整合线 jar 复测
+
+**已知干扰**（PL-001 第 3 段第 5 条、第 4 段方案二）：整合包含 C9 战术层，AI 船会躲；打不中会被误读成破坏 bug，所以先打冻结船。
+
+## 3 测试步骤（定死）
+单机测（不用专用服）。用海猴包（`大冒险海权论V2.3 海猴V1.0`，第 3 轮就是在这个包里炸的船）。全程创造模式、开作弊、开 F3。
+
+**第 0 步 准入（Grok）**
+1. 用户启动海猴包，进第 1 步的存档。
+2. Grok 在 `<海猴包目录>/logs/latest.log` 里找 `Early Warning 1.0.0 build=` 那一行，和 deploy-log 里 EW-02 记的提交比对。没有这行或提交不一致：停，第 6 段写"准入失败"，不开测。
+3. 另外两包（TAOV2 Sea Power、2.3c）各启动一次到主菜单，同样核对身份行（只核对，不在那两包里测）。
+
+**第 1 步 存档与装备**
+- 存档：首选 10-15 第 3 轮炸船时用的那个海猴存档，**复制一份**（复制 `saves/<原名>` 为 `saves/EW03-<原名>`），只在副本里测。找不到就新建：创造、允许作弊、默认地形，飞到海上。
+- 飞机：带座舱，挂架至少有 **航空炸弹** 和 **空对地导弹（普通）**；有激光/复合制导炸弹也挂上（选测）。导弹靠吊舱 F 锁船后发射，或用坐标设置器。
+- 每一发**之前**，在聊天栏发一句：`EW03 #<发次> <地面|冻结|活船> <武器>`（例：`EW03 #4 冻结 航空炸弹`），用来在日志里配对。
+- 每一发**之后**（爆炸后等 10 秒）：
+  1. `/radar_destruction status`；
+  2. 截图命中处（能看出外壳有没有开洞），文件名 `EW03-<发次>.png`；
+  3. 结论行里 `ships=[…]` 有船 id 时，执行 `/radar_diag shipdamage <id>`。
+
+**第 2 步 对照：地面一发**（确认破坏系统本身在工作）
+- 在空地投一发航空炸弹。
+- 通过：地面有坑；`status` 的 `applied` 比前一次大、`jobs` 回到 0；**没有** trace 行（地面碎了块不打）。
+- 不通过：出现 `breaks no blocks` 或 `start cancelled`。停，写第 6 段，问用户（多半是 CBC 的 `damageRestriction` 配置或保护区），不往下测。
+
+**第 3 步 阶段一：冻结 AI 船**
+1. 找一条 TAOV AI 船（海上自然刷；等不到可 `/vsphys ops ai 400`，测完 `/vsphys ops ai 100` 恢复）。
+2. 冻结它。本模组没有这个命令（第 2 段），按顺序试：
+   - a. VS2 自带命令：聊天输入 `/vs ` 后按 Tab，看有没有 `set-static` 一类的子命令；有就把这条船设成 static，截图命令回显，并看它确实不动了（F3 坐标 10 秒不变）。
+   - b. a 不行：用一条**外壳是 Copycats+ 薄板**、不开动、没人驾驶的船当静止靶（自己造或船坞出库都行），第 6 段写明"替代靶，不是 AI 船"。它只验证 TK-001 根因 2（薄外壳剂量），AI 船留到阶段二。
+   - a、b 都做不到：跳过阶段一，第 6 段写原因，直接阶段二。
+3. 命中至少 6 发：航空炸弹 ≥3、空对地导弹 ≥3（有制导炸弹再加 2）。侧舷外壳、甲板各至少中一发。
+4. 用了 a 的，测完执行 `/vsphys unfreeze`（会解冻本维度所有船）。
+
+**第 4 步 阶段二：活船**
+- 同类 AI 船（最好同一条），正常航行或交战。命中至少 6 发，武器分布同阶段一。
+- 打偏的（日志里没有含这条船 id 的行、截图上爆点离船远）不算命中，单独记"未命中"次数，不算破坏失败。
+
+**第 5 步 存档重进**
+- 最后一发后 10 秒，退出到主菜单再进同一存档，`/radar_destruction status`：`jobs=0`。
+
+**第 6 步 Grok 整理**
+1. PowerShell：
+   ```powershell
+   Select-String -Path "<海猴包目录>\logs\latest.log" -Pattern '\[weapon-destruction\]|EW03 #|Destruction DDA'
+   ```
+   按聊天标记把每发和它后面的 `[weapon-destruction]` 行配起来。
+2. `python tools/ai/workspace.py log "<海猴包目录>\logs\latest.log"`，只贴新出现的 ERROR / 异常堆栈分组摘要。
+3. 填第 6 段表格，每发一行：
+
+   | 发次 | 阶段 | 武器 | 命中? | 结论行原文（或"无行"） | 外壳开洞?（截图名） | status 前→后 applied / jobs | shipdamage 输出 |
+   |---|---|---|---|---|---|---|---|
+
+4. 往 TK-001「复发记录」末尾加一行（格式见第 4 段第 7 条）。不改 TK-001 别的段，也不改技术卡索引；状态行由审查者下结论后改。
+5. 提交：在单独的 worktree 检出 `docs-agent-workflow`（不要在共享的 `D:/5` 里切分支），只提交本卡和 TK-001 两个文件，推到 `origin docs-agent-workflow`。推送被拒就 `pull --rebase` 后重推，不强推。
+
+**单发判据**
+- 通过：这一发正好一行 `DestructionTrace` 结论行，`ships=[…]` 含被打的船，末尾 `-> ok`，`shipBroken>0`；截图能看到外壳缺口；10 秒内 `jobs` 回 0；船周围没有新掉落物。
+- 不通过（任一）：结论不是 `ok`；命中了却一行 `[weapon-destruction]` 都没有；只有 `breaks no blocks` / `start cancelled` / `abandoned`；`ok` 但截图只碎了内部部件、外壳没开洞（记"ok 但外壳没破"，即 TK-001 轮 2 的症状）。
+
+## 4 验收（不许删改；要改先在卡上申请）
+每条：场景 → 期望 → 证明物；失败去向一律是"A 档 Claude Fable 5.1 根因卡，附第 6 段全部行"，不派 C 档。
+1. 准入：三包身份行原文 + deploy-log 的 EW-02 行，提交号一致。证明物：两处原文贴第 6 段。不一致不许测。
+2. 地面对照一发 → 有坑、`applied` 增长、`jobs` 回 0、无 trace 行。证明物：`status` 前后两行原文 + `EW03-<发次>.png`。
+3. 阶段一（冻结 AI 船或替代靶）≥6 发命中 → 每发都按第 3 段"单发判据"通过。证明物：第 6 段表格每发一行，含结论行原文和截图名。
+4. 阶段二（活 AI 船）≥6 发命中 → 每发都通过；"未命中"次数单独写明。证明物：同上。
+5. 不堆积、不崩：每发后 10 秒内 `jobs=0`；重进存档后 `jobs=0`；日志无 `Destruction DDA`，无崩溃报告。证明物：`status` 原文、第 6 步第 1、2 条输出。
+6. 船上不掉落：命中船后，船周围没有船体方块的掉落物。证明物：截图；有疑问时贴 `/execute if entity @e[type=minecraft:item,distance=..32]` 的回显（站在船旁执行）。
+7. TK-001 复发记录新增一行，格式：
+   `- <日期>｜EW-03 第 4 轮：冻结靶<AI船|替代靶> <ok数>/<命中数> ok，活船 <ok数>/<命中数> ok；失败结论 <结论×次数 或 无>｜build=<身份行12位提交>｜通过 / 未通过→A 档`
+   证明物：TK-001 的 diff。
+8. 第 6 段写明哪些项"游戏已验"、哪些"未运行"及原因（例如阶段一做不到冻结）。
+
+## 5 自检（交付前逐条勾）
+- [ ] 三包身份行与 deploy-log 一致（贴原文）
+- [ ] 每一发都有聊天标记，且配上了日志行；配不上的写明"无行"
+- [ ] 每发的截图名都在表里；截图在本机 `D:/5-tests/EW-03/`
+- [ ] 每发 `status` 前后都有
+- [ ] 阶段一用的是 a（VS2 命令，贴回显）还是 b（替代靶）写明了
+- [ ] TK-001 复发记录已加一行，格式符合第 4 段第 7 条
+- [ ] `git diff --stat` 只有本卡和 TK-001 两个文件（贴输出）
+- [ ] 已推送 `docs-agent-workflow`，提交号：
+- [ ] 第 4 段一字未改
+
+## 6 结果（执行者填）
+
+## 7 风险与未知
+- **冻结 AI 船没有本模组命令**（第 2 段已核）。VS2 是否有 `/vs set-static`、怎么选中某条船，本仓库里核不到（外部模组），要用户进游戏用 Tab 看。替代靶只验证薄外壳剂量，不验证 AI 船本身。
+- 设成 static 的船，破坏系统拿船域、坐标换算是否和航行时一样，没核实。阶段一通过、阶段二出 `ship-dropped`，这本身就是有效证据，交 A 档。
+- `breaks no blocks` 每分钟最多一行：连发时后几发可能没这一行。看到它就每发间隔 ≥60 秒再补测一次。
+- 身份行 `Early Warning 1.0.0 build=` 的格式来自 [EW-01](2026-10-15-ew01-identity-formal.md) 第 3 段设计，`b1008b4` 里还没有；以 EW-01 合并后的实际输出为准。
+- 只测单机。专用服如果没同步（EW-02 部署记录会写），不在专用服测；要测专用服，服务端和客户端日志的身份行都要贴，且必须同一提交（双端同 jar，全退再进）。
+- 聊天写进 `latest.log` 是原版行为，本仓库核不到；如果日志里找不到 `EW03 #`，改按时间戳配对，并在第 6 段注明。
+- `/radar_diag shipdamage` 的账本只在内存，退出世界就清，必须在同一局里查。
+- 截图是二进制，不入库；存本机 `D:/5-tests/EW-03/`，审查时由用户把截图发给审查会话。
+- C9 AI 船可能躲开，阶段二打不中不算破坏失败，"未命中"次数交 G6 对战基准（PL-001 #11）参考。
+- TAOV 长时间不刷 AI 船时，阶段二做不了，第 6 段写"未运行"，不能算通过。
+
+## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）
