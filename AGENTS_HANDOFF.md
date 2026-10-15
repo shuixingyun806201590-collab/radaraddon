@@ -6,7 +6,7 @@
 ## 当前任务与范围
 - `integrate-20261014` / Claude：[整合包卡](docs/ai/tasks/2026-10-14-integrate-jar.md)。main+cr-rework-half+ds-blocks-core+红外返修+C8/C9，协议356；**不含** G4。待 Grok 构建。
 - 吊舱：[G1–G6](docs/ai/tasks/2026-10-14-eo-tgp-feel-grok.md) 已合 main，运行待验。
-- 本会话 / Grok：**空闲，等新任务卡**。不占共享文件。不抢 G4/C8/C9。
+- 本会话 / Grok：`D:/5-ui002` [UI-002](docs/ai/tasks/2026-10-15-ui002-rcws-screen.md) `ui002-rcws-screen`。不占 RadarAddonNetwork / ShipYardOps。不抢 G4/C8/C9/红外。
 - `cr-rework-half`：C1/C2/C3/C10(3/4/6)/C7 审查通过，已进整合分支 `integrate-20261014`；[G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md) 部分通过。运行待验。
 - G4 / 他会话：[进行中](docs/ai/tasks/2026-10-14-cr-g4-pr1-regression.md)。勿抢。
 - C8 / C9 / 破坏 EO / 工坊 V2 / 导弹红外返修：勿抢。
@@ -24,6 +24,7 @@
 任务卡写明 owner/基线/文件范围；文件交接不是互斥锁。
 
 ## 最近结果（最多 3 条）
+- 2026-10-15：UI-002 武器站界面已画，`ui002-rcws-screen`，基线 `b1008b4`，不合 integrate。运行待验。
 - 2026-10-14：本会话空闲等新卡。返修在 `cr-rework-half` `f4d0d1f`，未合 main。
 - 2026-10-14：**G4 已回退**。三包现为 353（推断 `b5f7778`），不含 `dca0fef`/354。
 - 2026-10-14：Claude 二次审查通过 C1/C2/C3/C10(3/4/6)/C7；G5 部分通过。运行待验。

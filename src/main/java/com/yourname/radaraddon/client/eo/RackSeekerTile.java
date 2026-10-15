@@ -8,7 +8,7 @@ import com.yourname.radaraddon.client.MissileChaseCamController;
 import com.yourname.radaraddon.client.MitlFlightRoster;
 import com.yourname.radaraddon.client.display.MissileChaseFeedCapture;
 import com.yourname.radaraddon.client.hmd.HudRadarScope;
-import com.yourname.radaraddon.client.screen.HeadTrackRenderer;
+import com.yourname.radaraddon.client.HeadTrackRenderer;
 import com.yourname.radaraddon.eo.net.EoAction;
 import com.yourname.radaraddon.eo.net.EoStatePacket;
 import com.yourname.radaraddon.vs2.VsPhysics;
