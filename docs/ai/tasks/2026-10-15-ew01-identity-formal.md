@@ -82,5 +82,5 @@
 1. 中：漏了第 9 个通道 `bread_mw`（`MianbaosModernwarfareMod.java:61`，协议 "1"），身份行与验收 1 加 `bread=1`。
 2. 中：`writeBuildInfo` 要写 `outputs.upToDateWhen{false}`，否则留旧 commit；验收 3 加"两次提交 commit 都变"。
 3. 中：`WorldTelemetry.java:289-290` 写死了 `1.5.5` 和 `268`，改成从 BuildIdentity 读。
-4. 中（用户已答）：`bread/` 移植自 jhf13 的「面包军火库」。LICENSE 要把这部分单列出来：版权归 jhf13，不在 ARR 范围内；mods.toml 加 `credits`；先确认已有 jhf13 的再分发许可。
+4. 中（用户已答）：`bread/` 移植自 jhf13 的「面包军火库」。已有许可（聊天中同意，并给了源码）。LICENSE 单列：经 jhf13 许可使用，版权归 jhf13；mods.toml 加 `credits`。
 5. 低：dirty 默认值、前缀比较方向、`AGENTS_DEV_ENV.md:24`、语言值只换前缀，见审卡记录 5–9。
