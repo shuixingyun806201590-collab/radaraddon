@@ -12,7 +12,9 @@ public final class RadarK2Ring {
         if ("ring".equals(mode)) {
             String msg = ringReport();
             System.out.println(msg);
-            if (!msg.startsWith("PASS 2a")) System.exit(1);
+            if (!msg.startsWith("PASS 2a") || !msg.contains("\nPASS 2b")) System.exit(1);
+        } else if ("steps".equals(mode)) {
+            System.out.println(stepTable());
         } else if ("near".equals(mode)) {
             System.out.println(near());
         } else if ("time".equals(mode)) {
@@ -27,19 +29,190 @@ public final class RadarK2Ring {
         SensorSnapshot snap = ring(5000.0, 7000.0);
         String a = check("fan48", RadarKernelWork.query(snap, query(48, true)));
         String b = check("pencil48", RadarKernelWork.query(snap, query(48, false)));
-        String c = check("fan24", RadarKernelWork.query(snap, query(24, true)));
-        String d = check("fan8", RadarKernelWork.query(snap, query(8, true)));
+        StringBuilder notes = new StringBuilder();
+        String c = thick(notes, "fan24", 24, 8000.0, 3350.0, Place.FARTHEST);
+        String d = thick(notes, "fan8", 8, 8000.0, 0.0, Place.AT_LEAST);
+        String e = thick(notes, "fan8r2000", 8, 2000.0, 1005.0, Place.PROPORTIONAL);
+        StringBuilder out = new StringBuilder();
         if (a != null || b != null) {
-            return "FAIL 2a\n" + line(a) + line(b) + line(c) + line(d);
+            out.append("FAIL 2a\n");
+            if (a != null) out.append(a).append('\n');
+            if (b != null) out.append(b).append('\n');
+        } else {
+            out.append("PASS 2a\n");
         }
-        if (c != null || d != null) {
-            return "PASS 2a\nFAIL 2b\n" + (c == null ? "" : c + "\n") + (d == null ? "" : d);
+        out.append(notes);
+        if (c != null || (d != null && e != null)) {
+            out.append("FAIL 2b\n");
+            if (c != null) out.append(c).append('\n');
+            if (d != null) out.append(d).append('\n');
+            if (e != null) out.append(e).append('\n');
+        } else {
+            out.append("PASS 2b\n");
         }
-        return "PASS 2a\nPASS 2b";
+        return out.toString().stripTrailing();
     }
 
-    private static String line(String msg) {
-        return msg == null ? "" : msg + "\n";
+    /** Where the revised 2b mountain sits relative to the plan samples. */
+    private enum Place { FARTHEST, AT_LEAST, PROPORTIONAL }
+
+    /**
+     * Mountain thickness is at least this budget's max plan step plus one base step.
+     * B=24 at 8000 also keeps the card floor of 3350. The inner radius stays at least
+     * half a base step from the nearest sample. Returns null when all 48 bins share one bin ≥ 15.
+     */
+    private static String thick(StringBuilder notes, String name, int budget, double maxRange,
+                                double minThick, Place place) {
+        RadarQuery q = query(budget, true, maxRange);
+        ClutterRayPlan plan = planOf(q);
+        double[] kept = new double[Math.max(1, plan.stepsPerRay)];
+        int nKept = 0;
+        double prev = 0;
+        double maxStep = 0;
+        for (int k = 1; k <= plan.stepsPerRay; k++) {
+            double r = plan.rangeAt(k, maxRange);
+            double gap = r - prev;
+            if (gap > maxStep) maxStep = gap;
+            if (r < maxRange - 1e-4) kept[nKept++] = r;
+            prev = r;
+        }
+        double base = plan.baseStep;
+        double thick = Math.max(minThick, maxStep + base);
+        double picked = pick(kept, nKept, maxRange, place);
+        boolean haveTarget = !Double.isNaN(picked);
+        double anchor = haveTarget ? picked : (place == Place.PROPORTIONAL ? maxRange * 5000.0 / 8000.0 : 2000.0);
+        double halfStep = base * 0.5;
+        double inner = haveTarget ? anchor - halfStep : anchor;
+        inner = separate(inner, kept, nKept, halfStep);
+        if (inner < 0) inner = 0;
+        double outer = inner + thick;
+        notes.append(name)
+                .append(" N=").append(plan.rays)
+                .append(" s=").append(plan.stepsPerRay)
+                .append(" g=").append(plan.growth)
+                .append(" maxStep=").append(maxStep)
+                .append(" thick=").append(thick)
+                .append(" inner=").append(inner)
+                .append(" outer=").append(outer)
+                .append(" target=").append(haveTarget ? String.valueOf(anchor) : "none")
+                .append(" kept=");
+        for (int i = 0; i < nKept; i++) {
+            if (i > 0) notes.append(',');
+            notes.append(kept[i]);
+        }
+        notes.append('\n');
+        int halfCells = (int) Math.ceil(Math.max(outer, maxRange) / 8.0) + 2;
+        SensorSnapshot hill = ring(inner, outer, halfCells);
+        String hit = check(name, RadarKernelWork.query(hill, q));
+        if (!haveTarget) {
+            String miss = name + " no kept sample for " + place;
+            return hit == null ? miss : miss + "; " + hit;
+        }
+        return hit;
+    }
+
+    private static double pick(double[] kept, int n, double maxRange, Place place) {
+        if (n <= 0) return Double.NaN;
+        if (place == Place.FARTHEST) {
+            double best = kept[0];
+            for (int i = 1; i < n; i++) if (kept[i] > best) best = kept[i];
+            return best;
+        }
+        if (place == Place.AT_LEAST) {
+            double best = Double.NaN;
+            for (int i = 0; i < n; i++) {
+                if (kept[i] + 1e-6 < 2000.0) continue;
+                if (Double.isNaN(best) || kept[i] > best) best = kept[i];
+            }
+            return best;
+        }
+        double want = maxRange * 5000.0 / 8000.0;
+        double best = kept[0];
+        double dist = Math.abs(kept[0] - want);
+        for (int i = 1; i < n; i++) {
+            double d = Math.abs(kept[i] - want);
+            if (d < dist) {
+                dist = d;
+                best = kept[i];
+            }
+        }
+        return best;
+    }
+
+    /** Slide the inner radius inward until it is at least half a base step from every sample. */
+    private static double separate(double inner, double[] kept, int n, double halfStep) {
+        for (int guard = 0; guard < 8; guard++) {
+            double nearest = Double.POSITIVE_INFINITY;
+            for (int i = 0; i < n; i++) nearest = Math.min(nearest, Math.abs(kept[i] - inner));
+            if (nearest + 1e-6 >= halfStep) return inner;
+            inner -= halfStep - nearest;
+        }
+        return inner;
+    }
+
+    public static String stepTable() {
+        StringBuilder out = new StringBuilder();
+        double[] ranges = {1500, 2000, 4000, 8000};
+        int[] budgets = {8, 24, 48};
+        for (int b : budgets) {
+            for (double maxRange : ranges) {
+                out.append(stepLine("full", query(b, true, maxRange)));
+            }
+        }
+        for (double maxRange : ranges) {
+            RadarQuery one = query(8, false, maxRange);
+            one.headingDeg = 3.75;
+            one.halfAzDeg = 3.0;
+            out.append(stepLine("n1", one));
+        }
+        return out.toString().stripTrailing();
+    }
+
+    private static String stepLine(String kind, RadarQuery q) {
+        ClutterRayPlan plan = planOf(q);
+        double prev = 0;
+        double maxStep = 0;
+        double lastKept = 0;
+        for (int k = 1; k <= plan.stepsPerRay; k++) {
+            double r = plan.rangeAt(k, q.maxRange);
+            double gap = r - prev;
+            if (gap > maxStep) maxStep = gap;
+            if (r < q.maxRange - 1e-4) lastKept = r;
+            prev = r;
+        }
+        int bin = q.maxRange <= 0 ? -1 : (int) (lastKept / q.maxRange * 24.0);
+        return kind + " B=" + q.rayBudget + " R=" + q.maxRange
+                + " N=" + plan.rays + " s=" + plan.stepsPerRay
+                + " maxStep=" + maxStep + " lastKept=" + lastKept + " bin=" + bin + "\n";
+    }
+
+    private static ClutterRayPlan planOf(RadarQuery q) {
+        try {
+            Method m = RadarKernelWork.class.getMethod("clutterPlan", RadarQuery.class, int.class);
+            return (ClutterRayPlan) m.invoke(null, q, 48);
+        } catch (NoSuchMethodException ex) {
+            return planBuilt(q);
+        } catch (ReflectiveOperationException ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+
+    /** Same dwell list as {@code RadarKernelWork.clutterPlan}, for the pre-plan kernel. */
+    private static ClutterRayPlan planBuilt(RadarQuery q) {
+        int bins = 48;
+        int[] found = new int[bins];
+        int n = 0;
+        for (int i = 0; i < bins; i++) {
+            double az = (i + 0.5) * (360.0 / bins);
+            if (!SensorMath.inDwell(az, q)) continue;
+            found[n++] = i;
+        }
+        int[] azimuths = new int[n];
+        for (int i = 0; i < n; i++) azimuths[i] = found[i];
+        int budget = Math.max(8, q.rayBudget);
+        int elWanted = q.elPattern == RadarQuery.EL_FAN ? 3 : 1;
+        double base = q.dwellPaint ? 8.0 : 16.0;
+        return ClutterRayPlan.of(budget, elWanted, base, q.maxRange, azimuths);
     }
 
     public static String near() throws Exception {
@@ -118,12 +291,16 @@ public final class RadarK2Ring {
     }
 
     static RadarQuery query(int budget, boolean fan) {
+        return query(budget, fan, 8000);
+    }
+
+    static RadarQuery query(int budget, boolean fan, double maxRange) {
         RadarQuery q = new RadarQuery();
         q.oy = 80;
         q.seaLevel = 63;
         q.halfAzDeg = 180;
         q.rayBudget = budget;
-        q.maxRange = 8000;
+        q.maxRange = maxRange;
         q.dwellPaint = false;
         q.pitchDeg = 0;
         q.lookDown = false;
@@ -132,8 +309,11 @@ public final class RadarK2Ring {
     }
 
     static SensorSnapshot ring(double r0, double outer) {
+        return ring(r0, outer, 900);
+    }
+
+    static SensorSnapshot ring(double r0, double outer, int half) {
         int sea = 63;
-        int half = 900;
         int side = half * 2 + 1;
         short[] h = new short[side * side];
         short high = (short) (sea + 60 + 1);

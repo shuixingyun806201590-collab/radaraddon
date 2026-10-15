@@ -94,28 +94,34 @@ def main():
             return 1
         new_ring = run(java, str(new_dir), "com.yourname.radaraddon.sensor.RadarK2Ring", ["ring"])
         show("new ring", new_ring)
+        steps = run(java, str(new_dir), "com.yourname.radaraddon.sensor.RadarK2Ring", ["steps"])
+        show("max step", steps)
         new_plan = run(java, str(new_dir), "com.yourname.radaraddon.sensor.RadarK2Plan", [])
         show("new plan", new_plan)
         dual = run(java, str(dual_dir), "RadarK2Dual", [str(old_dir), str(new_dir)])
         show("same-process timing", dual)
         ring_text = new_ring.stdout.decode("utf-8", "replace")
-        if new_ring.returncode != 0 or "PASS 2a" not in ring_text:
-            return 1
-        if "FAIL 2b" in ring_text:
-            print("2b FAIL: B=24 and B=8 steps jump the 5000-7000 ring")
-        elif "PASS 2b" not in ring_text:
-            return 1
-        if new_plan.returncode != 0 or dual.returncode != 0:
-            return 1
         old_hit = hit_of(dual.stdout, b"OLD")
         new_hit = hit_of(dual.stdout, b"NEW")
-        if old_hit is None or new_hit is None:
+        delta = None
+        if old_hit is not None and new_hit is not None:
+            delta = abs(old_hit - new_hit)
+            print("near old", old_hit, "new", new_hit, "delta", delta)
+        else:
             print("missing near-hit distances")
-            return 1
-        delta = abs(old_hit - new_hit)
-        print("near old", old_hit, "new", new_hit, "delta", delta)
-        if delta > 16.0:
-            print("near hit moved by more than one base step")
+        failed = False
+        if new_ring.returncode != 0 or "PASS 2a" not in ring_text:
+            failed = True
+        if "PASS 2b" not in ring_text or "FAIL 2b" in ring_text:
+            print("2b FAIL")
+            failed = True
+        if steps.returncode != 0 or new_plan.returncode != 0 or dual.returncode != 0:
+            failed = True
+        if delta is None or delta > 16.0:
+            if delta is not None:
+                print("near hit moved by more than one base step")
+            failed = True
+        if failed:
             return 1
         print("PASS clutter")
         return 0
