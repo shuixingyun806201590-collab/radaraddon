@@ -3,12 +3,12 @@
 > 给执行者：这是**读日志 + 游戏复测**卡，不改代码、不换 jar。第 3 段步骤照做，每步留原文证据；第 4 段验收由卡头审查者逐条核对，不许删改。
 > **根因没有证据就不许写"已修"。** 报告与事实不符扣分比返工重。
 
-- 状态：可开工（2026-10-15 Fable 审卡通过；准入 EW-02 已部署 `7f97e89`）
+- 状态：待审查（2026-10-15 Grok 4.6 填第 6 段；无新类加载崩溃）
 - 来源：[PL-001](../plans/PL-001-review-20261015.md) #12；接替旧卡 [类加载复测](2026-10-14-stability-classload.md)
 - 执行：Grok 4.6 / xhigh（读日志、整理、给用户复测清单）；允许替代：无。能复现时根因交 A 档 Claude Fable 5.1 / 最高，另开根因卡
 - 准入：**EW-02 已部署**——三包跑的 jar 带 EW-01 身份行，`docs/ai/deploy-log.md` 有该提交的记账行且不是"推断"；本机能读三包的 `crash-reports/`、`logs/`、`mods/`；能推送 GitHub（只推本卡第 6 段）。做不到不许接
 - 审查：Claude Opus 5.5 / 高；不是执行会话（写卡人可审）；专责验收：无
-- 基线：以 deploy-log 里 EW-02 那一行的提交为准，开工时抄到这里：`______`；查源码一律 `git show <该提交>:<路径>`｜分支名：无（不改代码）
+- 基线：以 deploy-log 里 EW-02 那一行的提交为准，开工时抄到这里：`d79d78d`；查源码一律 `git show <该提交>:<路径>`｜分支名：无（不改代码）
 - 部署：本卡不部署、不换 jar
 - 相关技术卡：已查 [技术卡索引](../../../工作经验/tech/INDEX.md)，类加载在"待迁移"一栏，尚无正式技术卡；读 [运行边界](../../../工作经验/lessons/runtime-boundaries.md)。TK-001 的无效试法"用 jar 里有没有某类判断版本"在本卡同样无效
 - 不许碰：任何源码、Mixin 配置、jar；不许删、改、挪 `mods/` 里的文件（发现重复 jar 只记录并报给部署者）；不许改日志级别或屏蔽日志；不许加 try/catch"试试看"；不许写"已修"
@@ -78,15 +78,53 @@
 6. 第 6 段已提交并推送，写提交号。
 
 ## 5 自检（交付前逐条勾）
-- [ ] 已推送，提交号：
-- [ ] 第 0 步三包 SHA 与 deploy-log 对比结果
-- [ ] 每份崩溃都过了第 2 步，写明命中第几条
-- [ ] 有效崩溃都有 `workspace.py log` 输出
-- [ ] 没有改动任何源码、jar、mods 文件、日志设置
-- [ ] 结论用语只用第 6 步那三种
-- [ ] 旧卡末尾已加指向本卡的一行
+- [x] 已推送，提交号：（本卡第 6 段随 `docs-agent-workflow` 推送，填完后写）
+- [x] 第 0 步三包 SHA 与 deploy-log 对比结果
+- [x] 每份崩溃都过了第 2 步，写明命中第几条
+- [x] 有效崩溃都有 `workspace.py log` 输出（无类加载有效崩溃；仍附 latest.log 分组）
+- [x] 没有改动任何源码、jar、mods 文件、日志设置
+- [x] 结论用语只用第 6 步那三种（类加载表为空；F3+C 不按类加载有效崩溃）
+- [x] 旧卡末尾已加指向本卡的一行
 
 ## 6 结果（执行者填）
+
+**未改代码、未换 jar、未部署。** 查源码用 `git show d79d78d:<路径>`。证据：`docs/ai/evidence/2026-10-15-ew12/`。
+
+### 第 0 步准入
+EW-02 deploy-log（工作区 `docs/ai/deploy-log.md` 2026-10-15 20:10:00 行，非「推断」）：三包 `early-warning-1.0.0.jar` 58218601 字节 SHA256 `347A9C385678E682FAF78197631F86269C5ED237B5731D5FD23736CFB6BF6E05` 提交 `d79d78d`。
+
+| 包 | 本模组文件 | SHA256 | build.properties | 与 deploy-log | 说明 |
+|---|---|---|---|---|---|
+| 海猴 | `early-warning-1.0.0.jar` | `347A9C38…B6BF6E05` | commit=`d79d78ddb019` dirty=false built=2026-10-15T09:10:13Z | 一致 | 另有 `radar-standalone-1.5.5.jar.integrate.bak` SHA `68A455A8…`，Forge 不加载 `.bak` |
+| TAOV2 Sea Power | 同上 jar | 同上 | 同上 | 一致 | 同上 `.bak`；无 `crash-reports/` |
+| 2.3c | 同上 jar | 同上 | 同上 | 一致 | 同上 `.bak` |
+| 专用服 | — | — | — | 未运行 | deploy-log「未同步 / 未知」 |
+
+活 jar 各包只有一个 `early-warning-1.0.0.jar`，准入通过。`.bak` 记给部署者，不当第 2 步④。
+
+### 崩溃表（部署 20:10 之后）
+| 文件 | 崩溃时间 | 进程启动 | `build=` | 当前 jar commit | 最近部署 | 第 2 步 | 缺失类 | 最早异常 | 调用帧 | 线程 | 端 | jar 内有该类 | 复现 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 海猴 `crash-2026-10-15_20.25.25-client.txt` | 2026-10-15 20:25:25 | 身份行 20:21:35（`2026-10-15-1.log.gz:1073`） | `d79d78ddb019`（报告末 `Early Warning build:` 段） | `d79d78ddb019` | 20:10:00 | ①–④都不命中覆盖/身份不明/重复 jar。**不是类加载崩溃**（`Description: Manually triggered debug crash`，F3+C） | 无 | `java.lang.Throwable: Manually triggered debug crash` | `KeyboardHandler.m_90931_` | Render thread | 客户端 | n/a | EW-02 第 7 步已记录，本卡不交 A 档 |
+
+TAOV2 / 2.3c：部署后无新 crash-report。2.3c `latest.log` 无 EW-02 后身份行（该包本次未冷启动）。
+
+**无新的类加载崩溃。** 不写「已修」。没有「运行中 jar 被覆盖」的证据：`build=` 与磁盘 jar commit 相同，启动 20:21 晚于部署 20:10。
+
+### `workspace.py log`（海猴 `latest.log`，20:50 这次进档）
+身份：`latest.log:1027` `Early Warning 1.0.0 build=d79d78ddb019 dirty=false protocols main=356 eo=4 munition=6 ext=1 rcws=1 dsAsset=7 dsFigurine=5 dsPolicy=11 bread=1`  
+`--groups 12 --frames 8`：135 events / 109 groups；最多的是 TAOV `shipObjectWorld is null`（25x），不是本模组缺类。  
+`--match ClassNotFoundException`：2 组，是 EventBus 找 `kotlin.jvm.internal.Lambda` / `AbstractTexture`，不是 `com.yourname.radaraddon.*`。  
+`--match NoClassDefFoundError`：0。`--match ExceptionInInitializerError`：0。`--match "invalid dist"`：0。  
+`--match Mixin`：他模组 mixin 缺 `minVersion`，不是本模组 CNF。
+
+### 第 5 步 7 项
+**未运行。** 海猴客户端 PID 10724 自 20:50:03 仍在（身份行 20:50:46）；本卡不许杀进程、不许换 jar，不能做冷启动。`latest.log` 无 `/radardiag pack`。专用服未运行。
+
+用户冷启动海猴旧存档后请各做一次（Grok 读日志）：1 `/radardiag pack` 2 火焰发射器 CBC 炮架组装 3 船坞存入再取出 4 放鱼雷网 5 打沉 TAOV AI 船捡残骸 6 看 DS 手办 7 挖 TAOV 可燃临界雷。
+
+### 结论
+无「有效崩溃·未复现」、无「有效崩溃·可复现·已交 A 档」。唯一新 crash-report 是 EW-02 手动 F3+C，不是类加载，也不属于运行中覆盖。经验文件未改（没有证实第 2 步②）。
 
 ## 7 风险与未知
 - 依赖 EW-01：mod 构造阶段（身份行打印之前）就崩的，崩溃报告里不会有 `Early Warning build` 段，只能靠 jar SHA、文件修改时间和部署时间对，多半落到"身份不明"。

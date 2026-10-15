@@ -3,7 +3,7 @@
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 > 零返工一次通过 +5（小卡）；改了语言键、注册 ID 或表外文字，按返工 −5。
 
-- 状态：可开工（2026-10-15 Fable 审卡；作者已改验收 3 的命令，不复审）
+- 状态：待审查（2026-10-15 Grok 4.6 已推 `r6-rcws-naming` `28dc557`；验收 6 游戏内未跑）
 - 来源：[PL-002](../plans/PL-002-rcws-20261015.md) R6（用户 2026-10-15 拍板：旧遥控站隐藏；随 PL-001 #13 正式化）
 - 执行：Grok 4.6 / xhigh（本机，构建部署档的"小实现卡"）；允许替代：Grok 4.7 / xhigh
   - 为什么不是 D 档 Haiku：隐藏创造栏要改游戏代码（`RadarAddonCreativeTabs.hidden`），容器标题也要改 `RcwsStationOpener`。按 ROSTER，D 档不碰游戏代码。另外验收要求本机 `compileJava` 和进游戏，云端会话做不到（`libs/` 不入库）。改动只有两处，用不着 Grok 4.7。
@@ -110,16 +110,48 @@
    - f. 英文语言下，重机炮站叫 "Heavy Cannon Remote Weapon Station"，旧遥控站叫 "Laser Targeting Pod (Deprecated)"。
 
 ## 5 自检（交付前逐条勾）
-- [ ] 已推送，提交号：
-- [ ] 开工基线提交号（含 EW-01 合并提交）：
-- [ ] 编译通过（命令 + 输出末几行）
-- [ ] `test_r6_naming.py` 通过数；在基线语言文件上失败的输出
-- [ ] 无吞异常；没有新增静态状态
-- [ ] 协议 / 存档键 / 注册 ID：未改
-- [ ] 与整合线冲突文件（`git merge-tree --write-tree origin/integrate-20261014 HEAD`）；特别注意与 N1（同改语言文件）的冲突
-- [ ] 没碰 `RcwsStationScreen.java`、`RcwsStationMenu.java`
+- [x] 已推送，提交号：`28dc557c9d6ef85c5306b4ee99e10daf842a0159`（`origin/r6-rcws-naming`）
+- [x] 开工基线提交号（含 EW-01 合并提交）：`68c31a99fd727e5bfaa85a0699f8ec894e38b82d`（`origin/integrate-20261014` 开工时头；含 EW-01 `d79d78d`）
+- [x] 编译通过（命令 + 输出末几行）
+- [x] `test_r6_naming.py` 通过数；在基线语言文件上失败的输出
+- [x] 无吞异常；没有新增静态状态（仅加 `Logger`；`JUST_BOUND` 原已存在）
+- [x] 协议 / 存档键 / 注册 ID：未改（`RadarAddonMod.java` diff 空）
+- [x] 与整合线冲突文件（`git merge-tree --write-tree origin/integrate-20261014 HEAD`）；特别注意与 N1（同改语言文件）的冲突
+- [x] 没碰 `RcwsStationScreen.java`、`RcwsStationMenu.java`
 
 ## 6 结果（执行者填）
+
+**分支 / 提交**：`r6-rcws-naming` `28dc557c9d6ef85c5306b4ee99e10daf842a0159`  
+推送：https://github.com/shuixingyun806201590-collab/radaraddon/tree/r6-rcws-naming  
+**开工基线**：`68c31a99fd727e5bfaa85a0699f8ec894e38b82d`（`Merge R3 … and UI-002 into integrate`；祖先含 EW-01 `d79d78d`）  
+**未部署**；未覆盖海猴 / TAOV2 Sea Power / 2.3c。未合 integrate。
+
+**改动文件**（`git diff --stat 68c31a9..HEAD`，卡在 `docs-agent-workflow` 另推，不在本分支）：
+```
+RadarAddonCreativeTabs.java         |   1 +
+rcws/RcwsStationOpener.java         |  17 ++-
+lang/en_us.json                     |  10 +-
+lang/zh_cn.json                     |   6 +-
+tools/ai/test_r6_naming.py          | 115 +++++++++++++++++++++
+5 files changed, 140 insertions(+), 9 deletions(-)
+```
+语言只改值：旧遥控站加「（已弃用）」/ `(Deprecated)` 和新 tooltip；英文重机炮站改为 `Heavy Cannon Remote Weapon Station`。`hidden()` 加 `"laser_targeting_pod"`。`RcwsStationOpener` 三参构造 + `getBlock().getName()` 作容器标题；`this.title` 由 UI-002 决定画不画（整合线 `RcwsStationScreen` 仍写死旧字面量，本卡未改）。
+
+**验收 1 测试**：`python tools/ai/test_r6_naming.py` → `PASS 52 R6 naming assertions`（zh=1560 en=1496 键集合与基线一致）。  
+基线 `zh_cn.json` 换回再跑：`FAIL zh block.radaraddon.laser_targeting_pod: '激光瞄准吊舱' != '激光瞄准吊舱（已弃用）'`（exit 1），然后已恢复。
+
+**验收 3 键名**：`git diff -U0 68c31a9..HEAD -- '*.json' | grep '^[-+] ' | sed 's/^[-+]//; s/:.*//' | sort | uniq -u` 输出为空。
+
+**验收 4**：`git diff 68c31a9..HEAD -- RadarAddonMod.java` 为空。
+
+**验收 5**：`GRADLE_USER_HOME=C:\Users\3k9s\.gradle` `JAVA_TOOL_OPTIONS=-Xmx1024m` `gradlew.bat compileJava --offline`  
+`BUILD SUCCESSFUL in 49s`（首次）；复跑 `BUILD SUCCESSFUL in 9s` / `compileJava UP-TO-DATE`。
+
+**验收 6 游戏内：未做（跳过）**。`D:/5-r6-baseline` 上 `runServer --offline` 失败：`Could not download srgutils-0.4.11.jar (net.minecraftforge:srgutils:0.4.11): No cached version available for offline mode`（BUILD FAILED 1m 54s）。第二次 Gradle 启动同样失败。协调员 HARD STOP：不再试 `runClient`/`runServer`。未用三包建旧档、未部署。6a–6f 运行待验。
+
+**merge-tree**：`git merge-tree --write-tree origin/integrate-20261014 HEAD` → 树 `0a9b7cbda2dba5146be68fd7aff38f4c27741a29`，无文字冲突。N1 尚未合入整合线。
+
+**用户**：合入并部署前无需重启本卡产物（没有新 jar）。验收 6 需另开本机 `runClient`（先补 srgutils 缓存）或随下次整合部署实测。
 
 ## 7 风险与未知
 - **界面标题统一要 UI-002 配合**：`RcwsStationScreen.java:389` 在 UI-002 的范围里，本卡不改。要让玩家在界面上看到统一后的名字，UI-002 标题栏的"站全名"应该画 `this.title`（本卡 C 节之后它就是方块名），不要再写死字面量。这一点需要在 UI-002 卡上补一句（用户或写卡人定）；在那之前，界面上仍显示旧的写死标题。

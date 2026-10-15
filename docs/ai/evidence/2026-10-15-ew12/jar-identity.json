@@ -1,0 +1,62 @@
+[
+  {
+    "pack": "hai",
+    "dir": "C:\\Users\\3k9s\\Desktop\\mcmc\\.minecraft\\versions\\大冒险海权论V2.3 海猴V1.0\\mods",
+    "files": [
+      {
+        "name": "early-warning-1.0.0.jar",
+        "size": 58218601,
+        "sha256": "347A9C385678E682FAF78197631F86269C5ED237B5731D5FD23736CFB6BF6E05",
+        "mtime": 1792055478.2891407,
+        "build.properties": "version=1.0.0\ncommit=d79d78ddb019\ndirty=false\nbuilt=2026-10-15T09:10:13.951592100Z\n"
+      },
+      {
+        "name": "radar-standalone-1.5.5.jar.integrate.bak",
+        "size": 58216121,
+        "sha256": "68A455A8DB9234EA12B1FACD26206BD4A325532F0EB60E9915E048AE4BE5B40D",
+        "mtime": 1792056209.3185024,
+        "build.properties": null
+      }
+    ]
+  },
+  {
+    "pack": "taov",
+    "dir": "C:\\Users\\3k9s\\Desktop\\mcmc\\.minecraft\\versions\\TAOV2 Sea Power\\mods",
+    "files": [
+      {
+        "name": "early-warning-1.0.0.jar",
+        "size": 58218601,
+        "sha256": "347A9C385678E682FAF78197631F86269C5ED237B5731D5FD23736CFB6BF6E05",
+        "mtime": 1792055478.2891407,
+        "build.properties": "version=1.0.0\ncommit=d79d78ddb019\ndirty=false\nbuilt=2026-10-15T09:10:13.951592100Z\n"
+      },
+      {
+        "name": "radar-standalone-1.5.5.jar.integrate.bak",
+        "size": 58216121,
+        "sha256": "68A455A8DB9234EA12B1FACD26206BD4A325532F0EB60E9915E048AE4BE5B40D",
+        "mtime": 1792056209.3185024,
+        "build.properties": null
+      }
+    ]
+  },
+  {
+    "pack": "c",
+    "dir": "C:\\Users\\3k9s\\Desktop\\mcmc\\.minecraft\\versions\\2.3c\\mods",
+    "files": [
+      {
+        "name": "early-warning-1.0.0.jar",
+        "size": 58218601,
+        "sha256": "347A9C385678E682FAF78197631F86269C5ED237B5731D5FD23736CFB6BF6E05",
+        "mtime": 1792055478.2891407,
+        "build.properties": "version=1.0.0\ncommit=d79d78ddb019\ndirty=false\nbuilt=2026-10-15T09:10:13.951592100Z\n"
+      },
+      {
+        "name": "radar-standalone-1.5.5.jar.integrate.bak",
+        "size": 58216121,
+        "sha256": "68A455A8DB9234EA12B1FACD26206BD4A325532F0EB60E9915E048AE4BE5B40D",
+        "mtime": 1792056209.3185024,
+        "build.properties": null
+      }
+    ]
+  }
+]
