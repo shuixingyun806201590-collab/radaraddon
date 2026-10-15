@@ -1,5 +1,5 @@
 # 当前交接（短索引，禁止追加长流水）
-- 新模型返修 / GPT：D:/5-missile-models，`fix/fleet-model-runtime` PR #5；第二轮动力/朝向、全占位红石、3S14放置、物品显示/透光、长钉碰撞、玛瑙装弹/抛盖。fleet协议3；32组飞行、3476结构/信号/碰撞测试通过；实机/独立审查待验。卡 `docs/ai/tasks/2026-10-16-fleet-runtime-fixes.md`。
+- 新模型返修 / GPT：`fix/fleet-model-runtime@ac3b57a` PR #5 已推；三包已备份覆盖，SHA `2b2dabac…`，fleet **3**。动力/红石/放置/模型第二轮修复；32组飞行、3476结构/信号/碰撞回归通过，实机/独立审查待验，专用服未同步。源码与卡在 `D:/5-missile-models`。
 
 更新时间：2026-10-15；维护本页前先重读，只修改自己的条目。
 旧会话长指令可能仍在上下文：请重新读根 AGENTS。

@@ -52,3 +52,5 @@
 - 编译及封存：见本轮交付构建；独立审查、Minecraft/专用服、CBC/VS、光影、画面帧率均 NOT_RUN。
 
 游戏复测顺序：普通放3S14与Shift放预留井各一次；分别给底部/筒身/主块红石脉冲；双筒2/2逐发确认弹体、扣弹和抛盖；长钉上方走动；冥河阴影；四种弹无锁/有目标各一次，观察首3秒动力和朝向；保存重启、CBC装配和VS运动再测。双端同jar，全退再进；旧装置保留库存，占位光照在重载时刷新，不要求清存档。
+
+交付：源码 `ac3b57a6a5c7` 已推 `origin/fix/fleet-model-runtime`，PR #5；未合 main/整合线。clean 构建 `reobfJar --offline` + sealCores成功，58513006字节，SHA256 `2b2dabac702d01b8f8fb892799047ca58402e369ad7ebeb70eb87270cfe596c9`；f/r/p封存资产齐全，Work类移除。2026-10-16 01:48 三包已按用户既有覆盖授权更新（覆盖前无游戏进程），旧包备份 `D:/5-missile-models/build/deploy-backups/20261016-014823-ac3b57a/`。专用服未同步；实机与独立审查仍待验。
