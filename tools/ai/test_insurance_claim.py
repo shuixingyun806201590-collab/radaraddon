@@ -246,7 +246,8 @@ public class InsuranceHarness {
       boolean r1 = InsuranceLineage.isOutsider(f, null, 31L, 10L, s.claims::get);
       boolean r2 = InsuranceLineage.isOutsider(f, STRANGER, 77L, 10L, s.claims::get);
       boolean r3 = InsuranceLineage.isOutsider(f, STRANGER, 30L, 10L, s.claims::get);
-      check("11c", r1 && !r2 && !r3, "r1=" + r1 + " r2=" + r2 + " r3=" + r3); });
+      boolean r4 = InsuranceLineage.isOutsider(f, null, 77L, 10L, s.claims::get);
+      check("11c", r1 && r2 && !r3 && !r4, "r1=" + r1 + " r2=" + r2 + " r3=" + r3 + " r4=" + r4); });
     run("12", () -> { Sim s = new Sim(); s.insure(sid(1)); s.retrieve(sid(1), 10L); s.damage(10L, STRANGER, 0L, 60); s.modDelete(10L); Object v = s.claim();
       check("12", v == InsuranceVerdict.REFUSE_REMOVED && s.pol.gone, "got " + v + " " + snap(s.pol)); });
     run("13", () -> { Sim s = new Sim(); s.insure(sid(1)); s.retrieve(sid(1), 10L); s.store(10L, sid(3)); Object v = s.claim();
@@ -318,7 +319,7 @@ MUTATIONS = [
     ('11', 'InsuranceLineage.java', 'if (attacker != null && isFriend.test(attacker)) return false;', ''),
     ('11a', 'InsuranceClaimRule.java', 'if (in.selfBlocks() > ceil(blocks, ShipYardConfig.INSURE_MAX_SELF_SALVAGE)) {', 'if (false) {'),
     ('11b', 'InsuranceLineage.java', 'pol.liveShipId = newShipId;\n        pol.gone = false;\n        return true;', 'return true;'),
-    ('11c', 'InsuranceLineage.java', 'if (attackerShip != 0L && shipOwner == null) return false;', ''),
+    ('11c', 'InsuranceLineage.java', 'if (attacker == null && attackerShip != 0L && shipOwner == null) return false;', ''),
     ('12', 'InsuranceLineage.java', 'pol.gone = true;', ''),
     ('13', 'InsuranceLineage.java', 'pol.storageId = newStorageId;', 'pol.storageId = null;'),
     ('14', 'InsuranceClaimRule.java', 'if (in.presence() == null || in.presence() == ShipPresence.UNKNOWN) return InsuranceVerdict.REFUSE_UNKNOWN;', ''),

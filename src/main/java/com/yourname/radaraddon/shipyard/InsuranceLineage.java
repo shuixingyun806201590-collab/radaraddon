@@ -98,8 +98,9 @@ public final class InsuranceLineage {
         if (attackerShip != 0L && (attackerShip == targetShip || (shipOwner != null && isFriend.test(shipOwner)))) {
             return false;
         }
-        // ② 攻击船没有主人：无主 AI（含玩家自己的伴随船、僚机、舰载机）
-        if (attackerShip != 0L && shipOwner == null) return false;
+        // ② 没有攻击玩家、且攻击船没有主人：无主 AI（含玩家自己的伴随船、僚机、舰载机）。
+        //    陌生玩家在无主船上开火不走这行，落到④（用户 2026-10-15 定）。
+        if (attacker == null && attackerShip != 0L && shipOwner == null) return false;
         // ③ 来源不明
         if (attacker == null && attackerShip == 0L) return false;
         // ④ 陌生玩家，或陌生玩家的船
