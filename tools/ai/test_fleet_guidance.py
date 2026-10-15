@@ -71,7 +71,7 @@ public class GuidanceProbe {
 }
 '''
 def main():
- names=['MissileFlightProfile.java','flight/FlightAeroCoeff.java','fleet/FleetRound.java','fleet/FleetAimCommand.java','fleet/FleetRadarGuidance.java','fleet/FleetTerrainAvoidance.java','fleet/FleetTerrainCourse.java','fleet/FleetTerrainResult.java','fleet/FleetTerrainSampler.java']
+ names=['MissileFlightProfile.java','flight/FlightAeroCoeff.java','fleet/FleetRound.java','fleet/FleetAimCommand.java','fleet/SpikeAttack.java','fleet/SpikeAttackPath.java','fleet/FleetRadarGuidance.java','fleet/FleetTerrainAvoidance.java','fleet/FleetTerrainCourse.java','fleet/FleetTerrainResult.java','fleet/FleetTerrainSampler.java']
  with tempfile.TemporaryDirectory(prefix='fleet-guidance-') as tmp:
   files=[SRC/n for n in names];dest=Path(tmp)
   for name,text in FILES.items():

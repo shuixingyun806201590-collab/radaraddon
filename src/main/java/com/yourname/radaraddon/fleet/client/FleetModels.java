@@ -31,8 +31,15 @@ public final class FleetModels {
  }
  public static FleetVisual missile(FleetRound r){return switch(r){case HARPOON->FleetVisual.HARPOON;case SPIKE->FleetVisual.SPIKE;case ONIKS->FleetVisual.ONIKS;case TERMIT->FleetVisual.TERMIT;};}
  public static void missile(FleetRound r,float age,PoseStack p,MultiBufferSource b,int light,int overlay){
+  missile(r,age,0,p,b,light,overlay);
+ }
+ public static void missile(FleetRound r,float age,int detached,PoseStack p,MultiBufferSource b,int light,int overlay){
   draw(missile(r),p,b,light,overlay,root->{
-   if(r==FleetRound.HARPOON||r==FleetRound.TERMIT){
+   if(r==FleetRound.TERMIT){
+    for(String n:new String[]{"booster","booster_outlet","booster_mounts"})if(root.hasChild(n))root.getChild(n).visible=(detached&FleetStageRules.BOOSTER)==0;
+   }
+   if(r==FleetRound.ONIKS&&root.hasChild("launch_head"))root.getChild("launch_head").visible=(detached&FleetStageRules.HEAD)==0;
+   if(r==FleetRound.HARPOON){
     float drop=Math.max(0,age-r.boost);for(String n:new String[]{"booster","booster_outlet","booster_mounts"})if(root.hasChild(n)){
      var part=root.getChild(n);part.visible=drop<20;part.y+=drop*1.8f;part.z-=drop*drop*.035f;
     }

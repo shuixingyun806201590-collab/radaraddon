@@ -39,6 +39,13 @@ public class FleetCapEntity extends Entity {
   setYRot((float)Math.toDegrees(Math.atan2(dir.x,dir.z)));setXRot((float)Math.toDegrees(Math.asin(dir.y)));
  }
  public int style(){return entityData.get(STYLE);}
+ public void setupDebris(int style,Vec3 pos,Vec3 velocity,Vec3 forward){
+  entityData.set(STYLE,style==3?3:4);expires=level().getGameTime()+600;setPos(pos);setDeltaMovement(velocity);
+  setYRot((float)Math.toDegrees(Math.atan2(forward.x,forward.z)));setXRot((float)Math.toDegrees(Math.asin(forward.y)));
+  refreshDimensions();
+ }
+ @Override public EntityDimensions getDimensions(Pose pose){return style()==3?EntityDimensions.scalable(.5f,.5f):style()==4?EntityDimensions.scalable(.75f,.4f):super.getDimensions(pose);}
+ @Override public void onSyncedDataUpdated(EntityDataAccessor<?> key){super.onSyncedDataUpdated(key);if(STYLE.equals(key))refreshDimensions();}
  @Override public boolean canBeHitByProjectile(){return false;}
  @Override public boolean isPickable(){return true;}
  @Override public void tick(){
@@ -49,13 +56,15 @@ public class FleetCapEntity extends Entity {
   if(onGround())v=new Vec3(v.x*.6,0,v.z*.6);
   else {setXRot(getXRot()+7);setYRot(getYRot()+3);}
   setDeltaMovement(v.scale(.98));
+  FleetStages.headDebrisExhaust(this);
  }
  @Override public InteractionResult interact(Player p,InteractionHand hand){
+  if(style()>=3)return InteractionResult.PASS;
   if(level().isClientSide)return InteractionResult.SUCCESS;
   if(level().hasChunkAt(launcher)&&level().mayInteract(p,launcher)&&level().getBlockEntity(launcher) instanceof FleetLauncherBlockEntity be&&be.restoreCap(cell,getUUID()))return InteractionResult.CONSUME;
   return InteractionResult.PASS;
  }
  @Override protected void addAdditionalSaveData(CompoundTag n){n.putInt("Style",style());n.putLong("Launcher",launcher.asLong());n.putInt("Cell",cell);n.putLong("Expires",expires);}
- @Override protected void readAdditionalSaveData(CompoundTag n){entityData.set(STYLE,Math.max(0,Math.min(2,n.getInt("Style"))));launcher=BlockPos.of(n.getLong("Launcher"));cell=Math.max(0,Math.min(1,n.getInt("Cell")));expires=n.getLong("Expires");}
+ @Override protected void readAdditionalSaveData(CompoundTag n){entityData.set(STYLE,Math.max(0,Math.min(4,n.getInt("Style"))));launcher=BlockPos.of(n.getLong("Launcher"));cell=Math.max(0,Math.min(1,n.getInt("Cell")));expires=n.getLong("Expires");}
  @Override public Packet<ClientGamePacketListener> getAddEntityPacket(){return NetworkHooks.getEntitySpawningPacket(this);}
 }

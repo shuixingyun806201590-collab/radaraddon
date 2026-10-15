@@ -895,6 +895,10 @@ public class MissileGuidanceSystem {
      */
     private static void detonateGuidedMissile(Entity missile, ServerLevel level) {
         if (missile == null || !missile.isAlive()) return;
+        if(missile instanceof com.yourname.radaraddon.fleet.SpikeTvguidedEntity){
+            com.yourname.radaraddon.fleet.SpikeWarhead.explode(missile,
+                    com.yourname.radaraddon.flight.MunitionKinematics.worldPos(missile));return;
+        }
         if (com.yourname.radaraddon.munition.runtime.MunitionRuntime.managed(missile)) {
             if (AamDropSafe.isDud(missile) || AamDropSafe.inFreefall(missile)) return;
             com.yourname.radaraddon.munition.runtime.MunitionRuntime.interceptImpact(missile, missile.position());
@@ -1300,7 +1304,8 @@ public class MissileGuidanceSystem {
             boolean decoyCommitted = aam
                     && com.yourname.radaraddon.guidance.aam.CountermeasureCloud.isCommitted(missile);
             if (sid != 0L && !ShipAimContact.isArmorPiercing(missile) && !decoyCommitted) {
-                double radius = aam ? 5.0 : (className.contains("groundmissile") ? 4.0 : 6.0);
+                double radius = missile instanceof com.yourname.radaraddon.fleet.SpikeTvguidedEntity ? 2.0
+                        : aam ? 5.0 : (className.contains("groundmissile") ? 4.0 : 6.0);
                 double gate = radius + Math.max(8.0, vel.length() * 2.0 + 2.0);
                 if (distAim <= gate && ShipAimContact.proximity(sl, missile, sid, radius)) {
                     return aam ? "aam_anchor_proximity" : "he_anchor_proximity";

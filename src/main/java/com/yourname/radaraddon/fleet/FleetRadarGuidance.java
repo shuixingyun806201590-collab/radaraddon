@@ -32,10 +32,8 @@ public final class FleetRadarGuidance {
   var profile=FleetRound.of(e).profile();
   // Initial climb can have negative closing speed without having passed the target.
   // Use the existing game's intercept point instead of PN's opening/coast branch.
-  Vec3 aim=MissileGuidanceSystem.computeInterceptPoint(pos,Math.max(15,velocity.length()*20),target,targetVelocity);
-  Vec3 course=FleetTerrainAvoidance.course(e,pos,aim,target,velocity.length());
-  double g=MissileDynamics.availableG(e,profile,velocity.length(),terminal,SeekerGLimit.isAi(e));
-  double[] command=FleetAimCommand.direction(course.x,course.y,course.z,g);
+  Vec3 direction=direction(e,target,targetVelocity);
+  double[] command=direction==null?null:new double[]{direction.x,direction.y,direction.z};
   if(command!=null){
    var n=e.getPersistentData();n.putLong("FleetCommandAt",e.level().getGameTime());
    n.putLong("FleetCommandTarget",targetId(e));
@@ -43,5 +41,14 @@ public final class FleetRadarGuidance {
    n.putBoolean("FleetCommandTerminal",terminal);n.putDouble("FleetCommandDistance",distance);
    FlightPublisher.steer(e,new Vec3(command[0],command[1],command[2]),profile,terminal,distance);
   }
+ }
+ public static Vec3 direction(Entity e,Vec3 target,Vec3 targetVelocity){
+  Vec3 pos=MunitionKinematics.worldPos(e),velocity=MunitionKinematics.worldDelta(e);
+  Vec3 aim=MissileGuidanceSystem.computeInterceptPoint(pos,Math.max(15,velocity.length()*20),target,targetVelocity);
+  aim=SpikeAttack.aim(e,pos,aim);
+  Vec3 course=FleetTerrainAvoidance.course(e,pos,aim,target,velocity.length());
+  double g=MissileDynamics.availableG(e,FleetRound.of(e).profile(),velocity.length(),pos.distanceTo(target)<120,SeekerGLimit.isAi(e));
+  double[] command=FleetAimCommand.direction(course.x,course.y,course.z,g);
+  return command==null?null:new Vec3(command[0],command[1],command[2]);
  }
 }

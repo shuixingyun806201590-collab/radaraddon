@@ -6,7 +6,7 @@ import net.minecraft.world.entity.Entity;
 /** Game balance only; BPT, ticks, blocks. No real weapon performance claim. */
 public enum FleetRound {
     HARPOON("rgm84_harpoon", 3.2, .035, 80, 1000, 8000, 20),
-    SPIKE("spike_nlos", 2.6, .040, 30, 650, 2400, com.yourname.radaraddon.munitions.TaovHeBlast.AGM1_POWER),
+    SPIKE("spike_nlos", 2.6, .040, 30, 650, 2400, 3),
     ONIKS("p800_oniks", 5.8, .065, 60, 1200, 9000, 24),
     TERMIT("p15_termit", 2.8, .030, 55, 1000, 6000, 22);
     public final String id;
