@@ -3,7 +3,7 @@
 > 给执行者：这是红线卡。AI 对辐射源的全部认知只能来自本卡的一个入口；任何绕过它直接读辐射源索引的代码，审查按阻断处理（[边界约定](../BOUNDARIES.md)「AI 感知公平」）。
 > 零返工一次通过 +10；违反红线 −10。
 
-- 状态：待开工（前置 W1 合入）
+- 状态：修后开工（2026-10-15 Opus 审卡，见第 8 段；改后交 Fable 复审，代码审查仍按卡头 Fable 最高）
 - 来源：[PL-004](../plans/PL-004-ai-strike-20261015.md) W4
 - 执行：Grok 4.7 / xhigh（本机）；允许替代：Claude Sonnet 5.5 / 高
 - 准入：本机 `compileJava --offline`；能跑 `tools/ai/test_tactical.py`
@@ -70,3 +70,4 @@ AI 机/船知道"有雷达在照我、大概在哪个方向、是搜索还是火
 - 采样器每次遍历全部辐射源，10 个 AI 船每 10 tick 一次 = 每秒 20 次遍历；若 G6 基准显示 `tactical_ns_p95` 上升明显，把节流改为 20 tick 并记录。
 
 ## 8 审查结论（审查者填）
+**审卡 2026-10-15 Opus 5.5：修后开工**（[审卡记录](../reviews/2026-10-15-pl004-w1-w5-card-review.md)）。阻断：grep 守卫在现树上就失败（`DsAirSense.java:31,37-38` 读 `SensorIlluminateIndex`/`RadarRegistry`，`AiLockWarnServer.java:43`），二选一改 `DsAirSense` 或列例外，守卫只查读取 API 并定位为规则守卫。高：`armCue` 给精确源、`emitterWorld` 给精确坐标，AI 比玩家知道得多——照搬吊舱驻留与抖动、改"方位+距离档"。中：`EwJamEval.at` 用 `ownPos` 会自干扰且不分敌我；`rwrKind` 映射；`:2974` 构造调用豁免；验收 4 布置。

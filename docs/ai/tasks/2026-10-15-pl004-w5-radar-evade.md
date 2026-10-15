@@ -3,7 +3,7 @@
 > 给执行者：没有这张卡，SEAD 退化成 DEAD。它和 W7 野鼬逻辑是同一个主题里配对交付的，但代码独立，可以先做。
 > 零返工一次通过 +10；把"关机"做成"永久关机"或"从不关机"都算驳回。
 
-- 状态：待开工（前置：W4 合入；C10 第 5 项「AI 雷达使用租约」返修合入，否则 AI 雷达 10 分钟后本来就永久关机，没东西可躲）
+- 状态：修后开工（2026-10-15 Opus 审卡，见第 8 段；改后交 Fable 复审）
 - 来源：[PL-004](../plans/PL-004-ai-strike-20261015.md) W5
 - 执行：Grok 4.7 / xhigh（本机）；允许替代：无
 - 准入：本机 `compileJava --offline`；能在单人世界让一架玩家飞机对一艘 AI 雷达船发一枚反辐射弹
@@ -73,3 +73,4 @@ AI 雷达船被反辐射弹盯上时会关雷达躲一会儿再开（对方导�
 - `MAX_EVADES=6` 是占位，由 G6 `sead_4v1` 的 `radar_silent_windows` 数据决定。
 
 ## 8 审查结论（审查者填）
+**审卡 2026-10-15 Opus 5.5：修后开工**（[审卡记录](../reviews/2026-10-15-pl004-w1-w5-card-review.md)）。高：`powered=false` 存档、躲避状态只在内存，SILENT 中停服/卸载/换 id 后永久关机（卡自己的驳回条件）——加 `evade_until` 存档键或首见复开。中：复开只开原来开着的；`AiLockWarnServer.send` 首行 `if (true) return;`，改 actionbar；AI 判据用已合入的 `SensorAiLease.active`（`hasOverride` 含玩家 DS 船）；`nearestInbound` 只给最近一枚；船上干扰站会被换源。C 段保活改为依赖 EW-09 租约（已合入），卡头前置只剩 W4。

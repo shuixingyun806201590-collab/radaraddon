@@ -35,3 +35,4 @@
 | 以后 | EW-09 小尾巴：`FighterAirPilot.tick` 在待命台（`DsStagingGate`）前就续租，待命机雷达不闲置关机；`SensorIdlePower.IDLE_SLEPT` 删除船的条目到维度卸载才清 | [EW-09](tasks/2026-10-15-ew09-c10-rework.md) 第 8 段 |
 | 以后 | R6 调试日志 `[R6] rcws container title=` 每次开界面打 info，改 debug 或去前缀 | [R6](tasks/2026-10-15-r6-rcws-naming.md) 第 8 段 |
 | 以后 | `RcwsStationMenu.stillValid` 炮镜分支（`:53`）仍是裸 `distanceToSqr`，与同文件 `:47/:74` 的 `NetworkGuards.isPlayerNear` 不一致；R0 实测四格未复现，下次动这个文件时顺手统一 | [R0](tasks/2026-10-15-r0-rcws-scope-seat.md) |
+| 值得做 | 鱼雷没有 owner、不写 `radaraddon_host_ship`，命中产生的船损事件攻击方为空，EW-06 保险判"来源不明"不赔；在 `finishSpawn` 写 host_ship、手持投放 `setOwner`（先核 `IncomingMunitionFilter`、`FighterAirPilot` 读这个键的副作用） | [W2 审卡](reviews/2026-10-15-pl004-w1-w5-card-review.md) |

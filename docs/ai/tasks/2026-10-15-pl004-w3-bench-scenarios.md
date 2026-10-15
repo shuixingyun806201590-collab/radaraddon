@@ -3,7 +3,7 @@
 > 给执行者：这是"量尺"，不是 AI 改动。没有它，W4–W9 的任何效果都只是感觉。先把 G6 第 0 步的命令做出来，再加两个场景并跑出**现状基线**（现在的 AI 还不会 SEAD，基线就是它现在的样子）。
 > 零返工一次通过 +10；只挑好看的场景报数 −8。
 
-- 状态：**待改写**（2026-10-15 用户定：G6 第 0 步 `/radar_bench` 归 [EW-11](2026-10-15-ew11-ai-benchmark.md)，本卡不再自己做命令、JSON 场景与 CSV。等 EW-11 合入后 Fable 按它的 `.properties` 场景格式改写第 3/4 段：只加 `sead_4v1`、`torp_2v1` 两个场景文件（`static=true` 船目标），给 EW-11 的 CSV 追加 `radarRadiatingTicks`、`radarSilentWindows` 两列，加 `endOnTargetLost` 结束条件；`TacticalBudget` 读数不做。改写前不开工）
+- 状态：驳回（2026-10-15 Opus 审卡）：按"依赖 EW-11"重写后交 Fable 复审
 - 来源：[PL-004](../plans/PL-004-ai-strike-20261015.md) W3；吸收 [G6](2026-10-14-cr-g6-ai-benchmark.md) 第 0 步（至今无人实现）
 - 执行：Grok 4.7 / xhigh（本机，要开竞技场维度跑局）；允许替代：无
 - 准入：本机能 `reobfJar --offline` 并进单人世界；有竞技场维度与至少两份可用的 AI 蓝图（战斗机、雷达船、驱逐舰）
@@ -72,3 +72,4 @@
 - 鱼雷场景在 W2 合入前只能跑出"0 发鱼雷"的基线，这是预期。
 
 ## 8 审查结论（审查者填）
+**审卡 2026-10-15 Opus 5.5：驳回，按"依赖 EW-11"重写**（[审卡记录](../reviews/2026-10-15-pl004-w1-w5-card-review.md)）。用户已定基准命令归 EW-11，第 1–3 段大部分要删改。阻断：EW-11 生成器只出 TAOV 飞机（`StrikeInterceptOps.java:474`），W3 要在 `BenchTaovSpawner` 上加舰船目标生成路径，并让"全部 piloted"按场景配置——W3 要改代码。高：删 `max_concurrent_pursuers`、`tactical_ns_p95`；`shots_*` 钩子会把 AGM 记成反辐射、小炸弹记成 PGM，改名并改钩子位置。中：辐射口径（索引无 `radiating` 字段、要滤 JAMMER）、清场用 `release`、新列如何接 EW-11 锁死的表头。

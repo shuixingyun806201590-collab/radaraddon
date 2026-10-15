@@ -37,7 +37,7 @@
 ## 3 设计（定死）
 新包 `com.yourname.radaraddon.bench`，全部顶层类。纯 Java 类不 import `net.minecraft`/`net.minecraftforge`/`com.verr1`。
 
-**A. 场景文件（W3 在这里加场景，不用改代码）**
+**A. 场景文件（W3 在这里加场景；W3 的舰船目标需要另加生成路径，见第 7 段更正）**
 - 放 `src/main/resources/radaraddon/bench/<id>.properties`，随 jar 走、进版本库。用 `java.util.Properties` 读（纯 JDK，好测）。
 - 键：
   ```
@@ -143,7 +143,7 @@
 - 舰船类损伤：TAOV AI 船走 `MASS_FRACTION/SINK`，带本模组方块的船被打碎走 `BLOCKS`，两者不可换算，本卡分列不合并。
 - `IffRegistry` 只在内存（N0 卡要改它的持久化）；本卡只调用 `set`，不依赖它跨重启。
 - 不量"同一目标同时被追几架"：要么读 C9 的预约表（C9 关时没有，两组不可比），要么给 `FighterAirPilot` 加只读 getter（碰 AI 文件）。待用户决定（写卡人已上报）。
-- PL-004 W3 的两个新场景（4 机 SEAD/DEAD 对雷达船、2 鱼雷机对驱逐舰）需要 `static=true` 的舰船目标和攻击机单位；本卡的场景文件已支持，是否还要新的结束条件（如"目标船被毁即结束"）留给 W3 卡。
+- PL-004 W3 的两个新场景（4 机 SEAD/DEAD 对雷达船、2 鱼雷机对驱逐舰）需要 `static=true` 的舰船目标和攻击机单位；**更正（写卡人 2026-10-15，审 W3 时发现）**：本卡生成器只从 TAOV 的 AIRCRAFT 单位里挑（`StrikeInterceptOps.java:474`），生成不了雷达船、驱逐舰这类舰船目标；`static=true` 只管静止，不管能不能生成。W3 要在 `BenchTaovSpawner` 上加舰船目标路径并让"全部 piloted"按场景配置，这部分代码归 W3，本卡不做、验收不变。是否还要新的结束条件（如"目标船被毁即结束"）也留给 W3。
 
 - **与 [PL004-W3 卡](2026-10-15-pl004-w3-bench-scenarios.md) 重叠**：W3 卡（Fable 写，状态"待开工"）也自己实现 `/radar_bench` 与 G6 第 0 步，设计不同（`diag/RadarBench*`、`config/` 下 JSON 场景、`TaovAiBridge.spawn` 按原理图键生成、`VS2ShipOps.deleteShip` 清场、CSV 列不同、要读 `TacticalBudget` 纳秒——该类目前没有读取方法，`ai/TacticalBudget.java:12-31`）。两张卡只能留一个第 0 步，审卡时先定；本卡按 PL-004 W3"依赖 G6 第 0 步"写，W3 应只加场景文件和它需要的指标。
 - `server.tickTimes` 在 1.20.1 是公开的 100 格数组，这是按版本推断，仓库里没有用到它的代码可核；执行者编译时确认，不行就改用 START/END 计时并在第 6 段说明。
