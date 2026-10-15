@@ -34,3 +34,4 @@
 | 值得做 | 武器站界面标题栏改画 `this.title`（`RcwsStationScreen.java:649` 仍写死"机炮吊舱/重型机炮遥控/机枪遥控"），R6 统一的名字才会显示 | [R6](tasks/2026-10-15-r6-rcws-naming.md) 第 8 段；归 UI-002 后续 |
 | 以后 | EW-09 小尾巴：`FighterAirPilot.tick` 在待命台（`DsStagingGate`）前就续租，待命机雷达不闲置关机；`SensorIdlePower.IDLE_SLEPT` 删除船的条目到维度卸载才清 | [EW-09](tasks/2026-10-15-ew09-c10-rework.md) 第 8 段 |
 | 以后 | R6 调试日志 `[R6] rcws container title=` 每次开界面打 info，改 debug 或去前缀 | [R6](tasks/2026-10-15-r6-rcws-naming.md) 第 8 段 |
+| 以后 | `RcwsStationMenu.stillValid` 炮镜分支（`:53`）仍是裸 `distanceToSqr`，与同文件 `:47/:74` 的 `NetworkGuards.isPlayerNear` 不一致；R0 实测四格未复现，下次动这个文件时顺手统一 | [R0](tasks/2026-10-15-r0-rcws-scope-seat.md) |
