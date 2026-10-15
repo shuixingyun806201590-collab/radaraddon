@@ -1,5 +1,5 @@
 """Production magazine rules + exported resource integrity. Not a Minecraft integration test."""
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import json, tempfile, subprocess, shutil, hashlib, re
 ROOT=Path(__file__).resolve().parents[2]
 PROBE=r'''import com.yourname.radaraddon.fleet.FleetMagazine;
@@ -36,8 +36,9 @@ manifest=json.loads((ROOT/'docs/ai/fleet-asset-manifest.json').read_text(encodin
 for e in manifest:
  v=e['visual'].lower();png=a/'textures/fleet'/f'{v}.png'
  assert hashlib.sha256(png.read_bytes()).hexdigest()==e['texture_sha256'],v
- source=ROOT/'docs/ai/assets/fleet_source'/v/Path(e['source']).name
- assert hashlib.sha256(source.read_bytes()).hexdigest()==e['source_sha256'],v
+ source=ROOT/'docs/ai/assets/fleet_source'/v/PureWindowsPath(e['source']).name
+ raw=source.read_bytes().replace(b'\r\n',b'\n')  # manifest hashes CRLF checkouts; accept LF too
+ assert e['source_sha256'] in (hashlib.sha256(raw).hexdigest(),hashlib.sha256(raw.replace(b'\n',b'\r\n')).hexdigest()),v
  model=ROOT/'src/main/java/com/yourname/radaraddon/fleet/client/model'/source.name
  text=model.read_text(encoding='utf-8')
  assert f'"fleet/{v}"' in text and 'fleetRoot()' in text
