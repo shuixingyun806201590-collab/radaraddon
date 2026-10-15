@@ -4,7 +4,7 @@
 > 一轮就被用户认可 +10；改动越界（碰到第 3 段"不许改"或非本卡文件）按返工 −5。
 
 - 设计：Claude Opus 5.5 / 高｜实现与迭代：Grok 4.7 / xhigh｜拍板：用户｜代码审查：Claude Opus 5.5 / 高（成品后一次）
-- 基线：`integrate-20261014@b1008b4`｜分支名：`ui001-skr-tile`｜状态：设计中（等用户确认定稿草案）
+- 基线：`integrate-20261014@b1008b4`｜分支名：`ui001-skr-tile`｜状态：已定稿（用户 2026-10-15 确认），待 Grok 4.7 接卡
 - 部署：迭代期可本机试玩；正式部署只走整合线（Grok 4.6）
 - 相关技术卡：已查，无
 - 只许改：`client/eo/RackSeekerTile.java` 的 `draw`/`onRenderGui`，`client/eo/EoTgpHud.java`（只许新增画图小方法）；新增纯函数类可以
@@ -18,7 +18,7 @@
 - A Maverick 电视画面（选为底子）｜B 多功能显示器页（取信息）｜C 圆形视场（未选）
 - **定稿草案 "A + B 信息"**：画布最上方那张，即本卡第 3 段。
 
-## 3 视觉规格（用户确认后写死）
+## 3 视觉规格（用户 2026-10-15 确认，已写死）
 **位置尺寸**：沿用现有 `size = min(112, h/3)`、右上 `x = w - size - 10, y = 46`（GUI 缩放像素）。画面外**不再**画上方 `SKR <名>` 行和下方两行字——信息全进画面四角。
 **颜色**：符号白 `EoTgpHud.SYM`；次要白 `SYM_DIM`；橙 `EoTgpHud.CAUTION`。文字一律用 `EoTgpHud.text`（带黑描边）。反白 = 白底 `SYM` 实心 + 黑字 `0xFF111111`。
 **画面**：`MissileChaseFeedCapture.poseFrame()` 有画面就满幅贴图（现有 blit 不变）；没画面填 `0xC0060B0D` 并居中 `NO VIDEO`（`SYM_DIM`）。
