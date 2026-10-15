@@ -156,11 +156,11 @@ K2（杂波射线）、K3（干扰一致）、K4（统一散射体，1.2）都�
 - 游戏内检查项：无（纯测试）。
 
 ## 5 自检（交付前逐条勾）
-- [x] 已推送 `k1-radar-golden`，首录提交号：`7c5bd275d69ae9e47b690ea56a03ef0b1648476e`
+- [x] 已推送 `k1-radar-golden`。首录 `7c5bd275d69ae9e47b690ea56a03ef0b1648476e`；重录 S1 `dfbc8a52bc2f916f6c74fa9bb4480b0c435c5b69`
 - [x] 基线 `git merge-base origin/integrate-20261014 HEAD` = `b1008b4`
-- [ ] `python tools/ai/test_radar_k1_golden.py --jdk <JDK17>` 两次 PASS：没有 PASS 行。两次 Java JSON 的 sha256 相同，两次脚本 stdout 逐字节相同。L 在规定网格内没有从帧里消失，断言因此失败。输出在第 6 段。
+- [x] `python tools/ai/test_radar_k1_golden.py --jdk <JDK17>` 两次 PASS（重录 S1 之后）。两次 JSON sha256 相同。PASS 行里的编译/运行秒数各次不同，见第 6 段。
 - [x] `--mutate all` 9/9 失败在目标场景（贴输出）
-- [x] 验收 2/4/5/7 的断言在脚本里。S3、S4、S6 打出了通过；S1 的「消失两侧」对 L 失败并退出，所以没有继续打 PASS
+- [x] 验收 2/4/5/7 的断言在脚本里，重录后输出 `assert S1 ok`、`assert S3 ok`、`assert S4 ok`、`assert S6 ok`。断言文本没改
 - [x] 生产代码 0 行改动（`git diff --stat` 贴输出）
 - [x] 没有读、打印、写入封存钥匙；黄金表和日志里没有钥匙
 - [x] 协议 / 存档键 / 注册 ID：未改
@@ -168,6 +168,29 @@ K2（杂波射线）、K3（干扰一致）、K4（统一散射体，1.2）都�
 - [x] 第 6 段写了录到的怪处（只记不修）
 
 ## 6 结果（执行者填）
+
+**重录 S1**（Fable 批准，L 网格外扩到 5500）提交 `dfbc8a52bc2f916f6c74fa9bb4480b0c435c5b69`，说明 `golden: K1 更新 S1，原因：L 波段网格外扩到 5500`。只改了 `RadarK1Golden.java` 里 L 的终点（3000→5500，步长仍是 50）和黄金表。S、X、断言、容差没动。5500 已经录到消失之后，没有再加 500。实际终点 5500。L 从 `L/R=5000` 起不出现；前一点 `L/R=4950` 仍在帧里（snr 0.09206，pd 0.10265，pass false）。
+
+`--diff`（重录前对照首录黄金表）：
+
+```
+S1		len	177	227
+```
+
+逐条核对：S1 旧 177 条值没有改，没有删；新增 50 条，全是 `L/R=3050` 到 `L/R=5500`。S2–S9 和 meta 逐字节相同。三条新增例子（旧值都是无）：
+
+- `L/R=3050`：present true，snr 0.6387173533439636，pd 0.5283094644546509，pass false
+- `L/R=4300`：present true，snr 0.16167180240154266，pd 0.17320798337459564，pass false
+- `L/R=5500`：present false
+
+不带参数连跑两次，都退出码 0。Java JSON sha256 都是 `26f679d938e81473ee8eccbefb3e3cf81366d407ecce07b5ad125a7e67c2b37f`。
+
+```
+PASS 2254 cases, 9 scenarios, compile 1.268 s, run 5.733 s
+PASS 2254 cases, 9 scenarios, compile 1.393 s, run 5.722 s
+```
+
+stdout 里还有 `S0 ok`、`assert S1 ok`、`assert S3 ok`、`assert S4 ok`、`assert S6 ok`。
 
 首录提交 `7c5bd27`（完整号 `7c5bd275d69ae9e47b690ea56a03ef0b1648476e`），说明「K1 首录，基线 b1008b4」。已推送 `origin/k1-radar-golden`。本段记在 `docs-agent-workflow`，并抄到该分支上，好让验收 13 的 diff 能看到这张卡。
 
