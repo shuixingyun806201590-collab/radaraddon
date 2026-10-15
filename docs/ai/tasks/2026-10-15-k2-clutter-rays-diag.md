@@ -38,7 +38,7 @@
 
 ## 3 设计（定死）
 **A. 射线计划（新顶层类 `sensor/ClutterRayPlan`，无 MC 类型，全 `final` 字段）**
-字段：`budget`（B）、`dwellBins`、`elSamples`（实际用的仰角条数）、`azStride`、`rays`（N）、`stepBudget`（S(N)）、`stepsPerRay`（s）、`stepLen`（L）、`decimated`。
+字段：`budget`（B）、`dwellBins`、`elSamples`（实际用的仰角条数）、`azStride`、`rays`（N）、`stepBudget`（S(N)）、`stepsPerRay`（s）、`baseStep`（第 1 步长，8 或 16）、`growth`（公比 g）、`decimated`。
 `RadarKernelWork` 新增常量（把现有字面量起名，不改值）：`MIN_RAY_BUDGET = 8`（原 `:27`）、`CLUTTER_STEP_PAINT = 8.0`、`CLUTTER_STEP_SWEEP = 16.0`（原 `:35,:298`）、`EL_FAN_RAYS = 3`（原 `:36`）。新增 `static ClutterRayPlan clutterPlan(RadarQuery q, int dwellBins)`，规则：
 1. `B = max(MIN_RAY_BUDGET, q.rayBudget)`；`base = dwellPaint ? 8 : 16`。
 2. 驻留方位格：**全部 48 格**逐个用 `SensorMath.inDwell((a+0.5)·7.5, q)` 判断（不再只看前 B 格），按方位序号排成列表，长度 = `dwellBins`。
@@ -48,11 +48,11 @@
    - 否则：仰角 1 条，`azStride = ⌈dwellBins / B⌉`，只打列表里第 0、stride、2·stride… 格；这条射线的结果（杂波与阴影）写到它所在的整组 `stride` 个格。
    - `decimated = (elSamples < el) || azStride > 1`。
 4. `N` = 实际射线数（必然 ≤ B）。`S(N) = N·B − N(N+1)/2`（现状给 N 条射线的步数总和，见第 2 段）。
-5. `s = min(⌊S(N)/N⌋, ⌈maxRange/base⌉)`；`L = max(base, maxRange / s)`。每条射线都走 `s` 步、步长 `L`，所以都能到 `maxRange`；总步数 `N·s ≤ S(N) ≤ B(B−1)/2`，**不超过现状对同样射线数的上界，也不超过现状单次查询的上界**。
-   例（审查者照此核）：B=48、N=48 → S=1128、s=23、8000 格时 L≈348；B=48、N=6 → S=267、s=44；B=24、N=24 → S=276、s=11；B=8、N=1 → S=7、s=7。
-6. `firstHit` 改成收 `(steps, stepLen)`：`i = 1…steps`，`r = i·stepLen`，`r > maxRange` 就停；命中判据（`:409-410`）一字不改。返回命中距离，调用方按 `命中 ? r/L : s` 累计实际步数。
+5. `s = min(⌊S(N)/N⌋, ⌈maxRange/base⌉)`。每条射线都走 `s` 步，**步长近密远疏**（用户 2026-10-15 定，本卡就做）：第 k 步（k = 1…s）的步长 `L_k = base · g^(k−1)`，公比 `g ≥ 1` 取刚好让 `Σ L_k = maxRange` 的值（`s·base ≥ maxRange` 时 `g = 1`，退化成等步长 `maxRange/s`）；`g` 用二分求，精度到 1e-9，结果存进计划表。第 k 个采样点距离 `r_k = Σ_{j≤k} L_j`，最后一个正好是 `maxRange`。总步数 `N·s ≤ S(N) ≤ B(B−1)/2`，**不超过现状对同样射线数的上界，也不超过现状单次查询的上界**；近处仍是 `base`（8 或 16 格）一步，远处步长变大。
+   例（审查者照此核，`g` 由执行者按上式算出贴第 6 段）：B=48、N=48 → S=1128、s=23；B=48、N=6 → S=267、s=44；B=24、N=24 → S=276、s=11；B=8、N=1 → S=7、s=7。
+6. `firstHit` 改成收 `(steps, base, g)`：按第 5 条逐步累加 `r`，`r > maxRange` 就停；命中判据（`:409-410`）一字不改。返回命中距离，调用方按 `命中 ? r/L : s` 累计实际步数。
 7. `query` 的杂波循环（`:34-55`）改成按计划走；杂波功率、阴影 ×0.35、距离档映射、CFAR 全部不变。
-8. `SensorQuality` 加字段 `stepsUsed`、`stepBudget`、`stepLen`、`azStride`（新增构造重载，旧构造给 0）；`raysUsed = N`、`raysBudget = B`、`budgetExhausted = decimated`、`coverage01 = N / full`。客户端 `DIM/OVL` 因此改为"有方位或仰角被抽稀"时亮；包格式不变。
+8. `SensorQuality` 加字段 `stepsUsed`、`stepBudget`、`baseStep`、`growth`、`azStride`（新增构造重载，旧构造给 0）；`raysUsed = N`、`raysBudget = B`、`budgetExhausted = decimated`、`coverage01 = N / full`。客户端 `DIM/OVL` 因此改为"有方位或仰角被抽稀"时亮；包格式不变。
 9. `firstReturn` 只把字面量换成同值常量，行为不变。
 
 **B. 耗时诊断**
@@ -68,17 +68,17 @@
 
 **存档/网络**：都不改。主通道协议 356（`RadarAddonNetwork.java:21`）、EO 通道 4（`eo/net/EoNetwork.java:10`）不变。
 
-**明确不做**：不改 `rayBudget` 的取值；不改杂波功率与阴影系数；不做近密远疏的变步长；不改 `firstReturn`/`/radarsight`；不改干扰；不加降频。
+**明确不做**：不改 `rayBudget` 的取值；不改杂波功率与阴影系数；不改 `firstReturn`/`/radarsight`；不改干扰；不加降频。
 
 ## 4 验收（不许删改；要改先在卡上申请）
 测试一律编译真实生产类（`RadarKernelWork`、`ClutterRayPlan`、`SensorQuality`、`RadarKernelStats` 等，编译与桩沿用 K1 的做法）；不许有 grep 源码的检查。标"演示"的，交付时贴它在 `b1008b4` 的 `RadarKernelWork` 上失败的输出。
 1. **K1 黄金测试**：除"杂波图各方位射线长度"一项外全部原值通过；这一项按新语义更新黄金值，提交说明写原因（射线数与步数分开、每条射线到最大距离）。`git diff` 证明黄金文件只动了这一项。其他任何一项变了就停下，写第 7 段找写卡人，不许顺手改。
 2. 新测试 `tools/ai/test_radar_clutter_rays.py`：
-   - a. **射线到最大距离**（**演示**）：环形山（距雷达 5000–7000 格、比海面高 60，全方位；厚度大于任何一档步长），海面 63、雷达高 80，全周（`dwellPaint=false`、半角 180）、B=48、`maxRange=8000`，扇形与笔形各跑一次：48 个方位格都有杂波样本，且距离档全部相同、≥15（按第 3 段算，首个落进山里的采样点约 5217 格）。旧代码失败（射线最远 752 格）。
+   - a. **射线到最大距离**（**演示**）：环形山（距雷达 5000–7000 格、比海面高 60，全方位；厚度大于任何一档步长），海面 63、雷达高 80，全周（`dwellPaint=false`、半角 180）、B=48、`maxRange=8000`，扇形与笔形各跑一次：48 个方位格都有杂波样本，且距离档全部相同、≥15（首个落进山里的采样点距离按第 3 段近密远疏的计划算，执行者写进第 6 段）。旧代码失败（射线最远 752 格）。
    - b. **各方位一致**（**演示**）：同场景 B=24、B=8：每个 B 下 48 格全部有杂波样本，距离档全部相同、≥15。旧代码失败（B=24 时 24–47 格无射线，B=8 时 8–47 格无射线）。
-   - c. **成本上界**：固定种子随机 2000 次查询（B∈{8,24,48}、扇形/笔形、`dwellPaint` 真假、扇区 4°–180°、`maxRange`∈{1500,4000,8000}），全海面无命中（最坏情况）：每次 `stepsUsed ≤ stepBudget = S(N) ≤ B(B−1)/2`，`raysUsed ≤ B`，`stepsPerRay × stepLen ≥ maxRange`（从 `ClutterRayPlan` 取）。
+   - c. **成本上界**：固定种子随机 2000 次查询（B∈{8,24,48}、扇形/笔形、`dwellPaint` 真假、扇区 4°–180°、`maxRange`∈{1500,4000,8000}），全海面无命中（最坏情况）：每次 `stepsUsed ≤ stepBudget = S(N) ≤ B(B−1)/2`，`raysUsed ≤ B`，最后一个采样点距离 `= maxRange`（误差 ≤ 1e-6·maxRange），且第 1 步长 = `base`（从 `ClutterRayPlan` 取）。
    - d. **计划表**：第 3 段 A-5 的四个例子逐项断言 `N/S/s/L/azStride/decimated`；再加 `full ≤ B`（不抽稀）、仰角收拢、方位抽稀三种分支各一例。
-   - e. **命中判据没变**：近处（100 格内）一座山、B=48、单方位：新旧命中距离相差不超过一个新步长 L。
+   - e. **命中判据没变**：近处（100 格内）一座山、B=48、单方位：新旧命中距离相差不超过 `base`（近处步长没变粗）。
 3. **诊断**：`tools/ai/test_radar_kernel_stats.py` 编译真实 `RadarKernelStats`：记 1500 条后只留最近 1200；已知输入的 p50/p95/p99/最大；分模式计数；`endTick()` 合计；`reset()` 清空；`report()` 没样本时的文案。
 4. **耗时对比**：同一进程里对 a 的海面场景、a 的环形山场景、一个 STT 窄波束场景（半角 5°、B=48），分别用 `b1008b4` 的 `RadarKernelWork` 和新的跑 1000 次（先热身 200 次），贴两边的中位数和 p95（纳秒）。不设阈值；审查者对照 c 的步数上界判断是否合理，变慢的场景在第 6 段写原因。
 5. 编译与封存：`reobfJar --offline`（含 sealCores）末几行；发行包里有 `assets/radaraddon/seal/r.dat`，没有 `RadarKernelWork.class`，有 `ClutterRayPlan.class`、`RadarKernelStats.class`。
@@ -100,12 +100,17 @@
 ## 6 结果（执行者填）
 
 ## 7 风险与未知
-- **步长变粗**：B=48 全周时每条射线约 23 步、步长约 350 格，宽度小于一步的小山丘会漏掉，只抓得住大山；旧版是近处 8 格一步、远处没有。这是"保成本"的代价，GPT 6 Astra 手感验收看；要近密远疏另开卡，本卡不做。
+- **远处步长仍然粗**：近密远疏后，近处仍是 8/16 格一步，但 B=48 全周、8000 格时远端几步可达数百格，远处窄山丘仍可能漏掉。这是"保成本"的代价，GPT 6 Astra 手感验收看。
 - **远处的地形本来就可能是未知**：快照高度图半径只有 640 格，更远靠"见过的地形"（2 分钟过期）。游戏内检查 a 必须先让玩家飞过那座山；没见过的山照样不挡，这不是本卡的缺陷（K7 处理）。
 - `DIM/OVL` 改成"被抽稀才亮"：B=48、扇形时扇区超过约 120° 才亮，和旧版阈值接近（旧版也是扇形 16 格用完预算），但 B=24 时会比旧版少亮（旧版只看前 24 格）。
 - `/radarsight` 的地形回波用 `firstReturn`（96 步，没改），画出来的遮挡距离会和新杂波图不同。要对齐另开卡。
 - 主动雷达导引头（PITBULL，B=8）的杂波也跟着变（以前只有 0°–60° 有射线）。数值不变、只是方位补齐；导引头手感若有变化记第 6 段，交 GPT 6 Astra。
 - K3 也改 `RadarKernelWork`/`RadarKernel`（干扰段与新方法）；两卡同一执行者，按先 K2 后 K3 或反过来串行做，后做的那张开工前先合前一张。[W4](2026-10-15-pl004-w4-ai-rwr-sense.md) 在同一个 `radar_diag` 字面量下加 `airwr`，合并时会有文本冲突，两边都是追加 `.then(...)`，保留两者。
 - 开工时若 K1 还没合，或整合线已不在 K1 合入后的提交上，停下请写卡人改基线。
+**已定（用户 2026-10-15 同意写卡人建议）**：
+- 步长改成近密远疏，本卡就做（第 3 段 A-5），不另开卡。
+- `DIM/OVL` 改为"有方位或仰角被抽稀才亮"。
+- GPT 6 Astra 验杂波手感（按 PL-005 拍板）。
+- `/radarsight` 的 `firstReturn` 对齐另开卡，已记积压清单。
 
 ## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）

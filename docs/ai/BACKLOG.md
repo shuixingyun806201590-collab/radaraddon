@@ -29,3 +29,5 @@
 | 值得做 | 吊舱 STB / 闸门捕获 / 过顶万向节实测 | [整合卡](tasks/2026-10-14-integrate-jar.md) 第 9 项 |
 | 以后 | A11 AGM 迁入弹药运行时（GPT 6 Astra 验收）；本版冻结 | 分支 `g4-a11-rework` |
 | 以后 | 类加载崩溃复测：对崩溃时间与部署时间 | [复测卡](tasks/2026-10-14-stability-classload.md) |
+| 以后 | 雷达内核现状疑点（K1 录现状时发现，只记不修）：薄山脊（<约 16 格）被刀刃采样跳过；刀刃在掠射处跳变；`gain` 填 dB 却被平方当倍数（先请 GPT 6 Astra 判断是否有意）；COAST 在 MTI 里算海、在杂波功率里不算；两个多径函数取目标高度口径不一 | [K1](tasks/2026-10-15-k1-radar-golden-tests.md) 第 7 段；归 1.2 K4/K7 |
+| 值得做 | `/radarsight` 的 `firstReturn`（固定 96 步）与 K2 新杂波图对齐 | [K2](tasks/2026-10-15-k2-clutter-rays-diag.md) 第 7 段 |
