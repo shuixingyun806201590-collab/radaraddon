@@ -4,7 +4,7 @@
 > 一轮就被用户认可 +10；改动越界（碰到第 3 段"不许改"或非本卡文件）按返工 −5。
 
 - 设计：Claude Opus 5.5 / 高｜实现与迭代：Grok 4.7 / xhigh｜拍板：用户｜代码审查：Claude Opus 5.5 / 高（成品后一次）
-- 基线：`integrate-20261014@b1008b4`｜分支名：`ui001-skr-tile`｜状态：已定稿（用户 2026-10-15 确认），待 Grok 4.7 接卡
+- 基线：`integrate-20261014@b1008b4`｜分支名：`ui001-skr-tile`｜状态：已定稿；首版 `09c7af8` 已合入整合线（用户 2026-10-15 要求），迭代继续
 - 部署：迭代期可本机试玩；正式部署只走整合线（Grok 4.6）
 - 相关技术卡：已查，无
 - 只许改：`client/eo/RackSeekerTile.java` 的 `draw`/`onRenderGui`，`client/eo/EoTgpHud.java`（只许新增画图小方法）；新增纯函数类可以
