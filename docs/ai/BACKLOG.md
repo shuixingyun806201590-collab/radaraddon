@@ -23,6 +23,8 @@
 | 以后 | 1.1 主题候选「联合火力」：战术网 + 共享标点 + 支援任务板 + ESM 可侦测通信 | [PL-003](plans/PL-003-tacnet-20261015.md) |
 | 值得做 | PL-004 预备件（1.1 期间）：W1 动作契约、W2 鱼雷空投、W3 对战基准命令与两个场景 | [W1](tasks/2026-10-15-pl004-w1-action-contract.md) [W2](tasks/2026-10-15-pl004-w2-torpedo-airdrop.md) [W3](tasks/2026-10-15-pl004-w3-bench-scenarios.md) |
 | 以后 | 1.2「Wild Weasel」：W4 AI 告警感知（前置 W1）、W5 雷达方会躲（前置 W4、C10 第 5 项）、W6–W10 等 1.1 战术网与 W6 架构 | [W4](tasks/2026-10-15-pl004-w4-ai-rwr-sense.md) [W5](tasks/2026-10-15-pl004-w5-radar-evade.md) [PL-004](plans/PL-004-ai-strike-20261015.md) |
+| 值得做 | 雷达内核：黄金场景测试（零测试）、杂波射线长度随方位序号变短（疑似预算语义混用）、干扰两套模型不一致 | [PL-005](plans/PL-005-radar-core-20261015.md) K1–K3 |
+| 以后 | 1.2 雷达半边：统一散射体、带误差的观测与航迹、干扰几何、快照收口 | [PL-005](plans/PL-005-radar-core-20261015.md) K4–K7 |
 | 值得做 | 核心包混淆（B2），类加载复测有结论后做；A 档先定不许动的名字清单 | [PL-001](plans/PL-001-review-20261015.md) #15 |
 | 值得做 | 吊舱 STB / 闸门捕获 / 过顶万向节实测 | [整合卡](tasks/2026-10-14-integrate-jar.md) 第 9 项 |
 | 以后 | A11 AGM 迁入弹药运行时（GPT 6 Astra 验收）；本版冻结 | 分支 `g4-a11-rework` |
