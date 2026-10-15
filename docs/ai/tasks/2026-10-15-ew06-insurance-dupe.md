@@ -3,7 +3,7 @@
 > 给执行者：经济漏洞，按最高强度做。第 3 段规则定死；第 4 段每条刷法都要有一个会失败的测试。
 > 零返工一次通过 +10；漏掉一条刷法被终审抓到，按驳回 −5。
 
-- 状态：**待游戏验证 + 代码终审**（`ew06-insurance@d4df5fd` 本机 `compileJava --offline` 与 `test_insurance_claim.py` 已过，2026-10-15 Grok 4.6；游戏内仍待验 → Fable 5.1 终审）
+- 状态：**代码终审通过，可合；游戏内待验**（`ew06-insurance@d4df5fd`；2026-10-15 Fable 终审见第 8 段；合并后 Grok 验用例 1/3/10/4a/无主 AI）
 - 来源：[PL-001](../plans/PL-001-review-20261015.md) #6（热修，独立于 A 线）
 - 执行：Claude Opus 5.5 / 最高；编译与游戏验证：Grok 4.6 / xhigh（本机跑并贴输出）
 - 准入：执行者能推送 GitHub；编译者能在 D:/5 `compileJava --offline`
@@ -238,3 +238,6 @@ demos 25/25: every case fails when its rule or tracking action is removed
 **返修复审 2026-10-15 Fable 5.1：通过，可开工**（[复审记录](../reviews/2026-10-15-ew-card-rereview-fable.md) 返修段）。复审 1–8 全部落实，删船钩子定在 `deleteShip` 内不挂 Ledger 的理由成立。开工前把三条备注落进第 3 段、一条补验收：① 外人判定写成明确四行（子句与总结句现在不一致；推荐"S 的主人是陌生玩家 → 算外人，无论 P"），验收加 11c；② 拆方块监听器用 LOWEST 优先级并跳过已取消事件；③ `deleteShip` 在 try 外先取 id，钩子和 `lost` 共用。代码终审仍由 Fable 做。
 
 **落卡 2026-10-15（作者 Opus 5.5）**：Fable 返修复审的开工前三条已写进第 3 段：外人判定改成四行表，按推荐"S 的主人是陌生玩家就算外人，不管 P"；拆方块监听器用 LOWEST 优先级并跳过已取消的事件；`deleteShip` 在 try 外先取 id，钩子和 `lost` 共用。验收加了 11c。只补了复审点名的内容，不改其他设计。可以开工。
+
+**代码终审 2026-10-15 Fable 5.1：通过（代码层），可合**（[审查记录](../reviews/2026-10-15-ew06-code-review-fable.md)）。第 3 段 A–E 与两个监听器逐条对上；本地复跑 25 用例 PASS、`demos 25/25`，测试编译真实类；对整合线现头 `2702135` 无冲突。第 6 段 5 处偏离全部接受（胶水放 `InsuranceHooks`、放出异常作废保单、名额满先拒不消耗、验收 18 改成七步调用序列、索引空时不查船）。合并后游戏内验 1/3/10/4a/无主 AI。**建议交用户定**：外人判定表②排在④前，而 `ShipDamageEvents.attackerShip` 取的是攻击者所在的船——陌生玩家开着没认领的手搭飞机来炸，会被记成"无主 AI"不累计 `fblk`，4a 多半撞上 `REFUSE_NO_COMBAT`。这是按卡（11c）实现的，不是执行者的错；若要改，②改成"P 为空且 S 无主才不算"，`isOutsider` 两行 + 11c 一条断言反过来，安全性不变。
+
