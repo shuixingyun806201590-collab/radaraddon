@@ -3,7 +3,7 @@
 > 给执行者：经济漏洞，按最高强度做。第 3 段规则定死；第 4 段每条刷法都要有一个会失败的测试。
 > 零返工一次通过 +10；漏掉一条刷法被终审抓到，按驳回 −5。
 
-- 状态：草稿 v3（2026-10-15 按 Fable 复审 1–8 改；复审者只看第 3、4 段，通过后开工）
+- 状态：已审（v3 Fable 复审通过；开工前三条备注已落卡，2026-10-15）——可开工
 - 来源：[PL-001](../plans/PL-001-review-20261015.md) #6（热修，独立于 A 线）
 - 执行：Claude Opus 5.5 / 最高；编译与游戏验证：Grok 4.6 / xhigh（本机跑并贴输出）
 - 准入：执行者能推送 GitHub；编译者能在 D:/5 `compileJava --offline`
@@ -49,15 +49,21 @@
 |---|---|---|
 | `insureBuy` 成功 | — | `sid=rec.storageId, live=0, gone=false, fblk=0, sblk=0` |
 | `retrieve` 放出成功后 | `vault.insurance` 存在且 `sid == rec.storageId` | `live=newId, sid=null, gone=false, fblk=0, sblk=0` |
-| `VS2ShipOps.deleteShip` 删除成功后，紧挨现有的 `ShipDamageEvents.lost` 调用加一行 `InsuranceLineage.onModDeleted(server, id)`（定死这一处，不挂 Ledger） | `insuredLive` 里有这个 id | `gone=true`（`live` 不清，留作审计） |
+| `VS2ShipOps.deleteShip` 删除成功后，紧挨现有的 `ShipDamageEvents.lost` 调用加一行 `InsuranceLineage.onModDeleted(server, id)`（定死这一处，不挂 Ledger）。现在 `getShipId(ship)` 放在 `try/catch Throwable ignored` 里（`:69-73`），取 id 出错时钩子会静默跳过；改成在 `deleteLoaded` 之前、try 外先取一次 id，钩子和 `lost` 都用这个值。id 取不到（≤0）就打一行带堆栈的 warn | `insuredLive` 里有这个 id | `gone=true`（`live` 不清，留作审计） |
 | `store` 入库记录写入后 | 库主的保单 `live == shipId` | `sid=rec.storageId, live=0, gone=false, fblk=0, sblk=0`（重新绑定，抵消上一行的 gone） |
 | `PhysAutoRemediation` 迁移 `worldClaims` 到新 id 的同一处（`:316-319`） | 主人保单 `live == 旧 id` | `live=新 id, gone=false`，`fblk`、`sblk` 保留（同一条船只是换了 id） |
 | `reclaimWorldShipToOwnerVault` 进了**库主库**后 | 库主的保单 `live == id` | 同 store |
 | `listOnMarket` / `transferStored` / `abandonStored` | 动到的记录 `storageId == sid` | 保单作废（`prof.insurance=null`），不退费，提示"该船保单已作废"，审计一行 |
 | `ShipDamageEvent`（新顶层类 `shipyard.InsuranceDamageListener` 订阅） | `kind==BLOCKS` 且 `targetShipId` 在 `insuredLive` 里，攻击方是外人 | `fblk += round(amount)`，`setDirty` |
-| `BlockEvent.BreakEvent`（新顶层类 `shipyard.InsuranceSalvageListener` 订阅，照 `ServerEvents.onBreak` 写；事件被取消就不计） | 破坏者是玩家且属于自己人，方块所在船 `getShipManagingPos` 的 id 在 `insuredLive` 里 | `sblk++`，`setDirty` |
+| `BlockEvent.BreakEvent`（新顶层类 `shipyard.InsuranceSalvageListener` 订阅，照 `ServerEvents.onBreak` 写；用 `@SubscribeEvent(priority = EventPriority.LOWEST)`，先查 `event.isCanceled()`，已取消就不计，免得保护区、吊舱禁挖等拦下的破坏也被计数） | 破坏者是玩家且属于自己人，方块所在船 `getShipManagingPos` 的 id 在 `insuredLive` 里 | `sblk++`，`setDirty` |
 - 其余删船路径（DS 交换、回收进无主池、竞技场清船等）**不重新绑定**，靠 `gone=true` 拒赔。宁可让玩家这张保单失效，也不赔错。
-- **外人判定**（`InsuranceLineage.isOutsider`，纯函数）：自己人 = 投保人 H ∪ `H.partners` ∪ partners 里含 H 的库主。攻击玩家 P 不为空且属于自己人 → 不算；攻击船 S≠0 时：S 不在 `worldClaims` 里（无主 AI，包括玩家自己的伴随船、僚机、舰载机）→ **不算**；`worldClaims[S]` 属于自己人（包括 S 就是目标船自己）→ 不算。P 为空且 S=0 → 来源不明，不算。只有"P 是自己人以外的玩家，且 S 为 0 或 S 的主人也不是自己人"才算外人。
+- **外人判定**（`InsuranceLineage.isOutsider(H, P, S)`，纯函数）：自己人 = 投保人 H ∪ `H.partners` ∪ partners 里含 H 的库主。P = 攻击玩家（可为空），S = 攻击船 id（0 表示没有）。**按下表从上往下判，命中即返回**：
+  | # | 条件 | 结果 |
+  |---|---|---|
+  | ① | P 不为空且属于自己人；或 S≠0 且 `worldClaims[S]` 属于自己人（包括 S 就是目标船自己） | 不算 |
+  | ② | S≠0 且 S 不在 `worldClaims` 里（无主 AI，包括玩家自己的伴随船、僚机、舰载机） | 不算 |
+  | ③ | P 为空且 S=0（来源不明） | 不算 |
+  | ④ | 其余：P 是陌生玩家，或 S 的主人是陌生玩家（P 可以为空，例如陌生人用船载武器方块开火） | **算外人** |
 - 事件处理每次只查一次索引，不扫全部玩家，不做 IO；查到后再核对 `prof.insurance` 有效且 `live == targetShipId`（索引只用来加速，保单作废、消耗时移除；过期是 `isActive(now)` 懒判断的，所以事件处理里发现保单无效或 `live` 对不上，就顺手把这条索引删掉）。两个监听器都一样。
 
 **C. 船在不在（新顶层枚举 `vs2.ShipPresence {PRESENT, ABSENT, UNKNOWN}`）**：`VS2ShipOps.shipPresence(MinecraftServer, long)` 直接查 VS 的全部船表（不用 `ensureIndex` 缓存，含未加载的船）。VS 不在、拿不到 ship world、任何异常 → `UNKNOWN`，并打一行带堆栈的 warn。
@@ -96,6 +102,7 @@
 11. `isOutsider`：本人开火、伙伴开火、本人另一条船、目标船自己、来源不明、**无主 AI 船（不在 `worldClaims`）** → 都不算；陌生玩家（徒手或在他自己的船上）→ 算。接 10：被这些"自己人"或无主 AI 打碎 100% → 仍 `REFUSE_NO_COMBAT`。
 11a. 外人打 30% 后自己拆走 15% 再打空 → `REFUSE_SELF_SALVAGE`；外人打 30% 后自己只拆 5% → 不因自拆被拒（`ALLOW`）。
 11b. 排障重放：`onModDeleted(旧 id)` 后同一处把 `live` 迁到新 id → 保单 `live==新 id, gone==false`，`fblk`/`sblk` 保留；新船还在 → `REFUSE_EXISTS`。
+11c. P 为空、S 的主人是陌生玩家 → 算外人（表④）；P 是陌生玩家、S 是无主 AI → 不算（表②先命中）；P 是陌生玩家、S 是投保人自己的船 → 不算（表①）。
 12. 出库后 `deleteShip` 钩子触发且没有重新绑定（模拟 DS 交换 / 回收进无主池 / 竞技场清船）→ `REFUSE_REMOVED`。
 13. 离线回收进库主库 → 重新绑定 → `REFUSE_STORED`。
 14. `presence=UNKNOWN` → `REFUSE_UNKNOWN`。
@@ -111,7 +118,7 @@
 ## 5 自检
 - [ ] 已推送，提交号：
 - [ ] 编译输出（Grok 4.6 贴）
-- [ ] 验收 1–20（含 4a/4b/4c、11a、11b）通过数；每条去掉规则/追踪后失败的输出
+- [ ] 验收 1–20（含 4a/4b/4c、11a、11b、11c）通过数；每条去掉规则/追踪后失败的输出
 - [ ] 只新增存档键（5 个）；旧档读入测试通过
 - [ ] 两个监听器（`InsuranceDamageListener`、`InsuranceSalvageListener`）是顶层类，只查一次索引，无 IO
 - [ ] 全部删船调用点列表（grep 输出），确认都经过 `VS2ShipOps.deleteShip`
@@ -145,3 +152,5 @@
 **改卡 2026-10-15（v3，作者 Opus 5.5）**：Fable 复审 1–8 全部落进第 1、2、3、4、5、7 段：加 `sblk` 和 `REFUSE_SELF_SALVAGE`（BreakEvent，默认 10%）；无主 AI 不算外人（用户拍板，写进第 1、7 段）；排障重放处迁移 `live`；验收 4 拆成 4a/4b/4c，加 11a、11b、19、20；监听器清理过期索引；`REFUSE_*` 不改保单；放出失败以返回值为准。删船钩子定死在 `VS2ShipOps.deleteShip` 里紧挨 `ShipDamageEvents.lost` 的那一处，不挂 Ledger，因为 Ledger 会因溢出或过滤丢记录。请复审者看第 3、4 段。
 
 **返修复审 2026-10-15 Fable 5.1：通过，可开工**（[复审记录](../reviews/2026-10-15-ew-card-rereview-fable.md) 返修段）。复审 1–8 全部落实，删船钩子定在 `deleteShip` 内不挂 Ledger 的理由成立。开工前把三条备注落进第 3 段、一条补验收：① 外人判定写成明确四行（子句与总结句现在不一致；推荐"S 的主人是陌生玩家 → 算外人，无论 P"），验收加 11c；② 拆方块监听器用 LOWEST 优先级并跳过已取消事件；③ `deleteShip` 在 try 外先取 id，钩子和 `lost` 共用。代码终审仍由 Fable 做。
+
+**落卡 2026-10-15（作者 Opus 5.5）**：Fable 返修复审的开工前三条已写进第 3 段：外人判定改成四行表，按推荐"S 的主人是陌生玩家就算外人，不管 P"；拆方块监听器用 LOWEST 优先级并跳过已取消的事件；`deleteShip` 在 try 外先取 id，钩子和 `lost` 共用。验收加了 11c。只补了复审点名的内容，不改其他设计。可以开工。
