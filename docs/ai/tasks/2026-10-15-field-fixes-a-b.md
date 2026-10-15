@@ -7,7 +7,7 @@
 - 来源：用户 2026-10-15 实测反馈（EW-03/04/05 期间）；用户指定"这些问题你来修复"
 - 执行（代码）：Claude Opus 5.5 / 最高｜编译与实测：Grok 4.6 / xhigh（本机 `compileJava --offline` + 进游戏）
 - 审查：Claude Fable 5.1 / 最高（A 档：爆炸破坏 TK-001 第 4 轮；武器站同步/网络）；专责验收：GPT 6 Astra（B10 改了电视弹发射上下文，属导引头域，只看第 3 段 B10 一条）
-- 基线：`integrate-20261014@b5f3702`｜分支：`fix-blast-20261015@cae0429`（A）、`fix-eo-field-20261015@87e1afd`（B；7ebb40c + Astra B10-1 修复）
+- 基线：`integrate-20261014@b5f3702`｜分支：`fix-blast-20261015@0647b95`（A；cae0429 + Fable A-1/A-2 + 用户两项拍板）、`fix-eo-field-20261015@87e1afd`（B；7ebb40c + Astra B10-1 修复）
 - 部署：两支分别审查，合整合线后由 Grok 4.6 按 EW-02 流程部署；分支 jar 只在复制实例里试
 - 相关技术卡：[TK-001](../../../工作经验/tech/TK-001-vs-shipyard-blast.md)（不变量全部保留：世界坐标爆心、整格计剂量、船域等待上限、trace 一行）
 - 不许碰：注册 ID、存档键（破坏任务 NBT 只新增 `penetration/jet/toughness/bored`，旧档读入为 0）、主通道协议号
@@ -177,3 +177,11 @@ B 额外（`87e1afd` 新增，非本卡第 2 条硬性项）：`python tools/ai/
 1. **坑半径**：保留射线数 1536，把单条射线封顶随威力放大——`capRay(dose,T,power) = min(dose, 5T·max(1,(power/18)²))`。推导：距爆心 d 格的格子平均吃到 `1536/(4πd²)` 条射线，封顶 c·T 时能破的最远距离 `r_max = sqrt(1536·c/(10·4π))`，c=5 时 7.8 格；c ∝ power² 则 r_max ∝ power（威力 18 → 7.8，30 → 13，40 → 17）。威力 ≤18 的封顶不变，"远处零星单孔"的保护在普通航弹上原样保留；重弹允许单条射线在更远处破格，这是放大半径的代价，实测若重弹甲板上又出零星单孔，再换成第二种做法（`he()` 射线数 ∝ power²，上限 8192，成本随之上升）。`DestructionJob.step` 里把 `request.profile().power()` 传进 `capRay`。验收 2 加：`capRay(1000,9,18)=45`、`capRay(1000,9,36)=180`、`capRay(1000,9,6)=45`；威力 36 的平地铁坑半径 > 威力 18 的（用现有桩世界，断言破坏格最远 x 更大）。**与 EW-08**：EW-08 的 `raysForRadius` 把小半径弹头的射线数降到 128，叠上 5T 封顶会把小弹头坑半径封到约 2.3 格；EW-08 开工时以本决定为准复核 `RAY_FLOOR`（建议 ≥512）并让 F3 对比把这条测出来。
 2. **预算**：`WeaponDestructionService` 在 `ServerTickEvent` START（HIGHEST）记 `tickStartNanos`，END 里 `budget = clamp(45 ms − (now − tickStartNanos), 2 ms, 15 ms)`；没记到起点（首拍）按 4 ms；删掉 `getAverageTickTime` 那条。`budgetNanos` 改成纯函数 `budgetNanos(long elapsedThisTickNanos)`，验收 2 加三点：已用 10 ms → 15 ms；已用 35 ms → 10 ms；已用 44 ms → 2 ms。`MAX_VISITS/MAX_COMMITS` 不动。
 
+
+**作者修改 2026-10-16（Claude Opus 5.5）→ `fix-blast-20261015@0647b95`，请 Fable 只复核这四处与新断言：**
+- A-1：`trace` 的 `peak/peakToughness` 遍历 `job.cells`（dose>0），新增 `sub=`（dose≥1 但未过 `worthCommit`）；`dosed` 与 7 条分类不动。另：地面 `dosed==0` 但 `sub>0` 时也打印（结论仍是 `no-dose`），否则"只出裂纹"那一发仍然没有行——这是打印门槛的唯一改动，请一并确认。
+- A-2：删 `laserguided`；排除词加 `rocket/mortar/antimissile`。类名过滤后命中：Agm1–4、Tvguided、Antitank5/6、Arm、Cruise（含 Fleet）、Ground1–3、Missile/Missile2、Spike；Antiair/Closemissile2/Farmissile2/Ground3(SAM) 由 `isAam` 在运行时挡掉。
+- 坑半径：`capRay(dose,T,power)=min(dose,5T·max(1,(p/18)²))`，`DestructionJob` 传 `profile.power()`。
+- 预算：`tickStart`（HIGHEST, START）记起点；END 用纯函数 `DestructionMath.budgetNanos(已用)` = clamp(45−已用, 2, 15) ms，未记到起点 4 ms；删 `getAverageTickTime`。
+- 非阻塞顺带：`ImpactPoint.refine` 加 `isLiveLevel` 守卫。
+- 测试 `test_weapon_destruction.py` 3173 PASS：`capRay(1000,9,18)=45`、`(…,36)=180`、`(…,6)=45`；桩世界铁墙威力 36 比 18 更宽（r 15.6 vs 11.2）更深（x 6 vs 3）；预算 10→15、35→10、44→2、无起点→4 ms；全低剂量地面爆炸打印 `peak=4/T9.0 sub=37 … -> no-dose`，真空爆炸不打印。
