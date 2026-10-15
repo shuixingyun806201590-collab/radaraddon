@@ -25,3 +25,11 @@
 2. 玩家在"已扣费、绑定中"时看到的是 `BLOCKED`（`DsPaymentService` 只把 `OK/DONE` 映成 OK），提示语却是"已生成，正在完成绑定"——建议单独回 `PENDING`，避免玩家以为没生成而重复下单。
 3. `DsSurfaceDriver` 从"设定速度"改成"每 tick 施加 `mass*rate/80` 的推力"，没有按速度误差收敛，也没有上限；船会一直加速到水阻平衡。**运行待验**，建议按 `目标速度 - 当前速度` 施力。
 4. 测试脚本写死 `C:\Program Files\BellSoft\LibericaJDK-17\bin`，云端审查跑不了；建议与其他测试一样从 `JAVA_HOME`/`PATH` 找 JDK。
+
+## 复审（`cr-ds-blocks@442e9fb`，2026-10-15）——**通过**
+- B1 已按定死修法改：`continueBinds` 逐行查 `spawnPhase`，玩家离线跳过；`READY` → `SETTLED`；`FAILED/ABSENT` → 与当场失败同一个 `refundEmpty`（价清零、状态 `SETTLED`，之后管理员再退只退 0，不会双退）；其余等待，超时 `STUCK`。管理员退款前查台账，`READY/PENDING` 拒退。
+- 离线玩家的单在跳过分支里不会走到超时，不会被误标 `STUCK`。
+- 复跑：`test_ds_payment` PASS 29、`test_ds_v2_gap_review` PASS 34（本机 JDK）。
+- 新增非阻塞（写卡人责任，卡里写的是黑名单）：管理员退款只挡 `READY/PENDING`；台账读异常返回的 `UNKNOWN`、`CONFLICT` 仍可退。建议改白名单：只有 `FAILED/ABSENT` 才允许管理员退款。
+- 第一轮的 4 条非阻塞（占位 `shipId=1`、绑定中显示 `BLOCKED`、水面推力无上限、测试写死 Windows JDK）仍未改，留在本分支解冻前处理。
+- 本分支仍属 PL-001 冻结项，不排合并。
