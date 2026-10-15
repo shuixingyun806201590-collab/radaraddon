@@ -3,7 +3,7 @@
 > 给执行者：照步骤做，每步留输出。任何一步不符就停下写在第 6 段，不要"差不多"继续。
 > 一次部署零偏差 +10；部署非整合线 jar −10。
 
-- 状态：待审查（Grok 4.6 已部署三包；游戏内第 7 步运行待验；专用服未同步）
+- 状态：**通过**（2026-10-15 Opus 审查；三包跑 `d79d78d`，身份可查；专用服未同步）
 - 来源：[PL-001](../plans/PL-001-review-20261015.md) #2
 - 执行：Grok 4.6 / xhigh（唯一部署者）；允许替代：无
 - 准入：本机 D:/5、三包目录可写、能推送 GitHub
@@ -134,3 +134,9 @@ Early Warning build: Early Warning 1.0.0 build=d79d78ddb019 dirty=false protocol
 - F3+C 崩溃报告（`crash-2026-10-15_20.25.25-client.txt`）：`Early Warning build:` 段与身份行逐字相同；模组表 `early-warning-1.0.0.jar | Early Warning | radaraddon | 1.0.0`。
 - 期间三包曾被另一会话的临时换包还原覆盖，已由 Grok 4.6 重部署后复测（见 [BOUNDARIES](../BOUNDARIES.md)「三包 mods 目录」）。
 - 日志里 `radaraddon` 的配方/模型告警（已移除物品的配方、`runway`/`hangar` 等方块缺模型变体）是旧有问题，不是本次引入，记 BACKLOG。
+
+**审查 2026-10-15 Opus 5.5：通过**
+- 提交号与 SHA：构建目录 `D:/5-deploy` detach 在 `d79d78d`，porcelain 空；`build.properties` commit=`d79d78ddb019` dirty=false；三包同一 SHA256 `347A9C38…B6BF6E05`、58218601 字节；deploy-log 三行同 SHA、提交非"推断"、协议列 `main=356 eo=4 … bread=1`，备注"专用服未同步"。
+- 第 7 步：`latest.log:1073` 身份行与崩溃报告 `Early Warning build` 段都是 `d79d78ddb019`；崩溃报告模组表 `early-warning-1.0.0.jar | Early Warning | radaraddon | 1.0.0 | DONE`；旧存档 `新的世界` 正常进入。
+- 缺：船坞/保管库游戏内截图（用户补，不挡结论）；专用服未同步（已写明）。三包各留一个 `radar-standalone-1.5.5.jar.integrate.bak`，Forge 不加载，下次部署顺手删。
+- 之后：整合线已从 `d79d78d` 走到 `2702135`（K1、R3、UI-002、UI-001、R6、EW-09），下一次按本卡流程重新部署。
