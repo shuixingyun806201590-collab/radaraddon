@@ -3,7 +3,7 @@
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 > 零返工一次通过 +5（小卡）；改了语言键、注册 ID 或表外文字，按返工 −5。
 
-- 状态：待审查（2026-10-15 Grok 4.6 已推 `r6-rcws-naming` `28dc557`；验收 6 游戏内未跑）
+- 状态：**已合整合线** `integrate-20261014@25854d8`（2026-10-15 Opus 代码审查通过）；游戏内 6a–6f 运行待验
 - 来源：[PL-002](../plans/PL-002-rcws-20261015.md) R6（用户 2026-10-15 拍板：旧遥控站隐藏；随 PL-001 #13 正式化）
 - 执行：Grok 4.6 / xhigh（本机，构建部署档的"小实现卡"）；允许替代：Grok 4.7 / xhigh
   - 为什么不是 D 档 Haiku：隐藏创造栏要改游戏代码（`RadarAddonCreativeTabs.hidden`），容器标题也要改 `RcwsStationOpener`。按 ROSTER，D 档不碰游戏代码。另外验收要求本机 `compileJava` 和进游戏，云端会话做不到（`libs/` 不入库）。改动只有两处，用不着 Grok 4.7。
@@ -170,3 +170,9 @@ tools/ai/test_r6_naming.py          | 115 +++++++++++++++++++++
 **审卡 2026-10-15 Fable 5.1：修后开工，不复审**（[记录](../reviews/2026-10-15-cards-ew09-ew07-ew14-r6-ew12-fable.md)）。注册行号、语言值、创造栏 `hidden/add` 路径、`RcwsStationOpener` 三处，全部核实；设计 B/C 最小正确。一处必改：验收 3 的命令永远不为空——`grep '^[-+] ' | sed 's/:.*//'` 之后，同一个键的 `-` 行和 `+` 行带着不同符号，`uniq -u` 消不掉（样本实测输出 `+ "a.b"` 与 `- "a.b"` 两行）。改成 `sed 's/^[-+]//; s/:.*//' | sort | uniq -u`，值改键不改时为空、键增删时列出。另记：UI-002 `286340d` 的 `RcwsStationScreen.java:649` 仍写死三个旧标题，没画 `this.title`，第 7 段说的"UI-002 补一句"尚未落实，验收 6d 暂时只能靠调试输出看。
 
 **作者改字 2026-10-15（Opus 5.5）**：验收 3 的命令改为先去 `+`/`-` 再 `sort | uniq -u`。另记：UI-002 已合进整合线，但 `RcwsStationScreen.java:649` 仍写死三个旧标题、没画 `this.title`（Fable 记录）；R6 合入后界面标题仍是旧字面量，验收 6d 只看 `this.title` 的调试输出。界面画 `this.title` 由 UI-002 后续改，已记积压清单。
+
+**代码审查 2026-10-15 Opus 5.5（写卡人审实现）：通过，合整合线**
+- 交付物：`r6-rcws-naming@28dc557` 已推送，基线 `68c31a9`；`merge-tree` 无冲突（审查者复跑）。
+- 逐条验收：1 完成（审查环境实跑 `test_r6_naming.py` → `PASS 52`，键集合与基线一致 zh=1560 en=1496；执行者已演示基线 `zh_cn.json` 失败）；2 完成（两个 JSON 均可解析）；3 完成（审查者复跑新命令，输出为空）；4 完成（`RadarAddonMod` 未改）；5 完成（执行者 `compileJava --offline` 通过）；6a–6f **运行待验**（本机离线缓存缺 `srgutils-0.4.11`，`runServer/runClient` 起不来，不是本卡代码问题）。
+- 代码：`hidden()` 加 `laser_targeting_pod`（注册 ID 不动，`/give` 仍可得）；`RcwsStationOpener` 三参构造，`openFromBlock` 用 `getBlock().getName()`（可翻译组件）作容器标题，旧两参构造保留。
+- 低（不挡合并）：`RcwsStationOpener` 每次开界面打一行 `LOG.info("[R6] rcws container title=…")`，是为验收 6d 加的调试输出；以后改成 `debug` 或去掉卡名前缀。界面标题仍写死（UI-002，已记积压）。

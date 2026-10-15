@@ -3,7 +3,7 @@
 > 给执行者：这是**读日志 + 游戏复测**卡，不改代码、不换 jar。第 3 段步骤照做，每步留原文证据；第 4 段验收由卡头审查者逐条核对，不许删改。
 > **根因没有证据就不许写"已修"。** 报告与事实不符扣分比返工重。
 
-- 状态：待审查（2026-10-15 Grok 4.6 填第 6 段；无新类加载崩溃）
+- 状态：通过（2026-10-15 Opus 审查；本轮无类加载崩溃，转常设流程）
 - 来源：[PL-001](../plans/PL-001-review-20261015.md) #12；接替旧卡 [类加载复测](2026-10-14-stability-classload.md)
 - 执行：Grok 4.6 / xhigh（读日志、整理、给用户复测清单）；允许替代：无。能复现时根因交 A 档 Claude Fable 5.1 / 最高，另开根因卡
 - 准入：**EW-02 已部署**——三包跑的 jar 带 EW-01 身份行，`docs/ai/deploy-log.md` 有该提交的记账行且不是"推断"；本机能读三包的 `crash-reports/`、`logs/`、`mods/`；能推送 GitHub（只推本卡第 6 段）。做不到不许接
@@ -139,3 +139,8 @@ TAOV2 / 2.3c：部署后无新 crash-report。2.3c `latest.log` 无 EW-02 后身
 ## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）
 
 **审卡 2026-10-15 Fable 5.1：通过，可开工**（[记录](../reviews/2026-10-15-cards-ew09-ew07-ew14-r6-ew12-fable.md)）。七个类、四处外部 Mixin 引用、崩溃段与 `agent.jsonl`、`workspace.py log` 参数全部核实；整合线现头 `RadarAddonMod.java:293` 已注册 `Early Warning build` 崩溃段，第 2 步①③可用。分类表把"覆盖/身份不明/重复 jar"排在根因之前，正是 TK-001 无效试法要防的。
+
+**审查 2026-10-15 Opus 5.5：通过（本轮无类加载崩溃）**
+- 准入核对：三包只有一个活的 `early-warning-1.0.0.jar`，SHA 与 deploy-log 一致，`build.properties` commit=`d79d78ddb019` dirty=false。
+- 部署后唯一崩溃是 EW-02 第 7 步手动 F3+C（报告末 `Early Warning build` 段与磁盘 jar 一致），不是运行中覆盖，也不是 `ClassNotFoundException`；没写"已修"，不交 A 档——符合卡的规则。
+- 本卡转为常设流程：以后出现新崩溃按第 3 段步骤对身份行与部署时间。三包里的 `radar-standalone-1.5.5.jar.integrate.bak` 不会被 Forge 加载，交部署者清理即可。

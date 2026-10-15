@@ -32,3 +32,5 @@
 | 以后 | 雷达内核现状疑点（K1 录现状时发现，只记不修）：薄山脊（<约 16 格）被刀刃采样跳过；刀刃在掠射处跳变；`gain` 填 dB 却被平方当倍数（先请 GPT 6 Astra 判断是否有意）；COAST 在 MTI 里算海、在杂波功率里不算；两个多径函数取目标高度口径不一 | [K1](tasks/2026-10-15-k1-radar-golden-tests.md) 第 7 段；归 1.2 K4/K7 |
 | 值得做 | `/radarsight` 的 `firstReturn`（固定 96 步）与 K2 新杂波图对齐 | [K2](tasks/2026-10-15-k2-clutter-rays-diag.md) 第 7 段 |
 | 值得做 | 武器站界面标题栏改画 `this.title`（`RcwsStationScreen.java:649` 仍写死"机炮吊舱/重型机炮遥控/机枪遥控"），R6 统一的名字才会显示 | [R6](tasks/2026-10-15-r6-rcws-naming.md) 第 8 段；归 UI-002 后续 |
+| 以后 | EW-09 小尾巴：`FighterAirPilot.tick` 在待命台（`DsStagingGate`）前就续租，待命机雷达不闲置关机；`SensorIdlePower.IDLE_SLEPT` 删除船的条目到维度卸载才清 | [EW-09](tasks/2026-10-15-ew09-c10-rework.md) 第 8 段 |
+| 以后 | R6 调试日志 `[R6] rcws container title=` 每次开界面打 info，改 debug 或去前缀 | [R6](tasks/2026-10-15-r6-rcws-naming.md) 第 8 段 |
