@@ -8,6 +8,8 @@
 |---|---|---|---|---|
 | [TK-001](TK-001-vs-shipyard-blast.md) | 打船不掉块 船坞坐标 2.8e7 爆心 外壳不破 copycat 炸弹 导弹 | destruction、bread 导弹、VsPhysics | 已缓解，实测待验 | 爆心用了船坞坐标；薄 copycat 外壳按碰撞盒算剂量；三轮 |
 
+- [TK-002](TK-002-fleet-guidance-altitude.md)：鱼叉/玛瑙/冥河/长钉雷达锁定后不转弯、不抬升；负闭合PN、分频hold、地形；代码/数值修复，实机待验。
+
 ## 待迁移（先读现有经验；下次碰到时升级成技术卡）
 - 类加载崩溃 `ClassNotFoundException` / 同名 jar 运行中被覆盖 → [运行边界](../lessons/runtime-boundaries.md)、[复测卡](../../docs/ai/tasks/2026-10-14-stability-classload.md)
 - 网络包编号超 256 → [网络容量](../lessons/network-capacity.md)

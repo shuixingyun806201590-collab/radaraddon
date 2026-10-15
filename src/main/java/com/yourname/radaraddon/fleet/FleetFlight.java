@@ -14,6 +14,8 @@ public final class FleetFlight {
   if(!n.contains("FleetCourseX"))course(e,dir);
  }
  public static void hold(Entity e){
+  if(com.yourname.radaraddon.guidance.SeekerGLimit.overshot(e)
+     ||com.yourname.radaraddon.guidance.SurfacePassGate.missed(e)){FlightPublisher.hold(e);return;}
   if(!MissileBurnout.engineOn(e)||MissileBurnout.inWetAscent(e)) {FlightPublisher.hold(e);return;}
   var n=e.getPersistentData();
   Vec3 axis=com.yourname.radaraddon.AamDropSafe.getLaunchDir(e);

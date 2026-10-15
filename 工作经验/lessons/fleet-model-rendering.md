@@ -17,3 +17,5 @@
 
 证据：`test_fleet_models.py`179915断言/16资源，`test_fleet_runtime.py`2164几何/3702立方体采样，`test_fleet_structure.py`3476结构/红石/形状断言，`test_fleet_flight.py`32组生产配置+内核飞行。不能替代Minecraft、CBC/VS、光影、多人及保存重启验收。
 任务：`docs/ai/tasks/2026-10-16-fleet-runtime-fixes.md`。
+
+雷达有目标仍坠地/垂发不转向：[TK-002](../tech/TK-002-fleet-guidance-altitude.md)。无锁32组不能替代有目标和分频测试。
