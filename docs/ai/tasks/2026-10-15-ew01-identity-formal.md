@@ -78,9 +78,9 @@
 
 ## 8 审查结论（审查者填）
 
-**审卡 2026-10-15 Opus 5.5：修后开工**（无交付分支，本次只审卡；详见 [审卡记录](../reviews/2026-10-15-ew-card-review.md)）。第 2 段事实属实。作者改卡后可开工，不需要再复审：
-1. 中：漏了第 9 个通道 `bread_mw`（`MianbaosModernwarfareMod.java:61`，协议 "1"），身份行和验收 1 都要加 `bread=1`。
-2. 中：`writeBuildInfo` 要写 `outputs.upToDateWhen{false}`，否则重新构建时会留着旧 commit；验收 3 加"连续两次提交，commit 都跟着变"。
+**审卡 2026-10-15 Opus 5.5：修后开工**（只审卡；[审卡记录](../reviews/2026-10-15-ew-card-review.md)）。第 2 段事实属实。改卡后开工，不再复审：
+1. 中：漏了第 9 个通道 `bread_mw`（`MianbaosModernwarfareMod.java:61`，协议 "1"），身份行与验收 1 加 `bread=1`。
+2. 中：`writeBuildInfo` 要写 `outputs.upToDateWhen{false}`，否则留旧 commit；验收 3 加"两次提交 commit 都变"。
 3. 中：`WorldTelemetry.java:289-290` 写死了 `1.5.5` 和 `268`，改成从 BuildIdentity 读。
-4. 中：请用户确认 `bread/` 是不是第三方移植代码（"Verbatim port"）；如果是，ARR 要把这部分排除，并给原作者署名。
-5. 低：git 不可用时同时写 dirty=true；前缀比较规定方向；改 `AGENTS_DEV_ENV.md:24` 的"推断"规则；语言值只换前缀。
+4. 中（用户已答）：`bread/` 移植自 jhf13 的「面包军火库」。LICENSE 要把这部分单列出来：版权归 jhf13，不在 ARR 范围内；mods.toml 加 `credits`；先确认已有 jhf13 的再分发许可。
+5. 低：dirty 默认值、前缀比较方向、`AGENTS_DEV_ENV.md:24`、语言值只换前缀，见审卡记录 5–9。
