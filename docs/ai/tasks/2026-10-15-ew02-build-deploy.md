@@ -115,3 +115,9 @@ SHA256 `347A9C385678E682FAF78197631F86269C5ED237B5731D5FD23736CFB6BF6E05`，5821
 **返修复审 2026-10-15 Fable 5.1：通过**（[复审记录](../reviews/2026-10-15-ew-card-rereview-fable.md) 返修段）。第 3 段六条全部落实；detach 推送和拆联接两处改法成立。两条低级执行备注：`D:/5-deploy` 已存在就走"以后复用"；F3+C 按住直到崩溃，不卡秒数。等 EW-01 合进整合线、基线填好后发 Grok 4.6。
 
 **代码/部署审查 2026-10-15 Claude Opus 5.5：通过（步骤 1–6）。** 核对 `integrate-20261014@90c2c82` 的 `deploy-log`：三行同一 SHA256 `347A9C38…6E05`（58218601 字节）、提交 `d79d78ddb019…` 与第 1 段基线一致、协议列含 `main=356 eo=4`；只改了 `docs/ai/deploy-log.md`。第 7 步（进游戏贴身份行）等用户。专用服未同步，已写明。
+
+**第 7 步（用户 2026-10-15 20:21 海猴实测，Opus 核对）：通过。**
+- `latest.log:1073`：`Early Warning 1.0.0 build=d79d78ddb019 dirty=false protocols main=356 eo=4 munition=6 ext=1 rcws=1 dsAsset=7 dsFigurine=5 dsPolicy=11 bread=1`，与基线一致。
+- F3+C 崩溃报告（`crash-2026-10-15_20.25.25-client.txt`）：`Early Warning build:` 段与身份行逐字相同；模组表 `early-warning-1.0.0.jar | Early Warning | radaraddon | 1.0.0`。
+- 期间三包曾被另一会话的临时换包还原覆盖，已由 Grok 4.6 重部署后复测（见 [BOUNDARIES](../BOUNDARIES.md)「三包 mods 目录」）。
+- 日志里 `radaraddon` 的配方/模型告警（已移除物品的配方、`runway`/`hangar` 等方块缺模型变体）是旧有问题，不是本次引入，记 BACKLOG。
