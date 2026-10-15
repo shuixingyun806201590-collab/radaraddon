@@ -3,7 +3,9 @@
 仅首次采用或流程不清时读本页；每次任务从根 `AGENTS.md` 和短交接开始。用户明确指令优先。
 
 ## 分工与任务卡
-- 用户决定方向、玩法和取舍；GPT 做架构、关键问题澄清、审查与重点优化；Grok 按任务卡实现。具体任务的 owner 决定当前执行者。
+- 用户决定方向、玩法和取舍。各模型分工、派单与升档规则见 [AGENTS-ROSTER](AGENTS-ROSTER.md)；具体任务以卡头"执行 / 审查"为准。
+- 链路：策划卡（`plans/`，[模板](templates/plan-card.md)，Claude Fable 5.1）→ 用户拍板 → 任务卡（[模板](templates/task.md)）→ 执行 → [审查](REVIEW.md) → 合并整合线 → 部署 → 实测 → 技术卡/经验。积压与路线：[BACKLOG](BACKLOG.md)、[ROADMAP](ROADMAP.md)；积分：[scoreboard](scoreboard.md)。
+- 写卡前搜 [技术卡索引](../../工作经验/tech/INDEX.md)；反复修不好、跨模块、刷物品、崩服坏档的问题按 [技术卡模板](templates/tech-card.md) 建卡。
 - 不自动派发到其他模型。没有文件访问能力的 AI 应说明缺少哪些输入，不能假称读过源码或测过游戏。
 - 跨 AI 交接、复杂功能、反复 debug 使用 `docs/ai/tasks/<日期>-<主题>.md`；复制 `templates/task.md` 填写。一处很小的修正可直接在交接留一句结果，不制造大量文档。
 - 任务卡就是实施提示词：目标、相关入口、接口约定、范围、验收、当前证据。转交时发送任务路径和本轮目标，不复述全部聊天与全仓库。
