@@ -83,6 +83,18 @@ public final class DestructionMath {
         return 20*power*(1-.5*f*f);
     }
     /**
+     * Core dose for one cell given the armour in front of it (10T x path, see DestructionJob.armourInFront):
+     * the exposed face (nothing in front) always reaches its break line - the hit leaves a pit even in very tough
+     * armour (bedrock-like blocks aside, never sampled here); deeper cells get coreDose minus that armour, so a thick
+     * or tough stack stops the core after a few layers (p6: one iron layer, p18: about four).
+     */
+    public static double coreLayerDose(double power,double distance,double radius,double front,double toughness){
+        double dose=coreDose(power,distance,radius);
+        if(dose<=0)return 0;
+        if(!(front>0))return Math.max(dose,10*Math.max(0,toughness)+1);
+        return Math.max(0,dose-front);
+    }
+    /**
      * Direct-hit core radius (user 2026-10-16: what the warhead hits directly takes a very high dose).
      * 1.5+0.2p clamped 2..6: light rack missile p=6 -> 2.7, AGM p=12 -> 3.9, plain bomb p=18 -> 5.1, p>=22.5 -> 6.
      */

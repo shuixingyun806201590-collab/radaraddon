@@ -105,9 +105,9 @@ public class DestructionTest {
   var j=new DestructionJob(new DestructionRequest(new UUID(7,8),null,null,17,p,new Vec3(1,0,0),new WarheadDestructionProfile(power,Math.min(48,power*1.6),1536,0,jet)),0);
   j.domains.add(DestructionDomain.terrain(level,p));return j;
  }
- static DestructionJob coreJob(double power,boolean weapon){
+ static DestructionJob coreJob(double power,boolean weapon,Vec3 shot){
   Vec3 p=new Vec3(-.25,.5,.5);
-  var j=new DestructionJob(new DestructionRequest(new UUID(9,9),weapon?new UUID(5,5):null,null,17,p,Vec3.ZERO,new WarheadDestructionProfile(power,Math.min(48,power*1.6),1536,0)),0);
+  var j=new DestructionJob(new DestructionRequest(new UUID(9,9),weapon?new UUID(5,5):null,null,17,p,shot,new WarheadDestructionProfile(power,Math.min(48,power*1.6),1536,0)),0);
   j.domains.add(DestructionDomain.terrain(level,p));return j;
  }
  static double layerDose(DestructionJob j,int x){double d=0;for(var c:j.cells.values())if(c.ref.pos().getX()==x)d+=c.dose;return d;}
@@ -232,22 +232,24 @@ public class DestructionTest {
   // Direct-hit core (user 2026-10-16): every breakable cell within coreRadius of a weapon impact goes.
   check(Math.abs(DestructionMath.coreRadius(6)-2.7)<1e-9&&Math.abs(DestructionMath.coreRadius(18)-5.1)<1e-9&&DestructionMath.coreRadius(40)==6&&DestructionMath.coreRadius(2)==2,"core radius 1.5+0.2p in 2..6");
   check(DestructionMath.coreDose(6,0,2.7)==120&&DestructionMath.coreDose(6,2.7,2.7)==60&&DestructionMath.coreDose(6,2.8,2.7)==0,"core dose 20p at the impact, 10p at the edge, none outside");
-  Vec3 hit=new Vec3(-.25,.5,.5);
-  var ironCore=new WeaponDestructionService();ironCore.toughness=9;ironCore.rawHardness=true;ironCore.hardness=40;var ic=finish(coreJob(6,true),ironCore,512,false);
-  var ironPlain=new WeaponDestructionService();ironPlain.toughness=9;ironPlain.rawHardness=true;ironPlain.hardness=40;finish(coreJob(6,false),ironPlain,512,false);
-  long ironHoles=ironCore.damage.values().stream().filter(d->d>=90).count();
-  check(ironPlain.damage.values().stream().noneMatch(d->d>=90)&&ironHoles>=4,"a light missile's direct hit holes iron its blast alone cannot scratch, holes="+ironHoles);
-  check(ironCore.damage.entrySet().stream().filter(e->e.getValue()>=90).allMatch(e->Vec3.atCenterOf(e.getKey().pos()).subtract(hit).lengthSqr()<=2.7*2.7+1e-9),"only cells inside the core break");
-  check(ic.cells.values().stream().filter(c->c.bored).allMatch(c->c.dose>=90),"only cells that reach the break line are holed");
-  var hardArmour=new WeaponDestructionService();hardArmour.toughness=60;hardArmour.rawHardness=true;hardArmour.hardness=40;var hj2=finish(coreJob(6,true),hardArmour,512,false);
-  check(hardArmour.damage.values().stream().noneMatch(d->d>=600)&&hj2.cells.values().stream().noneMatch(c->c.bored),"very tough armour can survive a light missile's core");
-  var heavyHit=new WeaponDestructionService();heavyHit.toughness=60;heavyHit.rawHardness=true;heavyHit.hardness=40;finish(coreJob(36,true),heavyHit,512,false);
-  check(heavyHit.damage.values().stream().anyMatch(d->d>=600),"a heavy warhead's core still holes it");
-  var noSource=new WeaponDestructionService();noSource.toughness=9;noSource.rawHardness=true;noSource.hardness=40;finish(coreJob(6,false),noSource,512,false);
+  check(DestructionMath.coreLayerDose(6,0,2.7,0,60)==601&&DestructionMath.coreLayerDose(6,0,2.7,90,9)==30&&DestructionMath.coreLayerDose(6,0,2.7,Double.POSITIVE_INFINITY,9)==0,"exposed face always pitted; armour in front subtracts; unbreakable in front stops");
+  Vec3 hit=new Vec3(-.25,.5,.5);Vec3 shot=new Vec3(1,0,0);
+  var light=new WeaponDestructionService();light.toughness=9;light.rawHardness=true;light.hardness=40;var lj2=finish(coreJob(6,true,shot),light,512,false);
+  boolean face0=lj2.cells.values().stream().filter(c->!c.state.isAir()&&c.ref.pos().getX()==0&&Vec3.atCenterOf(c.ref.pos()).subtract(hit).lengthSqr()<=2.7*2.7).allMatch(c->c.dose>=91);
+  check(face0&&light.damage.entrySet().stream().filter(e->e.getKey().pos().getX()==0).anyMatch(e->e.getValue()>=90),"a light missile pits the iron face across its core");
+  check(light.damage.entrySet().stream().filter(e->e.getKey().pos().getX()>=1).noneMatch(e->e.getValue()>=90),"one iron layer stops a light missile's core (second layer only cracks)");
+  var heavy=new WeaponDestructionService();heavy.toughness=9;heavy.rawHardness=true;heavy.hardness=40;finish(coreJob(18,true,shot),heavy,512,false);
+  java.util.function.IntPredicate brokeAt=x->heavy.damage.entrySet().stream().anyMatch(e->e.getKey().pos().getX()==x&&e.getKey().pos().getY()==0&&e.getKey().pos().getZ()==0&&e.getValue()>=90);
+  check(brokeAt.test(0)&&brokeAt.test(1)&&brokeAt.test(2)&&!brokeAt.test(3),"a bomb's core goes three iron layers deep on its axis, not four");
+  var tough=new WeaponDestructionService();tough.toughness=60;tough.rawHardness=true;tough.hardness=40;finish(coreJob(6,true,shot),tough,512,false);
+  check(tough.damage.entrySet().stream().anyMatch(e->e.getKey().pos().getX()==0&&e.getValue()>=600)&&tough.damage.entrySet().stream().filter(e->e.getKey().pos().getX()>=1).noneMatch(e->e.getValue()>=600),"very tough armour: the face is pitted, the layer behind holds");
+  var los=new WeaponDestructionService();los.toughness=9;los.rawHardness=true;los.hardness=40;finish(coreJob(6,true,Vec3.ZERO),los,512,false);
+  check(los.damage.entrySet().stream().anyMatch(e->e.getKey().pos().getX()==0&&e.getValue()>=90)&&los.damage.entrySet().stream().filter(e->e.getKey().pos().getX()>=1).noneMatch(e->e.getValue()>=90),"without a shot line the armour is counted towards the impact point");
+  var noSource=new WeaponDestructionService();noSource.toughness=9;noSource.rawHardness=true;noSource.hardness=40;finish(coreJob(6,false,shot),noSource,512,false);
   check(noSource.damage.values().stream().noneMatch(d->d>=90),"no core without a weapon source (cook-off, scripted blasts)");
-  var bedrock=new WeaponDestructionService();bedrock.toughness=60;bedrock.rawHardness=true;bedrock.hardness=Double.MAX_VALUE;var bj=finish(coreJob(6,true),bedrock,512,false);
+  var bedrock=new WeaponDestructionService();bedrock.toughness=60;bedrock.rawHardness=true;bedrock.hardness=Double.MAX_VALUE;var bj=finish(coreJob(6,true,new Vec3(1,0,0)),bedrock,512,false);
   check(bj.cells.values().stream().noneMatch(c->c.bored),"unbreakable blocks are never cored");
-  var coreSave=coreJob(6,true);var coreBack=DestructionJob.load(coreSave.save(),level);
+  var coreSave=coreJob(6,true,new Vec3(1,0,0));var coreBack=DestructionJob.load(coreSave.save(),level);
   check(coreBack.corePending&&coreBack.coreIndex==0,"core survives a checkpoint");
   var saveJet=jetJob(6,28);var reloaded=DestructionJob.load(saveJet.save(),level);
   check(reloaded.jetPending&&reloaded.request.profile().penetration()==28,"jet survives a checkpoint");

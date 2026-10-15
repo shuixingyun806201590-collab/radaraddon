@@ -65,13 +65,14 @@ public final class WeaponDestruction {
             if(center==null)return false;
             if(dir!=null)direction=dir;
         }
-        if(profile.penetration()<=0&&source!=null){
-            // World-space flight direction at impact; the jet is traced before the blast rays (DestructionJob).
-            double jet=WarheadPenetration.of(source,profile.power());
+        if(source!=null){
+            // World-space flight direction at impact: the shot line for the direct-hit core's armour thickness and,
+            // for missiles, the jet traced before the blast rays (DestructionJob). Plain HE ignores it (directional 0).
             Vec3 v=source.getDeltaMovement();
-            if(jet>0&&v!=null&&v.lengthSqr()>1e-6){
+            if(v!=null&&v.lengthSqr()>1e-6){
                 if(direction.lengthSqr()<1e-12)direction=v.normalize();
-                profile=profile.withPenetration(jet);
+                double jet=profile.penetration()>0?0:WarheadPenetration.of(source,profile.power());
+                if(jet>0)profile=profile.withPenetration(jet);
             }
         }
         if(!startChecked&&!allowStart(level,source,center,profile.power()))return false;

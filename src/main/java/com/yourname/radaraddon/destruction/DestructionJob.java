@@ -27,9 +27,10 @@ public final class DestructionJob {
      */
     boolean jetPending;
     /**
-     * Direct-hit core still to settle: every breakable cell within {@link DestructionMath#coreRadius} of the impact
-     * takes {@link DestructionMath#coreDose} before the rays; a cell that reaches its break line is holed and the
-     * blast passes through it. Very tough armour can survive. Weapon impacts only (a source).
+     * Direct-hit core still to settle (user 2026-10-16): inside {@link DestructionMath#coreRadius} of the impact the
+     * exposed face always gets a pit; each deeper cell takes {@link DestructionMath#coreDose} minus the armour in
+     * front of it along the shot line (10T x path per cell), so thick stacks resist. Cells that reach their break
+     * line are holed and the blast passes through. Weapon impacts only (a source).
      */
     boolean corePending;
     int coreIndex;
@@ -159,10 +160,42 @@ public final class DestructionJob {
         DestructionCell cell=service.sample(level,this,frame,pos);
         if(cell==null){waits++;return false;}
         if(!cell.shape.isEmpty()&&!cell.fluid&&!cell.state.isAir()&&cell.hardness<Double.MAX_VALUE){
-            cell.dose+=DestructionMath.coreDose(request.profile().power(),Math.sqrt(centre.subtract(frame.origin).lengthSqr()),r);
+            double d=Math.sqrt(centre.subtract(frame.origin).lengthSqr());
+            Vec3 shot=request.direction()==null||request.direction().lengthSqr()<1e-12?null:frame.vector(request.direction().normalize());
+            // Shot line known: walk back against it for up to r. Otherwise look back towards the impact point.
+            Vec3 back=shot!=null?shot.scale(-1):(d<1e-6?null:frame.origin.subtract(centre).scale(1/d));
+            double front=back==null?0:armourInFront(service,level,frame,centre,back,shot!=null?r:d);
+            if(Double.isNaN(front)){waits++;return false;}
+            cell.dose+=DestructionMath.coreLayerDose(request.profile().power(),d,r,front,cell.toughness);
             if(cell.dose>=10*cell.toughness)cell.bored=true;
         }
         coreIndex++;return false;
+    }
+
+    /**
+     * Armour between a core cell and the shot: 10T x path over the solid cells met walking from the cell centre along
+     * {@code back} for {@code limit} blocks (the cell itself excluded). NaN = a cell is not loaded yet (wait);
+     * +inf = an unbreakable block is in front.
+     */
+    private double armourInFront(WeaponDestructionService service,ServerLevel level,DestructionDomain frame,Vec3 from,Vec3 back,double limit){
+        int cx=(int)Math.floor(from.x),cy=(int)Math.floor(from.y),cz=(int)Math.floor(from.z);
+        double t=0,sum=0;boolean first=true;
+        for(int steps=0;steps<64&&t<limit-1e-9;steps++){
+            double bx=DestructionMath.nextBoundary(from.x,back.x,cx),by=DestructionMath.nextBoundary(from.y,back.y,cy),bz=DestructionMath.nextBoundary(from.z,back.z,cz);
+            int axis=bx<=by&&bx<=bz?0:by<=bz?1:2;
+            double next=Math.max(t,Math.min(limit,Math.min(bx,Math.min(by,bz))));
+            if(!first&&next>t){
+                DestructionCell c=service.sample(level,this,frame,new BlockPos(cx,cy,cz));
+                if(c==null)return Double.NaN;
+                if(!c.shape.isEmpty()&&!c.state.isAir()){
+                    if(c.hardness>=Double.MAX_VALUE)return Double.POSITIVE_INFINITY;
+                    sum+=(c.fluid?10:10*Math.max(.3,c.toughness))*(next-t);
+                }
+            }
+            first=false;t=next;
+            if(axis==0)cx+=back.x>0?1:-1;else if(axis==1)cy+=back.y>0?1:-1;else cz+=back.z>0?1:-1;
+        }
+        return sum;
     }
 
     /** Jet pass over the sorted hits of one line: hole what the budget pays for, scar the cell where it stops. */
