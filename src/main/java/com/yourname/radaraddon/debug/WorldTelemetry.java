@@ -286,8 +286,9 @@ public final class WorldTelemetry {
 		field(sb, "sid", sessionId, true);
 		field(sb, "wid", worldId, true);
 		field(sb, "level", levelName, true);
-		field(sb, "mod", "1.5.5", true);
-		field(sb, "proto", "268", true);
+		field(sb, "mod", RadarAddonMod.buildVersion(), true);
+		field(sb, "commit", RadarAddonMod.buildCommit(), true);
+		field(sb, "proto", com.yourname.radaraddon.network.RadarAddonNetwork.protocol(), true);
 		field(sb, "mc", "1.20.1", true);
 		field(sb, "players", players, false);
 		sb.append("}\n");

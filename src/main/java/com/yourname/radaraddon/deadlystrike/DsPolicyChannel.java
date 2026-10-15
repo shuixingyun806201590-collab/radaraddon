@@ -14,6 +14,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 public final class DsPolicyChannel {
 
 	private static final String PROTOCOL = "11";
+	public static String protocol() { return PROTOCOL; }
 	public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
 			new ResourceLocation("radaraddon", "ds_policy"),
 			() -> PROTOCOL,

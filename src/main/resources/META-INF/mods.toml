@@ -1,13 +1,14 @@
 modLoader="javafml"
 loaderVersion="[47,)"
-license="MIT"
+license="All Rights Reserved"
 
 [[mods]]
 modId="radaraddon"
 version="${version}"
-displayName="VS2 Search Radar"
-description="Radar, guided munitions and submarine controls for Valkyrien Skies. Sealed cabins / underwater air pockets are provided by optional Beyond Oxygen (vent + hermetic areas)."
-authors="YourName"
+displayName="Early Warning"
+description="Early Warning: Devastating Strike — radar, electro-optical targeting, guided munitions and naval warfare for Valkyrien Skies."
+authors="milukuT"
+credits="Bread munitions ported from 面包军火库 by jhf13, used with permission."
 
 [[dependencies.radaraddon]]
     modId="forge"
