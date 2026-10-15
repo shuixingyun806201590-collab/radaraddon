@@ -231,13 +231,20 @@ public class DestructionTest {
   check(DestructionTrace.line("a",0,0,0,18,1536,"","",0,0,0,0,0,0,3,0,0,0,0)==null,"truly empty ground blast stays silent");
   // Direct-hit core (user 2026-10-16): every breakable cell within coreRadius of a weapon impact goes.
   check(Math.abs(DestructionMath.coreRadius(6)-2.7)<1e-9&&Math.abs(DestructionMath.coreRadius(18)-5.1)<1e-9&&DestructionMath.coreRadius(40)==6&&DestructionMath.coreRadius(2)==2,"core radius 1.5+0.2p in 2..6");
-  var armourWall=new WeaponDestructionService();armourWall.toughness=60;var cw=finish(coreJob(6,true),armourWall,512,false);
-  long coreHoles=armourWall.damage.entrySet().stream().filter(e->e.getValue()>=600).count();
-  boolean allNear=cw.cells.values().stream().filter(c->!c.state.isAir()&&Vec3.atCenterOf(c.ref.pos()).subtract(new Vec3(-.25,.5,.5)).lengthSqr()<=2.7*2.7).allMatch(c->c.dose>=601&&c.bored);
-  check(allNear&&coreHoles>=10,"weapon core holes armour a power-6 blast cannot scratch, holes="+coreHoles);
-  check(armourWall.damage.entrySet().stream().filter(e->e.getValue()>=600).allMatch(e->Vec3.atCenterOf(e.getKey().pos()).subtract(new Vec3(-.25,.5,.5)).lengthSqr()<=2.7*2.7+1e-9),"nothing outside the core reaches the break line");
-  var noSource=new WeaponDestructionService();noSource.toughness=60;finish(coreJob(6,false),noSource,512,false);
-  check(noSource.damage.values().stream().noneMatch(d->d>=600),"no core without a weapon source (cook-off, scripted blasts)");
+  check(DestructionMath.coreDose(6,0,2.7)==120&&DestructionMath.coreDose(6,2.7,2.7)==60&&DestructionMath.coreDose(6,2.8,2.7)==0,"core dose 20p at the impact, 10p at the edge, none outside");
+  Vec3 hit=new Vec3(-.25,.5,.5);
+  var ironCore=new WeaponDestructionService();ironCore.toughness=9;ironCore.rawHardness=true;ironCore.hardness=40;var ic=finish(coreJob(6,true),ironCore,512,false);
+  var ironPlain=new WeaponDestructionService();ironPlain.toughness=9;ironPlain.rawHardness=true;ironPlain.hardness=40;finish(coreJob(6,false),ironPlain,512,false);
+  long ironHoles=ironCore.damage.values().stream().filter(d->d>=90).count();
+  check(ironPlain.damage.values().stream().noneMatch(d->d>=90)&&ironHoles>=4,"a light missile's direct hit holes iron its blast alone cannot scratch, holes="+ironHoles);
+  check(ironCore.damage.entrySet().stream().filter(e->e.getValue()>=90).allMatch(e->Vec3.atCenterOf(e.getKey().pos()).subtract(hit).lengthSqr()<=2.7*2.7+1e-9),"only cells inside the core break");
+  check(ic.cells.values().stream().filter(c->c.bored).allMatch(c->c.dose>=90),"only cells that reach the break line are holed");
+  var hardArmour=new WeaponDestructionService();hardArmour.toughness=60;hardArmour.rawHardness=true;hardArmour.hardness=40;var hj2=finish(coreJob(6,true),hardArmour,512,false);
+  check(hardArmour.damage.values().stream().noneMatch(d->d>=600)&&hj2.cells.values().stream().noneMatch(c->c.bored),"very tough armour can survive a light missile's core");
+  var heavyHit=new WeaponDestructionService();heavyHit.toughness=60;heavyHit.rawHardness=true;heavyHit.hardness=40;finish(coreJob(36,true),heavyHit,512,false);
+  check(heavyHit.damage.values().stream().anyMatch(d->d>=600),"a heavy warhead's core still holes it");
+  var noSource=new WeaponDestructionService();noSource.toughness=9;noSource.rawHardness=true;noSource.hardness=40;finish(coreJob(6,false),noSource,512,false);
+  check(noSource.damage.values().stream().noneMatch(d->d>=90),"no core without a weapon source (cook-off, scripted blasts)");
   var bedrock=new WeaponDestructionService();bedrock.toughness=60;bedrock.rawHardness=true;bedrock.hardness=Double.MAX_VALUE;var bj=finish(coreJob(6,true),bedrock,512,false);
   check(bj.cells.values().stream().noneMatch(c->c.bored),"unbreakable blocks are never cored");
   var coreSave=coreJob(6,true);var coreBack=DestructionJob.load(coreSave.save(),level);

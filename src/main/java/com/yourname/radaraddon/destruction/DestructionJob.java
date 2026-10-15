@@ -28,7 +28,8 @@ public final class DestructionJob {
     boolean jetPending;
     /**
      * Direct-hit core still to settle: every breakable cell within {@link DestructionMath#coreRadius} of the impact
-     * is holed (dose to CBC's break line, blast passes through) before the rays. Weapon impacts only (a source).
+     * takes {@link DestructionMath#coreDose} before the rays; a cell that reaches its break line is holed and the
+     * blast passes through it. Very tough armour can survive. Weapon impacts only (a source).
      */
     boolean corePending;
     int coreIndex;
@@ -158,7 +159,8 @@ public final class DestructionJob {
         DestructionCell cell=service.sample(level,this,frame,pos);
         if(cell==null){waits++;return false;}
         if(!cell.shape.isEmpty()&&!cell.fluid&&!cell.state.isAir()&&cell.hardness<Double.MAX_VALUE){
-            cell.bored=true;cell.dose=Math.max(cell.dose,10*cell.toughness+1);
+            cell.dose+=DestructionMath.coreDose(request.profile().power(),Math.sqrt(centre.subtract(frame.origin).lengthSqr()),r);
+            if(cell.dose>=10*cell.toughness)cell.bored=true;
         }
         coreIndex++;return false;
     }

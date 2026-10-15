@@ -73,7 +73,17 @@ public final class DestructionMath {
         return Math.max(1,toughness)*Math.max(.33,length);
     }
     /**
-     * Direct-hit core radius (user 2026-10-16: whatever the warhead hits directly goes, bedrock-like blocks aside).
+     * Extra dose for a direct-hit core cell at distance d (user 2026-10-16: "not certain to break, just very high").
+     * 20p at the impact falling to 10p at the core edge: a p6 missile breaks toughness <=12 at the centre (iron 9,
+     * plate 6) and <=6 at the edge; p18 breaks <=36 / <=18. Harder armour can survive.
+     */
+    public static double coreDose(double power,double distance,double radius){
+        if(!Double.isFinite(power)||power<=0||radius<=0||distance>radius)return 0;
+        double f=distance/radius;
+        return 20*power*(1-.5*f*f);
+    }
+    /**
+     * Direct-hit core radius (user 2026-10-16: what the warhead hits directly takes a very high dose).
      * 1.5+0.2p clamped 2..6: light rack missile p=6 -> 2.7, AGM p=12 -> 3.9, plain bomb p=18 -> 5.1, p>=22.5 -> 6.
      */
     public static double coreRadius(double power){
