@@ -30,7 +30,7 @@
 - 空战脑：TAOV 的 `ai_air` 飞机没带本模组脑方块时，由 `BvrAirGhost` 挂上同一套 `FighterAirPilot`，条件是"没有脑方块且有本模组武器"（`ai/BvrAirGhost.java:34-56,58-75`）；`BvrAirGhost.isPiloted(shipId)` 公开只读（`:30`）。带脑方块的船走 `FighterAirBrainBlockEntity`（`block/entity/FighterAirBrainBlockEntity.java:19`）。
 - 生成 AI 飞机的现成路径（战区拦截）：从 `AIVehicleUnitList` 的几个类别筛出飞机单位（`strike/StrikeInterceptOps.java:459-480`），填黑板（`team`、`isFriendly=false`、`isInBattle=true`、`maxTime=-1`，`:494-509`），`TaovAISpawningUtils.spawnVehicleFromUnit(unit,pos,level,bb)`（`:417`）；用前先查 `ModList.isLoaded("taov_core")`（`:544-548`）。导弹机按名字含 `krwqm`/`noxes` 区分（`:483-492`）。
 - 竞技场工具：`TaovAiBridge.forceTeleportTo(level,id,pos,rot)`（`arena/TaovAiBridge.java:270`）、`setShipStatic`（`:312`）、`looksLikeAircraft`（`:328`）、`release` 回收回池（`:431`）。竞技场维度 `radaraddon:arena_sea`（`arena/ArenaConfig.java:32`），水面约 107（`:12`），两队间距 2000（`:10`），开战后静止保护 100 tick（`:45`）。
-- MSPT：现有写法是 `ServerTickEvent` START/END 取 `nanoTime`（`munition/runtime/MunitionServerTiming.java:15-22`）；`server.getAverageTickTime()` 已在多处用（如 `destruction/DestructionDiagnostics.java:17`）。
+- MSPT：现有写法有两种——`ServerTickEvent` START/END 取 `nanoTime`，只量事件区间、不是整拍（`munition/runtime/MunitionServerTiming.java:9,15-22`）；`server.getAverageTickTime()`（如 `destruction/DestructionDiagnostics.java:17`）。
 - 同一目标被几架同时追：`FighterAirPilot` 没有公开的"当前目标"读取方法（`ai/FighterAirPilot.java` 公开方法只有 `tick/onRemoved/save/load`，`:267,3797,3809,3830`）；`TargetReservations.holders`（`ai/TargetReservations.java:53`）只反映 C9 预约，C9 关时不存在。所以本卡**不量**这一项（见第 7 段）。
 - 构建身份：EW-01 会把 `radaraddon/build.properties` 打进 jar（[EW-01](2026-10-15-ew01-identity-formal.md) 第 3 段 A），整合线上还没有——本卡读资源文件，不依赖 EW-01 的类。
 
@@ -87,7 +87,7 @@
 - 只看目标是本轮基准船的事件。攻击方 = `attackerShipId` 属于哪队；不属于任何基准船 → 记"未归属"；同队 → 记"误伤"。
 - 伤害：`MASS_FRACTION` 的 `amount` 按攻击方累加成 `dmgMass`；`BLOCKS` 累加成 `dmgBlocks`；两种分开列，不相加。
 - 损失：一条船第一次出现 `SINK` 伤害或 `ShipLostEvent`（任何原因）即算损失，**之后同一条船再来的 SINK/LOST 不重复计**；击杀记给 `ShipLostEvent.attackerShipId`（SINK 先到则用该事件的攻击方）所在的队，查不到记"未归属击杀"。`DELETED_BY_SHIPYARD` 单独计 `removedOther`，不算击杀。
-- MSPT：FIGHT 期间每 tick 一个样本（同 `MunitionServerTiming` 的 START/END 写法，存到长度 `durationTicks` 的数组），轮末算 p50/p95/max；再记一次 `getAverageTickTime()` 作对照。
+- MSPT：FIGHT 期间每 100 tick 拷一次服务器自带的整拍耗时数组 `server.tickTimes`（100 格），存进本轮样本（上限 `durationTicks` 个），轮末算 p50/p95/max；不自己在 tick 里加计时。轮末再记一次 `getAverageTickTime()` 作对照。SETTLE 期间的拍不计（船刚生成、物理唤醒）。
 
 **F. 输出（`BenchCsv` 纯类定列；`BenchWriter` 单个守护线程写盘，tick 线程只交字符串）**
 - 文件：`<游戏目录>/logs/radar_bench/<scenario>-<yyyyMMdd-HHmmss>.csv`，每轮结束写一行；跑完写同名 `-summary.txt`。
@@ -144,5 +144,8 @@
 - `IffRegistry` 只在内存（N0 卡要改它的持久化）；本卡只调用 `set`，不依赖它跨重启。
 - 不量"同一目标同时被追几架"：要么读 C9 的预约表（C9 关时没有，两组不可比），要么给 `FighterAirPilot` 加只读 getter（碰 AI 文件）。待用户决定（写卡人已上报）。
 - PL-004 W3 的两个新场景（4 机 SEAD/DEAD 对雷达船、2 鱼雷机对驱逐舰）需要 `static=true` 的舰船目标和攻击机单位；本卡的场景文件已支持，是否还要新的结束条件（如"目标船被毁即结束"）留给 W3 卡。
+
+- **与 [PL004-W3 卡](2026-10-15-pl004-w3-bench-scenarios.md) 重叠**：W3 卡（Fable 写，状态"待开工"）也自己实现 `/radar_bench` 与 G6 第 0 步，设计不同（`diag/RadarBench*`、`config/` 下 JSON 场景、`TaovAiBridge.spawn` 按原理图键生成、`VS2ShipOps.deleteShip` 清场、CSV 列不同、要读 `TacticalBudget` 纳秒——该类目前没有读取方法，`ai/TacticalBudget.java:12-31`）。两张卡只能留一个第 0 步，审卡时先定；本卡按 PL-004 W3"依赖 G6 第 0 步"写，W3 应只加场景文件和它需要的指标。
+- `server.tickTimes` 在 1.20.1 是公开的 100 格数组，这是按版本推断，仓库里没有用到它的代码可核；执行者编译时确认，不行就改用 START/END 计时并在第 6 段说明。
 
 ## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）
