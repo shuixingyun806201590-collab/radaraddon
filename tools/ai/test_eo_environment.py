@@ -1,9 +1,15 @@
 """Run production EO value types, smoke integration and terrain palette decoding with MC boundary doubles."""
 from pathlib import Path
-import shutil, subprocess, tempfile
+import os, shutil, subprocess, tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 PKG = ROOT / 'src/main/java/com/yourname/radaraddon/eo'
+
+
+def jdk_tools():
+    javac = os.environ.get('RADAR_JAVAC') or shutil.which('javac') or r'C:\Program Files\BellSoft\LibericaJDK-17\bin\javac.exe'
+    java = str(Path(javac).with_name('java.exe' if str(javac).lower().endswith('.exe') else 'java'))
+    return javac, java
 
 def environment_stubs():
     return {
@@ -165,9 +171,7 @@ public final class EnvironmentProbe {
 }'''
     }
 def main():
-    java = Path(r'C:/Program Files/BellSoft/LibericaJDK-17/bin')
-    javac = shutil.which('javac') or str(java / 'javac.exe')
-    runner = shutil.which('java') or str(java / 'java.exe')
+    javac, runner = jdk_tools()
     stubs = environment_stubs()
     names = ['OpticalChannel','OpticalVisibility','OpticalTargetKind','OpticalTargetRef','OpticalVisibilityResult',
              'OpticalObservation','OpticalEnvironment','OpticalSmokeVolume','OpticalSmokeField','OpticalSectionData','OpticalSensorSpec','OpticalVisibilityRules',

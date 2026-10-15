@@ -9,6 +9,12 @@ SRC = ROOT / 'src/main/java/com/yourname/radaraddon'
 JDK = Path('C:/Program Files/BellSoft/LibericaJDK-17/bin')
 
 def tool(name):
+    env = os.environ.get('RADAR_JAVAC')
+    if env and name == 'javac':
+        return env
+    if env and name == 'java':
+        p = Path(env)
+        return str(p.with_name('java.exe' if p.suffix.lower() == '.exe' else 'java'))
     for exe in (JDK / (name + '.exe'), Path(os.environ.get('JAVA_HOME', '')) / 'bin' / name):
         if exe.is_file():
             return str(exe)
@@ -60,6 +66,10 @@ public class GimbalTest {
    double roll=v.update(f[0],f[1],f[2],y,p,1/60.0);double[] u=v.up();
    double[] vf=view(y,p,roll,f),vu=view(y,p,roll,u);
    near(vf[2],-1,1e-9,"forward is into the screen "+i);near(vu[1],1,1e-9,"picture up is screen up "+i);}
+  for(int i=0;i<40;i++){double y=-180+r.nextDouble()*360,p=-90+r.nextDouble();double[] f=mc(y,p);
+   double roll=v.update(f[0],f[1],f[2],y,p,1/60.0);double[] u=v.up();
+   double[] vf=view(y,p,roll,f),vu=view(y,p,roll,u);
+   near(vf[2],-1,1e-9,"zenith-side forward "+i);near(vu[1],1,1e-9,"zenith-side picture up "+i);}
   v.reset();double[] f0=mc(10,40);near(v.update(f0[0],f0[1],f0[2],10,40,1/60.0),0,1e-12,"level picture away from the pole");
   // Fly over: from 60 down ahead (yaw 0) through the nadir to 60 down behind (yaw 180), 0.1 degree per frame.
   v.reset();double[] prevUp=null;double maxTurn=0,anyTurn=0,naiveTurn=0,pastRoll=0;double[] prevNaive=null;
@@ -71,6 +81,12 @@ public class GimbalTest {
    prevUp=u;prevNaive=lu;if(k==350)pastRoll=v.roll();}
   check(naiveTurn>170,"a yaw/pitch camera spins the picture at the nadir ("+naiveTurn+")");
   check(maxTurn<.2,"near the nadir the picture up only follows the sight ("+maxTurn+")");
+  v.reset();double zenithTurn=0;double[] prevZenith=null;
+  for(int k=0;k<=600;k++){double t=-60-k*.1;double q=Math.toRadians(t);double[] f={0,-Math.sin(q),Math.cos(q)};double[] an=ang(f);
+   v.update(f[0],f[1],f[2],an[0],an[1],1/60.0);double[] u=v.up();
+   if(prevZenith!=null&&Math.abs(an[1])>=EoViewRoll.HOLD_PITCH)zenithTurn=Math.max(zenithTurn,Math.toDegrees(Math.acos(Math.min(1,dot(u,prevZenith)))));
+   prevZenith=u;}
+  check(zenithTurn<.2,"over the zenith the picture up only follows the sight ("+zenithTurn+")");
   check(anyTurn<=EoViewRoll.EASE_DEG_PER_SECOND/60+.2,"elsewhere it turns no faster than the ease ("+anyTurn+")");
   near(Math.abs(pastRoll),180,1,"5 degrees past the nadir the picture is still the same way up");
   near(v.roll(),0,1e-9,"by 60 degrees behind it has eased level again");
@@ -96,6 +112,22 @@ def main():
         sources = [str(test), str(SRC / 'eo/EoGimbalMath.java'), str(SRC / 'client/eo/EoViewRoll.java')]
         subprocess.run([tool('javac'), '-encoding', 'UTF-8', '-d', str(work / 'out'), *sources], check=True)
         subprocess.run([tool('java'), '-cp', str(work / 'out'), 'GimbalTest'], check=True)
+    roll = (SRC / 'client/eo/EoViewRoll.java').read_text(encoding='utf-8')
+    broken = roll.replace('Math.abs(pitchDeg)', 'pitchDeg')
+    with tempfile.TemporaryDirectory(prefix='eo-gimbal-demo-') as t:
+        work = Path(t)
+        test = work / 'GimbalTest.java'
+        test.write_text(HARNESS, encoding='utf-8')
+        broken_path = work / 'com/yourname/radaraddon/client/eo/EoViewRoll.java'
+        broken_path.parent.mkdir(parents=True, exist_ok=True)
+        broken_path.write_text(broken, encoding='utf-8')
+        sources = [str(test), str(SRC / 'eo/EoGimbalMath.java'), str(broken_path)]
+        subprocess.run([tool('javac'), '-encoding', 'UTF-8', '-d', str(work / 'out'), *sources], check=True)
+        run = subprocess.run([tool('java'), '-cp', str(work / 'out'), 'GimbalTest'], capture_output=True, text=True)
+        if run.returncode == 0:
+            raise SystemExit('demo unexpectedly passed: zenith abs(pitch)')
+        print('demo: zenith without abs(pitch)')
+        print((run.stderr or run.stdout)[-800:])
 
 if __name__ == '__main__':
     main()
