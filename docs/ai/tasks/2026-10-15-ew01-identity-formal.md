@@ -3,7 +3,7 @@
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 > 零返工一次通过 +10 分（[scoreboard](../scoreboard.md)）。报告与事实不符、删验收、没推送说推送，扣分比返工重。
 
-- 状态：草稿（待 B 档审卡）
+- 状态：草稿（审卡：修后开工）
 - 来源：[PL-001](../plans/PL-001-review-20261015.md) #1 + #13（同卡）
 - 执行：Grok 4.6 / xhigh；允许替代：Grok 4.7 / xhigh
 - 准入：本机 D:/5 能 `compileJava --offline` 与 `reobfJar --offline`、能推送 GitHub
@@ -77,3 +77,10 @@
 - 旧名 jar 若留在 mods，Forge 会报重复 modid；EW-02 部署步骤必须先删旧名。
 
 ## 8 审查结论（审查者填）
+
+**审卡 2026-10-15 Opus 5.5：修后开工**（无交付分支，本次只审卡；详见 [审卡记录](../reviews/2026-10-15-ew-card-review.md)）。第 2 段事实属实。作者改卡后可开工，不需要再复审：
+1. 中：漏了第 9 个通道 `bread_mw`（`MianbaosModernwarfareMod.java:61`，协议 "1"），身份行和验收 1 都要加 `bread=1`。
+2. 中：`writeBuildInfo` 要写 `outputs.upToDateWhen{false}`，否则重新构建时会留着旧 commit；验收 3 加"连续两次提交，commit 都跟着变"。
+3. 中：`WorldTelemetry.java:289-290` 写死了 `1.5.5` 和 `268`，改成从 BuildIdentity 读。
+4. 中：请用户确认 `bread/` 是不是第三方移植代码（"Verbatim port"）；如果是，ARR 要把这部分排除，并给原作者署名。
+5. 低：git 不可用时同时写 dirty=true；前缀比较规定方向；改 `AGENTS_DEV_ENV.md:24` 的"推断"规则；语言值只换前缀。
