@@ -1,6 +1,8 @@
 """Production client handshake/reordering/lifecycle against a recording transport."""
 from pathlib import Path
-import tempfile, subprocess
+import sys, tempfile, subprocess
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_eo_environment import jdk_tools
 from test_eo_weapons import S, JAVA, P
 
 
@@ -61,14 +63,14 @@ def main():
           System.out.println("EO production client-session assertions: "+n+" passed");
         }
       }'''
-    java=Path('C:/Program Files/BellSoft/LibericaJDK-17/bin')
+    javac, runner = jdk_tools()
     with tempfile.TemporaryDirectory(prefix='eo-client-session-') as tmp:
         work=Path(tmp)
         for name,source in sources.items():
             path=work/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_text(source,encoding='utf-8')
         files=[str(JAVA/P/'client/eo/EoClientSession.java'),str(JAVA/P/'eo/net/EoAction.java')]+[str(p) for p in work.rglob('*.java')]
-        subprocess.run([str(java/'javac.exe'),'-encoding','UTF-8','-d',str(work/'out'),*files],check=True)
-        subprocess.run([str(java/'java.exe'),'-cp',str(work/'out'),'SessionProbe'],check=True)
+        subprocess.run([javac,'-encoding','UTF-8','-d',str(work/'out'),*files],check=True)
+        subprocess.run([runner,'-cp',str(work/'out'),'SessionProbe'],check=True)
 
 
 if __name__=='__main__':main()

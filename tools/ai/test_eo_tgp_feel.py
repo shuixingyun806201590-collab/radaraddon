@@ -8,6 +8,12 @@ EO = ROOT / 'src/main/java/com/yourname/radaraddon/client/eo'
 JDK = Path('C:/Program Files/BellSoft/LibericaJDK-17/bin')
 
 def tool(name):
+    env = os.environ.get('RADAR_JAVAC')
+    if env and name == 'javac':
+        return env
+    if env and name == 'java':
+        p = Path(env)
+        return str(p.with_name('java.exe' if p.suffix.lower() == '.exe' else 'java'))
     for exe in (JDK / (name + '.exe'), Path(os.environ.get('JAVA_HOME', '')) / 'bin' / name):
         if exe.is_file():
             return str(exe)
@@ -20,12 +26,15 @@ public class TgpFeelTest {
  static void near(double a,double b,double e,String m){check(Math.abs(a-b)<=e,m+": "+a+" vs "+b);}
  public static void main(String[] a){
   // Fixed optics, inside the server's 0.05..1 zoom clamp, independent of the player's FOV.
-  for(int i=0;i<EoCameraMath.POD_FOV.length;i++){
+  double[] expect={40,20,10,5,3.5};
+  check(EoCameraMath.POD_FOV.length==expect.length,"fov step count");
+  for(int i=0;i<expect.length;i++){
+   near(EoCameraMath.POD_FOV[i],expect[i],1e-12,"fov step "+i);
    double mul=EoCameraMath.fovMulOfLevel(i);
-   near(mul*EoCameraMath.REF_FOV,EoCameraMath.POD_FOV[i],1e-9,"level fov "+i);
+   near(mul*EoCameraMath.REF_FOV,expect[i],1e-9,"level fov "+i);
    check(mul>=0.05-1e-9&&mul<=1.0,"server clamp "+i);
    check(EoCameraMath.levelOfFovMul(mul)==i,"round trip "+i);
-   if(i>0)check(EoCameraMath.POD_FOV[i]<EoCameraMath.POD_FOV[i-1],"wide to narrow");
+   if(i>0)check(expect[i]<expect[i-1],"wide to narrow");
   }
   check(EoCameraMath.levelOfFovMul(0.28)==1,"old default 0.28 is the 20 degree step");
   check(EoCameraMath.levelOfFovMul(1.0)==0,"old 1x maps to widest");
@@ -118,6 +127,22 @@ def main():
         sources = [str(test)] + [str(EO / (n + '.java')) for n in ('EoAngles', 'EoCameraMath', 'EoTgpText', 'EoTgpLayout', 'EoTgpPanels', 'EoSeekerEye', 'EoWeaponViewText', 'RackSeekerMath')]
         subprocess.run([tool('javac'), '-encoding', 'UTF-8', '-d', str(work / 'out'), *sources], check=True)
         subprocess.run([tool('java'), '-cp', str(work / 'out'), 'com.yourname.radaraddon.client.eo.TgpFeelTest'], check=True)
+    math = (EO / 'EoCameraMath.java').read_text(encoding='utf-8')
+    broken = math.replace('{40.0, 20.0, 10.0, 5.0, 3.5}', '{40.0, 20.0, 10.0, 7.0, 3.5}')
+    with tempfile.TemporaryDirectory(prefix='eo-feel-demo-') as t:
+        work = Path(t)
+        test = work / 'TgpFeelTest.java'
+        test.write_text(HARNESS, encoding='utf-8')
+        broken_path = work / 'com/yourname/radaraddon/client/eo/EoCameraMath.java'
+        broken_path.parent.mkdir(parents=True, exist_ok=True)
+        broken_path.write_text(broken, encoding='utf-8')
+        sources = [str(test), str(broken_path)] + [str(EO / (n + '.java')) for n in ('EoAngles', 'EoTgpText', 'EoTgpLayout', 'EoTgpPanels', 'EoSeekerEye', 'EoWeaponViewText', 'RackSeekerMath')]
+        subprocess.run([tool('javac'), '-encoding', 'UTF-8', '-d', str(work / 'out'), *sources], check=True)
+        run = subprocess.run([tool('java'), '-cp', str(work / 'out'), 'com.yourname.radaraddon.client.eo.TgpFeelTest'], capture_output=True, text=True)
+        if run.returncode == 0:
+            raise SystemExit('demo unexpectedly passed: fov 5 to 7')
+        print('demo: fov 5 becomes 7')
+        print((run.stderr or run.stdout)[-800:])
 
 if __name__ == '__main__':
     main()

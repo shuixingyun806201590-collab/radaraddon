@@ -1,11 +1,16 @@
 """Production preview scheduler: shared budget, nesting protection, fairness and stale viewers."""
 from pathlib import Path
-import subprocess, tempfile
+import os, shutil, subprocess, tempfile
+
+def jdk_tools():
+    javac=os.environ.get('RADAR_JAVAC') or shutil.which('javac') or r'C:\Program Files\BellSoft\LibericaJDK-17\bin\javac.exe'
+    java=str(Path(javac).with_name('java.exe' if str(javac).lower().endswith('.exe') else 'java'))
+    return javac, java
 
 def main():
     root=Path(__file__).resolve().parents[2]
     p=root/'src/main/java/com/yourname/radaraddon/client/eo'
-    java=Path('C:/Program Files/BellSoft/LibericaJDK-17/bin')
+    javac, runner = jdk_tools()
     probe='''import com.yourname.radaraddon.client.eo.EoSubviewSchedule;
 public class ViewProbe {
  static int n;static void check(boolean b,String label){n++;if(!b)throw new AssertionError(label);}
@@ -31,7 +36,7 @@ public class ViewProbe {
 }'''
     with tempfile.TemporaryDirectory(prefix='eo-view-') as tmp:
         w=Path(tmp);(w/'ViewProbe.java').write_text(probe,encoding='utf-8')
-        subprocess.run([str(java/'javac.exe'),'-encoding','UTF-8','-d',str(w/'out'),str(p/'EoSubviewRequest.java'),str(p/'EoSubviewSchedule.java'),str(w/'ViewProbe.java')],check=True)
-        subprocess.run([str(java/'java.exe'),'-cp',str(w/'out'),'ViewProbe'],check=True)
+        subprocess.run([javac,'-encoding','UTF-8','-d',str(w/'out'),str(p/'EoSubviewRequest.java'),str(p/'EoSubviewSchedule.java'),str(w/'ViewProbe.java')],check=True)
+        subprocess.run([runner,'-cp',str(w/'out'),'ViewProbe'],check=True)
 
 if __name__=='__main__':main()

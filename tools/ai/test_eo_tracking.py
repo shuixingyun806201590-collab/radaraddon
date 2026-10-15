@@ -1,7 +1,8 @@
 """Execute production track/session/source code, with only Minecraft value/world boundaries doubled."""
 from pathlib import Path
-import tempfile, subprocess
-from test_eo_environment import environment_stubs, PKG
+import sys, tempfile, subprocess
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_eo_environment import environment_stubs, PKG, jdk_tools
 
 def main():
     stubs=environment_stubs()
@@ -50,13 +51,13 @@ public class TrackProbe {
 }'''
     names=['OpticalChannel','OpticalTargetKind','OpticalTargetRef','OpticalVisibility','OpticalVisibilityResult','OpticalObservation',
            'OpticalTrack','OpticalTrackState','EoControlSession','OpticalLaserSpot','OpticalLaserSources']
-    java=Path('C:/Program Files/BellSoft/LibericaJDK-17/bin')
+    javac, runner = jdk_tools()
     with tempfile.TemporaryDirectory(prefix='eo-track-') as tmp:
         work=Path(tmp)
         for name,source in stubs.items():
             p=work/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(source,encoding='utf-8')
         files=[str(PKG/(n+'.java')) for n in names]+[str(p) for p in work.rglob('*.java')]
-        subprocess.run([str(java/'javac.exe'),'-encoding','UTF-8','-d',str(work/'out'),*files],check=True)
-        subprocess.run([str(java/'java.exe'),'-cp',str(work/'out'),'TrackProbe'],check=True)
+        subprocess.run([javac,'-encoding','UTF-8','-d',str(work/'out'),*files],check=True)
+        subprocess.run([runner,'-cp',str(work/'out'),'TrackProbe'],check=True)
 
 if __name__=='__main__':main()

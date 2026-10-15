@@ -1,7 +1,8 @@
 """Execute the production station state machine; replace world measurements and transport only."""
 from pathlib import Path
-import tempfile, subprocess
-from test_eo_environment import environment_stubs, PKG
+import sys, tempfile, subprocess
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_eo_environment import environment_stubs, PKG, jdk_tools
 from test_eo_weapons import S as WEAPON_BOUNDARIES
 
 
@@ -65,7 +66,7 @@ def main():
     }''')
     stub(base+'eo/OpticalVisibilityService', '''import net.minecraft.server.level.ServerLevel;import net.minecraft.world.phys.Vec3;
       public class OpticalVisibilityService {
-        public static boolean blocked,anchorHidden,groundAtCentre;public static int calls;public static Vec3 look=new Vec3(0,0,1);
+        public static boolean blocked,anchorHidden,groundAtCentre,allGround;public static int calls;public static Vec3 look=new Vec3(0,0,1);
         public static OpticalTargetRef ground=OpticalTargetRef.world(new net.minecraft.resources.ResourceLocation("test:world"),new Vec3(0,-50,100));
         public static OpticalTargetRef other=OpticalTargetRef.ship(new net.minecraft.resources.ResourceLocation("test:world"),1,new Vec3(3,1,98));
         public static OpticalTargetRef target=OpticalTargetRef.ship(new net.minecraft.resources.ResourceLocation("test:world"),1,new Vec3(0,0,100));
@@ -73,7 +74,7 @@ def main():
           return new OpticalObservation(t,t.point(),Vec3.ZERO,l.time,c,1,new OpticalVisibilityResult(blocked?OpticalVisibility.BLOCKED:OpticalVisibility.CLEAR,t.point(),1,"test"));}
         public static OpticalObservation acquire(ServerLevel l,Vec3 o,Vec3 d,double range,OpticalChannel c,long own,OpticalSensorSpec spec){
           Vec3 n=d.normalize();boolean centre=n.x*look.x+n.y*look.y+n.z*look.z>1-1e-9;
-          if(groundAtCentre&&centre)return result(l,ground,c);
+          if(allGround||(groundAtCentre&&centre))return result(l,ground,c);
           return result(l,anchorHidden?other:target,c);}
         public static OpticalObservation observe(ServerLevel l,Vec3 o,OpticalTargetRef t,OpticalChannel c,long own,OpticalSensorSpec... spec){
           if(anchorHidden&&t.point().equals(target.point())){calls++;return new OpticalObservation(t,null,Vec3.ZERO,l.time,c,0,new OpticalVisibilityResult(OpticalVisibility.BLOCKED,t.point(),0,"occluded"));}
@@ -106,9 +107,12 @@ def main():
           ok(r.launchContext(l.time)!=null,"seeker reacquires");
           pod.rack=new BlockPos(2,0,0);ok(r.launchContext(l.time)==null,"rack switch cannot consume previous weapon context");steps(10);
           ok(r.launchContext(l.time)!=null,"selected rack independently reacquires");
-          OpticalVisibilityService.blocked=true;steps(2);ok(r.launchContext(l.time)==null,"blocked observation revokes launch");
-          ok(r.track().state(l.time)==OpticalTrackState.MEMORY,"memory cannot become ready");steps(40);
-          ok(r.track().state(l.time)==OpticalTrackState.MEMORY,"pod coasts through two seconds of cover");steps(22);ok(r.track().state(l.time)==OpticalTrackState.LOST,"memory expires");
+          OpticalVisibilityService.blocked=true;long tGood=l.time-(l.time&1);steps(2);ok(r.launchContext(l.time)==null,"blocked observation revokes launch");
+          ok(r.track().state(l.time)==OpticalTrackState.MEMORY,"memory cannot become ready");
+          while(l.time<tGood+59)steps(1);
+          ok(r.track().state(l.time)==OpticalTrackState.MEMORY,"tick 59 still MEMORY");
+          while(l.time<tGood+61)steps(1);
+          ok(r.track().state(l.time)==OpticalTrackState.LOST,"tick 61 is LOST");
           r.close();calls=OpticalVisibilityService.calls;steps(8);ok(calls==OpticalVisibilityService.calls,"inactive lost station does not rescan forever");
           OpticalVisibilityService.blocked=false;r.begin(p,UUID.randomUUID());seq=0;lock();
           r.close();ok(r.launchContext(l.time)==null,"closing session retires operator launch");
@@ -121,8 +125,8 @@ def main():
           ok(AirborneCrewBus.lastPoint!=null&&p.lastMessage!=null&&p.lastMessage.contains("GPS"),"tracked point becomes GPS");
           // World aim: the held point is turned into a direction from this pod's own optics.
           action(EoAction.UNTRACK);pod.origin=new net.minecraft.world.phys.Vec3(10,20,30);
-          r.intent(p,new EoIntentPacket(pod.getBlockPos(),r.session().id(),seq++,EoAction.AIM_WORLD,0,0,1,0,1688,0,null,new net.minecraft.world.phys.Vec3(10,20,130)));
-          steps(1);ok(pod.slewed!=null&&pod.slewed.z>.999,"sight point becomes a direction from the server's optics");
+          r.intent(p,new EoIntentPacket(pod.getBlockPos(),r.session().id(),seq++,EoAction.AIM_WORLD,0,0,1,0,1688,0,null,new net.minecraft.world.phys.Vec3(100,20,30)));
+          steps(1);ok(pod.slewed!=null&&pod.slewed.x>.999,"sight point becomes a direction from the server's optics");
           r.intent(p,new EoIntentPacket(pod.getBlockPos(),r.session().id(),seq++,EoAction.AIM_WORLD,90,0,1,0,1688,0,null,null));
           steps(1);ok(pod.slewed.x<-.999,"without a point the world look angles are used");
           pod.origin=net.minecraft.world.phys.Vec3.ZERO;
@@ -132,12 +136,22 @@ def main():
           r.intent(p,new EoIntentPacket(pod.getBlockPos(),r.session().id(),seq++,EoAction.AIM_WORLD,90,0,1,EoIntentPacket.AIM_SLEWING,1688,0,null,null));
           steps(1);ok(pod.slewed.x<-.999,"slewing operator owns the gimbal");
           // Gate: ground under the cross, a ship just beside it -> the ship is captured.
-          action(EoAction.UNTRACK);OpticalVisibilityService.groundAtCentre=true;action(EoAction.TRACK);steps(6);
+          action(EoAction.UNTRACK);OpticalVisibilityService.groundAtCentre=true;OpticalVisibilityService.allGround=true;
+          int gateCalls=OpticalVisibilityService.calls;action(EoAction.TRACK);int waited=0;
+          while(OpticalVisibilityService.calls==gateCalls&&waited++<8)steps(1);
+          ok(OpticalVisibilityService.calls-gateCalls==17,"capture gate is 1+8x2 rays");
+          OpticalVisibilityService.allGround=false;action(EoAction.UNTRACK);steps(3);action(EoAction.TRACK);steps(6);
           ok(r.track().target()!=null&&r.track().target().kind()==OpticalTargetKind.SHIP,"capture gate takes the ship next to the cross");
           ok(r.track().valid(l.time),"captured in a few ticks, no repeated F");
           OpticalVisibilityService.groundAtCentre=false;
+          action(EoAction.UNTRACK);steps(3);int firstCalls=OpticalVisibilityService.calls;action(EoAction.TRACK);waited=0;
+          while(OpticalVisibilityService.calls==firstCalls&&waited++<8)steps(1);
+          ok(r.track().state(l.time)==OpticalTrackState.ACQUIRING,"first observation is not yet confirmed");
+          int secondCalls=OpticalVisibilityService.calls;waited=0;
+          while(OpticalVisibilityService.calls==secondCalls&&waited++<8)steps(1);
+          ok(r.track().valid(l.time),"confirmed on the second observation, not the first");
           // Re-anchor: the tracked hull point turns away, another part of the same ship is in sight.
-          action(EoAction.UNTRACK);lock();OpticalVisibilityService.anchorHidden=true;OpticalTargets.center=new net.minecraft.world.phys.Vec3(0,0,100);steps(4);
+          action(EoAction.UNTRACK);steps(3);lock();OpticalVisibilityService.anchorHidden=true;OpticalTargets.center=new net.minecraft.world.phys.Vec3(0,0,100);steps(4);
           ok(r.track().valid(l.time),"same ship keeps the track through a turn");
           ok(r.track().target().point().equals(OpticalVisibilityService.other.point()),"track moved to the visible hull point");
           OpticalVisibilityService.anchorHidden=false;OpticalTargets.center=null;
@@ -149,14 +163,45 @@ def main():
     names = ['OpticalTargetKind','OpticalTargetRef','OpticalChannel','OpticalVisibility','OpticalVisibilityResult','OpticalObservation',
              'OpticalTrack','OpticalTrackState','EoControlSession','OpticalLaserSpot','OpticalLaserSources','OpticalSensorSpec',
              'OpticalEnvironment','WeaponSeekerMode','WeaponLaunchContext','EoMetrics','EoStationRuntime','net/EoAction']
-    java = Path('C:/Program Files/BellSoft/LibericaJDK-17/bin')
+    javac, runner = jdk_tools()
     with tempfile.TemporaryDirectory(prefix='eo-station-') as temp:
         work=Path(temp)
         for name, source in sources.items():
             path=work/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_text(source,encoding='utf-8')
         files=[str(PKG/(name+'.java')) for name in names]+[str(p) for p in work.rglob('*.java')]
-        subprocess.run([str(java/'javac.exe'),'-encoding','UTF-8','-d',str(work/'out'),*files],check=True)
-        subprocess.run([str(java/'java.exe'),'-cp',str(work/'out'),'StationProbe'],check=True)
+        subprocess.run([javac,'-encoding','UTF-8','-d',str(work/'out'),*files],check=True)
+        subprocess.run([runner,'-cp',str(work/'out'),'StationProbe'],check=True)
+    demo_station(sources, names, javac, runner)
+
+
+def demo_station(sources, names, javac, runner):
+    import copy, tempfile, subprocess
+    from pathlib import Path as Pth
+    runtime = (PKG / 'EoStationRuntime.java').read_text(encoding='utf-8')
+    cases = [
+        ('worldAim drops point', runtime.replace(
+            'if(p.point()!=null&&OpticalTargetRef.finite(p.point())&&origin!=null){',
+            'if(false&&p.point()!=null&&OpticalTargetRef.finite(p.point())&&origin!=null){')),
+        ('gate 16 rays', runtime.replace('GATE_SPOKES = 8', 'GATE_SPOKES = 4')),
+        ('confirm on tick 3', runtime.replace('POD_ACQUIRE_TICKS = 2', 'POD_ACQUIRE_TICKS = 3')),
+        ('memory 45 ticks', runtime.replace('POD_MEMORY_TICKS = 60', 'POD_MEMORY_TICKS = 45')),
+    ]
+    for label, mutated in cases:
+        with tempfile.TemporaryDirectory(prefix='eo-station-demo-') as temp:
+            work=Pth(temp)
+            tree=dict(sources)
+            for name, source in tree.items():
+                path=work/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_text(source,encoding='utf-8')
+            dest=work/'com/yourname/radaraddon/eo/EoStationRuntime.java'
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_text(mutated, encoding='utf-8')
+            files=[str(PKG/(name+'.java')) for name in names if name!='EoStationRuntime']+[str(p) for p in work.rglob('*.java')]
+            subprocess.run([javac,'-encoding','UTF-8','-d',str(work/'out'),*files],check=True)
+            run=subprocess.run([runner,'-cp',str(work/'out'),'StationProbe'],capture_output=True,text=True)
+            if run.returncode==0:
+                raise SystemExit('demo unexpectedly passed: '+label)
+            print('demo:', label)
+            print((run.stderr or run.stdout)[-800:])
 
 
 if __name__=='__main__':main()
