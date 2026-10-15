@@ -51,20 +51,6 @@ public final class DestructionSchedule {
 		return power * gain / 0.65 + 1.0;
 	}
 
-	/** Ray sampling or the commit table has already begun for this job. */
-	public static boolean started(int ray, double t, boolean hasCommits) {
-		return ray > 0 || t >= 0.0 || hasCommits;
-	}
-
-	/**
-	 * Overlapping later jobs wait until the earlier job leaves the queue.
-	 * Starting the later ray while the earlier job is still running is not enough.
-	 */
-	public static boolean waitForEarlierOverlap(boolean thisStarted, boolean earlierStillQueued, boolean overlap) {
-		if (thisStarted) return false;
-		return earlierStillQueued && overlap;
-	}
-
 	public static boolean knownSchema(int schema) {
 		return schema == 1 || schema == 2;
 	}

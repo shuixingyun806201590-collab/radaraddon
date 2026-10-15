@@ -161,10 +161,19 @@ public class DestructionTest {
   check(coarseDose/baseDose>.75&&coarseDose/baseDose<1.25,"fewer rays keep the normalized dose");
   check(DestructionSchedule.boxesOverlap(0,0,0,4,5,0,0,4),"overlapping blasts wait");
   check(!DestructionSchedule.boxesOverlap(0,0,0,2,10,0,0,2),"separated blasts do not wait");
-  check(DestructionSchedule.waitForEarlierOverlap(false,true,true),"later overlapping blast waits until earlier finishes");
-  check(!DestructionSchedule.waitForEarlierOverlap(true,true,true),"a blast that already started rays is not held");
-  check(!DestructionSchedule.waitForEarlierOverlap(false,false,true),"finishing the earlier blast releases the later one");
-  check(!DestructionSchedule.started(0,-1,false)&&DestructionSchedule.started(1,-1,false),"ray cursor marks the job started");
+  var earlier=new DestructionJob(new DestructionRequest(new UUID(41,1),null,null,1,new Vec3(0,0,0),Vec3.ZERO,WarheadDestructionProfile.he(10)),0);
+  var later=new DestructionJob(new DestructionRequest(new UUID(41,2),null,null,2,new Vec3(5,0,0),Vec3.ZERO,WarheadDestructionProfile.he(10)),0);
+  var queue=new ArrayDeque<DestructionJob>();queue.add(earlier);queue.add(later);
+  check(DestructionJob.heldBack(queue,later),"later overlapping job waits while earlier is still queued");
+  earlier.ray=12;
+  check(DestructionJob.heldBack(queue,later),"later still waits after earlier has started rays");
+  queue.remove(earlier);
+  check(!DestructionJob.heldBack(queue,later),"later runs after earlier leaves the queue");
+  later.ray=3;queue.addFirst(earlier);
+  check(!DestructionJob.heldBack(queue,later),"a later job that already started is not held");
+  var farJob=new DestructionJob(new DestructionRequest(new UUID(41,3),null,null,3,new Vec3(80,0,0),Vec3.ZERO,WarheadDestructionProfile.he(2)),0);
+  var split=new ArrayDeque<DestructionJob>();split.add(earlier);split.add(farJob);
+  check(!DestructionJob.heldBack(split,farJob),"separated jobs do not wait");
   check(DestructionSchedule.throttleRays(1536,8)==768,"backlog halves the ray count");
   check(DestructionSchedule.shipWaitExpired(200)&&!DestructionSchedule.shipWaitExpired(199),"a ship without bounds times out");
   check(!DestructionSchedule.knownSchema(9)&&DestructionSchedule.knownSchema(1)&&DestructionSchedule.knownSchema(2),"unknown schemas are not parsed");
@@ -219,7 +228,7 @@ public class DestructionTest {
   check(leftover.isEmpty()&&contacts.isEmpty()&&(index.at("test:world",8)==null||index.at("test:world",8).isEmpty()),"a failed contact job leaves the open-cell map");
   index.add("test:world",8,indexed,new WeaponDestructionService());index.clear();
   check(index.isEmpty(),"server stop clears the static cell index");
-  System.out.println("PASS scenes=wall,reboot,commit-cursor,far-ship,rotation,hardness,ray-budget,overlap,schema1,contact,claim,index,isolation classes=DestructionSchedule,DestructionJob,DestructionCellIndex,WarheadDestructionProfile,DestructionMath,DestructionDomain checks="+checks+" cells="+baseline.damage.size()+" crater1536="+crater+" crater128="+coarseCrater+" upper/lower="+upper/lower+" front/back="+front/back);
+  System.out.println("PASS scenes=wall,reboot,commit-cursor,far-ship,rotation,hardness,ray-budget,overlap-queue,schema1,contact,claim,index,isolation classes=DestructionSchedule,DestructionJob,DestructionCellIndex,WarheadDestructionProfile,DestructionMath,DestructionDomain checks="+checks+" cells="+baseline.damage.size()+" crater1536="+crater+" crater128="+coarseCrater+" upper/lower="+upper/lower+" front/back="+front/back);
  }
 }'''
 

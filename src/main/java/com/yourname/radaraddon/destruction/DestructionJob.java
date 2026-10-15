@@ -35,6 +35,18 @@ public final class DestructionJob {
 
     DestructionJob(DestructionRequest request,long tick){this.request=request;createdTick=tick;}
 
+    /** Later overlapping blast waits until every earlier job has left the queue. */
+    static boolean heldBack(ArrayDeque<DestructionJob> queue,DestructionJob job){
+        if(job.ray>0||job.t>=0||job.commits!=null)return false;
+        double ar=job.request.profile().radius();Vec3 a=job.request.center();
+        for(DestructionJob earlier:queue){
+            if(earlier==job)return false;
+            double br=earlier.request.profile().radius();Vec3 b=earlier.request.center();
+            if(DestructionSchedule.boxesOverlap(a.x,a.y,a.z,ar,b.x,b.y,b.z,br))return true;
+        }
+        return false;
+    }
+
     /** One voxel visit, one ray reduction, or one commit. No unbounded world scan in a step. */
     boolean step(WeaponDestructionService service,ServerLevel level){
         if(deferredCookoff!=null&&!service.prepareCookoff(level,this)){waits++;return false;}

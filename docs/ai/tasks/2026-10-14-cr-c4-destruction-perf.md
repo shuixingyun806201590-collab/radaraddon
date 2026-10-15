@@ -31,5 +31,5 @@
 - 提交表逐格保存 `committed`/`stale`；插件剔掉但排在游标后面的格子读档后仍跳过。
 - `ServerStoppedEvent` 清空静态 `INDEX`，避免单机换存档后旧格子和服务对象留在内存。
 - 任务异常：`catch (Exception)` 打堆栈；接触任务移出 `pendingContacts`；不吞 `Error`。删除生产未用的 `DestructionSchedule.guard`。
-- 测试补：schema 1 快照续跑、弹坑（dose≥1：1536 射线 1637 格 / 128 射线 551 格）、排队等到完成、格子索引、异常隔离。`python tools/ai/test_weapon_destruction.py` PASS，3155 项。覆盖类加上 `DestructionCellIndex`。
+- 测试补：schema 1 快照续跑、弹坑（dose≥1：1536 射线 1637 格 / 128 射线 551 格）、格子索引、异常隔离。排队用两个真实 `DestructionJob` 测 `heldBack`：前一个还在队里（哪怕已开始射线）后一个等；离队后才跑。代码审查通过（代码层）。合整合线仍等 PL-001 #3 打船实测。
 - 不合 `integrate-20261014`；`WeaponDestructionService`/`DestructionJob` 与整合包冲突仍须手工解，保留本分支按时间等待无包围盒船的那套。游戏内仍交 G3，运行待验。jar `8E393EE9…` 57789810，协议仍本分支基线。未覆盖三包（现跑整合 356）。

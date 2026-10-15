@@ -351,7 +351,7 @@ public final class WeaponDestructionService extends SavedData {
             if(blocked.size()>=active.size())break;
             if(blocked.contains(job))continue;
             var level=owners.get(job);var service=get(level);
-            if(heldBack(service.jobs,job)){blocked.add(job);continue;}
+            if(DestructionJob.heldBack(service.jobs,job)){blocked.add(job);continue;}
             long waits=job.waits;
             int before=job.commit;
             boolean done;
@@ -376,17 +376,6 @@ public final class WeaponDestructionService extends SavedData {
         }
         long elapsed=System.nanoTime()-start;
         for(var level:levels){var service=get(level);service.lastNanos=elapsed;service.maxNanos=Math.max(service.maxNanos,elapsed);service.lastVisits=visits;service.lastCommits=commits;if(visits>0){service.timings[service.timingCursor++%512]=elapsed;service.timingCount=Math.min(512,service.timingCount+1);}}
-    }
-
-    private static boolean heldBack(ArrayDeque<DestructionJob> queue,DestructionJob job){
-        if(DestructionSchedule.started(job.ray,job.t,job.commits!=null))return false;
-        double ar=job.request.profile().radius();Vec3 a=job.request.center();
-        for(DestructionJob earlier:queue){
-            if(earlier==job)return false;
-            double br=earlier.request.profile().radius();Vec3 b=earlier.request.center();
-            if(DestructionSchedule.waitForEarlierOverlap(false,true,DestructionSchedule.boxesOverlap(a.x,a.y,a.z,ar,b.x,b.y,b.z,br)))return true;
-        }
-        return false;
     }
 
     private void remember(UUID id){completed.add(id);while(completed.size()>8192)completed.remove(completed.iterator().next());}

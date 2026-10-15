@@ -3,7 +3,7 @@
 更新时间：2026-10-15；维护本页前先重读，只修改自己的条目。
 
 ## 当前任务与范围
-- 本会话 / Grok：**待审查** C4 五项返修，分支 `cr-c4-destruction-perf`。[C4](docs/ai/tasks/2026-10-14-cr-c4-destruction-perf.md)。不占共享文件。不合 `integrate-20261014`。未覆盖三包。
+- 本会话 / Grok：C4 **代码审查通过**，分支 `cr-c4-destruction-perf`。[C4](docs/ai/tasks/2026-10-14-cr-c4-destruction-perf.md) / [复审](docs/ai/reviews/2026-10-15-c4-rework-review.md)。排队改为双任务 `heldBack` 实测。不合整合线，等 PL-001 #3 打船。不占共享文件。未覆盖三包。
 - `eo-tgp-g1-g6` / Grok：[占用](docs/ai/tasks/2026-10-14-eo-tgp-feel-grok.md) G1–G6 已构建三包，运行待验。不占 `RadarAddonNetwork`/`ShipYardOps`。不抢 G4/C8/C9。
 - GPT：[破坏候选版/待验](docs/ai/tasks/2026-10-13-weapon-destruction.md)：三包1BC157C8已备份部署；保留Cursor C3/H1/H2；3093回归/54入口源码过，游戏、压力及剩余架构缺口未过。D:/5其他工作不合并。
 - Claude修破坏5项(未构建)；Grok实测:[卡](docs/ai/tasks/2026-10-13-weapon-destruction-grok-test.md)
@@ -38,7 +38,7 @@
 `RadarAddonNetwork`、`ShipYardOps`、`ShipYardSnapshot`、`RecycleBinScreen`、`LaserPodRackScan`、`NukeSpectacleRenderer`。
 
 ## 最近结果（最多 3 条）
-- 2026-10-15 Grok：C4 审查五项已改（接触存档、逐格 committed、INDEX 停服清空、异常隔离、删 guard）。3155 项替身过。运行待验。未覆盖三包。
+- 2026-10-15 Grok：C4 代码审查通过。排队改为双任务队列测 `heldBack`。等 PL-001 #3 打船后再合整合。未覆盖三包。
 - 2026-10-13 GPT：补齐探针角度、停追锁存及回转历史统计；S1/S2静态通过。未测试/构建/部署。
 - 2026-10-12：G3 低空哑弹替身仍有效。地形高度第3–7项未做。见 [地形后续卡](docs/ai/tasks/2026-10-12-munition-terrain-followup.md)。
 
