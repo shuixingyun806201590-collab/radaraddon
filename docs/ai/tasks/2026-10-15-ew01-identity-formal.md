@@ -44,7 +44,7 @@
 - 上述 private 协议常量各加 `public static String protocol()`（只读 getter，不改值）。
 - `RadarAddonMod` 的 `FMLCommonSetupEvent` 里：拼 `protocols`、`LOGGER.info(line)`、写一条 agent.jsonl（cat=net, err=OK, msg=line）、`CrashReportCallables.registerCrashCallable("Early Warning build", () -> line)`。双端都打。
 **C. 正式化**（只改显示，不改键）
-- `mods.toml`：`license="All Rights Reserved"`；`displayName="Early Warning"`；`description="Early Warning: Devastating Strike — radar, electro-optical targeting, guided munitions and naval warfare for Valkyrien Skies."`；`authors` 用用户给的名字（卡审时由用户补；未给前不合并）。
+- `mods.toml`：`license="All Rights Reserved"`；`displayName="Early Warning"`；`description="Early Warning: Devastating Strike — radar, electro-optical targeting, guided munitions and naval warfare for Valkyrien Skies."`；`authors="milukuT"`（用户 2026-10-15 给定）。
 - 根目录新增 `LICENSE`：All Rights Reserved（中英两段：版权所有；未经书面许可不得复制、修改、再分发、反编译用于再发布；整合包内随包分发需作者许可）。`README.md` 顶部名称与许可同步。
 - `pack.mcmeta` description → `Early Warning resources`。
 - 语言**值**：`zh_cn` 里 `itemGroup.radaraddon*`、`key.categories.radaraddon` 的"雷达附属"→"预警线"；`en_us` 对应值 → "Early Warning"。键名不动。
@@ -74,7 +74,6 @@
 ## 6 结果（执行者填）
 
 ## 7 风险与未知
-- 作者名待用户给出。
 - 旧名 jar 若留在 mods，Forge 会报重复 modid；EW-02 部署步骤必须先删旧名。
 
 ## 8 审查结论（审查者填）
