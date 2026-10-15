@@ -7,7 +7,7 @@
 - 策划 / Claude Fable（**只写策划卡、审查任务卡**，用户 10-15 定）：[PL-001](docs/ai/plans/PL-001-review-20261015.md) **已拍板**（2026-10-15）：版本 Early Warning 1.0.0「Devastating Strike」，A 线方案二，B 线 B1+B2，内部 id 不改。等 Opus 按第 6 段写卡。[PL-002 武器站](docs/ai/plans/PL-002-rcws-20261015.md) 已拍板（方案一，R0 座椅交互 bug 可先开卡）。 [PL-003 战术网](docs/ai/plans/PL-003-tacnet-20261015.md) **已拍板**：N0 IFF 持久化 1.0 内热修，1.1 主题「联合火力」，电台改名随正式化。 [PL-004 AI 任务扩展](docs/ai/plans/PL-004-ai-strike-20261015.md) **已拆卡** W1–W5（Fable 写，待 Opus 审卡）；W6–W10 等 1.1。 [PL-005 雷达内核](docs/ai/plans/PL-005-radar-core-20261015.md) **已拍板**（K1–K3 现在开，K4–K7 进 1.2）。分支 `docs-agent-workflow`，未合 main。**裁决（10-15）**：R3 执行者 Grok 代 Opus 用户接受，已记卡头/积分表；K1 首录 L 波段网格延到 5500、批准重录 S1，射线长度口径维持 r0（见 K1 卡第 8 段）。**R3 复核通过可合**（`25295df`，`RcwsNetwork` 冲突解法见 R3 卡第 8 段）。**审卡（10-15）**：EW-03/EW-04 通过可开工；EW-05 修后开工（第 2 段 GPS 事实写反：对天按 M 会装定到 5000 格天上，C2 第 1 步预计不通过），见[记录](docs/ai/reviews/2026-10-15-cards-ew03-04-05-fable.md)。
 - `integrate-20261014` / Claude：[整合包卡](docs/ai/tasks/2026-10-14-integrate-jar.md)。main+cr-rework-half+ds-blocks-core+红外返修+C8/C9，协议356；**不含** G4。待 Grok 构建。
 - 吊舱：[G1–G6](docs/ai/tasks/2026-10-14-eo-tgp-feel-grok.md) 已合 main，运行待验。
-- 本会话 / Grok：**空闲，等新任务卡**。不占共享文件。不抢 G4/C8/C9。
+- 本会话 / Grok C：EW-02 第 7 步日志+崩溃已填第 6 段（`build=d79d78ddb019`）。下一步 R0 四格对照，用三包现 jar、不改代码。不覆盖三包。
 - `cr-rework-half`：C1/C2/C3/C10(3/4/6)/C7 审查通过，已进整合分支 `integrate-20261014`；[G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md) 部分通过。运行待验。
 - G4 / 他会话：[进行中](docs/ai/tasks/2026-10-14-cr-g4-pr1-regression.md)。勿抢。
 - C8 / C9 / 破坏 EO / 工坊 V2 / 导弹红外返修：勿抢。
@@ -27,7 +27,7 @@
 任务卡写明 owner/基线/文件范围；文件交接不是互斥锁。
 
 ## 最近结果（最多 3 条）
-- 2026-10-14：本会话空闲等新卡。返修在 `cr-rework-half` `f4d0d1f`，未合 main。
+- 2026-10-15：Grok C 填 EW-02 第 6 段第 7 步（身份行+F3+C）。船坞截图仍缺。R0 四格待用户进游戏。
 - 2026-10-14：**G4 已回退**。三包现为 353（推断 `b5f7778`），不含 `dca0fef`/354。
 - 2026-10-14：Claude 二次审查通过 C1/C2/C3/C10(3/4/6)/C7；G5 部分通过。运行待验。
 

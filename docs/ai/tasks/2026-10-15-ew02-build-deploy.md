@@ -72,7 +72,7 @@
 - [x] 第 3 步 build.properties 内容、SHA256、sealCores 成功的输出行
 - [x] 第 4 步每个包 mods 里同类文件的列表（删之前、拷之后）
 - [x] 第 5 步工具输出；第 6 步推送输出
-- [ ] 第 7 步日志行、崩溃报告段、两张截图（运行待验：请用户开海猴进旧存档）
+- [x] 第 7 步日志行、崩溃报告段（海猴 2026-10-15 20:21–20:25；游戏内模组列表/船坞截图目录无今日文件，崩溃报告模组表已核对）
 
 ## 6 结果（执行者填）
 
@@ -91,7 +91,20 @@ SHA256 `347A9C385678E682FAF78197631F86269C5ED237B5731D5FD23736CFB6BF6E05`，5821
 
 **第 5–6 步** `deploy-log` 退出 0，三行同一 SHA / `d79d78ddb019af6ad353ccbbd32ab87800e50dea` / `main=356 eo=4 … bread=1` / 注「专用服未同步」。porcelain 仅 `docs/ai/deploy-log.md`。推送 `d79d78d..90c2c82` → `integrate-20261014`。记账提交 **`90c2c82db498f8204aae6753f1ba1fd2d8110f37`**。
 
-**第 7 步** 运行待验。请开海猴、进已有旧存档：贴 `Early Warning 1.0.0 build=`、模组列表截图、船坞/保管库截图、F3+C 崩溃报告 `Early Warning build` 段。须双端同 jar 全退再进。
+**第 7 步** 海猴 `大冒险海权论V2.3 海猴V1.0`，存档 `新的世界`，玩家 `milukuT` 于 20:23:04 进入 (237.35, 190.08, 4855.18)。F3+C 于 20:25:25 触发 `Manually triggered debug crash`。未改源码、未覆盖三包。专用服未同步。
+
+`latest.log:1073`：
+```
+Early Warning 1.0.0 build=d79d78ddb019 dirty=false protocols main=356 eo=4 munition=6 ext=1 rcws=1 dsAsset=7 dsFigurine=5 dsPolicy=11 bread=1
+```
+与基线 `d79d78ddb019` 一致。
+
+`crash-2026-10-15_20.25.25-client.txt`：
+```
+early-warning-1.0.0.jar                           |Early Warning                 |radaraddon                    |1.0.0               |DONE
+Early Warning build: Early Warning 1.0.0 build=d79d78ddb019 dirty=false protocols main=356 eo=4 munition=6 ext=1 rcws=1 dsAsset=7 dsFigurine=5 dsPolicy=11 bread=1
+```
+海猴 `screenshots/` 无 2026-10-15 文件；模组列表以崩溃报告为准。船坞/保管库游戏内截图仍缺，请用户补一张。
 
 ## 7 风险
 - 专用服：部署前问用户路径；拿不到就在部署记录备注写"专用服未同步"，并提醒用户双端必须同 jar。
