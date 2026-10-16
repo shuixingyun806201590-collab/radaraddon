@@ -70,6 +70,8 @@ public final class BombDropSafe {
 
     public static boolean beforeCruiseMotor(Entity e) {
         if (e == null) return false;
+        // Fleet rack/tube rounds have their own launch schedule; they are not dropped cruise bombs.
+        if (com.yourname.radaraddon.fleet.FleetRound.of(e) != null) return false;
         String n = e.getClass().getName().toLowerCase();
         if (!n.contains("cruise")) return false;
         return e.tickCount < CRUISE_MOTOR_TICKS;

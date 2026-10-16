@@ -1565,7 +1565,7 @@
   "item.radaraddon.spike_nlos": "SPIKE NLOS 长钉导弹",
   "item.radaraddon.p800_oniks": "P-800 玛瑙反舰导弹",
   "item.radaraddon.p15_termit": "P-15 冥河反舰导弹",
-  "block.radaraddon.rgm84_rack": "鱼叉通用挂架",
+  "block.radaraddon.rgm84_rack": "通用挂架（已装填鱼叉）",
   "block.radaraddon.spike_nlos_box": "长钉发射箱",
   "block.radaraddon.spike_nlos_twin": "长钉双联发射架",
   "block.radaraddon.p800_canister": "玛瑙单联发射筒",
@@ -1575,5 +1575,7 @@
   "block.radaraddon.p15_launcher": "冥河箱式发射器",
   "itemGroup.radaraddon.fleet_missiles": "舰载导弹与发射器",
   "fleet.radaraddon.round_stats": "游戏射程 %s 格 / 速度上限 %s 格/秒 / 弹头等级 %s",
-  "fleet.radaraddon.launcher_status": "选中单元 %s | 装填 %s/%s %s；潜行右键换格，空手开关盖，红石开火"
+  "fleet.radaraddon.launcher_status": "选中单元 %s | 装填 %s/%s %s；潜行右键换格，空手开关盖，红石开火",
+  "fleet.radaraddon.space_required": "空间不足：需要完整且已加载的发射器空间，不能覆盖已有方块。3S14 按 Shift 时需要甲板下方 9 格空井。",
+  "fleet.radaraddon.vls_placement": "普通放置：底部贴地；Shift 放置：舱盖对齐甲板，下方需预留 9 格深井。"
 }

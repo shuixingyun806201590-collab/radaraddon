@@ -20,6 +20,7 @@ public class ModelP800Oniks<T extends Entity> extends EntityModel<T> implements 
     public static LayerDefinition createBodyLayer() {
         MeshDefinition mesh = new MeshDefinition();
         PartDefinition root = mesh.getRoot().addOrReplaceChild("p800_oniks", CubeListBuilder.create(), PartPose.ZERO);
+        com.yourname.radaraddon.fleet.client.FleetOniksHead.add(root);
         PartDefinition body = root.addOrReplaceChild("body", CubeListBuilder.create(), PartPose.ZERO);
         PartDefinition intake = root.addOrReplaceChild("intake", CubeListBuilder.create(), PartPose.ZERO);
         PartDefinition centrebody = root.addOrReplaceChild("centrebody", CubeListBuilder.create(), PartPose.ZERO);

@@ -11,8 +11,9 @@ public final class FleetExhaust {
   if(!(e.level() instanceof ServerLevel level)||e.tickCount%2!=0||!com.yourname.radaraddon.munition.MissileBurnout.showExhaust(e))return;
   FleetRound r=FleetRound.of(e);if(r==null)return;
   double tail=r==FleetRound.ONIKS?4.3:r==FleetRound.SPIKE?.85:r==FleetRound.TERMIT?2.6:2.375;
-  Vec3 dir=MunitionKinematics.worldDelta(e).normalize();Vec3 p=MunitionKinematics.worldPos(e).subtract(dir.scale(tail));
-  level.sendParticles(MianbaosModernwarfareModParticleTypes.ROCKETMISSILETRAIL_3.get(),p.x,p.y,p.z,1,0,0,0,0);
-  level.sendParticles(MianbaosModernwarfareModParticleTypes.NEWSMOKE_2.get(),p.x,p.y,p.z,1,.1,.1,.1,.01);
+  double pitch=Math.toRadians(e.getXRot()),yaw=Math.toRadians(e.getYRot());
+  Vec3 dir=new Vec3(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));Vec3 p=MunitionKinematics.worldPos(e).subtract(dir.scale(tail));
+  for(var player:level.players())if(player.distanceToSqr(p.x,p.y,p.z)<=256*256)level.sendParticles(player,MianbaosModernwarfareModParticleTypes.ROCKETMISSILETRAIL_3.get(),true,p.x,p.y,p.z,1,0,0,0,0);
+  for(var player:level.players())if(player.distanceToSqr(p.x,p.y,p.z)<=256*256)level.sendParticles(player,MianbaosModernwarfareModParticleTypes.NEWSMOKE_2.get(),true,p.x,p.y,p.z,1,.1,.1,.1,.01);
  }
 }

@@ -10,6 +10,7 @@ public final class FleetClient {
  @SubscribeEvent public static void layers(EntityRenderersEvent.RegisterLayerDefinitions e){for(var v:FleetVisual.values())e.registerLayerDefinition(v.layer,v.definition);}
  @SubscribeEvent public static void renderers(EntityRenderersEvent.RegisterRenderers e){
   e.registerEntityRenderer(FleetRegistry.HARPOON.get(),FleetMissileRenderer::new);e.registerEntityRenderer(FleetRegistry.ONIKS.get(),FleetMissileRenderer::new);e.registerEntityRenderer(FleetRegistry.TERMIT.get(),FleetMissileRenderer::new);e.registerEntityRenderer(FleetRegistry.SPIKE.get(),FleetMissileRenderer::new);
+  e.registerEntityRenderer(FleetRegistry.CAP.get(),FleetCapRenderer::new);
   e.registerBlockEntityRenderer(FleetRegistry.LAUNCHER_BE.get(),FleetLauncherRenderer::new);
  }
  @SubscribeEvent public static void reload(EntityRenderersEvent.AddLayers e){FleetModels.reset();}

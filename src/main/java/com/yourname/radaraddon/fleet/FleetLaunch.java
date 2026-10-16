@@ -10,11 +10,12 @@ public final class FleetLaunch {
  public static AbstractArrow create(ServerLevel l,FleetRound r){return switch(r){case HARPOON->FleetRegistry.HARPOON.get().create(l);case SPIKE->FleetRegistry.SPIKE.get().create(l);case ONIKS->FleetRegistry.ONIKS.get().create(l);case TERMIT->FleetRegistry.TERMIT.get().create(l);};}
  public static boolean spawn(ServerLevel l,AbstractArrow arrow,BlockPos rack,Vec3 p,Vec3 dir){
   if(arrow==null||dir.lengthSqr()<.5)return false;
+  FleetFlight.initialize(arrow,dir);
   arrow.setPos(p);arrow.setSilent(true);arrow.pickup=AbstractArrow.Pickup.DISALLOWED;
-  arrow.shoot(dir.x,dir.y,dir.z,1.2f,0);arrow.setNoGravity(true);
+  arrow.shoot(dir.x,dir.y,dir.z,.85f,0);arrow.setNoGravity(true);
   com.yourname.radaraddon.AamDropSafe.setLaunchDir(arrow,dir);
   RackVsLaunch.stampShipVelocityBeforeSpawn(arrow,l,rack);
-  arrow.getPersistentData().putDouble("fadongji",20);
+  arrow.getPersistentData().putDouble("fadongji",com.yourname.radaraddon.BombDropSafe.CRUISE_MOTOR_TICKS);
   long ship=arrow.getPersistentData().getLong("target_ship");
   if(!l.addFreshEntity(arrow))return false;
   if(ship!=0&&!com.yourname.radaraddon.eo.OpticalWeaponService.owns(arrow))com.yourname.radaraddon.MissileGuidanceSystem.register(arrow,ship);

@@ -1499,7 +1499,7 @@
   "item.radaraddon.spike_nlos": "SPIKE NLOS",
   "item.radaraddon.p800_oniks": "P800 ONIKS",
   "item.radaraddon.p15_termit": "P15 TERMIT",
-  "block.radaraddon.rgm84_rack": "RGM84 RACK",
+  "block.radaraddon.rgm84_rack": "Universal rack (Harpoon loaded)",
   "block.radaraddon.spike_nlos_box": "SPIKE NLOS BOX",
   "block.radaraddon.spike_nlos_twin": "SPIKE NLOS TWIN",
   "block.radaraddon.p800_canister": "P800 CANISTER",
@@ -1509,5 +1509,7 @@
   "block.radaraddon.p15_launcher": "P15 LAUNCHER",
   "itemGroup.radaraddon.fleet_missiles": "Fleet missiles and launchers",
   "fleet.radaraddon.round_stats": "Game range %s blocks / max speed %s blocks/s / warhead tier %s",
-  "fleet.radaraddon.launcher_status": "Cell %s | Loaded %s/%s %s; sneak-use selects, empty hand toggles lid, redstone fires"
+  "fleet.radaraddon.launcher_status": "Cell %s | Loaded %s/%s %s; sneak-use selects, empty hand toggles lid, redstone fires",
+  "fleet.radaraddon.space_required": "Not enough space: the full loaded footprint must be clear. Shift-placing 3S14 requires a 9-block empty shaft below.",
+  "fleet.radaraddon.vls_placement": "Place on the bottom; Shift-place at deck level with a 9-block empty shaft below."
 }
