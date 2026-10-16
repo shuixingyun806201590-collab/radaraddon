@@ -13,9 +13,16 @@ public final class DsActionProposal {
 	public final int orderIndex;
 	public final boolean atomic;
 	public final double speedMps;
+	/** Turn degrees (left negative), climb/dive/wait seconds, or +1/-1 speed. */
+	public final double maneuverArg;
 
 	public DsActionProposal(String proposalId, String instanceId, DsActionKind kind, String targetId,
 			List<String> resources, int priority, int orderIndex, boolean atomic, double speedMps) {
+		this(proposalId, instanceId, kind, targetId, resources, priority, orderIndex, atomic, speedMps, 0);
+	}
+
+	public DsActionProposal(String proposalId, String instanceId, DsActionKind kind, String targetId,
+			List<String> resources, int priority, int orderIndex, boolean atomic, double speedMps, double maneuverArg) {
 		this.proposalId = proposalId;
 		this.instanceId = instanceId;
 		this.kind = kind;
@@ -25,5 +32,6 @@ public final class DsActionProposal {
 		this.orderIndex = orderIndex;
 		this.atomic = atomic;
 		this.speedMps = speedMps;
+		this.maneuverArg = maneuverArg;
 	}
 }

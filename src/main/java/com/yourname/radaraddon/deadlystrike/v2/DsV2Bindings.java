@@ -95,6 +95,7 @@ public final class DsV2Bindings {
 		PENDING.remove(shipId);
 		PENDING_ASSETS.remove(shipId);
 		BROKEN.remove(shipId);
+		DsMountStock.release(shipId);
 	}
 
 	public static void clear() {
@@ -104,5 +105,7 @@ public final class DsV2Bindings {
 		PENDING.clear();
 		PENDING_ASSETS.clear();
 		BROKEN.clear();
+		DsMountStock.clear();
+		DsSalvoWindows.clear();
 	}
 }

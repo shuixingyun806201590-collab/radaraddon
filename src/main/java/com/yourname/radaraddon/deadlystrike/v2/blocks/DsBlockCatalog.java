@@ -66,6 +66,7 @@ public final class DsBlockCatalog {
 		cond(m, "fc_lock", "火控已锁定", DsBlockSense.FC_LOCK);
 		cond(m, "agm_lock", "对地已锁定", DsBlockSense.AGM_LOCK);
 		cond(m, "bomb_commit", "已进入投弹航段", DsBlockSense.BOMB_COMMIT);
+		cond(m, "hard_safety", "硬安全打断", DsBlockSense.HARD_SAFETY);
 		cond(m, "release_point", "到达投弹点", DsBlockSense.RELEASE_POINT);
 		compare(m, "range_lt", "目标距离小于 {dist} 格", DsBlockSense.RANGE, "dist", "距离", 1, 4000, 300);
 		compare(m, "range_gt", "目标距离大于 {dist} 格", DsBlockSense.RANGE, "dist", "距离", 1, 4000, 800);
@@ -122,6 +123,18 @@ public final class DsBlockCatalog {
 		action(m, "agm", WEAPON, "发射对地导弹", "", DsActionKind.AGM_FIRE, "GROUND", DsHoldRule.ONCE);
 		action(m, "bomb", WEAPON, "投弹", "要在投弹航段内才会被接受。", DsActionKind.BOMB_RELEASE, "GROUND", DsHoldRule.ONCE);
 		action(m, "flare", WEAPON, "释放干扰弹", "", DsActionKind.COUNTERMEASURE, "NONE", DsHoldRule.ONCE);
+		put(m, new DsBlockSpec("wingman_engaged", DsBlockShape.CONDITION, SENSE, "僚机在 {dist} 格内交战",
+				"同队有人正在打目标，并且离我不远。", List.of(DsBlockParam.number("dist", "距离", "格", 1, 4000, 400)),
+				List.of(), List.of(), null, "NONE", DsHoldRule.ONCE, DsBlockSense.WINGMAN_ENGAGED, 0));
+		compare(m, "teammate_count", "同队人数大于 {n}", DsBlockSense.TEAMMATE_COUNT, "n", "人数", 0, 16, 1);
+		cond(m, "in_salvo_window", "齐射窗口已开", DsBlockSense.IN_SALVO);
+		cond(m, "bitten", "被咬尾", DsBlockSense.BITTEN);
+		action(m, "cover_wingman", MANEUVER, "去咬正在咬僚机的人", "朝咬自己人的敌机飞。", DsActionKind.GRAPH_ENGAGE, "BITER",
+				DsHoldRule.ONCE);
+		action(m, "wait_salvo", CONTROL, "等待齐射窗口 {sec} 秒", "第一架进包线时开始倒计时；到点大家一起打。等太久也会放行。",
+				DsActionKind.SALVO_WAIT, "NONE", DsHoldRule.SECONDS, DsBlockParam.number("sec", "等待", "秒", 0.25, 5, 2));
+		action(m, "open_window", CONTROL, "打开齐射窗口 {sec} 秒", "立刻放行同队开火。", DsActionKind.SALVO_OPEN, "NONE",
+				DsHoldRule.ONCE, DsBlockParam.number("sec", "时长", "秒", 0.5, 8, 2));
 		return Collections.unmodifiableMap(m);
 	}
 

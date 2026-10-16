@@ -2929,7 +2929,10 @@ public final class FighterAirPilot {
 		}
 		DsSituationSnapshot picture = senseComposed(sl, ship, worldPosition, myId);
 		DsV2Bindings.situation(myId, picture);
-		runtime.tick(picture, (proposal, unused) -> applyComposed(sl, ship, worldPosition, myId, proposal, picture));
+		com.yourname.radaraddon.deadlystrike.DsMountMemory.ensure(sl, myId);
+		com.yourname.radaraddon.deadlystrike.v2.DsUnitController.tick(myId, runtime, picture,
+				(proposal, unused) -> applyComposed(sl, ship, worldPosition, myId, proposal, picture));
+		com.yourname.radaraddon.deadlystrike.DsMountMemory.store(sl, myId);
 		return true;
 	}
 
@@ -2975,11 +2978,14 @@ public final class FighterAirPilot {
         AiRwrPicture rwr = ownAlt == null ? AiRwrPicture.none(now)
                 : AiRwrSense.sense(sl, myId, ownAlt, ownVel == null ? Vec3.ZERO : ownVel, now);
         int rwrCode = rwr.kind() == AiRwrKind.FCR ? 2 : rwr.kind() == AiRwrKind.SEARCH ? 1 : 0;
-        return new DsSituationSnapshot(now, dim, ground, air, bombSalvoLeft > 0 || release, release, false,
+        Vec3 selfNose = VS2ReflectionHelper.getShipNose(ship);
+        if (selfNose == null) selfNose = VS2ReflectionHelper.getShipForward(ship);
+        DsSituationSnapshot snap = new DsSituationSnapshot(now, dim, ground, air, bombSalvoLeft > 0 || release, release, false,
                 composedAligned(sl, ship, pos, composedAirId), true, Integer.MIN_VALUE,
                 at == null ? 0 : at.x, at == null ? 0 : at.y, at == null ? 0 : at.z,
                 inbound, range, ownAlt == null ? Double.NaN : ownAlt.y, DsAgmLock.held(myId), DsAirSense.fcLocked(sl, myId, ownAlt),
                 rwr.threatLevel(), rwrCode, rwr.sector8(), rwr.localized(), rwr.emitterShipId());
+        return snap.withJoint(com.yourname.radaraddon.deadlystrike.DsJointSense.picture(sl, myId, ship, ownAlt, selfNose, now));
     }
 
     private Vec3 liveComposedPosition(ServerLevel sl, long id) {
@@ -3019,7 +3025,11 @@ public final class FighterAirPilot {
         Vec3 target = id == 0 ? null : liveComposedPosition(sl, id);
         if (proposal.resources.contains("LOCOMOTION") && !steerComposed(sl, ship, pos, myId, proposal, target, ground))
             return DsExecutionReceipt.blocked(proposal, "flight unavailable");
-        if (proposal.kind == DsActionKind.FLIGHT_MANEUVER) return DsExecutionReceipt.accepted(proposal);
+        if (proposal.kind == DsActionKind.FLIGHT_MANEUVER
+                || proposal.kind == DsActionKind.SALVO_WAIT
+                || proposal.kind == DsActionKind.SALVO_OPEN) {
+            return DsExecutionReceipt.accepted(proposal);
+        }
         if (proposal.kind == DsActionKind.NOSE_GUN_BURST) {
             if (ground || id == 0 || target == null || !composedAligned(sl, ship, pos, id)) return DsExecutionReceipt.blocked(proposal, "not aligned");
             Object enemy = VS2ReflectionHelper.getLoadedShipById(sl, id);
@@ -3087,12 +3097,44 @@ public final class FighterAirPilot {
         if (runtime == null || own == null || nose == null) return false;
         double floor = AiAltitude.floorAhead(sl, own.x, own.z, nose.x, nose.z, nose.x, nose.z);
         Vec3 aim = ground && target != null ? new Vec3(target.x, Math.max(own.y, floor + 30), target.z) : target;
-        Vec3 dir = FighterManeuver.aim(sl, own, nose, aim, Vec3.ZERO, FighterManeuver.PURE, 1, floor, 0);
+        int move = FighterManeuver.PURE;
+        int sign = 1;
+        double speed = Math.min(runtime.compiled.spec.airframe.maxSpeedMps, proposal.speedMps <= 0 ? 48 : proposal.speedMps);
+        if (proposal.kind == DsActionKind.GRAPH_TURN) {
+            double rad = Math.toRadians(proposal.maneuverArg);
+            double nx = nose.x;
+            double nz = nose.z;
+            double nh = Math.hypot(nx, nz);
+            if (nh < 1.0e-5) {
+                nx = 0;
+                nz = 1;
+            } else {
+                nx /= nh;
+                nz /= nh;
+            }
+            Vec3 turned = new Vec3(nx * Math.cos(rad) - nz * Math.sin(rad), 0, nx * Math.sin(rad) + nz * Math.cos(rad));
+            aim = own.add(turned.x * 40.0, 0, turned.z * 40.0);
+            sign = proposal.maneuverArg < 0 ? -1 : 1;
+            move = FighterManeuver.BEAM;
+        } else if (proposal.kind == DsActionKind.GRAPH_CLIMB) {
+            move = FighterManeuver.CLIMB;
+        } else if (proposal.kind == DsActionKind.GRAPH_DIVE) {
+            move = FighterManeuver.SPLIT_S;
+        } else if (proposal.kind == DsActionKind.GRAPH_SPEED) {
+            speed = proposal.maneuverArg < 0 ? speed * 0.65 : Math.min(runtime.compiled.spec.airframe.maxSpeedMps, speed * 1.15);
+        } else if (proposal.kind == DsActionKind.GRAPH_SEPARATE || proposal.kind == DsActionKind.GRAPH_RTB) {
+            move = FighterManeuver.SEPARATE;
+        } else if (proposal.kind == DsActionKind.GRAPH_DEFEND) {
+            move = FighterManeuver.NOTCH;
+        } else if (proposal.kind == DsActionKind.GRAPH_WAIT) {
+            move = FighterManeuver.BEAM;
+            speed = Math.min(speed, 32);
+        }
+        Vec3 dir = FighterManeuver.aim(sl, own, nose, aim, Vec3.ZERO, move, sign, floor, 0);
         if (dir == null || !Double.isFinite(dir.x) || !Double.isFinite(dir.y) || !Double.isFinite(dir.z)) return false;
         double horizontal = Math.hypot(dir.x, dir.z);
         double pitchLimit = Math.tan(Math.toRadians(Math.min(85, runtime.compiled.spec.airframe.maxPitchDeg))) * horizontal;
         double dy = Math.max(-pitchLimit, Math.min(pitchLimit, dir.y));
-        double speed = Math.min(runtime.compiled.spec.airframe.maxSpeedMps, proposal.speedMps);
         return TaovAirFlightBridge.tickTakeover(sl, ship, dir.x, dy, dir.z, speed);
     }
 

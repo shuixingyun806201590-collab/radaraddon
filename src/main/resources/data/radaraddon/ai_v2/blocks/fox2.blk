@@ -1,0 +1,3 @@
+B1
+[(on_tick#fx_fly priority=70) (fly_to_target#fx_a2 target=AIR)]
+[(on_air_target#fx_s1 priority=55) (aam_close#fx_a1)]

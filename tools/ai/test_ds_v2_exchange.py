@@ -212,6 +212,7 @@ def main():
         content=body if name=='test.ExchangeHarness' else 'package '+name.rsplit('.',1)[0]+';\n'+body
         p.write_text(content,encoding='utf-8');files.append(p)
     files.extend((SRC/'com/yourname/radaraddon/deadlystrike/v2').glob('*.java'))
+    files.extend((SRC/'com/yourname/radaraddon/deadlystrike/v2'/'blocks').glob('*.java'))
     files.append(SRC/'com/yourname/radaraddon/deadlystrike/DsRtbExchange.java')
     subprocess.run([str(JAVA/'javac.exe'),'-encoding','UTF-8','-d',str(work),*map(str,files)],check=True)
     subprocess.run([str(JAVA/'java.exe'),'-cp',str(work),'test.ExchangeHarness'],check=True)

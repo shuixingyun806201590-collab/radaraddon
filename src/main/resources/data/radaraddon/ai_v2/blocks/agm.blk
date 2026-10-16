@@ -1,0 +1,3 @@
+B1
+[(on_tick#agm_fly priority=70) (fly_to_target#agm_a2 target=GROUND)]
+[(on_ground_target#agm_s1 priority=55) (agm#agm_a1)]

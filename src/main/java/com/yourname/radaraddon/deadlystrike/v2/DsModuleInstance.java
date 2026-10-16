@@ -15,6 +15,8 @@ public final class DsModuleInstance {
 	public final int priority;
 	public final Map<String, String> params;
 	public final String blockedReason;
+	/** B1 text. Empty only for a graph that has not been turned into blocks yet. */
+	public final String blockText;
 
 	public DsModuleInstance(String instanceId, String moduleId, int moduleRevision, boolean enabled, String role,
 			DsWeaponBinding weapon, int priority, Map<String, String> params, String blockedReason) {
@@ -30,6 +32,8 @@ public final class DsModuleInstance {
 		this.priority = priority;
 		this.params = Collections.unmodifiableMap(new LinkedHashMap<>(params == null ? Map.of() : params));
 		this.blockedReason = blockedReason == null ? "" : blockedReason;
+		String supplied = this.params.get("b1");
+		this.blockText = supplied != null && supplied.startsWith("B1") ? supplied : DsBuiltinBlocks.textForModule(moduleId);
 	}
 
 	public DsModuleInstance withParams(Map<String, String> next) {

@@ -1,0 +1,2 @@
+B1
+[(on_air_target#hg_s1 priority=60) (if_else#hg_b0 :cond (nose_on_target#hg_c0) :then [(heli_gun#hg_a1 target=AIR)] :else [(fly_to_target#hg_a2 target=AIR)])]

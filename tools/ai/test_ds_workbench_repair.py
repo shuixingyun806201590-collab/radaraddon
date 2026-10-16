@@ -108,7 +108,7 @@ def main():
             files.append(path)
         harness = work / 'RepairHarness.java'
         harness.write_text(HARNESS, encoding='utf-8')
-        files += [harness, *sorted((SRC / 'deadlystrike/v2').glob('*.java'))]
+        files += [harness, *sorted((SRC / 'deadlystrike/v2').glob('*.java')), *sorted((SRC / 'deadlystrike/v2/blocks').glob('*.java'))]
         files += [SRC / 'deadlystrike' / f'{name}.java' for name in ('DsWorkbenchAccess', 'DsBrainV2Attach', 'DsWorkbenchHost')]
         subprocess.run([str(JAVA / 'javac.exe'), '-encoding', 'UTF-8', '-d', str(work), *map(str, files)], check=True)
         subprocess.run([str(JAVA / 'java.exe'), '-cp', str(work), 'RepairHarness'], check=True)

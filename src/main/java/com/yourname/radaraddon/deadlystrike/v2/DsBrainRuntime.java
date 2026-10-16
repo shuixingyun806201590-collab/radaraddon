@@ -1,6 +1,12 @@
 package com.yourname.radaraddon.deadlystrike.v2;
 
+import com.yourname.radaraddon.deadlystrike.v2.blocks.DsBlockEmit;
+import com.yourname.radaraddon.deadlystrike.v2.blocks.DsBlockPlan;
+import com.yourname.radaraddon.deadlystrike.v2.blocks.DsBlockVm;
+import com.yourname.radaraddon.deadlystrike.v2.blocks.DsBlockVmState;
+import com.yourname.radaraddon.deadlystrike.v2.blocks.DsSnapshotSense;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -18,6 +24,7 @@ public final class DsBrainRuntime {
 	public final DsRuntimeTrace trace = new DsRuntimeTrace();
 	private final Map<String, DsModuleState> states = new LinkedHashMap<>();
 	private final Map<String, DsWeaponStock> weapons = new LinkedHashMap<>();
+	private final Map<String, DsBlockVmState> programs = new LinkedHashMap<>();
 	private long lastTime = Long.MIN_VALUE;
 	private DsActionFrame lastFrame;
 	private List<DsExecutionReceipt> lastReceipts = List.of();
@@ -58,65 +65,74 @@ public final class DsBrainRuntime {
 				born.memory = old.memory;
 			}
 			states.put(inst.instanceId, born);
+			DsBlockVmState oldVm = previous == null ? null : previous.programs.get(inst.instanceId);
+			programs.put(inst.instanceId, oldVm != null && old != null
+					&& sameInstance(previous.compiled.spec.instance(inst.instanceId), inst)
+					? DsBlockVmState.load(oldVm.save()) : new DsBlockVmState());
 		}
 	}
 
-    private static boolean sameInstance(DsModuleInstance a, DsModuleInstance b) {
-        if (a == null || b == null) return false;
-        return a.moduleId.equals(b.moduleId) && a.moduleRevision == b.moduleRevision
-                && a.enabled == b.enabled && a.role.equals(b.role) && a.params.equals(b.params)
-                && a.blockedReason.equals(b.blockedReason)
-                && ((a.weapon == null && b.weapon == null) || (a.weapon != null && b.weapon != null
-                && a.weapon.weaponGroup.equals(b.weapon.weaponGroup) && a.weapon.providerId.equals(b.weapon.providerId)
-                && a.weapon.source.equals(b.weapon.source)));
-    }
+	private static boolean sameInstance(DsModuleInstance a, DsModuleInstance b) {
+		if (a == null || b == null) return false;
+		return a.moduleId.equals(b.moduleId) && a.moduleRevision == b.moduleRevision
+				&& a.enabled == b.enabled && a.role.equals(b.role) && a.params.equals(b.params)
+				&& a.blockedReason.equals(b.blockedReason)
+				&& ((a.weapon == null && b.weapon == null) || (a.weapon != null && b.weapon != null
+				&& a.weapon.weaponGroup.equals(b.weapon.weaponGroup) && a.weapon.providerId.equals(b.weapon.providerId)
+				&& a.weapon.source.equals(b.weapon.source)));
+	}
 
-    public String saveState() {
-        java.util.Properties data = new java.util.Properties();
-        data.setProperty("hash", compiled.contentHash);
-        data.setProperty("generation", Integer.toString(generation));
-        DsWeaponStock nose = weapons.get("NOSE_GUN");
-        data.setProperty("cooldown", Integer.toString(nose.cooldown));
-        data.setProperty("ammo", Integer.toString(nose.ammo));
-        for (var e : states.entrySet()) {
-            String key = e.getKey() + ".";
-            DsModuleState st = e.getValue();
-            data.setProperty(key + "target", st.targetId);
-            data.setProperty(key + "chase", Integer.toString(st.chaseTicks));
-            data.setProperty(key + "salvo", Integer.toString(st.salvoDone));
-            data.setProperty(key + "wait", Long.toString(st.waitUntil));
-            data.setProperty(key + "cursor", Integer.toString(st.cursor));
-            data.setProperty(key + "memory", st.memory == null ? "" : st.memory);
-        }
-        try {
-            java.io.StringWriter writer = new java.io.StringWriter();
-            data.store(writer, "DS runtime");
-            return writer.toString();
-        } catch (java.io.IOException impossible) { throw new IllegalStateException(impossible); }
-    }
+	public String saveState() {
+		java.util.Properties data = new java.util.Properties();
+		data.setProperty("hash", compiled.contentHash);
+		data.setProperty("generation", Integer.toString(generation));
+		DsWeaponStock nose = weapons.get("NOSE_GUN");
+		data.setProperty("cooldown", Integer.toString(nose.cooldown));
+		data.setProperty("ammo", Integer.toString(nose.ammo));
+		for (var e : states.entrySet()) {
+			String key = e.getKey() + ".";
+			DsModuleState st = e.getValue();
+			data.setProperty(key + "target", st.targetId);
+			data.setProperty(key + "chase", Integer.toString(st.chaseTicks));
+			data.setProperty(key + "salvo", Integer.toString(st.salvoDone));
+			data.setProperty(key + "wait", Long.toString(st.waitUntil));
+			data.setProperty(key + "cursor", Integer.toString(st.cursor));
+			data.setProperty(key + "memory", st.memory == null ? "" : st.memory);
+		}
+		try {
+			java.io.StringWriter writer = new java.io.StringWriter();
+			data.store(writer, "DS runtime");
+			return writer.toString();
+		} catch (java.io.IOException impossible) {
+			throw new IllegalStateException(impossible);
+		}
+	}
 
-    public void restoreState(String text) {
-        if (text == null || text.isBlank()) return;
-        if (text.length() > 65536) throw new IllegalArgumentException("state size");
-        java.util.Properties data = new java.util.Properties();
-        try { data.load(new java.io.StringReader(text)); }
-        catch (java.io.IOException ex) { throw new IllegalArgumentException("state", ex); }
-        if (!compiled.contentHash.equals(data.getProperty("hash"))) return;
-        generation = Math.max(1, Integer.parseInt(data.getProperty("generation", "1")));
-        DsWeaponStock nose = weapons.get("NOSE_GUN");
-        nose.cooldown = Math.max(0, Integer.parseInt(data.getProperty("cooldown", "0")));
-        nose.ammo = Math.max(-1, Integer.parseInt(data.getProperty("ammo", "-1")));
-        for (var e : states.entrySet()) {
-            String key = e.getKey() + ".";
-            DsModuleState st = e.getValue();
-            st.targetId = data.getProperty(key + "target", "");
-            st.chaseTicks = Math.max(0, Integer.parseInt(data.getProperty(key + "chase", "0")));
-            st.salvoDone = Math.max(0, Integer.parseInt(data.getProperty(key + "salvo", "0")));
-            st.waitUntil = Long.parseLong(data.getProperty(key + "wait", "0"));
-            st.cursor = Integer.parseInt(data.getProperty(key + "cursor", "-1"));
-            st.memory = data.getProperty(key + "memory", "");
-        }
-    }
+	public void restoreState(String text) {
+		if (text == null || text.isBlank()) return;
+		if (text.length() > 65536) throw new IllegalArgumentException("state size");
+		java.util.Properties data = new java.util.Properties();
+		try {
+			data.load(new java.io.StringReader(text));
+		} catch (java.io.IOException ex) {
+			throw new IllegalArgumentException("state", ex);
+		}
+		if (!compiled.contentHash.equals(data.getProperty("hash"))) return;
+		generation = Math.max(1, Integer.parseInt(data.getProperty("generation", "1")));
+		DsWeaponStock nose = weapons.get("NOSE_GUN");
+		nose.cooldown = Math.max(0, Integer.parseInt(data.getProperty("cooldown", "0")));
+		nose.ammo = Math.max(-1, Integer.parseInt(data.getProperty("ammo", "-1")));
+		for (var e : states.entrySet()) {
+			String key = e.getKey() + ".";
+			DsModuleState st = e.getValue();
+			st.targetId = data.getProperty(key + "target", "");
+			st.chaseTicks = Math.max(0, Integer.parseInt(data.getProperty(key + "chase", "0")));
+			st.salvoDone = Math.max(0, Integer.parseInt(data.getProperty(key + "salvo", "0")));
+			st.waitUntil = Long.parseLong(data.getProperty(key + "wait", "0"));
+			st.cursor = Integer.parseInt(data.getProperty(key + "cursor", "-1"));
+			st.memory = data.getProperty(key + "memory", "");
+		}
+	}
 
 	public DsModuleState state(String instanceId) {
 		return states.get(instanceId);
@@ -125,6 +141,18 @@ public final class DsBrainRuntime {
 	public int noseCooldown() {
 		DsWeaponStock stock = weapons.get("NOSE_GUN");
 		return stock == null ? 0 : stock.cooldown;
+	}
+
+	public int noseAmmo() {
+		DsWeaponStock stock = weapons.get("NOSE_GUN");
+		return stock == null ? -1 : stock.ammo;
+	}
+
+	public void importNose(int cooldown, int ammo) {
+		DsWeaponStock stock = weapons.get("NOSE_GUN");
+		if (stock == null) return;
+		stock.cooldown = Math.max(0, cooldown);
+		if (ammo != Integer.MIN_VALUE) stock.ammo = ammo;
 	}
 
 	public List<DsExecutionReceipt> receipts() {
@@ -148,36 +176,125 @@ public final class DsBrainRuntime {
 			}
 		}
 		List<DsActionProposal> proposals = new ArrayList<>();
+		Map<String, Pending> pending = new HashMap<>();
+		int seenAmmo = snap.noseAmmo == Integer.MIN_VALUE && nose != null ? nose.ammo : snap.noseAmmo;
+		DsSnapshotSense sense = new DsSnapshotSense(snap, nose != null && nose.cooldown > 0, seenAmmo);
 		int index = 0;
 		for (DsModuleInstance inst : compiled.spec.ordered()) {
 			DsModuleState st = states.computeIfAbsent(inst.instanceId, id -> new DsModuleState());
-			DsActionProposal proposal = propose(inst, st, snap, nose, index++);
-			if (proposal != null) {
+			if (!inst.enabled) {
+				st.phase = "INACTIVE";
+				continue;
+			}
+			if (!inst.blockedReason.isBlank()) {
+				st.phase = "BLOCKED";
+				continue;
+			}
+			DsBlockPlan plan = compiled.plan(inst.instanceId);
+			if (plan == null) {
+				if (inst.params.get("graph") != null) {
+					DsActionProposal legacy = legacy(inst, st, snap, nose, index++, airId(snap), groundId(snap));
+					if (legacy != null) proposals.add(legacy);
+				}
+				continue;
+			}
+			DsBlockVmState vm = programs.get(inst.instanceId);
+			if (vm == null) {
+				vm = new DsBlockVmState();
+				programs.put(inst.instanceId, vm);
+			}
+			st.phase = "RUNNING";
+			for (DsBlockEmit emit : DsBlockVm.tick(plan, vm, sense)) {
+				DsActionProposal proposal = fromEmit(inst, emit, snap, index++);
 				proposals.add(proposal);
+				pending.put(proposal.proposalId, new Pending(plan, vm, emit));
 			}
 		}
 		DsActionFrame frame = DsActionArbiter.grant(proposals);
+		java.util.Set<String> grantedIds = new java.util.HashSet<>();
+		for (DsActionProposal proposal : frame.granted) grantedIds.add(proposal.proposalId);
+		for (DsActionProposal proposal : proposals) {
+			Pending bind = pending.get(proposal.proposalId);
+			if (bind == null) continue;
+			boolean won = grantedIds.contains(proposal.proposalId);
+			DsModuleState st = states.get(proposal.instanceId);
+			if (st != null && proposal.resources.contains("LOCOMOTION")) st.suspended = !won;
+			if (st != null && !proposal.targetId.isBlank()) st.targetId = proposal.targetId;
+		}
 		List<DsExecutionReceipt> receipts = new ArrayList<>();
 		for (DsActionProposal proposal : frame.granted) {
 			DsExecutionReceipt receipt = actuator == null
 					? DsExecutionReceipt.blocked(proposal, "no actuator")
 					: actuator.execute(proposal, snap);
+			if ((proposal.kind == DsActionKind.SALVO_WAIT || proposal.kind == DsActionKind.SALVO_OPEN)
+					&& (receipt.kind == DsReceiptKind.BLOCKED || receipt.kind == DsReceiptKind.FAILED)) {
+				receipt = DsExecutionReceipt.accepted(proposal);
+			}
 			receipts.add(receipt);
+			boolean accepted = receipt.kind != DsReceiptKind.BLOCKED && receipt.kind != DsReceiptKind.FAILED;
+			Pending bind = pending.get(proposal.proposalId);
+			if (bind != null) DsBlockVm.settle(bind.plan, bind.vm, bind.emit, accepted);
+			if (accepted) applySalvo(proposal, snap);
 			applyReceipt(proposal, receipt, nose);
 			trace.add(proposal.instanceId + " " + proposal.kind + " " + receipt.kind);
+		}
+		for (DsActionProposal proposal : frame.denied) {
+			Pending bind = pending.get(proposal.proposalId);
+			if (bind != null) DsBlockVm.settle(bind.plan, bind.vm, bind.emit, false);
 		}
 		lastReceipts = List.copyOf(receipts);
 		lastFrame = frame;
 		return frame;
 	}
 
+	private static void applySalvo(DsActionProposal proposal, DsSituationSnapshot snap) {
+		if (proposal.kind == DsActionKind.SALVO_WAIT) {
+			DsSalvoWindows.arm(snap.joint.teamKey, snap.gameTime, proposal.maneuverArg);
+		} else if (proposal.kind == DsActionKind.SALVO_OPEN) {
+			DsSalvoWindows.open(snap.joint.teamKey, snap.gameTime, proposal.maneuverArg <= 0 ? 2 : proposal.maneuverArg);
+		}
+	}
+
+	private double speedOf(boolean locomotion) {
+		return locomotion ? Math.min(compiled.spec.airframe.maxSpeedMps, 48) : 0;
+	}
+
+	private static String airId(DsSituationSnapshot snap) {
+		return snap.air != null && snap.air.usable(snap.dimension, snap.gameTime) ? snap.air.id : "";
+	}
+
+	private static String groundId(DsSituationSnapshot snap) {
+		return snap.ground != null && snap.ground.usable(snap.dimension, snap.gameTime) ? snap.ground.id : "";
+	}
+
+	private DsActionProposal fromEmit(DsModuleInstance inst, DsBlockEmit emit, DsSituationSnapshot snap, int index) {
+		String targetId = switch (emit.target) {
+			case "AIR" -> airId(snap);
+			case "GROUND" -> groundId(snap);
+			case "BITER" -> snap.joint.biter == null ? "" : snap.joint.biter.id;
+			default -> "";
+		};
+		boolean locomotion = emit.resources.contains("LOCOMOTION");
+		return new DsActionProposal(inst.instanceId + ":" + emit.blockId + ":" + snap.gameTime, inst.instanceId,
+				emit.kind, targetId, emit.resources, emit.priority, index, true, speedOf(locomotion), emit.arg);
+	}
+
+	private static final class Pending {
+		final DsBlockPlan plan;
+		final DsBlockVmState vm;
+		final DsBlockEmit emit;
+
+		Pending(DsBlockPlan plan, DsBlockVmState vm, DsBlockEmit emit) {
+			this.plan = plan;
+			this.vm = vm;
+			this.emit = emit;
+		}
+	}
+
 	private void applyReceipt(DsActionProposal proposal, DsExecutionReceipt receipt, DsWeaponStock nose) {
 		DsModuleState st = states.get(proposal.instanceId);
 		if (st == null) {
 			return;
-		}
-		if (gunInstance(proposal.instanceId) && receipt.kind != DsReceiptKind.BLOCKED && receipt.kind != DsReceiptKind.FAILED) {
-			st.chaseTicks++;
 		}
 		if (receipt.kind == DsReceiptKind.BLOCKED || receipt.kind == DsReceiptKind.FAILED) {
 			return;
@@ -193,128 +310,8 @@ public final class DsBrainRuntime {
 		}
 	}
 
-	private DsActionProposal propose(DsModuleInstance inst, DsModuleState st, DsSituationSnapshot snap,
-			DsWeaponStock nose, int index) {
-		if (!inst.enabled) {
-			st.phase = "INACTIVE";
-			return null;
-		}
-		double speed = Math.min(compiled.spec.airframe.maxSpeedMps, 48);
-		if ("radaraddon:bombing_run".equals(inst.moduleId)) {
-			st.targetId = snap.ground == null ? "" : snap.ground.id;
-			if (gunHoldsNose(snap, nose)) {
-				st.phase = "SUSPENDED";
-				st.suspended = true;
-				return null;
-			}
-			st.suspended = false;
-			st.phase = snap.bombCommit ? "COMMIT" : "RUNNING";
-			DsActionKind kind = snap.bombRelease ? DsActionKind.BOMB_RELEASE : DsActionKind.FLIGHT_MANEUVER;
-			int priority = snap.bombCommit ? 80 : 40;
-			return new DsActionProposal(inst.instanceId + ":" + snap.gameTime, inst.instanceId, kind, st.targetId,
-					List.of("LOCOMOTION"), priority, index, true, speed);
-		}
-		if ("radaraddon:gun_attack".equals(inst.moduleId)) {
-			if (!inst.blockedReason.isBlank() || nose == null || !nose.present) {
-				st.phase = "BLOCKED";
-				return null;
-			}
-			if (!threat(snap)) {
-				st.phase = "INACTIVE";
-				st.chaseTicks = 0;
-				st.suspended = false;
-				return null;
-			}
-			if (st.chaseTicks >= CHASE_LIMIT) {
-				st.phase = "INACTIVE";
-				return null;
-			}
-			st.targetId = snap.air.id;
-			st.phase = "RUNNING";
-			if (snap.bombCommit && !snap.hardSafety) {
-				if (!nose.canFire()) {
-					return null;
-				}
-				return new DsActionProposal(inst.instanceId + ":gun:" + snap.gameTime, inst.instanceId,
-						DsActionKind.NOSE_GUN_BURST, st.targetId, List.of("WEAPON:NOSE_GUN"), 50, index, true, speed);
-			}
-			if (!nose.aligned) {
-				return new DsActionProposal(inst.instanceId + ":aim:" + snap.gameTime, inst.instanceId,
-						DsActionKind.FLIGHT_MANEUVER, st.targetId, List.of("LOCOMOTION"), 60, index, true, speed);
-			}
-			if (!nose.canFire()) {
-				return new DsActionProposal(inst.instanceId + ":hold:" + snap.gameTime, inst.instanceId,
-						DsActionKind.FLIGHT_MANEUVER, st.targetId, List.of("LOCOMOTION"), 60, index, true, speed);
-			}
-			return new DsActionProposal(inst.instanceId + ":fire:" + snap.gameTime, inst.instanceId,
-					DsActionKind.NOSE_GUN_BURST, st.targetId, List.of("LOCOMOTION", "WEAPON:NOSE_GUN"), 60, index, true, speed);
-		}
-		if (!inst.blockedReason.isBlank()) {
-			st.phase = "BLOCKED";
-			return null;
-		}
-		String air = snap.air != null && snap.air.usable(snap.dimension, snap.gameTime) ? snap.air.id : "";
-		String ground = snap.ground != null && snap.ground.usable(snap.dimension, snap.gameTime) ? snap.ground.id : "";
-		if ("radaraddon:fox2".equals(inst.moduleId)) {
-			return weapon(inst, st, snap, index, DsActionKind.AAM_CLOSE, air, List.of("WEAPON:AAM_CLOSE"));
-		}
-		if ("radaraddon:bvr".equals(inst.moduleId)) {
-			return weapon(inst, st, snap, index, DsActionKind.AAM_FAR, air, List.of("WEAPON:AAM_FAR"));
-		}
-		if ("radaraddon:agm".equals(inst.moduleId)) {
-			return weapon(inst, st, snap, index, DsActionKind.AGM_FIRE, ground, List.of("WEAPON:AGM"));
-		}
-		if ("radaraddon:tail_gun".equals(inst.moduleId)) {
-			return weapon(inst, st, snap, index, DsActionKind.TAIL_GUN_BURST, air, List.of("WEAPON:TAIL_GUN"));
-		}
-		if ("radaraddon:heli_gun".equals(inst.moduleId)) {
-			if (air.isBlank()) {
-				st.phase = "INACTIVE";
-				return null;
-			}
-			st.targetId = air;
-			st.phase = "RUNNING";
-			if (!snap.noseAligned) {
-				return new DsActionProposal(inst.instanceId + ":aim:" + snap.gameTime, inst.instanceId,
-						DsActionKind.FLIGHT_MANEUVER, air, List.of("LOCOMOTION"), 60, index, true, speed);
-			}
-			return new DsActionProposal(inst.instanceId + ":fire:" + snap.gameTime, inst.instanceId,
-					DsActionKind.HELI_GUN_BURST, air, List.of("WEAPON:HELI_GUN"), 60, index, true, speed);
-		}
-		if ("radaraddon:countermeasure".equals(inst.moduleId)) {
-			if (!snap.inbound && !snap.hardSafety) {
-				st.phase = "INACTIVE";
-				return null;
-			}
-			st.phase = "RUNNING";
-			return new DsActionProposal(inst.instanceId + ":chaff:" + snap.gameTime, inst.instanceId,
-					DsActionKind.COUNTERMEASURE, "", List.of("COUNTERMEASURE:CHAFF"), 70, index, true, 0);
-		}
-		if ("radaraddon:legacy_graph".equals(inst.moduleId) || "radaraddon:user_graph".equals(inst.moduleId)) {
-			return legacy(inst, st, snap, nose, index, speed, air, ground);
-		}
-		return null;
-	}
-
-	private DsActionProposal weapon(DsModuleInstance inst, DsModuleState st, DsSituationSnapshot snap, int index,
-			DsActionKind kind, String target, List<String> resources) {
-		boolean main = inst.instanceId.equals(compiled.spec.mainInstanceId);
-		double speed = main ? compiled.spec.airframe.maxSpeedMps * 0.8 : 0;
-		if (target.isBlank()) {
-			st.phase = "INACTIVE";
-			if (main) return new DsActionProposal(inst.instanceId + ":cruise:" + snap.gameTime, inst.instanceId,
-					DsActionKind.FLIGHT_MANEUVER, "", List.of("LOCOMOTION"), inst.priority, index, true, speed);
-			return null;
-		}
-		if (main) { resources = new ArrayList<>(resources); resources.add("LOCOMOTION"); }
-		st.targetId = target;
-		st.phase = "RUNNING";
-		return new DsActionProposal(inst.instanceId + ":" + kind.name() + ":" + snap.gameTime, inst.instanceId, kind,
-				target, resources, inst.priority, index, true, speed);
-	}
-
 	private DsActionProposal legacy(DsModuleInstance inst, DsModuleState st, DsSituationSnapshot snap, DsWeaponStock nose,
-			int index, double speed, String air, String ground) {
+			int index, String air, String ground) {
 		DsGraphStep stepped = DsLegacyGraph.step(DsLegacyGraph.parse(inst.params.get("graph")), snap,
 				"ROTOR".equals(inst.params.get("frame")), st.cursor, st.waitUntil, st.memory);
 		DsActionKind kind = stepped.action;
@@ -341,12 +338,11 @@ public final class DsBrainRuntime {
 		remember(st, stepped);
 		st.targetId = target;
 		st.phase = "RUNNING";
-		double used = flight || kind == DsActionKind.BOMB_RELEASE ? speed : 0;
+		double used = flight || kind == DsActionKind.BOMB_RELEASE ? speedOf(true) : 0;
 		return new DsActionProposal(inst.instanceId + ":" + kind.name() + ":" + snap.gameTime, inst.instanceId, kind,
 				target, resources, inst.priority, index, true, used);
 	}
 
-	/** Package-visible so tests compile the real switch, not a stand-in. */
 	static List<String> resourcesFor(DsActionKind kind, boolean bombCommit) {
 		return switch (kind) {
 			case FLIGHT_MANEUVER, BOMB_RELEASE, GRAPH_WAIT, GRAPH_TURN, GRAPH_CLIMB, GRAPH_DIVE, GRAPH_SPEED,
@@ -361,6 +357,7 @@ public final class DsBrainRuntime {
 			case AGM_FIRE -> List.of("WEAPON:AGM");
 			case ARM_FIRE -> List.of("WEAPON:ARM");
 			case COUNTERMEASURE -> List.of("COUNTERMEASURE:CHAFF");
+			case SALVO_WAIT, SALVO_OPEN -> List.of();
 		};
 	}
 
@@ -368,34 +365,5 @@ public final class DsBrainRuntime {
 		st.cursor = stepped.cursor;
 		st.waitUntil = stepped.waitUntil;
 		st.memory = stepped.memory;
-	}
-
-	private boolean gunHoldsNose(DsSituationSnapshot snap, DsWeaponStock nose) {
-		boolean holding = false;
-		for (DsModuleInstance gun : compiled.spec.instances) {
-			if (!"radaraddon:gun_attack".equals(gun.moduleId) || !gun.enabled || !gun.blockedReason.isBlank()) {
-				continue;
-			}
-			DsModuleState state = states.get(gun.instanceId);
-			if (state != null && state.chaseTicks >= CHASE_LIMIT) {
-				continue;
-			}
-			if (nose == null || !nose.present) {
-				return false;
-			}
-			if (snap.hardSafety || (threat(snap) && !snap.bombCommit)) {
-				holding = true;
-			}
-		}
-		return holding;
-	}
-
-	private boolean gunInstance(String instanceId) {
-		DsModuleInstance inst = compiled.spec.instance(instanceId);
-		return inst != null && "radaraddon:gun_attack".equals(inst.moduleId);
-	}
-
-	private static boolean threat(DsSituationSnapshot snap) {
-		return snap.air != null && snap.air.usable(snap.dimension, snap.gameTime);
 	}
 }

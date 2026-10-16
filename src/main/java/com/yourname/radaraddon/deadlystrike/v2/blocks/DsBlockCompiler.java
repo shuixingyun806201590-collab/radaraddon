@@ -182,6 +182,14 @@ public final class DsBlockCompiler {
 				return new DsBlockCond("var_gt".equals(spec.id) ? DsBlockCond.VAR_GREATER : DsBlockCond.VAR_LESS, var,
 						number(c, "value", 0), null, null);
 			}
+			case "wingman_engaged" -> {
+				return new DsBlockCond(DsBlockCond.AND, null, 0,
+						new DsBlockCond(DsBlockCond.FLAG, DsBlockSense.WINGMAN_ENGAGED, 0, null, null),
+						new DsBlockCond(DsBlockCond.LESS, DsBlockSense.WINGMAN_RANGE, number(c, "dist", 400), null, null));
+			}
+			case "teammate_count" -> {
+				return new DsBlockCond(DsBlockCond.GREATER, DsBlockSense.TEAMMATE_COUNT, number(c, "n", 1) - 0.5, null, null);
+			}
 			default -> {
 				if (spec.params.isEmpty()) return new DsBlockCond(DsBlockCond.FLAG, spec.senseKey, 0, null, null);
 				String key = spec.params.get(0).key;

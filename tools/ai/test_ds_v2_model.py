@@ -141,7 +141,7 @@ def main():
     work = Path(tempfile.mkdtemp(prefix="ds-v2-"))
     java = work / "DsV2Harness.java"
     java.write_text(HARNESS, encoding="utf-8")
-    files = list(SRC.glob("*.java"))
+    files = list(SRC.glob("*.java")) + list((SRC / "blocks").glob("*.java"))
     subprocess.run([str(JAVA / "javac.exe"), "-encoding", "UTF-8", "-d", str(work), str(java), *map(str, files)], check=True)
     subprocess.run([str(JAVA / "java.exe"), "-cp", str(work), "DsV2Harness"], check=True)
 

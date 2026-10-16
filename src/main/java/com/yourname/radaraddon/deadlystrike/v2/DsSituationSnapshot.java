@@ -28,6 +28,7 @@ public final class DsSituationSnapshot {
 	public final int rwrSector;
 	public final boolean rwrLocalized;
 	public final long rwrEmitterShip;
+	public final DsJointView joint;
 
 	public DsSituationSnapshot(long gameTime, String dimension, DsTargetRef ground, DsTargetRef air,
 			boolean bombCommit, boolean bombRelease, boolean hardSafety, boolean noseAligned, boolean nosePresent, int noseAmmo,
@@ -47,6 +48,15 @@ public final class DsSituationSnapshot {
 			boolean bombCommit, boolean bombRelease, boolean hardSafety, boolean noseAligned, boolean nosePresent, int noseAmmo,
 			double aimX, double aimY, double aimZ, boolean inbound, double range, double altitude, boolean agmLock, boolean fcLock,
 			int rwrLevel, int rwrKind, int rwrSector, boolean rwrLocalized, long rwrEmitterShip) {
+		this(gameTime, dimension, ground, air, bombCommit, bombRelease, hardSafety, noseAligned, nosePresent, noseAmmo,
+				aimX, aimY, aimZ, inbound, range, altitude, agmLock, fcLock, rwrLevel, rwrKind, rwrSector, rwrLocalized,
+				rwrEmitterShip, DsJointView.NONE);
+	}
+
+	public DsSituationSnapshot(long gameTime, String dimension, DsTargetRef ground, DsTargetRef air,
+			boolean bombCommit, boolean bombRelease, boolean hardSafety, boolean noseAligned, boolean nosePresent, int noseAmmo,
+			double aimX, double aimY, double aimZ, boolean inbound, double range, double altitude, boolean agmLock, boolean fcLock,
+			int rwrLevel, int rwrKind, int rwrSector, boolean rwrLocalized, long rwrEmitterShip, DsJointView joint) {
 		this.gameTime = gameTime;
 		this.dimension = dimension == null ? "minecraft:overworld" : dimension;
 		this.ground = ground;
@@ -70,6 +80,13 @@ public final class DsSituationSnapshot {
 		this.rwrSector = rwrSector;
 		this.rwrLocalized = rwrLocalized;
 		this.rwrEmitterShip = rwrEmitterShip;
+		this.joint = joint == null ? DsJointView.NONE : joint;
+	}
+
+	public DsSituationSnapshot withJoint(DsJointView next) {
+		return new DsSituationSnapshot(gameTime, dimension, ground, air, bombCommit, bombRelease, hardSafety, noseAligned,
+				nosePresent, noseAmmo, aimX, aimY, aimZ, inbound, range, altitude, agmLock, fcLock, rwrLevel, rwrKind, rwrSector,
+				rwrLocalized, rwrEmitterShip, next);
 	}
 
 	public static DsSituationSnapshot cruise(long time) {

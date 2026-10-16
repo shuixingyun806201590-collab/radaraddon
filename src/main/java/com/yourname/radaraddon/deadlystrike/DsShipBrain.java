@@ -64,9 +64,20 @@ public final class DsShipBrain {
         if (com.yourname.radaraddon.deadlystrike.v2.DsStagingGate.blocks(id)) return;
 		SensorAiLease.grant(id, level.getGameTime());
 		SensorIdlePower.wakeAiShip(level, id);
-        if (com.yourname.radaraddon.deadlystrike.v2.DsV2Bindings.engaged(id)) return;
 		DsLoadout load = DsLoadoutScan.of(level, id);
 		if (load.hasAirBrain || BvrAirGhost.isPiloted(id)) {
+			return;
+		}
+		com.yourname.radaraddon.deadlystrike.v2.DsV2Bindings.poll(id);
+		if (com.yourname.radaraddon.deadlystrike.v2.DsV2Bindings.engaged(id)) {
+			com.yourname.radaraddon.deadlystrike.v2.DsBrainRuntime runtime =
+					com.yourname.radaraddon.deadlystrike.v2.DsV2Bindings.get(id);
+			if (runtime != null) {
+				DsMountMemory.ensure(level, id);
+				com.yourname.radaraddon.deadlystrike.v2.DsUnitController.tick(id, runtime,
+						DsSurfaceSense.of(level, ship), new DsSurfaceDriver(level, id));
+				DsMountMemory.store(level, id);
+			}
 			return;
 		}
 		if (DsMissileShipAirframe.around(level, ship)) {

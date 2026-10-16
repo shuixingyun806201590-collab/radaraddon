@@ -41,14 +41,10 @@ public final class DsModuleDefinition {
 
 	public static List<DsModuleDefinition> catalog() {
 		List<DsModuleDefinition> all = new ArrayList<>();
-		all.add(mod("radaraddon:bombing_run", "BOMBING_RUN", true, List.of("LOCOMOTION")));
-		all.add(mod("radaraddon:gun_attack", "GUN_ATTACK", false, List.of("LOCOMOTION", "WEAPON:NOSE_GUN")));
-		all.add(mod("radaraddon:tail_gun", "TAIL_GUN", false, List.of("WEAPON:TAIL_GUN")));
-		all.add(mod("radaraddon:fox2", "AAM_CLOSE", false, List.of("WEAPON:AAM_CLOSE")));
-		all.add(mod("radaraddon:bvr", "AAM_FAR", false, List.of("WEAPON:AAM_FAR")));
-		all.add(mod("radaraddon:agm", "AGM_FIRE", false, List.of("WEAPON:AGM")));
-		all.add(mod("radaraddon:countermeasure", "COUNTERMEASURE", false, List.of("COUNTERMEASURE:CHAFF")));
-		all.add(mod("radaraddon:heli_gun", "HELI_GUN", false, List.of("LOCOMOTION", "WEAPON:HELI_GUN")));
+		for (DsBuiltinBlocks.Builtin builtin : DsBuiltinBlocks.all()) {
+			all.add(new DsModuleDefinition(builtin.moduleId, 1, builtin.executor, builtin.required, builtin.resources,
+					List.of(), builtin.nodeCount, Map.of()));
+		}
 		all.add(mod("radaraddon:legacy_graph", "LEGACY_GRAPH", false, List.of()));
 		all.add(mod("radaraddon:user_graph", "USER_GRAPH", false, List.of()));
 		return List.copyOf(all);

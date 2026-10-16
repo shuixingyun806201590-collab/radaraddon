@@ -16,6 +16,12 @@ public interface DsBlockSense {
 	String RELEASE_POINT = "RELEASE_POINT";
 	String RANGE = "RANGE";
 	String ALTITUDE = "ALTITUDE";
+	String HARD_SAFETY = "HARD_SAFETY";
+	String WINGMAN_ENGAGED = "WINGMAN_ENGAGED";
+	String WINGMAN_RANGE = "WINGMAN_RANGE";
+	String TEAMMATE_COUNT = "TEAMMATE_COUNT";
+	String BITTEN = "BITTEN";
+	String IN_SALVO = "IN_SALVO";
 
 	long gameTime();
 

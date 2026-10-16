@@ -23,7 +23,9 @@ public enum DsActionKind {
 	GRAPH_SEPARATE,
 	PGM_RELEASE,
 	TORPEDO_RELEASE,
-	ARM_FIRE;
+	ARM_FIRE,
+	SALVO_WAIT,
+	SALVO_OPEN;
 
 	public static DsActionKind parse(String name) {
 		if (name == null || name.isBlank()) {

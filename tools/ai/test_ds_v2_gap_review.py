@@ -114,7 +114,7 @@ def main():
    p=work/(name.replace('.','/')+'.java');p.parent.mkdir(parents=True,exist_ok=True)
    p.write_text('package '+name.rsplit('.',1)[0]+';\n'+body,encoding='utf-8');files.append(p)
   p=work/'GapReview.java';p.write_text(HARNESS,encoding='utf-8');files.append(p)
-  files.extend((SRC/'deadlystrike/v2').glob('*.java'));files.append(SRC/'deadlystrike/DsSpawnQuote.java')
+  files.extend((SRC/'deadlystrike/v2').glob('*.java'));files.extend((SRC/'deadlystrike/v2'/'blocks').glob('*.java'));files.append(SRC/'deadlystrike/DsSpawnQuote.java')
   subprocess.run([str(JAVA/'javac.exe'),'-encoding','UTF-8','-d',str(work),*map(str,files)],check=True)
   subprocess.run([str(JAVA/'java.exe'),'-cp',str(work),B+'.deadlystrike.GapReview'],check=True)
 if __name__=='__main__':main()
