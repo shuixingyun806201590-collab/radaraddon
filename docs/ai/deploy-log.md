@@ -12,3 +12,6 @@
 | 2026-10-14 20:13:22 | `TAOV2 Sea Power/mods/radar-standalone-1.5.5.jar` | 58021285 | `4CA7711CB0F5863A4B201F0B83B9BDF58AD31FDAD6C6E0E632F555FC27B3DBB9` | 353 | 推断：b5f7778（C10 代码树） | G5返修重记；提交源码协议353；F3/日志加载未做；专用服未同步 |
 | 2026-10-14 20:13:22 | `2.3c/mods/radar-standalone-1.5.5.jar` | 58021285 | `4CA7711CB0F5863A4B201F0B83B9BDF58AD31FDAD6C6E0E632F555FC27B3DBB9` | 353 | 推断：b5f7778（C10 代码树） | G5返修重记；提交源码协议353；F3/日志加载未做；专用服未同步 |
 | 2026-10-14 20:22 | 三包现状 | 58021285 | `4CA7711C…`（同上） | **353** | 推断：b5f7778 | **G4 已回退**：当前包不含 `dca0fef`/协议 354；海猴已验的 G4 修复被 353 覆盖。未合 G4、未重打 354。F3/专用服仍未做。 |
+| 2026-10-16 23:57:56 | `大冒险海权论V2.3 海猴V1.0/mods/early-warning-1.0.0.jar` | 59309227 | `882EDD211ABEE42CCCB703FBF24ED84E197E1B888A3ABFD4BF9E58EB4114C1EF` | main=357 eo=5 munition=7 ext=2 rcws=3 fleet=10 | `22fbfbedc047` | J0–J3；obf=off；覆盖时海猴仍在跑，须全退再进；专用服未同步；运行待验 |
+| 2026-10-16 23:57:56 | `TAOV2 Sea Power/mods/early-warning-1.0.0.jar` | 59309227 | `882EDD211ABEE42CCCB703FBF24ED84E197E1B888A3ABFD4BF9E58EB4114C1EF` | 同上 | `22fbfbedc047` | 三包一致 |
+| 2026-10-16 23:57:56 | `2.3c/mods/early-warning-1.0.0.jar` | 59309227 | `882EDD211ABEE42CCCB703FBF24ED84E197E1B888A3ABFD4BF9E58EB4114C1EF` | 同上 | `22fbfbedc047` | 三包一致 |
