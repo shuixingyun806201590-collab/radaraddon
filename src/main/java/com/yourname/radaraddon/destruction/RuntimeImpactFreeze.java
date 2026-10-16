@@ -22,7 +22,7 @@ public final class RuntimeImpactFreeze {
     public static ImpactSnapshot freeze(ServerLevel level,Vec3 velocity,Vec3 from,Vec3 to,WorldShipRayHit hit,long tick){
         BlockPos pos=hit==null||hit.miss()?null:hit.blockPos();
         ImpactFace face=pos==null?null:faceOf(level,pos,from,to);
-        return new ImpactSnapshot(velocity,face==null?null:face.point(),face==null?null:face.face(),pos,tick,tick);
+        return new ImpactSnapshot(velocity,face==null?null:face.point(),face==null?null:face.face(),pos,tick,tick,hit==null||hit.miss()?null:hit.location());
     }
 
     /**
@@ -34,7 +34,7 @@ public final class RuntimeImpactFreeze {
     public static ImpactSnapshot release(ImpactSnapshot frozen,Vec3 currentVelocity,long now,long maxWait){
         if(frozen==null)return new ImpactSnapshot(currentVelocity,null,null,null,now,now);
         if(now-frozen.collidedAt()>maxWait)return new ImpactSnapshot(frozen.velocity(),null,null,null,now,frozen.collidedAt());
-        return new ImpactSnapshot(frozen.velocity(),frozen.hit(),frozen.face(),frozen.blockPos(),now,frozen.collidedAt());
+        return new ImpactSnapshot(frozen.velocity(),frozen.hit(),frozen.face(),frozen.blockPos(),now,frozen.collidedAt(),frozen.contactWorld());
     }
 
     /** Entry face of the world segment into {@code pos}, computed in {@code pos}'s frame with the transform of NOW. */

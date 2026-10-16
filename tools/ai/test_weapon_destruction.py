@@ -482,6 +482,29 @@ public class DestructionTest {
   check(released.face()==net.minecraft.core.Direction.UP&&released.hit()==frozen.hit()&&released.tick()==205&&released.collidedAt()==200&&released.waited()==5
    &&released.velocity()==vel,"astra-b2: commit releases the contact-tick data, stamped now, contact tick kept");
   check(ImpactIncident.center(released,new Vec3(101,199,300))!=null,"astra-b2: the released face still gives a centre after the wait");
+  // A world caller still submits the collision-time world point, not a point moved with the ship.
+  java.util.function.UnaryOperator<Vec3> movedToLocal=p->new Vec3(100+p.y,200-p.x,303+p.z);
+  java.util.function.UnaryOperator<Vec3> movedToWorld=p->new Vec3(200-p.y,p.x-100,p.z-303);
+  Vec3 movedCenter=ImpactIncident.centerFor(released,shipHit.location(),true,movedToLocal,movedToWorld);
+  check(movedCenter!=null&&Math.abs(movedCenter.x+.25)<1e-9&&Math.abs(movedCenter.z+2.5)<1e-9,
+    "astra-b2 consumer: 3-block drift keeps the frozen hull face and .25 outward offset");
+  check(ImpactIncident.centerFor(released,shipHit.location().add(4,0,0),true,movedToLocal,movedToWorld)==null,
+    "astra-b2 consumer: a different world event is still rejected");
+  Vec3 rotatedCenter=ImpactIncident.centerFor(released,shipHit.location(),true,
+    p->new Vec3(100-p.x,200-p.y,300+p.z),p->new Vec3(100-p.x,200-p.y,p.z-300));
+  check(rotatedCenter!=null&&Math.abs(rotatedCenter.x+1.5)<1e-9&&Math.abs(rotatedCenter.y+.25)<1e-9,
+    "astra-b2 consumer: rotation uses current hull normal only after collision-time ownership check");
+  var huge=new ImpactSnapshot(vel,new Vec3(28000000.5,65,.5),net.minecraft.core.Direction.UP,
+    new net.minecraft.core.BlockPos(28000000,64,0),205,200,new Vec3(.5,65,.5));
+  Vec3 hugeCenter=ImpactIncident.centerFor(huge,new Vec3(.5,65,.5),true,
+    p->new Vec3(p.x+28000000,p.y,p.z-3),p->new Vec3(p.x-28000000,p.y,p.z+3));
+  check(hugeCenter!=null&&hugeCenter.x==.5&&hugeCenter.y==65.25&&hugeCenter.z==3.5,
+    "astra-b2 consumer: shipyard-scale anchor and final world standoff");
+  check(ImpactIncident.centerFor(released,shipHit.location(),true,movedToLocal,p->null)==null,
+    "astra-b2 consumer: failed world transform remains a safe fallback");
+  check(RuntimeImpactFreeze.release(frozen,vel,241,41).contactWorld()==shipHit.location()
+    &&RuntimeImpactFreeze.release(frozen,vel,242,41).contactWorld()==null,
+    "astra-b2 consumer: 41-tick face anchor retained, 42-tick degradation clears it");
   var heldTooLong=RuntimeImpactFreeze.release(frozen,new Vec3(-.3,0,0),250,41);
   check(heldTooLong.face()==null&&heldTooLong.hit()==null&&heldTooLong.velocity()==vel&&heldTooLong.collidedAt()==200,"astra-b2: a wait past the limit keeps the velocity, drops the face");
   var restored=RuntimeImpactFreeze.release(null,new Vec3(0,-2,0),300,41);
