@@ -60,6 +60,7 @@ public final class WeaponDestruction {
         // FX-02: a collision snapshot gives the true hit face and the pre-impact velocity; without one, the old guess.
         ImpactSnapshot snap=source==null?null:ImpactSnapshots.take(source,level.getGameTime());
         Vec3 snapped=snapshotCenter(level,snap,center);
+        String snapUsed=snap==null?"none":snapped!=null?"face":"vel";
         center=snapped!=null?snapped:ImpactPoint.refine(level,source,center);
         Object ship=com.yourname.radaraddon.vs2.VsPhysics.shipAt(level,net.minecraft.core.BlockPos.containing(center));
         if(ship!=null){
@@ -85,22 +86,22 @@ public final class WeaponDestruction {
         UUID id=childEvent!=null?childEvent:sourceId==null?UUID.randomUUID():UUID.nameUUIDFromBytes((sourceId+":main-blast").getBytes(StandardCharsets.UTF_8));
         UUID owner=source instanceof Projectile projectile&&projectile.getOwner()!=null?projectile.getOwner().getUUID():null;
         long seed=DestructionMath.mix(id.getMostSignificantBits()^id.getLeastSignificantBits());
-        return WeaponDestructionService.get(level).submit(level,new DestructionRequest(id,sourceId,owner,seed,center,direction,profile,incident),true,blocksAllowed);
+        return WeaponDestructionService.get(level).submit(level,new DestructionRequest(id,sourceId,owner,seed,center,direction,profile,incident,snapUsed),true,blocksAllowed);
     }
     /**
-     * Snapshot centre in the snapshot's frame (shipyard for a ship hit), or null. Entries hand over either a
-     * shipyard block corner or an already converted world point, so the submitted point is moved into the
-     * snapshot's frame before the distance check.
+     * Snapshot centre in the SAME frame as {@code submitted}, or null. Entries hand over either a shipyard block
+     * corner or an already world point (Agm2tanshe passes its own position, with a world cone direction). The
+     * snapshot lives in its block's frame, so a world point is moved into it for the distance check and the
+     * result is moved back: handing a shipyard point back for a world entry would send the caller's world
+     * direction through the ship branch a second time (Fable FX-02 review, must-fix 1).
      */
     private static Vec3 snapshotCenter(ServerLevel level,ImpactSnapshot snap,Vec3 submitted){
         if(snap==null||snap.hit()==null||snap.face()==null||snap.blockPos()==null)return null;
         Object ship=com.yourname.radaraddon.vs2.VsPhysics.shipAt(level,snap.blockPos());
-        Vec3 compare=submitted;
-        if(ship!=null&&com.yourname.radaraddon.vs2.VsPhysics.shipAt(level,net.minecraft.core.BlockPos.containing(submitted))==null){
-            compare=com.yourname.radaraddon.vs2.VsPhysics.pointToLocal(ship,submitted,false);
-            if(compare==null)return null;
-        }
-        return ImpactIncident.center(snap,compare);
+        boolean worldEntry=ship!=null&&com.yourname.radaraddon.vs2.VsPhysics.shipAt(level,net.minecraft.core.BlockPos.containing(submitted))==null;
+        return ImpactIncident.centerFor(snap,submitted,worldEntry,
+            p->com.yourname.radaraddon.vs2.VsPhysics.pointToLocal(ship,p,false),
+            p->com.yourname.radaraddon.vs2.VsPhysics.pointToWorld(ship,p,false));
     }
     /** A projectile dragged into a ship's shipyard flies in ship coordinates; its velocity goes to world here. */
     private static Vec3 worldVector(ServerLevel level,Entity source,Vec3 v){

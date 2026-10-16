@@ -348,7 +348,7 @@ public final class DestructionJob {
     CompoundTag save(){
         CompoundTag n=new CompoundTag();var r=request;var p=r.profile();
         n.putUUID("id",r.id());if(r.source()!=null)n.putUUID("source",r.source());if(r.owner()!=null)n.putUUID("owner",r.owner());
-        n.putLong("seed",r.seed());DestructionDomain.put(n,"center",r.center());DestructionDomain.put(n,"direction",r.direction());if(r.incident()!=null)DestructionDomain.put(n,"incident",r.incident());
+        n.putLong("seed",r.seed());DestructionDomain.put(n,"center",r.center());DestructionDomain.put(n,"direction",r.direction());if(r.incident()!=null)DestructionDomain.put(n,"incident",r.incident());n.putString("snap",r.snapshot()==null?"none":r.snapshot());
         n.putDouble("power",p.power());n.putDouble("radius",p.radius());n.putInt("rays",p.rays());n.putDouble("directional",p.directional());
         n.putDouble("penetration",p.penetration());n.putBoolean("jet",jetPending);n.putBoolean("core",corePending);n.putInt("coreIndex",coreIndex);
         n.putBoolean("bf",bfPending);n.putBoolean("bfFound",bfFound);n.putBoolean("bfDone",bfDone);n.putLong("bfShip",bfShip);
@@ -377,7 +377,7 @@ public final class DestructionJob {
     static DestructionJob load(CompoundTag n,ServerLevel level){
         var profile=new WarheadDestructionProfile(n.getDouble("power"),n.getDouble("radius"),n.getInt("rays"),n.getDouble("directional"),
             Math.max(0,Math.min(400,n.getDouble("penetration"))));
-        var request=new DestructionRequest(n.getUUID("id"),n.hasUUID("source")?n.getUUID("source"):null,n.hasUUID("owner")?n.getUUID("owner"):null,n.getLong("seed"),DestructionDomain.get(n,"center"),DestructionDomain.get(n,"direction"),profile,n.contains("incidentX")?DestructionDomain.get(n,"incident"):null);
+        var request=new DestructionRequest(n.getUUID("id"),n.hasUUID("source")?n.getUUID("source"):null,n.hasUUID("owner")?n.getUUID("owner"):null,n.getLong("seed"),DestructionDomain.get(n,"center"),DestructionDomain.get(n,"direction"),profile,n.contains("incidentX")?DestructionDomain.get(n,"incident"):null,n.contains("snap")?n.getString("snap"):"none");
         var job=new DestructionJob(request,n.getLong("created"));job.jetPending=n.getBoolean("jet");job.corePending=n.getBoolean("core");job.coreIndex=n.getInt("coreIndex");
         job.bfPending=n.getBoolean("bf");job.bfFound=n.getBoolean("bfFound");job.bfDone=n.getBoolean("bfDone");job.bfShip=n.getLong("bfShip");
         if(n.contains("bfCX"))job.bfCenter=DestructionDomain.get(n,"bfC");job.bfR=n.getDouble("bfR");job.bfK=n.getDouble("bfK");job.bfRem=n.getDouble("bfRem");if(n.contains("bfWhy"))job.bfWhy=n.getString("bfWhy");
