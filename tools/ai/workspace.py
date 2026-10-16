@@ -240,6 +240,10 @@ def deploy_reject(commit: str, props: dict | None) -> str | None:
         return 'jar is dirty'
     if not commit_matches(commit, jar12):
         return 'commit does not match jar'
+    if props.get('seal', '').lower() == 'none':
+        return 'seal=none'
+    if not props.get('sealKey'):
+        return 'missing sealKey'
     return None
 
 

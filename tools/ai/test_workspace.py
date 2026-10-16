@@ -82,13 +82,12 @@ class SummaryTests(unittest.TestCase):
         self.assertEqual(sequential_packets(source), ['First', 'com.mod.FullyQualified', 'Last'])
 
 
-def _write_jar(path: Path, commit: str, dirty: str) -> None:
+def _write_jar(path: Path, commit: str, dirty: str, extra: str | None = None) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
+    props = f'version=1.0.0\ncommit={commit}\ndirty={dirty}\nbuilt=2026-10-15T00:00:00Z\n'
+    props += 'seal=aes-gcm\nsealKey=abcd1234\n' if extra is None else extra
     with zipfile.ZipFile(path, 'w') as zipped:
-        zipped.writestr(
-            'radaraddon/build.properties',
-            f'version=1.0.0\ncommit={commit}\ndirty={dirty}\nbuilt=2026-10-15T00:00:00Z\n',
-        )
+        zipped.writestr('radaraddon/build.properties', props)
 
 
 class DeployLogTests(unittest.TestCase):
@@ -143,6 +142,26 @@ class DeployLogTests(unittest.TestCase):
             self.assertIn('abc123def45699', text)
             self.assertIn('main=356', text)
             self.assertIn('bread=1', text)
+
+    def test_rejects_seal_none(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            jar = root / 'p' / 'mods' / artifact_jar_name()
+            _write_jar(jar, 'abc123def456', 'false', extra='seal=none\nsealKey=abcd1234\n')
+            failed = self._run('abc123def456', root, ['p'], root / 'log.md')
+            self.assertTrue(failed)
+            self.assertIn('seal=none', self._err.getvalue())
+            self.assertFalse((root / 'log.md').exists())
+
+    def test_rejects_missing_seal_key(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            jar = root / 'p' / 'mods' / artifact_jar_name()
+            _write_jar(jar, 'abc123def456', 'false', extra='seal=aes-gcm\n')
+            failed = self._run('abc123def456', root, ['p'], root / 'log.md')
+            self.assertTrue(failed)
+            self.assertIn('sealKey', self._err.getvalue())
+            self.assertFalse((root / 'log.md').exists())
 
     def test_rejects_dual_identity_jars(self):
         with tempfile.TemporaryDirectory() as folder:

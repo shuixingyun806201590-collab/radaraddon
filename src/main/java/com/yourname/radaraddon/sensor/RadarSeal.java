@@ -20,7 +20,9 @@ public final class RadarSeal {
             return Class.forName(name, true, RadarSeal.class.getClassLoader());
         } catch (ClassNotFoundException missing) {
             try {
-                return MethodHandles.lookup().defineClass(SealLoad.open(resource));
+                Class<?> loaded = MethodHandles.lookup().defineClass(SealLoad.open(resource));
+                System.out.println("Early Warning sealed kernel r key=" + SealLoad.fingerprint());
+                return loaded;
             } catch (IllegalAccessException denied) {
                 throw new ExceptionInInitializerError(denied);
             }
