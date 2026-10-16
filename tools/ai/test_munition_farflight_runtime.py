@@ -76,7 +76,7 @@ import net.minecraft.world.entity.Entity;public class BreadMissileVsSafety {
 }'''
 # FX-02 doubles: record WHEN the runtime freezes and what it hands over at commit (Astra B2 timing).
 S['com/yourname/radaraddon/destruction/ImpactSnapshot.java']='package com.yourname.radaraddon.destruction; public record ImpactSnapshot(long tick,long collidedAt) {}'
-S['com/yourname/radaraddon/destruction/RuntimeImpactFreeze.java']='package com.yourname.radaraddon.destruction; public final class RuntimeImpactFreeze {public static int freezes; public static long lastFreezeTick=-1; public static boolean lastHadContact; public static ImpactSnapshot freeze(net.minecraft.server.level.ServerLevel l,net.minecraft.world.phys.Vec3 v,net.minecraft.world.phys.Vec3 a,net.minecraft.world.phys.Vec3 b,com.yourname.radaraddon.vs2.WorldShipRayHit h,long tick){freezes++;lastFreezeTick=tick;lastHadContact=h!=null&&a!=null&&b!=null;return new ImpactSnapshot(tick,tick);} public static ImpactSnapshot release(ImpactSnapshot f,net.minecraft.world.phys.Vec3 v,long now,long max){return f==null?new ImpactSnapshot(now,-1):new ImpactSnapshot(now,f.collidedAt());}}'
+S['com/yourname/radaraddon/destruction/RuntimeImpactFreeze.java']='package com.yourname.radaraddon.destruction; public final class RuntimeImpactFreeze {public static int freezes; public static long lastFreezeTick=-1; public static boolean lastHadContact; public static net.minecraft.world.phys.Vec3 lastHit; public static ImpactSnapshot freeze(net.minecraft.server.level.ServerLevel l,net.minecraft.world.phys.Vec3 v,net.minecraft.world.phys.Vec3 a,net.minecraft.world.phys.Vec3 b,com.yourname.radaraddon.vs2.WorldShipRayHit h,long tick){freezes++;lastFreezeTick=tick;lastHadContact=h!=null&&a!=null&&b!=null;lastHit=h==null?null:h.location();return new ImpactSnapshot(tick,tick);} public static ImpactSnapshot release(ImpactSnapshot f,net.minecraft.world.phys.Vec3 v,long now,long max){return f==null?new ImpactSnapshot(now,-1):new ImpactSnapshot(now,f.collidedAt());}}'
 S['com/yourname/radaraddon/destruction/ImpactSnapshots.java']='package com.yourname.radaraddon.destruction; public final class ImpactSnapshots {public static int puts; public static long lastCollidedAt=-2, lastTick=-2; public static void putRuntime(net.minecraft.world.entity.Entity e,ImpactSnapshot s){puts++;lastCollidedAt=s.collidedAt();lastTick=s.tick();}}'
 S['com/yourname/radaraddon/BombDropSafe.java']='package com.yourname.radaraddon; public class BombDropSafe {public static boolean blockDetonation(net.minecraft.world.entity.Entity e){return false;} public static boolean suppressGuidance(net.minecraft.world.entity.Entity e){return false;}}'
 S['com/yourname/radaraddon/eo/OpticalSeekerAdapter.java']='''package com.yourname.radaraddon.eo; public class OpticalSeekerAdapter {
@@ -96,6 +96,14 @@ public class FlightKernel {
  public static void step(MunitionProfile p,MunitionState s,FlightCommand c,EnvironmentSnapshot e,FlightStepResult r,FlightScratch w){FlightKernelWork.step(p,s,c,e,r,w);}
  public static void sampleEnvironment(long seed,long tick,double h,EnvironmentSnapshot e){FlightKernelWork.sampleEnvironment(seed,tick,h,e);}
 }'''
+# Keep the real registration/non-DETONATE runtime branch; control only the contact handler's decision.
+S['com/yourname/radaraddon/ordnance/OrdinanceContact.java']='''package com.yourname.radaraddon.ordnance;
+import com.yourname.radaraddon.munition.runtime.*;
+public final class OrdinanceContact {
+ public static MunitionContactDecision decision=MunitionContactDecision.WAIT;
+ public static int calls;
+ public static MunitionContactDecision commit(net.minecraft.server.level.ServerLevel l,net.minecraft.world.entity.Entity e,MunitionContact c,MunitionContactState s){calls++;return decision;}
+}'''
 S['FarRuntimeHarness.java']=r'''
 import com.yourname.radaraddon.munition.runtime.*;
 import com.yourname.radaraddon.munition.terrain.*;
@@ -109,6 +117,46 @@ public class FarRuntimeHarness {
  static MunitionRecord add(ServerLevel l,double x,int kind){MunitionRecord r=new MunitionRecord(UUID.randomUUID(),kind);r.state.positionX=x;r.state.positionY=160;r.state.positionZ=1;r.state.velocityX=40;r.virtual=true;r.representation=RepresentationAdapter.prepare(l,r);MunitionSavedData.get(l).records.put(r.id,r);return r;}
  static void load(ServerLevel l,int x,int z){LevelChunk c=new LevelChunk();c.pos=new ChunkPos(x,z);l.source.chunks.put(c.pos.toLong(),c);}
  static void tick(ServerLevel l){l.time++;MunitionRuntime.get(l).tick();AmmoChunkLeases.tick(l);}
+ static int frozenCount(ServerLevel l) {
+  try {var f=MunitionRuntime.class.getDeclaredField("frozenImpacts");f.setAccessible(true);return ((java.util.Map<?,?>)f.get(MunitionRuntime.get(l))).size();}
+  catch(ReflectiveOperationException e){throw new AssertionError(e);}
+ }
+ static void reconfirm(MunitionContactDecision decision) {
+  ServerLevel l=new ServerLevel();l.entitiesReady=true;
+  for(int x=-8;x<=8;x++)for(int z=-8;z<=8;z++)load(l,x,z);
+  MunitionRecord r=add(l,1,5);
+  check(r.definition.contactHandler()!=MunitionContactHandler.DETONATE,"ordinance registration exercises non-DETONATE branch");
+  WorldShipRayClip.forced=new Vec3(1.1,160,1);
+  for(int n=0;n<20&&!r.pendingImpact;n++)tick(l);
+  check(r.pendingImpact&&frozenCount(l)==1,"reconfirm: initial contact frozen pending="+r.pendingImpact+" terminated="+r.terminated+" x="+r.position().x+" y="+r.position().y+" freezes="+frozenCount(l));
+  // Change the exact result, not just the callback's decision.
+  Vec3 changed=new Vec3((r.contact.from().x+r.contact.to().x)/2,(r.contact.from().y+r.contact.to().y)/2,(r.contact.from().z+r.contact.to().z)/2);
+  WorldShipRayClip.forced=changed;l.entitiesReady=true;
+  com.yourname.radaraddon.ordnance.OrdinanceContact.decision=MunitionContactDecision.WAIT;
+  tick(l);
+  check(r.pendingImpact&&r.impact.distanceToSqr(changed)<1e-10
+    &&com.yourname.radaraddon.destruction.RuntimeImpactFreeze.lastHit==changed
+    &&com.yourname.radaraddon.destruction.RuntimeImpactFreeze.lastFreezeTick==l.getGameTime(),
+    "reconfirm: changed contact and frozen group share the new point/time");
+  if(decision==null)WorldShipRayClip.forced=null;
+  else com.yourname.radaraddon.ordnance.OrdinanceContact.decision=decision;
+  int puts=com.yourname.radaraddon.destruction.ImpactSnapshots.puts;
+  tick(l);
+  if(decision==MunitionContactDecision.DETONATE) {
+   check(r.terminated&&frozenCount(l)==0&&com.yourname.radaraddon.destruction.ImpactSnapshots.puts==puts+1,
+     "reconfirm: terminal cleanup releases once and clears frozen state");
+  } else {
+   check(!r.pendingImpact&&r.contact==null&&!r.terminated&&frozenCount(l)==0
+     &&com.yourname.radaraddon.destruction.ImpactSnapshots.puts==puts,
+     "reconfirm: miss/continue/penetrate resumes without leaking the previous face");
+   l.entitiesReady=true;WorldShipRayClip.forced=r.position().add(.1,0,0);
+   for(int n=0;n<20&&!r.pendingImpact;n++)tick(l);
+   check(r.pendingImpact&&frozenCount(l)==1
+     &&com.yourname.radaraddon.destruction.RuntimeImpactFreeze.lastFreezeTick==l.getGameTime(),
+     "reconfirm: next collision freezes a new event after flight resumed");
+  }
+  WorldShipRayClip.forced=null;
+ }
  public static void main(String[] args){
   ServerLevel l=new ServerLevel();load(l,0,0);load(l,1,0);
   AmmoTerrainProvider.query(l,new Vec3(1,160,1),new Vec3(31,160,1),0);l.source.chunks.clear();
@@ -165,6 +213,10 @@ public class FarRuntimeHarness {
   check(com.yourname.radaraddon.destruction.ImpactSnapshots.lastCollidedAt==contactTick&&com.yourname.radaraddon.destruction.ImpactSnapshots.lastTick>contactTick,
    "fx02 b2: handed over at commit, contact tick kept ("+com.yourname.radaraddon.destruction.ImpactSnapshots.lastCollidedAt+" vs "+contactTick+")");
   WorldShipRayClip.forced=null;
+  reconfirm(null);
+  reconfirm(MunitionContactDecision.CONTINUE);
+  reconfirm(MunitionContactDecision.PENETRATE);
+  reconfirm(MunitionContactDecision.DETONATE);
   AmmoBaseHeightService.setEnabled(true);
   ServerLevel idle=new ServerLevel();
   for(int n=0;n<110;n++){idle.time++;MunitionRuntime.get(idle).tick();}
