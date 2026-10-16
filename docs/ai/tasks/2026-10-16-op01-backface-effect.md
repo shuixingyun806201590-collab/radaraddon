@@ -185,6 +185,25 @@ PASS munition network contract: protocol 7, message 1 = BackfaceFxPacket
   - ⑦ 单发 / 4 发帧时间：单发 AGM `maxUs=15350`；单发航弹 `maxUs=15472`、叠加最低 37。紧贴 4 连发 10:19:12 互爆作废（`submitted=7 applied=150`，铁垫仍 100 格）。拉开四角后再投 10:22:27：`submitted=11 finished=11 applied=372 activeP95Us=15350 maxUs=15472 maxDelayTicks=9 MSPT=6.7273865`；F2 `OP01-instance/screenshots/2026-10-16_10.22.36.png` 可见四团爆炸，叠加 **117 | 最低 16 | 平均 116**。服务端 maxUs 未升高；客户端最低 16，**不能写无明显卡顿**。
 - 下一步：TEST-01/02 挂架/自动发射打船，才能验 ④⑤ 与带 `bf=R/k` 的 blast 行；不要把世界破块 `submitted>0` 当背面通过证据。
 
+### 本会话补记（Grok 4.6 / xhigh，`op01-backface@62981a6`；上一轮 `20954b2` **作废**）
+**编译通过；运行已验=测试包身份 munition=7、地形命中打出 `backface`/`bf=` 行；运行待验=第 4 段数值（R/k/entities）与反胃对照。本卡不部署。不推送 integrate。**
+
+- 测试包：`D:/5-op01` merge-tree `b581de5`×`62981a6` 无冲突；本地 `--no-ff` 合为 `0b3166b07a66`（parents `b581de5` `62981a6`，**不推送**）。`reobfJar --offline --no-daemon` `BUILD SUCCESSFUL in 1m 44s`，`sealCores` `sealed D:\5-op01\build\libs\early-warning-1.0.0.jar`。产物 58544582 字节 SHA256 `BEF20717DA36BB615BC89D91A8945AC2C761EF2218C961F257A3AD7FD2FEFE96`；`build.properties` `commit=0b3166b07a66 dirty=false built=2026-10-16T02:33:56.310002Z`。
+- 实例：`D:\5-tests\OP01-instance`（世界 `op01world`，用户 `GrokOp01b`）。**未写** EW-TEST-FX01（仍 58533976 / `ca26eac`）与三包。身份：`Early Warning 1.0.0 build=0b3166b07a66 dirty=false protocols main=356 eo=4 munition=7 …`
+- 场景：地形 4 层铁 `248–252/y80–83` + 石底橡木舱，舱内玻璃/羊毛/木板/铁 + 铁傀儡 `tag=op01in`；墙后铁傀儡 `tag=op01wall` 在 z=247；3 层铁 `278–282/y80–82`。竖直 50 格 `Motion:[0.0d,-1.5d,0.0d]`。创造玩家在舱内仰视。
+- ① AGM-1 / 4 层 10:51:26：`submitted=1 finished=1 applied=51 maxUs=31379`。**无** `[weapon-destruction] blast` / `backface` 行（p12 非 candidate，地形破块仍静默，不是 `bf=-`）。`data get ActiveEffects` 无输出。截图 `screenshots/op01_62981a6_agm.png` 舱内天花板，叠加 44|最低18|平均15。与「无 backface、无反胃」方向一致，但缺指定的 `bf=-` 行。**不通过**。
+- ② 航弹 / 4 层 10:51:39：**不是** `bf=-:nodir`。原文见下。`R=1.62 k=0.30 remT=96 entities=0 soft=0`（期望 R≈4.05 k≈0.75 entities≥1）。舱内铁傀儡无反胃日志；软块剂量 0。舱内截图 `screenshots/op01_62981a6_bomb4_ring.png` 可见一小团半透明穹顶，亮面/碎片锥看不清。**不通过**（日志有 backface，但数值/实体不对；R 过小到不盖 y=77 傀儡）。
+- ③ 航弹 / 3 层 10:51:51：期望 `bf=-:through`、无 backface 行。实际仍触发 backface，`R=1.62 k=0.30 remT=64`。**不通过**。
+- ④ 墙后铁傀儡：`backface entities=0`，无 ActiveEffects 行，未吃到反胃。不能当作「R 内有、墙后无」对照（舱内也是 0）。
+- ⑤ 未运行：需要 TEST-01/02 发射工具。
+- ⑥ ②③ 原文：
+  - ② ` [weapon-destruction] backface 6e972581 at 250.5 79.5 250.5 ship=0 R=1.62 k=0.30 remT=96.0 air=14 soft=0 entities=0 `
+  - ② ` [weapon-destruction] blast 6e972581 at 250.5 84.3 250.5 power=18.0 rays=1536 jet=0 ships=[] dropped=[] dosed=50 shipDosed=0 filtered=0 stale=25 broken=25 shipBroken=0 peak=603/T32.0 sub=0 bf=1.62/0.30 ticks=3 -> ok `
+  - ③ ` [weapon-destruction] backface ed182bc4 at 280.5 79.5 250.5 ship=0 R=1.62 k=0.30 remT=64.0 air=14 soft=0 entities=0 `
+  - ③ ` [weapon-destruction] blast ed182bc4 at 280.5 83.3 250.5 power=18.0 rays=1536 jet=0 ships=[] dropped=[] dosed=50 shipDosed=0 filtered=0 stale=25 broken=25 shipBroken=0 peak=611/T32.0 sub=0 bf=1.62/0.30 ticks=3 -> ok `
+- ⑦ 单发 AGM `maxUs=31379`（31.4 ms），叠加 44|18|15；单发航弹同一 maxUs，叠加 110|20|52。4 连发 10:52:01 `submitted=7 applied=370 activeP95Us=26801 maxUs=31379 maxDelayTicks=13 MSPT=6.35`。客户端最低 18/20，**不能写无明显卡顿**。
+- 观察：62981a6 的地形 `bf=`/`backface` 行已出现。R/k 卡在最小值（k=0.3）是因为 remT=96/64，核心未按层数表打通；竖直命中面/入射轴更像 Astra B2，**不是** `bf=-:nodir`（B1）。
+
 **2026-10-16 Opus 5.5：代码已推送 `op01-backface@20954b2`；编译通过=待 Grok；运行已验=无；运行待验=第 4 段游戏项①–⑦。**
 
 - 新增：`destruction/BackfaceMath`、`BackfaceFxPayload`（纯 record）、`BackfaceEffect`（实体 + 发包）；`munition/runtime/net/BackfaceFxPacket`；客户端 `client/fx/BackfaceFx`（事件订阅）、`BackfaceBurst`（船体坐标帧）、`BackfaceRumbleSound`；`client/particle/BackfaceChipParticle`。
