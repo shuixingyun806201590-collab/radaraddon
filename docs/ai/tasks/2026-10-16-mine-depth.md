@@ -19,11 +19,11 @@
 - compileJava --offline 成功；git diff --check 通过。不是游戏验证。
 - 待实测：深水无锚入水后起爆、未武装擦船后延时起爆、0/1/2/10/20 格定深、浅水/台阶/水下障碍、跨区块缺数据、存读档、专服权限与同步、瞄准水下 20 格水雷。
 - 最大瞄准距离 32 格；有方块/船体遮挡时不允许隔墙调节。待观察船体坐标与移动船上视线的实际表现。
-- 未部署，无游戏或独立审查通过结论。
+- 2026-10-17 已合整合线并覆盖三包；无游戏或独立审查通过结论。
 
 ## 发布记录
 - 源码提交 `40d44af972e0`；完整 `reobfJar --offline --init-script build/legacy-seal.init.gradle` 成功（2 分 17 秒），包含 compileJava 与 sealCores。沿用此前隔离的旧版封存工具，不修改共享工具。
 - jar 58966783 字节，SHA-256 `b7194ae38da027c66d1b50a089c724bdb2d88369db5712c32f307e8b3d9ef724`；内嵌 commit=40d44af972e0、dirty=false，f/r/p.dat 齐全，无 Work.class，新增定深/协议/客户端类齐全。
 - 候选：D:/5-naval-integration/build/release-candidates/mine-depth-40d44af9/early-warning-1.0.0.jar。
 - 文档预算检查仍仅报基线 naval-model-integration.md 超过 3 KiB，未扩大该文件；改动差异格式检查通过。
-- GitHub 交付此分支源码与任务记录；未合整合线、未覆盖三包，客户端/专服仍须以后统一升级 fleet 11。
+- GitHub 交付此分支源码与任务记录。2026-10-17 已合 `integrate-20261014@ff42cfdb` 并覆盖三包（fleet 11）；游戏运行待验；专用服未同步。
