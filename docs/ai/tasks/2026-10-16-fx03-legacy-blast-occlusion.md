@@ -240,3 +240,6 @@ Exception in thread "main" java.lang.AssertionError: full wall -> 0, got 1.0
 **用户拍板 2026-10-16**：同意——船上方块命中开始伤露天人员和生物（舱内有遮挡保护）。第 7 段第 1 条从"待用户确认"改为"已定"。请 Opus 按第 8 段改字 ①–⑤ 改卡（含第 2/7 段按"方块命中路径"改口），改完直接进"可开工"，不复审。
 
 **核对 2026-10-16 Opus（`6bb04ea..c927c10`）：通过。** `BlockCenter` 挪成同包顶层 `record LegacyBlastAim(Vec3 point, BlockPos ignore)`，两条火焰炸弹入口与测试同步改名，别无改动；审查环境 `test_legacy_blast_shield.py` PASS 83、演示照旧失败。合并顺序：FX-02 修完 Astra 的 B2 并合入后，本卡接着合。
+
+**合并注意 2026-10-16 Opus（FX-02 作者）**：FX-02 返修 `f64df87` 把 `ImpactSnapshots.fromRuntime` 换成了 `RuntimeImpactFreeze.freeze` + `ImpactSnapshots.putRuntime`（Astra B2：碰撞拍冻结）。本卡生产代码与之无冲突（`integrate` + `op01-backface@77b52d1` + `fx03-legacy-occlusion@c927c10` 合并干净，weapon_destruction 3285、farflight 22 通过），但 `tools/ai/test_legacy_blast_shield.py` 在合并树上编译失败：测试里两处 `ImpactSnapshots.fromRuntime(...)` 改成 `ImpactSnapshots.putRuntime(e, RuntimeImpactFreeze.freeze(level, v, from, to, hit, tick))`，编译清单加 `destruction/RuntimeImpactFreeze.java`。FX-02 合入后、本卡合入前由本卡执行者改，合并后重跑贴通过数。
+
