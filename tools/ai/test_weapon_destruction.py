@@ -113,6 +113,11 @@ public class DestructionTest {
   var j=new DestructionJob(new DestructionRequest(new UUID(7,8),null,null,17,p,new Vec3(1,0,0),new WarheadDestructionProfile(power,Math.min(48,power*1.6),1536,0,jet)),0);
   j.domains.add(DestructionDomain.terrain(level,p));return j;
  }
+ static DestructionJob coreJetJob(double power,double jet){
+  Vec3 p=new Vec3(-.25,.5,.5);
+  var j=new DestructionJob(new DestructionRequest(new UUID(9,7),new UUID(5,5),null,17,p,new Vec3(1,0,0),new WarheadDestructionProfile(power,Math.min(48,power*1.6),1536,0,jet)),0);
+  j.domains.add(DestructionDomain.terrain(level,p));return j;
+ }
  static DestructionJob coreJob(double power,boolean weapon,Vec3 shot){
   Vec3 p=new Vec3(-.25,.5,.5);
   var j=new DestructionJob(new DestructionRequest(new UUID(9,9),weapon?new UUID(5,5):null,null,17,p,shot,new WarheadDestructionProfile(power,Math.min(48,power*1.6),1536,0)),0);
@@ -266,9 +271,11 @@ public class DestructionTest {
   boolean face0=lj2.cells.values().stream().filter(c->!c.state.isAir()&&c.ref.pos().getX()==0&&Vec3.atCenterOf(c.ref.pos()).subtract(hit).lengthSqr()<=2.7*2.7).allMatch(c->c.dose>=91);
   check(face0&&light.damage.entrySet().stream().filter(e->e.getKey().pos().getX()==0).anyMatch(e->e.getValue()>=90),"a light missile pits the iron face across its core");
   check(light.damage.entrySet().stream().filter(e->e.getKey().pos().getX()>=1).noneMatch(e->e.getValue()>=90),"one iron layer stops a light missile's core (second layer only cracks)");
-  var heavy=new WeaponDestructionService();heavy.toughness=9;heavy.rawHardness=true;heavy.hardness=40;finish(coreJob(18,true,shot),heavy,512,false);
+  var heavy=new WeaponDestructionService();heavy.toughness=9;heavy.rawHardness=true;heavy.hardness=40;var coreHeavy=finish(coreJob(18,true,shot),heavy,512,false);
   java.util.function.IntPredicate brokeAt=x->heavy.damage.entrySet().stream().anyMatch(e->e.getKey().pos().getX()==x&&e.getKey().pos().getY()==0&&e.getKey().pos().getZ()==0&&e.getValue()>=90);
   check(brokeAt.test(0)&&brokeAt.test(1)&&brokeAt.test(2)&&!brokeAt.test(3),"a bomb's core goes three iron layers deep on its axis, not four");
+  java.util.function.IntPredicate boredAt=x->coreHeavy.cells.values().stream().anyMatch(c->c.bored&&c.ref.pos().getX()==x&&c.ref.pos().getY()==0&&c.ref.pos().getZ()==0);
+  check(boredAt.test(0)&&boredAt.test(1)&&boredAt.test(2)&&!boredAt.test(3),"the core marks its holes (rays pass through them): axis x=0..2 bored, x=3 not");
   var tough=new WeaponDestructionService();tough.toughness=60;tough.rawHardness=true;tough.hardness=40;finish(coreJob(6,true,shot),tough,512,false);
   check(tough.damage.entrySet().stream().anyMatch(e->e.getKey().pos().getX()==0&&e.getValue()>=600)&&tough.damage.entrySet().stream().filter(e->e.getKey().pos().getX()>=1).noneMatch(e->e.getValue()>=600),"very tough armour: the face is pitted, the layer behind holds");
   var los=new WeaponDestructionService();los.toughness=9;los.rawHardness=true;los.hardness=40;finish(coreJob(6,true,Vec3.ZERO),los,512,false);
@@ -277,6 +284,9 @@ public class DestructionTest {
   check(noSource.damage.values().stream().noneMatch(d->d>=90),"no core without a weapon source (cook-off, scripted blasts)");
   var bedrock=new WeaponDestructionService();bedrock.toughness=60;bedrock.rawHardness=true;bedrock.hardness=Double.MAX_VALUE;var bj=finish(coreJob(6,true,new Vec3(1,0,0)),bedrock,512,false);
   check(bj.cells.values().stream().noneMatch(c->c.bored),"unbreakable blocks are never cored");
+  var both=new WeaponDestructionService();both.toughness=9;both.rawHardness=true;both.hardness=40;var cj=finish(coreJetJob(6,28),both,512,false);
+  java.util.function.IntPredicate jetBored=x->cj.cells.values().stream().anyMatch(c->c.bored&&c.ref.pos().getX()==x&&c.ref.pos().getY()==0&&c.ref.pos().getZ()==0);
+  check(jetBored.test(0)&&jetBored.test(1)&&jetBored.test(2)&&jetBored.test(3)&&!jetBored.test(4),"the jet does not pay again for the face the core already holed: 28 on iron bores x=1..3 behind it");
   var coreSave=coreJob(6,true,new Vec3(1,0,0));var coreBack=DestructionJob.load(coreSave.save(),level);
   check(coreBack.corePending&&coreBack.coreIndex==0,"core survives a checkpoint");
   var saveJet=jetJob(6,28);var reloaded=DestructionJob.load(saveJet.save(),level);
