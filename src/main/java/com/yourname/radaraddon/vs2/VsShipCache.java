@@ -60,7 +60,10 @@ public class VsShipCache {
 
         if (previous != null) {
             for (Long id : previous.keySet()) {
-                if (!map.containsKey(id)) SensorAiLease.release(id);
+                if (!map.containsKey(id)) {
+                    SensorAiLease.release(id);
+                    com.yourname.radaraddon.ai.AiRwrSense.releaseShip(id);
+                }
             }
         }
         CACHE.put(level.dimension(), map);
@@ -70,7 +73,10 @@ public class VsShipCache {
         if (dim == null) return;
         Map<Long, CachedShip> previous = CACHE.remove(dim);
         if (previous == null) return;
-        for (Long id : previous.keySet()) SensorAiLease.release(id);
+        for (Long id : previous.keySet()) {
+            SensorAiLease.release(id);
+            com.yourname.radaraddon.ai.AiRwrSense.releaseShip(id);
+        }
     }
 
     public static Optional<CachedShip> get(ServerLevel level, long shipId) {

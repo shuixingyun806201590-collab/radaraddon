@@ -5,6 +5,7 @@ import argparse
 import gzip
 import hashlib
 import re
+import subprocess
 import sys
 import zipfile
 from collections import Counter
@@ -313,6 +314,14 @@ def check(_args):
                 continue
             if not (p.parent / target).exists():
                 failures.append(f'broken link {rel}: {raw}')
+    guard = subprocess.run(
+        [sys.executable, str(ROOT / 'tools/ai/check_ai_sense_guard.py')],
+        capture_output=True, text=True)
+    sys.stdout.write(guard.stdout)
+    if guard.stderr:
+        sys.stderr.write(guard.stderr)
+    if guard.returncode != 0:
+        failures.append('ai sense guard')
     for failure in failures:
         print('FAIL ' + failure)
     print(f'check={"FAIL" if failures else "PASS"}; historical archives excluded from budgets and link checks')

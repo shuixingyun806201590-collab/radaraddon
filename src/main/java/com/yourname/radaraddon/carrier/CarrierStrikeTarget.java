@@ -1,7 +1,8 @@
 package com.yourname.radaraddon.carrier;
 
-import com.yourname.radaraddon.RadarRegistry;
 import com.yourname.radaraddon.VirtualTargetRegistry;
+import com.yourname.radaraddon.ai.AiOwnLock;
+import com.yourname.radaraddon.ai.AiRwrSense;
 import com.yourname.radaraddon.block.entity.TrackingRadarBlockEntity;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VsShipCache;
@@ -10,7 +11,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.Vec3;
 
-import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -30,23 +30,19 @@ public final class CarrierStrikeTarget {
         long carrierShip = 0;
         Object own = VS2ReflectionHelper.getShipManagingPos(level, carrierPos);
         if (own != null) carrierShip = VS2ReflectionHelper.getShipId(own);
+        final long ownShip = carrierShip;
 
         long bestLockId = 0;
         BlockPos bestRadar = null;
         double bestDist = RADAR_SEARCH * RADAR_SEARCH;
 
-        // 1) 已注册跟踪雷达
-        Map<BlockPos, Long> map = RadarRegistry.getTrackingRadars(level);
-        for (var e : map.entrySet()) {
-            long lockId = e.getValue() == null ? 0 : e.getValue();
-            if (lockId == 0) continue;
-            if (!isEligibleRadar(level, e.getKey(), carrierShip, carrierWorld)) continue;
-            double d = VsShipCache.getBlockWorldPos(level, e.getKey()).distanceToSqr(carrierWorld);
-            if (d < bestDist) {
-                bestDist = d;
-                bestLockId = lockId;
-                bestRadar = e.getKey();
-            }
+        // 1) 已注册跟踪雷达。读表在 AiRwrSense，这里只拿选中的那一台。
+        AiOwnLock locked = AiRwrSense.nearestOwnTrackingLock(level, carrierWorld, bestDist,
+                radar -> isEligibleRadar(level, radar, ownShip, carrierWorld));
+        if (locked != null) {
+            bestLockId = locked.lockedShipId();
+            bestRadar = locked.radarPos();
+            bestDist = VsShipCache.getBlockWorldPos(level, bestRadar).distanceToSqr(carrierWorld);
         }
 
         // 2) 扫描附近 TrackingRadar BE（防注册漏）

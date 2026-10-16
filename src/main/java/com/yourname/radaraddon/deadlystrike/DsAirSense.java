@@ -1,14 +1,9 @@
 package com.yourname.radaraddon.deadlystrike;
 
-import com.yourname.radaraddon.IffRegistry;
-import com.yourname.radaraddon.RadarRegistry;
 import com.yourname.radaraddon.combat.CombatRangeConfig;
 import com.yourname.radaraddon.combat.IncomingMunitionFilter;
 import com.yourname.radaraddon.combat.RwrScan;
-import com.yourname.radaraddon.radar.SensorIlluminateIndex;
-import com.yourname.radaraddon.sensor.IlluminatePulse;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
-import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
@@ -25,23 +20,7 @@ public final class DsAirSense {
 	}
 
 	public static boolean fcLocked(ServerLevel sl, long shipId, Vec3 own) {
-		if (sl == null || shipId <= 0L || !VS2ReflectionHelper.isLiveMinecraftLevel(sl)) {
-			return false;
-		}
-		IlluminatePulse pulse = SensorIlluminateIndex.highest(sl, shipId);
-		if (pulse != null && pulse.sourceId != shipId && pulse.rank() >= 2) {
-			if (pulse.sourceId == 0L || !IffRegistry.isFriend(sl, shipId, pulse.sourceId)) {
-				return true;
-			}
-		}
-		if (RadarRegistry.isShipIlluminated(sl, shipId)) {
-			for (BlockPos pos : RadarRegistry.getIlluminators(sl, shipId)) {
-				if (IncomingMunitionFilter.isHostileRadarSource(sl, shipId, pos)) {
-					return true;
-				}
-			}
-		}
-		return false;
+		return com.yourname.radaraddon.ai.AiRwrSense.fcLockedNow(sl, shipId);
 	}
 
 	public static boolean missileInbound(ServerLevel sl, long shipId, Vec3 own) {

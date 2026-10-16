@@ -4,6 +4,7 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.LongArgumentType;
 import com.mojang.brigadier.CommandDispatcher;
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.ai.AiRwrSense;
 import com.yourname.radaraddon.combat.ShipDamageLedger;
 import com.yourname.radaraddon.sensor.RadarKernelStats;
 import com.yourname.radaraddon.vs2.LookupStats;
@@ -51,7 +52,10 @@ public final class RadarDiagCommands {
                         .then(Commands.literal("selftest")
                                 .then(Commands.argument("n", IntegerArgumentType.integer(1, 200000))
                                         .executes(ctx -> vslookupSelftest(ctx.getSource(),
-                                                IntegerArgumentType.getInteger(ctx, "n")))))));
+                                                IntegerArgumentType.getInteger(ctx, "n"))))))
+                .then(Commands.literal("airwr")
+                        .then(Commands.literal("on").executes(ctx -> airwr(ctx.getSource(), true)))
+                        .then(Commands.literal("off").executes(ctx -> airwr(ctx.getSource(), false)))));
         // selftest runs on the server thread; n=200000 can stall it. Client-thread lookups also increment LookupStats. Run vslookup reset before a spark sample.
     }
 
@@ -69,6 +73,12 @@ public final class RadarDiagCommands {
         String text = VS2ReflectionHelper.lookupSelftest(level, origin, n)
                 + " | synchronous on the server thread (n=200000 can stall); client-thread lookups also increment LookupStats; run vslookup reset before a spark sample";
         source.sendSuccess(() -> Component.literal(text), false);
+        return 1;
+    }
+
+    private static int airwr(CommandSourceStack source, boolean on) {
+        AiRwrSense.setTrace(on);
+        source.sendSuccess(() -> Component.literal(on ? "§a[ai-rwr] 开" : "§e[ai-rwr] 关"), false);
         return 1;
     }
 

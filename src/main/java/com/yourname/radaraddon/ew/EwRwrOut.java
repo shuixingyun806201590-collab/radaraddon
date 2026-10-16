@@ -18,6 +18,8 @@ public final class EwRwrOut {
     public BlockPos radarPos;
     public long radarShipId;
     public Vec3 radarWorld;
+    /** 采样器已经抖动过的方位。只给 AI 入口留底，玩家显示不读它。 */
+    public double bearingDeg = Double.NaN;
 
     public void clear() {
         threatDir = -1;
@@ -28,5 +30,6 @@ public final class EwRwrOut {
         radarPos = null;
         radarShipId = 0L;
         radarWorld = null;
+        bearingDeg = Double.NaN;
     }
 }
