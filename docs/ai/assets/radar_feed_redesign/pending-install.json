@@ -19,7 +19,7 @@
   "unchanged_class_entries": 4047,
   "sealed_payloads": "byte-identical to base",
   "deployed": false,
-  "reason": "User chose keep pending package; no later authorization to deploy",
+  "reason": "User requested installation; current bases verified unchanged; waiting for Minecraft process to exit safely.",
   "install_requirement": "Recheck base SHA; regenerate resource-only patch if another task updates installed jar",
   "gameplay": "NOT_RUN"
 }
