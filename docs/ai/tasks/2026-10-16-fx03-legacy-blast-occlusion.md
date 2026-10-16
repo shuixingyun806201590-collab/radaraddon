@@ -4,7 +4,7 @@
 > 报告与事实不符、删验收、没推送说推送，扣分比返工重。
 > 本卡是 Minecraft 1.20.1 Forge 模组的游戏玩法：爆炸过程对附近实体结算伤害数值时，加上"中间有没有方块挡着"的判定。所有数值都是游戏平衡用的抽象值，本卡不改数值。
 
-- 状态：**已推送待审**（`fx03-legacy-occlusion@a42b030`；未合整合线，未部署；游戏内运行待验。2026-10-16 Fable 审卡修后开工、作者改字已落实；用户 2026-10-16 同意第 7 段第 1 条）
+- 状态：**代码审查修后合**（2026-10-16 Opus 审 `fx03-legacy-occlusion@a42b030`：一处必改——火焰炸弹方块两条入口的遮挡目标落在方块整数角上，见第 8 段；改完 Opus 复看该处）；未合整合线，未部署；游戏内运行待验；合并顺序在 FX-02 之后
 - 来源：用户 2026-10-16 拍板"需要开卡修"。OP-01 地形实测（Grok，OP-01 卡第 6 段）发现：重航弹打 4 层铁顶的舱室，舱内村民全部被打死——不是背面效果，而是 `BombexplodeProcedure` 对 13.6 格内所有实体直接扣 38.8，不看墙。与"装甲挡伤害"（FX-01 核心阶段、OP-01 背面效果）方向冲突，也让 OP-01 的实体项无法实测。
 - 执行：Grok 4.7 / xhigh（本机，多文件机械替换 + 进游戏）；允许替代：无
 - 准入：执行者能推送 GitHub、能跑 `tools/ai/test_weapon_destruction.py`、能在 `D:/5` `compileJava --offline` 并进复制实例
@@ -195,3 +195,10 @@ Exception in thread "main" java.lang.AssertionError: full wall -> 0, got 1.0
 非阻塞：runtime 路径传的世界命中点恰在方块面上，`BlockPos.containing` 有一半机会落进实心格，`seen` 会偏小——FX-02 有快照时不会（面外 0.25），无快照时可在 `center` 末尾加"中心格实心则朝 `source.position()` 退 0.25"，执行者按第 7 段第 3 条实测再定。
 
 **作者改字 2026-10-16 Opus 5.5**：按审卡改字 ①–⑤ 落实——B 段改为 `TAKEN` 影子表、验收 3 加影子表断言；C-1 盒心/衰减中心只套 `worldOrNull`，`c` 只作射线目标；第 1、2 段与第 7 段第 1 条改口为"方块命中路径（35 处）"；表格补 `FarMissile :67` 的 `DsLearnHits`、`Mortarfireammo :69-70` 的点燃与 `swing`；验收 1 采样点内缩 0.05、验收 4 加两条契约；验收⑥按审卡写具体性能验法；非阻塞意见记第 7 段。**开工前仍需用户对第 7 段第 1 条拍板。**
+
+**代码审查 2026-10-16 Claude Opus 5.5 / 高（不是执行会话）：修后合，一处必改。** 对象 `fx03-legacy-occlusion@a42b030`（基线 `fx02-impact-snapshot@a9b8cec`，只审 `a9b8cec..a42b030`，25 个文件 +781/−74）。审查环境实跑：`test_legacy_blast_shield.py` PASS 78（覆盖检查列出 21 处 `seen`/`hurt` 行，演示"`seen` 恒 1 → 完整墙断言失败"复现）；`test_weapon_destruction.py` 3215、`test_destruction_drops.py` 6、`test_munition_runtime.py` 70、`test_munition_registry.py` 65、`test_munition_farflight_runtime.py` 17、`test_eo_weapons.py` 72+4，全过；对 `integrate-20261014@b581de5` 的 `merge-tree` 无冲突。
+- **通过的部分**：`LegacyBlastShield` 无静态可变状态，`samples` 每轴 2..3、内缩 0.05，`scale(≤0)=0`；`seen` 用 `WorldShipRayClip.clip(采样点→中心, 0L)`，地形只看碰撞形状、液体放行（鱼雷水下不会被水挡成 0）、船体体素一起查。21 处循环逐个看过的 8 处（Bombexplode、Mortarairburst、Mortarfire、FireBomb×2、FarMissile、Agm2 锥、GroundMissile、Torpedo）都是同一模式：盒心/衰减中心 = 原表达式外套 `BlastWorldPoint.worldOrNull`（为 null 沿用原盒心且 `s=0`），`s>0` 才 `hurt`，点燃/失明/饥饿/断气在 `s>0` 分支内，抖屏与 `swing` 照旧，`DsLearnHits.blast` 传缩放后的数值。影子表：`take` 仍只给一次，取走的快照进 `TAKEN`，`peek` 先 `STORE` 后 `TAKEN`、都不删、同 `MAX_AGE` 过期，停服两表都清。
+- **必改 1：火焰炸弹方块的遮挡目标在方块整数角上。** `FireBombexplodebyhitProcedure:65` 与 `FireBombexplodebyexplosionProcedure:63` 调 `LegacyBlastShield.center(level, null, x, y, z)`；入口是 `FireBombBlock.onProjectileHit/wasExploded`（`:103`、`:108`），`x,y,z` 是方块坐标。`source==null` 时没有快照，`ImpactPoint.refine` 对 `source==null` 原样返回，射线目标就成了**方块的最小角**。被抛射物命中这条路径方块还在（`explode(..., NONE)` 不拆方块），每条射线终点落在这个方块的碰撞形状边界上，`clip` 记为命中 → 所有实体 `seen=0`，原本该吃 30 点并着火的开阔处实体一点伤害都没有，违背"可见时数值严格不变"。改法（二选一，推荐前者）：① 给 `LegacyBlastShield` 加 `centerOfBlock(level, x, y, z)` 返回方块中心（经 `worldOrNull`）与"忽略格"`BlockPos(x,y,z)`，`seen` 多一个可空的忽略格参数：射线命中且 `blockPos` 等于忽略格时按可见计（中心就在这一格里，首个命中是它说明前面没挡）；两条火焰炸弹入口改用它。② 两条入口直接用 `(x+.5, y+1.25, z+.5)`（顶面外 0.25）作目标——更简单，但方块侧面、底面被挡时不准。补一条任务级测试：桩世界里方块仍在、实体在开阔处 → `seen>0`；方块与实体之间加墙 → 0；覆盖检查里这两条入口不再出现 `center(_fxSl, null,`。
+- **非阻塞**：① 其他入口在没有 FX-02 快照、且 `ImpactPoint.refine` 条件不满足（来源离方块 >32 格、区块未就绪、被击格已是空气）时，目标同样会停在整数角上，偏向"多挡"。有快照的碰撞路径不受影响，先记第 7 段，游戏项①②③看实际。② 每个实体最多 27 条 `WorldShipRayClip.clip`，每条还要走船体粗筛；游戏项⑥的 MSPT 数据出来后再判断要不要降采样（例如先测盒心 1 条全通/全挡再决定是否细分）。
+- 合并顺序：FX-02 先合（等 Astra 专责验收与 8① 偏航船），FX-03 改完必改项、Opus 复看、Grok 编译后接着合。
+
