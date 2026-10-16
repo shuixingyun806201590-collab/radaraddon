@@ -1,13 +1,21 @@
 package com.yourname.radaraddon.sensor;
 
 import com.yourname.radaraddon.IffRegistry;
+import com.yourname.radaraddon.JammingRegistry;
+import com.yourname.radaraddon.RadarBand;
+import com.yourname.radaraddon.block.entity.SearchRadarBlockEntity;
 import com.yourname.radaraddon.ew.EwBurnThrough;
 import com.yourname.radaraddon.ew.EwJamSpot;
 import com.yourname.radaraddon.ew.GroundEwIndex;
+import com.yourname.radaraddon.radar.ScanContext;
+import com.yourname.radaraddon.radar.SensorPlatform;
+import com.yourname.radaraddon.radar.SensorScanOps;
+import com.yourname.radaraddon.vs2.VsShipCache;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.Optional;
 import java.util.Random;
 
 /** K3 jam consistency. Calls production classes. MC types here are test stubs. */
@@ -29,6 +37,7 @@ public final class RadarK3Jam {
         domeTable();
         lockSamples();
         mergeCarries();
+        searchPaths();
         if (fails == 0) {
             System.out.println("PASS k3 jam");
         } else {
@@ -175,6 +184,55 @@ public final class RadarK3Jam {
                 + " clean=" + clean
                 + " jammed=" + jammed
                 + (expectDown ? " ratio<1" : " ratio=1"));
+    }
+
+    private static void searchPaths() {
+        ServerLevel sl = new ServerLevel();
+        sl.time = 200;
+        long dim = SensorPlatform.dimKey(sl);
+        JammingRegistry.victims.clear();
+        JammingRegistry.victims.add(new EwJamSpot(7L, 0, 70, 0, 480, 2.4f, 9000L, -200, 70, 0, 12, 480));
+        VsShipCache.ship = Optional.of(new VsShipCache.CachedShip(
+                7L, new Vec3(-200, 70, 0), Vec3.ZERO, 20, 8, 4, 200));
+        SensorCore.publish(new SensorSnapshot(dim, 1, 1, 1, 200, 1, 63,
+                new SensorBody[0], SensorHeightGrid.empty(63), new SensorJamSource[0]));
+        RadarQuery q = new RadarQuery();
+        q.dimKey = dim;
+        q.ox = 0;
+        q.oy = 70;
+        q.oz = 0;
+        q.ownId = 1;
+        q.mode = RadarQueryMode.RWS;
+        RadarJamVerdict fresh = SensorScanOps.jamVerdict(sl, q);
+        if (fresh.inBeam) bad("same-tick empty snapshot still counted the live beam");
+        else System.out.println("same-tick snapshot ignores live collect");
+
+        SensorCore.publish(new SensorSnapshot(dim, 1, 1, 1, 10, 1, 63,
+                new SensorBody[0], SensorHeightGrid.empty(63), new SensorJamSource[0]));
+        RadarJamVerdict stale = SensorScanOps.jamVerdict(sl, q);
+        if (!stale.inBeam || stale.jammerShipId != 7L) bad("stale snapshot did not collect the live beam");
+        else System.out.println("stale snapshot uses collectJams inBeam=true jammer=" + stale.jammerShipId);
+
+        ScanContext ctx = new ScanContext();
+        ctx.origin = new Vec3(0, 70, 0);
+        ctx.maxRange = 8000;
+        ctx.halfAngleDeg = 180;
+        ctx.halfElDeg = 80;
+        ctx.elBelowDeg = 80;
+        ctx.ownShipId = 1;
+        ctx.seaLevel = 63;
+        ctx.band = RadarBand.S;
+        ctx.apertureEff = 9;
+        SearchRadarBlockEntity be = new SearchRadarBlockEntity();
+        if (!SensorScanOps.fillSearch(be, sl, new BlockPos(0, 70, 0), ctx)) bad("fillSearch returned false");
+        RadarQuery again = SensorScanOps.queryFrom(ctx, sl, RadarQueryMode.RWS);
+        RadarJamVerdict direct = SensorScanOps.jamVerdict(sl, again);
+        if (!same(be.getLastJam(), direct)) {
+            bad("fillSearch lastJam != jamVerdict inBeam " + be.getLastJam().inBeam + "/" + direct.inBeam);
+        } else {
+            System.out.println("fillSearch lastJam == jamVerdict inBeam=" + be.getLastJam().inBeam
+                    + " suppressed=" + RadarJamRules.suppressed(be.getLastJam()));
+        }
     }
 
     private static void covers5000() {

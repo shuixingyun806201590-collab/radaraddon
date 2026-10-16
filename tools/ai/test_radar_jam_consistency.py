@@ -41,6 +41,9 @@ def copy_new(dest):
         "ew/GroundEwIndex.java",
         "ew/GroundEwSpot.java",
         "radar/SearchEchoQuality.java",
+        "radar/SensorScanOps.java",
+        "radar/SensorPlatform.java",
+        "JammingEntry.java",
         "RadarBand.java",
         "vs2/ShipScanResult.java",
     ):
@@ -56,6 +59,7 @@ import net.minecraft.server.level.ServerLevel;
 public final class IffRegistry {
     public static int code;
     public static int get(ServerLevel level, long shipId) { return code; }
+    public static boolean isFriend(ServerLevel level, long a, long b) { return false; }
 }
 """,
         "com/yourname/radaraddon/vs2/VS2ReflectionHelper.java": """
@@ -63,6 +67,20 @@ package com.yourname.radaraddon.vs2;
 import net.minecraft.world.level.Level;
 public final class VS2ReflectionHelper {
     public static boolean isLiveMinecraftLevel(Level level) { return level != null; }
+    public static boolean isVS2Present() { return false; }
+    public static Object getShipById(net.minecraft.server.level.ServerLevel level, long shipId) { return null; }
+    public static net.minecraft.world.phys.Vec3 getShipForward(Object ship) { return null; }
+    public static net.minecraft.world.phys.Vec3 transformDirectionToWorld(Object ship, double x, double y, double z) { return null; }
+}
+""",
+        "com/yourname/radaraddon/ew/EwPodIndex.java": """
+package com.yourname.radaraddon.ew;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.Vec3;
+public final class EwPodIndex {
+    public static Vec3 decoyAim(ServerLevel level, long shipId, Vec3 radarPos, Vec3 fallback, Vec3 vel) {
+        return null;
+    }
 }
 """,
         "com/yourname/radaraddon/ew/AiGroundEwIndex.java": """
@@ -80,6 +98,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
 public final class SensorRf {
     public static double lambdaOf(RadarBand band) { return 0.03; }
+    public static double lambdaGhz(float ghz) { return 0.10; }
     public static float clarity(ServerLevel sl, Vec3 from, Vec3 to, double lambda) { return 1f; }
 }
 """,
@@ -90,6 +109,9 @@ import net.minecraft.world.phys.Vec3;
 public final class RadarTerrainLos {
     public static final String TAG_MASK = "MASK";
     public static float clarity(Level level, Vec3 from, Vec3 to) { return 1f; }
+    public static int sampleLoadedHeight(net.minecraft.server.level.ServerLevel sl, int x, int z, int sea) {
+        return Integer.MIN_VALUE;
+    }
 }
 """,
         "com/yourname/radaraddon/RadarSeaMask.java": """
@@ -115,6 +137,10 @@ public class Vec3 {
     public double distanceTo(Vec3 o) {
         double dx = x - o.x, dy = y - o.y, dz = z - o.z;
         return Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }
+    public double distanceToSqr(Vec3 o) {
+        double dx = x - o.x, dy = y - o.y, dz = z - o.z;
+        return dx * dx + dy * dy + dz * dz;
     }
     public Vec3 normalize() {
         double len = length();
@@ -144,7 +170,9 @@ public class BlockPos {
 """,
         "net/minecraft/resources/ResourceKey.java": """
 package net.minecraft.resources;
-public final class ResourceKey<T> {}
+public final class ResourceKey<T> {
+    public String location() { return "minecraft:overworld"; }
+}
 """,
         "net/minecraft/world/level/Level.java": """
 package net.minecraft.world.level;
@@ -156,8 +184,261 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 public class ServerLevel extends Level {
     private static final ResourceKey<Level> DIM = new ResourceKey<>();
+    public long time = 100;
+    public long seed = 1;
     public ResourceKey<Level> dimension() { return DIM; }
+    public long getGameTime() { return time; }
+    public long getSeed() { return seed; }
 }
+""",
+        "com/yourname/radaraddon/JammingRegistry.java": """
+package com.yourname.radaraddon;
+import com.yourname.radaraddon.ew.EwJamSpot;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.Vec3;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+public final class JammingRegistry {
+    public static final List<EwJamSpot> victims = new ArrayList<>();
+    public static Collection<EwJamSpot> allVictimSpots(ServerLevel level) { return victims; }
+    public static Collection<JammingEntry> allActive(ServerLevel level) { return List.of(); }
+    public static boolean isJamming(ServerLevel level, long shipId, Vec3 pos, double range) { return false; }
+}
+""",
+        "com/yourname/radaraddon/DeceptionRegistry.java": """
+package com.yourname.radaraddon;
+import net.minecraft.server.level.ServerLevel;
+import java.util.List;
+public final class DeceptionRegistry {
+    public static List<Long> getDecoyIds(ServerLevel level, long shipId) { return List.of(); }
+}
+""",
+        "com/yourname/radaraddon/ScanExposureRegistry.java": """
+package com.yourname.radaraddon;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+public final class ScanExposureRegistry {
+    public static void register(ServerLevel level, long shipId, BlockPos pos) {}
+}
+""",
+        "com/yourname/radaraddon/VirtualTargetRegistry.java": """
+package com.yourname.radaraddon;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.Vec3;
+import java.util.Optional;
+public final class VirtualTargetRegistry {
+    public static Optional<VirtualTarget> get(ServerLevel level, long id) { return Optional.empty(); }
+    public static final class VirtualTarget {
+        public Vec3 worldPos() { return Vec3.ZERO; }
+        public Vec3 vel() { return Vec3.ZERO; }
+    }
+}
+""",
+        "com/yourname/radaraddon/combat/CombatRangeConfig.java": """
+package com.yourname.radaraddon.combat;
+public final class CombatRangeConfig {
+    public static final double SEARCH_MIN_EFFECTIVE = 16.0;
+}
+""",
+        "com/yourname/radaraddon/block/entity/SearchRadarBlockEntity.java": """
+package com.yourname.radaraddon.block.entity;
+import com.yourname.radaraddon.sensor.RadarFrame;
+import com.yourname.radaraddon.sensor.RadarJamVerdict;
+import com.yourname.radaraddon.sensor.RadarTrackBank;
+import com.yourname.radaraddon.sensor.SensorDisplayField;
+import java.util.List;
+public class SearchRadarBlockEntity {
+    public enum RadarMode { SCAN, TWS }
+    public static final float TWS_HALF_ANGLE = 75.0f;
+    private final SensorDisplayField field = new SensorDisplayField();
+    private final RadarTrackBank tracks = new RadarTrackBank();
+    private RadarJamVerdict lastJam = RadarJamVerdict.NONE;
+    public RadarMode getRadarMode() { return RadarMode.SCAN; }
+    public SensorDisplayField sensorField() { return field; }
+    public void setLastSensorFrame(RadarFrame frame) {}
+    public void replaceScanResults(List<?> hits) {}
+    public RadarTrackBank sensorTracks() { return tracks; }
+    public int peekTickCounter() { return 1; }
+    public void setLastJam(RadarJamVerdict jam) { lastJam = jam != null ? jam : RadarJamVerdict.NONE; }
+    public RadarJamVerdict getLastJam() { return lastJam; }
+}
+""",
+        "com/yourname/radaraddon/block/entity/AirborneRadarBlockEntity.java": """
+package com.yourname.radaraddon.block.entity;
+import com.yourname.radaraddon.sensor.RadarFrame;
+import com.yourname.radaraddon.sensor.SensorDisplayField;
+import java.util.List;
+public class AirborneRadarBlockEntity {
+    public enum AirborneMode { RWS, TWS, STT }
+    public AirborneMode getMode() { return AirborneMode.RWS; }
+    public List<Long> getLockedShipIds() { return List.of(); }
+    public SensorDisplayField sensorField() { return new SensorDisplayField(); }
+    public void setLastSensorFrame(RadarFrame frame) {}
+}
+""",
+        "com/yourname/radaraddon/block/entity/AirborneRadarTarget.java": """
+package com.yourname.radaraddon.block.entity;
+import net.minecraft.world.phys.Vec3;
+public class AirborneRadarTarget {
+    public AirborneRadarTarget(long shipId, Vec3 pos, Vec3 vel, double distance, boolean jammed, boolean iffFriend) {}
+}
+""",
+        "com/yourname/radaraddon/radar/ScanContext.java": """
+package com.yourname.radaraddon.radar;
+import com.yourname.radaraddon.RadarBand;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.Vec3;
+public final class ScanContext {
+    public static final double STT_HALF = 8.0;
+    public ServerLevel level;
+    public Vec3 origin = Vec3.ZERO;
+    public long ownShipId;
+    public int seaLevel = 63;
+    public RadarBand band = RadarBand.S;
+    public double headingDeg;
+    public double pitchDeg;
+    public double halfAngleDeg = 180;
+    public double halfElDeg = 80;
+    public double elBelowDeg = 80;
+    public byte elPattern;
+    public double maxRange = 8000;
+    public double prevHeadingDeg = Double.NaN;
+    public boolean rotatingBeam;
+    public float freqGhz;
+    public double apertureEff = 9;
+    public static double pitchOf(Vec3 dir) { return 0; }
+}
+""",
+        "com/yourname/radaraddon/radar/SensorTickGate.java": """
+package com.yourname.radaraddon.radar;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+public final class SensorTickGate {
+    public static boolean shouldRun(ServerLevel level, BlockPos pos) { return true; }
+}
+""",
+        "com/yourname/radaraddon/radar/SensorIlluminateIndex.java": """
+package com.yourname.radaraddon.radar;
+import com.yourname.radaraddon.sensor.IlluminateKind;
+import com.yourname.radaraddon.sensor.IlluminatePulse;
+import net.minecraft.server.level.ServerLevel;
+public final class SensorIlluminateIndex {
+    public static void publish(ServerLevel level, IlluminatePulse pulse) {}
+    public static void publish(ServerLevel level, long shipId, long ownId, IlluminateKind kind, double heading, float snr) {}
+}
+""",
+        "com/yourname/radaraddon/radar/RadarAperture.java": """
+package com.yourname.radaraddon.radar;
+public final class RadarAperture {
+    public static double peakPower(double aperture) { return 1.0; }
+    public static double gainDb(double aperture) { return 28.0; }
+}
+""",
+        "com/yourname/radaraddon/radar/RadarContactResolve.java": """
+package com.yourname.radaraddon.radar;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.Vec3;
+public final class RadarContactResolve {
+    public static Vec3 pos(ServerLevel level, long shipId) { return null; }
+}
+""",
+        "com/yourname/radaraddon/guidance/SeekerBrain.java": """
+package com.yourname.radaraddon.guidance;
+import net.minecraft.world.entity.Entity;
+public final class SeekerBrain {
+    public static void noteRf(Entity missile, boolean seen) {}
+    public static boolean lastRfSeen(Entity missile, boolean cone) { return cone; }
+    public static int snapStaleTicks() { return 40; }
+}
+""",
+        "com/yourname/radaraddon/carrier/GhostAircraftRegistry.java": """
+package com.yourname.radaraddon.carrier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.Vec3;
+import java.util.List;
+public final class GhostAircraftRegistry {
+    public static List<Contact> inRange(ServerLevel level, Vec3 origin, double range) { return List.of(); }
+    public static final class Contact {
+        public long hostShipId() { return 0; }
+        public long id() { return 0; }
+        public Vec3 pos() { return Vec3.ZERO; }
+        public Vec3 vel() { return Vec3.ZERO; }
+        public double dx() { return 1; }
+        public double dy() { return 1; }
+        public double dz() { return 1; }
+    }
+}
+""",
+        "com/yourname/radaraddon/wingman/WingmanContactRegistry.java": """
+package com.yourname.radaraddon.wingman;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.Vec3;
+import java.util.List;
+public final class WingmanContactRegistry {
+    public static List<Contact> inRange(ServerLevel level, Vec3 origin, double range) { return List.of(); }
+    public static final class Contact {
+        public Vec3 pos = Vec3.ZERO;
+        public Vec3 vel = Vec3.ZERO;
+        public double dx = 1, dy = 1, dz = 1;
+        public long id, hostShipId;
+    }
+}
+""",
+        "com/yourname/radaraddon/vs2/VsShipCache.java": """
+package com.yourname.radaraddon.vs2;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.Vec3;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+public final class VsShipCache {
+    public static Optional<CachedShip> ship = Optional.empty();
+    public static Optional<CachedShip> get(ServerLevel level, long shipId) { return ship; }
+    public static Collection<CachedShip> all(ServerLevel level) { return List.of(); }
+    public static List<CachedShip> queryAround(ServerLevel level, Vec3 origin, double radius, double minY) { return List.of(); }
+    public static List<ShipScanResult> scanCached(ServerLevel level, Vec3 origin, double radius) { return List.of(); }
+    public static Vec3 getRadarWorldPos(ServerLevel level, BlockPos pos) { return Vec3.ZERO; }
+    public record CachedShip(long id, Vec3 pos, Vec3 vel, double dx, double dy, double dz, long updateTick) {}
+}
+""",
+        "com/yourname/radaraddon/vs2/ShipEchoProjector.java": """
+package com.yourname.radaraddon.vs2;
+public final class ShipEchoProjector {
+    public static final int GRID_W = 16;
+    public static final int GRID_H = 16;
+    public static EchoMap get(long shipId) { return null; }
+    public static final class EchoMap {
+        public boolean complete() { return false; }
+        public boolean hasBits() { return false; }
+        public byte[] top() { return new byte[0]; }
+    }
+}
+""",
+        "com/yourname/radaraddon/radar/SeenTerrainAtlas.java": """
+package com.yourname.radaraddon.radar;
+import com.yourname.radaraddon.sensor.SeenTerrainSlice;
+import net.minecraft.server.level.ServerLevel;
+public final class SeenTerrainAtlas {
+    public static void stampAround(ServerLevel level, double x, double z, int sea, long time) {}
+    public static void stampOccupants(ServerLevel level) {}
+    public static SeenTerrainSlice freeze(long dim) { return SeenTerrainSlice.EMPTY; }
+}
+""",
+        "com/yourname/radaraddon/radar/EmClimateAtlas.java": """
+package com.yourname.radaraddon.radar;
+import com.yourname.radaraddon.sensor.EmClimateSlice;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.Vec3;
+public final class EmClimateAtlas {
+    public static void sample(ServerLevel level, Vec3 at, int sea, long time) {}
+    public static EmClimateSlice freeze(long dim) { return EmClimateSlice.EMPTY; }
+}
+""",
+        "net/minecraft/world/entity/Entity.java": """
+package net.minecraft.world.entity;
+public class Entity {}
 """,
         "org/jetbrains/annotations/Nullable.java": """
 package org.jetbrains.annotations;

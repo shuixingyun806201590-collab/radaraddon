@@ -12,12 +12,17 @@ import com.yourname.radaraddon.block.entity.SearchRadarBlockEntity;
 import com.yourname.radaraddon.combat.CombatRangeConfig;
 import com.yourname.radaraddon.sensor.ClutterSample;
 import com.yourname.radaraddon.sensor.IlluminateKind;
+import com.yourname.radaraddon.ew.AiGroundEwIndex;
 import com.yourname.radaraddon.sensor.RadarFrame;
+import com.yourname.radaraddon.sensor.RadarJamVerdict;
+import com.yourname.radaraddon.sensor.RadarKernel;
 import com.yourname.radaraddon.sensor.RadarQuery;
 import com.yourname.radaraddon.sensor.RadarQueryMode;
 import com.yourname.radaraddon.sensor.RadarSpan;
 import com.yourname.radaraddon.sensor.SensorBody;
 import com.yourname.radaraddon.sensor.SensorCore;
+import com.yourname.radaraddon.sensor.SensorJamSource;
+import com.yourname.radaraddon.sensor.SensorSnapshot;
 import com.yourname.radaraddon.sensor.SensorDisplayField;
 import com.yourname.radaraddon.sensor.SensorMath;
 import com.yourname.radaraddon.vs2.ShipScanResult;
@@ -48,6 +53,7 @@ public final class SensorScanOps {
         q.overlay = overlays(sl, ctx, origin, range);
         q.rayBudget = SensorTickGate.shouldRun(sl, pos) ? 48 : 24;
         RadarFrame raw = SensorCore.query(q);
+        be.setLastJam(raw.jam);
         // C10-4: hold/merge on game ticks so pause does not mint new observations.
         RadarFrame shown = be.sensorField().merge(raw, sl.getGameTime());
         be.setLastSensorFrame(shown);
@@ -268,7 +274,36 @@ public final class SensorScanOps {
         if (SensorCore.iffInSnapshot() && ctx.ownShipId != 0) {
             q.ownIff = IffRegistry.get(sl, ctx.ownShipId);
         }
+        fillJamFields(q, sl, ctx.ownShipId, ctx.origin, false, false);
         return q;
+    }
+
+    public static void fillJamFields(RadarQuery q, ServerLevel sl, long own, Vec3 radarPos,
+                                     boolean air, boolean blind) {
+        if (q == null) return;
+        q.jamAirPlatform = air;
+        q.jamOwnIff = own != 0L && sl != null ? IffRegistry.get(sl, own) : 0;
+        q.jamForcedBlind = blind && sl != null && radarPos != null
+                && AiGroundEwIndex.isJammed(sl, own, radarPos);
+    }
+
+    /** Snapshot jams when this tick already published; otherwise the live jam list. Does not ingest. */
+    public static RadarJamVerdict jamVerdict(ServerLevel sl, RadarQuery q) {
+        if (q == null) return RadarJamVerdict.NONE;
+        SensorJamSource[] jams;
+        if (sl == null) {
+            jams = new SensorJamSource[0];
+        } else if (SensorCore.enabled()) {
+            SensorSnapshot snap = SensorCore.snapshot(q.dimKey);
+            if (snap != null && snap.gameTime == sl.getGameTime()) {
+                jams = snap.jams != null ? snap.jams : new SensorJamSource[0];
+            } else {
+                jams = SensorPlatform.collectJams(sl).toArray(SensorJamSource[]::new);
+            }
+        } else {
+            jams = SensorPlatform.collectJams(sl).toArray(SensorJamSource[]::new);
+        }
+        return RadarKernel.jamVerdict(jams, q);
     }
 
     private static SensorBody[] overlays(ServerLevel sl, ScanContext ctx, Vec3 origin, double range) {

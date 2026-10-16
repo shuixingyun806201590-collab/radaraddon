@@ -3,7 +3,6 @@ package com.yourname.radaraddon.block.entity;
 import com.yourname.radaraddon.DataLinkRegistry;
 import com.yourname.radaraddon.DeceptionRegistry;
 import com.yourname.radaraddon.IffRegistry;
-import com.yourname.radaraddon.JammingRegistry;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.RadarBand;
 import com.yourname.radaraddon.ScanExposureRegistry;
@@ -94,6 +93,17 @@ public class SearchRadarBlockEntity extends BlockEntity implements MenuProvider 
             new com.yourname.radaraddon.sensor.RadarTrackBank();
     @Nullable
     private com.yourname.radaraddon.sensor.RadarFrame lastSensorFrame;
+    /** Memory only. Search display and the jam clear both read this, not the registry. */
+    private transient com.yourname.radaraddon.sensor.RadarJamVerdict lastJam =
+            com.yourname.radaraddon.sensor.RadarJamVerdict.NONE;
+
+    public com.yourname.radaraddon.sensor.RadarJamVerdict getLastJam() {
+        return lastJam != null ? lastJam : com.yourname.radaraddon.sensor.RadarJamVerdict.NONE;
+    }
+
+    public void setLastJam(com.yourname.radaraddon.sensor.RadarJamVerdict jam) {
+        lastJam = jam != null ? jam : com.yourname.radaraddon.sensor.RadarJamVerdict.NONE;
+    }
 
     public SearchRadarBlockEntity(BlockPos pos, BlockState state) {
         super(RadarAddonMod.SEARCH_RADAR_ENTITY.get(), pos, state);
@@ -337,6 +347,7 @@ public class SearchRadarBlockEntity extends BlockEntity implements MenuProvider 
             paintedAt.clear();
             lastSensorFrame = null;
             sensorField.clear();
+            lastJam = com.yourname.radaraddon.sensor.RadarJamVerdict.NONE;
             DataLinkRegistry.unregister(sl, worldPosition);
             emitScan(level, pos, radarPos, new ArrayList<>(), false, ctx);
             setChanged();
@@ -348,6 +359,7 @@ public class SearchRadarBlockEntity extends BlockEntity implements MenuProvider 
             scanResults.clear();
             painted.clear();
             paintedAt.clear();
+            lastJam = com.yourname.radaraddon.sensor.RadarJamVerdict.NONE;
             DataLinkRegistry.unregister(sl, worldPosition);
             emitScan(level, pos, radarPos, new ArrayList<>(), false, ctx);
             setChanged();
@@ -355,8 +367,11 @@ public class SearchRadarBlockEntity extends BlockEntity implements MenuProvider 
         }
 
         long myShipId = ctx.ownShipId;
-        boolean jammed = JammingRegistry.isVictimJammed(sl, radarPos);
-        if (jammed) {
+        com.yourname.radaraddon.sensor.RadarQuery jamQuery =
+                com.yourname.radaraddon.radar.SensorScanOps.queryFrom(
+                        ctx, sl, com.yourname.radaraddon.sensor.RadarQueryMode.RWS);
+        lastJam = com.yourname.radaraddon.radar.SensorScanOps.jamVerdict(sl, jamQuery);
+        if (com.yourname.radaraddon.sensor.RadarJamRules.suppressed(lastJam)) {
             scanResults.removeIf(s -> s == null || !s.iffFriend);
             painted.entrySet().removeIf(e -> e.getValue() == null || !e.getValue().iffFriend);
             paintedAt.keySet().removeIf(id -> !painted.containsKey(id));
@@ -464,7 +479,8 @@ public class SearchRadarBlockEntity extends BlockEntity implements MenuProvider 
         publishLink(sl);
 
         setChanged();
-        emitScan(level, pos, radarPos, scanResults, jammed, ctx);
+        emitScan(level, pos, radarPos, scanResults,
+                com.yourname.radaraddon.sensor.RadarJamRules.suppressed(lastJam), ctx);
         com.yourname.radaraddon.display.SensorFeedWatchRegistry.forEachWatcher(sl, worldPosition, this::syncToPlayer);
     }
 
@@ -619,7 +635,7 @@ public class SearchRadarBlockEntity extends BlockEntity implements MenuProvider 
         ScanContext ctx = ScanContext.forSearch(this, level, worldPosition);
         Vec3 radarPos = ctx.origin;
         long myShipId = ctx.ownShipId;
-        boolean jammed = JammingRegistry.isVictimJammed(level, radarPos);
+        boolean jammed = com.yourname.radaraddon.sensor.RadarJamRules.suppressed(getLastJam());
         refreshIffFriends(level, ctx);
         publishLink(level);
         // 保留当前回波，并推给墙屏观察者（旧实现清空列表且不通知 watcher → TWS 角变了画面不动）
@@ -786,7 +802,7 @@ public class SearchRadarBlockEntity extends BlockEntity implements MenuProvider 
         ScanContext ctx = ScanContext.forSearch(this, sl, worldPosition);
         Vec3 radarPos = ctx.origin;
         long myShipId = ctx.ownShipId;
-        boolean jammed = JammingRegistry.isVictimJammed(sl, radarPos);
+        boolean jammed = com.yourname.radaraddon.sensor.RadarJamRules.suppressed(getLastJam());
         ScanDataPacket.syncToPlayer(player, worldPosition, radarPos, new ArrayList<>(scanResults), packetRadius(ctx), jammed,
                 powered, warmingUp, warmUpTicks, coolingDown, coolDownTicks, effectiveCallsign(),
                 radarBand, radarMode, packetSweepHeading(ctx), bandSwitchCooldown, iffCode,
