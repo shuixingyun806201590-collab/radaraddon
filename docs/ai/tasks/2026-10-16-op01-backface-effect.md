@@ -204,6 +204,28 @@ PASS munition network contract: protocol 7, message 1 = BackfaceFxPacket
 - ⑦ 单发 AGM `maxUs=31379`（31.4 ms），叠加 44|18|15；单发航弹同一 maxUs，叠加 110|20|52。4 连发 10:52:01 `submitted=7 applied=370 activeP95Us=26801 maxUs=31379 maxDelayTicks=13 MSPT=6.35`。客户端最低 18/20，**不能写无明显卡顿**。
 - 观察：62981a6 的地形 `bf=`/`backface` 行已出现。R/k 卡在最小值（k=0.3）是因为 remT=96/64，核心未按层数表打通；竖直命中面/入射轴更像 Astra B2，**不是** `bf=-:nodir`（B1）。
 
+### 护甲表核对 + T=9 重测（Grok 4.6 / xhigh，不改代码，仍 `0b3166b`）
+**编译通过（沿用上一包）；运行已验=本包铁块被覆盖成 T=32、`end_stone_bricks` 运行时 T=9 且 ②③ 对上表；运行待验=竖直入射的水平击退位移（设计上为 0）、⑤。本卡不部署。不推送 integrate。**
+
+1. **上一轮 ②③ 用的方块**：`minecraft:iron_block`（fill `248–252/y80–83` 与 `278–282/y80–82`）。
+   - CBC 原版 jar `createbigcannons-5.8.3edited.jar` → `data/minecraft/block_armor/iron_block.json`：`{"toughness": 9, "hardness": 1}`。这是该 jar 里 **唯一** `toughness=9` 的条目（另有 `item_vault` 6.0）。
+   - 本整合包 kubejs 覆盖 `D:\5-tests\OP01-instance\kubejs\data\minecraft\block_armor\iron_block.json`：`{"toughness": 32, "hardness": 2.0}`。同目录还有 `netherite_block` 32、`obsidian` 20；**没有任何 kubejs `block_armor` 文件写 9**。
+   - 与日志吻合：② `remT=96.0` / blast `peak=…/T32.0` → 4×32；③ `remT=64.0` → 2×32。`k=max(0.3,1−96/36)=0.3`，`R=5.4×0.3=1.62`。
+2. **无条目时的回落**：javap `BlockArmorPropertiesHandler$1.toughness` = `Block.m_7325_()`（`getExplosionResistance`）。本包 `kubejs/startup_scripts/natural_blast.js` 把 `minecraft:end_stone` 的爆炸抗性改成 **11**（先误用 end_stone：4 层 `remT=22`、3 层 `remT=11`、`peak=/T11.0`，不是 9）。
+3. **本包运行时确为 T=9 的方块（核对后写明）**：`minecraft:end_stone_bricks`。无 CBC/kubejs `block_armor` 条目、不在 `natural_blast.js` 里；回落爆炸抗性 9。重测 blast `peak=/T9.0`，4 层与 3 层 remT 差 9。
+4. **重做 ② 4 层 / ③ 3 层**（竖直 50 格 `Motion:[0.0d,-1.5d,0.0d]`，地形，铁傀儡 `Invulnerable`，创造在舱内；隔离 `op01world`）：
+   - ② 11:10:28 `backface d3e9124c at 250.5 79.5 250.5 ship=0 R=4.05 k=0.75 remT=9.0 air=25 soft=27 entities=1`
+   - ② 11:10:29 `blast d3e9124c at 250.5 84.3 250.5 power=18.0 … peak=775/T9.0 … bf=4.05/0.75 ticks=23 -> ok`
+   - ③ 11:10:41 **无** `backface` 行；`blast 4284f955 at 280.5 83.3 250.5 power=18.0 … peak=759/T9.0 … bf=-:through ticks=18 -> ok`
+   - 期望 ② `R=4.05 k=0.75 remT=9`、③ `bf=-:through`：**对上**。舱内截图 `screenshots/op01_t9_bomb4_fx.png` 有橙色碎片/亮斑；3 层 `op01_t9_bomb3_through.png` 顶板打穿。
+5. **④ 傀儡放在实际 R 内再测反胃/击退**（R=4.05，B=`250.5 79.5 250.5`；舱内 `op01in` 约 1.2 格，墙后 `op01wall` 在 z=247.5、铁墙 z=248，几何距离也 <R）。同包复测 11:14:27：
+   - `backface fc78abfb … R=4.05 k=0.75 remT=9.0 … entities=1`
+   - `blast … bf=4.05/0.75`
+   - 探针（blast 完成后）：`OP01 ALIVE in` / `ALIVE wall`；**`OP01 HASFX in`**（`ActiveEffects[0]` 有值；召唤时未给任何效果，来源只能是背面 `CONFUSION`）；**`OP01 NOFX wall`**。
+   - 击退：代码是水平 `0.4×入射方向`。竖直投弹入射 ≈ `(0,-1,0)`，水平分量为 0，**看不到水平击退**是该几何下的设计结果，不是墙后漏打。`data get Motion` 在函数源下没有打进 `latest.log`，不写已观察到位移。
+- ⑤ 仍未运行：需要 TEST-01/02 发射工具。
+- 身份未变：`Early Warning 1.0.0 build=0b3166b07a66 dirty=false … munition=7`。未写 EW-TEST-FX01 与三包。
+
 **2026-10-16 Opus 5.5：代码已推送 `op01-backface@20954b2`；编译通过=待 Grok；运行已验=无；运行待验=第 4 段游戏项①–⑦。**
 
 - 新增：`destruction/BackfaceMath`、`BackfaceFxPayload`（纯 record）、`BackfaceEffect`（实体 + 发包）；`munition/runtime/net/BackfaceFxPacket`；客户端 `client/fx/BackfaceFx`（事件订阅）、`BackfaceBurst`（船体坐标帧）、`BackfaceRumbleSound`；`client/particle/BackfaceChipParticle`。
