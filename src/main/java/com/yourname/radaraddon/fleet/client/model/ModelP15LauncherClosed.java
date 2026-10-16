@@ -22,11 +22,10 @@ public class ModelP15LauncherClosed<T extends Entity> extends EntityModel<T> imp
         PartDefinition root=mesh.getRoot().addOrReplaceChild("launcher_closed",CubeListBuilder.create(),PartPose.ZERO);
         PartDefinition base=root.addOrReplaceChild("base",CubeListBuilder.create(),PartPose.offsetAndRotation(0.000000F,0.000000F,0.000000F,-0.000000F,0.000000F,-0.000000F));
         base.addOrReplaceChild("part_0",CubeListBuilder.create()
-            .texOffs(2,2).addBox(-12.000000F,-32.000000F,0.000000F,3.000000F,64.000000F,0.800000F,new CubeDeformation(0F))
-            .texOffs(2,2).addBox(9.000000F,-32.000000F,0.000000F,3.000000F,64.000000F,0.800000F,new CubeDeformation(0F))
-            .texOffs(13,2).addBox(-12.500000F,24.000000F,0.000000F,25.000000F,2.000000F,1.200000F,new CubeDeformation(0F))
-            .texOffs(13,2).addBox(-12.500000F,-23.000000F,0.000000F,25.000000F,2.000000F,1.200000F,new CubeDeformation(0F))
-            .texOffs(201,2).addBox(-11.700000F,2.000000F,1.200000F,3.000000F,6.000000F,3.200000F,new CubeDeformation(0F))
+            .texOffs(2,2).addBox(-11.200000F,23.600000F,0F,2.400000F,2.800000F,.8F,new CubeDeformation(0F))
+            .texOffs(2,2).addBox(8.800000F,23.600000F,0F,2.400000F,2.800000F,.8F,new CubeDeformation(0F))
+            .texOffs(2,2).addBox(-11.200000F,-23.400000F,0F,2.400000F,2.800000F,.8F,new CubeDeformation(0F))
+            .texOffs(2,2).addBox(8.800000F,-23.400000F,0F,2.400000F,2.800000F,.8F,new CubeDeformation(0F))
             ,PartPose.offsetAndRotation(0.000000F,0.000000F,0.000000F,-0.000000F,0.000000F,-0.000000F));
         PartDefinition supports=root.addOrReplaceChild("supports",CubeListBuilder.create(),PartPose.offsetAndRotation(0.000000F,0.000000F,0.000000F,-0.000000F,0.000000F,-0.000000F));
         supports.addOrReplaceChild("part_0",CubeListBuilder.create()

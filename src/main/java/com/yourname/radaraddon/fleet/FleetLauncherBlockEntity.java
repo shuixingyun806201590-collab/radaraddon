@@ -10,7 +10,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.*;
-import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.entity.*;
 import net.minecraft.world.level.block.state.BlockState;
@@ -67,7 +67,7 @@ public class FleetLauncherBlockEntity extends BlockEntity {
   reconcile();int cell=FleetMagazine.next(mask,selected,kind().cells);if(cell<0)return false;
   if(launched[cell]!=Long.MIN_VALUE&&level.getGameTime()-launched[cell]<kind().openTicks*2+55)return false;
   if(kind().round==FleetRound.KH38MT && !OpticalWeaponService.canLaunchInfrared(sl,original))return false;
-  AbstractArrow arrow=FleetLaunch.create(sl,kind().round);if(arrow==null)return false;
+  Projectile arrow=FleetLaunch.create(sl,kind().round);if(arrow==null)return false;
   // Freeze launch intent while its explicit scope is active; never search for a nearby missile.
   if(kind().round!=FleetRound.MK62&&kind().round!=FleetRound.KH38MT&&!kind().round.airDefense()&&!kind().round.antiRadiation())OpticalWeaponService.bindBeforeSpawn(arrow,original);
   // KH38MT has no delayed lid: bind the actual restored spawn object in FleetLaunch, inside this request scope.
@@ -95,13 +95,13 @@ public class FleetLauncherBlockEntity extends BlockEntity {
    remaining--;changed(ace,local);return;
   }
   Entity loaded=EntityType.loadEntityRecursive(pending,sl,e->e);
-  if(!(loaded instanceof AbstractArrow arrow)){cancel(ace,local);return;}
+  if(!(loaded instanceof Projectile arrow)){cancel(ace,local);return;}
   reconcile();if((mask&(1<<pendingCell))==0){cancel(ace,local);return;}
   Vec3 off=FleetLaunchGeometry.rotate(FleetLaunchGeometry.offset(kind(),pendingCell),getBlockState().getValue(FleetLauncherBlock.FACING));
   Vec3 direction=kind().vertical()?new Vec3(0,1,0):Vec3.atLowerCornerOf(getBlockState().getValue(FleetLauncherBlock.FACING).getNormal());
   if(kind()==FleetLauncherKind.TERMIT_RACK||kind()==FleetLauncherKind.TERMIT_BOX)
    direction=direction.scale(Math.cos(Math.toRadians(11.5))).add(0,Math.sin(Math.toRadians(11.5)),0).normalize();
-  double half=kind().round.halfLength();
+  double half=kind().round.halfLength()*(kind().round==FleetRound.MK62?1.25:1);
   Vec3 base=Vec3.atCenterOf(local).add(off).subtract(direction.scale(half));
   Vec3 from,tip;
   if(ace!=null){

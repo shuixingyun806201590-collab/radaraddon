@@ -6,7 +6,10 @@ import net.minecraft.world.phys.Vec3;
 public final class FleetLaunchGeometry {
  private FleetLaunchGeometry(){}
  public static Vec3 offset(FleetLauncherKind k,int cell){
-  if(k.round.newRackRound())return new Vec3(0,-.125,-k.round.halfLength());
+  return FleetVisualFit.of(k).offset(authoredOffset(k,cell));
+ }
+ private static Vec3 authoredOffset(FleetLauncherKind k,int cell){
+  if(k.standardRack())return new Vec3(0,FleetMountPose.center(k.round)-.5,-k.round.halfLength()*(k.round==FleetRound.MK62?1.25:1));
   return switch(k){
    case ESSM_CELL,SM6_CELL -> new Vec3(0,7.1,0);
    case ESSM_VLS,SM6_VLS -> new Vec3(-1.2+.8*(cell%4),7.1,cell<4?.78:-.78);

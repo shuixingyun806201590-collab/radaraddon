@@ -1591,7 +1591,7 @@
   "entity.radaraddon.ww2_contact_mine_entity": "触发式水雷",
   "entity.radaraddon.mk62_mine_entity": "空投水雷",
   "fleet.radaraddon.contact_mine_help": "右键水面布设；16 格内需有水底，稳定 5 秒后触发。武装前潜行空手收回。",
-  "fleet.radaraddon.mk62_help": "装入普通挂架后投放；入水沉底 10 秒后武装，感应范围 5 格。",
+  "fleet.radaraddon.mk62_help": "装入普通挂架后投放；入水浮起并稳定 10 秒后武装，感应范围 5 格。",
   "fleet.radaraddon.mk41_help": "每单元一发；右键装弹，潜行右键选单元，空手开盖，红石或雷达发射。",
   "fleet.radaraddon.mine_armed": "已武装：接近会触发",
   "fleet.radaraddon.mine_waiting": "未武装：等待入水、锚泊或沉底；潜行空手可收回",

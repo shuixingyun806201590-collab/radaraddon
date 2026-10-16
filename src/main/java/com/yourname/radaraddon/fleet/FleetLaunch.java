@@ -3,20 +3,22 @@ package com.yourname.radaraddon.fleet;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.Vec3;
 import com.yourname.radaraddon.bread.procedures.RackVsLaunch;
 public final class FleetLaunch {
  private FleetLaunch(){}
- public static AbstractArrow create(ServerLevel l,FleetRound r){return switch(r){case HARPOON->FleetRegistry.HARPOON.get().create(l);case SPIKE->FleetRegistry.SPIKE.get().create(l);case ONIKS->FleetRegistry.ONIKS.get().create(l);case TERMIT->FleetRegistry.TERMIT.get().create(l);case ESSM->FleetRegistry.ESSM.get().create(l);case SM6->FleetRegistry.SM6.get().create(l);case MK62->FleetRegistry.MK62.get().create(l);case KH38MT->FleetRegistry.KH38MT.get().create(l);case LD10->FleetRegistry.LD10.get().create(l);case KH58->FleetRegistry.KH58.get().create(l);case KH31P->FleetRegistry.KH31P.get().create(l);case AIM54->FleetRegistry.AIM54.get().create(l);case AIM260->FleetRegistry.AIM260.get().create(l);case R37M->FleetRegistry.R37M.get().create(l);};}
- public static boolean spawn(ServerLevel l,AbstractArrow arrow,BlockPos rack,Vec3 p,Vec3 dir){
-  if(arrow==null||dir.lengthSqr()<.5)return false;
-  if(arrow instanceof NavalMineEntity mine){
-   mine.setPos(p);mine.setDeltaMovement(dir.scale(.08).add(0,-.12,0));
-   mine.pickup=AbstractArrow.Pickup.DISALLOWED;
+ public static Projectile create(ServerLevel l,FleetRound r){return switch(r){case HARPOON->FleetRegistry.HARPOON.get().create(l);case SPIKE->FleetRegistry.SPIKE.get().create(l);case ONIKS->FleetRegistry.ONIKS.get().create(l);case TERMIT->FleetRegistry.TERMIT.get().create(l);case ESSM->FleetRegistry.ESSM.get().create(l);case SM6->FleetRegistry.SM6.get().create(l);case MK62->FleetRegistry.MK62.get().create(l);case KH38MT->FleetRegistry.KH38MT.get().create(l);case LD10->FleetRegistry.LD10.get().create(l);case KH58->FleetRegistry.KH58.get().create(l);case KH31P->FleetRegistry.KH31P.get().create(l);case AIM54->FleetRegistry.AIM54.get().create(l);case AIM260->FleetRegistry.AIM260.get().create(l);case R37M->FleetRegistry.R37M.get().create(l);};}
+ public static boolean spawn(ServerLevel l,Projectile projectile,BlockPos rack,Vec3 p,Vec3 dir){
+  if(projectile==null||dir.lengthSqr()<.5)return false;
+  if(projectile instanceof NavalMineEntity mine){
+   mine.setPos(p.add(0,-mine.bodyOffset(),0));mine.setDeltaMovement(dir.scale(.08).add(0,-.12,0));
+   mine.setYRot((float)Math.toDegrees(Math.atan2(dir.x,dir.z)));mine.yRotO=mine.getYRot();
    com.yourname.radaraddon.BreadMissileVsSafety.rememberLaunchContextAt(mine,rack);
    com.yourname.radaraddon.BreadMissileVsSafety.applyLaunchInertiaNowBallistic(mine);
    return l.addFreshEntity(mine);
   }
+  if(!(projectile instanceof AbstractArrow arrow))return false;
   FleetFlight.initialize(arrow,dir);
   if(FleetRound.of(arrow)!=null&&FleetRound.of(arrow).antiRadiation())com.yourname.radaraddon.guidance.ArmSeeker.storeSeekDir(arrow,dir);
   arrow.setPos(p);arrow.setSilent(true);arrow.pickup=AbstractArrow.Pickup.DISALLOWED;

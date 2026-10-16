@@ -1527,7 +1527,7 @@
   "entity.radaraddon.ww2_contact_mine_entity": "Contact Mine",
   "entity.radaraddon.mk62_mine_entity": "Air-Dropped Mine",
   "fleet.radaraddon.contact_mine_help": "Use on water; requires a bottom within 16 blocks. Arms after 5 s stable. Sneak-empty-hand recovers before arming.",
-  "fleet.radaraddon.mk62_help": "Load onto the standard pylon. Arms 10 s after settling underwater; vessel radius 5 blocks.",
+  "fleet.radaraddon.mk62_help": "Load onto the standard pylon. Floats after water entry; arms after 10 s of stable flotation; vessel radius 5 blocks.",
   "fleet.radaraddon.mk41_help": "One round per cell. Use ammo to load, sneak-use to select cell, empty hand for lid; redstone or radar fires.",
   "fleet.radaraddon.mine_armed": "Armed: proximity/contact triggers this mine",
   "fleet.radaraddon.mine_waiting": "Unarmed: waiting for water and mooring/bottom. Sneak-empty-hand to recover",

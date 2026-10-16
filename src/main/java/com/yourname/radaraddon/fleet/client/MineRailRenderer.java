@@ -21,7 +21,7 @@ public final class MineRailRenderer implements BlockEntityRenderer<MineRailBlock
   if(loaded){
    float advance=age<0?0:kind==MineRailKind.RELEASE?MineRailRules.departure(age):MineRailRules.advance(age);
    p.pushPose();p.translate(0,.28*SCALE,-advance);p.mulPose(Axis.XP.rotationDegrees(180));p.scale(SCALE,SCALE,SCALE);
-   FleetModels.draw(FleetVisual.MINE_CART,p,b,light,overlay,null);p.popPose();
+   FleetModels.draw(FleetVisual.MINE_CART,p,b,light,overlay,MineVisuals::loadedCart);p.popPose();
   }
  }
  @Override public void render(MineRailBlockEntity be,float partial,PoseStack p,MultiBufferSource b,int light,int overlay){

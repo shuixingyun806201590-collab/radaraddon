@@ -10,63 +10,120 @@ import net.minecraft.tags.FluidTags;
 import net.minecraft.world.*;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.vehicle.Boat;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.*;
 
-/** Server-owned falling/bottom mine and moored contact mine; no missile flight or radar controller. */
-public final class NavalMineEntity extends AbstractArrow {
+/** Server-owned buoyant mines and a moored contact mine; no missile flight or radar controller. */
+public final class NavalMineEntity extends Projectile {
  private static final EntityDataAccessor<Boolean> ARMED=SynchedEntityData.defineId(NavalMineEntity.class,EntityDataSerializers.BOOLEAN);
  private static final EntityDataAccessor<Integer> CABLE=SynchedEntityData.defineId(NavalMineEntity.class,EntityDataSerializers.INT);
  private static final EntityDataAccessor<Boolean> RAIL_DROP=SynchedEntityData.defineId(NavalMineEntity.class,EntityDataSerializers.BOOLEAN);
+ private static final EntityDataAccessor<java.util.Optional<BlockPos>> ANCHOR=SynchedEntityData.defineId(NavalMineEntity.class,EntityDataSerializers.OPTIONAL_BLOCK_POS);
+ private static final EntityDataAccessor<Float> ANCHOR_HEIGHT=SynchedEntityData.defineId(NavalMineEntity.class,EntityDataSerializers.FLOAT);
  public boolean railDrop(){return entityData.get(RAIL_DROP);}
  public void markRailDrop(){entityData.set(RAIL_DROP,true);}
  private final NavalMineState state=new NavalMineState();
  private BlockPos anchor;
  private Vec3 mooring;
+ private float anchorHeight=.6f,anchorSpeed,displayAnchor=Float.NaN,oldDisplayAnchor;
 
- public NavalMineEntity(EntityType<? extends NavalMineEntity> type,Level level){super(type,level);pickup=Pickup.DISALLOWED;setBaseDamage(0);}
+ private int interpolationSteps;
+ private Vec3 interpolationTarget=Vec3.ZERO;
+ private float interpolationYaw,interpolationPitch;
+ private int surfaceTicks;
+ private double surfaceTarget=Double.NaN;
+ public NavalMineEntity(EntityType<? extends NavalMineEntity> type,Level level){super(type,level);}
  public boolean contact(){return getType()==FleetRegistry.CONTACT_MINE.get();}
  public boolean armed(){return entityData.get(ARMED);}
+ public double bodyOffset(){return contact()?.5:.225;}
+ private Vec3 mineCenter(){return position().add(0,bodyOffset(),0);}
  public double cableLength(){return entityData.get(CABLE)/1000.0;}
- @Override protected void defineSynchedData(){super.defineSynchedData();entityData.define(ARMED,false);entityData.define(RAIL_DROP,false);entityData.define(CABLE,0);}
- @Override protected ItemStack getPickupItem(){return ItemStack.EMPTY;}
+ public double cableLength(float partial){
+  float h=Float.isNaN(displayAnchor)?entityData.get(ANCHOR_HEIGHT):Mth.lerp(partial,oldDisplayAnchor,displayAnchor);
+  return entityData.get(ANCHOR).map(p->Math.max(0,Mth.lerp(partial,yo,getY())+bodyOffset()-p.getY()-h-.4)).orElse(cableLength());
+ }
+ @Override protected void defineSynchedData(){entityData.define(ARMED,false);entityData.define(RAIL_DROP,false);entityData.define(CABLE,0);entityData.define(ANCHOR,java.util.Optional.empty());entityData.define(ANCHOR_HEIGHT,.6f);}
+ @Override public void onSyncedDataUpdated(EntityDataAccessor<?> key){super.onSyncedDataUpdated(key);if(ANCHOR.equals(key))displayAnchor=Float.NaN;}
+ @Override public net.minecraft.network.protocol.Packet<net.minecraft.network.protocol.game.ClientGamePacketListener> getAddEntityPacket(){return net.minecraftforge.network.NetworkHooks.getEntitySpawningPacket(this);}
+ @Override public void lerpTo(double x,double y,double z,float yaw,float pitch,int steps,boolean teleport){
+  if(teleport){setPos(x,y,z);setYRot(yaw);setXRot(pitch);interpolationSteps=0;return;}
+  interpolationTarget=new Vec3(x,y,z);interpolationYaw=yaw;interpolationPitch=pitch;interpolationSteps=Math.max(1,steps);
+ }
+ private void interpolate(){
+  if(Float.isNaN(displayAnchor))displayAnchor=entityData.get(ANCHOR_HEIGHT);
+  oldDisplayAnchor=displayAnchor;displayAnchor+=(entityData.get(ANCHOR_HEIGHT)-displayAnchor)*.5f;
+  if(interpolationSteps<=0)return;
+  double t=1.0/interpolationSteps--;
+  setPos(position().lerp(interpolationTarget,t));
+  setYRot(getYRot()+Mth.wrapDegrees(interpolationYaw-getYRot())*(float)t);
+  setXRot(getXRot()+Mth.wrapDegrees(interpolationPitch-getXRot())*(float)t);
+ }
  @Override public boolean isPickable(){return true;}
  @Override public void playerTouch(Player p){}
  @Override protected void onHitEntity(EntityHitResult hit){}
  @Override protected void onHitBlock(BlockHitResult hit){}
  @Override public void tick(){
-  // AbstractArrow.tick would apply arrow impact/despawn logic. Mines use normal entity collision instead.
+  // Projectile retains ownership/NBT without vanilla's forbidden AbstractArrow attack category.
   baseTick();
-  if(level().isClientSide)return;
+  if(!VS2ReflectionHelper.isLiveMinecraftLevel(level()))return;
+  if(level().isClientSide){interpolate();return;}
   if(state.spent()){discard();return;}
   if(getY()<level().getMinBuildHeight()-32){discard();return;}
   BlockPos here=blockPosition();if(!level().hasChunkAt(here))return;
   boolean wet=level().getFluidState(here).is(FluidTags.WATER);
   if(contact()&&mooring==null&&wet&&tickCount%20==0)findAnchor();
   if(anchor!=null&&level().hasChunkAt(anchor)&&level().getBlockState(anchor).getCollisionShape(level(),anchor).isEmpty()){
-   anchor=null;mooring=null;entityData.set(CABLE,0);state.invalidate();
+   anchor=null;mooring=null;entityData.set(CABLE,0);entityData.set(ANCHOR,java.util.Optional.empty());state.invalidate();
   }
-  boolean settled=contact()?mooring!=null:onGround();
-  if(contact()&&mooring!=null&&wet){setPos(mooring);setDeltaMovement(Vec3.ZERO);}
-  else {
-   Vec3 v=getDeltaMovement().scale(wet?.82:.99).add(0,wet?-.015:-.045,0);
+  if(wet&&(surfaceTicks++%10==0||!Double.isFinite(surfaceTarget)))surfaceTarget=waterLevel();
+  if(!wet){surfaceTicks=0;surfaceTarget=Double.NaN;}
+  if(anchor!=null&&level().hasChunkAt(anchor)){
+   anchorSpeed=(anchorSpeed-.035f)*.92f;
+   anchorHeight=Math.max(.6f,anchorHeight+anchorSpeed);
+   if(anchorHeight<=.6f)anchorSpeed=0;
+   entityData.set(ANCHOR_HEIGHT,anchorHeight);
+  }
+  boolean settled=contact()?anchor!=null&&level().hasChunkAt(anchor)&&anchorHeight<=.601f:wet&&Double.isFinite(surfaceTarget)&&Math.abs(getY()-surfaceTarget)<.3&&Math.abs(getDeltaMovement().y)<.04;
+  {
+   Vec3 v=getDeltaMovement();
+   if(wet){
+    double lift=Double.isFinite(surfaceTarget)?Mth.clamp((surfaceTarget-getY())*.025,-.035,.035):.018;
+    v=new Vec3(v.x*.91,v.y*.84+lift,v.z*.91);
+    if(contact()&&mooring!=null)v=v.add(Mth.clamp((mooring.x-getX())*.025,-.03,.03),0,Mth.clamp((mooring.z-getZ())*.025,-.03,.03));
+   }else v=v.scale(.99).add(0,-.045,0);
    if(!level().hasChunkAt(BlockPos.containing(position().add(v))))return;
-   noPhysics=false;move(MoverType.SELF,v);setDeltaMovement(onGround()?Vec3.ZERO:v);
-   if(!contact()&&!onGround()&&v.lengthSqr()>1e-6)com.yourname.radaraddon.BreadMissileVsSafety.alignLookToDir(this,v,false);
-   if(!contact()&&onGround())setXRot(0);
+   noPhysics=false;move(MoverType.SELF,v);
+   setDeltaMovement(new Vec3(horizontalCollision?0:v.x,verticalCollision?0:v.y,horizontalCollision?0:v.z));
+   if(!contact()){
+    if(wet||onGround())setXRot(getXRot()+Mth.wrapDegrees(-getXRot())*.12f);
+    else if(v.lengthSqr()>1e-6){float pitch=(float)Math.toDegrees(Math.atan2(v.y,v.horizontalDistance()));setXRot(getXRot()+Mth.wrapDegrees(pitch-getXRot())*.12f);}
+   }else if(!wet&&!onGround()&&railDrop())setXRot(getXRot()-2.4f);
+   else if(wet)setXRot(getXRot()+Mth.wrapDegrees(-getXRot())*.12f);
   }
+  if(anchor!=null)entityData.set(CABLE,(int)Math.max(0,(getY()+bodyOffset()-anchor.getY()-1)*1000));
   entityData.set(ARMED,state.sample(contact(),wet,settled));
   if(armed()&&tickCount%4==Math.floorMod(getId(),4))detect();
+ }
+ private double waterLevel(){
+  BlockPos origin=blockPosition();
+  for(int i=0;i<24;i++){
+   BlockPos p=origin.above(i);if(!level().hasChunkAt(p))return Double.NaN;
+   if(!level().getFluidState(p).is(FluidTags.WATER))return p.getY()-(contact()?.65:.18)-bodyOffset();
+  }
+  return Double.NaN;
  }
  private void findAnchor(){
   BlockPos origin=blockPosition();
   for(int i=1;i<=16;i++){
    BlockPos p=origin.below(i);if(!level().hasChunkAt(p))return;
    if(!level().getBlockState(p).getCollisionShape(level(),p).isEmpty()){
-    anchor=p;mooring=new Vec3(getX(),getY(),getZ());entityData.set(CABLE,(int)Math.max(0,(getY()-p.getY()-1)*1000));return;
+    anchor=p;entityData.set(ANCHOR,java.util.Optional.of(p));mooring=new Vec3(getX(),getY(),getZ());
+    anchorHeight=(float)Math.max(.6,getY()+bodyOffset()-.4-p.getY());anchorSpeed=0;entityData.set(ANCHOR_HEIGHT,anchorHeight);
+    entityData.set(CABLE,(int)Math.max(0,(getY()+bodyOffset()-p.getY()-1)*1000));return;
    }
   }
  }
@@ -77,19 +134,19 @@ public final class NavalMineEntity extends AbstractArrow {
    if(!(e instanceof Boat)&&!(e instanceof com.simibubi.create.content.contraptions.AbstractContraptionEntity)
        &&!(contact()&&e instanceof LivingEntity))continue;
    // Entity bounds are the entity collision contract; VS bounds are only a coarse filter below.
-   if(e.getBoundingBox().inflate(radius).contains(position())){detonate();return;}
+   if(e.getBoundingBox().inflate(radius).contains(mineCenter())){detonate();return;}
   }
   for(Object ship:WeaponDestructionService.shipCandidates(server,search)){
    long id=VsPhysics.shipId(ship);
    for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){
     if(x==0&&y==0&&z==0)continue;
-    Vec3 end=position().add(new Vec3(x,y,z).normalize().scale(radius));
-    WorldShipRayHit h=WorldShipRayClip.clipShip(server,id,position(),end);
+    Vec3 end=mineCenter().add(new Vec3(x,y,z).normalize().scale(radius));
+    WorldShipRayHit h=WorldShipRayClip.clipShip(server,id,mineCenter(),end);
     if(h!=null&&!h.miss()&&h.kind()==WorldShipRayKind.SHIP){detonate();return;}
    }
   }
  }
- private void detonate(){if(!state.claimDetonation())return;NavalWarhead.explode(this,position(),contact()?8:10);}
+ private void detonate(){if(!state.claimDetonation())return;NavalWarhead.explode(this,mineCenter(),contact()?8:10);}
  @Override public boolean hurt(net.minecraft.world.damagesource.DamageSource source,float amount){
   if(level().isClientSide||amount<=0||isInvulnerableTo(source))return false;
   if(armed())detonate();else discard();return true;
@@ -109,9 +166,12 @@ public final class NavalMineEntity extends AbstractArrow {
   return InteractionResult.sidedSuccess(level().isClientSide);
  }
  @Override public void addAdditionalSaveData(CompoundTag n){super.addAdditionalSaveData(n);n.putBoolean("RailDrop",railDrop());n.putInt("NavalWetTicks",state.wetTicks());n.putBoolean("NavalSpent",state.spent());
-  if(anchor!=null&&mooring!=null){n.putLong("NavalAnchor",anchor.asLong());n.putDouble("MoorX",mooring.x);n.putDouble("MoorY",mooring.y);n.putDouble("MoorZ",mooring.z);}}
+  if(anchor!=null&&mooring!=null){n.putLong("NavalAnchor",anchor.asLong());n.putFloat("NavalAnchorHeight",anchorHeight);n.putFloat("NavalAnchorSpeed",anchorSpeed);n.putDouble("MoorX",mooring.x);n.putDouble("MoorY",mooring.y);n.putDouble("MoorZ",mooring.z);}}
  @Override public void readAdditionalSaveData(CompoundTag n){super.readAdditionalSaveData(n);entityData.set(RAIL_DROP,n.getBoolean("RailDrop"));state.restore(n.getBoolean("NavalSpent"));
   if(n.contains("NavalAnchor")){anchor=BlockPos.of(n.getLong("NavalAnchor"));mooring=new Vec3(n.getDouble("MoorX"),n.getDouble("MoorY"),n.getDouble("MoorZ"));
+   anchorHeight=n.contains("NavalAnchorHeight")?n.getFloat("NavalAnchorHeight"):.6f;anchorSpeed=n.getFloat("NavalAnchorSpeed");
+   if(!Float.isFinite(anchorHeight)||!Float.isFinite(anchorSpeed)){anchorHeight=.6f;anchorSpeed=0;}
+   anchorHeight=Mth.clamp(anchorHeight,.6f,32);anchorSpeed=Mth.clamp(anchorSpeed,-.5f,0);entityData.set(ANCHOR_HEIGHT,anchorHeight);
    if(!Double.isFinite(mooring.lengthSqr())||mooring.distanceToSqr(position())>400){anchor=null;mooring=null;}
-   else entityData.set(CABLE,(int)Math.max(0,(mooring.y-anchor.getY()-1)*1000));}}
+   else {entityData.set(ANCHOR,java.util.Optional.of(anchor));entityData.set(CABLE,(int)Math.max(0,(mooring.y-anchor.getY()-1)*1000));}}}
 }
