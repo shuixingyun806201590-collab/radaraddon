@@ -174,8 +174,8 @@ public final class WeaponDestructionService extends SavedData {
     }
 
     /** Ships that never become usable stop holding up the blast; terrain still breaks and the ship is skipped. */
-    static final long SHIP_WAIT_TICKS=100;
-    static boolean shipWaitOver(ServerLevel level,DestructionJob job){return level.getGameTime()-job.createdTick>SHIP_WAIT_TICKS;}
+    static final long SHIP_WAIT_TICKS=DestructionSchedule.SHIP_WAIT_TICKS;
+    static boolean shipWaitOver(ServerLevel level,DestructionJob job){return DestructionSchedule.shipWaitOver(level.getGameTime(),job.createdTick);}
 
     boolean resolveDomains(ServerLevel level,DestructionJob job){
         var iterator=job.pendingShips.iterator();

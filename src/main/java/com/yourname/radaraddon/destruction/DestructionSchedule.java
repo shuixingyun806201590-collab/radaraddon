@@ -5,7 +5,8 @@ public final class DestructionSchedule {
 	public static final int RAY_FLOOR = 128;
 	public static final int RAY_CAP = 1536;
 	public static final int BACKLOG = 8;
-	public static final int SHIP_WAIT_CAP = 200;
+	/** TK-001 invariant 3: a ship that never becomes usable stops holding up the blast after this many ticks. */
+	public static final long SHIP_WAIT_TICKS = 100;
 	/** One sample per square block of blast surface, then clamped. */
 	public static final double RAY_AREA_K = 1.0;
 
@@ -46,8 +47,8 @@ public final class DestructionSchedule {
 		return Math.abs(ax - bx) <= ar + br && Math.abs(ay - by) <= ar + br && Math.abs(az - bz) <= ar + br;
 	}
 
-	public static boolean shipWaitExpired(int waits) {
-		return waits >= SHIP_WAIT_CAP;
+	public static boolean shipWaitOver(long now, long created) {
+		return now - created > SHIP_WAIT_TICKS;
 	}
 
 	/** Longest a ray can still carry energy, including the directional boost. */

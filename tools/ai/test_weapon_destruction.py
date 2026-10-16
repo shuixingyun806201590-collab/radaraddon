@@ -600,7 +600,7 @@ public class DestructionTest {
    }
    check(progressed==200,"f1-f 200 random queues");}
   check(DestructionSchedule.throttleRays(1536,8)==768,"backlog halves the ray count");
-  check(DestructionSchedule.shipWaitExpired(200)&&!DestructionSchedule.shipWaitExpired(199),"a ship without bounds times out");
+  check(DestructionSchedule.shipWaitOver(101,0)&&!DestructionSchedule.shipWaitOver(100,0)&&DestructionSchedule.SHIP_WAIT_TICKS==100,"f2 a ship without bounds times out after 100 ticks (one rule, TK-001)");
   check(!DestructionSchedule.knownSchema(9)&&DestructionSchedule.knownSchema(1)&&DestructionSchedule.knownSchema(2),"unknown schemas are not parsed");
   check(DestructionSchedule.maxRayTravel(10,0)>16,"power 10 still covers the tested radius");
   long crater=original.cells.values().stream().filter(c->c.dose>=1).count();
