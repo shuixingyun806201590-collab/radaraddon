@@ -369,9 +369,11 @@ public class AirdropProbe {
       ok(TorpedoAcousticIndex.publishes==1,"sea tube "+h+": published on spawn as before");
       ok(near(a.getDeltaMovement().length(),0.9+0.32),"sea tube "+h+": 0.9 launch push kept");
       ok(be.items[0].getCount()==2,"sea tube "+h+": one round used");
+      ok(a.getPersistentData().getLong(TorpedoOps.NBT_HOST_SHIP)==7L,"sea tube "+h+": host ship stamped for damage attribution");
     }
     reset(); tube(71);
     ok(TorpedoOps.fireGuidedTube(L,TUBE)&&!fired().getPersistentData().contains(TorpedoAirborne.NBT_AIR)&&fired().getY()<63,"shore tube (no ship) keeps sinkToWater");
+    ok(!fired().getPersistentData().contains(TorpedoOps.NBT_HOST_SHIP),"shore tube: no host ship");
     reset(); tube(64.9+5); carrier(64.9);
     ok(TorpedoOps.fireGuidedTube(L,TUBE)&&!fired().getPersistentData().contains(TorpedoAirborne.NBT_AIR),"hull 1.9 above water is still a sea launch");
     reset(); tube(80); carrier(72);

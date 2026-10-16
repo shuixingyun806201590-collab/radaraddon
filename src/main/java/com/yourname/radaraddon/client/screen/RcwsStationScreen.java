@@ -654,7 +654,11 @@ public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> 
     private void drawTitleBar(GuiGraphics g, int x, int y) {
         g.fill(x + 1, y + 1, x + imageWidth - 1, y + 12, 0xFF12161A);
         String type = pod ? "CT-30" : (heavy ? "HRCWS" : "MG");
-        String name = pod ? "机炮吊舱" : (heavy ? "重型机炮遥控" : "机枪遥控");
+        // R6：容器标题就是站的方块名（RcwsStationOpener.getDisplayName）；只有通用回退标题时才用旧字面量。
+        String name = title == null ? "" : title.getString();
+        if (name.isEmpty() || name.equals(Component.translatable("container.radaraddon.rcws").getString())) {
+            name = pod ? "机炮吊舱" : (heavy ? "重型机炮遥控" : "机枪遥控");
+        }
         String ship = "";
         if (minecraft != null && minecraft.level != null) {
             Object own = VS2ReflectionHelper.getShipManagingPos(minecraft.level, menu.pos());

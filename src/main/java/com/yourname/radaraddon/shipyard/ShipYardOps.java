@@ -661,6 +661,8 @@ public final class ShipYardOps {
 
         Object ship = loc.ship;
         ServerLevel level = loc.level;
+        // 捕获会改世界（拆襟翼、吃胶/装饰）：删不了的船先拒，一格不动。
+        if (!VS2ShipOps.deleteReady(level, ship)) return "§c原船未完全加载，暂不能入库（未做任何改动）";
 
         String slug = VS2ReflectionHelper.getShipSlug(ship);
         AABB worldBoxBefore = VS2ReflectionHelper.getShipAABB(ship);
@@ -675,11 +677,10 @@ public final class ShipYardOps {
             }
 
             BlueprintControlCraft.deleteCompanionShips(level, bp.companions, ShipLostReason.DELETED_BY_SHIPYARD);
-            if (!VS2ShipOps.deleteShip(level, ship, ShipLostReason.DELETED_BY_SHIPYARD)) {
-                StoredShipRecord backup = new StoredShipRecord(UUID.randomUUID(), vaultOwner, bp.name + "·删船失败备份", bp);
-                vault.vault.add(backup);
-                data.setDirty();
-                return "§c删除原船失败，已将蓝图备份入库（" + backup.displayName + "）";
+            if (!VS2ShipOps.deleteShipConfirmed(level, ship, ShipLostReason.DELETED_BY_SHIPYARD)) {
+                // 原船还在世界：不备份入库（旧做法一船两份，可刷船）。
+                com.yourname.radaraddon.RadarAddonMod.LOGGER.error("[ShipYard] store: delete failed, ship #{} stays in world, nothing stored", shipId);
+                return "§c删除原船失败：原船保留在世界，未入库";
             }
             com.yourname.radaraddon.blueprint.BlueprintTaovShipRegistry.remove(level, shipId);
         } finally {
@@ -1276,6 +1277,7 @@ public final class ShipYardOps {
         Set<UUID> itemsBefore = snapshotItemEntities(level, worldBox);
         PlayerYardProfile vault = data.profile(ownerId);
         if (ownerName != null && !ownerName.isBlank()) vault.lastKnownName = ownerName;
+        if (!VS2ShipOps.deleteReady(level, ship)) return; // 删不了先不动，下轮再试
 
         AircraftBlueprint bp;
         ShipYardCaptureGuard.begin();
@@ -1287,14 +1289,9 @@ public final class ShipYardOps {
             }
             Vec3 lastPos = VS2ReflectionHelper.getShipPos(ship);
             BlueprintControlCraft.deleteCompanionShips(level, bp.companions, ShipLostReason.DELETED_BY_SHIPYARD);
-            if (!VS2ShipOps.deleteShip(level, ship, ShipLostReason.DELETED_BY_SHIPYARD)) {
-                // 删失败：蓝图进回收站备份
-                UnclaimedShipRecord backup = new UnclaimedShipRecord(UUID.randomUUID(), bp,
-                        reason + " · 删船失败备份");
-                backup.formerOwnerId = ownerId;
-                backup.formerOwnerName = vault.lastKnownName;
-                data.unclaimed.add(backup);
-                data.setDirty();
+            if (!VS2ShipOps.deleteShipConfirmed(level, ship, ShipLostReason.DELETED_BY_SHIPYARD)) {
+                // 原船还在世界：不进回收站备份（旧做法一船两份）；下轮离线回收再试。
+                com.yourname.radaraddon.RadarAddonMod.LOGGER.error("[ShipYard] offline reclaim: delete failed, ship #{} stays in world, nothing stored", id);
                 return;
             }
             com.yourname.radaraddon.blueprint.BlueprintTaovShipRegistry.remove(level, id);
@@ -1343,6 +1340,7 @@ public final class ShipYardOps {
             data.setDirty();
             return;
         }
+        if (!VS2ShipOps.deleteReady(level, ship)) return; // 删不了先不动（捕获会改世界），下轮再试
         String slug = VS2ReflectionHelper.getShipSlug(ship);
         AABB worldBox = VS2ReflectionHelper.getShipAABB(ship);
         Set<UUID> itemsBefore = snapshotItemEntities(level, worldBox);
@@ -1368,7 +1366,7 @@ public final class ShipYardOps {
             Vec3 lastPos = VS2ReflectionHelper.getShipPos(ship);
             u.setLastPos(lastPos, level.dimension());
             BlueprintControlCraft.deleteCompanionShips(level, bp.companions, ShipLostReason.DELETED_BY_SHIPYARD);
-            if (!VS2ShipOps.deleteShip(level, ship, ShipLostReason.DELETED_BY_SHIPYARD)) return;
+            if (!VS2ShipOps.deleteShipConfirmed(level, ship, ShipLostReason.DELETED_BY_SHIPYARD)) return;
             com.yourname.radaraddon.blueprint.BlueprintTaovShipRegistry.remove(level, id);
             data.worldClaims.remove(id);
             data.unclaimedSeenSince.remove(id);

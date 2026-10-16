@@ -62,6 +62,8 @@ import java.util.Map;
  */
 public final class TorpedoOps {
 	public static final String NBT_GUIDED = "radar_torp_guided";
+	/** 与 {@code ShipDamageEvents}/{@code IncomingMunitionFilter} 同一个键。 */
+	public static final String NBT_HOST_SHIP = "radaraddon_host_ship";
 	public static final String NBT_BOOM = "radar_torp_boom";
 	public static final String NBT_LAST_FIRE = "radar_torp_last_fire";
 	public static final String NBT_RS = "radar_torp_rs";
@@ -265,6 +267,13 @@ public final class TorpedoOps {
 		if (!src.level().isClientSide()) src.discard();
 	}
 
+	/** 发射舰号写进 {@code radaraddon_host_ship}：船损事件攻击方（EW-06 保险外人判定）与本舰来袭过滤都读它。岸基管不写。 */
+	static void stampHostShip(ServerLevel sl, Entity torpedo, BlockPos tubePos) {
+		long host = BreadMissileVsSafety.launchShipId(torpedo);
+		if (host <= 0L) host = VS2ReflectionHelper.getShipId(VS2ReflectionHelper.getShipManagingPos(sl, tubePos));
+		if (host > 0L) torpedo.getPersistentData().putLong(NBT_HOST_SHIP, host);
+	}
+
 	private static boolean spawnFromTube(ServerLevel sl, BlockPos tubePos, boolean guided, boolean copyGps) {
 		RackLaunchSpawn spawn = RackVsLaunch.resolve(sl, tubePos.getX(), tubePos.getY(), tubePos.getZ(),
 				2.1, -0.45, 0.0);
@@ -312,6 +321,7 @@ public final class TorpedoOps {
 		} else {
 			RackVsLaunch.stampShipVelocityBeforeSpawn(arrow, sl, stampPos);
 		}
+		stampHostShip(sl, arrow, stampPos);
 		if (guided) {
 			SonarHoming.stamp(arrow, sl, stampPos);
 			BreadMissileVsSafety.rejectOwnShipTarget(arrow);
