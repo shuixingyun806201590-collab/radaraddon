@@ -43,3 +43,11 @@
 
 - 首次完整构建在compileSealtoolJava失败：本工作树tools/seal是D:/5共享junction，期间新增的obf源码依赖ASM，且SealJar已切换EW14外部密钥接口；本分支仍是旧封存/解封口径。没有混入EW14或修改共享工具。
 - 本地隔离使用D:/5-blueprint-verify/build/classes/java/sealtool的既有旧SealJar.class（同旧口径构建曾成功），复制到本树build/legacy-seal；仅build内init脚本切换sealCores工具classpath，保留reobfJar和sealCores全流程/解封自检。工具含既有私有材料，不提交或打印内容。
+
+## 发布记录
+
+- 源码：feat/naval-weapons-integration@ad055bfd262f（主体a6c9a935；补入水姿态连续性）。
+- `reobfJar --offline --init-script build/legacy-seal.init.gradle`：BUILD SUCCESSFUL，1分27秒；sealCores及工具内置解封检查通过。常规Java编译77项已有警告。
+- 包：58947392字节，SHA-256 `855cba04d2d0d5e3469062a8061c78314edee99007a1dff24626e7dff3cac779`；build.properties提交ad055bfd262f、dirty=false。f/r/p.dat齐全，所有*Work.class均不在jar内。
+- 本地候选保存在`D:/5-naval-integration/build/release-candidates/fleet-visual-ad055bfd/early-warning-1.0.0.jar`。
+- 交付范围为GitHub分支源码、模型和文档；不合整合分支、不覆盖三包、不启动游戏。运行与独立审查仍待验。
