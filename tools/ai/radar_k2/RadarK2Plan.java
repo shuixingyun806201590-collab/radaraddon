@@ -94,7 +94,19 @@ public final class RadarK2Plan {
                 bad.append("base ").append(plan.baseStep).append('\n');
                 return;
             }
+            if (plan.ranges == null || plan.ranges.length != plan.stepsPerRay) {
+                bad.append("ranges length\n");
+                return;
+            }
             if (plan.stepsPerRay > 0) {
+                for (int k = 1; k <= plan.stepsPerRay; k++) {
+                    double stored = plan.ranges[k - 1];
+                    double fresh = ClutterRayPlan.sampleRange(k, plan.stepsPerRay, plan.baseStep, plan.growth, q.maxRange);
+                    if (stored != fresh || plan.rangeAt(k, q.maxRange) != stored) {
+                        bad.append("ranges ").append(k).append('\n');
+                        return;
+                    }
+                }
                 double last = plan.rangeAt(plan.stepsPerRay, q.maxRange);
                 if (Math.abs(last - q.maxRange) > 1e-6 * q.maxRange) {
                     bad.append("last ").append(last).append('\n');

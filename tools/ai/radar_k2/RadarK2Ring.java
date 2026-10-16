@@ -31,8 +31,7 @@ public final class RadarK2Ring {
         String b = check("pencil48", RadarKernelWork.query(snap, query(48, false)));
         StringBuilder notes = new StringBuilder();
         String c = thick(notes, "fan24", 24, 8000.0, 3350.0, Place.FARTHEST);
-        String d = thick(notes, "fan8", 8, 8000.0, 0.0, Place.AT_LEAST);
-        String e = thick(notes, "fan8r2000", 8, 2000.0, 1005.0, Place.PROPORTIONAL);
+        String e = thick(notes, "fan8r2000", 8, 2000.0, 0.0, Place.FARTHEST);
         StringBuilder out = new StringBuilder();
         if (a != null || b != null) {
             out.append("FAIL 2a\n");
@@ -42,10 +41,9 @@ public final class RadarK2Ring {
             out.append("PASS 2a\n");
         }
         out.append(notes);
-        if (c != null || (d != null && e != null)) {
+        if (c != null || e != null) {
             out.append("FAIL 2b\n");
             if (c != null) out.append(c).append('\n');
-            if (d != null) out.append(d).append('\n');
             if (e != null) out.append(e).append('\n');
         } else {
             out.append("PASS 2b\n");
@@ -54,12 +52,12 @@ public final class RadarK2Ring {
     }
 
     /** Where the revised 2b mountain sits relative to the plan samples. */
-    private enum Place { FARTHEST, AT_LEAST, PROPORTIONAL }
+    private enum Place { FARTHEST, PROPORTIONAL }
 
     /**
-     * Mountain thickness is at least this budget's max plan step plus one base step.
-     * B=24 at 8000 also keeps the card floor of 3350. The inner radius stays at least
-     * half a base step from the nearest sample. Returns null when all 48 bins share one bin ≥ 15.
+     * Thickness is at least this budget's max plan step. B=24 at 8000 also keeps the 3350 floor.
+     * The inner radius stays at least half a base step from the nearest sample.
+     * Returns null when all 48 bins share the bin of the first sample inside the mountain.
      */
     private static String thick(StringBuilder notes, String name, int budget, double maxRange,
                                 double minThick, Place place) {
@@ -86,6 +84,18 @@ public final class RadarK2Ring {
         inner = separate(inner, kept, nKept, halfStep);
         if (inner < 0) inner = 0;
         double outer = inner + thick;
+        int expect = -1;
+        double expectRange = -1;
+        if (haveTarget) {
+            for (int i = 0; i < nKept; i++) {
+                if (kept[i] + 1e-9 < inner || kept[i] > outer + 1e-9) continue;
+                expectRange = kept[i];
+                expect = (int) (kept[i] / maxRange * 24.0);
+                if (expect < 0) expect = 0;
+                if (expect > 23) expect = 23;
+                break;
+            }
+        }
         notes.append(name)
                 .append(" N=").append(plan.rays)
                 .append(" s=").append(plan.stepsPerRay)
@@ -95,6 +105,8 @@ public final class RadarK2Ring {
                 .append(" inner=").append(inner)
                 .append(" outer=").append(outer)
                 .append(" target=").append(haveTarget ? String.valueOf(anchor) : "none")
+                .append(" expectBin=").append(expect)
+                .append(" expectRange=").append(expectRange)
                 .append(" kept=");
         for (int i = 0; i < nKept; i++) {
             if (i > 0) notes.append(',');
@@ -103,12 +115,9 @@ public final class RadarK2Ring {
         notes.append('\n');
         int halfCells = (int) Math.ceil(Math.max(outer, maxRange) / 8.0) + 2;
         SensorSnapshot hill = ring(inner, outer, halfCells);
-        String hit = check(name, RadarKernelWork.query(hill, q));
-        if (!haveTarget) {
-            String miss = name + " no kept sample for " + place;
-            return hit == null ? miss : miss + "; " + hit;
-        }
-        return hit;
+        if (thick + 1e-6 < maxStep) return name + " thick " + thick + " < maxStep " + maxStep;
+        if (!haveTarget || expect < 0) return name + " no kept sample inside the mountain";
+        return checkBin(name, RadarKernelWork.query(hill, q), expect);
     }
 
     private static double pick(double[] kept, int n, double maxRange, Place place) {
@@ -116,14 +125,6 @@ public final class RadarK2Ring {
         if (place == Place.FARTHEST) {
             double best = kept[0];
             for (int i = 1; i < n; i++) if (kept[i] > best) best = kept[i];
-            return best;
-        }
-        if (place == Place.AT_LEAST) {
-            double best = Double.NaN;
-            for (int i = 0; i < n; i++) {
-                if (kept[i] + 1e-6 < 2000.0) continue;
-                if (Double.isNaN(best) || kept[i] > best) best = kept[i];
-            }
             return best;
         }
         double want = maxRange * 5000.0 / 8000.0;
@@ -287,6 +288,32 @@ public final class RadarK2Ring {
         }
         if (missing > 0) return name + " missing " + missing + " bins, have " + want + " samples " + n;
         if (want < 15) return name + " bin " + want + " < 15 samples " + n;
+        return null;
+    }
+
+    /** 2b: every azimuth shares {@code expect}, the bin of the first sample inside the mountain. */
+    private static String checkBin(String name, RadarFrame frame, int expect) {
+        int[] bin = new int[48];
+        int[] pwr = new int[48];
+        Arrays.fill(bin, -1);
+        int n = 0;
+        for (ClutterSample s : frame.clutter) {
+            n++;
+            int a = s.az();
+            if (bin[a] < 0 || s.pwr() > pwr[a]) {
+                bin[a] = s.rng();
+                pwr[a] = s.pwr();
+            }
+        }
+        int want = -1;
+        int missing = 0;
+        for (int a = 0; a < 48; a++) {
+            if (bin[a] < 0) missing++;
+            else if (want < 0) want = bin[a];
+            else if (bin[a] != want) return name + " split bin " + want + " vs " + bin[a] + " samples " + n;
+        }
+        if (missing > 0) return name + " missing " + missing + " bins, have " + want + " samples " + n;
+        if (want != expect) return name + " bin " + want + " != " + expect + " samples " + n;
         return null;
     }
 

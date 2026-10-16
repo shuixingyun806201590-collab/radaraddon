@@ -14,10 +14,12 @@ public final class ClutterRayPlan {
     public final double growth;
     public final boolean decimated;
     public final int[] azimuths;
+    /** Sample distances for steps 1..stepsPerRay, filled once when the plan is built. */
+    public final double[] ranges;
 
     private ClutterRayPlan(int budget, int dwellBins, int full, int elSamples, int azStride, int rays,
                            int stepBudget, int stepsPerRay, double baseStep, double growth,
-                           boolean decimated, int[] azimuths) {
+                           boolean decimated, int[] azimuths, double[] ranges) {
         this.budget = budget;
         this.dwellBins = dwellBins;
         this.full = full;
@@ -30,6 +32,7 @@ public final class ClutterRayPlan {
         this.growth = growth;
         this.decimated = decimated;
         this.azimuths = azimuths;
+        this.ranges = ranges;
     }
 
     public static int stepBudgetOf(int rays, int budget) {
@@ -46,15 +49,25 @@ public final class ClutterRayPlan {
     }
 
     public double rangeAt(int step, double maxRange) {
+        if (ranges != null && step >= 1 && step <= ranges.length) return ranges[step - 1];
         return sampleRange(step, stepsPerRay, baseStep, growth, maxRange);
     }
 
     public int stepIndex(double hit, double maxRange) {
-        if (stepsPerRay <= 0) return 0;
-        for (int k = 1; k <= stepsPerRay; k++) {
-            if (hit <= rangeAt(k, maxRange) + 1e-4) return k;
+        if (ranges == null || ranges.length == 0 || maxRange <= 0) return 0;
+        int lo = 0;
+        int hi = ranges.length - 1;
+        int found = ranges.length;
+        while (lo <= hi) {
+            int mid = (lo + hi) >>> 1;
+            if (hit <= ranges[mid] + 1e-4) {
+                found = mid + 1;
+                hi = mid - 1;
+            } else {
+                lo = mid + 1;
+            }
         }
-        return stepsPerRay;
+        return found;
     }
 
     static ClutterRayPlan of(int budget, int elWanted, double base, double maxRange, int[] azimuths) {
@@ -88,8 +101,12 @@ public final class ClutterRayPlan {
             else growth = solveGrowth(steps, base, maxRange);
         }
         boolean decimated = elSamples < elWanted || azStride > 1;
+        double[] ranges = new double[steps];
+        for (int k = 1; k <= steps; k++) {
+            ranges[k - 1] = sampleRange(k, steps, base, growth, maxRange);
+        }
         return new ClutterRayPlan(budget, dwell, full, elSamples, azStride, rays, stepBudget, steps,
-                base, growth, decimated, azimuths);
+                base, growth, decimated, azimuths, ranges);
     }
 
     static double solveGrowth(int steps, double base, double maxRange) {

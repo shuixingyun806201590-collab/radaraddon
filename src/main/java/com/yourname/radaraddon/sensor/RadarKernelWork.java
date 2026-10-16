@@ -41,7 +41,7 @@ public final class RadarKernelWork {
             if (groupEnd > plan.azimuths.length) groupEnd = plan.azimuths.length;
             for (int e = 0; e < plan.elSamples; e++) {
                 double elDeg = sampleEl(q, e, plan.elSamples);
-                double hit = firstHit(snap, q, az, elDeg, plan.stepsPerRay, plan.baseStep, plan.growth);
+                double hit = firstHit(snap, q, az, elDeg, plan.ranges);
                 stepsUsed += hit > 0 ? plan.stepIndex(hit, q.maxRange) : plan.stepsPerRay;
                 if (hit <= 0 || hit >= q.maxRange) continue;
                 int rb = SensorMath.clampi((int) (hit / q.maxRange * rngBins), 0, rngBins - 1);
@@ -436,13 +436,22 @@ public final class RadarKernelWork {
     private static double firstHit(SensorSnapshot snap, RadarQuery q, double azDeg, double elDeg,
                                    int steps, double base, double growth) {
         if (snap == null || steps <= 0) return -1;
+        double[] ranges = new double[steps];
+        for (int k = 1; k <= steps; k++) {
+            ranges[k - 1] = ClutterRayPlan.sampleRange(k, steps, base, growth, q.maxRange);
+        }
+        return firstHit(snap, q, azDeg, elDeg, ranges);
+    }
+
+    private static double firstHit(SensorSnapshot snap, RadarQuery q, double azDeg, double elDeg,
+                                   double[] ranges) {
+        if (snap == null || ranges == null || ranges.length == 0) return -1;
         double az = Math.toRadians(azDeg);
         double el = Math.toRadians(elDeg);
         double ce = Math.cos(el), se = Math.sin(el);
         double c = Math.cos(az), s = Math.sin(az);
         boolean looksDown = elDeg < -1.5 || q.lookDown;
-        for (int k = 1; k <= steps; k++) {
-            double r = ClutterRayPlan.sampleRange(k, steps, base, growth, q.maxRange);
+        for (double r : ranges) {
             if (r > q.maxRange) break;
             double x = q.ox + c * ce * r;
             double z = q.oz + s * ce * r;
