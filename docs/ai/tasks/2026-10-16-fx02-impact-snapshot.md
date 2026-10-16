@@ -4,7 +4,7 @@
 > 报告与事实不符、删验收、没推送说推送，扣分比返工重。
 > 本卡是 Minecraft 1.20.1 Forge 模组的游戏玩法：抛射物实体碰到方块/实体时记录一份碰撞数据，供体素方块破坏任务定位中心点和方向。所有数值都是游戏平衡用的抽象值。
 
-- 状态：**已合整合线** `integrate-20261014@1dc0e3c`（2026-10-16 Opus 合入 `8a043ef`）；Fable 代码审查通过、Astra B1 通过、B2 消费端修复（GPT 执行）经 Opus 独立复核通过；游戏 8①④⑤ 运行待验；未部署
+- 状态：**已合整合线** `integrate-20261014@1dc0e3c`（2026-10-16 Opus 合入 `8a043ef`）；Fable 代码审查通过、Astra B1 通过、B2 消费端修复（GPT 执行）经 Opus 独立复核通过；Grok 4.6 本地合测包 `d8f57ce3` **编译通过**；游戏 8①④⑤ / S1 S4 **未运行**（用户 10-16 取消船上实测）；未部署
 - 来源：GPT 6 Astra 对 OP-01 的专责验收 2026-10-16（[OP-01 卡](2026-10-16-op01-backface-effect.md)第 8 段"GPT 专责验收"，阻塞 OP01-B1 / OP01-B2）。根源在 FX-01 A 的入口数据（已合 `integrate-20261014@03d7cca`），FX-01 的核心阶段和 OP-01 的背面阶段都要用，所以单独开卡，OP-01 叠在本卡之后合
 - 执行：Claude Opus 5.5 / 最高（写代码 + 纯函数/任务级测试，同 FX-01 分工）；编译与游戏实测：Grok 4.6 / xhigh；允许替代：无
 - 准入：执行者能推送 GitHub、能跑 `tools/ai/test_weapon_destruction.py`；编译者能在 `D:/5` `compileJava --offline` 并进复制实例
@@ -155,6 +155,15 @@ BUILD SUCCESSFUL in 1m 3s
   - 8③ AGM-2 打实体：`snap=vel`。`[weapon-destruction] blast 6db81a30 at 345.9 76.9 250.5 power=14.0 rays=1536 jet=60 ships=[] dropped=[] dosed=10 shipDosed=0 filtered=0 stale=5 broken=5 shipBroken=0 peak=228/T11.0 sub=0 bf=1.26/0.30 inc=1.00,-0.02,0.00 snap=vel ticks=2 -> ok`
   - 45° 的 `inc=0.49,-0.87,0.00` 不是召唤瞬间归一化的 `(0.71,-0.71,0)`：快照取的是**碰撞前**速度，下落中重力把竖向分量加大。竖直发 `inc=0.00,-1.00,0.00` 仍与召唤同向。
   - 8① 偏航≥45° 的船、8④ 船≥10 m/s、8⑤ 非接触：本轮未运行（等 TEST-01/02）。
+
+### 2026-10-16 Grok 4.6 本地合测包（用户取消船上实测）
+**编译通过；运行已验=无新游戏证据；运行待验=8①④⑤（S1/S4）。不部署。不推送 `test-ship-20261016`。**
+
+- 本地分支 `test-ship-20261016` HEAD `d8f57ce30a97`（不推送）：`origin/integrate-20261014@70621cc` ← `origin/op01-backface@77b52d1`（已含 `fx02-impact-snapshot@f64df87`）← `origin/fx03-legacy-occlusion@c927c10`。测试-only 提交：FX-03 夹具 `fromRuntime` 改为 `putRuntime` + `RuntimeImpactFreeze.freeze`，并把该类加入编译列表。
+- 桩测：`test_weapon_destruction.py` **PASS 3285** + `PASS munition network contract: protocol 7, message 1 = BackfaceFxPacket`；`test_munition_farflight_runtime.py` **PASS 22**；`test_legacy_blast_shield.py` **PASS 83**（demo 按预期失败 full-wall）；`test_ship_damage.py` checks 31 + source ok；`python tools/ai/workspace.py check` PASS。
+- `reobfJar --offline` + `sealCores`：BUILD SUCCESSFUL 2m 31s。封存工具指纹与本分支 `SealLoad.KEY` `555c3802` 一致（未改源码 KEY）。产物 `early-warning-1.0.0.jar` 58611162 字节 SHA256 `704483096CAFAC7C9BFA607E8550D9DB3B537385C60DAC789022BBC206D58D6A`。身份：`Early Warning 1.0.0 build=d8f57ce30a97 dirty=false protocols main=356 eo=4 munition=7 …`
+- 隔离实例 `D:\5-tests\SHIP-20261016` 已装该 jar。未写三包、未写 EW-TEST-FX01。
+- S1（8① 偏航船侧面）/ S2（8③ 创造贴墙）/ S4（8⑤ 非接触）：**未运行**。原因：用户 2026-10-16 14:48「不用测了直接过」。无新 `[weapon-destruction]` 行，不把取消写成 PASS。
 
 ## 7 风险与未知
 - VS 替换 clip 后 `BlockHitResult` 的 `location`/`blockPos` 坐标系（世界还是船坞）未证，第 3 段 B1 要求执行者实测；搞不清时只存速度，命中面退回旧兜底。

@@ -5,9 +5,9 @@
 
 ## 当前任务与范围
 - 策划 / Claude Fable（**只写策划卡、审查任务卡**，用户 10-15 定）：PL-001/002/003/005 已拍板（见 `docs/ai/plans/`）；[PL-004](docs/ai/plans/PL-004-ai-strike-20261015.md) W1–W5 **Fable 复审通过可开工**（10-16，改字已直接改入各卡第 3 段；W3 等 EW-11、W4 等 W1、W5 等 W4）。分支 `docs-agent-workflow`，未合 main。R3/K1/K2 裁决见各卡第 8 段。**FX-01**：A 已合 `03d7cca`（外露面必破用户选 A 保持），B `7ebb40c` 通过待编译，见[记录](docs/ai/reviews/2026-10-15-fx01-review.md)。**审卡结论**：EW-06 已合；EW-09/12/07/14/08/10/11、VS-01、TEST-01/02 可开工（02 等 01）；**FX-02 复看通过待编译**（`a9b8cec`；合入条件：Grok 编译 + 贴 `m_6532_` 映射行 + 实测 trace `snap=face/vel`）；**EW-07 设计局终审修后合**（`46c9cb4`：剥离名单漏 CIWS/加注站 `inv`，买船异常不退款；见卡第 8 段）；**EW-14 复审通过可合**（`19d52dad`；验收 7 随下次部署补验）；**FX-03 审卡修后开工**（改字 5 处；用户已拍板接受船上方块命中伤露天人员，Opus 改卡后可开工，不复审）；R6 已合；OP-01 代码审查修后合（船域实体判定改用船当前变换）。记录：[EW08/10/11](docs/ai/reviews/2026-10-15-cards-ew08-ew10-ew11-fable.md)、[EW09/07/14/R6/12](docs/ai/reviews/2026-10-15-cards-ew09-ew07-ew14-r6-ew12-fable.md)。
-- OP-01 / Grok 4.6：[卡](docs/ai/tasks/2026-10-16-op01-backface-effect.md) `114d4bb` compile 47s 过；测试包 `ca26eac`（`cd17eec`+`114d4bb`）仅 EW-TEST-FX01，`munition=7`；PASS 3235+协议7、drops PASS 6。游戏引爆未运行（`/summon` submitted=0）。未部署三包、未推送 integrate。合整合线交 Opus。
+- OP-01 / FX-02 / FX-03 / Grok 4.6：本地合 `test-ship-20261016@d8f57ce3`（`70621cc`+`77b52d1`+`c927c10`，不推送）reobf+seal 过；隔离 `D:\5-tests\SHIP-20261016`；S1–S6 用户取消未运行。未部署三包、未推 integrate。卡 [FX-02](docs/ai/tasks/2026-10-16-fx02-impact-snapshot.md) / [OP-01](docs/ai/tasks/2026-10-16-op01-backface-effect.md) / [FX-03](docs/ai/tasks/2026-10-16-fx03-legacy-blast-occlusion.md)。
 - K3 / Grok 4.7：[卡](docs/ai/tasks/2026-10-15-k3-jamming-consistency.md) 复审通过，已合 integrate `b581de5`，未部署，游戏 a–g 待验。
-- FX-03 / Grok 4.7：[卡](docs/ai/tasks/2026-10-16-fx03-legacy-blast-occlusion.md) `fx03-legacy-occlusion@c927c10` 顶层 `LegacyBlastAim` 已推，待 Opus 只核这一处；未合未部署；游戏内运行待验。
+- FX-03 / Grok 4.7：[卡](docs/ai/tasks/2026-10-16-fx03-legacy-blast-occlusion.md) `fx03-legacy-occlusion@c927c10` 顶层 `LegacyBlastAim` 已推；Grok 4.6 本地合测包已编译。游戏内 ④⑤ 用户取消未运行。未部署。
 - VS-01 / Grok 4.7：[卡](docs/ai/tasks/2026-10-16-vs01-ship-lookup-hotpath.md) `vs01-ship-lookup@beefdad` 必改 3 处已推，待 Opus 复审；未部署；游戏内 2–5 运行待验。
 - W4 / Grok 4.7：[卡](docs/ai/tasks/2026-10-15-pl004-w4-ai-rwr-sense.md) `pl004-w4-ai-rwr@774b93d2` 已推，待 Fable 复审；compile 43s 过；验收 4 运行待验。未部署。
 - `integrate-20261014` / Claude：[整合包卡](docs/ai/tasks/2026-10-14-integrate-jar.md)。main+cr-rework-half+ds-blocks-core+红外返修+C8/C9，协议356；**不含** G4。待 Grok 构建。
@@ -33,9 +33,9 @@
 任务卡写明 owner/基线/文件范围；文件交接不是互斥锁。
 
 ## 最近结果（最多 3 条）
+- 2026-10-16：Grok 4.6 合测包 `test-ship-20261016@d8f57ce3` reobf+seal 过，S1–S6 用户取消未运行。未部署，未推测试分支。
 - 2026-10-16：Grok 4.7 乙：W4 `774b93d2` 待复审；EW-07 低项 `ae4e5813` 锁船先判距。未部署。
 - 2026-10-16：FX-01/OP-01 Grok：`9532c5e`/`114d4bb` compile 过；测试包 `ca26eac` 仅 EW-TEST-FX01；PASS 3235+6；游戏引爆未运行。未部署三包。
-- 2026-10-15：R6 `28dc557` 已合 integrate、未部署三包；隔离旧档已读入。EW-12 无新类加载崩溃。
 
 ## 去哪里查
 - 经验：[索引](工作经验/INDEX.md)。旧交接：[归档说明](docs/ai/ARCHIVE.md)。

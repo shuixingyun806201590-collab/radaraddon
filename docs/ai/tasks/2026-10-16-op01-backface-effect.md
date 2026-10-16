@@ -4,7 +4,7 @@
 > 报告与事实不符、删验收、没推送说推送，扣分比返工重。效果演示页：https://claude.ai/artifact/PXCqiwy6ZXH1eaVkxSukRx（私有，用户可截图转交）。
 > 本卡是 Minecraft 1.20.1 Forge 模组的游戏玩法：体素方块破坏任务的一个附加阶段、一组粒子特效和一个网络包。所有数值都是游戏平衡用的抽象值。
 
-- 状态：`114d4bb` **compileJava 通过**（2026-10-16 Grok，47s）；合后桩测 PASS 3235 + 协议 7；测试包 `ca26eac` 仅 EW-TEST-FX01，**未部署三包**。游戏项①–⑦ 引爆未运行（见第 6 段）。Astra 入射轴/命中面阻塞见第 8 段，叠 [FX-02](2026-10-16-fx02-impact-snapshot.md)
+- 状态：`114d4bb` **compileJava 通过**（2026-10-16 Grok，47s）；合后桩测 PASS 3235 + 协议 7；测试包 `ca26eac` 仅 EW-TEST-FX01，**未部署三包**。Grok 4.6 再合 `test-ship-20261016@d8f57ce3` **编译通过**；游戏项⑤ / S3 **未运行**（用户 10-16 取消船上实测）。Astra 入射轴/命中面阻塞见第 8 段，叠 [FX-02](2026-10-16-fx02-impact-snapshot.md)
 - 来源：用户 2026-10-16 提出新玩法，Opus 出设计与演示页，用户确认：受影响对象 = LivingEntity（含玩家）+ 低韧性方块；触发门槛 power ≥ 13；同船实体照常计算
 - 执行：Claude Opus 5.5 / 最高（全部代码，含特效与效果——用户 2026-10-16 指定由 Opus 操刀 + 纯函数/任务级测试）；编译与游戏实测：Grok 4.6 / xhigh；允许替代：无
 - 准入：执行者能推送 GitHub；编译者能在 D:/5 `compileJava --offline` 并进复制实例
@@ -288,6 +288,13 @@ PASS 17 actual-runtime far-flight assertions (stubbed world/VS)
   - FX-02 8③ 弹打实体：`[weapon-destruction] blast 6db81a30 at 345.9 76.9 250.5 power=14.0 rays=1536 jet=60 ships=[] dropped=[] dosed=10 shipDosed=0 filtered=0 stale=5 broken=5 shipBroken=0 peak=228/T11.0 sub=0 bf=1.26/0.30 inc=1.00,-0.02,0.00 snap=vel ticks=2 -> ok`
   - ⑤ 仍未运行：需要 TEST-01/02 发射工具。
 - 观察：`inc` 是碰撞前速度归一化（竖直刚好 `0,-1,0`；45° 含重力变成 `0.49,-0.87,0`）。`snap=face` 出现在方块命中、`snap=vel` 出现在实体命中，生产包 Mixin/runtime 采集点都生效。
+
+### 2026-10-16 Grok 4.6 本地合测包（用户取消船上实测）
+**编译通过；运行已验=无新游戏证据；运行待验=⑤ 航行中命中（S3）。不部署。不推送 `test-ship-20261016`。**
+
+- 本地分支 HEAD `d8f57ce30a97`：合 `70621cc` + `op01-backface@77b52d1` + `fx03-legacy-occlusion@c927c10`。`reobfJar --offline` + `sealCores` 过。jar 58611162 字节 SHA256 `704483096CAFAC7C9BFA607E8550D9DB3B537385C60DAC789022BBC206D58D6A`；`build=d8f57ce30a97 dirty=false`；`munition=7`。隔离 `D:\5-tests\SHIP-20261016`。未写三包。
+- 桩测：破坏 **PASS 3285** + 协议 7 / BackfaceFxPacket；farflight **PASS 22**；`workspace.py check` PASS。
+- S3（8④ + 本卡⑤，船 ≥10 m/s、`bombtanshe` 打 4 层铁甲板，预期 `snap=face`、特效贴船、舱内 nausea、`backface … entities=N`、`bf=R/k`）：**未运行**。原因：用户 2026-10-16 14:48「不用测了直接过」。无新 backface 行，不把取消写成 PASS。静止船补测也未做。
 
 ## 7 风险与未知
 - `SOFT_TOUGHNESS=3` 把木板（爆炸抗性 3）算进低韧性；若用户觉得木舱壁碎得太多，改 2.5 即排除木板。
