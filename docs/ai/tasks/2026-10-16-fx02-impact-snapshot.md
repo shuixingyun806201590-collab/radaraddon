@@ -4,7 +4,7 @@
 > 报告与事实不符、删验收、没推送说推送，扣分比返工重。
 > 本卡是 Minecraft 1.20.1 Forge 模组的游戏玩法：抛射物实体碰到方块/实体时记录一份碰撞数据，供体素方块破坏任务定位中心点和方向。所有数值都是游戏平衡用的抽象值。
 
-- 状态：**Fable 代码审查复看通过**（`fx02-impact-snapshot@a9b8cec`，2026-10-16）；Grok 4.6 编译通过、`m_6532_` 已核、地形 8② `snap=face` / 8③ `snap=vel` 已出；8① 偏航船与 8④⑤ 仍待验；Astra 专责验收修后合（第 8 段 FX02-ASTRA-B2：延迟提交船变换）；未合整合线，未部署
+- 状态：Fable 代码审查复看通过；**Astra 必改 FX02-ASTRA-B2 已修 `fx02-impact-snapshot@f64df87`（2026-10-16 Opus），待 Astra 复看**；Grok 4.6 编译通过、`m_6532_` 已核、地形 8②/8③ 已出 `snap=face`/`snap=vel`；8① 偏航船与 8④⑤ 仍待验；未合整合线，未部署
 - 来源：GPT 6 Astra 对 OP-01 的专责验收 2026-10-16（[OP-01 卡](2026-10-16-op01-backface-effect.md)第 8 段"GPT 专责验收"，阻塞 OP01-B1 / OP01-B2）。根源在 FX-01 A 的入口数据（已合 `integrate-20261014@03d7cca`），FX-01 的核心阶段和 OP-01 的背面阶段都要用，所以单独开卡，OP-01 叠在本卡之后合
 - 执行：Claude Opus 5.5 / 最高（写代码 + 纯函数/任务级测试，同 FX-01 分工）；编译与游戏实测：Grok 4.6 / xhigh；允许替代：无
 - 准入：执行者能推送 GitHub、能跑 `tools/ai/test_weapon_destruction.py`；编译者能在 `D:/5` `compileJava --offline` 并进复制实例
@@ -235,3 +235,10 @@ BUILD SUCCESSFUL in 1m 3s
 3. 本卡返修后，重新跑移动/偏航船与跨拍等待的背面入口，确保 .25 法向偏置、中心换系与 directed 不串用；保留 2.8e7 船坞量级、斜擦顶面、格内和高速多格边界。
 4. 空爆、延迟内爆、钻地与恢复飞行，不消费过往表面快照；补一次真实非接触路径。无 incident 的旧存档不产生背面效果，新存档的 incident/快照标识重载保持一致。
 5. FX-02 先返修并复核，OP-01 后合最新 FX-02；由 OP-01 执行者在最终合并树重跑破坏测试并贴通过数，再由 Grok 补上述运行项。不得沿用旧树通过数给新合并树背书。
+
+**作者返修 FX02-ASTRA-B2（2026-10-16 Opus 5.5，`fx02-impact-snapshot@f64df87`）**：按 Astra 最小修法——**在确认碰撞的那一拍冻结命中数据，提交时只释放、不再用新船变换重算**。
+- 新顶层类 `destruction/RuntimeImpactFreeze`：`freeze(level, velocity, from, to, hit, tick)` 在**当拍**把世界段转进 `blockPos` 坐标系求面（船坞系的点/面/格随船移动仍正确，中心点在提交时经当时的船变换转世界 = 那块船壳此刻的位置）；`release(frozen, currentVelocity, now, maxWait)` 是提交时交出的语义，写死三种：① 等待 ≤ `EVENT_WAIT_LIMIT_TICKS+1`（41 拍）→ 原样交出碰撞拍数据，`tick=now`、`collidedAt` 保留碰撞拍（不把旧事件改标成刚碰撞）；② 超过（引信扣住而非等区块）→ 只交冻结时的速度，**丢弃面**，不套到可能已变的船壳上；③ 没有冻结数据（读档恢复的待提交撞击）→ 只交当前速度。`ImpactSnapshot` 加 `collidedAt` 字段（5 参构造 = 同拍）与 `waited()`；trace 的 `snap=` 带等待拍数（如 `snap=face+3t`）。
+- `MunitionRuntime`：`requestImpact`（所有确认撞击的汇合点，已待提交则早退）末尾冻结；非 DETONATE 的精确复查改写 `r.contact` 后**整组重冻结**（段、格、变换、时间一起更新）；`resumeAfterContact`（继续/贯通恢复飞行）与 `cleanup` 清掉；终端提交改为 `ImpactSnapshots.putRuntime(rep, RuntimeImpactFreeze.release(...))`。冻结表是实例内 `IdentityHashMap`，不进存档。
+- **测试**：`test_weapon_destruction.py` PASS 3222（+7）：Astra 的移动船几何——碰撞拍冻结得局部 UP 面，船沿 z 移 2 格后按新变换重算为 null（输出 `astra-b2 moved ship: frozen=UP recomputed-at-commit=null`），`release` 交出碰撞拍数据、超时丢面、无冻结只交当前速度、实体命中/无段只交速度。`test_munition_farflight_runtime.py` PASS 22（+5）：**真实 runtime 入口**（真实 `MunitionRuntime` 飞行循环，`WorldShipRayClip.forced` 造接触，`entitiesReady=false` 卡住事件区块 3 拍）——接触当拍冻结且带扫掠段与命中、等待期间不提交不重冻结、提交只交一次且 `collidedAt` = 接触拍。**演示**：去掉 `requestImpact` 里的冻结（旧行为）→ `AssertionError: fx02 b2: snapshot frozen on the contact tick with its sweep and hit`。全部 14 个 `test_munition_*` 通过；对整合线 `70621cc`（含 VS-01、EW-10、W1）试合后 weapon_destruction 3222、farflight 22、final 52、g4_runtime 19、stress、vs_shipyard_band、drops 全过。
+- **未覆盖、照实写**：现有目录里没有任何弹种用非 DETONATE 的接触处理（`MunitionDefinition.java:22` 是唯一用处），"重新确认接触"路径只能按构造保证（改写 `r.contact` 后紧跟一次 `freezeImpact`），没有 runtime 入口测试；farflight 桩的命中是地形桩，船的移动几何由前一组纯几何测试覆盖，两者合起来覆盖"时机 + 几何"，**不是真实 VS 移动船实测**——8① 偏航船、8④ 航行船仍待 Grok 实测。
+- `op01-backface` 已并入（`77b52d1`），在合并后的树上 `test_weapon_destruction.py` PASS 3285。
