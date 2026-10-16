@@ -10,6 +10,8 @@
 
 - [TK-002](TK-002-fleet-guidance-altitude.md)：鱼叉/玛瑙/冥河/长钉雷达锁定后不转弯、不抬升；负闭合PN、分频hold、地形；代码/数值修复，实机待验。
 
+- [TK-003](TK-003-mine-contact.md)：水雷已武装不爆、投放擦船；体积接触/重复查船/右键诊断，代码缺陷已修，全局失效根因待验。
+
 ## 待迁移（先读现有经验；下次碰到时升级成技术卡）
 - 类加载崩溃 `ClassNotFoundException` / 同名 jar 运行中被覆盖 → [运行边界](../lessons/runtime-boundaries.md)、[复测卡](../../docs/ai/tasks/2026-10-14-stability-classload.md)
 - 网络包编号超 256 → [网络容量](../lessons/network-capacity.md)

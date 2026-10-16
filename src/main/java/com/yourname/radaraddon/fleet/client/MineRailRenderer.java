@@ -20,12 +20,28 @@ public final class MineRailRenderer implements BlockEntityRenderer<MineRailBlock
   });p.popPose();
   if(loaded){
    float advance=age<0?0:kind==MineRailKind.RELEASE?MineRailRules.departure(age):MineRailRules.advance(age);
-   p.pushPose();p.translate(0,.28*SCALE,-advance);p.mulPose(Axis.XP.rotationDegrees(180));p.scale(SCALE,SCALE,SCALE);
-   FleetModels.draw(FleetVisual.MINE_CART,p,b,light,overlay,MineVisuals::loadedCart);p.popPose();
+   cart(advance,p,b,light,overlay);
   }
  }
+ private static void cart(float advance,PoseStack p,MultiBufferSource b,int light,int overlay){
+  p.pushPose();p.translate(0,.28*SCALE,-advance);p.mulPose(Axis.XP.rotationDegrees(180));p.scale(SCALE,SCALE,SCALE);
+  FleetModels.draw(FleetVisual.MINE_CART,p,b,light,overlay,MineVisuals::loadedCart);p.popPose();
+ }
+ @Override public boolean shouldRender(MineRailBlockEntity be,net.minecraft.world.phys.Vec3 eye){
+  var box=be.getRenderBoundingBox();
+  double x=Math.max(box.minX,Math.min(eye.x,box.maxX)),y=Math.max(box.minY,Math.min(eye.y,box.maxY)),z=Math.max(box.minZ,Math.min(eye.z,box.maxZ));
+  return eye.distanceToSqr(x,y,z)<getViewDistance()*getViewDistance();
+ }
  @Override public void render(MineRailBlockEntity be,float partial,PoseStack p,MultiBufferSource b,int light,int overlay){
+  MineRailBlockEntity root=be.visualRoot();boolean moving=root!=null&&root.hasVisualQueue(partial);
+  if(!moving)be.clearVisualLease();
   p.pushPose();p.translate(.5,0,.5);p.mulPose(Axis.YP.rotationDegrees(180-be.facing().toYRot()));
-  draw(be.kind(),be.visualPhase(partial),be.loaded(),p,b,light,overlay);p.popPose();
+  draw(be.kind(),moving?root.visualState().age()-root.visualState().feedTicks():-1,!moving&&be.loaded(),p,b,light,overlay);
+  // One snapshot owns every moving cart, so segment inventory updates cannot duplicate or teleport it.
+  if(moving&&root==be){
+   var state=root.visualState();
+   for(int rank=0;rank<state.size();rank++)if(state.visible(rank))cart(state.travel(rank),p,b,light,overlay);
+  }
+  p.popPose();
  }
 }

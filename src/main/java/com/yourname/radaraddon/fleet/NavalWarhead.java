@@ -16,9 +16,16 @@ public final class NavalWarhead {
   Vec3 at=BlastWorldPoint.worldOrNull(level,hit);
   if(!WeaponDestruction.beginTerminal(source,at,power))return;
   if(WeaponDestruction.withEntityDamage(level,source,at.x,at.y,at.z,power)){
-   WeaponSpectacle.broadcast(level,at.x,at.y,at.z,WeaponSpectacle.SMALL,power);
-   level.playSound(null,at.x,at.y,at.z,net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE,
-       net.minecraft.sounds.SoundSource.HOSTILE,4,.85f);
+   if(source instanceof NavalMineEntity){
+    var pos=net.minecraft.core.BlockPos.containing(at);
+    boolean water=source.isInWater()||(level.hasChunkAt(pos)&&level.getFluidState(pos).is(net.minecraft.tags.FluidTags.WATER));
+    com.yourname.radaraddon.torpedo.TorpedoExplosionEffects.particles(level,at,water,1.6f);
+    com.yourname.radaraddon.torpedo.TorpedoExplosionEffects.sound(level,at,1.35f);
+   }else{
+    WeaponSpectacle.broadcast(level,at.x,at.y,at.z,WeaponSpectacle.SMALL,power);
+    level.playSound(null,at.x,at.y,at.z,net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE,
+        net.minecraft.sounds.SoundSource.HOSTILE,4,.85f);
+   }
    for(Object ship:WeaponDestructionService.shipCandidates(level,new AABB(at,at).inflate(power*2))){
     long id=VsPhysics.shipId(ship);AABB box=VsPhysics.worldBounds(ship);
     if(box==null||!AiCombatMass.isTaovAi(id))continue;

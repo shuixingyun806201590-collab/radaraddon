@@ -8,7 +8,6 @@ import com.yourname.radaraddon.bread.entity.HighexplosivetorpedotansheEntity;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlocks;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModItems;
-import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModParticleTypes;
 import com.yourname.radaraddon.bread.network.MianbaosModernwarfareModVariables;
 import com.yourname.radaraddon.bread.procedures.AgmVsBlastHelper;
 import com.yourname.radaraddon.bread.procedures.RackLaunchSpawn;
@@ -21,8 +20,6 @@ import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VsShipCache;
 import com.yourname.radaraddon.world.ExistingBlockEntities;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -33,7 +30,6 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
@@ -249,7 +245,7 @@ public final class TorpedoOps {
 		}
         if (!com.yourname.radaraddon.destruction.WeaponDestruction.beginTerminal(src,center,TaovHeBlast.aiHePower(src,TaovHeBlast.TORPEDO_POWER))) return;
 		WeaponSpectacle.from(world, center.x, center.y, center.z, src);
-		playBoom(sl, center.x, center.y, center.z);
+		TorpedoExplosionEffects.sound(sl, center, 1);
 		long shipId = AgmVsBlastHelper.targetShipId(src);
 		if (shipId <= 0L) shipId = src.getPersistentData().getLong(SonarHoming.NBT_SHIP);
 		if (shipId <= 0L) shipId = TaovHeBlast.nearestShipId(sl, center, 28.0);
@@ -262,7 +258,7 @@ public final class TorpedoOps {
 			RadarAddonLog.warn("[Torpedo] blast failed: " + t.getClass().getSimpleName());
 		}
 		hurtLiving(sl, src, center, power / POWER);
-		splashFx(sl, center, src.isInWater());
+		TorpedoExplosionEffects.particles(sl, center, src.isInWater(), 1);
 		com.yourname.radaraddon.MissileChaseChunkSupport.notifyDestroyed(sl, src.getId());
 		if (!src.level().isClientSide()) src.discard();
 	}
@@ -571,34 +567,6 @@ public final class TorpedoOps {
 					cap.syncPlayerVariables(ent);
 				});
 			}
-		}
-	}
-
-	private static void splashFx(ServerLevel sl, Vec3 center, boolean water) {
-		SimpleParticleType large = MianbaosModernwarfareModParticleTypes.EXPLOSIONLARGE.get();
-		SimpleParticleType small = MianbaosModernwarfareModParticleTypes.EXPLOSIONSMALL.get();
-		for (ServerPlayer player : sl.players()) {
-			if (player.distanceToSqr(center) > 220 * 220) continue;
-			sl.sendParticles(player, large, true, center.x, center.y, center.z, 5, 0.7, 0.5, 0.7, 0.08);
-			sl.sendParticles(player, small, true, center.x, center.y, center.z, 8, 1.0, 0.8, 1.0, 0.1);
-			if (water) {
-				sl.sendParticles(player, ParticleTypes.BUBBLE, true, center.x, center.y, center.z, 18, 1.4, 1.0, 1.4, 0.12);
-				sl.sendParticles(player, ParticleTypes.CLOUD, true, center.x, center.y + 0.6, center.z, 6, 0.8, 0.3, 0.8, 0.02);
-			}
-		}
-	}
-
-	private static void playBoom(Level level, double x, double y, double z) {
-		SoundEvent a = ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation("radaraddon", "bomb_explode_3"));
-		SoundEvent b = ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation("radaraddon", "explode_far_sound4"));
-		BlockPos bp = BlockPos.containing(x, y, z);
-		if (a != null) {
-			level.playSound(null, bp, a, SoundSource.NEUTRAL, 14.0F,
-					(float) Mth.nextDouble(RandomSource.create(), 0.8, 1.0));
-		}
-		if (b != null) {
-			level.playSound(null, bp, b, SoundSource.NEUTRAL, 28.0F,
-					(float) Mth.nextDouble(RandomSource.create(), 0.7, 1.0));
 		}
 	}
 
