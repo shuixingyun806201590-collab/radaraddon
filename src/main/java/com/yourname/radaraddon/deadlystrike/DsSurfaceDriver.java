@@ -33,6 +33,9 @@ public final class DsSurfaceDriver implements DsUnitAdapter {
 		if (proposal.kind == DsActionKind.MINE_DROP) {
 			return dropMine(proposal, snap);
 		}
+		if (proposal.kind == DsActionKind.PGM_RELEASE) {
+			return firePgm(proposal, new Vec3(snap.aimX, snap.aimY, snap.aimZ));
+		}
 		if (weapon(proposal.kind)) {
 			return fire(proposal);
 		}
@@ -59,7 +62,7 @@ public final class DsSurfaceDriver implements DsUnitAdapter {
 			if (at == null) return DsExecutionReceipt.blocked(proposal, "no line");
 			ax = at[0];
 			az = at[1];
-		} else if (Double.isFinite(ax) && Double.isFinite(az)) {
+		} else if (Double.isFinite(ax) && Double.isFinite(az) && fanned(proposal)) {
 			double[] fan = com.yourname.radaraddon.deadlystrike.v2.DsFanLogic.aim(own.x, own.z, ax, own.y, az,
 					snap.joint.teamOrdinal, snap.joint.teamSize(),
 					com.yourname.radaraddon.deadlystrike.v2.DsFanLogic.SPAN_DEG);
@@ -80,10 +83,24 @@ public final class DsSurfaceDriver implements DsUnitAdapter {
 		return DsExecutionReceipt.accepted(proposal);
 	}
 
+	private boolean fanned(DsActionProposal proposal) {
+		com.yourname.radaraddon.deadlystrike.v2.DsBrainRuntime runtime =
+				com.yourname.radaraddon.deadlystrike.v2.DsV2Bindings.get(shipId);
+		return runtime != null && com.yourname.radaraddon.deadlystrike.v2.DsFanLogic.wanted(runtime.compiled.spec,
+				proposal.instanceId);
+	}
+
 	private static boolean weapon(DsActionKind kind) {
 		return kind == DsActionKind.AGM_FIRE || kind == DsActionKind.AAM_CLOSE || kind == DsActionKind.AAM_FAR
 				|| kind == DsActionKind.ARM_FIRE || kind == DsActionKind.PGM_RELEASE || kind == DsActionKind.TORPEDO_RELEASE
 				|| kind == DsActionKind.BOMB_RELEASE || kind == DsActionKind.COUNTERMEASURE;
+	}
+
+	private DsExecutionReceipt firePgm(DsActionProposal proposal, Vec3 fix) {
+		// Block arg: 1 GPS, 2 laser, 3 TV. GPS goes to the fix point, it does not home on the ship.
+		Vec3 gps = proposal.maneuverArg < 1.5 ? fix : null;
+		return DsFireGate.tryPgm(level, firstHint(), shipOf(proposal.targetId), gps) ? DsExecutionReceipt.fired(proposal, 1)
+				: DsExecutionReceipt.blocked(proposal, "no round");
 	}
 
 	private DsExecutionReceipt fire(DsActionProposal proposal) {
@@ -94,10 +111,6 @@ public final class DsSurfaceDriver implements DsUnitAdapter {
 		}
 		if (proposal.kind == DsActionKind.ARM_FIRE) {
 			return DsFireGate.tryArm(level, firstHint(), target) ? DsExecutionReceipt.fired(proposal, 1)
-					: DsExecutionReceipt.blocked(proposal, "no round");
-		}
-		if (proposal.kind == DsActionKind.PGM_RELEASE) {
-			return DsFireGate.tryPgm(level, firstHint(), target) ? DsExecutionReceipt.fired(proposal, 1)
 					: DsExecutionReceipt.blocked(proposal, "no round");
 		}
 		if (target <= 0L) return DsExecutionReceipt.blocked(proposal, "no target");

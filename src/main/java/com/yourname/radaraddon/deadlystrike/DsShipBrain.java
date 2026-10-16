@@ -81,7 +81,7 @@ public final class DsShipBrain {
 			return;
 		}
 		if (DsMissileShipAirframe.around(level, ship)) {
-			DsXgetlBind.ensure(id);
+			DsXgetlBind.ensure(level, id);
 			com.yourname.radaraddon.deadlystrike.v2.DsV2Bindings.poll(id);
 			if (com.yourname.radaraddon.deadlystrike.v2.DsV2Bindings.engaged(id)) {
 				com.yourname.radaraddon.deadlystrike.v2.DsBrainRuntime runtime =

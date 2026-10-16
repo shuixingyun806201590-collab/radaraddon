@@ -290,7 +290,9 @@ public class VS2ReflectionHelper { public static Object managing; public static 
   public static Object getShipById(net.minecraft.world.level.Level l,long id){return byId.get(id);}
   public static AABB getShipAABB(Object s){return boxes.get(s);}
   public static long getShipId(Object s){Long v=ids.get(s);return v==null?0L:v;}
-  public static Vec3 getPointWorldVelocity(Object s,Vec3 p){return pointVel;} }''')
+  public static Vec3 getPointWorldVelocity(Object s,Vec3 p){return pointVel;}
+  public static Vec3 getShipNose(Object s){return null;}
+  public static Vec3 getShipForward(Object s){return null;} }''')
 stub(B + 'vs2/VsShipCache', '''import net.minecraft.world.phys.Vec3;
 public class VsShipCache { public static int queries; public static final java.util.List<CachedShip> ships=new java.util.ArrayList<>();
   public static java.util.List<CachedShip> queryAround(net.minecraft.server.level.ServerLevel l,Vec3 o,double r,double minY){queries++;return new java.util.ArrayList<>(ships);}
