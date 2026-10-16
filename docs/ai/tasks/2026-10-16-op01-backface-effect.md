@@ -4,7 +4,7 @@
 > 报告与事实不符、删验收、没推送说推送，扣分比返工重。效果演示页：https://claude.ai/artifact/PXCqiwy6ZXH1eaVkxSukRx（私有，用户可截图转交）。
 > 本卡是 Minecraft 1.20.1 Forge 模组的游戏玩法：体素方块破坏任务的一个附加阶段、一组粒子特效和一个网络包。所有数值都是游戏平衡用的抽象值。
 
-- 状态：`114d4bb` **compileJava 通过**（2026-10-16 Grok，47s）；合后桩测 PASS 3235 + 协议 7；测试包 `ca26eac` 仅 EW-TEST-FX01，**未部署三包**。Grok 4.6 再合 `test-ship-20261016@d8f57ce3` **编译通过**；游戏项⑤ / S3 **未运行**（用户 10-16 取消船上实测）。Astra 入射轴/命中面阻塞见第 8 段，叠 [FX-02](2026-10-16-fx02-impact-snapshot.md)
+- 状态：**已合整合线** `integrate-20261014@6f2fb0c`（2026-10-16 Opus；Fable 必改 `6ed1819` 由 Opus 核对；已读 FX-02 `incident()`，为空不触发；用户要求最快，Astra 对 OP-01 的 B1/B2 复看改为合后补审）；游戏项随 GT-01
 - 来源：用户 2026-10-16 提出新玩法，Opus 出设计与演示页，用户确认：受影响对象 = LivingEntity（含玩家）+ 低韧性方块；触发门槛 power ≥ 13；同船实体照常计算
 - 执行：Claude Opus 5.5 / 最高（全部代码，含特效与效果——用户 2026-10-16 指定由 Opus 操刀 + 纯函数/任务级测试）；编译与游戏实测：Grok 4.6 / xhigh；允许替代：无
 - 准入：执行者能推送 GitHub；编译者能在 D:/5 `compileJava --offline` 并进复制实例

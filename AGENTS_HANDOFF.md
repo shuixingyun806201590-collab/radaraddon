@@ -21,7 +21,7 @@
 - 动共享文件前核对变化；不以旧职责表当实时锁。
 - 红外返修 `grok/missile-authority-ir` / Claude：[发射链卡](docs/ai/tasks/2026-10-14-ir-launch-chain-claude.md)。HUD 原因显示 + TAOV 冷目标热度修复；运行待验。
 
-- 写卡/审查/合并 / Claude Opus（2026-10-16 派单）：Grok 4.6 = EW-03 实测→EW-06/R6/EW-09/K2 游戏项→FX-02 8①④⑤→N1，本轮不部署；Grok 4.7 甲 = VS-01、FX-03 返修→TEST-01→TEST-02；**Grok 4.7 乙已推待 Opus 复审**：EW-07 `46c9cb49`、N0 `fa491281`（重叠 `NavalFcSlewBridgeInner`+复制 `LoadedChunkScan`）、EW-10 `b047755d`、EW-11 `6f78756d`（单位 unset，运行待验）、W1 `a565144f`。均未部署。合并顺序仍 N0 在 EW-07 后。待审另：EW-14（Fable）、FX-02（Astra）。
+- 写卡/审查/合并 / Claude Opus（2026-10-16，用户："最快做完、停掉自动测试、GPT 提交也合"）：整合线 `6f2fb0c` 已含 K3、VS-01、EW-10、W1、EW-14、N1、EW-11、FX-02、FX-03、GPT 舰队弹药整合（`naval-weapons-integration`，含 RIM162/SM6/水雷/馈源/舰队修复各分支）、EW-07、N0、W4、OP-01。下一步：Grok 4.6 按 [GT-01](docs/ai/tasks/2026-10-16-gt-pass-01.md) 部署并一轮实测；合后补审：Fable（EW-07 复看、W4 公平）、Astra（OP-01 B1/B2）。TEST-01/02 暂停。剩余代码卡：W5、W2、W3、EW-08（等 EW-03）。
 
 ## 运行/发布基线
 - 三包身份与协议：[deploy-log](docs/ai/deploy-log.md)，核对 [G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md)。
