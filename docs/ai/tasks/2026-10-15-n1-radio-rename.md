@@ -5,7 +5,7 @@
 
 - 状态：可开工（EW-01 已合入；基线用 `integrate-20261014@d79d78d`）
 - 来源：[PL-003](../plans/PL-003-tacnet-20261015.md) N1（用户 2026-10-15 拍板：随 PL-001 #13 正式化，只改显示名）
-- 执行：Claude Haiku 5.5 / 中；允许替代：Claude Sonnet 5.5 / 中
+- 执行：Grok 4.6 / xhigh（小实现卡）（用户 2026-10-16：无 Sonnet/Haiku，改由 Grok）；允许替代：Grok 4.7 / xhigh
 - 准入：能推送 GitHub
 - 审查：Claude Opus 5.5 / 高（不是执行会话，写卡人可审）
 - 基线：EW-01 合入后的 `integrate-20261014` 头（开工时写在第 6 段）｜分支名：`n1-radio-rename`

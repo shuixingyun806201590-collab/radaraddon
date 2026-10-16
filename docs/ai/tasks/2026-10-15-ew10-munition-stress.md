@@ -5,8 +5,8 @@
 
 - 状态：可开工（2026-10-15 Fable 审卡通过）
 - 来源：[PL-001](../plans/PL-001-review-20261015.md) #10；正式化旧卡 [G1](2026-10-14-cr-g1-munition-stress.md) 的第 0 步与场景 1–2（G1 场景 3–6 不在本卡）
-- 执行：Claude Sonnet 5.5 / 高（碰存档读数）；允许替代：无
-- 准入：执行者能推送 GitHub、能在检出根目录用 JDK 17 跑 `python3 tools/ai/test_munition_*.py`；`compileJava --offline` / `reobfJar --offline`（含 sealCores）由 Grok 4.6 在本机 `D:/5` 跑，输出贴第 6 段。做不到不许接
+- 执行：Grok 4.7 / xhigh（本机，碰存档读数）（用户 2026-10-16：无 Sonnet/Haiku，改由 Grok）；允许替代：无
+- 准入：执行者能推送 GitHub、能在检出根目录用 JDK 17 跑 `python3 tools/ai/test_munition_*.py`；`compileJava --offline` / `reobfJar --offline`（含 sealCores）执行者在本机 `D:/5` 自己跑，输出贴第 6 段。做不到不许接
 - 审查：Claude Opus 5.5 / 高；不是本卡规格作者，也不是执行会话；专责验收：无
 - 实测：用户；Grok 4.6 整理日志与记录表（第 4 段 B）
 - 基线：`integrate-20261014@b1008b4`｜分支名：`ew10-munition-stress`

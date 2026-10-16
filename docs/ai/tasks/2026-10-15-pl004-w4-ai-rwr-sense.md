@@ -5,7 +5,7 @@
 
 - 状态：v2 已按审卡改（2026-10-15 Opus），待 Fable 复审；开工前置：W1 合入
 - 来源：[PL-004](../plans/PL-004-ai-strike-20261015.md) W4
-- 执行：Grok 4.7 / xhigh（本机）；允许替代：Claude Sonnet 5.5 / 高
+- 执行：Grok 4.7 / xhigh（本机）；允许替代：无（用户 2026-10-16：无 Sonnet）
 - 准入：本机 `compileJava --offline`；能跑 `tools/ai/test_tactical.py`（用 `JAVA_HOME` + 无后缀 javac 的副本也可）
 - 审查：卡由 Fable 写、Opus 改；审卡复审 Claude Fable 5.1；代码审查 Claude Fable 5.1 / 最高（公平性与红线），代码细节 Claude Opus 5.5
 - 基线：W1 合入后的 `integrate-20261014` 头（开工时写进第 6 段；本卡事实按 `2702135` 核过）｜分支名：`pl004-w4-ai-rwr`
