@@ -63,6 +63,25 @@ public record BenchScenario(
         return blue.unitsUnset() || red.unitsUnset();
     }
 
+    /** W3：某队写了 {@code <side>.ships} 但值还是 unset/TBD/空。 */
+    public boolean shipsUnset() {
+        return blue.shipsUnset() || red.shipsUnset();
+    }
+
+    /** W3：舰船目标所在队（red 优先）；两队都没有舰船时为 null，此时不写 -w3.csv。 */
+    public String targetTeam() {
+        if (red.hasShips() || red.shipsUnset()) return red.team();
+        if (blue.hasShips() || blue.shipsUnset()) return blue.team();
+        return null;
+    }
+
+    /** {@code /radar_bench run <id> [rounds] [seedBase]}：只换轮数与种子起点，其余照场景文件。 */
+    public BenchScenario withRun(int newRounds, long newSeedBase) {
+        if (newRounds < 1) throw new IllegalArgumentException("rounds must be >= 1");
+        return new BenchScenario(id, version, dimension, newRounds, newSeedBase, settleTicks, fightTicks,
+                spawnPerTick, jitterPos, jitterHeadingDeg, blue, red);
+    }
+
     public int craftCount() {
         return count(blue) + count(red);
     }
@@ -70,6 +89,7 @@ public record BenchScenario(
     private static int count(BenchSideSpec side) {
         int n = 0;
         for (BenchUnitSpec u : side.units()) n += u.count();
+        for (BenchShipSpec s : side.ships()) n += s.count();
         return n;
     }
 
@@ -78,11 +98,80 @@ public record BenchScenario(
         double[] origin = reqVec3(p, team + ".origin", source);
         double heading = reqDouble(p, team + ".headingDeg", source);
         double[] spacing = reqVec3(p, team + ".spacing", source);
-        String unitsRaw = req(p, team + ".units", source);
+        String shipsKey = team + ".ships";
+        String shipsRaw = p.getProperty(shipsKey);
+        // W3：有 ships 的队可以不写 units；没有 ships 时 units 仍是必填（EW-11 原样）。
+        String unitsRaw = shipsRaw == null ? req(p, team + ".units", source) : p.getProperty(team + ".units");
         boolean stay = reqBool(p, team + ".stayStatic", source);
-        ParsedUnits parsed = parseUnits(unitsRaw);
+        ParsedUnits parsed = unitsRaw == null ? new ParsedUnits(List.of(), false) : parseUnits(unitsRaw);
+        List<BenchShipSpec> ships = List.of();
+        boolean shipsUnset = false;
+        if (shipsRaw != null) {
+            List<BenchShipSpec> got = parseShips(shipsRaw, shipsKey, source);
+            if (got == null) shipsUnset = true;
+            else ships = got;
+        }
+        boolean requirePiloted = optStrictBool(p, team + ".requirePiloted", true, source);
+        boolean requireRadiating = optStrictBool(p, team + ".requireRadiating", false, source);
         return new BenchSideSpec(team, iff, origin[0], origin[1], origin[2], heading,
-                spacing[0], spacing[1], spacing[2], parsed.units, parsed.unset, stay);
+                spacing[0], spacing[1], spacing[2], parsed.units, parsed.unset, stay,
+                ships, shipsUnset, requirePiloted, requireRadiating);
+    }
+
+    /**
+     * {@code <side>.ships=<原理图键>*<数量>[;...]}。unset/TBD/空 → null（未定）。
+     * 键名不合法、数量不是正整数 → IllegalArgumentException，消息含属性键名。
+     */
+    static List<BenchShipSpec> parseShips(String raw, String key, String source) {
+        if (raw == null) return null;
+        String t = raw.trim();
+        if (t.isEmpty() || "unset".equalsIgnoreCase(t) || "TBD".equalsIgnoreCase(t)) return null;
+        List<BenchShipSpec> out = new ArrayList<>();
+        for (String part : t.split(";")) {
+            String s = part.trim();
+            if (s.isEmpty()) continue;
+            int star = s.lastIndexOf('*');
+            String ship = star < 0 ? s : s.substring(0, star).trim();
+            int count = 1;
+            if (star >= 0) {
+                try {
+                    count = Integer.parseInt(s.substring(star + 1).trim());
+                } catch (NumberFormatException e) {
+                    throw new IllegalArgumentException("bad ship count in " + key + " (" + s + ") in " + source);
+                }
+            }
+            if (count < 1) {
+                throw new IllegalArgumentException("ship count must be >= 1 in " + key + " (" + s + ") in " + source);
+            }
+            if (!validShipKey(ship)) {
+                throw new IllegalArgumentException("bad schematic key in " + key + " (" + s
+                        + "), want ns-name from /radar_bench ships, in " + source);
+            }
+            out.add(new BenchShipSpec(ship, count));
+        }
+        if (out.isEmpty()) return null;
+        return List.copyOf(out);
+    }
+
+    /** TAOV 原理图键形如 {@code taov_core-destroyer}：横杠两边非空，无空白与分隔符。 */
+    static boolean validShipKey(String k) {
+        if (k == null || k.isEmpty()) return false;
+        int dash = k.indexOf('-');
+        if (dash <= 0 || dash >= k.length() - 1) return false;
+        for (int i = 0; i < k.length(); i++) {
+            char c = k.charAt(i);
+            if (Character.isWhitespace(c) || c == ';' || c == '*' || c == ',' || c == '=') return false;
+        }
+        return true;
+    }
+
+    private static boolean optStrictBool(Properties p, String key, boolean dflt, String source) {
+        String v = p.getProperty(key);
+        if (v == null) return dflt;
+        String t = v.trim();
+        if ("true".equalsIgnoreCase(t)) return true;
+        if ("false".equalsIgnoreCase(t)) return false;
+        throw new IllegalArgumentException("bad boolean " + key + " in " + source);
     }
 
     static ParsedUnits parseUnits(String raw) {

@@ -29,6 +29,19 @@ public final class BenchSpawnPlan {
                 n++;
             }
         }
+        // W3：舰船排在本队飞机之后，沿用同一 spacing 序号；没有 ships 时随机数序列与 EW-11 完全相同。
+        for (BenchShipSpec spec : side.ships()) {
+            for (int i = 0; i < spec.count(); i++) {
+                double x = side.ox() + n * side.sx();
+                double y = side.oy() + n * side.sy();
+                double z = side.oz() + n * side.sz();
+                x += jitter(rng, scene.jitterPos());
+                z += jitter(rng, scene.jitterPos());
+                double h = side.headingDeg() + jitter(rng, scene.jitterHeadingDeg());
+                out.add(new BenchCraftPose(side.team(), spec.key(), x, y, z, h, true));
+                n++;
+            }
+        }
     }
 
     private static double jitter(Random rng, double mag) {
