@@ -108,6 +108,11 @@ public final class DestructionJob {
         return false;
     }
 
+    /** EW-08 F4: blasts waiting in the queue. Contact jobs (one per burning or struck cell) are not a backlog. */
+    static int blastBacklog(Collection<DestructionJob> queue){
+        int n=0;for(var x:queue)if(!x.contact)n++;return n;
+    }
+
     /**
      * Has looked at the world: a ray cursor or commit table (DestructionSchedule.started), or any sampled cell. The
      * last covers the core and backface phases, which sample before the first ray (they postdate C4).

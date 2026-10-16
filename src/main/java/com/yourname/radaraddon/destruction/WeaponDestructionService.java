@@ -114,7 +114,7 @@ public final class WeaponDestructionService extends SavedData {
         if(!level.getServer().isSameThread())throw new IllegalStateException("Destruction must be submitted on server thread");
         UUID id=request.id();
         if(completed.contains(id)||jobs.stream().anyMatch(j->j.request.id().equals(id))){duplicates++;return false;}
-        int rays=DestructionSchedule.throttleRays(request.profile().rays(),jobs.size());
+        int rays=DestructionSchedule.throttleRays(request.profile().rays(),DestructionJob.blastBacklog(jobs));
         if(rays!=request.profile().rays()){
             // Fewer rays only: jet budget, FX-02 incident and snapshot tag ride along unchanged.
             var p=request.profile();
