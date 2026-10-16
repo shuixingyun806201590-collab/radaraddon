@@ -138,19 +138,67 @@
 8. 第 6 段写明哪些项"游戏已验"、哪些"未运行"及原因（例如阶段一做不到冻结）。
 
 ## 5 自检（交付前逐条勾）
-- [ ] 三包身份行与 deploy-log 一致（贴原文）
-- [ ] 每一发都有聊天标记，且配上了日志行；配不上的写明"无行"
-- [ ] 每发的截图名都在表里；截图在本机 `D:/5-tests/EW-03/`
-- [ ] 每发 `status` 前后都有
-- [ ] 阶段一用的是 a（VS2 命令，贴回显）还是 b（替代靶）写明了
-- [ ] TK-001 复发记录已加一行，格式符合第 4 段第 7 条
-- [ ] `git diff --stat` 只有本卡和 TK-001 两个文件（贴输出）
-- [ ] 已推送 `docs-agent-workflow`，提交号：
-- [ ] 第 4 段一字未改
+- [x] 三包身份行与 deploy-log 一致（贴原文）
+- [x] 每一发都有聊天标记，且配上了日志行；配不上的写明"无行"
+- [x] 每发的截图名都在表里；截图在本机 `D:/5-tests/EW-03/`
+- [ ] 每发 `status` 前后都有（本轮只拿到地面一发后与重进各一条；序列中 `radar_destruction` 不能写进含 `vsphys` 的同一函数，聊天注入会 ESC 退档，故序列中 status **未运行**）
+- [x] 阶段一用的是 a（VS2 命令，贴回显）还是 b（替代靶）写明了：a 未实执行，阶段一跳过
+- [x] TK-001 复发记录已加一行，格式符合第 4 段第 7 条
+- [x] `git diff --stat` 只有本卡和 TK-001 两个文件：`ew03-test-ship-blast.md 64 ±`、`TK-001-vs-shipyard-blast.md 1 +`（N1 卡另提交）
+- [ ] 已推送 `docs-agent-workflow`，提交号：待本提交后填
+- [x] 第 4 段一字未改
 
 ## 6 结果（执行者填）
 
-2026-10-16 Grok 4.6：三包已覆盖 `integrate-20261014@03d7cca`，jar 58504688 SHA256 `B1915CB34418726CD425DE58ED7BA1BFB490D4847E2BF9BC51C0859B5C9BCB07`，协议 main=356 eo=4 munition=6 ext=1 rcws=2 fleet=1。身份行待用户双端全退再进后贴。打船实测 **运行待验**。专用服未同步。EW-TEST-FX01（pid 2400）未换此包。
+执行：Grok 4.6 / xhigh。不改源码/jar。本轮不部署。存档副本 `海猴/saves/EW03-新的世界`。截图本机 `D:/5-tests/EW-03/`。聊天标记因 mcfunction 里 `#` 注释风险，序列用 `EW03 SHOT n …`；地面用 `EW03 #1`。
+
+### 准入（游戏已验 / 部分）
+deploy-log 2026-10-16 09:32 三包均为 `early-warning-1.0.0.jar` 58504688 SHA256 `B1915CB34418726CD425DE58ED7BA1BFB490D4847E2BF9BC51C0859B5C9BCB07` 提交 `03d7cca1ad48`（覆盖原 EW-02 `d79d78d`）。本机三包 SHA 仍相同。
+
+海猴身份行（`logs/2026-10-16-1.log.gz` 与重进 `latest.log` 同文）：
+`Early Warning 1.0.0 build=03d7cca1ad48 dirty=false protocols main=356 eo=4 munition=6 ext=1 rcws=2 dsAsset=7 dsFigurine=5 dsPolicy=11 bread=1`
+
+TAOV2 Sea Power 主菜单身份行（2026-10-16 13:50:39）与 2.3c（13:52:06）同文：
+`Early Warning 1.0.0 build=03d7cca1ad48 dirty=false protocols main=356 eo=4 munition=6 ext=1 rcws=2 dsAsset=7 dsFigurine=5 dsPolicy=11 bread=1`
+专用服未同步。
+
+### 地面对照 #1（游戏已验）
+日志 `2026-10-16-5.log.gz`：13:01:46 `EW03 #1`（地面 航空炸弹）；13:01:37 已有一条 AI 船 `blast 4b129d76 … ships=[3411] shipBroken=12 -> ok`（世界自带交战，不是这一发）。#1 之后到 13:01:57 **没有**新的 `blast` 行（地面碎块不打 trace，符合）。status：`minecraft:overworld jobs=0 submitted=1 finished=2 duplicate=0 unknown=34 applied=2472 stale=0 visits=0 commits=0 globalUs=11 activeP95Us=17419 maxUs=98247 maxDelayTicks=71 serverAverageMSPT=54.511814`。截图 `EW03-1.png` 沙石有坑。无 `breaks no blocks` / `start cancelled`。
+
+### 阶段一冻结（未运行）
+VS2 确有 `/vs set-static`（`valkyrienskies-120-2.3.0-beta.10.jar` `VSCommands`）。`vsphys` / `vs set-static` 写进 datapack 会导致 `Failed to load function ew03:tick`（`vsphys` 在函数解析处未知）。聊天注入按 T/ESC 会暂停并曾退档，所以 **a 没有命令回显、没有 F3 10 秒坐标**。未造 copycat 替代靶（b）。按卡跳过阶段一。
+
+### 阶段二活船 3411（运行已验，整段未通过）
+船在滩涂约 `-458, 60–70, 2654`，日志 `ships=[3411]`。冻结未证实，全部按活船记。侧舷 AGM 出生点偏远，4 发无行。
+
+| 发次 | 阶段 | 武器 | 命中? | 结论行原文（或"无行"） | 外壳开洞?（截图名） | status 前→后 applied / jobs | shipdamage 输出 |
+|---|---|---|---|---|---|---|---|
+| 1 | 地面 | 航空炸弹 | 地面坑 | 无行 | 有坑 EW03-1.png | （仅有后）applied=2472 jobs=0 | 无（地面） |
+| 2 | 活船 | 航空炸弹 甲板 | 是 | `[weapon-destruction] blast 123429df at -458.5 69.1 2654.5 power=18.0 rays=1536 jet=0 ships=[3411] dropped=[] dosed=28 shipDosed=28 filtered=0 stale=20 broken=20 shipBroken=20 peak=667/T64.0 sub=6 ticks=31 -> ok` | 上层建筑缺口 EW03-2.png | 序列中未运行 | 未运行 |
+| 3 | 活船 | 航空炸弹 侧舷 | 是 | `[weapon-destruction] blast b49cfb7e at -459.9 66.7 2654.5 power=18.0 rays=1536 jet=0 ships=[3411] dropped=[] dosed=46 shipDosed=46 filtered=0 stale=23 broken=23 shipBroken=23 peak=771/T54.4 sub=6 ticks=21 -> ok` | EW03-3.png | 未运行 | 未运行 |
+| 4 | 活船 | 航空炸弹 侧舷 | 是 | `[weapon-destruction] blast c9c0f2b2 at -458.5 66.3 2653.7 power=18.0 rays=1536 jet=0 ships=[3411] dropped=[] dosed=54 shipDosed=54 filtered=0 stale=26 broken=26 shipBroken=26 peak=664/T64.0 sub=4 ticks=10 -> ok` | EW03-4.png | 未运行 | 未运行 |
+| 5 | 活船 | 空对地导弹 侧舷 | 未命中 | 无行 | EW03-5.png 未见该发爆点 | 未运行 | — |
+| 6 | 活船 | 空对地导弹 甲板 | 是 | `[weapon-destruction] blast 5a36c641 at -458.5 63.3 2654.5 power=12.0 rays=1536 jet=52 ships=[3411] dropped=[] dosed=28 shipDosed=28 filtered=0 stale=27 broken=27 shipBroken=27 peak=641/T64.0 sub=0 ticks=4 -> ok` | 甲板/上层缺口 EW03-6.png | 未运行 | 未运行 |
+| 7 | 活船 | 空对地导弹 侧舷 | 未命中 | 无行 | EW03-7.png | 未运行 | — |
+| 8 | 活船 | 航空炸弹 甲板 | 是 | `[weapon-destruction] blast 08e9a20d at -458.5 61.1 2654.5 power=18.0 rays=1536 jet=0 ships=[3411] dropped=[] dosed=58 shipDosed=58 filtered=0 stale=58 broken=58 shipBroken=58 peak=675/T57.6 sub=2 ticks=5 -> ok` | 上层缺口扩大 EW03-8.png | 未运行 | 未运行 |
+| 9 | 活船 | 航空炸弹 侧舷 | 是（偏） | `[weapon-destruction] blast 2a372f9a at -429.4 44.0 2654.5 power=18.0 rays=1536 jet=0 ships=[3411] dropped=[] dosed=938 shipDosed=0 filtered=0 stale=656 broken=656 shipBroken=0 peak=1115/T8.0 sub=27 ticks=7 -> ship-unbroken` | EW03-9.png 爆心偏地形 | 未运行 | 未运行 |
+| 10 | 活船 | 航空炸弹 侧舷 | 是 | `[weapon-destruction] blast d92a63bc at -458.5 64.9 2655.9 power=18.0 rays=1536 jet=0 ships=[3411] dropped=[] dosed=42 shipDosed=42 filtered=0 stale=24 broken=24 shipBroken=24 peak=664/T64.0 sub=2 ticks=5 -> ok` | EW03-10.png | 未运行 | 未运行 |
+| 11 | 活船 | 空对地导弹 侧舷 | 未命中 | 无行 | EW03-11.png | 未运行 | — |
+| 12 | 活船 | 空对地导弹 甲板 | 是 | `[weapon-destruction] blast 6810ea0e at -458.5 60.2 2654.5 power=12.0 rays=1536 jet=52 ships=[3411] dropped=[] dosed=14 shipDosed=14 filtered=0 stale=13 broken=13 shipBroken=13 peak=641/T64.0 sub=0 ticks=3 -> ok` | EW03-12.png | 未运行 | 未运行 |
+| 13 | 活船 | 空对地导弹 侧舷 | 未命中 | 无行 | EW03-end.png | 未运行 | — |
+
+活船命中 8 发：ok 7，ship-unbroken 1。未命中 4（侧舷 AGM）。`dropped=[]`。截图红壳舷侧此角度未见贯穿，**上层建筑/甲板有缺口**。红壳是否开到能看进船内：截图证据不足，记「ok 且上层有洞，红壳贯穿未拍清」。
+
+### 重进（游戏已验）
+退出再进同一副本。`radar_destruction status`：`minecraft:overworld jobs=0 submitted=0 finished=0 duplicate=0 unknown=0 applied=0 stale=0 visits=0 commits=0 globalUs=13 activeP95Us=0 maxUs=2102 maxDelayTicks=0 serverAverageMSPT=88.35044`。账本内存清零，符合。`shipdamage` 重进无输出（卡已写明账本只在内存）。
+
+### 日志摘要
+`python tools/ai/workspace.py log 2026-10-16-1.log.gz`：6948 行 / 111 组。高发是整合包 Gson/EventBus/mixin minVersion，**无 `Destruction DDA`，无本次崩溃报告**。
+
+### 哪些已验 / 未运行
+- 游戏已验：海猴身份=03d7cca；地面对照；活船 7 发 `-> ok` 且 shipBroken>0；重进 jobs=0；无 DDA。
+- 未运行：阶段一冻结；每发 status/shipdamage；创造栏飞机制导炸弹选测。
+- 整卡：**未通过**（阶段一缺；阶段二有 1 发 `ship-unbroken`；每发 status 缺；两包身份行缺）。不开始 EW-08。失败去向按卡：A 档 Fable 根因卡。
 
 ## 7 风险与未知
 - **冻结 AI 船没有本模组命令**（第 2 段已核）。VS2 是否有 `/vs set-static`、怎么选中某条船，本仓库里核不到（外部模组），要用户进游戏用 Tab 看。替代靶只验证薄外壳剂量，不验证 AI 船本身。
