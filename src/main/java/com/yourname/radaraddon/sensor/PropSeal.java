@@ -20,7 +20,9 @@ public final class PropSeal {
             return Class.forName(name, true, PropSeal.class.getClassLoader());
         } catch (ClassNotFoundException missing) {
             try {
-                return MethodHandles.lookup().defineClass(SealLoad.open(resource));
+                Class<?> loaded = MethodHandles.lookup().defineClass(SealLoad.open(resource));
+                System.out.println("Early Warning sealed kernel p key=" + SealLoad.fingerprint());
+                return loaded;
             } catch (IllegalAccessException denied) {
                 throw new ExceptionInInitializerError(denied);
             }

@@ -38,13 +38,23 @@ public final class MunitionEvents {
         event.getDispatcher().register(Commands.literal("radar_munition").requires(s->s.hasPermission(2))
             .then(Commands.literal("status").executes(c->{
                 ServerLevel sl = c.getSource().getLevel();
-                c.getSource().sendSuccess(() -> Component.literal(
-                        MunitionRuntime.get(sl).report() + "; " + MunitionServerTiming.report()
-                                + "; " + com.yourname.radaraddon.WeaponFlightChunkSupport.report(sl)), false);
+                String legacy = MunitionRuntime.get(sl).report() + "; " + MunitionServerTiming.report()
+                                + "; " + com.yourname.radaraddon.WeaponFlightChunkSupport.report(sl);
+                String munstat = com.yourname.radaraddon.munition.stress.MunitionStatusLine.line(sl);
+                org.apache.logging.log4j.LogManager.getLogger("radaraddon/munition-stress").info(munstat);
+                c.getSource().sendSuccess(() -> Component.literal(legacy + "\n" + munstat), false);
                 return 1;
             }))
-            .then(Commands.literal("reset_metrics").executes(c->{MunitionServerTiming.reset();MunitionRuntime.get(c.getSource().getLevel()).resetMetrics();c.getSource().sendSuccess(()->Component.literal("诊断窗口已清空；弹药状态保持连续。"),false);return 1;}))
+            .then(Commands.literal("reset_metrics").executes(c->{
+                MunitionServerTiming.reset();
+                MunitionRuntime.get(c.getSource().getLevel()).resetMetrics();
+                com.yourname.radaraddon.munition.stress.MunitionSalvoQueue.resetFailed(c.getSource().getLevel());
+                c.getSource().sendSuccess(()->Component.literal("诊断窗口已清空；弹药状态保持连续。"),false);
+                return 1;
+            }))
             .then(Commands.literal("prototype_on").executes(c->{MunitionRuntime.get(c.getSource().getLevel()).enabled(true);c.getSource().sendSuccess(()->Component.literal("本维度普通炸弹/无制导火箭原型已开启。未知地形回退会明确等待；全弹种与远距验收尚未完成。"),true);return 1;}))
-            .then(Commands.literal("prototype_off").executes(c->{MunitionRuntime.get(c.getSource().getLevel()).enabled(false);c.getSource().sendSuccess(()->Component.literal("新弹恢复旧路径；已存逻辑弹继续运行到终止。"),true);return 1;})));
+            .then(Commands.literal("prototype_off").executes(c->{MunitionRuntime.get(c.getSource().getLevel()).enabled(false);c.getSource().sendSuccess(()->Component.literal("新弹恢复旧路径；已存逻辑弹继续运行到终止。"),true);return 1;}))
+            .then(com.yourname.radaraddon.munition.stress.MunitionSalvoQueue.command())
+            .then(com.yourname.radaraddon.munition.stress.MunitionSaveCheckEvents.command()));
     }
 }

@@ -3,7 +3,6 @@ package com.yourname.radaraddon.destruction;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.munition.runtime.MunitionRuntime;
 import com.yourname.radaraddon.vs2.VsPhysics;
-import com.yourname.radaraddon.vs2.WorldShipRayHit;
 import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -61,26 +60,16 @@ public final class ImpactSnapshots {
     }
 
     /**
-     * Runtime terminal commit, before RepresentationAdapter writes the state back. {@code velocity} in blocks/tick;
-     * {@code from}/{@code to}/{@code hit} are the contact sweep (all null for an entity hit: velocity only).
+     * Runtime terminal commit, before RepresentationAdapter writes the state back: the snapshot frozen at contact
+     * and released by {@link RuntimeImpactFreeze#release} (never recomputed here with a later ship transform).
      */
-    public static void fromRuntime(ServerLevel level,Entity representation,Vec3 velocity,Vec3 from,Vec3 to,WorldShipRayHit hit){
-        if(level==null||representation==null||velocity==null)return;
-        long now=level.getGameTime();
-        BlockPos pos=hit==null||hit.miss()?null:hit.blockPos();
-        ImpactFace face=pos==null?null:faceOf(level,pos,from,to);
-        STORE.put(representation,new ImpactSnapshot(velocity,face==null?null:face.point(),face==null?null:face.face(),pos,now));
+    public static void putRuntime(Entity representation,ImpactSnapshot released){
+        if(representation!=null&&released!=null)STORE.put(representation,released);
     }
 
     /** Entry face of the world segment into {@code pos}, computed in {@code pos}'s frame (shipyard for a ship). */
     private static ImpactFace faceOf(ServerLevel level,BlockPos pos,Vec3 from,Vec3 to){
-        if(pos==null||from==null||to==null)return null;
-        Object ship=VsPhysics.shipAt(level,pos);
-        if(ship!=null){
-            from=VsPhysics.pointToLocal(ship,from,false);
-            to=VsPhysics.pointToLocal(ship,to,false);
-        }
-        return ImpactGeometry.segmentEntry(from,to,pos.getX(),pos.getY(),pos.getZ());
+        return RuntimeImpactFreeze.faceOf(level,pos,from,to);
     }
 
     @SubscribeEvent public static void stop(ServerStoppedEvent event){STORE.clear();TAKEN.clear();}

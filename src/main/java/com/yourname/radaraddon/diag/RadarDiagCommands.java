@@ -1,15 +1,20 @@
 package com.yourname.radaraddon.diag;
 
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.LongArgumentType;
 import com.mojang.brigadier.CommandDispatcher;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.combat.ShipDamageLedger;
 import com.yourname.radaraddon.sensor.RadarKernelStats;
+import com.yourname.radaraddon.vs2.LookupStats;
+import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -38,7 +43,33 @@ public final class RadarDiagCommands {
                 .then(Commands.literal("kernel")
                         .executes(ctx -> kernel(ctx.getSource(), false))
                         .then(Commands.literal("reset")
-                                .executes(ctx -> kernel(ctx.getSource(), true)))));
+                                .executes(ctx -> kernel(ctx.getSource(), true))))
+                .then(Commands.literal("vslookup")
+                        .executes(ctx -> vslookup(ctx.getSource(), false))
+                        .then(Commands.literal("reset")
+                                .executes(ctx -> vslookup(ctx.getSource(), true)))
+                        .then(Commands.literal("selftest")
+                                .then(Commands.argument("n", IntegerArgumentType.integer(1, 200000))
+                                        .executes(ctx -> vslookupSelftest(ctx.getSource(),
+                                                IntegerArgumentType.getInteger(ctx, "n")))))));
+        // selftest runs on the server thread; n=200000 can stall it. Client-thread lookups also increment LookupStats. Run vslookup reset before a spark sample.
+    }
+
+    private static int vslookup(CommandSourceStack source, boolean reset) {
+        if (reset) LookupStats.reset();
+        String text = LookupStats.report() + " api=" + VS2ReflectionHelper.vsApiResolved();
+        source.sendSuccess(() -> Component.literal(text), false);
+        return 1;
+    }
+
+    private static int vslookupSelftest(CommandSourceStack source, int n) {
+        ServerLevel level = source.getLevel();
+        Vec3 at = source.getPosition();
+        BlockPos origin = BlockPos.containing(at.x, at.y, at.z);
+        String text = VS2ReflectionHelper.lookupSelftest(level, origin, n)
+                + " | synchronous on the server thread (n=200000 can stall); client-thread lookups also increment LookupStats; run vslookup reset before a spark sample";
+        source.sendSuccess(() -> Component.literal(text), false);
+        return 1;
     }
 
     private static int kernel(CommandSourceStack source, boolean reset) {

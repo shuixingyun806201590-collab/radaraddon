@@ -32,5 +32,6 @@ public final class RadarDiagTicker {
     public static void onStop(ServerStoppingEvent event) {
         RadarDiagGate.set(false);
         RadarDiagWorker.stop();
+        com.yourname.radaraddon.vs2.VS2ReflectionHelper.resetLookupHotpath();
     }
 }

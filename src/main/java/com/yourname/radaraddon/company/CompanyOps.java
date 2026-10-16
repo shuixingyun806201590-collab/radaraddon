@@ -122,7 +122,7 @@ public final class CompanyOps {
         data.invites.put(target.getUUID(), p.id);
         data.setDirty();
         target.displayClientMessage(net.minecraft.network.chat.Component.literal(
-                "§b「" + p.name + "」邀请你加入经纪公司，到呼叫电台接受"), false);
+                "§b「" + p.name + "」邀请你加入经纪公司，到公司电台接受"), false);
         return "§a已邀请 " + target.getGameProfile().getName();
     }
 

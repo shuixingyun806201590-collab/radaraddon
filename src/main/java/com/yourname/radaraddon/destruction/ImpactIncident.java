@@ -41,6 +41,15 @@ public final class ImpactIncident {
     public static Vec3 centerFor(ImpactSnapshot snap,Vec3 submitted,boolean worldEntry,
                                  java.util.function.UnaryOperator<Vec3> toSnapshotFrame,
                                  java.util.function.UnaryOperator<Vec3> toWorld){
+        // A runtime world entrance still carries the collision-time world point. Compare it to the
+        // frozen event anchor BEFORE converting anything with the moving ship's current transform.
+        // The local face follows the hull; only its final standoff point uses the current transform.
+        if(worldEntry&&snap!=null&&snap.contactWorld()!=null){
+            if(submitted==null||!finite(submitted)||!finite(snap.contactWorld())
+                ||submitted.subtract(snap.contactWorld()).lengthSqr()>MAX_CENTER_GAP*MAX_CENTER_GAP)return null;
+            Vec3 c=center(snap,snap.hit());
+            return c==null?null:toWorld.apply(c);
+        }
         Vec3 compare=worldEntry?toSnapshotFrame.apply(submitted):submitted;
         if(compare==null)return null;
         Vec3 c=center(snap,compare);
