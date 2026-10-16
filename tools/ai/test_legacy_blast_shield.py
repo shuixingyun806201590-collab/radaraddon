@@ -22,6 +22,7 @@ def tool(name):
 
 PRODUCTION = [
     'destruction/LegacyBlastShield.java',
+    'destruction/LegacyBlastAim.java',
     'destruction/ImpactSnapshots.java',
     'destruction/ImpactSnapshotStore.java',
     'destruction/ImpactSnapshot.java',
@@ -225,7 +226,7 @@ public class LegacyBlastShieldTest {
   ServerLevel level=new ServerLevel();
   WorldShipRayClip.clear();
   WorldShipRayClip.solid(0,64,0);
-  LegacyBlastShield.BlockCenter aim=LegacyBlastShield.centerOfBlock(level, 0, 64, 0);
+  LegacyBlastAim aim=LegacyBlastShield.centerOfBlock(level, 0, 64, 0);
   check(aim!=null && near(aim.point(), .5, 64.5, .5), "block center is the world centre of the cell");
   check(aim.ignore()!=null && aim.ignore().equals(new BlockPos(0,64,0)), "ignore cell is the block itself");
   float open=LegacyBlastShield.seen(level, aim.point(), e, aim.ignore());

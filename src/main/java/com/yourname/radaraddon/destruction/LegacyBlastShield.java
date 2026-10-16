@@ -36,12 +36,12 @@ public final class LegacyBlastShield {
      * Block-entry blasts have no projectile, so there is no face snapshot. Aim at the block
      * centre in world space, and name that block as the cell a ray may end inside.
      */
-    public static BlockCenter centerOfBlock(ServerLevel level, double x, double y, double z) {
-        if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)) return new BlockCenter(null, null);
+    public static LegacyBlastAim centerOfBlock(ServerLevel level, double x, double y, double z) {
+        if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)) return new LegacyBlastAim(null, null);
         BlockPos ignore = BlockPos.containing(x, y, z);
-        if (level == null) return new BlockCenter(null, ignore);
+        if (level == null) return new LegacyBlastAim(null, ignore);
         Vec3 local = new Vec3(ignore.getX() + 0.5, ignore.getY() + 0.5, ignore.getZ() + 0.5);
-        return new BlockCenter(BlastWorldPoint.worldOrNull(level, local), ignore);
+        return new LegacyBlastAim(BlastWorldPoint.worldOrNull(level, local), ignore);
     }
 
     /** 0 when nothing is visible, 1 when every sample reaches {@code center}. */
@@ -69,9 +69,6 @@ public final class LegacyBlastShield {
         }
         return visible / (float) n;
     }
-
-    /** World aim point, plus the block cell a ray is allowed to hit first. */
-    public record BlockCenter(@Nullable Vec3 point, @Nullable BlockPos ignore) {}
 
     /** Up to 27 points on the box, each axis clamped to 2..3, pulled 0.05 in from the faces. */
     public static double[] samples(double minX, double minY, double minZ, double maxX, double maxY, double maxZ) {

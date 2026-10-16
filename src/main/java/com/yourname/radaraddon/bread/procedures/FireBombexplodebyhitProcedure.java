@@ -62,7 +62,7 @@ public class FireBombexplodebyhitProcedure {
 				final Vec3 _local = new Vec3((x + 0.5), (y + 0.5), (z + 0.5));
 				final Vec3 _world = world instanceof Level _fxLvl ? com.yourname.radaraddon.destruction.BlastWorldPoint.worldOrNull(_fxLvl, new Vec3((x + 0.5), (y + 0.5), (z + 0.5))) : null;
 				final Vec3 _center = _world != null ? _world : _local;
-				final com.yourname.radaraddon.destruction.LegacyBlastShield.BlockCenter _block = world instanceof ServerLevel _fxSl ? com.yourname.radaraddon.destruction.LegacyBlastShield.centerOfBlock(_fxSl, x, y, z) : null;
+				final com.yourname.radaraddon.destruction.LegacyBlastAim _block = world instanceof ServerLevel _fxSl ? com.yourname.radaraddon.destruction.LegacyBlastShield.centerOfBlock(_fxSl, x, y, z) : null;
 				final Vec3 _ray = _block == null ? null : _block.point();
 				List<Entity> _entfound = world.getEntitiesOfClass(Entity.class, new AABB(_center, _center).inflate(35 / 2d), e -> true).stream().sorted(Comparator.comparingDouble(_entcnd -> _entcnd.distanceToSqr(_center))).toList();
 				for (Entity entityiterator : _entfound) {
