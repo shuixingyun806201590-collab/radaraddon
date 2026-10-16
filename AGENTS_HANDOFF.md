@@ -9,7 +9,7 @@
 - K3 / Grok 4.7：[卡](docs/ai/tasks/2026-10-15-k3-jamming-consistency.md) 复审通过，已合 integrate `b581de5`，未部署，游戏 a–g 待验。
 - FX-03 / Grok 4.7：[卡](docs/ai/tasks/2026-10-16-fx03-legacy-blast-occlusion.md) `fx03-legacy-occlusion@c927c10` 顶层 `LegacyBlastAim` 已推，待 Opus 只核这一处；未合未部署；游戏内运行待验。
 - VS-01 / Grok 4.7：[卡](docs/ai/tasks/2026-10-16-vs01-ship-lookup-hotpath.md) `vs01-ship-lookup@beefdad` 必改 3 处已推，待 Opus 复审；未部署；游戏内 2–5 运行待验。
-- EW-14 / Grok 4.7：[卡](docs/ai/tasks/2026-10-15-ew14-seal-tool.md) `ew14-seal-tool@19d52dad` 未封存 jar 拒记已推，待 Fable 复审；未部署。
+- W4 / Grok 4.7：[卡](docs/ai/tasks/2026-10-15-pl004-w4-ai-rwr-sense.md) `pl004-w4-ai-rwr@774b93d2` 已推，待 Fable 复审；compile 43s 过；验收 4 运行待验。未部署。
 - `integrate-20261014` / Claude：[整合包卡](docs/ai/tasks/2026-10-14-integrate-jar.md)。main+cr-rework-half+ds-blocks-core+红外返修+C8/C9，协议356；**不含** G4。待 Grok 构建。
 - 吊舱：[G1–G6](docs/ai/tasks/2026-10-14-eo-tgp-feel-grok.md) 已合 main，运行待验。
 - 本会话 / Grok C：EW-02 第 7 步日志+崩溃已填第 6 段（`build=d79d78ddb019`）。下一步 R0 四格对照，用三包现 jar、不改代码。不覆盖三包。

@@ -3,7 +3,7 @@
 > 给执行者：这是红线卡。AI 对辐射源的全部认知只能来自本卡的一个入口；任何绕过它直接读辐射源索引 / 照射表的 AI 代码，审查按阻断处理（[边界约定](../BOUNDARIES.md)「AI 感知公平」：方位、种类、粗距离）。
 > 零返工一次通过 +10；违反红线 −10。
 
-- 状态：**Fable 复审通过，可开工**（2026-10-16，见第 8 段）；开工前置：W1 合入
+- 状态：**已交付，待 Fable 复审**（`pl004-w4-ai-rwr@774b93d2`）；未部署；验收 4 运行待验
 - 来源：[PL-004](../plans/PL-004-ai-strike-20261015.md) W4
 - 执行：Grok 4.7 / xhigh（本机）；允许替代：无（用户 2026-10-16：无 Sonnet）
 - 准入：本机 `compileJava --offline`；能跑 `tools/ai/test_tactical.py`（用 `JAVA_HOME` + 无后缀 javac 的副本也可）
@@ -64,14 +64,34 @@ AI 机/船知道"有雷达在照我、大概在哪个方向、是搜索还是火
 5. `compileJava --offline`；`python tools/ai/workspace.py check` 无新增失败（含新守卫）。
 
 ## 5 自检
-- [ ] 已推送，提交号：
-- [ ] 验收 1、2 通过数与演示失败输出；验收 4 日志
-- [ ] `AiRwrSense`、`EwDfModel` 为顶层类，`AiRwrPicture` 为顶层 record，无内部类型
-- [ ] `DsAirSense.fcLocked` 只剩转调；`EwPodIndex` 改用 `EwDfModel` 后行为不变
-- [ ] 红线段已补入 BOUNDARIES
-- [ ] 与整合线冲突：`git merge-tree --write-tree origin/integrate-20261014 HEAD`（K3 也改雷达文件，但不碰本卡文件）
+- [x] 已推送，提交号：`origin/pl004-w4-ai-rwr@774b93d2735381b035475e3ebd3dc2c23cef01d7`
+- [x] 验收 1 `PASS 43`；验收 2 守卫 OK，植入读取与基线 `DsAirSense` 均失败；验收 4 游戏未运行
+- [x] `AiRwrSense`、`EwDfModel` 为顶层类，`AiRwrPicture` 为顶层 record，无内部类型
+- [x] `DsAirSense.fcLocked` 只剩转调；`EwPodIndex` 改用 `EwDfModel` 后行为不变
+- [x] 红线段已补入 BOUNDARIES（本分支）
+- [x] 与整合线冲突：`git merge-tree --write-tree origin/integrate-20261014 HEAD` 退出 0（树 `fdb4aae9a0c67e14b0b0e97190e7ffcfdd2050fc`）
 
 ## 6 结果（执行者填）
+
+**状态**：已推 `origin/pl004-w4-ai-rwr@774b93d2`。**编译通过**。验收 4 **运行待验**。不部署、不合整合线。
+
+**基线**：开工时整合线头 `70621cc`（W1 合入那一笔）。worktree `D:/5-w4`。推送时整合线已到 `16cd0415`，`merge-tree` 仍退出 0。
+
+**入口**：`AiRwrSense.sense` 每船 10 tick 才采样，先过 `TacticalBudget`；预算拒绝就回缓存，`ageTicks` 按采样时刻增长。敌方束罩住本船才退化（本船自己的吊舱、IFF 友军不算，不看 `hdn`）。`localized` 只在没被干扰且采样器 `locked` 时为真，这时才给 `emitterShipId` 和距离档（2000 内 NEAR、5000 内 MID、否则 FAR）。`AiRwrPicture` 没有 `Vec3`，也没有集合字段。`fcLockedNow` 是 `DsAirSense.fcLocked` 的原样搬家（照射脉冲 + `RadarRegistry`，不节流）；`DsAirSense.fcLocked` 只剩一行转调。`EwDfModel` 抽出吊舱 `:270-290` 的驻留（换源减半、丢失每拍 −2、fuzz 8/22、竖直 `4·(1−比例)`、`shipId*17 ^ time/8`），`EwPodIndex` 改调它。`armCue` 按 AI 船号各自记驻留，返回顶层 `AiArmCue`；驻留未满 `guess` 为 null。采样器只把已经算出的方位写入 `EwRwrOut.bearingDeg`，距离上限、抖动公式、扇区、`DF_*_TICKS` 没改。缓存挂在 `ServerEvents` 的维度卸载和停服；船从 `VsShipCache` 消失时 `releaseShip`。
+
+**守卫多出来的一处**：`carrier/CarrierStrikeTarget` 原先直接读 `RadarRegistry.getTrackingRadars`，守卫不能过。读表挪进 `AiRwrSense.nearestOwnTrackingLock`，只把选中的那一台锁交回去；附近方块实体那一段扫描没改。
+
+**验收 1** `python tools/ai/test_ai_rwr_sense.py`：`PASS 43`。演示：去掉干扰退化 → `enemy beam blinds`；去掉 10 tick 节流 → `second call does not sample`；`armCue` 直接返回 `nearestInCue` → `dwell not full`。
+
+**验收 2** `python tools/ai/check_ai_sense_guard.py`：`OK ai sense guard`。`ai/` 临时副本加 `RadiatingEmitterIndex.all(` 与 `SensorIlluminateIndex.highest(` → 失败。基线形状的 `DsAirSense` → 失败。`python tools/ai/workspace.py check`：`check=PASS`。
+
+**验收 3** 快照 13 参、18 参构造还在，五个新字段默认 `0 / 0 / -1 / false / 0`。`git diff` 里除 `FighterAirPilot` 和快照类本身，没有别的文件改 `DsSituationSnapshot` 调用。`python tools/ai/test_ds_v2_model.py`：`PASS 44 ds v2`。
+
+**验收 4** `/radar_diag airwr on|off` 已接上，默认关。打开后每次真正采样打一行 `[ai-rwr] FCR/sector=<n> localized=<bool>`。游戏没跑，**运行待验**。
+
+**验收 5** `compileJava --offline`：`BUILD SUCCESSFUL in 43s`，77 个警告，无错误。没跑 `reobfJar`。
+
+交 Fable 复审。EW-07 那两个低项没放进这个提交。
 
 ## 7 风险与未知
 - 采样器每次遍历全部辐射源，10 个 AI 船每 10 tick 一次 = 每秒 20 次遍历；若 EW-11 基准显示 MSPT 上升明显，把节流改为 20 tick 并记录。
