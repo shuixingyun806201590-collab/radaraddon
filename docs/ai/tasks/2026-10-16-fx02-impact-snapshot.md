@@ -4,7 +4,7 @@
 > 报告与事实不符、删验收、没推送说推送，扣分比返工重。
 > 本卡是 Minecraft 1.20.1 Forge 模组的游戏玩法：抛射物实体碰到方块/实体时记录一份碰撞数据，供体素方块破坏任务定位中心点和方向。所有数值都是游戏平衡用的抽象值。
 
-- 状态：代码已推 `fx02-impact-snapshot@c607866`（2026-10-16 Opus），待 Grok 4.6 编译与实测、Fable 代码审查、Astra 专责验收；未合整合线，未部署
+- 状态：代码已推 `fx02-impact-snapshot@c607866`（2026-10-16 Opus）；**Fable 代码审查：修后合，待编译**（合前必改 2 处 + 核对 1 处，见第 8 段）；待 Grok 4.6 编译与实测、Astra 专责验收；未合整合线，未部署
 - 来源：GPT 6 Astra 对 OP-01 的专责验收 2026-10-16（[OP-01 卡](2026-10-16-op01-backface-effect.md)第 8 段"GPT 专责验收"，阻塞 OP01-B1 / OP01-B2）。根源在 FX-01 A 的入口数据（已合 `integrate-20261014@03d7cca`），FX-01 的核心阶段和 OP-01 的背面阶段都要用，所以单独开卡，OP-01 叠在本卡之后合
 - 执行：Claude Opus 5.5 / 最高（写代码 + 纯函数/任务级测试，同 FX-01 分工）；编译与游戏实测：Grok 4.6 / xhigh；允许替代：无
 - 准入：执行者能推送 GitHub、能跑 `tools/ai/test_weapon_destruction.py`；编译者能在 `D:/5` `compileJava --offline` 并进复制实例
@@ -50,7 +50,7 @@
 
 ### D 入口消费（`WeaponDestruction.submitChecked`）
 - 开头 `ImpactSnapshot snap = source == null ? null : ImpactSnapshots.take(source, level.getGameTime())`。
-- **入射方向 `incident`**（新纯函数 `ImpactIncident.resolve(snap, currentDelta)`，同包顶层类）：快照有效且 `velocity` 长度² > 1e-6 → 用它；否则 `currentDelta` 长度² > 1e-6 → 用 `currentDelta`（没发生碰撞时速度没被父类改过）；都没有 → null。归一化后，有船时与 `direction` 一样转世界。
+- **入射方向 `incident`**（新纯函数 `ImpactIncident.resolve(snap, currentDelta)`，同包顶层类）：快照有效且 `velocity` 长度² > 1e-6 → 用它；否则 `currentDelta` 长度² > 1e-6 → 用 `currentDelta`（没发生碰撞时速度没被父类改过）；都没有 → null。归一化后，有船时与 `direction` 一样转世界。（Fable 代码审查裁定 10-16：抛射物速度本来就是世界系，**只在抛射物自己位于某船船坞内时**才转世界，不按被击船转；实现 `worldVector` 正确，本句以此为准。）
 - **中心点**（新纯函数 `ImpactIncident.center(snap, submitted)`）：快照有 `hit` 和 `face`，且 `hit` 与传入中心点相距 ≤ 2 格（同一坐标系下比较，防止把快照套到子事件/别处的事件上）→ 中心点 = `standoff(hit, face)`，**跳过 `ImpactPoint.refine`**；否则照旧走 `ImpactPoint.refine`。之后的"有船转世界"不变（TK-001）。
 - `direction` 的填法改一处：原来"传入方向为空时用 `getDeltaMovement()` 归一化"，改成用 `incident`（修掉被父类改写的情况）。**传入方向非空时 `direction` 不变**（锥形方向、贯通阶段语义都不动）。
 - `DestructionRequest` 新增字段 `@Nullable Vec3 incident`（世界坐标，单位向量）；`DestructionJob` 存读档加键 `incident`（旧档没有这个键 → null）。
@@ -149,3 +149,22 @@
 4. 第 2 段数字 64 → 59。
 非阻塞：船以 ≥10 m/s 航行时，世界速度与"相对船的入射"差几度，核心阶段的前方层用世界速度可接受；要精确可减去 `VS2ReflectionHelper.getPointWorldVelocity`，记第 7 段不做。`incident` 走 `BlastWorldPoint.worldOrNull` 之后的世界系，TK-001 不变量保住。
 
+**代码审查 2026-10-16 Fable 5.1 / 最高（`fx02-impact-snapshot@c607866`，基于 `b581de5`；A 档：destruction 包、TK-001、新 Mixin）：修后合，待编译。合前必改 2 处、核对 1 处。**
+
+本机复跑（Linux JDK 21）：`test_weapon_destruction.py` PASS 3210、`test_destruction_drops.py` 6、`test_munition_runtime.py` 70、`test_munition_registry.py` 65、`test_munition_farflight_runtime.py` 17，与第 5 段一致；演示 3 我自己复现：核心阶段改回读 `direction` → `axis broken x0..3=false,false,false,false` → `AssertionError: fx02-3 …`，还原后全过。
+
+**合前必改 ①（阻断）：快照中心点换到船坞系后，`direction` 被当成船坐标二次旋转。** 路径：`Agm2tansheEntity.onHitBlock :75-77` 传的是 `getX/Y/Z()`（**世界**实体位置），`Agm2explodeProcedure :58` 的 `jetDir = 船心世界位置 − origin`（世界向量）→ `coneBlast :45` → `directed` → `submitChecked`。改前：世界中心点经 `ImpactPoint.refine` 不动（非整数角 `:19`），`shipAt(世界点)` 为 null，`direction` 不转。改后：船上方块命中有快照 → `snapshotCenter :96-103` 把世界 `submitted` 转进船坞比距离（弹体位置离命中面 ≤ 弹速，通常 ≤2），返回**船坞系**的 `standoff` → `:63-68` 的 `ship!=null` 分支把世界系的 `direction` 再过一次 `directionToWorld(ship, …)`（`VsPhysics :107-113` 是船变换的旋转+缩放）。船只要有偏航/横滚，锥形方向与 FX-01 射流方向就转错——正是验收 8 ① 的场景。**改法**：`snapshotCenter` 返回与传入点同一坐标系的点——转进船坞比完距离后，若传入点原是世界点，用 `VsPhysics.pointToWorld(ship, c, false)` 转回（null → 返回 null 走旧 `refine`）；传入点本是船坞整数角的照旧返回船坞点。这样 `:63` 的分支只在原来会进的情况进，TK-001 不受影响（`pointToWorld(…,false)` 就是 `worldOrNull` 的第一条路）。验收 8 ① 请在**偏航 ≥45° 的船**上做，用 ② 加的字段核方向。
+
+**合前必改 ②（可核性）：`[weapon-destruction]` 行加 `inc=x,y,z` 与 `snap=face|vel|none`。** 验收 8 ①②③ 要 Astra 从日志判"中心点在侧面外、核心沿飞行方向、往墙的方向"，现在的 trace（`DestructionTrace :40`）只有中心点，没有方向，也看不出快照有没有生效。`inc=` 取 `request.incident()`；`snap=` 在 `submitChecked` 决定（`snapped!=null` → `face`，只拿到速度 → `vel`，无 → `none`），随 request 或 job 带到 trace。接在 `peak=… sub=…` 之后、`-> ok` 之前，不动已有字段。
+
+**合前核对 ③：`m_6532_` 必须在构建机用映射核。** 仓库里没有 SRG 映射文件，我无法核；`remap=false, require=0` 意味着名字错了 Mixin 在 reobf 包里**静默不生效**，dev 环境却因 `onHit` 正常。Grok 4.6 在 `D:/5` 的 ForgeGradle 缓存（`mcp_config` 的 `joined.tsrg` / `srg_to_official`）grep `Projectile` 的 `onHit`，把映射行贴第 6 段；游戏实测 ③ 的 trace 必须出现 `snap=vel`（或 ①② 的 `snap=face`），这是 Mixin 在生产包生效的唯一证据。
+
+**六个重点逐条**
+1. Mixin：`@Mixin(Projectile.class)`、`{"onHit","m_6532_"}`、HEAD、`remap=false, require=0`，与 `MixinAbstractArrowMunitionLife :62-179` 同款；只服务端、只 `com.yourname.radaraddon.` 类名、`MunitionRuntime.managed` 跳过 ✓。仓库没有实体覆写 `onHit(HitResult)`，HEAD 注入先于 `AbstractArrow.onHitEntity/onHitBlock` 改速度 ✓。方块命中走 `faceOf :66-74`：`from=position()`、`to=position()+delta`（HEAD 时都是碰撞前值），`shipAt(blockPos)` 非空就 `pointToLocal(…,false)` 转进船坞再 `segmentEntry`，不信 VS 的 `getDirection()`；地形才退回原版面 ✓（审卡第 1 条落实）。实体命中只记速度 ✓。
+2. runtime：`commitImpact :386-391`，`committing=true` 之后、`RepresentationAdapter.apply` 之前 ✓；速度 `state.velocity/20` 与 `RepresentationAdapter :29` 同单位 ✓；`contact.from/to` 世界扫掠、`hit().blockPos()` 船坞，同一 `faceOf` 转系 ✓；`contact==null`（实体命中）只记速度，与 Mixin 两点互不覆盖（runtime 弹的原版 `tick` 在 `MixinAbstractArrowMunitionLife` 被取消，不走 `onHit`）✓。
+3. `submitChecked`：`snapshotCenter` 先换系再比距离的思路对，但返回的坐标系与传入不同 → 必改 ①。`worldVector` 裁定：**实现对、卡措辞错**，已在第 3 段 D 加注；`incident` 只在弹体自己处于船坞时转世界。`direction` 只在为空时填 `incident`、贯通预算条件等价 ✓。`DestructionRequest` 第 8 字段 + 7 参构造 ✓；`WeaponDestructionService :149` 重建带 `incident` ✓；`:66/:82` 两处 7 参构造是地形/测试事件，`incident=null` 正确。存档 `incidentX/Y/Z`（`DestructionDomain.put :25`），`load` 按 `contains("incidentX")` ✓。
+4. `DestructionJob.core :164-168` 改读 `incident`，null 走"朝碰撞点往回看"兜底 ✓；`bore()` 射流仍沿 `direction`（卡定不动）✓。`coreJob` 夹具同时传 `incident=shot.normalize()`，FX-01 A 的断言一条未改，3186→3210 全是新增 ✓。
+5. 第 7 段"取出即删、只有第一个事件拿到快照"：**可以接受**。同一来源的主爆 id 固定为 `sourceId:main-blast`，第二次提交会被服务按 id 拒掉（`WeaponDestructionService :110` `duplicates++`）；`submit(…, childEvent)` 现在没有调用方传非 null；`withEntityDamage` 还有 `radaraddon_destruction_living` 一次性门。所以当前每个来源本来就只有一个破坏事件会被接受，快照给它正好。
+6. 验收 1–7：1 的斜向擦过、垂直、侧面、棱/角平局（`segmentEntry :51` 用 `near>enter` 严格比较，平局 x 先，注释写明）、格内/不交/短段 null、船坞量级坐标 ✓；2 的四种选择 ✓（`freshAt` 的 `now−tick≤2`，3 拍过期）；3 的 x 轴三层/第四层否 + 旧逻辑全 false ✓（"沿 z 不打通"不能单独断言——外露面规则下 z 向表面格本来就会破，x 向层数模式已经区分开，视为满足）；4 ✓；5 旧档无键读 null ✓；6 ✓；7 五个数与第 5 段一致 ✓。
+
+**非阻塞**：`MAX_CENTER_GAP=2` 对快弹偏紧（`AbstractArrow` 命中时实体位置还在面前最多一个弹速，`atStorage` 传实体位置的炮弹会因 >2 退回旧路，无回归只是没用上），可改 `2+|velocity|`，不在本卡硬要求。`segmentEntry` 把 `enter==0`（起点恰在面上）当格内，可接受。`Agm2explodeProcedure` 无目标船时 `fallbackDir` 读已改写的速度是锥形方向语义，第 7 段已交 Astra，不在本卡。
