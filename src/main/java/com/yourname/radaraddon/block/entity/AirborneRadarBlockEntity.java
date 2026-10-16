@@ -381,7 +381,7 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
         }
         e.tickCounter++;
         ServerLevel sl = (ServerLevel) level;
-        if (e.iffCode != 0 && e.tickCounter % 80 == 0) e.rebindIffRegistry();
+        if (e.tickCounter % 80 == 0) e.rebindIffRegistry();
         BlockPos rf = AntennaIndex.rfBlockOf(sl, pos);
         if (rf == null) {
             com.yourname.radaraddon.guidance.RadiatingEmitterIndex.remove(sl, pos);

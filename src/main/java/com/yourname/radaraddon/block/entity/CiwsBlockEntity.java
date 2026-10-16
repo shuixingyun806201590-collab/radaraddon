@@ -233,6 +233,12 @@ public class CiwsBlockEntity extends BlockEntity implements MenuProvider, CiwsTu
         }
     }
 
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        rebindIffRegistry();
+    }
+
     public void applyEcsVsPolicy(boolean engageHostileVs) {
         this.engageHostileVs = engageHostileVs;
     }
@@ -300,7 +306,7 @@ public class CiwsBlockEntity extends BlockEntity implements MenuProvider, CiwsTu
             return;
         }
         if (!(level instanceof ServerLevel sl) || !VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return;
-        if (be.iffCode != 0 && sl.getGameTime() % 80L == 0L) {
+        if (sl.getGameTime() % 80L == 0L) {
             be.rebindIffRegistry();
         }
         be.tickServer(sl, pos, state);

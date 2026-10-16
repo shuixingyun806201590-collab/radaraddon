@@ -15,19 +15,7 @@ public final class IffSavedData extends SavedData {
     public static final String NAME = "radaraddon_iff";
     public static final int VERSION = 1;
 
-    public static final class Entry {
-        public final int code;
-        public final String source;
-        public final long gameTime;
-
-        public Entry(int code, String source, long gameTime) {
-            this.code = code;
-            this.source = source == null ? "" : source;
-            this.gameTime = gameTime;
-        }
-    }
-
-    private final Map<Long, Entry> ships = new HashMap<>();
+    private final Map<Long, IffEntry> ships = new HashMap<>();
 
     public IffSavedData() {}
 
@@ -43,7 +31,7 @@ public final class IffSavedData extends SavedData {
             CompoundTag row = list.getCompound(i);
             long id = row.getLong("id");
             if (id == 0L) continue;
-            data.ships.put(id, new Entry(row.getInt("code"), row.getString("src"), row.getLong("t")));
+            data.ships.put(id, new IffEntry(row.getInt("code"), row.getString("src"), row.getLong("t")));
         }
         return data;
     }
@@ -52,8 +40,8 @@ public final class IffSavedData extends SavedData {
     public CompoundTag save(CompoundTag tag) {
         tag.putInt("v", VERSION);
         ListTag list = new ListTag();
-        for (Map.Entry<Long, Entry> e : ships.entrySet()) {
-            Entry row = e.getValue();
+        for (Map.Entry<Long, IffEntry> e : ships.entrySet()) {
+            IffEntry row = e.getValue();
             CompoundTag t = new CompoundTag();
             t.putLong("id", e.getKey());
             t.putInt("code", row.code);
@@ -65,16 +53,16 @@ public final class IffSavedData extends SavedData {
         return tag;
     }
 
-    public Entry find(long shipId) {
+    public IffEntry find(long shipId) {
         return ships.get(shipId);
     }
 
-    public void put(long shipId, Entry entry) {
+    public void put(long shipId, IffEntry entry) {
         ships.put(shipId, entry);
         setDirty();
     }
 
-    public void copyInto(Map<Long, Entry> dest) {
+    public void copyInto(Map<Long, IffEntry> dest) {
         dest.putAll(ships);
     }
 }

@@ -2276,8 +2276,8 @@ final class NavalFcSlewBridgeInner {
                 ? OrdinanceFirePlan.sam(GuidanceMode.PROPORTIONAL, sid, gpsAim)
                 : OrdinanceFirePlan.cic(board.highAngle, sid, gpsAim);
         long own = ownShip;
-        if (own != 0L && board.iffCode != 0) {
-            IffRegistry.setByPlayer(sl, own, board.iffCode, "navalfc@ship=" + own, null);
+        if (own != 0L) {
+            board.iffCode = NavalFcIffSync.adoptOnFire(sl, own, board.iffCode);
         }
         BlockPos fireAt = toFirePos(sl, pos);
         if (fireAt != null) {

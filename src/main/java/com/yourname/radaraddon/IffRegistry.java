@@ -22,7 +22,7 @@ public final class IffRegistry {
     public static final int CODE_MIN = 0;
     public static final int CODE_MAX = 9999;
 
-    private static final Map<ResourceKey<Level>, Map<Long, IffSavedData.Entry>> CACHE = new ConcurrentHashMap<>();
+    private static final Map<ResourceKey<Level>, Map<Long, IffEntry>> CACHE = new ConcurrentHashMap<>();
     private static final Set<ResourceKey<Level>> LOADED = ConcurrentHashMap.newKeySet();
     private static final Map<ResourceKey<Level>, Map<Long, Integer>> TRANSIENT = new ConcurrentHashMap<>();
     private static final Set<String> CONFLICTS = ConcurrentHashMap.newKeySet();
@@ -40,7 +40,7 @@ public final class IffRegistry {
         code = clamp(code);
         String src = source == null ? "" : source;
         ensure(level);
-        IffSavedData.Entry entry = new IffSavedData.Entry(code, src, level.getGameTime());
+        IffEntry entry = new IffEntry(code, src, level.getGameTime());
         cache(level).put(ship, entry);
         IffSavedData.get(level).put(ship, entry);
         String by = player == null ? "-" : player.getScoreboardName();
@@ -57,7 +57,7 @@ public final class IffRegistry {
         if (level == null || ship == 0L) return 0;
         blockCode = clamp(blockCode);
         ensure(level);
-        IffSavedData.Entry existing = cache(level).get(ship);
+        IffEntry existing = cache(level).get(ship);
         if (existing != null) {
             if (blockCode != 0 && blockCode != existing.code && CONFLICTS.add(conflictKey(level, ship))) {
                 AgentDebugLog.info("iff", "conflict",
@@ -69,7 +69,7 @@ public final class IffRegistry {
         }
         if (blockCode == 0) return 0;
         String src = source == null ? "" : source;
-        IffSavedData.Entry entry = new IffSavedData.Entry(blockCode, src, level.getGameTime());
+        IffEntry entry = new IffEntry(blockCode, src, level.getGameTime());
         cache(level).put(ship, entry);
         IffSavedData.get(level).put(ship, entry);
         return blockCode;
@@ -89,7 +89,7 @@ public final class IffRegistry {
     public static int get(ServerLevel level, long shipId) {
         if (level == null || shipId == 0L) return 0;
         ensure(level);
-        IffSavedData.Entry saved = cache(level).get(shipId);
+        IffEntry saved = cache(level).get(shipId);
         if (saved != null) return saved.code;
         Map<Long, Integer> trans = TRANSIENT.get(level.dimension());
         if (trans == null) return 0;
@@ -119,14 +119,14 @@ public final class IffRegistry {
         if (dim == null || LOADED.contains(dim)) return;
         synchronized (IffRegistry.class) {
             if (LOADED.contains(dim)) return;
-            Map<Long, IffSavedData.Entry> map = new ConcurrentHashMap<>();
+            Map<Long, IffEntry> map = new ConcurrentHashMap<>();
             IffSavedData.get(level).copyInto(map);
             CACHE.put(dim, map);
             LOADED.add(dim);
         }
     }
 
-    private static Map<Long, IffSavedData.Entry> cache(ServerLevel level) {
+    private static Map<Long, IffEntry> cache(ServerLevel level) {
         return CACHE.computeIfAbsent(level.dimension(), k -> new ConcurrentHashMap<>());
     }
 

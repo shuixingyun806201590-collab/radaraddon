@@ -300,7 +300,7 @@ public class SearchRadarBlockEntity extends BlockEntity implements MenuProvider 
             }
         }
         // 造船后晚到位：周期性把 BE 上的 IFF 写回注册表
-        if (entity.iffCode != 0 && entity.tickCounter % 80 == 0) {
+        if (entity.tickCounter % 80 == 0) {
             entity.rebindIffRegistry();
         }
         entity.tickCounter++;

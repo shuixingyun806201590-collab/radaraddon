@@ -35,7 +35,7 @@ SITES = [
     ("navalfc/NavalFcSlewBridgeInner.java",
      'board.iffCode = IffRegistry.adopt(sl, shipId, board.iffCode, "navalfc@ship="'),
     ("navalfc/NavalFcSlewBridgeInner.java",
-     'IffRegistry.setByPlayer(sl, own, board.iffCode, "navalfc@ship="'),
+     'board.iffCode = NavalFcIffSync.adoptOnFire(sl, own, board.iffCode)'),
     ("radionet/RadioStationPublish.java",
      'IffRegistry.setByPlayer(sl, shipId, c, "radiostation@ship="'),
     ("wingman/DroneStationBlockEntity.java",
@@ -269,11 +269,13 @@ public class IffRegistryHarness {
         case7();
         case8();
         case9();
+        caseFire();
         if (failed != 0) {
             System.out.println("FAILED " + failed);
             System.exit(1);
         }
         System.out.println("ALL PASS 9");
+        System.out.println("PASS fire path adoptOnFire");
     }
 
     static void case1() {
@@ -373,6 +375,13 @@ public class IffRegistryHarness {
         int adopted = IffRegistry.adopt(b, 11L, 1234, "searchradar@ship=11");
         check("9", adopted == 0 && IffRegistry.get(b, 11L) == 0);
     }
+
+    static void caseFire() {
+        ServerLevel level = fresh();
+        IffRegistry.setByPlayer(level, 9L, 4321, "searchradar@ship=9", null);
+        int board = com.yourname.radaraddon.navalfc.NavalFcIffSync.adoptOnFire(level, 9L, 1111);
+        check("fire", board == 4321 && IffRegistry.get(level, 9L) == 4321);
+    }
 }
 """
 
@@ -440,11 +449,15 @@ def main():
             dest = work / rel
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_text(body, encoding="utf-8")
-        for name in ("IffRegistry.java", "IffSavedData.java"):
+        for name in ("IffRegistry.java", "IffSavedData.java", "IffEntry.java"):
             src = SRC / "com/yourname/radaraddon" / name
             dest = work / "com/yourname/radaraddon" / name
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_text(src.read_text(encoding="utf-8"), encoding="utf-8")
+        fire_src = SRC / "com/yourname/radaraddon/navalfc/NavalFcIffSync.java"
+        fire_dest = work / "com/yourname/radaraddon/navalfc/NavalFcIffSync.java"
+        fire_dest.parent.mkdir(parents=True, exist_ok=True)
+        fire_dest.write_text(fire_src.read_text(encoding="utf-8"), encoding="utf-8")
         harness = work / "IffRegistryHarness.java"
         harness.write_text(HARNESS, encoding="utf-8")
         files = [str(p) for p in work.rglob("*.java")]

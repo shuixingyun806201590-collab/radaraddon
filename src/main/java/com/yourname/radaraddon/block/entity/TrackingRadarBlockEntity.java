@@ -335,7 +335,7 @@ public class TrackingRadarBlockEntity extends BlockEntity implements MenuProvide
 
         entity.tickCounter++;
 
-        if (entity.iffCode != 0 && entity.tickCounter % 80 == 0) {
+        if (entity.tickCounter % 80 == 0) {
             entity.rebindIffRegistry();
         }
 
