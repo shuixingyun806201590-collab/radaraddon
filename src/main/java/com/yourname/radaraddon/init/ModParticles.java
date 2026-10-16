@@ -54,4 +54,7 @@ public class ModParticles {
         PARTICLE_TYPES.register("warium_large_smoke_3", () -> new SimpleParticleType(true));
     public static final RegistryObject<SimpleParticleType> SONIC_BOOM_VAPOR =
         PARTICLE_TYPES.register("sonic_boom_vapor", () -> new SimpleParticleType(true));
+    /** OP-01 backface chips: cone of hot fragments behind a stopped hit. */
+    public static final RegistryObject<SimpleParticleType> BACKFACE_CHIP =
+        PARTICLE_TYPES.register("backface_chip", () -> new SimpleParticleType(true));
 }

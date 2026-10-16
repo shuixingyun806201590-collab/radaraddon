@@ -239,6 +239,8 @@ public class ClientSetup {
                 sprites -> new com.yourname.radaraddon.client.particle.WariumLargeSmokeParticle.Provider(sprites, 100f, 720));
         event.registerSpriteSet(ModParticles.SONIC_BOOM_VAPOR.get(),
                 com.yourname.radaraddon.client.particle.SonicBoomVaporParticle.Provider::new);
+        event.registerSpriteSet(ModParticles.BACKFACE_CHIP.get(),
+                com.yourname.radaraddon.client.particle.BackfaceChipParticle.Provider::new);
     }
 
     @SubscribeEvent

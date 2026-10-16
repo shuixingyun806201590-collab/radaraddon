@@ -360,6 +360,7 @@ public final class WeaponDestructionService extends SavedData {
             var level=owners.get(job);var service=get(level);long waits=job.waits;
             int before=job.commit;
             boolean done=job.step(service,level);visits++;if(job.commit>before)commits++;
+            if(job.bfFire){job.bfFire=false;BackfaceEffect.fire(level,job);}
             service.setDirty();if(job.waits>waits){blocked.add(job);service.jobs.remove(job);service.jobs.addLast(job);}
             if(done){
                 if(!job.contact)trace(level,job);
@@ -393,7 +394,7 @@ public final class WeaponDestructionService extends SavedData {
         var r=job.request;var c=r.center();
         String line=DestructionTrace.line(r.id().toString().substring(0,8),c.x,c.y,c.z,r.profile().power(),r.profile().rays(),
             ships.toString(),dropped.toString(),dosed,shipDosed,job.filtered,stale,job.broken,job.shipBroken,level.getGameTime()-job.createdTick,
-            peak,peakToughness,r.profile().penetration(),sub);
+            peak,peakToughness,r.profile().penetration(),sub,job.bfFound?job.bfR:0,job.bfK,job.bfWhy);
         Vec3 inc=r.incident();
         line=DestructionTrace.withImpact(line,inc!=null,inc==null?0:inc.x,inc==null?0:inc.y,inc==null?0:inc.z,r.snapshot());
         if(line==null)return;
@@ -425,7 +426,12 @@ public final class WeaponDestructionService extends SavedData {
         job.appliedBlocks.clear();
     }
 
-    private static Entity attackerOf(ServerLevel level,UUID id){
+    /** The blast's source entity, or its owner once the source has exploded and been removed. */
+    static Entity attackerOf(ServerLevel level,DestructionRequest request){
+        Entity attacker=attackerOf(level,request.source());
+        return attacker!=null?attacker:attackerOf(level,request.owner());
+    }
+    static Entity attackerOf(ServerLevel level,UUID id){
         if(level==null||id==null)return null;
         Entity found=level.getEntity(id);
         if(found!=null)return found;

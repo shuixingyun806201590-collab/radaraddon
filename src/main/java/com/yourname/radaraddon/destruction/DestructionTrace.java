@@ -19,16 +19,41 @@ public final class DestructionTrace {
                 shipBroken, ticks, 0, 0, 0, 0);
     }
 
+    public static String line(String id, double x, double y, double z, double power, int rays, String shipDomains,
+                              String droppedShips, int dosed, int shipDosed, int filtered, int stale, int broken,
+                              int shipBroken, long ticks, double peak, double peakToughness, double jet, int sub) {
+        return line(id, x, y, z, power, rays, shipDomains, droppedShips, dosed, shipDosed, filtered, stale, broken,
+                shipBroken, ticks, peak, peakToughness, jet, sub, 0, 0);
+    }
+
     /**
      * {@code peak}/{@code peakToughness}: the strongest dose on any cell and that block's CBC toughness (it breaks
      * at 10x). {@code sub}: cells dosed but under half a crack stage, not committed. A ground blast whose cells
      * were all {@code sub} is still reported (as no-dose, with its peak), so "only cracks" can be diagnosed.
+     * {@code bfRadius}/{@code bfK}: the backface effect (OP-01) radius and factor; radius 0 prints {@code bf=-}.
      */
     public static String line(String id, double x, double y, double z, double power, int rays, String shipDomains,
                               String droppedShips, int dosed, int shipDosed, int filtered, int stale, int broken,
-                              int shipBroken, long ticks, double peak, double peakToughness, double jet, int sub) {
+                              int shipBroken, long ticks, double peak, double peakToughness, double jet, int sub,
+                              double bfRadius, double bfK) {
+        return line(id, x, y, z, power, rays, shipDomains, droppedShips, dosed, shipDosed, filtered, stale, broken,
+                shipBroken, ticks, peak, peakToughness, jet, sub, bfRadius, bfK, "");
+    }
+
+    /**
+     * {@code bfWhy}: why a backface candidate (sourced, power >= 13) did not trigger ({@code through}, {@code thick},
+     * {@code liquid}, {@code unbreakable}, {@code weak}, {@code noincident}, ...). A candidate that triggered or met a stack
+     * always gets a line, ground blasts included, so the effect can be checked from the log; {@code nostack}
+     * (an air burst) does not force one.
+     */
+    public static String line(String id, double x, double y, double z, double power, int rays, String shipDomains,
+                              String droppedShips, int dosed, int shipDosed, int filtered, int stale, int broken,
+                              int shipBroken, long ticks, double peak, double peakToughness, double jet, int sub,
+                              double bfRadius, double bfK, String bfWhy) {
         boolean ship = !shipDomains.isEmpty() || !droppedShips.isEmpty() || shipDosed > 0;
-        if (!ship && (dosed == 0 && sub == 0 || broken > 0)) return null;
+        String why = bfWhy == null ? "" : bfWhy;
+        boolean backface = bfRadius > 0 || !why.isEmpty() && !"nostack".equals(why);
+        if (!ship && !backface && (dosed == 0 && sub == 0 || broken > 0)) return null;
         String verdict;
         if (!droppedShips.isEmpty() && shipDomains.isEmpty()) verdict = "ship-dropped";
         else if (dosed == 0) verdict = "no-dose";
@@ -37,8 +62,9 @@ public final class DestructionTrace {
         else if (ship && shipBroken == 0) verdict = "ship-unbroken";
         else verdict = "ok";
         return String.format(Locale.ROOT,
-                "[weapon-destruction] blast %s at %.1f %.1f %.1f power=%.1f rays=%d jet=%.0f ships=[%s] dropped=[%s] dosed=%d shipDosed=%d filtered=%d stale=%d broken=%d shipBroken=%d peak=%.0f/T%.1f sub=%d ticks=%d -> %s",
-                id, x, y, z, power, rays, jet, shipDomains, droppedShips, dosed, shipDosed, filtered, stale, broken, shipBroken, peak, peakToughness, sub, ticks, verdict);
+                "[weapon-destruction] blast %s at %.1f %.1f %.1f power=%.1f rays=%d jet=%.0f ships=[%s] dropped=[%s] dosed=%d shipDosed=%d filtered=%d stale=%d broken=%d shipBroken=%d peak=%.0f/T%.1f sub=%d bf=%s ticks=%d -> %s",
+                id, x, y, z, power, rays, jet, shipDomains, droppedShips, dosed, shipDosed, filtered, stale, broken, shipBroken, peak, peakToughness, sub,
+                bfRadius > 0 ? String.format(Locale.ROOT, "%.2f/%.2f", bfRadius, bfK) : why.isEmpty() ? "-" : "-:" + why, ticks, verdict);
     }
 
     /**

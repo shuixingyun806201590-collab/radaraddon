@@ -13,5 +13,6 @@ public final class MunitionDisplaySetup {
     @SubscribeEvent public static void setup(FMLClientSetupEvent event) {
         event.enqueueWork(() -> MunitionClientBridge.install(MunitionDisplay::accept,
                 MunitionDisplay::tracked, MunitionDisplay::apply));
+        event.enqueueWork(() -> MunitionClientBridge.installBackface(com.yourname.radaraddon.client.fx.BackfaceFx::accept));
     }
 }
