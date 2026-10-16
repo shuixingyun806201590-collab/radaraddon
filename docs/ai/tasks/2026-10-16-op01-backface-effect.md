@@ -130,6 +130,7 @@
   5. 扩散环画在 B 所在的**船体水平面**（舱内站立视角可见），隔墙靠深度测试遮挡，未按空气连通集裁剪；
   6. 粒子碎片自做碰撞（世界格 + 船体格），停住时冒 `SMOKE` 一缕，前 6 片（×品质）停处放 `SMALL_FLAME`；碎片每拍按船的位移平移，贴船走。
 - **审查必改已修（2026-10-16，`op01-backface@6ed1819`）**：`BackfaceEffect` 船域改用船的**当前**变换——背面点 `VsPhysics.pointToWorld(ship,bfCenter,false)`，实体脚下格 `VsPhysics.pointToLocal(ship,pos,false)`；`VsPhysics.shipById` 查不到船或变换为空时退回快照 `frame`。发包与 payload 不变。测试 3233 仍全过（此处为 MC 类型，桩测不到，靠游戏项⑤验）。第 7 段风险 4 已按审查改写。
+- **并入 FX-01 A 最新（2026-10-16）**：`op01-backface@114d4bb` = 合入 `fix-blast-20261015@9532c5e`（射流跳过核心已打通格）；`test_weapon_destruction.py` PASS 3235（3233 + A 支新增 2），`test_destruction_drops.py` PASS 6；对 `integrate-20261014@cd17eec` merge-tree 无冲突。**编译与实测以此提交为准。**
 - 本机已跑：`test_munition_runtime` 70、`test_munition_registry` 65、`test_munition_farflight_runtime` 17 全过；`test_ship_damage` 文本契约过（其 Java 段要 Windows JDK，本机跑不了）。
 
 ## 7 风险与未知
