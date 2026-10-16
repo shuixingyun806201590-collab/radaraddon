@@ -139,6 +139,10 @@ public class MagazineBlockEntity extends BlockEntity implements MenuProvider {
     }
 
     public void attachZone(java.util.UUID id) {
+        if (id != null && !id.equals(this.zoneId)) {
+            itemCap.invalidate();
+            itemCap = LazyOptional.of(() -> itemView);
+        }
         this.zoneId = id;
         this.controllerPos = worldPosition.immutable();
         this.formed = true;

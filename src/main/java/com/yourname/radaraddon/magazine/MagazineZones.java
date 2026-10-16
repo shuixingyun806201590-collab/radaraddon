@@ -161,6 +161,9 @@ public final class MagazineZones {
             }
             if (!left.isEmpty()) keep.pendingDrop.add(left);
         }
+        for (int i = 0; i < other.items.getSlots(); i++) {
+            other.items.setStackInSlot(i, ItemStack.EMPTY);
+        }
         for (int i = 0; i < com.yourname.radaraddon.magazine.MagazineReadyRack.COUNT; i++) {
             ItemStack s = other.rack.shells.getStackInSlot(i);
             if (s.isEmpty()) continue;
