@@ -18,6 +18,8 @@ public final class NetworkGuards {
     public static final double HANGAR_RANGE = 16.0;
     /** 航线看板 GUI：操作时须靠近打开的那块 route_board */
     public static final double ROUTE_BOARD_RANGE = 16.0;
+    /** 巨炮火控计算机：界面 stillValid 与操作包同一距离（同船/船体近旁仍由 ShipBlockAccess 放行）。 */
+    public static final double NAVAL_FC_RANGE = 8.0;
     public static final double COORD_ABS_MAX = 3.0e7;
 
     private NetworkGuards() {}
