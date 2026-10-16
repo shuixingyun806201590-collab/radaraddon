@@ -4,7 +4,7 @@
 > 零返工一次通过 +10 分（[scoreboard](../scoreboard.md)）。报告与事实不符、删验收、没推送说推送，扣分比返工重。
 > **本卡只让内核、显示、锁定读同一份"束内/烧穿"结论，不改任何干扰数值。** 主瓣/旁瓣、烧穿进内核是 K6（1.2）的事。
 
-- 状态：可开工（2026-10-15 Fable 返修复审通过；按第 3 段 H 三提交交付）
+- 状态：待审（2026-10-16 已推 `k3-jam-consistent`，未合整合线，未部署）
 - 来源：策划卡 [PL-005](../plans/PL-005-radar-core-20261015.md) K3（用户 2026-10-15 拍板：K1–K3 在 1.1 期间开；先选"显示读内核"）
 - 执行：Grok 4.7 / xhigh（本机）；允许替代：无
 - 准入：**K1 已合进整合线**（[K1 黄金场景测试](2026-10-15-k1-radar-golden-tests.md) 在树上且全绿）；本机 D:/5 能 `compileJava --offline`、`reobfJar --offline`（含 sealCores）、能进游戏（要两名玩家或一名玩家 + 一艘带吊舱的船）、能推送 GitHub；做不到不许接
@@ -119,19 +119,77 @@ static boolean burnLamp(RadarJamVerdict v, boolean targetBurn)
 - 游戏内检查项（交整合卡清单；A 船装吊舱开压制，B 是被压的一方）：a) A 指定 B 的雷达、B 距 A 300 格且在束内：B 搜索屏 JAM、敌方点消失；B 跟踪雷达 STT 点 A 的船锁不上；B 已有的锁 5 秒内掉；B 机载雷达点锁也锁不上。b) B 距 A 1000 格（束外）再指定：B 屏不显示 JAM，A 的船照常显示、照常能锁，距离与没开干扰时一样。c) A 以高接近率冲向 B（HDN）：B 屏上 A 的船照常显示，锁保持，BT 灯亮。d) 不开干扰，B 跟踪雷达锁一条 200 格内高速冲来、没做 39 机动的船：BT 灯亮。e) B 的飞机飞进敌方地面干扰站罩（离站 100–480 格）：机载屏 JAM、锁不上；同 IFF 的站或离站 80 格内：不 JAM、目标不变淡。f) B 的舰载搜索雷达停在敌方地面站罩里：不 JAM，目标距离与站外一样。g) `/radarsight` 的雷达火花与屏上 JAM 同步。
 
 ## 5 自检（交付前逐条勾）
-- [ ] 已推送，提交号：
-- [ ] 开工基线（K1 合入后的整合线提交号）写在第 6 段
-- [ ] 编译通过（命令 + 输出末几行）
-- [ ] K1 黄金测试与本卡测试全跑，各自通过数；失败照实写
-- [ ] 验收 1 的演示在 `b1008b4` 上不一致（贴输出）
-- [ ] `git grep` 贴出：三个雷达方块实体、`SensorScanOps.toAirborne`、`RadarSightServer:496–603` 里不再出现 `JammingRegistry.isJamming/isVictimJammed`、`EwJamEval.at`、`GroundEwIndex.isAirJammed`、`AiGroundEwIndex.isJammed`、`epGst(…, 0, false)`；`tryJamLock` 两处保留（这是给审查者看的清单，不算测试）
-- [ ] Work 里无 MC 类型、无内部类/匿名类；新类都是顶层类；`RadarKernel` 加了 MethodHandle
-- [ ] 无吞异常；新瞬态字段不进 NBT
-- [ ] 协议 / 存档键 / 注册 ID：未改
-- [ ] 与整合线冲突文件（`git merge-tree --write-tree origin/integrate-20261014 HEAD`）
-- [ ] 没碰"不许碰"清单（`git diff --stat` 贴出）
+- [x] 已推送 `origin/k3-jam-consistent`：`3f7ae3019a3823353c84e8c70f0e52e632b068ab`、`ae549122d6307a5d632df414eab4cf06040c9bc7`、`682a946355987b344d11e076f2df247fcb6e99b0`
+- [x] 开工基线写在第 6 段
+- [x] 编译通过（命令 + 输出末几行在第 6 段）
+- [x] K1 黄金 PASS 2254；本卡测试 PASS。第 2 个提交后没有单独再跑黄金（内核公式没改）。失败：无
+- [x] 验收 1 的 `b1008b4` 演示已贴在第 6 段
+- [ ] `git grep` 没有完全消失。三个方块实体和 `RadarSightServer` 496–603 里，那些显示/锁定调用已经不在。`tryJamLock` 还在跟踪 `lock`（`:987`）和机载 `applyLock`（`:1073`）；机载 `forceLockId`（`:2004`）原有的那处没动。`toAirborne(RadarFrame, Vec3, RadarJamVerdict)` 里没有那些调用。同名旧重载（`SensorScanOps.java:265,269`）仍有 `GroundEwIndex.isAirJammed` 和 `JammingRegistry.isJamming`，因为 `WingmanSensorTick` 还在调它，第 3 段 G 不许改僚机文件。`fillJamFields`（`:312`）仍调 `AiGroundEwIndex.isJammed`，这是第 3 段 E 规定的致盲入口。`RadarSightServer:407` 的 `EwJamEval.at` 在 `:390-407`，按卡不动。机载 `isBurnThroughActive`（`:347`）仍是 `epGst(d, 0, man39)`，不是 `epGst(…, 0, false)`，按卡不删。所以这一条不能勾成“`toAirborne` 里完全没有”
+- [x] `RadarKernelWork` 无 `net.minecraft`、无内部类/匿名类（只有顶层类）；`RadarJamVerdict` / `RadarJamRules` / `JamLockState` 都是顶层类；`RadarKernel` 的 MethodHandle 在第 1 个提交
+- [x] 本卡没有新增吞异常。`lastJam`、`lastTargetBurn`、`burnByTarget` 只是瞬态字段，三个方块实体的 `saveAdditional` / `load` 没有写它们
+- [x] 协议主通道、EO 通道、存档键、注册 ID 未改（diff 没碰到这些文件）
+- [x] `git merge-tree --write-tree origin/integrate-20261014 HEAD` 退出码 0，写出树 `f52ea3bd2a00d0d098656142d2f8167228768515`，无冲突
+- [x] 没碰不许碰清单。`git diff --stat cd17eec...HEAD` 见第 6 段
 
 ## 6 结果（执行者填）
+
+开工基线：`integrate-20261014` `cd17eecf9e7120c478edef6d6d67bcc294ba9f50`（K2 已合入）。改代码前 K1 黄金已是 PASS 2254，sha256 `79a0cd001030514f3933cd912be986eb5b8e0f1fd4468766898adb3898c4dab7`。
+
+三个提交都在 `k3-jam-consistent`，已推送，未合整合线：
+
+1. `3f7ae3019a3823353c84e8c70f0e52e632b068ab` 内核、结论类、规则、测试
+2. `ae549122d6307a5d632df414eab4cf06040c9bc7` 搜索雷达
+3. `682a946355987b344d11e076f2df247fcb6e99b0` 跟踪雷达、机载雷达、瞄准镜
+
+没有 S8 提交。现有黄金场景仍走 6 参构造（`KIND_NOISE`），`toT * 0.002` 仍只出现一次。第 3 个提交前再跑黄金，哈希不变。
+
+编译（`D:\5-k3`，`JAVA_TOOL_OPTIONS=-Xmx1024m`，未部署）：
+
+- `compileJava --offline`：`BUILD SUCCESSFUL in 46s`
+- `reobfJar --offline`（含 `sealCores`）：`sealed D:\5-k3\build\libs\early-warning-1.0.0.jar`，`BUILD SUCCESSFUL in 1m 25s`
+
+包内有 `assets/radaraddon/seal/r.dat`、`f.dat`、`p.dat`（不在 jar 根上）。没有 `RadarKernelWork.class`、`PropagationChannelWork.class`、`FlightKernelWork.class`。有 `RadarJamVerdict.class`、`RadarJamRules.class`、`JamLockState.class`，`ClutterRayPlan.class` 仍在。没有把 jar 拷进三个整合包。
+
+本卡测试（第 3 个提交的工作树，`tools/ai/test_radar_jam_consistency.py`）通过。输出：
+
+```
+snr band y=70.0 r=750.0 clean=8.069047 jammed=4.1168604
+none inBeam=false hdn=false dome=false blind=false state=CLEAR suppressed=false anyJam=false burn=false clean=8.069047 jammed=8.069047 ratio=1
+A inBeam=false hdn=false dome=false blind=false state=CLEAR suppressed=false anyJam=false burn=false clean=8.069047 jammed=8.069047 ratio=1
+A covers=false
+B inBeam=false hdn=false dome=false blind=false state=CLEAR suppressed=false anyJam=false burn=false clean=8.069047 jammed=8.069047 ratio=1
+B covers=false
+C-iff inBeam=false hdn=false dome=false blind=false state=CLEAR suppressed=false anyJam=false burn=false clean=8.069047 jammed=8.069047 ratio=1
+C-near inBeam=false hdn=false dome=false blind=false state=CLEAR suppressed=false anyJam=false burn=false clean=8.069047 jammed=8.069047 ratio=1
+D inBeam=false hdn=false dome=false blind=false state=CLEAR suppressed=false anyJam=false burn=false clean=8.069047 jammed=8.069047 ratio=1
+D ship dome=false while aircraft index=true
+air300 inBeam=false hdn=false dome=true blind=false state=DOME suppressed=true anyJam=true burn=false clean=8.069047 jammed=5.8172197 ratio<1
+E lockBurn=true displayFormula=false
+E inBeam=false hdn=false dome=false blind=false state=CLEAR suppressed=false anyJam=false burn=true clean=8.069047 jammed=8.069047 ratio=1
+F inBeam=true hdn=false dome=false blind=false state=BEAM suppressed=true anyJam=true burn=false clean=8.069047 jammed=4.1168604 ratio<1
+G inBeam=true hdn=false dome=false blind=false state=BEAM suppressed=true anyJam=true burn=false clean=8.069047 jammed=4.1168604 ratio<1
+H inBeam=true hdn=true dome=false blind=false state=CLEAR suppressed=false anyJam=true burn=true clean=8.069047 jammed=4.1168604 ratio<1
+blind inBeam=false hdn=false dome=false blind=true state=BLIND suppressed=true anyJam=true burn=false clean=8.069047 jammed=8.069047 ratio=1
+pitbullA inBeam=false hdn=false dome=false blind=false state=CLEAR suppressed=false anyJam=false burn=false clean=8.069047 jammed=4.1168604 ratio<1
+pastRange inBeam=true hdn=false dome=false blind=false state=BEAM suppressed=true anyJam=true burn=false clean=8.069047 jammed=8.069047 ratio=1
+covers 5000 match
+hdn 200 match strongest-power
+dome table 48 match GroundEwIndex
+lockBurn 300 match epGst expression
+merge keeps jam
+same-tick snapshot ignores live collect
+stale snapshot uses collectJams inBeam=true jammer=7
+fillSearch lastJam == jamVerdict inBeam=true suppressed=true
+tracking air=false blind=true; toAirborne follows suppressed
+PASS k3 jam
+OLD A clean=8.069047 jammed=4.1168604 ratio<1
+OLD D clean=8.069047 jammed=5.8172197 ratio<1
+PASS old jam demo
+```
+
+K1 黄金：`PASS 2254 cases, 9 scenarios, compile 1.671 s, run 6.286 s`，sha256 与基线相同。状态：编译通过；黄金和本卡测试已跑；游戏内 a–g **运行待验**。`AGENTS_DEV_ENV.md` 写明 userdev `runServer` 因 VS mixin 的 SRG 名起不来。没有复制实例进游戏，没有编造耗时或截图。本卡没有做内核耗时对比。
+
+`git diff --stat cd17eec...HEAD`：19 个文件，+1568 / −124。动的是三个雷达方块实体、`EwBurnThrough.lockBurn`、`RadarSightServer` 火花和 HDN、`SensorPlatform.collectJams`、`SensorScanOps`、内核结论与规则、本卡测试。没有改 `JammingRegistry`、`EwJamSpot`、`EwJamEval`、`GroundEwIndex`、`AiGroundEwIndex`、干扰机、AI、僚机、导引头、包字段或杂波 `ranges`。
 
 ## 7 风险与未知
 - **玩家能感到的行为变化**（都是"显示读内核"的直接结果，写卡人建议接受，待用户确认）：STT 在束内不再能先锁上（原注释"v3.5 STT 不受干扰"作废）；机载雷达在束内不再能锁住标了 JAM 的目标；HDN 时机载屏不再藏目标；BT 灯开始会亮；舰载雷达在敌方地面站罩里不再被内核压噪；吊舱指定束长外的雷达不再在瞄准点附近压噪；跟踪雷达在束内时跟踪角按 15° 算质量（以前按 30°，反正都在掉锁）。
@@ -146,6 +204,15 @@ static boolean burnLamp(RadarJamVerdict v, boolean targetBurn)
 - 接受"显示读内核"带来的全部行为变化：跟踪雷达在束内不再能先锁上；机载雷达不再能锁住标了 JAM 的目标；HDN 时机载屏不再藏目标；BT 灯会亮；舰载雷达不再被地面站罩压噪；吊舱束长外的雷达不再在瞄准点附近被压噪。实测清单写明这些是一致性修正，不是回归。
 - 范围不扩大：主动雷达导引头、AI 选目标、僚机、AAM 导引头、AI 机炮仍按旧规则，留给 K6 或导引头卡。
 - 每目标烧穿留在外层（`EwBurnThrough`），进内核留给 K6。
+
+交付时补记（2026-10-16，不是改设计）：
+
+- `isBurnThroughActive` 留下。它没有调用方，公式仍是 `epGst(d, 0, man39)`。
+- `SensorCore.snapshot()` 在没人发布过时给出 `gameTime == 0` 的空快照。世界也停在第 0 拍时，`jamVerdict` 会把这份空快照当成同拍，不再 `collectJams`。按卡上的相等判断原样留下。
+- `fillAirborne` 按卡把 `air=true`、`blind=true` 写进查询。僚机扫描也调用 `fillAirborne`，所以僚机的内核查询会带上罩和致盲；僚机画面上的 `jammed` 仍走旧的 `toAirborne` 重载。僚机文件没有改。
+- `lockState` 补了卡上的 `targetBurn` 参数。判定树不读它，烧穿灯走 `burnLamp`。
+- 搜索雷达未绑定天线或被淹没时把 `lastJam` 清成 `NONE`，避免后面的状态包沿用上一拍。卡点名的是三处 `jammed`，这是为了那三处不读到旧结论。
+- 游戏内 a–g 运行待验。清单里的行为变化（STT 不再先锁上、机载不再锁住标了 JAM 的目标、HDN 不再藏点、BT 灯会亮、舰载搜索不被敌方地面罩压噪、束长外不再在瞄准点附近压噪）是一致性修正，进游戏后按这个口径看，不要当成回归。
 
 ## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）
 
