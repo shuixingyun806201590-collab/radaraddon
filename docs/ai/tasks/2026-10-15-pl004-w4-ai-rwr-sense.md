@@ -3,7 +3,7 @@
 > 给执行者：这是红线卡。AI 对辐射源的全部认知只能来自本卡的一个入口；任何绕过它直接读辐射源索引 / 照射表的 AI 代码，审查按阻断处理（[边界约定](../BOUNDARIES.md)「AI 感知公平」：方位、种类、粗距离）。
 > 零返工一次通过 +10；违反红线 −10。
 
-- 状态：**已交付，待 Fable 复审**（`pl004-w4-ai-rwr@774b93d2`）；未部署；验收 4 运行待验
+- 状态：**Opus 代码细节两处必改已由 Opus 直接修**（`pl004-w4-ai-rwr@1b51008`，用户 10-16 指示"发现的 bug 直接修"）；待 Fable 公平/红线审查后合；待本机 `compileJava`；未部署；验收 4 运行待验
 - 来源：[PL-004](../plans/PL-004-ai-strike-20261015.md) W4
 - 执行：Grok 4.7 / xhigh（本机）；允许替代：无（用户 2026-10-16：无 Sonnet）
 - 准入：本机 `compileJava --offline`；能跑 `tools/ai/test_tactical.py`（用 `JAVA_HOME` + 无后缀 javac 的副本也可）
@@ -110,4 +110,6 @@ AI 机/船知道"有雷达在照我、大概在哪个方向、是搜索还是火
 - **必改①（中高，AI 比玩家多知道）：`finishArm` 定位一次后 `dwell.hasDesignate = true` 再也不清。** 玩家吊舱里 `hasDesignate` 是操作员**本拍**有没有手动指定（`EwPodIndex :65` 每拍先清零）；这里被当成"曾经定位过"。结果 `EwDfModel.step` 在 `hit=false` 时走"有指定且远"分支，`locked=true`、`emitterShipId=dfShip` 永远成立：敌方雷达关机或离开锥内之后，AI 的 `armCue` 仍然给出"已定位 + 最后猜测点"，而玩家同样情况下驻留每拍 −2、立即失去定位。改：AI 没有操作员指定，`finishArm` 一律传 `hasDesignate=false`（删掉 `dwell.hasDesignate` 字段或不再置真），让丢失走玩家同款衰减；补用例"定位满后源消失 1 拍 → `localized=false`、`guess` 不再给出，再出现时按换源/同源规则恢复"。是否允许 AI 保留"最后已知方位"（只给方位、不给定位），交 Fable 按红线定。
 - **必改②（中）测试不能在别的机器上跑**：`test_ai_rwr_sense.py:8,427` 写死 `C:\Program Files\BellSoft\…` 与 `javac.exe`。照 W1/EW-10 的做法按 `--jdk`、`JAVA_HOME`、`which javac` 查找，无 `.exe` 后缀。
 - 低：`armCue` 在被敌方束罩住时直接返回 null，没推进驻留（解除干扰后驻留原样恢复）；建议罩住时也按"无命中"衰减，与玩家吊舱被压制时一致——随必改①一起按 Fable 意见定。
+
+**审查者直接修 2026-10-16 Claude Opus 5.5（用户指示，`774b93d..1b51008`）**：① `finishArm` 调 `EwDfModel.step` 一律传 `hasDesignate=false, far=false`，删掉 `AiRwrDwell.hasDesignate`；源消失的那一拍按玩家吊舱规则每拍 −2 并立即 `localized=false`、`guess=null`，且本拍没听到源时方位给 `NaN`（只在正在听到时给驻留中的粗方位）。被敌方束罩住时驻留按"没听到"衰减后返回 null。② `test_ai_rwr_sense.py` 改用 `--jdk` → `JAVA_HOME` → `PATH` 找 `javac/java`（有无 `.exe` 都行）。测试新增"定位满后源消失 1 拍 → 失去定位、无猜测点、无方位"，`PASS 44`；新增演示（把两参改回 `true, true`）按预期失败，原有四个演示照旧失败；`check_ai_sense_guard.py` OK。**是否允许 AI 保留"最后已知方位"由 Fable 按红线定**——若允许，只需在 `!present` 分支返回 `bearingOf(ownPos, dwell.guess)`，定位仍不保留。本环境未跑 Gradle，`compileJava` 交本机。
 
