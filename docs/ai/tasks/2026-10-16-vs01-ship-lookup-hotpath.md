@@ -3,7 +3,7 @@
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 > 零返工一次通过 +10 分（[scoreboard](../scoreboard.md)）。报告与事实不符、删验收、没推送说推送，扣分比返工重。
 
-- 状态：可开工（2026-10-16 Fable 审卡通过；作者改三处文字见第 8 段，不复审）
+- 状态：可开工（2026-10-16 Fable 审卡通过；作者已按第 8 段改三处：B 加持续检查、C 按首次成功调用开预判、第 2 段改实数）
 - 来源：用户 2026-10-16（借鉴外部模组 Bons and Furious 的 VS 查询优化思路；该模组 GPL-3.0，**只借思路、不抄代码**，见第 3 段"明确不做"）
 - 执行：Grok 4.7 / xhigh（本机）；允许替代：无
 - 准入：本机 `D:/5` 能 `compileJava --offline`、`reobfJar --offline`（含 sealCores）、能进游戏（单人 + 专用服各一次）、能推送 GitHub；能用 `javap` 读本机 VS `2.3.0-beta.10` jar；做不到不许接
@@ -17,7 +17,7 @@
 世界坐标（地面、海面、岸上）的"这里有没有船"查询，不再每次反射调用 VS，只用整数运算判断"不在船坞带里 → 没有船"。结果和现在**一模一样**，只是更快。玩家看到的是：岸基雷达多、爆炸逐格拆块、多架 AI 飞机时 MSPT 更低；功能上什么都不变。
 
 ## 2 已证事实（文件:行号，基线 `cd17eec`）
-- 全模组查船几乎都走一个入口：`VS2ReflectionHelper.getShipManagingPos` / `getLoadedShipManagingPos` 共 380 处调用，`VsPhysics.shipAt` 62 处；直接调 `VSGameUtilsKt.getShip*ManagingPos` 的只有 `VS2ReflectionHelper` 自己 1 处。
+- 全模组查船几乎都走一个入口：`grep` 出 `VS2ReflectionHelper.getShipManagingPos` / `getLoadedShipManagingPos` 共 402 行、`VsPhysics.shipAt` 77 行（都含定义与注释行，实际调用点约 380 / 60）；直接调 `VSGameUtilsKt.getShip*ManagingPos` 的只有 `VS2ReflectionHelper` 自己 1 处。
 - `VsPhysics.shipAt`（`vs2/VsPhysics.java:21-24`）先调 `getLoadedShipManagingPos`，为空再调 `getShipManagingPos`。
 - `getLoadedShipManagingPos`（`vs2/VS2ReflectionHelper.java:1360-1373`）**没有缓存**：每次先反射 `getShipObjectManagingPos(ServerLevel,Vec3i)`，再反射 `getShipObjectManagingPos(Level,Vec3i)`，都为空再落到 `getShipManagingPos`。所以世界坐标每查一次 `shipAt`，至少 2 次 `Method.invoke`，再加一次缓存查找。
 - `getShipManagingPos`（`:1256-1264`）有本 tick 位置缓存 `POS_CACHE`（`:606-612`），用 `HashMap<Long,Object>`，每次查找和写入都把 `long` 装箱成 `Long`；没命中就走 `lookupShipManagingPosUncached`（`:1290-1351`），按顺序最多反射 4 个 VS 方法。
@@ -38,6 +38,7 @@
 ### B 启动自检（同一类，或 `VS2ReflectionHelper` 内的私有方法）
 - VS 反射初始化成功、`m_isChunkInShipyardCompanion` 存在时，在首次查询前跑一次自检：对一组固定样本（每条边界 ±1 区块、四个角、原点附近、典型船坞坐标 ~(2.8e7/16) 附近、`±100000/16` 附近，共不少于 64 点），比较 `ShipyardBand.maybeShipyardChunk` 与 VS 的 `isChunkInShipyardCompanion`。
 - 判据：只要有一点 **VS 说在船坞带、纯函数说不在**，就 `disable(...)`，打一条 WARN（写明第一处不一致的坐标），之后全程回到旧路径。反过来（纯函数说可能在、VS 说不在）允许，只是少省一点。
+- **持续检查（真船是最终判据）**：`ensureIndex` 每 tick 往 `chunkToShip` 放区块时（`VS2ReflectionHelper.java:738`、`:758`），对每个放入的区块断言 `ShipyardBand.maybeShipyardChunk(cx, cz)` 为 true；任一为 false 就 `disable("loaded ship outside band at cx,cz")` 并打一条 WARN（只打一次）。成本是每 tick 几十次整数比较。固定样本只能证明在样本点上包住 VS 的带，这条防的是常数核错到和 VS 的带不相交。
 - 没有 companion 方法时，不装入常数（`maybeShipyard*` 永远 true），等于本卡不生效。
 
 ### C 两个查询入口加预判（`VS2ReflectionHelper`）
@@ -45,7 +46,7 @@
   ```java
   if (vsApiResolved() && !ShipyardBand.maybeShipyardBlock(pos.getX(), pos.getZ())) { LookupStats.prechecked(); return null; }
   ```
-  `vsApiResolved()` = 第 2 段说的四个 `m_vsGetShipManagingPos*` 里至少一个非 null（在初始化时算好存成字段）。四个都没解析到（专用服退化）时**不预判**，保持旧的兜底路径原样。
+  `vsApiResolved()` 读一个 `volatile boolean` 字段，**在 `lookupShipManagingPosUncached` 或 `getLoadedShipManagingPos` 里任一次 VS 查船反射 `invoke` 成功返回（不抛，结果可以是 null）之后才置 true**，之后不再置回。方法解析到了但每次调用都抛（签名不符的退化）时，旧路径会走世界盒兜底，此时字段一直是 false，**不预判**，与旧行为等价。四个方法都没解析到（专用服退化）同理不预判，旧的兜底路径原样保留。
 - 依据：第 2 段已证，VS API 可用时世界坐标的旧结果一定是 null（`:1324-1328`），船坞带外的坐标也不在任何船坞区块里，所以预判和旧结果等价。审查按这一条核等价性。
 - 预判不写 `POS_CACHE`（省掉一次写入）。
 
@@ -56,7 +57,7 @@
 ### E 计数与诊断（新顶层类 `com.yourname.radaraddon.vs2.LookupStats` + 诊断子命令）
 - `LookupStats`：`LongAdder` 计数——`prechecked`（预判直接返回）、`cacheHit`、`reflectCalls`（每一次 `Method.invoke` 查船都 +1）、`loadedCalls`。`static String report()`、`static void reset()`；只在服务端线程用，不进存档，停服时 `reset()`。
 - 在 `RadarDiagCommands` 的 `radar_diag` 字面量下加 `vslookup`（显示 `report()` 和 `ShipyardBand.status()`）与 `vslookup reset`。注意 [W4](2026-10-15-pl004-w4-ai-rwr-sense.md) 和 K2 也在同一字面量下追加 `.then(...)`，合并时保留各方。
-- 再加 `vslookup selftest <n>`（OP 权限）：在执行者所在维度、玩家周围 ±512 格与船坞带边界附近随机取 `n` 个 `BlockPos`，对每点分别算"新入口结果"和"跳过预判、强制走旧路径的结果"（加一个仅此命令用的私有参数，不改公开签名），输出不一致数量和第一处坐标。
+- 再加 `vslookup selftest <n>`（OP 权限）：在执行者所在维度、玩家周围 ±512 格与船坞带边界附近随机取 `n` 个 `BlockPos`，对每点分别算"新入口结果"和"跳过预判、强制走旧路径的结果"（加一个仅此命令用的私有参数，不改公开签名），输出不一致数量和第一处坐标。"强制旧路径"只绕过预判，**仍可读 `POS_CACHE`**（预判不写缓存，缓存里只有反射结果），执行者在第 6 段写明这一点。
 
 ### 明确不做
 - **不抄 Bons and Furious 的任何代码**（GPL-3.0，我们是 MIT 且发行包要 sealCores）。提交说明和注释里不许出现它的类名或代码片段；可以写"思路参考公开的 VS 查询优化讨论"。
