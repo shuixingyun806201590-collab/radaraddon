@@ -5,7 +5,16 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 V2 = ROOT / "src/main/java/com/yourname/radaraddon/deadlystrike/v2"
-JDK = Path(r"C:\Program Files\BellSoft\LibericaJDK-17\bin")
+import os
+JDK = Path(os.environ.get("JAVA_HOME", r"C:\Program Files\BellSoft\LibericaJDK-17")) / "bin"
+
+
+def tool(name):
+    for exe in (JDK / (name + ".exe"), JDK / name):
+        if exe.exists():
+            return str(exe)
+    return name
+
 HARNESS = r"""
 import com.yourname.radaraddon.deadlystrike.v2.*;
 import com.yourname.radaraddon.deadlystrike.v2.blocks.*;
@@ -38,6 +47,32 @@ public class JointOpsTest {
 
     check(DsJointLogic.bitten(0, 0, 0, 0, 0, 1, 0, 0, -50, 0, 0, 1, 400), "J1 rear + pointed-at is bitten");
     check(!DsJointLogic.bitten(0, 0, 0, 0, 0, 1, 0, 0, 50, 0, 0, 1, 400), "J1 nose-on contact is not bitten");
+    // Tail cone: nose +z, enemy behind within 45 deg and 150 blocks.
+    check(DsJointLogic.inTailCone(0, 0, 0, 0, 0, 1, 0, 0, -100, 150, 45), "tail cone: dead six at 100");
+    check(DsJointLogic.inTailCone(0, 0, 0, 0, 0, 1, 60, 0, -100, 150, 45), "tail cone: 31 deg off six");
+    check(!DsJointLogic.inTailCone(0, 0, 0, 0, 0, 1, 120, 0, -100, 150, 45), "tail cone: 50 deg off six is outside");
+    check(!DsJointLogic.inTailCone(0, 0, 0, 0, 0, 1, 0, 0, -160, 150, 45), "tail cone: 160 blocks is too far");
+    check(!DsJointLogic.inTailCone(0, 0, 0, 0, 0, 1, 0, 0, 100, 150, 45), "tail cone: in front is not the tail");
+    // Fairness gate: unseen, unheld, unlocalized enemies never count.
+    check(!DsJointLogic.known(false, false, 100, false), "fair: behind a hill and not held is unknown");
+    check(!DsJointLogic.known(false, false, 250, true), "fair: beyond visual range and not held is unknown");
+    check(DsJointLogic.known(false, false, 100, true), "fair: visible within 200 is known");
+    check(DsJointLogic.known(true, false, 390, false), "fair: held air contact is known");
+    check(DsJointLogic.known(false, true, 390, false), "fair: localized RWR emitter is known");
+    // Tail hold: 3 s (60 ticks) continuous; a gap > 40 ticks restarts; leaving the cone resets.
+    DsTailHold.clearAll();
+    long held = 0;
+    for (long t = 100; t <= 160; t += 10) held = DsTailHold.update(1L, 2L, true, t);
+    check(held == 60 && held >= DsJointLogic.TAIL_HOLD_TICKS, "tail hold reaches 60 ticks at 10-tick cadence");
+    check(DsTailHold.update(1L, 2L, true, 150 + 10) == 60, "same tick again keeps the count");
+    check(DsTailHold.update(1L, 2L, true, 260) == 0, "gap over 40 ticks restarts");
+    check(DsTailHold.update(1L, 2L, false, 270) == -1, "leaving the cone resets");
+    check(DsTailHold.update(1L, 2L, true, 280) == 0, "re-entering starts from zero");
+    DsTailHold.prune(1L, 400);
+    check(DsTailHold.size() == 0, "stale entries pruned");
+    DsTailHold.update(1L, 2L, true, 10);
+    DsTailHold.clearAll();
+    check(DsTailHold.size() == 0, "clearAll empties");
 
     String pair = "B1\n[(on_tick#p1 priority=75) (if#p2 :cond (wingman_engaged#p3 dist=400) :then [(cover_wingman#p4)])]\n";
     var pairRes = DsBlockCompiler.compile(DsBlockCodec.decode(pair));
@@ -78,14 +113,32 @@ def main():
     src = work / "JointOpsTest.java"
     src.write_text(HARNESS, encoding="utf-8")
     files = [src, *V2.glob("*.java"), *(V2 / "blocks").glob("*.java")]
-    javac = subprocess.run([str(JDK / "javac.exe"), "-encoding", "UTF-8", "-d", str(work), *map(str, files)],
+    javac = subprocess.run([tool("javac"), "-encoding", "UTF-8", "-d", str(work), *map(str, files)],
                            capture_output=True, text=True)
     if javac.returncode != 0:
         print(javac.stdout)
         print(javac.stderr)
         raise SystemExit("javac failed")
-    subprocess.run([str(JDK / "java.exe"), "-cp", str(work), "JointOpsTest"], check=True)
+    subprocess.run([tool("java"), "-cp", str(work), "JointOpsTest"], check=True)
 
 
 if __name__ == "__main__":
     main()
+
+
+def fairness_guard():
+    sense = (ROOT / "src/main/java/com/yourname/radaraddon/deadlystrike/DsJointSense.java").read_text(encoding="utf-8")
+    gate = sense.find("DsJointLogic.known(")
+    assert gate > 0 and gate < sense.find("DsJointLogic.bitten(") and gate < sense.find("DsJointLogic.inTailCone("), \
+        "J1 bite rules must sit behind the fairness gate"
+    assert "cone = los &&" in sense.replace("\t", " ").replace("  ", " ") or "boolean cone = los" in sense, \
+        "tail chase needs line of sight"
+    for rel in ("ai/FighterAirPilot.java", "deadlystrike/DsSurfaceSense.java"):
+        src = (ROOT / "src/main/java/com/yourname/radaraddon" / rel).read_text(encoding="utf-8")
+        assert "now, snap))" in src, rel + " must pass its own snapshot to DsJointSense.picture"
+    life = (ROOT / "src/main/java/com/yourname/radaraddon/ai/AiLifecycleEvents.java").read_text(encoding="utf-8")
+    assert "DsJointSense.clear()" in life, "tail hold must clear on server stop"
+    print("PASS fairness guard")
+
+
+fairness_guard()
