@@ -16,3 +16,10 @@
 - 底部Create轴、碰撞体、推力/转速联动、修复交互、声音、VS逻辑及原ID/NBT均未修改；渲染器/枚举只改来源注释，动画仍由原Propeller转速控制。独立审查未运行。
 - workspace check：已有 `naval-model-integration.md` 超3KiB预算，非本任务新增；根入口与短交接预算通过。未为此次模型任务改旧经验正文。
 - 编译封存/包身份随后记录；游戏/专服尚未实测，三包不覆盖。
+
+## 发布结果
+- 源码 `86287d2c`，已推 `feat/naval-weapons-integration`。reobfJar --offline + sealCores 通过（1m31s）。
+- 完整包 `build/pending-install/original-rotors-86287d2c/early-warning-1.0.0.jar`，58,903,562字节；SHA256 `dc5829d14298e29acedfbd7cf50ee035a02c122bd3da1c406a04c87811a7139b`。
+- commit=86287d2c、dirty=false；ZIP CRC通过，58个旋翼资源与源码逐字节一致；f/r/p三payload齐全，无明文Work类，旧包类缺失0，导弹倍率4个新类齐全。
+- [发布清单](../releases/original-rotors-86287d2c.json)。包含之前舰载武器目录与倍率指令；只安装这一份完整包，不叠加多个radaraddon jar。
+- 海猴、TAOV2 Sea Power、2.3c仍未覆盖；只读核对安装包hash仍为B1915CB3…；专用服未部署，Minecraft/VS实际显示与联机待验。
