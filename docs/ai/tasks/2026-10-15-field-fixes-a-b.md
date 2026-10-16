@@ -3,11 +3,11 @@
 > 给编译与实测执行者：代码已写好并推送，本卡只做编译、部署前检查、游戏实测、填第 6 段。
 > 报告与事实不符、删验收、没推送说推送，扣分比返工重。
 
-- 状态：A `141a29b` **compileJava 通过**（2026-10-16 Grok，见第 6 段）；未合 `integrate-20261014`；未部署三包。**代码审查通过（Fable 2026-10-16 复核 `0647b95`；B 支 `7ebb40c` 同样通过）**，见第 8 段与[审查记录](../reviews/2026-10-15-fx01-review.md)
+- 状态：A `9532c5e` **compileJava 通过**（2026-10-16 Grok，见第 6 段）；未合 `integrate-20261014`（头 `cd17eec`）；未部署三包。合前两处已在 `9532c5e`。用户选 A：直击面必留坑。**代码审查通过（Fable；B 支 `7ebb40c` 同样通过）**，见第 8 段与[审查记录](../reviews/2026-10-15-fx01-review.md)
 - 来源：用户 2026-10-15 实测反馈（EW-03/04/05 期间）；用户指定"这些问题你来修复"
 - 执行（代码）：Claude Opus 5.5 / 最高｜编译与实测：Grok 4.6 / xhigh（本机 `compileJava --offline` + 进游戏）
 - 审查：Claude Fable 5.1 / 最高（A 档：爆炸破坏 TK-001 第 4 轮；武器站同步/网络）；专责验收：GPT 6 Astra（B10 改了电视弹发射上下文，属导引头域，只看第 3 段 B10 一条）
-- 基线：`integrate-20261014@b5f3702`｜分支：`fix-blast-20261015@141a29b`（A；f0eb12f + 直击核心按厚度，用户 2026-10-16）、`fix-eo-field-20261015@87e1afd`（B；7ebb40c + Astra B10-1 修复）
+- 基线：`integrate-20261014@cd17eec`｜分支：`fix-blast-20261015@9532c5e`（A；141a29b + 合前两处：核心洞断言、射流跳过已打通格）、`fix-eo-field-20261015@87e1afd`（B；7ebb40c + Astra B10-1 修复）
 - 部署：两支分别审查，合整合线后由 Grok 4.6 按 EW-02 流程部署；分支 jar 只在复制实例里试
 - 相关技术卡：[TK-001](../../../工作经验/tech/TK-001-vs-shipyard-blast.md)（不变量全部保留：世界坐标爆心、整格计剂量、船域等待上限、trace 一行）
 - 不许碰：注册 ID、存档键（破坏任务 NBT 只新增 `penetration/jet/toughness/bored`，旧档读入为 0）、主通道协议号
@@ -59,12 +59,34 @@
 9. 日志无新异常堆栈（`workspace.py log` 摘要）。
 
 ## 5 自检（执行者勾）
-- [x] 编译输出已贴 ｜ [x] 测试数已贴（上轮 `f0eb12f` 3173；本轮指令只 `compileJava`，未重跑）｜ [x] 游戏内 3–8 每项"已验 / 未运行（原因）"
+- [x] 编译输出已贴 ｜ [x] 测试数已贴（作者侧 `9532c5e` PASS 3186；本轮指令只 `compileJava`）｜ [x] 游戏内 3–8 每项"已验 / 未运行（原因）"
 
 ## 6 结果（执行者填）
 执行：Grok 4.6 / xhigh。独立 worktree，未改功能、未部署三包、未推送 `fx-test` / 未把 A 合进 `integrate-20261014`。编译未改任何源码。
 
-### 本轮（A `141a29b`，2026-10-16）
+### 本轮（A `9532c5e`，2026-10-16）
+- A：`D:/5-fx-blast` detach `fix-blast-20261015@9532c5ef9b33e798ec0b12132c8b4d840fd5b709`（干净，无编译修复）
+- B：仍在整合线（含 `87e1afd`）。本轮未再编 B。
+- 本轮指令：只 `compileJava --offline`。未重跑 destruction 测试、未打测试包、未合整合线。`origin/integrate-20261014` 仍为 `cd17eec`（`9532c5e` 不是祖先）。
+
+A `D:/5-fx-blast@9532c5e` `./gradlew compileJava --offline` 末行：
+
+```
+    private static void initServerLevelAccess(ClassLoader cl) {
+                        ^
+注: 某些输入文件使用或覆盖了已过时的 API。
+注: 有关详细信息, 请使用 -Xlint:deprecation 重新编译。
+注: 某些输入文件使用了未经检查或不安全的操作。
+注: 有关详细信息, 请使用 -Xlint:unchecked 重新编译。
+77 个警告
+
+BUILD SUCCESSFUL in 58s
+1 actionable task: 1 executed
+```
+
+编译修复：无。等 Opus 把 A 合进 `integrate-20261014` 后再按 EW-02 `reobfJar --offline`（含 sealCores）部署三包；部署前三包 `config` 里 `valkyrien_` 开头开关改 `false`。
+
+### 上轮（A `141a29b`，2026-10-16）
 - A：`D:/5-fx-blast` detach `fix-blast-20261015@141a29b3e75add26590cc2762c8e34acf76736a9`（干净，无编译修复）
 - B：仍在 `integrate-20261014@aac08ca`（含 `87e1afd`）。本轮未再编 B。
 - 本轮指令：只 `compileJava --offline`。未重跑 destruction 测试、未打测试包、未合整合线。`origin/integrate-20261014` 仍为 `aac08ca`（`141a29b` 不是祖先）。
