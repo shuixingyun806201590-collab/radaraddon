@@ -27,7 +27,7 @@
 | 多机协同 | 只有目标预约、同队接触表（竞技场）、拦截机共享焦点、Il-28 四机固定菱形；**没有长机/僚机、没有齐射同步、没有互保** | `ai/TargetReservations.java:13-37`、`ai/TeamContactTable.java`、`strike/StrikeInterceptOps.java:58-121`、`strike/BomberRaidOps.java:65-152` |
 | AI 感知 | 目标：最近合法船；火控锁、来袭导弹；RWR 已按玩家同款采样进快照（`rwr*` 五个字段），**但没有任何脚本节点读它** | `ai/FighterAirPilot.java:2941-2983`、`v2/blocks/DsBlockSense.java:8-18` |
 | 基准 | `/radar_bench run <场景> [轮] [种子]`，场景在 jar 内 `radaraddon/bench/*.properties`，三个场景的单位都是 `unset` | `bench/BenchCommands.java:18-55`、`bench/BenchScenario.java:46-57` |
-| 敌人蓝图随 jar | `data/radaraddon/ai_schematics/index.txt` 列出的 TAOV `.nbt`；工具 `python tools/ai/jar_ai_blueprint.py add|list|remove|check`；蓝图里脑方块的 NBT 会一起带走 | `deadlystrike/DsBundledAiSchematics.java:47-108`、[JAR-AI-BLUEPRINTS](../../JAR-AI-BLUEPRINTS.md) |
+| 敌人蓝图随 jar | `data/radaraddon/ai_schematics/index.txt` 列出的 TAOV `.nbt`；工具 `python tools/ai/jar_ai_blueprint.py add|list|remove|check`；蓝图里脑方块的 NBT 会一起带走 | `deadlystrike/DsBundledAiSchematics.java:47-108`、整合线上的 `docs/ai/JAR-AI-BLUEPRINTS.md`（本分支尚未合入） |
 
 ## 3 设计一型敌人的固定流程（每次都这样交付）
 1. **定角色与套路**：从第 5 段挑一个套路，写一句"玩家会看到什么"。
