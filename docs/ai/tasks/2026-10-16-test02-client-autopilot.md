@@ -3,7 +3,7 @@
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 > 报告与事实不符、删验收、没推送说推送，扣分比返工重。
 
-- 状态：修后开工（2026-10-16 Fable 审卡：四处见第 8 段，改完 Fable 看第 3 段 A/B 与不许碰）；开工前置：TEST-01 合入整合线
+- 状态：修后开工（2026-10-16 Fable 审卡四处，作者已改：`tp`/`gamemode` 经服务器、`hover_slot` 改写 render 鼠标入参、GLFW 不夺焦点为第一选项、禁用调用名单），待 Fable 看第 3 段 A/B 与不许碰清单；开工前置：TEST-01 合入整合线
 - 来源：用户 2026-10-16："屏幕截图看现在在干什么这个思路也挺好，我追求完全自动化"，同时"不和我抢鼠标"
 - 执行：Grok 4.7 / xhigh（本机）；允许替代：无
 - 准入：TEST-01 已合入；本机能用启动器导出整合包的启动命令；能推送 GitHub；做不到不许接
@@ -11,7 +11,7 @@
 - 基线：TEST-01 合入后的 `integrate-20261014` 头（开工时写进第 6 段）｜分支名：`test02-client-autopilot`
 - 部署：本卡不部署到三包；客户端测试用复制出来的实例目录
 - 相关技术卡：已查，无
-- 不许碰：玩法逻辑与数值；Registry ID、NBT、SavedData、网络协议；三个整合包原目录（只复制）；用户自己的 `.minecraft` 存档和 `options.txt`
+- 不许碰：**系统级键鼠与焦点调用一律禁止**（审查者 grep 核对）：`java.awt.Robot`、`GLFW.glfwSetCursorPos`、`glfwFocusWindow`、JNA / `user32` 调用、`SendInput`；玩法逻辑与数值；Registry ID、NBT、SavedData、网络协议；三个整合包原目录（只复制）；用户自己的 `.minecraft` 存档和 `options.txt`
 
 ## 1 目标与玩家可见结果
 玩家看不到任何变化（默认关闭）。对开发流程的效果：
@@ -32,14 +32,16 @@
 - 开关同 TEST-01：没有 `-Dradaraddon.testkit=true` 时什么都不注册。
 - 客户端场景文件 `tools/ai/testkit/client/*.cscn`，格式同 TEST-01（`step.<序号>=<动词> …`），客户端 tick 驱动，一拍最多推进一个非等待步骤：
   - `wait <拍数>`；`wait_world <最多拍数>`：等进入世界且玩家实体就绪；`wait_until <条件> <最多拍数>`（同 TEST-01，优先用它）。
-  - `gamemode <creative|survival>`、`fly <on|off>`（直接设 `abilities.mayfly/flying` 并同步，**不靠双击空格**）、`tp <x> <y> <z> [yaw pitch]`：玩家位置和状态一律直接设置，不靠"走过去/飞过去"。
+  - `gamemode <creative|survival>`：经 `server /gamemode …`。
+  - `fly <on|off>`：客户端设 `abilities.flying` 并调 `onUpdateAbilities()`（创造模式下服务器接受，这正是双击空格发出的那个包），**不模拟按键**。
+  - `tp <x> <y> <z> [yaw pitch]`：一律经 `server /tp @s …`（客户端自己改坐标会被服务器纠正），然后 `wait_until` 玩家位置到位。不靠"走过去/飞过去"。
   - `server <命令>`：通过聊天发一条命令给服务器（测试服里玩家是 OP），用来 `/give`、传送、生成船、调 TEST-01 的 `/ew_test run`。
   - `look <yaw> <pitch>`：直接设玩家视角。
   - `hotbar <0-8>`：选中快捷栏格。
   - `use_item` / `use_block <x> <y> <z>`：调用游戏自己的交互方法（`gameMode.useItem` / `useItemOn`），不模拟鼠标。
   - `screen creative [search <文字>]`：打开创造物品栏，可选在搜索框里填文字（通过界面对象的接口或 accessor，不发按键）。
   - `screen close`；`screen inventory`；`screen open_block <x> <y> <z>`（等价于对该方块交互，用来开容器）。
-  - `hover_slot <格号>`：让界面把某个格当作"鼠标悬停"并渲染提示框（只在测试模式下，通过 accessor 设置悬停格，不移动系统光标）。
+  - `hover_slot <格号>`：让界面把某个格当作"鼠标悬停"并渲染提示框。`AbstractContainerScreen.render` 每帧按鼠标坐标重算悬停格，只设字段会被下一帧覆盖，所以做法定为：测试模式下的 Mixin 改写 `render(GuiGraphics, int mouseX, int mouseY, float)` 的鼠标入参为目标格中心（`ModifyArgs`/`ModifyVariable`），不设字段、不移动系统光标。
   - `lang <zh_cn|en_us>`：切换语言并重载资源，等重载完成。
   - `shot <名字> expect "<应该看到什么>"`：等 2 帧后 `Screenshot.grab` 存为 `ew_test/shots/<场景>/<序号>-<名字>.png`，同时把"应该看到什么"写进清单。
   - `assert_screen <界面类简名>`、`assert_title <子串>`、`assert_hover_text <子串>`：能用代码读到的就直接断言（标题、提示框文字），不全靠看图。
@@ -49,7 +51,7 @@
 
 ### B 脚本扩展（`tools/ai/game_test.py client …`）
 - `prepare-client --from-pack <整合包目录> --launch-script <启动器导出的脚本>`：一次性建"基础客户端"：复制整合包目录（mods 用硬链接），写一份测试专用 `options.txt`：`pauseOnLostFocus:false`、关音乐音效、渲染距离 6、GUI 缩放固定、窗口 1280×720；把启动脚本改成：加 `-Dradaraddon.testkit=true`、`--gameDir <实例目录>`、`--quickPlayMultiplayer localhost:<测试服端口>`、离线用户名 `ewtest`。
-- `client <场景…>`：起 TEST-01 测试服 → 等服务器就绪 → 给 `ewtest` OP → 起客户端（**以最小化以外的普通窗口启动、不抢焦点**：Windows 下用 `start /min` 以外的"不激活"方式，执行者确认可用方法写第 6 段；做不到不抢焦点时，第 6 段写清会不会抢、抢多久）→ 客户端进服后发场景 → 等 `EW_TEST_DONE` → 关客户端和服务器 → 汇总。
+- `client <场景…>`：起 TEST-01 测试服 → 等服务器就绪 → 给 `ewtest` OP → 起客户端（**普通窗口、不最小化、不抢焦点**。第一选项：测试模式 Mixin 在 `com.mojang.blaze3d.platform.Window` 创建窗口前设 `glfwWindowHint(GLFW_FOCUS_ON_SHOW, GLFW_FALSE)`，必要时再加 `GLFW_FOCUSED=GLFW_FALSE`，窗口显示时不夺前台；不行再试其他办法，Windows Sandbox / 另一用户 RDP 作最后手段。实际用的办法和有没有抢过焦点写第 6 段）→ 客户端进服后发场景 → 等 `EW_TEST_DONE` → 关客户端和服务器 → 汇总。
 - 同一时刻默认只起 1 个客户端（显卡和内存），`--parallel` 只作用于纯服务端场景。
 
 ### C0 游戏常识清单（写进 `AGENTS_DEV_ENV.md` 的"无人值守游戏测试"一节，Grok 开测前必读）
@@ -79,7 +81,7 @@
 1. **开关**：不带 `-Dradaraddon.testkit=true` 启动复制实例，客户端执行器不加载（日志无注册行，贴原文）。
 2. **解析**（纯测试）：`tools/ai/test_testkit_client_scenario.py` 编译真实的客户端场景解析类（与 MC 无关的部分抽成纯类）：合法场景解析正确，未知动词/参数错报错；**演示**：删掉一项检查后对应断言失败。
 3. **全自动一轮**：`game_test.py client r6_creative_search r6_tooltip r6_container_title r6_english` 从起服到关闭全程无人操作跑完；贴汇总表、每个场景的结果 JSON、全部检查点截图的文件列表。
-4. **不抢鼠标**：第 3 条运行期间，用户（或执行者）在另一个窗口持续打字/移动鼠标，测试结果不受影响；第 6 段如实写客户端窗口有没有抢过焦点。
+4. **不抢鼠标**：第 3 条运行期间，执行者在记事本里持续打一段字，贴记事本内容（带时间戳）与同一时段的测试结果，证明两边都不受影响；第 6 段如实写客户端窗口有没有抢过焦点；贴 `grep` 结果证明代码里没有禁用名单中的调用。
 5. **实时画面**：运行中 `ew_test/live/latest.png` 每 5 秒更新（贴两张不同时间的图），最多保留 60 张。
 6. **看图判定**：Grok 按 C 的流程给第 3 条的每张检查点图写 `verdict`，R6 卡第 6 段的 6a/6b/6d/6f 用这些结果更新（通过的改"运行已验（TEST-02 自动）"，不通过的贴图）。
 7. **会失败**：把 `r6_tooltip.cscn` 的期望文字改成不存在的字符串，`assert_hover_text` 失败并在 JSON 里给出实际文字。
@@ -101,7 +103,7 @@
 ## 6 结果（执行者填）
 
 ## 7 风险与未知
-- **窗口不抢焦点**：Windows 新开窗口默认会抢前台。可选做法（执行者实测后选一种写第 6 段）：启动参数让 GLFW 窗口不获取焦点；或客户端启动后立刻把窗口置为不激活；或把客户端放进另一个 Windows 桌面会话（Windows Sandbox / 另一个本机用户 RDP）——最后这种连"偶尔闪一下"都没有，但部署成本高。
+- **窗口不抢焦点**：Windows 新开窗口默认会抢前台。按顺序试（实测后写第 6 段）：① 创建窗口前设 GLFW 提示 `GLFW_FOCUS_ON_SHOW=FALSE`（第 3 段 B 的第一选项）；② 客户端启动后立刻把窗口置为不激活（不得用禁用名单里的调用）；③ 把客户端放进另一个 Windows 桌面会话（Windows Sandbox / 另一个本机用户 RDP）——连"偶尔闪一下"都没有，但部署成本高，作最后手段。
 - **最小化**：窗口最小化时 Minecraft 可能停止渲染，截图会是旧帧；所以要求"普通窗口、不在前台"而不是最小化。
 - **悬停提示**：`hover_slot` 靠 accessor 设置悬停格，Forge/其他模组的界面可能不认；做不到时只做 `assert` 物品名、提示文字（读 `getTooltipLines`），截图检查标"未覆盖"。
 - **看图判定的可靠性**：Grok 看图会有误判，所以能代码断言的一律代码断言；看图结论只作补充，FAIL 的图必须贴卡给人复核。

@@ -3,7 +3,7 @@
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 > 报告与事实不符、删验收、没推送说推送，扣分比返工重。
 
-- 状态：修后开工（2026-10-16 Fable 审卡：六处见第 8 段，改完 Fable 看第 3 段 B/E/H 与验收 13）
+- 状态：修后开工（2026-10-16 Fable 审卡六处，作者已改：`vel` 单位与 standoff 公式、`aim`→`fire … at ship`、平地按需生成、验收 13 底线法、`--accept-eula`、删除前解真实路径并拒绝危险 `--base`），待 Fable 看第 3 段 B/E/H 与验收 13
 - 来源：用户 2026-10-16："Grok 控制电脑进游戏测试，鼓励，但太笨、只能同时测一个、还抢鼠标"；追加："还能实时读 log，速度再快点；它不知道创造模式要先开飞行；召唤的抛射物全卡安全距离"。目标是游戏内验收不再靠键鼠注入，且快、可实时观察
 - 执行：Grok 4.7 / xhigh（本机，要装服务端、开多实例）；允许替代：无
 - 准入：本机 `D:/5` 能 `compileJava --offline`、`reobfJar --offline`（含 sealCores）；能装 Forge 1.20.1-47.3.32 服务端；有 Python 3；能推送 GitHub；做不到不许接
@@ -43,7 +43,7 @@
   - `freeze <别名>` / `unfreeze <别名>`：`VsPhysics.setStatic`。
   - `push <别名> <vx> <vy> <vz>`：`VsPhysics.applyDeltaV`，给船一个世界速度（格/秒），用来测"活船"。
   - `wait <拍数>`；`wait_ready <别名> <最多拍数>`：等船已加载、区块就绪、物理在跑（`shipById` 非空且连续 20 拍坐标有效），超时算该场景失败并写原因。
-  - `fire <别名> <实体id> vel <速度> at <目标> [standoff <格>] [nbt <SNBT>]`：生成抛射物并给速度，记成别名。`<目标>` 是 `world <x> <y> <z>` 或 `ship <船别名> <bx> <by> <bz>`（船体格当前世界位置）。**不绕过保险**：出生点放在目标沿来向往回 `standoff` 格处；不写 `standoff` 时自动取 `max(12, 速度×(armingTicks+5)) + 4`，保证飞到目标前自然武装（25 拍、12 格）。下落类抛射物的引信时间同样按 `BombDropSafe` 的实际值算进去（执行者查代码写进注释）。另有 `fire_from <别名> <实体id> from <x> <y> <z> vel <vx> <vy> <vz>` 给需要精确出生点的场景（这时保险由场景自己负责）。
+  - `fire <别名> <实体id> vel <速度> at <目标> [standoff <格>] [nbt <SNBT>]`：生成抛射物并给速度（**`vel` 以格/拍计**，即 `setDeltaMovement` 的单位；`push` 仍是格/秒），记成别名。`<目标>` 是 `world <x> <y> <z>` 或 `ship <船别名> <bx> <by> <bz>`（船体格当前世界位置）。**不绕过保险**：出生点放在目标沿来向往回 `standoff` 格处；不写 `standoff` 时自动取 `max(12, vel×(armingTicks(实体)+5)) + 4`，`armingTicks` 读 `BreadMissileVsSafety.armingTicks(entity)`，**不写死 25**；下落类抛射物再加上 `BombDropSafe` 引信时间内的下落距离（执行者查代码写进注释），保证飞到目标前自然武装。另有 `fire_from <别名> <实体id> from <x> <y> <z> vel <vx> <vy> <vz>` 给需要精确出生点的场景（这时保险由场景自己负责）。
   - `wait_until <指标> <运算> <值> <最多拍数>`：条件满足立即往下走，超时算失败。**场景里优先用它，少用固定 `wait`**（提速）。
   - `cmd <命令>`：以服务器身份执行一条命令（输出写进结果的 `log` 字段）。
   - `mark <名字>`：把当前观测值存成快照，供后面的断言算差值。
@@ -71,7 +71,7 @@
 
 ### H 提速
 - **常驻实例**：`game_test.py serve --slots N` 起 N 个测试服后常驻；`run` 把场景排进队列，空闲槽直接接着跑，不再每个场景重启一次服务器（模组服务端启动是最大的开销）。`stop` 关掉全部。
-- **场景地块**：每个场景在自己的地块里跑（槽内第 k 个场景的原点 = 模板原点 + k×512 格，沿 x 排开），互不干扰，也不用重置世界；场景结束照 D 清理船和实体。模板存档预先生成好这些地块的区块。
+- **场景地块**：每个场景在自己的地块里跑（槽内第 k 个场景的原点 = 模板原点 + k×512 格，沿 x 排开），互不干扰，也不用重置世界；场景结束照 D 清理船和实体。测试世界用平地世界、**区块按需生成，不预生成**；区块就绪靠 `wait_ready` 保证。
 - **加速时钟（试验，默认关）**：场景头部 `sprint=true` 时，执行器只在 `wait` / `wait_until` 期间让服务器不休眠地连续跑拍（测试开关打开时才有的 Mixin，只改 `MinecraftServer` 的等待）。VS 物理线程是否跟得上没核实：验收 13 必须证明同一场景开不开加速结果一致，否则这一项保持关闭，写第 7 段。
 - 结果里记每个场景的真实耗时和游戏拍数，汇总表给出总耗时。
 
@@ -79,22 +79,23 @@
 - `prepare --base <目录> --from-pack <整合包目录> --jar <early-warning jar>`：一次性建"基础服务端"：
   - Forge 1.20.1-47.3.32 服务端（`installer --installServer`）；
   - 从整合包 `mods/` **复制**（不改原目录）服务端能用的模组，排除名单放 `tools/ai/testkit/server_mods_exclude.txt`（执行者先启动一次，按崩溃报错逐个补名单；名单和每条的排除理由写第 6 段）；
-  - 放入指定的本模组 jar；`server.properties`：`online-mode=false`、`level-type=flat` 或指定存档、`spawn-protection=0`；`eula.txt` 写 `eula=true` 前在第 6 段注明这是用户本机测试用途；
-  - 生成一张固定的测试存档模板（海面附近平坦区域），存在 `<base>/world_template/`。
+  - 放入指定的本模组 jar；`server.properties`：`online-mode=false`、`level-type=flat` 或指定存档、`spawn-protection=0`；`eula.txt` 只有用户显式传 `prepare --accept-eula` 时才写 `eula=true`，不传就停下并提示用户自己决定；
+  - 生成一张固定的测试存档模板（平地世界，区块按需生成），存在 `<base>/world_template/`。
+  - 启动时检查 `--base`：用真实路径（`Path.resolve()`，解开 Windows 联接/符号链接）判断，**落在三个整合包目录或 `D:/5` 之内就拒绝运行**。
 - `run <场景…> [--parallel N] [--keep]`：
   - 每个并行槽复制一份实例目录：`mods/` 和服务端库用**硬链接**，`world/` 从模板完整复制，`server.properties` 端口各不相同；
   - JVM 参数：`-Xmx6G -Dradaraddon.testkit=true`（`--xmx` 可改）；无窗口启动（`nogui`），通过标准输入发命令；
   - 等日志里出现服务器启动完成，再发 `/ew_test run <场景>`；等 `EW_TEST_DONE`；`phases=2` 的场景先 `stop`、重新启动同一实例、再发 `run <场景> 2`；
   - 进程异常退出：收集 `crash-reports/` 最新一份，结果记 CRASH；
   - 默认 `--parallel 2`，上限 3（32 GB 内存）；每个槽跑完一个场景就换下一个，全部完成后打印汇总表（场景、阶段、结果、耗时、失败断言），并写 `ew_test_summary.json`；
-  - 不加 `--keep` 时删掉实例目录（只删脚本自己建的目录，删除前检查路径在 `<base>/instances/` 下）。
+  - 不加 `--keep` 时删掉实例目录（只删脚本自己建的目录；删除前先 `resolve()` 真实路径，再确认它在 `<base>/instances/` 之下，不满足就不删并报错）。
 - 脚本不碰三个整合包目录，不碰用户的 `.minecraft` 存档。
 
 ### F 第一批场景（`tools/ai/testkit/scenarios/`）
 对应 EW-03 第 2–5 步（只是把人工步骤换成脚本，EW-03 卡本身不改）：
 - `ew03_ground.scn`：地面投放一个 `Bombtanshe` 实体 → `destruction.applied` 增加、`destruction.jobs` 最终 = 0、`air.world.*` 抽查落点格变成空气。
 - `ew03_frozen_ship.scn`：铁块盒船 9×5×15，`freeze`，侧面和甲板各 `fire` 一发 → 被击格变空气、`ship.<别名>.blocks` 减少、`log.wd` ≥ 2。
-- `ew03_moving_ship.scn`：同样的船 `push` 到 10 格/秒，`aim` 侧面 → 同上（TK-001 回归：活船也开洞）。
+- `ew03_moving_ship.scn`：同样的船 `push` 到 10 格/秒，`fire … at ship <别名> <bx> <by> <bz>` 打侧面 → 同上（TK-001 回归：活船也开洞）。
 - `ew03_reload.scn`（`phases=2`）：第 1 阶段命中后马上结束；重启后第 2 阶段 `wait 100` → `destruction.jobs == 0`。
 
 ### 明确不做
@@ -116,7 +117,7 @@
 10. 编译：`compileJava --offline` 与 `reobfJar --offline`（含 sealCores）末几行；`merge-tree` 对整合线无冲突。
 11. **保险不被绕过、自动 standoff 有效**：`ew03_frozen_ship` 的抛射物 `proj.*.state == triggered`；另做一个对照场景用 `fire_from` 把出生点放在目标前 3 格，结果 `dud`，原因写"距离不够"或"拍数不够"（贴两份 JSON）。
 12. **实时观察**：`run … --parallel 2` 期间控制台持续打印两个槽的事件（贴一段带槽号的输出，含 `step_start`、`proj`、`destruction`、`done`）；`--fail-fast` 在验收 4 的失败场景里提前结束。
-13. **提速**：`serve --slots 2` 后连续 `run` 第一批 4 个场景两遍，贴第一遍（含启动）和第二遍（常驻）的总耗时；`sprint=true` 与默认各跑一次 `ew03_moving_ship`，断言结果和被击格完全一致才允许保留加速，否则第 6 段写"加速关闭"及原因。
+13. **提速**：`serve --slots 2` 后连续 `run` 第一批 4 个场景两遍，贴第一遍（含启动）和第二遍（常驻）的总耗时；加速判定：先用默认模式把 `ew03_moving_ship` 跑两次，记下两次之间的差异（被击格集合、`ship.*.blocks`）作底线；然后 `sprint=true` 跑 `ew03_frozen_ship`（冻船，结果确定），被击格必须与默认**完全一致**；`sprint=true` 跑 `ew03_moving_ship`，断言结果必须一致、差异不大于默认两次之间的差异。两项都满足才允许保留加速，否则第 6 段写"加速关闭"及原因。
 
 ## 5 自检（交付前逐条勾）
 - [ ] 已推送，提交号：
