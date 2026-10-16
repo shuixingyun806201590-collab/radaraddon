@@ -9,8 +9,17 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "src/main/java/com/yourname/radaraddon"
 JAVA_BIN = Path(os.environ.get("JAVA_HOME", r"C:\Program Files\BellSoft\LibericaJDK-17")) / "bin"
-JAVAC = str(JAVA_BIN / "javac.exe") if (JAVA_BIN / "javac.exe").exists() else "javac"
-JAVA = str(JAVA_BIN / "java.exe") if (JAVA_BIN / "java.exe").exists() else "java"
+
+
+def tool(name: str) -> str:
+    for exe in (JAVA_BIN / (name + ".exe"), JAVA_BIN / name):
+        if exe.exists():
+            return str(exe)
+    return name
+
+
+JAVAC = tool("javac")
+JAVA = tool("java")
 
 STUBS = {
     "net/minecraft/core/BlockPos.java": """
@@ -27,6 +36,14 @@ public class BlockPos {
   public boolean equals(Object o){if(!(o instanceof BlockPos b))return false; return x==b.x&&y==b.y&&z==b.z;}
   public int hashCode(){return x*31+y*17+z;}
 }
+""",
+    "com/yourname/radaraddon/ai/AiRwrSense.java": """
+package com.yourname.radaraddon.ai;
+public final class AiRwrSense { public static void releaseShip(long id){} }
+""",
+    "com/yourname/radaraddon/ai/AiRadarEvade.java": """
+package com.yourname.radaraddon.ai;
+public final class AiRadarEvade { public static void releaseShip(long id){} }
 """,
     "net/minecraft/resources/ResourceKey.java": """
 package net.minecraft.resources;
