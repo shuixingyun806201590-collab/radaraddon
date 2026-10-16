@@ -333,17 +333,7 @@ public final class DsBrainRuntime {
 			st.phase = "INACTIVE";
 			return null;
 		}
-		List<String> resources = switch (kind) {
-			case FLIGHT_MANEUVER, BOMB_RELEASE, GRAPH_WAIT, GRAPH_TURN, GRAPH_CLIMB, GRAPH_DIVE, GRAPH_SPEED,
-					GRAPH_FACE, GRAPH_DEFEND, GRAPH_ENGAGE, GRAPH_RTB, GRAPH_SEPARATE -> List.of("LOCOMOTION");
-			case NOSE_GUN_BURST -> snap.bombCommit ? List.of("WEAPON:NOSE_GUN") : List.of("LOCOMOTION", "WEAPON:NOSE_GUN");
-			case HELI_GUN_BURST -> List.of("WEAPON:HELI_GUN");
-			case TAIL_GUN_BURST -> List.of("WEAPON:TAIL_GUN");
-			case AAM_CLOSE -> List.of("WEAPON:AAM_CLOSE");
-			case AAM_FAR -> List.of("WEAPON:AAM_FAR");
-			case AGM_FIRE -> List.of("WEAPON:AGM");
-			case COUNTERMEASURE -> List.of("COUNTERMEASURE:CHAFF");
-		};
+		List<String> resources = resourcesFor(kind, snap.bombCommit);
 		if ((kind == DsActionKind.COUNTERMEASURE) && !snap.inbound && !snap.hardSafety) {
 			st.phase = "INACTIVE";
 			return null;
@@ -354,6 +344,24 @@ public final class DsBrainRuntime {
 		double used = flight || kind == DsActionKind.BOMB_RELEASE ? speed : 0;
 		return new DsActionProposal(inst.instanceId + ":" + kind.name() + ":" + snap.gameTime, inst.instanceId, kind,
 				target, resources, inst.priority, index, true, used);
+	}
+
+	/** Package-visible so tests compile the real switch, not a stand-in. */
+	static List<String> resourcesFor(DsActionKind kind, boolean bombCommit) {
+		return switch (kind) {
+			case FLIGHT_MANEUVER, BOMB_RELEASE, GRAPH_WAIT, GRAPH_TURN, GRAPH_CLIMB, GRAPH_DIVE, GRAPH_SPEED,
+					GRAPH_FACE, GRAPH_DEFEND, GRAPH_ENGAGE, GRAPH_RTB, GRAPH_SEPARATE -> List.of("LOCOMOTION");
+			case PGM_RELEASE -> List.of("WEAPON:PGM", "LOCOMOTION");
+			case TORPEDO_RELEASE -> List.of("WEAPON:TORPEDO", "LOCOMOTION");
+			case NOSE_GUN_BURST -> bombCommit ? List.of("WEAPON:NOSE_GUN") : List.of("LOCOMOTION", "WEAPON:NOSE_GUN");
+			case HELI_GUN_BURST -> List.of("WEAPON:HELI_GUN");
+			case TAIL_GUN_BURST -> List.of("WEAPON:TAIL_GUN");
+			case AAM_CLOSE -> List.of("WEAPON:AAM_CLOSE");
+			case AAM_FAR -> List.of("WEAPON:AAM_FAR");
+			case AGM_FIRE -> List.of("WEAPON:AGM");
+			case ARM_FIRE -> List.of("WEAPON:ARM");
+			case COUNTERMEASURE -> List.of("COUNTERMEASURE:CHAFF");
+		};
 	}
 
 	private static void remember(DsModuleState st, DsGraphStep stepped) {
