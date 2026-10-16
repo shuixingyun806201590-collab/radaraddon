@@ -5,6 +5,7 @@
 重大/疑难/反复问题先查 [技术卡索引](tech/INDEX.md)（不变量与无效试法在那里）。
 
 ## 高频定位
+- `整合线 合并后编不过 文本无冲突 删方法 改签名 IffRegistry.set` → [语义合并断点](lessons/semantic-merge-break.md)；合并后扫被删/改签名方法的调用方。
 - `半球坑 480 限额 船心补炸 穿甲方洞 核爆拉块` → [统一破坏边界](lessons/weapon-destruction.md)；2026-10-13源码/替身通过，游戏与性能待验。
 - `光电卡手 假锁 解锁误发 无人机横滚 串弹` → [光电观测与发射边界](lessons/eo-observation-authority.md)；2026-10-13源码/生产类替身回归，实机待验。
 - `导弹过靶 增能 integrateAero AGM回追 /400` → [气动能量与过靶](lessons/missile-aero-energy.md)；2026-10-13 源码与探针口径已返修；最新探针/封存/实机未验。

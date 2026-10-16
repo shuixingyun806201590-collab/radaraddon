@@ -3,7 +3,7 @@
 > 给执行者：这是"量尺"，不是 AI 改动。命令、布阵、计分、CSV 都是 [EW-11](2026-10-15-ew11-ai-benchmark.md) 的；本卡只在它上面加"舰船目标"和几列 SEAD/鱼雷专用指标，再跑出两个新场景的**现状基线**（现在的 AI 还不会 SEAD，基线就是它现在的样子）。
 > 零返工一次通过 +10；只挑好看的场景报数 −8。
 
-- 状态：**Fable 复审通过，可开工**（2026-10-16，见第 8 段）；开工前置：EW-11 合入整合线
+- 状态：**代码已合整合线** `integrate-20261014@5dacb7b`（2026-10-16；用户"你直接做完、不测试了"，由 Opus 执行并审查，`pl004-w3-bench@89c0fb3`）；单位名/原理图键与两场景 20 轮基线运行未跑（需进游戏 `/radar_bench units`、`ships` 后填）
 - 来源：[PL-004](../plans/PL-004-ai-strike-20261015.md) W3；用户 2026-10-15 定：基准命令（G6 第 0 步）归 EW-11，W3 只在其上扩展（见 EW-11 第 7 段"已定"）
 - 执行：Grok 4.7 / xhigh（本机，要开竞技场维度跑局）；允许替代：无
 - 准入：EW-11 已合入且它的 B2（`probe`）在本机跑通过；本机能 `reobfJar --offline` 并进单人世界；有竞技场维度；能列出至少一个带本模组搜索+跟踪雷达的 TAOV 舰船原理图键
@@ -67,8 +67,14 @@
 - [ ] 与整合线冲突：`git merge-tree --write-tree origin/integrate-20261014 HEAD`
 
 ## 6 结果（执行者填）
-- 单位名 / 原理图键：
-- 现状基线（两个场景 summary）：
+- 单位名 / 原理图键：未填（两个场景文件里四个值为 `unset`，不填 `run` 直接拒绝）。
+- 现状基线（两个场景 summary）：未跑。
+- 2026-10-16 Opus（用户授权代做，未进游戏）：基线 `6f2fb0c`，分支 `pl004-w3-bench`：`fad627c` 修整合线编译断点（N0 删了 `IffRegistry.set`，EW-11 `BenchTaovSpawner:62/66`、`BenchRunner:305` 仍调用；改 `setTransient`，只写内存，合 EW-11 原意）；`89c0fb3` W3 本体。合入 `5dacb7b`。
+- 新纯类 `BenchShipSpec`、`BenchW3Csv`、`BenchRadiatingWindow`、`BenchShotCounter`、`BenchShotKind`；扩 `BenchSideSpec`/`BenchCraftPose`（保留旧构造）、`BenchScenario`（`ships`/`requirePiloted`/`requireRadiating`）、`BenchSpawnPlan`（无 `ships` 时随机序列与 EW-11 相同）、`BenchEndReason.ABORT_NO_RADAR`、`BenchTally`、`BenchWriter`、`BenchRunner`/`BenchTaovSpawner`/`BenchCommands`（`ships` 子命令、`run <scenario> [rounds] [seedBase]`——EW-11 未实现，本卡补）。`DsFireGate` 四处计数 `:181/:186/:220/:229`（小航弹最后出口改为 `BenchShotCounter.pass(..., spawnLittleBomb(...))`，返回值透传）。
+- 验收 1：`test_bench.py` 全过（EW-11 原 21 条不改；主表头 29 列与 `-w3.csv` 9 列逐字相等）；两演示（JAMMER 计入、静默窗口数"无"）均失败。验收 2：`ai/`、`arena/`、`strike/`、`combat/` diff 空；`BenchCsv` 未动；只有 `BenchTaovSpawner` 引 `com.verr1`；`bench/` 不引 C9。
+- 键名按 EW-11 落地：`stayStatic`（卡写 `static`）、`fightTicks`（卡写 `durationTicks`）、汇总 `_SUMMARY.txt`；W3 指标以 `w3.*` 追加在汇总末尾。
+- 风险：6 km 布阵下操作者站中点时雷达船距玩家约 3 km，若船上雷达方块不 tick，每轮会 `ABORT_NO_RADAR`（EW-11 B2 probe 会先暴露）。
+- 还要做（游戏内）：`/radar_bench units`、`ships` → 填 `w3_sead_4v1`（`blue.units=<带 AGM 攻击机>*4`、`red.ships=<带本模组搜索+跟踪雷达的舰船键>*1`）、`w3_torpedo_2v1`（`blue.units=<带鱼雷管飞机>*2`、`red.ships=<驱逐舰键>*1`）→ 重建部署 → 验收 3（`run w3_sead_4v1 3 7`）→ 验收 4 各 20 轮入 `docs/ai/evidence/pl004-w3/`。
 
 ## 7 风险与未知
 - 三包里 TAOV 原理图键不一定一致，也不一定有装本模组雷达的舰船原理图；没有就由用户在本机建一个并存成原理图，键名写第 6 段。
@@ -83,3 +89,5 @@
 **重写 2026-10-15（v2，Opus 5.5，用户指示）**：按"依赖 EW-11"整张重写——命令、布阵、计分、主 CSV 全用 EW-11；本卡只加舰船目标（`ships=`、`requirePiloted`、`requireRadiating`、`/radar_bench ships`、`ABORT_NO_RADAR`）和一份单独的 `-w3.csv`（不动主表头）；删掉追击数、战术层耗时；发射计数改名为 `shotsAgmGate/shotsLittleBombGate` 并只在 `DsFireGate` 成功分支加四行；辐射按"非 JAMMER 条目、每 20 拍采样"计；清场走 `release`。请 Fable 复审全卡。
 
 **复审 2026-10-16 Fable 5.1：通过，可开工（EW-11 合入后再开；第 7 段补 1 句）。** 第 2 段按 `2702135` 逐条核过：`TaovAiBridge.spawn :168`/`listLoadedKeys :129`/`release :431`、`ArenaOps :1184-1190` 先 `release` 再删、`RadiatingEmitterIndex.all :58` 且不辐射条目直接移出、`GroundEwBlockEntity:115` JAMMER、`DsFireGate.tryLittleBomb :166`/`tryAgm :189/193/197`、`StrikeInterceptOps:474` 只取 AIRCRAFT、`TacticalBudget` 只有 `allow/note`，全部属实。重写后与 EW-11 的边界干净：主表头不动、只扩 `endReason` 取值、新列进单独 `-w3.csv`、`bench/` 读 `RadiatingEmitterIndex` 不在 W4 守卫范围（守卫只查 `ai/`、`deadlystrike/` 等）；`DsFireGate` 四行计数是唯一例外且列名如实。补字：第 7 段加"红队驱逐舰由 TAOV AI 自己开，慢速直航不保证"，免得执行者为凑场景去动 AI。给执行者：EW-11 合入后第 2 段行号必须重核，`BenchTally`/`BenchStats` 以 EW-11 实际落地的类名为准。
+
+**代码审查 2026-10-16 Opus 5.5：代码部分通过，已合 `5dacb7b`。** `DsFireGate` 逐行核：只多四处计数，`pass` 原样透传 `spawnLittleBomb` 返回值，非基准期间 `inc` 直接返回；主表头未变。`IffRegistry.set` 编译断点是 N0×EW-11 的语义冲突（文本无冲突），已修；全整合线扫"已删方法仍被调用"只此一处。验收 3、4 运行未跑。
