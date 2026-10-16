@@ -53,7 +53,7 @@ public class StageProbe {
 def main():
  root=Path(__file__).resolve().parents[2];out=root/'build/oniks-head-geometry.json';out.parent.mkdir(exist_ok=True)
  with tempfile.TemporaryDirectory(prefix='fleet-stage-') as tmp:
-  files=[SRC/n for n in ['fleet/FleetRound.java','MissileFlightProfile.java','flight/FlightAeroCoeff.java','fleet/FleetStageRules.java','fleet/FleetStagePlume.java','fleet/SpikeAttackPath.java','fleet/client/FleetOniksHead.java','destruction/WarheadDestructionProfile.java']]
+  files=[SRC/n for n in ['fleet/FleetRound.java','MissileFlightProfile.java','flight/FlightAeroCoeff.java','fleet/FleetStageRules.java','fleet/FleetStagePlume.java','fleet/SpikeAttackPath.java','fleet/client/FleetOniksHead.java','destruction/WarheadDestructionProfile.java','destruction/DestructionSchedule.java']]
   for name,text in FILES.items():
    p=Path(tmp)/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(text,encoding='utf-8');files.append(p)
   p=Path(tmp)/'StageProbe.java';p.write_text(HARNESS,encoding='utf-8');files.append(p)
