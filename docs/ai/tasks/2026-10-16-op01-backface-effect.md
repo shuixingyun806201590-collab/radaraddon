@@ -8,7 +8,7 @@
 - 来源：用户 2026-10-16 提出新玩法，Opus 出设计与演示页，用户确认：受影响对象 = LivingEntity（含玩家）+ 低韧性方块；触发门槛 power ≥ 13；同船实体照常计算
 - 执行：Claude Opus 5.5 / 最高（全部代码，含特效与效果——用户 2026-10-16 指定由 Opus 操刀 + 纯函数/任务级测试）；编译与游戏实测：Grok 4.6 / xhigh；允许替代：无
 - 准入：执行者能推送 GitHub；编译者能在 D:/5 `compileJava --offline` 并进复制实例
-- 审卡：Claude Fable 5.1 / 最高（写卡人是 Opus，必须给 Fable 审卡）；代码审查：Claude Fable 5.1 / 最高（A 档：`destruction` 包 + 新网络包）；专责验收：无
+- 审卡：Claude Fable 5.1 / 最高（写卡人是 Opus，必须给 Fable 审卡）；代码审查：Claude Fable 5.1 / 最高（A 档：`destruction` 包 + 新网络包）；专责验收：GPT 6 Astra（用户 10-16 指定；范围限 munition 通道协议 7 与弹体入射方向/命中点，结论写第 8 段）
 - 基线：`fix-blast-20261015@141a29b`（FX-01 A 支最终版；未合整合线前在其上叠）｜分支名：`op01-backface`。FX-01 A 合入整合线后改为合到整合线上
 - 部署：本卡不部署；审查通过且 FX-01 已合后合整合线，随下一次部署
 - 相关技术卡：[TK-001](../../../工作经验/tech/TK-001-vs-shipyard-blast.md)（世界坐标中心点、整格计剂量、船域等待上限、每次事件一行日志——全部保留）
