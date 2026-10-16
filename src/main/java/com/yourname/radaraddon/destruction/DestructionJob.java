@@ -34,6 +34,21 @@ public final class DestructionJob {
      */
     boolean corePending;
     int coreIndex;
+    /**
+     * OP-01 backface effect (after core and through-phase, before rays): walk the incident axis through the stack;
+     * if it stops in the stack, BFS the air behind it within R, dose low-toughness cells once (bfSoft), then the
+     * service applies the entity part and broadcasts the effect (bfFire). bfAir is this run's visited set only.
+     */
+    boolean bfPending,bfFound,bfDone;
+    long bfShip;
+    Vec3 bfCenter;
+    double bfR,bfK,bfRem;
+    final Map<DamageCellRef,BitSet> bfSoft=new HashMap<>();
+    /** Transient: set when the BFS completes in this run; the service consumes it the same tick. */
+    boolean bfFire;
+    private ArrayDeque<BlockPos> bfQueue;
+    private Set<Long> bfAir;
+    private int bfVisits;
     private java.util.List<int[]> coreOffsets;
     /** Jet length cap in blocks; the toughness budget normally runs out first. */
     static final double JET_RANGE=16;
@@ -58,6 +73,8 @@ public final class DestructionJob {
         this.request=request;createdTick=tick;
         jetPending=request.profile().penetration()>0&&request.direction()!=null&&request.direction().lengthSqr()>1e-12;
         corePending=request.source()!=null&&DestructionMath.coreRadius(request.profile().power())>0;
+        bfPending=request.source()!=null&&request.profile().power()>=BackfaceMath.MIN_POWER
+            &&request.direction()!=null&&request.direction().lengthSqr()>1e-12;
     }
 
     /** One voxel visit, one ray reduction, or one commit. No unbounded world scan in a step. */
@@ -81,6 +98,7 @@ public final class DestructionJob {
             return commit>=commits.size();
         }
         if(corePending&&!core(service,level))return false;
+        if(!jetPending&&bfPending&&!backface(service,level))return false;
         if(worldDirection==null){
             if(jetPending)worldDirection=request.direction().normalize();
             else{
@@ -198,6 +216,88 @@ public final class DestructionJob {
         return sum;
     }
 
+    /** The domain the backface effect lives in: the found one, else the first ship whose bounds hold the centre. */
+    DestructionDomain bfFrame(){
+        if(bfFound){for(var d:domains)if(d.shipId==bfShip)return d;return null;}
+        for(var d:domains)if(d.shipId!=0&&d.bounds!=null&&d.bounds.inflate(1).contains(d.origin))return d;
+        for(var d:domains)if(d.shipId==0)return d;
+        return domains.isEmpty()?null:domains.get(0);
+    }
+    Set<Long> bfAirCells(){return bfAir==null?Set.of():bfAir;}
+    private boolean softDosed(DestructionDomain frame,BlockPos pos){var bits=bfSoft.get(section(frame,pos));return bits!=null&&bits.get(offset(pos));}
+    private void markSoft(DestructionDomain frame,BlockPos pos){bfSoft.computeIfAbsent(section(frame,pos),k->new BitSet(4096)).set(offset(pos));}
+
+    /** One unit of the backface phase per step; true once it is finished (or not triggered). */
+    private boolean backface(WeaponDestructionService service,ServerLevel level){
+        DestructionDomain frame=bfFrame();
+        if(frame==null){bfPending=false;return true;}
+        if(!bfFound){
+            int r=backfaceWalk(service,level,frame);
+            if(r<0){waits++;return false;}
+            if(r==0){bfPending=false;return true;}
+            return false;
+        }
+        if(bfQueue==null){
+            bfQueue=new ArrayDeque<>();bfAir=new HashSet<>();bfVisits=0;
+            BlockPos b=BlockPos.containing(bfCenter);bfQueue.add(b);bfAir.add(b.asLong());
+        }
+        if(bfQueue.isEmpty()||bfVisits>=BackfaceMath.MAX_VISITS){bfPending=false;bfDone=true;bfFire=true;return true;}
+        BlockPos cur=bfQueue.peek();
+        BlockPos[] around={cur.offset(1,0,0),cur.offset(-1,0,0),cur.offset(0,1,0),cur.offset(0,-1,0),cur.offset(0,0,1),cur.offset(0,0,-1)};
+        DestructionCell[] near=new DestructionCell[6];double[] dist=new double[6];
+        for(int i=0;i<6;i++){
+            dist[i]=Math.sqrt(Vec3.atCenterOf(around[i]).subtract(bfCenter).lengthSqr());
+            if(dist[i]>bfR)continue; // outside R: never sampled, never waited on
+            near[i]=service.sample(level,this,frame,around[i]);if(near[i]==null){waits++;return false;}
+        }
+        bfQueue.poll();bfVisits++;
+        for(int i=0;i<6;i++){
+            DestructionCell c=near[i];BlockPos np=around[i];double d=dist[i];
+            if(c==null||c.fluid)continue; // water fills the space: no air path through it
+            if(c.shape.isEmpty()||c.state.isAir()){if(bfAir.add(np.asLong()))bfQueue.add(np);continue;}
+            if(c.hardness>=Double.MAX_VALUE||c.toughness>BackfaceMath.SOFT_TOUGHNESS||softDosed(frame,np))continue;
+            c.dose+=BackfaceMath.softDose(d,bfR,bfK);markSoft(frame,np);
+        }
+        return false;
+    }
+
+    /**
+     * Walk from the centre along the incident axis (DDA, as armourInFront). 1 = back point found (bf* set),
+     * 0 = no effect (through, liquid, unbreakable, too thick or too weak), -1 = a cell is not loaded yet.
+     */
+    private int backfaceWalk(WeaponDestructionService service,ServerLevel level,DestructionDomain frame){
+        Vec3 dir=frame.vector(request.direction().normalize());
+        if(dir.lengthSqr()<1e-12)return 0;
+        dir=dir.normalize();
+        Vec3 from=frame.origin;
+        int cx=(int)Math.floor(from.x),cy=(int)Math.floor(from.y),cz=(int)Math.floor(from.z);
+        double t=0,rem=0;int solids=0;boolean open=false;
+        for(int steps=0;steps<BackfaceMath.MAX_STACK*2+4;steps++){
+            double bx=DestructionMath.nextBoundary(from.x,dir.x,cx),by=DestructionMath.nextBoundary(from.y,dir.y,cy),bz=DestructionMath.nextBoundary(from.z,dir.z,cz);
+            int axis=bx<=by&&bx<=bz?0:by<=bz?1:2;
+            double next=Math.max(t,Math.min(bx,Math.min(by,bz)));
+            DestructionCell c=service.sample(level,this,frame,new BlockPos(cx,cy,cz));
+            if(c==null)return -1;
+            if(c.fluid)return 0;
+            if(c.shape.isEmpty()||c.state.isAir()){
+                if(solids>0){
+                    if(!open)return 0; // every solid cell on the axis is holed: the blast went through
+                    double k=BackfaceMath.k(rem,request.profile().power()),r=BackfaceMath.radius(request.profile().power(),k);
+                    if(r<.5)return 0;
+                    bfFound=true;bfShip=frame.shipId;bfCenter=new Vec3(cx+.5,cy+.5,cz+.5);bfK=k;bfR=r;bfRem=rem;
+                    return 1;
+                }
+            }else{
+                if(c.hardness>=Double.MAX_VALUE)return 0;
+                if(++solids>BackfaceMath.MAX_STACK)return 0;
+                if(!c.bored){open=true;rem+=c.toughness*Math.max(0,next-t);}
+            }
+            t=next;
+            if(axis==0)cx+=dir.x>0?1:-1;else if(axis==1)cy+=dir.y>0?1:-1;else cz+=dir.z>0?1:-1;
+        }
+        return 0;
+    }
+
     /** Jet pass over the sorted hits of one line: hole what the budget pays for, scar the cell where it stops. */
     private void bore(){
         double budget=request.profile().penetration();
@@ -242,6 +342,11 @@ public final class DestructionJob {
         n.putLong("seed",r.seed());DestructionDomain.put(n,"center",r.center());DestructionDomain.put(n,"direction",r.direction());
         n.putDouble("power",p.power());n.putDouble("radius",p.radius());n.putInt("rays",p.rays());n.putDouble("directional",p.directional());
         n.putDouble("penetration",p.penetration());n.putBoolean("jet",jetPending);n.putBoolean("core",corePending);n.putInt("coreIndex",coreIndex);
+        n.putBoolean("bf",bfPending);n.putBoolean("bfFound",bfFound);n.putBoolean("bfDone",bfDone);n.putLong("bfShip",bfShip);
+        if(bfCenter!=null)DestructionDomain.put(n,"bfC",bfCenter);n.putDouble("bfR",bfR);n.putDouble("bfK",bfK);n.putDouble("bfRem",bfRem);
+        ListTag soft=new ListTag();for(var entry:bfSoft.entrySet()){
+            CompoundTag a=new CompoundTag();a.putString("dim",entry.getKey().dimension());a.putLong("ship",entry.getKey().shipId());a.putLong("section",entry.getKey().position());a.putByteArray("bits",entry.getValue().toByteArray());soft.add(a);
+        }n.put("bfSoft",soft);
         n.putInt("ray",ray);n.putBoolean("filtered",eventsFiltered);n.putLong("created",createdTick);n.putLong("waits",waits);n.putLong("notBefore",notBeforeTick);
         n.putBoolean("secondary",secondaryPending);n.putBoolean("contact",contact);
         if(deferredCookoff!=null){n.putString("cookoffDim",deferredCookoff.dimension());n.putLong("cookoffShip",deferredCookoff.shipId());n.putLong("cookoffPos",deferredCookoff.position());}
@@ -264,7 +369,11 @@ public final class DestructionJob {
         var profile=new WarheadDestructionProfile(n.getDouble("power"),n.getDouble("radius"),n.getInt("rays"),n.getDouble("directional"),
             Math.max(0,Math.min(400,n.getDouble("penetration"))));
         var request=new DestructionRequest(n.getUUID("id"),n.hasUUID("source")?n.getUUID("source"):null,n.hasUUID("owner")?n.getUUID("owner"):null,n.getLong("seed"),DestructionDomain.get(n,"center"),DestructionDomain.get(n,"direction"),profile);
-        var job=new DestructionJob(request,n.getLong("created"));job.jetPending=n.getBoolean("jet");job.corePending=n.getBoolean("core");job.coreIndex=n.getInt("coreIndex");job.ray=n.getInt("ray");job.eventsFiltered=n.getBoolean("filtered");job.waits=n.getLong("waits");job.notBeforeTick=n.getLong("notBefore");
+        var job=new DestructionJob(request,n.getLong("created"));job.jetPending=n.getBoolean("jet");job.corePending=n.getBoolean("core");job.coreIndex=n.getInt("coreIndex");
+        job.bfPending=n.getBoolean("bf");job.bfFound=n.getBoolean("bfFound");job.bfDone=n.getBoolean("bfDone");job.bfShip=n.getLong("bfShip");
+        if(n.contains("bfCX"))job.bfCenter=DestructionDomain.get(n,"bfC");job.bfR=n.getDouble("bfR");job.bfK=n.getDouble("bfK");job.bfRem=n.getDouble("bfRem");
+        if(job.bfFound&&job.bfCenter==null){job.bfFound=false;job.bfPending=false;}
+        for(Tag a:n.getList("bfSoft",Tag.TAG_COMPOUND)){CompoundTag c=(CompoundTag)a;job.bfSoft.put(new DamageCellRef(c.getString("dim"),c.getLong("ship"),c.getLong("section")),BitSet.valueOf(c.getByteArray("bits")));}job.ray=n.getInt("ray");job.eventsFiltered=n.getBoolean("filtered");job.waits=n.getLong("waits");job.notBeforeTick=n.getLong("notBefore");
         job.secondaryPending=n.getBoolean("secondary");job.contact=n.getBoolean("contact");
         if(n.contains("cookoffDim"))job.deferredCookoff=new DamageCellRef(n.getString("cookoffDim"),n.getLong("cookoffShip"),n.getLong("cookoffPos"));
         for(Tag a:n.getList("domains",Tag.TAG_COMPOUND))job.domains.add(DestructionDomain.load((CompoundTag)a));

@@ -70,10 +70,18 @@ public class WeaponDestructionService {
  private static final DestructionCell EMPTY=new DestructionCell(new DamageCellRef("test:world",0,0),new BlockState(true),0,0,List.of(),false);
  public boolean unknown,layer,rawHardness;public int axis;public double hardness=1,toughness=0;public int depth=7;
  public final Map<DamageCellRef,Integer> damage=new HashMap<>();
+ /** OP-01 scenes: explicit voxels, everything else air. {toughness, hardness (<0 = unbreakable), fluid, pre-bored}. */
+ public Map<Long,double[]> world;
  DestructionCell sample(ServerLevel level,DestructionJob job,DestructionDomain d,BlockPos p){
   if(unknown)return null;
   var ref=new DamageCellRef(d.dimension,d.shipId,p.asLong());var old=job.cells.get(ref);if(old!=null)return old;
   if(job.wasAir(d,p))return EMPTY;
+  if(world!=null){
+   double[] v=world.get(p.asLong());
+   if(v==null){job.rememberAir(d,p);return EMPTY;}
+   var cell=new DestructionCell(ref,new BlockState(false),0,v[1]<0?Double.MAX_VALUE:v[1],List.of(new AABB(0,0,0,1,1,1)),v[2]>0,v[0]);
+   cell.bored=v[3]>0;job.cells.put(ref,cell);return cell;
+  }
   int front=axis==0?p.getX():axis==1?p.getY():p.getZ();
   int side=axis==0?p.getY():p.getX(); int side2=axis==2?p.getY():p.getZ();
   boolean solid=front>=0&&front<depth&&Math.abs(side)<13&&Math.abs(side2)<13;
@@ -110,6 +118,26 @@ public class DestructionTest {
   var j=new DestructionJob(new DestructionRequest(new UUID(9,9),weapon?new UUID(5,5):null,null,17,p,shot,new WarheadDestructionProfile(power,Math.min(48,power*1.6),1536,0)),0);
   j.domains.add(DestructionDomain.terrain(level,p));return j;
  }
+ // OP-01 scene: a stack of block layers x=0..n-1 across |y|,|z|<=6, hit from -x at (-.25,.5,.5); air behind.
+ static Map<Long,double[]> stack(int layers,double t,int bored){
+  Map<Long,double[]> w=new HashMap<>();
+  for(int x=0;x<layers;x++)for(int y=-6;y<=6;y++)for(int z=-6;z<=6;z++)w.put(new net.minecraft.core.BlockPos(x,y,z).asLong(),new double[]{t,40,0,x<bored?1:0});
+  return w;
+ }
+ static void put(Map<Long,double[]> w,int x,int y,int z,double t,double hardness,boolean fluid){w.put(new net.minecraft.core.BlockPos(x,y,z).asLong(),new double[]{t,hardness,fluid?1:0,0});}
+ static DestructionJob bfJob(double power,boolean source,Vec3 shot,boolean core){
+  Vec3 p=new Vec3(-.25,.5,.5);
+  var j=new DestructionJob(new DestructionRequest(new UUID(11,(long)(power*100)),source?new UUID(5,5):null,null,17,p,shot,new WarheadDestructionProfile(power,Math.min(48,power*1.6),1536,0)),0);
+  j.domains.add(DestructionDomain.terrain(level,p));if(!core)j.corePending=false;return j;
+ }
+ /** Step through core and backface only (rays not started). Returns how often the service would have fired the effect. */
+ static int runBf(DestructionJob j,WeaponDestructionService s,int maxSteps){
+  int fired=0;
+  for(int i=0;i<maxSteps&&(j.corePending||j.bfPending);i++){j.step(s,level);if(j.bfFire){j.bfFire=false;fired++;}}
+  check(!j.corePending&&!j.bfPending,"backface phase finished");
+  return fired;
+ }
+ static double doseAt(DestructionJob j,int x,int y,int z){var c=j.cells.get(new DamageCellRef("test:world",0,new net.minecraft.core.BlockPos(x,y,z).asLong()));return c==null?0:c.dose;}
  static double layerDose(DestructionJob j,int x){double d=0;for(var c:j.cells.values())if(c.ref.pos().getX()==x)d+=c.dose;return d;}
  static DestructionJob finish(DestructionJob j,WeaponDestructionService s,int quantum,boolean reboot){
   int steps=0;boolean restored=false;
@@ -253,11 +281,98 @@ public class DestructionTest {
   check(coreBack.corePending&&coreBack.coreIndex==0,"core survives a checkpoint");
   var saveJet=jetJob(6,28);var reloaded=DestructionJob.load(saveJet.save(),level);
   check(reloaded.jetPending&&reloaded.request.profile().penetration()==28,"jet survives a checkpoint");
+  // ---- OP-01 backface effect ----
+  Vec3 px=new Vec3(1,0,0);
+  // 1 pure numbers
+  check(BackfaceMath.k(0,13)==1&&Math.abs(BackfaceMath.k(18,18)-.5)<1e-12&&BackfaceMath.k(1000,18)==.3,"op01-1 k");
+  check(Math.abs(BackfaceMath.radius(18,.5)-2.7)<1e-12&&BackfaceMath.radius(30,1)==6,"op01-1 radius");
+  check(Math.abs(BackfaceMath.entityAmount(18,0,4,.75)-13.8)<1e-9&&BackfaceMath.entityAmount(18,4.01,4,.75)==0,"op01-1 entity amount");
+  check(BackfaceMath.softDose(0,3,1)==40&&BackfaceMath.softDose(3.1,3,1)==0,"op01-1 soft dose");
+  check(BackfaceMath.particles(13)==92&&BackfaceMath.particles(30)==120,"op01-1 particles");
+  // 2 threshold (pre-bored stub, core off): power 12 never, power 13 triggers
+  var s12=new WeaponDestructionService();s12.world=stack(4,9,2);var j12=bfJob(12,true,px,false);
+  check(!j12.bfPending&&runBf(j12,s12,10000)==0&&!j12.bfFound,"op01-2 power 12 does not trigger");
+  var s13=new WeaponDestructionService();s13.world=stack(4,9,2);var j13=bfJob(13,true,px,false);
+  check(runBf(j13,s13,10000)==1&&j13.bfFound&&j13.bfR>0,"op01-2 power 13 not through triggers, R="+j13.bfR);
+  check(Math.abs(j13.bfRem-18)<1e-9&&Math.abs(j13.bfR-1.2)<.01,"op01-2 power 13, two intact layers: remT 18, R 1.2 ("+j13.bfRem+","+j13.bfR+")");
+  // 3 through: every solid cell on the axis holed -> nothing; a liquid on the axis -> nothing
+  var sThrough=new WeaponDestructionService();sThrough.world=stack(4,9,4);put(sThrough.world,5,0,0,.3,.3,false);
+  var jThrough=bfJob(18,true,px,false);
+  check(runBf(jThrough,sThrough,10000)==0&&!jThrough.bfFound&&jThrough.bfR==0&&doseAt(jThrough,5,0,0)==0,"op01-3 through: no backface, no soft dose, no entity part");
+  var sWet=new WeaponDestructionService();sWet.world=stack(4,9,2);put(sWet.world,2,0,0,0,100,true);
+  var jWet=bfJob(18,true,px,false);
+  check(runBf(jWet,sWet,10000)==0&&!jWet.bfFound,"op01-3 liquid on the axis blocks");
+  // 4 real core: 4 iron layers, power 18 -> 3 holed, B behind layer 4, remT 9, k .75, R 4.05
+  var sCore=new WeaponDestructionService();sCore.world=stack(4,9,0);var jCore=bfJob(18,true,px,true);
+  check(runBf(jCore,sCore,200000)==1&&jCore.bfFound,"op01-4 power 18 on four iron layers triggers");
+  check(jCore.bfCenter.x==4.5&&jCore.bfCenter.y==.5&&jCore.bfCenter.z==.5,"op01-4 back point is the first air cell behind layer 4 "+jCore.bfCenter.x);
+  check(Math.abs(jCore.bfRem-9)<1e-9&&Math.abs(jCore.bfK-.75)<1e-9&&Math.abs(jCore.bfR-4.05)<.01,"op01-4 remT 9 k .75 R 4.05 ("+jCore.bfRem+","+jCore.bfK+","+jCore.bfR+")");
+  var sCore3=new WeaponDestructionService();sCore3.world=stack(3,9,0);var jCore3=bfJob(18,true,px,true);
+  check(runBf(jCore3,sCore3,200000)==0&&!jCore3.bfFound,"op01-4 three layers are holed by the core: no backface");
+  // 5 no source / no direction / contact / unbreakable in front
+  var s5=new WeaponDestructionService();s5.world=stack(4,9,2);
+  check(!bfJob(18,false,px,false).bfPending,"op01-5 no source");
+  check(!bfJob(18,true,Vec3.ZERO,false).bfPending&&!bfJob(18,true,null,false).bfPending,"op01-5 no direction");
+  var jContact=bfJob(18,true,px,false);jContact.contact=true;jContact.ray=jContact.request.profile().rays();
+  for(int i=0;i<1000&&!jContact.step(s5,level);i++)check(!jContact.bfFire,"op01-5 contact never fires");
+  check(!jContact.bfFound,"op01-5 contact job never walks the stack");
+  var sRock=new WeaponDestructionService();sRock.world=stack(4,9,0);for(int y=-6;y<=6;y++)for(int z=-6;z<=6;z++)put(sRock.world,0,y,z,60,-1,false);
+  var jRock=bfJob(18,true,px,false);check(runBf(jRock,sRock,10000)==0&&!jRock.bfFound,"op01-5 unbreakable in front");
+  // 6 connectivity: a whole T=9 wall between B and a glass block keeps it out; the same distance without a wall is dosed
+  var s6=new WeaponDestructionService();s6.world=stack(4,9,3);
+  for(int x=4;x<=12;x++)for(int y=-6;y<=6;y++)put(s6.world,x,y,2,9,40,false);
+  put(s6.world,5,0,3,.3,.3,false);put(s6.world,5,0,-3,.3,.3,false);
+  var j6=bfJob(18,true,px,false);runBf(j6,s6,100000);
+  check(j6.bfFound&&doseAt(j6,5,0,3)==0,"op01-6 glass behind a wall gets nothing "+doseAt(j6,5,0,3));
+  check(doseAt(j6,5,0,-3)>0,"op01-6 glass at the same distance without a wall is dosed "+doseAt(j6,5,0,-3));
+  // 7 only low-toughness cells: T 9 and T 6 unchanged, T <= 3 gets exactly softDose
+  var s7=new WeaponDestructionService();s7.world=stack(4,9,3);put(s7.world,6,0,0,6,6,false);put(s7.world,5,1,1,3,3,false);put(s7.world,4,-2,0,1,1,false);
+  var j7=bfJob(18,true,px,false);
+  double backFace=doseAt(j7,3,0,0);runBf(j7,s7,100000);
+  Vec3 b7=j7.bfCenter;
+  check(doseAt(j7,3,0,0)==backFace&&doseAt(j7,3,1,0)==0&&doseAt(j7,6,0,0)==0,"op01-7 T 9 / T 6 cells inside R unchanged");
+  double d71=Math.sqrt(Vec3.atCenterOf(new net.minecraft.core.BlockPos(5,1,1)).subtract(b7).lengthSqr()),d72=Math.sqrt(Vec3.atCenterOf(new net.minecraft.core.BlockPos(4,-2,0)).subtract(b7).lengthSqr());
+  check(Math.abs(doseAt(j7,5,1,1)-BackfaceMath.softDose(d71,j7.bfR,j7.bfK))<1e-9&&Math.abs(doseAt(j7,4,-2,0)-BackfaceMath.softDose(d72,j7.bfR,j7.bfK))<1e-9&&doseAt(j7,5,1,1)>0,"op01-7 T<=3 cells get softDose once");
+  // 8 checkpoint in the middle of the BFS: same doses, nothing twice
+  java.util.function.Supplier<WeaponDestructionService> scene=()->{var w=new WeaponDestructionService();w.world=stack(4,9,3);
+   int[][] glass={{4,0,2},{5,2,0},{6,-1,1},{4,3,-1},{5,-2,-2},{7,0,0},{4,1,3},{6,2,-2}};for(int[] g:glass)put(w.world,g[0],g[1],g[2],.3,.3,false);return w;};
+  var s8a=scene.get();var j8a=bfJob(18,true,px,false);runBf(j8a,s8a,100000);
+  var s8b=scene.get();var j8b=bfJob(18,true,px,false);
+  int mid=0;while(!(j8b.bfFound&&!j8b.bfSoft.isEmpty()&&j8b.bfAirCells().size()>40)){j8b.step(s8b,level);if(++mid>100000)throw new AssertionError("no mid point");}
+  check(j8b.bfPending&&!j8b.bfDone,"op01-8 checkpoint is mid-BFS");
+  var j8c=DestructionJob.load(j8b.save(),level);
+  check(j8c.bfFound&&!j8c.bfDone&&j8c.bfSoft.equals(j8b.bfSoft)&&j8c.bfAirCells().isEmpty(),"op01-8 bfSoft persisted, visited set not");
+  int fired8=runBf(j8c,s8b,100000);
+  int glassDosed=0;for(var c:j8a.cells.values())if(c.toughness>0&&c.toughness<=3&&c.dose>0){glassDosed++;
+   var other=j8c.cells.get(c.ref);check(other!=null&&Math.abs(other.dose-c.dose)<1e-12,"op01-8 same dose after reload "+c.ref.pos());}
+  check(glassDosed>=6&&fired8==1,"op01-8 several soft cells dosed ("+glassDosed+"), effect fired once after reload");
+  // 9 payload codec
+  var payload=new BackfaceFxPayload("minecraft:overworld",42,-28672000.5,64.5,12288000.5,0,-.6,.8,4.05f,18f,-7L);
+  var buf=java.nio.ByteBuffer.allocate(payload.size());payload.write(buf);
+  check(buf.position()==payload.size(),"op01-9 size is exact");
+  buf.flip();check(BackfaceFxPayload.read(buf).equals(payload)&&!buf.hasRemaining(),"op01-9 payload round trip");
+  check(payload.finite()&&!new BackfaceFxPayload("x",0,Double.NaN,0,0,0,0,0,1f,13f,0).finite(),"op01-9 non-finite payload rejected");
+  // trace field
+  check(DestructionTrace.line("a",0,0,0,18,1536,"7","",40,30,0,0,10,4,3,95,9,0,2,4.05,.75).contains(" bf=4.05/0.75 ")
+   &&DestructionTrace.line("a",0,0,0,18,1536,"7","",40,30,0,0,10,4,3,95,9,0,2).contains(" bf=- "),"op01 trace bf=R/k, untriggered bf=-");
   System.out.println("PASS "+checks+" actual-job/math/codec assertions; cells="+baseline.damage.size()+" upper/lower="+upper/lower+" front/back="+front/back);
  }
 }'''
 
+def network_contract():
+    """OP-01 item 9: the munition channel moved to protocol 7 and carries the backface effect as message 1."""
+    import re
+    net = (ROOT/'src/main/java/com/yourname/radaraddon/munition/runtime/net/MunitionNetwork.java').read_text(encoding='utf-8')
+    assert re.search(r'String VERSION = "7";', net), 'munition protocol must be "7"'
+    assert re.search(r'registerMessage\(0, MunitionBatchPacket\.class', net), 'batch stays message 0'
+    assert re.search(r'registerMessage\(1, BackfaceFxPacket\.class', net), 'backface effect is message 1'
+    assert len(re.findall(r'registerMessage\(', net)) == 2, 'exactly two munition messages'
+    main_net = (ROOT/'src/main/java/com/yourname/radaraddon/network').glob('*.java')
+    assert not any('BackfaceFxPacket' in p.read_text(encoding='utf-8') for p in main_net), 'main channel untouched'
+    print('PASS munition network contract: protocol 7, message 1 = BackfaceFxPacket')
+
 def main():
+    network_contract()
     with tempfile.TemporaryDirectory(prefix='radar-destruction-') as tmp:
         root = Path(tmp)
         for name, source in STUBS.items():
@@ -265,7 +380,7 @@ def main():
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(source, encoding='utf-8')
         package = Path('com/yourname/radaraddon/destruction')
-        for name in ['DamageCellRef','DestructionCell','DestructionDomain','DestructionMath','DestructionRayHit','DestructionRequest','DestructionTrace','WarheadDestructionProfile','DestructionJob','ImpactGeometry']:
+        for name in ['DamageCellRef','DestructionCell','DestructionDomain','DestructionMath','DestructionRayHit','DestructionRequest','DestructionTrace','WarheadDestructionProfile','DestructionJob','ImpactGeometry','BackfaceMath','BackfaceFxPayload']:
             (root / package / (name+'.java')).write_text((ROOT/'src/main/java'/package/(name+'.java')).read_text(encoding='utf-8'), encoding='utf-8')
         (root/package/'DestructionTest.java').write_text(HARNESS,encoding='utf-8')
         sources = [str(p) for p in root.rglob('*.java')]

@@ -1,11 +1,13 @@
 package com.yourname.radaraddon.munition.runtime.net;
 
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.destruction.BackfaceFxPayload;
 import com.yourname.radaraddon.munition.runtime.MunitionMetrics;
 import com.yourname.radaraddon.munition.runtime.MunitionRecord;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
@@ -21,18 +23,27 @@ import java.util.*;
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID)
 public final class MunitionNetwork {
     // Layout bytes and authoritative motor state require the same build on both ends.
-    private static final String VERSION = "6";
+    private static final String VERSION = "7";
     public static String protocol() { return VERSION; }
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(RadarAddonMod.MOD_ID, "munition"), () -> VERSION, VERSION::equals, VERSION::equals);
     private static final Map<ServerLevel, MunitionAudience> WORLDS = new WeakHashMap<>();
     private static boolean ready;
+    static final double BACKFACE_RANGE = 96;
     private MunitionNetwork() {}
     public static void register() {
         if (ready) return;
         CHANNEL.registerMessage(0, MunitionBatchPacket.class, MunitionBatchPacket::encode,
                 MunitionBatchPacket::decode, MunitionBatchPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(1, BackfaceFxPacket.class, BackfaceFxPacket::encode,
+                BackfaceFxPacket::decode, BackfaceFxPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         ready = true;
+    }
+    /** Backface effect (OP-01) to players within 96 blocks of the back point. */
+    public static void sendBackface(ServerLevel level, Vec3 at, BackfaceFxPayload payload) {
+        if (!ready || at == null || !payload.finite()) return;
+        CHANNEL.send(PacketDistributor.NEAR.with(PacketDistributor.TargetPoint.p(at.x, at.y, at.z,
+                BACKFACE_RANGE, level.dimension())), new BackfaceFxPacket(payload));
     }
     public static void sync(ServerLevel level, Collection<MunitionRecord> records, MunitionMetrics metrics) {
         if (!ready) return;
