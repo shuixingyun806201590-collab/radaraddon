@@ -3,7 +3,7 @@
 > 给执行者：这张卡只加"动作的定义、前提、资源、仲裁规则和测试"，**不接任何飞行脑、不发射任何武器**。第 3 段定死；第 4 段每条都要有"改坏即失败"的演示。
 > 零返工一次通过 +10；报告与事实不符 −8。
 
-- 状态：**Fable 复审通过，可开工**（2026-10-16，见第 8 段；1.1 期间可做，不依赖战术网）
+- 状态：**已合整合线** `integrate-20261014@70621cc`（2026-10-16 Opus 代码审查通过 `a565144`）；纯定义，W6 接线前运行时无变化；W4 现在可开工
 - 来源：[PL-004](../plans/PL-004-ai-strike-20261015.md) W1
 - 执行：Grok 4.7 / xhigh（纯逻辑 + 测试）（用户 2026-10-16：无 Sonnet/Haiku，改由 Grok）；允许替代：无
 - 准入：能用 JDK 17 的 `javac`（Linux 无 `.exe` 后缀）跑 `tools/ai/test_ds_blocks.py` 这类编译真实类的测试
@@ -104,3 +104,5 @@
 **改卡 2026-10-15（v2，Opus 5.5，用户指示）**：按审卡全部落实——第 2 段补运行时资源表与 instanceId 语义、`ammo<0` 约定、射击门定义行号、样板跑法；B 段两处资源表都加；C-1 改 `ammo==0`、加 `DsGuidanceHint`（新类共 4 个）；D 段写明种类次序在不同实例争资源时起作用，验收 3 每条写死实例并加 3.5；E 段排除核弹 22；测试改用 `tool()` 写法。请 Fable 复审第 2–4 段。
 
 **复审 2026-10-16 Fable 5.1：通过，可开工（改字 1 处已直接改入 C 段）。** 第 2 段按 `2702135` 逐条核过：枚举 19 项与顺序、`parse` 行为、`DsBrainRuntime.java:336-346` 无 `default` 的穷举 switch（只 import `java.util`，测试能编译真实类）、`DsActionArbiter.grant :14-44` 先排序→先判同 instance→再判资源、`DsWeaponStock.canFire :22` 的 `ammo<0||ammo>0`、`DsBlockEmit.resources :39-50` `default→LOCOMOTION`，全部属实。设计自洽：D 段种类次序插在 `-priority` 与 `orderIndex` 之间，验收 3.1（不同实例）与 3.5（同实例、PGM `orderIndex` 更小）在有/无比较器时结论确实相反，演示有效；C-1 与 `canFire` 同约定。改字：C 段补"`aligned` 不进前提"的说明（原卡漏写，执行者否则会自行加 `NOT_ALIGNED`）。非阻塞给执行者：验收 2 测运行时 switch 时抽包内静态方法 `resourcesFor(kind, bombCommit)` 即可，`:336` 原地改成调用它，不算"替身"。
+
+**代码审查 2026-10-16 Claude Opus 5.5 / 高：通过，已合 `integrate-20261014@70621cc`。** 三种动作只追加在 `GRAPH_SEPARATE` 之后；全仓库没有按 `DsActionKind` 序号存档或发包（`ordinal()` 只用于 `DsIfCond`/`DsIfCmp`/图节点种类），追加安全。`DsBrainRuntime` 抽出包内 `resourcesFor` 供测试编译真实 switch，旧 19 项一字未动；`DsBlockEmit.resources` 同值。仲裁比较器 `-priority → kindOrder → orderIndex → instanceId → proposalId`，与 D 段一致。前提 C-1…C-6 逐条对上（`ammo==0` 才 `NO_AMMO`，`aligned` 不进前提）。审查环境实跑 `test_pl004_action_contract.py` `PASS 72`，四个演示（去比较器 → 3.1/3.5 失败、PGM 去 LOCOMOTION → 3.1、删 C-2、`ammo<=0`）均按预期失败；`test_ds_blocks.py` 162。合并后整合线上两测照过。

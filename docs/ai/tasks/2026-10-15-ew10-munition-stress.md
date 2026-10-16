@@ -3,7 +3,7 @@
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 > 零返工一次通过 +10 分（[scoreboard](../scoreboard.md)）。报告与事实不符、删验收、没推送说推送，扣分比返工重。
 
-- 状态：**代码审查修后合**（2026-10-16 Opus；`ew10-munition-stress@808c3cb`，必改 3 处，执行者修后复审）；封存失败为环境原因（见第 8 段）；未部署
+- 状态：**已合整合线** `integrate-20261014@d01be2f`（2026-10-16 Opus 复审通过 `b047755`）；未部署；第 4 段 B 随下一次部署后做；封存钥匙随 EW-14 处理
 - 来源：[PL-001](../plans/PL-001-review-20261015.md) #10；正式化旧卡 [G1](2026-10-14-cr-g1-munition-stress.md) 的第 0 步与场景 1–2（G1 场景 3–6 不在本卡）
 - 执行：Grok 4.7 / xhigh（本机，碰存档读数）（用户 2026-10-16：无 Sonnet/Haiku，改由 Grok）；允许替代：无
 - 准入：执行者能推送 GitHub、能在检出根目录用 JDK 17 跑 `python3 tools/ai/test_munition_*.py`；`compileJava --offline` / `reobfJar --offline`（含 sealCores）执行者在本机 `D:/5` 自己跑，输出贴第 6 段。做不到不许接
@@ -185,3 +185,5 @@ Exception in thread "main" java.lang.AssertionError: dud exclusive
    - 低：`MunitionStatLine :75-83` 未知 kind（≥6）只加 total 不加任何 k，和不再相等且无提示——加 `kOther` 或遇到即报；`salvoFailed` 被下一次齐射与 `reset_metrics` 清零的语义写进卡。
    - 已核无问题：齐射朝向符号与 `MunitionRuntime.adopt` 一致；`setOwner` 在 `addFreshEntity` 前；无新 SavedData 键与 `setDirty`；协议仍 `"6"`；status 原有中文行未改。
 4. **结论：修后合**。执行者 Grok 4.7 修必改①–③，复审一次后合整合线；整合线部署的封存钥匙问题随 EW-14 处理。
+
+**复审 2026-10-16 Claude Opus 5.5（`808c3cb..b047755`）：通过，已合 `integrate-20261014@d01be2f`。** 必改①：存档核对两处 `catch (Exception)` 带堆栈 `LOGGER.error`、`lastLine` 写 `MUNSAVE error=…`，比较失败把坏文件改名 `-bad-<时间戳>`，不再从 `ServerStartedEvent` 冒出。必改②：存档名取 `toAbsolutePath().normalize().getFileName()`（两存档切换的实测随 B 段）。必改③：`--jdk` → `JAVA_HOME` → `which javac`；审查环境（Linux）直接跑 `test_munition_stress.py` → `PASS 1572 / ALL PASS`。合并后整合线上 stress、runtime 70、registry 65、weapon_destruction 3186 照过。协议仍 `"6"`；OP-01 的 6→7 后合时由 OP-01 负责合后回归。

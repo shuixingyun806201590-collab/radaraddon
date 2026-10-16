@@ -3,7 +3,7 @@
 > 给执行者：第 3 段规则定死；读者接口（`get`/`isFriend`）签名一个字都不许改。每条"抢写/清码"路径都要有一个会失败的测试。
 > 零返工一次通过 +10；漏改一个写入点被审查抓到，按返工 −5；改读者签名按驳回 −5。
 
-- 状态：**代码审查修后合**（2026-10-16 Opus；`n0-iff-persist@70f972e`，必改 4 处，执行者修后复审；须在 EW-07 合入后合）；未部署
+- 状态：**代码复审通过**（2026-10-16 Opus，`n0-iff-persist@fa49128`）；**在 EW-07 合入后合**（`LoadedChunkScan` 两分支内容相同，`allowSensorC2S` 来自 EW-07）；未部署；游戏 ①②③ 运行待验
 - 来源：[PL-003](../plans/PL-003-tacnet-20261015.md) N0（用户 2026-10-15 拍板：1.0 内热修）
 - 执行：Grok 4.7 / xhigh（本机写代码、纯函数测试、编译）（用户 2026-10-16：无 Sonnet/Haiku，改由 Grok）；游戏验证：Grok 4.6 / xhigh（部署后本机贴输出）
 - 准入：执行者能推送 GitHub；编译者能在 D:/5 `compileJava --offline` 并进游戏
@@ -138,3 +138,8 @@
    - 低：雷达界面主路径没有聊天提示（`SetIffCodePacket` 有 `sender`，可经新重载传入，须等必改①修好）；旧档首次加载同船方块码不一致时由加载顺序决定，写进运行待验说明；开火每发一行 INFO（必改②后消失）。
    - 已核无问题：存档 `v=1`、旧档无数据为空表不抛、`load` 跳过 id 0；每维一份；`clearDimension` 只清缓存不清存档、停服各维卸载都清；无跨线程读写；`isFriend` 语义不变。
 5. **结论：修后合**。执行者 Grok 4.7 修必改①–④（①需先基于含 EW-07 的整合线，或在本分支先合入 EW-07 分支），复审一次；**合并顺序 EW-07 → N0**。
+
+**复审 2026-10-16 Claude Opus 5.5（`70f972e..fa49128`）：通过，等 EW-07 合入后接着合。**
+- 必改①：`IffShipDevices` 改用 `vs2/LoadedChunkScan.forEachLoadedChunk`（与 `ew07-g4-rework` 中同名文件内容逐字节相同，合并为相同新增、无冲突）；提示放进 try，失败记 WARN 带堆栈，不中断改码后的同步。必改②：开火路径改为 `board.iffCode = NavalFcIffSync.adoptOnFire(...)`（只 adopt，不再 `setByPlayer`），测试 `PASS fire path adoptOnFire` 与源码契约行都在。必改③：四处周期调用去掉 `iffCode != 0`，CIWS 补 `onLoad` 并只在 `ServerLevel` 上执行。必改④：顶层 `IffEntry`。
+- 审查环境实跑 `test_iff_registry.py`：`PASS 9`、`PASS fire`、`ALL PASS 9`。
+- 合并时核对：`SetIffCodePacket` 的 `allowSensorC2S` 距离门来自 EW-07，合 N0 前确认已在整合线上。
