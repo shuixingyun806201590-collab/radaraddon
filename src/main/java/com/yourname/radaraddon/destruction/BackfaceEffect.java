@@ -33,16 +33,24 @@ public final class BackfaceEffect {
         if(now==null)ship=null;
         Vec3 back=now!=null?now:centre.add(frame.worldOffset(job.bfCenter));
         Vec3 dir=job.request.direction().normalize();
-        applyEntities(level,job,frame,ship,back,dir);
+        int hit=applyEntities(level,job,frame,ship,back,dir);
+        int soft=0;for(var bits:job.bfSoft.values())soft+=bits.cardinality();
+        // One line per effect at the moment it fires; the job's trace line (bf=R/k) only comes once the rays are done.
+        com.yourname.radaraddon.RadarAddonMod.LOGGER.info(String.format(java.util.Locale.ROOT,
+            "[weapon-destruction] backface %s at %.1f %.1f %.1f ship=%d R=%.2f k=%.2f remT=%.1f air=%d soft=%d entities=%d",
+            job.request.id().toString().substring(0,8),back.x,back.y,back.z,frame.shipId,job.bfR,job.bfK,job.bfRem,
+            job.bfAirCells().size(),soft,hit));
         Vec3 local=frame.vector(dir);
         if(local.lengthSqr()>1e-12)local=local.normalize();
         MunitionNetwork.sendBackface(level,back,new BackfaceFxPayload(level.dimension().location().toString(),frame.shipId,
             job.bfCenter.x,job.bfCenter.y,job.bfCenter.z,local.x,local.y,local.z,(float)job.bfR,(float)job.request.profile().power(),job.request.seed()));
     }
 
-    private static void applyEntities(ServerLevel level,DestructionJob job,DestructionDomain frame,Object ship,Vec3 back,Vec3 dir){
+    /** @return how many living entities took the effect */
+    private static int applyEntities(ServerLevel level,DestructionJob job,DestructionDomain frame,Object ship,Vec3 back,Vec3 dir){
         Set<Long> air=job.bfAirCells();
-        if(air.isEmpty())return;
+        if(air.isEmpty())return 0;
+        int hit=0;
         double r=job.bfR,k=job.bfK,power=job.request.profile().power();
         Entity attacker=WeaponDestructionService.attackerOf(level,job.request);
         Vec3 push=new Vec3(dir.x,0,dir.z);
@@ -57,7 +65,9 @@ public final class BackfaceEffect {
             e.hurt(level.damageSources().explosion(attacker,attacker),(float)amount);
             e.push(push.x,push.y,push.z);e.hurtMarked=true;
             e.addEffect(new MobEffectInstance(MobEffects.CONFUSION,BackfaceMath.nauseaTicks(d,r),0));
+            hit++;
         }
+        return hit;
     }
 
     /** Feet cell in the connected set; a carpet or slab under the feet is solid, so the cell above counts too. */

@@ -394,7 +394,7 @@ public final class WeaponDestructionService extends SavedData {
         var r=job.request;var c=r.center();
         String line=DestructionTrace.line(r.id().toString().substring(0,8),c.x,c.y,c.z,r.profile().power(),r.profile().rays(),
             ships.toString(),dropped.toString(),dosed,shipDosed,job.filtered,stale,job.broken,job.shipBroken,level.getGameTime()-job.createdTick,
-            peak,peakToughness,r.profile().penetration(),sub,job.bfFound?job.bfR:0,job.bfK);
+            peak,peakToughness,r.profile().penetration(),sub,job.bfFound?job.bfR:0,job.bfK,job.bfWhy);
         if(line==null)return;
         // An all-faint ground blast (no ship, nothing committed): at most one line a minute, like refusal().
         if(ships.length()==0&&dropped.length()==0&&dosed==0){

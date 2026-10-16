@@ -302,6 +302,7 @@ public class DestructionTest {
   // 2 threshold (pre-bored stub, core off): power 12 never, power 13 triggers
   var s12=new WeaponDestructionService();s12.world=stack(4,9,2);var j12=bfJob(12,true,px,false);
   check(!j12.bfPending&&runBf(j12,s12,10000)==0&&!j12.bfFound,"op01-2 power 12 does not trigger");
+  check(j12.bfWhy.isEmpty(),"op01 trace: power 12 is not a backface candidate");
   var s13=new WeaponDestructionService();s13.world=stack(4,9,2);var j13=bfJob(13,true,px,false);
   check(runBf(j13,s13,10000)==1&&j13.bfFound&&j13.bfR>0,"op01-2 power 13 not through triggers, R="+j13.bfR);
   check(Math.abs(j13.bfRem-18)<1e-9&&Math.abs(j13.bfR-1.2)<.01,"op01-2 power 13, two intact layers: remT 18, R 1.2 ("+j13.bfRem+","+j13.bfR+")");
@@ -309,9 +310,10 @@ public class DestructionTest {
   var sThrough=new WeaponDestructionService();sThrough.world=stack(4,9,4);put(sThrough.world,5,0,0,.3,.3,false);
   var jThrough=bfJob(18,true,px,false);
   check(runBf(jThrough,sThrough,10000)==0&&!jThrough.bfFound&&jThrough.bfR==0&&doseAt(jThrough,5,0,0)==0,"op01-3 through: no backface, no soft dose, no entity part");
+  check(jThrough.bfWhy.equals("through"),"op01 trace: through recorded "+jThrough.bfWhy);
   var sWet=new WeaponDestructionService();sWet.world=stack(4,9,2);put(sWet.world,2,0,0,0,100,true);
   var jWet=bfJob(18,true,px,false);
-  check(runBf(jWet,sWet,10000)==0&&!jWet.bfFound,"op01-3 liquid on the axis blocks");
+  check(runBf(jWet,sWet,10000)==0&&!jWet.bfFound&&jWet.bfWhy.equals("liquid"),"op01-3 liquid on the axis blocks "+jWet.bfWhy);
   // 4 real core: 4 iron layers, power 18 -> 3 holed, B behind layer 4, remT 9, k .75, R 4.05
   var sCore=new WeaponDestructionService();sCore.world=stack(4,9,0);var jCore=bfJob(18,true,px,true);
   check(runBf(jCore,sCore,200000)==1&&jCore.bfFound,"op01-4 power 18 on four iron layers triggers");
@@ -322,12 +324,18 @@ public class DestructionTest {
   // 5 no source / no direction / contact / unbreakable in front
   var s5=new WeaponDestructionService();s5.world=stack(4,9,2);
   check(!bfJob(18,false,px,false).bfPending,"op01-5 no source");
-  check(!bfJob(18,true,Vec3.ZERO,false).bfPending&&!bfJob(18,true,null,false).bfPending,"op01-5 no direction");
+  check(!bfJob(18,true,Vec3.ZERO,false).bfPending&&!bfJob(18,true,null,false).bfPending&&bfJob(18,true,Vec3.ZERO,false).bfWhy.equals("nodir"),"op01-5 no direction");
+  check(bfJob(18,false,px,false).bfWhy.isEmpty(),"op01 trace: no source is not a candidate");
   var jContact=bfJob(18,true,px,false);jContact.contact=true;jContact.ray=jContact.request.profile().rays();
   for(int i=0;i<1000&&!jContact.step(s5,level);i++)check(!jContact.bfFire,"op01-5 contact never fires");
   check(!jContact.bfFound,"op01-5 contact job never walks the stack");
   var sRock=new WeaponDestructionService();sRock.world=stack(4,9,0);for(int y=-6;y<=6;y++)for(int z=-6;z<=6;z++)put(sRock.world,0,y,z,60,-1,false);
-  var jRock=bfJob(18,true,px,false);check(runBf(jRock,sRock,10000)==0&&!jRock.bfFound,"op01-5 unbreakable in front");
+  var jRock=bfJob(18,true,px,false);check(runBf(jRock,sRock,10000)==0&&!jRock.bfFound&&jRock.bfWhy.equals("unbreakable"),"op01-5 unbreakable in front");
+  var sThick=new WeaponDestructionService();sThick.world=stack(9,9,0);var jThick=bfJob(18,true,px,false);
+  check(runBf(jThick,sThick,10000)==0&&jThick.bfWhy.equals("thick"),"op01 trace: nine layers are too thick "+jThick.bfWhy);
+  var sAir=new WeaponDestructionService();sAir.world=new HashMap<>();var jAir=bfJob(18,true,px,false);
+  check(runBf(jAir,sAir,10000)==0&&jAir.bfWhy.equals("nostack"),"op01 trace: air burst meets no stack "+jAir.bfWhy);
+  check(DestructionJob.load(jRock.save(),level).bfWhy.equals("unbreakable"),"op01 trace: reason survives a checkpoint");
   // 6 connectivity: a whole T=9 wall between B and a glass block keeps it out; the same distance without a wall is dosed
   var s6=new WeaponDestructionService();s6.world=stack(4,9,3);
   for(int x=4;x<=12;x++)for(int y=-6;y<=6;y++)put(s6.world,x,y,2,9,40,false);
@@ -365,6 +373,13 @@ public class DestructionTest {
   // trace field
   check(DestructionTrace.line("a",0,0,0,18,1536,"7","",40,30,0,0,10,4,3,95,9,0,2,4.05,.75).contains(" bf=4.05/0.75 ")
    &&DestructionTrace.line("a",0,0,0,18,1536,"7","",40,30,0,0,10,4,3,95,9,0,2).contains(" bf=- "),"op01 trace bf=R/k, untriggered bf=-");
+  // A ground hit that broke blocks is normally silent; a backface candidate that met a stack always reports.
+  String groundBf=DestructionTrace.line("a",0,0,0,18,1536,"","",50,0,0,0,30,0,3,95,9,0,2,4.05,.75,"");
+  check(groundBf!=null&&groundBf.contains(" bf=4.05/0.75 "),"op01 trace: triggered ground hit is logged "+groundBf);
+  String groundThrough=DestructionTrace.line("a",0,0,0,18,1536,"","",50,0,0,0,30,0,3,95,9,0,2,0,0,"through");
+  check(groundThrough!=null&&groundThrough.contains(" bf=-:through "),"op01 trace: untriggered ground hit names the reason "+groundThrough);
+  check(DestructionTrace.line("a",0,0,0,18,1536,"","",50,0,0,0,30,0,3,95,9,0,2,0,0,"nostack")==null
+   &&DestructionTrace.line("a",0,0,0,10,1536,"","",50,0,0,0,30,0,3,95,9,0,2,0,0,"")==null,"op01 trace: air bursts and non-candidates stay silent");
   System.out.println("PASS "+checks+" actual-job/math/codec assertions; cells="+baseline.damage.size()+" upper/lower="+upper/lower+" front/back="+front/back);
  }
 }'''
