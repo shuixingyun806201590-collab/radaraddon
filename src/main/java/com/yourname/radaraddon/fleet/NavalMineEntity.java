@@ -36,6 +36,8 @@ public final class NavalMineEntity extends Projectile {
  private float interpolationYaw,interpolationPitch;
  private int surfaceTicks;
  private double surfaceTarget=Double.NaN;
+ private long lastContactTick=-1;
+ private int lastContactShips,lastContactUnknown;
  public NavalMineEntity(EntityType<? extends NavalMineEntity> type,Level level){super(type,level);}
  public boolean contact(){return getType()==FleetRegistry.CONTACT_MINE.get();}
  public boolean armed(){return entityData.get(ARMED);}
@@ -88,6 +90,12 @@ public final class NavalMineEntity extends Projectile {
    entityData.set(ANCHOR_HEIGHT,anchorHeight);
   }
   boolean settled=contact()?anchor!=null&&level().hasChunkAt(anchor)&&anchorHeight<=.601f:wet&&Double.isFinite(surfaceTarget)&&Math.abs(getY()-surfaceTarget)<.3&&Math.abs(getDeltaMovement().y)<.04;
+  entityData.set(ARMED,state.sample(contact(),wet,settled));
+  // Observe hull contact before the collision solver can push a mine out of the hull.
+  // An early unarmed bump changes no fuse flag; the same mine is checked once it arms.
+  if(armed()&&(contact()||tickCount%4==Math.floorMod(getId(),4))){
+   detect();if(isRemoved()||state.spent())return;
+  }
   {
    Vec3 v=getDeltaMovement();
    if(wet){
@@ -105,8 +113,6 @@ public final class NavalMineEntity extends Projectile {
    else if(wet)setXRot(getXRot()+Mth.wrapDegrees(-getXRot())*.12f);
   }
   if(anchor!=null)entityData.set(CABLE,(int)Math.max(0,(getY()+bodyOffset()-anchor.getY()-1)*1000));
-  entityData.set(ARMED,state.sample(contact(),wet,settled));
-  if(armed()&&tickCount%4==Math.floorMod(getId(),4))detect();
  }
  private double waterLevel(){
   BlockPos origin=blockPosition();
@@ -130,6 +136,7 @@ public final class NavalMineEntity extends Projectile {
  private void detect(){
   ServerLevel server=(ServerLevel)level();double radius=NavalMineRules.radius(contact());
   AABB search=getBoundingBox().inflate(radius);
+  lastContactTick=server.getGameTime();lastContactShips=0;lastContactUnknown=0;
   for(Entity e:server.getEntities(this,search,e->e.isAlive()&&!e.isSpectator()&&!(e instanceof NavalMineEntity))){
    if(!(e instanceof Boat)&&!(e instanceof com.simibubi.create.content.contraptions.AbstractContraptionEntity)
        &&!(contact()&&e instanceof LivingEntity))continue;
@@ -137,13 +144,10 @@ public final class NavalMineEntity extends Projectile {
    if(e.getBoundingBox().inflate(radius).contains(mineCenter())){detonate();return;}
   }
   for(Object ship:WeaponDestructionService.shipCandidates(server,search)){
-   long id=VsPhysics.shipId(ship);
-   for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){
-    if(x==0&&y==0&&z==0)continue;
-    Vec3 end=mineCenter().add(new Vec3(x,y,z).normalize().scale(radius));
-    WorldShipRayHit h=WorldShipRayClip.clipShip(server,id,mineCenter(),end);
-    if(h!=null&&!h.miss()&&h.kind()==WorldShipRayKind.SHIP){detonate();return;}
-   }
+   lastContactShips++;
+   int contactResult=NavalMineContact.ship(server,ship,mineCenter(),radius);
+   if(contactResult>0){detonate();return;}
+   if(contactResult<0)lastContactUnknown++;
   }
  }
  private void detonate(){if(!state.claimDetonation())return;NavalWarhead.explode(this,mineCenter(),contact()?8:10);}
@@ -153,6 +157,10 @@ public final class NavalMineEntity extends Projectile {
  }
  @Override public InteractionResult interact(Player player,InteractionHand hand){
   if(!player.getItemInHand(hand).isEmpty())return InteractionResult.PASS;
+  if(!level().isClientSide)com.yourname.radaraddon.RadarAddonMod.LOGGER.info(
+      "[naval-mine] inspect id={} armed={} spent={} wetTicks={} lastCheckAge={} ships={} unknown={} pos={}",
+      getId(),armed(),state.spent(),state.wetTicks(),lastContactTick<0?-1:level().getGameTime()-lastContactTick,
+      lastContactShips,lastContactUnknown,position());
   if(armed()||!player.isShiftKeyDown()){
    if(!level().isClientSide)player.displayClientMessage(net.minecraft.network.chat.Component.translatable(armed()?"fleet.radaraddon.mine_armed":"fleet.radaraddon.mine_waiting"),true);
    return InteractionResult.sidedSuccess(level().isClientSide);
