@@ -26,7 +26,7 @@
 - `xgetl 烟雾弹 所有AI 邻船 蓝图方块 saveloads` → 导弹船认船（课未进本树）；只认本船 schematic BE。
 - `VarInt too big 锁定掉线 256 registerMessage 协议` → [网络容量](lessons/network-capacity.md)；2026-10-13 末包已迁出，实机未验。
 - `DsNdjson debug-7be50b D:/5 主线程同步日志` → [发行热路径禁止写死盘符](lessons/sync-debug-log.md)；调用已删，kind3/滑翔弹运行待验。
-- `log刷屏 VMod Copycats 蓝图预览 AssertionError` → 当前待修记录在 [项目待验任务](../docs/ai/tasks/2026-10-12-stability-followup.md)，尚不写成已验证修复经验。
+- `log刷屏 VMod Copycats 蓝图预览 AssertionError` → 当前待修记录在 [项目待验任务](../docs/ai/tasks/archive/2026-10-12-stability-followup.md)，尚不写成已验证修复经验。
 
 - `激光挂架 无BE 离轴 MITL 白屏 热像 大块体素` → [光电实测/热像表面](lessons/eo-field-thermal.md)；GPU/生产类回归通过，游戏画面待验。
 

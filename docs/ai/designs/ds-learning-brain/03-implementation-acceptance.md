@@ -1,6 +1,6 @@
 # 施工位置与代码验收
 
-入口：[任务卡](../../tasks/2026-10-13-ds-learning-brain-grok.md)。路径前缀 `P=src/main/java/com/yourname/radaraddon/`。新类均是建议接口，不代表设计基线已有实现；根目录约束要求关键路径数据类型为顶层类。
+入口：[任务卡](../../tasks/archive/2026-10-13-ds-learning-brain-grok.md)。路径前缀 `P=src/main/java/com/yourname/radaraddon/`。新类均是建议接口，不代表设计基线已有实现；根目录约束要求关键路径数据类型为顶层类。
 
 必做补充：[雷达与导弹专项](04-radar-missile-learning.md)。实际传感器操作、无人扫描、发射后支持、导引信息来源及 RW01–RW24 一并验收；与本页 C01–C40 合计64项。B0–B3除机炮最小闭环，还必须打通一种实际导弹的传感→发射→结果链，不能只留接口。
 

@@ -4,7 +4,7 @@
 > 零返工一次通过 +10 分（[scoreboard](../scoreboard.md)）。报告与事实不符、删验收、没推送说推送，扣分比返工重。
 
 - 状态：**已合整合线** `integrate-20261014@d01be2f`（2026-10-16 Opus 复审通过 `b047755`）；未部署；第 4 段 B 随下一次部署后做；封存钥匙随 EW-14 处理
-- 来源：[PL-001](../plans/PL-001-review-20261015.md) #10；正式化旧卡 [G1](2026-10-14-cr-g1-munition-stress.md) 的第 0 步与场景 1–2（G1 场景 3–6 不在本卡）
+- 来源：[PL-001](../plans/PL-001-review-20261015.md) #10；正式化旧卡 [G1](archive/2026-10-14-cr-g1-munition-stress.md) 的第 0 步与场景 1–2（G1 场景 3–6 不在本卡）
 - 执行：Grok 4.7 / xhigh（本机，碰存档读数）（用户 2026-10-16：无 Sonnet/Haiku，改由 Grok）；允许替代：无
 - 准入：执行者能推送 GitHub、能在检出根目录用 JDK 17 跑 `python3 tools/ai/test_munition_*.py`；`compileJava --offline` / `reobfJar --offline`（含 sealCores）执行者在本机 `D:/5` 自己跑，输出贴第 6 段。做不到不许接
 - 审查：Claude Opus 5.5 / 高；不是本卡规格作者，也不是执行会话；专责验收：无
@@ -25,7 +25,7 @@
 
 ## 2 已证事实（`integrate-20261014@b1008b4`）
 - 现有命令 `/radar_munition`（权限 2）只有 `status`、`reset_metrics`、`prototype_on`、`prototype_off`（`munition/runtime/MunitionEvents.java:37-48`），**没有齐射命令**。
-- 旧齐射探针被撤回：`338a202` 里 `MunitionEvents.java:51,58` 引用了 `MunitionSalvoOps`，但这个类从没入库，分支编译不过（[C2 审查](2026-10-14-cr-c2-munition-leases.md)）；`9a0a41f` 把 `salvo` 撤掉（"G4 探针，不进本批"，旧参数 `kind 0..5`、`count 1..80`）。本机 `D:/5` 可能还留着未提交的 `MunitionSalvoOps`，**不许搬**，按本卡重写。
+- 旧齐射探针被撤回：`338a202` 里 `MunitionEvents.java:51,58` 引用了 `MunitionSalvoOps`，但这个类从没入库，分支编译不过（[C2 审查](archive/2026-10-14-cr-c2-munition-leases.md)）；`9a0a41f` 把 `salvo` 撤掉（"G4 探针，不进本批"，旧参数 `kind 0..5`、`count 1..80`）。本机 `D:/5` 可能还留着未提交的 `MunitionSalvoOps`，**不许搬**，按本卡重写。
 - `status` 现在输出：`MunitionRuntime.report()`（`MunitionRuntime.java:429-431`）+ `MunitionServerTiming.report()` + `WeaponFlightChunkSupport.report(sl)`（`MunitionEvents.java:41-43`）。都是累计计数和 p95/p99，**没有按 kind 的当前数量、没有 p50、没有"现在有多少在等"**。
 - `MunitionMetrics`（`MunitionMetrics.java:4-8`）公开字段：`total/physics/collision` 计时、`impacts`、`invalidSteps`、`waitTimeouts`、`eventTimeouts`、各等待计数。`MunitionTiming` 是 1200 格环形缓冲，`percentile()` 只在调用时排序（`MunitionTiming.java:5-15`）。
 - `MunitionServerTiming` 量的是整服 tick 事件区间，不是挂钟 TPS（`MunitionServerTiming.java:9`）；`times`、`over50`、`ticks` 都是 private，只有拼好的字符串 `report()`（`:24-26`）。

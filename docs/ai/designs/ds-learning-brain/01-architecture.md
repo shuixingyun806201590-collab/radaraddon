@@ -1,6 +1,6 @@
 # 学习型作战 AI：架构与联合行动
 
-入口：[Grok 任务卡](../../tasks/2026-10-13-ds-learning-brain-grok.md)。本方案只面向 radaraddon 游戏机制；所有数值为初始工程配置/评估建议，不是实测性能或训练成果。
+入口：[Grok 任务卡](../../tasks/archive/2026-10-13-ds-learning-brain-grok.md)。本方案只面向 radaraddon 游戏机制；所有数值为初始工程配置/评估建议，不是实测性能或训练成果。
 
 ## 1. 目标与已有问题
 

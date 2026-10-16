@@ -3,7 +3,7 @@
 - 状态：runtime-pending
 - owner：Grok（只测试/记录，不改源码；发现问题写本卡交回）；reviewer：用户 / GPT
 - 基线：`0b276d9` + 本卡对应修复提交（见 git log：fix destruction DDA stall / contact flood / deleted-ship jobs）
-- 目标包：**尚未构建/部署**。测试前须按 [环境说明](../../../AGENTS_DEV_ENV.md) 执行 `reobfJar --offline`（含 sealCores），三包同 jar，双端全退再进。无蓝图/入库变化；破坏 SavedData schema 仍为 1（只新增可选键 `contact`）。
+- 目标包：**尚未构建/部署**。测试前须按 [环境说明](../../../../AGENTS_DEV_ENV.md) 执行 `reobfJar --offline`（含 sealCores），三包同 jar，双端全退再进。无蓝图/入库变化；破坏 SavedData schema 仍为 1（只新增可选键 `contact`）。
 - 原卡：[全武器破坏重写](2026-10-13-weapon-destruction.md)；该卡“第一轮实测”仍有效，本卡只加本次修复的必测项。
 
 ## 本次修复（只做了源码与替身验证）

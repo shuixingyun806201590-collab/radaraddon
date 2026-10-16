@@ -1,7 +1,7 @@
 # D1 工坊 V2 的经济/支付范围 —— 已决定：做支付
 
 - 类型：**决策（已定，2026-10-14）**｜决定：**做支付，含退款规则、RTB 换船计价与伴随船**
-- 架构与细则：[`designs/ds-ai-workbench-v2/06-payment.md`](../designs/ds-ai-workbench-v2/06-payment.md)（取代 01 §7“不碰经济”与分支现有支付实现）
+- 架构与细则：[`designs/ds-ai-workbench-v2/06-payment.md`](../../designs/ds-ai-workbench-v2/06-payment.md)（取代 01 §7“不碰经济”与分支现有支付实现）
 - 实施：并入 [C5](2026-10-14-cr-c5-workbench-scope.md) 的阶段 P
 
 ## 关键结论（详见 06）

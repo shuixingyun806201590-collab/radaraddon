@@ -1,6 +1,6 @@
 # AI 工坊 V2：完整蓝图与一键能力组合（Grok实施，GPT代码验收）
 
-- **2026-10-14：** 范围收缩与修复见 [C5](2026-10-14-cr-c5-workbench-scope.md)；支付已定做，架构以 [06-payment](../designs/ds-ai-workbench-v2/06-payment.md) 为准（取代 01 §7）。
+- **2026-10-14：** 范围收缩与修复见 [C5](2026-10-14-cr-c5-workbench-scope.md)；支付已定做，架构以 [06-payment](../../designs/ds-ai-workbench-v2/06-payment.md) 为准（取代 01 §7）。
 
 - 状态：planned；本轮已完成代码研究和设计，尚未实施游戏代码。
 - owner：Grok / ds-ai-workbench-v2；reviewer：GPT（仅代码验收）。
@@ -20,11 +20,11 @@
 
 | 文档 | 内容与何时读 |
 |---|---|
-| [01 架构与运行契约](../designs/ds-ai-workbench-v2/01-architecture.md) | 开始即读：现状证据、显式机体、模块实例、目标/状态隔离、资源仲裁、轰炸机加炮 |
-| [02 资产与部署](../designs/ds-ai-workbench-v2/02-assets.md) | G1/G3/G4：ID/版本、完整包、旧数据、持久幂等、准确生成绑定、返航恢复 |
-| [03 编辑流程](../designs/ds-ai-workbench-v2/03-editor.md) | G1/G5：蓝图库、能力卡、草稿、保存/应用/生成、用户自建模块、逻辑预演 |
-| [04 逐文件施工单](../designs/ds-ai-workbench-v2/04-file-plan.md) | 每阶段必读对应小节：现有函数怎么改、新服务、生产接线和交付物 |
-| [05 代码验收矩阵](../designs/ds-ai-workbench-v2/05-code-acceptance.md) | 每阶段按ID测试；G6全面检查。PASS/FAIL/BLOCKED/NOT_RUN不得混用 |
+| [01 架构与运行契约](../../designs/ds-ai-workbench-v2/01-architecture.md) | 开始即读：现状证据、显式机体、模块实例、目标/状态隔离、资源仲裁、轰炸机加炮 |
+| [02 资产与部署](../../designs/ds-ai-workbench-v2/02-assets.md) | G1/G3/G4：ID/版本、完整包、旧数据、持久幂等、准确生成绑定、返航恢复 |
+| [03 编辑流程](../../designs/ds-ai-workbench-v2/03-editor.md) | G1/G5：蓝图库、能力卡、草稿、保存/应用/生成、用户自建模块、逻辑预演 |
+| [04 逐文件施工单](../../designs/ds-ai-workbench-v2/04-file-plan.md) | 每阶段必读对应小节：现有函数怎么改、新服务、生产接线和交付物 |
+| [05 代码验收矩阵](../../designs/ds-ai-workbench-v2/05-code-acceptance.md) | 每阶段按ID测试；G6全面检查。PASS/FAIL/BLOCKED/NOT_RUN不得混用 |
 
 只定向打开当前阶段的源码。先读 `DsGraphProgram`、`FighterAirPilot`、`DsConsoleScreen`、`DsLibraryOps`、`DsTaovPoolInsert`、`BvrAirBrainBlockEntity`；路径/函数详见04。旧AGENTS_DEADLY_STRIKE只是历史参考，不能替代新规格或真实代码。
 

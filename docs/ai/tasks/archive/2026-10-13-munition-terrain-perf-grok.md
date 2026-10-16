@@ -49,6 +49,6 @@
 
 ## P3 与最终验收
 
-继续读取[迁移边界与验收细则](../munition-terrain-perf-validation.md)：包含旧AGM分批迁移、事件实际需求、禁止加载的替身测试、0/50/200/500性能矩阵、Spark命令、Grok交付与GPT验收。P1/P2不能替代旧实体迁移；没有实机证据不得标性能通过。
+继续读取[迁移边界与验收细则](../../munition-terrain-perf-validation.md)：包含旧AGM分批迁移、事件实际需求、禁止加载的替身测试、0/50/200/500性能矩阵、Spark命令、Grok交付与GPT验收。P1/P2不能替代旧实体迁移；没有实机证据不得标性能通过。
 
 当前：P1 查询复用已改，见 `ShipRayQuery` 与 `RadarSeaMask` 服务端路径。P2 未加长期缓存。P3 未迁移 AGM。没有本轮采样、构建或部署。Shaolib 未核验。

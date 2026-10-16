@@ -1,6 +1,6 @@
 # 06 工坊 V2 支付、退款与伴随船：架构与细则
 
-- 作者：Claude（2026-10-14），用户已决定**做支付**（[D1](../../tasks/2026-10-14-cr-d1-workbench-economy.md)）。本文**取代** 01 §7“不碰经济”及分支上 `DsPaymentJournal` / `DsSpawnReceipt` / 自动退款的做法；与 01–05 冲突处以本文为准。
+- 作者：Claude（2026-10-14），用户已决定**做支付**（[D1](../../tasks/archive/2026-10-14-cr-d1-workbench-economy.md)）。本文**取代** 01 §7“不碰经济”及分支上 `DsPaymentJournal` / `DsSpawnReceipt` / 自动退款的做法；与 01–05 冲突处以本文为准。
 - 依据代码：分支 `fix/ds-review-20261014`(1c413a9) 的 `deadlystrike/DsSpawnQuote`、`DsRtbExchange`、`DsCompanionGroup`、`v2/DsPaymentJournal`、`v2/DsDeploymentLedger`；main 的 `shipyard/ChequeCurrency`、`BlueprintImportOps.pay`、`TaovHarborPriceLookup`、`BlueprintImportScan`。
 
 ## 1. 核心原则：一次调用、一份权威、钱只在当场动

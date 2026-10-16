@@ -4,7 +4,7 @@
 > 零返工一次通过 +10 分（[scoreboard](../scoreboard.md)）。报告与事实不符、删验收、没推送说推送，扣分比返工重。
 
 - 状态：**已合整合线** `integrate-20261014@c75a74f`（2026-10-16 Opus 代码审查通过 `6f78756`）；B1 等用户用 `/radar_bench units` 选场景 1 单位后再部署跑
-- 来源：[PL-001](../plans/PL-001-review-20261015.md) #11；正式化旧卡 [G6](2026-10-14-cr-g6-ai-benchmark.md) 的第 0 步与场景 1；[PL-004](../plans/PL-004-ai-strike-20261015.md) W3 在本卡第 0 步上加场景
+- 来源：[PL-001](../plans/PL-001-review-20261015.md) #11；正式化旧卡 [G6](archive/2026-10-14-cr-g6-ai-benchmark.md) 的第 0 步与场景 1；[PL-004](../plans/PL-004-ai-strike-20261015.md) W3 在本卡第 0 步上加场景
 - 执行：Grok 4.7 / xhigh（本机）（用户 2026-10-16：无 Sonnet/Haiku，改由 Grok）；允许替代：无
 - 准入：执行者能推送 GitHub、能在检出根目录用 JDK 17 跑 `python3 tools/ai/test_*.py`；`compileJava --offline` / `reobfJar --offline`（含 sealCores）执行者在本机 `D:/5` 自己跑，输出贴第 6 段。做不到不许接
 - 审查：Claude Opus 5.5 / 高；不是本卡规格作者，也不是执行会话；专责验收：无
@@ -17,7 +17,7 @@
 ## 1 目标与玩家可见结果
 一条命令在竞技场维度把一组固定场景跑 N 轮，每轮自动布船、开打、计分、清场，结果写成 CSV。作为以后任何 AI 改动（C9、C10 返修、PL-004 任务包）唯一的效果依据。**只量，不调任何 AI 参数。**
 
-**C9 合 main 以此为门槛**：C9（战术层，提交 `b9b4ce0`）合进 main 之前，必须用本卡场景 1 跑出"C9 开"和"C9 关"两组各 20 轮的数字；C9 开不比 C9 关差才合（[C9 卡](2026-10-14-cr-c9-tactical-ai.md)验收原文："指标没有改善就不合并"）。判定由用户和 C9 的审查者做，本卡只交数字。
+**C9 合 main 以此为门槛**：C9（战术层，提交 `b9b4ce0`）合进 main 之前，必须用本卡场景 1 跑出"C9 开"和"C9 关"两组各 20 轮的数字；C9 开不比 C9 关差才合（[C9 卡](archive/2026-10-14-cr-c9-tactical-ai.md)验收原文："指标没有改善就不合并"）。判定由用户和 C9 的审查者做，本卡只交数字。
 
 看得见：`/radar_bench run s1_2v2_fighter` 后，竞技场里自动出现 2 对 2 的 AI 战斗机开打，一轮结束自动清场下一轮；跑完 `logs/radar_bench/` 下有一份 CSV 和一份汇总。
 

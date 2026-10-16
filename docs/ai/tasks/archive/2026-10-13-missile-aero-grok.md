@@ -1,6 +1,6 @@
 # Grok：导弹能量与 AGM 过靶回追修复
 
-> 总交接：[AGM完整任务](2026-10-13-agm-complete-grok.md)。细则已拆：[历史段](../archive/2026-10-13-missile-aero-grok-history.md)。
+> 总交接：[AGM完整任务](2026-10-13-agm-complete-grok.md)。细则已拆：[历史段](../../archive/2026-10-13-missile-aero-grok-history.md)。
 
 - 状态：changes requested；owner：Grok / missile-aero-20261013；构建负责人：待指定；reviewer：GPT（本聊天）。Grok 不填写通过。
 - 基线：开工 `dc8adca67eeff4467c8eaf22b3519a072f8062a9`。
@@ -16,5 +16,5 @@
 ## 当前状态
 
 - 原实现 `fbddbbb`、返修 `7dcc2be`，经 `228f83e` 继续修。S1/S2 静态审查曾通过。
-- [返修卡](2026-10-13-missile-aero-gpt-review.md)；[原交付](../evidence/2026-10-13-aero-review/grok-delivery-607773a.txt)。
+- [返修卡](2026-10-13-missile-aero-gpt-review.md)；[原交付](../../evidence/2026-10-13-aero-review/grok-delivery-607773a.txt)。
 - 未执行新探针、构建或游戏。AGM 总卡 A11 仍未迁移。

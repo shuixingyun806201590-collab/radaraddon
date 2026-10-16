@@ -11,10 +11,10 @@
 你负责 radaraddon 的游戏 AI 学习系统。按本卡及四份规格逐阶段实现，每阶段提交可独立审查的代码与证据。GPT 负责架构和代码验收。不要以更多随机 if/else、未训练随机权重、只有训练脚本没有生产接线、固定编队脚本冒充学习完成。不要把此功能扩展成弹道/导弹气动重写。
 
 先读：
-1. [架构与联合行动](../designs/ds-learning-brain/01-architecture.md)：分层决策、观测、模型、协同、与工坊接入。
-2. [训练与模型生命周期](../designs/ds-learning-brain/02-learning.md)：数据、训练环境、奖励、课程、自博弈、评估、模型包。
-3. [施工与代码验收](../designs/ds-learning-brain/03-implementation-acceptance.md)：逐文件要求、B0–B7、自动检查。
-4. [雷达与导弹专项](../designs/ds-learning-brain/04-radar-missile-learning.md)：按真实设备/弹种操作、合法测量、发射后支持与训练课程；追加 RW01–RW24，连同 C01–C40 共64项代码检查。专项源码复核基线为 `701b9a9`。
+1. [架构与联合行动](../../designs/ds-learning-brain/01-architecture.md)：分层决策、观测、模型、协同、与工坊接入。
+2. [训练与模型生命周期](../../designs/ds-learning-brain/02-learning.md)：数据、训练环境、奖励、课程、自博弈、评估、模型包。
+3. [施工与代码验收](../../designs/ds-learning-brain/03-implementation-acceptance.md)：逐文件要求、B0–B7、自动检查。
+4. [雷达与导弹专项](../../designs/ds-learning-brain/04-radar-missile-learning.md)：按真实设备/弹种操作、合法测量、发射后支持与训练课程；追加 RW01–RW24，连同 C01–C40 共64项代码检查。专项源码复核基线为 `701b9a9`。
 
 ### 用户可见目标
 

@@ -3,7 +3,7 @@
 - 状态：替身已验 / 游戏压测 **运行待验**（G1/G2）
 - 适用范围：逻辑弹药 `MunitionRuntime` + `AmmoChunkLeases`；2026-10-14
 - 检索词：`EVENT` 169 租约 `MAX_ACTIVE` 等待永不过期 kind==3 owns
-- 来源：[C2](../../docs/ai/tasks/2026-10-14-cr-c2-munition-leases.md)
+- 来源：[C2](../../docs/ai/tasks/archive/2026-10-14-cr-c2-munition-leases.md)
 
 ## 事实与根因
 半径 96 的爆炸曾对每个区块各加一张 `EVENT(2,true)` 票（最多 169 张）。`release(COLLISION)` 扫全表。等待中的逻辑弹不涨寿命，永不过期。实体推进只认 kind 3 `owns`。

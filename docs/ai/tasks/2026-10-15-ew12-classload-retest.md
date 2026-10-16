@@ -4,7 +4,7 @@
 > **根因没有证据就不许写"已修"。** 报告与事实不符扣分比返工重。
 
 - 状态：通过（2026-10-15 Opus 审查；本轮无类加载崩溃，转常设流程）
-- 来源：[PL-001](../plans/PL-001-review-20261015.md) #12；接替旧卡 [类加载复测](2026-10-14-stability-classload.md)
+- 来源：[PL-001](../plans/PL-001-review-20261015.md) #12；接替旧卡 [类加载复测](archive/2026-10-14-stability-classload.md)
 - 执行：Grok 4.6 / xhigh（读日志、整理、给用户复测清单）；允许替代：无。能复现时根因交 A 档 Claude Fable 5.1 / 最高，另开根因卡
 - 准入：**EW-02 已部署**——三包跑的 jar 带 EW-01 身份行，`docs/ai/deploy-log.md` 有该提交的记账行且不是"推断"；本机能读三包的 `crash-reports/`、`logs/`、`mods/`；能推送 GitHub（只推本卡第 6 段）。做不到不许接
 - 审查：Claude Opus 5.5 / 高；不是执行会话（写卡人可审）；专责验收：无
@@ -18,7 +18,7 @@
 看得见：第 6 段有一张表，一份崩溃一行，每一格都有日志原文为证；没有"可能已修好"这种话。
 
 ## 2 已证事实
-- 旧卡：10/05–10/11 留了 11 份崩溃报告，9 份是类加载失败，涉及 7 个类：`FlammableCriticalMine`、`YardAuditEntry`、`AiWreckLoot`、`TorpedoNetOps`、`RadarDiagWorker`（3 次）、`DsFigurineCrew`、`FlameLauncherOps`；这些类当时都在 jar 里（[旧卡](2026-10-14-stability-classload.md)）。旧报告原件不在仓库，本卡不重新统计它们。
+- 旧卡：10/05–10/11 留了 11 份崩溃报告，9 份是类加载失败，涉及 7 个类：`FlammableCriticalMine`、`YardAuditEntry`、`AiWreckLoot`、`TorpedoNetOps`、`RadarDiagWorker`（3 次）、`DsFigurineCrew`、`FlameLauncherOps`；这些类当时都在 jar 里（[旧卡](archive/2026-10-14-stability-classload.md)）。旧报告原件不在仓库，本卡不重新统计它们。
 - 7 个类在 `integrate-20261014@b1008b4` 上都还在：`compat/taov/FlammableCriticalMine.java`、`shipyard/YardAuditEntry.java`、`wreck/AiWreckLoot.java`、`combat/TorpedoNetOps.java`、`diag/RadarDiagWorker.java`、`client/DsFigurineCrew.java`、`bread/cannon/FlameLauncherOps.java`。
 - 其中两个类被**外部类上的 Mixin 直接引用**：`mixin/cbc/MixinCannonMountRackAssembly.java:17,44`（`@Mixin(CannonMountBlockEntity)`，调 `FlameLauncherOps.isLauncher`）、`mixin/cbc/MixinFixedCannonMountRackAssembly.java:40`、`mixin/MixinEntityFlameOverheat.java:4,25`；`mixin/MixinFlammableCriticalMine.java:16,21-22`（`@Mixin(BlockBehaviour.BlockStateBase)`，调 `FlammableCriticalMine`）。项目约束是"外部 Mixin 不硬引本模组实现"（AGENTS.md）。这是排查点，**不是已证根因**。
 - 其余类的调用入口：`RadarDiagWorker` ← `diag/RadarDiagGate.java:17,19`、`diag/RadarDiagPack.java:50,54`（`/radardiag pack|profile`，`diag/RadarDiagCommands.java:26-27`）；`YardAuditEntry` ← `shipyard/PlayerYardProfile.java:23,143,148,179`；`AiWreckLoot` ← `wreck/AiWreckEvents.java:46`、`deadlystrike/DsFigurineLuckyAura.java:62,69`；`TorpedoNetOps` ← `block/TorpedoNetBlock.java:44,149`、`combat/MunitionAirburst.java:131`；`DsFigurineCrew`（客户端）← `client/DsFigurineMeshes.java:119,138,199,258`。

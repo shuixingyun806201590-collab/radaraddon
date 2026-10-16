@@ -9,7 +9,7 @@
 | [TK-001](TK-001-vs-shipyard-blast.md) | 打船不掉块 船坞坐标 2.8e7 爆心 外壳不破 copycat 炸弹 导弹 | destruction、bread 导弹、VsPhysics | 已缓解，实测待验 | 爆心用了船坞坐标；薄 copycat 外壳按碰撞盒算剂量；三轮 |
 
 ## 待迁移（先读现有经验；下次碰到时升级成技术卡）
-- 类加载崩溃 `ClassNotFoundException` / 同名 jar 运行中被覆盖 → [运行边界](../lessons/runtime-boundaries.md)、[复测卡](../../docs/ai/tasks/2026-10-14-stability-classload.md)
+- 类加载崩溃 `ClassNotFoundException` / 同名 jar 运行中被覆盖 → [运行边界](../lessons/runtime-boundaries.md)、[复测卡](../../docs/ai/tasks/archive/2026-10-14-stability-classload.md)
 - 网络包编号超 256 → [网络容量](../lessons/network-capacity.md)
 - CBC/TAOV 炮弹鱼雷在船坞坐标里消失 → [飞行弹坐标](../lessons/projectile-shipyard.md)
 - 吊舱视线与服务端不一致、锁不上、丢锁 → [吊舱稳像/跟踪](../lessons/eo-gimbal-stab-track.md)

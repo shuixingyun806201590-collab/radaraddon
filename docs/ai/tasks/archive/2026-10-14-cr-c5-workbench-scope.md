@@ -1,6 +1,6 @@
 # C5 AI 工坊 V2：收缩到最小纵向切片并修复已知缺陷
 
-- 类型：**代码**（[D1](2026-10-14-cr-d1-workbench-economy.md) 已定：做支付，按 [06-payment](../designs/ds-ai-workbench-v2/06-payment.md)）｜优先：高｜owner：待指定｜reviewer：**非规格作者**（GPT 写的规格，验收换人）
+- 类型：**代码**（[D1](2026-10-14-cr-d1-workbench-economy.md) 已定：做支付，按 [06-payment](../../designs/ds-ai-workbench-v2/06-payment.md)）｜优先：高｜owner：待指定｜reviewer：**非规格作者**（GPT 写的规格，验收换人）
 - 基线：设计 `docs/ai/designs/ds-ai-workbench-v2/`；实现分支 `ds-ai-workbench-v2`(78bab59) + `fix/ds-review-20261014`(1c413a9)；相关 [原卡](2026-10-13-ds-ai-workbench-grok.md)
 
 ## 问题（对照分支代码）
@@ -24,4 +24,4 @@
 - 矩阵只保留与切片相关约 15 项；桩测之外，必须有一次游戏内冒烟：服务端 trace 计数（提案/获准/回执/FIRED）与预期一致。
 - 本机编译通过。
 
-- 补充（2026-10-14 Claude）：“内置能力模块去写死”改由积木编程承接：[07-blocks](../designs/ds-ai-workbench-v2/07-blocks.md)、[Grok 卡](2026-10-14-ds-blocks-grok.md)，核心在分支 `ds-blocks-core`。
+- 补充（2026-10-14 Claude）：“内置能力模块去写死”改由积木编程承接：[07-blocks](../../designs/ds-ai-workbench-v2/07-blocks.md)、[Grok 卡](2026-10-14-ds-blocks-grok.md)，核心在分支 `ds-blocks-core`。

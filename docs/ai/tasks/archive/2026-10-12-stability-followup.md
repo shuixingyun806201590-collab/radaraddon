@@ -18,4 +18,4 @@
 - 2026-10-12 工具核验：源码和上述 build jar 字节码均有 257 次顺序注册，编号 0–256。先前漏算完整包名 AamConeDebugPacket（编号 173），误报 256。
 - 尾包 PeekCamRequestPacket 编号 256，低 8 位与编号 0 的 SetGuidanceModePacket 冲突；本地 Forge 编解码按低 8 位处理。
 - 2026-10-13：`PeekCamRequestPacket` 从主通道末位移到 `ExtNetwork` 末尾，0–255 的顺序未重排。主协议 353→354，ext 协议 1→2。注册超过 256 会在启动时抛错。`test_workspace.py` 6 项通过，主通道计数 256。`compileJava` 被别人正在写的 `DsBlueprintService` 挡住，未打包。游戏里的冲突仍未复现。
-- [经验与计数陷阱](../../../工作经验/lessons/network-capacity.md)。
+- [经验与计数陷阱](../../../../工作经验/lessons/network-capacity.md)。

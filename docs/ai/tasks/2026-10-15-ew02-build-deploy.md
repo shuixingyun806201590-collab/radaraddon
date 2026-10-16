@@ -65,7 +65,7 @@
 - 第 7 步的日志行、崩溃报告段和基线提交一致；模组列表显示 Early Warning 1.0.0；旧存档正常进入。
 - `docs/ai/deploy-log.md` 的提交只改这一个文件，已推到 `integrate-20261014`。
 - 专用服：已同步，或者在部署记录备注列写明"专用服未同步"。
-- 之后把 [整合卡](2026-10-14-integrate-jar.md) 的实测清单交给用户（PL-001 #3–#5）。
+- 之后把 [整合卡](archive/2026-10-14-integrate-jar.md) 的实测清单交给用户（PL-001 #3–#5）。
 
 ## 5 自检
 - [x] 第 2 步 `rev-parse HEAD` 与 `status --porcelain` 输出

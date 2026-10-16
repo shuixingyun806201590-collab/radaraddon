@@ -1,9 +1,9 @@
 # 积木编程：接入、界面与旧图迁移（Grok 实施）
 
 - 状态：planned｜owner：Grok｜reviewer：非本卡作者（GPT 或 Claude 另一会话）
-- 设计：[07-blocks](../designs/ds-ai-workbench-v2/07-blocks.md)。基线：分支 `ds-blocks-core`（基于 `fix/ds-review-20261014`）。
+- 设计：[07-blocks](../../designs/ds-ai-workbench-v2/07-blocks.md)。基线：分支 `ds-blocks-core`（基于 `fix/ds-review-20261014`）。
 - 已完成（P1，Claude）：`deadlystrike/v2/blocks/` 语言目录 48 块、`B1` 文本编解码、编译器（中文诊断定位到积木）、虚拟机（回执、被拒回滚、持续动作只计批准 tick、预算与轮转、同拍幂等、状态存档）、快照适配器、3 个内置能力文件；`python tools/ai/test_ds_blocks.py` PASS 162。未接入游戏。
-- 与 [C5](2026-10-14-cr-c5-workbench-scope.md) 的关系：本卡替代 C5“内置能力模块（数据驱动，去掉写死执行器）”那一项；C5 其余项（快照真实来源、威胁参数、全服预算、provider 状态）与 [D1/06 支付](../designs/ds-ai-workbench-v2/06-payment.md)不变。
+- 与 [C5](2026-10-14-cr-c5-workbench-scope.md) 的关系：本卡替代 C5“内置能力模块（数据驱动，去掉写死执行器）”那一项；C5 其余项（快照真实来源、威胁参数、全服预算、provider 状态）与 [D1/06 支付](../../designs/ds-ai-workbench-v2/06-payment.md)不变。
 - 禁区：不改导弹气动/制导/瞄准与开火解算；积木只请求已有 `DsActionKind`。不改 V1 `DsNodeKind` 顺序、旧 NBT 键。数据类型一律顶层类。
 
 ## P2 运行时切换（先做）

@@ -2,7 +2,7 @@
 
 - Owner：GPT；用户授权的 B1 修复完成，无源码占用。**B1 代码验收通过，游戏实测待验。**
 - 范围：learn 会话/许可/调度，FighterAirPilot 与 AiNoseGun 机炮入口，BvrAirGhost、ServerEvents、DsServerTick 生命周期，测试及交接。保留其他工坊/返航修改；不部署。
-- 原问题：[验收](../reviews/ds-learning-brain/gpt-b1-review-2026-10-13.md)。世界关闭后复活、活动名额泄漏、退役时间倒退、提前时间硬编码、实体加入失败误报成功。
+- 原问题：[验收](../../reviews/ds-learning-brain/gpt-b1-review-2026-10-13.md)。世界关闭后复活、活动名额泄漏、退役时间倒退、提前时间硬编码、实体加入失败误报成功。
 - 方案：世界对象身份及显式加载；每个飞行员持有不可复活许可；退役立即归还活动名额并保留同拍屏障；真实瞄准解/发射结果进入门。
 - 验证：B1 门 32、真实机炮 20、幽灵管理器 8；B0 清单 15、规则 29、调度 56；原 B1 反例 3 和 B0 反例均通过；工坊修复 31、V2 内核 44 通过。完整 `reobfJar --offline` 含 `sealCores` 通过。
 - 产物：`D:/5/build/releases/20261013-ds-learning-b1-gpt/`，未部署；见下方记录。

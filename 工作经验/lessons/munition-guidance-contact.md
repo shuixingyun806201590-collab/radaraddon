@@ -18,6 +18,6 @@
 最初在事件复查调用AmmoTerrainProvider.query兼容入口；G4运行时替身测试发现shipReady=false仍能进入contact handler。改用queryFlight(false,当前船候选)后严格船几何等待通过。不要把“exact枚举”与所有路径都使用严格船查询混为一谈。
 
 ## 验证
-`test_munition_g3_lifecycle.py` 27、`test_munition_g4_runtime.py` 19、`test_munition_g4_core.py` 9408（含G2）。后者也对最终封存jar运行。证据与完整交接：[任务卡](../../docs/ai/tasks/2026-10-12-munition-g34-core.md)。schema3读取旧1/2，短时观测不存；动态profile从独立初始种子重建，避免余油二次当初始油量。
+`test_munition_g3_lifecycle.py` 27、`test_munition_g4_runtime.py` 19、`test_munition_g4_core.py` 9408（含G2）。后者也对最终封存jar运行。证据与完整交接：[任务卡](../../docs/ai/tasks/archive/2026-10-12-munition-g34-core.md)。schema3读取旧1/2，短时观测不存；动态profile从独立初始种子重建，避免余油二次当初始油量。
 
 边界：世界替身不证明Forge/VS实机行为；尚未注册G4实体，模块显示元数据/配置映射仍归下一批。不要把API已交付、编译通过写成G3/G4整批验收通过。

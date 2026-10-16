@@ -3,7 +3,7 @@
 - 状态：生产 Java 回归已验证；未接飞行员，未做游戏实测。
 - 范围：学习脑 B0 `DsRuleSchedule`；2026-10-13。
 - 检索词：世代倒退、同拍重复、fresh、ConcurrentHashMap。
-- 来源：[任务卡](../../docs/ai/tasks/2026-10-13-ds-learning-b0-fix.md)、原反例 `gpt-b0-regressions.py`（GPT 本机，未入库）。
+- 来源：[任务卡](../../docs/ai/tasks/archive/2026-10-13-ds-learning-b0-fix.md)、原反例 `gpt-b0-regressions.py`（GPT 本机，未入库）。
 
 ## 事实与根因
 

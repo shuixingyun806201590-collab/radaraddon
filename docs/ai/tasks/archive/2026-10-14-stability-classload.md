@@ -12,4 +12,4 @@
 ## 验收
 新 crash/日志时间与构建 SHA；根因未证实时不写已修复。
 
-复测已移交 [EW-12](2026-10-15-ew12-classload-retest.md)。
+复测已移交 [EW-12](../2026-10-15-ew12-classload-retest.md)。

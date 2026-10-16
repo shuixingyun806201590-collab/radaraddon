@@ -3,7 +3,7 @@
 - 状态：生产源码及探针已返修；最新探针按用户要求未运行，封存/实机待验
 - 适用范围：Forge 1.20.1 旧气动导弹；2026-10-13；不含 kind0–5 的 `step()` 刚体
 - 检索词：integrateAero availableG 增能 过靶 AGM 回追 /20 /400
-- 来源：[气动任务](../../docs/ai/tasks/2026-10-13-missile-aero-grok.md)，审查见 [2026-10-12 气动审查](../../docs/ai/tasks/2026-10-12-missile-aero-review.md)
+- 来源：[气动任务](../../docs/ai/tasks/archive/2026-10-13-missile-aero-grok.md)，审查见 [2026-10-12 气动审查](../../docs/ai/tasks/archive/2026-10-12-missile-aero-review.md)
 
 ## 事实与根因
 

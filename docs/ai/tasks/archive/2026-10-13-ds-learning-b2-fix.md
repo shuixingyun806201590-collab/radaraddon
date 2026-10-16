@@ -3,19 +3,19 @@
 Owner：Grok 正在返修 B2；GPT 维护本卡和验收，不改其在做源码。用户授权修正阶段交付方式；不开始 B3、不部署。本卡为本轮 B2 唯一交付清单，原复审记录是历史证据。
 范围：deadlystrike/learn、FighterAirPilot 的 RTB 归属、DsServerTick 的学习结算心跳及测试。共享脏工作区，不覆盖工坊、弹药与其他会话改动。
 
-原实现记录：[B2](../reviews/ds-learning-brain/b2.md)。已读取 GitHub main `5f796a63daed05108e54ac5ebb52a1ed42069b53` 的 [正式任务卡](https://github.com/shuixingyun806201590-collab/radaraddon/blob/5f796a63daed05108e54ac5ebb52a1ed42069b53/docs/ai/tasks/2026-10-13-ds-learning-brain-grok.md) 及施工验收规格。B3 为 BC/RPPO、受限导出与 Java 推理；B2 前置还包括真实结果接线和导弹合同，不能仅按截图较小范围放行。
+原实现记录：[B2](../../reviews/ds-learning-brain/b2.md)。已读取 GitHub main `5f796a63daed05108e54ac5ebb52a1ed42069b53` 的 [正式任务卡](https://github.com/shuixingyun806201590-collab/radaraddon/blob/5f796a63daed05108e54ac5ebb52a1ed42069b53/docs/ai/tasks/2026-10-13-ds-learning-brain-grok.md) 及施工验收规格。B3 为 BC/RPPO、受限导出与 Java 推理；B2 前置还包括真实结果接线和导弹合同，不能仅按截图较小范围放行。
 
 已发现：多发共享一行 outcome；满队列后 dropped/SHOTS/ALL 不设界且世界结束不清；结果可早于发射；日志观测字段丢失、坏JSON被接受、无读取限额；近似环境接受回退时钟、无效数字被截断。真实命中 report 无生产调用，不能用手工调用测试宣称已接命中链。
 
 ## 2026-10-13 交付结果
 
-本轮缺陷修复完成，代码占用已释放；**B2 整体未通过，不放行 B3**。完整证据与可执行返修项见 [GPT 复审](../reviews/ds-learning-brain/gpt-b2-review-2026-10-13.md)。
+本轮缺陷修复完成，代码占用已释放；**B2 整体未通过，不放行 B3**。完整证据与可执行返修项见 [GPT 复审](../../reviews/ds-learning-brain/gpt-b2-review-2026-10-13.md)。
 
 - 已修逐弹独立结果、回执时序、有限伤害、全链容量、跨世界 RTB、卸载清理、退役结算心跳、日志完整性/读写界限/编号隔离、训练桥时钟/输入校验。
 - 新增故障回归 41；原 B2 44、B0 15、B1 32、机炮 20、幽灵 8、规则 29、调度 56：共 245 项通过。原新增探针 17 项中失败 13 项，修后通过。
 - `reobfJar --offline` 成功，包含 `compileJava` 和 `sealCores`。封存 f/r/p 存在、三个 Work 类不在包中。日志 `build/ds-learning-b2-review-build.log`。
 - 候选 `build/releases/20261013-ds-learning-b2-review/radar-standalone-1.5.5.jar`，57,651,512 字节，SHA256 `1607ec63d791996ff6c2523b40b937cc61d56985e1718f3ea881726b983d3404`。同目录 verification.json 记录源码指纹和验证计数。候选含共享工作区其他既有改动，未推送/未部署/未实机验，不用重启或重新入库。
-- 经验：[学习体验](../../../工作经验/lessons/ds-learning-experience.md)。
+- 经验：[学习体验](../../../../工作经验/lessons/ds-learning-experience.md)。
 
 ## B2 固定交付清单（本轮验收版本 1）
 

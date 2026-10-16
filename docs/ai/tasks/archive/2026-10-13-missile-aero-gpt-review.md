@@ -4,7 +4,7 @@
 - Owner：GPT。用户最新指令为“剩下的你帮他改了吧，修好就上传”；继承仅看代码、不运行验证的要求。
 - 范围：修复第三轮发现的 T1/T2；修改 `tools/ai/probe_flight_kernel.py` 与相关交接记录。本轮未修改游戏生产逻辑。
 - 状态：S1/S2生产源码静态通过；T1/T2探针源码已补齐。仅静态检查，不声称新探针通过或游戏行为已验证。
-- [第二轮历史](../evidence/2026-10-13-aero-review/round2/round2-task.txt)；[AGM总卡](2026-10-13-agm-complete-grok.md)。
+- [第二轮历史](../../evidence/2026-10-13-aero-review/round2/round2-task.txt)；[AGM总卡](2026-10-13-agm-complete-grok.md)。
 
 ## S1 / S2：已关闭的源码问题
 

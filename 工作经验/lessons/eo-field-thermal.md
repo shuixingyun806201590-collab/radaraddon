@@ -1,6 +1,6 @@
 # 光电实测返修与热像表面
 
-源码/替身/GPU探针已验；实际Minecraft、Oculus、VS画面和帧时间待验。任务详情：[返修卡](../../docs/ai/tasks/2026-10-13-eo-field-fixes.md)。
+源码/替身/GPU探针已验；实际Minecraft、Oculus、VS画面和帧时间待验。任务详情：[返修卡](../../docs/ai/tasks/archive/2026-10-13-eo-field-fixes.md)。
 
 - 混装激光架没有BE：不能在读取配置失败时直接判VISIBLE；先分类物理挂架，再约束其允许预设。回归覆盖无BE、错误预设及实际出生对象。
 - 本轮用户允许吊舱指引离轴发射：launch cue与弹上截获分开。冻结最后观测、有限转向期限；首次截获后用原失锁记忆，读档不复活cue。`test_eo_weapons.py` 72+4、station27通过。

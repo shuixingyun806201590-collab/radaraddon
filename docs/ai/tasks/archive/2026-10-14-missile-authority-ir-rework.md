@@ -1,6 +1,6 @@
 # 返修：导弹机动与机载红外（046db71 不放行）
 
-- Owner：Grok 返修，Claude 代 GPT 验收。原卡与细则：[任务卡](2026-10-14-missile-authority-ir-grok.md)、[V01–V18](../designs/missile-authority-ir/2026-10-14-review.md)。
+- Owner：Grok 返修，Claude 代 GPT 验收。原卡与细则：[任务卡](2026-10-14-missile-authority-ir-grok.md)、[V01–V18](../../designs/missile-authority-ir/2026-10-14-review.md)。
 - 被审提交：本地 `046db71`（基于 `17de0c6`，未推送）。本结论依据 Grok 自述与现有源码核算；代码推上来后会逐行复核，结论可能更严。
 - **用户决定（2026-10-14）：红外必须真实捕获。雷达锁只能作为提示（cue），不能顶替红外锁。F0–F5 全部做完才验收。**
 

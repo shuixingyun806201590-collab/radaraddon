@@ -3,7 +3,7 @@
 - 状态：已缓解（源码已修，实测待验）｜首次：2026-10-14｜最近复发：2026-10-15｜耗时：3 轮
 - 关键词：打船不掉块 船坞坐标 2.8e7 爆心 外壳不破 内部部件碎 copycat 炸弹 JDAM 导弹 weapon-destruction
 - 牵涉模块：`destruction/*`、`bread/procedures/*explode*`、`vs2/VsPhysics`、`BlastWorldPoint`
-- 相关：[经验](../lessons/destruction-ship-coords.md)、[整合卡](../../docs/ai/tasks/2026-10-14-integrate-jar.md)
+- 相关：[经验](../lessons/destruction-ship-coords.md)、[整合卡](../../docs/ai/tasks/archive/2026-10-14-integrate-jar.md)
 
 ## 症状
 - 轮 1：导弹/炸弹打船有伤害和特效，船上一块不掉。

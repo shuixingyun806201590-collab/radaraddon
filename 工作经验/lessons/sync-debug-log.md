@@ -3,7 +3,7 @@
 - 状态：源码已删 / 游戏 kind3+滑翔弹 **运行待验**
 - 适用范围：`DsNdjson`、同类主线程 `Files.writeString(APPEND)`；2026-10-14
 - 检索词：`DsNdjson` `debug-7be50b` `D:/5` 主线程卡顿 日志无限增长
-- 来源：[C1](../../docs/ai/tasks/2026-10-14-cr-c1-debug-log.md)；提交 5f796a6 带入
+- 来源：[C1](../../docs/ai/tasks/archive/2026-10-14-cr-c1-debug-log.md)；提交 5f796a6 带入
 
 ## 事实与根因
 `DsNdjson` 写死 `D:/5/debug-7be50b.log`，在调用线程（弹药 tick / 制导 / 手办 bake）同步 `CREATE+APPEND`，吞掉全部异常。kind3 约每秒一次，穿透/引爆每次一次。本机文件无限涨；其他机器路径不存在则每次抛再吞，污染性能数据。
