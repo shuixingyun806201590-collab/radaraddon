@@ -31,14 +31,18 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import net.minecraft.util.RandomSource;
 
 public class VS2ReflectionHelper {
     private static final Logger LOGGER = LogManager.getLogger("radaraddon/VS2Reflect");
     private static boolean present = false;
     private static boolean checked = false;
+    /** Set after the first ship-lookup {@code Method.invoke} that does not throw. */
+    private static volatile boolean vsApiResolved;
     private static volatile boolean pipelineHookLogged;
     private static volatile String lastPipePath = "none";
 
@@ -232,6 +236,7 @@ public class VS2ReflectionHelper {
                 vs2ChunkAllocator = alloc.getField("INSTANCE").get(null);
                 m_isChunkInShipyardCompanion = alloc.getMethod("isChunkInShipyardCompanion", int.class, int.class);
             } catch (Throwable ignored) {}
+            installShipyardBand();
             m_vsGetShipManagingPosLevel = safeGetMethod(kt, "getShipObjectManagingPos",
                     Level.class, net.minecraft.core.Vec3i.class);
             if (m_vsGetShipManagingPosLevel == null) {
@@ -608,7 +613,7 @@ public class VS2ReflectionHelper {
     private static final class PosCache {
         Level level;
         long gameTime;
-        final Map<Long, Object> map = new HashMap<>();
+        final Long2ObjectOpenHashMap<Object> map = new Long2ObjectOpenHashMap<>();
     }
     private static final ThreadLocal<PosCache> POS_CACHE = ThreadLocal.withInitial(PosCache::new);
     /** 异常巨大的船坞 AABB 不建 chunk 索引，避免单 tick 卡死 */
@@ -735,7 +740,7 @@ public class VS2ReflectionHelper {
             if (area <= 0 || area > MAX_INDEX_CHUNKS) return false;
             for (int cx = x0; cx <= cx1; cx++) {
                 for (int cz = z0; cz <= cz1; cz++) {
-                    idx.chunkToShip.put(ChunkPos.asLong(cx, cz), ship);
+                    putIndexedChunk(idx, cx, cz, ship, false);
                 }
             }
             return true;
@@ -755,9 +760,52 @@ public class VS2ReflectionHelper {
         if (area <= 0 || area > MAX_INDEX_CHUNKS) return;
         for (int cx = cx0; cx <= cx1; cx++) {
             for (int cz = cz0; cz <= cz1; cz++) {
-                idx.chunkToShip.putIfAbsent(ChunkPos.asLong(cx, cz), ship);
+                putIndexedChunk(idx, cx, cz, ship, true);
             }
         }
+    }
+
+    private static void putIndexedChunk(TickIndex idx, int cx, int cz, Object ship, boolean ifAbsent) {
+        if (ShipyardBand.enabled() && !ShipyardBand.maybeShipyardChunk(cx, cz)) {
+            LOGGER.warn("[VS2Reflect] shipyard band disabled: loaded ship outside band at {},{}", cx, cz);
+            ShipyardBand.disable("loaded ship outside band at " + cx + "," + cz);
+        }
+        if (ifAbsent) idx.chunkToShip.putIfAbsent(ChunkPos.asLong(cx, cz), ship);
+        else idx.chunkToShip.put(ChunkPos.asLong(cx, cz), ship);
+    }
+
+    private static void installShipyardBand() {
+        if (m_isChunkInShipyardCompanion == null || vs2ChunkAllocator == null) {
+            return;
+        }
+        if (!ShipyardBand.configure(
+                ShipyardBand.VS_MIN_CLAIM_X, ShipyardBand.VS_MAX_CLAIM_X_EXCL,
+                ShipyardBand.VS_MIN_CLAIM_Z, ShipyardBand.VS_MAX_CLAIM_Z_EXCL,
+                ShipyardBand.VS_CLAIM_SHIFT)) {
+            LOGGER.warn("[VS2Reflect] shipyard band constants rejected");
+            return;
+        }
+        int samples = 0;
+        int[] claimX = {-7001, -7000, -6999, -1, 0, 1, 6835, 6999, 7000, 7001};
+        int[] claimZ = {2999, 3000, 3001, -1, 0, 1, 5000, 6999, 7000, 7001};
+        for (int ix : claimX) {
+            for (int iz : claimZ) {
+                int[] chunks = {ix << 8, (ix << 8) + 1, (ix << 8) + 255};
+                for (int cx : chunks) {
+                    for (int cz : new int[]{iz << 8, (iz << 8) + 1, (iz << 8) + 255}) {
+                        samples++;
+                        boolean vs = isOfficialShipyardChunk(cx, cz);
+                        boolean ours = ShipyardBand.maybeShipyardChunk(cx, cz);
+                        if (vs && !ours) {
+                            LOGGER.warn("[VS2Reflect] shipyard band disabled: VS in-band our miss at {},{}", cx, cz);
+                            ShipyardBand.disable("selftest mismatch at " + cx + "," + cz);
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+        LOGGER.info("[VS2Reflect] shipyard band selftest ok samples={}", samples);
     }
 
     private static boolean looksLikeShipyardAabb(AABB box) {
@@ -1254,7 +1302,15 @@ public class VS2ReflectionHelper {
      * {@link #getLoadedShipManagingPos} / {@link #asLoadedServerShip}。
      */
     public static Object getShipManagingPos(Level level, BlockPos pos) {
+        return getShipManagingPos(level, pos, false);
+    }
+
+    private static Object getShipManagingPos(Level level, BlockPos pos, boolean skipPrecheck) {
         if (!isVS2Present() || !isLiveMinecraftLevel(level) || pos == null) return null;
+        if (!skipPrecheck && vsApiResolved && !ShipyardBand.maybeShipyardBlock(pos.getX(), pos.getZ())) {
+            LookupStats.prechecked();
+            return null;
+        }
         Object hit = posCacheGet(level, pos);
         if (hit == POS_MISS) return null;
         if (hit != null) return hit;
@@ -1272,7 +1328,9 @@ public class VS2ReflectionHelper {
             c.map.clear();
             return null;
         }
-        return c.map.get(pos.asLong());
+        Object hit = c.map.get(pos.asLong());
+        if (hit != null) LookupStats.cacheHit();
+        return hit;
     }
 
     private static void posCachePut(Level level, BlockPos pos, Object ship) {
@@ -1294,14 +1352,14 @@ public class VS2ReflectionHelper {
         boolean apiAnswered = false;
         try {
             if (level instanceof ServerLevel sl && m_vsGetShipManagingPosServer != null) {
-                Object ship = m_vsGetShipManagingPosServer.invoke(null, sl, pos);
+                Object ship = invokeShipLookup(m_vsGetShipManagingPosServer, sl, pos);
                 apiAnswered = true;
                 if (ship != null) return ship;
             }
         } catch (Throwable ignored) {}
         try {
             if (m_vsGetShipManagingPosBlock != null) {
-                Object ship = m_vsGetShipManagingPosBlock.invoke(null, level, pos);
+                Object ship = invokeShipLookup(m_vsGetShipManagingPosBlock, level, pos);
                 apiAnswered = true;
                 if (ship != null) return ship;
             }
@@ -1309,14 +1367,14 @@ public class VS2ReflectionHelper {
         try {
             String levelName = level.getClass().getName();
             if (m_vsGetShipManagingPosClient != null && levelName.contains("ClientLevel")) {
-                Object ship = m_vsGetShipManagingPosClient.invoke(null, level, pos);
+                Object ship = invokeShipLookup(m_vsGetShipManagingPosClient, level, pos);
                 apiAnswered = true;
                 if (ship != null) return ship;
             }
         } catch (Throwable ignored) {}
         try {
             if (m_vsGetShipManagingPosLevel != null) {
-                Object ship = m_vsGetShipManagingPosLevel.invoke(null, level, pos);
+                Object ship = invokeShipLookup(m_vsGetShipManagingPosLevel, level, pos);
                 apiAnswered = true;
                 if (ship != null) return ship;
             }
@@ -1358,18 +1416,113 @@ public class VS2ReflectionHelper {
      * 单人改速度看起来像有推力，专用服物理线程会覆盖，表现为完全没力。
      */
     public static Object getLoadedShipManagingPos(Level level, BlockPos pos) {
+        return getLoadedShipManagingPos(level, pos, false);
+    }
+
+    private static Object getLoadedShipManagingPos(Level level, BlockPos pos, boolean skipPrecheck) {
         if (!isVS2Present() || !isLiveMinecraftLevel(level) || pos == null) return null;
+        if (!skipPrecheck && vsApiResolved && !ShipyardBand.maybeShipyardBlock(pos.getX(), pos.getZ())) {
+            LookupStats.prechecked();
+            return null;
+        }
+        LookupStats.loadedCall();
         try {
             if (level instanceof ServerLevel sl && m_vsGetShipObjectManagingPosServer != null) {
-                Object loaded = m_vsGetShipObjectManagingPosServer.invoke(null, sl, pos);
-                if (loaded != null) return loaded;
-            }
-            if (m_vsGetShipManagingPosLevel != null) {
-                Object loaded = m_vsGetShipManagingPosLevel.invoke(null, level, pos);
+                Object loaded = invokeShipLookup(m_vsGetShipObjectManagingPosServer, sl, pos);
                 if (loaded != null) return loaded;
             }
         } catch (Throwable ignored) {}
-        return asLoadedServerShip(getShipManagingPos(level, pos));
+        try {
+            if (m_vsGetShipManagingPosLevel != null) {
+                Object loaded = invokeShipLookup(m_vsGetShipManagingPosLevel, level, pos);
+                if (loaded != null) return loaded;
+            }
+        } catch (Throwable ignored) {}
+        return asLoadedServerShip(getShipManagingPos(level, pos, skipPrecheck));
+    }
+
+    private static Object invokeShipLookup(Method m, Object... args) throws Throwable {
+        LookupStats.reflectCall();
+        Object r = m.invoke(null, args);
+        vsApiResolved = true;
+        return r;
+    }
+
+    public static boolean vsApiResolved() {
+        return vsApiResolved;
+    }
+
+    public static void resetLookupHotpath() {
+        vsApiResolved = false;
+        LookupStats.reset();
+    }
+
+    /**
+     * Compare the live entry (with precheck) to the old path (precheck skipped, POS_CACHE still readable).
+     * Used only by {@code /radar_diag vslookup selftest}.
+     */
+    public static String lookupSelftest(Level level, BlockPos origin, int n) {
+        if (level == null || origin == null || n <= 0) return "vslookup selftest: bad args";
+        RandomSource rng = RandomSource.create(level.getGameTime() ^ (long) n * 0x9E3779B97F4A7C15L);
+        int mismatch = 0;
+        BlockPos first = null;
+        String firstKind = "";
+        int around = n / 2;
+        for (int i = 0; i < n; i++) {
+            BlockPos p;
+            if (i < around) {
+                p = origin.offset(rng.nextInt(1025) - 512, rng.nextInt(17) - 8, rng.nextInt(1025) - 512);
+            } else {
+                p = bandNearbyBlock(rng);
+            }
+            Object neuM = getShipManagingPos(level, p, false);
+            Object oldM = getShipManagingPos(level, p, true);
+            Object neuL = getLoadedShipManagingPos(level, p, false);
+            Object oldL = getLoadedShipManagingPos(level, p, true);
+            boolean badM = !sameLookup(neuM, oldM);
+            boolean badL = !sameLookup(neuL, oldL);
+            if (badM || badL) {
+                mismatch++;
+                if (first == null) {
+                    first = p;
+                    firstKind = badM ? "managing" : "loaded";
+                }
+            }
+        }
+        String firstTxt = first == null ? "-" : (firstKind + " " + first.getX() + "," + first.getY() + "," + first.getZ());
+        return "vslookup selftest n=" + n
+                + " mismatch=" + mismatch
+                + " first=" + firstTxt
+                + " skipPrecheck still reads POS_CACHE; precheck does not write it"
+                + " api=" + vsApiResolved
+                + " " + ShipyardBand.status();
+    }
+
+    private static BlockPos bandNearbyBlock(RandomSource rng) {
+        int ix;
+        int iz;
+        if (rng.nextBoolean()) {
+            int[] xEdge = {ShipyardBand.VS_MIN_CLAIM_X - 1, ShipyardBand.VS_MIN_CLAIM_X, ShipyardBand.VS_MAX_CLAIM_X_EXCL - 1, ShipyardBand.VS_MAX_CLAIM_X_EXCL};
+            ix = xEdge[rng.nextInt(xEdge.length)];
+            iz = ShipyardBand.VS_MIN_CLAIM_Z + rng.nextInt(Math.max(1, ShipyardBand.VS_MAX_CLAIM_Z_EXCL - ShipyardBand.VS_MIN_CLAIM_Z));
+        } else {
+            int[] zEdge = {ShipyardBand.VS_MIN_CLAIM_Z - 1, ShipyardBand.VS_MIN_CLAIM_Z, ShipyardBand.VS_MAX_CLAIM_Z_EXCL - 1, ShipyardBand.VS_MAX_CLAIM_Z_EXCL};
+            ix = ShipyardBand.VS_MIN_CLAIM_X + rng.nextInt(Math.max(1, ShipyardBand.VS_MAX_CLAIM_X_EXCL - ShipyardBand.VS_MIN_CLAIM_X));
+            iz = zEdge[rng.nextInt(zEdge.length)];
+        }
+        int cx = (ix << ShipyardBand.VS_CLAIM_SHIFT) + rng.nextInt(1 << ShipyardBand.VS_CLAIM_SHIFT);
+        int cz = (iz << ShipyardBand.VS_CLAIM_SHIFT) + rng.nextInt(1 << ShipyardBand.VS_CLAIM_SHIFT);
+        int x = (cx << 4) + rng.nextInt(16);
+        int z = (cz << 4) + rng.nextInt(16);
+        return new BlockPos(x, 64, z);
+    }
+
+    private static boolean sameLookup(Object a, Object b) {
+        if (a == b) return true;
+        if (a == null || b == null) return false;
+        long ia = getShipId(a);
+        long ib = getShipId(b);
+        return ia != 0L && ia == ib;
     }
 
     public static boolean isLoadedServerShip(Object ship) {
