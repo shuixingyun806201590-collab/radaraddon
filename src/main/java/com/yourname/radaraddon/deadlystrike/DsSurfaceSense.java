@@ -47,6 +47,6 @@ public final class DsSurfaceSense {
 		Object body = VS2ReflectionHelper.getLoadedShipById(level, self.id());
 		Vec3 nose = body == null ? null : VS2ReflectionHelper.getShipNose(body);
 		if (nose == null && body != null) nose = VS2ReflectionHelper.getShipForward(body);
-		return snap.withJoint(DsJointSense.picture(level, self.id(), body, self.pos(), nose, now));
+		return snap.withJoint(DsJointSense.picture(level, self.id(), body, self.pos(), nose, now, snap));
 	}
 }

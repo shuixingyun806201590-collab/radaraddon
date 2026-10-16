@@ -2985,7 +2985,7 @@ public final class FighterAirPilot {
                 at == null ? 0 : at.x, at == null ? 0 : at.y, at == null ? 0 : at.z,
                 inbound, range, ownAlt == null ? Double.NaN : ownAlt.y, DsAgmLock.held(myId), DsAirSense.fcLocked(sl, myId, ownAlt),
                 rwr.threatLevel(), rwrCode, rwr.sector8(), rwr.localized(), rwr.emitterShipId());
-        return snap.withJoint(com.yourname.radaraddon.deadlystrike.DsJointSense.picture(sl, myId, ship, ownAlt, selfNose, now));
+        return snap.withJoint(com.yourname.radaraddon.deadlystrike.DsJointSense.picture(sl, myId, ship, ownAlt, selfNose, now, snap));
     }
 
     private Vec3 liveComposedPosition(ServerLevel sl, long id) {

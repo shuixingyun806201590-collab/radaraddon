@@ -16,5 +16,6 @@ public final class AiLifecycleEvents {
 		BvrAirGhost.clearAll();
 		AiMissileShip.clearAll();
 		com.yourname.radaraddon.munitions.AiCombatMass.clearAll();
+		com.yourname.radaraddon.deadlystrike.DsJointSense.clear();
 	}
 }

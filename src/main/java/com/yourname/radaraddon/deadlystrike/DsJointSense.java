@@ -1,10 +1,12 @@
 package com.yourname.radaraddon.deadlystrike;
 
 import com.yourname.radaraddon.ai.TacticalWing;
+import com.yourname.radaraddon.aps.CiwsVsTargeting;
 import com.yourname.radaraddon.deadlystrike.v2.DsJointLogic;
 import com.yourname.radaraddon.deadlystrike.v2.DsJointView;
 import com.yourname.radaraddon.deadlystrike.v2.DsSalvoWindows;
 import com.yourname.radaraddon.deadlystrike.v2.DsSituationSnapshot;
+import com.yourname.radaraddon.deadlystrike.v2.DsTailHold;
 import com.yourname.radaraddon.deadlystrike.v2.DsTargetRef;
 import com.yourname.radaraddon.deadlystrike.v2.DsV2Bindings;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
@@ -21,6 +23,15 @@ public final class DsJointSense {
 	}
 
 	public static DsJointView picture(ServerLevel level, long selfId, Object selfShip, Vec3 own, Vec3 nose, long now) {
+		return picture(level, selfId, selfShip, own, nose, now, null);
+	}
+
+	/**
+	 * @param snap this unit's own situation (held air contact, RWR); enemies it does not hold or see
+	 *             never feed the bite rules — no omniscient poses.
+	 */
+	public static DsJointView picture(ServerLevel level, long selfId, Object selfShip, Vec3 own, Vec3 nose, long now,
+			DsSituationSnapshot snap) {
 		if (level == null || selfId <= 0L || own == null) {
 			return DsJointView.NONE;
 		}
@@ -69,18 +80,46 @@ public final class DsJointSense {
 			if (theirNose == null) continue;
 			int kind = DsContactKind.of(level, selfId, other.id(), body, other.pos(), 48);
 			if (!DsContactKind.air(kind)) continue;
-			if (DsJointLogic.bitten(own.x, own.y, own.z, selfNose.x, selfNose.y, selfNose.z,
-					other.pos().x, other.pos().y, other.pos().z, theirNose.x, theirNose.y, theirNose.z,
-					DsJointLogic.BITE_RANGE)) {
+			Vec3 ep = other.pos();
+			double dist = own.distanceTo(ep);
+			if (!Double.isFinite(dist) || dist > DsJointLogic.BITE_RANGE) {
+				DsTailHold.update(selfId, other.id(), false, now);
+				continue;
+			}
+			boolean los = dist <= DsJointLogic.VISUAL_RANGE
+					&& CiwsVsTargeting.clearLos(level, own, ep, selfId, other.id());
+			if (!DsJointLogic.known(holds(snap, other.id(), now), rwrLocalized(snap, other.id()), dist, los)) {
+				DsTailHold.update(selfId, other.id(), false, now);
+				continue;
+			}
+			// Rule 1: in my rear hemisphere and pointing at me.
+			boolean hit = DsJointLogic.bitten(own.x, own.y, own.z, selfNose.x, selfNose.y, selfNose.z,
+					ep.x, ep.y, ep.z, theirNose.x, theirNose.y, theirNose.z, DsJointLogic.BITE_RANGE);
+			// Rule 2: sitting in my tail cone, close and in sight, for TAIL_HOLD_TICKS without a break.
+			boolean cone = los && DsJointLogic.inTailCone(own.x, own.y, own.z, selfNose.x, selfNose.y, selfNose.z,
+					ep.x, ep.y, ep.z, DsJointLogic.TAIL_RANGE, DsJointLogic.TAIL_CONE_DEG);
+			long held = DsTailHold.update(selfId, other.id(), cone, now);
+			if (!hit && held >= DsJointLogic.TAIL_HOLD_TICKS) hit = true;
+			if (hit && !bitten) {
 				bitten = true;
 				biter = new DsTargetRef(dim, "AIR", Long.toString(other.id()), now, true, false);
-				break;
 			}
 		}
+		DsTailHold.prune(selfId, now);
 		return new DsJointView(key, mates, nearest, engaged, bitten, biter, DsSalvoWindows.inWindow(key, now));
+	}
+
+	private static boolean holds(DsSituationSnapshot snap, long enemyId, long now) {
+		return snap != null && snap.air != null && Long.toString(enemyId).equals(snap.air.id)
+				&& snap.air.usable(snap.dimension, now);
+	}
+
+	private static boolean rwrLocalized(DsSituationSnapshot snap, long enemyId) {
+		return snap != null && snap.rwrLocalized && snap.rwrEmitterShip == enemyId;
 	}
 
 	public static void clear() {
 		DsSalvoWindows.clear();
+		DsTailHold.clearAll();
 	}
 }
