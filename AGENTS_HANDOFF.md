@@ -1,5 +1,5 @@
 # 当前交接（短索引，禁止追加长流水）
-- 新模型返修 / GPT：三包9d85b74/0ed60b2d…，fleet5已覆盖，实机待验/专服未同步；PR #5。RIM162@547c9db、SM6@13e65a9、水雷@ee5e7ad仅美术。馈源 feat/radar-feed-model@a72cee6 已推，三包已放外观资源包，待游戏启用；未换jar。D:/5-missile-models；卡 2026-10-16-radar-feed-model.md。
+- 新模型返修 / GPT：馈源 feat/radar-feed-model@f794b11 已纠正为口朝反射面，主源码/三包资源包已替换。用户暂不退出；待装053ab658…只换资源，底包03d7cca（部署前重核）；禁止安装本分支Gradle候选覆盖整合。卡2026-10-16-radar-feed-model.md；D:/5-missile-models。RIM162@547c9db、SM6@13e65a9、水雷@ee5e7ad仅美术。
 
 更新时间：2026-10-15；维护本页前先重读，只修改自己的条目。
 旧会话长指令可能仍在上下文：请重新读根 AGENTS。
