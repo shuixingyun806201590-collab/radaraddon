@@ -82,12 +82,18 @@ class SummaryTests(unittest.TestCase):
         self.assertEqual(sequential_packets(source), ['First', 'com.mod.FullyQualified', 'Last'])
 
 
-def _write_jar(path: Path, commit: str, dirty: str, extra: str | None = None) -> None:
+def _write_jar(path: Path, commit: str, dirty: str, extra: str | None = None, *, sealed: bool = True, works: tuple[str, ...] = (), dats: tuple[str, ...] | None = None) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     props = f'version=1.0.0\ncommit={commit}\ndirty={dirty}\nbuilt=2026-10-15T00:00:00Z\n'
     props += 'seal=aes-gcm\nsealKey=abcd1234\n' if extra is None else extra
+    if dats is None:
+        dats = ('assets/radaraddon/seal/f.dat', 'assets/radaraddon/seal/r.dat', 'assets/radaraddon/seal/p.dat') if sealed else ()
     with zipfile.ZipFile(path, 'w') as zipped:
         zipped.writestr('radaraddon/build.properties', props)
+        for name in dats:
+            zipped.writestr(name, b'')
+        for name in works:
+            zipped.writestr(name, b'class')
 
 
 class DeployLogTests(unittest.TestCase):
@@ -162,6 +168,29 @@ class DeployLogTests(unittest.TestCase):
             self.assertTrue(failed)
             self.assertIn('sealKey', self._err.getvalue())
             self.assertFalse((root / 'log.md').exists())
+
+    def test_rejects_unsealed_jar(self):
+        work = 'com/yourname/radaraddon/flight/FlightKernelWork.class'
+        two = ('assets/radaraddon/seal/r.dat', 'assets/radaraddon/seal/p.dat')
+        cases = (
+            dict(sealed=False, works=()),
+            dict(sealed=False, works=(work,)),
+            dict(sealed=True, works=(work,)),
+            dict(dats=two, works=()),
+        )
+        for case in cases:
+            with self.subTest(**case):
+                self._err.truncate(0)
+                self._err.seek(0)
+                with tempfile.TemporaryDirectory() as folder:
+                    root = Path(folder)
+                    jar = root / 'p' / 'mods' / artifact_jar_name()
+                    _write_jar(jar, 'abc123def456', 'false', **case)
+                    failed = self._run('abc123def456', root, ['p'], root / 'log.md')
+                    self.assertTrue(failed)
+                    self.assertIn('unsealed jar', self._err.getvalue())
+                    self.assertEqual(self._err.getvalue().count('unsealed jar'), 1)
+                    self.assertFalse((root / 'log.md').exists())
 
     def test_rejects_dual_identity_jars(self):
         with tempfile.TemporaryDirectory() as folder:

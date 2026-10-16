@@ -228,7 +228,35 @@ def dual_identity_jars(mods: Path) -> bool:
     return bool(old) and bool(new)
 
 
-def deploy_reject(commit: str, props: dict | None) -> str | None:
+SEAL_DATS = (
+    'assets/radaraddon/seal/f.dat',
+    'assets/radaraddon/seal/r.dat',
+    'assets/radaraddon/seal/p.dat',
+)
+# Jar entries are under com/yourname/radaraddon/. Match the class file, not a same-named inner class.
+WORK_CLASS_SUFFIXES = (
+    'flight/FlightKernelWork.class',
+    'sensor/RadarKernelWork.class',
+    'sensor/PropagationChannelWork.class',
+)
+
+
+def jar_unsealed(jar: Path) -> bool:
+    try:
+        with zipfile.ZipFile(jar) as zipped:
+            names = {name.replace('\\', '/') for name in zipped.namelist()}
+    except (OSError, zipfile.BadZipFile):
+        return True
+    if any(dat not in names for dat in SEAL_DATS):
+        return True
+    for name in names:
+        for suffix in WORK_CLASS_SUFFIXES:
+            if name == suffix or name.endswith('/' + suffix):
+                return True
+    return False
+
+
+def deploy_reject(commit: str, props: dict | None, jar: Path | None = None) -> str | None:
     if not commit or not HEX_COMMIT.match(commit):
         return 'need --commit of at least 7 hex digits'
     if props is None:
@@ -244,6 +272,8 @@ def deploy_reject(commit: str, props: dict | None) -> str | None:
         return 'seal=none'
     if not props.get('sealKey'):
         return 'missing sealKey'
+    if jar is not None and jar_unsealed(jar):
+        return 'unsealed jar'
     return None
 
 
@@ -269,7 +299,7 @@ def deploy_log(args, versions: Path | None = None, packs: list[str] | None = Non
             return True
         path = mods / name
         props = read_jar_build_properties(path) if path.exists() else None
-        reason = deploy_reject(commit, props)
+        reason = deploy_reject(commit, props, path if path.exists() else None)
         if reason:
             print('ERROR:', reason, path, file=sys.stderr)
             return True
