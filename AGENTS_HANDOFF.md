@@ -1,5 +1,5 @@
 # 当前交接（短索引，禁止追加长流水）
-- 新模型返修 / GPT：三包9d85b74/0ed60b2d…，fleet5已覆盖，实机待验/专服未同步；PR #5。新RIM162美术模型 `feat/rim162-model@547c9db` 已推，未注册/部署。工作区 `D:/5-missile-models` 当前在模型分支；卡 `2026-10-16-rim162-model.md`，资产含bbmodel/贴图/Java/预览。
+- 新模型返修 / GPT：三包9d85b74/0ed60b2d…，fleet5已覆盖，实机待验/专服未同步；PR #5。RIM162@547c9db、SM6/Mk41@13e65a9美术已推，均未注册/部署。工作区 D:/5-missile-models，分支 feat/sm6-model-set；卡 2026-10-16-sm6-model-set.md；含模型/贴图/独立开盖/助推器分离动画/ZIP。
 
 更新时间：2026-10-15；维护本页前先重读，只修改自己的条目。
 旧会话长指令可能仍在上下文：请重新读根 AGENTS。
