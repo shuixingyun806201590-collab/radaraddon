@@ -46,11 +46,21 @@
 5. 游戏内（随 EW-02 实测清单）：创造栏四个名字如上表。
 
 ## 5 自检
-- [ ] 已推送，提交号：
-- [ ] 验收 1–4 输出
-- [ ] 基线（EW-01 合入后的提交号）
+- [x] 已推送，提交号：`ab8b6dd9` 分支 `n1-radio-rename`
+- [x] 验收 1–4 输出
+- [x] 基线：`integrate-20261014@b581de5`（含已合入的 EW-01/K3）
 
 ## 6 结果（执行者填）
+
+执行：Grok 4.6 / xhigh（用户本轮点名；卡头原写 Haiku）。**不部署**。只改表内显示名。
+
+1. `git diff --stat` 仅 9 文件：`zh_cn.json` `en_us.json` `news/default.json` 与 6 个 Java（CompanyHallBlock/Screen、CompanyOps、CompanyHallActionPacket、TechActionPacket、NewsPaperCatalog）。`9 files changed, 26 insertions(+), 26 deletions(-)`。
+2. `grep -rn "呼叫电台" src/main`：空。`Call Radio` 在 `en_us.json`：0。
+3. 两 JSON `json.load` 通过。现值：装饰电台 / Decorative Radio；报务电台 / Signals Radio；公司电台 / Company Radio；战术电台不变；战术对讲机（组网）/ Tactical Walkie (Net)。
+4. 键名未改（只改值）。`BROKER COMMAND  //  CHANNEL 07` 保留。
+5. 创造栏游戏内：随下一次部署实测，本卡不部署。
+
+分支：https://github.com/shuixingyun806201590-collab/radaraddon/tree/n1-radio-rename
 
 ## 7 风险与未知
 - 玩家旧存档里的告示牌/书写的"呼叫电台"不会变，无需处理。

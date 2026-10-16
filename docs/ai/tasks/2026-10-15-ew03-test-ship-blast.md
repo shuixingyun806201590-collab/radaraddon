@@ -145,7 +145,7 @@
 - [x] 阶段一用的是 a（VS2 命令，贴回显）还是 b（替代靶）写明了：a 未实执行，阶段一跳过
 - [x] TK-001 复发记录已加一行，格式符合第 4 段第 7 条
 - [x] `git diff --stat` 只有本卡和 TK-001 两个文件：`ew03-test-ship-blast.md 64 ±`、`TK-001-vs-shipyard-blast.md 1 +`（N1 卡另提交）
-- [ ] 已推送 `docs-agent-workflow`，提交号：待本提交后填
+- [x] 已推送 `docs-agent-workflow`，提交号：`8677866b`
 - [x] 第 4 段一字未改
 
 ## 6 结果（执行者填）
