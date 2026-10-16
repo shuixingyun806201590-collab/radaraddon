@@ -18,12 +18,12 @@
       "from": [
         5,
         5,
-        -7
+        -15
       ],
       "to": [
         11,
         11,
-        -6.3
+        -14.3
       ],
       "origin": [
         0,
@@ -109,12 +109,12 @@
       "from": [
         5.4,
         5.4,
-        -6.3
+        -14.3
       ],
       "to": [
         10.6,
         10.6,
-        -0.25
+        -8.25
       ],
       "origin": [
         0,
@@ -200,12 +200,12 @@
       "from": [
         5,
         5,
-        -0.45
+        -8.45
       ],
       "to": [
         11,
         11,
-        0.35
+        -7.65
       ],
       "origin": [
         0,
@@ -291,12 +291,12 @@
       "from": [
         6,
         6,
-        0.2
+        -7.8
       ],
       "to": [
         10,
         10,
-        0.36
+        -7.64
       ],
       "origin": [
         0,
@@ -382,12 +382,12 @@
       "from": [
         5.33,
         5.33,
-        0.35
+        -7.65
       ],
       "to": [
         5.83,
         10.67,
-        1.47
+        -6.53
       ],
       "origin": [
         0,
@@ -473,12 +473,12 @@
       "from": [
         10.17,
         5.33,
-        0.35
+        -7.65
       ],
       "to": [
         10.67,
         10.67,
-        1.47
+        -6.53
       ],
       "origin": [
         0,
@@ -564,12 +564,12 @@
       "from": [
         5.83,
         5.33,
-        0.35
+        -7.65
       ],
       "to": [
         10.17,
         5.83,
-        1.47
+        -6.53
       ],
       "origin": [
         0,
@@ -655,12 +655,12 @@
       "from": [
         5.83,
         10.17,
-        0.35
+        -7.65
       ],
       "to": [
         10.17,
         10.67,
-        1.47
+        -6.53
       ],
       "origin": [
         0,
@@ -746,12 +746,12 @@
       "from": [
         5.04,
         5.04,
-        1.47
+        -6.53
       ],
       "to": [
         5.54,
         10.96,
-        2.59
+        -5.41
       ],
       "origin": [
         0,
@@ -837,12 +837,12 @@
       "from": [
         10.46,
         5.04,
-        1.47
+        -6.53
       ],
       "to": [
         10.96,
         10.96,
-        2.59
+        -5.41
       ],
       "origin": [
         0,
@@ -928,12 +928,12 @@
       "from": [
         5.54,
         5.04,
-        1.47
+        -6.53
       ],
       "to": [
         10.46,
         5.54,
-        2.59
+        -5.41
       ],
       "origin": [
         0,
@@ -1019,12 +1019,12 @@
       "from": [
         5.54,
         10.46,
-        1.47
+        -6.53
       ],
       "to": [
         10.46,
         10.96,
-        2.59
+        -5.41
       ],
       "origin": [
         0,
@@ -1110,12 +1110,12 @@
       "from": [
         4.75,
         4.75,
-        2.59
+        -5.41
       ],
       "to": [
         5.25,
         11.25,
-        3.71
+        -4.29
       ],
       "origin": [
         0,
@@ -1201,12 +1201,12 @@
       "from": [
         10.75,
         4.75,
-        2.59
+        -5.41
       ],
       "to": [
         11.25,
         11.25,
-        3.71
+        -4.29
       ],
       "origin": [
         0,
@@ -1292,12 +1292,12 @@
       "from": [
         5.25,
         4.75,
-        2.59
+        -5.41
       ],
       "to": [
         10.75,
         5.25,
-        3.71
+        -4.29
       ],
       "origin": [
         0,
@@ -1383,12 +1383,12 @@
       "from": [
         5.25,
         10.75,
-        2.59
+        -5.41
       ],
       "to": [
         10.75,
         11.25,
-        3.71
+        -4.29
       ],
       "origin": [
         0,
@@ -1474,12 +1474,12 @@
       "from": [
         4.46,
         4.46,
-        3.71
+        -4.29
       ],
       "to": [
         4.96,
         11.54,
-        4.83
+        -3.17
       ],
       "origin": [
         0,
@@ -1565,12 +1565,12 @@
       "from": [
         11.04,
         4.46,
-        3.71
+        -4.29
       ],
       "to": [
         11.54,
         11.54,
-        4.83
+        -3.17
       ],
       "origin": [
         0,
@@ -1656,12 +1656,12 @@
       "from": [
         4.96,
         4.46,
-        3.71
+        -4.29
       ],
       "to": [
         11.04,
         4.96,
-        4.83
+        -3.17
       ],
       "origin": [
         0,
@@ -1747,12 +1747,12 @@
       "from": [
         4.96,
         11.04,
-        3.71
+        -4.29
       ],
       "to": [
         11.04,
         11.54,
-        4.83
+        -3.17
       ],
       "origin": [
         0,
@@ -1838,12 +1838,12 @@
       "from": [
         4.17,
         4.17,
-        4.83
+        -3.17
       ],
       "to": [
         4.67,
         11.83,
-        5.95
+        -2.05
       ],
       "origin": [
         0,
@@ -1929,12 +1929,12 @@
       "from": [
         11.33,
         4.17,
-        4.83
+        -3.17
       ],
       "to": [
         11.83,
         11.83,
-        5.95
+        -2.05
       ],
       "origin": [
         0,
@@ -2020,12 +2020,12 @@
       "from": [
         4.67,
         4.17,
-        4.83
+        -3.17
       ],
       "to": [
         11.33,
         4.67,
-        5.95
+        -2.05
       ],
       "origin": [
         0,
@@ -2111,12 +2111,12 @@
       "from": [
         4.67,
         11.33,
-        4.83
+        -3.17
       ],
       "to": [
         11.33,
         11.83,
-        5.95
+        -2.05
       ],
       "origin": [
         0,
@@ -2202,12 +2202,12 @@
       "from": [
         3.88,
         3.88,
-        5.95
+        -2.05
       ],
       "to": [
         4.38,
         12.12,
-        7.07
+        -0.93
       ],
       "origin": [
         0,
@@ -2293,12 +2293,12 @@
       "from": [
         11.62,
         3.88,
-        5.95
+        -2.05
       ],
       "to": [
         12.12,
         12.12,
-        7.07
+        -0.93
       ],
       "origin": [
         0,
@@ -2384,12 +2384,12 @@
       "from": [
         4.38,
         3.88,
-        5.95
+        -2.05
       ],
       "to": [
         11.62,
         4.38,
-        7.07
+        -0.93
       ],
       "origin": [
         0,
@@ -2475,12 +2475,12 @@
       "from": [
         4.38,
         11.62,
-        5.95
+        -2.05
       ],
       "to": [
         11.62,
         12.12,
-        7.07
+        -0.93
       ],
       "origin": [
         0,
@@ -2566,12 +2566,12 @@
       "from": [
         3.59,
         3.59,
-        7.07
+        -0.93
       ],
       "to": [
         4.09,
         12.41,
-        8.19
+        0.19
       ],
       "origin": [
         0,
@@ -2657,12 +2657,12 @@
       "from": [
         11.91,
         3.59,
-        7.07
+        -0.93
       ],
       "to": [
         12.41,
         12.41,
-        8.19
+        0.19
       ],
       "origin": [
         0,
@@ -2748,12 +2748,12 @@
       "from": [
         4.09,
         3.59,
-        7.07
+        -0.93
       ],
       "to": [
         11.91,
         4.09,
-        8.19
+        0.19
       ],
       "origin": [
         0,
@@ -2839,12 +2839,12 @@
       "from": [
         4.09,
         11.91,
-        7.07
+        -0.93
       ],
       "to": [
         11.91,
         12.41,
-        8.19
+        0.19
       ],
       "origin": [
         0,
@@ -2930,12 +2930,12 @@
       "from": [
         3.3,
         3.3,
-        8.19
+        0.19
       ],
       "to": [
         3.8,
         12.7,
-        9.31
+        1.31
       ],
       "origin": [
         0,
@@ -3021,12 +3021,12 @@
       "from": [
         12.2,
         3.3,
-        8.19
+        0.19
       ],
       "to": [
         12.7,
         12.7,
-        9.31
+        1.31
       ],
       "origin": [
         0,
@@ -3112,12 +3112,12 @@
       "from": [
         3.8,
         3.3,
-        8.19
+        0.19
       ],
       "to": [
         12.2,
         3.8,
-        9.31
+        1.31
       ],
       "origin": [
         0,
@@ -3203,12 +3203,12 @@
       "from": [
         3.8,
         12.2,
-        8.19
+        0.19
       ],
       "to": [
         12.2,
         12.7,
-        9.31
+        1.31
       ],
       "origin": [
         0,
@@ -3294,12 +3294,12 @@
       "from": [
         3.0,
         3,
-        9.25
+        1.25
       ],
       "to": [
         3.7,
         13,
-        9.8
+        1.8
       ],
       "origin": [
         0,
@@ -3385,12 +3385,12 @@
       "from": [
         3.7,
         3.0,
-        9.25
+        1.25
       ],
       "to": [
         12.3,
         3.7,
-        9.8
+        1.8
       ],
       "origin": [
         0,
@@ -3476,12 +3476,12 @@
       "from": [
         12.3,
         3,
-        9.25
+        1.25
       ],
       "to": [
         13.0,
         13,
-        9.8
+        1.8
       ],
       "origin": [
         0,
@@ -3567,12 +3567,12 @@
       "from": [
         3.7,
         12.3,
-        9.25
+        1.25
       ],
       "to": [
         12.3,
         13.0,
-        9.8
+        1.8
       ],
       "origin": [
         0,
@@ -3658,12 +3658,12 @@
       "from": [
         3.28,
         3.28,
-        9.76
+        1.76
       ],
       "to": [
         3.52,
         3.52,
-        9.8
+        1.8
       ],
       "origin": [
         0,
@@ -3749,12 +3749,12 @@
       "from": [
         3.28,
         12.28,
-        9.76
+        1.76
       ],
       "to": [
         3.52,
         12.52,
-        9.8
+        1.8
       ],
       "origin": [
         0,
@@ -3840,12 +3840,12 @@
       "from": [
         12.28,
         3.28,
-        9.76
+        1.76
       ],
       "to": [
         12.52,
         3.52,
-        9.8
+        1.8
       ],
       "origin": [
         0,
@@ -3931,12 +3931,12 @@
       "from": [
         12.28,
         12.28,
-        9.76
+        1.76
       ],
       "to": [
         12.52,
         12.52,
-        9.8
+        1.8
       ],
       "origin": [
         0,
@@ -4022,12 +4022,12 @@
       "from": [
         5.42,
         5.42,
-        -7
+        -15
       ],
       "to": [
         5.78,
         5.78,
-        -6.96
+        -14.96
       ],
       "origin": [
         0,
@@ -4113,12 +4113,12 @@
       "from": [
         5.42,
         10.22,
-        -7
+        -15
       ],
       "to": [
         5.78,
         10.58,
-        -6.96
+        -14.96
       ],
       "origin": [
         0,
@@ -4204,12 +4204,12 @@
       "from": [
         10.22,
         5.42,
-        -7
+        -15
       ],
       "to": [
         10.58,
         5.78,
-        -6.96
+        -14.96
       ],
       "origin": [
         0,
@@ -4295,12 +4295,12 @@
       "from": [
         10.22,
         10.22,
-        -7
+        -15
       ],
       "to": [
         10.58,
         10.58,
-        -6.96
+        -14.96
       ],
       "origin": [
         0,
@@ -4386,12 +4386,12 @@
       "from": [
         5.05,
         5.6,
-        -5
+        -13
       ],
       "to": [
         5.4,
         10.4,
-        -4.72
+        -12.72
       ],
       "origin": [
         0,
@@ -4477,12 +4477,12 @@
       "from": [
         10.6,
         5.6,
-        -5
+        -13
       ],
       "to": [
         10.95,
         10.4,
-        -4.72
+        -12.72
       ],
       "origin": [
         0,
@@ -4568,12 +4568,12 @@
       "from": [
         5.05,
         5.6,
-        -3
+        -11
       ],
       "to": [
         5.4,
         10.4,
-        -2.72
+        -10.72
       ],
       "origin": [
         0,
@@ -4659,12 +4659,12 @@
       "from": [
         10.6,
         5.6,
-        -3
+        -11
       ],
       "to": [
         10.95,
         10.4,
-        -2.72
+        -10.72
       ],
       "origin": [
         0,
@@ -4750,12 +4750,12 @@
       "from": [
         5.05,
         5.6,
-        -1
+        -9
       ],
       "to": [
         5.4,
         10.4,
-        -0.72
+        -8.72
       ],
       "origin": [
         0,
@@ -4841,12 +4841,12 @@
       "from": [
         10.6,
         5.6,
-        -1
+        -9
       ],
       "to": [
         10.95,
         10.4,
-        -0.72
+        -8.72
       ],
       "origin": [
         0,
@@ -4932,7 +4932,7 @@
       "from": [
         3.45,
         3,
-        -4.8
+        -12.8
       ],
       "to": [
         4.15,
@@ -4963,54 +4963,54 @@
         "east": {
           "uv": [
             319,
-            22.8,
-            339.8,
-            23.45
+            30.8,
+            347.8,
+            31.45
           ],
           "texture": 0
         },
         "north": {
           "uv": [
-            339.8,
-            22.8,
-            340.5,
-            23.45
+            347.8,
+            30.8,
+            348.5,
+            31.45
           ],
           "texture": 0
         },
         "west": {
           "uv": [
-            340.5,
-            22.8,
-            361.3,
-            23.45
+            348.5,
+            30.8,
+            377.3,
+            31.45
           ],
           "texture": 0
         },
         "south": {
           "uv": [
-            361.3,
-            22.8,
-            362.0,
-            23.45
+            377.3,
+            30.8,
+            378.0,
+            31.45
           ],
           "texture": 0
         },
         "up": {
           "uv": [
-            339.8,
+            347.8,
             2,
-            340.5,
-            22.8
+            348.5,
+            30.8
           ],
           "texture": 0
         },
         "down": {
           "uv": [
-            340.5,
+            348.5,
             2,
-            341.2,
-            22.8
+            349.2,
+            30.8
           ],
           "texture": 0
         }
@@ -5023,12 +5023,12 @@
       "from": [
         3.45,
         3.65,
-        -5.2
+        -13.2
       ],
       "to": [
         4.15,
         5.85,
-        -3.9
+        -11.9
       ],
       "origin": [
         0,
@@ -5042,7 +5042,7 @@
       ],
       "box_uv": false,
       "uv_offset": [
-        365,
+        381,
         2
       ],
       "inflate": 0,
@@ -5053,54 +5053,54 @@
       "faces": {
         "east": {
           "uv": [
-            365,
+            381,
             3.3,
-            366.3,
+            382.3,
             5.5
           ],
           "texture": 0
         },
         "north": {
           "uv": [
-            366.3,
+            382.3,
             3.3,
-            367.0,
+            383.0,
             5.5
           ],
           "texture": 0
         },
         "west": {
           "uv": [
-            367.0,
+            383.0,
             3.3,
-            368.3,
+            384.3,
             5.5
           ],
           "texture": 0
         },
         "south": {
           "uv": [
-            368.3,
+            384.3,
             3.3,
-            369.0,
+            385.0,
             5.5
           ],
           "texture": 0
         },
         "up": {
           "uv": [
-            366.3,
+            382.3,
             2,
-            367.0,
+            383.0,
             3.3
           ],
           "texture": 0
         },
         "down": {
           "uv": [
-            367.0,
+            383.0,
             2,
-            367.7,
+            383.7,
             3.3
           ],
           "texture": 0
@@ -5114,7 +5114,7 @@
       "from": [
         11.85,
         3,
-        -4.8
+        -12.8
       ],
       "to": [
         12.55,
@@ -5145,54 +5145,54 @@
         "east": {
           "uv": [
             319,
-            22.8,
-            339.8,
-            23.45
+            30.8,
+            347.8,
+            31.45
           ],
           "texture": 0
         },
         "north": {
           "uv": [
-            339.8,
-            22.8,
-            340.5,
-            23.45
+            347.8,
+            30.8,
+            348.5,
+            31.45
           ],
           "texture": 0
         },
         "west": {
           "uv": [
-            340.5,
-            22.8,
-            361.3,
-            23.45
+            348.5,
+            30.8,
+            377.3,
+            31.45
           ],
           "texture": 0
         },
         "south": {
           "uv": [
-            361.3,
-            22.8,
-            362.0,
-            23.45
+            377.3,
+            30.8,
+            378.0,
+            31.45
           ],
           "texture": 0
         },
         "up": {
           "uv": [
-            339.8,
+            347.8,
             2,
-            340.5,
-            22.8
+            348.5,
+            30.8
           ],
           "texture": 0
         },
         "down": {
           "uv": [
-            340.5,
+            348.5,
             2,
-            341.2,
-            22.8
+            349.2,
+            30.8
           ],
           "texture": 0
         }
@@ -5205,12 +5205,12 @@
       "from": [
         11.85,
         3.65,
-        -5.2
+        -13.2
       ],
       "to": [
         12.55,
         5.85,
-        -3.9
+        -11.9
       ],
       "origin": [
         0,
@@ -5224,7 +5224,7 @@
       ],
       "box_uv": false,
       "uv_offset": [
-        365,
+        381,
         2
       ],
       "inflate": 0,
@@ -5235,54 +5235,54 @@
       "faces": {
         "east": {
           "uv": [
-            365,
+            381,
             3.3,
-            366.3,
+            382.3,
             5.5
           ],
           "texture": 0
         },
         "north": {
           "uv": [
-            366.3,
+            382.3,
             3.3,
-            367.0,
+            383.0,
             5.5
           ],
           "texture": 0
         },
         "west": {
           "uv": [
-            367.0,
+            383.0,
             3.3,
-            368.3,
+            384.3,
             5.5
           ],
           "texture": 0
         },
         "south": {
           "uv": [
-            368.3,
+            384.3,
             3.3,
-            369.0,
+            385.0,
             5.5
           ],
           "texture": 0
         },
         "up": {
           "uv": [
-            366.3,
+            382.3,
             2,
-            367.0,
+            383.0,
             3.3
           ],
           "texture": 0
         },
         "down": {
           "uv": [
-            367.0,
+            383.0,
             2,
-            367.7,
+            383.7,
             3.3
           ],
           "texture": 0
@@ -5296,12 +5296,12 @@
       "from": [
         3.45,
         5.1,
-        -5.2
+        -13.2
       ],
       "to": [
         12.55,
         5.75,
-        -3.9
+        -11.9
       ],
       "origin": [
         0,
@@ -5315,7 +5315,7 @@
       ],
       "box_uv": false,
       "uv_offset": [
-        372,
+        388,
         2
       ],
       "inflate": 0,
@@ -5326,54 +5326,54 @@
       "faces": {
         "east": {
           "uv": [
-            372,
+            388,
             3.3,
-            373.3,
+            389.3,
             3.9499999999999997
           ],
           "texture": 0
         },
         "north": {
           "uv": [
-            373.3,
+            389.3,
             3.3,
-            382.40000000000003,
+            398.40000000000003,
             3.9499999999999997
           ],
           "texture": 0
         },
         "west": {
           "uv": [
-            382.40000000000003,
+            398.40000000000003,
             3.3,
-            383.70000000000005,
+            399.70000000000005,
             3.9499999999999997
           ],
           "texture": 0
         },
         "south": {
           "uv": [
-            383.70000000000005,
+            399.70000000000005,
             3.3,
-            392.8,
+            408.8,
             3.9499999999999997
           ],
           "texture": 0
         },
         "up": {
           "uv": [
-            373.3,
+            389.3,
             2,
-            382.40000000000003,
+            398.40000000000003,
             3.3
           ],
           "texture": 0
         },
         "down": {
           "uv": [
-            382.40000000000003,
+            398.40000000000003,
             2,
-            391.5,
+            407.5,
             3.3
           ],
           "texture": 0
@@ -5406,7 +5406,7 @@
       ],
       "box_uv": false,
       "uv_offset": [
-        396,
+        412,
         2
       ],
       "inflate": 0,
@@ -5417,54 +5417,54 @@
       "faces": {
         "east": {
           "uv": [
-            396,
+            412,
             3.5,
-            397.5,
+            413.5,
             4.75
           ],
           "texture": 0
         },
         "north": {
           "uv": [
-            397.5,
+            413.5,
             3.5,
-            407.3,
+            423.3,
             4.75
           ],
           "texture": 0
         },
         "west": {
           "uv": [
-            407.3,
+            423.3,
             3.5,
-            408.8,
+            424.8,
             4.75
           ],
           "texture": 0
         },
         "south": {
           "uv": [
-            408.8,
+            424.8,
             3.5,
-            418.6,
+            434.6,
             4.75
           ],
           "texture": 0
         },
         "up": {
           "uv": [
-            397.5,
+            413.5,
             2,
-            407.3,
+            423.3,
             3.5
           ],
           "texture": 0
         },
         "down": {
           "uv": [
-            407.3,
+            423.3,
             2,
-            417.1,
+            433.1,
             3.5
           ],
           "texture": 0
@@ -5497,7 +5497,7 @@
       ],
       "box_uv": false,
       "uv_offset": [
-        422,
+        438,
         2
       ],
       "inflate": 0,
@@ -5508,54 +5508,54 @@
       "faces": {
         "east": {
           "uv": [
-            422,
+            438,
             2.5,
-            422.5,
+            438.5,
             2.6
           ],
           "texture": 0
         },
         "north": {
           "uv": [
-            422.5,
+            438.5,
             2.5,
-            422.94,
+            438.94,
             2.6
           ],
           "texture": 0
         },
         "west": {
           "uv": [
-            422.94,
+            438.94,
             2.5,
-            423.44,
+            439.44,
             2.6
           ],
           "texture": 0
         },
         "south": {
           "uv": [
-            423.44,
+            439.44,
             2.5,
-            423.88,
+            439.88,
             2.6
           ],
           "texture": 0
         },
         "up": {
           "uv": [
-            422.5,
+            438.5,
             2,
-            422.94,
+            438.94,
             2.5
           ],
           "texture": 0
         },
         "down": {
           "uv": [
-            422.94,
+            438.94,
             2,
-            423.38,
+            439.38,
             2.5
           ],
           "texture": 0
@@ -5588,7 +5588,7 @@
       ],
       "box_uv": false,
       "uv_offset": [
-        422,
+        438,
         2
       ],
       "inflate": 0,
@@ -5599,54 +5599,54 @@
       "faces": {
         "east": {
           "uv": [
-            422,
+            438,
             2.5,
-            422.5,
+            438.5,
             2.6
           ],
           "texture": 0
         },
         "north": {
           "uv": [
-            422.5,
+            438.5,
             2.5,
-            422.94,
+            438.94,
             2.6
           ],
           "texture": 0
         },
         "west": {
           "uv": [
-            422.94,
+            438.94,
             2.5,
-            423.44,
+            439.44,
             2.6
           ],
           "texture": 0
         },
         "south": {
           "uv": [
-            423.44,
+            439.44,
             2.5,
-            423.88,
+            439.88,
             2.6
           ],
           "texture": 0
         },
         "up": {
           "uv": [
-            422.5,
+            438.5,
             2,
-            422.94,
+            438.94,
             2.5
           ],
           "texture": 0
         },
         "down": {
           "uv": [
-            422.94,
+            438.94,
             2,
-            423.38,
+            439.38,
             2.5
           ],
           "texture": 0
@@ -5660,12 +5660,12 @@
       "from": [
         7,
         10.6,
-        -4.8
+        -12.8
       ],
       "to": [
         9,
         10.64,
-        -3.1
+        -11.1
       ],
       "origin": [
         0,
@@ -5679,7 +5679,7 @@
       ],
       "box_uv": false,
       "uv_offset": [
-        427,
+        443,
         2
       ],
       "inflate": 0,
@@ -5690,54 +5690,54 @@
       "faces": {
         "east": {
           "uv": [
-            427,
+            443,
             3.7,
-            428.7,
+            444.7,
             3.74
           ],
           "texture": 0
         },
         "north": {
           "uv": [
-            428.7,
+            444.7,
             3.7,
-            430.7,
+            446.7,
             3.74
           ],
           "texture": 0
         },
         "west": {
           "uv": [
-            430.7,
+            446.7,
             3.7,
-            432.4,
+            448.4,
             3.74
           ],
           "texture": 0
         },
         "south": {
           "uv": [
-            432.4,
+            448.4,
             3.7,
-            434.4,
+            450.4,
             3.74
           ],
           "texture": 0
         },
         "up": {
           "uv": [
-            428.7,
+            444.7,
             2,
-            430.7,
+            446.7,
             3.7
           ],
           "texture": 0
         },
         "down": {
           "uv": [
-            430.7,
+            446.7,
             2,
-            432.7,
+            448.7,
             3.7
           ],
           "texture": 0
@@ -6014,7 +6014,7 @@
       "uv_height": 512,
       "mode": "bitmap",
       "saved": true,
-      "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAgAAAAIACAYAAAD0eNT6AAAFbklEQVR4nO3dPUoDQRgG4I14CTsbwdJG8AI2NrGxEhu1SeUFxEK8gFUatRErm6Sx8QKCjaVgY+cxFAITQsif2ezszzxPlYXwfbsZdvPuZJJkGQAAANB8rfDg8OTsd9kivcf7QZ29/cOlayzi7bU36HNxeb10n9ubq0GNjc2thWr8fH9NPbawPwdHx//an5fnp5XXjFE7Rv1YPWL2id2rjH7jfcfP0XDe5Tl3Jwl1uw93g7qd0/OJ29s7u8O+nx/vrbzXvDLMus6GMS3qmELvol+z0CeM3+gY9rvtub3bnf7wPY351hZ4DgDQMOtl7wBAXuEucdo29WL84hAAVjjtWfWaMWrHqB+rR8w+sXuV0W90yp5ip9CbyPT+6gkAAGSpB4wUCQAANRIW/EFeyQaAsLofAFKUbAAA0hG++gdMCAB1+mynjIVEpt0AaBIzACUqMlQILADMIgBQ2YAhxAAURwAgeTGDhlADVIUAAA1WVuDwgz+QWABwdwMA9eDPgAAgQQIAACRIAACABAkAAJAgAQAAEiQAAECCBAAASJAAAAAJEgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACCrvD+lubcmw1yUuAAAAABJRU5ErkJggg=="
+      "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAgAAAAIACAYAAAD0eNT6AAAFgUlEQVR4nO3dr05CYRgHYHDehM3iZrS4eQMWCxSTs6iF5A04g/MGTBS1OJMFisUbcLMY3Sw2L0M3to8xBoj8+c7hvM+ToLy/w4EDPz4OUKsBAAAA1VdPF5rHpz+zDuk83PXm7O03Z54xjdeXTi/n/OJq5pyb68vejI3NralmfH99jr1taXsODo/+tT3PT48Ln5ljdo75uTJy5uTOKiJvOHf4GE3H3TzH7ihpbvv+tje3dXI28vr2zm4/9+P9rT7vc94qmvQ8nR4Ty9onKXvZ+zzlpPt/8DHQbTf+zG60uv3XxAjWit4AACC/9QIyARYqvcsbd51Y3P/TUQAWuOxZ9pk5ZueYnysjZ07urCLyBpfsKae0hF5F0Zb3p6EAAJBFlQvGKlIAAAJJJ/xB2AKQzu4HgIjCFgAgjvTVP2BEAVilz2aKOJHIshkAVWIFoEDLLBUKCwCTKACUtmAoMQDLowAQXs6iodQAZaEAQIUVVTj84A8EKwDe3QDAavBnQAAQkAIAAAEpAAAQkAIAAAEpAAAQkAIAAAEpAAAQkAIAAAEpAAAQkAIAAAEpAAAQkAIAAAEpAAAQkAIAAAEpAAAQkAIAAAEpAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAbYxf6We3NvNyYeAAAAAASUVORK5CYII="
     }
   ],
   "animations": [],
@@ -6029,14 +6029,14 @@
         0
       ],
       "translation": [
-        0,
-        0,
+        -3.6,
+        1.5,
         0
       ],
       "scale": [
-        0.85,
-        0.85,
-        0.85
+        0.68,
+        0.68,
+        0.68
       ]
     },
     "ground": {

@@ -4,7 +4,7 @@
     [
       3.0,
       3.0,
-      -7.0
+      -15.0
     ],
     [
       13.0,
@@ -16,7 +16,7 @@
     512,
     512
   ],
-  "checks": "PASS positive volumes, opaque UV, source/BB/pack consistency, aperture opening, original mounting bounds and blockstates",
-  "pack_sha256": "f528da9aa2406f1b88cf907b04bdf39f121370cf8dbdcd772879137da51eda59",
+  "checks": "PASS positive volumes, opaque UV, source/BB/pack consistency, aperture opening, half-block extension, unchanged mounting foot and blockstates",
+  "pack_sha256": "95b42ef78ef7618348616d811d1ce061138f4e7a8572d81790ad4c5b94b4790c",
   "runtime": "NOT_RUN Minecraft/Blockbench GUI"
 }

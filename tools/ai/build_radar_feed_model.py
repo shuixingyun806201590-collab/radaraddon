@@ -49,6 +49,14 @@ def geometry():
     box('rear_mount_foot',[3.1,3,14.5],[12.9,4.25,16],'shaft','mount')
     for x in [4.5,11.5]:box('mount_bolt_'+str(x),[x-.22,4.25,15],[x+.22,4.35,15.5],'bolt','mount')
     box('service_label',[7,10.6,-4.8],[9,10.64,-3.1],'label','details')
+    # Move the head/cradle outward by half a block; keep the mounting foot at Z=16.
+    for b in core.BOXES:
+        if b['group']=='mount':
+            continue
+        if b['name'].startswith('fork_rail_'):
+            b['lo'][2]-=8
+        else:
+            b['lo'][2]-=8;b['hi'][2]-=8
 
 def git_bytes(path):return subprocess.check_output(['git','show',BASE+':'+path],cwd=ROOT)
 
@@ -79,7 +87,7 @@ def main():
     model={'parent':'minecraft:block/block','ambientocclusion':False,
            'textures':{'feed':'radaraddon:block/radar_feed_v2','particle':'radaraddon:block/radar_feed_shaft'},'elements':elements}
     item={'parent':'radaraddon:block/radar_feed','display':{
-        'gui':{'rotation':[25,225,0],'translation':[0,0,0],'scale':[.85,.85,.85]},
+        'gui':{'rotation':[25,225,0],'translation':[-3.6,1.5,0],'scale':[.68,.68,.68]},
         'ground':{'rotation':[0,0,0],'translation':[0,3,0],'scale':[.35,.35,.35]},
         'fixed':{'rotation':[0,180,0],'translation':[0,0,0],'scale':[.55,.55,.55]},
         'thirdperson_righthand':{'rotation':[75,45,0],'translation':[0,2.5,0],'scale':[.35,.35,.35]},
@@ -100,7 +108,9 @@ def main():
     # Validate source/editor/resource consistency and preserve the six-direction blockstates.
     assert len(elements)==len(bb['elements'])==len(boxes)
     points=np.concatenate([core.world_points(b) for b in boxes]);low=points.min(0);high=points.max(0)
-    assert np.all(low>=np.array([3,3,-7])-1e-8) and np.all(high<=np.array([13,13,16])+1e-8)
+    assert np.all(low>=np.array([3,3,-15])-1e-8) and np.all(high<=np.array([13,13,16])+1e-8)
+    assert np.allclose(next(b for b in boxes if b['name']=='rear_mount_foot')['hi'],[12.9,4.25,16])
+    assert all(abs(b['hi'][2]-b['lo'][2]-28.8)<1e-6 for b in boxes if b['name'].startswith('fork_rail_'))
     for b,e in zip(boxes,elements):
         assert all(q>p for p,q in zip(b['lo'],b['hi']))
         for face,uv in b['faces'].items():
@@ -110,7 +120,7 @@ def main():
             for y in range(math.floor(v0),math.ceil(v1)):
                 for x in range(math.floor(u0),math.ceil(u1)):assert im.getpixel((x,y))[3]==255
         # Mouth remains open on its central axis until the recessed back plate.
-        if b['hi'][2]>.36:assert not (b['lo'][0]<8<b['hi'][0] and b['lo'][1]<8<b['hi'][1])
+        if b['hi'][2]>-7.64:assert not (b['lo'][0]<8<b['hi'][0] and b['lo'][1]<8<b['hi'][1])
     statepath='src/main/resources/assets/radaraddon/blockstates/radar_feed.json'
     assert (ROOT/statepath).read_bytes().replace(b'\r\n',b'\n')==git_bytes(statepath).replace(b'\r\n',b'\n')
     assert base64.b64decode(bb['textures'][0]['source'].split(',',1)[1])==(RES/'textures/block/radar_feed_v2.png').read_bytes()
@@ -139,7 +149,7 @@ def main():
         assert z.testzip() is None and len(z.namelist())==4
         assert z.read('assets/radaraddon/models/block/radar_feed.json')==(RES/'models/block/radar_feed.json').read_bytes()
     report={'cuboids':len(boxes),'bounds_units':[low.tolist(),high.tolist()],'atlas':[512,512],
-            'checks':'PASS positive volumes, opaque UV, source/BB/pack consistency, aperture opening, original mounting bounds and blockstates',
+            'checks':'PASS positive volumes, opaque UV, source/BB/pack consistency, aperture opening, half-block extension, unchanged mounting foot and blockstates',
             'pack_sha256':hashlib.sha256(pack.read_bytes()).hexdigest(),'runtime':'NOT_RUN Minecraft/Blockbench GUI'}
     (OUT/'validation.json').write_text(json.dumps(report,indent=2)+'\n')
     print(json.dumps(report))
