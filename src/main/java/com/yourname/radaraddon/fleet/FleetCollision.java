@@ -7,6 +7,7 @@ import net.minecraft.world.phys.shapes.*;
 public final class FleetCollision {
  private FleetCollision(){}
  private static VoxelShape navalShape(FleetLauncherKind kind,Direction facing,BlockPos offset){
+  if(kind.cells==8)return Shapes.block();
   double halfX=kind==FleetLauncherKind.SM6_TUBE?.4125:kind.cells==8?1.728125:.528125;
   double halfZ=kind==FleetLauncherKind.SM6_TUBE?.4125:kind.cells==8?1.298125:.590625;
   if(facing==Direction.EAST||facing==Direction.WEST){double t=halfX;halfX=halfZ;halfZ=t;}

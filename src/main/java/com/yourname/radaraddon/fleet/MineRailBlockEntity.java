@@ -16,6 +16,7 @@ public final class MineRailBlockEntity extends BlockEntity {
  private UUID owner;
  private BlockPos lease,seek;
  private int phase=-1;
+ private long visualStamp;
  private final List<BlockPos> chain=new ArrayList<>();
  public MineRailBlockEntity(BlockPos p,BlockState s){super(FleetRegistry.MINE_RAIL_BE.get(),p,s);}
  public boolean loaded(){return loaded;}
@@ -78,7 +79,7 @@ public final class MineRailBlockEntity extends BlockEntity {
   for(var b:nodes)if(!worldPosition.equals(b.lease)){cancel();return;}
   if(phase==MineRailRules.SPAWN){
    if(!loaded){cancel();return;}
-   Vec3 local=Vec3.atBottomCenterOf(worldPosition).add(0,.8867,0).add(Vec3.atLowerCornerOf(facing().getNormal()).scale(1.0));
+   Vec3 local=Vec3.atBottomCenterOf(worldPosition).add(0,1.0533334,0).add(Vec3.atLowerCornerOf(facing().getNormal()).scale(1.0));
    Object ship=VsPhysics.shipAt(level,worldPosition);
    Vec3 point=ship==null?local:VsPhysics.pointToWorld(ship,local,false);
    Vec3 tipLocal=local.add(Vec3.atLowerCornerOf(facing().getNormal()));
@@ -86,8 +87,9 @@ public final class MineRailBlockEntity extends BlockEntity {
    if(point==null||tip==null||!Double.isFinite(point.lengthSqr())){cancel();return;}
    if(!server.hasChunkAt(BlockPos.containing(point)))return;
    NavalMineEntity mine=FleetRegistry.CONTACT_MINE.get().create(server);
-   if(mine==null){cancel();return;}mine.setPos(point);mine.setOwner(owner==null?null:server.getPlayerByUUID(owner));
-   mine.markRailDrop();Vec3 direction=tip.subtract(point).normalize();mine.setYRot((float)Math.toDegrees(Math.atan2(-direction.x,-direction.z)));mine.yRotO=mine.getYRot();mine.setDeltaMovement(direction.scale(.10));
+   if(mine==null){cancel();return;}mine.setPos(point.add(0,-mine.bodyOffset(),0));mine.setOwner(owner==null?null:server.getPlayerByUUID(owner));
+   mine.markRailDrop();Vec3 direction=tip.subtract(point).normalize();mine.setYRot((float)Math.toDegrees(Math.atan2(-direction.x,-direction.z)));mine.yRotO=mine.getYRot();mine.setDeltaMovement(direction.scale(.05));
+   mine.setXRot((float)Math.toDegrees(Math.atan2(direction.y,direction.horizontalDistance())));mine.xRotO=mine.getXRot();
    com.yourname.radaraddon.BreadMissileVsSafety.rememberLaunchContextAt(mine,worldPosition);
    com.yourname.radaraddon.BreadMissileVsSafety.applyLaunchInertiaNowBallistic(mine);
    if(!server.noCollision(mine)||!server.addFreshEntity(mine)){cancel();return;}
@@ -107,11 +109,11 @@ public final class MineRailBlockEntity extends BlockEntity {
  }
  public float visualPhase(float partial){
   MineRailBlockEntity root=lease==null?this:at(lease);
-  return root==null||root.phase<0?-1:root.phase+partial;
+  return root==null||root.phase<0?-1:Math.min(MineRailRules.END,root.phase+Math.max(0,Math.min(2,level.getGameTime()-root.visualStamp))+partial);
  }
  @Override protected void saveAdditional(CompoundTag n){super.saveAdditional(n);n.putBoolean("Loaded",loaded);n.putBoolean("Powered",powered);n.putInt("Phase",phase);if(owner!=null)n.putUUID("Owner",owner);if(lease!=null)n.putLong("Lease",lease.asLong());if(seek!=null)n.putLong("Seek",seek.asLong());n.putLongArray("Chain",chain.stream().mapToLong(BlockPos::asLong).toArray());}
- @Override public void load(CompoundTag n){super.load(n);loaded=n.getBoolean("Loaded");phase=n.contains("Phase")?Math.max(-2,Math.min(MineRailRules.END-1,n.getInt("Phase"))):-1;lease=n.contains("Lease")?BlockPos.of(n.getLong("Lease")):null;if(n.getBoolean("VisualOnly"))return;powered=n.getBoolean("Powered");owner=n.hasUUID("Owner")?n.getUUID("Owner"):null;seek=n.contains("Seek")?BlockPos.of(n.getLong("Seek")):null;chain.clear();for(long p:n.getLongArray("Chain"))chain.add(BlockPos.of(p));if(phase!=-1&&(chain.isEmpty()||!chain.get(0).equals(worldPosition)))phase=-1;}
- @Override public CompoundTag getUpdateTag(){CompoundTag n=new CompoundTag();n.putBoolean("VisualOnly",true);n.putBoolean("Loaded",loaded);n.putInt("Phase",phase);if(lease!=null)n.putLong("Lease",lease.asLong());return n;}
+ @Override public void load(CompoundTag n){super.load(n);visualStamp=n.getLong("PhaseTime");loaded=n.getBoolean("Loaded");phase=n.contains("Phase")?Math.max(-2,Math.min(MineRailRules.END-1,n.getInt("Phase"))):-1;lease=n.contains("Lease")?BlockPos.of(n.getLong("Lease")):null;if(n.getBoolean("VisualOnly"))return;powered=n.getBoolean("Powered");owner=n.hasUUID("Owner")?n.getUUID("Owner"):null;seek=n.contains("Seek")?BlockPos.of(n.getLong("Seek")):null;chain.clear();for(long p:n.getLongArray("Chain"))chain.add(BlockPos.of(p));if(phase!=-1&&(chain.isEmpty()||!chain.get(0).equals(worldPosition)))phase=-1;}
+ @Override public CompoundTag getUpdateTag(){CompoundTag n=new CompoundTag();n.putBoolean("VisualOnly",true);n.putLong("PhaseTime",level==null?0:level.getGameTime());n.putBoolean("Loaded",loaded);n.putInt("Phase",phase);if(lease!=null)n.putLong("Lease",lease.asLong());return n;}
  @Override public ClientboundBlockEntityDataPacket getUpdatePacket(){return ClientboundBlockEntityDataPacket.create(this);}
  @Override public AABB getRenderBoundingBox(){return new AABB(worldPosition).inflate(2);}
 }

@@ -36,6 +36,15 @@ def cube(origin,size,material='casing'):
  return {'origin':[round(v,5) for v in origin],'size':[round(v,5) for v in size],
          'uv':{face:{'uv':[u+1,1],'uv_size':[14,14]} for face in ('north','south','east','west','up','down')}}
 
+def round_stack(cx,cy,z,r,depth,material):
+ # Disjoint horizontal strips approximate an octagonal metal housing. No overlapping exterior faces.
+ result=[]
+ for i in range(8):
+  lo=-r+2*r*i/8;hi=-r+2*r*(i+1)/8
+  edge=max(abs(lo),abs(hi));half=min(r,r*(1+math.sqrt(2)-1)-edge)
+  result.append(cube([cx-half,cy+lo,z],[2*half,hi-lo,depth],material))
+ return result
+
 def body(tail=False,heavy=False):
  # All inside the original 16x16x14 gearbox envelope. No hidden/copied source geometry.
  c=[cube([-7,1,-5],[14,14,12]),cube([-8,0,5],[16,16,3],'edge'),
@@ -46,11 +55,17 @@ def body(tail=False,heavy=False):
   for y in (4,7,10):c.append(cube([x,y,-3.8],[1.1,1,5],'edge'))
  c += [cube([-4,2,-8.1],[8,1,.3],'amber'),cube([-2,12,-8.1],[4,1.4,.3],'label')]
  if not tail:
-  c += [cube([-2.7,5.3,-25],[5.4,5.4,17],'steel')]
-  for z in (-23,-19,-10):c.append(cube([-4,4,z],[8,8,2],'edge'))
-  for x in (-5,4):c.append(cube([x,7,-23],[1,2,14],'copper'))
+  c += round_stack(0,8,-25,2.7,17,'steel')
+  for z in (-23,-19,-10):c+=round_stack(0,8,z,4,2,'edge')
+  # Thin pitch links, bearing eyes and a swashplate instead of thick brown bars.
+  c += round_stack(0,8,-22,6,1.2,'panel')
+  for x in (-5,5):
+   c.append(cube([x-.32,7.68,-25],[.64,.64,15],'steel'))
+   for z in (-25,-12):c+=round_stack(x,8,z,.9,1,'edge')
+  for x,y in ((-3,5),(3,5),(-3,11),(3,11)):
+   c.append(cube([x-.4,y-.4,-10.4],[.8,.8,.4],'steel'))
  if heavy:
-  for x in (-7,5.8):c.append(cube([x,2,-6],[1.2,12,10],'steel'))
+  for x in (-7.4,6.4):c.append(cube([x,2,-6],[1,12,10],'steel'))
  return c
 
 def model(family,n):
@@ -59,28 +74,28 @@ def model(family,n):
  rootbone={'name':root,'pivot':[0,0,0] if tail else [0,8,0],'cubes':body(tail,heavy)}
  if not tail:rootbone['rotation']=[-90,0,0]
  front=z-2 if tail else z-4
- bones=[rootbone,{'name':'Propeller','parent':root,'pivot':[0,8,-12 if tail else -18],
-  'cubes':[cube([-4.8,3.2,front+1],[9.6,9.6,(5 if tail else 9)],'edge'),cube([-3.5,4.5,front+.3],[7,7,.7],'steel'),
-           cube([-2.4,5.6,front],[4.8,4.8,.3],'panel')]},
+ hub=round_stack(0,8,front+1,4.8,5 if tail else 9,'edge')
+ hub+=round_stack(0,8,front+.3,3.5,.7,'steel')+round_stack(0,8,front,2.4,.3,'panel')
+ for x,y in ((-2.6,5.4),(2.6,5.4),(-2.6,10.6),(2.6,10.6)):
+  hub.append(cube([x-.3,y-.3,front+.02],[.6,.6,.28],'steel'))
+ bones=[rootbone,{'name':'Propeller','parent':root,'pivot':[0,8,-12 if tail else -18],'cubes':hub},
   {'name':'Blades','parent':'Propeller','pivot':[0,8,z]}]
  for i in range(n):
-  # Root clamp and five progressively tapered span segments, with a continuous metal leading edge.
   c=[cube([-12,5.4,z-1],[8,5.2,2.4],'edge'),cube([-10,6.2,z-1.4],[3,3.6,.4],'steel')]
-  if heavy:c.append(cube([-17,5.7,z-.8],[5,4.6,2],'steel'))
+  for y in (6,9.2):c.append(cube([-9.8,y,z-1.7],[.65,.65,.3],'panel'))
   start=12
-  widths=[6,8,7.4,6.6,5.4]
-  lengths=[.11,.23,.27,.25,.14]
   distance=radius-start
-  for j,(width,fraction) in enumerate(zip(widths,lengths)):
-   end=start+distance*fraction
-   # Thickness remains nonzero on every segment; no transparent blade or zero-area planes.
-   thick=.95 if tail else 1.25
-   c.append(cube([-end,8-width/2,z-.3],[end-start,width,thick],'blade'))
-   c.append(cube([-end,8-width/2,z-.34],[end-start,.6,thick+.08],'steel'))
-   if j==4:
-    band=2 if tail else 4
-    c.append(cube([-end+band,8-width/2+.6,z-.36],[band,width-.6,thick+.12],'amber'))
-   if j==0:c.append(cube([-end+1,7,z-.36],[2,2,thick+.12],'panel'))
+  for j in range(16):
+   t=(j+.5)/16;end=12+distance*(j+1)/16
+   width=(5.3+3.3*min(1,t*5))*(1-.45*t)
+   sweep=1.5*t*t
+   thick=(.95 if tail else 1.25)*(1-.35*t)
+   # Leading edge, skin and trailing bevel are separate chord regions, not stacked decals.
+   y=8-width/2+sweep;edge=.45;trailing=.65
+   mat='amber' if j==14 else 'panel' if j<2 else 'blade'
+   c.append(cube([-end,y,z-.3],[end-start,edge,thick*.72],'steel'))
+   c.append(cube([-end,y+edge,z-.3],[end-start,width-edge-trailing,thick],mat))
+   c.append(cube([-end,y+width-trailing,z-.3],[end-start,trailing,thick*.5],mat))
    start=end
   bones.append({'name':f'Blade_{i+1}','parent':'Blades','pivot':[0,8,z],
                 'rotation':[0,0,-360*i/n],'cubes':c})

@@ -19,7 +19,9 @@ public final class FleetModels {
    ModelPart root=((FleetGeometry)m).fleetRoot();return new FleetBakedModel(m,root,root.getAllParts().toList());
   });
   EntityModel<Entity> m=baked.model();ModelPart root=baked.root();
-  for(ModelPart part:baked.parts()){part.resetPose();part.visible=true;}
+  for(ModelPart part:baked.parts()){part.resetPose();part.xScale=part.yScale=part.zScale=1;part.visible=true;}
+  FleetSuspensionPose.apply(v,root);
+  FleetHousingPose.apply(v,root);
   if(pose!=null)pose.accept(root);
   m.renderToBuffer(p,b.getBuffer(RenderType.entityCutoutNoCull(v.texture)),light,overlay,1,1,1,1);
  }
@@ -71,10 +73,22 @@ public final class FleetModels {
   });
  }
  public static void launcher(FleetLauncherKind k,int mask,float[] hatch,int capGone,PoseStack p,MultiBufferSource b,int light,int overlay){
+  FleetVisualFit fit=FleetVisualFit.of(k);
+  p.pushPose();p.translate(fit.tx(),fit.ty(),fit.tz());p.scale(fit.x(),fit.y(),fit.z());
+  authoredLauncher(k,mask,hatch,capGone,p,b,light,overlay);p.popPose();
+ }
+ /** Keep ammunition at its flight scale while the housing and cell spacing fill the footprint. */
+ public static void payload(FleetLauncherKind k,FleetVisual v,PoseStack p,MultiBufferSource b,int light,int overlay){
+  FleetVisualFit fit=FleetVisualFit.of(k);float axis=k.vertical()?fit.y():fit.z();
+  p.pushPose();p.translate(0,-k.round.halfLength()*(1-1/axis),0);
+  p.scale(1/fit.x(),1/axis,1/(k.vertical()?fit.z():fit.y()));
+  draw(v,p,b,light,overlay,null);p.popPose();
+ }
+ private static void authoredLauncher(FleetLauncherKind k,int mask,float[] hatch,int capGone,PoseStack p,MultiBufferSource b,int light,int overlay){
   if(k.mk41()||k==FleetLauncherKind.SM6_TUBE){NavalLauncherVisual.draw(k,mask,hatch,p,b,light,overlay);return;}
   if(k.standardRack()){
    Minecraft.getInstance().getBlockRenderer().renderSingleBlock(com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlocks.RACK.get().defaultBlockState(),p,b,light,overlay);
-   if(mask!=0){p.pushPose();p.translate(.5,.375,.5);p.mulPose(Axis.XP.rotationDegrees(-90));if(k.round.authoredModel())p.mulPose(Axis.ZP.rotationDegrees(Kh38Mount.MODEL_Z_ROTATION));else if(k.round!=FleetRound.MK62)p.scale(1,-1,1);draw(missile(k.round),p,b,light,overlay,null);p.popPose();}return;
+   if(mask!=0){p.pushPose();p.translate(.5,FleetMountPose.center(k.round),.5);p.mulPose(Axis.XP.rotationDegrees(-90));if(k.round.authoredModel())p.mulPose(Axis.ZP.rotationDegrees(Kh38Mount.MODEL_Z_ROTATION));else if(k.round!=FleetRound.MK62)p.scale(1,-1,1);if(k.round==FleetRound.MK62)p.scale(1.25f,1.25f,1.25f);draw(missile(k.round),p,b,light,overlay,null);p.popPose();}return;
   }
   p.pushPose();
   double height=switch(k){case SPIKE_BOX->.1794114;case SPIKE_TWIN->.3314839;case ONIKS_TUBE->4.51;case ONIKS_TWIN->4.9;case TERMIT_RACK,TERMIT_BOX->0;default->.5;};
@@ -91,10 +105,10 @@ public final class FleetModels {
    else if(k==FleetLauncherKind.ONIKS_TUBE)root.getChild("front_cap").visible=(capGone&1)==0;
   });
   if(k==FleetLauncherKind.ONIKS_TUBE||k==FleetLauncherKind.ONIKS_TWIN){for(int i=0;i<k.cells;i++)if((mask&(1<<i))!=0){
-   p.pushPose();if(k.cells==2)p.translate(i==0?-.65:.65,0,0);draw(FleetVisual.ONIKS_STOWED,p,b,light,overlay,null);p.popPose();
+   p.pushPose();if(k.cells==2)p.translate(i==0?-.65:.65,0,0);payload(k,FleetVisual.ONIKS_STOWED,p,b,light,overlay);p.popPose();
   }}
-  if(k==FleetLauncherKind.VLS){for(int i=0;i<8;i++)if((mask&(1<<i))!=0&&hatch[i]>0){p.pushPose();p.translate(-1.38+.92*(i%4),3.85,i<4?-.46:.46);draw(FleetVisual.ONIKS_STOWED,p,b,light,overlay,null);p.popPose();}}
-  if(k==FleetLauncherKind.SPIKE_BOX||k==FleetLauncherKind.SPIKE_TWIN){for(int i=0;i<k.cells;i++)if((mask&(1<<i))!=0&&hatch[i]>0){p.pushPose();if(k.cells==2)p.translate(i==0?-.192:.192,0,0);draw(FleetVisual.SPIKE_STOWED,p,b,light,overlay,null);p.popPose();}}
+  if(k==FleetLauncherKind.VLS){for(int i=0;i<8;i++)if((mask&(1<<i))!=0&&hatch[i]>0){p.pushPose();p.translate(-1.38+.92*(i%4),3.85,i<4?-.46:.46);payload(k,FleetVisual.ONIKS_STOWED,p,b,light,overlay);p.popPose();}}
+  if(k==FleetLauncherKind.SPIKE_BOX||k==FleetLauncherKind.SPIKE_TWIN){for(int i=0;i<k.cells;i++)if((mask&(1<<i))!=0&&hatch[i]>0){p.pushPose();if(k.cells==2)p.translate(i==0?-.192:.192,0,0);payload(k,FleetVisual.SPIKE_STOWED,p,b,light,overlay);p.popPose();}}
   if(k==FleetLauncherKind.TERMIT_BOX&&mask!=0){p.pushPose();p.translate(0,0,2);p.mulPose(Axis.XP.rotationDegrees(-11.5f));draw(FleetVisual.TERMIT,p,b,light,overlay,null);p.popPose();}
   p.popPose();
  }

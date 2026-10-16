@@ -34,7 +34,7 @@ public final class FleetRegistry {
  public static final RegistryObject<EntityType<FleetCruisemissileEntity>> AIM260=cruise("aim260a_missile");
  public static final RegistryObject<EntityType<FleetCruisemissileEntity>> R37M=cruise("r37m_missile");
  public static final RegistryObject<EntityType<NavalMineEntity>> CONTACT_MINE=mine("ww2_contact_mine_entity",1.0f);
- public static final RegistryObject<EntityType<NavalMineEntity>> MK62=mine("mk62_mine_entity",.35f);
+ public static final RegistryObject<EntityType<NavalMineEntity>> MK62=mine("mk62_mine_entity",.45f);
  public static final RegistryObject<Item> CONTACT_AMMO=ITEMS.register("ww2_contact_mine",NavalMineItem::new);
  private static RegistryObject<EntityType<NavalMineEntity>> mine(String id,float size){return ENTITIES.register(id,()->EntityType.Builder.<NavalMineEntity>of(NavalMineEntity::new,MobCategory.MISC).sized(size,size).clientTrackingRange(16).updateInterval(2).build(id));}
  public static final RegistryObject<EntityType<SpikeTvguidedEntity>> SPIKE=ENTITIES.register("spike_tvguided",()->EntityType.Builder.<SpikeTvguidedEntity>of(SpikeTvguidedEntity::new,MobCategory.MISC).sized(.2f,.2f).clientTrackingRange(16).updateInterval(1).build("spike_tvguided"));

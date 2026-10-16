@@ -23,6 +23,7 @@ public class FleetCapRenderer extends EntityRenderer<FleetCapEntity> {
      root.getChild(name).getAllParts().forEach(part->part.visible=true);
    });p.popPose();return;
   }
+  if(e.style()!=0){var fit=FleetVisualFit.of(FleetLauncherKind.ONIKS_TWIN);p.scale(fit.x(),fit.y(),fit.z());}
   p.translate(e.style()==0?0:e.style()==1?.65:-.65,4.61,0);
   FleetModels.draw(e.style()==0?FleetVisual.ONIKS_TUBE:FleetVisual.ONIKS_TWIN,p,b,light,OverlayTexture.NO_OVERLAY,root->{
    root.getAllParts().forEach(part->part.visible=false);root.visible=true;

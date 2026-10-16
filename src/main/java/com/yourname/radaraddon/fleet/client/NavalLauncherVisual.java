@@ -26,7 +26,7 @@ public final class NavalLauncherVisual {
   });
   for(int i=0;i<k.cells;i++)if((mask&(1<<i))!=0&&h[i]>0){
    p.pushPose();p.translate(multi?-1.2+.8*(i%4):0,-(top/16-k.round.halfLength()-.15),multi?(i<4?-.78:.78):0);
-   FleetModels.draw(k.round==FleetRound.ESSM?FleetVisual.ESSM:FleetVisual.SM6_STOWED,p,b,light,overlay,null);p.popPose();
+   FleetModels.payload(k,k.round==FleetRound.ESSM?FleetVisual.ESSM:FleetVisual.SM6_STOWED,p,b,light,overlay);p.popPose();
   }
   p.popPose();
  }
