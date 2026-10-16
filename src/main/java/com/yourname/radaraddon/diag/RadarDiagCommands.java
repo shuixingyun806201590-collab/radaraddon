@@ -52,6 +52,7 @@ public final class RadarDiagCommands {
                                 .then(Commands.argument("n", IntegerArgumentType.integer(1, 200000))
                                         .executes(ctx -> vslookupSelftest(ctx.getSource(),
                                                 IntegerArgumentType.getInteger(ctx, "n")))))));
+        // selftest runs on the server thread; n=200000 can stall it. Client-thread lookups also increment LookupStats. Run vslookup reset before a spark sample.
     }
 
     private static int vslookup(CommandSourceStack source, boolean reset) {
@@ -65,7 +66,8 @@ public final class RadarDiagCommands {
         ServerLevel level = source.getLevel();
         Vec3 at = source.getPosition();
         BlockPos origin = BlockPos.containing(at.x, at.y, at.z);
-        String text = VS2ReflectionHelper.lookupSelftest(level, origin, n);
+        String text = VS2ReflectionHelper.lookupSelftest(level, origin, n)
+                + " | synchronous on the server thread (n=200000 can stall); client-thread lookups also increment LookupStats; run vslookup reset before a spark sample";
         source.sendSuccess(() -> Component.literal(text), false);
         return 1;
     }

@@ -786,26 +786,58 @@ public class VS2ReflectionHelper {
             return;
         }
         int samples = 0;
-        int[] claimX = {-7001, -7000, -6999, -1, 0, 1, 6835, 6999, 7000, 7001};
-        int[] claimZ = {2999, 3000, 3001, -1, 0, 1, 5000, 6999, 7000, 7001};
-        for (int ix : claimX) {
-            for (int iz : claimZ) {
-                int[] chunks = {ix << 8, (ix << 8) + 1, (ix << 8) + 255};
-                for (int cx : chunks) {
-                    for (int cz : new int[]{iz << 8, (iz << 8) + 1, (iz << 8) + 255}) {
-                        samples++;
-                        boolean vs = isOfficialShipyardChunk(cx, cz);
-                        boolean ours = ShipyardBand.maybeShipyardChunk(cx, cz);
-                        if (vs && !ours) {
-                            LOGGER.warn("[VS2Reflect] shipyard band disabled: VS in-band our miss at {},{}", cx, cz);
-                            ShipyardBand.disable("selftest mismatch at " + cx + "," + cz);
-                            return;
+        try {
+            int positiveZ = 5000 << ShipyardBand.VS_CLAIM_SHIFT;
+            samples++;
+            if (!invokeCompanionShipyard(0, positiveZ)) {
+                failShipyardSelftest("selftest positive claim 0,5000 returned false at 0," + positiveZ);
+                return;
+            }
+            int[] claimX = {-7001, -7000, -6999, -1, 0, 1, 6835, 6999, 7000, 7001};
+            int[] claimZ = {2999, 3000, 3001, -1, 0, 1, 5000, 6999, 7000, 7001};
+            for (int ix : claimX) {
+                for (int iz : claimZ) {
+                    int[] chunks = {ix << 8, (ix << 8) + 1, (ix << 8) + 255};
+                    for (int cx : chunks) {
+                        for (int cz : new int[]{iz << 8, (iz << 8) + 1, (iz << 8) + 255}) {
+                            samples++;
+                            if (!selftestAgrees(cx, cz)) return;
                         }
                     }
                 }
             }
+            int edge = 100_000 / 16;
+            int[] near = {edge - 1, edge, edge + 1, -edge - 1, -edge, -edge + 1};
+            for (int cx : near) {
+                for (int cz : near) {
+                    samples++;
+                    if (!selftestAgrees(cx, cz)) return;
+                }
+            }
+        } catch (Throwable t) {
+            failShipyardSelftest("selftest invoke failed: " + t);
+            return;
         }
         LOGGER.info("[VS2Reflect] shipyard band selftest ok samples={}", samples);
+    }
+
+    /** Companion invoke. Startup runs before {@code present} is set, so this does not use the public wrapper that returns false until then. */
+    private static boolean invokeCompanionShipyard(int chunkX, int chunkZ) throws Throwable {
+        return Boolean.TRUE.equals(m_isChunkInShipyardCompanion.invoke(vs2ChunkAllocator, chunkX, chunkZ));
+    }
+
+    /** False after disabling on the first point VS calls in-band and the pure function does not. */
+    private static boolean selftestAgrees(int cx, int cz) throws Throwable {
+        if (invokeCompanionShipyard(cx, cz) && !ShipyardBand.maybeShipyardChunk(cx, cz)) {
+            failShipyardSelftest("selftest mismatch at " + cx + "," + cz);
+            return false;
+        }
+        return true;
+    }
+
+    private static void failShipyardSelftest(String why) {
+        LOGGER.warn("[VS2Reflect] shipyard band disabled: {}", why);
+        ShipyardBand.disable(why);
     }
 
     private static boolean looksLikeShipyardAabb(AABB box) {
@@ -1431,8 +1463,6 @@ public class VS2ReflectionHelper {
                 Object loaded = invokeShipLookup(m_vsGetShipObjectManagingPosServer, sl, pos);
                 if (loaded != null) return loaded;
             }
-        } catch (Throwable ignored) {}
-        try {
             if (m_vsGetShipManagingPosLevel != null) {
                 Object loaded = invokeShipLookup(m_vsGetShipManagingPosLevel, level, pos);
                 if (loaded != null) return loaded;

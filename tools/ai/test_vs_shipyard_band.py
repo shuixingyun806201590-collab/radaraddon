@@ -89,6 +89,11 @@ public class TestVsBand {
       }
     }
 
+    ShipyardBand.disable("after configure");
+    isTrue(ShipyardBand.maybeShipyardChunk(7001 * size, 3000 * size), "disabled after configure: out-of-band chunk returns true");
+    isTrue(ShipyardBand.maybeShipyardBlock(100000, -100000), "disabled after configure: world block returns true");
+    isFalse(ShipyardBand.enabled(), "disable after configure clears enabled");
+
     if (fails != 0) {
       System.out.println("FAIL count="+fails);
       System.exit(1);
@@ -99,7 +104,7 @@ public class TestVsBand {
 '''
 
 
-def compile_and_run(src_java: Path, work: Path, expect_pass: bool) -> str:
+def compile_and_run(src_java: Path, work: Path):
     pkg = work / 'com/yourname/radaraddon/vs2'
     pkg.mkdir(parents=True)
     shutil.copy(src_java, pkg / 'ShipyardBand.java')
@@ -111,16 +116,26 @@ def compile_and_run(src_java: Path, work: Path, expect_pass: bool) -> str:
     r = subprocess.run([javac, '--release', '17', '-d', str(work), '-encoding', 'UTF-8'] + sources,
                        cwd=str(work), capture_output=True, text=True)
     if r.returncode != 0:
-        return 'COMPILE_FAIL\n' + r.stdout + r.stderr
+        return r.returncode, 'COMPILE_FAIL\n' + (r.stdout or '') + (r.stderr or '')
     p = subprocess.run([java, '-cp', str(work), 'harness.TestVsBand'],
                        cwd=str(work), capture_output=True, text=True)
-    out = (p.stdout or '') + (p.stderr or '')
-    ok = p.returncode == 0 and 'PASS vs shipyard band' in (p.stdout or '')
-    if expect_pass and not ok:
-        return 'RUN_FAIL\n' + out
-    if not expect_pass and ok:
-        return 'DEMO_SHOULD_FAIL_BUT_PASSED\n' + out
-    return out
+    return p.returncode, (p.stdout or '') + (p.stderr or '')
+
+
+def selftest_source():
+    helper = ROOT / 'src/main/java/com/yourname/radaraddon/vs2/VS2ReflectionHelper.java'
+    text = helper.read_text(encoding='utf-8')
+    start = text.find('void installShipyardBand()')
+    end = text.find('private static boolean looksLikeShipyardAabb', start)
+    if start < 0 or end < 0:
+        raise SystemExit('installShipyardBand region not found')
+    body = text[start:end]
+    if 'isOfficialShipyardChunk' in body:
+        raise SystemExit('startup selftest still calls isOfficialShipyardChunk')
+    if 'm_isChunkInShipyardCompanion.invoke' not in body:
+        raise SystemExit('startup selftest does not invoke the companion directly')
+    if '5000' not in body or '100_000' not in body:
+        raise SystemExit('startup selftest missing the positive claim or the ±100000/16 samples')
 
 
 def mutate_le(src: Path, dest: Path):
@@ -135,22 +150,21 @@ def mutate_le(src: Path, dest: Path):
 def main():
     if not SRC.is_file():
         raise SystemExit('missing ' + str(SRC))
+    selftest_source()
     with tempfile.TemporaryDirectory() as td:
-        work = Path(td) / 'ok'
-        out = compile_and_run(SRC, work, True)
+        code, out = compile_and_run(SRC, Path(td) / 'ok')
         print(out.strip())
-        if 'PASS vs shipyard band' not in out:
-            raise SystemExit('band tests failed')
+        if code != 0 or 'PASS vs shipyard band' not in out:
+            raise SystemExit('band tests failed code=' + str(code))
     with tempfile.TemporaryDirectory() as td:
         mutated = Path(td) / 'ShipyardBand.java'
         mutate_le(SRC, mutated)
-        work = Path(td) / 'demo'
-        out = compile_and_run(mutated, work, False)
+        code, out = compile_and_run(mutated, Path(td) / 'demo')
         print('DEMO mutate < to <= on maxX:')
         print(out.strip())
-        if 'FAIL' not in out and 'claim X excl out' not in out:
-            # harness prints FAIL claim X excl out when maybeShipyardChunk(7001*size) is true
-            raise SystemExit('demo did not fail as required')
+        needle = 'FAIL claim X excl out want=false got=true'
+        if code == 0 or needle not in out:
+            raise SystemExit('demo did not fail as required code=' + str(code))
         print('DEMO failed as required')
     print('ALL PASS')
 
