@@ -4,7 +4,7 @@
 > 报告与事实不符、删验收、没推送说推送，扣分比返工重。效果演示页：https://claude.ai/artifact/PXCqiwy6ZXH1eaVkxSukRx（私有，用户可截图转交）。
 > 本卡是 Minecraft 1.20.1 Forge 模组的游戏玩法：体素方块破坏任务的一个附加阶段、一组粒子特效和一个网络包。所有数值都是游戏平衡用的抽象值。
 
-- 状态：可开工（2026-10-16 Fable 复看通过；第 3 段 C 的 `bfAir` 用法作者改一句，不复审）
+- 状态：代码已交付待编译与代码审查（`op01-backface@20954b2`；Fable 审卡复看通过 10-16）
 - 来源：用户 2026-10-16 提出新玩法，Opus 出设计与演示页，用户确认：受影响对象 = LivingEntity（含玩家）+ 低韧性方块；触发门槛 power ≥ 13；同船实体照常计算
 - 执行：Claude Opus 5.5 / 最高（全部代码，含特效与效果——用户 2026-10-16 指定由 Opus 操刀 + 纯函数/任务级测试）；编译与游戏实测：Grok 4.6 / xhigh；允许替代：无
 - 准入：执行者能推送 GitHub；编译者能在 D:/5 `compileJava --offline` 并进复制实例
@@ -106,12 +106,30 @@
 - 游戏内（复制实例，不碰三包；弹种威力与层数按第 2 段层数表配）：①power 12 的弹种（如空对地导弹 AGM-1）打 4 层铁 → 不触发；②power 18 的弹种（航空炸弹）打 4 层铁舱壁，舱内放村民、玻璃、羊毛、木板、铁块 → 背面亮面、粒子锥、扩散环可见，R 内村民受数值并反胃、被推开，低韧性方块碎，铁块不动，R 外不受影响；③同一弹种打 3 层铁 → 被核心整叠打通、不触发；④隔一道墙的村民不受影响；⑤船航行中命中，特效贴着船；⑥日志该行有 `bf=R/k`；⑦单发与 4 发连发各记一次帧时间，无明显卡顿。
 
 ## 5 自检（交付前逐条勾）
-- [ ] 已推送，提交号：
-- [ ] 编译通过（命令 + 输出末几行）
-- [ ] `test_weapon_destruction.py` 全过（数量）；两个反例演示输出
-- [ ] 新注册的粒子类型、贴图、协议号写进第 6 段
+- [x] 已推送，提交号：`op01-backface@20954b2`（基线 `fix-blast-20261015@141a29b`）
+- [ ] 编译通过（命令 + 输出末几行）——待 Grok 4.6（本机无 Forge 依赖，未编译）
+- [x] `test_weapon_destruction.py` 全过：`PASS 3233`（原 3184 + OP-01 49）＋ `PASS munition network contract: protocol 7, message 1 = BackfaceFxPacket`；两个反例演示输出见第 6 段
+- [x] 新注册的粒子类型、贴图、协议号写进第 6 段
 
 ## 6 结果（执行者填）
+**2026-10-16 Opus 5.5：代码已推送 `op01-backface@20954b2`；编译通过=待 Grok；运行已验=无；运行待验=第 4 段游戏项①–⑦。**
+
+- 新增：`destruction/BackfaceMath`、`BackfaceFxPayload`（纯 record）、`BackfaceEffect`（实体 + 发包）；`munition/runtime/net/BackfaceFxPacket`；客户端 `client/fx/BackfaceFx`（事件订阅）、`BackfaceBurst`（船体坐标帧）、`BackfaceRumbleSound`；`client/particle/BackfaceChipParticle`。
+- **新注册 ID**：粒子类型 `radaraddon:backface_chip`（`ModParticles.BACKFACE_CHIP`，provider 在 `ClientSetup.onRegisterParticles`）；资源 `assets/radaraddon/particles/backface_chip.json`、`textures/particle/backface_chip.png`（2×2）。
+- **协议**：`MunitionNetwork` `"6"→"7"`，消息 0 不变，**消息 1 = `BackfaceFxPacket`**（S2C，`PacketDistributor.NEAR` 96 格）；主通道未动。客户端经 `MunitionClientBridge.installBackface` 安装（`MunitionDisplaySetup`）。
+- 改动：`DestructionJob` 新阶段 `backface()`（`!jetPending&&bfPending`，核心之后、射线之前）＋存读档键 `bf/bfFound/bfDone/bfShip/bfC{X,Y,Z}/bfR/bfK/bfRem/bfSoft`；`WeaponDestructionService` 在 `job.step` 后消费 `bfFire` → `BackfaceEffect.fire`，`attackerOf` 改包级并加按 request 的重载；`DestructionTrace` 加 `bf=R/k`（未触发 `bf=-`），7 条分类不动。
+- 测试：`tools/ai/test_weapon_destruction.py` 桩服务加 `world` 显式体素（韧性/硬度/液体/预打通），验收 1–9 全部调用真实 `BackfaceMath`/`DestructionJob`；第 4 条走真实核心：B=(4.5,.5,.5)、remT=9、k=0.75、R=4.05；另核 3 层被核心整叠打通不触发。
+- 反例演示（演示后已还原）：
+  - 去掉 `if(!open)return 0;`（已打通则不触发）→ `AssertionError: op01-3 through: no backface, no soft dose, no entity part`
+  - BFS 改为穿墙（实心格也入队 = 球内全算）→ `AssertionError: op01-6 glass behind a wall gets nothing 6.57572103578978`
+- **与卡的偏差（请审查者裁）**：
+  1. 域选取用 `bounds.inflate(1)` 包含中心（中心在被击面外 0.25 格，贴边船体的中心可能落在 bounds 外一点点），与 `core()` 的 `inflate(1)` 一致；
+  2. D 段"脚下格"取脚底 +0.05 与 +0.6 两点，任一在 `bfAir` 即算（站在地毯/台阶上时脚底格是实心）；
+  3. BFS 不采样 R 外的邻格（不为 R 外未加载区块等待）；液体格不通行；
+  4. 船在客户端查不到时**不播放**（不做世界坐标退化，payload 只带船体坐标；发包范围 96 格内船必已加载），第 7 段风险 4 相应收窄；
+  5. 扩散环画在 B 所在的**船体水平面**（舱内站立视角可见），隔墙靠深度测试遮挡，未按空气连通集裁剪；
+  6. 粒子碎片自做碰撞（世界格 + 船体格），停住时冒 `SMOKE` 一缕，前 6 片（×品质）停处放 `SMALL_FLAME`；碎片每拍按船的位移平移，贴船走。
+- 本机已跑：`test_munition_runtime` 70、`test_munition_registry` 65、`test_munition_farflight_runtime` 17 全过；`test_ship_damage` 文本契约过（其 Java 段要 Windows JDK，本机跑不了）。
 
 ## 7 风险与未知
 - `SOFT_TOUGHNESS=3` 把木板（爆炸抗性 3）算进低韧性；若用户觉得木舱壁碎得太多，改 2.5 即排除木板。
