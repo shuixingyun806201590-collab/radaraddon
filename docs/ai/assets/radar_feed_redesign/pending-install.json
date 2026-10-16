@@ -1,13 +1,13 @@
 {
-  "artifact_type": "resource-only patch of installed sealed jar; NOT the Gradle candidate",
+  "artifact_type": "resource-only patch; preserves installed runtime",
   "base_build_properties": [
     "version=1.0.0\ncommit=03d7cca1ad48\ndirty=false\nbuilt=2026-10-16T01:31:53.319423100Z\n"
   ],
   "base_sha256": "b1915cb34418726cd425de58ed7ba1bfb490d4847e2bf9bc51c0859b5c9bcb07",
-  "resource_source_commit": "f794b11b79d0",
-  "jar": "D:\\5-missile-models\\build\\pending-install\\radar-feed-f794b11\\early-warning-1.0.0.jar",
-  "bytes": 58397483,
-  "sha256": "053ab65886e0166f7161f7919e7a2240d08d2850f8aa220bdd1cfe1d626fb635",
+  "resource_source_commit": "0ca3e8a",
+  "jar": "D:\\5-missile-models\\build\\pending-install\\radar-feed-0ca3e8a\\early-warning-1.0.0.jar",
+  "bytes": 58397442,
+  "sha256": "364a0eb53f44e6a0e646375e1df17b02901497d74471df72ca978646350a6595",
   "resources_changed": [
     "assets/radaraddon/models/block/radar_feed.json",
     "assets/radaraddon/models/item/radar_feed.json",
@@ -18,10 +18,8 @@
   "unchanged_entries": 14182,
   "unchanged_class_entries": 4047,
   "sealed_payloads": "byte-identical to base",
-  "build_properties": "Preserved base identity; resource revision recorded here",
-  "gradle_candidate": "reobfJar + sealCores PASS; NOT approved for installation because runtime class set differs from installed base",
   "deployed": false,
-  "reason": "User chose keep pending package; game running",
-  "install_requirement": "Recheck installed base SHA256; regenerate resource-only patch if another task updates the jar",
+  "reason": "User chose keep pending package; no later authorization to deploy",
+  "install_requirement": "Recheck base SHA; regenerate resource-only patch if another task updates installed jar",
   "gameplay": "NOT_RUN"
 }
