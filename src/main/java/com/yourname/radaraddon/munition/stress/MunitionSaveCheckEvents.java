@@ -4,7 +4,6 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.yourname.radaraddon.munition.runtime.MunitionRecord;
 import com.yourname.radaraddon.munition.runtime.MunitionSavedData;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -79,9 +78,9 @@ public final class MunitionSaveCheckEvents {
             Path file = file(server, "before.csv");
             Files.createDirectories(file.getParent());
             Files.writeString(file, MunitionSaveCheck.toCsv(rows), StandardCharsets.UTF_8);
-        } catch (IOException failure) {
+        } catch (Exception failure) {
             LOGGER.error("savecheck before write failed", failure);
-            throw new IllegalStateException(failure);
+            lastLine = "MUNSAVE error=" + failure.getClass().getSimpleName();
         }
         armed = false;
     }
@@ -116,9 +115,10 @@ public final class MunitionSaveCheckEvents {
             } catch (java.nio.file.AtomicMoveNotSupportedException unsupported) {
                 Files.move(before, archived, StandardCopyOption.REPLACE_EXISTING);
             }
-        } catch (IOException failure) {
+        } catch (Exception failure) {
             LOGGER.error("savecheck compare failed", failure);
-            throw new IllegalStateException(failure);
+            lastLine = "MUNSAVE error=" + failure.getClass().getSimpleName();
+            retireBad(before);
         }
     }
 
@@ -150,10 +150,29 @@ public final class MunitionSaveCheckEvents {
 
     private static String worldFolder(MinecraftServer server) {
         Path root = server.getWorldPath(LevelResource.ROOT);
-        Path name = root == null ? null : root.getFileName();
+        if (root == null) return "world";
+        Path name = root.toAbsolutePath().normalize().getFileName();
         String raw = name == null ? "world" : name.toString();
         if (raw.isBlank() || ".".equals(raw) || "..".equals(raw)) raw = "world";
         return raw.replaceAll("[\\\\/:*?\"<>|]", "_");
+    }
+
+    private static void retireBad(Path before) {
+        try {
+            if (before == null || !Files.isRegularFile(before)) return;
+            String stamp = STAMP.format(Instant.now());
+            Path bad = before.resolveSibling(stem(before) + "-bad-" + stamp + ".csv");
+            if (Files.exists(bad)) {
+                bad = before.resolveSibling(stem(before) + "-bad-" + System.currentTimeMillis() + ".csv");
+            }
+            try {
+                Files.move(before, bad, StandardCopyOption.ATOMIC_MOVE);
+            } catch (java.nio.file.AtomicMoveNotSupportedException unsupported) {
+                Files.move(before, bad, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (Exception moveFail) {
+            LOGGER.error("savecheck bad-file rename failed", moveFail);
+        }
     }
 
     private static String stem(Path before) {

@@ -4,6 +4,7 @@
 --demo exclusive patches state counting to non-exclusive and expects the dud-only case to fail
 """
 from pathlib import Path
+import os
 import shutil
 import subprocess
 import sys
@@ -21,8 +22,24 @@ PURE = [
     "MunitionSaveResult.java",
     "MunitionSaveCheck.java",
 ]
-JDK = Path(r"C:/Program Files/BellSoft/LibericaJDK-17/bin/javac.exe")
-JAVA = Path(r"C:/Program Files/BellSoft/LibericaJDK-17/bin/java.exe")
+def jdk_bins():
+    suffix = ".exe" if os.name == "nt" else ""
+    jdk = None
+    if "--jdk" in sys.argv:
+        i = sys.argv.index("--jdk")
+        if i + 1 < len(sys.argv):
+            jdk = sys.argv[i + 1]
+    jdk = jdk or os.environ.get("JAVA_HOME")
+    if jdk:
+        javac = Path(jdk) / "bin" / ("javac" + suffix)
+        java = Path(jdk) / "bin" / ("java" + suffix)
+        if javac.is_file() and java.is_file():
+            return str(javac), str(java)
+    javac = shutil.which("javac")
+    java = shutil.which("java")
+    if not javac or not java:
+        raise SystemExit("No javac found; supply --jdk pointing to JDK 17 or set JAVA_HOME")
+    return javac, java
 
 HARNESS = r"""
 import com.yourname.radaraddon.munition.stress.*;
@@ -174,8 +191,7 @@ def sources(demo):
 
 
 def run(demo):
-    if not JDK.is_file() or not JAVA.is_file():
-        raise SystemExit("JDK 17 missing")
+    javac, java = jdk_bins()
     texts = sources(demo)
     with tempfile.TemporaryDirectory(prefix="ew10-") as tmp:
         root = Path(tmp)
@@ -185,13 +201,13 @@ def run(demo):
             dest.write_text(text, encoding="utf-8")
         harness = root / "src/Ew10Harness.java"
         harness.write_text(HARNESS, encoding="utf-8")
-        cmd = [str(JDK), "-encoding", "UTF-8", "-d", str(root / "classes"), str(harness)]
+        cmd = [javac, "-encoding", "UTF-8", "-d", str(root / "classes"), str(harness)]
         cmd += [str(root / "src/com/yourname/radaraddon/munition/stress" / name) for name in PURE]
         compiled = subprocess.run(cmd, capture_output=True, text=True)
         if compiled.returncode != 0:
             sys.stderr.write(compiled.stdout + compiled.stderr)
             return compiled.returncode
-        ran = subprocess.run([str(JAVA), "-cp", str(root / "classes"), "Ew10Harness"], capture_output=True, text=True)
+        ran = subprocess.run([java, "-cp", str(root / "classes"), "Ew10Harness"], capture_output=True, text=True)
         sys.stdout.write(ran.stdout)
         sys.stderr.write(ran.stderr)
         return ran.returncode
