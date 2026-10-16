@@ -15,9 +15,9 @@
       "title": "AIM-260A / JATM",
       "java": "ModelAim260a",
       "length": 3.65,
-      "diameter": 0.3,
-      "span": 0.58,
-      "variant": "User reference / stepped long-strake exhibit concept",
+      "diameter": 0.2551075268817204,
+      "span": 0.4905913978494624,
+      "variant": "User side silhouette / two separated wing sections",
       "size_status": "User-supplied image interpretation; all dimensions provisional, not a verified production configuration"
     },
     "r37m": {
@@ -57,11 +57,11 @@
       "runtime": "NOT_RUN"
     },
     "aim260a": {
-      "cubes": 656,
+      "cubes": 460,
       "dimensions_xyz_blocks": [
-        0.58,
-        3.6510000000000002,
-        0.58
+        0.4905913978494624,
+        3.65,
+        0.4905913978494624
       ],
       "positive_volume": "PASS",
       "uv_opaque": "PASS",

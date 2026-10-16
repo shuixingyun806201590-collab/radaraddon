@@ -24,7 +24,7 @@ SPECS={
     variant='RVV-BD exhibition exterior used as family reference',size_status='Family art envelope; not verified variant-exact R-37M dimensions'),
 }
 SPECS['aim260a_public']={**SPECS['aim260a'],'java':'ModelAim260aPublic','title':'AIM-260A / PUBLIC RENDER ALTERNATE'}
-SPECS['aim260a'].update(diameter=.30,span=.58,variant='User reference / stepped long-strake exhibit concept',
+SPECS['aim260a'].update(diameter=3.65*13/186,span=3.65*25/186,variant='User side silhouette / two separated wing sections',
     size_status='User-supplied image interpretation; all dimensions provisional, not a verified production configuration')
 box,tube,cone,band,fins=arm.box,arm.tube,arm.cone,arm.band,arm.fins
 
@@ -61,47 +61,32 @@ def aim260a_public():
         box('mount_'+str(i),[-.012,y-.025,.085],[.012,y+.025,.119],'metal','mounts')
 
 def aim260a():
-    # User supplied exhibition photograph: broad forward body, long low fins,
-    # a narrower aft body and small end fins. This is an image-matched art variant.
-    tube('forward_shell',-.87,.93,.15,'jatm_shell')
-    # Rounder ivory nose and a visibly narrower aft section match the second user view.
+    # Trace the user's 222x98 side sketch, nose right. Pixel coordinates are art
+    # landmarks, not real dimensions: full X=14..200, body Y=18..31, fins Y=12..37.
+    scale=SPECS['aim260a']['length']/186
+    axis=lambda x:(x-107)*scale
+    radius=6.5*scale
+    tube('constant_diameter_shell',axis(16),axis(172),radius,'jatm_shell')
+    tube('nozzle_lip',axis(15.8),axis(16.3),radius*.98,'metal','nozzle')
+    tube('nozzle_recess',axis(15.8),axis(15.9),radius*.70,'dark','nozzle')
+    # The nose is 28/186 of the silhouette, rather than the previous 0.895/3.65.
     for j in range(28):
-        t=(j+.5)/28;r=.15*math.sqrt(max(.0001,1-t**1.35))
-        tube('rounded_nose_'+str(j),.93+.895*j/28,.93+.895*(j+1)/28,r,'jatm_nose','radome')
-    tube('aft_body',-1.78,-.99,.10,'jatm_shell')
-    tube('neck_ring',-.99,-.94,.108,'jatm_edge','details')
-    for j in range(6):tube('shoulder_'+str(j),-.94+.07*j/6,-.94+.07*(j+1)/6,.108+.042*(j+.5)/6,'jatm_shell')
-    tube('nozzle_lip',-1.825,-1.78,.098,'metal','nozzle')
-    tube('nozzle_recess',-1.826,-1.822,.069,'dark','nozzle')
-    for i in range(4):
-        a=i*90;group='long_forward_strake_'+str(i)
-        # Two-height leading profile, thick gray perimeter and charcoal face inserts.
-        # The earlier single thin black trapezoid lost the photographed stepped silhouette.
-        for j in range(18):
-            t=(j+.5)/18;r0=.146+.144*j/18;r1=.146+.144*(j+1)/18
-            front=.72-.10*t if t<.34 else .32-.14*(t-.34)/.66
-            aft=-.71+.08*t
-            box(f'fore_edge_{i}_{j}',[r0,aft,-.013],[r1,front,.013],'jatm_edge',group,a)
-            if j not in (0,17):
-                for side in [-1,1]:
-                    z=.0133*side
-                    box(f'fore_inset_{i}_{j}_{side}',[r0,aft+.028,z-.0004],[r1,front-.028,z+.0004],
-                        'jatm_inset',group,a)
-        for j in range(12):
-            t=(j+.5)/12;r0=.097+.113*j/12;r1=.097+.113*(j+1)/12
-            aft=-1.72+.025*t;front=-1.005-.13*t
-            box(f'aft_edge_{i}_{j}',[r0,aft,-.011],[r1,front,.011],'jatm_edge','aft_strake_'+str(i),a)
-            if j not in (0,11):
-                for side in [-1,1]:
-                    z=.0113*side
-                    box(f'aft_inset_{i}_{j}_{side}',[r0,aft+.025,z-.0004],[r1,front-.025,z+.0004],
-                        'jatm_inset','aft_strake_'+str(i),a)
-        box('forward_root_strip_'+str(i),[.146,-.73,-.026],[.161,.74,.026],'jatm_edge','details',a)
-    fins('shoulder_fin',.142,.257,-.905,-.665,-.94,-.88,'jatm_edge',steps=10)
-    fins('end_fin',.097,.218,-1.80,-1.57,-1.82,-1.71,'jatm_edge',steps=10)
-    # Small display-model lugs only; the external museum support loops are not missile parts.
-    for i,y in enumerate([-.27,.49]):
-        box('mount_'+str(i),[-.018,y-.035,.149],[.018,y+.035,.182],'jatm_edge','mounts')
+        t=(j+.5)/28;r=radius*(1-t**1.6)
+        tube('short_nose_'+str(j),axis(172+j),axis(173+j),max(.001,r),'jatm_nose','radome')
+    for i,x in enumerate([85,94,172]):
+        tube('section_joint_'+str(i),axis(x-.13),axis(x+.13),radius+.0003,'jatm_edge','details')
+    # Each tuple is (root aft, root fore, tip aft, tip fore) in source pixels.
+    # Keep both exposed-body gaps; no dark face plates or connecting long strips.
+    profiles=[('rear_small',17,32,14,20),('rear_trapezoid',44,79,46,69),
+              ('middle_small',97,112,94,100),('forward_trapezoid',125,161,127,151)]
+    for name,ra,rf,ta,tf in profiles:
+        for i in range(4):
+            for j in range(16):
+                t0=j/16;t1=(j+1)/16
+                aft=min(ra+(ta-ra)*t0,ra+(ta-ra)*t1)
+                fore=max(rf+(tf-rf)*t0,rf+(tf-rf)*t1)
+                box(f'{name}_{i}_{j}',[(6.3+6.2*t0)*scale,axis(aft),-.006],
+                    [(6.3+6.2*t1)*scale,axis(fore),.006],'jatm_edge',name+'_'+str(i),i*90)
 
 def r37m():
     tube('main_body',-1.94,1.00,.19,'radome')
@@ -261,6 +246,23 @@ def build(stem):
     print(stem,len(ids),dims)
     return copy.deepcopy(core.BOXES),im,result
 
+def aim260_comparison(asset):
+    """Same nose direction and same length; lower panels use exported geometry."""
+    core.BOXES[:]=asset[0]
+    reference=Image.open(OUT/'aim260_user_side_reference.png').convert('RGB')
+    assert reference.size==(222,98)
+    reference=reference.resize((1332,588),Image.Resampling.NEAREST).crop((44,22,1240,272))
+    sheet=Image.new('RGB',(1196,950),(18,28,37));d=ImageDraw.Draw(sheet)
+    for title,y in [('USER SIDE REFERENCE / SAME LENGTH',20),
+                    ('REVISED MODEL / ORTHOGRAPHIC SIDE',330),
+                    ('REVISED MODEL / THREE-QUARTER VIEW',640)]:
+        d.text((40,y),title,font=core.font(23),fill='#d7e5e9')
+    sheet.paste(reference,(0,65))
+    sheet.paste(core.render(asset[1],[0,0,1],1196,250),(0,375))
+    sheet.paste(core.render(asset[1],[.65,.18,1],1196,250),(0,685))
+    sheet.save(OUT/'aim260a'/'reference_comparison.png')
+
+
 def main():
     OUT.mkdir(parents=True,exist_ok=True);core.world_points=mines.world_points
     assets={stem:build(stem) for stem in [*SPECS,*EXTRA]}
@@ -273,6 +275,7 @@ def main():
         sheet.paste(core.render(assets[stem][1],[.65,.22,1],1600,395,framing_points=frame),(0,y+40))
         d.text((40,y),spec['title'],font=core.font(26),fill='#e2edef')
     sheet.save(OUT/'missiles.png')
+    aim260_comparison(assets['aim260a'])
     (OUT/'manifest.json').write_text(json.dumps(dict(scope='MODEL_ONLY',units_per_block=16,specifications=SPECS,
         mine_device='Original rail/carriage fitting; not a real-device engineering reproduction',
         validation={k:v[2] for k,v in assets.items()}),ensure_ascii=False,indent=2)+'\n',encoding='utf8')

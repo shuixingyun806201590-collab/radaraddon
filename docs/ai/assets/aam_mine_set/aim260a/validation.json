@@ -1,9 +1,9 @@
 {
-  "cubes": 656,
+  "cubes": 460,
   "dimensions_xyz_blocks": [
-    0.58,
-    3.6510000000000002,
-    0.58
+    0.4905913978494624,
+    3.65,
+    0.4905913978494624
   ],
   "positive_volume": "PASS",
   "uv_opaque": "PASS",

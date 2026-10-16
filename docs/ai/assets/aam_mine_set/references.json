@@ -4,15 +4,21 @@
   "references": [
     {
       "asset": "aim260a",
+      "source": "Third user image: 222x98 side silhouette labelled 2x AIM-260 JATM",
+      "file": "aim260_user_side_reference.png",
+      "use": "Primary silhouette: constant body diameter, short nose, four separated axial fin stations. Trace X14..200, body thickness13, span25; 3.65-block length and fourfold radial fins are art assumptions."
+    },
+    {
+      "asset": "aim260a",
       "source": "User supplied reference image 2026-10-16",
       "file": "aim260_user_reference.png",
-      "use": "User clarified AIM-260 JATM. Long-strake exhibit shape used as primary deliverable; underlying image identity/production variant not independently verified."
+      "use": "Earlier perspective reference, retained for provenance. Superseded for primary silhouette by the third user side sketch; prior stepped-body/long-strake interpretation rejected by user."
     },
     {
       "asset": "aim260a",
       "source": "Second user supplied image, 2026-10-16",
       "file": "aim260_user_reference_second.png",
-      "use": "Primary refinement: fuller forward body, narrow aft section, stepped strakes, gray edges/dark inserts, shoulder fins. User image identification not independently verified."
+      "use": "Earlier perspective reference, retained for provenance. Superseded for primary silhouette by the third user side sketch; prior stepped-body/long-strake interpretation rejected by user."
     },
     {
       "asset": "aim54c",
