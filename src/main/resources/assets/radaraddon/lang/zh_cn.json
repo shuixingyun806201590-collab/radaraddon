@@ -1590,11 +1590,11 @@
   "entity.radaraddon.sm6_missile": "重型舰空导弹",
   "entity.radaraddon.ww2_contact_mine_entity": "触发式水雷",
   "entity.radaraddon.mk62_mine_entity": "空投水雷",
-  "fleet.radaraddon.contact_mine_help": "右键水面布设；16 格内需有水底，稳定 5 秒后触发。武装前潜行空手收回。",
-  "fleet.radaraddon.mk62_help": "装入普通挂架后投放；入水浮起并稳定 10 秒后武装，感应范围 5 格。",
+  "fleet.radaraddon.contact_mine_help": "右键水面布设；入水 5 秒后武装，无需锚泊。瞄准后滚轮调节 0–20 格深度；武装前潜行空手收回。",
+  "fleet.radaraddon.mk62_help": "装入普通挂架后投放；入水 10 秒后武装，无需沉底，感应范围 5 格。瞄准后滚轮调节 0–20 格深度。",
   "fleet.radaraddon.mk41_help": "每单元一发；右键装弹，潜行右键选单元，空手开盖，红石或雷达发射。",
   "fleet.radaraddon.mine_armed": "已武装：接近会触发",
-  "fleet.radaraddon.mine_waiting": "未武装：等待入水、锚泊或沉底；潜行空手可收回",
+  "fleet.radaraddon.mine_waiting": "未武装：等待入水保险计时；无需锚泊，潜行空手可收回",
   "item.radaraddon.kh38mt": "KH38MT",
   "entity.radaraddon.kh38mt_missile": "KH38MT",
   "block.radaraddon.kh38mt_rack": "通用挂架（KH38MT）",
@@ -1627,5 +1627,10 @@
   "fleet.radaraddon.rail_status": "载雷 %s；状态：%s",
   "block.radaraddon.mine_rail_rear": "水雷投放轨道尾端",
   "block.radaraddon.mine_rail_extension": "水雷投放轨道延长段",
-  "block.radaraddon.mine_rail_release": "水雷投放端"
+  "block.radaraddon.mine_rail_release": "水雷投放端",
+  "fleet.radaraddon.mine_depth": "预定布雷深度：水下 %s 格",
+  "fleet.radaraddon.mine_depth_surface": "预定布雷深度：水面",
+  "fleet.radaraddon.mine_depth_scroll": "滚轮上：调浅  |  滚轮下：调深（0–20 格）",
+  "fleet.radaraddon.mine_depth_limited": "当前水深或地形受限，保留预定深度",
+  "fleet.radaraddon.mine_depth_denied": "只能调整自己投放或无主的水雷"
 }

@@ -14,19 +14,18 @@ public class NavalLifeProbe {
  public static void main(String[] args){
   for(boolean contact:new boolean[]{false,true}){
    int delay=contact?100:200;var s=new NavalMineState();
-   for(int i=0;i<1000;i++)c(!s.sample(contact,false,true));
-   for(int i=0;i<1000;i++)c(!s.sample(contact,true,false));
-   for(int i=0;i<delay-1;i++)c(!s.sample(contact,true,true));
-   c(s.sample(contact,true,true));c(s.sample(contact,true,true));
-   c(!s.sample(contact,false,true));c(s.wetTicks()==0);
-   for(int i=0;i<delay-1;i++)c(!s.sample(contact,true,true));
-   c(s.sample(contact,true,true));s.restore(false);c(s.wetTicks()==0);
-   for(int i=0;i<delay-1;i++)c(!s.sample(contact,true,true));c(s.sample(contact,true,true));
+   for(int i=0;i<1000;i++)c(!s.sample(contact,false));
+   for(int i=0;i<delay-1;i++)c(!s.sample(contact,true));
+   c(s.sample(contact,true));c(s.sample(contact,true));
+   c(!s.sample(contact,false));c(s.wetTicks()==0);
+   for(int i=0;i<delay-1;i++)c(!s.sample(contact,true));
+   c(s.sample(contact,true));s.restore(false);c(s.wetTicks()==0);
+   for(int i=0;i<delay-1;i++)c(!s.sample(contact,true));c(s.sample(contact,true));
    c(s.claimDetonation());for(int i=0;i<200;i++)c(!s.claimDetonation());
-   s.restore(true);for(int i=0;i<500;i++)c(!s.sample(contact,true,true));c(!s.claimDetonation());
+   s.restore(true);for(int i=0;i<500;i++)c(!s.sample(contact,true));c(!s.claimDetonation());
    c(NavalMineRules.radius(contact)==(contact?.7:5));
   }
-  System.out.println("PASS mine lifecycle: "+checks+" assertions: dry, unsettled, delay, dry reset, reload rearm, exactly-once terminal");
+  System.out.println("PASS mine lifecycle: "+checks+" assertions: dry, free-floating delay, dry reset, reload rearm, exactly-once terminal");
  }
 }''')
     src=ROOT/'src/main/java/com/yourname/radaraddon/fleet'
