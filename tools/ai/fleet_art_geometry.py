@@ -47,7 +47,7 @@ FACES={"north":[1,0,3,2],"south":[4,5,6,7],"east":[5,1,2,6],
 def f(x):
     return f'{x:.6f}F'
 
-def render(im, view, width, height, booster=True):
+def render(im, view, width, height, booster=True, horizontal=True, framing_points=None):
     # Orthographic z-buffer, actual exported geometry and UV atlas. No generated mockup.
     direction=np.array(view,dtype=float);direction/=np.linalg.norm(direction)
     preferred=np.array([0.,1.,0.])
@@ -55,9 +55,9 @@ def render(im, view, width, height, booster=True):
     right=np.cross(preferred,direction);right/=np.linalg.norm(right)
     up=np.cross(direction,right)
     # Place the long axis left-to-right for side/oblique plates.
-    if abs(direction[1])<.95:right,up=up,-right
+    if horizontal and abs(direction[1])<.95:right,up=up,-right
     basis=np.stack([right,up,direction]);active=[b for b in BOXES if booster or b['group']!='booster']
-    pts=np.concatenate([world_points(b)@basis.T for b in active]);lo=pts.min(0);hi=pts.max(0)
+    pts=(np.asarray(framing_points)@basis.T if framing_points is not None else np.concatenate([world_points(b)@basis.T for b in active]));lo=pts.min(0);hi=pts.max(0)
     scale=min((width-80)/(hi[0]-lo[0]),(height-75)/(hi[1]-lo[1]));center=(hi+lo)/2
     pixels=np.zeros((height,width,3),dtype=np.uint8)
     for yy in range(height):pixels[yy,:,:]=[18+int(5*yy/height),28+int(5*yy/height),37+int(7*yy/height)]

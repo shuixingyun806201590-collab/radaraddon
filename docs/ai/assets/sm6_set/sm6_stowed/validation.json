@@ -1,0 +1,13 @@
+{
+  "asset": "sm6_stowed",
+  "cuboids": 422,
+  "parts": 41,
+  "size_xyz_m": [
+    0.555,
+    6.5501249999999995,
+    0.555
+  ],
+  "hatches": 0,
+  "checks": "PASS hierarchy, UV bounds/opacity, PNG embedding, OBJ geometry, Java reflected coordinates/cube count, animation target IDs",
+  "runtime": "NOT_RUN"
+}

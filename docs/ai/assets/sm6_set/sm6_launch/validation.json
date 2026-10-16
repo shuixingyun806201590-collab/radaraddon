@@ -1,0 +1,13 @@
+{
+  "asset": "sm6_launch",
+  "cuboids": 422,
+  "parts": 41,
+  "size_xyz_m": [
+    1.08,
+    6.5501249999999995,
+    1.08
+  ],
+  "hatches": 0,
+  "checks": "PASS hierarchy, UV bounds/opacity, PNG embedding, OBJ geometry, Java reflected coordinates/cube count, animation target IDs",
+  "runtime": "NOT_RUN"
+}

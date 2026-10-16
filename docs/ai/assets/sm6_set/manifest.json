@@ -1,0 +1,106 @@
+[
+  {
+    "asset": "sm6_launch",
+    "cuboids": 422,
+    "parts": 41,
+    "size_xyz_m": [
+      1.08,
+      6.5501249999999995,
+      1.08
+    ],
+    "hatches": 0,
+    "checks": "PASS hierarchy, UV bounds/opacity, PNG embedding, OBJ geometry, Java reflected coordinates/cube count, animation target IDs",
+    "runtime": "NOT_RUN"
+  },
+  {
+    "asset": "sm6_flight",
+    "cuboids": 346,
+    "parts": 35,
+    "size_xyz_m": [
+      1.08,
+      5.032500000000001,
+      1.08
+    ],
+    "hatches": 0,
+    "checks": "PASS hierarchy, UV bounds/opacity, PNG embedding, OBJ geometry, Java reflected coordinates/cube count, animation target IDs",
+    "runtime": "NOT_RUN"
+  },
+  {
+    "asset": "sm6_stowed",
+    "cuboids": 422,
+    "parts": 41,
+    "size_xyz_m": [
+      0.555,
+      6.5501249999999995,
+      0.555
+    ],
+    "hatches": 0,
+    "checks": "PASS hierarchy, UV bounds/opacity, PNG embedding, OBJ geometry, Java reflected coordinates/cube count, animation target IDs",
+    "runtime": "NOT_RUN"
+  },
+  {
+    "asset": "sm6_booster",
+    "cuboids": 76,
+    "parts": 7,
+    "size_xyz_m": [
+      0.555,
+      1.516375,
+      0.555
+    ],
+    "hatches": 0,
+    "checks": "PASS hierarchy, UV bounds/opacity, PNG embedding, OBJ geometry, Java reflected coordinates/cube count, animation target IDs",
+    "runtime": "NOT_RUN"
+  },
+  {
+    "asset": "sm6_canister",
+    "cuboids": 32,
+    "parts": 11,
+    "size_xyz_m": [
+      0.8250000000000001,
+      7.1656249999999995,
+      0.8250000000000001
+    ],
+    "hatches": 1,
+    "checks": "PASS hierarchy, UV bounds/opacity, PNG embedding, OBJ geometry, Java reflected coordinates/cube count, animation target IDs",
+    "runtime": "NOT_RUN"
+  },
+  {
+    "asset": "mk41_single",
+    "cuboids": 36,
+    "parts": 9,
+    "size_xyz_m": [
+      1.05625,
+      7.6656249999999995,
+      1.18125
+    ],
+    "hatches": 1,
+    "checks": "PASS hierarchy, UV bounds/opacity, PNG embedding, OBJ geometry, Java reflected coordinates/cube count, animation target IDs",
+    "runtime": "NOT_RUN"
+  },
+  {
+    "asset": "mk41_eight",
+    "cuboids": 139,
+    "parts": 25,
+    "size_xyz_m": [
+      3.45625,
+      7.6656249999999995,
+      2.59625
+    ],
+    "hatches": 8,
+    "checks": "PASS hierarchy, UV bounds/opacity, PNG embedding, OBJ geometry, Java reflected coordinates/cube count, animation target IDs",
+    "runtime": "NOT_RUN"
+  },
+  {
+    "asset": "mk41_deck",
+    "cuboids": 127,
+    "parts": 25,
+    "size_xyz_m": [
+      3.45625,
+      0.565625,
+      2.59625
+    ],
+    "hatches": 8,
+    "checks": "PASS hierarchy, UV bounds/opacity, PNG embedding, OBJ geometry, Java reflected coordinates/cube count, animation target IDs",
+    "runtime": "NOT_RUN"
+  }
+]
