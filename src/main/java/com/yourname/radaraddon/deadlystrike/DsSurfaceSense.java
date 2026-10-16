@@ -64,12 +64,15 @@ public final class DsSurfaceSense {
 				rel = com.yourname.radaraddon.deadlystrike.v2.DsFanLogic.wrapDeg(bear - Math.toDegrees(Math.atan2(nose.z, nose.x)));
 			}
 		}
-		boolean env = body != null && own != null
-				&& com.yourname.radaraddon.torpedo.TorpedoOps.envelopeOk(level, body, own);
 		boolean empty = true;
+		boolean tube = false;
 		for (DsWeaponSlot slot : DsLoadoutScan.of(level, self.id()).slots) {
 			if ((slot.airMine() || slot.mineRail()) && slot.loaded) empty = false;
+			if (slot.torpedo()) tube = true;
 		}
+		// Envelope scan is per tick; only a ship that carries a torpedo tube needs it.
+		boolean env = tube && body != null && own != null
+				&& com.yourname.radaraddon.torpedo.TorpedoOps.envelopeOk(level, body, own);
 		boolean fan = own != null && nose != null && nearest != null
 				&& com.yourname.radaraddon.deadlystrike.v2.DsFanLogic.bearingOk(nose.x, nose.z,
 						nearest.pos().x - own.x, nearest.pos().z - own.z, snap.joint.teamOrdinal, snap.joint.teamSize(),

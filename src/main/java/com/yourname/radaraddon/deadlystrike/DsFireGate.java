@@ -343,12 +343,77 @@ public final class DsFireGate {
 		}
 	}
 
-	public static boolean tryArm(ServerLevel level, BlockPos brainPos, long targetShipId) {
-		return tryExact(level, brainPos, targetShipId, slot -> slot.arm(), true);
+	/**
+	 * ARM: the missile gets the same seeker hand-off as a player's shot (seek axis + preferred emitter ship),
+	 * never a target_ship/lock stamp. An RWR fix is not a track: once the emitter goes silent the ARM must lose it.
+	 */
+	public static boolean tryArm(ServerLevel level, BlockPos brainPos, long preferShipId) {
+		return tryUnstamped(level, brainPos, slot -> slot.arm(),
+				(yard, rack) -> handOff(yard, rack, () -> com.yourname.radaraddon.network.FcrWeaponActionPacket
+						.tagArmNearby(yard, rack, preferShipId)));
 	}
 
 	public static boolean tryPgm(ServerLevel level, BlockPos brainPos, long targetShipId) {
-		return tryExact(level, brainPos, targetShipId, slot -> slot.pgm(), false);
+		return tryPgm(level, brainPos, targetShipId, null);
+	}
+
+	/**
+	 * PGM. With {@code gpsAim} the bomb flies to that fixed point like a player's GPS release and does not
+	 * follow the ship; without it (laser / TV, which require a held lock) it keeps the locked ship.
+	 */
+	public static boolean tryPgm(ServerLevel level, BlockPos brainPos, long targetShipId, Vec3 gpsAim) {
+		if (gpsAim == null) {
+			return tryExact(level, brainPos, targetShipId, slot -> slot.pgm(), false);
+		}
+		if (!Double.isFinite(gpsAim.x) || !Double.isFinite(gpsAim.y) || !Double.isFinite(gpsAim.z)) {
+			return false;
+		}
+		return tryUnstamped(level, brainPos, slot -> slot.pgm(), (yard, rack) -> handOff(yard, rack, () -> {
+			net.minecraft.world.entity.Entity e = com.yourname.radaraddon.network.FcrWeaponActionPacket.tagNearby(yard, rack, 0L);
+			if (e != null) {
+				com.yourname.radaraddon.airborne.AirbornePgBoard.applyGps(e, gpsAim);
+				e.getPersistentData().putBoolean("radaraddon_gps_only", true);
+			}
+			return e;
+		}));
+	}
+
+	private static boolean tryUnstamped(ServerLevel level, BlockPos brainPos,
+			java.util.function.Predicate<DsWeaponSlot> match,
+			java.util.function.BiConsumer<ServerLevel, BlockPos> after) {
+		if (level == null || brainPos == null) return false;
+		Object ship = VS2ReflectionHelper.getShipManagingPos(level, brainPos);
+		long id = ship == null ? 0L : VS2ReflectionHelper.getShipId(ship);
+		if (id == 0L) return false;
+		DsLoadout load = DsLoadoutScan.of(level, id);
+		DsEngagePolicy policy = DsPolicyStore.policy(id);
+		for (DsWeaponSlot slot : load.slots) {
+			if (slot == null || !match.test(slot) || !slot.loaded) continue;
+			if (policy != null && !policy.allows(slot)) continue;
+			ServerLevel yard = fireLevel(level, slot.pos);
+			boolean fired;
+			// Marks the round AI-launched only: target 0 / not SAM writes no target_ship and no lock mode.
+			DsLaunchContext.begin(0L, false);
+			try {
+				fired = LaserPodRackScan.fire(yard, slot.pos) || ContraptionRackAccess.tryFire(yard, slot.pos);
+			} catch (Throwable ignored) {
+				fired = false;
+			} finally {
+				DsLaunchContext.end();
+			}
+			if (!fired) continue;
+			after.accept(yard, slot.pos);
+			DsLoadoutScan.invalidate(id);
+			return true;
+		}
+		return false;
+	}
+
+	/** Same retry as the player rack packet: the round may join the level one tick after the rack fires. */
+	private static void handOff(ServerLevel yard, BlockPos rack,
+			java.util.function.Supplier<net.minecraft.world.entity.Entity> tag) {
+		if (tag.get() != null || yard.getServer() == null) return;
+		yard.getServer().tell(new net.minecraft.server.TickTask(yard.getServer().getTickCount() + 1, () -> tag.get()));
 	}
 
 	public static boolean tryTorpedo(ServerLevel level, BlockPos brainPos) {

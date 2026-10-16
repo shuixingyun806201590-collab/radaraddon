@@ -11,6 +11,8 @@ public final class DsV2Bindings {
 	private static final Map<Long, DsCompiledBrain> PENDING = new HashMap<>();
 	private static final Map<Long, DsAiAsset> PENDING_ASSETS = new HashMap<>();
 	private static final Map<Long, Boolean> BROKEN = new HashMap<>();
+	/** Ships running a built-in brain nobody installed (xgetl). A player's design always replaces it. */
+	private static final java.util.Set<Long> AUTO = new java.util.HashSet<>();
 
 	private DsV2Bindings() {
 	}
@@ -19,6 +21,14 @@ public final class DsV2Bindings {
 		if (shipId == 0L || runtime == null) {
 			return;
 		}
+		if (AUTO.remove(shipId)) {
+			PENDING.remove(shipId);
+			PENDING_ASSETS.remove(shipId);
+		}
+		install(shipId, runtime);
+	}
+
+	private static void install(long shipId, DsBrainRuntime runtime) {
 		BRAINS.put(shipId, runtime);
 		BROKEN.remove(shipId);
 	}
@@ -41,10 +51,24 @@ public final class DsV2Bindings {
 		if (shipId == 0L || brain == null) {
 			return;
 		}
+		AUTO.remove(shipId);
 		PENDING.put(shipId, brain);
 		if (asset != null) {
 			PENDING_ASSETS.put(shipId, asset);
 		}
+	}
+
+	/** Built-in fallback brain; {@link #auto} stays true until a real design is queued or bound. */
+	public static void queueAuto(long shipId, DsCompiledBrain brain) {
+		if (shipId == 0L || brain == null || engaged(shipId)) {
+			return;
+		}
+		PENDING.put(shipId, brain);
+		AUTO.add(shipId);
+	}
+
+	public static boolean auto(long shipId) {
+		return AUTO.contains(shipId);
 	}
 
 	public static boolean engaged(long shipId) {
@@ -70,7 +94,7 @@ public final class DsV2Bindings {
 			}
 			return true;
 		}
-		bind(shipId, new DsBrainRuntime(next, old));
+		install(shipId, new DsBrainRuntime(next, old));
 		DsAiAsset asset = PENDING_ASSETS.remove(shipId);
 		if (asset != null) {
 			remember(shipId, asset);
@@ -95,6 +119,7 @@ public final class DsV2Bindings {
 		PENDING.remove(shipId);
 		PENDING_ASSETS.remove(shipId);
 		BROKEN.remove(shipId);
+		AUTO.remove(shipId);
 		DsMountStock.release(shipId);
 	}
 
@@ -105,6 +130,7 @@ public final class DsV2Bindings {
 		PENDING.clear();
 		PENDING_ASSETS.clear();
 		BROKEN.clear();
+		AUTO.clear();
 		DsMountStock.clear();
 		DsSalvoWindows.clear();
 		DsMineLines.clear();

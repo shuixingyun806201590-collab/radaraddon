@@ -3007,17 +3007,20 @@ public final class FighterAirPilot {
                 rel = DsFanLogic.wrapDeg(bear - Math.toDegrees(Math.atan2(nose.z, nose.x)));
             }
         }
-        boolean env = own != null && ship != null
-                && com.yourname.radaraddon.torpedo.TorpedoOps.envelopeOk(sl, ship, own);
         boolean empty = true;
+        boolean tube = false;
         if (sl != null && myId > 0L) {
             for (com.yourname.radaraddon.deadlystrike.DsWeaponSlot slot :
                     com.yourname.radaraddon.deadlystrike.DsLoadoutScan.of(sl, myId).slots) {
                 if (slot.airMine() || slot.mineRail()) {
                     if (slot.loaded) empty = false;
                 }
+                if (slot.torpedo()) tube = true;
             }
         }
+        // The envelope walks up to 41 columns x altitude blocks; only a torpedo carrier pays for it.
+        boolean env = tube && own != null && ship != null
+                && com.yourname.radaraddon.torpedo.TorpedoOps.envelopeOk(sl, ship, own);
         boolean fan = false;
         if (own != null && nose != null && Double.isFinite(snap.aimX) && Double.isFinite(snap.aimZ)) {
             fan = DsFanLogic.bearingOk(nose.x, nose.z, snap.aimX - own.x, snap.aimZ - own.z,
@@ -3048,6 +3051,11 @@ public final class FighterAirPilot {
         return DsContactKind.air(kind) == air;
     }
 
+    private static boolean composedHostile(ServerLevel sl, long myId, long id) {
+        if (id <= 0 || id == myId) return false;
+        return DsNoxesSpar.rivals(sl, myId, id) || !(IffRegistry.isFriend(sl, myId, id) || TaovAllyIff.isSameTeamOrAlly(sl, myId, id));
+    }
+
     private boolean composedAligned(ServerLevel sl, Object ship, BlockPos pos, long id) {
         Vec3 at = liveComposedPosition(sl, id), own = origin(sl, pos);
         Vec3 nose = VS2ReflectionHelper.getShipNose(ship);
@@ -3064,7 +3072,11 @@ public final class FighterAirPilot {
         long id = shipOfTarget(proposal.targetId);
         boolean skipLegal = proposal.kind == DsActionKind.ARM_FIRE || proposal.kind == DsActionKind.MINE_DROP
                 || (proposal.targetId != null && proposal.targetId.startsWith("LINE:"));
-        if (id > 0 && !skipLegal && !composedLegal(sl, ship, pos, myId, id, !ground)) return DsExecutionReceipt.blocked(proposal, "invalid target");
+        // face_rwr names the RWR-localized emitter: often a surface radar or beyond the 800 m air gate,
+        // so only refuse self/friends there; the air/ground classifier would block every SEAD turn-in.
+        boolean rwrTarget = id > 0 && snap.rwrLocalized && id == snap.rwrEmitterShip;
+        if (id > 0 && !skipLegal && !(rwrTarget ? composedHostile(sl, myId, id) : composedLegal(sl, ship, pos, myId, id, !ground)))
+            return DsExecutionReceipt.blocked(proposal, "invalid target");
         Vec3 target = id == 0 ? null : liveComposedPosition(sl, id);
         if (proposal.resources.contains("LOCOMOTION") && !steerComposed(sl, ship, pos, myId, proposal, target, ground, snap))
             return DsExecutionReceipt.blocked(proposal, "flight unavailable");
@@ -3086,7 +3098,8 @@ public final class FighterAirPilot {
                     && Double.isFinite(snap.aimX);
             DsExecutionReceipt gate = strikePrereq(proposal, snap, sl, ship, pos, myId, hint, snap.extra.envelopeOk, fix);
             if (gate != null) return gate;
-            return DsFireGate.tryPgm(sl, pos, id) ? DsExecutionReceipt.fired(proposal, 1)
+            Vec3 gps = hint == DsGuidanceHint.GPS ? new Vec3(snap.aimX, snap.aimY, snap.aimZ) : null;
+            return DsFireGate.tryPgm(sl, pos, id, gps) ? DsExecutionReceipt.fired(proposal, 1)
                     : DsExecutionReceipt.blocked(proposal, "launch rejected");
         }
         if (proposal.kind == DsActionKind.TORPEDO_RELEASE) {
@@ -3206,12 +3219,14 @@ public final class FighterAirPilot {
             double[] at = DsMineLines.aim(snap.joint.teamKey, line, own.x, own.z);
             if (at == null) return false;
             aim = new Vec3(at[0], own.y, at[1]);
-        } else if (target == null && "rwr".equals(proposal.targetId) && snap.rwrKind > 0) {
+        } else if (target == null && snap.rwrKind > 0 && ("rwr".equals(proposal.targetId)
+                || (snap.rwrLocalized && Long.toString(snap.rwrEmitterShip).equals(proposal.targetId)))) {
             double bear = snap.rwrSector >= 0 ? snap.rwrSector * 45.0 : 0;
             double rad = Math.toRadians(bear);
             aim = own.add(Math.cos(rad) * 40.0, 0, Math.sin(rad) * 40.0);
         } else if (aim != null && (proposal.kind == DsActionKind.FLIGHT_MANEUVER || proposal.kind == DsActionKind.GRAPH_FACE
-                || proposal.kind == DsActionKind.GRAPH_ENGAGE)) {
+                || proposal.kind == DsActionKind.GRAPH_ENGAGE)
+                && DsFanLogic.wanted(runtime.compiled.spec, proposal.instanceId)) {
             double[] fan = DsFanLogic.aim(own.x, own.z, aim.x, aim.y, aim.z, snap.joint.teamOrdinal, snap.joint.teamSize(),
                     DsFanLogic.SPAN_DEG);
             aim = new Vec3(fan[0], fan[1], fan[2]);

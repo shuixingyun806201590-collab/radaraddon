@@ -16,9 +16,14 @@ public final class DsXgetlBind {
 	private DsXgetlBind() {
 	}
 
-	public static boolean ensure(long shipId) {
+	public static boolean ensure(net.minecraft.server.level.ServerLevel level, long shipId) {
 		if (shipId <= 0L || DsV2Bindings.engaged(shipId)) {
 			return true;
+		}
+		// The script fires AGM_FIRE through real mounts. The stock xgetl hull has none (AiMissileShip
+		// launches from its virtual VLS), so binding it would silence the ship: stay on the Java brain.
+		if (!launchable(level, shipId)) {
+			return false;
 		}
 		DsAirframeProfile hull = new DsAirframeProfile(DsAirframeKind.SURFACE, 12, 8, "radaraddon:ship_steer");
 		DsModuleInstance inst = new DsModuleInstance("xgetl", "radaraddon:xgetl", 1, true, "MAIN",
@@ -29,7 +34,19 @@ public final class DsXgetlBind {
 		if (compiled == null || !compiled.ok() || compiled.brain == null) {
 			return false;
 		}
-		DsV2Bindings.queue(shipId, compiled.brain, null);
+		DsV2Bindings.queueAuto(shipId, compiled.brain);
 		return true;
+	}
+
+	static boolean launchable(net.minecraft.server.level.ServerLevel level, long shipId) {
+		if (level == null) {
+			return false;
+		}
+		for (DsWeaponSlot slot : DsLoadoutScan.of(level, shipId).slots) {
+			if (slot != null && DsSurfaceDriver.match(com.yourname.radaraddon.deadlystrike.v2.DsActionKind.AGM_FIRE, slot)) {
+				return true;
+			}
+		}
+		return false;
 	}
 }

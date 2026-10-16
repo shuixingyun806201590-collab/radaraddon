@@ -10,6 +10,21 @@ public final class DsFanLogic {
 	private DsFanLogic() {
 	}
 
+	/**
+	 * Fan stations belong to the torpedo run. Only a module that binds a torpedo or reads fan_bearing_ok is
+	 * steered off the target bearing; face/engage/fly_to_target of gun, AGM and other modules stay pointed at it.
+	 */
+	public static boolean wanted(DsBrainSpec spec, String instanceId) {
+		DsModuleInstance inst = spec == null || instanceId == null ? null : spec.instance(instanceId);
+		if (inst == null) {
+			return false;
+		}
+		if (inst.weapon != null && DsWeaponBinding.TORPEDO.equals(inst.weapon.weaponGroup)) {
+			return true;
+		}
+		return inst.blockText != null && inst.blockText.contains("fan_bearing_ok");
+	}
+
 	public static double offsetDeg(int ordinal, int n, double spanDeg) {
 		if (n <= 1) {
 			return 0;

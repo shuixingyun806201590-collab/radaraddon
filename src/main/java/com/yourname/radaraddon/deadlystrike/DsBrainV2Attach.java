@@ -25,7 +25,8 @@ public final class DsBrainV2Attach {
 		if (ship <= 0L) return;
         String owner = key(level, pos);
         String present = OWNERS.putIfAbsent(ship, owner);
-        if ((present != null && !present.equals(owner)) || DsV2Bindings.engaged(ship)) {
+        if ((present != null && !present.equals(owner))
+                || (DsV2Bindings.engaged(ship) && !DsV2Bindings.auto(ship))) {
 			return;
 		}
 		DsAiAsset asset = DsAssetCodec.decode(text);
