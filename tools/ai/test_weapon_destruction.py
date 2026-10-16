@@ -629,6 +629,11 @@ public class DestructionTest {
   contactCell.dose=18;contactCell.kinetic=true;contact.cells.put(contactRef,contactCell);
   var restoredContact=DestructionJob.load(contact.save(),level);
   check(restoredContact.contact&&restoredContact.cells.size()==1&&Math.abs(restoredContact.cells.get(contactRef).dose-18)<1e-4,"contact dose survives compact save");
+  // EW-08 F5 / acceptance 1: the reload re-registers the open cell (contactKey) and the restored job still burns it.
+  check(contact.contactKey().equals(contactRef)&&contactRef.equals(restoredContact.contactKey()),"f5 contactKey after reload is the original cell");
+  check(blastAt(140,0,0,0).contactKey()==null,"f5 a blast has no contact key");
+  var contactSvc=new WeaponDestructionService();finish(restoredContact,contactSvc,16,false);
+  check(contactSvc.damage.getOrDefault(contactRef,0)>0,"f5 restored contact job damages its cell: "+contactSvc.damage.get(contactRef));
   var claim=new DestructionJob(new DestructionRequest(new UUID(13,14),null,null,5,new Vec3(0.5,0.5,0.5),Vec3.ZERO,WarheadDestructionProfile.he(2)),0);
   claim.ray=claim.request.profile().rays();claim.commit=1;claim.eventsFiltered=true;claim.commits=new ArrayList<>();
   for(int i=0;i<3;i++){

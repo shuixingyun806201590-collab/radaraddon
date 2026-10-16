@@ -108,6 +108,9 @@ public final class DestructionJob {
         return false;
     }
 
+    /** EW-08 F5: the open cell of a single-cell contact job (the pendingContacts key), else null. */
+    DamageCellRef contactKey(){return contact&&cells.size()==1?cells.keySet().iterator().next():null;}
+
     /** EW-08 F4: blasts waiting in the queue. Contact jobs (one per burning or struck cell) are not a backlog. */
     static int blastBacklog(Collection<DestructionJob> queue){
         int n=0;for(var x:queue)if(!x.contact)n++;return n;

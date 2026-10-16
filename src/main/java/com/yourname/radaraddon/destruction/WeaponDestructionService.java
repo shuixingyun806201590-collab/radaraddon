@@ -498,7 +498,7 @@ public final class WeaponDestructionService extends SavedData {
         var service=new WeaponDestructionService();
         for(Tag a:n.getList("jobs",Tag.TAG_COMPOUND)){
             var job=DestructionJob.load((CompoundTag)a,level);service.jobs.add(job);
-            if(job.contact&&job.cells.size()==1)service.pendingContacts.put(job.cells.keySet().iterator().next(),job);
+            var key=job.contactKey();if(key!=null)service.pendingContacts.put(key,job);
         }
         if(schema==1){
             for(Tag a:n.getList("completed",Tag.TAG_COMPOUND))service.remember(((CompoundTag)a).getUUID("id"));
