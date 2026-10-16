@@ -19,37 +19,41 @@ public final class RadarKernelWork {
     private static final double MP_RANGE_COMP = 25.0;
     private static final double EXTRAPOLATE_S = 0.25;
     private static final double SHIPYARD_ABS = 1_000_000.0;
+    private static final int MIN_RAY_BUDGET = 8;
+    private static final double CLUTTER_STEP_PAINT = 8.0;
+    private static final double CLUTTER_STEP_SWEEP = 16.0;
+    private static final int EL_FAN_RAYS = 3;
 
     private RadarKernelWork() {}
 
     public static RadarFrame query(SensorSnapshot snap, RadarQuery q) {
         if (snap == null || q == null) return RadarFrame.empty();
-        int budget = Math.max(8, q.rayBudget);
-        int rays = 0;
+        int budget = Math.max(MIN_RAY_BUDGET, q.rayBudget);
         int azBins = ClutterSample.AZ_BINS;
         int rngBins = ClutterSample.RNG_BINS;
         float[] clut = new float[azBins * rngBins];
         boolean[] shadow = new boolean[azBins * rngBins];
-
-        int azSamples = Math.min(azBins, budget);
-        double step = q.dwellPaint ? 8.0 : 16.0;
-        int elSamples = q.elPattern == RadarQuery.EL_FAN ? 3 : 1;
-        for (int i = 0; i < azSamples && rays < budget; i++) {
-            double az = (i + 0.5) * (360.0 / azBins);
-            if (!SensorMath.inDwell(az, q)) continue;
-            for (int e = 0; e < elSamples && rays < budget; e++) {
-                rays++;
-                double elDeg = sampleEl(q, e, elSamples);
-                double hit = firstHit(snap, q, az, elDeg, budget - rays, step);
+        ClutterRayPlan plan = clutterPlan(q, azBins);
+        int stepsUsed = 0;
+        for (int g = 0; g < plan.azimuths.length; g += plan.azStride) {
+            double az = (plan.azimuths[g] + 0.5) * (360.0 / azBins);
+            int groupEnd = g + plan.azStride;
+            if (groupEnd > plan.azimuths.length) groupEnd = plan.azimuths.length;
+            for (int e = 0; e < plan.elSamples; e++) {
+                double elDeg = sampleEl(q, e, plan.elSamples);
+                double hit = firstHit(snap, q, az, elDeg, plan.ranges);
+                stepsUsed += hit > 0 ? plan.stepIndex(hit, q.maxRange) : plan.stepsPerRay;
                 if (hit <= 0 || hit >= q.maxRange) continue;
                 int rb = SensorMath.clampi((int) (hit / q.maxRange * rngBins), 0, rngBins - 1);
-                int ab = i;
                 boolean down = elDeg < -2.0 || q.lookDown;
                 float p = PropagationChannel.clutterPower(snap, q, hit, elDeg, down);
-                clut[ab * rngBins + rb] += p;
-                for (int r = rb + 1; r < rngBins; r++) {
-                    shadow[ab * rngBins + r] = true;
-                    clut[ab * rngBins + r] *= 0.35f;
+                for (int t = g; t < groupEnd; t++) {
+                    int ab = plan.azimuths[t];
+                    clut[ab * rngBins + rb] += p;
+                    for (int r = rb + 1; r < rngBins; r++) {
+                        shadow[ab * rngBins + r] = true;
+                        clut[ab * rngBins + r] *= 0.35f;
+                    }
                 }
             }
         }
@@ -209,12 +213,44 @@ public final class RadarKernelWork {
                 samples.add(new ClutterSample(a, r, (int) SensorMath.clamp(p * 180, 8, 255)));
             }
         }
-        boolean exhausted = rays >= budget;
         EmClimateSlice climate = PropagationChannel.climate(snap);
-        SensorQuality qual = new SensorQuality(exhausted, rays, budget,
-                rays / (float) budget, q.lookDown,
-                climate.raining(), climate.ducting(), climate.thunderNoise());
-        return new RadarFrame(spans, samples, qual, illum);
+        float coverage = plan.full <= 0 ? 0f : plan.rays / (float) plan.full;
+        SensorQuality qual = new SensorQuality(plan.decimated, plan.rays, budget, coverage, q.lookDown,
+                climate.raining(), climate.ducting(), climate.thunderNoise(),
+                stepsUsed, plan.stepBudget, plan.baseStep, plan.growth, plan.azStride);
+        return new RadarFrame(spans, samples, qual, illum, jamVerdict(snap.jams, q));
+    }
+
+    public static RadarJamVerdict jamVerdict(SensorJamSource[] jams, RadarQuery q) {
+        if (q == null) return RadarJamVerdict.NONE;
+        double rx = q.ox, ry = q.oy, rz = q.oz;
+        boolean inBeam = false;
+        SensorJamSource strongest = null;
+        boolean dome = false;
+        double strength = 0;
+        if (jams != null) {
+            for (SensorJamSource j : jams) {
+                if (j == null) continue;
+                if (j.kind == SensorJamSource.KIND_VICTIM && victimCovers(j, rx, ry, rz)) {
+                    inBeam = true;
+                    if (strongest == null || j.power > strongest.power) strongest = j;
+                }
+                if (domeCounts(j, q)) dome = true;
+                if (counts(j, q)) {
+                    double d = centerDist(j, q);
+                    strength += j.power * Math.max(0, 1.0 - d / j.range);
+                }
+            }
+        }
+        boolean hdn = false;
+        long jammerShipId = 0;
+        if (strongest != null) {
+            jammerShipId = strongest.shipId;
+            if (strongest.jammerKnown) {
+                hdn = hdnRate(strongest, rx, ry, rz) > strongest.hdnClosing;
+            }
+        }
+        return new RadarJamVerdict(inBeam, hdn, dome, q.jamForcedBlind, (float) strength, jammerShipId);
     }
 
     /** S-band (0.10 m) keeps k=11; L leaks more over a ridge, X dies faster. */
@@ -382,6 +418,23 @@ public final class RadarKernelWork {
         return false;
     }
 
+    public static ClutterRayPlan clutterPlan(RadarQuery q, int dwellBins) {
+        int bins = dwellBins > 0 ? dwellBins : ClutterSample.AZ_BINS;
+        int budget = Math.max(MIN_RAY_BUDGET, q.rayBudget);
+        int elWanted = q.elPattern == RadarQuery.EL_FAN ? EL_FAN_RAYS : 1;
+        double base = q.dwellPaint ? CLUTTER_STEP_PAINT : CLUTTER_STEP_SWEEP;
+        int[] found = new int[bins];
+        int n = 0;
+        for (int i = 0; i < bins; i++) {
+            double az = (i + 0.5) * (360.0 / bins);
+            if (!SensorMath.inDwell(az, q)) continue;
+            found[n++] = i;
+        }
+        int[] azimuths = new int[n];
+        for (int i = 0; i < n; i++) azimuths[i] = found[i];
+        return ClutterRayPlan.of(budget, elWanted, base, q.maxRange, azimuths);
+    }
+
     private static double sampleEl(RadarQuery q, int e, int n) {
         if (n <= 1) return q.pitchDeg;
         double lo = q.pitchDeg - q.elBelowDeg;
@@ -412,13 +465,46 @@ public final class RadarKernelWork {
         return -1;
     }
 
+    private static double firstHit(SensorSnapshot snap, RadarQuery q, double azDeg, double elDeg,
+                                   int steps, double base, double growth) {
+        if (snap == null || steps <= 0) return -1;
+        double[] ranges = new double[steps];
+        for (int k = 1; k <= steps; k++) {
+            ranges[k - 1] = ClutterRayPlan.sampleRange(k, steps, base, growth, q.maxRange);
+        }
+        return firstHit(snap, q, azDeg, elDeg, ranges);
+    }
+
+    private static double firstHit(SensorSnapshot snap, RadarQuery q, double azDeg, double elDeg,
+                                   double[] ranges) {
+        if (snap == null || ranges == null || ranges.length == 0) return -1;
+        double az = Math.toRadians(azDeg);
+        double el = Math.toRadians(elDeg);
+        double ce = Math.cos(el), se = Math.sin(el);
+        double c = Math.cos(az), s = Math.sin(az);
+        boolean looksDown = elDeg < -1.5 || q.lookDown;
+        for (double r : ranges) {
+            if (r > q.maxRange) break;
+            double x = q.ox + c * ce * r;
+            double z = q.oz + s * ce * r;
+            double rayY = q.oy + se * r - PropagationChannel.raySag(snap, r);
+            int h = snap.heightAt(x, z);
+            if (h == Integer.MIN_VALUE) continue;
+            if (h > q.seaLevel + 1 && rayY < h + 1.5) return r;
+            if (looksDown && rayY <= q.seaLevel + 0.4) return r;
+        }
+        return -1;
+    }
+
     private static boolean looksShipyard(double x, double z) {
         return Math.abs(x) > SHIPYARD_ABS || Math.abs(z) > SHIPYARD_ABS;
     }
 
     private static double jamAt(SensorSnapshot snap, RadarQuery q, double x, double y, double z) {
         double n = 0;
+        if (snap == null || snap.jams == null || q == null) return 0;
         for (SensorJamSource j : snap.jams) {
+            if (j == null || !counts(j, q)) continue;
             double d = Math.sqrt((j.x - q.ox) * (j.x - q.ox) + (j.y - q.oy) * (j.y - q.oy)
                     + (j.z - q.oz) * (j.z - q.oz));
             if (d > j.range) continue;
@@ -426,6 +512,51 @@ public final class RadarKernelWork {
             n += j.power * (1.0 - d / j.range) / (1.0 + toT * 0.002);
         }
         return n;
+    }
+
+    private static boolean counts(SensorJamSource j, RadarQuery q) {
+        if (q.mode == RadarQueryMode.PITBULL) return centerDist(j, q) <= j.range;
+        if (j.kind == SensorJamSource.KIND_VICTIM) return victimCovers(j, q.ox, q.oy, q.oz);
+        if (j.kind == SensorJamSource.KIND_DOME) return domeCounts(j, q);
+        return centerDist(j, q) <= j.range;
+    }
+
+    private static boolean domeCounts(SensorJamSource j, RadarQuery q) {
+        if (!q.jamAirPlatform || j.kind != SensorJamSource.KIND_DOME) return false;
+        double d = centerDist(j, q);
+        if (d < j.burnRadius || d > j.range) return false;
+        if (q.ownId != 0L && q.ownId == j.shipId) return false;
+        return !(j.iff != 0 && j.iff == q.jamOwnIff);
+    }
+
+    private static double centerDist(SensorJamSource j, RadarQuery q) {
+        double dx = j.x - q.ox, dy = j.y - q.oy, dz = j.z - q.oz;
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }
+
+    /** Same lines as EwJamSpot.covers, without the expire tick. */
+    private static boolean victimCovers(SensorJamSource j, double x, double y, double z) {
+        if (j.halfDeg < 0.5) {
+            double dx = x - j.x, dy = y - j.y, dz = z - j.z;
+            return dx * dx + dy * dy + dz * dz <= j.range * j.range;
+        }
+        double dx = x - j.ox, dy = y - j.oy, dz = z - j.oz;
+        double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (dist < 4.0) return true;
+        if (dist > j.length) return false;
+        double ax = j.x - j.ox, ay = j.y - j.oy, az = j.z - j.oz;
+        double alen = Math.sqrt(ax * ax + ay * ay + az * az);
+        if (alen < 1e-4) return dist <= j.range;
+        double cos = (dx * ax + dy * ay + dz * az) / (dist * alen);
+        return cos >= Math.cos(Math.toRadians(j.halfDeg));
+    }
+
+    /** n is the unit vector from the jammer to the radar. Radar velocity is zero. */
+    private static double hdnRate(SensorJamSource j, double rx, double ry, double rz) {
+        double dx = rx - j.jx, dy = ry - j.jy, dz = rz - j.jz;
+        double len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (len < 1e-4) return 0;
+        return (dx * j.jvx + dy * j.jvy + dz * j.jvz) / len;
     }
 
     private static float cfarMean(float[] clut, int ab, int rb, int azBins, int rngBins, int win) {

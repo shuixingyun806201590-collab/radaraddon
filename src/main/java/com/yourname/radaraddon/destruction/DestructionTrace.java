@@ -42,7 +42,7 @@ public final class DestructionTrace {
 
     /**
      * {@code bfWhy}: why a backface candidate (sourced, power >= 13) did not trigger ({@code through}, {@code thick},
-     * {@code liquid}, {@code unbreakable}, {@code weak}, {@code nodir}, ...). A candidate that triggered or met a stack
+     * {@code liquid}, {@code unbreakable}, {@code weak}, {@code noincident}, ...). A candidate that triggered or met a stack
      * always gets a line, ground blasts included, so the effect can be checked from the log; {@code nostack}
      * (an air burst) does not force one.
      */

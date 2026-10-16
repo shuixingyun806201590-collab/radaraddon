@@ -171,6 +171,8 @@ public final class LaserPodClientController {
     private static long lastOpticalAck = Long.MIN_VALUE;
     private static com.yourname.radaraddon.eo.OpticalTargetRef followedTarget;
     private static boolean retargetOnRelease;
+    /** Slew while tracking: an angular offset riding on the tracked target's motion until the re-lock lands. */
+    private static float trackSlewYaw, trackSlewPitch;
     private static boolean sendRetarget;
     private static long followBlockedUntilSeq = -1L;
     private static boolean enforceMechanical, mechanicalLimited, manualIntent, bodyIntent;
@@ -502,6 +504,7 @@ public final class LaserPodClientController {
         lastOpticalTick = -1L;
         lastOpticalAck = Long.MIN_VALUE;
         retargetOnRelease = sendRetarget = false;
+        trackSlewYaw = trackSlewPitch = 0f;
         enforceMechanical = mechanicalLimited = manualIntent = bodyIntent = false;
         manualIdleSeconds = 0.0;
         followBlockedUntilSeq = -1L;
@@ -672,17 +675,21 @@ public final class LaserPodClientController {
         if (moving) lastSlewNanos = System.nanoTime();
         manualIdleSeconds = moving ? 0.0 : manualIdleSeconds + frameSeconds;
         if (moving) manualIntent = true;
-        if (moving && followedTarget != null) {
-            retargetOnRelease = true;
-            stabEnabled = true;
-            followedTarget = null;
-        }
         if (movedLastFrame && !moving) {
-            if (stabEnabled) needsStabRecapture = true;
+            if (stabEnabled && followedTarget == null) needsStabRecapture = true;
             if (retargetOnRelease) { sendRetarget = true; retargetOnRelease = false; }
         }
         movedLastFrame = moving;
         if (!moving) return;
+        if (followedTarget != null) {
+            // Rate-aided slew (TGP point track): the cross keeps riding the target and the mouse moves it
+            // relative to the target, so a moving target stays on screen; releasing re-locks where it points.
+            retargetOnRelease = true;
+            stabEnabled = true;
+            trackSlewYaw += dYaw;
+            trackSlewPitch += dPitch;
+            return;
+        }
         mouseSlewing = true;
         if (stabEnabled) {
             pendingStabYaw += dYaw;
@@ -876,6 +883,7 @@ public final class LaserPodClientController {
         float baseYaw = base[0];
         float basePitch = base[1];
 
+        if (followedTarget == null) { trackSlewYaw = 0f; trackSlewPitch = 0f; }
         if (followedTarget != null && !mouseSlewing) {
             // Interpolated between 10 Hz observations; falls back to the old resolution below.
             Vec3 smooth = com.yourname.radaraddon.client.eo.EoTrackFollow.point(mc,
@@ -900,6 +908,9 @@ public final class LaserPodClientController {
                 if (to.lengthSqr() > 1e-8) {
                     worldLookDir = to.normalize();
                 }
+            }
+            if (followedTarget != null && (trackSlewYaw != 0f || trackSlewPitch != 0f)) {
+                worldLookDir = slewWorldLook(worldLookDir, trackSlewYaw, trackSlewPitch);
             }
             boolean slewing = pendingStabYaw != 0f || pendingStabPitch != 0f;
             if (slewing) {
@@ -1337,6 +1348,8 @@ public final class LaserPodClientController {
                 aimRange = tipPos.distanceTo(aimPoint);
                 if (!movedLastFrame && !retargetOnRelease && !sendRetarget && optical.ackSeq >= followBlockedUntilSeq
                         && !"ACQUIRING".equals(optical.trackState)) {
+                    // The re-lock (or its refusal) has landed: the new track point is under the cross.
+                    trackSlewYaw = 0f; trackSlewPitch = 0f;
                     if ("TRACKING".equals(optical.trackState)) followedTarget = optical.target;
                     else if ("MEMORY".equals(optical.trackState) && mc.level != null)
                         followedTarget = com.yourname.radaraddon.eo.OpticalTargetRef.world(mc.level.dimension().location(), optical.aim);
@@ -1602,7 +1615,8 @@ public final class LaserPodClientController {
         if (!(mc.screen instanceof com.yourname.radaraddon.client.eo.EoPanelScreen)) stealMouseLook();
         refreshPose();
         enforceMechanical = false;
-        if (sendRetarget && !mechanicalLimited) {
+        // Re-lock once the hand has rested briefly, not on every gap between mouse events of one slew.
+        if (sendRetarget && !mechanicalLimited && manualIdleSeconds >= .12) {
             sendRetarget = false;
             sendCurrentAim(); EoClientSession.action(EoAction.TRACK);
             followBlockedUntilSeq = EoClientSession.lastSentSequence();

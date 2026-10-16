@@ -74,6 +74,7 @@ import net.minecraft.world.entity.Entity;public class BreadMissileVsSafety {
  public static boolean shouldIgnoreImpact(Entity e,net.minecraft.world.phys.BlockHitResult h){return false;}
  public static boolean skipLaunchHit(Entity e,net.minecraft.world.phys.EntityHitResult h){return false;}
 }'''
+S['com/yourname/radaraddon/destruction/ImpactSnapshots.java']='package com.yourname.radaraddon.destruction; /** FX-02 collection point; no-op here. */ public final class ImpactSnapshots {public static void fromRuntime(net.minecraft.server.level.ServerLevel l,net.minecraft.world.entity.Entity e,net.minecraft.world.phys.Vec3 v,net.minecraft.world.phys.Vec3 a,net.minecraft.world.phys.Vec3 b,com.yourname.radaraddon.vs2.WorldShipRayHit h){}}'
 S['com/yourname/radaraddon/BombDropSafe.java']='package com.yourname.radaraddon; public class BombDropSafe {public static boolean blockDetonation(net.minecraft.world.entity.Entity e){return false;} public static boolean suppressGuidance(net.minecraft.world.entity.Entity e){return false;}}'
 S['com/yourname/radaraddon/eo/OpticalSeekerAdapter.java']='''package com.yourname.radaraddon.eo; public class OpticalSeekerAdapter {
  public static int calls;

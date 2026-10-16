@@ -76,8 +76,9 @@ public final class DestructionJob {
         jetPending=request.profile().penetration()>0&&request.direction()!=null&&request.direction().lengthSqr()>1e-12;
         corePending=request.source()!=null&&DestructionMath.coreRadius(request.profile().power())>0;
         boolean candidate=request.source()!=null&&request.profile().power()>=BackfaceMath.MIN_POWER;
-        bfPending=candidate&&request.direction()!=null&&request.direction().lengthSqr()>1e-12;
-        if(candidate&&!bfPending)bfWhy="nodir";
+        // FX-02: the backface follows the projectile's real travel (incident), never the cone/jet direction.
+        bfPending=candidate&&request.incident()!=null&&request.incident().lengthSqr()>1e-12;
+        if(candidate&&!bfPending)bfWhy="noincident";
     }
 
     /** One voxel visit, one ray reduction, or one commit. No unbounded world scan in a step. */
@@ -182,7 +183,9 @@ public final class DestructionJob {
         if(cell==null){waits++;return false;}
         if(!cell.shape.isEmpty()&&!cell.fluid&&!cell.state.isAir()&&cell.hardness<Double.MAX_VALUE){
             double d=Math.sqrt(centre.subtract(frame.origin).lengthSqr());
-            Vec3 shot=request.direction()==null||request.direction().lengthSqr()<1e-12?null:frame.vector(request.direction().normalize());
+            // FX-02: the shot line is the projectile's real travel (incident), never the cone/jet direction, which
+            // can point at a target ship's centre. Unknown incident: look back towards the impact point.
+            Vec3 shot=request.incident()==null||request.incident().lengthSqr()<1e-12?null:frame.vector(request.incident().normalize());
             // Shot line known: walk back against it for up to r. Otherwise look back towards the impact point.
             Vec3 back=shot!=null?shot.scale(-1):(d<1e-6?null:frame.origin.subtract(centre).scale(1/d));
             double front=back==null?0:armourInFront(service,level,frame,centre,back,shot!=null?r:d);
@@ -269,7 +272,7 @@ public final class DestructionJob {
      * 0 = no effect (through, liquid, unbreakable, too thick or too weak), -1 = a cell is not loaded yet.
      */
     private int backfaceWalk(WeaponDestructionService service,ServerLevel level,DestructionDomain frame){
-        Vec3 dir=frame.vector(request.direction().normalize());
+        Vec3 dir=frame.vector(request.incident().normalize());
         if(dir.lengthSqr()<1e-12){bfWhy="nodir";return 0;}
         dir=dir.normalize();
         Vec3 from=frame.origin;
@@ -345,7 +348,7 @@ public final class DestructionJob {
     CompoundTag save(){
         CompoundTag n=new CompoundTag();var r=request;var p=r.profile();
         n.putUUID("id",r.id());if(r.source()!=null)n.putUUID("source",r.source());if(r.owner()!=null)n.putUUID("owner",r.owner());
-        n.putLong("seed",r.seed());DestructionDomain.put(n,"center",r.center());DestructionDomain.put(n,"direction",r.direction());
+        n.putLong("seed",r.seed());DestructionDomain.put(n,"center",r.center());DestructionDomain.put(n,"direction",r.direction());if(r.incident()!=null)DestructionDomain.put(n,"incident",r.incident());
         n.putDouble("power",p.power());n.putDouble("radius",p.radius());n.putInt("rays",p.rays());n.putDouble("directional",p.directional());
         n.putDouble("penetration",p.penetration());n.putBoolean("jet",jetPending);n.putBoolean("core",corePending);n.putInt("coreIndex",coreIndex);
         n.putBoolean("bf",bfPending);n.putBoolean("bfFound",bfFound);n.putBoolean("bfDone",bfDone);n.putLong("bfShip",bfShip);
@@ -374,7 +377,7 @@ public final class DestructionJob {
     static DestructionJob load(CompoundTag n,ServerLevel level){
         var profile=new WarheadDestructionProfile(n.getDouble("power"),n.getDouble("radius"),n.getInt("rays"),n.getDouble("directional"),
             Math.max(0,Math.min(400,n.getDouble("penetration"))));
-        var request=new DestructionRequest(n.getUUID("id"),n.hasUUID("source")?n.getUUID("source"):null,n.hasUUID("owner")?n.getUUID("owner"):null,n.getLong("seed"),DestructionDomain.get(n,"center"),DestructionDomain.get(n,"direction"),profile);
+        var request=new DestructionRequest(n.getUUID("id"),n.hasUUID("source")?n.getUUID("source"):null,n.hasUUID("owner")?n.getUUID("owner"):null,n.getLong("seed"),DestructionDomain.get(n,"center"),DestructionDomain.get(n,"direction"),profile,n.contains("incidentX")?DestructionDomain.get(n,"incident"):null);
         var job=new DestructionJob(request,n.getLong("created"));job.jetPending=n.getBoolean("jet");job.corePending=n.getBoolean("core");job.coreIndex=n.getInt("coreIndex");
         job.bfPending=n.getBoolean("bf");job.bfFound=n.getBoolean("bfFound");job.bfDone=n.getBoolean("bfDone");job.bfShip=n.getLong("bfShip");
         if(n.contains("bfCX"))job.bfCenter=DestructionDomain.get(n,"bfC");job.bfR=n.getDouble("bfR");job.bfK=n.getDouble("bfK");job.bfRem=n.getDouble("bfRem");if(n.contains("bfWhy"))job.bfWhy=n.getString("bfWhy");

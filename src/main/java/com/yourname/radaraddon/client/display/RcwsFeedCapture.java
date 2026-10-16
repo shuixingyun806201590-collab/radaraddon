@@ -218,6 +218,12 @@ public final class RcwsFeedCapture {
     public static void onStage(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) return;
         if (!capturing) return;
+        if (wantThermal) {
+            // The feed is copied here, before GameRenderer's end-of-level thermal composite would run, and the
+            // FLIR listener at this same stage may come after this one: build the heat mask and composite now.
+            com.yourname.radaraddon.client.LaserPodFlirEffects.onWorldStage(event);
+            com.yourname.radaraddon.client.LaserPodFlirEffects.composite(event.getPartialTick());
+        }
         finishHijack(Minecraft.getInstance(), true);
     }
 

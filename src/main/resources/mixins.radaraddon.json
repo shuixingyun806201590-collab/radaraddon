@@ -107,6 +107,7 @@
         "mapsyncer.MixinMapSyncerBatchSize",
         "mapsyncer.MixinMapSyncerApplyLimit",
         "MixinAbstractArrowMunitionLife",
+        "MixinProjectileImpactSnapshot",
         "MixinEntityFlameOverheat",
         "MixinEntityMunitionPickable",
         "MixinBlockStateWeakFire",

@@ -21,9 +21,11 @@ public class RcwsStationMenu extends AbstractContainerMenu {
 
     private final BlockPos pos;
     private final BlockPos scope;
+    private final Player owner;
 
     public RcwsStationMenu(int id, Inventory inventory, BlockPos station, BlockPos scope) {
         super(RadarAddonMod.RCWS_MENU.get(), id);
+        this.owner = inventory.player;
         this.pos = station == null ? BlockPos.ZERO : station.immutable();
         this.scope = scope == null ? BlockPos.ZERO : scope.immutable();
     }
@@ -72,6 +74,16 @@ public class RcwsStationMenu extends AbstractContainerMenu {
         }
         if (!(seat instanceof AirborneRadarBlockEntity) && !(seat instanceof AirborneFcrBlockEntity)) return false;
         return NetworkGuards.isPlayerNear(player, player.level(), scope, NetworkGuards.DEFAULT_BLOCK_RANGE);
+    }
+
+    /** Server side, once per tick while open: deliver the station's state (and a held lock's velocity). */
+    @Override
+    public void broadcastChanges() {
+        super.broadcastChanges();
+        if (owner instanceof net.minecraft.server.level.ServerPlayer sp) {
+            RcwsStationBlockEntity station = stationOf(sp);
+            if (station != null) station.serviceSync();
+        }
     }
 
     @Override

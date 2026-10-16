@@ -21,6 +21,10 @@
         {
           "name": "SceneDepth",
           "id": "scene:depth"
+        },
+        {
+          "name": "DhDepth",
+          "id": "scene:depth"
         }
       ],
       "uniforms": [

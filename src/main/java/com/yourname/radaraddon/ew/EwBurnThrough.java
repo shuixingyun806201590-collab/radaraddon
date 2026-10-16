@@ -58,4 +58,11 @@ public final class EwBurnThrough {
     public static double decoyOffsetM(float effect) {
         return 40.0 + 120.0 * Mth.clamp(effect, 0f, 1f);
     }
+
+    /** Lock-path burn-through. Display lamps that pass closing 0 never reach this threshold. */
+    public static boolean lockBurn(Vec3 radarPos, Vec3 targetPos, Vec3 targetVel) {
+        if (radarPos == null || targetPos == null) return false;
+        double distance = radarPos.distanceTo(targetPos);
+        return epGst(distance, closing(radarPos, targetPos, Vec3.ZERO, targetVel), man39(targetVel)) < 0.28f;
+    }
 }

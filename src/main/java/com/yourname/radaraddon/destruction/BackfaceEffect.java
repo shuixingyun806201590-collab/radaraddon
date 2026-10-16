@@ -32,7 +32,7 @@ public final class BackfaceEffect {
         Vec3 now=ship==null?null:VsPhysics.pointToWorld(ship,job.bfCenter,false);
         if(now==null)ship=null;
         Vec3 back=now!=null?now:centre.add(frame.worldOffset(job.bfCenter));
-        Vec3 dir=job.request.direction().normalize();
+        Vec3 dir=job.request.incident().normalize(); // set: bfPending required it
         int hit=applyEntities(level,job,frame,ship,back,dir);
         int soft=0;for(var bits:job.bfSoft.values())soft+=bits.cardinality();
         // One line per effect at the moment it fires; the job's trace line (bf=R/k) only comes once the rays are done.

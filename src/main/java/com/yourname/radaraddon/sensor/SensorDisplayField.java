@@ -53,7 +53,7 @@ public final class SensorDisplayField {
                 clutOut.add(new ClutterSample(a, r, (int) (p * 255)));
             }
         }
-        return new RadarFrame(out, clutOut, fresh.quality, fresh.illuminates);
+        return new RadarFrame(out, clutOut, fresh.quality, fresh.illuminates, fresh.jam);
     }
 
     public void clear() {

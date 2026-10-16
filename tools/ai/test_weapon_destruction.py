@@ -39,6 +39,12 @@ public record BlockPos(int x,int y,int z){
  public long asLong(){return ((long)x&0x3ffffff)<<38|((long)z&0x3ffffff)<<12|((long)y&0xfff);}
  public static BlockPos of(long p){return new BlockPos((int)(p>>38),(int)(p<<52>>52),(int)(p<<26>>38));}
 }''',
+'net/minecraft/core/Direction.java': '''package net.minecraft.core;
+public enum Direction {
+ DOWN(0,-1,0),UP(0,1,0),NORTH(0,0,-1),SOUTH(0,0,1),WEST(-1,0,0),EAST(1,0,0);
+ private final int x,y,z; Direction(int x,int y,int z){this.x=x;this.y=y;this.z=z;}
+ public int getStepX(){return x;} public int getStepY(){return y;} public int getStepZ(){return z;}
+}''',
 'net/minecraft/world/phys/AABB.java': '''package net.minecraft.world.phys;
 import net.minecraft.core.BlockPos;
 public class AABB {
@@ -120,7 +126,9 @@ public class DestructionTest {
  }
  static DestructionJob coreJob(double power,boolean weapon,Vec3 shot){
   Vec3 p=new Vec3(-.25,.5,.5);
-  var j=new DestructionJob(new DestructionRequest(new UUID(9,9),weapon?new UUID(5,5):null,null,17,p,shot,new WarheadDestructionProfile(power,Math.min(48,power*1.6),1536,0)),0);
+  // FX-02: a fixture with a shot line is a projectile travelling along it, so the line is also its incident.
+  Vec3 incident=shot==null||shot.lengthSqr()<1e-12?null:shot.normalize();
+  var j=new DestructionJob(new DestructionRequest(new UUID(9,9),weapon?new UUID(5,5):null,null,17,p,shot,new WarheadDestructionProfile(power,Math.min(48,power*1.6),1536,0),incident),0);
   j.domains.add(DestructionDomain.terrain(level,p));return j;
  }
  // OP-01 scene: a stack of block layers x=0..n-1 across |y|,|z|<=6, hit from -x at (-.25,.5,.5); air behind.
@@ -132,7 +140,9 @@ public class DestructionTest {
  static void put(Map<Long,double[]> w,int x,int y,int z,double t,double hardness,boolean fluid){w.put(new net.minecraft.core.BlockPos(x,y,z).asLong(),new double[]{t,hardness,fluid?1:0,0});}
  static DestructionJob bfJob(double power,boolean source,Vec3 shot,boolean core){
   Vec3 p=new Vec3(-.25,.5,.5);
-  var j=new DestructionJob(new DestructionRequest(new UUID(11,(long)(power*100)),source?new UUID(5,5):null,null,17,p,shot,new WarheadDestructionProfile(power,Math.min(48,power*1.6),1536,0)),0);
+  // FX-02: a fixture with a shot line is a projectile travelling along it, so the line is also its incident.
+  Vec3 incident=shot==null||shot.lengthSqr()<1e-12?null:shot.normalize();
+  var j=new DestructionJob(new DestructionRequest(new UUID(11,(long)(power*100)),source?new UUID(5,5):null,null,17,p,shot,new WarheadDestructionProfile(power,Math.min(48,power*1.6),1536,0),incident),0);
   j.domains.add(DestructionDomain.terrain(level,p));if(!core)j.corePending=false;return j;
  }
  /** Step through core and backface only (rays not started). Returns how often the service would have fired the effect. */
@@ -324,7 +334,15 @@ public class DestructionTest {
   // 5 no source / no direction / contact / unbreakable in front
   var s5=new WeaponDestructionService();s5.world=stack(4,9,2);
   check(!bfJob(18,false,px,false).bfPending,"op01-5 no source");
-  check(!bfJob(18,true,Vec3.ZERO,false).bfPending&&!bfJob(18,true,null,false).bfPending&&bfJob(18,true,Vec3.ZERO,false).bfWhy.equals("nodir"),"op01-5 no direction");
+  check(!bfJob(18,true,Vec3.ZERO,false).bfPending&&!bfJob(18,true,null,false).bfPending&&bfJob(18,true,Vec3.ZERO,false).bfWhy.equals("noincident"),"op01-5 no direction");
+  // FX-02 hand-over: a cone direction without a known incident never triggers (Astra OP01-B1); the incident decides the axis.
+  Vec3 hit5=new Vec3(-.25,.5,.5);
+  var noInc=new DestructionJob(new DestructionRequest(new UUID(11,99),new UUID(5,5),null,17,hit5,px,new WarheadDestructionProfile(18,28.8,1536,0)),0);
+  check(!noInc.bfPending&&noInc.bfWhy.equals("noincident"),"op01 fx02: direction without incident does not trigger "+noInc.bfWhy);
+  var sCone=new WeaponDestructionService();sCone.world=stack(4,9,3);
+  var coneBf=new DestructionJob(new DestructionRequest(new UUID(11,98),new UUID(5,5),null,17,hit5,new Vec3(0,0,1),new WarheadDestructionProfile(18,28.8,1536,0),px),0);
+  coneBf.domains.add(DestructionDomain.terrain(level,hit5));coneBf.corePending=false;
+  check(runBf(coneBf,sCone,100000)==1&&coneBf.bfCenter.x==4.5&&coneBf.bfCenter.z==.5,"op01 fx02: the backface walks the incident (x), not the cone direction (z)");
   check(bfJob(18,false,px,false).bfWhy.isEmpty(),"op01 trace: no source is not a candidate");
   var jContact=bfJob(18,true,px,false);jContact.contact=true;jContact.ray=jContact.request.profile().rays();
   for(int i=0;i<1000&&!jContact.step(s5,level);i++)check(!jContact.bfFire,"op01-5 contact never fires");
@@ -380,6 +398,62 @@ public class DestructionTest {
   check(groundThrough!=null&&groundThrough.contains(" bf=-:through "),"op01 trace: untriggered ground hit names the reason "+groundThrough);
   check(DestructionTrace.line("a",0,0,0,18,1536,"","",50,0,0,0,30,0,3,95,9,0,2,0,0,"nostack")==null
    &&DestructionTrace.line("a",0,0,0,10,1536,"","",50,0,0,0,30,0,3,95,9,0,2,0,0,"")==null,"op01 trace: air bursts and non-candidates stay silent");
+  // ---- FX-02 impact snapshot ----
+  // 1 oblique graze (Astra's counter-example): the motion segment enters through the top, not the left side.
+  var graze=ImpactGeometry.segmentEntry(new Vec3(-2,2,.5),new Vec3(1,.9,.5),0,0,0);
+  check(graze!=null&&graze.face()==net.minecraft.core.Direction.UP&&Math.abs(graze.point().x-8.0/11)<1e-6&&Math.abs(graze.point().y-1)<1e-9&&Math.abs(graze.point().z-.5)<1e-9,"fx02-1 oblique graze enters the top face at (.72727,1,.5)");
+  Vec3 stand=ImpactGeometry.standoff(graze.point(),graze.face());
+  check(Math.abs(stand.x-8.0/11)<1e-6&&Math.abs(stand.y-1.25)<1e-9&&Math.abs(stand.z-.5)<1e-9,"fx02-1 standoff 0.25 along the face normal");
+  Vec3 oldGuess=ImpactGeometry.entry(new Vec3(-2,2,.5),0,0,0);
+  System.out.println("fx02 oblique: segmentEntry="+graze.face()+" "+graze.point().x+","+graze.point().y+" old entry="+oldGuess.x+","+oldGuess.y+","+oldGuess.z);
+  check(oldGuess.x<0,"fx02-1 the old guess lands outside the left face (for the record)");
+  var straight=ImpactGeometry.segmentEntry(new Vec3(.5,3,.5),new Vec3(.5,-1,.5),0,0,0);
+  check(straight!=null&&straight.face()==net.minecraft.core.Direction.UP&&Math.abs(straight.point().y-1)<1e-9,"fx02-1 square top hit");
+  var sideHit=ImpactGeometry.segmentEntry(new Vec3(3,.5,.5),new Vec3(-1,.5,.5),0,0,0);
+  check(sideHit!=null&&sideHit.face()==net.minecraft.core.Direction.EAST&&Math.abs(sideHit.point().x-1)<1e-9,"fx02-1 square side hit from +x");
+  var corner=ImpactGeometry.segmentEntry(new Vec3(-1,2,.5),new Vec3(1,0,.5),0,0,0);
+  check(corner!=null&&corner.face()==net.minecraft.core.Direction.WEST&&Math.abs(corner.point().x)<1e-9&&Math.abs(corner.point().y-1)<1e-9,"fx02-1 edge tie takes x first");
+  var corner3=ImpactGeometry.segmentEntry(new Vec3(-1,2,-1),new Vec3(1,0,1),0,0,0);
+  check(corner3!=null&&corner3.face()==net.minecraft.core.Direction.WEST,"fx02-1 corner tie takes x first");
+  check(ImpactGeometry.segmentEntry(new Vec3(.5,.5,.5),new Vec3(.5,-2,.5),0,0,0)==null,"fx02-1 start inside the block: null");
+  check(ImpactGeometry.segmentEntry(new Vec3(-2,5,.5),new Vec3(1,4,.5),0,0,0)==null,"fx02-1 segment misses: null");
+  check(ImpactGeometry.segmentEntry(new Vec3(-3,.5,.5),new Vec3(-2,.5,.5),0,0,0)==null,"fx02-1 segment stops short: null");
+  check(ImpactGeometry.segmentEntry(new Vec3(-28672000.5,70,12288000.5),new Vec3(-28672000.5,60,12288000.5),-28672001,64,12288000)!=null,"fx02-1 shipyard-scale coordinates");
+  // 2 incident choice
+  var snapV=new ImpactSnapshot(new Vec3(3,-1.1,0),null,null,null,100);
+  Vec3 inc=ImpactIncident.resolve(snapV,new Vec3(-.3,.11,0),100);
+  check(inc!=null&&inc.x>0&&Math.abs(inc.y/inc.x+1.1/3)<1e-9,"fx02-2 the snapshot beats the parent-reversed velocity");
+  Vec3 stale=ImpactIncident.resolve(snapV,new Vec3(-.3,.11,0),103);
+  check(stale!=null&&stale.x<0,"fx02-2 a stale snapshot (3 ticks) falls back to the current velocity");
+  Vec3 tiny=ImpactIncident.resolve(new ImpactSnapshot(new Vec3(1e-5,0,0),null,null,null,100),new Vec3(0,-2,0),100);
+  check(tiny!=null&&tiny.y<-.99,"fx02-2 a near-zero snapshot velocity falls back to the current velocity");
+  check(ImpactIncident.resolve(new ImpactSnapshot(new Vec3(1e-5,0,0),null,null,null,100),new Vec3(1e-5,0,0),100)==null&&ImpactIncident.resolve(null,null,100)==null,"fx02-2 both near zero: null");
+  // 3 cone direction != flight direction: the core counts layers along the incident, not along direction
+  var coneSvc=new WeaponDestructionService();coneSvc.toughness=9;coneSvc.rawHardness=true;coneSvc.hardness=40;
+  Vec3 hitP=new Vec3(-.25,.5,.5);
+  var coneJob=new DestructionJob(new DestructionRequest(new UUID(9,10),new UUID(5,5),null,17,hitP,new Vec3(0,0,1),
+   new WarheadDestructionProfile(18,Math.min(48,18*1.6),1536,0),new Vec3(1,0,0)),0);
+  coneJob.domains.add(DestructionDomain.terrain(level,hitP));finish(coneJob,coneSvc,512,false);
+  java.util.function.IntPredicate coneAt=x->coneSvc.damage.entrySet().stream().anyMatch(e->e.getKey().pos().getX()==x&&e.getKey().pos().getY()==0&&e.getKey().pos().getZ()==0&&e.getValue()>=90);
+  System.out.println("fx02 cone!=flight: axis broken x0..3="+coneAt.test(0)+","+coneAt.test(1)+","+coneAt.test(2)+","+coneAt.test(3));
+  check(coneAt.test(0)&&coneAt.test(1)&&coneAt.test(2)&&!coneAt.test(3),"fx02-3 core goes three layers deep along the flight (x), cone direction (z) ignored");
+  // 4 centre choice
+  var snapHit=new ImpactSnapshot(new Vec3(3,-1.1,0),new Vec3(8.0/11,1,.5),net.minecraft.core.Direction.UP,new net.minecraft.core.BlockPos(0,0,0),100);
+  Vec3 c4=ImpactIncident.center(snapHit,new Vec3(0,0,0));
+  check(c4!=null&&Math.abs(c4.y-1.25)<1e-9&&Math.abs(c4.x-8.0/11)<1e-9,"fx02-4 hit near the submitted corner: standoff centre");
+  check(ImpactIncident.center(snapHit,new Vec3(5,0,0))==null,"fx02-4 hit 4+ blocks away: another event, null");
+  check(ImpactIncident.center(new ImpactSnapshot(new Vec3(1,0,0),new Vec3(0,.5,.5),null,null,100),new Vec3(0,0,0))==null,"fx02-4 no face: null");
+  // 5 checkpoint
+  var saved5=DestructionJob.load(coneJob.save(),level);
+  check(saved5.request.incident()!=null&&saved5.request.incident().x==1&&saved5.request.incident().z==0,"fx02-5 incident survives a checkpoint");
+  var oldSave=new DestructionJob(new DestructionRequest(new UUID(9,11),new UUID(5,5),null,17,hitP,new Vec3(1,0,0),new WarheadDestructionProfile(18,28.8,1536,0)),0);
+  check(DestructionJob.load(oldSave.save(),level).request.incident()==null,"fx02-5 a save without incident reads null (old saves)");
+  // 6 store
+  var store=new ImpactSnapshotStore<String>(new HashMap<>());
+  store.put("a",snapV);
+  check(store.take("a",101)==snapV&&store.take("a",101)==null,"fx02-6 take removes");
+  store.put("b",snapV);check(store.take("b",103)==null&&store.size()==0,"fx02-6 stale reads null and is dropped");
+  store.put("c",snapV);store.clear();check(store.size()==0&&store.take("c",100)==null,"fx02-6 clear empties");
   System.out.println("PASS "+checks+" actual-job/math/codec assertions; cells="+baseline.damage.size()+" upper/lower="+upper/lower+" front/back="+front/back);
  }
 }'''
@@ -405,7 +479,7 @@ def main():
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(source, encoding='utf-8')
         package = Path('com/yourname/radaraddon/destruction')
-        for name in ['DamageCellRef','DestructionCell','DestructionDomain','DestructionMath','DestructionRayHit','DestructionRequest','DestructionTrace','WarheadDestructionProfile','DestructionJob','ImpactGeometry','BackfaceMath','BackfaceFxPayload']:
+        for name in ['DamageCellRef','DestructionCell','DestructionDomain','DestructionMath','DestructionRayHit','DestructionRequest','DestructionTrace','WarheadDestructionProfile','DestructionJob','ImpactGeometry','BackfaceMath','BackfaceFxPayload','ImpactFace','ImpactSnapshot','ImpactSnapshotStore','ImpactIncident']:
             (root / package / (name+'.java')).write_text((ROOT/'src/main/java'/package/(name+'.java')).read_text(encoding='utf-8'), encoding='utf-8')
         (root/package/'DestructionTest.java').write_text(HARNESS,encoding='utf-8')
         sources = [str(p) for p in root.rglob('*.java')]

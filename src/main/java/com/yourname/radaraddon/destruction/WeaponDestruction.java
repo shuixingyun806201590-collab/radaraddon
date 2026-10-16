@@ -57,7 +57,10 @@ public final class WeaponDestruction {
         if(source!=null&&TaovNukeStrike.isNuclearWarhead(source))return false;
         boolean blocksAllowed=source==null||com.yourname.radaraddon.radionet.MiluStrikeOps.mayBreak(source);
         if(!Double.isFinite(center.x)||!Double.isFinite(center.y)||!Double.isFinite(center.z))return false;
-        center=ImpactPoint.refine(level,source,center);
+        // FX-02: a collision snapshot gives the true hit face and the pre-impact velocity; without one, the old guess.
+        ImpactSnapshot snap=source==null?null:ImpactSnapshots.take(source,level.getGameTime());
+        Vec3 snapped=snapshotCenter(level,snap,center);
+        center=snapped!=null?snapped:ImpactPoint.refine(level,source,center);
         Object ship=com.yourname.radaraddon.vs2.VsPhysics.shipAt(level,net.minecraft.core.BlockPos.containing(center));
         if(ship!=null){
             Vec3 dir=direction.lengthSqr()>1e-12?com.yourname.radaraddon.vs2.VsPhysics.directionToWorld(ship,direction,false):direction;
@@ -65,12 +68,14 @@ public final class WeaponDestruction {
             if(center==null)return false;
             if(dir!=null)direction=dir;
         }
+        Vec3 incident=null;
         if(source!=null){
             // World-space flight direction at impact: the shot line for the direct-hit core's armour thickness and,
             // for missiles, the jet traced before the blast rays (DestructionJob). Plain HE ignores it (directional 0).
-            Vec3 v=source.getDeltaMovement();
-            if(v!=null&&v.lengthSqr()>1e-6){
-                if(direction.lengthSqr()<1e-12)direction=v.normalize();
+            // Pre-impact snapshot first: by now AbstractArrow may have reversed (refused hurt) or replaced it.
+            incident=worldVector(level,source,ImpactIncident.resolve(snap,source.getDeltaMovement(),level.getGameTime()));
+            if(incident!=null){
+                if(direction.lengthSqr()<1e-12)direction=incident;
                 double jet=profile.penetration()>0?0:WarheadPenetration.of(source,profile.power());
                 if(jet>0)profile=profile.withPenetration(jet);
             }
@@ -80,7 +85,30 @@ public final class WeaponDestruction {
         UUID id=childEvent!=null?childEvent:sourceId==null?UUID.randomUUID():UUID.nameUUIDFromBytes((sourceId+":main-blast").getBytes(StandardCharsets.UTF_8));
         UUID owner=source instanceof Projectile projectile&&projectile.getOwner()!=null?projectile.getOwner().getUUID():null;
         long seed=DestructionMath.mix(id.getMostSignificantBits()^id.getLeastSignificantBits());
-        return WeaponDestructionService.get(level).submit(level,new DestructionRequest(id,sourceId,owner,seed,center,direction,profile),true,blocksAllowed);
+        return WeaponDestructionService.get(level).submit(level,new DestructionRequest(id,sourceId,owner,seed,center,direction,profile,incident),true,blocksAllowed);
+    }
+    /**
+     * Snapshot centre in the snapshot's frame (shipyard for a ship hit), or null. Entries hand over either a
+     * shipyard block corner or an already converted world point, so the submitted point is moved into the
+     * snapshot's frame before the distance check.
+     */
+    private static Vec3 snapshotCenter(ServerLevel level,ImpactSnapshot snap,Vec3 submitted){
+        if(snap==null||snap.hit()==null||snap.face()==null||snap.blockPos()==null)return null;
+        Object ship=com.yourname.radaraddon.vs2.VsPhysics.shipAt(level,snap.blockPos());
+        Vec3 compare=submitted;
+        if(ship!=null&&com.yourname.radaraddon.vs2.VsPhysics.shipAt(level,net.minecraft.core.BlockPos.containing(submitted))==null){
+            compare=com.yourname.radaraddon.vs2.VsPhysics.pointToLocal(ship,submitted,false);
+            if(compare==null)return null;
+        }
+        return ImpactIncident.center(snap,compare);
+    }
+    /** A projectile dragged into a ship's shipyard flies in ship coordinates; its velocity goes to world here. */
+    private static Vec3 worldVector(ServerLevel level,Entity source,Vec3 v){
+        if(v==null)return null;
+        Object ship=com.yourname.radaraddon.vs2.VsPhysics.shipAt(level,net.minecraft.core.BlockPos.containing(source.position()));
+        if(ship==null)return v;
+        Vec3 w=com.yourname.radaraddon.vs2.VsPhysics.directionToWorld(ship,v,false);
+        return w==null||w.lengthSqr()<1e-12?null:w.normalize();
     }
     /** Call only after safe-drop/fuse checks. Protects all effects of a terminal event, not just blocks. */
     public static boolean beginTerminal(Entity source){

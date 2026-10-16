@@ -384,6 +384,11 @@ public final class MunitionRuntime {
             }
         }
         r.committing=true; r.terminated=true; // Guard precedes any reentrant explosion callbacks.
+        // FX-02: pre-impact velocity and true hit face, before the state is written back and the entity's own
+        // onHitEntity (refused hurt reverses the velocity) runs inside the impact callback.
+        com.yourname.radaraddon.destruction.ImpactSnapshots.fromRuntime(level,r.representation,
+            new Vec3(r.state.velocityX/20,r.state.velocityY/20,r.state.velocityZ/20),
+            r.contact==null?null:r.contact.from(),r.contact==null?null:r.contact.to(),r.contact==null?null:r.contact.hit());
         RepresentationAdapter.apply(r.representation,r);
         Vec3 p=r.impact;
         try {
