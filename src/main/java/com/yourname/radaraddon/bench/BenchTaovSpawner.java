@@ -59,11 +59,11 @@ public final class BenchTaovSpawner {
             Quaterniond rot = new Quaterniond().rotationY(Math.toRadians(-pose.headingDeg()));
             TaovAiBridge.forceTeleportTo(sl, r.id, pos, rot);
             TaovAiBridge.setShipStatic(r.id, true);
-            IffRegistry.set(sl, r.id, iff);
+            IffRegistry.setTransient(sl, r.id, iff);
             if (!TaovAiBridge.looksLikeAircraft(r.id)) {
                 RadarAddonMod.LOGGER.warn("[bench] spawned {} but not aircraft, releasing", pose.unit());
                 TaovAiBridge.release(r.id);
-                IffRegistry.set(sl, r.id, 0);
+                IffRegistry.setTransient(sl, r.id, 0);
                 return 0L;
             }
             return r.id;

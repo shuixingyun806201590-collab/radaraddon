@@ -302,7 +302,7 @@ public final class BenchRunner {
         for (int i = 0; i < liveIds.size(); i++) {
             long id = liveIds.get(i);
             try {
-                IffRegistry.set(level, id, 0);
+                IffRegistry.setTransient(level, id, 0);
             } catch (Exception ignored) {}
             try {
                 TaovAiBridge.release(id);
