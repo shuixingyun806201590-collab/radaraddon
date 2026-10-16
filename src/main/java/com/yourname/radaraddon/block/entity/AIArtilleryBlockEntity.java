@@ -122,6 +122,9 @@ public class AIArtilleryBlockEntity extends BlockEntity implements MenuProvider 
                 }
                 break;
         }
+        if (entity.state != 0 && entity.tickCounter % 10 == 0) {
+            entity.markUpdated();
+        }
     }
 
     private void scanForTarget(ServerLevel level) {
