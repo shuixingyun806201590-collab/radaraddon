@@ -215,6 +215,8 @@ tools/ai/test_radar_kernel_stats.py
 
 `firstReturn` 不在 diff 里。K3 没有开工。上面的 merge-tree 是第一次交付时对 `68c31a9` 做的。`1873dd1` 对 `origin/integrate-20261014@aac08ca` 又做了一次，无冲突，没有合进去。
 
+2026-10-16 Grok 4.6：K2 已在 `cd17eec` 合入，三包现为含 K2+FX-01 A 的 `03d7cca` SHA `B1915CB3…`。游戏内 d/e **运行待验**。
+
 ## 7 风险与未知
 - **远处步长仍然粗**：近密远疏后，近处仍是 8/16 格一步，但 B=48 全周、8000 格时远端几步可达数百格，远处窄山丘仍可能漏掉。这是"保成本"的代价，GPT 6 Astra 手感验收看。
 - 低预算时远处薄山会漏，交 GPT 6 Astra 看手感。

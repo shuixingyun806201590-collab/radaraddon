@@ -140,3 +140,10 @@ Early Warning build: Early Warning 1.0.0 build=d79d78ddb019 dirty=false protocol
 - 第 7 步：`latest.log:1073` 身份行与崩溃报告 `Early Warning build` 段都是 `d79d78ddb019`；崩溃报告模组表 `early-warning-1.0.0.jar | Early Warning | radaraddon | 1.0.0 | DONE`；旧存档 `新的世界` 正常进入。
 - 缺：船坞/保管库游戏内截图（用户补，不挡结论）；专用服未同步（已写明）。三包各留一个 `radar-standalone-1.5.5.jar.integrate.bak`，Forge 不加载，下次部署顺手删。
 - 之后：整合线已从 `d79d78d` 走到 `2702135`（K1、R3、UI-002、UI-001、R6、EW-09），下一次按本卡流程重新部署。
+
+**2026-10-16 再部署（Grok 4.6，FX-01 A 合入后）**
+- `D:/5-deploy` detach `03d7cca1ad48`，porcelain 构建前空；`reobfJar --offline`+sealCores BUILD SUCCESSFUL 2m 48s。
+- jar 58504688 SHA256 `B1915CB34418726CD425DE58ED7BA1BFB490D4847E2BF9BC51C0859B5C9BCB07`；`commit=03d7cca1ad48 dirty=false`。协议 main=356 eo=4 munition=6 ext=1 rcws=2 fleet=1。
+- 三包覆盖（海猴/TAOV2/2.3c），hash 核对一致；删 `.b5f3702.bak` `.ew02.bak` `.integrate.bak`。覆盖原 9d85b74。
+- 海猴 `config/bons_and_furious.properties` 16 个 `valkyrien_*` true→false。TAOV2/2.3c 无该文件。
+- deploy-log 仅该文件提交 `74355ba` 已推 `integrate-20261014`。第 7 步身份行 **运行待验**。专用服未同步。
