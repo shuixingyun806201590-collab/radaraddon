@@ -3,7 +3,7 @@
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 > 报告与事实不符、删验收、没推送说推送，扣分比返工重。
 
-- 状态：草稿（2026-10-16 Opus 写），待 Fable 审卡；开工前置：TEST-01 合入整合线
+- 状态：修后开工（2026-10-16 Fable 审卡：四处见第 8 段，改完 Fable 看第 3 段 A/B 与不许碰）；开工前置：TEST-01 合入整合线
 - 来源：用户 2026-10-16："屏幕截图看现在在干什么这个思路也挺好，我追求完全自动化"，同时"不和我抢鼠标"
 - 执行：Grok 4.7 / xhigh（本机）；允许替代：无
 - 准入：TEST-01 已合入；本机能用启动器导出整合包的启动命令；能推送 GitHub；做不到不许接
@@ -108,3 +108,11 @@
 - 第二批：6e 挂架进镜、EW-04 吊舱画面、EW-05 V 键/GPS、OP-01 背面特效、UI-001/UI-002 截图对比。
 
 ## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）
+
+**审卡 2026-10-16 Fable 5.1 / 最高：修后开工。** 第 2 段三条原版事实（`Screenshot.grab` 读主帧缓冲、`pauseOnLostFocus:false`、`--quickPlayMultiplayer`）按 1.20.1 属实，卡已要求执行者本机再核；R6 `:154` 的键鼠注入失效属实。设计原则对：只走游戏接口、只用 `Screenshot.grab`、代码能断言的不靠看图、同一时刻一个客户端。与 FX-02 同改 `mixins.radaraddon.json`（accessor/Mixin 条目），谁后合谁解；其余无文件交集。四处改：
+1. 第 3 段 A `tp` "直接设置玩家位置" → 客户端改自己的坐标会被服务器纠正，不算传送 → `tp` 一律经 `server /tp @s x y z [yaw pitch]`（玩家是 OP），`wait_until` 玩家位置到位；`fly on` 保留客户端设 `abilities.flying` + `onUpdateAbilities()`（创造模式下服务器接受，这正是双击空格发的包），`gamemode` 也走 `server`。
+2. 第 3 段 A `hover_slot` "用 accessor 设置悬停格" → `AbstractContainerScreen.render` 每帧按鼠标坐标重算 `hoveredSlot`，只设字段下一帧就被覆盖 → 改成测试模式 Mixin 改写 `render(GuiGraphics,int mouseX,int mouseY,float)` 的入参为目标格中心（`ModifyArgs`/`ModifyVariable`），不设字段、不动光标；第 7 段"做不到就只断言 `getTooltipLines`"的出口保留。
+3. 第 3 段 B / 第 7 段"不抢焦点" → 候选里缺最干净的一种：测试模式 Mixin 在 `com.mojang.blaze3d.platform.Window` 创建窗口前 `glfwWindowHint(GLFW_FOCUS_ON_SHOW, GLFW_FALSE)`（并视情况 `GLFW_FOCUSED=FALSE`），窗口显示时不夺前台；把它列为第一选项，Sandbox/RDP 作最后手段。
+4. 不许碰清单 → 把"不发系统键鼠事件"写成可核的禁用名单：`java.awt.Robot`、`GLFW.glfwSetCursorPos`、`glfwFocusWindow`、JNA/`user32` 调用、`SendInput`，审查者 grep 核对（自检已有一条，加到不许碰里让执行者开工就知道）。
+非阻塞：验收 4"持续打字不受影响"的证据写成"执行者在记事本里打一段字，贴文件内容与测试结果同时间戳"即可；验收 6 更新 R6 卡第 6 段属文档，不碰代码；`live/` 每 5 秒写盘一张 1280×720 PNG，客户端线程压缩约几十毫秒，测试用可接受，正式包无开关不生效。
+

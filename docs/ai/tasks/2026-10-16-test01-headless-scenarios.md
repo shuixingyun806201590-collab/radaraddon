@@ -3,7 +3,7 @@
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 > 报告与事实不符、删验收、没推送说推送，扣分比返工重。
 
-- 状态：草稿（2026-10-16 Opus 写），待 Fable 审卡
+- 状态：修后开工（2026-10-16 Fable 审卡：六处见第 8 段，改完 Fable 看第 3 段 B/E/H 与验收 13）
 - 来源：用户 2026-10-16："Grok 控制电脑进游戏测试，鼓励，但太笨、只能同时测一个、还抢鼠标"；追加："还能实时读 log，速度再快点；它不知道创造模式要先开飞行；召唤的抛射物全卡安全距离"。目标是游戏内验收不再靠键鼠注入，且快、可实时观察
 - 执行：Grok 4.7 / xhigh（本机，要装服务端、开多实例）；允许替代：无
 - 准入：本机 `D:/5` 能 `compileJava --offline`、`reobfJar --offline`（含 sealCores）；能装 Forge 1.20.1-47.3.32 服务端；有 Python 3；能推送 GitHub；做不到不许接
@@ -140,3 +140,13 @@
 - 后续第二批场景：EW-06（保险，需要假玩家当船主和攻击者）、FX-02 的入射方向用例、OP-01 背面效果、K2 游戏内检查 d/e。
 
 ## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）
+
+**审卡 2026-10-16 Fable 5.1 / 最高：修后开工。** 事实核对（`03d7cca`）：`BreadMissileVsSafety.isArmed :803-825` 顺序是 AAM 近炸保险 → `AamDropSafe.isDud` → `BombDropSafe.inFuse`（`BombDropSafe.java:93`）→ `tickCount < armingTicks(entity)` → 嵌在发射舰 → 火箭巢例外 → 无发射舰时离出生点 ≥ `MIN_ARM_DISTANCE=12`（`:55`）；`ARMING_TICKS=25`（`:52`）是默认，实际按 `armingTicks(entity)` 取。`/radar_destruction status`（`DestructionDiagnostics.java:15`）、`/radar_diag shipdamage|kernel`（`RadarDiagCommands.java:33-38`，卡写 :32 差一行）都在。`VsPhysics` 有 `shipAt :21`、`shipById :60`、`setStatic :127`、`applyForce :187/198`、`applyDeltaV :236`。R6 卡第 6 段 `:154` 确有"键鼠注入无效"。与 EW-11：`bench/`、`/radar_bench` 不碰，不重复；与 VS-01/K3 无文件交集；与 FX-02 都要改 `mixins.radaraddon.json`（各自追加一行，谁后合谁解），OP-01 不碰 testkit。设计方向对：开关不注册、权限 4、不绕保险、事件流、常驻实例、删除范围限死，都写到了。六处改：
+1. 第 3 段 B `fire` → **速度单位和 standoff 公式没写单位**：`push` 用格/秒，`fire vel` 没说。定为 `vel` 以格/拍计（抛射物 `setDeltaMovement` 的单位），standoff = `max(12, vel×(armingTicks(实体)+5)) + 4`，`armingTicks` 读 `BreadMissileVsSafety.armingTicks(entity)` 而不是写死 25；下落类再加 `BombDropSafe` 引信对应的下落距离。
+2. 第 3 段 F `ew03_moving_ship` → 用了未定义的动词 `aim` → 改成 `fire … at ship <别名> <bx> <by> <bz>`。
+3. 第 3 段 H "模板存档预先生成好这些地块的区块" → 没写谁生成、怎么生成 → 二选一写死：平地世界按需生成（去掉预生成要求，`wait_ready` 已覆盖区块就绪），或 `prepare` 时用 `/forceload add` 逐地块预生成后再 `remove`；推荐前者。
+4. 验收 13 "`sprint=true` 与默认各跑一次 `ew03_moving_ship`，被击格完全一致" → 活船物理本身跨次不可复现，默认模式自己跑两次也未必一致，这条会把加速冤枉掉或放过 → 改成：先默认跑两次取"跑间差异"作底线；加速用 `ew03_frozen_ship`（冻船，确定性）要求被击格完全一致，`ew03_moving_ship` 只要求断言结果一致且差异不大于默认的跑间差异。
+5. 第 3 段 E `eula.txt` → 脚本替用户写 `eula=true` 不合适 → 改成 `prepare --accept-eula` 由用户显式传，不传就停下提示；第 6 段不用再"注明用途"。
+6. 第 3 段 E 删除范围 → "检查路径在 `<base>/instances/` 下"要先 `resolve()` 真实路径（Windows 联接/符号链接）再比前缀，且 `--base` 不得落在三个整合包目录或 `D:/5` 之内（启动时检查并拒绝）。
+非阻塞：`events.jsonl` 每事件刷盘在服务端线程，测试用可接受；`cmd` 动词以服务器身份执行任意命令，只在开关+权限 4 下可用，合规；EW-11 的 `/radar_bench` 要求执行者本人在场景维度，以后要让它跑在本框架上得先改它的拒绝条件（第 7 段已记"本卡不做"，保留）。
+
