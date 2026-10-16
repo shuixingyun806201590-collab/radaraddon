@@ -167,7 +167,7 @@ public final class DestructionJob {
             double front=back==null?0:armourInFront(service,level,frame,centre,back,shot!=null?r:d);
             if(Double.isNaN(front)){waits++;return false;}
             cell.dose+=DestructionMath.coreLayerDose(request.profile().power(),d,r,front,cell.toughness);
-            if(cell.dose>=10*cell.toughness)cell.bored=true;
+            if(cell.dose>0&&cell.dose>=10*cell.toughness)cell.bored=true;
         }
         coreIndex++;return false;
     }
@@ -203,6 +203,8 @@ public final class DestructionJob {
         double budget=request.profile().penetration();
         for(var hit:hits){
             var cell=hit.cell();
+            // Already holed by the direct-hit core: the jet passes through without paying for it again.
+            if(cell.bored)continue;
             if(cell.fluid){budget-=2*hit.length();if(budget<=0)break;continue;}
             if(cell.hardness>=Double.MAX_VALUE)break;
             double tough=Math.max(1,cell.toughness),cost=DestructionMath.jetCost(cell.toughness,hit.length());
