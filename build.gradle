@@ -161,6 +161,71 @@ sourceSets {
     sealtool {
         java.srcDir 'tools/seal'
     }
+    // Sibling source set for the opt-in core obfuscator. Kept apart from sealtool so
+    // the default deploy flow (compileSealtoolJava -> sealCores) never needs ASM.
+    obftool {
+        java.srcDir 'tools/seal/obf'
+    }
+}
+
+// ASM for obfuscateCores, taken offline from ForgeGradle's own classpath (it already
+// loads ASM for reobf). No new remote dependency; resolved lazily so default builds
+// that never obfuscate do not touch it.
+def ewAsmFiles() {
+    def out = new LinkedHashSet<String>()
+    ['org.objectweb.asm.ClassReader', 'org.objectweb.asm.ClassWriter',
+     'org.objectweb.asm.ClassVisitor', 'org.objectweb.asm.Opcodes'].each { cn ->
+        try {
+            def loc = Class.forName(cn).protectionDomain?.codeSource?.location
+            if (loc != null) {
+                out.add(new File(loc.toURI()).absolutePath)
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+    if (out.isEmpty()) {
+        throw new GradleException('obfuscateCores: ASM not found on the Gradle/ForgeGradle classpath; cannot obfuscate offline')
+    }
+    return files(out.toList())
+}
+
+// Lazy ASM on the obftool compile classpath; only realised when obfuscateCores runs.
+sourceSets.obftool.compileClasspath += files { ewAsmFiles() }
+
+tasks.named('compileObftoolJava').configure {
+    options.encoding = 'UTF-8'
+    options.release.set(17)
+}
+
+def ewObfuscateEnabled() {
+    return project.findProperty('ewObfuscate')?.toString() == 'true'
+}
+
+tasks.register('obfuscateCores', JavaExec) {
+    dependsOn tasks.named('compileObftoolJava')
+    mainClass.set('obftool.ObfuscateCores')
+    classpath = sourceSets.obftool.output + files { ewAsmFiles() }
+    doFirst {
+        def jarPaths = new LinkedHashSet<String>()
+        tasks.named('reobfJar').get().outputs.files.files.each { File f ->
+            if (f.name.endsWith('.jar')) {
+                jarPaths.add(f.absolutePath)
+            }
+        }
+        File libs = file("build/libs/early-warning-${project.version}.jar")
+        if (libs.exists()) {
+            jarPaths.add(libs.absolutePath)
+        }
+        if (jarPaths.isEmpty()) {
+            throw new GradleException('obfuscateCores: no jar')
+        }
+        def argList = ['--keep', file('tools/seal/obfuscate-keep.txt').absolutePath]
+        if (project.findProperty('ewObfuscateLines')?.toString() == 'true') {
+            argList += '--strip-lines'
+        }
+        args = argList + jarPaths.toList()
+        println('obfuscate ' + jarPaths)
+    }
 }
 
 tasks.named('compileJava').configure { dependsOn('writeSealKey') }
@@ -220,6 +285,19 @@ minecraft {
 }
 afterEvaluate {
     tasks.named('reobfJar').configure { finalizedBy('sealCores') }
+    // OPT-IN ONLY. Without -PewObfuscate=true the deploy flow is byte-for-byte today's:
+    // reobfJar -> sealCores, with obfuscateCores never in the graph. When enabled, slot
+    // obfuscateCores strictly between reobfJar and sealCores.
+    if (ewObfuscateEnabled()) {
+        tasks.named('obfuscateCores').configure {
+            dependsOn tasks.named('reobfJar')
+            mustRunAfter tasks.named('reobfJar')
+        }
+        tasks.named('sealCores').configure {
+            dependsOn tasks.named('obfuscateCores')
+            mustRunAfter tasks.named('obfuscateCores')
+        }
+    }
 }
 
 repositories {
