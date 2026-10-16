@@ -1530,5 +1530,9 @@
   "fleet.radaraddon.mk62_help": "Load onto the standard pylon. Arms 10 s after settling underwater; vessel radius 5 blocks.",
   "fleet.radaraddon.mk41_help": "One round per cell. Use ammo to load, sneak-use to select cell, empty hand for lid; redstone or radar fires.",
   "fleet.radaraddon.mine_armed": "Armed: proximity/contact triggers this mine",
-  "fleet.radaraddon.mine_waiting": "Unarmed: waiting for water and mooring/bottom. Sneak-empty-hand to recover"
+  "fleet.radaraddon.mine_waiting": "Unarmed: waiting for water and mooring/bottom. Sneak-empty-hand to recover",
+  "item.radaraddon.kh38mt": "Kh-38MT Imaging IR AGM",
+  "entity.radaraddon.kh38mt_missile": "Kh-38MT Imaging IR AGM",
+  "block.radaraddon.kh38mt_rack": "Regular Rack (Kh-38MT)",
+  "fleet.radaraddon.kh38mt_help": "Load on a regular rack. Fixed imaging IR seeker; optical acquisition or pod cue required. Radar/GPS cannot replace the optical contract."
 }

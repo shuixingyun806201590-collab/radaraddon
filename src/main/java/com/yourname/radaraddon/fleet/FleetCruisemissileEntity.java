@@ -13,6 +13,7 @@ public class FleetCruisemissileEntity extends CruisemissiletansheEntity {
     public FleetRound round(){
         if(getType()==FleetRegistry.ONIKS.get())return FleetRound.ONIKS;
         if(getType()==FleetRegistry.TERMIT.get())return FleetRound.TERMIT;
+        if(getType()==FleetRegistry.KH38MT.get())return FleetRound.KH38MT;
         if(getType()==FleetRegistry.ESSM.get())return FleetRound.ESSM;
         if(getType()==FleetRegistry.SM6.get())return FleetRound.SM6;
         return FleetRound.HARPOON;
@@ -38,7 +39,7 @@ public class FleetCruisemissileEntity extends CruisemissiletansheEntity {
      if(level().isClientSide)return;
      Vec3 p=com.yourname.radaraddon.destruction.BlastWorldPoint.worldOrNull(level(),hit);
      if(p==null){discard();return;}
-     if(round().airDefense()){NavalWarhead.explode(this,p,round().power);return;}
+     if(round().airDefense()||round()==FleetRound.KH38MT){NavalWarhead.explode(this,p,round().power);return;}
      com.yourname.radaraddon.bread.procedures.BombexplodeProcedure.execute(level(),p.x,p.y,p.z,this);
     }
 }

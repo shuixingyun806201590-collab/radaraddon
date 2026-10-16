@@ -7,6 +7,7 @@ tree=ast.parse((ROOT/'tools/ai/probe_flight_kernel.py').read_text(encoding='utf-
 names=next(ast.literal_eval(n.value) for n in ast.walk(tree) if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='names' for t in n.targets))
 names += ['MissileFlightProfile.java','fleet/FleetRound.java','fleet/FleetLaunchCourse.java','fleet/FleetAimCommand.java','fleet/SpikeAttackPath.java','guidance/SurfacePass.java','guidance/SurfacePassSnap.java','fleet/FleetTerrainCourse.java','fleet/FleetTerrainSampler.java','fleet/FleetTerrainResult.java','guidance/ProportionalNav.java','guidance/ProportionalNavCmd.java']
 STUBS={
+ "com/yourname/radaraddon/fleet/Kh38Mount.java":"package com.yourname.radaraddon.fleet;public class Kh38Mount{public static final double HALF_LENGTH=2.1;}",
  'org/jetbrains/annotations/Nullable.java':'package org.jetbrains.annotations; public @interface Nullable {}',
  'net/minecraft/world/phys/Vec3.java':'package net.minecraft.world.phys; public class Vec3 {\n public final double x,y,z;public static final Vec3 ZERO=new Vec3(0,0,0);\n public Vec3(double x,double y,double z){this.x=x;this.y=y;this.z=z;}\n public Vec3 add(double x,double y,double z){return new Vec3(this.x+x,this.y+y,this.z+z);} public Vec3 add(Vec3 v){return new Vec3(x+v.x,y+v.y,z+v.z);} public Vec3 subtract(Vec3 v){return new Vec3(x-v.x,y-v.y,z-v.z);}\n public Vec3 scale(double t){return new Vec3(x*t,y*t,z*t);}public double dot(Vec3 v){return x*v.x+y*v.y+z*v.z;}\n public double lengthSqr(){return dot(this);}public double length(){return Math.sqrt(lengthSqr());}\n public Vec3 normalize(){return length()<1e-12?ZERO:scale(1/length());}public double distanceTo(Vec3 v){return subtract(v).length();}\n public Vec3 cross(Vec3 v){return new Vec3(y*v.z-z*v.y,z*v.x-x*v.z,x*v.y-y*v.x);}\n}',
  'net/minecraft/world/entity/Entity.java':'package net.minecraft.world.entity; public class Entity {}',
@@ -114,7 +115,7 @@ public class FleetFlightProbe {
   for(FleetRound r:FleetRound.values())if(r!=FleetRound.MK62)for(int d=0;d<4;d++)for(double h:new double[]{64,256})run(r,(r==FleetRound.ONIKS||r.airDefense()),d,h);
   for(int i=0;i<14;i++){double[] v=FleetLaunchCourse.departure(i,0,1,0,0,-1,0);check(v[1]==1,"early target must not pitch into launcher");}
   double[] late=FleetLaunchCourse.departure(54,0,1,0,0,-1,0);check(late[1]==-1,"target controls after departure");
-  System.out.println("PASS 48 fleet powered flights + targeted departure gate");
+  System.out.println("PASS 56 fleet powered flights + targeted departure gate");
  }
 }
 '''

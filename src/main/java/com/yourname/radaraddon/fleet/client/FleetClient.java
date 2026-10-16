@@ -11,6 +11,7 @@ public final class FleetClient {
  @SubscribeEvent public static void renderers(EntityRenderersEvent.RegisterRenderers e){
   e.registerEntityRenderer(FleetRegistry.HARPOON.get(),FleetMissileRenderer::new);e.registerEntityRenderer(FleetRegistry.ONIKS.get(),FleetMissileRenderer::new);e.registerEntityRenderer(FleetRegistry.TERMIT.get(),FleetMissileRenderer::new);e.registerEntityRenderer(FleetRegistry.SPIKE.get(),FleetMissileRenderer::new);
   e.registerEntityRenderer(FleetRegistry.CAP.get(),FleetCapRenderer::new);
+  e.registerEntityRenderer(FleetRegistry.KH38MT.get(),FleetMissileRenderer::new);
   e.registerEntityRenderer(FleetRegistry.ESSM.get(),FleetMissileRenderer::new);e.registerEntityRenderer(FleetRegistry.SM6.get(),FleetMissileRenderer::new);
   e.registerEntityRenderer(FleetRegistry.CONTACT_MINE.get(),NavalMineRenderer::new);e.registerEntityRenderer(FleetRegistry.MK62.get(),NavalMineRenderer::new);
   e.registerBlockEntityRenderer(FleetRegistry.LAUNCHER_BE.get(),FleetLauncherRenderer::new);

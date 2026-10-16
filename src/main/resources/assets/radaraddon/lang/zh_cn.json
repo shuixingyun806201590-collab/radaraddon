@@ -1594,5 +1594,9 @@
   "fleet.radaraddon.mk62_help": "装入普通挂架后投放；入水沉底 10 秒后武装，感应范围 5 格。",
   "fleet.radaraddon.mk41_help": "每单元一发；右键装弹，潜行右键选单元，空手开盖，红石或雷达发射。",
   "fleet.radaraddon.mine_armed": "已武装：接近会触发",
-  "fleet.radaraddon.mine_waiting": "未武装：等待入水、锚泊或沉底；潜行空手可收回"
+  "fleet.radaraddon.mine_waiting": "未武装：等待入水、锚泊或沉底；潜行空手可收回",
+  "item.radaraddon.kh38mt": "Kh-38MT 红外空地导弹",
+  "entity.radaraddon.kh38mt_missile": "Kh-38MT 红外空地导弹",
+  "block.radaraddon.kh38mt_rack": "普通挂架（Kh-38MT）",
+  "fleet.radaraddon.kh38mt_help": "普通挂架装填；固定热成像导引头，需光电截获/吊舱指引；不接受雷达锁或GPS替代。"
 }

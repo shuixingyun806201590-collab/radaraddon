@@ -21,6 +21,7 @@ public final class FleetRegistry {
  public static final RegistryObject<EntityType<FleetCruisemissileEntity>> HARPOON=cruise("rgm84_cruisemissile");
  public static final RegistryObject<EntityType<FleetCruisemissileEntity>> ONIKS=cruise("p800_cruisemissile");
  public static final RegistryObject<EntityType<FleetCruisemissileEntity>> TERMIT=cruise("p15_cruisemissile");
+ public static final RegistryObject<EntityType<FleetCruisemissileEntity>> KH38MT=cruise("kh38mt_missile");
  public static final RegistryObject<EntityType<FleetCruisemissileEntity>> ESSM=cruise("rim162_missile");
  public static final RegistryObject<EntityType<FleetCruisemissileEntity>> SM6=cruise("sm6_missile");
  public static final RegistryObject<EntityType<NavalMineEntity>> CONTACT_MINE=mine("ww2_contact_mine_entity",1.0f);

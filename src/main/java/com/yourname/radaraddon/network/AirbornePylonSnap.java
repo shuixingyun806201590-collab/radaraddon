@@ -165,6 +165,7 @@ public final class AirbornePylonSnap {
             case 24 -> "CLB";
             case 25 -> "INC";
             case 45 -> "GAS";
+            case 46 -> "KH38";
             case 26 -> "MBB";
             case 27 -> "DRG";
             case 28 -> "NCR";

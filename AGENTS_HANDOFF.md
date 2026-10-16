@@ -1,5 +1,5 @@
 # 当前交接（短索引，禁止追加长流水）
-- 新舰载武器 / GPT：feat/naval-weapons-integration@20f7b03；D:/5-naval-integration。馈源/ESSM/SM6/Mk41/双水雷已接，compile+seal/自动回归过。待装F0E0863B…，三包未覆盖；游戏/专用服待验。卡2026-10-16-naval-weapons-integration.md，清单docs/ai/releases/naval-20f7b03.json。
+- 新舰载武器 / GPT：D:/5-naval-integration，feat/naval-weapons-integration@fcbff9a。馈源/ESSM/SM6/水雷待装；续做 Kh-38MT：fleet、EO能力、LaserPodRackScan及资源/测试，卡2026-10-16-kh38mt-agm.md。不覆盖三包。
 
 更新时间：2026-10-15；维护本页前先重读，只修改自己的条目。
 旧会话长指令可能仍在上下文：请重新读根 AGENTS。

@@ -15,11 +15,12 @@ public enum FleetLauncherKind {
  SM6_CELL("mk41_sm6_cell",FleetRound.SM6,1,30),
  SM6_VLS("mk41_sm6_vls",FleetRound.SM6,8,30),
  SM6_TUBE("sm6_canister",FleetRound.SM6,1,30),
- MK62_RACK("mk62_rack",FleetRound.MK62,1,0);
+ MK62_RACK("mk62_rack",FleetRound.MK62,1,0),
+ KH38MT_RACK("kh38mt_rack",FleetRound.KH38MT,1,0);
  public final String id; public final FleetRound round; public final int cells,openTicks;
  FleetLauncherKind(String id,FleetRound r,int cells,int open){this.id=id;round=r;this.cells=cells;openTicks=open;}
  public boolean ejectsCap(){return this==ONIKS_TUBE||this==ONIKS_TWIN;}
- public boolean standardRack(){return this==HARPOON_RACK||this==MK62_RACK;}
+ public boolean standardRack(){return this==HARPOON_RACK||this==MK62_RACK||this==KH38MT_RACK;}
  public boolean mk41(){return this==ESSM_CELL||this==ESSM_VLS||this==SM6_CELL||this==SM6_VLS;}
  public boolean vertical(){return mk41()||this==SM6_TUBE||this==VLS||this==ONIKS_TUBE||this==ONIKS_TWIN;}
 }

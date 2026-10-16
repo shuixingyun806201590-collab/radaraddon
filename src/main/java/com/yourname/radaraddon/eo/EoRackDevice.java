@@ -64,6 +64,9 @@ public final class EoRackDevice extends LaserTargetingPodBlockEntity {
         return rackShip != 0L && rackShip == VsPhysics.shipId(VsPhysics.shipAt(level, BlockPos.containing(at)));
     }
     @Override public Vec3 eoOrigin() {
+        if(level.getBlockState(worldPosition).getBlock() instanceof com.yourname.radaraddon.fleet.FleetLauncherBlock f
+                && f.kind==com.yourname.radaraddon.fleet.FleetLauncherKind.KH38MT_RACK)
+            return RackVsLaunch.opticalOrigin(level,worldPosition);
         Direction face=RackVsLaunch.facing(level.getBlockState(worldPosition));
         Vec3 local=new Vec3(worldPosition.getX()+.5+face.getStepX()*2.6,
                 worldPosition.getY()-1+face.getStepY()*2.6,worldPosition.getZ()+.5+face.getStepZ()*2.6);

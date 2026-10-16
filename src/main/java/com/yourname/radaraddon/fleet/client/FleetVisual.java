@@ -7,6 +7,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.resources.ResourceLocation;
 import java.util.function.*;
 public enum FleetVisual {
+ KH38MT(ModelKh38mt.LAYER_LOCATION,ModelKh38mt::createBodyLayer,ModelKh38mt::new),
  ESSM(ModelRim162Essm.LAYER_LOCATION,ModelRim162Essm::createBodyLayer,ModelRim162Essm::new),
  SM6(ModelSm6Launch.LAYER_LOCATION,ModelSm6Launch::createBodyLayer,ModelSm6Launch::new),
  SM6_FLIGHT(ModelSm6Flight.LAYER_LOCATION,ModelSm6Flight::createBodyLayer,ModelSm6Flight::new),

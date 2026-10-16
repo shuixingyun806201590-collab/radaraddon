@@ -44,7 +44,7 @@ JOML=next(Path('C:/Users/3k9s/.gradle/caches/modules-2/files-2.1/org.joml/joml/1
 STUBS={
  'net/minecraft/core/Direction.java':'package net.minecraft.core; public enum Direction {NORTH,SOUTH,EAST,WEST,UP,DOWN}',
  'net/minecraft/core/BlockPos.java':'package net.minecraft.core; public record BlockPos(int x,int y,int z) {public int getX(){return x;}public int getY(){return y;}public int getZ(){return z;}}',
- 'com/yourname/radaraddon/fleet/FleetLauncherKind.java':'package com.yourname.radaraddon.fleet; public enum FleetLauncherKind {VLS,ONIKS_TUBE,ONIKS_TWIN,SPIKE_BOX,SPIKE_TWIN,TERMIT_RACK,TERMIT_BOX,HARPOON_RACK,ESSM_CELL,ESSM_VLS,SM6_CELL,SM6_VLS,SM6_TUBE,MK62_RACK;public final int cells=name().endsWith("_VLS")?8:1; public boolean mk41(){return this==ESSM_CELL||this==ESSM_VLS||this==SM6_CELL||this==SM6_VLS;}}',
+ 'com/yourname/radaraddon/fleet/FleetLauncherKind.java':'package com.yourname.radaraddon.fleet; public enum FleetLauncherKind {VLS,ONIKS_TUBE,ONIKS_TWIN,SPIKE_BOX,SPIKE_TWIN,TERMIT_RACK,TERMIT_BOX,HARPOON_RACK,ESSM_CELL,ESSM_VLS,SM6_CELL,SM6_VLS,SM6_TUBE,MK62_RACK,KH38MT_RACK;public final int cells=name().endsWith("_VLS")?8:1; public boolean mk41(){return this==ESSM_CELL||this==ESSM_VLS||this==SM6_CELL||this==SM6_VLS;}}',
 }
 PROBE='''
 import com.yourname.radaraddon.fleet.*;

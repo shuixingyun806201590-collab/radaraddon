@@ -107,6 +107,9 @@ public final class RackVsLaunch {
         Direction face=facing(level.getBlockState(rack));
         Vec3 local=new Vec3(rack.getX()+.5+face.getStepX()*2.6,rack.getY()-1+face.getStepY()*2.6,
                 rack.getZ()+.5+face.getStepZ()*2.6);
+        if(level.getBlockState(rack).getBlock() instanceof com.yourname.radaraddon.fleet.FleetLauncherBlock f
+                && f.kind==com.yourname.radaraddon.fleet.FleetLauncherKind.KH38MT_RACK)
+            local=com.yourname.radaraddon.fleet.Kh38Mount.seekerOrigin(rack,face);
         Object ship=com.yourname.radaraddon.vs2.VsPhysics.shipAt(level,rack);
         Vec3 transformed=ship==null?local:com.yourname.radaraddon.vs2.VsPhysics.pointToWorld(ship,local,false);
         return transformed==null?local:transformed;

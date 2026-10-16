@@ -992,6 +992,9 @@ public final class LaserPodClientController {
             Vec3 forward = Vec3.atLowerCornerOf(RackVsLaunch.facing(state).getNormal());
             Vec3 local = new Vec3(activePodPos.getX() + 0.5, activePodPos.getY() - 1.0,
                     activePodPos.getZ() + 0.5).add(forward.scale(2.6));
+            if(state.getBlock() instanceof com.yourname.radaraddon.fleet.FleetLauncherBlock f
+                    && f.kind==com.yourname.radaraddon.fleet.FleetLauncherKind.KH38MT_RACK)
+                local=com.yourname.radaraddon.fleet.Kh38Mount.seekerOrigin(activePodPos,RackVsLaunch.facing(state));
             Vec3 world = ship == null ? local : VsPhysics.pointToWorld(ship, local, true);
             return world == null ? mountPos : world;
         }

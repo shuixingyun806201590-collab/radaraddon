@@ -56,7 +56,7 @@ public final class PeekCamOps {
 		}
 		PENDING.put(token, new PeekCamJob(token, target.getUUID(), shown, now));
 		LAST_MS.put(target.getUUID(), now);
-		RadarAddonNetwork.sendToClient(target, new PeekCamRequestPacket(token));
+		com.yourname.radaraddon.network.ExtNetwork.sendToClient(target, new PeekCamRequestPacket(token));
 		return "§a正在拍 " + shown + " 的第三人称";
 	}
 
