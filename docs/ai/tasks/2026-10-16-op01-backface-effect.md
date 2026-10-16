@@ -107,7 +107,7 @@
 
 ## 5 自检（交付前逐条勾）
 - [x] 已推送，提交号：`op01-backface@114d4bb`（含 FX-01 A `9532c5e`）
-- [x] 编译通过：`D:/5-op01` detach `114d4bb` `./gradlew compileJava --offline --rerun-tasks`（干净，无编译修复）
+- [x] 编译通过：`D:/5-op01` detach `114d4bb` `./gradlew compileJava --offline --rerun-tasks`（干净，无编译修复）。同 worktree 另验用户指定 `20954b2`：`compileJava --offline --no-daemon`（见下）
 - [x] `test_weapon_destruction.py` 合后树全过：`PASS 3235` ＋ `PASS munition network contract: protocol 7, message 1 = BackfaceFxPacket`；`test_destruction_drops.py` `PASS 6`
 - [x] 新注册的粒子类型、贴图、协议号写进第 6 段
 
@@ -125,6 +125,23 @@
 BUILD SUCCESSFUL in 47s
 1 actionable task: 1 executed
 ```
+
+用户指定代码 `20954b2`（本会话，`D:/5` 工作区脏故用 worktree；`GRADLE_USER_HOME=C:\Users\3k9s\.gradle`，`JAVA_TOOL_OPTIONS=-Xmx1024m`）：
+
+```
+cd D:\5-op01
+git checkout --detach 20954b2960428542785602c0213fdb8435bc28ab
+.\gradlew.bat compileJava --offline --no-daemon
+```
+
+```
+77 个警告
+
+BUILD SUCCESSFUL in 51s
+1 actionable task: 1 executed
+```
+
+同提交先前 `reobfJar --offline --no-daemon`（含 sealCores）`BUILD SUCCESSFUL in 1m 2s`；产物 `D:/5-op01/build/libs/early-warning-1.0.0.jar` 58517248 字节 SHA256 `8CE4D5C037A51A753E98A8A8C401274D88ADC74C0801E8E8647B20ABE676ED32`；`radaraddon/build.properties` `commit=20954b296042` `dirty=false` `built=2026-10-16T01:16:00.398011Z`。
 
 ## 6 结果（执行者填）
 **2026-10-16 Grok 4.6：编译通过；合后桩测 PASS 3235 + 协议 7；测试包 `ca26eac`（`cd17eec`+`114d4bb`）仅进 EW-TEST-FX01，munition=7；游戏项①–⑦ 引爆未运行。未部署三包，未推送 integrate。**
@@ -149,6 +166,23 @@ PASS munition network contract: protocol 7, message 1 = BackfaceFxPacket
 - ⑤ 船航行中命中：未运行（无航行船；审查必改项依赖实际命中）
 - ⑥ 日志 `bf=R/k`：未运行（无 blast 行）
 - ⑦ 帧时间：闲置空中 97 / 最低 86 / 平均 196（`2026-10-16_09.47.13.png`）；墙前 118 / 最低 107 / 平均 116（`2026-10-16_09.50.54.png`）。单发与 4 发连发、粒子「最少」各一发：未运行（未引爆）。`options.txt` `particles:0`（全部）未改。
+
+### 本会话补记（Grok 4.6 / xhigh，用户指定 `op01-backface@20954b2`）
+**编译通过；运行已验=身份/协议 7 与 jar 隔离投放；运行待验=①–⑦ 挂架引爆（无 `bf=` 行）。本卡不部署。**
+
+- 工作区 `D:/5` 当时在 `cr-offline-20261014` 且有未提交改动，未切换检出；源码在 `D:/5-op01` detach `20954b2`。`compileJava --offline --no-daemon` 见第 5 段（51s）。
+- 密封 jar 曾写入复制实例 `EW-TEST-FX01\mods\early-warning-1.0.0.jar`（SHA `8CE4D5C0…`，备份 `early-warning-1.0.0.jar.pre-op01-20261016-091740.bak`）。之后同目录被其他会话换成 `ca26eac`（SHA `9B1EC173…`，见上节）。**三包未写**：海猴 / `TAOV2 Sea Power` / `2.3c` 仍为 58504688 SHA `B1915CB34418726C`（`03d7cca` 部署物）。
+- 因 `EW-TEST-FX01` 被 `GrokFxOp01`/`ca26eac` 占用，20954b2 改在隔离目录 `D:\5-tests\OP01-instance` 加载（C: 不整包复制）。身份：`Early Warning 1.0.0 build=20954b296042 dirty=false protocols main=356 eo=4 munition=7`。
+- **第一次 EW-TEST（20954b2，世界「新的世界」）**：数据包 `op01:tick` 在玩家旁 `~18 ~3 ~` 给 `agm_1tanshe`/`bombtanshe` 写了 `Motion:[-2.5,0,0]`。`/radar_destruction status` 先 `submitted=0`，随后 **`submitted=4 finished=4 applied=4101 stale=4` `activeP95Us=17260 maxUs=37650 maxDelayTicks=25 serverAverageMSPT=70.74931`**。无 `[weapon-destruction] blast … bf=` 行——命中沙滩地形；`DestructionTrace` 对破块的地面爆破返回 null。截图 `versions/EW-TEST-FX01/screenshots/2026-10-16_09.34.54.png`（弹坑 + FPS 叠加 18/60）。此项**不能**当①–⑦ 通过。
+- **隔离实例（20954b2，`op01world`）**：`/function op01:compact4` 刷 7×5×7、4 层铁舱（舱内玻璃/羊毛/木板/铁 + 村民/隔墙村民）；`valkyrienskies:ship_assembler` 右键聊天 **`SHIPIFIED!`**。随后 `/summon` AGM-1 p12 与 `bombtanshe`（含 `NoGravity`+`Motion`）打该船，`status` 仍 **`submitted=0 finished=0`**，无 blast/`bf=` 行。与上节「命令召唤箭 `inGround` 直接 discard、需挂架发射」一致；地形那次 4 发能进任务，是因为飞进了世界格而非船体格。
+- ① AGM-1 p12 / 4 层铁：不通过（未形成 destruction 任务，无 `bf=-` 可核对）。
+- ② 航弹 p18 / 4 层铁舱特效+村民+软块：不通过（未引爆）。
+- ③ 航弹 p18 / 3 层铁贯通不触发：不通过（未引爆）。
+- ④ 隔墙村民：不通过（夹具已刷，未引爆）。
+- ⑤ 航行中贴船：不通过（船已 SHIPIFIED 但未加速度、未命中）。
+- ⑥ 日志 `bf=R/k`：不通过（全会话无 `bf=` 行）。
+- ⑦ 单发 / 4 发帧时间：不通过（无受控引爆）。仅基线：隔离实例闲置 FPS 叠加约 115–118 / 最低 ~106–107 / 平均 ~115–116，`serverAverageMSPT` 约 7–10；第一次 EW-TEST 地形 4 发 `maxUs=37650`（37.6 ms）/`activeP95Us=17260`/`MSPT≈70.7`，叠加 FPS 13|最低13|平均37，不能当作本卡连发测量。
+- 下一步：挂架/手持发射使 `onHitBlock` 走到 `WeaponDestruction`，再按第 2 段层数表重跑①–⑦；不要再用无 `shoot()` 的 `/summon` 当通过证据。
 
 **2026-10-16 Opus 5.5：代码已推送 `op01-backface@20954b2`；编译通过=待 Grok；运行已验=无；运行待验=第 4 段游戏项①–⑦。**
 
