@@ -250,6 +250,44 @@ PASS munition network contract: protocol 7, message 1 = BackfaceFxPacket
 - **并入 FX-02 审查返修（2026-10-16，`op01-backface@becb149`）**：合入 `fx02-impact-snapshot@a9b8cec`，冲突两处（存读档行、服务 trace 行）已解；trace 行同时带 `bf=`、`inc=`、`snap=`。`test_weapon_destruction.py` PASS 3278。**编译与实测以此提交为准。**
 - 本机已跑：`test_munition_runtime` 70、`test_munition_registry` 65、`test_munition_farflight_runtime` 17 全过；`test_ship_damage` 文本契约过（其 Java 段要 Windows JDK，本机跑不了）。
 
+### 本会话补记（Grok 4.6 / xhigh，`op01-backface@becb149` 含 FX-02 `a9b8cec`；上一份 `c607866`/`0ab6611` **作废**）
+**编译通过；运行已验=测试包身份 munition=7、地形竖直 `snap=face inc=0.00,-1.00,0.00`、4 层 T9 `R=4.05 k=0.75 remT=9` 舱内 HASFX / 墙后 NOFX、45° `snap=face`、实体 `snap=vel`；运行待验=⑤ 航行中贴船（等 TEST-01/02）。本卡不部署。不推送 integrate。**
+
+- 源码 `D:/5-op01` detach `becb149`。`compileJava --offline --no-daemon --rerun-tasks`：
+```
+    private static void initServerLevelAccess(ClassLoader cl) {
+                        ^
+注: 某些输入文件使用或覆盖了已过时的 API。
+注: 有关详细信息, 请使用 -Xlint:deprecation 重新编译。
+注: 某些输入文件使用了未经检查或不安全的操作。
+注: 有关详细信息, 请使用 -Xlint:unchecked 重新编译。
+77 个警告
+
+BUILD SUCCESSFUL in 54s
+1 actionable task: 1 executed
+```
+- 本地测试包：`D:/5-op01` 曾合 `integrate-20261014@b581de5`×`becb149` → `99152b4d0544`（parents `b581de5` `becb149`，**不推送**）。`reobfJar --offline` 含 `sealCores`。产物 `D:/5-op01/build/libs/early-warning-1.0.0.jar` 58555585 字节 SHA256 `998B3AEC4CA25BDF661207DADC9252495780691D860F7E1ABD5EF5119ED3BEE5`；`radaraddon/build.properties` `version=1.0.0 commit=99152b4d0544 dirty=false built=2026-10-16T03:29:17.597053100Z`。已放入隔离 `D:\5-tests\OP01-instance\mods\`（同 SHA）。**未写** EW-TEST-FX01 与三包。
+- 身份：`Early Warning 1.0.0 build=99152b4d0544 dirty=false protocols main=356 eo=4 munition=7 ext=1 rcws=2 dsAsset=7 dsFigurine=5 dsPolicy=11 bread=1`
+- 桩测（`becb149`）：
+```
+PASS 3278 actual-job/math/codec assertions; cells=1653 upper/lower=1.0144364422268852 front/back=4.32446615564503
+PASS munition network contract: protocol 7, message 1 = BackfaceFxPacket
+PASS 6 destruction drops
+PASS: 70 runtime codec/storage/representation checks (boundary stubs; game lifecycle not validated).
+PASS 65 registry/migration/wire assertions; test-only third type; API doubles
+PASS 17 actual-runtime far-flight assertions (stubbed world/VS)
+```
+- FX-02 映射：`srg_to_official_1.20.1.tsrg` 行 `m_6532_ (Lnet/minecraft/world/phys/HitResult;)V onHit`（是 `m_6532_`）。详见 FX-02 卡第 6 段。
+- 游戏内（隔离 `op01world`，`end_stone_bricks` 运行时 T=9，竖直 >50 格，铁傀儡 Invulnerable；创造玩家不站在落点上）：
+  - 地形竖直撞垫：`[weapon-destruction] blast fee12c37 at 250.5 84.3 250.5 power=18.0 rays=1536 jet=0 ships=[] dropped=[] dosed=1114 shipDosed=0 filtered=0 stale=851 broken=851 shipBroken=0 peak=817/T9.0 sub=12 bf=2.70/0.50 inc=0.00,-1.00,0.00 snap=face ticks=14 -> ok`（`bf=/inc=/snap=`：厚垫 remT=18 故 R/k 不是表上的 4 层值；**snap=face**，**inc 与 Motion 0,-1.5,0 同向**）
+  - ② 4 层舱：`[weapon-destruction] backface dda7d966 at 250.5 79.5 250.5 ship=0 R=4.05 k=0.75 remT=9.0 air=25 soft=27 entities=1`
+  - ② `[weapon-destruction] blast dda7d966 at 250.5 84.3 250.5 power=18.0 rays=1536 jet=0 ships=[] dropped=[] dosed=1077 shipDosed=0 filtered=0 stale=669 broken=669 shipBroken=0 peak=780/T9.0 sub=21 bf=4.05/0.75 inc=0.00,-1.00,0.00 snap=face ticks=9 -> ok`
+  - ② 探针：`OP01 ALIVE in` / `ALIVE wall`；**`OP01 HASFX in`** / **`OP01 NOFX wall`**。期望 `R=4.05 k=0.75 remT=9`：**对上**。
+  - FX-02 45° 斜落：`[weapon-destruction] blast e8b9a230 at 297.8 83.1 250.5 power=18.0 rays=1536 jet=0 ships=[] dropped=[] dosed=241 shipDosed=0 filtered=0 stale=181 broken=181 shipBroken=0 peak=795/T9.0 sub=2 bf=4.11/0.76 inc=0.49,-0.87,0.00 snap=face ticks=4 -> ok`
+  - FX-02 8③ 弹打实体：`[weapon-destruction] blast 6db81a30 at 345.9 76.9 250.5 power=14.0 rays=1536 jet=60 ships=[] dropped=[] dosed=10 shipDosed=0 filtered=0 stale=5 broken=5 shipBroken=0 peak=228/T11.0 sub=0 bf=1.26/0.30 inc=1.00,-0.02,0.00 snap=vel ticks=2 -> ok`
+  - ⑤ 仍未运行：需要 TEST-01/02 发射工具。
+- 观察：`inc` 是碰撞前速度归一化（竖直刚好 `0,-1,0`；45° 含重力变成 `0.49,-0.87,0`）。`snap=face` 出现在方块命中、`snap=vel` 出现在实体命中，生产包 Mixin/runtime 采集点都生效。
+
 ## 7 风险与未知
 - `SOFT_TOUGHNESS=3` 把木板（爆炸抗性 3）算进低韧性；若用户觉得木舱壁碎得太多，改 2.5 即排除木板。
 - 低韧性方块剂量只按距离，不看它们彼此遮挡（一排玻璃后的玻璃也会碎）；需要"第一层挡后面"另立卡。

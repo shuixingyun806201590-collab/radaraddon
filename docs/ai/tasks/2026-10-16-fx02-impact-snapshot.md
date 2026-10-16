@@ -4,7 +4,7 @@
 > 报告与事实不符、删验收、没推送说推送，扣分比返工重。
 > 本卡是 Minecraft 1.20.1 Forge 模组的游戏玩法：抛射物实体碰到方块/实体时记录一份碰撞数据，供体素方块破坏任务定位中心点和方向。所有数值都是游戏平衡用的抽象值。
 
-- 状态：**Fable 代码审查复看通过**（`fx02-impact-snapshot@a9b8cec`，2026-10-16），待 Grok 4.6 编译（贴 `m_6532_` 映射行）与实测（8① 偏航 ≥45° 的船、trace `snap=face`；8③ `snap=vel`）、Astra 专责验收；未合整合线，未部署
+- 状态：**Fable 代码审查复看通过**（`fx02-impact-snapshot@a9b8cec`，2026-10-16）；Grok 4.6 编译通过、`m_6532_` 已核、地形 8② `snap=face` / 8③ `snap=vel` 已出；8① 偏航船与 8④⑤ 仍待验；Astra 专责验收未做；未合整合线，未部署
 - 来源：GPT 6 Astra 对 OP-01 的专责验收 2026-10-16（[OP-01 卡](2026-10-16-op01-backface-effect.md)第 8 段"GPT 专责验收"，阻塞 OP01-B1 / OP01-B2）。根源在 FX-01 A 的入口数据（已合 `integrate-20261014@03d7cca`），FX-01 的核心阶段和 OP-01 的背面阶段都要用，所以单独开卡，OP-01 叠在本卡之后合
 - 执行：Claude Opus 5.5 / 最高（写代码 + 纯函数/任务级测试，同 FX-01 分工）；编译与游戏实测：Grok 4.6 / xhigh；允许替代：无
 - 准入：执行者能推送 GitHub、能跑 `tools/ai/test_weapon_destruction.py`；编译者能在 `D:/5` `compileJava --offline` 并进复制实例
@@ -124,6 +124,37 @@
 **与 `op01-backface` 试合**：冲突文件 `DestructionJob.java`（存读档行）、`tools/ai/test_weapon_destruction.py`（两边都追加测试块）。已在 OP-01 分支解决并改读 `incident()`，见 OP-01 卡第 6 段（`op01-backface@0ab6611`）。
 
 **`incident()` 语义（供 OP-01 引用）**：世界坐标单位向量 = 抛射物碰撞前的真实飞行方向；来源依次为碰撞快照速度（2 拍内）、当前速度、null。与 `direction`（锥形/贯通方向）独立，`direction` 非空时两者可以不同（例：`Agm2tanshe` 的 `direction` 指向目标船心）。
+
+### 本会话补记（Grok 4.6 / xhigh，`fx02-impact-snapshot@a9b8cec`；上一份 `c607866` **作废**）
+**编译通过；运行已验=映射 `m_6532_`、桩测 3278、地形 8② `snap=face`、8③ `snap=vel`；运行待验=8① 偏航≥45° 的船、8④ 船≥10 m/s、8⑤ 非接触。本卡不部署。不推送 integrate。**
+
+- 工作区 `D:/5` 在 `cr-offline-20261014` 且脏，源码 `D:/5-fx02` detach `a9b8cec`。`GRADLE_USER_HOME=C:\Users\3k9s\.gradle`。`compileJava --offline --no-daemon --rerun-tasks`：
+```
+    private static void initServerLevelAccess(ClassLoader cl) {
+                        ^
+注: 某些输入文件使用或覆盖了已过时的 API。
+注: 有关详细信息, 请使用 -Xlint:deprecation 重新编译。
+注: 某些输入文件使用了未经检查或不安全的操作。
+注: 有关详细信息, 请使用 -Xlint:unchecked 重新编译。
+77 个警告
+
+BUILD SUCCESSFUL in 1m 3s
+1 actionable task: 1 executed
+```
+- **核对③ 映射**（`mcp_config/1.20.1-20230612.114412/srg_to_official_1.20.1.tsrg`）：**是 `m_6532_`**。
+```
+144611 net/minecraft/world/entity/projectile/Projectile net/minecraft/world/entity/projectile/Projectile
+144655 	m_6532_ (Lnet/minecraft/world/phys/HitResult;)V onHit
+```
+同文件还有 `m_5790_`=`onHitEntity`、`m_8060_`=`onHitBlock`。Mixin `@Inject(method={"onHit","m_6532_"}, … remap=false, require=0)` 与映射一致。
+- 游戏包与 OP-01 同一次本地合测（`op01-backface@becb149` 合入 `integrate-20261014@b581de5` → `99152b4`，**不推送**）。隔离实例 `D:\5-tests\OP01-instance`，jar `early-warning-1.0.0.jar` 58555585 字节 SHA256 `998B3AEC4CA25BDF661207DADC9252495780691D860F7E1ABD5EF5119ED3BEE5`。身份：`Early Warning 1.0.0 build=99152b4d0544 dirty=false protocols main=356 eo=4 munition=7 …`。未写 EW-TEST-FX01 与三包。
+- 桩测（`D:/5-op01` detach `becb149`，含本卡）：`test_weapon_destruction.py` **PASS 3278** + `PASS munition network contract: protocol 7, message 1 = BackfaceFxPacket`；drops 6；runtime 70；registry 65；farflight 17。
+- 游戏内（隔离 `op01world`，竖直 >50 格 `Motion:[0,-1.5,0]`，45° `Motion:[1.5,-1.5,0]`，AGM-2 打铁傀儡）：
+  - 8② 航弹 45° 斜落垫面：`snap=face`。`[weapon-destruction] blast e8b9a230 at 297.8 83.1 250.5 power=18.0 rays=1536 jet=0 ships=[] dropped=[] dosed=241 shipDosed=0 filtered=0 stale=181 broken=181 shipBroken=0 peak=795/T9.0 sub=2 bf=4.11/0.76 inc=0.49,-0.87,0.00 snap=face ticks=4 -> ok`
+  - 直接撞方块（竖直垫）：`snap=face`，`inc=0.00,-1.00,0.00`（与召唤 `Motion 0,-1.5,0` 同向）。`[weapon-destruction] blast fee12c37 at 250.5 84.3 250.5 power=18.0 rays=1536 jet=0 ships=[] dropped=[] dosed=1114 shipDosed=0 filtered=0 stale=851 broken=851 shipBroken=0 peak=817/T9.0 sub=12 bf=2.70/0.50 inc=0.00,-1.00,0.00 snap=face ticks=14 -> ok`
+  - 8③ AGM-2 打实体：`snap=vel`。`[weapon-destruction] blast 6db81a30 at 345.9 76.9 250.5 power=14.0 rays=1536 jet=60 ships=[] dropped=[] dosed=10 shipDosed=0 filtered=0 stale=5 broken=5 shipBroken=0 peak=228/T11.0 sub=0 bf=1.26/0.30 inc=1.00,-0.02,0.00 snap=vel ticks=2 -> ok`
+  - 45° 的 `inc=0.49,-0.87,0.00` 不是召唤瞬间归一化的 `(0.71,-0.71,0)`：快照取的是**碰撞前**速度，下落中重力把竖向分量加大。竖直发 `inc=0.00,-1.00,0.00` 仍与召唤同向。
+  - 8① 偏航≥45° 的船、8④ 船≥10 m/s、8⑤ 非接触：本轮未运行（等 TEST-01/02）。
 
 ## 7 风险与未知
 - VS 替换 clip 后 `BlockHitResult` 的 `location`/`blockPos` 坐标系（世界还是船坞）未证，第 3 段 B1 要求执行者实测；搞不清时只存速度，命中面退回旧兜底。
