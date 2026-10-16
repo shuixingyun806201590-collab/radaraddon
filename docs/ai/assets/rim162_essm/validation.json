@@ -1,0 +1,36 @@
+{
+  "cuboids": 426,
+  "model_parts": 35,
+  "atlas": [
+    256,
+    256
+  ],
+  "bounds_units": [
+    [
+      -4.88,
+      -29.265,
+      -4.88
+    ],
+    [
+      4.88,
+      29.2608,
+      4.88
+    ]
+  ],
+  "game_metres_xyz": [
+    0.61,
+    3.6578625000000002,
+    0.61
+  ],
+  "public_dimensions": {
+    "length_m": 3.6576,
+    "body_diameter_m": 0.254,
+    "front_diameter_m": 0.2032
+  },
+  "fin_span_m": {
+    "value": 0.61,
+    "status": "visual art estimate; not verified official dimension"
+  },
+  "checks": "PASS: positive volumes, hierarchy, opaque UV footprints, PNG embedding, Java/OBJ geometry, size",
+  "runtime": "NOT_RUN: Blockbench GUI, Minecraft, shaders; art-only asset, no registry or weapon behavior"
+}
