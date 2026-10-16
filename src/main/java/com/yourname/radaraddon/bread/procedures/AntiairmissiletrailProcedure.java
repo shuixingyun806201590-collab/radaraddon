@@ -68,7 +68,7 @@ public class AntiairmissiletrailProcedure {
 		}
 		if (age <= 10 && !MissileGuidanceSystem.isRadarGuided(missile)) {
 			Vec3 v = missile.getDeltaMovement();
-			double boost = Math.pow(5, 0.1);
+			double boost = com.yourname.radaraddon.flight.MissileTuning.boost(missile, Math.pow(5, 0.1));
 			missile.setDeltaMovement(v.x * boost, v.y * boost, v.z * boost);
 		}
 

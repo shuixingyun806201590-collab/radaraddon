@@ -1,7 +1,7 @@
 package com.yourname.radaraddon.flight;
 
 /**
- * Pure flight formulas, sealed at packaging. The rigid step() path is unchanged.
+ * Pure flight formulas, sealed at packaging. Default rigid profiles keep their original path.
  * Legacy aero integration keeps speed while turning and converts structural G with /400.
  */
 public final class FlightKernelWork {
@@ -232,6 +232,11 @@ public final class FlightKernelWork {
         double cl = Math.min(p.maxLiftCoefficient, p.liftSlopePerRad * Math.max(0, alignment) * liftNorm);
         double liftScale = speed > 1.0e-12 && liftNorm > 1.0e-12 ? pressureArea * cl / liftNorm : 0;
         double drag = pressureArea * (p.zeroLiftDragCoefficient + p.inducedDragFactor * cl * cl);
+        // Live 16x -> 0.1x retuning must brake, not overflow RK4's fixed substep.
+        // A positive passive damping bound; inactive near equilibrium and for all default profiles.
+        double dragKeep = p.flightTuned && drag > 0
+                ? Math.min(1, .5 * p.dryMassKg * speed / (RIGID_DT * drag)) : 1;
+        drag *= dragKeep;
         double forceX = -unitX * drag + liftX * liftScale + m02 * s.thrust;
         double forceY = -unitY * drag + liftY * liftScale + m12 * s.thrust;
         double forceZ = -unitZ * drag + liftZ * liftScale + m22 * s.thrust;
@@ -247,8 +252,8 @@ public final class FlightKernelWork {
         double finCoefficient = .5 * e.densityKgPerBlock3 * p.referenceArea * p.crossflowDragCoefficient * localSpeed;
         double finX = -finCoefficient * localX, finY = -finCoefficient * localY;
         s.diagLiftN = pressureArea * cl;
-        s.diagInducedN = pressureArea * p.inducedDragFactor * cl * cl;
-        s.diagZeroDragN = pressureArea * p.zeroLiftDragCoefficient;
+        s.diagInducedN = pressureArea * p.inducedDragFactor * cl * cl * dragKeep;
+        s.diagZeroDragN = pressureArea * p.zeroLiftDragCoefficient * dragKeep;
         s.diagCrossflowN = Math.hypot(finX, finY);
         s.diagThrustN = s.thrust;
         forceX += m00 * finX + m01 * finY;

@@ -77,7 +77,7 @@ public class CloseMissile1trailProcedure {
 		if (immediatesourceentity.getPersistentData().getDouble("fadongji1") <= 10
 				&& !com.yourname.radaraddon.guidance.GuidanceAuthority.shouldSkipBreadHoming(immediatesourceentity)) {
 			immediatesourceentity
-					.setDeltaMovement(new Vec3((immediatesourceentity.getDeltaMovement().x() * Math.pow(5, 0.1)), (immediatesourceentity.getDeltaMovement().y() * Math.pow(5, 0.1)), (immediatesourceentity.getDeltaMovement().z() * Math.pow(5, 0.1))));
+					.setDeltaMovement(new Vec3((immediatesourceentity.getDeltaMovement().x() * com.yourname.radaraddon.flight.MissileTuning.boost(immediatesourceentity, Math.pow(5, 0.1))), (immediatesourceentity.getDeltaMovement().y() * com.yourname.radaraddon.flight.MissileTuning.boost(immediatesourceentity, Math.pow(5, 0.1))), (immediatesourceentity.getDeltaMovement().z() * com.yourname.radaraddon.flight.MissileTuning.boost(immediatesourceentity, Math.pow(5, 0.1)))));
 		}
 		velocity = Math.sqrt(immediatesourceentity.getDeltaMovement().x() * immediatesourceentity.getDeltaMovement().x() + immediatesourceentity.getDeltaMovement().y() * immediatesourceentity.getDeltaMovement().y()
 				+ immediatesourceentity.getDeltaMovement().z() * immediatesourceentity.getDeltaMovement().z());

@@ -76,7 +76,7 @@ public class GroundMissile3trailProcedure {
 				&& age >= 10 && age < 16
 				&& missile.getPersistentData().getLong("target_ship") == 0L
 				&& !missile.getPersistentData().getBoolean("radaraddon_guided")) {
-			double boost = Math.pow(10, 0.025);
+			double boost = com.yourname.radaraddon.flight.MissileTuning.boost(missile, Math.pow(10, 0.025));
 			Vec3 v = missile.getDeltaMovement();
 			missile.setDeltaMovement(v.x * boost, v.y * boost, v.z * boost);
 		}

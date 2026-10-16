@@ -14,6 +14,8 @@ public final class MunitionProfile {
     private final double[] stageDurations, stageThrust, stageMassFlow;
     public final ControlSurfaceProfile controls;
     public final FlightMassCenters massCenters;
+    /** Enable passive-drag stability limiting only for operator-tuned solver copies. */
+    public final boolean flightTuned;
 
     public MunitionProfile(String id, int version, double lifetimeSeconds,
                            double dryMassKg, double initialFuelMassKg,
@@ -29,7 +31,7 @@ public final class MunitionProfile {
             referenceArea, zeroLiftDragCoefficient, crossflowDragCoefficient, liftSlopePerRad,
             maxLiftCoefficient, inducedDragFactor, stabilityArmBlocks, angularDamping,
             maxControlForce, maxControlTorque, controlReferencePressure, stageDurations, stageThrust,
-            stageMassFlow, ControlSurfaceProfile.NONE, FlightMassCenters.ORIGIN);
+            stageMassFlow, ControlSurfaceProfile.NONE, FlightMassCenters.ORIGIN, false);
     }
 
     private MunitionProfile(String id, int version, double lifetimeSeconds,
@@ -41,7 +43,8 @@ public final class MunitionProfile {
                            double stabilityArmBlocks, double angularDamping,
                            double maxControlForce, double maxControlTorque, double controlReferencePressure,
                            double[] stageDurations, double[] stageThrust, double[] stageMassFlow,
-                           ControlSurfaceProfile controls, FlightMassCenters massCenters) {
+                           ControlSurfaceProfile controls, FlightMassCenters massCenters, boolean flightTuned) {
+        this.flightTuned=flightTuned;
         this.controls=java.util.Objects.requireNonNull(controls);
         this.massCenters=java.util.Objects.requireNonNull(massCenters);
         if (id == null || id.isBlank() || version < 1) throw new IllegalArgumentException("profile identity");
@@ -77,13 +80,26 @@ public final class MunitionProfile {
     }
 
     public int stageCount() { return stageDurations.length; }
+    /** Transient solver input only; saved profile identity, mass/fuel and engine timings stay unchanged. */
+    public MunitionProfile withFlightScale(double speed, double acceleration) {
+        positive(speed); positive(acceleration);
+        if ((speed == 1 && acceleration == 1) || stageCount() == 0) return this;
+        double[] thrust = stageThrust.clone();
+        for (int i = 0; i < thrust.length; i++) thrust[i] *= acceleration;
+        return new MunitionProfile(id,version,lifetimeSeconds,dryMassKg,initialFuelMassKg,
+            dryInertiaX,dryInertiaY,dryInertiaZ,fuelInertiaX,fuelInertiaY,fuelInertiaZ,
+            referenceArea,zeroLiftDragCoefficient * acceleration / (speed * speed),crossflowDragCoefficient,
+            liftSlopePerRad,maxLiftCoefficient,inducedDragFactor,stabilityArmBlocks,angularDamping,
+            maxControlForce,maxControlTorque,controlReferencePressure,stageDurations,thrust,stageMassFlow,
+            controls,massCenters,true);
+    }
     /** Use only when defining a new profile version; old registered profiles must remain unchanged. */
     public MunitionProfile withControls(ControlSurfaceProfile controls) {
         return new MunitionProfile(id,version,lifetimeSeconds,dryMassKg,initialFuelMassKg,
             dryInertiaX,dryInertiaY,dryInertiaZ,fuelInertiaX,fuelInertiaY,fuelInertiaZ,
             referenceArea,zeroLiftDragCoefficient,crossflowDragCoefficient,liftSlopePerRad,maxLiftCoefficient,
             inducedDragFactor,stabilityArmBlocks,angularDamping,maxControlForce,maxControlTorque,
-            controlReferencePressure,stageDurations,stageThrust,stageMassFlow,controls,massCenters);
+            controlReferencePressure,stageDurations,stageThrust,stageMassFlow,controls,massCenters,flightTuned);
     }
     /** Construction boundary used by the sealed assembly calculator; no hot-loop configuration mutation. */
     public MunitionProfile withAssembly(double dry,double fuel,double dryIx,double dryIy,double dryIz,
@@ -91,7 +107,7 @@ public final class MunitionProfile {
         return new MunitionProfile(id,version,lifetimeSeconds,dry,fuel,dryIx,dryIy,dryIz,fuelIx,fuelIy,fuelIz,
             referenceArea,zeroLiftDragCoefficient,crossflowDragCoefficient,liftSlopePerRad,maxLiftCoefficient,
             inducedDragFactor,stabilityArmBlocks,angularDamping,maxControlForce,maxControlTorque,
-            controlReferencePressure,durations,thrust,flow,controls,centers);
+            controlReferencePressure,durations,thrust,flow,controls,centers,flightTuned);
     }
     public double stageDurationSeconds(int stage) { return stageDurations[stage]; }
     public double stageThrustNewtons(int stage) { return stageThrust[stage]; }

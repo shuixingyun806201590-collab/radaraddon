@@ -125,6 +125,7 @@ public final class MunitionRuntime {
         if(!AmmoBaseHeightService.enabled())AmmoBaseHeightService.setEnabled(true);
         interactionFrame.capture(level);
         tickRecords.clear(); tickRecords.addAll(data.records.values());
+        var flightScale = MissileTuning.get(level);
         for(MunitionRecord r:tickRecords) {
             if(r.terminated)continue;
             if(r.lastTick==now) { metrics.duplicateTicks++; continue; }
@@ -160,7 +161,7 @@ public final class MunitionRuntime {
                 else r.definition.guidance().observe(level,r.representation,r.state,r.command);
                 r.guidanceObserved=true;
             }
-            FlightKernel.step(r.profile,r.state,r.command,r.environment,r.result,r.scratch);
+            FlightKernel.step(r.flightProfile(flightScale.speed(),flightScale.acceleration()),r.state,r.command,r.environment,r.result,r.scratch);
             if (r.representation != null && now % 20L == 0L) {
                 long irShot = r.representation.getPersistentData().getLong(
                         com.yourname.radaraddon.guidance.aam.IrLaunchCueService.NBT_SHOT);

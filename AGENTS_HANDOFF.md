@@ -1,5 +1,5 @@
 # 当前交接（短索引，禁止追加长流水）
-- 新舰载武器 / GPT：D:/5-naval-integration，feat/naval-weapons-integration@cdfbfec9 已推。15通用名、六弹/投雷轨道、P800侧喷已接；回归+封存过，包F92E015D…待装；卡2026-10-16-fleet-catalog-integration.md。游戏/专服未验，三包未覆盖。
+- 新舰载武器/导弹倍率 / GPT：D:/5-naval-integration；15通用名/六弹/投雷/P800已推cdfbfec9。倍率卡2026-10-16-missile-flight-multipliers.md；占flight/旧boost/模块化/APS薄适配，回归已过、待封存。保留待安装，三包不覆盖。
 
 更新时间：2026-10-15；维护本页前先重读，只修改自己的条目。
 旧会话长指令可能仍在上下文：请重新读根 AGENTS。

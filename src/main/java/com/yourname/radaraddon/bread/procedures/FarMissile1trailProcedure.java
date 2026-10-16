@@ -63,8 +63,8 @@ public class FarMissile1trailProcedure {
 				&& !com.yourname.radaraddon.guidance.GuidanceAuthority.shouldSkipBreadHoming(immediatesourceentity)) {
 			Vec3 boost = immediatesourceentity.getDeltaMovement();
 			double sp = boost.length();
-			if (sp > 1.0e-6 && sp < 5.0) {
-				double mul = Math.min(Math.pow(6, 0.1), 5.0 / sp);
+			if (sp > 1.0e-6 && sp < 5.0 * com.yourname.radaraddon.flight.MissileTuning.get(immediatesourceentity).speed()) {
+				double mul = Math.min(com.yourname.radaraddon.flight.MissileTuning.boost(immediatesourceentity, Math.pow(6, 0.1)), 5.0 * com.yourname.radaraddon.flight.MissileTuning.get(immediatesourceentity).speed() / sp);
 				immediatesourceentity.setDeltaMovement(boost.scale(mul));
 			}
 		}
