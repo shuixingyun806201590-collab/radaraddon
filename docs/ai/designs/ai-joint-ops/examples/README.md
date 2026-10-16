@@ -1,7 +1,7 @@
 # 示例脚本
 
-- `*.blk`：积木语言 B1，和 `data/radaraddon/ai_v2/blocks/*.blk` 同格式。已用整合线 `e3956777` 的 `DsBlockCodec`/`DsBlockCompiler` 离线验证：**8 个文件全部解码通过，编译只报 UNKNOWN_BLOCK，22 处全是下面的新块**，已有块与字段没有一处写错。
-- 新块（今天不存在，对应 PL-006 原语卡）：J1 `wingman_engaged(dist)`、`cover_wingman`；J3 `in_salvo_window`、`wait_salvo(sec)`、`open_window(sec)`；J4/J7 `torpedo`、`torpedo_envelope`、`arm`、`pgm(guide=GPS|LASER|TV)`；J5 `fan_bearing_ok`；J6 `rwr_fcr`、`rwr_search`、`rwr_in_cone(deg)`、`face_rwr`；J8 `on_mine_line(line)`、`fly_to_line(line)`、`mine_drop(line,spacing)`、`mines_empty`。接入前这些文件只是规格。
+- `*.blk`：积木语言 B1，和 jar 内 `data/radaraddon/ai_v2/blocks/*.blk` 同格式。`542d17cd` 起 J1/J3/J5/J7/J8 块已进目录；内置脚本含 `sead_weasel`/`sead_striker`/`torpedo_fan`/`minelayer_air`/`xgetl`。离线 codec+compiler 过（无 UNKNOWN_BLOCK）。游戏 **运行待验**。
+- 块：J1 `wingman_engaged(dist)`、`cover_wingman`；J3 `in_salvo_window`、`wait_salvo(sec)`、`open_window(sec)`；J7 `torpedo`、`torpedo_envelope`、`arm`、`pgm(guide=GPS|LASER|TV)`、`rwr_fcr`、`rwr_search`、`rwr_in_cone(deg)`、`face_rwr`；J5 `fan_bearing_ok`；J8 `on_mine_line(line)`、`fly_to_line(line)`、`mine_drop(line,spacing)`、`mines_empty`。
 - `*.legacy.txt`：旧图文本（`id,KIND,next,alt,arg;...`）；文件里 `#` 开头是注释，**只把最后一行**放进脑资产 `par=<inst>|graph|...`，今天就能跑（解析器不认注释行）。
 - 每个文件头两行注释写"玩家看到什么"和"依赖哪些原语"。B1 不支持注释，所以注释放在同名 `.md` 旁注或本文件里：
 

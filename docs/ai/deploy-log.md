@@ -18,3 +18,6 @@
 | 2026-10-17 04:04:59 | `大冒险海权论V2.3 海猴V1.0/mods/early-warning-1.0.0.jar` | 59334884 | `3934A421041707B450AF37908D8C4EEE5BF4290ABC190EDE8B10C00032CD4208` | main=357 eo=5 munition=7 ext=2 rcws=3 fleet=11 | `ff42cfdbb8d9` | Claude 舰炮/J1 + GPT 水雷定深；obf=off；覆盖时海猴仍在跑，须全退再进；专用服未同步；运行待验 |
 | 2026-10-17 04:04:59 | `TAOV2 Sea Power/mods/early-warning-1.0.0.jar` | 59334884 | `3934A421041707B450AF37908D8C4EEE5BF4290ABC190EDE8B10C00032CD4208` | 同上 | `ff42cfdbb8d9` | 三包一致 |
 | 2026-10-17 04:04:59 | `2.3c/mods/early-warning-1.0.0.jar` | 59334884 | `3934A421041707B450AF37908D8C4EEE5BF4290ABC190EDE8B10C00032CD4208` | 同上 | `ff42cfdbb8d9` | 三包一致 |
+| 2026-10-17 04:41:13 | `大冒险海权论V2.3 海猴V1.0/mods/early-warning-1.0.0.jar` | 59355774 | `2D9DF19F884C185E1E6E805C04C65834C5AA8A3C6D69BBACB7185D5AB4474721` | main=357 eo=5 munition=7 ext=2 rcws=3 fleet=11 | `542d17cd6b3e` | J7/J8/J5/J2；obf=off fingerprint=c1cd4be4；覆盖 `.ff42cfdb.bak`；无 java 进程；须全退再进；专用服未同步；运行待验 |
+| 2026-10-17 04:41:13 | `TAOV2 Sea Power/mods/early-warning-1.0.0.jar` | 59355774 | `2D9DF19F884C185E1E6E805C04C65834C5AA8A3C6D69BBACB7185D5AB4474721` | 同上 | `542d17cd6b3e` | 三包一致 |
+| 2026-10-17 04:41:13 | `2.3c/mods/early-warning-1.0.0.jar` | 59355774 | `2D9DF19F884C185E1E6E805C04C65834C5AA8A3C6D69BBACB7185D5AB4474721` | 同上 | `542d17cd6b3e` | 三包一致 |
