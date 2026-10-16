@@ -29,6 +29,8 @@ public final class NavalMineRenderer extends EntityRenderer<NavalMineEntity> {
     // Thin solid-looking tether with the standard line shader, no second world render pass.
     LevelRenderer.renderLineBox(p,b.getBuffer(RenderType.lines()),new AABB(-.012,-length,-.012,.012,-.45,.012),.2f,.23f,.24f,1);
    }
+   p.mulPose(Axis.YP.rotationDegrees(Mth.rotLerp(pt,e.yRotO,e.getYRot())));
+   p.mulPose(Axis.XP.rotationDegrees(Mth.rotLerp(pt,e.xRotO,e.getXRot())));
    p.scale(MineVisuals.BODY_SCALE,MineVisuals.BODY_SCALE,MineVisuals.BODY_SCALE);
    p.mulPose(Axis.XP.rotationDegrees(180));
   }else{

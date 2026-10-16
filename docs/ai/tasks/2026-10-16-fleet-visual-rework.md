@@ -38,3 +38,8 @@
 - 文档检查唯一失败为基线已有的naval-model-integration经验3445字节超过3 KiB；本轮新增经验2149字节、索引6091字节，未改动其他任务旧经验。
 - 待游戏验收：航空水雷左右键、旧水雷存档、轨道跨段与入水、多人位置同步、旋翼不同视角闪烁、各发射器四朝向/CBC/VS、实际出弹与挂载间隙。
 - 经验：[水雷与旋翼返修](../../../工作经验/lessons/fleet-visual-rework.md)。
+
+## 构建环境差异
+
+- 首次完整构建在compileSealtoolJava失败：本工作树tools/seal是D:/5共享junction，期间新增的obf源码依赖ASM，且SealJar已切换EW14外部密钥接口；本分支仍是旧封存/解封口径。没有混入EW14或修改共享工具。
+- 本地隔离使用D:/5-blueprint-verify/build/classes/java/sealtool的既有旧SealJar.class（同旧口径构建曾成功），复制到本树build/legacy-seal；仅build内init脚本切换sealCores工具classpath，保留reobfJar和sealCores全流程/解封自检。工具含既有私有材料，不提交或打印内容。
