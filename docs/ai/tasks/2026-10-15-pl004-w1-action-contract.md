@@ -5,7 +5,7 @@
 
 - 状态：v2 已按审卡改（2026-10-15 Opus），待 Fable 复审后开工（1.1 期间可做，不依赖战术网）
 - 来源：[PL-004](../plans/PL-004-ai-strike-20261015.md) W1
-- 执行：Claude Sonnet 5.5 / 中（云，纯逻辑 + 测试）；允许替代：Grok 4.7
+- 执行：Grok 4.7 / xhigh（纯逻辑 + 测试）（用户 2026-10-16：无 Sonnet/Haiku，改由 Grok）；允许替代：无
 - 准入：能用 JDK 17 的 `javac`（Linux 无 `.exe` 后缀）跑 `tools/ai/test_ds_blocks.py` 这类编译真实类的测试
 - 审查：卡由 Fable 写、Opus 改；审卡复审 Claude Fable 5.1；代码审查 Claude Opus 5.5 / 高（不是执行会话）
 - 基线：`integrate-20261014` 开工时的头（写进第 6 段；本卡事实按 `2702135` 核过，相关文件与 `b1008b4` 相同）｜分支名：`pl004-w1-action-contract`

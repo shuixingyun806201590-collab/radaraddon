@@ -5,7 +5,7 @@
 
 - 状态：可开工（2026-10-15 Fable 返修复审通过）
 - 来源：[PL-003](../plans/PL-003-tacnet-20261015.md) N0（用户 2026-10-15 拍板：1.0 内热修）
-- 执行：Claude Sonnet 5.5 / 高（云端写代码与纯函数测试）；编译与游戏验证：Grok 4.6 / xhigh（本机贴输出）
+- 执行：Grok 4.7 / xhigh（本机写代码、纯函数测试、编译）（用户 2026-10-16：无 Sonnet/Haiku，改由 Grok）；游戏验证：Grok 4.6 / xhigh（部署后本机贴输出）
 - 准入：执行者能推送 GitHub；编译者能在 D:/5 `compileJava --offline` 并进游戏
 - 审查：Claude Opus 5.5 / 高（存档与写入点逐个核对；不是执行会话，写卡人可审）
 - 基线：`integrate-20261014@b1008b4`｜分支名：`n0-iff-persist`

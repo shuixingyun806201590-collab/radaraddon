@@ -5,7 +5,7 @@
 
 - 状态：v2 已按审卡改（2026-10-15 Opus），待 Fable 复审后开工（1.1 期间可做，不依赖战术网）
 - 来源：[PL-004](../plans/PL-004-ai-strike-20261015.md) W2
-- 执行：Grok 4.7 / xhigh（本机，要进游戏投一次）；允许替代：Claude Sonnet 5.5（只限纯函数与测试部分）
+- 执行：Grok 4.7 / xhigh（本机，要进游戏投一次）；允许替代：无（用户 2026-10-16：无 Sonnet）
 - 准入：本机 `compileJava --offline`；能在单人世界放一艘带鱼雷管的水面船和一架带鱼雷管的飞机
 - 审查：卡由 Fable 写、Opus 改；审卡复审 Claude Fable 5.1；代码审查 Claude Opus 5.5 / 高；专责验收：GPT 6 Astra（投放包线与入水规则的数值）
 - 基线：`integrate-20261014` 开工时的头（写进第 6 段；本卡事实按 `2702135` 核过，`torpedo/`、`BreadMissileVsSafety`、`destruction/` 与 `b1008b4` 相同）｜分支名：`pl004-w2-torpedo-airdrop`
