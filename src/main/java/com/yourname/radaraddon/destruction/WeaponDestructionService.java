@@ -146,7 +146,7 @@ public final class WeaponDestructionService extends SavedData {
             }
             center=VsPhysics.pointToWorld(ship,center,false);if(center==null){unknown++;return false;}
         }
-        var old=job.request;job.request=new DestructionRequest(old.id(),old.source(),old.owner(),old.seed(),center,old.direction(),old.profile());
+        var old=job.request;job.request=new DestructionRequest(old.id(),old.source(),old.owner(),old.seed(),center,old.direction(),old.profile(),old.incident());
         job.domains.add(DestructionDomain.terrain(level,center));job.deferredCookoff=null;
         if(MinecraftForge.EVENT_BUS.post(new ExplosionEvent.Start(level,descriptor(level,job.request,center)))){job.ray=old.profile().rays();return true;}
         job.secondaryPending=true;
