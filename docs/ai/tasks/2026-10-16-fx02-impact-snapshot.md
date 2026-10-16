@@ -4,7 +4,7 @@
 > 报告与事实不符、删验收、没推送说推送，扣分比返工重。
 > 本卡是 Minecraft 1.20.1 Forge 模组的游戏玩法：抛射物实体碰到方块/实体时记录一份碰撞数据，供体素方块破坏任务定位中心点和方向。所有数值都是游戏平衡用的抽象值。
 
-- 状态：代码已推 `fx02-impact-snapshot@c607866`（2026-10-16 Opus）；**Fable 代码审查：修后合，待编译**（合前必改 2 处 + 核对 1 处，见第 8 段）；待 Grok 4.6 编译与实测、Astra 专责验收；未合整合线，未部署
+- 状态：**Fable 代码审查复看通过**（`fx02-impact-snapshot@a9b8cec`，2026-10-16），待 Grok 4.6 编译（贴 `m_6532_` 映射行）与实测（8① 偏航 ≥45° 的船、trace `snap=face`；8③ `snap=vel`）、Astra 专责验收；未合整合线，未部署
 - 来源：GPT 6 Astra 对 OP-01 的专责验收 2026-10-16（[OP-01 卡](2026-10-16-op01-backface-effect.md)第 8 段"GPT 专责验收"，阻塞 OP01-B1 / OP01-B2）。根源在 FX-01 A 的入口数据（已合 `integrate-20261014@03d7cca`），FX-01 的核心阶段和 OP-01 的背面阶段都要用，所以单独开卡，OP-01 叠在本卡之后合
 - 执行：Claude Opus 5.5 / 最高（写代码 + 纯函数/任务级测试，同 FX-01 分工）；编译与游戏实测：Grok 4.6 / xhigh；允许替代：无
 - 准入：执行者能推送 GitHub、能跑 `tools/ai/test_weapon_destruction.py`；编译者能在 `D:/5` `compileJava --offline` 并进复制实例
