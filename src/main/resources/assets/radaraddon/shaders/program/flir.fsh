@@ -23,13 +23,26 @@ float hash(vec2 p) {
 }
 
 // Strict surface agreement rejects stale/destroyed cached geometry and geometry through walls.
-bool visibleHeat(vec2 uv, out float temperature) {
-    vec4 heat = texture(HeatSampler, uv);
+// The heat pass has its own cleared depth and no polygon offset, so the same surface gives the same depth at any
+// range; the tolerance is relative to distance (1-sd ~ near/z) with two depth steps as floor.
+bool surfaceAgrees(vec2 uv, out vec4 heat) {
+    heat = texture(HeatSampler, uv);
     float hd = texture(HeatDepth, uv).r;
     float sd = texture(SceneDepth, uv).r;
     float tolerance = max(0.00000012, (1.0 - sd) * 0.008);
+    return sd < 0.9999999 && abs(hd - sd) <= tolerance;
+}
+bool visibleHeat(vec2 uv, out float temperature) {
+    vec4 heat;
+    bool agrees = surfaceAgrees(uv, heat);
     temperature = heat.r;
-    return heat.a > 0.5 && sd < 0.9999999 && abs(hd - sd) <= tolerance;
+    return heat.a > 0.5 && agrees;
+}
+// Hull under the sea where only Distant Horizons water was drawn: show it as water, like the LOD sea around it.
+bool underWater(vec2 uv) {
+    vec4 heat;
+    bool agrees = surfaceAgrees(uv, heat);
+    return heat.a > 0.25 && heat.a < 0.5 && agrees;
 }
 
 // Brightest visible hot neighbour on a ring; nothing glows through a wall.
@@ -48,7 +61,7 @@ void main() {
     float base = clamp(lumaAt(texCoord), 0.0, 1.0);
     float sd = texture(SceneDepth, texCoord).r;
     // Far-plane vanilla depth is sky only where Distant Horizons drew no LOD terrain either.
-    bool lod = sd >= 0.9999999 && texture(DhDepth, texCoord).r < 0.9999999;
+    bool lod = sd >= 0.9999999 && texture(DhDepth, texCoord).r < 0.9999999 || underWater(texCoord);
     bool sky = sd >= 0.9999999 && !lod;
 
     // Two-scale unsharp mask: imagers look crisp, with hard edges on hulls, blocks and shorelines.
