@@ -63,6 +63,7 @@ public class VsShipCache {
                 if (!map.containsKey(id)) {
                     SensorAiLease.release(id);
                     com.yourname.radaraddon.ai.AiRwrSense.releaseShip(id);
+                    com.yourname.radaraddon.ai.AiRadarEvade.releaseShip(id);
                 }
             }
         }
@@ -76,6 +77,7 @@ public class VsShipCache {
         for (Long id : previous.keySet()) {
             SensorAiLease.release(id);
             com.yourname.radaraddon.ai.AiRwrSense.releaseShip(id);
+            com.yourname.radaraddon.ai.AiRadarEvade.releaseShip(id);
         }
     }
 

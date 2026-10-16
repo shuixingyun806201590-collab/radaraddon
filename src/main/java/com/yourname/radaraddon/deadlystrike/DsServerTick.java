@@ -60,6 +60,7 @@ public final class DsServerTick {
 
     @SubscribeEvent
     public static void onLogout(net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {
+        com.yourname.radaraddon.ai.AiArmWarn.forget(event.getEntity().getUUID());
         DsAssetTransfers.live().disconnect(event.getEntity().getUUID().toString());
     }
 
@@ -88,6 +89,7 @@ if (event.phase == TickEvent.Phase.START) { DsRtbExchange.prepare(level); return
 		});
 		guard(level, "missile-ship", () -> AiMissileShip.tickLevel(level));
 		guard(level, "ship-brain", () -> DsShipBrain.tickLevel(level));
+		guard(level, "radar-evade", () -> com.yourname.radaraddon.ai.AiRadarEvade.tickLevel(level));
 		guard(level, "rtb-refresh", () -> DsRtbRefresh.tick(level));
 	}
 
