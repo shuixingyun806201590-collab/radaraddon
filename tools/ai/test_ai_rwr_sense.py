@@ -1,11 +1,27 @@
 """Compile AiRwrSense against stubs and check the RWR picture, dwell, and guard."""
 import os
+import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-JAVA = Path(os.environ.get('JAVA_HOME', r'C:\Program Files\BellSoft\LibericaJDK-17')) / 'bin'
+def tool(name: str) -> str:
+    """--jdk, then JAVA_HOME, then PATH; with or without .exe (W1/EW-10 convention)."""
+    jdk = None
+    if '--jdk' in sys.argv:
+        jdk = sys.argv[sys.argv.index('--jdk') + 1]
+    jdk = jdk or os.environ.get('JAVA_HOME')
+    if jdk:
+        for cand in (name, name + '.exe'):
+            path = Path(jdk) / 'bin' / cand
+            if path.exists():
+                return str(path)
+    found = shutil.which(name)
+    if found:
+        return found
+    raise SystemExit('No ' + name + ' found; pass --jdk <JDK 17> or set JAVA_HOME')
 AI = ROOT / 'src/main/java/com/yourname/radaraddon/ai'
 EW = ROOT / 'src/main/java/com/yourname/radaraddon/ew'
 SENSOR = ROOT / 'src/main/java/com/yourname/radaraddon/sensor'
@@ -369,6 +385,11 @@ public class AiRwrHarness {
         "dwell not full");
     AiArmCue full = AiRwrSense.armCue(level, 16, own, 0f);
     check(full != null && full.localized() && full.emitterShipId() == 77 && full.guess() != null, "dwell full");
+    EwRwrSampler.cue = null;
+    AiArmCue gone = AiRwrSense.armCue(level, 16, own, 0f);
+    check(gone != null && !gone.localized() && gone.guess() == null && gone.emitterShipId() == 0
+        && Double.isNaN(gone.bearingDeg()), "lost source drops the fix like the player pod");
+    EwRwrSampler.cue = new RadiatingEmitterEntry(new BlockPos(), 77, RadiatingEmitterKind.TRACKING, new BlockPos());
     JammingRegistry.spots.add(new EwJamSpot(99, 0, 0, 0, 40, 1f, Long.MAX_VALUE));
     check(AiRwrSense.armCue(level, 16, own, 0f) == null, "jammed cue is empty");
     System.out.println("PASS " + n);
@@ -424,11 +445,11 @@ def run_java(sense_text: str) -> subprocess.CompletedProcess:
         harness = root / 'AiRwrHarness.java'
         harness.write_text(HARNESS, encoding='utf-8')
         sources.append(harness)
-        javac = [str(JAVA / 'javac.exe'), '-encoding', 'UTF-8', '-d', tmp, *[str(p) for p in sources]]
+        javac = [tool('javac'), '-encoding', 'UTF-8', '-d', tmp, *[str(p) for p in sources]]
         compiled = subprocess.run(javac, capture_output=True, text=True)
         if compiled.returncode != 0:
             return compiled
-        return subprocess.run([str(JAVA / 'java.exe'), '-cp', tmp, 'AiRwrHarness'], capture_output=True, text=True)
+        return subprocess.run([tool('java'), '-cp', tmp, 'AiRwrHarness'], capture_output=True, text=True)
 
 
 def expect_ok(result: subprocess.CompletedProcess):
@@ -496,6 +517,11 @@ def main():
     expect_fail(run_java(jam), 'enemy beam blinds')
     expect_fail(run_java(throttle), 'second call does not sample')
     expect_fail(run_java(direct), 'dwell not full')
+    sticky = sense.replace('false, false, present, hitShip, fcr, world);',
+                           'true, true, present, hitShip, fcr, world);', 1)
+    if sticky == sense:
+        raise SystemExit('demo patch did not match')
+    expect_fail(run_java(sticky), 'lost source drops the fix')
     guard_demos()
 
 

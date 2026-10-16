@@ -8,6 +8,5 @@ public final class AiRwrDwell {
 	int dfNeed;
 	long dfShip;
 	int dfKind;
-	boolean hasDesignate;
 	Vec3 guess = Vec3.ZERO;
 }

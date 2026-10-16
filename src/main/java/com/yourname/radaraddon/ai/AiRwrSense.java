@@ -95,7 +95,11 @@ public final class AiRwrSense {
 		if (sl == null || ownPos == null || ownShipId == 0L) return null;
 		long now = sl.getGameTime();
 		RadiatingEmitterEntry hit = EwRwrSampler.nearestInCue(sl, ownShipId, ownPos, cueDeg, true);
-		if (enemyJam(sl, ownShipId, ownPos, now)) return null;
+		if (enemyJam(sl, ownShipId, ownPos, now)) {
+			// 被敌方束罩住：驻留按"没听到"衰减，不冻结在罩住前的进度上
+			finishArm(sl, ownShipId, ownPos, now, null);
+			return null;
+		}
 		return finishArm(sl, ownShipId, ownPos, now, hit);
 	}
 
@@ -148,18 +152,19 @@ public final class AiRwrSense {
 		boolean fcr = present && hit.kind() == RadiatingEmitterKind.TRACKING;
 		long hitShip = present ? hit.shipId() : 0L;
 		Vec3 world = present ? RadiatingEmitterIndex.worldPos(sl, hit.pos()) : null;
-		boolean far = dwell.hasDesignate && dwell.guess != null && dwell.guess.lengthSqr() > 1.0;
+		// AI 没有操作员手动指定：吊舱里的 hasDesignate 是"本拍有人指定"，不是"曾经定位过"。
+		// 一律传 false，源消失时与玩家吊舱一样每拍 −2 衰减并立即失去定位。
 		EwDfStep step = EwDfModel.step(ownShipId, now, dwell.dfTicks, dwell.dfNeed, dwell.dfShip, dwell.dfKind,
-				dwell.hasDesignate, far, present, hitShip, fcr, world);
+				false, false, present, hitShip, fcr, world);
 		dwell.dfTicks = step.dfTicks();
 		dwell.dfNeed = step.dfNeed();
 		dwell.dfShip = step.dfShip();
 		dwell.dfKind = step.dfKind();
 		if (step.guess() != null) dwell.guess = step.guess();
 		if (!step.locked()) {
-			return new AiArmCue(false, bearingOf(ownPos, dwell.guess), 0L, null);
+			// 本拍没听到源就不给方位，只有正在听到时才给驻留中的粗方位
+			return new AiArmCue(false, present ? bearingOf(ownPos, dwell.guess) : Double.NaN, 0L, null);
 		}
-		dwell.hasDesignate = true;
 		Vec3 guess = step.guess() != null ? step.guess() : dwell.guess;
 		return new AiArmCue(true, bearingOf(ownPos, guess), step.emitterShipId(), guess);
 	}
