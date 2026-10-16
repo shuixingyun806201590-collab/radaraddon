@@ -34,7 +34,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-/** 呼叫电台：外观用面包 `mianbaos_modernwarfare:radio`（已移植为 radaraddon:block/radio）。 */
+/** 公司电台：外观用面包 `mianbaos_modernwarfare:radio`（已移植为 radaraddon:block/radio）。 */
 public class CompanyHallBlock extends Block {
 
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;

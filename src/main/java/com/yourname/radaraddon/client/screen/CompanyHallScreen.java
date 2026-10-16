@@ -27,7 +27,7 @@ import net.minecraftforge.registries.ForgeRegistries;
 import java.util.List;
 import java.util.UUID;
 
-/** 呼叫电台：明日方舟主界面比例——大立绘 + 右侧跳转。 */
+/** 公司电台：明日方舟主界面比例——大立绘 + 右侧跳转。 */
 public class CompanyHallScreen extends Screen {
 
     private enum Tab { HALL, TECH, FACTORY }
@@ -65,7 +65,7 @@ public class CompanyHallScreen extends Screen {
     private Button btnFund, btnFundRp, btnFundItems, btnDeliver, btnMake, btnTake, btnFactoryAll;
 
     public CompanyHallScreen(CompanySnapshot snapshot, BlockPos hallPos) {
-        super(Component.literal("呼叫电台"));
+        super(Component.literal("公司电台"));
         this.snap = snapshot == null ? new CompanySnapshot() : snapshot;
         this.hallPos = hallPos == null ? BlockPos.ZERO : hallPos.immutable();
     }
@@ -305,7 +305,7 @@ public class CompanyHallScreen extends Screen {
             int stripeX = 16;
             stripeX += RadarGuiTheme.drawChip(g, font, "CLASSIFIED", stripeX, topBar + 2, RadarGuiTheme.C_ACCENT) + 6;
             RadarGuiTheme.drawChip(g, font, "PHOSPHOR", stripeX, topBar + 2, RadarGuiTheme.C_ACCENT);
-            RadarGuiTheme.drawHudTitle(g, font, 16, topBar + 16, "BROKER COMMAND  //  CHANNEL 07", "呼叫电台");
+            RadarGuiTheme.drawHudTitle(g, font, 16, topBar + 16, "BROKER COMMAND  //  CHANNEL 07", "公司电台");
             int chipRight = railX - 24;
             int chipY = topBar + 4;
             chipRight -= RadarGuiTheme.drawResourceChip(g, font, "声望 ", String.valueOf(snap.tradeRep), chipRight, chipY,

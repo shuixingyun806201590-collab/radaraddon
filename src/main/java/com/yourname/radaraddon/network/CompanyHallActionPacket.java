@@ -66,7 +66,7 @@ public class CompanyHallActionPacket {
             if (player == null) return;
             if (!requireNearHall(player, pkt.hallPos)) {
                 player.displayClientMessage(Component.literal(
-                        "§c请靠近呼叫电台（" + (int) CompanyOps.HALL_RANGE + " 格内）再操作"), true);
+                        "§c请靠近公司电台（" + (int) CompanyOps.HALL_RANGE + " 格内）再操作"), true);
                 return;
             }
             String msg = switch (pkt.action) {
@@ -108,7 +108,7 @@ public class CompanyHallActionPacket {
                     new CompanyHallOpenPacket(CompanySnapshot.build(player), hallPos));
         } catch (Throwable t) {
             player.displayClientMessage(Component.literal(
-                    "§c打开呼叫电台失败: " + t.getClass().getSimpleName() + " — 请确认双端 jar 一致"), false);
+                    "§c打开公司电台失败: " + t.getClass().getSimpleName() + " — 请确认双端 jar 一致"), false);
             t.printStackTrace();
         }
     }
