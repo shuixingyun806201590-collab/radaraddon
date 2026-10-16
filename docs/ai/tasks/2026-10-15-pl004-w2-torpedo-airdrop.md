@@ -3,7 +3,7 @@
 > 给执行者：复用现有鱼雷实体和鱼雷管，不新增挂架 kind、不新增实体。包线数字由 GPT 6 Astra 验收，第 3 段给的是**结构**和默认值的来源，不是最终数值。
 > 零返工一次通过 +10；TK-001 不变量违反算阻断；**现有舰船鱼雷行为被改变算阻断**。
 
-- 状态：**Fable 复审通过，可开工**（2026-10-16，见第 8 段；1.1 期间可做，不依赖战术网）
+- 状态：**已合整合线** `integrate-20261014@b46abb8`（2026-10-16；用户"你直接做完、不测试了"，由 Opus 执行并审查，`pl004-w2-torpedo-airdrop@52dc23c`）；包线/入水门限为占位，待 Astra 定数；compileJava 与游戏验收 3（实机部分）、4 运行未验
 - 来源：[PL-004](../plans/PL-004-ai-strike-20261015.md) W2
 - 执行：Grok 4.7 / xhigh（本机，要进游戏投一次）；允许替代：无（用户 2026-10-16：无 Sonnet）
 - 准入：本机 `compileJava --offline`；能在单人世界放一艘带鱼雷管的水面船和一架带鱼雷管的飞机
@@ -82,6 +82,13 @@
 - [ ] 与整合线冲突：`git merge-tree --write-tree origin/integrate-20261014 HEAD`
 
 ## 6 结果（执行者填）
+- 2026-10-16 Opus（用户授权代做，未进游戏、未部署）：基线 `6f2fb0c`（整合线到 `d1114c6` 未改 `torpedo/`），分支 `pl004-w2-torpedo-airdrop@52dc23c`，合入 `b46abb8`。改 `TorpedoOps`（+203/−4）、`TorpedoFlight`（+115/−3）；新纯函数顶层类 `TorpedoDropEnvelope`、`DropVerdict`、`TorpedoAirborne`、`TorpedoWaterEntry`；测试 `test_torpedo_envelope.py`、`test_torpedo_airdrop.py`。鱼雷实体类、`isArmed`、声学索引、威力常量、管存档键未碰；协议未改。
+- 验收 1：54 条过，七个门限演示各在对应用例失败。验收 2：372 条过，七个演示（干段 publish/clipShips、入水用已乘水阻速度、去直航段、保险按 tickCount、去 `detonate` 换算、舰船管强制空投）均失败。验收 3 桩部分：船体接水、管口高水面 3/8/12 格均走 `sinkToWater`；岸基管、船底只高 1.9 格、骑在另一艘船上的管也走原路径。
+- TK-001：`detonate` 在 `TorpedoOps.java:242` 先 `BlastWorldPoint.worldOrNull`，换不了丢弃并记日志；`:248-263` 全用换算后的点。五个调用方：`clipShips`（`TorpedoFlight:255-257`）、寿命到期（`:64`/`:143`）、HIT_PAD（`:86`）、实体 `onHitBlock`（船坞坐标，由 `:242` 换）、`onHitEntity`/落地（`:94/:109`）。
+- 分流 `TorpedoOps.java:271`（`spawnFromTube` 内，红石与制导 ticker 两口共用）；`airborneCarrier :332`、`airDrop :406`、拒发 `refuseDrop :443`；空投只叠一次载机速度（`:310` `barrelBoost=false`，原路径 `:313` 不变）；哑弹 `:224`；鱼雷保险门 `:229`、`TorpedoFlight:85/:139`。
+- 卡外取舍：载机骑在另一艘船上（炮塔子船、甲板上的飞机）走原路径；向下找水碰实心方块即停；测投放高度向下最多 320 格（否则 120 格高判成无水而非 `TOO_HIGH`）；前方水面沿水平航向最远 40 格；入水角按与竖直向下夹角，>70° 跳弹；损毁速度 2.5 格/拍；干段速度存 `radar_torp_dryVx/Vy/Vz`。
+- 风险：默认俯仰门限 15° 时验收 4.3 的 40° 俯冲会先判 `TOO_STEEP`，到不了 `BROKEN`/`SKIP`，待 Astra 定数；悬停载机朝下的管判 `TOO_STEEP`；落点可达 80 格外，比前方 40 格查水远；空投 NBT 不同步客户端，跳弹几拍画面可能抖；owner/host_ship 留积压。
+- 其他测试基线→合后一致（破坏、舰船伤害、舰队/弹药各套件、`workspace.py check` PASS）。
 
 ## 7 风险与未知
 - 带鱼雷管的现有船模板仓库里没有，"水面舰管口离水多高"只能实测；验收 3 的三种高度就是为此设的。
@@ -96,3 +103,5 @@
 **改卡 2026-10-15（v2，Opus 5.5，用户指示）**：按审卡全部落实——"空中"改按载机船体底面与水面判（新 `TorpedoAirborne`），岸基管不算；分流点放进 `spawnFromTube`，两个触发口一起生效，拒发不扣弹；初速只给分离速度，载机速度交给已有的 `stampShipVelocityBeforeSpawn`；干段不写姿态、不上声纳，入水用上一拍干段速度；直航段跳过 `readAim`；鱼雷专用保险门；干段撞甲板按哑弹；`detonate` 开头对所有鱼雷换世界坐标（修现存 TK-001 违例）；新增验收 3 证明舰船鱼雷不回归。owner/host_ship 留积压。请 Fable 复审第 2–4 段。
 
 **复审 2026-10-16 Fable 5.1：通过，可开工（改字 1 处已直接改入 D 段）。** 第 2 段按 `2702135` 核过：`spawnFromTube :240-260` → `sinkToWater :330-339`（0.7×18=12.6）→ `shoot 0.9F` → `finishSpawn :262-280` 调 `RackVsLaunch.stampShipVelocityBeforeSpawn`，且该方法确有 `barrelBoost` 四参重载（`RackVsLaunch.java:80`），B 段"走 `barrelBoost=false` 的重载"可落地；`TorpedoFlight.tick :34-64` 干段只 `setNoGravity(false)`、不写姿态——D 段"干段不写姿态"就是现状，改动只在入水后；`detonate :201-215` 保险门 `!isArmed && tickCount<ARMING_TICKS` 属实；实体 `onHitBlock :98-101` 传 `getBlockPos()` 属实；`BlastWorldPoint.worldOrNull :18-31` 对不在船上的点**原样返回**，所以 E 段对所有鱼雷换坐标不会改变三条世界坐标调用方的行为，只修船坞坐标那条。改字：D 段入水判定原写"第一次 `wet==true` 的那一拍"，SKIP 反弹后鱼雷仍在水格里、再无"第一次"，会卡成永远干段或每拍重判；改为干→湿边沿（`radar_torp_wasWet`），并加 `MAX_SKIPS=3` 防无限跳弹。验收 2"跳弹角入水 → 竖直速度取反减半、仍在干段"与改后语义一致，不动验收。非阻塞：验收 2 编译"`TorpedoOps` 的空投/引爆部分"桩很重（第 2 段已估 ~20 个），允许把 `airDrop`/入水/保险判定抽成 `TorpedoFlight`/`TorpedoOps` 的包内静态纯函数来测，但不许另写替身类。
+
+**代码审查 2026-10-16 Opus 5.5：通过，已合 `b46abb8`。** 逐行核 `airborneCarrier`：判据只看载机船体底面与正下方水面（≥2 格、64 格内无水算空中交包线），岸基管与船体接水的舰船一行不变走 `sinkToWater`，与第 3 段 A 一致；船停在陆地/干船坞时会被判空中并拒发（卡定"64 格内无水→空中，交包线拒发"），接受。`detonate` 世界坐标换算覆盖全部鱼雷，修了现存 TK-001 违例。合并后整合线扫"已删方法仍被调用"为零。数值待 Astra。

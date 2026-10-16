@@ -21,7 +21,7 @@
 - 动共享文件前核对变化；不以旧职责表当实时锁。
 - 红外返修 `grok/missile-authority-ir` / Claude：[发射链卡](docs/ai/tasks/2026-10-14-ir-launch-chain-claude.md)。HUD 原因显示 + TAOV 冷目标热度修复；运行待验。
 
-- 写卡/审查/合并 / Claude Opus（2026-10-16，用户："最快做完、停掉自动测试、GPT 提交也合"）：整合线 `6f2fb0c` 已含 K3、VS-01、EW-10、W1、EW-14、N1、EW-11、FX-02、FX-03、GPT 舰队弹药整合（`naval-weapons-integration`，含 RIM162/SM6/水雷/馈源/舰队修复各分支）、EW-07、N0、W4、OP-01。下一步：Grok 4.6 按 [GT-01](docs/ai/tasks/2026-10-16-gt-pass-01.md) 部署并一轮实测；合后补审：Fable（EW-07 复看、W4 公平）、Astra（OP-01 B1/B2）。TEST-01/02 暂停。剩余代码卡：W5、W2、W3、EW-08（等 EW-03）。
+- 写卡/审查/合并 / Claude Opus（2026-10-16，用户"直接做完、不测试了"）：全部代码卡已合，整合线 `b46abb8`（另含 W5、W3、EW-08、W2；修了 N0×EW-11 编译断点）。下一步只剩 Grok 4.6 按 [GT-01](docs/ai/tasks/2026-10-16-gt-pass-01.md) 第 0 步构建部署（本轮首次整树编译；存档 schema 2 不能降级）。实测全部停，转随玩反馈；Fable/Astra 合后补审可选。
 
 ## 运行/发布基线
 - 三包身份与协议：[deploy-log](docs/ai/deploy-log.md)，核对 [G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md)。
@@ -33,9 +33,9 @@
 任务卡写明 owner/基线/文件范围；文件交接不是互斥锁。
 
 ## 最近结果（最多 3 条）
+- 2026-10-16：Opus 代做并合入 W5/W3/EW-08/W2，整合线 `b46abb8`；替身测试全过，未整树编译、未部署。
 - 2026-10-16：Grok 4.6 合测包 `test-ship-20261016@d8f57ce3` reobf+seal 过，S1–S6 用户取消未运行。未部署，未推测试分支。
 - 2026-10-16：Grok 4.7 乙：W4 `774b93d2` 待复审；EW-07 低项 `ae4e5813` 锁船先判距。未部署。
-- 2026-10-16：FX-01/OP-01 Grok：`9532c5e`/`114d4bb` compile 过；测试包 `ca26eac` 仅 EW-TEST-FX01；PASS 3235+6；游戏引爆未运行。未部署三包。
 
 ## 去哪里查
 - 经验：[索引](工作经验/INDEX.md)。旧交接：[归档说明](docs/ai/ARCHIVE.md)。
