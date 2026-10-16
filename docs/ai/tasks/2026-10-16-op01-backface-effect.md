@@ -1,0 +1,98 @@
+# OP-01 方块层背面效果（Minecraft 模组玩法机制）
+
+> 给执行者：这张卡就是你的提示词。第 3 段设计已定（用户 2026-10-16 拍板），照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
+> 报告与事实不符、删验收、没推送说推送，扣分比返工重。效果演示页：https://claude.ai/artifact/PXCqiwy6ZXH1eaVkxSukRx（私有，用户可截图转交）。
+> 本卡是 Minecraft 1.20.1 Forge 模组的游戏玩法：体素方块破坏任务的一个附加阶段、一组粒子特效和一个网络包。所有数值都是游戏平衡用的抽象值。
+
+- 状态：草稿，待审卡
+- 来源：用户 2026-10-16 提出新玩法，Opus 出设计与演示页，用户确认：受影响对象 = LivingEntity（含玩家）+ 低韧性方块；触发门槛 power ≥ 13；同船实体照常计算
+- 执行：Claude Opus 5.5 / 最高（代码 + 纯函数/任务级测试）；编译与游戏实测：Grok 4.6 / xhigh；允许替代：无
+- 准入：执行者能推送 GitHub；编译者能在 D:/5 `compileJava --offline` 并进复制实例
+- 审卡：Claude Fable 5.1 / 最高（写卡人是 Opus，必须给 Fable 审卡）；代码审查：Claude Fable 5.1 / 最高（A 档：`destruction` 包 + 新网络包）；专责验收：无
+- 基线：`fix-blast-20261015@141a29b`（FX-01 A 支最终版；未合整合线前在其上叠）｜分支名：`op01-backface`。FX-01 A 合入整合线后改为合到整合线上
+- 部署：本卡不部署；审查通过且 FX-01 已合后合整合线，随下一次部署
+- 相关技术卡：[TK-001](../../../工作经验/tech/TK-001-vs-shipyard-blast.md)（世界坐标中心点、整格计剂量、船域等待上限、每次事件一行日志——全部保留）
+- 不许碰：FX-01 已定数值（剂量系数 48、衰减、单射线上限、核心半径/核心剂量/按层厚扣减、贯通预算、每拍 45 ms 预算）；`AiCombatMass`（见第 3 段 G）；已有注册 ID；主通道 `RadarAddonNetwork` 的消息编号与协议号
+
+## 1 目标与玩家可见结果
+带实体来源、power ≥ 13 的破坏事件，命中一叠方块层却**没有贯通**时，在这叠方块的背面产生一个区域效果：背面亮起、喷出一束粒子、一个半透明扩散环在舱内扩到半径 R；R 内与背面空气连通的 LivingEntity 受到一次伤害数值并获得反胃效果、轻微击退，低韧性方块（玻璃、羊毛、灯、木板）受到剂量而碎；R 外与隔墙的不受影响。贯通时不出现，由已有的爆炸射线从洞里继续（FX-01 已做）。
+日志：该事件的 `[weapon-destruction]` 行多出 `bf=R/k`（未触发 `bf=-`）。
+
+## 2 已证事实（基线 `fix-blast-20261015@141a29b`）
+- 任务顺序：`DestructionJob.step` = 殉爆准备 → 船域解析 → secondary → 射线前的**核心阶段** `core()`（`corePending`）与**贯通阶段** `bore()`（`jetPending`）→ 射线 → 提交阶段。核心/贯通只在 `ray<rays` 分支之后运行，所以 contact 任务与被拒任务天然跳过。
+- 核心阶段：`DestructionMath.coreRadius(p)=clamp(1.5+0.2p,2,6)`；`armourInFront` 沿入射方向往回量 Σ10T×路径；`coreLayerDose`：外露面必到破坏线，更深格 `coreDose−前方层`。被打通的格 `bored=true`。
+- 入射方向：`WeaponDestruction.submitChecked` 对所有有实体来源的事件，用来源实体的世界速度填 `request.direction()`；船域里用 `frame.vector(dir)` 转船体系。
+- 格快照 `DestructionCell`：`toughness`（CBC 韧性）、`hardness`、`fluid`、`shape`、`bored`；`service.sample` 返回 null = 区块未就绪，必须 `waits++` 并下一步重试。
+- `AiCombatMass.onBurst` 已在各爆炸过程里记账，本卡不追加。
+- 网络：`munition/runtime/net/MunitionNetwork`（通道 `radaraddon:munition`，协议 `"6"`，消息从 0 编号）。主通道不加消息。
+- 已有爆炸视觉 `WariumBlastFx`（主通道 `WariumBlastFxPacket`）不改。
+
+## 3 设计（定死）
+**A. 纯函数 `destruction.BackfaceMath`（顶层类，无 MC 依赖）**
+- `MIN_POWER=13`；`SOFT_TOUGHNESS=3`（玻璃、羊毛、灯、木板、按钮与多数小部件；铁 9、石 6 不算）；`MAX_STACK=8`。
+- `k(remT,p)=max(0.3, 1−remT/(2p))`，`remT` = 入射轴上未打通方块层的 Σ韧性×路径。
+- `radius(p,k)=min(6,0.3p)·k`。
+- `entityAmount(p,d,R,k)=(4+0.8p)·(1−d/R)·k`，`d>R` 为 0。
+- `softDose(d,R,k)=40·k·(1−d/R)`（足以破坏韧性 ≤3 的格：破坏线 10T ≤ 30），`d>R` 为 0。
+- `particles(p)=min(120,40+4p)`。
+
+**B. 触发与背面点（`DestructionJob`，核心与贯通之后、射线之前，新阶段 `bfPending`）**
+- 条件：`request.source()!=null`、`power≥13`、`request.direction()` 非零。
+- 在**事件中心所在域**（含中心点的船域，否则地形域）沿入射方向从中心往里走，最多 `MAX_STACK` 格，逐格 `service.sample`（null→等待重试）：
+  - 实心且未打通（`!bored`）：`remT += T×L`；
+  - 不可破坏格：本次不触发；
+  - 第一个空气格且前面至少有一格实心：其中心为背面点 `B`，停止；
+  - 走过的实心格全部 `bored`（= 贯通）或走满 `MAX_STACK` 仍在实心里：不触发。
+- 触发时任务记 `bfCenter`（域内坐标）、`bfShip`、`bfR`、`bfK`；存档键 `bf`/`bfX/Y/Z`/`bfShip`/`bfR`/`bfK`/`bfIndex`。`R<0.5` 不触发。
+
+**C. 低韧性方块（同一阶段，逐格推进、可续跑）**
+- 从 `B` 在同域做**空气连通**广度遍历（6 邻接），只走空气格，半径 ≤R；队列与已访问集存任务里（已访问用位集，同 `airSections` 做法），存档 `bfIndex`。
+- 每个被访问空气格的 6 邻居若实心、`toughness≤SOFT_TOUGHNESS`、可破坏、非液体：`cell.dose += softDose(d,R,k)`（d = 格中心到 B），不标 `bored`，交给原提交流程（保护过滤、掉落规则照旧）。T>3 的格不加。遍历上限 4096 格。
+
+**D. LivingEntity（服务端，任务完成时由 `WeaponDestructionService` 调 `BackfaceEffect.applyEntities`）**
+- B 转世界坐标，取周围 R 的 AABB 内 `LivingEntity`（含玩家；同船实体照常，用户定）；只算脚下格在 C 段连通集里的（隔墙不算）。
+- 数值 `entityAmount`；`DamageSource` 用 `level.damageSources().explosion(来源实体或 null, owner 或 null)`（owner 取 `request.owner()`）；水平击退 0.4×入射方向；`MobEffects.CONFUSION` 时长 `60+40·(1−d/R)` tick。创造/旁观模式按原版规则不受影响。每实体每事件一次。
+
+**E. 客户端特效**
+- 新 S2C 包 `munition/runtime/net/BackfaceFxPacket`：维度、船 id（0=地形）、域内 B、域内方向、R、power、种子。`MunitionNetwork` 协议 `"6"→"7"`，消息号接现有最大号 +1（执行者先读文件确认）。发给 B 周围 96 格内玩家。
+- 客户端 `client/fx/BackfaceFx`（顶层类），全部在船体坐标里放（每帧用船当前变换转世界）：
+  1. 背面亮面：发光方片 `backface_glow`，+1–4 tick 淡出；
+  2. 粒子锥：新注册粒子类型 `radaraddon:backface_chip`（provider + 2×2 贴图），数量 `particles(p)`×品质系数，半角 35°，速度 7–19 格/秒，有重力，碰方块即停并冒一缕烟，颜色随寿命橙黄→橙→灰；
+  3. 扩散环：`backface_ring`，在 `RenderLevelStageEvent` 里用**自有 buffer** 画，+1–10 tick 扩到 R 后淡出；原版 `POOF`×12；
+  4. 烟尘：`CAMPFIRE_COSY_SMOKE`×10 慢速 + `WHITE_ASH`；火星：`SMALL_FLAME`×6 落在粒子停住处；
+  5. R 内本地玩家：低音调提示音（原版 `ENTITY_GENERIC_EXPLODE` 降调、淡入淡出）+ 0.3 秒轻微镜头抖动。
+- 粒子总量受 `OptClientSettings` 品质控制；品质 OFF 只放 1 和 3。
+
+**F. 日志**：`DestructionTrace` 行追加 `bf=R/k`；7 条结论分类不动。
+
+**G. 明确不做**：不追加 `AiCombatMass` 记账（已由爆炸过程记过，再加会重复）；不改核心/贯通/标定；无实体来源（殉爆、接触）不触发；空中事件（无方块层）不触发；不跨船（只在 B 所在域）。
+
+## 4 验收（不许删改；要改先在卡上申请）
+`tools/ai/test_weapon_destruction.py` 增加以下断言（调用真实 `BackfaceMath` 与 `DestructionJob`，桩世界）。**交付时演示：去掉"已打通则不触发"后第 3 条失败；把连通遍历改成球内全算后第 6 条失败。**
+1. 纯函数：`k(0,13)=1`、`k(18,18)=0.5`、`k(1000,18)=0.3`；`radius(18,0.5)=2.7`、`radius(30,1)=6`；`entityAmount(18,0,4,0.75)=13.8`、`d>R` 为 0；`softDose(0,R,1)=40`；`particles(13)=92`、`particles(30)=120`。
+2. 门槛：power 12 未贯通 → 不触发；power 13 未贯通 → 触发（`bfR>0`）。
+3. 贯通不触发：入射轴上实心格全部被核心/贯通阶段打通 → 无 `bf`、无低韧性方块剂量、无实体数值。
+4. 背面点：4 层 T=9、power 18、方向 +x → B 在第 4 层后第一格空气，`remT=9`，`k=0.75`，`R=4.05±0.01`。
+5. 无来源 / 无方向 / contact 任务 / 不可破坏格在前 → 不触发。
+6. 隔墙：B 与一低韧性方块之间有一道完整 T=9 墙 → 该方块剂量为 0；同距离无墙的低韧性方块剂量 >0。
+7. 只作用低韧性方块：R 内 T=9 的格剂量不变；T≤3 的格按 `softDose` 增加。
+8. 存档：触发后在遍历中途存读档，结果与不中断一致（同现有 mid-ray restart 写法）。
+9. `MunitionNetwork` 协议串为 `"7"`；`BackfaceFxPacket` 编解码往返一致。
+- 编译：Grok 4.6 本机 `compileJava --offline` 输出贴第 5 段；合入前 `reobfJar --offline`（含 sealCores）。
+- 游戏内（复制实例，不碰三包）：①power 12 的弹种打 4 层铁 → 不触发；②power ≥13 打 4 层铁舱壁，舱内放村民、玻璃、羊毛、木板、铁块 → 背面亮面、粒子锥、扩散环可见，R 内村民受数值并反胃、被推开，低韧性方块碎，铁块不动，R 外不受影响；③同一弹种打 1 层铁 → 贯通、不触发；④隔一道墙的村民不受影响；⑤船航行中命中，特效贴着船；⑥日志该行有 `bf=R/k`；⑦单发与 4 发连发各记一次帧时间，无明显卡顿。
+
+## 5 自检（交付前逐条勾）
+- [ ] 已推送，提交号：
+- [ ] 编译通过（命令 + 输出末几行）
+- [ ] `test_weapon_destruction.py` 全过（数量）；两个反例演示输出
+- [ ] 新注册的粒子类型、贴图、协议号写进第 6 段
+
+## 6 结果（执行者填）
+
+## 7 风险与未知
+- `SOFT_TOUGHNESS=3` 把木板（爆炸抗性 3）算进低韧性；若用户觉得木舱壁碎得太多，改 2.5 即排除木板。
+- 低韧性方块剂量只按距离，不看它们彼此遮挡（一排玻璃后的玻璃也会碎）；需要"第一层挡后面"另立卡。
+- 多发连续命中时粒子叠加；靠品质系数与现有粒子预算兜底，实测 ⑦ 再定上限。
+- 特效依赖客户端拿到船变换；船刚卸载时退化为世界坐标里放一次（不报错）。
+
+## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）
