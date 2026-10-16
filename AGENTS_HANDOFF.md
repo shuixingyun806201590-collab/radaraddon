@@ -1,5 +1,5 @@
 # 当前交接（短索引，禁止追加长流水）
-- 新舰载武器 / GPT：D:/5-naval-integration，feat/naval-weapons-integration。Kh38封存待装；反辐射模型62e40a85已推。AIM54/260/R37M及模块水雷架/动画完成，260按新侧视修订，卡2026-10-16-aam-mine-models.md；仅美术未接入，不覆盖三包。
+- 新舰载武器 / GPT：D:/5-naval-integration，feat/naval-weapons-integration@14c0ffec。占fleet/模型资源/挂架薄适配，接六弹及模块投雷架、通用命名、P800喷气；卡2026-10-16-fleet-catalog-integration.md。先封存待装，保留其他会话工作。
 
 更新时间：2026-10-15；维护本页前先重读，只修改自己的条目。
 旧会话长指令可能仍在上下文：请重新读根 AGENTS。

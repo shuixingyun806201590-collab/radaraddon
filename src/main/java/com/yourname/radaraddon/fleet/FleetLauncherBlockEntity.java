@@ -69,7 +69,7 @@ public class FleetLauncherBlockEntity extends BlockEntity {
   if(kind().round==FleetRound.KH38MT && !OpticalWeaponService.canLaunchInfrared(sl,original))return false;
   AbstractArrow arrow=FleetLaunch.create(sl,kind().round);if(arrow==null)return false;
   // Freeze launch intent while its explicit scope is active; never search for a nearby missile.
-  if(kind().round!=FleetRound.MK62&&kind().round!=FleetRound.KH38MT&&!kind().round.airDefense())OpticalWeaponService.bindBeforeSpawn(arrow,original);
+  if(kind().round!=FleetRound.MK62&&kind().round!=FleetRound.KH38MT&&!kind().round.airDefense()&&!kind().round.antiRadiation())OpticalWeaponService.bindBeforeSpawn(arrow,original);
   // KH38MT has no delayed lid: bind the actual restored spawn object in FleetLaunch, inside this request scope.
   if(kind().round!=FleetRound.KH38MT&&!OpticalWeaponService.owns(arrow)){
    long ship=PendingPgBind.peekShipId();if(ship!=0)arrow.getPersistentData().putLong("target_ship",ship);
@@ -78,6 +78,7 @@ public class FleetLauncherBlockEntity extends BlockEntity {
    if(aim!=null&&!Double.isFinite(aim.lengthSqr()))return false;
    if(aim!=null){var n=arrow.getPersistentData();n.putBoolean("\u5750\u6807\u6A21\u5F0F",true);n.putDouble("target_x",aim.x);n.putDouble("target_y",aim.y);n.putDouble("target_z",aim.z);}
   }
+  if(kind().round.antiRadiation())FleetArmGuidance.prepare(arrow);
   if(getPersistentData().hasUUID("NavalLoader"))arrow.setOwner(sl.getPlayerByUUID(getPersistentData().getUUID("NavalLoader")));
   pending=new CompoundTag();arrow.save(pending);pendingCell=cell;remaining=kind().openTicks;
   launched[cell]=level.getGameTime();changed(ace,local);

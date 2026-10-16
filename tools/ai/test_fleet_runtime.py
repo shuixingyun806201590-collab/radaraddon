@@ -10,7 +10,8 @@ cubes=0
 old_missing=0
 for model in (JAVA/'client/model').glob('*.java'):
     text=model.read_text(encoding='utf-8')
-    if model.name in __import__('install_naval_assets').SETS_CLASSES: continue
+    # Per-face exports are verified against original geometry/UV in test_fleet_catalog.
+    if model.name in __import__('install_naval_assets').SETS_CLASSES | {c+'.java' for _,c,_ in __import__('install_fleet_catalog').MODELS.values()}: continue
     visual=re.search(r'"fleet/(\w+)"',text)[1]
     image=Image.open(RES/f'textures/fleet/{visual}.png').convert('RGBA')
     paths={'root':''}
@@ -44,7 +45,7 @@ JOML=next(Path('C:/Users/3k9s/.gradle/caches/modules-2/files-2.1/org.joml/joml/1
 STUBS={
  'net/minecraft/core/Direction.java':'package net.minecraft.core; public enum Direction {NORTH,SOUTH,EAST,WEST,UP,DOWN}',
  'net/minecraft/core/BlockPos.java':'package net.minecraft.core; public record BlockPos(int x,int y,int z) {public int getX(){return x;}public int getY(){return y;}public int getZ(){return z;}}',
- 'com/yourname/radaraddon/fleet/FleetLauncherKind.java':'package com.yourname.radaraddon.fleet; public enum FleetLauncherKind {VLS,ONIKS_TUBE,ONIKS_TWIN,SPIKE_BOX,SPIKE_TWIN,TERMIT_RACK,TERMIT_BOX,HARPOON_RACK,ESSM_CELL,ESSM_VLS,SM6_CELL,SM6_VLS,SM6_TUBE,MK62_RACK,KH38MT_RACK;public final int cells=name().endsWith("_VLS")?8:1; public boolean mk41(){return this==ESSM_CELL||this==ESSM_VLS||this==SM6_CELL||this==SM6_VLS;}}',
+ 'com/yourname/radaraddon/fleet/FleetLauncherKind.java':'package com.yourname.radaraddon.fleet; public enum FleetLauncherKind {VLS,ONIKS_TUBE,ONIKS_TWIN,SPIKE_BOX,SPIKE_TWIN,TERMIT_RACK,TERMIT_BOX,HARPOON_RACK,ESSM_CELL,ESSM_VLS,SM6_CELL,SM6_VLS,SM6_TUBE,MK62_RACK,KH38MT_RACK,LD10_RACK,KH58_RACK,KH31P_RACK,AIM54_RACK,AIM260_RACK,R37M_RACK;public final int cells=name().endsWith("_VLS")?8:1; public boolean mk41(){return this==ESSM_CELL||this==ESSM_VLS||this==SM6_CELL||this==SM6_VLS;}}',
 }
 PROBE='''
 import com.yourname.radaraddon.fleet.*;

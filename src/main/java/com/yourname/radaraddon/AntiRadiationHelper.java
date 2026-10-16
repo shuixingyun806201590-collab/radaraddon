@@ -38,6 +38,7 @@ public final class AntiRadiationHelper {
     /** 仅专用反辐射弹可启用反辐射制导。 */
     public static boolean isArmCapable(Entity missile) {
         if (missile == null) return false;
+        if(missile instanceof com.yourname.radaraddon.fleet.FleetCruisemissileEntity f&&f.round().antiRadiation())return true;
         if (missile instanceof com.yourname.radaraddon.bread.entity.ArmmissiletansheEntity) return true;
         String n = missile.getType().toShortString().toLowerCase();
         String cn = missile.getClass().getSimpleName().toLowerCase();

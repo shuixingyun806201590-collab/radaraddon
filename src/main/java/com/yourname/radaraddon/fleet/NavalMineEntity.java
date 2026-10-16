@@ -20,6 +20,9 @@ import net.minecraft.world.phys.*;
 public final class NavalMineEntity extends AbstractArrow {
  private static final EntityDataAccessor<Boolean> ARMED=SynchedEntityData.defineId(NavalMineEntity.class,EntityDataSerializers.BOOLEAN);
  private static final EntityDataAccessor<Integer> CABLE=SynchedEntityData.defineId(NavalMineEntity.class,EntityDataSerializers.INT);
+ private static final EntityDataAccessor<Boolean> RAIL_DROP=SynchedEntityData.defineId(NavalMineEntity.class,EntityDataSerializers.BOOLEAN);
+ public boolean railDrop(){return entityData.get(RAIL_DROP);}
+ public void markRailDrop(){entityData.set(RAIL_DROP,true);}
  private final NavalMineState state=new NavalMineState();
  private BlockPos anchor;
  private Vec3 mooring;
@@ -28,7 +31,7 @@ public final class NavalMineEntity extends AbstractArrow {
  public boolean contact(){return getType()==FleetRegistry.CONTACT_MINE.get();}
  public boolean armed(){return entityData.get(ARMED);}
  public double cableLength(){return entityData.get(CABLE)/1000.0;}
- @Override protected void defineSynchedData(){super.defineSynchedData();entityData.define(ARMED,false);entityData.define(CABLE,0);}
+ @Override protected void defineSynchedData(){super.defineSynchedData();entityData.define(ARMED,false);entityData.define(RAIL_DROP,false);entityData.define(CABLE,0);}
  @Override protected ItemStack getPickupItem(){return ItemStack.EMPTY;}
  @Override public boolean isPickable(){return true;}
  @Override public void playerTouch(Player p){}
@@ -105,9 +108,9 @@ public final class NavalMineEntity extends AbstractArrow {
   }
   return InteractionResult.sidedSuccess(level().isClientSide);
  }
- @Override public void addAdditionalSaveData(CompoundTag n){super.addAdditionalSaveData(n);n.putInt("NavalWetTicks",state.wetTicks());n.putBoolean("NavalSpent",state.spent());
+ @Override public void addAdditionalSaveData(CompoundTag n){super.addAdditionalSaveData(n);n.putBoolean("RailDrop",railDrop());n.putInt("NavalWetTicks",state.wetTicks());n.putBoolean("NavalSpent",state.spent());
   if(anchor!=null&&mooring!=null){n.putLong("NavalAnchor",anchor.asLong());n.putDouble("MoorX",mooring.x);n.putDouble("MoorY",mooring.y);n.putDouble("MoorZ",mooring.z);}}
- @Override public void readAdditionalSaveData(CompoundTag n){super.readAdditionalSaveData(n);state.restore(n.getBoolean("NavalSpent"));
+ @Override public void readAdditionalSaveData(CompoundTag n){super.readAdditionalSaveData(n);entityData.set(RAIL_DROP,n.getBoolean("RailDrop"));state.restore(n.getBoolean("NavalSpent"));
   if(n.contains("NavalAnchor")){anchor=BlockPos.of(n.getLong("NavalAnchor"));mooring=new Vec3(n.getDouble("MoorX"),n.getDouble("MoorY"),n.getDouble("MoorZ"));
    if(!Double.isFinite(mooring.lengthSqr())||mooring.distanceToSqr(position())>400){anchor=null;mooring=null;}
    else entityData.set(CABLE,(int)Math.max(0,(mooring.y-anchor.getY()-1)*1000));}}

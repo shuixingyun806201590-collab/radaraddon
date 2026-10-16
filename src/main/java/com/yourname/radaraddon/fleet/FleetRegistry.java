@@ -10,6 +10,9 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraftforge.registries.*;
 import net.minecraftforge.eventbus.api.IEventBus;
 public final class FleetRegistry {
+ public static final DeferredRegister<net.minecraft.core.particles.ParticleType<?>> PARTICLES=DeferredRegister.create(ForgeRegistries.PARTICLE_TYPES,"radaraddon");
+ public static final RegistryObject<net.minecraft.core.particles.SimpleParticleType> JET_SMOKE=PARTICLES.register("fleet_jet_smoke",()->new net.minecraft.core.particles.SimpleParticleType(true));
+ public static final RegistryObject<net.minecraft.core.particles.SimpleParticleType> JET_FLAME=PARTICLES.register("fleet_jet_flame",()->new net.minecraft.core.particles.SimpleParticleType(true));
  public static final DeferredRegister<Block> BLOCKS=DeferredRegister.create(ForgeRegistries.BLOCKS,"radaraddon");
  public static final DeferredRegister<Item> ITEMS=DeferredRegister.create(ForgeRegistries.ITEMS,"radaraddon");
  public static final DeferredRegister<EntityType<?>> ENTITIES=DeferredRegister.create(ForgeRegistries.ENTITY_TYPES,"radaraddon");
@@ -24,26 +27,37 @@ public final class FleetRegistry {
  public static final RegistryObject<EntityType<FleetCruisemissileEntity>> KH38MT=cruise("kh38mt_missile");
  public static final RegistryObject<EntityType<FleetCruisemissileEntity>> ESSM=cruise("rim162_missile");
  public static final RegistryObject<EntityType<FleetCruisemissileEntity>> SM6=cruise("sm6_missile");
+ public static final RegistryObject<EntityType<FleetCruisemissileEntity>> LD10=cruise("ld10_missile");
+ public static final RegistryObject<EntityType<FleetCruisemissileEntity>> KH58=cruise("kh58_missile");
+ public static final RegistryObject<EntityType<FleetCruisemissileEntity>> KH31P=cruise("kh31p_missile");
+ public static final RegistryObject<EntityType<FleetCruisemissileEntity>> AIM54=cruise("aim54c_missile");
+ public static final RegistryObject<EntityType<FleetCruisemissileEntity>> AIM260=cruise("aim260a_missile");
+ public static final RegistryObject<EntityType<FleetCruisemissileEntity>> R37M=cruise("r37m_missile");
  public static final RegistryObject<EntityType<NavalMineEntity>> CONTACT_MINE=mine("ww2_contact_mine_entity",1.0f);
  public static final RegistryObject<EntityType<NavalMineEntity>> MK62=mine("mk62_mine_entity",.35f);
  public static final RegistryObject<Item> CONTACT_AMMO=ITEMS.register("ww2_contact_mine",NavalMineItem::new);
  private static RegistryObject<EntityType<NavalMineEntity>> mine(String id,float size){return ENTITIES.register(id,()->EntityType.Builder.<NavalMineEntity>of(NavalMineEntity::new,MobCategory.MISC).sized(size,size).clientTrackingRange(16).updateInterval(2).build(id));}
  public static final RegistryObject<EntityType<SpikeTvguidedEntity>> SPIKE=ENTITIES.register("spike_tvguided",()->EntityType.Builder.<SpikeTvguidedEntity>of(SpikeTvguidedEntity::new,MobCategory.MISC).sized(.2f,.2f).clientTrackingRange(16).updateInterval(1).build("spike_tvguided"));
+ public static final EnumMap<MineRailKind,RegistryObject<Block>> MINE_RAILS=new EnumMap<>(MineRailKind.class);
  static {
+  for(MineRailKind k:MineRailKind.values()){
+   RegistryObject<Block> block=BLOCKS.register(k.id,()->new MineRailBlock(k));MINE_RAILS.put(k,block);ITEMS.register(k.id,()->new MineRailItem(block.get()));
+  }
   for(FleetRound r:FleetRound.values())AMMO.put(r,ITEMS.register(r.id,()->new FleetAmmoItem(r)));
   for(FleetLauncherKind k:FleetLauncherKind.values()){
    RegistryObject<Block> block=BLOCKS.register(k.id,()->new FleetLauncherBlock(k));LAUNCHERS.put(k,block);
    ITEMS.register(k.id,()->new FleetLauncherItem(block.get()));
   }
  }
+ public static final RegistryObject<BlockEntityType<MineRailBlockEntity>> MINE_RAIL_BE=BES.register("mine_rail",()->BlockEntityType.Builder.of(MineRailBlockEntity::new,MINE_RAILS.values().stream().map(RegistryObject::get).toArray(Block[]::new)).build(null));
  public static final RegistryObject<Block> PART=BLOCKS.register("fleet_collision_part",FleetPartBlock::new);
  public static final RegistryObject<BlockEntityType<FleetPartBlockEntity>> PART_BE=BES.register("fleet_collision_part",()->BlockEntityType.Builder.of(FleetPartBlockEntity::new,PART.get()).build(null));
  public static final RegistryObject<BlockEntityType<FleetLauncherBlockEntity>> LAUNCHER_BE=BES.register("fleet_launcher",()->BlockEntityType.Builder.of(FleetLauncherBlockEntity::new,LAUNCHERS.values().stream().map(RegistryObject::get).toArray(Block[]::new)).build(null));
- public static final RegistryObject<CreativeModeTab> TAB=TABS.register("fleet_missiles",()->CreativeModeTab.builder().title(Component.translatable("itemGroup.radaraddon.fleet_missiles")).icon(()->new ItemStack(AMMO.get(FleetRound.HARPOON).get())).displayItems((params,out)->{AMMO.values().forEach(i->out.accept(i.get()));out.accept(CONTACT_AMMO.get());LAUNCHERS.forEach((k,b)->{if(!k.standardRack())out.accept(b.get());});}).build());
+ public static final RegistryObject<CreativeModeTab> TAB=TABS.register("fleet_missiles",()->CreativeModeTab.builder().title(Component.translatable("itemGroup.radaraddon.fleet_missiles")).icon(()->new ItemStack(AMMO.get(FleetRound.HARPOON).get())).displayItems((params,out)->{AMMO.values().forEach(i->out.accept(i.get()));out.accept(CONTACT_AMMO.get());MINE_RAILS.values().forEach(i->out.accept(i.get()));LAUNCHERS.forEach((k,b)->{if(!k.standardRack())out.accept(b.get());});}).build());
  private static RegistryObject<EntityType<FleetCruisemissileEntity>> cruise(String id){return ENTITIES.register(id,()->EntityType.Builder.<FleetCruisemissileEntity>of(FleetCruisemissileEntity::new,MobCategory.MISC).sized(.45f,.45f).clientTrackingRange(24).updateInterval(1).build(id));}
  private static void setup(net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent e){e.enqueueWork(()->{
   var behaviour=new FleetMovingInteraction();LAUNCHERS.values().forEach(b->com.simibubi.create.AllInteractionBehaviours.registerBehaviour(b.get(),behaviour));
   com.simibubi.create.AllInteractionBehaviours.registerBehaviour(PART.get(),behaviour);
  });}
- public static void register(IEventBus bus){bus.addListener(FleetRegistry::setup);FleetNetwork.init();BLOCKS.register(bus);ITEMS.register(bus);ENTITIES.register(bus);BES.register(bus);TABS.register(bus);}
+ public static void register(IEventBus bus){bus.addListener(FleetRegistry::setup);FleetNetwork.init();PARTICLES.register(bus);BLOCKS.register(bus);ITEMS.register(bus);ENTITIES.register(bus);BES.register(bus);TABS.register(bus);}
 }

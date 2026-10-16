@@ -29,8 +29,9 @@ public final class RackLoadMap {
 			return null;
 		}
 		if (stack.getItem() instanceof com.yourname.radaraddon.fleet.FleetAmmoItem a) {
-            if (current.is(MianbaosModernwarfareModBlocks.RACK.get()) && (a.round == com.yourname.radaraddon.fleet.FleetRound.HARPOON || a.round == com.yourname.radaraddon.fleet.FleetRound.MK62 || a.round == com.yourname.radaraddon.fleet.FleetRound.KH38MT))
-                return MountableWeaponRack.copyFacing(current, com.yourname.radaraddon.fleet.FleetRegistry.LAUNCHERS.get(a.round == com.yourname.radaraddon.fleet.FleetRound.KH38MT ? com.yourname.radaraddon.fleet.FleetLauncherKind.KH38MT_RACK : a.round == com.yourname.radaraddon.fleet.FleetRound.MK62 ? com.yourname.radaraddon.fleet.FleetLauncherKind.MK62_RACK : com.yourname.radaraddon.fleet.FleetLauncherKind.HARPOON_RACK).get().defaultBlockState()).setValue(com.yourname.radaraddon.fleet.FleetLauncherBlock.AMMO, 1);
+            var ordinary=com.yourname.radaraddon.fleet.FleetLauncherKind.ordinaryRack(a.round);
+            if(current.is(MianbaosModernwarfareModBlocks.RACK.get())&&ordinary!=null)
+                return MountableWeaponRack.copyFacing(current,com.yourname.radaraddon.fleet.FleetRegistry.LAUNCHERS.get(ordinary).get().defaultBlockState()).setValue(com.yourname.radaraddon.fleet.FleetLauncherBlock.AMMO,1);
             if (current.getBlock() instanceof com.yourname.radaraddon.fleet.FleetLauncherBlock f && f.kind.round == a.round) {
                 int count=current.getValue(com.yourname.radaraddon.fleet.FleetLauncherBlock.AMMO);
                 return count<f.kind.cells?current.setValue(com.yourname.radaraddon.fleet.FleetLauncherBlock.AMMO,count+1):null;

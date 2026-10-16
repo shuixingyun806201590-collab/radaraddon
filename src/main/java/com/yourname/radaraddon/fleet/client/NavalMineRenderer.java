@@ -16,13 +16,18 @@ public final class NavalMineRenderer extends EntityRenderer<NavalMineEntity> {
  @Override public void render(NavalMineEntity e,float yaw,float pt,PoseStack p,MultiBufferSource b,int light){
   p.pushPose();
   if(e.contact()){
+   if(e.railDrop()&&!e.isInWater()&&e.cableLength()==0){
+    p.translate(0,-.7,0);p.mulPose(Axis.YP.rotationDegrees(Mth.rotLerp(pt,e.yRotO,e.getYRot())));p.mulPose(Axis.XP.rotationDegrees(180));p.scale(MineRailRenderer.SCALE,MineRailRenderer.SCALE,MineRailRenderer.SCALE);
+    FleetModels.draw(FleetVisual.MINE_CART,p,b,light,OverlayTexture.NO_OVERLAY,null);p.popPose();return;
+   }
    double length=e.cableLength();
    if(length>0){
-    p.pushPose();p.translate(0,-length-.4,0);p.mulPose(Axis.XP.rotationDegrees(180));
+    p.pushPose();p.translate(0,-length-.4,0);if(e.railDrop())p.scale(MineRailRenderer.SCALE,MineRailRenderer.SCALE,MineRailRenderer.SCALE);p.mulPose(Axis.XP.rotationDegrees(180));
     FleetModels.draw(FleetVisual.MINE_ANCHOR,p,b,light,OverlayTexture.NO_OVERLAY,null);p.popPose();
     // Thin solid-looking tether with the standard line shader, no second world render pass.
     LevelRenderer.renderLineBox(p,b.getBuffer(RenderType.lines()),new AABB(-.012,-length,-.012,.012,-.45,.012),.2f,.23f,.24f,1);
    }
+   if(e.railDrop())p.scale(MineRailRenderer.SCALE,MineRailRenderer.SCALE,MineRailRenderer.SCALE);
    p.mulPose(Axis.XP.rotationDegrees(180));
   }else{
    p.mulPose(Axis.YP.rotationDegrees(Mth.rotLerp(pt,e.yRotO,e.getYRot())));

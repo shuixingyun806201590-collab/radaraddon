@@ -7,7 +7,7 @@ import net.minecraft.world.phys.Vec3;
 import com.yourname.radaraddon.bread.procedures.RackVsLaunch;
 public final class FleetLaunch {
  private FleetLaunch(){}
- public static AbstractArrow create(ServerLevel l,FleetRound r){return switch(r){case HARPOON->FleetRegistry.HARPOON.get().create(l);case SPIKE->FleetRegistry.SPIKE.get().create(l);case ONIKS->FleetRegistry.ONIKS.get().create(l);case TERMIT->FleetRegistry.TERMIT.get().create(l);case ESSM->FleetRegistry.ESSM.get().create(l);case SM6->FleetRegistry.SM6.get().create(l);case MK62->FleetRegistry.MK62.get().create(l);case KH38MT->FleetRegistry.KH38MT.get().create(l);};}
+ public static AbstractArrow create(ServerLevel l,FleetRound r){return switch(r){case HARPOON->FleetRegistry.HARPOON.get().create(l);case SPIKE->FleetRegistry.SPIKE.get().create(l);case ONIKS->FleetRegistry.ONIKS.get().create(l);case TERMIT->FleetRegistry.TERMIT.get().create(l);case ESSM->FleetRegistry.ESSM.get().create(l);case SM6->FleetRegistry.SM6.get().create(l);case MK62->FleetRegistry.MK62.get().create(l);case KH38MT->FleetRegistry.KH38MT.get().create(l);case LD10->FleetRegistry.LD10.get().create(l);case KH58->FleetRegistry.KH58.get().create(l);case KH31P->FleetRegistry.KH31P.get().create(l);case AIM54->FleetRegistry.AIM54.get().create(l);case AIM260->FleetRegistry.AIM260.get().create(l);case R37M->FleetRegistry.R37M.get().create(l);};}
  public static boolean spawn(ServerLevel l,AbstractArrow arrow,BlockPos rack,Vec3 p,Vec3 dir){
   if(arrow==null||dir.lengthSqr()<.5)return false;
   if(arrow instanceof NavalMineEntity mine){
@@ -18,6 +18,7 @@ public final class FleetLaunch {
    return l.addFreshEntity(mine);
   }
   FleetFlight.initialize(arrow,dir);
+  if(FleetRound.of(arrow)!=null&&FleetRound.of(arrow).antiRadiation())com.yourname.radaraddon.guidance.ArmSeeker.storeSeekDir(arrow,dir);
   arrow.setPos(p);arrow.setSilent(true);arrow.pickup=AbstractArrow.Pickup.DISALLOWED;
   arrow.shoot(dir.x,dir.y,dir.z,.85f,0);arrow.setNoGravity(true);
   com.yourname.radaraddon.AamDropSafe.setLaunchDir(arrow,dir);
@@ -34,6 +35,8 @@ public final class FleetLaunch {
       || com.yourname.radaraddon.eo.OpticalWeaponService.flightContext(arrow).mode()!=com.yourname.radaraddon.eo.WeaponSeekerMode.INFRARED))return false;
   long ship=arrow.getPersistentData().getLong("target_ship");
   if(!l.addFreshEntity(arrow))return false;
+  // Join listeners may copy ordinary radar intent; emitter seekers must not keep its tracker.
+  if(FleetRound.of(arrow)!=null&&FleetRound.of(arrow).antiRadiation())FleetArmGuidance.prepare(arrow);
   if(ship!=0&&!com.yourname.radaraddon.eo.OpticalWeaponService.owns(arrow))com.yourname.radaraddon.MissileGuidanceSystem.register(arrow,ship);
   com.yourname.radaraddon.AamDropSafe.flushLaunchDirSync(arrow);
   l.playSound(null,p.x,p.y,p.z,net.minecraftforge.registries.ForgeRegistries.SOUND_EVENTS.getValue(new net.minecraft.resources.ResourceLocation("radaraddon","missile_launcher")),net.minecraft.sounds.SoundSource.BLOCKS,2,1);

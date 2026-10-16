@@ -11,7 +11,7 @@ public record FleetFootprint(int minX,int minY,int minZ,int maxX,int maxY,int ma
   case ESSM_CELL,SM6_CELL -> new FleetFootprint(-1,0,-1,1,7,1);
   case ESSM_VLS,SM6_VLS -> new FleetFootprint(-2,0,-1,2,7,1);
   case SM6_TUBE -> new FleetFootprint(0,0,0,0,7,0);
-  case MK62_RACK,KH38MT_RACK -> new FleetFootprint(0,0,0,0,0,0);
+  case MK62_RACK,KH38MT_RACK,LD10_RACK,KH58_RACK,KH31P_RACK,AIM54_RACK,AIM260_RACK,R37M_RACK -> new FleetFootprint(0,0,0,0,0,0);
   case VLS -> new FleetFootprint(-2,-9,-1,1,0,0);
   case ONIKS_TUBE -> new FleetFootprint(0,0,0,0,9,0);
   case ONIKS_TWIN -> new FleetFootprint(-1,0,-1,1,9,1);

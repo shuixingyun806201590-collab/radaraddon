@@ -47,7 +47,7 @@ files={
  'net/minecraft/core/BlockPos.java':'package net.minecraft.core;public record BlockPos(int x,int y,int z){public int getX(){return x;}public int getY(){return y;}public int getZ(){return z;}}',
  'net/minecraft/core/Direction.java':'package net.minecraft.core;public enum Direction{NORTH(0,0,-1),SOUTH(0,0,1),EAST(1,0,0),WEST(-1,0,0),UP(0,1,0),DOWN(0,-1,0);int x,y,z;Direction(int x,int y,int z){this.x=x;this.y=y;this.z=z;}public int getStepX(){return x;}public int getStepY(){return y;}public int getStepZ(){return z;}}',
  'net/minecraft/world/phys/Vec3.java':STUBS['net/minecraft/world/phys/Vec3.java'],
- 'com/yourname/radaraddon/fleet/FleetLauncherKind.java':'package com.yourname.radaraddon.fleet;public enum FleetLauncherKind{HARPOON_RACK,SPIKE_BOX,SPIKE_TWIN,ONIKS_TUBE,ONIKS_TWIN,VLS,TERMIT_RACK,TERMIT_BOX,ESSM_CELL,ESSM_VLS,SM6_CELL,SM6_VLS,SM6_TUBE,MK62_RACK,KH38MT_RACK;}',
+ 'com/yourname/radaraddon/fleet/FleetLauncherKind.java':'package com.yourname.radaraddon.fleet;public enum FleetLauncherKind{HARPOON_RACK,SPIKE_BOX,SPIKE_TWIN,ONIKS_TUBE,ONIKS_TWIN,VLS,TERMIT_RACK,TERMIT_BOX,ESSM_CELL,ESSM_VLS,SM6_CELL,SM6_VLS,SM6_TUBE,MK62_RACK,KH38MT_RACK;public final Round round=new Round();public static class Round{public boolean newRackRound(){return false;}public double halfLength(){return 0;}}}',
  'Kh38MountProbe.java':'''import com.yourname.radaraddon.fleet.*;import net.minecraft.core.*;import net.minecraft.world.phys.*;import org.joml.Vector3d;
 public class Kh38MountProbe {
  public static void main(String[] args){int checks=0;

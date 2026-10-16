@@ -10,7 +10,7 @@ public final class FleetStages {
  public static void headDebrisExhaust(FleetCapEntity e){
   if(e.style()!=4||e.tickCount>8||e.tickCount%2!=0||e.onGround()||!(e.level() instanceof ServerLevel level))return;
   double yaw=Math.toRadians(e.getYRot());Vec3 side=new Vec3(Math.cos(yaw),0,-Math.sin(yaw));
-  for(int sign:new int[]{-1,1})FleetStagePlume.emit(level,e.position(),side.scale(sign),true);
+  for(int sign:new int[]{-1,1})FleetStagePlume.emit(level,e.position(),side.scale(sign),e.getDeltaMovement(),true);
  }
  public static void tick(FleetCruisemissileEntity e){
   if(!(e.level() instanceof ServerLevel level))return;
@@ -36,9 +36,8 @@ public final class FleetStages {
   if(jet==0||e.tickCount%2!=0)return;
   Vec3 desired=new Vec3(n.getDouble("FleetCommandX"),n.getDouble("FleetCommandY"),n.getDouble("FleetCommandZ"));
   if(desired.lengthSqr()<1e-8)desired=new Vec3(n.getDouble("FleetCourseX"),n.getDouble("FleetCourseY"),n.getDouble("FleetCourseZ"));
-  Vec3 lateral=desired.subtract(forward.scale(desired.dot(forward)));
-  if(lateral.lengthSqr()<1e-8)lateral=up;
-  Vec3 exhaust=lateral.normalize().scale(-jet),head=pos.add(forward.scale(4.15));
-  FleetStagePlume.emit(level,head,exhaust,false);
+  Vec3 exhaust=FleetJetDirection.side(forward,up,desired,jet);
+  Vec3 head=pos.add(forward.scale(4.15)).add(exhaust.scale(.455));
+  FleetStagePlume.emit(level,head,exhaust,MunitionKinematics.worldDelta(e),false);
  }
 }
