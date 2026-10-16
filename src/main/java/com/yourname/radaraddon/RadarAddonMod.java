@@ -1707,6 +1707,10 @@ public class RadarAddonMod {
             net.minecraftforge.fml.config.ModConfig.Type.CLIENT,
             com.yourname.radaraddon.client.eo.EoTgpClientConfig.SPEC,
             "radaraddon-eo-tgp-client.toml");
+         net.minecraftforge.fml.ModLoadingContext.get().registerConfig(
+            net.minecraftforge.fml.config.ModConfig.Type.CLIENT,
+            com.yourname.radaraddon.client.rcws.RcwsClientConfig.SPEC,
+            com.yourname.radaraddon.client.rcws.RcwsClientConfig.FILE);
       }
       com.yourname.radaraddon.vs2.RadarShipForceInducer.register();
       bus.addListener((net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent event) -> event.enqueueWork(

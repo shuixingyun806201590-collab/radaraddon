@@ -77,6 +77,49 @@ public final class RcwsHudPaint {
         return w;
     }
 
+    /** Outlined text drawn at {@code scale} (big ammo count, IFF digits). x/y are the top-left in GUI pixels. */
+    public static void bigText(GuiGraphics g, Font font, String s, int x, int y, int c, float scale) {
+        if (s == null || s.isEmpty()) return;
+        if (scale <= 1.01F) {
+            text(g, font, s, x, y, c);
+            return;
+        }
+        g.pose().pushPose();
+        g.pose().translate(x, y, 0.0F);
+        g.pose().scale(scale, scale, 1.0F);
+        text(g, font, s, 0, 0, c);
+        g.pose().popPose();
+    }
+
+    /**
+     * UI-002 mode cell: key letter on the left, "action state" on the right.
+     * kind 1 = on (white, dark text), 2 = lasing (amber frame and text), else off (dark grey).
+     */
+    public static void modeCell(GuiGraphics g, Font font, int x, int y, int w, int h, String key, String label, int kind) {
+        int fg;
+        if (kind == 1) {
+            g.fill(x, y, x + w, y + h, SYM);
+            fg = INK;
+        } else if (kind == 2) {
+            g.fill(x, y, x + w, y + h, 0xCC140E00);
+            box(g, x, y, x + w - 1, y + h - 1, CAUTION);
+            fg = CAUTION;
+        } else {
+            g.fill(x, y, x + w, y + h, 0xFF1A1E22);
+            fg = 0xFF5A6066;
+        }
+        int ty = y + (h - 8) / 2;
+        int kw = key == null ? 0 : font.width(key);
+        if (kw > 0) g.drawString(font, key, x + 3, ty, fg, false);
+        String s = label == null ? "" : label;
+        int room = w - 6 - (kw > 0 ? kw + 4 : 0);
+        if (font.width(s) > room) {
+            int space = s.indexOf(' ');
+            if (space > 0) s = s.substring(0, space);
+        }
+        g.drawString(font, s, x + w - 3 - font.width(s), ty, fg, false);
+    }
+
     public static void modeCell(GuiGraphics g, Font font, int x, int y, int w, int h, String s, int kind) {
         if (kind == 1) {
             g.fill(x, y, x + w, y + h, SYM);

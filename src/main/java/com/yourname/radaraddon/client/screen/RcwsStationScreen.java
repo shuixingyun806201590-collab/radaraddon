@@ -1,8 +1,18 @@
 package com.yourname.radaraddon.client.screen;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import com.yourname.radaraddon.cannon.ModernCannonScopeBind;
+import com.yourname.radaraddon.client.LaserPodFlirEffects;
 import com.yourname.radaraddon.client.display.RcwsFeedCapture;
+import com.yourname.radaraddon.client.rcws.RcwsAction;
+import com.yourname.radaraddon.client.rcws.RcwsClientConfig;
+import com.yourname.radaraddon.client.rcws.RcwsCues;
+import com.yourname.radaraddon.client.rcws.RcwsElement;
+import com.yourname.radaraddon.client.rcws.RcwsFeel;
+import com.yourname.radaraddon.client.rcws.RcwsKeys;
+import com.yourname.radaraddon.client.rcws.RcwsPrefs;
+import com.yourname.radaraddon.client.rcws.RcwsScreenRules;
+import com.yourname.radaraddon.client.rcws.RcwsStationKind;
+import com.yourname.radaraddon.client.rcws.RcwsText;
 import com.yourname.radaraddon.network.RcwsActionPacket;
 import com.yourname.radaraddon.network.RcwsNetwork;
 import com.yourname.radaraddon.rcws.RcwsBallistics;
@@ -13,6 +23,8 @@ import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.WorldShipRayClip;
 import com.yourname.radaraddon.vs2.WorldShipRayHit;
 import com.yourname.radaraddon.world.ExistingBlockEntities;
+import java.util.List;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
@@ -21,15 +33,32 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.phys.Vec3;
 import org.lwjgl.glfw.GLFW;
 
+/**
+ * Remote weapon station screen, shared by the MG station, the heavy cannon station and the cannon pod.
+ * Layout and symbols: UI-002; client feel (slew curve, FOV steps, tones, compact/full, saved preferences,
+ * rebindable keys): PL-002 R4. Per-station differences come from {@link RcwsScreenRules}.
+ */
 public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> {
 
-    private static final int SIDE = 168;
+    private static final int TITLE_H = 14;
+    private static final int WELL = 0xFF0A0E10;
 
     private float yaw;
     private float pitch = 8.0F;
-    private float sens = 0.4F;
-    private float zoom = 1.5F;
+    private float sens = RcwsFeel.SENS_DEFAULT;
+    private float zoom = RcwsFeel.zoomFor(0);
+    private int fovStep;
     private boolean thermal;
+    private boolean blackHot;
+    private boolean full = true;
+    private boolean cues = true;
+    private boolean prefsApplied;
+    private boolean savedBlackHot;
+    private boolean blackHotTouched;
+    private double wheelAcc;
+    private double sensWheelAcc;
+    private int heldYaw;
+    private int heldPitch;
     private boolean stab;
     private Vec3 stabPoint;
     private float leadYaw;
@@ -41,16 +70,18 @@ public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> 
     private int rangeM = -1;
     private boolean heavy;
     private boolean pod;
+    private RcwsStationKind kind = RcwsStationKind.MG;
     private boolean seeded;
     private int feedX;
     private int feedY;
     private int feedW;
     private int feedH;
+    private int keysH = RcwsScreenRules.keyRowHeight(1);
+    private int iffX0;
+    private int iffY0;
+    private int iffX1;
+    private int iffY1;
 
-    private RadarGuiTheme.StyledButton fireBtn;
-    private RadarGuiTheme.SelectableButton lockBtn;
-    private RadarGuiTheme.SelectableButton laserBtn;
-    private RadarGuiTheme.StyledButton heatBtn;
     private IffXpdrPanel iffPanel;
 
     public RcwsStationScreen(RcwsStationMenu menu, Inventory inventory, Component title) {
@@ -71,45 +102,51 @@ public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> 
         this.inventoryLabelY = 10000;
         this.titleLabelY = 10000;
         if (minecraft == null || minecraft.player == null) return;
-        var hand = minecraft.player.getMainHandItem();
-        if (!ModernCannonScopeBind.isRcws(hand)) hand = minecraft.player.getOffhandItem();
-        sens = ModernCannonScopeBind.sensitivity(hand);
+        if (!prefsApplied) applyPrefs();
         seedFromStation();
-        layoutFeed();
-        int sideX = leftPos + 8 + feedW + 8;
-        int sideW = leftPos + imageWidth - 8 - sideX;
-        int bh = 16;
-        int by = topPos + imageHeight - 12 - bh * 3 - 8;
-        fireBtn = new RadarGuiTheme.StyledButton(sideX, by, sideW, bh, Component.literal("射击"), b -> send(1, 0, 0));
-        lockBtn = new RadarGuiTheme.SelectableButton(sideX, by + bh + 3, (sideW - 4) / 2, bh,
-                Component.literal("锁定"), b -> send(2, 0, 0), () -> {
-                    RcwsStationBlockEntity station = station();
-                    return station != null && station.lockShip() > 0L;
-                });
-        laserBtn = new RadarGuiTheme.SelectableButton(sideX + (sideW - 4) / 2 + 4, by + bh + 3,
-                sideW - (sideW - 4) / 2 - 4, bh, Component.literal("激光"), b -> send(3, 0, 0), () -> {
-                    RcwsStationBlockEntity station = station();
-                    return station != null && station.lasing();
-                });
-        heatBtn = new RadarGuiTheme.StyledButton(sideX, by + (bh + 3) * 2, sideW, bh,
-                Component.literal("HEAT"), b -> send(4, 0, 0));
-        addRenderableWidget(fireBtn);
-        addRenderableWidget(lockBtn);
-        addRenderableWidget(laserBtn);
-        addRenderableWidget(heatBtn);
-        iffPanel = new IffXpdrPanel().create(font, () -> send(7, parseIff(), 0));
+        // Only the text box is a widget: the rail paints the four IFF cells itself (no SET/CLR buttons).
+        iffPanel = new IffXpdrPanel().create(font, () -> {});
         addRenderableWidget(iffPanel.box);
-        addRenderableWidget(iffPanel.setBtn);
-        addRenderableWidget(iffPanel.clrBtn);
-        boolean showHeavy = heavy;
-        lockBtn.visible = showHeavy;
-        laserBtn.visible = showHeavy;
-        heatBtn.visible = showHeavy && !pod;
-        boolean showIff = heavy;
-        iffPanel.box.visible = showIff;
-        iffPanel.setBtn.visible = showIff;
-        iffPanel.clrBtn.visible = showIff;
-        if (showIff) iffPanel.layout(leftPos + 8, topPos + imageHeight - 24);
+        iffPanel.box.visible = kind.canLock();
+        layoutFeed();
+    }
+
+    /** Saved client preferences (RcwsClientConfig); the scope item's sensitivity only before the file loads. */
+    private void applyPrefs() {
+        RcwsPrefs p = RcwsClientConfig.load();
+        if (RcwsClientConfig.loaded()) {
+            sens = p.sens();
+        } else if (minecraft != null && minecraft.player != null) {
+            var hand = minecraft.player.getMainHandItem();
+            if (!ModernCannonScopeBind.isRcws(hand)) hand = minecraft.player.getOffhandItem();
+            sens = RcwsFeel.sanitizeSens(ModernCannonScopeBind.sensitivity(hand));
+        }
+        fovStep = p.fovStep();
+        zoom = RcwsFeel.zoomFor(fovStep);
+        thermal = p.thermal();
+        blackHot = p.blackHot();
+        full = p.fullHud();
+        cues = p.cues();
+        savedBlackHot = LaserPodFlirEffects.isBlackHot();
+        applyPolarity();
+        RcwsCues.reset();
+        prefsApplied = true;
+    }
+
+    private RcwsPrefs currentPrefs() {
+        return new RcwsPrefs(full, thermal, blackHot, fovStep, sens, cues);
+    }
+
+    private void savePrefs() {
+        RcwsClientConfig.save(currentPrefs());
+    }
+
+    /** The feed reuses the pod's thermal post chain; its polarity is global, so it is put back on close. */
+    private void applyPolarity() {
+        if (thermal && LaserPodFlirEffects.isBlackHot() != blackHot) {
+            LaserPodFlirEffects.setBlackHot(blackHot);
+            blackHotTouched = true;
+        }
     }
 
     private float pitchLo() {
@@ -124,26 +161,18 @@ public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> 
         return RcwsStationBlockEntity.PITCH_MAX;
     }
 
-    private int parseIff() {
-        if (iffPanel == null || iffPanel.box == null) return 0;
-        String text = iffPanel.box.getValue().trim();
-        if (text.isEmpty()) return 0;
-        try {
-            return Integer.parseInt(text);
-        } catch (NumberFormatException ex) {
-            return 0;
-        }
+    private boolean vis(RcwsElement element) {
+        return RcwsScreenRules.visible(kind, element, full);
     }
 
     private void layoutFeed() {
-        int title = 12;
-        int keys = 26;
-        int rail = heavy ? Math.max(150, Math.round(imageWidth * 0.28F))
-                : Math.max(92, Math.round(imageWidth * 0.28F) - 6);
+        int rail = Mth.clamp(Math.round(imageWidth * 0.30F), 132, 190);
+        keysH = RcwsScreenRules.keyRowHeight(RcwsScreenRules.keyLines(
+                RcwsScreenRules.wrapKeys(keyWidths(keyCaps()), imageWidth - 8)));
         feedX = leftPos + 4;
-        feedY = topPos + title;
+        feedY = topPos + TITLE_H;
         feedW = Math.max(120, imageWidth - 8 - rail);
-        feedH = Math.max(72, imageHeight - title - keys);
+        feedH = Math.max(72, imageHeight - TITLE_H - keysH - 2);
     }
 
     @Override
@@ -151,47 +180,20 @@ public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> 
         super.containerTick();
         if (minecraft == null || minecraft.player == null) return;
         if (!seeded) seedFromStation();
-        if (lockBtn != null) {
-            lockBtn.visible = heavy;
-            laserBtn.visible = heavy;
-            heatBtn.visible = heavy && !pod;
-            if (iffPanel != null) {
-                iffPanel.box.visible = heavy;
-                iffPanel.setBtn.visible = heavy;
-                iffPanel.clrBtn.visible = heavy;
-                if (heavy) iffPanel.layout(leftPos + 8, topPos + imageHeight - 24);
-                RcwsStationBlockEntity shown = station();
-                if (heavy && shown != null && !iffPanel.box.isFocused()) {
-                    String want = shown.iffCode() <= 0 ? "" : String.format("%04d", shown.iffCode());
-                    if (!want.equals(iffPanel.box.getValue())) iffPanel.box.setValue(want);
-                }
-            }
-            RcwsStationBlockEntity station = station();
-            heatBtn.active = station == null || station.heatLeft() <= 0;
-        }
+        RcwsStationBlockEntity shown = station();
+        syncIff(shown);
         long window = minecraft.getWindow().getWindow();
-        float step = sens * 4.0F;
-        float dYaw = 0.0F;
-        float dPitch = 0.0F;
-        boolean slewing = false;
-        if (InputConstants.isKeyDown(window, GLFW.GLFW_KEY_A)) {
-            dYaw -= step;
-            slewing = true;
-        }
-        if (InputConstants.isKeyDown(window, GLFW.GLFW_KEY_D)) {
-            dYaw += step;
-            slewing = true;
-        }
-        if (InputConstants.isKeyDown(window, GLFW.GLFW_KEY_W)) {
-            dPitch -= step;
-            slewing = true;
-        }
-        if (InputConstants.isKeyDown(window, GLFW.GLFW_KEY_S)) {
-            dPitch += step;
-            slewing = true;
-        }
+        boolean typing = iffEditing();
+        int ax = typing ? 0 : RcwsFeel.axis(RcwsKeys.down(RcwsKeys.SLEW_LEFT), RcwsKeys.down(RcwsKeys.SLEW_RIGHT));
+        int ay = typing ? 0 : RcwsFeel.axis(RcwsKeys.down(RcwsKeys.SLEW_UP), RcwsKeys.down(RcwsKeys.SLEW_DOWN));
+        heldYaw = RcwsFeel.nextHeld(heldYaw, ax);
+        heldPitch = RcwsFeel.nextHeld(heldPitch, ay);
+        float fovNow = RcwsFeel.fovDeg(fovStep);
+        float dYaw = RcwsFeel.step(heldYaw, sens, fovNow);
+        float dPitch = RcwsFeel.step(heldPitch, sens, fovNow);
+        boolean slewing = ax != 0 || ay != 0;
         RcwsStationBlockEntity lockedStation = station();
-        boolean locked = heavy && lockedStation != null && lockedStation.lockShip() > 0L;
+        boolean locked = kind.canLock() && lockedStation != null && lockedStation.lockShip() > 0L;
         if (locked && !wasLocked) {
             leadYaw = 0.0F;
             leadPitch = 0.0F;
@@ -247,6 +249,7 @@ public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> 
             send(1, 0, 0);
         }
         RcwsStationBlockEntity station = station();
+        RcwsCues.tick(station == null ? 0L : station.lockShip(), station != null && station.lasing(), cues);
         if (station != null && minecraft.level != null) {
             Vec3 eye = RcwsMountPose.worldPoint(minecraft.level, menu.pos(),
                     RcwsMountPose.optic(menu.pos(), station.getBlockState(), yaw, pitch));
@@ -333,9 +336,81 @@ public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> 
         return mx >= feedX && mx < feedX + feedW && my >= feedY && my < feedY + feedH;
     }
 
+    // ---- input -------------------------------------------------------------------------------------
+
+    /** One station action from a key, a click on the rail or the key row. False when this station lacks it. */
+    private boolean act(RcwsAction action) {
+        if (!RcwsScreenRules.has(kind, action)) return false;
+        switch (action) {
+            case LOCK -> {
+                RcwsCues.userLock();
+                send(2, 0, 0);
+            }
+            case LASER -> send(3, 0, 0);
+            case MISSILE -> send(4, 0, 0);
+            case PROX -> send(6, 0, 0);
+            case STAB -> toggleStab();
+            case THERMAL -> cycleChannel();
+            case DISPLAY -> {
+                full = !full;
+                savePrefs();
+                layoutFeed();
+            }
+            default -> {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private RcwsAction actionOf(KeyMapping mapping) {
+        if (mapping == RcwsKeys.LOCK) return RcwsAction.LOCK;
+        if (mapping == RcwsKeys.LASER) return RcwsAction.LASER;
+        if (mapping == RcwsKeys.MISSILE) return RcwsAction.MISSILE;
+        if (mapping == RcwsKeys.PROX) return RcwsAction.PROX;
+        if (mapping == RcwsKeys.STAB) return RcwsAction.STAB;
+        if (mapping == RcwsKeys.THERMAL) return RcwsAction.THERMAL;
+        if (mapping == RcwsKeys.DISPLAY) return RcwsAction.DISPLAY;
+        return null;
+    }
+
+    /** R2: the stabiliser runs on the server (op STAB); the client keeps its own hold only as display prediction. */
+    private void toggleStab() {
+        stab = !stab;
+        send(RcwsActionPacket.STAB, stab ? 1.0F : 0.0F, 0.0F);
+        if (stab) {
+            RcwsStationBlockEntity station = station();
+            if (station != null && minecraft != null && minecraft.level != null) {
+                Vec3 eye = RcwsMountPose.worldPoint(minecraft.level, menu.pos(),
+                        RcwsMountPose.optic(menu.pos(), station.getBlockState(), yaw, pitch));
+                captureStab(eye, RcwsMountPose.worldLook(minecraft.level, menu.pos(), yaw, pitch));
+            }
+        } else {
+            stabPoint = null;
+        }
+    }
+
+    private void cycleChannel() {
+        int next = RcwsFeel.nextChannel(RcwsFeel.channel(thermal, blackHot));
+        RcwsPrefs p = currentPrefs().withChannel(next);
+        thermal = p.thermal();
+        blackHot = p.blackHot();
+        applyPolarity();
+        savePrefs();
+    }
+
+    private void setFovStep(int step) {
+        int s = RcwsFeel.clampFov(step);
+        if (s == fovStep) return;
+        fovStep = s;
+        zoom = RcwsFeel.zoomFor(fovStep);
+        savePrefs();
+    }
+
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
-        if (button == 0 && heavy && iffPanel != null && iffPanel.clickDigits(this, mx, my)) return true;
+        boolean onIff = mx >= iffX0 && mx < iffX1 && my >= iffY0 && my < iffY1;
+        if (iffEditing() && !(button == 0 && onIff)) endIffEdit(!iffPanel.box.getValue().isEmpty());
         if (button == 0) {
             for (RcwsClickZone zone : clickZones) {
                 if (zone.contains(mx, my)) {
@@ -343,60 +418,98 @@ public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> 
                     return true;
                 }
             }
+        } else {
+            for (KeyMapping mapping : RcwsKeys.actions()) {
+                if (mapping.matchesMouse(button) && act(actionOf(mapping))) return true;
+            }
         }
         return super.mouseClicked(mx, my, button);
     }
 
     @Override
     public boolean keyPressed(int key, int scan, int mods) {
-        if (key == GLFW.GLFW_KEY_F && heavy) {
-            send(2, 0, 0);
-            return true;
-        }
-        if (key == GLFW.GLFW_KEY_L && heavy) {
-            send(3, 0, 0);
-            return true;
-        }
-        if (key == GLFW.GLFW_KEY_R && heavy && !pod) {
-            send(4, 0, 0);
-            return true;
-        }
-        if (key == GLFW.GLFW_KEY_T) {
-            stab = !stab;
-            send(RcwsActionPacket.STAB, stab ? 1.0F : 0.0F, 0.0F);
-            if (stab) {
-                RcwsStationBlockEntity station = station();
-                if (station != null && minecraft != null && minecraft.level != null) {
-                    Vec3 eye = RcwsMountPose.worldPoint(minecraft.level, menu.pos(),
-                            RcwsMountPose.optic(menu.pos(), station.getBlockState(), yaw, pitch));
-                    captureStab(eye, RcwsMountPose.worldLook(minecraft.level, menu.pos(), yaw, pitch));
-                }
+        if (iffEditing()) {
+            if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+                endIffEdit(true);
+            } else if (key == GLFW.GLFW_KEY_ESCAPE) {
+                endIffEdit(false);
             } else {
-                stabPoint = null;
+                // Everything else belongs to the code field (no inventory-key close, no F/L while typing).
+                iffPanel.box.keyPressed(key, scan, mods);
             }
             return true;
         }
-        if (key == GLFW.GLFW_KEY_N) {
-            thermal = !thermal;
-            return true;
+        for (KeyMapping mapping : RcwsKeys.actions()) {
+            if (mapping.matches(key, scan) && act(actionOf(mapping))) return true;
         }
-        if (key == GLFW.GLFW_KEY_G && heavy) {
-            send(6, 0, 0);
+        // Slew keys are polled in containerTick; keep them (and Tab) away from the screen's focus navigation,
+        // which would otherwise move focus to the IFF field when slew is rebound to the arrow keys.
+        if (key == GLFW.GLFW_KEY_TAB || RcwsKeys.SLEW_UP.matches(key, scan) || RcwsKeys.SLEW_DOWN.matches(key, scan)
+                || RcwsKeys.SLEW_LEFT.matches(key, scan) || RcwsKeys.SLEW_RIGHT.matches(key, scan)) {
             return true;
         }
         return super.keyPressed(key, scan, mods);
     }
 
     @Override
+    public boolean charTyped(char c, int mods) {
+        boolean used = super.charTyped(c, mods);
+        if (iffEditing() && iffPanel.box.getValue().length() >= 4) endIffEdit(true);
+        return used;
+    }
+
+    @Override
     public boolean mouseScrolled(double mx, double my, double delta) {
         if (hasControlDown()) {
-            sens = Mth.clamp(sens + (float) delta * 0.05F, 0.05F, 4.0F);
-            send(5, sens, 0);
+            sensWheelAcc += delta;
+            int n = RcwsFeel.wholeNotches(sensWheelAcc);
+            if (n != 0) {
+                sensWheelAcc -= n;
+                sens = RcwsFeel.nudgeSens(sens, n);
+                send(5, sens, 0);
+                savePrefs();
+            }
             return true;
         }
-        float factor = delta > 0.0 ? 1.15F : (1.0F / 1.15F);
-        zoom = Mth.clamp(zoom * factor, 1.5F, 10.0F);
+        wheelAcc += delta;
+        int n = RcwsFeel.wholeNotches(wheelAcc);
+        if (n != 0) {
+            wheelAcc -= n;
+            setFovStep(RcwsFeel.fovAfterScroll(fovStep, n));
+        }
         return true;
+    }
+
+    private boolean iffEditing() {
+        return iffPanel != null && iffPanel.box != null && iffPanel.box.isFocused();
+    }
+
+    private void beginIffEdit() {
+        if (iffPanel == null || iffPanel.box == null || !kind.canLock()) return;
+        iffPanel.box.visible = true;
+        iffPanel.box.setValue("");
+        iffPanel.box.setFocused(true);
+        setFocused(iffPanel.box);
+    }
+
+    /** Enter or four digits commit (blank clears the code); Esc or a click away with nothing typed cancels. */
+    private void endIffEdit(boolean commit) {
+        if (iffPanel == null || iffPanel.box == null) return;
+        String typed = iffPanel.box.getValue();
+        iffPanel.box.setFocused(false);
+        setFocused(null);
+        if (commit) send(7, RcwsText.parseIff(typed), 0);
+        RcwsStationBlockEntity station = station();
+        iffPanel.box.setValue(station == null || station.iffCode() <= 0 ? "" : String.format("%04d", station.iffCode()));
+    }
+
+    private void syncIff(RcwsStationBlockEntity shown) {
+        if (iffPanel == null || iffPanel.box == null) return;
+        iffPanel.box.visible = kind.canLock();
+        if (kind.canLock() && shown != null && !iffPanel.box.isFocused()) {
+            String want = shown.iffCode() <= 0 ? "" : String.format("%04d", shown.iffCode());
+            if (!want.equals(iffPanel.box.getValue())) iffPanel.box.setValue(want);
+        }
     }
 
     @Override
@@ -404,6 +517,19 @@ public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> 
         RcwsFeedCapture.clear();
         super.onClose();
     }
+
+    @Override
+    public void removed() {
+        savePrefs();
+        if (blackHotTouched) {
+            LaserPodFlirEffects.setBlackHot(savedBlackHot);
+            blackHotTouched = false;
+        }
+        RcwsCues.reset();
+        super.removed();
+    }
+
+    // ---- drawing -----------------------------------------------------------------------------------
 
     @Override
     public void render(GuiGraphics g, int mx, int my, float partial) {
@@ -414,7 +540,7 @@ public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> 
     @Override
     protected void renderBg(GuiGraphics g, float partial, int mx, int my) {
         layoutFeed();
-        hideLegacyButtons();
+        clickZones.clear();
         int x = leftPos;
         int y = topPos;
         g.fill(x, y, x + imageWidth, y + imageHeight, 0xFF0A0E10);
@@ -424,15 +550,15 @@ public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> 
         RcwsFeedCapture.draw(g, feedX, feedY, feedW, feedH);
         g.enableScissor(feedX, feedY, feedX + feedW, feedY + feedH);
         drawAzimuth(g, feedX, feedY, feedW);
-        drawPitchLadder(g, feedX + feedW - 22, feedY + 16, feedH - 28);
-        drawCross(g, feedX, feedY, feedW, feedH, thermal);
-        drawLead(g);
+        drawPitchScale(g, feedX + feedW - 10, feedY + 30, feedH - 66);
+        drawCross(g, feedX, feedY, feedW, feedH);
+        if (vis(RcwsElement.TRACK_BOX)) drawLead(g);
         drawFeedReadout(g, feedX, feedY, feedW, feedH);
         g.disableScissor();
         int sx = feedX + feedW + 4;
         int sw = x + imageWidth - 4 - sx;
         drawRail(g, sx, feedY, sw, feedH);
-        drawKeyRow(g, x + 4, y + imageHeight - 24, imageWidth - 8);
+        drawKeyRow(g, x + 4, feedY + feedH + 3, imageWidth - 8);
     }
 
     private void drawAzimuth(GuiGraphics g, int x, int y, int w) {
@@ -440,88 +566,100 @@ public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> 
         g.fill(x, y, x + w, y + band, 0x88050A08);
         float px = w / 30.0F;
         int cx = x + w / 2;
+        RcwsHudPaint.hLine(g, x + 6, x + w - 6, y + band - 1, RcwsHudPaint.SYM_DIM);
         for (int d = -15; d <= 15; d++) {
             int deg = Math.floorMod(Math.round(yaw) + d, 360);
             int tx = cx + Math.round(d * px);
             if (tx < x + 4 || tx > x + w - 4) continue;
-            int tick = deg % 10 == 0 ? 6 : 3;
-            if (deg % 5 != 0 && deg % 10 != 0) continue;
+            if (deg % 5 != 0) continue;
+            int tick = deg % 10 == 0 ? 5 : 3;
             RcwsHudPaint.vLine(g, tx, y + band - tick, y + band - 1, RcwsHudPaint.SYM_DIM);
-            if (deg % 10 == 0 && Math.abs(d) > 2) {
-                String label = String.format("%03d", deg);
-                RcwsHudPaint.centered(g, font, label, tx, y + 1, RcwsHudPaint.SYM_DIM);
+            if (vis(RcwsElement.AZIMUTH_LABELS) && deg % 10 == 0 && Math.abs(d) > 3) {
+                RcwsHudPaint.centered(g, font, RcwsText.bearing(deg), tx, y + 1, RcwsHudPaint.SYM_DIM);
             }
         }
-        String now = String.format("%03d", Math.floorMod(Math.round(yaw), 360));
+        String now = RcwsText.bearing(yaw);
         int nw = font.width(now) + 6;
+        g.fill(cx - nw / 2, y + 1, cx + nw / 2, y + 11, 0xCC05080A);
         RcwsHudPaint.box(g, cx - nw / 2, y + 1, cx + nw / 2, y + 11, RcwsHudPaint.SYM);
         RcwsHudPaint.centered(g, font, now, cx, y + 3, RcwsHudPaint.SYM);
-        int tri = cx;
-        RcwsHudPaint.hLine(g, tri - 3, tri + 3, y + band, RcwsHudPaint.SYM);
-        RcwsHudPaint.vLine(g, tri, y + band - 3, y + band, RcwsHudPaint.SYM);
+        for (int i = 0; i < 3; i++) {
+            g.fill(cx - i, y + band + 1 + i, cx + i + 1, y + band + 2 + i, RcwsHudPaint.SYM);
+        }
     }
 
-    private void drawPitchLadder(GuiGraphics g, int x, int y, int h) {
-        float lo = pitchLo();
-        float hi = pitchHi();
-        int cx = x + 8;
-        RcwsHudPaint.vLine(g, cx, y, y + h, RcwsHudPaint.SYM_DIM);
-        for (int mark = Math.round(lo / 10f) * 10; mark <= hi; mark += 10) {
-            float t = (mark - lo) / (hi - lo);
-            int ty = y + h - Math.round(t * h);
-            if (ty < y + 2 || ty > y + h - 2) continue;
-            RcwsHudPaint.hLine(g, cx - 5, cx, ty, RcwsHudPaint.SYM_DIM);
-            RcwsHudPaint.text(g, font, Integer.toString(mark), cx + 3, ty - 4, RcwsHudPaint.SYM_DIM);
+    /** Right-edge elevation scale: top is the station's highest elevation, labels at both limits and 0. */
+    private void drawPitchScale(GuiGraphics g, int lineX, int top, int h) {
+        if (h < 20) return;
+        float eHi = RcwsText.elevation(pitchLo());
+        float eLo = RcwsText.elevation(pitchHi());
+        if (eHi - eLo < 1.0F) return;
+        RcwsHudPaint.vLine(g, lineX, top, top + h, RcwsHudPaint.SYM_DIM);
+        for (int m = (int) Math.ceil(eLo / 10.0F) * 10; m <= eHi; m += 10) {
+            int ty = top + Math.round((eHi - m) / (eHi - eLo) * h);
+            RcwsHudPaint.hLine(g, lineX - 3, lineX, ty, RcwsHudPaint.SYM_DIM);
         }
-        float cur = (pitch - lo) / (hi - lo);
-        int py = y + h - Math.round(Mth.clamp(cur, 0f, 1f) * h);
-        RcwsHudPaint.hLine(g, cx - 7, cx + 2, py, RcwsHudPaint.SYM);
-        RcwsHudPaint.vLine(g, cx - 7, py - 2, py + 2, RcwsHudPaint.SYM);
+        if (vis(RcwsElement.PITCH_LABELS)) {
+            int[] marks = {Math.round(eHi), 0, Math.round(eLo)};
+            for (int i = 0; i < marks.length; i++) {
+                int m = marks[i];
+                if (m > eHi + 0.5F || m < eLo - 0.5F) continue;
+                if (i == 1 && (Math.abs(m - eHi) < 8 || Math.abs(m - eLo) < 8)) continue;
+                int ty = top + Math.round((eHi - m) / (eHi - eLo) * h);
+                String s = RcwsText.scaleLabel(m);
+                RcwsHudPaint.hLine(g, lineX - 5, lineX, ty, RcwsHudPaint.SYM);
+                RcwsHudPaint.text(g, font, s, lineX - 8 - font.width(s), ty - 4, RcwsHudPaint.SYM_DIM);
+            }
+        }
+        float cur = Mth.clamp(RcwsText.elevation(pitch), eLo, eHi);
+        int py = top + Math.round((eHi - cur) / (eHi - eLo) * h);
+        for (int i = 0; i < 4; i++) {
+            g.fill(lineX + 2 + i, py - i, lineX + 3 + i, py + i + 1, RcwsHudPaint.SYM);
+        }
     }
 
     private void drawFeedReadout(GuiGraphics g, int x, int y, int w, int h) {
-        double fov = 70.0 / Math.max(1.5, zoom);
-        String ch = thermal ? "WHOT" : "TV";
-        RcwsHudPaint.text(g, font, ch + "  " + fovName() + String.format(" %.1f°", fov), x + 4, y + 16, RcwsHudPaint.SYM);
+        RcwsHudPaint.text(g, font, RcwsText.channel(thermal, blackHot), x + 5, y + 17, RcwsHudPaint.SYM);
+        RcwsHudPaint.text(g, font, RcwsText.fov(fovStep), x + 5, y + 27, RcwsHudPaint.SYM);
         int stbW = font.width("STB") + 6;
         int sx = x + w - 6 - stbW;
-        RcwsHudPaint.box(g, sx, y + 15, sx + stbW, y + 25, stab ? RcwsHudPaint.SYM : RcwsHudPaint.SYM_DIM);
-        RcwsHudPaint.text(g, font, "STB", sx + 3, y + 17, stab ? RcwsHudPaint.SYM : RcwsHudPaint.SYM_DIM);
+        int stbC = stab ? RcwsHudPaint.SYM : RcwsHudPaint.SYM_DIM;
+        RcwsHudPaint.box(g, sx, y + 16, sx + stbW, y + 26, stbC);
+        RcwsHudPaint.text(g, font, "STB", sx + 3, y + 18, stbC);
 
-        drawHullIcon(g, x + 5, y + h - 28);
-        String rel = String.format("相对船头 %03.0f°", Math.floorMod(Math.round(yaw), 360) * 1.0);
-        RcwsHudPaint.text(g, font, rel, x + 28, y + h - 26, RcwsHudPaint.SYM_DIM);
-        RcwsHudPaint.text(g, font, String.format("俯仰 %+.1f°", pitch), x + 28, y + h - 16, RcwsHudPaint.SYM_DIM);
-
-        String lrf = rangeM < 0 ? "LRF  ----" : String.format(java.util.Locale.ROOT, "LRF  %,d m", rangeM);
-        int lx = x + w - 6 - font.width(lrf);
-        RcwsHudPaint.text(g, font, lrf, lx, y + h - 26, RcwsHudPaint.SYM);
-        RcwsStationBlockEntity station = station();
-        int gun = station == null ? 0 : station.gunLeft();
-        int ammo = station == null ? 0 : station.gunAmmo();
-        if (ammo <= 0) {
-            RcwsHudPaint.cautionBadge(g, font, "NO AMMO", x + w - 6 - font.width("NO AMMO"), y + h - 16);
-        } else if (gun > 0) {
-            String wait = String.format(java.util.Locale.ROOT, "%.1f s", gun / 20.0F);
-            RcwsHudPaint.cautionBadge(g, font, wait, x + w - 6 - font.width(wait), y + h - 16);
-        } else {
-            RcwsHudPaint.invertText(g, font, "RDY", x + w - 6 - font.width("RDY"), y + h - 16);
+        drawHullIcon(g, x + 8, y + h - 30);
+        if (vis(RcwsElement.HULL_TEXT)) {
+            RcwsHudPaint.text(g, font, RcwsText.relativeLine(yaw), x + 24, y + h - 26, RcwsHudPaint.SYM_DIM);
+            RcwsHudPaint.text(g, font, RcwsText.elevationLine(pitch), x + 24, y + h - 15, RcwsHudPaint.SYM_DIM);
         }
+
+        String lrf = RcwsText.lrf(rangeM);
+        RcwsHudPaint.text(g, font, lrf, x + w - 6 - font.width(lrf), y + h - 26, RcwsHudPaint.SYM);
+        RcwsStationBlockEntity station = station();
+        int ammo = station == null ? 0 : station.gunAmmo();
+        int wait = station == null ? 0 : station.gunLeft();
+        String status = RcwsText.gunStatus(ammo, wait);
+        int bx = x + w - 6 - font.width(status);
+        if (ammo > 0 && wait <= 0) RcwsHudPaint.invertText(g, font, status, bx, y + h - 14);
+        else RcwsHudPaint.cautionBadge(g, font, status, bx, y + h - 14);
     }
 
+    /** Top view of the turret on its hull: bow up, barrel turned by the relative bearing. */
     private void drawHullIcon(GuiGraphics g, int x, int y) {
-        int w = 18, h = 12;
-        RcwsHudPaint.box(g, x, y, x + w, y + h, RcwsHudPaint.SYM_DIM);
-        g.fill(x + 2, y + 3, x + w - 2, y + h - 3, 0x66F2F2F2);
+        int w = 10;
+        int h = 22;
+        RcwsHudPaint.box(g, x, y + 3, x + w, y + h, RcwsHudPaint.SYM_DIM);
+        RcwsHudPaint.hLine(g, x + 2, x + w - 2, y + 1, RcwsHudPaint.SYM_DIM);
+        int cx = x + w / 2;
+        int cy = y + h - 7;
+        g.fill(cx - 1, cy - 1, cx + 2, cy + 2, RcwsHudPaint.SYM);
         double a = Math.toRadians(yaw);
-        int cx = x + w / 2, cy = y + h / 2;
-        int ex = cx + (int) Math.round(Math.sin(a) * 7);
-        int ey = cy - (int) Math.round(Math.cos(a) * 5);
-        RcwsHudPaint.hLine(g, cx, ex, cy, RcwsHudPaint.SYM);
-        RcwsHudPaint.vLine(g, ex, cy, ey, RcwsHudPaint.SYM);
+        int ex = cx + (int) Math.round(Math.sin(a) * 11);
+        int ey = cy - (int) Math.round(Math.cos(a) * 11);
+        stroke(g, cx, cy, ex, ey, RcwsHudPaint.SYM);
     }
 
-    private void drawCross(GuiGraphics g, int x, int y, int w, int h, boolean hot) {
+    private void drawCross(GuiGraphics g, int x, int y, int w, int h) {
         int cx = x + w / 2;
         int cy = y + h / 2;
         int gap = 7;
@@ -533,12 +671,15 @@ public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> 
         RcwsHudPaint.hLine(g, cx + gap, cx + arm, cy, c);
         RcwsHudPaint.vLine(g, cx, cy - up, cy - gap, c);
         RcwsHudPaint.vLine(g, cx, cy + gap, cy + down, c);
-        int[] marks = {500, 1000, 1500};
-        for (int i = 0; i < marks.length; i++) {
-            int ty = cy + down + 6 + i * 10;
-            if (ty > y + h - 8) break;
-            RcwsHudPaint.hLine(g, cx - 4, cx + 4, ty, RcwsHudPaint.SYM_DIM);
-            RcwsHudPaint.text(g, font, Integer.toString(marks[i]), cx + 6, ty - 4, RcwsHudPaint.SYM_DIM);
+        if (!vis(RcwsElement.RANGE_MARKS)) return;
+        RcwsBallistics.Spec spec = heavy ? RcwsBallistics.CANNON : RcwsBallistics.MG;
+        for (int i = 0; i < 3; i++) {
+            int ty = cy + down + RcwsFeel.rangeMarkOffset(i, spec.gravity(), spec.speedMps(),
+                    RcwsFeel.fovDeg(fovStep), h);
+            if (ty > y + h - 34) break;
+            int half = 4 - i;
+            RcwsHudPaint.hLine(g, cx - half - 2, cx + half - 2, ty, RcwsHudPaint.SYM_DIM);
+            RcwsHudPaint.text(g, font, Integer.toString(i + 1), cx + half + 1, ty - 4, RcwsHudPaint.SYM_DIM);
         }
     }
 
@@ -567,13 +708,11 @@ public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> 
         forward = forward.normalize();
         int[] tgt = projectSight(eye, forward, target);
         if (tgt == null) return;
-        int hw = 10, hh = 7;
+        int hw = 14, hh = 9;
         RcwsHudPaint.box(g, tgt[0] - hw, tgt[1] - hh, tgt[0] + hw, tgt[1] + hh, RcwsHudPaint.SYM);
-        double kn = vel.length() * 1.943844;
-        String slug = VS2ReflectionHelper.getShipSlug(ship);
-        if (slug == null || slug.isEmpty()) slug = "船";
-        RcwsHudPaint.centered(g, font, String.format(java.util.Locale.ROOT, "TRK %s · %.0f kn", slug, kn),
-                tgt[0], tgt[1] - hh - 10, RcwsHudPaint.SYM);
+        RcwsHudPaint.centered(g, font, RcwsText.track(VS2ReflectionHelper.getShipSlug(ship), vel.length()),
+                tgt[0], tgt[1] - hh - 11, RcwsHudPaint.SYM);
+        if (!vis(RcwsElement.LEAD)) return;
         RcwsBallistics.Spec spec = heavy ? RcwsBallistics.CANNON : RcwsBallistics.MG;
         RcwsBallistics.Intercept lead = RcwsBallistics.lead(
                 new RcwsBallistics.Vec3d(muzzle.x, muzzle.y, muzzle.z),
@@ -581,7 +720,7 @@ public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> 
                 new RcwsBallistics.Vec3d(vel.x, vel.y, vel.z),
                 RcwsBallistics.Vec3d.ZERO, spec);
         if (lead == null || !lead.hit()) {
-            String miss = lead != null && lead.reason() == RcwsBallistics.Reason.OUT_OF_RANGE ? "超射程" : "无解";
+            String miss = RcwsText.noSolution(lead != null && lead.reason() == RcwsBallistics.Reason.OUT_OF_RANGE);
             RcwsHudPaint.text(g, font, miss, tgt[0] + hw + 4, tgt[1] - 4, RcwsHudPaint.CAUTION);
             return;
         }
@@ -589,8 +728,7 @@ public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> 
         int[] at = projectSight(eye, forward, pip);
         if (at != null) {
             ring(g, at[0], at[1], 6, RcwsHudPaint.SYM);
-            RcwsHudPaint.text(g, font, String.format(java.util.Locale.ROOT, "LEAD  %.1fs", lead.timeSec()),
-                    at[0] + 8, at[1] - 4, RcwsHudPaint.SYM_DIM);
+            RcwsHudPaint.text(g, font, "LEAD", at[0] + 8, at[1] - 10, RcwsHudPaint.SYM_DIM);
         }
     }
 
@@ -617,18 +755,6 @@ public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> 
         int sx = (int) (feedX + feedW * 0.5 + ndcX * feedW * 0.5);
         int sy = (int) (feedY + feedH * 0.5 - ndcY * feedH * 0.5);
         return new int[]{sx, sy};
-    }
-
-    private void drawBrackets(GuiGraphics g, int cx, int cy, int argb) {
-        int s = 7;
-        stroke(g, cx - s, cy - s, cx - 2, cy - s, argb);
-        stroke(g, cx - s, cy - s, cx - s, cy - 2, argb);
-        stroke(g, cx + 2, cy - s, cx + s, cy - s, argb);
-        stroke(g, cx + s, cy - s, cx + s, cy - 2, argb);
-        stroke(g, cx - s, cy + s, cx - 2, cy + s, argb);
-        stroke(g, cx - s, cy + 2, cx - s, cy + s, argb);
-        stroke(g, cx + 2, cy + s, cx + s, cy + s, argb);
-        stroke(g, cx + s, cy + 2, cx + s, cy + s, argb);
     }
 
     private void ring(GuiGraphics g, int cx, int cy, int radius, int argb) {
@@ -665,16 +791,13 @@ public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> 
         return x >= feedX + 2 && x < feedX + feedW - 2 && y >= feedY + 13 && y < feedY + feedH - 2;
     }
 
-    private void hideLegacyButtons() {
-        if (fireBtn != null) fireBtn.visible = false;
-        if (lockBtn != null) lockBtn.visible = false;
-        if (laserBtn != null) laserBtn.visible = false;
-        if (heatBtn != null) heatBtn.visible = false;
+    private String fit(String s, int maxW) {
+        if (s == null || font.width(s) <= maxW) return s;
+        return font.plainSubstrByWidth(s, Math.max(0, maxW));
     }
 
     private void drawTitleBar(GuiGraphics g, int x, int y) {
-        g.fill(x + 1, y + 1, x + imageWidth - 1, y + 12, 0xFF12161A);
-        String type = pod ? "CT-30" : (heavy ? "HRCWS" : "MG");
+        g.fill(x + 1, y + 1, x + imageWidth - 1, y + 12, RcwsHudPaint.RAIL);
         // R6：容器标题就是站的方块名（RcwsStationOpener.getDisplayName）；只有通用回退标题时才用旧字面量。
         String name = title == null ? "" : title.getString();
         if (name.isEmpty() || name.equals(Component.translatable("container.radaraddon.rcws").getString())) {
@@ -685,153 +808,235 @@ public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> 
             Object own = VS2ReflectionHelper.getShipManagingPos(minecraft.level, menu.pos());
             ship = VS2ReflectionHelper.getShipSlug(own);
         }
-        String left = name + "  " + type + (ship == null || ship.isEmpty() ? "" : "  " + ship);
-        RcwsHudPaint.text(g, font, left, x + 6, y + 3, RcwsHudPaint.SYM);
         String esc = "ESC 退出";
         int ex = x + imageWidth - 8 - font.width(esc);
         RcwsHudPaint.text(g, font, esc, ex, y + 3, RcwsHudPaint.SYM_DIM);
-        RcwsHudPaint.box(g, ex - 18, y + 2, ex - 8, y + 10, RcwsHudPaint.CONN);
-        g.fill(ex - 16, y + 4, ex - 10, y + 8, RcwsHudPaint.CONN);
-        RcwsHudPaint.text(g, font, "连接", ex - 18 - font.width("连接") - 4, y + 3, RcwsHudPaint.CONN);
+        boolean linked = station() != null;
+        String conn = linked ? "连接" : "断开";
+        int connC = linked ? RcwsHudPaint.CONN : RcwsHudPaint.CAUTION;
+        int cw = font.width(conn) + 6;
+        int c1 = ex - 8;
+        int c0 = c1 - cw;
+        RcwsHudPaint.box(g, c0, y + 1, c1, y + 11, connC);
+        RcwsHudPaint.text(g, font, conn, c0 + 3, y + 3, connC);
+        int room = c0 - 8 - (x + 6);
+        name = fit(name, room);
+        RcwsHudPaint.text(g, font, name, x + 6, y + 3, RcwsHudPaint.SYM);
+        int sub = x + 6 + font.width(name) + 8;
+        String subtitle = fit(RcwsText.subtitle(kind, ship), c0 - 8 - sub);
+        if (subtitle != null && !subtitle.isEmpty()) RcwsHudPaint.text(g, font, subtitle, sub, y + 3, RcwsHudPaint.SYM_DIM);
     }
 
-    /** Rebuilt with the rail each frame, so hit boxes always match what is drawn (UI-002 hid the old buttons). */
+    /** Rebuilt every frame with the rail and key row, so hit boxes always match what is drawn. */
     private final java.util.List<RcwsClickZone> clickZones = new java.util.ArrayList<>();
 
     private void drawRail(GuiGraphics g, int x, int y, int w, int h) {
-        clickZones.clear();
         RcwsStationBlockEntity station = station();
-        int gap = 4;
+        int[] heights = RcwsScreenRules.railHeights(kind, h);
         int cy = y;
-        int ammo = station == null ? 0 : station.gunAmmo();
-        int cap = heavy ? RcwsStationBlockEntity.CANNON_BOX : RcwsStationBlockEntity.MG_BOX;
-        int gunWait = station == null ? 0 : station.gunLeft();
-        int block = Math.max(36, Math.min(48, (h - gap * 4) / (heavy ? (pod ? 4 : 5) : 2)));
-        final int yAmmo = cy;
-        cy += railBlock(g, x, yAmmo, w, block, () -> {
-            String n = heavy ? "机炮" : "机枪";
-            RcwsHudPaint.text(g, font, n + "  " + (heavy ? "120 rds/min" : "600 rds/min"), x + 4, yAmmo + 3, RcwsHudPaint.SYM_DIM);
-            String big = Integer.toString(ammo);
-            RcwsHudPaint.text(g, font, big, x + 4, yAmmo + 13, RcwsHudPaint.SYM);
-            RcwsHudPaint.text(g, font, "/ " + cap, x + 4 + font.width(big) + 4, yAmmo + 16, RcwsHudPaint.SYM_DIM);
-            String ready = gunWait > 0 ? String.format(java.util.Locale.ROOT, "%.1fs", gunWait / 20.0F) : "就绪";
-            RcwsHudPaint.text(g, font, ready, x + w - 6 - font.width(ready), yAmmo + 14,
-                    gunWait > 0 ? RcwsHudPaint.CAUTION : RcwsHudPaint.CONN);
-            int barY = yAmmo + block - 8;
-            g.fill(x + 4, barY, x + w - 4, barY + 3, 0xFF1A1E22);
-            int fill = Math.round((w - 8) * (cap <= 0 ? 0 : ammo / (float) cap));
-            g.fill(x + 4, barY, x + 4 + fill, barY + 3, RcwsHudPaint.SYM);
-        });
-        if (heavy && !pod) {
-            int missiles = station == null ? 0 : station.heatAmmo();
-            int heatWait = station == null ? 0 : station.heatLeft();
-            final int yMsl = cy;
-            clickZones.add(new RcwsClickZone(x, yMsl, x + w, yMsl + 28, () -> send(4, 0, 0)));
-            cy += railBlock(g, x, yMsl, w, 28, () -> {
-                RcwsHudPaint.text(g, font, "导弹", x + 4, yMsl + 3, RcwsHudPaint.SYM_DIM);
-                int cell = Math.max(6, (w - 16) / 8);
-                for (int i = 0; i < 8; i++) {
-                    int cx0 = x + 4 + i * cell;
-                    if (i < missiles) g.fill(cx0, yMsl + 12, cx0 + cell - 2, yMsl + 18, RcwsHudPaint.SYM);
-                    else RcwsHudPaint.box(g, cx0, yMsl + 12, cx0 + cell - 2, yMsl + 18, RcwsHudPaint.SYM_DIM);
+        iffX0 = iffY0 = iffX1 = iffY1 = 0;
+        for (int i = 0; i < heights.length; i++) {
+            int bh = heights[i];
+            if (bh <= 0) continue;
+            RcwsHudPaint.rail(g, x, cy, w, bh);
+            switch (RcwsScreenRules.RAIL[i]) {
+                case AMMO_BLOCK -> drawAmmo(g, station, x, cy, w, bh);
+                case MISSILE_BLOCK -> drawMissiles(g, station, x, cy, w, bh);
+                case MODE_BLOCK -> drawModes(g, station, x, cy, w, bh);
+                case IFF_BLOCK -> drawIff(g, station, x, cy, w, bh);
+                case FOV_BLOCK -> drawFov(g, x, cy, w, bh);
+                default -> {
                 }
-                String cnt = missiles + " / 8";
-                RcwsHudPaint.text(g, font, cnt, x + 4, yMsl + 20, RcwsHudPaint.SYM_DIM);
-                if (heatWait > 0) {
-                    String t = String.format(java.util.Locale.ROOT, "%.1fs", heatWait / 20.0F);
-                    RcwsHudPaint.text(g, font, t, x + w - 6 - font.width(t), yMsl + 20, RcwsHudPaint.CAUTION);
-                }
-            });
-        }
-        if (heavy) {
-            boolean locked = station != null && station.lockShip() > 0L;
-            boolean lasing = station != null && station.lasing();
-            boolean prox = station != null && station.prox();
-            final int yMode = cy;
-            int mcw = (w - 10) / 2, mch = 12;
-            clickZones.add(new RcwsClickZone(x + 3, yMode + 3, x + 3 + mcw, yMode + 3 + mch, () -> send(2, 0, 0)));
-            clickZones.add(new RcwsClickZone(x + 5 + mcw, yMode + 3, x + 5 + 2 * mcw, yMode + 3 + mch, () -> send(3, 0, 0)));
-            clickZones.add(new RcwsClickZone(x + 3, yMode + 17, x + 3 + mcw, yMode + 17 + mch, () -> send(6, 0, 0)));
-            clickZones.add(new RcwsClickZone(x + 5 + mcw, yMode + 17, x + 5 + 2 * mcw, yMode + 17 + mch, () -> thermal = !thermal));
-            cy += railBlock(g, x, yMode, w, 32, () -> {
-                int cw = (w - 10) / 2, ch = 12;
-                RcwsHudPaint.modeCell(g, font, x + 3, yMode + 3, cw, ch, "F 锁定", locked ? 1 : 0);
-                RcwsHudPaint.modeCell(g, font, x + 5 + cw, yMode + 3, cw, ch, "L 激光", lasing ? 2 : 0);
-                RcwsHudPaint.modeCell(g, font, x + 3, yMode + 17, cw, ch, "G 近炸", prox ? 1 : 0);
-                RcwsHudPaint.modeCell(g, font, x + 5 + cw, yMode + 17, cw, ch, "N 热像", thermal ? 1 : 0);
-            });
-            int code = station == null ? 0 : station.iffCode();
-            final int yIff = cy;
-            if (iffPanel != null) {
-                iffPanel.layout(x + 2, yIff + 2);
-                iffPanel.setVisible(true);
             }
-            cy += railBlock(g, x, yIff, w, 20, () -> {
-                if (iffPanel != null) iffPanel.draw(g, font, code);
-            });
-        } else if (iffPanel != null) {
-            iffPanel.setVisible(false);
-        }
-        int rest = y + h - cy;
-        if (rest > 22) {
-            final int yFov = cy;
-            final int restH = rest;
-            railBlock(g, x, yFov, w, restH, () -> {
-                String[] fov = {"WFOV", "MFOV", "NFOV"};
-                float[] fovZoom = {1.5F, 4.0F, 8.0F};
-                String cur = fovName();
-                int cx0 = x + 4;
-                for (int i = 0; i < fov.length; i++) {
-                    String f = fov[i];
-                    float z = fovZoom[i];
-                    clickZones.add(new RcwsClickZone(cx0 - 2, yFov + 2, cx0 + font.width(f) + 2, yFov + 13, () -> zoom = z));
-                    if (f.equals(cur)) RcwsHudPaint.invertText(g, font, f, cx0, yFov + 4);
-                    else RcwsHudPaint.text(g, font, f, cx0, yFov + 4, RcwsHudPaint.SYM_DIM);
-                    cx0 += font.width(f) + 8;
-                }
-                RcwsHudPaint.text(g, font, String.format(java.util.Locale.ROOT, "灵敏度 %.2f", sens),
-                        x + 4, yFov + 16, RcwsHudPaint.SYM_DIM);
-                int barY = yFov + restH - 8;
-                g.fill(x + 4, barY, x + w - 4, barY + 3, 0xFF1A1E22);
-                int fill = Math.round((w - 8) * (sens - 0.05F) / (4.0F - 0.05F));
-                g.fill(x + 4, barY, x + 4 + Math.max(0, fill), barY + 3, RcwsHudPaint.SYM);
-            });
+            cy += bh + RcwsScreenRules.RAIL_GAP;
         }
     }
 
-    private int railBlock(GuiGraphics g, int x, int y, int w, int h, Runnable body) {
-        RcwsHudPaint.rail(g, x, y, w, h);
-        body.run();
-        return h + 4;
+    private void headerRow(GuiGraphics g, String left, String right, int x, int y, int w) {
+        RcwsHudPaint.text(g, font, left, x + 4, y + 3, RcwsHudPaint.SYM_DIM);
+        if (right != null && !right.isEmpty()) {
+            RcwsHudPaint.text(g, font, right, x + w - 5 - font.width(right), y + 3, RcwsHudPaint.SYM_DIM);
+        }
+    }
+
+    private void drawAmmo(GuiGraphics g, RcwsStationBlockEntity station, int x, int y, int w, int h) {
+        int ammo = station == null ? 0 : station.gunAmmo();
+        int cap = heavy ? RcwsStationBlockEntity.CANNON_BOX : RcwsStationBlockEntity.MG_BOX;
+        int wait = station == null ? 0 : station.gunLeft();
+        headerRow(g, kind.gunName, RcwsText.seconds(kind.intervalTicks), x, y, w);
+        float scale = h >= 36 ? 2.0F : 1.0F;
+        String big = Integer.toString(Math.max(0, ammo));
+        RcwsHudPaint.bigText(g, font, big, x + 4, y + 13, RcwsHudPaint.SYM, scale);
+        int baseY = y + 13 + Math.round(8 * scale) - 8;
+        RcwsHudPaint.text(g, font, RcwsText.ofCap(cap), x + 4 + Math.round(font.width(big) * scale) + 4, baseY,
+                RcwsHudPaint.SYM_DIM);
+        String ready = RcwsText.gunReady(ammo, wait);
+        RcwsHudPaint.text(g, font, ready, x + w - 5 - font.width(ready), baseY,
+                ammo > 0 && wait <= 0 ? RcwsHudPaint.CONN : RcwsHudPaint.CAUTION);
+        int barY = y + h - 6;
+        g.fill(x + 4, barY, x + w - 4, barY + 3, 0xFF1A1E22);
+        int fill = Math.round((w - 8) * (cap <= 0 ? 0 : Mth.clamp(ammo / (float) cap, 0.0F, 1.0F)));
+        g.fill(x + 4, barY, x + 4 + fill, barY + 3, RcwsHudPaint.SYM);
+    }
+
+    private void drawMissiles(GuiGraphics g, RcwsStationBlockEntity station, int x, int y, int w, int h) {
+        int missiles = station == null ? 0 : station.heatAmmo();
+        int wait = station == null ? 0 : station.heatLeft();
+        int capN = RcwsStationBlockEntity.HEAT_CAP;
+        clickZones.add(new RcwsClickZone(x, y, x + w, y + h, () -> act(RcwsAction.MISSILE)));
+        headerRow(g, "反坦克导弹 HEAT", RcwsKeys.label(RcwsKeys.MISSILE), x, y, w);
+        int gap = 2;
+        int cell = Math.max(4, (w - 8 - gap * (capN - 1)) / capN);
+        for (int i = 0; i < capN; i++) {
+            int c0 = x + 4 + i * (cell + gap);
+            if (i < missiles) g.fill(c0, y + 12, c0 + cell, y + 18, RcwsHudPaint.SYM);
+            else RcwsHudPaint.box(g, c0, y + 12, c0 + cell - 1, y + 18, RcwsHudPaint.SYM_DIM);
+        }
+        int rowY = y + h - 10;
+        RcwsHudPaint.text(g, font, RcwsText.count(missiles, capN), x + 4, rowY, RcwsHudPaint.SYM_DIM);
+        if (wait > 0) {
+            String t = RcwsText.reload(wait);
+            RcwsHudPaint.text(g, font, t, x + w - 5 - font.width(t), rowY, RcwsHudPaint.CAUTION);
+        }
+    }
+
+    private void drawModes(GuiGraphics g, RcwsStationBlockEntity station, int x, int y, int w, int h) {
+        boolean locked = station != null && station.lockShip() > 0L;
+        boolean lasing = station != null && station.lasing();
+        boolean prox = station != null && station.prox();
+        int cw = (w - 10) / 2;
+        int ch = Math.min(12, (h - 8) / 2);
+        int r0 = y + 3;
+        int r1 = r0 + ch + 2;
+        int c0 = x + 3;
+        int c1 = x + 5 + cw;
+        modeCell(g, c0, r0, cw, ch, RcwsKeys.LOCK, RcwsAction.LOCK, locked, locked ? 1 : 0);
+        modeCell(g, c1, r0, cw, ch, RcwsKeys.LASER, RcwsAction.LASER, lasing, lasing ? 2 : 0);
+        modeCell(g, c0, r1, cw, ch, RcwsKeys.PROX, RcwsAction.PROX, prox, prox ? 1 : 0);
+        modeCell(g, c1, r1, cw, ch, RcwsKeys.THERMAL, RcwsAction.THERMAL, thermal, thermal ? 1 : 0);
+    }
+
+    private void modeCell(GuiGraphics g, int x, int y, int w, int h, KeyMapping key, RcwsAction action, boolean on, int look) {
+        clickZones.add(new RcwsClickZone(x, y, x + w, y + h, () -> act(action)));
+        RcwsHudPaint.modeCell(g, font, x, y, w, h, RcwsKeys.label(key), RcwsText.mode(action, on, blackHot), look);
+    }
+
+    private void drawIff(GuiGraphics g, RcwsStationBlockEntity station, int x, int y, int w, int h) {
+        boolean editing = iffEditing();
+        int code = station == null ? 0 : station.iffCode();
+        headerRow(g, "IFF 码", editing ? "Enter 确认" : "同码才能引导", x, y, w);
+        int gap = 3;
+        int top = y + 13;
+        int bottom = y + h - 3;
+        int cellW = (w - 8 - gap * 3) / 4;
+        int cellH = Math.max(8, bottom - top);
+        iffX0 = x + 4;
+        iffY0 = top;
+        iffX1 = iffX0 + cellW * 4 + gap * 3;
+        iffY1 = top + cellH;
+        if (iffPanel != null && iffPanel.box != null) {
+            iffPanel.box.setX(iffX0);
+            iffPanel.box.setY(iffY0);
+            iffPanel.box.setWidth(iffX1 - iffX0);
+            iffPanel.box.setHeight(cellH);
+        }
+        clickZones.add(new RcwsClickZone(iffX0, iffY0, iffX1, iffY1, this::beginIffEdit));
+        String typed = iffPanel == null || iffPanel.box == null ? "" : iffPanel.box.getValue();
+        char[] cells = RcwsText.iffCells(typed, code, editing);
+        float scale = cellH >= 15 ? 1.5F : 1.0F;
+        boolean caretOn = (System.currentTimeMillis() / 400L) % 2L == 0L;
+        for (int i = 0; i < 4; i++) {
+            int c0 = iffX0 + i * (cellW + gap);
+            g.fill(c0, top, c0 + cellW, top + cellH, WELL);
+            RcwsHudPaint.box(g, c0, top, c0 + cellW - 1, top + cellH - 1, editing ? RcwsHudPaint.SYM : RcwsHudPaint.SYM_DIM);
+            String d = String.valueOf(cells[i]);
+            int dw = Math.round(font.width(d) * scale);
+            int dh = Math.round(8 * scale);
+            RcwsHudPaint.bigText(g, font, d, c0 + (cellW - dw) / 2, top + (cellH - dh) / 2 + 1,
+                    cells[i] == '-' ? RcwsHudPaint.SYM_DIM : RcwsHudPaint.SYM, scale);
+            if (editing && caretOn && i == Math.min(3, typed.length())) {
+                g.fill(c0 + 2, top + cellH - 3, c0 + cellW - 2, top + cellH - 2, RcwsHudPaint.SYM);
+            }
+        }
+    }
+
+    private void drawFov(GuiGraphics g, int x, int y, int w, int h) {
+        headerRow(g, "视场", "滚轮", x, y, w);
+        int gap = 2;
+        int n = RcwsFeel.FOV_DEG.length;
+        int cw = (w - 8 - gap * (n - 1)) / n;
+        for (int i = 0; i < n; i++) {
+            int c0 = x + 4 + i * (cw + gap);
+            int step = i;
+            clickZones.add(new RcwsClickZone(c0, y + 12, c0 + cw, y + 24, () -> setFovStep(step)));
+            String f = RcwsFeel.fovName(i);
+            if (i == fovStep) {
+                g.fill(c0, y + 12, c0 + cw, y + 24, RcwsHudPaint.SYM);
+                g.drawString(font, f, c0 + (cw - font.width(f)) / 2, y + 14, RcwsHudPaint.INK, false);
+            } else {
+                RcwsHudPaint.box(g, c0, y + 12, c0 + cw - 1, y + 23, RcwsHudPaint.SYM_DIM);
+                RcwsHudPaint.centered(g, font, f, c0 + cw / 2, y + 14, RcwsHudPaint.SYM_DIM);
+            }
+        }
+        if (h >= 46) headerRow(g, "转炮灵敏度", "Ctrl+滚轮", x, y + 25, w);
+        String v = RcwsText.sens(sens);
+        int barY = y + h - 7;
+        int barEnd = x + w - 8 - font.width(v);
+        g.fill(x + 4, barY, barEnd, barY + 3, 0xFF1A1E22);
+        int fill = Math.round((barEnd - x - 4) * RcwsFeel.sensFraction(sens));
+        g.fill(x + 4, barY, x + 4 + Math.max(0, fill), barY + 3, RcwsHudPaint.SYM);
+        RcwsHudPaint.text(g, font, v, x + w - 5 - font.width(v), barY - 3, RcwsHudPaint.SYM);
+    }
+
+    /** Keycap text per key-row entry, in {@link RcwsScreenRules#keyRow} order; the label sits in [1]. */
+    private String[][] keyCaps() {
+        List<RcwsAction> row = RcwsScreenRules.keyRow(kind, full);
+        String[][] out = new String[row.size()][];
+        for (int i = 0; i < row.size(); i++) {
+            RcwsAction a = row.get(i);
+            String cap = switch (a) {
+                case SLEW -> RcwsText.slewCap(RcwsKeys.label(RcwsKeys.SLEW_UP), RcwsKeys.label(RcwsKeys.SLEW_LEFT),
+                        RcwsKeys.label(RcwsKeys.SLEW_DOWN), RcwsKeys.label(RcwsKeys.SLEW_RIGHT));
+                case FIRE -> "左键";
+                case FOV -> "滚轮";
+                case LOCK -> RcwsKeys.label(RcwsKeys.LOCK);
+                case LASER -> RcwsKeys.label(RcwsKeys.LASER);
+                case MISSILE -> RcwsKeys.label(RcwsKeys.MISSILE);
+                case PROX -> RcwsKeys.label(RcwsKeys.PROX);
+                case STAB -> RcwsKeys.label(RcwsKeys.STAB);
+                case THERMAL -> RcwsKeys.label(RcwsKeys.THERMAL);
+                case DISPLAY -> RcwsKeys.label(RcwsKeys.DISPLAY);
+            };
+            String label = a == RcwsAction.DISPLAY ? RcwsScreenRules.displayLabel(full) : a.label;
+            out[i] = new String[]{cap, label};
+        }
+        return out;
+    }
+
+    private int[] keyWidths(String[][] caps) {
+        int[] w = new int[caps.length];
+        for (int i = 0; i < caps.length; i++) {
+            int cap = Math.max(10, font.width(caps[i][0]) + 6);
+            w[i] = cap + 3 + font.width(caps[i][1]);
+        }
+        return w;
     }
 
     private void drawKeyRow(GuiGraphics g, int x, int y, int maxW) {
-        String[][] keys = pod
-                ? new String[][]{{"WASD", "转动"}, {"滚轮", "视场"}, {"Ctrl+滚轮", "灵敏度"}, {"F", "锁定"},
-                {"L", "激光"}, {"G", "近炸"}, {"T", "稳像"}, {"N", "热像"}, {"H", "精简显示"}, {"ESC", "退出"}}
-                : heavy
-                ? new String[][]{{"WASD", "转动"}, {"滚轮", "视场"}, {"Ctrl+滚轮", "灵敏度"}, {"F", "锁定"},
-                {"L", "激光"}, {"G", "近炸"}, {"R", "导弹"}, {"T", "稳像"}, {"N", "热像"}, {"H", "精简显示"}, {"ESC", "退出"}}
-                : new String[][]{{"WASD", "转动"}, {"滚轮", "视场"}, {"Ctrl+滚轮", "灵敏度"},
-                {"T", "稳像"}, {"N", "热像"}, {"H", "精简显示"}, {"ESC", "退出"}};
-        int cx = x, cy = y;
-        for (String[] k : keys) {
-            int cap = Math.max(10, font.width(k[0]) + 6);
-            int need = cap + 4 + font.width(k[1]) + 8;
-            if (cx + need > x + maxW) {
-                cx = x;
-                cy += 12;
+        String[][] caps = keyCaps();
+        int[] widths = keyWidths(caps);
+        int[][] at = RcwsScreenRules.wrapKeys(widths, maxW);
+        List<RcwsAction> row = RcwsScreenRules.keyRow(kind, full);
+        for (int i = 0; i < caps.length; i++) {
+            int kx = x + at[i][0];
+            int ky = y + at[i][1] * RcwsScreenRules.KEY_LINE;
+            int cw = RcwsHudPaint.keycap(g, font, kx, ky, caps[i][0]);
+            RcwsHudPaint.text(g, font, caps[i][1], kx + cw + 3, ky + 2, RcwsHudPaint.SYM_DIM);
+            RcwsAction a = row.get(i);
+            if (a == RcwsAction.DISPLAY) {
+                clickZones.add(new RcwsClickZone(kx, ky, kx + widths[i], ky + 11, () -> act(RcwsAction.DISPLAY)));
             }
-            int cw = RcwsHudPaint.keycap(g, font, cx, cy, k[0]);
-            RcwsHudPaint.text(g, font, k[1], cx + cw + 3, cy + 2, RcwsHudPaint.SYM_DIM);
-            cx += need;
         }
-    }
-
-    private String fovName() {
-        if (zoom < 2.6F) return "WFOV";
-        if (zoom < 5.5F) return "MFOV";
-        return "NFOV";
     }
 
     @Override
@@ -845,6 +1050,7 @@ public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> 
         pitch = station.pitch();
         heavy = station.heavy();
         pod = station.getBlockState().getBlock() instanceof com.yourname.radaraddon.rcws.CannonTurretBlock;
+        kind = RcwsStationKind.of(heavy, pod);
         seeded = true;
         preview();
         // The server's aim state outlives a screen; start it from what this screen shows.
