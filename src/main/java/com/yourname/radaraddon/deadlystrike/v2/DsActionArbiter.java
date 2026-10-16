@@ -14,6 +14,7 @@ public final class DsActionArbiter {
 	public static DsActionFrame grant(List<DsActionProposal> proposals) {
 		List<DsActionProposal> sorted = new ArrayList<>(proposals == null ? List.of() : proposals);
 		sorted.sort(Comparator.comparingInt((DsActionProposal p) -> -p.priority)
+				.thenComparingInt(p -> kindOrder(p.kind))
 				.thenComparingInt(p -> p.orderIndex)
 				.thenComparing(p -> p.instanceId)
 				.thenComparing(p -> p.proposalId));
@@ -41,5 +42,13 @@ public final class DsActionArbiter {
 			taken.addAll(p.resources);
 		}
 		return new DsActionFrame(granted, denied);
+	}
+
+	/** Self-defense kinds first when priority ties. Existing 19 kinds stay 0 relative to each other. */
+	static int kindOrder(DsActionKind kind) {
+		if (kind == DsActionKind.PGM_RELEASE || kind == DsActionKind.TORPEDO_RELEASE || kind == DsActionKind.ARM_FIRE) {
+			return 1;
+		}
+		return 0;
 	}
 }

@@ -20,7 +20,10 @@ public enum DsActionKind {
 	GRAPH_DEFEND,
 	GRAPH_ENGAGE,
 	GRAPH_RTB,
-	GRAPH_SEPARATE;
+	GRAPH_SEPARATE,
+	PGM_RELEASE,
+	TORPEDO_RELEASE,
+	ARM_FIRE;
 
 	public static DsActionKind parse(String name) {
 		if (name == null || name.isBlank()) {

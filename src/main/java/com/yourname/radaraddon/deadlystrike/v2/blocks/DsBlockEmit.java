@@ -45,6 +45,9 @@ public final class DsBlockEmit {
 			case AAM_FAR -> List.of("WEAPON:AAM_FAR");
 			case AGM_FIRE -> List.of("WEAPON:AGM");
 			case COUNTERMEASURE -> List.of("COUNTERMEASURE:CHAFF");
+			case PGM_RELEASE -> List.of("WEAPON:PGM", "LOCOMOTION");
+			case TORPEDO_RELEASE -> List.of("WEAPON:TORPEDO", "LOCOMOTION");
+			case ARM_FIRE -> List.of("WEAPON:ARM");
 			default -> List.of("LOCOMOTION");
 		};
 	}
