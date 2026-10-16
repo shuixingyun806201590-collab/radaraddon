@@ -444,6 +444,13 @@ def source_contracts():
     for key in 'WASDFLRGTNH':
         if re.search(r'GLFW\.GLFW_KEY_' + key + r'\b', screen):
             raise SystemExit('screen still hard-codes key ' + key)
+    # R2: WASD feeds the world-direction send; turret angles (op 0) are never sent; T drives server STB.
+    for need in ('sendWorldAim(RcwsActionPacket.AIM_SLEW)', 'sendWorldAim(RcwsActionPacket.AIM_SETTLE)',
+                 'send(RcwsActionPacket.STAB, stab ? 1.0F : 0.0F, 0.0F);\n        if (stab) {'):
+        if need not in screen:
+            raise SystemExit('screen lost R2 path ' + need)
+    if re.search(r'send\(0\s*,', screen):
+        raise SystemExit('screen sends obsolete op 0')
     for banned in ('zoom * factor', 'sens * 4.0F'):
         if banned in screen:
             raise SystemExit('screen still hard-codes ' + banned)

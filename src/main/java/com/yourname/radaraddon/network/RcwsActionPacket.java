@@ -14,8 +14,19 @@ import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
 
-/** op: 0 瞄准  1 机枪/机炮  2 锁定船  3 激光开关  4 HEAT  5 灵敏度  6 近炸  7 本站 IFF */
+/**
+ * op: 0 (retired: mount angles; the server owns the aim now)  1 机枪/机炮  2 锁定船  3 激光开关  4 HEAT
+ * 5 灵敏度  6 近炸  7 本站 IFF
+ * 8 world aim while slewing (a/b = world yaw/pitch, {@link com.yourname.radaraddon.rcws.RcwsAimSolver#look})
+ * 9 world aim, keys released (same fields)  10 stabiliser (a &gt; 0.5 on)  11 hand offset on a lock (a/b = yaw/pitch)
+ * Since rcws protocol 3. Every op acts on the station's own ship; none uses the operator's.
+ */
 public class RcwsActionPacket {
+    public static final int AIM_SLEW = 8;
+    public static final int AIM_SETTLE = 9;
+    public static final int STAB = 10;
+    public static final int LEAD = 11;
+
     public final BlockPos pos;
     public final int op;
     public final float a;
@@ -49,11 +60,14 @@ public class RcwsActionPacket {
             if (raw == null) raw = ExistingBlockEntities.sensorFor(player, pkt.pos);
             if (!(raw instanceof RcwsStationBlockEntity station)) return;
             ServerLevel yard = station.getLevel() instanceof ServerLevel sl ? sl : level;
-            if (pkt.op == 0) station.aim(pkt.a, pkt.b);
-            else if (pkt.op == 1) station.fireGun(level, player);
+            if (pkt.op == 1) station.fireGun(yard, player);
             else if (pkt.op == 2) station.lockAlongSight(yard);
             else if (pkt.op == 3) station.toggleLaser(yard);
-            else if (pkt.op == 4) station.fireHeat(level, player);
+            else if (pkt.op == 4) station.fireHeat(yard, player);
+            else if (pkt.op == AIM_SLEW) station.aimWorld(yard, pkt.a, pkt.b, true);
+            else if (pkt.op == AIM_SETTLE) station.aimWorld(yard, pkt.a, pkt.b, false);
+            else if (pkt.op == STAB) station.setStab(pkt.a > 0.5F);
+            else if (pkt.op == LEAD) station.setLead(pkt.a, pkt.b);
             else if (pkt.op == 5) writeSens(player, Mth.clamp(pkt.a, 0.05F, 4.0F));
             else if (pkt.op == 6) station.toggleProx();
             else if (pkt.op == 7 && station.heavy()) station.setIff(Math.round(pkt.a));

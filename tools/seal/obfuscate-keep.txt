@@ -1,0 +1,33 @@
+# obfuscateCores do-not-rename list (B2). One rule per line; `#` starts a comment.
+# Directives:
+#   class  <Type>         keep every member of this class
+#   member <Type>#<name>  keep one named member of a class
+#   name   <name>         keep this member name wherever it appears
+# Dotted or slashed class names both work.
+#
+# NOTE ON SCOPE: obfuscateCores only ever renames *private* members, so anything
+# public/protected/package-private (cross-package callers, Mixin targets, Forge
+# registrations, @SubscribeEvent handlers, record components, enum constants) is
+# already safe without being listed here. The MethodHandles.findStatic kernel
+# entry points (integrate/step/assemble/sampleEnvironment/climate/bandGhz/
+# unambRange/sampleEcho/terrainBlocks ...) are public static on the *Work classes,
+# so they are kept automatically. The three sealed *Work class NAMES are never
+# renamed because class names are never touched at all. This file is for the few
+# private members that must still be kept, plus belt-and-suspenders safety.
+
+# Serialization: the JVM reads this private field by its exact name.
+name serialVersionUID
+
+# Reflected by name on *external* objects, listed so the name is never reused for a
+# core private member and to document the dependency (RadarFeedOps.controllerPos,
+# IrHeatIndex.fieldNum("thrust")). These live on non-core / foreign classes, but
+# keeping the bare names costs nothing and prevents accidental shadowing.
+name controllerPos
+name thrust
+
+# The sealed kernel bridges resolve the work class by its fully-qualified NAME via
+# Class.forName; class names are never renamed, but keep the whole classes listed so
+# no future private-member rename can perturb their verified self-test surface.
+class com.yourname.radaraddon.sensor.RadarSeal
+class com.yourname.radaraddon.sensor.PropSeal
+class com.yourname.radaraddon.flight.FlightSeal

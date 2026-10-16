@@ -268,8 +268,13 @@ def main():
             check=True,
         )
     src = (JAVA / (P + 'network/RcwsNetwork.java')).read_text(encoding='utf-8')
-    assert 'PROTOCOL = "2"' in src
-    print('RcwsNetwork PROTOCOL is 2')
+    # R3 raised the channel to "2" (Shot/Impact). R2 raised it to "3" (world aim ops on RcwsActionPacket);
+    # item 5 still holds: at least R3's version, and R3's two packets stay registered.
+    import re
+    proto = re.search(r'PROTOCOL = "(\d+)"', src)
+    assert proto and int(proto.group(1)) >= 2, 'RcwsNetwork protocol below R3'
+    assert 'RcwsShotPacket.class' in src and 'RcwsImpactPacket.class' in src
+    print('RcwsNetwork PROTOCOL is ' + proto.group(1) + ' (>= 2, R3 packets registered)')
 
 
 if __name__ == '__main__':
