@@ -3,7 +3,7 @@
 > 给执行者：这是"量尺"，不是 AI 改动。命令、布阵、计分、CSV 都是 [EW-11](2026-10-15-ew11-ai-benchmark.md) 的；本卡只在它上面加"舰船目标"和几列 SEAD/鱼雷专用指标，再跑出两个新场景的**现状基线**（现在的 AI 还不会 SEAD，基线就是它现在的样子）。
 > 零返工一次通过 +10；只挑好看的场景报数 −8。
 
-- 状态：v2 按"依赖 EW-11"重写（2026-10-15 Opus），待 Fable 复审；开工前置：EW-11 合入整合线
+- 状态：**Fable 复审通过，可开工**（2026-10-16，见第 8 段）；开工前置：EW-11 合入整合线
 - 来源：[PL-004](../plans/PL-004-ai-strike-20261015.md) W3；用户 2026-10-15 定：基准命令（G6 第 0 步）归 EW-11，W3 只在其上扩展（见 EW-11 第 7 段"已定"）
 - 执行：Grok 4.7 / xhigh（本机，要开竞技场维度跑局）；允许替代：无
 - 准入：EW-11 已合入且它的 B2（`probe`）在本机跑通过；本机能 `reobfJar --offline` 并进单人世界；有竞技场维度；能列出至少一个带本模组搜索+跟踪雷达的 TAOV 舰船原理图键
@@ -75,8 +75,11 @@
 - 竞技场维度的区块加载与 AI 船物理唤醒会让前几拍 MSPT 异常；EW-11 已规定 SETTLE 期间的拍不计。
 - 鱼雷场景在 W2 合入前只能跑出"0 发鱼雷"的基线；反辐射 / PGM / 鱼雷发射数要等 W2/W6 的新射击门再加列。
 - `DsFireGate` 的计数钩子是对 EW-11"`deadlystrike/` 只读"的唯一例外，审查时逐行核。
+- `w3_torpedo_2v1` 的红队驱逐舰 `static=false` 后由 TAOV AI 自己开，"慢速直航"不能保证；基线按它实际走法记，不为此改 AI。（Fable 复审 10-16）
 
 ## 8 审查结论（审查者填）
 **审卡 2026-10-15 Opus 5.5：驳回，按"依赖 EW-11"重写**（[审卡记录](../reviews/2026-10-15-pl004-w1-w5-card-review.md)）。用户已定基准命令归 EW-11，第 1–3 段大部分要删改。阻断：EW-11 生成器只出 TAOV 飞机（`StrikeInterceptOps.java:474`），W3 要在 `BenchTaovSpawner` 上加舰船目标生成路径，并让"全部 piloted"按场景配置——W3 要改代码。高：删 `max_concurrent_pursuers`、`tactical_ns_p95`；`shots_*` 钩子会把 AGM 记成反辐射、小炸弹记成 PGM，改名并改钩子位置。中：辐射口径（索引无 `radiating` 字段、要滤 JAMMER）、清场用 `release`、新列如何接 EW-11 锁死的表头。
 
 **重写 2026-10-15（v2，Opus 5.5，用户指示）**：按"依赖 EW-11"整张重写——命令、布阵、计分、主 CSV 全用 EW-11；本卡只加舰船目标（`ships=`、`requirePiloted`、`requireRadiating`、`/radar_bench ships`、`ABORT_NO_RADAR`）和一份单独的 `-w3.csv`（不动主表头）；删掉追击数、战术层耗时；发射计数改名为 `shotsAgmGate/shotsLittleBombGate` 并只在 `DsFireGate` 成功分支加四行；辐射按"非 JAMMER 条目、每 20 拍采样"计；清场走 `release`。请 Fable 复审全卡。
+
+**复审 2026-10-16 Fable 5.1：通过，可开工（EW-11 合入后再开；第 7 段补 1 句）。** 第 2 段按 `2702135` 逐条核过：`TaovAiBridge.spawn :168`/`listLoadedKeys :129`/`release :431`、`ArenaOps :1184-1190` 先 `release` 再删、`RadiatingEmitterIndex.all :58` 且不辐射条目直接移出、`GroundEwBlockEntity:115` JAMMER、`DsFireGate.tryLittleBomb :166`/`tryAgm :189/193/197`、`StrikeInterceptOps:474` 只取 AIRCRAFT、`TacticalBudget` 只有 `allow/note`，全部属实。重写后与 EW-11 的边界干净：主表头不动、只扩 `endReason` 取值、新列进单独 `-w3.csv`、`bench/` 读 `RadiatingEmitterIndex` 不在 W4 守卫范围（守卫只查 `ai/`、`deadlystrike/` 等）；`DsFireGate` 四行计数是唯一例外且列名如实。补字：第 7 段加"红队驱逐舰由 TAOV AI 自己开，慢速直航不保证"，免得执行者为凑场景去动 AI。给执行者：EW-11 合入后第 2 段行号必须重核，`BenchTally`/`BenchStats` 以 EW-11 实际落地的类名为准。

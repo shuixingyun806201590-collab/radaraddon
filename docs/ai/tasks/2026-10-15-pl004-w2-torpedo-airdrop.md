@@ -3,7 +3,7 @@
 > 给执行者：复用现有鱼雷实体和鱼雷管，不新增挂架 kind、不新增实体。包线数字由 GPT 6 Astra 验收，第 3 段给的是**结构**和默认值的来源，不是最终数值。
 > 零返工一次通过 +10；TK-001 不变量违反算阻断；**现有舰船鱼雷行为被改变算阻断**。
 
-- 状态：v2 已按审卡改（2026-10-15 Opus），待 Fable 复审后开工（1.1 期间可做，不依赖战术网）
+- 状态：**Fable 复审通过，可开工**（2026-10-16，见第 8 段；1.1 期间可做，不依赖战术网）
 - 来源：[PL-004](../plans/PL-004-ai-strike-20261015.md) W2
 - 执行：Grok 4.7 / xhigh（本机，要进游戏投一次）；允许替代：无（用户 2026-10-16：无 Sonnet）
 - 准入：本机 `compileJava --offline`；能在单人世界放一艘带鱼雷管的水面船和一架带鱼雷管的飞机
@@ -40,7 +40,7 @@
 
 **D. 干段与入水（`TorpedoFlight`，只在 `radar_torp_air` 时生效）**：
 - 干段：保持重力；**不写姿态**（交给原版箭按速度对姿态；不复用 `steer` 的 `setXRot(-xRot)`）；**不调 `TorpedoAcousticIndex.publish`**（空中不上声纳）；`clipShips` 干段不调用（它本来就要求已解保险，干段永不解保险，见 E）。每个干段拍把速度写进 NBT `radar_torp_dryV`。
-- 入水判定（第一次 `wet==true` 的那一拍）：用**上一拍的干段速度**（`radar_torp_dryV`，避免读到已乘水阻的速度）判入水速度与角度：超"损毁速度"→ `BROKEN`（discard，日志一行）；超"跳弹角"→ `SKIP`（反弹一次，竖直速度取反减半，继续干段）；否则写 `radar_torp_wetTick = time`，转水下。阈值与 C 段同一处常量。
+- 入水判定（**干→湿边沿**：上一拍 `radar_torp_wasWet=false`、本拍 `wet==true`；每拍把 `wet` 写回 `radar_torp_wasWet`）：用**上一拍的干段速度**（`radar_torp_dryV`，避免读到已乘水阻的速度）判入水速度与角度：超"损毁速度"→ `BROKEN`（discard，日志一行）；超"跳弹角"→ `SKIP`（反弹一次，竖直速度取反减半，**继续干段逻辑直到下一次干→湿边沿**，期间即使 `wet==true` 也保持重力、不转向；`radar_torp_skips` 计数，第 `MAX_SKIPS`（默认 3）次之后再跳弹按 `BROKEN`）；否则写 `radar_torp_wetTick = time`，转水下。阈值与 C 段同一处常量。（Fable 复审改字 10-16：原文"第一次 wet 的那一拍"在 SKIP 后无法再触发第二次判定）
 - 直航段：入水后 `ARM_RUN_TICKS`（默认 40）内**按直航弹分支走**：航向拉平到水平、**跳过 `readAim` 与 `maintainAim`、跳过 HIT_PAD**；之后才按原逻辑自导。
 - 寿命：`LIFE_TICKS` 从入水拍起算；干段单独上限 200 拍（超了 discard，日志一行）。
 
@@ -94,3 +94,5 @@
 **审卡 2026-10-15 Opus 5.5：修后开工**（[审卡记录](../reviews/2026-10-15-pl004-w1-w5-card-review.md)）。阻断："管下 3 格无水就空投"会把甲板高 3–12.6 格的舰船鱼雷管误判（`sinkToWater` 向下找 12.6 格），改按船体是否接触水面判。高：甲板命中 `onHitBlock` 传船坞坐标（TK-001），`detonate` 开头换世界坐标；制导管 ticker 第二触发口；载机速度叠两遍；入水直航段仍经 `readAim` 转向；`detonate` 的保险门 25 拍后放行。中：入水速度读数、干段姿态符号、空中上声纳、鱼雷命中攻击方为空（EW-06 跨卡）。
 
 **改卡 2026-10-15（v2，Opus 5.5，用户指示）**：按审卡全部落实——"空中"改按载机船体底面与水面判（新 `TorpedoAirborne`），岸基管不算；分流点放进 `spawnFromTube`，两个触发口一起生效，拒发不扣弹；初速只给分离速度，载机速度交给已有的 `stampShipVelocityBeforeSpawn`；干段不写姿态、不上声纳，入水用上一拍干段速度；直航段跳过 `readAim`；鱼雷专用保险门；干段撞甲板按哑弹；`detonate` 开头对所有鱼雷换世界坐标（修现存 TK-001 违例）；新增验收 3 证明舰船鱼雷不回归。owner/host_ship 留积压。请 Fable 复审第 2–4 段。
+
+**复审 2026-10-16 Fable 5.1：通过，可开工（改字 1 处已直接改入 D 段）。** 第 2 段按 `2702135` 核过：`spawnFromTube :240-260` → `sinkToWater :330-339`（0.7×18=12.6）→ `shoot 0.9F` → `finishSpawn :262-280` 调 `RackVsLaunch.stampShipVelocityBeforeSpawn`，且该方法确有 `barrelBoost` 四参重载（`RackVsLaunch.java:80`），B 段"走 `barrelBoost=false` 的重载"可落地；`TorpedoFlight.tick :34-64` 干段只 `setNoGravity(false)`、不写姿态——D 段"干段不写姿态"就是现状，改动只在入水后；`detonate :201-215` 保险门 `!isArmed && tickCount<ARMING_TICKS` 属实；实体 `onHitBlock :98-101` 传 `getBlockPos()` 属实；`BlastWorldPoint.worldOrNull :18-31` 对不在船上的点**原样返回**，所以 E 段对所有鱼雷换坐标不会改变三条世界坐标调用方的行为，只修船坞坐标那条。改字：D 段入水判定原写"第一次 `wet==true` 的那一拍"，SKIP 反弹后鱼雷仍在水格里、再无"第一次"，会卡成永远干段或每拍重判；改为干→湿边沿（`radar_torp_wasWet`），并加 `MAX_SKIPS=3` 防无限跳弹。验收 2"跳弹角入水 → 竖直速度取反减半、仍在干段"与改后语义一致，不动验收。非阻塞：验收 2 编译"`TorpedoOps` 的空投/引爆部分"桩很重（第 2 段已估 ~20 个），允许把 `airDrop`/入水/保险判定抽成 `TorpedoFlight`/`TorpedoOps` 的包内静态纯函数来测，但不许另写替身类。

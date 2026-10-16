@@ -3,7 +3,7 @@
 > 给执行者：没有这张卡，SEAD 退化成 DEAD。它和 W7 野鼬逻辑是同一个主题里配对交付的，但代码独立，可以先做。
 > 零返工一次通过 +10；把"关机"做成"永久关机"或"从不关机"都算驳回——**包括停服、区块卸载、船换 id 之后**。
 
-- 状态：v2 已按审卡改（2026-10-15 Opus），待 Fable 复审；开工前置：W4 合入（C10 第 5 项"AI 雷达租约"已由 EW-09 合入整合线 `2702135`）
+- 状态：**Fable 复审通过，可开工**（2026-10-16，见第 8 段）；开工前置：W4 合入（C10 第 5 项"AI 雷达租约"已由 EW-09 合入整合线 `2702135`）
 - 来源：[PL-004](../plans/PL-004-ai-strike-20261015.md) W5
 - 执行：Grok 4.7 / xhigh（本机）；允许替代：无
 - 准入：本机 `compileJava --offline`；能在单人世界让一架玩家飞机对一艘 AI 雷达船发一枚反辐射弹
@@ -41,6 +41,7 @@ AI 雷达船被反辐射弹盯上时会关雷达躲一会儿再开（对方导�
 - 每船最多躲 `MAX_EVADES`（默认 6）次：每次从 `OPEN` 进入 `SILENT` 记一次，之后不再躲。
 - **防永久关机（首见复开）**：`AiRadarEvade` 第一次看到某艘 AI 船、而内存里没有它的状态（服务器刚启动、区块刚加载、船刚换 id）时，对本船所有"关着、不在冷却中、且不是 `isUserPowerOff`"的雷达调单参 `setPowered(true)`，然后建状态为 `OPEN`。AI 船的雷达本来就应该开着（这是 C10/EW-09 的前提），所以这一步只会把被本卡关掉后丢了状态的雷达打开。不新增存档键。
 - 清理：状态挂 `VsShipCache` 船消失处（与 `SensorAiLease.release` 同一处）和维度卸载 / 停服清空。
+- **调用入口（Fable 复审改字 10-16）**：`AiRadarEvade.tickLevel(level)` 挂在 `deadlystrike/DsServerTick.onLevelTick` 的 `guard` 链里，`ship-brain`（`:90`）旁加一行 `guard(level, "radar-evade", …)`（END 阶段，每拍）。`tickLevel` 每 5 拍遍历一次 `VsShipCache.all(level)`：`isTaovAi` 的船走 A→B；D 段的玩家船提示也在这里每 10 拍做，不另开事件。**不要挂进 `DsShipBrain.tickShip`**——它每 10 拍才跑、每次最多 32 艘轮转（`DsShipBrain:27-41`），且 `brainShip` 含工坊编程的玩家船。
 
 **C. 保活**：不做。依赖 EW-09 的 `SensorAiLease`（已合入）。本卡关掉的雷达不在 `IDLE_SLEPT` 里，租约和 `wakeAiShip` 不会提前打开它。
 
@@ -90,3 +91,5 @@ AI 雷达船被反辐射弹盯上时会关雷达躲一会儿再开（对方导�
 **审卡 2026-10-15 Opus 5.5：修后开工**（[审卡记录](../reviews/2026-10-15-pl004-w1-w5-card-review.md)）。高：`powered=false` 存档、躲避状态只在内存，SILENT 中停服/卸载/换 id 后永久关机（卡自己的驳回条件）——加 `evade_until` 存档键或首见复开。中：复开只开原来开着的；`AiLockWarnServer.send` 首行 `if (true) return;`，改 actionbar；AI 判据用已合入的 `SensorAiLease.active`（`hasOverride` 含玩家 DS 船）；`nearestInbound` 只给最近一枚；船上干扰站会被换源。C 段保活改为依赖 EW-09 租约（已合入），卡头前置只剩 W4。
 
 **改卡 2026-10-15（v2，Opus 5.5，用户指示）**：按审卡全部落实——防永久关机选"首见复开"（不新增存档键）；复开只开 SILENT 时记下的雷达，机载 `isUserPowerOff` 跳过，只用单参 `setPowered`；AI 判据定为 `AiCombatMass.isTaovAi`（审卡建议的 `SensorAiLease.active` 也会覆盖玩家工坊编程船，所以不用它）；来袭判定自己遍历、挑最近的未丢锁反辐射弹；玩家提示改 actionbar 并写明扫描与去重；雷达枚举用船坞 AABB + `forEachBox`，不读辐射源索引；C 段保活删去、依赖 EW-09；干扰站被换源写进第 7 段接受。请 Fable 复审第 2–4 段。
+
+**复审 2026-10-16 Fable 5.1：通过，可开工（改字 1 处已直接改入 B 段）。** 驳回条件逐条对照：首见复开覆盖停服/卸载/换 id 三种丢状态（`powered` 存档 `:842/:1243` 属实，状态只在内存，所以首见复开是必要且够用的）；复开只开 SILENT 记下的；`MAX_EVADES` 防"从不关机"的反面——不会永久关、也不会不关，通过。与 EW-09 的关系核过：`DsShipBrain.tickShip :65-66`、`FighterAirPilot :272/281` 每拍给 AI 船 `grant` + `wakeAiShip`，而 `wakeAiShip :140-151` 只开 `IDLE_SLEPT`（内存表）里的位置，本卡关掉的雷达不在表里，两者不打架；重启后 `IDLE_SLEPT` 为空，EW-09 闲置关掉的 AI 雷达也只有首见复开会打开，这是顺带修了 EW-09 的一个洞，不是副作用。第 2 段其余：机载 `setPowered(p)`→`setPowered(p,false)` `:1934-1951`、`isUserPowerOff :1953`、`ArmSeeker.COMMIT_RANGE=50 :26`、`EmitterWatch.MEMORY_TICKS=100 :29`、`AntiRadiationHelper.isArm :47`/`hasLostLock :51`、`RwrScan.inboundToSelf :86`/`nearestInbound :109`/`sector8 :131`、`AiCombatMass.isTaovAi`、`AiLockWarnServer:58` 的 `if (true) return;`，全部属实。改字：v2 没写 `AiArmThreat.scan`/`AiRadarEvade` 由谁每拍调——这是执行者最容易挂错的地方（挂进 `DsShipBrain.tickShip` 就只有每 10 拍、32 艘轮转），已在 B 段写死挂 `DsServerTick.onLevelTick` 的 `guard` 链。非阻塞：`AiArmThreat.scan` 用 `ActiveMissileIndex.query` + 自己遍历，不用 `nearestInbound`（它只给最近一枚，可能是普通弹），验收 1 第七条正是为此。

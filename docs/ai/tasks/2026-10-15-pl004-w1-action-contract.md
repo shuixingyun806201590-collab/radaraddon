@@ -3,7 +3,7 @@
 > 给执行者：这张卡只加"动作的定义、前提、资源、仲裁规则和测试"，**不接任何飞行脑、不发射任何武器**。第 3 段定死；第 4 段每条都要有"改坏即失败"的演示。
 > 零返工一次通过 +10；报告与事实不符 −8。
 
-- 状态：v2 已按审卡改（2026-10-15 Opus），待 Fable 复审后开工（1.1 期间可做，不依赖战术网）
+- 状态：**Fable 复审通过，可开工**（2026-10-16，见第 8 段；1.1 期间可做，不依赖战术网）
 - 来源：[PL-004](../plans/PL-004-ai-strike-20261015.md) W1
 - 执行：Grok 4.7 / xhigh（纯逻辑 + 测试）（用户 2026-10-16：无 Sonnet/Haiku，改由 Grok）；允许替代：无
 - 准入：能用 JDK 17 的 `javac`（Linux 无 `.exe` 后缀）跑 `tools/ai/test_ds_blocks.py` 这类编译真实类的测试
@@ -45,7 +45,7 @@
 4. `TORPEDO_RELEASE`：`!envelopeOk` → `OUT_OF_ENVELOPE`。
 5. `ARM_FIRE`：`!emitterCueInCone` → `NEED_EMITTER`。
 6. 其余 → `OK`。
-前提只在"提交提案之前"由调用方检查；仲裁器不读前提（仲裁只管资源与次序）。
+前提只在"提交提案之前"由调用方检查；仲裁器不读前提（仲裁只管资源与次序）。`DsWeaponStock.aligned` **不进前提**（新三种动作的"对准"由 `envelopeOk` / `emitterCueInCone` / 制导前提表达；真正发射前仍以 `canFire` 为准，归 W6 的射击门）。（Fable 复审改字 10-16）
 
 **D. 仲裁次序补一条（`DsActionArbiter`，只加不改）**：排序键在 `-priority` 之后、`orderIndex` 之前插一个"种类次序"：`FLIGHT_MANEUVER` 与 `COUNTERMEASURE` 记 0，`PGM_RELEASE / TORPEDO_RELEASE / ARM_FIRE` 记 1，其余 19 项都记 0（所以既有 19 项之间的相对次序不变）。作用场景：**不同实例**、同优先级、争同一资源时（例如机动和投放都要 `LOCOMOTION`），自卫类先拿到资源。同一实例内的多条提案仍由"同 instance 只放第一条"处理（运行时每实例每拍本来只出一条）。
 
@@ -86,3 +86,5 @@
 **审卡 2026-10-15 Opus 5.5：修后开工**（[审卡记录](../reviews/2026-10-15-pl004-w1-w5-card-review.md)）。阻断：追加枚举会让 `DsBrainRuntime.java:336` 的穷举 switch 编译失败（允许清单要加它，并补三条 case）。高：验收 3 写死 instanceId（同实例会被"同 instance 只放第一条"先拒）；`ammo<0` 是不限弹，C-1 改 `ammo==0`。中：新顶层类是 4 个；测试样板写死 Windows javac；PGM 提供器是否排除核弹 22。
 
 **改卡 2026-10-15（v2，Opus 5.5，用户指示）**：按审卡全部落实——第 2 段补运行时资源表与 instanceId 语义、`ammo<0` 约定、射击门定义行号、样板跑法；B 段两处资源表都加；C-1 改 `ammo==0`、加 `DsGuidanceHint`（新类共 4 个）；D 段写明种类次序在不同实例争资源时起作用，验收 3 每条写死实例并加 3.5；E 段排除核弹 22；测试改用 `tool()` 写法。请 Fable 复审第 2–4 段。
+
+**复审 2026-10-16 Fable 5.1：通过，可开工（改字 1 处已直接改入 C 段）。** 第 2 段按 `2702135` 逐条核过：枚举 19 项与顺序、`parse` 行为、`DsBrainRuntime.java:336-346` 无 `default` 的穷举 switch（只 import `java.util`，测试能编译真实类）、`DsActionArbiter.grant :14-44` 先排序→先判同 instance→再判资源、`DsWeaponStock.canFire :22` 的 `ammo<0||ammo>0`、`DsBlockEmit.resources :39-50` `default→LOCOMOTION`，全部属实。设计自洽：D 段种类次序插在 `-priority` 与 `orderIndex` 之间，验收 3.1（不同实例）与 3.5（同实例、PGM `orderIndex` 更小）在有/无比较器时结论确实相反，演示有效；C-1 与 `canFire` 同约定。改字：C 段补"`aligned` 不进前提"的说明（原卡漏写，执行者否则会自行加 `NOT_ALIGNED`）。非阻塞给执行者：验收 2 测运行时 switch 时抽包内静态方法 `resourcesFor(kind, bombCommit)` 即可，`:336` 原地改成调用它，不算"替身"。

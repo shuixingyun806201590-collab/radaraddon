@@ -3,7 +3,7 @@
 > 给执行者：这是红线卡。AI 对辐射源的全部认知只能来自本卡的一个入口；任何绕过它直接读辐射源索引 / 照射表的 AI 代码，审查按阻断处理（[边界约定](../BOUNDARIES.md)「AI 感知公平」：方位、种类、粗距离）。
 > 零返工一次通过 +10；违反红线 −10。
 
-- 状态：v2 已按审卡改（2026-10-15 Opus），待 Fable 复审；开工前置：W1 合入
+- 状态：**Fable 复审通过，可开工**（2026-10-16，见第 8 段）；开工前置：W1 合入
 - 来源：[PL-004](../plans/PL-004-ai-strike-20261015.md) W4
 - 执行：Grok 4.7 / xhigh（本机）；允许替代：无（用户 2026-10-16：无 Sonnet）
 - 准入：本机 `compileJava --offline`；能跑 `tools/ai/test_tactical.py`（用 `JAVA_HOME` + 无后缀 javac 的副本也可）
@@ -41,7 +41,7 @@ AI 机/船知道"有雷达在照我、大概在哪个方向、是搜索还是火
 - `AiRwrSense` 不暴露任何"全部辐射源列表"。
 - [边界约定](../BOUNDARIES.md)「AI 感知公平」段补一句"入口是 `ai/AiRwrSense`，守卫是 `check_ai_sense_guard.py`"。
 
-**D. 反辐射选源（给 W7 预留，只做接口）**：`AiRwrSense.armCue(sl, ownShipId, ownPos, cueDeg)`：调 `EwRwrSampler.nearestInCue`，再过 A-3 的干扰退化；**按玩家吊舱的测向驻留**——把 `EwPodIndex.java:270-290` 的驻留计数与抖动公式抽成新顶层纯函数类 `ew/EwDfModel`（数值不变：`DF_FCR_TICKS`/`DF_SEARCH_TICKS`、fuzz 8/22、`1.15 − 驻留比例`），`EwPodIndex` 改为调用它（行为不变），`armCue` 用同一个模型、按 AI 船号各自记驻留。驻留未满 → 返回抖动后的猜测方位、`localized=false`；满了 → 返回 `emitterShipId` 与猜测点。被干扰 → 空。本卡不接任何发射。
+**D. 反辐射选源（给 W7 预留，只做接口）**：`AiRwrSense.armCue(sl, ownShipId, ownPos, cueDeg)`：调 `EwRwrSampler.nearestInCue`，再过 A-3 的干扰退化；**按玩家吊舱的测向驻留**——把 `EwPodIndex.java:270-290` 的驻留计数与抖动公式抽成新顶层纯函数类 `ew/EwDfModel`（数值不变：`DF_FCR_TICKS`/`DF_SEARCH_TICKS`、fuzz 8/22、`1.15 − 驻留比例`），`EwPodIndex` 改为调用它（行为不变），`armCue` 用同一个模型、按 AI 船号各自记驻留。驻留未满 → 返回抖动后的猜测方位、`localized=false`；满了 → 返回 `emitterShipId` 与猜测点。被干扰 → 空。本卡不接任何发射。返回类型定名顶层 record `ai/AiArmCue(localized, bearingDeg, emitterShipId, guess)`：`guess` 是 `Vec3`，只在驻留满时非 null（这是给反辐射弹的交接点，与玩家吊舱 `designate` 同精度；`AiRwrPicture` 的"无 `Vec3`"约束不适用于它）。`EwDfModel` 要搬走的是 `:270-290` 的整段驻留状态机：换源时驻留减半、丢失每拍 −2、`fuzz` 8/22 × `(1.15−比例)`、竖直 `4·(1−比例)`、按 `shipId*17 ^ time/8` 取抖动。（Fable 复审改字 10-16）
 
 **明确不做**：不改玩家 RWR；不改采样器常量；不让 AI 看到干扰机本身的位置（采样器跳过 JAMMER，保持）；不接 W7 的决策；干扰判断按旧规则（束），K6 统一。
 
@@ -82,3 +82,5 @@ AI 机/船知道"有雷达在照我、大概在哪个方向、是搜索还是火
 **审卡 2026-10-15 Opus 5.5：修后开工**（[审卡记录](../reviews/2026-10-15-pl004-w1-w5-card-review.md)）。阻断：grep 守卫在现树上就失败（`DsAirSense.java:31,37-38` 读 `SensorIlluminateIndex`/`RadarRegistry`，`AiLockWarnServer.java:43`），二选一改 `DsAirSense` 或列例外，守卫只查读取 API 并定位为规则守卫。高：`armCue` 给精确源、`emitterWorld` 给精确坐标，AI 比玩家知道得多——照搬吊舱驻留与抖动、改"方位+距离档"。中：`EwJamEval.at` 用 `ownPos` 会自干扰且不分敌我；`rwrKind` 映射；`:2974` 构造调用豁免；验收 4 布置。
 
 **改卡 2026-10-15（v2，Opus 5.5，用户指示）**：按审卡全部落实——`DsAirSense.fcLocked` 的逻辑原样搬进 `AiRwrSense`（守卫只剩一个例外），守卫改名为规则守卫、只查读取 API、挂进 check；`AiRwrPicture` 去掉精确坐标，改"抖动方位 + 距离档"，精确源只在被锁时给；`armCue` 用从 `EwPodIndex` 抽出的 `EwDfModel` 走同款测向驻留；干扰退化改为"敌方束罩住本船"，不看 `hdn`；`rwrKind` 映射、快照每 tick 构造与 `:2974` 豁免、缓存清理与预算记账、验收 4 的吊舱布置都写死。请 Fable 复审第 2–4 段。
+
+**复审 2026-10-16 Fable 5.1：通过，可开工（改字 1 处已直接改入 D 段）。** 红线角度：v2 后 AI 的全部辐射源认知只经 `AiRwrSense`（`sense`/`armCue`/`fcLockedNow`），`DsAirSense.fcLocked :27-45` 搬家后 `deadlystrike/` 不再直接读 `SensorIlluminateIndex`/`RadarRegistry`，守卫例外只剩一个文件，符合边界约定；`AiRwrPicture` 只给抖动方位 + 距离档、精确源只在被锁时给，与玩家 ESM `markRadarSource :176-182` 的门槛对齐；`armCue` 照搬 `EwPodIndex :270-290` 的驻留与抖动——这四点就是"玩家知道多少 AI 知道多少"，通过。第 2 段按 `2702135` 核过：`EwRwrSampler` `CUE_HALF_DEG=32`/`DF_SEARCH_TICKS=100`/`DF_FCR_TICKS=28`（`:25-27`）、`nearestInCue(sl, ownShipId, ownPos, cueDeg, preferFcr)`、`EwJamSpot.jammerShipId` + `covers(worldPos, now)`、`JammingRegistry.allVictimSpots :118`、`DsSituationSnapshot` 恰两个构造、`FighterAirPilot :2974` 的 18 参调用末尾是 `DsAirSense.fcLocked`、`TacticalBudget.allow/note :12/18`，全部属实。改字：D 段 `armCue` 原文没定返回类型，补顶层 record `AiArmCue` 并写明 `EwDfModel` 必须搬整段状态机（含换源减半、丢失 −2、竖直抖动），否则验收 1"与旧公式结果相同"无法成立。非阻塞：A-3 的"IFF 友军"用 `IffRegistry.isFriend(sl, own, jammerShipId)`（`DsAirSense:33` 同款）；A-1 缓存键用 `ResourceKey<Level>` + 船号，卸载走 `ServerEvents.onWorldUnload :125` 旁。
