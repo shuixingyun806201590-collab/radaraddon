@@ -11,7 +11,7 @@
 - **脑资产**：`schema=2` 的文本（`deadlystrike/v2/DsAssetCodec.java:16-58`），存在脑方块 NBT `dsBrainV2`；由模块实例（`mod=`）、武器绑定（`wep=`）、参数（`par=`）、仲裁顺序（`order=`）组成。
 - **内置模块**：`radaraddon:bombing_run / gun_attack / tail_gun / fox2 / bvr / agm / countermeasure / heli_gun / legacy_graph / user_graph`（`v2/DsModuleDefinition.java:42-55`）。前 8 个是 Java 写死的行为（`v2/DsBrainRuntime.java:196-297`），后 2 个装一张**旧图**。
 - **旧图（V1 节点图）**：`id,KIND,next,alt,arg[,arg0,arg1];...`（`v2/DsLegacyGraph.java:16-56`），这是今天**唯一能由设计者自己写逻辑**的形式。
-- **积木程序（B1）**：`data/radaraddon/ai_v2/blocks/*.blk`，48 块（`v2/blocks/DsBlockCatalog.java`），有编译器、虚拟机和 162 项测试，**没有任何游戏代码调用**（接入卡 [ds-blocks](../../tasks/2026-10-14-ds-blocks-grok.md) P2/P3 未做）。
+- **积木程序（B1）**：`data/radaraddon/ai_v2/blocks/*.blk`，48 块（`v2/blocks/DsBlockCatalog.java`），有编译器、虚拟机和 162 项测试，**没有任何游戏代码调用**（接入卡 [ds-blocks](../../tasks/archive/2026-10-14-ds-blocks-grok.md) P2/P3 未做）。
 - **射击门**：`deadlystrike/DsFireGate.java`，所有 AI 开火的唯一出口；飞机的动作执行器是 `ai/FighterAirPilot.applyComposed :3014-3080`。
 - **预约**：C9 战术层 `ai/TargetReservations`：同队对一个目标最多 2（小）/ 4（大，跨度 ≥48）架追，200 拍到期（`ai/TacticalConfig.java:16-19`）。这是今天唯一的"队友意识"。
 
