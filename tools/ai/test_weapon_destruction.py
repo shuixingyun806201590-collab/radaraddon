@@ -82,6 +82,13 @@ public class VsPhysics {
  public static AABB localBounds(Object s){return new AABB(80,180,280,120,220,320);}
  public static long shipId(Object s){return 1;} public static ServerLevel shipLevel(ServerLevel l,Object s){return l;}
 }''',
+'it/unimi/dsi/fastutil/longs/Long2ObjectOpenHashMap.java': '''package it.unimi.dsi.fastutil.longs;
+import java.util.HashMap;
+public class Long2ObjectOpenHashMap<V> extends HashMap<Long,V> {
+ public V get(long k){return super.get(Long.valueOf(k));}
+ public V put(long k,V v){return super.put(Long.valueOf(k),v);}
+ public V remove(long k){return super.remove(Long.valueOf(k));}
+}''',
 'com/yourname/radaraddon/destruction/WeaponDestructionService.java': '''package com.yourname.radaraddon.destruction;
 import java.util.*;import net.minecraft.server.level.ServerLevel;import net.minecraft.core.BlockPos;import net.minecraft.world.phys.*;import net.minecraft.world.level.block.state.BlockState;
 public class WeaponDestructionService {
@@ -163,6 +170,31 @@ public class DestructionTest {
   for(int i=0;i<maxSteps&&(j.corePending||j.bfPending);i++){j.step(s,level);if(j.bfFire){j.bfFire=false;fired++;}}
   check(!j.corePending&&!j.bfPending,"backface phase finished");
   return fired;
+ }
+ /** EW-08 F1 fixture: a power-10 ground blast at (x,0,z) created in the given tick. */
+ static DestructionJob blastAt(long id,long tick,double x,double z){
+  return new DestructionJob(new DestructionRequest(new UUID(50,id),null,null,id,new Vec3(x,0,z),Vec3.ZERO,WarheadDestructionProfile.he(10)),tick);
+ }
+ /** The 93fb45e rule, kept only to show R1: it looks at the jobs ahead in the queue and nothing else. */
+ static boolean heldBack93(ArrayDeque<DestructionJob> queue,DestructionJob job){
+  if(DestructionSchedule.started(job.ray,job.t,job.commits!=null))return false;
+  double ar=job.request.profile().radius();Vec3 a=job.request.center();
+  for(DestructionJob earlier:queue){
+   if(earlier==job)return false;
+   double br=earlier.request.profile().radius();Vec3 b=earlier.request.center();
+   if(DestructionSchedule.boxesOverlap(a.x,a.y,a.z,ar,b.x,b.y,b.z,br))return true;
+  }
+  return false;
+ }
+ /** EW-08 F3: one production blast on the test wall ({total dose, cells with damage >= 10 x hardness}). */
+ static double[] f3(double power,int rays,boolean layer){
+  var p=WarheadDestructionProfile.he(power);var c=new Vec3(-.05,.5,.5);
+  var j=new DestructionJob(new DestructionRequest(new UUID(80,(long)(power*10)),null,null,17,c,Vec3.ZERO,new WarheadDestructionProfile(p.power(),p.radius(),rays,p.directional())),0);
+  j.domains.add(DestructionDomain.terrain(level,c));
+  var s=new WeaponDestructionService();s.layer=layer;finish(j,s,512,false);
+  double dose=j.cells.values().stream().mapToDouble(x->x.dose).sum();
+  long broken=s.damage.values().stream().filter(d->d>=10*s.hardness).count();
+  return new double[]{dose,broken};
  }
  static double doseAt(DestructionJob j,int x,int y,int z){var c=j.cells.get(new DamageCellRef("test:world",0,new net.minecraft.core.BlockPos(x,y,z).asLong()));return c==null?0:c.dose;}
  static double layerDose(DestructionJob j,int x){double d=0;for(var c:j.cells.values())if(c.ref.pos().getX()==x)d+=c.dose;return d;}
@@ -524,7 +556,181 @@ public class DestructionTest {
   check(store.take("a",101)==snapV&&store.take("a",101)==null,"fx02-6 take removes");
   store.put("b",snapV);check(store.take("b",103)==null&&store.size()==0,"fx02-6 stale reads null and is dropped");
   store.put("c",snapV);store.clear();check(store.size()==0&&store.take("c",100)==null,"fx02-6 clear empties");
-  System.out.println("PASS "+checks+" actual-job/math/codec assertions; cells="+baseline.damage.size()+" upper/lower="+upper/lower+" front/back="+front/back);
+  // ---- C4 (EW-08): ray count by radius, backlog, overlap queue, compact checkpoint, cell index ----
+  check(WarheadDestructionProfile.he(2).rays()==128,"power 2 uses 128 rays");
+  check(WarheadDestructionProfile.he(10).rays()==1536,"power 10 stays at the ray cap");
+  check((WarheadDestructionProfile.he(2).rays()&1)==0,"ray count stays even");
+  var coarse=new WeaponDestructionService();var coarseJob=finish(job(128,0),coarse,64,false);
+  double coarseDose=coarseJob.cells.values().stream().mapToDouble(c->c.dose).sum();
+  double baseDose=original.cells.values().stream().mapToDouble(c->c.dose).sum();
+  check(coarseDose/baseDose>.75&&coarseDose/baseDose<1.25,"fewer rays keep the normalized dose");
+  check(DestructionSchedule.boxesOverlap(0,0,0,4,5,0,0,4),"overlapping blasts wait");
+  check(!DestructionSchedule.boxesOverlap(0,0,0,2,10,0,0,2),"separated blasts do not wait");
+  var earlier=new DestructionJob(new DestructionRequest(new UUID(41,1),null,null,1,new Vec3(0,0,0),Vec3.ZERO,WarheadDestructionProfile.he(10)),0);
+  var later=new DestructionJob(new DestructionRequest(new UUID(41,2),null,null,2,new Vec3(5,0,0),Vec3.ZERO,WarheadDestructionProfile.he(10)),0);
+  var queue=new ArrayDeque<DestructionJob>();queue.add(earlier);queue.add(later);
+  check(DestructionJob.heldBack(queue,later),"later overlapping job waits while earlier is still queued");
+  earlier.ray=12;
+  check(DestructionJob.heldBack(queue,later),"later still waits after earlier has started rays");
+  queue.remove(earlier);
+  check(!DestructionJob.heldBack(queue,later),"later runs after earlier leaves the queue");
+  later.ray=3;queue.addFirst(earlier);
+  check(!DestructionJob.heldBack(queue,later),"a later job that already started is not held");
+  var farJob=new DestructionJob(new DestructionRequest(new UUID(41,3),null,null,3,new Vec3(80,0,0),Vec3.ZERO,WarheadDestructionProfile.he(2)),0);
+  var split=new ArrayDeque<DestructionJob>();split.add(earlier);split.add(farJob);
+  check(!DestructionJob.heldBack(split,farJob),"separated jobs do not wait");
+  // EW-08 F1: arrival order, not queue order (a waiting job is moved to the tail). Real DestructionJob.heldBack.
+  check(DestructionSchedule.started(1,-1,false)&&DestructionSchedule.started(0,0,false)&&DestructionSchedule.started(0,-1,true)&&!DestructionSchedule.started(0,-1,false),"f1 started = ray cursor, live ray or commit table");
+  {var qa=new ArrayDeque<DestructionJob>();var a1=blastAt(51,0,0,0);var b1=blastAt(52,0,4,0);qa.add(a1);qa.add(b1);
+   check(DestructionJob.heldBack(qa,b1)&&!DestructionJob.heldBack(qa,a1),"f1-a same tick, overlapping: the one behind waits, the one ahead runs");}
+  {var qb=new ArrayDeque<DestructionJob>();var a2=blastAt(53,0,0,0);var b2=blastAt(54,0,4,0);a2.ray=5;qb.add(b2);qb.add(a2);
+   check(DestructionJob.heldBack(qb,b2),"f1-b A started and moved behind B: B still waits");
+   check(!DestructionJob.heldBack(qb,a2),"f1-b the started A is never held");
+   check(!heldBack93(qb,b2),"f1-b R1 demo: the 93fb45e rule (only jobs ahead in the queue) lets B through");}
+  {var qc=new ArrayDeque<DestructionJob>();var a3=blastAt(55,0,0,0);var b3=blastAt(56,1,4,0);qc.add(b3);qc.add(a3);
+   check(DestructionJob.heldBack(qc,b3)&&!DestructionJob.heldBack(qc,a3),"f1-c A unstarted, one tick earlier, moved behind B: B waits, A runs");}
+  {var qd=new ArrayDeque<DestructionJob>();var cq4=blastAt(57,0,0,0);cq4.contact=true;cq4.ray=cq4.request.profile().rays();var b4=blastAt(58,1,1,0);qd.add(cq4);qd.add(b4);
+   var cq5=blastAt(59,0,0,0);cq5.contact=true;qd.addFirst(blastAt(60,0,2,0));qd.add(cq5);
+   check(!DestructionJob.heldBack(qd,cq4)&&!DestructionJob.heldBack(qd,cq5),"f1-d a contact job is never held");
+   var qd2=new ArrayDeque<DestructionJob>();qd2.add(cq4);qd2.add(b4);
+   check(!DestructionJob.heldBack(qd2,b4),"f1-d a contact job holds nobody");}
+  {var qe=new ArrayDeque<DestructionJob>();var a6=blastAt(61,0,0,0);var b6=blastAt(62,1,80,0);a6.ray=9;qe.add(b6);qe.add(a6);
+   check(!DestructionJob.heldBack(qe,b6),"f1-e no overlap, no wait");}
+  {java.util.Random rq=new java.util.Random(808);int progressed=0;
+   for(int round=0;round<200;round++){
+    var q=new ArrayDeque<DestructionJob>();int n=2+rq.nextInt(7);
+    for(int i=0;i<n;i++){var x=new DestructionJob(new DestructionRequest(new UUID(70+round,i),null,null,i,new Vec3(rq.nextInt(30),0,rq.nextInt(30)),Vec3.ZERO,WarheadDestructionProfile.he(1+rq.nextInt(10))),rq.nextInt(3));q.add(x);}
+    for(int m=0,moves=rq.nextInt(12);m<moves;m++){var x=new ArrayList<>(q).get(rq.nextInt(q.size()));q.remove(x);q.addLast(x);}
+    boolean free=false;for(var x:q)if(!x.started()&&!DestructionJob.heldBack(q,x))free=true;
+    check(free,"f1-f unstarted queue "+round+" leaves at least one unstarted job free");
+    // Same queue with some jobs started and some contacts: somebody can always step.
+    for(var x:q){int r=rq.nextInt(4);if(r==0)x.ray=1+rq.nextInt(5);else if(r==1){x.contact=true;x.ray=x.request.profile().rays();}}
+    boolean any=false;for(var x:q)if(!DestructionJob.heldBack(q,x))any=true;
+    check(any,"f1-f mixed queue "+round+" leaves some job free");progressed++;
+   }
+   check(progressed==200,"f1-f 200 random queues");}
+  check(DestructionSchedule.throttleRays(1536,8)==768,"backlog halves the ray count");
+  {var fire=new ArrayDeque<DestructionJob>();
+   for(int i=0;i<20;i++){var c=blastAt(90+i,0,i,0);c.contact=true;c.ray=c.request.profile().rays();fire.add(c);}
+   check(DestructionJob.blastBacklog(fire)==0&&DestructionSchedule.throttleRays(WarheadDestructionProfile.he(10).rays(),DestructionJob.blastBacklog(fire))==1536,"f4 20 contact jobs and no blast: he(10) keeps 1536 rays");
+   for(int i=0;i<8;i++)fire.add(blastAt(120+i,0,i,40));
+   check(DestructionJob.blastBacklog(fire)==8&&DestructionSchedule.throttleRays(1536,DestructionJob.blastBacklog(fire))==768,"f4 eight queued blasts still halve the rays");}
+  check(DestructionSchedule.shipWaitOver(101,0)&&!DestructionSchedule.shipWaitOver(100,0)&&DestructionSchedule.SHIP_WAIT_TICKS==100,"f2 a ship without bounds times out after 100 ticks (one rule, TK-001)");
+  check(!DestructionSchedule.knownSchema(9)&&DestructionSchedule.knownSchema(1)&&DestructionSchedule.knownSchema(2),"unknown schemas are not parsed");
+  check(DestructionSchedule.maxRayTravel(10,0)>16,"power 10 still covers the tested radius");
+  long crater=original.cells.values().stream().filter(c->c.dose>=1).count();
+  long coarseCrater=coarseJob.cells.values().stream().filter(c->c.dose>=1).count();
+  check(crater>0&&coarseCrater>0,"cells that reach the break line exist");
+  System.out.println("crater cells dose>=1 rays1536="+crater+" rays128="+coarseCrater);
+  var contact=new DestructionJob(new DestructionRequest(new UUID(11,12),null,null,3,new Vec3(0.5,0.5,0.5),Vec3.ZERO,WarheadDestructionProfile.he(1)),0);
+  contact.contact=true;contact.ray=contact.request.profile().rays();
+  var contactRef=new DamageCellRef("test:world",0,new net.minecraft.core.BlockPos(4,64,-2).asLong());
+  var contactCell=new DestructionCell(contactRef,new net.minecraft.world.level.block.state.BlockState(false),0,1,List.of(),false);
+  contactCell.dose=18;contactCell.kinetic=true;contact.cells.put(contactRef,contactCell);
+  var restoredContact=DestructionJob.load(contact.save(),level);
+  check(restoredContact.contact&&restoredContact.cells.size()==1&&Math.abs(restoredContact.cells.get(contactRef).dose-18)<1e-4,"contact dose survives compact save");
+  // EW-08 F5 / acceptance 1: the reload re-registers the open cell (contactKey) and the restored job still burns it.
+  check(contact.contactKey().equals(contactRef)&&contactRef.equals(restoredContact.contactKey()),"f5 contactKey after reload is the original cell");
+  check(blastAt(140,0,0,0).contactKey()==null,"f5 a blast has no contact key");
+  var contactSvc=new WeaponDestructionService();finish(restoredContact,contactSvc,16,false);
+  check(contactSvc.damage.getOrDefault(contactRef,0)>0,"f5 restored contact job damages its cell: "+contactSvc.damage.get(contactRef));
+  var claim=new DestructionJob(new DestructionRequest(new UUID(13,14),null,null,5,new Vec3(0.5,0.5,0.5),Vec3.ZERO,WarheadDestructionProfile.he(2)),0);
+  claim.ray=claim.request.profile().rays();claim.commit=1;claim.eventsFiltered=true;claim.commits=new ArrayList<>();
+  for(int i=0;i<3;i++){
+   var ref=new DamageCellRef("test:world",0,new net.minecraft.core.BlockPos(i,70,0).asLong());
+   var cell=new DestructionCell(ref,new net.minecraft.world.level.block.state.BlockState(false),0,1,List.of(),false);
+   cell.dose=4;cell.committed=i<2;claim.commits.add(cell);claim.cells.put(ref,cell);
+  }
+  var restoredClaim=DestructionJob.load(claim.save(),level);
+  check(restoredClaim.commits.get(1).committed&&!restoredClaim.commits.get(2).committed,"filtered cells stay skipped after reload");
+  var schema1=new net.minecraft.nbt.CompoundTag();
+  schema1.putUUID("id",new UUID(21,22));schema1.putLong("seed",17);
+  schema1.putDouble("centerX",-.05);schema1.putDouble("centerY",.5);schema1.putDouble("centerZ",.5);
+  schema1.putDouble("directionX",0);schema1.putDouble("directionY",0);schema1.putDouble("directionZ",0);
+  schema1.putDouble("power",10);schema1.putDouble("radius",16);schema1.putInt("rays",1536);schema1.putDouble("directional",0);
+  schema1.putLong("created",0);schema1.putInt("ray",40);
+  var schemaCells=new net.minecraft.nbt.ListTag();
+  var schemaCell=new net.minecraft.nbt.CompoundTag();
+  schemaCell.putString("dim","test:world");schemaCell.putLong("ship",0);
+  schemaCell.putLong("pos",new net.minecraft.core.BlockPos(0,0,0).asLong());
+  schemaCell.putDouble("dose",6);schemaCell.putDouble("hardness",1);
+  schemaCell.put("state",net.minecraft.nbt.NbtUtils.writeBlockState(new net.minecraft.world.level.block.state.BlockState(false)));
+  schemaCells.add(schemaCell);schema1.put("cells",schemaCells);
+  var schemaDomains=new net.minecraft.nbt.ListTag();schemaDomains.add(DestructionDomain.terrain(level,new Vec3(-.05,.5,.5)).save());schema1.put("domains",schemaDomains);
+  var schemaJob=DestructionJob.load(schema1,level);
+  check(schemaJob.ray==40&&schemaJob.cells.size()==1&&schemaJob.cells.values().iterator().next().dose==6,"schema 1 snapshot restores dose");
+  var schemaService=new WeaponDestructionService();finish(schemaJob,schemaService,64,false);
+  check(schemaJob.ray==1536&&schemaService.damage.size()>0,"schema 1 job continues after load");
+  var index=new DestructionCellIndex();
+  var indexed=new DestructionCell(new DamageCellRef("test:world",0,8),new net.minecraft.world.level.block.state.BlockState(false),0,1,List.of(),false);
+  var indexJob=new DestructionJob(new DestructionRequest(new UUID(31,32),null,null,1,Vec3.ZERO,Vec3.ZERO,WarheadDestructionProfile.he(1)),0);
+  indexJob.cells.put(indexed.ref,indexed);
+  index.add("test:world",8,indexed,new WeaponDestructionService());
+  check(index.at("test:world",8)!=null&&!index.isEmpty(),"cell index records a sample");
+  var leftover=new ArrayDeque<DestructionJob>();leftover.add(indexJob);
+  var contacts=new HashMap<DamageCellRef,DestructionJob>();contacts.put(indexed.ref,indexJob);
+  index.drop(indexJob,leftover,contacts);
+  check(leftover.isEmpty()&&contacts.isEmpty()&&(index.at("test:world",8)==null||index.at("test:world",8).isEmpty()),"a failed contact job leaves the open-cell map");
+  index.add("test:world",8,indexed,new WeaponDestructionService());index.clear();
+  check(index.isEmpty(),"server stop clears the static cell index");
+  // EW-08 merge decisions: the compact checkpoint against the FX-01/FX-02/OP-01 phases that postdate C4.
+  {var sR=scene.get();var jR=bfJob(18,true,px,false);int fired=0;
+   for(int i=0;i<400000&&jR.ray<1;i++){jR.step(sR,level);if(jR.bfFire){jR.bfFire=false;fired++;}}
+   check(fired==1&&jR.bfDone&&jR.ray>=1,"ew08 backface fired once before the first ray finished");
+   var nR=jR.save();
+   check(nR.getInt("fmt")==2&&!nR.contains("cells")&&!nR.contains("bfSoft"),"ew08 a checkpoint after ray 0 is compact (no cells, no bfSoft)");
+   var jR2=DestructionJob.load(nR,level);
+   check(jR2.ray==0&&jR2.cells.isEmpty()&&jR2.bfPending&&jR2.bfDone,"ew08 compact reload re-arms the backface and keeps bfDone");
+   check(jR2.request.incident()!=null&&jR2.request.incident().x==1&&jR2.request.snapshot().equals(jR.request.snapshot()),"ew08 compact header keeps the FX-02 incident and snapshot tag");
+   check(runBf(jR2,sR,100000)==0,"ew08 a fired backface never fires again after a compact reload");
+   int same=0;for(var c:j8a.cells.values())if(c.toughness>0&&c.toughness<=3&&c.dose>0){var o=jR2.cells.get(c.ref);check(o!=null&&Math.abs(o.dose-c.dose)<1e-12,"ew08 re-run soft dose equals the first run "+c.ref.pos());same++;}
+   check(same>=6,"ew08 soft cells compared: "+same);}
+  {var refused=blastAt(150,0,0,0);refused.ray=refused.request.profile().rays();var rback=DestructionJob.load(refused.save(),level);
+   check(rback.ray==rback.request.profile().rays()&&rback.cells.isEmpty(),"ew08 a refused blast (ray=rays, no cells) stays finished after reload");
+   var rs=new WeaponDestructionService();finish(rback,rs,4,false);check(rs.damage.isEmpty(),"ew08 a reloaded refused blast breaks nothing");}
+  {var jetP=new WarheadDestructionProfile(6,9.6,1536,0,28);var thr=DestructionJob.load(new DestructionJob(new DestructionRequest(new UUID(151,1),new UUID(5,5),null,3,Vec3.ZERO,new Vec3(1,0,0),jetP,new Vec3(1,0,0),"face"),0).save(),level);
+   check(thr.request.profile().penetration()==28&&thr.jetPending&&thr.corePending,"ew08 header keeps the jet budget and the phases re-arm");}
+  {var wet=new DestructionJob(new DestructionRequest(new UUID(152,1),null,null,3,Vec3.ZERO,Vec3.ZERO,WarheadDestructionProfile.he(1)),0);
+   wet.contact=true;wet.ray=wet.request.profile().rays();var wref=new DamageCellRef("test:world",0,new net.minecraft.core.BlockPos(1,60,1).asLong());
+   var wcell=new DestructionCell(wref,new net.minecraft.world.level.block.state.BlockState(false),0,1.2,List.of(),true,0);wcell.dose=5;wcell.kinetic=true;wet.cells.put(wref,wcell);
+   var wback=DestructionJob.load(wet.save(),level);
+   check(wback.cells.get(wref).fluid&&Math.abs(wback.cells.get(wref).dose-5)<1e-6,"ew08 a fluid contact cell stays fluid in the compact table");}
+  check(lj2.boredReach>0,"ew08 core holes extend the ray travel cut: "+lj2.boredReach);
+  {Map<Long,double[]> w=stack(4,6,0);for(int y=-3;y<=3;y++)for(int z=-3;z<=3;z++)put(w,12,y,z,.3,.3,false);
+   var ts=new WeaponDestructionService();ts.world=w;Vec3 p0=new Vec3(-.25,.5,.5);
+   var tj=new DestructionJob(new DestructionRequest(new UUID(153,1),new UUID(5,5),null,17,p0,new Vec3(1,0,0),new WarheadDestructionProfile(6,30,1536,0,28),new Vec3(1,0,0)),0);
+   tj.domains.add(DestructionDomain.terrain(level,p0));finish(tj,ts,512,false);
+   // Off the jet line: only blast rays that went down the tunnel can dose these cells (the jet bores (12,0,0) itself).
+   double past=layerDose(tj,12)-doseAt(tj,12,0,0);
+   check(DestructionSchedule.maxRayTravel(6,0)<12&&tj.boredReach>=4&&past>0,"ew08 rays through the jet tunnel still reach past the plain travel cut: dose at x=12 off-line "+past+" reach "+tj.boredReach);}
+  {var cA=new WeaponDestructionService();cA.toughness=9;cA.rawHardness=true;cA.hardness=40;finish(coreJob(6,true,shot),cA,512,false);
+   var cB=new WeaponDestructionService();cB.toughness=9;cB.rawHardness=true;cB.hardness=40;finish(coreJob(6,true,shot),cB,512,true);
+   check(!cA.damage.isEmpty()&&cA.damage.equals(cB.damage),"ew08 a compact mid-ray reload re-runs the core and lands the same damage");
+   var jA=new WeaponDestructionService();jA.toughness=6;finish(jetJob(6,28),jA,512,false);
+   var jB=new WeaponDestructionService();jB.toughness=6;finish(jetJob(6,28),jB,512,true);
+   check(!jA.damage.isEmpty()&&jA.damage.equals(jB.damage),"ew08 a compact mid-ray reload re-runs the jet and lands the same damage");}
+  // EW-08 acceptance 5-2: the TK-001 hull guards hold at the production ray counts of he(2)/he(4)/he(6), too.
+  for(double pw:new double[]{2,4,6}){
+   int r=WarheadDestructionProfile.he(pw).rays();
+   var wallR=new WeaponDestructionService();finish(job(r,0),wallR,64,false);
+   var thinR=new WeaponDestructionService();thinR.layer=true;finish(job(r,0),thinR,64,false);
+   check(thinR.damage.equals(wallR.damage),"tk001 thin copycat layer = full block at "+r+" rays (he("+pw+"))");
+   long holesR=thinR.damage.entrySet().stream().filter(e->e.getKey().pos().getX()==0&&e.getValue()>=60).count();
+   check(holesR>=9,"tk001 toughness-6 copycat hull holed at "+r+" rays (he("+pw+")): "+holesR);
+   System.out.println("tk001 rays="+r+" holes="+holesR);
+  }
+  // EW-08 F3: production profiles, 1536 rays against raysForRadius, on the wall and the thin copycat hull.
+  // Dose ratio 0.90-1.10, broken cells (damage >= 10 x hardness) ratio 0.85-1.15. Both zero counts as equal.
+  System.out.println("F3 RAY_AREA_K="+DestructionSchedule.RAY_AREA_K+" | scene power rays | dose1536 doseR ratio | broken1536 brokenR ratio");
+  for(boolean layer:new boolean[]{false,true})for(double pw:new double[]{1,2,4,6,10}){
+   var prod=WarheadDestructionProfile.he(pw);
+   double[] full=f3(pw,1536,layer),area=f3(pw,prod.rays(),layer);
+   double doseRatio=full[0]==0&&area[0]==0?1:area[0]/full[0],brokenRatio=full[1]==0&&area[1]==0?1:area[1]/full[1];
+   System.out.println(String.format(java.util.Locale.ROOT,"F3 %s p=%.0f rays=%d | %.1f %.1f %.4f | %.0f %.0f %.4f",layer?"thin":"wall",pw,prod.rays(),full[0],area[0],doseRatio,full[1],area[1],brokenRatio));
+   check(doseRatio>=.90&&doseRatio<=1.10,"f3 "+(layer?"thin":"wall")+" he("+pw+") dose ratio "+doseRatio);
+   check(brokenRatio>=.85&&brokenRatio<=1.15,"f3 "+(layer?"thin":"wall")+" he("+pw+") broken ratio "+brokenRatio);
+  }
+  System.out.println("PASS "+checks+" actual-job/math/codec assertions; scenes=wall,reboot,commit-cursor,far-ship,rotation,hardness,ray-budget,overlap-queue,schema1,contact,claim,index,isolation"+" cells="+baseline.damage.size()+" crater1536="+crater+" crater128="+coarseCrater+" upper/lower="+upper/lower+" front/back="+front/back);
  }
 }'''
 
@@ -549,7 +755,7 @@ def main():
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(source, encoding='utf-8')
         package = Path('com/yourname/radaraddon/destruction')
-        for name in ['DamageCellRef','DestructionCell','DestructionDomain','DestructionMath','DestructionRayHit','DestructionRequest','DestructionTrace','WarheadDestructionProfile','DestructionJob','ImpactGeometry','BackfaceMath','BackfaceFxPayload','ImpactFace','ImpactSnapshot','ImpactSnapshotStore','ImpactIncident','RuntimeImpactFreeze']:
+        for name in ['DamageCellRef','DestructionCell','DestructionDomain','DestructionMath','DestructionRayHit','DestructionRequest','DestructionSchedule','DestructionTrace','WarheadDestructionProfile','DestructionJob','DestructionCellIndex','ImpactGeometry','BackfaceMath','BackfaceFxPayload','ImpactFace','ImpactSnapshot','ImpactSnapshotStore','ImpactIncident','RuntimeImpactFreeze']:
             (root / package / (name+'.java')).write_text((ROOT/'src/main/java'/package/(name+'.java')).read_text(encoding='utf-8'), encoding='utf-8')
         (root/package/'DestructionTest.java').write_text(HARNESS,encoding='utf-8')
         sources = [str(p) for p in root.rglob('*.java')]

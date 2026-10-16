@@ -1,12 +1,23 @@
 """Pile tests for the ship-damage ledger and the production emit points."""
 import os
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "src/main/java"
-JAVA = Path(os.environ["JAVA_HOME"]) / "bin" if os.environ.get("JAVA_HOME") else Path(r"C:\Program Files\BellSoft\LibericaJDK-17\bin")
+JDK = Path(r"C:\Program Files\BellSoft\LibericaJDK-17\bin")
+
+
+def tool(name):
+    """JAVA_HOME, then the Windows dev box's pinned JDK, then PATH; with or without .exe."""
+    homes = [Path(os.environ["JAVA_HOME"]) / "bin"] if os.environ.get("JAVA_HOME") else []
+    for home in homes + [JDK]:
+        for cand in (name + ".exe", name):
+            if (home / cand).is_file():
+                return str(home / cand)
+    return shutil.which(name) or name
 FILES = [
     SRC / "com/yourname/radaraddon/combat/ShipDamageKind.java",
     SRC / "com/yourname/radaraddon/combat/ShipLostReason.java",
@@ -109,9 +120,9 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         harness = Path(tmp) / "ShipDamageHarness.java"
         harness.write_text(HARNESS, encoding="utf-8")
-        cmd = [str(JAVA / "javac.exe"), "-encoding", "UTF-8", "-d", tmp, *[str(p) for p in FILES], str(harness)]
+        cmd = [tool("javac"), "-encoding", "UTF-8", "-d", tmp, *[str(p) for p in FILES], str(harness)]
         subprocess.run(cmd, check=True)
-        subprocess.run([str(JAVA / "java.exe"), "-cp", tmp, "ShipDamageHarness"], check=True)
+        subprocess.run([tool("java"), "-cp", tmp, "ShipDamageHarness"], check=True)
 
 
 if __name__ == "__main__":
