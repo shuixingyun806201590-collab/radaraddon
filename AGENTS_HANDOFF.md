@@ -19,7 +19,7 @@
 - 动共享文件前核对变化；不以旧职责表当实时锁。
 - 红外返修 `grok/missile-authority-ir` / Claude：[发射链卡](docs/ai/tasks/2026-10-14-ir-launch-chain-claude.md)。HUD 原因显示 + TAOV 冷目标热度修复；运行待验。
 
-- 写卡 / Claude Opus（2026-10-15）：PL-001 已拆成 EW-01…EW-14 + R6（见 PL-001 第 7 段），除 EW-01/02/06 外**待另一会话审卡**。用户同意的决定已写进各卡第 7 段。**请对应作者改卡**：[PL004-W3](docs/ai/tasks/2026-10-15-pl004-w3-bench-scenarios.md) 去掉自做的 `/radar_bench` 第 0 步，改为在 [EW-11](docs/ai/tasks/2026-10-15-ew11-ai-benchmark.md) 的命令上加场景；[UI-002](docs/ai/tasks/2026-10-15-ui002-rcws-screen.md) 补"标题栏画 `this.title`"（R6 依赖）。另：本机有会话在 D:/5 重做 `cr-c10-rest` 第 1 项（无信号直接 return）——这是被驳回的错误做法，按 [EW-09](docs/ai/tasks/2026-10-15-ew09-c10-rework.md) 做。
+- 写卡/审查/合并 / Claude Opus（2026-10-16 派单）：Grok 4.6 = EW-03 实测→EW-06/R6/EW-09/K2 游戏项→FX-02 8①④⑤→N1，本轮不部署（FX-02/FX-03 合后统一部署）；Grok 4.7 甲 = VS-01、FX-03 返修→TEST-01→TEST-02；Grok 4.7 乙 = EW-07→N0→EW-10 返修→EW-11→W1。待审：EW-14（Fable）、FX-02 专责（Astra）。合并顺序 FX-02→FX-03→OP-01；N0 在 EW-07 后。
 
 ## 运行/发布基线
 - 三包身份与协议：[deploy-log](docs/ai/deploy-log.md)，核对 [G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md)。
