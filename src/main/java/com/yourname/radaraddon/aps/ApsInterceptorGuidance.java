@@ -148,19 +148,21 @@ public final class ApsInterceptorGuidance {
 
         Vec3 v0 = interceptor.getDeltaMovement();
         double spd0 = v0.length();
-        double cruise = ballistic ? BALLISTIC_CRUISE : CRUISE_SPEED;
-        double maxSpd = ballistic ? BALLISTIC_MAX : MAX_SPEED;
+        var tuning = com.yourname.radaraddon.flight.MissileTuning.get(interceptor);
+        double cruise = (ballistic ? BALLISTIC_CRUISE : CRUISE_SPEED) * tuning.speed();
+        double maxSpd = (ballistic ? BALLISTIC_MAX : MAX_SPEED) * tuning.speed();
         int boostEnd = ballistic ? 6 : BOOST_END;
         int guideEnd = ballistic ? 20 * 35 : GUIDE_END;
         if (age >= 2 && age <= boostEnd) {
             double next = ballistic
-                    ? Math.min(cruise, spd0 * 1.55 + 2.4)
-                    : Math.min(cruise, spd0 * 1.18 + 0.22);
+                    ? Math.min(cruise, tuning.isDefault() ? spd0 * 1.55 + 2.4 : spd0 + (spd0 * .55 + 2.4) * tuning.acceleration())
+                    : Math.min(cruise, tuning.isDefault() ? spd0 * 1.18 + 0.22 : spd0 + (spd0 * .18 + .22) * tuning.acceleration());
             interceptor.setDeltaMovement((spd0 < 1e-4 ? new Vec3(0, 1, 0) : v0.scale(1.0 / spd0)).scale(next));
         } else if (spd0 > maxSpd) {
             interceptor.setDeltaMovement(v0.scale(maxSpd / spd0));
         } else if (ballistic && spd0 < cruise && spd0 > 1e-4) {
-            interceptor.setDeltaMovement(v0.scale(Math.min(cruise, spd0 * 1.12 + 0.45) / spd0));
+            interceptor.setDeltaMovement(v0.scale(Math.min(cruise, tuning.isDefault() ? spd0 * 1.12 + 0.45
+                    : spd0 + (spd0 * .12 + .45) * tuning.acceleration()) / spd0));
         }
 
         Vec3 tPosNow = chasingDecoy ? bait.pos() : (threat != null ? threat.position() : null);
@@ -169,7 +171,7 @@ public final class ApsInterceptorGuidance {
                 Vec3 want = tPosNow.subtract(interceptor.position());
                 if (want.lengthSqr() > 1e-6) {
                     Vec3 steered = limitTurn(interceptor.getDeltaMovement(), want.normalize(),
-                            ballistic ? 8.0 : 5.0, cruise);
+                            ballistic ? 8.0 : 5.0, cruise, tuning);
                     interceptor.setDeltaMovement(steered);
                     face(interceptor, steered);
                 }
@@ -256,7 +258,7 @@ public final class ApsInterceptorGuidance {
         Vec3 wantDir = los.scale(1.0 / losLen);
 
         double maxTurn = chasingDecoy ? 11.0 : maxTurnDeg(threat, dist, tPos.y - pos.y);
-        Vec3 steered = limitTurn(interceptor.getDeltaMovement(), wantDir, maxTurn, cruise);
+        Vec3 steered = limitTurn(interceptor.getDeltaMovement(), wantDir, maxTurn, cruise, tuning);
         interceptor.setDeltaMovement(steered);
         face(interceptor, steered);
 
@@ -405,7 +407,8 @@ public final class ApsInterceptorGuidance {
     }
 
     /** 每 tick 最大转角限制（极限机动） */
-    private static Vec3 limitTurn(Vec3 curVel, Vec3 wantDir, double maxDeg, double targetSpeed) {
+    private static Vec3 limitTurn(Vec3 curVel, Vec3 wantDir, double maxDeg, double targetSpeed,
+            com.yourname.radaraddon.flight.MissileFlightScale tuning) {
         double curSpd = curVel.length();
         Vec3 curDir = curSpd < 1e-4 ? wantDir : curVel.scale(1.0 / curSpd);
         wantDir = wantDir.normalize();
@@ -425,8 +428,9 @@ public final class ApsInterceptorGuidance {
             axis = axis.normalize();
             newDir = rotate(curDir, axis, maxAng);
         }
-        double cap = Math.max(MAX_SPEED, targetSpeed + 0.35);
-        double spd = Mth.clamp(curSpd + (targetSpeed - curSpd) * 0.18, 0.45, cap);
+        double cap = Math.max(MAX_SPEED * tuning.speed(), targetSpeed + 0.35 * tuning.speed());
+        double response = tuning.isDefault() ? .18 : Math.min(1, .18 * tuning.acceleration() / tuning.speed());
+        double spd = Mth.clamp(curSpd + (targetSpeed - curSpd) * response, 0.45 * Math.min(1, tuning.speed()), cap);
         return newDir.scale(spd);
     }
 

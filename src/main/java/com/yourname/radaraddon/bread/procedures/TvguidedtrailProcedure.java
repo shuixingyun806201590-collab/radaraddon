@@ -77,7 +77,7 @@ public class TvguidedtrailProcedure {
 		}
 		if (immediatesourceentity.getPersistentData().getDouble("fadongji") <= 10) {
 			immediatesourceentity.setDeltaMovement(
-					new Vec3((immediatesourceentity.getDeltaMovement().x() * Math.pow(4.5, 0.1)), (immediatesourceentity.getDeltaMovement().y() * Math.pow(4.5, 0.1)), (immediatesourceentity.getDeltaMovement().z() * Math.pow(4.5, 0.1))));
+					new Vec3((immediatesourceentity.getDeltaMovement().x() * com.yourname.radaraddon.flight.MissileTuning.boost(immediatesourceentity, Math.pow(4.5, 0.1))), (immediatesourceentity.getDeltaMovement().y() * com.yourname.radaraddon.flight.MissileTuning.boost(immediatesourceentity, Math.pow(4.5, 0.1))), (immediatesourceentity.getDeltaMovement().z() * com.yourname.radaraddon.flight.MissileTuning.boost(immediatesourceentity, Math.pow(4.5, 0.1)))));
 		}
 		if (immediatesourceentity.getPersistentData().getDouble("fadongji") > 10
 				&& com.yourname.radaraddon.guidance.LaserSpotGuidance.tryMitlGuide(world, immediatesourceentity, 9.0, 5.0)) {

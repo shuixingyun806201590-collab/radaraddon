@@ -227,7 +227,11 @@ public class FarRuntimeHarness {
 }'''
 
 def main(extra_files=()):
+    # Runtime test worlds do not implement server SavedData; command persistence has its own probe.
+    S['com/yourname/radaraddon/flight/MissileTuning.java']='''package com.yourname.radaraddon.flight;
+public final class MissileTuning { public static MissileFlightScale get(net.minecraft.server.level.ServerLevel l){return MissileFlightScale.DEFAULT;} }'''
     files=[ROOT/'flight'/f'{n}.java' for n in ('MunitionProfile','MunitionState','FlightCommand','FlightGuidance','ControlSurfaceProfile','FlightMassCenters','FlightAssemblyInput','FlightAssemblyModule','FlightAssemblyEngine','EnvironmentSnapshot','FlightStepResult','FlightScratch','FlightKernelWork','FlightSample','FlightWrite')]
+    files += [ROOT/'flight/MissileFlightScale.java']
     files += list((ROOT/'munition/terrain').glob('*.java'))
     files += [ROOT/'munition/runtime'/f'{n}.java' for n in ('MunitionRecord','MunitionHandle','MunitionCodec','MunitionSavedData','RepresentationAdapter','MunitionRuntime','MunitionMetrics','MunitionTiming','MunitionInteractionFrame','CloseMissileCommand','GlideBombGuidance')]
     from munition_registry_test_support import NAMES

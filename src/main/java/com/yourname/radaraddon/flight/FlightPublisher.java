@@ -53,7 +53,8 @@ public final class FlightPublisher {
             if (dir == null || dir.lengthSqr() < 1.0e-8) dir = new Vec3(0.0, 0.0, 1.0);
         }
         MissileFlightProfile profile = MissileFlightProfiles.forEntity(missile);
-        apply(missile, FlightCore.integrateNow(capture(missile, dir.normalize(), profile, false, 1.0e9)));
+        apply(missile, FlightCore.integrateNow(MissileTuning.sample(missile,
+                capture(missile, dir.normalize(), profile, false, 1.0e9))));
     }
 
     private static boolean consumePending(Entity missile) {
@@ -105,7 +106,7 @@ public final class FlightPublisher {
         rememberMotion(missile);
         FlightSample sample = capture(missile, desiredDir, profile, terminal, distAim);
         if (speedCap > 0.0 && com.yourname.radaraddon.fleet.FleetRound.of(missile) == null) sample.maxSpeed = Math.max(sample.maxSpeed, speedCap);
-        apply(missile, FlightCore.integrateNow(sample));
+        apply(missile, FlightCore.integrateNow(MissileTuning.sample(missile, sample)));
         return !SeekerGLimit.overshot(missile);
     }
 
@@ -118,7 +119,7 @@ public final class FlightPublisher {
         sample.aero = true;
         sample.aam = false;
         if (speedCap > 0.0) sample.maxSpeed = speedCap;
-        apply(missile, FlightCore.integrateNow(sample));
+        apply(missile, FlightCore.integrateNow(MissileTuning.sample(missile, sample)));
     }
 
     public static void apply(Entity missile, FlightWrite write) {

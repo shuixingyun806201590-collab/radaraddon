@@ -1,5 +1,7 @@
 package com.yourname.radaraddon.ordnance;
 
+import com.yourname.radaraddon.flight.MissileTuning;
+
 import com.yourname.radaraddon.BreadMissileVsSafety;
 import com.yourname.radaraddon.MissileDynamics;
 import com.yourname.radaraddon.MissileFlightProfile;
@@ -686,7 +688,7 @@ public final class OrdinanceBallisticFlight {
 		boolean gps = tgt != null;
 		Vec3 vel = missile.getDeltaMovement();
 		if (age <= BOOST_TICKS) {
-			double spd = Math.min(AUTO_SPEED, vel.length() + BOOST_ACCEL);
+			double spd = Math.min(AUTO_SPEED * MissileTuning.get(missile).speed(), vel.length() + BOOST_ACCEL * MissileTuning.get(missile).acceleration());
 			Vec3 dir = vel.lengthSqr() > 1.0e-6 ? vel.normalize() : launch;
 			if (gps && age > 18) {
 				Vec3 loft = loftPoint(missile.position(), tgt, 0.32, 48.0, 220.0);
@@ -708,13 +710,13 @@ public final class OrdinanceBallisticFlight {
 			steer(missile, aim.subtract(missile.position()), age < LOFT_TICKS ? 0.10 : 0.16, AUTO_SPEED * 0.92);
 			return;
 		}
-		ballistic(missile, AUTO_SPEED);
+		ballistic(missile, AUTO_SPEED * MissileTuning.get(missile).speed());
 	}
 
 	private static void steerLow(OrdinanceMissileEntity missile, CompoundTag nbt, @Nullable Vec3 tgt, Vec3 launch, int age) {
 		Vec3 vel = missile.getDeltaMovement();
 		if (age <= 18) {
-			double spd = Math.min(LOW_SPEED, vel.length() + BOOST_ACCEL * 0.85);
+			double spd = Math.min(LOW_SPEED * MissileTuning.get(missile).speed(), vel.length() + BOOST_ACCEL * 0.85 * MissileTuning.get(missile).acceleration());
 			Vec3 dir = vel.lengthSqr() > 1.0e-6 ? vel.normalize() : launch;
 			dir = dir.lerp(launch, 0.28).normalize();
 			missile.setDeltaMovement(dir.scale(spd));
@@ -731,7 +733,7 @@ public final class OrdinanceBallisticFlight {
 			}
 		}
 		if (horizDir.lengthSqr() < 1.0e-8) {
-			ballistic(missile, LOW_SPEED);
+			ballistic(missile, LOW_SPEED * MissileTuning.get(missile).speed());
 			return;
 		}
 		double remain = horizDir.length();
@@ -855,11 +857,11 @@ public final class OrdinanceBallisticFlight {
 		Vec3 nextDir = dir.lerp(wantN, Mth.clamp((float) usedTurn, 0.03F, 0.28F)).normalize();
 		float mid = nbt.contains(NBT_MID) ? Math.max(0.25F, nbt.getFloat(NBT_MID)) : 1.0F;
 		float term = nbt.contains(NBT_TERM) ? Math.max(0.25F, nbt.getFloat(NBT_TERM)) : 1.0F;
-		double thrust = thrustOn ? HIGH_THRUST * (dive ? term : mid) : 0.0;
-		double cap = dive ? HIGH_MAX : HIGH_CRUISE;
+		double thrust = thrustOn ? HIGH_THRUST * MissileTuning.get(missile).acceleration() * (dive ? term : mid) : 0.0;
+		double cap = (dive ? HIGH_MAX : HIGH_CRUISE) * MissileTuning.get(missile).speed();
 		MissileFlightProfile highProfile = MissileFlightProfiles.ordinanceHigh();
 		double drag = MissileDynamics.effectiveDrag(missile,
-				thrustOn ? highProfile.poweredDrag() : highProfile.coastDrag());
+				thrustOn ? MissileTuning.get(missile).linearDrag(highProfile.poweredDrag()) : highProfile.coastDrag());
 		double used = Mth.clamp((float) (usedTurn / Math.max(0.03, turn)), 0.0F, 1.0F);
 		double turnKeep = 1.0 - highProfile.turnEnergyLoss() * used * used;
 		Vec3 next = nextDir.scale(Math.max(sp, 0.35) * drag * turnKeep)
@@ -879,8 +881,8 @@ public final class OrdinanceBallisticFlight {
 		if (launch.lengthSqr() > 1.0e-8 && along.dot(launch) < 0.12) {
 			along = launch;
 		}
-		double ceiling = SAM_SPEED + platformSpeedBpt(missile);
-		double spd = Math.min(ceiling, Math.max(0.35, vel.length() + BOOST_ACCEL));
+		double ceiling = SAM_SPEED * MissileTuning.get(missile).speed() + platformSpeedBpt(missile);
+		double spd = Math.min(ceiling, Math.max(0.35, vel.length() + BOOST_ACCEL * MissileTuning.get(missile).acceleration()));
 		if (age <= SAM_PITCH_OVER_TICKS) {
 			float u = Mth.clamp(age / (float) SAM_PITCH_OVER_TICKS, 0.0F, 1.0F);
 			float turn = 0.04F + 0.05F * u * u;
@@ -1038,8 +1040,10 @@ public final class OrdinanceBallisticFlight {
 		double angle = Math.acos(Mth.clamp(dir.dot(wantN), -1.0, 1.0));
 		double used = Math.min(1.0, angle / Math.max(0.01, Math.toRadians(18.0)));
 		Vec3 next = dir.lerp(wantN, Mth.clamp((float) turn, 0.02F, 0.45F)).normalize();
-		double spd2 = Mth.lerp(Mth.clamp((float) accel, 0.08F, 0.55F), spd, speedTarget);
-		spd2 *= MissileDynamics.effectiveDrag(e, 0.9994) * (1.0 - 0.025 * used * used);
+		double spd2 = Mth.lerp(MissileTuning.get(e).isDefault() ? Mth.clamp((float) accel, 0.08F, 0.55F)
+                : Math.min(1, Mth.clamp((float) accel, 0.08F, 0.55F) * MissileTuning.get(e).acceleration() / MissileTuning.get(e).speed()),
+                spd, speedTarget * MissileTuning.get(e).speed());
+		spd2 *= MissileDynamics.effectiveDrag(e, MissileTuning.get(e).linearDrag(0.9994)) * (1.0 - 0.025 * used * used);
 		e.setDeltaMovement(next.scale(spd2));
 	}
 
@@ -1047,7 +1051,7 @@ public final class OrdinanceBallisticFlight {
 			double speedTarget, boolean terminal) {
 		if (missile == null || want == null || want.lengthSqr() < 1.0e-8) return;
 		com.yourname.radaraddon.flight.FlightPublisher.steerNow(
-				missile, want, MissileFlightProfiles.ordinanceSam(), terminal, speedTarget);
+				missile, want, MissileFlightProfiles.ordinanceSam(), terminal, speedTarget / MissileTuning.get(missile).speed());
 	}
 
 	/** 低空贴地：只用已加载 chunk 的 heightmap。逻辑留在本类，避免 tick 里再解析别的顶层类被 Forge CNF。 */

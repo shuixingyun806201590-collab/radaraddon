@@ -12,6 +12,17 @@ public final class MunitionRecord {
     public final int kind;
     public final MunitionDefinition definition;
     public final MunitionProfile profile;
+    private double speedScale = 1, accelerationScale = 1;
+    private MunitionProfile tunedProfile;
+    public MunitionProfile flightProfile(double speed, double acceleration) {
+        if (kind != 3 && kind != 5) return profile;
+        if (tunedProfile == null || speed != speedScale || acceleration != accelerationScale) {
+            tunedProfile = profile.withFlightScale(speed, acceleration);
+            speedScale = speed;
+            accelerationScale = acceleration;
+        }
+        return tunedProfile;
+    }
     public final MunitionState state;
     public final CompoundTag profileSeed;
     public final MunitionContactState contactState=new MunitionContactState();

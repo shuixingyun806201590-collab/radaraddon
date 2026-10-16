@@ -221,6 +221,15 @@ public final class RuntimeChecks {
  }
  public static void main(String[] args)throws Exception {
   roundTrip();unknownAndDuplicates();malformedRecords();representationTransactions();
+  MunitionRecord tuned=new MunitionRecord(java.util.UUID.randomUUID(),3);
+  require(tuned.flightProfile(1,1)==tuned.profile,"default tuning preserves baseline profile identity");
+  var four=tuned.flightProfile(4,2);
+  require(four==tuned.flightProfile(4,2),"unchanged tuning reuses immutable profile");
+  same(four.stageThrustNewtons(0),tuned.profile.stageThrustNewtons(0)*2,"tuned stage thrust");
+  require(tuned.flightProfile(1,1)==tuned.profile,"reset restores original, never compounds");
+  same(tuned.flightProfile(4,2).stageThrustNewtons(0),four.stageThrustNewtons(0),"repeat edits do not stack");
+  MunitionRecord bomb=new MunitionRecord(java.util.UUID.randomUUID(),0);
+  require(bomb.flightProfile(4,4)==bomb.profile,"bomb excluded from missile command");
   System.out.println("PASS: "+checks+" runtime codec/storage/representation checks (boundary stubs; game lifecycle not validated).");
  }
 }'''

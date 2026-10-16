@@ -54,7 +54,7 @@ public class Missile3trailProcedure {
 		}
 		if (immediatesourceentity.getPersistentData().getDouble("fadongji1") <= 10) {
 			immediatesourceentity
-					.setDeltaMovement(new Vec3((immediatesourceentity.getDeltaMovement().x() * Math.pow(7, 0.1)), (immediatesourceentity.getDeltaMovement().y() * Math.pow(7, 0.1)), (immediatesourceentity.getDeltaMovement().z() * Math.pow(7, 0.1))));
+					.setDeltaMovement(new Vec3((immediatesourceentity.getDeltaMovement().x() * com.yourname.radaraddon.flight.MissileTuning.boost(immediatesourceentity, Math.pow(7, 0.1))), (immediatesourceentity.getDeltaMovement().y() * com.yourname.radaraddon.flight.MissileTuning.boost(immediatesourceentity, Math.pow(7, 0.1))), (immediatesourceentity.getDeltaMovement().z() * com.yourname.radaraddon.flight.MissileTuning.boost(immediatesourceentity, Math.pow(7, 0.1)))));
 		}
 		Vec3 vel = immediatesourceentity.getDeltaMovement();
 		velocity = vel.length();

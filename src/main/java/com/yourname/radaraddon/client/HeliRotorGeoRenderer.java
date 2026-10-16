@@ -14,7 +14,7 @@ import software.bernie.geckolib.renderer.GeoBlockRenderer;
 import javax.annotation.Nullable;
 
 /**
- * Real blade spin via Propeller bone rotation (not the Warium Blur disc fake-spin).
+ * Original rotor geometry; real blade spin follows the existing Propeller bone contract.
  */
 public class HeliRotorGeoRenderer extends GeoBlockRenderer<HeliRotorBlockEntity> {
 
@@ -27,7 +27,7 @@ public class HeliRotorGeoRenderer extends GeoBlockRenderer<HeliRotorBlockEntity>
                           @Nullable MultiBufferSource bufferSource, @Nullable VertexConsumer buffer,
                           boolean isReRender, float partialTick, int packedLight, int packedOverlay,
                           float red, float green, float blue, float alpha) {
-        // Hide motion-blur disc — Warium switches to this texture for "fast spin"
+        // Optional legacy resource-pack blur disc: keep the actual blades visible.
         model.getBone("Blur").ifPresent(blur -> {
             blur.setHidden(true);
             blur.setScaleX(0f);

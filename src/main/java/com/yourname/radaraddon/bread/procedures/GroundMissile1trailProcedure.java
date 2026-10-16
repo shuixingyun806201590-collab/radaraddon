@@ -99,7 +99,7 @@ public class GroundMissile1trailProcedure {
 				&& immediatesourceentity.getPersistentData().getLong("target_ship") == 0L
 				&& !immediatesourceentity.getPersistentData().getBoolean("radaraddon_guided")) {
 			immediatesourceentity.setDeltaMovement(
-					new Vec3((immediatesourceentity.getDeltaMovement().x() * Math.pow(10, 0.025)), (immediatesourceentity.getDeltaMovement().y() * Math.pow(10, 0.025)), (immediatesourceentity.getDeltaMovement().z() * Math.pow(10, 0.025))));
+					new Vec3((immediatesourceentity.getDeltaMovement().x() * com.yourname.radaraddon.flight.MissileTuning.boost(immediatesourceentity, Math.pow(10, 0.025))), (immediatesourceentity.getDeltaMovement().y() * com.yourname.radaraddon.flight.MissileTuning.boost(immediatesourceentity, Math.pow(10, 0.025))), (immediatesourceentity.getDeltaMovement().z() * com.yourname.radaraddon.flight.MissileTuning.boost(immediatesourceentity, Math.pow(10, 0.025)))));
 		}
 		velocity = Math.sqrt(Math.pow(immediatesourceentity.getDeltaMovement().x(), 2) + Math.pow(immediatesourceentity.getDeltaMovement().y(), 2) + Math.pow(immediatesourceentity.getDeltaMovement().z(), 2));
 		if (immediatesourceentity.getPersistentData().getBoolean("\u5750\u6807\u6A21\u5F0F")) {

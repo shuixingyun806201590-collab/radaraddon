@@ -56,7 +56,7 @@ public class Missile2trailProcedure {
 		if (immediatesourceentity.getPersistentData().getDouble("fadongji1") <= 10
 				&& !com.yourname.radaraddon.guidance.GuidanceAuthority.shouldSkipBreadHoming(immediatesourceentity)) {
 			immediatesourceentity.setDeltaMovement(
-					new Vec3((immediatesourceentity.getDeltaMovement().x() * Math.pow(5.5, 0.1)), (immediatesourceentity.getDeltaMovement().y() * Math.pow(5.5, 0.1)), (immediatesourceentity.getDeltaMovement().z() * Math.pow(5.5, 0.1))));
+					new Vec3((immediatesourceentity.getDeltaMovement().x() * com.yourname.radaraddon.flight.MissileTuning.boost(immediatesourceentity, Math.pow(5.5, 0.1))), (immediatesourceentity.getDeltaMovement().y() * com.yourname.radaraddon.flight.MissileTuning.boost(immediatesourceentity, Math.pow(5.5, 0.1))), (immediatesourceentity.getDeltaMovement().z() * com.yourname.radaraddon.flight.MissileTuning.boost(immediatesourceentity, Math.pow(5.5, 0.1)))));
 		}
 		// 中距 SARH：锁舰后 MGS 独占舵面；频道生物也走同一 PN/FOV/G 模型。
 		boolean radarGuided = MissileGuidanceSystem.isRadarGuided(immediatesourceentity);
