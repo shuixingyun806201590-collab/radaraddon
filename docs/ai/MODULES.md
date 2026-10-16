@@ -3,7 +3,7 @@
 源码前缀：`src/main/java/com/yourname/radaraddon/`。先搜索类名定位，不读整个目录。
 
 - 雷达/火控/电子战：`radar/ sensor/ firecontrol/ ew/ navalfc/`；`SensorCore`、`RadarKernelWork`、`NavalFcSlewBridgeInner`。修改内核读 [边界约定](BOUNDARIES.md)。
-- 弹药/弹道/制导：`guidance/ munition/ munitions/ ordnance/ bread/ cannon/`；先读经验索引的 projectile 条目；`bread` 是仍在使用的生产代码，不按“旧代码”删除。逻辑弹 EVENT 票一张、租约按 owner 索引；旧 AGM 飞行票半径随速度 `clamp(ceil(|v|/16)+1,1,4)`（航弹≤2），跨块先加新票再延迟摘旧票。`/radar_munition status` 含租约与 AGM 票计数。基础高度仅在有逻辑弹时开（2 守护线程），空闲/停服关闭。`MunitionPredictions`/`FlightPredictionService` 冻结未接线。
+- 弹药/弹道/制导：`guidance/ munition/ munitions/ ordnance/ bread/ cannon/`；先读经验索引的 projectile 条目；`bread` 是仍在使用的生产代码，不按“旧代码”删除。逻辑弹 EVENT 票一张、租约按 owner 索引；旧 AGM 飞行票半径随速度 `clamp(ceil(|v|/16)+1,1,4)`（航弹≤2），跨块先加新票再延迟摘旧票。`/radar_munition status` 含租约与 AGM 票计数。基础高度仅在有逻辑弹时开（2 守护线程），空闲/停服关闭。`MunitionPredictions`/`FlightPredictionService` 冻结未接线。以后新增任何弹种（往 `MunitionTypes.CATALOG` 加定义）之前，必须先跑 EW-10 场景 1–2，把新弹种的数字贴进那张卡。
 - 航母/僚机/AI：`carrier/ wingman/ ai/ deadlystrike/`；`CarrierSession`、`FighterAirPilot`、`DsHooks`。致命打击设计参考 [旧设计说明](../../AGENTS_DEADLY_STRIKE.md)，其中历史“当前”状态需核对源码。
 - 船坞/蓝图/回收：`shipyard/ blueprint/ recycle/`；`ShipYardOps`、`FullShipIO`、`VS2ShipOps`。读边界约定中的存档/交易要求。
 - 界面/世界图：`client/`；`ShipYardScreen`、`AirborneFcrScreen`、`WorldMapEngine`。读 GUI 状态恢复经验，客户端类不得进入专用服路径。
