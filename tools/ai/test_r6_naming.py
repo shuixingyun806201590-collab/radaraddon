@@ -98,16 +98,15 @@ def main() -> None:
 
     base_zh, _, _ = load_pairs(git_show(ZH_REL))
     base_en, _, _ = load_pairs(git_show(EN_REL))
-    if set(zh) != set(base_zh):
-        extra = sorted(set(zh) - set(base_zh))
-        missing = sorted(set(base_zh) - set(zh))
-        fail(f"zh key set changed extra={extra[:8]} missing={missing[:8]}")
-    if set(en) != set(base_en):
-        extra = sorted(set(en) - set(base_en))
-        missing = sorted(set(base_en) - set(en))
-        fail(f"en key set changed extra={extra[:8]} missing={missing[:8]}")
+    # R6 must not remove or rename keys; later features may add keys.
+    missing = sorted(set(base_zh) - set(zh))
+    if missing:
+        fail(f"zh keys removed since baseline: {missing[:8]}")
+    missing = sorted(set(base_en) - set(en))
+    if missing:
+        fail(f"en keys removed since baseline: {missing[:8]}")
     checks += 2
-    print(f"ok key sets match baseline {BASELINE[:12]} zh={len(zh)} en={len(en)}")
+    print(f"ok no keys removed since baseline {BASELINE[:12]} zh={len(zh)} en={len(en)}")
     print(f"PASS {checks} R6 naming assertions")
 
 
