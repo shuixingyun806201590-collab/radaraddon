@@ -1,6 +1,6 @@
 # 新武器通用命名、剩余模型接入与转向喷气
 
-- 执行/构建负责人：GPT；基线 feat/naval-weapons-integration@14c0ffec，D:/5-naval-integration；源码提交待完成填写。独立审查未执行。
+- 执行/构建负责人：GPT；基线 feat/naval-weapons-integration@14c0ffec，D:/5-naval-integration；源码提交 cdfbfec9（已推 GitHub）。独立审查未执行。
 - 用户授权：13种导弹和2种水雷按指定中文名显示，按轻/中/重及用途设置游戏平衡；接入剩余六弹、模块投雷架和动画；修正P800转向喷气。保留既有ID/存档及此前工作。此前暂不覆盖三包的选择保持，先封存可安装包。
 - 范围：fleet注册/渲染/飞行适配/投雷装置、普通挂架装填、现有反辐射/空空能力入口、语言/配方/测试。仅必要薄适配接共享模块；不接管他会话破坏/EW/光电架构。
 - 已查技术卡TK-002及naval-model-integration：唯一FlightPublisher推进，过靶优先，不盲扫未知区块；真实依赖编译与实机验收分开。
@@ -43,3 +43,11 @@ rgm84_harpoon=中型反舰导弹；spike_nlos=轻型光学制导飞弹；p800_on
 4. 2/4/17段投雷轨道，连续两次脉冲、持续高电平、带雷拆段、出轨障碍、区块卸载、动画前/后存档重启、VS旋转与惯性；每次只出一雷，无复制/吞弹，入水后武装/回收符合原规则。
 5. 玩家/AI、容器/保护/唯一引爆与专用服注册/网络；客户端帧时间与服务器MSPT未测。
 - 当前未运行 Minecraft、CBC、VS 或专用服。构建与自动回归不作为上述验收通过证据。
+
+## 发布结果
+- 源码：cdfbfec9e71c55eb5d25893ae0d5c4e6562f7a60，feat/naval-weapons-integration，已推送 GitHub；以下文档提交不改变包内源码身份。
+- 最终 reobfJar --offline 与 sealCores 通过（1m41s，77条警告）。ZIP CRC通过，f/r/p三payload均在，FlightKernelWork/RadarKernelWork/PropagationChannelWork明文类均不在；比上一待安装包旧类缺失0、新类20。
+- 构建身份 commit=cdfbfec9e71c、dirty=false；58,838,004字节；SHA256 `f92e015daf249e9dbad04ed42a5a6e1452a1655b9fa30ff2f82f5ff169a2618c`。
+- 待安装包：`D:/5-naval-integration/build/pending-install/fleet-catalog-cdfbfec9/early-warning-1.0.0.jar`。该完整包已包含上一待安装包的馈源、舰空、水雷、KH38与此前整合基线；无需叠放多个radaraddon jar。
+- [发布清单](../releases/fleet-catalog-cdfbfec9.json)记录模型/语言/资源与协议。主357 / ext2 / optical5 / fleet8，双端必须同包完全退出后重开。
+- 海猴、TAOV2 Sea Power、2.3c均未覆盖；本轮只读核对三包仍为B1915CB3…，遵守用户此前“先保留待安装包”。专用服未运行/未部署，独立审查未运行。
