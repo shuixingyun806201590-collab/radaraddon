@@ -297,6 +297,7 @@ public class VsShipCache { public static int queries; public static final java.u
   public record CachedShip(long id,Vec3 pos,Vec3 vel,double dx,double dy,double dz,long updateTick){} }''')
 stub(B + 'world/ExistingBlockEntities', '''public class ExistingBlockEntities {
   public static net.minecraft.world.level.block.entity.BlockEntity get(net.minecraft.world.level.Level l,net.minecraft.core.BlockPos p){return l==null?null:l.bes.get(p);} }''')
+stub(B + 'torpedo/TorpedoExplosionEffects', '''public class TorpedoExplosionEffects { public static void particles(net.minecraft.server.level.ServerLevel l,net.minecraft.world.phys.Vec3 at,boolean water,float size){} public static void sound(net.minecraft.server.level.ServerLevel l,net.minecraft.world.phys.Vec3 at,float scale){} }''')
 stub(B + 'torpedo/TorpedoAcousticIndex', '''public class TorpedoAcousticIndex { public static int publishes, drops;
   public static void publish(net.minecraft.world.entity.Entity e,long ship){publishes++;} public static void drop(net.minecraft.world.entity.Entity e){drops++;} }''')
 
