@@ -100,6 +100,12 @@ public class FcrWeaponActionPacket {
                 return;
             }
 
+            // Kh-38MT launches only on an infrared lock from the targeting pod (its launcher refuses anything else);
+            // say so instead of a bare "发射失败".
+            if (hit.kind() == LaserPodRackScan.KIND_KH38MT) {
+                player.displayClientMessage(Component.literal("§eKh-38MT 需在光电吊舱里红外锁定后发射（进吊舱 → 热像 → F 锁定 → 开火）"), true);
+                return;
+            }
             boolean isArm = hit.kind() == 15;
             boolean isAaLauncher = hit.kind() == 21;
             boolean isOrdinance = LaserPodRackScan.isOrdinanceKind(hit.kind());
@@ -240,11 +246,14 @@ public class FcrWeaponActionPacket {
                 }
             }
             // 与 MissileGuidanceSystem FlightProfile 大致对齐的有效地速 (m/s ≈ blocks/tick * 20)
-            float speed = missileCruiseSpeedMps(hit.kind());
+            // Named fleet rounds share an old rack kind (15/17); their own range and speed decide the envelope.
+            com.yourname.radaraddon.fleet.FleetRound named = sl.getBlockEntity(pkt.rackPos)
+                    instanceof com.yourname.radaraddon.fleet.FleetLauncherBlockEntity launcher ? launcher.kind().round : null;
+            float speed = named != null && named.speed > 0 ? (float) (named.speed * 20.0) : missileCruiseSpeedMps(hit.kind());
             float etaSec = (float) Math.max(1.2, Math.min(480.0, range / Math.max(8f, speed)));
             if (hit.kind() == 8) etaSec *= 1.20f; // 攻顶弹道略长
             if (hit.kind() == 3 || hit.kind() == 4 || hit.kind() == 6 || LaserPodRackScan.isBombKind(hit.kind())) etaSec *= 1.15f;
-            float maxR = weaponMaxRange(hit.kind(), sl, pkt.rackPos);
+            float maxR = named != null && named.range > 0 ? (float) named.range : weaponMaxRange(hit.kind(), sl, pkt.rackPos);
             float minR = weaponMinRange(hit.kind());
             // 明显超射程 / 安全距离内：TOI 仍播完，但结局直接判未命中
             boolean preMiss = targetId != 0L && (range > maxR || (minR > 0 && range < minR));

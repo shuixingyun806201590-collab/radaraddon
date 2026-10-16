@@ -8,10 +8,18 @@ import net.minecraft.world.phys.Vec3;
 
 /** Radar fleet adapter. The shared missed-pass/contact rules still run before this method. */
 public final class FleetRadarGuidance {
- private static final String ACQUIRED="FleetRadarCourseAcquired";
+ private static final String ACQUIRED="FleetRadarCourseAcquired",SINCE="FleetRadarCourseSince";
+ /** Course-acquisition window, ticks from the first guided tick (launch for a cued round, first emitter lock for
+  *  an anti-radiation round that finds its emitter mid-flight; from launch it was judged missed before it looked). */
+ static final int WINDOW=140;
  private FleetRadarGuidance(){}
  public static boolean acquiring(Entity e){
-  return FleetRound.of(e)!=null&&!e.getPersistentData().getBoolean(ACQUIRED)&&age(e)<140;
+  return FleetRound.of(e)!=null&&!e.getPersistentData().getBoolean(ACQUIRED)&&guidedAge(e)<WINDOW;
+ }
+ private static int guidedAge(Entity e){
+  var n=e.getPersistentData();
+  if(!n.contains(SINCE)){var r=FleetRound.of(e);return r!=null&&r.antiRadiation()?0:age(e);}
+  return age(e)-(int)n.getLong(SINCE);
  }
  private static int age(Entity e){return e instanceof FleetCruisemissileEntity f?f.flightAge():e instanceof SpikeTvguidedEntity s?s.flightAge():e.tickCount;}
  public static void continueCommand(Entity e){
@@ -27,7 +35,9 @@ public final class FleetRadarGuidance {
   Vec3 pos=MunitionKinematics.worldPos(e),velocity=MunitionKinematics.worldDelta(e),los=target.subtract(pos);
   Vec3 relative=velocity.subtract(targetVelocity.scale(1.0/20));
   if(FleetAimCommand.acquired(los.x,los.y,los.z,relative.x,relative.y,relative.z))e.getPersistentData().putBoolean(ACQUIRED,true);
-  if(!e.getPersistentData().getBoolean(ACQUIRED)&&age(e)>=140){SeekerGLimit.markOvershoot(e);FlightPublisher.hold(e);return;}
+  var data=e.getPersistentData();
+  if(!data.contains(SINCE))data.putLong(SINCE,FleetRound.of(e).antiRadiation()?age(e):0);
+  if(!data.getBoolean(ACQUIRED)&&guidedAge(e)>=WINDOW){SeekerGLimit.markOvershoot(e);FlightPublisher.hold(e);return;}
   double distance=los.length();boolean terminal=distance<120;
   var profile=FleetRound.of(e).profile();
   // Initial climb can have negative closing speed without having passed the target.

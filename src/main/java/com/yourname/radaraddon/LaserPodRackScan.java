@@ -378,6 +378,8 @@ public final class LaserPodRackScan {
     /** GPS / 精确制导任务可绑定：JDAM/复合制导/钻地、核航弹、滑翔、巡航/核巡航、AGM、反辐射。非制导航弹见 {@link #isDumbBombKind}。 */
     public static boolean isPgWeaponKind(byte kind) {
         if (isDumbBombKind(kind)) return false;
+        // Kh-38MT needs the pod's own infrared lock at release (FleetLauncherBlockEntity); a GPS leg can never fire it.
+        if (kind == KIND_KH38MT) return false;
         return isJdamKind(kind) || isAgmKind(kind) || isArmKind(kind)
                 || isCruiseKind(kind)
                 || isBombKind(kind)

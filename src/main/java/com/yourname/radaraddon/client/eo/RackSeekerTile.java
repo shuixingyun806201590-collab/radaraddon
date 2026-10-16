@@ -44,7 +44,9 @@ public final class RackSeekerTile {
 
     private static BlockPos rack;
     private static String label = "";
-    private static boolean slaved, controlling, sessionOurs, acquirePending;
+    private static boolean slaved, controlling, sessionOurs, acquirePending, aimDirty;
+    /** Server zoom matching the tile's narrow head: the server sizes the sensor (resolution, gate) from it. */
+    private static final float ZOOM = FOV / 70f;
     private static float yaw, pitch;
     private static long lastAimMs;
     private static boolean wasF, wasG;
@@ -61,6 +63,7 @@ public final class RackSeekerTile {
         if (rack == null) { say(mc, "§e选中挂架没有导引头"); return; }
         if (slaved) { say(mc, "§7吊舱随动中：在吊舱里锁定和发射"); return; }
         controlling = !controlling;
+        aimDirty = controlling; // first uncage tells the server where the head points
         if (controlling && (!sessionOurs || !rack.equals(EoClientSession.position()))) { EoClientSession.beginSubview(rack); sessionOurs = true; }
         say(mc, controlling ? "§a导引头接管：鼠标转动  F 锁定  开火键发射  I 释放" : "§7导引头释放（保持锁定）");
     }
@@ -70,6 +73,7 @@ public final class RackSeekerTile {
         if (!controlling()) return false;
         if (Minecraft.getInstance().screen != null) return true;
         float k = FOV / 70f;
+        if (dYawDeg != 0 || dPitchDeg != 0) aimDirty = true;
         yaw = RackSeekerMath.clamp(yaw + (float) (dYawDeg * k));
         pitch = RackSeekerMath.clamp(pitch + (float) (dPitchDeg * k));
         return true;
@@ -110,7 +114,11 @@ public final class RackSeekerTile {
         if (slaved && sessionOurs) { endOwnSession(); controlling = false; }
 
         if (!frame(mc)) return;
-        if (slaved) {
+        EoStatePacket held = controlling() ? EoClientSession.state() : null;
+        boolean following = held != null && held.aim != null && !aimDirty
+                && ("TRACKING".equals(held.trackState) || "MEMORY".equals(held.trackState));
+        if (slaved || following) {
+            // Slaved to the pod, or the head's own track: the head follows the target instead of re-aiming it.
             EoStatePacket s = EoClientSession.state();
             if (s != null && s.aim != null) {
                 float[] a = RackSeekerMath.angles(arr(fwd), arr(right), arr(up), arr(s.aim.subtract(eye)));
@@ -123,15 +131,20 @@ public final class RackSeekerTile {
 
         if (controlling()) {
             long now = System.currentTimeMillis();
-            if (EoClientSession.ready() && now - lastAimMs >= 100) { EoClientSession.sendAim(yaw, pitch, .28f); lastAimMs = now; }
+            // Only real slewing re-aims the head: a periodic resend kept the server in manual mode and the head
+            // never followed its own track (lost once the jet turned the target out of the gate).
+            if (EoClientSession.ready() && aimDirty && now - lastAimMs >= 100) {
+                EoClientSession.sendAim(yaw, pitch, ZOOM); lastAimMs = now; aimDirty = false;
+            }
             if (acquirePending && EoClientSession.ready()) { EoClientSession.action(EoAction.ACQUIRE_WEAPON); acquirePending = false; }
             boolean f = EoKeys.down(EoKeys.TRACK), g = EoKeys.down(EoKeys.UNTRACK);
-            if (f && !wasF && EoClientSession.ready()) {
+            boolean fPressed = EoKeyLatch.consume(EoKeys.TRACK) || f && !wasF;
+            if (fPressed && !EoClientSession.ready()) say(mc, "§e导引头会话连接中，稍后再锁定");
+            else if (fPressed) {
                 EoStatePacket st = EoClientSession.state();
-                boolean held = st != null && ("TRACKING".equals(st.trackState) || "ACQUIRING".equals(st.trackState)
-                        || "MEMORY".equals(st.trackState));
-                if (held) EoClientSession.action(EoAction.UNTRACK);
-                else { EoClientSession.sendAim(yaw, pitch, .28f); EoClientSession.action(EoAction.TRACK); acquirePending = true; }
+                // Only an established track is released; a slow far capture or memory is restarted, not cancelled.
+                if (st != null && "TRACKING".equals(st.trackState)) EoClientSession.action(EoAction.UNTRACK);
+                else { EoClientSession.sendAim(yaw, pitch, ZOOM); aimDirty = false; EoClientSession.action(EoAction.TRACK); acquirePending = true; }
             }
             if (g && !wasG && EoClientSession.ready()) EoClientSession.action(EoAction.UNTRACK);
             wasF = f; wasG = g;
@@ -170,7 +183,15 @@ public final class RackSeekerTile {
     }
 
     private static void stop() {
-        endOwnSession(); controlling = false; acquirePending = false; rack = null; eye = null; look = null;
+        endOwnSession(); controlling = false; acquirePending = false; aimDirty = false; rack = null; eye = null; look = null;
+    }
+
+    /** The server closed this rack's seeker session. @return true when the packet was ours. */
+    public static boolean onServerExit(BlockPos pos) {
+        if (rack == null || pos == null || !pos.equals(rack) || !sessionOurs) return false;
+        endOwnSession(); controlling = false; acquirePending = false; aimDirty = false;
+        say(Minecraft.getInstance(), "§7导引头会话已结束，按 I 重新接管");
+        return true;
     }
 
     // ---- drawing ----
@@ -245,6 +266,17 @@ public final class RackSeekerTile {
         EoTgpHud.text(g, font, mode, mx, my, modeC);
 
         drawGimbal(g, x + inset, y + size - inset - Math.max(8, Math.round(size * 0.12f)), size);
+
+        if (controlling() && Math.hypot(yaw, pitch) > RackSeekerMath.WEAPON_LOCK) {
+            String lim = "超出弹上锁定角";
+            EoTgpHud.cautionBadge(g, font, lim, x + (size - font.width(lim)) / 2, y + Math.round(size * 0.70f));
+        }
+        // Why a press did not lock (far data still loading, too small, capture failed): never a silent SRCH.
+        if (s != null && s.reason != null && !s.reason.isEmpty() && !tracking && !slaved) {
+            String why = s.reason;
+            while (why.length() > 1 && font.width(why) > size - inset * 2) why = why.substring(0, why.length() - 1);
+            EoTgpHud.text(g, font, why, x + inset, y + inset + font.lineHeight + 1, EoTgpHud.CAUTION);
+        }
 
         String range = "— km";
         if (locked && s != null && s.aim != null && eye != null) {

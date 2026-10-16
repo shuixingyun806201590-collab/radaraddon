@@ -44,6 +44,8 @@ public final class LaserPodTrackClient {
         public long startMs;
         public int durationMs;
         public Vec3 localPoint;
+        /** Consecutive identification samples that missed; a far, tiny hull under a moving box gets a few. */
+        int misses;
 
         Track(long shipId) {
             this.shipId = shipId;
@@ -163,6 +165,8 @@ public final class LaserPodTrackClient {
         if (hit == 0L) {
             if (LaserPodClientController.isActive() && !MissileChaseCamController.isMitlSteer()) {
                 LaserPodClientController.onFeedback("§c准星内无目标");
+            } else if (MissileChaseCamController.isMitlSteer() && mc.player != null) {
+                mc.player.displayClientMessage(net.minecraft.network.chat.Component.literal("§c框内无可锁定的船（超出视距的船在此视角不可见）"), true);
             }
             return;
         }
@@ -203,7 +207,8 @@ public final class LaserPodTrackClient {
                 Vec3 direction = MissileChaseCamController.isMitlSteer()
                         ? MissileChaseCamController.trackReticleDirection()
                         : Vec3.directionFromRotation(mc.gameRenderer.getMainCamera().getXRot(), mc.gameRenderer.getMainCamera().getYRot());
-                if (pickVsShip(origin, direction) != t.shipId) { dead.add(t.shipId); continue; }
+                if (pickVsShip(origin, direction) != t.shipId) { if (++t.misses >= 4) { dead.add(t.shipId); continue; } }
+                else t.misses = 0;
             }
             if (!t.locked && now - t.startMs >= t.durationMs) {
                 t.locked = true;

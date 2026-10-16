@@ -1250,9 +1250,12 @@ public class MissileGuidanceSystem {
                 || BreadMissileVsSafety.isSameAsLaunchShip(missile, missile.getPersistentData().getLong("target_ship"))
                 || BreadMissileVsSafety.isSameAsLaunchShip(missile, missile.getPersistentData().getLong("ai_target_ship"));
         boolean canDetonate = armed && !ownHull;
+        com.yourname.radaraddon.fleet.FleetRound namedRound = com.yourname.radaraddon.fleet.FleetRound.of(missile);
         boolean aam = className.contains("closemissile") || className.contains("farmissile")
                 || className.contains("antiairmissiletanshe")
-                || AamKind.isVlsSamName(className);
+                || AamKind.isVlsSamName(className)
+                // Named AAMs (AIM-54C / AIM-260A / R-37M) fly as fleet entities: same AAM fuse and decoy rules.
+                || namedRound != null && namedRound.airToAir();
         // 挂架冷发射：自由落体 / 哑弹期间禁止 MGS 转向与推力（否则会 setNoGravity+thrust 抵消 DropSafe）
         if (aam && (AamDropSafe.isDud(missile) || AamDropSafe.inFreefall(missile))) {
             if (AamDropSafe.inFreefall(missile)) {

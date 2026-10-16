@@ -116,6 +116,12 @@ public class AirborneRackFirePacket {
                 player.displayClientMessage(Component.literal(deny), true);
                 return;
             }
+            // Kh-38MT launches only on an infrared lock from the targeting pod (its launcher refuses anything else);
+            // say so instead of a bare "发射失败".
+            if (hit.kind() == LaserPodRackScan.KIND_KH38MT) {
+                player.displayClientMessage(Component.literal("§eKh-38MT 需在光电吊舱里红外锁定后发射（进吊舱 → 热像 → F 锁定 → 开火）"), true);
+                return;
+            }
             boolean isArm = hit.kind() == 15;
             boolean isAa = hit.kind() == 21;
             boolean isRocket = LaserPodRackScan.isRocketKind(hit.kind());

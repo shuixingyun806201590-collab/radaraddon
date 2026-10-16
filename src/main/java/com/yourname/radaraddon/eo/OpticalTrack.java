@@ -5,6 +5,8 @@ import net.minecraft.world.phys.Vec3;
 /** No world access: a remembered target can only extrapolate the last real observation. */
 public final class OpticalTrack {
     public static final long FRESH_TICKS = 5, MEMORY_TICKS = 20, ACQUIRE_TICKS = 6;
+    /** Lowest quality a measurement may report as clear; below it {@code measured} gives the real reason. */
+    public static final double MIN_QUALITY = .1;
     private final long acquireTicks, memoryTicks;
     private OpticalObservation last;
     private OpticalTargetRef candidate;
@@ -35,7 +37,7 @@ public final class OpticalTrack {
     }
     public static boolean usable(OpticalObservation o, long now) {
         return o != null && o.target() != null && o.visibility() != null && o.visibility().clear()
-                && Double.isFinite(o.quality()) && o.quality() >= .1
+                && Double.isFinite(o.quality()) && o.quality() >= MIN_QUALITY
                 && now >= o.tick() && now - o.tick() <= FRESH_TICKS;
     }
     private static boolean sameObject(OpticalTargetRef a, OpticalTargetRef b) {
@@ -43,7 +45,8 @@ public final class OpticalTrack {
         return switch (a.kind()) {
             case SHIP -> a.shipId() == b.shipId();
             case ENTITY, MUNITION -> java.util.Objects.equals(a.entityId(), b.entityId());
-            case WORLD_POINT -> a.point().distanceToSqr(b.point()) <= 1;
+            // Two samples of the same ground spot from a moving carrier differ by more than a block at range.
+            case WORLD_POINT -> a.point().distanceToSqr(b.point()) <= 4;
         };
     }
     public OpticalTrackState state(long now) {

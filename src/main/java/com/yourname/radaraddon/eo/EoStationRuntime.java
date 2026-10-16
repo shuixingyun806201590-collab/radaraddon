@@ -33,6 +33,8 @@ public final class EoStationRuntime {
     private String reason="", weaponState="未截获";
     private long manualUntil=-1, resumeUntil=-1;
     private long lastTick=-1, lastAcquireRequest=-100, acquisitionUntil;
+    /** First ground spot seen during a capture; the line of sight holds on it while the carrier moves. */
+    private Vec3 acquirePin;
     private BlockPos seekerRack;
     private WeaponLaunchContext launch;
     public final EoMetrics metrics=new EoMetrics();
@@ -66,8 +68,8 @@ public final class EoStationRuntime {
             pod.setZoom(p.zoom());
         }
         switch(p.action()){
-            case TRACK -> {if(level.getGameTime()-lastAcquireRequest>=2){launch=null;weaponState="等待新目标捕获确认";acquiring=true;acquisitionUntil=level.getGameTime()+80;lastAcquireRequest=level.getGameTime();reason="捕获中";}}
-            case UNTRACK -> {track.clear();seeker.clear();launch=null;weaponState="未截获";seeking=false;acquiring=false;resumeTarget=null;reason="";pod.setChanged();}
+            case TRACK -> {if(level.getGameTime()-lastAcquireRequest>=2){launch=null;weaponState="等待新目标捕获确认";acquiring=true;acquisitionUntil=level.getGameTime()+80;lastAcquireRequest=level.getGameTime();acquirePin=null;reason="捕获中";}}
+            case UNTRACK -> {acquirePin=null;track.clear();seeker.clear();launch=null;weaponState="未截获";seeking=false;acquiring=false;resumeTarget=null;reason="";pod.setChanged();}
             case LASER -> {laseRequested=pod.eoCanIlluminate()&&!laseRequested;launch=null;weaponState="照射状态更新中";pod.setChanged();if(!laseRequested)OpticalLaserSources.remove(level,sourceId);if(!pod.eoCanIlluminate())reason="此导引头没有激光照射器";}
             case CHANNEL -> {channel=channel==OpticalChannel.TV?OpticalChannel.THERMAL:OpticalChannel.TV;pod.setChanged();seeker.clear();launch=null;weaponState="重新观测中";sight=null;reason="切换通道，重新观测";}
             case RECENTER -> {track.clear();seeker.clear();launch=null;weaponState="未截获";acquiring=false;resumeTarget=null;desiredWorld=pod.eoDirection(0,35);pod.setChanged();}
@@ -106,6 +108,8 @@ public final class EoStationRuntime {
         Vec3 origin=pod.eoOrigin();
         Vec3 estimate=track.estimate(now);
         if(estimate!=null&&!acquiring&&now>manualUntil)desiredWorld=estimate.subtract(origin).normalize();
+        // Capturing a ground spot from a moving carrier: hold the line on the first sampled spot, not a fixed bearing.
+        if(acquiring&&acquirePin!=null&&now>manualUntil)desiredWorld=acquirePin.subtract(origin).normalize();
         pod.eoSlewToward(desiredWorld,6f);
         origin=pod.eoOrigin(); // The physical optical tip moves with the just-updated gimbal.
         if(((now+pod.getBlockPos().asLong())&1L)==0){
@@ -130,9 +134,21 @@ public final class EoStationRuntime {
             else {sight=OpticalVisibilityService.acquire(level,origin,look,5000,channel,own,sensorSpec());metrics.measurements++;}
             if(sight.visibility().visibility()==OpticalVisibility.UNKNOWN)metrics.unknown++;
             if(acquiring){
-                if(track.acquire(sight,now)){acquiring=false;seeking=true;seeker.clear();reason="目标跟踪已建立";pod.setChanged();}
-                else if(now>acquisitionUntil){acquiring=false;reason="捕获失败，保留原跟踪";}
-                else reason=OpticalReasons.explain(sight.visibility().reason());
+                if(track.acquire(sight,now)){acquiring=false;acquirePin=null;seeking=true;seeker.clear();reason="目标跟踪已建立";pod.setChanged();}
+                else if(now>acquisitionUntil){
+                    acquiring=false;acquirePin=null;
+                    String why=OpticalReasons.explain(sight.visibility().reason());
+                    reason="捕获失败，保留原跟踪"+(why==null||why.isEmpty()?"":"："+why);
+                    // The HUD keeps a short line; a failed press must be seen even when the pod view is busy.
+                    if(session.operator()!=null){ServerPlayer p=level.getServer().getPlayerList().getPlayer(session.operator());
+                        if(p!=null)p.displayClientMessage(net.minecraft.network.chat.Component.literal(reason),true);}
+                }
+                else{
+                    reason=OpticalReasons.explain(sight.visibility().reason());
+                    if(acquirePin==null&&OpticalTrack.usable(sight,now)&&sight.target().kind()==OpticalTargetKind.WORLD_POINT)acquirePin=sight.position();
+                    // Far terrain/hulls are still being read: give the capture time instead of failing the press.
+                    if(sight.visibility().visibility()==OpticalVisibility.UNKNOWN&&acquisitionUntil-now<10&&now-lastAcquireRequest<200)acquisitionUntil=now+10;
+                }
             }
             OpticalObservation visible=track.target()==null?sight:(track.valid(now)?track.observation():null);
             if(visible!=null&&visible.position()!=null)pod.eoSetObservation(visible.position(),origin.distanceTo(visible.position()),track.valid(now)?track.target().shipId():0,false);

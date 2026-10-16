@@ -6,6 +6,8 @@ package com.yourname.radaraddon.client.eo;
  */
 public final class RackSeekerMath {
     public static final float LIMIT = 60f;
+    /** The weapon's own lock gate from boresight (server updateWeapon); beyond it a lock only cues the round. */
+    public static final float WEAPON_LOCK = 40f;
 
     private RackSeekerMath() {}
 

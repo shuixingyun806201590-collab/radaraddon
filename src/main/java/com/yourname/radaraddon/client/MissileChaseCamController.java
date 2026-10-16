@@ -1057,7 +1057,9 @@ public final class MissileChaseCamController {
         if (boxAltHeld || trackedShipId == 0L || mc.level == null) return;
         Vec3 pos = trackedSurfaceWorld();
         if (pos == null) {
-            trackedShipId = 0L;
+            // The ship left the client's view: hold its last point (lastWorldAim) and say so, never drop silently.
+            trackedShipId = 0L; trackedSurfaceLocal = null;
+            if (mc.player != null) mc.player.displayClientMessage(net.minecraft.network.chat.Component.literal("§e目标船超出视距，保持最后位置"), true);
             return;
         }
         lastWorldAim = pos;
@@ -1114,6 +1116,9 @@ public final class MissileChaseCamController {
         if (mc.level == null) return dir;
         Vec3 to = from.add(dir.scale(2048.0));
         Vec3 hit = WorldShipRayClip.hitOrEnd(mc.level, from, to, 0L);
+        // Nothing loaded here under the box (beyond the client's view): steer by direction only. Freezing the
+        // ray's end as a world point sent the round to a phantom spot 2 km out.
+        if (hit.distanceToSqr(to) < 1.0e-6) { lastWorldAim = null; return dir; }
         lastWorldAim = hit;
         Vec3 aim = hit.subtract(from);
         return aim.lengthSqr() > 1.0e-8 ? aim.normalize() : dir;
