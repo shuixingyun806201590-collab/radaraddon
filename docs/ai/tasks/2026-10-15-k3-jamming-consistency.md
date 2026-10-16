@@ -4,7 +4,7 @@
 > 零返工一次通过 +10 分（[scoreboard](../scoreboard.md)）。报告与事实不符、删验收、没推送说推送，扣分比返工重。
 > **本卡只让内核、显示、锁定读同一份"束内/烧穿"结论，不改任何干扰数值。** 主瓣/旁瓣、烧穿进内核是 K6（1.2）的事。
 
-- 状态：代码审查**修后合**（2026-10-16 Opus；两处中，执行者修，审查者复审一次）；`k3-jam-consistent@682a946` 未合整合线，未部署
+- 状态：**复审通过，已合 `integrate-20261014@b581de5`**（2026-10-16 Opus）；未部署；游戏内 a–g 运行待验
 - 来源：策划卡 [PL-005](../plans/PL-005-radar-core-20261015.md) K3（用户 2026-10-15 拍板：K1–K3 在 1.1 期间开；先选"显示读内核"）
 - 执行：Grok 4.7 / xhigh（本机）；允许替代：无
 - 准入：**K1 已合进整合线**（[K1 黄金场景测试](2026-10-15-k1-radar-golden-tests.md) 在树上且全绿）；本机 D:/5 能 `compileJava --offline`、`reobfJar --offline`（含 sealCores）、能进游戏（要两名玩家或一名玩家 + 一艘带吊舱的船）、能推送 GitHub；做不到不许接
@@ -119,7 +119,7 @@ static boolean burnLamp(RadarJamVerdict v, boolean targetBurn)
 - 游戏内检查项（交整合卡清单；A 船装吊舱开压制，B 是被压的一方）：a) A 指定 B 的雷达、B 距 A 300 格且在束内：B 搜索屏 JAM、敌方点消失；B 跟踪雷达 STT 点 A 的船锁不上；B 已有的锁 5 秒内掉；B 机载雷达点锁也锁不上。b) B 距 A 1000 格（束外）再指定：B 屏不显示 JAM，A 的船照常显示、照常能锁，距离与没开干扰时一样。c) A 以高接近率冲向 B（HDN）：B 屏上 A 的船照常显示，锁保持，BT 灯亮。d) 不开干扰，B 跟踪雷达锁一条 200 格内高速冲来、没做 39 机动的船：BT 灯亮。e) B 的飞机飞进敌方地面干扰站罩（离站 100–480 格）：机载屏 JAM、锁不上；同 IFF 的站或离站 80 格内：不 JAM、目标不变淡。f) B 的舰载搜索雷达停在敌方地面站罩里：不 JAM，目标距离与站外一样。g) `/radarsight` 的雷达火花与屏上 JAM 同步。
 
 ## 5 自检（交付前逐条勾）
-- [x] 已推送 `origin/k3-jam-consistent`：`3f7ae3019a3823353c84e8c70f0e52e632b068ab`、`ae549122d6307a5d632df414eab4cf06040c9bc7`、`682a946355987b344d11e076f2df247fcb6e99b0`
+- [x] 已推送 `origin/k3-jam-consistent`：`3f7ae3019a3823353c84e8c70f0e52e632b068ab`、`ae549122d6307a5d632df414eab4cf06040c9bc7`、`682a946355987b344d11e076f2df247fcb6e99b0`、返修 `e67a80e399534500522330a5bcc32e9d1a35fdb9`
 - [x] 开工基线写在第 6 段
 - [x] 编译通过（命令 + 输出末几行在第 6 段）
 - [x] K1 黄金 PASS 2254；本卡测试 PASS。第 2 个提交后没有单独再跑黄金（内核公式没改）。失败：无
@@ -191,6 +191,13 @@ K1 黄金：`PASS 2254 cases, 9 scenarios, compile 1.671 s, run 6.286 s`，sha25
 
 `git diff --stat cd17eec...HEAD`：19 个文件，+1568 / −124。动的是三个雷达方块实体、`EwBurnThrough.lockBurn`、`RadarSightServer` 火花和 HDN、`SensorPlatform.collectJams`、`SensorScanOps`、内核结论与规则、本卡测试。没有改 `JammingRegistry`、`EwJamSpot`、`EwJamEval`、`GroundEwIndex`、`AiGroundEwIndex`、干扰机、AI、僚机、导引头、包字段或杂波 `ranges`。
 
+审查返修（2026-10-16，第 8 段中-1、中-2）：`e67a80e399534500522330a5bcc32e9d1a35fdb9`，已推 `k3-jam-consistent`。未合整合线，未部署。
+
+- 中-1：`performScan` 在 `addEoContacts` 之前调用 `SensorScanOps.ensureSuppressedContact`。`suppressed(lastJam)` 且结果里没有 `jammed` 目标时，补 `AirborneRadarTarget(0, radarPos+120000, 距离 120000, jammed)`。HDN 不是 suppressed，不补。已有 jammed 目标时不补第二个。
+- 中-2：`unlock()` 把 `lastJam` 清成 `NONE`、`lastTargetBurn` 清成 false。`lock()` 因 suppressed 被拒时先把 `lastJam` 清回 `NONE` 再 return。
+- 原有断言没改。新断言：空列表加束内非 HDN 结论后恰有一个 id 0、距离 120000、jammed 的目标；HDN 空列表不加；已有 jammed 目标不加第二个。输出多一行 `suppressed empty scan keeps one jammed contact`，仍是 `PASS k3 jam` 和 `PASS old jam demo`。
+- `compileJava --offline`：`BUILD SUCCESSFUL in 1m 2s`。K1 黄金仍 `PASS 2254`，sha256 `79a0cd001030514f3933cd912be986eb5b8e0f1fd4468766898adb3898c4dab7`。游戏内 a–g 仍是运行待验。
+
 ## 7 风险与未知
 - **玩家能感到的行为变化**（都是"显示读内核"的直接结果，写卡人建议接受，待用户确认）：STT 在束内不再能先锁上（原注释"v3.5 STT 不受干扰"作废）；机载雷达在束内不再能锁住标了 JAM 的目标；HDN 时机载屏不再藏目标；BT 灯开始会亮；舰载雷达在敌方地面站罩里不再被内核压噪；吊舱指定束长外的雷达不再在瞄准点附近压噪；跟踪雷达在束内时跟踪角按 15° 算质量（以前按 30°，反正都在掉锁）。
 - **导引头仍走旧噪声**：PITBULL 查询照旧按"瞄准点为心的球"压噪，与雷达屏不一致。按范围留给 K6 或导引头卡（GPT 6 Astra）。AI 选目标、僚机、AAM 导引头、AI 机炮也还读老规则（第 2 段列表）。
@@ -233,3 +240,5 @@ K1 黄金：`PASS 2254 cases, 9 scenarios, compile 1.671 s, run 6.286 s`，sha25
    - 低（不阻塞，记录）：跟踪雷达有锁时每 tick `refreshJam` 两次（`:350` 与 `:594`），可复用；机载每 tick 重建 `ScanContext`+查询算一次结论，成本小，K6 再收；僚机走 `fillAirborne` 后内核噪声也吃覆盖门（第 6 段已披露，属第 3 段 C 的直接结果，接受）。
 6. **试合并**：对 `integrate-20261014@03d7cca`（已含 FX-01 A）`merge-tree` 无冲突；整合线新增全在 `destruction/`，与本卡无交集。在合并后的树上重跑：PASS k3 jam、PASS old jam demo、K1 黄金 PASS 2254。
 **结论：修后合**。执行者 Grok 4.7 在 `k3-jam-consistent` 上加一个提交修中-1、中-2（不改测试已有断言；中-1 可在测试里给 `toAirborne`/后处理加一条"束内空天仍有 jammed 目标"的断言，做不到就在游戏项 a 里补一句看雪花），`compileJava --offline` 通过后贴第 6 段；我复审该提交，过了即合整合线。
+
+**复审 2026-10-16 Claude Opus 5.5：通过，已合整合线。** 返修 `e67a80e` 只改中-1、中-2：`SensorScanOps.ensureSuppressedContact` 在 `addEoContacts` 前补假目标，HDN 不补、已有 jammed 不重复；跟踪 `unlock()` 清 `lastJam/lastTargetBurn`，`lock()` 被拒清回 `NONE`。新断言三条直接调生产方法；原断言未动。执行者 `compileJava --offline` 通过、K1 黄金哈希不变。合并 `integrate-20261014@b581de5`（`--no-ff`，基于 `74355ba`），合后树本机重跑：PASS k3 jam、PASS old jam demo、K1 黄金 PASS 2254、K2 clutter/stats PASS、`test_weapon_destruction.py` PASS 3186。下一次部署（Grok 4.6）要含本合并并做游戏项 a–g；行为变化按第 7 段"已定"口径看，不当回归。

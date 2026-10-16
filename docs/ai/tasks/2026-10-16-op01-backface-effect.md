@@ -4,7 +4,7 @@
 > 报告与事实不符、删验收、没推送说推送，扣分比返工重。效果演示页：https://claude.ai/artifact/PXCqiwy6ZXH1eaVkxSukRx（私有，用户可截图转交）。
 > 本卡是 Minecraft 1.20.1 Forge 模组的游戏玩法：体素方块破坏任务的一个附加阶段、一组粒子特效和一个网络包。所有数值都是游戏平衡用的抽象值。
 
-- 状态：代码审查 **修后合**（2026-10-16 Fable：一处必改——船域实体判定要用船的当前变换；改完复看 `BackfaceEffect` 一处即可），编译待 Grok
+- 状态：`114d4bb` **compileJava 通过**（2026-10-16 Grok，47s）；合后桩测 PASS 3235 + 协议 7；测试包 `ca26eac` 仅 EW-TEST-FX01，**未部署三包**。游戏项①–⑦ 引爆未运行（见第 6 段）。Astra 入射轴/命中面阻塞见第 8 段，叠 [FX-02](2026-10-16-fx02-impact-snapshot.md)
 - 来源：用户 2026-10-16 提出新玩法，Opus 出设计与演示页，用户确认：受影响对象 = LivingEntity（含玩家）+ 低韧性方块；触发门槛 power ≥ 13；同船实体照常计算
 - 执行：Claude Opus 5.5 / 最高（全部代码，含特效与效果——用户 2026-10-16 指定由 Opus 操刀 + 纯函数/任务级测试）；编译与游戏实测：Grok 4.6 / xhigh；允许替代：无
 - 准入：执行者能推送 GitHub；编译者能在 D:/5 `compileJava --offline` 并进复制实例
@@ -106,12 +106,50 @@
 - 游戏内（复制实例，不碰三包；弹种威力与层数按第 2 段层数表配）：①power 12 的弹种（如空对地导弹 AGM-1）打 4 层铁 → 不触发；②power 18 的弹种（航空炸弹）打 4 层铁舱壁，舱内放村民、玻璃、羊毛、木板、铁块 → 背面亮面、粒子锥、扩散环可见，R 内村民受数值并反胃、被推开，低韧性方块碎，铁块不动，R 外不受影响；③同一弹种打 3 层铁 → 被核心整叠打通、不触发；④隔一道墙的村民不受影响；⑤船航行中命中，特效贴着船；⑥日志该行有 `bf=R/k`；⑦单发与 4 发连发各记一次帧时间，无明显卡顿。
 
 ## 5 自检（交付前逐条勾）
-- [x] 已推送，提交号：`op01-backface@20954b2`（基线 `fix-blast-20261015@141a29b`）
-- [ ] 编译通过（命令 + 输出末几行）——待 Grok 4.6（本机无 Forge 依赖，未编译）
-- [x] `test_weapon_destruction.py` 全过：`PASS 3233`（原 3184 + OP-01 49）＋ `PASS munition network contract: protocol 7, message 1 = BackfaceFxPacket`；两个反例演示输出见第 6 段
+- [x] 已推送，提交号：`op01-backface@114d4bb`（含 FX-01 A `9532c5e`）
+- [x] 编译通过：`D:/5-op01` detach `114d4bb` `./gradlew compileJava --offline --rerun-tasks`（干净，无编译修复）
+- [x] `test_weapon_destruction.py` 合后树全过：`PASS 3235` ＋ `PASS munition network contract: protocol 7, message 1 = BackfaceFxPacket`；`test_destruction_drops.py` `PASS 6`
 - [x] 新注册的粒子类型、贴图、协议号写进第 6 段
 
+`D:/5-op01@114d4bb` `compileJava --offline --rerun-tasks` 末行：
+
+```
+    private static void initServerLevelAccess(ClassLoader cl) {
+                        ^
+注: 某些输入文件使用或覆盖了已过时的 API。
+注: 有关详细信息, 请使用 -Xlint:deprecation 重新编译。
+注: 某些输入文件使用了未经检查或不安全的操作。
+注: 有关详细信息, 请使用 -Xlint:unchecked 重新编译。
+77 个警告
+
+BUILD SUCCESSFUL in 47s
+1 actionable task: 1 executed
+```
+
 ## 6 结果（执行者填）
+**2026-10-16 Grok 4.6：编译通过；合后桩测 PASS 3235 + 协议 7；测试包 `ca26eac`（`cd17eec`+`114d4bb`）仅进 EW-TEST-FX01，munition=7；游戏项①–⑦ 引爆未运行。未部署三包，未推送 integrate。**
+
+### 编译 / 测试包 / 桩测
+- 编译：独立 worktree `D:/5-op01` detach `114d4bbf264f79fbd1336164ded2e95b4bc7e700`，未改源码。末行见第 5 段。
+- 本地测试包：`D:/5-fx-test` 重置 `integrate-20261014@cd17eec` 后 merge `114d4bb` → `ca26eac9db02`（parents `cd17eec` `114d4bb`，不推送）。merge-tree 无冲突。`reobfJar --offline` 含 `sealCores`：`BUILD SUCCESSFUL in 3m 4s`。
+- 产物：`early-warning-1.0.0.jar` 58533976 字节 SHA256 `9B1EC173DB4E090C2BE72B66845077F3C12371BB8B22951D90F484EAD69B610B`。`radaraddon/build.properties`：`version=1.0.0` `commit=ca26eac9db02` `dirty=false` `built=2026-10-16T01:29:48.816068Z`。源码 `MunitionNetwork VERSION="7"`。已覆盖 `EW-TEST-FX01`（`D:/5-tests/FX01-instance/mods/`）。三包未写。
+- 合后树 `python tools/ai/test_weapon_destruction.py`：
+```
+PASS 3235 actual-job/math/codec assertions; cells=1653 upper/lower=1.0144364422268852 front/back=4.32446615564503
+PASS munition network contract: protocol 7, message 1 = BackfaceFxPacket
+```
+- `python tools/ai/test_destruction_drops.py`：`PASS 6 destruction drops`
+
+### 游戏内 ①–⑦（`EW-TEST-FX01`，`Early Warning 1.0.0 build=ca26eac9db02 dirty=false protocols main=356 eo=4 munition=7 …`）
+铁墙/舱/村民已刷（`/fill` 1581+288+舱内玻璃羊毛木板铁+3 村民；截图 `screenshots/2026-10-16_09.48.57.png`）。`/summon radaraddon:agm_1tanshe` 与 `bombtanshe` 实体出现，但 `/radar_destruction status` 全程 `submitted=0 finished=0 applied=0`，无 `[weapon-destruction] blast` 行。命令召唤箭无 `shoot()` 速度；`BombtansheEntity.tick` 在 `inGround` 时直接 `discard` 不走 `onHitBlock`。需挂架发射后再验。
+- ① power 12 AGM-1 打 4 层铁：未运行（已 summon，墙完好，无 bf 行。日志 `召唤了新的 entity.radaraddon.agm_1tanshe` + `WeaponFlight` hook）
+- ② power 18 航弹打 4 层铁舱：未运行（舱内物已放，炸弹 summon 未引爆）
+- ③ 同弹打 3 层铁：未运行（3 层墙已刷，未引爆）
+- ④ 隔墙村民：未运行（隔墙+村民已刷，未引爆）
+- ⑤ 船航行中命中：未运行（无航行船；审查必改项依赖实际命中）
+- ⑥ 日志 `bf=R/k`：未运行（无 blast 行）
+- ⑦ 帧时间：闲置空中 97 / 最低 86 / 平均 196（`2026-10-16_09.47.13.png`）；墙前 118 / 最低 107 / 平均 116（`2026-10-16_09.50.54.png`）。单发与 4 发连发、粒子「最少」各一发：未运行（未引爆）。`options.txt` `particles:0`（全部）未改。
+
 **2026-10-16 Opus 5.5：代码已推送 `op01-backface@20954b2`；编译通过=待 Grok；运行已验=无；运行待验=第 4 段游戏项①–⑦。**
 
 - 新增：`destruction/BackfaceMath`、`BackfaceFxPayload`（纯 record）、`BackfaceEffect`（实体 + 发包）；`munition/runtime/net/BackfaceFxPacket`；客户端 `client/fx/BackfaceFx`（事件订阅）、`BackfaceBurst`（船体坐标帧）、`BackfaceRumbleSound`；`client/particle/BackfaceChipParticle`。
@@ -176,6 +214,19 @@
 - 游戏①应选未写 AI HE 覆盖的 AGM-1（`TaovHeBlast.AGM1_POWER=12`），按门槛不触发；游戏②③应选 `BombtansheEntity` 重航弹（`BombexplodeProcedure:39–41` 判 heavy→18），不是中航弹、JDAM 或兜底巡航弹。T=9、法向入射、面外 .25 的模型下，p18 四层三通且余一层，remT9/k.75/R4.05，与卡表一致；三层全通不触发。表是该几何前提下的断言，不是对现有全部碰撞入口的实机保证，必须先处理 OP01-B2。
 
 **亲跑结果：** `test_weapon_destruction.py` PASS **3233** + 协议 7/消息 1 契约一行；`test_munition_runtime.py` **70**、`test_munition_registry.py` **65**、`test_munition_farflight_runtime.py` **17** 均通过。额外 packet/bridge **90** 项和上述几何反例使用临时 harness，未改源码。现有 3233 项主要测试 job/math/codec，不能覆盖 MC 父类碰撞后的速度副作用及真实 hit 入口。**编译：本轮未跑；运行：未进游戏，仍待验。** 两项入射数据阻塞修复后复看对应入口与回归，不需要为本轮审查重写效果公式。
+
+### GPT 复核交付核查（2026-10-16，仅 OP01-B1 / B2）
+
+**结论仍为：修后合；两项阻塞未关闭，等待实际代码提交。** 用户本次请求中的两个提交号均为 `<提交号>` 占位。本轮重新查询远端并分别 fetch 文档与 OP-01，不能据“已并入 FX-02”的说明假定实现存在。
+
+- 文档基线 `docs-agent-workflow@0ff2516`：FX-02 卡状态仍是“草稿，待 Fable 审卡”，第 5 段自检未勾，第 6 段无交付结果。
+- `git ls-remote --heads origin '*fx02*' '*impact*' '*op01*'` 只返回 `op01-backface@114d4bbf264f79fbd1336164ded2e95b4bc7e700`；指定 `fx02-impact-snapshot` fetch 报远端 ref 不存在。现有本机 worktree 列表也没有 FX-02 工作树。
+- 实查 `114d4bb` 的 `DestructionRequest` 仍只有 `direction`，没有 `incident`；`DestructionJob:77,269` 的背面准入和轴线仍读 `request.direction()`。该提交是合入 `fix-blast-20261015@9532c5e`，不是合入碰撞快照。
+- B1 第 1–4 项：没有可核对的快照采集实现、incident 独立通路、无效原因日志及对应新增入口回归，不能通过。
+- B2 第 5–7 项：只有 FX-02 草稿中的拟定算法/坐标约定，没有实际采集与转换代码可供复核，不能通过；旧几何反例尚无修复证据。
+- 本轮不重审 A 通道，不重复运行未包含修复的旧测试，也不把上轮通过数当作 FX-02 通过数。未改代码、未构建、未部署。
+
+下一步：作者推送实际 FX-02 提交，以及合入它并改读 incident 的 OP-01 提交；提供两个真实 SHA 后，再逐项复核并运行新增生产入口/几何探针。此条是交付缺失记录，不是对尚未交付实现新增缺陷结论。
 
 **审卡 2026-10-16 Fable 5.1 / 最高：修后开工。** 事实核对（`fix-blast-20261015@141a29b` 本地 worktree）：`DestructionJob.step` 顺序核心→贯通→射线成立（`:83,:92`），contact 任务 `ray=rays` 天然跳过；`core()` 对 `dose ≥ 10T` 的格标 `bored`（`:170`）；`coreLayerDose` 外露面必破、深层 `dose−前方层`（`DestructionMath.java:91-96`）；`WeaponDestruction.java:68-77` 对所有实体来源用速度填 `direction`；`airSections` 位集**随任务存读档**（`:258,:272`）；`MunitionNetwork` 只注册了消息 0（`:33`，`register()` 里，协议 `"6"`）；`WeaponEntityBlast.apply` 用 `getSeenPercent`，被墙挡住的实体本来吃不到爆炸伤害，背面效果是补这一块，不重复。纯函数数值 1 全部复算正确。设计方向对，六处改完再开工：
 

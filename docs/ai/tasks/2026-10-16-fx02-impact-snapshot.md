@@ -4,7 +4,7 @@
 > 报告与事实不符、删验收、没推送说推送，扣分比返工重。
 > 本卡是 Minecraft 1.20.1 Forge 模组的游戏玩法：抛射物实体碰到方块/实体时记录一份碰撞数据，供体素方块破坏任务定位中心点和方向。所有数值都是游戏平衡用的抽象值。
 
-- 状态：草稿（2026-10-16 Opus 写），待 Fable 审卡
+- 状态：可开工（2026-10-16 Fable 审卡通过；作者改四处文字见第 8 段，不复审）
 - 来源：GPT 6 Astra 对 OP-01 的专责验收 2026-10-16（[OP-01 卡](2026-10-16-op01-backface-effect.md)第 8 段"GPT 专责验收"，阻塞 OP01-B1 / OP01-B2）。根源在 FX-01 A 的入口数据（已合 `integrate-20261014@03d7cca`），FX-01 的核心阶段和 OP-01 的背面阶段都要用，所以单独开卡，OP-01 叠在本卡之后合
 - 执行：Claude Opus 5.5 / 最高（写代码 + 纯函数/任务级测试，同 FX-01 分工）；编译与游戏实测：Grok 4.6 / xhigh；允许替代：无
 - 准入：执行者能推送 GitHub、能跑 `tools/ai/test_weapon_destruction.py`；编译者能在 `D:/5` `compileJava --offline` 并进复制实例
@@ -106,3 +106,18 @@
 - 采集点只在服务端主线程；runtime 若有异步提交路径，执行者写第 6 段。
 
 ## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）
+
+**审卡 2026-10-16 Fable 5.1 / 最高：通过，可开工**（作者改四处文字，不复审）。事实核对（`03d7cca`）：
+- `WeaponDestruction.submitChecked :56-86`：先 `ImpactPoint.refine`，有船转世界，`source!=null` 时只在传入方向为空才用 `getDeltaMovement()` 填 `direction` ✓；`DestructionRequest` 只有一个 `direction` 字段，锥形/贯通/核心三处共用 ✓（新增 `incident` 会动 10 处构造，含测试）。
+- `Agm2explodeProcedure :54,:65,:81-93`：`resolveJetDirection` 先取 `target_ship` 船心方向，经 `AgmVsBlastHelper.coneBlast :37-45` 显式传给 `WeaponDestruction.directed` ✓；无目标船时回落到 `getDeltaMovement()`（已被父类改写）——这是锥形方向语义，本卡不碰，记第 7 段交 Astra。
+- `Agm2tansheEntity :68-77` 先 `super` 再炸 ✓；覆写 `onHitBlock/onHitEntity` 的 bread 实体是 **59** 个（卡写 64），**没有**实体直接覆写 `onHit(HitResult)`，所以 `Projectile.onHit` HEAD 注入对所有 bread 抛射物都在父类改写之前生效 ✓。1.20.1 `AbstractArrow.onHitEntity` 拒伤后 `scale(-0.1)`、`onHitBlock` 把速度改成 `location−position` 并后退 0.05，与卡一致。
+- `ImpactPoint :23,:27` 用实体当前位置连格心 ✓；Astra 反例我复算：`entry` 给 (−.2144,.9286,.5)（左面外），运动段真进入点 (.7273,1,.5) 在顶面 ✓。
+- `WorldShipRayHit.toBlockHit()` 固定 `Direction.UP`（`:23`）✓；没有对 `Projectile` 的 Mixin，`MixinAbstractArrowMunitionLife` 只注入 `setPos/lerpTo/shoot/tick/tickDespawn`，runtime 接管的弹会在 `tick` HEAD 被取消，不会走原版 `onHit`——所以 B2 是它们唯一的采集点 ✓。
+- 0.25 沿**面法线**与 OP-01 层数表（法向入射、面外 0.25、层心 0.75/1.75…）一致；斜向时中心点沿面平移到真实进入点，层距不变。空爆/延迟内爆/钻地/格内碰撞四种都写死了（无快照或 2 拍过期走旧兜底；段起点在格内 `segmentEntry` 为 null、中心退回 `refine` 的格心）。验收 1/2/3 覆盖 Astra 的三个回归与斜向反例。不许碰清单完整。
+四处改：
+1. **B1 船命中的 `face` 不要信 `BlockHitResult.getDirection()`**：VS 替换 clip 后 `location` 是世界、`blockPos` 是船坞、`face` 是哪个坐标系无法从本仓库核实。改为与 B2 同一条路：`from=position()`、`to=position()+getDeltaMovement()`（HEAD 时都还是碰撞前值），有船就 `pointToLocal` 转进 `blockPos` 的坐标系，`segmentEntry(from,to,blockPos)` 求点和面；地形命中可直接用 `getDirection()`，但也建议走同一函数做对照。这样一套几何、一种坐标系，第 7 段第 1 条风险自然消掉。
+2. **B2 行号核不上**：`03d7cca` 的 `MunitionRuntime` 里 `RepresentationAdapter.apply` 在 `:139/:185/:345`，`commitImpact` 从 `:340` 起，没有"`:385-395` 先 apply 再 commit"这一段。执行者开工时定位真实的终端提交点，采集放在该路径的 `apply` 之前，行号写进第 6 段。
+3. **新 Mixin 照现有写法**：`method={"onHit","m_6532_"}`（SRG 名执行者用映射核）、`remap=false, require=0`，和 `MixinAbstractArrowMunitionLife` 一致；注册进 `mixins.radaraddon.json`；类名过滤 `com.yourname.radaraddon.` 保留。
+4. 第 2 段数字 64 → 59。
+非阻塞：船以 ≥10 m/s 航行时，世界速度与"相对船的入射"差几度，核心阶段的前方层用世界速度可接受；要精确可减去 `VS2ReflectionHelper.getPointWorldVelocity`，记第 7 段不做。`incident` 走 `BlastWorldPoint.worldOrNull` 之后的世界系，TK-001 不变量保住。
+

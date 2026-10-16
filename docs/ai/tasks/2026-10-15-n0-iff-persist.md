@@ -64,15 +64,52 @@
 - 游戏内（交实测）：①雷达改 1234 → 重启 → 近防炮界面显示 1234；②同船放一台码 0 的战术电台 → 重启后友军判定仍有效；③有火控的船在雷达改码，等 10 秒不被改回。
 
 ## 5 自检
-- [ ] 已推送，提交号：
-- [ ] 编译输出（Grok 4.6 贴）
-- [ ] 验收 1–9 通过数；两条反例失败输出
-- [ ] 14 处写入点逐个列出改成了什么
-- [ ] 读者签名 diff 为空；只新增存档键
-- [ ] 无吞异常
-- [ ] 与整合线冲突文件（尤其 EW-06、R0/R3 若已合）
+- [x] 已推送，提交号：`n0-iff-persist@70f972e`（开工时整合线头 `cd17eec`）
+- [x] 编译输出（执行者 Grok 4.7 本机，见第 6 段）
+- [x] 验收 1–9 全过；反例 2 / 4 / 9 的失败输出见第 6 段
+- [x] 14 处写入点逐个列出改成了什么（战术电台玩家改码从同一行拆出，见第 6 段）
+- [x] 读者签名 diff 为空；只新增存档键 `radaraddon_iff`
+- [x] 无吞异常
+- [x] 与整合线冲突文件：无（`merge-tree` 干净）。与 EW-07 同文件见第 6 段
 
 ## 6 结果（执行者填）
+
+2026-10-16 Grok 4.7。分支 `n0-iff-persist@70f972e`，从开工时 `origin/integrate-20261014@cd17eec` 拉出。推送时整合线已到 `74355ba`（含 FX-01 A `03d7cca`），本分支没有重基。`git merge-tree --write-tree origin/integrate-20261014 HEAD` 树 `d975e4d`，无冲突文件。`git merge-tree --write-tree b8ea680 HEAD` 树 `f2c30fc`，无冲突文件。
+
+**与 EW-07 同文件（只此一个）：** `NavalFcSlewBridgeInner.java`。EW-07 在清空方法里加了 `NavalFcPlotFxServer.clearAll()`；本卡改的是 80 tick 的 `adopt` 和开火时的 `setByPlayer`。两处不叠，merge-tree 能自动合上。EW-07 未改 `IffRegistry`、各雷达方块实体、电台、僚机。
+
+**编译：** `compileJava --offline` 第二次 `BUILD SUCCESSFUL in 1m`（77 条原有警告，0 错误）。第一次失败是 `ChunkMap.getChunks()` 为 protected，已改读 `visibleChunkMap`，反射失败抛 `IllegalStateException`，不吞。`reobfJar` 任务本身完成。`sealCores` 跑了并失败：`AEADBadTagException: Tag mismatch`。整合线上 `SealLoad` 里编进的钥匙 SHA-256 前 8 位是 `555c3802`，本机 `ew-seal-key.bin` 是 `c1cd4be4`。EW-14 还没合进这条整合线，封存自检对不上。没有改封存设计，没有把钥匙字节写进卡、提交或日志。产物 jar 不能当可部署包。**未部署，未动三包。**
+
+**测试：** `python tools/ai/test_iff_registry.py` → `PASS 1`…`PASS 9`，`ALL PASS 9`。另过 15 条写入点字符串（含战术电台玩家路径）和 `IffRegistry.set(` 为空。`get` / `isFriend` / `clamp` 签名未改；`clamp` 与 `isFriend` 方法体与开工基线逐字相同。
+
+反例（改完已恢复，提交里是通过的版本）：
+- 把 `adopt` 改成码 0 也删条目：`FAIL 2`，其余 PASS，`FAILED 1`。
+- 周期路径改回 `setByPlayer`（`python tools/ai/test_iff_registry.py --demo-force`）：`FAIL 4`，其余 PASS，`FAILED 1`。
+- 把 `setByPlayer(0)` 改回删缓存、不写墓碑：`FAIL 9`，其余 PASS，`FAILED 1`。
+
+**14 处写入点：**
+1. `SearchRadarBlockEntity.setIffCode` → `setByPlayer(..., "searchradar@ship=", null)`
+2. `SearchRadarBlockEntity.rebindIffRegistry` → `iffCode = adopt(...)`，变了才 `setChanged()`
+3. `TrackingRadarBlockEntity.setIffCode` → `setByPlayer(..., "trackingradar@ship=")`
+4. `TrackingRadarBlockEntity.rebindIffRegistry` → `adopt`
+5. `CiwsBlockEntity.setIffCode` → `setByPlayer(..., "ciws@ship=")`
+6. `CiwsBlockEntity.rebindIffRegistry` → `adopt`
+7. `AirborneRadarBlockEntity.setIffCode` → `setByPlayer(..., "airborneradar@ship=", player)`；无玩家的重载转 null
+8. `AirborneRadarBlockEntity.rebindIffRegistry` → `adopt`
+9. `NavalFcActions` SET_IFF → `setByPlayer(..., "navalfc@ship=", player)`
+10. `NavalFcSlewBridgeInner` 80 tick → `board.iffCode = adopt(...)`（bug 2）。板码为 0 时仍每 tick 用 `get` 跟上
+11. `NavalFcSlewBridgeInner.fireOrdinanceAt` → 板码非 0 才 `setByPlayer`（没有玩家对象，传 null）
+12. `RadioStationPublish.bindFcrIff` → 有配对雷达就走 7；否则 `setByPlayer(..., "radiostation@ship=")`
+13. `DroneStationBlockEntity.setIffCode` → `setTransient`（不存档）
+14. `TacticalRadioBlockEntity.rebindShipIff` → `adopt`（bug 1，码 0 不再删船码）
+
+战术电台的玩家 `setIffCode` 原来和读档重写是同一行 `set`。若整行改成 `adopt`，船上已有码时玩家在电台上的修改会被退回。所以玩家路径拆成 `setByPlayer`，20 tick / 首次 tick 仍走 `adopt`。`RadioNetOps.setIff` 把玩家传进去。`SetIffCodePacket` 按卡未改，雷达界面那条没有玩家引用，聊天提示只在调用处拿得到 `ServerPlayer` 时发（火控 SET_IFF、电台操作）。
+
+读档重写去掉了 `iffCode == 0` 就返回，这样码 0 的方块加载时能跟上船码。`setChanged()` 只在码真的变了才调用，避免 80 tick 把区块一直标脏。
+
+新存档名 `radaraddon_iff`（`v=1`，列表 `ships`：`id/code/src/t`）。没有改注册 ID，没有改方块原有 NBT 键，没有改网络包。`clearDimension` 只清缓存和冲突去重，不清存档。
+
+**运行待验（部署后交 Grok 4.6）：** ①雷达改 1234 → 重启 → 近防炮界面显示 1234；②同船一台码 0 的战术电台 → 重启后友军判定仍有效；③有火控的船在雷达改码，等 10 秒不被改回。游戏内未跑。不要求蓝图重新入库；旧世界第一次写入才出现 `radaraddon_iff`。合整合线后随下一次 EW-02 式部署才需要双端全退再进。
 
 ## 7 风险与未知
 - 船从船坞出库会换新 id（见 EW-06 第 2 段），旧 id 的码留在存档里成孤儿、新船无码——本卡不处理，记 BACKLOG（出库时可迁码，归 N3）。
