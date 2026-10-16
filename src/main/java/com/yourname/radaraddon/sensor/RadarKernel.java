@@ -41,8 +41,15 @@ public final class RadarKernel {
     private RadarKernel() {}
 
     public static RadarFrame query(SensorSnapshot snap, RadarQuery q) {
+        long t0 = System.nanoTime();
         try {
-            return (RadarFrame) QUERY.invokeExact(snap, q);
+            RadarFrame frame = (RadarFrame) QUERY.invokeExact(snap, q);
+            if (q != null && q.mode != null && frame != null && frame.quality != null) {
+                SensorQuality u = frame.quality;
+                RadarKernelStats.record(System.nanoTime() - t0, u.raysUsed, u.stepsUsed, u.stepBudget,
+                        q.mode.ordinal(), u.budgetExhausted);
+            }
+            return frame;
         } catch (Throwable t) {
             throw SealLoad.raise(t);
         }

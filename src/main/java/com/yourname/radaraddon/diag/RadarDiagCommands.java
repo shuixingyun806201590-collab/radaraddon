@@ -4,6 +4,7 @@ import com.mojang.brigadier.arguments.LongArgumentType;
 import com.mojang.brigadier.CommandDispatcher;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.combat.ShipDamageLedger;
+import com.yourname.radaraddon.sensor.RadarKernelStats;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
@@ -33,7 +34,18 @@ public final class RadarDiagCommands {
                 .requires(s -> s.hasPermission(2))
                 .then(Commands.literal("shipdamage")
                         .then(Commands.argument("id", LongArgumentType.longArg(1))
-                                .executes(ctx -> shipDamage(ctx.getSource(), LongArgumentType.getLong(ctx, "id"))))));
+                                .executes(ctx -> shipDamage(ctx.getSource(), LongArgumentType.getLong(ctx, "id")))))
+                .then(Commands.literal("kernel")
+                        .executes(ctx -> kernel(ctx.getSource(), false))
+                        .then(Commands.literal("reset")
+                                .executes(ctx -> kernel(ctx.getSource(), true)))));
+    }
+
+    private static int kernel(CommandSourceStack source, boolean reset) {
+        if (reset) RadarKernelStats.reset();
+        String text = RadarKernelStats.report();
+        source.sendSuccess(() -> Component.literal(text), false);
+        return 1;
     }
 
     private static int shipDamage(CommandSourceStack source, long shipId) {

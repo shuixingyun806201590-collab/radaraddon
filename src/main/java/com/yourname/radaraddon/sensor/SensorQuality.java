@@ -10,6 +10,11 @@ public final class SensorQuality {
     public final boolean raining;
     public final boolean ducting;
     public final boolean thunderNoise;
+    public final int stepsUsed;
+    public final int stepBudget;
+    public final double baseStep;
+    public final double growth;
+    public final int azStride;
 
     public SensorQuality(boolean budgetExhausted, int raysUsed, int raysBudget, float coverage01, boolean lookDown) {
         this(budgetExhausted, raysUsed, raysBudget, coverage01, lookDown, false, false, false);
@@ -17,6 +22,13 @@ public final class SensorQuality {
 
     public SensorQuality(boolean budgetExhausted, int raysUsed, int raysBudget, float coverage01, boolean lookDown,
                          boolean raining, boolean ducting, boolean thunderNoise) {
+        this(budgetExhausted, raysUsed, raysBudget, coverage01, lookDown, raining, ducting, thunderNoise,
+                0, 0, 0, 0, 0);
+    }
+
+    public SensorQuality(boolean budgetExhausted, int raysUsed, int raysBudget, float coverage01, boolean lookDown,
+                         boolean raining, boolean ducting, boolean thunderNoise,
+                         int stepsUsed, int stepBudget, double baseStep, double growth, int azStride) {
         this.budgetExhausted = budgetExhausted;
         this.raysUsed = Math.max(0, raysUsed);
         this.raysBudget = Math.max(1, raysBudget);
@@ -25,6 +37,11 @@ public final class SensorQuality {
         this.raining = raining;
         this.ducting = ducting;
         this.thunderNoise = thunderNoise;
+        this.stepsUsed = Math.max(0, stepsUsed);
+        this.stepBudget = Math.max(0, stepBudget);
+        this.baseStep = baseStep;
+        this.growth = growth;
+        this.azStride = Math.max(0, azStride);
     }
 
     public static SensorQuality empty() {
