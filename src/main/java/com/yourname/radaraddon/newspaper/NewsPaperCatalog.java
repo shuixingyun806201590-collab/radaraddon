@@ -204,7 +204,7 @@ public final class NewsPaperCatalog {
         NewsPaperIssue i = new NewsPaperIssue();
         i.id = "daily";
         i.title = "大冒险日报";
-        i.subtitle = "呼叫电台 · 海上号外";
+        i.subtitle = "公司电台 · 海上号外";
         i.volume = "创刊号";
         i.dateLabel = "今日";
         i.published = true;
@@ -212,7 +212,7 @@ public final class NewsPaperCatalog {
 
         NewsPaperBlock by = newBlock(NewsPaperBlockKind.BYLINE, 0, "by");
         by.title = "";
-        by.body = "编辑部 · 呼叫电台供稿";
+        by.body = "编辑部 · 公司电台供稿";
 
         NewsPaperBlock head = newBlock(NewsPaperBlockKind.HEADLINE, 0, "head");
         head.title = "电台开张，科技与工厂同刊见报";
@@ -222,7 +222,7 @@ public final class NewsPaperCatalog {
 
         NewsPaperBlock body = newBlock(NewsPaperBlockKind.BODY, 0, "body");
         body.title = "";
-        body.body = "本报讯  呼叫电台即日起增发自制报纸。版面可自由摆头条、双栏正文、插图与广告，能力对齐电台内的科技树与工厂配方编辑器。\n\n"
+        body.body = "本报讯  公司电台即日起增发自制报纸。版面可自由摆头条、双栏正文、插图与广告，能力对齐电台内的科技树与工厂配方编辑器。\n\n"
                 + "TAOV《大冒险日报》仍是世界事件流水：击沉、占岛、商队与随机广告，条目写在语言文件里，打开物品时从世界统计里抽出来排版。它没有给OP改稿的入口。\n\n"
                 + "本刊补上这一块：保存到世界存档，可出版、可打印成物品、可把广告句塞进 TAOV 报纸的 customAd 栏。";
 
@@ -238,7 +238,7 @@ public final class NewsPaperCatalog {
         ad.body = "海军食堂新品：海军牛肉面 25 券。订购海员套餐赠海军气泡水。数量有限，先到先得。（本栏可改）";
 
         NewsPaperBlock tick = newBlock(NewsPaperBlockKind.TICKER, 0, "tick");
-        tick.body = "重大新闻 · 点呼叫电台「报纸」阅读 · OP 用 /gal news 打开编辑器";
+        tick.body = "重大新闻 · 点公司电台「报纸」阅读 · OP 用 /gal news 打开编辑器";
 
         i.blocks.add(by);
         i.blocks.add(head);
