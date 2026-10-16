@@ -329,10 +329,22 @@ public final class RadarKernelWork {
         return firstReturn(snap, q, azDeg, q != null ? q.pitchDeg : 0);
     }
 
+    /**
+     * First terrain return along one ray, sampled exactly like this query's clutter rays:
+     * same {@link ClutterRayPlan} distances, same hit test, and a hit at or past {@code maxRange}
+     * does not count (the clutter map drops it too). Returns -1 when nothing is hit.
+     * A query with no dwell bin still gets a one-ray plan so the caller can draw something.
+     */
     public static float firstReturn(SensorSnapshot snap, RadarQuery q, double azDeg, double elDeg) {
         if (snap == null || q == null) return -1f;
-        double step = q.dwellPaint ? 8.0 : 16.0;
-        return (float) firstHit(snap, q, azDeg, elDeg, 96, step);
+        ClutterRayPlan plan = clutterPlan(q, ClutterSample.AZ_BINS);
+        double[] ranges = plan.ranges;
+        if (ranges == null || ranges.length == 0) {
+            ranges = ClutterRayPlan.of(plan.budget, 1, plan.baseStep, q.maxRange, new int[]{0}).ranges;
+        }
+        double hit = firstHit(snap, q, azDeg, elDeg, ranges);
+        if (hit <= 0 || hit >= q.maxRange) return -1f;
+        return (float) hit;
     }
 
     /**
@@ -440,29 +452,6 @@ public final class RadarKernelWork {
         double lo = q.pitchDeg - q.elBelowDeg;
         double hi = q.pitchDeg + q.halfElDeg;
         return lo + (hi - lo) * (e / (double) (n - 1));
-    }
-
-    private static double firstHit(SensorSnapshot snap, RadarQuery q, double azDeg, double elDeg,
-                                   int remain, double step) {
-        if (snap == null) return -1;
-        double az = Math.toRadians(azDeg);
-        double el = Math.toRadians(elDeg);
-        double ce = Math.cos(el), se = Math.sin(el);
-        double c = Math.cos(az), s = Math.sin(az);
-        step = Math.max(8.0, step);
-        int max = Math.min(remain, (int) (q.maxRange / step));
-        boolean looksDown = elDeg < -1.5 || q.lookDown;
-        for (int i = 1; i <= max; i++) {
-            double r = i * step;
-            double x = q.ox + c * ce * r;
-            double z = q.oz + s * ce * r;
-            double rayY = q.oy + se * r - PropagationChannel.raySag(snap, r);
-            int h = snap.heightAt(x, z);
-            if (h == Integer.MIN_VALUE) continue;
-            if (h > q.seaLevel + 1 && rayY < h + 1.5) return r;
-            if (looksDown && rayY <= q.seaLevel + 0.4) return r;
-        }
-        return -1;
     }
 
     private static double firstHit(SensorSnapshot snap, RadarQuery q, double azDeg, double elDeg,

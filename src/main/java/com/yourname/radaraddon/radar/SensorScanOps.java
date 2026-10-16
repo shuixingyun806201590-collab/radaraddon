@@ -46,13 +46,8 @@ public final class SensorScanOps {
         Vec3 origin = ctx.origin;
         double range = ctx.maxRange;
         SensorPlatform.ingest(sl, origin, range);
-        RadarQuery q = queryFrom(ctx, sl, RadarQueryMode.RWS);
-        if (be.getRadarMode() == SearchRadarBlockEntity.RadarMode.TWS) {
-            q.mode = RadarQueryMode.TWS;
-            q.halfAzDeg = SearchRadarBlockEntity.TWS_HALF_ANGLE;
-        }
+        RadarQuery q = searchQuery(be, sl, pos, ctx);
         q.overlay = overlays(sl, ctx, origin, range);
-        q.rayBudget = SensorTickGate.shouldRun(sl, pos) ? 48 : 24;
         RadarFrame raw = SensorCore.query(q);
         be.setLastJam(raw.jam);
         // C10-4: hold/merge on game ticks so pause does not mint new observations.
@@ -74,6 +69,20 @@ public final class SensorScanOps {
             SensorIlluminateIndex.publish(sl, p);
         }
         return true;
+    }
+
+    /**
+     * Search-radar kernel query as {@link #fillSearch} sends it, without overlays or ingest.
+     * {@code /radarsight} plans its terrain rays from this so they match the live clutter map.
+     */
+    public static RadarQuery searchQuery(SearchRadarBlockEntity be, ServerLevel sl, BlockPos pos, ScanContext ctx) {
+        RadarQuery q = queryFrom(ctx, sl, RadarQueryMode.RWS);
+        if (be.getRadarMode() == SearchRadarBlockEntity.RadarMode.TWS) {
+            q.mode = RadarQueryMode.TWS;
+            q.halfAzDeg = SearchRadarBlockEntity.TWS_HALF_ANGLE;
+        }
+        q.rayBudget = SensorTickGate.shouldRun(sl, pos) ? 48 : 24;
+        return q;
     }
 
     public static RadarFrame fillAirborne(AirborneRadarBlockEntity be, ServerLevel sl, ScanContext ctx) {

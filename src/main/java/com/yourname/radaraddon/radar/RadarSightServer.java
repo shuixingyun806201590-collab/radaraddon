@@ -486,10 +486,11 @@ public final class RadarSightServer {
                 ? RadarQueryMode.TWS : RadarQueryMode.RWS;
         RadarQuery q = SensorScanOps.queryFrom(ctx, sl, qm);
         q.maxRange = viz;
+        RadarQuery live = SensorScanOps.searchQuery(sr, sl, pos, ctx);
         byte kind = qm == RadarQueryMode.TWS ? RadarSightBeam.KIND_TWS : RadarSightBeam.KIND_SEARCH;
         boolean dwell = ctx.rotatingBeam && kind == RadarSightBeam.KIND_SEARCH;
         if (wantSweep(mode)) {
-            beams.add(makeBeam(o, ctx, q, beamRange(snap, q, ctx.headingDeg, viz),
+            beams.add(makeBeam(o, ctx, q, beamRange(snap, live, ctx.headingDeg, q.pitchDeg, viz),
                     kind, q.lookDown, dwell));
         }
         maybeClimate(snap, o, viz, (float) ctx.headingDeg, mode, layers, climates);
@@ -497,7 +498,7 @@ public final class RadarSightServer {
             sparkleJam(o, o, hits, 10);
         }
         if (wantLos(mode, layers)) {
-            probeKernel(snap, q, ctx.headingDeg, ctx.prevHeadingDeg, ctx.halfAngleDeg, viz, dwell, hits);
+            probeKernel(snap, q, live, ctx.headingDeg, ctx.prevHeadingDeg, ctx.halfAngleDeg, viz, dwell, hits);
         }
         if (wantLock(mode, layers)) {
             boolean hdn = sr.getLastJam().hdn;
@@ -537,9 +538,11 @@ public final class RadarSightServer {
         if (ar.getMode() == AirborneRadarBlockEntity.AirborneMode.STT) qm = RadarQueryMode.STT;
         else if (ar.getMode() == AirborneRadarBlockEntity.AirborneMode.TWS) qm = RadarQueryMode.TWS;
         RadarQuery q = SensorScanOps.queryFrom(ctx, sl, qm);
+        // fillAirborne sends this query at full range and the default ray budget.
+        RadarQuery live = q.copy();
         q.maxRange = viz;
         if (wantSweep(mode)) {
-            beams.add(makeBeam(o, ctx, q, beamRange(snap, q, ctx.headingDeg, viz),
+            beams.add(makeBeam(o, ctx, q, beamRange(snap, live, ctx.headingDeg, q.pitchDeg, viz),
                     RadarSightBeam.KIND_AIR, q.lookDown, ctx.rotatingBeam));
         }
         maybeClimate(snap, o, viz, (float) ctx.headingDeg, mode, layers, climates);
@@ -547,7 +550,7 @@ public final class RadarSightServer {
             sparkleJam(o, o, hits, 10);
         }
         if (wantLos(mode, layers)) {
-            probeKernel(snap, q, ctx.headingDeg, ctx.prevHeadingDeg, ctx.halfAngleDeg, viz,
+            probeKernel(snap, q, live, ctx.headingDeg, ctx.prevHeadingDeg, ctx.halfAngleDeg, viz,
                     ctx.rotatingBeam, hits);
         }
         if (wantLock(mode, layers)) {
@@ -587,8 +590,9 @@ public final class RadarSightServer {
         RadarQuery q = SensorScanOps.queryFrom(ctx, sl, RadarQueryMode.STT);
         q.maxRange = viz;
         q.halfAzDeg = ctx.halfAngleDeg;
+        RadarQuery live = SensorScanOps.trackingQuery(sl, o, tr.getLockedShipId(), ctx);
         if (wantSweep(mode)) {
-            beams.add(makeBeam(o, ctx, q, beamRange(snap, q, ctx.headingDeg, viz),
+            beams.add(makeBeam(o, ctx, q, beamRange(snap, live, ctx.headingDeg, q.pitchDeg, viz),
                     RadarSightBeam.KIND_STT, q.lookDown, false));
         }
         maybeClimate(snap, o, viz, (float) ctx.headingDeg, mode, layers, climates);
@@ -596,7 +600,7 @@ public final class RadarSightServer {
             sparkleJam(o, o, hits, 12);
         }
         if (wantLos(mode, layers)) {
-            probeKernel(snap, q, ctx.headingDeg, Float.NaN, ctx.halfAngleDeg, viz, false, hits);
+            probeKernel(snap, q, live, ctx.headingDeg, Float.NaN, ctx.halfAngleDeg, viz, false, hits);
         }
         if (wantLock(mode, layers) && tr.getLockedShipId() != 0) {
             boolean hdn = tr.getLastJam().hdn;
@@ -625,6 +629,7 @@ public final class RadarSightServer {
         RadarQuery q = SensorScanOps.queryFrom(ctx, sl, RadarQueryMode.RWS);
         float viz = (float) Math.min(VIZ_RANGE, ctx.maxRange);
         q.maxRange = viz;
+        RadarQuery live = SensorScanOps.searchQuery(sr, sl, pos, ctx);
         EmClimateSlice cl = PropagationChannel.climate(snap);
         boolean seaBiome = cl.biomeClass <= EmClimateSlice.BIOME_DEEP
                 || cl.biomeClass == EmClimateSlice.BIOME_UNKNOWN
@@ -636,11 +641,11 @@ public final class RadarSightServer {
         for (int a = 0; a < RadarSightClutterBin.AZ; a++) {
             double az = from + (a + 0.5) * span / RadarSightClutterBin.AZ;
             double el = q.lookDown ? q.pitchDeg - q.elBelowDeg : q.pitchDeg;
-            float hit = RadarKernel.firstReturn(snap, q, az, el);
+            float hit = RadarKernel.firstReturn(snap, live, az, el);
             for (int r = 0; r < RadarSightClutterBin.RNG; r++) {
                 double rng = (r + 0.5) / RadarSightClutterBin.RNG * viz;
                 float p = PropagationChannel.clutterPower(snap, q, rng, el, q.lookDown);
-                if (hit > 8f && rng > hit) p *= 0.35f;
+                if (hit > 0f && rng > hit) p *= 0.35f;
                 int v = (int) Math.max(0, Math.min(255, p * 160f));
                 pwr[a * RadarSightClutterBin.RNG + r] = (byte) v;
             }
@@ -699,13 +704,17 @@ public final class RadarSightServer {
                 RadarSightContact.FOLD, snr * 0.45f, pd * 0.45f, 0));
     }
 
-    private static float beamRange(SensorSnapshot snap, RadarQuery q, double heading, float viz) {
-        float r = RadarKernel.firstReturn(snap, q, heading, q.pitchDeg);
-        if (r > 8f && r < viz) return r;
+    /**
+     * {@code live} is the radar's live kernel query (full range and ray budget), so the
+     * terrain return uses the same sample distances as its clutter map; {@code viz} only clips.
+     */
+    private static float beamRange(SensorSnapshot snap, RadarQuery live, double heading, double elDeg, float viz) {
+        float r = RadarKernel.firstReturn(snap, live, heading, elDeg);
+        if (r > 0f && r < viz) return r;
         return viz;
     }
 
-    private static void probeKernel(SensorSnapshot snap, RadarQuery q, double heading, float prev,
+    private static void probeKernel(SensorSnapshot snap, RadarQuery q, RadarQuery live, double heading, float prev,
                                     double half, float viz, boolean dwell, List<RadarSightHit> hits) {
         if (snap == null || q == null || hits.size() >= MAX_HITS) return;
         int rays = dwell ? 9 : 7;
@@ -724,23 +733,18 @@ public final class RadarSightServer {
         }
         for (int i = 0; i < rays && hits.size() < MAX_HITS; i++) {
             double az = from + (to - from) * (i / (double) Math.max(1, rays - 1));
-            kernelRay(snap, q, az, q.pitchDeg, viz, hits);
+            kernelRay(snap, q, live, az, q.pitchDeg, viz, hits);
         }
         int nEl = q.elPattern == RadarQuery.EL_FAN ? 5 : 3;
         double el0 = q.pitchDeg - q.elBelowDeg;
         double el1 = q.pitchDeg + q.halfElDeg;
         for (int i = 0; i < nEl && hits.size() < MAX_HITS; i++) {
             double el = nEl <= 1 ? q.pitchDeg : el0 + (el1 - el0) * (i / (double) (nEl - 1));
-            kernelRay(snap, q, heading, el, viz, hits);
+            kernelRay(snap, q, live, heading, el, viz, hits);
         }
     }
 
-    private static void kernelRay(SensorSnapshot snap, RadarQuery q, double azDeg, float viz,
-                                  List<RadarSightHit> hits) {
-        kernelRay(snap, q, azDeg, q.pitchDeg, viz, hits);
-    }
-
-    private static void kernelRay(SensorSnapshot snap, RadarQuery q, double azDeg, double elDeg,
+    private static void kernelRay(SensorSnapshot snap, RadarQuery q, RadarQuery live, double azDeg, double elDeg,
                                   float viz, List<RadarSightHit> hits) {
         double az = Math.toRadians(azDeg);
         double el = Math.toRadians(elDeg);
@@ -750,8 +754,8 @@ public final class RadarSightServer {
         double ty = q.oy + se * viz;
         double tz = q.oz + s * ce * viz;
         float clear = RadarKernel.ridgeClarity(snap, q, tx, ty, tz);
-        float r = RadarKernel.firstReturn(snap, q, azDeg, elDeg);
-        if (r > 8f && r <= viz) {
+        float r = RadarKernel.firstReturn(snap, live, azDeg, elDeg);
+        if (r > 0f && r <= viz) {
             double hx = q.ox + c * ce * r;
             double hy = q.oy + se * r;
             double hz = q.oz + s * ce * r;
