@@ -81,7 +81,7 @@ public final class BvrAirGhost {
 	}
 
 	/** FIT_AT 覆盖所有扫过的船（含 SKIP，那些不在 PILOTS 里） */
-	private static void prune(ServerLevel sl) {
+	public static void prune(ServerLevel sl) {
 		Iterator<Map.Entry<Long, Long>> it = FIT_AT.entrySet().iterator();
 		while (it.hasNext()) {
 			long id = it.next().getKey();

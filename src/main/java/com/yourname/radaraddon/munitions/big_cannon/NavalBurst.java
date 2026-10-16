@@ -36,8 +36,7 @@ public final class NavalBurst {
 		Vec3 at = com.yourname.radaraddon.destruction.BlastWorldPoint.worldOrNull(level, new Vec3(pos.x(), pos.y(), pos.z()));
 		if (at == null) return;
 		WeaponSpectacle.broadcast(level, at.x, at.y, at.z, WeaponSpectacle.SMALL, 4.0F);
-		// Own child event: sharing the main-blast id made a later cabin detonation a rejected duplicate.
-		com.yourname.radaraddon.destruction.WeaponDestruction.withEntityDamage(level, source, at.x, at.y, at.z, 4.0F, "shatter");
+		com.yourname.radaraddon.destruction.WeaponDestruction.withEntityDamage(level, source, at.x, at.y, at.z, 4.0F);
 	}
 
 	public static void at(ServerLevel level, @Nullable Entity source, Position pos,
