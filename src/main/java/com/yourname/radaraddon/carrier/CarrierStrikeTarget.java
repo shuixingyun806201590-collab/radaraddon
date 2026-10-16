@@ -48,7 +48,6 @@ public final class CarrierStrikeTarget {
         // 2) 附近已加载区块里已存在的 TrackingRadar BE（防注册漏）。
         // 原先按 4 格步长逐点 getBlockEntity：只覆盖 1/64 的格子、会补建 BE、未加载区块会被同步加载。
         int r = (int) Math.ceil(RADAR_SEARCH);
-        final long ownShip = carrierShip;
         final long[] bestLock = {bestLockId};
         final BlockPos[] bestPos = {bestRadar};
         final double[] best = {bestDist};

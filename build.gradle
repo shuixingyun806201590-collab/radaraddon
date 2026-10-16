@@ -159,7 +159,10 @@ sourceSets {
         }
     }
     sealtool {
-        java.srcDir 'tools/seal'
+        java {
+            srcDir 'tools/seal'
+            exclude 'obf/**'
+        }
     }
     // Sibling source set for the opt-in core obfuscator. Kept apart from sealtool so
     // the default deploy flow (compileSealtoolJava -> sealCores) never needs ASM.
