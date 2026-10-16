@@ -18,6 +18,12 @@ public final class ImpactSnapshotStore<K> {
         ImpactSnapshot s=map.remove(key);
         return s!=null&&s.freshAt(now)?s:null;
     }
+    /** Same freshness rule as {@link #take}, but the entry stays. */
+    public ImpactSnapshot peek(K key,long now){
+        if(key==null)return null;
+        ImpactSnapshot s=map.get(key);
+        return s!=null&&s.freshAt(now)?s:null;
+    }
     public void clear(){
         map.clear();
     }

@@ -27,9 +27,19 @@ import net.minecraftforge.fml.common.Mod;
 public final class ImpactSnapshots {
     private ImpactSnapshots(){}
     private static final ImpactSnapshotStore<Entity> STORE=new ImpactSnapshotStore<>(new WeakHashMap<>());
+    /** What {@link #take} already handed to destruction, so a later damage loop can still read the face. */
+    private static final ImpactSnapshotStore<Entity> TAKEN=new ImpactSnapshotStore<>(new WeakHashMap<>());
 
     public static ImpactSnapshot take(Entity source,long now){
-        return STORE.take(source,now);
+        ImpactSnapshot snapshot=STORE.take(source,now);
+        if(snapshot!=null)TAKEN.put(source,snapshot);
+        return snapshot;
+    }
+
+    /** Store first, then the snapshot {@link #take} already removed. Neither table loses an entry. */
+    public static ImpactSnapshot peek(Entity source,long now){
+        ImpactSnapshot live=STORE.peek(source,now);
+        return live!=null?live:TAKEN.peek(source,now);
     }
 
     /** Mixin hook: {@code Projectile.onHit} HEAD, before onHitBlock/onHitEntity scale or replace the velocity. */
@@ -73,5 +83,5 @@ public final class ImpactSnapshots {
         return ImpactGeometry.segmentEntry(from,to,pos.getX(),pos.getY(),pos.getZ());
     }
 
-    @SubscribeEvent public static void stop(ServerStoppedEvent event){STORE.clear();}
+    @SubscribeEvent public static void stop(ServerStoppedEvent event){STORE.clear();TAKEN.clear();}
 }

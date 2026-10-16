@@ -90,18 +90,25 @@ public class GroundMissileexplodeProcedure {
 
 	private static void damageNearbyLiving(ServerLevel world, Entity missile, Vec3 center, float scale,
 			float entityDamage, double entityRadius) {
-		AABB box = new AABB(center, center).inflate(entityRadius);
+		final Vec3 _world = com.yourname.radaraddon.destruction.BlastWorldPoint.worldOrNull(world, center);
+		final Vec3 _at = _world != null ? _world : center;
+		final Vec3 _ray = com.yourname.radaraddon.destruction.LegacyBlastShield.center(world, missile, center.x, center.y, center.z);
+		AABB box = new AABB(_at, _at).inflate(entityRadius);
 		List<LivingEntity> found = world.getEntitiesOfClass(LivingEntity.class, box, LivingEntity::isAlive);
 		float dmg = entityDamage * Math.max(0.25F, scale);
 		for (LivingEntity ent : found) {
-			double dist = ent.position().distanceTo(center);
+			double dist = ent.position().distanceTo(_at);
 			if (dist > entityRadius) continue;
 			float falloff = (float) (1.0 - dist / entityRadius);
 			float applied = dmg * (0.35F + 0.65F * falloff);
-			ent.hurt(new DamageSource(world.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE)
-							.getHolderOrThrow(DamageTypes.EXPLOSION)),
-					applied);
-			com.yourname.radaraddon.deadlystrike.DsLearnHits.blast(missile, ent, applied, !ent.isAlive());
+			float s = 0f;
+			if (_world != null && _ray != null) s = com.yourname.radaraddon.destruction.LegacyBlastShield.seen(world, _ray, ent);
+			if (s > 0f) {
+				ent.hurt(new DamageSource(world.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE)
+								.getHolderOrThrow(DamageTypes.EXPLOSION)),
+						(float) com.yourname.radaraddon.destruction.LegacyBlastShield.scale(applied, s));
+				com.yourname.radaraddon.deadlystrike.DsLearnHits.blast(missile, ent, com.yourname.radaraddon.destruction.LegacyBlastShield.scale(applied, s), !ent.isAlive());
+			}
 			if (ent instanceof Player || ent instanceof ServerPlayer) {
 				ent.getCapability(MianbaosModernwarfareModVariables.PLAYER_VARIABLES_CAPABILITY, null).ifPresent(capability -> {
 					capability.camera_shake = true;

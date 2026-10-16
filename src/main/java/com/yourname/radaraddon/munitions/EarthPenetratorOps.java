@@ -142,7 +142,7 @@ public final class EarthPenetratorOps {
 			TaovHeBlast.detonate(sl, source, at, power);
 			TaovHeBlast.splashNearbyShips(sl, source, at, power, impulse);
 		}
-		hurtLiving(sl, at);
+		hurtLiving(sl, source, at);
 		// JDAM 走原版 BLOCK 爆炸（22/26）。钻地弹当量 32，但之前只靠 480 格封顶的坑，外圈焦化还没轮到额度就没了。
 
 
@@ -296,16 +296,21 @@ public final class EarthPenetratorOps {
 		BreadMissileVsSafety.clearInGround(arrow);
 	}
 
-	private static void hurtLiving(ServerLevel sl, Vec3 center) {
-		AABB box = new AABB(center, center).inflate(ENTITY_RADIUS);
+	private static void hurtLiving(ServerLevel sl, Entity source, Vec3 center) {
+		final Vec3 _world = com.yourname.radaraddon.destruction.BlastWorldPoint.worldOrNull(sl, center);
+		final Vec3 _at = _world != null ? _world : center;
+		final Vec3 _ray = com.yourname.radaraddon.destruction.LegacyBlastShield.center(sl, source, center.x, center.y, center.z);
+		AABB box = new AABB(_at, _at).inflate(ENTITY_RADIUS);
 		List<LivingEntity> found = sl.getEntitiesOfClass(LivingEntity.class, box, LivingEntity::isAlive);
 		for (LivingEntity ent : found) {
-			double dist = ent.position().distanceTo(center);
+			double dist = ent.position().distanceTo(_at);
 			if (dist > ENTITY_RADIUS) continue;
 			float falloff = (float) (1.0 - dist / ENTITY_RADIUS);
-			ent.hurt(new DamageSource(sl.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE)
+			float s = 0f;
+			if (_world != null && _ray != null) s = com.yourname.radaraddon.destruction.LegacyBlastShield.seen(sl, _ray, ent);
+			if (s > 0f) ent.hurt(new DamageSource(sl.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE)
 							.getHolderOrThrow(DamageTypes.EXPLOSION)),
-					ENTITY_DAMAGE * (0.35F + 0.65F * falloff));
+					(float) com.yourname.radaraddon.destruction.LegacyBlastShield.scale(ENTITY_DAMAGE * (0.35F + 0.65F * falloff), s));
 		}
 	}
 }
