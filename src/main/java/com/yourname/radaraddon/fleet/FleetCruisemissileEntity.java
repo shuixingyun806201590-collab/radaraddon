@@ -8,29 +8,37 @@ import net.minecraft.network.syncher.*;
 import net.minecraft.world.phys.*;
 public class FleetCruisemissileEntity extends CruisemissiletansheEntity {
     private static final EntityDataAccessor<Integer> AGE=SynchedEntityData.defineId(FleetCruisemissileEntity.class,EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DETACHED=SynchedEntityData.defineId(FleetCruisemissileEntity.class,EntityDataSerializers.INT);
     public FleetCruisemissileEntity(EntityType<? extends FleetCruisemissileEntity> t,Level l){super(t,l);}
     public FleetRound round(){
         if(getType()==FleetRegistry.ONIKS.get())return FleetRound.ONIKS;
         if(getType()==FleetRegistry.TERMIT.get())return FleetRound.TERMIT;
+        if(getType()==FleetRegistry.ESSM.get())return FleetRound.ESSM;
+        if(getType()==FleetRegistry.SM6.get())return FleetRound.SM6;
         return FleetRound.HARPOON;
     }
-    @Override protected void defineSynchedData(){super.defineSynchedData();entityData.define(AGE,0);}
+    @Override protected void defineSynchedData(){super.defineSynchedData();entityData.define(AGE,0);entityData.define(DETACHED,0);}
+    public int detached(){return entityData.get(DETACHED);}
+    public void detach(int bits){entityData.set(DETACHED,detached()|bits);}
     public int flightAge(){return entityData.get(AGE);}
-    @Override public void tick(){super.tick();if(!level().isClientSide&&!isRemoved()){
+    @Override public void tick(){float previousYaw=getYRot(),previousPitch=getXRot();super.tick();
+     if(level().isClientSide){FleetFlight.clientPose(this,previousYaw,previousPitch);return;}
+     if(!isRemoved()){
      com.yourname.radaraddon.munition.MissileBurnout.tick(this);
      if(getPersistentData().getLong("radaraddon_flight_step")!=level().getGameTime()
         && !com.yourname.radaraddon.guidance.GuidanceAuthority.ownsSteering(this))
-         com.yourname.radaraddon.flight.FlightPublisher.hold(this);
-     entityData.set(AGE,flightAge()+1);FleetExhaust.tick(this);
+         FleetFlight.hold(this);
+     entityData.set(AGE,flightAge()+1);FleetStages.tick(this);FleetExhaust.tick(this);
     }}
-    @Override public void addAdditionalSaveData(CompoundTag n){super.addAdditionalSaveData(n);n.putInt("FleetFlightAge",flightAge());}
-    @Override public void readAdditionalSaveData(CompoundTag n){super.readAdditionalSaveData(n);entityData.set(AGE,Math.max(0,n.getInt("FleetFlightAge")));}
+    @Override public void addAdditionalSaveData(CompoundTag n){super.addAdditionalSaveData(n);n.putInt("FleetFlightAge",flightAge());n.putInt("FleetDetached",detached());}
+    @Override public void readAdditionalSaveData(CompoundTag n){super.readAdditionalSaveData(n);entityData.set(AGE,Math.max(0,n.getInt("FleetFlightAge")));entityData.set(DETACHED,n.getInt("FleetDetached")&3);}
     @Override public void onHitEntity(EntityHitResult h){if(!com.yourname.radaraddon.BreadMissileVsSafety.skipLaunchHit(this,h))burst(h.getLocation());}
     @Override public void onHitBlock(BlockHitResult h){if(!com.yourname.radaraddon.BreadMissileVsSafety.skipLaunchHit(this,h))burst(h.getLocation());}
     private void burst(Vec3 hit){
      if(level().isClientSide)return;
      Vec3 p=com.yourname.radaraddon.destruction.BlastWorldPoint.worldOrNull(level(),hit);
      if(p==null){discard();return;}
+     if(round().airDefense()){NavalWarhead.explode(this,p,round().power);return;}
      com.yourname.radaraddon.bread.procedures.BombexplodeProcedure.execute(level(),p.x,p.y,p.z,this);
     }
 }

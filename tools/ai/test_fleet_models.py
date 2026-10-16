@@ -54,6 +54,7 @@ for id,cells in [('rgm84_rack',1),('spike_nlos_box',1),('spike_nlos_twin',2),('p
   pools=[pool for pool in loot['pools'][1:] if pool['conditions'][0]['properties']['ammo']==str(count)]
   assert len(pools)==1 and pools[0]['entries'][0]['functions'][0]['count']==count,id
  for directory in ['blockstates','models/block','models/item']:json.loads((a/f'{directory}/{id}.json').read_text())
- json.loads((d/f'recipes/{id}.json').read_text())
+ if id!='rgm84_rack':json.loads((d/f'recipes/{id}.json').read_text())
+ else:assert not (d/f'recipes/{id}.json').exists()
 print('PASS 16 original textures/source hashes/cuboid counts; 8 launchers resource and loaded-loot rules')
 print('NOT_RUN Minecraft render, CBC mount, VS launch, flight guidance, save/restart and performance')

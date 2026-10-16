@@ -36,6 +36,9 @@ public class AgmexplodeProcedure {
 
 	public static void execute(LevelAccessor world, double x, double y, double z, Entity immediatesourceentity) {
 		if (immediatesourceentity == null) return;
+		if(immediatesourceentity instanceof com.yourname.radaraddon.fleet.SpikeTvguidedEntity){
+			com.yourname.radaraddon.fleet.SpikeWarhead.explode(immediatesourceentity,new Vec3(x,y,z));return;
+		}
 		if (com.yourname.radaraddon.munitions.WeaponFxGate.skipForeign(immediatesourceentity)) return;
 		if (!com.yourname.radaraddon.BreadMissileVsSafety.isArmed(immediatesourceentity)) return;
 		if (!(world instanceof ServerLevel sl)) {

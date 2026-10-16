@@ -209,6 +209,8 @@ public final class FlightPublisher {
                 s.bodyZ = desired.z;
             }
         }
+        if (com.yourname.radaraddon.fleet.FleetRound.of(missile) != null)
+            desired = com.yourname.radaraddon.fleet.FleetFlight.departureDirection(missile, desired);
         s.desiredX = desired.x;
         s.desiredY = desired.y;
         s.desiredZ = desired.z;

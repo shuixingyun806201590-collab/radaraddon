@@ -6,7 +6,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "radaraddon:rgm84_rack"
+          "name": "radaraddon:rack"
         }
       ],
       "conditions": [

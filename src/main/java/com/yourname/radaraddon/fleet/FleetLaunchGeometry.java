@@ -7,13 +7,17 @@ public final class FleetLaunchGeometry {
  private FleetLaunchGeometry(){}
  public static Vec3 offset(FleetLauncherKind k,int cell){
   return switch(k){
-   case VLS -> new Vec3(-1.38+.92*(cell%4),.45,cell<4?-.46:.46);
-   case ONIKS_TUBE -> new Vec3(0,9.2,0);
-   case ONIKS_TWIN -> new Vec3(cell==0?-.65:.65,9.4,0);
-   case SPIKE_BOX -> new Vec3(0,0,-.95);
-   case SPIKE_TWIN -> new Vec3(cell==0?-.192:.192,0,-.95);
-   case HARPOON_RACK -> new Vec3(0,-1.05,-2.375);
-   case TERMIT_RACK,TERMIT_BOX -> new Vec3(0,2.653,-3.209);
+   case ESSM_CELL,SM6_CELL -> new Vec3(0,7.1,0);
+   case ESSM_VLS,SM6_VLS -> new Vec3(-1.2+.8*(cell%4),7.1,cell<4?.78:-.78);
+   case SM6_TUBE -> new Vec3(0,6.6,0);
+   case MK62_RACK -> new Vec3(0,-.125,-1.1);
+   case VLS -> new Vec3(-1.88+.92*(cell%4),.45,cell<4?-.96:-.04);
+   case ONIKS_TUBE -> new Vec3(0,8.636,0);
+   case ONIKS_TWIN -> new Vec3(cell==0?-.65:.65,9.026,0);
+   case SPIKE_BOX -> new Vec3(0,-.3205886,-.95);
+   case SPIKE_TWIN -> new Vec3(cell==0?-.192:.192,-.1685161,-.95);
+   case HARPOON_RACK -> new Vec3(0,-.125,-2.375);
+   case TERMIT_RACK,TERMIT_BOX -> new Vec3(0,2.153,-3.209);
   };
  }
  public static Vec3 rotate(Vec3 v,Direction f){return switch(f){case SOUTH->new Vec3(-v.x,v.y,-v.z);case EAST->new Vec3(-v.z,v.y,v.x);case WEST->new Vec3(v.z,v.y,-v.x);default->v;};}

@@ -96,6 +96,8 @@ public final class OpticalSeekerAdapter {
         boolean skim = AgmSeaSkim.cruise(e, horiz), top = profile.topAttack() && horiz > 100.0;
         long identity = identity(s.context.target());
         if (SurfacePassGate.suppress(e, target, s.velocity, skim || top, identity)) return null;
+        if(e instanceof com.yourname.radaraddon.fleet.SpikeTvguidedEntity)
+            return com.yourname.radaraddon.fleet.FleetRadarGuidance.direction(e,target,s.velocity);
         Vec3 shaped = skim ? AgmSeaSkim.cruiseAim(level, e, e.position(), target) : target;
         Vec3 direction = ProportionalNav.compute(e.position(), e.getDeltaMovement(), shaped,
                 s.velocity, null, false, null).desiredDir();

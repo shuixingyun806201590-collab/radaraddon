@@ -808,6 +808,11 @@ public class MissileGuidanceSystem {
             boolean forceTerm = runtime.phase == SeekerPhase.TERMINAL
                     || runtime.phase == SeekerPhase.LOST_MEMORY;
             if (!runtime.shouldSteerThisTick(level.getGameTime(), distAim, forceTerm)) {
+                if (com.yourname.radaraddon.fleet.FleetRound.of(missile) != null
+                        && !AamDropSafe.inFreefall(missile) && !AamDropSafe.isDud(missile)) {
+                    com.yourname.radaraddon.fleet.FleetRadarGuidance.continueCommand(missile);
+                    continue;
+                }
                 if (com.yourname.radaraddon.flight.FlightCore.enabled()
                         && !AamDropSafe.inFreefall(missile) && !AamDropSafe.isDud(missile)
                         && !BombDropSafe.suppressGuidance(missile)) {
@@ -826,6 +831,8 @@ public class MissileGuidanceSystem {
                 if (terminalBudget <= 0) {
                     // 超预算：本 tick 降级为 mid 频率，跳过
                     if ((level.getGameTime() + uuid.getLeastSignificantBits()) % MissileSeekerRuntime.MID_PERIOD != 0) {
+                        if (com.yourname.radaraddon.fleet.FleetRound.of(missile) != null)
+                            com.yourname.radaraddon.fleet.FleetRadarGuidance.continueCommand(missile);
                         continue;
                     }
                 } else {
@@ -888,6 +895,10 @@ public class MissileGuidanceSystem {
      */
     private static void detonateGuidedMissile(Entity missile, ServerLevel level) {
         if (missile == null || !missile.isAlive()) return;
+        if(missile instanceof com.yourname.radaraddon.fleet.SpikeTvguidedEntity){
+            com.yourname.radaraddon.fleet.SpikeWarhead.explode(missile,
+                    com.yourname.radaraddon.flight.MunitionKinematics.worldPos(missile));return;
+        }
         if (com.yourname.radaraddon.munition.runtime.MunitionRuntime.managed(missile)) {
             if (AamDropSafe.isDud(missile) || AamDropSafe.inFreefall(missile)) return;
             com.yourname.radaraddon.munition.runtime.MunitionRuntime.interceptImpact(missile, missile.position());
@@ -1293,7 +1304,8 @@ public class MissileGuidanceSystem {
             boolean decoyCommitted = aam
                     && com.yourname.radaraddon.guidance.aam.CountermeasureCloud.isCommitted(missile);
             if (sid != 0L && !ShipAimContact.isArmorPiercing(missile) && !decoyCommitted) {
-                double radius = aam ? 5.0 : (className.contains("groundmissile") ? 4.0 : 6.0);
+                double radius = missile instanceof com.yourname.radaraddon.fleet.SpikeTvguidedEntity ? 2.0
+                        : aam ? 5.0 : (className.contains("groundmissile") ? 4.0 : 6.0);
                 double gate = radius + Math.max(8.0, vel.length() * 2.0 + 2.0);
                 if (distAim <= gate && ShipAimContact.proximity(sl, missile, sid, radius)) {
                     return aam ? "aam_anchor_proximity" : "he_anchor_proximity";
@@ -1335,7 +1347,8 @@ public class MissileGuidanceSystem {
 
         long passId = missile.getPersistentData().getLong("target_ship");
         if (passId == 0L) passId = missile.getPersistentData().getLong("ai_target_ship");
-        boolean shaping = (profile.topAttack() && horiz > 90.0)
+        boolean shaping = com.yourname.radaraddon.fleet.FleetRadarGuidance.acquiring(missile)
+                || (profile.topAttack() && horiz > 90.0)
                 || AgmSeaSkim.cruise(missile, horiz)
                 || (className.contains("groundmissile") && fadongji < 40 && vel.y > 0.15);
         if (com.yourname.radaraddon.guidance.AamPassGate.suppress(
@@ -1366,6 +1379,11 @@ public class MissileGuidanceSystem {
                 com.yourname.radaraddon.flight.FlightPublisher.hold(missile);
                 return null;
             }
+        }
+
+        if (com.yourname.radaraddon.fleet.FleetRound.of(missile) != null) {
+            com.yourname.radaraddon.fleet.FleetRadarGuidance.steer(missile, impactAim, targetVelMps);
+            return null;
         }
 
         double horizToCenter = horiz;

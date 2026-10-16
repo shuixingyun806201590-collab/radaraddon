@@ -8,16 +8,16 @@
       "item": "minecraft:iron_ingot"
     },
     {
-      "item": "minecraft:iron_ingot"
+      "item": "minecraft:gunpowder"
+    },
+    {
+      "item": "minecraft:gunpowder"
     },
     {
       "item": "minecraft:redstone"
-    },
-    {
-      "item": "radaraddon:rack"
     }
   ],
   "result": {
-    "item": "radaraddon:rgm84_rack"
+    "item": "radaraddon:mk62_quickstrike"
   }
 }

@@ -1,0 +1,34 @@
+package com.yourname.radaraddon.fleet.client;
+
+import com.yourname.radaraddon.fleet.NavalMineEntity;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
+import net.minecraft.client.renderer.*;
+import net.minecraft.client.renderer.entity.*;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.AABB;
+
+public final class NavalMineRenderer extends EntityRenderer<NavalMineEntity> {
+ public NavalMineRenderer(EntityRendererProvider.Context c){super(c);shadowRadius=.2f;}
+ @Override public ResourceLocation getTextureLocation(NavalMineEntity e){return (e.contact()?FleetVisual.CONTACT_MINE:FleetVisual.MK62).texture;}
+ @Override public void render(NavalMineEntity e,float yaw,float pt,PoseStack p,MultiBufferSource b,int light){
+  p.pushPose();
+  if(e.contact()){
+   double length=e.cableLength();
+   if(length>0){
+    p.pushPose();p.translate(0,-length-.4,0);p.mulPose(Axis.XP.rotationDegrees(180));
+    FleetModels.draw(FleetVisual.MINE_ANCHOR,p,b,light,OverlayTexture.NO_OVERLAY,null);p.popPose();
+    // Thin solid-looking tether with the standard line shader, no second world render pass.
+    LevelRenderer.renderLineBox(p,b.getBuffer(RenderType.lines()),new AABB(-.012,-length,-.012,.012,-.45,.012),.2f,.23f,.24f,1);
+   }
+   p.mulPose(Axis.XP.rotationDegrees(180));
+  }else{
+   p.mulPose(Axis.YP.rotationDegrees(Mth.rotLerp(pt,e.yRotO,e.getYRot())));
+   p.mulPose(Axis.XP.rotationDegrees(-90-Mth.rotLerp(pt,e.xRotO,e.getXRot())));
+  }
+  FleetModels.draw(e.contact()?FleetVisual.CONTACT_MINE:FleetVisual.MK62,p,b,light,OverlayTexture.NO_OVERLAY,null);
+  p.popPose();super.render(e,yaw,pt,p,b,light);
+ }
+}

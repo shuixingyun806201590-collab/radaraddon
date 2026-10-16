@@ -1,0 +1,40 @@
+{
+  "source_commit": "20f7b0305199e899b4bc12817d94a71b68ee388d",
+  "branch": "feat/naval-weapons-integration",
+  "build_properties": "version=1.0.0\ncommit=20f7b0305199\ndirty=false\nbuilt=2026-10-16T03:28:50.702644600Z\n",
+  "jar": "D:\\5-naval-integration\\build\\pending-install\\naval-20f7b03\\early-warning-1.0.0.jar",
+  "sha256": "f0e0863ba1d0a64311c95634f8197e48cc8a4beb031db86a3fa43534295e1016",
+  "bytes": 58690736,
+  "build": "reobfJar --offline + sealCores PASS",
+  "seal_payloads_present": [
+    "f",
+    "r",
+    "p"
+  ],
+  "missing_deployed_classes": [],
+  "new_class_count": 47,
+  "fleet_protocol": 6,
+  "main_protocol_changed": false,
+  "installed_packs": [
+    {
+      "pack": "大冒险海权论V2.3 海猴V1.0",
+      "sha256_unchanged": "b1915cb34418726cd425de58ed7ba1bfb490d4847e2bf9bc51c0859b5c9bcb07",
+      "overwritten": false
+    },
+    {
+      "pack": "TAOV2 Sea Power",
+      "sha256_unchanged": "b1915cb34418726cd425de58ed7ba1bfb490d4847e2bf9bc51c0859b5c9bcb07",
+      "overwritten": false
+    },
+    {
+      "pack": "2.3c",
+      "sha256_unchanged": "b1915cb34418726cd425de58ed7ba1bfb490d4847e2bf9bc51c0859b5c9bcb07",
+      "overwritten": false
+    }
+  ],
+  "deployed": false,
+  "reason": "User requested pending package, not installation",
+  "minecraft_runtime": "NOT_RUN",
+  "dedicated_server": "NOT_RUN / NOT_DEPLOYED",
+  "install_requirement": "Recheck production base and other active integrations before replacing; client/server must use same full jar."
+}

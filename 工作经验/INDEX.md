@@ -5,6 +5,7 @@
 重大/疑难/反复问题先查 [技术卡索引](tech/INDEX.md)（不变量与无效试法在那里）。
 
 ## 高频定位
+- `模型透明 壳体缺面 负缩放 开盖悬空 玛瑙开翼 鱼叉挂架 多方块 红石不发射 无锁/锁定坠地 垂发不转弯 180翻转 黑影` → [模型渲染与占位](lessons/fleet-model-rendering.md)；2026-10-16源码/几何与替身通过，游戏待验。
 - `半球坑 480 限额 船心补炸 穿甲方洞 核爆拉块` → [统一破坏边界](lessons/weapon-destruction.md)；2026-10-13源码/替身通过，游戏与性能待验。
 - `光电卡手 假锁 解锁误发 无人机横滚 串弹` → [光电观测与发射边界](lessons/eo-observation-authority.md)；2026-10-13源码/生产类替身回归，实机待验。
 - `导弹过靶 增能 integrateAero AGM回追 /400` → [气动能量与过靶](lessons/missile-aero-energy.md)；2026-10-13 源码与探针口径已返修；最新探针/封存/实机未验。
@@ -43,3 +44,4 @@
 - `吊舱手感 甩鼠标丢输入 跟踪跳动 视场跟玩家FOV 热像剪纸` → [吊舱手感](lessons/eo-tgp-feel.md)；2026-10-14 源码/纯函数通过，游戏待验。
 - `吊舱稳像 准星漂 狂按F 丢锁 天顶天底狂转` → [吊舱稳像/跟踪/过顶](lessons/eo-gimbal-stab-track.md)；2026-10-14 纯函数/生产类替身通过，游戏待验。
 - [导弹打船不破坏方块（船坞坐标爆心）；薄 copycat 外壳不破](lessons/destruction-ship-coords.md)
+- 舰载模型落地/整合缺类 → [接入验证](lessons/naval-model-integration.md)。

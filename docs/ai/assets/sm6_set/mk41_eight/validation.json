@@ -1,0 +1,13 @@
+{
+  "asset": "mk41_eight",
+  "cuboids": 139,
+  "parts": 25,
+  "size_xyz_m": [
+    3.45625,
+    7.6656249999999995,
+    2.59625
+  ],
+  "hatches": 8,
+  "checks": "PASS hierarchy, UV bounds/opacity, PNG embedding, OBJ geometry, Java reflected coordinates/cube count, animation target IDs",
+  "runtime": "NOT_RUN"
+}
