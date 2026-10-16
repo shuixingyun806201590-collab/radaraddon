@@ -371,3 +371,11 @@ PASS 17 actual-runtime far-flight assertions (stubbed world/VS)
 **合并核对 2026-10-16 Opus（整合合并者，非本卡执行会话）**：`op01-backface@6ed1819` 与 FX-01 A 合前补丁 `fix-blast-20261015@9532c5e`（射流跳过核心已打通的格、核心打通断言）本地试合无冲突，合后 `test_weapon_destruction.py` PASS 3235（3233 + FX-01 A 新增 2），协议 7 / 消息 1 契约照过；对 `integrate-20261014@cd17eec` 也无冲突。合并顺序：FX-01 A 编译过后先合，再等 Fable 复看 `6ed1819` 与 Grok 编译后合本卡。
 
 **依赖登记 2026-10-16 Opus（整合合并者）**：Astra 的 OP01-B1/B2 源于 FX-01 A 入口数据，已单独开 [FX-02 碰撞快照](2026-10-16-fx02-impact-snapshot.md)（提供 `DestructionRequest.incident()` 与真实命中面）。本卡在 FX-02 合入后改读 `incident()`（null 时不触发并记原因），再请 Astra 复看两项入口。
+
+
+### FX-02 消费端修复同步（2026-10-16，GPT，用户授权）
+- `op01-backface@ac98b43a` 已合 `fx02-impact-snapshot@8a043ef9`。冻结的世界碰撞锚点用于事件归属校验，局部命中面随后按当前船变换输出世界爆心，解决等待期间移动船导致有效快照被拒收的问题。
+- **在该合并树实跑**：`test_weapon_destruction.py` PASS **3291** + munition protocol 7 契约 PASS；`test_munition_farflight_runtime.py` PASS **41**（补非 DETONATE 重确认/恢复/下一碰撞/清理）。没有改背面 power、通道或 directed 语义。
+- 源码修复交付，待独立复核；GPT 本轮为执行者，不自签验收通过。运行待验项与合并顺序见 FX-02 卡末尾，未合整合线、未部署。
+
+- `ac98b43a` 完整 `compileJava --offline --no-daemon` BUILD SUCCESSFUL（1m3s，77 warnings）；未打包/部署。

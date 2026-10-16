@@ -42,4 +42,4 @@
 - 归档不删除证据；每条能回答“下次怎样少走弯路、怎样确认没有复发”。
 - `吊舱手感 甩鼠标丢输入 跟踪跳动 视场跟玩家FOV 热像剪纸` → [吊舱手感](lessons/eo-tgp-feel.md)；2026-10-14 源码/纯函数通过，游戏待验。
 - `吊舱稳像 准星漂 狂按F 丢锁 天顶天底狂转` → [吊舱稳像/跟踪/过顶](lessons/eo-gimbal-stab-track.md)；2026-10-14 纯函数/生产类替身通过，游戏待验。
-- [导弹打船不破坏方块（船坞坐标爆心）；薄 copycat 外壳不破](lessons/destruction-ship-coords.md)
+- [导弹打船不破坏方块（船坞坐标爆心）；薄 copycat 外壳不破；移动船碰撞见 TK-001](lessons/destruction-ship-coords.md)

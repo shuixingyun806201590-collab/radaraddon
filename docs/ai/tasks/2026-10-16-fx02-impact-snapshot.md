@@ -266,3 +266,18 @@ BUILD SUCCESSFUL in 1m 3s
    - **没有真实 VS 移动船实测，可作为运行待验保留，不能写运行通过。** 我接受用真实逻辑加受控变换桩先给代码结论，不要求审查者在本轮进游戏。但目前几何与时机两组测试之间缺真实消费衔接，且已复现上面的失配，故本轮不能借“实机留后”关闭代码阻塞。补齐消费端与非 DETONATE 回归后可再做代码复核；8① 偏航、8④ 航行、8⑤ 非接触及拒伤子场景仍按前次结论由 Grok 补运行证据。
 
 **返修范围收口：** 保留已通过的冻结/释放逻辑，只修消费归属校验与补齐上述入口测试；FX-02 复核后再同步 OP-01，在最终合并树重跑，不能拿本轮 3285 代替下一版合并树结果。
+
+
+### 用户授权 GPT 接手返修（2026-10-16；FX-02 `8a043ef9`，OP-01 `ac98b43a`）
+
+**交付状态：源码修复与自动回归已完成，待独立复核；本会话从审查转为执行，不自签独立验收通过。未合整合线、未部署。** 用户在本会话明确要求“帮他修了”，本轮执行者由 GPT 接手，保留原验收项，不再要求 Opus 重做已完成的部分。
+
+- 消费端：`ImpactSnapshot.contactWorld` 保存 runtime 碰撞当拍的世界命中点；`RuntimeImpactFreeze` 冻结/释放时连同局部面一起传递，超 41 拍丢面时也丢弃此锚点。`ImpactIncident.centerFor` 对 runtime 世界入口先以 **submitted 世界点对碰撞世界锚点**作原 2 格归属校验，再将冻结的局部面外 .25 点经当前船变换转世界。船移动不再让同一事件被误判为另一事件，其他来源仍沿原校验路径；5/6 参构造保留，未改网络/NBT/飞行/power。
+- 新增消费回归 6 项：平移 3 格、旋转后的面法向、大坐标 2.8e7、其他事件拒收、变换失败退回、41/42 拍释放边界。都调用实际 freeze/release/centerFor 逻辑，断言最终世界爆心，未仅检查快照 face。
+- 非 DETONATE 回归补齐：实际 MunitionTypes 的自定义弹药注册 + 实际 runtime tick；只用可控接触处理桩提供决策，覆盖精确复查命中点更新并重冻结、无命中恢复、CONTINUE/PENETRATE 恢复后下一次碰撞重新冻结、终端只交一次与清理。测试原 22 → **41**。这是 runtime 入口回归，不声称已经模拟真实 AP 贯穿物理。
+- **纠正前作者说明：** `MunitionTypes` 已有 `OrdinanceContact::commit` 注册，非 DETONATE 分支原本就在使用；“没有弹种”的说法错误，本轮已补该分支测试。
+- 实跑：FX-02 破坏 **3228**、farflight **41**、runtime **70**、registry **65**、drops **6**。合入 OP-01 `ac98b43a` 后破坏 **3291**（含协议契约 PASS）、farflight **41**。
+- 反向验证：临时夹具恢复 f64df87 的旧 centerFor，新“3-block drift”断言失败；删除精确复查的 freeze，新“changed contact…new point/time”断言失败；删除恢复飞行时的清理，新“miss/continue/penetrate…previous face”断言失败。均未在仓库保留变异代码。
+- 游戏证据边界保持：8① 偏航船、8④ 航行船、8⑤ 非接触及拒伤子场景仍待 Grok 实测；纯几何/边界桩不是实际 VS 运行通过。正式独立复核应沿 `WeaponDestruction.snapshotCenter` 看新锚点消费，再核上面的反例与非 DETONATE 回归。
+
+- **本机完整编译：** FX-02 `8a043ef9` 与 OP-01 `ac98b43a` 均 `compileJava --offline --no-daemon` **BUILD SUCCESSFUL**（分别 1m27s / 1m3s，77 warnings）。新隔离目录首次未链接本地 libs，编译失败；补与既有工作树相同的 `libs → D:/5/libs` 后重跑通过，未修改依赖或关闭检查。未打包、未覆盖运行实例。
