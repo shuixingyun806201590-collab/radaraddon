@@ -234,6 +234,10 @@ public final class NavalLandingPodOps {
 		if (!(level instanceof ServerLevel) || pos == null || be == null) {
 			return null;
 		}
+		Vec3 at = toWorld(level, Vec3.atCenterOf(pos));
+		if (at == null) {
+			return null; // 船的变换拿不到：不在船坞坐标刷座舱
+		}
 		NavalLandingPodProjectile cradle = RadarAddonMod.NAVAL_LANDING_POD_ENTITY.get().create(level);
 		if (cradle == null) {
 			return null;
@@ -242,7 +246,6 @@ public final class NavalLandingPodOps {
 		cradle.setPen(be.getPen());
 		cradle.setBlockAnchor(pos);
 		cradle.enterCradle();
-		Vec3 at = toWorld(level, Vec3.atCenterOf(pos));
 		cradle.setPos(at.x, at.y, at.z);
 		level.addFreshEntity(cradle);
 		registerCradle(cradle);
@@ -271,15 +274,23 @@ public final class NavalLandingPodOps {
 	}
 
 	public static void transferRiders(Level level, NavalLandingPodProjectile flying) {
+		transferRiders(level, flying, true);
+	}
+
+	/**
+	 * 把座舱里的人换到刚出膛的仓里。按 PodId 找原舱；炮弹块没带 PodId 时，只在出膛那一刻（{@code atSpawn}）
+	 * 认领<strong>本门炮</strong>里那一个有人的座舱（{@link #ownCannonCradle}），不再捡 192 格内任意有人座舱。
+	 */
+	public static void transferRiders(Level level, NavalLandingPodProjectile flying, boolean atSpawn) {
 		if (level == null || level.isClientSide() || flying == null || flying.isCradled()) {
 			return;
 		}
 		UUID id = flying.getPodId();
-		if (id == null && !flying.isExperienceRide()) {
-			NavalLandingPodProjectile near = nearestOccupiedCradle(level, flying, 192.0);
-			if (near != null && near.getPodId() != null) {
-				flying.setPodId(near.getPodId());
-				id = near.getPodId();
+		if (NavalLandingPodAdopt.mayAdopt(id != null, atSpawn, flying.isExperienceRide())) {
+			NavalLandingPodProjectile own = ownCannonCradle(level, flying);
+			if (own != null && own.getPodId() != null) {
+				flying.setPodId(own.getPodId());
+				id = own.getPodId();
 			}
 		}
 		if (id == null) {
@@ -384,9 +395,10 @@ public final class NavalLandingPodOps {
 	/**
 	 * 船坞格转到世界坐标；地上方块原样返回。坐上去的人必须在世界坐标，否则会进 2.8e7 再被救回。
 	 */
+	@Nullable
 	public static Vec3 toWorld(@Nullable Level level, @Nullable Vec3 pos) {
 		if (pos == null) {
-			return Vec3.ZERO;
+			return null;
 		}
 		if (level == null || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
 			return pos;
@@ -394,15 +406,16 @@ public final class NavalLandingPodOps {
 		if (!VS2ShipOps.looksLikeShipyardCoord(pos)) {
 			return pos;
 		}
+		// 船坞格换不出世界坐标（船没了/变换缺失）就返回 null，调用方放弃这次动作，不把人放进船坞坐标。
 		Object ship = VS2ReflectionHelper.getShipManagingPos(level, BlockPos.containing(pos));
 		if (ship == null) {
-			return pos;
+			return null;
 		}
 		Vec3 world = VS2ReflectionHelper.shipyardPosToWorld(ship, pos.x, pos.y, pos.z);
 		if (world != null && VS2ShipOps.isReasonableWorldPos(world)) {
 			return world;
 		}
-		return pos;
+		return null;
 	}
 
 	public static boolean ignoresPodCollision(@Nullable Entity entity) {
@@ -452,7 +465,11 @@ public final class NavalLandingPodOps {
 				return;
 			}
 			if (be instanceof NavalLandingPodBlockEntity pod && id.equals(pod.getPodId())) {
-				found[0] = toWorld(level, Vec3.atCenterOf(be.getBlockPos()));
+				Vec3 at = toWorld(level, Vec3.atCenterOf(be.getBlockPos()));
+				if (at != null) {
+					found[0] = at;
+					cradle.setBlockAnchor(be.getBlockPos());
+				}
 			}
 		});
 		return found[0];
@@ -724,16 +741,38 @@ public final class NavalLandingPodOps {
 		return toWorld(level, Vec3.atCenterOf(pos));
 	}
 
+	private static final double OWN_CANNON_SEARCH = 192.0;
+
+	/**
+	 * 正在开火的那门炮（{@code CannonStackPenalty} 在 {@code fireShot} 期间压栈的炮）里、有人的座舱。
+	 * 拿不到开火上下文时，只认跟踪装配体包围盒外扩 {@link NavalLandingPodAdopt#OWN_CANNON_REACH} 格内包住出膛仓的座舱。
+	 */
 	@Nullable
-	private static NavalLandingPodProjectile nearestOccupiedCradle(Level level, NavalLandingPodProjectile flying, double radius) {
+	static NavalLandingPodProjectile ownCannonCradle(Level level, NavalLandingPodProjectile flying) {
 		if (level == null || flying == null) {
 			return null;
 		}
+		Entity firing = null;
+		try {
+			firing = com.yourname.radaraddon.cannon.CannonStackPenalty.peekPoce();
+		} catch (Throwable ignored) {
+		}
+		int firingId = firing != null ? firing.getId() : 0;
 		NavalLandingPodProjectile best = null;
-		double bestD = radius * radius;
-		AABB box = flying.getBoundingBox().inflate(radius);
+		double bestD = Double.MAX_VALUE;
+		AABB box = flying.getBoundingBox().inflate(OWN_CANNON_SEARCH);
 		for (NavalLandingPodProjectile cradle : level.getEntitiesOfClass(NavalLandingPodProjectile.class, box,
 				e -> e != null && e != flying && e.isCradled() && !e.getPassengers().isEmpty())) {
+			int tracked = cradle.trackedContraptionId();
+			boolean withinReach = false;
+			if (tracked != 0 && firingId == 0) {
+				Entity ce = level.getEntity(tracked);
+				withinReach = ce instanceof AbstractContraptionEntity && ce.isAlive()
+						&& ce.getBoundingBox().inflate(NavalLandingPodAdopt.OWN_CANNON_REACH).contains(flying.position());
+			}
+			if (!NavalLandingPodAdopt.isOwnCannon(tracked, firingId, withinReach)) {
+				continue;
+			}
 			double d = cradle.distanceToSqr(flying);
 			if (d < bestD) {
 				bestD = d;
