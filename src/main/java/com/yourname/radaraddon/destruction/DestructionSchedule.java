@@ -36,6 +36,11 @@ public final class DestructionSchedule {
 		return n;
 	}
 
+	/** A ray cursor has moved, a ray is under way, or the commit table exists. */
+	public static boolean started(int ray, double t, boolean committing) {
+		return ray > 0 || t >= 0 || committing;
+	}
+
 	public static boolean boxesOverlap(double ax, double ay, double az, double ar,
 			double bx, double by, double bz, double br) {
 		return Math.abs(ax - bx) <= ar + br && Math.abs(ay - by) <= ar + br && Math.abs(az - bz) <= ar + br;

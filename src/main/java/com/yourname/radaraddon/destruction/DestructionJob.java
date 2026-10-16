@@ -88,17 +88,31 @@ public final class DestructionJob {
         if(candidate&&!bfPending)bfWhy="noincident";
     }
 
-    /** Later overlapping blast waits until every earlier job has left the queue. */
-    static boolean heldBack(ArrayDeque<DestructionJob> queue,DestructionJob job){
-        if(job.ray>0||job.t>=0||job.commits!=null)return false;
+    /**
+     * EW-08 F1: overlapping blasts run in arrival order, whatever the queue order (a waiting job is moved to the
+     * tail, so "ahead in the queue" is not "earlier"). A contact or started job is never held. Otherwise it waits
+     * for every overlapping non-contact job that has started, was created in an earlier tick, or was created in
+     * the same tick and sits ahead of it in the queue. The earliest unstarted job is never held: no deadlock.
+     */
+    static boolean heldBack(Collection<DestructionJob> queue,DestructionJob job){
+        if(job.contact||job.started())return false;
         double ar=job.request.profile().radius();Vec3 a=job.request.center();
-        for(DestructionJob earlier:queue){
-            if(earlier==job)return false;
-            double br=earlier.request.profile().radius();Vec3 b=earlier.request.center();
-            if(DestructionSchedule.boxesOverlap(a.x,a.y,a.z,ar,b.x,b.y,b.z,br))return true;
+        boolean ahead=true;
+        for(DestructionJob x:queue){
+            if(x==job){ahead=false;continue;}
+            if(x.contact)continue;
+            double br=x.request.profile().radius();Vec3 b=x.request.center();
+            if(!DestructionSchedule.boxesOverlap(a.x,a.y,a.z,ar,b.x,b.y,b.z,br))continue;
+            if(x.started()||x.createdTick<job.createdTick||x.createdTick==job.createdTick&&ahead)return true;
         }
         return false;
     }
+
+    /**
+     * Has looked at the world: a ray cursor or commit table (DestructionSchedule.started), or any sampled cell. The
+     * last covers the core and backface phases, which sample before the first ray (they postdate C4).
+     */
+    boolean started(){return DestructionSchedule.started(ray,t,commits!=null)||!cells.isEmpty()||!airSections.isEmpty();}
 
     /** One voxel visit, one ray reduction, or one commit. No unbounded world scan in a step. */
     boolean step(WeaponDestructionService service,ServerLevel level){
