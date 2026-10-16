@@ -177,6 +177,19 @@
 
 **亲跑结果：** `test_weapon_destruction.py` PASS **3233** + 协议 7/消息 1 契约一行；`test_munition_runtime.py` **70**、`test_munition_registry.py` **65**、`test_munition_farflight_runtime.py` **17** 均通过。额外 packet/bridge **90** 项和上述几何反例使用临时 harness，未改源码。现有 3233 项主要测试 job/math/codec，不能覆盖 MC 父类碰撞后的速度副作用及真实 hit 入口。**编译：本轮未跑；运行：未进游戏，仍待验。** 两项入射数据阻塞修复后复看对应入口与回归，不需要为本轮审查重写效果公式。
 
+### GPT 复核交付核查（2026-10-16，仅 OP01-B1 / B2）
+
+**结论仍为：修后合；两项阻塞未关闭，等待实际代码提交。** 用户本次请求中的两个提交号均为 `<提交号>` 占位。本轮重新查询远端并分别 fetch 文档与 OP-01，不能据“已并入 FX-02”的说明假定实现存在。
+
+- 文档基线 `docs-agent-workflow@0ff2516`：FX-02 卡状态仍是“草稿，待 Fable 审卡”，第 5 段自检未勾，第 6 段无交付结果。
+- `git ls-remote --heads origin '*fx02*' '*impact*' '*op01*'` 只返回 `op01-backface@114d4bbf264f79fbd1336164ded2e95b4bc7e700`；指定 `fx02-impact-snapshot` fetch 报远端 ref 不存在。现有本机 worktree 列表也没有 FX-02 工作树。
+- 实查 `114d4bb` 的 `DestructionRequest` 仍只有 `direction`，没有 `incident`；`DestructionJob:77,269` 的背面准入和轴线仍读 `request.direction()`。该提交是合入 `fix-blast-20261015@9532c5e`，不是合入碰撞快照。
+- B1 第 1–4 项：没有可核对的快照采集实现、incident 独立通路、无效原因日志及对应新增入口回归，不能通过。
+- B2 第 5–7 项：只有 FX-02 草稿中的拟定算法/坐标约定，没有实际采集与转换代码可供复核，不能通过；旧几何反例尚无修复证据。
+- 本轮不重审 A 通道，不重复运行未包含修复的旧测试，也不把上轮通过数当作 FX-02 通过数。未改代码、未构建、未部署。
+
+下一步：作者推送实际 FX-02 提交，以及合入它并改读 incident 的 OP-01 提交；提供两个真实 SHA 后，再逐项复核并运行新增生产入口/几何探针。此条是交付缺失记录，不是对尚未交付实现新增缺陷结论。
+
 **审卡 2026-10-16 Fable 5.1 / 最高：修后开工。** 事实核对（`fix-blast-20261015@141a29b` 本地 worktree）：`DestructionJob.step` 顺序核心→贯通→射线成立（`:83,:92`），contact 任务 `ray=rays` 天然跳过；`core()` 对 `dose ≥ 10T` 的格标 `bored`（`:170`）；`coreLayerDose` 外露面必破、深层 `dose−前方层`（`DestructionMath.java:91-96`）；`WeaponDestruction.java:68-77` 对所有实体来源用速度填 `direction`；`airSections` 位集**随任务存读档**（`:258,:272`）；`MunitionNetwork` 只注册了消息 0（`:33`，`register()` 里，协议 `"6"`）；`WeaponEntityBlast.apply` 用 `getSeenPercent`，被墙挡住的实体本来吃不到爆炸伤害，背面效果是补这一块，不重复。纯函数数值 1 全部复算正确。设计方向对，六处改完再开工：
 
 1. **第 3 段 C 的"可续跑"写死机制**。BFS 队列无法用一个 `bfIndex` 表示。定为：任务里持久化两个位集 `bfAir`（已访问空气格）和 `bfSoft`（已加剂量的低韧性格），都按 `airSections` 的分段位集存读；读档后**从 B 重新跑 BFS、不存队列**，空气格重访无副作用，低韧性格只在首次进入 `bfSoft` 时加剂量。这样验收 8 才可测（存读档后重跑，`bfSoft` 保证不重复加剂量，结果与不中断一致）。遍历上限 4096 按"本次运行访问数"计，不含读档前已访问的。
