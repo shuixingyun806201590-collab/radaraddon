@@ -4,7 +4,7 @@
 > 报告与事实不符、删验收、没推送说推送，扣分比返工重。
 > 本卡是 Minecraft 1.20.1 Forge 模组的游戏玩法：抛射物实体碰到方块/实体时记录一份碰撞数据，供体素方块破坏任务定位中心点和方向。所有数值都是游戏平衡用的抽象值。
 
-- 状态：**Fable 代码审查复看通过**（`fx02-impact-snapshot@a9b8cec`，2026-10-16）；Grok 4.6 编译通过、`m_6532_` 已核、地形 8② `snap=face` / 8③ `snap=vel` 已出；8① 偏航船与 8④⑤ 仍待验；Astra 专责验收未做；未合整合线，未部署
+- 状态：**Fable 代码审查复看通过**（`fx02-impact-snapshot@a9b8cec`，2026-10-16）；Grok 4.6 编译通过、`m_6532_` 已核、地形 8② `snap=face` / 8③ `snap=vel` 已出；8① 偏航船与 8④⑤ 仍待验；Astra 专责验收修后合（第 8 段 FX02-ASTRA-B2：延迟提交船变换）；未合整合线，未部署
 - 来源：GPT 6 Astra 对 OP-01 的专责验收 2026-10-16（[OP-01 卡](2026-10-16-op01-backface-effect.md)第 8 段"GPT 专责验收"，阻塞 OP01-B1 / OP01-B2）。根源在 FX-01 A 的入口数据（已合 `integrate-20261014@03d7cca`），FX-01 的核心阶段和 OP-01 的背面阶段都要用，所以单独开卡，OP-01 叠在本卡之后合
 - 执行：Claude Opus 5.5 / 最高（写代码 + 纯函数/任务级测试，同 FX-01 分工）；编译与游戏实测：Grok 4.6 / xhigh；允许替代：无
 - 准入：执行者能推送 GitHub、能跑 `tools/ai/test_weapon_destruction.py`；编译者能在 `D:/5` `compileJava --offline` 并进复制实例
@@ -208,3 +208,30 @@ BUILD SUCCESSFUL in 1m 3s
 `test_weapon_destruction.py` PASS 3215；farflight 17。对整合线 `b581de5` 无冲突。`op01-backface` 已并入（`DestructionJob` 存读档行与服务 trace 两处冲突已解），见 OP-01 卡。
 
 **复看 2026-10-16 Fable 5.1（`a9b8cec`）：代码审查通过，待编译；核对③仍由 Grok 在构建机做。** 必改①：`ImpactIncident.centerFor :41-48` 世界入口转进快照系比距离、结果 `pointToWorld` 转回，`pointToWorld` 为 null 时整体返回 null 走旧 `refine`；船坞入口原样——`snapshotCenter :98-104` 只剩 `shipAt` 判定，`:64` 的船分支回到"只有船坞入口才进"，方向不再二次旋转 ✓。必改②：`DestructionTrace.withImpact :48-55` 插在 `ticks=` 前、`-> 结论` 仍在末尾；`snapUsed`（`face`/`vel`/`none`）随 `DestructionRequest` 第 9 字段走到 `WeaponDestructionService :397-398`，`:149` 重建带上，存档键 `snap`、旧档 `none` ✓；7/8 参构造默认 `none`，`:66/:82` 两处地形事件与测试夹具都不受影响 ✓。本机复跑：`test_weapon_destruction.py` PASS 3215（3210 + 5）、`test_munition_farflight_runtime.py` 17、`test_destruction_drops.py` 6。`MAX_CENTER_GAP` 不改：同意，理由成立。非阻塞：快照有面但距传入点 >2 时 `snapUsed` 记 `vel`，含义仍对（入射确实来自快照速度）。**合入条件**：Grok `compileJava --offline` 过 + 第 6 段贴 `m_6532_` 映射行；实测 8①（偏航 ≥45° 的船）trace 出现 `snap=face`、8③ 出现 `snap=vel`。
+
+
+### GPT 专责复核（2026-10-16，`fx02-impact-snapshot@a9b8cec`）
+
+**结论：修后合。OP01-B1 的碰撞前入射轴来源在 FX-02 输入层已修；OP01-B2 的地形斜向反例已修，但移动船延迟提交仍有一处必改，不能将 B1/B2 一并宣布全部关闭。** 本轮只审入射轴、命中面；不重审通道、不定 power，不改源码、不部署。与 Fable 已通过结论的差异是下述跨拍船变换路径，不否定其已验证的同拍路径。
+
+**B1 入射轴：输入层通过。** `MixinProjectileImpactSnapshot.java:18-24` 在 `Projectile.onHit` HEAD 采集，先于子类调用的 `AbstractArrow.onHitEntity/onHitBlock`；`ImpactSnapshots.fromProjectile` 保存当时 delta。runtime 在 `MunitionRuntime.java:389-392`、回写实体与 legacy impact callback 之前保存 state velocity/20，父类拒伤反向或方块命中缩短 delta 不再覆盖这份值。`ImpactIncident.resolve` 优先有效快照，过期/无效才按卡回落当前速度，再无则 null；`WeaponDestruction` 单独传 incident，不覆盖非空 directed。`worldVector` 只在弹体自己处于船坞坐标时换系，不因目标是船而二次旋转。碰前瞬时世界速度可以代表本卡定义的入射轴（不等于相对移动船速度）。现有 AGM-2 船心方向与飞行方向分离的核心断言通过；临时补测“碰前速度有效、碰后 delta 为零”仍保留碰前轴。
+
+**B2 命中面：地形/同拍有效快照通过，移动船跨拍路径修后合。** `ImpactGeometry.segmentEntry` 按运动段求进入面，standoff 沿法线 .25；原反例 from=(-2,2,.5)、v=(3,-1.1,0) 现在命中 UP，点=(.7272727,1,.5)，中心=(.7272727,1.25,.5)，旧算法的左面外结果不再使用。船域先把段换到 blockPos 的坐标系再求面，`centerFor` 保持调用者坐标系，解决 Fable 指出的世界 directed 二次旋转。格内/不交/短段返回 null；没有快照不新增假表面，仍走卡规定的旧 refine 兜底。超过 2 格距离限制也会退回旧路，因此不能声称所有高速弹入口都已保证面外 .25；此项按卡既定边界记录，不擅改验收。
+
+**必改 FX02-ASTRA-B2 [P1]：碰撞与消费跨拍时使用了不同的船变换。**
+- **文件:行：** `munition/runtime/MunitionRuntime.java:353-354,389-391`；`destruction/ImpactSnapshots.java:57-71`；`destruction/WeaponDestruction.java:98-104`。
+- **触发与错误：** runtime 已在碰撞时保留 contact 的世界 from/to 与船坞 blockPos，但 eventAreaReady 不满足可以等待多拍；默认 DETONATE 不走后面的重新扫掠。直到终端提交才调用 fromRuntime，faceOf 使用此时船的新变换把旧世界段转入船坞。船移动/转动后会得到错误面或 null；null 又退回旧中心定位，未满足 OP01-B2 要求的“同一碰撞时刻变换”。快照 tick 也记为提交时刻，2 拍 TTL 检不出这段等待。
+- **复现证据：** 实际 `ImpactGeometry.segmentEntry` 临时探针：碰撞时船块在世界单位格，世界段 (-2,.5,.5)→(1,.5,.5) 得 WEST；提交前船沿 +z 移动 2 格，按新变换得到本地段 (-2,.5,-1.5)→(1,.5,-1.5)，同一 blockPos 返回 null。该探针证明变换时序的几何后果；结合上面的生产调用次序定位问题，**不是已完成真实 VS 移动船实测**。
+- **最小修法（交 Opus）：** 在确认碰撞的那次查询中冻结该事件的命中数据：世界入射轴、世界命中点及世界法向（或船局部命中点/法向加同一时刻不可变变换），随 pending contact 保留。提交时消费它，不用新船变换重算旧段；若实现选择重新确认碰撞，则必须把段、命中格、变换、中心和事件时间作为一组更新，不能只更新一半。等待超时的丢弃/降级语义应明确，不把旧事件重新标成刚碰撞。继续/贯通恢复飞行时清掉对应 pending 数据。
+- **返修验证：** 补真实 runtime 入口测试：碰撞后 EVENT 区块暂缺，船平移/旋转，稍后提交；默认 DETONATE 和需要重新确认接触的路径分别覆盖。断言命中点/面/中心及 incident 保持所选同一时刻语义，旧实现必须失败。再做卡 8① 偏航船与 8④ 航行船实测。
+
+**本机复跑与证据边界：** 原树 `test_weapon_destruction.py` **PASS 3215**，`test_munition_farflight_runtime.py` **PASS 17**（stubbed world/VS）。另在内存测试夹具中增加上述跨拍变换两条断言与近零碰后 delta 一条断言，实际生产几何/incident 类 **PASS 3218**，未改仓库测试或源码。这些不是 Forge 入口/真实船集成测试。另对已含 a9b8cec 的 OP-01 `becb149` 实际复跑破坏测试 **PASS 3278**，附协议契约 PASS（由该脚本一并输出，不代表重审 A 通道）；该树的背面候选与走格已读 incident、射流仍读 direction，但不能消除上述输入时序缺陷。第 6 段 Grok 的编译和隔离包运行证据作为已有证据引用，本会话没有重新编译或进游戏。
+
+**运行结论：** Grok 已贴竖直、4 层与斜落地形 `snap=face`、AGM-2 铁傀儡 `snap=vel`。斜落的 inc=(.49,-.87,0) 是落地前受重力影响的速度，不要求等于召唤初始 45°。铁傀儡只能证明实体路径取到了快照，不能代替“拒绝受伤触发父类 ×−.1”的验证；8③ 的这一子场景仍待验。8① 偏航船、8④ 航行船、8⑤ 非接触仍运行待验，不写整卡运行通过。
+
+**OP-01 接入 incident 后的回归清单（不重开 A 通道审查）：**
+1. AGM-2 的 directed/贯通仍沿目标船心，背面选点、轴线与推力只沿 incident；覆盖两向不一致，不能只看构造器或文本搜索。
+2. 真实碰撞入口分别经过实体拒伤反向、方块命中近零位移，再进入背面阶段，确认仍沿碰前轴；无有效 incident 则无背面效果并有 noincident 原因。现有纯函数/任务级断言不能替代这两条入口回归。
+3. 本卡返修后，重新跑移动/偏航船与跨拍等待的背面入口，确保 .25 法向偏置、中心换系与 directed 不串用；保留 2.8e7 船坞量级、斜擦顶面、格内和高速多格边界。
+4. 空爆、延迟内爆、钻地与恢复飞行，不消费过往表面快照；补一次真实非接触路径。无 incident 的旧存档不产生背面效果，新存档的 incident/快照标识重载保持一致。
+5. FX-02 先返修并复核，OP-01 后合最新 FX-02；由 OP-01 执行者在最终合并树重跑破坏测试并贴通过数，再由 Grok 补上述运行项。不得沿用旧树通过数给新合并树背书。
