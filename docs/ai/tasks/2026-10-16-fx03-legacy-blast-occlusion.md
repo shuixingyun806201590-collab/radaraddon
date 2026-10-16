@@ -4,7 +4,7 @@
 > 报告与事实不符、删验收、没推送说推送，扣分比返工重。
 > 本卡是 Minecraft 1.20.1 Forge 模组的游戏玩法：爆炸过程对附近实体结算伤害数值时，加上"中间有没有方块挡着"的判定。所有数值都是游戏平衡用的抽象值，本卡不改数值。
 
-- 状态：**代码审查修后合**（2026-10-16 Opus 审 `fx03-legacy-occlusion@a42b030`：一处必改——火焰炸弹方块两条入口的遮挡目标落在方块整数角上，见第 8 段；改完 Opus 复看该处）；未合整合线，未部署；游戏内运行待验；合并顺序在 FX-02 之后
+- 状态：**必改 1 已交，待 Opus 复看**（`fx03-legacy-occlusion@6bb04ea`，改法①：`centerOfBlock` + 可空忽略格）；未合整合线，未部署；游戏内运行待验；合并顺序在 FX-02 之后
 - 来源：用户 2026-10-16 拍板"需要开卡修"。OP-01 地形实测（Grok，OP-01 卡第 6 段）发现：重航弹打 4 层铁顶的舱室，舱内村民全部被打死——不是背面效果，而是 `BombexplodeProcedure` 对 13.6 格内所有实体直接扣 38.8，不看墙。与"装甲挡伤害"（FX-01 核心阶段、OP-01 背面效果）方向冲突，也让 OP-01 的实体项无法实测。
 - 执行：Grok 4.7 / xhigh（本机，多文件机械替换 + 进游戏）；允许替代：无
 - 准入：执行者能推送 GitHub、能跑 `tools/ai/test_weapon_destruction.py`、能在 `D:/5` `compileJava --offline` 并进复制实例
@@ -86,7 +86,7 @@
   ⑥ 性能：同场景、20 格盒内放 ≥20 个生物，单发与 4 连发，改前改后各 3 次，取 `/forge tps` 或 spark 的 MSPT 峰值对比（每个实体最多 27 条射线）。
 
 ## 5 自检（交付前逐条勾）
-- [x] 已推送，提交号：`fx03-legacy-occlusion@a42b030aed6ae7b2ec66f2592a942ca542db9b93`
+- [x] 已推送，提交号：`fx03-legacy-occlusion@6bb04ead8d8bc9bb861aa438f80d1fe9b8086a13`（必改 1；其上为 `a42b030`）
 - [x] 编译通过（命令 + 输出末几行）
 - [x] 相关测试全跑，各自通过数；验收 2 的演示输出
 - [x] 第 2 段 21 处逐个改完，第 6 段列出文件:行（基线若有变化，按实际行号）
@@ -118,15 +118,15 @@
 | `MortarammoexplodeProcedure.execute` | 70 | 72 |
 | `MortarfireammoexplodeProcedure.execute` | 72 | 74（`setSecondsOnFire(15)` 在 75，同在 `s>0`） |
 | `MortarairbursttrailProcedure.execute` | 104 | 111（失明 107、饥饿 109、`setAirSupply(0)` 110） |
-| `FireBombexplodebyexplosionProcedure.execute` | 67 | 69（点燃 70） |
-| `FireBombexplodebyhitProcedure.execute` | 69 | 71（点燃 72） |
+| `FireBombexplodebyexplosionProcedure.execute` | 68 | 70（点燃 71） |
+| `FireBombexplodebyhitProcedure.execute` | 70 | 72（点燃 73） |
 | `AgmexplodeProcedure.damageNearbyLiving` | 94 | 95 |
 | `GroundMissileexplodeProcedure.damageNearbyLiving` | 105 | 107 |
 | `Agm2explodeProcedure.damageConeEntities` | 122 | 123 |
 | `EarthPenetratorOps.hurtLiving` | 310 | 311 |
 | `TorpedoOps.hurtLiving` | 360 | 361 |
 
-盒心仍是原表达式，只外套 `BlastWorldPoint.worldOrNull`；`c` 只给射线。`s≤0` 不调用 `hurt`。抖屏仍在 `s>0` 外面。燃烧弹两个过程没有弹体参数，`center` 的 source 传 null。燃烧迫击炮的 `swing` 仍只受创造模式跳过约束，不在 `s>0` 里。`DsLearnHits.blast` 在实际 `hurt` 之后调用，参数是 `scale` 之后的数值；没扣血就不记这一发。没有加“中心格实心则退 0.25”（第 7 段非阻塞，没有实测）。
+盒心仍是原表达式，只外套 `BlastWorldPoint.worldOrNull`；`c` 只给射线。`s≤0` 不调用 `hurt`。抖屏仍在 `s>0` 外面。燃烧弹两个过程没有弹体参数，改走 `centerOfBlock`（方块中心经 `worldOrNull`，忽略格是这一格），`seen` 把首个命中等于忽略格的射线按可见计，不再调用 `center(_fxSl, null,`。燃烧迫击炮的 `swing` 仍只受创造模式跳过约束，不在 `s>0` 里。`DsLearnHits.blast` 在实际 `hurt` 之后调用，参数是 `scale` 之后的数值；没扣血就不记这一发。没有加“中心格实心则退 0.25”（第 7 段非阻塞，没有实测）。
 
 **编译通过。** `D:\5-fx03` 上 `.\gradlew compileJava --offline`（`JAVA_TOOL_OPTIONS=-Xmx1024m`，`libs` 接到 `D:\5\libs`）。末尾：
 
@@ -160,6 +160,35 @@ Exception in thread "main" java.lang.AssertionError: full wall -> 0, got 1.0
 **merge-tree（无冲突）。** `git merge-tree --write-tree HEAD origin/integrate-20261014` 退出码 0，树 `77adbed92f0cada0e58948fe61b45f1bd23680fa`，无冲突文件。再与 `origin/op01-backface@becb149` 试合：退出码 0，树 `8ebd36bba4089bc9b07ec45ba514128fed0c8b98`，冲突文件：无。没有把这次试合提交进分支。
 
 **运行待验。** ①②③⑤⑥没有进游戏。Gradle userdev 的 `runServer` 不能当这次验收（VS 的生产 mixin 要 SRG 名）。没有把 jar 拷进三个整合包，也没有改 `EW-TEST-FX01`。没有另开一份可投弹的客户端，所以没有铁傀儡掉血记录，也没有 MSPT。④ 未运行：等 TEST-01/02。
+
+**必改 1（改法①，提交 `6bb04ea`，已推送 `origin/fx03-legacy-occlusion`）。** `LegacyBlastShield.centerOfBlock` 返回方块中心（经 `worldOrNull`）和忽略格。`seen` 增加可空的忽略格参数：射线首个命中就是这一格时按可见计。`FireBombexplodebyexplosionProcedure` 与 `FireBombexplodebyhitProcedure` 改用这套方法。上表里只有这两行的行号因此后移一行。
+
+**编译通过。** `D:\5-fx03` 上 `.\gradlew compileJava --offline`（`JAVA_TOOL_OPTIONS=-Xmx1024m`，`libs` 接到 `D:\5\libs`）。末尾：
+
+```
+注: 某些输入文件使用或覆盖了已过时的 API。
+注: 有关详细信息, 请使用 -Xlint:deprecation 重新编译。
+注: 某些输入文件使用了未经检查或不安全的操作。
+注: 有关详细信息, 请使用 -Xlint:unchecked 重新编译。
+77 个警告
+
+BUILD SUCCESSFUL in 34s
+1 actionable task: 1 executed
+```
+
+警告是原有的 mixin 目标提示和过时 API，没有错误。未跑 `reobfJar`，未部署。
+
+**测试重跑（桩测，不是游戏内）。** `python tools/ai/test_legacy_blast_shield.py`：`PASS 83 legacy blast shield assertions`。方块还在、实体在开阔处 `open=1.0`（大于 0）；同一场景不传忽略格是 `0.0`；中间隔墙 `wall=0.0`。覆盖检查确认这两条入口没有 `center(_fxSl, null,`。验收 2 演示（临时把 `seen` 的返回改成 `return 1f`，生产文件未改）仍失败：
+
+```
+seen open=1.0 fullWall=1.0 lowerWall=1.0
+Exception in thread "main" java.lang.AssertionError: full wall -> 0, got 1.0
+	at com.yourname.radaraddon.destruction.LegacyBlastShieldTest.check(LegacyBlastShieldTest.java:11)
+	at com.yourname.radaraddon.destruction.LegacyBlastShieldTest.occlusion(LegacyBlastShieldTest.java:57)
+	at com.yourname.radaraddon.destruction.LegacyBlastShieldTest.main(LegacyBlastShieldTest.java:115)
+```
+
+原有测试：`test_weapon_destruction.py` PASS 3215；`test_destruction_drops.py` PASS 6；`test_munition_runtime.py` PASS 70；`test_munition_registry.py` PASS 65；`test_munition_farflight_runtime.py` PASS 17；`test_eo_weapons.py` 72 checks passed，另 actual launch/runtime wiring 4 checks passed。游戏内①–⑥仍是运行待验。没有合整合线，没有部署。
 
 ## 7 风险与未知
 - **船上方块命中的行为变化（用户 2026-10-16 已同意）**：只限方块命中路径（`onHitBlock` 传 `getBlockPos()` 的 35 处）。盒心改成世界坐标后，这条路径的船上命中第一次会伤到船上的露天人员和生物；舱内有遮挡保护。实体命中、trail、runtime 路径本来就用世界点，船上实体现在已经会被伤到（改后反而多了遮挡保护）。写卡人与审卡人都建议接受——这是"爆炸伤人看墙"的一致结果。
