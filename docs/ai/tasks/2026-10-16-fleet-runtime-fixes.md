@@ -112,3 +112,5 @@
 长钉终端事件成功结算后发WeaponSpectacle.SMALL，与小航弹相同的近/远爆音资源；不调用LittleBombexplodeProcedure，不追加其破坏/伤害。power3、近炸2格、方块传播4.8格与实体6格仍不变。通道字段/编号未变，fleet5保持；客户端与服务器仍应使用同一修复jar。
 
 验证：test_fleet_stages.py 12401项通过，新增生产烟焰发送替身（近/远观察者、粒子数上界、余喷）、固定视距边界与接线检查；新增头罩两套贴图UV全透明度通过。保留原阶段与小战斗部边界断言。游戏烟量、头罩落地及专用服仍待验；源码修复不能宣称已在游戏复现通过。当前Minecraft运行，完成封存后等待安全退出再覆盖。
+
+第五轮封存：源码 `9d85b74037f3` 已推 PR #5，clean reobfJar+sealCores成功（2m7s）；58534376字节，SHA256 `0ed60b2d52f66581facc5c52a8aa0acd82b7e7397e7e4cfcc21d0dae4474cc78`。封存f/r/p齐全、无Work.class、新类已入包。待装包保留在 `D:/5-missile-models/build/releases/9d85b74037f3/early-warning-1.0.0.jar`。检测Minecraft仍运行，尚未覆盖三包；现盘三包仍5eaa59c/33ab7a05…，专用服未同步。

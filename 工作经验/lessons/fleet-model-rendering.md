@@ -15,11 +15,11 @@
 - AbstractArrow的noPhysics离架期反向计算yaw；专用客户端姿态按速度恢复。不能把几何旋转180度补救，否则退出noPhysics又反转。
 - 通用Entity仅服务端移动没有平滑动画保证。抛盖实现lerpTo/客户端插值，服务端保持碰撞权威。
 
-证据：`test_fleet_models.py`179915断言/16资源，`test_fleet_runtime.py`2164几何/3702立方体采样，`test_fleet_structure.py`3476结构/红石/形状断言，`test_fleet_flight.py`32组生产配置+内核飞行。不能替代Minecraft、CBC/VS、光影、多人及保存重启验收。
+证据与回归数量见任务卡；替身不能代替Minecraft、CBC/VS、光影、多人及存档验收。
 任务：`docs/ai/tasks/2026-10-16-fleet-runtime-fixes.md`。
 
 雷达有目标仍坠地/垂发不转向：[TK-002](../tech/TK-002-fleet-guidance-altitude.md)。无锁32组不能替代有目标和分频测试。
 
 分离件必须服务器成功生成后才隐藏原模型，并保存同步分离位；新模型复用旧贴图也须重新查UV完整覆盖。长钉碰撞与雷达近炸须共用小战斗部，缩范围时同步缩近炸阈值。
 
-小分离件看不见还要检查Entity.shouldRenderAtSqrDistance与clientTrackingRange：默认按碰撞箱大小算，0.75×0.4头罩约40.5格被剔除，即使几何/UV/生成测试全过也不可见。固定表现视距不要改变物理碰撞箱；并检验实际发射模式是否关闭了粒子阶段。长钉借小航弹效果只复用SMALL演出/音效，不能调用旧航弹伤害过程。
+小分离件还须查shouldRenderAtSqrDistance及clientTrackingRange；0.75×0.4头罩默认约40.5格剔除。固定视距不改碰撞箱，检查发射模式是否关粒子。借小航弹效果只复用SMALL/音效，不能调用旧伤害过程。
