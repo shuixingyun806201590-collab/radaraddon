@@ -19,6 +19,14 @@ public final class SpikeWarhead {
   Vec3 at=BlastWorldPoint.worldOrNull(level,hit);
   if(!WeaponDestruction.beginTerminal(e,at,POWER))return;
   if(WeaponDestruction.withEntityDamage(level,e,at.x,at.y,at.z,POWER)){
+   // The little bomb's presentation only: never call its damage procedure.
+   com.yourname.radaraddon.munitions.WeaponSpectacle.broadcast(level,at.x,at.y,at.z,
+       com.yourname.radaraddon.munitions.WeaponSpectacle.SMALL,POWER);
+   for(String sound:new String[]{"new_little_bomb_explode","explode_far_sound"}){
+    var event=net.minecraftforge.registries.ForgeRegistries.SOUND_EVENTS.getValue(new net.minecraft.resources.ResourceLocation("radaraddon",sound));
+    if(event!=null)level.playSound(null,at.x,at.y,at.z,event,net.minecraft.sounds.SoundSource.NEUTRAL,
+       sound.equals("new_little_bomb_explode")?12:32,sound.equals("new_little_bomb_explode")?.9f:.85f);
+   }
    for(Object ship:WeaponDestructionService.shipCandidates(level,new AABB(at,at).inflate(POWER*2))){
     long id=VsPhysics.shipId(ship);AABB box=VsPhysics.worldBounds(ship);
     if(box==null||!AiCombatMass.isTaovAi(id))continue;

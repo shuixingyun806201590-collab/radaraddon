@@ -3,7 +3,6 @@ package com.yourname.radaraddon.fleet;
 import com.yourname.radaraddon.flight.MunitionKinematics;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.core.particles.ParticleTypes;
 
 /** Cosmetic separation only. Missile motion remains owned by the existing flight kernel. */
 public final class FleetStages {
@@ -11,12 +10,7 @@ public final class FleetStages {
  public static void headDebrisExhaust(FleetCapEntity e){
   if(e.style()!=4||e.tickCount>8||e.tickCount%2!=0||e.onGround()||!(e.level() instanceof ServerLevel level))return;
   double yaw=Math.toRadians(e.getYRot());Vec3 side=new Vec3(Math.cos(yaw),0,-Math.sin(yaw));
-  for(var player:level.players())if(player.distanceToSqr(e)<=256*256)
-   for(int sign:new int[]{-1,1})for(int i=0;i<3;i++){
-    Vec3 p=e.position().add(side.scale(sign*(.4+.2*i)));
-    level.sendParticles(player,ParticleTypes.FLAME,true,p.x,p.y,p.z,1,.03,.03,.03,.01);
-    level.sendParticles(player,ParticleTypes.CLOUD,true,p.x,p.y,p.z,1,.08,.08,.08,.02);
-   }
+  for(int sign:new int[]{-1,1})FleetStagePlume.emit(level,e.position(),side.scale(sign),true);
  }
  public static void tick(FleetCruisemissileEntity e){
   if(!(e.level() instanceof ServerLevel level))return;
@@ -34,6 +28,7 @@ public final class FleetStages {
     debris.setupDebris(stage==FleetStageRules.HEAD?4:3,origin,MunitionKinematics.worldDelta(e).add(kick),forward);
     if(level.addFreshEntity(debris)){
      e.detach(stage);level.playSound(null,origin.x,origin.y,origin.z,net.minecraft.sounds.SoundEvents.IRON_TRAPDOOR_OPEN,net.minecraft.sounds.SoundSource.NEUTRAL,1.2f,.7f);
+     com.yourname.radaraddon.RadarAddonMod.LOGGER.debug("[FleetStage] {} age={} debris={} vertical={}",e.round(),e.flightAge(),debris.getId(),vertical);
     }
    }
   }
@@ -44,12 +39,6 @@ public final class FleetStages {
   Vec3 lateral=desired.subtract(forward.scale(desired.dot(forward)));
   if(lateral.lengthSqr()<1e-8)lateral=up;
   Vec3 exhaust=lateral.normalize().scale(-jet),head=pos.add(forward.scale(4.15));
-  for(var player:level.players())if(player.distanceToSqr(head)<=256*256){
-   for(int i=0;i<5;i++){
-    Vec3 p=head.add(exhaust.scale(.36+i*.23));
-    level.sendParticles(player,ParticleTypes.FLAME,true,p.x,p.y,p.z,1,.035,.035,.035,.01);
-    level.sendParticles(player,ParticleTypes.CLOUD,true,p.x,p.y,p.z,1,.1,.1,.1,.025);
-   }
-  }
+  FleetStagePlume.emit(level,head,exhaust,false);
  }
 }

@@ -47,6 +47,8 @@ public class FleetCapEntity extends Entity {
  @Override public EntityDimensions getDimensions(Pose pose){return style()==3?EntityDimensions.scalable(.5f,.5f):style()==4?EntityDimensions.scalable(.75f,.4f):super.getDimensions(pose);}
  @Override public void onSyncedDataUpdated(EntityDataAccessor<?> key){super.onSyncedDataUpdated(key);if(STYLE.equals(key))refreshDimensions();}
  @Override public boolean canBeHitByProjectile(){return false;}
+ // Tiny collision boxes must not also shrink the launch-debris viewing distance.
+ @Override public boolean shouldRenderAtSqrDistance(double distance){return FleetStageRules.visible(distance);}
  @Override public boolean isPickable(){return true;}
  @Override public void tick(){
   super.tick();if(level().isClientSide){clientTick();return;}
