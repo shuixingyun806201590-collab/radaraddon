@@ -31,7 +31,8 @@
 ### A 客户端执行器（包 `com.yourname.radaraddon.testkit.client`，顶层类，只在客户端加载）
 - 开关同 TEST-01：没有 `-Dradaraddon.testkit=true` 时什么都不注册。
 - 客户端场景文件 `tools/ai/testkit/client/*.cscn`，格式同 TEST-01（`step.<序号>=<动词> …`），客户端 tick 驱动，一拍最多推进一个非等待步骤：
-  - `wait <拍数>`；`wait_world <最多拍数>`：等进入世界且玩家实体就绪。
+  - `wait <拍数>`；`wait_world <最多拍数>`：等进入世界且玩家实体就绪；`wait_until <条件> <最多拍数>`（同 TEST-01，优先用它）。
+  - `gamemode <creative|survival>`、`fly <on|off>`（直接设 `abilities.mayfly/flying` 并同步，**不靠双击空格**）、`tp <x> <y> <z> [yaw pitch]`：玩家位置和状态一律直接设置，不靠"走过去/飞过去"。
   - `server <命令>`：通过聊天发一条命令给服务器（测试服里玩家是 OP），用来 `/give`、传送、生成船、调 TEST-01 的 `/ew_test run`。
   - `look <yaw> <pitch>`：直接设玩家视角。
   - `hotbar <0-8>`：选中快捷栏格。
@@ -43,12 +44,19 @@
   - `shot <名字> expect "<应该看到什么>"`：等 2 帧后 `Screenshot.grab` 存为 `ew_test/shots/<场景>/<序号>-<名字>.png`，同时把"应该看到什么"写进清单。
   - `assert_screen <界面类简名>`、`assert_title <子串>`、`assert_hover_text <子串>`：能用代码读到的就直接断言（标题、提示框文字），不全靠看图。
 - 实时画面：测试模式下每 5 秒存一张 `ew_test/live/latest.png`（覆盖写）和 `ew_test/live/<时间戳>.png`（保留最近 60 张，超出删最旧的），供用户和 Grok 随时看"现在在干什么"。
+- 实时事件：同 TEST-01 G，客户端也往 `ew_test/events.jsonl` 追加事件（含每张 `shot` 的路径），`game_test.py watch` 一起转出。
 - 结束时写 `ew_test/results/<场景>-client-<时间戳>.json`：代码断言结果 + 截图清单（文件名、期望描述、判定待填），打一行 `EW_TEST_DONE <路径>` 到客户端日志。
 
 ### B 脚本扩展（`tools/ai/game_test.py client …`）
 - `prepare-client --from-pack <整合包目录> --launch-script <启动器导出的脚本>`：一次性建"基础客户端"：复制整合包目录（mods 用硬链接），写一份测试专用 `options.txt`：`pauseOnLostFocus:false`、关音乐音效、渲染距离 6、GUI 缩放固定、窗口 1280×720；把启动脚本改成：加 `-Dradaraddon.testkit=true`、`--gameDir <实例目录>`、`--quickPlayMultiplayer localhost:<测试服端口>`、离线用户名 `ewtest`。
 - `client <场景…>`：起 TEST-01 测试服 → 等服务器就绪 → 给 `ewtest` OP → 起客户端（**以最小化以外的普通窗口启动、不抢焦点**：Windows 下用 `start /min` 以外的"不激活"方式，执行者确认可用方法写第 6 段；做不到不抢焦点时，第 6 段写清会不会抢、抢多久）→ 客户端进服后发场景 → 等 `EW_TEST_DONE` → 关客户端和服务器 → 汇总。
 - 同一时刻默认只起 1 个客户端（显卡和内存），`--parallel` 只作用于纯服务端场景。
+
+### C0 游戏常识清单（写进 `AGENTS_DEV_ENV.md` 的"无人值守游戏测试"一节，Grok 开测前必读）
+- 创造模式默认不在飞行状态：要飞先 `fly on`（或双击空格），场景里一律用 `fly`/`tp`，不要靠移动。
+- 本模组抛射物有保险：至少飞 25 拍、离出生点 12 格才武装，炸弹另有引信；在目标跟前召唤的会变哑弹。测试一律用 TEST-01 的 `fire … at …`（自动 standoff）。
+- VS 船要等区块加载、物理开始跑（`wait_ready`）后再打；冻船用 `freeze`，测完解冻。
+- 执行者在实测中发现的其他"想当然会错"的点，追加到这个清单（每条一行，附出处）。
 
 ### C 看图判定（Grok 的流程，写进 `AGENTS_DEV_ENV.md` 的"无人值守游戏测试"一节）
 - 脚本跑完后，Grok 读结果 JSON 的截图清单，逐张看图，按"应该看到什么"判定，写回同一个 JSON 的 `verdict` 字段（PASS/FAIL + 一句理由），并把 FAIL 的图贴进对应任务卡第 6 段。
@@ -75,6 +83,7 @@
 5. **实时画面**：运行中 `ew_test/live/latest.png` 每 5 秒更新（贴两张不同时间的图），最多保留 60 张。
 6. **看图判定**：Grok 按 C 的流程给第 3 条的每张检查点图写 `verdict`，R6 卡第 6 段的 6a/6b/6d/6f 用这些结果更新（通过的改"运行已验（TEST-02 自动）"，不通过的贴图）。
 7. **会失败**：把 `r6_tooltip.cscn` 的期望文字改成不存在的字符串，`assert_hover_text` 失败并在 JSON 里给出实际文字。
+7b. **飞行与站位**：一个场景 `gamemode creative` → `fly on` → `tp` 到 100 格高空 → `wait 40` → 断言玩家高度变化 < 1 格（没有掉下去），截图。
 8. **不碰原目录**：三个整合包目录和用户 `.minecraft` 的 `options.txt`、`saves/` 修改时间不变（贴前后对比）。
 9. 编译：`compileJava --offline` 与 `reobfJar --offline`（含 sealCores）末几行；`merge-tree` 对整合线无冲突；`workspace.py check` 通过。
 

@@ -4,7 +4,7 @@
 > 报告与事实不符、删验收、没推送说推送，扣分比返工重。
 
 - 状态：草稿（2026-10-16 Opus 写），待 Fable 审卡
-- 来源：用户 2026-10-16："Grok 控制电脑进游戏测试，鼓励，但太笨、只能同时测一个、还抢鼠标"。目标是游戏内验收不再靠键鼠注入
+- 来源：用户 2026-10-16："Grok 控制电脑进游戏测试，鼓励，但太笨、只能同时测一个、还抢鼠标"；追加："还能实时读 log，速度再快点；它不知道创造模式要先开飞行；召唤的导弹全卡安全距离"。目标是游戏内验收不再靠键鼠注入，且快、可实时观察
 - 执行：Grok 4.7 / xhigh（本机，要装服务端、开多实例）；允许替代：无
 - 准入：本机 `D:/5` 能 `compileJava --offline`、`reobfJar --offline`（含 sealCores）；能装 Forge 1.20.1-47.3.32 服务端；有 Python 3；能推送 GitHub；做不到不许接
 - 审查：审卡 Claude Fable 5.1 / 最高；代码审查 Claude Opus 5.5 / 高（不是执行会话，写卡人可审）；专责验收：无
@@ -26,6 +26,7 @@
 - 已有命令都用 `Commands.literal(...)` 在各自的 `*Commands` 类里注册（例：`diag/RadarDiagCommands.java:32`、`arena/ArenaCommands.java:49`）。
 - 本模组查船/施力唯一入口是 `vs2/VsPhysics`（`.cursor/rules/vs-physics.mdc`）：冻船 `setStatic`、施力 `applyDeltaV`/`applyForce`、查船 `shipAt`/`shipById`。
 - 整合包里有大量纯客户端模组（Embeddium、Oculus、Distant Horizons 等，见 10-16 海猴崩溃报告的模组表），不能原样放进专用服。
+- **抛射物保险**：`BreadMissileVsSafety.isArmed`（`BreadMissileVsSafety.java:803-825`）要求 `tickCount ≥ armingTicks`（常量 `ARMING_TICKS=25`）、离出生点 ≥ `MIN_ARM_DISTANCE=12` 格（无发射舰时），另有 `BombDropSafe.inFuse`、`AamDropSafe` 两道。在目标跟前生成的抛射物撞上时还没武装 → 不触发（用户 10-16 观察到"召唤的导弹全卡安全距离"）。
 - EW-11（AI 基准测试）有自己的 `bench/` 包和 `/radar_bench` 竞技场命令，专测 AI 对战；本卡是通用测试框架，两者不合并（第 7 段）。
 
 ## 3 设计（定死）
@@ -42,7 +43,8 @@
   - `freeze <别名>` / `unfreeze <别名>`：`VsPhysics.setStatic`。
   - `push <别名> <vx> <vy> <vz>`：`VsPhysics.applyDeltaV`，给船一个世界速度（格/秒），用来测"活船"。
   - `wait <拍数>`；`wait_ready <别名> <最多拍数>`：等船已加载、区块就绪、物理在跑（`shipById` 非空且连续 20 拍坐标有效），超时算该场景失败并写原因。
-  - `fire <实体id> from <x> <y> <z> vel <vx> <vy> <vz> [nbt <SNBT>] [aim <别名> <bx> <by> <bz>]`：生成抛射物实体并给速度；`aim` 表示速度方向自动指向该船的船体格 (bx,by,bz) 当前的世界位置（速度大小取 `vel` 的模）。抛射物要被"武装"才会在碰撞时触发，所需的 NBT/标记由执行者查 `BreadMissileVsSafety` 等现有代码确认，写进第 6 段和场景注释。
+  - `fire <别名> <实体id> vel <速度> at <目标> [standoff <格>] [nbt <SNBT>]`：生成抛射物并给速度，记成别名。`<目标>` 是 `world <x> <y> <z>` 或 `ship <船别名> <bx> <by> <bz>`（船体格当前世界位置）。**不绕过保险**：出生点放在目标沿来向往回 `standoff` 格处；不写 `standoff` 时自动取 `max(12, 速度×(armingTicks+5)) + 4`，保证飞到目标前自然武装（25 拍、12 格）。炸弹类的引信时间同样按 `BombDropSafe` 的实际值算进去（执行者查代码写进注释）。另有 `fire_from <别名> <实体id> from <x> <y> <z> vel <vx> <vy> <vz>` 给需要精确出生点的场景（这时保险由场景自己负责）。
+  - `wait_until <指标> <运算> <值> <最多拍数>`：条件满足立即往下走，超时算失败。**场景里优先用它，少用固定 `wait`**（提速）。
   - `cmd <命令>`：以服务器身份执行一条命令（输出写进结果的 `log` 字段）。
   - `mark <名字>`：把当前观测值存成快照，供后面的断言算差值。
   - `assert <指标> <运算> <值> [since <快照名>]`：见 C。
@@ -52,6 +54,7 @@
 - `destruction.jobs`、`destruction.applied`：读 `WeaponDestructionService` 已有的计数（和 `/radar_destruction status` 同源）。
 - `ship.<别名>.exists`（0/1）、`ship.<别名>.blocks`（船上非空气方块数，只数已加载区块）、`ship.<别名>.speed`（格/秒）。
 - `air.<别名>.<bx>.<by>.<bz>`：船体格 (bx,by,bz)（相对盒子最小角）现在是否空气（0/1）；`air.world.<x>.<y>.<z>` 同理用于地面。
+- `proj.<别名>.state`：`flying` / `triggered`（触发了破坏事件）/ `dud`（碰撞或消失时未武装）/ `gone`（消失但没触发）。`dud` 时结果里写原因（拍数不够 / 距离不够 / 引信 / 近炸保险），读 `BreadMissileVsSafety` 现有判定，不改它。
 - `log.<键>`：本场景开始后日志里出现某个关键字的次数，关键字在场景头部用 `log.<键>=<子串>` 声明（例：`log.wd=[weapon-destruction]`）。
 - 运算：`== != > >= < <=`；`since <快照>` 表示用"当前值 − 快照值"比较。
 
@@ -60,6 +63,17 @@
 - `/ew_test status`、`/ew_test abort`。
 - 结束（全部步骤完成、断言失败、超时、或抛异常）时写结果文件 `ew_test/results/<场景名>-p<阶段>-<时间戳>.json`：`scenario`、`phase`、`result`（PASS/FAIL/TIMEOUT/ERROR）、`assertions[]`（名字、指标、运算、期望、实际、是否通过）、`ticks`、`build`（`Early Warning … build=` 那一行）、`mspt_avg`、`error`（异常堆栈前 20 行）、`log`（`cmd` 输出）。然后在控制台打一行 `EW_TEST_DONE <结果文件路径>`，供脚本识别。
 - 场景里生成的船和实体，结束时一律清理（`discard` / VS 删船），除非场景头部写 `keep=true`。
+
+### G 实时观察（不用等跑完）
+- 执行器每发生一件事就往 `ew_test/events.jsonl` 追加一行并立即刷盘：`{t, tick, slot, scenario, phase, kind, …}`，`kind` 至少有 `step_start` / `step_done` / `assert` / `proj` / `destruction`（同一事件的 `[weapon-destruction]` 摘要）/ `warn` / `error` / `done`。
+- `game_test.py watch [--slot N]`：实时跟踪所有槽的 `events.jsonl` 和 `logs/latest.log`（只转出 `ERROR`、`Exception`、`[weapon-destruction]`、`EW_TEST_` 开头的行），每行加槽号前缀打印到控制台。`run` 默认就边跑边打印同样的内容；`--fail-fast` 遇到第一条 `error` 或失败断言就停掉该槽当前场景。
+- Grok 跑测试时**边跑边读**这个输出，不等最后的汇总。
+
+### H 提速
+- **常驻实例**：`game_test.py serve --slots N` 起 N 个测试服后常驻；`run` 把场景排进队列，空闲槽直接接着跑，不再每个场景重启一次服务器（模组服务端启动是最大的开销）。`stop` 关掉全部。
+- **场景地块**：每个场景在自己的地块里跑（槽内第 k 个场景的原点 = 模板原点 + k×512 格，沿 x 排开），互不干扰，也不用重置世界；场景结束照 D 清理船和实体。模板存档预先生成好这些地块的区块。
+- **加速时钟（试验，默认关）**：场景头部 `sprint=true` 时，执行器只在 `wait` / `wait_until` 期间让服务器不休眠地连续跑拍（测试开关打开时才有的 Mixin，只改 `MinecraftServer` 的等待）。VS 物理线程是否跟得上没核实：验收 13 必须证明同一场景开不开加速结果一致，否则这一项保持关闭，写第 7 段。
+- 结果里记每个场景的真实耗时和游戏拍数，汇总表给出总耗时。
 
 ### E 启动脚本 `tools/ai/game_test.py`（Python 3，只用标准库）
 - `prepare --base <目录> --from-pack <整合包目录> --jar <early-warning jar>`：一次性建"基础服务端"：
@@ -100,6 +114,9 @@
 8. **不碰原目录**：跑完后三个整合包的 `mods/` 和存档目录修改时间不变（贴 `dir` 前后对比），实例目录已清理。
 9. **文档**：`AGENTS_DEV_ENV.md` 新增一节"无人值守游戏测试"（怎么 prepare、怎么 run、场景怎么写、结果在哪），不超过 30 行；`workspace.py check` 通过。
 10. 编译：`compileJava --offline` 与 `reobfJar --offline`（含 sealCores）末几行；`merge-tree` 对整合线无冲突。
+11. **保险不被绕过、自动 standoff 有效**：`ew03_frozen_ship` 的抛射物 `proj.*.state == triggered`；另做一个对照场景用 `fire_from` 把出生点放在目标前 3 格，结果 `dud`，原因写"距离不够"或"拍数不够"（贴两份 JSON）。
+12. **实时观察**：`run … --parallel 2` 期间控制台持续打印两个槽的事件（贴一段带槽号的输出，含 `step_start`、`proj`、`destruction`、`done`）；`--fail-fast` 在验收 4 的失败场景里提前结束。
+13. **提速**：`serve --slots 2` 后连续 `run` 第一批 4 个场景两遍，贴第一遍（含启动）和第二遍（常驻）的总耗时；`sprint=true` 与默认各跑一次 `ew03_moving_ship`，断言结果和被击格完全一致才允许保留加速，否则第 6 段写"加速关闭"及原因。
 
 ## 5 自检（交付前逐条勾）
 - [ ] 已推送，提交号：
@@ -119,6 +136,7 @@
 - **抛射物武装条件**：bread 抛射物要满足 `BreadMissileVsSafety.isArmed` 等条件才在碰撞时触发，具体 NBT 需执行者查代码确认。
 - **服务端模组清单**：TAOV、VS、CBC 等是否全部能在专用服加载，要实测；有模组只能客户端用而本模组依赖它的，写第 7 段。
 - **和 EW-11 的关系**：EW-11 的竞技场基准测试以后可以改成用本卡的脚本批量跑，本卡不做。
+- 加速时钟和 VS 物理线程的同步关系未知，见 H 与验收 13。
 - 后续第二批场景：EW-06（保险，需要假玩家当船主和攻击者）、FX-02 的入射方向用例、OP-01 背面效果、K2 游戏内检查 d/e。
 
 ## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）
