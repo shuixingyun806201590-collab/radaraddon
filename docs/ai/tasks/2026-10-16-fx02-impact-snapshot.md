@@ -4,7 +4,7 @@
 > 报告与事实不符、删验收、没推送说推送，扣分比返工重。
 > 本卡是 Minecraft 1.20.1 Forge 模组的游戏玩法：抛射物实体碰到方块/实体时记录一份碰撞数据，供体素方块破坏任务定位中心点和方向。所有数值都是游戏平衡用的抽象值。
 
-- 状态：Fable 代码审查复看通过；**Astra 必改 FX02-ASTRA-B2 已修 `fx02-impact-snapshot@f64df87`（2026-10-16 Opus），待 Astra 复看**；Grok 4.6 编译通过、`m_6532_` 已核、地形 8②/8③ 已出 `snap=face`/`snap=vel`；8① 偏航船与 8④⑤ 仍待验；未合整合线，未部署
+- 状态：**已合整合线** `integrate-20261014@1dc0e3c`（2026-10-16 Opus 合入 `8a043ef`）；Fable 代码审查通过、Astra B1 通过、B2 消费端修复（GPT 执行）经 Opus 独立复核通过；游戏 8①④⑤ 运行待验；未部署
 - 来源：GPT 6 Astra 对 OP-01 的专责验收 2026-10-16（[OP-01 卡](2026-10-16-op01-backface-effect.md)第 8 段"GPT 专责验收"，阻塞 OP01-B1 / OP01-B2）。根源在 FX-01 A 的入口数据（已合 `integrate-20261014@03d7cca`），FX-01 的核心阶段和 OP-01 的背面阶段都要用，所以单独开卡，OP-01 叠在本卡之后合
 - 执行：Claude Opus 5.5 / 最高（写代码 + 纯函数/任务级测试，同 FX-01 分工）；编译与游戏实测：Grok 4.6 / xhigh；允许替代：无
 - 准入：执行者能推送 GitHub、能跑 `tools/ai/test_weapon_destruction.py`；编译者能在 `D:/5` `compileJava --offline` 并进复制实例
@@ -281,3 +281,5 @@ BUILD SUCCESSFUL in 1m 3s
 - 游戏证据边界保持：8① 偏航船、8④ 航行船、8⑤ 非接触及拒伤子场景仍待 Grok 实测；纯几何/边界桩不是实际 VS 运行通过。正式独立复核应沿 `WeaponDestruction.snapshotCenter` 看新锚点消费，再核上面的反例与非 DETONATE 回归。
 
 - **本机完整编译：** FX-02 `8a043ef9` 与 OP-01 `ac98b43a` 均 `compileJava --offline --no-daemon` **BUILD SUCCESSFUL**（分别 1m27s / 1m3s，77 warnings）。新隔离目录首次未链接本地 libs，编译失败；补与既有工作树相同的 `libs → D:/5/libs` 后重跑通过，未修改依赖或关闭检查。未打包、未覆盖运行实例。
+
+**独立复核 2026-10-16 Claude Opus 5.5（`f64df87..8a043ef`，GPT 接手的消费端返修；我不是该返修的执行者）：通过，已合 `integrate-20261014@1dc0e3c`。** `ImpactSnapshot` 加 `contactWorld`（runtime 碰撞拍的世界命中点，`RuntimeImpactFreeze.freeze` 记、`release` 在 ≤41 拍时原样带、超时与面一起丢）；`ImpactIncident.centerFor` 对 runtime 世界入口先用"提交的世界点 vs 碰撞拍世界锚点"做 2 格归属校验（同一时刻、同一坐标系），通过后把冻结的局部面外 .25 点经**当前**船变换转世界——即 Astra 要求的"随船壳"语义一致化；非 runtime 入口（`contactWorld==null`）走原路径。审查环境实跑：`test_weapon_destruction` 3228、`test_munition_farflight_runtime` 41、`test_munition_runtime` 70、`test_destruction_drops` 6；反证：把 `ImpactIncident.java` 换回 `f64df87` → `AssertionError: astra-b2 consumer: 3-block drift keeps the frozen hull face and .25 outward offset`。编译采信 GPT 本机 `compileJava --offline` BUILD SUCCESSFUL。合后整合线 stress ALL PASS。FX-03 随后合入（`5784e79`），OP-01 待改读 `incident()` 并经 Astra 复看后合。
