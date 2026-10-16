@@ -25,4 +25,9 @@
 - 极端缩小船体导致局部体素量超过预算会返回unknown，不凭空授权爆炸，需实测关注。
 
 ## 发布记录
-待编译封存与GitHub上传。
+- 源码：feat/naval-weapons-integration@e1bc730b3695。
+- 完整reobfJar --offline --init-script build/legacy-seal.init.gradle成功（1分36秒），包含compileJava、sealCores；沿用上轮隔离旧封存工具，无共享工具修改。
+- jar为58955951字节，SHA-256 `8d24b5cc86fa3f172a1bc37410aff0c8cd4d5444d88982dfdf452a796262c975`；内嵌commit=e1bc730b3695、dirty=false，f/r/p.dat齐全，无Work.class，NavalMineContact.class在包内。
+- 本地候选：D:/5-naval-integration/build/release-candidates/mine-contact-e1bc730b/early-warning-1.0.0.jar。
+- git diff --check通过；文档检查仍仅报基线naval-model-integration.md超过3KiB，未扩大该文件。
+- GitHub交付源码和诊断文档；未合整合线、未覆盖三包；无游戏/测试套件或独立审查通过结论。
