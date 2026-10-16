@@ -34,9 +34,10 @@ public final class OpticalAiLaunches {
         Vec3 localAxis=launcher==null?null:VsPhysics.directionToLocal(launcher,axis,false);
         pending.local=localOrigin!=null&&localAxis!=null;
         pending.origin=pending.local?localOrigin:origin;pending.axis=pending.local?localAxis:axis;pending.lastRequest=now;
+        pending.infrared=com.yourname.radaraddon.LaserPodRackScan.kindOf(level.getBlockState(rack))==com.yourname.radaraddon.LaserPodRackScan.KIND_KH38MT;
         if(!pending.track.valid(now))return null;
         OpticalObservation observed=pending.track.observation();
-        return new WeaponLaunchContext(null,rack,WeaponSeekerMode.VISIBLE,observed.target(),observed.position(),
+        return new WeaponLaunchContext(null,rack,pending.infrared?WeaponSeekerMode.INFRARED:WeaponSeekerMode.VISIBLE,observed.target(),observed.position(),
                 observed.velocity(),observed.tick(),null,1688,1);
     }
     public static void consumed(ServerLevel level,BlockPos rack){var map=WORLDS.get(level);if(map!=null)map.remove(rack);}
@@ -58,12 +59,13 @@ public final class OpticalAiLaunches {
         if(p.local){Object ship=VsPhysics.shipById(level,p.launchShip);origin=VsPhysics.pointToWorld(ship,p.origin,false);axis=VsPhysics.directionToWorld(ship,p.axis,false);}
         if(!OpticalTargetRef.finite(origin)||!OpticalTargetRef.finite(axis)){p.track.clear();return;}
         OpticalObservation observation;
-        if(p.track.target()!=null) observation=OpticalVisibilityService.observe(level,origin,p.track.target(),OpticalChannel.TV,p.launchShip);
+        OpticalChannel channel=p.infrared?OpticalChannel.THERMAL:OpticalChannel.TV;
+        if(p.track.target()!=null) observation=OpticalVisibilityService.observe(level,origin,p.track.target(),channel,p.launchShip);
         else {
             // The cue may aim the search ray but is never accepted as a visible surface/lock itself.
             Vec3 cue=VsPhysics.worldPos(VsPhysics.shipById(level,p.targetShip));
             if(cue==null||!inCone(origin,axis,cue)){p.track.clear();return;}
-            observation=OpticalVisibilityService.acquire(level,origin,cue.subtract(origin),5000,OpticalChannel.TV,p.launchShip);
+            observation=OpticalVisibilityService.acquire(level,origin,cue.subtract(origin),5000,channel,p.launchShip);
         }
         if(!OpticalTrack.usable(observation,now)||observation.target().kind()!=OpticalTargetKind.SHIP
                 ||observation.target().shipId()!=p.targetShip||!inCone(origin,axis,observation.position())) {p.track.clear();return;}

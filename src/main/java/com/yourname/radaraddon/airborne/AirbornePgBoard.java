@@ -142,6 +142,9 @@ public final class AirbornePgBoard {
                 lastDropTick = now;
                 return;
             }
+            // A refused release retries after 2 s, not every tick (it flooded the crew with failure lines).
+            lastDropTick = now + 28;
+            return;
         }
     }
 

@@ -10,5 +10,7 @@ final class OpticalAiPending {
     long targetShip,launchShip,lastRequest;
     Vec3 origin,axis;
     boolean local;
+    /** Infrared head (Kh-38MT): thermal channel and an INFRARED launch context, which its launcher requires. */
+    boolean infrared;
     OpticalAiPending(BlockPos rack){this.rack=rack.immutable();}
 }

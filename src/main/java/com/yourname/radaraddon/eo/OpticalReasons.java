@@ -5,7 +5,8 @@ public final class OpticalReasons {
     public static String explain(String code){
         if(code==null)return "";
         return switch(code){
-            case "clear","surface" -> "观测清晰";
+            case "clear","surface","surface_estimate","hull_bounds" -> "观测清晰";
+            case "resolution" -> "目标过小，请放大或接近";
             case "terrain_pending","ship_geometry_pending" -> "观测数据准备中";
             case "target_missing","anchor_destroyed" -> "选中部位已消失，请重新捕获";
             case "range" -> "超出设备观测范围";

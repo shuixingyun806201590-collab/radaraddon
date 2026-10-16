@@ -312,7 +312,9 @@ public final class EoTgpHud {
         boolean stb = LaserPodClientController.isStabEnabled();
         text(g, font, stb ? "STB" : "BODY", x, ly, stb ? SYM_DIM : CAUTION); ly += 10;
         if (s == null) text(g, font, "连接中", x, ly, CAUTION);
-        else if (s.reason != null && !s.reason.isEmpty() && ("LOST".equals(code) || "MEM".equals(code)))
+        // Also while capturing / searching: a press that is still loading far terrain or that failed must say so.
+        else if (s.reason != null && !s.reason.isEmpty()
+                && ("LOST".equals(code) || "MEM".equals(code) || "ACQ".equals(code) || "SRCH".equals(code)))
             text(g, font, s.reason, x, ly, CAUTION);
     }
 

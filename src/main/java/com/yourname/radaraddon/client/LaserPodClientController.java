@@ -6,6 +6,7 @@ import com.yourname.radaraddon.client.eo.EoCameraMath;
 import com.yourname.radaraddon.client.eo.EoMouseInput;
 import com.yourname.radaraddon.client.eo.EoSlewLimiter;
 import com.yourname.radaraddon.client.eo.EoKeys;
+import com.yourname.radaraddon.client.eo.EoKeyLatch;
 import com.yourname.radaraddon.client.eo.EoClientSession;
 import com.yourname.radaraddon.client.eo.EoControlScreen;
 import com.yourname.radaraddon.eo.net.EoAction;
@@ -581,7 +582,7 @@ public final class LaserPodClientController {
     private static void finishExit() {
         EoClientSession.end();
         isActive = false;
-        activePodPos = null;
+        activePodPos = null; EoKeyLatch.clear();
         wingmanEntityId = 0;
         wingmanLocalPod = null;
         lastWingmanState = null;
@@ -1402,12 +1403,18 @@ public final class LaserPodClientController {
         }
         wasPanelDown = panel;
         boolean f = EoKeys.down(EoKeys.TRACK);
+        // Latched press too: a tap shorter than a client tick (or ticks run back to back after a stall) still counts.
+        boolean fPressed = EoKeyLatch.consume(EoKeys.TRACK) || f && !wasFDown;
         // One lock key, as in War Thunder: press to track what is under the cross, press again to release.
+        // Only an established track is released; pressing during a slow (far) capture or in memory restarts the
+        // capture instead of silently cancelling it. G always releases.
         boolean untrackByF = false;
-        if (f && !wasFDown && activePodPos != null) {
+        if (fPressed && activePodPos != null) {
             var st = EoClientSession.state();
             String ts = st == null ? "" : st.trackState;
-            if ("TRACKING".equals(ts) || "ACQUIRING".equals(ts) || "MEMORY".equals(ts)) {
+            if (!EoClientSession.ready()) {
+                if (mc.player != null) mc.player.displayClientMessage(net.minecraft.network.chat.Component.literal("光电会话连接中，稍后再锁定"), true);
+            } else if ("TRACKING".equals(ts)) {
                 untrackByF = true;
             } else {
                 sendCurrentAim(); EoClientSession.action(EoAction.TRACK);

@@ -19,7 +19,9 @@ import net.minecraft.world.phys.Vec3;
 /** Saved terrain preparation uses Minecraft's existing async IO worker; no tickets or generation.
  * Missing/old-format chunks remain UNKNOWN. Main thread polls only completed reads. */
 public final class OpticalTerrainCache {
-    private static final int MAX_CACHE = 1024, MAX_PENDING = 512, MAX_INFLIGHT = 4;
+    private static final int MAX_CACHE = 2048, MAX_PENDING = 512, MAX_INFLIGHT = 12;
+    /** Saved terrain does not change while unloaded (loads and edits invalidate it); refresh rarely, never drop. */
+    private static final long REFRESH_TICKS = 6000;
     private static final Map<ServerLevel, OpticalTerrainCache> LEVELS = new IdentityHashMap<>();
     private final LinkedHashMap<Long, OpticalChunkData> cache = new LinkedHashMap<>(64, .75f, true);
     private final Map<Long, Long> absent = new HashMap<>();
@@ -55,15 +57,15 @@ public final class OpticalTerrainCache {
         OpticalTerrainCache c = get(level);
         long key = ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4);
         OpticalChunkData data = c.cache.get(key);
-        if (data != null && level.getGameTime() - data.tick <= 200) return data.get(pos);
-        c.cache.remove(key); c.request(level, pos.getX() >> 4, pos.getZ() >> 4);
-        return null;
+        if (data == null || level.getGameTime() - data.tick > REFRESH_TICKS) c.request(level, pos.getX() >> 4, pos.getZ() >> 4);
+        // Old data keeps answering while the refresh is read: a dropped entry made long tracks blink to MEMORY.
+        return data == null ? null : data.get(pos);
     }
     private void request(ServerLevel level, int x, int z) {
         if (level.getChunkSource().getChunkNow(x, z) != null) return;
         long key = ChunkPos.asLong(x, z), now = level.getGameTime();
         OpticalChunkData data = cache.get(key);
-        if (data != null && now - data.tick <= 200) return;
+        if (data != null && now - data.tick <= REFRESH_TICKS) return;
         Long retry = absent.get(key);
         if (retry != null && now < retry) return;
         if (queued.size() >= MAX_PENDING || reading.containsKey(key) || !queued.add(key)) return;

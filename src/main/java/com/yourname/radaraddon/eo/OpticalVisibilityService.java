@@ -70,9 +70,18 @@ public final class OpticalVisibilityService {
             Level targetLevel = level;
             if (target.kind() == OpticalTargetKind.SHIP) targetLevel = VsPhysics.shipLevel(level, VsPhysics.shipById(level, target.shipId()));
             OpticalBlockView view = new OpticalBlockView(targetLevel, target.kind() == OpticalTargetKind.WORLD_POINT);
-            BlockState state = view.state(BlockPos.containing(target.point()));
-            if (state == null) return failed(level, target, channel, origin, OpticalVisibility.UNKNOWN, "terrain_pending");
-            if (state.isAir()) return failed(level, target, channel, origin, OpticalVisibility.BLOCKED, "anchor_destroyed");
+            BlockPos anchor = BlockPos.containing(target.point());
+            BlockState state = view.state(anchor);
+            if (state == null) {
+                // Nobody can break blocks in a chunk nobody has loaded: an unloaded hull keeps its anchor, and a
+                // ground point there must still sit at or under the estimated surface.
+                if (target.kind() == OpticalTargetKind.WORLD_POINT) {
+                    int surface = OpticalTerrainEstimate.surface(level, anchor.getX(), anchor.getZ());
+                    if (surface == OpticalTerrainEstimate.NONE)
+                        return failed(level, target, channel, origin, OpticalVisibility.UNKNOWN, "terrain_pending");
+                    if (anchor.getY() >= surface) return failed(level, target, channel, origin, OpticalVisibility.BLOCKED, "anchor_destroyed");
+                }
+            } else if (state.isAir()) return failed(level, target, channel, origin, OpticalVisibility.BLOCKED, "anchor_destroyed");
         }
         OpticalRayHit hit = scene(level, origin, point, channel, skipShipId);
         if (hit.visibility() != OpticalVisibility.CLEAR)
@@ -98,8 +107,9 @@ public final class OpticalVisibilityService {
         double q = OpticalEnvironment.quality(channel, origin.distanceTo(point), climate.day(), climate.rain(), climate.thunder(), climate.fog(), transmission);
         double angular = (spec == null ? OpticalSensorSpec.DEFAULT : spec).targetQuality(projectedDiameter(level, target, origin, point), origin.distanceTo(point));
         q *= angular;
-        if (q < .06) return failed(level, target, channel, origin, OpticalVisibility.BLOCKED,
-                angular < .06 ? "resolution" : transmission < .1 ? "smoke" : "low_contrast");
+        // Same bar as OpticalTrack.usable: below it a "clear" sample could never be acquired.
+        if (q < OpticalTrack.MIN_QUALITY) return failed(level, target, channel, origin, OpticalVisibility.BLOCKED,
+                angular < OpticalTrack.MIN_QUALITY ? "resolution" : transmission < .1 ? "smoke" : "low_contrast");
         return new OpticalObservation(target, point, OpticalTargets.velocity(level, target), level.getGameTime(), channel, q,
                 new OpticalVisibilityResult(OpticalVisibility.CLEAR, point, transmission, "clear"));
     }
@@ -145,8 +155,8 @@ public final class OpticalVisibilityService {
         cache.put(key, result); while (cache.size() > 256) cache.remove(cache.keySet().iterator().next());
         return result;
     }
-    public static void clear(ServerLevel level) { CLIMATE.remove(level); OpticalEntityCandidates.clear(level); }
-    public static void clearAll() { CLIMATE.clear(); OpticalEntityCandidates.clearAll(); }
+    public static void clear(ServerLevel level) { CLIMATE.remove(level); OpticalEntityCandidates.clear(level); OpticalTerrainEstimate.clear(level); }
+    public static void clearAll() { CLIMATE.clear(); OpticalEntityCandidates.clearAll(); OpticalTerrainEstimate.clearAll(); }
     public static int entityCellQueries(ServerLevel level) { return OpticalEntityCandidates.queries(level); }
 
     private static OpticalRayHit scene(ServerLevel level, Vec3 from, Vec3 to, OpticalChannel band, long skipShip) {
@@ -216,8 +226,16 @@ public final class OpticalVisibilityService {
         return BlockGetter.traverseBlocks(from, to, view, (scene, pos) -> {
             if (ignoreMount != null && ignoreMount.equals(pos)) return null;
             scene.incomplete = false; BlockState state = scene.state(pos);
-            if (state == null) return rayHit(world, shipId, ship, new AABB(pos).contains(from) ? from :
-                    new AABB(pos).clip(from, to).orElse(from), null, OpticalVisibility.UNKNOWN, "terrain_pending");
+            if (state == null) {
+                Vec3 at = new AABB(pos).contains(from) ? from : new AABB(pos).clip(from, to).orElse(from);
+                // Unloaded shipyard chunk: the hull is still there (VS keeps its transform); treat the cell as hull.
+                if (ship != null) return rayHit(world, shipId, ship, at, inside(pos, at, from, to), OpticalVisibility.CLEAR, "hull_bounds");
+                // Unloaded, unsaved terrain: generator surface instead of stopping the whole ray here.
+                int surface = OpticalTerrainEstimate.surface(world, pos.getX(), pos.getZ());
+                if (surface == OpticalTerrainEstimate.NONE) return rayHit(world, shipId, ship, at, null, OpticalVisibility.UNKNOWN, "terrain_pending");
+                if (pos.getY() >= surface) return null;
+                return rayHit(world, shipId, ship, at, inside(pos, at, from, to), OpticalVisibility.CLEAR, "surface_estimate");
+            }
             if (state.isAir()) return null;
             boolean glass = state.getBlock() instanceof AbstractGlassBlock || state.getBlock() instanceof StainedGlassPaneBlock || state.is(Blocks.GLASS_PANE);
             net.minecraft.world.phys.shapes.VoxelShape shape;
@@ -240,13 +258,15 @@ public final class OpticalVisibilityService {
                 if (fluid != null && (hit == null || from.distanceToSqr(fluid.getLocation()) < from.distanceToSqr(hit.getLocation()))) hit = fluid;
             }
             if (hit == null) return null;
-            Vec3 anchor = hit.getLocation().add(to.subtract(from).normalize().scale(.002));
-            // Keep anchor inside the actual hit block even at a precision-sensitive outer face.
-            anchor = new Vec3(Math.max(pos.getX()+1e-6,Math.min(pos.getX()+.999999,anchor.x)),
-                    Math.max(pos.getY()+1e-6,Math.min(pos.getY()+.999999,anchor.y)),
-                    Math.max(pos.getZ()+1e-6,Math.min(pos.getZ()+.999999,anchor.z)));
-            return rayHit(world, shipId, ship, hit.getLocation(), anchor, OpticalVisibility.CLEAR, "surface");
+            return rayHit(world, shipId, ship, hit.getLocation(), inside(pos, hit.getLocation(), from, to), OpticalVisibility.CLEAR, "surface");
         }, scene -> rayHit(world, shipId, ship, to, null, OpticalVisibility.CLEAR, "no_surface"));
+    }
+    /** Anchor just past the hit point, kept inside the hit block even at a precision-sensitive outer face. */
+    private static Vec3 inside(BlockPos pos, Vec3 hit, Vec3 from, Vec3 to) {
+        Vec3 anchor = hit.add(to.subtract(from).normalize().scale(.002));
+        return new Vec3(Math.max(pos.getX()+1e-6,Math.min(pos.getX()+.999999,anchor.x)),
+                Math.max(pos.getY()+1e-6,Math.min(pos.getY()+.999999,anchor.y)),
+                Math.max(pos.getZ()+1e-6,Math.min(pos.getZ()+.999999,anchor.z)));
     }
     private static OpticalRayHit rayHit(ServerLevel world, long shipId, Object ship, Vec3 point, Vec3 anchor, OpticalVisibility status, String reason) {
         Vec3 actual = ship == null ? point : VsPhysics.pointToWorld(ship, point, false);

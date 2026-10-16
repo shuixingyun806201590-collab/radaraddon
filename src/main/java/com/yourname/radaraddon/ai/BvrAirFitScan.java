@@ -35,6 +35,8 @@ public final class BvrAirFitScan implements Consumer<BlockEntity> {
 		if (id == null || !"radaraddon".equals(id.getNamespace())) return;
 		String p = id.getPath();
 		if (p.contains("far_missile") || p.contains("close_missile")
+				// Named AAM racks (fleet catalog): aim54c_rack / aim260a_rack / r37m_rack
+				|| "aim54c_rack".equals(p) || "aim260a_rack".equals(p) || "r37m_rack".equals(p)
 				|| p.contains("farmissile") || p.contains("closemissile")
 				|| "tracking_radar".equals(p) || p.contains("aesa")
 				|| p.contains("heli_rotor")) {
