@@ -4,7 +4,7 @@
 > 报告与事实不符、删验收、没推送说推送，扣分比返工重。
 > 本卡是 Minecraft 1.20.1 Forge 模组的游戏玩法：爆炸过程对附近实体结算伤害数值时，加上"中间有没有方块挡着"的判定。所有数值都是游戏平衡用的抽象值，本卡不改数值。
 
-- 状态：**小改已交，待 Opus 只核顶层类**（`fx03-legacy-occlusion@c927c10`，`LegacyBlastAim`）；未合整合线，未部署；游戏内运行待验；合并顺序在 FX-02 之后
+- 状态：**代码审查通过**（2026-10-16 Opus：`fx03-legacy-occlusion@c927c10`，`LegacyBlastAim` 已是顶层类，测试 PASS 83）；待 FX-02 合入后接着合整合线；未部署；游戏内运行待验
 - 来源：用户 2026-10-16 拍板"需要开卡修"。OP-01 地形实测（Grok，OP-01 卡第 6 段）发现：重航弹打 4 层铁顶的舱室，舱内村民全部被打死——不是背面效果，而是 `BombexplodeProcedure` 对 13.6 格内所有实体直接扣 38.8，不看墙。与"装甲挡伤害"（FX-01 核心阶段、OP-01 背面效果）方向冲突，也让 OP-01 的实体项无法实测。
 - 执行：Grok 4.7 / xhigh（本机，多文件机械替换 + 进游戏）；允许替代：无
 - 准入：执行者能推送 GitHub、能跑 `tools/ai/test_weapon_destruction.py`、能在 `D:/5` `compileJava --offline` 并进复制实例
@@ -238,3 +238,5 @@ Exception in thread "main" java.lang.AssertionError: full wall -> 0, got 1.0
 
 
 **用户拍板 2026-10-16**：同意——船上方块命中开始伤露天人员和生物（舱内有遮挡保护）。第 7 段第 1 条从"待用户确认"改为"已定"。请 Opus 按第 8 段改字 ①–⑤ 改卡（含第 2/7 段按"方块命中路径"改口），改完直接进"可开工"，不复审。
+
+**核对 2026-10-16 Opus（`6bb04ea..c927c10`）：通过。** `BlockCenter` 挪成同包顶层 `record LegacyBlastAim(Vec3 point, BlockPos ignore)`，两条火焰炸弹入口与测试同步改名，别无改动；审查环境 `test_legacy_blast_shield.py` PASS 83、演示照旧失败。合并顺序：FX-02 修完 Astra 的 B2 并合入后，本卡接着合。

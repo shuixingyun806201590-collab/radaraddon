@@ -3,7 +3,7 @@
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 > 零返工一次通过 +10 分（[scoreboard](../scoreboard.md)）。报告与事实不符、删验收、没推送说推送，扣分比返工重。
 
-- 状态：**必改 3 处已交，待 Opus 复审**（`vs01-ship-lookup@beefdad`）；游戏内 2–5 运行待验；未部署
+- 状态：**已合整合线** `integrate-20261014@10c9457`（2026-10-16 Opus 复审通过 `beefdad`）；未部署；游戏内 2–5 运行待验（验收 4 前先 `vslookup reset`）
 - 来源：用户 2026-10-16（借鉴外部模组 Bons and Furious 的 VS 查询优化思路；该模组 GPL-3.0，**只借思路、不抄代码**，见第 3 段"明确不做"）
 - 执行：Grok 4.7 / xhigh（本机）；允许替代：无
 - 准入：本机 `D:/5` 能 `compileJava --offline`、`reobfJar --offline`（含 sealCores）、能进游戏（单人 + 专用服各一次）、能推送 GitHub；能用 `javap` 读本机 VS `2.3.0-beta.10` jar；做不到不许接
@@ -260,3 +260,6 @@ ALL PASS
    - **中（必改③）验收 1 漏一条**：没测"`configure` 之后 `disable` → 带外坐标返回 true"（把 `maybeShipyardChunk` 改成忽略 `on` 测试照过）。补用例。
    - 低：`getLoadedShipManagingPos :1430-1440` 把原来同一个 try 的两次 invoke 拆开，ServerLevel 那次抛异常时 Level 重载的结果不经 `asLoadedServerShip` 直接返回——恢复原结构或也包一层。低：单人模式客户端线程的查询也计入 `LookupStats`；`selftest 200000` 在服务端线程同步跑会卡服——命令说明里写明，验收 4 前先 `vslookup reset`。
 5. **结论：修后合**。执行者 Grok 4.7 补一个提交修①②③（低项可顺手），复审一次后合整合线；游戏内 2 的自检日志在修好①之后才有意义。
+
+**复审 2026-10-16 Claude Opus 5.5（`f43cb5c..beefdad`）：通过，已合 `integrate-20261014@10c9457`。** ① 自检改为直接 `m_isChunkInShipyardCompanion.invoke`（不经 `isVS2Present` 包装），先查正样本 claim (0,5000) 必须为 true，调用抛异常或任一点"VS 在带内、我们说不在"都 `disable` 并 WARN；补了 ±100000/16 附近 36 点。② 演示改判返回码：审查环境实跑 `test_vs_shipyard_band.py` → `DEMO mutate < to <= on maxX: FAIL claim X excl out want=false got=true` → `ALL PASS`。③ 补了"`configure` 后 `disable` → 带外坐标与世界方块都返回 true"两条。低项：`getLoadedShipManagingPos` 两次查船回到同一个 try；`selftest` 同步执行与计数口径写进命令回复。合并后整合线上 `test_vs_shipyard_band` ALL PASS、`test_weapon_destruction` 3186、K1 黄金 2254 照过。游戏内 2（自检日志）现在才有意义，随下一次部署补测。
+
