@@ -146,7 +146,7 @@ public final class WeaponDestructionService extends SavedData {
             }
             center=VsPhysics.pointToWorld(ship,center,false);if(center==null){unknown++;return false;}
         }
-        var old=job.request;job.request=new DestructionRequest(old.id(),old.source(),old.owner(),old.seed(),center,old.direction(),old.profile());
+        var old=job.request;job.request=new DestructionRequest(old.id(),old.source(),old.owner(),old.seed(),center,old.direction(),old.profile(),old.incident(),old.snapshot());
         job.domains.add(DestructionDomain.terrain(level,center));job.deferredCookoff=null;
         if(MinecraftForge.EVENT_BUS.post(new ExplosionEvent.Start(level,descriptor(level,job.request,center)))){job.ray=old.profile().rays();return true;}
         job.secondaryPending=true;
@@ -394,6 +394,8 @@ public final class WeaponDestructionService extends SavedData {
         String line=DestructionTrace.line(r.id().toString().substring(0,8),c.x,c.y,c.z,r.profile().power(),r.profile().rays(),
             ships.toString(),dropped.toString(),dosed,shipDosed,job.filtered,stale,job.broken,job.shipBroken,level.getGameTime()-job.createdTick,
             peak,peakToughness,r.profile().penetration(),sub);
+        Vec3 inc=r.incident();
+        line=DestructionTrace.withImpact(line,inc!=null,inc==null?0:inc.x,inc==null?0:inc.y,inc==null?0:inc.z,r.snapshot());
         if(line==null)return;
         // An all-faint ground blast (no ship, nothing committed): at most one line a minute, like refusal().
         if(ships.length()==0&&dropped.length()==0&&dosed==0){

@@ -31,6 +31,8 @@ public final class MunitionRuntime {
     static final int WAIT_LIMIT_TICKS=200;
     static final int EVENT_WAIT_LIMIT_TICKS=40;
     private static final int HEIGHT_IDLE_TICKS=100;
+    /** FX-02: impact snapshots frozen at contact, released at the terminal commit. Memory only, never saved. */
+    private final java.util.IdentityHashMap<MunitionRecord,com.yourname.radaraddon.destruction.ImpactSnapshot> frozenImpacts=new java.util.IdentityHashMap<>();
     private MunitionRuntime(ServerLevel level) { this.level=level; data=MunitionSavedData.get(level); }
     public static MunitionRuntime get(ServerLevel level) { return LEVELS.computeIfAbsent(level,MunitionRuntime::new); }
     public static MunitionRuntime find(ServerLevel level) { return LEVELS.get(level); }
@@ -327,6 +329,18 @@ public final class MunitionRuntime {
         r.pendingImpact=true; r.impact=pos; r.pendingSince=level.getGameTime(); data.setDirty();
         if(r.contactState.sequence==Long.MAX_VALUE-1)throw new IllegalStateException("Munition contact sequence exhausted");
         r.contactState.sequence++;
+        freezeImpact(r);
+    }
+    /**
+     * FX-02 (Astra B2): freeze the impact data in the ship frame of THIS tick. The commit may wait several ticks for
+     * event chunks while the ship moves; recomputing then would use the new transform. Memory only: an impact
+     * restored from a save commits with its current velocity and no face (RuntimeImpactFreeze.release).
+     */
+    private void freezeImpact(MunitionRecord r) {
+        MunitionContact c=r.contact;
+        frozenImpacts.put(r,com.yourname.radaraddon.destruction.RuntimeImpactFreeze.freeze(level,
+            new Vec3(r.state.velocityX/20,r.state.velocityY/20,r.state.velocityZ/20),
+            c==null?null:c.from(),c==null?null:c.to(),c==null?null:c.hit(),level.getGameTime()));
     }
     /** All legacy detonation entrypoints converge here. A stale representation cannot detonate a new generation. */
     public static boolean interceptImpact(Entity e,Vec3 pos) {
@@ -364,6 +378,7 @@ public final class MunitionRuntime {
             if(exact.exact()) {
             if(!exact.hasHit()) { resumeAfterContact(r); return; }
             r.contact=new MunitionContact(r.contact.from(),r.contact.to(),exact.hit());
+            freezeImpact(r); // re-confirmed contact: segment, cell, transform and time move together
             // Preserve a changed surface as a new preparation location before touching the world.
             if(r.impact.distanceToSqr(exact.hit().location())>1e-8) {
                 r.impact=exact.hit().location(); r.state.positionX=r.impact.x; r.state.positionY=r.impact.y; r.state.positionZ=r.impact.z;
@@ -384,6 +399,11 @@ public final class MunitionRuntime {
             }
         }
         r.committing=true; r.terminated=true; // Guard precedes any reentrant explosion callbacks.
+        // FX-02: hand over the snapshot frozen at contact, before the state is written back and the entity's own
+        // onHitEntity (refused hurt reverses the velocity) runs inside the impact callback.
+        com.yourname.radaraddon.destruction.ImpactSnapshots.putRuntime(r.representation,
+            com.yourname.radaraddon.destruction.RuntimeImpactFreeze.release(frozenImpacts.remove(r),
+                new Vec3(r.state.velocityX/20,r.state.velocityY/20,r.state.velocityZ/20),level.getGameTime(),EVENT_WAIT_LIMIT_TICKS+1));
         RepresentationAdapter.apply(r.representation,r);
         Vec3 p=r.impact;
         try {
@@ -396,6 +416,7 @@ public final class MunitionRuntime {
         }
     }
     private void resumeAfterContact(MunitionRecord r) {
+        frozenImpacts.remove(r); // flight resumes: that contact's frozen data is not this round's next impact
         r.contactState.appliedSequence=r.contactState.sequence;
         r.pendingImpact=false; r.impact=null; r.impactEntity=null; r.contact=null; r.waitingTerrain=false;
         r.eventWaitTicks=0; r.waitTicks=0;
@@ -411,6 +432,7 @@ public final class MunitionRuntime {
         cleanup(r);
     }
     private void cleanup(MunitionRecord r) {
+        frozenImpacts.remove(r);
         CloseMissileCommand.forget(r.id);
         ActiveMissileIndex.remove(level,r.id); AmmoChunkLeases.release(level,r.id);
         // A virtual representation never leaves the world, so tell the in-flight lists here.
