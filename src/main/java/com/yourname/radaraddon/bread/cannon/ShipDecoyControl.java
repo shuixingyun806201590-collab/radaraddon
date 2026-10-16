@@ -2,6 +2,7 @@ package com.yourname.radaraddon.bread.cannon;
 
 import com.yourname.radaraddon.bread.block.entity.CountermeasurelauncherBlockEntity;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import com.yourname.radaraddon.world.ExistingBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -19,7 +20,7 @@ public final class ShipDecoyControl {
 	public static int ammoOnShip(ServerLevel sl, BlockPos esmPos) {
 		int n = 0;
 		for (BlockPos p : launchers(sl, esmPos)) {
-			BlockEntity be = sl.getBlockEntity(p);
+			BlockEntity be = ExistingBlockEntities.get(sl, p);
 			if (be instanceof CountermeasurelauncherBlockEntity cm) {
 				n += cm.getAmmo();
 			}

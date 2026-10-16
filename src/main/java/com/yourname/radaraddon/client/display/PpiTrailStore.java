@@ -64,6 +64,11 @@ public final class PpiTrailStore {
         perId.entrySet().removeIf(e -> e.getValue().isEmpty());
     }
 
+    /** 断线/退档：BlockPos 键在新存档无意义，全部丢弃。 */
+    public static void clearAll() {
+        BY_SOURCE.clear();
+    }
+
     private static void pruneTrail(Deque<Point> trail, long now) {
         while (!trail.isEmpty() && now - trail.peekFirst().timeMs > TRAIL_MS) {
             trail.removeFirst();

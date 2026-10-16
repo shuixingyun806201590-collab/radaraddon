@@ -35,6 +35,7 @@ public class MissileWarningApsModePacket {
         ctx.get().enqueueWork(() -> {
             ServerPlayer sp = ctx.get().getSender();
             if (sp == null) return;
+            if (!NetworkGuards.allowSensorC2S(sp, pkt.pos)) return;
             BlockEntity be = sp.level().getBlockEntity(pkt.pos);
             if (be instanceof MissileWarningBlockEntity maw) {
                 if (pkt.modeOrdinal == CIWS_VS_OFF || pkt.modeOrdinal == CIWS_VS_ON) {

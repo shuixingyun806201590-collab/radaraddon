@@ -3,7 +3,9 @@ package com.yourname.radaraddon.menu;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.network.NetworkGuards;
 import com.yourname.radaraddon.vs2.ShipBlockAccess;
+import com.yourname.radaraddon.wingman.WingmanPilotIndex;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
@@ -23,6 +25,14 @@ public class AirborneFcrMenu extends AbstractContainerMenu {
     @Override
     public ItemStack quickMoveStack(Player p, int i) {
         return ItemStack.EMPTY;
+    }
+
+    @Override
+    public void removed(Player p) {
+        super.removed(p);
+        if (p instanceof ServerPlayer sp) {
+            WingmanPilotIndex.closeStation(sp.getUUID(), blockPos);
+        }
     }
 
     @Override

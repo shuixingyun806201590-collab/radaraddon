@@ -32,6 +32,7 @@ public class ToggleDumbModePacket {
             if (sender == null) return;
             var level = sender.level();
             if (level == null || level.isClientSide) return;
+            if (!NetworkGuards.requireNearBlock(sender, pkt.pos)) return;
             BlockEntity be = level.getBlockEntity(pkt.pos);
             if (be instanceof AIMissileBlockEntity launcher) {
                 launcher.setDumbMode(pkt.dumbMode);

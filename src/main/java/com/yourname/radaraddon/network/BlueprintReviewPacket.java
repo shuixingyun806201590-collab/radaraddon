@@ -34,6 +34,11 @@ public final class BlueprintReviewPacket {
         ctx.get().enqueueWork(() -> {
             var player = ctx.get().getSender();
             if (player == null) return;
+            if (!com.yourname.radaraddon.shipyard.ShipYardPlayerAccess.mayUse(player)) {
+                player.displayClientMessage(net.minecraft.network.chat.Component.literal(
+                        com.yourname.radaraddon.shipyard.ShipYardPlayerAccess.DENY), false);
+                return;
+            }
             if (pkt.kind == Kind.EXPORT) {
                 String msg = BlueprintImportOps.exportAimed(player, pkt.shipId);
                 if (msg != null && !msg.isBlank()) {

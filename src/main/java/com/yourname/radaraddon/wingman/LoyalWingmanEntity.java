@@ -963,4 +963,16 @@ public class LoyalWingmanEntity extends OrientedContraptionEntity {
 		}
 		super.remove(reason);
 	}
+
+	/**
+	 * 卸块 / 随玩家下线 / 换维走的是 setRemoved，不经过 remove(reason)；
+	 * 不在这里清接触点会留下冻结的幽灵僚机（可被探测/锁定）。仍在世界里时每 tick 会重新登记。
+	 */
+	@Override
+	public void onRemovedFromWorld() {
+		if (!this.level().isClientSide) {
+			WingmanContactRegistry.forget(this.getUUID());
+		}
+		super.onRemovedFromWorld();
+	}
 }

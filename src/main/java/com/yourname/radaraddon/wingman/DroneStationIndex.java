@@ -49,6 +49,12 @@ public final class DroneStationIndex {
 		return true;
 	}
 
+	/** 关服：键是不带维度的 BlockPos.asLong，不能带进下一个存档；权威在站 BE，加载后会重登记。 */
+	public static void clearAll() {
+		POS_TO_WINGMEN.clear();
+		WINGMAN_TO_POS.clear();
+	}
+
 	public static void unbindStation(BlockPos station) {
 		if (station == null) return;
 		CopyOnWriteArrayList<UUID> list = POS_TO_WINGMEN.remove(station.asLong());

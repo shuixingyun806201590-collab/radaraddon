@@ -40,8 +40,19 @@ public class LockShipPacket {
             if (sender == null) return;
             var level = sender.level();
             if (level == null) return;
-
+            // 先判操作距离，超距不扫 64×32×64。失败与没找到火控同一句。
+            boolean nearSource = NetworkGuards.allowSensorC2S(sender, pkt.sourcePos);
+            if (!nearSource) {
+                sender.sendSystemMessage(Component.literal("附近没有找到火控雷达"));
+                ack(sender, pkt, false, "NO FC NEARBY");
+                return;
+            }
             TrackingRadarBlockEntity nearest = findTracking(level, pkt.sourcePos);
+            boolean nearResolved = nearest != null
+                    && NetworkGuards.allowSensorC2S(sender, nearest.getBlockPos());
+            if (!SensorC2SGate.allow(nearSource, nearResolved)) {
+                nearest = null;
+            }
 
             if (nearest != null) {
                 if (pkt.shipId == 0) {

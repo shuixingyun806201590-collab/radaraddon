@@ -146,7 +146,7 @@ class DeployLogTests(unittest.TestCase):
             text = log.read_text(encoding='utf-8')
             self.assertIn('eo=4', text)
             self.assertIn('abc123def45699', text)
-            self.assertIn('main=356', text)
+            self.assertIn('main=357', text)
             self.assertIn('bread=1', text)
 
     def test_rejects_seal_none(self):

@@ -111,15 +111,19 @@ public final class DesignBureauOps {
         }
         StoredShipRecord rec = data.profile(player.getUUID()).findVault(storageId);
         if (rec == null || rec.blueprint == null) return "§c请先在保管库点选自己的船";
-        AircraftBlueprint bp = cloneBp(rec.blueprint);
-        if (bp == null) return "§c蓝图复制失败";
+        int[] harborOut = new int[1];
+        String err = reviewForListing(player, rec.blueprint, harborOut);
+        if (err != null) return err;
+        int harbor = harborOut[0];
+        // 目录只存剥空货物的船体，避免买家复制库存
+        AircraftBlueprint bp = BlueprintImportScan.sanitize(rec.blueprint);
+        if (bp == null) return "§c蓝图剥离失败";
         String nm = clamp(displayName, ShipYardConfig.MAX_SHIP_NAME,
                 rec.displayName == null ? bp.name : rec.displayName);
-        DesignCatalogEntry e = newEntry(b, player, nm, bp, price, cdSec, instant);
+        DesignCatalogEntry e = newEntry(b, player, nm, bp, price, cdSec, instant, harbor);
         b.catalog.add(e);
         data.unlocks(player.getUUID()).add(e.id);
         data.setDirty();
-        int harbor = harborCost(player, bp);
         return "§a已提交「" + e.displayName + "」· " + e.blocks() + " 块 · 港口造价 "
                 + harbor + " 券 · 标价 " + e.price + " 券（含 10% 设计分成）· "
                 + (e.instant() ? "现货即时出库" : ("蓝图建造 " + (e.buildCdMs / 1000) + "s"));
@@ -135,14 +139,17 @@ public final class DesignBureauOps {
         }
         AircraftBlueprint src = BlueprintImportOps.peekQuotedBlueprint(player);
         if (src == null) return "§c请先在「蓝图」页上传审查通过";
-        AircraftBlueprint bp = cloneBp(src);
+        int[] harborOut = new int[1];
+        String err = reviewForListing(player, src, harborOut);
+        if (err != null) return err;
+        int harbor = harborOut[0];
+        AircraftBlueprint bp = BlueprintImportScan.sanitize(src);
         if (bp == null) return "§c蓝图复制失败";
         String nm = clamp(displayName, ShipYardConfig.MAX_SHIP_NAME, src.name);
-        DesignCatalogEntry e = newEntry(b, player, nm, bp, price, cdSec, false);
+        DesignCatalogEntry e = newEntry(b, player, nm, bp, price, cdSec, false, harbor);
         b.catalog.add(e);
         data.unlocks(player.getUUID()).add(e.id);
         data.setDirty();
-        int harbor = harborCost(player, bp);
         return "§a已把审查蓝图「" + e.displayName + "」列入建造目录 · " + e.blocks()
                 + " 块 · 港口造价 " + harbor + " 券 · 标价 " + e.price + " 券（含 10% 设计分成）· CD "
                 + (e.buildCdMs / 1000) + "s";
@@ -232,24 +239,34 @@ public final class DesignBureauOps {
         return Math.max(1, Math.min(price, price / 10));
     }
 
-    /** 港口审查同款造价；失败则按 1 块 1 券兜底。 */
-    public static int harborCost(ServerPlayer player, AircraftBlueprint bp) {
-        if (bp == null) return 0;
-        try {
-            BlueprintImportScan.Result scan = BlueprintImportScan.inspect(bp);
-            if (scan != null && scan.billable != null && !scan.billable.isEmpty()) {
-                TaovHarborPriceLookup.Quote q = TaovHarborPriceLookup.price(player, scan.billable);
-                if (q != null && q.total > 0) return q.total;
-            }
-        } catch (Throwable ignored) {}
-        return Math.max(1, bp.blockCount);
-    }
-
     /** 标价 = 港口造价 + 10% 设计分成（买家实付）。 */
     public static int suggestedListPrice(int harbor) {
         int h = Math.max(0, harbor);
         if (h <= 0) return ShipYardConfig.MIN_PRICE;
         return Math.max(ShipYardConfig.MIN_PRICE, h + royaltyShare(h));
+    }
+
+    /**
+     * 上架/出售前的港口审查：须通过 {@link BlueprintImportScan#inspect} 且有港口造价，
+     * 且「造价 + 10% 分成」不超过 {@link ShipYardConfig#MAX_PRICE}。通过时 harborOut[0] 为港口造价。
+     */
+    private static String reviewForListing(ServerPlayer player, AircraftBlueprint src, int[] harborOut) {
+        if (src == null) return "§c蓝图为空";
+        BlueprintImportScan.Result scan = BlueprintImportScan.inspect(src);
+        if (scan == null || !scan.passed) {
+            return "§c港口审查不通过：" + (scan == null ? "无法审查" : String.join("；", scan.reasons));
+        }
+        TaovHarborPriceLookup.Quote q = TaovHarborPriceLookup.price(player, scan.billable);
+        if (q == null || !q.rejects.isEmpty() || q.total <= 0) {
+            return "§c无法按港口计价：" + (q == null || q.rejects.isEmpty() ? "无法计价" : String.join("；", q.rejects));
+        }
+        int floor = suggestedListPrice(q.total);
+        if (floor > ShipYardConfig.MAX_PRICE) {
+            return "§c港口造价 " + q.total + " 券（含分成 " + floor + "）超过设计局标价上限 "
+                    + ShipYardConfig.MAX_PRICE + "，无法上架/出售";
+        }
+        harborOut[0] = q.total;
+        return null;
     }
 
     public static String buy(ServerPlayer player, UUID catalogId) {
@@ -264,7 +281,14 @@ public final class DesignBureauOps {
             return "§c需先购买前置舰：" + prereqNames(b, e);
         }
         if (!ChequeCurrency.itemsPresent()) return "§c需要绿宝石券（taov_core:emerald_cheque）";
-        int price = Math.max(ShipYardConfig.MIN_PRICE, Math.min(ShipYardConfig.MAX_PRICE, e.price));
+        // 旧目录条目可能未审查/标价低于港口造价：按买家处港口价重新兜底
+        int[] harborOut = new int[1];
+        String review = reviewForListing(player, e.blueprint, harborOut);
+        if (review != null) return review + "（该型船暂停出售）";
+        int floor = suggestedListPrice(harborOut[0]);
+        int price = Math.max(ShipYardConfig.MIN_PRICE, Math.min(ShipYardConfig.MAX_PRICE, Math.max(floor, e.price)));
+        // 自购不给自己分成，避免绕过港口价
+        boolean selfBuy = player.getUUID().equals(e.ownerId);
         PlayerYardProfile buyer = data.profile(player.getUUID());
         if (e.instant()) {
             if (!buyer.canBindMore()) {
@@ -273,13 +297,20 @@ public final class DesignBureauOps {
             if (!ChequeCurrency.tryTake(player, price)) {
                 return "§c支票不足（需要 " + price + "）";
             }
-            String err = deployBound(player, data, e);
+            String err;
+            try {
+                err = deployBound(player, data, e);
+            } catch (RuntimeException | Error ex) {
+                // 已扣款但放船中途抛出：先退款再抛，交给包处理器记录
+                ChequeCurrency.giveChequePoints(player, price);
+                throw ex;
+            }
             if (err != null) {
                 ChequeCurrency.giveChequePoints(player, price);
                 return err;
             }
             owned.add(e.id);
-            int royalty = royaltyShare(price);
+            int royalty = selfBuy ? 0 : royaltyShare(price);
             creditSeller(data, e.ownerId, royalty);
             data.setDirty();
             return "§a现货出库「" + e.displayName + "」· 造价 " + price + " 券 · 设计分成 "
@@ -300,7 +331,7 @@ public final class DesignBureauOps {
                 e.displayName, price, ready);
         data.bureauOrders.add(o);
         owned.add(e.id);
-        int royalty = royaltyShare(price);
+        int royalty = selfBuy ? 0 : royaltyShare(price);
         creditSeller(data, e.ownerId, royalty);
         data.setDirty();
         return "§a已下单「" + e.displayName + "」· 建造 "
@@ -445,11 +476,12 @@ public final class DesignBureauOps {
     }
 
     private static DesignCatalogEntry newEntry(DesignBureau b, ServerPlayer player, String name,
-                                               AircraftBlueprint bp, int price, int cdSec, boolean instant) {
+                                               AircraftBlueprint bp, int price, int cdSec, boolean instant,
+                                               int harbor) {
         DesignCatalogEntry e = new DesignCatalogEntry(UUID.randomUUID(), b.id, player.getUUID(), name);
         e.blueprint = bp;
-        int harbor = harborCost(player, bp);
-        int list = price <= 0 ? suggestedListPrice(harbor) : price;
+        int floor = suggestedListPrice(harbor);
+        int list = price <= 0 ? floor : Math.max(floor, price);
         e.price = Math.max(ShipYardConfig.MIN_PRICE, Math.min(ShipYardConfig.MAX_PRICE, list));
         e.sortOrder = b.catalog.size();
         if (instant) {
@@ -466,9 +498,12 @@ public final class DesignBureauOps {
 
     private static String deployBound(ServerPlayer player, ShipYardSavedData data, DesignCatalogEntry e) {
         PlayerYardProfile buyer = data.profile(player.getUUID());
+        // 旧目录条目可能带货物：每次放出都用剥空的副本
+        AircraftBlueprint clean = BlueprintImportScan.sanitize(e.blueprint);
+        if (clean == null) return "§c蓝图剥离失败，船未生成";
         ServerLevel level = player.serverLevel();
-        BlockPos origin = FullShipIO.originAbovePlayer(player.position(), e.blueprint, level);
-        Object ship = FullShipIO.deployKeepItems(level, e.blueprint, origin, Rotation.NONE);
+        BlockPos origin = FullShipIO.originAbovePlayer(player.position(), clean, level);
+        Object ship = FullShipIO.deployKeepItems(level, clean, origin, Rotation.NONE);
         if (ship == null) return "§c放出失败，船未生成";
         long newId = VS2ReflectionHelper.getShipId(ship);
         String name = e.displayName;
@@ -479,6 +514,16 @@ public final class DesignBureauOps {
         data.worldClaims.put(newId, player.getUUID());
         data.unclaimedSeenSince.remove(newId);
         return null;
+    }
+
+    /** 玩家下线：清掉其浏览中的设计局。 */
+    public static void forgetPlayer(UUID playerId) {
+        if (playerId != null) VIEWED.remove(playerId);
+    }
+
+    /** 服务端停止：单人切换存档时清空。 */
+    public static void clearAll() {
+        VIEWED.clear();
     }
 
     private static void creditSeller(ShipYardSavedData data, UUID ownerId, int price) {

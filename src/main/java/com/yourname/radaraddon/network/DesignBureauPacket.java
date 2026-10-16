@@ -70,6 +70,11 @@ public class DesignBureauPacket {
         ctx.get().enqueueWork(() -> {
             ServerPlayer player = ctx.get().getSender();
             if (player == null) return;
+            if (!com.yourname.radaraddon.shipyard.ShipYardPlayerAccess.mayUse(player)) {
+                player.displayClientMessage(Component.literal(
+                        com.yourname.radaraddon.shipyard.ShipYardPlayerAccess.DENY), false);
+                return;
+            }
             try {
                 String msg = switch (pkt.op) {
                     case CREATE -> DesignBureauOps.create(player, pkt.name, pkt.tagline, pkt.intro);

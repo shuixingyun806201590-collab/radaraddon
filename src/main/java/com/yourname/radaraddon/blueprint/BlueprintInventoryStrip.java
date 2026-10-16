@@ -52,6 +52,11 @@ public final class BlueprintInventoryStrip {
         }
     }
 
+    /** 测试/调用方已拿到 BE 标签时用：剥库存键和弹药区共享键。 */
+    public static CompoundTag strippedCopy(CompoundTag tag) {
+        return stripBlockTag(tag);
+    }
+
     private static CompoundTag stripBlockTag(CompoundTag tag) {
         if (tag == null || tag.isEmpty()) return tag;
         CompoundTag out = tag.copy();
@@ -68,7 +73,12 @@ public final class BlueprintInventoryStrip {
             }
             byte type = tag.getTagType(key);
             if (type == Tag.TAG_COMPOUND) {
-                stripTag(tag.getCompound(key), entity);
+                CompoundTag sub = tag.getCompound(key);
+                if (isItemHandler(sub)) {
+                    tag.remove(key);
+                    continue;
+                }
+                stripTag(sub, entity);
             } else if (type == Tag.TAG_LIST) {
                 ListTag list = tag.getList(key, Tag.TAG_COMPOUND);
                 for (int i = 0; i < list.size(); i++) {
@@ -78,10 +88,18 @@ public final class BlueprintInventoryStrip {
         }
     }
 
+    /**
+     * Forge {@code ItemStackHandler.serializeNBT} 的形状：同时有 {@code Items} 列表和 {@code Size} 整数。
+     * 不靠键名，本模组的 {@code inv}、将来新加的手柄都能剥掉。
+     */
+    static boolean isItemHandler(CompoundTag sub) {
+        return sub != null && sub.contains("Items", Tag.TAG_LIST) && sub.contains("Size", Tag.TAG_INT);
+    }
+
     private static boolean isLootKey(String key, boolean entity) {
         if (key == null || key.isEmpty()) return false;
         String k = key.toLowerCase(Locale.ROOT);
-        if (k.equals("items") || k.equals("inventory") || k.equals("iteminventory")
+        if (k.equals("items") || k.equals("inv") || k.equals("inventory") || k.equals("iteminventory")
                 || k.equals("inventoryitems") || k.equals("itemhandler")
                 || k.equals("inputinventory") || k.equals("outputinventory")
                 || k.equals("inputitems") || k.equals("outputitems")
@@ -91,7 +109,8 @@ public final class BlueprintInventoryStrip {
                 || k.equals("inputtank") || k.equals("outputtank")
                 || k.equals("fluidtank") || k.equals("content")
                 || k.equals("ammo") || k.equals("munitions") || k.equals("shells")
-                || k.equals("magazine") || k.equals("projectiles")) {
+                || k.equals("magazine") || k.equals("projectiles")
+                || k.equals("zoneid") || k.equals("zone")) {
             return true;
         }
         if (k.equals("fluid") || k.equals("fluids")) return true;

@@ -439,9 +439,17 @@ public class FireSpreadHandler {
 		}
 		try {
 			com.yourname.radaraddon.destruction.WeaponDestructionService.damageCell(sl, solid, added, false);
-		} catch (Throwable ignored) {
+		} catch (Throwable t) {
+			long now = System.currentTimeMillis();
+			if (now >= nextSearFailLogMs) {
+				nextSearFailLogMs = now + 10_000L;
+				RadarAddonMod.LOGGER.error("Fire sear damage could not be queued at {} ({}); further failures muted 10s",
+						solid, st, t);
+			}
 		}
 	}
+
+	private static long nextSearFailLogMs;
 
 	private static Direction faceFromMotion(@Nullable Vec3 motion) {
 		if (motion != null && motion.lengthSqr() > 1.0E-8) {

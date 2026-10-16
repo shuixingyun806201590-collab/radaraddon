@@ -32,6 +32,10 @@ public final class AiSchematicMesh {
 
     /** 网络/解码安全上限（不再做外表面裁剪或抽稀）。 */
     public static final int MAX_BLOCKS = 500_000;
+    /** 解码上限：每块 3×short + VarInt 调色板号（≤3 字节）+ 弱点位图 + 调色板/材质余量 */
+    private static final int MAX_PLAIN_BYTES = MAX_BLOCKS * 9 + ((MAX_BLOCKS + 7) >> 3) + 8 * 1024 * 1024;
+    /** zlib 理论最大压缩比约 1032:1，声明的明文长度超过它必为伪造 */
+    private static final long MAX_DEFLATE_RATIO = 1032L;
 
     private record Cell(int x, int y, int z, BlockState shape, Map<String, BlockState> materials, boolean weak) {}
 
@@ -282,7 +286,8 @@ public final class AiSchematicMesh {
         if (!buf.readBoolean()) return empty();
         int plainLen = buf.readVarInt();
         int packedLen = buf.readVarInt();
-        if (plainLen < 0 || plainLen > 64_000_000 || packedLen < 0 || packedLen > 32_000_000) {
+        if (plainLen < 0 || plainLen > MAX_PLAIN_BYTES || packedLen < 0 || packedLen > buf.readableBytes()
+                || (long) plainLen > (long) packedLen * MAX_DEFLATE_RATIO + 1024L) {
             return empty();
         }
         byte[] packed = new byte[packedLen];

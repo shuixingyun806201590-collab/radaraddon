@@ -43,6 +43,8 @@ public class AgmmissilemixedrackgoProcedure {
 				BlockState _bs = world.getBlockState(_bp);
 				if (_blockEntity != null)
 					_blockEntity.getPersistentData().putDouble("missile1ammo", ((BlockPersistentNbt.getDouble(world, BlockPos.containing(x, y, z), "missile1ammo")) - 1));
+				if (_blockEntity != null)
+					_blockEntity.setChanged();
 				if (world instanceof Level _level)
 					_level.sendBlockUpdated(_bp, _bs, _bs, 3);
 			}
@@ -68,6 +70,8 @@ public class AgmmissilemixedrackgoProcedure {
 				BlockState _bs = world.getBlockState(_bp);
 				if (_blockEntity != null)
 					_blockEntity.getPersistentData().putDouble("missile2ammo", ((BlockPersistentNbt.getDouble(world, BlockPos.containing(x, y, z), "missile2ammo")) - 1));
+				if (_blockEntity != null)
+					_blockEntity.setChanged();
 				if (world instanceof Level _level)
 					_level.sendBlockUpdated(_bp, _bs, _bs, 3);
 			}

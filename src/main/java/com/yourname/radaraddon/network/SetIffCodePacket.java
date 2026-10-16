@@ -37,6 +37,8 @@ public class SetIffCodePacket {
         ctx.get().enqueueWork(() -> {
             var sender = ctx.get().getSender();
             if (sender == null || !(sender.level() instanceof ServerLevel sl)) return;
+            boolean near = NetworkGuards.allowSensorC2S(sender, pkt.pos);
+            if (!SensorC2SGate.allow(near, near)) return;
             BlockEntity be = sl.getBlockEntity(pkt.pos);
             long shipId = 0L;
             if (VS2ReflectionHelper.isVS2Present()) {

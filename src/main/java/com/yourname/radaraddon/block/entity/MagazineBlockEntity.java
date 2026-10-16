@@ -13,6 +13,7 @@ import com.yourname.radaraddon.magazine.MagazineCookoffStage;
 import com.yourname.radaraddon.magazine.MagazineDiagLog;
 import com.yourname.radaraddon.magazine.MagazineHitIndex;
 import com.yourname.radaraddon.magazine.MagazineSideMap;
+import com.yourname.radaraddon.magazine.MagazineStackNbt;
 import com.yourname.radaraddon.magazine.MagazineStructure;
 import com.yourname.radaraddon.menu.MagazineMenu;
 import com.yourname.radaraddon.world.ExistingBlockEntities;
@@ -97,9 +98,22 @@ public class MagazineBlockEntity extends BlockEntity implements MenuProvider {
             // 父类 insertItem 会 copy 栈并保留 tag（引信 / Power 等）
             return super.insertItem(slot, stack, simulate);
         }
+
+        @Override
+        public CompoundTag serializeNBT() {
+            return MagazineStackNbt.writeCounts(this, super.serializeNBT());
+        }
+
+        @Override
+        public void deserializeNBT(CompoundTag nbt) {
+            super.deserializeNBT(nbt);
+            MagazineStackNbt.readCounts(this, nbt);
+        }
     };
 
-    private LazyOptional<IItemHandler> itemCap = LazyOptional.of(() -> items);
+    /** 对外能力始终指向 getItems()：成区后是弹药区共享库存，未成区才是本格旧库存。 */
+    private final MagazineItemView itemView = new MagazineItemView(this);
+    private LazyOptional<IItemHandler> itemCap = LazyOptional.of(() -> itemView);
 
     /** 本库负责的炮架冷却（造船坐标 → 剩余 tick） */
     private final Map<BlockPos, Integer> mountCooldown = new HashMap<>();
@@ -125,6 +139,10 @@ public class MagazineBlockEntity extends BlockEntity implements MenuProvider {
     }
 
     public void attachZone(java.util.UUID id) {
+        if (id != null && !id.equals(this.zoneId)) {
+            itemCap.invalidate();
+            itemCap = LazyOptional.of(() -> itemView);
+        }
         this.zoneId = id;
         this.controllerPos = worldPosition.immutable();
         this.formed = true;
@@ -327,6 +345,7 @@ public class MagazineBlockEntity extends BlockEntity implements MenuProvider {
             if (zone() == null) MagazineZones.onPlaced(sl, worldPosition);
             MagazineZone z = zone();
             if (z != null) {
+                migrateLegacyItems(z);
                 z.refreshFire(sl);
                 z.tick(sl, worldPosition);
                 if (!z.pendingDrop.isEmpty() && z.lastTick == sl.getGameTime()) {
@@ -338,6 +357,26 @@ public class MagazineBlockEntity extends BlockEntity implements MenuProvider {
                     z.pendingDrop.clear();
                 }
             }
+        }
+    }
+
+    /** 成区后本格旧库存不再显示/供弹；把残留（旧版本漏斗塞进来的）并入弹药区，放不下的走掉落。 */
+    private void migrateLegacyItems(MagazineZone z) {
+        boolean moved = false;
+        for (int i = 0; i < items.getSlots(); i++) {
+            ItemStack s = items.getStackInSlot(i);
+            if (s.isEmpty()) continue;
+            ItemStack left = s.copy();
+            for (int j = 0; j < z.activeSlots() && !left.isEmpty(); j++) {
+                left = z.items.insertItem(j, left, false);
+            }
+            if (!left.isEmpty()) z.pendingDrop.add(left);
+            items.setStackInSlot(i, ItemStack.EMPTY);
+            moved = true;
+        }
+        if (moved) {
+            z.dirty = true;
+            setChanged();
         }
     }
 
@@ -494,7 +533,7 @@ public class MagazineBlockEntity extends BlockEntity implements MenuProvider {
     @Override
     public void reviveCaps() {
         super.reviveCaps();
-        itemCap = LazyOptional.of(() -> items);
+        itemCap = LazyOptional.of(() -> itemView);
     }
 
     @Override
@@ -531,12 +570,20 @@ public class MagazineBlockEntity extends BlockEntity implements MenuProvider {
     public void load(CompoundTag tag) {
         super.load(tag);
         if (tag.hasUUID("ZoneId")) {
-            zoneId = tag.getUUID("ZoneId");
-            if (tag.contains("Zone") && MagazineZones.get(zoneId) == null) {
-                MagazineZone z = new MagazineZone(zoneId);
-                z.loadBody(tag.getCompound("Zone"));
-                MagazineZones.adopt(z);
-            } else if (level != null && level.isClientSide && tag.contains("Zone")) {
+            java.util.UUID tagged = tag.getUUID("ZoneId");
+            MagazineZone resolved = MagazineZones.resolveLoad(tagged, worldPosition);
+            if (resolved != null) {
+                this.zoneId = resolved.id;
+            } else {
+                zoneId = tagged;
+                if (tag.contains("Zone") && MagazineZones.get(zoneId) == null) {
+                    MagazineZone z = new MagazineZone(zoneId);
+                    z.loadBody(tag.getCompound("Zone"));
+                    MagazineZones.adopt(z);
+                }
+            }
+            if (level != null && level.isClientSide && tag.contains("Zone")
+                    && zoneId != null && zoneId.equals(tagged)) {
                 MagazineZone live = MagazineZones.get(zoneId);
                 if (live != null) {
                     CompoundTag zoneTag = tag.getCompound("Zone");
@@ -546,6 +593,8 @@ public class MagazineBlockEntity extends BlockEntity implements MenuProvider {
                     }
                 }
             }
+            // 成区后的旧库存残留先读回本格，首个服务端 tick 再并入弹药区（加载时弹药区可能还没就绪）。
+            if (tag.contains("Items")) items.deserializeNBT(tag.getCompound("Items"));
         } else if (tag.contains("Items")) {
             items.deserializeNBT(tag.getCompound("Items"));
             for (int i = 0; i < items.getSlots(); i++) {

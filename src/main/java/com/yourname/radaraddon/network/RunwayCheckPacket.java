@@ -35,6 +35,7 @@ public class RunwayCheckPacket {
         ctx.get().enqueueWork(() -> {
             ServerPlayer player = ctx.get().getSender();
             if (player == null) return;
+            if (!NetworkGuards.requireNearBlock(player, pkt.runwayPos)) return;
 
             var level = player.serverLevel();
             var be = level.getBlockEntity(pkt.runwayPos);

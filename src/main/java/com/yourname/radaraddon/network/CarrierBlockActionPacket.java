@@ -44,9 +44,13 @@ public class CarrierBlockActionPacket {
         ctx.get().enqueueWork(() -> {
             ServerPlayer player = ctx.get().getSender();
             if (player == null) return;
+            // RTS 豁免距离只限本次会话绑定的那台指挥台
+            boolean rts = player.getPersistentData().getBoolean("carrier_rts_mode")
+                    && player.getPersistentData().contains("carrier_rts_block")
+                    && player.getPersistentData().getLong("carrier_rts_block") == pkt.pos.asLong();
+            if (!rts && !NetworkGuards.requireNearBlock(player, pkt.pos)) return;
             BlockEntity be = player.serverLevel().getBlockEntity(pkt.pos);
             if (!(be instanceof CarrierBlockEntity carrier)) return;
-            boolean rts = player.getPersistentData().getBoolean("carrier_rts_mode");
             if (!rts && !carrier.isPlayerInRange(player)) return;
 
             switch (pkt.action) {
@@ -68,7 +72,9 @@ public class CarrierBlockActionPacket {
                 case SET_WAVE -> carrier.setWaveSize(pkt.value);
                 case SET_STRIKE_SRC -> carrier.setStrikeSource(pkt.value);
                 case TOP_UP -> carrier.topUp(player);
-                case ADJUST_AMMO -> carrier.adjustBombStock(pkt.value);
+                case ADJUST_AMMO -> {
+                    // 客户端从不发送；弹库只走补给（MagazineCarrierSupply / TOP_UP），这里忽略防刷弹
+                }
             }
 
             if (rts) {

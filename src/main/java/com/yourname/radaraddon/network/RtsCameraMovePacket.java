@@ -42,13 +42,20 @@ public class RtsCameraMovePacket {
         ctx.get().enqueueWork(() -> {
             var player = ctx.get().getSender();
             if (player == null) return;
-            // 服务端：设置RTS标记 + 记录摄像机位置
-            player.getPersistentData().putBoolean("rts_mode", true);
-            player.getPersistentData().putDouble("rts_cam_x", pkt.x);
-            player.getPersistentData().putDouble("rts_cam_y", pkt.y);
-            player.getPersistentData().putDouble("rts_cam_z", pkt.z);
+            if (!NetworkGuards.isFiniteVec(pkt.x, pkt.y, pkt.z)
+                    || !NetworkGuards.isFinite(pkt.yaw)
+                    || !NetworkGuards.isFinite(pkt.pitch)) {
+                return;
+            }
+            // 会话只能由服务端 Shift+右键空袭控制器发放的许可开启（见 AirStrikeRtsSession）
+            if (!AirStrikeRtsSession.acceptCamera(player)) return;
+            double[] cam = AirStrikeRtsSession.clampCamera(player, pkt.x, pkt.y, pkt.z);
+            // 服务端：记录摄像机位置
+            player.getPersistentData().putDouble("rts_cam_x", cam[0]);
+            player.getPersistentData().putDouble("rts_cam_y", cam[1]);
+            player.getPersistentData().putDouble("rts_cam_z", cam[2]);
             // 同步玩家位置到摄像机（这样服务端知道玩家在哪里）
-            player.setPos(pkt.x, pkt.y - player.getEyeHeight(), pkt.z);
+            player.setPos(cam[0], cam[1] - player.getEyeHeight(), cam[2]);
         });
         ctx.get().setPacketHandled(true);
     }

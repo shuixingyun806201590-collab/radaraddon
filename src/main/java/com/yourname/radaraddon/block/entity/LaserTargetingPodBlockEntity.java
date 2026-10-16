@@ -584,8 +584,9 @@ public class LaserTargetingPodBlockEntity extends BlockEntity {
     private boolean isUserInRange(ServerPlayer user) {
         if (user != null && user.level() != level) return false;
         if (user == null) return false;
+        BlockPos local = com.yourname.radaraddon.wingman.WingmanPilotIndex.localPodOf(user.getUUID());
         BlockPos station = com.yourname.radaraddon.wingman.WingmanPilotIndex.stationOf(user.getUUID());
-        if (station != null) {
+        if (station != null && local != null && worldPosition.equals(local)) {
             return com.yourname.radaraddon.network.NetworkGuards.requireNearBlock(
                     user, station, com.yourname.radaraddon.network.NetworkGuards.DEFAULT_BLOCK_RANGE);
         }

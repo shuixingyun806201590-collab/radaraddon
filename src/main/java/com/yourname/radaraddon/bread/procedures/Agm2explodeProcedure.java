@@ -40,6 +40,7 @@ public class Agm2explodeProcedure {
 	private static final float CORE_POWER = TaovHeBlast.AGM2_POWER;
 	private static final float CORE_DAMAGE = 52.0F;
 	private static final float EDGE_DAMAGE = 22.0F;
+	private static long nextConeFailLogMs;
 
 	public static void execute(LevelAccessor world, double x, double y, double z, Entity immediatesourceentity) {
 		if (immediatesourceentity == null)
@@ -64,11 +65,21 @@ public class Agm2explodeProcedure {
 				float power = TaovHeBlast.aiHePower(immediatesourceentity, CORE_POWER);
 				AgmVsBlastHelper.coneBlast(sl, immediatesourceentity, origin, jetDir, CONE_LENGTH, power, shipId);
 			} catch (Throwable t) {
-				com.yourname.radaraddon.RadarAddonLog.warn("[Agm2explode] coneBlast failed: " + t.getMessage());
+				long now = System.currentTimeMillis();
+				if (now >= nextConeFailLogMs) {
+					nextConeFailLogMs = now + 10_000L;
+					com.yourname.radaraddon.RadarAddonLog.warn("[Agm2explode] coneBlast failed; further failures muted 10s", t);
+				}
 			}
 			try {
 				damageConeEntities(sl, immediatesourceentity, origin, jetDir);
-			} catch (Throwable ignored) {}
+			} catch (Throwable t) {
+				long now = System.currentTimeMillis();
+				if (now >= nextConeFailLogMs) {
+					nextConeFailLogMs = now + 10_000L;
+					com.yourname.radaraddon.RadarAddonLog.warn("[Agm2explode] cone entity damage failed; further failures muted 10s", t);
+				}
+			}
 		}
 
 		if (world instanceof ServerLevel sl) {

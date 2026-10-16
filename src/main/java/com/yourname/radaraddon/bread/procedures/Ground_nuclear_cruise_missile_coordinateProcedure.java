@@ -41,6 +41,8 @@ public class Ground_nuclear_cruise_missile_coordinateProcedure {
 					BlockState _bs = world.getBlockState(_bp);
 					if (_blockEntity != null)
 						_blockEntity.getPersistentData().putBoolean("\u5750\u6807\u6A21\u5F0F", true);
+					if (_blockEntity != null)
+						_blockEntity.setChanged();
 					if (world instanceof Level _level)
 						_level.sendBlockUpdated(_bp, _bs, _bs, 3);
 				}
@@ -53,6 +55,8 @@ public class Ground_nuclear_cruise_missile_coordinateProcedure {
 								((entity instanceof LivingEntity _livEnt ? _livEnt.getMainHandItem() : ItemStack.EMPTY).getOrCreateTag().getDouble("x\u5750\u6807")
 										+ Mth.nextInt(RandomSource.create(), (int) (0 - (entity instanceof LivingEntity _livEnt ? _livEnt.getMainHandItem() : ItemStack.EMPTY).getOrCreateTag().getDouble("offsetsX")),
 												(int) ((entity instanceof LivingEntity _livEnt ? _livEnt.getMainHandItem() : ItemStack.EMPTY).getOrCreateTag().getDouble("offsetsX")))));
+					if (_blockEntity != null)
+						_blockEntity.setChanged();
 					if (world instanceof Level _level)
 						_level.sendBlockUpdated(_bp, _bs, _bs, 3);
 				}
@@ -65,6 +69,8 @@ public class Ground_nuclear_cruise_missile_coordinateProcedure {
 								((entity instanceof LivingEntity _livEnt ? _livEnt.getMainHandItem() : ItemStack.EMPTY).getOrCreateTag().getDouble("y\u5750\u6807")
 										+ Mth.nextInt(RandomSource.create(), (int) (0 - (entity instanceof LivingEntity _livEnt ? _livEnt.getMainHandItem() : ItemStack.EMPTY).getOrCreateTag().getDouble("offsetsY")),
 												(int) ((entity instanceof LivingEntity _livEnt ? _livEnt.getMainHandItem() : ItemStack.EMPTY).getOrCreateTag().getDouble("offsetsY")))));
+					if (_blockEntity != null)
+						_blockEntity.setChanged();
 					if (world instanceof Level _level)
 						_level.sendBlockUpdated(_bp, _bs, _bs, 3);
 				}
@@ -77,6 +83,8 @@ public class Ground_nuclear_cruise_missile_coordinateProcedure {
 								((entity instanceof LivingEntity _livEnt ? _livEnt.getMainHandItem() : ItemStack.EMPTY).getOrCreateTag().getDouble("z\u5750\u6807")
 										+ Mth.nextInt(RandomSource.create(), (int) (0 - (entity instanceof LivingEntity _livEnt ? _livEnt.getMainHandItem() : ItemStack.EMPTY).getOrCreateTag().getDouble("offsetsX")),
 												(int) ((entity instanceof LivingEntity _livEnt ? _livEnt.getMainHandItem() : ItemStack.EMPTY).getOrCreateTag().getDouble("offsetsX")))));
+					if (_blockEntity != null)
+						_blockEntity.setChanged();
 					if (world instanceof Level _level)
 						_level.sendBlockUpdated(_bp, _bs, _bs, 3);
 				}

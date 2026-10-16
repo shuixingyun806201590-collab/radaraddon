@@ -41,6 +41,21 @@ public final class MagazineZones {
         return id == null ? null : LIVE.get(id);
     }
 
+    /**
+     * 读档挂靠：区已在 LIVE 且本格不在其 members 里时建新区，不挂卖家那一区。
+     * LIVE 里没有该 id 时返回 null，调用方按快照 adopt。
+     */
+    public static MagazineZone resolveLoad(UUID tagged, BlockPos here) {
+        MagazineZone existing = get(tagged);
+        if (existing == null) return null;
+        if (here != null && !existing.members.contains(here)) {
+            MagazineZone fresh = createFresh();
+            fresh.members.add(here.immutable());
+            return fresh;
+        }
+        return existing;
+    }
+
     public static void forEachLive(java.util.function.Consumer<MagazineZone> consumer) {
         if (consumer == null) return;
         for (MagazineZone z : LIVE.values()) consumer.accept(z);
@@ -160,6 +175,9 @@ public final class MagazineZones {
                 left = keep.items.insertItem(j, left, false);
             }
             if (!left.isEmpty()) keep.pendingDrop.add(left);
+        }
+        for (int i = 0; i < other.items.getSlots(); i++) {
+            other.items.setStackInSlot(i, ItemStack.EMPTY);
         }
         for (int i = 0; i < com.yourname.radaraddon.magazine.MagazineReadyRack.COUNT; i++) {
             ItemStack s = other.rack.shells.getStackInSlot(i);

@@ -32,6 +32,8 @@ public class ToggleJammingPacket {
             if (sender == null) return;
             var level = sender.level();
             if (level == null || level.isClientSide) return;
+            boolean near = NetworkGuards.allowSensorC2S(sender, pkt.pos);
+            if (!SensorC2SGate.allow(near, near)) return;
             BlockEntity be = level.getBlockEntity(pkt.pos);
             if (be instanceof ESMBlockEntity esm) {
                 if (pkt.start) esm.startJamming();

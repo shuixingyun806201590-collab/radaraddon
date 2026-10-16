@@ -155,6 +155,27 @@ public class DesignatorRtsController {
         wasEscDown = false;
     }
 
+    /** 断线/退档：只清本地状态，不发包（重连后不能再重生本地相机实体劫持视角）。 */
+    public static void resetForDisconnect() {
+        boolean was = DesignatorRtsHudRenderer.rtsModeActive;
+        DesignatorRtsHudRenderer.rtsModeActive = false;
+        activeDesignatorPos = null;
+        discardCamera();
+        if (was) {
+            if (mc.player != null) {
+                mc.player.getPersistentData().putBoolean("designator_rts_mode", false);
+            }
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+            DesignatorRtsHudRenderer.clearData();
+        }
+        lastSnapShipId = Long.MIN_VALUE;
+        lastSnapManual = false;
+        lastSnapPos = Vec3.ZERO;
+        wasEscDown = false;
+        wasLeftDown = false;
+        wasRightDown = false;
+    }
+
     private static void spawnCamera() {
         discardCamera();
         if (mc.level == null) return;

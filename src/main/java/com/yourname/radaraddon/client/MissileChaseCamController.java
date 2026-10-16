@@ -862,7 +862,8 @@ public final class MissileChaseCamController {
         updateCamera();
 
         heartbeatTicks++;
-        if (heartbeatTicks >= 1) {
+        // 服务端 MissileChaseChunkSupport.STALE_TICKS=160 才卸票；心跳只续命（位姿走服务端回推），5 tick 足够
+        if (heartbeatTicks >= 5) {
             heartbeatTicks = 0;
             int eid = targetEntityId;
             RadarAddonNetwork.sendToServer(new MissileChaseCamPacket(

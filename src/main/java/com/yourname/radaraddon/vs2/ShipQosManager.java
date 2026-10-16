@@ -51,6 +51,8 @@ public final class ShipQosManager {
     private static final Map<Long, Long> IDLE_SINCE = new ConcurrentHashMap<>();
     private static final Set<Long> INVALID = ConcurrentHashMap.newKeySet();
     private static final Map<Long, Long> LAST_CONTROL_WAKE_GT = new ConcurrentHashMap<>();
+    /** 非服务端线程（VS 物理线程 / ControlCraft 施力）请求的唤醒，服务端 tick 里统一执行。 */
+    private static final Set<Long> PENDING_CONTROL_WAKES = ConcurrentHashMap.newKeySet();
     private static boolean autoSleepParked = false; // 默认关；与单人一致，诊断台可开
     private static volatile long lastRecoveryUnfreezeAt = -1;
     private static volatile long lastClosePairCalmAt = -1;
@@ -163,6 +165,8 @@ public final class ShipQosManager {
         REASONS.clear();
         INVALID.clear();
         IDLE_SINCE.clear();
+        // 管理员救急：连外部静态锁（活动/竞技场冻结）一起释放
+        VsPhysics.releaseAllStaticHolds();
         // 硬唤醒：把残留 static 全清掉（管理员救急）
         for (Object ship : VS2ReflectionHelper.getAllShips(level)) {
             if (ship == null) continue;
@@ -667,7 +671,38 @@ public final class ShipQosManager {
      * 冻结/解冻：委托 {@link VsPhysics#setStatic}（船 + PhysShip + GameTickForceApplier 一体）。
      */
     private static boolean trySetStatic(Object ship, boolean value) {
-        return VsPhysics.setStatic(ship, value);
+        // 外部静态锁（活动冻结 / 竞技场待命）不归 QoS 管：自动解冻与清残留 static 都跳过
+        if (!value && VsPhysics.isStaticHeld(VS2ReflectionHelper.getShipId(ship))) return false;
+        return VsPhysics.applyStatic(ship, value);
+    }
+
+    /**
+     * 施力路径是否允许清 static：手动冻结 / 非法隔离 / 外部静态锁都不允许。
+     * 只读并发集合，任意线程可调。
+     */
+    public static boolean mayClearStatic(long shipId) {
+        if (shipId <= 0) return true;
+        if (INVALID.contains(shipId)) return false;
+        if (REASONS.get(shipId) == FreezeReason.MANUAL) return false;
+        return !VsPhysics.isStaticHeld(shipId);
+    }
+
+    /** 关服：丢弃未执行的排队唤醒（船 id 只在本世界有效）。 */
+    static void clearPendingControlWakes() {
+        PENDING_CONTROL_WAKES.clear();
+    }
+
+    /** 服务端每 tick 调：执行物理线程等非主线程排队的控制唤醒。 */
+    public static void drainPendingControlWakes() {
+        if (PENDING_CONTROL_WAKES.isEmpty()) return;
+        java.util.Iterator<Long> it = PENDING_CONTROL_WAKES.iterator();
+        while (it.hasNext()) {
+            Long id = it.next();
+            it.remove();
+            if (id != null && id > 0) {
+                ensureAwakeForControl(id);
+            }
+        }
     }
 
     /** 施力前公开入口 → {@link VsPhysics#wake} */
@@ -699,14 +734,18 @@ public final class ShipQosManager {
 
     /**
      * 旋翼/深度控/舵机施力前唤醒：清自动冻结并 unset static。
-     * 手动冻结与非法隔离不唤醒。返回是否允许继续施力。
+     * 手动冻结、非法隔离、外部静态锁不唤醒。返回是否允许继续施力。
+     * 非服务端线程（VS 物理线程等）只排队，由 {@link #drainPendingControlWakes} 在服务端 tick 执行。
      */
     public static boolean ensureAwakeForControl(long shipId) {
         if (shipId <= 0) return true;
-        if (INVALID.contains(shipId)) return false;
-        FreezeReason fr = REASONS.get(shipId);
-        if (fr == FreezeReason.MANUAL) return false;
+        if (!mayClearStatic(shipId)) return false;
         boolean frozen = FROZEN.contains(shipId);
+        var current = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (current != null && !current.isSameThread()) {
+            PENDING_CONTROL_WAKES.add(shipId);
+            return !shouldBlockForces(shipId);
+        }
         // 非冻结时每秒最多清一次残留 static，避免每 tick 反射
         if (!frozen) {
             long gt = PhysicsLoadGovernor.gameTime();

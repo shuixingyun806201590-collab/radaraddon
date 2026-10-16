@@ -10,6 +10,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
+
+import com.yourname.radaraddon.network.NetworkGuards;
 
 import com.yourname.radaraddon.bread.world.inventory.Rackcontrolterminalgui1newMenu;
 import com.yourname.radaraddon.bread.procedures.Rackcontrolterminalorder9Procedure;
@@ -73,6 +76,12 @@ public class Rackcontrolterminalgui1newButtonMessage {
 		// security measure to prevent arbitrary chunk generation
 		if (!world.hasChunkAt(new BlockPos(x, y, z)))
 			return;
+		// 服务端：须开着同一坐标的界面，或人在方块旁（防远程按键）
+		if (entity instanceof ServerPlayer _sp) {
+			boolean _menuHere = _sp.containerMenu instanceof Rackcontrolterminalgui1newMenu _m && _m.x == x && _m.y == y && _m.z == z;
+			if (!_menuHere && !NetworkGuards.requireNearBlock(_sp, new BlockPos(x, y, z)))
+				return;
+		}
 		if (buttonID == 0) {
 
 			Rackcontrolterminalorder0Procedure.execute(world, x, y, z);

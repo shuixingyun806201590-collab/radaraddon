@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.client.display;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.display.SensorDisplayMode;
 import net.minecraft.client.Minecraft;
@@ -209,7 +210,12 @@ public final class DisplayTexturePool {
         }
     }
 
+    /** 断线/退档时由 ClientDisconnectGuard 调用：释放全部 GPU 贴图（须在渲染线程）。 */
     public static void clearAll() {
+        if (!RenderSystem.isOnRenderThread()) {
+            RenderSystem.recordRenderCall(DisplayTexturePool::clearAll);
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
         for (Entry e : POOL.values()) {
             if (e.registered && mc != null && mc.getTextureManager() != null) {
