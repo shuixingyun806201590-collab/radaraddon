@@ -180,6 +180,9 @@ B 先前 `test_eo_weapons.py`：`EO weapons: 72 checks passed` / `EO actual laun
 8 B12：未运行（同上）
 9 日志：未运行（无 `D:/5-tests/FX01-instance/logs/latest.log`）
 
+### 10 三包部署 2026-10-16（Grok 4.6）
+`D:/5-deploy` detach `03d7cca`，`reobfJar --offline`+sealCores 过。三包 `early-warning-1.0.0.jar` **58504688** SHA256 `B1915CB34418726CD425DE58ED7BA1BFB490D4847E2BF9BC51C0859B5C9BCB07`，jar 内 `commit=03d7cca1ad48 dirty=false`。覆盖 9d85b74。海猴 bons `valkyrien_*` 16 键 false。游戏 A1/A2 **运行待验**。专用服未同步。
+
 ## 7 风险与未知
 - 铁块不破的真实原因未证实；若新 trace 显示 `peak` 远低于 `10×T` 或 T 远大于 9，说明运行包的 CBC 数值与源码不同，需按 trace 重新标定（只改 `CBC_DAMAGE_PER_ENERGY` / `blastHardness`）。
 - 标定只在网格模拟里验证（平地、单一材质）；船体混合材质、copycat 薄板的实际效果待实测。
