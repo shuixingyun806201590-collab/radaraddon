@@ -504,7 +504,8 @@ public class RadarAddonNetwork {
                  "RadarAddonNetwork.register",
                  "protocol " + PROTOCOL_VERSION + " packets=" + id,
                  "{\"protocol\":\"" + PROTOCOL_VERSION + "\",\"packets\":" + id + "}");
-      } catch (Throwable ignored) {
+      } catch (Throwable t) {
+         LOGGER.warn("radaraddon:main register log failed", t);
       }
    }
 
