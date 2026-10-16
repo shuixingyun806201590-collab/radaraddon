@@ -168,3 +168,10 @@
 6. 验收 1–7：1 的斜向擦过、垂直、侧面、棱/角平局（`segmentEntry :51` 用 `near>enter` 严格比较，平局 x 先，注释写明）、格内/不交/短段 null、船坞量级坐标 ✓；2 的四种选择 ✓（`freshAt` 的 `now−tick≤2`，3 拍过期）；3 的 x 轴三层/第四层否 + 旧逻辑全 false ✓（"沿 z 不打通"不能单独断言——外露面规则下 z 向表面格本来就会破，x 向层数模式已经区分开，视为满足）；4 ✓；5 旧档无键读 null ✓；6 ✓；7 五个数与第 5 段一致 ✓。
 
 **非阻塞**：`MAX_CENTER_GAP=2` 对快弹偏紧（`AbstractArrow` 命中时实体位置还在面前最多一个弹速，`atStorage` 传实体位置的炮弹会因 >2 退回旧路，无回归只是没用上），可改 `2+|velocity|`，不在本卡硬要求。`segmentEntry` 把 `enter==0`（起点恰在面上）当格内，可接受。`Agm2explodeProcedure` 无目标船时 `fallbackDir` 读已改写的速度是锥形方向语义，第 7 段已交 Astra，不在本卡。
+
+**作者返修 2026-10-16 Opus 5.5（`fx02-impact-snapshot@a9b8cec`）**：
+1. 必改①：中心点交回**与传入点同一坐标系**。纯函数 `ImpactIncident.centerFor(snap, submitted, worldEntry, toSnapshotFrame, toWorld)`：世界入口先转进快照坐标系比距离，结果再 `pointToWorld` 转回世界；船坞入口不转。`snapshotCenter` 只做 `shipAt` 判断后调它。新断言 2 条（世界入口拿回世界点、船坞入口留在船坞）；**演示**：去掉"转回世界"后 `AssertionError: fx02 review-1: world entry gets the centre back in world`。
+2. 必改②：`[weapon-destruction]` 行在 `ticks=` 前加 ` inc=x,y,z`（无则 `inc=-`）与 ` snap=face|vel|none`（`face`=中心点与入射都来自快照，`vel`=只用了快照速度，`none`=无快照）。`DestructionRequest` 加第 9 字段 `snapshot`（7/8 参构造默认 `none`），存档键 `snap`（旧档读 `none`）；格式化为纯函数 `DestructionTrace.withImpact`，`line` 签名不动。新断言 3 条。
+3. 核对③交 Grok：`m_6532_` 在 ForgeGradle 映射缓存里对 `Projectile.onHit` 的名字，贴第 6 段；实测 8③ 的 trace 要出现 `snap=vel`。
+4. 非阻塞 `MAX_CENTER_GAP` 加弹速：不改（验收 4 写死"距传入点 >2 → null"，改要先申请改验收）。
+`test_weapon_destruction.py` PASS 3215；farflight 17。对整合线 `b581de5` 无冲突。`op01-backface` 已并入（`DestructionJob` 存读档行与服务 trace 两处冲突已解），见 OP-01 卡。
