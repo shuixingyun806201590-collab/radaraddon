@@ -44,6 +44,7 @@ public final class WeaponDestructionService extends SavedData {
     }
     private static int roundRobin;
     private static final DestructionCell EMPTY=new DestructionCell(new DamageCellRef("",0,0),Blocks.AIR.defaultBlockState(),0,0,List.of(),false);
+    private static final DestructionCellIndex INDEX=new DestructionCellIndex();
     final ArrayDeque<DestructionJob> jobs=new ArrayDeque<>();
     final LinkedHashSet<UUID> completed=new LinkedHashSet<>();
     // Open contact job per cell. Fire/CIWS call every tick; one job accumulates instead of flooding the queue.
@@ -52,6 +53,8 @@ public final class WeaponDestructionService extends SavedData {
     private final long[] timings=new long[512];
     private int timingCount,timingCursor;
     long submitted,finished,duplicates,unknown,applied,stale,lastNanos,maxNanos,lastVisits,lastCommits,maxDelay;
+    private final Map<String,ServerLevel> levelCache=new HashMap<>();
+    private CompoundTag foreign;
 
     public static WeaponDestructionService get(ServerLevel level){
         return LIVE.computeIfAbsent(level,l->l.getDataStorage().computeIfAbsent(n->load(n,l),WeaponDestructionService::new,KEY));
@@ -63,8 +66,9 @@ public final class WeaponDestructionService extends SavedData {
         if(ship!=null){world=VsPhysics.pointToWorld(ship,world,false);if(world==null)return;}
         var service=get(level);
         for(int i=0;i<pulses;i++){
-            UUID id=UUID.randomUUID();var request=new DestructionRequest(id,null,null,id.getLeastSignificantBits(),world,Vec3.ZERO,
-                new WarheadDestructionProfile(Math.min(40,Math.max(1,power)),Math.min(48,radius),1536,0));
+            UUID id=UUID.randomUUID();double blastRadius=Math.min(48,radius);
+            var request=new DestructionRequest(id,null,null,id.getLeastSignificantBits(),world,Vec3.ZERO,
+                new WarheadDestructionProfile(Math.min(40,Math.max(1,power)),blastRadius,DestructionSchedule.raysForRadius(blastRadius),0));
             var job=new DestructionJob(request,level.getGameTime());
             job.deferredCookoff=new DamageCellRef(level.dimension().location().toString(),ship==null?0:VsPhysics.shipId(ship),localOrigin.asLong());
             job.notBeforeTick=level.getGameTime()+1L+i*gap;service.jobs.add(job);service.submitted++;service.setDirty();
@@ -91,12 +95,13 @@ public final class WeaponDestructionService extends SavedData {
             }
         }
         job.domains.add(domain);
-        var cell=service.sample(level,job,domain,pos);if(cell==null||cell==EMPTY||cell.hardness==Double.MAX_VALUE)return false;
+        var cell=service.sample(level,job,domain,pos);if(cell==null||cell==EMPTY||cell.hardness==Double.MAX_VALUE){INDEX.remove(job);return false;}
         cell.dose=amount;cell.kinetic=true;job.ray=request.profile().rays();job.contact=true;
-        if(MinecraftForge.EVENT_BUS.post(new ExplosionEvent.Start(level,descriptor(level,request,domain.origin))))return false;
+        if(MinecraftForge.EVENT_BUS.post(new ExplosionEvent.Start(level,descriptor(level,request,domain.origin)))){INDEX.remove(job);return false;}
         if(immediate){
             job.commits=new ArrayList<>(List.of(cell));service.filterEvents(level,job);
             if(!cell.committed)service.commit(level,job,cell);
+            INDEX.remove(job);
             return level.getBlockState(pos).isAir();
         }
         service.jobs.add(job);service.pendingContacts.put(key,job);service.submitted++;service.setDirty();return true;
@@ -107,7 +112,15 @@ public final class WeaponDestructionService extends SavedData {
     }
     boolean submit(ServerLevel level,DestructionRequest request,boolean startChecked,boolean blocksAllowed){
         if(!level.getServer().isSameThread())throw new IllegalStateException("Destruction must be submitted on server thread");
-        if(completed.contains(request.id())||jobs.stream().anyMatch(j->j.request.id().equals(request.id()))){duplicates++;return false;}
+        UUID id=request.id();
+        if(completed.contains(id)||jobs.stream().anyMatch(j->j.request.id().equals(id))){duplicates++;return false;}
+        int rays=DestructionSchedule.throttleRays(request.profile().rays(),jobs.size());
+        if(rays!=request.profile().rays()){
+            // Fewer rays only: jet budget, FX-02 incident and snapshot tag ride along unchanged.
+            var p=request.profile();
+            request=new DestructionRequest(request.id(),request.source(),request.owner(),request.seed(),request.center(),request.direction(),
+                new WarheadDestructionProfile(p.power(),p.radius(),rays,p.directional(),p.penetration()),request.incident(),request.snapshot());
+        }
         if(!VsPhysics.isLiveLevel(level))return false;
         var explosion=descriptor(level,request,request.center());
         if(!startChecked&&MinecraftForge.EVENT_BUS.post(new ExplosionEvent.Start(level,explosion))){remember(request.id());setDirty();return false;}
@@ -193,15 +206,22 @@ public final class WeaponDestructionService extends SavedData {
         job.goneShips.add(shipId);return true;
     }
 
-    static ServerLevel dimension(ServerLevel root,String name){
-        return root.getServer().getLevel(ResourceKey.create(Registries.DIMENSION,new ResourceLocation(name)));
+    /** Cached per service; an unloaded level is dropped from every cache (unload). A bad name still throws. */
+    ServerLevel dimension(ServerLevel root,String name){
+        ServerLevel cached=levelCache.get(name);
+        if(cached!=null)return cached;
+        ServerLevel found=root.dimension().location().toString().equals(name)?root
+            :root.getServer().getLevel(ResourceKey.create(Registries.DIMENSION,new ResourceLocation(name)));
+        if(found!=null)levelCache.put(name,found);
+        return found;
     }
 
     DestructionCell sample(ServerLevel root,DestructionJob job,DestructionDomain domain,BlockPos pos){
         var ref=new DamageCellRef(domain.dimension,domain.shipId,pos.asLong());
         var cached=job.cells.get(ref);if(cached!=null)return cached;
         if(job.wasAir(domain,pos))return EMPTY;
-        ServerLevel level=dimension(root,domain.dimension);
+        ServerLevel level=domain.bound!=null?domain.bound:dimension(root,domain.dimension);
+        if(level!=null)domain.bound=level;
         if(level==null)return null;
         if(!level.isOutsideBuildHeight(pos)&&!ready(level,job,domain.shipId,pos)){
             // Ship chunks get no lease; after the wait an unloaded ship cell counts as empty instead of stalling.
@@ -233,7 +253,8 @@ public final class WeaponDestructionService extends SavedData {
                 hardness=DestructionMath.blastHardness(hardness,toughness);
             }
         }
-        var cell=new DestructionCell(ref,state,0,hardness,boxes,fluid,toughness);job.cells.put(ref,cell);return cell;
+        var cell=new DestructionCell(ref,state,0,hardness,boxes,fluid,toughness);job.cells.put(ref,cell);
+        INDEX.add(domain.dimension,pos.asLong(),cell,this);return cell;
     }
 
     private boolean ready(ServerLevel level,DestructionJob job,long shipId,BlockPos pos){
@@ -320,7 +341,13 @@ public final class WeaponDestructionService extends SavedData {
             var service=LIVE.remove(level);
             if(service!=null)for(var job:service.jobs){
                 reportBlocks(level,job);
+                INDEX.remove(job);
                 AmmoChunkLeases.release(level,job.request.id(),LeasePurpose.EVENT);
+            }
+            // Other dimensions' services may have cached this level (levelCache, DestructionDomain.bound).
+            for(var other:LIVE.values()){
+                other.levelCache.values().removeIf(l->l==level);
+                for(var job:other.jobs)for(var d:job.domains)if(d.bound==level)d.bound=null;
             }
         }
     }
@@ -334,15 +361,11 @@ public final class WeaponDestructionService extends SavedData {
 
     /** Called only for successful Level.setBlock. Snapshot geometry stays fixed; replacement loses old dose. */
     public static void blockChanged(Level level,BlockPos pos){
-        if(level.isClientSide())return;
-        String dim=null;long packed=0;
-        for(var service:LIVE.values())if(!service.jobs.isEmpty())for(var job:service.jobs)for(var frame:job.domains){
-            // Every server setBlock lands here: allocate only when some job is actually queued.
-            if(dim==null){dim=level.dimension().location().toString();packed=pos.asLong();}
-            if(!dim.equals(frame.dimension))continue;
-            var cell=job.cells.get(new DamageCellRef(dim,frame.shipId,packed));
-            if(cell!=null){cell.stale=true;service.setDirty();}
-        }
+        if(level==null||level.isClientSide()||INDEX.isEmpty())return;
+        String dim=level.dimension().location().toString();
+        var list=INDEX.at(dim,pos.asLong());
+        if(list==null||list.isEmpty())return;
+        for(var hit:List.copyOf(list)){hit.cell.stale=true;hit.service.setDirty();}
     }
 
     @SubscribeEvent public static void tick(TickEvent.ServerTickEvent event){
@@ -357,14 +380,28 @@ public final class WeaponDestructionService extends SavedData {
             int index=Math.floorMod(roundRobin++,active.size());var job=active.get(index);
             if(blocked.size()>=active.size())break;
             if(blocked.contains(job))continue;
-            var level=owners.get(job);var service=get(level);long waits=job.waits;
+            var level=owners.get(job);var service=get(level);
+            if(DestructionJob.heldBack(service.jobs,job)){blocked.add(job);continue;}
+            long waits=job.waits;
             int before=job.commit;
-            boolean done=job.step(service,level);visits++;if(job.commit>before)commits++;
+            boolean done;
+            try{done=job.step(service,level);}
+            catch(Exception t){
+                // One broken job must not stop every other blast this tick. Ship blocks it already broke still count.
+                reportBlocks(level,job);
+                INDEX.drop(job,service.jobs,service.pendingContacts);
+                if(!job.contact)service.remember(job.request.id());
+                RadarAddonMod.LOGGER.warn("破坏任务失败 id="+job.request.id(),t);
+                for(var l:levels)AmmoChunkLeases.release(l,job.request.id(),LeasePurpose.EVENT);
+                service.setDirty();active.remove(index);blocked.remove(job);continue;
+            }
+            visits++;if(job.commit>before)commits++;
             if(job.bfFire){job.bfFire=false;BackfaceEffect.fire(level,job);}
             service.setDirty();if(job.waits>waits){blocked.add(job);service.jobs.remove(job);service.jobs.addLast(job);}
             if(done){
                 if(!job.contact)trace(level,job);
                 reportBlocks(level,job);
+                INDEX.remove(job);
                 service.jobs.remove(job);service.finished++;
                 // Contact ids are random and never deduplicated; keeping them would evict terminal/nuke ids.
                 if(job.contact)service.pendingContacts.values().remove(job);else service.remember(job.request.id());
@@ -442,21 +479,34 @@ public final class WeaponDestructionService extends SavedData {
     private void remember(UUID id){completed.add(id);while(completed.size()>8192)completed.remove(completed.iterator().next());}
     public boolean claimTerminal(UUID id){if(completed.contains(id))return false;remember(id);setDirty();return true;}
     public boolean completed(UUID id){return completed.contains(id);}
-    @SubscribeEvent public static void stop(ServerStoppedEvent event){LIVE.clear();roundRobin=0;}
+    @SubscribeEvent public static void stop(ServerStoppedEvent event){LIVE.clear();roundRobin=0;INDEX.clear();}
 
     public String diagnostics(){long[] sorted=Arrays.copyOf(timings,timingCount);Arrays.sort(sorted);long p95=timingCount==0?0:sorted[(int)Math.ceil(timingCount*.95)-1];return "jobs="+jobs.size()+" submitted="+submitted+" finished="+finished+" duplicate="+duplicates+" unknown="+unknown+" applied="+applied+" stale="+stale+" visits="+lastVisits+" commits="+lastCommits+" globalUs="+lastNanos/1000+" activeP95Us="+p95/1000+" maxUs="+maxNanos/1000+" maxDelayTicks="+maxDelay;}
 
     @Override public CompoundTag save(CompoundTag n){
-        n.putInt("schema",1);ListTag js=new ListTag();for(var job:jobs)js.add(job.save());n.put("jobs",js);
-        ListTag ids=new ListTag();for(UUID id:completed){CompoundTag a=new CompoundTag();a.putUUID("id",id);ids.add(a);}n.put("completed",ids);return n;
+        if(foreign!=null){n.merge(foreign);return n;}
+        n.putInt("schema",2);ListTag js=new ListTag();for(var job:jobs)js.add(job.save());n.put("jobs",js);
+        long[] done=new long[completed.size()*2];int i=0;
+        for(UUID id:completed){done[i++]=id.getMostSignificantBits();done[i++]=id.getLeastSignificantBits();}
+        n.putLongArray("done",done);return n;
     }
     private static WeaponDestructionService load(CompoundTag n,ServerLevel level){
-        if(n.getInt("schema")!=1)throw new IllegalStateException("Unsupported weapon destruction schema");
+        int schema=n.getInt("schema");
+        if(!DestructionSchedule.knownSchema(schema)){
+            var kept=new WeaponDestructionService();kept.foreign=n.copy();return kept;
+        }
         var service=new WeaponDestructionService();
         for(Tag a:n.getList("jobs",Tag.TAG_COMPOUND)){
             var job=DestructionJob.load((CompoundTag)a,level);service.jobs.add(job);
             if(job.contact&&job.cells.size()==1)service.pendingContacts.put(job.cells.keySet().iterator().next(),job);
         }
-        for(Tag a:n.getList("completed",Tag.TAG_COMPOUND))service.remember(((CompoundTag)a).getUUID("id"));return service;
+        if(schema==1){
+            for(Tag a:n.getList("completed",Tag.TAG_COMPOUND))service.remember(((CompoundTag)a).getUUID("id"));
+        }else{
+            long[] done=n.getLongArray("done");
+            for(int i=0;i+1<done.length;i+=2)service.remember(new UUID(done[i],done[i+1]));
+        }
+        for(var job:service.jobs)for(var cell:job.cells.values())INDEX.add(cell.ref.dimension(),cell.ref.position(),cell,service);
+        return service;
     }
 }
