@@ -21,3 +21,6 @@
 | 2026-10-17 04:41:13 | `大冒险海权论V2.3 海猴V1.0/mods/early-warning-1.0.0.jar` | 59355774 | `2D9DF19F884C185E1E6E805C04C65834C5AA8A3C6D69BBACB7185D5AB4474721` | main=357 eo=5 munition=7 ext=2 rcws=3 fleet=11 | `542d17cd6b3e` | J7/J8/J5/J2；obf=off fingerprint=c1cd4be4；覆盖 `.ff42cfdb.bak`；无 java 进程；须全退再进；专用服未同步；运行待验 |
 | 2026-10-17 04:41:13 | `TAOV2 Sea Power/mods/early-warning-1.0.0.jar` | 59355774 | `2D9DF19F884C185E1E6E805C04C65834C5AA8A3C6D69BBACB7185D5AB4474721` | 同上 | `542d17cd6b3e` | 三包一致 |
 | 2026-10-17 04:41:13 | `2.3c/mods/early-warning-1.0.0.jar` | 59355774 | `2D9DF19F884C185E1E6E805C04C65834C5AA8A3C6D69BBACB7185D5AB4474721` | 同上 | `542d17cd6b3e` | 三包一致 |
+| 2026-10-17 05:17:41 | `大冒险海权论V2.3 海猴V1.0/mods/early-warning-1.0.0.jar` | 59359236 | `25705A9B486DFD14377D5404ECAAB7741F24AA66D13F2492D5FF0180FE046BD6` | main=357 eo=5 munition=7 ext=2 rcws=3 fleet=11 | `1112a9fa04c9` | J 审查修；obf=off fingerprint=c1cd4be4；覆盖 `.542d17cd.bak`；无 java 进程；须全退再进；专用服未同步；运行待验 |
+| 2026-10-17 05:17:41 | `TAOV2 Sea Power/mods/early-warning-1.0.0.jar` | 59359236 | `25705A9B486DFD14377D5404ECAAB7741F24AA66D13F2492D5FF0180FE046BD6` | 同上 | `1112a9fa04c9` | 三包一致 |
+| 2026-10-17 05:17:41 | `2.3c/mods/early-warning-1.0.0.jar` | 59359236 | `25705A9B486DFD14377D5404ECAAB7741F24AA66D13F2492D5FF0180FE046BD6` | 同上 | `1112a9fa04c9` | 三包一致 |
