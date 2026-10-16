@@ -3,7 +3,7 @@
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 > 零返工一次通过 +10 分（[scoreboard](../scoreboard.md)）。报告与事实不符、删验收、没推送说推送，扣分比返工重。
 
-- 状态：草稿（2026-10-16 Opus 写），待 Fable 审卡
+- 状态：可开工（2026-10-16 Fable 审卡通过；作者改三处文字见第 8 段，不复审）
 - 来源：用户 2026-10-16（借鉴外部模组 Bons and Furious 的 VS 查询优化思路；该模组 GPL-3.0，**只借思路、不抄代码**，见第 3 段"明确不做"）
 - 执行：Grok 4.7 / xhigh（本机）；允许替代：无
 - 准入：本机 `D:/5` 能 `compileJava --offline`、`reobfJar --offline`（含 sealCores）、能进游戏（单人 + 专用服各一次）、能推送 GitHub；能用 `javap` 读本机 VS `2.3.0-beta.10` jar；做不到不许接
@@ -96,3 +96,11 @@
 - 外部模组 Mixin 的"指纹 + 辅助类依赖检查"另开小卡（来源同本卡：Bons and Furious 在 VS 2.3 上因辅助类引用 2.4 专有类崩服，海猴 2026-10-16 08:35 崩溃报告）。
 
 ## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）
+
+**审卡 2026-10-16 Fable 5.1 / 最高：通过，可开工**（作者改三处文字，不复审）。事实核对（`cd17eec`）：`VsPhysics.shipAt :21-24` 先 loaded 再 managing；`getLoadedShipManagingPos :1360-1373` 无缓存、两次 `invoke` 再落到 `getShipManagingPos`；`POS_CACHE` 是 `HashMap<Long,Object>`（`:606-612`）；`lookupShipManagingPosUncached :1324-1328` 世界坐标且 `apiAnswered` 直接 null，`likelyShipyard` 时只查自家 claim 索引（`:1334-1336`），只有 API 全没答才用世界盒猜；`isOfficialShipyardChunk :835-846` 反射 `isChunkInShipyardCompanion`。等价性论证成立：VS API 可用时，世界坐标（无论是否超过 100000）的旧结果都是 null——≤100000 直接返回，>100000 走的是只含船坞区块的 `chunkToShip` 索引。调用数实际是帮助类 402 行、`shipAt` 77 行（含定义与注释），比卡上多，结论不变。GPL 边界写得清楚（只借"先整数判断再反射"的思路，不抄码不引类名）。三处改：
+1. **B 自检加一道持续检查**：64 个固定样本只能证明"我们的带 ⊇ VS 的带在样本点上成立"；若常数核错到与 VS 的带**不相交**，样本里只有"典型船坞坐标"那几点能抓到。加一条更硬的：`ensureIndex` / `VsShipCache.update` 每 tick 建索引时，对每艘已加载船的 claim 区块（已有 `chunkToShip` 键）断言 `ShipyardBand.maybeShipyardChunk` 为 true，任一为 false 就 `disable("loaded ship outside band at …")` + WARN。真船永远是最终判据，成本是每 tick 几十次整数比较。
+2. **C 的 `vsApiResolved()` 要按运行时确认**：`apiAnswered` 只在 `invoke` 不抛时才为 true（`:1296-1299` 等四处都包在 `catch Throwable`）。方法解析到了但每次调用都抛（签名不符的退化），旧路径会走世界盒兜底，而预判照样跳过——不等价。改成：字段在**第一次成功 `invoke`** 后才置 true（任一入口成功即可），之前不预判。
+3. **第 2 段数字**改成 402/77（或写"约 380/60，含定义"），避免审查者按数核不上。
+
+非阻塞：`Long2ObjectOpenHashMap.clear()` 每 tick 一次是 O(容量)，比新建对象便宜，合规；`LookupStats` 用 `LongAdder` 本就线程安全，客户端线程也能计；验收 3 的"强制旧路径"要绕过预判但**仍可读 `POS_CACHE`**（预判不写缓存，缓存里只有反射结果），写进第 6 段说明即可；验收 4 的 spark 对比不设阈值，由审查者判断，合适。专用服 `ClientLevel` 禁区：预判在任何反射之前返回，不触碰。
+
