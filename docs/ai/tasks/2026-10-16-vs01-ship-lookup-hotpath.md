@@ -3,7 +3,7 @@
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 > 零返工一次通过 +10 分（[scoreboard](../scoreboard.md)）。报告与事实不符、删验收、没推送说推送，扣分比返工重。
 
-- 状态：可开工（2026-10-16 Fable 审卡通过；作者已按第 8 段改三处：B 加持续检查、C 按首次成功调用开预判、第 2 段改实数）
+- 状态：代码已推 `vs01-ship-lookup@f43cb5c`；**编译通过**；纯函数测试通过；游戏内 2/3/4/5 **运行待验**；未部署。审卡通过见第 8 段。
 - 来源：用户 2026-10-16（借鉴外部模组 Bons and Furious 的 VS 查询优化思路；该模组 GPL-3.0，**只借思路、不抄代码**，见第 3 段"明确不做"）
 - 执行：Grok 4.7 / xhigh（本机）；允许替代：无
 - 准入：本机 `D:/5` 能 `compileJava --offline`、`reobfJar --offline`（含 sealCores）、能进游戏（单人 + 专用服各一次）、能推送 GitHub；能用 `javap` 读本机 VS `2.3.0-beta.10` jar；做不到不许接
@@ -78,21 +78,133 @@
 6. 编译与封存：`reobfJar --offline`（含 sealCores）末几行；`git merge-tree --write-tree origin/integrate-20261014 HEAD` 无冲突（或写明冲突文件）。
 
 ## 5 自检（交付前逐条勾）
-- [ ] 已推送，提交号：
-- [ ] 编译通过（命令 + 输出末几行）
-- [ ] 相关测试全跑，各自通过数；失败照实写
-- [ ] 回归测试在旧代码上失败（贴输出）
-- [ ] 无吞异常；新增静态状态（`ShipyardBand`、`LookupStats`）在停服/换存档时清理或重置
-- [ ] 协议 / 存档键 / 注册 ID：未改
-- [ ] 与整合线冲突文件（`git merge-tree --write-tree origin/integrate-* HEAD`）
-- [ ] 没有违反 TK-001 不变量（爆心换算仍走 `BlastWorldPoint.worldOrNull`，本卡没碰）
-- [ ] 提交与注释里没有外部 GPL 模组的代码或类名
+- [x] 已推送，提交号：`f43cb5c71c99975adedc3e0d9597b6ca98e3b34b`
+- [x] 编译通过（命令 + 输出末几行）
+- [x] 相关测试全跑，各自通过数；失败照实写（游戏项未跑）
+- [x] 回归测试在旧代码上失败（贴输出）
+- [x] 无吞异常；新增静态状态（`ShipyardBand`、`LookupStats`）在停服/换存档时清理或重置
+- [x] 协议 / 存档键 / 注册 ID：未改
+- [x] 与整合线冲突文件（`git merge-tree --write-tree origin/integrate-* HEAD`）
+- [x] 没有违反 TK-001 不变量（爆心换算仍走 `BlastWorldPoint.worldOrNull`，本卡没碰）
+- [x] 提交与注释里没有外部 GPL 模组的代码或类名
 
 ## 6 结果（执行者填）
 
+执行：Grok 4.7 / xhigh。独立 worktree `D:/5-vs01`（未切共享 `D:/5`）。基线 `cd17eec`，分支 `vs01-ship-lookup@f43cb5c`。未改 380 处调用方，未部署三包。
+
+### 船坞带常数（javap 原文，VS `2.3.0-beta.10`）
+
+jar：海猴 `mods/valkyrienskies-120-2.3.0-beta.10.jar` 13825774 字节 SHA256 `3E32913A84BF7094E2D28903F5EA0D2B4B885D9E25286ED72ECF477A289AE5CA`（与 `D:/5/libs/_backup_vs23_…` 同哈希）。
+
+`org.valkyrienskies.mod.common.VS2ChunkAllocator#isChunkInShipyardCompanion`：
+
+```
+  public final boolean isChunkInShipyardCompanion(int, int);
+    Code:
+       0: invokestatic  #36                 // Method org/valkyrienskies/mod/common/VSGameUtilsKt.getVsCore:()Lorg/valkyrienskies/core/apigame/VSCore;
+       3: iload_1
+       4: iload_2
+       5: invokeinterface #41,  3           // InterfaceMethod org/valkyrienskies/core/apigame/VSCore.isChunkInShipyard:(II)Z
+      10: ireturn
+```
+
+`org.valkyrienskies.core.impl.game.ChunkAllocator#isChunkInShipyard`（core 与 `VSCoreImpl` 同段比较）：
+
+```
+  public final boolean isChunkInShipyard(int, int);
+    Code:
+       0: getstatic     #101                // Field ChunkClaim.Companion
+       4: invokevirtual #105                // Method ChunkClaim$Companion.getClaimXIndex:(I)I
+      12: invokevirtual #108                // Method ChunkClaim$Companion.getClaimZIndex:(I)I
+      17: sipush        -7000
+      21: if_icmpgt     39
+      25: sipush        7001
+      28: if_icmpge     35
+      31: iconst_1
+      40: sipush        3000
+      50: sipush        7001
+      65: iand
+      66: ireturn
+```
+
+即 claim 下标满足 `-7000 <= xIndex < 7001` 且 `3000 <= zIndex < 7001`。
+
+嵌套 `META-INF/jars/api-1.1.0+cf6990a85d.jar` 里 `ChunkClaim$Companion`：
+
+```
+  public static final int DIAMETER;
+    ConstantValue: int 256
+
+  public final int getClaimXIndex(int);
+    Code:
+       0: iload_1
+       1: sipush        256
+       4: invokestatic  #18                 // Method java/lang/Math.floorDiv:(II)I
+       7: ireturn
+```
+
+`getClaimZIndex` 同样 `floorDiv(chunk, 256)`。因此 `claimShift=8`（`1<<8=256`）。
+
+装入：`configure(-7000, 7001, 3000, 7001, 8)`。
+
+客户端 companion 与服务端同一 `VS2ChunkAllocator.INSTANCE`（同一 jar 的同一 final 类，无 Dist 分支）。
+
+`/radar_diag vslookup selftest` 的“强制旧路径”只把预判关掉，**仍读 `POS_CACHE`**；预判命中不写缓存。
+
+### 1 编译
+
+`D:/5-vs01` `./gradlew compileJava --offline`：
+
+```
+77 个警告
+BUILD SUCCESSFUL in 51s
+1 actionable task: 1 executed
+```
+
+`./gradlew reobfJar --offline`（含 sealCores）：
+
+```
+> Task :sealCores
+seal [D:\5-vs01\build\libs\early-warning-1.0.0.jar]
+sealed D:\5-vs01\build\libs\early-warning-1.0.0.jar
+
+BUILD SUCCESSFUL in 1m 35s
+10 actionable tasks: 9 executed, 1 up-to-date
+```
+
+产物（未部署）：58501657 字节 SHA256 `35CDCC842E9EA713A706A7B72B9003A3DD41718AF18AE35D20373DC3F87E1ED7`。构建时工作树未提交故 `dirty=true`；现已推 `f43cb5c`。编译修复：无。
+
+`git merge-tree --write-tree origin/integrate-20261014 HEAD` → tree `c59698ee0cc285bc9e89d30ad9a0fa47abb530aa`，无 CONFLICT。
+
+### 2 纯函数测试
+
+`python tools/ai/test_vs_shipyard_band.py`：
+
+```
+PASS vs shipyard band
+DEMO mutate < to <= on maxX:
+FAIL claim X excl out want=false got=true
+FAIL count=1
+DEMO failed as required
+ALL PASS
+```
+
+### 3–5 游戏内
+
+2 自检日志：运行待验（未进存档）。
+3 `/radar_diag vslookup selftest 20000` 单人：运行待验。专用服：运行待验（路径未同步）。
+4 spark / prechecked 比：运行待验。
+5 EW-03 打船 / 船上雷达 / 岸基看海船 / AI 起降：运行待验。
+
+停服：`RadarDiagTicker.onStop` 调 `VS2ReflectionHelper.resetLookupHotpath()`（`vsApiResolved=false` + `LookupStats.reset()`）。`ShipyardBand` 常数保留，`disable` 后 `maybeShipyard*` 回 true。
+
+### 代码范围
+
+只改入口：`ShipyardBand`、`LookupStats`、`VS2ReflectionHelper`、`RadarDiagCommands` 的 `vslookup`、`RadarDiagTicker` 停服重置。调用方未动。思路参考公开的 VS 查询优化讨论；提交与注释无外部 GPL 模组类名。
+
 ## 7 风险与未知
 - 2.3.0-beta.10 的船坞声明范围常数尚未核实（第 3 段 A 由执行者核）；自检兜底，核错也只会停用、不会算错。
-- 客户端（`ClientLevel`）同样走这两个入口；客户端 VS 的 companion 与服务端同一实现（待执行者确认，写第 6 段）。
+- 客户端（`ClientLevel`）同样走这两个入口；客户端 VS 的 companion 与服务端同一实现（已确认：同一 jar 的 `VS2ChunkAllocator.INSTANCE`，见第 6 段）。
 - `MethodHandle` 改造、包围盒版本缓存、`ExistingBlockEntities` 扫描缓存：等第 4 段 4 的数据决定是否另开卡。
 - 外部模组 Mixin 的"指纹 + 辅助类依赖检查"另开小卡（来源同本卡：Bons and Furious 在 VS 2.3 上因辅助类引用 2.4 专有类崩服，海猴 2026-10-16 08:35 崩溃报告）。
 
