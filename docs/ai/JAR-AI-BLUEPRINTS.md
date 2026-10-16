@@ -3,7 +3,7 @@
 目的：AI 敌人蓝图随本模组 jar 发布，玩家**不用**在整合包 `ai_schematics/` 文件夹放任何文件。
 
 ## 原理（一句话一层）
-- TAOV 只从 `<游戏目录>/ai_schematics/*.nbt` 读 AI 蓝图（`AIServerSchematics.loadSchematics`，开服或 `/cai reload-schematics` 时）。
+- TAOV 在开服或 `/cai reload-schematics` 时加载 AI 蓝图。本机 TAOV 0.7.21 除磁盘目录外也原生加载数据资源；其他版本需分别核对。
 - 本模组 Mixin `mixin/taov/MixinAIServerSchematics` 在它读完后调用 `deadlystrike/DsBundledAiSchematics.inject`，把 jar 内蓝图塞进同一张表。
 - jar 内蓝图在 `src/main/resources/data/radaraddon/ai_schematics/`，清单是同目录 `index.txt`（一行一个文件名，`#` 注释）。
 - 生成池（自然刷新/AI 刷怪笼用）在 `src/main/resources/data/radaraddon/ai_vehicles/bundled.json`，TAOV 当数据包读。
@@ -36,14 +36,15 @@
    - sealCores 只加密三个内核类，不碰 `.nbt`；它失败与本功能无关，按环境说明处理。
 6. 运行验证（隔离/复制实例，不碰三个整合包）：
    - 先把实例 `ai_schematics/` 里同键的文件移走（否则磁盘优先，测不到 jar 版）。
-   - 开服看日志：`[radaraddon] bundled AI schematics added=N skipExisting=M`，N 应包含新蓝图。
-   - `/cai spawn <namespace> <name>` 能生成；DS 库里预览能显示外形。
+   - 开服检查资源加载和 `[radaraddon] bundled AI schematics added=N skipExisting=M`。TAOV 0.7.21 可能已原生加载 jar 资源，此时 `added=0 skipExisting=10` 正常；不能仅要求 N=10。
+   - 空 AI 池先 `/cai join <namespace> <name>`，再 `/cai spawn <namespace> <name> ~ ~20 ~40`（TAOV 0.7.21 要求坐标）。确认实际船体和 AI 网络，不能只看命令返回值；DS 库预览另外验证。
    - 报告分：编译通过 / 运行已验 / 运行待验。
 7. 部署照常：合入 `integrate-*` 后由 Grok 4.6 从 integrate 部署。部署后玩家实例**不需要**任何 `ai_schematics` 文件。
 
 移除：`python tools/ai/jar_ai_blueprint.py remove default-foo`（文件、清单、生成池行一起删；`--keep-pool` 保留池行）。
 
 ## 已知事项
+- [2026-10-16 本机交接结果](tasks/2026-10-16-jar-ai-blueprints-local.md)：编译封存和隔离运行证据；用户已要求停止后续测试，仅上传 GitHub。
 - `default-rseji-AGM.nbt` 内部键是 `default:rsAGM`（文件名与键不一致，`check` 会 WARN）。生成池行 `default:rseji-AGM` 只有玩家文件夹自带该键才生效。
   旧文件按约定不改；要修就由用户决定：`add` 一份 `--name rseji-AGM --replace` 改写键。
 - TAOV 不在本仓库编译依赖里可见源码；格式结论来自现有 10 份内置蓝图与 `DsBundledAiSchematics` 的反序列化调用（`SchematicKey/AISchematic.deserialize`）。
