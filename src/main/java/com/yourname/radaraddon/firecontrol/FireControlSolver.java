@@ -31,6 +31,14 @@ public final class FireControlSolver {
     /** 远火箭等高抛弹道允许更长模拟（约 5000m / 高射界）。 */
     public static final int ABS_MAX_FLIGHT_TICKS = 1200;
     private static final double HIT_RADIUS = 2.5;
+    /** 热启动：在上一解 ±1° 内按细网格（0.25°）复核。 */
+    static final double WARM_WINDOW_DEG = 1.0;
+    private static final double FINE_STEP = 0.25;
+    /** 提前结束模拟的下界余量：只有下界明显大于当前最近距离才停，结果与跑满逐位一致。 */
+    private static final double BOUND_MARGIN = 1.0e-6;
+
+    /** 诊断计数：{@link #simulate} 调用次数（测试/性能对比用，非线程安全，仅供观察）。 */
+    static long simCount;
 
     private FireControlSolver() {}
 
@@ -56,6 +64,17 @@ public final class FireControlSolver {
     public static FireControlSolution solveCbc(Vec3 gun, Vec3 gunVel, Vec3 target, Vec3 targetVel,
                                     double charge, double gravity, double drag, boolean quadratic,
                                     int maxTicks, boolean preferHighAngle) {
+        return solveCbcHinted(gun, gunVel, target, targetVel, charge, gravity, drag, quadratic,
+                maxTicks, preferHighAngle, Double.NaN);
+    }
+
+    /**
+     * {@code pitchHint} 为 NaN 时与冷启动完全相同；有限值时每次仰角搜索先在提示角 ±1° 细网格内找，
+     * 找到内部极小且命中半径内才采用，否则回到全扫。同一次解算里的后续迭代用上一次的仰角作提示。
+     */
+    static FireControlSolution solveCbcHinted(Vec3 gun, Vec3 gunVel, Vec3 target, Vec3 targetVel,
+                                    double charge, double gravity, double drag, boolean quadratic,
+                                    int maxTicks, boolean preferHighAngle, double pitchHint) {
         if (gun == null || target == null) return FireControlSolution.fail("无坐标");
         if (gunVel == null) gunVel = Vec3.ZERO;
         if (targetVel == null) targetVel = Vec3.ZERO;
@@ -80,11 +99,13 @@ public final class FireControlSolver {
             lead = target.add(targetVel.scale(roughTof));
 
             double baseYaw = Math.toDegrees(Math.atan2(-(lead.x - gun.x), lead.z - gun.z));
-            FireControlPitchResult pr = solvePitch(gun, gunVel, lead, muzzle, g, d, quadratic, baseYaw, cap, preferHighAngle);
+            FireControlPitchResult pr = solvePitch(gun, gunVel, lead, muzzle, g, d, quadratic, baseYaw, cap,
+                    preferHighAngle, pitchHint);
             if (!pr.ok()) {
                 fail = pr.reason();
                 continue;
             }
+            if (Double.isFinite(pitchHint)) pitchHint = pr.pitchDeg();
             pitch = pr.pitchDeg();
             yaw = pr.yawDeg();
             tofSec = pr.tofTicks() / 20.0;
@@ -97,7 +118,8 @@ public final class FireControlSolver {
 
         // 最终再解一次对准 lead
         double baseYaw = Math.toDegrees(Math.atan2(-(lead.x - gun.x), lead.z - gun.z));
-        FireControlPitchResult pr = solvePitch(gun, gunVel, lead, muzzle, g, d, quadratic, baseYaw, cap, preferHighAngle);
+        FireControlPitchResult pr = solvePitch(gun, gunVel, lead, muzzle, g, d, quadratic, baseYaw, cap,
+                preferHighAngle, pitchHint);
         if (!pr.ok()) return FireControlSolution.fail(pr.reason());
         pitch = pr.pitchDeg();
         yaw = pr.yawDeg();
@@ -159,7 +181,8 @@ public final class FireControlSolver {
 
     private static FireControlPitchResult solvePitch(Vec3 gun, Vec3 gunVel, Vec3 tgt,
                                           double muzzle, double g, double drag, boolean quadratic,
-                                          double yawHint, int maxTicks, boolean preferHighAngle) {
+                                          double yawHint, int maxTicks, boolean preferHighAngle,
+                                          double pitchHint) {
         double w = horizontal(gun, tgt);
         double dy = tgt.y - gun.y;
         double los = Math.toDegrees(Math.atan2(dy, w));
@@ -179,24 +202,58 @@ public final class FireControlSolver {
         int bestTicks = 0;
         double bestYaw = yawHint;
 
-        for (double p = lo; p <= hi; p += 2.0) {
-            FireControlSimHit h = simulate(gun, gunVel, tgt, muzzle, p, yawHint, g, drag, quadratic, maxTicks);
-            if (h.miss() < bestMiss) {
-                bestMiss = h.miss();
-                bestPitch = p;
-                bestTicks = h.ticks();
-                bestYaw = h.yawUsed();
+        boolean warm = false;
+        if (Double.isFinite(pitchHint) && pitchHint > lo && pitchHint < hi) {
+            // 细网格与全扫同一对齐（lo + k*0.25）。极小落在窗口内部（不贴边）且过同一 80 格门槛才采用，
+            // 贴边说明解已移出窗口，回到全扫。
+            int k0 = Math.max(0, (int) Math.ceil((pitchHint - WARM_WINDOW_DEG - lo) / FINE_STEP - 1.0e-9));
+            int k1 = (int) Math.floor((Math.min(hi, pitchHint + WARM_WINDOW_DEG) - lo) / FINE_STEP + 1.0e-9);
+            if (k1 - k0 >= 2) {
+                double wMiss = Double.POSITIVE_INFINITY;
+                double wPitch = pitchHint;
+                int wTicks = 0;
+                double wYaw = yawHint;
+                int wK = -1;
+                for (int k = k0; k <= k1; k++) {
+                    double p = lo + k * FINE_STEP;
+                    FireControlSimHit h = simulate(gun, gunVel, tgt, muzzle, p, yawHint, g, drag, quadratic, maxTicks);
+                    if (h.miss() < wMiss) {
+                        wMiss = h.miss();
+                        wPitch = p;
+                        wTicks = h.ticks();
+                        wYaw = h.yawUsed();
+                        wK = k;
+                    }
+                }
+                if (wK > k0 && wK < k1 && wMiss < 80.0 && wTicks > 0) {
+                    warm = true;
+                    bestMiss = wMiss;
+                    bestPitch = wPitch;
+                    bestTicks = wTicks;
+                    bestYaw = wYaw;
+                }
             }
         }
-        double fineLo = Math.max(lo, bestPitch - 3);
-        double fineHi = Math.min(hi, bestPitch + 3);
-        for (double p = fineLo; p <= fineHi; p += 0.25) {
-            FireControlSimHit h = simulate(gun, gunVel, tgt, muzzle, p, yawHint, g, drag, quadratic, maxTicks);
-            if (h.miss() < bestMiss) {
-                bestMiss = h.miss();
-                bestPitch = p;
-                bestTicks = h.ticks();
-                bestYaw = h.yawUsed();
+        if (!warm) {
+            for (double p = lo; p <= hi; p += 2.0) {
+                FireControlSimHit h = simulate(gun, gunVel, tgt, muzzle, p, yawHint, g, drag, quadratic, maxTicks);
+                if (h.miss() < bestMiss) {
+                    bestMiss = h.miss();
+                    bestPitch = p;
+                    bestTicks = h.ticks();
+                    bestYaw = h.yawUsed();
+                }
+            }
+            double fineLo = Math.max(lo, bestPitch - 3);
+            double fineHi = Math.min(hi, bestPitch + 3);
+            for (double p = fineLo; p <= fineHi; p += 0.25) {
+                FireControlSimHit h = simulate(gun, gunVel, tgt, muzzle, p, yawHint, g, drag, quadratic, maxTicks);
+                if (h.miss() < bestMiss) {
+                    bestMiss = h.miss();
+                    bestPitch = p;
+                    bestTicks = h.ticks();
+                    bestYaw = h.yawUsed();
+                }
             }
         }
         if (preferHighAngle) {
@@ -223,7 +280,7 @@ public final class FireControlSolver {
 
         if (!(bestMiss < 80.0) || bestTicks <= 0) {
             if (preferHighAngle) {
-                return solvePitch(gun, gunVel, tgt, muzzle, g, drag, quadratic, yawHint, maxTicks, false);
+                return solvePitch(gun, gunVel, tgt, muzzle, g, drag, quadratic, yawHint, maxTicks, false, pitchHint);
             }
             return new FireControlPitchResult(false, 0, 0, 0, "弹道打不到");
         }
@@ -252,6 +309,26 @@ public final class FireControlSolver {
                                          int maxTicks, boolean preferHighAngle) {
         FireControlSolution s = solveCbc(gun, gunVel, target, targetVel, charge, gravity, drag, quadratic, maxTicks, preferHighAngle);
         if (s.ok()) return s;
+        return maxRangeAlong(gun, gunVel, target, charge, gravity, drag, quadratic, maxTicks);
+    }
+
+    /**
+     * 巨炮火控每 2 tick 按炮组调用：同一炮组、弹药参数不变、炮口和目标只挪了一点时，
+     * 用上一解的仰角热启动（±1° 细网格复核，复核不过就全扫）。打不到时与 {@link #solveCbcOrMax} 相同。
+     */
+    public static FireControlSolution solveCbcOrMaxWarm(long bankKey, Vec3 gun, Vec3 gunVel, Vec3 target, Vec3 targetVel,
+                                         double charge, double gravity, double drag, boolean quadratic,
+                                         int maxTicks, boolean preferHighAngle) {
+        double hint = FireControlWarmStart.hint(bankKey, gun, target, charge, gravity, drag, quadratic,
+                maxTicks, preferHighAngle);
+        FireControlSolution s = solveCbcHinted(gun, gunVel, target, targetVel, charge, gravity, drag, quadratic,
+                maxTicks, preferHighAngle, hint);
+        if (s.ok()) {
+            FireControlWarmStart.remember(bankKey, gun, target, charge, gravity, drag, quadratic,
+                    maxTicks, preferHighAngle, s.pitchDeg());
+            return s;
+        }
+        FireControlWarmStart.forget(bankKey);
         return maxRangeAlong(gun, gunVel, target, charge, gravity, drag, quadratic, maxTicks);
     }
 
@@ -295,35 +372,43 @@ public final class FireControlSolver {
     static FireControlSimHit simulate(Vec3 gun, Vec3 gunVel, Vec3 tgt,
                            double muzzle, double pitchDeg, double yawDeg,
                            double gravity, double drag, boolean quadratic, int maxTicks) {
+        simCount++;
         if (!quadratic && drag > 0 && drag < 1.0e-4) {
             return simulateRocketEuler(gun, gunVel, tgt, muzzle, pitchDeg, yawDeg, gravity, maxTicks);
         }
         Vec3 dir = aimDirection(yawDeg, pitchDeg);
-        Vec3 vel = dir.scale(muzzle).add(gunVel == null ? Vec3.ZERO : gunVel);
+        // 原来每 tick 新建 Vec3；这里用基本类型局部量，运算顺序不变，结果逐位一致。
+        double vx = dir.x * muzzle + (gunVel == null ? 0.0 : gunVel.x);
+        double vy = dir.y * muzzle + (gunVel == null ? 0.0 : gunVel.y);
+        double vz = dir.z * muzzle + (gunVel == null ? 0.0 : gunVel.z);
         double x = gun.x, y = gun.y, z = gun.z;
+        double tx = tgt.x, ty = tgt.y, tz = tgt.z;
+        double gunHor = Math.sqrt((gun.x - tgt.x) * (gun.x - tgt.x) + (gun.z - tgt.z) * (gun.z - tgt.z));
+        boolean bounded = gravity < 0 && drag >= 0;
         double best = Double.POSITIVE_INFINITY;
         int bestT = 0;
-        int cap = clampTicks(maxTicks);
-        int limit = cap;
+        int limit = clampTicks(maxTicks);
 
         for (int t = 0; t < limit; t++) {
-            double speed = Math.sqrt(vel.x * vel.x + vel.y * vel.y + vel.z * vel.z);
+            double speed = Math.sqrt(vx * vx + vy * vy + vz * vz);
             if (speed < 1e-6) break;
 
             double dragForce = drag;
             if (quadratic) dragForce *= speed;
             dragForce = Math.min(dragForce, speed);
 
-            double fx = -vel.x / speed * dragForce;
-            double fy = -vel.y / speed * dragForce + gravity;
-            double fz = -vel.z / speed * dragForce;
+            double fx = -vx / speed * dragForce;
+            double fy = -vy / speed * dragForce + gravity;
+            double fz = -vz / speed * dragForce;
 
-            x += vel.x + 0.5 * fx;
-            y += vel.y + 0.5 * fy;
-            z += vel.z + 0.5 * fz;
-            vel = new Vec3(vel.x + fx, vel.y + fy, vel.z + fz);
+            x += vx + 0.5 * fx;
+            y += vy + 0.5 * fy;
+            z += vz + 0.5 * fz;
+            vx = vx + fx;
+            vy = vy + fy;
+            vz = vz + fz;
 
-            double dx = x - tgt.x, dy = y - tgt.y, dz = z - tgt.z;
+            double dx = x - tx, dy = y - ty, dz = z - tz;
             double miss = Math.sqrt(dx * dx + dy * dy + dz * dz);
             if (miss < best) {
                 best = miss;
@@ -332,12 +417,32 @@ public final class FireControlSolver {
             }
             if (t > 8) {
                 double hor = Math.sqrt(dx * dx + dz * dz);
-                double gunHor = Math.sqrt((gun.x - tgt.x) * (gun.x - tgt.x) + (gun.z - tgt.z) * (gun.z - tgt.z));
-                if (hor > gunHor + 40 && y < tgt.y - 30) break;
+                if (hor > gunHor + 40 && y < ty - 30) break;
             }
             if (y < -2048) break;
+            if (bounded && cannotImprove(dx, dy, dz, vx, vy, vz, best)) break;
         }
         return new FireControlSimHit(best, bestT, yawDeg);
+    }
+
+    /**
+     * 过了最近点就停：线性/二次阻力只按比例缩小速度、不改水平方向，下降后竖直速度不会再转正，
+     * 所以「水平已在远离时的当前水平距 / 否则水平射线到目标的垂距」与「已在目标下方且下降时的高差」
+     * 都是之后每一 tick 距离的下界。下界大于当前最近距离时后面不可能更近，提前结束不改变返回值。
+     */
+    static boolean cannotImprove(double dx, double dy, double dz, double vx, double vy, double vz, double best) {
+        if (!(best < Double.POSITIVE_INFINITY)) return false;
+        double lv = (vy <= 0.0 && dy < 0.0) ? -dy : 0.0;
+        double dot = dx * vx + dz * vz;
+        double lh;
+        if (dot >= 0.0) {
+            lh = Math.sqrt(dx * dx + dz * dz);
+        } else {
+            double hv = Math.sqrt(vx * vx + vz * vz);
+            lh = hv > 0.0 ? Math.abs(dx * vz - dz * vx) / hv : Math.sqrt(dx * dx + dz * dz);
+        }
+        double need = best + BOUND_MARGIN;
+        return lv * lv + lh * lh > need * need;
     }
 
     /** 与远火箭一致：tick 先按当前速度位移，再 Vy += g。 */
@@ -345,29 +450,34 @@ public final class FireControlSolver {
                                               double muzzle, double pitchDeg, double yawDeg,
                                               double gravity, int maxTicks) {
         Vec3 dir = aimDirection(yawDeg, pitchDeg);
-        Vec3 vel = dir.scale(muzzle).add(gunVel == null ? Vec3.ZERO : gunVel);
+        double vx = dir.x * muzzle + (gunVel == null ? 0.0 : gunVel.x);
+        double vy = dir.y * muzzle + (gunVel == null ? 0.0 : gunVel.y);
+        double vz = dir.z * muzzle + (gunVel == null ? 0.0 : gunVel.z);
         double x = gun.x, y = gun.y, z = gun.z;
+        double tx = tgt.x, ty = tgt.y, tz = tgt.z;
+        double gunHor = Math.sqrt((gun.x - tgt.x) * (gun.x - tgt.x) + (gun.z - tgt.z) * (gun.z - tgt.z));
+        boolean bounded = gravity < 0;
         double best = Double.POSITIVE_INFINITY;
         int bestT = 0;
         int limit = clampTicks(maxTicks);
         for (int t = 0; t < limit; t++) {
-            x += vel.x;
-            y += vel.y;
-            z += vel.z;
-            double dx = x - tgt.x, dy = y - tgt.y, dz = z - tgt.z;
+            x += vx;
+            y += vy;
+            z += vz;
+            double dx = x - tx, dy = y - ty, dz = z - tz;
             double miss = Math.sqrt(dx * dx + dy * dy + dz * dz);
             if (miss < best) {
                 best = miss;
                 bestT = t + 1;
                 if (miss <= HIT_RADIUS) break;
             }
-            vel = new Vec3(vel.x, vel.y + gravity, vel.z);
+            vy = vy + gravity;
             if (t > 8) {
                 double hor = Math.sqrt(dx * dx + dz * dz);
-                double gunHor = Math.sqrt((gun.x - tgt.x) * (gun.x - tgt.x) + (gun.z - tgt.z) * (gun.z - tgt.z));
-                if (hor > gunHor + 40 && y < tgt.y - 30) break;
+                if (hor > gunHor + 40 && y < ty - 30) break;
             }
             if (y < -2048) break;
+            if (bounded && cannotImprove(dx, dy, dz, vx, vy, vz, best)) break;
         }
         return new FireControlSimHit(best, bestT, yawDeg);
     }
@@ -388,7 +498,10 @@ public final class FireControlSolver {
         double d = drag <= 0 ? DEFAULT_DRAG : drag;
         boolean rocket = !quadratic && d > 0 && d < 1.0e-4;
         Vec3 dir = aimDirection(yawDeg, pitchDeg);
-        Vec3 vel = dir.scale(muzzleSpeed(muzzle)).add(gunVel == null ? Vec3.ZERO : gunVel);
+        double ms = muzzleSpeed(muzzle);
+        double vx = dir.x * ms + (gunVel == null ? 0.0 : gunVel.x);
+        double vy = dir.y * ms + (gunVel == null ? 0.0 : gunVel.y);
+        double vz = dir.z * ms + (gunVel == null ? 0.0 : gunVel.z);
         double x = gun.x, y = gun.y, z = gun.z;
         double tgtY = splashHint != null ? splashHint.y : gun.y;
         int stride = Math.max(1, limit / Math.max(8, cap - 2));
@@ -398,23 +511,25 @@ public final class FireControlSolver {
         double prevY = y;
         for (int t = 0; t < limit; t++) {
             if (rocket) {
-                x += vel.x;
-                y += vel.y;
-                z += vel.z;
-                vel = new Vec3(vel.x, vel.y + g, vel.z);
+                x += vx;
+                y += vy;
+                z += vz;
+                vy = vy + g;
             } else {
-                double speed = Math.sqrt(vel.x * vel.x + vel.y * vel.y + vel.z * vel.z);
+                double speed = Math.sqrt(vx * vx + vy * vy + vz * vz);
                 if (speed < 1e-6) break;
                 double dragForce = d;
                 if (quadratic) dragForce *= speed;
                 dragForce = Math.min(dragForce, speed);
-                double fx = -vel.x / speed * dragForce;
-                double fy = -vel.y / speed * dragForce + g;
-                double fz = -vel.z / speed * dragForce;
-                x += vel.x + 0.5 * fx;
-                y += vel.y + 0.5 * fy;
-                z += vel.z + 0.5 * fz;
-                vel = new Vec3(vel.x + fx, vel.y + fy, vel.z + fz);
+                double fx = -vx / speed * dragForce;
+                double fy = -vy / speed * dragForce + g;
+                double fz = -vz / speed * dragForce;
+                x += vx + 0.5 * fx;
+                y += vy + 0.5 * fy;
+                z += vz + 0.5 * fz;
+                vx = vx + fx;
+                vy = vy + fy;
+                vz = vz + fz;
             }
             if (y > prevY + 0.01) pastApex = true;
             prevY = y;

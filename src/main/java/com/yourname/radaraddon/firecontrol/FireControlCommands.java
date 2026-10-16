@@ -26,6 +26,7 @@ public final class FireControlCommands {
     public static void onStop(ServerStoppingEvent event) {
         FireControlDiagLog.info("CTRL", "server stopping");
         FireControlDiagLog.close();
+        FireControlWarmStart.clearAll();
     }
 
     @SubscribeEvent
