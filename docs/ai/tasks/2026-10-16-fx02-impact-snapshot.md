@@ -4,7 +4,7 @@
 > 报告与事实不符、删验收、没推送说推送，扣分比返工重。
 > 本卡是 Minecraft 1.20.1 Forge 模组的游戏玩法：抛射物实体碰到方块/实体时记录一份碰撞数据，供体素方块破坏任务定位中心点和方向。所有数值都是游戏平衡用的抽象值。
 
-- 状态：可开工（2026-10-16 Fable 审卡通过；作者改四处文字见第 8 段，不复审）
+- 状态：代码已推 `fx02-impact-snapshot@c607866`（2026-10-16 Opus），待 Grok 4.6 编译与实测、Fable 代码审查、Astra 专责验收；未合整合线，未部署
 - 来源：GPT 6 Astra 对 OP-01 的专责验收 2026-10-16（[OP-01 卡](2026-10-16-op01-backface-effect.md)第 8 段"GPT 专责验收"，阻塞 OP01-B1 / OP01-B2）。根源在 FX-01 A 的入口数据（已合 `integrate-20261014@03d7cca`），FX-01 的核心阶段和 OP-01 的背面阶段都要用，所以单独开卡，OP-01 叠在本卡之后合
 - 执行：Claude Opus 5.5 / 最高（写代码 + 纯函数/任务级测试，同 FX-01 分工）；编译与游戏实测：Grok 4.6 / xhigh；允许替代：无
 - 准入：执行者能推送 GitHub、能跑 `tools/ai/test_weapon_destruction.py`；编译者能在 `D:/5` `compileJava --offline` 并进复制实例
@@ -87,23 +87,51 @@
 9. 编译：`compileJava --offline` 末几行；对整合线 `merge-tree` 无冲突；与 `op01-backface` 试合后列出冲突文件（供 OP-01 后续调整）。
 
 ## 5 自检（交付前逐条勾）
-- [ ] 已推送，提交号：
-- [ ] 编译通过（命令 + 输出末几行）
-- [ ] 相关测试全跑，各自通过数；失败照实写
-- [ ] 回归测试在旧代码上失败（贴输出）
-- [ ] 无吞异常；`ImpactSnapshots` 停服/换存档清空
-- [ ] 协议 / 注册 ID：未改；存档键：`DestructionJob` 新增 `incident`（写明旧档行为）
-- [ ] 与整合线冲突文件（`git merge-tree --write-tree origin/integrate-* HEAD`）
-- [ ] 没有违反 TK-001 不变量（中心点仍经 `BlastWorldPoint.worldOrNull`）
-- [ ] Mixin 只作用于本模组抛射物类，不硬引其他模组实现
+- [x] 已推送，提交号：`fx02-impact-snapshot@c607866`（从 `integrate-20261014@b581de5` 拉出，含 K3；卡写基线 `03d7cca` 是它的祖先）
+- [ ] 编译通过——待 Grok 4.6（本机无 Forge 依赖）
+- [x] 相关测试全跑：`test_weapon_destruction.py` PASS 3210（基线 3186 + 24）；`test_destruction_drops.py` 6；`test_munition_runtime.py` 70；`test_munition_registry.py` 65；`test_munition_farflight_runtime.py` 17；`test_munition_spatial_index.py` 170038；`test_eo_weapons.py` 72+4（与基线同）；`test_ship_damage.py` 源码契约 ok（Java 段要 Windows JDK）
+- [x] 回归在旧代码/改坏后失败（第 6 段）
+- [x] 无吞异常；`ImpactSnapshots` 在 `ServerStoppedEvent` 清空；存储是 `WeakHashMap`，不写 NBT
+- [x] 协议 / 注册 ID：未改；存档键：`DestructionJob` 新增 `incident`（`incidentX/Y/Z`），旧档无此键读为 null，核心阶段走"朝碰撞点往回看"兜底
+- [x] 与整合线：`merge-tree` 无冲突（基于其头）
+- [x] TK-001：中心点仍经 `worldCenter`→`BlastWorldPoint.worldOrNull`；快照中心点在快照坐标系，交给原有"有船转世界"
+- [x] Mixin 只对类名以 `com.yourname.radaraddon.` 开头的抛射物生效；runtime 托管的弹跳过（由 runtime 采集）
 
 ## 6 结果（执行者填）
+**2026-10-16 Opus 5.5：代码 `fx02-impact-snapshot@c607866`。编译通过=待 Grok；运行已验=无；运行待验=第 4 段 8 ①–⑤。**
+
+**新增**（`destruction` 包，均顶层类）：`ImpactSnapshot`（record，`MAX_AGE=2`）、`ImpactSnapshotStore<K>`（纯存取）、`ImpactFace`（record）、`ImpactIncident`（`resolve`/`center` 纯函数）、`ImpactSnapshots`（服务端采集与取用，`@Mod.EventBusSubscriber` 停服清空）；`mixin/MixinProjectileImpactSnapshot`（注册在 `mixins.radaraddon.json` 公共段）。`ImpactGeometry` 新增 `segmentEntry`、`standoff`，旧 `entry` 不动。
+
+**采集点**
+- B1 Mixin：`Projectile`，`method={"onHit","m_6532_"}`、`at=HEAD`、`remap=false, require=0`（照 `MixinAbstractArrowMunitionLife`）。只服务端、只本模组类名、跳过 runtime 托管实体。方块命中：`from=position()`、`to=position()+getDeltaMovement()`（HEAD 时都是碰撞前值），`blockPos` 在船上（`VsPhysics.shipAt`）就把两点 `pointToLocal` 进船坞再 `segmentEntry`——**按 Fable 审卡第 1 条，船命中不信 `BlockHitResult.getDirection()`**；地形命中 `segmentEntry` 求不出时退回原版 `getLocation()/getDirection()`（地形 clip 与方块同一坐标系）。实体命中只记速度与命中点、无面。
+- B2 runtime：**真实终端提交点 `MunitionRuntime.commitImpact` 的 `r.committing=true` 之后、`RepresentationAdapter.apply` 之前**（合并后约 `:386-392`；卡上写的 `:385-395` 段落不存在，按 Fable 第 2 条重定位）。速度 = `state.velocity/20`；有 `r.contact` 且非 MISS 时用 `from/to` 与 `WorldShipRayHit.blockPos()`（SHIP 命中 `blockPos` 是船坞、`location` 是世界，所以同样把段转进 `blockPos` 的坐标系求面）；实体命中（`contact==null`）只记速度——这是对卡的小扩展：runtime 实体命中回调里会调 `onHitEntity`，拒伤时父类同样反向，速度快照照样有用。runtime 的回调走 `onHitEntity`/爆炸过程，不走 `onHit`，两个采集点不会互相覆盖。
+
+**入口消费**（`WeaponDestruction.submitChecked`）
+- `take` 快照（取出即删、>2 拍过期）。中心点：快照有 `hit/face/blockPos` 时，把传入点换到快照坐标系再比距离（bread 过程传船坞整数角，`withEntityDamage`/`atStorage` 传已转好的世界点，两种都要能比）；≤2 格用 `standoff`，否则照旧 `ImpactPoint.refine`。之后"有船转世界"不变。
+- `incident = ImpactIncident.resolve(snap, getDeltaMovement(), now)`，再经 `worldVector`：**与卡措辞的差异**——卡写"有船时与 `direction` 一样转世界"，但抛射物速度本来就是世界系，按命中船转会转错；实现是"只有抛射物自己在某船船坞里飞（被 VS 拖进去）时才把速度转世界"。
+- `direction` 只在传入为空时用 `incident` 填（语义同原来，只是不再拿被改写的速度）；贯通预算的判断条件随之改为 `incident!=null`（原来是速度长度²>1e-6，等价）。
+- `DestructionRequest` 加第 8 个字段 `incident`，保留 7 参构造（=null），只有 `submitChecked` 传值；服务里重建 request（`:149`）带上 `incident`。`DestructionJob.core()` 的前方层方向改读 `incident`，null 走原兜底。存档键 `incident`。
+- `resolve` 签名比卡多一个 `now` 参数（验收 2 要判过期）。
+
+**演示输出**
+- 验收 1：`fx02 oblique: segmentEntry=UP 0.7272727272727271,1.0 old entry=-0.21437323142813602,0.9286239388568814,0.5`
+- 验收 2（把 `resolve` 改成总用当前速度）：`AssertionError: fx02-2 the snapshot beats the parent-reversed velocity`
+- 验收 3（核心阶段改回读 `direction`）：`fx02 cone!=flight: axis broken x0..3=false,false,false,false` → `AssertionError: fx02-3 core goes three layers deep along the flight (x), cone direction (z) ignored`；正确实现为 `true,true,true,false`。
+- 演示后均已还原，最终 PASS 3210。
+
+**测试改动说明**：FX-01 A 的 `coreJob` 夹具原来把射线方向放在 `direction`；核心阶段改读 `incident` 后，夹具同时把它作为 `incident` 传入（夹具语义就是"沿该线飞来的抛射物"），断言一条未改。`test_munition_farflight_runtime.py` 编译真实 `MunitionRuntime`，给它加了 `ImpactSnapshots` 的空桩。
+
+**与 `op01-backface` 试合**：冲突文件 `DestructionJob.java`（存读档行）、`tools/ai/test_weapon_destruction.py`（两边都追加测试块）。已在 OP-01 分支解决并改读 `incident()`，见 OP-01 卡第 6 段（`op01-backface@0ab6611`）。
+
+**`incident()` 语义（供 OP-01 引用）**：世界坐标单位向量 = 抛射物碰撞前的真实飞行方向；来源依次为碰撞快照速度（2 拍内）、当前速度、null。与 `direction`（锥形/贯通方向）独立，`direction` 非空时两者可以不同（例：`Agm2tanshe` 的 `direction` 指向目标船心）。
 
 ## 7 风险与未知
 - VS 替换 clip 后 `BlockHitResult` 的 `location`/`blockPos` 坐标系（世界还是船坞）未证，第 3 段 B1 要求执行者实测；搞不清时只存速度，命中面退回旧兜底。
 - 贯通阶段（`penetration`）现在沿 `direction`；对 `Agm2tanshe` 来说是朝船心而不是飞行方向。要不要改用 `incident` 是玩法问题，交用户和 Astra 另议，本卡不动。
 - `onHit` 在 Forge 的 `ProjectileImpactEvent` 被取消时不会调用，此时没有快照，走兜底，可接受。
-- 采集点只在服务端主线程；runtime 若有异步提交路径，执行者写第 6 段。
+- 采集点只在服务端主线程；runtime 终端提交在服务端 tick 内（`commitImpact`），没发现异步提交路径。
+- 快照"取出即删"：同一实体一次撞击若提交多个破坏事件（主爆 + 子事件），只有第一个拿到快照，后面的回到当前速度/旧 `refine`。子事件有自己的中心点，通常不受影响；若实测发现主爆不是第一个提交，再改成同拍内可重复读。
+- 船以 ≥10 m/s 航行时，`incident` 是世界速度而非相对船的入射，差几度（审卡非阻塞意见），不做。
 
 ## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）
 
