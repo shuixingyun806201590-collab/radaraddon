@@ -129,13 +129,14 @@
   4. 船在客户端查不到时**不播放**（不做世界坐标退化，payload 只带船体坐标；发包范围 96 格内船必已加载），第 7 段风险 4 相应收窄；
   5. 扩散环画在 B 所在的**船体水平面**（舱内站立视角可见），隔墙靠深度测试遮挡，未按空气连通集裁剪；
   6. 粒子碎片自做碰撞（世界格 + 船体格），停住时冒 `SMOKE` 一缕，前 6 片（×品质）停处放 `SMALL_FLAME`；碎片每拍按船的位移平移，贴船走。
+- **审查必改已修（2026-10-16，`op01-backface@6ed1819`）**：`BackfaceEffect` 船域改用船的**当前**变换——背面点 `VsPhysics.pointToWorld(ship,bfCenter,false)`，实体脚下格 `VsPhysics.pointToLocal(ship,pos,false)`；`VsPhysics.shipById` 查不到船或变换为空时退回快照 `frame`。发包与 payload 不变。测试 3233 仍全过（此处为 MC 类型，桩测不到，靠游戏项⑤验）。第 7 段风险 4 已按审查改写。
 - 本机已跑：`test_munition_runtime` 70、`test_munition_registry` 65、`test_munition_farflight_runtime` 17 全过；`test_ship_damage` 文本契约过（其 Java 段要 Windows JDK，本机跑不了）。
 
 ## 7 风险与未知
 - `SOFT_TOUGHNESS=3` 把木板（爆炸抗性 3）算进低韧性；若用户觉得木舱壁碎得太多，改 2.5 即排除木板。
 - 低韧性方块剂量只按距离，不看它们彼此遮挡（一排玻璃后的玻璃也会碎）；需要"第一层挡后面"另立卡。
 - 多发连续命中时粒子叠加；靠品质系数与现有粒子预算兜底，实测 ⑦ 再定上限。
-- 特效依赖客户端拿到船变换；船刚卸载时退化为世界坐标里放一次（不报错）。
+- 特效依赖客户端拿到船变换；客户端查不到该船时不播放（payload 只带船体坐标，无法退化；发包 96 格内船必已加载），不报错。
 - `MunitionNetwork` 协议 6→7 与 EW-10（把 `MunitionNetwork` 列为不许碰）不在同一分支；两张卡谁后合，谁在整合线上重跑自己的测试。
 
 ## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）
