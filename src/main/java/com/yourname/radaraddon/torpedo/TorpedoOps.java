@@ -231,7 +231,7 @@ public final class TorpedoOps {
 		} catch (Throwable t) {
 			RadarAddonLog.warn("[Torpedo] blast failed: " + t.getClass().getSimpleName());
 		}
-		hurtLiving(sl, center, power / POWER);
+		hurtLiving(sl, src, center, power / POWER);
 		splashFx(sl, center, src.isInWater());
 		com.yourname.radaraddon.MissileChaseChunkSupport.notifyDestroyed(sl, src.getId());
 		if (!src.level().isClientSide()) src.discard();
@@ -345,17 +345,22 @@ public final class TorpedoOps {
 		return level.getFluidState(bp).is(FluidTags.WATER);
 	}
 
-	private static void hurtLiving(ServerLevel sl, Vec3 center, float scale) {
+	private static void hurtLiving(ServerLevel sl, Entity source, Vec3 center, float scale) {
+		final Vec3 _world = com.yourname.radaraddon.destruction.BlastWorldPoint.worldOrNull(sl, center);
+		final Vec3 _at = _world != null ? _world : center;
+		final Vec3 _ray = com.yourname.radaraddon.destruction.LegacyBlastShield.center(sl, source, center.x, center.y, center.z);
 		double r = 10.0;
-		AABB box = new AABB(center, center).inflate(r);
+		AABB box = new AABB(_at, _at).inflate(r);
 		float dmg = ENTITY_DAMAGE * Math.max(0.3F, scale);
 		for (LivingEntity ent : sl.getEntitiesOfClass(LivingEntity.class, box, LivingEntity::isAlive)) {
-			double dist = ent.position().distanceTo(center);
+			double dist = ent.position().distanceTo(_at);
 			if (dist > r) continue;
 			float falloff = (float) (1.0 - dist / r);
-			ent.hurt(new DamageSource(sl.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE)
+			float s = 0f;
+			if (_world != null && _ray != null) s = com.yourname.radaraddon.destruction.LegacyBlastShield.seen(sl, _ray, ent);
+			if (s > 0f) ent.hurt(new DamageSource(sl.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE)
 							.getHolderOrThrow(DamageTypes.EXPLOSION)),
-					dmg * (0.4F + 0.6F * falloff));
+					(float) com.yourname.radaraddon.destruction.LegacyBlastShield.scale(dmg * (0.4F + 0.6F * falloff), s));
 			if (ent instanceof Player) {
 				ent.getCapability(MianbaosModernwarfareModVariables.PLAYER_VARIABLES_CAPABILITY, null).ifPresent(cap -> {
 					cap.camera_shake = true;

@@ -65,7 +65,7 @@ public class AgmexplodeProcedure {
 		}
 
 		try {
-			damageNearbyLiving(sl, center, power / POWER);
+			damageNearbyLiving(sl, immediatesourceentity, center, power / POWER);
 		} catch (Throwable ignored) {}
 		try {
 			compactParticles(sl, center);
@@ -78,18 +78,23 @@ public class AgmexplodeProcedure {
 	}
 
 	/** 只伤生物，小盒；禁止 Entity.class + 大 inflate（VS2 会膨胀 AABB） */
-	private static void damageNearbyLiving(ServerLevel world, Vec3 center, float scale) {
+	private static void damageNearbyLiving(ServerLevel world, Entity source, Vec3 center, float scale) {
+		final Vec3 _world = com.yourname.radaraddon.destruction.BlastWorldPoint.worldOrNull(world, center);
+		final Vec3 _at = _world != null ? _world : center;
+		final Vec3 _ray = com.yourname.radaraddon.destruction.LegacyBlastShield.center(world, source, center.x, center.y, center.z);
 		double r = Math.min(AgmVsBlastHelper.MAX_RADIUS, 12.0);
-		AABB box = new AABB(center, center).inflate(r);
+		AABB box = new AABB(_at, _at).inflate(r);
 		List<LivingEntity> found = world.getEntitiesOfClass(LivingEntity.class, box, LivingEntity::isAlive);
 		float dmg = ENTITY_DAMAGE * Math.max(0.25F, scale);
 		for (LivingEntity ent : found) {
-			double dist = ent.position().distanceTo(center);
+			double dist = ent.position().distanceTo(_at);
 			if (dist > r) continue;
 			float falloff = (float) (1.0 - dist / r);
-			ent.hurt(new DamageSource(world.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE)
+			float s = 0f;
+			if (_world != null && _ray != null) s = com.yourname.radaraddon.destruction.LegacyBlastShield.seen(world, _ray, ent);
+			if (s > 0f) ent.hurt(new DamageSource(world.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE)
 							.getHolderOrThrow(DamageTypes.EXPLOSION)),
-					dmg * (0.35F + 0.65F * falloff));
+					(float) com.yourname.radaraddon.destruction.LegacyBlastShield.scale(dmg * (0.35F + 0.65F * falloff), s));
 			if (ent instanceof Player || ent instanceof ServerPlayer) {
 				ent.getCapability(MianbaosModernwarfareModVariables.PLAYER_VARIABLES_CAPABILITY, null).ifPresent(capability -> {
 					capability.camera_shake = true;

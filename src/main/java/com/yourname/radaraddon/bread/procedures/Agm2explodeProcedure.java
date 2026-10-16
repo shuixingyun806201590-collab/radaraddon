@@ -67,7 +67,7 @@ public class Agm2explodeProcedure {
 				com.yourname.radaraddon.RadarAddonLog.warn("[Agm2explode] coneBlast failed: " + t.getMessage());
 			}
 			try {
-				damageConeEntities(sl, origin, jetDir);
+				damageConeEntities(sl, immediatesourceentity, origin, jetDir);
 			} catch (Throwable ignored) {}
 		}
 
@@ -102,20 +102,25 @@ public class Agm2explodeProcedure {
 		return new Vec3(0, -1, 0);
 	}
 
-	private static void damageConeEntities(ServerLevel world, Vec3 origin, Vec3 jetDir) {
+	private static void damageConeEntities(ServerLevel world, Entity source, Vec3 origin, Vec3 jetDir) {
+		final Vec3 _world = com.yourname.radaraddon.destruction.BlastWorldPoint.worldOrNull(world, origin);
+		final Vec3 _at = _world != null ? _world : origin;
+		final Vec3 _ray = com.yourname.radaraddon.destruction.LegacyBlastShield.center(world, source, origin.x, origin.y, origin.z);
 		double cosHalf = Math.cos(Math.toRadians(HALF_ANGLE_DEG));
 		List<LivingEntity> found = world.getEntitiesOfClass(LivingEntity.class,
-				new AABB(origin, origin).inflate(CONE_LENGTH + 1.0), LivingEntity::isAlive);
+				new AABB(_at, _at).inflate(CONE_LENGTH + 1.0), LivingEntity::isAlive);
 		for (LivingEntity ent : found) {
 			Vec3 ep = ent.position().add(0, ent.getBbHeight() * 0.45, 0);
-			Vec3 from = ep.subtract(origin);
+			Vec3 from = ep.subtract(_at);
 			double dist = from.length();
 			if (dist < 0.15 || dist > CONE_LENGTH) continue;
 			double align = jetDir.dot(from.scale(1.0 / dist));
 			if (align < cosHalf) continue;
 			float t = (float) (1.0 - dist / CONE_LENGTH);
 			float dmg = EDGE_DAMAGE + (CORE_DAMAGE - EDGE_DAMAGE) * t * (float) align;
-			ent.hurt(new DamageSource(world.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(DamageTypes.EXPLOSION)), dmg);
+			float s = 0f;
+			if (_world != null && _ray != null) s = com.yourname.radaraddon.destruction.LegacyBlastShield.seen(world, _ray, ent);
+			if (s > 0f) ent.hurt(new DamageSource(world.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(DamageTypes.EXPLOSION)), (float) com.yourname.radaraddon.destruction.LegacyBlastShield.scale(dmg, s));
 			if (ent instanceof Player || ent instanceof ServerPlayer) {
 				ent.getCapability(MianbaosModernwarfareModVariables.PLAYER_VARIABLES_CAPABILITY, null).ifPresent(capability -> {
 					capability.camera_shake = true;
