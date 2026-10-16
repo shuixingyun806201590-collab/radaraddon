@@ -60,7 +60,7 @@ public final class WeaponDestruction {
         // FX-02: a collision snapshot gives the true hit face and the pre-impact velocity; without one, the old guess.
         ImpactSnapshot snap=source==null?null:ImpactSnapshots.take(source,level.getGameTime());
         Vec3 snapped=snapshotCenter(level,snap,center);
-        String snapUsed=snap==null?"none":snapped!=null?"face":"vel";
+        String snapUsed=snap==null?"none":(snapped!=null?"face":"vel")+(snap.waited()>0?"+"+snap.waited()+"t":"");
         center=snapped!=null?snapped:ImpactPoint.refine(level,source,center);
         Object ship=com.yourname.radaraddon.vs2.VsPhysics.shipAt(level,net.minecraft.core.BlockPos.containing(center));
         if(ship!=null){

@@ -74,7 +74,10 @@ import net.minecraft.world.entity.Entity;public class BreadMissileVsSafety {
  public static boolean shouldIgnoreImpact(Entity e,net.minecraft.world.phys.BlockHitResult h){return false;}
  public static boolean skipLaunchHit(Entity e,net.minecraft.world.phys.EntityHitResult h){return false;}
 }'''
-S['com/yourname/radaraddon/destruction/ImpactSnapshots.java']='package com.yourname.radaraddon.destruction; /** FX-02 collection point; no-op here. */ public final class ImpactSnapshots {public static void fromRuntime(net.minecraft.server.level.ServerLevel l,net.minecraft.world.entity.Entity e,net.minecraft.world.phys.Vec3 v,net.minecraft.world.phys.Vec3 a,net.minecraft.world.phys.Vec3 b,com.yourname.radaraddon.vs2.WorldShipRayHit h){}}'
+# FX-02 doubles: record WHEN the runtime freezes and what it hands over at commit (Astra B2 timing).
+S['com/yourname/radaraddon/destruction/ImpactSnapshot.java']='package com.yourname.radaraddon.destruction; public record ImpactSnapshot(long tick,long collidedAt) {}'
+S['com/yourname/radaraddon/destruction/RuntimeImpactFreeze.java']='package com.yourname.radaraddon.destruction; public final class RuntimeImpactFreeze {public static int freezes; public static long lastFreezeTick=-1; public static boolean lastHadContact; public static ImpactSnapshot freeze(net.minecraft.server.level.ServerLevel l,net.minecraft.world.phys.Vec3 v,net.minecraft.world.phys.Vec3 a,net.minecraft.world.phys.Vec3 b,com.yourname.radaraddon.vs2.WorldShipRayHit h,long tick){freezes++;lastFreezeTick=tick;lastHadContact=h!=null&&a!=null&&b!=null;return new ImpactSnapshot(tick,tick);} public static ImpactSnapshot release(ImpactSnapshot f,net.minecraft.world.phys.Vec3 v,long now,long max){return f==null?new ImpactSnapshot(now,-1):new ImpactSnapshot(now,f.collidedAt());}}'
+S['com/yourname/radaraddon/destruction/ImpactSnapshots.java']='package com.yourname.radaraddon.destruction; public final class ImpactSnapshots {public static int puts; public static long lastCollidedAt=-2, lastTick=-2; public static void putRuntime(net.minecraft.world.entity.Entity e,ImpactSnapshot s){puts++;lastCollidedAt=s.collidedAt();lastTick=s.tick();}}'
 S['com/yourname/radaraddon/BombDropSafe.java']='package com.yourname.radaraddon; public class BombDropSafe {public static boolean blockDetonation(net.minecraft.world.entity.Entity e){return false;} public static boolean suppressGuidance(net.minecraft.world.entity.Entity e){return false;}}'
 S['com/yourname/radaraddon/eo/OpticalSeekerAdapter.java']='''package com.yourname.radaraddon.eo; public class OpticalSeekerAdapter {
  public static int calls;
@@ -143,6 +146,25 @@ public class FarRuntimeHarness {
   MunitionRecord edge=add(sparse,1,0);edge.pendingImpact=true;edge.impact=edge.position();
   tick(sparse);
   check(!edge.terminated&&MunitionRuntime.get(sparse).metrics.eventWaits>=1,"event waits for every eventRadius chunk not just the impact cell");
+  // FX-02 Astra B2 through the real flight loop: contact on tick T, event chunks not ready for a few ticks,
+  // commit later. The impact snapshot must be frozen on T (ship transform of T) and released, not taken at commit.
+  ServerLevel hitL=new ServerLevel();hitL.entitiesReady=false;
+  for(int cx=-8;cx<=8;cx++)for(int cz=-8;cz<=8;cz++)load(hitL,cx,cz);
+  MunitionRecord h=add(hitL,1,1);
+  int freezesBefore=com.yourname.radaraddon.destruction.RuntimeImpactFreeze.freezes,putsBefore=com.yourname.radaraddon.destruction.ImpactSnapshots.puts;
+  WorldShipRayClip.forced=new Vec3(6,160,1);
+  for(int n=0;n<12&&!h.pendingImpact;n++)tick(hitL);
+  long contactTick=hitL.getGameTime();
+  check(h.pendingImpact&&h.contact!=null,"fx02 b2: the flight loop confirmed a contact");
+  check(com.yourname.radaraddon.destruction.RuntimeImpactFreeze.freezes==freezesBefore+1&&com.yourname.radaraddon.destruction.RuntimeImpactFreeze.lastFreezeTick==contactTick
+   &&com.yourname.radaraddon.destruction.RuntimeImpactFreeze.lastHadContact,"fx02 b2: snapshot frozen on the contact tick with its sweep and hit");
+  for(int n=0;n<3;n++)tick(hitL);
+  check(!h.terminated&&com.yourname.radaraddon.destruction.RuntimeImpactFreeze.freezes==freezesBefore+1,"fx02 b2: waiting for event chunks neither commits nor re-freezes");
+  hitL.entitiesReady=true;tick(hitL);tick(hitL);
+  check(h.terminated&&com.yourname.radaraddon.destruction.ImpactSnapshots.puts==putsBefore+1,"fx02 b2: the commit hands over exactly one snapshot");
+  check(com.yourname.radaraddon.destruction.ImpactSnapshots.lastCollidedAt==contactTick&&com.yourname.radaraddon.destruction.ImpactSnapshots.lastTick>contactTick,
+   "fx02 b2: handed over at commit, contact tick kept ("+com.yourname.radaraddon.destruction.ImpactSnapshots.lastCollidedAt+" vs "+contactTick+")");
+  WorldShipRayClip.forced=null;
   AmmoBaseHeightService.setEnabled(true);
   ServerLevel idle=new ServerLevel();
   for(int n=0;n<110;n++){idle.time++;MunitionRuntime.get(idle).tick();}
