@@ -3,7 +3,7 @@
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 > 零返工一次通过 +10 分（[scoreboard](../scoreboard.md)）。报告与事实不符、删验收、没推送说推送，扣分比返工重。
 
-- 状态：可开工（2026-10-15 Fable 审卡通过；W3 已改为只加场景）
+- 状态：**已合整合线** `integrate-20261014@c75a74f`（2026-10-16 Opus 代码审查通过 `6f78756`）；B1 等用户用 `/radar_bench units` 选场景 1 单位后再部署跑
 - 来源：[PL-001](../plans/PL-001-review-20261015.md) #11；正式化旧卡 [G6](2026-10-14-cr-g6-ai-benchmark.md) 的第 0 步与场景 1；[PL-004](../plans/PL-004-ai-strike-20261015.md) W3 在本卡第 0 步上加场景
 - 执行：Grok 4.7 / xhigh（本机）（用户 2026-10-16：无 Sonnet/Haiku，改由 Grok）；允许替代：无
 - 准入：执行者能推送 GitHub、能在检出根目录用 JDK 17 跑 `python3 tools/ai/test_*.py`；`compileJava --offline` / `reobfJar --offline`（含 sealCores）执行者在本机 `D:/5` 自己跑，输出贴第 6 段。做不到不许接
@@ -166,3 +166,5 @@
 ## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）
 
 **审卡 2026-10-15 Fable 5.1：通过，可开工**（[记录](../reviews/2026-10-15-cards-ew08-ew10-ew11-fable.md)）。C8 事件字段、队伍解析、空战脑判据、TAOV 生成路径、竞技场工具全部核实；`server.tickTimes` 在 1.20.1 官方映射里是公开 `long[100]`，可用。"只量不调"、不引 C9 类、`piloted` 挡非本模组 AI，这三条让数字能当门槛用。W3 第 0 步归本卡：W3 卡头已记，等本卡合入后由 Fable 按 `.properties` 格式改写 W3 第 3/4 段（两个场景、`static=true` 船目标、追加 `radarRadiatingTicks`/`radarSilentWindows` 两列、"目标船被毁即结束"条件）。
+
+**代码审查 2026-10-16 Claude Opus 5.5 / 高：通过，已合 `integrate-20261014@c75a74f`。** A1：`test_bench.py` ALL PASS 21，"同一条船只计一次""FIGHT 外事件计入"两个演示按预期失败；A2：`test_ship_damage`/`test_tactical` 写死 `javac.exe`，审查环境换成 Linux 路径的副本跑 `source checks ok`（原文件未改，旧工具问题，不算本卡）；A3：本分支只新增 `bench/` 21 个文件与 `test_bench.py`，`ai/ combat/ arena/ strike/ deadlystrike/` 无本卡改动（相对 `b1008b4` 的差异来自其他已合卡），只有 `BenchTaovSpawner` 引用 TAOV；A4：存活每 20 拍查一次，写盘走 `BenchWriter`，停服 `onServerStop` 清状态。低：`BenchScenario.ParsedUnits` 是内部类，只在命令解析时用，不在 tick/事件路径；任一 `ServerLevel` 卸载都会停止基准（正常只在停服时发生）。
