@@ -106,3 +106,26 @@
 - `BombexplodeProcedure` 对非重航弹调用方（巡航弹、舰队弹等）固定用 20.5 格 / 100，不随 power 变——数值问题，不在本卡。
 
 ## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）
+**审卡 2026-10-16 Fable 5.1 / 最高：修后开工（改字 5 处，作者改后不复审；第 7 段第 1 条待用户拍板后才能开工）。**
+
+事实核对（`b581de5`；FX-02 未动 `bread/`、`munitions/`、`torpedo/`，所以与 `c607866` 相同）：
+- 第 2 段 21 行的查询/循环/扣血行号**全部核对无误**，半径与数值一致（`Bombexplode :57-59` 20.5/100、`Little :66-70`、`Medium :68-70`（变量名是 `he` 不是 `bombHe`，无碍）、`Glide :46-48` 10.5/35、`FarMissile :64-66` 20/100、`Close :69-71` 18/90、`Missile :61-63` 13.5/50、`Missile2 :62-64` 10.5/40、`Antitank :69-71` 8.5/35|48、`Rocket :67-69` 8.5/40、`FarRocket :60-62` 20.5/50、`Mortarammo :64-66` 9.5/25、`Mortarfire :65-68` 7.5/20、`Mortarairburst :97-105` 12/30、`FireBomb×2` 22.5|17.5/30、`Agm :83-92` ≤12、`GroundMissile :93-103`、`Agm2 :107-118` 锥 12/24°、`EarthPenetrator :300-308` 28/140（`:38-39`）、`Torpedo :350-358` 10/48（`:64`））。
+- **没有漏掉的同类循环**：全仓 31 个"盒查询 + `hurt(`"文件，减去表内 21 个与卡头排除的 7 个，剩 `BreadSpreadFields :348-370`（火场 `inFire` 5 点）、`RcwsGuns :60-89`（枪械选目标）、`LoyalWingmanEntity :790-797`（自伤），都不是爆炸范围伤害。
+- `WeaponEntityBlast :27` 是全仓唯一的 `getSeenPercent` ✓；`WorldShipRayClip.clip(Level, Vec3, Vec3, long)` 在 `:126`，= 世界 clip + 搜索盒内船的体素 DDA ✓；FX-02 的 `take`/`ImpactIncident.center`/`ImpactPoint.refine` 描述 ✓。
+
+七个重点的结论：
+1. 行号/数值见上，全对；表格漏了两处循环内副作用（改字 ④）。
+2. **"船上命中盒心是船坞坐标、世界实体一个也找不到"只对一半路径成立**：bread 实体里 35 处 `onHitBlock` 传 `getBlockPos()`（船上=船坞），但 66 处 `onHitEntity`/tick 传 `getX()`、各 `*trailProcedure` 传实体位置、runtime 的 `MunitionTypes :37-67` 传世界 `pos`——这些路径的盒心本来就是世界点，船上实体**现在就会**被这部分伤到。第 2 段和第 7 段第 1 条按此改口（改字 ③），行为变化只限"方块命中路径"。
+3. 不用 `getSeenPercent` 的理由成立：原版从采样点向爆心 `clip`，爆心在实心格里时每条射线都先碰到那格，可见比例恒 0；VS 是否替换 `Level.clip` 本仓库核不了。改用 `WorldShipRayClip.clip` 合理：原版 `getSeenPercent` 对玩家盒约 4×7×4≈112 条射线，本卡 ≤27 条更省；每条 = 一次世界 clip + 搜索盒内各船一次体素 DDA，`skipShipId=0` 不跳船也对。性能验法写具体：验收 ⑥ 同场景单发/4 连发，改前改后各 3 次取 `/forge tps` 或 spark 的 MSPT 峰值；20 格盒内放 ≥20 个生物。
+4. **"`peek` 与 `take` 谁先谁后互不影响"不成立（改字 ①，阻断）**：21 处里破坏入口都排在伤害循环之前（`Bombexplode :46 highExplosive → :57 循环`、`Mortarammo :43 → :64`、`Agm2explode :65 coneBlast → :70 damageConeEntities`、`EarthPenetrator :140 sphereBlast → :145 hurtLiving`、`Torpedo :230 → :234`），`highExplosive`/`directed` 经 `submitChecked` 已 `take`，循环时 `peek` 永远是 null，B 段形同虚设。改法：FX-02 的 `ImpactSnapshots.take` 把取走的快照放进第二张 `TAKEN`（`WeakHashMap`，同 `MAX_AGE`），`peek` 先查 `STORE` 再查 `TAKEN`；验收 3 加"`take` 之后同拍 `peek` 仍拿得到、3 拍后为 null"。
+5. C 段会改数值的地方有两处（改字 ②）：盒心换成面外 0.25 的 `c` 后，衰减类（Agm/GroundMissile/Agm2/EarthPenetrator/Torpedo）的距离最多差 0.75 格、所有盒的边缘实体会进出。改成：**盒心与衰减中心 = `BlastWorldPoint.worldOrNull(原盒心)`（世界点原样返回），`c` 只作射线目标**。这样地形命中除遮挡系数外数值严格不变，船上方块命中只是盒心从船坞换到世界。其余照卡：`scale` 的 double 转 float 不改值；点燃/失明/饥饿/断气进 `s>0` 分支；抖屏照旧。
+6. 验收 2 的演示有效：`seen` 恒 1 时"完整墙 → 0"必失败；桩 DDA 测的是采样与计数逻辑，真实遮挡靠已在用的 `WorldShipRayClip`，可接受。覆盖检查用源码契约（R3 先例）可接受，但要加两条（改字 ⑤）。
+7. **需要用户先确认**：改后船上方块命中会伤到甲板露天人员和生物（舱内有遮挡保护），这是新伤害来源；但范围比卡写的小（见 2：实体命中、trail、runtime 路径已经在伤）。写卡人与我都建议接受，决定权在用户，拍板前不开工。
+
+改字：
+① B 段按第 4 条改为 `TAKEN` 影子表，验收 3 加断言；FX-02 已在 `a9b8cec`，这一扩展在本卡分支上做。
+② C-1 按第 5 条拆成"盒心/衰减中心经 `worldOrNull`，`c` 只作射线目标"。
+③ 第 2 段"盒心在船上命中时是船坞坐标"与第 7 段第 1 条改口为"方块命中路径（`onHitBlock` 传 `getBlockPos()` 的 35 处）"，并注明实体命中/trail/runtime 路径已是世界点。
+④ 表格补：`FarMissileexplodeProcedure :67` 有 `DsLearnHits.blast`；`MortarfireammoexplodeProcedure :69-70` 有 `setSecondsOnFire(15)` 与 `swing`（C-4 的点燃要覆盖它）。
+⑤ 验收 4 源码契约加："点燃/失明/饥饿/断气调用在 `s>0` 分支内"、"盒心表达式只套了 `worldOrNull`"；验收 1 采样点向盒内缩 0.05（脚底采样点恰在甲板/台阶的方块边界时会被判成从实心起射）。
+非阻塞：runtime 路径传的世界命中点恰在方块面上，`BlockPos.containing` 有一半机会落进实心格，`seen` 会偏小——FX-02 有快照时不会（面外 0.25），无快照时可在 `center` 末尾加"中心格实心则朝 `source.position()` 退 0.25"，执行者按第 7 段第 3 条实测再定。

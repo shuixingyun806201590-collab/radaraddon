@@ -175,3 +175,5 @@
 3. 核对③交 Grok：`m_6532_` 在 ForgeGradle 映射缓存里对 `Projectile.onHit` 的名字，贴第 6 段；实测 8③ 的 trace 要出现 `snap=vel`。
 4. 非阻塞 `MAX_CENTER_GAP` 加弹速：不改（验收 4 写死"距传入点 >2 → null"，改要先申请改验收）。
 `test_weapon_destruction.py` PASS 3215；farflight 17。对整合线 `b581de5` 无冲突。`op01-backface` 已并入（`DestructionJob` 存读档行与服务 trace 两处冲突已解），见 OP-01 卡。
+
+**复看 2026-10-16 Fable 5.1（`a9b8cec`）：代码审查通过，待编译；核对③仍由 Grok 在构建机做。** 必改①：`ImpactIncident.centerFor :41-48` 世界入口转进快照系比距离、结果 `pointToWorld` 转回，`pointToWorld` 为 null 时整体返回 null 走旧 `refine`；船坞入口原样——`snapshotCenter :98-104` 只剩 `shipAt` 判定，`:64` 的船分支回到"只有船坞入口才进"，方向不再二次旋转 ✓。必改②：`DestructionTrace.withImpact :48-55` 插在 `ticks=` 前、`-> 结论` 仍在末尾；`snapUsed`（`face`/`vel`/`none`）随 `DestructionRequest` 第 9 字段走到 `WeaponDestructionService :397-398`，`:149` 重建带上，存档键 `snap`、旧档 `none` ✓；7/8 参构造默认 `none`，`:66/:82` 两处地形事件与测试夹具都不受影响 ✓。本机复跑：`test_weapon_destruction.py` PASS 3215（3210 + 5）、`test_munition_farflight_runtime.py` 17、`test_destruction_drops.py` 6。`MAX_CENTER_GAP` 不改：同意，理由成立。非阻塞：快照有面但距传入点 >2 时 `snapUsed` 记 `vel`，含义仍对（入射确实来自快照速度）。**合入条件**：Grok `compileJava --offline` 过 + 第 6 段贴 `m_6532_` 映射行；实测 8①（偏航 ≥45° 的船）trace 出现 `snap=face`、8③ 出现 `snap=vel`。
