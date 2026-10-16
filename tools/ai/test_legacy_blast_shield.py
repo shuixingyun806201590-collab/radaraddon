@@ -24,6 +24,7 @@ PRODUCTION = [
     'destruction/LegacyBlastShield.java',
     'destruction/LegacyBlastAim.java',
     'destruction/ImpactSnapshots.java',
+    'destruction/RuntimeImpactFreeze.java',
     'destruction/ImpactSnapshotStore.java',
     'destruction/ImpactSnapshot.java',
     'destruction/ImpactIncident.java',
@@ -243,8 +244,8 @@ public class LegacyBlastShieldTest {
  static void snapshots(){
   ServerLevel level=new ServerLevel(); level.time=100; level.solidAtOrigin=false;
   Entity e=new Entity(); e.pos=new Vec3(-2,.5,.5);
-  ImpactSnapshots.fromRuntime(level, e, new Vec3(1,0,0), new Vec3(-2,.5,.5), new Vec3(2,.5,.5),
-   new WorldShipRayHit(new Vec3(0,.5,.5), false, new BlockPos(0,0,0)));
+  ImpactSnapshots.putRuntime(e, RuntimeImpactFreeze.freeze(level, new Vec3(1,0,0), new Vec3(-2,.5,.5), new Vec3(2,.5,.5),
+   new WorldShipRayHit(new Vec3(0,.5,.5), false, new BlockPos(0,0,0)), level.getGameTime()));
   ImpactSnapshot snap=ImpactSnapshots.peek(e, 100);
   check(snap!=null && snap.face()==net.minecraft.core.Direction.WEST, "snapshot face "+(snap==null?null:snap.face()));
   Vec3 incident=ImpactIncident.center(snap, new Vec3(0,0,0));
@@ -261,8 +262,8 @@ public class LegacyBlastShieldTest {
   check(ImpactSnapshots.peek(e, 103)==null, "3 ticks later peek is null");
   Entity stale=new Entity();
   level.time=100;
-  ImpactSnapshots.fromRuntime(level, stale, new Vec3(0,-1,0), new Vec3(.5,3,.5), new Vec3(.5,-1,.5),
-   new WorldShipRayHit(new Vec3(.5,1,.5), false, new BlockPos(0,0,0)));
+  ImpactSnapshots.putRuntime(stale, RuntimeImpactFreeze.freeze(level, new Vec3(0,-1,0), new Vec3(.5,3,.5), new Vec3(.5,-1,.5),
+   new WorldShipRayHit(new Vec3(.5,1,.5), false, new BlockPos(0,0,0)), level.getGameTime()));
   check(ImpactSnapshots.peek(stale, 103)==null, "expired peek returns null");
   check(ImpactSnapshots.take(stale, 100)!=null, "the expired peek did not delete it");
   Entity plain=new Entity(); plain.pos=new Vec3(.5,5,.5);
