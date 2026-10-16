@@ -13,10 +13,12 @@ import com.yourname.radaraddon.bread.network.MianbaosModernwarfareModVariables;
 import com.yourname.radaraddon.bread.procedures.AgmVsBlastHelper;
 import com.yourname.radaraddon.bread.procedures.RackLaunchSpawn;
 import com.yourname.radaraddon.bread.procedures.RackVsLaunch;
+import com.yourname.radaraddon.destruction.BlastWorldPoint;
 import com.yourname.radaraddon.munitions.TaovHeBlast;
 import com.yourname.radaraddon.munitions.WeaponSpectacle;
 import com.yourname.radaraddon.sonar.SonarHoming;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import com.yourname.radaraddon.vs2.VsShipCache;
 import com.yourname.radaraddon.world.ExistingBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -51,6 +53,9 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.registries.ForgeRegistries;
 
 import javax.annotation.Nullable;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
 
 /**
  * 鱼雷发射 / 装填 / 起爆。管体可反复装填，不再把整根管打成空气。
@@ -64,6 +69,11 @@ public final class TorpedoOps {
 	public static final float ENTITY_DAMAGE = 48.0F;
 	public static final int FIRE_INTERVAL = 30;
 	public static final int LIFE_TICKS = 1200;
+	/** 包线测高时向下找水面的最大格数（要能量到 TOO_HIGH，所以比判空中用的 64 深）。 */
+	private static final int AIR_ALT_SCAN = 320;
+	private static final double AIR_TELL_RANGE = 32.0;
+	private static final long AIR_LOG_TICKS = 40L;
+	private static final Map<String, Long> AIR_LOG = new HashMap<>();
 
 	private TorpedoOps() {}
 
@@ -208,6 +218,18 @@ public final class TorpedoOps {
 			if (!src.level().isClientSide()) src.discard();
 			return;
 		}
+		// PL004-W2：空投雷入水前碰到任何东西（甲板、地面、实体）都是哑弹，不起爆。
+		if (src.getPersistentData().getBoolean(TorpedoAirborne.NBT_AIR)
+				&& !src.getPersistentData().contains(TorpedoAirborne.NBT_WET_TICK)) {
+			airLog(src, "dud", String.format(Locale.ROOT, "hit (%.1f, %.1f, %.1f) before water entry -> dud on deck", x, y, z));
+			src.discard();
+			return;
+		}
+		// 鱼雷专用保险门：空投雷从入水拍起算 ARMING_TICKS，不看 tickCount（非空投雷恒为开）。
+		if (!TorpedoFlight.airGateOpen(src)) {
+			src.getPersistentData().putBoolean(NBT_BOOM, false);
+			return;
+		}
 		if (!BreadMissileVsSafety.isArmed(src) && src.tickCount < BreadMissileVsSafety.ARMING_TICKS) {
 			src.getPersistentData().putBoolean(NBT_BOOM, false);
 			return;
@@ -216,10 +238,16 @@ public final class TorpedoOps {
 			src.discard();
 			return;
 		}
-		Vec3 center = new Vec3(x, y, z);
+		// TK-001：onHitBlock 交来的是船坞坐标，先换世界坐标；换不了就放弃，不猜。世界坐标原样返回。
+		Vec3 center = BlastWorldPoint.worldOrNull(sl, new Vec3(x, y, z));
+		if (center == null) {
+			airLog(src, "nopoint", String.format(Locale.ROOT, "blast at storage (%.1f, %.1f, %.1f) has no world point -> abandoned", x, y, z));
+			src.discard();
+			return;
+		}
         if (!com.yourname.radaraddon.destruction.WeaponDestruction.beginTerminal(src,center,TaovHeBlast.aiHePower(src,TaovHeBlast.TORPEDO_POWER))) return;
-		WeaponSpectacle.from(world, x, y, z, src);
-		playBoom(sl, x, y, z);
+		WeaponSpectacle.from(world, center.x, center.y, center.z, src);
+		playBoom(sl, center.x, center.y, center.z);
 		long shipId = AgmVsBlastHelper.targetShipId(src);
 		if (shipId <= 0L) shipId = src.getPersistentData().getLong(SonarHoming.NBT_SHIP);
 		if (shipId <= 0L) shipId = TaovHeBlast.nearestShipId(sl, center, 28.0);
@@ -240,6 +268,8 @@ public final class TorpedoOps {
 	private static boolean spawnFromTube(ServerLevel sl, BlockPos tubePos, boolean guided, boolean copyGps) {
 		RackLaunchSpawn spawn = RackVsLaunch.resolve(sl, tubePos.getX(), tubePos.getY(), tubePos.getZ(),
 				2.1, -0.45, 0.0);
+		Object carrier = airborneCarrier(sl, tubePos, spawn.pos());
+		if (carrier != null) return airDrop(sl, tubePos, guided, copyGps, spawn, carrier);
 		Vec3 pos = sinkToWater(sl, spawn.pos());
 		Vec3 dir = spawn.dir();
 		if (dir.lengthSqr() < 1.0e-8) dir = new Vec3(0.0, 0.0, 1.0);
@@ -261,13 +291,27 @@ public final class TorpedoOps {
 
 	private static boolean finishSpawn(ServerLevel sl, AbstractArrow arrow, BlockPos stampPos,
 									 boolean guided, @Nullable BlockEntity gpsSrc) {
+		return finishSpawn(sl, arrow, stampPos, guided, gpsSrc, false);
+	}
+
+	/**
+	 * @param air PL004-W2 空投：只叠载机点速度（{@code barrelBoost=false}，不再叠管口推力），记投放速率，
+	 *            生成时不上声纳（干段不 publish）。
+	 */
+	private static boolean finishSpawn(ServerLevel sl, AbstractArrow arrow, BlockPos stampPos,
+									 boolean guided, @Nullable BlockEntity gpsSrc, boolean air) {
 		arrow.setSilent(true);
 		arrow.setBaseDamage(20.0);
 		arrow.setKnockback(4);
 		arrow.pickup = AbstractArrow.Pickup.DISALLOWED;
 		arrow.getPersistentData().putBoolean(NBT_GUIDED, guided);
 		if (gpsSrc != null) copyGps(gpsSrc, arrow);
-		RackVsLaunch.stampShipVelocityBeforeSpawn(arrow, sl, stampPos);
+		if (air) {
+			RackVsLaunch.stampShipVelocityBeforeSpawn(arrow, sl, stampPos, false);
+			arrow.getPersistentData().putDouble(TorpedoAirborne.NBT_DROP_V, arrow.getDeltaMovement().length());
+		} else {
+			RackVsLaunch.stampShipVelocityBeforeSpawn(arrow, sl, stampPos);
+		}
 		if (guided) {
 			SonarHoming.stamp(arrow, sl, stampPos);
 			BreadMissileVsSafety.rejectOwnShipTarget(arrow);
@@ -275,7 +319,156 @@ public final class TorpedoOps {
 		if (!sl.addFreshEntity(arrow)) {
 			return false;
 		}
-		TorpedoAcousticIndex.publish(arrow, BreadMissileVsSafety.launchShipId(arrow));
+		if (!air) TorpedoAcousticIndex.publish(arrow, BreadMissileVsSafety.launchShipId(arrow));
+		return true;
+	}
+
+	/**
+	 * PL004-W2 判"空中"：只看载机船体。管不在 VS 船上（岸基、地面）→ null；载机骑在另一艘船上
+	 * （炮塔子船、停在甲板上的飞机）→ null；船体世界 AABB 底面比正下方水面高 ≥ {@link TorpedoAirborne#AIR_GAP}
+	 * 或 {@link TorpedoAirborne#WATER_SCAN_DOWN} 格内无水 → 返回载机。null 时调用方一行不变地走 sinkToWater。
+	 */
+	@Nullable
+	private static Object airborneCarrier(ServerLevel sl, BlockPos tubePos, Vec3 muzzle) {
+		Object ship = VS2ReflectionHelper.getShipManagingPos(sl, tubePos);
+		if (ship == null) return null;
+		AABB hull = VS2ReflectionHelper.getShipAABB(ship);
+		if (hull == null) return null;
+		double cx = (hull.minX + hull.maxX) * 0.5;
+		double cz = (hull.minZ + hull.maxZ) * 0.5;
+		// 船体中心与管口两列取较高水面：任一列船体接触水面都不算空中（泊在码头边的船）。
+		double water = higherSurface(
+				waterSurfaceBelow(sl, cx, hull.minY, cz, TorpedoAirborne.WATER_SCAN_DOWN),
+				waterSurfaceBelow(sl, muzzle.x, hull.minY, muzzle.z, TorpedoAirborne.WATER_SCAN_DOWN));
+		if (!TorpedoAirborne.isAirborne(hull.minY, water)) return null;
+		long self = VS2ReflectionHelper.getShipId(ship);
+		double probeY = hull.minY - 1.0;
+		if (ridingOnShip(sl, self, new Vec3(cx, probeY, cz)) || ridingOnShip(sl, self, new Vec3(muzzle.x, probeY, muzzle.z))) {
+			return null;
+		}
+		return ship;
+	}
+
+	private static boolean ridingOnShip(ServerLevel sl, long self, Vec3 probe) {
+		for (VsShipCache.CachedShip cached : VsShipCache.queryAround(sl, probe, 512.0, Double.NEGATIVE_INFINITY)) {
+			if (cached.id() <= 0L || cached.id() == self) continue;
+			Object other = VS2ReflectionHelper.getShipById(sl, cached.id());
+			AABB box = other == null ? null : VS2ReflectionHelper.getShipAABB(other);
+			if (box != null && box.contains(probe)) return true;
+		}
+		return false;
+	}
+
+	private static double higherSurface(double a, double b) {
+		if (Double.isNaN(a)) return b;
+		if (Double.isNaN(b)) return a;
+		return Math.max(a, b);
+	}
+
+	/** 从 fromY 向下最多 maxDown 格找水，返回水面（最上一格水的顶面）；先碰到实心方块、未加载或找不到为 NaN。 */
+	private static double waterSurfaceBelow(Level level, double x, double fromY, double z, int maxDown) {
+		int bx = Mth.floor(x);
+		int bz = Mth.floor(z);
+		if (!level.getChunkSource().hasChunk(bx >> 4, bz >> 4)) return Double.NaN;
+		int top = Mth.floor(fromY);
+		for (int i = 0; i <= maxDown; i++) {
+			BlockPos p = new BlockPos(bx, top - i, bz);
+			if (p.getY() < level.getMinBuildHeight()) break;
+			if (level.getFluidState(p).is(FluidTags.WATER)) return p.getY() + 1.0;
+			if (level.getBlockState(p).blocksMotion()) return Double.NaN;
+		}
+		return Double.NaN;
+	}
+
+	/** 沿水平航向逐格找前方第一处水面：{水平距离, 水面 Y}；{@link TorpedoDropEnvelope#WATER_AHEAD_MAX} 内无水为 {NaN, NaN}。 */
+	private static double[] waterAhead(Level level, Vec3 from, Vec3 heading) {
+		double hx = heading.x;
+		double hz = heading.z;
+		double h = Math.sqrt(hx * hx + hz * hz);
+		int steps = (int) Math.ceil(TorpedoDropEnvelope.WATER_AHEAD_MAX);
+		if (h < 1.0e-6) {
+			steps = 0;
+		} else {
+			hx /= h;
+			hz /= h;
+		}
+		for (int d = 0; d <= steps; d++) {
+			double y = waterSurfaceBelow(level, from.x + hx * d, from.y, from.z + hz * d, AIR_ALT_SCAN);
+			if (!Double.isNaN(y)) return new double[] {d, y};
+		}
+		return new double[] {Double.NaN, Double.NaN};
+	}
+
+	/**
+	 * PL004-W2 空投生成：管口世界位姿同 {@link #spawnFromTube}，不 sinkToWater；初速只给沿管口的分离速度，
+	 * 载机速度由 finishSpawn 的 {@code stampShipVelocityBeforeSpawn(…, false)} 叠加。包线先判，拒发不生成、不扣弹。
+	 */
+	private static boolean airDrop(ServerLevel sl, BlockPos tubePos, boolean guided, boolean copyGps,
+								   RackLaunchSpawn spawn, Object carrier) {
+		Vec3 pos = spawn.pos();
+		Vec3 dir = spawn.dir();
+		if (dir.lengthSqr() < 1.0e-8) dir = new Vec3(0.0, 0.0, 1.0);
+		dir = dir.normalize();
+		// 与 applyLaunchInertia 同一速度源：发射舰在出生点的点速度（米/秒 → 格/拍）。
+		Vec3 v0 = dir.scale(TorpedoDropEnvelope.SEPARATION_SPEED)
+				.add(VS2ReflectionHelper.getPointWorldVelocity(carrier, pos).scale(1.0 / 20.0));
+		double speed = v0.length();
+		double pitch = TorpedoDropEnvelope.pitchDeg(v0.x, v0.y, v0.z);
+		Vec3 heading = v0.x * v0.x + v0.z * v0.z > 1.0e-6 ? v0 : dir;
+		double[] water = waterAhead(sl, pos, heading);
+		double altitude = Double.isNaN(water[1]) ? Double.NaN : pos.y - water[1];
+		DropVerdict verdict = TorpedoDropEnvelope.evaluate(altitude, speed, pitch, water[0]);
+		String text = TorpedoDropEnvelope.describe(verdict, altitude, speed, pitch, water[0]);
+		if (verdict != DropVerdict.OK) {
+			refuseDrop(sl, tubePos, pos, text);
+			return false;
+		}
+		AbstractArrow arrow = createArrow(sl, guided);
+		if (arrow == null) return false;
+		arrow.setPos(pos.x, pos.y, pos.z);
+		arrow.shoot(dir.x, dir.y, dir.z, (float) TorpedoDropEnvelope.SEPARATION_SPEED, 0.0F);
+		CompoundTag tag = arrow.getPersistentData();
+		tag.putBoolean(TorpedoAirborne.NBT_AIR, true);
+		tag.putDouble(TorpedoAirborne.NBT_DROP_Y, pos.y);
+		if (!finishSpawn(sl, arrow, tubePos, guided,
+				copyGps ? ExistingBlockEntities.get(sl, tubePos) : null, true)) {
+			return false;
+		}
+		RadarAddonLog.info(String.format(Locale.ROOT, "[torpedo-air] drop tube %s at (%.1f, %.1f, %.1f) %s dropV=%.2f -> released",
+				tubePos.toShortString(), pos.x, pos.y, pos.z, text, tag.getDouble(TorpedoAirborne.NBT_DROP_V)));
+		return true;
+	}
+
+	/** 包线拒发：不扣弹；制导管写 NBT_LAST_FIRE 防 ticker 每拍重试；日志与 32 格内玩家聊天栏各一行（同一管 2 秒一次）。 */
+	private static void refuseDrop(ServerLevel sl, BlockPos tubePos, Vec3 at, String reason) {
+		BlockEntity raw = ExistingBlockEntities.get(sl, tubePos);
+		if (raw instanceof HighexplosiveguidedtorpedoblockBlockEntity be) {
+			be.getPersistentData().putLong(NBT_LAST_FIRE, sl.getGameTime());
+			be.setChanged();
+		}
+		if (!airLogDue("tube:" + sl.dimension().location() + ":" + tubePos.asLong(), sl.getGameTime())) return;
+		RadarAddonLog.info(String.format(Locale.ROOT, "[torpedo-air] drop tube %s at (%.1f, %.1f, %.1f) -> %s",
+				tubePos.toShortString(), at.x, at.y, at.z, reason));
+		Component line = Component.literal("鱼雷空投拒发：" + reason);
+		for (ServerPlayer player : sl.players()) {
+			if (player.distanceToSqr(at) <= AIR_TELL_RANGE * AIR_TELL_RANGE) player.displayClientMessage(line, false);
+		}
+	}
+
+	/** 空投/引爆失败路径的一行日志，同一枚同一事件 2 秒内只记一次。 */
+	static void airLog(Entity e, String event, String msg) {
+		if (e == null || e.level() == null) return;
+		if (!airLogDue("torp:" + e.getUUID() + ":" + event, e.level().getGameTime())) return;
+		RadarAddonLog.info(String.format(Locale.ROOT, "[torpedo-air] torpedo %d at (%.1f, %.1f, %.1f) %s",
+				e.getId(), e.getX(), e.getY(), e.getZ(), msg));
+	}
+
+	/** 只在服务端线程调用。超过 256 条时清掉过期项。 */
+	static boolean airLogDue(String key, long now) {
+		Long last = AIR_LOG.get(key);
+		if (last != null && now >= last && now - last < AIR_LOG_TICKS) return false;
+		if (AIR_LOG.size() > 256) AIR_LOG.values().removeIf(t -> now < t || now - t >= AIR_LOG_TICKS);
+		AIR_LOG.put(key, now);
 		return true;
 	}
 

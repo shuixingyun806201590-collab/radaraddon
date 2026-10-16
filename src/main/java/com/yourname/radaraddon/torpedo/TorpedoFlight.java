@@ -19,6 +19,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import javax.annotation.Nullable;
+import java.util.Locale;
 
 /**
  * 鱼雷水下巡航：定速、声纳刷新、VS 船体截击。禁止每 tick *1.5 和全图音效。
@@ -27,7 +28,7 @@ public final class TorpedoFlight {
 	public static final double CRUISE = 1.35;
 	public static final double TURN = 0.11;
 	public static final double HIT_PAD = 2.4;
-	private static final String NBT_TIME = "time";
+	static final String NBT_TIME = "time";
 
 	private TorpedoFlight() {}
 
@@ -44,6 +45,10 @@ public final class TorpedoFlight {
 		}
 		boolean guided = nbt.contains(TorpedoOps.NBT_GUIDED) ? nbt.getBoolean(TorpedoOps.NBT_GUIDED) : guidedDefault;
 		boolean wet = entity.isInWater() || TorpedoOps.inWater(level, entity.position());
+		if (nbt.getBoolean(TorpedoAirborne.NBT_AIR)) {
+			airTick(entity, level, nbt, guided, wet, age);
+			return;
+		}
 		if (wet) {
 			entity.setNoGravity(true);
 			steer(entity, level, guided, age);
@@ -77,7 +82,7 @@ public final class TorpedoFlight {
 				Vec3 to = aim.subtract(entity.position());
 				if (to.lengthSqr() > 1.0e-6) {
 					want = to.normalize();
-					if (BreadMissileVsSafety.isArmed(entity) && to.lengthSqr() < HIT_PAD * HIT_PAD) {
+					if (BreadMissileVsSafety.isArmed(entity) && airGateOpen(entity) && to.lengthSqr() < HIT_PAD * HIT_PAD) {
 						TorpedoOps.detonate(sl, entity.getX(), entity.getY(), entity.getZ(), entity);
 						return;
 					}
@@ -101,6 +106,112 @@ public final class TorpedoFlight {
 		float xRot = (float) (Mth.atan2(mixed.y, Math.sqrt(mixed.x * mixed.x + mixed.z * mixed.z)) * (180.0 / Math.PI));
 		entity.setYRot(yRot);
 		entity.setXRot(-xRot);
+	}
+
+	/**
+	 * PL004-W2 空投雷（{@link TorpedoAirborne#NBT_AIR}）每拍：干段只保留重力、记速度；
+	 * 干→湿边沿按入水规则判；正常入水后先水平直航再按原逻辑自导；寿命从入水拍起算。
+	 */
+	private static void airTick(Entity entity, Level level, CompoundTag nbt, boolean guided, boolean wet, int age) {
+		boolean wasWet = nbt.getBoolean(TorpedoAirborne.NBT_WAS_WET);
+		nbt.putBoolean(TorpedoAirborne.NBT_WAS_WET, wet);
+		if (!nbt.contains(TorpedoAirborne.NBT_WET_TICK)) {
+			if (!TorpedoAirborne.entryEdge(wasWet, wet)) {
+				dryTick(entity, nbt, wet, age);
+				return;
+			}
+			if (!enterWater(entity, nbt, age)) return;
+		}
+		int wetTick = nbt.getInt(TorpedoAirborne.NBT_WET_TICK);
+		if (wet) {
+			entity.setNoGravity(true);
+			if (TorpedoAirborne.straightRun(age, wetTick)) {
+				runLevel(entity);
+			} else {
+				steer(entity, level, guided, age);
+			}
+		} else {
+			entity.setNoGravity(false);
+		}
+		if (entity.isRemoved()) return;
+		if (level instanceof ServerLevel sl) {
+			TorpedoAcousticIndex.publish(entity, BreadMissileVsSafety.launchShipId(entity));
+			if (age % 2 == 0 && BreadMissileVsSafety.isArmed(entity) && airGateOpen(entity) && clipShips(sl, entity)) {
+				return;
+			}
+			if (TorpedoAirborne.lifeOver(age, wetTick, TorpedoOps.LIFE_TICKS)) {
+				TorpedoOps.detonate(sl, entity.getX(), entity.getY(), entity.getZ(), entity);
+				return;
+			}
+		}
+		fx(entity, level, wet, age);
+	}
+
+	/** 干段：重力照旧，不写姿态（交给原版箭）、不上声纳、不截船；只记速度给入水判定用。 */
+	private static void dryTick(Entity entity, CompoundTag nbt, boolean wet, int age) {
+		entity.setNoGravity(false);
+		if (TorpedoAirborne.dryOver(age)) {
+			TorpedoOps.airLog(entity, "dry", "dry phase " + age + " ticks without water entry -> discarded");
+			entity.discard();
+			return;
+		}
+		if (!wet) {
+			Vec3 v = entity.getDeltaMovement();
+			nbt.putDouble(TorpedoAirborne.NBT_DRY_VX, v.x);
+			nbt.putDouble(TorpedoAirborne.NBT_DRY_VY, v.y);
+			nbt.putDouble(TorpedoAirborne.NBT_DRY_VZ, v.z);
+		}
+	}
+
+	/** 干→湿边沿。返回 true = 正常入水（已写入水拍）；损毁已丢弃、跳弹继续干段时返回 false。 */
+	private static boolean enterWater(Entity entity, CompoundTag nbt, int age) {
+		Vec3 v = nbt.contains(TorpedoAirborne.NBT_DRY_VX)
+				? new Vec3(nbt.getDouble(TorpedoAirborne.NBT_DRY_VX), nbt.getDouble(TorpedoAirborne.NBT_DRY_VY),
+						nbt.getDouble(TorpedoAirborne.NBT_DRY_VZ))
+				: entity.getDeltaMovement();
+		int skips = nbt.getInt(TorpedoAirborne.NBT_SKIPS);
+		TorpedoWaterEntry entry = TorpedoDropEnvelope.classifyEntry(v.x, v.y, v.z, skips);
+		String detail = String.format(Locale.ROOT, "water entry speed=%.2f incidence=%.1f skips=%d",
+				v.length(), TorpedoDropEnvelope.incidenceDeg(v.x, v.y, v.z), skips);
+		if (entry == TorpedoWaterEntry.BROKEN) {
+			TorpedoOps.airLog(entity, "broken", detail + " -> BROKEN");
+			entity.discard();
+			return false;
+		}
+		if (entry == TorpedoWaterEntry.SKIP) {
+			nbt.putInt(TorpedoAirborne.NBT_SKIPS, skips + 1);
+			entity.setNoGravity(false);
+			entity.setDeltaMovement(new Vec3(v.x, TorpedoDropEnvelope.skipVy(v.y), v.z));
+			entity.hasImpulse = true;
+			TorpedoOps.airLog(entity, "skip", detail + " -> SKIP");
+			return false;
+		}
+		nbt.putInt(TorpedoAirborne.NBT_WET_TICK, age);
+		return true;
+	}
+
+	/** 入水直航段：航向拉平到水平、定速，不读目标、不 maintainAim、不判 HIT_PAD。 */
+	private static void runLevel(Entity entity) {
+		Vec3 vel = entity.getDeltaMovement();
+		Vec3 flat = new Vec3(vel.x, 0.0, vel.z);
+		if (flat.lengthSqr() < 1.0e-6) {
+			// 垂直入水没有水平分量：沿用箭的 yRot（箭的约定 yRot = atan2(x, z)）
+			double yr = Math.toRadians(entity.getYRot());
+			flat = new Vec3(Math.sin(yr), 0.0, Math.cos(yr));
+		}
+		flat = flat.normalize();
+		entity.setDeltaMovement(flat.scale(CRUISE));
+		entity.hasImpulse = true;
+		entity.setYRot((float) (Mth.atan2(flat.x, flat.z) * (180.0 / Math.PI)));
+		entity.setXRot(0.0F);
+	}
+
+	/** 鱼雷专用保险门：非空投雷恒为开；空投雷须正常入水满 ARMING_TICKS（按 time 计）。不动通用 isArmed。 */
+	static boolean airGateOpen(Entity entity) {
+		CompoundTag nbt = entity.getPersistentData();
+		return TorpedoAirborne.gateOpen(nbt.getBoolean(TorpedoAirborne.NBT_AIR),
+				nbt.contains(TorpedoAirborne.NBT_WET_TICK), nbt.getInt(NBT_TIME),
+				nbt.getInt(TorpedoAirborne.NBT_WET_TICK), BreadMissileVsSafety.ARMING_TICKS);
 	}
 
 	private static boolean wetKeepDepth(Level level, Vec3 pos) {
