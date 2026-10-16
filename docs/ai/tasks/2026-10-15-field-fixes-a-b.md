@@ -3,7 +3,7 @@
 > 给编译与实测执行者：代码已写好并推送，本卡只做编译、部署前检查、游戏实测、填第 6 段。
 > 报告与事实不符、删验收、没推送说推送，扣分比返工重。
 
-- 状态：待编译；**代码审查通过（Fable 2026-10-16 复核 `0647b95`，合前必改与两项拍板已落实；B 支 `7ebb40c` 同样通过）**，见第 8 段与[审查记录](../reviews/2026-10-15-fx01-review.md)
+- 状态：A `141a29b` **compileJava 通过**（2026-10-16 Grok，见第 6 段）；未合 `integrate-20261014`；未部署三包。**代码审查通过（Fable 2026-10-16 复核 `0647b95`；B 支 `7ebb40c` 同样通过）**，见第 8 段与[审查记录](../reviews/2026-10-15-fx01-review.md)
 - 来源：用户 2026-10-15 实测反馈（EW-03/04/05 期间）；用户指定"这些问题你来修复"
 - 执行（代码）：Claude Opus 5.5 / 最高｜编译与实测：Grok 4.6 / xhigh（本机 `compileJava --offline` + 进游戏）
 - 审查：Claude Fable 5.1 / 最高（A 档：爆炸破坏 TK-001 第 4 轮；武器站同步/网络）；专责验收：GPT 6 Astra（B10 改了电视弹发射上下文，属导引头域，只看第 3 段 B10 一条）
@@ -59,12 +59,34 @@
 9. 日志无新异常堆栈（`workspace.py log` 摘要）。
 
 ## 5 自检（执行者勾）
-- [x] 编译输出已贴 ｜ [x] 测试数已贴 ｜ [x] 游戏内 3–8 每项"已验 / 未运行（原因）"
+- [x] 编译输出已贴 ｜ [x] 测试数已贴（上轮 `f0eb12f` 3173；本轮指令只 `compileJava`，未重跑）｜ [x] 游戏内 3–8 每项"已验 / 未运行（原因）"
 
 ## 6 结果（执行者填）
 执行：Grok 4.6 / xhigh。独立 worktree，未改功能、未部署三包、未推送 `fx-test` / 未把 A 合进 `integrate-20261014`。编译未改任何源码。
 
-### 本轮（A `f0eb12f`，基线 `aac08ca`）
+### 本轮（A `141a29b`，2026-10-16）
+- A：`D:/5-fx-blast` detach `fix-blast-20261015@141a29b3e75add26590cc2762c8e34acf76736a9`（干净，无编译修复）
+- B：仍在 `integrate-20261014@aac08ca`（含 `87e1afd`）。本轮未再编 B。
+- 本轮指令：只 `compileJava --offline`。未重跑 destruction 测试、未打测试包、未合整合线。`origin/integrate-20261014` 仍为 `aac08ca`（`141a29b` 不是祖先）。
+
+A `D:/5-fx-blast@141a29b` `./gradlew compileJava --offline` 末行：
+
+```
+    private static void initServerLevelAccess(ClassLoader cl) {
+                        ^
+注: 某些输入文件使用或覆盖了已过时的 API。
+注: 有关详细信息, 请使用 -Xlint:deprecation 重新编译。
+注: 某些输入文件使用了未经检查或不安全的操作。
+注: 有关详细信息, 请使用 -Xlint:unchecked 重新编译。
+77 个警告
+
+BUILD SUCCESSFUL in 49s
+1 actionable task: 1 executed
+```
+
+编译修复：无。等 A 合进整合线后再按 EW-02 做 `reobfJar --offline`（含 sealCores）部署三包。
+
+### 上轮（A `f0eb12f`，基线 `aac08ca`）
 - A：`D:/5-fx-blast` `fix-blast-20261015@f0eb12f34aef1f920c3fba6f38f0c83ec90fa1dc`（`0647b95` + 地面日志限频；干净，无编译修复）
 - B：已在 `integrate-20261014@aac08ca713f6907c43314b0b180207461069647a`（含 `87e1afd`）。本轮未再编 B。
 - 测试包：`D:/5-fx-test` 本地 `fx-test` 重置到 `aac08ca` 后 merge `origin/fix-blast-20261015` → `1a3c46849860a49e050f019fddf546241b9de24b`（不推送）。无冲突。
