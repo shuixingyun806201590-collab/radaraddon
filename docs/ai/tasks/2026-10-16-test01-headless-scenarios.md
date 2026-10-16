@@ -4,7 +4,7 @@
 > 报告与事实不符、删验收、没推送说推送，扣分比返工重。
 
 - 状态：草稿（2026-10-16 Opus 写），待 Fable 审卡
-- 来源：用户 2026-10-16："Grok 控制电脑进游戏测试，鼓励，但太笨、只能同时测一个、还抢鼠标"；追加："还能实时读 log，速度再快点；它不知道创造模式要先开飞行；召唤的导弹全卡安全距离"。目标是游戏内验收不再靠键鼠注入，且快、可实时观察
+- 来源：用户 2026-10-16："Grok 控制电脑进游戏测试，鼓励，但太笨、只能同时测一个、还抢鼠标"；追加："还能实时读 log，速度再快点；它不知道创造模式要先开飞行；召唤的抛射物全卡安全距离"。目标是游戏内验收不再靠键鼠注入，且快、可实时观察
 - 执行：Grok 4.7 / xhigh（本机，要装服务端、开多实例）；允许替代：无
 - 准入：本机 `D:/5` 能 `compileJava --offline`、`reobfJar --offline`（含 sealCores）；能装 Forge 1.20.1-47.3.32 服务端；有 Python 3；能推送 GitHub；做不到不许接
 - 审查：审卡 Claude Fable 5.1 / 最高；代码审查 Claude Opus 5.5 / 高（不是执行会话，写卡人可审）；专责验收：无
@@ -17,7 +17,7 @@
 玩家看不到任何变化（测试功能默认关闭）。对开发流程的效果：
 - Grok 跑 `python tools/ai/game_test.py run <场景…> --parallel 2`，脚本在后台起 2 个**无窗口的专用服**，各自加载一份存档副本，按场景文件生成船、发射抛射物、等若干拍、检查断言，结果写成 JSON 并汇总成一张表。
 - 全程不开游戏窗口、不碰鼠标键盘，用户照常用电脑。
-- 第一批场景覆盖 EW-03（打船掉块）的四步，以后新卡的游戏内验收直接写成场景。
+- 第一批场景覆盖 EW-03（船体方块破坏）的四步，以后新卡的游戏内验收直接写成场景。
 
 ## 2 已证事实（基线 `integrate-20261014@03d7cca`）
 - Grok 之前进游戏靠键鼠注入，R6 卡第 6 段记录"进游戏后键鼠注入无效，无法开关创造栏/开容器/切语言"，6a/b/d/e/f 只能写"运行待验"。
@@ -26,7 +26,7 @@
 - 已有命令都用 `Commands.literal(...)` 在各自的 `*Commands` 类里注册（例：`diag/RadarDiagCommands.java:32`、`arena/ArenaCommands.java:49`）。
 - 本模组查船/施力唯一入口是 `vs2/VsPhysics`（`.cursor/rules/vs-physics.mdc`）：冻船 `setStatic`、施力 `applyDeltaV`/`applyForce`、查船 `shipAt`/`shipById`。
 - 整合包里有大量纯客户端模组（Embeddium、Oculus、Distant Horizons 等，见 10-16 海猴崩溃报告的模组表），不能原样放进专用服。
-- **抛射物保险**：`BreadMissileVsSafety.isArmed`（`BreadMissileVsSafety.java:803-825`）要求 `tickCount ≥ armingTicks`（常量 `ARMING_TICKS=25`）、离出生点 ≥ `MIN_ARM_DISTANCE=12` 格（无发射舰时），另有 `BombDropSafe.inFuse`、`AamDropSafe` 两道。在目标跟前生成的抛射物撞上时还没武装 → 不触发（用户 10-16 观察到"召唤的导弹全卡安全距离"）。
+- **抛射物保险**：`BreadMissileVsSafety.isArmed`（`BreadMissileVsSafety.java:803-825`）要求 `tickCount ≥ armingTicks`（常量 `ARMING_TICKS=25`）、离出生点 ≥ `MIN_ARM_DISTANCE=12` 格（无发射舰时），另有 `BombDropSafe.inFuse`、`AamDropSafe` 两道。在目标跟前生成的抛射物撞上时还没武装 → 不触发（用户 10-16 观察到"召唤的抛射物全卡安全距离"）。
 - EW-11（AI 基准测试）有自己的 `bench/` 包和 `/radar_bench` 竞技场命令，专测 AI 对战；本卡是通用测试框架，两者不合并（第 7 段）。
 
 ## 3 设计（定死）
@@ -43,7 +43,7 @@
   - `freeze <别名>` / `unfreeze <别名>`：`VsPhysics.setStatic`。
   - `push <别名> <vx> <vy> <vz>`：`VsPhysics.applyDeltaV`，给船一个世界速度（格/秒），用来测"活船"。
   - `wait <拍数>`；`wait_ready <别名> <最多拍数>`：等船已加载、区块就绪、物理在跑（`shipById` 非空且连续 20 拍坐标有效），超时算该场景失败并写原因。
-  - `fire <别名> <实体id> vel <速度> at <目标> [standoff <格>] [nbt <SNBT>]`：生成抛射物并给速度，记成别名。`<目标>` 是 `world <x> <y> <z>` 或 `ship <船别名> <bx> <by> <bz>`（船体格当前世界位置）。**不绕过保险**：出生点放在目标沿来向往回 `standoff` 格处；不写 `standoff` 时自动取 `max(12, 速度×(armingTicks+5)) + 4`，保证飞到目标前自然武装（25 拍、12 格）。炸弹类的引信时间同样按 `BombDropSafe` 的实际值算进去（执行者查代码写进注释）。另有 `fire_from <别名> <实体id> from <x> <y> <z> vel <vx> <vy> <vz>` 给需要精确出生点的场景（这时保险由场景自己负责）。
+  - `fire <别名> <实体id> vel <速度> at <目标> [standoff <格>] [nbt <SNBT>]`：生成抛射物并给速度，记成别名。`<目标>` 是 `world <x> <y> <z>` 或 `ship <船别名> <bx> <by> <bz>`（船体格当前世界位置）。**不绕过保险**：出生点放在目标沿来向往回 `standoff` 格处；不写 `standoff` 时自动取 `max(12, 速度×(armingTicks+5)) + 4`，保证飞到目标前自然武装（25 拍、12 格）。下落类抛射物的引信时间同样按 `BombDropSafe` 的实际值算进去（执行者查代码写进注释）。另有 `fire_from <别名> <实体id> from <x> <y> <z> vel <vx> <vy> <vz>` 给需要精确出生点的场景（这时保险由场景自己负责）。
   - `wait_until <指标> <运算> <值> <最多拍数>`：条件满足立即往下走，超时算失败。**场景里优先用它，少用固定 `wait`**（提速）。
   - `cmd <命令>`：以服务器身份执行一条命令（输出写进结果的 `log` 字段）。
   - `mark <名字>`：把当前观测值存成快照，供后面的断言算差值。
