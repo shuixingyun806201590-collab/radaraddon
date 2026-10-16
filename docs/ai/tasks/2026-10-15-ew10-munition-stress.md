@@ -158,6 +158,8 @@ Exception in thread "main" java.lang.AssertionError: dud exclusive
 
 **第 4 段 B。** 未进游戏。场景 1a–1d、2a–2b 和记录表都是运行待验。不用重启，不用入库；合入并按 EW-02 部署之后才测。
 
+**2026-10-16 复审必改（Grok 4.7）**：`ew10-munition-stress@b047755d` 已推。必改① `MunitionSaveCheckEvents` started/stopping 捕获全部异常、带堆栈 error、`lastLine=MUNSAVE error=…`、坏 CSV 改名 `-bad-<stamp>`，不往上抛。必改② `worldFolder` 用 `root.toAbsolutePath().normalize().getFileName()`。必改③ `test_munition_stress.py` 按 `--jdk` / `JAVA_HOME` / `which javac`。`PASS 1572` ALL PASS。`compileJava --offline` BUILD SUCCESSFUL 49s。协议仍 `"6"`。sealCores 仍环境钥匙不符（见审查第 2 点），本分支未碰封存。第 4 段 B **运行待验**。不部署。
+
 ## 7 风险与未知
 - `ServerStoppingEvent` 一定在世界停止 tick 之后、存档写盘之前触发——这是按 Forge 1.20.1 行为推断，仓库里没有 Forge 源码可核。执行者要在 Forge 47 源码或实际日志里确认顺序；如果顺序不对，`before` 不等于存盘内容，停下写第 6 段，不要放宽比较。
 - 停服时实体卸载会触发 `onLeave`，改 `entityData`/`generation`/`virtual`，但不改位置速度；所以比较不含这三项（generation 只要求变大）。

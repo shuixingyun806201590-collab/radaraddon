@@ -135,6 +135,16 @@
 
 ## 6 结果（执行者填）
 
+2026-10-16 Grok 4.7。基线开工时 `origin/integrate-20261014@b581de5`。分支 `ew11-ai-benchmark@6f78756d` 已推。worktree `D:/5-ew11`。未改 `D:/5`。不部署。
+
+**编译通过。** `compileJava --offline` BUILD SUCCESSFUL 49s。`reobfJar --offline`（含 sealCores）BUILD SUCCESSFUL 1m 31s（此头烘焙钥匙与本机构建工具一致）。
+
+**测试。** `python tools/ai/test_bench.py`：DEMO 后 ALL PASS 21（CSV 29 列名、缺键抛 key 名、units unset、同 seed 同姿态、seed+i 不同、jitter 界内、SETTLE 不计、一次损失、船坞删除非击杀、未归属、ABORT 不进均值）。
+
+**场景 1 单位。** `s1_2v2_fighter.properties` 的 `blue.units`/`red.units` 为 `unset`；`/radar_bench run` 会拒绝，**未编数字**。`/radar_bench units` 与 10 轮 CSV **运行待验**（需用户选定飞机并写进本段）。未进游戏。
+
+**范围。** 只新增 `bench/` 与 `radaraddon/bench/*.properties`、`tools/ai/test_bench.py`。未改 `ai/` `combat/` `arena/` `strike/` `deadlystrike/`。生成器只刷 TAOV AIRCRAFT，拒 krwqm/noxes。CSV 29 列锁定。`server.tickTimes` 编译通过。
+
 ## 7 风险与未知
 - 两个不同 TAOV 队名的 AI 飞机会不会互相攻击，TAOV 侧的目标选择不在本仓库，没法从源码核；第 4 段 B2 的 probe 就是为它设的。打不起来就停，不要改黑板字段去试。
 - `BvrAirGhost` 只给"有本模组武器、没有脑方块"的 TAOV 飞机挂空战脑；哪些整合包单位满足条件不知道。场景 1 用 `piloted` 列把"打的不是我们的 AI"挡在外面。

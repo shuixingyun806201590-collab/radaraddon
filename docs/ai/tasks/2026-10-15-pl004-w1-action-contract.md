@@ -77,6 +77,22 @@
 
 ## 6 结果（执行者填）
 
+2026-10-16 Grok 4.7。基线开工时 `origin/integrate-20261014@b581de5`。分支 `pl004-w1-action-contract@a565144f` 已推。worktree `D:/5-w1`。不接飞行脑、不加射击门、不扫挂架。不部署。玩家无可见变化。
+
+**编译通过。** `compileJava --offline` BUILD SUCCESSFUL 46s（穷举 switch 已补 PGM/TORPEDO/ARM）。
+
+**验收 1–4。** `python tools/ai/test_pl004_action_contract.py` → `PASS 72 pl004 w1 contract`。前 19 项顺序不变；后 3 项 `PGM_RELEASE,TORPEDO_RELEASE,ARM_FIRE`；两处资源表一致；3.1/3.5 种类次序；`ammo=-1` → OK；ARM 自卫仍 OK。
+
+**验收 5 演示（临时副本，生产已恢复）：**
+- 去掉 kindOrder：`FAIL 3.1 granted=1 denied=1` + `FAIL 3.5 grantedKind=PGM_RELEASE` → `AssertionError: 3.1 self-defense first`
+- PGM 资源只留 `WEAPON:PGM`：`FAIL 3.1 granted=2 denied=0` → `AssertionError: 3.1 self-defense first`
+- 删 C-2：`AssertionError: C2 pgm self`
+- `ammo<=0`：`AssertionError: C1 ammo-1`
+
+**验收 6。** `test_ds_blocks.py` PASS 162；`test_ds_v2_model.py` PASS 44；`test_tactical.py` tactical checks 43。
+
+**验收 7。** `python tools/ai/workspace.py check` → `check=PASS`。`git merge-tree --write-tree origin/integrate-20261014 HEAD` 树 `9f6add56…`，无冲突。
+
 ## 7 风险与未知
 - `DsBrainRuntime` 在 switch 之前按 `BOMB_RELEASE || AGM_FIRE` 选地面目标，其余用空中目标；新三项现在不会被运行时提出，W6 接入时要把 `PGM_RELEASE / TORPEDO_RELEASE / ARM_FIRE` 加进"地面目标"判断，并让模块真的产出提案（`DsModuleCompiler` 的白名单现在只认名字，新动作模块能编译通过但运行时不会出提案）。
 - `BOMB_RELEASE` 和 `PGM_RELEASE` 都占 `LOCOMOTION`，投放段不能微调航向；W7 实测若需要，再讨论拆资源，本卡不动。

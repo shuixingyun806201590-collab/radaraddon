@@ -111,6 +111,10 @@
 
 **运行待验（部署后交 Grok 4.6）：** ①雷达改 1234 → 重启 → 近防炮界面显示 1234；②同船一台码 0 的战术电台 → 重启后友军判定仍有效；③有火控的船在雷达改码，等 10 秒不被改回。游戏内未跑。不要求蓝图重新入库；旧世界第一次写入才出现 `radaraddon_iff`。合整合线后随下一次 EW-02 式部署才需要双端全退再进。
 
+**2026-10-16 复审必改（Grok 4.7）**：`n0-iff-persist@fa491281` 已推。必改① 本分支字节对齐复制 EW-07 `LoadedChunkScan.java`（生产 SRG `f_140130_`）；`IffShipDevices` 走 `forEachLoadedChunk`，提示失败不中断写码。必改② 开火改 `NavalFcIffSync.adoptOnFire`（`NavalFcSlewBridgeInner` 调用）。必改③ 周期 rebind 去掉 `iffCode != 0`；CIWS `onLoad` → `rebindIffRegistry`。必改④ 顶层 `IffEntry`。`python tools/ai/test_iff_registry.py` ALL PASS 9 + `PASS fire`。`compileJava --offline` BUILD SUCCESSFUL 55s。sealCores 仍是 EW-14 钥匙 vs 整合线烘焙钥匙，非本分支。
+
+**与 EW-07 同文件（更新）**：`NavalFcSlewBridgeInner.java`（仍不叠）+ **`world/LoadedChunkScan.java`（N0 为独立编译复制，合入顺序仍 EW-07 → N0，内容应一致）**。先改先推，等 EW-07 合后再合。不部署。游戏 ①②③ **运行待验**。
+
 ## 7 风险与未知
 - 船从船坞出库会换新 id（见 EW-06 第 2 段），旧 id 的码留在存档里成孤儿、新船无码——本卡不处理，记 BACKLOG（出库时可迁码，归 N3）。
 - 删除的船条目会累积；条目极小，本卡不清理，记 BACKLOG。

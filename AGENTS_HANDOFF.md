@@ -20,7 +20,7 @@
 - 动共享文件前核对变化；不以旧职责表当实时锁。
 - 红外返修 `grok/missile-authority-ir` / Claude：[发射链卡](docs/ai/tasks/2026-10-14-ir-launch-chain-claude.md)。HUD 原因显示 + TAOV 冷目标热度修复；运行待验。
 
-- 写卡/审查/合并 / Claude Opus（2026-10-16 派单）：Grok 4.6 = EW-03 实测→EW-06/R6/EW-09/K2 游戏项→FX-02 8①④⑤→N1，本轮不部署（FX-02/FX-03 合后统一部署）；Grok 4.7 甲 = VS-01、FX-03 返修→TEST-01→TEST-02；Grok 4.7 乙 = EW-07→N0→EW-10 返修→EW-11→W1。待审：EW-14（Fable）、FX-02 专责（Astra）。合并顺序 FX-02→FX-03→OP-01；N0 在 EW-07 后。
+- 写卡/审查/合并 / Claude Opus（2026-10-16 派单）：Grok 4.6 = EW-03 实测→EW-06/R6/EW-09/K2 游戏项→FX-02 8①④⑤→N1，本轮不部署；Grok 4.7 甲 = VS-01、FX-03 返修→TEST-01→TEST-02；**Grok 4.7 乙已推待 Opus 复审**：EW-07 `46c9cb49`、N0 `fa491281`（重叠 `NavalFcSlewBridgeInner`+复制 `LoadedChunkScan`）、EW-10 `b047755d`、EW-11 `6f78756d`（单位 unset，运行待验）、W1 `a565144f`。均未部署。合并顺序仍 N0 在 EW-07 后。待审另：EW-14（Fable）、FX-02（Astra）。
 
 ## 运行/发布基线
 - 三包身份与协议：[deploy-log](docs/ai/deploy-log.md)，核对 [G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md)。
@@ -32,9 +32,9 @@
 任务卡写明 owner/基线/文件范围；文件交接不是互斥锁。
 
 ## 最近结果（最多 3 条）
+- 2026-10-16：Grok 4.7 乙已推 EW-07/N0/EW-10 必改、EW-11 基准（单位 unset）、W1 契约；compile 过；游戏项运行待验。未部署。
 - 2026-10-16：FX-01/OP-01 Grok：`9532c5e`/`114d4bb` compile 过；测试包 `ca26eac` 仅 EW-TEST-FX01；PASS 3235+6；游戏引爆未运行。未部署三包。
 - 2026-10-15：R6 `28dc557` 已合 integrate、未部署三包；隔离旧档已读入。EW-12 无新类加载崩溃。
-- 2026-10-15：Grok C 填 EW-02 第 6 段第 7 步（身份行+F3+C）。船坞截图仍缺。R0 四格待用户进游戏。
 
 ## 去哪里查
 - 经验：[索引](工作经验/INDEX.md)。旧交接：[归档说明](docs/ai/ARCHIVE.md)。
