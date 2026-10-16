@@ -18,6 +18,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import rbasamoyai.createbigcannons.munitions.AbstractCannonProjectile;
 import rbasamoyai.createbigcannons.munitions.ProjectileContext;
 import rbasamoyai.createbigcannons.munitions.big_cannon.AbstractBigCannonProjectile;
+import rbasamoyai.createbigcannons.munitions.big_cannon.FuzedBigCannonProjectile;
 
 import java.lang.reflect.Method;
 
@@ -30,28 +31,14 @@ import java.lang.reflect.Method;
 @Mixin(value = AbstractBigCannonProjectile.class, remap = false)
 public abstract class MixinAbstractBigCannonProjectile {
 
-    private static Method DETONATE_POS;
+    /** {@code FuzedBigCannonProjectile#detonate(Position)}：公共基类上解析一次，按虚调用分派到各子类。 */
+    private static volatile Method DETONATE_POS;
+    private static volatile boolean DETONATE_LOOKED;
 
-    @Inject(method = "calculateBlockPenetration", at = @At("HEAD"), remap = false)
-    private void radaraddon$ourFxEnter(
-            ProjectileContext projectileContext,
-            BlockState state,
-            BlockHitResult blockHitResult,
-            CallbackInfoReturnable<AbstractCannonProjectile.ImpactResult> cir
-    ) {
-        com.yourname.radaraddon.munitions.WeaponFxGate.enterOurFx((AbstractBigCannonProjectile) (Object) this);
-    }
-
-    @Inject(method = "calculateBlockPenetration", at = @At("RETURN"), remap = false)
-    private void radaraddon$ourFxLeave(
-            ProjectileContext projectileContext,
-            BlockState state,
-            BlockHitResult blockHitResult,
-            CallbackInfoReturnable<AbstractCannonProjectile.ImpactResult> cir
-    ) {
-        com.yourname.radaraddon.munitions.WeaponFxGate.leaveOurFx((AbstractBigCannonProjectile) (Object) this);
-    }
-
+    /**
+     * 唯一的 HEAD：先置本发弹的弱火门（置位、不计数），弹药库分支取消前先复位；
+     * 正常走完由 RETURN 复位。另一个织入在 RETURN 取消时，下一发进 HEAD 会重新置位。
+     */
     @Inject(method = "calculateBlockPenetration", at = @At("HEAD"), cancellable = true, remap = false)
     private void radaraddon$magazineHit(
             ProjectileContext projectileContext,
@@ -60,7 +47,7 @@ public abstract class MixinAbstractBigCannonProjectile {
             CallbackInfoReturnable<AbstractCannonProjectile.ImpactResult> cir
     ) {
         AbstractBigCannonProjectile self = (AbstractBigCannonProjectile) (Object) this;
-        com.yourname.radaraddon.munitions.WeaponFxGate.enterOurFx(self);
+        com.yourname.radaraddon.munitions.WeaponFxGate.beginBigShellContact(self);
         if (state == null || blockHitResult == null) return;
         if (!state.is(RadarAddonMod.AMMO_MAGAZINE.get())) return;
 
@@ -72,6 +59,7 @@ public abstract class MixinAbstractBigCannonProjectile {
         if (!(be instanceof MagazineBlockEntity mag)) return;
         MagazineBlockEntity c = mag.getController();
         if (c == null || c.isDetonated()) {
+            com.yourname.radaraddon.munitions.WeaponFxGate.endBigShellContact();
             cir.setReturnValue(new AbstractCannonProjectile.ImpactResult(
                     AbstractCannonProjectile.ImpactResult.KinematicOutcome.STOP, false));
             return;
@@ -87,15 +75,29 @@ public abstract class MixinAbstractBigCannonProjectile {
                             + " hit=" + pos
                             + " ent=" + self.getClass().getSimpleName());
         }
-        c.applyDamage(dmg, "cbc_big@" + pos + " " + self.getClass().getSimpleName());
+        try {
+            c.applyDamage(dmg, "cbc_big@" + pos + " " + self.getClass().getSimpleName());
 
-        // 取消穿透会跳过 Fuzed.onImpact；对爆破弹补一次 detonate（爆炸钩子再扣血）
-        if (isExplosiveShell(self)) {
-            tryDetonateAt(self, blockHitResult.getLocation());
+            // 取消穿透会跳过 Fuzed.onImpact；对爆破弹补一次 detonate（爆炸钩子再扣血）
+            if (isExplosiveShell(self)) {
+                tryDetonateAt(self, blockHitResult.getLocation());
+            }
+        } finally {
+            com.yourname.radaraddon.munitions.WeaponFxGate.endBigShellContact();
         }
 
         cir.setReturnValue(new AbstractCannonProjectile.ImpactResult(
                 AbstractCannonProjectile.ImpactResult.KinematicOutcome.STOP, false));
+    }
+
+    @Inject(method = "calculateBlockPenetration", at = @At("RETURN"), remap = false)
+    private void radaraddon$ourFxLeave(
+            ProjectileContext projectileContext,
+            BlockState state,
+            BlockHitResult blockHitResult,
+            CallbackInfoReturnable<AbstractCannonProjectile.ImpactResult> cir
+    ) {
+        com.yourname.radaraddon.munitions.WeaponFxGate.endBigShellContact();
     }
 
     private static boolean isExplosiveShell(AbstractBigCannonProjectile self) {
@@ -110,27 +112,30 @@ public abstract class MixinAbstractBigCannonProjectile {
     }
 
     private static void tryDetonateAt(AbstractBigCannonProjectile self, Vec3 hit) {
+        if (!(self instanceof FuzedBigCannonProjectile)) return;
         try {
-            if (DETONATE_POS == null) {
-                Class<?> c = self.getClass();
-                while (c != null && c != Object.class) {
-                    for (Method m : c.getDeclaredMethods()) {
-                        if (!m.getName().equals("detonate") || m.getParameterCount() != 1) continue;
-                        if (Position.class.isAssignableFrom(m.getParameterTypes()[0])) {
-                            m.setAccessible(true);
-                            DETONATE_POS = m;
-                            break;
-                        }
-                    }
-                    if (DETONATE_POS != null) break;
-                    c = c.getSuperclass();
-                }
-            }
-            if (DETONATE_POS != null) {
-                DETONATE_POS.invoke(self, hit);
+            Method m = detonateMethod();
+            if (m != null) {
+                m.invoke(self, hit);
             }
         } catch (Throwable t) {
-            MagazineDiagLog.anomaly("CBC", "big shell detonate failed: " + t.getMessage());
+            MagazineDiagLog.anomaly("CBC", "big shell detonate failed: " + t);
         }
+    }
+
+    /** 只认 CBC 公共基类声明的那个抽象方法；子类/其它类第一次先到也不会把缓存钉在自己类上。 */
+    private static Method detonateMethod() {
+        if (!DETONATE_LOOKED) {
+            Method m = null;
+            try {
+                m = FuzedBigCannonProjectile.class.getDeclaredMethod("detonate", Position.class);
+                m.setAccessible(true);
+            } catch (Throwable t) {
+                m = null;
+            }
+            DETONATE_POS = m;
+            DETONATE_LOOKED = true;
+        }
+        return DETONATE_POS;
     }
 }
