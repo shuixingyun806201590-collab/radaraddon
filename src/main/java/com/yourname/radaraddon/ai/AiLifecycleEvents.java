@@ -15,5 +15,6 @@ public final class AiLifecycleEvents {
 	public static void onStopped(ServerStoppedEvent event) {
 		BvrAirGhost.clearAll();
 		AiMissileShip.clearAll();
+		com.yourname.radaraddon.munitions.AiCombatMass.clearAll();
 	}
 }

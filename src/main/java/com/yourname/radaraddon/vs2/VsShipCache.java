@@ -64,6 +64,11 @@ public class VsShipCache {
                     SensorAiLease.release(id);
                     com.yourname.radaraddon.ai.AiRwrSense.releaseShip(id);
                     com.yourname.radaraddon.ai.AiRadarEvade.releaseShip(id);
+                    // 船已从 VS 船表消失（删除/回收）。整表突然变空多半是查询失败，不清 AI 等效质量账。
+                    // 只缺坐标的船还在船表里，也不清。
+                    if (!map.isEmpty() && VS2ReflectionHelper.getShipById(level, id) == null) {
+                        com.yourname.radaraddon.munitions.AiCombatMass.clear(id);
+                    }
                 }
             }
         }
