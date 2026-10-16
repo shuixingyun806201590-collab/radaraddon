@@ -1,0 +1,12 @@
+{
+  "asset": "ww2_mine_anchor",
+  "cuboids": 9,
+  "java_parts": 12,
+  "bounds_m_xyz": [
+    0.875,
+    0.4125,
+    0.825
+  ],
+  "checks": "PASS positive volume, hierarchy, opaque UV, embedded texture, OBJ vertices, Java reflected Euler transforms",
+  "runtime": "NOT_RUN Blockbench GUI / Minecraft; visual assets only"
+}

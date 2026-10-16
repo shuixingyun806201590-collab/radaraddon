@@ -1,0 +1,12 @@
+{
+  "asset": "mk62_quickstrike",
+  "cuboids": 253,
+  "java_parts": 265,
+  "bounds_m_xyz": [
+    0.31996581848691275,
+    2.200625,
+    0.35060790924345636
+  ],
+  "checks": "PASS positive volume, hierarchy, opaque UV, embedded texture, OBJ vertices, Java reflected Euler transforms",
+  "runtime": "NOT_RUN Blockbench GUI / Minecraft; visual assets only"
+}
