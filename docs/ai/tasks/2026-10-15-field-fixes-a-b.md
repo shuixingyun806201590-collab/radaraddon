@@ -59,15 +59,35 @@
 9. 日志无新异常堆栈（`workspace.py log` 摘要）。
 
 ## 5 自检（执行者勾）
-- [x] 编译输出已贴 ｜ [x] 测试数已贴（作者侧 `9532c5e` PASS 3186；本轮指令只 `compileJava`）｜ [x] 游戏内 3–8 每项"已验 / 未运行（原因）"
+- [x] 编译输出已贴 ｜ [x] 测试数已贴（合后树 PASS 3235 + 协议 7；drops PASS 6）｜ [x] 游戏内 A 支各项已填（引爆未运行，见第 6 段）
 
 ## 6 结果（执行者填）
-执行：Grok 4.6 / xhigh。独立 worktree，未改功能、未部署三包、未推送 `fx-test` / 未把 A 合进 `integrate-20261014`。编译未改任何源码。
+执行：Grok 4.6 / xhigh。独立 worktree，未改功能、未部署三包、未推送 `fx-test` / `integrate-*`。编译未改任何源码。
 
-### 本轮（A `9532c5e`，2026-10-16）
+### 本轮（测试包 `ca26eac` = `cd17eec`+`114d4bb`，2026-10-16 Grok 4.6）
+用户指定把 `op01-backface@114d4bb`（已含 A `9532c5e`）合到当时的 `integrate-20261014@cd17eec` 打测试包；**不推送**。Opus 随后已把 A 单独合进 `03d7cca`（见卡头）；本包仍是 `cd17eec`+`114d4bb`，只进 `EW-TEST-FX01`。
+
+**编译（A 合整合线前最后一次）**：`D:/5-fx-blast` detach `9532c5ef9b33e798ec0b12132c8b4d840fd5b709` `./gradlew compileJava --offline --rerun-tasks`：`BUILD SUCCESSFUL in 57s`，77 警告，无编译修复。末行与下段 58s 记录同型（`initServerLevelAccess` 弃用注 + 77 警告）。
+
+**测试包**：`D:/5-fx-test` 本地分支 `fx-test` 重置 `cd17eec` 后 merge `114d4bb` → `ca26eac9db02`（parents `cd17eec` `114d4bb`）。merge-tree 无冲突。`./gradlew reobfJar --offline` 含 `sealCores`：`BUILD SUCCESSFUL in 3m 4s`。产物 `early-warning-1.0.0.jar` 58533976 字节 SHA256 `9B1EC173DB4E090C2BE72B66845077F3C12371BB8B22951D90F484EAD69B610B`。`radaraddon/build.properties`：`version=1.0.0` `commit=ca26eac9db02` `dirty=false` `built=2026-10-16T01:29:48.816068Z`。`MunitionNetwork VERSION="7"`。已覆盖 `D:/5-tests/FX01-instance/mods/early-warning-1.0.0.jar`。三包未写。
+
+**桩测**（合后树 `D:/5-fx-test`）：
+```
+PASS 3235 actual-job/math/codec assertions; cells=1653 upper/lower=1.0144364422268852 front/back=4.32446615564503
+PASS munition network contract: protocol 7, message 1 = BackfaceFxPacket
+PASS 6 destruction drops
+```
+
+**A 支游戏项**（`EW-TEST-FX01`，日志 `Early Warning 1.0.0 build=ca26eac9db02 dirty=false protocols main=356 eo=4 munition=7 …`，09:44:11）。铁垫/4 层墙/3 层/8 层/舱内玻璃羊毛木板铁+村民已刷（截图 `D:/5-tests/FX01-instance/screenshots/2026-10-16_09.48.57.png`、`09.50.54.png`）。`/summon radaraddon:bombtanshe`/`agm_1tanshe` 实体出现，但 `/radar_destruction status` `jobs=0 submitted=0 finished=0 applied=0`，无 `[weapon-destruction] blast` 行。命令召唤箭无 `shoot()` 速度；炸弹 `inGround` 路径 `discard` 不引爆。挂架发射未做。
+- 直击外露面必留坑：未运行（召唤未产生破坏任务；墙完好）
+- 坑半径随威力变大：未运行（同上）
+- 厚叠层越厚越难打穿：未运行（8 层已刷，未引爆）
+- 日志 `jet=`/`peak=`/`sub=`：未运行（无 blast 行）
+
+### 上轮（A `9532c5e` 编译，2026-10-16）
 - A：`D:/5-fx-blast` detach `fix-blast-20261015@9532c5ef9b33e798ec0b12132c8b4d840fd5b709`（干净，无编译修复）
 - B：仍在整合线（含 `87e1afd`）。本轮未再编 B。
-- 本轮指令：只 `compileJava --offline`。未重跑 destruction 测试、未打测试包、未合整合线。`origin/integrate-20261014` 仍为 `cd17eec`（`9532c5e` 不是祖先）。
+- 本轮指令：只 `compileJava --offline`。未重跑 destruction 测试、未打测试包、未合整合线。当时 `origin/integrate-20261014` 仍为 `cd17eec`（`9532c5e` 不是祖先）。
 
 A `D:/5-fx-blast@9532c5e` `./gradlew compileJava --offline` 末行：
 
