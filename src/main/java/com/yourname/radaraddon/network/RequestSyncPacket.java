@@ -34,12 +34,17 @@ public class RequestSyncPacket {
             var sender = ctx.get().getSender();
             if (sender == null) return;
             var level = sender.serverLevel();
+            // 先节流，再做任何世界访问
+            if (!NetworkPacketThrottle.allowRequestSync(sender, pkt.pos, level.getGameTime(), 10L)) return;
             BlockEntity be = lookupSensor(sender, pkt.pos);
             if (be == null && sender.containerMenu instanceof com.yourname.radaraddon.menu.AirborneRadarMenu openMenu) {
                 BlockPos real = openMenu.getBlockPos();
                 if (real != null && !real.equals(pkt.pos)) be = lookupSensor(sender, real);
             }
-            if (be == null && Math.abs(pkt.pos.getX()) < 100_000 && Math.abs(pkt.pos.getZ()) < 100_000) {
+            // 兜底 getBlockEntity：只在已加载区块、且坐标本身在玩家可操作距离内（不远程拉块）
+            if (be == null && Math.abs(pkt.pos.getX()) < 100_000 && Math.abs(pkt.pos.getZ()) < 100_000
+                    && level.hasChunkAt(pkt.pos)
+                    && NetworkGuards.allowSensorC2S(sender, pkt.pos)) {
                 try {
                     be = level.getBlockEntity(pkt.pos);
                 } catch (Throwable t) {
@@ -61,7 +66,6 @@ public class RequestSyncPacket {
                     sender, sender.level(), be.getBlockPos(), NetworkGuards.SENSOR_WATCH_RANGE)
                     || NetworkGuards.allowSensorC2S(sender, pkt.pos);
             if (!near) return;
-            if (!NetworkPacketThrottle.allowRequestSync(sender, pkt.pos, level.getGameTime(), 10L)) return;
             if (be instanceof TrackingRadarBlockEntity radar) {
                 radar.syncToPlayer(sender);
             } else if (be instanceof CoordinateDesignatorBlockEntity designator) {

@@ -31,6 +31,7 @@ public class FireBlockEntity extends BlockEntity {
 	private static final float FEED_HEAT = 0.012f;
 	private static final int CRACK_ADDED = 4;
 	private static final int FORCE_CHAR_TICKS = 40;
+	private static long nextDamageFailLogMs;
 
 	private static final Block SCORCHEDSTONE;
 	private static final Block[] PRODUCTS;
@@ -185,8 +186,13 @@ public class FireBlockEntity extends BlockEntity {
 		}
 		try {
 			com.yourname.radaraddon.destruction.WeaponDestructionService.damageCell(sl, fuel, added, false);
-		} catch (Throwable ignored) {
-			com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("Fire material damage could not be queued at {}", fuel);
+		} catch (Throwable t) {
+			long now = System.currentTimeMillis();
+			if (now >= nextDamageFailLogMs) {
+				nextDamageFailLogMs = now + 10_000L;
+				com.yourname.radaraddon.RadarAddonMod.LOGGER.error(
+						"Fire material damage could not be queued at {} ({}); further failures muted 10s", fuel, fuelState, t);
+			}
 		}
 	}
 

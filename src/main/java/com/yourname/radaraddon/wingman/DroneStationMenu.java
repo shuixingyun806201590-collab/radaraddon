@@ -3,6 +3,7 @@ package com.yourname.radaraddon.wingman;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.network.NetworkGuards;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -41,6 +42,14 @@ public class DroneStationMenu extends AbstractContainerMenu {
 	@Override
 	public ItemStack quickMoveStack(Player p, int i) {
 		return ItemStack.EMPTY;
+	}
+
+	@Override
+	public void removed(Player p) {
+		super.removed(p);
+		if (p instanceof ServerPlayer sp) {
+			WingmanPilotIndex.closeStation(sp.getUUID(), blockPos);
+		}
 	}
 
 	@Override

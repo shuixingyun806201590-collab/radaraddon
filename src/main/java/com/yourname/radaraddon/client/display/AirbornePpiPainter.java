@@ -26,6 +26,11 @@ public final class AirbornePpiPainter {
 
     private AirbornePpiPainter() {}
 
+    /** 断线/退档：BlockPos 键在新存档无意义，全部丢弃。 */
+    public static void clearAll() {
+        LAST_HDG.clear();
+    }
+
     public static void paint(PixelCanvas c, SensorFeedCache.AirborneFeed f) {
         paint(c, f, false);
     }

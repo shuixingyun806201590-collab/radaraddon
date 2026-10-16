@@ -38,6 +38,8 @@ public class Groundmissile1chennelProcedure {
 				BlockState _bs = world.getBlockState(_bp);
 				if (_blockEntity != null)
 					_blockEntity.getPersistentData().putBoolean("\u9501\u5B9A\u6A21\u5F0F", true);
+				if (_blockEntity != null)
+					_blockEntity.setChanged();
 				if (world instanceof Level _level)
 					_level.sendBlockUpdated(_bp, _bs, _bs, 3);
 			}
@@ -47,6 +49,8 @@ public class Groundmissile1chennelProcedure {
 				BlockState _bs = world.getBlockState(_bp);
 				if (_blockEntity != null)
 					_blockEntity.getPersistentData().putBoolean("\u5750\u6807\u6A21\u5F0F", false);
+				if (_blockEntity != null)
+					_blockEntity.setChanged();
 				if (world instanceof Level _level)
 					_level.sendBlockUpdated(_bp, _bs, _bs, 3);
 			}
@@ -56,6 +60,8 @@ public class Groundmissile1chennelProcedure {
 				BlockState _bs = world.getBlockState(_bp);
 				if (_blockEntity != null)
 					_blockEntity.getPersistentData().putString("\u9891\u9053", ((entity instanceof LivingEntity _livEnt ? _livEnt.getMainHandItem() : ItemStack.EMPTY).getOrCreateTag().getString("\u9891\u9053")));
+				if (_blockEntity != null)
+					_blockEntity.setChanged();
 				if (world instanceof Level _level)
 					_level.sendBlockUpdated(_bp, _bs, _bs, 3);
 			}
@@ -82,6 +88,8 @@ public class Groundmissile1chennelProcedure {
 								((entity instanceof LivingEntity _livEnt ? _livEnt.getMainHandItem() : ItemStack.EMPTY).getOrCreateTag().getDouble("x\u5750\u6807")
 										+ Mth.nextInt(RandomSource.create(), (int) (0 - (entity instanceof LivingEntity _livEnt ? _livEnt.getMainHandItem() : ItemStack.EMPTY).getOrCreateTag().getDouble("offsetsX")),
 												(int) ((entity instanceof LivingEntity _livEnt ? _livEnt.getMainHandItem() : ItemStack.EMPTY).getOrCreateTag().getDouble("offsetsX")))));
+					if (_blockEntity != null)
+						_blockEntity.setChanged();
 					if (world instanceof Level _level)
 						_level.sendBlockUpdated(_bp, _bs, _bs, 3);
 				}
@@ -94,6 +102,8 @@ public class Groundmissile1chennelProcedure {
 								((entity instanceof LivingEntity _livEnt ? _livEnt.getMainHandItem() : ItemStack.EMPTY).getOrCreateTag().getDouble("y\u5750\u6807")
 										+ Mth.nextInt(RandomSource.create(), (int) (0 - (entity instanceof LivingEntity _livEnt ? _livEnt.getMainHandItem() : ItemStack.EMPTY).getOrCreateTag().getDouble("offsetsY")),
 												(int) ((entity instanceof LivingEntity _livEnt ? _livEnt.getMainHandItem() : ItemStack.EMPTY).getOrCreateTag().getDouble("offsetsY")))));
+					if (_blockEntity != null)
+						_blockEntity.setChanged();
 					if (world instanceof Level _level)
 						_level.sendBlockUpdated(_bp, _bs, _bs, 3);
 				}
@@ -106,6 +116,8 @@ public class Groundmissile1chennelProcedure {
 								((entity instanceof LivingEntity _livEnt ? _livEnt.getMainHandItem() : ItemStack.EMPTY).getOrCreateTag().getDouble("z\u5750\u6807")
 										+ Mth.nextInt(RandomSource.create(), (int) (0 - (entity instanceof LivingEntity _livEnt ? _livEnt.getMainHandItem() : ItemStack.EMPTY).getOrCreateTag().getDouble("offsetsX")),
 												(int) ((entity instanceof LivingEntity _livEnt ? _livEnt.getMainHandItem() : ItemStack.EMPTY).getOrCreateTag().getDouble("offsetsX")))));
+					if (_blockEntity != null)
+						_blockEntity.setChanged();
 					if (world instanceof Level _level)
 						_level.sendBlockUpdated(_bp, _bs, _bs, 3);
 				}
@@ -117,6 +129,8 @@ public class Groundmissile1chennelProcedure {
 					BlockState _bs = world.getBlockState(_bp);
 					if (_blockEntity != null)
 						_blockEntity.getPersistentData().putBoolean("\u5750\u6807\u6A21\u5F0F", true);
+					if (_blockEntity != null)
+						_blockEntity.setChanged();
 					if (world instanceof Level _level)
 						_level.sendBlockUpdated(_bp, _bs, _bs, 3);
 				}
@@ -126,6 +140,8 @@ public class Groundmissile1chennelProcedure {
 					BlockState _bs = world.getBlockState(_bp);
 					if (_blockEntity != null)
 						_blockEntity.getPersistentData().putBoolean("\u9501\u5B9A\u6A21\u5F0F", false);
+					if (_blockEntity != null)
+						_blockEntity.setChanged();
 					if (world instanceof Level _level)
 						_level.sendBlockUpdated(_bp, _bs, _bs, 3);
 				}

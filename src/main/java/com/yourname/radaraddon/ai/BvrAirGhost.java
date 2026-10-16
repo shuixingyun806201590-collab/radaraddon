@@ -56,7 +56,8 @@ public final class BvrAirGhost {
 
 	private static boolean shouldRun(ServerLevel sl, BlockPos pos, long myId, long gt) {
 		Long at = FIT_AT.get(myId);
-		if (at != null && gt - at < FIT_TTL) {
+		// gt < at：换存档后 gameTime 变小，旧缓存不能永久有效
+		if (at != null && gt >= at && gt - at < FIT_TTL) {
 			Byte f = FIT.get(myId);
 			return f != null && f == FIT_RUN;
 		}
@@ -79,13 +80,18 @@ public final class BvrAirGhost {
 		return n.contains(".ai_air.") || n.contains(".experimental_ai.AiAir");
 	}
 
-	public static void prune(ServerLevel sl) {
-		Iterator<Map.Entry<Long, FighterAirPilot>> it = PILOTS.entrySet().iterator();
+	/** FIT_AT 覆盖所有扫过的船（含 SKIP，那些不在 PILOTS 里） */
+	private static void prune(ServerLevel sl) {
+		Iterator<Map.Entry<Long, Long>> it = FIT_AT.entrySet().iterator();
 		while (it.hasNext()) {
 			long id = it.next().getKey();
+			if (WORLDS.get(id) != null && WORLDS.get(id) != sl) continue;
 			Long last = LAST_TICK.get(id);
-			if (WORLDS.get(id) == sl && (VS2ReflectionHelper.getLoadedShipById(sl, id) == null
-					|| last == null || sl.getGameTime() - last > FIT_TTL)) {
+			boolean gone = VS2ReflectionHelper.getLoadedShipById(sl, id) == null
+					&& VS2ReflectionHelper.getShipById(sl, id) == null;
+			boolean stale = last == null || sl.getGameTime() - last > FIT_TTL;
+			if (gone || stale) {
+				it.remove();
 				removePilot(id, sl);
 			}
 		}
@@ -106,5 +112,14 @@ public final class BvrAirGhost {
 
 	public static void closeAll() {
 		for (long id : WORLDS.keySet()) removePilot(id, WORLDS.get(id));
+	}
+
+	public static void clearAll() {
+		closeAll();
+		PILOTS.clear();
+		LAST_TICK.clear();
+		FIT_AT.clear();
+		FIT.clear();
+		WORLDS.clear();
 	}
 }

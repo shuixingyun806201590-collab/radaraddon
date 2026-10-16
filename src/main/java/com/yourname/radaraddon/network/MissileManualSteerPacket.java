@@ -55,6 +55,15 @@ public class MissileManualSteerPacket {
         ctx.get().enqueueWork(() -> {
             ServerPlayer player = ctx.get().getSender();
             if (player == null || !(player.level() instanceof ServerLevel sl)) return;
+            if (!pkt.clear) {
+                if (!Double.isFinite(pkt.dx) || !Double.isFinite(pkt.dy) || !Double.isFinite(pkt.dz)) return;
+                // 改舵只对自己当前跟飞会话的那枚弹生效
+                if (!player.getPersistentData().getBoolean("missile_chase_cam")
+                        || !player.getPersistentData().contains("missile_chase_eid")
+                        || player.getPersistentData().getInt("missile_chase_eid") != pkt.entityId) {
+                    return;
+                }
+            }
             Entity e = sl.getEntity(pkt.entityId);
             if (e == null || !e.isAlive()) {
                 if (!pkt.clear) {
@@ -75,7 +84,6 @@ public class MissileManualSteerPacket {
                 LaserSpotGuidance.clearManualAim(e);
                 return;
             }
-            if (!Double.isFinite(pkt.dx) || !Double.isFinite(pkt.dy) || !Double.isFinite(pkt.dz)) return;
             LaserSpotGuidance.setManualAim(e, pkt.dx, pkt.dy, pkt.dz);
             MissileChaseChunkSupport.setSessionAim(player.getUUID(), pkt.dx, pkt.dy, pkt.dz);
         });

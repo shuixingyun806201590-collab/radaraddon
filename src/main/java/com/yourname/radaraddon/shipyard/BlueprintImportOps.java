@@ -9,6 +9,7 @@ import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VS2ShipOps;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -16,13 +17,16 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraftforge.network.PacketDistributor;
 
+import java.io.BufferedInputStream;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
 import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.zip.GZIPInputStream;
 
 /**
  * 单人导出 / 进服上传审查 / 按港口价支付放出。
@@ -35,6 +39,8 @@ public final class BlueprintImportOps {
     public static final long QUOTE_MS = 10L * 60L * 1000L;
     public static final long RATE_MS = 8_000L;
     public static final double LIVE_RANGE = 192.0;
+    /** 上传 NBT 解压后的记账上限（防 gzip 炸弹）；原 readCompressed 不限额。 */
+    public static final long MAX_NBT_ACCOUNT = 256L << 20;
 
     private static final Map<UUID, UploadSess> UPLOADS = new ConcurrentHashMap<>();
     private static final Map<UUID, QuoteSess> QUOTES = new ConcurrentHashMap<>();
@@ -116,6 +122,11 @@ public final class BlueprintImportOps {
         VS2ShipOps.LocatedShip loc = locateLive(player, shipId);
         if (loc == null) {
             fail(player, "live", "没有对准已加载的船体，或离得太远");
+            return;
+        }
+        // 快照会拆装襟翼/炮台（改动世界），必须先确认能主张该船
+        if (!canOwn(player, shipId)) {
+            fail(player, "live", "不是你的船，无法审查（请先在 myship 绑定或认领）");
             return;
         }
         LAST_REVIEW.put(player.getUUID(), now);
@@ -300,7 +311,7 @@ public final class BlueprintImportOps {
         }
         CompoundTag tag;
         try {
-            tag = NbtIo.readCompressed(new ByteArrayInputStream(raw));
+            tag = readCompressedLimited(raw);
         } catch (Exception e) {
             reject(player, s.name, "无法读取 NBT");
             return;
@@ -447,6 +458,29 @@ public final class BlueprintImportOps {
         RadarAddonNetwork.INSTANCE.send(
                 PacketDistributor.PLAYER.with(() -> player),
                 new BlueprintImportResultPacket(ok, quoteId, price, blocks, name, reasons));
+    }
+
+    /** 与 {@link NbtIo#readCompressed} 同格式，但带记账上限，超限抛异常。 */
+    private static CompoundTag readCompressedLimited(byte[] raw) throws java.io.IOException {
+        try (DataInputStream in = new DataInputStream(new BufferedInputStream(
+                new GZIPInputStream(new ByteArrayInputStream(raw))))) {
+            return NbtIo.read(in, new NbtAccounter(MAX_NBT_ACCOUNT));
+        }
+    }
+
+    /** 玩家下线：丢弃其上传中/报价中的大蓝图。 */
+    public static void forgetPlayer(UUID playerId) {
+        if (playerId == null) return;
+        UPLOADS.remove(playerId);
+        QUOTES.remove(playerId);
+    }
+
+    /** 服务端停止：单人切换存档时不得带走上一个世界的报价。 */
+    public static void clearAll() {
+        UPLOADS.clear();
+        QUOTES.clear();
+        LAST_UPLOAD.clear();
+        LAST_REVIEW.clear();
     }
 
     public static byte[] compress(CompoundTag tag) throws Exception {

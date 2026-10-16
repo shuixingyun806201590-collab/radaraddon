@@ -276,7 +276,7 @@ public final class FighterAirPilot {
 			return;
 		}
 		tickCounter++;
-		if ((tickCounter & 19) == 0) {
+		if (tickCounter % 20 == 0) {
 			AiFarKeep.touch(sl, ship, myId, worldPosition);
 			SensorIdlePower.wakeAiShip(sl, myId);
 		}

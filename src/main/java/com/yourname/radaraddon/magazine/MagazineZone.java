@@ -45,6 +45,17 @@ public final class MagazineZone {
         protected void onContentsChanged(int slot) {
             dirty = true;
         }
+
+        @Override
+        public CompoundTag serializeNBT() {
+            return MagazineStackNbt.writeCounts(this, super.serializeNBT());
+        }
+
+        @Override
+        public void deserializeNBT(CompoundTag nbt) {
+            super.deserializeNBT(nbt);
+            MagazineStackNbt.readCounts(this, nbt);
+        }
     };
 
     public int hp = MagazineConfig.HP_PER_BLOCK;

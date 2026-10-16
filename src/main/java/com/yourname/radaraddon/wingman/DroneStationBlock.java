@@ -99,7 +99,6 @@ public class DroneStationBlock extends BaseEntityBlock {
 	public static void openGui(ServerPlayer sp, BlockPos pos) {
 		if (sp == null || pos == null) return;
 		if (!(sp.level().getBlockEntity(pos) instanceof DroneStationBlockEntity station)) return;
-		station.onOpen(sp);
 		NetworkHooks.openScreen(sp, new MenuProvider() {
 			@Override
 			public Component getDisplayName() {
@@ -111,6 +110,8 @@ public class DroneStationBlock extends BaseEntityBlock {
 				return new DroneStationMenu(id, inv, pos);
 			}
 		}, buf -> buf.writeBlockPos(pos));
+		// openScreen 会先关旧界面（removed → closeStation），登记必须在其后
+		station.onOpen(sp);
 	}
 
 	@Override
@@ -120,6 +121,7 @@ public class DroneStationBlock extends BaseEntityBlock {
 			for (LoyalWingmanEntity wm : DroneStationIndex.findAll(sl, pos)) {
 				wm.beginCrash("station");
 			}
+			WingmanPilotIndex.forgetStation(pos);
 		}
 		super.onRemove(state, level, pos, newState, isMoving);
 	}
@@ -136,5 +138,10 @@ public class DroneStationBlock extends BaseEntityBlock {
 				return new AirborneFcrMenu(id, pos);
 			}
 		}, buf -> buf.writeBlockPos(pos));
+		// 关站台界面时已 closeStation；火控界面仍算在这座站上
+		if (sp.level().getBlockEntity(pos) instanceof DroneStationBlockEntity be
+				&& WingmanPilotIndex.localPodOf(sp.getUUID()) == null) {
+			WingmanPilotIndex.openStation(sp.getUUID(), pos, be.getBoundWingman());
+		}
 	}
 }

@@ -44,14 +44,17 @@ public class ExitBatteryTelescopePacket {
             ServerPlayer sender = c.getSender();
             if (sender != null) {
                 BatteryTelescopeBridge.releasePlayer(sender.getUUID());
-                if (sender.level() instanceof ServerLevel sl) {
+                // 只读已加载区块（release 本身只放发送者自己）
+                if (sender.level() instanceof ServerLevel sl && sl.hasChunkAt(pkt.telescopePos)) {
                     BlockEntity be = sl.getBlockEntity(pkt.telescopePos);
                     if (be instanceof BatteryTelescopeBlockEntity tel) {
                         tel.release(sender.getUUID());
                     }
                 }
-                sender.setYRot(pkt.bodyYaw);
-                sender.setXRot(pkt.bodyPitch);
+                if (Float.isFinite(pkt.bodyYaw) && Float.isFinite(pkt.bodyPitch)) {
+                    sender.setYRot(pkt.bodyYaw);
+                    sender.setXRot(pkt.bodyPitch);
+                }
             } else {
                 SafeClientDispatch.run("exitBatteryTelescope", ExitBatteryTelescopePacket.class, pkt);
             }

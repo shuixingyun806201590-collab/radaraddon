@@ -84,7 +84,11 @@ public class VS2ReflectionHelper {
 
     // ServerLevel 接口注入
     private static Method m_serverLevelGetShipWorld;
-    private static Method m_shipWorldGetAllShips;
+    /**
+     * 按具体类缓存：单人时客户端 ShipWorld 与服务端 ShipWorld（及其 loadedShips 容器）是不同类，
+     * 共用一个 Method 会让先缓存的一侧把另一侧打成 IllegalArgumentException → 永久 null。
+     */
+    private static final ConcurrentHashMap<Class<?>, Method> SW_GET_ALL_SHIPS = new ConcurrentHashMap<>();
 
     public static boolean isVS2Present() {
         init();
@@ -170,8 +174,8 @@ public class VS2ReflectionHelper {
     private static Method m_vsGetShipManagingPosClient;
     /** VS 2.3：getShipObjectManagingPos(ServerLevel, Vec3i) → LoadedServerShip / ShipObjectServer */
     private static Method m_vsGetShipObjectManagingPosServer;
-    private static Method m_shipWorldGetLoadedShips;
-    private static Method m_loadedShipsGetById;
+    private static final ConcurrentHashMap<Class<?>, Method> SW_GET_LOADED_SHIPS = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<Class<?>, Method> LOADED_SHIPS_GET_BY_ID = new ConcurrentHashMap<>();
     private static Method m_levelGetShipWorld;
     private static Method m_getRenderTransform;
     private static Method m_getVsPipeline;
@@ -1218,12 +1222,8 @@ public class VS2ReflectionHelper {
 
     private static void appendShipsFromWorld(Object shipWorld, List<Object> list) throws Exception {
         if (shipWorld == null) return;
-        if (m_shipWorldGetAllShips == null) {
-            m_shipWorldGetAllShips = shipWorld.getClass().getMethod("getAllShips");
-        }
-        if (m_shipWorldGetAllShips != null) {
-            appendShips(m_shipWorldGetAllShips.invoke(shipWorld), list);
-        }
+        Method getAll = classMethod(SW_GET_ALL_SHIPS, shipWorld.getClass(), "getAllShips");
+        appendShips(getAll.invoke(shipWorld), list);
     }
 
     @SuppressWarnings("unchecked")
@@ -1421,15 +1421,10 @@ public class VS2ReflectionHelper {
         try {
             Object world = invokeShipObjectWorld(level);
             if (world == null) return null;
-            if (m_shipWorldGetLoadedShips == null) {
-                m_shipWorldGetLoadedShips = world.getClass().getMethod("getLoadedShips");
-            }
-            Object loaded = m_shipWorldGetLoadedShips.invoke(world);
+            Object loaded = classMethod(SW_GET_LOADED_SHIPS, world.getClass(), "getLoadedShips").invoke(world);
             if (loaded == null) return null;
-            if (m_loadedShipsGetById == null) {
-                m_loadedShipsGetById = loaded.getClass().getMethod("getById", long.class);
-            }
-            Object found = m_loadedShipsGetById.invoke(loaded, shipId);
+            Object found = classMethod(LOADED_SHIPS_GET_BY_ID, loaded.getClass(), "getById", long.class)
+                    .invoke(loaded, shipId);
             if (found instanceof java.util.Optional<?> opt) {
                 found = opt.orElse(null);
             }
@@ -1437,6 +1432,16 @@ public class VS2ReflectionHelper {
         } catch (Throwable ignored) {
             return null;
         }
+    }
+
+    private static Method classMethod(Map<Class<?>, Method> cache, Class<?> owner, String name,
+                                      Class<?>... params) throws NoSuchMethodException {
+        Method m = cache.get(owner);
+        if (m == null) {
+            m = owner.getMethod(name, params);
+            cache.put(owner, m);
+        }
+        return m;
     }
 
     private static Object invokeShipObjectWorld(Level level) {

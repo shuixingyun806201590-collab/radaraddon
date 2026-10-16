@@ -5,9 +5,9 @@ import com.yourname.radaraddon.VirtualTargetRegistry;
 import com.yourname.radaraddon.block.entity.TrackingRadarBlockEntity;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VsShipCache;
+import com.yourname.radaraddon.world.ExistingBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.Map;
@@ -49,28 +49,32 @@ public final class CarrierStrikeTarget {
             }
         }
 
-        // 2) 扫描附近 TrackingRadar BE（防注册漏）
+        // 2) 附近已加载区块里已存在的 TrackingRadar BE（防注册漏）。
+        // 原先按 4 格步长逐点 getBlockEntity：只覆盖 1/64 的格子、会补建 BE、未加载区块会被同步加载。
         int r = (int) Math.ceil(RADAR_SEARCH);
-        BlockPos.MutableBlockPos mut = new BlockPos.MutableBlockPos();
-        for (int dx = -r; dx <= r; dx += 4) {
-            for (int dy = -8; dy <= 16; dy += 4) {
-                for (int dz = -r; dz <= r; dz += 4) {
-                    mut.set(carrierPos.getX() + dx, carrierPos.getY() + dy, carrierPos.getZ() + dz);
-                    BlockEntity be = level.getBlockEntity(mut);
-                    if (!(be instanceof TrackingRadarBlockEntity tr)) continue;
-                    if (!tr.isLocked()) continue;
+        final long ownShip = carrierShip;
+        final long[] bestLock = {bestLockId};
+        final BlockPos[] bestPos = {bestRadar};
+        final double[] best = {bestDist};
+        ExistingBlockEntities.forEachBox(level,
+                carrierPos.getX() - r, carrierPos.getY() - 8, carrierPos.getZ() - r,
+                carrierPos.getX() + r, carrierPos.getY() + 16, carrierPos.getZ() + r,
+                be -> {
+                    if (!(be instanceof TrackingRadarBlockEntity tr)) return;
+                    if (!tr.isLocked()) return;
                     long lockId = tr.getLockedShipId();
-                    if (lockId == 0) continue;
-                    if (!isEligibleRadar(level, mut.immutable(), carrierShip, carrierWorld)) continue;
-                    double d = VsShipCache.getBlockWorldPos(level, mut).distanceToSqr(carrierWorld);
-                    if (d < bestDist) {
-                        bestDist = d;
-                        bestLockId = lockId;
-                        bestRadar = mut.immutable();
+                    if (lockId == 0) return;
+                    BlockPos at = tr.getBlockPos().immutable();
+                    if (!isEligibleRadar(level, at, ownShip, carrierWorld)) return;
+                    double d = VsShipCache.getBlockWorldPos(level, at).distanceToSqr(carrierWorld);
+                    if (d < best[0]) {
+                        best[0] = d;
+                        bestLock[0] = lockId;
+                        bestPos[0] = at;
                     }
-                }
-            }
-        }
+                });
+        bestLockId = bestLock[0];
+        bestRadar = bestPos[0];
 
         if (bestLockId == 0 || bestRadar == null) return Optional.empty();
         final long lockId = bestLockId;

@@ -157,6 +157,7 @@ final class NavalFcSlewBridgeInner {
         LAST_HARVEST.clear();
         LAST_LOAD.clear();
         AIMS.clear();
+        NavalFcPlotFxServer.clearAll();
     }
 
     private static void noteLive(Map<BlockPos, Long> map, ServerLevel sl, BlockPos pos) {

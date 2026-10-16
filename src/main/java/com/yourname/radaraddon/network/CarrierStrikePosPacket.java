@@ -45,10 +45,14 @@ public class CarrierStrikePosPacket {
             ServerPlayer player = ctx.get().getSender();
             if (player == null) return;
             if (!player.getPersistentData().getBoolean("carrier_rts_mode")) return;
+            // 只能指挥本次 RTS 会话绑定的那台指挥台
+            if (!player.getPersistentData().contains("carrier_rts_block")
+                    || player.getPersistentData().getLong("carrier_rts_block") != pkt.carrierPos.asLong()) {
+                return;
+            }
+            if (!NetworkGuards.isFiniteVec(pkt.x, pkt.y, pkt.z)) return;
             BlockEntity be = player.serverLevel().getBlockEntity(pkt.carrierPos);
             if (!(be instanceof CarrierBlockEntity carrier)) return;
-            boolean rts = player.getPersistentData().getBoolean("carrier_rts_mode");
-            if (!rts && !carrier.isPlayerInRange(player)) return;
 
             ServerLevel sl = player.serverLevel();
             CarrierSession s = CarrierSessionManager.forBlock(sl, pkt.carrierPos);

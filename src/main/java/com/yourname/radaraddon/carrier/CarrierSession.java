@@ -15,8 +15,10 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.TicketType;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.item.PrimedTnt;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.network.PacketDistributor;
@@ -50,6 +52,13 @@ public final class CarrierSession {
 
     /** 投弹点临时强加载区块（ESC 退出后玩家远离，否则实体刷不出来） */
     private final List<DropChunkLease> dropChunkLeases = new ArrayList<>();
+    /**
+     * 租约用自有票（不落盘）：setChunkForced 会写进 ForcedChunksSavedData，
+     * 关服时租约在内存里丢了就永久强加载；到期解强制还会误解玩家自己 /forceload 的块。
+     */
+    private static final TicketType<ChunkPos> DROP_TICKET = TicketType.create(
+            "radaraddon_carrier_drop", Comparator.comparingLong(ChunkPos::toLong));
+    private static final int DROP_TICKET_RADIUS = 2;
 
     private static final class DropChunkLease {
         final int cx, cz;
@@ -232,7 +241,7 @@ public final class CarrierSession {
     }
 
     public String spawnDeck(ServerPlayer player, ResourceLocation modelId, int count) {
-        releaseAllDropChunkLeases(player.serverLevel());
+        releaseAllDropChunkLeases(resolveLevel(player.server));
         clear();
         dropChunkLeases.clear();
         if (blockKey == null) boundBlock = null;
@@ -244,7 +253,7 @@ public final class CarrierSession {
     /** 航母方块：按方块朝向铺甲板（FACING = 舰艏方向）；若在 VS 船上则跟船运动 */
     public String spawnDeckFromBlock(ServerLevel level, BlockPos blockPos, Direction facing,
                                      ResourceLocation modelId, int count) {
-        releaseAllDropChunkLeases(level);
+        releaseAllDropChunkLeases(resolveLevel(level.getServer()));
         clear();
         dropChunkLeases.clear();
         boundBlock = blockPos.immutable();
@@ -445,7 +454,7 @@ public final class CarrierSession {
     }
 
     public String startTest(ServerPlayer player, ResourceLocation modelId, int count) {
-        releaseAllDropChunkLeases(player.serverLevel());
+        releaseAllDropChunkLeases(resolveLevel(player.server));
         clear();
         dropChunkLeases.clear();
         setupDeckFromPlayer(player);
@@ -3261,7 +3270,6 @@ public final class CarrierSession {
                 int tx = cx + dx;
                 int tz = cz + dz;
                 level.getChunk(tx, tz);
-                level.setChunkForced(tx, tz, true);
                 boolean found = false;
                 for (DropChunkLease lease : dropChunkLeases) {
                     if (lease.cx == tx && lease.cz == tz) {
@@ -3270,7 +3278,11 @@ public final class CarrierSession {
                         break;
                     }
                 }
-                if (!found) dropChunkLeases.add(new DropChunkLease(tx, tz, until));
+                if (!found) {
+                    ChunkPos cp = new ChunkPos(tx, tz);
+                    level.getChunkSource().addRegionTicket(DROP_TICKET, cp, DROP_TICKET_RADIUS, cp, true);
+                    dropChunkLeases.add(new DropChunkLease(tx, tz, until));
+                }
             }
         }
     }
@@ -3281,7 +3293,7 @@ public final class CarrierSession {
         for (int i = dropChunkLeases.size() - 1; i >= 0; i--) {
             DropChunkLease lease = dropChunkLeases.get(i);
             if (tick < lease.untilTick) continue;
-            level.setChunkForced(lease.cx, lease.cz, false);
+            unleaseChunk(level, lease);
             dropChunkLeases.remove(i);
             expired = true;
         }
@@ -3293,11 +3305,21 @@ public final class CarrierSession {
         if (dropChunkLeases.isEmpty()) return;
         if (level != null) {
             for (DropChunkLease lease : dropChunkLeases) {
-                level.setChunkForced(lease.cx, lease.cz, false);
+                unleaseChunk(level, lease);
             }
             reforceCarrierChunksIfRts(level);
         }
         dropChunkLeases.clear();
+    }
+
+    private static void unleaseChunk(ServerLevel level, DropChunkLease lease) {
+        ChunkPos cp = new ChunkPos(lease.cx, lease.cz);
+        level.getChunkSource().removeRegionTicket(DROP_TICKET, cp, DROP_TICKET_RADIUS, cp, true);
+    }
+
+    /** 关服：释放本会话的投弹区块票（在会话自己的维度上） */
+    public void releaseChunkLeases(MinecraftServer server) {
+        releaseAllDropChunkLeases(server != null ? resolveLevel(server) : null);
     }
 
     private void reforceCarrierChunksIfRts(ServerLevel level) {
@@ -4160,7 +4182,7 @@ public final class CarrierSession {
     }
 
     public void loadFleetNbt(ServerLevel level, BlockPos blockPos, Direction facing, CompoundTag root) {
-        releaseAllDropChunkLeases(level);
+        releaseAllDropChunkLeases(resolveLevel(level.getServer()));
         clear();
         dropChunkLeases.clear();
         // 会话绑定指挥台 Key；blockPos 可能是飞行甲板锚点

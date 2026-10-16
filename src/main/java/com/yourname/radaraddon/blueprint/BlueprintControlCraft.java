@@ -16,6 +16,8 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3d;
@@ -303,14 +305,25 @@ public final class BlueprintControlCraft {
         int minX = (int) Math.floor(yardAabb.minX);
         int minY = (int) Math.floor(yardAabb.minY);
         int minZ = (int) Math.floor(yardAabb.minZ);
-        int maxX = (int) Math.ceil(yardAabb.maxX);
-        int maxY = (int) Math.ceil(yardAabb.maxY);
-        int maxZ = (int) Math.ceil(yardAabb.maxZ);
-        for (int x = minX; x < maxX; x++) {
-            for (int y = minY; y < maxY; y++) {
-                for (int z = minZ; z < maxZ; z++) {
-                    BlockPos pos = new BlockPos(x, y, z);
-                    if (!yardLevel.isLoaded(pos)) continue;
+        int maxX = (int) Math.ceil(yardAabb.maxX) - 1;
+        int maxY = (int) Math.ceil(yardAabb.maxY) - 1;
+        int maxZ = (int) Math.ceil(yardAabb.maxZ) - 1;
+        if (maxX < minX || maxY < minY || maxZ < minZ) return out;
+        // 只遍历已加载区块里已存在的 BE（不逐格 getBlockEntity，避免新建 BE 与逐体素反射开销）
+        for (int cx = minX >> 4; cx <= maxX >> 4; cx++) {
+            for (int cz = minZ >> 4; cz <= maxZ >> 4; cz++) {
+                ChunkAccess now = yardLevel.getChunkSource().getChunkNow(cx, cz);
+                if (!(now instanceof LevelChunk chunk)) continue;
+                List<BlockEntity> bes = new ArrayList<>(chunk.getBlockEntities().values());
+                for (BlockEntity be : bes) {
+                    if (be == null) continue;
+                    BlockPos pos = be.getBlockPos();
+                    if (pos.getX() < minX || pos.getX() > maxX) continue;
+                    if (pos.getY() < minY || pos.getY() > maxY) continue;
+                    if (pos.getZ() < minZ || pos.getZ() > maxZ) continue;
+                    boolean connector = looksLikeShipConnector(be);
+                    boolean controller = looksLikeShiptraptionController(be);
+                    if (!connector && !controller) continue;
                     if (parentShip != null
                             && !BlueprintShipEntities.voxelBelongsToShip(yardLevel, pos, parentShip)) {
                         continue;
@@ -320,12 +333,11 @@ public final class BlueprintControlCraft {
                             continue;
                         }
                     }
-                    BlockEntity be = yardLevel.getBlockEntity(pos);
-                    if (looksLikeShipConnector(be)) {
+                    if (connector) {
                         long cid = readCompanionShipId(be);
                         if (cid > 0 && cid != parentShipId) out.add(cid);
                     }
-                    if (looksLikeShiptraptionController(be)) {
+                    if (controller) {
                         long cid = readConnectedShipId(be);
                         if (cid > 0 && cid != parentShipId) out.add(cid);
                     }

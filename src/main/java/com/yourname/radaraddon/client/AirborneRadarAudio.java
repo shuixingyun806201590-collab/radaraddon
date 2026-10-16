@@ -22,6 +22,11 @@ public final class AirborneRadarAudio {
 
     private AirborneRadarAudio() {}
 
+    /** 断线/退档：BlockPos 键在新存档无意义，全部丢弃。 */
+    public static void clearAll() {
+        LAST.clear();
+    }
+
     public static void onPacket(AirborneRadarDataPacket pkt) {
         Minecraft mc = Minecraft.getInstance();
         Player p = mc.player;

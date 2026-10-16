@@ -29,6 +29,7 @@ public class ESMMarkSourcePacket {
             if (sender == null) return;
             var level = sender.level();
             if (level == null || level.isClientSide) return;
+            if (!NetworkGuards.allowSensorC2S(sender, pkt.pos)) return;
             BlockEntity be = level.getBlockEntity(pkt.pos);
             if (be instanceof ESMBlockEntity esm) {
                 esm.markRadarSource(sender);

@@ -106,6 +106,7 @@ public class CoordinateDesignatorBlockEntity extends BlockEntity implements Menu
                         + Math.abs(check.getZ() - center.getZ()) > range) {
                     return;
                 }
+                if (!isLauncherReceiver(be)) return;
                 cachedLaunchers.add(check.immutable());
             });
             launcherRescanCooldown = cachedLaunchers.isEmpty() ? 20 : 300;
@@ -114,7 +115,7 @@ public class CoordinateDesignatorBlockEntity extends BlockEntity implements Menu
         for (BlockPos check : cachedLaunchers) {
             if (!level.isLoaded(check)) continue;
             BlockEntity be = ExistingBlockEntities.get(level, check);
-            if (be == null) continue;
+            if (be == null || !isLauncherReceiver(be)) continue;
             CompoundTag tag = be.getPersistentData();
             tag.putDouble("target_x", target.x);
             tag.putDouble("target_y", target.y);
@@ -127,6 +128,12 @@ public class CoordinateDesignatorBlockEntity extends BlockEntity implements Menu
             be.setChanged();
             level.sendBlockUpdated(check, be.getBlockState(), be.getBlockState(), 3);
         }
+    }
+
+    /** 只写面包挂架/发射器（发射时从自身 ForgeData 读坐标）和 ordinance 导引头，不碰箱子或其他模组方块。 */
+    private static boolean isLauncherReceiver(BlockEntity be) {
+        if (be.getClass().getName().startsWith("com.yourname.radaraddon.bread.block.entity.")) return true;
+        return com.yourname.radaraddon.ordnance.OrdinanceKind.isSeekerBlock(be.getBlockState().getBlock());
     }
 
     // === RTS扫描系统 ===

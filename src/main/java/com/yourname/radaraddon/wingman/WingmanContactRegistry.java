@@ -67,6 +67,11 @@ public final class WingmanContactRegistry {
 		if (id != null) BY_ID.remove(id);
 	}
 
+	public static void clearAll() {
+		BY_ID.clear();
+		UUID_TO_ID.clear();
+	}
+
 	@Nullable
 	public static WingmanContact get(long id) {
 		return BY_ID.get(id);

@@ -40,6 +40,8 @@ public class LockShipPacket {
             if (sender == null) return;
             var level = sender.level();
             if (level == null) return;
+            // 与其它传感器操作一致：只能在墙屏/GUI 可操作距离内锁定/解锁
+            if (!NetworkGuards.allowSensorC2S(sender, pkt.sourcePos)) return;
 
             TrackingRadarBlockEntity nearest = findTracking(level, pkt.sourcePos);
 

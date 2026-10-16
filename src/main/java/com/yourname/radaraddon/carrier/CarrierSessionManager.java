@@ -102,6 +102,19 @@ public final class CarrierSessionManager {
         return list;
     }
 
+    /** 关服：先在各会话自己的维度上释放投弹区块票，再清静态表（集成服换存档会带过去） */
+    public static void shutdown(MinecraftServer server) {
+        for (CarrierSession s : BY_BLOCK.values()) {
+            s.releaseChunkLeases(server);
+        }
+        if (commandEphemeral != null) {
+            commandEphemeral.releaseChunkLeases(server);
+        }
+        BY_BLOCK.clear();
+        commandEphemeral = null;
+        GhostAircraftRegistry.rebuildFromSessions(List.of(), server);
+    }
+
     public static void clearCommandEphemeral(MinecraftServer server) {
         if (commandEphemeral != null) {
             commandEphemeral.clearAndNotify(server);
