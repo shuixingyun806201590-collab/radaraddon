@@ -3,8 +3,8 @@ package com.yourname.radaraddon.rotor;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * All WariumVS heli rotor variants: light 2–6, heavy 2–6, tail.
- * Geo/anim names match extracted valkyrien_warium assets.
+ * Original RadarAddon rotor visuals: light 2–6, heavy 2–6, tail.
+ * Legacy resource names stay stable for existing saves and resource packs.
  */
 public enum RotorKind {
     HELI_2(2, Family.LIGHT, "heli_rotor", 1.00, 0.15, 1.00f),

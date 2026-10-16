@@ -21,3 +21,9 @@
 - 旧核73841断言、aero探针、全13弹舰载飞行、G2/G3/G4回归通过。旧运行测试最初缺调参边界桩导致编译失败，已补默认边界桩，未放宽旧断言。
 - 本命令只改变服务端求解输入，客户端继续消费原有位置/速度同步；没有新增网络字段、编号或客户端自主求解语义，协议不变。
 - 完整封存结果/源码提交随后记录；三包仍不覆盖，独立审查与游戏/专服均 NOT_RUN。
+
+## 发布
+- 源码 b50211a0f503，已推 GitHub `feat/naval-weapons-integration`。
+- reobfJar --offline + sealCores PASS；commit=b50211a0f503，dirty=false，ZIP CRC通过，三payload齐全，Work明文类为0；比cdfbfec9包新增4类、旧类缺失0。
+- 完整包：`build/pending-install/missile-tuning-b50211a0/early-warning-1.0.0.jar`，58,847,457字节，SHA256 `8a4942c512287bd92cb8acdd5d2453b376ac5778ab1e2a7c06aaa2daf0b1aa9c`。
+- [发布清单](../releases/missile-tuning-b50211a0.json)。已包含之前舰载目录包；三包未覆盖，游戏/专服未运行。

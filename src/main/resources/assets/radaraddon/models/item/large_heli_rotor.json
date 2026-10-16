@@ -1,6 +1,6 @@
 {
-  "parent": "item/generated",
+  "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "radaraddon:item/rotor/largerotor"
+    "layer0": "radaraddon:item/rotor/large_heli_rotor"
   }
 }
