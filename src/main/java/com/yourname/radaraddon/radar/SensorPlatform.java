@@ -98,18 +98,42 @@ public final class SensorPlatform {
         SensorCore.publish(snap);
     }
 
-    private static List<SensorJamSource> collectJams(ServerLevel sl) {
+    public static List<SensorJamSource> collectJams(ServerLevel sl) {
         List<SensorJamSource> jams = new ArrayList<>();
         for (JammingEntry e : JammingRegistry.allActive(sl)) {
             Vec3 jp = VsShipCache.getRadarWorldPos(sl, e.jammerPos());
             jams.add(new SensorJamSource(0L, jp.x, jp.y, jp.z, 2.4, e.range()));
         }
         for (com.yourname.radaraddon.ew.EwJamSpot spot : JammingRegistry.allVictimSpots(sl)) {
-            jams.add(new SensorJamSource(spot.jammerShipId, spot.x, spot.y, spot.z, spot.power, spot.radius));
+            boolean known = false;
+            double jx = 0, jy = 0, jz = 0, jvx = 0, jvy = 0, jvz = 0;
+            var jammer = VsShipCache.get(sl, spot.jammerShipId);
+            if (!jammer.isEmpty()) {
+                Vec3 from = jammer.get().pos();
+                Vec3 fromVel = jammer.get().vel() != null ? jammer.get().vel() : Vec3.ZERO;
+                if (from != null) {
+                    known = true;
+                    jx = from.x;
+                    jy = from.y;
+                    jz = from.z;
+                    jvx = fromVel.x;
+                    jvy = fromVel.y;
+                    jvz = fromVel.z;
+                }
+            }
+            jams.add(new SensorJamSource(
+                    SensorJamSource.KIND_VICTIM, spot.jammerShipId, spot.x, spot.y, spot.z, spot.power, spot.radius,
+                    spot.ox, spot.oy, spot.oz, spot.halfDeg, spot.length,
+                    known, jx, jy, jz, jvx, jvy, jvz,
+                    com.yourname.radaraddon.ew.EwBurnThrough.FAST_CLOSING, 0, 0));
         }
         for (GroundEwSpot g : GroundEwIndex.all(sl)) {
             if (g == null || g.world == null) continue;
-            jams.add(new SensorJamSource(g.shipId, g.world.x, g.world.y, g.world.z, 3.2, GroundEwIndex.DOME_M));
+            jams.add(new SensorJamSource(
+                    SensorJamSource.KIND_DOME, g.shipId, g.world.x, g.world.y, g.world.z, 3.2, GroundEwIndex.DOME_M,
+                    0, 0, 0, 0, 1,
+                    false, 0, 0, 0, 0, 0, 0,
+                    0, g.iffCode, GroundEwIndex.BURN_THROUGH_M));
         }
         return jams;
     }
