@@ -233,6 +233,7 @@ public final class PhysAutoRemediation {
 
         AircraftBlueprint bp = null;
         UUID owner = null;
+        boolean shipGone = false;
         try {
             Object ship = VS2ReflectionHelper.getShipById(level, shipId);
             if (ship == null) {
@@ -249,6 +250,12 @@ public final class PhysAutoRemediation {
             ShipYardSavedData data = ShipYardSavedData.get(server);
             owner = data.worldClaims.get(shipId);
 
+            if (!VS2ShipOps.deleteReady(level, ship)) {
+                // 捕获会改世界：删不了先不动
+                broadcast(server, "§e排障：#" + shipId + " 未完全加载，跳过");
+                enterObserve();
+                return true;
+            }
             ShipYardCaptureGuard.begin();
             try {
                 bp = FullShipIO.captureKeepItems(level, ship,
@@ -264,14 +271,13 @@ public final class PhysAutoRemediation {
                 bp.captureWorldY = worldPos.y;
                 bp.captureWorldZ = worldPos.z;
                 BlueprintControlCraft.deleteCompanionShips(level, bp.companions);
-                if (!VS2ShipOps.deleteShip(level, ship)) {
-                    // 删失败：蓝图进回收站，原船保留
-                    ShipYardOps.stashBlueprintToUnclaimed(server, bp,
-                            "排障删船失败备份 · #" + shipId);
-                    broadcast(server, "§c排障：#" + shipId + " 删除失败，蓝图已进回收站");
+                if (!VS2ShipOps.deleteShipConfirmed(level, ship, com.yourname.radaraddon.combat.ShipLostReason.UNKNOWN)) {
+                    // 删失败：原船保留在世界，不另进回收站（旧做法一船两份）
+                    broadcast(server, "§c排障：#" + shipId + " 删除失败，原船保留");
                     enterObserve();
                     return true;
                 }
+                shipGone = true;
             } finally {
                 ShipYardCaptureGuard.end();
             }
@@ -336,12 +342,14 @@ public final class PhysAutoRemediation {
         } catch (Throwable t) {
             System.err.println("[PhysAutoRemediation] failed: " + t.getMessage());
             t.printStackTrace();
-            if (bp != null) {
+            // 只有原船已删才备份：原船还在时再存一份就是一船两份。
+            boolean stash = bp != null && shipGone;
+            if (stash) {
                 ShipYardOps.stashBlueprintToUnclaimed(server, bp,
                         "排障异常备份 · #" + shipId + " · " + t.getClass().getSimpleName());
             }
             broadcast(server, "§c排障异常: " + t.getClass().getSimpleName()
-                    + (bp != null ? "（蓝图已进回收站）" : ""));
+                    + (stash ? "（蓝图已进回收站）" : ""));
             enterObserve();
             return true;
         }

@@ -72,18 +72,44 @@ public final class VS2ShipOps {
       }
       boolean deleted = deleteLoaded(level, ship);
       if (deleted && id > 0L) {
-         try {
-            ShipDamageEvents.lost(level, id, reason == null ? ShipLostReason.UNKNOWN : reason);
-         } catch (Throwable ignored) {
-         }
-         try {
-            com.yourname.radaraddon.shipyard.InsuranceHooks.onModDeleted(level.getServer(), id);
-         } catch (RuntimeException e) {
-            // 船已经删了，不能让钩子异常打断调用方（入库、回收会接着写记录）。
-            com.yourname.radaraddon.RadarAddonMod.LOGGER.error("[VS2ShipOps] insurance hook failed for ship #" + id, e);
-         }
+         afterDeleted(level, id, reason);
       }
       return deleted;
+   }
+
+   private static void afterDeleted(ServerLevel level, long id, ShipLostReason reason) {
+      try {
+         ShipDamageEvents.lost(level, id, reason == null ? ShipLostReason.UNKNOWN : reason);
+      } catch (Throwable ignored) {
+      }
+      try {
+         com.yourname.radaraddon.shipyard.InsuranceHooks.onModDeleted(level.getServer(), id);
+      } catch (RuntimeException e) {
+         // 船已经删了，不能让钩子异常打断调用方（入库、回收会接着写记录）。
+         com.yourname.radaraddon.RadarAddonMod.LOGGER.error("[VS2ShipOps] insurance hook failed for ship #" + id, e);
+      }
+   }
+
+   /**
+    * 能不能删：有 ship world 且这条船已作为服务端船加载。船坞捕获会改世界（拆襟翼、吃胶/装饰），
+    * 所以入库/回收先问这里，删不了就一格不动地拒绝，免得捕获后删船失败。
+    */
+   public static boolean deleteReady(ServerLevel level, Object ship) {
+      return level != null && ship != null && getShipObjectWorld(level) != null
+            && VS2ReflectionHelper.asLoadedServerShip(ship) != null;
+   }
+
+   /**
+    * 删船并确认：{@link #deleteShip} 报失败时再查 VS 船表，确实没了按删成功处理（补发同样的钩子）；
+    * 还在或查不清返回 false——调用方必须让原船留在世界、不另记一份（防一船两份）。
+    */
+   public static boolean deleteShipConfirmed(ServerLevel level, Object ship, ShipLostReason reason) {
+      long id = ship == null ? -1L : VS2ReflectionHelper.getShipId(ship);
+      if (deleteShip(level, ship, reason)) return true;
+      if (id <= 0L || level == null || shipPresence(level.getServer(), id) != ShipPresence.ABSENT) return false;
+      com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[VS2ShipOps] deleteShip reported failure but ship #{} is gone; treating as deleted", id);
+      afterDeleted(level, id, reason);
+      return true;
    }
 
    /**
