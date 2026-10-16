@@ -33,6 +33,20 @@ public final class ImpactIncident {
         return ImpactGeometry.standoff(snap.hit(),snap.face());
     }
 
+    /**
+     * {@link #center} for a caller whose point may be in another frame than the snapshot: with {@code worldEntry}
+     * the world point goes into the snapshot's frame for the check and the centre comes back to world, so the
+     * caller gets its own frame back (a shipyard centre for a world entry would rotate its world direction twice).
+     */
+    public static Vec3 centerFor(ImpactSnapshot snap,Vec3 submitted,boolean worldEntry,
+                                 java.util.function.UnaryOperator<Vec3> toSnapshotFrame,
+                                 java.util.function.UnaryOperator<Vec3> toWorld){
+        Vec3 compare=worldEntry?toSnapshotFrame.apply(submitted):submitted;
+        if(compare==null)return null;
+        Vec3 c=center(snap,compare);
+        return c==null||!worldEntry?c:toWorld.apply(c);
+    }
+
     static boolean usable(Vec3 v){
         return v!=null&&finite(v)&&v.lengthSqr()>1e-6;
     }

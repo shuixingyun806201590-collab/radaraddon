@@ -40,4 +40,16 @@ public final class DestructionTrace {
                 "[weapon-destruction] blast %s at %.1f %.1f %.1f power=%.1f rays=%d jet=%.0f ships=[%s] dropped=[%s] dosed=%d shipDosed=%d filtered=%d stale=%d broken=%d shipBroken=%d peak=%.0f/T%.1f sub=%d ticks=%d -> %s",
                 id, x, y, z, power, rays, jet, shipDomains, droppedShips, dosed, shipDosed, filtered, stale, broken, shipBroken, peak, peakToughness, sub, ticks, verdict);
     }
+
+    /**
+     * FX-02: the incident direction and what the collision snapshot gave ({@code face}, {@code vel}, {@code none}),
+     * inserted before {@code ticks=} so the verdict stays last. Null stays null.
+     */
+    public static String withImpact(String line, boolean hasIncident, double ix, double iy, double iz, String snap) {
+        if (line == null) return null;
+        String add = (hasIncident ? String.format(Locale.ROOT, " inc=%.2f,%.2f,%.2f", ix, iy, iz) : " inc=-")
+                + " snap=" + (snap == null || snap.isEmpty() ? "none" : snap);
+        int at = line.lastIndexOf(" ticks=");
+        return at < 0 ? line + add : line.substring(0, at) + add + line.substring(at);
+    }
 }

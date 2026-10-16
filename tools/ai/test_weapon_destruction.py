@@ -316,11 +316,25 @@ public class DestructionTest {
   check(c4!=null&&Math.abs(c4.y-1.25)<1e-9&&Math.abs(c4.x-8.0/11)<1e-9,"fx02-4 hit near the submitted corner: standoff centre");
   check(ImpactIncident.center(snapHit,new Vec3(5,0,0))==null,"fx02-4 hit 4+ blocks away: another event, null");
   check(ImpactIncident.center(new ImpactSnapshot(new Vec3(1,0,0),new Vec3(0,.5,.5),null,null,100),new Vec3(0,0,0))==null,"fx02-4 no face: null");
+  // Review must-fix 1: a world entry gets a world centre back, never the snapshot's shipyard point.
+  java.util.function.UnaryOperator<Vec3> toYard=w->new Vec3(w.x+1000000,w.y,w.z),toWorldOp=y->new Vec3(y.x-1000000,y.y,y.z);
+  var yardSnap=new ImpactSnapshot(new Vec3(0,-1,0),new Vec3(1000000.5,65,.5),net.minecraft.core.Direction.UP,new net.minecraft.core.BlockPos(1000000,64,0),100);
+  Vec3 worldEntry=ImpactIncident.centerFor(yardSnap,new Vec3(.4,65.2,.6),true,toYard,toWorldOp);
+  check(worldEntry!=null&&Math.abs(worldEntry.x-.5)<1e-9&&Math.abs(worldEntry.y-65.25)<1e-9,"fx02 review-1: world entry gets the centre back in world "+worldEntry);
+  Vec3 yardEntry=ImpactIncident.centerFor(yardSnap,new Vec3(1000000,64,0),false,toYard,toWorldOp);
+  check(yardEntry!=null&&Math.abs(yardEntry.x-1000000.5)<1e-9&&Math.abs(yardEntry.y-65.25)<1e-9,"fx02 review-1: shipyard entry stays in the shipyard");
+  // Review must-fix 2: the trace line names the incident and what the snapshot gave, verdict stays last.
+  String impactLine=DestructionTrace.withImpact(DestructionTrace.line("a",0,0,0,18,1536,"7","",40,30,0,0,10,4,3),true,1,0,0,"face");
+  check(impactLine.contains(" inc=1.00,0.00,0.00 snap=face ticks=3")&&impactLine.endsWith("ok"),"fx02 review-2: trace inc/snap "+impactLine);
+  check(DestructionTrace.withImpact(DestructionTrace.line("a",0,0,0,18,1536,"7","",40,30,0,0,10,4,3),false,0,0,0,null).contains(" inc=- snap=none ticks=")
+   &&DestructionTrace.withImpact(null,true,1,0,0,"vel")==null,"fx02 review-2: unknown incident and silent lines");
   // 5 checkpoint
   var saved5=DestructionJob.load(coneJob.save(),level);
   check(saved5.request.incident()!=null&&saved5.request.incident().x==1&&saved5.request.incident().z==0,"fx02-5 incident survives a checkpoint");
   var oldSave=new DestructionJob(new DestructionRequest(new UUID(9,11),new UUID(5,5),null,17,hitP,new Vec3(1,0,0),new WarheadDestructionProfile(18,28.8,1536,0)),0);
   check(DestructionJob.load(oldSave.save(),level).request.incident()==null,"fx02-5 a save without incident reads null (old saves)");
+  var faced=new DestructionJob(new DestructionRequest(new UUID(9,12),new UUID(5,5),null,17,hitP,new Vec3(1,0,0),new WarheadDestructionProfile(18,28.8,1536,0),new Vec3(1,0,0),"face"),0);
+  check(DestructionJob.load(faced.save(),level).request.snapshot().equals("face")&&DestructionJob.load(oldSave.save(),level).request.snapshot().equals("none"),"fx02 review-2: snapshot tag survives a checkpoint");
   // 6 store
   var store=new ImpactSnapshotStore<String>(new HashMap<>());
   store.put("a",snapV);
