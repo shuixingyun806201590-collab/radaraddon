@@ -673,6 +673,42 @@ public class DestructionTest {
   check(leftover.isEmpty()&&contacts.isEmpty()&&(index.at("test:world",8)==null||index.at("test:world",8).isEmpty()),"a failed contact job leaves the open-cell map");
   index.add("test:world",8,indexed,new WeaponDestructionService());index.clear();
   check(index.isEmpty(),"server stop clears the static cell index");
+  // EW-08 merge decisions: the compact checkpoint against the FX-01/FX-02/OP-01 phases that postdate C4.
+  {var sR=scene.get();var jR=bfJob(18,true,px,false);int fired=0;
+   for(int i=0;i<400000&&jR.ray<1;i++){jR.step(sR,level);if(jR.bfFire){jR.bfFire=false;fired++;}}
+   check(fired==1&&jR.bfDone&&jR.ray>=1,"ew08 backface fired once before the first ray finished");
+   var nR=jR.save();
+   check(nR.getInt("fmt")==2&&!nR.contains("cells")&&!nR.contains("bfSoft"),"ew08 a checkpoint after ray 0 is compact (no cells, no bfSoft)");
+   var jR2=DestructionJob.load(nR,level);
+   check(jR2.ray==0&&jR2.cells.isEmpty()&&jR2.bfPending&&jR2.bfDone,"ew08 compact reload re-arms the backface and keeps bfDone");
+   check(jR2.request.incident()!=null&&jR2.request.incident().x==1&&jR2.request.snapshot().equals(jR.request.snapshot()),"ew08 compact header keeps the FX-02 incident and snapshot tag");
+   check(runBf(jR2,sR,100000)==0,"ew08 a fired backface never fires again after a compact reload");
+   int same=0;for(var c:j8a.cells.values())if(c.toughness>0&&c.toughness<=3&&c.dose>0){var o=jR2.cells.get(c.ref);check(o!=null&&Math.abs(o.dose-c.dose)<1e-12,"ew08 re-run soft dose equals the first run "+c.ref.pos());same++;}
+   check(same>=6,"ew08 soft cells compared: "+same);}
+  {var refused=blastAt(150,0,0,0);refused.ray=refused.request.profile().rays();var rback=DestructionJob.load(refused.save(),level);
+   check(rback.ray==rback.request.profile().rays()&&rback.cells.isEmpty(),"ew08 a refused blast (ray=rays, no cells) stays finished after reload");
+   var rs=new WeaponDestructionService();finish(rback,rs,4,false);check(rs.damage.isEmpty(),"ew08 a reloaded refused blast breaks nothing");}
+  {var jetP=new WarheadDestructionProfile(6,9.6,1536,0,28);var thr=DestructionJob.load(new DestructionJob(new DestructionRequest(new UUID(151,1),new UUID(5,5),null,3,Vec3.ZERO,new Vec3(1,0,0),jetP,new Vec3(1,0,0),"face"),0).save(),level);
+   check(thr.request.profile().penetration()==28&&thr.jetPending&&thr.corePending,"ew08 header keeps the jet budget and the phases re-arm");}
+  {var wet=new DestructionJob(new DestructionRequest(new UUID(152,1),null,null,3,Vec3.ZERO,Vec3.ZERO,WarheadDestructionProfile.he(1)),0);
+   wet.contact=true;wet.ray=wet.request.profile().rays();var wref=new DamageCellRef("test:world",0,new net.minecraft.core.BlockPos(1,60,1).asLong());
+   var wcell=new DestructionCell(wref,new net.minecraft.world.level.block.state.BlockState(false),0,1.2,List.of(),true,0);wcell.dose=5;wcell.kinetic=true;wet.cells.put(wref,wcell);
+   var wback=DestructionJob.load(wet.save(),level);
+   check(wback.cells.get(wref).fluid&&Math.abs(wback.cells.get(wref).dose-5)<1e-6,"ew08 a fluid contact cell stays fluid in the compact table");}
+  check(lj2.boredReach>0,"ew08 core holes extend the ray travel cut: "+lj2.boredReach);
+  {Map<Long,double[]> w=stack(4,6,0);for(int y=-3;y<=3;y++)for(int z=-3;z<=3;z++)put(w,12,y,z,.3,.3,false);
+   var ts=new WeaponDestructionService();ts.world=w;Vec3 p0=new Vec3(-.25,.5,.5);
+   var tj=new DestructionJob(new DestructionRequest(new UUID(153,1),new UUID(5,5),null,17,p0,new Vec3(1,0,0),new WarheadDestructionProfile(6,30,1536,0,28),new Vec3(1,0,0)),0);
+   tj.domains.add(DestructionDomain.terrain(level,p0));finish(tj,ts,512,false);
+   // Off the jet line: only blast rays that went down the tunnel can dose these cells (the jet bores (12,0,0) itself).
+   double past=layerDose(tj,12)-doseAt(tj,12,0,0);
+   check(DestructionSchedule.maxRayTravel(6,0)<12&&tj.boredReach>=4&&past>0,"ew08 rays through the jet tunnel still reach past the plain travel cut: dose at x=12 off-line "+past+" reach "+tj.boredReach);}
+  {var cA=new WeaponDestructionService();cA.toughness=9;cA.rawHardness=true;cA.hardness=40;finish(coreJob(6,true,shot),cA,512,false);
+   var cB=new WeaponDestructionService();cB.toughness=9;cB.rawHardness=true;cB.hardness=40;finish(coreJob(6,true,shot),cB,512,true);
+   check(!cA.damage.isEmpty()&&cA.damage.equals(cB.damage),"ew08 a compact mid-ray reload re-runs the core and lands the same damage");
+   var jA=new WeaponDestructionService();jA.toughness=6;finish(jetJob(6,28),jA,512,false);
+   var jB=new WeaponDestructionService();jB.toughness=6;finish(jetJob(6,28),jB,512,true);
+   check(!jA.damage.isEmpty()&&jA.damage.equals(jB.damage),"ew08 a compact mid-ray reload re-runs the jet and lands the same damage");}
   // EW-08 acceptance 5-2: the TK-001 hull guards hold at the production ray counts of he(2)/he(4)/he(6), too.
   for(double pw:new double[]{2,4,6}){
    int r=WarheadDestructionProfile.he(pw).rays();
