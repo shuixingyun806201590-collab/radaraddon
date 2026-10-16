@@ -514,6 +514,37 @@ public final class Ew07MagazineChecks {
         req(!out.hasUUID("ZoneId"), "stripped no ZoneId");
         req(!out.contains("Zone"), "stripped no Zone");
         req("yes".equals(out.getString("keep")), "other keys kept");
+        // CIWS / missile fueler keep their ItemStackHandler under "inv" (Fable EW-07 econ review)
+        CompoundTag ciws=new CompoundTag();
+        ciws.put("inv", handler(2));
+        ciws.putInt("Mag", 400);
+        CompoundTag ciwsOut=BlueprintInventoryStrip.strippedCopy(ciws);
+        req(!ciwsOut.contains("inv"), "CIWS inv stripped");
+        req(ciwsOut.getInt("Mag")==400, "CIWS non-item state kept");
+        CompoundTag fueler=new CompoundTag();
+        fueler.put("inv", handler(1));
+        req(!BlueprintInventoryStrip.strippedCopy(fueler).contains("inv"), "fueler inv stripped");
+        // shape rule, not the key name: any {Items:list, Size:int} compound is a handler
+        CompoundTag odd=new CompoundTag();
+        odd.put("Rack2", handler(4));
+        CompoundTag cfg=new CompoundTag();
+        cfg.putInt("Size", 3);
+        odd.put("Config", cfg);
+        CompoundTag oddOut=BlueprintInventoryStrip.strippedCopy(odd);
+        req(!oddOut.contains("Rack2"), "unnamed handler stripped by shape");
+        req(oddOut.contains("Config") && oddOut.getCompound("Config").getInt("Size")==3, "Size without Items kept");
+    }
+
+    static CompoundTag handler(int size){
+        CompoundTag h=new CompoundTag();
+        net.minecraft.nbt.ListTag items=new net.minecraft.nbt.ListTag();
+        CompoundTag stack=new CompoundTag();
+        stack.putInt("Slot", 0);
+        stack.putString("id", "minecraft:iron_block");
+        items.add(stack);
+        h.put("Items", items);
+        h.putInt("Size", size);
+        return h;
     }
 
     static void resolveLoadForksForeign(){

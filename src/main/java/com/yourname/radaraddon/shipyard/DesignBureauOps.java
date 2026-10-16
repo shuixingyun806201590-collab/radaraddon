@@ -239,19 +239,6 @@ public final class DesignBureauOps {
         return Math.max(1, Math.min(price, price / 10));
     }
 
-    /** 港口审查同款造价；失败则按 1 块 1 券兜底。 */
-    public static int harborCost(ServerPlayer player, AircraftBlueprint bp) {
-        if (bp == null) return 0;
-        try {
-            BlueprintImportScan.Result scan = BlueprintImportScan.inspect(bp);
-            if (scan != null && scan.billable != null && !scan.billable.isEmpty()) {
-                TaovHarborPriceLookup.Quote q = TaovHarborPriceLookup.price(player, scan.billable);
-                if (q != null && q.total > 0) return q.total;
-            }
-        } catch (Throwable ignored) {}
-        return Math.max(1, bp.blockCount);
-    }
-
     /** 标价 = 港口造价 + 10% 设计分成（买家实付）。 */
     public static int suggestedListPrice(int harbor) {
         int h = Math.max(0, harbor);
@@ -310,7 +297,14 @@ public final class DesignBureauOps {
             if (!ChequeCurrency.tryTake(player, price)) {
                 return "§c支票不足（需要 " + price + "）";
             }
-            String err = deployBound(player, data, e);
+            String err;
+            try {
+                err = deployBound(player, data, e);
+            } catch (RuntimeException | Error ex) {
+                // 已扣款但放船中途抛出：先退款再抛，交给包处理器记录
+                ChequeCurrency.giveChequePoints(player, price);
+                throw ex;
+            }
             if (err != null) {
                 ChequeCurrency.giveChequePoints(player, price);
                 return err;
