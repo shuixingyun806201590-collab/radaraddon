@@ -21,6 +21,9 @@ public final class MunitionServerTiming {
             times.add(duration); ticks++; if(duration>50_000_000)over50++;
         }
     }
+    public static double percentile(double fraction) { return times.percentile(fraction); }
+    public static long over50() { return over50; }
+    public static long ticks() { return ticks; }
     public static String report() {
         return String.format(java.util.Locale.ROOT,"整服tick事件区间p95=%.3fms p99=%.3fms，>50ms=%d/%d",times.percentile(.95),times.percentile(.99),over50,ticks);
     }
