@@ -18,34 +18,37 @@ def box(name,lo,hi,mat='shell',group='housing'):
 
 def geometry():
     core.BOXES.clear()
-    # Match old installation bounds [3,3,-7]..[13,13,16], bore center [8,8].
-    box('rear_mount_flange',[4,4,14.5],[12,12,16],'shaft','mount')
-    box('rear_gasket',[4.25,4.25,14.15],[11.75,11.75,14.5],'joint','mount')
-    box('receiver_neck',[5.4,5.4,3.0],[10.6,10.6,14.15],'shaft','neck')
-    box('neck_front_flange',[5,5,2.4],[11,11,3.25],'rim','neck')
-    box('recessed_throat',[6,6,2.25],[10,10,2.4],'throat','interior')
-    # Ring sections with finite thickness. Empty aperture faces north (-Z).
+    # FACING remains the radar boresight (-Z); the physical feed illuminates the dish (+Z).
+    # Receiver lies outside the reflector. The under-slung fork clears the mouth axis.
+    box('outer_back_cap',[5,5,-7],[11,11,-6.3],'shaft','receiver')
+    box('receiver_case',[5.4,5.4,-6.3],[10.6,10.6,-.25],'shell','receiver')
+    box('throat_flange',[5,5,-.45],[11,11,.35],'rim','neck')
+    box('recessed_throat',[6,6,.2],[10,10,.36],'throat','interior')
     for i in range(8):
-        z0=-6.5+i*1.12;z1=z0+1.12
-        r=4.7-i*.29;t=.5
+        z0=.35+i*1.12;z1=z0+1.12;r=2.67+i*.29;t=.5
         box(f'flare_left_{i}',[8-r,8-r,z0],[8-r+t,8+r,z1],'shell','horn')
         box(f'flare_right_{i}',[8+r-t,8-r,z0],[8+r,8+r,z1],'shell','horn')
         box(f'flare_lower_{i}',[8-r+t,8-r,z0],[8+r-t,8-r+t,z1],'lining','horn')
         box(f'flare_upper_{i}',[8-r+t,8+r-t,z0],[8+r-t,8+r,z1],'lining','horn')
     for side in [-1,1]:
         x=8+side*4.65;y=8+side*4.65
-        box('rim_side_'+str(side),[x-.35,3,-7],[x+.35,13,-6.45],'rim','mouth_rim')
-        box('rim_horizontal_'+str(side),[3.7,y-.35,-7],[12.3,y+.35,-6.45],'rim','mouth_rim')
+        box('rim_side_'+str(side),[x-.35,3,9.25],[x+.35,13,9.8],'rim','mouth_rim')
+        box('rim_horizontal_'+str(side),[3.7,y-.35,9.25],[12.3,y+.35,9.8],'rim','mouth_rim')
     for x in [3.4,12.4]:
-        for y in [3.4,12.4]:box(f'mouth_fastener_{x}_{y}',[x-.12,y-.12,-7],[x+.12,y+.12,-6.96],'bolt','fasteners')
-    for x in [4.6,11.4]:
-        for y in [4.6,11.4]:box(f'mount_fastener_{x}_{y}',[x-.22,y-.22,14.05],[x+.22,y+.22,14.15],'bolt','fasteners')
-    for z in [6.3,8.3,10.3,12.3]:
-        box('neck_cooling_left_'+str(z),[5.05,5.6,z],[5.4,10.4,z+.28],'joint','neck')
-        box('neck_cooling_right_'+str(z),[10.6,5.6,z],[10.95,10.4,z+.28],'joint','neck')
-    box('support_foot',[5.1,3.75,7],[10.9,4.55,12.8],'shaft','bracket')
-    for x in [5.5,10.1]:box('support_web_'+str(x),[x,4.55,7.8],[x+.4,5.4,12],'shell','bracket')
-    box('service_label',[7,10.6,9.6],[9,10.64,11.3],'label','details')
+        for y in [3.4,12.4]:box(f'mouth_fastener_{x}_{y}',[x-.12,y-.12,9.76],[x+.12,y+.12,9.8],'bolt','fasteners')
+    for x in [5.6,10.4]:
+        for y in [5.6,10.4]:box(f'back_fastener_{x}_{y}',[x-.18,y-.18,-7],[x+.18,y+.18,-6.96],'bolt','fasteners')
+    for z in [-5,-3,-1]:
+        box('case_rib_left_'+str(z),[5.05,5.6,z],[5.4,10.4,z+.28],'joint','receiver')
+        box('case_rib_right_'+str(z),[10.6,5.6,z],[10.95,10.4,z+.28],'joint','receiver')
+    # Two narrow arms below the optical/radiating aperture, toward the reflector support.
+    for x in [3.45,11.85]:
+        box('fork_rail_'+str(x),[x,3,-4.8],[x+.7,3.65,16],'shaft','bracket')
+        box('receiver_cradle_'+str(x),[x,3.65,-5.2],[x+.7,5.85,-3.9],'shell','bracket')
+    box('cradle_crossbar',[3.45,5.1,-5.2],[12.55,5.75,-3.9],'shaft','bracket')
+    box('rear_mount_foot',[3.1,3,14.5],[12.9,4.25,16],'shaft','mount')
+    for x in [4.5,11.5]:box('mount_bolt_'+str(x),[x-.22,4.25,15],[x+.22,4.35,15.5],'bolt','mount')
+    box('service_label',[7,10.6,-4.8],[9,10.64,-3.1],'label','details')
 
 def git_bytes(path):return subprocess.check_output(['git','show',BASE+':'+path],cwd=ROOT)
 
@@ -107,24 +110,24 @@ def main():
             for y in range(math.floor(v0),math.ceil(v1)):
                 for x in range(math.floor(u0),math.ceil(u1)):assert im.getpixel((x,y))[3]==255
         # Mouth remains open on its central axis until the recessed back plate.
-        if b['lo'][2]<2.25:assert not (b['lo'][0]<8<b['hi'][0] and b['lo'][1]<8<b['hi'][1])
+        if b['hi'][2]>.36:assert not (b['lo'][0]<8<b['hi'][0] and b['lo'][1]<8<b['hi'][1])
     statepath='src/main/resources/assets/radaraddon/blockstates/radar_feed.json'
     assert (ROOT/statepath).read_bytes().replace(b'\r\n',b'\n')==git_bytes(statepath).replace(b'\r\n',b'\n')
     assert base64.b64decode(bb['textures'][0]['source'].split(',',1)[1])==(RES/'textures/block/radar_feed_v2.png').read_bytes()
     # Exact old model and texture preview, with fixed same-size framing for comparison.
     old,oldim=old_preview();core.BOXES=boxes
-    view=(.85,.55,-1)
+    view=(.85,.55,1)
     sheet=Image.new('RGB',(1600,1050),(18,28,37));d=ImageDraw.Draw(sheet)
     d.text((40,25),'RADAR FEED / RECTANGULAR HORN REDESIGN',font=core.font(32),fill='#e7eef0')
-    for x,data,tex,title in [(0,old,oldim,'CURRENT / 2 SOLID BOXES'),(800,boxes,im,'NEW / RECESSED APERTURE')]:
+    for x,data,tex,title in [(0,old,oldim,'CURRENT / 2 SOLID BOXES'),(800,boxes,im,'NEW / MOUTH TOWARD REFLECTOR')]:
         core.BOXES=data
         sheet.paste(core.render(tex,view,800,540,horizontal=False,framing_points=np.concatenate([core.world_points(b) for b in old+boxes])),(x,100))
         d.text((x+40,90),title,font=core.font(21),fill='#a7c5ce')
     core.BOXES=boxes
-    sheet.paste(core.render(im,(0,0,-1),550,350,horizontal=False),(20,680))
-    sheet.paste(core.render(im,(1,.3,.9),970,350,horizontal=False),(600,680))
-    d.text((40,660),'FRONT / OPEN HORN',font=core.font(20),fill='#a7c5ce')
-    d.text((620,660),'REAR / MOUNT + SUPPORT',font=core.font(20),fill='#a7c5ce')
+    sheet.paste(core.render(im,(0,0,1),550,350,horizontal=False),(20,680))
+    sheet.paste(core.render(im,(1,.3,-.9),970,350,horizontal=False),(600,680))
+    d.text((40,660),'DISH SIDE / OPEN HORN',font=core.font(20),fill='#a7c5ce')
+    d.text((620,660),'OUTWARD SIDE / BACK + FORK',font=core.font(20),fill='#a7c5ce')
     sheet.save(OUT/'comparison.png')
     core.render(im,view,1000,850,horizontal=False).save(OUT/'preview.png')
     pack=OUT/'Radar_Feed_Redesign_MC1.20.1.zip'
