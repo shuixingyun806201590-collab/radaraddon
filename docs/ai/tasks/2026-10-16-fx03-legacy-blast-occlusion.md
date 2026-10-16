@@ -1,0 +1,108 @@
+# FX-03 旧爆炸过程的范围伤害加遮挡判定（Minecraft 模组玩法机制）
+
+> 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
+> 报告与事实不符、删验收、没推送说推送，扣分比返工重。
+> 本卡是 Minecraft 1.20.1 Forge 模组的游戏玩法：爆炸过程对附近实体结算伤害数值时，加上"中间有没有方块挡着"的判定。所有数值都是游戏平衡用的抽象值，本卡不改数值。
+
+- 状态：草稿（2026-10-16 Opus 写），待 Fable 审卡
+- 来源：用户 2026-10-16 拍板"需要开卡修"。OP-01 地形实测（Grok，OP-01 卡第 6 段）发现：重航弹打 4 层铁顶的舱室，舱内村民全部被打死——不是背面效果，而是 `BombexplodeProcedure` 对 13.6 格内所有实体直接扣 38.8，不看墙。与"装甲挡伤害"（FX-01 核心阶段、OP-01 背面效果）方向冲突，也让 OP-01 的实体项无法实测。
+- 执行：Grok 4.7 / xhigh（本机，多文件机械替换 + 进游戏）；允许替代：无
+- 准入：执行者能推送 GitHub、能跑 `tools/ai/test_weapon_destruction.py`、能在 `D:/5` `compileJava --offline` 并进复制实例
+- 审查：审卡 Claude Fable 5.1 / 最高；代码审查 Claude Opus 5.5 / 高（写卡人可审，不是执行会话）；专责验收：无
+- 基线：`integrate-20261014` 合入 FX-02 之后的头（FX-02 未合时以 `fx02-impact-snapshot@c607866` 为基线，开工时写进第 6 段）｜分支名：`fx03-legacy-occlusion`
+- 部署：本卡不部署；审查通过后合整合线，随下一次部署（Grok 4.6）
+- 相关技术卡：[TK-001](../../../工作经验/tech/TK-001-vs-shipyard-blast.md)（事件中心点经 `BlastWorldPoint.worldOrNull`；船坞坐标 ~2.8e7）。经验：[运行边界](../../../工作经验/lessons/runtime-boundaries.md)（新数据类型顶层类）
+- 不许碰：任何伤害数值、半径、衰减公式（只乘遮挡系数）；`WeaponEntityBlast`（已有 `getSeenPercent`）；核弹 `Nuke_dynamite_explodeProcedure`；`MagazineCookoff`、`WariumBlastFx`、`BvrBioBurst`、`BreadMineBoom`、`RcwsShellFlight`（第 7 段另议）；FX-01/FX-02/OP-01 的破坏任务；网络协议、注册 ID、存档键
+
+## 1 目标与玩家可见结果
+旧爆炸过程（bread 包的各 `*explodeProcedure` 等）结算附近实体伤害时，**被完整方块墙挡住的实体不再受伤**；部分遮挡按可见比例减伤；没有遮挡的照旧。玩家看到：躲在厚装甲后面、地下掩体里、船舱里的人和生物不会被隔墙炸死；站在开阔处的照旧。
+船上命中时，伤害盒改在**世界坐标**的爆点周围找实体（现在按船坞坐标找，船上的人永远不受这部分伤害）——这是行为变化，见第 7 段。
+
+## 2 已证事实（基线 `integrate-20261014@b581de5` / `fx02-impact-snapshot@c607866`，路径相对 `src/main/java/com/yourname/radaraddon/`）
+- **不看墙的盒形伤害**（`getEntitiesOfClass(... AABB(center).inflate(r))` 后逐个 `hurt`，全仓库除 `WeaponEntityBlast` 外没有任何 `getSeenPercent`/`clip` 判定）：
+
+  | 文件 | 查询/循环/扣血行 | 半径 / 数值 | 循环内副作用 |
+  |---|---|---|---|
+  | `bread/procedures/BombexplodeProcedure.java` | 57 / 58 / 59 | 重航弹 `bombHurtRadius(he)`/`bombHurt(he)`，其余 20.5 / 100 | 玩家 `camera_shake` 100 |
+  | `bread/procedures/LittleBombexplodeProcedure.java` | 66-67 / 68 / 69-70 | `bombHurtRadius(4)` / `bombHurt(4)` | shake 60 |
+  | `bread/procedures/MediumBombexplodeProcedure.java` | 68 / 69 / 70 | `bombHurtRadius(bombHe)` / `bombHurt(bombHe)` | shake 100 |
+  | `bread/procedures/GlideBombexplodeProcedure.java` | 46 / 47 / 48 | 10.5 / 35 | shake 100 |
+  | `bread/procedures/FarMissileexplodeProcedure.java` | 64 / 65 / 66 | 20 / 100 | shake 50 |
+  | `bread/procedures/CloseMissileexplodeProcedure.java` | 69 / 70 / 71 | 18 / 90 | shake 60；`DsLearnHits.blast` |
+  | `bread/procedures/MissileexplodeProcedure.java` | 61 / 62 / 63 | 13.5 / 50 | shake 60 |
+  | `bread/procedures/Missile2explodeProcedure.java` | 62 / 63 / 64 | 10.5 / 40 | shake 60 |
+  | `bread/procedures/Antitankmissile1explodeProcedure.java` | 69 / 70 / 71 | 8.5 / 35 或 48 | shake 60 |
+  | `bread/procedures/Rocket_explodeProcedure.java` | 67 / 68 / 69 | 8.5 / 40 | shake 60 |
+  | `bread/procedures/FarRocketexplodeProcedure.java` | 60 / 61 / 62 | 20.5 / 50 | shake 60 |
+  | `bread/procedures/MortarammoexplodeProcedure.java` | 64 / 65 / 66 | 9.5 / 25 | shake 60 |
+  | `bread/procedures/MortarfireammoexplodeProcedure.java` | 65 / 66 / 68 | 7.5 / 20（跳过创造） | shake 60 |
+  | `bread/procedures/MortarairbursttrailProcedure.java` | 97 / 98 / 105 | 12 / 30（跳过创造） | 失明、饥饿、`setAirSupply(0)` |
+  | `bread/procedures/FireBombexplodebyexplosionProcedure.java` | 61 / 62 / 63 | 22.5 / 30 | `setSecondsOnFire(30)`、shake 100 |
+  | `bread/procedures/FireBombexplodebyhitProcedure.java` | 63 / 64 / 65 | 17.5 / 30（30% 概率） | `setSecondsOnFire(30)`、shake 100 |
+  | `bread/procedures/AgmexplodeProcedure.java` `damageNearbyLiving` | 83-84 / 86 / 90-92 | ≤12，距离衰减，只 `LivingEntity` | shake 40 |
+  | `bread/procedures/GroundMissileexplodeProcedure.java` `damageNearbyLiving` | 93-94 / 96 / 101-103 | 10 或 40，距离衰减 | shake 80；`DsLearnHits.blast` |
+  | `bread/procedures/Agm2explodeProcedure.java` `damageConeEntities` | 107-108 / 109 / 118 | 锥 12 格 / 24°，22+30·t·对准 | shake 45 |
+  | `munitions/EarthPenetratorOps.java` `hurtLiving` | 300-301 / 306-308 | 28 / 140，衰减 | 无 |
+  | `torpedo/TorpedoOps.java` `hurtLiving` | 350-352 / 356-358 | 10 / 48，衰减 | shake 50 |
+
+  执行者开工时重新核对行号（基线可能已变），写进第 6 段。
+- **盒心在船上命中时是船坞坐标**：上述过程用传入的 `x,y,z`（多为被击方块的整数角，船上命中时在船坞，约 2.8e7）直接建盒，世界里的实体一个也找不到。地形命中时盒心 `(x+.5,y+.5,z+.5)` 往往**在被击方块里面**。
+- **已有看墙的实体伤害**：`destruction/WeaponEntityBlast.apply`（`:17-34`）用原版 `Explosion.getSeenPercent(center, entity)`。原版该函数用 `level.clip` 从实体包围盒采样点射向爆点，**盒心在实心方块里时所有射线都被挡**（可见比例恒 0），且是否看得见 VS 船体方块未证——所以本卡不直接用它。
+- **船感知的射线**：`vs2/WorldShipRayClip.clip(Level, Vec3 from, Vec3 to, long skipShipId)`（`:126`）同时查地形与船体，返回 `WorldShipRayHit`（`miss()` 为没挡）。
+- **FX-02 的命中面**：`destruction/ImpactSnapshots` 存碰撞快照（真实命中点与面），`WeaponDestruction` 取用时"取出即删"；`ImpactIncident.center` 给出面外 0.25 的中心点；没有快照时 `ImpactPoint.refine` 把整数角移到被击面外。
+
+## 3 设计（定死）
+**A. 新顶层类 `destruction/LegacyBlastShield`**（服务端，无静态可变状态）
+- `static Vec3 center(ServerLevel level, Entity source, double x, double y, double z)`：本次爆炸的**世界坐标遮挡中心**。顺序：FX-02 快照（**只读不删**，见 B）给出的面外中心 → 否则 `ImpactPoint.refine(level, source, (x,y,z))` → 最后经 `BlastWorldPoint.worldOrNull` 转世界（TK-001）；转不出返回 null（调用方按"全挡"处理，不结算伤害但照常发抖屏）。
+- `static float seen(ServerLevel level, Vec3 center, Entity e)`：可见比例 0..1。在 `e.getBoundingBox()` 上取采样点（每轴 `n = clamp(ceil(2·边长), 2, 3)` 个均匀点（含两端），最多 27 个），每点用 `WorldShipRayClip.clip(level, 采样点, center, 0L)` 判断，`miss()` 计为可见；返回可见数 / 总数。
+- 纯函数 `static double[] samples(minX,minY,minZ,maxX,maxY,maxZ)`（返回扁平坐标数组）与 `static double scale(double amount, float seen)`（`seen ≤ 0` 返回 0，否则 `amount·seen`），方便测试。
+
+**B. FX-02 小扩展**：`ImpactSnapshotStore` 加 `peek(K, long now)`（不删、过期返回 null），`ImpactSnapshots` 加 `peek(Entity, long)`；`LegacyBlastShield.center` 用 `peek`，**`WeaponDestruction` 的 `take` 不变**（谁先调用都不影响对方）。
+
+**C. 每个第 2 段表格里的循环**（共 21 处）照同一模式改，数值、半径、排序、实体类型过滤都不动：
+1. 循环前算一次 `Vec3 c = LegacyBlastShield.center(...)`；**盒心改用 `c`**（为 null 时盒心沿用原来的值，但每个实体的 `seen` 记 0）。
+2. 每个实体 `float s = c == null ? 0 : LegacyBlastShield.seen(level, c, e)`。
+3. 扣血数值 `LegacyBlastShield.scale(原数值, s)`；`s ≤ 0` 不调 `hurt`。`DsLearnHits.blast` 传实际扣的数值。
+4. 点燃、失明、饥饿、`setAirSupply(0)` 只在 `s > 0` 时施加。
+5. **玩家抖屏照旧**（盒内玩家无论是否被挡都抖，隔墙也能感到爆炸）。创造模式跳过照旧。
+6. 衰减类（Agm / GroundMissile / Agm2 / EarthPenetrator / Torpedo）：原衰减系数不动，最后再乘 `s`。
+
+**D. 明确不做**：不改任何数值；不动 `WeaponEntityBlast`；不处理核弹；不处理第 7 段列出的其他小伤害点；不把旧过程迁移到 `WeaponEntityBlast`（伤害曲线不同，迁移是平衡问题）。
+
+## 4 验收（不许删改；要改先在卡上申请）
+测试编译真实生产类（沿用 `test_weapon_destruction.py` 的桩做法），MC 类用桩。
+1. 纯函数：`samples` 对 0.6×1.95×0.6 的盒（村民）给出 2×3×2=12 个点、1×1×1 给 2×2×2=8 个、1.4×2.7×1.4（铁傀儡）给 3×3×3=27 个（`n` 按上式），全部落在盒内；`scale(40, 0)=0`、`scale(40, .5)=20`、`scale(40, 1)=40`。
+2. `seen` 任务级（桩 `WorldShipRayClip.clip`：按桩世界的实心格做 DDA）：实体与中心之间一道完整墙 → 0；无遮挡 → 1；墙只挡住实体下半身 → 介于 0 与 1 之间。**演示**：把 `seen` 改成恒返回 1 后第一条失败。
+3. `center`：桩 FX-02 快照有面 → 面外 0.25 的点（与 `ImpactIncident.center` 一致）；无快照、整数角 → 与 `ImpactPoint.refine` 相同；`peek` 不删快照（`peek` 后 `take` 仍拿得到）；过期快照 `peek` 返回 null。
+4. 覆盖检查（源码契约，同 R3 先例）：第 2 段 21 处循环所在方法里都调用了 `LegacyBlastShield.seen`，且循环内的 `hurt(` 参数经过 `LegacyBlastShield.scale`；列出检查到的文件与行。
+5. 原有测试：`test_weapon_destruction.py`、`test_destruction_drops.py`、`test_munition_runtime.py`、`test_munition_registry.py`、`test_munition_farflight_runtime.py`、`test_eo_weapons.py` 全过，报通过数。
+6. 编译：`compileJava --offline` 末几行；对整合线 `merge-tree` 无冲突。
+- 游戏内（复制实例，不碰三包；竖直投弹，出生点离目标 ≥50 格，带 `Motion`）：
+  ① 地形上 9×9 铁顶 4 层的舱室，舱内与舱外开阔处各放铁傀儡，重航弹（`bombtanshe`）命中顶板：舱内铁傀儡不因旧过程掉血（只看 OP-01 背面效果是否触发，日志 `backface ... entities=` 对得上）；舱外 13 格内开阔处的照常掉血。
+  ② 同场景换 `agm_1tanshe`：舱内不掉血；开阔处照常。
+  ③ 半掩体：铁傀儡站在一格高矮墙后，只露上半身：掉血少于开阔处同距离的那只。
+  ④ 船上（等 TEST-01/02 发射工具，或手动挂架）：炸弹命中船甲板，甲板上露天站着的生物掉血，舱内的不掉；记录与改动前的差异（改动前船上命中不伤任何实体）。
+  ⑤ 盒内玩家（生存模式、隔墙）仍有抖屏，不掉血。
+  ⑥ 单发与 4 连发的 MSPT/帧时间，与改动前对比（每个实体最多 27 条射线）。
+
+## 5 自检（交付前逐条勾）
+- [ ] 已推送，提交号：
+- [ ] 编译通过（命令 + 输出末几行）
+- [ ] 相关测试全跑，各自通过数；验收 2 的演示输出
+- [ ] 第 2 段 21 处逐个改完，第 6 段列出文件:行（基线若有变化，按实际行号）
+- [ ] 数值、半径、排序、实体过滤一处未改（diff 自查）
+- [ ] 抖屏、创造跳过、`DsLearnHits` 照旧
+- [ ] TK-001：遮挡中心经 `BlastWorldPoint.worldOrNull`
+- [ ] 无吞异常；新类是顶层类；协议/注册 ID/存档键未改
+- [ ] 与整合线冲突文件（`git merge-tree --write-tree origin/integrate-* HEAD`）
+
+## 6 结果（执行者填）
+
+## 7 风险与未知
+- **船上命中的行为变化（待用户确认）**：盒心改成世界坐标后，船上命中第一次会伤到船上的露天人员和生物（现在因为盒心在船坞，船上命中从不触发这部分伤害）；舱内的有遮挡保护。写卡人建议接受——这是"爆炸伤人看墙"的一致结果。
+- `WorldShipRayClip.clip` 每个实体最多 27 条射线，大盒（20 格级）里实体多时有开销；实测⑥定是否需要降采样或给实体数设上限。
+- 遮挡中心落在面外 0.25 格；若被击面外紧贴另一块方块（凹角），中心可能仍在实心里，`seen` 偏小。实测发现再议。
+- 本卡不处理：核弹（设计上不看墙）；`MagazineCookoff`（弹药殉爆，舱内爆炸，需单独考虑舱壁）；`WariumBlastFx`、`BvrBioBurst`、`BreadMineBoom`、`RcwsShellFlight`（小伤害点）；`FireBomb` 两个过程另有原版 `level.explode`（原版自带遮挡）与盒形伤害叠加的双重伤害——都记在这里，另开卡。
+- `BombexplodeProcedure` 对非重航弹调用方（巡航弹、舰队弹等）固定用 20.5 格 / 100，不随 power 变——数值问题，不在本卡。
+
+## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）
