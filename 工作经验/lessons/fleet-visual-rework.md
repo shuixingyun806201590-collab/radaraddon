@@ -12,3 +12,9 @@
 
 入口：fleet 的 NavalMineEntity、FleetLaunch、FleetModels、FleetSuspensionPose、FleetVisualFit；tools/ai/build_original_rotors.py。
 结果与待验清单见 [任务卡](../../docs/ai/tasks/2026-10-16-fleet-visual-rework.md)。本轮按用户要求不运行游戏/测试套件，不部署；编译不能替代左右键交互、低帧/多人、四朝向、CBC/VS及旧存档验收。
+
+## 轨道交接补充（2026-10-16）
+
+- 不把每段库存Loaded直接当动画可见性：消费和换位包会打断滑行。用一份整列视觉快照、周期号与单调插值时钟；结束后再切回静止库存模型。有空段时先动画前移，不能扫描后瞬移压队。
+- 离轨隐藏与实体ID/UUID关联，保留原生成中心/速度/下落物理；晚加入不重播完成周期。放大根绘制范围时也检查距离剔除。
+- 鱼雷演出独立提取为纯视觉/声音助手；水雷复用时不能调用鱼雷起爆或Warium触发入口，后者含额外伤害。具体编译与待验见[续修卡](../../docs/ai/tasks/2026-10-16-mine-rail-handoff-fx.md)。

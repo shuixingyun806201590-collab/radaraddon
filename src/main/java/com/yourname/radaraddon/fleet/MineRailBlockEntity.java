@@ -16,7 +16,13 @@ public final class MineRailBlockEntity extends BlockEntity {
  private UUID owner;
  private BlockPos lease,seek;
  private int phase=-1;
- private long visualStamp;
+ private long cycle;
+ private int[] stations=new int[0];
+ private int feedTicks,releasedId=-1;
+ private UUID releasedUuid;
+ private boolean completed;
+ private BlockPos visualLease;
+ private final MineRailVisualState visual=new MineRailVisualState();
  private final List<BlockPos> chain=new ArrayList<>();
  public MineRailBlockEntity(BlockPos p,BlockState s){super(FleetRegistry.MINE_RAIL_BE.get(),p,s);}
  public boolean loaded(){return loaded;}
@@ -37,7 +43,7 @@ public final class MineRailBlockEntity extends BlockEntity {
   if(level.getBlockEntity(p) instanceof MineRailBlockEntity b&&b.facing()==facing())return b;return null;
  }
  private void changed(){setChanged();if(level!=null&&!level.isClientSide)level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),3);}
- private void request(){if(kind()!=MineRailKind.RELEASE||busy())return;phase=-2;chain.clear();chain.add(worldPosition);changed();}
+ private void request(){if(kind()!=MineRailKind.RELEASE||busy())return;phase=-2;completed=false;stations=new int[0];chain.clear();chain.add(worldPosition);changed();}
  public void cancel(){
   if(level!=null)for(BlockPos p:chain){MineRailBlockEntity b=at(p);if(b!=null&&worldPosition.equals(b.lease)){b.lease=null;b.changed();}}
   phase=-1;seek=null;chain.clear();changed();
@@ -62,8 +68,11 @@ public final class MineRailBlockEntity extends BlockEntity {
     // Validate every source before mutating any inventory. There is no detached queue copy.
     int count=0;for(var node:nodes){if(node!=this&&node.busy()){cancel();return;}if(node.loaded)count++;}
     if(count==0){cancel();return;}
-    List<UUID> owners=new ArrayList<>();for(var node:nodes)if(node.loaded)owners.add(node.owner);
-    for(int n=0;n<nodes.size();n++){var node=nodes.get(n);node.lease=worldPosition;node.loaded=n<count;node.owner=n<count?owners.get(n):null;node.changed();}
+    // Keep inventory at its real stations. The visual queue rolls into position instead of teleporting.
+    stations=new int[count];int rank=0,maxFeed=0;
+    for(int n=0;n<nodes.size();n++)if(nodes.get(n).loaded){stations[rank]=n;maxFeed=Math.max(maxFeed,n-rank);rank++;}
+    feedTicks=maxFeed==0?0:20+maxFeed*12;cycle++;releasedId=-1;releasedUuid=null;completed=false;
+    for(var node:nodes){node.lease=worldPosition;node.changed();}
     phase=0;changed();return;
    }
   }
@@ -77,8 +86,9 @@ public final class MineRailBlockEntity extends BlockEntity {
   List<MineRailBlockEntity> nodes=nodes();
   if(nodes==null||nodes.size()<2||nodes.get(nodes.size()-1).kind()!=MineRailKind.REAR){cancel();return;}
   for(var b:nodes)if(!worldPosition.equals(b.lease)){cancel();return;}
-  if(phase==MineRailRules.SPAWN){
-   if(!loaded){cancel();return;}
+  if(phase==feedTicks+MineRailRules.SPAWN){
+   MineRailBlockEntity source=stations.length==0?null:nodes.get(stations[0]);
+   if(source==null||!source.loaded){cancel();return;}
    Vec3 local=Vec3.atBottomCenterOf(worldPosition).add(0,1.0533334,0).add(Vec3.atLowerCornerOf(facing().getNormal()).scale(1.0));
    Object ship=VsPhysics.shipAt(level,worldPosition);
    Vec3 point=ship==null?local:VsPhysics.pointToWorld(ship,local,false);
@@ -87,19 +97,20 @@ public final class MineRailBlockEntity extends BlockEntity {
    if(point==null||tip==null||!Double.isFinite(point.lengthSqr())){cancel();return;}
    if(!server.hasChunkAt(BlockPos.containing(point)))return;
    NavalMineEntity mine=FleetRegistry.CONTACT_MINE.get().create(server);
-   if(mine==null){cancel();return;}mine.setPos(point.add(0,-mine.bodyOffset(),0));mine.setOwner(owner==null?null:server.getPlayerByUUID(owner));
+   if(mine==null){cancel();return;}mine.setPos(point.add(0,-mine.bodyOffset(),0));mine.setOwner(source.owner==null?null:server.getPlayerByUUID(source.owner));
    mine.markRailDrop();Vec3 direction=tip.subtract(point).normalize();mine.setYRot((float)Math.toDegrees(Math.atan2(-direction.x,-direction.z)));mine.yRotO=mine.getYRot();mine.setDeltaMovement(direction.scale(.05));
    mine.setXRot((float)Math.toDegrees(Math.atan2(direction.y,direction.horizontalDistance())));mine.xRotO=mine.getXRot();
    com.yourname.radaraddon.BreadMissileVsSafety.rememberLaunchContextAt(mine,worldPosition);
    com.yourname.radaraddon.BreadMissileVsSafety.applyLaunchInertiaNowBallistic(mine);
    if(!server.noCollision(mine)||!server.addFreshEntity(mine)){cancel();return;}
-   loaded=false;owner=null;changed(); // Only successful authoritative spawn consumes the round.
+   releasedId=mine.getId();releasedUuid=mine.getUUID();
+   source.loaded=false;source.owner=null;source.changed(); // Only successful authoritative spawn consumes the round.
   }
   phase++;
-  if(phase>=MineRailRules.END){
-   for(int i=0;i<nodes.size()-1;i++){nodes.get(i).loaded=nodes.get(i+1).loaded;nodes.get(i).owner=nodes.get(i+1).owner;}
-   var last=nodes.get(nodes.size()-1);last.loaded=false;last.owner=null;
-   for(var b:nodes)b.changed();cancel();
+  if(phase>=feedTicks+MineRailRules.END){
+   List<UUID> owners=new ArrayList<>();for(var node:nodes)if(node.loaded)owners.add(node.owner);
+   for(int i=0;i<nodes.size();i++){var node=nodes.get(i);node.loaded=i<owners.size();node.owner=node.loaded?owners.get(i):null;}
+   completed=true;for(var b:nodes)b.changed();cancel();
   }else changed();
  }
  public static void tick(Level level,BlockPos p,BlockState s,MineRailBlockEntity b){
@@ -107,13 +118,51 @@ public final class MineRailBlockEntity extends BlockEntity {
   if(b.seek!=null)b.lookup();
   if(b.phase==-2)b.scan();else if(b.phase>=0)b.animate(server);
  }
- public float visualPhase(float partial){
-  MineRailBlockEntity root=lease==null?this:at(lease);
-  return root==null||root.phase<0?-1:Math.min(MineRailRules.END,root.phase+Math.max(0,Math.min(2,level.getGameTime()-root.visualStamp))+partial);
+ /** Client-only presentation; inventories remain authoritative and are never used as animation frames. */
+ public MineRailVisualState visualState(){return visual;}
+ public void clearVisualLease(){if(lease==null)visualLease=null;}
+ public MineRailBlockEntity visualRoot(){
+  BlockPos root=lease!=null?lease:visualLease;
+  return root==null?this:at(root);
  }
- @Override protected void saveAdditional(CompoundTag n){super.saveAdditional(n);n.putBoolean("Loaded",loaded);n.putBoolean("Powered",powered);n.putInt("Phase",phase);if(owner!=null)n.putUUID("Owner",owner);if(lease!=null)n.putLong("Lease",lease.asLong());if(seek!=null)n.putLong("Seek",seek.asLong());n.putLongArray("Chain",chain.stream().mapToLong(BlockPos::asLong).toArray());}
- @Override public void load(CompoundTag n){super.load(n);visualStamp=n.getLong("PhaseTime");loaded=n.getBoolean("Loaded");phase=n.contains("Phase")?Math.max(-2,Math.min(MineRailRules.END-1,n.getInt("Phase"))):-1;lease=n.contains("Lease")?BlockPos.of(n.getLong("Lease")):null;if(n.getBoolean("VisualOnly"))return;powered=n.getBoolean("Powered");owner=n.hasUUID("Owner")?n.getUUID("Owner"):null;seek=n.contains("Seek")?BlockPos.of(n.getLong("Seek")):null;chain.clear();for(long p:n.getLongArray("Chain"))chain.add(BlockPos.of(p));if(phase!=-1&&(chain.isEmpty()||!chain.get(0).equals(worldPosition)))phase=-1;}
- @Override public CompoundTag getUpdateTag(){CompoundTag n=new CompoundTag();n.putBoolean("VisualOnly",true);n.putLong("PhaseTime",level==null?0:level.getGameTime());n.putBoolean("Loaded",loaded);n.putInt("Phase",phase);if(lease!=null)n.putLong("Lease",lease.asLong());return n;}
+ public boolean hasVisualQueue(float partial){
+  return level!=null&&visual.active(level,partial);
+ }
+ public float visualPhase(float partial){
+  MineRailBlockEntity root=visualRoot();
+  return root!=null&&root.hasVisualQueue(partial)?root.visual.age()-root.visual.feedTicks():-1;
+ }
+ @Override protected void saveAdditional(CompoundTag n){
+  super.saveAdditional(n);n.putBoolean("Loaded",loaded);n.putBoolean("Powered",powered);n.putInt("Phase",phase);
+  if(owner!=null)n.putUUID("Owner",owner);if(lease!=null)n.putLong("Lease",lease.asLong());if(seek!=null)n.putLong("Seek",seek.asLong());
+  n.putLongArray("Chain",chain.stream().mapToLong(BlockPos::asLong).toArray());writeVisual(n);
+ }
+ private void writeVisual(CompoundTag n){
+  n.putLong("Cycle",cycle);n.putIntArray("Stations",stations);n.putInt("FeedTicks",feedTicks);n.putBoolean("Completed",completed);
+  n.putInt("ReleasedId",releasedId);if(releasedUuid!=null)n.putUUID("ReleasedUuid",releasedUuid);
+ }
+ @Override public void load(CompoundTag n){
+  super.load(n);loaded=n.getBoolean("Loaded");cycle=n.getLong("Cycle");stations=n.getIntArray("Stations");
+  feedTicks=Math.max(0,n.getInt("FeedTicks"));completed=n.getBoolean("Completed");releasedId=n.contains("ReleasedId")?n.getInt("ReleasedId"):-1;
+  releasedUuid=n.hasUUID("ReleasedUuid")?n.getUUID("ReleasedUuid"):null;
+  phase=n.contains("Phase")?Math.max(-2,Math.min(feedTicks+MineRailRules.END-1,n.getInt("Phase"))):-1;
+  lease=n.contains("Lease")?BlockPos.of(n.getLong("Lease")):null;if(lease!=null)visualLease=lease;
+  if(n.getBoolean("VisualOnly")){
+   visual.receive(cycle,stations,feedTicks,phase,n.getLong("PhaseTime"),completed,releasedId,releasedUuid,level);
+   return;
+  }
+  powered=n.getBoolean("Powered");owner=n.hasUUID("Owner")?n.getUUID("Owner"):null;seek=n.contains("Seek")?BlockPos.of(n.getLong("Seek")):null;
+  chain.clear();for(long p:n.getLongArray("Chain"))chain.add(BlockPos.of(p));
+  // Older saves have no queue snapshot: cancel safely, leaving every stored round in place.
+  if(phase!=-1&&(chain.isEmpty()||!chain.get(0).equals(worldPosition)||stations.length==0))phase=-1;
+ }
+ @Override public CompoundTag getUpdateTag(){
+  CompoundTag n=new CompoundTag();n.putBoolean("VisualOnly",true);n.putLong("PhaseTime",level==null?0:level.getGameTime());
+  n.putBoolean("Loaded",loaded);n.putInt("Phase",phase);if(lease!=null)n.putLong("Lease",lease.asLong());writeVisual(n);return n;
+ }
  @Override public ClientboundBlockEntityDataPacket getUpdatePacket(){return ClientboundBlockEntityDataPacket.create(this);}
- @Override public AABB getRenderBoundingBox(){return new AABB(worldPosition).inflate(2);}
+ @Override public AABB getRenderBoundingBox(){
+  int reach=stations.length==0?0:stations[stations.length-1];
+  return new AABB(worldPosition).expandTowards(Vec3.atLowerCornerOf(facing().getOpposite().getNormal()).scale(reach)).inflate(2);
+ }
 }
