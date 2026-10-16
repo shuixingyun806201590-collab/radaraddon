@@ -25,4 +25,9 @@
 
 ## 发布记录
 
-待本轮完整reobfJar、sealCores与GitHub上传结果。
+- 源码提交：feat/naval-weapons-integration@c9df0835b202。
+- 完整reobfJar --offline --init-script build/legacy-seal.init.gradle成功（1分47秒），sealCores通过；沿用前卡说明的隔离旧封存工具，未修改共享EW14工具。
+- jar：58952958字节；SHA-256 `7a086abd8f63cf7e2f1beaa0f59c11c14406b7d6db67f7312315d561c6eba5cd`。内嵌commit=c9df0835b202、dirty=false；f/r/p.dat齐全，无任何*Work.class，两个新增顶层类在包内。
+- 本地候选：D:/5-naval-integration/build/release-candidates/mine-rail-c9df0835/early-warning-1.0.0.jar。
+- 文档预算检查仅命中原有naval-model-integration.md超3KiB，和前轮相同；本轮经验2862字节，索引6097字节，未扩大旧超限文件。
+- 本轮交付GitHub分支源码及文档，不合整合线、不覆盖游戏目录；运行/独立审查待验。
