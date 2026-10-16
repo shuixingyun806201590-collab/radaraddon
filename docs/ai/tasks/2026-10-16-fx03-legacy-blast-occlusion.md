@@ -4,7 +4,7 @@
 > 报告与事实不符、删验收、没推送说推送，扣分比返工重。
 > 本卡是 Minecraft 1.20.1 Forge 模组的游戏玩法：爆炸过程对附近实体结算伤害数值时，加上"中间有没有方块挡着"的判定。所有数值都是游戏平衡用的抽象值，本卡不改数值。
 
-- 状态：**复看：必改 1 已正确修好，剩一处小改**（2026-10-16 Opus 复看 `fx03-legacy-occlusion@6bb04ea`：`BlockCenter` 要从内部 record 挪成顶层类，见第 8 段；挪完 Opus 只核这一处即可合，合并顺序在 FX-02 之后）；未合整合线，未部署；游戏内运行待验
+- 状态：**小改已交，待 Opus 只核顶层类**（`fx03-legacy-occlusion@c927c10`，`LegacyBlastAim`）；未合整合线，未部署；游戏内运行待验；合并顺序在 FX-02 之后
 - 来源：用户 2026-10-16 拍板"需要开卡修"。OP-01 地形实测（Grok，OP-01 卡第 6 段）发现：重航弹打 4 层铁顶的舱室，舱内村民全部被打死——不是背面效果，而是 `BombexplodeProcedure` 对 13.6 格内所有实体直接扣 38.8，不看墙。与"装甲挡伤害"（FX-01 核心阶段、OP-01 背面效果）方向冲突，也让 OP-01 的实体项无法实测。
 - 执行：Grok 4.7 / xhigh（本机，多文件机械替换 + 进游戏）；允许替代：无
 - 准入：执行者能推送 GitHub、能跑 `tools/ai/test_weapon_destruction.py`、能在 `D:/5` `compileJava --offline` 并进复制实例
@@ -86,7 +86,7 @@
   ⑥ 性能：同场景、20 格盒内放 ≥20 个生物，单发与 4 连发，改前改后各 3 次，取 `/forge tps` 或 spark 的 MSPT 峰值对比（每个实体最多 27 条射线）。
 
 ## 5 自检（交付前逐条勾）
-- [x] 已推送，提交号：`fx03-legacy-occlusion@6bb04ead8d8bc9bb861aa438f80d1fe9b8086a13`（必改 1；其上为 `a42b030`）
+- [x] 已推送，提交号：`fx03-legacy-occlusion@c927c10d9d3d5fbff5f12cdc198e8d70db203b41`（顶层 `LegacyBlastAim`；其上为 `6bb04ea`、`a42b030`）
 - [x] 编译通过（命令 + 输出末几行）
 - [x] 相关测试全跑，各自通过数；验收 2 的演示输出
 - [x] 第 2 段 21 处逐个改完，第 6 段列出文件:行（基线若有变化，按实际行号）
@@ -189,6 +189,8 @@ Exception in thread "main" java.lang.AssertionError: full wall -> 0, got 1.0
 ```
 
 原有测试：`test_weapon_destruction.py` PASS 3215；`test_destruction_drops.py` PASS 6；`test_munition_runtime.py` PASS 70；`test_munition_registry.py` PASS 65；`test_munition_farflight_runtime.py` PASS 17；`test_eo_weapons.py` 72 checks passed，另 actual launch/runtime wiring 4 checks passed。游戏内①–⑥仍是运行待验。没有合整合线，没有部署。
+
+**小改（复看要求，提交 `c927c10`，已推送）。** `BlockCenter` 不再是 `LegacyBlastShield` 的内部 record，改成同包顶层类 `LegacyBlastAim`（字段仍是 `point`、`ignore`）。两条火焰炸弹入口改持这个类型。`python tools/ai/test_legacy_blast_shield.py` 仍是 PASS 83，演示仍失败在完整墙。`compileJava --offline`：`BUILD SUCCESSFUL in 55s`，77 个警告，没有错误。上面那六项测试按同样的通过数重跑过。未跑 `reobfJar`，未部署。游戏内仍是运行待验。
 
 ## 7 风险与未知
 - **船上方块命中的行为变化（用户 2026-10-16 已同意）**：只限方块命中路径（`onHitBlock` 传 `getBlockPos()` 的 35 处）。盒心改成世界坐标后，这条路径的船上命中第一次会伤到船上的露天人员和生物；舱内有遮挡保护。实体命中、trail、runtime 路径本来就用世界点，船上实体现在已经会被伤到（改后反而多了遮挡保护）。写卡人与审卡人都建议接受——这是"爆炸伤人看墙"的一致结果。
