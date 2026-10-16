@@ -5,6 +5,7 @@ public final class DsWeaponBinding {
 	public static final String PGM = "PGM";
 	public static final String TORPEDO = "TORPEDO";
 	public static final String ARM = "ARM";
+	public static final String MINE = "MINE";
 
 	public final String weaponGroup;
 	public final String providerId;

@@ -107,5 +107,6 @@ public final class DsV2Bindings {
 		BROKEN.clear();
 		DsMountStock.clear();
 		DsSalvoWindows.clear();
+		DsMineLines.clear();
 	}
 }

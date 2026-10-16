@@ -48,6 +48,7 @@ public final class DsBlockEmit {
 			case PGM_RELEASE -> List.of("WEAPON:PGM", "LOCOMOTION");
 			case TORPEDO_RELEASE -> List.of("WEAPON:TORPEDO", "LOCOMOTION");
 			case ARM_FIRE -> List.of("WEAPON:ARM");
+			case MINE_DROP -> List.of("WEAPON:MINE", "LOCOMOTION");
 			case SALVO_WAIT, SALVO_OPEN -> List.of();
 			default -> List.of("LOCOMOTION");
 		};

@@ -44,6 +44,7 @@ public final class MineRailBlockEntity extends BlockEntity {
  }
  private void changed(){setChanged();if(level!=null&&!level.isClientSide)level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),3);}
  private void request(){if(kind()!=MineRailKind.RELEASE||busy())return;phase=-2;completed=false;stations=new int[0];chain.clear();chain.add(worldPosition);changed();}
+ public boolean requestAi(){if(kind()!=MineRailKind.RELEASE||busy())return false;request();return true;}
  public void cancel(){
   if(level!=null)for(BlockPos p:chain){MineRailBlockEntity b=at(p);if(b!=null&&worldPosition.equals(b.lease)){b.lease=null;b.changed();}}
   phase=-1;seek=null;chain.clear();changed();

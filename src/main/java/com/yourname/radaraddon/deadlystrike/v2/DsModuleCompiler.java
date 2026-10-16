@@ -16,7 +16,8 @@ public final class DsModuleCompiler {
 	public static final int VERSION = 1;
 	private static final Set<String> EXECUTORS = Set.of(
 			"BOMBING_RUN", "GUN_ATTACK", "TAIL_GUN", "HELI_GUN", "LEGACY_GRAPH", "USER_GRAPH",
-			"AAM_CLOSE", "AAM_FAR", "AGM_FIRE", "COUNTERMEASURE");
+			"AAM_CLOSE", "AAM_FAR", "AGM_FIRE", "COUNTERMEASURE",
+			"SEAD", "SEAD_STRIKE", "TORPEDO", "MINE", "XGETL");
 
 	private DsModuleCompiler() {
 	}
@@ -46,10 +47,7 @@ public final class DsModuleCompiler {
             if (def.nodeCount < 1 || def.nodeCount > DsModuleDefinition.MAX_NODES) {
 				errors.add(new DsGraphDiagnostic("BUDGET", inst.instanceId, "nodes"));
 			}
-			if (DsActionKind.parse(def.executor) == null && !"BOMBING_RUN".equals(def.executor)
-					&& !"GUN_ATTACK".equals(def.executor) && !"TAIL_GUN".equals(def.executor)
-					&& !"HELI_GUN".equals(def.executor) && !"LEGACY_GRAPH".equals(def.executor)
-					&& !"USER_GRAPH".equals(def.executor)) {
+			if (DsActionKind.parse(def.executor) == null && !EXECUTORS.contains(def.executor)) {
 				errors.add(new DsGraphDiagnostic("UNKNOWN_ACTION", inst.instanceId, def.executor));
 			}
 			for (String value : inst.params.values()) {

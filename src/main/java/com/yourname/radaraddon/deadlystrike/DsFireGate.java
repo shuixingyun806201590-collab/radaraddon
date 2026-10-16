@@ -343,6 +343,79 @@ public final class DsFireGate {
 		}
 	}
 
+	public static boolean tryArm(ServerLevel level, BlockPos brainPos, long targetShipId) {
+		return tryExact(level, brainPos, targetShipId, slot -> slot.arm(), true);
+	}
+
+	public static boolean tryPgm(ServerLevel level, BlockPos brainPos, long targetShipId) {
+		return tryExact(level, brainPos, targetShipId, slot -> slot.pgm(), false);
+	}
+
+	public static boolean tryTorpedo(ServerLevel level, BlockPos brainPos) {
+		if (level == null || brainPos == null) return false;
+		Object ship = VS2ReflectionHelper.getShipManagingPos(level, brainPos);
+		long id = ship == null ? 0L : VS2ReflectionHelper.getShipId(ship);
+		if (id == 0L) return false;
+		DsLoadout load = DsLoadoutScan.of(level, id);
+		for (DsWeaponSlot slot : load.slots) {
+			if (slot == null || !slot.torpedo()) continue;
+			if (com.yourname.radaraddon.torpedo.TorpedoOps.tryAirDrop(fireLevel(level, slot.pos), slot.pos)) {
+				DsLoadoutScan.invalidate(id);
+				return true;
+			}
+		}
+		return false;
+	}
+
+	public static boolean tryAirMine(ServerLevel level, BlockPos brainPos) {
+		if (level == null || brainPos == null) return false;
+		Object ship = VS2ReflectionHelper.getShipManagingPos(level, brainPos);
+		long id = ship == null ? 0L : VS2ReflectionHelper.getShipId(ship);
+		if (id == 0L) return false;
+		DsLoadout load = DsLoadoutScan.of(level, id);
+		for (DsWeaponSlot slot : load.slots) {
+			if (slot == null || !slot.airMine() || !slot.loaded) continue;
+			if (LaserPodRackScan.fire(fireLevel(level, slot.pos), slot.pos)) {
+				DsLoadoutScan.invalidate(id);
+				return true;
+			}
+		}
+		return false;
+	}
+
+	public static boolean tryMineRail(ServerLevel level, long shipId) {
+		if (level == null || shipId <= 0L) return false;
+		DsLoadout load = DsLoadoutScan.of(level, shipId);
+		for (DsWeaponSlot slot : load.slots) {
+			if (slot == null || !slot.mineRail()) continue;
+			ServerLevel yard = fireLevel(level, slot.pos);
+			net.minecraft.world.level.block.entity.BlockEntity be = yard.getBlockEntity(slot.pos);
+			if (be instanceof com.yourname.radaraddon.fleet.MineRailBlockEntity rail && rail.requestAi()) {
+				DsLoadoutScan.invalidate(shipId);
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static boolean tryExact(ServerLevel level, BlockPos brainPos, long targetShipId,
+			java.util.function.Predicate<DsWeaponSlot> match, boolean airThreat) {
+		if (level == null || brainPos == null) return false;
+		Object ship = VS2ReflectionHelper.getShipManagingPos(level, brainPos);
+		long id = ship == null ? 0L : VS2ReflectionHelper.getShipId(ship);
+		if (id == 0L) return false;
+		DsLoadout load = DsLoadoutScan.of(level, id);
+		DsEngagePolicy policy = DsPolicyStore.policy(id);
+		for (DsWeaponSlot slot : load.slots) {
+			if (slot == null || !match.test(slot) || !slot.loaded) continue;
+			if (DsFireGate.fireSlot(level, slot, targetShipId, policy, airThreat)) {
+				DsLoadoutScan.invalidate(id);
+				return true;
+			}
+		}
+		return false;
+	}
+
 	public static boolean noseOn(ServerLevel level, long myShipId, long targetShipId) {
 		if (level == null || myShipId <= 0L || targetShipId <= 0L) {
 			return false;

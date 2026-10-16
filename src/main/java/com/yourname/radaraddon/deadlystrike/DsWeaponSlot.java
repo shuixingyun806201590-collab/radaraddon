@@ -43,4 +43,28 @@ public final class DsWeaponSlot {
 		// 46 = Kh-38MT: imaging (infrared) AGM, fired through the optical AI launch like the other AGMs.
 		return rackKind == 7 || rackKind == 8 || rackKind == 9 || rackKind == 18 || rackKind == 19 || rackKind == 46;
 	}
+
+	public boolean arm() {
+		return rackKind == 15;
+	}
+
+	public boolean pgm() {
+		return rackKind == 0 || rackKind == 1 || rackKind == 3 || rackKind == 4 || rackKind == 5 || rackKind == 6
+				|| rackKind == 28 || rackKind == 30 || rackKind == 33;
+	}
+
+	public boolean torpedo() {
+		return rackKind == KIND_TORPEDO;
+	}
+
+	public boolean airMine() {
+		return rackKind == 36 || rackKind == 37 || rackKind == 38;
+	}
+
+	public boolean mineRail() {
+		return rackKind == KIND_MINE_RAIL;
+	}
+
+	public static final int KIND_TORPEDO = 50;
+	public static final int KIND_MINE_RAIL = 51;
 }

@@ -11,6 +11,9 @@ import com.yourname.radaraddon.deadlystrike.v2.DsTargetRef;
 import com.yourname.radaraddon.deadlystrike.v2.DsV2Bindings;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VsShipCache;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
 
@@ -43,6 +46,8 @@ public final class DsJointSense {
 		boolean engaged = false;
 		boolean bitten = false;
 		DsTargetRef biter = null;
+		List<Long> ids = new ArrayList<>();
+		ids.add(selfId);
 		Vec3 selfNose = nose;
 		if (selfNose == null && selfShip != null) {
 			selfNose = VS2ReflectionHelper.getShipNose(selfShip);
@@ -57,6 +62,7 @@ public final class DsJointSense {
 				continue;
 			}
 			mates++;
+			ids.add(other.id());
 			double dist = own.distanceTo(other.pos());
 			if (!Double.isFinite(nearest) || dist < nearest) {
 				nearest = dist;
@@ -106,7 +112,9 @@ public final class DsJointSense {
 			}
 		}
 		DsTailHold.prune(selfId, now);
-		return new DsJointView(key, mates, nearest, engaged, bitten, biter, DsSalvoWindows.inWindow(key, now));
+		Collections.sort(ids);
+		int ordinal = Math.max(0, ids.indexOf(selfId));
+		return new DsJointView(key, mates, nearest, engaged, bitten, biter, DsSalvoWindows.inWindow(key, now), ordinal);
 	}
 
 	private static boolean holds(DsSituationSnapshot snap, long enemyId, long now) {
@@ -121,5 +129,6 @@ public final class DsJointSense {
 	public static void clear() {
 		DsSalvoWindows.clear();
 		DsTailHold.clearAll();
+		com.yourname.radaraddon.deadlystrike.v2.DsMineLines.clear();
 	}
 }

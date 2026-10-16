@@ -53,6 +53,12 @@ public final class DsSnapshotSense implements DsBlockSense {
 			case WINGMAN_ENGAGED -> snap.joint.wingmanEngaged;
 			case BITTEN -> snap.joint.bitten;
 			case IN_SALVO -> snap.joint.inSalvoWindow;
+			case RWR_FCR -> snap.rwrKind == 2;
+			case RWR_SEARCH -> snap.rwrKind == 1;
+			case TORPEDO_ENV -> snap.extra.envelopeOk;
+			case FAN_BEARING -> snap.extra.fanBearingOk;
+			case ON_MINE_LINE -> Double.isFinite(snap.extra.mineLine);
+			case MINES_EMPTY -> snap.extra.minesEmpty;
 			default -> null;
 		};
 	}
@@ -64,6 +70,8 @@ public final class DsSnapshotSense implements DsBlockSense {
 			case ALTITUDE -> snap.altitude;
 			case WINGMAN_RANGE -> snap.joint.teammateRange;
 			case TEAMMATE_COUNT -> snap.joint.teammateCount;
+			case RWR_CONE -> Double.isFinite(snap.extra.rwrRelDeg) ? Math.abs(snap.extra.rwrRelDeg) : Double.NaN;
+			case MINE_LINE -> snap.extra.mineLine;
 			default -> Double.NaN;
 		};
 	}

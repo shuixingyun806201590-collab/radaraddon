@@ -25,7 +25,8 @@ public enum DsActionKind {
 	TORPEDO_RELEASE,
 	ARM_FIRE,
 	SALVO_WAIT,
-	SALVO_OPEN;
+	SALVO_OPEN,
+	MINE_DROP;
 
 	public static DsActionKind parse(String name) {
 		if (name == null || name.isBlank()) {

@@ -268,12 +268,20 @@ public final class DsBrainRuntime {
 	}
 
 	private DsActionProposal fromEmit(DsModuleInstance inst, DsBlockEmit emit, DsSituationSnapshot snap, int index) {
-		String targetId = switch (emit.target) {
-			case "AIR" -> airId(snap);
-			case "GROUND" -> groundId(snap);
-			case "BITER" -> snap.joint.biter == null ? "" : snap.joint.biter.id;
-			default -> "";
-		};
+		String targetId;
+		if ("AIR".equals(emit.target)) {
+			targetId = airId(snap);
+		} else if ("GROUND".equals(emit.target)) {
+			targetId = groundId(snap);
+		} else if ("BITER".equals(emit.target)) {
+			targetId = snap.joint.biter == null ? "" : snap.joint.biter.id;
+		} else if ("RWR".equals(emit.target)) {
+			targetId = snap.rwrEmitterShip != 0L ? Long.toString(snap.rwrEmitterShip) : "rwr";
+		} else if (emit.target != null && emit.target.startsWith("LINE:")) {
+			targetId = emit.target;
+		} else {
+			targetId = "";
+		}
 		boolean locomotion = emit.resources.contains("LOCOMOTION");
 		return new DsActionProposal(inst.instanceId + ":" + emit.blockId + ":" + snap.gameTime, inst.instanceId,
 				emit.kind, targetId, emit.resources, emit.priority, index, true, speedOf(locomotion), emit.arg);
@@ -356,6 +364,7 @@ public final class DsBrainRuntime {
 			case AAM_FAR -> List.of("WEAPON:AAM_FAR");
 			case AGM_FIRE -> List.of("WEAPON:AGM");
 			case ARM_FIRE -> List.of("WEAPON:ARM");
+			case MINE_DROP -> List.of("WEAPON:MINE", "LOCOMOTION");
 			case COUNTERMEASURE -> List.of("COUNTERMEASURE:CHAFF");
 			case SALVO_WAIT, SALVO_OPEN -> List.of();
 		};

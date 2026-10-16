@@ -134,7 +134,30 @@ public final class DsBlockCatalog {
 		action(m, "wait_salvo", CONTROL, "等待齐射窗口 {sec} 秒", "第一架进包线时开始倒计时；到点大家一起打。等太久也会放行。",
 				DsActionKind.SALVO_WAIT, "NONE", DsHoldRule.SECONDS, DsBlockParam.number("sec", "等待", "秒", 0.25, 5, 2));
 		action(m, "open_window", CONTROL, "打开齐射窗口 {sec} 秒", "立刻放行同队开火。", DsActionKind.SALVO_OPEN, "NONE",
-				DsHoldRule.ONCE, DsBlockParam.number("sec", "时长", "秒", 0.5, 8, 2));
+				DsHoldRule.ONCE, DsBlockParam.number("sec", "时长", "秒", 0.5, 60, 2));
+		cond(m, "rwr_fcr", "火控雷达告警", DsBlockSense.RWR_FCR);
+		cond(m, "rwr_search", "搜索雷达告警", DsBlockSense.RWR_SEARCH);
+		put(m, new DsBlockSpec("rwr_in_cone", DsBlockShape.CONDITION, SENSE, "告警在机头 {deg} 度内",
+				"相对方位未知时不成立。", List.of(DsBlockParam.number("deg", "锥角", "度", 5, 90, 30)),
+				List.of(), List.of(), null, "NONE", DsHoldRule.ONCE, DsBlockSense.RWR_CONE, 0));
+		cond(m, "torpedo_envelope", "鱼雷投放包线内", DsBlockSense.TORPEDO_ENV);
+		cond(m, "fan_bearing_ok", "扇面方位已到位", DsBlockSense.FAN_BEARING);
+		put(m, new DsBlockSpec("on_mine_line", DsBlockShape.CONDITION, SENSE, "已在布雷线 {line} 上",
+				"同队共用一条未存档的航线。", List.of(DsBlockParam.number("line", "线号", "", 1, 8, 1)),
+				List.of(), List.of(), null, "NONE", DsHoldRule.ONCE, DsBlockSense.ON_MINE_LINE, 0));
+		cond(m, "mines_empty", "水雷已空", DsBlockSense.MINES_EMPTY);
+		action(m, "arm", WEAPON, "发射反辐射导弹", "要对准正在辐射的源。", DsActionKind.ARM_FIRE, "RWR",
+				DsHoldRule.ONCE);
+		action(m, "pgm", WEAPON, "投放精确制导弹 {guide}", "GPS 打船位；激光/电视要有锁定。", DsActionKind.PGM_RELEASE,
+				"GROUND", DsHoldRule.ONCE, DsBlockParam.choice("guide", "制导", "GPS", "GPS", "LASER", "激光", "TV", "电视"));
+		action(m, "torpedo", WEAPON, "投放鱼雷", "只走空投包线。", DsActionKind.TORPEDO_RELEASE, "GROUND",
+				DsHoldRule.ONCE);
+		action(m, "face_rwr", MANEUVER, "机头对准告警源", "", DsActionKind.GRAPH_FACE, "RWR", DsHoldRule.FIXED);
+		action(m, "fly_to_line", MANEUVER, "飞向布雷线 {line}", "第一次把当前航向冻成约 2 公里线段。",
+				DsActionKind.FLIGHT_MANEUVER, "LINE", DsHoldRule.ONCE, DsBlockParam.number("line", "线号", "", 1, 8, 1));
+		action(m, "mine_drop", WEAPON, "沿布雷线 {line} 投水雷，间距 {spacing} 格", "不走对地齐射。",
+				DsActionKind.MINE_DROP, "LINE", DsHoldRule.ONCE, DsBlockParam.number("line", "线号", "", 1, 8, 1),
+				DsBlockParam.number("spacing", "间距", "格", 8, 200, 24));
 		return Collections.unmodifiableMap(m);
 	}
 

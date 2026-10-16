@@ -46,7 +46,8 @@ public final class DsActionArbiter {
 
 	/** Self-defense kinds first when priority ties. Existing 19 kinds stay 0 relative to each other. */
 	static int kindOrder(DsActionKind kind) {
-		if (kind == DsActionKind.PGM_RELEASE || kind == DsActionKind.TORPEDO_RELEASE || kind == DsActionKind.ARM_FIRE) {
+		if (kind == DsActionKind.PGM_RELEASE || kind == DsActionKind.TORPEDO_RELEASE || kind == DsActionKind.ARM_FIRE
+				|| kind == DsActionKind.MINE_DROP) {
 			return 1;
 		}
 		return 0;

@@ -74,9 +74,10 @@ public class Pl004W1Test {
 
   static void enumOrder(){
     DsActionKind[] v = DsActionKind.values();
-    check(v.length==22, "kind count 22");
+    check(v.length==25, "kind count 25");
     for(int i=0;i<19;i++) check(v[i].name().equals(BASE19[i]), "kind "+i+" "+v[i]);
     check(v[19]==DsActionKind.PGM_RELEASE && v[20]==DsActionKind.TORPEDO_RELEASE && v[21]==DsActionKind.ARM_FIRE, "appended three");
+    check(v[22]==DsActionKind.SALVO_WAIT && v[23]==DsActionKind.SALVO_OPEN && v[24]==DsActionKind.MINE_DROP, "salvo then mine");
     check(DsActionKind.parse("PGM_RELEASE")==DsActionKind.PGM_RELEASE, "parse PGM");
     check(DsActionKind.parse(" TORPEDO_RELEASE ")==DsActionKind.TORPEDO_RELEASE, "parse trim");
     check(DsActionKind.parse("nope")==null && DsActionKind.parse("")==null, "parse unknown");
@@ -106,6 +107,8 @@ public class Pl004W1Test {
     check(DsBlockEmit.resources(DsActionKind.PGM_RELEASE).equals(List.of("WEAPON:PGM","LOCOMOTION")), "block PGM");
     check(DsBlockEmit.resources(DsActionKind.TORPEDO_RELEASE).equals(List.of("WEAPON:TORPEDO","LOCOMOTION")), "block TORPEDO");
     check(DsBlockEmit.resources(DsActionKind.ARM_FIRE).equals(List.of("WEAPON:ARM")), "block ARM");
+    check(DsBrainRuntime.resourcesFor(DsActionKind.MINE_DROP,false).equals(DsBlockEmit.resources(DsActionKind.MINE_DROP)), "rt MINE");
+    check(DsBlockEmit.resources(DsActionKind.MINE_DROP).equals(List.of("WEAPON:MINE","LOCOMOTION")), "block MINE");
   }
 
   static void arbiter(){

@@ -114,6 +114,17 @@ public final class DsLoadoutScan {
 			slots.add(new DsWeaponSlot(DsWeaponChannel.ORDINANCE, pos, 35, true));
 			return;
 		}
+		if (be instanceof com.yourname.radaraddon.fleet.MineRailBlockEntity rail
+				&& rail.kind() == com.yourname.radaraddon.fleet.MineRailKind.RELEASE) {
+			slots.add(new DsWeaponSlot(DsWeaponChannel.RACK, pos, DsWeaponSlot.KIND_MINE_RAIL, rail.loaded()));
+			return;
+		}
+		net.minecraft.world.level.block.state.BlockState tube = be.getBlockState();
+		if (com.yourname.radaraddon.torpedo.TorpedoOps.isGuidedTube(tube)
+				|| com.yourname.radaraddon.torpedo.TorpedoOps.isDumbTube(tube)) {
+			slots.add(new DsWeaponSlot(DsWeaponChannel.RACK, pos, DsWeaponSlot.KIND_TORPEDO, true));
+			return;
+		}
 		LaserPodRackScan.Slot slot = LaserPodRackScan.classify(be.getBlockState(), pos, be);
 		if (slot == null || !slot.loaded()) {
 			seen.remove(pos.asLong());

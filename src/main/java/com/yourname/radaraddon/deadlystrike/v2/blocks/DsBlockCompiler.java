@@ -152,7 +152,15 @@ public final class DsBlockCompiler {
 		}
 		if ("turn".equals(spec.id)) a.arg = ("LEFT".equals(b.param("dir")) ? -1 : 1) * number(b, "deg", 90);
 		else if ("speed".equals(spec.id)) a.arg = "SLOW".equals(b.param("mode")) ? -1 : 1;
-		else if (spec.hold == DsHoldRule.SECONDS) a.arg = number(b, "sec", 1);
+		else if ("pgm".equals(spec.id)) {
+			String g = b.param("guide");
+			a.arg = "LASER".equals(g) ? 2 : "TV".equals(g) ? 3 : 1;
+		} else if ("mine_drop".equals(spec.id)) {
+			a.arg = number(b, "spacing", 24);
+			a.target = "LINE:" + Math.max(1, (int) Math.round(number(b, "line", 1)));
+		} else if ("fly_to_line".equals(spec.id)) {
+			a.target = "LINE:" + Math.max(1, (int) Math.round(number(b, "line", 1)));
+		} else if (spec.hold == DsHoldRule.SECONDS) a.arg = number(b, "sec", 1);
 		return a;
 	}
 
@@ -189,6 +197,15 @@ public final class DsBlockCompiler {
 			}
 			case "teammate_count" -> {
 				return new DsBlockCond(DsBlockCond.GREATER, DsBlockSense.TEAMMATE_COUNT, number(c, "n", 1) - 0.5, null, null);
+			}
+			case "rwr_in_cone" -> {
+				return new DsBlockCond(DsBlockCond.LESS, DsBlockSense.RWR_CONE, number(c, "deg", 30), null, null);
+			}
+			case "on_mine_line" -> {
+				double line = number(c, "line", 1);
+				return new DsBlockCond(DsBlockCond.AND, null, 0,
+						new DsBlockCond(DsBlockCond.GREATER, DsBlockSense.MINE_LINE, line - 0.5, null, null),
+						new DsBlockCond(DsBlockCond.LESS, DsBlockSense.MINE_LINE, line + 0.5, null, null));
 			}
 			default -> {
 				if (spec.params.isEmpty()) return new DsBlockCond(DsBlockCond.FLAG, spec.senseKey, 0, null, null);

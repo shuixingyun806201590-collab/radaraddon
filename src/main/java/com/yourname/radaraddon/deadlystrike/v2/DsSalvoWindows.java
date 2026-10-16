@@ -35,7 +35,7 @@ public final class DsSalvoWindows {
 		}
 		int dur = (int) Math.round(durationSec * 20.0);
 		if (dur < 10) dur = 10;
-		if (dur > 160) dur = 160;
+		if (dur > 1200) dur = 1200;
 		WINDOWS.put(teamKey, new long[] {now, now + dur});
 	}
 

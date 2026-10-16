@@ -21,7 +21,7 @@ import com.yourname.radaraddon.deadlystrike.v2.blocks.*;
 public class JointOpsTest {
   static int n;
   static void check(boolean v, String m) { n++; if (!v) throw new AssertionError(m + " (check " + n + ")"); }
-  public static void main(String[] args) {
+  public static void main(String[] args) throws Exception {
     DsSalvoWindows.clear();
     DsMountStock.clear();
     DsBrainSpec bomber = DsBrainSpec.bomber();
@@ -102,6 +102,34 @@ public class JointOpsTest {
     salvoRt.tick(waiting, (p, s) -> DsExecutionReceipt.accepted(p));
     check(DsSalvoWindows.inWindow("dim|1", 40) == false, "J3 still closed at arm tick");
     check(DsSalvoWindows.inWindow("dim|1", 40 + 40), "J3 window opens after wait");
+
+    check(Math.abs(DsFanLogic.offsetDeg(1, 3, 90)) < 1e-9, "J5 n=3 middle offset 0");
+    check(Math.abs(DsFanLogic.offsetDeg(0, 3, 90) + 45) < 1e-9, "J5 n=3 left -45");
+    check(Math.abs(DsFanLogic.offsetDeg(2, 3, 90) - 45) < 1e-9, "J5 n=3 right +45");
+
+    DsWeaponStock ok = new DsWeaponStock("G", "src", true, true, -1, 0);
+    check(DsActionPrereq.check(new DsActionPrereqInput(DsActionKind.ARM_FIRE, ok, DsGuidanceHint.NONE, false, false, false, false, true, false)) == DsActionVerdict.NEED_EMITTER, "J7 ARM no cue");
+    check(DsActionPrereq.check(new DsActionPrereqInput(DsActionKind.PGM_RELEASE, ok, DsGuidanceHint.GPS, false, false, false, false, true, false)) == DsActionVerdict.NEED_FIX_POINT, "J7 PGM no fix");
+    check(DsActionPrereq.check(new DsActionPrereqInput(DsActionKind.TORPEDO_RELEASE, ok, DsGuidanceHint.NONE, false, false, false, false, false, false)) == DsActionVerdict.OUT_OF_ENVELOPE, "J7 torpedo envelope");
+
+    DsMineLines.clear();
+    DsMineLines.freeze("team", 1, 0, 0, 0, 1);
+    check(DsMineLines.onLine("team", 1, 5, 100), "J8 on line");
+    check(!DsMineLines.onLine("team", 1, 80, 100), "J8 lateral miss");
+    check(DsMineLines.spacingOk("team", 1, 0, 10, 24), "J8 first drop");
+
+    String dir = args.length > 0 ? args[0] : "";
+    String[] files = {"sead_weasel.blk","sead_striker.blk","torpedo_fan.blk","minelayer_air.blk","xgetl.blk","bombing_run.blk"};
+    for (String name : files) {
+      var decoded = DsBlockCodec.decode(java.nio.file.Files.readString(java.nio.file.Path.of(dir, name)));
+      var blk = DsBlockCompiler.compile(decoded);
+      check(blk.ok(), name + " compiles: " + (blk.diagnostics.isEmpty() ? "" : blk.diagnostics.get(0).message));
+    }
+    DsBrainSpec xg = new DsBrainSpec(new DsAirframeProfile(DsAirframeKind.SURFACE, 12, 8, "radaraddon:ship_steer"), "xgetl",
+        java.util.List.of(new DsModuleInstance("xgetl", "radaraddon:xgetl", 1, true, "MAIN", null, 55, java.util.Map.of(), "")),
+        java.util.List.of("xgetl"));
+    check(DsModuleCompiler.compile(xg).ok(), "J2 xgetl module compiles");
+    check(DsActionKind.values().length == 25 && DsActionKind.values()[24] == DsActionKind.MINE_DROP, "MINE_DROP appended");
     System.out.println("PASS " + n + " joint");
   }
 }
@@ -119,7 +147,7 @@ def main():
         print(javac.stdout)
         print(javac.stderr)
         raise SystemExit("javac failed")
-    subprocess.run([tool("java"), "-cp", str(work), "JointOpsTest"], check=True)
+    subprocess.run([tool("java"), "-cp", str(work), "JointOpsTest", str(ROOT / "src/main/resources/data/radaraddon/ai_v2/blocks")], check=True)
 
 
 if __name__ == "__main__":
@@ -138,6 +166,13 @@ def fairness_guard():
         assert "now, snap))" in src, rel + " must pass its own snapshot to DsJointSense.picture"
     life = (ROOT / "src/main/java/com/yourname/radaraddon/ai/AiLifecycleEvents.java").read_text(encoding="utf-8")
     assert "DsJointSense.clear()" in life, "tail hold must clear on server stop"
+    match = (ROOT / "src/main/java/com/yourname/radaraddon/deadlystrike/DsSurfaceDriver.java").read_text(encoding="utf-8")
+    start = match.find("static boolean match(")
+    body = match[start:match.find("\n\t}", start)]
+    assert "return slot.loaded" not in body, "ARM/PGM/torpedo/mine must not fall through to loaded"
+    assert "slot.airMine()" in body and "slot.arm()" in body and "slot.pgm()" in body
+    ship = (ROOT / "src/main/java/com/yourname/radaraddon/deadlystrike/DsShipBrain.java").read_text(encoding="utf-8")
+    assert "slot.airMine()" in ship and "DsXgetlBind.ensure" in ship, "generic salvo strips mines; xgetl auto-binds"
     print("PASS fairness guard")
 
 

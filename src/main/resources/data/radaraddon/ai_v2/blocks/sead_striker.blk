@@ -1,0 +1,4 @@
+B1
+[(on_threat#k_s1 priority=90) (flare#k_a1) (defend#k_a2) (wait#k_w1 sec=2)]
+[(on_ground_target#k_s2 priority=60) (if_else#k_b1 :cond (or#k_c1 :a (in_salvo_window#k_c2) :b (not#k_c3 :a (rwr_fcr#k_c4))) :then [(if_else#k_b2 :cond (range_lt#k_c5 dist=1500) :then [(pgm#k_a3 guide=GPS) (set_var#k_v1 var=dropped value=1)] :else [(fly_to_target#k_a4 target=GROUND)])] :else [(loiter#k_a5)])]
+[(on_tick#k_s3 priority=70) (if#k_b3 :cond (var_gt#k_c6 var=dropped value=0) :then [(separate#k_a6) (rtb#k_a7)])]

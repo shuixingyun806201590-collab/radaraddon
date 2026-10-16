@@ -81,6 +81,18 @@ public final class DsShipBrain {
 			return;
 		}
 		if (DsMissileShipAirframe.around(level, ship)) {
+			DsXgetlBind.ensure(id);
+			com.yourname.radaraddon.deadlystrike.v2.DsV2Bindings.poll(id);
+			if (com.yourname.radaraddon.deadlystrike.v2.DsV2Bindings.engaged(id)) {
+				com.yourname.radaraddon.deadlystrike.v2.DsBrainRuntime runtime =
+						com.yourname.radaraddon.deadlystrike.v2.DsV2Bindings.get(id);
+				if (runtime != null) {
+					DsMountMemory.ensure(level, id);
+					com.yourname.radaraddon.deadlystrike.v2.DsUnitController.tick(id, runtime,
+							DsSurfaceSense.of(level, ship), new DsSurfaceDriver(level, id));
+					DsMountMemory.store(level, id);
+				}
+			}
 			return;
 		}
 		if (load.slots.isEmpty()) {
@@ -120,7 +132,8 @@ public final class DsShipBrain {
 			if (fired >= budget) {
 				break;
 			}
-			if (!policy.allows(slot)) {
+			if (!policy.allows(slot) || slot.airMine() || slot.mineRail() || slot.arm() || slot.pgm()
+					|| slot.torpedo()) {
 				continue;
 			}
 			if (airThreat && !slot.airToAir() && !slot.samLike() && slot.channel != DsWeaponChannel.ORDINANCE) {

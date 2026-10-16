@@ -47,6 +47,36 @@ public final class DsSurfaceSense {
 		Object body = VS2ReflectionHelper.getLoadedShipById(level, self.id());
 		Vec3 nose = body == null ? null : VS2ReflectionHelper.getShipNose(body);
 		if (nose == null && body != null) nose = VS2ReflectionHelper.getShipForward(body);
-		return snap.withJoint(DsJointSense.picture(level, self.id(), body, self.pos(), nose, now, snap));
+		Vec3 own = self.pos();
+		com.yourname.radaraddon.ai.AiRwrPicture rwr = own == null ? com.yourname.radaraddon.ai.AiRwrPicture.none(now)
+				: com.yourname.radaraddon.ai.AiRwrSense.sense(level, self.id(), own, Vec3.ZERO, now);
+		int rwrCode = rwr.kind() == com.yourname.radaraddon.ai.AiRwrKind.FCR ? 2
+				: rwr.kind() == com.yourname.radaraddon.ai.AiRwrKind.SEARCH ? 1 : 0;
+		snap = new DsSituationSnapshot(now, dim, ground, null, false, false, false, false, false,
+				Integer.MIN_VALUE, ax, ay, az, false, range, altitude, false, false,
+				rwr.threatLevel(), rwrCode, rwr.sector8(), rwr.localized(), rwr.emitterShipId());
+		snap = snap.withJoint(DsJointSense.picture(level, self.id(), body, own, nose, now, snap));
+		double rel = Double.NaN;
+		if (rwr.kind() != com.yourname.radaraddon.ai.AiRwrKind.NONE && nose != null && Math.hypot(nose.x, nose.z) > 1.0e-6) {
+			double bear = Double.isFinite(rwr.bearingDeg()) ? rwr.bearingDeg()
+					: rwr.sector8() >= 0 ? rwr.sector8() * 45.0 : Double.NaN;
+			if (Double.isFinite(bear)) {
+				rel = com.yourname.radaraddon.deadlystrike.v2.DsFanLogic.wrapDeg(bear - Math.toDegrees(Math.atan2(nose.z, nose.x)));
+			}
+		}
+		boolean env = body != null && own != null
+				&& com.yourname.radaraddon.torpedo.TorpedoOps.envelopeOk(level, body, own);
+		boolean empty = true;
+		for (DsWeaponSlot slot : DsLoadoutScan.of(level, self.id()).slots) {
+			if ((slot.airMine() || slot.mineRail()) && slot.loaded) empty = false;
+		}
+		boolean fan = own != null && nose != null && nearest != null
+				&& com.yourname.radaraddon.deadlystrike.v2.DsFanLogic.bearingOk(nose.x, nose.z,
+						nearest.pos().x - own.x, nearest.pos().z - own.z, snap.joint.teamOrdinal, snap.joint.teamSize(),
+						com.yourname.radaraddon.deadlystrike.v2.DsFanLogic.SPAN_DEG);
+		int line = own == null ? 0
+				: com.yourname.radaraddon.deadlystrike.v2.DsMineLines.occupying(snap.joint.teamKey, own.x, own.z);
+		return snap.withExtra(new com.yourname.radaraddon.deadlystrike.v2.DsSenseExtra(rel, env, empty,
+				line > 0 ? line : Double.NaN, fan));
 	}
 }

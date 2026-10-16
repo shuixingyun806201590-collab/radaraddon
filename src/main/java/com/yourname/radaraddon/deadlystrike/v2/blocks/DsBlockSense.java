@@ -22,6 +22,14 @@ public interface DsBlockSense {
 	String TEAMMATE_COUNT = "TEAMMATE_COUNT";
 	String BITTEN = "BITTEN";
 	String IN_SALVO = "IN_SALVO";
+	String RWR_FCR = "RWR_FCR";
+	String RWR_SEARCH = "RWR_SEARCH";
+	String RWR_CONE = "RWR_CONE";
+	String TORPEDO_ENV = "TORPEDO_ENV";
+	String FAN_BEARING = "FAN_BEARING";
+	String ON_MINE_LINE = "ON_MINE_LINE";
+	String MINES_EMPTY = "MINES_EMPTY";
+	String MINE_LINE = "MINE_LINE";
 
 	long gameTime();
 

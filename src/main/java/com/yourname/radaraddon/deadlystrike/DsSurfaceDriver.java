@@ -7,6 +7,7 @@ import com.yourname.radaraddon.deadlystrike.v2.DsSituationSnapshot;
 import com.yourname.radaraddon.deadlystrike.v2.DsUnitAdapter;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VsPhysics;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
 
@@ -29,6 +30,9 @@ public final class DsSurfaceDriver implements DsUnitAdapter {
 				|| proposal.kind == DsActionKind.GRAPH_WAIT) {
 			return DsExecutionReceipt.accepted(proposal);
 		}
+		if (proposal.kind == DsActionKind.MINE_DROP) {
+			return dropMine(proposal, snap);
+		}
 		if (weapon(proposal.kind)) {
 			return fire(proposal);
 		}
@@ -38,11 +42,35 @@ public final class DsSurfaceDriver implements DsUnitAdapter {
 		Object body = VS2ReflectionHelper.getLoadedShipById(level, shipId);
 		Vec3 own = body == null ? null : VS2ReflectionHelper.getShipPos(body);
 		if (body == null || own == null) return DsExecutionReceipt.blocked(proposal, "ship unloaded");
-		if (!Double.isFinite(snap.aimX) || !Double.isFinite(snap.aimZ)) {
+		double ax = snap.aimX;
+		double az = snap.aimZ;
+		if (proposal.targetId != null && proposal.targetId.startsWith("LINE:")) {
+			int line = lineOf(proposal.targetId);
+			Vec3 nose = VS2ReflectionHelper.getShipNose(body);
+			if (nose == null) nose = VS2ReflectionHelper.getShipForward(body);
+			double hx = nose == null ? 0 : nose.x;
+			double hz = nose == null ? 1 : nose.z;
+			if (Double.isFinite(snap.aimX) && Double.isFinite(snap.aimZ)) {
+				hx = snap.aimX - own.x;
+				hz = snap.aimZ - own.z;
+			}
+			com.yourname.radaraddon.deadlystrike.v2.DsMineLines.freeze(snap.joint.teamKey, line, own.x, own.z, hx, hz);
+			double[] at = com.yourname.radaraddon.deadlystrike.v2.DsMineLines.aim(snap.joint.teamKey, line, own.x, own.z);
+			if (at == null) return DsExecutionReceipt.blocked(proposal, "no line");
+			ax = at[0];
+			az = at[1];
+		} else if (Double.isFinite(ax) && Double.isFinite(az)) {
+			double[] fan = com.yourname.radaraddon.deadlystrike.v2.DsFanLogic.aim(own.x, own.z, ax, own.y, az,
+					snap.joint.teamOrdinal, snap.joint.teamSize(),
+					com.yourname.radaraddon.deadlystrike.v2.DsFanLogic.SPAN_DEG);
+			ax = fan[0];
+			az = fan[2];
+		}
+		if (!Double.isFinite(ax) || !Double.isFinite(az)) {
 			return DsExecutionReceipt.blocked(proposal, "no aim");
 		}
-		double dx = snap.aimX - own.x;
-		double dz = snap.aimZ - own.z;
+		double dx = ax - own.x;
+		double dz = az - own.z;
 		double len = Math.sqrt(dx * dx + dz * dz);
 		if (len < 1.5) return DsExecutionReceipt.accepted(proposal);
 		double mass = Math.max(1000.0, VsPhysics.mass(body));
@@ -60,6 +88,18 @@ public final class DsSurfaceDriver implements DsUnitAdapter {
 
 	private DsExecutionReceipt fire(DsActionProposal proposal) {
 		long target = shipOf(proposal.targetId);
+		if (proposal.kind == DsActionKind.TORPEDO_RELEASE) {
+			return DsFireGate.tryTorpedo(level, firstHint()) ? DsExecutionReceipt.fired(proposal, 1)
+					: DsExecutionReceipt.blocked(proposal, "no round");
+		}
+		if (proposal.kind == DsActionKind.ARM_FIRE) {
+			return DsFireGate.tryArm(level, firstHint(), target) ? DsExecutionReceipt.fired(proposal, 1)
+					: DsExecutionReceipt.blocked(proposal, "no round");
+		}
+		if (proposal.kind == DsActionKind.PGM_RELEASE) {
+			return DsFireGate.tryPgm(level, firstHint(), target) ? DsExecutionReceipt.fired(proposal, 1)
+					: DsExecutionReceipt.blocked(proposal, "no round");
+		}
 		if (target <= 0L) return DsExecutionReceipt.blocked(proposal, "no target");
 		DsLoadout load = DsLoadoutScan.of(level, shipId);
 		if (load.slots.isEmpty()) return DsExecutionReceipt.blocked(proposal, "no mounts");
@@ -79,16 +119,53 @@ public final class DsSurfaceDriver implements DsUnitAdapter {
 		return DsExecutionReceipt.fired(proposal, fired);
 	}
 
-	private static boolean match(DsActionKind kind, DsWeaponSlot slot) {
+	private DsExecutionReceipt dropMine(DsActionProposal proposal, DsSituationSnapshot snap) {
+		int line = lineOf(proposal.targetId);
+		Object body = VS2ReflectionHelper.getLoadedShipById(level, shipId);
+		Vec3 own = body == null ? null : VS2ReflectionHelper.getShipPos(body);
+		if (own == null) return DsExecutionReceipt.blocked(proposal, "ship unloaded");
+		double spacing = proposal.maneuverArg > 1 ? proposal.maneuverArg : 24;
+		if (!com.yourname.radaraddon.deadlystrike.v2.DsMineLines.spacingOk(snap.joint.teamKey, line, own.x, own.z, spacing)) {
+			return DsExecutionReceipt.blocked(proposal, "spacing");
+		}
+		if (DsFireGate.tryMineRail(level, shipId) || DsFireGate.tryAirMine(level, firstHint())) {
+			com.yourname.radaraddon.deadlystrike.v2.DsMineLines.markDrop(snap.joint.teamKey, line, own.x, own.z);
+			return DsExecutionReceipt.fired(proposal, 1);
+		}
+		return DsExecutionReceipt.blocked(proposal, "no round");
+	}
+
+	private BlockPos firstHint() {
+		DsLoadout load = DsLoadoutScan.of(level, shipId);
+		return load.slots.isEmpty() ? BlockPos.ZERO : load.slots.get(0).pos;
+	}
+
+	static boolean match(DsActionKind kind, DsWeaponSlot slot) {
 		if (kind == DsActionKind.AAM_CLOSE) return slot.closeAam() || slot.samLike();
 		if (kind == DsActionKind.AAM_FAR) return slot.farAam() || slot.samLike();
-		if (kind == DsActionKind.AGM_FIRE) return slot.agm();
+		if (kind == DsActionKind.AGM_FIRE) {
+			return slot.agm() || (slot.channel == DsWeaponChannel.ORDINANCE && !slot.samLike() && !slot.airToAir()
+					&& !slot.arm() && !slot.pgm() && !slot.torpedo() && !slot.airMine() && !slot.mineRail());
+		}
 		if (kind == DsActionKind.BOMB_RELEASE) return slot.littleBomb();
-		return slot.loaded;
+		if (kind == DsActionKind.ARM_FIRE) return slot.arm();
+		if (kind == DsActionKind.PGM_RELEASE) return slot.pgm();
+		if (kind == DsActionKind.TORPEDO_RELEASE) return slot.torpedo();
+		if (kind == DsActionKind.MINE_DROP) return slot.airMine() || slot.mineRail();
+		return false;
+	}
+
+	private static int lineOf(String targetId) {
+		if (targetId == null || !targetId.startsWith("LINE:")) return 1;
+		try {
+			return Math.max(1, Integer.parseInt(targetId.substring(5)));
+		} catch (NumberFormatException ex) {
+			return 1;
+		}
 	}
 
 	private static long shipOf(String targetId) {
-		if (targetId == null || targetId.isBlank()) return 0L;
+		if (targetId == null || targetId.isBlank() || targetId.startsWith("LINE") || "rwr".equals(targetId)) return 0L;
 		String raw = targetId.startsWith("g") ? targetId.substring(1) : targetId;
 		try {
 			return Long.parseLong(raw);

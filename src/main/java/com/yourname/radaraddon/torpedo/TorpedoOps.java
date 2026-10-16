@@ -270,6 +270,35 @@ public final class TorpedoOps {
 		if (host > 0L) torpedo.getPersistentData().putLong(NBT_HOST_SHIP, host);
 	}
 
+	/** AI 空投入口：仍走包线；拒发不扣弹。 */
+	public static boolean tryAirDrop(ServerLevel sl, BlockPos tubePos) {
+		if (sl == null || tubePos == null) return false;
+		BlockState state = sl.getBlockState(tubePos);
+		if (isGuidedTube(state)) return fireGuidedTube(sl, tubePos);
+		if (isDumbTube(state)) return fireDumbTube(sl, tubePos);
+		return false;
+	}
+
+	public static boolean envelopeOk(ServerLevel sl, Object carrier, Vec3 pos) {
+		return evaluateCarrier(sl, carrier, pos) == DropVerdict.OK;
+	}
+
+	public static DropVerdict evaluateCarrier(ServerLevel sl, Object carrier, Vec3 pos) {
+		if (sl == null || carrier == null || pos == null) return DropVerdict.NO_WATER_AHEAD;
+		Vec3 dir = VS2ReflectionHelper.getShipNose(carrier);
+		if (dir == null) dir = VS2ReflectionHelper.getShipForward(carrier);
+		if (dir == null || dir.lengthSqr() < 1.0e-8) dir = new Vec3(0.0, 0.0, 1.0);
+		else dir = dir.normalize();
+		Vec3 v0 = dir.scale(TorpedoDropEnvelope.SEPARATION_SPEED)
+				.add(VS2ReflectionHelper.getPointWorldVelocity(carrier, pos).scale(1.0 / 20.0));
+		double speed = v0.length();
+		double pitch = TorpedoDropEnvelope.pitchDeg(v0.x, v0.y, v0.z);
+		Vec3 heading = v0.x * v0.x + v0.z * v0.z > 1.0e-6 ? v0 : dir;
+		double[] water = waterAhead(sl, pos, heading);
+		double altitude = Double.isNaN(water[1]) ? Double.NaN : pos.y - water[1];
+		return TorpedoDropEnvelope.evaluate(altitude, speed, pitch, water[0]);
+	}
+
 	private static boolean spawnFromTube(ServerLevel sl, BlockPos tubePos, boolean guided, boolean copyGps) {
 		RackLaunchSpawn spawn = RackVsLaunch.resolve(sl, tubePos.getX(), tubePos.getY(), tubePos.getZ(),
 				2.1, -0.45, 0.0);
