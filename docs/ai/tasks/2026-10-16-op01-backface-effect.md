@@ -204,6 +204,7 @@ PASS munition network contract: protocol 7, message 1 = BackfaceFxPacket
   6. 粒子碎片自做碰撞（世界格 + 船体格），停住时冒 `SMOKE` 一缕，前 6 片（×品质）停处放 `SMALL_FLAME`；碎片每拍按船的位移平移，贴船走。
 - **审查必改已修（2026-10-16，`op01-backface@6ed1819`）**：`BackfaceEffect` 船域改用船的**当前**变换——背面点 `VsPhysics.pointToWorld(ship,bfCenter,false)`，实体脚下格 `VsPhysics.pointToLocal(ship,pos,false)`；`VsPhysics.shipById` 查不到船或变换为空时退回快照 `frame`。发包与 payload 不变。测试 3233 仍全过（此处为 MC 类型，桩测不到，靠游戏项⑤验）。第 7 段风险 4 已按审查改写。
 - **并入 FX-01 A 最新（2026-10-16）**：`op01-backface@114d4bb` = 合入 `fix-blast-20261015@9532c5e`（射流跳过核心已打通格）；`test_weapon_destruction.py` PASS 3235（3233 + A 支新增 2），`test_destruction_drops.py` PASS 6；对 `integrate-20261014@cd17eec` merge-tree 无冲突。**编译与实测以此提交为准。**
+- **地形实测可观测（2026-10-16 Opus，`op01-backface@62981a6`）**：Grok 竖直投弹实测发现地形命中且有破块时 `DestructionTrace` 按设计不打行，游戏项⑥在地形上永远看不到 `bf=`。改：背面候选（有来源、power≥13）只要碰到方块层就必出一行，触发为 `bf=R/k`，未触发为 `bf=-:<原因>`（`through`/`thick`/`liquid`/`unbreakable`/`weak`/`nodir`；空爆 `nostack` 不强制出行）；另在效果触发那一拍打一行 `[weapon-destruction] backface <id> at x y z ship R k remT air soft entities`。原因存档键 `bfWhy`。与第 3 段 F 的偏差：`bf=-` 后加 `:原因`。`test_weapon_destruction.py` PASS 3246（+11）。**以后实测一律用此提交或更新的提交，`20954b2` 的结果不算数。**
 - 本机已跑：`test_munition_runtime` 70、`test_munition_registry` 65、`test_munition_farflight_runtime` 17 全过；`test_ship_damage` 文本契约过（其 Java 段要 Windows JDK，本机跑不了）。
 
 ## 7 风险与未知
