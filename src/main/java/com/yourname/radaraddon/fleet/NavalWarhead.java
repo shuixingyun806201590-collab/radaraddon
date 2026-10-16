@@ -12,6 +12,7 @@ public final class NavalWarhead {
  private NavalWarhead(){}
  public static void explode(Entity source,Vec3 hit,float power){
   if(!(source.level() instanceof ServerLevel level))return;
+  if(source instanceof FleetCruisemissileEntity&&!com.yourname.radaraddon.BreadMissileVsSafety.isArmed(source))return;
   Vec3 at=BlastWorldPoint.worldOrNull(level,hit);
   if(!WeaponDestruction.beginTerminal(source,at,power))return;
   if(WeaponDestruction.withEntityDamage(level,source,at.x,at.y,at.z,power)){
