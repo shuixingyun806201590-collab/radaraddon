@@ -12,12 +12,18 @@ import com.yourname.radaraddon.block.entity.SearchRadarBlockEntity;
 import com.yourname.radaraddon.combat.CombatRangeConfig;
 import com.yourname.radaraddon.sensor.ClutterSample;
 import com.yourname.radaraddon.sensor.IlluminateKind;
+import com.yourname.radaraddon.ew.AiGroundEwIndex;
 import com.yourname.radaraddon.sensor.RadarFrame;
+import com.yourname.radaraddon.sensor.RadarJamRules;
+import com.yourname.radaraddon.sensor.RadarJamVerdict;
+import com.yourname.radaraddon.sensor.RadarKernel;
 import com.yourname.radaraddon.sensor.RadarQuery;
 import com.yourname.radaraddon.sensor.RadarQueryMode;
 import com.yourname.radaraddon.sensor.RadarSpan;
 import com.yourname.radaraddon.sensor.SensorBody;
 import com.yourname.radaraddon.sensor.SensorCore;
+import com.yourname.radaraddon.sensor.SensorJamSource;
+import com.yourname.radaraddon.sensor.SensorSnapshot;
 import com.yourname.radaraddon.sensor.SensorDisplayField;
 import com.yourname.radaraddon.sensor.SensorMath;
 import com.yourname.radaraddon.vs2.ShipScanResult;
@@ -48,6 +54,7 @@ public final class SensorScanOps {
         q.overlay = overlays(sl, ctx, origin, range);
         q.rayBudget = SensorTickGate.shouldRun(sl, pos) ? 48 : 24;
         RadarFrame raw = SensorCore.query(q);
+        be.setLastJam(raw.jam);
         // C10-4: hold/merge on game ticks so pause does not mint new observations.
         RadarFrame shown = be.sensorField().merge(raw, sl.getGameTime());
         be.setLastSensorFrame(shown);
@@ -86,6 +93,7 @@ public final class SensorScanOps {
         if (mode == RadarQueryMode.STT && !be.getLockedShipIds().isEmpty()) {
             q.focusId = be.getLockedShipIds().get(0);
         }
+        fillJamFields(q, sl, ctx.ownShipId, origin, true, true);
         RadarFrame raw = SensorCore.query(q);
         RadarFrame shown = be.sensorField().merge(raw, sl.getGameTime()); // C10-4 game ticks, not wall clock.
         be.setLastSensorFrame(shown);
@@ -112,29 +120,7 @@ public final class SensorScanOps {
         try {
             double range = ctx != null ? ctx.maxRange : 4000;
             SensorPlatform.ingest(sl, radarPos, range);
-            RadarQuery q = new RadarQuery();
-            q.dimKey = SensorPlatform.dimKey(sl);
-            q.ox = radarPos.x;
-            q.oy = radarPos.y;
-            q.oz = radarPos.z;
-            q.headingDeg = ctx != null ? ctx.headingDeg : 0;
-            q.pitchDeg = ctx != null ? ctx.pitchDeg : 0;
-            q.halfAzDeg = ctx != null ? Math.max(5.0, ctx.halfAngleDeg) : ScanContext.STT_HALF;
-            q.halfElDeg = ctx != null ? ctx.halfElDeg : ScanContext.STT_HALF;
-            q.elBelowDeg = ctx != null ? ctx.elBelowDeg : ScanContext.STT_HALF;
-            q.elPattern = ctx != null ? ctx.elPattern : RadarQuery.EL_PENCIL;
-            q.lookDown = ctx != null && (ctx.pitchDeg - ctx.elBelowDeg) < -2;
-            q.maxRange = range;
-            q.ownId = ctx != null ? ctx.ownShipId : 0;
-            q.seaLevel = ctx != null ? ctx.seaLevel : 63;
-            q.worldTick = sl.getGameTime();
-            q.worldSeed = sl.getSeed();
-            q.mode = RadarQueryMode.STT;
-            q.focusId = shipId;
-            applyRf(q, ctx, RadarBand.X);
-            if (SensorCore.iffInSnapshot() && q.ownId != 0) {
-                q.ownIff = IffRegistry.get(sl, q.ownId);
-            }
+            RadarQuery q = trackingQuery(sl, radarPos, shipId, ctx);
             RadarFrame f = SensorCore.query(q);
             return f.spanOf(shipId);
         } catch (Throwable ignored) {
@@ -223,6 +209,60 @@ public final class SensorScanOps {
         }
     }
 
+    /** Fire-control query. Does not ingest. Blind is the AI jam; domes stay off. */
+    public static RadarQuery trackingQuery(ServerLevel sl, Vec3 radarPos, long shipId, ScanContext ctx) {
+        RadarQuery q = new RadarQuery();
+        double range = ctx != null ? ctx.maxRange : 4000;
+        q.dimKey = sl != null ? SensorPlatform.dimKey(sl) : 0L;
+        q.ox = radarPos != null ? radarPos.x : 0;
+        q.oy = radarPos != null ? radarPos.y : 0;
+        q.oz = radarPos != null ? radarPos.z : 0;
+        q.headingDeg = ctx != null ? ctx.headingDeg : 0;
+        q.pitchDeg = ctx != null ? ctx.pitchDeg : 0;
+        q.halfAzDeg = ctx != null ? Math.max(5.0, ctx.halfAngleDeg) : ScanContext.STT_HALF;
+        q.halfElDeg = ctx != null ? ctx.halfElDeg : ScanContext.STT_HALF;
+        q.elBelowDeg = ctx != null ? ctx.elBelowDeg : ScanContext.STT_HALF;
+        q.elPattern = ctx != null ? ctx.elPattern : RadarQuery.EL_PENCIL;
+        q.lookDown = ctx != null && (ctx.pitchDeg - ctx.elBelowDeg) < -2;
+        q.maxRange = range;
+        q.ownId = ctx != null ? ctx.ownShipId : 0;
+        q.seaLevel = ctx != null ? ctx.seaLevel : 63;
+        if (sl != null) {
+            q.worldTick = sl.getGameTime();
+            q.worldSeed = sl.getSeed();
+        }
+        q.mode = RadarQueryMode.STT;
+        q.focusId = shipId;
+        applyRf(q, ctx, RadarBand.X);
+        if (sl != null && SensorCore.iffInSnapshot() && q.ownId != 0) {
+            q.ownIff = IffRegistry.get(sl, q.ownId);
+        }
+        fillJamFields(q, sl, q.ownId, radarPos, false, true);
+        return q;
+    }
+
+    public static List<AirborneRadarTarget> toAirborne(RadarFrame frame, Vec3 origin, RadarJamVerdict jam) {
+        List<AirborneRadarTarget> out = new ArrayList<>();
+        if (frame == null || origin == null) return out;
+        boolean jammed = RadarJamRules.suppressed(jam);
+        for (RadarSpan s : frame.spans) {
+            if (!s.friend && !s.pdPass && s.pd < 0.28f) continue;
+            Vec3 p = new Vec3(s.cx, s.cy, s.cz);
+            out.add(new AirborneRadarTarget(s.shipId, p, new Vec3(s.vx, s.vy, s.vz),
+                    origin.distanceTo(p), jammed, s.friend));
+        }
+        return out;
+    }
+
+    /** Suppressed scan with no jammed contact still needs one, so the scope draws snow. HDN is not suppressed. */
+    public static void ensureSuppressedContact(List<AirborneRadarTarget> results, Vec3 radarPos, RadarJamVerdict jam) {
+        if (results == null || radarPos == null || !RadarJamRules.suppressed(jam)) return;
+        for (AirborneRadarTarget t : results) {
+            if (t != null && t.jammed()) return;
+        }
+        results.add(new AirborneRadarTarget(0L, radarPos.add(120000, 0, 0), Vec3.ZERO, 120000, true, false));
+    }
+
     public static List<AirborneRadarTarget> toAirborne(RadarFrame frame, Vec3 origin, ServerLevel sl, double jamRange) {
         return toAirborne(frame, origin, sl, jamRange, 0L);
     }
@@ -268,7 +308,36 @@ public final class SensorScanOps {
         if (SensorCore.iffInSnapshot() && ctx.ownShipId != 0) {
             q.ownIff = IffRegistry.get(sl, ctx.ownShipId);
         }
+        fillJamFields(q, sl, ctx.ownShipId, ctx.origin, false, false);
         return q;
+    }
+
+    public static void fillJamFields(RadarQuery q, ServerLevel sl, long own, Vec3 radarPos,
+                                     boolean air, boolean blind) {
+        if (q == null) return;
+        q.jamAirPlatform = air;
+        q.jamOwnIff = own != 0L && sl != null ? IffRegistry.get(sl, own) : 0;
+        q.jamForcedBlind = blind && sl != null && radarPos != null
+                && AiGroundEwIndex.isJammed(sl, own, radarPos);
+    }
+
+    /** Snapshot jams when this tick already published; otherwise the live jam list. Does not ingest. */
+    public static RadarJamVerdict jamVerdict(ServerLevel sl, RadarQuery q) {
+        if (q == null) return RadarJamVerdict.NONE;
+        SensorJamSource[] jams;
+        if (sl == null) {
+            jams = new SensorJamSource[0];
+        } else if (SensorCore.enabled()) {
+            SensorSnapshot snap = SensorCore.snapshot(q.dimKey);
+            if (snap != null && snap.gameTime == sl.getGameTime()) {
+                jams = snap.jams != null ? snap.jams : new SensorJamSource[0];
+            } else {
+                jams = SensorPlatform.collectJams(sl).toArray(SensorJamSource[]::new);
+            }
+        } else {
+            jams = SensorPlatform.collectJams(sl).toArray(SensorJamSource[]::new);
+        }
+        return RadarKernel.jamVerdict(jams, q);
     }
 
     private static SensorBody[] overlays(ServerLevel sl, ScanContext ctx, Vec3 origin, double range) {

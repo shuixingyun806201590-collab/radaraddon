@@ -40,6 +40,12 @@ public final class RadarQuery {
     public boolean dwellPaint;
     /** Nonzero when snapshot IFF is enabled; matches {@link SensorBody#iffCode}. */
     public int ownIff;
+    /** Airborne platform: ground domes can blind this radar. Ship search stays false. */
+    public boolean jamAirPlatform;
+    /** IFF of the platform being jammed. 0 does not match a station. */
+    public int jamOwnIff;
+    /** AI ground jam already decided outside the kernel. */
+    public boolean jamForcedBlind;
 
     public RadarQuery copy() {
         RadarQuery q = new RadarQuery();
@@ -75,6 +81,9 @@ public final class RadarQuery {
         q.prevHeadingDeg = prevHeadingDeg;
         q.dwellPaint = dwellPaint;
         q.ownIff = ownIff;
+        q.jamAirPlatform = jamAirPlatform;
+        q.jamOwnIff = jamOwnIff;
+        q.jamForcedBlind = jamForcedBlind;
         return q;
     }
 }

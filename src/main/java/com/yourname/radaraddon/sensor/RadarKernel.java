@@ -16,6 +16,8 @@ public final class RadarKernel {
 
     private static final Class<?> WORK = RadarSeal.WORK;
     private static final MethodHandle QUERY = mh("query", RadarFrame.class, SensorSnapshot.class, RadarQuery.class);
+    private static final MethodHandle JAM = mh(
+            "jamVerdict", RadarJamVerdict.class, SensorJamSource[].class, RadarQuery.class);
     private static final MethodHandle RIDGE_SCALE = mh("ridgeScale", float.class, double.class);
     private static final MethodHandle RIDGE_CLARITY = mh(
             "ridgeClarity", float.class, SensorSnapshot.class, RadarQuery.class, double.class, double.class, double.class);
@@ -50,6 +52,14 @@ public final class RadarKernel {
                         q.mode.ordinal(), u.budgetExhausted);
             }
             return frame;
+        } catch (Throwable t) {
+            throw SealLoad.raise(t);
+        }
+    }
+
+    public static RadarJamVerdict jamVerdict(SensorJamSource[] jams, RadarQuery q) {
+        try {
+            return (RadarJamVerdict) JAM.invokeExact(jams, q);
         } catch (Throwable t) {
             throw SealLoad.raise(t);
         }

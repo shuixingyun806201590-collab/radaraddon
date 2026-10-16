@@ -218,7 +218,39 @@ public final class RadarKernelWork {
         SensorQuality qual = new SensorQuality(plan.decimated, plan.rays, budget, coverage, q.lookDown,
                 climate.raining(), climate.ducting(), climate.thunderNoise(),
                 stepsUsed, plan.stepBudget, plan.baseStep, plan.growth, plan.azStride);
-        return new RadarFrame(spans, samples, qual, illum);
+        return new RadarFrame(spans, samples, qual, illum, jamVerdict(snap.jams, q));
+    }
+
+    public static RadarJamVerdict jamVerdict(SensorJamSource[] jams, RadarQuery q) {
+        if (q == null) return RadarJamVerdict.NONE;
+        double rx = q.ox, ry = q.oy, rz = q.oz;
+        boolean inBeam = false;
+        SensorJamSource strongest = null;
+        boolean dome = false;
+        double strength = 0;
+        if (jams != null) {
+            for (SensorJamSource j : jams) {
+                if (j == null) continue;
+                if (j.kind == SensorJamSource.KIND_VICTIM && victimCovers(j, rx, ry, rz)) {
+                    inBeam = true;
+                    if (strongest == null || j.power > strongest.power) strongest = j;
+                }
+                if (domeCounts(j, q)) dome = true;
+                if (counts(j, q)) {
+                    double d = centerDist(j, q);
+                    strength += j.power * Math.max(0, 1.0 - d / j.range);
+                }
+            }
+        }
+        boolean hdn = false;
+        long jammerShipId = 0;
+        if (strongest != null) {
+            jammerShipId = strongest.shipId;
+            if (strongest.jammerKnown) {
+                hdn = hdnRate(strongest, rx, ry, rz) > strongest.hdnClosing;
+            }
+        }
+        return new RadarJamVerdict(inBeam, hdn, dome, q.jamForcedBlind, (float) strength, jammerShipId);
     }
 
     /** S-band (0.10 m) keeps k=11; L leaks more over a ridge, X dies faster. */
@@ -470,7 +502,9 @@ public final class RadarKernelWork {
 
     private static double jamAt(SensorSnapshot snap, RadarQuery q, double x, double y, double z) {
         double n = 0;
+        if (snap == null || snap.jams == null || q == null) return 0;
         for (SensorJamSource j : snap.jams) {
+            if (j == null || !counts(j, q)) continue;
             double d = Math.sqrt((j.x - q.ox) * (j.x - q.ox) + (j.y - q.oy) * (j.y - q.oy)
                     + (j.z - q.oz) * (j.z - q.oz));
             if (d > j.range) continue;
@@ -478,6 +512,51 @@ public final class RadarKernelWork {
             n += j.power * (1.0 - d / j.range) / (1.0 + toT * 0.002);
         }
         return n;
+    }
+
+    private static boolean counts(SensorJamSource j, RadarQuery q) {
+        if (q.mode == RadarQueryMode.PITBULL) return centerDist(j, q) <= j.range;
+        if (j.kind == SensorJamSource.KIND_VICTIM) return victimCovers(j, q.ox, q.oy, q.oz);
+        if (j.kind == SensorJamSource.KIND_DOME) return domeCounts(j, q);
+        return centerDist(j, q) <= j.range;
+    }
+
+    private static boolean domeCounts(SensorJamSource j, RadarQuery q) {
+        if (!q.jamAirPlatform || j.kind != SensorJamSource.KIND_DOME) return false;
+        double d = centerDist(j, q);
+        if (d < j.burnRadius || d > j.range) return false;
+        if (q.ownId != 0L && q.ownId == j.shipId) return false;
+        return !(j.iff != 0 && j.iff == q.jamOwnIff);
+    }
+
+    private static double centerDist(SensorJamSource j, RadarQuery q) {
+        double dx = j.x - q.ox, dy = j.y - q.oy, dz = j.z - q.oz;
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }
+
+    /** Same lines as EwJamSpot.covers, without the expire tick. */
+    private static boolean victimCovers(SensorJamSource j, double x, double y, double z) {
+        if (j.halfDeg < 0.5) {
+            double dx = x - j.x, dy = y - j.y, dz = z - j.z;
+            return dx * dx + dy * dy + dz * dz <= j.range * j.range;
+        }
+        double dx = x - j.ox, dy = y - j.oy, dz = z - j.oz;
+        double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (dist < 4.0) return true;
+        if (dist > j.length) return false;
+        double ax = j.x - j.ox, ay = j.y - j.oy, az = j.z - j.oz;
+        double alen = Math.sqrt(ax * ax + ay * ay + az * az);
+        if (alen < 1e-4) return dist <= j.range;
+        double cos = (dx * ax + dy * ay + dz * az) / (dist * alen);
+        return cos >= Math.cos(Math.toRadians(j.halfDeg));
+    }
+
+    /** n is the unit vector from the jammer to the radar. Radar velocity is zero. */
+    private static double hdnRate(SensorJamSource j, double rx, double ry, double rz) {
+        double dx = rx - j.jx, dy = ry - j.jy, dz = rz - j.jz;
+        double len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (len < 1e-4) return 0;
+        return (dx * j.jvx + dy * j.jvy + dz * j.jvz) / len;
     }
 
     private static float cfarMean(float[] clut, int ab, int rb, int azBins, int rngBins, int win) {

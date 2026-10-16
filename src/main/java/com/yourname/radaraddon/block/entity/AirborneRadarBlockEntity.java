@@ -2,8 +2,6 @@ package com.yourname.radaraddon.block.entity;
 
 import com.yourname.radaraddon.IffRegistry;
 import com.yourname.radaraddon.DataLinkRegistry;
-import com.yourname.radaraddon.JammingRegistry;
-import com.yourname.radaraddon.ew.EwJamEval;
 import com.yourname.radaraddon.ew.EwRwrOut;
 import com.yourname.radaraddon.ew.EwRwrSampler;
 import com.yourname.radaraddon.ScanExposureRegistry;
@@ -114,6 +112,9 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
     // ??????
     private final List<Long> lockedShipIds = new ArrayList<>();
     private final Map<Long, Integer> missCounts = new HashMap<>();
+    private final transient Map<Long, Boolean> burnByTarget = new HashMap<>();
+    private transient com.yourname.radaraddon.sensor.RadarJamVerdict lastJam =
+            com.yourname.radaraddon.sensor.RadarJamVerdict.NONE;
     private final Map<Long, Integer> lockSettles = new HashMap<>();
     private double antennaAngle = 0;
     public static final double HMS_RANGE = 500.0;
@@ -401,8 +402,9 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
             return;
         }
         long sid = ScanContext.ownShipId(sl, pos);
-        Vec3 jamPos = VsShipCache.getRadarWorldPos(sl, pos);
-        if (com.yourname.radaraddon.ew.AiGroundEwIndex.isJammed(sl, sid, jamPos) && !e.lockedShipIds.isEmpty()) {
+        e.refreshJam(sl, pos);
+        if (com.yourname.radaraddon.sensor.RadarJamRules.lockState(e.getLastJam())
+                == com.yourname.radaraddon.sensor.JamLockState.BLIND && !e.lockedShipIds.isEmpty()) {
             e.unlockAll(sl);
         }
         com.yourname.radaraddon.guidance.RadiatingEmitterIndex.upsert(sl, pos, sid,
@@ -474,8 +476,9 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
             try {
                 var frame = com.yourname.radaraddon.radar.SensorScanOps.fillAirborne(this, level, ctx);
                 if (frame != null) {
+                    lastJam = frame.jam != null ? frame.jam : com.yourname.radaraddon.sensor.RadarJamVerdict.NONE;
                     searchResults.addAll(com.yourname.radaraddon.radar.SensorScanOps.toAirborne(
-                            frame, radarPos, level, SEARCH_RANGE, myShipId));
+                            frame, radarPos, lastJam));
                     usedCore = true;
                 }
             } catch (Throwable t) {
@@ -486,7 +489,7 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
         if (!usedCore) {
             lastSensorFrame = null;
             long now = level.getGameTime();
-            EwJamEval beam = EwJamEval.at(level, radarPos, Vec3.ZERO);
+            boolean jammed = com.yourname.radaraddon.sensor.RadarJamRules.suppressed(getLastJam());
             for (VsShipCache.CachedShip ship : VsShipCache.queryAround(level, radarPos, SEARCH_RANGE, Double.NEGATIVE_INFINITY)) {
                 long id = ship.id();
                 if (id == myShipId || id <= 0) continue;
@@ -495,9 +498,6 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
                 if (!ctx.inSector(shipPos)) continue;
                 if (!ctx.rfDetect(shipPos)) continue;
 
-                boolean jammed = beam.inBeam || JammingRegistry.isJamming(level, id, radarPos, SEARCH_RANGE)
-                        || com.yourname.radaraddon.ew.GroundEwIndex.isAirJammed(level, radarPos, myShipId);
-                if (beam.inBeam && !beam.hdn) jammed = true;
                 double dist = shipPos.distanceTo(radarPos);
                 searchResults.add(new AirborneRadarTarget(id, shipPos, ship.vel() != null ? ship.vel() : Vec3.ZERO, dist, jammed,
                         isIffFriend(level, myShipId, id)));
@@ -510,8 +510,6 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
                 if (!ctx.inSector(g.pos())) continue;
                 if (!ctx.rfDetect(g.pos())) continue;
                 double dist = g.pos().distanceTo(radarPos);
-                boolean jammed = JammingRegistry.isJamming(level, g.id(), radarPos, SEARCH_RANGE)
-                        || com.yourname.radaraddon.ew.GroundEwIndex.isAirJammed(level, radarPos, myShipId);
                 searchResults.add(new AirborneRadarTarget(g.id(), g.pos(), g.vel(), dist, jammed,
                         isIffFriend(level, myShipId, g.hostShipId())));
             }
@@ -531,22 +529,7 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
             }
         }
         refreshIffFriends(level, ctx);
-        EwJamEval beamEnd = EwJamEval.at(level, radarPos, Vec3.ZERO);
-        if (beamEnd.inBeam) {
-            boolean any = false;
-            java.util.ArrayList<AirborneRadarTarget> next = new java.util.ArrayList<>(searchResults.size());
-            for (AirborneRadarTarget t : searchResults) {
-                boolean hide = !t.iffFriend() && !beamEnd.hdn;
-                if (hide || t.jammed()) any = true;
-                next.add(new AirborneRadarTarget(t.shipId(), t.pos(), t.vel(), t.distance(),
-                        hide || t.jammed() || beamEnd.inBeam, t.iffFriend()));
-            }
-            searchResults.clear();
-            searchResults.addAll(next);
-            if (!any) {
-                searchResults.add(new AirborneRadarTarget(0L, radarPos.add(120000, 0, 0), Vec3.ZERO, 120000, true, false));
-            }
-        }
+        com.yourname.radaraddon.radar.SensorScanOps.ensureSuppressedContact(searchResults, radarPos, getLastJam());
         addEoContacts(level, ctx);
         setChanged();
     }
@@ -852,12 +835,11 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
                 continue;
             }
 
-            boolean burnThrough = com.yourname.radaraddon.ew.EwBurnThrough.epGst(
-                    dist,
-                    com.yourname.radaraddon.ew.EwBurnThrough.closing(radarPos, targetPos, Vec3.ZERO, targetVel),
-                    com.yourname.radaraddon.ew.EwBurnThrough.man39(targetVel)) < 0.28f;
-            EwJamEval beam = EwJamEval.at(level, radarPos, Vec3.ZERO);
-            if (beam.inBeam && !beam.hdn) {
+            boolean targetBurn = com.yourname.radaraddon.ew.EwBurnThrough.lockBurn(radarPos, targetPos, targetVel);
+            burnByTarget.put(shipId, targetBurn);
+            com.yourname.radaraddon.sensor.JamLockState jamState =
+                    com.yourname.radaraddon.sensor.RadarJamRules.lockState(lastJam);
+            if (jamState == com.yourname.radaraddon.sensor.JamLockState.BEAM) {
                 int miss = missCounts.getOrDefault(shipId, 0) + 1;
                 missCounts.put(shipId, miss);
                 if (miss >= 12) {
@@ -869,9 +851,8 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
                 continue;
             }
 
-            if (!beam.hdn && (JammingRegistry.isJamming(level, shipId, radarPos, maxRange)
-                    || com.yourname.radaraddon.ew.GroundEwIndex.isAirJammed(level, radarPos, ctx.ownShipId))) {
-                int miss = missCounts.getOrDefault(shipId, 0) + (burnThrough ? 1 : 2);
+            if (jamState == com.yourname.radaraddon.sensor.JamLockState.DOME) {
+                int miss = missCounts.getOrDefault(shipId, 0) + (targetBurn ? 1 : 2);
                 missCounts.put(shipId, miss);
                 if (miss >= 12) {
                     boolean wasPrimary = !lockedShipIds.isEmpty() && lockedShipIds.get(0) == shipId;
@@ -926,6 +907,19 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
     private void removeLockInternal(long shipId) {
         missCounts.remove(shipId);
         lockSettles.remove(shipId);
+        burnByTarget.remove(shipId);
+    }
+
+    public com.yourname.radaraddon.sensor.RadarJamVerdict getLastJam() {
+        return lastJam != null ? lastJam : com.yourname.radaraddon.sensor.RadarJamVerdict.NONE;
+    }
+
+    private void refreshJam(ServerLevel level, BlockPos pos) {
+        ScanContext ctx = ScanContext.forAirborne(this, level, pos);
+        com.yourname.radaraddon.sensor.RadarQuery q = com.yourname.radaraddon.radar.SensorScanOps.queryFrom(
+                ctx, level, com.yourname.radaraddon.sensor.RadarQueryMode.RWS);
+        com.yourname.radaraddon.radar.SensorScanOps.fillJamFields(q, level, ctx.ownShipId, ctx.origin, true, true);
+        lastJam = com.yourname.radaraddon.radar.SensorScanOps.jamVerdict(level, q);
     }
 
     public int getMaxCandidates() {
@@ -1041,12 +1035,12 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
         ServerLevel home = this.level instanceof ServerLevel sl ? sl : level;
         if (home == null) return;
         if (AntennaIndex.rfBlockOf(home, this.worldPosition) != null) {
-            applyLock(shipId, home, actor);
+            applyLock(shipId, home, actor, true);
             return;
         }
         for (AirborneRadarTarget t : searchResults) {
             if (t != null && t.shipId() == shipId) {
-                applyLock(shipId, home, actor);
+                applyLock(shipId, home, actor, true);
                 return;
             }
         }
@@ -1072,9 +1066,17 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
     }
 
     private void applyLock(long shipId, ServerLevel level, Player actor) {
+        applyLock(shipId, level, actor, false);
+    }
+
+    private void applyLock(long shipId, ServerLevel level, Player actor, boolean radarGate) {
         long own = ScanContext.ownShipId(level, worldPosition);
         if (com.yourname.radaraddon.ew.AiGroundEwIndex.tryJamLock(level, own, shipId, actor)) {
             return;
+        }
+        if (radarGate) {
+            refreshJam(level, worldPosition);
+            if (com.yourname.radaraddon.sensor.RadarJamRules.suppressed(getLastJam())) return;
         }
         for (long id : new ArrayList<>(lockedShipIds)) {
             if (id != shipId) unlock(id, level);
@@ -1675,7 +1677,8 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
                 tPos = opt.get().pos();
                 tVel = opt.get().vel();
                 dist = tPos.distanceTo(radarPos);
-                burnThrough = com.yourname.radaraddon.ew.EwBurnThrough.epGst(dist, 0, false) < 0.28f;
+                burnThrough = com.yourname.radaraddon.sensor.RadarJamRules.burnLamp(
+                        getLastJam(), burnByTarget.getOrDefault(primaryLocked, false));
             } else {
                 var virOpt = VirtualTargetRegistry.get(level, primaryLocked);
                 if (virOpt.isPresent()) {
@@ -1687,7 +1690,8 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
                         tPos = ghostOpt.get().pos();
                         tVel = ghostOpt.get().vel();
                         dist = tPos.distanceTo(radarPos);
-                        burnThrough = com.yourname.radaraddon.ew.EwBurnThrough.epGst(dist, 0, false) < 0.28f;
+                        burnThrough = com.yourname.radaraddon.sensor.RadarJamRules.burnLamp(
+                        getLastJam(), burnByTarget.getOrDefault(primaryLocked, false));
                     }
                 }
             }
@@ -1874,7 +1878,8 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
                 tPos = opt.get().pos();
                 tVel = opt.get().vel();
                 dist = tPos.distanceTo(radarPos);
-                burnThrough = com.yourname.radaraddon.ew.EwBurnThrough.epGst(dist, 0, false) < 0.28f;
+                burnThrough = com.yourname.radaraddon.sensor.RadarJamRules.burnLamp(
+                        getLastJam(), burnByTarget.getOrDefault(primaryLocked, false));
             } else {
                 var virOpt = VirtualTargetRegistry.get(sl, primaryLocked);
                 if (virOpt.isPresent()) {
@@ -1886,7 +1891,8 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
                         tPos = ghostOpt.get().pos();
                         tVel = ghostOpt.get().vel();
                         dist = tPos.distanceTo(radarPos);
-                        burnThrough = com.yourname.radaraddon.ew.EwBurnThrough.epGst(dist, 0, false) < 0.28f;
+                        burnThrough = com.yourname.radaraddon.sensor.RadarJamRules.burnLamp(
+                        getLastJam(), burnByTarget.getOrDefault(primaryLocked, false));
                     }
                 }
             }
