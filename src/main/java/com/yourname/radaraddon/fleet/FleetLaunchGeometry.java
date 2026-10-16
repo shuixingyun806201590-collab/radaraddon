@@ -6,17 +6,20 @@ import net.minecraft.world.phys.Vec3;
 public final class FleetLaunchGeometry {
  private FleetLaunchGeometry(){}
  public static Vec3 offset(FleetLauncherKind k,int cell){
+  if(k.round.newRackRound())return new Vec3(0,-.125,-k.round.halfLength());
   return switch(k){
    case ESSM_CELL,SM6_CELL -> new Vec3(0,7.1,0);
    case ESSM_VLS,SM6_VLS -> new Vec3(-1.2+.8*(cell%4),7.1,cell<4?.78:-.78);
    case SM6_TUBE -> new Vec3(0,6.6,0);
    case MK62_RACK -> new Vec3(0,-.125,-1.1);
+   case KH38MT_RACK -> new Vec3(0,Kh38Mount.CENTER_Y-.5,-Kh38Mount.HALF_LENGTH);
    case VLS -> new Vec3(-1.88+.92*(cell%4),.45,cell<4?-.96:-.04);
    case ONIKS_TUBE -> new Vec3(0,8.636,0);
    case ONIKS_TWIN -> new Vec3(cell==0?-.65:.65,9.026,0);
    case SPIKE_BOX -> new Vec3(0,-.3205886,-.95);
    case SPIKE_TWIN -> new Vec3(cell==0?-.192:.192,-.1685161,-.95);
    case HARPOON_RACK -> new Vec3(0,-.125,-2.375);
+   default -> throw new IllegalArgumentException("Unknown launcher "+k);
    case TERMIT_RACK,TERMIT_BOX -> new Vec3(0,2.153,-3.209);
   };
  }

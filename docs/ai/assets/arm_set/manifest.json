@@ -1,0 +1,86 @@
+{
+  "scope": "MODEL_ONLY",
+  "runtime_files_changed": false,
+  "units_per_block": 16,
+  "origin": "body centre; editable/OBJ nose +Y; Java candidate nose -Y",
+  "nominal_uniform_scale": 1.0,
+  "variants": {
+    "ld10": {
+      "title": "LD-10 / LEI DIAN 10",
+      "java": "ModelLd10",
+      "length": 3.93,
+      "diameter": 0.203,
+      "span": 0.72,
+      "variant": "2012 exhibition silhouette",
+      "size_status": "Artist scale estimate; published dimensions conflict; span estimated from photo",
+      "reference": "https://pbs.twimg.com/media/Gp-cd7VWoAEIYvS.jpg"
+    },
+    "kh58": {
+      "title": "Kh-58 / CLASSIC LONG BODY",
+      "java": "ModelKh58",
+      "length": 4.8,
+      "diameter": 0.38,
+      "span": 1.17,
+      "variant": "Classic Kh-58/Kh-58U exterior, not UShKE",
+      "size_status": "Nominal family proportions, not variant-exact manufacturer dimensions",
+      "reference": "https://commons.wikimedia.org/wiki/File:Kh-58U_anti-radiation_missile_in_Park_Patriot_01.jpg"
+    },
+    "kh31p": {
+      "title": "Kh-31P / ANTI-RADIATION VARIANT",
+      "java": "ModelKh31p",
+      "length": 4.7,
+      "diameter": 0.36,
+      "span": 0.914,
+      "variant": "Short-body P exterior, not PD or anti-ship A",
+      "size_status": "Nominal family proportions; intake and panel dimensions estimated from photos",
+      "reference": "https://www.roe.ru/en/production/aerospace-forces/air-weapons/guided-weapons/aviatsionnye-upravlyaemye-rakety-klassa-vozdukh-rls-aviatsionnye-protivoradiolokatsionnye-rakety/kh-31p/"
+    }
+  },
+  "validation": {
+    "ld10": {
+      "cubes": 348,
+      "dimensions_xyz_blocks": [
+        0.72,
+        3.9299999999999997,
+        0.72
+      ],
+      "bbmodel_geometry": "PASS",
+      "all_faces_opaque": "PASS",
+      "positive_volumes": "PASS",
+      "java_geometry_roundtrip": "PASS",
+      "minecraft_runtime": "NOT_RUN",
+      "nominal_body_diameter": 0.203,
+      "dimension_status": "Artist scale estimate; published dimensions conflict; span estimated from photo"
+    },
+    "kh58": {
+      "cubes": 397,
+      "dimensions_xyz_blocks": [
+        1.17,
+        4.8,
+        1.17
+      ],
+      "bbmodel_geometry": "PASS",
+      "all_faces_opaque": "PASS",
+      "positive_volumes": "PASS",
+      "java_geometry_roundtrip": "PASS",
+      "minecraft_runtime": "NOT_RUN",
+      "nominal_body_diameter": 0.38,
+      "dimension_status": "Nominal family proportions, not variant-exact manufacturer dimensions"
+    },
+    "kh31p": {
+      "cubes": 1215,
+      "dimensions_xyz_blocks": [
+        0.914,
+        4.7,
+        0.914
+      ],
+      "bbmodel_geometry": "PASS",
+      "all_faces_opaque": "PASS",
+      "positive_volumes": "PASS",
+      "java_geometry_roundtrip": "PASS",
+      "minecraft_runtime": "NOT_RUN",
+      "nominal_body_diameter": 0.36,
+      "dimension_status": "Nominal family proportions; intake and panel dimensions estimated from photos"
+    }
+  }
+}

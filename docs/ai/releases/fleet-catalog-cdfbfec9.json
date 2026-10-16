@@ -1,0 +1,69 @@
+{
+  "source_commit": "cdfbfec9e71c55eb5d25893ae0d5c4e6562f7a60",
+  "branch": "feat/naval-weapons-integration",
+  "build_properties": "version=1.0.0\ncommit=cdfbfec9e71c\ndirty=false\nbuilt=2026-10-16T10:01:13.787836200Z\n",
+  "jar": "D:\\5-naval-integration\\build\\pending-install\\fleet-catalog-cdfbfec9\\early-warning-1.0.0.jar",
+  "sha256": "f92e015daf249e9dbad04ed42a5a6e1452a1655b9fa30ff2f82f5ff169a2618c",
+  "bytes": 58838004,
+  "build": "reobfJar --offline + sealCores PASS",
+  "zip_crc": "PASS",
+  "seal_payloads_present": [
+    "f",
+    "r",
+    "p"
+  ],
+  "unsealed_work_classes": [],
+  "missing_previous_pending_classes": [],
+  "new_classes": [
+    "com/yourname/radaraddon/fleet/FleetArmGuidance.class",
+    "com/yourname/radaraddon/fleet/FleetJetDirection.class",
+    "com/yourname/radaraddon/fleet/MineRailBlock.class",
+    "com/yourname/radaraddon/fleet/MineRailBlockEntity.class",
+    "com/yourname/radaraddon/fleet/MineRailItem.class",
+    "com/yourname/radaraddon/fleet/MineRailKind.class",
+    "com/yourname/radaraddon/fleet/MineRailRules.class",
+    "com/yourname/radaraddon/fleet/client/FleetJetParticle.class",
+    "com/yourname/radaraddon/fleet/client/MineRailRenderer$1.class",
+    "com/yourname/radaraddon/fleet/client/MineRailRenderer.class",
+    "com/yourname/radaraddon/fleet/client/model/ModelAim260a.class",
+    "com/yourname/radaraddon/fleet/client/model/ModelAim54c.class",
+    "com/yourname/radaraddon/fleet/client/model/ModelKh31p.class",
+    "com/yourname/radaraddon/fleet/client/model/ModelKh58.class",
+    "com/yourname/radaraddon/fleet/client/model/ModelLd10.class",
+    "com/yourname/radaraddon/fleet/client/model/ModelMineCartLoaded.class",
+    "com/yourname/radaraddon/fleet/client/model/ModelMineRailExtension.class",
+    "com/yourname/radaraddon/fleet/client/model/ModelMineRailRear.class",
+    "com/yourname/radaraddon/fleet/client/model/ModelMineRailRelease.class",
+    "com/yourname/radaraddon/fleet/client/model/ModelR37m.class"
+  ],
+  "catalog_resources": "15 names / 10 models+textures / 6 ammo+universal rack / 3 rail modules / 2 particle textures PASS",
+  "protocols": {
+    "main": 357,
+    "ext": 2,
+    "optical": 5,
+    "fleet": 8
+  },
+  "installed_packs": [
+    {
+      "pack": "大冒险海权论V2.3 海猴V1.0",
+      "sha256_observed": "b1915cb34418726cd425de58ed7ba1bfb490d4847e2bf9bc51c0859b5c9bcb07",
+      "overwritten": false
+    },
+    {
+      "pack": "TAOV2 Sea Power",
+      "sha256_observed": "b1915cb34418726cd425de58ed7ba1bfb490d4847e2bf9bc51c0859b5c9bcb07",
+      "overwritten": false
+    },
+    {
+      "pack": "2.3c",
+      "sha256_observed": "b1915cb34418726cd425de58ed7ba1bfb490d4847e2bf9bc51c0859b5c9bcb07",
+      "overwritten": false
+    }
+  ],
+  "deployed": false,
+  "reason": "Prior user instruction: keep pending installation; no packs overwritten",
+  "minecraft_runtime": "NOT_RUN",
+  "dedicated_server": "NOT_RUN / NOT_DEPLOYED",
+  "independent_review": "NOT_RUN",
+  "install_requirement": "Recheck production changes and running processes; full identical jar required on both ends."
+}

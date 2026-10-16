@@ -1,0 +1,165 @@
+{
+  "scope": "MODEL_ONLY",
+  "units_per_block": 16,
+  "specifications": {
+    "aim54c": {
+      "title": "AIM-54C / PHOENIX",
+      "java": "ModelAim54c",
+      "length": 3.96,
+      "diameter": 0.38,
+      "span": 0.92,
+      "variant": "Museum exterior / blue inert-round bands",
+      "size_status": "Overall envelope: NAVAIR; small details estimated from photographs"
+    },
+    "aim260a": {
+      "title": "AIM-260A / JATM",
+      "java": "ModelAim260a",
+      "length": 3.65,
+      "diameter": 0.2551075268817204,
+      "span": 0.4905913978494624,
+      "variant": "User side silhouette / two separated wing sections",
+      "size_status": "User-supplied image interpretation; all dimensions provisional, not a verified production configuration"
+    },
+    "r37m": {
+      "title": "R-37M / RVV-BD REFERENCE",
+      "java": "ModelR37m",
+      "length": 4.06,
+      "diameter": 0.38,
+      "span": 1.02,
+      "variant": "RVV-BD exhibition exterior used as family reference",
+      "size_status": "Family art envelope; not verified variant-exact R-37M dimensions"
+    },
+    "aim260a_public": {
+      "title": "AIM-260A / PUBLIC RENDER ALTERNATE",
+      "java": "ModelAim260aPublic",
+      "length": 3.65,
+      "diameter": 0.178,
+      "span": 0.44,
+      "variant": "NAVAIR 2025 public rendering / provisional art scale",
+      "size_status": "All dimensions are provisional game-art estimates, not verified real dimensions"
+    }
+  },
+  "mine_device": "Original rail/carriage fitting; not a real-device engineering reproduction",
+  "validation": {
+    "aim54c": {
+      "cubes": 391,
+      "dimensions_xyz_blocks": [
+        0.92,
+        3.9610000000000003,
+        0.92
+      ],
+      "positive_volume": "PASS",
+      "uv_opaque": "PASS",
+      "hierarchy": "PASS",
+      "embedded_texture": "PASS",
+      "obj_vertices": "PASS",
+      "java_transform_roundtrip": "PASS",
+      "runtime": "NOT_RUN"
+    },
+    "aim260a": {
+      "cubes": 460,
+      "dimensions_xyz_blocks": [
+        0.4905913978494624,
+        3.65,
+        0.4905913978494624
+      ],
+      "positive_volume": "PASS",
+      "uv_opaque": "PASS",
+      "hierarchy": "PASS",
+      "embedded_texture": "PASS",
+      "obj_vertices": "PASS",
+      "java_transform_roundtrip": "PASS",
+      "runtime": "NOT_RUN"
+    },
+    "r37m": {
+      "cubes": 369,
+      "dimensions_xyz_blocks": [
+        1.02,
+        4.061,
+        1.02
+      ],
+      "positive_volume": "PASS",
+      "uv_opaque": "PASS",
+      "hierarchy": "PASS",
+      "embedded_texture": "PASS",
+      "obj_vertices": "PASS",
+      "java_transform_roundtrip": "PASS",
+      "runtime": "NOT_RUN"
+    },
+    "aim260a_public": {
+      "cubes": 290,
+      "dimensions_xyz_blocks": [
+        0.44,
+        3.651,
+        0.44
+      ],
+      "positive_volume": "PASS",
+      "uv_opaque": "PASS",
+      "hierarchy": "PASS",
+      "embedded_texture": "PASS",
+      "obj_vertices": "PASS",
+      "java_transform_roundtrip": "PASS",
+      "runtime": "NOT_RUN"
+    },
+    "mine_rail_empty": {
+      "cubes": 35,
+      "dimensions_xyz_blocks": [
+        1.44,
+        0.5,
+        3.6
+      ],
+      "positive_volume": "PASS",
+      "uv_opaque": "PASS",
+      "hierarchy": "PASS",
+      "embedded_texture": "PASS",
+      "obj_vertices": "PASS",
+      "java_transform_roundtrip": "PASS",
+      "runtime": "NOT_RUN"
+    },
+    "mine_rail_loaded": {
+      "cubes": 589,
+      "dimensions_xyz_blocks": [
+        1.44,
+        1.9675,
+        3.6
+      ],
+      "positive_volume": "PASS",
+      "uv_opaque": "PASS",
+      "hierarchy": "PASS",
+      "embedded_texture": "PASS",
+      "obj_vertices": "PASS",
+      "java_transform_roundtrip": "PASS",
+      "runtime": "NOT_RUN"
+    },
+    "mine_cart_empty": {
+      "cubes": 35,
+      "dimensions_xyz_blocks": [
+        1.056,
+        0.33,
+        1.05
+      ],
+      "positive_volume": "PASS",
+      "uv_opaque": "PASS",
+      "hierarchy": "PASS",
+      "embedded_texture": "PASS",
+      "obj_vertices": "PASS",
+      "java_transform_roundtrip": "PASS",
+      "runtime": "NOT_RUN"
+    },
+    "mine_cart_loaded": {
+      "cubes": 277,
+      "dimensions_xyz_blocks": [
+        1.056,
+        1.6875,
+        1.05
+      ],
+      "positive_volume": "PASS",
+      "uv_opaque": "PASS",
+      "hierarchy": "PASS",
+      "embedded_texture": "PASS",
+      "obj_vertices": "PASS",
+      "java_transform_roundtrip": "PASS",
+      "runtime": "NOT_RUN"
+    }
+  }
+}

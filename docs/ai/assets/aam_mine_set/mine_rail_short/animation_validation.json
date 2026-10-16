@@ -1,0 +1,10 @@
+{
+  "bone_links": "PASS",
+  "sampling_hz": 30,
+  "hinge_pivot": "PASS",
+  "queue_spacing": "PASS",
+  "preview_fps": 25,
+  "duration_seconds": 4,
+  "game_physics": "NOT_IMPLEMENTED",
+  "blockbench_gui": "NOT_RUN"
+}

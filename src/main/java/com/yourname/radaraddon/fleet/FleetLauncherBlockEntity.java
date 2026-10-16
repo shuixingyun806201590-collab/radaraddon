@@ -66,20 +66,23 @@ public class FleetLauncherBlockEntity extends BlockEntity {
   if(!(level instanceof ServerLevel sl)||busy()||!com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(level))return false;
   reconcile();int cell=FleetMagazine.next(mask,selected,kind().cells);if(cell<0)return false;
   if(launched[cell]!=Long.MIN_VALUE&&level.getGameTime()-launched[cell]<kind().openTicks*2+55)return false;
+  if(kind().round==FleetRound.KH38MT && !OpticalWeaponService.canLaunchInfrared(sl,original))return false;
   AbstractArrow arrow=FleetLaunch.create(sl,kind().round);if(arrow==null)return false;
   // Freeze launch intent while its explicit scope is active; never search for a nearby missile.
-  if(kind().round!=FleetRound.MK62&&!kind().round.airDefense())OpticalWeaponService.bindBeforeSpawn(arrow,original);
-  if(!OpticalWeaponService.owns(arrow)){
+  if(kind().round!=FleetRound.MK62&&kind().round!=FleetRound.KH38MT&&!kind().round.airDefense()&&!kind().round.antiRadiation())OpticalWeaponService.bindBeforeSpawn(arrow,original);
+  // KH38MT has no delayed lid: bind the actual restored spawn object in FleetLaunch, inside this request scope.
+  if(kind().round!=FleetRound.KH38MT&&!OpticalWeaponService.owns(arrow)){
    long ship=PendingPgBind.peekShipId();if(ship!=0)arrow.getPersistentData().putLong("target_ship",ship);
    Vec3 aim=PendingPgBind.peekAim();
    if(aim==null&&getPersistentData().getBoolean("\u5750\u6807\u6A21\u5F0F"))aim=new Vec3(getPersistentData().getDouble("target_x"),getPersistentData().getDouble("target_y"),getPersistentData().getDouble("target_z"));
    if(aim!=null&&!Double.isFinite(aim.lengthSqr()))return false;
    if(aim!=null){var n=arrow.getPersistentData();n.putBoolean("\u5750\u6807\u6A21\u5F0F",true);n.putDouble("target_x",aim.x);n.putDouble("target_y",aim.y);n.putDouble("target_z",aim.z);}
   }
+  if(kind().round.antiRadiation())FleetArmGuidance.prepare(arrow);
   if(getPersistentData().hasUUID("NavalLoader"))arrow.setOwner(sl.getPlayerByUUID(getPersistentData().getUUID("NavalLoader")));
   pending=new CompoundTag();arrow.save(pending);pendingCell=cell;remaining=kind().openTicks;
   launched[cell]=level.getGameTime();changed(ace,local);
-  if(remaining==0)advance(ace,local,original);
+  if(remaining==0){int before=mask;advance(ace,local,original);return mask!=before;}
   return true;
  }
  public static void tickWorld(Level l,BlockPos p,BlockState s,FleetLauncherBlockEntity be){be.advance(null,p,p);}

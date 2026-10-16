@@ -59,6 +59,7 @@ public final class OpticalWeaponService {
         if (data != null && (data.getBoolean("坐标模式") || data.getBoolean("radaraddon_gps_only"))
                 && slot != null && LaserPodRackScan.supportsOpticalMode(slot.kind(), WeaponSeekerMode.GPS)) return WeaponSeekerMode.GPS;
         if (slot != null) {
+            if (slot.kind()==LaserPodRackScan.KIND_KH38MT) return WeaponSeekerMode.INFRARED;
             if (LaserPodRackScan.isLaserSeekerKind(slot.kind())) return WeaponSeekerMode.LASER;
             if (LaserPodRackScan.isDualModeBombKind(slot.kind())) return WeaponSeekerMode.GPS;
             if (LaserPodRackScan.isOpticalMitlKind(slot.kind())) return WeaponSeekerMode.TV;
@@ -88,6 +89,13 @@ public final class OpticalWeaponService {
         OpticalLaunchScope scope=LAUNCH.get();
         if(scope!=null&&scope.level==level&&scope.rack.equals(rack)&&validContext(level,scope.context))return true;
         return savedGpsAim(level,rack)!=null || mode(level,rack)==WeaponSeekerMode.TV;
+    }
+
+    /** Fixed imaging-IR ammunition cannot fall back to stored coordinates, TV or radar. */
+    public static boolean canLaunchInfrared(ServerLevel level, BlockPos rack) {
+        OpticalLaunchScope scope=LAUNCH.get();
+        return scope!=null && scope.level==level && scope.rack.equals(rack)
+                && scope.context.mode()==WeaponSeekerMode.INFRARED && validContext(level,scope.context);
     }
 
     /** Stores configuration intent only. A saved rack never stores a valid target lock. */

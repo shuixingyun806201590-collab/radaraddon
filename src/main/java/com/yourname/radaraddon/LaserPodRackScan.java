@@ -150,6 +150,7 @@ public final class LaserPodRackScan {
     public static final byte KIND_FAR_ROCKET_WP = 43;
     public static final byte KIND_LITTLE_BOMB = 44;
     public static final byte KIND_GAS_BOMB = 45;
+    public static final byte KIND_KH38MT = 46;
     /** 旧名：反步兵。现为毒气。 */
     public static final byte KIND_AIRMINE_AP = KIND_AIRMINE_GAS;
     /** 旧名：反坦克。现为高爆。 */
@@ -282,6 +283,7 @@ public final class LaserPodRackScan {
             case 43 -> "远程火箭（白磷）";
             case 44 -> "小型炸弹";
             case 45 -> "毒气炸弹";
+            case KIND_KH38MT -> "Kh-38MT 红外 AGM";
             default -> "激光制导导弹";
         };
     }
@@ -309,7 +311,7 @@ public final class LaserPodRackScan {
 
     /** AGM 普通 / 攻顶 / 二型 / 混架。 */
     public static boolean isAgmKind(byte kind) {
-        return kind == 7 || kind == 8 || kind == 9 || kind == 18 || kind == 19;
+        return kind == KIND_KH38MT || kind == 7 || kind == 8 || kind == 9 || kind == 18 || kind == 19;
     }
 
     /** 光学制导导弹：人在回路（MITL），不走雷达寻的。 */
@@ -318,13 +320,14 @@ public final class LaserPodRackScan {
     }
 
     public static boolean isOpticalSeekerKind(byte kind) {
-        return kind == 7 || kind == 8 || kind == 18 || kind == 19 || kind == 33 || kind == 9
+        return kind == KIND_KH38MT || kind == 7 || kind == 8 || kind == 18 || kind == 19 || kind == 33 || kind == 9
                 || isLaserSeekerKind(kind) || isDualModeBombKind(kind);
     }
 
     /** Physical seeker capability, independent from whatever target the radar currently selected. */
     public static boolean supportsOpticalMode(byte kind, com.yourname.radaraddon.eo.WeaponSeekerMode mode) {
         if (mode == null) return false;
+        if (kind == KIND_KH38MT) return mode == com.yourname.radaraddon.eo.WeaponSeekerMode.INFRARED;
         if (kind == 7 || kind == 8 || kind == 18 || kind == 19) return true;
         if (kind == 33) return mode == com.yourname.radaraddon.eo.WeaponSeekerMode.TV;
         if (kind == 9) return mode == com.yourname.radaraddon.eo.WeaponSeekerMode.VISIBLE

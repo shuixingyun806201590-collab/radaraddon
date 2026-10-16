@@ -11,7 +11,14 @@ public enum FleetRound {
     TERMIT("p15_termit", 2.8, .030, 55, 1000, 6000, 22),
     ESSM("rim162_essm", 6.0, .10, 45, 800, 4800, 6),
     SM6("sm6_standard", 7.5, .12, 65, 1200, 9000, 9),
-    MK62("mk62_quickstrike", 0, 0, 0, 0, 0, 10);
+    MK62("mk62_quickstrike", 0, 0, 0, 0, 0, 10),
+    KH38MT("kh38mt", 4.4, .065, 45, 800, 4500, 12),
+    LD10("ld10",4.6,.075,35,1100,4500,6),
+    KH58("kh58",5.2,.085,60,1550,7000,15),
+    KH31P("kh31p",6.8,.12,50,1150,6500,13),
+    AIM54("aim54c",7.8,.115,60,1250,8500,8),
+    AIM260("aim260a",8.5,.15,40,1100,8000,6),
+    R37M("r37m",9.0,.14,70,1400,11000,10);
     public final String id;
     public final double speed, thrust, range;
     public final int boost, burn;
@@ -19,11 +26,16 @@ public enum FleetRound {
     FleetRound(String id,double speed,double thrust,int boost,int burn,double range,float power) {
         this.id=id;this.speed=speed;this.thrust=thrust;this.boost=boost;this.burn=burn;this.range=range;this.power=power;
     }
-    public boolean airDefense(){return this==ESSM||this==SM6;}
-    public double halfLength(){return switch(this){case HARPOON->2.375;case SPIKE->.85;case ONIKS->4.3;case TERMIT,SM6->3.275;case ESSM->1.83;case MK62->1.1;};}
-    public byte rackKind() { return (byte)(this==MK62?1:this==SPIKE?33:5); }
+    public boolean airDefense(){return this==ESSM||this==SM6||airToAir();}
+    public boolean airToAir(){return this==AIM54||this==AIM260||this==R37M;}
+    public boolean antiRadiation(){return this==LD10||this==KH58||this==KH31P;}
+    public boolean newRackRound(){return airToAir()||antiRadiation();}
+    public boolean authoredModel(){return this==KH38MT||newRackRound();}
+    public double span(){return switch(this){case HARPOON->.92;case SPIKE->.65;case ONIKS->1.7;case TERMIT->2.4;case SM6->1.08;case ESSM->.61;case MK62->.35;case KH38MT->1.14;case LD10->.72;case KH58->1.17;case KH31P->.914;case AIM54->.92;case AIM260->.4905914;case R37M->1.02;};}
+    public double halfLength(){return switch(this){case HARPOON->2.375;case SPIKE->.85;case ONIKS->4.3;case TERMIT,SM6->3.275;case ESSM->1.83;case MK62->1.1;case KH38MT->Kh38Mount.HALF_LENGTH;case LD10->1.965;case KH58->2.4;case KH31P->2.35;case AIM54->1.98;case AIM260->1.825;case R37M->2.03;};}
+    public byte rackKind() { return (byte)(antiRadiation()?15:airToAir()?17:this==KH38MT?46:this==MK62?1:this==SPIKE?33:5); }
     public MissileFlightProfile profile() {
-        return new MissileFlightProfile(airDefense()?10:this==SPIKE?6:4,thrust,speed,.8,75,false,false,
+        return new MissileFlightProfile(airDefense()?10:this==KH38MT?7:this==SPIKE?6:4,thrust,speed,.8,75,false,false,
             boost,burn,1.25,.9995,.994,.012,airDefense()?140:this==SPIKE?110:85,airDefense()?160:this==SPIKE?135:110,.4,
             FlightAeroCoeff.balance(thrust,speed),.003);
     }

@@ -1,0 +1,7 @@
+{
+  "status": "PASS",
+  "candidate_count": 3,
+  "dependency": "current project actual Minecraft/Forge compile classpath",
+  "command": "javac @build/art-javac.args",
+  "note": "Isolated generated Java candidate compile only; not registered or run in Minecraft"
+}

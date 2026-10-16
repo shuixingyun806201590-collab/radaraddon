@@ -61,7 +61,7 @@ stub('net/minecraft/world/entity/Entity', '''import java.util.UUID; import net.m
 }''')
 stub(P+'vs2/VS2ReflectionHelper', '''public class VS2ReflectionHelper {public static boolean isLiveMinecraftLevel(net.minecraft.server.level.ServerLevel l){return l!=null;}}''')
 stub(P+'vs2/VsPhysics', '''public class VsPhysics {public static Object shipAt(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return null;} public static long shipId(Object x){return 0;} public static Object shipById(net.minecraft.server.level.ServerLevel l,long id){return id>0?id:null;} public static net.minecraft.world.phys.Vec3 worldPos(Object s){return s==null?null:new net.minecraft.world.phys.Vec3(0,0,100);} public static net.minecraft.world.phys.Vec3 pointToLocal(Object s,net.minecraft.world.phys.Vec3 p,boolean r){return p;}public static net.minecraft.world.phys.Vec3 directionToLocal(Object s,net.minecraft.world.phys.Vec3 p,boolean r){return p;}public static net.minecraft.world.phys.Vec3 pointToWorld(Object s,net.minecraft.world.phys.Vec3 p,boolean r){return p;}public static net.minecraft.world.phys.Vec3 directionToWorld(Object s,net.minecraft.world.phys.Vec3 p,boolean r){return p;}}''')
-stub(P+'LaserPodRackScan', '''public class LaserPodRackScan {public static byte kind=7; public record Slot(byte kind){} public static Slot classify(net.minecraft.server.level.ServerLevel l,Object state,net.minecraft.core.BlockPos p,net.minecraft.world.level.block.entity.BlockEntity be){return new Slot(kind);} public static boolean supportsOpticalMode(byte k,com.yourname.radaraddon.eo.WeaponSeekerMode m){return k==7||k==1&&m==com.yourname.radaraddon.eo.WeaponSeekerMode.LASER;} public static boolean isLaserSeekerKind(byte k){return k==1;} public static boolean isDualModeBombKind(byte k){return false;} public static boolean isOpticalMitlKind(byte k){return false;} public static boolean fire(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return false;}}''')
+stub(P+'LaserPodRackScan', '''public class LaserPodRackScan {public static final byte KIND_KH38MT=46; public static byte kind=7; public record Slot(byte kind){} public static Slot classify(net.minecraft.server.level.ServerLevel l,Object state,net.minecraft.core.BlockPos p,net.minecraft.world.level.block.entity.BlockEntity be){return new Slot(kind);} public static boolean supportsOpticalMode(byte k,com.yourname.radaraddon.eo.WeaponSeekerMode m){return k==46?m==com.yourname.radaraddon.eo.WeaponSeekerMode.INFRARED:k==7||k==1&&m==com.yourname.radaraddon.eo.WeaponSeekerMode.LASER;} public static boolean isLaserSeekerKind(byte k){return k==1;} public static boolean isDualModeBombKind(byte k){return false;} public static boolean isOpticalMitlKind(byte k){return false;} public static boolean fire(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return false;}}''')
 stub(P+'bread/procedures/RackLaunchSpawn', '''public record RackLaunchSpawn(net.minecraft.world.phys.Vec3 pos){}''')
 stub(P+'bread/procedures/RackVsLaunch', '''public class RackVsLaunch {public static net.minecraft.world.phys.Vec3 opticalOrigin(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return net.minecraft.world.phys.Vec3.ZERO;} public static RackLaunchSpawn resolve(net.minecraft.server.level.ServerLevel l,double x,double y,double z,double a,double b,double c){return new RackLaunchSpawn(net.minecraft.world.phys.Vec3.ZERO);} public static net.minecraft.world.phys.Vec3 seekerBoresight(net.minecraft.server.level.ServerLevel l,double x,double y,double z){return new net.minecraft.world.phys.Vec3(0,0,1);}}''')
 stub(P+'guidance/AgmFamily', '''public class AgmFamily {public static final int NONE=0;public static int role(net.minecraft.world.entity.Entity e){return e.agm?1:0;}}''')
@@ -94,6 +94,11 @@ stub(P+'eo/OpticalVisibilityService', '''import net.minecraft.server.level.Serve
  public static OpticalObservation acquire(ServerLevel l,Vec3 o,Vec3 d,double range,OpticalChannel c,long skip){return observe(l,o,acquired,c,skip);}
  public static OpticalObservation observe(ServerLevel l,Vec3 o,OpticalTargetRef r,OpticalChannel c,long skip){calls++;return new OpticalObservation(r,measured,velocity,l.getGameTime(),c,clear?1:0,new OpticalVisibilityResult(clear?OpticalVisibility.CLEAR:OpticalVisibility.BLOCKED,measured,clear?1:0,"fixture"));}
 }''')
+
+stub(P+'fleet/FleetRound', '''public enum FleetRound {KH38MT;public static FleetRound of(net.minecraft.world.entity.Entity e){return e.n.getBoolean("kh38")?KH38MT:null;}}''')
+
+stub(P+'fleet/SpikeTvguidedEntity', '''public class SpikeTvguidedEntity extends net.minecraft.world.entity.Entity {public SpikeTvguidedEntity(net.minecraft.server.level.ServerLevel l){super(l);}}''')
+stub(P+'fleet/FleetRadarGuidance', '''public class FleetRadarGuidance {public static net.minecraft.world.phys.Vec3 direction(net.minecraft.world.entity.Entity e,net.minecraft.world.phys.Vec3 p,net.minecraft.world.phys.Vec3 v){return p.subtract(e.position()).normalize();}}''')
 
 HARNESS = r'''package com.yourname.radaraddon.eo;
 import java.util.*;import net.minecraft.nbt.*;import net.minecraft.core.*;import net.minecraft.world.phys.*;import net.minecraft.server.level.*;import net.minecraft.world.entity.*;import net.minecraft.world.level.block.entity.*;import com.yourname.radaraddon.flight.*;
@@ -210,6 +215,32 @@ public class EoWeaponChecks {
   check(OpticalSeekerAdapter.observedAim(acquireAfterLaunch)!=null,"cue missile can capture with its own seeker");
   OpticalVisibilityService.clear=false;l.time+=22;
   check(OpticalSeekerAdapter.observedAim(acquireAfterLaunch)==null,"after capture loss uses normal one-second memory, not launch cue");
+  // Fixed IR rack defaults independently of stale incompatible presets/GPS data.
+  OpticalVisibilityService.clear=true;com.yourname.radaraddon.LaserPodRackScan.kind=46;
+  OpticalWeaponService.configure(l,rack,WeaponSeekerMode.TV);
+  check(OpticalWeaponService.mode(l,rack)==WeaponSeekerMode.INFRARED,"KH38 fixed IR ignores TV preset");
+  OpticalWeaponService.configure(l,rack,WeaponSeekerMode.GPS);
+  check(OpticalWeaponService.mode(l,rack)==WeaponSeekerMode.INFRARED,"KH38 fixed IR ignores GPS preset");
+  check(!OpticalWeaponService.canLaunchInfrared(l,rack),"KH38 redstone alone denied");
+  for(var mode:new WeaponSeekerMode[]{WeaponSeekerMode.VISIBLE,WeaponSeekerMode.GPS,WeaponSeekerMode.TV}){
+   var refused=OpticalWeaponService.fireUsing(l,rack,context(l,mode,op,null),()->{
+    check(!OpticalWeaponService.canLaunchInfrared(l,rack),"KH38 rejects wrong seeker mode "+mode);return false;
+   });check(refused==null,"wrong mode consumes no projectile");
+  }
+  Entity actual=new Entity(l);actual.n.putBoolean("kh38",true);
+  Entity released=OpticalWeaponService.fireUsing(l,rack,context(l,WeaponSeekerMode.INFRARED,op,null),()->{
+   check(OpticalWeaponService.canLaunchInfrared(l,rack),"IR scope authorizes selected rack");
+   check(!OpticalWeaponService.canLaunchInfrared(l,other),"IR scope cannot authorize neighbor");
+   check(!OpticalWeaponService.canLaunchInfrared(new ServerLevel(),rack),"IR scope cannot cross level");
+   OpticalWeaponService.bindBeforeSpawn(actual,rack);return l.addFreshEntity(actual);
+  });
+  check(released==actual,"exact spawned IR object returned");
+  check(OpticalWeaponService.flightContext(actual).mode()==WeaponSeekerMode.INFRARED,"frozen IR flight mode");
+  check(!OpticalWeaponService.canLaunchInfrared(l,rack),"scope revoked after release");
+  long saved=l.time;var stale=context(l,WeaponSeekerMode.INFRARED,op,null);l.time+=6;
+  check(launchRejected(l,rack,stale),"stale IR observation cannot release");l.time=saved;
+  OpticalVisibilityService.clear=false;
+  check(launchRejected(l,rack,context(l,WeaponSeekerMode.INFRARED,op,null)),"blocked IR nose observation denied");
   System.out.println("EO weapons: "+count+" checks passed");
  }
  static boolean launchRejected(ServerLevel l,BlockPos p,WeaponLaunchContext c){return OpticalWeaponService.fireUsing(l,p,c,()->{throw new AssertionError("must not launch");})==null;}

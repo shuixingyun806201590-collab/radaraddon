@@ -47,7 +47,7 @@ import net.minecraft.world.phys.Vec3;import com.yourname.radaraddon.flight.Fligh
 public class GuidanceProbe {
  static int checks;static void check(boolean b,String s){checks++;if(!b)throw new AssertionError(s);}
  public static void main(String[] args){
-  for(var kind:new FleetRound[]{FleetRound.ESSM,FleetRound.SM6}){
+  for(var kind:new FleetRound[]{FleetRound.ESSM,FleetRound.SM6,FleetRound.AIM54,FleetRound.AIM260,FleetRound.R37M}){
    var aa=new FleetCruisemissileEntity();aa.kind=kind;aa.world.height=1000;
    var up=FleetRadarGuidance.direction(aa,new Vec3(100,500,0),Vec3.ZERO);
    check(up.y>0&&up.x>0,"air defense climbs toward elevated target");

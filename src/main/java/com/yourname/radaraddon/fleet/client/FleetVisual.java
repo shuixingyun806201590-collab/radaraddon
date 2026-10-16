@@ -7,6 +7,17 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.resources.ResourceLocation;
 import java.util.function.*;
 public enum FleetVisual {
+ MINE_CART(ModelMineCartLoaded.LAYER_LOCATION,ModelMineCartLoaded::createBodyLayer,ModelMineCartLoaded::new),
+ MINE_RAIL_RELEASE(ModelMineRailRelease.LAYER_LOCATION,ModelMineRailRelease::createBodyLayer,ModelMineRailRelease::new),
+ MINE_RAIL_EXTENSION(ModelMineRailExtension.LAYER_LOCATION,ModelMineRailExtension::createBodyLayer,ModelMineRailExtension::new),
+ MINE_RAIL_REAR(ModelMineRailRear.LAYER_LOCATION,ModelMineRailRear::createBodyLayer,ModelMineRailRear::new),
+ R37M(ModelR37m.LAYER_LOCATION,ModelR37m::createBodyLayer,ModelR37m::new),
+ AIM260(ModelAim260a.LAYER_LOCATION,ModelAim260a::createBodyLayer,ModelAim260a::new),
+ AIM54(ModelAim54c.LAYER_LOCATION,ModelAim54c::createBodyLayer,ModelAim54c::new),
+ KH31P(ModelKh31p.LAYER_LOCATION,ModelKh31p::createBodyLayer,ModelKh31p::new),
+ KH58(ModelKh58.LAYER_LOCATION,ModelKh58::createBodyLayer,ModelKh58::new),
+ LD10(ModelLd10.LAYER_LOCATION,ModelLd10::createBodyLayer,ModelLd10::new),
+ KH38MT(ModelKh38mt.LAYER_LOCATION,ModelKh38mt::createBodyLayer,ModelKh38mt::new),
  ESSM(ModelRim162Essm.LAYER_LOCATION,ModelRim162Essm::createBodyLayer,ModelRim162Essm::new),
  SM6(ModelSm6Launch.LAYER_LOCATION,ModelSm6Launch::createBodyLayer,ModelSm6Launch::new),
  SM6_FLIGHT(ModelSm6Flight.LAYER_LOCATION,ModelSm6Flight::createBodyLayer,ModelSm6Flight::new),

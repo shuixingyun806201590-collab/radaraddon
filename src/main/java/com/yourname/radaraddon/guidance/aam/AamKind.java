@@ -79,6 +79,7 @@ public enum AamKind {
 
     public static AamKind fromEntity(Entity e) {
         if (e == null) return NONE;
+        if(e instanceof com.yourname.radaraddon.fleet.FleetCruisemissileEntity f&&f.round().airToAir())return ARH_FOX3_FAR;
         String cn0 = e.getClass().getName();
         if (isVlsSamName(cn0)) {
             String taggedSam = e.getPersistentData().getString(NBT_KIND);

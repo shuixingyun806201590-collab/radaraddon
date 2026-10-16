@@ -1,0 +1,15 @@
+{
+  "cubes": 1215,
+  "dimensions_xyz_blocks": [
+    0.914,
+    4.7,
+    0.914
+  ],
+  "bbmodel_geometry": "PASS",
+  "all_faces_opaque": "PASS",
+  "positive_volumes": "PASS",
+  "java_geometry_roundtrip": "PASS",
+  "minecraft_runtime": "NOT_RUN",
+  "nominal_body_diameter": 0.36,
+  "dimension_status": "Nominal family proportions; intake and panel dimensions estimated from photos"
+}

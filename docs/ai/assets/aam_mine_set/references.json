@@ -1,0 +1,80 @@
+{
+  "date": "2026-10-16",
+  "scope": "Exterior game-art references only; no performance, internals or engineering model",
+  "references": [
+    {
+      "asset": "aim260a",
+      "source": "Third user image: 222x98 side silhouette labelled 2x AIM-260 JATM",
+      "file": "aim260_user_side_reference.png",
+      "use": "Primary silhouette: constant body diameter, short nose, four separated axial fin stations. Trace X14..200, body thickness13, span25; 3.65-block length and fourfold radial fins are art assumptions."
+    },
+    {
+      "asset": "aim260a",
+      "source": "User supplied reference image 2026-10-16",
+      "file": "aim260_user_reference.png",
+      "use": "Earlier perspective reference, retained for provenance. Superseded for primary silhouette by the third user side sketch; prior stepped-body/long-strake interpretation rejected by user."
+    },
+    {
+      "asset": "aim260a",
+      "source": "Second user supplied image, 2026-10-16",
+      "file": "aim260_user_reference_second.png",
+      "use": "Earlier perspective reference, retained for provenance. Superseded for primary silhouette by the third user side sketch; prior stepped-body/long-strake interpretation rejected by user."
+    },
+    {
+      "asset": "aim54c",
+      "url": "https://www.navair.navy.mil/node/12701",
+      "author": "NAVAIR",
+      "use": "AIM-54C nominal exterior length 3.96m, body 0.38m, span 0.92m"
+    },
+    {
+      "asset": "aim54c",
+      "url": "https://marc.merlins.org/perso/flying/post_2013-09-02_Estrella-Warbird-Museum-at-Paso-Robles-Airport.html",
+      "image": "https://marc.merlins.org/blogimg/51/thumb1024_551_20130902_Estrella_Warbird_Museum.jpg",
+      "author": "Marc Merlin",
+      "use": "Viewed photographed ATM-54C exhibit: gray body, pale nose, blue inert markings, wing shape; reference only, not redistributed"
+    },
+    {
+      "asset": "aim54c",
+      "url": "https://airandspace.si.edu/collection-objects/missile-production-model-air-air-aim-54a-phoenix/nasm_A19820319000",
+      "author": "National Air and Space Museum",
+      "use": "Family silhouette description; AIM-54A museum envelope is not substituted for C variant dimensions"
+    },
+    {
+      "asset": "aim260a_public",
+      "url": "https://www.navair.navy.mil/sites/g/files/jejdrs536/files/document/%5Bfilename%5D/PEOPORTFOLIO.pdf",
+      "author": "NAVAIR, SPR-2025-0053",
+      "use": "Rendered and visually inspected original page 6 and enlarged AIM-260A region; tail-only fins, body markings and forward panels. Not a dimensional drawing"
+    },
+    {
+      "asset": "aim260a_public",
+      "url": "https://commons.wikimedia.org/wiki/File:AIM-260A.png",
+      "author": "NAVAIR, public-domain government illustration",
+      "use": "Provenance to original PDF; same image, not an independent viewing angle"
+    },
+    {
+      "asset": "r37m",
+      "url": "https://missilery.info/missile/r37",
+      "image": "https://missilery.info/files/m/r37/maks2013-rvv-bd.jpg",
+      "author": "MAKS exhibition photograph, reproduced by Missilery",
+      "use": "Viewed actual photo with RVV-BD inscription: long nose, small mid wings, larger aft fins, blue longitudinal exhibition stripes. Does not establish domestic R-37M exact detail"
+    },
+    {
+      "asset": "r37m",
+      "url": "https://commons.wikimedia.org/wiki/File:MAKS2015part7-20.jpg",
+      "author": "Vitaly V. Kuzmin, CC BY-SA 4.0",
+      "use": "RVV-BD exhibition identification; original download unavailable in this run, not counted as visually inspected geometry evidence"
+    },
+    {
+      "asset": "mine_rail",
+      "url": "https://www.rmg.co.uk/collections/objects/rmgc-object-1130460",
+      "author": "National Maritime Museum, Greenwich, Wettern Collection",
+      "use": "Museum catalog describes dummy moored mines on sinkers on outboard deck rails. Supports rail-carriage concept, not dimensions or mechanism"
+    },
+    {
+      "asset": "mine_rail",
+      "url": "https://commons.wikimedia.org/wiki/File:Russian_model_1908_naval_mine_Forum_Marinum.JPG",
+      "use": "Additional museum rail-and-sphere reference located; image download returned 403, not treated as inspected geometry evidence"
+    }
+  ],
+  "limitations": "Several museum/Commons image endpoints returned 403/404 or TLS errors. Certificate verification was not disabled. Published NAVAIR PDF and accessible photographs were inspected locally; original remote photos are excluded from deliverables. AIM-260 scale is provisional. Mine fitting is an original MC design matching the existing mine."
+}

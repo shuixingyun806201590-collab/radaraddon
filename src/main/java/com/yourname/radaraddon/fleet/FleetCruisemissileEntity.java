@@ -13,15 +13,22 @@ public class FleetCruisemissileEntity extends CruisemissiletansheEntity {
     public FleetRound round(){
         if(getType()==FleetRegistry.ONIKS.get())return FleetRound.ONIKS;
         if(getType()==FleetRegistry.TERMIT.get())return FleetRound.TERMIT;
+        if(getType()==FleetRegistry.KH38MT.get())return FleetRound.KH38MT;
         if(getType()==FleetRegistry.ESSM.get())return FleetRound.ESSM;
         if(getType()==FleetRegistry.SM6.get())return FleetRound.SM6;
+        if(getType()==FleetRegistry.LD10.get())return FleetRound.LD10;
+        if(getType()==FleetRegistry.KH58.get())return FleetRound.KH58;
+        if(getType()==FleetRegistry.KH31P.get())return FleetRound.KH31P;
+        if(getType()==FleetRegistry.AIM54.get())return FleetRound.AIM54;
+        if(getType()==FleetRegistry.AIM260.get())return FleetRound.AIM260;
+        if(getType()==FleetRegistry.R37M.get())return FleetRound.R37M;
         return FleetRound.HARPOON;
     }
     @Override protected void defineSynchedData(){super.defineSynchedData();entityData.define(AGE,0);entityData.define(DETACHED,0);}
     public int detached(){return entityData.get(DETACHED);}
     public void detach(int bits){entityData.set(DETACHED,detached()|bits);}
     public int flightAge(){return entityData.get(AGE);}
-    @Override public void tick(){float previousYaw=getYRot(),previousPitch=getXRot();super.tick();
+    @Override public void tick(){float previousYaw=getYRot(),previousPitch=getXRot();if(!level().isClientSide&&round().antiRadiation())FleetArmGuidance.beforeTick(this);super.tick();
      if(level().isClientSide){FleetFlight.clientPose(this,previousYaw,previousPitch);return;}
      if(!isRemoved()){
      com.yourname.radaraddon.munition.MissileBurnout.tick(this);
@@ -38,7 +45,7 @@ public class FleetCruisemissileEntity extends CruisemissiletansheEntity {
      if(level().isClientSide)return;
      Vec3 p=com.yourname.radaraddon.destruction.BlastWorldPoint.worldOrNull(level(),hit);
      if(p==null){discard();return;}
-     if(round().airDefense()){NavalWarhead.explode(this,p,round().power);return;}
+     if(round().airDefense()||round().antiRadiation()||round()==FleetRound.KH38MT){NavalWarhead.explode(this,p,round().power);return;}
      com.yourname.radaraddon.bread.procedures.BombexplodeProcedure.execute(level(),p.x,p.y,p.z,this);
     }
 }
