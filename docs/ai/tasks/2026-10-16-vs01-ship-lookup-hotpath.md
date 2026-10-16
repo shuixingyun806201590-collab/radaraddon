@@ -3,7 +3,7 @@
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 > 零返工一次通过 +10 分（[scoreboard](../scoreboard.md)）。报告与事实不符、删验收、没推送说推送，扣分比返工重。
 
-- 状态：**代码审查修后合**（2026-10-16 Opus；`vs01-ship-lookup@f43cb5c`，必改 3 处，执行者修后复审）；游戏内 2–5 运行待验；未部署
+- 状态：**必改 3 处已交，待 Opus 复审**（`vs01-ship-lookup@beefdad`）；游戏内 2–5 运行待验；未部署
 - 来源：用户 2026-10-16（借鉴外部模组 Bons and Furious 的 VS 查询优化思路；该模组 GPL-3.0，**只借思路、不抄代码**，见第 3 段"明确不做"）
 - 执行：Grok 4.7 / xhigh（本机）；允许替代：无
 - 准入：本机 `D:/5` 能 `compileJava --offline`、`reobfJar --offline`（含 sealCores）、能进游戏（单人 + 专用服各一次）、能推送 GitHub；能用 `javap` 读本机 VS `2.3.0-beta.10` jar；做不到不许接
@@ -78,7 +78,7 @@
 6. 编译与封存：`reobfJar --offline`（含 sealCores）末几行；`git merge-tree --write-tree origin/integrate-20261014 HEAD` 无冲突（或写明冲突文件）。
 
 ## 5 自检（交付前逐条勾）
-- [x] 已推送，提交号：`f43cb5c71c99975adedc3e0d9597b6ca98e3b34b`
+- [x] 已推送，提交号：`beefdad282aec62f41d0d40f21e763856ded341c`（必改①②③；其上为 `f43cb5c`）
 - [x] 编译通过（命令 + 输出末几行）
 - [x] 相关测试全跑，各自通过数；失败照实写（游戏项未跑）
 - [x] 回归测试在旧代码上失败（贴输出）
@@ -201,6 +201,39 @@ ALL PASS
 ### 代码范围
 
 只改入口：`ShipyardBand`、`LookupStats`、`VS2ReflectionHelper`、`RadarDiagCommands` 的 `vslookup`、`RadarDiagTicker` 停服重置。调用方未动。思路参考公开的 VS 查询优化讨论；提交与注释无外部 GPL 模组类名。
+
+**必改①②③（提交 `beefdad`，已推送 `origin/vs01-ship-lookup`）。**
+
+① 启动自检不再调用 `isOfficialShipyardChunk`（那时 `present` 还是 false，VS 一侧恒为 false）。改为直接 `m_isChunkInShipyardCompanion.invoke(vs2ChunkAllocator, cx, cz)`。invoke 抛异常就 `disable("selftest invoke failed: …")`。正样本 claim `(0, 5000)` 必须答 true，否则停用。原有边界网格之外，补了 `±100000/16`（±6250）两侧 ±1 区块。通过时的日志行要进世界才有，**运行待验**。
+
+② 演示改为看 Java 进程返回码，并且输出里必须有 `FAIL claim X excl out want=false got=true`。空操作变异不再因为 `DEMO_SHOULD_FAIL_BUT_PASSED` 含有 `FAIL` 而被当成失败。
+
+③ `configure` 成功后再 `disable`：带外区块 `7001*256, 3000*256` 和世界坐标 `(100000, -100000)` 都返回 true，`enabled()` 为 false。
+
+顺手：`getLoadedShipManagingPos` 的两次查船 invoke 收回同一个 try。ServerLevel 那次抛异常时，不再接着把 Level 重载的结果直接返回。`/radar_diag vslookup selftest` 的回复写明：在服务端线程同步跑，`n=200000` 会卡服；客户端线程的查询也计入 `LookupStats`；验收 4 之前先 `vslookup reset`。
+
+**编译通过。** `D:/5-vs01` `./gradlew compileJava --offline`（`JAVA_TOOL_OPTIONS=-Xmx1024m`）：
+
+```
+77 个警告
+BUILD SUCCESSFUL in 1m 10s
+1 actionable task: 1 executed
+```
+
+警告是原有的 mixin 目标提示和过时 API，没有错误。未跑 `reobfJar`，未部署。`git merge-tree --write-tree HEAD origin/integrate-20261014` 退出码 0，树 `dd3d93a158df739e07cbefb2aea5f88442473492`，无冲突。
+
+**测试重跑（桩测，不是游戏内）。** `python tools/ai/test_vs_shipyard_band.py`：
+
+```
+PASS vs shipyard band
+DEMO mutate < to <= on maxX:
+FAIL claim X excl out want=false got=true
+FAIL count=1
+DEMO failed as required
+ALL PASS
+```
+
+`test_weapon_destruction.py` PASS 3142；`test_destruction_drops.py` PASS 6；`test_eo_weapons.py` 72 checks passed，另 actual launch/runtime wiring 4 checks passed。本分支（基线 `cd17eec`）没有 radar_jam 脚本，未跑。游戏内 2–5 仍是运行待验。
 
 ## 7 风险与未知
 - 2.3.0-beta.10 的船坞声明范围常数尚未核实（第 3 段 A 由执行者核）；自检兜底，核错也只会停用、不会算错。
