@@ -4,7 +4,7 @@
 > 零返工一次通过 +10 分（[scoreboard](../scoreboard.md)）。报告与事实不符、删验收、没推送说推送，扣分比返工重。
 > **本卡只让内核、显示、锁定读同一份"束内/烧穿"结论，不改任何干扰数值。** 主瓣/旁瓣、烧穿进内核是 K6（1.2）的事。
 
-- 状态：待审（2026-10-16 已推 `k3-jam-consistent`，未合整合线，未部署）
+- 状态：代码审查**修后合**（2026-10-16 Opus；两处中，执行者修，审查者复审一次）；`k3-jam-consistent@682a946` 未合整合线，未部署
 - 来源：策划卡 [PL-005](../plans/PL-005-radar-core-20261015.md) K3（用户 2026-10-15 拍板：K1–K3 在 1.1 期间开；先选"显示读内核"）
 - 执行：Grok 4.7 / xhigh（本机）；允许替代：无
 - 准入：**K1 已合进整合线**（[K1 黄金场景测试](2026-10-15-k1-radar-golden-tests.md) 在树上且全绿）；本机 D:/5 能 `compileJava --offline`、`reobfJar --offline`（含 sealCores）、能进游戏（要两名玩家或一名玩家 + 一艘带吊舱的船）、能推送 GitHub；做不到不许接
@@ -221,3 +221,15 @@ K1 黄金：`PASS 2254 cases, 9 scenarios, compile 1.671 s, run 6.286 s`，sha25
 **作者修 2026-10-15（Opus 5.5）**：按审卡 1–3 改：第 3 段加 H（三个提交、顺序固定、每个单独跑测试）；验收 1 加同拍一致性；验收 3 改为 S8 按本卡语义单独提交更新黄金值。执行档不升（仍 Grok 4.7，靠三提交控制审查粒度；用户要升再改）。卡头审查文字已是"写卡人可审"。请 Fable 看第 3、4 段。
 
 **返修复审 2026-10-15 Fable 5.1：通过，可开工**。三提交顺序、同拍一致性验收、S8 黄金更新口径都已落实；执行档不升由写卡人定，接受。代码审查按提交看。
+
+**代码审查 2026-10-16 Claude Opus 5.5 / 高：修后合。** 对象 `k3-jam-consistent@682a946`（三提交 `3f7ae30`/`ae54912`/`682a946`），基线 `cd17eec` 核对无误（`git merge-base`）。
+1. **交付物**：三提交已推送，与第 5 段一致；自检未勾那条（grep 未清零）理由成立：剩下的调用在僚机旧重载、`fillJamFields` 致盲入口、`:390-407`、`isBurnThroughActive`，都是卡上点名不动的。
+2. **逐条验收**：1 完成（场景 A–H + 无干扰/AI 致盲/机载敌罩 300/PITBULL 全在，`fillSearch` 写回与直算逐字段相同，快照同拍与现采两种来源都测了；`b1008b4` 演示 OLD A/D 压噪）；2 完成（5000 束、200 HDN、48 罩表、300 `lockBurn` 全匹配）；3 完成（黄金 PASS 2254、哈希不变；S8 没变是因为黄金场景走 6 参构造即 `KIND_NOISE`，覆盖门对它不生效，与卡预期"S8 会变"不同但解释成立，不需要 S8 提交）；4 按 Grok 报告完成（本机无 Forge，未复验 jar）。游戏 a–g 运行待验。
+3. **反查测试**：编译的是真实 `sensor/*`、`SensorScanOps`、`SensorPlatform`、`GroundEwIndex`、`EwJamSpot`、`EwBurnThrough`，MC/注册表边缘与方块实体用桩，无 grep 冒充。本机实跑：`test_radar_jam_consistency.py` PASS k3 jam + PASS old jam demo；K1 黄金 PASS 2254；K2 两个测试过。我自做反证：把 `counts()` 的 `KIND_VICTIM` 改回"中心球"→ `FAIL A … jammed=4.1168604`、`FAIL B … jammed=6.039061`。
+4. **逐行对照**：`victimCovers` 与 `EwJamSpot.covers` 逐行相同（过期由 `allVictimSpots` 先滤）；HDN 符号 = `EwBurnThrough.closing(J,R,jv,0)`；最强束取 `>` 先到先得，迭代序同 `covering()`；罩条件与 `GroundEwIndex.java:57-64` 同序同义；PITBULL 仍按旧球；`lockBurn` 即原表达式。
+5. **问题**（两处中都源自写卡人第 3 段 E 的写法，不算执行者偏离）：
+   - **中-1 机载束内空天无 JAM 雪花。** 被删的 `:534-545` 后处理在"束内且没有被藏目标"时会塞一个 `jammed=true` 的假目标（`+120000`），因为客户端雪花只在"任一目标 jammed"时画（`AirbornePpiPainter.java:198-206`、`:408-416`）。现在束内（非 HDN）但扇区里没有目标 → 屏上无雪花、无 JAM，玩家看不出被压制。改：`performScan` 末尾（原位置，`addEoContacts` 之前）`suppressed(lastJam)` 且 `searchResults` 里没有 `jammed` 的目标时，照原样补那个假目标（id 0、`radarPos.add(120000,0,0)`、`jammed=true`、非友军）；HDN 不补（与 H 一致）。
+   - **中-2 跟踪雷达未锁定时 `lastJam` 过期。** `lastJam` 只在有锁的 tick 和 `lock()` 里刷新，`unlock()` 清了 `jamHint` 却没清 `lastJam`/`lastTargetBurn`；`lock()` 因干扰被拒时又把"压制"写进 `lastJam` 后直接返回。`/radarsight` 火花读 `anyJam(tr.getLastJam())`（`RadarSightServer.java:595`）→ 未锁定时火花停在最后一次结论（干扰结束后仍亮，或一直不亮），与屏上 J（已清）不同步，违反游戏项 g。改：未锁定时 `lastJam` 恒为 `NONE`——`unlock()` 清 `lastJam=NONE`、`lastTargetBurn=false`；`lock()` 被拒时也清回 `NONE` 再 return。
+   - 低（不阻塞，记录）：跟踪雷达有锁时每 tick `refreshJam` 两次（`:350` 与 `:594`），可复用；机载每 tick 重建 `ScanContext`+查询算一次结论，成本小，K6 再收；僚机走 `fillAirborne` 后内核噪声也吃覆盖门（第 6 段已披露，属第 3 段 C 的直接结果，接受）。
+6. **试合并**：对 `integrate-20261014@03d7cca`（已含 FX-01 A）`merge-tree` 无冲突；整合线新增全在 `destruction/`，与本卡无交集。在合并后的树上重跑：PASS k3 jam、PASS old jam demo、K1 黄金 PASS 2254。
+**结论：修后合**。执行者 Grok 4.7 在 `k3-jam-consistent` 上加一个提交修中-1、中-2（不改测试已有断言；中-1 可在测试里给 `toAirborne`/后处理加一条"束内空天仍有 jammed 目标"的断言，做不到就在游戏项 a 里补一句看雪花），`compileJava --offline` 通过后贴第 6 段；我复审该提交，过了即合整合线。
