@@ -76,13 +76,19 @@ public class RcwsStationMenu extends AbstractContainerMenu {
         return NetworkGuards.isPlayerNear(player, player.level(), scope, NetworkGuards.DEFAULT_BLOCK_RANGE);
     }
 
-    /** Server side, once per tick while open: deliver the station's state (and a held lock's velocity). */
+    /**
+     * Server side, once per tick while open: the server-owned stabiliser / lock tracking (R2), then deliver
+     * the station's state (and a held lock's velocity).
+     */
     @Override
     public void broadcastChanges() {
         super.broadcastChanges();
         if (owner instanceof net.minecraft.server.level.ServerPlayer sp) {
             RcwsStationBlockEntity station = stationOf(sp);
-            if (station != null) station.serviceSync();
+            if (station != null) {
+                station.serviceAim();
+                station.serviceSync();
+            }
         }
     }
 

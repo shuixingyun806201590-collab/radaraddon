@@ -35,6 +35,9 @@ public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> 
     private float leadYaw;
     private float leadPitch;
     private boolean wasLocked;
+    private boolean wasSlewing;
+    private int seenNetSeq = Integer.MIN_VALUE;
+    private long quietUntil;
     private int rangeM = -1;
     private boolean heavy;
     private boolean pod;
@@ -200,15 +203,22 @@ public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> 
         wasLocked = locked;
         float nextYaw = Mth.wrapDegrees(yaw + dYaw);
         float nextPitch = Mth.clamp(pitch + dPitch, pitchLo(), pitchHi());
+        // R2: the server owns stabiliser and lock tracking. Below is display prediction only; what goes to the
+        // server is the world direction while slewing, the STB switch and the hand offset on a lock.
+        long now = minecraft.level == null ? 0L : minecraft.level.getGameTime();
+        float[] track = locked ? trackLock() : null;
+        boolean tracking = track != null;
         if (locked) {
-            float[] track = trackLock();
-            if (track != null) {
+            if (tracking) {
+                float sentYaw = leadYaw;
+                float sentPitch = leadPitch;
                 leadYaw = Mth.wrapDegrees(leadYaw + dYaw);
                 float roomLo = pitchLo() - track[1];
                 float roomHi = pitchHi() - track[1];
                 leadPitch = Mth.clamp(leadPitch + dPitch, roomLo, roomHi);
                 nextYaw = Mth.wrapDegrees(track[0] + leadYaw);
                 nextPitch = Mth.clamp(track[1] + leadPitch, pitchLo(), pitchHi());
+                if (leadYaw != sentYaw || leadPitch != sentPitch) send(RcwsActionPacket.LEAD, leadYaw, leadPitch);
             }
         } else if (stab && !slewing && stabPoint != null) {
             float[] held = holdStab();
@@ -216,12 +226,22 @@ public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> 
                 nextYaw = held[0];
                 nextPitch = held[1];
             }
+        } else if (!stab && !slewing && lockedStation != null && now >= quietUntil
+                && lockedStation.netSeq() != seenNetSeq) {
+            // Riding the hull: the server's mount angles are final once our last slew report has landed.
+            seenNetSeq = lockedStation.netSeq();
+            nextYaw = lockedStation.netYaw();
+            nextPitch = Mth.clamp(lockedStation.netPitch(), pitchLo(), pitchHi());
         }
-        if (nextYaw != yaw || nextPitch != pitch) {
-            yaw = nextYaw;
-            pitch = nextPitch;
-            send(0, yaw, pitch);
+        yaw = nextYaw;
+        pitch = nextPitch;
+        if (!tracking && slewing) {
+            sendWorldAim(RcwsActionPacket.AIM_SLEW);
+        } else if (!tracking && wasSlewing) {
+            sendWorldAim(RcwsActionPacket.AIM_SETTLE);
+            quietUntil = now + 10L;
         }
+        wasSlewing = slewing && !tracking;
         preview();
         if (GLFW.glfwGetMouseButton(window, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS && mouseOverFeed()) {
             send(1, 0, 0);
@@ -343,6 +363,7 @@ public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> 
         }
         if (key == GLFW.GLFW_KEY_T) {
             stab = !stab;
+            send(RcwsActionPacket.STAB, stab ? 1.0F : 0.0F, 0.0F);
             if (stab) {
                 RcwsStationBlockEntity station = station();
                 if (station != null && minecraft != null && minecraft.level != null) {
@@ -826,6 +847,9 @@ public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> 
         pod = station.getBlockState().getBlock() instanceof com.yourname.radaraddon.rcws.CannonTurretBlock;
         seeded = true;
         preview();
+        // The server's aim state outlives a screen; start it from what this screen shows.
+        send(RcwsActionPacket.STAB, stab ? 1.0F : 0.0F, 0.0F);
+        send(RcwsActionPacket.LEAD, leadYaw, leadPitch);
     }
 
     private void preview() {
@@ -843,5 +867,14 @@ public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> 
 
     private void send(int op, float a, float b) {
         RcwsNetwork.CHANNEL.sendToServer(new RcwsActionPacket(menu.pos(), op, a, b));
+    }
+
+    /** What the operator sees, as a world direction (this client's pose of the station's own ship). */
+    private void sendWorldAim(int op) {
+        if (minecraft == null || minecraft.level == null) return;
+        Vec3 dir = RcwsMountPose.worldLook(minecraft.level, menu.pos(), yaw, pitch);
+        if (dir == null || dir.lengthSqr() < 1.0E-8) return;
+        float[] world = RcwsMountPose.yawPitch(dir);
+        send(op, world[0], world[1]);
     }
 }
