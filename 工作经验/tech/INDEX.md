@@ -7,6 +7,7 @@
 | 编号 | 关键词 | 模块 | 状态 | 一句话 |
 |---|---|---|---|---|
 | [TK-001](TK-001-vs-shipyard-blast.md) | 打船不掉块 船坞坐标 2.8e7 爆心 外壳不破 copycat 炸弹 导弹 | destruction、bread 导弹、VsPhysics | 已缓解，实测待验 | 爆心用了船坞坐标；薄 copycat 外壳按碰撞盒算剂量；三轮 |
+| [TK-003](TK-003-ai-joint-ops.md) | AI 飞机 AI 驱逐舰 敌人脚本 工坊程序 积木 旧图 船策略 双机 僚机 饱和 齐射 鱼雷机 野鼬 SEAD 布雷 精确制导 反舰 基准 蓝图入 jar | ai、deadlystrike、bench、arena、strike | 手册初版 | 通用技术卡：设计敌人机/舰前读[手册](../../docs/ai/designs/ai-joint-ops/00-handbook.md)；不变量 6 条 |
 | [TK-002](TK-002-core-obfuscation.md) | 混淆 obfuscateCores ewObfuscate 映射表 obfmap 堆栈看不懂 发布包 | build.gradle、tools/seal/obf | 已实现，默认关 | 开关只用命令行 `-PewObfuscate=true`；映射表存仓库外；deploy-log 写 obf=on/off |
 
 ## 待迁移（先读现有经验；下次碰到时升级成技术卡）
