@@ -186,6 +186,16 @@ public class DestructionTest {
   }
   return false;
  }
+ /** EW-08 F3: one production blast on the test wall ({total dose, cells with damage >= 10 x hardness}). */
+ static double[] f3(double power,int rays,boolean layer){
+  var p=WarheadDestructionProfile.he(power);var c=new Vec3(-.05,.5,.5);
+  var j=new DestructionJob(new DestructionRequest(new UUID(80,(long)(power*10)),null,null,17,c,Vec3.ZERO,new WarheadDestructionProfile(p.power(),p.radius(),rays,p.directional())),0);
+  j.domains.add(DestructionDomain.terrain(level,c));
+  var s=new WeaponDestructionService();s.layer=layer;finish(j,s,512,false);
+  double dose=j.cells.values().stream().mapToDouble(x->x.dose).sum();
+  long broken=s.damage.values().stream().filter(d->d>=10*s.hardness).count();
+  return new double[]{dose,broken};
+ }
  static double doseAt(DestructionJob j,int x,int y,int z){var c=j.cells.get(new DamageCellRef("test:world",0,new net.minecraft.core.BlockPos(x,y,z).asLong()));return c==null?0:c.dose;}
  static double layerDose(DestructionJob j,int x){double d=0;for(var c:j.cells.values())if(c.ref.pos().getX()==x)d+=c.dose;return d;}
  static DestructionJob finish(DestructionJob j,WeaponDestructionService s,int quantum,boolean reboot){
@@ -653,6 +663,27 @@ public class DestructionTest {
   check(leftover.isEmpty()&&contacts.isEmpty()&&(index.at("test:world",8)==null||index.at("test:world",8).isEmpty()),"a failed contact job leaves the open-cell map");
   index.add("test:world",8,indexed,new WeaponDestructionService());index.clear();
   check(index.isEmpty(),"server stop clears the static cell index");
+  // EW-08 acceptance 5-2: the TK-001 hull guards hold at the production ray counts of he(2)/he(4)/he(6), too.
+  for(double pw:new double[]{2,4,6}){
+   int r=WarheadDestructionProfile.he(pw).rays();
+   var wallR=new WeaponDestructionService();finish(job(r,0),wallR,64,false);
+   var thinR=new WeaponDestructionService();thinR.layer=true;finish(job(r,0),thinR,64,false);
+   check(thinR.damage.equals(wallR.damage),"tk001 thin copycat layer = full block at "+r+" rays (he("+pw+"))");
+   long holesR=thinR.damage.entrySet().stream().filter(e->e.getKey().pos().getX()==0&&e.getValue()>=60).count();
+   check(holesR>=9,"tk001 toughness-6 copycat hull holed at "+r+" rays (he("+pw+")): "+holesR);
+   System.out.println("tk001 rays="+r+" holes="+holesR);
+  }
+  // EW-08 F3: production profiles, 1536 rays against raysForRadius, on the wall and the thin copycat hull.
+  // Dose ratio 0.90-1.10, broken cells (damage >= 10 x hardness) ratio 0.85-1.15. Both zero counts as equal.
+  System.out.println("F3 RAY_AREA_K="+DestructionSchedule.RAY_AREA_K+" | scene power rays | dose1536 doseR ratio | broken1536 brokenR ratio");
+  for(boolean layer:new boolean[]{false,true})for(double pw:new double[]{1,2,4,6,10}){
+   var prod=WarheadDestructionProfile.he(pw);
+   double[] full=f3(pw,1536,layer),area=f3(pw,prod.rays(),layer);
+   double doseRatio=full[0]==0&&area[0]==0?1:area[0]/full[0],brokenRatio=full[1]==0&&area[1]==0?1:area[1]/full[1];
+   System.out.println(String.format(java.util.Locale.ROOT,"F3 %s p=%.0f rays=%d | %.1f %.1f %.4f | %.0f %.0f %.4f",layer?"thin":"wall",pw,prod.rays(),full[0],area[0],doseRatio,full[1],area[1],brokenRatio));
+   check(doseRatio>=.90&&doseRatio<=1.10,"f3 "+(layer?"thin":"wall")+" he("+pw+") dose ratio "+doseRatio);
+   check(brokenRatio>=.85&&brokenRatio<=1.15,"f3 "+(layer?"thin":"wall")+" he("+pw+") broken ratio "+brokenRatio);
+  }
   System.out.println("PASS "+checks+" actual-job/math/codec assertions; scenes=wall,reboot,commit-cursor,far-ship,rotation,hardness,ray-budget,overlap-queue,schema1,contact,claim,index,isolation"+" cells="+baseline.damage.size()+" crater1536="+crater+" crater128="+coarseCrater+" upper/lower="+upper/lower+" front/back="+front/back);
  }
 }'''
