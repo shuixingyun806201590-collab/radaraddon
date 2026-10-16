@@ -159,6 +159,7 @@ public class ServerEvents {
         unloadClear(() -> com.yourname.radaraddon.ew.GroundEwIndex.clearDimension(dim));
         unloadClear(() -> com.yourname.radaraddon.ew.AiGroundEwIndex.clearDimension(dim));
         unloadClear(() -> com.yourname.radaraddon.ai.AiRwrSense.clearDimension(dim));
+        unloadClear(() -> com.yourname.radaraddon.ai.AiRadarEvade.clearDimension(dim));
         try {
             TRACKED.entrySet().removeIf(e -> e.getValue().level() == level
                     || e.getValue().level().dimension().equals(dim));
@@ -168,6 +169,7 @@ public class ServerEvents {
     @SubscribeEvent
     public static void onServerStopped(net.minecraftforge.event.server.ServerStoppedEvent event) {
         unloadClear(com.yourname.radaraddon.ai.AiRwrSense::clearAll);
+        unloadClear(com.yourname.radaraddon.ai.AiRadarEvade::clearAll);
     }
 
     /** 关服/退世界时 jar 可能已卸，未用过的类会 CNF；不能让一次失败打断后续清理。 */
