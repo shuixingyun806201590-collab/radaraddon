@@ -55,10 +55,10 @@ public final class EwRwrSampler {
             if (kind > sectors[sector]) sectors[sector] = kind;
             if (fcr && dist < bestFcr) {
                 bestFcr = dist;
-                stamp(out, sector, 2, true, (byte) 2, rf, e.shipId(), rp);
+                stamp(out, sector, 2, true, (byte) 2, rf, e.shipId(), rp, bearing);
             } else if (!fcr && out.threatLevel < 2 && dist < bestSrch) {
                 bestSrch = dist;
-                stamp(out, sector, 1, false, (byte) 1, rf, e.shipId(), rp);
+                stamp(out, sector, 1, false, (byte) 1, rf, e.shipId(), rp, bearing);
             }
         }
 
@@ -75,7 +75,7 @@ public final class EwRwrSampler {
                 bestFcr = dist;
                 Object rShip = VS2ReflectionHelper.getShipManagingPos(sl, illuminator);
                 long sid = rShip == null ? 0L : VS2ReflectionHelper.getShipId(rShip);
-                stamp(out, sector, 2, true, (byte) 3, illuminator, sid, rp);
+                stamp(out, sector, 2, true, (byte) 3, illuminator, sid, rp, bearing);
             }
         }
 
@@ -93,7 +93,7 @@ public final class EwRwrSampler {
                     if (out.threatLevel < 1) {
                         Object rShip = VS2ReflectionHelper.getShipManagingPos(sl, exposure.radarPos());
                         long sid = rShip == null ? 0L : VS2ReflectionHelper.getShipId(rShip);
-                        stamp(out, sector, 1, false, (byte) 1, exposure.radarPos(), sid, rp);
+                        stamp(out, sector, 1, false, (byte) 1, exposure.radarPos(), sid, rp, bearing);
                     }
                 }
             }
@@ -187,7 +187,7 @@ public final class EwRwrSampler {
     }
 
     private static void stamp(EwRwrOut out, int sector, int level, boolean locked, byte kind,
-                              BlockPos pos, long ship, Vec3 world) {
+                              BlockPos pos, long ship, Vec3 world, double bearing) {
         out.threatDir = sector;
         out.threatLevel = level;
         out.locked = locked;
@@ -195,6 +195,7 @@ public final class EwRwrSampler {
         out.radarPos = pos;
         out.radarShipId = ship;
         out.radarWorld = world;
+        out.bearingDeg = bearing;
     }
 
     private static double fuzz(double angle, double dist, long shipId, long tick, boolean fcr) {

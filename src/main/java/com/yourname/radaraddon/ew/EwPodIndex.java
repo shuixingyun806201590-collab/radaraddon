@@ -260,30 +260,22 @@ public final class EwPodIndex {
         float cue = st.hasCue ? st.cueDeg : (float) Math.toDegrees(Math.atan2(st.designate.z - own.z, st.designate.x - own.x));
         var hit = EwRwrSampler.nearestInCue(sl, st.shipId, own, cue, true);
         if (hit == null) {
-            if (st.hasDesignate && st.designate.lengthSqr() > 1.0) {
-                st.dfTicks = Math.max(st.dfTicks, st.dfNeed);
-                return true;
-            }
-            st.dfTicks = Math.max(0, st.dfTicks - 2);
-            return false;
+            boolean far = st.hasDesignate && st.designate.lengthSqr() > 1.0;
+            EwDfStep step = EwDfModel.step(st.shipId, sl.getGameTime(), st.dfTicks, st.dfNeed,
+                    st.dfShip, st.dfKind & 0xFF, st.hasDesignate, far, false, 0L, false, null);
+            st.dfTicks = step.dfTicks();
+            return step.locked();
         }
         boolean fcr = hit.kind() == com.yourname.radaraddon.guidance.RadiatingEmitterKind.TRACKING;
-        int need = fcr ? EwRwrSampler.DF_FCR_TICKS : EwRwrSampler.DF_SEARCH_TICKS;
-        if (st.dfShip != hit.shipId() || st.dfKind != (fcr ? 2 : 1)) {
-            st.dfTicks = Math.max(0, st.dfTicks / 2);
-            st.dfShip = hit.shipId();
-            st.dfKind = (byte) (fcr ? 2 : 1);
-        }
-        st.dfNeed = need;
-        st.dfTicks = Math.min(need, st.dfTicks + 1);
         Vec3 rp = com.yourname.radaraddon.guidance.RadiatingEmitterIndex.worldPos(sl, hit.pos());
-        double fuzz = fcr ? 8.0 : 22.0;
-        long h = st.shipId * 17L ^ sl.getGameTime() / 8L;
-        double u = ((h & 255) / 255.0) * 2.0 - 1.0;
-        double v = (((h >> 8) & 255) / 255.0) * 2.0 - 1.0;
-        double shrink = st.dfTicks / (double) Math.max(1, need);
-        st.dfGuess = rp.add(u * fuzz * (1.15 - shrink), v * 4.0 * (1.0 - shrink), v * fuzz * (1.15 - shrink));
-        if (st.dfTicks < need) return false;
+        EwDfStep step = EwDfModel.step(st.shipId, sl.getGameTime(), st.dfTicks, st.dfNeed,
+                st.dfShip, st.dfKind & 0xFF, st.hasDesignate, false, true, hit.shipId(), fcr, rp);
+        st.dfTicks = step.dfTicks();
+        st.dfNeed = step.dfNeed();
+        st.dfShip = step.dfShip();
+        st.dfKind = (byte) step.dfKind();
+        if (step.guess() != null) st.dfGuess = step.guess();
+        if (!step.locked()) return false;
         st.hasDesignate = true;
         st.designate = st.dfGuess;
         st.designateShip = hit.shipId();

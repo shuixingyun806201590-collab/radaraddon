@@ -23,6 +23,11 @@ public final class DsSituationSnapshot {
 	public final double altitude;
 	public final boolean agmLock;
 	public final boolean fcLock;
+	public final int rwrLevel;
+	public final int rwrKind;
+	public final int rwrSector;
+	public final boolean rwrLocalized;
+	public final long rwrEmitterShip;
 
 	public DsSituationSnapshot(long gameTime, String dimension, DsTargetRef ground, DsTargetRef air,
 			boolean bombCommit, boolean bombRelease, boolean hardSafety, boolean noseAligned, boolean nosePresent, int noseAmmo,
@@ -34,6 +39,14 @@ public final class DsSituationSnapshot {
 	public DsSituationSnapshot(long gameTime, String dimension, DsTargetRef ground, DsTargetRef air,
 			boolean bombCommit, boolean bombRelease, boolean hardSafety, boolean noseAligned, boolean nosePresent, int noseAmmo,
 			double aimX, double aimY, double aimZ, boolean inbound, double range, double altitude, boolean agmLock, boolean fcLock) {
+		this(gameTime, dimension, ground, air, bombCommit, bombRelease, hardSafety, noseAligned, nosePresent, noseAmmo,
+				aimX, aimY, aimZ, inbound, range, altitude, agmLock, fcLock, 0, 0, -1, false, 0L);
+	}
+
+	public DsSituationSnapshot(long gameTime, String dimension, DsTargetRef ground, DsTargetRef air,
+			boolean bombCommit, boolean bombRelease, boolean hardSafety, boolean noseAligned, boolean nosePresent, int noseAmmo,
+			double aimX, double aimY, double aimZ, boolean inbound, double range, double altitude, boolean agmLock, boolean fcLock,
+			int rwrLevel, int rwrKind, int rwrSector, boolean rwrLocalized, long rwrEmitterShip) {
 		this.gameTime = gameTime;
 		this.dimension = dimension == null ? "minecraft:overworld" : dimension;
 		this.ground = ground;
@@ -52,6 +65,11 @@ public final class DsSituationSnapshot {
 		this.altitude = altitude;
 		this.agmLock = agmLock;
 		this.fcLock = fcLock;
+		this.rwrLevel = rwrLevel;
+		this.rwrKind = rwrKind;
+		this.rwrSector = rwrSector;
+		this.rwrLocalized = rwrLocalized;
+		this.rwrEmitterShip = rwrEmitterShip;
 	}
 
 	public static DsSituationSnapshot cruise(long time) {

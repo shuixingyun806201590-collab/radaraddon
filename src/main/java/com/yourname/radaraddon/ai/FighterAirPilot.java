@@ -2971,10 +2971,15 @@ public final class FighterAirPilot {
         if (focus == null) focus = at;
         double range = ownAlt != null && focus != null ? Math.sqrt(ownAlt.distanceToSqr(focus)) : Double.NaN;
         boolean inbound = hasInbound(sl, pos, myId) || DsAirSense.missileInbound(sl, myId, ownAlt);
+        Vec3 ownVel = VS2ReflectionHelper.getShipVelocity(ship);
+        AiRwrPicture rwr = ownAlt == null ? AiRwrPicture.none(now)
+                : AiRwrSense.sense(sl, myId, ownAlt, ownVel == null ? Vec3.ZERO : ownVel, now);
+        int rwrCode = rwr.kind() == AiRwrKind.FCR ? 2 : rwr.kind() == AiRwrKind.SEARCH ? 1 : 0;
         return new DsSituationSnapshot(now, dim, ground, air, bombSalvoLeft > 0 || release, release, false,
                 composedAligned(sl, ship, pos, composedAirId), true, Integer.MIN_VALUE,
                 at == null ? 0 : at.x, at == null ? 0 : at.y, at == null ? 0 : at.z,
-                inbound, range, ownAlt == null ? Double.NaN : ownAlt.y, DsAgmLock.held(myId), DsAirSense.fcLocked(sl, myId, ownAlt));
+                inbound, range, ownAlt == null ? Double.NaN : ownAlt.y, DsAgmLock.held(myId), DsAirSense.fcLocked(sl, myId, ownAlt),
+                rwr.threatLevel(), rwrCode, rwr.sector8(), rwr.localized(), rwr.emitterShipId());
     }
 
     private Vec3 liveComposedPosition(ServerLevel sl, long id) {
