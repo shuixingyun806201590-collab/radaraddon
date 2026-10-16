@@ -1,0 +1,4 @@
+B1
+[(on_threat#w_s1 priority=90) (flare#w_a1) (defend#w_a2) (wait#w_w1 sec=2)]
+[(on_tick#w_s2 priority=65) (if_else#w_b1 :cond (rwr_fcr#w_c1) :then [(if_else#w_b2 :cond (and#w_c2 :a (rwr_in_cone#w_c3 deg=30) :b (range_lt#w_c4 dist=2000)) :then [(arm#w_a3) (set_var#w_v1 var=shots value=1) (wait#w_w2 sec=25)] :else [(face_rwr#w_a4)])] :else [(if_else#w_b3 :cond (rwr_search#w_c5) :then [(if#w_b4 :cond (rwr_in_cone#w_c6 deg=30) :then [(arm#w_a5) (wait#w_w3 sec=25)])] :else [(if_else#w_b5 :cond (var_gt#w_c7 var=shots value=0) :then [(open_window#w_a6 sec=40) (loiter#w_a7)] :else [(loiter#w_a8)])])])]
+[(on_tick#w_s3 priority=30) (if#w_b6 :cond (var_gt#w_c8 var=shots value=3) :then [(rtb#w_a9)])]

@@ -1,0 +1,4 @@
+B1
+[(on_threat#m_s1 priority=90) (flare#m_a1) (defend#m_a2) (wait#m_w1 sec=2)]
+[(on_tick#m_s2 priority=50) (if_else#m_b1 :cond (on_mine_line#m_c1 line=1) :then [(if_else#m_b2 :cond (alt_gt#m_c2 alt=40) :then [(dive#m_a3 sec=2)] :else [(mine_drop#m_a4 line=1 spacing=24)])] :else [(fly_to_line#m_a5 line=1)])]
+[(on_tick#m_s3 priority=60) (if#m_b3 :cond (mines_empty#m_c3) :then [(climb#m_a6 sec=3) (rtb#m_a7)])]
