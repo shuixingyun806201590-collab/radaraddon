@@ -4,9 +4,9 @@ package com.yourname.radaraddon.fleet;
 public final class NavalMineState {
  private int wetTicks;
  private boolean spent;
- public boolean sample(boolean contact,boolean wet,boolean settled){
-  wetTicks=wet&&settled?Math.min(200,wetTicks+1):0;
-  return !spent&&NavalMineRules.ready(contact,wet,settled,wetTicks);
+ public boolean sample(boolean contact,boolean wet){
+  wetTicks=wet?Math.min(200,wetTicks+1):0;
+  return !spent&&NavalMineRules.ready(contact,wet,wetTicks);
  }
  public boolean claimDetonation(){if(spent)return false;spent=true;return true;}
  public boolean spent(){return spent;}

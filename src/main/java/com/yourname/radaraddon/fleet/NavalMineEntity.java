@@ -24,6 +24,21 @@ public final class NavalMineEntity extends Projectile {
  private static final EntityDataAccessor<Boolean> RAIL_DROP=SynchedEntityData.defineId(NavalMineEntity.class,EntityDataSerializers.BOOLEAN);
  private static final EntityDataAccessor<java.util.Optional<BlockPos>> ANCHOR=SynchedEntityData.defineId(NavalMineEntity.class,EntityDataSerializers.OPTIONAL_BLOCK_POS);
  private static final EntityDataAccessor<Float> ANCHOR_HEIGHT=SynchedEntityData.defineId(NavalMineEntity.class,EntityDataSerializers.FLOAT);
+ private static final EntityDataAccessor<Integer> DEPTH=SynchedEntityData.defineId(NavalMineEntity.class,EntityDataSerializers.INT);
+ private static final EntityDataAccessor<Boolean> DEPTH_LIMITED=SynchedEntityData.defineId(NavalMineEntity.class,EntityDataSerializers.BOOLEAN);
+ public int targetDepth(){return entityData.get(DEPTH);}
+ public boolean depthLimited(){return entityData.get(DEPTH_LIMITED);}
+ public boolean mayTuneDepth(Player player){
+  if(player.isSpectator()||!level().mayInteract(player,blockPosition()))return false;
+  if(player.getAbilities().instabuild)return true;
+  CompoundTag ownerData=new CompoundTag();super.addAdditionalSaveData(ownerData);
+  return !ownerData.hasUUID("Owner")||ownerData.getUUID("Owner").equals(player.getUUID());
+ }
+ public void adjustDepth(int step){
+  if(level().isClientSide||Math.abs(step)!=1)return;
+  entityData.set(DEPTH,Mth.clamp(targetDepth()+step,0,NavalMineDepth.MAX));
+  surfaceTarget=Double.NaN;surfaceTicks=0;
+ }
  public boolean railDrop(){return entityData.get(RAIL_DROP);}
  public void markRailDrop(){entityData.set(RAIL_DROP,true);}
  private final NavalMineState state=new NavalMineState();
@@ -48,7 +63,7 @@ public final class NavalMineEntity extends Projectile {
   float h=Float.isNaN(displayAnchor)?entityData.get(ANCHOR_HEIGHT):Mth.lerp(partial,oldDisplayAnchor,displayAnchor);
   return entityData.get(ANCHOR).map(p->Math.max(0,Mth.lerp(partial,yo,getY())+bodyOffset()-p.getY()-h-.4)).orElse(cableLength());
  }
- @Override protected void defineSynchedData(){entityData.define(ARMED,false);entityData.define(RAIL_DROP,false);entityData.define(CABLE,0);entityData.define(ANCHOR,java.util.Optional.empty());entityData.define(ANCHOR_HEIGHT,.6f);}
+ @Override protected void defineSynchedData(){entityData.define(ARMED,false);entityData.define(DEPTH,0);entityData.define(DEPTH_LIMITED,false);entityData.define(RAIL_DROP,false);entityData.define(CABLE,0);entityData.define(ANCHOR,java.util.Optional.empty());entityData.define(ANCHOR_HEIGHT,.6f);}
  @Override public void onSyncedDataUpdated(EntityDataAccessor<?> key){super.onSyncedDataUpdated(key);if(ANCHOR.equals(key))displayAnchor=Float.NaN;}
  @Override public net.minecraft.network.protocol.Packet<net.minecraft.network.protocol.game.ClientGamePacketListener> getAddEntityPacket(){return net.minecraftforge.network.NetworkHooks.getEntitySpawningPacket(this);}
  @Override public void lerpTo(double x,double y,double z,float yaw,float pitch,int steps,boolean teleport){
@@ -75,13 +90,16 @@ public final class NavalMineEntity extends Projectile {
   if(level().isClientSide){interpolate();return;}
   if(state.spent()){discard();return;}
   if(getY()<level().getMinBuildHeight()-32){discard();return;}
-  BlockPos here=blockPosition();if(!level().hasChunkAt(here))return;
+  BlockPos here=blockPosition();if(!level().hasChunkAt(here)){state.invalidate();entityData.set(ARMED,false);return;}
   boolean wet=level().getFluidState(here).is(FluidTags.WATER);
   if(contact()&&mooring==null&&wet&&tickCount%20==0)findAnchor();
   if(anchor!=null&&level().hasChunkAt(anchor)&&level().getBlockState(anchor).getCollisionShape(level(),anchor).isEmpty()){
-   anchor=null;mooring=null;entityData.set(CABLE,0);entityData.set(ANCHOR,java.util.Optional.empty());state.invalidate();
+   anchor=null;mooring=null;entityData.set(CABLE,0);entityData.set(ANCHOR,java.util.Optional.empty());
   }
-  if(wet&&(surfaceTicks++%10==0||!Double.isFinite(surfaceTarget)))surfaceTarget=waterLevel();
+  if(wet&&(surfaceTicks++%10==0)){
+   NavalMineDepth target=NavalMineDepth.resolve(level(),getBoundingBox(),(contact()?.65:.18)+bodyOffset(),targetDepth());
+   surfaceTarget=target.feet();entityData.set(DEPTH_LIMITED,target.limited());
+  }
   if(!wet){surfaceTicks=0;surfaceTarget=Double.NaN;}
   if(anchor!=null&&level().hasChunkAt(anchor)){
    anchorSpeed=(anchorSpeed-.035f)*.92f;
@@ -89,8 +107,7 @@ public final class NavalMineEntity extends Projectile {
    if(anchorHeight<=.6f)anchorSpeed=0;
    entityData.set(ANCHOR_HEIGHT,anchorHeight);
   }
-  boolean settled=contact()?anchor!=null&&level().hasChunkAt(anchor)&&anchorHeight<=.601f:wet&&Double.isFinite(surfaceTarget)&&Math.abs(getY()-surfaceTarget)<.3&&Math.abs(getDeltaMovement().y)<.04;
-  entityData.set(ARMED,state.sample(contact(),wet,settled));
+  entityData.set(ARMED,state.sample(contact(),wet));
   // Observe hull contact before the collision solver can push a mine out of the hull.
   // An early unarmed bump changes no fuse flag; the same mine is checked once it arms.
   if(armed()&&(contact()||tickCount%4==Math.floorMod(getId(),4))){
@@ -99,7 +116,7 @@ public final class NavalMineEntity extends Projectile {
   {
    Vec3 v=getDeltaMovement();
    if(wet){
-    double lift=Double.isFinite(surfaceTarget)?Mth.clamp((surfaceTarget-getY())*.025,-.035,.035):.018;
+    double lift=Double.isFinite(surfaceTarget)?Mth.clamp((surfaceTarget-getY())*.025,-.035,.035):0;
     v=new Vec3(v.x*.91,v.y*.84+lift,v.z*.91);
     if(contact()&&mooring!=null)v=v.add(Mth.clamp((mooring.x-getX())*.025,-.03,.03),0,Mth.clamp((mooring.z-getZ())*.025,-.03,.03));
    }else v=v.scale(.99).add(0,-.045,0);
@@ -113,14 +130,6 @@ public final class NavalMineEntity extends Projectile {
    else if(wet)setXRot(getXRot()+Mth.wrapDegrees(-getXRot())*.12f);
   }
   if(anchor!=null)entityData.set(CABLE,(int)Math.max(0,(getY()+bodyOffset()-anchor.getY()-1)*1000));
- }
- private double waterLevel(){
-  BlockPos origin=blockPosition();
-  for(int i=0;i<24;i++){
-   BlockPos p=origin.above(i);if(!level().hasChunkAt(p))return Double.NaN;
-   if(!level().getFluidState(p).is(FluidTags.WATER))return p.getY()-(contact()?.65:.18)-bodyOffset();
-  }
-  return Double.NaN;
  }
  private void findAnchor(){
   BlockPos origin=blockPosition();
@@ -173,13 +182,13 @@ public final class NavalMineEntity extends Projectile {
   }
   return InteractionResult.sidedSuccess(level().isClientSide);
  }
- @Override public void addAdditionalSaveData(CompoundTag n){super.addAdditionalSaveData(n);n.putBoolean("RailDrop",railDrop());n.putInt("NavalWetTicks",state.wetTicks());n.putBoolean("NavalSpent",state.spent());
+ @Override public void addAdditionalSaveData(CompoundTag n){super.addAdditionalSaveData(n);n.putBoolean("RailDrop",railDrop());n.putInt("NavalTargetDepth",targetDepth());n.putInt("NavalWetTicks",state.wetTicks());n.putBoolean("NavalSpent",state.spent());
   if(anchor!=null&&mooring!=null){n.putLong("NavalAnchor",anchor.asLong());n.putFloat("NavalAnchorHeight",anchorHeight);n.putFloat("NavalAnchorSpeed",anchorSpeed);n.putDouble("MoorX",mooring.x);n.putDouble("MoorY",mooring.y);n.putDouble("MoorZ",mooring.z);}}
- @Override public void readAdditionalSaveData(CompoundTag n){super.readAdditionalSaveData(n);entityData.set(RAIL_DROP,n.getBoolean("RailDrop"));state.restore(n.getBoolean("NavalSpent"));
+ @Override public void readAdditionalSaveData(CompoundTag n){super.readAdditionalSaveData(n);entityData.set(RAIL_DROP,n.getBoolean("RailDrop"));entityData.set(DEPTH,Mth.clamp(n.getInt("NavalTargetDepth"),0,NavalMineDepth.MAX));state.restore(n.getBoolean("NavalSpent"));
   if(n.contains("NavalAnchor")){anchor=BlockPos.of(n.getLong("NavalAnchor"));mooring=new Vec3(n.getDouble("MoorX"),n.getDouble("MoorY"),n.getDouble("MoorZ"));
    anchorHeight=n.contains("NavalAnchorHeight")?n.getFloat("NavalAnchorHeight"):.6f;anchorSpeed=n.getFloat("NavalAnchorSpeed");
    if(!Float.isFinite(anchorHeight)||!Float.isFinite(anchorSpeed)){anchorHeight=.6f;anchorSpeed=0;}
    anchorHeight=Mth.clamp(anchorHeight,.6f,32);anchorSpeed=Mth.clamp(anchorSpeed,-.5f,0);entityData.set(ANCHOR_HEIGHT,anchorHeight);
-   if(!Double.isFinite(mooring.lengthSqr())||mooring.distanceToSqr(position())>400){anchor=null;mooring=null;}
-   else {entityData.set(ANCHOR,java.util.Optional.of(anchor));entityData.set(CABLE,(int)Math.max(0,(mooring.y-anchor.getY()-1)*1000));}}}
+   if(!Double.isFinite(mooring.lengthSqr())||Math.pow(mooring.x-getX(),2)+Math.pow(mooring.z-getZ(),2)>400){anchor=null;mooring=null;}
+   else {entityData.set(ANCHOR,java.util.Optional.of(anchor));entityData.set(CABLE,(int)Math.max(0,(getY()+bodyOffset()-anchor.getY()-1)*1000));}}}
 }

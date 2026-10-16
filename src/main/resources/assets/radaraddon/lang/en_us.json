@@ -1526,11 +1526,11 @@
   "entity.radaraddon.sm6_missile": "Heavy Ship-to-Air Missile",
   "entity.radaraddon.ww2_contact_mine_entity": "Contact Mine",
   "entity.radaraddon.mk62_mine_entity": "Air-Dropped Mine",
-  "fleet.radaraddon.contact_mine_help": "Use on water; requires a bottom within 16 blocks. Arms after 5 s stable. Sneak-empty-hand recovers before arming.",
-  "fleet.radaraddon.mk62_help": "Load onto the standard pylon. Floats after water entry; arms after 10 s of stable flotation; vessel radius 5 blocks.",
+  "fleet.radaraddon.contact_mine_help": "Place on water; arms after 5 s in water, without mooring. Aim and scroll to set depth (0–20 blocks). Sneak with empty hand to recover before arming.",
+  "fleet.radaraddon.mk62_help": "Load onto the standard pylon. Arms after 10 s in water without settling; vessel radius 5 blocks. Aim and scroll to set depth (0–20 blocks).",
   "fleet.radaraddon.mk41_help": "One round per cell. Use ammo to load, sneak-use to select cell, empty hand for lid; redstone or radar fires.",
   "fleet.radaraddon.mine_armed": "Armed: proximity/contact triggers this mine",
-  "fleet.radaraddon.mine_waiting": "Unarmed: waiting for water and mooring/bottom. Sneak-empty-hand to recover",
+  "fleet.radaraddon.mine_waiting": "Unarmed: waiting for the water-entry delay; no mooring required. Sneak with empty hand to recover",
   "item.radaraddon.kh38mt": "KH38MT",
   "entity.radaraddon.kh38mt_missile": "KH38MT",
   "block.radaraddon.kh38mt_rack": "Universal Rack (KH38MT)",
@@ -1563,5 +1563,10 @@
   "fleet.radaraddon.rail_status": "Mines %s; status: %s",
   "block.radaraddon.mine_rail_rear": "Mine Rail Rear",
   "block.radaraddon.mine_rail_extension": "Mine Rail Extension",
-  "block.radaraddon.mine_rail_release": "Mine Rail Release"
+  "block.radaraddon.mine_rail_release": "Mine Rail Release",
+  "fleet.radaraddon.mine_depth": "Selected mine depth: %s blocks below surface",
+  "fleet.radaraddon.mine_depth_surface": "Selected mine depth: surface",
+  "fleet.radaraddon.mine_depth_scroll": "Scroll up: shallower | Scroll down: deeper (0–20)",
+  "fleet.radaraddon.mine_depth_limited": "Limited by water depth or terrain; selected depth retained",
+  "fleet.radaraddon.mine_depth_denied": "You can only adjust your own or unowned mines"
 }
