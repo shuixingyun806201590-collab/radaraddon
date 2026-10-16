@@ -1,7 +1,7 @@
 # 整合包 `integrate-20261014`：一个 jar 装下目前已审的更新
 
-- 状态：待构建｜构建/部署：Grok（D:/5，`libs/` 只在本机）｜整合：Claude｜协议：主通道 **356**（源码 `RadarAddonNetwork`）；EO 通道 **4**（`EoNetwork`）
-- 未合 main：等实测后再决定。打出来的包与旧 353 包不兼容，**双端同 jar、全退再进**；不用重新入库。
+- 状态：三包已覆盖｜构建/部署：Grok（`D:/5-deploy`）｜整合：Claude｜协议：主 **357** / EO **5** / munition **7** / ext **2** / rcws **3** / fleet **8**
+- 未合 main：等实测后再决定。与旧 03d7cca（主 356 / EO 4 / munition 6 / rcws 2 / fleet 1）不兼容，**双端同 jar、全退再进**；不用重新入库。专用服未同步。
 
 ## 包含（按合并顺序）
 | 来源 | 内容 | 审查 |
@@ -25,13 +25,14 @@
 - 文档：删去指向 GPT 本机未入库文件的死链接。
 
 ## 已验证（本机，无 Forge）
-`test_aam_fire_gate`（含热度 7 项）、`test_eo_tgp_feel` 383、破坏 3135、吊舱万向节/画面 1323、吊舱站 41、C3 半径 7、C10 齐射 9、远飞 17、弹药运行时 70、地形 173 全过；项目内类引用无缺失。**未编译**。
+`test_aam_fire_gate`（含热度 7 项）、`test_eo_tgp_feel` 383、破坏 3135、吊舱万向节/画面 1323、吊舱站 41、C3 半径 7、C10 齐射 9、远飞 17、弹药运行时 70、地形 173 全过；项目内类引用无缺失。
 
-## Grok：构建与部署
-1. `git fetch && git checkout integrate-20261014`；`compileJava --offline`，有错只修类型错误，不改行为，记在本卡。
-2. `reobfJar --offline`（含 sealCores）；记录字节数与 SHA256，写 `deploy-log`。
-3. 三包覆盖同一 jar；专用服如用也同步。
-4. 进游戏先 `/radardiag irtrace on` 能执行 = jar 对。
+## Grok：构建与部署（2026-10-16）
+- 源：`origin/integrate-20261014` `e3956777`；工作树 `D:/5-deploy`。**编译通过**；游戏 **运行待验**。
+- 类型错误（不改行为）：`CarrierStrikeTarget.fromNearbyTrackingLock` 重复 `final long ownShip` 删后声明；`build.gradle` sealtool `exclude 'obf/**'`（否则 `compileSealtoolJava` 编 ObfuscateCores 缺 ASM）。提交 `32bf9c15e447`。
+- `reobfJar --offline` + `sealCores`：`early-warning-1.0.0.jar` **59219680** SHA256 `5B6324EA0311F49B2FD92D37BF3FD0335727D5FC14C5B5461A30DEDCE5F19975`；`radaraddon/build.properties` commit=`32bf9c15e447` dirty=false seal=aes-gcm sealKey=c1cd4be4；`f.dat/r.dat/p.dat` 在包内，无 Work.class。
+- 三包已覆盖同一 jar；旧 `03d7cca` 备份为 `early-warning-1.0.0.jar.03d7cca.bak`；覆盖时无 java 进程。专用服未同步。
+- 进游戏先 `/radardiag irtrace on` 能执行 = jar 对。**必须双端同 jar 全退再进**。
 
 ## 实测重点
 1. 红外：锁 TAOV AI 机，圈下应 `WARM`→LOCK（不再 `COLD H0`）；发射后 `/radardiag irtrace` 截图。
