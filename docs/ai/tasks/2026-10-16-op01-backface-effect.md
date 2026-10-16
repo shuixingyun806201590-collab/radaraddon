@@ -142,6 +142,41 @@
 
 ## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）
 
+### GPT 专责验收（2026-10-16，用户指定 A/B 范围）
+
+**结论：修后合。A 通道通过；B 入射方向/命中面有两项阻塞。** 对象 `op01-backface@6ed1819`，基线 `fix-blast-20261015@141a29b`，在独立干净目录 `D:/5-op01-review` 审查及执行测试。只改本段文档，不改代码、不部署；不重复裁决 Fable 的船域变换/效果实现。下述问题部分源于基线，但 OP-01 新增阶段依赖这些数据，不能把“来源实体存在”视为“入射数据可靠”。源码路径以下相对 `src/main/java/com/yourname/radaraddon/`。
+
+**1）通道及快照同步：通过。** `munition/runtime/net/MunitionNetwork.java` 协议严格相等匹配由 6 升 7；消息 0 仍为 `MunitionBatchPacket`，新增 1 为 `BackfaceFxPacket`，两者均 `PLAY_TO_CLIENT`。新增发送函数走同维度 `PacketDistributor.NEAR`、背面点世界坐标、96 格。`sync()` 函数体、`MunitionAudience`、`MunitionSyncPolicy`、`MunitionBatchPacket` 对基线无改动，没有改变快照筛选、频率、删除或编码。只是共享通道增加一个特效消息；新旧协议客户端/服务端不能混用。
+
+**2）解码及桥接：通过，澄清“拒收”的发生层。** `BackfaceFxPacket.decode:24–32` 读取纯 payload，短包抛 `BufferUnderflowException`、维度 UTF-8 字节数超过 256 抛 `IllegalArgumentException`，统一转 `DecoderException`。非有限数不是 decode 抛异常：`handle:35–38` 的 `finite()` 拦掉，不入客户端任务队列；发送端 `sendBackface` 也查 finite。半径要求 0<R≤6.01。纯 `read` 本身不验证 finite，不能声称解码器已拒绝所有 NaN。`MunitionClientBridge` 新增独立 `backfaceReceiver`，`installBackface` 不写 `receiver/tracking/poseWriter`，`MunitionDisplaySetup` 分别安装，旧调用保持原样。
+
+补充生产 packet/bridge 探针：最短到完整包前一字节逐长度截断、257 字节维度声明、NaN/±Infinity 坐标不入队、payload 往返、两组回调不互相覆盖，**90 项通过**。使用真实 payload/packet/bridge，MC/Forge transport 为窄替身；不是实际联网实测。尾随字节/UTF-8 非法序列并未在本实现严格拒绝，当前可信 S2C 特效不列阻塞；若未来扩为不可信入口，应另补严格帧/标识校验。
+
+**3）并行协议与合并次序：当前无需顺延到 8。** 本会话此前 EW-09、FX-01 B10 没改 MunitionNetwork；本地已获取 refs 的该文件历史只见 OP-01 的 6→7 和 EW-01 构建身份读取，没有发现第二份不同“7”布局。EW-10 卡明确禁止修改该文件；卡里的“6”是它的旧基线，不应在合并时把 OP-01 的 7 改回 6。安排：FX-01 A 先合；OP-01 修复并复核后再合；尚未开工的 EW-10 建议后合，以含 OP-01 的整合头为测试基线。EW-10 执行者 Grok 4.7 在合后重跑其压测/存读档测试，整合构建者 Grok 4.6 重跑本卡四个指定测试及协议契约并核对双端同包。若实际排期改为 EW-10 先合，则 OP-01 后合负责人承担同样合后回归。以后真有新增字段/消息冲突时再统一登记编号并升协议，不能仅取两边较大数字。
+
+**4）入射轴：修后合，阻塞 OP01-B1 [P1]。** 俯冲、攻顶、掠海的**碰撞前瞬时世界速度**可以作为本游戏的入射轴，不能用远处目标方向或弹体展示姿态替代。runtime 正常方块碰撞路径在 `MunitionRuntime.java:387–391` 先 `RepresentationAdapter.apply`，后提交爆炸；adapter 将 state 速度除 20 回写实体，方向不变，这条路径不因虚拟化自动变零。但“所有来源都用世界速度”不成立：
+
+- `destruction/WeaponDestruction.java:68–76` 仅在传入 direction 为空且实体速度长度平方 >1e-6 时才填速度。`bread/procedures/Agm2explodeProcedure.java:54,81–99` 优先用 `target_ship` 的船中心减爆心，再经 `AgmVsBlastHelper.coneBlast:45` 显式传入 directed；即使真实速度与它不同也不会覆盖。AGM-2 默认 power14，已经处于 OP-01 门槛内，掠海擦侧面/攻顶时会沿“朝船心”而非实际入射轴找背面。此处必须修；如旧贯通效果有意用目标方向，给 OP-01 独立保存真实入射轴，不能静默改所有 directed 语义。
+- 多个 legacy 弹先 `super.onHitEntity` 再爆炸，例如 `bread/entity/Agm2tansheEntity.java:69–71`、`BombtansheEntity.java:68–71`、`HighresistancebombtansheEntity.java:68–71`。核对本机 Forge 1.20.1-47.2.0 mapped sources 的 `AbstractArrow.java:399–409`：目标拒绝 hurt 时父类把速度乘 **−0.1** 再返回；爆炸读取到的是反向速度。runtime 对实体命中也调用这些 onHitEntity（`MunitionTypes:35–36,43–44`），不能笼统认为 runtime 全部避开此问题。实体靠墙、弹命中无敌对象后爆炸时会向错误侧寻找方块层。
+- 同一父类 `onHitBlock:418–421` 把速度改成 `hit.location - entity.position` 并向来向退 0.05；它通常保留直线方块命中的方向，但模长不是原速度，近零距离可能被 1e-6 阈值过滤。没有证据表明常规方块命中总会清零，不把它说成必现；也不能据此保证所有入口保留原速度。钻地路径的 `EarthPenetratorOps:293–294` 向前推进并乘 .92，本身不反向，属于延迟内爆而非表面入射。
+
+**OP01-B1 期望改法：** 在碰撞回调/引爆前保存明确的世界入射速度（或直接从 runtime 的碰撞 state 取），背面阶段只消费该快照；区分显式旧 directed/贯通方向。不要改 PN/攻顶/掠海参数，不要用倒向后的速度或目标船心伪造入射轴。补“AGM-2 船心方向≠速度”“实体拒伤后父类反向”“近零碰撞位移但碰前速度有效”的生产入口回归；数据确实未知时安全不触发，并留清楚原因。
+
+**5）高速命中面：修后合，阻塞 OP01-B2 [P1]。** `destruction/ImpactPoint.java:23–27` 只传当前实体位置；`ImpactGeometry.java:21–36` 求的是“该位置→方块中心”的线，不是实际运动段/BlockHitResult 的命中面。高速一拍多格不一定错，但斜向擦角可确定选错面；当前实体已在格内返回格心，超过 32 格又直接保留原整数角，这两种也不满足“被击面外 0.25”。runtime 使用非整数实际 hit.location 时更会跳过 refine：层数表的固定 0.25 偏置不能当作所有入口已经兑现。
+
+**生产纯几何反例已亲跑：** 格 (0,0,0)，from=(-2,2,.5)，这一拍速度=(3,-1.1,0)。实际运动线在 y=1 的顶面进入，hit≈(.72727,1,.5)；`ImpactGeometry.entry(from,0,0,0)` 却输出 **(-.214373,.928624,.5)**，在左面外。此点配上真实速度会从左面进层，改变剩余厚度和背面出口；不能用轴向垂直命中的单测证明斜高速正确。另外当前 .25 沿“猜测射线”退，不是沿已知面法线，斜射的法向离面距离不足 .25。
+
+**OP01-B2 期望改法：** 将真实 `BlockHitResult` 的命中点/面或碰撞前后运动段带到破坏入口，按实际相交面放置中心；明确 .25 是面外法向距离还是沿入射线距离，并与已定层数表对齐。船域先用同一碰撞时刻变换转换命中数据再落世界坐标，不拿当前实体位置到格心猜。保留非接触空爆/延迟内爆语义，不强行给它们编造表面。补斜向擦角、高速多格、格内/近零碰撞点、船上转换及 runtime 实际命中入口回归。
+
+**6）威力与游戏项：默认值属实，触发不是仅看 power。** 下列以本次提交的实际入口/内置资源为准，不包含之后舰队模型分支新弹；外部 CBC/TAOV 数据包可以覆盖，不能宣称所有外部弹药已穷举。
+
+- ≥13 的固定默认：AGM-2=14；高阻航弹=14；近距导弹=16；远距导弹=18；重航空炸弹 `BombtansheEntity`=18；鱼雷=18；普通巡航/`Bombexplode` 非重弹兜底=20；JDAM-1=22、JDAM-2=26；对地垂发=22；钻地弹=32。舰队 `FleetRound`：Harpoon=20、Oniks=24、Termit=22。炮弹资源 `munition_properties/projectiles`：cannon_missile=20、guided_shell=20、rap_shell=14、naval_he_shell=30。
+- 12 附近/以下对照：AGM-1=12，Spike=12；滑翔炸弹=10、集束默认=10、naval_ap_shell=10；垂发 SAM=8、中航弹=7、普通/远火箭=3/6、heavy_rocket=4。核弹明确由 WeaponDestruction 排除，不能以大威力列为本效果适用。
+- 动态例外：`TaovHeBlast.aiHePower` 允许 AI 覆盖为 4–40；模块弹按鼻锥走 GroundMissile/EarthPenetrator/集束等不同入口，集束可能无来源实体。鱼雷的液体条件通常阻止效果；钻地弹可能已经处于层内；全部贯通、层过厚或 direction 无效也不触发。**“power≥13 会触发”应理解为只满足威力门槛**。
+- 游戏①应选未写 AI HE 覆盖的 AGM-1（`TaovHeBlast.AGM1_POWER=12`），按门槛不触发；游戏②③应选 `BombtansheEntity` 重航弹（`BombexplodeProcedure:39–41` 判 heavy→18），不是中航弹、JDAM 或兜底巡航弹。T=9、法向入射、面外 .25 的模型下，p18 四层三通且余一层，remT9/k.75/R4.05，与卡表一致；三层全通不触发。表是该几何前提下的断言，不是对现有全部碰撞入口的实机保证，必须先处理 OP01-B2。
+
+**亲跑结果：** `test_weapon_destruction.py` PASS **3233** + 协议 7/消息 1 契约一行；`test_munition_runtime.py` **70**、`test_munition_registry.py` **65**、`test_munition_farflight_runtime.py` **17** 均通过。额外 packet/bridge **90** 项和上述几何反例使用临时 harness，未改源码。现有 3233 项主要测试 job/math/codec，不能覆盖 MC 父类碰撞后的速度副作用及真实 hit 入口。**编译：本轮未跑；运行：未进游戏，仍待验。** 两项入射数据阻塞修复后复看对应入口与回归，不需要为本轮审查重写效果公式。
+
 **审卡 2026-10-16 Fable 5.1 / 最高：修后开工。** 事实核对（`fix-blast-20261015@141a29b` 本地 worktree）：`DestructionJob.step` 顺序核心→贯通→射线成立（`:83,:92`），contact 任务 `ray=rays` 天然跳过；`core()` 对 `dose ≥ 10T` 的格标 `bored`（`:170`）；`coreLayerDose` 外露面必破、深层 `dose−前方层`（`DestructionMath.java:91-96`）；`WeaponDestruction.java:68-77` 对所有实体来源用速度填 `direction`；`airSections` 位集**随任务存读档**（`:258,:272`）；`MunitionNetwork` 只注册了消息 0（`:33`，`register()` 里，协议 `"6"`）；`WeaponEntityBlast.apply` 用 `getSeenPercent`，被墙挡住的实体本来吃不到爆炸伤害，背面效果是补这一块，不重复。纯函数数值 1 全部复算正确。设计方向对，六处改完再开工：
 
 1. **第 3 段 C 的"可续跑"写死机制**。BFS 队列无法用一个 `bfIndex` 表示。定为：任务里持久化两个位集 `bfAir`（已访问空气格）和 `bfSoft`（已加剂量的低韧性格），都按 `airSections` 的分段位集存读；读档后**从 B 重新跑 BFS、不存队列**，空气格重访无副作用，低韧性格只在首次进入 `bfSoft` 时加剂量。这样验收 8 才可测（存读档后重跑，`bfSoft` 保证不重复加剂量，结果与不中断一致）。遍历上限 4096 按"本次运行访问数"计，不含读档前已访问的。
