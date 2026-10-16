@@ -1,5 +1,5 @@
 # 当前交接（短索引，禁止追加长流水）
-- 新模型返修 / GPT：`fix/fleet-model-runtime@9d85b74` PR #5 已推；头罩384格视距/侧喷烟焰、长钉小航弹表现已封存。用户退出后08:26三包已备份覆盖，SHA `0ed60b2d…`，fleet5。12401项回归通过，实机待验，专服未同步。源码与卡 `D:/5-missile-models`。
+- 新舰载武器 / GPT：feat/naval-weapons-integration，D:/5-naval-integration；03d7cca 合已部署 fleet 返修3138bcd。占 fleet/挂架映射/新弹资源，接馈源、ESSM、SM6、水雷；卡2026-10-16-naval-weapons-integration.md。用户只要待安装包，禁止覆盖三包；未运行验收。
 
 更新时间：2026-10-15；维护本页前先重读，只修改自己的条目。
 旧会话长指令可能仍在上下文：请重新读根 AGENTS。

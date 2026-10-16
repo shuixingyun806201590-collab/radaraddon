@@ -1,0 +1,50 @@
+[
+  {
+    "asset": "ww2_contact_mine",
+    "cuboids": 233,
+    "java_parts": 246,
+    "bounds_m_xyz": [
+      1.03125,
+      1.225,
+      1.03125
+    ],
+    "checks": "PASS positive volume, hierarchy, opaque UV, embedded texture, OBJ vertices, Java reflected Euler transforms",
+    "runtime": "NOT_RUN Blockbench GUI / Minecraft; visual assets only"
+  },
+  {
+    "asset": "ww2_mine_anchor",
+    "cuboids": 9,
+    "java_parts": 12,
+    "bounds_m_xyz": [
+      0.875,
+      0.4125,
+      0.825
+    ],
+    "checks": "PASS positive volume, hierarchy, opaque UV, embedded texture, OBJ vertices, Java reflected Euler transforms",
+    "runtime": "NOT_RUN Blockbench GUI / Minecraft; visual assets only"
+  },
+  {
+    "asset": "ww2_mine_moored",
+    "cuboids": 255,
+    "java_parts": 271,
+    "bounds_m_xyz": [
+      1.03125,
+      3.0125,
+      1.03125
+    ],
+    "checks": "PASS positive volume, hierarchy, opaque UV, embedded texture, OBJ vertices, Java reflected Euler transforms",
+    "runtime": "NOT_RUN Blockbench GUI / Minecraft; visual assets only"
+  },
+  {
+    "asset": "mk62_quickstrike",
+    "cuboids": 253,
+    "java_parts": 265,
+    "bounds_m_xyz": [
+      0.31996581848691275,
+      2.200625,
+      0.35060790924345636
+    ],
+    "checks": "PASS positive volume, hierarchy, opaque UV, embedded texture, OBJ vertices, Java reflected Euler transforms",
+    "runtime": "NOT_RUN Blockbench GUI / Minecraft; visual assets only"
+  }
+]

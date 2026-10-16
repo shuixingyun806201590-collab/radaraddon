@@ -40,11 +40,11 @@ public class FleetCapEntity extends Entity {
  }
  public int style(){return entityData.get(STYLE);}
  public void setupDebris(int style,Vec3 pos,Vec3 velocity,Vec3 forward){
-  entityData.set(STYLE,style==3?3:4);expires=level().getGameTime()+600;setPos(pos);setDeltaMovement(velocity);
+  entityData.set(STYLE,style==5?5:style==3?3:4);expires=level().getGameTime()+600;setPos(pos);setDeltaMovement(velocity);
   setYRot((float)Math.toDegrees(Math.atan2(forward.x,forward.z)));setXRot((float)Math.toDegrees(Math.asin(forward.y)));
   refreshDimensions();
  }
- @Override public EntityDimensions getDimensions(Pose pose){return style()==3?EntityDimensions.scalable(.5f,.5f):style()==4?EntityDimensions.scalable(.75f,.4f):super.getDimensions(pose);}
+ @Override public EntityDimensions getDimensions(Pose pose){return style()==5?EntityDimensions.scalable(.55f,1.3f):style()==3?EntityDimensions.scalable(.5f,.5f):style()==4?EntityDimensions.scalable(.75f,.4f):super.getDimensions(pose);}
  @Override public void onSyncedDataUpdated(EntityDataAccessor<?> key){super.onSyncedDataUpdated(key);if(STYLE.equals(key))refreshDimensions();}
  @Override public boolean canBeHitByProjectile(){return false;}
  // Tiny collision boxes must not also shrink the launch-debris viewing distance.
@@ -67,6 +67,6 @@ public class FleetCapEntity extends Entity {
   return InteractionResult.PASS;
  }
  @Override protected void addAdditionalSaveData(CompoundTag n){n.putInt("Style",style());n.putLong("Launcher",launcher.asLong());n.putInt("Cell",cell);n.putLong("Expires",expires);}
- @Override protected void readAdditionalSaveData(CompoundTag n){entityData.set(STYLE,Math.max(0,Math.min(4,n.getInt("Style"))));launcher=BlockPos.of(n.getLong("Launcher"));cell=Math.max(0,Math.min(1,n.getInt("Cell")));expires=n.getLong("Expires");}
+ @Override protected void readAdditionalSaveData(CompoundTag n){entityData.set(STYLE,Math.max(0,Math.min(5,n.getInt("Style"))));launcher=BlockPos.of(n.getLong("Launcher"));cell=Math.max(0,Math.min(1,n.getInt("Cell")));expires=n.getLong("Expires");}
  @Override public Packet<ClientGamePacketListener> getAddEntityPacket(){return NetworkHooks.getEntitySpawningPacket(this);}
 }

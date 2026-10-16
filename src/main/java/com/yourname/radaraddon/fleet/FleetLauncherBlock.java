@@ -31,6 +31,7 @@ public class FleetLauncherBlock extends BaseEntityBlock {
  @Override public InteractionResult use(BlockState s,Level l,BlockPos p,Player player,InteractionHand hand,BlockHitResult hit){
   if(!(l.getBlockEntity(p) instanceof FleetLauncherBlockEntity be))return InteractionResult.PASS;
   if(l.isClientSide)return InteractionResult.SUCCESS;
+  be.getPersistentData().putUUID("NavalLoader",player.getUUID());
   if(!be.structured&&!FleetStructure.fill(l,p,s,player)){
    player.displayClientMessage(net.minecraft.network.chat.Component.translatable("fleet.radaraddon.space_required"),true);return InteractionResult.CONSUME;
   }

@@ -29,12 +29,13 @@ public final class FleetModels {
  private static void spikeCap(ModelPart root,String name,float open){
   if(root.hasChild(name))hinge(root.getChild(name),new org.joml.Quaternionf().rotationX((float)Math.toRadians(110)*open),new org.joml.Vector3f(0,-26.8f,-4.27f));
  }
- public static FleetVisual missile(FleetRound r){return switch(r){case HARPOON->FleetVisual.HARPOON;case SPIKE->FleetVisual.SPIKE;case ONIKS->FleetVisual.ONIKS;case TERMIT->FleetVisual.TERMIT;};}
+ public static FleetVisual missile(FleetRound r){return switch(r){case HARPOON->FleetVisual.HARPOON;case SPIKE->FleetVisual.SPIKE;case ONIKS->FleetVisual.ONIKS;case TERMIT->FleetVisual.TERMIT;case ESSM->FleetVisual.ESSM;case SM6->FleetVisual.SM6;case MK62->FleetVisual.MK62;};}
  public static void missile(FleetRound r,float age,PoseStack p,MultiBufferSource b,int light,int overlay){
   missile(r,age,0,p,b,light,overlay);
  }
  public static void missile(FleetRound r,float age,int detached,PoseStack p,MultiBufferSource b,int light,int overlay){
   draw(missile(r),p,b,light,overlay,root->{
+   if(r==FleetRound.SM6)root.getChild("booster").visible=(detached&FleetStageRules.BOOSTER)==0;
    if(r==FleetRound.TERMIT){
     for(String n:new String[]{"booster","booster_outlet","booster_mounts"})if(root.hasChild(n))root.getChild(n).visible=(detached&FleetStageRules.BOOSTER)==0;
    }
@@ -70,9 +71,10 @@ public final class FleetModels {
   });
  }
  public static void launcher(FleetLauncherKind k,int mask,float[] hatch,int capGone,PoseStack p,MultiBufferSource b,int light,int overlay){
-  if(k==FleetLauncherKind.HARPOON_RACK){
+  if(k.mk41()||k==FleetLauncherKind.SM6_TUBE){NavalLauncherVisual.draw(k,mask,hatch,p,b,light,overlay);return;}
+  if(k.standardRack()){
    Minecraft.getInstance().getBlockRenderer().renderSingleBlock(com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlocks.RACK.get().defaultBlockState(),p,b,light,overlay);
-   if(mask!=0){p.pushPose();p.translate(.5,.375,.5);p.mulPose(Axis.XP.rotationDegrees(-90));p.scale(1,-1,1);draw(FleetVisual.HARPOON,p,b,light,overlay,null);p.popPose();}return;
+   if(mask!=0){p.pushPose();p.translate(.5,.375,.5);p.mulPose(Axis.XP.rotationDegrees(-90));if(k.round!=FleetRound.MK62)p.scale(1,-1,1);draw(missile(k.round),p,b,light,overlay,null);p.popPose();}return;
   }
   p.pushPose();
   double height=switch(k){case SPIKE_BOX->.1794114;case SPIKE_TWIN->.3314839;case ONIKS_TUBE->4.51;case ONIKS_TWIN->4.9;case TERMIT_RACK,TERMIT_BOX->0;default->.5;};

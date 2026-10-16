@@ -1,0 +1,13 @@
+{
+  "asset": "sm6_flight",
+  "cuboids": 346,
+  "parts": 35,
+  "size_xyz_m": [
+    1.08,
+    5.032500000000001,
+    1.08
+  ],
+  "hatches": 0,
+  "checks": "PASS hierarchy, UV bounds/opacity, PNG embedding, OBJ geometry, Java reflected coordinates/cube count, animation target IDs",
+  "runtime": "NOT_RUN"
+}

@@ -23,9 +23,9 @@ public final class FleetStages {
   if(stage!=0){
    FleetCapEntity debris=FleetRegistry.CAP.get().create(level);
    if(debris!=null){
-    Vec3 origin=stage==FleetStageRules.HEAD?pos.add(forward.scale(4.15)):pos.subtract(forward.scale(.8)).subtract(up.scale(.6));
+    Vec3 origin=e.round()==FleetRound.SM6?pos.subtract(forward.scale(2.5125)):stage==FleetStageRules.HEAD?pos.add(forward.scale(4.15)):pos.subtract(forward.scale(.8)).subtract(up.scale(.6));
     Vec3 kick=stage==FleetStageRules.HEAD?forward.scale(.4).add(up.scale(.28)):forward.scale(-.15).subtract(up.scale(.18));
-    debris.setupDebris(stage==FleetStageRules.HEAD?4:3,origin,MunitionKinematics.worldDelta(e).add(kick),forward);
+    debris.setupDebris(e.round()==FleetRound.SM6?5:stage==FleetStageRules.HEAD?4:3,origin,MunitionKinematics.worldDelta(e).add(kick),forward);
     if(level.addFreshEntity(debris)){
      e.detach(stage);level.playSound(null,origin.x,origin.y,origin.z,net.minecraft.sounds.SoundEvents.IRON_TRAPDOOR_OPEN,net.minecraft.sounds.SoundSource.NEUTRAL,1.2f,.7f);
      com.yourname.radaraddon.RadarAddonMod.LOGGER.debug("[FleetStage] {} age={} debris={} vertical={}",e.round(),e.flightAge(),debris.getId(),vertical);

@@ -10,6 +10,7 @@ cubes=0
 old_missing=0
 for model in (JAVA/'client/model').glob('*.java'):
     text=model.read_text(encoding='utf-8')
+    if model.name in __import__('install_naval_assets').SETS_CLASSES: continue
     visual=re.search(r'"fleet/(\w+)"',text)[1]
     image=Image.open(RES/f'textures/fleet/{visual}.png').convert('RGBA')
     paths={'root':''}
@@ -20,7 +21,7 @@ for model in (JAVA/'client/model').glob('*.java'):
         path=paths[parent]+'/'+name
         if var:paths[var]=path
         values=[]
-        for box in re.finditer(r'\.texOffs\((\d+),\s*(\d+)\)\.addBox\(([-\d.F, ]+),\s*new CubeDeformation',content):
+        for box in re.finditer(r'\.texOffs\((\d+),\s*(\d+)\)\.addBox\(([-\d.F, ]+),\s*(?:new CubeDeformation|PartPose)',content):
             u,v=map(int,box.group(1,2))
             dims=[float(x.strip().removesuffix('F')) for x in box[3].split(',')][3:6]
             dx,dy,dz=dims
@@ -43,7 +44,7 @@ JOML=next(Path('C:/Users/3k9s/.gradle/caches/modules-2/files-2.1/org.joml/joml/1
 STUBS={
  'net/minecraft/core/Direction.java':'package net.minecraft.core; public enum Direction {NORTH,SOUTH,EAST,WEST,UP,DOWN}',
  'net/minecraft/core/BlockPos.java':'package net.minecraft.core; public record BlockPos(int x,int y,int z) {public int getX(){return x;}public int getY(){return y;}public int getZ(){return z;}}',
- 'com/yourname/radaraddon/fleet/FleetLauncherKind.java':'package com.yourname.radaraddon.fleet; public enum FleetLauncherKind {VLS,ONIKS_TUBE,ONIKS_TWIN,SPIKE_BOX,SPIKE_TWIN,TERMIT_RACK,TERMIT_BOX,HARPOON_RACK}',
+ 'com/yourname/radaraddon/fleet/FleetLauncherKind.java':'package com.yourname.radaraddon.fleet; public enum FleetLauncherKind {VLS,ONIKS_TUBE,ONIKS_TWIN,SPIKE_BOX,SPIKE_TWIN,TERMIT_RACK,TERMIT_BOX,HARPOON_RACK,ESSM_CELL,ESSM_VLS,SM6_CELL,SM6_VLS,SM6_TUBE,MK62_RACK;public final int cells=name().endsWith("_VLS")?8:1; public boolean mk41(){return this==ESSM_CELL||this==ESSM_VLS||this==SM6_CELL||this==SM6_VLS;}}',
 }
 PROBE='''
 import com.yourname.radaraddon.fleet.*;

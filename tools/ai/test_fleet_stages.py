@@ -21,7 +21,7 @@ public class StageProbe {
     check(FleetStageRules.due(r,age,vertical,flags)==0,"no repeated stage after saved flag");
     if(r==FleetRound.ONIKS&&(flags&2)!=0)check(FleetStageRules.jet(age,vertical,flags)==0,"no exhaust after head separation");
    }
-   check(events==((r==FleetRound.ONIKS||r==FleetRound.TERMIT)?1:0),"one event per detachable round");
+   check(events==((r==FleetRound.ONIKS||r==FleetRound.TERMIT||r==FleetRound.SM6)?1:0),"one event per detachable round");
   }
   check(FleetStageRules.due(FleetRound.TERMIT,55,false,0)==1,"failed add can retry");
   check(FleetStageRules.jet(20,true,0)==1&&FleetStageRules.jet(45,true,0)==-1,"two visual jet phases");

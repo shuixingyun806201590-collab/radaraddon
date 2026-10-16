@@ -1,0 +1,23 @@
+[
+  {
+    "pack": "大冒险海权论V2.3 海猴V1.0",
+    "sha256": "95b42ef78ef7618348616d811d1ce061138f4e7a8572d81790ad4c5b94b4790c",
+    "copied": true,
+    "enabled_by_tool": false,
+    "options_unchanged": true
+  },
+  {
+    "pack": "TAOV2 Sea Power",
+    "sha256": "95b42ef78ef7618348616d811d1ce061138f4e7a8572d81790ad4c5b94b4790c",
+    "copied": true,
+    "enabled_by_tool": false,
+    "options_unchanged": true
+  },
+  {
+    "pack": "2.3c",
+    "sha256": "95b42ef78ef7618348616d811d1ce061138f4e7a8572d81790ad4c5b94b4790c",
+    "copied": true,
+    "enabled_by_tool": false,
+    "options_unchanged": true
+  }
+]

@@ -7,6 +7,18 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.resources.ResourceLocation;
 import java.util.function.*;
 public enum FleetVisual {
+ ESSM(ModelRim162Essm.LAYER_LOCATION,ModelRim162Essm::createBodyLayer,ModelRim162Essm::new),
+ SM6(ModelSm6Launch.LAYER_LOCATION,ModelSm6Launch::createBodyLayer,ModelSm6Launch::new),
+ SM6_FLIGHT(ModelSm6Flight.LAYER_LOCATION,ModelSm6Flight::createBodyLayer,ModelSm6Flight::new),
+ SM6_BOOSTER(ModelSm6Booster.LAYER_LOCATION,ModelSm6Booster::createBodyLayer,ModelSm6Booster::new),
+ SM6_STOWED(ModelSm6Stowed.LAYER_LOCATION,ModelSm6Stowed::createBodyLayer,ModelSm6Stowed::new),
+ SM6_TUBE(ModelSm6Canister.LAYER_LOCATION,ModelSm6Canister::createBodyLayer,ModelSm6Canister::new),
+ MK41_SINGLE(ModelMk41Single.LAYER_LOCATION,ModelMk41Single::createBodyLayer,ModelMk41Single::new),
+ MK41_EIGHT(ModelMk41Eight.LAYER_LOCATION,ModelMk41Eight::createBodyLayer,ModelMk41Eight::new),
+ MK41_DECK(ModelMk41Deck.LAYER_LOCATION,ModelMk41Deck::createBodyLayer,ModelMk41Deck::new),
+ CONTACT_MINE(ModelWw2ContactMine.LAYER_LOCATION,ModelWw2ContactMine::createBodyLayer,ModelWw2ContactMine::new),
+ MINE_ANCHOR(ModelWw2MineAnchor.LAYER_LOCATION,ModelWw2MineAnchor::createBodyLayer,ModelWw2MineAnchor::new),
+ MK62(ModelMk62Quickstrike.LAYER_LOCATION,ModelMk62Quickstrike::createBodyLayer,ModelMk62Quickstrike::new),
  HARPOON(ModelRgm84Harpoon.LAYER_LOCATION,ModelRgm84Harpoon::createBodyLayer,ModelRgm84Harpoon::new),
  SPIKE(ModelSpikeNlosFlight.LAYER_LOCATION,ModelSpikeNlosFlight::createBodyLayer,ModelSpikeNlosFlight::new),
  SPIKE_STOWED(ModelSpikeNlosStowed.LAYER_LOCATION,ModelSpikeNlosStowed::createBodyLayer,ModelSpikeNlosStowed::new),

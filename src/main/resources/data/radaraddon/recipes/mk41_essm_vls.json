@@ -1,0 +1,32 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "radaraddon:mk41_essm_cell"
+    },
+    {
+      "item": "radaraddon:mk41_essm_cell"
+    },
+    {
+      "item": "radaraddon:mk41_essm_cell"
+    },
+    {
+      "item": "radaraddon:mk41_essm_cell"
+    },
+    {
+      "item": "radaraddon:mk41_essm_cell"
+    },
+    {
+      "item": "radaraddon:mk41_essm_cell"
+    },
+    {
+      "item": "radaraddon:mk41_essm_cell"
+    },
+    {
+      "item": "radaraddon:mk41_essm_cell"
+    }
+  ],
+  "result": {
+    "item": "radaraddon:mk41_essm_vls"
+  }
+}

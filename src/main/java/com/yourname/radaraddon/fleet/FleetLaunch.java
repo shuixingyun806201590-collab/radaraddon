@@ -7,14 +7,25 @@ import net.minecraft.world.phys.Vec3;
 import com.yourname.radaraddon.bread.procedures.RackVsLaunch;
 public final class FleetLaunch {
  private FleetLaunch(){}
- public static AbstractArrow create(ServerLevel l,FleetRound r){return switch(r){case HARPOON->FleetRegistry.HARPOON.get().create(l);case SPIKE->FleetRegistry.SPIKE.get().create(l);case ONIKS->FleetRegistry.ONIKS.get().create(l);case TERMIT->FleetRegistry.TERMIT.get().create(l);};}
+ public static AbstractArrow create(ServerLevel l,FleetRound r){return switch(r){case HARPOON->FleetRegistry.HARPOON.get().create(l);case SPIKE->FleetRegistry.SPIKE.get().create(l);case ONIKS->FleetRegistry.ONIKS.get().create(l);case TERMIT->FleetRegistry.TERMIT.get().create(l);case ESSM->FleetRegistry.ESSM.get().create(l);case SM6->FleetRegistry.SM6.get().create(l);case MK62->FleetRegistry.MK62.get().create(l);};}
  public static boolean spawn(ServerLevel l,AbstractArrow arrow,BlockPos rack,Vec3 p,Vec3 dir){
   if(arrow==null||dir.lengthSqr()<.5)return false;
+  if(arrow instanceof NavalMineEntity mine){
+   mine.setPos(p);mine.setDeltaMovement(dir.scale(.08).add(0,-.12,0));
+   mine.pickup=AbstractArrow.Pickup.DISALLOWED;
+   com.yourname.radaraddon.BreadMissileVsSafety.rememberLaunchContextAt(mine,rack);
+   com.yourname.radaraddon.BreadMissileVsSafety.applyLaunchInertiaNowBallistic(mine);
+   return l.addFreshEntity(mine);
+  }
   FleetFlight.initialize(arrow,dir);
   arrow.setPos(p);arrow.setSilent(true);arrow.pickup=AbstractArrow.Pickup.DISALLOWED;
   arrow.shoot(dir.x,dir.y,dir.z,.85f,0);arrow.setNoGravity(true);
   com.yourname.radaraddon.AamDropSafe.setLaunchDir(arrow,dir);
-  RackVsLaunch.stampShipVelocityBeforeSpawn(arrow,l,rack);
+  if(arrow instanceof FleetCruisemissileEntity f&&f.round().airDefense()){
+   com.yourname.radaraddon.BreadMissileVsSafety.rememberLaunchContextAt(arrow,rack);
+   com.yourname.radaraddon.BreadMissileVsSafety.applyLaunchInertiaNow(arrow);
+   com.yourname.radaraddon.BreadMissileVsSafety.markLaunchNoclip(arrow);
+  }else RackVsLaunch.stampShipVelocityBeforeSpawn(arrow,l,rack);
   arrow.getPersistentData().putDouble("fadongji",com.yourname.radaraddon.BombDropSafe.CRUISE_MOTOR_TICKS);
   long ship=arrow.getPersistentData().getLong("target_ship");
   if(!l.addFreshEntity(arrow))return false;

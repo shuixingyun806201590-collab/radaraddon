@@ -68,7 +68,7 @@ public class FleetLauncherBlockEntity extends BlockEntity {
   if(launched[cell]!=Long.MIN_VALUE&&level.getGameTime()-launched[cell]<kind().openTicks*2+55)return false;
   AbstractArrow arrow=FleetLaunch.create(sl,kind().round);if(arrow==null)return false;
   // Freeze launch intent while its explicit scope is active; never search for a nearby missile.
-  OpticalWeaponService.bindBeforeSpawn(arrow,original);
+  if(kind().round!=FleetRound.MK62&&!kind().round.airDefense())OpticalWeaponService.bindBeforeSpawn(arrow,original);
   if(!OpticalWeaponService.owns(arrow)){
    long ship=PendingPgBind.peekShipId();if(ship!=0)arrow.getPersistentData().putLong("target_ship",ship);
    Vec3 aim=PendingPgBind.peekAim();
@@ -76,6 +76,7 @@ public class FleetLauncherBlockEntity extends BlockEntity {
    if(aim!=null&&!Double.isFinite(aim.lengthSqr()))return false;
    if(aim!=null){var n=arrow.getPersistentData();n.putBoolean("\u5750\u6807\u6A21\u5F0F",true);n.putDouble("target_x",aim.x);n.putDouble("target_y",aim.y);n.putDouble("target_z",aim.z);}
   }
+  if(getPersistentData().hasUUID("NavalLoader"))arrow.setOwner(sl.getPlayerByUUID(getPersistentData().getUUID("NavalLoader")));
   pending=new CompoundTag();arrow.save(pending);pendingCell=cell;remaining=kind().openTicks;
   launched[cell]=level.getGameTime();changed(ace,local);
   if(remaining==0)advance(ace,local,original);
@@ -97,7 +98,7 @@ public class FleetLauncherBlockEntity extends BlockEntity {
   Vec3 direction=kind().vertical()?new Vec3(0,1,0):Vec3.atLowerCornerOf(getBlockState().getValue(FleetLauncherBlock.FACING).getNormal());
   if(kind()==FleetLauncherKind.TERMIT_RACK||kind()==FleetLauncherKind.TERMIT_BOX)
    direction=direction.scale(Math.cos(Math.toRadians(11.5))).add(0,Math.sin(Math.toRadians(11.5)),0).normalize();
-  double half=kind().round==FleetRound.ONIKS?4.3:kind().round==FleetRound.SPIKE?.85:kind().round==FleetRound.TERMIT?3.275:2.375;
+  double half=kind().round.halfLength();
   Vec3 base=Vec3.atCenterOf(local).add(off).subtract(direction.scale(half));
   Vec3 from,tip;
   if(ace!=null){
@@ -116,12 +117,13 @@ public class FleetLauncherBlockEntity extends BlockEntity {
   if(!FleetLaunch.spawn(sl,arrow,original,from,dir)){cancel(ace,local);return;}
   mask=FleetMagazine.commit(mask,pendingCell,true);selected=(pendingCell+1)%kind().cells;pendingCell=-1;pending=new CompoundTag();
   setCount(ace,local);
-  if(kind()==FleetLauncherKind.HARPOON_RACK){
+  if(kind().standardRack()){
    BlockState empty=MountableWeaponRack.copyFacing(getBlockState(),com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlocks.RACK.get().defaultBlockState());
    if(ace!=null)ace.setBlock(local,new StructureBlockInfo(local,empty,null));else level.setBlock(worldPosition,empty,3);
   }
  }
  public void interactMounted(net.minecraft.world.entity.player.Player player,net.minecraft.world.InteractionHand hand,AbstractContraptionEntity ace,BlockPos local,BlockPos original){
+  getPersistentData().putUUID("NavalLoader",player.getUUID());
   var stack=player.getItemInHand(hand);
   if(stack.getItem()==FleetRegistry.AMMO.get(kind().round).get()){
    if(!busy()&&ammo()<kind().cells){mask=FleetMagazine.load(mask,selected,kind().cells);setCount(ace,local);if(!player.getAbilities().instabuild)stack.shrink(1);}return;

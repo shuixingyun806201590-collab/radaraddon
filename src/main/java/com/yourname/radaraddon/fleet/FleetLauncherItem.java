@@ -12,6 +12,7 @@ public class FleetLauncherItem extends BlockItem {
  }
  @Override public void appendHoverText(ItemStack s,net.minecraft.world.level.Level l,java.util.List<net.minecraft.network.chat.Component> lines,TooltipFlag flag){
   super.appendHoverText(s,l,lines,flag);
+  if(getBlock() instanceof FleetLauncherBlock f&&(f.kind.mk41()||f.kind==FleetLauncherKind.SM6_TUBE))lines.add(net.minecraft.network.chat.Component.translatable("fleet.radaraddon.mk41_help"));
   if(getBlock() instanceof FleetLauncherBlock f&&f.kind==FleetLauncherKind.VLS)lines.add(net.minecraft.network.chat.Component.translatable("fleet.radaraddon.vls_placement"));
  }
  @Override protected boolean canPlace(net.minecraft.world.item.context.BlockPlaceContext c,net.minecraft.world.level.block.state.BlockState s){

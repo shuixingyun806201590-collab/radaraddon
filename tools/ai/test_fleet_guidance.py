@@ -23,7 +23,7 @@ FILES.update({
  public net.minecraft.nbt.CompoundTag getPersistentData(){return n;}public net.minecraft.world.level.Level level(){return world;}
  public double getY(){return pos.y;}}
  ''',
- 'com/yourname/radaraddon/fleet/FleetCruisemissileEntity.java':'package com.yourname.radaraddon.fleet;public class FleetCruisemissileEntity extends net.minecraft.world.entity.Entity{public int flightAge(){return tickCount;}public FleetRound round(){return FleetRound.HARPOON;}}',
+ 'com/yourname/radaraddon/fleet/FleetCruisemissileEntity.java':'package com.yourname.radaraddon.fleet;public class FleetCruisemissileEntity extends net.minecraft.world.entity.Entity{public int flightAge(){return tickCount;}public FleetRound kind=FleetRound.HARPOON;public FleetRound round(){return kind;}}',
  'com/yourname/radaraddon/fleet/SpikeTvguidedEntity.java':'package com.yourname.radaraddon.fleet;public class SpikeTvguidedEntity extends net.minecraft.world.entity.Entity{public int flightAge(){return tickCount;}}',
  'com/yourname/radaraddon/vs2/VS2ReflectionHelper.java':'package com.yourname.radaraddon.vs2;public class VS2ReflectionHelper{public static boolean isLiveMinecraftLevel(net.minecraft.server.level.ServerLevel l){return l.live;}}',
  'com/yourname/radaraddon/flight/MunitionKinematics.java':'package com.yourname.radaraddon.flight;import net.minecraft.world.entity.Entity;import net.minecraft.world.phys.Vec3;public class MunitionKinematics{public static Vec3 worldPos(Entity e){return e.pos;}public static Vec3 worldDelta(Entity e){return e.vel;}}',
@@ -47,6 +47,13 @@ import net.minecraft.world.phys.Vec3;import com.yourname.radaraddon.flight.Fligh
 public class GuidanceProbe {
  static int checks;static void check(boolean b,String s){checks++;if(!b)throw new AssertionError(s);}
  public static void main(String[] args){
+  for(var kind:new FleetRound[]{FleetRound.ESSM,FleetRound.SM6}){
+   var aa=new FleetCruisemissileEntity();aa.kind=kind;aa.world.height=1000;
+   var up=FleetRadarGuidance.direction(aa,new Vec3(100,500,0),Vec3.ZERO);
+   check(up.y>0&&up.x>0,"air defense climbs toward elevated target");
+   var level=FleetRadarGuidance.direction(aa,new Vec3(100,82,0),Vec3.ZERO);
+   check(Math.abs(level.y)<.2,"air defense does not use surface terrain cruise path");
+  }
   var e=new FleetCruisemissileEntity();e.n.putLong("target_ship",3411);
   check(FleetRadarGuidance.acquiring(e),"initial acquisition");
   FleetRadarGuidance.steer(e,new Vec3(8,90,180),Vec3.ZERO);

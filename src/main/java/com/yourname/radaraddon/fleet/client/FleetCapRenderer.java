@@ -11,9 +11,10 @@ import net.minecraft.util.Mth;
 public class FleetCapRenderer extends EntityRenderer<FleetCapEntity> {
  public FleetCapRenderer(EntityRendererProvider.Context c){super(c);}
  @Override public ResourceLocation getTextureLocation(FleetCapEntity e){return visual(e.style()).texture;}
- private static FleetVisual visual(int style){return style==3?FleetVisual.TERMIT:style==4?FleetVisual.ONIKS:style==0?FleetVisual.ONIKS_TUBE:FleetVisual.ONIKS_TWIN;}
+ private static FleetVisual visual(int style){return style==5?FleetVisual.SM6_BOOSTER:style==3?FleetVisual.TERMIT:style==4?FleetVisual.ONIKS:style==0?FleetVisual.ONIKS_TUBE:FleetVisual.ONIKS_TWIN;}
  @Override public void render(FleetCapEntity e,float yaw,float pt,PoseStack p,MultiBufferSource b,int light){
   p.pushPose();p.mulPose(Axis.YP.rotationDegrees(Mth.rotLerp(pt,e.yRotO,e.getYRot())));p.mulPose(Axis.XP.rotationDegrees(-90-Mth.rotLerp(pt,e.xRotO,e.getXRot())));
+  if(e.style()==5){FleetModels.draw(FleetVisual.SM6_BOOSTER,p,b,light,OverlayTexture.NO_OVERLAY,null);p.popPose();return;}
   if(e.style()>=3){
    if(e.style()==3)p.translate(0,-.8,.6);else p.translate(0,4.15,0);
    FleetModels.draw(visual(e.style()),p,b,light,OverlayTexture.NO_OVERLAY,root->{
