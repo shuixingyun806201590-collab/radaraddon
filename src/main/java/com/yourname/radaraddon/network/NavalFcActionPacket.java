@@ -99,7 +99,7 @@ public class NavalFcActionPacket {
         ctx.get().enqueueWork(() -> {
             ServerPlayer player = ctx.get().getSender();
             if (player == null || !(player.level() instanceof ServerLevel sl)) return;
-            if (!NetworkGuards.requireNearBlock(player, pkt.console)) return;
+            if (!NetworkGuards.requireNearBlock(player, pkt.console, NetworkGuards.NAVAL_FC_RANGE)) return;
             Vec3 point = pkt.hasPoint ? new Vec3(pkt.x, pkt.y, pkt.z) : Vec3.ZERO;
             if (pkt.hasPoint && !NetworkGuards.isFiniteVec(point)) return;
             NavalFcActions.handle(sl, player, pkt.console, pkt.op, pkt.missionId,

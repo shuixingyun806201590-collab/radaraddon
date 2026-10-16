@@ -5,6 +5,7 @@ import com.yourname.radaraddon.cannon.BatteryTelescopeBridge;
 import com.yourname.radaraddon.firecontrol.MunitionProbe;
 import com.yourname.radaraddon.network.NetworkGuards;
 import com.yourname.radaraddon.vs2.VsShipCache;
+import com.yourname.radaraddon.world.ExistingBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -19,7 +20,9 @@ public final class NavalFcActions {
     public static void handle(ServerLevel sl, ServerPlayer player, BlockPos console,
                               byte op, byte missionId, BlockPos bank, boolean hasPoint,
                               Vec3 point, long shipId, String extra) {
-        if (!NetworkGuards.requireNearBlock(player, console, NetworkGuards.DEFAULT_BLOCK_RANGE)) return;
+        if (!NetworkGuards.requireNearBlock(player, console, NetworkGuards.NAVAL_FC_RANGE)) return;
+        // 只读已加载区块里已有的方块实体：必须真是火控计算机（反炮兵雷达只能推目标）。
+        if (!NavalFcConsoleGuard.allows(ExistingBlockEntities.get(sl, console), op)) return;
         long own = NavalFcSlewBridge.shipIdAt(sl, console);
         if (own == 0L) {
             player.sendSystemMessage(Component.literal("计算机必须装在 VS 船上"));

@@ -32,7 +32,7 @@ public final class AiCombatMass {
 	/** 巨炮高爆：相对 TAOV AI 最大等效质量 15%。其它巨炮弹仍 20%。 */
 	public static final double NAVAL_HE_FRACTION = 0.15;
 	private static final double HIT_NEAR_M = 40.0;
-	private static final ConcurrentHashMap<Long, Debit> BY_SHIP = new ConcurrentHashMap<>();
+	private static final ConcurrentHashMap<Long, AiCombatDebit> BY_SHIP = new ConcurrentHashMap<>();
 	private static final ConcurrentHashMap<Long, Long> DEBITED_THIS_TICK = new ConcurrentHashMap<>();
 	private static final ConcurrentHashMap<Long, Long> HEAT_TICK = new ConcurrentHashMap<>();
 	private static final ConcurrentHashMap<Long, Long> GAS_TICK = new ConcurrentHashMap<>();
@@ -104,9 +104,9 @@ public final class AiCombatMass {
 	}
 
 	public static double effectiveMass(long shipId, double vsMass) {
-		Debit d = BY_SHIP.get(shipId);
+		AiCombatDebit d = BY_SHIP.get(shipId);
 		if (d == null) return vsMass;
-		return Math.max(1.0, vsMass - d.debit);
+		return Math.max(1.0, vsMass - d.debit());
 	}
 
 	public static boolean hasDebit(long shipId) {
@@ -119,9 +119,20 @@ public final class AiCombatMass {
 		return effectiveMass(shipId, vsMass) < deadline;
 	}
 
+	/** 船已从 VS 船表消失（删除/回收）：丢掉它的等效质量账。由 {@code VsShipCache} 释放路径调用。 */
 	public static void clear(long shipId) {
 		if (shipId <= 0L) return;
 		BY_SHIP.remove(shipId);
+		HEAT_TICK.remove(shipId);
+		GAS_TICK.remove(shipId);
+	}
+
+	/** 关服：船 id 在换存档后会复用，账必须清空。 */
+	public static void clearAll() {
+		BY_SHIP.clear();
+		DEBITED_THIS_TICK.clear();
+		HEAT_TICK.clear();
+		GAS_TICK.clear();
 	}
 
 	public static void onBurst(LevelAccessor world, double x, double y, double z, float power, @Nullable Entity source) {
@@ -285,12 +296,12 @@ public final class AiCombatMass {
 		double[] added = new double[1];
 		double[] baseline = new double[1];
 		BY_SHIP.compute(shipId, (id, cur) -> {
-			double base = cur == null ? Math.max(vsMass, 1.0) : cur.baseline;
+			double base = cur == null ? Math.max(vsMass, 1.0) : cur.baseline();
 			baseline[0] = base;
-			double prev = cur == null ? 0.0 : cur.debit;
+			double prev = cur == null ? 0.0 : cur.debit();
 			double next = Math.min(prev + base * fraction, base * CAP);
 			added[0] = Math.max(0.0, next - prev);
-			return new Debit(base, next);
+			return new AiCombatDebit(base, next);
 		});
 		double removed = added[0];
 		double posted = ShipDamageFraction.posted(removed, baseline[0]);
@@ -434,16 +445,6 @@ public final class AiCombatMass {
 			return pos != null && pos.distanceToSqr(at) <= radius * radius;
 		} catch (Throwable t) {
 			return false;
-		}
-	}
-
-	private static final class Debit {
-		final double baseline;
-		final double debit;
-
-		Debit(double baseline, double debit) {
-			this.baseline = baseline;
-			this.debit = debit;
 		}
 	}
 }

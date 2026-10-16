@@ -128,8 +128,9 @@ public abstract class MixinMountedBigCannonFire {
 		} catch (Throwable ignored) {
 		}
 		try {
+			// 只有整门炮身全是巨炮方块才给巨炮安全药量；混装（CBC 钢管 + 巨炮闩）保持 CBC 原值。
 			radar$naval = Class.forName("com.yourname.radaraddon.cannon.naval.NavalCannonIds", true, cl)
-					.getMethod("isNavalContraption", MountedBigCannonContraption.class);
+					.getMethod("isAllNavalCannon", MountedBigCannonContraption.class);
 		} catch (Throwable ignored) {
 		}
 		try {

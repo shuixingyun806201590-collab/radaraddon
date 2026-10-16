@@ -490,7 +490,7 @@ final class NavalFcSlewBridgeInner {
             return s;
         }
         int maxT = load.flightTicksNavalFc();
-        FireControlSolution sol = FireControlSolver.solveCbcOrMax(
+        FireControlSolution sol = FireControlSolver.solveCbcOrMaxWarm(cp.asLong(),
                 s.muzzle, ownVelTick, s.target, s.targetVel,
                 load.charge(), load.gravity(), load.cd(), load.quadraticDrag(), maxT, board.highAngle);
         s.maxRange = sol.ok() && FireControlSolver.MAX_RANGE_HINT.equals(sol.failReason());

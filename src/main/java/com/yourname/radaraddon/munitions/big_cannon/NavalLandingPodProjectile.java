@@ -384,7 +384,8 @@ public class NavalLandingPodProjectile extends AbstractBigCannonProjectile {
 		if (!this.level().isClientSide() && !this.isExperienceRide()
 				&& this.getPassengers().isEmpty() && this.transferTries < 60) {
 			this.transferTries++;
-			NavalLandingPodOps.transferRiders(this.level(), this);
+			// 重试只按自己的 PodId 找原舱；没 PodId 的认领只在出膛那一刻（onJoin）做。
+			NavalLandingPodOps.transferRiders(this.level(), this, false);
 			if (!this.transferred) {
 				this.transferred = true;
 				this.ignoreNearbyCannon(this.level());
@@ -433,15 +434,26 @@ public class NavalLandingPodProjectile extends AbstractBigCannonProjectile {
 		}
 		BlockPos anchorPos = this.blockAnchor();
 		if (ExistingBlockEntities.blockState(this.level(), anchorPos).getBlock() instanceof NavalLandingPodBlock) {
-			this.orphanTicks = 0;
 			Vec3 at = NavalLandingPodOps.toWorld(this.level(), Vec3.atCenterOf(anchorPos));
-			this.snapCradleTo(at, anchorPos);
-			return;
+			if (at != null) {
+				// 锚点保持方块原坐标（船上是船坞格）；只把实体挪到世界坐标。
+				this.orphanTicks = 0;
+				this.snapCradleTo(at, anchorPos);
+				return;
+			}
 		}
 		Vec3 anchor = NavalLandingPodOps.findAnchor(this.level(), this);
 		if (anchor != null) {
 			this.orphanTicks = 0;
-			this.snapCradleTo(anchor, BlockPos.containing(anchor));
+			BlockPos stored = this.blockAnchor();
+			if (ExistingBlockEntities.blockState(this.level(), stored).getBlock() instanceof NavalLandingPodBlock) {
+				// findAnchor 搜到了地上/船上的方块仓并记下了它的原坐标
+				this.snapCradleTo(anchor, stored);
+			} else {
+				// 跟着炮膛/装配体走：锚点就是当前世界位置（与旧行为一致）
+				this.snapCradleTo(anchor, BlockPos.containing(anchor));
+				this.setBlockAnchor(null);
+			}
 			return;
 		}
 		this.orphanTicks++;
@@ -457,9 +469,9 @@ public class NavalLandingPodProjectile extends AbstractBigCannonProjectile {
 		}
 	}
 
+	/** 只挪实体到世界坐标；不改方块锚点（船上锚点是船坞格，改成世界格第二 tick 就丢了）。 */
 	private void snapCradleTo(Vec3 at, BlockPos look) {
 		this.setPos(at.x, at.y, at.z);
-		this.setBlockAnchor(BlockPos.containing(at));
 		this.lookAlongBlock(look);
 	}
 

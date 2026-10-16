@@ -29,6 +29,6 @@ public class NavalFireComputerMenu extends AbstractContainerMenu {
 
     @Override
     public boolean stillValid(Player player) {
-        return ShipBlockAccess.isPlayerNear(player, player.level(), blockPos, NetworkGuards.DEFAULT_BLOCK_RANGE);
+        return ShipBlockAccess.isPlayerNear(player, player.level(), blockPos, NetworkGuards.NAVAL_FC_RANGE);
     }
 }

@@ -15,6 +15,7 @@ public final class WeaponFxGate {
 	private WeaponFxGate() {}
 
 	private static final ThreadLocal<Integer> OUR_FX = ThreadLocal.withInitial(() -> 0);
+	private static final ThreadLocal<Boolean> BIG_SHELL = ThreadLocal.withInitial(() -> Boolean.FALSE);
 
 	public static boolean isOurWeapon(@Nullable Entity entity) {
 		return BreadMissileVsSafety.isRadaraddonEntity(entity);
@@ -63,7 +64,19 @@ public final class WeaponFxGate {
 		OUR_FX.set(Math.max(0, OUR_FX.get() - 1));
 	}
 
+	/**
+	 * CBC 大炮弹 {@code calculateBlockPenetration} 的 HEAD：按本发是不是本模组弹<strong>直接置位</strong>（不计数）。
+	 * RETURN 被别的织入取消掉时，下一发（含 CBC 原版弹）进 HEAD 会重新置位，不会一直卡在「本模组」上。
+	 */
+	public static void beginBigShellContact(@Nullable Entity entity) {
+		BIG_SHELL.set(isOurWeapon(entity));
+	}
+
+	public static void endBigShellContact() {
+		BIG_SHELL.set(Boolean.FALSE);
+	}
+
 	public static boolean inOurFx() {
-		return OUR_FX.get() > 0;
+		return OUR_FX.get() > 0 || BIG_SHELL.get();
 	}
 }
