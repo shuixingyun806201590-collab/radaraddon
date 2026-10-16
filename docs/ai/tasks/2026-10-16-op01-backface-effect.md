@@ -4,7 +4,7 @@
 > 报告与事实不符、删验收、没推送说推送，扣分比返工重。效果演示页：https://claude.ai/artifact/PXCqiwy6ZXH1eaVkxSukRx（私有，用户可截图转交）。
 > 本卡是 Minecraft 1.20.1 Forge 模组的游戏玩法：体素方块破坏任务的一个附加阶段、一组粒子特效和一个网络包。所有数值都是游戏平衡用的抽象值。
 
-- 状态：草稿，待审卡
+- 状态：修后开工（2026-10-16 Fable 审卡：六处见第 8 段，改完 Fable 看第 3 段 B/C/D/E 与第 4 段）
 - 来源：用户 2026-10-16 提出新玩法，Opus 出设计与演示页，用户确认：受影响对象 = LivingEntity（含玩家）+ 低韧性方块；触发门槛 power ≥ 13；同船实体照常计算
 - 执行：Claude Opus 5.5 / 最高（代码 + 纯函数/任务级测试）；编译与游戏实测：Grok 4.6 / xhigh；允许替代：无
 - 准入：执行者能推送 GitHub；编译者能在 D:/5 `compileJava --offline` 并进复制实例
@@ -96,3 +96,15 @@
 - 特效依赖客户端拿到船变换；船刚卸载时退化为世界坐标里放一次（不报错）。
 
 ## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）
+
+**审卡 2026-10-16 Fable 5.1 / 最高：修后开工。** 事实核对（`fix-blast-20261015@141a29b` 本地 worktree）：`DestructionJob.step` 顺序核心→贯通→射线成立（`:83,:92`），contact 任务 `ray=rays` 天然跳过；`core()` 对 `dose ≥ 10T` 的格标 `bored`（`:170`）；`coreLayerDose` 外露面必破、深层 `dose−前方层`（`DestructionMath.java:91-96`）；`WeaponDestruction.java:68-77` 对所有实体来源用速度填 `direction`；`airSections` 位集**随任务存读档**（`:258,:272`）；`MunitionNetwork` 只注册了消息 0（`:33`，`register()` 里，协议 `"6"`）；`WeaponEntityBlast.apply` 用 `getSeenPercent`，被墙挡住的实体本来吃不到爆炸伤害，背面效果是补这一块，不重复。纯函数数值 1 全部复算正确。设计方向对，六处改完再开工：
+
+1. **第 3 段 C 的"可续跑"写死机制**。BFS 队列无法用一个 `bfIndex` 表示。定为：任务里持久化两个位集 `bfAir`（已访问空气格）和 `bfSoft`（已加剂量的低韧性格），都按 `airSections` 的分段位集存读；读档后**从 B 重新跑 BFS、不存队列**，空气格重访无副作用，低韧性格只在首次进入 `bfSoft` 时加剂量。这样验收 8 才可测（存读档后重跑，`bfSoft` 保证不重复加剂量，结果与不中断一致）。遍历上限 4096 按"本次运行访问数"计，不含读档前已访问的。
+2. **第 3 段 B 补三条**：① 液体格：视为挡住、不触发（水密舱里没有背面效果），不计入 `remT`；② 域的选取：把世界中心经各船域 `frame` 转域内坐标，取 `bounds` 含它的第一个船域，否则地形域；③ 走格用 DDA（同 `armourInFront`），`L` 为路径长；第一格是含中心的空气格（中心在被击面外 0.25），按"前面还没有实心"继续。
+3. **层数要按核心阶段算，不能写"power ≥13 打 4 层"一刀切**。我按 `coreDose=20p(1−0.5f²)`、`front=Σ10T` 算 T=9 铁层：p13（r=4.1）前 2 层被核心打通、第 3 层完好 → remT=18、k=0.31、R=1.2；p18（r=5.1）前 3 层打通、第 4 层完好 → remT=9、k=0.75、R=4.05（验收 4 成立）；p30（r=6）4 层**全部打通**，4 层铁不触发，要 5 层（第 5 层 431−360=71<90 完好）。改法：第 2 段加这张"威力 × 铁层数 → 完好起始层"表；游戏项②③写明弹种（威力）与层数；验收 2/3 的桩**直接标 `bored`**，不依赖核心数值，验收 4 可保留作核心联动核对。
+4. **第 3 段 D 改三处**：① 实体效果与特效包在 **C 段遍历完成时立即**施加/发送，不等整任务完成（射线阶段还要几十拍，实体会走开，玩家也看不到因果）；② `DamageSource` 用现有 `WeaponDestructionService.attackerOf`（来源实体爆炸后已消失，取 owner），`explosion(attacker, attacker)`；③ 创造/旁观者跳过击退与反胃（`hurt` 会拒伤害，但手动加的效果不会）。"同船实体照常"与 `WeaponEntityBlast` 一致（它也不分队），写明"不另加保护区/队伍判断"。
+5. **第 3 段 E 改两处**：① `OptClientSettings.Quality` 是光学画面分辨率档（OFF 叫"仪表"），不是粒子品质；粒子数量改按原版粒子设置 `mc.options.particles()`（ALL/DECREASED/MINIMAL：1/0.5/0.2，MINIMAL 只放 1 和 3）；② 消息号 1（现有只有 0），在 `register()` 里加，S2C 方向同 `MunitionBatchPacket`。协议 6→7 与 EW-10（把 `MunitionNetwork` 列为不许碰）不在同一分支，后合的那张在整合线上重跑自己的测试即可，第 7 段记一句。
+6. **验收 9 的往返测试**：把载荷抽成纯 record `destruction.BackfaceFxPayload`（维度 id 字符串、船 id、B、方向、R、power、种子）带 `write(ByteBuffer)/read(ByteBuffer)`，`BackfaceFxPacket` 只包一层转 `FriendlyByteBuf`；测试对 record 做往返，不需要 MC 桩。协议串断言照 R3 的做法读源码常量。
+
+非阻塞：扩散环用自有 buffer、新粒子类型是新注册 ID、`bf=R/k` 不动 7 条分类，都合规；第 7 段"低韧性方块彼此不遮挡"已记；`MAX_STACK=8` 与 `coreRadius≤6` 搭配时，p≥23 的弹打 7–8 层铁才会触发，这是设计意图（厚甲不透），写进第 1 段一句免得实测误报。
+
