@@ -40,6 +40,73 @@ def ewIdentity() {
     return [commit: commit, dirty: !porcelain.isEmpty()]
 }
 
+def ewKeyFile() {
+    def v = project.findProperty('ewSealKeyFile')
+    return v ? file(v.toString()) : null
+}
+
+def ewFmtBytes(byte[] arr) {
+    def parts = []
+    for (int i = 0; i < arr.length; i++) {
+        int v = arr[i]
+        parts.add(v < 0 ? "(byte)${v}" : "${v}")
+    }
+    return parts.join(', ')
+}
+
+def ewSealFingerprint(File kf) {
+    def md = java.security.MessageDigest.getInstance('SHA-256')
+    def d = md.digest(kf.bytes)
+    return String.format('%02x%02x%02x%02x', d[0] & 0xff, d[1] & 0xff, d[2] & 0xff, d[3] & 0xff)
+}
+
+tasks.register('writeSealKey') {
+    def destDir = file('build/generated/sealkey/com/yourname/radaraddon/seal')
+    outputs.dir(file('build/generated/sealkey'))
+    outputs.upToDateWhen { false }
+    doLast {
+        destDir.mkdirs()
+        def kf = ewKeyFile()
+        String src
+        if (kf == null || !kf.isFile()) {
+            src = '''package com.yourname.radaraddon.seal;
+public final class SealKeyParts {
+    public static final boolean PRESENT = false;
+    private SealKeyParts() {}
+}
+'''
+        } else {
+            byte[] key = kf.bytes
+            if (key.length != 32) {
+                throw new GradleException('ewSealKeyFile must be 32 bytes')
+            }
+            def rnd = new java.security.SecureRandom()
+            def sb = new StringBuilder()
+            sb.append('package com.yourname.radaraddon.seal;\n')
+            sb.append('public final class SealKeyParts {\n')
+            sb.append('    public static final boolean PRESENT = true;\n')
+            for (int i = 0; i < 4; i++) {
+                byte[] mask = new byte[8]
+                rnd.nextBytes(mask)
+                byte[] enc = new byte[8]
+                for (int j = 0; j < 8; j++) {
+                    enc[j] = (byte) (key[i * 8 + j] ^ mask[j])
+                }
+                sb.append("    public static final byte[] A${i} = { ${ewFmtBytes(enc)} };\n")
+                sb.append("    public static final byte[] M${i} = { ${ewFmtBytes(mask)} };\n")
+            }
+            sb.append('    private SealKeyParts() {}\n}\n')
+            src = sb.toString()
+        }
+        file("$destDir/SealKeyParts.java").setText(src, 'UTF-8')
+        if (kf != null && kf.isFile() && kf.length() == 32) {
+            println('writeSealKey fingerprint=' + ewSealFingerprint(kf))
+        } else {
+            println('writeSealKey PRESENT=false')
+        }
+    }
+}
+
 tasks.register('writeBuildInfo') {
     def destDir = file('build/generated/buildinfo/radaraddon')
     outputs.dir(file('build/generated/buildinfo'))
@@ -48,8 +115,15 @@ tasks.register('writeBuildInfo') {
         destDir.mkdirs()
         def id = ewIdentity()
         def built = java.time.Instant.now().toString()
+        def kf = ewKeyFile()
+        def seal = 'none'
+        def sealKey = ''
+        if (kf != null && kf.isFile() && kf.length() == 32) {
+            seal = 'aes-gcm'
+            sealKey = ewSealFingerprint(kf)
+        }
         file("$destDir/build.properties").setText(
-                "version=${project.version}\ncommit=${id.commit}\ndirty=${id.dirty}\nbuilt=${built}\n",
+                "version=${project.version}\ncommit=${id.commit}\ndirty=${id.dirty}\nbuilt=${built}\nseal=${seal}\nsealKey=${sealKey}\n",
                 'UTF-8')
         project.ext.ewCommit = id.commit
     }
@@ -77,6 +151,9 @@ tasks.named('jar').configure { finalizedBy('reobfJar') }
 
 sourceSets {
     main {
+        java {
+            srcDir 'build/generated/sealkey'
+        }
         resources {
             srcDir 'build/generated/buildinfo'
         }
@@ -86,11 +163,22 @@ sourceSets {
     }
 }
 
+tasks.named('compileJava').configure { dependsOn('writeSealKey') }
+
 tasks.register('sealCores', JavaExec) {
     dependsOn tasks.named('reobfJar'), tasks.named('compileSealtoolJava')
     classpath = sourceSets.sealtool.output
     mainClass.set('sealtool.SealJar')
     doFirst {
+        def raw = project.findProperty('ewSealKeyFile')
+        if (!raw) {
+            throw new GradleException('缺 ewSealKeyFile，不能出可部署包')
+        }
+        File kf = file(raw.toString())
+        if (!kf.isFile()) {
+            throw new GradleException('缺 ewSealKeyFile，不能出可部署包')
+        }
+        systemProperty 'ewSealKeyFile', kf.absolutePath
         def paths = new LinkedHashSet<String>()
         tasks.named('reobfJar').get().outputs.files.files.each { File f ->
             if (f.name.endsWith('.jar')) {
