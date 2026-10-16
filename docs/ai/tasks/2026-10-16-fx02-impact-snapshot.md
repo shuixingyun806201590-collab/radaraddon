@@ -242,3 +242,27 @@ BUILD SUCCESSFUL in 1m 3s
 - **测试**：`test_weapon_destruction.py` PASS 3222（+7）：Astra 的移动船几何——碰撞拍冻结得局部 UP 面，船沿 z 移 2 格后按新变换重算为 null（输出 `astra-b2 moved ship: frozen=UP recomputed-at-commit=null`），`release` 交出碰撞拍数据、超时丢面、无冻结只交当前速度、实体命中/无段只交速度。`test_munition_farflight_runtime.py` PASS 22（+5）：**真实 runtime 入口**（真实 `MunitionRuntime` 飞行循环，`WorldShipRayClip.forced` 造接触，`entitiesReady=false` 卡住事件区块 3 拍）——接触当拍冻结且带扫掠段与命中、等待期间不提交不重冻结、提交只交一次且 `collidedAt` = 接触拍。**演示**：去掉 `requestImpact` 里的冻结（旧行为）→ `AssertionError: fx02 b2: snapshot frozen on the contact tick with its sweep and hit`。全部 14 个 `test_munition_*` 通过；对整合线 `70621cc`（含 VS-01、EW-10、W1）试合后 weapon_destruction 3222、farflight 22、final 52、g4_runtime 19、stress、vs_shipyard_band、drops 全过。
 - **未覆盖、照实写**：现有目录里没有任何弹种用非 DETONATE 的接触处理（`MunitionDefinition.java:22` 是唯一用处），"重新确认接触"路径只能按构造保证（改写 `r.contact` 后紧跟一次 `freezeImpact`），没有 runtime 入口测试；farflight 桩的命中是地形桩，船的移动几何由前一组纯几何测试覆盖，两者合起来覆盖"时机 + 几何"，**不是真实 VS 移动船实测**——8① 偏航船、8④ 航行船仍待 Grok 实测。
 - `op01-backface` 已并入（`77b52d1`），在合并后的树上 `test_weapon_destruction.py` PASS 3285。
+
+
+### GPT 返修复看 FX02-ASTRA-B2（2026-10-16，`f64df87`；OP-01 合并树 `77b52d1`）
+
+**结论：仍为修后合，FX02-ASTRA-B2 暂不关闭。冻结时机这部分已修好；剩余问题在消费端，而非要求重新实现已通过的冻结逻辑。** 本轮不改源码、不部署，未重审通道和 power。
+
+1. **冻结时机：通过。** `MunitionRuntime.java:327-344` 的 requestImpact 对已 pending/terminated 早退，首次确认末尾 freezeImpact；精确查询有新命中时 `:380-381` 替换 contact 并重新冻结；resumeAfterContact `:418` 和 cleanup `:435` 清除。终端 `:404-406` remove 后 release，只交一次，不再调用旧 fromRuntime 重算面。这解决了上一轮指出的“提交时才求面”。但“冻结到最终爆心全链已修”还不成立，见下方消费端阻塞。
+
+2. **release 三种语义：作为交接策略可接受，不能据此保证最终用了该面。** ≤41 拍保留冻结字段，tick 为交接拍、collidedAt 为碰撞拍，waited 与 trace +Nt 保留等待事实；这不是悄悄抹掉碰撞时间。>41 拍保留碰前速度、丢面；无冻结只交当前速度，不编造碰前面，均有明确降级。这里接受“跟随已命中船壳局部点、在提交时换成世界位置”的作者语义；它与“固定碰撞时世界点”是不同方案，需保证消费端也一致。不能再用碰撞时的旧世界点通过当前船变换去判断这个局部面是否属于本事件。
+
+3. **测试属实，但未覆盖最后一段。** 本机原树实跑：破坏 **PASS 3222**、farflight **PASS 22**；OP-01 `77b52d1` 破坏 **PASS 3285**，脚本附协议契约 PASS。另在临时编译夹具中去掉 requestImpact 首次 freeze，亲自得到 `AssertionError: fx02 b2: snapshot frozen on the contact tick with its sweep and hit`；仓库源码未改。移动船纯几何的 frozen=UP / recomputed=null 复现；farflight 编译实际 runtime，但 RuntimeImpactFreeze/ImpactSnapshots 是记录调用时机的桩，未贯通真实 WeaponDestruction 消费。现有 `ImpactIncident.center(released, 船坞格点)` 断言避开了旧世界点进入 centerFor 的关键路径。
+
+**剩余阻塞 FX02-ASTRA-B2 [P1]（同一问题的未完成消费端）：**
+- **文件:行：** `destruction/WeaponDestruction.java:98-104` → `destruction/ImpactIncident.java:32,44-47`；调用来源 `munition/runtime/MunitionRuntime.java:408-411`、`MunitionTypes.java:35-37`。
+- **具体场景：** 默认航弹记录的 r.impact 是碰撞时世界点，等待后提交仍传这个旧点；航弹爆炸入口将它传给 WeaponDestruction。冻结面虽在船局部系保留了，snapshotCenter 却用**当前船变换**将旧 submitted 世界点变成本地 compare；船在等待期间平移超过 2 格时，center 的 MAX_CENTER_GAP 判成“另一事件”，返回 null，最终回到旧 refine/旧世界点。正常航行船在 41 拍以内完全可以移动 3 格。这不是上一轮已接受的“高速弹碰撞当拍实体离面超过 2 格”边界，而是本轮新增冻结机制的消费失配。
+- **本机探针：** 沿用新增测试的 shipHit、frozen、released（waited=5），把提交时船变换设为平移 3 格，调用实际 `ImpactIncident.centerFor(released, shipHit.location(), true, 当前toLocal, 当前toWorld)`；输出 `ASTRA consumer probe: released.face=UP waited=5; world-entry center after 3-block drift=null`。增加这一复现断言后 **PASS 3223**。这是实际纯函数消费路径复现，不冒称真实 VS 实机。
+- **期望最小改法（Opus）：** 冻结时同时保留用于归属校验的碰撞时世界点或碰撞时本地 submitted，并把事件身份/碰撞数据一起带到消费端；校验使用同一时刻、同一坐标系。按作者选定的随船壳语义，校验通过后再把冻结的局部命中点与法向偏置转换到当前世界；不要只删除所有来源的 2 格校验或放大常量掩盖时序失配。若改为冻结世界爆心方案，也须点、面法向、校验基准统一，不混两种方案。
+- **必补断言：** 世界入口→release→snapshotCenter/centerFor→最终爆心，船在允许等待内平移 3 格、旋转、船坞量级坐标均覆盖。断言结果非 null 且为选定语义下正确的面外 .25，而不只断言 release.face 非空；当前 f64df87 应在该期望断言上失败。
+
+4. **两处缺口裁定：**
+   - **非 DETONATE 路径不能免测。** “没有弹种使用”的依据不成立：`munition/runtime/MunitionTypes.java:69-75` 注册 `radaraddon:ordinance_missile`，最后参数就是 `OrdinanceContact::commit`，不等于 DETONATE 单例。`ordnance/OrdinanceContact.java:19-25` 对 AP 进入 MunitionPenetrationAdapter，其余返回 DETONATE，但两者都先走 runtime 的非单例精确复查分支。因此须补真实 runtime 重确认测试：新命中整组替换、无命中恢复飞行清除、CONTINUE/PENETRATE 后下一次碰撞不复用旧快照；这属于已存在生产路径，不是未来功能。并更正作者回复中“唯一用处/没有弹种”的事实。
+   - **没有真实 VS 移动船实测，可作为运行待验保留，不能写运行通过。** 我接受用真实逻辑加受控变换桩先给代码结论，不要求审查者在本轮进游戏。但目前几何与时机两组测试之间缺真实消费衔接，且已复现上面的失配，故本轮不能借“实机留后”关闭代码阻塞。补齐消费端与非 DETONATE 回归后可再做代码复核；8① 偏航、8④ 航行、8⑤ 非接触及拒伤子场景仍按前次结论由 Grok 补运行证据。
+
+**返修范围收口：** 保留已通过的冻结/释放逻辑，只修消费归属校验与补齐上述入口测试；FX-02 复核后再同步 OP-01，在最终合并树重跑，不能拿本轮 3285 代替下一版合并树结果。
