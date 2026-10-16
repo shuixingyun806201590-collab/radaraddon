@@ -52,6 +52,11 @@ public final class BlueprintInventoryStrip {
         }
     }
 
+    /** 测试/调用方已拿到 BE 标签时用：剥库存键和弹药区共享键。 */
+    public static CompoundTag strippedCopy(CompoundTag tag) {
+        return stripBlockTag(tag);
+    }
+
     private static CompoundTag stripBlockTag(CompoundTag tag) {
         if (tag == null || tag.isEmpty()) return tag;
         CompoundTag out = tag.copy();
@@ -91,7 +96,8 @@ public final class BlueprintInventoryStrip {
                 || k.equals("inputtank") || k.equals("outputtank")
                 || k.equals("fluidtank") || k.equals("content")
                 || k.equals("ammo") || k.equals("munitions") || k.equals("shells")
-                || k.equals("magazine") || k.equals("projectiles")) {
+                || k.equals("magazine") || k.equals("projectiles")
+                || k.equals("zoneid") || k.equals("zone")) {
             return true;
         }
         if (k.equals("fluid") || k.equals("fluids")) return true;

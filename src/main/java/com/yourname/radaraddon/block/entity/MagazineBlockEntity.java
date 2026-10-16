@@ -570,12 +570,20 @@ public class MagazineBlockEntity extends BlockEntity implements MenuProvider {
     public void load(CompoundTag tag) {
         super.load(tag);
         if (tag.hasUUID("ZoneId")) {
-            zoneId = tag.getUUID("ZoneId");
-            if (tag.contains("Zone") && MagazineZones.get(zoneId) == null) {
-                MagazineZone z = new MagazineZone(zoneId);
-                z.loadBody(tag.getCompound("Zone"));
-                MagazineZones.adopt(z);
-            } else if (level != null && level.isClientSide && tag.contains("Zone")) {
+            java.util.UUID tagged = tag.getUUID("ZoneId");
+            MagazineZone resolved = MagazineZones.resolveLoad(tagged, worldPosition);
+            if (resolved != null) {
+                this.zoneId = resolved.id;
+            } else {
+                zoneId = tagged;
+                if (tag.contains("Zone") && MagazineZones.get(zoneId) == null) {
+                    MagazineZone z = new MagazineZone(zoneId);
+                    z.loadBody(tag.getCompound("Zone"));
+                    MagazineZones.adopt(z);
+                }
+            }
+            if (level != null && level.isClientSide && tag.contains("Zone")
+                    && zoneId != null && zoneId.equals(tagged)) {
                 MagazineZone live = MagazineZones.get(zoneId);
                 if (live != null) {
                     CompoundTag zoneTag = tag.getCompound("Zone");

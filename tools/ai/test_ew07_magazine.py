@@ -86,6 +86,15 @@ public class CompoundTag implements Tag {
     return v!=null;
   }
   public void remove(String k){ m.remove(k); }
+  public boolean isEmpty(){ return m.isEmpty(); }
+  public CompoundTag copy(){ CompoundTag t=new CompoundTag(); t.m.putAll(m); return t; }
+  public java.util.Set<String> getAllKeys(){ return new HashSet<>(m.keySet()); }
+  public byte getTagType(String k){
+    Object v=m.get(k);
+    if(v instanceof CompoundTag) return TAG_COMPOUND;
+    if(v instanceof ListTag) return TAG_LIST;
+    return 0;
+  }
 }
 ''',
     'net/minecraft/nbt/NbtUtils.java': '''package net.minecraft.nbt;
@@ -351,6 +360,34 @@ public final class MagazineMountBind {
   public static MagazineMountBind load(CompoundTag t){ return new MagazineMountBind(new BlockPos(0,0,0),0); }
 }
 ''',
+    'net/minecraft/world/level/block/state/BlockState.java': '''package net.minecraft.world.level.block.state;
+public class BlockState {}
+''',
+    'com/yourname/radaraddon/blueprint/AircraftBlueprint.java': '''package com.yourname.radaraddon.blueprint;
+import java.util.*;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.block.state.BlockState;
+public final class AircraftBlueprint {
+  public record BlockEntry(int x,int y,int z,BlockState state,CompoundTag beTag){}
+  public final List<BlockEntry> blocks=new ArrayList<>();
+  public List<BlueprintControlCraft.CompanionPart> companions;
+  public List<BlueprintShipEntities.EntityEntry> entities;
+  public static AircraftBlueprint load(CompoundTag t){ return new AircraftBlueprint(); }
+  public CompoundTag save(){ return new CompoundTag(); }
+}
+''',
+    'com/yourname/radaraddon/blueprint/BlueprintControlCraft.java': '''package com.yourname.radaraddon.blueprint;
+import java.util.List;
+public final class BlueprintControlCraft {
+  public static final class CompanionPart { public List<AircraftBlueprint.BlockEntry> blocks; }
+}
+''',
+    'com/yourname/radaraddon/blueprint/BlueprintShipEntities.java': '''package com.yourname.radaraddon.blueprint;
+import net.minecraft.nbt.CompoundTag;
+public final class BlueprintShipEntities {
+  public record EntityEntry(double relX,double relY,double relZ,CompoundTag nbt){}
+}
+''',
     'com/yourname/radaraddon/magazine/MagazineZone.java': '''package com.yourname.radaraddon.magazine;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -382,9 +419,11 @@ public final class MagazineZone {
 
 CHECKS = r'''
 package com.yourname.radaraddon.block.entity;
+import com.yourname.radaraddon.blueprint.BlueprintInventoryStrip;
 import com.yourname.radaraddon.magazine.MagazineStackNbt;
 import com.yourname.radaraddon.magazine.MagazineZone;
 import com.yourname.radaraddon.magazine.MagazineZones;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.nbt.CompoundTag;
 import java.lang.reflect.Method;
@@ -466,11 +505,40 @@ public final class Ew07MagazineChecks {
         req(h2.getStackInSlot(0).getCount()==200, "MagazineStackNbt 200");
     }
 
+    static void stripDropsZoneKeys(){
+        CompoundTag tag=new CompoundTag();
+        tag.putUUID("ZoneId", UUID.randomUUID());
+        tag.put("Zone", new CompoundTag());
+        tag.putString("keep", "yes");
+        CompoundTag out=BlueprintInventoryStrip.strippedCopy(tag);
+        req(!out.hasUUID("ZoneId"), "stripped no ZoneId");
+        req(!out.contains("Zone"), "stripped no Zone");
+        req("yes".equals(out.getString("keep")), "other keys kept");
+    }
+
+    static void resolveLoadForksForeign(){
+        MagazineZone seller=MagazineZones.createFresh();
+        BlockPos sellerPos=new BlockPos(0,64,0);
+        seller.members.add(sellerPos);
+        BlockPos buyerPos=new BlockPos(100,64,0);
+        MagazineZone forked=MagazineZones.resolveLoad(seller.id, buyerPos);
+        req(forked!=null, "fork nonnull");
+        req(!forked.id.equals(seller.id), "fork new id");
+        req(MagazineZones.get(seller.id)==seller, "seller stays");
+        req(forked.members.contains(buyerPos), "buyer member");
+        req(!seller.members.contains(buyerPos), "seller members unchanged");
+        MagazineZone same=MagazineZones.resolveLoad(seller.id, sellerPos);
+        req(same==seller, "member attaches");
+        req(MagazineZones.resolveLoad(UUID.randomUUID(), buyerPos)==null, "unknown id null");
+    }
+
     public static void main(String[] args) throws Exception {
         viewForwards();
         absorbEmpties();
         bigCount200();
         stackNbtDirect();
+        stripDropsZoneKeys();
+        resolveLoadForksForeign();
         System.out.println("PASS "+n);
     }
 }
@@ -539,6 +607,7 @@ def demo_absorb_without_clear():
                     MAG / 'MagazineConfig.java',
                     MAG / 'MagazineStackNbt.java',
                     BE / 'MagazineItemView.java',
+                    ROOT / 'src/main/java/com/yourname/radaraddon/blueprint/BlueprintInventoryStrip.java',
                 ],
                 {
                     'com/yourname/radaraddon/magazine/MagazineZones.java': broken,
@@ -562,6 +631,7 @@ def main():
         MAG / 'MagazineConfig.java',
         MAG / 'MagazineStackNbt.java',
         BE / 'MagazineItemView.java',
+        ROOT / 'src/main/java/com/yourname/radaraddon/blueprint/BlueprintInventoryStrip.java',
     ]
     for p in real:
         if not p.is_file():
