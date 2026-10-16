@@ -16,6 +16,7 @@ import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
+import org.joml.Vector4f;
 
 /**
  * Bounded, incremental real baked surfaces. No ship boxes, forced chunks or per-frame volume scans.
@@ -123,8 +124,26 @@ public final class ThermalSurfaceCache {
         building.upload(builder);
         quadCount+=building.quadTotal;meshes.put(building.key,building);building=null;builtSections++;
     }
+    /** Water surface just under the sea-level block top (62.89 at sea level 63). */
+    static final double WATER_BELOW=0.2;
+    /**
+     * Only for a hull that straddles sea level: where Distant Horizons drew the sea, vanilla has no water depth and
+     * the submerged hull would otherwise show (and glow) through it. Plane is camera-relative y = sea, moved to view
+     * space with the inverse transpose of {@code view}. {@code null} turns it off.
+     */
+    static Vector4f seaPlane(Minecraft mc,Matrix4f view,Vec3 camera,AABB shipBox){
+        double sea=mc.level.getSeaLevel()-WATER_BELOW;
+        if(shipBox==null||shipBox.minY>=sea||shipBox.maxY<=sea)return null;
+        return new Matrix4f(view).invert().transpose().transform(new Vector4f(0,1,0,(float)(camera.y-sea)));
+    }
+    public static void waterPlane(ShaderInstance shader,Vector4f plane){
+        if(shader==null)return;
+        var u=shader.safeGetUniform("WaterPlane");
+        if(plane==null)u.set(0f,0f,0f,1f);else u.set(plane.x,plane.y,plane.z,plane.w);
+    }
     public void draw(Minecraft mc,Matrix4f view,Matrix4f projection,Vec3 camera,RenderType type,ShaderInstance shader){
         type.setupRenderState();
+        Map<Long,Vector4f> planes=new HashMap<>();
         try{
             for(var mesh:meshes.values()){
                 if(mesh.gpu==null)continue;
@@ -139,9 +158,10 @@ public final class ThermalSurfaceCache {
                 Matrix4f modelView=new Matrix4f(view).translate((float)(origin.x-camera.x),(float)(origin.y-camera.y),(float)(origin.z-camera.z))
                         .mul(new Matrix4f().m00((float)bx.x).m01((float)bx.y).m02((float)bx.z)
                         .m10((float)by.x).m11((float)by.y).m12((float)by.z).m20((float)bz.x).m21((float)bz.y).m22((float)bz.z));
+                waterPlane(shader,ship==null?null:planes.computeIfAbsent(k.ship(),id->seaPlane(mc,view,camera,VsPhysics.worldBounds(ship))));
                 mesh.gpu.bind();
                 mesh.gpu.drawWithShader(modelView,projection,shader);
             }
-        }finally{VertexBuffer.unbind();type.clearRenderState();}
+        }finally{waterPlane(shader,null);VertexBuffer.unbind();type.clearRenderState();}
     }
 }

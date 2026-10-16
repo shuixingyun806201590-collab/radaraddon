@@ -99,7 +99,10 @@ public final class LaserPodFlirEffects {
             RenderTarget mask=chain.getTempTarget("heat"),scene=chain.getTempTarget("scene");
             // Capture world depth before GameRenderer clears it for the hand. No x-ray outline pass.
             scene.copyDepthFrom(MC.getMainRenderTarget());
-            mask.setClearColor(0,0,0,0);mask.clear(Minecraft.ON_OSX);mask.copyDepthFrom(scene);mask.bindWrite(true);
+            // Heat keeps its own cleared depth: front-most hot surface per pixel, compared with the scene in flir.fsh.
+            // Copying scene depth needed a polygon offset to pass LEQUAL, and that fixed offset outgrew the
+            // distance-relative tolerance past a few hundred blocks: far ships lost all heat.
+            mask.setClearColor(0,0,0,0);mask.clear(Minecraft.ON_OSX);mask.bindWrite(true);
             global.setIdentity();RenderSystem.applyModelViewMatrix();RenderSystem.setProjectionMatrix(PROJECTION,sorting);
             PoseStack pose=new PoseStack();pose.mulPoseMatrix(VIEW);
             drawing=true;
