@@ -39,6 +39,13 @@ public record BlockPos(int x,int y,int z){
  public long asLong(){return ((long)x&0x3ffffff)<<38|((long)z&0x3ffffff)<<12|((long)y&0xfff);}
  public static BlockPos of(long p){return new BlockPos((int)(p>>38),(int)(p<<52>>52),(int)(p<<26>>38));}
 }''',
+'com/yourname/radaraddon/vs2/WorldShipRayHit.java': '''package com.yourname.radaraddon.vs2;
+import net.minecraft.world.phys.Vec3;import net.minecraft.core.BlockPos;
+public record WorldShipRayHit(Vec3 location, WorldShipRayKind kind, long shipId, BlockPos blockPos) {
+ public boolean miss(){return kind==WorldShipRayKind.MISS;}
+}''',
+'com/yourname/radaraddon/vs2/WorldShipRayKind.java': '''package com.yourname.radaraddon.vs2;
+public enum WorldShipRayKind {MISS,BLOCK,SHIP}''',
 'net/minecraft/core/Direction.java': '''package net.minecraft.core;
 public enum Direction {
  DOWN(0,-1,0),UP(0,1,0),NORTH(0,0,-1),SOUTH(0,0,1),WEST(-1,0,0),EAST(1,0,0);
@@ -66,7 +73,12 @@ public class ServerLevel {public ServerLevel dimension(){return this;}public Str
 'com/yourname/radaraddon/vs2/VsPhysics.java': '''package com.yourname.radaraddon.vs2;
 import net.minecraft.world.phys.*;import net.minecraft.server.level.ServerLevel;
 public class VsPhysics {
- public static Vec3 pointToLocal(Object ship,Vec3 p,boolean render){return new Vec3(100+p.y,200-p.x,300+p.z);}
+ /** Ship drift along local z since the impact (FX-02 moving-ship tests); 0 for every older test. */
+ public static double shiftZ;
+ public static Vec3 pointToLocal(Object ship,Vec3 p,boolean render){return new Vec3(100+p.y,200-p.x,300+p.z+shiftZ);}
+ /** Blocks with x in [80,120) are this test's shipyard. */
+ public static Object shipAt(ServerLevel l,net.minecraft.core.BlockPos p){return p.getX()>=80&&p.getX()<120?SHIP:null;}
+ static final Object SHIP=new Object();
  public static AABB localBounds(Object s){return new AABB(80,180,280,120,220,320);}
  public static long shipId(Object s){return 1;} public static ServerLevel shipLevel(ServerLevel l,Object s){return l;}
 }''',
@@ -328,6 +340,27 @@ public class DestructionTest {
   check(impactLine.contains(" inc=1.00,0.00,0.00 snap=face ticks=3")&&impactLine.endsWith("ok"),"fx02 review-2: trace inc/snap "+impactLine);
   check(DestructionTrace.withImpact(DestructionTrace.line("a",0,0,0,18,1536,"7","",40,30,0,0,10,4,3),false,0,0,0,null).contains(" inc=- snap=none ticks=")
    &&DestructionTrace.withImpact(null,true,1,0,0,"vel")==null,"fx02 review-2: unknown incident and silent lines");
+  // Astra B2: the runtime freezes the face at contact; the ship moves 2 blocks before the commit.
+  // World segment (-2,1.5,.5)->(1,1.5,.5) enters ship block (101,199,300) through its local top face at shift 0.
+  var shipHit=new com.yourname.radaraddon.vs2.WorldShipRayHit(new Vec3(0,1.5,.5),com.yourname.radaraddon.vs2.WorldShipRayKind.SHIP,1,new net.minecraft.core.BlockPos(101,199,300));
+  Vec3 segA=new Vec3(-2,1.5,.5),segB=new Vec3(1,1.5,.5),vel=new Vec3(3,0,0);
+  com.yourname.radaraddon.vs2.VsPhysics.shiftZ=0;
+  var frozen=RuntimeImpactFreeze.freeze(level,vel,segA,segB,shipHit,200);
+  check(frozen.face()==net.minecraft.core.Direction.UP&&frozen.blockPos().getX()==101&&frozen.collidedAt()==200,"astra-b2: contact tick freezes the local top face");
+  com.yourname.radaraddon.vs2.VsPhysics.shiftZ=2;
+  var recomputed=RuntimeImpactFreeze.freeze(level,vel,segA,segB,shipHit,205);
+  System.out.println("astra-b2 moved ship: frozen="+frozen.face()+" recomputed-at-commit="+recomputed.face());
+  check(recomputed.face()==null,"astra-b2: recomputing after the ship moved loses the face (the old commit-time capture)");
+  var released=RuntimeImpactFreeze.release(frozen,new Vec3(-.3,0,0),205,41);
+  check(released.face()==net.minecraft.core.Direction.UP&&released.hit()==frozen.hit()&&released.tick()==205&&released.collidedAt()==200&&released.waited()==5
+   &&released.velocity()==vel,"astra-b2: commit releases the contact-tick data, stamped now, contact tick kept");
+  check(ImpactIncident.center(released,new Vec3(101,199,300))!=null,"astra-b2: the released face still gives a centre after the wait");
+  var heldTooLong=RuntimeImpactFreeze.release(frozen,new Vec3(-.3,0,0),250,41);
+  check(heldTooLong.face()==null&&heldTooLong.hit()==null&&heldTooLong.velocity()==vel&&heldTooLong.collidedAt()==200,"astra-b2: a wait past the limit keeps the velocity, drops the face");
+  var restored=RuntimeImpactFreeze.release(null,new Vec3(0,-2,0),300,41);
+  check(restored.face()==null&&restored.velocity().y==-2&&restored.waited()==0,"astra-b2: nothing frozen (restored from a save) commits with the current velocity only");
+  check(RuntimeImpactFreeze.freeze(level,vel,segA,segB,null,1).face()==null&&RuntimeImpactFreeze.freeze(level,vel,null,null,shipHit,1).face()==null,"astra-b2: entity hit / no segment keeps velocity only");
+  com.yourname.radaraddon.vs2.VsPhysics.shiftZ=0;
   // 5 checkpoint
   var saved5=DestructionJob.load(coneJob.save(),level);
   check(saved5.request.incident()!=null&&saved5.request.incident().x==1&&saved5.request.incident().z==0,"fx02-5 incident survives a checkpoint");
@@ -353,7 +386,7 @@ def main():
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(source, encoding='utf-8')
         package = Path('com/yourname/radaraddon/destruction')
-        for name in ['DamageCellRef','DestructionCell','DestructionDomain','DestructionMath','DestructionRayHit','DestructionRequest','DestructionTrace','WarheadDestructionProfile','DestructionJob','ImpactGeometry','ImpactFace','ImpactSnapshot','ImpactSnapshotStore','ImpactIncident']:
+        for name in ['DamageCellRef','DestructionCell','DestructionDomain','DestructionMath','DestructionRayHit','DestructionRequest','DestructionTrace','WarheadDestructionProfile','DestructionJob','ImpactGeometry','ImpactFace','ImpactSnapshot','ImpactSnapshotStore','ImpactIncident','RuntimeImpactFreeze']:
             (root / package / (name+'.java')).write_text((ROOT/'src/main/java'/package/(name+'.java')).read_text(encoding='utf-8'), encoding='utf-8')
         (root/package/'DestructionTest.java').write_text(HARNESS,encoding='utf-8')
         sources = [str(p) for p in root.rglob('*.java')]

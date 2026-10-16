@@ -10,9 +10,19 @@ import net.minecraft.world.phys.Vec3;
  * {@code blockPos} share one frame: shipyard for a ship hit, world for terrain; any of them may be null (an
  * entity hit has no face, an unresolved ship face keeps only the velocity). Memory only, never saved.
  */
-public record ImpactSnapshot(Vec3 velocity, Vec3 hit, Direction face, BlockPos blockPos, long tick) {
+public record ImpactSnapshot(Vec3 velocity, Vec3 hit, Direction face, BlockPos blockPos, long tick, long collidedAt) {
+    /** Snapshot taken the tick it is stored ({@code collidedAt == tick}). */
+    public ImpactSnapshot(Vec3 velocity, Vec3 hit, Direction face, BlockPos blockPos, long tick) {
+        this(velocity, hit, face, blockPos, tick, tick);
+    }
+
     /** A snapshot older than this many ticks belongs to some other event (a delayed or child blast). */
     public static final long MAX_AGE=2;
+
+    /** Ticks between the contact and the moment this snapshot was handed over (runtime event waits). */
+    public long waited(){
+        return Math.max(0,tick-collidedAt);
+    }
 
     public boolean freshAt(long now){
         return now>=tick&&now-tick<=MAX_AGE;
