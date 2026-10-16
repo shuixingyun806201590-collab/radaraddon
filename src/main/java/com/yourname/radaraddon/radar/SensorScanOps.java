@@ -254,6 +254,15 @@ public final class SensorScanOps {
         return out;
     }
 
+    /** Suppressed scan with no jammed contact still needs one, so the scope draws snow. HDN is not suppressed. */
+    public static void ensureSuppressedContact(List<AirborneRadarTarget> results, Vec3 radarPos, RadarJamVerdict jam) {
+        if (results == null || radarPos == null || !RadarJamRules.suppressed(jam)) return;
+        for (AirborneRadarTarget t : results) {
+            if (t != null && t.jammed()) return;
+        }
+        results.add(new AirborneRadarTarget(0L, radarPos.add(120000, 0, 0), Vec3.ZERO, 120000, true, false));
+    }
+
     public static List<AirborneRadarTarget> toAirborne(RadarFrame frame, Vec3 origin, ServerLevel sl, double jamRange) {
         return toAirborne(frame, origin, sl, jamRange, 0L);
     }

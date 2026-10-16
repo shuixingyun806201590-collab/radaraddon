@@ -990,7 +990,10 @@ public class TrackingRadarBlockEntity extends BlockEntity implements MenuProvide
         }
         if (this.level instanceof ServerLevel slJamQ) {
             refreshJam(slJamQ, ScanContext.forTracking(this, slJamQ, worldPosition));
-            if (com.yourname.radaraddon.sensor.RadarJamRules.suppressed(getLastJam())) return;
+            if (com.yourname.radaraddon.sensor.RadarJamRules.suppressed(getLastJam())) {
+                lastJam = com.yourname.radaraddon.sensor.RadarJamVerdict.NONE;
+                return;
+            }
         }
         if (this.level instanceof ServerLevel sl0 && AntennaIndex.findForConsole(sl0, worldPosition) == null) {
             return;
@@ -1056,6 +1059,8 @@ public class TrackingRadarBlockEntity extends BlockEntity implements MenuProvide
             this.lockSettleTicks = 0;
             this.trackQuality = 0f;
             this.jamHint = false;
+            this.lastJam = com.yourname.radaraddon.sensor.RadarJamVerdict.NONE;
+            this.lastTargetBurn = false;
             this.lastSyncedEchoProgress = -1f;
             ShipEchoProjector.clear(oldId);
             if (this.level instanceof ServerLevel sl) {

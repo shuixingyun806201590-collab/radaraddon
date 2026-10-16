@@ -39,6 +39,7 @@ public final class RadarK3Jam {
         mergeCarries();
         searchPaths();
         wirePaths();
+        emptySnow();
         if (fails == 0) {
             System.out.println("PASS k3 jam");
         } else {
@@ -269,6 +270,29 @@ public final class RadarK3Jam {
         } else {
             System.out.println("tracking air=false blind=true; toAirborne follows suppressed");
         }
+    }
+
+    private static void emptySnow() {
+        Vec3 radar = new Vec3(0, 70, 0);
+        RadarJamVerdict beam = new RadarJamVerdict(true, false, false, false, 1f, 7L);
+        java.util.ArrayList<com.yourname.radaraddon.block.entity.AirborneRadarTarget> empty =
+                new java.util.ArrayList<>();
+        SensorScanOps.ensureSuppressedContact(empty, radar, beam);
+        com.yourname.radaraddon.block.entity.AirborneRadarTarget snow = empty.size() == 1 ? empty.get(0) : null;
+        if (snow == null || !snow.jammed() || snow.shipId() != 0L || snow.distance() != 120000) {
+            bad("suppressed empty scan has no jammed contact");
+        }
+        java.util.ArrayList<com.yourname.radaraddon.block.entity.AirborneRadarTarget> hdnList =
+                new java.util.ArrayList<>();
+        SensorScanOps.ensureSuppressedContact(hdnList, radar,
+                new RadarJamVerdict(true, true, false, false, 1f, 7L));
+        if (!hdnList.isEmpty()) bad("hdn empty scan added snow");
+        java.util.ArrayList<com.yourname.radaraddon.block.entity.AirborneRadarTarget> have =
+                new java.util.ArrayList<>();
+        have.add(new com.yourname.radaraddon.block.entity.AirborneRadarTarget(2L, radar, Vec3.ZERO, 10, true, false));
+        SensorScanOps.ensureSuppressedContact(have, radar, beam);
+        if (have.size() != 1) bad("existing jammed contact was duplicated");
+        if (fails == 0) System.out.println("suppressed empty scan keeps one jammed contact");
     }
 
     private static void covers5000() {

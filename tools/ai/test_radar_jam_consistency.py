@@ -143,6 +143,7 @@ public class Vec3 {
         double dx = x - o.x, dy = y - o.y, dz = z - o.z;
         return dx * dx + dy * dy + dz * dz;
     }
+    public Vec3 add(double dx, double dy, double dz) { return new Vec3(x + dx, y + dy, z + dz); }
     public Vec3 normalize() {
         double len = length();
         return len < 1.0e-8 ? this : scale(1.0 / len);
@@ -282,10 +283,16 @@ public class AirborneRadarBlockEntity {
 package com.yourname.radaraddon.block.entity;
 import net.minecraft.world.phys.Vec3;
 public class AirborneRadarTarget {
+    private final long shipId;
+    private final double distance;
     private final boolean jammed;
     public AirborneRadarTarget(long shipId, Vec3 pos, Vec3 vel, double distance, boolean jammed, boolean iffFriend) {
+        this.shipId = shipId;
+        this.distance = distance;
         this.jammed = jammed;
     }
+    public long shipId() { return shipId; }
+    public double distance() { return distance; }
     public boolean jammed() { return jammed; }
 }
 """,

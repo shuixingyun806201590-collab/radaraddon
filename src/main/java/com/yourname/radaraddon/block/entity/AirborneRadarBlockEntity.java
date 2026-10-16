@@ -529,6 +529,7 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
             }
         }
         refreshIffFriends(level, ctx);
+        com.yourname.radaraddon.radar.SensorScanOps.ensureSuppressedContact(searchResults, radarPos, getLastJam());
         addEoContacts(level, ctx);
         setChanged();
     }
