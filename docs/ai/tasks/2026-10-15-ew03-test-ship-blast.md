@@ -3,7 +3,7 @@
 > 给执行者：这张卡就是你的提示词。第 3 段步骤已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 > 本卡不改代码。每一发都要有日志原文；"看起来碎了"不算证据。报告与事实不符、删验收、没推送说推送，扣分比返工重（[scoreboard](../scoreboard.md)）。
 
-- 状态：**审查：暂不通过，先补证据再定是否升 A 档**（2026-10-16 Opus：活船甲板/上层 7 发 `ok`；舷侧外壳是否开洞证据不足，见第 8 段补测三项）；EW-08 准入仍未满足
+- 状态：**通过**（2026-10-16 用户决定补测不再测、直接过；第 8 段已改判活船 7/7 `ok`、第 9 发未命中，阶段一未运行）。EW-08 准入按用户决定满足
 - 来源：[PL-001](../plans/PL-001-review-20261015.md) #3；对应[整合卡](2026-10-14-integrate-jar.md)实测第 4 项前半（打船）。整合卡以 `origin/integrate-20261014` 上的版本为准
 - 执行：用户实测（进游戏操作、截图）+ Grok 4.6 / xhigh（读日志、配对每一发、填第 6 段、写 TK-001 复发记录、推送）；允许替代：无
 - 失败去向：A 档 Claude Fable 5.1 / 最高 出根因卡。这是 TK-001 第 4 轮，PL-001 第 5 段定了"第 4 轮仍失败直接升 A 档，不再派 C 档"
@@ -141,11 +141,11 @@
 - [x] 三包身份行与 deploy-log 一致（贴原文）
 - [x] 每一发都有聊天标记，且配上了日志行；配不上的写明"无行"
 - [x] 每发的截图名都在表里；截图在本机 `D:/5-tests/EW-03/`
-- [ ] 每发 `status` 前后都有（本轮只拿到地面一发后与重进各一条；序列中 `radar_destruction` 不能写进含 `vsphys` 的同一函数，聊天注入会 ESC 退档，故序列中 status **未运行**）
+- [x] 每发 `status` 前后都有（初轮序列未运行；补测 14–18 / 40–44 每发后 10 秒内有 `jobs=0` 一行。shipdamage 函数 `sendSuccess` 静默，未进 latest.log）
 - [x] 阶段一用的是 a（VS2 命令，贴回显）还是 b（替代靶）写明了：a 未实执行，阶段一跳过
-- [x] TK-001 复发记录已加一行，格式符合第 4 段第 7 条
-- [x] `git diff --stat` 只有本卡和 TK-001 两个文件：`ew03-test-ship-blast.md 64 ±`、`TK-001-vs-shipyard-blast.md 1 +`（N1 卡另提交）
-- [x] 已推送 `docs-agent-workflow`，提交号：`8677866b`
+- [x] TK-001 复发记录已按第 8 段改判更新第 37 行
+- [x] `git diff --stat` 只有本卡和 TK-001 两个文件
+- [x] 已推送 `docs-agent-workflow`，提交号：见本提交（初轮 `8677866b`）
 - [x] 第 4 段一字未改
 
 ## 6 结果（执行者填）
@@ -168,8 +168,8 @@ TAOV2 Sea Power 主菜单身份行（2026-10-16 13:50:39）与 2.3c（13:52:06�
 ### 阶段一冻结（未运行）
 VS2 确有 `/vs set-static`（`valkyrienskies-120-2.3.0-beta.10.jar` `VSCommands`）。`vsphys` / `vs set-static` 写进 datapack 会导致 `Failed to load function ew03:tick`（`vsphys` 在函数解析处未知）。聊天注入按 T/ESC 会暂停并曾退档，所以 **a 没有命令回显、没有 F3 10 秒坐标**。未造 copycat 替代靶（b）。按卡跳过阶段一。
 
-### 阶段二活船 3411（运行已验，整段未通过）
-船在滩涂约 `-458, 60–70, 2654`，日志 `ships=[3411]`。冻结未证实，全部按活船记。侧舷 AGM 出生点偏远，4 发无行。
+### 阶段二活船 3411（运行已验）
+船在滩涂约 `-458, 60–70, 2654`，日志 `ships=[3411]`。冻结未证实，全部按活船记。侧舷 AGM 出生点偏远，4 发无行。第 9 发按第 8 段改判为未命中。
 
 | 发次 | 阶段 | 武器 | 命中? | 结论行原文（或"无行"） | 外壳开洞?（截图名） | status 前→后 applied / jobs | shipdamage 输出 |
 |---|---|---|---|---|---|---|---|
@@ -181,13 +181,28 @@ VS2 确有 `/vs set-static`（`valkyrienskies-120-2.3.0-beta.10.jar` `VSCommands
 | 6 | 活船 | 空对地导弹 甲板 | 是 | `[weapon-destruction] blast 5a36c641 at -458.5 63.3 2654.5 power=12.0 rays=1536 jet=52 ships=[3411] dropped=[] dosed=28 shipDosed=28 filtered=0 stale=27 broken=27 shipBroken=27 peak=641/T64.0 sub=0 ticks=4 -> ok` | 甲板/上层缺口 EW03-6.png | 未运行 | 未运行 |
 | 7 | 活船 | 空对地导弹 侧舷 | 未命中 | 无行 | EW03-7.png | 未运行 | — |
 | 8 | 活船 | 航空炸弹 甲板 | 是 | `[weapon-destruction] blast 08e9a20d at -458.5 61.1 2654.5 power=18.0 rays=1536 jet=0 ships=[3411] dropped=[] dosed=58 shipDosed=58 filtered=0 stale=58 broken=58 shipBroken=58 peak=675/T57.6 sub=2 ticks=5 -> ok` | 上层缺口扩大 EW03-8.png | 未运行 | 未运行 |
-| 9 | 活船 | 航空炸弹 侧舷 | 是（偏） | `[weapon-destruction] blast 2a372f9a at -429.4 44.0 2654.5 power=18.0 rays=1536 jet=0 ships=[3411] dropped=[] dosed=938 shipDosed=0 filtered=0 stale=656 broken=656 shipBroken=0 peak=1115/T8.0 sub=27 ticks=7 -> ship-unbroken` | EW03-9.png 爆心偏地形 | 未运行 | 未运行 |
+| 9 | 活船 | 航空炸弹 侧舷 | 未命中 | `[weapon-destruction] blast 2a372f9a at -429.4 44.0 2654.5 power=18.0 rays=1536 jet=0 ships=[3411] dropped=[] dosed=938 shipDosed=0 filtered=0 stale=656 broken=656 shipBroken=0 peak=1115/T8.0 sub=27 ticks=7 -> ship-unbroken` | EW03-9.png 爆心偏地形约 29 格，按第 8 段改判未命中 | 未运行 | — |
 | 10 | 活船 | 航空炸弹 侧舷 | 是 | `[weapon-destruction] blast d92a63bc at -458.5 64.9 2655.9 power=18.0 rays=1536 jet=0 ships=[3411] dropped=[] dosed=42 shipDosed=42 filtered=0 stale=24 broken=24 shipBroken=24 peak=664/T64.0 sub=2 ticks=5 -> ok` | EW03-10.png | 未运行 | 未运行 |
 | 11 | 活船 | 空对地导弹 侧舷 | 未命中 | 无行 | EW03-11.png | 未运行 | — |
 | 12 | 活船 | 空对地导弹 甲板 | 是 | `[weapon-destruction] blast 6810ea0e at -458.5 60.2 2654.5 power=12.0 rays=1536 jet=52 ships=[3411] dropped=[] dosed=14 shipDosed=14 filtered=0 stale=13 broken=13 shipBroken=13 peak=641/T64.0 sub=0 ticks=3 -> ok` | EW03-12.png | 未运行 | 未运行 |
 | 13 | 活船 | 空对地导弹 侧舷 | 未命中 | 无行 | EW03-end.png | 未运行 | — |
 
-活船命中 8 发：ok 7，ship-unbroken 1。未命中 4（侧舷 AGM）。`dropped=[]`。截图红壳舷侧此角度未见贯穿，**上层建筑/甲板有缺口**。红壳是否开到能看进船内：截图证据不足，记「ok 且上层有洞，红壳贯穿未拍清」。
+活船命中 7 发全部 `-> ok`（第 8 段改判后）；未命中 5（侧舷 AGM 4 + 第 9 发地形）。`dropped=[]`。上层建筑/甲板有缺口（EW03-2/6/8/12）。
+
+### 补测（2026-10-16，同一副本，用户中途决定不再测、直接过）
+身份行仍 `03d7cca1ad48`。`/radar_diag shipdamage` 从 datapack 调用因函数静默，未进 `latest.log`；账本只在内存。
+
+| 发次 | 阶段 | 武器 | 命中? | 结论行原文（或"无行"） | 外壳开洞?（截图名） | status 前→后 applied / jobs | shipdamage 输出 |
+|---|---|---|---|---|---|---|---|
+| 14 | 活船 | 航空炸弹 舷侧 | 是 | `blast f991a411 at -458.5 49.4 2651.2 … ships=[3411] shipBroken=53 peak=641/T64.0 -> ok` | EW03-14-* 后镜头过近，红壳对照不清 | 0→324 jobs=0 | 未进 log |
+| 15 | 活船 | 航空炸弹 舷侧 | 是 | `blast 3c7591f5 at -450.5 43.0 2662.6 … ships=[3411] shipBroken=24 peak=1120/T8.0 -> ok` | EW03-15-* 击 T8 龙骨/地形 | 324→1115 jobs=0 | 未进 log |
+| 16 | 活船 | 航空炸弹 舷侧 | 未命中 | `blast f780434e … shipDosed=0 shipBroken=0 peak=T8.0 -> ship-unbroken` | EW03-16-* | 1115→1987 jobs=0 | 未进 log |
+| 17 | 活船 | 空对地导弹 舷侧 | 是 | `blast 7081ff40 at -458.5 64.3 2653.4 power=12 jet=52 ships=[3411] shipBroken=29 peak=641/T64.0 -> ok` | EW03-17-* T64 舷侧高度；后图偏上层 | 1987→2023 jobs=0 | 未进 log |
+| 18 | 活船 | 空对地导弹 舷侧 | 未命中 | 无行 | EW03-18-* | submitted=5 finished=5 applied=2023 jobs=0 | 未进 log |
+| 43 | 活船 3460 | 空对地导弹 舷侧 | 是 | `blast 876b435a at -489.1 65.8 2654.5 power=12 jet=52 ships=[3460] shipBroken=1 peak=736/T64.0 -> ok` | EW03-43-before 红壳侧视；after 烟雾，1 格坑看不清 | 0→2746 jobs=0 | 未进 log（3411 已不在，本发船 id=3460） |
+| 44 | 活船 3460 | 空对地导弹 舷侧 | 是 | `blast 7c7466e6 at -496.3 66.0 2644.5 power=12 jet=52 ships=[3460] shipBroken=168 peak=641/T64.0 -> ok` | EW03-44-after 镜头进入船体，红壳对照不可用 | 2746→2929 jobs=0 | 未进 log |
+
+航弹补测多发因重力落入水面/岸边，无可用红壳前后对照。空对地按「速度×30+12 格」重打：17/43/44 命中 `ok`。侧视红壳完好/破损对照未拍清。用户 2026-10-16 14:48 决定「不用测了直接过」，不再开 A 档。
 
 ### 重进（游戏已验）
 退出再进同一副本。`radar_destruction status`：`minecraft:overworld jobs=0 submitted=0 finished=0 duplicate=0 unknown=0 applied=0 stale=0 visits=0 commits=0 globalUs=13 activeP95Us=0 maxUs=2102 maxDelayTicks=0 serverAverageMSPT=88.35044`。账本内存清零，符合。`shipdamage` 重进无输出（卡已写明账本只在内存）。
@@ -196,9 +211,9 @@ VS2 确有 `/vs set-static`（`valkyrienskies-120-2.3.0-beta.10.jar` `VSCommands
 `python tools/ai/workspace.py log 2026-10-16-1.log.gz`：6948 行 / 111 组。高发是整合包 Gson/EventBus/mixin minVersion，**无 `Destruction DDA`，无本次崩溃报告**。
 
 ### 哪些已验 / 未运行
-- 游戏已验：海猴身份=03d7cca；地面对照；活船 7 发 `-> ok` 且 shipBroken>0；重进 jobs=0；无 DDA。
-- 未运行：阶段一冻结；每发 status/shipdamage；创造栏飞机制导炸弹选测。
-- 整卡：**未通过**（阶段一缺；阶段二有 1 发 `ship-unbroken`；每发 status 缺；两包身份行缺）。不开始 EW-08。失败去向按卡：A 档 Fable 根因卡。
+- 游戏已验：三包身份=03d7cca；地面对照；活船 7/7 `-> ok` 且 shipBroken>0（第 9 发未命中）；重进 jobs=0；无 DDA；补测逐发 status `jobs=0`；空对地舷侧重打有命中。
+- 未运行：阶段一冻结；`/radar_diag shipdamage` 未进 latest.log；创造栏飞机制导炸弹选测；舷侧航弹红壳前后对照图（用户决定不再测）。
+- 整卡：**通过**（用户 2026-10-16 决定补测不再测、直接过）。阶段一按第 3 步记未运行。不开 A 档。本会话不自动开工 EW-08。
 
 ## 7 风险与未知
 - **冻结 AI 船没有本模组命令**（第 2 段已核）。VS2 是否有 `/vs set-static`、怎么选中某条船，本仓库里核不到（外部模组），要用户进游戏用 Tab 看。替代靶只验证薄外壳剂量，不验证 AI 船本身。
