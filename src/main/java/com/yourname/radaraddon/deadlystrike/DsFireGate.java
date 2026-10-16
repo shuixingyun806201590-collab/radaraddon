@@ -178,11 +178,12 @@ public final class DsFireGate {
 				}
 				if (fireSlot(level, slot, targetShipId, policy, false)) {
 					DsLoadoutScan.invalidate(id);
+					com.yourname.radaraddon.bench.BenchShotCounter.inc(com.yourname.radaraddon.bench.BenchShotKind.LITTLE_BOMB_GATE, id);
 					return true;
 				}
 			}
 		}
-		return spawnLittleBomb(level, brainPos, ship);
+		return com.yourname.radaraddon.bench.BenchShotCounter.pass(com.yourname.radaraddon.bench.BenchShotKind.LITTLE_BOMB_GATE, id, spawnLittleBomb(level, brainPos, ship));
 	}
 
 	/** AGM：先打对地导弹挂架，没有则从机头射出玩家同款 agm_1tanshe。 */
@@ -216,6 +217,7 @@ public final class DsFireGate {
 				if (fireSlot(level, slot, targetShipId, policy, false)) {
 					DsLoadoutScan.invalidate(id);
 					markFired(level, id, policy);
+					com.yourname.radaraddon.bench.BenchShotCounter.inc(com.yourname.radaraddon.bench.BenchShotKind.AGM_GATE, id);
 					return true;
 				}
 			}
@@ -224,6 +226,7 @@ public final class DsFireGate {
 			if (id != 0L) {
 				markFired(level, id, policy);
 			}
+			com.yourname.radaraddon.bench.BenchShotCounter.inc(com.yourname.radaraddon.bench.BenchShotKind.AGM_GATE, id);
 			return true;
 		}
 		return false;

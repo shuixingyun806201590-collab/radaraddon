@@ -18,7 +18,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 只刷 TAOV 飞机。本文件是 bench 包里唯一允许 import com.verr1 的类。
+ * 刷 TAOV 飞机（EW-11）与舰船目标（W3，经 TaovAiBridge 按原理图键）。
+ * 本文件是 bench 包里唯一允许 import com.verr1 的类。
  */
 public final class BenchTaovSpawner {
     private static final String[] CATS = {
@@ -71,6 +72,59 @@ public final class BenchTaovSpawner {
             RadarAddonMod.LOGGER.warn("[bench] spawn failed {}: {}", pose.unit(), t.toString());
             return 0L;
         }
+    }
+
+    /** W3：舰船目标能否生成（只查 TAOV 与原理图是否已加载）。null = 可以。 */
+    public static String shipRefuseReason(String schematicKey) {
+        if (!taovLoaded()) return "taov_core not loaded";
+        if (!TaovAiBridge.isPresent()) return "TAOV AI bridge unavailable";
+        if (!TaovAiBridge.isSchematicLoaded(schematicKey)) return "schematic not loaded " + schematicKey;
+        return null;
+    }
+
+    /**
+     * W3：按原理图键从 AI 池生成舰船目标：TaovAiBridge.spawn → forceTeleportTo 摆航向 → IFF →
+     * 静止（SETTLE 期间全体静止；stayStatic=false 的队由 BenchRunner 在 SETTLE 结束时解除）。
+     * 失败返回 0；生成后中途出错则立即 release，不留池船。
+     */
+    public static long spawnShip(ServerLevel sl, BenchCraftPose pose, int iff) {
+        if (sl == null || pose == null) return 0L;
+        String why = shipRefuseReason(pose.unit());
+        if (why != null) {
+            RadarAddonMod.LOGGER.warn("[bench] ship spawn refused: {}", why);
+            return 0L;
+        }
+        long id = 0L;
+        try {
+            Vec3 pos = new Vec3(pose.x(), pose.y(), pose.z());
+            String[] err = new String[1];
+            id = TaovAiBridge.spawn(sl, pose.unit(), pos, err);
+            if (id <= 0L) {
+                RadarAddonMod.LOGGER.warn("[bench] ship spawn failed {}: {}", pose.unit(), err[0]);
+                return 0L;
+            }
+            Quaterniond rot = new Quaterniond().rotationY(Math.toRadians(-pose.headingDeg()));
+            TaovAiBridge.forceTeleportTo(sl, id, pos, rot);
+            IffRegistry.setTransient(sl, id, iff);
+            TaovAiBridge.setShipStatic(id, true);
+            return id;
+        } catch (Throwable t) {
+            RadarAddonMod.LOGGER.warn("[bench] ship spawn failed {}", pose.unit(), t);
+            if (id > 0L) {
+                try {
+                    IffRegistry.setTransient(sl, id, 0);
+                    TaovAiBridge.release(id);
+                } catch (Throwable t2) {
+                    RadarAddonMod.LOGGER.warn("[bench] release after failed ship spawn id={}", id, t2);
+                }
+            }
+            return 0L;
+        }
+    }
+
+    /** W3：{@code /radar_bench ships} 列出的原理图键（ns-name）。 */
+    public static List<String> listShipKeys() {
+        return TaovAiBridge.listLoadedKeys();
     }
 
     public static List<String> listAircraft() {

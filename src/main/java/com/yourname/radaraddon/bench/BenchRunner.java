@@ -7,6 +7,8 @@ import com.yourname.radaraddon.arena.ArenaTeamRegistry;
 import com.yourname.radaraddon.arena.TaovAiBridge;
 import com.yourname.radaraddon.combat.ShipDamageEvent;
 import com.yourname.radaraddon.combat.ShipLostEvent;
+import com.yourname.radaraddon.guidance.RadiatingEmitterEntry;
+import com.yourname.radaraddon.guidance.RadiatingEmitterIndex;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -21,9 +23,11 @@ import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 public final class BenchRunner {
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
@@ -52,16 +56,24 @@ public final class BenchRunner {
     private String lastLine = "idle";
     private final List<String[]> finishedRows = new ArrayList<>();
     private boolean stopping;
+    // W3：舰船目标队（无舰船场景为 null，此时不写 -w3.csv、不 arm 射击计数）
+    private final String w3Team;
+    private BenchWriter w3Writer;
+    private BenchRadiatingWindow radWindow = new BenchRadiatingWindow();
+    private final Set<String> radiatingSeen = new HashSet<>();
+    private final List<String[]> finishedW3Stats = new ArrayList<>();
 
     private BenchRunner(MinecraftServer server, BenchScenario scene) {
         this.server = server;
         this.scene = scene;
+        this.w3Team = scene.targetTeam();
     }
 
     public static synchronized String start(MinecraftServer server, ServerPlayer operator, BenchScenario scene) {
         if (current != null) return "already running";
         if (server == null || scene == null) return "missing scene";
         if (scene.unitsUnset()) return "units unset; fill radaraddon/bench scenario units";
+        if (scene.shipsUnset()) return "ships unset; fill radaraddon/bench scenario ships (see /radar_bench ships)";
         if (!BenchTaovSpawner.taovLoaded()) return "taov_core not loaded";
         if (ArenaTeamRegistry.isActive()) return "arena match active";
         ResourceLocation rl = ResourceLocation.tryParse(scene.dimension());
@@ -80,6 +92,14 @@ public final class BenchRunner {
             String why = BenchTaovSpawner.refuseReason(spec.unit());
             if (why != null) return why;
         }
+        for (BenchShipSpec spec : scene.blue().ships()) {
+            String why = BenchTaovSpawner.shipRefuseReason(spec.key());
+            if (why != null) return why;
+        }
+        for (BenchShipSpec spec : scene.red().ships()) {
+            String why = BenchTaovSpawner.shipRefuseReason(spec.key());
+            if (why != null) return why;
+        }
         BenchRunner r = new BenchRunner(server, scene);
         r.level = sl;
         Path world = server.getWorldPath(LevelResource.ROOT);
@@ -88,10 +108,16 @@ public final class BenchRunner {
         Path csv = dir.resolve(scene.id() + "-" + stamp + ".csv");
         Path summary = dir.resolve(scene.id() + "-" + stamp + "_SUMMARY.txt");
         r.writer = new BenchWriter(csv, summary);
+        Path w3csv = null;
+        if (r.w3Team != null) {
+            w3csv = dir.resolve(scene.id() + "-" + stamp + "-w3.csv");
+            r.w3Writer = new BenchWriter(w3csv, null, BenchW3Csv.HEADER);
+        }
         r.round = 0;
         current = r;
         r.beginRound();
-        return "started " + scene.id() + " csv=" + csv.getFileName();
+        return "started " + scene.id() + " csv=" + csv.getFileName()
+                + (w3csv == null ? "" : " w3=" + w3csv.getFileName());
     }
 
     public static synchronized void stop(String reason) {
@@ -152,6 +178,9 @@ public final class BenchRunner {
         liveTeams.clear();
         tally = new BenchTally();
         mspt = new BenchMspt();
+        radWindow = new BenchRadiatingWindow();
+        radiatingSeen.clear();
+        if (w3Team != null) BenchShotCounter.clear();
         phaseTicks = 0;
         bluePiloted = 0;
         redPiloted = 0;
@@ -188,7 +217,9 @@ public final class BenchRunner {
         while (budget-- > 0 && spawnAt < poses.size()) {
             BenchCraftPose pose = poses.get(spawnAt++);
             int iff = "red".equals(pose.team()) ? scene.red().iff() : scene.blue().iff();
-            long id = BenchTaovSpawner.spawnAircraft(level, pose, iff);
+            long id = pose.ship()
+                    ? BenchTaovSpawner.spawnShip(level, pose, iff)
+                    : BenchTaovSpawner.spawnAircraft(level, pose, iff);
             if (id <= 0L) {
                 abortRound(BenchEndReason.ABORT_SPAWN);
                 return;
@@ -213,7 +244,9 @@ public final class BenchRunner {
 
     private void tickSettle() {
         phaseTicks++;
-        if (phaseTicks < scene.settleTicks()) return;
+        boolean settleEnd = phaseTicks >= scene.settleTicks();
+        if (settleEnd || BenchRadiatingWindow.due(phaseTicks)) noteSettleRadiating();
+        if (!settleEnd) return;
         for (int i = 0; i < liveIds.size(); i++) {
             long id = liveIds.get(i);
             String team = liveTeams.get(i);
@@ -230,11 +263,21 @@ public final class BenchRunner {
             if ("red".equals(t)) needRed++;
             else needBlue++;
         }
+        // W3：requirePiloted=false 的队（舰船目标）不要求 BvrAirGhost.isPiloted；默认 true 即 EW-11 原行为。
+        if (!scene.blue().requirePiloted()) needBlue = 0;
+        if (!scene.red().requirePiloted()) needRed = 0;
         if (bluePiloted < needBlue || redPiloted < needRed) {
             abortRound(BenchEndReason.ABORT_NOT_PILOTED);
             return;
         }
+        if ((scene.blue().requireRadiating() && !radiatingSeen.contains(scene.blue().team()))
+                || (scene.red().requireRadiating() && !radiatingSeen.contains(scene.red().team()))) {
+            abortRound(BenchEndReason.ABORT_NO_RADAR);
+            return;
+        }
+        tally.setFightTick(0);
         tally.setFighting(true);
+        if (w3Team != null) BenchShotCounter.arm(liveIds);
         phase = BenchPhase.FIGHT;
         phaseTicks = 0;
         startGameTime = level.getGameTime();
@@ -243,6 +286,10 @@ public final class BenchRunner {
 
     private void tickFight() {
         phaseTicks++;
+        tally.setFightTick(phaseTicks);
+        if (w3Team != null && BenchRadiatingWindow.due(phaseTicks)) {
+            radWindow.sample(countRadiating(w3Team));
+        }
         if ((phaseTicks % 100) == 0) copyMspt();
         if ((phaseTicks % 20) == 0) {
             int blue = 0;
@@ -326,6 +373,7 @@ public final class BenchRunner {
     }
 
     private void writeRow(BenchEndReason reason) {
+        BenchShotCounter.disarm();
         int blueAlive = 0;
         int redAlive = 0;
         for (int i = 0; i < liveIds.size(); i++) {
@@ -346,7 +394,48 @@ public final class BenchRunner {
         String line = row.toCsv();
         finishedRows.add(line.split(",", -1));
         if (writer != null) writer.enqueue(line);
+        writeW3Row(reason);
         lastLine = "round " + round + " " + reason;
+    }
+
+    /** W3：-w3.csv 一行，与主 CSV 用 scenario/round/seed 对齐；ABORT 轮照写但不进汇总。 */
+    private void writeW3Row(BenchEndReason reason) {
+        if (w3Team == null) return;
+        int agm = BenchShotCounter.agmGate();
+        int bomb = BenchShotCounter.littleBombGate();
+        int lostTick = tally.firstLossTick(w3Team);
+        int hitTick = tally.firstDamageTick(w3Team);
+        String line = BenchW3Csv.row(scene.id(), round, seed, agm, bomb,
+                radWindow.radiatingSamples(), radWindow.silentWindows(), lostTick, hitTick);
+        if (w3Writer != null) w3Writer.enqueue(line);
+        if (!reason.name().startsWith("ABORT")) {
+            finishedW3Stats.add(BenchW3Csv.statsCells(agm, bomb,
+                    radWindow.radiatingSamples(), radWindow.silentWindows(), lostTick, hitTick));
+        }
+    }
+
+    /** SETTLE 期间（每 20 拍与最后一拍）记下 requireRadiating 的队是否出现过非 JAMMER 辐射源。 */
+    private void noteSettleRadiating() {
+        for (BenchSideSpec side : List.of(scene.blue(), scene.red())) {
+            if (!side.requireRadiating() || radiatingSeen.contains(side.team())) continue;
+            if (countRadiating(side.team()) > 0) radiatingSeen.add(side.team());
+        }
+    }
+
+    /** 辐射源索引里属于该队本轮船、且不是 JAMMER 的条目数。只在采样拍调用，不每拍扫表。 */
+    private int countRadiating(String team) {
+        Set<Long> ids = new HashSet<>();
+        for (int i = 0; i < liveIds.size(); i++) {
+            if (team.equals(liveTeams.get(i))) ids.add(liveIds.get(i));
+        }
+        if (ids.isEmpty()) return 0;
+        int n = 0;
+        for (RadiatingEmitterEntry e : RadiatingEmitterIndex.all(level).values()) {
+            if (e == null) continue;
+            String kind = e.kind() == null ? null : e.kind().name();
+            if (BenchRadiatingWindow.counts(e.shipId(), kind, ids)) n++;
+        }
+        return n;
     }
 
     private void copyMspt() {
@@ -368,19 +457,38 @@ public final class BenchRunner {
             }
             stats.entrySet().stream().sorted(Map.Entry.comparingByKey())
                     .forEach(e -> sb.append(e.getKey()).append('=').append(e.getValue()).append('\n'));
+            if (w3Team != null) {
+                // W3：SEAD/鱼雷指标追加在汇总末尾（有效轮；两列 tick 的 .n = 发生过的轮数）
+                Map<String, String> w3 = BenchStats.summarize(finishedW3Stats, BenchW3Csv.METRICS);
+                sb.append("w3.targetTeam=").append(w3Team).append('\n');
+                if (w3Writer != null) {
+                    sb.append("w3.csv=").append(w3Writer.csv().getFileName()).append('\n');
+                    if (!w3Writer.lastError().isEmpty()) {
+                        sb.append("w3.writeError=").append(w3Writer.lastError()).append('\n');
+                    }
+                }
+                w3.entrySet().stream().sorted(Map.Entry.comparingByKey())
+                        .forEach(e -> sb.append("w3.").append(e.getKey()).append('=').append(e.getValue()).append('\n'));
+            }
             if (writer != null) writer.enqueueSummary(sb.toString());
         } catch (Exception e) {
             RadarAddonMod.LOGGER.warn("[bench] summary {}", e.toString());
         }
         if (writer != null) writer.requestStop();
+        if (w3Writer != null) w3Writer.requestStop();
+        if (w3Team != null) BenchShotCounter.clear();
         current = null;
         lastLine = "idle " + why;
         RadarAddonMod.LOGGER.info("[bench] session end {}", why);
     }
 
     private String describe() {
-        return String.format(Locale.ROOT, "phase=%s round=%d/%d seed=%d live=%d pending=%d %s",
+        String base = String.format(Locale.ROOT, "phase=%s round=%d/%d seed=%d live=%d pending=%d %s",
                 phase, round, scene.rounds(), seed, liveIds.size(), pending.size(), lastLine);
+        if (w3Team == null) return base;
+        return base + String.format(Locale.ROOT, " w3[agmGate=%d littleBombGate=%d radiating=%d silent=%d]",
+                BenchShotCounter.agmGate(), BenchShotCounter.littleBombGate(),
+                radWindow.radiatingSamples(), radWindow.silentWindows());
     }
 
     static String operatorNear(ServerLevel sl, ServerPlayer operator, BenchScenario scene) {

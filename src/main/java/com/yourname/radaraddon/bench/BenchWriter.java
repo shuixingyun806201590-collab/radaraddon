@@ -13,14 +13,21 @@ import java.util.concurrent.TimeUnit;
 public final class BenchWriter {
     private final Path csv;
     private final Path summary;
+    private final String header;
     private final ConcurrentLinkedQueue<String> queue = new ConcurrentLinkedQueue<>();
     private final Thread thread;
     private volatile boolean stop;
     private volatile String lastError = "";
 
     public BenchWriter(Path csv, Path summary) {
+        this(csv, summary, BenchCsv.HEADER);
+    }
+
+    /** W3：-w3.csv 用自己的表头；summary 可为 null（不写汇总）。 */
+    public BenchWriter(Path csv, Path summary, String header) {
         this.csv = csv;
         this.summary = summary;
+        this.header = header == null ? BenchCsv.HEADER : header;
         this.thread = new Thread(this::loop, "radaraddon-bench-csv");
         this.thread.setDaemon(true);
         this.thread.start();
@@ -54,7 +61,7 @@ public final class BenchWriter {
             if (parent != null) Files.createDirectories(parent);
             try (BufferedWriter w = Files.newBufferedWriter(csv, StandardCharsets.UTF_8,
                     StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE)) {
-                w.write(BenchCsv.HEADER);
+                w.write(header);
                 w.newLine();
                 w.flush();
                 while (!stop || !queue.isEmpty()) {
@@ -82,6 +89,7 @@ public final class BenchWriter {
     }
 
     private void writeSummary(String text) {
+        if (summary == null) return;
         try {
             Path parent = summary.getParent();
             if (parent != null) Files.createDirectories(parent);

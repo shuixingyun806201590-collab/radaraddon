@@ -25,6 +25,10 @@ public final class BenchTally {
     private double redDmgBlocks;
     private double friendlyDmgMass;
     private double unattributedDmgMass;
+    // W3：FIGHT 内拍数，由 BenchRunner 每拍写入；各队第一次受伤 / 第一次损失的拍数。
+    private int fightTick;
+    private final Map<String, Integer> firstDamageTick = new HashMap<>();
+    private final Map<String, Integer> firstLossTick = new HashMap<>();
 
     public void bind(long shipId, String team) {
         if (shipId <= 0L || team == null) return;
@@ -39,6 +43,23 @@ public final class BenchTally {
         return fighting;
     }
 
+    /** W3：FIGHT 内当前拍数（只用于记"第一次"的时刻，不影响 EW-11 计分）。 */
+    public void setFightTick(int tick) {
+        this.fightTick = tick;
+    }
+
+    /** W3：该队第一次受伤（任何攻击方、任何 kind、amount≠0）的 FIGHT 内拍数；没有为 -1。 */
+    public int firstDamageTick(String team) {
+        Integer t = firstDamageTick.get(team);
+        return t == null ? -1 : t;
+    }
+
+    /** W3：该队第一次损失（计入 blueLosses/redLosses 的那次）的 FIGHT 内拍数；没有为 -1。 */
+    public int firstLossTick(String team) {
+        Integer t = firstLossTick.get(team);
+        return t == null ? -1 : t;
+    }
+
     public String teamOf(long shipId) {
         return teamOf.get(shipId);
     }
@@ -51,6 +72,7 @@ public final class BenchTally {
         if (!fighting || amount == 0.0) return;
         String targetTeam = teamOf.get(targetShipId);
         if (targetTeam == null) return;
+        firstDamageTick.putIfAbsent(targetTeam, fightTick);
         String atkTeam = teamOf.get(attackerShipId);
         boolean mass = kind == null || "MASS_FRACTION".equals(kind) || kind.isEmpty();
         boolean blocks = "BLOCKS".equals(kind);
@@ -82,6 +104,7 @@ public final class BenchTally {
         }
         if ("blue".equals(targetTeam)) blueLosses++;
         else if ("red".equals(targetTeam)) redLosses++;
+        firstLossTick.putIfAbsent(targetTeam, fightTick);
         String atkTeam = teamOf.get(attackerShipId);
         if (atkTeam == null) {
             unattributedKills++;
