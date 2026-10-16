@@ -1,0 +1,15 @@
+{
+  "cubes": 397,
+  "dimensions_xyz_blocks": [
+    1.17,
+    4.8,
+    1.17
+  ],
+  "bbmodel_geometry": "PASS",
+  "all_faces_opaque": "PASS",
+  "positive_volumes": "PASS",
+  "java_geometry_roundtrip": "PASS",
+  "minecraft_runtime": "NOT_RUN",
+  "nominal_body_diameter": 0.38,
+  "dimension_status": "Nominal family proportions, not variant-exact manufacturer dimensions"
+}

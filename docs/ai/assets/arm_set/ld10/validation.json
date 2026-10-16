@@ -1,0 +1,15 @@
+{
+  "cubes": 348,
+  "dimensions_xyz_blocks": [
+    0.72,
+    3.9299999999999997,
+    0.72
+  ],
+  "bbmodel_geometry": "PASS",
+  "all_faces_opaque": "PASS",
+  "positive_volumes": "PASS",
+  "java_geometry_roundtrip": "PASS",
+  "minecraft_runtime": "NOT_RUN",
+  "nominal_body_diameter": 0.203,
+  "dimension_status": "Artist scale estimate; published dimensions conflict; span estimated from photo"
+}

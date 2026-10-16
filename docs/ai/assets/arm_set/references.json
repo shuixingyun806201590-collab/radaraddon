@@ -1,0 +1,64 @@
+{
+  "ld10": [
+    {
+      "url": "https://www.xinhuanet.com/politics/2012-11/13/c_113671584_38.htm",
+      "image": "https://www.xinhuanet.com/politics/2012-11/13/113671584_1871n.jpg",
+      "credit": "Chen Haifeng / Chinanews, reprinted by Xinhua",
+      "view": "rear-side exhibition photo; tail and main wing planform"
+    },
+    {
+      "url": "https://world.people.com.cn/n/2012/1115/c244015-19595505.html",
+      "image": "https://world.people.com.cn/NMediaFile/2012/1115/MAIN201211152254000470123480493.jpg",
+      "credit": "Chen Haifeng / Chinanews",
+      "view": "duplicate of preceding photo; not independent geometry evidence"
+    },
+    {
+      "url": "https://medium.com/pla-realtalk/j-16d-electronic-warfare-strike-aircraft-146a0cbbeb74",
+      "image": "https://miro.medium.com/v2/resize:fit:1400/0*hGq4R08bWlkDzfL8.jpg",
+      "credit": "ifeng.com watermarked photo, republished by Rick Joe",
+      "view": "near side profile; separate pylon, wing position, blue-yellow bands"
+    },
+    {
+      "url": "https://x.com/PakDefTeam/status/1918424052714131526",
+      "image": "https://pbs.twimg.com/media/Gp-cd7VWoAEIYvS.jpg",
+      "view": "cropped repost of ifeng angle; duplicate view"
+    }
+  ],
+  "kh58": [
+    {
+      "url": "https://commons.wikimedia.org/wiki/File:Kh-58U_anti-radiation_missile_in_Park_Patriot_01.jpg",
+      "credit": "Vitaly V. Kuzmin, CC BY-SA 4.0",
+      "view": "front side, classic body and black-band paint"
+    },
+    {
+      "url": "https://commons.wikimedia.org/wiki/File:Kh-58U_anti-radiation_missile_in_Park_Patriot_02.jpg",
+      "credit": "Vitaly V. Kuzmin, CC BY-SA 4.0",
+      "view": "rear side, larger tail fins and long side fairing"
+    },
+    {
+      "url": "https://commons.wikimedia.org/wiki/File:Missile_Kh-58U_2008_G2.JPG",
+      "credit": "George Chernilevsky, public domain",
+      "view": "front perspective, radome contour; different museum paint"
+    }
+  ],
+  "kh31p": [
+    {
+      "url": "https://commons.wikimedia.org/wiki/File:Х-31П_-_МАКС-2009_01.jpg",
+      "image": "https://upload.wikimedia.org/wikipedia/commons/b/b6/Х-31П_-_МАКС-2009_01.jpg",
+      "credit": "Vitaly V. Kuzmin, CC BY-SA 4.0",
+      "view": "decisive P front-quarter view: full-width silver-blue conical covers"
+    },
+    {
+      "url": "https://k.sina.com.cn/article_6379388705_17c3dbf2100100skvd.html",
+      "image": "https://n.sinaimg.cn/sinakd20220307ac/360/w1213h747/20220307/1329-85d880c316262860e075d1c621facf89.jpg",
+      "view": "exhibition side, four ducts, forward/rear fins and blue aft collar; secondary host of photograph"
+    },
+    {
+      "url": "https://en.missilery.info/missile/x31p",
+      "image": "https://en.missilery.info/files/m/x31p/h31pk-1.jpg",
+      "credit": "Vitaly V. Kuzmin watermarked photograph",
+      "view": "PK rear view used only for family aft exterior comparison, not to change P seeker geometry"
+    }
+  ],
+  "policy": "Photographs viewed for exterior art only, not included as textures or in package. Search result auto-captions can misidentify variants. LD-10 has two distinct photographed angles, not four."
+}

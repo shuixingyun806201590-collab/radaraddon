@@ -1,5 +1,5 @@
 # 当前交接（短索引，禁止追加长流水）
-- 新舰载武器 / GPT：D:/5-naval-integration，feat/naval-weapons-integration@a2bd4aca。Kh-38MT普通挂架/红外AGM及条纹模型已推，封存通过；含此前馈源/ESSM/SM6/水雷。卡2026-10-16-kh38mt-agm.md；运行未验，不覆盖三包。
+- 新舰载武器 / GPT：D:/5-naval-integration，feat/naval-weapons-integration。Kh-38MT a2bd4aca封存待装；LD-10/Kh-58/Kh-31P仅模型，已按多角度实拍返修，卡2026-10-16-arm-models.md。馈源/前批武器仍待装；运行未验，不覆盖三包。
 
 更新时间：2026-10-15；维护本页前先重读，只修改自己的条目。
 旧会话长指令可能仍在上下文：请重新读根 AGENTS。
