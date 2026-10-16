@@ -103,17 +103,60 @@
   |---|---|---|---|---|---|---|---|---|---|---|
 
 ## 5 自检（交付前逐条勾）
-- [ ] 已推送，提交号：
-- [ ] 编译通过（Grok 4.6 本机命令 + 输出末几行）
-- [ ] 验收 1 通过数；两条回归演示的失败输出
-- [ ] 验收 2 各文件通过数；失败照实写
-- [ ] 无吞异常；新静态状态在维度卸载/停服时清理
-- [ ] 协议 / 存档键 / 注册 ID：未改
-- [ ] `git merge-tree --write-tree origin/integrate-20261014 HEAD` 冲突列表
-- [ ] 验收 3 的 `git diff --stat` 输出
-- [ ] `docs/ai/MODULES.md` 弹药行已加"新增弹种前先跑 EW-10 场景 1–2"
+- [x] 已推送，提交号：`ew10-munition-stress@808c3cb56b5886d744259bef860e5a5c9a94db68`（从开工时 `origin/integrate-20261014@b581de5` 拉出；卡面基线文字仍是 `b1008b4`）
+- [x] 编译通过（本机 Grok 4.7；`compileJava --offline` 与 `reobfJar` 过。`sealCores` 自检失败，不当作封存成功，见第 6 段）
+- [x] 验收 1：`python tools/ai/test_munition_stress.py` → `PASS 1572` / `ALL PASS`，退出 0。两条回归演示失败输出见第 6 段
+- [x] 验收 2：下列脚本退出码都是 0。`test_munition_sync_policy.py` 无自有条数，内部断言含 `PASS interest and generation/tick ordering`
+- [x] 无吞异常：生成失败 `LOGGER.warn` 带堆栈后 `failed++` 并继续下一发；存档核对 IO 失败打 error 后抛 `IllegalStateException`。齐射队列与失败计数在维度卸载和 `ServerStoppedEvent` 清空；布防标志与最近 `MUNSAVE` 在 `ServerStoppedEvent` 清空
+- [x] 协议 / 存档键 / 注册 ID：未改。弹药通道仍 `"6"`。不新增 SavedData 键。`reset_metrics` 只多清本维度齐射失败计数，原文「诊断窗口已清空；弹药状态保持连续。」未改
+- [x] `git merge-tree --write-tree origin/integrate-20261014 HEAD`：树 `fe54f71d44c0c9cca197c0dcfbcfbb14ef182221`，退出 0，无冲突名。对方当时是 `b581de5`
+- [x] 验收 3 的 `git diff --stat` 见第 6 段
+- [x] `docs/ai/MODULES.md` 弹药行已加「以后新增任何弹种（往 `MunitionTypes.CATALOG` 加定义）之前，必须先跑 EW-10 场景 1–2，把新弹种的数字贴进那张卡。」
 
 ## 6 结果（执行者填）
+
+代码在 `D:/5-ew10`，未改脏工作区 `D:/5`。部署：否。第 4 段 B 全部 **运行待验**（本卡不部署，等审查合入后再由 Grok 4.6 整理）。
+
+**编译。** `compileJava --offline`：`BUILD SUCCESSFUL in 1m 1s`，`77 个警告`，0 错误（警告是原有 Mixin SRG，不是本卡）。`reobfJar` 完成，随后 `sealCores` 失败：
+
+```
+seal [D:\5-ew10\build\libs\early-warning-1.0.0.jar]
+Caused by: javax.crypto.AEADBadTagException: Tag mismatch!
+> Task :sealCores FAILED
+BUILD FAILED in 1m 34s
+```
+
+外置密钥文件 `C:/Users/3k9s/.gradle/ew-seal-key.bin`，SHA-256 前 8 位 `c1cd4be4`，32 字节。`SealJar` 用该文件加密，`SealLoad` 用整合线里已烘焙的另一把密钥解密，自检对不上。未改 `SealLoad`，未把密钥字节写进卡、提交或日志。封存工具只在构建时临时放进工作树，提交前已删。该 jar 不能部署，也没有部署。
+
+**验收 1。** 真实类编译，没有替身。`PASS 1572`。
+
+回归演示（改临时副本，生产源未留下这两处坏逻辑）：
+
+只比条数的 `compare`，退出 1：
+
+```
+Exception in thread "main" java.lang.AssertionError: same count different id
+	at Ew10Harness.check(Ew10Harness.java:6)
+	at Ew10Harness.main(Ew10Harness.java:88)
+```
+
+状态不互斥，退出 1：
+
+```
+Exception in thread "main" java.lang.AssertionError: dud exclusive
+	at Ew10Harness.check(Ew10Harness.java:6)
+	at Ew10Harness.main(Ew10Harness.java:66)
+```
+
+**验收 2。** 退出码 0：`client_fx` 141；`farflight_runtime` 17；`final_runtime` 47；`g2_boundary` 18；`g2_core` 9186；`g3_lifecycle` 35；`g4_core` 9408；`g4_runtime` 19；`kernel` 73841；`registry` 65；`runtime` 70；`spatial_index` 170038；`terrain` 173；`sync_policy` 退出 0（见第 5 段）。没有放宽或删除已有断言。
+
+**验收 3。** 相对开工提交 `b581de5`，`MunitionRuntime` / `AmmoChunkLeases` / `MunitionCodec` / `MunitionSavedData` / `MunitionTypes` / `MunitionNetwork` 的 diff 为空。`MunitionEvents.java` 只动 `commands`（status 在原中文行后加换行和 `MUNSTAT`；`reset_metrics` 原文保留并清失败计数；挂上 `salvo` / `savecheck`）。`MunitionServerTiming.java` 只加 `percentile` / `over50` / `ticks`。
+
+相对卡面基线 `b1008b4`，上述文件多出整合线已有的一行，不是本卡改的：`MunitionNetwork.java` 增加 `protocol()`，返回原常量 `"6"`。
+
+**停服顺序（第 7 段）。** Forge 47.2.0 映射源码 `MinecraftServer.runServer`：主 tick 循环结束后才 `handleServerStopping`（约 671 行），`saveAllChunks` 在随后的 `stopServer`（约 584 行）。顺序与卡一致，没有放宽比较。中间还有一段清区块票的 `chunkSource.tick`，不是主循环。`onLeave` 仍可能在写盘前把 `generation` 加一；比较本来就不要求代次相等，只要求变大，位置和速度不在 `onLeave` 里改。
+
+**第 4 段 B。** 未进游戏。场景 1a–1d、2a–2b 和记录表都是运行待验。不用重启，不用入库；合入并按 EW-02 部署之后才测。
 
 ## 7 风险与未知
 - `ServerStoppingEvent` 一定在世界停止 tick 之后、存档写盘之前触发——这是按 Forge 1.20.1 行为推断，仓库里没有 Forge 源码可核。执行者要在 Forge 47 源码或实际日志里确认顺序；如果顺序不对，`before` 不等于存盘内容，停下写第 6 段，不要放宽比较。
