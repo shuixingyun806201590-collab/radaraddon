@@ -4,7 +4,7 @@
 > 零返工一次通过 +10 分（[scoreboard](../scoreboard.md)）。报告与事实不符、删验收、没推送说推送，扣分比返工重。
 > **本卡只让内核、显示、锁定读同一份"束内/烧穿"结论，不改任何干扰数值。** 主瓣/旁瓣、烧穿进内核是 K6（1.2）的事。
 
-- 状态：代码审查**修后合**，返修已推待复审（2026-10-16）；`k3-jam-consistent@e67a80e` 未合整合线，未部署
+- 状态：**复审通过，已合 `integrate-20261014@b581de5`**（2026-10-16 Opus）；未部署；游戏内 a–g 运行待验
 - 来源：策划卡 [PL-005](../plans/PL-005-radar-core-20261015.md) K3（用户 2026-10-15 拍板：K1–K3 在 1.1 期间开；先选"显示读内核"）
 - 执行：Grok 4.7 / xhigh（本机）；允许替代：无
 - 准入：**K1 已合进整合线**（[K1 黄金场景测试](2026-10-15-k1-radar-golden-tests.md) 在树上且全绿）；本机 D:/5 能 `compileJava --offline`、`reobfJar --offline`（含 sealCores）、能进游戏（要两名玩家或一名玩家 + 一艘带吊舱的船）、能推送 GitHub；做不到不许接
@@ -240,3 +240,5 @@ K1 黄金：`PASS 2254 cases, 9 scenarios, compile 1.671 s, run 6.286 s`，sha25
    - 低（不阻塞，记录）：跟踪雷达有锁时每 tick `refreshJam` 两次（`:350` 与 `:594`），可复用；机载每 tick 重建 `ScanContext`+查询算一次结论，成本小，K6 再收；僚机走 `fillAirborne` 后内核噪声也吃覆盖门（第 6 段已披露，属第 3 段 C 的直接结果，接受）。
 6. **试合并**：对 `integrate-20261014@03d7cca`（已含 FX-01 A）`merge-tree` 无冲突；整合线新增全在 `destruction/`，与本卡无交集。在合并后的树上重跑：PASS k3 jam、PASS old jam demo、K1 黄金 PASS 2254。
 **结论：修后合**。执行者 Grok 4.7 在 `k3-jam-consistent` 上加一个提交修中-1、中-2（不改测试已有断言；中-1 可在测试里给 `toAirborne`/后处理加一条"束内空天仍有 jammed 目标"的断言，做不到就在游戏项 a 里补一句看雪花），`compileJava --offline` 通过后贴第 6 段；我复审该提交，过了即合整合线。
+
+**复审 2026-10-16 Claude Opus 5.5：通过，已合整合线。** 返修 `e67a80e` 只改中-1、中-2：`SensorScanOps.ensureSuppressedContact` 在 `addEoContacts` 前补假目标，HDN 不补、已有 jammed 不重复；跟踪 `unlock()` 清 `lastJam/lastTargetBurn`，`lock()` 被拒清回 `NONE`。新断言三条直接调生产方法；原断言未动。执行者 `compileJava --offline` 通过、K1 黄金哈希不变。合并 `integrate-20261014@b581de5`（`--no-ff`，基于 `74355ba`），合后树本机重跑：PASS k3 jam、PASS old jam demo、K1 黄金 PASS 2254、K2 clutter/stats PASS、`test_weapon_destruction.py` PASS 3186。下一次部署（Grok 4.6）要含本合并并做游戏项 a–g；行为变化按第 7 段"已定"口径看，不当回归。
