@@ -10,7 +10,8 @@ import net.minecraftforge.network.simple.SimpleChannel;
  */
 public final class RcwsNetwork {
 
-    private static final String PROTOCOL = "2";
+    /** 3: RcwsActionPacket ops 8-11 (world aim / stabiliser / lock offset, server-owned aim); op 0 retired. */
+    private static final String PROTOCOL = "3";
     public static String protocol() { return PROTOCOL; }
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("radaraddon", "rcws"),

@@ -77,6 +77,12 @@ public class RcwsStationBlockEntity extends BlockEntity {
     private double lastLockY;
     private double lastLockZ;
     private boolean lockPrev;
+    /** Server-owned aim (R2). Transient: not saved, not synced. */
+    private final RcwsAimState aimState = new RcwsAimState();
+    /** Client only: the last server angles seen in a block sync (the screen previews over yaw/pitch). */
+    private float netYaw;
+    private float netPitch;
+    private int netSeq;
 
     public RcwsStationBlockEntity(BlockPos pos, BlockState state) {
         this(RadarAddonMod.RCWS_BE.get(), pos, state);
@@ -213,6 +219,102 @@ public class RcwsStationBlockEntity extends BlockEntity {
         sync();
     }
 
+    /**
+     * Operator input in world terms ({@link RcwsAimSolver#look} angles of a world direction). The server turns
+     * it into mount angles with its own pose of the station's ship; {@code slewing} false means the keys
+     * were released and a stabiliser captures from here.
+     */
+    public void aimWorld(ServerLevel level, float worldYaw, float worldPitch, boolean slewing) {
+        if (level == null || !Float.isFinite(worldYaw) || !Float.isFinite(worldPitch)) return;
+        if (!VS2ReflectionHelper.isLiveMinecraftLevel(level)) return;
+        RcwsBallistics.Vec3d dir = RcwsAimSolver.look(worldYaw, Mth.clamp(worldPitch, -90.0F, 90.0F));
+        long now = level.getGameTime();
+        if (slewing) aimState.slew(dir, now);
+        else aimState.settle(dir, now);
+        steer(level, now);
+    }
+
+    public void setStab(boolean on) {
+        aimState.stab(on);
+    }
+
+    public boolean stab() {
+        return aimState.stab();
+    }
+
+    /** Hand offset on top of a lock, in mount degrees (WASD while locked). */
+    public void setLead(float leadYaw, float leadPitch) {
+        aimState.lead(leadYaw, leadPitch);
+    }
+
+    /** Server, once per tick while a screen is open on this station: stabiliser and lock tracking. */
+    void serviceAim() {
+        if (!(level instanceof ServerLevel sl) || !VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return;
+        long now = sl.getGameTime();
+        if (!aimState.firstTick(now)) return;
+        steer(sl, now);
+    }
+
+    private void steer(ServerLevel level, long now) {
+        ensureAimed();
+        RcwsAimFrame frame = stationFrame(level);
+        Vec3 eye = stationPoint(level, RcwsMountPose.optic(worldPosition, getBlockState(), yaw, pitch));
+        Vec3 lock = heavy() && lockShip > 0L ? lockWorldPoint(level) : null;
+        long own = ownShip(level);
+        RcwsAimProbe probe = (from, dir) -> {
+            Vec3 a = mc(from);
+            Vec3 b = a.add(dir.x() * AIM_RANGE, dir.y() * AIM_RANGE, dir.z() * AIM_RANGE);
+            WorldShipRayHit hit = WorldShipRayClip.clip(level, a, b, own);
+            return hit == null || hit.miss() || hit.location() == null ? null : v(hit.location());
+        };
+        RcwsBallistics.Vec3d want = aimState.steer(now, v(eye), v(lock),
+                RcwsAimSolver.worldLook(yaw, pitch, frame), probe);
+        if (want == null) return;
+        float[] next = lock != null
+                ? RcwsAimSolver.mount(want, frame, yaw, pitchFloor(), pitchCeil(), aimState.leadYaw(), aimState.leadPitch())
+                : RcwsAimSolver.mount(want, frame, yaw, pitchFloor(), pitchCeil(), 0.0F, 0.0F);
+        if (next == null) return;
+        if (Math.abs(Mth.wrapDegrees(next[0] - yaw)) < 1.0E-3F && Math.abs(next[1] - pitch) < 1.0E-3F) return;
+        yaw = next[0];
+        pitch = next[1];
+        aimed = true;
+        setChanged();
+        sync();
+    }
+
+    /** The locked point in world coordinates now (the target ship's current pose), or null. */
+    private Vec3 lockWorldPoint(ServerLevel level) {
+        if (level == null || lockShip <= 0L) return null;
+        Object ship = VS2ReflectionHelper.getLoadedShipById(level, lockShip);
+        if (ship == null) ship = VS2ReflectionHelper.getShipById(level, lockShip);
+        if (ship == null) return null;
+        Vec3 at = null;
+        if (lockLocal) at = VS2ReflectionHelper.shipyardPosToWorld(ship, lockLx, lockLy, lockLz);
+        if (at == null) at = VS2ReflectionHelper.getShipPos(ship);
+        return at;
+    }
+
+    private static RcwsBallistics.Vec3d v(Vec3 p) {
+        return p == null ? null : new RcwsBallistics.Vec3d(p.x, p.y, p.z);
+    }
+
+    private static Vec3 mc(RcwsBallistics.Vec3d p) {
+        return p == null ? null : new Vec3(p.x(), p.y(), p.z());
+    }
+
+    /** Client: server angles from the latest block sync, and a counter that moves when one arrives. */
+    public float netYaw() {
+        return netYaw;
+    }
+
+    public float netPitch() {
+        return netPitch;
+    }
+
+    public int netSeq() {
+        return netSeq;
+    }
+
     public void toggleLaser(ServerLevel level) {
         lasing = !lasing;
         if (lasing) refreshLaser(level);
@@ -241,13 +343,7 @@ public class RcwsStationBlockEntity extends BlockEntity {
             lockVx = lockVy = lockVz = 0.0;
             return;
         }
-        Object ship = VS2ReflectionHelper.getLoadedShipById(level, lockShip);
-        if (ship == null) ship = VS2ReflectionHelper.getShipById(level, lockShip);
-        Vec3 at = null;
-        if (lockLocal && ship != null) {
-            at = VS2ReflectionHelper.shipyardPosToWorld(ship, lockLx, lockLy, lockLz);
-        }
-        if (at == null && ship != null) at = VS2ReflectionHelper.getShipPos(ship);
+        Vec3 at = lockWorldPoint(level);
         if (at == null) {
             lockPrev = false;
             return;
@@ -297,14 +393,29 @@ public class RcwsStationBlockEntity extends BlockEntity {
         laserListed = false;
     }
 
+    /**
+     * F: the server's own sight, from the station's own ship. Centre ray first, then the gate rings
+     * ({@link RcwsAimSolver#gate}); the first ship hit wins. A miss drops the lock.
+     */
     public void lockAlongSight(ServerLevel level) {
         if (!heavy() || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) return;
         Vec3 from = stationMuzzle(level);
         Vec3 dir = stationLook(level);
         if (from == null || dir == null) return;
-        WorldShipRayHit hit = WorldShipRayClip.clip(level, from, from.add(dir.scale(AIM_RANGE)), ownShip(level));
+        long own = ownShip(level);
+        long before = lockShip;
+        WorldShipRayHit hit = null;
+        for (RcwsBallistics.Vec3d ray : RcwsAimSolver.gate(v(dir))) {
+            Vec3 to = from.add(ray.x() * AIM_RANGE, ray.y() * AIM_RANGE, ray.z() * AIM_RANGE);
+            WorldShipRayHit each = WorldShipRayClip.clip(level, from, to, own);
+            if (each != null && each.kind() == WorldShipRayKind.SHIP && each.shipId() > 0L
+                    && each.shipId() != own && each.location() != null) {
+                hit = each;
+                break;
+            }
+        }
         lockLocal = false;
-        if (hit.kind() == WorldShipRayKind.SHIP && hit.shipId() > 0L) {
+        if (hit != null) {
             lockShip = hit.shipId();
             laserX = hit.location().x;
             laserY = hit.location().y;
@@ -322,6 +433,7 @@ public class RcwsStationBlockEntity extends BlockEntity {
         } else {
             lockShip = 0L;
         }
+        if (lockShip != before || lockShip > 0L) aimState.lockChanged();
         setChanged();
         sync();
     }
@@ -331,8 +443,8 @@ public class RcwsStationBlockEntity extends BlockEntity {
         long now = level.getGameTime();
         if (now < nextGun) return;
         boolean cannon = heavy();
-        Vec3 from = shotFrom(owner);
-        Vec3 dir = shotDir(owner);
+        Vec3 from = stationMuzzle(level);
+        Vec3 dir = stationLook(level);
         if (!shotLeaves(from, dir)) {
             if (owner != null) {
                 owner.displayClientMessage(net.minecraft.network.chat.Component.literal("§e炮口还在船坞坐标，打不出去"), true);
@@ -415,8 +527,8 @@ public class RcwsStationBlockEntity extends BlockEntity {
             return;
         }
         if (lasing) refreshLaser(level);
-        Vec3 from = shotFrom(owner);
-        Vec3 dir = shotDir(owner);
+        Vec3 from = stationMuzzle(level);
+        Vec3 dir = stationLook(level);
         if (!shotLeaves(from, dir)) {
             if (owner != null) {
                 owner.displayClientMessage(net.minecraft.network.chat.Component.literal("§e炮口还在船坞坐标，打不出去"), true);
@@ -438,44 +550,6 @@ public class RcwsStationBlockEntity extends BlockEntity {
     private static boolean shotLeaves(Vec3 from, Vec3 dir) {
         return from != null && dir != null && dir.lengthSqr() > 1.0E-8
                 && Math.abs(from.x) <= 8.0E6 && Math.abs(from.z) <= 8.0E6;
-    }
-
-    /** 炮口世界坐标。方块在船坞、人在主世界时，用人所在的那艘船再变一次。 */
-    private Vec3 shotFrom(@Nullable ServerPlayer owner) {
-        Vec3 from = worldMuzzle();
-        if (from == null || owner == null) return from;
-        if (Math.abs(from.x) <= 1.0E6 && Math.abs(from.z) <= 1.0E6) return from;
-        Object ship = riderShip(owner);
-        if (ship == null) return from;
-        Vec3 world = VS2ReflectionHelper.shipyardPosToWorld(ship, muzzle().x, muzzle().y, muzzle().z);
-        return world != null ? world : from;
-    }
-
-    private Vec3 shotDir(@Nullable ServerPlayer owner) {
-        Vec3 dir = worldLook();
-        Vec3 raw = worldMuzzle();
-        boolean rawFar = raw != null && (Math.abs(raw.x) > 1.0E6 || Math.abs(raw.z) > 1.0E6);
-        if (!rawFar || owner == null) return dir;
-        Object ship = riderShip(owner);
-        if (ship == null) return dir;
-        Vec3 turned = VS2ReflectionHelper.transformDirectionToWorld(ship, look());
-        if (turned == null || turned.lengthSqr() < 1.0E-8) return dir;
-        return turned.normalize();
-    }
-
-    private Object riderShip(ServerPlayer owner) {
-        if (owner == null || owner.level() == null) return null;
-        Object ship = VS2ReflectionHelper.getShipManagingPos(owner.level(), owner.blockPosition());
-        if (ship != null) return ship;
-        Vec3 at = owner.position();
-        java.util.List<Object> ships = VS2ReflectionHelper.getAllShips(owner.level());
-        if (ships == null) return null;
-        for (Object each : ships) {
-            if (each == null) continue;
-            net.minecraft.world.phys.AABB box = VS2ReflectionHelper.getShipAABB(each);
-            if (box != null && box.inflate(8.0).contains(at)) return each;
-        }
-        return null;
     }
 
     public Vec3 worldMuzzle() {
@@ -515,30 +589,28 @@ public class RcwsStationBlockEntity extends BlockEntity {
         laserZ = hit.location().z;
     }
 
-    /** 炮口还在船坞坐标时，按武器站自己的船变到世界，不看玩家站在哪。 */
+    /**
+     * Fire, lock, laser and stabiliser all use these: the station's own ship (never the operator's), so a
+     * station on ship B operated from ship A shoots where its own barrel points.
+     */
     private Vec3 stationMuzzle(ServerLevel level) {
         return stationPoint(level, muzzle());
     }
 
     private Vec3 stationLook(ServerLevel level) {
-        Vec3 dir = worldLook();
-        Vec3 raw = worldMuzzle();
-        boolean rawFar = raw == null || Math.abs(raw.x) > 1.0E6 || Math.abs(raw.z) > 1.0E6;
-        if (!rawFar) return dir;
-        Object ship = stationShip(level);
-        if (ship == null) return dir;
-        Vec3 turned = VS2ReflectionHelper.transformDirectionToWorld(ship, look());
-        if (turned == null || turned.lengthSqr() < 1.0E-8) return dir;
-        return turned.normalize();
+        ensureAimed();
+        return mc(RcwsAimSolver.worldLook(yaw, pitch, stationFrame(level)));
     }
 
     private Vec3 stationPoint(ServerLevel level, Vec3 shipyard) {
-        Vec3 world = RcwsMountPose.worldPoint(level, worldPosition, shipyard);
-        if (world != null && Math.abs(world.x) <= 1.0E6 && Math.abs(world.z) <= 1.0E6) return world;
+        if (shipyard == null) return null;
+        return mc(RcwsAimSolver.worldPoint(v(shipyard), stationFrame(level)));
+    }
+
+    /** Ground stations get the identity frame; a ship station whose ship cannot be found stays in yard space. */
+    RcwsAimFrame stationFrame(ServerLevel level) {
         Object ship = stationShip(level);
-        if (ship == null || shipyard == null) return world;
-        Vec3 mapped = VS2ReflectionHelper.shipyardPosToWorld(ship, shipyard.x, shipyard.y, shipyard.z);
-        return mapped != null ? mapped : world;
+        return ship == null ? RcwsGroundFrame.INSTANCE : new RcwsShipFrame(ship);
     }
 
     private Object stationShip(ServerLevel level) {
@@ -669,6 +741,9 @@ public class RcwsStationBlockEntity extends BlockEntity {
             lockVy = tag.getDouble("Lvy");
             lockVz = tag.getDouble("Lvz");
         }
+        netYaw = yaw;
+        netPitch = pitch;
+        netSeq++;
     }
 
     private void write(CompoundTag tag) {
