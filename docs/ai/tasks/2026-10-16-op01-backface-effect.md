@@ -201,4 +201,4 @@
 
 **合并核对 2026-10-16 Opus（整合合并者，非本卡执行会话）**：`op01-backface@6ed1819` 与 FX-01 A 合前补丁 `fix-blast-20261015@9532c5e`（射流跳过核心已打通的格、核心打通断言）本地试合无冲突，合后 `test_weapon_destruction.py` PASS 3235（3233 + FX-01 A 新增 2），协议 7 / 消息 1 契约照过；对 `integrate-20261014@cd17eec` 也无冲突。合并顺序：FX-01 A 编译过后先合，再等 Fable 复看 `6ed1819` 与 Grok 编译后合本卡。
 
-**依赖登记 2026-10-16 Opus（整合合并者）**：Astra 的 OP01-B1/B2 源于 FX-01 A 入口数据，已单独开 [FX-02 命中快照](2026-10-16-fx02-impact-snapshot.md)（提供 `DestructionRequest.incident()` 与真实命中面）。本卡在 FX-02 合入后改读 `incident()`（null 时不触发并记原因），再请 Astra 复看两项入口。
+**依赖登记 2026-10-16 Opus（整合合并者）**：Astra 的 OP01-B1/B2 源于 FX-01 A 入口数据，已单独开 [FX-02 碰撞快照](2026-10-16-fx02-impact-snapshot.md)（提供 `DestructionRequest.incident()` 与真实命中面）。本卡在 FX-02 合入后改读 `incident()`（null 时不触发并记原因），再请 Astra 复看两项入口。
