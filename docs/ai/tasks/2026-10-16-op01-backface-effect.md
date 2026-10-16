@@ -4,7 +4,7 @@
 > 报告与事实不符、删验收、没推送说推送，扣分比返工重。效果演示页：https://claude.ai/artifact/PXCqiwy6ZXH1eaVkxSukRx（私有，用户可截图转交）。
 > 本卡是 Minecraft 1.20.1 Forge 模组的游戏玩法：体素方块破坏任务的一个附加阶段、一组粒子特效和一个网络包。所有数值都是游戏平衡用的抽象值。
 
-- 状态：代码已交付待编译与代码审查（`op01-backface@20954b2`；Fable 审卡复看通过 10-16）
+- 状态：代码审查 **修后合**（2026-10-16 Fable：一处必改——船域实体判定要用船的当前变换；改完复看 `BackfaceEffect` 一处即可），编译待 Grok
 - 来源：用户 2026-10-16 提出新玩法，Opus 出设计与演示页，用户确认：受影响对象 = LivingEntity（含玩家）+ 低韧性方块；触发门槛 power ≥ 13；同船实体照常计算
 - 执行：Claude Opus 5.5 / 最高（全部代码，含特效与效果——用户 2026-10-16 指定由 Opus 操刀 + 纯函数/任务级测试）；编译与游戏实测：Grok 4.6 / xhigh；允许替代：无
 - 准入：执行者能推送 GitHub；编译者能在 D:/5 `compileJava --offline` 并进复制实例
@@ -152,4 +152,12 @@
 非阻塞：扩散环用自有 buffer、新粒子类型是新注册 ID、`bf=R/k` 不动 7 条分类，都合规；第 7 段"低韧性方块彼此不遮挡"已记；`MAX_STACK=8` 与 `coreRadius≤6` 搭配时，p≥23 的弹打 7–8 层铁才会触发，这是设计意图（厚甲不透），写进第 1 段一句免得实测误报。
 
 **复看 2026-10-16 Fable 5.1：通过，可开工。** 六处都落实。第 2 段层数表我按 `coreDose=20p(1−0.5f²)`、层心距 0.75/1.75/2.75/…、`front=Σ10T` 逐行复算：p13 打通 2 层（第 3 层 201−180=21<90）、p18 打通 3 层（第 4 层 263−270<0）、p24–30 打通 4 层（p30 第 5 层 412−360=52）、p36–40 打通 5 层（第 6 层 390−450<0），remT/k/R 各行与表一致；游戏项①②③的弹种与层数按表配对正确。B 段液体/域/DDA、D 段时机与 `attackerOf`、创造/旁观跳过、E 段 record 与消息号 1、粒子按原版设置、验收 2/3 桩标 `bored`、8/9 可测，全部成立。作者改一句（不复审）：C 段读档后"从 B 重跑 BFS"的**访问判定要用本次运行的临时集合**，不能拿持久化的 `bfAir` 当 visited——否则读档后 B 已在 `bfAir` 里，BFS 一步就停，未遍历到的区域永远到不了，验收 8 会失败。`bfAir` 只作并集（给 D 段查脚下格），每次运行把本次访问的格并进去；或干脆不持久化 `bfAir`、每次重跑重建，`bfDone=true` 之后不再需要它。两种写法任选一种写进 C 段。
+
+**代码审查 2026-10-16 Fable 5.1 / 最高（A 档）：修后合。** 对象 `op01-backface@20954b2`，基线 `141a29b`；本地 `test_weapon_destruction.py` 3233 PASS，`merge-tree` 对整合线与 `fix-blast-20261015` 都无冲突；两个反例我重做：删 `if(!open)return 0;` → `op01-3 through…` 失败，BFS 实心格也入队 → `op01-6 glass behind a wall gets nothing 6.5757…` 失败，与第 6 段一致。
+1. **`DestructionJob` 背面阶段：通过。** 顺序核心→贯通→背面→射线（`!jetPending&&bfPending` 在 `bore()` 清掉 `jetPending` 后才进）。`backfaceWalk` 用 `nextBoundary` DDA，第一格是含中心的空气格按"前面没有实心"继续；液体→0、不可破坏→0、`++solids>MAX_STACK`→0、全部 `bored`（`!open`）→0、`r<.5`→0、未加载→−1 等待；`rem` 只累计未打通格的 T×路径。BFS：`bfQueue/bfAir` 临时、每次运行从 B 重建，`bfSoft` 分段位集持久化并先查后加，R 外邻格不采样、液体不通行、`MAX_VISITS` 按本次运行计；存读档键 `bf/bfFound/bfDone/bfShip/bfC{X,Y,Z}/bfR/bfK/bfRem/bfSoft`，旧档 `bf=false` 跳过，`bfFound` 无中心时自纠。
+2. **`WeaponDestructionService` / `BackfaceEffect`：一处必改。** `bfFire` 在 `step` 返回后同拍消费、只消费一次，`attackerOf(level,request)` 先来源后 owner，创造/旁观跳过，连通集查脚下 +0.05/+0.6 两点，都对。**但船域用的是任务创建时快照的 `frame`**：`back = centre + frame.worldOffset(bfCenter)`、`inAir` 用 `frame.vector(world − centre)`，船在爆炸后那几拍已经移动（10 m/s 一拍半格，几拍就差一两格），实体的世界坐标是现在的、框架是过去的，脚下格会错位，游戏项⑤"船航行中命中"就是这个场景。改法：`frame.shipId!=0` 时取已加载船（`VS2ReflectionHelper.getLoadedShipById`），`back = VsPhysics.pointToWorld(ship, bfCenter,false)`、实体位置用 `VsPhysics.pointToLocal(ship, pos,false)` 再 `BlockPos.containing`；船未加载时退回 `frame`（此时舱内也没有实体可打）。发包的 `back` 只用于 96 格范围，可沿用。
+3. **网络：通过。** `VERSION="7"`、消息 1、S2C、`PacketDistributor.NEAR` 96；`decode` 用 `nioBuffer` 读纯 record，短包/超长维度名抛 `DecoderException`，`finite()` 收发两端都查、半径 ≤6.01；主通道未动。
+4. **客户端：通过。** 亮面与扩散环在 `AFTER_TRANSLUCENT_BLOCKS` 用 `ImmediateMeshGuard` 自有 buffer，状态在 `finally` 还原；粒子数按 `mc.options.particles()` ×1/0.5/0.2；每 tick 和每帧用 `VsPhysics.pointToWorld` 重读船变换，碎片按 `shift()` 随船，碰撞查世界格与船坞格；`MAX_ACTIVE=16`、登出/换世界清空。
+5. **第 6 段 6 处偏差：全部接受。** ①与 `core()` 同口径；②地毯/台阶合理；③不为 R 外等待是对的；④船未加载不播（payload 只有船体坐标，无法退化）——第 7 段"退化为世界坐标"那一行改成这个说法；⑤环画在船体水平面靠深度遮挡，可接受；⑥碎片自做碰撞与火星，可接受。另记一处未列的小偏差：MINIMAL 时仍放 2 个 `POOF`，接受。
+6. **验收 1–9：逐条有断言。** 2 用预打通桩（p13 四层两完好 → remT 18、R 1.2）；3 含液体；4 走真实核心（四层三通、B=(4.5,.5,.5)、9/.75/4.05；三层整叠打通不触发）；5 四种；6 隔墙；7 T 9/6 不动、T≤3 恰为 `softDose` 一次；8 中途存读档 `bfSoft` 持久、访问集为空、剂量一致、只发一次；9 record 往返 + 非有限拒收 + 协议/消息号源码契约（照 R3 先例）。
 
