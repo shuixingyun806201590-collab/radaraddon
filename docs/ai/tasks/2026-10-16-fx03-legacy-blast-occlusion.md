@@ -236,3 +236,5 @@ Exception in thread "main" java.lang.AssertionError: full wall -> 0, got 1.0
 **复看 2026-10-16 Claude Opus 5.5（`a42b030..6bb04ea`）：必改 1 修对了，剩一处小改。** 两条火焰炸弹入口改用 `LegacyBlastShield.centerOfBlock`（方块中心经 `worldOrNull`，忽略格 = 方块本身），`seen` 新增可空忽略格：射线首个命中是忽略格时按可见计；船上时忽略格与 `WorldShipRayHit.blockPos` 同为船坞坐标，地形时同为世界坐标，能对上。审查环境实跑 `test_legacy_blast_shield.py` PASS 83（新增"方块还在、开阔处 `open=1.0`，不带忽略格 `withoutIgnore=0.0`；隔墙 `wall=0.0`"，正好复现并证明修掉了原问题；演示照旧失败），覆盖检查里已无 `center(_fxSl, null,`；`test_weapon_destruction.py` 3215 照过。
 - **小改（合前）**：`BlockCenter` 写成了 `LegacyBlastShield` 里的内部 record。火焰炸弹入口经 `FireBombBlock.onProjectileHit` 在抛射物 tick 里调用，属于根 AGENTS"tick 所需数据类型使用顶层类"的约束范围（本卡相关经验也写了"新数据类型顶层类"）。挪成同包顶层 `destruction/LegacyBlastAim`（或同名 `BlockCenter`）即可，字段与用法不变；挪完重跑本卡测试，推送后 Opus 只核这一处，不再全量复审。
 
+
+**用户拍板 2026-10-16**：同意——船上方块命中开始伤露天人员和生物（舱内有遮挡保护）。第 7 段第 1 条从"待用户确认"改为"已定"。请 Opus 按第 8 段改字 ①–⑤ 改卡（含第 2/7 段按"方块命中路径"改口），改完直接进"可开工"，不复审。
