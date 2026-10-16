@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.destruction;
 
 import com.yourname.radaraddon.munition.runtime.net.MunitionNetwork;
+import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -25,16 +26,21 @@ public final class BackfaceEffect {
         DestructionDomain frame=job.bfFrame();
         if(frame==null||job.bfCenter==null||!(job.bfR>0))return;
         Vec3 centre=job.request.center();
-        Vec3 back=centre.add(frame.worldOffset(job.bfCenter));
+        // The frame is the impact-time snapshot; a moving ship has gone on since. Entities are where they are now,
+        // so on a ship use its current transform and keep the snapshot only when the ship is not there any more.
+        Object ship=frame.shipId!=0?VsPhysics.shipById(level,frame.shipId):null;
+        Vec3 now=ship==null?null:VsPhysics.pointToWorld(ship,job.bfCenter,false);
+        if(now==null)ship=null;
+        Vec3 back=now!=null?now:centre.add(frame.worldOffset(job.bfCenter));
         Vec3 dir=job.request.direction().normalize();
-        applyEntities(level,job,frame,back,dir);
+        applyEntities(level,job,frame,ship,back,dir);
         Vec3 local=frame.vector(dir);
         if(local.lengthSqr()>1e-12)local=local.normalize();
         MunitionNetwork.sendBackface(level,back,new BackfaceFxPayload(level.dimension().location().toString(),frame.shipId,
             job.bfCenter.x,job.bfCenter.y,job.bfCenter.z,local.x,local.y,local.z,(float)job.bfR,(float)job.request.profile().power(),job.request.seed()));
     }
 
-    private static void applyEntities(ServerLevel level,DestructionJob job,DestructionDomain frame,Vec3 back,Vec3 dir){
+    private static void applyEntities(ServerLevel level,DestructionJob job,DestructionDomain frame,Object ship,Vec3 back,Vec3 dir){
         Set<Long> air=job.bfAirCells();
         if(air.isEmpty())return;
         double r=job.bfR,k=job.bfK,power=job.request.profile().power();
@@ -45,7 +51,7 @@ public final class BackfaceEffect {
             if(!e.isAlive()||e instanceof Player p&&(p.isCreative()||p.isSpectator()))continue;
             Vec3 body=e.position().add(0,e.getBbHeight()*.5,0);
             double d=body.distanceTo(back);
-            if(d>r||!inAir(air,frame,job.request.center(),e))continue;
+            if(d>r||!inAir(air,frame,ship,job.request.center(),e))continue;
             double amount=BackfaceMath.entityAmount(power,d,r,k);
             if(amount<=0)continue;
             e.hurt(level.damageSources().explosion(attacker,attacker),(float)amount);
@@ -55,10 +61,12 @@ public final class BackfaceEffect {
     }
 
     /** Feet cell in the connected set; a carpet or slab under the feet is solid, so the cell above counts too. */
-    private static boolean inAir(Set<Long> air,DestructionDomain frame,Vec3 centre,Entity e){
+    private static boolean inAir(Set<Long> air,DestructionDomain frame,Object ship,Vec3 centre,Entity e){
         for(double up:new double[]{0.05,0.6}){
             Vec3 world=e.position().add(0,Math.min(up,e.getBbHeight()*.9),0);
-            BlockPos cell=BlockPos.containing(frame.origin.add(frame.vector(world.subtract(centre))));
+            Vec3 local=ship==null?null:VsPhysics.pointToLocal(ship,world,false);
+            if(local==null)local=frame.origin.add(frame.vector(world.subtract(centre)));
+            BlockPos cell=BlockPos.containing(local);
             if(air.contains(cell.asLong()))return true;
         }
         return false;
