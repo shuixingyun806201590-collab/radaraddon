@@ -297,7 +297,7 @@ public class DroneStationBlockEntity extends BlockEntity {
 			for (LoyalWingmanEntity wm : DroneStationIndex.findAll(sl, worldPosition)) {
 				wm.stationIff = this.iffCode;
 				long cid = WingmanContactRegistry.idOf(wm.getUUID());
-				com.yourname.radaraddon.IffRegistry.set(sl, cid, this.iffCode);
+				com.yourname.radaraddon.IffRegistry.setTransient(sl, cid, this.iffCode);
 			}
 		}
 		setChanged();

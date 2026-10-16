@@ -356,7 +356,7 @@ public final class NavalFcActions {
             case NavalFcBoard.SET_IFF -> {
                 int code = IffRegistry.clamp((int) shipId);
                 board.iffCode = code;
-                IffRegistry.set(sl, own, code);
+                IffRegistry.setByPlayer(sl, own, code, "navalfc@ship=" + own, player);
                 player.sendSystemMessage(Component.literal(code == 0
                         ? "IFF 已清除（激光火箭不再跟手持指示器）"
                         : String.format("IFF 已绑定 %04d（激光火箭跟同码指示器）", code)));

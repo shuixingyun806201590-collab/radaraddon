@@ -161,7 +161,7 @@ public class SearchRadarBlockEntity extends BlockEntity implements MenuProvider 
             Object ship = VS2ReflectionHelper.getShipManagingPos(sl, worldPosition);
             if (ship != null) sid = VS2ReflectionHelper.getShipId(ship);
         }
-        if (sid != 0L) IffRegistry.set(sl, sid, this.iffCode);
+        if (sid != 0L) IffRegistry.setByPlayer(sl, sid, this.iffCode, "searchradar@ship=" + sid, null);
         syncStatus(sl);
         if (powered) performScan(sl, worldPosition);
     }
@@ -310,7 +310,7 @@ public class SearchRadarBlockEntity extends BlockEntity implements MenuProvider 
             }
         }
         // 造船后晚到位：周期性把 BE 上的 IFF 写回注册表
-        if (entity.iffCode != 0 && entity.tickCounter % 80 == 0) {
+        if (entity.tickCounter % 80 == 0) {
             entity.rebindIffRegistry();
         }
         entity.tickCounter++;
@@ -906,12 +906,17 @@ public class SearchRadarBlockEntity extends BlockEntity implements MenuProvider 
 
     /** 读档后内存注册表为空，必须按 BE 码重新写入，否则同码也不判友。 */
     private void rebindIffRegistry() {
-        if (!(level instanceof ServerLevel sl) || iffCode == 0) return;
+        if (!(level instanceof ServerLevel sl)) return;
         if (!VS2ReflectionHelper.isVS2Present()) return;
         Object ship = VS2ReflectionHelper.getShipManagingPos(sl, worldPosition);
         if (ship == null) return;
         long id = VS2ReflectionHelper.getShipId(ship);
-        if (id != 0L) IffRegistry.set(sl, id, iffCode);
+        if (id == 0L) return;
+        int adopted = IffRegistry.adopt(sl, id, iffCode, "searchradar@ship=" + id);
+        if (adopted != this.iffCode) {
+            this.iffCode = adopted;
+            setChanged();
+        }
     }
 
     private static double normalizeAngle(double angle) {

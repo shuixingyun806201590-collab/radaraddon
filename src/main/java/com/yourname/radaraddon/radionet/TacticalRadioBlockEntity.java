@@ -7,6 +7,8 @@ import com.yourname.radaraddon.vs2.VsShipCache;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import org.jetbrains.annotations.Nullable;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -31,9 +33,21 @@ public class TacticalRadioBlockEntity extends BlockEntity {
     }
 
     public void setIffCode(int code) {
+        setIffCode(code, null);
+    }
+
+    public void setIffCode(int code, @Nullable ServerPlayer player) {
         this.iffCode = IffRegistry.clamp(code);
         setChanged();
-        rebindShipIff();
+        if (level instanceof ServerLevel sl && VS2ReflectionHelper.isVS2Present()) {
+            Object ship = VS2ReflectionHelper.getShipManagingPos(sl, worldPosition);
+            if (ship != null) {
+                long id = VS2ReflectionHelper.getShipId(ship);
+                if (id != 0L) {
+                    IffRegistry.setByPlayer(sl, id, iffCode, "tacticalradio@ship=" + id, player);
+                }
+            }
+        }
         publish();
     }
 
@@ -72,7 +86,12 @@ public class TacticalRadioBlockEntity extends BlockEntity {
         Object ship = VS2ReflectionHelper.getShipManagingPos(sl, worldPosition);
         if (ship == null) return;
         long id = VS2ReflectionHelper.getShipId(ship);
-        if (id != 0L) IffRegistry.set(sl, id, iffCode);
+        if (id == 0L) return;
+        int adopted = IffRegistry.adopt(sl, id, iffCode, "tacticalradio@ship=" + id);
+        if (adopted != iffCode) {
+            iffCode = adopted;
+            setChanged();
+        }
     }
 
     private void publish() {
