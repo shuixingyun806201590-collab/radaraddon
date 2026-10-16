@@ -113,10 +113,13 @@ public final class LessonTaovNbt {
             } catch (Exception ignored) {
             }
         }
-        String res = "/assets/radaraddon/lesson/ai/" + fileName;
-        try (InputStream in = LessonTaovNbt.class.getResourceAsStream(res)) {
-            if (in != null) return NbtIo.readCompressed(in);
-        } catch (Exception ignored) {
+        // 课程预览图，再退到 jar 内置 AI 蓝图（玩家不必在 ai_schematics 放文件也能预览）
+        if (fileName.indexOf('/') >= 0 || fileName.indexOf('\\') >= 0 || fileName.contains("..")) return null;
+        for (String res : new String[]{"/assets/radaraddon/lesson/ai/" + fileName, "/data/radaraddon/ai_schematics/" + fileName}) {
+            try (InputStream in = LessonTaovNbt.class.getResourceAsStream(res)) {
+                if (in != null) return NbtIo.readCompressed(in);
+            } catch (Exception ignored) {
+            }
         }
         return null;
     }

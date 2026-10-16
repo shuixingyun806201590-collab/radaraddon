@@ -192,8 +192,28 @@ dependencies {
     // compileOnly fg.deobf("com.rbasamoyai:ritchiesprojectilelib:2.0.0+mc.1.20.1-forge-build.182") { transitive = false }
 }
 
+// jar 内置 TAOV AI 蓝图：index.txt 必须与目录里的 .nbt 一一对应，否则没进清单的蓝图会被静默漏掉。
+// 维护用 python tools/ai/jar_ai_blueprint.py add/remove/check，见 docs/ai/JAR-AI-BLUEPRINTS.md
+def aiSchematicDir = file('src/main/resources/data/radaraddon/ai_schematics')
+tasks.register('checkAiSchematicIndex') {
+    inputs.dir(aiSchematicDir)
+    doLast {
+        def index = new File(aiSchematicDir, 'index.txt')
+        if (!index.isFile()) throw new GradleException("缺 ${index}；运行 python tools/ai/jar_ai_blueprint.py check")
+        def listed = index.readLines('UTF-8').collect { it.replace('\uFEFF', '').trim() }
+                .findAll { it && !it.startsWith('#') } as Set
+        def present = aiSchematicDir.listFiles().findAll { it.name.endsWith('.nbt') }.collect { it.name } as Set
+        if (listed != present) {
+            throw new GradleException("ai_schematics/index.txt 与目录不一致：未登记 ${present - listed}，缺文件 ${listed - present}。" +
+                    "运行 python tools/ai/jar_ai_blueprint.py check")
+        }
+        logger.lifecycle("jar AI 蓝图 ${present.size()} 份")
+    }
+}
+
 processResources {
     dependsOn tasks.named('writeBuildInfo')
+    dependsOn tasks.named('checkAiSchematicIndex')
     filteringCharset = 'UTF-8'
 
     def buildProps = [

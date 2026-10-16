@@ -1,0 +1,50 @@
+# TAOV AI 敌人蓝图打进 jar（技术说明 / Grok 操作手册）
+
+目的：AI 敌人蓝图随本模组 jar 发布，玩家**不用**在整合包 `ai_schematics/` 文件夹放任何文件。
+
+## 原理（一句话一层）
+- TAOV 只从 `<游戏目录>/ai_schematics/*.nbt` 读 AI 蓝图（`AIServerSchematics.loadSchematics`，开服或 `/cai reload-schematics` 时）。
+- 本模组 Mixin `mixin/taov/MixinAIServerSchematics` 在它读完后调用 `deadlystrike/DsBundledAiSchematics.inject`，把 jar 内蓝图塞进同一张表。
+- jar 内蓝图在 `src/main/resources/data/radaraddon/ai_schematics/`，清单是同目录 `index.txt`（一行一个文件名，`#` 注释）。
+- 生成池（自然刷新/AI 刷怪笼用）在 `src/main/resources/data/radaraddon/ai_vehicles/bundled.json`，TAOV 当数据包读。
+- **磁盘优先**：玩家文件夹里已有同键（namespace:name）蓝图时，jar 版本跳过（日志 `skipExisting`）。所以想让 jar 版本生效，测试实例里不能留同键文件。
+- 构建时 `checkAiSchematicIndex`（processResources 前）校验 `index.txt` 与目录里的 `.nbt` 一一对应，不一致直接构建失败——防止蓝图被静默漏打。
+- 预览（DS 库 / 思索课程 3D）也会退到 jar 内蓝图，不再要求文件夹。
+
+## 蓝图从哪来
+只接受 **TAOV AI 蓝图原格式**：gzip NBT，根含 `schematicsKey{namespace,name}` 与 `schematicsContent{block_data,…}`。
+就是在游戏里用 TAOV/本模组 AI 编辑流程保存后，出现在实例 `ai_schematics/` 下的 `<namespace>-<name>.nbt`。
+`.radarship`、`.dsai`、`ds-ai-v2/blobs/*.bin` **不是**这个格式，工具会拒收。
+
+## Grok 操作步骤
+在源码仓库根目录（Windows 是 `D:/5`）、自己的工作分支上：
+
+1. 拿到用户给的 `.nbt`（或从实例 `ai_schematics/` 复制），加入 jar：
+   ```
+   python tools/ai/jar_ai_blueprint.py add "<路径>/default-foo.nbt" --type aircraft --strength 80 --weight 0
+   ```
+   - `--type aircraft|ship`：飞机还是船（决定生成池 vehicleType）。
+   - `--weight`：0 = 不自然刷新，只供 `/cai spawn`、竞技场、编制调用；>0 才进随机刷新，需用户明确要求。
+   - `--strength` / `--distance` / `--profession`：生成池参数，默认 80 / 400 / `taov_core:normal`。
+   - 想避免和玩家文件夹里同名蓝图冲突，用 `--namespace radaraddon --name foo`（会改写 NBT 内的键，方块数据不动）。命名空间不能含 `-`。
+   - 已有同名要覆盖时加 `--replace`；不要生成池行加 `--no-pool`。
+2. 检查：`python tools/ai/jar_ai_blueprint.py check`（必须 PASS；WARN 可读一下）。`list` 看全部。
+3. 回归：`python tools/ai/test_jar_ai_blueprint.py`（必须 PASS）。
+4. 提交三样：新 `.nbt`、`index.txt`、`bundled.json`。提交说明写清键名、类型、weight。
+5. 打包：照 `AGENTS_DEV_ENV.md` 跑 `reobfJar --offline`（含 sealCores）。构建日志应有 `jar AI 蓝图 N 份`。
+   - 验 jar：`unzip -l build/libs/early-warning-*.jar | grep ai_schematics`（或 7z/jar tf），新文件和 index.txt 都在。
+   - sealCores 只加密三个内核类，不碰 `.nbt`；它失败与本功能无关，按环境说明处理。
+6. 运行验证（隔离/复制实例，不碰三个整合包）：
+   - 先把实例 `ai_schematics/` 里同键的文件移走（否则磁盘优先，测不到 jar 版）。
+   - 开服看日志：`[radaraddon] bundled AI schematics added=N skipExisting=M`，N 应包含新蓝图。
+   - `/cai spawn <namespace> <name>` 能生成；DS 库里预览能显示外形。
+   - 报告分：编译通过 / 运行已验 / 运行待验。
+7. 部署照常：合入 `integrate-*` 后由 Grok 4.6 从 integrate 部署。部署后玩家实例**不需要**任何 `ai_schematics` 文件。
+
+移除：`python tools/ai/jar_ai_blueprint.py remove default-foo`（文件、清单、生成池行一起删；`--keep-pool` 保留池行）。
+
+## 已知事项
+- `default-rseji-AGM.nbt` 内部键是 `default:rsAGM`（文件名与键不一致，`check` 会 WARN）。生成池行 `default:rseji-AGM` 只有玩家文件夹自带该键才生效。
+  旧文件按约定不改；要修就由用户决定：`add` 一份 `--name rseji-AGM --replace` 改写键。
+- TAOV 不在本仓库编译依赖里可见源码；格式结论来自现有 10 份内置蓝图与 `DsBundledAiSchematics` 的反序列化调用（`SchematicKey/AISchematic.deserialize`）。
+- 蓝图是纯资源，不改 Registry ID / SavedData；不涉及网络协议。
