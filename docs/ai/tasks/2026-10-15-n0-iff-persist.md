@@ -3,7 +3,7 @@
 > 给执行者：第 3 段规则定死；读者接口（`get`/`isFriend`）签名一个字都不许改。每条"抢写/清码"路径都要有一个会失败的测试。
 > 零返工一次通过 +10；漏改一个写入点被审查抓到，按返工 −5；改读者签名按驳回 −5。
 
-- 状态：可开工（2026-10-15 Fable 返修复审通过）
+- 状态：**代码审查修后合**（2026-10-16 Opus；`n0-iff-persist@70f972e`，必改 4 处，执行者修后复审；须在 EW-07 合入后合）；未部署
 - 来源：[PL-003](../plans/PL-003-tacnet-20261015.md) N0（用户 2026-10-15 拍板：1.0 内热修）
 - 执行：Grok 4.7 / xhigh（本机写代码、纯函数测试、编译）（用户 2026-10-16：无 Sonnet/Haiku，改由 Grok）；游戏验证：Grok 4.6 / xhigh（部署后本机贴输出）
 - 准入：执行者能推送 GitHub；编译者能在 D:/5 `compileJava --offline` 并进游戏
@@ -120,3 +120,17 @@
 **审卡 2026-10-15 Fable 5.1：修后开工**（[记录](../reviews/2026-10-15-cards-r0-r3-n0-n1-k1-k3-fable.md)）。14 处写入点逐一对上，方向正确。中：玩家清码（`setByPlayer(0)` 删条目）后重进存档，方块自存旧码会经 `adopt` 规则 2 写回——改成写 `code=0` 墓碑、规则 1 按"已有条目（含 0）"判，加对应验收。低三条见记录。改完我看第 3 段 B。
 
 **返修复审 2026-10-15 Fable 5.1：通过，可开工**。清码墓碑、`adopt` 按已有条目判、验收 9 的演示都对。无保留意见。
+
+**代码审查 2026-10-16 Claude Opus 5.5 / 高：修后合。** 对象 `n0-iff-persist@70f972e`。
+1. **交付物**：提交与第 5 段一致。基线偏差：从 `cd17eec` 起（卡写 `b1008b4`，后代）——**接受**。`IffRegistry.set(` 无调用、读者签名与 `clamp`/`isFriend` 方法体未改、网络包未改、只新增存档名 `radaraddon_iff`，都核过。
+2. **验收**：1–3、5–9、grep 完成（子代理反例：adopt 改成码 0 删条目 → FAIL 2；清码改回删条目 → FAIL 9）；**4 部分**——`--demo-force` 只是脚本开关，把 `NavalFcSlewBridgeInner` 真改回强写后 case4 仍过，周期路径与开火路径都没被真实覆盖。编译采信第 6 段。游戏 ①②③ 待验（① 很可能失败，见必改③）。
+3. **测试**：`test_iff_registry.py` `PASS sources (15)` + `ALL PASS 9`。**三方试合**（`b581de5` + N0 + `ew07-g4-rework@b8ea680`）：无文字冲突；EW-07 在 `NavalFcSlewBridgeInner :160` 只加 `NavalFcPlotFxServer.clearAll()`，与 N0 的 adopt/setByPlayer 不重叠；合后 iff 9/9、EW-07 三测通过。
+4. **问题**
+   - **高（必改①）生产环境改码后同步全断**：我亲自核对——`IffShipDevices.java:56` 用 Mojmap 名 `getDeclaredField("visibleChunkMap")`，`build.gradle :75` 写明生产需要 SRG 名，EW-07 的 `LoadedChunkScan` 注释也写明这种写法生产必失败。只要 `player!=null` 就走到这里抛 `IllegalStateException`（码已写入之后），被 enqueueWork 吞掉：火控 SET_IFF 无确认、电台 `RadioNetOps.setIff` 的 publish/sync 全不执行、机载雷达刷新与广播不执行。测试用桩、开发环境 `setAccessible` 成功，都发现不了。改：改用 EW-07 的 `LoadedChunkScan.forEachLoadedChunk`（所以 **N0 在 EW-07 之后合**）；提示失败与改码本身隔离，提示异常不能中断同步。
+   - **高（必改②）开火路径把玩家改的码写回**：我亲自核对——`NavalFcSlewBridgeInner.java:2279-2281` 每次开火 `IffRegistry.setByPlayer(sl, own, board.iffCode, ...)`。玩家在雷达上改码或清码（墓碑）后、下一个 80 tick 前火控开火，旧码被权威写回，之后全船 adopt 旧码——正是本卡要修的 bug 2；还每发一次 setDirty + INFO 日志。第 2 段把这里归为"玩家改码"是判断错误。改：`board.iffCode = IffRegistry.adopt(...)` 或删掉这次写入；补"setByPlayer 后走开火路径，船码不变"的用例（真实调用路径，不是脚本开关）。
+   - **中（必改③）码 0 的方块跟不上船码**：CIWS 只有 `CiwsBlockEntity :303` 在 `iffCode!=0` 时周期 rebind、无 onLoad；搜索/跟踪/机载雷达的周期调用（`:303/:338/:384`）也要求码非 0。近防炮原为 0、雷达改 1234 后重启，近防炮仍显示 0，`:541` 的弹药 IFF 过滤仍按 0。改：周期调用去掉 `!=0` 条件（adopt 只查缓存），CIWS 补 onLoad。
+   - **中（必改④）`IffSavedData.Entry`（`:18`）是嵌套类**，却被每 tick 的 adopt/get 与 38 个读者用到，违反"tick 用的数据类型必须是顶层类"（工作经验有 `$` 类 CNF 记录）。抽成顶层 `IffEntry`。
+   - 中：`SetIffCodePacket.handle` 无距离检查，伪造包可把敌船码永久清成墓碑且不再被 80 tick 改回——EW-07 已给它加 `NetworkGuards.allowSensorC2S`，**N0 在 EW-07 之后合**即解决，合并时核对。
+   - 低：雷达界面主路径没有聊天提示（`SetIffCodePacket` 有 `sender`，可经新重载传入，须等必改①修好）；旧档首次加载同船方块码不一致时由加载顺序决定，写进运行待验说明；开火每发一行 INFO（必改②后消失）。
+   - 已核无问题：存档 `v=1`、旧档无数据为空表不抛、`load` 跳过 id 0；每维一份；`clearDimension` 只清缓存不清存档、停服各维卸载都清；无跨线程读写；`isFriend` 语义不变。
+5. **结论：修后合**。执行者 Grok 4.7 修必改①–④（①需先基于含 EW-07 的整合线，或在本分支先合入 EW-07 分支），复审一次；**合并顺序 EW-07 → N0**。

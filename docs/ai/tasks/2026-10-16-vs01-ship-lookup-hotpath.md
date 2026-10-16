@@ -3,7 +3,7 @@
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 > 零返工一次通过 +10 分（[scoreboard](../scoreboard.md)）。报告与事实不符、删验收、没推送说推送，扣分比返工重。
 
-- 状态：代码已推 `vs01-ship-lookup@f43cb5c`；**编译通过**；纯函数测试通过；游戏内 2/3/4/5 **运行待验**；未部署。审卡通过见第 8 段。
+- 状态：**代码审查修后合**（2026-10-16 Opus；`vs01-ship-lookup@f43cb5c`，必改 3 处，执行者修后复审）；游戏内 2–5 运行待验；未部署
 - 来源：用户 2026-10-16（借鉴外部模组 Bons and Furious 的 VS 查询优化思路；该模组 GPL-3.0，**只借思路、不抄代码**，见第 3 段"明确不做"）
 - 执行：Grok 4.7 / xhigh（本机）；允许替代：无
 - 准入：本机 `D:/5` 能 `compileJava --offline`、`reobfJar --offline`（含 sealCores）、能进游戏（单人 + 专用服各一次）、能推送 GitHub；能用 `javap` 读本机 VS `2.3.0-beta.10` jar；做不到不许接
@@ -217,3 +217,13 @@ ALL PASS
 
 非阻塞：`Long2ObjectOpenHashMap.clear()` 每 tick 一次是 O(容量)，比新建对象便宜，合规；`LookupStats` 用 `LongAdder` 本就线程安全，客户端线程也能计；验收 3 的"强制旧路径"要绕过预判但**仍可读 `POS_CACHE`**（预判不写缓存，缓存里只有反射结果），写进第 6 段说明即可；验收 4 的 spark 对比不设阈值，由审查者判断，合适。专用服 `ClientLevel` 禁区：预判在任何反射之前返回，不触碰。
 
+**代码审查 2026-10-16 Claude Opus 5.5 / 最高：修后合。** 对象 `vs01-ship-lookup@f43cb5c`，基线 `cd17eec` 与卡头一致。
+1. **交付物**：提交与第 5 段一致，只改第 6 段列的 6 个文件，调用方未动。第 6 段 javap 为删减片段，本机无 VS 2.3 jar，常数无法独立复核（按偏移推算 `-7000≤x<7001`、`3000≤z<7001`，自洽）。
+2. **验收**：1 部分（见必改③）；2 名义完成但**无效**（见必改①）；3/4/5 运行待验（命令与计数已接好）；6 合并树无冲突（`b581de5` 上 `merge-tree` 干净）。第 3 段 C/D/E 实现与设计一致：预判在 `isLiveMinecraftLevel` 之后、不写缓存；`vsApiResolved` 在 invoke 成功后置位；停服 `resetLookupHotpath`；`putIndexedChunk` 持续检查覆盖两处建索引。
+3. **测试**：`test_vs_shipyard_band` 分支与合并后全过；weapon_destruction 3142（合并后 3186）、drops 6、eo_weapons 72+4、radar_jam 通过。审查子代理另做 5 个变异（`floorDiv→/`、边界比较改向）都被测出。
+4. **问题**
+   - **高（必改①）启动自检永远通过**：我亲自核对——`installShipyardBand()` 在 `initLevelShipWorldAccess`（`VS2ReflectionHelper.java:156` 调用）里执行，此时 `present` 还没在 `:160` 置 true；自检用的 `isOfficialShipyardChunk :886` 第一行 `if(!isVS2Present())return false`，而 `init()` 因 `checked=true` 直接返回，于是 900 个样本里 VS 一方全是 false，`vs&&!ours` 不可能成立，日志恒为 `selftest ok samples=900`。常数抄错也抓不到，只剩"已加载船在带外"那道持续检查。改：自检直接 `m_isChunkInShipyardCompanion.invoke(vs2ChunkAllocator, cx, cz)`（或推迟到 `present=true` 之后首次查询时跑）；invoke 抛异常 = 自检失败并 `disable`；加正样本兜底（如 claim (0,5000) VS 必须答 true，否则停用）；补卡上要求的 ±100000/16 附近样本。
+   - **中（必改②）测试演示判断无效**：`test_vs_shipyard_band.py` 变异后测试若仍通过，返回串以 `DEMO_SHOULD_FAIL_BUT_PASSED` 开头、本身含 `FAIL`，`'FAIL' not in out` 为假，脚本照打 ALL PASS（子代理把变异换成空操作仍 ALL PASS）。改为判返回码或匹配具体失败行。
+   - **中（必改③）验收 1 漏一条**：没测"`configure` 之后 `disable` → 带外坐标返回 true"（把 `maybeShipyardChunk` 改成忽略 `on` 测试照过）。补用例。
+   - 低：`getLoadedShipManagingPos :1430-1440` 把原来同一个 try 的两次 invoke 拆开，ServerLevel 那次抛异常时 Level 重载的结果不经 `asLoadedServerShip` 直接返回——恢复原结构或也包一层。低：单人模式客户端线程的查询也计入 `LookupStats`；`selftest 200000` 在服务端线程同步跑会卡服——命令说明里写明，验收 4 前先 `vslookup reset`。
+5. **结论：修后合**。执行者 Grok 4.7 补一个提交修①②③（低项可顺手），复审一次后合整合线；游戏内 2 的自检日志在修好①之后才有意义。

@@ -3,7 +3,7 @@
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 > 零返工一次通过 +10 分（[scoreboard](../scoreboard.md)）。报告与事实不符、删验收、没推送说推送，扣分比返工重。
 
-- 状态：可开工（2026-10-15 Fable 审卡通过）
+- 状态：**代码审查修后合**（2026-10-16 Opus；`ew10-munition-stress@808c3cb`，必改 3 处，执行者修后复审）；封存失败为环境原因（见第 8 段）；未部署
 - 来源：[PL-001](../plans/PL-001-review-20261015.md) #10；正式化旧卡 [G1](2026-10-14-cr-g1-munition-stress.md) 的第 0 步与场景 1–2（G1 场景 3–6 不在本卡）
 - 执行：Grok 4.7 / xhigh（本机，碰存档读数）（用户 2026-10-16：无 Sonnet/Haiku，改由 Grok）；允许替代：无
 - 准入：执行者能推送 GitHub、能在检出根目录用 JDK 17 跑 `python3 tools/ai/test_munition_*.py`；`compileJava --offline` / `reobfJar --offline`（含 sealCores）执行者在本机 `D:/5` 自己跑，输出贴第 6 段。做不到不许接
@@ -172,3 +172,14 @@ Exception in thread "main" java.lang.AssertionError: dud exclusive
 ## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）
 
 **审卡 2026-10-15 Fable 5.1：通过，可开工**（[记录](../reviews/2026-10-15-cards-ew08-ew10-ew11-fable.md)）。命令现状、接管条件、`MunitionSavedData.records` 是运行时活表（停服时读到的就是内存态，与存盘只差"未终止"过滤）、`generation+1`、租约常数全部核实。齐射不自动开开关、失败带堆栈，正好补 EW-07 D5/D6。第 7 段 `ServerStoppingEvent` 顺序由执行者核实的写法正确。
+
+**代码审查 2026-10-16 Claude Opus 5.5 / 高：修后合。** 对象 `ew10-munition-stress@808c3cb`，基线 `b581de5`（卡写 `b1008b4`，执行者已申报；前者为后者后代）——**接受**。
+1. **验收**：A1 完成（审查环境 `PASS 1572 / ALL PASS`；`--demo count`、`--demo exclusive` 失败行与第 6 段一致；编译真实类）；A2 完成（14 个现有脚本分支与 `b581de5` 计数完全相同：client_fx 141、farflight 17、final 47、g2_boundary 18、g2_core 9186、g3 35、g4_core 9408、g4_runtime 19、kernel 73841、registry 65、runtime 70、spatial 170038、sync_policy OK、terrain 173）；A3 相对 `b581de5` 六个禁碰文件 diff 为空（相对 `b1008b4` 的 `MunitionNetwork` 1 行来自 EW-01，非本卡）；`MunitionEvents` 只动 commands，`reset_metrics` 多清齐射失败计数——轻微越界，已申报，接受；A4 完成（每 tick ≤25 发、空队列直接返回、静态状态停服清）；A5 未达成——**环境原因**；B 运行待验。
+2. **sealCores 失败根因（我亲自核对）**：整合线 `seal/SealLoad.java` 写死的旧钥匙 SHA-256 前 8 位 `555c3802`；执行者本机封存工具已是 EW-14 的新钥匙（`c1cd4be4`），EW-14 未合整合线，GCM 校验 `AEADBadTagException: Tag mismatch` 必然失败。本分支未碰 `build.gradle`、`seal/`、三个 `*Work` 类，新类都在 `munition/stress` 且无内部/匿名类；N0 卡第 6 段在另一分支报了同样失败。**不是本分支问题**；但整合线部署前必须先定钥匙：EW-14 合入，或用旧工具封存——交 EW-14 审查与 Grok 4.6 部署卡。
+3. **问题**
+   - **中（必改①）存档核对文件坏了会每次开档崩溃**：`MunitionSaveCheckEvents.started :90-119` 只 `catch (IOException)`，`MunitionSaveCheck.fromCsv`（`:102`）对截断/改表头的 CSV 抛 `IllegalArgumentException`/`NumberFormatException`，从 `ServerStartedEvent` 冒出；改名在比较之后，坏文件留着，同一存档每次打开都崩。停服写文件失败（`:82-84` 抛 `IllegalStateException`）也会出崩溃报告。改：捕获全部异常、带堆栈打 error、`lastLine` 写一行 MUNSAVE 错误说明、坏文件改名 `-bad-<时间戳>`（不是吞异常）。
+   - **中（必改②）存档文件夹名恒为 "world"**：`:270-275` 对 `getWorldPath(LevelResource.ROOT)`（1.20.1 返回 `…/saves/<名字>/.`）取文件名得 "."，被映射成 "world"；A 存档布防后开 B 存档会拿 A 的 before.csv 比较并消耗掉。改 `root.toAbsolutePath().normalize().getFileName()`；实测验收里写明两存档切换的检查。（返回值形式据 MC 源码记忆，执行者实测确认。）
+   - **中（必改③）测试只能在执行者机器上跑**：`tools/ai/test_munition_stress.py:24-25` 写死 `C:/Program Files/BellSoft/...`，违反本卡准入"检出根目录 JDK 17 可跑"。照 `test_munition_kernel.py:203-210` 按 `--jdk`、`JAVA_HOME`、`which javac` 查找。
+   - 低：`MunitionStatLine :75-83` 未知 kind（≥6）只加 total 不加任何 k，和不再相等且无提示——加 `kOther` 或遇到即报；`salvoFailed` 被下一次齐射与 `reset_metrics` 清零的语义写进卡。
+   - 已核无问题：齐射朝向符号与 `MunitionRuntime.adopt` 一致；`setOwner` 在 `addFreshEntity` 前；无新 SavedData 键与 `setDirty`；协议仍 `"6"`；status 原有中文行未改。
+4. **结论：修后合**。执行者 Grok 4.7 修必改①–③，复审一次后合整合线；整合线部署的封存钥匙问题随 EW-14 处理。
