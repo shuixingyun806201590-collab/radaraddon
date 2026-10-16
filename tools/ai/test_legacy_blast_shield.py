@@ -53,6 +53,8 @@ public class BlockPos {
  private final int x,y,z;
  public BlockPos(int x,int y,int z){this.x=x;this.y=y;this.z=z;}
  public int getX(){return x;} public int getY(){return y;} public int getZ(){return z;}
+ public boolean equals(Object o){return o instanceof BlockPos p && x==p.x && y==p.y && z==p.z;}
+ public int hashCode(){return (x*31+y)*31+z;}
  public static BlockPos containing(Vec3 p){return new BlockPos((int)Math.floor(p.x),(int)Math.floor(p.y),(int)Math.floor(p.z));}
  public static BlockPos containing(double x,double y,double z){return new BlockPos((int)Math.floor(x),(int)Math.floor(y),(int)Math.floor(z));}
 }''',
@@ -119,8 +121,8 @@ public record WorldShipRayHit(Vec3 location, boolean missed, BlockPos blockPos) 
  public boolean miss(){return missed;}
 }''',
 'com/yourname/radaraddon/vs2/WorldShipRayClip.java': '''package com.yourname.radaraddon.vs2;
-import java.util.*; import net.minecraft.world.level.Level; import net.minecraft.world.phys.Vec3;
-/** Test double: grid DDA. A cell in SOLID blocks the ray. The start cell is not a hit. */
+import java.util.*; import net.minecraft.core.BlockPos; import net.minecraft.world.level.Level; import net.minecraft.world.phys.Vec3;
+/** Test double: grid DDA. A cell in SOLID blocks the ray. The start cell is not a hit. The hit names that first cell. */
 public final class WorldShipRayClip {
  public static final Set<String> SOLID=new HashSet<>();
  private WorldShipRayClip(){}
@@ -128,9 +130,10 @@ public final class WorldShipRayClip {
  public static void solid(int x,int y,int z){SOLID.add(x+","+y+","+z);}
  public static WorldShipRayHit clip(Level level, Vec3 from, Vec3 to, long skipShipId){
   if(from==null||to==null) return new WorldShipRayHit(to, true);
-  return new WorldShipRayHit(to, !blocked(from,to));
+  BlockPos cell=firstSolid(from,to);
+  return cell==null ? new WorldShipRayHit(to, true) : new WorldShipRayHit(to, false, cell);
  }
- static boolean blocked(Vec3 from, Vec3 to){
+ static BlockPos firstSolid(Vec3 from, Vec3 to){
   double dx=to.x-from.x, dy=to.y-from.y, dz=to.z-from.z;
   int x=(int)Math.floor(from.x), y=(int)Math.floor(from.y), z=(int)Math.floor(from.z);
   int stepX=dx>0?1:dx<0?-1:0, stepY=dy>0?1:dy<0?-1:0, stepZ=dz>0?1:dz<0?-1:0;
@@ -140,13 +143,13 @@ public final class WorldShipRayClip {
   double tDeltaZ=stepZ==0?Double.POSITIVE_INFINITY:Math.abs(1.0/dz);
   for(int i=0;i<64;i++){
    if(tMaxX<tMaxY){
-    if(tMaxX<tMaxZ){ if(tMaxX>1) return false; x+=stepX; tMaxX+=tDeltaX; }
-    else { if(tMaxZ>1) return false; z+=stepZ; tMaxZ+=tDeltaZ; }
-   }else if(tMaxY<tMaxZ){ if(tMaxY>1) return false; y+=stepY; tMaxY+=tDeltaY; }
-   else { if(tMaxZ>1) return false; z+=stepZ; tMaxZ+=tDeltaZ; }
-   if(SOLID.contains(x+","+y+","+z)) return true;
+    if(tMaxX<tMaxZ){ if(tMaxX>1) return null; x+=stepX; tMaxX+=tDeltaX; }
+    else { if(tMaxZ>1) return null; z+=stepZ; tMaxZ+=tDeltaZ; }
+   }else if(tMaxY<tMaxZ){ if(tMaxY>1) return null; y+=stepY; tMaxY+=tDeltaY; }
+   else { if(tMaxZ>1) return null; z+=stepZ; tMaxZ+=tDeltaZ; }
+   if(SOLID.contains(x+","+y+","+z)) return new BlockPos(x,y,z);
   }
-  return false;
+  return null;
  }
  static double next(double o,double d,int step){
   if(step==0||d==0) return Double.POSITIVE_INFINITY;
@@ -217,6 +220,25 @@ public class LegacyBlastShieldTest {
   check(wall==0f, "full wall -> 0, got "+wall);
   check(half>0f && half<1f, "lower wall -> between 0 and 1, got "+half);
  }
+ static void blockStillThere(){
+  Entity e=new Entity(); e.box=new AABB(4,64,0, 4.6,65.95,.6);
+  ServerLevel level=new ServerLevel();
+  WorldShipRayClip.clear();
+  WorldShipRayClip.solid(0,64,0);
+  LegacyBlastShield.BlockCenter aim=LegacyBlastShield.centerOfBlock(level, 0, 64, 0);
+  check(aim!=null && near(aim.point(), .5, 64.5, .5), "block center is the world centre of the cell");
+  check(aim.ignore()!=null && aim.ignore().equals(new BlockPos(0,64,0)), "ignore cell is the block itself");
+  float open=LegacyBlastShield.seen(level, aim.point(), e, aim.ignore());
+  float bare=LegacyBlastShield.seen(level, aim.point(), e);
+  System.out.println("block still there open="+open+" withoutIgnore="+bare);
+  check(open>0f, "block still there, open entity seen="+open);
+  check(bare==0f, "same block without the ignore cell hides everyone, got "+bare);
+  for(int y=63;y<=67;y++) for(int z=-1;z<=2;z++) WorldShipRayClip.solid(2,y,z);
+  float wall=LegacyBlastShield.seen(level, aim.point(), e, aim.ignore());
+  System.out.println("block still there wall="+wall);
+  check(wall==0f, "wall between the block and the entity seen="+wall);
+  WorldShipRayClip.clear();
+ }
  static void snapshots(){
   ServerLevel level=new ServerLevel(); level.time=100; level.solidAtOrigin=false;
   Entity e=new Entity(); e.pos=new Vec3(-2,.5,.5);
@@ -253,7 +275,7 @@ public class LegacyBlastShieldTest {
   check(!(shield.x==0 && shield.y==0 && shield.z==0), "refine actually left the integer corner");
  }
  public static void main(String[] args){
-  samples(); occlusion(); snapshots();
+  samples(); occlusion(); blockStillThere(); snapshots();
   System.out.println("PASS "+checks+" legacy blast shield assertions");
  }
 }
@@ -405,6 +427,11 @@ def source_contract():
             ifs = enclosing_ifs(body, at)
             if any('s > 0' in cond for cond in ifs):
                 raise AssertionError(rel + ' camera shake was gated by seen')
+        if rel.startswith('bread/procedures/FireBomb'):
+            if 'center(_fxSl, null,' in body:
+                raise AssertionError(rel + ' still aims with center(_fxSl, null,')
+            if 'centerOfBlock' not in body:
+                raise AssertionError(rel + ' does not call centerOfBlock')
         rows.append((rel, line_of(text, seen_at), scale_line))
     print('source contract: 21 loops call seen, hurt goes through scale')
     for rel, seen_line, hurt_line in rows:

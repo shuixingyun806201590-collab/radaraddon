@@ -9,6 +9,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
+import javax.annotation.Nullable;
+
 /**
  * FX-03: how much of a living target the old blast loops can see. Pure samples and scale;
  * the ray test is the only level read. No remembered state.
@@ -30,8 +32,29 @@ public final class LegacyBlastShield {
         return BlastWorldPoint.worldOrNull(level, raw);
     }
 
+    /**
+     * Block-entry blasts have no projectile, so there is no face snapshot. Aim at the block
+     * centre in world space, and name that block as the cell a ray may end inside.
+     */
+    public static BlockCenter centerOfBlock(ServerLevel level, double x, double y, double z) {
+        if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)) return new BlockCenter(null, null);
+        BlockPos ignore = BlockPos.containing(x, y, z);
+        if (level == null) return new BlockCenter(null, ignore);
+        Vec3 local = new Vec3(ignore.getX() + 0.5, ignore.getY() + 0.5, ignore.getZ() + 0.5);
+        return new BlockCenter(BlastWorldPoint.worldOrNull(level, local), ignore);
+    }
+
     /** 0 when nothing is visible, 1 when every sample reaches {@code center}. */
     public static float seen(ServerLevel level, Vec3 center, Entity entity) {
+        return seen(level, center, entity, null);
+    }
+
+    /**
+     * Same as {@link #seen(ServerLevel, Vec3, Entity)}. A ray whose first hit is {@code ignore}
+     * still counts as visible: the aim point sits inside that cell, so hitting it means the
+     * path in front was clear.
+     */
+    public static float seen(ServerLevel level, Vec3 center, Entity entity, @Nullable BlockPos ignore) {
         if (level == null || center == null || entity == null) return 0f;
         AABB box = entity.getBoundingBox();
         if (box == null) return 0f;
@@ -42,10 +65,13 @@ public final class LegacyBlastShield {
         for (int i = 0; i < n; i++) {
             Vec3 from = new Vec3(pts[i * 3], pts[i * 3 + 1], pts[i * 3 + 2]);
             WorldShipRayHit hit = WorldShipRayClip.clip(level, from, center, 0L);
-            if (hit != null && hit.miss()) visible++;
+            if (hit != null && reaches(hit, ignore)) visible++;
         }
         return visible / (float) n;
     }
+
+    /** World aim point, plus the block cell a ray is allowed to hit first. */
+    public record BlockCenter(@Nullable Vec3 point, @Nullable BlockPos ignore) {}
 
     /** Up to 27 points on the box, each axis clamped to 2..3, pulled 0.05 in from the faces. */
     public static double[] samples(double minX, double minY, double minZ, double maxX, double maxY, double maxZ) {
@@ -72,6 +98,12 @@ public final class LegacyBlastShield {
     public static double scale(double amount, float seen) {
         if (!(seen > 0f) || !Double.isFinite(amount)) return 0;
         return amount * seen;
+    }
+
+    private static boolean reaches(WorldShipRayHit hit, BlockPos ignore) {
+        if (hit.miss()) return true;
+        BlockPos pos = hit.blockPos();
+        return ignore != null && pos != null && pos.equals(ignore);
     }
 
     private static Vec3 faceCenter(ServerLevel level, Entity source, Vec3 submitted) {
