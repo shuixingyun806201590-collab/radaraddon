@@ -1,0 +1,124 @@
+# TEST-01 无人值守游戏测试：专用服场景执行器 + 多实例并行
+
+> 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
+> 报告与事实不符、删验收、没推送说推送，扣分比返工重。
+
+- 状态：草稿（2026-10-16 Opus 写），待 Fable 审卡
+- 来源：用户 2026-10-16："Grok 控制电脑进游戏测试，鼓励，但太笨、只能同时测一个、还抢鼠标"。目标是游戏内验收不再靠键鼠注入
+- 执行：Grok 4.7 / xhigh（本机，要装服务端、开多实例）；允许替代：无
+- 准入：本机 `D:/5` 能 `compileJava --offline`、`reobfJar --offline`（含 sealCores）；能装 Forge 1.20.1-47.3.32 服务端；有 Python 3；能推送 GitHub；做不到不许接
+- 审查：审卡 Claude Fable 5.1 / 最高；代码审查 Claude Opus 5.5 / 高（不是执行会话，写卡人可审）；专责验收：无
+- 基线：`integrate-20261014@03d7cca`｜分支名：`test01-testkit`
+- 部署：本卡不部署到三包；测试服是独立目录。合整合线后，以后各卡的游戏内验收优先写成本卡的场景
+- 相关技术卡：[TK-001](../../../工作经验/tech/TK-001-vs-shipyard-blast.md)（第一批场景就是它的回归）
+- 不许碰：任何玩法逻辑与数值；Registry ID、NBT、SavedData、网络协议；三个整合包目录（测试服只从它们**复制** mods，不改原目录）；玩家正常游戏能用到的任何命令
+
+## 1 目标与玩家可见结果
+玩家看不到任何变化（测试功能默认关闭）。对开发流程的效果：
+- Grok 跑 `python tools/ai/game_test.py run <场景…> --parallel 2`，脚本在后台起 2 个**无窗口的专用服**，各自加载一份存档副本，按场景文件生成船、发射抛射物、等若干拍、检查断言，结果写成 JSON 并汇总成一张表。
+- 全程不开游戏窗口、不碰鼠标键盘，用户照常用电脑。
+- 第一批场景覆盖 EW-03（打船掉块）的四步，以后新卡的游戏内验收直接写成场景。
+
+## 2 已证事实（基线 `integrate-20261014@03d7cca`）
+- Grok 之前进游戏靠键鼠注入，R6 卡第 6 段记录"进游戏后键鼠注入无效，无法开关创造栏/开容器/切语言"，6a/b/d/e/f 只能写"运行待验"。
+- 本机离线 `runServer` 缺 `srgutils-0.4.11`（份一第 2 步在修）；本卡**不依赖 Gradle 运行任务**，测试服用真正的 Forge 服务端安装 + 整合线打出的 jar。
+- 已有诊断命令可直接当观测点：`/radar_destruction status`（`jobs`、`applied`）、`/radar_diag shipdamage <id>`、`/radar_diag kernel`；`[weapon-destruction]` 每次事件一行日志（TK-001）。
+- 已有命令都用 `Commands.literal(...)` 在各自的 `*Commands` 类里注册（例：`diag/RadarDiagCommands.java:32`、`arena/ArenaCommands.java:49`）。
+- 本模组查船/施力唯一入口是 `vs2/VsPhysics`（`.cursor/rules/vs-physics.mdc`）：冻船 `setStatic`、施力 `applyDeltaV`/`applyForce`、查船 `shipAt`/`shipById`。
+- 整合包里有大量纯客户端模组（Embeddium、Oculus、Distant Horizons 等，见 10-16 海猴崩溃报告的模组表），不能原样放进专用服。
+- EW-11（AI 基准测试）有自己的 `bench/` 包和 `/radar_bench` 竞技场命令，专测 AI 对战；本卡是通用测试框架，两者不合并（第 7 段）。
+
+## 3 设计（定死）
+
+### A 开关（新包 `com.yourname.radaraddon.testkit`，全部顶层类）
+- `TestkitGate`：`static boolean enabled()` = JVM 参数 `-Dradaraddon.testkit=true`。**没有这个参数时，`/ew_test` 命令根本不注册**；有参数时命令需要权限等级 4。发行包默认没有参数，玩家用不到。
+
+### B 场景文件（`.properties` 风格的纯文本，一行一步）
+- 位置：仓库 `tools/ai/testkit/scenarios/*.scn`；脚本启动时把需要的场景复制到测试服的 `ew_test/scenarios/`。
+- 头部键：`name=`、`seed=`、`timeout_ticks=`（整场上限，默认 6000）、`phases=`（默认 1；2 表示中间要重启服务器，见 E）。
+- 步骤（`step.<序号>=<动词> <参数…>`，按序号顺序执行）：
+  - `ship <别名> box <dx> <dy> <dz> <方块id> at <x> <y> <z>`：在世界坐标放一个实心方块盒并组成 VS 船，别名记下船 id。
+  - `shell <别名> <方块id>`：把该船最外一层换成指定方块（用来测 Copycats 薄壳等）。
+  - `freeze <别名>` / `unfreeze <别名>`：`VsPhysics.setStatic`。
+  - `push <别名> <vx> <vy> <vz>`：`VsPhysics.applyDeltaV`，给船一个世界速度（格/秒），用来测"活船"。
+  - `wait <拍数>`；`wait_ready <别名> <最多拍数>`：等船已加载、区块就绪、物理在跑（`shipById` 非空且连续 20 拍坐标有效），超时算该场景失败并写原因。
+  - `fire <实体id> from <x> <y> <z> vel <vx> <vy> <vz> [nbt <SNBT>] [aim <别名> <bx> <by> <bz>]`：生成抛射物实体并给速度；`aim` 表示速度方向自动指向该船的船体格 (bx,by,bz) 当前的世界位置（速度大小取 `vel` 的模）。抛射物要被"武装"才会在碰撞时触发，所需的 NBT/标记由执行者查 `BreadMissileVsSafety` 等现有代码确认，写进第 6 段和场景注释。
+  - `cmd <命令>`：以服务器身份执行一条命令（输出写进结果的 `log` 字段）。
+  - `mark <名字>`：把当前观测值存成快照，供后面的断言算差值。
+  - `assert <指标> <运算> <值> [since <快照名>]`：见 C。
+- 解析失败（未知动词、参数个数不对、序号重复）在开跑前就报错，不进游戏逻辑。
+
+### C 观测指标（`TestMetrics`，只读）
+- `destruction.jobs`、`destruction.applied`：读 `WeaponDestructionService` 已有的计数（和 `/radar_destruction status` 同源）。
+- `ship.<别名>.exists`（0/1）、`ship.<别名>.blocks`（船上非空气方块数，只数已加载区块）、`ship.<别名>.speed`（格/秒）。
+- `air.<别名>.<bx>.<by>.<bz>`：船体格 (bx,by,bz)（相对盒子最小角）现在是否空气（0/1）；`air.world.<x>.<y>.<z>` 同理用于地面。
+- `log.<键>`：本场景开始后日志里出现某个关键字的次数，关键字在场景头部用 `log.<键>=<子串>` 声明（例：`log.wd=[weapon-destruction]`）。
+- 运算：`== != > >= < <=`；`since <快照>` 表示用"当前值 − 快照值"比较。
+
+### D 执行器（`TestScenarioRunner`，服务端 tick 驱动）
+- `/ew_test run <场景名> [phase]`：加载场景，在服务器 tick 事件里逐步执行（一拍最多推进一个非等待步骤），同一时刻一个服务器只跑一个场景。
+- `/ew_test status`、`/ew_test abort`。
+- 结束（全部步骤完成、断言失败、超时、或抛异常）时写结果文件 `ew_test/results/<场景名>-p<阶段>-<时间戳>.json`：`scenario`、`phase`、`result`（PASS/FAIL/TIMEOUT/ERROR）、`assertions[]`（名字、指标、运算、期望、实际、是否通过）、`ticks`、`build`（`Early Warning … build=` 那一行）、`mspt_avg`、`error`（异常堆栈前 20 行）、`log`（`cmd` 输出）。然后在控制台打一行 `EW_TEST_DONE <结果文件路径>`，供脚本识别。
+- 场景里生成的船和实体，结束时一律清理（`discard` / VS 删船），除非场景头部写 `keep=true`。
+
+### E 启动脚本 `tools/ai/game_test.py`（Python 3，只用标准库）
+- `prepare --base <目录> --from-pack <整合包目录> --jar <early-warning jar>`：一次性建"基础服务端"：
+  - Forge 1.20.1-47.3.32 服务端（`installer --installServer`）；
+  - 从整合包 `mods/` **复制**（不改原目录）服务端能用的模组，排除名单放 `tools/ai/testkit/server_mods_exclude.txt`（执行者先启动一次，按崩溃报错逐个补名单；名单和每条的排除理由写第 6 段）；
+  - 放入指定的本模组 jar；`server.properties`：`online-mode=false`、`level-type=flat` 或指定存档、`spawn-protection=0`；`eula.txt` 写 `eula=true` 前在第 6 段注明这是用户本机测试用途；
+  - 生成一张固定的测试存档模板（海面附近平坦区域），存在 `<base>/world_template/`。
+- `run <场景…> [--parallel N] [--keep]`：
+  - 每个并行槽复制一份实例目录：`mods/` 和服务端库用**硬链接**，`world/` 从模板完整复制，`server.properties` 端口各不相同；
+  - JVM 参数：`-Xmx6G -Dradaraddon.testkit=true`（`--xmx` 可改）；无窗口启动（`nogui`），通过标准输入发命令；
+  - 等日志里出现服务器启动完成，再发 `/ew_test run <场景>`；等 `EW_TEST_DONE`；`phases=2` 的场景先 `stop`、重新启动同一实例、再发 `run <场景> 2`；
+  - 进程异常退出：收集 `crash-reports/` 最新一份，结果记 CRASH；
+  - 默认 `--parallel 2`，上限 3（32 GB 内存）；每个槽跑完一个场景就换下一个，全部完成后打印汇总表（场景、阶段、结果、耗时、失败断言），并写 `ew_test_summary.json`；
+  - 不加 `--keep` 时删掉实例目录（只删脚本自己建的目录，删除前检查路径在 `<base>/instances/` 下）。
+- 脚本不碰三个整合包目录，不碰用户的 `.minecraft` 存档。
+
+### F 第一批场景（`tools/ai/testkit/scenarios/`）
+对应 EW-03 第 2–5 步（只是把人工步骤换成脚本，EW-03 卡本身不改）：
+- `ew03_ground.scn`：地面投放一个 `Bombtanshe` 实体 → `destruction.applied` 增加、`destruction.jobs` 最终 = 0、`air.world.*` 抽查落点格变成空气。
+- `ew03_frozen_ship.scn`：铁块盒船 9×5×15，`freeze`，侧面和甲板各 `fire` 一发 → 被击格变空气、`ship.<别名>.blocks` 减少、`log.wd` ≥ 2。
+- `ew03_moving_ship.scn`：同样的船 `push` 到 10 格/秒，`aim` 侧面 → 同上（TK-001 回归：活船也开洞）。
+- `ew03_reload.scn`（`phases=2`）：第 1 阶段命中后马上结束；重启后第 2 阶段 `wait 100` → `destruction.jobs == 0`。
+
+### 明确不做
+- 不做客户端画面检查（截图、界面、HUD）：那是 TEST-02。
+- 不改 EW-11 的 `bench/` 和 `/radar_bench`。
+- 不改任何玩法代码；场景里发现的玩法问题写第 6 段，交对应卡。
+- 不提交测试服二进制、模组 jar、存档到仓库（只提交脚本、排除名单、场景文件）。
+
+## 4 验收（不许删改；要改先在卡上申请）
+1. **开关**：不带 `-Dradaraddon.testkit=true` 启动测试服，`/ew_test` 返回"未知命令"（贴控制台原文）；带参数时权限等级 < 4 的执行者被拒。
+2. **解析**（纯测试）：`tools/ai/test_testkit_scenario.py` 编译真实的场景解析类：合法场景逐步解析正确；未知动词、参数个数错、序号重复各报一条明确错误；**演示**：把"序号重复"检查删掉后对应断言失败。
+3. **单场景**：`game_test.py run ew03_frozen_ship` 跑出 PASS 的结果 JSON（贴全文）。
+4. **会失败**：复制一份 `ew03_frozen_ship.scn`，把某条断言改成不可能成立的值，跑出 FAIL，JSON 里能看到期望值和实际值（贴出来）。
+5. **并行**：`run ew03_ground ew03_frozen_ship ew03_moving_ship ew03_reload --parallel 2` 跑完，贴汇总表和总耗时；两个实例同时运行期间截一张任务管理器（两个 java 进程）。期间**不打开任何游戏窗口**。
+6. **重启阶段**：`ew03_reload` 两个阶段都有结果文件，第 2 阶段 `destruction.jobs == 0`。
+7. **崩溃识别**：用一个故意抛异常的场景（例如 `cmd` 一个会让测试命令抛出的参数，或单独加一个仅测试用的 `crash` 动词，只在开关打开时可用）验证脚本把它记成 ERROR 或 CRASH，并附上堆栈或崩溃报告路径。
+8. **不碰原目录**：跑完后三个整合包的 `mods/` 和存档目录修改时间不变（贴 `dir` 前后对比），实例目录已清理。
+9. **文档**：`AGENTS_DEV_ENV.md` 新增一节"无人值守游戏测试"（怎么 prepare、怎么 run、场景怎么写、结果在哪），不超过 30 行；`workspace.py check` 通过。
+10. 编译：`compileJava --offline` 与 `reobfJar --offline`（含 sealCores）末几行；`merge-tree` 对整合线无冲突。
+
+## 5 自检（交付前逐条勾）
+- [ ] 已推送，提交号：
+- [ ] 编译通过（命令 + 输出末几行）
+- [ ] 相关测试全跑，各自通过数；失败照实写
+- [ ] 回归测试在旧代码上失败（贴输出）
+- [ ] 无吞异常；执行器状态在停服时清理
+- [ ] 协议 / 存档键 / 注册 ID：未改
+- [ ] 与整合线冲突文件（`git merge-tree --write-tree origin/integrate-* HEAD`）
+- [ ] 测试命令在没有开关时不注册
+- [ ] 仓库里没有二进制、jar、存档
+
+## 6 结果（执行者填）
+
+## 7 风险与未知
+- **组船方式**：VS 2.3.0-beta.10 里用代码把方块组成船的接口未核（候选：本模组蓝图出库用的组船路径，或 VS 的 `ShipAssemblyKt`）。执行者用 `javap` 核签名，选一种，写第 6 段；两种都不行就停下写第 7 段，不要用模拟键鼠去点 VS 的组装器。
+- **抛射物武装条件**：bread 抛射物要满足 `BreadMissileVsSafety.isArmed` 等条件才在碰撞时触发，具体 NBT 需执行者查代码确认。
+- **服务端模组清单**：TAOV、VS、CBC 等是否全部能在专用服加载，要实测；有模组只能客户端用而本模组依赖它的，写第 7 段。
+- **和 EW-11 的关系**：EW-11 的竞技场基准测试以后可以改成用本卡的脚本批量跑，本卡不做。
+- 后续第二批场景：EW-06（保险，需要假玩家当船主和攻击者）、FX-02 的入射方向用例、OP-01 背面效果、K2 游戏内检查 d/e。
+
+## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）
