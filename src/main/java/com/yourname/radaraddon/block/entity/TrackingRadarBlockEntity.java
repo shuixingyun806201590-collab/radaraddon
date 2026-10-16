@@ -2,8 +2,6 @@ package com.yourname.radaraddon.block.entity;
 
 import com.yourname.radaraddon.DataLinkRegistry;
 import com.yourname.radaraddon.IffRegistry;
-import com.yourname.radaraddon.JammingRegistry;
-import com.yourname.radaraddon.ew.EwJamEval;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.RadarBand;
 import com.yourname.radaraddon.RadarRegistry;
@@ -106,6 +104,9 @@ public class TrackingRadarBlockEntity extends BlockEntity implements MenuProvide
     /** 锁稳度 0–1（结算/视场/干扰/距离） */
     private float trackQuality = 0f;
     private boolean jamHint = false;
+    private transient com.yourname.radaraddon.sensor.RadarJamVerdict lastJam =
+            com.yourname.radaraddon.sensor.RadarJamVerdict.NONE;
+    private transient boolean lastTargetBurn;
     private float lastSyncedEchoProgress = -1f;
 
     private int iffCode = 0;
@@ -345,13 +346,11 @@ public class TrackingRadarBlockEntity extends BlockEntity implements MenuProvide
             entity.syncFromDataLink((ServerLevel) level);
         }
 
-        if (entity.lockedShipId != 0) {
-            if (level instanceof ServerLevel slDrop) {
-                long ownDrop = ScanContext.ownShipId(slDrop, pos);
-                Vec3 rp = VsShipCache.getRadarWorldPos(slDrop, pos);
-                if (com.yourname.radaraddon.ew.AiGroundEwIndex.isJammed(slDrop, ownDrop, rp)) {
-                    entity.unlock();
-                }
+        if (entity.lockedShipId != 0 && level instanceof ServerLevel slDrop) {
+            entity.refreshJam(slDrop, ScanContext.forTracking(entity, slDrop, pos));
+            if (com.yourname.radaraddon.sensor.RadarJamRules.lockState(entity.getLastJam())
+                    == com.yourname.radaraddon.sensor.JamLockState.BLIND) {
+                entity.unlock();
             }
         }
         if (entity.lockedShipId != 0) {
@@ -592,19 +591,12 @@ public class TrackingRadarBlockEntity extends BlockEntity implements MenuProvide
                 return;
             }
 
-            // 压制束内：雪花必出；高接近率 HDN 保锁不脱，低接近率脱锁
-            EwJamEval jam = EwJamEval.at(level, radarPos, Vec3.ZERO);
-            boolean burnThrough = jam.hdn || com.yourname.radaraddon.ew.EwBurnThrough.epGst(
-                    dist,
-                    com.yourname.radaraddon.ew.EwBurnThrough.closing(radarPos, aim, Vec3.ZERO, ship.vel()),
-                    com.yourname.radaraddon.ew.EwBurnThrough.man39(ship.vel())) < 0.28f;
-            boolean jammed = jam.inBeam && !jam.hdn
-                    || (!jam.inBeam && trackMode != TrackMode.STT && !burnThrough
-                    && JammingRegistry.isJamming(level, lockedShipId, radarPos, lockRange));
-            this.jamHint = jam.inBeam || jammed;
-            if (jam.inBeam && !jam.hdn) {
-                missCount += 3;
-            } else if (jammed) {
+            refreshJam(level, ctx);
+            lastTargetBurn = com.yourname.radaraddon.ew.EwBurnThrough.lockBurn(radarPos, aim, ship.vel());
+            com.yourname.radaraddon.sensor.JamLockState jamState =
+                    com.yourname.radaraddon.sensor.RadarJamRules.lockState(lastJam);
+            this.jamHint = com.yourname.radaraddon.sensor.RadarJamRules.anyJam(lastJam);
+            if (jamState == com.yourname.radaraddon.sensor.JamLockState.BEAM) {
                 missCount += 3;
             }
 
@@ -617,8 +609,9 @@ public class TrackingRadarBlockEntity extends BlockEntity implements MenuProvide
                 return;
             }
 
-            double effectiveFov = burnThrough ? 30.0 : FOV_HALF;
-            if (jam.inBeam && !jam.hdn) {
+            double effectiveFov = com.yourname.radaraddon.sensor.RadarJamRules.burnLamp(lastJam, lastTargetBurn)
+                    ? 30.0 : FOV_HALF;
+            if (jamState == com.yourname.radaraddon.sensor.JamLockState.BEAM) {
                 // keep missCount from jam
             } else if (Math.abs(angleDiff) > effectiveFov) {
                 missCount++;
@@ -629,7 +622,7 @@ public class TrackingRadarBlockEntity extends BlockEntity implements MenuProvide
             // 锁稳度：视场居中 + 距离适中 + 无干扰
             float fovQ = (float) Math.max(0, 1.0 - Math.abs(angleDiff) / effectiveFov);
             float rangeQ = (float) Math.max(0.2, 1.0 - dist / Math.max(1.0, lockRange));
-            float jamQ = jammed ? 0.35f : 1f;
+            float jamQ = com.yourname.radaraddon.sensor.RadarJamRules.suppressed(lastJam) ? 0.35f : 1f;
             float missQ = Math.max(0f, 1f - missCount / 3f);
             this.trackQuality = Math.max(0.05f, Math.min(1f, 0.25f * fovQ + 0.25f * rangeQ + 0.25f * jamQ + 0.25f * missQ));
             float manQ = com.yourname.radaraddon.radar.SearchEchoQuality.maneuverMul(ship.vel());
@@ -695,9 +688,12 @@ public class TrackingRadarBlockEntity extends BlockEntity implements MenuProvide
             if (tryDecoyUnlock(level, targetPos)) {
                 return;
             }
-            boolean burnThrough = com.yourname.radaraddon.ew.EwBurnThrough.epGst(dist, 0, false) < 0.28f;
-            if (trackMode != TrackMode.STT && !burnThrough
-                    && JammingRegistry.isJamming(level, lockedShipId, radarPos, lockRange)) {
+            lastTargetBurn = false;
+            refreshJam(level, ctx);
+            com.yourname.radaraddon.sensor.JamLockState ghostState =
+                    com.yourname.radaraddon.sensor.RadarJamRules.lockState(lastJam);
+            this.jamHint = com.yourname.radaraddon.sensor.RadarJamRules.anyJam(lastJam);
+            if (ghostState == com.yourname.radaraddon.sensor.JamLockState.BEAM) {
                 missCount += 3;
             }
             Vec3 toTarget = targetPos.subtract(radarPos);
@@ -707,8 +703,11 @@ public class TrackingRadarBlockEntity extends BlockEntity implements MenuProvide
                 lockSettleTicks--;
                 return;
             }
-            double effectiveFov = burnThrough ? 30.0 : FOV_HALF;
-            if (Math.abs(angleDiff) > effectiveFov) missCount++;
+            double effectiveFov = com.yourname.radaraddon.sensor.RadarJamRules.burnLamp(lastJam, false)
+                    ? 30.0 : FOV_HALF;
+            if (ghostState == com.yourname.radaraddon.sensor.JamLockState.BEAM) {
+                // keep missCount from the beam
+            } else if (Math.abs(angleDiff) > effectiveFov) missCount++;
             else missCount = 0;
             if (missCount >= 3) unlock();
             return;
@@ -762,7 +761,7 @@ public class TrackingRadarBlockEntity extends BlockEntity implements MenuProvide
                 tPos = ship.pos();
                 tVel = ship.vel();
                 dist = ship.pos().distanceTo(radarPos);
-                burnThrough = com.yourname.radaraddon.ew.EwBurnThrough.epGst(dist, 0, false) < 0.28f;
+                burnThrough = com.yourname.radaraddon.sensor.RadarJamRules.burnLamp(getLastJam(), lastTargetBurn);
                 tDx = ship.dx();
                 tDy = ship.dy();
                 tDz = ship.dz();
@@ -779,7 +778,6 @@ public class TrackingRadarBlockEntity extends BlockEntity implements MenuProvide
                         tPos = g.pos();
                         tVel = g.vel();
                         dist = tPos.distanceTo(radarPos);
-                        burnThrough = com.yourname.radaraddon.ew.EwBurnThrough.epGst(dist, 0, false) < 0.28f;
                         tDx = g.dx();
                         tDy = g.dy();
                         tDz = g.dz();
@@ -921,7 +919,7 @@ public class TrackingRadarBlockEntity extends BlockEntity implements MenuProvide
                 tPos = ship.pos();
                 tVel = ship.vel();
                 dist = ship.pos().distanceTo(radarPos);
-                burnThrough = com.yourname.radaraddon.ew.EwBurnThrough.epGst(dist, 0, false) < 0.28f;
+                burnThrough = com.yourname.radaraddon.sensor.RadarJamRules.burnLamp(getLastJam(), lastTargetBurn);
                 tDx = ship.dx();
                 tDy = ship.dy();
                 tDz = ship.dz();
@@ -938,7 +936,6 @@ public class TrackingRadarBlockEntity extends BlockEntity implements MenuProvide
                         tPos = g.pos();
                         tVel = g.vel();
                         dist = tPos.distanceTo(radarPos);
-                        burnThrough = com.yourname.radaraddon.ew.EwBurnThrough.epGst(dist, 0, false) < 0.28f;
                         tDx = g.dx();
                         tDy = g.dy();
                         tDz = g.dz();
@@ -969,6 +966,16 @@ public class TrackingRadarBlockEntity extends BlockEntity implements MenuProvide
                         com.yourname.radaraddon.radar.AntennaBindOps.Kind.FCR, boundAnt, antennaExclusive));
     }
 
+    public com.yourname.radaraddon.sensor.RadarJamVerdict getLastJam() {
+        return lastJam != null ? lastJam : com.yourname.radaraddon.sensor.RadarJamVerdict.NONE;
+    }
+
+    private void refreshJam(ServerLevel level, ScanContext ctx) {
+        Vec3 origin = ctx != null ? ctx.origin : VsShipCache.getRadarWorldPos(level, worldPosition);
+        lastJam = com.yourname.radaraddon.radar.SensorScanOps.jamVerdict(level,
+                com.yourname.radaraddon.radar.SensorScanOps.trackingQuery(level, origin, lockedShipId, ctx));
+    }
+
     public void lock(long shipId) {
         lock(shipId, null);
     }
@@ -981,15 +988,12 @@ public class TrackingRadarBlockEntity extends BlockEntity implements MenuProvide
                 return;
             }
         }
+        if (this.level instanceof ServerLevel slJamQ) {
+            refreshJam(slJamQ, ScanContext.forTracking(this, slJamQ, worldPosition));
+            if (com.yourname.radaraddon.sensor.RadarJamRules.suppressed(getLastJam())) return;
+        }
         if (this.level instanceof ServerLevel sl0 && AntennaIndex.findForConsole(sl0, worldPosition) == null) {
             return;
-        }
-        // v3.5：STT 不受干扰，直接锁；TWS 仍检查干扰
-        if (trackMode != TrackMode.STT && this.level instanceof ServerLevel sl) {
-            if (JammingRegistry.isJamming(sl, shipId,
-                    VsShipCache.getRadarWorldPos(sl, this.worldPosition), this.lockRange)) {
-                return;
-            }
         }
         if (this.level instanceof ServerLevel sl) {
             Vec3 pos = null;

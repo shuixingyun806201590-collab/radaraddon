@@ -88,7 +88,8 @@ package com.yourname.radaraddon.ew;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
 public final class AiGroundEwIndex {
-    public static boolean isJammed(ServerLevel sl, long victimShipId, Vec3 radarWorld) { return false; }
+    public static boolean jammed;
+    public static boolean isJammed(ServerLevel sl, long victimShipId, Vec3 radarWorld) { return jammed; }
 }
 """,
         "com/yourname/radaraddon/radar/SensorRf.java": """
@@ -281,7 +282,11 @@ public class AirborneRadarBlockEntity {
 package com.yourname.radaraddon.block.entity;
 import net.minecraft.world.phys.Vec3;
 public class AirborneRadarTarget {
-    public AirborneRadarTarget(long shipId, Vec3 pos, Vec3 vel, double distance, boolean jammed, boolean iffFriend) {}
+    private final boolean jammed;
+    public AirborneRadarTarget(long shipId, Vec3 pos, Vec3 vel, double distance, boolean jammed, boolean iffFriend) {
+        this.jammed = jammed;
+    }
+    public boolean jammed() { return jammed; }
 }
 """,
         "com/yourname/radaraddon/radar/ScanContext.java": """

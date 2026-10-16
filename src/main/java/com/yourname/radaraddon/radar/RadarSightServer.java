@@ -493,14 +493,14 @@ public final class RadarSightServer {
                     kind, q.lookDown, dwell));
         }
         maybeClimate(snap, o, viz, (float) ctx.headingDeg, mode, layers, climates);
-        if (wantSpark(mode) && JammingRegistry.isVictimJammed(sl, o)) {
+        if (wantSpark(mode) && com.yourname.radaraddon.sensor.RadarJamRules.anyJam(sr.getLastJam())) {
             sparkleJam(o, o, hits, 10);
         }
         if (wantLos(mode, layers)) {
             probeKernel(snap, q, ctx.headingDeg, ctx.prevHeadingDeg, ctx.halfAngleDeg, viz, dwell, hits);
         }
         if (wantLock(mode, layers)) {
-            boolean hdn = EwJamEval.at(sl, o, null).hdn;
+            boolean hdn = sr.getLastJam().hdn;
             Set<Long> fresh = new HashSet<>();
             var frame = sr.lastSensorFrame();
             if (frame != null) {
@@ -543,8 +543,7 @@ public final class RadarSightServer {
                     RadarSightBeam.KIND_AIR, q.lookDown, ctx.rotatingBeam));
         }
         maybeClimate(snap, o, viz, (float) ctx.headingDeg, mode, layers, climates);
-        if (wantSpark(mode) && (JammingRegistry.isVictimJammed(sl, o)
-                || GroundEwIndex.isAirJammed(sl, o, EwPodIndex.shipIdAt(sl, pos)))) {
+        if (wantSpark(mode) && com.yourname.radaraddon.sensor.RadarJamRules.anyJam(ar.getLastJam())) {
             sparkleJam(o, o, hits, 10);
         }
         if (wantLos(mode, layers)) {
@@ -552,7 +551,7 @@ public final class RadarSightServer {
                     ctx.rotatingBeam, hits);
         }
         if (wantLock(mode, layers)) {
-            boolean hdn = EwJamEval.at(sl, o, null).hdn;
+            boolean hdn = ar.getLastJam().hdn;
             var frame = ar.lastSensorFrame();
             java.util.HashMap<Long, RadarSpan> byId = new java.util.HashMap<>();
             if (frame != null) {
@@ -593,14 +592,14 @@ public final class RadarSightServer {
                     RadarSightBeam.KIND_STT, q.lookDown, false));
         }
         maybeClimate(snap, o, viz, (float) ctx.headingDeg, mode, layers, climates);
-        if (wantSpark(mode) && JammingRegistry.isVictimJammed(sl, o)) {
+        if (wantSpark(mode) && com.yourname.radaraddon.sensor.RadarJamRules.anyJam(tr.getLastJam())) {
             sparkleJam(o, o, hits, 12);
         }
         if (wantLos(mode, layers)) {
             probeKernel(snap, q, ctx.headingDeg, Float.NaN, ctx.halfAngleDeg, viz, false, hits);
         }
         if (wantLock(mode, layers) && tr.getLockedShipId() != 0) {
-            boolean hdn = EwJamEval.at(sl, o, null).hdn;
+            boolean hdn = tr.getLastJam().hdn;
             VsShipCache.get(sl, tr.getLockedShipId()).ifPresent(s -> {
                 Vec3 c = s.pos();
                 float los = SensorRf.clarity(sl, o, c, SensorRf.lambdaOf(tr.getRadarBand()));

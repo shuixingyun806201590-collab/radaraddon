@@ -14,6 +14,10 @@ public final class RadarJamRules {
     }
 
     public static JamLockState lockState(RadarJamVerdict v) {
+        return lockState(v, false);
+    }
+
+    public static JamLockState lockState(RadarJamVerdict v, boolean targetBurn) {
         if (v == null) return JamLockState.CLEAR;
         if (v.forcedBlind) return JamLockState.BLIND;
         if (v.inBeam && !v.hdn) return JamLockState.BEAM;
@@ -24,7 +28,7 @@ public final class RadarJamRules {
 
     public static boolean burnLamp(RadarJamVerdict v, boolean targetBurn) {
         if (v == null) v = RadarJamVerdict.NONE;
-        JamLockState state = lockState(v);
+        JamLockState state = lockState(v, targetBurn);
         return v.hdn || (targetBurn && state != JamLockState.BEAM && state != JamLockState.BLIND);
     }
 }

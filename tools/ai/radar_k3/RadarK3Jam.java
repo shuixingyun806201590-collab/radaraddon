@@ -38,6 +38,7 @@ public final class RadarK3Jam {
         lockSamples();
         mergeCarries();
         searchPaths();
+        wirePaths();
         if (fails == 0) {
             System.out.println("PASS k3 jam");
         } else {
@@ -232,6 +233,41 @@ public final class RadarK3Jam {
         } else {
             System.out.println("fillSearch lastJam == jamVerdict inBeam=" + be.getLastJam().inBeam
                     + " suppressed=" + RadarJamRules.suppressed(be.getLastJam()));
+        }
+    }
+
+    private static void wirePaths() {
+        ServerLevel sl = new ServerLevel();
+        ScanContext ctx = new ScanContext();
+        ctx.origin = new Vec3(0, 70, 0);
+        ctx.ownShipId = 4L;
+        ctx.seaLevel = 63;
+        ctx.band = RadarBand.S;
+        com.yourname.radaraddon.ew.AiGroundEwIndex.jammed = true;
+        RadarQuery track = SensorScanOps.trackingQuery(sl, ctx.origin, 2L, ctx);
+        if (track.jamAirPlatform || !track.jamForcedBlind || track.mode != RadarQueryMode.STT) {
+            bad("tracking query air=" + track.jamAirPlatform + " blind=" + track.jamForcedBlind
+                    + " mode=" + track.mode);
+        }
+        RadarQuery air = SensorScanOps.queryFrom(ctx, sl, RadarQueryMode.RWS);
+        SensorScanOps.fillJamFields(air, sl, ctx.ownShipId, ctx.origin, true, true);
+        if (!air.jamAirPlatform || !air.jamForcedBlind) bad("airborne jam flags were not applied");
+        com.yourname.radaraddon.ew.AiGroundEwIndex.jammed = false;
+        RadarQuery search = SensorScanOps.queryFrom(ctx, sl, RadarQueryMode.RWS);
+        if (search.jamAirPlatform || search.jamForcedBlind) bad("search query picked up air or blind");
+
+        RadarSpan span = new RadarSpan(2L, 0, 1, 10, 20, 1, 1, 100, 70, 0,
+                0, 0, 0, 1, 0, 0, 1, "ship", false, true, false);
+        RadarJamVerdict beam = new RadarJamVerdict(true, false, false, false, 1f, 7L);
+        var hidden = SensorScanOps.toAirborne(new RadarFrame(java.util.List.of(span), java.util.List.of(),
+                SensorQuality.empty(), java.util.List.of(), beam), ctx.origin, beam);
+        RadarJamVerdict hdn = new RadarJamVerdict(true, true, false, false, 1f, 7L);
+        var shown = SensorScanOps.toAirborne(new RadarFrame(java.util.List.of(span), java.util.List.of(),
+                SensorQuality.empty(), java.util.List.of(), hdn), ctx.origin, hdn);
+        if (hidden.size() != 1 || !hidden.get(0).jammed() || shown.size() != 1 || shown.get(0).jammed()) {
+            bad("toAirborne jammed flags diverged from suppressed");
+        } else {
+            System.out.println("tracking air=false blind=true; toAirborne follows suppressed");
         }
     }
 
