@@ -217,15 +217,20 @@ public class CiwsBlockEntity extends BlockEntity implements MenuProvider, CiwsTu
             Object ship = VS2ReflectionHelper.getShipManagingPos(sl, worldPosition);
             if (ship != null) sid = VS2ReflectionHelper.getShipId(ship);
         }
-        if (sid != 0L) IffRegistry.set(sl, sid, this.iffCode);
+        if (sid != 0L) IffRegistry.setByPlayer(sl, sid, this.iffCode, "ciws@ship=" + sid, null);
         sync();
     }
 
     private void rebindIffRegistry() {
-        if (!(level instanceof ServerLevel sl) || iffCode == 0) return;
+        if (!(level instanceof ServerLevel sl)) return;
         Object ship = VS2ReflectionHelper.getShipManagingPos(sl, worldPosition);
         long id = ship == null ? 0L : VS2ReflectionHelper.getShipId(ship);
-        if (id != 0L) IffRegistry.set(sl, id, iffCode);
+        if (id == 0L) return;
+        int adopted = IffRegistry.adopt(sl, id, iffCode, "ciws@ship=" + id);
+        if (adopted != iffCode) {
+            iffCode = adopted;
+            setChanged();
+        }
     }
 
     public void applyEcsVsPolicy(boolean engageHostileVs) {

@@ -36,6 +36,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
@@ -592,6 +593,10 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
     }
 
     public void setIffCode(int code, long shipId) {
+        setIffCode(code, shipId, null);
+    }
+
+    public void setIffCode(int code, long shipId, @Nullable ServerPlayer player) {
         this.iffCode = IffRegistry.clamp(code);
         setChanged();
         if (!(level instanceof ServerLevel sl)) return;
@@ -600,7 +605,7 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
             Object ship = VS2ReflectionHelper.getShipManagingPos(sl, worldPosition);
             if (ship != null) sid = VS2ReflectionHelper.getShipId(ship);
         }
-        if (sid != 0L) IffRegistry.set(sl, sid, this.iffCode);
+        if (sid != 0L) IffRegistry.setByPlayer(sl, sid, this.iffCode, "airborneradar@ship=" + sid, player);
         refreshIffFriends(sl, ScanContext.forAirborne(this, sl, worldPosition));
         maybeSyncToClients(sl, true);
         broadcastBlock(sl);
@@ -2113,12 +2118,17 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
     }
 
     private void rebindIffRegistry() {
-        if (!(level instanceof ServerLevel sl) || iffCode == 0) return;
+        if (!(level instanceof ServerLevel sl)) return;
         if (!VS2ReflectionHelper.isVS2Present()) return;
         Object ship = VS2ReflectionHelper.getShipManagingPos(sl, worldPosition);
         if (ship == null) return;
         long id = VS2ReflectionHelper.getShipId(ship);
-        if (id != 0L) IffRegistry.set(sl, id, iffCode);
+        if (id == 0L) return;
+        int adopted = IffRegistry.adopt(sl, id, iffCode, "airborneradar@ship=" + id);
+        if (adopted != iffCode) {
+            iffCode = adopted;
+            setChanged();
+        }
     }
     public void forceSync() { if (level instanceof ServerLevel sl) syncToClients(sl); }
 }

@@ -8,6 +8,7 @@ import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VsShipCache;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
@@ -54,15 +55,20 @@ public final class RadioStationPublish {
     }
 
     public static void bindFcrIff(ServerLevel sl, AirborneFcrBlockEntity fcr, int code) {
+        bindFcrIff(sl, fcr, code, null);
+    }
+
+    public static void bindFcrIff(ServerLevel sl, AirborneFcrBlockEntity fcr, int code,
+                                  @Nullable ServerPlayer player) {
         if (sl == null || fcr == null) return;
         int c = IffRegistry.clamp(code);
         fcr.setRadioIff(c);
         long shipId = ScanContext.ownShipId(sl, fcr.getBlockPos());
         AirborneRadarBlockEntity radar = fcr.pairedRadar(sl);
         if (radar != null) {
-            radar.setIffCode(c, shipId);
+            radar.setIffCode(c, shipId, player);
         } else if (shipId != 0L) {
-            IffRegistry.set(sl, shipId, c);
+            IffRegistry.setByPlayer(sl, shipId, c, "radiostation@ship=" + shipId, player);
         }
         fromFcr(sl, fcr);
     }

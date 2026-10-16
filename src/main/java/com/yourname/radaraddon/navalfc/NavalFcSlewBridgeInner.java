@@ -269,7 +269,9 @@ final class NavalFcSlewBridgeInner {
         }
         NavalFcPlotFxServer.beginShip(shipId);
         if (board.iffCode != 0) {
-            if ((sl.getGameTime() % 80L) == 0L) IffRegistry.set(sl, shipId, board.iffCode);
+            if ((sl.getGameTime() % 80L) == 0L) {
+                board.iffCode = IffRegistry.adopt(sl, shipId, board.iffCode, "navalfc@ship=" + shipId);
+            }
         } else {
             int live = IffRegistry.get(sl, shipId);
             if (live != 0) board.iffCode = live;
@@ -2275,7 +2277,7 @@ final class NavalFcSlewBridgeInner {
                 : OrdinanceFirePlan.cic(board.highAngle, sid, gpsAim);
         long own = ownShip;
         if (own != 0L && board.iffCode != 0) {
-            IffRegistry.set(sl, own, board.iffCode);
+            IffRegistry.setByPlayer(sl, own, board.iffCode, "navalfc@ship=" + own, null);
         }
         BlockPos fireAt = toFirePos(sl, pos);
         if (fireAt != null) {

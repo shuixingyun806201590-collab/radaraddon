@@ -207,7 +207,7 @@ public class TrackingRadarBlockEntity extends BlockEntity implements MenuProvide
             Object ship = VS2ReflectionHelper.getShipManagingPos(sl, worldPosition);
             if (ship != null) sid = VS2ReflectionHelper.getShipId(ship);
         }
-        if (sid != 0L) IffRegistry.set(sl, sid, this.iffCode);
+        if (sid != 0L) IffRegistry.setByPlayer(sl, sid, this.iffCode, "trackingradar@ship=" + sid, null);
         syncToClients(sl);
     }
 
@@ -1298,12 +1298,17 @@ public class TrackingRadarBlockEntity extends BlockEntity implements MenuProvide
     }
 
     private void rebindIffRegistry() {
-        if (!(level instanceof ServerLevel sl) || iffCode == 0) return;
+        if (!(level instanceof ServerLevel sl)) return;
         if (!VS2ReflectionHelper.isVS2Present()) return;
         Object ship = VS2ReflectionHelper.getShipManagingPos(sl, worldPosition);
         if (ship == null) return;
         long id = VS2ReflectionHelper.getShipId(ship);
-        if (id != 0L) IffRegistry.set(sl, id, iffCode);
+        if (id == 0L) return;
+        int adopted = IffRegistry.adopt(sl, id, iffCode, "trackingradar@ship=" + id);
+        if (adopted != iffCode) {
+            iffCode = adopted;
+            setChanged();
+        }
     }
 
     public void forceSync() {

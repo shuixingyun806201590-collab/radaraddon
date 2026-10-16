@@ -178,13 +178,13 @@ public final class RadioNetOps {
         ServerLevel sl = player.serverLevel();
         net.minecraft.world.level.block.entity.BlockEntity raw = ExistingBlockEntities.get(sl, pos);
         if (raw instanceof TacticalRadioBlockEntity be) {
-            be.setIffCode(code);
+            be.setIffCode(code, player);
             sendSync(player, pos);
             syncNearNet(sl, be.getIffCode());
             return code == 0 ? "§eIFF 已清除" : String.format("§aIFF 已绑定 %04d", be.getIffCode());
         }
         if (raw instanceof AirborneFcrBlockEntity fcr) {
-            RadioStationPublish.bindFcrIff(sl, fcr, code);
+            RadioStationPublish.bindFcrIff(sl, fcr, code, player);
             int iff = RadioStationPublish.iffOfFcr(sl, fcr);
             sendSync(player, pos);
             if (iff > 0) syncNearNet(sl, iff);
