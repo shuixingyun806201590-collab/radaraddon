@@ -1,0 +1,22 @@
+{
+  "cuboids": 61,
+  "bounds_units": [
+    [
+      3.0,
+      3.0,
+      -7.0
+    ],
+    [
+      13.0,
+      13.0,
+      16.0
+    ]
+  ],
+  "atlas": [
+    512,
+    512
+  ],
+  "checks": "PASS positive volumes, opaque UV, source/BB/pack consistency, aperture opening, original mounting bounds and blockstates",
+  "pack_sha256": "d0d2d9dc5101787c493c4ba375f8397e7d925989cd94e54855358ba2505f6e4f",
+  "runtime": "NOT_RUN Minecraft/Blockbench GUI"
+}
