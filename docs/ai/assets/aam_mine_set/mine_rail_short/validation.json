@@ -1,0 +1,15 @@
+{
+  "cubes": 590,
+  "dimensions_xyz_blocks": [
+    1.4100000000000001,
+    1.9675,
+    3.0
+  ],
+  "positive_volume": "PASS",
+  "uv_opaque": "PASS",
+  "hierarchy": "PASS",
+  "embedded_texture": "PASS",
+  "obj_vertices": "PASS",
+  "java_transform_roundtrip": "PASS",
+  "runtime": "NOT_RUN"
+}

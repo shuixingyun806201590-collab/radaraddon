@@ -1,0 +1,85 @@
+{
+  "module_length_blocks": 1.5,
+  "assembly": "rear + zero or more extension + release; module centres 1.5 blocks apart along +Z",
+  "connections": "rail endpoints at local Z +/-12 model units; same X/Y profile",
+  "origin": "deck contact Y=0",
+  "state": "MODEL_AND_ANIMATION_ONLY; no runtime assembly controller",
+  "seam_check": "PASS",
+  "assets": {
+    "mine_rail_rear": {
+      "cubes": 15,
+      "dimensions_xyz_blocks": [
+        1.28,
+        0.41,
+        1.5
+      ],
+      "positive_volume": "PASS",
+      "uv_opaque": "PASS",
+      "hierarchy": "PASS",
+      "embedded_texture": "PASS",
+      "obj_vertices": "PASS",
+      "java_transform_roundtrip": "PASS",
+      "runtime": "NOT_RUN"
+    },
+    "mine_rail_extension": {
+      "cubes": 14,
+      "dimensions_xyz_blocks": [
+        1.28,
+        0.28,
+        1.5
+      ],
+      "positive_volume": "PASS",
+      "uv_opaque": "PASS",
+      "hierarchy": "PASS",
+      "embedded_texture": "PASS",
+      "obj_vertices": "PASS",
+      "java_transform_roundtrip": "PASS",
+      "runtime": "NOT_RUN"
+    },
+    "mine_rail_release": {
+      "cubes": 21,
+      "dimensions_xyz_blocks": [
+        1.4100000000000001,
+        0.5,
+        1.5
+      ],
+      "positive_volume": "PASS",
+      "uv_opaque": "PASS",
+      "hierarchy": "PASS",
+      "embedded_texture": "PASS",
+      "obj_vertices": "PASS",
+      "java_transform_roundtrip": "PASS",
+      "runtime": "NOT_RUN"
+    },
+    "mine_rail_short": {
+      "cubes": 590,
+      "dimensions_xyz_blocks": [
+        1.4100000000000001,
+        1.9675,
+        3.0
+      ],
+      "positive_volume": "PASS",
+      "uv_opaque": "PASS",
+      "hierarchy": "PASS",
+      "embedded_texture": "PASS",
+      "obj_vertices": "PASS",
+      "java_transform_roundtrip": "PASS",
+      "runtime": "NOT_RUN"
+    },
+    "mine_rail_extended": {
+      "cubes": 1172,
+      "dimensions_xyz_blocks": [
+        1.4100000000000001,
+        1.9675,
+        6.0
+      ],
+      "positive_volume": "PASS",
+      "uv_opaque": "PASS",
+      "hierarchy": "PASS",
+      "embedded_texture": "PASS",
+      "obj_vertices": "PASS",
+      "java_transform_roundtrip": "PASS",
+      "runtime": "NOT_RUN"
+    }
+  }
+}

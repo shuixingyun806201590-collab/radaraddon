@@ -1,0 +1,60 @@
+{
+  "status": "PASS",
+  "method": "javac using actual project Minecraft/Forge compile classpath",
+  "candidates": [
+    {
+      "file": "aim260a/ModelAim260a.java",
+      "sha256": "bea5c3f18756e4f7768edf06dbf23bb021079abf0223c223fba4b3230a9cb209"
+    },
+    {
+      "file": "aim260a_public/ModelAim260aPublic.java",
+      "sha256": "73f4ade6e3317fe79f374d7e558551157926813aa2e8a434df34a3898452b42d"
+    },
+    {
+      "file": "aim54c/ModelAim54c.java",
+      "sha256": "332798cf90dc4f2f0a35ebed1ac94cfe6477dbed9e626d1bf3be66be25a8324c"
+    },
+    {
+      "file": "mine_cart_empty/ModelMineCartEmpty.java",
+      "sha256": "778acf99ddb7027fef673a8494ecf2c24ce7969adcc009f770655c6dfe216ddb"
+    },
+    {
+      "file": "mine_cart_loaded/ModelMineCartLoaded.java",
+      "sha256": "12f3a8e7f6b0dea1e75ed1ad6c24e00301b515ebe9e07cffcd62227e812a900b"
+    },
+    {
+      "file": "mine_rail_empty/ModelMineRailEmpty.java",
+      "sha256": "350bee752560a84879f9f8c78c8fa4e4aefc68c90d979434296661e72deda92b"
+    },
+    {
+      "file": "mine_rail_extended/ModelMineRailExtended.java",
+      "sha256": "be0aecb4da9e0f0140cea8ef0bbe65d9fb55a1eec439893ec42c2b9a455c76fe"
+    },
+    {
+      "file": "mine_rail_extension/ModelMineRailExtension.java",
+      "sha256": "fb17e2968a1db2c46f52ed6e7cc5201eda5981bd2fc367eefdc33cabc84ffe92"
+    },
+    {
+      "file": "mine_rail_loaded/ModelMineRailLoaded.java",
+      "sha256": "6b9cd88e3d1df810a6f91bcce0cad791fa9197e5d0f352a68a9097edb1c2c295"
+    },
+    {
+      "file": "mine_rail_rear/ModelMineRailRear.java",
+      "sha256": "750905218617a0be2a7c62729085d4b149085c719e8e78d82df9106d2f1b7e3f"
+    },
+    {
+      "file": "mine_rail_release/ModelMineRailRelease.java",
+      "sha256": "061f7fec0b4b931f6c7a5e2a7607ea6deec3987879c6f3dba82f095d51c8d8e2"
+    },
+    {
+      "file": "mine_rail_short/ModelMineRailShort.java",
+      "sha256": "cd73484f0f75b486da6f59a4f1fc57861e60fb1c5f808f3bbab76fe53fca32b9"
+    },
+    {
+      "file": "r37m/ModelR37m.java",
+      "sha256": "eac263db9872d7b786abc1a5631030f549716c0520a45a2fca970c7aee745038"
+    }
+  ],
+  "runtime": "NOT_RUN; no game jar built",
+  "large_assembly_export": "One helper per part group avoids JVM 64KiB method limit without removing geometry"
+}

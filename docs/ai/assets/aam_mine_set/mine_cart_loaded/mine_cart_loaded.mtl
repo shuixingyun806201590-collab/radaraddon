@@ -1,0 +1,4 @@
+newmtl essm
+Kd 1 1 1
+Ka 0.2 0.2 0.2
+map_Kd mine_cart_loaded.png
