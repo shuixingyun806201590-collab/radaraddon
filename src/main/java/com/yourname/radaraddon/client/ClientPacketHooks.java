@@ -781,6 +781,7 @@ public final class ClientPacketHooks {
 
    public static void nukeSpectacle(NukeSpectaclePacket msg) {
       NukeSpectacleRenderer.spawn(msg);
+      ConventionalShockwave.small(msg);
    }
 
    public static void wariumBlastFx(com.yourname.radaraddon.network.WariumBlastFxPacket msg) {

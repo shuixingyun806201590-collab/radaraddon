@@ -47,13 +47,10 @@ public final class WariumBlastClient {
 		playAt(level, x, y, z, tier.nearSound(), tier.nearVol, nearPitch);
 
 		double distSqr = mc.player == null ? 0.0 : mc.player.distanceToSqr(x, y, z);
-		boolean seeRing = distSqr <= 220.0 * 220.0;
 		boolean seeShards = distSqr <= 96.0 * 96.0;
 		boolean seeSoot = distSqr <= 64.0 * 64.0;
 
-		if (power > 7.0 && seeRing) {
-			spawnAlways(level, ModParticles.WARIUM_SHOCK_RING.get(), x, y, z, 0.0, 0.0, 0.0);
-		}
+		ConventionalShockwave.spawn(x, y, z, power);
 
 		int shards = seeShards ? (int) Math.min(24.0, 8.0 + 1.1 * power) : 0;
 		if (!seeShards && distSqr <= 160.0 * 160.0) {
