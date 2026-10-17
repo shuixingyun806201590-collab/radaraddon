@@ -112,8 +112,9 @@ public class DsB1Harness {
 
 def main():
     text = PILOT.read_text(encoding="utf-8")
-    if text.count("noseGun.fireLearned(") != 2 or "DsLearnPilot.retire" not in text:
-        raise SystemExit("both pilot entries and retirement must use the learning adapter")
+    # Legacy/V2 composed entries plus the PL-008 ACM entry (tickAcm) all go through the learning adapter.
+    if text.count("noseGun.fireLearned(") != 3 or "DsLearnPilot.retire" not in text:
+        raise SystemExit("all pilot entries and retirement must use the learning adapter")
     work = Path(tempfile.mkdtemp(prefix="ds-b1-"))
     java = work / "DsB1Harness.java"
     java.write_text(HARNESS, encoding="utf-8")

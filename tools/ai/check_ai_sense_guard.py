@@ -1,4 +1,9 @@
-"""Fail if AI code reads emitter tables outside ai/AiRwrSense.java."""
+"""Fail if AI code reads emitter tables outside ai/AiRwrSense.java.
+
+The ACM brain package (ai/acm, PL-008) is held to a stricter rule: besides the emitter tables it may not
+enumerate all ships for targeting, read missile target NBT, use the RwrScan / DsAirSense inbound shortcuts,
+or touch any emitter / illumination registry at all.
+"""
 from __future__ import annotations
 
 import argparse
@@ -25,6 +30,16 @@ CALL = re.compile(
 STATIC = re.compile(
     r'import\s+static\s+[\w.]*\b(?:RadiatingEmitterIndex|EwRwrSampler|SensorIlluminateIndex'
     r'|RadarRegistry|ScanExposureRegistry)\b'
+)
+
+ACM_DIR = 'ai/acm/'
+ACM_CALL = re.compile(
+    r'RadiatingEmitterIndex|EwRwrSampler|SensorIlluminateIndex|RadarRegistry|ScanExposureRegistry'
+    r'|getAllShips\('
+    r'|"(?:ai_)?target_ship"'
+    r'|getPersistentData\('
+    r'|RwrScan\.'
+    r'|DsAirSense\.'
 )
 
 
@@ -66,8 +81,9 @@ def scan(root: Path) -> list[str]:
             if posix.endswith(EXCEPTION):
                 continue
             shown = path.relative_to(root).as_posix()
+            acm = ACM_DIR in posix
             for number, line in enumerate(strip_comments(path.read_text(encoding='utf-8')), 1):
-                if CALL.search(line) or STATIC.search(line):
+                if CALL.search(line) or STATIC.search(line) or (acm and ACM_CALL.search(line)):
                     hits.append(f'FAIL {shown}:{number}: {line.strip()}')
     return hits
 
