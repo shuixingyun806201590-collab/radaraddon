@@ -9,6 +9,7 @@
 | [TK-001](TK-001-vs-shipyard-blast.md) | 打船不掉块 船坞坐标 2.8e7 爆心 外壳不破 copycat 炸弹 导弹 | destruction、bread 导弹、VsPhysics | 已缓解，实测待验 | 爆心用了船坞坐标；薄 copycat 外壳按碰撞盒算剂量；三轮 |
 | [TK-003](TK-003-ai-joint-ops.md) | AI 飞机 AI 驱逐舰 敌人脚本 工坊程序 积木 旧图 船策略 双机 僚机 饱和 齐射 鱼雷机 野鼬 SEAD 布雷 精确制导 反舰 基准 蓝图入 jar | ai、deadlystrike、bench、arena、strike | 手册初版 | 通用技术卡：设计敌人机/舰前读[手册](../../docs/ai/designs/ai-joint-ops/00-handbook.md)；不变量 6 条 |
 | [TK-002](TK-002-core-obfuscation.md) | 混淆 obfuscateCores ewObfuscate 映射表 obfmap 堆栈看不懂 发布包 | build.gradle、tools/seal/obf | 已实现，默认关 | 开关只用命令行 `-PewObfuscate=true`；映射表存仓库外；deploy-log 写 obf=on/off |
+| [TK-003](TK-003-acm-bench.md) | ACM 空战大脑 radar_acm radar_bench 对比测试 训练 -acm.csv tier 转弯变慢 | ai/acm、bench | 已实现，默认关，待验 | 对战一律走 /radar_bench（不用 /cai spawn）；先填 s1 单位重打包；种子固定三组对比 |
 
 ## 待迁移（先读现有经验；下次碰到时升级成技术卡）
 - 类加载崩溃 `ClassNotFoundException` / 同名 jar 运行中被覆盖 → [运行边界](../lessons/runtime-boundaries.md)、[复测卡](../../docs/ai/tasks/archive/2026-10-14-stability-classload.md)
