@@ -42,6 +42,8 @@ PURE = [
     'AcmDatalinkEntry', 'AcmDatalink', 'AcmMissileSighting', 'AcmMissileTrack', 'AcmThreat', 'AcmGeo',
     'AcmDefenseChoice', 'AcmDefense', 'AcmJson', 'AcmWez', 'AcmShot', 'AcmShotBook', 'AcmLoadout', 'AcmFireInput',
     'AcmFireDecision', 'AcmFireControl', 'AcmBrainInput', 'AcmBrain',
+    # PL-008 integration: unit contract, difficulty tier, virtual radar model, TAOV omega mapping.
+    'AcmUnits', 'AcmTier', 'AcmRadarModel', 'AcmTurnLimit',
 ]
 # Minecraft-facing but compiled against the stubs below for the SavedData / toggle round trip.
 STUBBED = ['AcmSavedData', 'AcmToggle']
@@ -57,6 +59,8 @@ public class CompoundTag {
   public boolean getBoolean(String k) { Object v = m.get(k); return v instanceof Boolean b && b; }
   public void putDouble(String k, double v) { m.put(k, v); }
   public double getDouble(String k) { Object v = m.get(k); return v instanceof Double d ? d : 0.0; }
+  public void putInt(String k, int v) { m.put(k, v); }
+  public int getInt(String k) { Object v = m.get(k); return v instanceof Integer i ? i : 0; }
   public boolean contains(String k) { return m.containsKey(k); }
 }
 ''',
@@ -252,8 +256,8 @@ def fighter_guard():
     first = decl[decl.find('{') + 1:].lstrip()
     if not first.startswith('if (!AcmToggle.enabled(sl) || !acmEligible(sl, worldPosition, myId)) {'):
         fail('tickAcm does not check the toggle first')
-    if 'TaovAirFlightBridge.tickTakeover(sl, ship, cmd.dx, cmd.dy, cmd.dz, cmd.speed * 20.0)' not in body:
-        fail('ACM command not applied through TaovAirFlightBridge.tickTakeover')
+    if 'TaovAirFlightBridge.tickTakeover(sl, ship, cmd.dx, cmd.dy, cmd.dz, AcmUnits.toTaovSpeed(cmd.speed))' not in body:
+        fail('ACM command not applied through TaovAirFlightBridge.tickTakeover with the AcmUnits actuator conversion')
     # OFF path unchanged: against the integrate base the file only gains lines.
     base = None
     for ref in ('origin/integrate-20261014', 'integrate-20261014'):

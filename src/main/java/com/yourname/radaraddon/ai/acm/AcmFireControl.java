@@ -97,6 +97,22 @@ public final class AcmFireControl {
 		return best != null ? best : AcmFireDecision.hold(why);
 	}
 
+	/** Weight of the pilot persona's aggression around the server-wide /radar_acm aggression. */
+	public static final double PERSONA_WEIGHT = 0.6;
+	public static final double AGGRESSION_MIN = 0.05;
+	public static final double AGGRESSION_MAX = 0.95;
+
+	/**
+	 * Per-pilot Rne..Rmax willingness: server aggression shifted by the persona (AcmPersona.aggression 0..1,
+	 * 0.5 neutral). Monotonic in both; a neutral pilot keeps exactly the server value. Clamped so even the
+	 * boldest pilot never fires at the Rmax edge and even the most careful one still takes inside-Rne shots.
+	 */
+	public static double personaAggression(double serverAggression, double personaAggression) {
+		double s = Double.isFinite(serverAggression) ? AcmGeo.clamp(serverAggression, 0.0, 1.0) : DEFAULT_AGGRESSION;
+		double p = Double.isFinite(personaAggression) ? AcmGeo.clamp(personaAggression, 0.0, 1.0) : 0.5;
+		return AcmGeo.clamp(s + PERSONA_WEIGHT * (p - 0.5), AGGRESSION_MIN, AGGRESSION_MAX);
+	}
+
 	/** Target aspect: angle between the target's velocity and the line from target to shooter. */
 	public static double aspectDeg(AcmContact t, double sx, double sy, double sz) {
 		double sp = t.speed();

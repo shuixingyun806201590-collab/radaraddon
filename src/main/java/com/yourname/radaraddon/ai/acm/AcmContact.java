@@ -2,14 +2,15 @@ package com.yourname.radaraddon.ai.acm;
 
 /**
  * ACM shared contract: one perceived enemy aircraft (already extrapolated to "now").
- * Only built from fair sources (own radar, RWR, visual, team datalink). Immutable top-level class.
+ * Only built from fair sources (own radar, RWR, visual, team datalink). Position is already extrapolated to the
+ * current tick, so consumers must not extrapolate again from {@link #lastSeenTick}. Immutable top-level class.
  */
 public final class AcmContact {
 	public final long shipId;
 	public final double x;
 	public final double y;
 	public final double z;
-	/** Estimated velocity, blocks/tick (0 when unknown). */
+	/** Estimated velocity, blocks/TICK (AcmUnits contract; 0 when unknown). */
 	public final double vx;
 	public final double vy;
 	public final double vz;

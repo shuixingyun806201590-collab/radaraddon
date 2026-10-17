@@ -13,6 +13,7 @@ public final class AcmToggle {
 	private static volatile WeakReference<MinecraftServer> server = new WeakReference<>(null);
 	private static volatile boolean enabled;
 	private static volatile double aggression = AcmFireControl.DEFAULT_AGGRESSION;
+	private static volatile int tier = AcmTier.DEFAULT;
 
 	private AcmToggle() {
 	}
@@ -29,15 +30,22 @@ public final class AcmToggle {
 		return aggression;
 	}
 
+	/** Difficulty tier (AcmTier) of the server last read by {@link #enabled}. */
+	public static int tier() {
+		return tier;
+	}
+
 	public static void refresh(MinecraftServer s) {
 		if (s == null) return;
 		try {
 			AcmSavedData data = AcmSavedData.get(s);
 			enabled = data.enabled();
 			aggression = data.aggression();
+			tier = data.tier();
 		} catch (Throwable t) {
 			enabled = false;
 			aggression = AcmFireControl.DEFAULT_AGGRESSION;
+			tier = AcmTier.DEFAULT;
 		}
 		server = new WeakReference<>(s);
 	}

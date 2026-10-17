@@ -1,10 +1,10 @@
-"""PL-008 A3+A4: compile the real ACM maneuver classes against test-only contract stubs and check
+"""PL-008 A3+A4: compile the real ACM maneuver classes against the REAL contract classes from ai/acm and check
 energy, geometry, BFM selection, hysteresis, personas, reaction delay, threat pass-through,
 a point-mass duel simulator against a naive pure-pursuit baseline, and two-ship deconfliction.
 Mutation demos (energy bleed off, hysteresis off, same split side, reaction off) must fail.
 
-The contract types (AcmSelf/AcmContact/AcmThreatView/AcmCommand/AcmManeuverHook/AcmManeuvers)
-belong to the parallel A1/A2 branch; the stubs below only exist inside the temp build dir.
+Contract units (AcmUnits): speeds/velocities in AcmSelf/AcmContact/AcmCommand are blocks/TICK. The harness
+feeds contract units and converts its point-mass physics (blocks/second, like TAOV) at the SimCraft edge.
 """
 import os
 import re
@@ -37,72 +37,7 @@ def tool(name: str) -> str:
 PKG = ROOT / 'src/main/java/com/yourname/radaraddon/ai/acm/maneuver'
 REAL = sorted(PKG.glob('*.java'))
 CONTRACT_DIR = ROOT / 'src/main/java/com/yourname/radaraddon/ai/acm'
-CONTRACT = ['AcmSelf', 'AcmContact', 'AcmThreatView', 'AcmCommand', 'AcmManeuverHook', 'AcmManeuvers']
-
-STUBS = {
-    'com/yourname/radaraddon/ai/acm/AcmSelf.java': '''
-package com.yourname.radaraddon.ai.acm;
-public final class AcmSelf {
-  public final double x, y, z, vx, vy, vz, nx, ny, nz, speed, groundY;
-  public final long tick, shipId; public final int team;
-  public AcmSelf(double x, double y, double z, double vx, double vy, double vz, double nx, double ny, double nz,
-                 double speed, double groundY, long tick, long shipId, int team) {
-    this.x=x; this.y=y; this.z=z; this.vx=vx; this.vy=vy; this.vz=vz; this.nx=nx; this.ny=ny; this.nz=nz;
-    this.speed=speed; this.groundY=groundY; this.tick=tick; this.shipId=shipId; this.team=team; }
-}
-''',
-    'com/yourname/radaraddon/ai/acm/AcmContact.java': '''
-package com.yourname.radaraddon.ai.acm;
-public final class AcmContact {
-  public final long shipId; public final double x, y, z, vx, vy, vz, nx, ny, nz, uncertainty;
-  public final boolean visual, radarTrack, datalink; public final long lastSeenTick;
-  public AcmContact(long shipId, double x, double y, double z, double vx, double vy, double vz,
-                    double nx, double ny, double nz, double uncertainty, boolean visual, boolean radarTrack,
-                    boolean datalink, long lastSeenTick) {
-    this.shipId=shipId; this.x=x; this.y=y; this.z=z; this.vx=vx; this.vy=vy; this.vz=vz; this.nx=nx; this.ny=ny;
-    this.nz=nz; this.uncertainty=uncertainty; this.visual=visual; this.radarTrack=radarTrack; this.datalink=datalink;
-    this.lastSeenTick=lastSeenTick; }
-}
-''',
-    'com/yourname/radaraddon/ai/acm/AcmThreatView.java': '''
-package com.yourname.radaraddon.ai.acm;
-public final class AcmThreatView {
-  public final boolean present; public final double bearingX, bearingY, bearingZ, range, timeToGo;
-  public final boolean radarGuided, terminal, visual;
-  public AcmThreatView(boolean present, double bearingX, double bearingY, double bearingZ, double range,
-                       double timeToGo, boolean radarGuided, boolean terminal, boolean visual) {
-    this.present=present; this.bearingX=bearingX; this.bearingY=bearingY; this.bearingZ=bearingZ; this.range=range;
-    this.timeToGo=timeToGo; this.radarGuided=radarGuided; this.terminal=terminal; this.visual=visual; }
-}
-''',
-    'com/yourname/radaraddon/ai/acm/AcmCommand.java': '''
-package com.yourname.radaraddon.ai.acm;
-public final class AcmCommand {
-  public final double dx, dy, dz, speed; public final boolean fire; public final long fireTarget;
-  public final int decoy; public final String mode;
-  public AcmCommand(double dx, double dy, double dz, double speed, boolean fire, long fireTarget, int decoy,
-                    String mode) {
-    this.dx=dx; this.dy=dy; this.dz=dz; this.speed=speed; this.fire=fire; this.fireTarget=fireTarget;
-    this.decoy=decoy; this.mode=mode; }
-}
-''',
-    'com/yourname/radaraddon/ai/acm/AcmManeuverHook.java': '''
-package com.yourname.radaraddon.ai.acm;
-public interface AcmManeuverHook {
-  AcmCommand maneuver(AcmSelf self, AcmContact target, java.util.List<AcmContact> contacts, AcmThreatView threat,
-                      AcmCommand proposed);
-}
-''',
-    'com/yourname/radaraddon/ai/acm/AcmManeuvers.java': '''
-package com.yourname.radaraddon.ai.acm;
-public final class AcmManeuvers {
-  private static volatile AcmManeuverHook hook;
-  private AcmManeuvers() {}
-  public static void set(AcmManeuverHook h) { hook = h; }
-  public static AcmManeuverHook get() { return hook; }
-}
-''',
-}
+CONTRACT = ['AcmSelf', 'AcmContact', 'AcmThreatView', 'AcmCommand', 'AcmManeuverHook', 'AcmManeuvers', 'AcmUnits']
 
 HARNESS = r'''
 import com.yourname.radaraddon.ai.acm.AcmCommand;
@@ -120,6 +55,8 @@ import java.util.Set;
 
 public final class AcmA3A4Harness {
   static int failures = 0;
+  /** Contract speeds are blocks/tick; the literals below are written in blocks/second and divided by S. */
+  static final double S = 20.0;
   static final AcmThreatView NO_THREAT = new AcmThreatView(false, 0, 0, 0, 0, 0, false, false, false);
 
   static void check(boolean ok, String label, String detail) {
@@ -303,13 +240,13 @@ public final class AcmA3A4Harness {
     long id = 4242L;
     brain.setPersona(id, new AcmPersona(id, 1, 0.6, reactionTicks, 0.0, 0.5, 0.6, 0.5, 0, 0, 1, 0.0));
     for (int t = 0; t < 40; t++) {
-      AcmSelf self = new AcmSelf(0, 200, 0, 0, 0, 50, 0, 0, 1, 50, 0, t, id, 1);
-      AcmContact ahead = new AcmContact(9L, 0, 200, 150, 0, 0, 50, 0, 0, 1, 0, true, true, false, t);
+      AcmSelf self = new AcmSelf(0, 200, 0, 0, 0, 50 / S, 0, 0, 1, 50 / S, 0, t, id, 1);
+      AcmContact ahead = new AcmContact(9L, 0, 200, 150, 0, 0, 50 / S, 0, 0, 1, 0, true, true, false, t);
       brain.maneuver(self, ahead, null, NO_THREAT, null);
     }
     for (int t = 40; t < 100; t++) {
-      AcmSelf self = new AcmSelf(0, 200, 0, 0, 0, 50, 0, 0, 1, 50, 0, t, id, 1);
-      AcmContact behind = new AcmContact(9L, 0, 200, -250, 0, 0, 55, 0, 0, 1, 0, true, true, false, t);
+      AcmSelf self = new AcmSelf(0, 200, 0, 0, 0, 50 / S, 0, 0, 1, 50 / S, 0, t, id, 1);
+      AcmContact behind = new AcmContact(9L, 0, 200, -250, 0, 0, 55 / S, 0, 0, 1, 0, true, true, false, t);
       AcmCommand c = brain.maneuver(self, behind, null, NO_THREAT, null);
       if (c.mode.endsWith("break")) return t - 40;
     }
@@ -320,15 +257,15 @@ public final class AcmA3A4Harness {
     AcmManeuverBrain brain = AcmManeuverBrain.install();
     check(AcmManeuvers.get() == brain, "install sets the hook", "");
     AcmEnergy en = AcmEnergy.fighter();
-    AcmSelf self = new AcmSelf(0, 200, 0, 0, 0, 50, 0, 0, 1, 50, 0, 10, 77L, 1);
+    AcmSelf self = new AcmSelf(0, 200, 0, 0, 0, 50 / S, 0, 0, 1, 50 / S, 0, 10, 77L, 1);
     AcmThreatView threat = new AcmThreatView(true, 1, 0, 0, 900, 6, true, false, false);
-    AcmCommand prop = new AcmCommand(1, 0, 0, 58, true, 99L, 2, "a1:notch");
-    AcmContact tgt = new AcmContact(9L, 0, 200, 800, 0, 0, -50, 0, 0, -1, 0, true, true, false, 10);
+    AcmCommand prop = new AcmCommand(1, 0, 0, 58 / S, true, 99L, 2, "a1:notch");
+    AcmContact tgt = new AcmContact(9L, 0, 200, 800, 0, 0, -50 / S, 0, 0, -1, 0, true, true, false, 10);
     AcmCommand c = brain.maneuver(self, tgt, null, threat, prop);
     double ang = AcmVec.angleDeg(new AcmVec(0, 0, 1), new AcmVec(c.dx, c.dy, c.dz));
     check(ang <= en.maxTurnRateDeg(50) + 1e-6 && ang > 1 && c.dx > 0, "threat: follow proposed within turn limit", "turn " + ang);
     check("a1:notch".equals(c.mode) && c.fire && c.fireTarget == 99L && c.decoy == 2, "threat: proposed mode/fire/decoy kept", c.mode);
-    check(c.speed <= 58.0 && c.speed > 40.0, "threat: speed energy-limited", "" + c.speed);
+    check(c.speed <= 58.0 / S + 1e-9 && c.speed > 40.0 / S, "threat: speed energy-limited (blocks/tick out)", "" + c.speed);
     AcmManeuvers.set(null);
   }
 
@@ -415,24 +352,26 @@ final class SimCraft {
     this.id = id; this.team = team; this.pos = pos; this.nose = nose.norm(); this.st = new AcmEnergyState(speed);
   }
 
+  /** Contract edge: physics state is blocks/second, AcmSelf/AcmContact carry blocks/tick. */
   AcmSelf self(long t) {
-    AcmVec v = nose.scale(st.speed);
-    return new AcmSelf(pos.x, pos.y, pos.z, v.x, v.y, v.z, nose.x, nose.y, nose.z, st.speed, 0.0, t, id, team);
+    AcmVec v = nose.scale(st.speed / 20.0);
+    return new AcmSelf(pos.x, pos.y, pos.z, v.x, v.y, v.z, nose.x, nose.y, nose.z, st.speed / 20.0, 0.0, t, id, team);
   }
 
   AcmContact contact(long t) {
-    AcmVec v = nose.scale(st.speed);
+    AcmVec v = nose.scale(st.speed / 20.0);
     return new AcmContact(id, pos.x, pos.y, pos.z, v.x, v.y, v.z, nose.x, nose.y, nose.z, 0.0, true, true, false, t);
   }
 
-  /** Naive baseline: point the nose straight at the target, constant throttle. */
-  AcmCommand pursuit(SimCraft other, double speed, long t) {
+  /** Naive baseline: point the nose straight at the target, constant throttle (speed given in blocks/second). */
+  AcmCommand pursuit(SimCraft other, double speedBps, long t) {
     AcmVec d = other.pos.sub(pos).norm(nose);
-    return new AcmCommand(d.x, d.y, d.z, speed, false, 0L, 0, "pure");
+    return new AcmCommand(d.x, d.y, d.z, speedBps / 20.0, false, 0L, 0, "pure");
   }
 
-  /** Point-mass physics: TAOV turns at the energy-limited rate, energy model sets speed. */
-  void step(AcmVec dir, double throttle) {
+  /** Point-mass physics: TAOV turns at the energy-limited rate, energy model sets speed. throttle = contract blocks/tick. */
+  void step(AcmVec dir, double throttleBpt) {
+    double throttle = throttleBpt * 20.0;
     double maxT = en.maxTurnRateDeg(st.speed);
     AcmVec next = AcmGeometry.rotateToward(nose, en.limitPitch(dir, st.speed), maxT, null);
     double turn = AcmVec.angleDeg(nose, next);
@@ -453,10 +392,10 @@ def run_java(overrides=None) -> subprocess.CompletedProcess:
         out = root / 'out'
         out.mkdir()
         sources = []
-        for rel, text in STUBS.items():
-            path = src / rel
+        for name in CONTRACT:
+            path = src / 'com/yourname/radaraddon/ai/acm' / (name + '.java')
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(text, encoding='utf-8')
+            path.write_text((CONTRACT_DIR / (name + '.java')).read_text(encoding='utf-8'), encoding='utf-8')
             sources.append(path)
         for path in REAL:
             text = overrides.get(path.name, path.read_text(encoding='utf-8'))
@@ -513,7 +452,13 @@ def source_contracts():
             raise SystemExit(f'{path.name}: no lambdas/anonymous classes')
     pilot = ROOT / 'src/main/java/com/yourname/radaraddon/ai/FighterAirPilot.java'
     if 'acm.maneuver' in pilot.read_text(encoding='utf-8'):
-        raise SystemExit('FighterAirPilot must not be wired to the maneuver brain in A3/A4')
+        raise SystemExit('FighterAirPilot must not import the maneuver brain (it is wired through AcmPilot)')
+    adapter = (CONTRACT_DIR / 'AcmPilot.java').read_text(encoding='utf-8')
+    if 'AcmManeuverBrain.install()' not in adapter:
+        raise SystemExit('AcmPilot must install the maneuver brain')
+    for name in CONTRACT:
+        if not (CONTRACT_DIR / (name + '.java')).exists():
+            raise SystemExit(f'real contract class {name} missing from ai/acm')
     print('source contracts ok')
 
 

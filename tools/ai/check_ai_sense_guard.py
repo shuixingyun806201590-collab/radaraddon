@@ -3,6 +3,9 @@
 The ACM brain package (ai/acm, PL-008) is held to a stricter rule: besides the emitter tables it may not
 enumerate all ships for targeting, read missile target NBT, use the RwrScan / DsAirSense inbound shortcuts,
 or touch any emitter / illumination registry at all.
+Its maneuver layer (ai/acm/maneuver, PL-008 A3/A4) must additionally stay world-blind: it only sees the
+contract types the ACM brain hands it, so no Minecraft / VS / ship-cache / entity access and no mod imports
+outside ai.acm.
 """
 from __future__ import annotations
 
@@ -40,6 +43,13 @@ ACM_CALL = re.compile(
     r'|getPersistentData\('
     r'|RwrScan\.'
     r'|DsAirSense\.'
+)
+ACM_MANEUVER_DIR = 'ai/acm/maneuver/'
+ACM_MANEUVER_CALL = re.compile(
+    r'\bnet\.minecraft|\bnet\.minecraftforge|org\.valkyrienskies'
+    r'|\bimport\s+com\.yourname\.radaraddon\.(?!ai\.acm\.)'
+    r'|\b(?:ServerLevel|VsShipCache|VS2ReflectionHelper|ActiveMissileIndex|getEntities|IffRegistry'
+    r'|AirborneRadarBlockEntity|EchoRingCache|BvrRadarGate)\b'
 )
 
 
@@ -82,8 +92,10 @@ def scan(root: Path) -> list[str]:
                 continue
             shown = path.relative_to(root).as_posix()
             acm = ACM_DIR in posix
+            maneuver = ACM_MANEUVER_DIR in posix
             for number, line in enumerate(strip_comments(path.read_text(encoding='utf-8')), 1):
-                if CALL.search(line) or STATIC.search(line) or (acm and ACM_CALL.search(line)):
+                if CALL.search(line) or STATIC.search(line) or (acm and ACM_CALL.search(line)) \
+                        or (maneuver and ACM_MANEUVER_CALL.search(line)):
                     hits.append(f'FAIL {shown}:{number}: {line.strip()}')
     return hits
 

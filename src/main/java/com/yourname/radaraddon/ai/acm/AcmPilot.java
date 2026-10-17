@@ -2,6 +2,15 @@ package com.yourname.radaraddon.ai.acm;
 
 import com.yourname.radaraddon.ai.AiAltitude;
 import com.yourname.radaraddon.ai.TacticalWing;
+import com.yourname.radaraddon.ai.acm.maneuver.AcmBfm;
+import com.yourname.radaraddon.ai.acm.maneuver.AcmManeuverBrain;
+import com.yourname.radaraddon.ai.acm.maneuver.AcmPersona;
+import com.yourname.radaraddon.ai.acm.maneuver.AcmPilotMemory;
+import com.yourname.radaraddon.deadlystrike.DsGraphProgram;
+import com.yourname.radaraddon.deadlystrike.DsHooks;
+import com.yourname.radaraddon.deadlystrike.DsNodeKind;
+import com.yourname.radaraddon.deadlystrike.DsProgram;
+import com.yourname.radaraddon.deadlystrike.DsTaovTuneApply;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VsShipCache;
 import net.minecraft.core.BlockPos;
@@ -15,13 +24,24 @@ import java.util.List;
 /**
  * Per-aircraft ACM adapter owned by FighterAirPilot: gathers fair perception, asks {@link AcmBrain} and launches
  * through {@link AcmRacks}. FighterAirPilot applies the returned command (steering via
- * TaovAirFlightBridge.tickTakeover, decoys via its dispenser path, nose gun via its gun). Never spawns munitions.
+ * TaovAirFlightBridge.tickTakeover, decoys via its real rack dispensers, nose gun via its gun). Never spawns munitions.
+ * <ul>
+ *   <li>Installs the A3/A4 maneuver brain (idempotent) and gives it the server difficulty tier; the pilot persona
+ *   (ship id + tier) also sets this aircraft's fire-control aggression (AcmFireControl.personaAggression).</li>
+ *   <li>Energy is binding: every tick the maneuver layer's energy account is stepped (hook or
+ *   {@link AcmManeuverBrain#account}) and its allowed turn rate is written into TAOV ai_flight omega
+ *   (DsTaovTuneApply.writeTurnOmega, AcmTurnLimit mapping); {@link #release} puts the airframe's omega back.</li>
+ * </ul>
  */
 public final class AcmPilot {
 	private static final Logger LOG = LogManager.getLogger("radaraddon-acm");
 	public static final int LOADOUT_EVERY = 20;
 	public static final long LOG_WINDOW = 100L;
 	public static final int LOG_BUDGET = 8;
+	public static final int AIRFRAME_EVERY = 20;
+	/** DsTaovTuneApply.apply rewrites the airframe omega every 40 ticks in FighterAirPilot.tickAcm. */
+	public static final int OMEGA_FORCE_EVERY = 40;
+	public static final int STATUS_EVERY = 200;
 
 	private final AcmPerception perception = new AcmPerception();
 	private final AcmThreat threat = new AcmThreat();
@@ -33,6 +53,17 @@ public final class AcmPilot {
 	private long logWindowStart = Long.MIN_VALUE;
 	private int logged;
 	private boolean specsApplied;
+	private AcmManeuverBrain maneuver;
+	private double airframeYawDeg = Double.NaN;
+	private double pitchKnob = Double.NaN;
+	private boolean omegaCaptured;
+	private boolean omegaTouched;
+	private double origYawOmega = Double.NaN;
+	private double origPitchOmega = Double.NaN;
+	private double lastYawOmega = Double.NaN;
+	private double lastPitchOmega = Double.NaN;
+	private String lastManeuver = "";
+	private final java.util.ArrayList<String> notes = new java.util.ArrayList<>();
 
 	public AcmPilot(long myId) {
 		this.myId = myId;
@@ -67,7 +98,11 @@ public final class AcmPilot {
 		if (self == null) return null;
 		Vec3 velMps = new Vec3(self.vx * 20.0, self.vy * 20.0, self.vz * 20.0);
 		Vec3 nose = new Vec3(self.nx, self.ny, self.nz);
-		brain.aggression(AcmToggle.aggression());
+		if (maneuver == null) maneuver = AcmManeuverBrain.install();
+		maneuver.setDifficultyTier(AcmToggle.tier());
+		if (tickCounter % AIRFRAME_EVERY == 0 || !Double.isFinite(airframeYawDeg)) refreshAirframe();
+		AcmPersona persona = maneuver.persona(myId);
+		brain.aggression(AcmFireControl.personaAggression(AcmToggle.aggression(), persona.aggression));
 		if (tickCounter % LOADOUT_EVERY == 0 || loadout == AcmLoadout.EMPTY) {
 			loadout = AcmRacks.loadout(sl, myId, gun);
 		}
@@ -94,6 +129,10 @@ public final class AcmPilot {
 				? threat.threatKind() : AcmKinds.NONE, threat.spiked(now), rwr, loadout, lockedTarget,
 				AcmWez.shared(), specs);
 		AcmCommand cmd = brain.tick(in);
+		// Energy account for ticks the maneuver hook was not consulted (defense / search / crank / extend).
+		cmd = maneuver.account(self, cmd);
+		applyTurnLimit(sl, tickCounter);
+		noteManeuver(cmd, persona, tickCounter);
 
 		if (cmd.fire && brain.fireKind() != AcmKinds.NONE && cmd.fireTarget != 0L) {
 			int kind = brain.fireKind();
@@ -116,8 +155,78 @@ public final class AcmPilot {
 		return cmd;
 	}
 
+	/** Airframe yaw (CFG_YAW_RATE, deg/tick) aligns the energy model's turn curve; pitch knob for the omega map. */
+	private void refreshAirframe() {
+		DsProgram prog = DsHooks.programOf(myId);
+		float yaw = prog == null ? Float.NaN : DsGraphProgram.knobOf(prog, DsNodeKind.CFG_YAW_RATE, Float.NaN);
+		float pitch = prog == null ? Float.NaN : DsGraphProgram.knobOf(prog, DsNodeKind.CFG_PITCH_RATE, Float.NaN);
+		airframeYawDeg = AcmTurnLimit.airframeYawDeg(yaw);
+		pitchKnob = pitch;
+		maneuver.setMaxTurn(myId, airframeYawDeg);
+	}
+
+	/** Writes the energy-allowed turn rate into TAOV (same setters / conversion as DsTaovTuneApply). */
+	private void applyTurnLimit(ServerLevel sl, int tickCounter) {
+		AcmPilotMemory m = maneuver.memory(myId);
+		if (m.energy == null || m.state == null) return;
+		if (!omegaCaptured) {
+			double[] o = DsTaovTuneApply.readTurnOmega(sl, myId);
+			origYawOmega = o[0];
+			origPitchOmega = o[1];
+			omegaCaptured = true;
+		}
+		double ratio = AcmTurnLimit.ratio(m.state.maxTurnDeg, m.energy.rMax);
+		double yaw = AcmTurnLimit.yawOmega(m.state.maxTurnDeg);
+		double pitch = AcmTurnLimit.limitedPitchOmega(
+				AcmTurnLimit.basePitchOmega(pitchKnob, origPitchOmega, airframeYawDeg), ratio);
+		boolean force = tickCounter % OMEGA_FORCE_EVERY == 0;
+		if (force || AcmTurnLimit.changed(lastYawOmega, yaw) || AcmTurnLimit.changed(lastPitchOmega, pitch)) {
+			DsTaovTuneApply.writeTurnOmega(sl, myId, yaw, pitch);
+			lastYawOmega = yaw;
+			lastPitchOmega = pitch;
+			omegaTouched = true;
+		}
+	}
+
+	/** Puts the airframe's own omega back (captured value, else the knob mapping), then re-applies the program tune. */
+	private void restoreTurnLimit(ServerLevel sl) {
+		if (!omegaTouched || sl == null) return;
+		double yaw = Double.isFinite(origYawOmega) && origYawOmega > 0.0 ? origYawOmega
+				: AcmTurnLimit.yawOmega(Double.isFinite(airframeYawDeg) ? airframeYawDeg : AcmTurnLimit.DEFAULT_YAW_DEG);
+		double pitch = Double.isFinite(origPitchOmega) && origPitchOmega > 0.0 ? origPitchOmega
+				: AcmTurnLimit.basePitchOmega(pitchKnob, Double.NaN,
+						Double.isFinite(airframeYawDeg) ? airframeYawDeg : AcmTurnLimit.DEFAULT_YAW_DEG);
+		DsTaovTuneApply.writeTurnOmega(sl, myId, yaw, pitch);
+		DsProgram prog = DsHooks.programOf(myId);
+		if (prog instanceof DsGraphProgram) DsTaovTuneApply.apply(sl, myId, (DsGraphProgram) prog);
+		omegaTouched = false;
+		lastYawOmega = Double.NaN;
+		lastPitchOmega = Double.NaN;
+	}
+
+	/** [acm] lines for maneuver-mode changes (AcmBfm / AcmBvrTactics label) and a periodic energy status. */
+	private void noteManeuver(AcmCommand cmd, AcmPersona persona, int tickCounter) {
+		String label = cmd == null ? "" : cmd.mode;
+		AcmPilotMemory m = maneuver.memory(myId);
+		if (!label.equals(lastManeuver)) {
+			notes.add("maneuver " + (lastManeuver.isEmpty() ? "-" : lastManeuver) + "->" + label + " bfm="
+					+ AcmBfm.name(m.bfm.mode) + " brain=" + AcmBrain.modeName(brain.mode()));
+			lastManeuver = label;
+		}
+		if (tickCounter % STATUS_EVERY == 0 && m.state != null && m.energy != null) {
+			notes.add(String.format("energy v=%.1fb/s turn=%.2f/%.2fdeg/t omega=%.2f/%.2f tier=%s skill=%.2f react=%d aggr=%.2f fireAggr=%.2f mode=%s",
+					m.state.speed, m.state.maxTurnDeg, m.energy.rMax, lastYawOmega, lastPitchOmega,
+					AcmTier.name(persona.tier), persona.skill, persona.reactionTicks, persona.aggression,
+					brain.aggression(), label));
+		}
+	}
+
 	private void flushLog(long now) {
 		List<String> lines = brain.drainEvents();
+		if (!notes.isEmpty()) {
+			lines.addAll(notes);
+			notes.clear();
+		}
 		if (lines.isEmpty()) return;
 		if (logWindowStart == Long.MIN_VALUE || now - logWindowStart >= LOG_WINDOW) {
 			logWindowStart = now;
@@ -141,6 +250,10 @@ public final class AcmPilot {
 	}
 
 	public void release(ServerLevel sl, BlockPos worldPosition) {
+		restoreTurnLimit(sl);
+		if (maneuver != null) maneuver.forget(myId);
+		lastManeuver = "";
+		notes.clear();
 		if (sl != null && worldPosition != null) radar.release(sl, worldPosition, myId);
 		AcmDatalink.forget(myId);
 		perception.clear();

@@ -11,7 +11,9 @@ import net.minecraft.server.level.ServerLevel;
 
 /**
  * The ONLY launch path of the ACM brain: real blueprint racks through DsFireGate.fireSlot (same path as
- * DsFireGate.tryAirRack). Nothing is spawned here; an aircraft without air-to-air racks is gun-only.
+ * DsFireGate.tryAirRack). Nothing is spawned here; an aircraft without air-to-air racks is gun-only. Every launch
+ * passes the launching ship so the round is stamped {@code radaraddon_host_ship} (DsLaunchContext): kills count
+ * for the shooter in ShipDamageEvents.attackerShip, and IncomingMunitionFilter keeps ignoring our own missiles.
  */
 public final class AcmRacks {
 	private AcmRacks() {
@@ -38,7 +40,8 @@ public final class AcmRacks {
 		for (DsWeaponSlot slot : load.slots) {
 			if (slot == null || slot.channel != DsWeaponChannel.RACK || !slot.loaded || !slot.airToAir()) continue;
 			if (AcmKinds.ofRack(slot.rackKind) != kind) continue;
-			if (DsFireGate.fireSlot(sl, slot, targetShipId, policy, true)) {
+			// hostShipId = myId: the missile carries radaraddon_host_ship (kill attribution, own-missile filters).
+			if (DsFireGate.fireSlot(sl, slot, targetShipId, policy, true, myId)) {
 				DsLoadoutScan.invalidate(myId);
 				return true;
 			}

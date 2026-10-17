@@ -1,7 +1,10 @@
 package com.yourname.radaraddon.ai.acm;
 
+import com.yourname.radaraddon.JammingRegistry;
 import com.yourname.radaraddon.ai.AiLockWarnServer;
 import com.yourname.radaraddon.ai.BvrRadarGate;
+import com.yourname.radaraddon.ai.BvrRadarShot;
+import com.yourname.radaraddon.ew.GroundEwIndex;
 import com.yourname.radaraddon.airborne.AirborneCrewBus;
 import com.yourname.radaraddon.block.entity.AirborneRadarBlockEntity;
 import com.yourname.radaraddon.block.entity.AirborneRadarTarget;
@@ -22,15 +25,17 @@ import java.util.Random;
  * <ul>
  *   <li>Real airborne radar on the ship (AirborneCrewBus.radarOf + existing BE only): its search results and
  *   locks; a lock is only requested on a ship the radar itself currently reports.</li>
- *   <li>Otherwise a virtual nose radar: every second, ships within BvrRadarGate.SCAN_RANGE inside a 60 deg
- *   gimbal whose baked echo ring makes them detectable at that range (BvrRadarGate.of rMax) and with clear
- *   line of sight. Its lock is published like every AI lock (AiLockWarnServer: tracking registration +
- *   illumination), so the target's RWR sees it and semi-active missiles get their illumination.</li>
+ *   <li>Otherwise a virtual nose radar: every second, hostile aircraft within {@link AcmRadarModel#MAX_RANGE}
+ *   inside the +-60 deg gimbal, closer than their {@link AcmRadarModel#detectRange} (baked echo ring when the
+ *   target has one, else hull-AABB RCS proxy, ~3000 blocks fighter-vs-fighter; burn-through only while our own
+ *   radar sits in a jamming cover) and with clear line of sight. Its lock is published like every AI lock
+ *   (AiLockWarnServer: tracking registration + illumination), so the target's RWR sees it and semi-active
+ *   missiles get their illumination.</li>
  * </ul>
  * Reports carry range-proportional noise. No ship list is ever handed to the brain directly.
  */
 public final class AcmRadar {
-	public static final double GIMBAL_DEG = 60.0;
+	public static final double GIMBAL_DEG = AcmRadarModel.GIMBAL_DEG;
 	public static final int SCAN_EVERY = 20;
 	public static final int TRACK_EVERY = 5;
 	public static final int MAX_SCAN = 12;
@@ -124,7 +129,8 @@ public final class AcmRadar {
 			detected.clear();
 			detectRange.clear();
 			int checked = 0;
-			for (VsShipCache.CachedShip s : VsShipCache.queryAround(sl, own, BvrRadarGate.SCAN_RANGE,
+			boolean jammed = ownRadarJammed(sl, own, myId);
+			for (VsShipCache.CachedShip s : VsShipCache.queryAround(sl, own, AcmRadarModel.MAX_RANGE,
 					Double.NEGATIVE_INFINITY)) {
 				if (checked >= MAX_SCAN) break;
 				long id = s.id();
@@ -134,7 +140,9 @@ public final class AcmRadar {
 				if (!AcmSense.hostile(sl, myId, id)) continue;
 				checked++;
 				double range = own.distanceTo(p);
-				double rMax = BvrRadarGate.of(sl, own, id).rMax;
+				BvrRadarShot ring = BvrRadarGate.of(sl, own, id);
+				double rMax = AcmRadarModel.detectRange(s.dx(), s.dy(), s.dz(), ring.hasRing ? ring.rMax : Double.NaN,
+						jammed);
 				if (range > rMax) continue;
 				if (!AcmSense.airborne(sl, myId, id, p, ownMps)) continue;
 				if (!AcmSense.clearLos(sl, own, p, myId, id)) continue;
@@ -195,9 +203,16 @@ public final class AcmRadar {
 
 	static boolean inGimbal(Vec3 own, Vec3 nose, Vec3 p) {
 		if (own == null || nose == null || p == null) return false;
-		Vec3 to = p.subtract(own);
-		if (to.lengthSqr() < 1.0e-6 || nose.lengthSqr() < 1.0e-8) return false;
-		return nose.normalize().dot(to.normalize()) >= Math.cos(Math.toRadians(GIMBAL_DEG));
+		return AcmRadarModel.inGimbal(p.x - own.x, p.y - own.y, p.z - own.z, nose.x, nose.y, nose.z);
+	}
+
+	/** Own radar inside an active jamming cover (what our own receiver would notice), never the jammer list. */
+	private static boolean ownRadarJammed(ServerLevel sl, Vec3 own, long myId) {
+		try {
+			return JammingRegistry.isVictimJammed(sl, own) || GroundEwIndex.isAirJammed(sl, own, myId);
+		} catch (Throwable t) {
+			return false;
+		}
 	}
 
 	public void release(ServerLevel sl, BlockPos worldPosition, long myId) {

@@ -2,8 +2,10 @@ package com.yourname.radaraddon.ai.acm;
 
 /**
  * ACM shared contract: what the brain wants this tick. FighterAirPilot applies the direction/speed through
- * TaovAirFlightBridge.tickTakeover (speed converted to blocks/second there), the fire request through the
- * real rack path and the decoy request through the existing dispenser path. Immutable top-level class.
+ * TaovAirFlightBridge.tickTakeover (speed converted with {@link AcmUnits#toTaovSpeed}, the actuator boundary),
+ * the fire request through the real rack path and the decoy request through the real rack dispensers only.
+ * {@link #speed} is blocks/TICK everywhere, including commands returned by an {@link AcmManeuverHook}
+ * (AcmManeuverBrain converts from its internal blocks/second at its own entry/exit). Immutable top-level class.
  */
 public final class AcmCommand {
 	public static final int DECOY_NONE = 0;
@@ -15,7 +17,7 @@ public final class AcmCommand {
 	public final double dx;
 	public final double dy;
 	public final double dz;
-	/** Blocks/tick. */
+	/** Blocks/TICK (AcmUnits contract). TAOV wants blocks/second: AcmUnits.toTaovSpeed. */
 	public final double speed;
 	public final boolean fire;
 	public final long fireTarget;

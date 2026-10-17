@@ -6,6 +6,7 @@ import com.yourname.radaraddon.ai.acm.AcmManeuverHook;
 import com.yourname.radaraddon.ai.acm.AcmManeuvers;
 import com.yourname.radaraddon.ai.acm.AcmSelf;
 import com.yourname.radaraddon.ai.acm.AcmThreatView;
+import com.yourname.radaraddon.ai.acm.AcmUnits;
 
 import java.util.HashMap;
 import java.util.Iterator;
@@ -22,7 +23,11 @@ import java.util.Map;
  * 双机僚机在长机主攻时去掩护位，敌机咬长机时转去打它。</li>
  * <li>所有决定经 AcmReaction 延迟 persona.reactionTicks；最终方向加性格瞄准误差，按 AcmEnergy 限制转弯率与速度。</li>
  * </ul>
- * 开火决定原样透传 proposed（A2 负责）。单位：位置格、速度格/秒、转弯率度/拍、时间拍。
+ * 开火决定原样透传 proposed（A2 负责）。内部单位：位置格、速度格/秒、转弯率度/拍、时间拍。
+ *
+ * <p><b>单位边界（PL-008 集成）</b>：契约类型 AcmSelf/AcmContact/AcmCommand 的速度一律是格/拍
+ * （{@link AcmUnits}）。本类在 {@link #maneuver} 与 {@link #account} 的入口把契约速度换成格/秒、出口换回格/拍，
+ * 包内其它类只见格/秒；这是机动层唯一的换算点。契约接触的位置已外推到当前拍，这里不再按 lastSeenTick 二次外推。
  * 只在服务端线程调用。顶层类，勿写内部类型、匿名类与 lambda。
  */
 public final class AcmManeuverBrain implements AcmManeuverHook {
@@ -50,11 +55,69 @@ public final class AcmManeuverBrain implements AcmManeuverHook {
 	private final AcmFlightBoard board = new AcmFlightBoard();
 	private long lastPurge = Long.MIN_VALUE;
 
-	/** 安装为全局机动钩子（由后续接线调用，游戏代码现在不调）。 */
+	private final Map<Long, Double> turnCaps = new HashMap<Long, Double>();
+
+	/**
+	 * 安装为全局机动钩子；幂等：已装的是本类实例就原样返回（AcmPilot 每架 ACM 机首次 tick 时调用）。
+	 * 关 ACM 不卸载：钩子只在 ACM 开时被 AcmBrain 询问。
+	 */
 	public static AcmManeuverBrain install() {
+		AcmManeuverHook cur = AcmManeuvers.get();
+		if (cur instanceof AcmManeuverBrain) {
+			return (AcmManeuverBrain) cur;
+		}
 		AcmManeuverBrain b = new AcmManeuverBrain();
 		AcmManeuvers.set(b);
 		return b;
+	}
+
+	/** 当前已装的机动大脑，没有则 null。 */
+	public static AcmManeuverBrain installed() {
+		AcmManeuverHook cur = AcmManeuvers.get();
+		return cur instanceof AcmManeuverBrain ? (AcmManeuverBrain) cur : null;
+	}
+
+	/** 难度档变了就丢掉缓存的性格/记忆（下拍按新档重新生成，能量账按实测速度重建）。 */
+	public void setDifficultyTier(int tier) {
+		int t = tier == AcmPersona.ROOKIE || tier == AcmPersona.VETERAN || tier == AcmPersona.ACE ? tier : AcmPersona.MIXED;
+		if (t != difficultyTier) {
+			difficultyTier = t;
+			pilots.clear();
+		}
+	}
+
+	/** 把能量模型峰值转弯率对齐机体 CFG_YAW_RATE（度/拍）；能量账保留。 */
+	public void setMaxTurn(long shipId, double degPerTick) {
+		if (!(degPerTick > 0.0) || !Double.isFinite(degPerTick)) {
+			return;
+		}
+		Long key = Long.valueOf(shipId);
+		turnCaps.put(key, Double.valueOf(degPerTick));
+		AcmPilotMemory m = pilots.get(key);
+		if (m != null && m.energy != null && Math.abs(m.energy.rMax - degPerTick) > 1.0e-6) {
+			m.energy = baseEnergy(key).withMaxTurn(degPerTick);
+			if (m.state != null) {
+				m.state.maxTurnDeg = m.energy.maxTurnRateDeg(m.state.speed);
+			}
+		}
+	}
+
+	/** 该机离开 ACM：忘掉记忆与转弯上限。 */
+	public void forget(long shipId) {
+		Long key = Long.valueOf(shipId);
+		pilots.remove(key);
+		turnCaps.remove(key);
+		board.remove(shipId);
+	}
+
+	/** 该机的性格（ship id + 难度档确定性生成，或 setPersona 覆盖）。 */
+	public AcmPersona persona(long shipId) {
+		return memory(shipId).persona;
+	}
+
+	private AcmEnergy baseEnergy(Long key) {
+		Integer af = airframes.get(key);
+		return AcmEnergy.forAirframe(af == null ? AcmEnergy.FIGHTER : af.intValue());
 	}
 
 	public void setAirframe(long shipId, int airframe) {
@@ -80,8 +143,11 @@ public final class AcmManeuverBrain implements AcmManeuverHook {
 			if (p == null) {
 				p = AcmPersona.generate(shipId, difficultyTier);
 			}
-			Integer af = airframes.get(key);
-			AcmEnergy en = AcmEnergy.forAirframe(af == null ? AcmEnergy.FIGHTER : af.intValue());
+			AcmEnergy en = baseEnergy(key);
+			Double cap = turnCaps.get(key);
+			if (en != null && cap != null) {
+				en = en.withMaxTurn(cap.doubleValue());
+			}
 			m = new AcmPilotMemory(shipId, p, en);
 			if (!personaEnabled) {
 				m.reaction.setDelay(0);
@@ -106,7 +172,9 @@ public final class AcmManeuverBrain implements AcmManeuverHook {
 		purge(tick);
 		AcmPersona per = m.persona;
 		AcmVec pos = new AcmVec(self.x, self.y, self.z);
-		AcmVec vel = new AcmVec(self.vx, self.vy, self.vz);
+		// 单位边界：契约格/拍 换成 内部格/秒。
+		AcmVec vel = perSecond(self.vx, self.vy, self.vz);
+		double selfSpeed = AcmUnits.toPerSecond(self.speed);
 		AcmVec nose = AcmGeometry.heading(new AcmVec(self.nx, self.ny, self.nz), vel);
 		if (nose == null) {
 			nose = AcmVec.NORTH;
@@ -122,11 +190,7 @@ public final class AcmManeuverBrain implements AcmManeuverHook {
 			}
 		}
 		m.lastTick = tick;
-		if (m.state == null) {
-			m.state = new AcmEnergyState(self.speed > 0.0 ? self.speed : en.vCorner);
-		} else if (self.speed > 0.0 && Math.abs(self.speed - m.state.speed) > syncTolerance) {
-			m.state.speed += (self.speed - m.state.speed) * syncGain;
-		}
+		syncEnergy(m, en, selfSpeed);
 		double v = m.state.speed;
 		AcmVec ownVel = nose.scale(v);
 		double agl = self.y - self.groundY;
@@ -155,9 +219,9 @@ public final class AcmManeuverBrain implements AcmManeuverHook {
 			}
 		} else {
 			AcmVec tPos = new AcmVec(target.x, target.y, target.z);
-			AcmVec tVel = new AcmVec(target.vx, target.vy, target.vz);
+			AcmVec tVel = perSecond(target.vx, target.vy, target.vz);
 			AcmVec tHead = AcmGeometry.heading(new AcmVec(target.nx, target.ny, target.nz), tVel);
-			AcmVec pred = AcmBvrTactics.predict(tPos, tVel, target.lastSeenTick, tick);
+			AcmVec pred = AcmBvrTactics.predict(tPos, tVel, tick, tick);
 			double range = pos.distance(pred);
 			boolean wvr = m.wvr ? range < wvrRange * wvrExitFactor : range < wvrRange;
 			m.wvr = wvr;
@@ -176,8 +240,8 @@ public final class AcmManeuverBrain implements AcmManeuverHook {
 				if (!role.leader && partner != null && contacts != null) {
 					AcmContact cover = threatToPartner(contacts, partner, tick);
 					if (cover != null) {
-						fVel = new AcmVec(cover.vx, cover.vy, cover.vz);
-						fPos = AcmBvrTactics.predict(new AcmVec(cover.x, cover.y, cover.z), fVel, cover.lastSeenTick, tick);
+						fVel = perSecond(cover.vx, cover.vy, cover.vz);
+						fPos = AcmBvrTactics.predict(new AcmVec(cover.x, cover.y, cover.z), fVel, tick, tick);
 						fHead = AcmGeometry.heading(new AcmVec(cover.nx, cover.ny, cover.nz), fVel);
 						fId = cover.shipId;
 						engaged = true;
@@ -222,7 +286,7 @@ public final class AcmManeuverBrain implements AcmManeuverHook {
 			} else {
 				boolean hotKnown = tHead != null && (target.radarTrack || target.datalink || target.visual);
 				steer = AcmBvrTactics.steer(m.bvr, pos, nose, v, tPos, tVel, tHead, target.uncertainty, hotKnown,
-						target.lastSeenTick, tick, role.side, role.twoShip, role.altOffset, self.groundY, wvrRange, en, per);
+						tick, tick, role.side, role.twoShip, role.altOffset, self.groundY, wvrRange, en, per);
 				engaged = true;
 			}
 		}
@@ -249,7 +313,8 @@ public final class AcmManeuverBrain implements AcmManeuverHook {
 			throttle = en.vStall + 6.0;
 		}
 		en.step(m.state, turnDeg, climb, dt, throttle);
-		double speedOut = m.state.speed;
+		// 单位边界：内部格/秒 换回 契约格/拍。
+		double speedOut = AcmUnits.toPerTick(m.state.speed);
 		me.bfmMode = bfmMode;
 		me.engaged = engaged;
 		me.targetId = target == null ? 0L : target.shipId;
@@ -266,8 +331,73 @@ public final class AcmManeuverBrain implements AcmManeuverHook {
 			return new AcmSteer(nose, en.vCorner, "hold");
 		}
 		AcmVec d = new AcmVec(proposed.dx, proposed.dy, proposed.dz).norm(nose);
-		double s = proposed.speed > 0.0 && Double.isFinite(proposed.speed) ? proposed.speed : en.vCorner;
+		double ps = AcmUnits.toPerSecond(proposed.speed);
+		double s = ps > 0.0 && Double.isFinite(ps) ? ps : en.vCorner;
 		return new AcmSteer(d, s, proposed.mode == null ? "proposed" : proposed.mode);
+	}
+
+	/**
+	 * 本拍没问钩子（防御/搜索/支援偏转/拖）时的能量记账：按 TAOV 将要转的角度（受当前转弯率上限）与爬升推进能量账，
+	 * 命令速度换成能量账给出的速度。本拍钩子已经算过（lastTick == self.tick）就原样返回。
+	 * 契约单位进出（格/拍），内部格/秒。
+	 */
+	public AcmCommand account(AcmSelf self, AcmCommand cmd) {
+		if (self == null || cmd == null || !cmd.finite()) {
+			return cmd;
+		}
+		AcmPilotMemory m = memory(self.shipId);
+		AcmEnergy en = m.energy;
+		if (en == null || m.lastTick == self.tick) {
+			return cmd;
+		}
+		long tick = self.tick;
+		double dt = 1.0;
+		if (m.lastTick != Long.MIN_VALUE) {
+			dt = tick - m.lastTick;
+			if (dt < 1.0) {
+				dt = 1.0;
+			}
+			if (dt > 20.0) {
+				dt = 20.0;
+			}
+		}
+		m.lastTick = tick;
+		AcmVec vel = perSecond(self.vx, self.vy, self.vz);
+		AcmVec nose = AcmGeometry.heading(new AcmVec(self.nx, self.ny, self.nz), vel);
+		if (nose == null) {
+			nose = AcmVec.NORTH;
+		}
+		syncEnergy(m, en, AcmUnits.toPerSecond(self.speed));
+		double v = m.state.speed;
+		AcmVec want = new AcmVec(cmd.dx, cmd.dy, cmd.dz).norm(nose);
+		AcmVec next = AcmGeometry.rotateToward(nose, en.limitPitch(want, v), en.maxTurnRateDeg(v) * dt, null);
+		double turnDeg = AcmVec.angleDeg(nose, next) / dt;
+		double climb = next.y * v / AcmEnergy.TICKS_PER_SECOND * dt;
+		double throttle = AcmUnits.toPerSecond(cmd.speed);
+		if (throttle > en.vMax) {
+			throttle = en.vMax;
+		}
+		if (throttle < en.vStall + 6.0) {
+			throttle = en.vStall + 6.0;
+		}
+		en.step(m.state, turnDeg, climb, dt, throttle);
+		m.label = cmd.mode;
+		return new AcmCommand(cmd.dx, cmd.dy, cmd.dz, AcmUnits.toPerTick(m.state.speed), cmd.fire, cmd.fireTarget,
+				cmd.decoy, cmd.mode);
+	}
+
+	/** 能量账初始化 / 与实测速度（格/秒）同步：偏差超过 syncTolerance 时每步拉近 syncGain。 */
+	private void syncEnergy(AcmPilotMemory m, AcmEnergy en, double measured) {
+		if (m.state == null) {
+			m.state = new AcmEnergyState(measured > 0.0 ? measured : en.vCorner);
+			m.state.maxTurnDeg = en.maxTurnRateDeg(m.state.speed);
+		} else if (measured > 0.0 && Math.abs(measured - m.state.speed) > syncTolerance) {
+			m.state.speed += (measured - m.state.speed) * syncGain;
+		}
+	}
+
+	private static AcmVec perSecond(double vx, double vy, double vz) {
+		return new AcmVec(AcmUnits.toPerSecond(vx), AcmUnits.toPerSecond(vy), AcmUnits.toPerSecond(vz));
 	}
 
 	/**
@@ -310,8 +440,8 @@ public final class AcmManeuverBrain implements AcmManeuverHook {
 			if (c == null) {
 				continue;
 			}
-			AcmVec cv = new AcmVec(c.vx, c.vy, c.vz);
-			AcmVec cp = AcmBvrTactics.predict(new AcmVec(c.x, c.y, c.z), cv, c.lastSeenTick, tick);
+			AcmVec cv = perSecond(c.vx, c.vy, c.vz);
+			AcmVec cp = AcmBvrTactics.predict(new AcmVec(c.x, c.y, c.z), cv, tick, tick);
 			AcmVec ch = AcmGeometry.heading(new AcmVec(c.nx, c.ny, c.nz), cv);
 			if (AcmFlight.threatensPartner(partner.pos, partner.nose, cp, ch)) {
 				double r = cp.distance(partner.pos);

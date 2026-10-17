@@ -9,8 +9,8 @@ public final class AcmPilotMemory {
 	public final long shipId;
 	public final AcmPersona persona;
 	public final AcmReaction reaction;
-	/** 机体能量参数；直升机为 null（大脑原样放行）。 */
-	public final AcmEnergy energy;
+	/** 机体能量参数；直升机为 null（大脑原样放行）。对齐机体偏航率时由 AcmManeuverBrain.setMaxTurn 替换。 */
+	public AcmEnergy energy;
 	public AcmEnergyState state;
 	public final AcmBfmState bfm = new AcmBfmState();
 	public final AcmBvrState bvr = new AcmBvrState();

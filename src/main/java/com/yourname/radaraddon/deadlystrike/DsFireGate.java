@@ -76,6 +76,15 @@ public final class DsFireGate {
 
 	public static boolean fireSlot(ServerLevel level, DsWeaponSlot slot, long targetShipId, DsEngagePolicy policy,
 			boolean airThreat) {
+		return fireSlot(level, slot, targetShipId, policy, airThreat, 0L);
+	}
+
+	/**
+	 * {@code hostShipId} &gt; 0 (PL-008 ACM racks): rounds spawned by this launch also get
+	 * {@code radaraddon_host_ship} = hostShipId (DsLaunchContext), the key ShipDamageEvents.attackerShip reads.
+	 */
+	public static boolean fireSlot(ServerLevel level, DsWeaponSlot slot, long targetShipId, DsEngagePolicy policy,
+			boolean airThreat, long hostShipId) {
 		if (level == null || slot == null || !slot.loaded) {
 			return false;
 		}
@@ -96,7 +105,7 @@ public final class DsFireGate {
             return true;
         }
 		boolean sam = airThreat || slot.airToAir();
-		DsLaunchContext.begin(targetShipId, sam);
+		DsLaunchContext.begin(targetShipId, sam, hostShipId);
 		try {
 			if (slot.channel == DsWeaponChannel.ORDINANCE) {
 				OrdinanceFirePlan plan = sam

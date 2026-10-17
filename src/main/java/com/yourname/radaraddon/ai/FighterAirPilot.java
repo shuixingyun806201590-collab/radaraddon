@@ -4,6 +4,7 @@ import com.yourname.radaraddon.IffRegistry;
 import com.yourname.radaraddon.ai.acm.AcmCommand;
 import com.yourname.radaraddon.ai.acm.AcmPilot;
 import com.yourname.radaraddon.ai.acm.AcmToggle;
+import com.yourname.radaraddon.ai.acm.AcmUnits;
 import com.yourname.radaraddon.RadarBand;
 import com.yourname.radaraddon.RadarRegistry;
 import com.yourname.radaraddon.bread.cannon.CountermeasureLauncherOps;
@@ -4018,9 +4019,10 @@ public final class FighterAirPilot {
 		if (cmd == null) {
 			return true;
 		}
-		TaovAirFlightBridge.tickTakeover(sl, ship, cmd.dx, cmd.dy, cmd.dz, cmd.speed * 20.0);
+		// Actuator boundary: AcmCommand.speed is blocks/tick (AcmUnits), TAOV takes blocks/second.
+		TaovAirFlightBridge.tickTakeover(sl, ship, cmd.dx, cmd.dy, cmd.dz, AcmUnits.toTaovSpeed(cmd.speed));
 		if (cmd.decoy != AcmCommand.DECOY_NONE) {
-			dumpChaff(sl, ship, worldPosition);
+			dumpRackDecoys(sl, worldPosition);
 		}
 		if (acm.gunTarget() != 0L) {
 			double[] g = acm.gunAim();
@@ -4034,6 +4036,31 @@ public final class FighterAirPilot {
 		}
 		tickSonicBoom(sl, ship, worldPosition);
 		return true;
+	}
+
+	/**
+	 * ACM decoys: only the aircraft's real rack dispensers (CountermeasureLauncherOps). No dispenser -> no decoys;
+	 * never the spawned decoy-cloud fallback of {@link #dumpChaff} (OFF path keeps using dumpChaff unchanged).
+	 */
+	private void dumpRackDecoys(ServerLevel sl, BlockPos worldPosition) {
+		if (sl == null || !VS2ReflectionHelper.isLiveMinecraftLevel(sl)) {
+			return;
+		}
+		long now = sl.getGameTime();
+		if (now - lastChaffFireTick < 8L) {
+			return;
+		}
+		chaffScanLeft = 0;
+		refreshChaff(sl, worldPosition);
+		boolean fired = false;
+		for (BlockPos p : chaffPos) {
+			if (CountermeasureLauncherOps.tryFireCommanded(sl, p)) {
+				fired = true;
+			}
+		}
+		if (fired) {
+			lastChaffFireTick = now;
+		}
 	}
 
 	/** Air-to-air airframes only: not helicopters, AGM/heli graphs or pure bomber graphs. Cached 1 s. */

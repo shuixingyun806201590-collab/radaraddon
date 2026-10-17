@@ -1,7 +1,8 @@
 package com.yourname.radaraddon.ai.acm;
 
 /**
- * ACM shared contract: own aircraft state for one tick. World coordinates, blocks and blocks/tick.
+ * ACM shared contract: own aircraft state for one tick. World coordinates in blocks; velocity and speed in
+ * blocks/TICK (see {@link AcmUnits}: the only unit of every ACM contract type; the maneuver layer converts once).
  * Immutable top-level class (no records / nested types: it crosses the 20 Hz tick path).
  */
 public final class AcmSelf {
@@ -16,7 +17,7 @@ public final class AcmSelf {
 	public final double nx;
 	public final double ny;
 	public final double nz;
-	/** Speed, blocks/tick. */
+	/** Speed, blocks/TICK (AcmUnits contract; NOT the TAOV blocks/second). */
 	public final double speed;
 	/** Terrain / sea height below and ahead. */
 	public final double groundY;

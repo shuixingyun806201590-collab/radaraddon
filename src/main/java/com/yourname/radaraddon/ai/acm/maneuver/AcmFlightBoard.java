@@ -41,6 +41,10 @@ public final class AcmFlightBoard {
 		return entries.size();
 	}
 
+	public void remove(long shipId) {
+		entries.remove(Long.valueOf(shipId));
+	}
+
 	public void purge(long tick) {
 		Iterator<AcmFlightEntry> it = entries.values().iterator();
 		while (it.hasNext()) {
