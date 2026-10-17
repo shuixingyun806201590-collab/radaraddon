@@ -5,8 +5,9 @@ import net.minecraft.world.phys.Vec3;
 
 /** Bounded world-space exhaust history. A disconnected sample never bridges a teleport or motor restart. */
 public final class MissileFarTrailTrack {
- public static final int CAP=64;
- public static final double LIFE=80;
+ public static final int CAP=224;
+ public static final double HOLD=1200,FADE=200,LIFE=HOLD+FADE;
+ private static final int RECENT=80,OLD_STEP=10;
  public final UUID id;
  public final Vec3[] position=new Vec3[CAP];
  public final double[] time=new double[CAP];
@@ -25,8 +26,29 @@ public final class MissileFarTrailTrack {
   lastServerTick=serverTick;receivedTick=tick;powered=on;
   // A motor-off hint stops emission, not the already deposited smoke.
   if(!on)return;
+  if(count==CAP)compact(tick);
   position[head]=p;time[head]=tick;joined[head]=link;
   head=(head+1)%CAP;count=Math.min(CAP,count+1);
+ }
+ /** Keep the newest four seconds at packet resolution, then one sample per half second.
+  * Original timestamps and both sides of emission breaks survive compaction. */
+ public void compact(long tick){
+  if(count<3)return;
+  Vec3[] oldPosition=position.clone();double[] oldTime=time.clone();boolean[] oldJoined=joined.clone();
+  int oldHead=head,oldCount=count;
+  head=0;count=0;
+  for(int age=oldCount-1;age>=0;age--){
+   int i=Math.floorMod(oldHead-1-age,CAP),newer=Math.floorMod(i+1,CAP);
+   // Retain one faded endpoint for the last segment crossing the lifetime boundary.
+   if(tick-oldTime[i]>LIFE&&(age==0||tick-oldTime[newer]>LIFE))continue;
+   boolean keep=age<2||tick-oldTime[i]<=RECENT||!oldJoined[i]||!oldJoined[newer]
+       ||Math.floor(oldTime[i]/OLD_STEP)!=Math.floor(oldTime[newer]/OLD_STEP);
+   if(!keep)continue;
+   position[head]=oldPosition[i];time[head]=oldTime[i];joined[head]=count>0&&oldJoined[i];
+   head=(head+1)%CAP;count++;
+  }
+  // Release old positions after shrinking the ring.
+  if(count<CAP)java.util.Arrays.fill(position,count,CAP,null);
  }
  public boolean expired(long tick){return count==0?tick-receivedTick>10:tick-time[prev(0)]>LIFE+4;}
  /** Two-tick visual delay hides the network staircase without unbounded prediction. */
@@ -41,7 +63,9 @@ public final class MissileFarTrailTrack {
   Vec3 p=age==0?smoothHead(now):position[i];
   double phase=(id.getLeastSignificantBits()&65535)*.001+time[i]*.09;
   double spread=Math.min(1,t/30)*Math.min(1.2,t*.018);
-  return p.add(t*.009+Math.sin(phase+t*.035)*spread,t*.012,
-      t*.004+Math.cos(phase*.71+t*.027)*spread);
+  // Gentle bounded drift keeps a minute-old flight path recognizable.
+  double drift=300*(1-Math.exp(-t/300));
+  return p.add(drift*.009+Math.sin(phase+t*.035)*spread,drift*.012,
+      drift*.004+Math.cos(phase*.71+t*.027)*spread);
  }
 }

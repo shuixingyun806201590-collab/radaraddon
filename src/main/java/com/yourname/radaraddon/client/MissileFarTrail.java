@@ -52,6 +52,7 @@ public final class MissileFarTrail {
  @SubscribeEvent public static void tick(TickEvent.ClientTickEvent e){
   if(e.phase!=TickEvent.Phase.END||!ensureWorld()||Minecraft.getInstance().isPaused())return;
   TRACKS.values().removeIf(t->t.expired(world.getGameTime()));
+  if(world.getGameTime()%20==0)TRACKS.values().forEach(t->t.compact(world.getGameTime()));
  }
  @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut e){clear();}
  @SubscribeEvent public static void unload(LevelEvent.Unload e){if(e.getLevel()==world)clear();}

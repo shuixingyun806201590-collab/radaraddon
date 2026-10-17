@@ -9,10 +9,14 @@ public final class MissileTrailMesh {
  private static final double[] LANES={-1,-.64,-.25,.25,.64,1};
  private static final float[] OPACITY={0,.42f,1,1,.42f,0};
  private MissileTrailMesh(){}
- private static float fade(double age){double t=Math.max(0,Math.min(1,age/MissileFarTrailTrack.LIFE));return (float)((1-t)*(1-t));}
+ private static float fade(double age){
+  double t=Math.max(0,Math.min(1,(age-MissileFarTrailTrack.HOLD)/MissileFarTrailTrack.FADE));
+  return (float)(1-t*t*(3-2*t));
+ }
  private static double width(double age,double distance){
   // Perspective visibility floor is bounded; no 28-block-wide distant orange boards.
-  return (.19+Math.sqrt(Math.max(0,age))*.17)*Math.min(2.1,1+distance/1300);
+  double growth=Math.sqrt(Math.max(0,age))*.17;
+  return (.19+2.4*(1-Math.exp(-growth/2.4)))*Math.min(2.1,1+distance/1300);
  }
  private static Vec3 side(Vec3 a,Vec3 b,Vec3 cameraRight){
   Vec3 axis=b.subtract(a),normal=axis.cross(a.add(b).scale(-.5));
