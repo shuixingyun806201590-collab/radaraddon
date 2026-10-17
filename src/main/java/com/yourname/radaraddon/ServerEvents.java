@@ -137,6 +137,7 @@ public class ServerEvents {
         unloadClear(() -> com.yourname.radaraddon.guidance.SharedTargetPredict.clearDimension(dim));
         unloadClear(() -> com.yourname.radaraddon.guidance.EmitterWatch.clearDimension(dim));
         unloadClear(() -> com.yourname.radaraddon.guidance.aam.AamSalvoCoordinator.clearDimension(dim.location().toString()));
+        unloadClear(() -> com.yourname.radaraddon.aps.ApsEngagementCoordinator.clearDimension(dim.location().toString()));
         unloadClear(() -> com.yourname.radaraddon.display.SensorFeedWatchRegistry.clearDimension(dim));
         unloadClear(() -> com.yourname.radaraddon.radar.SensorIdlePower.clearDimension(dim));
         unloadClear(() -> {

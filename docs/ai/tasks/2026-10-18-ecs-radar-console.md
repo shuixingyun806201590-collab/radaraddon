@@ -66,5 +66,14 @@ MissileWarningScreen/BlockEntity/DataPacket/Track、专用 Ecs* 顶层类型；A
 - `test_ecs_inventory.py`：140 项，执行真实库存聚合和包编解码，外部物品/世界/支持判定为显式替身。覆盖同种合并、不同种保留、冷却与取弹更新、未知/跨船单元、数量溢出、库存回包、逐长度截断与异常数量。
 - 更新后 `test_ecs_radar.py` 235 项及 3 条去保护反例通过；`test_ecs_screen.py` 18 项通过（含弹药页与打开期间轮询）。编译通过；新增清单不是游戏内验收，实际发射与专服仍待验。
 - [弹药页预览（替身渲染）](../assets/ecs/ammo-render-fixture.png) · [最小窗口](../assets/ecs/ammo-320-render-fixture.png)。
+
+## Grok：交战簿（2026-10-18）
+接到上面的观测航迹，没有恢复弹药索引全知扫描，也没有改拦截弹飞控。
+
+- 原因：目标实体消失或已死时，已发射/已分配改为 `LOST`，日志是 `LOST unconfirmed`。不写 `KILL`。界面状态码 4 仍是「结果待核」。
+- 覆盖：交战台址是维度名加方块坐标，不用 `BlockPos.asLong()`。另一维度、以及 26 位打包会撞车的远坐标，不会算成同一台。
+- 协同：账本是顶层 `EcsEngageBook`。拆掉控制台或卸载维度时清这台的账，不删除已经飞出的拦截弹。新的自动/手动发射仍走原来的雷达时效和拒绝门。
+- 训练：没有新的训练回路，也没有把消失记成分数。后面的训练不能从这条路径读到确认击杀。
+- `python tools/ai/test_ecs_engage.py` PASS 17。把消失结果改回 `KILL` 的反例失败。`test_ecs_radar.py` PASS 235。`compileJava --offline` 通过（83 个警告，无错误）。主协议仍 359。游戏运行待验。未覆盖海猴或专用服。
 - 增补源码 `2736b7849f4b` 已推 GitHub。最终 `reobfJar --offline` 成功（2 分 52 秒，含 sealCores），60,722,802 字节，SHA-256 `ff57b2e1fbb0cc7f221b514920b42667c7c3b7a443d8aa49393f9e76f1f50faf`。包内提交一致、dirty=false、f/r/p 封存齐全、无 Work.class、新库存类及主协议 359 已核对。
 - 最新候选：`D:/5-ecs-console/build/release-candidates/ecs-2736b784/early-warning-1.0.0.jar`；替代本卡首批 9c9ade31 候选。继续保留其他会话更新的海猴安装；未部署、未运行 Minecraft 或专用服。

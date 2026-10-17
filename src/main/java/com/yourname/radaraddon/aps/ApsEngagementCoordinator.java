@@ -8,15 +8,14 @@ import net.minecraft.world.phys.Vec3;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 交战分配：优先拦截「瞄向本舰 / 高速接近本舰」的来袭弹。
  * 垂发拦截弹由 {@link ApsFireControl} 发射；近距末层由 {@link CiwsGunControl} 分给近防炮。
+ * 台账在 {@link EcsEngageBook}，按维度和台址分开。目标消失只记失联，不记击杀，也不删已经飞出的拦截弹。
  */
 public final class ApsEngagementCoordinator {
 
-    private static final Map<Long, Map<UUID, ApsEngagement>> BY_ECS = new ConcurrentHashMap<>();
     private static final int MAX_INFLIGHT = 8;
     private static final int AUTO_PER_TICK = 2;
     /** 来袭本舰：放宽到 45s / 400m（反导包线） */
@@ -28,20 +27,26 @@ public final class ApsEngagementCoordinator {
 
     private ApsEngagementCoordinator() {}
 
-    private static long key(BlockPos pos) {
-        return pos.asLong();
+    private static EcsEngageBook.Station station(ServerLevel level, BlockPos pos) {
+        return EcsEngageBook.station(level.dimension().location().toString(), pos);
     }
 
-    public static Map<UUID, ApsEngagement> view(BlockPos ecsPos) {
-        return BY_ECS.computeIfAbsent(key(ecsPos), k -> new ConcurrentHashMap<>());
+    private static Map<UUID, ApsEngagement> view(ServerLevel level, BlockPos ecsPos) {
+        return EcsEngageBook.view(station(level, ecsPos));
     }
 
-    public static void clear(BlockPos ecsPos) {
-        BY_ECS.remove(key(ecsPos));
+    public static void clear(ServerLevel level, BlockPos ecsPos) {
+        if (level == null || ecsPos == null) return;
+        EcsEngageBook.clearStation(station(level, ecsPos));
     }
 
-    public static ApsEngStatus statusOf(BlockPos ecsPos, UUID threatId) {
-        ApsEngagement e = view(ecsPos).get(threatId);
+    public static void clearDimension(String dimension) {
+        EcsEngageBook.clearDimension(dimension);
+    }
+
+    public static ApsEngStatus statusOf(ServerLevel level, BlockPos ecsPos, UUID threatId) {
+        if (level == null || ecsPos == null || threatId == null) return ApsEngStatus.TRACK;
+        ApsEngagement e = view(level, ecsPos).get(threatId);
         return e == null ? ApsEngStatus.TRACK : e.status();
     }
 
@@ -71,7 +76,7 @@ public final class ApsEngagementCoordinator {
             return false;
         }
 
-        Map<UUID, ApsEngagement> map = view(ecsPos);
+        Map<UUID, ApsEngagement> map = view(level, ecsPos);
         ApsEngagement cur = map.get(threatId);
         if (cur != null && (cur.status() == ApsEngStatus.LAUNCHED || cur.status() == ApsEngStatus.ASSIGNED)) {
             ApsDiagLog.event(level, ecsPos, "ENGAGE",
@@ -110,19 +115,20 @@ public final class ApsEngagementCoordinator {
 
     public static void tickAuto(ServerLevel level, BlockPos ecsPos, ApsMode mode,
                                 Iterable<ApsThreatHint> threats) {
-        Map<UUID, ApsEngagement> map = view(ecsPos);
+        Map<UUID, ApsEngagement> map = view(level, ecsPos);
         Iterator<Map.Entry<UUID, ApsEngagement>> it = map.entrySet().iterator();
         while (it.hasNext()) {
             Map.Entry<UUID, ApsEngagement> en = it.next();
             Entity threat = level.getEntity(en.getKey());
             ApsEngagement e = en.getValue();
             if (threat == null || !threat.isAlive()) {
-                if (e.status() == ApsEngStatus.LAUNCHED) {
-                    en.setValue(new ApsEngagement(e.threatId(), ApsEngStatus.KILL, e.interceptorId(), e.launchedAtMs()));
-                    ApsDiagLog.event(level, ecsPos, "ENGAGE",
-                            "KILL threatGone id=" + shortId(e.threatId()) + " icpt=" + e.interceptorId());
-                } else {
+                ApsEngStatus next = EcsEngageBook.absent(e.status());
+                if (next == null) {
                     it.remove();
+                } else {
+                    en.setValue(new ApsEngagement(e.threatId(), next, e.interceptorId(), e.launchedAtMs()));
+                    ApsDiagLog.event(level, ecsPos, "ENGAGE",
+                            "LOST unconfirmed id=" + shortId(e.threatId()) + " icpt=" + e.interceptorId());
                 }
                 continue;
             }
@@ -135,7 +141,7 @@ public final class ApsEngagementCoordinator {
                 }
             }
         }
-        map.entrySet().removeIf(en -> en.getValue().status() == ApsEngStatus.KILL
+        map.entrySet().removeIf(en -> en.getValue().status() == ApsEngStatus.LOST
                 && System.currentTimeMillis() - en.getValue().launchedAtMs() > 4000);
 
         if (mode != ApsMode.AUTO) {
@@ -154,7 +160,7 @@ public final class ApsEngagementCoordinator {
         int skipGateLogged = 0;
         for (ApsThreatHint t : threats) {
             if (t == null || t.threatId() == null) continue;
-            ApsEngStatus st = statusOf(ecsPos, t.threatId());
+            ApsEngStatus st = statusOf(level, ecsPos, t.threatId());
             if (st == ApsEngStatus.LAUNCHED || st == ApsEngStatus.ASSIGNED) {
                 skipEngaged++;
                 continue;

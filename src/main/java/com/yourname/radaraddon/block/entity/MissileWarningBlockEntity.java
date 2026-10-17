@@ -116,7 +116,7 @@ public class MissileWarningBlockEntity extends BlockEntity implements MenuProvid
             Vec3 delta = ownPos.subtract(c.pos());
             double closingSpeed = delta.lengthSqr() > 1 ? c.velocity().subtract(ownVelocity).dot(delta.normalize()) : 0;
             boolean inbound = cpa.closing() && Double.isFinite(cpa.missMeters()) && cpa.missMeters() <= ownHalf;
-            byte eng = encodeEng(ApsEngagementCoordinator.statusOf(worldPosition, c.id()));
+            byte eng = encodeEng(ApsEngagementCoordinator.statusOf(sl, worldPosition, c.id()));
             tracks.add(new MissileWarningTrack(c.id(), c.pos(), c.velocity(), dist, c.type(),
                     tti, cpa.closing(), (float) cpa.missMeters(), eng, age));
             if (memory.authorizes(c.id(), now)) hints.add(new ApsThreatHint(c.id(), dist, tti,
@@ -222,8 +222,13 @@ public class MissileWarningBlockEntity extends BlockEntity implements MenuProvid
         radar = new EcsRadarLink(powered ? EcsSensorState.UNBOUND : EcsSensorState.OFF, null, null);
     }
     @Override public void setRemoved() {
-        if (level instanceof ServerLevel sl && VsPhysics.isLiveLevel(sl)) stopObserving(sl);
-        else { memory.clear(); missileTracks.clear(); }
+        if (level instanceof ServerLevel sl) {
+            if (VsPhysics.isLiveLevel(sl)) stopObserving(sl);
+            else { memory.clear(); missileTracks.clear(); }
+            ApsEngagementCoordinator.clear(sl, worldPosition);
+        } else {
+            memory.clear(); missileTracks.clear();
+        }
         super.setRemoved();
     }
 }
