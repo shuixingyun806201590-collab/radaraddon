@@ -284,9 +284,9 @@ def guards():
         fail('tickAcm must use rack dispensers only (dumpRackDecoys), never dumpChaff / decoy cloud')
     if not racks_decoy or 'spawnFallbackChaff' in racks_decoy or 'CountermeasureLauncherOps.tryFireCommanded' not in racks_decoy:
         fail('dumpRackDecoys must only fire real CountermeasureLauncherOps dispensers')
-    if 'spawnFallbackChaff(' not in body_of(fighter, 'private void dumpChaff('):
-        fail('OFF path dumpChaff changed')
-    ok('decoys under ACM: real rack dispensers only; OFF path unchanged')
+    if 'dumpRackDecoys(sl, worldPosition)' not in body_of(fighter, 'private void dumpChaff('):
+        fail('all AI modes must use physical decoy dispensers')
+    ok('decoys under all AI modes: real dispensers only; R2 removes the legacy virtual fallback')
     # 6. radar
     radar = strip(read(ACM / 'AcmRadar.java'))
     model = read(ACM / 'AcmRadarModel.java')

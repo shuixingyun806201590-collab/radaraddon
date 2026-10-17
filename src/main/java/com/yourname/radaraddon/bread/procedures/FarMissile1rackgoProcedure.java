@@ -34,6 +34,7 @@ import com.yourname.radaraddon.bread.procedures.McreatorArrow;
 
 public class FarMissile1rackgoProcedure {
 	public static void execute(LevelAccessor world, double x, double y, double z) {
+        if (!(world instanceof ServerLevel live) || !com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(live)) return;
 		AamRackSettings.Data cfg = com.yourname.radaraddon.aam.RackTune.read(world, BlockPos.containing(x, y, z));
 		RackLaunchSpawn launch = RackVsLaunch.resolve(world, x, y, z, 2.6, -1.0,
 				AamRackSettings.pitchBiasFromDeg(cfg.pitchDeg()));
@@ -56,7 +57,7 @@ public class FarMissile1rackgoProcedure {
 			_entityToSpawn.shoot(launch.dx(), launch.dy(), launch.dz(), 2, 0);
 			com.yourname.radaraddon.AamDropSafe.setLaunchDir(_entityToSpawn, seeker);
 			com.yourname.radaraddon.AamDropSafe.markFromRack(_entityToSpawn, (Level) world, BlockPos.containing(x, y, z), seeker);
-			projectileLevel.addFreshEntity(_entityToSpawn);
+			if (!projectileLevel.addFreshEntity(_entityToSpawn)) return;
 			com.yourname.radaraddon.AamDropSafe.flushLaunchDirSync(_entityToSpawn);
 		}
 		{

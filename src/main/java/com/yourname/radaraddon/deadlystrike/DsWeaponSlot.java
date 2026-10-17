@@ -38,6 +38,8 @@ public final class DsWeaponSlot {
 		return rackKind == 14 || rackKind == 17 || rackKind == 20;
 	}
 
+    public boolean surfaceStrike() { return rackKind == 10 || rackKind == 11; }
+
 	public boolean samLike() {
 		return rackKind == 10 || rackKind == 11 || rackKind == 12 || rackKind == 21;
 	}
@@ -74,4 +76,6 @@ public final class DsWeaponSlot {
 
 	public static final int KIND_TORPEDO = 50;
 	public static final int KIND_MINE_RAIL = 51;
+    public static final int KIND_SMOKE = 52;
+    public boolean smoke() { return rackKind == KIND_SMOKE; }
 }

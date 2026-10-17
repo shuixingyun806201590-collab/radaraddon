@@ -21,6 +21,7 @@ public final class AiGunStrafe implements Consumer<BlockEntity> {
 
 	private final ServerLevel level;
 	private final Vec3 target;
+    private final java.util.Set<Long> fired = new java.util.HashSet<>();
 
 	private AiGunStrafe(ServerLevel level, Vec3 target) {
 		this.level = level;
@@ -43,23 +44,9 @@ public final class AiGunStrafe implements Consumer<BlockEntity> {
 
 	@Override
 	public void accept(BlockEntity be) {
-		if (!(be instanceof RcwsStationBlockEntity station)) return;
-		if (!station.heavy()) return;
-		Vec3 from = station.worldMuzzle();
-		if (from == null) return;
-		if (Math.abs(from.x) > 1_000_000.0 || Math.abs(from.z) > 1_000_000.0) return;
-		double dx = target.x - from.x;
-		double dy = target.y - from.y;
-		double dz = target.z - from.z;
-		double horiz = Math.hypot(dx, dz);
-		if (horiz > 110.0 || horiz < 1.0) return;
-		Vec3 local = RcwsMountPose.localDir(level, be.getBlockPos(), new Vec3(dx, dy, dz));
-		if (local == null) return;
-		float yaw = (float) (Mth.atan2(-local.x, local.z) * Mth.RAD_TO_DEG);
-		float pitch = (float) (Mth.atan2(-local.y, Math.hypot(local.x, local.z)) * Mth.RAD_TO_DEG);
-		if (pitch < station.pitchFloor()) pitch = station.pitchFloor();
-		if (pitch > station.pitchCeil()) pitch = station.pitchCeil();
-		station.aim(yaw, pitch);
-		station.fireGun(level, null);
-	}
+        if (!(be instanceof RcwsStationBlockEntity)) return;
+        Object ship = com.yourname.radaraddon.vs2.VS2ReflectionHelper.getShipManagingPos(level, be.getBlockPos());
+        long host = com.yourname.radaraddon.vs2.VS2ReflectionHelper.getShipId(ship);
+        if (host > 0 && fired.add(host)) com.yourname.radaraddon.deadlystrike.DsMountedGuns.fire(level, ship, host, target);
+    }
 }

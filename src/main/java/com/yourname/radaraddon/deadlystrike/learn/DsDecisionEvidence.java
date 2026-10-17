@@ -9,7 +9,7 @@ public final class DsDecisionEvidence {
             "build", "module", "action", "target", "observedAt", "observationSource", "uncertainty", "range",
             "aim", "inbound", "aligned", "ammo", "rwr", "communication", "legalCards", "selectedCard",
             "selectionReason", "expected", "exit", "receipt", "consumed", "reason", "termination",
-            "constraintViolation", "exception");
+            "constraintViolation", "exception", "episode", "shots");
     public final long tick;
     public final String actionId;
     public final Map<String, String> facts;
@@ -38,8 +38,16 @@ public final class DsDecisionEvidence {
     public Set<DsFailureCause> causes() {
         EnumSet<DsFailureCause> out = EnumSet.noneOf(DsFailureCause.class);
         String receipt = fact("receipt");
-        if (receipt.equals("BLOCKED")) out.add(DsFailureCause.WEAPON_REJECTED);
-        if (receipt.equals("FAILED") && fact("consumed").equals("0")) out.add(DsFailureCause.WEAPON_NOT_GENERATED);
+        String action = fact("action"), reason = fact("reason");
+        boolean flight = action.startsWith("GRAPH_") || action.equals("FLIGHT_MANEUVER");
+        if (receipt.equals("BLOCKED") || receipt.equals("FAILED")) {
+            if (flight) out.add(DsFailureCause.FLIGHT_EXECUTION);
+            else if (!action.equals("UNKNOWN")) out.add(DsFailureCause.WEAPON_REJECTED);
+        }
+        if (!flight && receipt.equals("FAILED") && fact("consumed").equals("0")) out.add(DsFailureCause.WEAPON_NOT_GENERATED);
+        if (reason.equals("NEED_LOCK") || reason.equals("NEED_EMITTER") || reason.equals("NEED_LASER")
+                || reason.equals("NEED_FIX_POINT") || reason.equals("UNKNOWN_STOCK")) out.add(DsFailureCause.OBSERVATION_INSUFFICIENT);
+        if (reason.equals("flight unavailable")) out.add(DsFailureCause.AIRFRAME_CAPABILITY);
         if (!fact("exception").equals("UNKNOWN")) out.add(DsFailureCause.INFRASTRUCTURE);
         if (fact("constraintViolation").equals("true")) out.add(DsFailureCause.CONSTRAINT_VIOLATION);
         if (fact("communication").equals("LOST")) out.add(DsFailureCause.COMMUNICATION);

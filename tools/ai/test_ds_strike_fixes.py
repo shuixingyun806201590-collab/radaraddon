@@ -137,10 +137,10 @@ def guards(src):
     assert "tryExact" not in arm and "fireSlot" not in arm, "ARM must not go through fireSlot (stamps target_ship + lock mode)"
     unstamped = body(gate, "private static boolean tryUnstamped(")
     assert "slot, 0L, false, id" in unstamped, "unstamped launch writes no target ship"
-    pgm = body(gate, "public static boolean tryPgm(ServerLevel level, BlockPos brainPos, long targetShipId, Vec3 gpsAim)")
+    pgm = body(gate, "public static boolean tryPgm(ServerLevel level, BlockPos brainPos, long targetShipId, Vec3 gpsAim,")
     assert "applyGps" in pgm and "radaraddon_gps_only" in pgm and "tryUnstamped" in pgm, "GPS PGM flies to the fix point"
     pilot = src["ai/FighterAirPilot.java"]
-    assert re.search(r"tryPgm\(sl, pos, id, gps\)", pilot) and "hint == DsGuidanceHint.GPS ?" in pilot, "pilot passes the GPS fix"
+    assert re.search(r"tryPgm\(sl, pos, id, gps, hint\)", pilot) and "hint == DsGuidanceHint.GPS ?" in pilot, "pilot passes the GPS fix"
     steer = body(pilot, "private boolean steerComposed(")
     assert "DsFanLogic.wanted(runtime.compiled.spec, proposal.instanceId)" in steer, "pilot fans only the torpedo module"
     apply = body(pilot, "private DsExecutionReceipt applyComposed(")
@@ -153,11 +153,11 @@ def guards(src):
     assert re.search(r"boolean env = tube &&", surface), "surface envelope scan only with a torpedo"
     driver = src["deadlystrike/DsSurfaceDriver.java"]
     assert "&& fanned(proposal))" in driver and "DsFanLogic.wanted(" in driver, "surface fans only the torpedo module"
-    assert "tryPgm(level, firstHint(), shipOf(proposal.targetId), gps)" in driver, "surface GPS PGM passes the fix"
+    assert "tryPgm(level, firstHint(), shipOf(proposal.targetId), gps," in driver, "surface GPS PGM passes the fix"
     xg = src["deadlystrike/DsXgetlBind.java"]
     ens = body(xg, "public static boolean ensure(")
     assert ens.find("launchable(") >= 0 and ens.find("launchable(") < ens.find("queueAuto("), \
-        "xgetl binds only when a real AGM mount exists (stock hull keeps AiMissileShip)"
+        "xgetl binds only when a real surface missile mount exists"
     assert "DsV2Bindings.queue(" not in ens, "auto bind must be marked auto"
     attach = src["deadlystrike/DsBrainV2Attach.java"]
     assert "DsV2Bindings.engaged(ship) && !DsV2Bindings.auto(ship)" in attach, "console design replaces the auto brain"
@@ -172,7 +172,7 @@ FILES = ["deadlystrike/DsFireGate.java", "ai/FighterAirPilot.java", "deadlystrik
 SOURCE_MUTANTS = [
     ("ARM back through fireSlot", "deadlystrike/DsFireGate.java",
      "return tryUnstamped(level, brainPos, DsWeaponSlot::arm,", "if (true) return tryExact(level, brainPos, preferShipId, slot -> slot.arm(), true);\n\t\treturn tryUnstamped(level, brainPos, DsWeaponSlot::arm,"),
-    ("GPS ignored", "ai/FighterAirPilot.java", "tryPgm(sl, pos, id, gps)", "tryPgm(sl, pos, id)"),
+    ("GPS ignored", "ai/FighterAirPilot.java", "tryPgm(sl, pos, id, gps, hint)", "tryPgm(sl, pos, id)"),
     ("fan on every maneuver", "ai/FighterAirPilot.java",
      "&& DsFanLogic.wanted(runtime.compiled.spec, proposal.instanceId)) {", ") {"),
     ("face_rwr through air gate", "ai/FighterAirPilot.java", "rwrTarget ? composedHostile(", "rwrTarget ? composedLegal(sl, ship, pos, "),

@@ -19,6 +19,6 @@ public final class DsTargetRef {
 	}
 
 	public boolean usable(String here, long now) {
-		return alive && !friendly && !id.isBlank() && dimension.equals(here) && now - seenAt <= 40;
+		return alive && !friendly && !id.isBlank() && dimension.equals(here) && now >= seenAt && now - seenAt <= 40;
 	}
 }

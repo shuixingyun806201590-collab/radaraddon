@@ -1,0 +1,119 @@
+package com.yourname.radaraddon.deadlystrike;
+
+import com.verr1.taov.blocks.gun.single.GunBlockEntity;
+import com.verr1.taov.blocks.gun.ammo.GunAmmoBlockEntity;
+import com.verr1.taov.blocks.gun.ammo.GunAmmoInventory;
+import com.yourname.radaraddon.IffRegistry;
+import com.yourname.radaraddon.compat.taov.TaovAllyIff;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import com.yourname.radaraddon.vs2.WorldShipRayClip;
+import com.yourname.radaraddon.world.ExistingBlockEntities;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.items.IItemHandlerModifiable;
+import rbasamoyai.createbigcannons.munitions.autocannon.AbstractAutocannonProjectile;
+
+/** TAOV gun's linked physical magazine and native projectile factory, admitted as a real CBC body. */
+public final class DsTaovGuns {
+    private static final String NEXT = "radaraddon_ds_gun_next";
+    private static final String REFUND = "radaraddon_ds_reserved_round";
+    private DsTaovGuns() {}
+    public static boolean supports(BlockEntity block) { return block instanceof GunBlockEntity; }
+
+    public static GunAmmoBlockEntity magazine(BlockEntity block) {
+        if (!(block instanceof GunBlockEntity gun) || !(gun.getLevel() instanceof ServerLevel level)
+                || !VS2ReflectionHelper.isLiveMinecraftLevel(level) || gun.trackedAmmoOffset() == null) return null;
+        var pos = gun.getBlockPos().offset(gun.trackedAmmoOffset());
+        if (!level.hasChunkAt(pos)) return null;
+        var ammo = ExistingBlockEntities.get(level, pos);
+        long own = VS2ReflectionHelper.getShipId(VS2ReflectionHelper.getShipManagingPos(level, gun.getBlockPos()));
+        return ammo instanceof GunAmmoBlockEntity store && own > 0
+                && VS2ReflectionHelper.getShipId(VS2ReflectionHelper.getShipManagingPos(level, pos)) == own ? store : null;
+    }
+
+    public static int ammunition(GunAmmoBlockEntity magazine) {
+        if (magazine == null) return -1;
+        var inventory = magazine.inventory(); int total = 0;
+        for (int slot = 0; slot < Math.min(64, inventory.getSlots()); slot++) {
+            ItemStack item = inventory.getStackInSlot(slot);
+            if (!item.isEmpty() && GunAmmoInventory.isAmmo(item.getItem())) total += item.getCount();
+        }
+        return total;
+    }
+
+    public static int fire(BlockEntity block, Object ship, long host, Vec3 aim) {
+        if (!(block instanceof GunBlockEntity gun) || !(gun.getLevel() instanceof ServerLevel level)
+                || !VS2ReflectionHelper.isLiveMinecraftLevel(level) || gun.shouldFire()) return 0;
+        long now = level.getGameTime();
+        if (now < gun.getPersistentData().getLong(NEXT)) return 0;
+        GunAmmoBlockEntity store = magazine(gun);
+        if (store == null || !(store.inventory() instanceof IItemHandlerModifiable inventory)) return 0;
+        if (store.getPersistentData().contains(REFUND)) {
+            ItemStack reserved = ItemStack.of(store.getPersistentData().getCompound(REFUND));
+            ItemStack remaining = net.minecraftforge.items.ItemHandlerHelper.insertItemStacked(inventory, reserved, false);
+            if (remaining.isEmpty()) store.getPersistentData().remove(REFUND);
+            else store.getPersistentData().put(REFUND, remaining.save(new net.minecraft.nbt.CompoundTag()));
+            store.setChanged();
+            if (!remaining.isEmpty()) return 0;
+        }
+        Vec3 from = VsPhysics.pointToWorld(ship, gun.tossPosition(), false);
+        Vec3 velocity = VsPhysics.directionToWorld(ship, gun.tossVelocity(), false);
+        if (from == null || velocity == null || aim == null || velocity.lengthSqr() < 1e-8
+                || !Double.isFinite(from.lengthSqr()) || !Double.isFinite(velocity.lengthSqr())) return 0;
+        Vec3 desired = aim.subtract(from);
+        if (desired.lengthSqr() < 1 || desired.lengthSqr() > velocity.lengthSqr() * 80 * 80
+                || desired.normalize().dot(velocity.normalize()) < 0.99) return 0;
+        var obstruction = WorldShipRayClip.clip(level, from, aim, host);
+        if (obstruction != null && obstruction.shipId() > 0 && (obstruction.shipId() == host
+                || IffRegistry.isFriend(level, host, obstruction.shipId())
+                || TaovAllyIff.isSameTeamOrAlly(level, host, obstruction.shipId()))) return 0;
+        int slot = -1;
+        for (int i = 0; i < Math.min(64, inventory.getSlots()); i++)
+            if (!inventory.getStackInSlot(i).isEmpty() && GunAmmoInventory.isAmmo(inventory.getStackInSlot(i).getItem())) { slot = i; break; }
+        if (slot < 0) return 0;
+        ItemStack before = inventory.getStackInSlot(slot).copy();
+        AbstractAutocannonProjectile round = null;
+        boolean admitted = false;
+        try {
+            // poll preserves the native ammunition item, tracer and flak fuze; there is no AP+flak pair.
+            round = store.poll();
+            if (round == null) return 0;
+            round.setLifetime(80); round.setPos(from);
+            round.shoot(velocity.x, velocity.y, velocity.z, (float)velocity.length(), 0.5F);
+            Vec3 carrierVelocity = VsPhysics.pointVelocity(ship, from);
+            if (carrierVelocity != null && Double.isFinite(carrierVelocity.lengthSqr()))
+                round.setDeltaMovement(round.getDeltaMovement().add(carrierVelocity.scale(1.0 / 20.0)));
+            round.getPersistentData().putLong(DsLaunchContext.NBT_HOST_SHIP, host);
+            admitted = level.addFreshEntity(round);
+        } catch (RuntimeException failure) {
+            admitted = round != null && level.getEntity(round.getUUID()) == round;
+            com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("AI physical TAOV gun {} failed: {}", gun.getBlockPos(), failure.toString());
+        } finally {
+            if (!admitted) refund(store, inventory, slot, before);
+            store.setChanged();
+        }
+        if (!admitted) return 0;
+        gun.getPersistentData().putLong(NEXT, now + 1); gun.setChanged();
+        long shot = DsShotReceipts.admitted(level, host, 0, round.getUUID(), "taov-gun");
+        DsLearnHits.stamp(round, shot);
+        return 1;
+    }
+
+    private static void refund(GunAmmoBlockEntity store, IItemHandlerModifiable inventory, int slot, ItemStack before) {
+        ItemStack current = inventory.getStackInSlot(slot), expected = before.copy(); expected.shrink(1);
+        if (ItemStack.isSameItemSameTags(current, before) && current.getCount() == before.getCount()) return;
+        if ((current.isEmpty() && expected.isEmpty()) || ItemStack.isSameItemSameTags(current, expected)
+                && current.getCount() == expected.getCount()) { inventory.setStackInSlot(slot, before); return; }
+        // Reentrant foreign inventory edits are preserved, never overwritten by a snapshot rollback.
+        ItemStack one = before.copy(); one.setCount(1);
+        ItemStack remainder = inventory.insertItem(slot, one, false);
+        if (!remainder.isEmpty()) {
+            // Persist the exact extracted item, not a counter or a new firing source. Settle it before retrying.
+            store.getPersistentData().put(REFUND, remainder.save(new net.minecraft.nbt.CompoundTag()));
+            com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("AI gun refund deferred after inventory edit; reserved rounds={}", remainder.getCount());
+        }
+    }
+}

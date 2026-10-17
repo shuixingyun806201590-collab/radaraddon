@@ -81,6 +81,17 @@ STUBS.update({
     "com/yourname/radaraddon/vs2/VsShipCache.java": "package com.yourname.radaraddon.vs2;public class VsShipCache {public record CachedShip(long id,net.minecraft.world.phys.Vec3 pos){}public static java.util.List<CachedShip> all(net.minecraft.server.level.ServerLevel l){return java.util.List.of();}}",
 })
 
+STUBS["com/yourname/radaraddon/deadlystrike/DsMountedGuns.java"] = """package com.yourname.radaraddon.deadlystrike;
+public class DsMountedGuns {
+ public static int ammunition(net.minecraft.server.level.ServerLevel l,Object s){return 2;}
+ public static int fire(net.minecraft.server.level.ServerLevel l,Object s,long host,net.minecraft.world.phys.Vec3 target){
+  int count=0;for(int i=0;i<2;i++){var body=new net.minecraft.world.entity.Entity();body.world=l;
+  if(l.addFreshEntity(body)){count++;com.yourname.radaraddon.deadlystrike.learn.DsLearnTrace.bind(body.getUUID(),"fixture-physical-gun","NONE");}}return count;
+ }
+}"""
+STUBS["net/minecraft/server/level/ServerPlayer.java"] = "package net.minecraft.server.level;public class ServerPlayer extends net.minecraft.world.entity.Entity {}"
+STUBS["com/yourname/radaraddon/compat/taov/TaovAllyIff.java"] = STUBS["com/yourname/radaraddon/compat/taov/TaovAllyIff.java"].replace("public class TaovAllyIff {", "public class TaovAllyIff {public static boolean isFriendlyPlayer(net.minecraft.server.level.ServerLevel l,long h,net.minecraft.server.level.ServerPlayer p){return false;}")
+
 HARNESS = r"""
 import com.yourname.radaraddon.ai.AiNoseGun;
 import com.yourname.radaraddon.deadlystrike.DsLearnHits;
@@ -116,7 +127,7 @@ public class B2Link {
   check(DsLearnGuide.transfer(shot,replaced,1)&&DsLearnTrace.shot(replaced)==shot,"entity replacement keeps the logical shot");
   long failed=DsLearnGuide.reserve(lease,1,DsLearnGuide.GPS,4,"fighter-aam",7,300);
   DsLearnGuide.abandon(failed);
-  check(DsLearnTrace.outcome(failed)==DsLearnKind.EMPTY&&!DsLearnGuide.support(failed,DsLearnGuide.GPS,4,7,contract.generation,1),
+  check(DsLearnTrace.outcome(failed)==DsLearnKind.REJECT&&!DsLearnGuide.support(failed,DsLearnGuide.GPS,4,7,contract.generation,1),
     "rejected admission is not a flying source");
   missile.getPersistentData().putLong(DsLearnGuide.SHOT,shot);
   missile.getPersistentData().putLong("radaraddon_host_ship",7);
@@ -171,10 +182,10 @@ public class B2Link {
   DsLearnLease fresh=DsLearnPilot.attach(level,7,5); level.tick=5;
   check(fresh!=null&&new AiNoseGun().fireLearned(fresh,level,new Object(),7,new Vec3(100,0,0),Vec3.ZERO,0.96)==2,"the next sortie can fire after reset");
   check(DsLearnTrace.outcome(shot)==null,"the new sortie does not inherit the previous kill");
-  Object other=new Object(); DsLearnTrace.adopt(other,loaded,shot,UUID.randomUUID(),loaded.sealTick);
+  Object other=new Object(); DsLearnPilot.open(other); DsLearnTrace.adopt(other,loaded,shot,UUID.randomUUID(),loaded.sealTick);
   check(DsLearnTrace.contract(shot)!=null&&DsLearnTrace.contract(shot).provider.equals("fighter-aam"),"reloaded identity can be attributed again");
   DsLearnPilot.close(other); DsLearnPilot.close(level);
-  UUID reborn=UUID.randomUUID();
+  DsLearnPilot.open(level); UUID reborn=UUID.randomUUID();
   check(DsLearnTrace.recall(level,shot,reborn,DsLearnGuide.IR,9,"fighter-aam",7,contract.generation,200,1)
     &&DsLearnTrace.shot(reborn)==shot,"a reloaded body keeps the same logical shot");
   DsLearnPilot.close(level);
@@ -210,13 +221,13 @@ def main():
     if schema["schema"] != 1 or f'"{fields}"' not in java_fields:
         raise SystemExit("observation schema drifted")
     checks = [
-        ("ai/AiNoseGun.java", "DsLearnTrace.bind"),
-        ("ai/FighterAirPilot.java", "boolean added = sl.addFreshEntity(missile)"),
-        ("ai/FighterAirPilot.java", "DsLearnHits.stamp"),
-        ("ai/AiMissileShip.java", "added = level.addFreshEntity(spawned)"),
-        ("bread/procedures/CloseMissileexplodeProcedure.java", "DsLearnHits.blast"),
-        ("bread/procedures/FarMissileexplodeProcedure.java", "DsLearnHits.blast"),
-        ("bread/procedures/GroundMissileexplodeProcedure.java", "DsLearnHits.blast"),
+        ("ai/AiNoseGun.java", "DsMountedGuns.fire"),
+        ("ai/FighterAirPilot.java", "DsFireGate.tryAirRackExact"),
+        ("deadlystrike/DsFireGate.java", "DsLearnHits.stamp"),
+        ("ai/AiMissileShip.java", "DsFireGate.trySurfaceMissile"),
+        ("bread/procedures/CloseMissileexplodeProcedure.java", "DsHurtReceipts.hurtWithSource"),
+        ("bread/procedures/FarMissileexplodeProcedure.java", "DsHurtReceipts.hurtWithSource"),
+        ("bread/procedures/GroundMissileexplodeProcedure.java", "DsHurtReceipts.hurtWithSource"),
         ("deadlystrike/DsServerTick.java", "DsLearnTrace.recall"),
     ]
     for path, needle in checks:

@@ -14,14 +14,29 @@ public final class DsDecisionAudit {
         return (proposal, snap) -> apply(world, shipId, BUILD, policy, proposal, snap, adapter);
     }
 
+    public static DsUnitAdapter wrapTask(Object world, long shipId, String policy, int task,
+            String role, DsUnitAdapter adapter) {
+        return (proposal, snap) -> applyTask(world, shipId, BUILD, policy, Integer.toString(task), role, proposal, snap, adapter);
+    }
+
     public static DsExecutionReceipt apply(Object world, long shipId, String build, String policy,
             DsActionProposal proposal, DsSituationSnapshot snap, DsUnitAdapter adapter) {
+        return applyTask(world, shipId, build, policy, "UNKNOWN", "UNKNOWN", proposal, snap, adapter);
+    }
+
+    private static DsExecutionReceipt applyTask(Object world, long shipId, String build, String policy,
+            String task, String role, DsActionProposal proposal, DsSituationSnapshot snap, DsUnitAdapter adapter) {
         if (proposal == null || snap == null || !weapon(proposal.kind)) return adapter.apply(proposal, snap);
         DsLearnLease lease = DsLearnPilot.lease(world, shipId);
         if (lease == null) lease = DsLearnPilot.attach(world, shipId, snap.gameTime);
         if (!DsLearnTrace.wantsAudit(lease, snap.gameTime)) return adapter.apply(proposal, snap);
         // Copy before the actuator runs. The actuator cannot revise what the actor knew.
         Map<String, String> facts = before(build, policy, proposal, snap);
+        facts.put("task", task);
+        if (!role.equals("UNKNOWN")) facts.put("selectionReason", "ASSIGNED_ROLE=" + text(role) + ";ARBITER_GRANTED");
+        long cursor = DsLearnTrace.shotCursor(lease);
+        var episode = DsLearnTrace.of(lease);
+        facts.put("episode", episode == null ? "UNKNOWN" : Long.toString(episode.id));
         DsExecutionReceipt receipt = null;
         try {
             receipt = adapter.apply(proposal, snap);
@@ -34,6 +49,7 @@ public final class DsDecisionAudit {
             facts.put("consumed", receipt == null ? "UNKNOWN" : Integer.toString(receipt.consumed));
             facts.put("reason", receipt == null ? "UNKNOWN" : text(receipt.reason));
             facts.put("termination", "EXECUTION_RECEIPT_ONLY");
+            facts.put("shots", DsLearnTrace.admittedAfter(lease, cursor));
             try {
                 DsLearnTrace.audit(lease, new DsDecisionEvidence(snap.gameTime, text(proposal.proposalId), facts));
             } catch (IllegalArgumentException budget) {
@@ -45,7 +61,7 @@ public final class DsDecisionAudit {
     private static Map<String, String> before(String build, String policy, DsActionProposal p, DsSituationSnapshot s) {
         Map<String, String> f = new LinkedHashMap<>();
         f.put("build", text(build)); f.put("policy", text(policy));
-        f.put("scenario", "UNKNOWN"); f.put("weaponVersion", "UNKNOWN"); f.put("physicsVersion", "UNKNOWN");
+        f.put("scenario", "UNKNOWN"); f.put("weaponVersion", text(build)); f.put("physicsVersion", text(build));
         f.put("task", "UNKNOWN"); f.put("module", text(p.instanceId)); f.put("action", p.kind.name());
         f.put("target", text(p.targetId));
         DsTargetRef target = s.air != null && s.air.id.equals(p.targetId) ? s.air

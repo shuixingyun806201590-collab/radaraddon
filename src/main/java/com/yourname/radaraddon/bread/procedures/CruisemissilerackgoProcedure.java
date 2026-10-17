@@ -24,6 +24,7 @@ import com.yourname.radaraddon.bread.procedures.McreatorArrow;
 
 public class CruisemissilerackgoProcedure {
 	public static void execute(LevelAccessor world, double x, double y, double z) {
+        if (!(world instanceof ServerLevel live) || !com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(live)) return;
 		BlockPos rackPos = BlockPos.containing(x, y, z);
 		RackLaunchSpawn launch = RackVsLaunch.resolveBombDrop(world, x, y, z);
 		if (world instanceof Level _level) {
@@ -39,7 +40,7 @@ public class CruisemissilerackgoProcedure {
 			_entityToSpawn.setPos(launch.x(), launch.y(), launch.z());
 			// 软抛离由 tagBombDrop 写速度/朝向，避�?shoot(0) 瞬清零像瞬生�?
 			RackVsLaunch.tagBombDrop(_entityToSpawn, projectileLevel, rackPos, launch);
-			projectileLevel.addFreshEntity(_entityToSpawn);
+			if (!projectileLevel.addFreshEntity(_entityToSpawn)) return;
 			spawned = _entityToSpawn;
 		}
 		if (spawned instanceof CruisemissiletansheEntity

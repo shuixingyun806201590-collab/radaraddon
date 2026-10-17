@@ -68,6 +68,7 @@ public final class DsShipBrain {
 		if (load.hasAirBrain || BvrAirGhost.isPiloted(id)) {
 			return;
 		}
+        if (DsJointTasks.tickSurface(level, ship)) return;
 		com.yourname.radaraddon.deadlystrike.v2.DsV2Bindings.poll(id);
 		if (com.yourname.radaraddon.deadlystrike.v2.DsV2Bindings.engaged(id)) {
 			com.yourname.radaraddon.deadlystrike.v2.DsBrainRuntime runtime =

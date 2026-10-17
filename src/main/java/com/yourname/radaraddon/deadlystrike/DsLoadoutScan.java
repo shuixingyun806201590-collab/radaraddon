@@ -32,7 +32,7 @@ public final class DsLoadoutScan {
 	}
 
 	public static DsLoadout of(ServerLevel level, long shipId) {
-		if (level == null || shipId <= 0L) {
+		if (level == null || shipId <= 0L || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
 			return DsLoadout.empty(shipId, 0L);
 		}
 		long now = level.getGameTime();
@@ -79,7 +79,7 @@ public final class DsLoadoutScan {
 			}
 			List<LaserPodRackScan.Slot> mounted = new ArrayList<>();
 			LaserPodRackScan.collectLoadedShipRacks(yardLevel, ship, shipId, yard, mounted, MAX_SLOTS);
-			for (LaserPodRackScan.Slot slot : mounted) absorbSlot(slot, slots, seen);
+			for (LaserPodRackScan.Slot slot : mounted) absorbSlot(yardLevel, slot, slots, seen);
 			ExistingBlockEntities.forEachBox(yardLevel,
 					(int) Math.floor(yard.minX), (int) Math.floor(yard.minY), (int) Math.floor(yard.minZ),
 					(int) Math.ceil(yard.maxX), (int) Math.ceil(yard.maxY), (int) Math.ceil(yard.maxZ),
@@ -90,7 +90,7 @@ public final class DsLoadoutScan {
 			List<LaserPodRackScan.Slot> extra = new ArrayList<>();
 			ContraptionRackAccess.collect(level, worldBox, shipId, true, extra);
 			for (LaserPodRackScan.Slot slot : extra) {
-				absorbSlot(slot, slots, seen);
+				absorbSlot(level, slot, slots, seen);
 			}
 		}
 		return new DsLoadout(shipId, now, air[0], slots);
@@ -120,12 +120,20 @@ public final class DsLoadoutScan {
 			return;
 		}
 		if (be instanceof OrdinanceCoreBlockEntity) {
-			slots.add(new DsWeaponSlot(DsWeaponChannel.ORDINANCE, pos, 35, true));
+            int stock = be.getLevel() instanceof ServerLevel level
+                    ? com.yourname.radaraddon.ordnance.OrdinanceLaunch.aiStock(level, pos) : -1;
+			slots.add(new DsWeaponSlot(DsWeaponChannel.ORDINANCE, pos, 35, stock > 0, stock));
 			return;
 		}
+        if (be instanceof com.yourname.radaraddon.bread.block.entity.SmokeLauncherBlockEntity smoke) {
+            int count = smoke.getAmmo();
+            slots.add(new DsWeaponSlot(DsWeaponChannel.RACK, pos, DsWeaponSlot.KIND_SMOKE, count > 0, count));
+            return;
+        }
 		if (be instanceof com.yourname.radaraddon.fleet.MineRailBlockEntity rail
 				&& rail.kind() == com.yourname.radaraddon.fleet.MineRailKind.RELEASE) {
-			slots.add(new DsWeaponSlot(DsWeaponChannel.RACK, pos, DsWeaponSlot.KIND_MINE_RAIL, rail.loaded(), rail.loaded() ? 1 : 0));
+            int count = rail.observedRounds();
+			slots.add(new DsWeaponSlot(DsWeaponChannel.RACK, pos, DsWeaponSlot.KIND_MINE_RAIL, count > 0, count));
 			return;
 		}
 		net.minecraft.world.level.block.state.BlockState tube = be.getBlockState();
@@ -148,13 +156,15 @@ public final class DsLoadoutScan {
 			return;
 		}
 		if (kind == 35) {
-			slots.add(new DsWeaponSlot(DsWeaponChannel.ORDINANCE, pos, 35, true));
+            int stock = be.getLevel() instanceof ServerLevel level
+                    ? com.yourname.radaraddon.ordnance.OrdinanceLaunch.aiStock(level, pos) : -1;
+			slots.add(new DsWeaponSlot(DsWeaponChannel.ORDINANCE, pos, 35, stock > 0, stock));
 			return;
 		}
 		slots.add(new DsWeaponSlot(DsWeaponChannel.RACK, pos, kind, true, slot.count()));
 	}
 
-	private static void absorbSlot(LaserPodRackScan.Slot slot, List<DsWeaponSlot> slots, Set<Long> seen) {
+	private static void absorbSlot(ServerLevel level, LaserPodRackScan.Slot slot, List<DsWeaponSlot> slots, Set<Long> seen) {
 		if (slot == null || !slot.loaded() || slots.size() >= MAX_SLOTS) {
 			return;
 		}
@@ -168,7 +178,8 @@ public final class DsLoadoutScan {
 			return;
 		}
 		if (kind == 35) {
-			slots.add(new DsWeaponSlot(DsWeaponChannel.ORDINANCE, pos, 35, true));
+			int stock = com.yourname.radaraddon.ordnance.OrdinanceLaunch.aiStock(level, pos);
+            slots.add(new DsWeaponSlot(DsWeaponChannel.ORDINANCE, pos, 35, stock > 0, stock));
 			return;
 		}
 		slots.add(new DsWeaponSlot(DsWeaponChannel.RACK, pos, kind, true, slot.count()));

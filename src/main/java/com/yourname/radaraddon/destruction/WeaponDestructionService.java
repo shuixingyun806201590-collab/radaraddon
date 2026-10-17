@@ -458,8 +458,11 @@ public final class WeaponDestructionService extends SavedData {
         if(job.appliedBlocks.isEmpty())return;
         Entity attacker=attackerOf(level,job.request.source());
         if(attacker==null)attacker=attackerOf(level,job.request.owner());
-        for(var entry:job.appliedBlocks.entrySet())
+        for(var entry:job.appliedBlocks.entrySet()) {
             com.yourname.radaraddon.combat.ShipDamageEvents.blocks(level,entry.getKey(),attacker,entry.getValue());
+            // Never replace an expired munition's identity with its owner for learning credit.
+            com.yourname.radaraddon.deadlystrike.DsLearnHits.shipBlocks(level,job.request.source(),entry.getKey(),entry.getValue());
+        }
         job.appliedBlocks.clear();
     }
 

@@ -68,6 +68,7 @@ public final class RadioNetSavedData extends SavedData {
             c.createdTick = t.getLong("t");
             c.phase = t.contains("ph") ? t.getInt("ph") : c.status;
             c.mto = t.getString("mto");
+            if (t.contains("joint", Tag.TAG_COMPOUND)) c.joint = RadioJointTask.load(t.getCompound("joint"));
             d.calls.add(c);
         }
         return d;
@@ -112,6 +113,7 @@ public final class RadioNetSavedData extends SavedData {
             t.putLong("t", c.createdTick);
             t.putInt("ph", c.phase);
             t.putString("mto", c.mto == null ? "" : c.mto);
+            if (c.joint != null) t.put("joint", c.joint.save());
             cl.add(t);
         }
         tag.put("calls", cl);

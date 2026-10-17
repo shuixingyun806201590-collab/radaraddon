@@ -32,6 +32,8 @@ public final class RadioCallSnap {
     public long createdTick;
     public int phase;
     public String mto = "";
+    /** Optional server-only mission state; wire fields and their meanings stay unchanged. */
+    public RadioJointTask joint;
 
     public String missionLabel() {
         return switch (mission) {

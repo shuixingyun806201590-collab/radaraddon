@@ -14,6 +14,7 @@ public final class RcwsShell {
     public boolean inBand;
     public double best = 99.0;
     public long ownShip;
+    public long learnShot;
     public UUID owner;
     public String levelKey;
 

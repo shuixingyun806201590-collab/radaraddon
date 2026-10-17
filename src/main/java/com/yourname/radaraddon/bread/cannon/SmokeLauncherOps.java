@@ -68,26 +68,32 @@ public final class SmokeLauncherOps {
 	}
 
 	public static boolean tryFireWorld(Level level, BlockPos pos) {
+        return tryFire(level, pos, false);
+    }
+
+    public static boolean tryFireCommanded(Level level, BlockPos pos) { return tryFire(level, pos, true); }
+
+    private static boolean tryFire(Level level, BlockPos pos, boolean commanded) {
 		if (!(level instanceof ServerLevel sl)) {
 			return false;
 		}
+        if (pos == null || !com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(sl)
+                || !sl.hasChunkAt(pos)) return false;
 		BlockState state = sl.getBlockState(pos);
 		if (!(state.getBlock() instanceof SmokeLauncherBlock launcher)) {
 			return false;
 		}
-		BlockEntity raw = sl.getBlockEntity(pos);
+		BlockEntity raw = com.yourname.radaraddon.world.ExistingBlockEntities.get(sl, pos);
 		if (!(raw instanceof SmokeLauncherBlockEntity be)) {
 			return false;
 		}
-		if (!sl.hasNeighborSignal(pos) || be.getAmmo() < 1) {
+		if ((!commanded && !sl.hasNeighborSignal(pos)) || be.getAmmo() < 1) {
 			return false;
 		}
 		long now = sl.getGameTime();
 		if (now - be.getLastFireTick() < FIRE_INTERVAL) {
 			return false;
 		}
-		be.setLastFireTick(now);
-		be.setAmmo(be.getAmmo() - 1);
 		SmokeLauncherKind kind = launcher.kind();
 		int pitch = state.hasProperty(SmokeLauncherBlock.PITCH) ? state.getValue(SmokeLauncherBlock.PITCH) : 0;
 		double bias = PITCH_BIAS[Math.max(0, Math.min(PITCH_BIAS.length - 1, pitch))];
@@ -109,7 +115,9 @@ public final class SmokeLauncherOps {
 		}
 		BreadMissileVsSafety.rememberLaunchContextAt(grenade, pos);
 		BreadMissileVsSafety.applyLaunchInertiaNow(grenade);
-		sl.addFreshEntity(grenade);
+        if (!sl.addFreshEntity(grenade)) return false;
+        be.setLastFireTick(now);
+        be.setAmmo(be.getAmmo() - 1);
 		sl.sendBlockUpdated(pos, state, state, 3);
 		return true;
 	}

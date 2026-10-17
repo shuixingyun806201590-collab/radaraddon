@@ -19,14 +19,15 @@ stub('net/minecraft/world/level/block/state/BlockState', '''public class BlockSt
 stub('net/minecraft/world/level/block/entity/BlockEntity', '''public class BlockEntity {
  public net.minecraft.core.BlockPos pos=net.minecraft.core.BlockPos.ZERO;
  public net.minecraft.world.level.block.state.BlockState state=new net.minecraft.world.level.block.state.BlockState(13,1);
- public net.minecraft.core.BlockPos getBlockPos(){return pos;}public net.minecraft.world.level.block.state.BlockState getBlockState(){return state;}}''')
+ public Object world;public Object getLevel(){return world;}public net.minecraft.core.BlockPos getBlockPos(){return pos;}public net.minecraft.world.level.block.state.BlockState getBlockState(){return state;}}''')
+stub(B+'bread/block/entity/SmokeLauncherBlockEntity','public class SmokeLauncherBlockEntity extends net.minecraft.world.level.block.entity.BlockEntity {public int getAmmo(){return 0;}}')
 for name in ['AIMissileBlockEntity','BvrAirBrainBlockEntity','FighterAirBrainBlockEntity']:
     stub(B+'block/entity/'+name, 'public class '+name+' extends net.minecraft.world.level.block.entity.BlockEntity {}')
 stub(B+'ordnance/OrdinanceCoreBlockEntity', 'public class OrdinanceCoreBlockEntity extends net.minecraft.world.level.block.entity.BlockEntity {}')
 stub(B+'bread/block/entity/HighexplosiveguidedtorpedoblockBlockEntity', '''public class HighexplosiveguidedtorpedoblockBlockEntity extends net.minecraft.world.level.block.entity.BlockEntity {public int count;}''')
 stub(B+'fleet/MineRailKind', 'public enum MineRailKind {RELEASE}')
 stub(B+'fleet/MineRailBlockEntity', '''public class MineRailBlockEntity extends net.minecraft.world.level.block.entity.BlockEntity {
- public boolean loaded(){return false;}public MineRailKind kind(){return MineRailKind.RELEASE;}}''')
+ public int observedRounds(){return 0;}public boolean loaded(){return false;}public MineRailKind kind(){return MineRailKind.RELEASE;}}''')
 stub(B+'LaserPodRackScan', '''public class LaserPodRackScan {
  public record Slot(net.minecraft.core.BlockPos pos,boolean loaded,int count,byte kind){}
  public static void collectLoadedShipRacks(net.minecraft.server.level.ServerLevel l,Object ship,long id,net.minecraft.world.phys.AABB yard,java.util.List<Slot> out,int max){out.addAll(l.paletted);}
@@ -35,19 +36,20 @@ stub(B+'LaserPodRackScan', '''public class LaserPodRackScan {
 stub(B+'bread/cannon/ContraptionRackAccess', '''public class ContraptionRackAccess {
  public static void collect(net.minecraft.server.level.ServerLevel l,net.minecraft.world.phys.AABB b,long id,boolean yes,java.util.List<com.yourname.radaraddon.LaserPodRackScan.Slot> out){out.addAll(l.extra);}}''')
 stub(B+'world/ExistingBlockEntities', '''public class ExistingBlockEntities {
- public static void forEachBox(net.minecraft.server.level.ServerLevel l,int a,int b,int c,int d,int e,int f,java.util.function.Consumer<net.minecraft.world.level.block.entity.BlockEntity> cb){l.scans++;l.bes.forEach(cb);}}''')
-stub(B+'vs2/VS2ReflectionHelper', '''public class VS2ReflectionHelper {
+ public static void forEachBox(net.minecraft.server.level.ServerLevel l,int a,int b,int c,int d,int e,int f,java.util.function.Consumer<net.minecraft.world.level.block.entity.BlockEntity> cb){l.scans++;l.bes.forEach(be->{be.world=l;cb.accept(be);});}}''')
+stub(B+'vs2/VS2ReflectionHelper', '''public class VS2ReflectionHelper {public static boolean isLiveMinecraftLevel(Object l){return true;}
  public static Object getLoadedShipById(net.minecraft.server.level.ServerLevel l,long id){return l.host?l:null;}
  public static Object getShipById(net.minecraft.server.level.ServerLevel l,long id){return getLoadedShipById(l,id);}
  public static net.minecraft.world.phys.AABB getShipyardAABB(Object s){return new net.minecraft.world.phys.AABB();}
  public static net.minecraft.world.phys.AABB getShipAABB(Object s){return new net.minecraft.world.phys.AABB();}
  public static net.minecraft.server.level.ServerLevel resolveShipyardLevel(Object s,net.minecraft.server.level.ServerLevel l){return l;}}''')
+stub(B+'ordnance/OrdinanceLaunch','public class OrdinanceLaunch {public static int aiStock(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return l.moduleStock;}}')
 stub(B+'torpedo/TorpedoOps', '''public class TorpedoOps {
  public static boolean isGuidedTube(net.minecraft.world.level.block.state.BlockState s){return s.kind==50;}
  public static boolean isDumbTube(net.minecraft.world.level.block.state.BlockState s){return s.kind==51;}
  public static int countAmmo(com.yourname.radaraddon.bread.block.entity.HighexplosiveguidedtorpedoblockBlockEntity b){return b.count;}}''')
 stub('net/minecraft/server/level/ServerLevel', '''public class ServerLevel {
- public long tick=100;public boolean host=true;public int scans;
+ public long tick=100;public boolean host=true;public int scans,moduleStock=-1;
  public final java.util.List<net.minecraft.world.level.block.entity.BlockEntity> bes=new java.util.ArrayList<>();
  public final java.util.List<com.yourname.radaraddon.LaserPodRackScan.Slot> extra=new java.util.ArrayList<>();
  public final java.util.List<com.yourname.radaraddon.LaserPodRackScan.Slot> paletted=new java.util.ArrayList<>();
@@ -59,8 +61,8 @@ keep = ['net/minecraft/core/BlockPos.java','net/minecraft/world/phys/AABB.java',
         'net/minecraft/world/level/block/state/BlockState.java','net/minecraft/world/level/block/entity/BlockEntity.java',
         'net/minecraft/server/level/ServerLevel.java']
 keep += [B+p+'.java' for p in ['block/entity/AIMissileBlockEntity','block/entity/BvrAirBrainBlockEntity',
-    'block/entity/FighterAirBrainBlockEntity','ordnance/OrdinanceCoreBlockEntity',
-    'bread/block/entity/HighexplosiveguidedtorpedoblockBlockEntity','fleet/MineRailKind','fleet/MineRailBlockEntity',
+    'block/entity/FighterAirBrainBlockEntity','ordnance/OrdinanceCoreBlockEntity','ordnance/OrdinanceLaunch',
+    'bread/block/entity/HighexplosiveguidedtorpedoblockBlockEntity','bread/block/entity/SmokeLauncherBlockEntity','fleet/MineRailKind','fleet/MineRailBlockEntity',
     'LaserPodRackScan','bread/cannon/ContraptionRackAccess','world/ExistingBlockEntities','vs2/VS2ReflectionHelper','torpedo/TorpedoOps']]
 FILES = {k:v for k,v in FILES.items() if k in keep}
 for name in ['DsLoadoutScan','DsLoadout','DsWeaponSlot','DsWeaponChannel','DsWeaponWorldState']:
@@ -93,6 +95,8 @@ public class LoadoutProbe {
   ck(slot.loaded&&slot.ammunition==3,"guided tube inventory count");
   var ord=new com.yourname.radaraddon.ordnance.OrdinanceCoreBlockEntity();l.bes.clear();l.bes.add(ord);DsLoadoutScan.invalidate(1);
   ck(DsLoadoutScan.of(l,1).slots.get(0).ammunition==-1,"modular readiness unknown, never fabricated one round");
+  l.moduleStock=0;DsLoadoutScan.invalidate(1);ck(!DsLoadoutScan.of(l,1).slots.get(0).loaded,"unready modular structure is not loaded");
+  l.moduleStock=1;DsLoadoutScan.invalidate(1);ck(DsLoadoutScan.of(l,1).slots.get(0).ammunition==1,"ready modular structure exposes its physical round");
   l.bes.clear();l.extra.add(new LaserPodRackScan.Slot(BlockPos.ZERO,true,3,(byte)14));DsLoadoutScan.invalidate(1);
   ck(DsLoadoutScan.of(l,1).slots.get(0).ammunition==3,"assembled rack count");
   l.extra.clear();l.paletted.add(new LaserPodRackScan.Slot(BlockPos.ZERO,true,1,(byte)44));DsLoadoutScan.invalidate(1);

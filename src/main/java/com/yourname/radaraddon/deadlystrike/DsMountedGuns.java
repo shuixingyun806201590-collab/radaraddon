@@ -1,0 +1,105 @@
+package com.yourname.radaraddon.deadlystrike;
+
+import com.yourname.radaraddon.IffRegistry;
+import com.yourname.radaraddon.compat.taov.TaovAllyIff;
+import com.yourname.radaraddon.rcws.RcwsStationBlockEntity;
+import com.yourname.radaraddon.rcws.RcwsStationMenu;
+import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import com.yourname.radaraddon.vs2.WorldShipRayClip;
+import com.yourname.radaraddon.vs2.WorldShipRayHit;
+import com.yourname.radaraddon.world.ExistingBlockEntities;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.level.block.entity.BlockEntity;
+
+/** Physical RCWS/pod ammunition only. Decorative TAOV barrels do not supply CBC rounds. */
+public final class DsMountedGuns {
+    private DsMountedGuns() {}
+
+    public static int ammunition(ServerLevel level, Object ship) {
+        int rounds = 0;
+        var observed = stations(level, ship);
+        if (observed == null) return -1;
+        java.util.Set<BlockEntity> counted = new java.util.HashSet<>(); boolean unknown = false;
+        for (BlockEntity block : observed) {
+            if (block instanceof RcwsStationBlockEntity station) rounds += station.gunAmmo();
+            else {
+                var store = DsTaovGuns.magazine(block);
+                if (store == null) unknown = true;
+                else if (counted.add(store)) rounds += Math.max(0, DsTaovGuns.ammunition(store));
+            }
+        }
+        return rounds > 0 ? rounds : unknown ? -1 : 0;
+    }
+
+    public static int fire(ServerLevel level, Object ship, long host, Vec3 aim) {
+        if (level == null || ship == null || host <= 0 || aim == null
+                || !Double.isFinite(aim.x) || !Double.isFinite(aim.y) || !Double.isFinite(aim.z)
+                || !VS2ReflectionHelper.isLiveMinecraftLevel(level)
+                || com.yourname.radaraddon.bench.BenchAcmGate.holdWeapons(host)) return 0;
+        int fired = 0;
+        var observed = stations(level, ship);
+        if (observed == null) return 0;
+        for (BlockEntity block : observed) {
+            if (DsTaovGuns.supports(block)) {
+                DsLaunchContext.begin(0L, false, host);
+                try { fired += DsTaovGuns.fire(block, ship, host, aim); } finally { DsLaunchContext.end(); }
+                continue;
+            }
+            if (!(block instanceof RcwsStationBlockEntity station)) continue;
+            if (station.gunAmmo() <= 0 || !(station.getLevel() instanceof ServerLevel yard)) continue;
+            // Manual control retains ownership of the station.
+            boolean occupied = level.getServer().getPlayerList().getPlayers().stream().anyMatch(p ->
+                    p.containerMenu instanceof RcwsStationMenu menu && menu.pos().equals(station.getBlockPos()));
+            if (occupied) continue;
+            Vec3 muzzle = station.worldMuzzle();
+            if (muzzle == null) continue;
+            Vec3 want = aim.subtract(muzzle);
+            double range = station.heavy() ? com.yourname.radaraddon.rcws.RcwsBallistics.CANNON.rangeBlocks()
+                    : com.yourname.radaraddon.rcws.RcwsBallistics.MG.rangeBlocks();
+            if (want.lengthSqr() < 1 || want.lengthSqr() > range * range) continue;
+            Vec3 dir = want.normalize();
+            station.aimWorld(yard, (float)Math.toDegrees(Math.atan2(-dir.x, dir.z)),
+                    (float)Math.toDegrees(Math.asin(-dir.y)), false);
+            Vec3 actual = station.worldLook();
+            if (actual == null || actual.normalize().dot(dir) < 0.995) continue;
+            WorldShipRayHit hit = WorldShipRayClip.clip(level, muzzle, aim, host);
+            if (hit != null && hit.shipId() > 0 && (hit.shipId() == host
+                    || IffRegistry.isFriend(level, host, hit.shipId())
+                    || TaovAllyIff.isSameTeamOrAlly(level, host, hit.shipId()))) continue;
+            int before = station.gunAmmo();
+            DsLaunchContext.begin(0L, false, host);
+            try { station.fireGun(yard, null); } finally { DsLaunchContext.end(); }
+            // Stock is deducted only after RcwsRoundService admits the real logical round.
+            fired += Math.max(0, before - station.gunAmmo());
+        }
+        return fired;
+    }
+
+    private static List<BlockEntity> stations(ServerLevel level, Object ship) {
+        List<BlockEntity> result = new ArrayList<>();
+        if (level == null || ship == null || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) return null;
+        AABB box = VS2ReflectionHelper.getShipyardAABB(ship);
+        if (box == null) return null;
+        if (!Double.isFinite(box.minX) || !Double.isFinite(box.maxX) || !Double.isFinite(box.minZ)
+                || !Double.isFinite(box.maxZ)) return null;
+        long chunksX = ((long)Math.floor(box.maxX) >> 4) - ((long)Math.floor(box.minX) >> 4) + 1;
+        long chunksZ = ((long)Math.floor(box.maxZ) >> 4) - ((long)Math.floor(box.minZ) >> 4) + 1;
+        if (chunksX <= 0 || chunksZ <= 0 || chunksX > 64 || chunksZ > 64 || chunksX * chunksZ > 64) return null;
+        ServerLevel yard = VS2ReflectionHelper.resolveShipyardLevel(ship, level);
+        if (yard == null) yard = level;
+        long host = VS2ReflectionHelper.getShipId(ship);
+        ServerLevel scan = yard;
+        ExistingBlockEntities.forEachBox(yard, (int)Math.floor(box.minX), (int)Math.floor(box.minY),
+                (int)Math.floor(box.minZ), (int)Math.ceil(box.maxX), (int)Math.ceil(box.maxY),
+                (int)Math.ceil(box.maxZ), be -> {
+                    if (result.size() < 16 && (be instanceof RcwsStationBlockEntity || DsTaovGuns.supports(be))
+                            && VS2ReflectionHelper.getShipId(VS2ReflectionHelper.getShipManagingPos(scan, be.getBlockPos())) == host)
+                        result.add(be);
+                });
+        return result;
+    }
+}

@@ -5,7 +5,7 @@ import test_acm_r2_fire_gate as t
 EXTRA = {}
 for p in (t.SRC/'deadlystrike/learn').glob('*.java'):
     EXTRA[t.B+'deadlystrike/learn/'+p.name] = p.read_text(encoding='utf-8')
-for rel in ['deadlystrike/DsDecisionAudit.java','bench/BenchBuild.java']:
+for rel in ['deadlystrike/DsDecisionAudit.java','deadlystrike/DsShotReceipts.java','bench/BenchBuild.java']:
     EXTRA[t.B+rel] = (t.SRC/rel).read_text(encoding='utf-8')
 
 HARNESS = r'''
@@ -41,13 +41,17 @@ public class R2FireGateProbe {
   facts.put("communication","LOST");facts.put("observedAt","1");
   var lost=new DsDecisionEvidence(160,"lost",facts);
   ck(lost.causes().contains(DsFailureCause.COMMUNICATION)&&lost.causes().contains(DsFailureCause.OBSERVATION_STALE),"multiple causes coexist");
+  var flightFacts=new HashMap<>(fired.facts);flightFacts.put("action","GRAPH_FACE");flightFacts.put("receipt","BLOCKED");flightFacts.put("reason","flight unavailable");
+  var flight=new DsDecisionEvidence(160,"flight-refusal",flightFacts);
+  ck(flight.causes().contains(DsFailureCause.FLIGHT_EXECUTION)&&!flight.causes().contains(DsFailureCause.WEAPON_REJECTED),"flight failure is not a weapon refusal");
+  ck(flight.causes().contains(DsFailureCause.AIRFRAME_CAPABILITY),"airframe unavailable remains separate from card quality");
   var review=new DsDecisionReview(lost);ck(review.status.equals("PENDING_VALIDATION")&&review.candidate.startsWith("NONE"),"review does not publish or fabricate tactical improvement");
   facts.put("truth","critic-target-position");boolean refused=false;
   try{new DsDecisionEvidence(180,"truth-leak",facts);}catch(IllegalArgumentException bad){refused=true;}
   ck(refused,"critic facts cannot enter actor evidence contract");facts.remove("truth");facts.put("reason","quoted \"reason\"\nnext line");
   for(int i=0;i<20;i++)DsLearnTrace.audit(lease,new DsDecisionEvidence(200+i*20,"extra-"+i,facts));
-  ck(ep.decisionEvidence().size()==8&&ep.auditDrops>0&&ep.rows()==0,"bounded diagnostics do not consume weapon trace rows");
-  DsLearnPilot.close(l);ck(ep.sealed&&ep.frozen&&!ep.trainable(),"diagnostics-only sortie never becomes a training sample on close");
+  ck(ep.decisionEvidence().size()==8&&ep.auditDrops>0&&ep.rows()==1,"bounded diagnostics do not create extra weapon trace rows");
+  DsLearnPilot.close(l);ck(ep.sealed&&ep.frozen&&ep.trainable(),"actual admitted shot remains distinct from diagnostic-only evidence");
   int count=ep.decisionEvidence().size();ck(!DsLearnTrace.audit(lease,lost)&&ep.decisionEvidence().size()==count,"late audit rejected after close");
   Path dir=Files.createTempDirectory("r2-audit-");Path file=dir.resolve("episode.json");
   ck(DsLearnLog.save(ep,file),"same existing atomic log writer saves evidence");
@@ -74,3 +78,10 @@ if __name__ == '__main__':
     code, output=t.run(extra=mutant,harness=HARNESS)
     if not code or 'weapon fault never creates tactical' not in output:raise AssertionError('fault/reward mutation did not fail: '+output)
     print('EXPECTED MUTATION FAILURE: '+output.splitlines()[0])
+
+    import subprocess
+    old=subprocess.check_output(['git','show','e7dd2a0e:src/main/java/'+t.B+'deadlystrike/learn/DsDecisionEvidence.java'],cwd=t.ROOT).decode('utf-8')
+    baseline=dict(EXTRA);baseline[key]=EXTRA[key].replace(t.method(EXTRA[key],'public Set<DsFailureCause> causes()'),t.method(old,'public Set<DsFailureCause> causes()'))
+    code,output=t.run(extra=baseline,harness=HARNESS)
+    if not code or 'flight failure is not a weapon refusal' not in output:raise AssertionError(output)
+    print('EXPECTED OLD-CODE FAILURE: '+output.splitlines()[0])

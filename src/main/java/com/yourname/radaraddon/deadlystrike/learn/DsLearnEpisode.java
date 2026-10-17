@@ -23,6 +23,8 @@ public final class DsLearnEpisode {
 	final Map<Long, DsLearnKind> outcomes = new HashMap<>();
     final Map<Long, Long> shotTicks = new HashMap<>();
     final Map<Long, DsLearnContract> contracts = new LinkedHashMap<>();
+    final Map<Long, DsShotEffect> effects = new LinkedHashMap<>();
+    public int effectDrops;
     Object world;
     long lastTick = -1L;
     long pendingReserve;
@@ -59,6 +61,7 @@ public final class DsLearnEpisode {
 	public DsLearnKind outcome(long shotId) { return outcomes.get(shotId); }
 	public java.util.List<DsDecisionEvidence> decisionEvidence() { return java.util.List.copyOf(audit); }
 	public DsLearnContract contract(long shotId) { return contracts.get(shotId); }
+    public DsShotEffect effect(long shotId) { return effects.get(shotId); }
 
 	public int rows() {
 		return rows.size();
@@ -69,7 +72,8 @@ public final class DsLearnEpisode {
 	}
 
 	public boolean trainable() {
-		return sealed && frozen && !truncated && drops == 0 && !rows.isEmpty();
+        return sealed && frozen && !truncated && drops == 0
+                && rows.stream().anyMatch(row -> row.obs != null || row.spawned > 0);
 	}
 
 	public String actor() {

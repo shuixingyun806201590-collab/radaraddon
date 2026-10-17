@@ -273,18 +273,21 @@ public final class AiCombatMass {
 	 * 近防炮 hitscan：按 TAOV 等效质量扣血。飞机更快，水面舰只啃一层。
 	 * 多座炮同一 tick 允许叠加。
 	 */
-	public static void onCiwsHit(ServerLevel sl, long shipId, boolean aircraft) {
-		if (sl == null || sl.isClientSide() || shipId <= 0L || !isTaovAi(shipId)) {
-			return;
-		}
-		Object raw = VS2ReflectionHelper.getLoadedShipById(sl, shipId);
-		if (raw == null) {
-			raw = VS2ReflectionHelper.getShipById(sl, shipId);
-		}
-		if (raw == null) return;
-		Vec3 at = VsPhysics.worldPos(raw);
-		applyFraction(shipId, VsPhysics.mass(raw), aircraft ? 0.012 : 0.002, sl, null, at, false);
-	}
+    public static void onCiwsHit(ServerLevel sl, long shipId, boolean aircraft) {
+        onCiwsHitApplied(sl, shipId, aircraft);
+    }
+
+    /** The existing damage route, returning only the fraction actually debited (zero at the cap). */
+    public static double onCiwsHitApplied(ServerLevel sl, long shipId, boolean aircraft) {
+        if (sl == null || sl.isClientSide() || shipId <= 0L || !isTaovAi(shipId)) return 0;
+        Object raw = VS2ReflectionHelper.getLoadedShipById(sl, shipId);
+        if (raw == null) raw = VS2ReflectionHelper.getShipById(sl, shipId);
+        if (raw == null) return 0;
+        Vec3 at = VsPhysics.worldPos(raw);
+        double removed = applyFraction(shipId, VsPhysics.mass(raw), aircraft ? 0.012 : 0.002, sl, null, at, false);
+        AiCombatDebit debit = BY_SHIP.get(shipId);
+        return debit == null ? 0 : ShipDamageFraction.posted(removed, debit.baseline());
+    }
 
 	static double applyFraction(long shipId, double vsMass, double fraction) {
 		return applyFraction(shipId, vsMass, fraction, null, null, null, false);
@@ -308,6 +311,8 @@ public final class AiCombatMass {
 		if (posted > 0.0 && level != null && !Boolean.TRUE.equals(SINKING.get())) {
 			try {
 				ShipDamageEvents.mass(level, shipId, source, posted);
+                if (source != null) com.yourname.radaraddon.deadlystrike.DsLearnHits.ship(
+                        level, source.getUUID(), shipId, posted, false);
 			} catch (Throwable t) {
 				RadarAddonMod.LOGGER.warn("船体损伤事件失败 ship={}: {}", shipId, t.toString());
 			}

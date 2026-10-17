@@ -38,6 +38,8 @@ public final class DsLaunchContext {
 		CUR.remove();
 	}
 
+    public static long aiHost() { DsLaunchContext context = CUR.get(); return context == null ? 0L : context.hostShipId; }
+
 	/** Join notifications are intentions until the entity is actually admitted by its owner. */
 	public static Entity confirmed() {
 		DsLaunchContext cur = CUR.get();

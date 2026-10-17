@@ -20,8 +20,7 @@ public final class DsXgetlBind {
 		if (shipId <= 0L || DsV2Bindings.engaged(shipId)) {
 			return true;
 		}
-		// The script fires AGM_FIRE through real mounts. The stock xgetl hull has none (AiMissileShip
-		// launches from its virtual VLS), so binding it would silence the ship: stay on the Java brain.
+		// Both the script and the Java fallback consume physical mounts; no stock means no launch.
 		if (!launchable(level, shipId)) {
 			return false;
 		}
@@ -43,7 +42,7 @@ public final class DsXgetlBind {
 			return false;
 		}
 		for (DsWeaponSlot slot : DsLoadoutScan.of(level, shipId).slots) {
-			if (slot != null && DsSurfaceDriver.match(com.yourname.radaraddon.deadlystrike.v2.DsActionKind.AGM_FIRE, slot)) {
+			if (slot != null && slot.loaded && DsSurfaceDriver.match(com.yourname.radaraddon.deadlystrike.v2.DsActionKind.AGM_FIRE, slot)) {
 				return true;
 			}
 		}

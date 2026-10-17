@@ -144,12 +144,13 @@ public class Pl004W1Test {
   }
 
   static void prereq(){
-    DsWeaponStock ok = stock(true,-1,0);
+    DsWeaponStock ok = stock(true,1,0);
     check(DsActionPrereq.check(in(DsActionKind.PGM_RELEASE,null,DsGuidanceHint.GPS,true,false,false,false,true,false))==DsActionVerdict.NO_WEAPON, "C1 null stock");
     check(DsActionPrereq.check(in(DsActionKind.PGM_RELEASE,stock(false,5,0),DsGuidanceHint.GPS,true,false,false,false,true,false))==DsActionVerdict.NO_WEAPON, "C1 absent");
     check(DsActionPrereq.check(in(DsActionKind.PGM_RELEASE,stock(true,0,0),DsGuidanceHint.GPS,true,false,false,false,true,false))==DsActionVerdict.NO_AMMO, "C1 ammo0");
-    check(DsActionPrereq.check(in(DsActionKind.PGM_RELEASE,ok,DsGuidanceHint.GPS,true,false,false,false,true,false))==DsActionVerdict.OK, "C1 ammo-1");
-    check(DsActionPrereq.check(in(DsActionKind.PGM_RELEASE,stock(true,-1,3),DsGuidanceHint.GPS,true,false,false,false,true,false))==DsActionVerdict.COOLDOWN, "C1 cooldown");
+    check(DsActionPrereq.check(in(DsActionKind.PGM_RELEASE,stock(true,-1,0),DsGuidanceHint.GPS,true,false,false,false,true,false))==DsActionVerdict.UNKNOWN_STOCK, "C1 unknown stock");
+    check(DsActionPrereq.check(in(DsActionKind.PGM_RELEASE,ok,DsGuidanceHint.GPS,true,false,false,false,true,false))==DsActionVerdict.OK, "C1 known ammo");
+    check(DsActionPrereq.check(in(DsActionKind.PGM_RELEASE,stock(true,1,3),DsGuidanceHint.GPS,true,false,false,false,true,false))==DsActionVerdict.COOLDOWN, "C1 cooldown");
     check(DsActionPrereq.check(in(DsActionKind.PGM_RELEASE,ok,DsGuidanceHint.GPS,true,false,false,false,true,true))==DsActionVerdict.SELF_DEFENSE, "C2 pgm self");
     check(DsActionPrereq.check(in(DsActionKind.TORPEDO_RELEASE,ok,DsGuidanceHint.NONE,false,false,false,false,true,true))==DsActionVerdict.SELF_DEFENSE, "C2 torpedo self");
     check(DsActionPrereq.check(in(DsActionKind.ARM_FIRE,ok,DsGuidanceHint.NONE,false,false,false,true,true,true))==DsActionVerdict.OK, "C2 arm self ok");
@@ -240,7 +241,7 @@ def demos():
         patch(v2 / 'DsActionPrereq.java',
               'if (stock.ammo == 0) return DsActionVerdict.NO_AMMO;',
               'if (stock.ammo <= 0) return DsActionVerdict.NO_AMMO;')
-        expect_fail('ammo<=0', v2, Path(t) / 'w')
+        expect_fail('unknown treated as unlimited', v2, Path(t) / 'w')
 
 
 def main():

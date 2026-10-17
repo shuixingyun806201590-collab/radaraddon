@@ -9,6 +9,9 @@ public final class DsLearnPilot {
 	private static final Map<Object, DsLearnSession> SESSIONS = new IdentityHashMap<>();
 	private DsLearnPilot() {}
 
+    /** Opaque runtime fence for queued actuators; never persisted or exposed as a policy observation. */
+    public static synchronized Object worldEpoch(Object world) { return SESSIONS.get(world); }
+
 	/** Called only by the server world-load event, never by a shot. */
 	public static synchronized void open(Object world) {
 		if (world != null) SESSIONS.computeIfAbsent(world, key -> new DsLearnSession());
@@ -23,8 +26,8 @@ public final class DsLearnPilot {
 			}
 			session.active.clear();
 			session.retired.clear();
-            DsLearnTrace.close(world);
 		}
+        DsLearnTrace.close(world);
 	}
 
 	public static synchronized void closeAll() {

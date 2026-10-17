@@ -8,6 +8,8 @@ public final class RcwsRound {
     public static final byte MG = 1;
 
     public final int id;
+    public final UUID receiptId = UUID.randomUUID();
+    public long learnShot;
     public final byte weapon;
     public final String dim;
     public RcwsBallistics.Vec3d pos;

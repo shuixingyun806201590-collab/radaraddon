@@ -96,6 +96,9 @@ public final class BvrAirPilot {
 		if (sl == null || worldPosition == null || myId == 0L) return;
 		if (!VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return;
 		tickCounter++;
+        roundsLeft = 0;
+        for (var slot : com.yourname.radaraddon.deadlystrike.DsLoadoutScan.of(sl, myId).slots)
+            if (slot.loaded && slot.ammunition > 0 && (slot.airToAir() || slot.agm())) roundsLeft += slot.ammunition;
 		refreshAimPos(sl);
 		refreshGate(sl, worldPosition);
 		drive(sl, ship, worldPosition, myId);
@@ -570,61 +573,15 @@ public final class BvrAirPilot {
 			phase = BvrAirPhase.WARM;
 			return false;
 		}
-		if (DsFireGate.tryAirRack(sl, worldPosition, targetShipId, false)) {
-			return true;
-		}
-		AABB tgtBox = null;
-		if (targetShipId != 0L) {
-			Object tShip = VS2ReflectionHelper.getShipById(sl, targetShipId);
-			tgtBox = tShip == null ? null : VS2ReflectionHelper.getShipAABB(tShip);
-		}
-		double horiz = Math.hypot(targetPos.x - radarPos.x, targetPos.z - radarPos.z);
-		boolean air = BvrAirShot.airTarget(radarPos.y, targetPos.y, tgtBox);
-		ResourceLocation id = BvrAirShot.entityId(air, horiz);
-		Vec3 dir = BvrShotWindow.launchDir(radarPos, targetPos);
-		Vec3 spawnPos = radarPos.add(dir.scale(6.0));
-		WeaponLaunchContext optical = null;
-		if (BvrAirShot.AGM.equals(id)) {
-			// A radar cue only starts capture; the physical aircraft nose bounds the imaging head.
-			optical = OpticalAiLaunches.request(sl, worldPosition, spawnPos, nose, targetShipId);
-			if (optical == null) return false;
-		}
-		EntityType<?> type = ForgeRegistries.ENTITY_TYPES.getValue(id);
-		if (type == null) return false;
-		Entity missile = type.create(sl);
-		if (missile == null) return false;
-
-		missile.setPos(spawnPos);
-		missile.setDeltaMovement(dir.scale(3.0));
-		BvrShotWindow.lookAlong(missile, dir);
-
-		CompoundTag nbt = missile.getPersistentData();
-		nbt.putBoolean("ai_controlled", true);
-		if (targetShipId != 0L) {
-			nbt.putLong("ai_target_ship", targetShipId);
-			nbt.putLong("target_ship", targetShipId);
-		}
-		AiMissileKind mode = BvrAirShot.AGM.equals(id) ? AiMissileKind.AGM2 : AiMissileKind.FAR2;
-		nbt.putInt("ai_missile_mode", mode.id());
-		nbt.putString("radaraddon_guidance", BvrAirShot.guidance(id));
-		AamKind seeker = BvrAirShot.seeker(id);
-		if (seeker.isAam()) seeker.tag(missile);
-		nbt.putFloat(TaovHeBlast.NBT_AI_HE, BvrAirShot.he(id));
-		nbt.putDouble("target_x", targetPos.x);
-		nbt.putDouble("target_y", targetPos.y);
-		nbt.putDouble("target_z", targetPos.z);
-		nbt.putDouble("x_target", targetPos.x);
-		nbt.putDouble("y_target", targetPos.y);
-		nbt.putDouble("z_target", targetPos.z);
-		nbt.putBoolean("\u5750\u6807\u6A21\u5F0F", true);
-		nbt.putBoolean("\u9501\u5B9A\u6A21\u5F0D", false);
-
-		RackVsLaunch.stampShipVelocityBeforeSpawn(missile, sl, worldPosition);
-		if (optical != null && !OpticalWeaponService.bindObservedAgm(missile, optical)) return false;
-		if (!sl.addFreshEntity(missile)) return false;
-		if (optical != null) OpticalAiLaunches.consumed(sl, worldPosition);
-		return true;
-	}
+        AABB targetBox = null;
+        if (targetShipId != 0L) {
+            Object target = VS2ReflectionHelper.getLoadedShipById(sl, targetShipId);
+            targetBox = target == null ? null : VS2ReflectionHelper.getShipAABB(target);
+        }
+        boolean air = BvrAirShot.airTarget(radarPos.y, targetPos.y, targetBox);
+        return air ? DsFireGate.tryAirRackExact(sl, worldPosition, targetShipId, false)
+                : DsFireGate.tryAgmMounted(sl, worldPosition, targetShipId);
+    }
 
 	private void refreshChaff(ServerLevel sl, BlockPos worldPosition) {
 		if (chaffScanLeft > 0) {

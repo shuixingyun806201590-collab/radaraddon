@@ -15,9 +15,43 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 /** Reads a learn shot stamped on the projectile. It does not change the damage. */
-@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class DsLearnHits {
     private DsLearnHits() {}
+
+    /** Exact projectile identity survives its removal while a bounded destruction job finishes. */
+    public static void ship(ServerLevel level, java.util.UUID source, long victim, double applied, boolean killed) {
+        if (source == null) return;
+        ship(level, DsLearnTrace.shot(source), victim, applied, killed);
+    }
+
+    public static void ship(ServerLevel level, long shot, long victim, double applied, boolean killed) {
+        shipEffect(level, shot, victim, "MASS_FRACTION", applied, killed);
+    }
+
+    public static void shipBlocks(ServerLevel level, java.util.UUID source, long victim, double applied) {
+        if (source != null) shipEffect(level, DsLearnTrace.shot(source), victim, "BLOCKS", applied, false);
+    }
+
+    private static void shipEffect(ServerLevel level, long shot, long victim, String unit, double applied, boolean killed) {
+        if (level == null || victim <= 0 || !DsLearnTrace.belongs(level, shot)) return;
+        DsLearnContract contract = DsLearnTrace.contract(shot);
+        if (contract == null) return;
+        boolean friendly = contract.team == victim || IffRegistry.isFriend(level, contract.team, victim)
+                || com.yourname.radaraddon.compat.taov.TaovAllyIff.isSameTeamOrAlly(level, contract.team, victim);
+        DsLearnTrace.noteEffect(shot, "ship:" + victim, unit, applied, killed, friendly, level.getGameTime());
+    }
+
+    public static void living(ServerLevel level, long shot, Entity victim, double applied, boolean killed) {
+        if (victim == null || !DsLearnTrace.belongs(level, shot)) return;
+        DsLearnContract contract = DsLearnTrace.contract(shot);
+        if (contract == null) return;
+        long other = victim.getPersistentData().getLong("radaraddon_host_ship");
+        boolean friendly = other > 0 && (other == contract.team || IffRegistry.isFriend(level, contract.team, other)
+                || com.yourname.radaraddon.compat.taov.TaovAllyIff.isSameTeamOrAlly(level, contract.team, other));
+        if (victim instanceof net.minecraft.server.level.ServerPlayer player)
+            friendly |= com.yourname.radaraddon.compat.taov.TaovAllyIff.isFriendlyPlayer(level, contract.team, player);
+        DsLearnGuide.note(shot, victim.getUUID().toString(), applied, killed, friendly, level.getGameTime());
+    }
 
     public static void stamp(Entity entity, long shot) {
         DsLearnContract contract = shot <= 0L || entity == null ? null : DsLearnTrace.contract(shot);
@@ -42,15 +76,4 @@ public final class DsLearnHits {
         DsLearnGuide.note(shot, victim.getUUID().toString(), applied, killed, friendly, level.getGameTime());
     }
 
-    @SubscribeEvent
-    public static void onDamage(LivingDamageEvent event) {
-        if (event == null || event.getSource() == null) return;
-        blast(event.getSource().getDirectEntity(), event.getEntity(), event.getAmount(), false);
-    }
-
-    @SubscribeEvent
-    public static void onDeath(LivingDeathEvent event) {
-        if (event == null || event.getSource() == null) return;
-        blast(event.getSource().getDirectEntity(), event.getEntity(), Math.max(event.getEntity().getHealth(), 1.0F), true);
-    }
 }

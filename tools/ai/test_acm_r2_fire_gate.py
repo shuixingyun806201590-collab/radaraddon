@@ -52,20 +52,26 @@ stub('net/minecraft/server/level/ServerLevel', '''public class ServerLevel exten
  public boolean launch(){if(ammo<=0)return false;var e=new net.minecraft.world.entity.projectile.Projectile(this);
   boolean ok=addFreshEntity(e);if(ok)ammo--;if(boom)throw new IllegalStateException("after launch");return claims;}
 }''')
+stub(B+'deadlystrike/DsShotReceipts', 'public class DsShotReceipts {public static long admitted(net.minecraft.server.level.ServerLevel l,long h,long t,java.util.UUID b,String w){return 0;}}')
+stub(B+'deadlystrike/DsLearnHits', 'public class DsLearnHits {public static void stamp(net.minecraft.world.entity.Entity e,long s){}}')
+stub(B+'deadlystrike/DsWeaponCooldowns', 'public class DsWeaponCooldowns {public static DsWeaponCooldowns get(net.minecraft.server.level.ServerLevel l){return new DsWeaponCooldowns();}public boolean cooling(long s,long t){return false;}public void fired(long s,long t,long u){}}')
+stub(B+'bread/cannon/SmokeLauncherOps','public class SmokeLauncherOps {public static boolean tryFireCommanded(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return l.launch();}}')
+stub(B+'airborne/PendingPgBind','public class PendingPgBind {public static void begin(net.minecraft.world.phys.Vec3 v,long target,long shot){}public static void end(){}}')
+stub(B+'guidance/aam/IrLaunchCueService', 'public class IrLaunchCueService {public static boolean captured=true;public static long target=2;public static Result evaluateAutonomous(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p,byte k){return new Result();}public static class Result {public long targetId=target,shotId=1;public boolean captured(){return captured;}}}')
 stub(B+'GuidanceMode', 'public enum GuidanceMode {PROPORTIONAL}')
 stub(B+'RadarAddonMod', '''public class RadarAddonMod {public static final Logger LOGGER=new Logger();
  public static class Logger {public void warn(String s,Object...o){}}}''')
 stub(B+'LaserPodRackScan', '''public class LaserPodRackScan {public static boolean fire(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return l.launch();}}''')
 stub(B+'bread/cannon/ContraptionRackAccess', '''public class ContraptionRackAccess {public static boolean tryFire(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return false;}}''')
-stub(B+'vs2/VS2ReflectionHelper', '''public class VS2ReflectionHelper {
+stub(B+'vs2/VS2ReflectionHelper', '''public class VS2ReflectionHelper {public static boolean isLiveMinecraftLevel(Object l){return true;}
  public static Object getShipManagingPos(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return l.host?l:null;}
  public static long getShipId(Object s){return s==null?0:1;}public static Object getLoadedShipById(net.minecraft.server.level.ServerLevel l,long id){return l.available?l:null;}
  public static Object getShipById(net.minecraft.server.level.ServerLevel l,long id){return l.available?l:null;}
  public static net.minecraft.server.level.ServerLevel resolveShipyardLevel(Object s,net.minecraft.server.level.ServerLevel l){return l;}
  public static net.minecraft.world.phys.Vec3 getShipPos(Object s){return s==null?null:net.minecraft.world.phys.Vec3.ZERO;}
  public static net.minecraft.world.phys.Vec3 getShipNose(Object s){return s==null?null:new net.minecraft.world.phys.Vec3(1,0,0);}
- public static net.minecraft.world.phys.Vec3 getShipForward(Object s){return getShipNose(s);}}''')
-stub(B+'deadlystrike/DsEngagePolicy', '''public class DsEngagePolicy {
+ public static net.minecraft.world.phys.Vec3 getShipVelocity(Object s){return net.minecraft.world.phys.Vec3.ZERO;}public static net.minecraft.world.phys.Vec3 getShipForward(Object s){return getShipNose(s);}}''')
+stub(B+'deadlystrike/DsEngagePolicy', '''public class DsEngagePolicy {public boolean allowRack=true;
  public boolean allowed=true;public int lockTicks=5,cooldownTicks=40;
  public boolean allows(DsWeaponSlot s){return allowed&&s.loaded;}}''')
 stub(B+'deadlystrike/DsPolicyStore', '''public class DsPolicyStore {public static final DsEngagePolicy P=new DsEngagePolicy();public static DsEngagePolicy policy(long id){return P;}}''')
@@ -79,9 +85,11 @@ stub(B+'bench/BenchShotCounter', '''public class BenchShotCounter {
 stub(B+'ordnance/OrdinanceFirePlan', '''public class OrdinanceFirePlan {
  public static OrdinanceFirePlan sam(com.yourname.radaraddon.GuidanceMode m,long id,Object n){return new OrdinanceFirePlan();}
  public static OrdinanceFirePlan cic(boolean b,long id,Object n){return new OrdinanceFirePlan();}}''')
-stub(B+'ordnance/OrdinanceLaunch', '''public class OrdinanceLaunch {public static boolean tryFire(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p,OrdinanceFirePlan f){return l.launch();}}''')
+stub(B+'ordnance/OrdinanceLaunch', '''public class OrdinanceLaunch {public static int aiStock(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return l.ammo>0?1:0;}public static boolean tryFire(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p,OrdinanceFirePlan f){return l.launch();}}''')
 stub(B+'eo/OpticalAiLaunches', '''public class OpticalAiLaunches {
- public static boolean lock=true;public static Object request(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p,net.minecraft.world.phys.Vec3 o,net.minecraft.world.phys.Vec3 a,long id){return lock?new Object():null;}
+ public static boolean lock=true,laser=false;
+ public static Object requestLaser(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p,net.minecraft.world.phys.Vec3 o,net.minecraft.world.phys.Vec3 a,long host,long target){return laser?new Object():null;}
+ public static Object request(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p,net.minecraft.world.phys.Vec3 o,net.minecraft.world.phys.Vec3 a,long id){return lock?new Object():null;}
  public static void consumed(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){}}''')
 stub(B+'eo/OpticalWeaponService', '''public class OpticalWeaponService {
  public static boolean owns(net.minecraft.world.entity.Entity e){return false;}
@@ -99,7 +107,7 @@ stub(B+'airborne/AirbornePgBoard', '''public class AirbornePgBoard {public stati
  public static void applyGps(net.minecraft.world.entity.Entity e,net.minecraft.world.phys.Vec3 v){last=e;}}''')
 stub(B+'torpedo/TorpedoOps', '''public class TorpedoOps {public static boolean tryAirDrop(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return l.launch();}}''')
 stub(B+'vs2/VsPhysics', '''public class VsPhysics {public static double mass(Object o){return 1000;}public static void applyForce(Object o,net.minecraft.world.phys.Vec3 v){}}''')
-stub(B+'fleet/MineRailBlockEntity', '''public class MineRailBlockEntity extends net.minecraft.world.level.block.entity.BlockEntity {public boolean requestAi(){return true;}}''')
+stub(B+'fleet/MineRailBlockEntity', '''public class MineRailBlockEntity extends net.minecraft.world.level.block.entity.BlockEntity {public boolean requestAi(){return true;}public boolean requestAi(long h,String a,String t,int line){return requestAi();}public int observedRounds(){return 1;}}''')
 # Boundary fixtures for the unchanged old bomb fallback counterexample only.
 stub(B+'bread/entity/LittlebombEntity', '''public class LittlebombEntity extends net.minecraft.world.entity.projectile.Projectile {public LittlebombEntity(Object type,net.minecraft.server.level.ServerLevel l){super(l);}}''')
 stub(B+'bread/init/MianbaosModernwarfareModEntities', '''public class MianbaosModernwarfareModEntities {public static final java.util.function.Supplier<Object> LITTLEBOMB=Object::new;}''')
@@ -128,7 +136,7 @@ public class R2FireGateProbe {
   ck(!DsFireGate.tryAiArm(empty,p,2,p)&&empty.attempts==0,"unmounted ARM");
   ck(!DsFireGate.tryAirTorpedo(empty,p,2)&&empty.attempts==0,"unmounted torpedo");
   ck(!DsFireGate.tryAiAirMine(empty,p,2,3,2)&&empty.attempts==0,"unmounted mine");
-  for(int kind:new int[]{44,7,13,14,15,3,50,36}){
+  for(int kind:new int[]{44,7,13,14,15,4,50,36}){
    var l=world(kind);boolean ok=launch(l,kind);ck(ok&&l.ammo==0&&l.attempts==1,"one mounted launch "+kind);
    ck(!launch(l,kind)&&l.attempts==1,"cooldown blocks repeated proposal "+kind);
    l.tick+=50;ck(!launch(l,kind)&&l.entities.size()==1,"exhaustion never creates a second round "+kind);
@@ -155,7 +163,7 @@ public class R2FireGateProbe {
   DsFireGate.markFired(a,1,DsPolicyStore.P);DsWeaponWorldState.forget(1);ck(!DsFireGate.cooling(a,1,DsPolicyStore.P),"ship retirement forgets state");
   DsFireGate.markFired(a,1,DsPolicyStore.P);DsWeaponWorldState.clear();ck(!DsFireGate.cooling(a,1,DsPolicyStore.P),"stop clears caches");
   b.available=false;ck(!DsFireGate.noseOn(b,1,2),"unknown geometry is not aligned");
-  var gps=world(3);ck(DsFireGate.tryAiJdam(gps,p,2,new Vec3(2,3,4)),"GPS mounted launch");
+  var gps=world(4);ck(DsFireGate.tryAiJdam(gps,p,2,new Vec3(2,3,4)),"GPS mounted launch");
   ck(com.yourname.radaraddon.airborne.AirbornePgBoard.last==gps.entities.values().iterator().next(),"GPS binds the exact newly admitted projectile");
   var arm=world(15);ck(DsFireGate.tryAiArm(arm,p,2,p),"ARM mounted launch");
   var e=arm.entities.values().iterator().next();ck(e.getPersistentData().getLong("prefer")==2&&e.getPersistentData().getLong("target_ship")==0,"ARM seeker preference is not a radar track");
@@ -179,7 +187,7 @@ public class R2FireGateProbe {
  case 7->DsFireGate.tryAgm(l,BlockPos.ZERO,2);
  case 13,14->DsFireGate.tryAirRackExact(l,BlockPos.ZERO,2,k==13);
  case 15->DsFireGate.tryAiArm(l,BlockPos.ZERO,2,BlockPos.ZERO);
- case 3->DsFireGate.tryAiJdam(l,BlockPos.ZERO,2,new Vec3(1,2,3));
+ case 4->DsFireGate.tryAiJdam(l,BlockPos.ZERO,2,new Vec3(1,2,3));
  case 50->DsFireGate.tryAirTorpedo(l,BlockPos.ZERO,2);
  default->DsFireGate.tryAirMine(l,BlockPos.ZERO);};}
 }'''

@@ -163,13 +163,7 @@ public final class AiTailGun {
 		}
 		while (acc >= 1.0f && burstLeft > 0) {
 			acc -= 1.0f;
-			boolean ap = spawnRound(sl, spawn, tx, ty, tz, myId, true);
-			boolean flak = spawnRound(sl, spawn, tx, ty, tz, myId, false);
-			if (ap) spawned++;
-			if (flak) spawned++;
-			if (ap || flak) {
-				playSound(sl, spawn);
-			}
+            spawned += com.yourname.radaraddon.deadlystrike.DsMountedGuns.fire(sl, ship, myId, new Vec3(tx, ty, tz));
 		}
 		burstLeft--;
 		if (burstLeft <= 0) {
@@ -186,39 +180,7 @@ public final class AiTailGun {
 		return n;
 	}
 
-	private static boolean spawnRound(ServerLevel sl, Vec3 spawn, double tx, double ty, double tz,
-			long myId, boolean ap) {
-		EntityType<?> type = ForgeRegistries.ENTITY_TYPES.getValue(ap ? AP_ID : FLAK_ID);
-		if (type == null) {
-			return false;
-		}
-		Entity e = type.create(sl);
-		if (e == null) {
-			return false;
-		}
-		double dx = tx - spawn.x;
-		double dy = ty - spawn.y;
-		double dz = tz - spawn.z;
-		double len = Math.sqrt(dx * dx + dy * dy + dz * dz);
-		if (len < 1.0e-4) {
-			return false;
-		}
-		dx /= len;
-		dy /= len;
-		dz /= len;
-		e.setPos(spawn.x, spawn.y, spawn.z);
-		e.getPersistentData().putLong("radaraddon_host_ship", myId);
-		if (e instanceof AbstractAutocannonProjectile auto) {
-			auto.setLifetime(LIFE);
-			auto.setTracer(true);
-			auto.shoot(dx, dy, dz, MUZZLE, SPREAD);
-		} else if (e instanceof Projectile p) {
-			p.shoot(dx, dy, dz, MUZZLE, SPREAD);
-		} else {
-			e.setDeltaMovement(dx * MUZZLE, dy * MUZZLE, dz * MUZZLE);
-		}
-		return sl.addFreshEntity(e);
-	}
+
 
 	private static void playSound(ServerLevel sl, Vec3 at) {
 		SoundEvent sound = ForgeRegistries.SOUND_EVENTS.getValue(SOUND_CBC);

@@ -48,6 +48,23 @@ public final class OrdinanceLaunch {
 
 	private OrdinanceLaunch() {}
 
+    /** Read the same assembled structure and fuel as tryFire; -1 is an unloaded/unknown view. */
+    public static int aiStock(ServerLevel level, BlockPos pos) {
+        if (level == null || pos == null || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) return -1;
+        BlockEntity at = ExistingBlockEntities.get(level, pos);
+        PitchOrientedContraptionEntity assembled = CannonScopeAim.contraptionOf(at);
+        if (assembled == null) assembled = OrdinanceTelFcr.firstOrdinance(at);
+        if (assembled != null && assembled.getContraption() instanceof MountedOrdinanceContraption mounted) {
+            OrdinanceLayout layout = OrdinanceScan.scanContraption(mounted, null);
+            return layout != null && layout.length() >= 3 && OrdinanceBuild.fromContraption(mounted, layout).fuelReady ? 1 : 0;
+        }
+        // scanFrom reads up to MAX_LEN blocks in either direction. Never load those chunks for a fact query.
+        for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++)
+            if (!level.hasChunkAt(pos.offset(x * OrdinanceScan.MAX_LEN, 0, z * OrdinanceScan.MAX_LEN))) return -1;
+        OrdinanceLayout layout = OrdinanceScan.scanFrom(level, pos);
+        return layout != null && layout.length() >= 3 && OrdinanceBuild.from(level, layout).fuelReady ? 1 : 0;
+    }
+
 	public static float hePower(int charges) {
 		return hePowerFromTanks(charges);
 	}

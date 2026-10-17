@@ -26,8 +26,7 @@ public final class DsSurfaceDriver implements DsUnitAdapter {
 		if (proposal == null) {
 			return DsExecutionReceipt.blocked(proposal, "no proposal");
 		}
-		if (proposal.kind == DsActionKind.SALVO_WAIT || proposal.kind == DsActionKind.SALVO_OPEN
-				|| proposal.kind == DsActionKind.GRAPH_WAIT) {
+		if (proposal.kind == DsActionKind.SALVO_WAIT || proposal.kind == DsActionKind.SALVO_OPEN) {
 			return DsExecutionReceipt.accepted(proposal);
 		}
 		if (proposal.kind == DsActionKind.MINE_DROP) {
@@ -45,6 +44,18 @@ public final class DsSurfaceDriver implements DsUnitAdapter {
 		Object body = VS2ReflectionHelper.getLoadedShipById(level, shipId);
 		Vec3 own = body == null ? null : VS2ReflectionHelper.getShipPos(body);
 		if (body == null || own == null) return DsExecutionReceipt.blocked(proposal, "ship unloaded");
+        if (proposal.kind == DsActionKind.GRAPH_WAIT) {
+            Vec3 velocity = VS2ReflectionHelper.getShipVelocity(body);
+            if (velocity == null) return DsExecutionReceipt.blocked(proposal, "velocity unknown");
+            double horizontal = Math.hypot(velocity.x, velocity.z);
+            if (horizontal > .1) {
+                double mass = Math.max(1000, VsPhysics.mass(body));
+                double brake = Math.min(horizontal / 20, 6.0 / 80) * mass;
+                VsPhysics.applyForce(body, new Vec3(-velocity.x / horizontal * brake, 0, -velocity.z / horizontal * brake));
+            }
+            return DsExecutionReceipt.accepted(proposal);
+        }
+
 		double ax = snap.aimX;
 		double az = snap.aimZ;
 		if (proposal.targetId != null && proposal.targetId.startsWith("LINE:")) {
@@ -99,11 +110,17 @@ public final class DsSurfaceDriver implements DsUnitAdapter {
 	private DsExecutionReceipt firePgm(DsActionProposal proposal, Vec3 fix) {
 		// Block arg: 1 GPS, 2 laser, 3 TV. GPS goes to the fix point, it does not home on the ship.
 		Vec3 gps = proposal.maneuverArg < 1.5 ? fix : null;
-		return DsFireGate.tryPgm(level, firstHint(), shipOf(proposal.targetId), gps) ? DsExecutionReceipt.fired(proposal, 1)
+		return DsFireGate.tryPgm(level, firstHint(), shipOf(proposal.targetId), gps, proposal.maneuverArg >= 2.5
+                ? com.yourname.radaraddon.deadlystrike.v2.DsGuidanceHint.TV : gps == null
+                ? com.yourname.radaraddon.deadlystrike.v2.DsGuidanceHint.LASER
+                : com.yourname.radaraddon.deadlystrike.v2.DsGuidanceHint.GPS) ? DsExecutionReceipt.fired(proposal, 1)
 				: DsExecutionReceipt.blocked(proposal, "no round");
 	}
 
 	private DsExecutionReceipt fire(DsActionProposal proposal) {
+        if (proposal.kind == DsActionKind.COUNTERMEASURE)
+            return DsFireGate.trySmoke(level, firstHint()) ? DsExecutionReceipt.fired(proposal, 1)
+                    : DsExecutionReceipt.blocked(proposal, "no defensive round admitted");
 		long target = shipOf(proposal.targetId);
 		if (proposal.kind == DsActionKind.TORPEDO_RELEASE) {
 			return DsFireGate.tryTorpedo(level, firstHint()) ? DsExecutionReceipt.fired(proposal, 1)
@@ -145,7 +162,7 @@ public final class DsSurfaceDriver implements DsUnitAdapter {
 			com.yourname.radaraddon.deadlystrike.v2.DsMineLines.markDrop(snap.joint.teamKey, line, own.x, own.z);
 			return DsExecutionReceipt.fired(proposal, 1);
 		}
-		if (DsFireGate.tryMineRail(level, shipId)) {
+		if (DsFireGate.tryMineRail(level, shipId, proposal.proposalId, snap.joint.teamKey, line)) {
 			return DsExecutionReceipt.accepted(proposal);
 		}
 		return DsExecutionReceipt.blocked(proposal, "no round");
@@ -160,7 +177,7 @@ public final class DsSurfaceDriver implements DsUnitAdapter {
 		if (kind == DsActionKind.AAM_CLOSE) return slot.closeAam() || slot.samLike();
 		if (kind == DsActionKind.AAM_FAR) return slot.farAam() || slot.samLike();
 		if (kind == DsActionKind.AGM_FIRE) {
-			return slot.agm() || (slot.channel == DsWeaponChannel.ORDINANCE && !slot.samLike() && !slot.airToAir()
+			return slot.agm() || slot.surfaceStrike() || (slot.channel == DsWeaponChannel.ORDINANCE && !slot.samLike() && !slot.airToAir()
 					&& !slot.arm() && !slot.pgm() && !slot.torpedo() && !slot.airMine() && !slot.mineRail());
 		}
 		if (kind == DsActionKind.BOMB_RELEASE) return slot.littleBomb();

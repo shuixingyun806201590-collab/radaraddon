@@ -32,6 +32,7 @@ import com.yourname.radaraddon.bread.procedures.McreatorArrow;
 
 public class ArmMissilerackgoProcedure {
 	public static void execute(LevelAccessor world, double x, double y, double z) {
+        if (!(world instanceof ServerLevel live) || !com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(live)) return;
 		RackLaunchSpawn launch = RackVsLaunch.resolve(world, x, y, z, 2.6, -1.0, RackVsLaunch.pitchBiasAt(world, x, y, z));
 		double fromX = launch.x();
 		double fromY = launch.y();
@@ -51,7 +52,7 @@ public class ArmMissilerackgoProcedure {
 				com.yourname.radaraddon.guidance.ArmSeeker.storeSeekDir(armEnt, launch.dx(), launch.dy(), launch.dz());
 			}
 			RackVsLaunch.stampShipVelocityBeforeSpawn(_entityToSpawn, projectileLevel, BlockPos.containing(x, y, z));
-			projectileLevel.addFreshEntity(_entityToSpawn);
+			if (!projectileLevel.addFreshEntity(_entityToSpawn)) return;
 		}
 		{
 			final Vec3 _center = new Vec3(fromX, fromY, fromZ);

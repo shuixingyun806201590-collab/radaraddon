@@ -9,6 +9,7 @@ public final class DsActionPrereq {
 		DsWeaponStock stock = in.stock();
 		if (stock == null || !stock.present) return DsActionVerdict.NO_WEAPON;
 		if (stock.ammo == 0) return DsActionVerdict.NO_AMMO;
+        if (stock.ammo < 0) return DsActionVerdict.UNKNOWN_STOCK;
 		if (stock.cooldown > 0) return DsActionVerdict.COOLDOWN;
 		DsActionKind kind = in.kind();
 		if (in.selfDefenseActive() && (kind == DsActionKind.PGM_RELEASE || kind == DsActionKind.TORPEDO_RELEASE)) {

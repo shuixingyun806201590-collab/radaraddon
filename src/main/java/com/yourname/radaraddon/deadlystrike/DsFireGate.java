@@ -21,11 +21,11 @@ public final class DsFireGate {
 	}
 
 	public static boolean cooling(ServerLevel level, long shipId, DsEngagePolicy policy) {
-		if (level == null || shipId <= 0L) {
+		if (level == null || shipId <= 0L || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
 			return true;
 		}
 		long next = DsWeaponWorldState.of(level).nextFire.getOrDefault(shipId, 0L);
-		return level.getGameTime() < next;
+        return level.getGameTime() < next || DsWeaponCooldowns.get(level).cooling(shipId, level.getGameTime());
 	}
 
 	public static boolean lockHeld(ServerLevel level, long shipId, long targetShipId, DsEngagePolicy policy) {
@@ -45,11 +45,12 @@ public final class DsFireGate {
 	}
 
 	public static void markFired(ServerLevel level, long shipId, DsEngagePolicy policy) {
-		if (level == null || shipId <= 0L) {
+		if (level == null || shipId <= 0L || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
 			return;
 		}
-		int cd = policy == null ? 40 : Math.max(4, policy.cooldownTicks);
+		int cd = policy == null ? 40 : Math.min(72000, Math.max(4, policy.cooldownTicks));
 		DsWeaponWorldState.of(level).nextFire.put(shipId, level.getGameTime() + cd);
+        DsWeaponCooldowns.get(level).fired(shipId, level.getGameTime(), level.getGameTime() + cd);
 		DsLoadoutScan.invalidate(shipId);
 	}
 
@@ -71,8 +72,19 @@ public final class DsFireGate {
         if (level == null || slot == null || !slot.loaded || (policy != null && !policy.allows(slot))) return false;
         long host = hostShipId > 0L ? hostShipId
                 : VS2ReflectionHelper.getShipId(VS2ReflectionHelper.getShipManagingPos(level, slot.pos));
-        if (com.yourname.radaraddon.bench.BenchAcmGate.holdWeapons(host)) return false;
+        if (host <= 0 || cooling(level, host, policy) || com.yourname.radaraddon.bench.BenchAcmGate.holdWeapons(host)) return false;
         ServerLevel yard = fireLevel(level, slot.pos);
+        if (slot.closeAam()) {
+            var capture = com.yourname.radaraddon.guidance.aam.IrLaunchCueService.evaluateAutonomous(yard, slot.pos, (byte)slot.rackKind);
+            if (!capture.captured() || capture.targetId != targetShipId) return false;
+            com.yourname.radaraddon.airborne.PendingPgBind.begin(null, capture.targetId, capture.shotId);
+            try {
+                // The native IR capture owns the target and guidance; never turn a radar cue into an IR lock.
+                boolean fired = launchMounted(yard, slot, 0L, false, host) != null;
+                if (fired) markFired(level, host, policy);
+                return fired;
+            } finally { com.yourname.radaraddon.airborne.PendingPgBind.end(); }
+        }
         if (slot.agm()) {
             Vec3 sourceOrigin = com.yourname.radaraddon.eo.OpticalWeaponService.rackOrigin(yard, slot.pos);
             Vec3 sourceAxis = com.yourname.radaraddon.eo.OpticalWeaponService.rackDirection(yard, slot.pos);
@@ -82,9 +94,12 @@ public final class DsFireGate {
                     () -> launchMounted(yard, slot, 0L, false, host) != null);
             if (fired == null) return false;
             com.yourname.radaraddon.eo.OpticalAiLaunches.consumed(yard, slot.pos);
+            markFired(level, host, policy);
             return true;
         }
-        return launchMounted(yard, slot, targetShipId, airThreat || slot.airToAir(), host) != null;
+        boolean fired = launchMounted(yard, slot, targetShipId, airThreat || slot.airToAir(), host) != null;
+        if (fired) markFired(level, host, policy);
+        return fired;
     }
 
     private static net.minecraft.world.entity.Entity launchMounted(ServerLevel yard, DsWeaponSlot slot,
@@ -92,7 +107,10 @@ public final class DsFireGate {
         DsLaunchContext.begin(targetShipId, sam, host);
         try {
             try {
-                if (slot.channel == DsWeaponChannel.ORDINANCE) {
+                if (slot.smoke()) {
+                    com.yourname.radaraddon.bread.cannon.SmokeLauncherOps.tryFireCommanded(yard, slot.pos);
+                } else if (slot.channel == DsWeaponChannel.ORDINANCE) {
+                    if (OrdinanceLaunch.aiStock(yard, slot.pos) <= 0) return null;
                     OrdinanceFirePlan plan = sam ? OrdinanceFirePlan.sam(GuidanceMode.PROPORTIONAL, targetShipId, null)
                             : OrdinanceFirePlan.cic(false, targetShipId, null);
                     OrdinanceLaunch.tryFire(yard, slot.pos, plan);
@@ -103,7 +121,15 @@ public final class DsFireGate {
                 com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("AI mounted launch failed ship={} rack={}: {}", host, slot.pos, failure.toString());
             }
             // A void procedure returning, a queued animation, or a canceled join is not a launch.
-            return DsLaunchContext.confirmed();
+            net.minecraft.world.entity.Entity admitted = DsLaunchContext.confirmed();
+            if (admitted != null) {
+                long receiptTarget = targetShipId;
+                if (receiptTarget == 0 && (slot.closeAam() || slot.agm()))
+                    receiptTarget = Math.max(0, admitted.getPersistentData().getLong("target_ship"));
+                long shot = DsShotReceipts.admitted(yard, host, receiptTarget, admitted.getUUID(), "mounted-rack");
+                DsLearnHits.stamp(admitted, shot);
+            }
+            return admitted;
         } finally {
             DsLaunchContext.end();
         }
@@ -174,6 +200,25 @@ public final class DsFireGate {
         return tryAgmMounted(level, brainPos, targetShipId);
     }
 
+    /** Defensive launcher keeps its own physical cooldown; a missile salvo cannot suppress it. */
+    public static boolean trySmoke(ServerLevel level, BlockPos brain) {
+        if (level == null || brain == null || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) return false;
+        long host = VS2ReflectionHelper.getShipId(VS2ReflectionHelper.getShipManagingPos(level, brain));
+        if (host <= 0 || !DsPolicyStore.policy(host).allowRack
+                || com.yourname.radaraddon.bench.BenchAcmGate.holdWeapons(host)) return false;
+        for (DsWeaponSlot slot : DsLoadoutScan.of(level, host).slots)
+            if (slot.smoke() && slot.loaded && launchMounted(fireLevel(level, slot.pos), slot, 0L, false, host) != null) {
+                DsLoadoutScan.invalidate(host); return true;
+            }
+        return false;
+    }
+
+    /** Surface VLS or optical AGM; never substitutes a SAM or invents a round. */
+    public static boolean trySurfaceMissile(ServerLevel level, BlockPos brain, long target) {
+        if (target <= 0) return false;
+        return tryExact(level, brain, target, slot -> slot.surfaceStrike() || slot.agm(), false);
+    }
+
 	public static boolean tryAgmMounted(ServerLevel level, BlockPos brainPos, long targetShipId) {
         if (targetShipId <= 0L) return false;
         boolean fired = tryExact(level, brainPos, targetShipId, DsWeaponSlot::agm, false);
@@ -210,15 +255,44 @@ public final class DsFireGate {
 	 * follow the ship; without it (laser / TV, which require a held lock) it keeps the locked ship.
 	 */
 	public static boolean tryPgm(ServerLevel level, BlockPos brainPos, long targetShipId, Vec3 gpsAim) {
-        if (gpsAim == null) {
-            // Laser and television prerequisites are checked by the caller; these stay real mounts.
-            return tryExact(level, brainPos, targetShipId, DsWeaponSlot::pgm, false);
-        }
+        return tryPgm(level, brainPos, targetShipId, gpsAim, gpsAim == null
+                ? com.yourname.radaraddon.deadlystrike.v2.DsGuidanceHint.LASER
+                : com.yourname.radaraddon.deadlystrike.v2.DsGuidanceHint.GPS);
+    }
+
+    public static boolean tryPgm(ServerLevel level, BlockPos brainPos, long targetShipId, Vec3 gpsAim,
+            com.yourname.radaraddon.deadlystrike.v2.DsGuidanceHint hint) {
+        if (hint == com.yourname.radaraddon.deadlystrike.v2.DsGuidanceHint.LASER)
+            return tryLaserMounted(level, brainPos, targetShipId, true);
+        // MITL needs a real operator/controller. A radar/AGM lock cannot manufacture one.
+        if (hint != com.yourname.radaraddon.deadlystrike.v2.DsGuidanceHint.GPS || gpsAim == null) return false;
         if (!Double.isFinite(gpsAim.x) || !Double.isFinite(gpsAim.y) || !Double.isFinite(gpsAim.z)) return false;
-        return tryUnstamped(level, brainPos, DsWeaponSlot::pgm, entity -> {
+        return tryUnstamped(level, brainPos, slot -> slot.rackKind == 4 || slot.rackKind == 6 || slot.rackKind == 30, entity -> {
             com.yourname.radaraddon.airborne.AirbornePgBoard.applyGps(entity, gpsAim);
             entity.getPersistentData().putBoolean("radaraddon_gps_only", true);
         });
+    }
+
+    public static boolean tryLaserMounted(ServerLevel level, BlockPos brain, long target, boolean bombsOnly) {
+        if (level == null || brain == null || target <= 0) return false;
+        long host = VS2ReflectionHelper.getShipId(VS2ReflectionHelper.getShipManagingPos(level, brain));
+        if (host <= 0) return false;
+        DsEngagePolicy policy = DsPolicyStore.policy(host);
+        if (cooling(level, host, policy) || com.yourname.radaraddon.bench.BenchAcmGate.holdWeapons(host)) return false;
+        for (DsWeaponSlot slot : DsLoadoutScan.of(level, host).slots) {
+            boolean bomb = slot.rackKind == 3 || slot.rackKind == 4 || slot.rackKind == 6 || slot.rackKind == 30;
+            if (!bomb && (bombsOnly || slot.rackKind != 0 && slot.rackKind != 1)) continue;
+            if (!slot.loaded || !policy.allows(slot)) continue;
+            ServerLevel yard = fireLevel(level, slot.pos);
+            var context = com.yourname.radaraddon.eo.OpticalAiLaunches.requestLaser(yard, slot.pos,
+                    com.yourname.radaraddon.eo.OpticalWeaponService.rackOrigin(yard, slot.pos),
+                    com.yourname.radaraddon.eo.OpticalWeaponService.rackDirection(yard, slot.pos), host, target);
+            if (context == null) continue;
+            var fired = com.yourname.radaraddon.eo.OpticalWeaponService.fireUsing(yard, slot.pos, context,
+                    () -> launchMounted(yard, slot, 0L, false, host) != null);
+            if (fired != null) { markFired(level, host, policy); return true; }
+        }
+        return false;
     }
 
 	/** AI 精确制导：只投放真实挂架 PGM。 */
@@ -257,7 +331,11 @@ public final class DsFireGate {
         DsLoadout load = DsLoadoutScan.of(level, id);
 		for (DsWeaponSlot slot : load.slots) {
 			if (slot == null || !slot.torpedo() || !slot.loaded || !policy.allows(slot)) continue;
-			if (com.yourname.radaraddon.torpedo.TorpedoOps.tryAirDrop(fireLevel(level, slot.pos), slot.pos)) {
+            boolean fired;
+            DsLaunchContext.begin(0L, false, id);
+            try { fired = com.yourname.radaraddon.torpedo.TorpedoOps.tryAirDrop(fireLevel(level, slot.pos), slot.pos); }
+            finally { DsLaunchContext.end(); }
+			if (fired) {
 				markFired(level, id, policy);
 				return true;
 			}
@@ -287,6 +365,10 @@ public final class DsFireGate {
     }
 
 	public static boolean tryMineRail(ServerLevel level, long shipId) {
+        return tryMineRail(level, shipId, "mine-rail", "", 0);
+    }
+
+    public static boolean tryMineRail(ServerLevel level, long shipId, String action, String team, int line) {
 		if (level == null || shipId <= 0L) return false;
 		DsEngagePolicy policy = DsPolicyStore.policy(shipId);
         if (cooling(level, shipId, policy) || com.yourname.radaraddon.bench.BenchAcmGate.holdWeapons(shipId)) return false;
@@ -295,8 +377,7 @@ public final class DsFireGate {
 			if (slot == null || !slot.mineRail() || !policy.allows(slot)) continue;
 			ServerLevel yard = fireLevel(level, slot.pos);
 			net.minecraft.world.level.block.entity.BlockEntity be = yard.getBlockEntity(slot.pos);
-			if (be instanceof com.yourname.radaraddon.fleet.MineRailBlockEntity rail && rail.requestAi()) {
-				markFired(level, shipId, policy);
+			if (be instanceof com.yourname.radaraddon.fleet.MineRailBlockEntity rail && rail.requestAi(shipId, action, team, line)) {
 				return true;
 			}
 		}

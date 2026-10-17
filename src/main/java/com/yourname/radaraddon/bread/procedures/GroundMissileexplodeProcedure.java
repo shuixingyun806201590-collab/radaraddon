@@ -104,10 +104,9 @@ public class GroundMissileexplodeProcedure {
 			float s = 0f;
 			if (_world != null && _ray != null) s = com.yourname.radaraddon.destruction.LegacyBlastShield.seen(world, _ray, ent);
 			if (s > 0f) {
-				ent.hurt(new DamageSource(world.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE)
+				com.yourname.radaraddon.deadlystrike.DsHurtReceipts.hurtWithSource(missile, ent, new DamageSource(world.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE)
 								.getHolderOrThrow(DamageTypes.EXPLOSION)),
 						(float) com.yourname.radaraddon.destruction.LegacyBlastShield.scale(applied, s));
-				com.yourname.radaraddon.deadlystrike.DsLearnHits.blast(missile, ent, com.yourname.radaraddon.destruction.LegacyBlastShield.scale(applied, s), !ent.isAlive());
 			}
 			if (ent instanceof Player || ent instanceof ServerPlayer) {
 				ent.getCapability(MianbaosModernwarfareModVariables.PLAYER_VARIABLES_CAPABILITY, null).ifPresent(capability -> {

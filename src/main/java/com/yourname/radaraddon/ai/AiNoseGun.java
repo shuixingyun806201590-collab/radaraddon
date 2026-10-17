@@ -111,11 +111,10 @@ public final class AiNoseGun {
 		return finite(aim) ? aim : null;
 	}
 
-	/** The legacy nose gun has unlimited ammunition; missing projectile types mean unavailable. */
-	public boolean ammoAvailable() {
-		return ForgeRegistries.ENTITY_TYPES.getValue(AP_ID) != null
-				|| ForgeRegistries.ENTITY_TYPES.getValue(FLAK_ID) != null;
-	}
+	/** The mounted station owns the ammunition; registries and decorative barrels are not stock. */
+	public boolean ammoAvailable(ServerLevel level, Object ship) {
+        return com.yourname.radaraddon.deadlystrike.DsMountedGuns.ammunition(level, ship) > 0;
+    }
 
 	/** Shared by legacy and V2 pilots: derive real range, lead, alignment and weapon availability. */
 	public int fireLearned(DsLearnLease lease, ServerLevel sl, Object ship, long myId,
@@ -135,7 +134,7 @@ public final class AiNoseGun {
 		double lead = aim == null ? Double.NaN : own.distanceTo(aim) / MUZZLE_MPS;
 		// B1 is a weapon gate; threat/closing maneuvers remain owned by the existing pilot.
 		return DsLearnPilot.nose(lease, sl.getGameTime(), target == null, false, true, aligned,
-				ammoAvailable(), range, lead,
+				ammoAvailable(sl, ship), range, lead,
 				() -> fireCounted(sl, ship, myId, aim.x, aim.y, aim.z, minDot));
 	}
 
@@ -241,12 +240,7 @@ public final class AiNoseGun {
 		int spawned = 0;
 		while (acc >= 1.0f && burstLeft > 0) {
 			acc -= 1.0f;
-			boolean ap = spawnAlong(sl, spawn, nose, myId, true);
-			boolean flak = spawnAlong(sl, spawn, nose, myId, false);
-			if (ap || flak) {
-				spawned += (ap ? 1 : 0) + (flak ? 1 : 0);
-				playSound(sl, spawn);
-			}
+            spawned += com.yourname.radaraddon.deadlystrike.DsMountedGuns.fire(sl, ship, myId, new Vec3(tx, ty, tz));
 		}
 		burstLeft--;
 		if (burstLeft <= 0) {
@@ -256,39 +250,7 @@ public final class AiNoseGun {
 		return spawned;
 	}
 
-	private static boolean spawnAlong(ServerLevel sl, Vec3 spawn, Vec3 dir, long myId, boolean ap) {
-		EntityType<?> type = ForgeRegistries.ENTITY_TYPES.getValue(ap ? AP_ID : FLAK_ID);
-		if (type == null) {
-			return false;
-		}
-		Entity e = type.create(sl);
-		if (e == null) {
-			return false;
-		}
-		double len = dir.length();
-		if (len < 1.0e-4) {
-			return false;
-		}
-		double dx = dir.x / len;
-		double dy = dir.y / len;
-		double dz = dir.z / len;
-		e.setPos(spawn.x, spawn.y, spawn.z);
-		e.getPersistentData().putLong("radaraddon_host_ship", myId);
-		if (e instanceof AbstractAutocannonProjectile auto) {
-			auto.setLifetime(LIFE);
-			auto.setTracer(true);
-			auto.shoot(dx, dy, dz, MUZZLE, SPREAD);
-		} else if (e instanceof Projectile p) {
-			p.shoot(dx, dy, dz, MUZZLE, SPREAD);
-		} else {
-			e.setDeltaMovement(dx * MUZZLE, dy * MUZZLE, dz * MUZZLE);
-		}
-		boolean added = sl.addFreshEntity(e);
-		if (!added) return false;
-		long shot = DsLearnTrace.bind(e.getUUID(), "nose-gun", DsLearnGuide.NONE);
-		if (shot > 0L) e.getPersistentData().putLong(DsLearnGuide.SHOT, shot);
-		return true;
-	}
+
 
 	private static boolean allyOnLine(ServerLevel sl, long myId, Vec3 from, Vec3 nose, double toTgt) {
 		if (sl == null || from == null || nose == null || toTgt < 16.0) {
