@@ -4,7 +4,7 @@
 疑难/反复问题先查[技术卡](tech/INDEX.md)的不变量与无效试法。
 
 ## 高频定位
-- `无挂架投弹 假发射 跨世界武备 执行故障污染选牌` → [R2武器事实](lessons/ds-weapon-facts.md)；生产替身回归通过，整层与游戏待验。
+- `无挂架投弹 假发射 跨世界武备` → [R2武器事实](lessons/ds-weapon-facts.md)；生产替身回归通过，整层与游戏待验。
 - `远距尾烟 硬色带 余烟` → [尾烟柔边](lessons/missile-far-trail.md)；游戏待验。
 - `模型透明 壳体缺面 负缩放 开盖悬空 玛瑙开翼 鱼叉挂架 多方块 红石不发射 无锁/锁定坠地 垂发不转弯 180翻转 黑影` → [模型渲染与占位](lessons/fleet-model-rendering.md)；10-16 替身过，游戏待验。
 - `半球坑 480 限额 船心补炸 穿甲方洞 核爆拉块 接触存档 INDEX guard` → [统一破坏边界](lessons/weapon-destruction.md)；2026-10-15 C4 审查返修替身通过，游戏待验。
@@ -46,3 +46,4 @@
 
 - `AcmPromotion 跨代高分 发布失败` → [配对晋级](lessons/acm-promotion-validation.md)；源码/入口回归通过，游戏待验。
 - `KrunchVoxelLifetime 超时 并发计数` → [TK-ACM](tech/TK-ACM-native-lifetime.md)；源码反例已验，游戏待验。
+- 常规冲击环/水雾/纯展示 → [接线与介质](lessons/conventional-shockwave.md)。
