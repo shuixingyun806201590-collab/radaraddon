@@ -91,6 +91,16 @@ public class JointProbe {
   scout.picture=new DsSituationSnapshot(backupWorld.now-20,"d",new DsTargetRef("d","SURFACE","g99",backupWorld.now-41,true,false),null,false,false,false,true,true,0,1000,20,0);
   ck(DsJointTasks.propose(backupWorld,backup,backupCall).stream().noneMatch(p->p.proposalId.endsWith(":handoff")),"relay cannot freshen an expired target observation");
   backupWorld.los=false;backupWorld.radio=false;ck(DsJointTasks.propose(backupWorld,backup,backupCall).stream().noneMatch(p->p.proposalId.endsWith(":handoff")),"disconnected scout cannot update target fix");
+  backupWorld.los=true;backupWorld.now+=20;
+  backup=unit(backupWorld,4,10,3,false,false,20,true,false,false,false);DsJointTasks.update(backupWorld,backup);
+  var shotAction=DsJointTasks.propose(backupWorld,backup,backupCall).stream().filter(p->p.kind==DsActionKind.AGM_FIRE).findFirst().orElseThrow();
+  var actual=DsExecutionReceipt.fired(shotAction,1);var owner=backupCall.joint.member(4);int before=owner.shots;
+  DsJointTasks.receipt(backupWorld,backup,backupCall,shotAction,actual);DsJointTasks.receipt(backupWorld,backup,backupCall,shotAction,actual);
+  ck(owner.shots==before+1,"duplicate task receipt cannot spend a physical shot twice");
+  DsJointTasks.receipt(new ServerLevel(),backup,backupCall,shotAction,actual);ck(owner.shots==before+1,"foreign world task receipt rejected before counters");
+  var previous=backup;backup=unit(backupWorld,4,10,3,false,false,20,true,false,false,false);DsJointTasks.receipt(backupWorld,previous,backupCall,shotAction,actual);
+  ck(owner.shots==before+1,"replaced telemetry owner cannot deliver late task receipt");
+  DsJointTasks.clear(backupWorld);DsJointTasks.receipt(backupWorld,backup,backupCall,shotAction,actual);ck(owner.shots==before+1,"unloaded task cannot receive late delivery");
   var no=new ServerLevel();ck(DsJointTasks.update(no,unit(no,9,44,0,true,false,0,true,false,false,true))==null,"unarmed bomber creates no fictional strike package");
   var task=new RadioJointTask();task.team=1;task.target=3;task.started=100;task.phaseAt=100;task.advance(100,false,false,false,false,false);task.advance(260,false,false,false,false,false);ck(task.phase.equals("RETREAT"),"no replacement cannot wait forever");
   for(int i=0;i<20;i++)task.review(3,i,"TEAM","LINK_TIMEOUT",300+i);ck(task.reviews.size()==8,"reflection capacity bounded");
@@ -100,7 +110,7 @@ public class JointProbe {
 }
 '''
 FILES=['radionet/RadioCallSnap.java','radionet/RadioNetSavedData.java','radionet/RadioJointTask.java','radionet/RadioJointMember.java','radionet/RadioJointReview.java','deadlystrike/DsJointTasks.java','deadlystrike/DsJointUnit.java','deadlystrike/DsLoadout.java','deadlystrike/DsWeaponSlot.java','deadlystrike/DsWeaponChannel.java','deadlystrike/v2/DsActionKind.java','deadlystrike/v2/DsActionProposal.java','deadlystrike/v2/DsActionArbiter.java','deadlystrike/v2/DsActionFrame.java','deadlystrike/v2/DsExecutionReceipt.java','deadlystrike/v2/DsReceiptKind.java','deadlystrike/v2/DsSituationSnapshot.java','deadlystrike/v2/DsTargetRef.java','deadlystrike/v2/DsJointView.java','deadlystrike/v2/DsSenseExtra.java','deadlystrike/v2/DsUnitAdapter.java','deadlystrike/learn/DsDecisionEvidence.java','deadlystrike/learn/DsFailureCause.java','combat/ShipLostReason.java','ai/TargetReservations.java','ai/TacticalConfig.java']
-def run(mutant=False,old_relay=False):
+def run(mutant=False,old_relay=False,old_receipt=False):
     files=dict(S)
     for rel in FILES: files[P+rel]=(SRC/rel).read_text(encoding='utf-8')
     if mutant:
@@ -108,6 +118,8 @@ def run(mutant=False,old_relay=False):
         assert old in files[key]; files[key]=files[key].replace(old,'if (a == null || b == null) return false;')
     if old_relay:
         files[P+'deadlystrike/DsJointTasks.java']=subprocess.check_output(['git','show','02d1d34b:src/main/java/'+P+'deadlystrike/DsJointTasks.java'],cwd=Path(__file__).resolve().parents[2]).decode('utf-8')
+    if old_receipt:
+        files[P+'deadlystrike/DsJointTasks.java']=subprocess.check_output(['git','show','648aec43:src/main/java/'+P+'deadlystrike/DsJointTasks.java'],cwd=Path(__file__).resolve().parents[2]).decode('utf-8')
     files['JointProbe.java']=H
     with tempfile.TemporaryDirectory(prefix='acm-r3-joint-') as d:
         paths=[]
@@ -123,4 +135,7 @@ if __name__=='__main__':
     print('EXPECTED MUTATION FAILURE: '+out.splitlines()[0])
 
     code,out=run(old_relay=True);assert code!=0 and 'relay cannot freshen an expired target observation' in out,out
+    print('EXPECTED PRE-FIX FAILURE: '+out.splitlines()[0])
+
+    code,out=run(old_receipt=True);assert code!=0 and 'duplicate task receipt cannot spend a physical shot twice' in out,out
     print('EXPECTED PRE-FIX FAILURE: '+out.splitlines()[0])

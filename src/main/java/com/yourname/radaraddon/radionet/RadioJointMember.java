@@ -9,6 +9,9 @@ public final class RadioJointMember {
     public double homeX, homeY, homeZ;
     public int shots, rejected;
     public double protectedDamage = Double.NaN;
+    /** Runtime-only delivery fence; reload must not replay an old command or its receipt. */
+    public long receiptTick = -1;
+    public final java.util.Set<String> receiptIds = new java.util.HashSet<>();
     public CompoundTag save() {
         CompoundTag t = new CompoundTag();
         t.putLong("ship", ship); t.putString("role", role); t.putString("status", status);

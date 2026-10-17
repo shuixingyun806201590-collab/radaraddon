@@ -350,8 +350,19 @@ public final class DsJointTasks {
         return null;
     }
     public static void receipt(ServerLevel level, DsJointUnit self, RadioCallSnap call, DsActionProposal p, DsExecutionReceipt r) {
+        Map<Long, DsJointUnit> units = WORLDS.get(level);
+        if (self == null || units == null || units.get(self.id) != self || self.tick != level.getGameTime()
+                || call == null || call.joint == null || call.joint.terminal() || p == null || p.kind == null || r == null || r.kind == null
+                || !Objects.equals(p.proposalId, r.proposalId) || p.proposalId == null
+                || !p.proposalId.startsWith("joint:" + call.id + ":")
+                || !RadioNetSavedData.get(level).calls.contains(call)) return;
         RadioJointMember m = call.joint.member(self.id);
-        if (r.kind == DsReceiptKind.FIRED) m.shots += Math.max(0, r.consumed);
+        if (m == null || m.status.equals("EXITED")) return;
+        if (m.receiptTick != self.tick) { m.receiptTick = self.tick; m.receiptIds.clear(); }
+        if (m.receiptIds.size() >= 16 || !m.receiptIds.add(p.proposalId)) return;
+        if (r.kind == DsReceiptKind.FIRED && !p.kind.name().startsWith("GRAPH_")
+                && p.kind != DsActionKind.FLIGHT_MANEUVER && p.kind != DsActionKind.SALVO_WAIT && p.kind != DsActionKind.SALVO_OPEN)
+            m.shots = (int)Math.min(1_000_000L, m.shots + (long)Math.max(0, r.consumed));
         if (r.kind == DsReceiptKind.FAILED || r.kind == DsReceiptKind.BLOCKED) {
             m.rejected++; m.reason = r.reason == null ? "UNKNOWN" : r.reason;
         }
