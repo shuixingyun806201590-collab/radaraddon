@@ -23,10 +23,16 @@
 - 用户要求烟带约一分钟后才逐渐消失。本轮仅修改客户端 MissileFarTrail/Track/Mesh；协议和服务端发布频率不变。
 - 同步扩大容量和压缩旧样本，避免只改寿命却仍被64点环形缓存挤掉。连续10Hz排烟通常约180点内可容纳70秒历史；断包/反复点火等极端情况仍受224点硬上限约束。
 - 渐宽饱和至半宽2.59格（距离补偿另有上限），漂移渐近至水平约2.7/1.2格、上浮3.6格；火焰仍在断样6tick内消退。全局96轨迹、最近2048段、2000格显示范围限制继续保留，多弹过载时不承诺完整保留每条烟迹。
-- 静态核对压缩保持断烟边界、新旧包顺序与原始时间；不跑自动化/游戏测试。编译封存结果待补。
+- 静态核对压缩保持断烟边界、新旧包顺序与原始时间；不跑自动化/游戏测试。源码4bd33083fb09编译封存通过，见下。
 
 ## 首轮构建交付
 - 源码 `7c4a4f8fe5e1`；完整 reobfJar --offline 成功（1分52秒），含编译与 AES-GCM sealCores；使用该基线正常封存工具，没有使用旧版封存覆盖。
 - jar 59381534 字节；SHA-256 `d5556b513386d92e13256e6f7c294b0d63afb862848c01bd4ab726fffeba4c74`；内嵌 commit=7c4a4f8fe5e1、dirty=false。f/r/p.dat齐全，无Work.class，尾烟渲染/发布/数据包类齐全。
 - 候选 D:/5-missile-trails/build/release-candidates/missile-trails-7c4a4f8f/early-warning-1.0.0.jar，仅供整合者核对；不是当前部署树全部脏改的替代包。
 - git diff --check、文档预算/链接检查通过；GitHub 分支 feat/missile-trail-visuals。未合整合线、未覆盖三包、专服未同步，游戏/光影/帧率待验。
+
+## 一分钟烟迹构建交付
+- 源码 `4bd33083fb09`；reobfJar --offline 成功（2分5秒），含编译/AES-GCM封存；未执行自动化及游戏测试。
+- jar 59382386字节，SHA-256 `02677ceede446c0bbfae26baaef34e82e15c8a823929f3689ab6506265fabdea`。内嵌 commit=4bd33083fb09、dirty=false；f/r/p.dat齐全，无Work.class，三个修改的客户端类齐全。
+- 候选 D:/5-missile-trails/build/release-candidates/minute-trails-4bd33083/early-warning-1.0.0.jar。仅本功能分支候选，不代替当前整合包；未部署。
+- 文档/空白检查通过；继续推送 feat/missile-trail-visuals。整合者已合首轮烟迹，本轮只需追加一分钟续改，勿倒退整合树其他功能。
