@@ -18,5 +18,10 @@
 - 输入：用户提供的 mianbao's modernwarfare-2.6.0-forge-1.20.1 (3).jar；24982027字节。
 - SHA256：29c7aa81da4593d220fa2e0f1eca8bf4658fff35a8507af4aefef2e8d77b2363。
 - ZIP资源索引、javap、Vineflower对所选效果类作静态分析，未运行或安装附件；提取素材和反编译文本仅在忽略目录 build/bread-v260-audit，不进入源码/GitHub。
-- 已确认100个粒子JSON；爆炸相关程序与粒子参数继续整理。最终报告和构建身份完成后回填。
+- 已确认100个粒子JSON及类，扫描全包程序常量池得到160个直接引用点（含烟火/尾迹），共解析190个相关程序。完成[研究汇报](../previews/bread-explosion-audit.html)、100项参数与190项引用索引；逐帧确认三档普通火球的123张PNG完全相同。
 - 游戏仍待验；不声称光影/MSAA或移动船实机已通过。MSAA目标沿用跳过折射的策略。
+
+## 验证与交付
+- 精简源码 b188f22a2e69：完整reobfJar含sealCores已通过，2分10秒；已核对无云环/puff类、dust shader/mist纹理和Work.class，三份封存数据齐全。
+- 首包在构建期间新增预览截图，构建标识dirty=true；不作为最终候选。待报告提交后从干净树重新打包，身份结果回填。
+- [保留层0.20秒预览](../previews/shockwave-v4-020s.png)；浏览器已显示只剩折射和橙色破片。未执行自动化/实机测试，未覆盖游戏。
