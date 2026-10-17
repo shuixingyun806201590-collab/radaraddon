@@ -28,3 +28,8 @@
 - 已在浏览器检查0.35/0.85/8/14秒画面和时间轴；修正烟团过扁、晚期过浓、水柱矩形端部。新环按用户补充加入，最终美术仍待用户验收。
 - 初次compileJava通过（1分3秒）；最终reobfJar/封存记录见后续。
 - 未执行自动化/游戏测试，未部署。仍待实机：木/石/金属撞击、移动/旋转船支点、深水/岸边、光影/Fabulous/辅助相机、密集多弹。MSAA目标继续跳过折射层，其余保留；未宣称光影兼容已验。
+
+## V3交付记录
+- 源码 `3fb61e5c076c` 已推 GitHub feat/conventional-shockwave。最终 reobfJar --offline 成功（3分41秒，含 sealCores）；jar commit一致、dirty=false、AES-GCM，f/r/p.dat齐全、无Work.class，新碰撞/粒子/云环五类及新shader齐全。
+- 60318380 字节，SHA-256 `6954f1a9d43cdd387cd702c626d33a7c2171f1f9807aca6738e194c8426f0c23`。候选 `D:/5-shockwave/build/release-candidates/shockwave-v3-3fb61e5c/early-warning-1.0.0.jar`。
+- 文档预算/链接与diff检查通过；独立预览保留0.85秒与8秒静帧。未运行自动化或Minecraft测试；未覆盖游戏包。
