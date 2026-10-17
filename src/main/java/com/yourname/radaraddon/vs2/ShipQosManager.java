@@ -45,6 +45,12 @@ public final class ShipQosManager {
     public static final int CHECK_INTERVAL = 20; // 1s，过载时反应更快
     /** 非法冲量阈值（牛顿量级粗门槛，防 NaN/爆炸力污染） */
     public static final double INVALID_FORCE_MAG = 1.0e15;
+    /**
+     * 探针 2026-10-18：健康 ACM 最大约 1.8e7 N；≥1e12 会在数十毫秒内把船送到百万格外。
+     * 按质量限制加速度，避免 683 kg 装配中机体吃到万吨级推力。
+     */
+    public static final double RUNAWAY_FORCE_MAG = 1.0e12;
+    public static final double RUNAWAY_ACCEL = 5000.0;
 
     private static final Set<Long> FROZEN = ConcurrentHashMap.newKeySet();
     private static final Map<Long, FreezeReason> REASONS = new ConcurrentHashMap<>();
@@ -730,6 +736,17 @@ public final class ShipQosManager {
 
     public static boolean isForceMagnitudeInvalid(double mag) {
         return !Double.isFinite(mag) || Math.abs(mag) >= INVALID_FORCE_MAG;
+    }
+
+    /** 质量未知时只拦绝对爆炸力；有质量则拦超过 {@link #RUNAWAY_ACCEL} 的冲量。 */
+    public static boolean isRunawayForce(double mag, double massKg) {
+        if (!Double.isFinite(mag) || Math.abs(mag) >= RUNAWAY_FORCE_MAG) {
+            return true;
+        }
+        if (massKg > 1.0 && Double.isFinite(massKg) && massKg < 1.0e12) {
+            return Math.abs(mag) > massKg * RUNAWAY_ACCEL;
+        }
+        return false;
     }
 
     /**

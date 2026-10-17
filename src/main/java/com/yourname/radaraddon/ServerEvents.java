@@ -1,5 +1,6 @@
 package com.yourname.radaraddon;
 
+import com.yourname.radaraddon.vs2.FarCoordEntityGuard;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.ShipAimSelector;
 import com.yourname.radaraddon.vs2.VsShipCache;
@@ -646,6 +647,23 @@ public class ServerEvents {
 
         if (firstTime || missile.tickCount % 40 == 0) {
             Vec3 mpos = missile.position();
+            // #region agent log
+            try {
+                double adx = aim.x - mpos.x;
+                double ady = aim.y - mpos.y;
+                double adz = aim.z - mpos.z;
+                double dist = Math.sqrt(adx * adx + ady * ady + adz * adz);
+                if (dist >= 1.0e5 || FarCoordEntityGuard.isLethalWorldPos(aim.x, aim.y, aim.z)
+                        || FarCoordEntityGuard.isLethalWorldPos(targetPos.x, targetPos.y, targetPos.z)) {
+                    com.yourname.radaraddon.debug.SessionCrashProbe.emit("D", "ServerEvents.MissileRadarAim", "far-aim",
+                            "{\"shipId\":" + shipId + ",\"dist\":" + dist
+                                    + ",\"aimX\":" + aim.x + ",\"aimY\":" + aim.y + ",\"aimZ\":" + aim.z
+                                    + ",\"cx\":" + targetPos.x + ",\"cy\":" + targetPos.y + ",\"cz\":" + targetPos.z
+                                    + "}");
+                }
+            } catch (Throwable ignored) {
+            }
+            // #endregion
             RadarAddonMod.LOGGER.info(
                     "[MissileRadarAim] {} ship#{} pos=({} {} {}) aim=({} {} {}) center=({} {} {}) aabb={}x{}x{} mode={}",
                     className, shipId,

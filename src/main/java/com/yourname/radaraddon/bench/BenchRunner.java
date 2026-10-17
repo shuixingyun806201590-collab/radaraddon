@@ -800,6 +800,19 @@ public final class BenchRunner {
     }
 
     private void startCleanup() {
+        // #region agent log
+        try {
+            StringBuilder ids = new StringBuilder();
+            for (int i = 0; i < liveIds.size(); i++) {
+                if (i > 0) ids.append(',');
+                ids.append(liveIds.get(i));
+            }
+            com.yourname.radaraddon.debug.SessionCrashProbe.emit("E", "BenchRunner.startCleanup", "cleanup-start",
+                    "{\"round\":" + round + ",\"live\":" + liveIds.size()
+                            + ",\"ids\":[" + ids + "],\"freezeTicks\":" + CLEANUP_FREEZE_TICKS + "}");
+        } catch (Throwable ignored) {
+        }
+        // #endregion
         for (int i = 0; i < liveIds.size(); i++) {
             long id = liveIds.get(i);
             try {

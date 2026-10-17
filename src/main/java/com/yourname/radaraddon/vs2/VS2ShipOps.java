@@ -70,6 +70,24 @@ public final class VS2ShipOps {
          com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[VS2ShipOps] deleteShip: ship id unavailable, insurance hook skipped",
                new IllegalStateException("ship id " + id));
       }
+      // #region agent log
+      try {
+         net.minecraft.world.phys.Vec3 pos = ship == null ? null : VS2ReflectionHelper.getRawPositionInWorld(ship);
+         double mass = 0.0;
+         try {
+            mass = VS2ReflectionHelper.getMass(ship);
+         } catch (Throwable ignoredMass) {
+         }
+         com.yourname.radaraddon.debug.SessionCrashProbe.emit("E", "VS2ShipOps.deleteShip", "delete-ship",
+               "{\"id\":" + id
+                     + ",\"reason\":\"" + (reason == null ? "null" : reason.name())
+                     + "\",\"x\":" + (pos == null ? "null" : pos.x)
+                     + ",\"y\":" + (pos == null ? "null" : pos.y)
+                     + ",\"z\":" + (pos == null ? "null" : pos.z)
+                     + ",\"mass\":" + mass + "}");
+      } catch (Throwable ignored) {
+      }
+      // #endregion
       boolean deleted = deleteLoaded(level, ship);
       if (deleted && id > 0L) {
          afterDeleted(level, id, reason);

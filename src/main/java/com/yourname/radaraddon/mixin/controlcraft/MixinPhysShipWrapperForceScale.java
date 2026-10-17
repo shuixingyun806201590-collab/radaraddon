@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.mixin.controlcraft;
 
 import com.verr1.controlcraft.foundation.vsapi.PhysShipWrapper;
+import com.yourname.radaraddon.vs2.FarCoordEntityGuard;
 import com.yourname.radaraddon.vs2.PhysicsLoadGovernor;
 import com.yourname.radaraddon.vs2.ShipForceLedger;
 import com.yourname.radaraddon.vs2.ShipQosManager;
@@ -129,8 +130,34 @@ public abstract class MixinPhysShipWrapperForceScale {
 
     private Vector3dc scale(Vector3dc v) {
         if (v == null) return new Vector3d();
-        if (!Double.isFinite(v.x()) || !Double.isFinite(v.y()) || !Double.isFinite(v.z())
-                || ShipQosManager.isForceMagnitudeInvalid(v.length())) {
+        double mag = v.length();
+        double mass = 0.0;
+        boolean lethal = false;
+        try {
+            PhysShipWrapper self = (PhysShipWrapper) (Object) this;
+            mass = self.getMass();
+            var tf = self.getTransform();
+            var p = tf == null ? null : tf.getPositionInWorld();
+            lethal = p != null && FarCoordEntityGuard.isLethalWorldPos(p.x(), p.y(), p.z());
+        } catch (Throwable ignored) {
+        }
+        boolean runaway = lethal || ShipQosManager.isRunawayForce(mag, mass);
+        boolean invalid = !Double.isFinite(v.x()) || !Double.isFinite(v.y()) || !Double.isFinite(v.z())
+                || ShipQosManager.isForceMagnitudeInvalid(mag) || runaway;
+        // #region agent log
+        if (invalid || mag >= 1.0e6) {
+            try {
+                com.yourname.radaraddon.debug.SessionCrashProbe.emitThrottled(
+                        "wrap-" + shipId() + (invalid ? "-inv" : "-big"), 8, 16, "B",
+                        "MixinPhysShipWrapperForceScale.scale", invalid ? "zeroed" : "pass",
+                        "{\"id\":" + shipId() + ",\"mag\":" + mag + ",\"invalid\":" + invalid
+                                + ",\"runaway\":" + runaway + ",\"lethal\":" + lethal
+                                + ",\"mass\":" + mass + ",\"cap\":" + ShipQosManager.RUNAWAY_FORCE_MAG + "}");
+            } catch (Throwable ignored) {
+            }
+        }
+        // #endregion
+        if (invalid) {
             return new Vector3d();
         }
         long id = shipId();

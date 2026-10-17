@@ -64,8 +64,35 @@ public abstract class MixinGameTickForceApplier {
         if (ShipQosManager.shouldBlockForces(id)) return true;
         if (v == null) return true;
         double mag = v.length();
-        return ShipQosManager.isForceMagnitudeInvalid(mag)
-                || !Double.isFinite(v.x()) || !Double.isFinite(v.y()) || !Double.isFinite(v.z());
+        if (!Double.isFinite(v.x()) || !Double.isFinite(v.y()) || !Double.isFinite(v.z())
+                || ShipQosManager.isForceMagnitudeInvalid(mag)) {
+            return true;
+        }
+        double mass = 0.0;
+        try {
+            Object ship = ShipForceLedger.shipOfApplier(this);
+            if (ship != null) {
+                Object raw = ship.getClass().getMethod("getMass").invoke(ship);
+                if (raw instanceof Number n) {
+                    mass = n.doubleValue();
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        boolean runaway = ShipQosManager.isRunawayForce(mag, mass);
+        // #region agent log
+        if (runaway || mag >= 1.0e6) {
+            try {
+                com.yourname.radaraddon.debug.SessionCrashProbe.emitThrottled(
+                        "gtfa-" + id + (runaway ? "-inv" : "-big"), 4, 20, "B",
+                        "MixinGameTickForceApplier.reject", runaway ? "zeroed" : "pass",
+                        "{\"id\":" + id + ",\"mag\":" + mag + ",\"runaway\":" + runaway
+                                + ",\"mass\":" + mass + "}");
+            } catch (Throwable ignored) {
+            }
+        }
+        // #endregion
+        return runaway;
     }
 
     private long shipId() {

@@ -405,6 +405,28 @@ public final class FarCoordEntityGuard {
 		double y = entity.getY();
 		double z = entity.getZ();
 		String kind = entity.getClass().getSimpleName();
+		// #region agent log
+		try {
+			long shipId = ownerShipId(entity);
+			Vec3 shipPos = null;
+			if (entity.level() instanceof ServerLevel sl && shipId > 0L) {
+				Object ship = VS2ReflectionHelper.getShipById(sl, shipId);
+				if (ship != null) {
+					shipPos = VS2ReflectionHelper.getRawPositionInWorld(ship);
+				}
+			}
+			com.yourname.radaraddon.debug.SessionCrashProbe.emit("C", "FarCoordEntityGuard.discardFake", "discard-fake",
+					"{\"kind\":\"" + com.yourname.radaraddon.debug.SessionCrashProbe.esc(kind)
+							+ "\",\"x\":" + x + ",\"y\":" + y + ",\"z\":" + z
+							+ ",\"lethalSelf\":" + isLethalWorldPos(x, y, z)
+							+ ",\"shipId\":" + shipId
+							+ ",\"shipX\":" + (shipPos == null ? "null" : shipPos.x)
+							+ ",\"shipY\":" + (shipPos == null ? "null" : shipPos.y)
+							+ ",\"shipZ\":" + (shipPos == null ? "null" : shipPos.z)
+							+ ",\"shipPresent\":" + (shipPos != null) + "}");
+		} catch (Throwable ignored) {
+		}
+		// #endregion
 		try {
 			Method dump = entity.getClass().getMethod("dump");
 			dump.invoke(entity);
