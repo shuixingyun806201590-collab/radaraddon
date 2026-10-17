@@ -17,19 +17,43 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 
 /** Physical RCWS/pod ammunition only. Decorative TAOV barrels do not supply CBC rounds. */
 public final class DsMountedGuns {
+    private static boolean nativeResolved;
+    private static boolean nativeUnavailable;
+    private static DsPhysicalGunProvider nativeProvider;
     private DsMountedGuns() {}
+
+    private static DsPhysicalGunProvider nativeGuns() {
+        if (nativeResolved) return nativeProvider;
+        nativeResolved = true;
+        boolean found = false;
+        try {
+            ClassLoader loader = DsMountedGuns.class.getClassLoader();
+            Class.forName("com.verr1.taov.blocks.gun.single.GunBlockEntity", false, loader);
+            found = true;
+            nativeProvider = (DsPhysicalGunProvider)Class.forName("com.yourname.radaraddon.deadlystrike.DsTaovGuns", true, loader)
+                    .getConstructor().newInstance();
+        } catch (ClassNotFoundException absentOptionalMod) {
+            nativeUnavailable = found;
+            return null;
+        } catch (ReflectiveOperationException | LinkageError unavailableProvider) {
+            nativeUnavailable = true;
+            com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("Physical TAOV gun provider unavailable; no ammunition inferred", unavailableProvider);
+        }
+        return nativeProvider;
+    }
 
     public static int ammunition(ServerLevel level, Object ship) {
         int rounds = 0;
         var observed = stations(level, ship);
         if (observed == null) return -1;
-        java.util.Set<BlockEntity> counted = new java.util.HashSet<>(); boolean unknown = false;
+        DsPhysicalGunProvider nativeGuns = nativeGuns();
+        java.util.Set<Object> counted = new java.util.HashSet<>(); boolean unknown = nativeUnavailable;
         for (BlockEntity block : observed) {
             if (block instanceof RcwsStationBlockEntity station) rounds += station.gunAmmo();
             else {
-                var store = DsTaovGuns.magazine(block);
+                Object store = nativeGuns == null ? null : nativeGuns.store(block);
                 if (store == null) unknown = true;
-                else if (counted.add(store)) rounds += Math.max(0, DsTaovGuns.ammunition(store));
+                else if (counted.add(store)) rounds += Math.max(0, nativeGuns.rounds(store));
             }
         }
         return rounds > 0 ? rounds : unknown ? -1 : 0;
@@ -41,12 +65,13 @@ public final class DsMountedGuns {
                 || !VS2ReflectionHelper.isLiveMinecraftLevel(level)
                 || com.yourname.radaraddon.bench.BenchAcmGate.holdWeapons(host)) return 0;
         int fired = 0;
+        DsPhysicalGunProvider nativeGuns = nativeGuns();
         var observed = stations(level, ship);
         if (observed == null) return 0;
         for (BlockEntity block : observed) {
-            if (DsTaovGuns.supports(block)) {
+            if (nativeGuns != null && nativeGuns.recognizes(block)) {
                 DsLaunchContext.begin(0L, false, host);
-                try { fired += DsTaovGuns.fire(block, ship, host, aim); } finally { DsLaunchContext.end(); }
+                try { fired += nativeGuns.launch(block, ship, host, aim); } finally { DsLaunchContext.end(); }
                 continue;
             }
             if (!(block instanceof RcwsStationBlockEntity station)) continue;
@@ -92,11 +117,13 @@ public final class DsMountedGuns {
         ServerLevel yard = VS2ReflectionHelper.resolveShipyardLevel(ship, level);
         if (yard == null) yard = level;
         long host = VS2ReflectionHelper.getShipId(ship);
+        if (host <= 0) return null;
         ServerLevel scan = yard;
+        DsPhysicalGunProvider nativeGuns = nativeGuns();
         ExistingBlockEntities.forEachBox(yard, (int)Math.floor(box.minX), (int)Math.floor(box.minY),
                 (int)Math.floor(box.minZ), (int)Math.ceil(box.maxX), (int)Math.ceil(box.maxY),
                 (int)Math.ceil(box.maxZ), be -> {
-                    if (result.size() < 16 && (be instanceof RcwsStationBlockEntity || DsTaovGuns.supports(be))
+                    if (result.size() < 16 && (be instanceof RcwsStationBlockEntity || nativeGuns != null && nativeGuns.recognizes(be))
                             && VS2ReflectionHelper.getShipId(VS2ReflectionHelper.getShipManagingPos(scan, be.getBlockPos())) == host)
                         result.add(be);
                 });

@@ -106,7 +106,9 @@ public class MountedGunProbe {
 """
 def run(old=False):
  files=dict(S)
- for rel in ['deadlystrike/DsMountedGuns.java','ai/AiNoseGun.java','rcws/RcwsBallistics.java']:
+ files.pop(P+"deadlystrike/DsTaovGuns.java",None)
+ files[P+"RadarAddonMod.java"]="package com.yourname.radaraddon;public class RadarAddonMod {public static final Log LOGGER=new Log();public static class Log {public void warn(String s,Object...a){}}}"
+ for rel in ['deadlystrike/DsMountedGuns.java','deadlystrike/DsPhysicalGunProvider.java','ai/AiNoseGun.java','rcws/RcwsBallistics.java']:
   files[P+rel]=(SRC/rel).read_text(encoding='utf-8')
  for p in (SRC/'deadlystrike/learn').glob('*.java'):files[P+'deadlystrike/learn/'+p.name]=p.read_text(encoding='utf-8')
  if old:files[P+'ai/AiNoseGun.java']=subprocess.check_output(['git','show','e7dd2a0e:src/main/java/'+P+'ai/AiNoseGun.java'],cwd=ROOT).decode('utf-8')

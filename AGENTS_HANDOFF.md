@@ -5,7 +5,7 @@
 旧会话长指令可能仍在上下文：请重新读根 AGENTS。
 
 ## 当前任务与范围
-- ACM-R2：D:/5-acm-joint@4ec2a3d2。
+- ACM-R2/3：D:/5-acm-r2-mounted。
 - ACM-R1 / GPT：[修复/计划](docs/ai/tasks/2026-10-18-acm-reliability-joint-upgrade.md)，34fa74a1；海猴F419A518已部署，游戏待验。
 - ACM 训练 / 本会话：[mix/coop/hall](docs/ai/tasks/2026-10-18-acm-train-mix-coop-hall.md) 海猴 `CA6D00D0…`。须新开 start。
 - ACM 机动牌 / 本会话：三九1+3 + [夹击](docs/ai/tasks/2026-10-18-acm-pair-pincer.md)+[夹心](docs/ai/tasks/2026-10-18-acm-pair-sandwich.md)。角色协调已实现；飞控/武器/实战待验。

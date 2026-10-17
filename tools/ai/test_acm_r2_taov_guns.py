@@ -93,7 +93,7 @@ public class TaovGunProbe {
 }
 """
 files=dict(S)
-for rel in ['deadlystrike/DsMountedGuns.java','deadlystrike/DsTaovGuns.java','rcws/RcwsBallistics.java']:files[P+rel]=(SRC/rel).read_text(encoding='utf-8')
+for rel in ['deadlystrike/DsMountedGuns.java','deadlystrike/DsPhysicalGunProvider.java','deadlystrike/DsTaovGuns.java','rcws/RcwsBallistics.java']:files[P+rel]=(SRC/rel).read_text(encoding='utf-8')
 for p in (SRC/'deadlystrike/learn').glob('*.java'):files[P+'deadlystrike/learn/'+p.name]=p.read_text(encoding='utf-8')
 files['TaovGunProbe.java']=H
 with tempfile.TemporaryDirectory(prefix='taov-gun-') as d:

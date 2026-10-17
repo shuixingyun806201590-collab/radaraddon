@@ -17,10 +17,14 @@ import net.minecraftforge.items.IItemHandlerModifiable;
 import rbasamoyai.createbigcannons.munitions.autocannon.AbstractAutocannonProjectile;
 
 /** TAOV gun's linked physical magazine and native projectile factory, admitted as a real CBC body. */
-public final class DsTaovGuns {
+public final class DsTaovGuns implements DsPhysicalGunProvider {
     private static final String NEXT = "radaraddon_ds_gun_next";
     private static final String REFUND = "radaraddon_ds_reserved_round";
-    private DsTaovGuns() {}
+    public DsTaovGuns() {}
+    @Override public boolean recognizes(BlockEntity block) { return supports(block); }
+    @Override public Object store(BlockEntity block) { return magazine(block); }
+    @Override public int rounds(Object store) { return store instanceof GunAmmoBlockEntity magazine ? ammunition(magazine) : -1; }
+    @Override public int launch(BlockEntity block, Object ship, long host, Vec3 aim) { return fire(block, ship, host, aim); }
     public static boolean supports(BlockEntity block) { return block instanceof GunBlockEntity; }
 
     public static GunAmmoBlockEntity magazine(BlockEntity block) {
