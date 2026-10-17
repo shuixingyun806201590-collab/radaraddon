@@ -17,4 +17,10 @@
 - 美术：imagegen生成 `textures/fx/shockwave_mist.png`，1254×1254 RGBA，透明边缘，线性过滤；同资源可着色为尘土或水雾，不使用MC原版粒子拼装新冲击波。
 - [动态材质预览](../previews/conventional-shockwave.html)、[0.20秒前沿](../previews/shockwave-020s.png)、[0.65秒尘浪](../previews/shockwave-065s.png)。WebGL独立呈现，复用材质及同扩张/消散公式；无原火球/碎片，不是Minecraft截图，也不是帧率验收。每卡相机缩放不同，地面网格间距一致。
 - 预览用本机127.0.0.1静态服务展示；headless Chrome缺失、Edge启动退出，改用Codex内置浏览器成功打开/拖动时间轴/保存静帧。未安装浏览器，失败临时脚本仅留build不入库。
-- 初轮compileJava通过（47秒）；最终版本发行构建待补。按用户要求未跑自动化或游戏测试；画面/光影/多人高负载仍待验。
+- 初轮compileJava通过（47秒）；最终版本reobfJar/封存通过，见下。按用户要求未跑自动化或游戏测试；画面/光影/多人高负载仍待验。
+
+## 构建交付
+- 源码 `86d8114bac1c`；完整reobfJar --offline成功（1分50秒），含sealCores AES-GCM封存。jar内commit相同、dirty=false，f/r/p.dat齐全，无Work.class，新renderer四类和PNG/mcmeta齐全。
+- jar 60680285字节，SHA-256 `cebe33a007a9991acfb25cf42f156dfdf112bd3615eaefff530b31f8b651572c`。候选 `D:/5-shockwave/build/release-candidates/shockwave-86d8114b/early-warning-1.0.0.jar`。
+- 预览页面在内置浏览器显示、时间轴可操作，保存两张真实WebGL材质静帧；非Minecraft实测。未运行自动化/游戏测试、未部署/专服同步。
+- GitHub分支 feat/conventional-shockwave。整合只取本分支新增材质/客户端展示，两处入口补丁；不可覆盖整合树其他未提交工作，不修改协议/注册/爆炸伤害。
