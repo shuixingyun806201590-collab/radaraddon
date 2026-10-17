@@ -3,36 +3,14 @@ package com.yourname.radaraddon.client;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.TextureSheetParticle;
-import net.minecraft.world.phys.Vec3;
 
-/**
- * 远距尾烟按相机距离放大，2000 格外仍能看见烟带。
- */
+/** Compatibility hook for the deployed particle constructors; distant visibility belongs to the ribbon. */
 public final class MissileTrailVis {
-
-	public static final float REF = 80.0f;
-	public static final float MAX = 18.0f;
-
-	private MissileTrailVis() {
-	}
-
-	public static void scale(TextureSheetParticle particle, ClientLevel level, double x, double y, double z) {
-		if (particle == null || level == null) {
-			return;
-		}
-		try {
-			Minecraft mc = Minecraft.getInstance();
-			if (mc == null || mc.gameRenderer == null) {
-				return;
-			}
-			Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
-			double dist = cam.distanceTo(new Vec3(x, y, z));
-			if (dist <= REF) {
-				return;
-			}
-			float mul = (float) Math.min(MAX, dist / REF);
-			particle.scale(mul);
-		} catch (Throwable ignored) {
-		}
-	}
+ private MissileTrailVis(){}
+ public static void scale(TextureSheetParticle particle,ClientLevel level,double x,double y,double z){
+  if(particle==null||level==null)return;
+  var mc=Minecraft.getInstance();if(mc.level!=level)return;
+  double d=Math.sqrt(mc.gameRenderer.getMainCamera().getPosition().distanceToSqr(x,y,z));
+  particle.scale((float)(1+.65*Math.max(0,Math.min(1,(d-80)/600))));
+ }
 }

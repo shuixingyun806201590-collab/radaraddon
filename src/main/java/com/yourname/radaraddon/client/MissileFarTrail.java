@@ -1,288 +1,103 @@
 package com.yourname.radaraddon.client;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.*;
 import com.yourname.radaraddon.RadarAddonMod;
-import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModParticleTypes;
-import com.yourname.radaraddon.deadlystrike.FoxGuideLog;
-import com.yourname.radaraddon.munition.MissileSmokeBudget;
-import com.yourname.radaraddon.munition.runtime.net.MunitionTrailHint;
 import com.yourname.radaraddon.munition.runtime.net.MunitionTrailPacket;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.core.particles.SimpleParticleType;
-import net.minecraft.util.Mth;
+import net.minecraft.client.ParticleStatus;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
-import net.minecraftforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.client.event.*;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
-import org.joml.Matrix4f;
+import org.joml.Vector3f;
+import java.util.*;
 
-import java.util.HashMap;
-import java.util.Iterator;
-import java.util.Map;
-import java.util.UUID;
-
-/**
- * Detached missile exhaust. Same AFTER_ENTITIES path as {@link MunitionDisplay}:
- * does not need the projectile entity or a loaded chunk.
- */
-@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT)
+/** Cosmetic, world-space history: independent of client projectile ticking and chunk availability. */
+@Mod.EventBusSubscriber(modid=RadarAddonMod.MOD_ID,value=Dist.CLIENT)
 public final class MissileFarTrail {
-	private static final ImmediateMeshGuard MESH = new ImmediateMeshGuard("missileFarTrail", 65536);
-	private static final Map<UUID, MissileFarTrailTrack> TRACKS = new HashMap<>();
-	private static final double VIEW = 2000.0;
-	private static ClientLevel world;
-	private static long lastLog;
-
-	private MissileFarTrail() {}
-
-	public static void clear() {
-		TRACKS.clear();
-		world = null;
-	}
-
-	private static boolean ensureWorld() {
-		ClientLevel now = Minecraft.getInstance().level;
-		if (now != world) {
-			clear();
-			world = now;
-		}
-		return world != null;
-	}
-
-	public static void accept(MunitionTrailPacket packet) {
-		if (!ensureWorld() || packet == null) {
-			return;
-		}
-		if (!world.dimension().location().equals(packet.dimension())) {
-			return;
-		}
-		Minecraft mc = Minecraft.getInstance();
-		Vec3 cam = mc.gameRenderer == null ? Vec3.ZERO : mc.gameRenderer.getMainCamera().getPosition();
-		int far = 0;
-		int near = 0;
-		for (MunitionTrailHint hint : packet.hints()) {
-			if (hint == null || !hint.valid()) {
-				continue;
-			}
-			double dist = cam.distanceTo(new Vec3(hint.x(), hint.y(), hint.z()));
-			if (dist > VIEW) {
-				continue;
-			}
-			MissileFarTrailTrack track = TRACKS.get(hint.id());
-			if (track == null) {
-				track = new MissileFarTrailTrack();
-				track.id = hint.id();
-				TRACKS.put(hint.id(), track);
-			}
-			track.push(hint.x(), hint.y(), hint.z(), hint.powered(), world.getGameTime());
-			if (dist > 96.0) {
-				far++;
-			} else {
-				near++;
-			}
-			puff(track, dist);
-		}
-		// #region agent log
-		long now = System.currentTimeMillis();
-		if ((far > 0 || near > 0) && now - lastLog >= 1500L) {
-			lastLog = now;
-			FoxGuideLog.emit("H5", "MissileFarTrail.accept", "tracks",
-					"{\"n\":" + TRACKS.size() + ",\"far\":" + far + ",\"near\":" + near + "}");
-		}
-		// #endregion
-	}
-
-	private static void puff(MissileFarTrailTrack track, double dist) {
-		if (world == null || !track.powered) {
-			return;
-		}
-		if (!MissileSmokeBudget.tryReserve(world, world.getGameTime(), track.id,
-				track.lastX(), track.lastY(), track.lastZ(), 2, MissileSmokeBudget.NEWSMOKE2_LIFETIME)) {
-			return;
-		}
-		var rng = world.getRandom();
-		world.addAlwaysVisibleParticle((SimpleParticleType) MianbaosModernwarfareModParticleTypes.ROCKETMISSILETRAIL_3.get(),
-				true, track.lastX(), track.lastY(), track.lastZ(), 0, 0, 0);
-		if (dist > 32.0 || (world.getGameTime() & 1L) == 0L) {
-			world.addAlwaysVisibleParticle((SimpleParticleType) MianbaosModernwarfareModParticleTypes.NEWSMOKE_2.get(),
-					true, track.lastX(), track.lastY(), track.lastZ(),
-					Mth.nextDouble(rng, -0.35, 0.35),
-					Mth.nextDouble(rng, -0.35, 0.35),
-					Mth.nextDouble(rng, -0.35, 0.35));
-		}
-	}
-
-	@SubscribeEvent
-	public static void onTick(TickEvent.ClientTickEvent event) {
-		if (event.phase != TickEvent.Phase.END || !ensureWorld()) {
-			return;
-		}
-		if (Minecraft.getInstance().isPaused()) {
-			return;
-		}
-		long now = world.getGameTime();
-		Iterator<Map.Entry<UUID, MissileFarTrailTrack>> it = TRACKS.entrySet().iterator();
-		while (it.hasNext()) {
-			if (now - it.next().getValue().receivedTick > 40L) {
-				it.remove();
-			}
-		}
-	}
-
-	@SubscribeEvent
-	public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
-		clear();
-	}
-
-	@SubscribeEvent
-	public static void onUnload(LevelEvent.Unload event) {
-		if (event.getLevel() == world) {
-			clear();
-		}
-	}
-
-	@SubscribeEvent
-	public static void onRender(RenderLevelStageEvent event) {
-		if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
-			return;
-		}
-		if (!ensureWorld() || TRACKS.isEmpty()) {
-			return;
-		}
-		if (!MESH.tryEnter()) {
-			return;
-		}
-		Vec3 cam = event.getCamera().getPosition();
-		PoseStack pose = event.getPoseStack();
-		pose.pushPose();
-		try {
-			pose.translate(-cam.x, -cam.y, -cam.z);
-			Matrix4f mat = pose.last().pose();
-			RenderSystem.enableBlend();
-			RenderSystem.defaultBlendFunc();
-			RenderSystem.enableDepthTest();
-			RenderSystem.depthMask(false);
-			RenderSystem.disableCull();
-			RenderSystem.setShader(GameRenderer::getPositionColorShader);
-			BufferBuilder buf = MESH.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-			double view2 = VIEW * VIEW;
-			for (MissileFarTrailTrack track : TRACKS.values()) {
-				if (!track.powered || track.count < 2) {
-					continue;
-				}
-				drawRibbon(buf, mat, track, cam, view2);
-			}
-			MESH.drawIfBuilding();
-		} catch (Throwable ignored) {
-			MESH.discardQuiet();
-		} finally {
-			RenderSystem.depthMask(true);
-			RenderSystem.enableCull();
-			pose.popPose();
-			MESH.exit();
-		}
-	}
-
-	private static void drawRibbon(BufferBuilder buf, Matrix4f mat, MissileFarTrailTrack track,
-			Vec3 cam, double view2) {
-		int n = track.count;
-		for (int age = 0; age < n - 1; age++) {
-			int i0 = track.prev(age);
-			int i1 = track.prev(age + 1);
-			double ax = track.x[i0];
-			double ay = track.y[i0];
-			double az = track.z[i0];
-			double bx = track.x[i1];
-			double by = track.y[i1];
-			double bz = track.z[i1];
-			double mx = (ax + bx) * 0.5 - cam.x;
-			double my = (ay + by) * 0.5 - cam.y;
-			double mz = (az + bz) * 0.5 - cam.z;
-			if (mx * mx + my * my + mz * mz > view2) {
-				continue;
-			}
-			double dx = bx - ax;
-			double dy = by - ay;
-			double dz = bz - az;
-			double len = Math.sqrt(dx * dx + dy * dy + dz * dz);
-			if (len < 0.15) {
-				continue;
-			}
-			double dist = Math.sqrt(mx * mx + my * my + mz * mz);
-			float half = (float) Math.min(14.0, 1.1 + dist / 90.0);
-			float fade = 1.0f - age / (float) n;
-			float a = 0.08f + 0.28f * fade;
-			float r = 0.78f;
-			float g = 0.80f;
-			float bl = 0.82f;
-			if (age < 3) {
-				r = 1.0f;
-				g = 0.62f;
-				bl = 0.28f;
-				a = 0.42f;
-			}
-			crossRibbon(buf, mat, ax, ay, az, bx, by, bz, dx / len, dy / len, dz / len, half, r, g, bl, a);
-		}
-	}
-
-	private static void crossRibbon(BufferBuilder buf, Matrix4f mat,
-			double ax, double ay, double az, double bx, double by, double bz,
-			double dx, double dy, double dz, float half,
-			float r, float g, float bl, float al) {
-		double ux = 0.0;
-		double uy = 1.0;
-		double uz = 0.0;
-		double sx = uy * dz - uz * dy;
-		double sy = uz * dx - ux * dz;
-		double sz = ux * dy - uy * dx;
-		double sl = Math.sqrt(sx * sx + sy * sy + sz * sz);
-		if (sl < 1.0e-6) {
-			sx = half;
-			sy = 0.0;
-			sz = 0.0;
-		} else {
-			double inv = half / sl;
-			sx *= inv;
-			sy *= inv;
-			sz *= inv;
-		}
-		double vx = dy * sz - dz * sy;
-		double vy = dz * sx - dx * sz;
-		double vz = dx * sy - dy * sx;
-		double vl = Math.sqrt(vx * vx + vy * vy + vz * vz);
-		if (vl < 1.0e-6) {
-			vx = 0.0;
-			vy = half;
-			vz = 0.0;
-		} else {
-			double inv = half / vl;
-			vx *= inv;
-			vy *= inv;
-			vz *= inv;
-		}
-		quad(buf, mat, ax - sx, ay - sy, az - sz, ax + sx, ay + sy, az + sz,
-				bx + sx, by + sy, bz + sz, bx - sx, by - sy, bz - sz, r, g, bl, al);
-		quad(buf, mat, ax - vx, ay - vy, az - vz, ax + vx, ay + vy, az + vz,
-				bx + vx, by + vy, bz + vz, bx - vx, by - vy, bz - vz, r, g, bl, al);
-	}
-
-	private static void quad(BufferBuilder buf, Matrix4f m,
-			double x0, double y0, double z0, double x1, double y1, double z1,
-			double x2, double y2, double z2, double x3, double y3, double z3,
-			float r, float g, float b, float a) {
-		buf.vertex(m, (float) x0, (float) y0, (float) z0).color(r, g, b, a).endVertex();
-		buf.vertex(m, (float) x1, (float) y1, (float) z1).color(r, g, b, a).endVertex();
-		buf.vertex(m, (float) x2, (float) y2, (float) z2).color(r, g, b, a).endVertex();
-		buf.vertex(m, (float) x3, (float) y3, (float) z3).color(r, g, b, a).endVertex();
-	}
+ private static final ImmediateMeshGuard MESH=new ImmediateMeshGuard("missileFarTrail",262144);
+ private static final Map<UUID,MissileFarTrailTrack> TRACKS=new LinkedHashMap<>();
+ private static final List<MissileTrailSegment> SEGMENTS=new ArrayList<>();
+ private static final int MAX_TRACKS=96,MAX_SEGMENTS=2048;
+ private static ClientLevel world;
+ private static long lastError;
+ private MissileFarTrail(){}
+ public static void clear(){TRACKS.clear();SEGMENTS.clear();world=null;}
+ private static boolean ensureWorld(){
+  var now=Minecraft.getInstance().level;
+  if(world!=now){clear();world=now;}return world!=null;
+ }
+ public static void accept(MunitionTrailPacket packet){
+  if(!ensureWorld()||packet==null||!world.dimension().location().equals(packet.dimension()))return;
+  Vec3 camera=Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+  for(var h:packet.hints()){
+   if(h==null||!h.valid()||camera.distanceToSqr(h.x(),h.y(),h.z())>2000*2000)continue;
+   var track=TRACKS.get(h.id());
+   if(track==null){
+    if(!h.powered())continue;
+    if(TRACKS.size()>=MAX_TRACKS){
+     var oldest=Collections.min(TRACKS.values(),Comparator.comparingLong(t->t.receivedTick));TRACKS.remove(oldest.id);
+    }
+    track=new MissileFarTrailTrack(h.id());TRACKS.put(h.id(),track);
+   }
+   track.push(h.x(),h.y(),h.z(),h.powered(),packet.tick(),world.getGameTime());
+  }
+ }
+ @SubscribeEvent public static void tick(TickEvent.ClientTickEvent e){
+  if(e.phase!=TickEvent.Phase.END||!ensureWorld()||Minecraft.getInstance().isPaused())return;
+  TRACKS.values().removeIf(t->t.expired(world.getGameTime()));
+ }
+ @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut e){clear();}
+ @SubscribeEvent public static void unload(LevelEvent.Unload e){if(e.getLevel()==world)clear();}
+ @SubscribeEvent public static void render(RenderLevelStageEvent e){
+  if(e.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES||!ensureWorld()||TRACKS.isEmpty())return;
+  if(!MESH.tryEnter())return;
+  var pose=e.getPoseStack();pose.pushPose();
+  try{
+   var mc=Minecraft.getInstance();Vec3 camera=e.getCamera().getPosition();double now=world.getGameTime()+e.getPartialTick();
+   Vector3f r=new Vector3f(1,0,0).rotate(e.getCamera().rotation()),u=new Vector3f(0,1,0).rotate(e.getCamera().rotation());
+   Vec3 right=new Vec3(r.x,r.y,r.z),up=new Vec3(u.x,u.y,u.z);
+   SEGMENTS.clear();
+   for(var t:TRACKS.values())for(int age=0;age<t.count-1;age++){
+    int i=t.prev(age),j=t.prev(age+1);if(!t.joined[i])continue;
+    double a=Math.max(0,now-t.time[i]),b=Math.max(0,now-t.time[j]);if(a>=MissileFarTrailTrack.LIFE)continue;
+    Vec3 pa=t.drifted(age,now).subtract(camera),pb=t.drifted(age+1,now).subtract(camera);
+    double d=pa.add(pb).scale(.5).lengthSqr();if(d>2000*2000||pa.distanceToSqr(pb)<.0025)continue;
+    SEGMENTS.add(new MissileTrailSegment(pa,pb,a,b,d,t.id.getLeastSignificantBits()+(long)t.time[j]*31));
+   }
+   SEGMENTS.sort(Comparator.comparingDouble(MissileTrailSegment::distanceSquared).reversed());
+   RenderSystem.enableBlend();RenderSystem.defaultBlendFunc();RenderSystem.enableDepthTest();RenderSystem.depthMask(false);RenderSystem.disableCull();
+   RenderSystem.setShader(GameRenderer::getPositionColorShader);RenderSystem.setShaderColor(1,1,1,1);
+   var out=MESH.begin(VertexFormat.Mode.TRIANGLES,DefaultVertexFormat.POSITION_COLOR);var mat=pose.last().pose();
+   boolean detail=mc.options.particles().get()!=ParticleStatus.MINIMAL;
+   for(int i=Math.max(0,SEGMENTS.size()-MAX_SEGMENTS);i<SEGMENTS.size();i++){
+    var s=SEGMENTS.get(i);boolean draw=detail&&i>=SEGMENTS.size()-128&&s.distanceSquared()<900*900;
+    MissileTrailMesh.smoke(out,mat,s,right,up,draw);
+   }
+   for(var t:TRACKS.values()){
+    if(!t.powered||t.count<2||!t.joined[t.prev(0)])continue;
+    float fresh=(float)Math.max(0,1-(now-t.receivedTick)/6);if(fresh<=0)continue;
+    Vec3 head=t.smoothHead(now),delta=t.last().subtract(t.position[t.prev(1)]);
+    if(delta.lengthSqr()<.0025)continue;
+    double distance=head.distanceTo(camera);if(distance>2000)continue;
+    double length=Math.min(4,.8+delta.length()*.25);
+    // Flame length is in world units, not three packet intervals (which can span hundreds of blocks).
+    MissileTrailMesh.flame(out,mat,head.subtract(camera),head.subtract(delta.normalize().scale(length)).subtract(camera),right,
+        fresh*(float)Math.min(1,distance/48)*(float)Math.max(0,Math.min(1,(2000-distance)/200)),distance);
+   }
+   MESH.drawIfBuilding();
+  }catch(RuntimeException ex){
+   MESH.discardQuiet();long now=System.currentTimeMillis();
+   if(now-lastError>10000){lastError=now;RadarAddonMod.LOGGER.error("Missile trail render failed",ex);}
+  }finally{
+   RenderSystem.depthMask(true);RenderSystem.enableCull();RenderSystem.defaultBlendFunc();RenderSystem.disableBlend();RenderSystem.setShaderColor(1,1,1,1);
+   pose.popPose();MESH.exit();
+  }
+ }
 }
