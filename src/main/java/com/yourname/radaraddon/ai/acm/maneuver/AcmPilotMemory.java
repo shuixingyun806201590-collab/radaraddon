@@ -1,0 +1,32 @@
+package com.yourname.radaraddon.ai.acm.maneuver;
+
+/**
+ * 大脑里每架机的私有记忆：性格、反应缓冲、能量账、BFM/BVR 状态。不存档（种子可复现）。
+ * 顶层类，勿写内部类型。
+ */
+public final class AcmPilotMemory {
+
+	public final long shipId;
+	public final AcmPersona persona;
+	public final AcmReaction reaction;
+	/** 机体能量参数；直升机为 null（大脑原样放行）。 */
+	public final AcmEnergy energy;
+	public AcmEnergyState state;
+	public final AcmBfmState bfm = new AcmBfmState();
+	public final AcmBvrState bvr = new AcmBvrState();
+	public long lastTick = Long.MIN_VALUE;
+	public boolean wvr;
+	public int decision;
+	public String label = "";
+	/** 上一拍目标速度（估计目标转弯圆用）。 */
+	public AcmVec prevTargetVel;
+	public long prevTargetId;
+	public long prevTargetTick = Long.MIN_VALUE;
+
+	public AcmPilotMemory(long shipId, AcmPersona persona, AcmEnergy energy) {
+		this.shipId = shipId;
+		this.persona = persona;
+		this.energy = energy;
+		this.reaction = new AcmReaction(persona.reactionTicks);
+	}
+}
