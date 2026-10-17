@@ -15,6 +15,8 @@ public final class DsLearnEpisode {
 	public final long shipId;
 	public final int generation;
 	final List<DsLearnTransition> rows = new ArrayList<>();
+	final List<DsDecisionEvidence> audit = new ArrayList<>();
+	public int auditDrops;
 	final Map<Long, DsLearnTransition> byShot = new HashMap<>();
 	final Map<Long, DsLearnObs> droppedObs = new HashMap<>();
 	final Map<Long, DsLearnKind> dropped = new HashMap<>();
@@ -55,6 +57,7 @@ public final class DsLearnEpisode {
 	}
 
 	public DsLearnKind outcome(long shotId) { return outcomes.get(shotId); }
+	public java.util.List<DsDecisionEvidence> decisionEvidence() { return java.util.List.copyOf(audit); }
 	public DsLearnContract contract(long shotId) { return contracts.get(shotId); }
 
 	public int rows() {
@@ -66,7 +69,7 @@ public final class DsLearnEpisode {
 	}
 
 	public boolean trainable() {
-		return sealed && frozen && !truncated && drops == 0;
+		return sealed && frozen && !truncated && drops == 0 && !rows.isEmpty();
 	}
 
 	public String actor() {

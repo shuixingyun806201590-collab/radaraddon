@@ -75,7 +75,8 @@ public final class DsShipBrain {
 			if (runtime != null) {
 				DsMountMemory.ensure(level, id);
 				com.yourname.radaraddon.deadlystrike.v2.DsUnitController.tick(id, runtime,
-						DsSurfaceSense.of(level, ship), new DsSurfaceDriver(level, id));
+						DsSurfaceSense.of(level, ship), DsDecisionAudit.wrap(level, id, runtime.compiled.contentHash,
+								new DsSurfaceDriver(level, id)));
 				DsMountMemory.store(level, id);
 			}
 			return;
@@ -89,7 +90,8 @@ public final class DsShipBrain {
 				if (runtime != null) {
 					DsMountMemory.ensure(level, id);
 					com.yourname.radaraddon.deadlystrike.v2.DsUnitController.tick(id, runtime,
-							DsSurfaceSense.of(level, ship), new DsSurfaceDriver(level, id));
+							DsSurfaceSense.of(level, ship), DsDecisionAudit.wrap(level, id, runtime.compiled.contentHash,
+									new DsSurfaceDriver(level, id)));
 					DsMountMemory.store(level, id);
 				}
 			}

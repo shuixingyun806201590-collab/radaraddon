@@ -561,7 +561,7 @@ public final class TorpedoOps {
 		return -1;
 	}
 
-	private static int countAmmo(HighexplosiveguidedtorpedoblockBlockEntity be) {
+	public static int countAmmo(HighexplosiveguidedtorpedoblockBlockEntity be) {
 		int n = 0;
 		for (int i = 0; i < be.getContainerSize(); i++) {
 			ItemStack slot = be.getItem(i);

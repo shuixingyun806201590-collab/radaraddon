@@ -75,6 +75,12 @@ public class LivingDamageEvent { public net.minecraft.world.entity.LivingEntity 
 public class LivingDeathEvent { public net.minecraft.world.entity.LivingEntity getEntity(){return null;} public net.minecraft.world.damagesource.DamageSource getSource(){return null;} }""",
 }
 
+STUBS.update({
+    "com/yourname/radaraddon/compat/taov/TaovAllyIff.java": "package com.yourname.radaraddon.compat.taov;public class TaovAllyIff {public static boolean isSameTeamOrAlly(net.minecraft.server.level.ServerLevel l,long a,long b){return false;}}",
+    "com/yourname/radaraddon/deadlystrike/DsNoxesSpar.java": "package com.yourname.radaraddon.deadlystrike;public class DsNoxesSpar {public static boolean rivals(net.minecraft.server.level.ServerLevel l,long a,long b){return false;}}",
+    "com/yourname/radaraddon/vs2/VsShipCache.java": "package com.yourname.radaraddon.vs2;public class VsShipCache {public record CachedShip(long id,net.minecraft.world.phys.Vec3 pos){}public static java.util.List<CachedShip> all(net.minecraft.server.level.ServerLevel l){return java.util.List.of();}}",
+})
+
 HARNESS = r"""
 import com.yourname.radaraddon.ai.AiNoseGun;
 import com.yourname.radaraddon.deadlystrike.DsLearnHits;

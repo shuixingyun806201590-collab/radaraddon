@@ -3516,8 +3516,10 @@ public final class FighterAirPilot {
 		DsSituationSnapshot picture = senseComposed(sl, ship, worldPosition, myId);
 		DsV2Bindings.situation(myId, picture);
 		com.yourname.radaraddon.deadlystrike.DsMountMemory.ensure(sl, myId);
+		learnLease(sl, myId);
 		com.yourname.radaraddon.deadlystrike.v2.DsUnitController.tick(myId, runtime, picture,
-				(proposal, unused) -> applyComposed(sl, ship, worldPosition, myId, proposal, picture));
+				com.yourname.radaraddon.deadlystrike.DsDecisionAudit.wrap(sl, myId, runtime.compiled.contentHash,
+						(proposal, unused) -> applyComposed(sl, ship, worldPosition, myId, proposal, picture)));
 		com.yourname.radaraddon.deadlystrike.DsMountMemory.store(sl, myId);
 		return true;
 	}
@@ -3568,7 +3570,7 @@ public final class FighterAirPilot {
         if (selfNose == null) selfNose = VS2ReflectionHelper.getShipForward(ship);
         DsSituationSnapshot snap = new DsSituationSnapshot(now, dim, ground, air, bombSalvoLeft > 0 || release, release, false,
                 composedAligned(sl, ship, pos, composedAirId), true, Integer.MIN_VALUE,
-                at == null ? 0 : at.x, at == null ? 0 : at.y, at == null ? 0 : at.z,
+                at == null ? Double.NaN : at.x, at == null ? Double.NaN : at.y, at == null ? Double.NaN : at.z,
                 inbound, range, ownAlt == null ? Double.NaN : ownAlt.y, DsAgmLock.held(myId), DsAirSense.fcLocked(sl, myId, ownAlt),
                 rwr.threatLevel(), rwrCode, rwr.sector8(), rwr.localized(), rwr.emitterShipId());
         snap = snap.withJoint(com.yourname.radaraddon.deadlystrike.DsJointSense.picture(sl, myId, ship, ownAlt, selfNose, now, snap));

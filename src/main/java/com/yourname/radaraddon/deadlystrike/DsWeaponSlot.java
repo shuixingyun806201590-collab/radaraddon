@@ -11,12 +11,19 @@ public final class DsWeaponSlot {
 	public final BlockPos pos;
 	public final int rackKind;
 	public final boolean loaded;
+	/** -1 means unknown; it never means unlimited ammunition. */
+	public final int ammunition;
 
 	public DsWeaponSlot(DsWeaponChannel channel, BlockPos pos, int rackKind, boolean loaded) {
+		this(channel, pos, rackKind, loaded, -1);
+	}
+
+	public DsWeaponSlot(DsWeaponChannel channel, BlockPos pos, int rackKind, boolean loaded, int ammunition) {
 		this.channel = channel;
 		this.pos = pos.immutable();
 		this.rackKind = rackKind;
-		this.loaded = loaded;
+		this.ammunition = Math.max(-1, ammunition);
+		this.loaded = loaded && ammunition != 0;
 	}
 
 	public boolean airToAir() {

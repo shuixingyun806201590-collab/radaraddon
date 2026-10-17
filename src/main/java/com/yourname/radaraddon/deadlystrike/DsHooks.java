@@ -53,6 +53,7 @@ public final class DsHooks {
 	}
 
 	public static void clear(long shipId) {
+		DsWeaponWorldState.forget(shipId);
 		DsPolicyStore.clear(shipId);
 		com.yourname.radaraddon.deadlystrike.v2.DsV2Bindings.unbind(shipId);
 		DsWorkbenchHost.drop(shipId);

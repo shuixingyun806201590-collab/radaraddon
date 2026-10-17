@@ -17,7 +17,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
+
 
 /**
  * 只扫已有 BE / 已组装挂架，不 getBlockEntity。
@@ -26,7 +26,7 @@ public final class DsLoadoutScan {
 
 	private static final int MAX_SLOTS = 48;
 	private static final int TTL = 80;
-	private static final ConcurrentHashMap<Long, DsLoadout> CACHE = new ConcurrentHashMap<>();
+
 
 	private DsLoadoutScan() {
 	}
@@ -36,21 +36,22 @@ public final class DsLoadoutScan {
 			return DsLoadout.empty(shipId, 0L);
 		}
 		long now = level.getGameTime();
-		DsLoadout hit = CACHE.get(shipId);
-		if (hit != null && now - hit.scannedAt < TTL) {
+		var cache = DsWeaponWorldState.of(level).loadouts;
+        DsLoadout hit = cache.get(shipId);
+		if (hit != null && now >= hit.scannedAt && now - hit.scannedAt < TTL) {
 			return hit;
 		}
 		DsLoadout fresh = scan(level, shipId, now);
-		CACHE.put(shipId, fresh);
-		if (CACHE.size() > 256) {
-			CACHE.entrySet().removeIf(e -> now - e.getValue().scannedAt > TTL * 4L);
+		cache.put(shipId, fresh);
+		if (cache.size() > 256) {
+			cache.entrySet().removeIf(e -> now - e.getValue().scannedAt > TTL * 4L);
 		}
 		return fresh;
 	}
 
 	public static void invalidate(long shipId) {
 		if (shipId > 0L) {
-			CACHE.remove(shipId);
+			DsWeaponWorldState.invalidateLoadout(shipId);
 		}
 	}
 
@@ -76,6 +77,9 @@ public final class DsLoadoutScan {
 			if (yardLevel == null) {
 				yardLevel = level;
 			}
+			List<LaserPodRackScan.Slot> mounted = new ArrayList<>();
+			LaserPodRackScan.collectLoadedShipRacks(yardLevel, ship, shipId, yard, mounted, MAX_SLOTS);
+			for (LaserPodRackScan.Slot slot : mounted) absorbSlot(slot, slots, seen);
 			ExistingBlockEntities.forEachBox(yardLevel,
 					(int) Math.floor(yard.minX), (int) Math.floor(yard.minY), (int) Math.floor(yard.minZ),
 					(int) Math.ceil(yard.maxX), (int) Math.ceil(yard.maxY), (int) Math.ceil(yard.maxZ),
@@ -121,13 +125,16 @@ public final class DsLoadoutScan {
 		}
 		if (be instanceof com.yourname.radaraddon.fleet.MineRailBlockEntity rail
 				&& rail.kind() == com.yourname.radaraddon.fleet.MineRailKind.RELEASE) {
-			slots.add(new DsWeaponSlot(DsWeaponChannel.RACK, pos, DsWeaponSlot.KIND_MINE_RAIL, rail.loaded()));
+			slots.add(new DsWeaponSlot(DsWeaponChannel.RACK, pos, DsWeaponSlot.KIND_MINE_RAIL, rail.loaded(), rail.loaded() ? 1 : 0));
 			return;
 		}
 		net.minecraft.world.level.block.state.BlockState tube = be.getBlockState();
 		if (com.yourname.radaraddon.torpedo.TorpedoOps.isGuidedTube(tube)
 				|| com.yourname.radaraddon.torpedo.TorpedoOps.isDumbTube(tube)) {
-			slots.add(new DsWeaponSlot(DsWeaponChannel.RACK, pos, DsWeaponSlot.KIND_TORPEDO, true));
+			int ammo = com.yourname.radaraddon.torpedo.TorpedoOps.isDumbTube(tube) ? 1
+					: be instanceof com.yourname.radaraddon.bread.block.entity.HighexplosiveguidedtorpedoblockBlockEntity guided
+					? com.yourname.radaraddon.torpedo.TorpedoOps.countAmmo(guided) : -1;
+			slots.add(new DsWeaponSlot(DsWeaponChannel.RACK, pos, DsWeaponSlot.KIND_TORPEDO, ammo > 0, ammo));
 			return;
 		}
 		LaserPodRackScan.Slot slot = LaserPodRackScan.classify(be.getBlockState(), pos, be);
@@ -144,7 +151,7 @@ public final class DsLoadoutScan {
 			slots.add(new DsWeaponSlot(DsWeaponChannel.ORDINANCE, pos, 35, true));
 			return;
 		}
-		slots.add(new DsWeaponSlot(DsWeaponChannel.RACK, pos, kind, true));
+		slots.add(new DsWeaponSlot(DsWeaponChannel.RACK, pos, kind, true, slot.count()));
 	}
 
 	private static void absorbSlot(LaserPodRackScan.Slot slot, List<DsWeaponSlot> slots, Set<Long> seen) {
@@ -164,6 +171,6 @@ public final class DsLoadoutScan {
 			slots.add(new DsWeaponSlot(DsWeaponChannel.ORDINANCE, pos, 35, true));
 			return;
 		}
-		slots.add(new DsWeaponSlot(DsWeaponChannel.RACK, pos, kind, true));
+		slots.add(new DsWeaponSlot(DsWeaponChannel.RACK, pos, kind, true, slot.count()));
 	}
 }

@@ -17,6 +17,7 @@ public final class DsLaunchContext {
 	public final boolean sam;
 	/** Launching ship stamped as {@link #NBT_HOST_SHIP}; 0 = do not stamp (every pre-PL-008 caller). */
 	public final long hostShipId;
+	private final java.util.List<Entity> candidates = new java.util.ArrayList<>();
 
 	private DsLaunchContext(long targetShipId, boolean sam, long hostShipId) {
 		this.targetShipId = targetShipId;
@@ -37,11 +38,25 @@ public final class DsLaunchContext {
 		CUR.remove();
 	}
 
+	/** Join notifications are intentions until the entity is actually admitted by its owner. */
+	public static Entity confirmed() {
+		DsLaunchContext cur = CUR.get();
+		if (cur == null) return null;
+		for (Entity entity : cur.candidates) {
+			if (!(entity.level() instanceof net.minecraft.server.level.ServerLevel level)) continue;
+			if ((!entity.isRemoved() && level.getEntity(entity.getUUID()) == entity)
+					|| com.yourname.radaraddon.munition.runtime.MunitionRuntime.live(entity) != null) return entity;
+		}
+		return null;
+	}
+
 	public static void stampIfPending(Entity entity) {
 		DsLaunchContext cur = CUR.get();
 		if (cur == null || entity == null) {
 			return;
 		}
+		if (entity instanceof net.minecraft.world.entity.projectile.Projectile
+				&& !cur.candidates.contains(entity) && cur.candidates.size() < 16) cur.candidates.add(entity);
 		CompoundTag nbt = entity.getPersistentData();
 		nbt.putBoolean("ai_controlled", true);
 		if (cur.hostShipId > 0L && nbt.getLong(NBT_HOST_SHIP) == 0L) {

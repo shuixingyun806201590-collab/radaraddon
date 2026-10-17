@@ -106,6 +106,25 @@ public final class DsLearnLog {
                 if(row.spawned>DsLearnBudget.MAX_SHOTS_PER_RECEIPT||row.shotId<=0)throw new IllegalArgumentException("missing shots");
                 for(int i=0;i<row.spawned;i++)if(!ep.outcomes.containsKey(row.shotId+i))throw new IllegalArgumentException("missing shot");
             }
+            if (root.containsKey("auditVersion")) {
+                number(root,"auditVersion",1,1);
+                ep.auditDrops=(int)number(root,"auditDrops",0,Integer.MAX_VALUE);
+                long previous=-1;
+                for(Object item:list(root,"audit",8)) {
+                    Map<?,?> r=map(item);
+                    long tick=number(r,"tick",0,Long.MAX_VALUE);
+                    if(tick<=previous)throw new IllegalArgumentException("audit order");
+                    previous=tick;
+                    Map<String,String> facts=new LinkedHashMap<>();
+                    for(var entry:map(required(r,"facts")).entrySet()) {
+                        if(!(entry.getKey() instanceof String k) || !(entry.getValue() instanceof String v))
+                            throw new IllegalArgumentException("audit fact");
+                        facts.put(k,v);
+                    }
+                    ep.audit.add(new DsDecisionEvidence(tick,string(r,"actionId"),facts));
+                    ep.lastTick=Math.max(ep.lastTick,tick);
+                }
+            }
             return ep;
         } catch(RuntimeException ex) { // Legacy schema omitted observations; never fabricate them as training data.
             DsLearnEpisode bad=DsLearnEpisode.restore(0,0,1);bad.truncated=true;bad.sealed=true;bad.frozen=true;return bad;
@@ -137,7 +156,30 @@ public final class DsLearnLog {
              .append(",\"generation\":").append(c==null?ep.generation:c.generation)
              .append(",\"range\":").append(jsonNumber(c==null?Double.NaN:c.range)).append('}');
         }
+        b.append("],\"auditVersion\":1,\"auditDrops\":").append(ep.auditDrops).append(",\"audit\":[");
+        first=true;
+        for(DsDecisionEvidence evidence:ep.audit) {
+            if(!first)b.append(',');first=false;
+            b.append("{\"tick\":").append(evidence.tick).append(",\"actionId\":").append(quote(evidence.actionId))
+                    .append(",\"facts\":{");
+            boolean factFirst=true;
+            for(var entry:evidence.facts.entrySet()) {
+                if(!factFirst)b.append(',');factFirst=false;
+                b.append(quote(entry.getKey())).append(':').append(quote(entry.getValue()));
+            }
+            b.append("}}");
+        }
         return b.append("]}").toString();
+    }
+    private static String quote(String value) {
+        StringBuilder b=new StringBuilder("\"");
+        for(int i=0;i<value.length();i++) {
+            char c=value.charAt(i);
+            if(c=='"' || c=='\\')b.append('\\').append(c);
+            else if(c<32)b.append(String.format(java.util.Locale.ROOT,"\\u%04x",(int)c));
+            else b.append(c);
+        }
+        return b.append('"').toString();
     }
     private static String jsonNumber(double n){return Double.isFinite(n)?Double.toString(n):"null";}
     private static Map<?,?> map(Object o){if(o instanceof Map<?,?> m)return m;throw new IllegalArgumentException("object");}

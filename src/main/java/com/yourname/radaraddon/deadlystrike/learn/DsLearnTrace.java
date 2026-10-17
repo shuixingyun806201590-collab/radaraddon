@@ -16,6 +16,34 @@ public final class DsLearnTrace {
     private static long nextShot = 1L;
     private DsLearnTrace() {}
 
+    /** Separate diagnostic rows in the existing episode. No shot IDs, rewards or synthetic outcomes. */
+    public static boolean audit(DsLearnLease lease, DsDecisionEvidence evidence) {
+        synchronized (LOCK) {
+            DsLearnEpisode ep = ensure(lease);
+            if (ep == null || ep.sealed || evidence == null || evidence.tick < ep.lastTick) return false;
+            for (DsDecisionEvidence row : ep.audit)
+                if (row.tick == evidence.tick && row.actionId.equals(evidence.actionId)) return false;
+            // At most one important sample every second and eight samples per sortie.
+            if (!ep.audit.isEmpty() && evidence.tick - ep.audit.get(ep.audit.size() - 1).tick < 20) return false;
+            if (ep.audit.size() >= 8) { ep.auditDrops++; return false; }
+            ep.audit.add(evidence);
+            ep.lastTick = Math.max(ep.lastTick, evidence.tick);
+            return true;
+        }
+    }
+
+    public static void auditDrop(DsLearnLease lease) {
+        synchronized (LOCK) { DsLearnEpisode ep=ensure(lease); if(ep!=null&&!ep.sealed)ep.auditDrops++; }
+    }
+
+    public static boolean wantsAudit(DsLearnLease lease, long tick) {
+        synchronized (LOCK) {
+            DsLearnEpisode ep=ensure(lease);
+            return ep!=null && !ep.sealed && tick>=ep.lastTick && ep.audit.size()<8
+                    && (ep.audit.isEmpty() || tick-ep.audit.get(ep.audit.size()-1).tick>=20);
+        }
+    }
+
     public static DsLearnEpisode of(DsLearnLease lease) {
         synchronized (LOCK) { return lease == null ? null : lease.episode; }
     }

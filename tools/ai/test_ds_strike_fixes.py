@@ -133,10 +133,10 @@ def guards(src):
     """src: rel path -> text. Raises AssertionError on the first broken rule."""
     gate = src["deadlystrike/DsFireGate.java"]
     arm = body(gate, "public static boolean tryArm(")
-    assert "tagArmNearby" in arm, "ARM hands off to the radiation seeker like a player shot"
+    assert "NBT_PREFER_SHIP" in arm and "tryAutonomousAcquire" in arm, "ARM hands off the exact admitted round to its radiation seeker"
     assert "tryExact" not in arm and "fireSlot" not in arm, "ARM must not go through fireSlot (stamps target_ship + lock mode)"
     unstamped = body(gate, "private static boolean tryUnstamped(")
-    assert "DsLaunchContext.begin(0L, false)" in unstamped, "unstamped launch writes no target ship"
+    assert "slot, 0L, false, id" in unstamped, "unstamped launch writes no target ship"
     pgm = body(gate, "public static boolean tryPgm(ServerLevel level, BlockPos brainPos, long targetShipId, Vec3 gpsAim)")
     assert "applyGps" in pgm and "radaraddon_gps_only" in pgm and "tryUnstamped" in pgm, "GPS PGM flies to the fix point"
     pilot = src["ai/FighterAirPilot.java"]
@@ -171,7 +171,7 @@ FILES = ["deadlystrike/DsFireGate.java", "ai/FighterAirPilot.java", "deadlystrik
 
 SOURCE_MUTANTS = [
     ("ARM back through fireSlot", "deadlystrike/DsFireGate.java",
-     "return tryUnstamped(level, brainPos, slot -> slot.arm(),", "if (true) return tryExact(level, brainPos, preferShipId, slot -> slot.arm(), true);\n\t\treturn tryUnstamped(level, brainPos, slot -> slot.arm(),"),
+     "return tryUnstamped(level, brainPos, DsWeaponSlot::arm,", "if (true) return tryExact(level, brainPos, preferShipId, slot -> slot.arm(), true);\n\t\treturn tryUnstamped(level, brainPos, DsWeaponSlot::arm,"),
     ("GPS ignored", "ai/FighterAirPilot.java", "tryPgm(sl, pos, id, gps)", "tryPgm(sl, pos, id)"),
     ("fan on every maneuver", "ai/FighterAirPilot.java",
      "&& DsFanLogic.wanted(runtime.compiled.spec, proposal.instanceId)) {", ") {"),

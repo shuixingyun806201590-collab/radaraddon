@@ -141,9 +141,12 @@ public final class DsSurfaceDriver implements DsUnitAdapter {
 		if (!com.yourname.radaraddon.deadlystrike.v2.DsMineLines.spacingOk(snap.joint.teamKey, line, own.x, own.z, spacing)) {
 			return DsExecutionReceipt.blocked(proposal, "spacing");
 		}
-		if (DsFireGate.tryMineRail(level, shipId) || DsFireGate.tryAirMine(level, firstHint())) {
+		if (DsFireGate.tryAirMine(level, firstHint())) {
 			com.yourname.radaraddon.deadlystrike.v2.DsMineLines.markDrop(snap.joint.teamKey, line, own.x, own.z);
 			return DsExecutionReceipt.fired(proposal, 1);
+		}
+		if (DsFireGate.tryMineRail(level, shipId)) {
+			return DsExecutionReceipt.accepted(proposal);
 		}
 		return DsExecutionReceipt.blocked(proposal, "no round");
 	}
