@@ -41,7 +41,11 @@ public final class ConventionalShockwave {
         ClientLevel next=Minecraft.getInstance().level;
         if(next!=world){clear();world=next;}return world!=null;
     }
-    public static void clear(){BURSTS.clear();VISIBLE.clear();PUFFS.clear();world=null;}
+    public static void clear(){
+        BURSTS.clear();VISIBLE.clear();PUFFS.clear();world=null;
+        if(RenderSystem.isOnRenderThread())ConventionalShockwaveScene.release();
+        else RenderSystem.recordRenderCall(ConventionalShockwaveScene::release);
+    }
     public static void small(NukeSpectaclePacket msg){
         // Large/medium events carry their actual power through WariumBlastFxPacket.
         if(msg!=null&&msg.kind==WeaponSpectacle.SMALL)spawn(msg.x,msg.y,msg.z,4);
@@ -109,8 +113,21 @@ public final class ConventionalShockwave {
             VISIBLE.sort(Comparator.comparingDouble(b->b.origin().distanceToSqr(camera)));
             if(VISIBLE.size()>16)VISIBLE.subList(16,VISIBLE.size()).clear();
             VISIBLE.sort(Comparator.comparingDouble((ConventionalShockwaveBurst b)->b.origin().distanceToSqr(camera)).reversed());
+            boolean refract=ConventionalShockwaveShaders.refraction()!=null
+                    &&VISIBLE.stream().anyMatch(b->now-b.born()<b.frontLife())&&ConventionalShockwaveScene.capture();
             RenderSystem.enableBlend();RenderSystem.defaultBlendFunc();RenderSystem.enableDepthTest();
             RenderSystem.depthMask(false);RenderSystem.disableCull();RenderSystem.setShaderColor(1,1,1,1);
+            if(refract){
+                ConventionalShockwaveScene.bind();
+                var refraction=MESH.begin(VertexFormat.Mode.TRIANGLES,DefaultVertexFormat.POSITION_TEX_COLOR);
+                // The nearest eight fronts get scene refraction; all selected bursts retain dust/debris.
+                for(int i=Math.max(0,VISIBLE.size()-8);i<VISIBLE.size();i++){
+                    var b=VISIBLE.get(i);double distance=b.origin().distanceTo(camera);
+                    ConventionalShockwaveMesh.refract(refraction,pose.last().pose(),b,camera,right,up,now-b.born(),
+                            minimal||distance>180?24:48,(float)ConventionalShockwaveBurst.clamp((1200-distance)/180));
+                }
+                MESH.drawIfBuilding();
+            }
             RenderSystem.setShader(GameRenderer::getPositionColorShader);
             var out=MESH.begin(VertexFormat.Mode.TRIANGLES,DefaultVertexFormat.POSITION_COLOR);
             for(var b:VISIBLE){
@@ -118,11 +135,14 @@ public final class ConventionalShockwave {
                 float range=(float)ConventionalShockwaveBurst.clamp((1200-distance)/180);
                 int detail=minimal||distance>180?24:48;
                 ConventionalShockwaveMesh.front(out,pose.last().pose(),b,camera,age,detail,range);
+                ConventionalShockwaveMesh.fragments(out,pose.last().pose(),b,camera,right,up,age,minimal||distance>180,range);
                 ConventionalShockwaveMesh.puffs(PUFFS,b,camera,age,detail,range);
             }
             MESH.drawIfBuilding();
             PUFFS.sort(Comparator.comparingDouble((ConventionalShockwavePuff p)->p.at().lengthSqr()).reversed());
-            RenderSystem.setShader(GameRenderer::getPositionTexColorShader);RenderSystem.setShaderTexture(0,MIST);
+            RenderSystem.setShader(ConventionalShockwaveShaders.dust()!=null
+                    ?ConventionalShockwaveShaders::dust:GameRenderer::getPositionTexColorShader);
+            RenderSystem.setShaderTexture(0,MIST);
             out=MESH.begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_TEX_COLOR);
             for(var p:PUFFS)ConventionalShockwaveMesh.puff(out,pose.last().pose(),p,right,up);
             MESH.drawIfBuilding();
