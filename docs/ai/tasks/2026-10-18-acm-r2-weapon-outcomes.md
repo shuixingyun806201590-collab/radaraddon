@@ -2,7 +2,7 @@
 
 - 状态：R2扩展生产接线与自动化已实现；逐武器游戏验收仍待验，不能称整层验收完成。继续实施R3，见同链路R3卡。
 - owner / 构建负责人：本会话 GPT；独立审查未安排，不自填通过。
-- 源码提交：实现 `feat/acm-r2-joint-20261018@ce02f963`；封存 `build/acm-r2-current-20261018@4ec2a3d2`；基线 `build/acm-r1-integration-20261018@e970a3b9`；当前实施树 D:/5-acm-r2-mounted，分支 `feat/acm-r2-mounted-20261018`。D:/5-acm-joint 的 AI 修改和其他会话冲击波修改原样保留。
+- 源码提交：本轮 `feat/acm-r2-mounted-20261018@04a7ccad`；可复现发行 `build/acm-r2-r3-receipts-20261018@04a7ccad`；基线e7dd2a0e（前轮ce02f963/4ec2a3d2保留历史）。当前树D:/5-acm-r2-mounted；旧D:/5-acm-joint的其它会话修改原样保留。
 - 上游：[总卡](2026-10-18-acm-reliability-joint-upgrade.md)、[方案](../plans/2026-10-18-acm-joint-learning.md)。用户本次明确授权直接实施 R2→R5。
 - 隔离约定：D:/5-deploy 原九文件仍未提交，不动、不回滚、不以本会话名义提交；基线快照包含它们不等于独立审查通过。R1 两项不重复实现。
 - 文件范围：deadlystrike 武器事实/发射/回执、相关 AI 调用、弹药损伤回执、针对性行为探针；不改制导律、机体性能和协议。
@@ -43,4 +43,7 @@
 - R3已继续沿相同真实武器入口开发，不表示R2游戏验收已通过；任务/团队生命周期见[R3任务卡](2026-10-18-acm-r3-joint-tasks.md)。R4/R5未以类/字段提前宣称实现。
 
 ## 构建 / 发布
-此前ce02f963/4ec2a3d2及08E6B1E2交付保留历史。当前隔离树完整reobfJar+sealCores检查点通过；新提交、最终清洁封存与部署结果在证据报告追加。现装包已由另一会话更新为R2+冲击波V3的3D6CC53E，发行必须保留V3已提交源码。D:/5-deploy原九文件和D:/5-acm-joint其它会话修改不回滚、不代提交。
+- 本轮源码8eb16ce7，合入冲击波V3的02e4a82e，后续可选枪边界02d1d34b、转发观测648aec43、任务回执防重04a7ccad均已推GitHub。最终可复现发行分支build/acm-r2-r3-receipts-20261018@04a7ccad。
+- reobfJar --offline + sealCores通过，dirty=false，指纹c1cd4be4，三dat/无Work.class/完整ZIP校验通过。最终包9A2CB84D80EABC2EB53E0A701695E13034DEB6B59358FB1EF625014D71EF9EA8，60386393字节。
+- 海猴已部署，备份8497B76F及原3D6CC53E均保留。游戏自然退出后，两次复查无游戏进程再原子替换；未结束进程。TAOV2/2.3c不存在，专服路径未确认，无同步声称。
+- 现有协议未改，默认蓝图/自然生成权重未改；下次正常启动加载新包。尚未取得新包游戏实测证据，也未发布新正式学习策略。任务与运行缺口以上述清单及证据报告为准。

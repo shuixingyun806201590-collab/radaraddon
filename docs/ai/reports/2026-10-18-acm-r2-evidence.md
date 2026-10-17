@@ -1,4 +1,4 @@
-# ACM-R2 首阶段验证与封存证据
+# ACM R2/R3 实现、验证与封存证据
 
 对应 [R2任务卡](../tasks/2026-10-18-acm-r2-weapon-outcomes.md)。这不是完整R2验收，也不是独立审查。
 
@@ -54,3 +54,15 @@
 
 - 648aec43清洁发行通过（reobfJar/sealCores，2分38秒）；包8497B76F7FC137E6C36F8EFCF35A9B4873C8CC94216F55AE3D4DA46264B816F2，60385846字节，dirty=false，三核心dat齐全且Work.class不在包里。游戏自然退出后部署海猴，旧3D6CC53E备份且hash一致；未结束进程，另两包不存在，专服未确认。第一次原子替换因PowerShell空备份路径被拒，未写目标；随后核对进程只剩Gradle构建器，两次确认无游戏后用明确备份路径原子替换。登记已写两处deploy-log。
 - 任务耗弹回执最终复核发现重复FIRED可重复累计任务计数，底层shot/伤害不受影响。当前补同tick/action防重及运行世界、最新遥测对象、原任务实例与proposal一致性；退出/重载/换局迟到拒收。648aec43原样任务服务在重复计数反例失败，新码35条通过（另覆盖异世界、替换遥测、卸载迟到）。最终修订封存与部署记录在后段，以后段为准。
+
+
+## 最终发行（以上中间版本不作为当前包）
+- 代码与可复现发行：`build/acm-r2-r3-receipts-20261018@04a7ccad8ec479b4c3c99a3cb5e0e4d4c9ba4432`，已推；实现特性分支同代码。8eb16ce7为主体，02e4a82e保留已部署冲击波V3，02d1d34b/648aec43/04a7ccad分别补可选依赖、旧观测转发、任务级重复/迟到防护。
+- `reobfJar --offline` + `sealCores`成功（2分3秒）；version1.0.0、commit04a7ccad8ec4、dirty=false、aes-gcm/c1cd4be4。ZIP CRC全部通过，f/r/p.dat齐全，三个Work.class缺席，任务/伤害Mixin/可选枪接口及V3类齐全。
+- 60386393字节，SHA256 `9A2CB84D80EABC2EB53E0A701695E13034DEB6B59358FB1EF625014D71EF9EA8`。
+- 封存包：`D:/5-acm-r2-mounted/build/release-candidates/acm-r2-r3-04a7ccad/early-warning-1.0.0.jar`，同目录release.json；SHA与部署包一致。
+- 海猴实际已替换，原8497B76F备份为`mods/early-warning-1.0.0.jar.bak-20261018-r2-r3-8497B76F`；更早3D6CC53E备份也保留。两次确认无游戏/未知Java进程（仅排除已识别Gradle构建器），核对旧包SHA未变，先落非jar临时文件、校验、再原子替换。未强杀游戏/服务器。最终部署两处deploy-log登记成功。
+- 另一会话V3已提交的客户端源码/贴图与3fb61e5c一致；本轮未修改其工作树。原D:/5-deploy九文件最终Git blob仍9/9原样，原D:/5-acm-joint工作保留。
+- 未改网络协议：本轮保持主357/eo5/munition8/ext2/rcws3/dsAsset7/dsFigurine5/dsPolicy11/bread1。未改默认蓝图/自然刷新权重，无需为本次代码改动重建已有船；但缺真实挂载的原蓝图仍无相应武器，不会自动补弹。
+- TAOV2 Sea Power、2.3c目录不存在；专用服位置未确认，未同步。下次正常启动生效。客户端/专服实际飞控、逐武器弹药/伤害、完整五角色任务、异常恢复/连续换局、内存/性能与独立审查仍待验。没有新正式策略晋级，R1门与回退保持。
+- typed effect是有界代表样本，不是全战场伤害总账：同shot保守保留精确回执，单位不混加，采样/拒收不补零。团队训练和正式审计不得把这份样本或诊断条数当作全部伤害/胜率。
