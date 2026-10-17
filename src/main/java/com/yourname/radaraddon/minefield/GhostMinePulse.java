@@ -124,7 +124,7 @@ public final class GhostMinePulse {
         syncNear(sl, m.x, m.z);
         // #region agent log
         try {
-            java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
+            if (com.yourname.radaraddon.debug.DebugProbe.ON) java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
                     "{\"sessionId\":\"a1aecd\",\"hypothesisId\":\"M1\",\"location\":\"GhostMinePulse.plantAiAir\",\"message\":\"plant\",\"data\":{\"x\":"
                             + pos.getX() + ",\"z\":" + pos.getZ() + ",\"live\":" + live
                             + "},\"timestamp\":" + System.currentTimeMillis() + "}\n",

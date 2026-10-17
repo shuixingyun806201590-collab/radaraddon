@@ -118,7 +118,7 @@ public final class AiMk62Drop {
 		}
 		// #region agent log
 		try {
-			java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
+			if (com.yourname.radaraddon.debug.DebugProbe.ON) java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
 					"{\"sessionId\":\"a1aecd\",\"hypothesisId\":\"P1\",\"runId\":\"land-probe\",\"location\":\"AiMk62Drop.probeLand\",\"message\":\"land\",\"data\":{\"id\":"
 							+ mine.getId() + ",\"age\":" + mine.tickCount + ",\"wet\":" + wet + ",\"x\":" + r(mx)
 							+ ",\"y\":" + r(mine.getY()) + ",\"z\":" + r(mz) + ",\"tgtX\":" + r(tx) + ",\"tgtZ\":"

@@ -38,7 +38,7 @@ public final class NavalMineRenderer extends EntityRenderer<NavalMineEntity> {
    // #region agent log
    if(e.railDrop()&&e.tickCount%40==0){
     try{
-     java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
+     if (com.yourname.radaraddon.debug.DebugProbe.ON) java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
       "{\"sessionId\":\"a1aecd\",\"hypothesisId\":\"C1\",\"runId\":\"post-fix\",\"location\":\"NavalMineRenderer.render\",\"message\":\"draw\",\"data\":{\"id\":"
        +e.getId()+",\"age\":"+e.tickCount+",\"y\":"+e.getY()+",\"sc\":"+sc
        +"},\"timestamp\":"+System.currentTimeMillis()+"}\n",

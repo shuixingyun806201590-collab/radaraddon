@@ -28,9 +28,9 @@ public final class MissileTrailPublish {
     var hint=samples.get(snap.id());
     if(hint==null){
      Entity e=ActiveMissileIndex.resolve(level,snap.id());
-     if(!missile(e)){rejected.add(snap.id());continue;}
+     if(!missile(e)||!level.hasChunkAt(e.blockPosition())){rejected.add(snap.id());continue;}
      Vec3 p=exhaustPoint(e);
-     hint=new MunitionTrailHint(e.getUUID(),p.x,p.y,p.z,MissileBurnout.showExhaust(e));
+     hint=new MunitionTrailHint(e.getUUID(),p.x,p.y,p.z,MissileBurnout.exhaustVisible(e));
      if(!hint.valid()){rejected.add(snap.id());continue;}
      samples.put(snap.id(),hint);
     }

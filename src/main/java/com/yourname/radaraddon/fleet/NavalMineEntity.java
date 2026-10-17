@@ -99,7 +99,7 @@ public final class NavalMineEntity extends Projectile {
    // #region agent log
    if(tickCount==1||tickCount==20){
     try{
-     java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
+     if (com.yourname.radaraddon.debug.DebugProbe.ON) java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
       "{\"sessionId\":\"a1aecd\",\"hypothesisId\":\"M2\",\"location\":\"NavalMineEntity.tick\",\"message\":\"alive\",\"data\":{\"id\":"
        +getId()+",\"age\":"+tickCount+",\"y\":"+getY()+",\"wet\":"+level().getFluidState(blockPosition()).is(FluidTags.WATER)
        +"},\"timestamp\":"+System.currentTimeMillis()+"}\n",
@@ -113,7 +113,7 @@ public final class NavalMineEntity extends Projectile {
   // #region agent log
   if(getPersistentData().getBoolean(AiMk62Drop.TAG)&&(tickCount==20||tickCount==100)){
    try{
-    java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
+    if (com.yourname.radaraddon.debug.DebugProbe.ON) java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
      "{\"sessionId\":\"a1aecd\",\"hypothesisId\":\"M3\",\"runId\":\"post-fix\",\"location\":\"NavalMineEntity.tick\",\"message\":\"post-fall\",\"data\":{\"id\":"
       +getId()+",\"age\":"+tickCount+",\"y\":"+getY()+",\"alive\":"+isAlive()+",\"wet\":"+level().getFluidState(blockPosition()).is(FluidTags.WATER)
       +"},\"timestamp\":"+System.currentTimeMillis()+"}\n",

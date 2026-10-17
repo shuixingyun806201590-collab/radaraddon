@@ -563,7 +563,7 @@ public final class SeekerBrain {
                     + ",\"ff\":" + com.yourname.radaraddon.AamDropSafe.inFreefall(missile)
                     + ",\"lost\":" + missile.getPersistentData().getBoolean(com.yourname.radaraddon.guidance.LivingAamGuidance.NBT_LOST)
                     + "},\"timestamp\":" + now + ",\"runId\":\"fox-guide\"}\n";
-            java.nio.file.Files.write(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
+            if (com.yourname.radaraddon.debug.DebugProbe.ON) java.nio.file.Files.write(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
                     line.getBytes(java.nio.charset.StandardCharsets.UTF_8),
                     java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
         } catch (Throwable ignored) {

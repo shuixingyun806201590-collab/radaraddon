@@ -738,10 +738,11 @@ def network_contract():
     """OP-01 item 9: the munition channel moved to protocol 7 and carries the backface effect as message 1."""
     import re
     net = (ROOT/'src/main/java/com/yourname/radaraddon/munition/runtime/net/MunitionNetwork.java').read_text(encoding='utf-8')
-    assert re.search(r'String VERSION = "7";', net), 'munition protocol must be "7"'
+    assert re.search(r'String VERSION = "8";', net), 'munition protocol must be "8" (missile trail packet)'
     assert re.search(r'registerMessage\(0, MunitionBatchPacket\.class', net), 'batch stays message 0'
     assert re.search(r'registerMessage\(1, BackfaceFxPacket\.class', net), 'backface effect is message 1'
-    assert len(re.findall(r'registerMessage\(', net)) == 2, 'exactly two munition messages'
+    assert re.search(r'registerMessage\(2, MunitionTrailPacket\.class', net), 'missile trail is message 2'
+    assert len(re.findall(r'registerMessage\(', net)) == 3, 'exactly three munition messages'
     main_net = (ROOT/'src/main/java/com/yourname/radaraddon/network').glob('*.java')
     assert not any('BackfaceFxPacket' in p.read_text(encoding='utf-8') for p in main_net), 'main channel untouched'
     print('PASS munition network contract: protocol 7, message 1 = BackfaceFxPacket')

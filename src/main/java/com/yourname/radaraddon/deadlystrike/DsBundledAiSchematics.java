@@ -198,7 +198,7 @@ public final class DsBundledAiSchematics {
 					+ "\",\"skip\":" + skipped + ",\"key\":\"" + kn.replace("\"", "'")
 					+ "\",\"had\":" + (existing != null) + "},\"timestamp\":" + now
 					+ ",\"runId\":\"fox-pair-2\"}\n";
-			java.nio.file.Files.write(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
+			if (com.yourname.radaraddon.debug.DebugProbe.ON) java.nio.file.Files.write(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
 					line.getBytes(java.nio.charset.StandardCharsets.UTF_8),
 					java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
 		} catch (Throwable ignored) {
