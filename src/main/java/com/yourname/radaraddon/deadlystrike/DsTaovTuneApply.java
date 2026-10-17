@@ -133,6 +133,93 @@ public final class DsTaovTuneApply {
 		}
 	}
 
+	/**
+	 * PL-008 ACM energy binding: write ai_flight max yaw/pitch omega (same setters as the CFG_YAW_RATE /
+	 * CFG_PITCH_RATE knobs above; values already in TAOV omega units, see AcmTurnLimit). Non-finite values skipped.
+	 */
+	public static void writeTurnOmega(ServerLevel level, long shipId, double yawOmega, double pitchOmega) {
+		Object net = flightNetwork(level, shipId);
+		if (net == null) {
+			return;
+		}
+		if (Double.isFinite(yawOmega)) {
+			each(net, flightClz, be -> setDouble(be, "setMaxYawOmega", yawOmega));
+		}
+		if (Double.isFinite(pitchOmega)) {
+			each(net, flightClz, be -> setDouble(be, "setMaxPitchOmega", pitchOmega));
+		}
+	}
+
+	/**
+	 * PL-008 ACM: the ship's current ai_flight {yawOmega, pitchOmega} before ACM limits it, so leaving ACM can put
+	 * it back. NaN where TAOV exposes no getter (getMaxYawOmega / maxYawOmega) or the ship has no ai_flight.
+	 */
+	public static double[] readTurnOmega(ServerLevel level, long shipId) {
+		double[] out = new double[]{Double.NaN, Double.NaN};
+		Object net = flightNetwork(level, shipId);
+		if (net == null) {
+			return out;
+		}
+		each(net, flightClz, be -> {
+			if (Double.isNaN(out[0])) {
+				out[0] = getDouble(be, "getMaxYawOmega", "maxYawOmega");
+			}
+			if (Double.isNaN(out[1])) {
+				out[1] = getDouble(be, "getMaxPitchOmega", "maxPitchOmega");
+			}
+		});
+		return out;
+	}
+
+	private static Object flightNetwork(ServerLevel level, long shipId) {
+		if (!ensure() || level == null || shipId <= 0L || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
+			return null;
+		}
+		Object ship = VS2ReflectionHelper.getLoadedShipById(level, shipId);
+		if (ship == null) {
+			ship = VS2ReflectionHelper.getShipById(level, shipId);
+		}
+		Object loaded = VS2ReflectionHelper.asLoadedServerShip(ship);
+		if (loaded == null) {
+			loaded = ship;
+		}
+		if (loaded == null) {
+			return null;
+		}
+		try {
+			return networkGet.invoke(null, loaded);
+		} catch (Throwable t) {
+			return null;
+		}
+	}
+
+	private static void setDouble(Object be, String setter, double v) {
+		try {
+			Method m = find(be.getClass(), setter, double.class);
+			if (m != null) {
+				m.invoke(be, v);
+			}
+		} catch (Throwable ignored) {
+		}
+	}
+
+	private static double getDouble(Object be, String... getters) {
+		for (String g : getters) {
+			try {
+				Method m = be.getClass().getMethod(g);
+				Object v = m.invoke(be);
+				if (v instanceof Number) {
+					double d = ((Number) v).doubleValue();
+					if (Double.isFinite(d)) {
+						return d;
+					}
+				}
+			} catch (Throwable ignored) {
+			}
+		}
+		return Double.NaN;
+	}
+
 	private static void writeSpeed(Object net, float speed) {
 		float[] t = new float[]{speed};
 		each(net, flightClz, be -> {

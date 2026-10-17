@@ -10,16 +10,27 @@ public final class DsLaunchContext {
 
 	private static final ThreadLocal<DsLaunchContext> CUR = new ThreadLocal<>();
 
+	/** Same key ShipDamageEvents.attackerShip / IncomingMunitionFilter / TorpedoOps read. */
+	public static final String NBT_HOST_SHIP = "radaraddon_host_ship";
+
 	public final long targetShipId;
 	public final boolean sam;
+	/** Launching ship stamped as {@link #NBT_HOST_SHIP}; 0 = do not stamp (every pre-PL-008 caller). */
+	public final long hostShipId;
 
-	private DsLaunchContext(long targetShipId, boolean sam) {
+	private DsLaunchContext(long targetShipId, boolean sam, long hostShipId) {
 		this.targetShipId = targetShipId;
 		this.sam = sam;
+		this.hostShipId = hostShipId;
 	}
 
 	public static void begin(long targetShipId, boolean sam) {
-		CUR.set(new DsLaunchContext(targetShipId, sam));
+		begin(targetShipId, sam, 0L);
+	}
+
+	/** PL-008 ACM: also stamp the launching ship so AAM kills are attributed (EW-11 CSV / insurance). */
+	public static void begin(long targetShipId, boolean sam, long hostShipId) {
+		CUR.set(new DsLaunchContext(targetShipId, sam, hostShipId));
 	}
 
 	public static void end() {
@@ -33,6 +44,9 @@ public final class DsLaunchContext {
 		}
 		CompoundTag nbt = entity.getPersistentData();
 		nbt.putBoolean("ai_controlled", true);
+		if (cur.hostShipId > 0L && nbt.getLong(NBT_HOST_SHIP) == 0L) {
+			nbt.putLong(NBT_HOST_SHIP, cur.hostShipId);
+		}
         if (com.yourname.radaraddon.eo.OpticalWeaponService.owns(entity)) return;
 		if (cur.targetShipId != 0L) {
 			nbt.putLong("ai_target_ship", cur.targetShipId);
