@@ -6,6 +6,7 @@ import net.minecraft.world.phys.Vec3;
 public final class FleetLaunchGeometry {
  private FleetLaunchGeometry(){}
  public static Vec3 offset(FleetLauncherKind k,int cell){
+  if(k==FleetLauncherKind.VLS)return FleetOniksGeometry.vlsCenter(cell).add(0,k.round.halfLength(),0).subtract(.5,.5,.5);
   return FleetVisualFit.of(k).offset(authoredOffset(k,cell));
  }
  private static Vec3 authoredOffset(FleetLauncherKind k,int cell){
@@ -16,7 +17,7 @@ public final class FleetLaunchGeometry {
    case SM6_TUBE -> new Vec3(0,6.6,0);
    case MK62_RACK -> new Vec3(0,-.125,-1.1);
    case KH38MT_RACK -> new Vec3(0,Kh38Mount.CENTER_Y-.5,-Kh38Mount.HALF_LENGTH);
-   case VLS -> new Vec3(-1.88+.92*(cell%4),.45,cell<4?-.96:-.04);
+   case VLS -> throw new IllegalStateException("3S14 uses the shared loaded missile centre");
    case ONIKS_TUBE -> new Vec3(0,8.636,0);
    case ONIKS_TWIN -> new Vec3(cell==0?-.65:.65,9.026,0);
    case SPIKE_BOX -> new Vec3(0,-.3205886,-.95);

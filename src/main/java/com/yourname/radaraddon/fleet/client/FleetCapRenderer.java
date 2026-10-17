@@ -16,7 +16,7 @@ public class FleetCapRenderer extends EntityRenderer<FleetCapEntity> {
   p.pushPose();p.mulPose(Axis.YP.rotationDegrees(Mth.rotLerp(pt,e.yRotO,e.getYRot())));p.mulPose(Axis.XP.rotationDegrees(-90-Mth.rotLerp(pt,e.xRotO,e.getXRot())));
   if(e.style()==5){FleetModels.draw(FleetVisual.SM6_BOOSTER,p,b,light,OverlayTexture.NO_OVERLAY,null);p.popPose();return;}
   if(e.style()>=3){
-   if(e.style()==3)p.translate(0,-.8,.6);else p.translate(0,4.15,0);
+   if(e.style()==3)p.translate(0,-.8,.6);else p.translate(0,FleetOniksGeometry.HEAD_CENTER,0);
    FleetModels.draw(visual(e.style()),p,b,light,OverlayTexture.NO_OVERLAY,root->{
     root.getAllParts().forEach(part->part.visible=false);root.visible=true;
     for(String name:e.style()==3?new String[]{"booster","booster_outlet","booster_mounts"}:new String[]{"launch_head"})

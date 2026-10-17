@@ -15,17 +15,18 @@ public final class FleetOniksHead {
  public static void add(PartDefinition root){
   var head=root.addOrReplaceChild("launch_head",CubeListBuilder.create(),PartPose.offset(0,-41.5f,0));
   var shell=CubeListBuilder.create();
-  shell(shell,-3.65f,-2.1f,-1.5f,7.3f,4.3f,3);
-  shell(shell,-1.5f,-2.1f,-3.65f,3,4.3f,7.3f);
+  // Stay within the 3S14 octagonal bore; the former projecting ports cut through its collar.
+  shell(shell,-3.45f,-2.1f,-1.4f,6.9f,4.3f,2.8f);
+  shell(shell,-1.4f,-2.1f,-3.45f,2.8f,4.3f,6.9f);
   shell(shell,-2.6f,-2.8f,-2.6f,5.2f,.7f,5.2f);
   head.addOrReplaceChild("shell",shell,PartPose.ZERO);
   var corners=CubeListBuilder.create();
-  shell(corners,-3.65f,-2.1f,-1.5f,7.3f,4.3f,3);
-  shell(corners,-1.5f,-2.1f,-3.65f,3,4.3f,7.3f);
+  shell(corners,-3.45f,-2.1f,-1.4f,6.9f,4.3f,2.8f);
+  shell(corners,-1.4f,-2.1f,-3.45f,2.8f,4.3f,6.9f);
   head.addOrReplaceChild("corner_panels",corners,PartPose.rotation(0,(float)Math.PI/4,0));
   for(int i=0;i<4;i++)head.addOrReplaceChild("nozzle_"+i,CubeListBuilder.create()
-   .texOffs(2,2).addBox(3.3f,-.7f,-.65f,1.1f,1.4f,1.3f)
-   .texOffs(129,2).addBox(4.4f,-.45f,-.4f,.15f,.9f,.8f)
-   .texOffs(2,2).addBox(2.9f,-1.4f,-.9f,.7f,2.8f,1.8f),PartPose.rotation(0,(float)(i*Math.PI/2),0));
+   .texOffs(2,2).addBox(3.2f,-.7f,-.65f,.45f,1.4f,1.3f)
+   .texOffs(129,2).addBox(3.65f,-.45f,-.4f,.12f,.9f,.8f)
+   .texOffs(2,2).addBox(2.9f,-1.4f,-.9f,.55f,2.8f,1.8f),PartPose.rotation(0,(float)(i*Math.PI/2),0));
  }
 }
