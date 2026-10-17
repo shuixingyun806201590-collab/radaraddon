@@ -470,7 +470,7 @@ public final class TaovAiBridge {
                     + ",\"timestamp\":" + System.currentTimeMillis() + ",\"data\":{"
                     + "\"id\":" + shipId + ",\"unmarked\":" + unmarked + ",\"deleted\":" + deleted
                     + ",\"still\":" + still + "}}\n";
-            java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
+            if (com.yourname.radaraddon.debug.DebugProbe.ON) java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
                     java.nio.charset.StandardCharsets.UTF_8,
                     java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
         } catch (Throwable ignored) {

@@ -143,7 +143,7 @@ public final class BenchRunner {
                         + ",\"location\":\"BenchRunner.start\",\"message\":\"leftover air\""
                         + ",\"timestamp\":" + System.currentTimeMillis() + ",\"data\":{\"leftoverAir\":"
                         + leftoverAir + ",\"cx\":" + cx + ",\"cz\":" + cz + "}}\n";
-                java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
+                if (com.yourname.radaraddon.debug.DebugProbe.ON) java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
                         java.nio.charset.StandardCharsets.UTF_8,
                         java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
             } catch (Throwable ignored) {
@@ -175,7 +175,7 @@ public final class BenchRunner {
                     + ",\"rox\":" + scene.red().ox() + ",\"roz\":" + scene.red().oz()
                     + ",\"half\":" + Math.hypot(scene.blue().ox() - cx, scene.blue().oz() - cz)
                     + ",\"dBlue\":" + dBlue + ",\"dRed\":" + dRed + "}}\n";
-            java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
+            if (com.yourname.radaraddon.debug.DebugProbe.ON) java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
                     java.nio.charset.StandardCharsets.UTF_8,
                     java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
         } catch (Throwable ignored) {
@@ -190,7 +190,7 @@ public final class BenchRunner {
                             + ",\"location\":\"BenchRunner.refuse\",\"message\":\"" + why.replace('\"', '\'') + "\""
                             + ",\"timestamp\":" + System.currentTimeMillis() + ",\"data\":{\"unit\":\""
                             + spec.unit() + "\"}}\n";
-                    java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
+                    if (com.yourname.radaraddon.debug.DebugProbe.ON) java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
                             java.nio.charset.StandardCharsets.UTF_8,
                             java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
                 } catch (Throwable ignored) {
@@ -510,7 +510,7 @@ public final class BenchRunner {
                     + ",\"brainB\":" + brainB + ",\"brainR\":" + brainR
                     + ",\"hold\":" + BenchAcmGate.holdWeapons()
                     + ",\"blueP\":" + bluePiloted + ",\"redP\":" + redPiloted + "}}\n";
-            java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
+            if (com.yourname.radaraddon.debug.DebugProbe.ON) java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
                     java.nio.charset.StandardCharsets.UTF_8,
                     java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
         } catch (Throwable ignored) {
@@ -532,7 +532,7 @@ public final class BenchRunner {
                     + ",\"kB\":" + tally.blueKills() + ",\"kR\":" + tally.redKills()
                     + ",\"lB\":" + tally.blueLosses() + ",\"lR\":" + tally.redLosses()
                     + ",\"ships\":\"" + (ships == null ? "" : ships.replace('\"', '\'')) + "\"}}\n";
-            java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
+            if (com.yourname.radaraddon.debug.DebugProbe.ON) java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
                     java.nio.charset.StandardCharsets.UTF_8,
                     java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
         } catch (Throwable ignored) {
@@ -565,7 +565,7 @@ public final class BenchRunner {
                     + ",\"z\":" + (p == null ? 0 : p.z)
                     + ",\"kB\":" + tally.blueKills() + ",\"kR\":" + tally.redKills()
                     + ",\"lB\":" + tally.blueLosses() + ",\"lR\":" + tally.redLosses() + "}}\n";
-            java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
+            if (com.yourname.radaraddon.debug.DebugProbe.ON) java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
                     java.nio.charset.StandardCharsets.UTF_8,
                     java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
         } catch (Throwable ignored) {
@@ -637,7 +637,7 @@ public final class BenchRunner {
                     + ",\"onR\":" + AcmToggle.enabled(level, redId)
                     + ",\"blueBvr\":" + looksBvr(blueId) + ",\"redBvr\":" + looksBvr(redId)
                     + "}}\n";
-            java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
+            if (com.yourname.radaraddon.debug.DebugProbe.ON) java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
                     java.nio.charset.StandardCharsets.UTF_8,
                     java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
         } catch (Throwable ignored) {
@@ -667,7 +667,7 @@ public final class BenchRunner {
                         + ",\"location\":\"BenchRunner.tickFight\",\"message\":\"weapons hot\""
                         + ",\"timestamp\":" + System.currentTimeMillis() + ",\"data\":{"
                         + "\"tick\":" + phaseTicks + ",\"hold\":false,\"live\":" + liveIds.size() + "}}\n";
-                java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
+                if (com.yourname.radaraddon.debug.DebugProbe.ON) java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
                         java.nio.charset.StandardCharsets.UTF_8,
                         java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
             } catch (Throwable ignored) {
@@ -785,7 +785,7 @@ public final class BenchRunner {
                     + "\"phase\":\"" + phase + "\",\"tick\":" + phaseTicks
                     + ",\"bluePiloted\":" + bluePiloted + ",\"redPiloted\":" + redPiloted
                     + ",\"live\":" + liveIds.size() + "}}\n";
-            java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
+            if (com.yourname.radaraddon.debug.DebugProbe.ON) java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
                     java.nio.charset.StandardCharsets.UTF_8,
                     java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
         } catch (Throwable ignored) {
@@ -1110,7 +1110,7 @@ public final class BenchRunner {
                     + ",\"location\":\"BenchRunner.enableWorldAcm\",\"message\":\"acm switch\""
                     + ",\"timestamp\":" + System.currentTimeMillis() + ",\"data\":{"
                     + "\"before\":" + before + ",\"after\":" + AcmToggle.enabled(sl) + "}}\n";
-            java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
+            if (com.yourname.radaraddon.debug.DebugProbe.ON) java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
                     java.nio.charset.StandardCharsets.UTF_8,
                     java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
         } catch (Throwable ignored) {
@@ -1161,7 +1161,7 @@ public final class BenchRunner {
                     + ",\"timestamp\":" + System.currentTimeMillis() + ",\"data\":{"
                     + "\"phase\":\"" + phaseName + "\",\"missing\":" + missing
                     + ",\"live\":" + liveIds.size() + ",\"tick\":" + phaseTicks + "}}\n";
-            java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
+            if (com.yourname.radaraddon.debug.DebugProbe.ON) java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
                     java.nio.charset.StandardCharsets.UTF_8,
                     java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
         } catch (Throwable ignored) {

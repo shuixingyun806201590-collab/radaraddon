@@ -185,7 +185,7 @@ public final class BenchTaovSpawner {
             String line = "{\"sessionId\":\"a1aecd\",\"runId\":\"post-fix\",\"hypothesisId\":\"" + hypothesisId
                     + "\",\"location\":\"" + location + "\",\"message\":\"" + message
                     + "\",\"data\":" + dataJson + ",\"timestamp\":" + System.currentTimeMillis() + "}\n";
-            java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), line,
+            if (com.yourname.radaraddon.debug.DebugProbe.ON) java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), line,
                     java.nio.charset.StandardCharsets.UTF_8,
                     java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
         } catch (Throwable ignored) {

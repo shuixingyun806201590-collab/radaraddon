@@ -2729,7 +2729,7 @@ public final class FighterAirPilot {
 		// #region agent log
 		if (bench && (tickCounter % 40) == 0) {
 			try {
-				java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
+				if (com.yourname.radaraddon.debug.DebugProbe.ON) java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
 						"{\"sessionId\":\"a1aecd\",\"runId\":\"post-fix\",\"hypothesisId\":\"H-fox-extend\""
 								+ ",\"location\":\"FighterAirPilot.applyFox2Envelope\",\"message\":\"fox2\""
 								+ ",\"timestamp\":" + System.currentTimeMillis() + ",\"data\":{"
@@ -2816,7 +2816,7 @@ public final class FighterAirPilot {
 		// #region agent log
 		if (bench && (tickCounter % 40) == 0) {
 			try {
-				java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
+				if (com.yourname.radaraddon.debug.DebugProbe.ON) java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
 						"{\"sessionId\":\"a1aecd\",\"runId\":\"post-fix\",\"hypothesisId\":\"H-bvr-extend\""
 								+ ",\"location\":\"FighterAirPilot.applyBvrEnvelope\",\"message\":\"bvr\""
 								+ ",\"timestamp\":" + System.currentTimeMillis() + ",\"data\":{"
@@ -4299,7 +4299,7 @@ public final class FighterAirPilot {
 					+ ",\"ov\":" + (ov == null ? "\"null\"" : String.valueOf(ov.booleanValue()))
 					+ ",\"hold\":" + benchHoldFire(myId)
 					+ ",\"why\":\"" + (why == null ? "" : why.replace('\"', '\'')) + "\"}}\n";
-			java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
+			if (com.yourname.radaraddon.debug.DebugProbe.ON) java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
 					java.nio.charset.StandardCharsets.UTF_8,
 					java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
 		} catch (Throwable ignored) {
@@ -4340,7 +4340,7 @@ public final class FighterAirPilot {
 						+ ",\"hold\":" + benchHoldFire(myId)
 						+ ",\"x\":" + (own == null ? 0 : own.x) + ",\"y\":" + (own == null ? 0 : own.y)
 						+ ",\"z\":" + (own == null ? 0 : own.z) + "}}\n";
-				java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
+				if (com.yourname.radaraddon.debug.DebugProbe.ON) java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
 						java.nio.charset.StandardCharsets.UTF_8,
 						java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
 			} catch (Throwable ignored) {
@@ -4704,16 +4704,12 @@ public final class FighterAirPilot {
 	 * class only applies the command (TAOV takeover, rack launch inside AcmPilot, dispensers, nose gun).
 	 */
 	private boolean tickAcm(ServerLevel sl, Object ship, BlockPos worldPosition, long myId) {
-		boolean on = AcmToggle.enabled(sl, myId);
-		boolean elig = acmEligible(sl, worldPosition, myId);
-		if (!on || !elig) {
+		// 先短路开关：关 ACM 时不跑 acmEligible（它每 20 拍扫一次直升机机体）。
+		if (!AcmToggle.enabled(sl, myId) || !acmEligible(sl, worldPosition, myId)) {
 			if (acm != null) {
 				acm.release(sl, worldPosition);
 				acm = null;
 			}
-			// #region agent log
-			noteAcmGate(myId, on, elig, false, "skip");
-			// #endregion
 			return false;
 		}
 		if (acm == null) {
@@ -4746,7 +4742,7 @@ public final class FighterAirPilot {
 						+ ",\"timestamp\":" + System.currentTimeMillis() + ",\"data\":{\"ship\":" + myId
 						+ ",\"decoy\":" + cmd.decoy + ",\"mode\":\""
 						+ (cmd.mode == null ? "" : cmd.mode.replace('\"', '\'')) + "\"}}\n";
-				java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
+				if (com.yourname.radaraddon.debug.DebugProbe.ON) java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
 						java.nio.charset.StandardCharsets.UTF_8,
 						java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
 			} catch (Throwable ignored) {

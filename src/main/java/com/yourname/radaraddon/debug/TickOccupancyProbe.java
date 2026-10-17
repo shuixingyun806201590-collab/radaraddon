@@ -74,6 +74,7 @@ public final class TickOccupancyProbe {
     }
 
     public static synchronized void tickEnd() {
+        if (!DebugProbe.ON) return;
         ticks++;
         if (ticks < 40) return;
         flush();

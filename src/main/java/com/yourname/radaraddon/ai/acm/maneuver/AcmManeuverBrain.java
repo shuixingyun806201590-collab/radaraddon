@@ -468,7 +468,8 @@ public final class AcmManeuverBrain implements AcmManeuverHook {
 		}
 	}
 
-	private static AcmVec perSecond(double vx, double vy, double vz) {
+	/** 契约速度（格/拍）→ 格/秒；包内其它类（如 AcmPairCue）也只经这里换算。 */
+	static AcmVec perSecond(double vx, double vy, double vz) {
 		return new AcmVec(AcmUnits.toPerSecond(vx), AcmUnits.toPerSecond(vy), AcmUnits.toPerSecond(vz));
 	}
 

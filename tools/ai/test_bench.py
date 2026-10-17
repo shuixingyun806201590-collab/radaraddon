@@ -343,7 +343,8 @@ public class Harness {
         && d2.blue().sx() == base.blue().sx() && d2.dimension().equals(base.dimension()), "duel uses s1_2v2_fighter geometry");
     List<BenchCraftPose> poses = BenchSpawnPlan.plan(d1, 1);
     check(poses.size() == 2, "duel 1v1 plans two spawns");
-    check(throwsIae(() -> BenchInline.duel("taov:f1 taov:f2 3v3")), "duel 3v3 rejected");
+    check(BenchInline.duel("taov:f1 taov:f2 3v3").perSide() == 3, "duel 3v3: three per side");
+    check(throwsIae(() -> BenchInline.duel("taov:f1 taov:f2 4v4")), "duel 4v4 rejected");
     check(throwsIae(() -> BenchInline.duel("taov:f1*2 taov:f2 1v1")), "duel unit with *count rejected");
     check(throwsIae(() -> BenchInline.duel("taov:f1 1v1")), "duel missing red unit rejected");
     check(throwsIae(() -> BenchInline.duel("taov:f1 taov:f2 1v1 0")), "duel rounds 0 rejected");

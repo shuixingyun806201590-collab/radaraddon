@@ -4,7 +4,6 @@ import com.yourname.radaraddon.ai.acm.AcmCommand;
 import com.yourname.radaraddon.ai.acm.AcmContact;
 import com.yourname.radaraddon.ai.acm.AcmSelf;
 import com.yourname.radaraddon.ai.acm.AcmThreatView;
-import com.yourname.radaraddon.ai.acm.AcmUnits;
 
 import java.util.List;
 
@@ -77,8 +76,7 @@ public final class AcmPairCue {
 		} else {
 			this.tgtId = target.shipId;
 			this.tgtPos = new AcmVec(target.x, target.y, target.z);
-			this.tgtVel = new AcmVec(AcmUnits.toPerSecond(target.vx), AcmUnits.toPerSecond(target.vy),
-					AcmUnits.toPerSecond(target.vz));
+			this.tgtVel = AcmManeuverBrain.perSecond(target.vx, target.vy, target.vz);
 			this.tgtHead = AcmGeometry.heading(new AcmVec(target.nx, target.ny, target.nz), this.tgtVel);
 			this.tgtSeen = target.lastSeenTick;
 			this.identified = target.visual || target.radarTrack || target.datalink;
@@ -112,8 +110,7 @@ public final class AcmPairCue {
 			if (c == null || c.shipId == primaryId) {
 				continue;
 			}
-			AcmVec cv = new AcmVec(AcmUnits.toPerSecond(c.vx), AcmUnits.toPerSecond(c.vy),
-					AcmUnits.toPerSecond(c.vz));
+			AcmVec cv = AcmManeuverBrain.perSecond(c.vx, c.vy, c.vz);
 			AcmVec cp = new AcmVec(c.x, c.y, c.z);
 			AcmVec ch = AcmGeometry.heading(new AcmVec(c.nx, c.ny, c.nz), cv);
 			AcmRelative rel = AcmGeometry.relative(pos, nose, ownVel, cp, cv, ch);

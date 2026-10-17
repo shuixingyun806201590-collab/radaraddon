@@ -10,8 +10,8 @@ import java.lang.reflect.Field;
 /**
  * VS 2.3 {@code ShipObjectClientWorld.removeShip} 在 {@code _loadedShips.remove(id)}
  * 得到 null 后仍构造 {@code ShipUnloadEventClient}（Kotlin 非空）。
- * 台架重复删船时 NPE 被自己 catch 后 printStackTrace，但会打乱客户端船表，
- * 随后 Krunch {@code copyVoxel16ChunkUnsafe} 复制已释放体素炸 JVM。
+ * 原方法只做 {@code _loadedShips.remove} + 发事件（整段 try/catch 打栈），船不在表里时
+ * 跳过与原行为等价，只是不再刷 NPE 堆栈（beta.10 字节码已核）。与 Krunch 原生崩溃的关系未证实。
  */
 @Mixin(targets = "org.valkyrienskies.core.impl.game.ships.ShipObjectClientWorld", remap = false)
 public abstract class MixinShipObjectClientWorldRemoveSafe {

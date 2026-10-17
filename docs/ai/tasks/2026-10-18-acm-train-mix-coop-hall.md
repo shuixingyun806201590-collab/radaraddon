@@ -19,4 +19,4 @@
 - 检查：`python tools/ai/test_acm_train.py --no-demo` PASS；`reobfJar --offline` + sealCores SUCCESS（fingerprint `c1cd4be4`）
 - 产物：`early-warning-1.0.0.jar` 59782844 SHA256 `FFCE61D0…` 已拷三包；备份 `.4DCF76D7.bak`
 - 运行验收：未运行。须全退再进后新开 `/radar_acm train start <蓝> <红> mix`（或仍写 1v1，start 也会 mix）
-- 经验：[训练适应度](../../../工作经验/lessons/acm-fitness-ttk-exhaust.md)
+- 经验：训练适应度经验未写（`acm-fitness-ttk-exhaust.md` 尚不存在，写好后再加链接）

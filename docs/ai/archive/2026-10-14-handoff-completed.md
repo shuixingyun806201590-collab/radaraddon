@@ -24,3 +24,7 @@
 - C1 部署记录 `9343424A…` 57,747,056。
 - C2 部署记录 `4402732F…` 57,773,221。
 - 现场 2026-10-14 18:57 三包已变为 `89C6A382…`，见 [deploy-log](../deploy-log.md)。
+
+
+## 2026-10-17 从交接移出（Opus 10-15 写卡条目原文）
+- 写卡 / Claude Opus（2026-10-15）：PL-001 已拆成 EW-01…EW-14 + R6（见 PL-001 第 7 段），除 EW-01/02/06 外**待另一会话审卡**。用户同意的决定已写进各卡第 7 段。**请对应作者改卡**：[PL004-W3](docs/ai/tasks/2026-10-15-pl004-w3-bench-scenarios.md) 去掉自做的 `/radar_bench` 第 0 步，改为在 [EW-11](docs/ai/tasks/2026-10-15-ew11-ai-benchmark.md) 的命令上加场景；[UI-002](docs/ai/tasks/2026-10-15-ui002-rcws-screen.md) 补"标题栏画 `this.title`"（R6 依赖）。另：本机有会话在 D:/5 重做 `cr-c10-rest` 第 1 项（无信号直接 return）——这是被驳回的错误做法，按 [EW-09](docs/ai/tasks/2026-10-15-ew09-c10-rework.md) 做。

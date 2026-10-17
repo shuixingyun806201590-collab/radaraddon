@@ -252,7 +252,10 @@ def fighter_guard():
     if calls != 1 or body.count('private boolean tickAcm(') != 1:
         fail(f'tickAcm must have exactly one call site (found {calls})')
     m = re.search(r'tickComposed\(sl, ship, worldPosition, myId\)\) \{\s*return;\s*\}\s*'
-                  r'if \(tickAcm\(sl, ship, worldPosition, myId\)\) \{\s*return;\s*\}\s*refreshAim\(sl\);', body)
+                  r'if \(tickAcm\(sl, ship, worldPosition, myId\)\) \{\s*return;\s*\}\s*'
+                  # 台架专用：只在 BenchAcmGate.watches(myId)（台架本局的船）时清死目标，平时不进
+                  r'(?:if \(com\.yourname\.radaraddon\.bench\.BenchAcmGate\.watches\(myId\)[^{]*\{[^{}]*\}\s*)?'
+                  r'refreshAim\(sl\);', body)
     if not m:
         fail('tickAcm hook is not the single call between tickComposed and refreshAim')
     decl = body[body.find('private boolean tickAcm('):]

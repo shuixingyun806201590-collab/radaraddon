@@ -487,7 +487,7 @@ public class Entity { public CompoundTagHolder h = new CompoundTagHolder(); publ
   public double x, y, z;
   public net.minecraft.nbt.CompoundTag getPersistentData() { h.reads++; return h.tag; }
   public java.util.UUID getUUID() { return uuid; } public EntityType<?> getType() { return type; }
-  public boolean isAlive() { return alive; } public boolean isRemoved() { return removed; }
+  public boolean isAlive() { return alive; } public boolean isRemoved() { return removed; } public void discard() { removed = true; }
   public double getX() { return x; } public double getY() { return y; } public double getZ() { return z; }
   public net.minecraft.world.phys.Vec3 position() { return new net.minecraft.world.phys.Vec3(x, y, z); }
   public static class CompoundTagHolder { public final net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag(); public int reads; } }''',
@@ -502,7 +502,11 @@ public class ForgeRegistries { public static final Types ENTITY_TYPES = new Type
     return t == null ? null : new net.minecraft.resources.ResourceLocation(t.key); } } }''',
     'com/yourname/radaraddon/ActiveMissileIndex.java': '''package com.yourname.radaraddon;
 public final class ActiveMissileIndex { public static final java.util.Map<java.util.UUID, net.minecraft.world.entity.Entity> WORLD = new java.util.HashMap<>();
-  public static net.minecraft.world.entity.Entity resolve(net.minecraft.server.level.ServerLevel l, java.util.UUID id) { return WORLD.get(id); } }''',
+  public static net.minecraft.world.entity.Entity resolve(net.minecraft.server.level.ServerLevel l, java.util.UUID id) { return WORLD.get(id); }
+  public static java.util.List<ActiveMissileSnap> all(net.minecraft.server.level.ServerLevel l) { return java.util.List.of(); } }''',
+    'com/yourname/radaraddon/ActiveMissileSnap.java': '''package com.yourname.radaraddon;
+public final class ActiveMissileSnap { public final java.util.UUID id; public ActiveMissileSnap(java.util.UUID id) { this.id = id; }
+  public java.util.UUID id() { return id; } }''',
     'com/yourname/radaraddon/fleet/FleetCruisemissileEntity.java': '''package com.yourname.radaraddon.fleet;
 public class FleetCruisemissileEntity extends net.minecraft.world.entity.Entity { public Round round() { return new Round(); }
   public static class Round { public boolean airToAir() { return false; } } }''',
@@ -683,6 +687,9 @@ def write_tree(tmp: Path, mutate=None, stubs=False, hooks=False, runner=False):
         shutil.copy2(BENCH / 'BenchAcmHooks.java', pkg / 'BenchAcmHooks.java')
     if runner:
         shutil.copy2(BENCH / 'BenchRunner.java', pkg / 'BenchRunner.java')
+        dbg = src / 'com/yourname/radaraddon/debug'
+        dbg.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(SRC / 'debug/DebugProbe.java', dbg / 'DebugProbe.java')
         # ACM 训练驱动（BenchRoundDriver/Plan）与它登记的纯 ACM 参数行类
         for name in ('BenchRoundDriver.java', 'BenchRoundPlan.java'):
             shutil.copy2(BENCH / name, pkg / name)
@@ -727,7 +734,9 @@ def source_checks() -> int:
         text = (BENCH / name).read_text(encoding='utf-8')
         ok(not re.search(r'import\s+(net\.minecraft|net\.minecraftforge|com\.verr1)', text), name + ' is pure')
     pilot = (SRC / 'ai/FighterAirPilot.java').read_text(encoding='utf-8')
-    ok('BenchAcm' not in pilot and 'radaraddon.bench' not in pilot, 'FighterAirPilot has no ACM hook (central hooks only)')
+    # 只许只读查询 BenchAcmGate（台架本局才为真）；计数/写表仍须走中央钩子
+    pilot_bench = re.sub(r'com\.yourname\.radaraddon\.bench\.BenchAcmGate\.(watches|armed|holdWeapons)\(', '', pilot)
+    ok('BenchAcm' not in pilot_bench and 'radaraddon.bench' not in pilot_bench, 'FighterAirPilot has no ACM hook (central hooks only; read-only BenchAcmGate queries allowed)')
     hooks = (BENCH / 'BenchAcmHooks.java').read_text(encoding='utf-8')
     body = hooks[hooks.index('public static void onJoin'):]
     first = body.split('{', 1)[1].strip().splitlines()[0].strip()

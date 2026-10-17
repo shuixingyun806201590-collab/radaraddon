@@ -238,7 +238,8 @@ def guards():
     others = [p.name for p in MAN.glob('*.java') if p.name != 'AcmManeuverBrain.java' and 'AcmUnits' in read(p)]
     if man.count('AcmUnits.toPerTick(') < 2 or 'AcmUnits.toPerSecond(self.speed)' not in man or others:
         fail('maneuver layer must convert contract units only in AcmManeuverBrain (found also in %s)' % others)
-    if '.lastSeenTick' in man:
+    # lastSeenTick 只许当航迹年龄用（senseOf 的 age）；与速度分量同式出现 = 二次外推
+    if re.search(r'lastSeenTick[^;]*\bv[xyz]\b|\bv[xyz]\b[^;]*lastSeenTick', man):
         fail('AcmManeuverBrain must not re-extrapolate contacts from lastSeenTick (already extrapolated)')
     for name in ('AcmSelf', 'AcmContact', 'AcmCommand'):
         if 'blocks/TICK' not in read(ACM / (name + '.java')):

@@ -480,7 +480,11 @@ public final class AcmBrain {
 	}
 
 	// #region agent log
+	/** 纯类不引用 debug 包；与 DebugProbe.ON 同一系统属性。 */
+	private static final boolean DEBUG_PROBE = Boolean.getBoolean("radaraddon.debugProbe");
+
 	private void dbgM39(AcmSelf self, AcmThreatView v, AcmDefenseChoice c, String hyp) {
+		if (!DEBUG_PROBE) return;
 		try {
 			String json = "{\"sessionId\":\"a1aecd\",\"runId\":\"m39\",\"hypothesisId\":\"" + hyp
 					+ "\",\"location\":\"AcmBrain.defend\",\"message\":\"m39\""
@@ -490,7 +494,7 @@ public final class AcmBrain {
 					+ ",\"ttg\":" + (v == null || Double.isNaN(v.timeToGo) ? -1.0 : v.timeToGo)
 					+ ",\"range\":" + (v == null || Double.isNaN(v.range) ? -1.0 : v.range)
 					+ ",\"radar\":" + (v != null && v.radarGuided) + ",\"y\":" + self.y + "}}\n";
-			java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
+			if (DEBUG_PROBE) java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
 					java.nio.charset.StandardCharsets.UTF_8,
 					java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
 		} catch (Throwable ignored) {
@@ -498,6 +502,7 @@ public final class AcmBrain {
 	}
 
 	private void dbgBeam(AcmSelf self, AcmThreatView v, AcmDefenseChoice c, String hyp) {
+		if (!DEBUG_PROBE) return;
 		try {
 			double ang = 0.0;
 			if (v != null && v.hasBearing()) {
@@ -512,7 +517,7 @@ public final class AcmBrain {
 					+ ",\"ttg\":" + (v == null || Double.isNaN(v.timeToGo) ? -1.0 : v.timeToGo)
 					+ ",\"range\":" + (v == null || Double.isNaN(v.range) ? -1.0 : v.range)
 					+ ",\"radar\":" + (v != null && v.radarGuided) + ",\"y\":" + self.y + "}}\n";
-			java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
+			if (DEBUG_PROBE) java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
 					java.nio.charset.StandardCharsets.UTF_8,
 					java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
 		} catch (Throwable ignored) {
