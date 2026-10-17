@@ -11,6 +11,8 @@ import java.util.List;
 import java.util.UUID;
 import java.util.function.Supplier;
 import com.yourname.radaraddon.block.entity.MissileWarningTrack;
+import com.yourname.radaraddon.aps.EcsSensorState;
+import com.yourname.radaraddon.aps.EcsRadarMemory;
 
 public class MissileWarningDataPacket {
     public final BlockPos pos;
@@ -21,18 +23,37 @@ public class MissileWarningDataPacket {
     public final int readyRounds;
     public final int readyCells;
     public final boolean powered;
+    public final EcsSensorState sensorState;
+    public final BlockPos antenna;
+    public final String callsign;
+    public final Vec3 antennaOrigin;
+    public final float effectiveRange, heading;
 
     public MissileWarningDataPacket(BlockPos pos, Vec3 radarWorldPos,
                                     List<MissileWarningTrack> tracks, int radius,
                                     int apsMode, int readyRounds, int readyCells, boolean powered) {
+        this(pos, radarWorldPos, tracks, radius, apsMode, readyRounds, readyCells, powered,
+                EcsSensorState.UNBOUND, null, "", radarWorldPos, 0, 0);
+    }
+
+    public MissileWarningDataPacket(BlockPos pos, Vec3 radarWorldPos, List<MissileWarningTrack> tracks, int radius,
+                                    int apsMode, int readyRounds, int readyCells, boolean powered,
+                                    EcsSensorState state, BlockPos antenna, String callsign, Vec3 antennaOrigin,
+                                    float effectiveRange, float heading) {
         this.pos = pos;
         this.radarWorldPos = radarWorldPos;
-        this.tracks = tracks != null ? tracks : List.of();
+        this.tracks = tracks == null ? List.of() : List.copyOf(tracks.subList(0, Math.min(EcsRadarMemory.CAP, tracks.size())));
         this.radius = radius;
         this.apsMode = apsMode;
         this.readyRounds = readyRounds;
         this.readyCells = readyCells;
         this.powered = powered;
+        this.sensorState = state;
+        this.antenna = antenna;
+        this.callsign = callsign;
+        this.antennaOrigin = antennaOrigin;
+        this.effectiveRange = effectiveRange;
+        this.heading = heading;
     }
 
     public static void encode(MissileWarningDataPacket pkt, FriendlyByteBuf buf) {
@@ -45,6 +66,15 @@ public class MissileWarningDataPacket {
         buf.writeVarInt(pkt.readyRounds);
         buf.writeVarInt(pkt.readyCells);
         buf.writeBoolean(pkt.powered);
+        buf.writeByte(pkt.sensorState.ordinal());
+        buf.writeBoolean(pkt.antenna != null);
+        if (pkt.antenna != null) buf.writeBlockPos(pkt.antenna);
+        buf.writeUtf(pkt.callsign, 8);
+        buf.writeDouble(pkt.antennaOrigin.x);
+        buf.writeDouble(pkt.antennaOrigin.y);
+        buf.writeDouble(pkt.antennaOrigin.z);
+        buf.writeFloat(pkt.effectiveRange);
+        buf.writeFloat(pkt.heading);
         buf.writeVarInt(pkt.tracks.size());
         for (var t : pkt.tracks) {
             buf.writeUUID(t.id());
@@ -60,6 +90,7 @@ public class MissileWarningDataPacket {
             buf.writeBoolean(t.closing());
             buf.writeFloat(t.cpaM());
             buf.writeByte(t.engStatus());
+            buf.writeVarInt(t.ageTicks());
         }
     }
 
@@ -71,7 +102,18 @@ public class MissileWarningDataPacket {
         int readyRounds = buf.readVarInt();
         int readyCells = buf.readVarInt();
         boolean powered = buf.readBoolean();
+        EcsSensorState state = EcsSensorState.decode(buf.readUnsignedByte());
+        BlockPos antenna = buf.readBoolean() ? buf.readBlockPos() : null;
+        String callsign = buf.readUtf(8);
+        Vec3 origin = new Vec3(buf.readDouble(), buf.readDouble(), buf.readDouble());
+        float range = buf.readFloat(), heading = buf.readFloat();
+        if (!EcsRadarMemory.finite(radarWorldPos) || !EcsRadarMemory.finite(origin)
+                || !Float.isFinite(range) || range < 0 || range > 3000 || !Float.isFinite(heading)
+                || radius < 500 || radius > 3000 || readyRounds < 0 || readyCells < 0
+                || (apsMode & ~0x47) != 0 || (apsMode & 7) > 2)
+            throw new IllegalArgumentException("Invalid ECS frame");
         int count = buf.readVarInt();
+        if (count < 0 || count > EcsRadarMemory.CAP) throw new IllegalArgumentException("ECS track count");
         List<MissileWarningTrack> list = new ArrayList<>();
         for (int i = 0; i < count; i++) {
             UUID id = buf.readUUID();
@@ -83,9 +125,15 @@ public class MissileWarningDataPacket {
             boolean closing = buf.readBoolean();
             float cpa = buf.readFloat();
             byte eng = buf.readByte();
-            list.add(new MissileWarningTrack(id, p, v, dist, type, tti, closing, cpa, eng));
+            int age = buf.readVarInt();
+            if (!EcsRadarMemory.finite(p) || !EcsRadarMemory.finite(v) || !Double.isFinite(dist) || dist < 0
+                    || !Float.isFinite(tti) || !Float.isFinite(cpa) || cpa < 0 || eng < 0 || eng > 4
+                    || age < 0 || age > EcsRadarMemory.DISPLAY_AGE)
+                throw new IllegalArgumentException("Invalid ECS track");
+            list.add(new MissileWarningTrack(id, p, v, dist, type, tti, closing, cpa, eng, age));
         }
-        return new MissileWarningDataPacket(pos, radarWorldPos, list, radius, apsMode, readyRounds, readyCells, powered);
+        return new MissileWarningDataPacket(pos, radarWorldPos, list, radius, apsMode, readyRounds, readyCells, powered,
+                state, antenna, callsign, origin, range, heading);
     }
 
     public static void handle(MissileWarningDataPacket pkt, Supplier<NetworkEvent.Context> ctx) {

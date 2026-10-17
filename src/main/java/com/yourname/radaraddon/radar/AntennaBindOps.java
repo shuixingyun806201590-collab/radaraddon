@@ -28,7 +28,7 @@ public final class AntennaBindOps {
 
     public enum Mode { UNBIND, SHARE, EXCL }
 
-    public enum Kind { SEARCH, FCR, AIRBORNE }
+    public enum Kind { SEARCH, FCR, AIRBORNE, ECS }
 
     public enum Result {
         NONE((byte) 0, ""),
@@ -88,7 +88,7 @@ public final class AntennaBindOps {
             if (r != 0) return r;
         }
         if (sl == null || pos == null) return 0;
-        BlockEntity be = sl.getBlockEntity(pos);
+        BlockEntity be = com.yourname.radaraddon.world.ExistingBlockEntities.get(sl, pos);
         if (be instanceof SearchRadarBlockEntity s) return s.getIffCode();
         if (be instanceof TrackingRadarBlockEntity t) return t.getIffCode();
         return 0;
@@ -133,6 +133,7 @@ public final class AntennaBindOps {
 
     @Nullable
     public static Kind kindOf(BlockEntity be) {
+        if (be instanceof com.yourname.radaraddon.block.entity.MissileWarningBlockEntity) return Kind.ECS;
         if (be instanceof TrackingRadarBlockEntity) return Kind.FCR;
         if (be instanceof AirborneRadarBlockEntity) return Kind.AIRBORNE;
         if (be instanceof SearchRadarBlockEntity) return Kind.SEARCH;
@@ -141,17 +142,16 @@ public final class AntennaBindOps {
 
     public static Result apply(ServerPlayer player, BlockPos console, @Nullable BlockPos dish, Mode mode) {
         if (player == null || console == null || mode == null) return Result.NOT_FOUND;
-        if (!(player.level() instanceof ServerLevel sl)) return Result.NOT_FOUND;
-        BlockEntity be = sl.getBlockEntity(console);
+        BlockEntity be = com.yourname.radaraddon.world.ExistingBlockEntities.sensorFor(player, console);
+        if (be == null || !(be.getLevel() instanceof ServerLevel sl)) return Result.NOT_FOUND;
         Kind kind = kindOf(be);
         if (kind == null) return Result.NOT_FOUND;
 
         BlockPos current = boundOf(be);
         if (mode == Mode.UNBIND) {
-            BlockPos target = dish != null ? dish : current;
+            BlockPos target = current;
             if (target != null) {
-                RadarAntennaBlockEntity ant = AntennaIndex.get(sl, target);
-                if (ant != null) ant.unbindConsole(console);
+                AntennaIndex.releaseConsole(sl, target, console);
             }
             setBind(be, null, false);
             pushConsole(sl, be);
@@ -175,8 +175,8 @@ public final class AntennaBindOps {
 
     public static Result applyByCallsign(ServerPlayer player, BlockPos console, String code, Mode mode) {
         if (player == null || console == null || mode == null || mode == Mode.UNBIND) return Result.NOT_FOUND;
-        if (!(player.level() instanceof ServerLevel sl)) return Result.NOT_FOUND;
-        BlockEntity be = sl.getBlockEntity(console);
+        BlockEntity be = com.yourname.radaraddon.world.ExistingBlockEntities.sensorFor(player, console);
+        if (be == null || !(be.getLevel() instanceof ServerLevel sl)) return Result.NOT_FOUND;
         Kind kind = kindOf(be);
         if (kind == null) return Result.NOT_FOUND;
         BlockPos dish = AntennaIndex.findPosByCallsign(sl, code);
@@ -206,7 +206,7 @@ public final class AntennaBindOps {
             }
             BlockPos console = be.getBlockPos();
             if (current != null && !current.equals(dish)) {
-                RadarAntennaBlockEntity old = AntennaIndex.get(sl, current);
+                RadarAntennaBlockEntity old = AntennaIndex.getIfPresent(sl, current);
                 if (old != null) old.unbindConsole(console);
             }
             setBind(be, dish.immutable(), mode == Mode.EXCL);
@@ -214,16 +214,12 @@ public final class AntennaBindOps {
             syncDirectory(sl, console, kind, Result.OK);
             return Result.OK;
         }
-        RadarAntennaBlockEntity ant = AntennaIndex.get(sl, dish);
+        RadarAntennaBlockEntity ant = AntennaIndex.getIfPresent(sl, dish);
         if (ant == null) {
             syncDirectory(sl, be.getBlockPos(), kind, Result.LOST);
             return Result.LOST;
         }
         BlockPos console = be.getBlockPos();
-        if (current != null && !current.equals(dish)) {
-            RadarAntennaBlockEntity old = AntennaIndex.get(sl, current);
-            if (old != null) old.unbindConsole(console);
-        }
         boolean ok = mode == Mode.EXCL
                 ? ant.tryExclusive(console, kind)
                 : ant.tryShare(console);
@@ -231,6 +227,7 @@ public final class AntennaBindOps {
             syncDirectory(sl, console, kind, Result.BUSY);
             return Result.BUSY;
         }
+        if (current != null && !current.equals(dish)) AntennaIndex.releaseConsole(sl, current, console);
         setBind(be, dish.immutable(), mode == Mode.EXCL);
         pushConsole(sl, be);
         syncDirectory(sl, console, kind, Result.OK);
@@ -240,7 +237,7 @@ public final class AntennaBindOps {
     public static Result setCallsign(ServerPlayer player, BlockPos console, BlockPos dish, String raw) {
         if (player == null || console == null || dish == null) return Result.NOT_FOUND;
         if (!(player.level() instanceof ServerLevel sl)) return Result.NOT_FOUND;
-        Kind kind = kindOf(sl.getBlockEntity(console));
+        Kind kind = kindOf(com.yourname.radaraddon.world.ExistingBlockEntities.get(sl, console));
         if (kind == null) return Result.NOT_FOUND;
         if (!AntennaIndex.inWorldRange(sl, console, dish)) {
             syncDirectory(sl, console, kind, Result.DENY_RANGE);
@@ -250,7 +247,7 @@ public final class AntennaBindOps {
             syncDirectory(sl, console, kind, Result.DENY_IFF);
             return Result.DENY_IFF;
         }
-        RadarAntennaBlockEntity ant = AntennaIndex.get(sl, dish);
+        RadarAntennaBlockEntity ant = AntennaIndex.getIfPresent(sl, dish);
         AesaArrayBlockEntity aesa = AntennaIndex.getAesaIfPresent(sl, dish);
         if (ant == null && aesa == null) {
             syncDirectory(sl, console, kind, Result.LOST);
@@ -288,7 +285,7 @@ public final class AntennaBindOps {
                         || !AntennaIndex.inBindRange(sl, console, bound)
                         || !iffAllows(sl, console, bound, null);
             } else {
-                RadarAntennaBlockEntity ant = AntennaIndex.get(sl, bound);
+                RadarAntennaBlockEntity ant = AntennaIndex.getIfPresent(sl, bound);
                 lost = ant == null
                         || !AntennaIndex.inBindRange(sl, console, bound)
                         || !iffAllows(sl, console, bound, null)
@@ -360,7 +357,7 @@ public final class AntennaBindOps {
                         remoteOk));
                 if (!remoteOk) lost = true;
             } else {
-                RadarAntennaBlockEntity ant = AntennaIndex.get(sl, bound);
+                RadarAntennaBlockEntity ant = AntennaIndex.getIfPresent(sl, bound);
                 double dist = AntennaIndex.worldDist(sl, console, bound);
                 boolean remoteOk = ant != null && !lost && dist <= AntennaIndex.REMOTE_RANGE;
                 byte drive = 0;
@@ -407,6 +404,7 @@ public final class AntennaBindOps {
 
     @Nullable
     private static BlockPos boundOf(BlockEntity be) {
+        if (be instanceof com.yourname.radaraddon.block.entity.MissileWarningBlockEntity e) return e.getBoundAntennaPos();
         if (be instanceof SearchRadarBlockEntity s) return s.getBoundAntennaPos();
         if (be instanceof TrackingRadarBlockEntity t) return t.getBoundAntennaPos();
         if (be instanceof AirborneRadarBlockEntity a) return a.getBoundAntennaPos();
@@ -414,6 +412,7 @@ public final class AntennaBindOps {
     }
 
     private static boolean exclusiveOf(BlockEntity be) {
+        if (be instanceof com.yourname.radaraddon.block.entity.MissileWarningBlockEntity e) return e.isAntennaExclusive();
         if (be instanceof SearchRadarBlockEntity s) return s.isAntennaExclusive();
         if (be instanceof TrackingRadarBlockEntity t) return t.isAntennaExclusive();
         if (be instanceof AirborneRadarBlockEntity a) return a.isAntennaExclusive();
@@ -421,7 +420,8 @@ public final class AntennaBindOps {
     }
 
     private static void setBind(BlockEntity be, @Nullable BlockPos dish, boolean exclusive) {
-        if (be instanceof SearchRadarBlockEntity s) s.setAntennaBind(dish, exclusive);
+        if (be instanceof com.yourname.radaraddon.block.entity.MissileWarningBlockEntity e) e.setAntennaBind(dish, exclusive);
+        else if (be instanceof SearchRadarBlockEntity s) s.setAntennaBind(dish, exclusive);
         else if (be instanceof TrackingRadarBlockEntity t) t.setAntennaBind(dish, exclusive);
         else if (be instanceof AirborneRadarBlockEntity a) a.setAntennaBind(dish, exclusive);
     }

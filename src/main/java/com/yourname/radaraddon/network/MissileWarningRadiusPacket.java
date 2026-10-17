@@ -31,8 +31,7 @@ public class MissileWarningRadiusPacket {
             var sender = ctx.get().getSender();
             if (sender == null || pkt.radius < 500 || pkt.radius > 3000) return;
             if (!NetworkGuards.allowSensorC2S(sender, pkt.pos)) return;
-            BlockEntity be = com.yourname.radaraddon.world.ExistingBlockEntities.sensorAt(
-                    sender.serverLevel(), pkt.pos);
+            BlockEntity be = com.yourname.radaraddon.world.ExistingBlockEntities.sensorFor(sender, pkt.pos);
             if (be instanceof MissileWarningBlockEntity radar) {
                 radar.setSearchRadius(pkt.radius);
             }

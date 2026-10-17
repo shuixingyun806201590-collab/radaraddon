@@ -304,6 +304,13 @@ public final class AntennaIndex {
     public static RadarAntennaBlockEntity findForConsole(Level level, BlockPos console) {
         if (level == null || console == null) return null;
         BlockPos bound = boundOf(level, console);
+        if (existingBlockEntity(level, console) instanceof com.yourname.radaraddon.block.entity.MissileWarningBlockEntity) {
+            if (bound == null) return null;
+            RadarAntennaBlockEntity ant = getIfPresent(level, bound);
+            return ant != null && inBindRange(level, console, bound) && iffOk(level, console, bound)
+                    && (!ant.isExclusive() || ant.isOwner(console))
+                    && (ant.isOwner(console) || ant.isShareUser(console)) ? ant : null;
+        }
         long sid = ScanContext.ownShipId(level, console);
         return findAssignedOrAuto(level, console, bound, sid);
     }
@@ -312,6 +319,7 @@ public final class AntennaIndex {
     public static BlockPos boundOf(Level level, BlockPos console) {
         if (level == null || console == null) return null;
         BlockEntity be = existingBlockEntity(level, console);
+        if (be instanceof com.yourname.radaraddon.block.entity.MissileWarningBlockEntity e) return e.getBoundAntennaPos();
         if (be instanceof SearchRadarBlockEntity s) return s.getBoundAntennaPos();
         if (be instanceof TrackingRadarBlockEntity t) return t.getBoundAntennaPos();
         if (be instanceof com.yourname.radaraddon.block.entity.AirborneRadarBlockEntity a) {
