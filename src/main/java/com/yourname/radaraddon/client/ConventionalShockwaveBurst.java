@@ -10,7 +10,7 @@ public record ConventionalShockwaveBurst(Vec3 origin, long born, double power,
     public double radius(){return 10+power*1.4+power*power*.022;}
     public double frontLife(){return 14+strength()*16;}
     public double surfaceDelay(){return medium==WATER&&Double.isFinite(surfaceY)?Math.max(0,surfaceY-origin.y)*.16:0;}
-    public double dustLife(){return 50+strength()*70;}
+    public double dustLife(){return 200+strength()*60;}
     public double life(){return dustLife()+surfaceDelay();}
     public double front(double age){return radius()*(1-Math.pow(1-clamp(age/frontLife()),2.1));}
     public double dust(double age){return radius()*.72*(1-Math.exp(-3.6*clamp(age/dustLife())));}

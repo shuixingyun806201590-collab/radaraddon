@@ -11,7 +11,6 @@ import net.minecraft.client.ParticleStatus;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
@@ -29,11 +28,11 @@ import java.util.List;
 /** Bounded client-only conventional wavefronts. Never spawns a gameplay entity or loads terrain. */
 @Mod.EventBusSubscriber(modid=RadarAddonMod.MOD_ID,value=Dist.CLIENT)
 public final class ConventionalShockwave {
-    private static final ResourceLocation MIST=new ResourceLocation(RadarAddonMod.MOD_ID,"textures/fx/shockwave_mist.png");
     private static final ImmediateMeshGuard MESH=new ImmediateMeshGuard("conventionalShockwave",262144);
     private static final List<ConventionalShockwaveBurst> BURSTS=new ArrayList<>();
     private static final List<ConventionalShockwavePuff> PUFFS=new ArrayList<>();
     private static final List<ConventionalShockwaveBurst> VISIBLE=new ArrayList<>();
+    private static final List<ConventionalShockwaveBurst> WATER_PENDING=new ArrayList<>();
     private static ClientLevel world;
     private static long errorsAt;
     private ConventionalShockwave(){}
@@ -42,7 +41,7 @@ public final class ConventionalShockwave {
         if(next!=world){clear();world=next;}return world!=null;
     }
     public static void clear(){
-        BURSTS.clear();VISIBLE.clear();PUFFS.clear();world=null;
+        BURSTS.clear();VISIBLE.clear();PUFFS.clear();WATER_PENDING.clear();ConventionalDebris.clear();world=null;
         if(RenderSystem.isOnRenderThread())ConventionalShockwaveScene.release();
         else RenderSystem.recordRenderCall(ConventionalShockwaveScene::release);
     }
@@ -53,7 +52,7 @@ public final class ConventionalShockwave {
     public static void spawn(double x,double y,double z,double power){
         if(!world()||!Double.isFinite(x)||!Double.isFinite(y)||!Double.isFinite(z)||!Double.isFinite(power)||power<=0)return;
         Vec3 at=new Vec3(x,y,z),camera=Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-        if(at.distanceToSqr(camera)>1200*1200)return;
+        if(at.distanceToSqr(camera)>1200*1200||BURSTS.size()>=48)return;
         long now=world.getGameTime();
         for(var b:BURSTS)if(now-b.born()<=2&&at.distanceToSqr(b.origin())<.25)return;
         int medium=ConventionalShockwaveBurst.AIR;double surface=Double.NaN;
@@ -89,18 +88,27 @@ public final class ConventionalShockwave {
             int block=world.getBrightness(net.minecraft.world.level.LightLayer.BLOCK,pos);
             light=.3f+.7f*Math.max(sky,block)/15f;
         }
-        if(BURSTS.size()>=48)BURSTS.remove(0);
-        BURSTS.add(new ConventionalShockwaveBurst(at,now,Math.max(1,Math.min(36,power)),medium,surface,light,
-                Double.doubleToLongBits(x)^Long.rotateLeft(Double.doubleToLongBits(z),23)^now));
+        var burst=new ConventionalShockwaveBurst(at,now,Math.max(1,Math.min(36,power)),medium,surface,light,
+                Double.doubleToLongBits(x)^Long.rotateLeft(Double.doubleToLongBits(z),23)^now);
+        BURSTS.add(burst);
+        if(at.distanceToSqr(camera)<360*360){
+            ConventionalDebris.spawn(burst,Minecraft.getInstance().options.particles().get()==ParticleStatus.MINIMAL);
+            if(medium==ConventionalShockwaveBurst.WATER)WATER_PENDING.add(burst);
+        }
     }
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent e){
         if(e.phase!=TickEvent.Phase.END||!world()||Minecraft.getInstance().isPaused())return;
         BURSTS.removeIf(b->world.getGameTime()-b.born()>b.life());
+        WATER_PENDING.removeIf(b->{
+            if(world.getGameTime()-b.born()<b.surfaceDelay())return false;
+            ConventionalDebris.water(b,Minecraft.getInstance().options.particles().get()==ParticleStatus.MINIMAL);return true;
+        });
+        ConventionalDebris.tick(world);
     }
     @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut e){clear();}
     @SubscribeEvent public static void unload(LevelEvent.Unload e){if(e.getLevel()==world)clear();}
     @SubscribeEvent public static void render(RenderLevelStageEvent e){
-        if(e.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES||!world()||BURSTS.isEmpty()||!MESH.tryEnter())return;
+        if(e.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES||!world()||(BURSTS.isEmpty()&&ConventionalDebris.isEmpty())||!MESH.tryEnter())return;
         var pose=e.getPoseStack();pose.pushPose();
         try{
             var mc=Minecraft.getInstance();Vec3 camera=e.getCamera().getPosition();
@@ -135,16 +143,25 @@ public final class ConventionalShockwave {
                 float range=(float)ConventionalShockwaveBurst.clamp((1200-distance)/180);
                 int detail=minimal||distance>180?24:48;
                 ConventionalShockwaveMesh.front(out,pose.last().pose(),b,camera,age,detail,range);
-                ConventionalShockwaveMesh.fragments(out,pose.last().pose(),b,camera,right,up,age,minimal||distance>180,range);
                 ConventionalShockwaveMesh.puffs(PUFFS,b,camera,age,detail,range);
             }
+            ConventionalDebris.render(out,pose.last().pose(),camera,right,up,e.getPartialTick(),PUFFS);
             MESH.drawIfBuilding();
             PUFFS.sort(Comparator.comparingDouble((ConventionalShockwavePuff p)->p.at().lengthSqr()).reversed());
             RenderSystem.setShader(ConventionalShockwaveShaders.dust()!=null
                     ?ConventionalShockwaveShaders::dust:GameRenderer::getPositionTexColorShader);
-            RenderSystem.setShaderTexture(0,MIST);
+            if(ConventionalShockwaveShaders.dust()!=null){
+                out=MESH.begin(VertexFormat.Mode.TRIANGLES,DefaultVertexFormat.POSITION_TEX_COLOR);
+                for(var b:VISIBLE){
+                    double distance=b.origin().distanceTo(camera);
+                    ConventionalCloudRingMesh.draw(out,pose.last().pose(),b,camera,now-b.born(),
+                            minimal||distance>180?24:48,(float)ConventionalShockwaveBurst.clamp((1200-distance)/180));
+                }
+                MESH.drawIfBuilding();
+            }
             out=MESH.begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_TEX_COLOR);
-            for(var p:PUFFS)ConventionalShockwaveMesh.puff(out,pose.last().pose(),p,right,up);
+            if(ConventionalShockwaveShaders.dust()!=null)
+                for(var p:PUFFS)ConventionalShockwaveMesh.puff(out,pose.last().pose(),p,right,up);
             MESH.drawIfBuilding();
         }catch(RuntimeException ex){
             MESH.discardQuiet();long now=System.currentTimeMillis();
