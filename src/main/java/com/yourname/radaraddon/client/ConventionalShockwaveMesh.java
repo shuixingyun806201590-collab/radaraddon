@@ -33,14 +33,17 @@ public final class ConventionalShockwaveMesh {
     }
     private static void refractVertex(BufferBuilder out,Matrix4f mat,Vec3 center,double r,double vertical,
             double a,double p,double envelope,float range,double pixels,Vec3 right,Vec3 up){
-        Vec3 normal=new Vec3(Math.cos(a)*Math.cos(p),Math.sin(p)/vertical,Math.sin(a)*Math.cos(p)).normalize();
-        Vec3 pos=center.add(Math.cos(a)*Math.cos(p)*r,Math.sin(p)*r*vertical,Math.sin(a)*Math.cos(p)*r);
-        double facing=normal.dot(pos.normalize());
+        // Scalar math in this hot loop avoids four temporary vectors for every shell vertex.
+        double nx=Math.cos(a)*Math.cos(p),ny=Math.sin(p)/vertical,nz=Math.sin(a)*Math.cos(p);
+        double invNormal=1/Math.sqrt(nx*nx+ny*ny+nz*nz);
+        double px=center.x+nx*r,py=center.y+Math.sin(p)*r*vertical,pz=center.z+nz*r;
+        double facing=(nx*px+ny*py+nz*pz)*invNormal/Math.max(1e-6,Math.sqrt(px*px+py*py+pz*pz));
         // Only the camera-facing surface: rear triangles must not undo previous distortion.
         double rim=facing>0?0:Math.pow(1-Math.abs(facing),2.4);
         float alpha=(float)(envelope*rim*.92*range);
-        out.vertex(mat,(float)pos.x,(float)pos.y,(float)pos.z)
-                .uv((float)(normal.dot(right)*pixels*envelope),(float)(normal.dot(up)*pixels*envelope))
+        out.vertex(mat,(float)px,(float)py,(float)pz)
+                .uv((float)((nx*right.x+ny*right.y+nz*right.z)*invNormal*pixels*envelope),
+                    (float)((nx*up.x+ny*up.y+nz*up.z)*invNormal*pixels*envelope))
                 .color(.85f,.9f,.93f,alpha).endVertex();
     }
     public static void front(BufferBuilder out,Matrix4f mat,ConventionalShockwaveBurst b,Vec3 camera,
@@ -62,8 +65,8 @@ public final class ConventionalShockwaveMesh {
     private static void ring(BufferBuilder out,Matrix4f mat,Vec3 center,double a,double r,double w,
             double lane,float alpha,boolean water){
         double radius=r*(1+.012*Math.sin(a*11)+.007*Math.sin(a*23))+w*lane;
-        color(out,mat,center.add(Math.cos(a)*radius,.035,Math.sin(a)*radius),
-                water?.75f:.83f,water?.88f:.79f,water?.94f:.67f,(float)(alpha*(1-Math.abs(lane))));
+        out.vertex(mat,(float)(center.x+Math.cos(a)*radius),(float)(center.y+.035),(float)(center.z+Math.sin(a)*radius))
+                .color(water?.75f:.83f,water?.88f:.79f,water?.94f:.67f,(float)(alpha*(1-Math.abs(lane)))).endVertex();
     }
     public static void puffs(List<ConventionalShockwavePuff> out,ConventionalShockwaveBurst b,
             Vec3 camera,double age,int steps,float range){
