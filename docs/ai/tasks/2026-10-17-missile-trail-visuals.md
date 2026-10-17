@@ -15,6 +15,12 @@
 - 既有 munition 注册0/1不变，添加2=MunitionTrailPacket，协议7→8，与部署树现有v8字节布局一致；不改主/fleet通道，未导入其他未提交协议改动。
 
 ## 待验与合并说明
-- 编译已通过首轮；完整封存结果随后补充。依用户不用测试，不跑自动化/游戏，不声明画面或帧率已实测。
+- 编译通过；依用户不用测试，不跑自动化/游戏，不声明画面或帧率已实测。
 - 游戏待验：近/远、侧看/沿弹轴看、垂发转弯、掉帧/断包、熄火/爆炸余烟、多人/跨维度、最少粒子、透明水面、ImmediatelyFast/光影、多弹齐射。
 - 集成到 D:/5-deploy 时保留本版同名尾烟类，MunitionNetwork 保持 v8/消息2，ServerEvents 在索引刷新后仅调用一次 publisher，客户端仅 installTrail 一次。该树已有未提交同名文件，不能盲目整树覆盖或直接覆盖运行 jar。
+
+## 构建交付
+- 源码 `7c4a4f8fe5e1`；完整 reobfJar --offline 成功（1分52秒），含编译与 AES-GCM sealCores；使用该基线正常封存工具，没有使用旧版封存覆盖。
+- jar 59381534 字节；SHA-256 `d5556b513386d92e13256e6f7c294b0d63afb862848c01bd4ab726fffeba4c74`；内嵌 commit=7c4a4f8fe5e1、dirty=false。f/r/p.dat齐全，无Work.class，尾烟渲染/发布/数据包类齐全。
+- 候选 D:/5-missile-trails/build/release-candidates/missile-trails-7c4a4f8f/early-warning-1.0.0.jar，仅供整合者核对；不是当前部署树全部脏改的替代包。
+- git diff --check、文档预算/链接检查通过；GitHub 分支 feat/missile-trail-visuals。未合整合线、未覆盖三包、专服未同步，游戏/光影/帧率待验。
