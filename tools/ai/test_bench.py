@@ -32,6 +32,8 @@ PURE = [
     # PL004-W3 纯类
     'BenchShipSpec.java', 'BenchW3Csv.java', 'BenchRadiatingWindow.java',
     'BenchShotCounter.java', 'BenchShotKind.java',
+    # ACM 训练：内联单位 / duel 参数（纯类）
+    'BenchInline.java', 'BenchInlineUnits.java', 'BenchDuelArgs.java',
 ]
 W3_PURE = ['BenchShipSpec.java', 'BenchW3Csv.java', 'BenchRadiatingWindow.java',
            'BenchShotCounter.java', 'BenchShotKind.java']
@@ -47,6 +49,10 @@ MUTATIONS = [
      '} else if (samples > 0 && last) {',
      '} else {',
      'window silent windows 2'),
+    ('duel ignores 1v1/2v2', 'BenchScenario.java',
+     'BenchScenario s = withUnits(List.of(new BenchUnitSpec(blueUnit, perSide)),',
+     'BenchScenario s = withUnits(List.of(new BenchUnitSpec(blueUnit, 2)),',
+     'duel 1v1: one per side, scenario rounds/seed'),
 ]
 
 
@@ -105,6 +111,10 @@ public class Harness {
     w3Stats();
     w3ShotCounter();
     w3TallyTicks();
+    // ---- ACM 训练：内联单位 / duel ----
+    inlineUnitsParse();
+    inlineOverride();
+    duelCounts();
     System.out.println("ALL PASS " + pass);
   }
 
@@ -277,6 +287,65 @@ public class Harness {
     BenchScenario r = s.withRun(3, 7L);
     check(r.rounds() == 3 && r.seedBase() == 7L && r.red().equals(s.red()) && r.blue().equals(s.blue())
         && r.fightTicks() == s.fightTicks(), "run <id> 3 7 overrides only rounds/seedBase");
+  }
+
+  static boolean throwsIae(Runnable r) {
+    try { r.run(); return false; } catch (IllegalArgumentException e) { return true; }
+  }
+
+  static void inlineUnitsParse() {
+    List<BenchUnitSpec> u = BenchInline.units("taov:foo*2");
+    check(u.size() == 1 && u.get(0).unit().equals("taov:foo") && u.get(0).count() == 2, "inline taov:foo*2");
+    List<BenchUnitSpec> m = BenchInline.units("taov:a*1;taov:b");
+    check(m.size() == 2 && m.get(1).unit().equals("taov:b") && m.get(1).count() == 1, "inline a*1;b (count defaults 1)");
+    check(throwsIae(() -> BenchInline.units("unset")), "inline unset rejected");
+    check(throwsIae(() -> BenchInline.units("taov:foo*0")), "inline count 0 rejected");
+    check(throwsIae(() -> BenchInline.units("taov:foo*x")), "inline bad count rejected");
+    check(throwsIae(() -> BenchInline.units("*2")), "inline empty unit rejected");
+    BenchInlineUnits none = BenchInline.sides("");
+    check(none.blue() == null && none.red() == null, "no inline units -> scenario file units");
+    BenchInlineUnits one = BenchInline.sides("taov:a*2");
+    check(one.blue().get(0).count() == 2 && one.red() == null, "blue only inline; red from file");
+    BenchInlineUnits two = BenchInline.sides("  taov:a*2   taov:b*1 ");
+    check(two.red().get(0).unit().equals("taov:b"), "blue + red inline");
+    check(throwsIae(() -> BenchInline.sides("a b c")), "three unit words rejected");
+  }
+
+  static void inlineOverride() throws Exception {
+    BenchScenario s1 = BenchScenario.parse(Paths.get("src/radaraddon/bench/s1_2v2_fighter.properties"));
+    check(s1.unitsUnset(), "repo s1 units still unset (inline is how to fill them per run)");
+    BenchInlineUnits u = BenchInline.sides("taov:f1*2 taov:f2*2");
+    BenchScenario r = s1.withRun(3, 77L).withUnits(u.blue(), u.red());
+    check(!r.unitsUnset() && r.rounds() == 3 && r.seedBase() == 77L && r.craftCount() == 4,
+        "run s1 3 77 taov:f1*2 taov:f2*2 fills units for this run");
+    check(r.blue().ox() == s1.blue().ox() && r.red().headingDeg() == s1.red().headingDeg()
+        && r.blue().iff() == s1.blue().iff() && r.fightTicks() == s1.fightTicks(), "inline keeps geometry/iff/timing");
+    BenchScenario half = s1.withUnits(BenchInline.units("taov:f1"), null);
+    check(half.unitsUnset() && !half.blue().unitsUnset() && half.red().unitsUnset(), "blue-only inline leaves red as in file");
+    BenchScenario again = BenchScenario.parse(Paths.get("src/radaraddon/bench/s1_2v2_fighter.properties"));
+    check(again.unitsUnset(), "inline override does not touch the scenario file");
+    check(s1.withUnits(null, null).equals(s1), "omitted inline args keep the scenario unchanged");
+  }
+
+  static void duelCounts() throws Exception {
+    BenchScenario base = BenchScenario.parse(Paths.get("src/radaraddon/bench/" + BenchInline.DUEL_BASE + ".properties"));
+    BenchDuelArgs a1 = BenchInline.duel("taov:f1 taov:f2 1v1");
+    BenchScenario d1 = base.duel(a1.blueUnit(), a1.redUnit(), a1.perSide(), a1.rounds(), a1.seed());
+    check(a1.perSide() == 1 && d1.craftCount() == 2 && d1.blue().units().get(0).count() == 1
+        && d1.red().units().get(0).unit().equals("taov:f2") && d1.id().equals("duel_1v1")
+        && d1.rounds() == base.rounds() && d1.seedBase() == base.seedBase(), "duel 1v1: one per side, scenario rounds/seed");
+    BenchDuelArgs a2 = BenchInline.duel("taov:f1 taov:f2 2v2 5 42");
+    BenchScenario d2 = base.duel(a2.blueUnit(), a2.redUnit(), a2.perSide(), a2.rounds(), a2.seed());
+    check(a2.perSide() == 2 && d2.craftCount() == 4 && d2.rounds() == 5 && d2.seedBase() == 42L
+        && d2.id().equals("duel_2v2"), "duel 2v2 5 42: two per side, rounds/seed from args");
+    check(d2.blue().ox() == base.blue().ox() && d2.red().oz() == base.red().oz()
+        && d2.blue().sx() == base.blue().sx() && d2.dimension().equals(base.dimension()), "duel uses s1_2v2_fighter geometry");
+    List<BenchCraftPose> poses = BenchSpawnPlan.plan(d1, 1);
+    check(poses.size() == 2, "duel 1v1 plans two spawns");
+    check(throwsIae(() -> BenchInline.duel("taov:f1 taov:f2 3v3")), "duel 3v3 rejected");
+    check(throwsIae(() -> BenchInline.duel("taov:f1*2 taov:f2 1v1")), "duel unit with *count rejected");
+    check(throwsIae(() -> BenchInline.duel("taov:f1 1v1")), "duel missing red unit rejected");
+    check(throwsIae(() -> BenchInline.duel("taov:f1 taov:f2 1v1 0")), "duel rounds 0 rejected");
   }
 
   static void w3WindowSeq() {
@@ -625,6 +694,21 @@ def source_checks() -> int:
     for name in W3_PURE:
         text = (BENCH / name).read_text(encoding='utf-8')
         ok(not re.search(r'import\s+(net\.minecraft|net\.minecraftforge|com\.verr1)', text), name + ' is pure')
+    cmds = (BENCH / 'BenchCommands.java').read_text(encoding='utf-8')
+    ok('Commands.literal("duel")' in cmds and cmds.count('StringArgumentType.greedyString()') == 3,
+       'BenchCommands: run/probe inline units + duel take a greedy tail')
+    probe = cmds[cmds.index('private static int probe('):]
+    ok(probe.index('base.withUnits(') < probe.index('base.unitsUnset()'),
+       'probe applies inline units before the unset check')
+    ok('.executes(c -> run(c.getSource(), "s1_2v2_fighter"))' in cmds and '.executes(c -> probe(c.getSource(), null))' in cmds,
+       'run/probe without args keep the old behaviour')
+    runner = (BENCH / 'BenchRunner.java').read_text(encoding='utf-8')
+    ok('public static synchronized String startDriven(' in runner and 'return start(server, operator, scene, null);' in runner,
+       'BenchRunner.start unchanged for plain runs; startDriven for training')
+    ok(runner.count('releaseAssigned();') == 2 and 'AcmGenomes.release(id)' in runner,
+       'per-ship genome assignments released at cleanup and session end')
+    begin = runner[runner.index('private void beginRound()'):runner.index('private void tickInner()')]
+    ok('ArenaTeamRegistry.isActive()' in begin, 'driven session stops before a new round when an arena match is active')
     kinds = EMITTER_KIND.read_text(encoding='utf-8')
     ok(re.search(r'\bJAMMER\b', kinds) is not None, 'RadiatingEmitterKind still has JAMMER (string match in BenchRadiatingWindow)')
     return n

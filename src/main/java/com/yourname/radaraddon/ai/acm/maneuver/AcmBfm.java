@@ -208,6 +208,11 @@ public final class AcmBfm {
 
 	/** 带滞回的选择：保持 MIN_HOLD_TICKS，候选连续 CONFIRM_TICKS 次才切；被咬时可提前切到急转。 */
 	public static int decide(AcmBfmState st, int want, long tick) {
+		return decide(st, want, tick, MIN_HOLD_TICKS, CONFIRM_TICKS);
+	}
+
+	/** 同上，滞回参数由调用方给（训练参数行 AcmGenome.BFM_MIN_HOLD / BFM_CONFIRM）。 */
+	public static int decide(AcmBfmState st, int want, long tick, long minHold, int confirm) {
 		if (st.mode == 0) {
 			st.mode = want;
 			st.since = tick;
@@ -228,7 +233,7 @@ public final class AcmBfm {
 		}
 		boolean urgent = want == BREAK && !defensive(st.mode);
 		long held = tick - st.since;
-		if ((held >= MIN_HOLD_TICKS || urgent) && st.pendingCount >= CONFIRM_TICKS) {
+		if ((held >= minHold || urgent) && st.pendingCount >= confirm) {
 			st.mode = want;
 			st.since = tick;
 			st.pending = 0;

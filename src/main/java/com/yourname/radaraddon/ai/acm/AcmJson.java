@@ -20,7 +20,7 @@ public final class AcmJson {
 
 	public static Object parse(String text) {
 		if (text == null) throw new IllegalArgumentException("null json");
-		AcmJson p = new AcmJson(text);
+		AcmJson p = new AcmJson(text.startsWith("﻿") ? text.substring(1) : text);
 		p.ws();
 		Object v = p.value();
 		p.ws();
@@ -148,5 +148,73 @@ public final class AcmJson {
 
 	private void expect(char c) {
 		if (next() != c) throw new IllegalArgumentException("expected " + c + " at " + (i - 1));
+	}
+
+	/** JSON string literal (ACM training files, tiers.json). */
+	public static String quote(String v) {
+		StringBuilder b = new StringBuilder("\"");
+		String t = v == null ? "" : v;
+		for (int k = 0; k < t.length(); k++) {
+			char c = t.charAt(k);
+			if (c == '"' || c == '\\') b.append('\\').append(c);
+			else if (c == '\n') b.append("\\n");
+			else if (c == '\r') b.append("\\r");
+			else if (c == '\t') b.append("\\t");
+			else if (c < 0x20) b.append(String.format(java.util.Locale.ROOT, "\\u%04x", (int) c));
+			else b.append(c);
+		}
+		return b.append('"').toString();
+	}
+
+	/**
+	 * Number text that parses back to the same double (resumed training must breed exactly what an uninterrupted
+	 * run would): integers without ".0", others via Double.toString (shortest round-trip form); non-finite -&gt; 0.
+	 */
+	public static String num(double x) {
+		if (!Double.isFinite(x)) return "0";
+		if (x == Math.rint(x) && Math.abs(x) < 1.0e15) return Long.toString((long) x);
+		return Double.toString(x);
+	}
+
+	/** Writes Map (string keys) / List / Number / String / Boolean / null as compact JSON. */
+	public static String write(Object v) {
+		StringBuilder b = new StringBuilder();
+		write(b, v);
+		return b.toString();
+	}
+
+	private static void write(StringBuilder b, Object v) {
+		if (v == null) {
+			b.append("null");
+		} else if (v instanceof String) {
+			b.append(quote((String) v));
+		} else if (v instanceof Boolean) {
+			b.append(v.toString());
+		} else if (v instanceof Long || v instanceof Integer) {
+			b.append(v.toString());
+		} else if (v instanceof Number) {
+			b.append(num(((Number) v).doubleValue()));
+		} else if (v instanceof Map) {
+			b.append('{');
+			boolean first = true;
+			for (Map.Entry<?, ?> e : ((Map<?, ?>) v).entrySet()) {
+				if (!first) b.append(',');
+				first = false;
+				b.append(quote(String.valueOf(e.getKey()))).append(':');
+				write(b, e.getValue());
+			}
+			b.append('}');
+		} else if (v instanceof List) {
+			b.append('[');
+			boolean first = true;
+			for (Object o : (List<?>) v) {
+				if (!first) b.append(',');
+				first = false;
+				write(b, o);
+			}
+			b.append(']');
+		} else {
+			b.append(quote(v.toString()));
+		}
 	}
 }

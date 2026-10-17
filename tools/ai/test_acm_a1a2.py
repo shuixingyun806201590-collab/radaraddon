@@ -44,6 +44,8 @@ PURE = [
     'AcmFireDecision', 'AcmFireControl', 'AcmBrainInput', 'AcmBrain',
     # PL-008 integration: unit contract, difficulty tier, virtual radar model, TAOV omega mapping.
     'AcmUnits', 'AcmTier', 'AcmRadarModel', 'AcmTurnLimit',
+    # ACM training: tunable genome, per-ship genome registry, tiers.json book.
+    'AcmGenome', 'AcmGenomes', 'AcmTierBook',
 ]
 # Minecraft-facing but compiled against the stubs below for the SavedData / toggle round trip.
 STUBBED = ['AcmSavedData', 'AcmToggle']
@@ -254,7 +256,9 @@ def fighter_guard():
         fail('tickAcm hook is not the single call between tickComposed and refreshAim')
     decl = body[body.find('private boolean tickAcm('):]
     first = decl[decl.find('{') + 1:].lstrip()
-    if not first.startswith('if (!AcmToggle.enabled(sl) || !acmEligible(sl, worldPosition, myId)) {'):
+    # ACM training (per-side ACM on/off in driven bench rounds) widened the toggle to the per-ship form;
+    # without a bench override AcmToggle.enabled(sl, myId) == AcmToggle.enabled(sl).
+    if not first.startswith('if (!AcmToggle.enabled(sl, myId) || !acmEligible(sl, worldPosition, myId)) {'):
         fail('tickAcm does not check the toggle first')
     if 'TaovAirFlightBridge.tickTakeover(sl, ship, cmd.dx, cmd.dy, cmd.dz, AcmUnits.toTaovSpeed(cmd.speed))' not in body:
         fail('ACM command not applied through TaovAirFlightBridge.tickTakeover with the AcmUnits actuator conversion')
@@ -271,11 +275,14 @@ def fighter_guard():
         return
     r = subprocess.run(['git', '-C', str(ROOT), 'diff', '-U0', base, '--', str(FIGHTER.relative_to(ROOT))],
                        capture_output=True, text=True)
-    removed = [l for l in r.stdout.splitlines() if l.startswith('-') and not l.startswith('---')]
+    # The only line allowed to change is the ACM hook's own toggle check (per-ship form, see above).
+    toggle_old = '-\t\tif (!AcmToggle.enabled(sl) || !acmEligible(sl, worldPosition, myId)) {'
+    removed = [l for l in r.stdout.splitlines() if l.startswith('-') and not l.startswith('---')
+               and l != toggle_old]
     added = [l[1:] for l in r.stdout.splitlines() if l.startswith('+') and not l.startswith('+++')]
     if removed:
         fail('FighterAirPilot lost lines vs integrate base (OFF path must be unchanged): ' + removed[0])
-    if added and not any('tickAcm' in l for l in added):
+    if added and not any('tickAcm' in l or 'AcmToggle.enabled(sl, myId)' in l for l in added):
         fail('FighterAirPilot diff does not contain the ACM hook')
     ok(f'FighterAirPilot: only additions vs {base[:8]} ({len(added)} lines), hook between tickComposed and refreshAim')
 

@@ -2,6 +2,8 @@ package com.yourname.radaraddon.ai.acm.maneuver;
 
 import com.yourname.radaraddon.ai.acm.AcmCommand;
 import com.yourname.radaraddon.ai.acm.AcmContact;
+import com.yourname.radaraddon.ai.acm.AcmGenome;
+import com.yourname.radaraddon.ai.acm.AcmGenomes;
 import com.yourname.radaraddon.ai.acm.AcmManeuverHook;
 import com.yourname.radaraddon.ai.acm.AcmManeuvers;
 import com.yourname.radaraddon.ai.acm.AcmSelf;
@@ -135,20 +137,31 @@ public final class AcmManeuverBrain implements AcmManeuverHook {
 		return board;
 	}
 
+	/** 该机生效的参数行（AcmGenomes：基准分配 &gt; tiers.json 难度档 &gt; null = 常量）。 */
+	public AcmGenome genome(long shipId) {
+		return memory(shipId).genome;
+	}
+
 	public AcmPilotMemory memory(long shipId) {
 		Long key = Long.valueOf(shipId);
 		AcmPilotMemory m = pilots.get(key);
+		AcmGenome g = AcmGenomes.effective(shipId, difficultyTier);
+		if (m != null && m.genome != g) {
+			// 参数行换了（基准换边 / tiers.json 重载）：按新参数重建性格与记忆。
+			pilots.remove(key);
+			m = null;
+		}
 		if (m == null) {
 			AcmPersona p = personas.get(key);
 			if (p == null) {
-				p = AcmPersona.generate(shipId, difficultyTier);
+				p = g != null ? AcmPersona.fromGenome(g, shipId, g.tier) : AcmPersona.generate(shipId, difficultyTier);
 			}
 			AcmEnergy en = baseEnergy(key);
 			Double cap = turnCaps.get(key);
 			if (en != null && cap != null) {
 				en = en.withMaxTurn(cap.doubleValue());
 			}
-			m = new AcmPilotMemory(shipId, p, en);
+			m = new AcmPilotMemory(shipId, p, en, g);
 			if (!personaEnabled) {
 				m.reaction.setDelay(0);
 			}
@@ -223,7 +236,9 @@ public final class AcmManeuverBrain implements AcmManeuverHook {
 			AcmVec tHead = AcmGeometry.heading(new AcmVec(target.nx, target.ny, target.nz), tVel);
 			AcmVec pred = AcmBvrTactics.predict(tPos, tVel, tick, tick);
 			double range = pos.distance(pred);
-			boolean wvr = m.wvr ? range < wvrRange * wvrExitFactor : range < wvrRange;
+			double wr = AcmGenome.value(m.genome, AcmGenome.BFM_WVR_RANGE, wvrRange);
+			double wx = AcmGenome.value(m.genome, AcmGenome.BFM_WVR_EXIT, wvrExitFactor);
+			boolean wvr = m.wvr ? range < wr * wx : range < wr;
 			m.wvr = wvr;
 			AcmVec fPos = pred;
 			AcmVec fVel = tVel;
@@ -258,7 +273,9 @@ public final class AcmManeuverBrain implements AcmManeuverHook {
 					boolean mistake = personaEnabled && per.mistake(tick, 1);
 					int desired = AcmBfm.desiredMode(rel0, v, fVel.length(), agl, en, per, m.bfm.mode,
 							m.bfm.age(tick), mistake);
-					want = AcmBfm.decide(m.bfm, desired, tick);
+					want = m.genome == null ? AcmBfm.decide(m.bfm, desired, tick)
+							: AcmBfm.decide(m.bfm, desired, tick, m.genome.ticks(AcmGenome.BFM_MIN_HOLD),
+									(int) m.genome.ticks(AcmGenome.BFM_CONFIRM));
 				} else {
 					m.bfm.mode = 0;
 					want = DECISION_SUPPORT;
@@ -286,7 +303,7 @@ public final class AcmManeuverBrain implements AcmManeuverHook {
 			} else {
 				boolean hotKnown = tHead != null && (target.radarTrack || target.datalink || target.visual);
 				steer = AcmBvrTactics.steer(m.bvr, pos, nose, v, tPos, tVel, tHead, target.uncertainty, hotKnown,
-						tick, tick, role.side, role.twoShip, role.altOffset, self.groundY, wvrRange, en, per);
+						tick, tick, role.side, role.twoShip, role.altOffset, self.groundY, wr, en, per);
 				engaged = true;
 			}
 		}
@@ -392,7 +409,7 @@ public final class AcmManeuverBrain implements AcmManeuverHook {
 			m.state = new AcmEnergyState(measured > 0.0 ? measured : en.vCorner);
 			m.state.maxTurnDeg = en.maxTurnRateDeg(m.state.speed);
 		} else if (measured > 0.0 && Math.abs(measured - m.state.speed) > syncTolerance) {
-			m.state.speed += (measured - m.state.speed) * syncGain;
+			m.state.speed += (measured - m.state.speed) * AcmGenome.value(m.genome, AcmGenome.SYNC_GAIN, syncGain);
 		}
 	}
 

@@ -1,5 +1,7 @@
 package com.yourname.radaraddon.ai.acm.maneuver;
 
+import com.yourname.radaraddon.ai.acm.AcmGenome;
+
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -98,6 +100,25 @@ public final class AcmPersona {
 		double mistake = 0.02 + 0.18 * (1.0 - skill) * unit(s, 11);
 		return new AcmPersona(shipId, t, skill, reaction, aim, aggression, discipline, risk, altBias, spdBias,
 				side, mistake);
+	}
+
+	/**
+	 * 训练/难度档参数行（AcmGenome 的性格字段）生成性格：反应、瞄准误差、激进、纪律、冒险、高度/速度偏置、失误率
+	 * 全取基因；偏好转弯侧仍按船号（与 generate 同一个种子位），skill 由反应拍数折算（只用于日志）。
+	 * AcmGenome.defaults() 的性格字段等于 {@link #neutral}（test_acm_train 检查）。
+	 */
+	public static AcmPersona fromGenome(AcmGenome g, long shipId, int tier) {
+		if (g == null) {
+			return generate(shipId, tier);
+		}
+		long s = mix(shipId * 0x9E3779B97F4A7C15L + 0x5DEECE66DL);
+		int side = unit(s, 10) < 0.5 ? -1 : 1;
+		int reaction = (int) g.ticks(AcmGenome.REACTION_TICKS);
+		double skill = clamp(1.0 - (reaction - MIN_REACTION) / (double) (MAX_REACTION - MIN_REACTION), 0.0, 1.0);
+		int t = tier == ROOKIE || tier == VETERAN || tier == ACE ? tier : MIXED;
+		return new AcmPersona(shipId, t, skill, reaction, g.get(AcmGenome.AIM_ERROR_DEG), g.get(AcmGenome.AGGRESSION),
+				g.get(AcmGenome.DISCIPLINE), g.get(AcmGenome.RISK_TOLERANCE), g.get(AcmGenome.ALTITUDE_BIAS),
+				g.get(AcmGenome.SPEED_BIAS), side, g.get(AcmGenome.MISTAKE_CHANCE));
 	}
 
 	/** 本拍窗口（40 拍一档）是否犯错：确定性。 */

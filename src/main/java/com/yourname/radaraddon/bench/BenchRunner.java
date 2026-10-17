@@ -3,6 +3,7 @@ package com.yourname.radaraddon.bench;
 import com.yourname.radaraddon.IffRegistry;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.ai.BvrAirGhost;
+import com.yourname.radaraddon.ai.acm.AcmGenomes;
 import com.yourname.radaraddon.arena.ArenaTeamRegistry;
 import com.yourname.radaraddon.arena.TaovAiBridge;
 import com.yourname.radaraddon.combat.ShipDamageEvent;
@@ -72,6 +73,10 @@ public final class BenchRunner {
     private BenchWriter acmWriter;
     private final List<String[]> finishedAcmStats = new ArrayList<>();
     private int acmUnmatched;
+    // ACM 训练：外部驱动（null = 普通 run/probe/duel，行为同前）、本局计划、本会话登记过参数行的船号
+    private BenchRoundDriver driver;
+    private BenchRoundPlan plan;
+    private final Set<Long> assignedIds = new HashSet<>();
 
     private BenchRunner(MinecraftServer server, BenchScenario scene) {
         this.server = server;
@@ -80,6 +85,21 @@ public final class BenchRunner {
     }
 
     public static synchronized String start(MinecraftServer server, ServerPlayer operator, BenchScenario scene) {
+        return start(server, operator, scene, null);
+    }
+
+    /**
+     * ACM 训练用：同 {@link #start}，但每局的种子、每队参数行与 ACM 开关由 driver 给（{@link BenchRoundDriver}），
+     * driver 返回 null 时会话结束。返回值以 "started " 开头表示已开跑，否则是拒绝原因。
+     */
+    public static synchronized String startDriven(MinecraftServer server, ServerPlayer operator, BenchScenario scene,
+                                                  BenchRoundDriver driver) {
+        if (driver == null) return "missing driver";
+        return start(server, operator, scene, driver);
+    }
+
+    private static String start(MinecraftServer server, ServerPlayer operator, BenchScenario scene,
+                                BenchRoundDriver driver) {
         if (current != null) return "already running";
         if (server == null || scene == null) return "missing scene";
         if (scene.unitsUnset()) return "units unset; fill radaraddon/bench scenario units";
@@ -126,6 +146,7 @@ public final class BenchRunner {
         Path acmCsv = dir.resolve(scene.id() + "-" + stamp + "-acm.csv");
         r.acmWriter = new BenchWriter(acmCsv, null, BenchAcmCsv.HEADER);
         r.round = 0;
+        r.driver = driver;
         current = r;
         r.beginRound();
         return "started " + scene.id() + " csv=" + csv.getFileName()
@@ -184,11 +205,33 @@ public final class BenchRunner {
 
     private void beginRound() {
         round++;
-        if (round > scene.rounds()) {
-            finishSession("complete");
-            return;
+        plan = null;
+        if (driver != null) {
+            // 训练会话：真实竞技场比赛开打就不再起新局（start 已拒绝过一次，这里防中途开赛）。
+            if (ArenaTeamRegistry.isActive()) {
+                finishSession("arena match active");
+                return;
+            }
+            BenchRoundPlan next;
+            try {
+                next = driver.nextRound(round);
+            } catch (RuntimeException e) {
+                RadarAddonMod.LOGGER.warn("[bench] driver nextRound {}", e.toString());
+                next = null;
+            }
+            if (next == null) {
+                finishSession("complete");
+                return;
+            }
+            plan = next;
+            seed = next.seed();
+        } else {
+            if (round > scene.rounds()) {
+                finishSession("complete");
+                return;
+            }
+            seed = scene.seedBase() + (round - 1);
         }
-        seed = scene.seedBase() + (round - 1);
         poses = BenchSpawnPlan.plan(scene, seed);
         spawnAt = 0;
         pending.clear();
@@ -249,6 +292,7 @@ public final class BenchRunner {
             liveTeams.add(pose.team());
             tally.bind(id, pose.team());
             acm.bind(id, pose.team());
+            assignPlan(id, pose.team());
         }
     }
 
@@ -359,6 +403,7 @@ public final class BenchRunner {
     private void endFight(BenchEndReason reason) {
         tally.setFighting(false);
         writeRow(reason);
+        notifyDriver(reason);
         if (reason.name().startsWith("ABORT")) abortStreak++;
         else abortStreak = 0;
         startCleanup();
@@ -367,6 +412,7 @@ public final class BenchRunner {
     private void abortRound(BenchEndReason reason) {
         tally.setFighting(false);
         writeRow(reason);
+        notifyDriver(reason);
         abortStreak++;
         lastLine = "round " + round + " " + reason;
         startCleanup();
@@ -382,6 +428,7 @@ public final class BenchRunner {
                 TaovAiBridge.release(id);
             } catch (Exception ignored) {}
         }
+        releaseAssigned();
         liveIds.clear();
         liveTeams.clear();
         pending.clear();
@@ -588,9 +635,45 @@ public final class BenchRunner {
         if (acmWriter != null) acmWriter.requestStop();
         if (w3Team != null) BenchShotCounter.clear();
         BenchAcmGate.clear();
+        releaseAssigned();
         current = null;
         lastLine = "idle " + why;
         RadarAddonMod.LOGGER.info("[bench] session end {}", why);
+        if (driver != null) {
+            BenchRoundDriver d = driver;
+            driver = null;
+            try {
+                d.sessionEnded(why);
+            } catch (RuntimeException e) {
+                RadarAddonMod.LOGGER.warn("[bench] driver sessionEnded {}", e.toString());
+            }
+        }
+    }
+
+    /** 训练局：按队登记该船的参数行与 ACM 开关（AcmPilot / FighterAirPilot 读 AcmGenomes）。 */
+    private void assignPlan(long id, String team) {
+        if (plan == null) return;
+        boolean red = "red".equals(team);
+        AcmGenomes.assign(id, red ? plan.redGenome() : plan.blueGenome(), red ? plan.redAcm() : plan.blueAcm());
+        assignedIds.add(id);
+    }
+
+    /** 清场 / 会话结束：撤销本会话登记的所有船号（之后这些船回到全局 /radar_acm 设置）。 */
+    private void releaseAssigned() {
+        for (Long id : assignedIds) AcmGenomes.release(id);
+        assignedIds.clear();
+    }
+
+    /** 写完一局后把结果交给训练驱动（ABORT 局也交，由驱动决定是否重跑）。 */
+    private void notifyDriver(BenchEndReason reason) {
+        if (driver == null || plan == null) return;
+        boolean fought = phase == BenchPhase.FIGHT || reason == BenchEndReason.TIMEOUT
+                || reason == BenchEndReason.BLUE_WIN || reason == BenchEndReason.RED_WIN;
+        try {
+            driver.roundEnded(plan, reason, tally, acm, fought ? phaseTicks : 0);
+        } catch (RuntimeException e) {
+            RadarAddonMod.LOGGER.warn("[bench] driver roundEnded {}", e.toString());
+        }
     }
 
     private String describe() {
@@ -598,6 +681,7 @@ public final class BenchRunner {
                 phase, round, scene.rounds(), seed, liveIds.size(), pending.size(), lastLine)
                 + String.format(Locale.ROOT, " acm[aam=%d/%d inbound=%d/%d]",
                 acm.aamLaunched("blue"), acm.aamLaunched("red"), acm.inboundEvents("blue"), acm.inboundEvents("red"));
+        if (plan != null) base += " plan=" + plan.label();
         if (w3Team == null) return base;
         return base + String.format(Locale.ROOT, " w3[agmGate=%d littleBombGate=%d radiating=%d silent=%d]",
                 BenchShotCounter.agmGate(), BenchShotCounter.littleBombGate(),
