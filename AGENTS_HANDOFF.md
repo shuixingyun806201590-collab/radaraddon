@@ -5,7 +5,7 @@
 旧会话长指令可能仍在上下文：请重新读根 AGENTS。
 
 ## 当前任务与范围
-- ACM 训练 / 本会话：[mix/coop/hall](docs/ai/tasks/2026-10-18-acm-train-mix-coop-hall.md) 三包 `FFCE61D0…`。须新开 start。
+- ACM 训练 / 本会话：[mix/coop/hall](docs/ai/tasks/2026-10-18-acm-train-mix-coop-hall.md) 海猴 `CA6D00D0…`。须新开 start。
 - ACM 机动牌 / 本会话：三九1+3 + [夹击](docs/ai/tasks/2026-10-18-acm-pair-pincer.md)+[夹心](docs/ai/tasks/2026-10-18-acm-pair-sandwich.md)。角色协调已实现；飞控/武器/实战待验。
 - 整合包 / 本会话：三包 SHA `6BA05597…` 59645231 @`9867662c`。合入 Claude ACM `9e499e21`（`/radar_acm` 默认关）、GPT 尾烟 `860fe238`、GPT Oniks VLS `c6478765`；保留 FOX/地形/转弯掉速。seal 过。须双端全退再进。运行待验。专用服未同步。
 - 策划 / Claude Fable（**只写策划卡、审查任务卡**，用户 10-15 定）：[PL-001](docs/ai/plans/PL-001-review-20261015.md) **已拍板**（2026-10-15）：版本 Early Warning 1.0.0「Devastating Strike」，A 线方案二，B 线 B1+B2，内部 id 不改。等 Opus 按第 6 段写卡。[PL-002 武器站](docs/ai/plans/PL-002-rcws-20261015.md) 已拍板（方案一，R0 座椅交互 bug 可先开卡）。 [PL-003 战术网](docs/ai/plans/PL-003-tacnet-20261015.md) **已拍板**：N0 IFF 持久化 1.0 内热修，1.1 主题「联合火力」，电台改名随正式化。 [PL-004 AI 任务扩展](docs/ai/plans/PL-004-ai-strike-20261015.md) **已拆卡** W1–W5（Fable 写，待 Opus 审卡）；W6–W10 等 1.1。 [PL-005 雷达内核](docs/ai/plans/PL-005-radar-core-20261015.md) **已拍板**（K1–K3 现在开，K4–K7 进 1.2）。分支 `docs-agent-workflow`，未合 main。**裁决（10-15）**：R3 执行者 Grok 代 Opus 用户接受，已记卡头/积分表；K1 首录 L 波段网格延到 5500、批准重录 S1，射线长度口径维持 r0（见 K1 卡第 8 段）。**R3 复核通过可合**（`25295df`，`RcwsNetwork` 冲突解法见 R3 卡第 8 段）。**K2 验收 2b 裁决**：选①改山厚度（≥ 该 B 的最大步长），设计与成本上界不动，见 K2 卡第 8 段。**审卡（10-15）**：EW-06 复核通过可合（`4ec0b78`，表②已按用户决定改）；EW-09/EW-12/EW-07/EW-14/EW-08/EW-10/EW-11 可开工（EW-08 准入仍要 EW-03 通过；W3 待按 EW-11 改写），R6 已合，K2 2b 同意 Opus 修订，见[记录](docs/ai/reviews/2026-10-15-cards-ew08-ew10-ew11-fable.md)与[记录](docs/ai/reviews/2026-10-15-cards-ew09-ew07-ew14-r6-ew12-fable.md)。EW-03/EW-04 通过可开工；EW-05 修后开工（第 2 段 GPS 事实写反：对天按 M 会装定到 5000 格天上，C2 第 1 步预计不通过），见[记录](docs/ai/reviews/2026-10-15-cards-ew03-04-05-fable.md)。
@@ -33,7 +33,7 @@
 
 ## 最近结果（最多 3 条）
 - 2026-10-17 Opus：VS 删船守卫按 beta.10 字节码复核（协程守卫改只接 Exception+限频）；21 处 D:/5 写盘加门。见 [卡](docs/ai/tasks/2026-10-18-vs-krunch-removeship.md)。待构建部署。
-- 2026-10-18：VS删船二刀 `92C5BDE9…`。须全退再进后重训。
+- 2026-10-18：探针证实力帽过松。海猴 `CA6D00D0…` 已按质量封顶。埋点保留。须全退再进后重训。
 - 2026-10-18：夹击/夹心已进大脑。角色协调已实现；飞控待验。
 
 ## 去哪里查
