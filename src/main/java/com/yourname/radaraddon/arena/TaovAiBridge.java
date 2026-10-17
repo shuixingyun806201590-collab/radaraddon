@@ -288,8 +288,8 @@ public final class TaovAiBridge {
             Vector3d p = new Vector3d(pos.x, pos.y, pos.z);
             Quaterniond r = rot != null ? rot : new Quaterniond();
             Vector3d z = new Vector3d();
-            Object data = impl.getConstructor(v3dc, qdc, v3dc, v3dc, String.class, double.class)
-                    .newInstance(p, r, z, z, dim, 1.0);
+            Object data = impl.getConstructor(v3dc, qdc, v3dc, v3dc, String.class, Double.class)
+                    .newInstance(p, r, z, z, dim, Double.valueOf(1.0));
             Method tp = null;
             for (Method m : world.getClass().getMethods()) {
                 if ("teleportShip".equals(m.getName()) && m.getParameterCount() == 2) {
@@ -303,7 +303,8 @@ public final class TaovAiBridge {
                 VS2ShipOps.teleportShip(level, ship, pos);
             }
         } catch (Throwable t) {
-            RadarAddonMod.LOGGER.warn("[ArenaAI] forceTeleport failed id={}: {}", shipId, t.toString());
+            Throwable cause = t.getCause() != null ? t.getCause() : t;
+            RadarAddonMod.LOGGER.warn("[ArenaAI] forceTeleport failed id={}: {}", shipId, cause.toString());
             Object ship = VS2ReflectionHelper.getShipById(level, shipId);
             VS2ShipOps.teleportShip(level, ship, pos);
         }

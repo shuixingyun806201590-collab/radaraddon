@@ -1,0 +1,26 @@
+# VS 清场重复删船导致 Krunch 体素拷贝炸 JVM
+
+- 状态：代码已修，游戏运行待验
+- 适用范围：VS 2.3.0-beta.10 + ACM/台架换局；客户端物理线程池
+- 检索词：`ShipUnloadEventClient` `QueryableShipDataImpl.remove` `copyVoxel16ChunkUnsafe` `EXCEPTION_UNCAUGHT_CXX_EXCEPTION` `0xe06d7363`
+- 来源：海猴 2026-10-18 `hs_err_pid56076` / `hs_err_pid13148`
+
+## 事实与根因
+3v3/2v2 结束时 TAOV 已删无质量船，客户端再处理删除包。`remove(id)` 原抛 IAE；上一轮 mixin 改返回 null 后，`ShipObjectClientWorld.removeShip` 仍用空船构造 Kotlin 非空 `ShipUnloadEventClient` → NPE。该方法已有 `catch (Exception)` + printStackTrace，所以 Java 栈不是杀进程的原因。真正杀进程的是 Krunch 线程池稍后 `copyVoxel16ChunkUnsafe` 复制已释放体素，C++ 未捕获异常。暂停游戏/开视频选项时线程池仍会跑排队拷贝。
+
+## 修复与无效尝试
+- `MixinShipObjectClientWorldRemoveSafe`：船上已不在 loaded 表则 cancel 整段 `removeShip`。
+- 保留 `MixinQueryableShipDataRemoveSafe`：其它调用方 `remove` 缺船时不抛 IAE。
+- `MixinTickableCoroutineSafe`：隔离 dispatcher 单任务失败。
+- 清场冻 80 tick，每 10 tick 删一艘，再等 300 tick。
+- 不能给 `copyVoxel16ChunkUnsafe` 套 Java try/catch。
+- 未改 VS/TAOV 源码。
+
+## 下次如何验证
+1. `/radar_acm train start default:noxes-FOX3 default:noxes-FOX3 mix`
+2. 等至少一局结束并进入下一局；可暂停一次。
+3. 日志不应再刷 `ShipUnloadEventClient` NPE；进程不应写出新的 `hs_err`。
+4. 未跑游戏前标运行待验。
+
+## 定位入口
+`mixin/vs/MixinShipObjectClientWorldRemoveSafe.java`；`bench/BenchRunner.startCleanup`

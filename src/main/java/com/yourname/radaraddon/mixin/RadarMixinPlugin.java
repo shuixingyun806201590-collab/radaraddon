@@ -75,8 +75,19 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
                 || mixinClassName.contains("MixinVSGameUtilsKtLaserPodCamera")
                 || mixinClassName.contains("MixinShipAssemblyKtIndustry")
                 || mixinClassName.contains("MixinShipAssemblerItemIndustry")
-                || mixinClassName.contains("MixinShipCreatorItemIndustry")) {
-            return resourcePresent("org/valkyrienskies/mod/common/VSGameUtilsKt.class")
+                || mixinClassName.contains("MixinShipCreatorItemIndustry")
+                || mixinClassName.contains("MixinQueryableShipDataRemoveSafe")
+                || mixinClassName.contains("MixinShipObjectClientWorldRemoveSafe")
+                || mixinClassName.contains("MixinTickableCoroutineSafe")) {
+            if (mixinClassName.contains("MixinShipObjectClientWorldRemoveSafe")) {
+                return resourcePresent("org/valkyrienskies/core/impl/game/ships/ShipObjectClientWorld.class");
+            }
+            if (mixinClassName.contains("MixinTickableCoroutineSafe")) {
+                return resourcePresent(
+                        "org/valkyrienskies/core/impl/util/coroutines/TickableCoroutineDispatcher$tick$1.class");
+            }
+            return resourcePresent("org/valkyrienskies/core/impl/game/ships/QueryableShipDataImpl.class")
+                    || resourcePresent("org/valkyrienskies/mod/common/VSGameUtilsKt.class")
                     || resourcePresent("org/valkyrienskies/mod/common/ValkyrienSkiesMod.class")
                     || resourcePresent("org/valkyrienskies/mod/common/assembly/ShipAssemblyKt.class");
         }
