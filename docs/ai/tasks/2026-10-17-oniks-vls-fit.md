@@ -13,4 +13,11 @@
 
 ## 验收边界
 - 待游戏：八格逐格开关、装填不穿盖、四朝向出筒、移动船/CBC 上装填到实体的接缝、转向喷烟与抛罩连续性、单管/双管头罩外观。
-- 本轮不执行测试套件/游戏，不声明复现通过或独立审查通过。编译/封存结果随后记录。
+- 本轮不执行测试套件/游戏，不声明复现通过或独立审查通过。
+
+## 发布记录
+- 源码 `e3f9c3118ec9`；完整 reobfJar --offline（沿用 build/legacy-seal.init.gradle 的隔离封存工具）成功，2 分钟，含 compileJava/sealCores。
+- jar 58967936 字节，SHA-256 `67a86d636ad992876b3bfc2438e62b07d05aafa1179d5c2341a36377e1cbfec7`；内嵌 commit=e3f9c3118ec9、dirty=false，f/r/p.dat 齐全、无 Work.class、包含 FleetOniksGeometry.class。
+- 本地候选：D:/5-naval-integration/build/release-candidates/oniks-vls-fit-e3f9c311/early-warning-1.0.0.jar。
+- 差异格式检查通过；文档预算仅剩既有 naval-model-integration.md 超限，本轮更新的模型经验页在预算内。
+- 源码/记录上传原 GitHub 分支；未合整合线、未部署三包、专服未同步。运行效果待验。
