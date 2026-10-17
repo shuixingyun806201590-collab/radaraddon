@@ -2,7 +2,7 @@
 
 - Owner / 构建负责人：GPT（用户指定亲自实施）；独立审查待安排。
 - 基线：build/acm-r2-current-20261018@e7dd2a0e；工作树 D:/5-ecs-console；分支 feat/ecs-radar-console-20261018。
-- 源码提交：见本卡所在分支；候选实现完成，独立审查与游戏运行待验。
+- 源码提交：`9c9ade310a53`，已推 `feat/ecs-radar-console-20261018`；候选实现完成，独立审查与游戏运行待验。
 - 用户确认 Grok 尚未开始；本卡负责 ECS GUI、天线绑定、探测和发射授权。Grok 的反导四项（原因/覆盖/协同/训练）另外继续，接本接口，不恢复索引全知扫描。
 
 ## 范围与完成标准
@@ -47,6 +47,12 @@ MissileWarningScreen/BlockEntity/DataPacket/Track、专用 Ecs* 顶层类型；A
 
 ## 发布状态
 当前海猴 `3D6CC53E…` 的 build.properties 为 `e7dd2a0e285b dirty=true`，包含他会话叠入的 R2/冲击波 V3；本卡隔离基线不能证明包含该脏树全部内容。保留该安装，先交付完整封存候选包，不用旧基线覆盖。专用服位置未确定；本机无另两套既定客户端。合入实际最新发布树后须重新完整构建并核对所有协议，不得只改 jar 字节或只取较大协议数。
+
+2026-10-18 最终 `reobfJar --offline` 成功（2 分 45 秒，含 `sealCores`）。候选 60,717,197 字节；SHA-256 `c5a57bf9563b69439288ca56656775d0b340085155e552076c6048a8999ee0d0`。jar 内 `commit=9c9ade310a53`、`dirty=false`、`seal=aes-gcm`，f/r/p.dat 齐全、Work.class 不存在，新 ECS 类与主协议 358 已核对。
+
+候选位置：`D:/5-ecs-console/build/release-candidates/ecs-9c9ade31/early-warning-1.0.0.jar`。**未覆盖海猴或专用服，未启动 Minecraft；运行仍待验。**
+
+[宽屏布局预览（替身渲染）](../assets/ecs/wide-render-fixture.png) · [天线页](../assets/ecs/antenna-render-fixture.png) · [最小窗口](../assets/ecs/compact-320-render-fixture.png)。
 
 ## 交接给 Grok
 本卡数据分为观测事实和交战状态；后续复用同一航迹身份、时间与拒绝门。当前协同器的全局坐标键/消失即 KILL 是已发现的原有问题，归四项重制，不在 GUI 中把其 KILL 显示为已验证击杀。
