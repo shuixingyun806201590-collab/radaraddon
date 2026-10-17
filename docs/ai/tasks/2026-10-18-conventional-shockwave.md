@@ -1,20 +1,30 @@
-# 常规爆炸冲击波重绘
+# 常规爆炸冲击波 V3 返修
 
-- 构建负责人/实现：GPT；独立审查未执行；源码分支 feat/conventional-shockwave，基线 integrate-20261014@33cfd845。
-- 用户要求：重做贴图冲击波，覆盖常规武器，排除核弹和面包原版粒子；自制美术资源，按小中大区分并提供效果图。沿用不测试、仅 GitHub 不部署。
-- 本阶段必交：生成透明尘雾材质；客户端连续曲线波前、分档/介质、有限预算；接线 WariumBlastClient 和小弹 spectacle；独立材质动画预览与静帧；编译封存/来源记录。
-- 范围：新增客户端 ConventionalShockwave* 顶层类，仅两入口改动。WariumBlastFx.trigger 含伤害/击退，禁止为了补特效新调用它；SMALL 从既有客户端 spectacle 加纯展示。保持注册/协议/核弹/音爆原粒子不变。
-- 实际旧链：WeaponSpectacle 非NUKE/SMALL发 WariumBlastFxPacket；WariumBlastClient >7生成 WariumShockRingParticle（28tick，4帧每21tick跳帧，快速撞到36半宽），没有正常透明消退。Warium粒子另被音爆共用，保留其类和资源以免改变音爆。
-- 本轮不重制火球、原音效、面包 dust/waterblast，不改变伤害/半径/飞行。水深/地面仅客户端已加载区域判定，未知地形按空中淡雾处理，不加载区块。
-- 真实冲击前沿通常不可见；尘土/水雾用于表达，速度/寿命是游戏美术参数，不是真实武器当量仿真。
-- 来源：NASA https://www.nasa.gov/blogs/quesst/2026/08/10/nasa-x-59-explainer-science-of-sonic-booms/ ；ONR https://www.onr.navy.mil/media/document/hydrodynamics-underwater-explosions （介质区别）；新材质由imagegen本轮生成。
-- 运行待验：地面/空爆/水下/深水、多弹、光影/水面深度、切维度；预览不等于Minecraft实机截图。
+- Owner：GPT；D:/5-shockwave，feat/conventional-shockwave。V2基线 ed8d7185。未委派其他agent。
+- 最新要求：去扎眼贴图烟圈/锅盖；破片持续落地后渐隐；高速细小橙色破片撞石/金属/木材有不同响应；水下以压力、浪花、水柱为主。补充：中/大爆炸仍需环形云烟，小爆炸可无。
+- 交付偏好：沿用“不用测试、只上传GitHub”；进行源码自审、编译封存和独立视觉预览，不自动覆盖游戏包。网页不是Minecraft实机。
+- 范围：ConventionalShockwave* / 新ConventionalDebris* / ConventionalCloudRingMesh；WariumBlastClient去重复旧碎片/烟迹；只改客户端展示。保留面包原版粒子、核弹、共用音爆粒子、伤害和协议；不碰共享NukeSpectacleRenderer。
+- [V1/V2实现、失败反馈、构建与部署完整记录](../archive/2026-10-18-shockwave-v1-v2.md)。保留外部会话证据：2026-10-18 06:28 海猴合包 F9118378…（R2+V2，非纯98913BA5），备份 .bak-20261018-08E6B1E2；该画面被用户否定。
 
-## 实现与美术交付
-- 新 ConventionalShockwave / Burst / Mesh / Puff 顶层类型：非核爆走曲面淡雾前沿、原创透明烟尘卷动；地面环落在邻近已加载碰撞表面，空爆不造尘环；水下先球形前沿，32格内找到真实水面才出水面环，表面延迟单独计寿命。
-- WariumBlastClient 按包内 power 连续调节；SMALL 从 ClientPacketHooks.nukeSpectacle 仅当kind=SMALL追加轻波，不经过伤害触发器。未修改 WariumShockRingParticle，音爆继续沿用旧粒子；未修改面包/核爆/伤害/网络布局。
-- 世界相对真实锚点，相机相对网格，自有常驻buffer；48个事件缓存，每帧最多最近16个；远距/最少粒子减半细分，1200格边缘淡出；尘雾统一排序、深度测试、夜间亮度随采样照度。退出/换世界清理，不生代理实体或区块票。
-- 美术：imagegen生成 `textures/fx/shockwave_mist.png`，1254×1254 RGBA，透明边缘，线性过滤；同资源可着色为尘土或水雾，不使用MC原版粒子拼装新冲击波。
-- [动态材质预览](../previews/conventional-shockwave.html)、[0.20秒前沿](../previews/shockwave-020s.png)、[0.65秒尘浪](../previews/shockwave-065s.png)。WebGL独立呈现，复用材质及同扩张/消散公式；无原火球/碎片，不是Minecraft截图，也不是帧率验收。每卡相机缩放不同，地面网格间距一致。
-- 预览用本机127.0.0.1静态服务展示；headless Chrome缺失、Edge启动退出，改用Codex内置浏览器成功打开/拖动时间轴/保存静帧。未安装浏览器，失败临时脚本仅留build不入库。
-- 初轮compileJava通过（47秒）；最终版本发行构建待补。按用户要求未跑自动化或游戏测试；画面/光影/多人高负载仍待验。
+## V3 实现
+- 删除球面纬线烟点、等角双层烟团、陆地着色平环。原PNG退出运行链；新的程序像素轮廓材质由六个不规则团簇、有限灰阶、柔边透明度组成，按随机烟柱分散、抬升、扩张和消退。
+- 保留真实背景采样折射，不用白色球壳代替；大、中、小保持同视角区别。中大型power≥10新增连续环形云烟网格：厚薄/高度/半径不规则，翻卷材质、轮廓软化和独立淡出；小型和水下不出尘云环。
+- 新独立客户端碎片池：20Hz推进、partial tick插值。高速橙色细丝与慢速碎块分开；完整线段扫掠已加载体素，重力/阻力/反弹/摩擦，碎块落地后保留并在末3秒淡出；总寿命通常12–17秒，晚落地至少再留6–9秒。不会随爆炸事件结束删掉。
+- 支持世界方块和船体：VsPhysics做候选/坐标/法线转换；仅查已加载碰撞形状，不生实体、不加票、不施力。落在船上保存局部支点，跟随船移动；支撑方块消失恢复下落，船/区块不可用时渐隐。
+- 首次碰撞生成有上限的子粒子：金属金橙火花、木质碎屑、其余粉尘；木屑/尘按方块MapColor着色。子粒子不递归产生更多子粒子，无新伤害。
+- 水下不出地面烟尘或炽热碎片。深度衰减的压力前沿→真实水面处延迟喷溅→有弧度的渐窄水柱/水滴→回落泡沫和起伏破碎波峰；找不到已加载真实水面不伪造海平面。水滴实际接触水才生成泡沫。
+- WariumBlastClient旧WARIUM_FRAG/SMOKE_SHRAPNEL/CRIT不再与新碎片叠加，避免仍看到旧2秒删粒子。水下跳过旧空气啸叫/集束小爆点；原爆炸声音、面包自身效果仍保持。
+- 预算：1024运动粒子（主发射最多占720，给撞击留空间）、48爆炸事件、最近16展示、8折射；满额拒绝新增而非删除已有可见碎片。远距/最少粒子降细分与发射量。清世界释放状态。碰撞仅纯视觉，不是服务端弹丸命中链。
+
+## 参考与美术取舍
+- [Pedro Medeiros：Explosions, part 1](https://www.patreon.com/saint11/posts/explosions-part-7719254)：分别制作烟团与破片完整运动过程。本次借鉴分层和生命周期，未复制素材。
+- [Saint11像素教程](https://saint11.art/blog/pixel-art-tutorials/)；[SNK官方Metal Slug历史](https://snk-corp.co.jp/anniversary/metalslug30th/history/)作为像素动作风格参考。
+- [Godot官方碰撞子粒子](https://docs.godotengine.org/en/stable/tutorials/3d/particles/subemitters.html)：碰撞触发二次粒子且限制数量；本项目为自有Java实现，不依赖Godot。
+- 压力/水锤仅作游戏视觉表达，不是流体工程仿真。水下保留原面包特效，因此完整游戏合成仍需用户看最终效果。
+
+## 预览与验收界限
+- [交互预览](../previews/conventional-shockwave.html)，时间轴0–18秒；四档共同镜头，2格人形、石墙/铁墙/木墙参照。
+- [0.85秒](../previews/shockwave-v3-085s.png)、[8秒落地保留](../previews/shockwave-v3-8s.png)。网页用显式静态盒模拟碰撞，游戏代码查真实体素和船体；随机序列不同，不声称逐帧一致。
+- 已在浏览器检查0.35/0.85/8/14秒画面和时间轴；修正烟团过扁、晚期过浓、水柱矩形端部。新环按用户补充加入，最终美术仍待用户验收。
+- 初次compileJava通过（1分3秒）；最终reobfJar/封存记录见后续。
+- 未执行自动化/游戏测试，未部署。仍待实机：木/石/金属撞击、移动/旋转船支点、深水/岸边、光影/Fabulous/辅助相机、密集多弹。MSAA目标继续跳过折射层，其余保留；未宣称光影兼容已验。
