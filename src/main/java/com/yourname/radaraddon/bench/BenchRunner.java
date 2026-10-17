@@ -10,6 +10,7 @@ import com.yourname.radaraddon.combat.ShipLostEvent;
 import com.yourname.radaraddon.guidance.RadiatingEmitterEntry;
 import com.yourname.radaraddon.guidance.RadiatingEmitterIndex;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -18,11 +19,15 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
 
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -62,6 +67,11 @@ public final class BenchRunner {
     private BenchRadiatingWindow radWindow = new BenchRadiatingWindow();
     private final Set<String> radiatingSeen = new HashSet<>();
     private final List<String[]> finishedW3Stats = new ArrayList<>();
+    // PL-008 A0：空战测量（每个场景都写 -acm.csv）
+    private BenchAcmTally acm = new BenchAcmTally();
+    private BenchWriter acmWriter;
+    private final List<String[]> finishedAcmStats = new ArrayList<>();
+    private int acmUnmatched;
 
     private BenchRunner(MinecraftServer server, BenchScenario scene) {
         this.server = server;
@@ -113,11 +123,14 @@ public final class BenchRunner {
             w3csv = dir.resolve(scene.id() + "-" + stamp + "-w3.csv");
             r.w3Writer = new BenchWriter(w3csv, null, BenchW3Csv.HEADER);
         }
+        Path acmCsv = dir.resolve(scene.id() + "-" + stamp + "-acm.csv");
+        r.acmWriter = new BenchWriter(acmCsv, null, BenchAcmCsv.HEADER);
         r.round = 0;
         current = r;
         r.beginRound();
         return "started " + scene.id() + " csv=" + csv.getFileName()
-                + (w3csv == null ? "" : " w3=" + w3csv.getFileName());
+                + (w3csv == null ? "" : " w3=" + w3csv.getFileName())
+                + " acm=" + acmCsv.getFileName();
     }
 
     public static synchronized void stop(String reason) {
@@ -147,6 +160,10 @@ public final class BenchRunner {
         if (r.level != e.level) return;
         String kind = e.kind == null ? "" : e.kind.name();
         r.tally.noteDamage(e.targetShipId, e.attackerShipId, kind, e.amount);
+        if (r.acm != null) {
+            r.acm.noteDamage(e.targetShipId, e.attackerShipId, e.sourceEntityType, kind, e.amount);
+            if ("SINK".equals(kind)) r.acm.noteLost(e.targetShipId, e.attackerShipId, "SUNK");
+        }
         if (e.kind != null && "SINK".equals(e.kind.name())) {
             r.tally.noteLost(e.targetShipId, e.attackerShipId, "SUNK");
         }
@@ -158,6 +175,7 @@ public final class BenchRunner {
         if (r.level != e.level) return;
         String reason = e.reason == null ? "" : e.reason.name();
         r.tally.noteLost(e.targetShipId, e.attackerShipId, reason);
+        if (r.acm != null) r.acm.noteLost(e.targetShipId, e.attackerShipId, reason);
     }
 
     public static synchronized void onServerStop() {
@@ -181,6 +199,8 @@ public final class BenchRunner {
         radWindow = new BenchRadiatingWindow();
         radiatingSeen.clear();
         if (w3Team != null) BenchShotCounter.clear();
+        acm = new BenchAcmTally();
+        BenchAcmGate.clear();
         phaseTicks = 0;
         bluePiloted = 0;
         redPiloted = 0;
@@ -228,6 +248,7 @@ public final class BenchRunner {
             liveIds.add(id);
             liveTeams.add(pose.team());
             tally.bind(id, pose.team());
+            acm.bind(id, pose.team());
         }
     }
 
@@ -278,6 +299,9 @@ public final class BenchRunner {
         tally.setFightTick(0);
         tally.setFighting(true);
         if (w3Team != null) BenchShotCounter.arm(liveIds);
+        acm.setFightTick(0);
+        acm.setFighting(true);
+        BenchAcmGate.arm(liveIds);
         phase = BenchPhase.FIGHT;
         phaseTicks = 0;
         startGameTime = level.getGameTime();
@@ -287,6 +311,9 @@ public final class BenchRunner {
     private void tickFight() {
         phaseTicks++;
         tally.setFightTick(phaseTicks);
+        acm.setFightTick(phaseTicks);
+        drainAcmLaunches();
+        if ((phaseTicks % BenchAcmTally.SAMPLE_TICKS) == 0) sampleAcm(true);
         if (w3Team != null && BenchRadiatingWindow.due(phaseTicks)) {
             radWindow.sample(countRadiating(w3Team));
         }
@@ -374,6 +401,7 @@ public final class BenchRunner {
 
     private void writeRow(BenchEndReason reason) {
         BenchShotCounter.disarm();
+        BenchAcmGate.disarm();
         int blueAlive = 0;
         int redAlive = 0;
         for (int i = 0; i < liveIds.size(); i++) {
@@ -395,7 +423,84 @@ public final class BenchRunner {
         finishedRows.add(line.split(",", -1));
         if (writer != null) writer.enqueue(line);
         writeW3Row(reason);
+        writeAcmRow(reason);
         lastLine = "round " + round + " " + reason;
+    }
+
+    /** PL-008 A0：-acm.csv 一行（每个场景都写），与主 CSV 用 scenario/round/seed 对齐；ABORT 轮照写但不进汇总。 */
+    private void writeAcmRow(BenchEndReason reason) {
+        if (acm.fighting()) {
+            // 最后一次：取走还没取的发射、看哪些弹已消失，再结算（船此时还没 release）。
+            // writeRow 也会从 tickInner 的异常分支进来，这里再抛会冲出 tick，所以记堆栈后照常写行。
+            try {
+                drainAcmLaunches();
+                sampleAcm(false);
+            } catch (Exception e) {
+                RadarAddonMod.LOGGER.warn("[bench] acm final sample failed", e);
+            }
+        }
+        acm.endRound();
+        BenchAcmGate.clear();
+        String line = BenchAcmCsv.row(scene.id(), round, seed, acm);
+        if (acmWriter != null) acmWriter.enqueue(line);
+        if (!reason.name().startsWith("ABORT")) {
+            finishedAcmStats.add(BenchAcmCsv.statsCells(acm));
+            acmUnmatched += acm.unmatchedAamDamage();
+        }
+    }
+
+    /** 取走发射钩子收下的弹：进世界那刻 NBT 没有的发射船/目标再读一次；弹已不在或发射船不是本轮基准船就丢。 */
+    private void drainAcmLaunches() {
+        List<BenchAcmLaunch> got = BenchAcmGate.drain();
+        if (got.isEmpty()) return;
+        Map<Long, double[]> pos = null;
+        for (BenchAcmLaunch l : got) {
+            Entity e = BenchAcmHooks.resolve(level, l.missileId());
+            if (e == null) continue;
+            CompoundTag nbt = e.getPersistentData();
+            long launcher = l.launcherShip() != 0L ? l.launcherShip() : nbt.getLong(BenchAcmHooks.NBT_LAUNCH_SHIP);
+            long target = nbt.getLong(BenchAcmHooks.NBT_TARGET_SHIP);
+            if (target == 0L) target = l.targetShip();
+            BenchAcmLaunch full = new BenchAcmLaunch(l.missileId(), launcher, target, l.entityType(), l.x(), l.y(), l.z());
+            if (!acm.noteLaunch(full)) continue;
+            if (pos == null) pos = livePositions();
+            Vec3 mp = e.position();
+            acm.sampleMissile(l.missileId(), target, mp.x, mp.y, mp.z, pos.get(target));
+        }
+    }
+
+    /**
+     * 每 SAMPLE_TICKS 拍：交战距离、在飞弹（来袭/消失/目标变化），然后结算排队的损伤与损失。
+     * 只按 id 查本轮的船和本轮打出的弹，不扫全表。
+     */
+    private void sampleAcm(boolean engagement) {
+        Map<Long, double[]> pos = livePositions();
+        if (engagement) acm.sampleEngagement(pos, BenchAcmTally.SAMPLE_TICKS);
+        for (String id : acm.activeMissiles()) {
+            Entity e = BenchAcmHooks.resolve(level, id);
+            if (e == null) {
+                acm.missileGone(id);
+                continue;
+            }
+            long target = e.getPersistentData().getLong(BenchAcmHooks.NBT_TARGET_SHIP);
+            long want = target != 0L ? target : acm.targetOf(id);
+            Vec3 mp = e.position();
+            acm.sampleMissile(id, target, mp.x, mp.y, mp.z, pos.get(want));
+        }
+        acm.step();
+    }
+
+    /** 本轮还在的基准船位置。 */
+    private Map<Long, double[]> livePositions() {
+        Map<Long, double[]> out = new HashMap<>();
+        for (Long id : liveIds) {
+            Object ship = VS2ReflectionHelper.getShipById(level, id);
+            if (ship == null) continue;
+            Vec3 p = VsPhysics.worldPos(ship);
+            if (p == null) continue;
+            out.put(id, new double[]{p.x, p.y, p.z});
+        }
+        return out;
     }
 
     /** W3：-w3.csv 一行，与主 CSV 用 scenario/round/seed 对齐；ABORT 轮照写但不进汇总。 */
@@ -470,13 +575,19 @@ public final class BenchRunner {
                 w3.entrySet().stream().sorted(Map.Entry.comparingByKey())
                         .forEach(e -> sb.append("w3.").append(e.getKey()).append('=').append(e.getValue()).append('\n'));
             }
+            // PL-008 A0：空战指标追加在汇总末尾（有效轮；firstShotTick/meanLaunchRange 的 .n = 发生过的轮数）
+            sb.append(BenchAcmCsv.summaryLines(finishedAcmStats,
+                    acmWriter == null ? null : acmWriter.csv().getFileName().toString(),
+                    acmWriter == null ? "" : acmWriter.lastError(), acmUnmatched));
             if (writer != null) writer.enqueueSummary(sb.toString());
         } catch (Exception e) {
             RadarAddonMod.LOGGER.warn("[bench] summary {}", e.toString());
         }
         if (writer != null) writer.requestStop();
         if (w3Writer != null) w3Writer.requestStop();
+        if (acmWriter != null) acmWriter.requestStop();
         if (w3Team != null) BenchShotCounter.clear();
+        BenchAcmGate.clear();
         current = null;
         lastLine = "idle " + why;
         RadarAddonMod.LOGGER.info("[bench] session end {}", why);
@@ -484,7 +595,9 @@ public final class BenchRunner {
 
     private String describe() {
         String base = String.format(Locale.ROOT, "phase=%s round=%d/%d seed=%d live=%d pending=%d %s",
-                phase, round, scene.rounds(), seed, liveIds.size(), pending.size(), lastLine);
+                phase, round, scene.rounds(), seed, liveIds.size(), pending.size(), lastLine)
+                + String.format(Locale.ROOT, " acm[aam=%d/%d inbound=%d/%d]",
+                acm.aamLaunched("blue"), acm.aamLaunched("red"), acm.inboundEvents("blue"), acm.inboundEvents("red"));
         if (w3Team == null) return base;
         return base + String.format(Locale.ROOT, " w3[agmGate=%d littleBombGate=%d radiating=%d silent=%d]",
                 BenchShotCounter.agmGate(), BenchShotCounter.littleBombGate(),
