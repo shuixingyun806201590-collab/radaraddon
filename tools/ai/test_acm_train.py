@@ -39,7 +39,7 @@ TRAIN = ACM / 'train'
 BENCH = SRC / 'bench'
 HARNESS = ROOT / 'tools/ai/acm/AcmTrainHarness.java'
 TRAIN_PURE = ['AcmRng', 'AcmRoundResult', 'AcmFitness', 'AcmTrainRanges', 'AcmTrainModes', 'AcmTrainHall',
-              'AcmEvolution', 'AcmTrainConfig', 'AcmTrainPlan', 'AcmTrainState', 'AcmTrainFiles']
+              'AcmPromotion', 'AcmEvolution', 'AcmTrainConfig', 'AcmTrainPlan', 'AcmTrainState', 'AcmTrainFiles']
 
 failures: list[str] = []
 
@@ -320,8 +320,8 @@ def source_guards():
         fail('training must set fight/settle on the scene without editing properties')
     if 'AcmTrainRanges.pick(p.seed)' not in trainer:
         fail('training must pick the opening gap from the round seed')
-    if 'consumeProgress()' not in trainer or 'writeProgress(' not in trainer or 'AcmTierFiles.reload(' not in trainer:
-        fail('training must auto-export train-current and reload only on consumeProgress')
+    if 'consumeProgress()' not in trainer or 'writeProgress(' not in trainer or 'AcmTierBook.install(approved)' not in trainer or 'acknowledgePublication()' not in trainer:
+        fail('training must publish validated book then acknowledge only after write/install')
     if 'if (aborted && stopRequested) return;' not in trainer:
         fail('the ABORT caused by train stop must not consume a retry')
     ok('AcmTrainer: bench-driven, ACM per side, global settings untouched, override dropped on end/stop')

@@ -4,7 +4,6 @@ import com.yourname.radaraddon.ai.acm.AcmFireControl;
 import com.yourname.radaraddon.ai.acm.AcmGenome;
 import com.yourname.radaraddon.ai.acm.AcmGenomes;
 import com.yourname.radaraddon.ai.acm.AcmTierBook;
-import com.yourname.radaraddon.ai.acm.AcmTierFiles;
 import com.yourname.radaraddon.ai.acm.AcmToggle;
 import com.yourname.radaraddon.bench.BenchAcmTally;
 import com.yourname.radaraddon.bench.BenchEndReason;
@@ -79,7 +78,9 @@ public final class AcmTrainer implements BenchRoundDriver {
 		if (BenchRunner.running()) return "bench busy (/radar_bench status)";
 		AcmTrainConfig probe = AcmTrainConfig.parse(args, "");
 		AcmTrainConfig cfg = AcmTrainConfig.parse(args, newRunId(probe.seed));
-		AcmTrainState st = AcmTrainState.create(cfg, AcmGenome.defaults(), null);
+		AcmTierBook book = AcmTierBook.current();
+        AcmTrainState st = AcmTrainState.create(cfg, book == null ? AcmGenome.defaults() : book.tier(com.yourname.radaraddon.ai.acm.AcmTier.ACE), null);
+        st.productionBook(book);
 		Path dir = AcmTrainFiles.runDir(world(server), cfg.runId);
 		return launch(server, operator, st, dir);
 	}
@@ -94,7 +95,9 @@ public final class AcmTrainer implements BenchRoundDriver {
 		} catch (IOException | RuntimeException e) {
 			return "cannot resume " + runId + ": " + e.getMessage();
 		}
-		if (!st.resume()) return "run " + runId + " is already done; use train export";
+		if (st.legacyRun()) return "old scoring format: keep this run for export/history; start a new run (seeds from current ace)";
+        st.productionBook(AcmTierBook.current());
+        if (!st.resume()) return "run " + runId + " is already done; use train export";
 		return launch(server, operator, st, dir);
 	}
 
@@ -198,7 +201,7 @@ public final class AcmTrainer implements BenchRoundDriver {
 
 	@Override
 	public BenchRoundPlan nextRound(int round) {
-		if (stopRequested) return null;
+		if (stopRequested || !publishIfProgress()) return null;
 		AcmTrainPlan p = state.nextPlan();
 		pending = p;
 		if (p == null) return null;
@@ -217,15 +220,15 @@ public final class AcmTrainer implements BenchRoundDriver {
 		if (aborted && stopRequested) return;
 		AcmRoundResult r = aborted ? null
 				: view(p, tally, acm, fightTicks, "blue", "red", p.candidateGenome);
-		AcmRoundResult other = aborted || !p.hall ? null
+		AcmRoundResult other = aborted || (!p.hall && !p.validation) ? null
 				: view(p, tally, acm, fightTicks, "red", "blue", p.opponentGenome);
 		boolean genDone = state.onRound(p, aborted, r, other);
 		persist();
 		LOG.info("[acm-train] {} {} -> {}", state.config.runId, p.label(), reason);
 		if (genDone) {
 			LOG.info("[acm-train] generation done: {}", state.describe());
-			publishIfProgress();
 		}
+        publishIfProgress();
 	}
 
 	@Override
@@ -258,20 +261,28 @@ public final class AcmTrainer implements BenchRoundDriver {
 				acm.inboundEvents(us), acm.inboundSurvived(us), acm.engagementTicks(us), fightTicks, p.vsChampion,
 				tally.firstLossTick(them), acm.aamLaunched(them), acm.ammoStart(them),
 				AcmGenomes.yoyoTicksMatching(genome), AcmGenomes.lagTicksMatching(genome),
-				AcmGenomes.scissorsTicksMatching(genome), acm.gunHits(us), tally.coopKills(us));
+				AcmGenomes.scissorsTicksMatching(genome), acm.gunHits(us), tally.coopKills(us), p.perSide);
 	}
 
-	/** On a fitness jump of {@link AcmTrainState#PROGRESS_DELTA}: write train-current + gN snapshot, reload, keep running. */
-	private void publishIfProgress() {
-		if (!state.consumeProgress()) return;
+	/** Publish only after paired validation; acknowledge after atomic write and installation. */
+	private boolean publishIfProgress() {
+        state.productionBook(AcmTierBook.current());
+		if (!state.consumeProgress()) return true;
 		try {
-			Path cur = AcmTrainFiles.writeProgress(world(server), dir, state);
+			AcmTierBook approved = AcmTierBook.parse(state.validatedTiers(), AcmTierBook.SOURCE_TRAIN);
+            Path cur = AcmTrainFiles.writeProgress(world(server), dir, state);
+            AcmTierBook.install(approved);
+            state.acknowledgePublication();
 			persist();
-			String msg = AcmTierFiles.reload(server);
-			LOG.info("[acm-train] progress g{} fitness {} -> {} | {}", state.championGeneration(),
-					state.championFitness(), cur, msg);
+			String msg = approved.describe();
+			LOG.info("[acm-train] progress g{} paired advantage {} -> {} | {}", state.championGeneration(),
+					state.publishedFitness(), cur, msg);
+            return true;
 		} catch (IOException e) {
-			LOG.warn("[acm-train] progress export failed: {}", e.toString());
+			LOG.warn("[acm-train] progress export failed (approval retained): {}", e.toString());
+            state.pause("publication failed; retry with resume");
+            persist();
+            return false;
 		}
 	}
 }

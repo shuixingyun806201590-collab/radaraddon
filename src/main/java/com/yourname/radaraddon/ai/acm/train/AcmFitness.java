@@ -138,14 +138,20 @@ public final class AcmFitness {
 		double survival = in > 0 ? (double) s / in : 1.0;
 		double share = fight > 0 ? Math.min(1.0, (double) eng / fight) : 0.0;
 		double apk = (double) a / Math.max(k, 1L);
-		double f = W_KILL * k / n - W_LOSS * l / n;
+		double nk = 0.0, nl = 0.0, nc = 0.0;
+        for (AcmRoundResult r : rounds) if (r != null) {
+            nk += (double) r.kills / r.perSide;
+            nl += (double) r.losses / r.perSide;
+            nc += (double) r.coopKills / r.perSide;
+        }
+        double f = W_KILL * nk / n - W_LOSS * nl / n;
 		f += W_HIT * hitRate + W_SURVIVE * survival;
 		f += W_ENGAGE * share;
 		f -= W_DISENGAGE * Math.max(0.0, ENGAGE_MIN - share) / ENGAGE_MIN;
 		f -= W_NEVER * never / (double) n;
 		f -= W_AMMO * Math.min(AMMO_CAP, Math.max(0.0, apk - AMMO_FREE));
 		f += time / n + exhaust / n + tried / n + gun / n;
-		f += W_COOP * coop / n;
+		f += W_COOP * nc / n;
 		return f;
 	}
 

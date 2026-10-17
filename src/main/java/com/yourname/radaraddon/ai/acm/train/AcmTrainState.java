@@ -14,7 +14,7 @@ import java.util.Map;
  * Resumable ACM training run (pure state machine; the game side only feeds it bench rounds and writes its files).
  *
  * <p>Loop: for each generation, for each candidate c, for each round r: {@link #nextPlan} gives the round
- * (seed shared by every candidate of the generation; opponent alternates champion / legacy by (r + c) parity, so
+ * (seed shared by every candidate of the generation; opponent alternates champion / legacy by r parity, so
  * with an even rounds count each candidate sees exactly half of each); {@link #onRound} records it. ABORT rounds
  * are not counted: the same round is retried up to {@link #MAX_RETRIES} times, then skipped. After the last
  * candidate the generation is scored ({@link AcmFitness}), the best becomes the champion (next generation's
@@ -26,11 +26,10 @@ import java.util.Map;
  * Everything needed to resume is in {@link #toJson} (run.json). Pure, top-level.
  */
 public final class AcmTrainState {
-	public static final int FORMAT = 1;
+	public static final int FORMAT = 2;
 	public static final int MAX_RETRIES = 2;
 	/**
-	 * Auto-export + reload when a new champion is at least this much fitter than the last published one.
-	 * ABORT-only generations score {@link AcmFitness#NO_DATA} and never count. First valid champion is progress.
+	 * Minimum paired validation score advantage. Raw training scores never authorize publication.
 	 */
 	public static final double PROGRESS_DELTA = 0.5;
 	public static final String RUNNING = "running";
@@ -55,8 +54,15 @@ public final class AcmTrainState {
 	private AcmGenome champion = AcmGenome.defaults();
 	private double championFitness = Double.NaN;
 	private int championGeneration = -1;
-	/** Fitness last auto-exported / reloaded. NaN = nothing published yet. */
+	/** Paired advantage of last published challenger. NaN = nothing published in this run. */
 	private double publishedFitness = Double.NaN;
+    private AcmGenome incumbent = AcmGenome.defaults();
+    private AcmGenome productionRookie = AcmGenome.defaults();
+    private AcmGenome productionVeteran = AcmGenome.defaults();
+    private AcmPromotion promotion;
+    private boolean publishReady;
+    private boolean legacyRun;
+    private final List<Map<String, Object>> validationLog = new ArrayList<>();
 	private final List<Map<String, Object>> history = new ArrayList<Map<String, Object>>();
 	private final List<AcmGenome> ranked = new ArrayList<AcmGenome>();
 	private final List<Double> rankedFitness = new ArrayList<Double>();
@@ -79,6 +85,7 @@ public final class AcmTrainState {
 		AcmTrainState s = new AcmTrainState(config, mask);
 		AcmGenome base = seedGenome == null ? AcmGenome.defaults() : seedGenome;
 		s.champion = base;
+        s.incumbent = base;
 		s.population = AcmEvolution.initial(base, config.population, AcmRng.forGeneration(config.seed, 0), s.mask);
 		s.resetResults();
 		return s;
@@ -98,12 +105,14 @@ public final class AcmTrainState {
 
 	/** Champion vs legacy alternation (exactly half each per candidate when rounds is even). */
 	public static boolean vsChampion(int candidate, int round) {
-		return ((candidate + round) & 1) == 0;
+		return (round & 1) == 0;
 	}
 
 	public AcmTrainPlan nextPlan() {
 		if (!RUNNING.equals(status)) return null;
-		if (hallActive) return hallPlan();
+		if (promotion != null && promotion.active()) return promotion.plan();
+        if (publishReady) return null; // caller must publish or pause, never overwrite an approved proposal
+        if (hallActive) return hallPlan();
 		if (!config.infinite() && generation >= config.generations) return null;
 		AcmGenome cand = population.get(candidate);
 		boolean champ = vsChampion(candidate, round);
@@ -115,7 +124,7 @@ public final class AcmTrainState {
 
 	private AcmGenome hallOpponent(boolean vsChamp) {
 		if (!vsChamp || hall.isEmpty()) return champion;
-		int pick = candidate + round + generation;
+		int pick = round + generation;
 		if (pick % 3 != 2) return champion;
 		Map<String, Object> e = hall.get(Math.floorMod(pick, hall.size()));
 		Object g = e.get("genome");
@@ -141,8 +150,20 @@ public final class AcmTrainState {
 	}
 
 	public boolean onRound(AcmTrainPlan plan, boolean aborted, AcmRoundResult result, AcmRoundResult other) {
-		if (plan != null && plan.hall) return onHallRound(plan, aborted, result, other);
-		if (plan == null || plan.generation != generation || plan.candidate != candidate || plan.round != round) {
+		if (!RUNNING.equals(status)) return false;
+        if (plan != null && plan.validation) {
+            if (promotion == null || !promotion.active()) return false;
+            promotion.accept(plan, aborted, result, other);
+            if (!promotion.active()) {
+                validationLog.add(promotion.toMap());
+                publishReady = promotion.passed();
+                finishIfComplete();
+            }
+            return false;
+        }
+        if ((promotion != null && promotion.active()) || publishReady) return false;
+        if (plan != null && plan.hall) return onHallRound(plan, aborted, result, other);
+		if (plan == null || plan.generation != generation || plan.candidate != candidate || plan.round != round || plan.attempt != attempt) {
 			return false;
 		}
 		if (!config.infinite() && generation >= config.generations) return false;
@@ -175,7 +196,7 @@ public final class AcmTrainState {
 		double[] f = new double[n];
 		double sum = 0.0;
 		for (int i = 0; i < n; i++) {
-			f[i] = AcmFitness.score(results.get(i));
+			f[i] = results.get(i).size() == config.roundsPerCandidate ? AcmFitness.score(results.get(i)) : AcmFitness.NO_DATA;
 			sum += f[i];
 		}
 		int[] ord = AcmEvolution.order(f);
@@ -183,6 +204,8 @@ public final class AcmTrainState {
 		champion = best.withTier(AcmTier.MIXED, "champion-g" + generation);
 		championFitness = f[ord[0]];
 		championGeneration = generation;
+        promotion = championFitness > AcmFitness.NO_DATA + 0.5 && !champion.sameValues(incumbent)
+                ? new AcmPromotion(champion, incumbent, generation, config.seed, config.modeMix ? 0 : config.perSide) : null;
 		ranked.clear();
 		rankedFitness.clear();
 		for (int i : ord) {
@@ -208,14 +231,7 @@ public final class AcmTrainState {
 		resetResults();
 		appendHall(best.withTier(AcmTier.MIXED, "champion-g" + (generation - 1)), f[ord[0]], generation - 1);
 		if (AcmTrainHall.due(history.size())) startHall();
-		if (!config.infinite() && generation >= config.generations) {
-			if (hallActive) {
-				finishAfterHall = true;
-			} else {
-				status = DONE;
-				why = "all generations evaluated";
-			}
-		}
+        finishIfComplete();
 	}
 
 	private void appendHall(AcmGenome g, double fitness, int gen) {
@@ -238,11 +254,8 @@ public final class AcmTrainState {
 		hallActive = false;
 		hallIndex = 0;
 		hallAttempt = 0;
-		if (finishAfterHall || (!config.infinite() && generation >= config.generations)) {
-			finishAfterHall = false;
-			status = DONE;
-			why = "all generations evaluated";
-		}
+        finishAfterHall = false;
+        finishIfComplete();
 	}
 
 	private boolean onHallRound(AcmTrainPlan plan, boolean aborted, AcmRoundResult result, AcmRoundResult other) {
@@ -295,22 +308,46 @@ public final class AcmTrainState {
 	}
 
 	/**
-	 * True once when the latest champion is a real improvement over the last auto-export, then latches.
-	 * Call after a generation completes. ABORT-only / NO_DATA scores are not progress.
+	 * An approved validation remains pending until the caller successfully writes and installs it.
 	 */
-	public boolean consumeProgress() {
-		if (championGeneration < 0) return false;
-		if (Double.isNaN(championFitness) || championFitness <= AcmFitness.NO_DATA + 0.5) return false;
-		if (Double.isNaN(publishedFitness)) {
-			publishedFitness = championFitness;
-			return true;
-		}
-		if (championFitness >= publishedFitness + PROGRESS_DELTA) {
-			publishedFitness = championFitness;
-			return true;
-		}
-		return false;
-	}
+    /** Query only: disk failure must not consume approval. */
+    public boolean consumeProgress() { return publishReady; }
+    public void acknowledgePublication() {
+        if (!publishReady || promotion == null || !promotion.passed()) throw new IllegalStateException("unvalidated publication");
+        incumbent = promotion.challenger;
+        publishedFitness = promotion.meanDelta();
+        publishReady = false;
+        finishIfComplete();
+    }
+    private void finishIfComplete() {
+        if (!config.infinite() && generation >= config.generations && !hallActive && !publishReady
+                && (promotion == null || !promotion.active())) {
+            status = DONE;
+            why = "all generations and validation evaluated";
+        }
+    }
+    public boolean legacyRun() { return legacyRun; }
+    public AcmGenome incumbent() { return incumbent; }
+    /** Capture the real production book, including on resume if an operator changed it. */
+    public void productionBook(com.yourname.radaraddon.ai.acm.AcmTierBook book) {
+        AcmGenome live = book == null ? AcmGenome.defaults() : book.tier(AcmTier.ACE);
+        productionRookie = book == null ? AcmGenome.defaults() : book.tier(AcmTier.ROOKIE);
+        productionVeteran = book == null ? AcmGenome.defaults() : book.tier(AcmTier.VETERAN);
+        if (!live.sameValues(incumbent)) {
+            incumbent = live;
+            publishReady = false;
+            promotion = championGeneration >= 0 && championFitness > AcmFitness.NO_DATA + 0.5
+                    && !champion.sameValues(live)
+                    ? new AcmPromotion(champion, live, championGeneration, config.seed, config.modeMix ? 0 : config.perSide) : null;
+        }
+    }
+    /** Only the validated ace is promoted. Unvalidated runners-up must never replace other tiers. */
+    public String validatedTiers() {
+        if (!publishReady || promotion == null || !promotion.passed()) throw new IllegalStateException("validation required");
+        return com.yourname.radaraddon.ai.acm.AcmTierBook.toJson(productionRookie, productionVeteran,
+                promotion.challenger, "paired validation " + config.runId + " g" + promotion.generation
+                + " mean delta " + promotion.meanDelta());
+    }
 
 	// ---- control ----
 
@@ -464,7 +501,9 @@ public final class AcmTrainState {
 		if (championGeneration >= 0) {
 			b.append(String.format(Locale.ROOT, " champion g%d fitness %.2f", championGeneration, championFitness));
 		}
-		if (hallActive) {
+		if (promotion != null && promotion.active()) b.append(" validation ").append(promotion.index()).append("/12");
+        if (publishReady) b.append(" validated-awaiting-publication");
+        if (hallActive) {
 			b.append(String.format(Locale.ROOT, " hall %d/%d", hallIndex + 1,
 					Math.max(1, AcmTrainHall.planCount(hall, config.seed, hallMeetId))));
 		}
@@ -518,12 +557,18 @@ public final class AcmTrainState {
 		m.put("lastGenerationRanking", top);
 		m.put("hall", new ArrayList<Object>(hall));
 		m.put("hallLog", new ArrayList<Object>(hallLog));
+        m.put("validationLog", new ArrayList<Object>(validationLog));
 		return AcmJson.write(m) + "\n";
 	}
 
 	public String toJson() {
 		Map<String, Object> m = new LinkedHashMap<String, Object>();
-		m.put("format", Integer.valueOf(FORMAT));
+		m.put("format", Integer.valueOf(legacyRun ? 1 : FORMAT));
+        m.put("incumbent", incumbent.toMap());
+        m.put("productionRookie", productionRookie.toMap());
+        m.put("productionVeteran", productionVeteran.toMap());
+        m.put("promotion", promotion == null ? null : promotion.toMap());
+        m.put("publishReady", publishReady);
 		m.put("config", config.toMap());
 		m.put("status", status);
 		m.put("why", why);
@@ -563,6 +608,7 @@ public final class AcmTrainState {
 		m.put("ranked", rk);
 		m.put("hall", new ArrayList<Object>(hall));
 		m.put("hallLog", new ArrayList<Object>(hallLog));
+        m.put("validationLog", new ArrayList<Object>(validationLog));
 		m.put("hallActive", Boolean.valueOf(hallActive));
 		m.put("hallMeetId", Integer.valueOf(hallMeetId));
 		m.put("hallIndex", Integer.valueOf(hallIndex));
@@ -585,6 +631,13 @@ public final class AcmTrainState {
 			for (int i = 0; i < mask.length; i++) mask[i] = (int) Math.round(((Number) l.get(i)).doubleValue());
 		}
 		AcmTrainState s = new AcmTrainState(AcmTrainConfig.fromMap((Map<?, ?>) cfg), mask);
+		s.legacyRun = num(m.get("format")) != FORMAT;
+        if (m.get("incumbent") instanceof Map) s.incumbent = AcmGenome.fromMap((Map<?, ?>)m.get("incumbent"), AcmTier.ACE, "incumbent");
+        if (m.get("productionRookie") instanceof Map) s.productionRookie = AcmGenome.fromMap((Map<?, ?>)m.get("productionRookie"), AcmTier.ROOKIE, "rookie");
+        if (m.get("productionVeteran") instanceof Map) s.productionVeteran = AcmGenome.fromMap((Map<?, ?>)m.get("productionVeteran"), AcmTier.VETERAN, "veteran");
+        if (m.get("promotion") instanceof Map) s.promotion = AcmPromotion.fromMap((Map<?, ?>)m.get("promotion"));
+        s.publishReady = Boolean.TRUE.equals(m.get("publishReady")) && s.promotion != null && s.promotion.passed();
+        copyMapList(m.get("validationLog"), s.validationLog);
 		s.status = str(m.get("status"), RUNNING);
 		s.why = str(m.get("why"), "");
 		s.generation = num(m.get("generation"));

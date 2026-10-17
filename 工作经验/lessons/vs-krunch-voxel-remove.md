@@ -26,3 +26,6 @@
 
 ## 定位入口
 `mixin/vs/MixinShipObjectClientWorldRemoveSafe.java`；`bench/BenchRunner.startCleanup`
+
+## 2026-10-18 ACM-R1 纠正
+旧≤1秒等待不是安全释放条件，真实类反例确认到时仍有使用者。改用原子计数/条件等待、finally归还和只关闭一次；详见[TK-ACM](../tech/TK-ACM-native-lifetime.md)。此前对历史崩溃根因的判断不能由这个反例独立证明，游戏仍待验。

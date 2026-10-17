@@ -30,12 +30,9 @@
 
 - `激光挂架 无BE 离轴 MITL 白屏 热像 大块体素` → [光电实测/热像表面](lessons/eo-field-thermal.md)；GPU/生产类回归通过，游戏画面待验。
 
-## 旧笔记（按章节选读，环境/流程信息可能过期）
-- [世界tick与飞行弹](世界tick与飞行弹.md)：剖面区别、注油机、武器日志。
-- [机载FCR-世界图-性能与GUI](机载FCR-世界图-性能与GUI.md)：雷达 tick、GUI、工业维。
-- [远火箭弹道与激光制导](远火箭弹道与激光制导.md)：高抛、出膛速度、激光/IFF、体素命中。
-- [远距加固会话](远距加固会话.md)：类加载、扫描、坐标、历史事故。
-- 旧交接完整备份：`docs/ai/archive/2026-10-12-workflow/AGENTS_HANDOFF.md`，只按符号搜索；部署/协作规则以根入口为准。
+## 旧笔记
+
+[历史经验入口](legacy-index.md)：世界tick、火控、飞行弹、远距加固与旧交接；仅按需追溯。
 
 ## 维护
 - 未验证假设留任务卡；保留反例、失败尝试与版本范围，不把“编译通过”写成“运行已修”。
@@ -45,3 +42,6 @@
 - `吊舱稳像 准星漂 狂按F 丢锁 天顶天底狂转` → [吊舱稳像/跟踪/过顶](lessons/eo-gimbal-stab-track.md)；2026-10-14 纯函数/生产类替身通过，游戏待验。
 - [导弹打船不破坏方块（船坞坐标爆心）；薄 copycat 外壳不破](lessons/destruction-ship-coords.md)
 - 舰载模型落地/整合缺类 → [接入](lessons/naval-model-integration.md)、[目录](lessons/fleet-catalog-runtime.md)、[水雷轨道与旋翼](lessons/fleet-visual-rework.md)。
+
+- `AcmPromotion 跨代高分 发布失败` → [配对晋级](lessons/acm-promotion-validation.md)；源码/入口回归通过，游戏待验。
+- `KrunchVoxelLifetime 超时 并发计数` → [TK-ACM](tech/TK-ACM-native-lifetime.md)；源码反例已验，游戏待验。

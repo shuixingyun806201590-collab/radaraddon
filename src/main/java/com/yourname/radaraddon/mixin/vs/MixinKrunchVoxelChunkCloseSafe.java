@@ -3,25 +3,19 @@ package com.yourname.radaraddon.mixin.vs;
 import com.yourname.radaraddon.vs2.KrunchVoxelLifetime;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.valkyrienskies.physics_api.VSByteBuffer;
 import org.valkyrienskies.physics_api_krunch.voxel.KrunchLod1BlockRegistry;
 
 /**
  * {@code close} 调 {@code deleteChunk} 释放原生页。先摘认领并等该地址在飞拷贝，
- * 再让原 close 释放；返回后放行地址复用。烘焙只跳过未认领/正在关的块。
+ * 关闭只分离一次地址，等使用者退出后释放。烘焙的每次 native 调用均用 finally 归还计数。
  */
 @Mixin(targets = "org.valkyrienskies.physics_api_krunch.voxel.KrunchVoxelChunk16", remap = false)
 public abstract class MixinKrunchVoxelChunkCloseSafe {
-
-	@Unique
-	private static final ThreadLocal<Long> RADAR$BAKE_ADDR = new ThreadLocal<>();
-
-	@Unique
-	private long radar$closingAddr;
 
 	@Shadow(remap = false)
 	private long chunkAddress;
@@ -42,40 +36,52 @@ public abstract class MixinKrunchVoxelChunkCloseSafe {
 		KrunchVoxelLifetime.claim(this.chunkAddress);
 	}
 
-	@Inject(method = "close", at = @At("HEAD"), remap = false)
-	private void radar$markClosingBeforeDelete(CallbackInfo ci) {
-		long addr = this.chunkAddress;
-		this.radar$closingAddr = addr;
-		if (addr == 0L) {
-			return;
-		}
-		KrunchVoxelLifetime.markClosingAndWait(addr);
-	}
+    @Shadow(remap = false) private static native void deleteChunk(long addr);
 
-	@Inject(method = "close", at = @At("RETURN"), remap = false)
-	private void radar$releaseAfterDelete(CallbackInfo ci) {
-		long addr = this.radar$closingAddr;
-		this.radar$closingAddr = 0L;
-		KrunchVoxelLifetime.released(addr);
-	}
+    @Inject(method = "close", at = @At("HEAD"), cancellable = true, remap = false)
+    private void radar$closeAfterUsers(CallbackInfo ci) {
+        long addr;
+        // Detach the Java owner once: concurrent/repeated close must not delete the same page twice.
+        synchronized (this) {
+            addr = this.chunkAddress;
+            this.chunkAddress = 0L;
+        }
+        if (addr != 0L) {
+            KrunchVoxelLifetime.markClosingAndWait(addr);
+            try { deleteChunk(addr); }
+            finally { KrunchVoxelLifetime.released(addr); }
+        }
+        ci.cancel();
+    }
 
-	@Inject(method = "bakeChunk", at = @At("HEAD"), cancellable = true, remap = false)
-	private void radar$skipBakeClosing(VSByteBuffer buffer, CallbackInfo ci) {
-		long addr = this.chunkAddress;
-		if (!KrunchVoxelLifetime.beginUse(addr)) {
-			ci.cancel();
-			return;
-		}
-		RADAR$BAKE_ADDR.set(Long.valueOf(addr));
-	}
+	// Lease each native operation, not HEAD/RETURN: serialization/native exceptions must release the lease.
+    @Shadow(remap = false) private static native void applyDenseVoxelChunkUpdate(long a, long r, long b, int n);
+    @Shadow(remap = false) private static native void applySparseVoxelChunkUpdate(long a, long r, long b, int n);
+    @Shadow(remap = false) private static native void bakeVoxel16Chunk(long a, long r);
 
-	@Inject(method = "bakeChunk", at = @At("RETURN"), remap = false)
-	private void radar$endBakeUse(VSByteBuffer buffer, CallbackInfo ci) {
-		Long held = RADAR$BAKE_ADDR.get();
-		if (held == null) {
-			return;
-		}
-		RADAR$BAKE_ADDR.remove();
-		KrunchVoxelLifetime.endUse(held.longValue());
-	}
+    @Inject(method = "bakeChunk", at = @At("HEAD"), cancellable = true, remap = false)
+    private void radar$skipBakeClosing(VSByteBuffer buffer, CallbackInfo ci) {
+        if (KrunchVoxelLifetime.isClosed(this.chunkAddress)) ci.cancel();
+    }
+    @Redirect(method = "bakeChunk", at = @At(value = "INVOKE",
+        target = "Lorg/valkyrienskies/physics_api_krunch/voxel/KrunchVoxelChunk16;applyDenseVoxelChunkUpdate(JJJI)V"), remap = false)
+    private void radar$dense(long a, long r, long b, int n) {
+        if (!KrunchVoxelLifetime.beginUse(a)) return;
+        try { applyDenseVoxelChunkUpdate(a, r, b, n); }
+        finally { KrunchVoxelLifetime.endUse(a); }
+    }
+    @Redirect(method = "bakeChunk", at = @At(value = "INVOKE",
+        target = "Lorg/valkyrienskies/physics_api_krunch/voxel/KrunchVoxelChunk16;applySparseVoxelChunkUpdate(JJJI)V"), remap = false)
+    private void radar$sparse(long a, long r, long b, int n) {
+        if (!KrunchVoxelLifetime.beginUse(a)) return;
+        try { applySparseVoxelChunkUpdate(a, r, b, n); }
+        finally { KrunchVoxelLifetime.endUse(a); }
+    }
+    @Redirect(method = "bakeChunk", at = @At(value = "INVOKE",
+        target = "Lorg/valkyrienskies/physics_api_krunch/voxel/KrunchVoxelChunk16;bakeVoxel16Chunk(JJ)V"), remap = false)
+    private void radar$bake(long a, long r) {
+        if (!KrunchVoxelLifetime.beginUse(a)) return;
+        try { bakeVoxel16Chunk(a, r); }
+        finally { KrunchVoxelLifetime.endUse(a); }
+    }
 }

@@ -8,6 +8,8 @@ import com.yourname.radaraddon.ai.acm.AcmGenome;
  * ship ({@link #blueSlots} / {@link #redSlots}). Immutable, pure, top-level.
  */
 public final class AcmTrainPlan {
+	public final boolean validation;
+	public final boolean candidateOnBlue;
 	public final int generation;
 	public final int candidate;
 	public final int round;
@@ -34,6 +36,15 @@ public final class AcmTrainPlan {
 	public AcmTrainPlan(int generation, int candidate, int round, int attempt, long seed, AcmGenome candidateGenome,
 			boolean vsChampion, AcmGenome opponentGenome, int perSide, boolean hall, AcmGenome[] blueSlots,
 			AcmGenome[] redSlots) {
+        this(generation, candidate, round, attempt, seed, candidateGenome, vsChampion, opponentGenome,
+                perSide, hall, blueSlots, redSlots, false, true);
+    }
+
+    public AcmTrainPlan(int generation, int candidate, int round, int attempt, long seed, AcmGenome candidateGenome,
+            boolean vsChampion, AcmGenome opponentGenome, int perSide, boolean hall, AcmGenome[] blueSlots,
+            AcmGenome[] redSlots, boolean validation, boolean candidateOnBlue) {
+        this.validation = validation;
+        this.candidateOnBlue = candidateOnBlue;
 		this.generation = generation;
 		this.candidate = candidate;
 		this.round = round;
@@ -50,12 +61,12 @@ public final class AcmTrainPlan {
 
 	public AcmTrainPlan withAttempt(int nextAttempt) {
 		return new AcmTrainPlan(generation, candidate, round, nextAttempt, seed, candidateGenome, vsChampion,
-				opponentGenome, perSide, hall, blueSlots, redSlots);
+				opponentGenome, perSide, hall, blueSlots, redSlots, validation, candidateOnBlue);
 	}
 
 	public String label() {
 		return "g" + generation + " c" + candidate + " r" + round + (attempt > 0 ? " retry" + attempt : "")
-				+ " " + AcmTrainModes.label(perSide) + (hall ? " hall" : "")
+				+ (validation ? " validation" : "") + " " + AcmTrainModes.label(perSide) + (hall ? " hall" : "")
 				+ (vsChampion ? " vs-champion" : " vs-legacy");
 	}
 }

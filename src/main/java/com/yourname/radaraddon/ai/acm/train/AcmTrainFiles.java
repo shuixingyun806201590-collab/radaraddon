@@ -104,7 +104,7 @@ public final class AcmTrainFiles {
 
 	/** Snapshot gN.tiers.json under the run dir, and replace train-current (does not touch user tiers.json). */
 	public static Path writeProgress(Path world, Path runDir, AcmTrainState s) throws IOException {
-		String json = s.exportTiers();
+		String json = s.validatedTiers();
 		int gen = Math.max(0, s.championGeneration());
 		Path snap = runDir.resolve("g" + gen + ".tiers.json");
 		Files.createDirectories(runDir);

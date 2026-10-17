@@ -36,7 +36,7 @@ ACM = SRC / 'ai/acm'
 CONTRACT = ['AcmSelf', 'AcmContact', 'AcmThreatView', 'AcmCommand', 'AcmManeuverHook', 'AcmManeuvers', 'AcmUnits',
             'AcmGenome', 'AcmGenomes', 'AcmTierBook', 'AcmJson', 'AcmTier']
 TRAIN = ['AcmRng', 'AcmRoundResult', 'AcmFitness', 'AcmTrainRanges', 'AcmTrainModes', 'AcmTrainHall',
-         'AcmEvolution', 'AcmTrainConfig', 'AcmTrainPlan', 'AcmTrainState']
+         'AcmPromotion', 'AcmEvolution', 'AcmTrainConfig', 'AcmTrainPlan', 'AcmTrainState']
 TOOLS = [ROOT / 'tools/ai/acm/AcmDuelSim.java', ROOT / 'tools/ai/acm/AcmOfflineTrain.java']
 
 

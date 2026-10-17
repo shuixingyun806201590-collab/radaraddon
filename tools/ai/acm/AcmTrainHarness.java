@@ -465,7 +465,7 @@ public final class AcmTrainHarness {
     Set<Long> g0seeds = new HashSet<Long>();
     int champ = 0, legacy = 0, plans = 0;
     AcmTrainPlan p = p0;
-    while (p != null && p.generation == 0) {
+    while (p != null && p.generation == 0 && !p.validation) {
       g0seeds.add(Long.valueOf(p.seed));
       if (p.vsChampion) { champ++; check(p.opponentGenome != null, "champion round has genome", ""); } else { legacy++; }
       plans++;
@@ -477,6 +477,9 @@ public final class AcmTrainHarness {
     check(g0seeds.size() == 2 && champ == 4 && legacy == 4, "all candidates share the generation's 2 seeds; half vs champion, half vs legacy",
         g0seeds + " champ " + champ + " legacy " + legacy);
     check(st.champion() != null && !Double.isNaN(st.championFitness()) && st.ranked().size() == 4, "champion + ranking after gen 0", st.describe());
+    while (st.nextPlan() != null && st.nextPlan().validation) {
+      AcmTrainPlan vp = st.nextPlan(); st.onRound(vp, false, synth(vp), synth(vp));
+    }
     // ABORT not counted: same round retried, then skipped
     AcmTrainPlan a = st.nextPlan();
     long valid = st.validTotal();
@@ -526,6 +529,10 @@ public final class AcmTrainHarness {
       if (st.onRound(p, false, synth(p))) gens++;
     }
     check(gens == 2 && st.hallSize() == 2, "two generation champions enter the hall", "" + st.hallSize());
+    while (st.nextPlan() != null && st.nextPlan().validation) {
+      AcmTrainPlan vp = st.nextPlan();
+      st.onRound(vp, false, synth(vp), synth(vp));
+    }
     AcmTrainPlan meet = st.nextPlan();
     check(meet != null && meet.hall && meet.perSide == 1 && meet.vsChampion && meet.opponentGenome != null,
         "after two gens the next plan is a 1v1 champion meet", meet == null ? "null" : meet.label());
@@ -568,7 +575,7 @@ public final class AcmTrainHarness {
     AcmTrainState part = AcmTrainState.create(cfg, null, null);
     AcmTrainPlan p;
     int n = 0;
-    while ((p = part.nextPlan()) != null && n < 23) {
+    while ((p = part.nextPlan()) != null && n < 9) {
       part.onRound(p, n % 7 == 3, n % 7 == 3 ? null : synth(p));
       n++;
     }
@@ -586,7 +593,7 @@ public final class AcmTrainHarness {
     // the resumed run must end exactly like an uninterrupted one
     n = 0;
     while ((p = full.nextPlan()) != null) {
-      full.onRound(p, n % 7 == 3 && n < 23, (n % 7 == 3 && n < 23) ? null : synth(p));
+      full.onRound(p, n % 7 == 3 && n < 9, (n % 7 == 3 && n < 9) ? null : synth(p));
       n++;
     }
     back.resume();
@@ -631,19 +638,12 @@ public final class AcmTrainHarness {
     }
     check(gens >= 3 && !st.done() && st.nextPlan() != null, "infinite keeps planning after several generations",
         st.describe());
-    check(pub >= 1, "first completed generation is progress", "pub=" + pub);
+    check(pub == 0, "training score alone cannot publish", "pub=" + pub);
     check(!st.consumeProgress(), "no extra publish without new progress", "");
-    Path world = tmp.resolve("progress-world");
-    Path dir = AcmTrainFiles.runDir(world, start.runId);
-    Path cur = AcmTrainFiles.writeProgress(world, dir, st);
-    Path snap = dir.resolve("g" + st.championGeneration() + ".tiers.json");
-    check(Files.isRegularFile(cur) && "train-current.tiers.json".equals(cur.getFileName().toString())
-        && Files.isRegularFile(snap)
-        && AcmTierBook.parse(new String(Files.readAllBytes(cur), StandardCharsets.UTF_8), AcmTierBook.SOURCE_TRAIN)
-            .has(AcmTier.ACE),
-        "progress writes train-current and gN snapshot", cur.toString());
-    check(!Files.isRegularFile(world.resolve(AcmTierBook.WORLD_RELATIVE)),
-        "progress does not overwrite user tiers.json", AcmTierBook.WORLD_RELATIVE);
+    boolean refused = false;
+    try { AcmTrainFiles.writeProgress(tmp.resolve("progress-world"), tmp.resolve("progress-run"), st); }
+    catch (IllegalStateException expected) { refused = true; }
+    check(refused, "unvalidated progress cannot write production book", "");
     st.stop("train stop");
     check(st.nextPlan() == null && st.status().equals(AcmTrainState.STOPPED) && !st.done(),
         "stop ends an infinite run", st.describe());
