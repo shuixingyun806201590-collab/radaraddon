@@ -13,6 +13,7 @@ import java.util.function.Supplier;
 import com.yourname.radaraddon.block.entity.MissileWarningTrack;
 import com.yourname.radaraddon.aps.EcsSensorState;
 import com.yourname.radaraddon.aps.EcsRadarMemory;
+import com.yourname.radaraddon.aps.EcsWeaponStock;
 
 public class MissileWarningDataPacket {
     public final BlockPos pos;
@@ -28,6 +29,7 @@ public class MissileWarningDataPacket {
     public final String callsign;
     public final Vec3 antennaOrigin;
     public final float effectiveRange, heading;
+    public final List<EcsWeaponStock> weapons;
 
     public MissileWarningDataPacket(BlockPos pos, Vec3 radarWorldPos,
                                     List<MissileWarningTrack> tracks, int radius,
@@ -40,6 +42,16 @@ public class MissileWarningDataPacket {
                                     int apsMode, int readyRounds, int readyCells, boolean powered,
                                     EcsSensorState state, BlockPos antenna, String callsign, Vec3 antennaOrigin,
                                     float effectiveRange, float heading) {
+        this(pos, radarWorldPos, tracks, radius, apsMode, readyRounds, readyCells, powered,
+                state, antenna, callsign, antennaOrigin, effectiveRange, heading, List.of());
+    }
+
+    public MissileWarningDataPacket(BlockPos pos, Vec3 radarWorldPos, List<MissileWarningTrack> tracks, int radius,
+                                    int apsMode, int readyRounds, int readyCells, boolean powered,
+                                    EcsSensorState state, BlockPos antenna, String callsign, Vec3 antennaOrigin,
+                                    float effectiveRange, float heading, List<EcsWeaponStock> weapons) {
+        if (weapons.size() > EcsWeaponStock.MAX_TYPES) throw new IllegalArgumentException("ECS ammunition count");
+        this.weapons = List.copyOf(weapons);
         this.pos = pos;
         this.radarWorldPos = radarWorldPos;
         this.tracks = tracks == null ? List.of() : List.copyOf(tracks.subList(0, Math.min(EcsRadarMemory.CAP, tracks.size())));
@@ -92,6 +104,13 @@ public class MissileWarningDataPacket {
             buf.writeByte(t.engStatus());
             buf.writeVarInt(t.ageTicks());
         }
+        buf.writeVarInt(pkt.weapons.size());
+        for (var w : pkt.weapons) {
+            buf.writeUtf(w.itemId(), 128);
+            buf.writeUtf(w.translationKey(), 256);
+            buf.writeVarInt(w.loaded());
+            buf.writeVarInt(w.ready());
+        }
     }
 
     public static MissileWarningDataPacket decode(FriendlyByteBuf buf) {
@@ -132,8 +151,17 @@ public class MissileWarningDataPacket {
                 throw new IllegalArgumentException("Invalid ECS track");
             list.add(new MissileWarningTrack(id, p, v, dist, type, tti, closing, cpa, eng, age));
         }
+        int types = buf.readVarInt();
+        if (types < 0 || types > EcsWeaponStock.MAX_TYPES) throw new IllegalArgumentException("ECS ammunition count");
+        List<EcsWeaponStock> weapons = new ArrayList<>();
+        java.util.Set<String> ids = new java.util.HashSet<>();
+        for (int i = 0; i < types; i++) {
+            var w = new EcsWeaponStock(buf.readUtf(128), buf.readUtf(256), buf.readVarInt(), buf.readVarInt());
+            if (!ids.add(w.itemId())) throw new IllegalArgumentException("Duplicate ECS ammunition");
+            weapons.add(w);
+        }
         return new MissileWarningDataPacket(pos, radarWorldPos, list, radius, apsMode, readyRounds, readyCells, powered,
-                state, antenna, callsign, origin, range, heading);
+                state, antenna, callsign, origin, range, heading, weapons);
     }
 
     public static void handle(MissileWarningDataPacket pkt, Supplier<NetworkEvent.Context> ctx) {

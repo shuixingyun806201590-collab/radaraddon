@@ -73,8 +73,6 @@ public class MissileWarningBlockEntity extends BlockEntity implements MenuProvid
     }
     private void performScan(ServerLevel sl) {
         radar = resolveRadar(sl);
-        readyRounds = ApsFireControl.countReadyRounds(sl, worldPosition);
-        readyCells = ApsFireControl.countCells(sl, worldPosition);
         if (!radar.active()) { stopObserving(sl); syncEmission(sl); syncToClients(sl); return; }
         syncEmission(sl);
         ScanContext ctx = radar.context();
@@ -155,6 +153,10 @@ public class MissileWarningBlockEntity extends BlockEntity implements MenuProvid
         return "MSL";
     }
     private void syncToClients(ServerLevel sl) {
+        var cells = ApsFireControl.findReadyCells(sl, worldPosition);
+        var weapons = EcsWeaponInventory.read(sl, worldPosition, cells);
+        readyRounds = weapons.stream().mapToInt(EcsWeaponStock::ready).sum();
+        readyCells = cells.size();
         Vec3 own = VsShipCache.getRadarWorldPos(sl, worldPosition);
         Vec3 origin = radar.context() == null ? own : radar.context().origin;
         float range = radar.active() ? (float) radar.context().maxRange : 0;
@@ -162,7 +164,7 @@ public class MissileWarningBlockEntity extends BlockEntity implements MenuProvid
         RadarAddonNetwork.sendToNearbyPlayers(sl, worldPosition, new MissileWarningDataPacket(worldPosition,
                 own, missileTracks, searchRadius, apsMode.ordinal() | (engageHostileVs ? 0x40 : 0),
                 readyRounds, readyCells, powered, radar.state(), boundAntenna,
-                radar.antenna() == null ? "" : radar.antenna().effectiveCallsign(), origin, range, heading));
+                radar.antenna() == null ? "" : radar.antenna().effectiveCallsign(), origin, range, heading, weapons));
     }
     public void setAntennaBind(BlockPos pos, boolean exclusive) {
         boundAntenna = pos == null ? null : pos.immutable();

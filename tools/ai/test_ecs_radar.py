@@ -43,7 +43,7 @@ def tree():
  public void putInt(String k,int v){m.put(k,v);}public int getInt(String k){return ((Number)m.getOrDefault(k,0)).intValue();}
  public void putLong(String k,long v){m.put(k,v);}public long getLong(String k){return ((Number)m.getOrDefault(k,0L)).longValue();}
  }''')
- add('net.minecraft.network.chat.Component','public record Component(String value){public static Component literal(String s){return new Component(s);} public String getString(){return value;}}')
+ add('net.minecraft.network.chat.Component','public record Component(String value){public static Component translatable(String s){return new Component(s.contains("portableantimissile")?"反导导弹":s);}public static Component literal(String s){return new Component(s);} public String getString(){return value;}}')
  for name in ['net.minecraft.world.entity.player.Inventory','net.minecraft.world.entity.player.Player','net.minecraft.world.inventory.AbstractContainerMenu']:
   add(name,'public class '+name.rsplit('.',1)[1]+' {}')
  add('net.minecraft.world.MenuProvider','''public interface MenuProvider {net.minecraft.network.chat.Component getDisplayName(); net.minecraft.world.inventory.AbstractContainerMenu createMenu(int i,net.minecraft.world.entity.player.Inventory v,net.minecraft.world.entity.player.Player p);}''')
@@ -96,7 +96,8 @@ def tree():
  add('com.yourname.radaraddon.combat.IncomingMunitionFilter','public class IncomingMunitionFilter {public static boolean ignoreForWarnAndAps(net.minecraft.server.level.ServerLevel l,long id,net.minecraft.world.phys.Vec3 p,net.minecraft.world.entity.Entity e){return false;}}')
  add('com.yourname.radaraddon.firecontrol.FireControlShellTrace','public class FireControlShellTrace {public static boolean isCiwsCannonShell(net.minecraft.world.entity.Entity e){return false;}}')
  add('com.yourname.radaraddon.aps.ApsInterceptorGuidance','public class ApsInterceptorGuidance {public static boolean isInterceptor(net.minecraft.world.entity.Entity e){return false;}public static boolean isValidThreat(net.minecraft.world.entity.Entity e){return true;}}')
- add('com.yourname.radaraddon.aps.ApsFireControl','public class ApsFireControl {public static int countReadyRounds(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return 8;}public static int countCells(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return 2;}}')
+ add('com.yourname.radaraddon.aps.ApsFireControl','public class ApsFireControl {public static java.util.List<Object> findReadyCells(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return java.util.List.of();}public static int countReadyRounds(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return 8;}public static int countCells(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return 2;}}')
+ add('com.yourname.radaraddon.aps.EcsWeaponInventory','public class EcsWeaponInventory {public static java.util.List<EcsWeaponStock> read(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p,java.util.List<?> cells){return java.util.List.of(new EcsWeaponStock("radaraddon:portableantimissilemissile","item.radaraddon.portableantimissilemissile",8,8));}}')
  add('com.yourname.radaraddon.aps.ApsEngagementCoordinator','''public class ApsEngagementCoordinator {public static int launches,autoHints;public static ApsEngStatus statusOf(net.minecraft.core.BlockPos p,java.util.UUID id){return ApsEngStatus.TRACK;}
  public static boolean tryEngage(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p,java.util.UUID id,boolean force){launches++;return true;}
  public static void tickAuto(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p,ApsMode m,Iterable<ApsThreatHint> h){autoHints=0;for(var x:h)autoHints++;}}''')
@@ -116,7 +117,7 @@ def tree():
  public void writeUtf(String s,int max){if(s.length()>max)throw new IllegalArgumentException();byte[] b=s.getBytes(java.nio.charset.StandardCharsets.UTF_8);writeVarInt(b.length);put(b);}
  public String readUtf(int max){int n=readVarInt();if(n<0||n>max*3)throw new IllegalArgumentException();byte[] b=new byte[n];in.get(b);String s=new String(b,java.nio.charset.StandardCharsets.UTF_8);if(s.length()>max)throw new IllegalArgumentException();return s;}
  }''')
- for rel in ['aps/EcsSensorState.java','aps/EcsRadarContact.java','aps/EcsRadarMemory.java','aps/EcsRadarLink.java','aps/EcsRadarVisibility.java','aps/ApsMode.java','aps/ApsEngStatus.java','aps/ApsThreatHint.java','block/entity/MissileWarningBlockEntity.java','block/entity/MissileWarningTrack.java','network/MissileWarningDataPacket.java','guidance/aam/MissDistance.java','vs2/WorldShipRayTarget.java','vs2/WorldShipRayCheck.java','client/screen/EcsLayout.java']:
+ for rel in ['aps/EcsWeaponStock.java','aps/EcsSensorState.java','aps/EcsRadarContact.java','aps/EcsRadarMemory.java','aps/EcsRadarLink.java','aps/EcsRadarVisibility.java','aps/ApsMode.java','aps/ApsEngStatus.java','aps/ApsThreatHint.java','block/entity/MissileWarningBlockEntity.java','block/entity/MissileWarningTrack.java','network/MissileWarningDataPacket.java','guidance/aam/MissDistance.java','vs2/WorldShipRayTarget.java','vs2/WorldShipRayCheck.java','client/screen/EcsLayout.java']:
   f[BASE+rel]=(ROOT/'src/main/java'/BASE/rel).read_text(encoding='utf-8-sig')
  return f
 

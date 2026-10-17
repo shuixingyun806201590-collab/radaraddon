@@ -30,14 +30,15 @@ public class MissileWarningScreen extends AbstractContainerScreen<MissileWarning
     private boolean received;
     private BlockPos bound;
     private List<AntennaDirectoryRow> antennas=List.of();
+    private List<EcsWeaponStock> weapons=List.of();
     private byte bindResult;
     private UUID selected;
-    private int page, scroll, antennaScroll;
+    private int page, scroll, antennaScroll, weaponScroll, pollTicks;
     private EcsLayout layout;
     private final WorldMapView map = new WorldMapView();
     private boolean centered, follow=true, terrain=true, dragging;
     private double dragDistance;
-    private EcsButton power, mode, vs, engage, center, mapStyle, tabMap, tabTracks, tabAnt, share, exclusive, unlink;
+    private EcsButton power, mode, vs, engage, center, mapStyle, tabMap, tabTracks, tabAnt, tabWeapons, share, exclusive, unlink;
     private final List<EcsButton> ranges = new ArrayList<>();
     private EditBox callsignInput;
 
@@ -49,6 +50,7 @@ public class MissileWarningScreen extends AbstractContainerScreen<MissileWarning
         lastReceivedTracks=p.tracks; lastReceivedRadarWorldPos=p.radarWorldPos; lastReceivedRadius=p.radius;
         lastApsMode=p.apsMode & 7; lastVsEngage=(p.apsMode & 0x40)!=0;
         lastReadyRounds=p.readyRounds; lastReadyCells=p.readyCells; lastPowered=p.powered;
+        weapons=p.weapons;
         if (selected != null && p.tracks.stream().noneMatch(t -> selected.equals(t.id()))) selected=null;
         scroll=Math.max(0,Math.min(scroll,Math.max(0,p.tracks.size()-visibleRows())));
     }
@@ -67,6 +69,7 @@ public class MissileWarningScreen extends AbstractContainerScreen<MissileWarning
         tabMap=button(x,y,64,"态势", b -> changePage(0));
         tabTracks=button(x+68,y,64,"航迹", b -> changePage(1));
         tabAnt=button(x+136,y,76,"雷达天线", b -> changePage(2));
+        tabWeapons=button(x+216,y,60,"弹药", b -> changePage(3));
         button(layout.x()+layout.w()-30,layout.y()+5,20,"×", b -> onClose());
         int by=layout.row1();
         ranges.clear();
@@ -91,7 +94,8 @@ public class MissileWarningScreen extends AbstractContainerScreen<MissileWarning
         widgets();
     }
     private void requestSync() { RadarAddonNetwork.INSTANCE.sendToServer(new RequestSyncPacket(menu.getBlockPos())); }
-    private void changePage(int p) { page=p; dragging=false; widgets(); if(p==2) requestSync(); }
+    private void changePage(int p) { page=p; dragging=false; widgets(); if(p>=2) requestSync(); }
+    @Override public void containerTick() { super.containerTick(); if(++pollTicks>=20){pollTicks=0;requestSync();} }
     private void bindCallsign(byte m) { AntennaBindUi.sendCallsign(menu.getBlockPos(),callsignInput.getValue(),m); }
     private long elapsedTicks() { return received ? Math.max(0,(System.nanoTime()-receivedNanos)/50_000_000L) : Long.MAX_VALUE; }
     private boolean linkFresh() { return received && elapsedTicks()<=30 && sensor==EcsSensorState.ACTIVE; }
@@ -107,13 +111,14 @@ public class MissileWarningScreen extends AbstractContainerScreen<MissileWarning
         if(layout==null || power==null) return;
         boolean ant=page==2;
         tabMap.selected=page==0; tabTracks.selected=page==1; tabAnt.selected=ant;
+        tabWeapons.selected=page==3;
         power.selected=lastPowered; power.setMessage(Component.literal(lastPowered?"已开机":"已关机"));
         mode.setMessage(Component.literal(switch(ApsMode.fromOrdinal(lastApsMode)){case OFF -> "仅观察"; case SEMI -> "半自动"; case AUTO -> "全自动";}));
         vs.setMessage(Component.literal(lastVsEngage?"对舰 开":"对舰 关")); vs.selected=lastVsEngage;
-        engage.active=canEngage(); engage.visible=!ant;
+        engage.active=canEngage(); engage.visible=page<2;
         mapStyle.setMessage(Component.literal(terrain?"底图 开":"底图 关"));
         center.visible=mapStyle.visible=page==0;
-        int[] rr={500,1000,3000}; for(int i=0;i<ranges.size();i++){ranges.get(i).selected=rr[i]==lastReceivedRadius;ranges.get(i).visible=!ant;}
+        int[] rr={500,1000,3000}; for(int i=0;i<ranges.size();i++){ranges.get(i).selected=rr[i]==lastReceivedRadius;ranges.get(i).visible=page<2;}
         callsignInput.visible=share.visible=exclusive.visible=unlink.visible=ant;
         share.active=exclusive.active=ant && !callsignInput.getValue().isBlank(); unlink.active=bound!=null;
         if(!ant) callsignInput.setFocused(false);
@@ -126,6 +131,7 @@ public class MissileWarningScreen extends AbstractContainerScreen<MissileWarning
         text(g,"ECS / 防御控制台",layout.bodyX(),layout.y()+10,layout.bodyW()-35,TEXT);
         status(g);
         if(page==2) antennaPanel(g,mx,my);
+        else if(page==3) weaponPanel(g);
         else if(page==1) trackPanel(g,layout.bodyX(),layout.bodyW());
         else { mapPanel(g,mx,my); if(layout.wide()) trackPanel(g,layout.sideX(),layout.sideW()); }
         super.render(g,mx,my,partial);
@@ -149,8 +155,28 @@ public class MissileWarningScreen extends AbstractContainerScreen<MissileWarning
         int x=layout.bodyX(),y=layout.y()+54,w=layout.bodyW();
         g.fill(x,y,x+w,y+26,PANEL);
         text(g,sensorText(),x+7,y+4,w-14,linkFresh()?GREEN:AMBER);
-        String s=linkFresh()?String.format(Locale.ROOT,"雷达上限 %.0f 格   航迹 %d   备弹 %d",effectiveRange,lastReceivedTracks.size(),lastReadyRounds):"无有效雷达时禁止新交战 · 请检查天线页";
+        String ammo=weapons.isEmpty()?"未装载反导弹":weaponName(weapons.get(0))+(weapons.size()>1?" 等 "+weapons.size()+" 种":"");
+        String s=linkFresh()?String.format(Locale.ROOT,"雷达 %.0f 格   就绪 %d · %s",effectiveRange,lastReadyRounds,ammo):"禁止新交战 · 弹药页可查看装载情况";
         text(g,s,x+7,y+15,w-14,MUTED);
+    }
+    private String weaponName(EcsWeaponStock w) { return Component.translatable(w.translationKey()).getString(); }
+    private int weaponRows(){return layout==null?1:Math.max(1,(layout.bodyH()-38)/38);}
+    private void weaponPanel(GuiGraphics g){
+        int x=layout.bodyX(),y=layout.bodyY(),w=layout.bodyW(),h=layout.bodyH();
+        g.fill(x,y,x+w,y+h,PANEL);
+        text(g,"可发射弹种 / 垂发库存",x+7,y+5,w-14,TEXT);
+        text(g,elapsedTicks()>30?"库存同步中断 · 等待更新":"就绪为装载状态；交战仍需雷达与目标",x+7,y+18,w-14,MUTED);
+        weaponScroll=Math.max(0,Math.min(weaponScroll,Math.max(0,weapons.size()-weaponRows())));
+        g.enableScissor(x,y+32,x+w,y+h);
+        try{
+            if(weapons.isEmpty())text(g,"未装载可用弹种 · 请检查本舰垂发库存",x+8,y+38,w-16,AMBER);
+            for(int i=0;i<weaponRows() && weaponScroll+i<weapons.size();i++){
+                var a=weapons.get(weaponScroll+i);int ry=y+35+i*38;
+                text(g,weaponName(a),x+9,ry,w-18,TEXT);
+                text(g,String.format(Locale.ROOT,"就绪 %d / 装载 %d · 冷却中 %d",a.ready(),a.loaded(),a.cooling()),x+9,ry+13,w-18,
+                        elapsedTicks()<=30&&a.ready()>0?GREEN:AMBER);
+            }
+        }finally{g.disableScissor();}
     }
     private void mapPanel(GuiGraphics g,int mx,int my) {
         int x=layout.bodyX(),y=layout.bodyY(),w=layout.mapW(),h=layout.bodyH();
@@ -275,6 +301,7 @@ public class MissileWarningScreen extends AbstractContainerScreen<MissileWarning
         return super.mouseReleased(x,y,button);
     }
     @Override public boolean mouseScrolled(double x,double y,double delta){
+        if(page==3 && layout.bodyContains(x,y,layout.bodyX(),layout.bodyW())){weaponScroll=Math.max(0,Math.min(Math.max(0,weapons.size()-weaponRows()),weaponScroll-(int)Math.signum(delta)));return true;}
         if(inMap(x,y)){follow=false;map.zoomAt(x,y,layout.bodyX(),layout.bodyY()+19,layout.mapW(),layout.bodyH()-34,delta>0?1.25:.8);return true;}
         if(page==2 && layout.bodyContains(x,y,layout.bodyX(),layout.bodyW())){antennaScroll=Math.max(0,Math.min(Math.max(0,antennas.size()-antennaRows()),antennaScroll-(int)Math.signum(delta)));return true;}
         int bx=page==1?layout.bodyX():layout.sideX(),bw=page==1?layout.bodyW():layout.sideW();
