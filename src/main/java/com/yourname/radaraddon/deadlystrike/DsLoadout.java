@@ -35,6 +35,17 @@ public final class DsLoadout {
 		return n;
 	}
 
+	/** Loaded air-to-air racks (FOX-2 / FOX-1 / FOX-3). */
+	public int aamCount() {
+		int n = 0;
+		for (DsWeaponSlot s : slots) {
+			if (s != null && s.loaded && s.airToAir()) {
+				n++;
+			}
+		}
+		return n;
+	}
+
 	public int ordinanceCount() {
 		int n = 0;
 		for (DsWeaponSlot s : slots) {

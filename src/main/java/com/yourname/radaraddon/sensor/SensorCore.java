@@ -18,7 +18,12 @@ public final class SensorCore {
         Thread t = new Thread(() -> {
             while (!Thread.currentThread().isInterrupted()) {
                 try {
-                    BANK.drain();
+                    long t0 = System.nanoTime();
+                    int n = BANK.drain();
+                    // #region agent log
+                    com.yourname.radaraddon.debug.TickOccupancyProbe.noteSensor(
+                            System.nanoTime() - t0, n, Thread.currentThread().getState().name());
+                    // #endregion
                     Thread.sleep(15L);
                 } catch (InterruptedException ie) {
                     Thread.currentThread().interrupt();

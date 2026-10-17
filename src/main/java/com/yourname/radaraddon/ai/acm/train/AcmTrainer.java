@@ -2,7 +2,9 @@ package com.yourname.radaraddon.ai.acm.train;
 
 import com.yourname.radaraddon.ai.acm.AcmFireControl;
 import com.yourname.radaraddon.ai.acm.AcmGenome;
+import com.yourname.radaraddon.ai.acm.AcmGenomes;
 import com.yourname.radaraddon.ai.acm.AcmTierBook;
+import com.yourname.radaraddon.ai.acm.AcmTierFiles;
 import com.yourname.radaraddon.ai.acm.AcmToggle;
 import com.yourname.radaraddon.bench.BenchAcmTally;
 import com.yourname.radaraddon.bench.BenchEndReason;
@@ -41,19 +43,23 @@ import java.time.format.DateTimeFormatter;
 public final class AcmTrainer implements BenchRoundDriver {
 	private static final Logger LOG = LogManager.getLogger("radaraddon-acm");
 	private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
-	/** Upper bound of one training round's FIGHT phase (5 min); the scenario's own value if lower. */
-	public static final int TRAIN_FIGHT_TICKS = 6000;
+	/** FIGHT length of one training round: 4 min at 20 tps. Ordinary /radar_bench still uses the scene file. */
+	public static final int TRAIN_FIGHT_TICKS = 4800;
+	/** SETTLE of one training round: 2 s. s1_2v2_fighter.properties stays 200 for ordinary bench. */
+	public static final int TRAIN_SETTLE_TICKS = 40;
 
 	private static AcmTrainer active;
 
 	private final Path dir;
 	private final AcmTrainState state;
+	private final MinecraftServer server;
 	private AcmTrainPlan pending;
 	private boolean stopRequested;
 
-	private AcmTrainer(Path dir, AcmTrainState state) {
+	private AcmTrainer(Path dir, AcmTrainState state, MinecraftServer server) {
 		this.dir = dir;
 		this.state = state;
+		this.server = server;
 	}
 
 	public static synchronized boolean running() {
@@ -98,12 +104,13 @@ public final class AcmTrainer implements BenchRoundDriver {
 		try {
 			BenchScenario base = BenchScenario.parseResource("radaraddon/bench/" + BenchInline.DUEL_BASE + ".properties");
 			long planned = Math.min(Integer.MAX_VALUE, c.plannedRounds() * (AcmTrainState.MAX_RETRIES + 1L));
-			scene = base.duel(c.blueUnit, c.redUnit, c.perSide, (int) Math.max(1L, planned), c.seed)
-					.withIdAndFight("acmtrain-" + AcmTrainFiles.safeName(c.runId), Math.min(base.fightTicks(), TRAIN_FIGHT_TICKS));
+			scene = base.duel(c.blueUnit, c.redUnit, c.spawnPerSide(), (int) Math.max(1L, planned), c.seed)
+					.withIdFightSettle("acmtrain-" + AcmTrainFiles.safeName(c.runId), TRAIN_FIGHT_TICKS,
+							TRAIN_SETTLE_TICKS);
 		} catch (IOException | RuntimeException e) {
 			return "train not started: " + e.getMessage();
 		}
-		AcmTrainer t = new AcmTrainer(dir, st);
+		AcmTrainer t = new AcmTrainer(dir, st, server);
 		try {
 			AcmTrainFiles.save(dir, st);
 		} catch (IOException e) {
@@ -196,7 +203,8 @@ public final class AcmTrainer implements BenchRoundDriver {
 		pending = p;
 		if (p == null) return null;
 		return new BenchRoundPlan(p.seed, p.candidateGenome, Boolean.TRUE, p.opponentGenome,
-				p.vsChampion ? Boolean.TRUE : Boolean.FALSE, p.label());
+				p.vsChampion ? Boolean.TRUE : Boolean.FALSE, p.label(), AcmTrainRanges.pick(p.seed), p.perSide,
+				p.blueSlots, p.redSlots);
 	}
 
 	@Override
@@ -207,14 +215,16 @@ public final class AcmTrainer implements BenchRoundDriver {
 		if (p == null || reason == null) return;
 		boolean aborted = reason.name().startsWith("ABORT");
 		if (aborted && stopRequested) return;
-		AcmRoundResult r = aborted ? null : new AcmRoundResult(tally.blueKills(), tally.blueLosses(),
-				acm.aamLaunched("blue"), acm.aamHits("blue"), acm.inboundEvents("blue"), acm.inboundSurvived("blue"),
-				acm.engagementTicks("blue"), fightTicks, p.vsChampion);
-		boolean genDone = state.onRound(p, aborted, r);
+		AcmRoundResult r = aborted ? null
+				: view(p, tally, acm, fightTicks, "blue", "red", p.candidateGenome);
+		AcmRoundResult other = aborted || !p.hall ? null
+				: view(p, tally, acm, fightTicks, "red", "blue", p.opponentGenome);
+		boolean genDone = state.onRound(p, aborted, r, other);
 		persist();
 		LOG.info("[acm-train] {} {} -> {}", state.config.runId, p.label(), reason);
 		if (genDone) {
 			LOG.info("[acm-train] generation done: {}", state.describe());
+			publishIfProgress();
 		}
 	}
 
@@ -237,6 +247,31 @@ public final class AcmTrainer implements BenchRoundDriver {
 			AcmTrainFiles.save(dir, state);
 		} catch (IOException e) {
 			LOG.warn("[acm-train] cannot write {}: {}", dir, e.toString());
+		}
+	}
+
+	private static AcmRoundResult view(AcmTrainPlan p, BenchTally tally, BenchAcmTally acm, int fightTicks, String us,
+			String them, AcmGenome genome) {
+		boolean blue = "blue".equals(us);
+		return new AcmRoundResult(blue ? tally.blueKills() : tally.redKills(),
+				blue ? tally.blueLosses() : tally.redLosses(), acm.aamLaunched(us), acm.aamHits(us),
+				acm.inboundEvents(us), acm.inboundSurvived(us), acm.engagementTicks(us), fightTicks, p.vsChampion,
+				tally.firstLossTick(them), acm.aamLaunched(them), acm.ammoStart(them),
+				AcmGenomes.yoyoTicksMatching(genome), AcmGenomes.lagTicksMatching(genome),
+				AcmGenomes.scissorsTicksMatching(genome), acm.gunHits(us), tally.coopKills(us));
+	}
+
+	/** On a fitness jump of {@link AcmTrainState#PROGRESS_DELTA}: write train-current + gN snapshot, reload, keep running. */
+	private void publishIfProgress() {
+		if (!state.consumeProgress()) return;
+		try {
+			Path cur = AcmTrainFiles.writeProgress(world(server), dir, state);
+			persist();
+			String msg = AcmTierFiles.reload(server);
+			LOG.info("[acm-train] progress g{} fitness {} -> {} | {}", state.championGeneration(),
+					state.championFitness(), cur, msg);
+		} catch (IOException e) {
+			LOG.warn("[acm-train] progress export failed: {}", e.toString());
 		}
 	}
 }

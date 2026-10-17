@@ -13,7 +13,7 @@ public final class FlightBank {
         if (sample != null) incoming.offer(sample);
     }
 
-    public void drain() {
+    public int drain() {
         FlightSample s;
         int n = 0;
         while (n < 64 && (s = incoming.poll()) != null) {
@@ -24,6 +24,7 @@ public final class FlightBank {
                 ready.entrySet().removeIf(e -> e.getValue() == null || e.getValue().gameTime < cutoff);
             }
         }
+        return n;
     }
 
     public FlightWrite takeFresh(long uuidMost, long uuidLeast, long gameTime) {

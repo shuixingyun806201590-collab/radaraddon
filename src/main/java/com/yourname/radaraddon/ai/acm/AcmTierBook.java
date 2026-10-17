@@ -6,7 +6,8 @@ import java.util.Map;
  * Optional shipped / world-local difficulty tiers ({@code tiers.json}): one {@link AcmGenome} each for rookie,
  * veteran and ace. Pure, top-level.
  *
- * <p>Priority (see {@link #choose}): world file {@code <world>/radaraddon/acm/tiers.json} &gt; jar resource
+ * <p>Priority (see {@link #choose}): train-current {@code <world>/radaraddon/acm/train-current.tiers.json}
+ * &gt; world file {@code <world>/radaraddon/acm/tiers.json} &gt; jar resource
  * {@code data/radaraddon/acm/tiers.json} &gt; none (personas stay generated from ship id + tier, the pre-training
  * behaviour). With a book installed, {@code /radar_acm tier rookie|veteran|ace} use that genome with a small
  * per-ship jitter; {@code mixed} samples the three per ship (30 / 50 / 20 %, same split as AcmPersona.generate).
@@ -18,8 +19,11 @@ import java.util.Map;
 public final class AcmTierBook {
 	public static final String JAR_RESOURCE = "/data/radaraddon/acm/tiers.json";
 	public static final String WORLD_RELATIVE = "radaraddon/acm/tiers.json";
+	/** Training auto-export; preferred over WORLD_RELATIVE so a user-edited fox3/tiers.json is not overwritten. */
+	public static final String TRAIN_CURRENT_RELATIVE = "radaraddon/acm/train-current.tiers.json";
 	public static final String SOURCE_WORLD = "world";
 	public static final String SOURCE_JAR = "jar";
+	public static final String SOURCE_TRAIN = "train-current";
 	/** Per-ship persona jitter, fraction of each field's range. */
 	public static final double JITTER = 0.06;
 	public static final String[] TIER_KEYS = {"rookie", "veteran", "ace"};
@@ -70,6 +74,18 @@ public final class AcmTierBook {
 	 * {@code log} and skipped (falls through to the next source). Returns null when neither gives a book.
 	 */
 	public static AcmTierBook choose(String worldJson, String jarJson, StringBuilder log) {
+		return choose(null, worldJson, jarJson, log);
+	}
+
+	/** train-current first, then world tiers.json, then jar. Null text = file absent. */
+	public static AcmTierBook choose(String trainJson, String worldJson, String jarJson, StringBuilder log) {
+		if (trainJson != null) {
+			try {
+				return parse(trainJson, SOURCE_TRAIN);
+			} catch (RuntimeException e) {
+				if (log != null) log.append("train-current ignored: ").append(e.getMessage()).append('\n');
+			}
+		}
 		if (worldJson != null) {
 			try {
 				return parse(worldJson, SOURCE_WORLD);

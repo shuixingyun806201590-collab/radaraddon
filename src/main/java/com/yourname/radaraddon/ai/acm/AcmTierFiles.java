@@ -12,10 +12,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Loads the optional difficulty tiers ({@link AcmTierBook}): {@code <world>/radaraddon/acm/tiers.json} first
- * (lets a training export be tried without a rebuild), then the jar's {@code data/radaraddon/acm/tiers.json},
- * else none (generated personas, the pre-training behaviour). Called on server start and by
- * {@code /radar_acm tier reload}; server thread only. Top-level.
+ * Loads the optional difficulty tiers ({@link AcmTierBook}): train-current first (training auto-export),
+ * then {@code <world>/radaraddon/acm/tiers.json}, then the jar's {@code data/radaraddon/acm/tiers.json},
+ * else none (generated personas). Called on server start and by {@code /radar_acm tier reload}; server thread
+ * only. Top-level.
  */
 public final class AcmTierFiles {
 	private static final Logger LOG = LogManager.getLogger("radaraddon-acm");
@@ -28,11 +28,22 @@ public final class AcmTierFiles {
 	}
 
 	/** Re-reads both sources, installs the winner (or none) and returns a one-line description. */
+	public static Path trainCurrentFile(MinecraftServer server) {
+		return server.getWorldPath(LevelResource.ROOT).resolve(AcmTierBook.TRAIN_CURRENT_RELATIVE);
+	}
+
 	public static String reload(MinecraftServer server) {
+		String train = null;
 		String world = null;
 		String jar = null;
 		StringBuilder log = new StringBuilder();
 		if (server != null) {
+			Path cur = trainCurrentFile(server);
+			try {
+				if (Files.isRegularFile(cur)) train = new String(Files.readAllBytes(cur), StandardCharsets.UTF_8);
+			} catch (IOException e) {
+				log.append("train-current unreadable: ").append(e.getMessage()).append('\n');
+			}
 			Path p = worldFile(server);
 			try {
 				if (Files.isRegularFile(p)) world = new String(Files.readAllBytes(p), StandardCharsets.UTF_8);
@@ -45,7 +56,7 @@ public final class AcmTierFiles {
 		} catch (IOException e) {
 			log.append("jar tiers.json unreadable: ").append(e.getMessage()).append('\n');
 		}
-		AcmTierBook book = AcmTierBook.choose(world, jar, log);
+		AcmTierBook book = AcmTierBook.choose(train, world, jar, log);
 		AcmTierBook.install(book);
 		String msg = book == null ? "none (generated personas)" : book.describe();
 		String warn = log.toString().trim();

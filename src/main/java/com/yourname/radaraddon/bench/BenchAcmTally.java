@@ -28,6 +28,8 @@ import java.util.Set;
  *       轮末仍在飞的不算。</li>
  *   <li>killedByAam/Gun/Other：本队损失按该船最后一次受伤（{@link #KILL_WINDOW} 拍内，不含 SINK）的武器大类分；
  *       没有就算 Other。</li>
+ *   <li>gunHits：本队机炮（{@link BenchAcmWeapon#GUN}）打到敌方基准船的损伤条数；友伤、空来源 hitscan、空空弹都不算。
+ *       训练适应度用，不进锁死的 -acm.csv。</li>
  *   <li>firstShotTick：FIGHT 内本队第一枚空空弹的拍数，没有为 -1。</li>
  *   <li>engagementTicks：本队有船与敌船相距 ≤ {@link #ENGAGE_RANGE} 格的拍数（按采样间隔计）。</li>
  *   <li>meanLaunchRange：发射点到目标船的平均距离（目标在发射当拍采样），没有为 -1。</li>
@@ -66,15 +68,25 @@ public final class BenchAcmTally {
     private final int[] killedAam = new int[2];
     private final int[] killedGun = new int[2];
     private final int[] killedOther = new int[2];
+    private final int[] gunHits = new int[2];
     private final int[] firstShot = {-1, -1};
     private final int[] engage = new int[2];
     private final double[] rangeSum = new double[2];
     private final int[] rangeN = new int[2];
+    /** Loaded AAM racks at FIGHT start (team sum). */
+    private final int[] ammoStart = new int[2];
     private int unmatchedAamDamage;
 
     public void bind(long shipId, String team) {
         if (shipId <= 0L || team == null) return;
         teamOf.put(shipId, team);
+    }
+
+    /** Add starting AAM racks for a team (call at FIGHT start, once per ship). */
+    public void addAmmoStart(String team, int count) {
+        int s = idx(team);
+        if (s < 0 || count <= 0) return;
+        ammoStart[s] += count;
     }
 
     public void setFighting(boolean on) {
@@ -239,6 +251,11 @@ public final class BenchAcmTally {
                     hits[s]++;
                 }
             }
+        } else if (BenchAcmWeapon.GUN.equals(cls)) {
+            String tSide = teamOf.get(e.target());
+            int s = idx(credit);
+            int t = idx(tSide);
+            if (s >= 0 && t >= 0 && s != t) gunHits[s]++;
         }
         lastCls.put(e.target(), cls);
         lastTick.put(e.target(), e.tick());
@@ -357,8 +374,12 @@ public final class BenchAcmTally {
     public int killedByAam(String s) { return killedAam[side(s)]; }
     public int killedByGun(String s) { return killedGun[side(s)]; }
     public int killedByOther(String s) { return killedOther[side(s)]; }
+    /** 本队机炮打到敌方基准船的损伤条数；友伤 / 空来源 hitscan / 空空弹为 0。 */
+    public int gunHits(String s) { return gunHits[side(s)]; }
     public int firstShotTick(String s) { return firstShot[side(s)]; }
     public int engagementTicks(String s) { return engage[side(s)]; }
+    /** Loaded AAM racks at FIGHT start; 0 if never snapshotted. */
+    public int ammoStart(String s) { return ammoStart[side(s)]; }
     /** 没有测到发射距离为 -1。 */
     public double meanLaunchRange(String s) {
         int i = side(s);

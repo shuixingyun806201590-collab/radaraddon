@@ -36,6 +36,7 @@ public final class AcmManeuverBrain implements AcmManeuverHook {
 
 	public static final int DECISION_BVR = 101;
 	public static final int DECISION_SUPPORT = 200;
+	public static final int DECISION_PAIR = 300;
 
 	/** 近距门限（格）：预测距离小于它进入 BFM，大于 wvrRange·wvrExitFactor 才回到 BVR。 */
 	public double wvrRange = 1200.0;
@@ -55,6 +56,8 @@ public final class AcmManeuverBrain implements AcmManeuverHook {
 	private final Map<Long, Integer> airframes = new HashMap<Long, Integer>();
 	private final Map<Long, AcmPersona> personas = new HashMap<Long, AcmPersona>();
 	private final AcmFlightBoard board = new AcmFlightBoard();
+	private final AcmPairDesk desk = new AcmPairDesk();
+	private final AcmPairCue pairCue = new AcmPairCue();
 	private long lastPurge = Long.MIN_VALUE;
 
 	private final Map<Long, Double> turnCaps = new HashMap<Long, Double>();
@@ -110,6 +113,7 @@ public final class AcmManeuverBrain implements AcmManeuverHook {
 		pilots.remove(key);
 		turnCaps.remove(key);
 		board.remove(shipId);
+		desk.drop(shipId);
 	}
 
 	/** 该机的性格（ship id + 难度档确定性生成，或 setPersona 覆盖）。 */
@@ -210,6 +214,11 @@ public final class AcmManeuverBrain implements AcmManeuverHook {
 		AcmFlightEntry me = board.update(self.shipId, self.team, tick, pos, nose, v);
 		AcmFlightRole role = board.roleOf(self.shipId, self.team, tick);
 		int side = role.twoShip ? role.side : per.preferredTurnSide;
+		me.weaponSolve = proposed != null && proposed.fire;
+		me.inbound = threat != null && threat.present;
+		pairCue.fill(self, me, role.partner, target, contacts, threat, proposed, v, agl, tick);
+		AcmPairSession pair = desk.observe(pairCue, m.pairParams, en);
+		boolean pairFly = pair != null && pair.flying() && (threat == null || !threat.present);
 
 		AcmSteer steer;
 		boolean pass = false;
@@ -218,9 +227,21 @@ public final class AcmManeuverBrain implements AcmManeuverHook {
 		if (threat != null && threat.present) {
 			steer = fromProposed(proposed, nose, en);
 			pass = true;
+			AcmBfm.leaveAll(m, tick, AcmTacticExit.INBOUND);
 			m.bfm.mode = 0;
+		} else if (pairFly) {
+			AcmBfm.leaveAll(m, tick, AcmTacticExit.TIMEOUT);
+			m.bfm.mode = 0;
+			m.decision = DECISION_PAIR;
+			steer = desk.steer(pair, pairCue, m.pairParams, en);
+			if (steer == null) {
+				steer = fromProposed(proposed, nose, en);
+			}
+			engaged = pair.isAttacker(self.shipId);
+			m.pairTicks++;
 		} else if (target == null) {
 			m.wvr = false;
+			AcmBfm.leaveAll(m, tick, AcmTacticExit.STALE);
 			m.bfm.mode = 0;
 			AcmFlightEntry lead = role.partner;
 			if (!role.leader && lead != null) {
@@ -244,8 +265,10 @@ public final class AcmManeuverBrain implements AcmManeuverHook {
 			AcmVec fVel = tVel;
 			AcmVec fHead = tHead;
 			long fId = target.shipId;
+			long fSeen = target.lastSeenTick;
 			int want;
 			if (!wvr) {
+				AcmBfm.leaveAll(m, tick, AcmTacticExit.TIMEOUT);
 				m.bfm.mode = 0;
 				want = DECISION_BVR;
 			} else {
@@ -259,6 +282,7 @@ public final class AcmManeuverBrain implements AcmManeuverHook {
 						fPos = AcmBvrTactics.predict(new AcmVec(cover.x, cover.y, cover.z), fVel, tick, tick);
 						fHead = AcmGeometry.heading(new AcmVec(cover.nx, cover.ny, cover.nz), fVel);
 						fId = cover.shipId;
+						fSeen = cover.lastSeenTick;
 						engaged = true;
 					}
 				}
@@ -271,12 +295,19 @@ public final class AcmManeuverBrain implements AcmManeuverHook {
 				}
 				if (engaged) {
 					boolean mistake = personaEnabled && per.mistake(tick, 1);
+					AcmTacticSense sense = senseOf(m, tick, fSeen, fId, fHead, fVel, v, agl, contacts, pos, nose,
+							ownVel);
+					int prevMode = m.bfm.mode;
 					int desired = AcmBfm.desiredMode(rel0, v, fVel.length(), agl, en, per, m.bfm.mode,
-							m.bfm.age(tick), mistake);
+							m.bfm.age(tick), mistake, sense, m);
 					want = m.genome == null ? AcmBfm.decide(m.bfm, desired, tick)
 							: AcmBfm.decide(m.bfm, desired, tick, m.genome.ticks(AcmGenome.BFM_MIN_HOLD),
 									(int) m.genome.ticks(AcmGenome.BFM_CONFIRM));
+					if (prevMode != m.bfm.mode && prevMode != desired) {
+						AcmBfm.leaveTactic(prevMode, m, tick, AcmTacticExit.TIMEOUT);
+					}
 				} else {
+					AcmBfm.leaveAll(m, tick, AcmTacticExit.TIMEOUT);
 					m.bfm.mode = 0;
 					want = DECISION_SUPPORT;
 				}
@@ -292,7 +323,15 @@ public final class AcmManeuverBrain implements AcmManeuverHook {
 				if (m.prevTargetVel != null && m.prevTargetId == fId && tick - m.prevTargetTick <= 2L) {
 					prev = m.prevTargetVel;
 				}
-				steer = AcmBfm.steer(eff, pos, nose, ownVel, v, fPos, fVel, prev, rel, en, side, agl);
+				AcmTacticSense sense = senseOf(m, tick, fSeen, fId, fHead, fVel, v, agl, contacts, pos, nose,
+						ownVel);
+				if (eff == AcmBfm.SCISSORS) {
+					side = m.scissors.active() ? m.scissors.side : AcmScissors.pickSide(sense, pos, ownVel, fPos,
+							m.scissorsParams);
+					m.bfm.side = side;
+				}
+				steer = AcmBfm.steer(eff, pos, nose, ownVel, v, fPos, fVel, prev, rel, en, side, agl, tick, m,
+						sense);
 				bfmMode = eff;
 				engaged = true;
 				m.prevTargetVel = fVel;
@@ -336,8 +375,24 @@ public final class AcmManeuverBrain implements AcmManeuverHook {
 		me.engaged = engaged;
 		me.targetId = target == null ? 0L : target.shipId;
 		m.label = steer.label;
+		if (bfmMode == AcmBfm.HIGH_YOYO) {
+			m.yoyoTicks++;
+			AcmGenomes.noteTactic(self.shipId, AcmGenomes.TACTIC_YOYO);
+		} else if (bfmMode == AcmBfm.LAG) {
+			m.lagTicks++;
+			AcmGenomes.noteTactic(self.shipId, AcmGenomes.TACTIC_LAG);
+		} else if (bfmMode == AcmBfm.SCISSORS) {
+			m.scissorsTicks++;
+			AcmGenomes.noteTactic(self.shipId, AcmGenomes.TACTIC_SCISSORS);
+		}
 		boolean fire = proposed != null && proposed.fire;
 		long fireTarget = proposed == null ? 0L : proposed.fireTarget;
+		if (pairFly) {
+			fire = desk.allowFire(pair, pairCue, proposed, m.pairParams, tick);
+			if (fire && fireTarget == 0L && pair != null) {
+				fireTarget = pair.targetId;
+			}
+		}
 		int decoy = proposed == null ? 0 : proposed.decoy;
 		String mode = pass && proposed != null ? proposed.mode : "acm:" + steer.label;
 		return new AcmCommand(cmd.x, cmd.y, cmd.z, speedOut, fire, fireTarget, decoy, mode);
@@ -449,6 +504,44 @@ public final class AcmManeuverBrain implements AcmManeuverHook {
 		return new AcmVec(h.x / hl, y, h.z / hl).norm(dir);
 	}
 
+	private static AcmTacticSense senseOf(AcmPilotMemory m, long tick, long lastSeen, long targetId, AcmVec fHead,
+										 AcmVec fVel, double ownSpeed, double agl, List<AcmContact> contacts,
+										 AcmVec pos, AcmVec nose, AcmVec ownVel) {
+		if (m.motion.targetId != targetId) {
+			m.motion.reset(targetId);
+		}
+		double eHead = AcmTactics.headingDeg(fHead != null ? fHead : fVel);
+		m.motion.push(tick, eHead, ownSpeed);
+		long age = lastSeen == Long.MIN_VALUE ? 999L : tick - lastSeen;
+		if (age < 0L) {
+			age = 0L;
+		}
+		boolean second = secondTailing(contacts, targetId, pos, nose, ownVel, tick);
+		return new AcmTacticSense(tick, age, m.motion.headingDelta(), m.motion.speedBleed(),
+				AcmTactics.enemyHorizSpeed(fVel), false, second, agl, agl, m.shipId);
+	}
+
+	private static boolean secondTailing(List<AcmContact> contacts, long primaryId, AcmVec pos, AcmVec nose,
+										 AcmVec ownVel, long tick) {
+		if (contacts == null) {
+			return false;
+		}
+		for (int i = 0; i < contacts.size(); i++) {
+			AcmContact c = contacts.get(i);
+			if (c == null || c.shipId == primaryId) {
+				continue;
+			}
+			AcmVec cv = perSecond(c.vx, c.vy, c.vz);
+			AcmVec cp = AcmBvrTactics.predict(new AcmVec(c.x, c.y, c.z), cv, tick, tick);
+			AcmVec ch = AcmGeometry.heading(new AcmVec(c.nx, c.ny, c.nz), cv);
+			AcmRelative rel = AcmGeometry.relative(pos, nose, ownVel, cp, cv, ch);
+			if (AcmBfm.threatRear(rel) || (rel.range < 400.0 && rel.ata > 120.0 && rel.closure > 5.0)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	private static AcmContact threatToPartner(List<AcmContact> contacts, AcmFlightEntry partner, long tick) {
 		AcmContact best = null;
 		double bestR = Double.MAX_VALUE;
@@ -477,6 +570,7 @@ public final class AcmManeuverBrain implements AcmManeuverHook {
 		}
 		lastPurge = tick;
 		board.purge(tick);
+		desk.purge(tick);
 		Iterator<AcmPilotMemory> it = pilots.values().iterator();
 		while (it.hasNext()) {
 			AcmPilotMemory p = it.next();

@@ -141,9 +141,25 @@ public final class AcmBfm {
 	 */
 	public static int desiredMode(AcmRelative r, double v, double hv, double agl, AcmEnergy en, AcmPersona p,
 								  int cur, long age, boolean mistake) {
+		return desiredMode(r, v, hv, agl, en, p, cur, age, mistake, null, null);
+	}
+
+	/**
+	 * 同上；sense/mem 为空时只做几何选择（单测）。优先：已激活的剪刀/高悠悠/滞后保持，
+	 * 再尾后剪刀或急转，再进攻高悠悠，再滞后。同一拍只出一套。
+	 */
+	public static int desiredMode(AcmRelative r, double v, double hv, double agl, AcmEnergy en, AcmPersona p,
+								  int cur, long age, boolean mistake, AcmTacticSense sense, AcmPilotMemory mem) {
 		double aggr = p == null ? 0.5 : p.aggression;
 		double risk = p == null ? 0.5 : p.riskTolerance;
 		boolean rear = threatRear(r);
+		long tick = sense == null ? 0L : sense.tick;
+		AcmHighYoyoParams yp = mem == null ? new AcmHighYoyoParams() : mem.yoyoParams;
+		AcmLagParams lp = mem == null ? new AcmLagParams() : mem.lagParams;
+		AcmScissorsParams sp = mem == null ? new AcmScissorsParams() : mem.scissorsParams;
+		AcmHighYoyoState ys = mem == null ? null : mem.yoyo;
+		AcmLagState ls = mem == null ? null : mem.lag;
+		AcmScissorsState ss = mem == null ? null : mem.scissors;
 		if (cur == EXTEND && age < EXTEND_MAX_TICKS) {
 			boolean done = r.range > EXTEND_EXIT_RANGE || v >= en.vCorner + EXTEND_EXIT_MARGIN;
 			boolean caught = rear && r.range < BREAK_RANGE * 0.4;
@@ -159,26 +175,37 @@ public final class AcmBfm {
 				return cur;
 			}
 		}
-		boolean beside = r.range < SCISSORS_RANGE && r.ata > 45.0 && r.ata < 135.0 && r.angleOff < 75.0
-				&& v < en.vCorner + 6.0;
-		if (beside && (cur == BREAK || cur == SCISSORS)) {
+		if (cur == SCISSORS && AcmScissors.shouldStay(r, v, agl, en, sp, sense, ss, tick, age)) {
 			return SCISSORS;
+		}
+		if (cur == HIGH_YOYO && AcmHighYoyo.shouldStay(r, v, agl, en, yp, sense, ys, tick, age)) {
+			return HIGH_YOYO;
+		}
+		if (cur == LAG && AcmLag.shouldStay(r, v, agl, en, lp, sense, ls, tick, age)) {
+			return LAG;
+		}
+		if (cur == SCISSORS || cur == HIGH_YOYO || cur == LAG) {
+			int left = leaveReason(cur, r, v, agl, en, sense, mem, tick);
+			leaveTactic(cur, mem, tick, left);
+			if (mem != null) {
+				mem.bfm.forceLeave = AcmTacticExit.urgent(left);
+			}
 		}
 		if (rear) {
 			if (v > hv + EXTEND_SPEED_ADV && r.range > 300.0 && aggr < 0.8) {
 				return EXTEND;
 			}
+			if (!mistake && AcmScissors.canEnter(r, v, agl, en, sp, sense, ss)) {
+				return SCISSORS;
+			}
 			return BREAK;
 		}
 		boolean offensive = r.ata < 70.0 && r.aspect < 100.0;
 		if (offensive) {
-			double maxTurn = en.maxTurnRateDeg(v);
-			boolean overshoot = r.range < OVERSHOOT_RANGE && r.closure > OVERSHOOT_CLOSURE
-					&& (r.losRate > 0.85 * maxTurn || r.ata > 35.0);
-			if (overshoot && !mistake) {
+			if (!mistake && AcmHighYoyo.canEnter(r, v, agl, en, yp, sense, ys)) {
 				return HIGH_YOYO;
 			}
-			if (r.closure > LAG_CLOSURE && r.range < LAG_RANGE && !mistake) {
+			if (!mistake && AcmLag.canEnter(r, v, agl, en, lp, sense, ls)) {
 				return LAG;
 			}
 			if (r.range > LOW_YOYO_RANGE && r.closure < LOW_YOYO_CLOSURE && agl > LOW_YOYO_MIN_AGL && aggr > 0.3) {
@@ -231,7 +258,10 @@ public final class AcmBfm {
 			st.pending = want;
 			st.pendingCount = 1;
 		}
-		boolean urgent = want == BREAK && !defensive(st.mode);
+		boolean urgent = (want == BREAK && !defensive(st.mode)) || st.forceLeave;
+		if (st.forceLeave && want != st.mode) {
+			st.forceLeave = false;
+		}
 		long held = tick - st.since;
 		if ((held >= minHold || urgent) && st.pendingCount >= confirm) {
 			st.mode = want;
@@ -309,6 +339,24 @@ public final class AcmBfm {
 	public static AcmSteer steer(int mode, AcmVec own, AcmVec nose, AcmVec ownVel, double v,
 								 AcmVec tgt, AcmVec tgtVel, AcmVec tgtPrevVel, AcmRelative r, AcmEnergy en,
 								 int side, double agl) {
+		return steer(mode, own, nose, ownVel, v, tgt, tgtVel, tgtPrevVel, r, en, side, agl, 0L, null, null);
+	}
+
+	public static AcmSteer steer(int mode, AcmVec own, AcmVec nose, AcmVec ownVel, double v,
+								 AcmVec tgt, AcmVec tgtVel, AcmVec tgtPrevVel, AcmRelative r, AcmEnergy en,
+								 int side, double agl, long tick, AcmPilotMemory mem, AcmTacticSense sense) {
+		if (mode == HIGH_YOYO) {
+			return AcmHighYoyo.steer(own, nose, tgt, tgtVel, r, en, v, agl, tick,
+					mem == null ? null : mem.yoyo, mem == null ? null : mem.yoyoParams);
+		}
+		if (mode == LAG) {
+			return AcmLag.steer(own, tgt, tgtVel, r, en, v, tick,
+					mem == null ? null : mem.lag, mem == null ? null : mem.lagParams);
+		}
+		if (mode == SCISSORS) {
+			return AcmScissors.steer(own, nose, ownVel, tgt, r, en, v, tick,
+					mem == null ? null : mem.scissors, mem == null ? null : mem.scissorsParams, sense);
+		}
 		AcmVec los = r.los;
 		AcmVec dir;
 		if (mode == LEAD) {
@@ -324,15 +372,6 @@ public final class AcmBfm {
 			double t = r.range / (v > 20.0 ? v : 20.0);
 			t = t < 0.2 ? 0.2 : (t > CIRCLE_LEAD_MAX_SEC ? CIRCLE_LEAD_MAX_SEC : t);
 			dir = AcmGeometry.predictTurning(tgt, tgtVel, tgtPrevVel, 1.0, t).sub(own).norm(los);
-		} else if (mode == LAG || mode == HIGH_YOYO) {
-			double lagSec = 0.25 + Math.max(0.0, r.closure) * 0.02;
-			if (lagSec > 0.9) {
-				lagSec = 0.9;
-			}
-			dir = AcmGeometry.lagPoint(tgt, tgtVel, lagSec).sub(own).norm(los);
-			if (mode == HIGH_YOYO) {
-				dir = dir.addScaled(AcmVec.UP, 0.7).norm(los);
-			}
 		} else if (mode == LOW_YOYO) {
 			AcmVec lp = AcmGeometry.leadPoint(own, ownVel, tgt, tgtVel, 0.0, PURSUIT_LEAD_MAX_SEC);
 			dir = lp.sub(own).norm(los).addScaled(AcmVec.UP, -0.45).norm(los);
@@ -342,8 +381,6 @@ public final class AcmBfm {
 				perp = nose.cross(AcmVec.UP).scale(side);
 			}
 			dir = perp.norm(nose).addScaled(AcmVec.UP, agl > 80.0 ? -0.1 : 0.1).norm(nose);
-		} else if (mode == SCISSORS) {
-			dir = los.addScaled(AcmVec.UP, 0.25).norm(nose);
 		} else if (mode == EXTEND) {
 			AcmVec away = los.scale(-1.0).horizontal().norm(nose.horizontal().norm(AcmVec.NORTH));
 			dir = away.addScaled(AcmVec.UP, agl > 80.0 ? -0.12 : 0.05).norm(away);
@@ -367,5 +404,44 @@ public final class AcmBfm {
 			cap = en.sustainedTurnRateDeg(v);
 		}
 		return new AcmSteer(dir, throttle(mode, en, r, tgtVel.length()), cap, "bfm:" + name(mode));
+	}
+
+	public static void leaveTactic(int mode, AcmPilotMemory mem, long tick, int reason) {
+		if (mem == null) {
+			return;
+		}
+		if (mode == HIGH_YOYO && mem.yoyo.active()) {
+			mem.yoyo.clear(tick, reason, mem.yoyoParams.coolTicks);
+		} else if (mode == LAG && mem.lag.active) {
+			mem.lag.clear(tick, reason, mem.lagParams.coolTicks);
+		} else if (mode == SCISSORS && mem.scissors.active()) {
+			mem.scissors.clear(tick, reason, mem.scissorsParams.coolTicks);
+		}
+	}
+
+	public static void leaveAll(AcmPilotMemory mem, long tick, int reason) {
+		if (mem == null) {
+			return;
+		}
+		leaveTactic(HIGH_YOYO, mem, tick, reason);
+		leaveTactic(LAG, mem, tick, reason);
+		leaveTactic(SCISSORS, mem, tick, reason);
+	}
+
+	private static int leaveReason(int mode, AcmRelative r, double v, double agl, AcmEnergy en,
+								  AcmTacticSense sense, AcmPilotMemory mem, long tick) {
+		if (mem == null) {
+			return AcmTacticExit.TIMEOUT;
+		}
+		if (mode == HIGH_YOYO) {
+			return AcmHighYoyo.exitReason(r, v, agl, en, mem.yoyoParams, sense, mem.yoyo, tick);
+		}
+		if (mode == LAG) {
+			return AcmLag.exitReason(r, v, agl, en, mem.lagParams, sense, mem.lag, tick);
+		}
+		if (mode == SCISSORS) {
+			return AcmScissors.exitReason(r, v, agl, en, mem.scissorsParams, sense, mem.scissors, tick);
+		}
+		return AcmTacticExit.NONE;
 	}
 }

@@ -40,7 +40,8 @@ PURE = [
     'AcmSelf', 'AcmContact', 'AcmThreatView', 'AcmCommand', 'AcmManeuverHook', 'AcmManeuvers', 'AcmKinds',
     'AcmMissileSpec', 'AcmMissileModel', 'AcmObservation', 'AcmTrack', 'AcmRwr', 'AcmPerception',
     'AcmDatalinkEntry', 'AcmDatalink', 'AcmMissileSighting', 'AcmMissileTrack', 'AcmThreat', 'AcmGeo',
-    'AcmDefenseChoice', 'AcmDefense', 'AcmJson', 'AcmWez', 'AcmShot', 'AcmShotBook', 'AcmLoadout', 'AcmFireInput',
+    'AcmDefenseChoice', 'AcmDefense', 'AcmM39', 'AcmBeamHoldParams', 'AcmBeamHold', 'AcmJson', 'AcmWez', 'AcmShot',
+    'AcmShotBook', 'AcmLoadout', 'AcmFireInput',
     'AcmFireDecision', 'AcmFireControl', 'AcmBrainInput', 'AcmBrain',
     # PL-008 integration: unit contract, difficulty tier, virtual radar model, TAOV omega mapping.
     'AcmUnits', 'AcmTier', 'AcmRadarModel', 'AcmTurnLimit',

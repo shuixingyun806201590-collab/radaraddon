@@ -4,7 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Tunable ACM parameter set (PL-007 D4 / PL-008 training): flat named doubles, each with min / max / default.
+ * Tunable ACM parameter set (PL-007 D4 / PL-008 training): 25 named doubles, each with min / max / default.
  * Immutable. Pure, top-level.
  *
  * <p>Two groups:
@@ -59,8 +59,12 @@ public final class AcmGenome {
 	public static final int BFM_CONFIRM = 21;
 	/** AcmManeuverBrain.syncGain (energy account re-sync gain). */
 	public static final int SYNC_GAIN = 22;
+	/** Use maneuver 39 (beam + 20 m dive/climb) instead of a simple beam when mid-course defending. */
+	public static final int M39_USE = 23;
+	/** Dump chaff at the start of each 39 cycle (radar inbound). Below 0.5 = notch only. */
+	public static final int CHAFF_ON_39 = 24;
 
-	public static final int COUNT = 23;
+	public static final int COUNT = 25;
 	public static final int PERSONA_COUNT = 8;
 
 	public static final String[] NAMES = {
@@ -68,16 +72,16 @@ public final class AcmGenome {
 			"speedBias", "mistakeChance",
 			"fireAggrOffset", "crankDeg", "wvrRange", "spikedCrankRange", "defendHold", "extendTicks",
 			"decoyGap", "decoyGapTerminal", "terminalTicks", "terminalRange", "bfmWvrRange", "bfmWvrExit",
-			"bfmMinHold", "bfmConfirm", "syncGain"};
+			"bfmMinHold", "bfmConfirm", "syncGain", "m39Use", "chaffOn39"};
 	public static final double[] DEFAULTS = {
 			12.0, 1.5, 0.5, 0.6, 0.5, 0.0, 0.0, 0.04,
-			0.0, 45.0, 1500.0, 2500.0, 10.0, 100.0, 30.0, 8.0, 50.0, 300.0, 1200.0, 1.15, 12.0, 3.0, 0.25};
+			0.0, 45.0, 1500.0, 2500.0, 10.0, 100.0, 30.0, 8.0, 50.0, 300.0, 1200.0, 1.15, 12.0, 3.0, 0.25, 0.85, 0.7};
 	public static final double[] MIN = {
 			6.0, 0.2, 0.0, 0.0, 0.0, -25.0, -6.0, 0.0,
-			-0.4, 30.0, 800.0, 1500.0, 4.0, 40.0, 10.0, 4.0, 30.0, 150.0, 800.0, 1.0, 4.0, 1.0, 0.05};
+			-0.4, 30.0, 800.0, 1500.0, 4.0, 40.0, 10.0, 4.0, 30.0, 150.0, 800.0, 1.0, 4.0, 1.0, 0.05, 0.0, 0.0};
 	public static final double[] MAX = {
 			24.0, 6.0, 1.0, 1.0, 1.0, 25.0, 6.0, 0.2,
-			0.4, 60.0, 2500.0, 4000.0, 40.0, 200.0, 60.0, 20.0, 90.0, 600.0, 2000.0, 1.5, 30.0, 8.0, 0.6};
+			0.4, 60.0, 2500.0, 4000.0, 40.0, 200.0, 60.0, 20.0, 90.0, 600.0, 2000.0, 1.5, 30.0, 8.0, 0.6, 1.0, 1.0};
 	/** Fields the offline duel sim can judge (maneuver layer only): persona + BFM/energy thresholds. */
 	public static final int[] MANEUVER_SUBSET = {
 			REACTION_TICKS, AIM_ERROR_DEG, AGGRESSION, DISCIPLINE, RISK_TOLERANCE, ALTITUDE_BIAS, SPEED_BIAS,

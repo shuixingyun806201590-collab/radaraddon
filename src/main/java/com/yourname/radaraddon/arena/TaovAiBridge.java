@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.arena;
 
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.combat.ShipLostReason;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VS2ShipOps;
 import com.yourname.radaraddon.vs2.VsPhysics;
@@ -288,8 +289,8 @@ public final class TaovAiBridge {
             Vector3d p = new Vector3d(pos.x, pos.y, pos.z);
             Quaterniond r = rot != null ? rot : new Quaterniond();
             Vector3d z = new Vector3d();
-            Object data = impl.getConstructor(v3dc, qdc, v3dc, v3dc, String.class, double.class)
-                    .newInstance(p, r, z, z, dim, 1.0);
+            Object data = impl.getConstructor(v3dc, qdc, v3dc, v3dc, String.class, Double.class)
+                    .newInstance(p, r, z, z, dim, Double.valueOf(1.0));
             Method tp = null;
             for (Method m : world.getClass().getMethods()) {
                 if ("teleportShip".equals(m.getName()) && m.getParameterCount() == 2) {
@@ -303,7 +304,8 @@ public final class TaovAiBridge {
                 VS2ShipOps.teleportShip(level, ship, pos);
             }
         } catch (Throwable t) {
-            RadarAddonMod.LOGGER.warn("[ArenaAI] forceTeleport failed id={}: {}", shipId, t.toString());
+            Throwable cause = t.getCause() != null ? t.getCause() : t;
+            RadarAddonMod.LOGGER.warn("[ArenaAI] forceTeleport failed id={}: {}", shipId, cause.toString());
             Object ship = VS2ReflectionHelper.getShipById(level, shipId);
             VS2ShipOps.teleportShip(level, ship, pos);
         }
@@ -423,6 +425,58 @@ public final class TaovAiBridge {
             }
         } catch (Throwable ignored) {}
         return ArenaSide.NONE;
+    }
+
+    /**
+     * 基准清场：卸 TAOV 标记并删 VS 船。不要 discard 回池——战损船体回池后下一局会原船传送，表现为失控。
+     */
+    public static boolean purge(ServerLevel sl, long shipId) {
+        ensure();
+        boolean unmarked = false;
+        boolean deleted = false;
+        if (present && shipId > 0L) {
+            try {
+                Object manager = managerField.get(null);
+                if (manager != null) {
+                    try {
+                        unMarkAI.invoke(manager, shipId);
+                        unmarked = true;
+                    } catch (Throwable ignored) {
+                    }
+                    try {
+                        @SuppressWarnings("unchecked")
+                        Map<Long, ?> persistent = (Map<Long, ?>) persistentField.get(manager);
+                        @SuppressWarnings("unchecked")
+                        Set<Long> available = (Set<Long>) availableField.get(manager);
+                        if (persistent != null) persistent.remove(shipId);
+                        if (available != null) available.remove(shipId);
+                    } catch (Throwable ignored) {
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        if (sl != null && shipId > 0L) {
+            Object ship = VS2ReflectionHelper.getShipById(sl, shipId);
+            if (ship != null) {
+                deleted = VS2ShipOps.deleteShip(sl, ship, ShipLostReason.DISCARDED);
+            }
+        }
+        // #region agent log
+        try {
+            boolean still = sl != null && VS2ReflectionHelper.getShipById(sl, shipId) != null;
+            String json = "{\"sessionId\":\"a1aecd\",\"runId\":\"purge\",\"hypothesisId\":\"H-pool-reuse\""
+                    + ",\"location\":\"TaovAiBridge.purge\",\"message\":\"purge\""
+                    + ",\"timestamp\":" + System.currentTimeMillis() + ",\"data\":{"
+                    + "\"id\":" + shipId + ",\"unmarked\":" + unmarked + ",\"deleted\":" + deleted
+                    + ",\"still\":" + still + "}}\n";
+            java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
+                    java.nio.charset.StandardCharsets.UTF_8,
+                    java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+        } catch (Throwable ignored) {
+        }
+        // #endregion
+        return deleted && sl != null && VS2ReflectionHelper.getShipById(sl, shipId) == null;
     }
 
     /**

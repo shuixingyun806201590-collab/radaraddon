@@ -15,6 +15,8 @@ public final class AcmFlightEntry {
 	public int bfmMode;
 	public long targetId;
 	public boolean engaged;
+	public boolean weaponSolve;
+	public boolean inbound;
 
 	public AcmFlightEntry(long shipId) {
 		this.shipId = shipId;

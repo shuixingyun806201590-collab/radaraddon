@@ -17,6 +17,9 @@ public final class BenchTally {
     private int redKills;
     private int blueLosses;
     private int redLosses;
+    private int blueCoopKills;
+    private int redCoopKills;
+    private final Map<Long, Set<Long>> damagers = new HashMap<>();
     private int unattributedKills;
     private int removedOther;
     private double blueDmgMass;
@@ -84,6 +87,7 @@ public final class BenchTally {
             if (mass) friendlyDmgMass += amount;
             return;
         }
+        noteDamager(targetShipId, attackerShipId);
         if ("blue".equals(atkTeam)) {
             if (mass) blueDmgMass += amount;
             else if (blocks) blueDmgBlocks += amount;
@@ -110,8 +114,66 @@ public final class BenchTally {
             unattributedKills++;
             return;
         }
-        if ("blue".equals(atkTeam) && "red".equals(targetTeam)) blueKills++;
-        else if ("red".equals(atkTeam) && "blue".equals(targetTeam)) redKills++;
+        noteDamager(targetShipId, attackerShipId);
+        if ("blue".equals(atkTeam) && "red".equals(targetTeam)) {
+            blueKills++;
+            if (teamDamagers(targetShipId, "blue") >= 2) blueCoopKills++;
+        } else if ("red".equals(atkTeam) && "blue".equals(targetTeam)) {
+            redKills++;
+            if (teamDamagers(targetShipId, "red") >= 2) redCoopKills++;
+        }
+    }
+
+    /**
+     * Census death (coords gone / underground / flung to origin): same ship once, loss + opposing kill.
+     * Returns true when this call booked the loss. ShipLostEvent / SINK that already booked it is a no-op.
+     */
+    public boolean noteCensusLost(long targetShipId) {
+        if (!fighting) return false;
+        String targetTeam = teamOf.get(targetShipId);
+        if (targetTeam == null) return false;
+        if (!lost.add(targetShipId)) return false;
+        if ("blue".equals(targetTeam)) {
+            blueLosses++;
+            redKills++;
+            if (teamDamagers(targetShipId, "red") >= 2) redCoopKills++;
+        } else if ("red".equals(targetTeam)) {
+            redLosses++;
+            blueKills++;
+            if (teamDamagers(targetShipId, "blue") >= 2) blueCoopKills++;
+        } else {
+            lost.remove(targetShipId);
+            return false;
+        }
+        firstLossTick.putIfAbsent(targetTeam, fightTick);
+        return true;
+    }
+
+    private void noteDamager(long targetShipId, long attackerShipId) {
+        if (attackerShipId <= 0L) return;
+        Long key = Long.valueOf(targetShipId);
+        Set<Long> set = damagers.get(key);
+        if (set == null) {
+            set = new HashSet<>();
+            damagers.put(key, set);
+        }
+        set.add(Long.valueOf(attackerShipId));
+    }
+
+    private int teamDamagers(long targetShipId, String team) {
+        Set<Long> set = damagers.get(Long.valueOf(targetShipId));
+        if (set == null || team == null) return 0;
+        int n = 0;
+        for (Long id : set) {
+            if (team.equals(teamOf.get(id))) n++;
+        }
+        return n;
+    }
+
+    public int coopKills(String team) {
+        if ("blue".equals(team)) return blueCoopKills;
+        if ("red".equals(team)) return redCoopKills;
+        return 0;
     }
 
     public int blueKills() { return blueKills; }

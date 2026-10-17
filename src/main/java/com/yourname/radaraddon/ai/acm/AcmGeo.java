@@ -40,6 +40,20 @@ public final class AcmGeo {
 		return d1 >= d2 ? p1 : p2;
 	}
 
+	/** Same as {@link #beamSide} but the reference is horizontal velocity; falls back to the nose if nearly still. */
+	public static double[] beamSideVel(double bx, double bz, AcmSelf s) {
+		if (s == null) {
+			return beamSide(bx, bz, 1.0, 0.0);
+		}
+		double hx = s.vx;
+		double hz = s.vz;
+		if (Math.hypot(hx, hz) < 1.0e-6) {
+			hx = s.nx;
+			hz = s.nz;
+		}
+		return beamSide(bx, bz, hx, hz);
+	}
+
 	/** Cosine between the nose and the direction to a point. */
 	public static double noseDot(AcmSelf s, double tx, double ty, double tz) {
 		double[] u = norm(tx - s.x, ty - s.y, tz - s.z);

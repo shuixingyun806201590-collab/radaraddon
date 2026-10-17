@@ -17,8 +17,14 @@ import java.util.concurrent.ConcurrentHashMap;
  * </ul>
  */
 public final class AcmGenomes {
+	/** High Yo-Yo / lag / scissors hold ticks (fitness “tried the new cards”). */
+	public static final int TACTIC_YOYO = 0;
+	public static final int TACTIC_LAG = 1;
+	public static final int TACTIC_SCISSORS = 2;
+
 	private static final ConcurrentHashMap<Long, AcmGenome> ASSIGNED = new ConcurrentHashMap<Long, AcmGenome>();
 	private static final ConcurrentHashMap<Long, Boolean> ACM_SIDE = new ConcurrentHashMap<Long, Boolean>();
+	private static final ConcurrentHashMap<Long, int[]> TACTICS = new ConcurrentHashMap<Long, int[]>();
 	/** Tier-book genomes per ship, one map per server tier (index tier + 1: mixed, rookie, veteran, ace). */
 	@SuppressWarnings("unchecked")
 	private static final ConcurrentHashMap<Long, AcmGenome>[] TIER_CACHE = new ConcurrentHashMap[] {
@@ -36,13 +42,61 @@ public final class AcmGenomes {
 		else ASSIGNED.put(key, genome);
 		if (acm == null) ACM_SIDE.remove(key);
 		else ACM_SIDE.put(key, acm);
+		TACTICS.put(key, new int[] { 0, 0, 0 });
 	}
 
 	public static void release(long shipId) {
 		Long key = Long.valueOf(shipId);
 		ASSIGNED.remove(key);
 		ACM_SIDE.remove(key);
+		TACTICS.remove(key);
 		for (ConcurrentHashMap<Long, AcmGenome> m : TIER_CACHE) m.remove(key);
+	}
+
+	/** One FIGHT tick on a new-card sequencer. No-op if this ship was never {@link #assign}ed. */
+	public static void noteTactic(long shipId, int kind) {
+		if (kind < 0 || kind > 2) return;
+		int[] a = TACTICS.get(Long.valueOf(shipId));
+		if (a == null) return;
+		a[kind]++;
+	}
+
+	public static int yoyoTicks(long shipId) {
+		return tacticTicks(shipId, TACTIC_YOYO);
+	}
+
+	public static int lagTicks(long shipId) {
+		return tacticTicks(shipId, TACTIC_LAG);
+	}
+
+	public static int scissorsTicks(long shipId) {
+		return tacticTicks(shipId, TACTIC_SCISSORS);
+	}
+
+	public static int yoyoTicksMatching(AcmGenome genome) {
+		return tacticTicksMatching(genome, TACTIC_YOYO);
+	}
+
+	public static int lagTicksMatching(AcmGenome genome) {
+		return tacticTicksMatching(genome, TACTIC_LAG);
+	}
+
+	public static int scissorsTicksMatching(AcmGenome genome) {
+		return tacticTicksMatching(genome, TACTIC_SCISSORS);
+	}
+
+	private static int tacticTicks(long shipId, int kind) {
+		int[] a = TACTICS.get(Long.valueOf(shipId));
+		return a == null || kind < 0 || kind > 2 ? 0 : a[kind];
+	}
+
+	private static int tacticTicksMatching(AcmGenome genome, int kind) {
+		if (genome == null || kind < 0 || kind > 2) return 0;
+		int n = 0;
+		for (Long id : ASSIGNED.keySet()) {
+			if (ASSIGNED.get(id) == genome) n += tacticTicks(id.longValue(), kind);
+		}
+		return n;
 	}
 
 	public static AcmGenome assigned(long shipId) {
@@ -83,6 +137,7 @@ public final class AcmGenomes {
 	public static void clearAll() {
 		ASSIGNED.clear();
 		ACM_SIDE.clear();
+		TACTICS.clear();
 		for (ConcurrentHashMap<Long, AcmGenome> m : TIER_CACHE) m.clear();
 	}
 }

@@ -97,12 +97,67 @@ public record BenchScenario(
                 spawnPerTick, jitterPos, jitterHeadingDeg, blue, red);
     }
 
+    /** 训练专用：换 id / FIGHT / SETTLE，不改场景文件（普通 bench 仍读 properties）。 */
+    public BenchScenario withIdFightSettle(String newId, int newFightTicks, int newSettleTicks) {
+        if (newFightTicks < 1) throw new IllegalArgumentException("fightTicks must be >= 1");
+        if (newSettleTicks < 0) throw new IllegalArgumentException("settleTicks must be >= 0");
+        return new BenchScenario(newId, version, dimension, rounds, seedBase, newSettleTicks, newFightTicks,
+                spawnPerTick, jitterPos, jitterHeadingDeg, blue, red);
+    }
+
     /**
-     * {@code /radar_bench duel}：用本场景（s1_2v2_fighter）的几何与时长，两队各 perSide（1 或 2）架给定单位，
-     * id = duel_1v1 / duel_2v2。rounds/seed 为 null 时照本场景。
+     * 两机开局水平间隔（米=格），绕蓝红原点中点缩放，不是半径写成一倍。
+     * 训练每局调用；普通 /radar_bench 与决斗保持文件 / hosted 800 m。
+     */
+    public BenchScenario withOpeningGap(double gapM) {
+        if (!(gapM > 0.0)) throw new IllegalArgumentException("opening gap must be > 0");
+        double cx = (blue.ox() + red.ox()) * 0.5;
+        double cz = (blue.oz() + red.oz()) * 0.5;
+        double bx = blue.ox() - cx;
+        double bz = blue.oz() - cz;
+        double rx = red.ox() - cx;
+        double rz = red.oz() - cz;
+        double bLen = Math.hypot(bx, bz);
+        double rLen = Math.hypot(rx, rz);
+        double half = gapM * 0.5;
+        if (bLen < 1.0) {
+            bx = 0.0;
+            bz = -half;
+            bLen = half;
+        }
+        if (rLen < 1.0) {
+            rx = 0.0;
+            rz = half;
+            rLen = half;
+        }
+        return new BenchScenario(id, version, dimension, rounds, seedBase, settleTicks, fightTicks,
+                spawnPerTick, jitterPos, jitterHeadingDeg,
+                originOnly(blue, cx + bx * (half / bLen), blue.oy(), cz + bz * (half / bLen)),
+                originOnly(red, cx + rx * (half / rLen), red.oy(), cz + rz * (half / rLen)));
+    }
+
+    /**
+     * 训练每局改人数（1..3），单位名沿用当前两侧第一项。
+     */
+    public BenchScenario withPerSide(int n) {
+        if (n < 1 || n > 3) throw new IllegalArgumentException("perSide must be 1..3");
+        String b = firstUnit(blue);
+        String r = firstUnit(red);
+        if (b == null || r == null) throw new IllegalArgumentException("withPerSide needs units on both sides");
+        return withUnits(List.of(new BenchUnitSpec(b, n)), List.of(new BenchUnitSpec(r, n)));
+    }
+
+    private static String firstUnit(BenchSideSpec side) {
+        if (side == null || side.units() == null || side.units().isEmpty()) return null;
+        return side.units().get(0).unit();
+    }
+
+    /**
+     * {@code /radar_bench duel}：用本场景（s1_2v2_fighter）的几何与时长，两队各 perSide（1..3）架给定单位，
+     * id = duel_1v1 / duel_2v2 / duel_3v3。rounds/seed 为 null 时照本场景。
      */
     public BenchScenario duel(String blueUnit, String redUnit, int perSide, Integer newRounds, Long newSeed) {
-        if (perSide != 1 && perSide != 2) throw new IllegalArgumentException("perSide must be 1 or 2");
+        if (perSide < 1 || perSide > 3) throw new IllegalArgumentException("perSide must be 1..3");
         BenchScenario s = withUnits(List.of(new BenchUnitSpec(blueUnit, perSide)),
                 List.of(new BenchUnitSpec(redUnit, perSide)));
         int r = newRounds != null ? newRounds : rounds;
@@ -110,6 +165,60 @@ public record BenchScenario(
         if (r < 1) throw new IllegalArgumentException("rounds must be >= 1");
         return new BenchScenario("duel_" + perSide + "v" + perSide, version, dimension, r, sd, settleTicks,
                 fightTicks, spawnPerTick, jitterPos, jitterHeadingDeg, s.blue, s.red);
+    }
+
+    /** 主世界等非竞技场维：每队距操作者水平距离（米），两机相距约 800。竞技场维仍用文件里的 ±1000。 */
+    private static final double HOSTED_HALF_M = 400.0;
+    private static final double HOSTED_SPACE = 36.0;
+    private static final double HOSTED_JITTER = 12.0;
+
+    /**
+     * 竞技场维保持文件几何。其它维把两队收到操作者附近（各约 400 m，对射 800 m），
+     * 不再整场平移 ±1000 的竞技场间距。
+     */
+    public BenchScenario hostedBy(net.minecraft.server.level.ServerPlayer operator) {
+        if (operator == null) return this;
+        String here = operator.serverLevel().dimension().location().toString();
+        if ("radaraddon:arena_sea".equals(here) && here.equals(dimension)) return this;
+        double cx = (blue.ox() + red.ox()) * 0.5;
+        double cz = (blue.oz() + red.oz()) * 0.5;
+        double bx = blue.ox() - cx;
+        double bz = blue.oz() - cz;
+        double rx = red.ox() - cx;
+        double rz = red.oz() - cz;
+        double bLen = Math.hypot(bx, bz);
+        double rLen = Math.hypot(rx, rz);
+        if (bLen < 1.0) {
+            bx = 0.0;
+            bz = -HOSTED_HALF_M;
+            bLen = HOSTED_HALF_M;
+        }
+        if (rLen < 1.0) {
+            rx = 0.0;
+            rz = HOSTED_HALF_M;
+            rLen = HOSTED_HALF_M;
+        }
+        double ox = operator.getX();
+        double oz = operator.getZ();
+        double oy = Math.max(operator.getY() + 56.0, 96.0);
+        return new BenchScenario(id, version, here, rounds, seedBase, settleTicks, fightTicks,
+                spawnPerTick, Math.min(jitterPos, HOSTED_JITTER), jitterHeadingDeg,
+                place(blue, ox + bx * (HOSTED_HALF_M / bLen), oy, oz + bz * (HOSTED_HALF_M / bLen)),
+                place(red, ox + rx * (HOSTED_HALF_M / rLen), oy, oz + rz * (HOSTED_HALF_M / rLen)));
+    }
+
+    private static BenchSideSpec originOnly(BenchSideSpec s, double x, double y, double z) {
+        return new BenchSideSpec(s.team(), s.iff(), x, y, z, s.headingDeg(),
+                s.sx(), s.sy(), s.sz(), s.units(), s.unitsUnset(), s.stayStatic(),
+                s.ships(), s.shipsUnset(), s.requirePiloted(), s.requireRadiating());
+    }
+
+    private static BenchSideSpec place(BenchSideSpec s, double x, double y, double z) {
+        double sx = s.sx() == 0.0 ? 0.0 : Math.copySign(Math.min(Math.abs(s.sx()), HOSTED_SPACE), s.sx());
+        double sz = s.sz() == 0.0 ? 0.0 : Math.copySign(Math.min(Math.abs(s.sz()), HOSTED_SPACE), s.sz());
+        return new BenchSideSpec(s.team(), s.iff(), x, y, z, s.headingDeg(),
+                sx, s.sy(), sz, s.units(), s.unitsUnset(), s.stayStatic(),
+                s.ships(), s.shipsUnset(), s.requirePiloted(), s.requireRadiating());
     }
 
     private static BenchSideSpec side(BenchSideSpec s, List<BenchUnitSpec> units) {

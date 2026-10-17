@@ -1,11 +1,19 @@
 package com.yourname.radaraddon.bench;
 
+import com.yourname.radaraddon.ActiveMissileIndex;
+import com.yourname.radaraddon.ActiveMissileSnap;
 import com.yourname.radaraddon.IffRegistry;
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.guidance.aam.AamKind;
 import com.yourname.radaraddon.ai.BvrAirGhost;
+import com.yourname.radaraddon.ai.acm.AcmGenome;
 import com.yourname.radaraddon.ai.acm.AcmGenomes;
+import com.yourname.radaraddon.ai.acm.AcmSavedData;
+import com.yourname.radaraddon.ai.acm.AcmToggle;
 import com.yourname.radaraddon.arena.ArenaTeamRegistry;
 import com.yourname.radaraddon.arena.TaovAiBridge;
+import com.yourname.radaraddon.deadlystrike.DsLoadoutScan;
+import com.yourname.radaraddon.deadlystrike.DsNoxesSpar;
 import com.yourname.radaraddon.combat.ShipDamageEvent;
 import com.yourname.radaraddon.combat.ShipLostEvent;
 import com.yourname.radaraddon.guidance.RadiatingEmitterEntry;
@@ -38,6 +46,10 @@ import java.util.Set;
 public final class BenchRunner {
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
     private static final double OPERATOR_RANGE = 512.0;
+    /** 先冻船，等 Krunch 体素拷贝队列排空再分批删，避免暂停/换局时 copyVoxel 炸 JVM。 */
+    private static final int CLEANUP_FREEZE_TICKS = 80;
+    private static final int CLEANUP_PURGE_SPACING = 10;
+    private static final int CLEANUP_WAIT_TICKS = 300;
     private static BenchRunner current;
 
     private final BenchScenario scene;
@@ -77,6 +89,11 @@ public final class BenchRunner {
     private BenchRoundDriver driver;
     private BenchRoundPlan plan;
     private final Set<Long> assignedIds = new HashSet<>();
+    private int blueAssignAt;
+    private int redAssignAt;
+    private boolean cleanupPurged;
+    private int cleanupNext;
+    private int cleanupTotal;
 
     private BenchRunner(MinecraftServer server, BenchScenario scene) {
         this.server = server;
@@ -106,6 +123,7 @@ public final class BenchRunner {
         if (scene.shipsUnset()) return "ships unset; fill radaraddon/bench scenario ships (see /radar_bench ships)";
         if (!BenchTaovSpawner.taovLoaded()) return "taov_core not loaded";
         if (ArenaTeamRegistry.isActive()) return "arena match active";
+        if (operator != null) scene = scene.hostedBy(operator);
         ResourceLocation rl = ResourceLocation.tryParse(scene.dimension());
         if (rl == null) return "bad dimension " + scene.dimension();
         ServerLevel sl = server.getLevel(ResourceKey.create(Registries.DIMENSION, rl));
@@ -113,10 +131,73 @@ public final class BenchRunner {
         if (!VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return "not live level";
         String near = operatorNear(sl, operator, scene);
         if (near != null) return near;
-        if (leftoverShips(sl, scene.dimension())) return "leftover ships in " + scene.dimension();
+        boolean arenaDim = "radaraddon:arena_sea".equals(scene.dimension());
+        if (arenaDim && leftoverShips(sl, scene.dimension())) return "leftover ships in " + scene.dimension();
+        if (!arenaDim) {
+            double cx = (scene.blue().ox() + scene.red().ox()) * 0.5;
+            double cz = (scene.blue().oz() + scene.red().oz()) * 0.5;
+            int leftoverAir = BenchTaovSpawner.countAircraftNear(sl, new Vec3(cx, 0.0, cz), 700.0);
+            // #region agent log
+            try {
+                String json = "{\"sessionId\":\"a1aecd\",\"runId\":\"post-fix\",\"hypothesisId\":\"H-leftover\""
+                        + ",\"location\":\"BenchRunner.start\",\"message\":\"leftover air\""
+                        + ",\"timestamp\":" + System.currentTimeMillis() + ",\"data\":{\"leftoverAir\":"
+                        + leftoverAir + ",\"cx\":" + cx + ",\"cz\":" + cz + "}}\n";
+                java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
+                        java.nio.charset.StandardCharsets.UTF_8,
+                        java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+            } catch (Throwable ignored) {
+            }
+            // #endregion
+            if (leftoverAir > 0) {
+                return leftoverAir + " leftover aircraft within 700m; /radar_bench stop then clear extras";
+            }
+        }
+        // #region agent log
+        try {
+            String blue = scene.blue().units().isEmpty() ? "" : scene.blue().units().get(0).unit();
+            String red = scene.red().units().isEmpty() ? "" : scene.red().units().get(0).unit();
+            double cx = (scene.blue().ox() + scene.red().ox()) * 0.5;
+            double cz = (scene.blue().oz() + scene.red().oz()) * 0.5;
+            double px = operator == null ? Double.NaN : operator.getX();
+            double pz = operator == null ? Double.NaN : operator.getZ();
+            double dBlue = operator == null ? -1 : Math.hypot(operator.getX() - scene.blue().ox(),
+                    operator.getZ() - scene.blue().oz());
+            double dRed = operator == null ? -1 : Math.hypot(operator.getX() - scene.red().ox(),
+                    operator.getZ() - scene.red().oz());
+            String json = "{\"sessionId\":\"a1aecd\",\"runId\":\"near-180\",\"hypothesisId\":\"H-near-sep\""
+                    + ",\"location\":\"BenchRunner.start\",\"message\":\"bench start\""
+                    + ",\"timestamp\":" + System.currentTimeMillis() + ",\"data\":{"
+                    + "\"dim\":\"" + scene.dimension() + "\",\"arenaLeftover\":" + arenaDim
+                    + ",\"blue\":\"" + blue + "\",\"red\":\"" + red + "\""
+                    + ",\"px\":" + px + ",\"pz\":" + pz
+                    + ",\"box\":" + scene.blue().ox() + ",\"boz\":" + scene.blue().oz()
+                    + ",\"rox\":" + scene.red().ox() + ",\"roz\":" + scene.red().oz()
+                    + ",\"half\":" + Math.hypot(scene.blue().ox() - cx, scene.blue().oz() - cz)
+                    + ",\"dBlue\":" + dBlue + ",\"dRed\":" + dRed + "}}\n";
+            java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
+                    java.nio.charset.StandardCharsets.UTF_8,
+                    java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+        } catch (Throwable ignored) {
+        }
+        // #endregion
         for (BenchUnitSpec spec : scene.blue().units()) {
             String why = BenchTaovSpawner.refuseReason(spec.unit());
-            if (why != null) return why;
+            if (why != null) {
+                // #region agent log
+                try {
+                    String json = "{\"sessionId\":\"a1aecd\",\"runId\":\"post-fix\",\"hypothesisId\":\"H-overworld-units\""
+                            + ",\"location\":\"BenchRunner.refuse\",\"message\":\"" + why.replace('\"', '\'') + "\""
+                            + ",\"timestamp\":" + System.currentTimeMillis() + ",\"data\":{\"unit\":\""
+                            + spec.unit() + "\"}}\n";
+                    java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
+                            java.nio.charset.StandardCharsets.UTF_8,
+                            java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+                } catch (Throwable ignored) {
+                }
+                // #endregion
+                return why;
+            }
         }
         for (BenchUnitSpec spec : scene.red().units()) {
             String why = BenchTaovSpawner.refuseReason(spec.unit());
@@ -130,6 +211,7 @@ public final class BenchRunner {
             String why = BenchTaovSpawner.shipRefuseReason(spec.key());
             if (why != null) return why;
         }
+        enableWorldAcm(server, sl);
         BenchRunner r = new BenchRunner(server, scene);
         r.level = sl;
         Path world = server.getWorldPath(LevelResource.ROOT);
@@ -151,7 +233,8 @@ public final class BenchRunner {
         r.beginRound();
         return "started " + scene.id() + " csv=" + csv.getFileName()
                 + (w3csv == null ? "" : " w3=" + w3csv.getFileName())
-                + " acm=" + acmCsv.getFileName();
+                + " acm=" + acmCsv.getFileName()
+                + " acmBrain=" + (AcmToggle.enabled(sl) ? "on" : "off");
     }
 
     public static synchronized void stop(String reason) {
@@ -232,7 +315,16 @@ public final class BenchRunner {
             }
             seed = scene.seedBase() + (round - 1);
         }
-        poses = BenchSpawnPlan.plan(scene, seed);
+        BenchScenario roundScene = scene;
+        if (plan != null && plan.perSide() >= 1) {
+            roundScene = roundScene.withPerSide(plan.perSide());
+        }
+        if (plan != null && plan.openingGapM() > 0.0) {
+            roundScene = roundScene.withOpeningGap(plan.openingGapM());
+        }
+        blueAssignAt = 0;
+        redAssignAt = 0;
+        poses = BenchSpawnPlan.plan(roundScene, seed);
         spawnAt = 0;
         pending.clear();
         liveIds.clear();
@@ -244,12 +336,19 @@ public final class BenchRunner {
         if (w3Team != null) BenchShotCounter.clear();
         acm = new BenchAcmTally();
         BenchAcmGate.clear();
+        BenchAcmGate.holdWeapons(true);
         phaseTicks = 0;
         bluePiloted = 0;
         redPiloted = 0;
         startGameTime = level.getGameTime();
         phase = BenchPhase.SPAWN;
         lastLine = "round " + round + " SPAWN seed=" + seed;
+        if (plan != null && plan.perSide() >= 1) {
+            lastLine = lastLine + " " + plan.perSide() + "v" + plan.perSide();
+        }
+        if (plan != null && plan.openingGapM() > 0.0) {
+            lastLine = lastLine + " gap=" + (int) Math.round(plan.openingGapM());
+        }
     }
 
     private void tickInner() {
@@ -290,6 +389,8 @@ public final class BenchRunner {
             pending.add(new BenchPendingSpawn(id, level.getGameTime() + 100L));
             liveIds.add(id);
             liveTeams.add(pose.team());
+            BenchAcmGate.watch(id);
+            BenchAcmGate.holdWeapons(true);
             tally.bind(id, pose.team());
             acm.bind(id, pose.team());
             assignPlan(id, pose.team());
@@ -309,15 +410,19 @@ public final class BenchRunner {
 
     private void tickSettle() {
         phaseTicks++;
+        if (phaseTicks % 20 == 0) noteMissing("SETTLE");
         boolean settleEnd = phaseTicks >= scene.settleTicks();
         if (settleEnd || BenchRadiatingWindow.due(phaseTicks)) noteSettleRadiating();
-        if (!settleEnd) return;
+        if (!settleEnd) {
+            if (phaseTicks == 1 || phaseTicks % 40 == 0) noteSettlePos();
+            return;
+        }
         for (int i = 0; i < liveIds.size(); i++) {
             long id = liveIds.get(i);
             String team = liveTeams.get(i);
             boolean stay = "red".equals(team) ? scene.red().stayStatic() : scene.blue().stayStatic();
             if (!stay) TaovAiBridge.setShipStatic(id, false);
-            if (BvrAirGhost.isPiloted(id)) {
+            if (airPiloted(id)) {
                 if ("red".equals(team)) redPiloted++;
                 else bluePiloted++;
             }
@@ -331,6 +436,9 @@ public final class BenchRunner {
         // W3：requirePiloted=false 的队（舰船目标）不要求 BvrAirGhost.isPiloted；默认 true 即 EW-11 原行为。
         if (!scene.blue().requirePiloted()) needBlue = 0;
         if (!scene.red().requirePiloted()) needRed = 0;
+        // #region agent log
+        noteSettlePos();
+        // #endregion
         if (bluePiloted < needBlue || redPiloted < needRed) {
             abortRound(BenchEndReason.ABORT_NOT_PILOTED);
             return;
@@ -345,30 +453,264 @@ public final class BenchRunner {
         if (w3Team != null) BenchShotCounter.arm(liveIds);
         acm.setFightTick(0);
         acm.setFighting(true);
+        for (int i = 0; i < liveIds.size(); i++) {
+            acm.addAmmoStart(liveTeams.get(i), DsLoadoutScan.aamCount(level, liveIds.get(i)));
+        }
         BenchAcmGate.arm(liveIds);
         phase = BenchPhase.FIGHT;
         phaseTicks = 0;
         startGameTime = level.getGameTime();
         lastLine = "round " + round + " FIGHT";
+        // #region agent log
+        noteFightPair();
+        // #endregion
+    }
+
+    private boolean airPiloted(long id) {
+        if (BvrAirGhost.isPiloted(id)) return true;
+        try {
+            return DsLoadoutScan.of(level, id).hasAirBrain;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private void noteSettlePos() {
+        try {
+            long blueId = 0L;
+            long redId = 0L;
+            for (int i = 0; i < liveIds.size(); i++) {
+                if ("red".equals(liveTeams.get(i))) {
+                    if (redId == 0L) redId = liveIds.get(i);
+                } else if (blueId == 0L) {
+                    blueId = liveIds.get(i);
+                }
+            }
+            Vec3 bp = shipPos(blueId);
+            Vec3 rp = shipPos(redId);
+            double sep = (bp == null || rp == null) ? -1 : bp.distanceTo(rp);
+            boolean ghostB = BvrAirGhost.isPiloted(blueId);
+            boolean ghostR = BvrAirGhost.isPiloted(redId);
+            boolean brainB = false;
+            boolean brainR = false;
+            try {
+                brainB = DsLoadoutScan.of(level, blueId).hasAirBrain;
+                brainR = DsLoadoutScan.of(level, redId).hasAirBrain;
+            } catch (Throwable ignored) {
+            }
+            String json = "{\"sessionId\":\"a1aecd\",\"runId\":\"post-fix\",\"hypothesisId\":\"H-fox-extend\""
+                    + ",\"location\":\"BenchRunner.noteSettlePos\",\"message\":\"sep\""
+                    + ",\"timestamp\":" + System.currentTimeMillis() + ",\"data\":{"
+                    + "\"phase\":\"" + phase + "\",\"tick\":" + phaseTicks + ",\"sep\":" + sep
+                    + ",\"bx\":" + (bp == null ? 0 : bp.x) + ",\"by\":" + (bp == null ? 0 : bp.y)
+                    + ",\"bz\":" + (bp == null ? 0 : bp.z)
+                    + ",\"rx\":" + (rp == null ? 0 : rp.x) + ",\"ry\":" + (rp == null ? 0 : rp.y)
+                    + ",\"rz\":" + (rp == null ? 0 : rp.z)
+                    + ",\"ghostB\":" + ghostB + ",\"ghostR\":" + ghostR
+                    + ",\"brainB\":" + brainB + ",\"brainR\":" + brainR
+                    + ",\"hold\":" + BenchAcmGate.holdWeapons()
+                    + ",\"blueP\":" + bluePiloted + ",\"redP\":" + redPiloted + "}}\n";
+            java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
+                    java.nio.charset.StandardCharsets.UTF_8,
+                    java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private Vec3 shipPos(long id) {
+        Object ship = VS2ReflectionHelper.getShipById(level, id);
+        return ship == null ? null : VS2ReflectionHelper.getShipPos(ship);
+    }
+
+    // #region agent log
+    private void noteWinCensus(int blue, int red, String msg, String ships) {
+        try {
+            String json = "{\"sessionId\":\"a1aecd\",\"runId\":\"m39\",\"hypothesisId\":\"H3\""
+                    + ",\"location\":\"BenchRunner.tickFight\",\"message\":\"" + msg.replace('\"', '\'')
+                    + "\",\"timestamp\":" + System.currentTimeMillis() + ",\"data\":{"
+                    + "\"tick\":" + phaseTicks + ",\"blue\":" + blue + ",\"red\":" + red
+                    + ",\"kB\":" + tally.blueKills() + ",\"kR\":" + tally.redKills()
+                    + ",\"lB\":" + tally.blueLosses() + ",\"lR\":" + tally.redLosses()
+                    + ",\"ships\":\"" + (ships == null ? "" : ships.replace('\"', '\'')) + "\"}}\n";
+            java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
+                    java.nio.charset.StandardCharsets.UTF_8,
+                    java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+        } catch (Throwable ignored) {
+        }
+    }
+    // #endregion
+
+    /** 坐标丢了或被甩飞到极端值的船不当活着，避免胜者对着幽灵盘到超时。 */
+    private boolean shipCombatLive(long id) {
+        Vec3 p = shipPos(id);
+        if (p == null || !Double.isFinite(p.x) || !Double.isFinite(p.y) || !Double.isFinite(p.z)) return false;
+        if (Math.abs(p.x) > 1.0e6 || Math.abs(p.z) > 1.0e6 || Math.abs(p.y) > 4096.0) return false;
+        if (p.y < 4.0) return false;
+        return Math.abs(p.x) >= 24.0 || Math.abs(p.z) >= 24.0;
+    }
+
+    /** 普查判死：记对方击杀 + 本方损失（与 ShipLostEvent 去重）。 */
+    private void creditCensusDeath(long id) {
+        if (!tally.noteCensusLost(id)) return;
+        acm.noteLost(id, opposingShip(id), "CENSUS");
+        // #region agent log
+        try {
+            Vec3 p = shipPos(id);
+            String json = "{\"sessionId\":\"a1aecd\",\"runId\":\"census-kill\",\"hypothesisId\":\"H-census-kill\""
+                    + ",\"location\":\"BenchRunner.creditCensusDeath\",\"message\":\"census kill\""
+                    + ",\"timestamp\":" + System.currentTimeMillis() + ",\"data\":{"
+                    + "\"tick\":" + phaseTicks + ",\"id\":" + id
+                    + ",\"team\":\"" + String.valueOf(tally.teamOf(id)) + "\""
+                    + ",\"x\":" + (p == null ? 0 : p.x) + ",\"y\":" + (p == null ? 0 : p.y)
+                    + ",\"z\":" + (p == null ? 0 : p.z)
+                    + ",\"kB\":" + tally.blueKills() + ",\"kR\":" + tally.redKills()
+                    + ",\"lB\":" + tally.blueLosses() + ",\"lR\":" + tally.redLosses() + "}}\n";
+            java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
+                    java.nio.charset.StandardCharsets.UTF_8,
+                    java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+        } catch (Throwable ignored) {
+        }
+        // #endregion
+    }
+
+    private long opposingShip(long id) {
+        String team = tally.teamOf(id);
+        if (team == null) return 0L;
+        boolean wantRed = !"red".equals(team);
+        for (int i = 0; i < liveIds.size(); i++) {
+            long other = liveIds.get(i);
+            if (other == id) continue;
+            if (wantRed == "red".equals(liveTeams.get(i))) return other;
+        }
+        return 0L;
+    }
+
+    private void noteFightPair() {
+        try {
+            long blueId = 0L;
+            long redId = 0L;
+            for (int i = 0; i < liveIds.size(); i++) {
+                if ("red".equals(liveTeams.get(i))) {
+                    if (redId == 0L) redId = liveIds.get(i);
+                } else if (blueId == 0L) {
+                    blueId = liveIds.get(i);
+                }
+            }
+            String blueName = DsNoxesSpar.label(level, blueId);
+            String redName = DsNoxesSpar.label(level, redId);
+            boolean rivals = DsNoxesSpar.rivals(level, blueId, redId);
+            double cx = (scene.blue().ox() + scene.red().ox()) * 0.5;
+            double cz = (scene.blue().oz() + scene.red().oz()) * 0.5;
+            int near = BenchTaovSpawner.countAircraftNear(level, new Vec3(cx, 0.0, cz), 700.0);
+            int blueP = 0;
+            int redP = 0;
+            int ghost = 0;
+            int brain = 0;
+            for (int i = 0; i < liveIds.size(); i++) {
+                long id = liveIds.get(i);
+                if (BvrAirGhost.isPiloted(id)) ghost++;
+                boolean hasBrain = false;
+                try {
+                    hasBrain = DsLoadoutScan.of(level, id).hasAirBrain;
+                } catch (Throwable ignored) {
+                }
+                if (hasBrain) brain++;
+                if (airPiloted(id)) {
+                    if ("red".equals(liveTeams.get(i))) redP++;
+                    else blueP++;
+                }
+            }
+            String json = "{\"sessionId\":\"a1aecd\",\"runId\":\"post-fix\",\"hypothesisId\":\"H-hostile-pair\""
+                    + ",\"location\":\"BenchRunner.tickSettle\",\"message\":\"fight pair\""
+                    + ",\"timestamp\":" + System.currentTimeMillis() + ",\"data\":{"
+                    + "\"blueId\":" + blueId + ",\"redId\":" + redId
+                    + ",\"blueLabel\":\"" + (blueName == null ? "" : blueName.replace('\"', '\''))
+                    + "\",\"redLabel\":\"" + (redName == null ? "" : redName.replace('\"', '\''))
+                    + "\",\"rivals\":" + rivals + ",\"live\":" + liveIds.size()
+                    + ",\"nearAir\":" + near + ",\"bluePiloted\":" + blueP
+                    + ",\"redPiloted\":" + redP + ",\"ghost\":" + ghost
+                    + ",\"brain\":" + brain
+                    + ",\"hold\":" + BenchAcmGate.holdWeapons()
+                    + ",\"globalAcm\":" + AcmToggle.enabled(level)
+                    + ",\"ovB\":" + ov(blueId) + ",\"ovR\":" + ov(redId)
+                    + ",\"onB\":" + AcmToggle.enabled(level, blueId)
+                    + ",\"onR\":" + AcmToggle.enabled(level, redId)
+                    + ",\"blueBvr\":" + looksBvr(blueId) + ",\"redBvr\":" + looksBvr(redId)
+                    + "}}\n";
+            java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
+                    java.nio.charset.StandardCharsets.UTF_8,
+                    java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private boolean looksBvr(long id) {
+        try {
+            Object p = com.yourname.radaraddon.deadlystrike.DsHooks.programOf(id);
+            return p instanceof com.yourname.radaraddon.deadlystrike.DsGraphProgram
+                    && com.yourname.radaraddon.deadlystrike.DsGraphProgram.looksLikeBvr(
+                    (com.yourname.radaraddon.deadlystrike.DsGraphProgram) p);
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
     private void tickFight() {
         phaseTicks++;
         tally.setFightTick(phaseTicks);
         acm.setFightTick(phaseTicks);
+        if (phaseTicks == BenchAcmGate.HOLD_AFTER_UNFREEZE) {
+            BenchAcmGate.holdWeapons(false);
+            // #region agent log
+            try {
+                String json = "{\"sessionId\":\"a1aecd\",\"runId\":\"post-fix\",\"hypothesisId\":\"H-hold\""
+                        + ",\"location\":\"BenchRunner.tickFight\",\"message\":\"weapons hot\""
+                        + ",\"timestamp\":" + System.currentTimeMillis() + ",\"data\":{"
+                        + "\"tick\":" + phaseTicks + ",\"hold\":false,\"live\":" + liveIds.size() + "}}\n";
+                java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
+                        java.nio.charset.StandardCharsets.UTF_8,
+                        java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+            } catch (Throwable ignored) {
+            }
+            // #endregion
+        }
         drainAcmLaunches();
         if ((phaseTicks % BenchAcmTally.SAMPLE_TICKS) == 0) sampleAcm(true);
         if (w3Team != null && BenchRadiatingWindow.due(phaseTicks)) {
             radWindow.sample(countRadiating(w3Team));
         }
         if ((phaseTicks % 100) == 0) copyMspt();
+        if ((phaseTicks % 40) == 0) {
+            // #region agent log
+            noteSettlePos();
+            // #endregion
+        }
         if ((phaseTicks % 20) == 0) {
+            noteMissing("FIGHT");
             int blue = 0;
             int red = 0;
+            StringBuilder ships = new StringBuilder();
             for (int i = 0; i < liveIds.size(); i++) {
-                if (VS2ReflectionHelper.getShipById(level, liveIds.get(i)) == null) continue;
+                long id = liveIds.get(i);
+                boolean live = shipCombatLive(id);
+                Vec3 p = shipPos(id);
+                if (ships.length() > 0) ships.append(';');
+                ships.append(liveTeams.get(i)).append(':').append(id).append(live ? ":L" : ":D");
+                if (p != null) {
+                    ships.append('@').append((int) p.x).append(',').append((int) p.y).append(',').append((int) p.z);
+                }
+                if (!live) {
+                    creditCensusDeath(id);
+                    continue;
+                }
                 if ("red".equals(liveTeams.get(i))) red++;
                 else blue++;
+            }
+            boolean ending = blue == 0 || red == 0;
+            if (ending || (phaseTicks % 100) == 0) {
+                // #region agent log
+                noteWinCensus(blue, red, ending ? "census-end" : "census", ships.toString());
+                // #endregion
             }
             if (blue == 0 && red == 0) {
                 endFight(BenchEndReason.TIMEOUT);
@@ -388,7 +730,28 @@ public final class BenchRunner {
 
     private void tickCleanup() {
         phaseTicks++;
-        if (phaseTicks < 100) return;
+        if (!cleanupPurged && phaseTicks >= CLEANUP_FREEZE_TICKS) {
+            int due = 1 + (phaseTicks - CLEANUP_FREEZE_TICKS) / CLEANUP_PURGE_SPACING;
+            while (cleanupNext < liveIds.size() && cleanupNext < due) {
+                long id = liveIds.get(cleanupNext);
+                try {
+                    TaovAiBridge.purge(level, id);
+                } catch (Exception ignored) {}
+                cleanupNext++;
+            }
+            if (cleanupNext >= liveIds.size()) {
+                liveIds.clear();
+                liveTeams.clear();
+                cleanupPurged = true;
+            }
+        }
+        int wait = CLEANUP_FREEZE_TICKS
+                + Math.max(cleanupTotal, 1) * CLEANUP_PURGE_SPACING
+                + CLEANUP_WAIT_TICKS;
+        if (phaseTicks < wait) return;
+        if (!cleanupPurged) {
+            purgeLiveShips();
+        }
         if (stopping) {
             finishSession("stopped");
             return;
@@ -401,6 +764,10 @@ public final class BenchRunner {
     }
 
     private void endFight(BenchEndReason reason) {
+        // #region agent log
+        noteWinCensus(-1, -1, "end-" + reason.name(), "kB=" + tally.blueKills() + ",kR=" + tally.redKills()
+                + ",lB=" + tally.blueLosses() + ",lR=" + tally.redLosses());
+        // #endregion
         tally.setFighting(false);
         writeRow(reason);
         notifyDriver(reason);
@@ -410,6 +777,20 @@ public final class BenchRunner {
     }
 
     private void abortRound(BenchEndReason reason) {
+        // #region agent log
+        try {
+            String json = "{\"sessionId\":\"a1aecd\",\"runId\":\"post-fix\",\"hypothesisId\":\"H-not-piloted\""
+                    + ",\"location\":\"BenchRunner.abortRound\",\"message\":\"" + reason.name()
+                    + "\",\"timestamp\":" + System.currentTimeMillis() + ",\"data\":{"
+                    + "\"phase\":\"" + phase + "\",\"tick\":" + phaseTicks
+                    + ",\"bluePiloted\":" + bluePiloted + ",\"redPiloted\":" + redPiloted
+                    + ",\"live\":" + liveIds.size() + "}}\n";
+            java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
+                    java.nio.charset.StandardCharsets.UTF_8,
+                    java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+        } catch (Throwable ignored) {
+        }
+        // #endregion
         tally.setFighting(false);
         writeRow(reason);
         notifyDriver(reason);
@@ -425,16 +806,52 @@ public final class BenchRunner {
                 IffRegistry.setTransient(level, id, 0);
             } catch (Exception ignored) {}
             try {
-                TaovAiBridge.release(id);
+                TaovAiBridge.setShipStatic(id, true);
             } catch (Exception ignored) {}
         }
+        discardRoundMissiles();
         releaseAssigned();
-        liveIds.clear();
-        liveTeams.clear();
         pending.clear();
+        cleanupPurged = liveIds.isEmpty();
+        cleanupNext = 0;
+        cleanupTotal = liveIds.size();
         phase = BenchPhase.CLEANUP;
         phaseTicks = 0;
         lastLine = "round " + round + " CLEANUP";
+    }
+
+    private void purgeLiveShips() {
+        if (cleanupPurged) return;
+        for (int i = cleanupNext; i < liveIds.size(); i++) {
+            long id = liveIds.get(i);
+            try {
+                TaovAiBridge.purge(level, id);
+            } catch (Exception ignored) {}
+        }
+        liveIds.clear();
+        liveTeams.clear();
+        cleanupPurged = true;
+        cleanupNext = 0;
+    }
+
+    /** 只丢本轮空空弹，避免清场后体素接触还打已删船。 */
+    private void discardRoundMissiles() {
+        if (level == null) return;
+        try {
+            for (String id : acm.activeMissiles()) {
+                Entity e = BenchAcmHooks.resolve(level, id);
+                if (e != null && !e.isRemoved()) e.discard();
+            }
+            for (ActiveMissileSnap snap : ActiveMissileIndex.all(level)) {
+                Entity e = ActiveMissileIndex.resolve(level, snap.id());
+                if (e == null || e.isRemoved()) continue;
+                if (!AamKind.isAamClassName(e.getClass().getName())) continue;
+                long launcher = e.getPersistentData().getLong(BenchAcmHooks.NBT_LAUNCH_SHIP);
+                long target = e.getPersistentData().getLong(BenchAcmHooks.NBT_TARGET_SHIP);
+                if (!liveIds.contains(launcher) && !liveIds.contains(target)) continue;
+                if (!e.isRemoved()) e.discard();
+            }
+        } catch (Exception ignored) {}
     }
 
     private void requestStop(String reason) {
@@ -452,7 +869,7 @@ public final class BenchRunner {
         int blueAlive = 0;
         int redAlive = 0;
         for (int i = 0; i < liveIds.size(); i++) {
-            if (VS2ReflectionHelper.getShipById(level, liveIds.get(i)) == null) continue;
+            if (!shipCombatLive(liveIds.get(i))) continue;
             if ("red".equals(liveTeams.get(i))) redAlive++;
             else blueAlive++;
         }
@@ -599,6 +1016,10 @@ public final class BenchRunner {
 
     private void finishSession(String why) {
         try {
+            discardRoundMissiles();
+            purgeLiveShips();
+        } catch (Exception ignored) {}
+        try {
             Map<String, String> stats = BenchStats.summarize(finishedRows, BenchCsv.COLUMNS);
             StringBuilder sb = new StringBuilder();
             sb.append("scenario=").append(scene.id()).append('\n');
@@ -650,12 +1071,51 @@ public final class BenchRunner {
         }
     }
 
-    /** 训练局：按队登记该船的参数行与 ACM 开关（AcmPilot / FighterAirPilot 读 AcmGenomes）。 */
+    /** 普通 duel/run：本船强制走 ACM 大脑。训练局：按队登记参数行与开关。 */
     private void assignPlan(long id, String team) {
-        if (plan == null) return;
+        if (plan == null) {
+            AcmGenomes.assign(id, null, Boolean.TRUE);
+            assignedIds.add(id);
+            return;
+        }
         boolean red = "red".equals(team);
-        AcmGenomes.assign(id, red ? plan.redGenome() : plan.blueGenome(), red ? plan.redAcm() : plan.blueAcm());
+        AcmGenome[] slots = red ? plan.redSlots() : plan.blueSlots();
+        AcmGenome g;
+        if (slots != null && slots.length > 0) {
+            int i = red ? redAssignAt++ : blueAssignAt++;
+            g = slots[Math.min(i, slots.length - 1)];
+        } else {
+            g = red ? plan.redGenome() : plan.blueGenome();
+        }
+        AcmGenomes.assign(id, g, red ? plan.redAcm() : plan.blueAcm());
         assignedIds.add(id);
+    }
+
+    private static String ov(long id) {
+        Boolean v = AcmGenomes.acmOverride(id);
+        return v == null ? "null" : String.valueOf(v.booleanValue());
+    }
+
+    /** 对局开打时打开世界级 /radar_acm，跟手打 on 一样会写入存档。 */
+    private static void enableWorldAcm(MinecraftServer server, ServerLevel sl) {
+        boolean before = AcmToggle.enabled(sl);
+        try {
+            AcmSavedData.get(server).setEnabled(true);
+            AcmToggle.refresh(server);
+        } catch (Throwable ignored) {
+        }
+        // #region agent log
+        try {
+            String json = "{\"sessionId\":\"a1aecd\",\"runId\":\"acm-on\",\"hypothesisId\":\"H-acm-off\""
+                    + ",\"location\":\"BenchRunner.enableWorldAcm\",\"message\":\"acm switch\""
+                    + ",\"timestamp\":" + System.currentTimeMillis() + ",\"data\":{"
+                    + "\"before\":" + before + ",\"after\":" + AcmToggle.enabled(sl) + "}}\n";
+            java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
+                    java.nio.charset.StandardCharsets.UTF_8,
+                    java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+        } catch (Throwable ignored) {
+        }
+        // #endregion
     }
 
     /** 清场 / 会话结束：撤销本会话登记的所有船号（之后这些船回到全局 /radar_acm 设置）。 */
@@ -686,6 +1146,27 @@ public final class BenchRunner {
         return base + String.format(Locale.ROOT, " w3[agmGate=%d littleBombGate=%d radiating=%d silent=%d]",
                 BenchShotCounter.agmGate(), BenchShotCounter.littleBombGate(),
                 radWindow.radiatingSamples(), radWindow.silentWindows());
+    }
+
+    private void noteMissing(String phaseName) {
+        int missing = 0;
+        for (Long id : liveIds) {
+            if (VS2ReflectionHelper.getShipById(level, id) == null) missing++;
+        }
+        if (missing <= 0) return;
+        // #region agent log
+        try {
+            String json = "{\"sessionId\":\"a1aecd\",\"runId\":\"cai-spawn\",\"hypothesisId\":\"H-cai-alive\""
+                    + ",\"location\":\"BenchRunner.noteMissing\",\"message\":\"live ships gone\""
+                    + ",\"timestamp\":" + System.currentTimeMillis() + ",\"data\":{"
+                    + "\"phase\":\"" + phaseName + "\",\"missing\":" + missing
+                    + ",\"live\":" + liveIds.size() + ",\"tick\":" + phaseTicks + "}}\n";
+            java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
+                    java.nio.charset.StandardCharsets.UTF_8,
+                    java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+        } catch (Throwable ignored) {
+        }
+        // #endregion
     }
 
     static String operatorNear(ServerLevel sl, ServerPlayer operator, BenchScenario scene) {

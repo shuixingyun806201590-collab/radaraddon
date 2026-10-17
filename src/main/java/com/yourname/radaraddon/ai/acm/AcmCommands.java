@@ -16,8 +16,9 @@ import net.minecraftforge.fml.common.Mod;
  * air-to-air between the old paths (off, default) and the ACM brain; tier picks the pilot persona difficulty
  * (default mixed); {@code tier reload} re-reads tiers.json (world &gt; jar, {@link AcmTierFiles}). Stored in
  * {@link AcmSavedData}.
- * <p>Training ({@link AcmTrainer}): {@code train <blueUnit> <redUnit> 1v1|2v2 <generations> <roundsPerCandidate>
- * [population] [seed]}, {@code train status|stop}, {@code train resume <run-id>}, {@code train export <name> [run-id]}.
+ * <p>Training ({@link AcmTrainer}): {@code train start <blue> <red> 1v1|2v2|3v3|mix [rounds] [population] [seed]}
+ * (until stop; start always mixes 1v1/2v2/3v3 per round), old {@code train <blue> <red> 1v1|2v2|3v3|mix <gens> <rounds> [population] [seed]} (0 gens = until stop),
+ * {@code train status|stop}, {@code train resume <run-id>}, {@code train export <name> [run-id]}.
  * Top-level class.
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
@@ -46,6 +47,10 @@ public final class AcmCommands {
 				.then(Commands.literal("train")
 						.then(Commands.literal("status").executes(c -> reply(c.getSource(), AcmTrainer.status(c.getSource().getServer()), false)))
 						.then(Commands.literal("stop").executes(c -> reply(c.getSource(), AcmTrainer.stop(), true)))
+						.then(Commands.literal("start")
+								.then(Commands.argument("args", StringArgumentType.greedyString())
+										.executes(c -> train(c.getSource(),
+												"start " + StringArgumentType.getString(c, "args")))))
 						.then(Commands.literal("resume")
 								.then(Commands.argument("runId", StringArgumentType.word())
 										.executes(c -> reply(c.getSource(), AcmTrainer.resume(c.getSource().getServer(),

@@ -70,6 +70,7 @@ public final class DsServerTick {
 			return;
 		}
 if (event.phase == TickEvent.Phase.START) { DsRtbExchange.prepare(level); return; }
+		long dsT0 = System.nanoTime();
 		if (!learnDir) {
 			try {
 				com.yourname.radaraddon.deadlystrike.learn.DsLearnStore.bind(level.getServer()
@@ -91,6 +92,9 @@ if (event.phase == TickEvent.Phase.START) { DsRtbExchange.prepare(level); return
 		guard(level, "ship-brain", () -> DsShipBrain.tickLevel(level));
 		guard(level, "radar-evade", () -> com.yourname.radaraddon.ai.AiRadarEvade.tickLevel(level));
 		guard(level, "rtb-refresh", () -> DsRtbRefresh.tick(level));
+		// #region agent log
+		com.yourname.radaraddon.debug.TickOccupancyProbe.addDs(System.nanoTime() - dsT0);
+		// #endregion
 	}
 
 	private static void guard(ServerLevel level, String part, Runnable work) {

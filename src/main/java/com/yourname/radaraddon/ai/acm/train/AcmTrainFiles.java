@@ -1,5 +1,7 @@
 package com.yourname.radaraddon.ai.acm.train;
 
+import com.yourname.radaraddon.ai.acm.AcmTierBook;
+
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
@@ -16,6 +18,8 @@ import java.nio.file.attribute.FileTime;
  *   &lt;world&gt;/radaraddon/acm-train/&lt;run-id&gt;/generations.csv  gen, best, mean, valid/aborted rounds, champion genome fields
  *   &lt;world&gt;/radaraddon/acm-train/&lt;run-id&gt;/champions.json   champion per generation + last generation ranking
  *   &lt;world&gt;/radaraddon/acm-train/export/&lt;name&gt;.tiers.json   rookie / veteran / ace (train export)
+ *   &lt;world&gt;/radaraddon/acm-train/&lt;run-id&gt;/gN.tiers.json     progress snapshot (runId+gen)
+ *   &lt;world&gt;/radaraddon/acm/train-current.tiers.json              live training book (reload; not fox3 / user tiers.json)
  * </pre>
  * Writes go to a temp file and are moved into place, so a crash mid-write never leaves a half run.json.
  */
@@ -96,6 +100,19 @@ public final class AcmTrainFiles {
 		Files.createDirectories(p.getParent());
 		writeAtomic(p, s.exportTiers());
 		return p;
+	}
+
+	/** Snapshot gN.tiers.json under the run dir, and replace train-current (does not touch user tiers.json). */
+	public static Path writeProgress(Path world, Path runDir, AcmTrainState s) throws IOException {
+		String json = s.exportTiers();
+		int gen = Math.max(0, s.championGeneration());
+		Path snap = runDir.resolve("g" + gen + ".tiers.json");
+		Files.createDirectories(runDir);
+		writeAtomic(snap, json);
+		Path cur = world.resolve(AcmTierBook.TRAIN_CURRENT_RELATIVE);
+		Files.createDirectories(cur.getParent());
+		writeAtomic(cur, json);
+		return cur;
 	}
 
 	public static void writeAtomic(Path target, String text) throws IOException {

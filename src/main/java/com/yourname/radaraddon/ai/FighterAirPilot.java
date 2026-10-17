@@ -356,6 +356,10 @@ public final class FighterAirPilot {
 		if (tickAcm(sl, ship, worldPosition, myId)) {
 			return;
 		}
+		if (com.yourname.radaraddon.bench.BenchAcmGate.watches(myId) && targetShipId != 0L
+				&& !benchTargetLive(sl, targetShipId)) {
+			targetShipId = 0L;
+		}
 		refreshAim(sl);
 		refreshGraph(sl, worldPosition, myId);
 		if (graphHeli) {
@@ -479,7 +483,7 @@ public final class FighterAirPilot {
 		if (graphDriven && graphKind != null && graphKind.motion()) {
 			applyGraphMotion(sl, ship, worldPosition, lowClimb);
 		}
-		if (graphDriven && graphKind != null && graphKind.explicitFire()) {
+		if (graphDriven && graphKind != null && graphKind.explicitFire() && !benchHoldFire(myId)) {
 			applyGraphFire(sl, ship, worldPosition, myId);
 		}
 		if (graphHeli && graphKind == DsIntentKind.HOLD) {
@@ -531,7 +535,8 @@ public final class FighterAirPilot {
 			lockTicks = 0;
 			enterNotch(myId);
 		}
-		if ((!graphDriven || graphKind == DsIntentKind.DEFEND) && gun && phase != FighterAirPhase.NOTCH) {
+		if ((!graphDriven || graphKind == DsIntentKind.DEFEND) && gun && phase != FighterAirPhase.NOTCH
+				&& !benchHoldFire(myId)) {
 			if (tickCounter % 10 == 0) {
 				AABB yard = ship == null ? null : VS2ReflectionHelper.getShipyardAABB(ship);
 				AiGunStrafe.fire(sl, yard, new Vec3(tx, ty, tz));
@@ -579,11 +584,13 @@ public final class FighterAirPilot {
 		if (targetShipId == 0L) {
 			if (tickCounter % BvrAirPilot.SCAN_INTERVAL != 0) {
 				move = FighterManeuver.LEAD;
+				cruiseHold(sl, VS2ReflectionHelper.getShipManagingPos(sl, worldPosition), worldPosition, myId, "no-tgt");
 				return;
 			}
 			long id = pick(sl, worldPosition, myId);
 			if (id == 0L) {
 				move = FighterManeuver.LEAD;
+				cruiseHold(sl, VS2ReflectionHelper.getShipManagingPos(sl, worldPosition), worldPosition, myId, "no-tgt");
 				return;
 			}
 			TacticalWing.claim(sl, myId, id);
@@ -979,6 +986,12 @@ public final class FighterAirPilot {
 				|| DsBomberAirframe.aroundTorpedo(sl, worldPosition));
 		graphBvr = DsGraphProgram.looksLikeBvr((DsGraphProgram) prog);
 		graphFox2 = !graphBvr && DsGraphProgram.looksLikeFox2((DsGraphProgram) prog);
+		if (!graphBvr && DsNoxesSpar.aroundBvr(sl, worldPosition)) {
+			DsHooks.setProgram(myId, DsGraphProgram.bvrDefault());
+			prog = DsHooks.programOf(myId);
+			graphBvr = true;
+			graphFox2 = false;
+		}
 		if (graphHeli) {
 			graphAgm = false;
 			graphTorpedo = false;
@@ -1256,8 +1269,8 @@ public final class FighterAirPilot {
 			applyHeliEnvelope(sl, range, myId);
 		} else {
 			applyShipPass(range);
-			applyFox2Envelope(range);
-			applyBvrEnvelope(range);
+			applyFox2Envelope(range, myId);
+			applyBvrEnvelope(range, myId);
 		}
 		if (tickCounter % 40 == 0) {
 			DsTaovTuneApply.apply(sl, myId, (DsGraphProgram) prog);
@@ -1265,6 +1278,9 @@ public final class FighterAirPilot {
 	}
 
 	private boolean fireFar(ServerLevel sl, BlockPos worldPosition) {
+		if (benchHoldFire(shipIdOf(sl, worldPosition))) {
+			return false;
+		}
 		if (graphBvr) {
 			return fireBvrFar(sl, worldPosition);
 		}
@@ -1414,6 +1430,9 @@ public final class FighterAirPilot {
 	}
 
 	private boolean launch(ServerLevel sl, BlockPos worldPosition, boolean close, boolean fox2) {
+		if (benchHoldFire(shipIdOf(sl, worldPosition))) {
+			return false;
+		}
 		if (graphBvr) {
 			if (close ? foxLeft <= 0 : farLeft <= 0) {
 				return false;
@@ -2655,7 +2674,7 @@ public final class FighterAirPilot {
 		return graphBvr && bvrPassShots > 0 && bvrPassShots < BVR_FAR_PER_PASS && farLeft > 0;
 	}
 
-	private void applyFox2Envelope(double range) {
+	private void applyFox2Envelope(double range, long myId) {
 		if (!graphFox2 || DsContactKind.ship(tgtKind) || targetShipId == 0L) {
 			return;
 		}
@@ -2666,6 +2685,14 @@ public final class FighterAirPilot {
 		}
 		if (!Double.isFinite(range)) {
 			return;
+		}
+		boolean bench = com.yourname.radaraddon.bench.BenchAcmGate.armed()
+				&& com.yourname.radaraddon.bench.BenchAcmGate.watches(myId);
+		if (bench) {
+			foxSeenStandoff = true;
+			if (foxPass && foxPassShots == 0 && range >= FOX2_MIN) {
+				foxPass = false;
+			}
 		}
 		if (range >= FOX2_PREF) {
 			foxNearRolled = false;
@@ -2699,9 +2726,25 @@ public final class FighterAirPilot {
 		} else if (range < 25.0) {
 			graphKind = DsIntentKind.SEPARATE;
 		}
+		// #region agent log
+		if (bench && (tickCounter % 40) == 0) {
+			try {
+				java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
+						"{\"sessionId\":\"a1aecd\",\"runId\":\"post-fix\",\"hypothesisId\":\"H-fox-extend\""
+								+ ",\"location\":\"FighterAirPilot.applyFox2Envelope\",\"message\":\"fox2\""
+								+ ",\"timestamp\":" + System.currentTimeMillis() + ",\"data\":{"
+								+ "\"myId\":" + myId + ",\"range\":" + Math.round(range)
+								+ ",\"kind\":\"" + graphKind + "\",\"pass\":" + foxPass
+								+ ",\"seen\":" + foxSeenStandoff + ",\"shots\":" + foxPassShots
+								+ "}}\n",
+						java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+			} catch (Exception ignored) {
+			}
+		}
+		// #endregion
 	}
 
-	private void applyBvrEnvelope(double range) {
+	private void applyBvrEnvelope(double range, long myId) {
 		if (!graphBvr || DsContactKind.ship(tgtKind) || targetShipId == 0L) {
 			bvrLockOn = false;
 			return;
@@ -2719,6 +2762,11 @@ public final class FighterAirPilot {
 		if (farLeft <= 0) {
 			bvrPass = false;
 			bvrPassShots = 0;
+		}
+		boolean bench = com.yourname.radaraddon.bench.BenchAcmGate.armed()
+				&& com.yourname.radaraddon.bench.BenchAcmGate.watches(myId);
+		if (bench) {
+			bvrSeenStandoff = true;
 		}
 		if (range >= BVR_FAR_PREF) {
 			bvrSeenStandoff = true;
@@ -2765,6 +2813,23 @@ public final class FighterAirPilot {
 		bvrLockOn = farLeft > 0 && range >= BVR_FAR_MIN && range <= BVR_FAR_MAX
 				&& graphKind != DsIntentKind.SEPARATE && graphKind != DsIntentKind.FIRE_GUN
 				&& graphKind != DsIntentKind.CHAFF;
+		// #region agent log
+		if (bench && (tickCounter % 40) == 0) {
+			try {
+				java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
+						"{\"sessionId\":\"a1aecd\",\"runId\":\"post-fix\",\"hypothesisId\":\"H-bvr-extend\""
+								+ ",\"location\":\"FighterAirPilot.applyBvrEnvelope\",\"message\":\"bvr\""
+								+ ",\"timestamp\":" + System.currentTimeMillis() + ",\"data\":{"
+								+ "\"myId\":" + myId + ",\"range\":" + Math.round(range)
+								+ ",\"kind\":\"" + graphKind + "\",\"pass\":" + bvrPass
+								+ ",\"seen\":" + bvrSeenStandoff + ",\"far\":" + farLeft
+								+ ",\"fox\":" + foxLeft + ",\"shots\":" + bvrPassShots
+								+ ",\"lock\":" + bvrLockOn + "}}\n",
+						java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+			} catch (Exception ignored) {
+			}
+		}
+		// #endregion
 	}
 
 	private void fillGunAim(ServerLevel sl, Object ship, BlockPos worldPosition) {
@@ -4219,6 +4284,71 @@ public final class FighterAirPilot {
 		return p != null && Double.isFinite(p.y) && p.y > -8.0 && p.y < 900.0;
 	}
 
+	private static boolean benchHoldFire(long myId) {
+		return com.yourname.radaraddon.bench.BenchAcmGate.holdWeapons(myId);
+	}
+
+	private void noteAcmGate(long myId, boolean on, boolean elig, boolean took, String why) {
+		if ((tickCounter % 40) != 0 || !com.yourname.radaraddon.bench.BenchAcmGate.watches(myId)) return;
+		try {
+			Boolean ov = com.yourname.radaraddon.ai.acm.AcmGenomes.acmOverride(myId);
+			String json = "{\"sessionId\":\"a1aecd\",\"runId\":\"acm-on\",\"hypothesisId\":\"H-acm-off\""
+					+ ",\"location\":\"FighterAirPilot.tickAcm\",\"message\":\"acm path\""
+					+ ",\"timestamp\":" + System.currentTimeMillis() + ",\"data\":{"
+					+ "\"myId\":" + myId + ",\"on\":" + on + ",\"elig\":" + elig + ",\"took\":" + took
+					+ ",\"ov\":" + (ov == null ? "\"null\"" : String.valueOf(ov.booleanValue()))
+					+ ",\"hold\":" + benchHoldFire(myId)
+					+ ",\"why\":\"" + (why == null ? "" : why.replace('\"', '\'')) + "\"}}\n";
+			java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
+					java.nio.charset.StandardCharsets.UTF_8,
+					java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+		} catch (Throwable ignored) {
+		}
+	}
+
+	private static long shipIdOf(ServerLevel sl, BlockPos worldPosition) {
+		Object ship = sl == null || worldPosition == null ? null : VS2ReflectionHelper.getShipManagingPos(sl, worldPosition);
+		return ship == null ? 0L : VS2ReflectionHelper.getShipId(ship);
+	}
+
+	private static boolean benchTargetLive(ServerLevel sl, long id) {
+		if (sl == null || id == 0L) return false;
+		Object ship = VS2ReflectionHelper.getShipById(sl, id);
+		Vec3 p = ship == null ? null : VS2ReflectionHelper.getShipPos(ship);
+		if (p == null || !Double.isFinite(p.x) || !Double.isFinite(p.y) || !Double.isFinite(p.z)) return false;
+		if (Math.abs(p.x) > 1.0e6 || Math.abs(p.z) > 1.0e6 || Math.abs(p.y) > 4096.0) return false;
+		return Math.hypot(p.x, p.z) >= 8.0 || p.y >= 4.0;
+	}
+
+	private void cruiseHold(ServerLevel sl, Object ship, BlockPos worldPosition, long myId, String why) {
+		if (origin(sl, worldPosition) == null) {
+			return;
+		}
+		keepLevelRun(sl, ship, worldPosition);
+		if (graphSteer) {
+			TaovAirFlightBridge.tickTakeover(sl, ship, graphDx, graphDy, graphDz, graphSpd);
+			graphSteer = false;
+		}
+		// #region agent log
+		if ((tickCounter % 40) == 0) {
+			try {
+				Vec3 own = origin(sl, worldPosition);
+				String json = "{\"sessionId\":\"a1aecd\",\"runId\":\"post-fix\",\"hypothesisId\":\"H-winner\""
+						+ ",\"location\":\"FighterAirPilot.cruiseHold\",\"message\":\"cruise\""
+						+ ",\"timestamp\":" + System.currentTimeMillis() + ",\"data\":{"
+						+ "\"myId\":" + myId + ",\"why\":\"" + why + "\",\"tgt\":" + targetShipId
+						+ ",\"hold\":" + benchHoldFire(myId)
+						+ ",\"x\":" + (own == null ? 0 : own.x) + ",\"y\":" + (own == null ? 0 : own.y)
+						+ ",\"z\":" + (own == null ? 0 : own.z) + "}}\n";
+				java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
+						java.nio.charset.StandardCharsets.UTF_8,
+						java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+			} catch (Throwable ignored) {
+			}
+		}
+		// #endregion
+	}
+
 	private void refreshGate(ServerLevel sl, BlockPos worldPosition) {
 		if (targetShipId == 0L) {
 			gate = BvrRadarShot.NONE;
@@ -4574,11 +4704,16 @@ public final class FighterAirPilot {
 	 * class only applies the command (TAOV takeover, rack launch inside AcmPilot, dispensers, nose gun).
 	 */
 	private boolean tickAcm(ServerLevel sl, Object ship, BlockPos worldPosition, long myId) {
-		if (!AcmToggle.enabled(sl, myId) || !acmEligible(sl, worldPosition, myId)) {
+		boolean on = AcmToggle.enabled(sl, myId);
+		boolean elig = acmEligible(sl, worldPosition, myId);
+		if (!on || !elig) {
 			if (acm != null) {
 				acm.release(sl, worldPosition);
 				acm = null;
 			}
+			// #region agent log
+			noteAcmGate(myId, on, elig, false, "skip");
+			// #endregion
 			return false;
 		}
 		if (acm == null) {
@@ -4593,15 +4728,32 @@ public final class FighterAirPilot {
 			DsTaovTuneApply.apply(sl, myId, (DsGraphProgram) prog);
 		}
 		AcmCommand cmd = acm.tick(sl, worldPosition, ship, tickCounter, noseGun.ammoAvailable());
-		if (cmd == null) {
+		if (cmd == null || !cmd.finite()) {
+			// #region agent log
+			noteAcmGate(myId, true, true, true, "acm-null");
+			// #endregion
+			cruiseHold(sl, ship, worldPosition, myId, "acm-null");
 			return true;
 		}
 		// Actuator boundary: AcmCommand.speed is blocks/tick (AcmUnits), TAOV takes blocks/second.
 		TaovAirFlightBridge.tickTakeover(sl, ship, cmd.dx, cmd.dy, cmd.dz, AcmUnits.toTaovSpeed(cmd.speed));
 		if (cmd.decoy != AcmCommand.DECOY_NONE) {
 			dumpRackDecoys(sl, worldPosition);
+			// #region agent log
+			try {
+				String json = "{\"sessionId\":\"a1aecd\",\"runId\":\"m39\",\"hypothesisId\":\"H2\""
+						+ ",\"location\":\"FighterAirPilot.tickAcm\",\"message\":\"decoy\""
+						+ ",\"timestamp\":" + System.currentTimeMillis() + ",\"data\":{\"ship\":" + myId
+						+ ",\"decoy\":" + cmd.decoy + ",\"mode\":\""
+						+ (cmd.mode == null ? "" : cmd.mode.replace('\"', '\'')) + "\"}}\n";
+				java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
+						java.nio.charset.StandardCharsets.UTF_8,
+						java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+			} catch (Throwable ignored) {
+			}
+			// #endregion
 		}
-		if (acm.gunTarget() != 0L) {
+		if (!benchHoldFire(myId) && acm.gunTarget() != 0L) {
 			double[] g = acm.gunAim();
 			Vec3 aim = new Vec3(g[0], g[1], g[2]);
 			noseGun.fireLearned(learnLease(sl, myId), sl, ship, myId, aim,
@@ -4612,6 +4764,9 @@ public final class FighterAirPilot {
 			}
 		}
 		tickSonicBoom(sl, ship, worldPosition);
+		// #region agent log
+		noteAcmGate(myId, true, true, true, cmd.mode == null ? "acm" : cmd.mode);
+		// #endregion
 		return true;
 	}
 

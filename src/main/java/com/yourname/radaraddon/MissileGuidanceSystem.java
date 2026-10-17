@@ -493,6 +493,7 @@ public class MissileGuidanceSystem {
             return;
         }
         if (!(event.level instanceof ServerLevel level)) return;
+        long mgsT0 = System.nanoTime();
 
         processPendingInertia(level);
         BreadMissileVsSafety.tickLaunchNoclip(level);
@@ -502,7 +503,12 @@ public class MissileGuidanceSystem {
         for (MissileTrackSnap t : TRACK_DATA.values()) {
             if (t.dimension().equals(level.dimension())) { hasLocal = true; break; }
         }
-        if (!hasLocal) return;
+        if (!hasLocal) {
+            // #region agent log
+            com.yourname.radaraddon.debug.TickOccupancyProbe.addMgs(System.nanoTime() - mgsT0);
+            // #endregion
+            return;
+        }
         if (level.getGameTime() % 2 == 0) {
             VsShipCache.update(level);
         }
@@ -887,6 +893,9 @@ public class MissileGuidanceSystem {
         if (level.getGameTime() % 100 == 0) {
             TrackFile.removeStale(level, 400);
         }
+        // #region agent log
+        com.yourname.radaraddon.debug.TickOccupancyProbe.addMgs(System.nanoTime() - mgsT0);
+        // #endregion
     }
 
     /**

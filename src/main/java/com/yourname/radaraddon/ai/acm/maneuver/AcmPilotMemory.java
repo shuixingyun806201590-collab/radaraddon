@@ -16,6 +16,15 @@ public final class AcmPilotMemory {
 	public AcmEnergyState state;
 	public final AcmBfmState bfm = new AcmBfmState();
 	public final AcmBvrState bvr = new AcmBvrState();
+	public final AcmMotionRing motion = new AcmMotionRing();
+	public final AcmHighYoyoState yoyo = new AcmHighYoyoState();
+	public final AcmLagState lag = new AcmLagState();
+	public final AcmScissorsState scissors = new AcmScissorsState();
+	public AcmHighYoyoParams yoyoParams = new AcmHighYoyoParams();
+	public AcmLagParams lagParams = new AcmLagParams();
+	public AcmScissorsParams scissorsParams = new AcmScissorsParams();
+	public AcmPairParams pairParams = new AcmPairParams();
+	public int pairTicks;
 	public long lastTick = Long.MIN_VALUE;
 	public boolean wvr;
 	public int decision;
@@ -26,6 +35,10 @@ public final class AcmPilotMemory {
 	public long prevTargetTick = Long.MIN_VALUE;
 	/** 该机生效的参数行（基准分配或难度档 tiers.json）；null = 常量 + 按船号生成的性格（训练前行为）。 */
 	public final AcmGenome genome;
+	/** FIGHT 内新战术保持拍数（高悠悠 / 滞后 / 剪刀）；随记忆重建清零。 */
+	public int yoyoTicks;
+	public int lagTicks;
+	public int scissorsTicks;
 
 	public AcmPilotMemory(long shipId, AcmPersona persona, AcmEnergy energy) {
 		this(shipId, persona, energy, null);
@@ -37,5 +50,9 @@ public final class AcmPilotMemory {
 		this.energy = energy;
 		this.reaction = new AcmReaction(persona.reactionTicks);
 		this.genome = genome;
+		this.yoyoParams = AcmHighYoyoParams.forEnergy(energy);
+		this.lagParams = AcmLagParams.forEnergy(energy);
+		this.scissorsParams = AcmScissorsParams.forEnergy(energy);
+		this.pairParams = AcmPairParams.forEnergy(energy);
 	}
 }

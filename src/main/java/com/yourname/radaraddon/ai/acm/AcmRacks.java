@@ -35,6 +35,7 @@ public final class AcmRacks {
 	/** Fires one loaded rack of {@code kind} at {@code targetShipId}; true only if the rack launched. */
 	public static boolean fire(ServerLevel sl, long myId, int kind, long targetShipId) {
 		if (sl == null || myId <= 0L || kind == AcmKinds.NONE || targetShipId <= 0L) return false;
+		if (com.yourname.radaraddon.bench.BenchAcmGate.holdWeapons(myId)) return false;
 		DsLoadout load = DsLoadoutScan.of(sl, myId);
 		DsEngagePolicy policy = DsPolicyStore.policy(myId);
 		for (DsWeaponSlot slot : load.slots) {

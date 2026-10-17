@@ -57,8 +57,8 @@ public final class AcmDuelSim {
     double brg = rnd.nextDouble() * 360, dist = 600 + rnd.nextDouble() * 900;
     AcmVec bp = new AcmVec(0, 220 + rnd.nextDouble() * 80, 0).add(new AcmVec(0, 0, dist).rotateY(brg));
     SimCraft b = new SimCraft(ID_B, 2, bp, new AcmVec(0, 0, 1).rotateY(rnd.nextDouble() * 360), 50);
-    if (genomeA != null) AcmGenomes.assign(ida, genomeA, null);
-    if (oppAcm && genomeB != null) AcmGenomes.assign(ID_B, genomeB, null);
+    AcmGenomes.assign(ida, genomeA, Boolean.TRUE);
+    if (oppAcm) AcmGenomes.assign(ID_B, genomeB, Boolean.TRUE);
     DuelResult r = new DuelResult();
     int runA = 0, runB = 0;
     boolean inA = false, inB = false;
@@ -91,6 +91,9 @@ public final class AcmDuelSim {
         if (stopOnKill && runA >= KILL_TICKS) { r.killA++; break; }
         if (stopOnKill && runB >= KILL_TICKS) { r.killB++; break; }
       }
+      r.yoyoTicks = AcmGenomes.yoyoTicks(ida);
+      r.lagTicks = AcmGenomes.lagTicks(ida);
+      r.scissorsTicks = AcmGenomes.scissorsTicks(ida);
     } finally {
       AcmGenomes.release(ida);
       AcmGenomes.release(ID_B);
@@ -104,13 +107,14 @@ final class DuelResult {
   long czA, czB, ticks, spdN, engageTicks;
   double spdA, spdB, minSpdA = 1e9;
   int crashA, crashB, killA, killB, attemptsA, attemptsB;
+  int yoyoTicks, lagTicks, scissorsTicks;
 
   /** A's view: kills = gun kills + B crashed; launched = control-zone entries; inbound = B's entries. */
   AcmRoundResult toRound(boolean vsChampion) {
     int kills = killA + crashB;
     int losses = killB + crashA;
     return new AcmRoundResult(kills, losses, attemptsA, killA, attemptsB, attemptsB - killB, (int) engageTicks,
-        (int) ticks, vsChampion);
+        (int) ticks, vsChampion, kills > 0 ? (int) ticks : -1, 0, 0, yoyoTicks, lagTicks, scissorsTicks);
   }
 }
 

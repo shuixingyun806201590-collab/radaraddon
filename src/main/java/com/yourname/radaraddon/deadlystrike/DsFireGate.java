@@ -90,6 +90,14 @@ public final class DsFireGate {
 		if (level == null || slot == null || !slot.loaded) {
 			return false;
 		}
+		long holdId = hostShipId;
+		if (holdId <= 0L && slot.pos != null) {
+			Object host = VS2ReflectionHelper.getShipManagingPos(level, slot.pos);
+			holdId = host == null ? 0L : VS2ReflectionHelper.getShipId(host);
+		}
+		if (com.yourname.radaraddon.bench.BenchAcmGate.holdWeapons(holdId)) {
+			return false;
+		}
 		if (policy != null && !policy.allows(slot)) {
 			return false;
 		}

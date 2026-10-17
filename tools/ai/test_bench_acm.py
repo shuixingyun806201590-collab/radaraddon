@@ -111,6 +111,9 @@ public class Harness {
     inboundTargetLostFirst();
     inboundStillFlying();
     killAttribution();
+    gunHits();
+    censusAfterAamHit();
+    censusNoDamage();
     fratricide();
     eventsOutsideFight();
     engagement();
@@ -176,6 +179,8 @@ public class Harness {
   static void launchFightOnly() {
     BenchAcmTally t = new BenchAcmTally();
     t.bind(1, "blue"); t.bind(2, "red");
+    t.addAmmoStart("red", 4); t.addAmmoStart("red", 2); t.addAmmoStart("blue", 0);
+    check(t.ammoStart("red") == 6 && t.ammoStart("blue") == 0, "ammo start is the team rack sum");
     check(!t.noteLaunch(launch("m0", 1, 2, FAR)) && t.aamLaunched("blue") == 0, "launch before FIGHT ignored");
     t.setFighting(true);
     t.setFightTick(37);
@@ -287,6 +292,54 @@ public class Harness {
     u.endRound();
     check(u.killedByOther("blue") == 1 && u.killedByGun("blue") == 0, "stale damage outside kill window is other");
     check(u.killedByOther("red") + u.killedByGun("red") + u.killedByAam("red") == 0, "shipyard removal is not a kill");
+  }
+
+  static void gunHits() {
+    BenchAcmTally t = fight();
+    t.setFightTick(20);
+    t.noteDamage(2, 1, GUN, "MASS_FRACTION", 0.1);
+    t.noteDamage(2, 1, GUN, "BLOCKS", 2.0);
+    t.noteDamage(4, 3, GUN, "MASS_FRACTION", 0.05);
+    t.noteDamage(3, 1, GUN, "MASS_FRACTION", 0.2);
+    t.noteDamage(2, 1, FAR, "MASS_FRACTION", 0.3);
+    t.noteDamage(4, 1, "", "MASS_FRACTION", 0.2);
+    t.noteDamage(2, 1, GUN, "SINK", 1.0);
+    t.step();
+    check(t.gunHits("blue") == 3 && t.gunHits("red") == 0, "enemy gun damage counts, friend/AAM/empty/sink do not");
+    t.setFightTick(40);
+    t.noteDamage(1, 2, GUN, "MASS_FRACTION", 0.1);
+    t.step();
+    check(t.gunHits("red") == 1 && t.gunHits("blue") == 3, "red gun on blue is a red hit");
+    BenchAcmTally u = new BenchAcmTally();
+    u.bind(1, "blue"); u.bind(2, "red");
+    u.noteDamage(2, 1, GUN, "MASS_FRACTION", 0.5);
+    u.setFighting(true);
+    u.step();
+    u.endRound();
+    check(u.gunHits("blue") + u.gunHits("red") == 0, "gun hits before FIGHT ignored");
+  }
+
+  static void censusAfterAamHit() {
+    BenchAcmTally t = fight();
+    t.noteLaunch(launch("c1", 1, 2, FAR));
+    t.setFightTick(40);
+    t.noteDamage(2, 1, FAR, "MASS_FRACTION", 0.2);
+    t.setFightTick(45);
+    t.missileGone("c1");
+    t.step();
+    t.setFightTick(340);
+    t.noteLost(2, 1, "CENSUS");
+    t.endRound();
+    check(t.aamHits("blue") == 1 && t.aamKills("blue") == 1, "census after AAM hit is an AAM kill");
+    check(t.killedByAam("red") == 1, "census victim credited as killed by AAM");
+  }
+
+  static void censusNoDamage() {
+    BenchAcmTally t = fight();
+    t.setFightTick(340);
+    t.noteLost(2, 1, "CENSUS");
+    t.endRound();
+    check(t.killedByOther("red") == 1 && t.aamKills("blue") == 0, "census without damage is other");
   }
 
   static void fratricide() {
@@ -404,7 +457,7 @@ public class ResourceLocation { private final String s; public ResourceLocation(
   @Override public String toString() { return s; } }''',
     'net/minecraft/resources/ResourceKey.java': '''package net.minecraft.resources;
 public class ResourceKey<T> { public static <T> ResourceKey<T> create(ResourceKey<?> r, ResourceLocation l) { return new ResourceKey<>(); }
-  public ResourceLocation location() { return null; } }''',
+  public ResourceLocation location() { return new ResourceLocation("minecraft:overworld"); } }''',
     'net/minecraft/core/registries/Registries.java': '''package net.minecraft.core.registries;
 public class Registries { public static final net.minecraft.resources.ResourceKey<Object> DIMENSION = null; }''',
     'net/minecraft/world/level/Level.java': '''package net.minecraft.world.level;
@@ -414,15 +467,18 @@ public class LevelResource { public static final LevelResource ROOT = new LevelR
     'net/minecraft/server/level/ServerLevel.java': '''package net.minecraft.server.level;
 public class ServerLevel extends net.minecraft.world.level.Level {
   public long getGameTime() { return 0L; }
-  public java.util.List<ServerPlayer> players() { return java.util.List.of(); } }''',
+  public java.util.List<ServerPlayer> players() { return java.util.List.of(); }
+  public net.minecraft.resources.ResourceKey<?> dimension() { return new net.minecraft.resources.ResourceKey<>(); } }''',
     'net/minecraft/server/level/ServerPlayer.java': '''package net.minecraft.server.level;
-public class ServerPlayer { public ServerLevel serverLevel() { return null; } public double getX() { return 0; } public double getZ() { return 0; } }''',
+public class ServerPlayer { public ServerLevel serverLevel() { return new ServerLevel(); }
+  public double getX() { return 0; } public double getY() { return 64; } public double getZ() { return 0; } }''',
     'net/minecraft/server/MinecraftServer.java': '''package net.minecraft.server;
 public class MinecraftServer { public long[] tickTimes = new long[100];
   public net.minecraft.server.level.ServerLevel getLevel(net.minecraft.resources.ResourceKey<?> k) { return null; }
   public java.nio.file.Path getWorldPath(net.minecraft.world.level.storage.LevelResource r) { return null; } }''',
     'net/minecraft/world/phys/Vec3.java': '''package net.minecraft.world.phys;
-public class Vec3 { public final double x, y, z; public Vec3(double x, double y, double z) { this.x = x; this.y = y; this.z = z; } }''',
+public class Vec3 { public final double x, y, z; public Vec3(double x, double y, double z) { this.x = x; this.y = y; this.z = z; }
+  public double distanceTo(Vec3 o) { double dx = x - o.x, dy = y - o.y, dz = z - o.z; return Math.sqrt(dx * dx + dy * dy + dz * dz); } }''',
     'net/minecraft/world/entity/EntityType.java': '''package net.minecraft.world.entity;
 public class EntityType<T> { public final String key; public EntityType(String key) { this.key = key; } }''',
     'net/minecraft/world/entity/Entity.java': '''package net.minecraft.world.entity;
@@ -461,7 +517,30 @@ public class BvrAirGhost { public static boolean isPiloted(long id) { return fal
     'com/yourname/radaraddon/arena/ArenaTeamRegistry.java': '''package com.yourname.radaraddon.arena;
 public class ArenaTeamRegistry { public static boolean isActive() { return false; } }''',
     'com/yourname/radaraddon/arena/TaovAiBridge.java': '''package com.yourname.radaraddon.arena;
-public class TaovAiBridge { public static void setShipStatic(long id, boolean s) {} public static void release(long id) {} }''',
+public class TaovAiBridge { public static void setShipStatic(long id, boolean s) {} public static void release(long id) {}
+  public static void purge(net.minecraft.server.level.ServerLevel l, long id) {} }''',
+    'com/yourname/radaraddon/ai/acm/AcmToggle.java': '''package com.yourname.radaraddon.ai.acm;
+public class AcmToggle {
+  public static boolean enabled(net.minecraft.server.level.ServerLevel l) { return false; }
+  public static boolean enabled(net.minecraft.server.level.ServerLevel l, long id) { return false; }
+  public static void refresh(net.minecraft.server.MinecraftServer s) {}
+  public static void trainingAggression(double v) {} }''',
+    'com/yourname/radaraddon/ai/acm/AcmSavedData.java': '''package com.yourname.radaraddon.ai.acm;
+public class AcmSavedData {
+  public static AcmSavedData get(net.minecraft.server.MinecraftServer s) { return new AcmSavedData(); }
+  public void setEnabled(boolean on) {} }''',
+    'com/yourname/radaraddon/deadlystrike/DsLoadoutScan.java': '''package com.yourname.radaraddon.deadlystrike;
+public class DsLoadoutScan { public boolean hasAirBrain;
+  public static DsLoadoutScan of(net.minecraft.server.level.ServerLevel l, long id) { return new DsLoadoutScan(); }
+  public static int aamCount(net.minecraft.server.level.ServerLevel l, long id) { return 0; } }''',
+    'com/yourname/radaraddon/deadlystrike/DsNoxesSpar.java': '''package com.yourname.radaraddon.deadlystrike;
+public class DsNoxesSpar {
+  public static String label(net.minecraft.server.level.ServerLevel l, long id) { return ""; }
+  public static boolean rivals(net.minecraft.server.level.ServerLevel l, long a, long b) { return false; } }''',
+    'com/yourname/radaraddon/deadlystrike/DsHooks.java': '''package com.yourname.radaraddon.deadlystrike;
+public class DsHooks { public static Object programOf(long id) { return null; } }''',
+    'com/yourname/radaraddon/deadlystrike/DsGraphProgram.java': '''package com.yourname.radaraddon.deadlystrike;
+public class DsGraphProgram { public static boolean looksLikeBvr(DsGraphProgram p) { return false; } }''',
     'com/yourname/radaraddon/combat/ShipDamageKind.java': '''package com.yourname.radaraddon.combat;
 public enum ShipDamageKind { BLOCKS, MASS_FRACTION, SINK }''',
     'com/yourname/radaraddon/combat/ShipLostReason.java': '''package com.yourname.radaraddon.combat;
@@ -480,6 +559,7 @@ public class RadiatingEmitterIndex { public static java.util.Map<Object, Radiati
     'com/yourname/radaraddon/vs2/VS2ReflectionHelper.java': '''package com.yourname.radaraddon.vs2;
 public class VS2ReflectionHelper { public static boolean isLiveMinecraftLevel(Object l) { return true; }
   public static Object getShipById(Object l, long id) { return null; }
+  public static net.minecraft.world.phys.Vec3 getShipPos(Object ship) { return null; }
   public static java.util.List<Object> getAllShips(Object l) { return java.util.List.of(); } }''',
     'com/yourname/radaraddon/vs2/VsPhysics.java': '''package com.yourname.radaraddon.vs2;
 public class VsPhysics { public static net.minecraft.world.phys.Vec3 worldPos(Object ship) { return null; } }''',
@@ -487,7 +567,8 @@ public class VsPhysics { public static net.minecraft.world.phys.Vec3 worldPos(Ob
 final class BenchTaovSpawner { static boolean taovLoaded() { return true; } static String refuseReason(String u) { return null; }
   static String shipRefuseReason(String k) { return null; }
   static long spawnShip(net.minecraft.server.level.ServerLevel l, BenchCraftPose p, int iff) { return 0L; }
-  static long spawnAircraft(net.minecraft.server.level.ServerLevel l, BenchCraftPose p, int iff) { return 0L; } }''',
+  static long spawnAircraft(net.minecraft.server.level.ServerLevel l, BenchCraftPose p, int iff) { return 0L; }
+  static int countAircraftNear(net.minecraft.server.level.ServerLevel l, net.minecraft.world.phys.Vec3 p, double r) { return 0; } }''',
 }
 
 HOOK_HARNESS = r'''
@@ -562,6 +643,32 @@ def write_tree(tmp: Path, mutate=None, stubs=False, hooks=False, runner=False):
     pkg.mkdir(parents=True)
     for name in PURE + ACM_PURE:
         shutil.copy2(BENCH / name, pkg / name)
+    hosted = {
+        'net/minecraft/resources/ResourceLocation.java':
+            'package net.minecraft.resources;\npublic class ResourceLocation { private final String s;'
+            ' public ResourceLocation() { this("minecraft:overworld"); } public ResourceLocation(String s) { this.s = s; }'
+            ' public static ResourceLocation tryParse(String s) { return new ResourceLocation(s); }'
+            ' @Override public String toString() { return s; } }\n',
+        'net/minecraft/resources/ResourceKey.java':
+            'package net.minecraft.resources;\npublic class ResourceKey<T> {'
+            ' public static <T> ResourceKey<T> create(ResourceKey<?> r, ResourceLocation l) { return new ResourceKey<>(); }'
+            ' public ResourceLocation location() { return new ResourceLocation(); } }\n',
+        'net/minecraft/server/level/ServerLevel.java':
+            'package net.minecraft.server.level;\npublic class ServerLevel extends net.minecraft.world.level.Level {'
+            ' public long getGameTime() { return 0L; }'
+            ' public java.util.List<ServerPlayer> players() { return java.util.List.of(); }'
+            ' public net.minecraft.resources.ResourceKey<?> dimension() { return new net.minecraft.resources.ResourceKey<>(); } }\n',
+        'net/minecraft/server/level/ServerPlayer.java':
+            'package net.minecraft.server.level;\npublic class ServerPlayer {'
+            ' public ServerLevel serverLevel() { return new ServerLevel(); }'
+            ' public double getX() { return 0; } public double getY() { return 64; } public double getZ() { return 0; } }\n',
+        'net/minecraft/world/level/Level.java':
+            'package net.minecraft.world.level;\npublic class Level { }\n',
+    }
+    for rel, text in hosted.items():
+        p = src / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text, encoding='utf-8')
     if stubs:
         for rel, text in STUBS.items():
             if rel.endswith('BenchTaovSpawner.java') and not runner:
@@ -632,6 +739,7 @@ def source_checks() -> int:
        is not None, 'BenchEvents.join runs at LOWEST priority (sees only non-cancelled joins)')
     runner = (BENCH / 'BenchRunner.java').read_text(encoding='utf-8')
     ok('BenchAcmGate.arm(liveIds)' in runner and 'BenchAcmGate.disarm()' in runner, 'BenchRunner arms at FIGHT start, disarms in writeRow')
+    ok('acm.addAmmoStart' in runner and 'DsLoadoutScan.aamCount' in runner, 'BenchRunner snapshots AAM racks at FIGHT start')
     ok('"-acm.csv"' in runner and 'BenchAcmCsv.HEADER' in runner, 'BenchRunner writes <run>-acm.csv with the locked header')
     return n
 

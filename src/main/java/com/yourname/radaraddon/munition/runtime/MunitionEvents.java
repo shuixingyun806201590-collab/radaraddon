@@ -16,7 +16,13 @@ public final class MunitionEvents {
     private MunitionEvents() {}
     @SubscribeEvent public static void tick(TickEvent.LevelTickEvent event) {
         if(event.phase==TickEvent.Phase.END && event.level instanceof ServerLevel sl
-            && com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(sl))MunitionRuntime.get(sl).tick();
+            && com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(sl)) {
+            long t0 = System.nanoTime();
+            MunitionRuntime.get(sl).tick();
+            // #region agent log
+            com.yourname.radaraddon.debug.TickOccupancyProbe.addMun(System.nanoTime() - t0);
+            // #endregion
+        }
     }
     @SubscribeEvent public static void leave(EntityLeaveLevelEvent event) {
         if(event.getLevel() instanceof ServerLevel sl) { MunitionRuntime r=MunitionRuntime.find(sl); if(r!=null)r.onLeave(event.getEntity()); }

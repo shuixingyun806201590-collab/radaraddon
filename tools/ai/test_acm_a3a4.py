@@ -71,12 +71,14 @@ public final class AcmA3A4Harness {
     energy();
     geometry();
     bfmCases();
+    tactics();
     hysteresis();
     persona();
     reaction();
     threatPass();
     duels();
     twoShip();
+    pairTactics();
     if (failures > 0) { System.out.println("FAILURES " + failures); System.exit(1); }
     System.out.println("PASS all");
   }
@@ -144,9 +146,14 @@ public final class AcmA3A4Harness {
   }
 
   static int mode(AcmVec own, AcmVec nose, double v, AcmVec tgt, AcmVec th, double hv, int cur, long age) {
+    return mode(own, nose, v, tgt, th, hv, cur, age, null, null);
+  }
+
+  static int mode(AcmVec own, AcmVec nose, double v, AcmVec tgt, AcmVec th, double hv, int cur, long age,
+                  AcmTacticSense sense, AcmPilotMemory mem) {
     AcmEnergy en = AcmEnergy.fighter();
     AcmRelative r = AcmGeometry.relative(own, nose, nose.scale(v), tgt, th.scale(hv), th);
-    return AcmBfm.desiredMode(r, v, hv, own.y, en, AcmPersona.neutral(1), cur, age, false);
+    return AcmBfm.desiredMode(r, v, hv, own.y, en, AcmPersona.neutral(1), cur, age, false, sense, mem);
   }
 
   static void bfmCases() {
@@ -156,16 +163,23 @@ public final class AcmA3A4Harness {
     check(m == AcmBfm.BREAK, "bfm break: bandit in rear quarter within range", AcmBfm.name(m));
     m = mode(own, n, 50, new AcmVec(0, 200, -900), new AcmVec(0, 0, 1), 55, 0, 0);
     check(m != AcmBfm.BREAK, "bfm no break when bandit is far", AcmBfm.name(m));
-    m = mode(own, n, 55, new AcmVec(80, 200, 90), new AcmVec(1, 0, 0), 40, 0, 0);
-    check(m == AcmBfm.HIGH_YOYO, "bfm high yo-yo on imminent overshoot", AcmBfm.name(m));
-    m = mode(own, n, 58, new AcmVec(30, 200, 380), new AcmVec(0, 0, 1), 30, 0, 0);
-    check(m == AcmBfm.LAG, "bfm lag when closure too high", AcmBfm.name(m));
+    m = mode(own, n, 52, new AcmVec(0, 200, 300), new AcmVec(0, 0, 1), 38, 0, 0);
+    check(m == AcmBfm.HIGH_YOYO, "bfm high yo-yo on fast closing tail", AcmBfm.name(m));
+    AcmTacticSense turning = AcmTacticSense.idle().withHeadingDelta(20.0);
+    m = mode(own, n, 52, new AcmVec(0, 200, 350), new AcmVec(0, 0, 1), 42, 0, 0, turning, null);
+    check(m == AcmBfm.LAG, "bfm lag when target is turning in front", AcmBfm.name(m));
+    m = mode(own, n, 52, new AcmVec(0, 200, 350), new AcmVec(0, 0, 1), 42, 0, 0);
+    check(m != AcmBfm.LAG, "bfm lag does not fire on a straight target", AcmBfm.name(m));
     m = mode(own, n, 48, new AcmVec(0, 200, 600), new AcmVec(0, 0, 1), 56, 0, 0);
     check(m == AcmBfm.LOW_YOYO, "bfm low yo-yo to gain closure", AcmBfm.name(m));
     m = mode(own, n, 52, new AcmVec(0, 200, 150), new AcmVec(0, 0, 1), 50, 0, 0);
     check(m == AcmBfm.LEAD, "bfm lead in gun envelope", AcmBfm.name(m));
+    m = mode(own, n, 46, new AcmVec(0, 200, -350), new AcmVec(0, 0, 1), 56, 0, 0);
+    check(m == AcmBfm.SCISSORS, "bfm scissors on a closing tail chase", AcmBfm.name(m));
+    m = mode(own, n, 46, new AcmVec(0, 200, -350), new AcmVec(0, 0, 1), 46, 0, 0);
+    check(m == AcmBfm.BREAK, "bfm equal-speed trail is break not scissors", AcmBfm.name(m));
     m = mode(own, n, 45, new AcmVec(60, 200, 20), new AcmVec(0, 0, 1), 45, AcmBfm.BREAK, 20);
-    check(m == AcmBfm.SCISSORS, "bfm scissors after overshoot side by side", AcmBfm.name(m));
+    check(m != AcmBfm.SCISSORS, "bfm close abeam does not start defensive scissors", AcmBfm.name(m));
     m = mode(own, n, 60, new AcmVec(0, 200, -400), new AcmVec(0, 0, 1), 45, 0, 0);
     check(m == AcmBfm.EXTEND, "bfm extend with energy advantage", AcmBfm.name(m));
     m = mode(own, n, 58, new AcmVec(0, 200, -300), new AcmVec(0, 0, -1), 50, 0, 0);
@@ -178,6 +192,104 @@ public final class AcmA3A4Harness {
     AcmSteer st = AcmBfm.steer(AcmBfm.BREAK, own, n, n.scale(50), 50, bandit, n.scale(55), r, en, 1, 200);
     double a = AcmVec.angleDeg(n, st.dir);
     check(a > 70 && a < 110 && st.throttle == en.vCorner, "break steers across at corner speed", "angle " + a);
+  }
+
+  static void tactics() {
+    AcmEnergy en = AcmEnergy.fighter();
+    AcmPersona per = AcmPersona.neutral(1);
+    AcmVec own = new AcmVec(0, 200, 0), n = new AcmVec(0, 0, 1);
+    AcmVec tgt = new AcmVec(0, 200, 300), th = new AcmVec(0, 0, 1);
+    AcmRelative r = AcmGeometry.relative(own, n, n.scale(52), tgt, th.scale(38), th);
+    AcmHighYoyoParams yp = new AcmHighYoyoParams();
+    AcmTacticSense idle = AcmTacticSense.idle();
+    check(AcmHighYoyo.canEnter(r, 52, 200, en, yp, idle, null), "yoyo enter: fast tail", "");
+    AcmRelative follow = AcmGeometry.relative(own, n, n.scale(46), tgt, th.scale(46), th);
+    check(!AcmHighYoyo.canEnter(follow, 46, 200, en, yp, idle, null), "yoyo skip: equal-speed trail", "");
+    check(!AcmHighYoyo.canEnter(r, 24, 200, en, yp, idle, null), "yoyo skip: too slow", "");
+    AcmHighYoyoState ys = new AcmHighYoyoState();
+    ys.begin(0, 200, 9);
+    AcmSteer ya = AcmHighYoyo.steer(own, n, tgt, th.scale(38), r, en, 52, 200, 4, ys, yp);
+    check(ys.phase == AcmHighYoyoState.A && ya.label.endsWith(":a"), "yoyo starts in A", ya.label);
+    AcmVec aimA = ys.aim;
+    check(aimA != null && aimA.z < tgt.z && aimA.y > tgt.y, "yoyo A is behind and above", aimA.toString());
+    int left = AcmHighYoyo.exitReason(r, 24, 200, en, yp, idle, ys, 10);
+    check(left == AcmTacticExit.SLOW, "yoyo exits slow", AcmTacticExit.name(left));
+    left = AcmHighYoyo.exitReason(r, 52, 70, en, yp, idle, ys, 10);
+    check(left == AcmTacticExit.TERRAIN, "yoyo exits terrain", AcmTacticExit.name(left));
+    left = AcmHighYoyo.exitReason(r, 52, 200, en, yp, idle.withTrackAge(25), ys, 10);
+    check(left == AcmTacticExit.STALE, "yoyo exits stale", AcmTacticExit.name(left));
+    left = AcmHighYoyo.exitReason(r, 52, 200, en, yp, idle.withInbound(true), ys, 10);
+    check(left == AcmTacticExit.INBOUND, "yoyo exits inbound", AcmTacticExit.name(left));
+    left = AcmHighYoyo.exitReason(r, 52, 200, en, yp, idle.withHeadingDelta(70), ys, 10);
+    check(left == AcmTacticExit.REVERSE, "yoyo exits on 60+ heading change", AcmTacticExit.name(left));
+    ys.phase = AcmHighYoyoState.B;
+    ys.recoverHold = 10;
+    AcmRelative rec = AcmGeometry.relative(own, n, n.scale(50), new AcmVec(0, 200, 300), th.scale(46), th);
+    left = AcmHighYoyo.exitReason(rec, 50, 200, en, yp, idle, ys, 80);
+    check(left == AcmTacticExit.RECOVER, "yoyo recover after hold", AcmTacticExit.name(left));
+
+    AcmLagParams lp = new AcmLagParams();
+    AcmVec lt = new AcmVec(0, 200, 350);
+    AcmRelative lr = AcmGeometry.relative(own, n, n.scale(52), lt, th.scale(42), th);
+    check(!AcmLag.canEnter(lr, 52, 200, en, lp, idle, null), "lag skip: straight target", "");
+    check(AcmLag.canEnter(lr, 52, 200, en, lp, idle.withHeadingDelta(20), null), "lag enter: turning target", "");
+    AcmLagState ls = new AcmLagState();
+    AcmSteer lg = AcmLag.steer(own, lt, th.scale(42), lr, en, 52, 4, ls, lp);
+    check(ls.active && ls.smoothAim != null && ls.smoothAim.z < lt.z && Math.abs(ls.smoothAim.y - lt.y) < 1e-6,
+        "lag point is behind at target altitude", "" + ls.smoothAim);
+    check(lg.label.equals("bfm:lag"), "lag label", lg.label);
+    left = AcmLag.exitReason(lr, 24, 200, en, lp, idle.withHeadingDelta(20), ls, 10);
+    check(left == AcmTacticExit.SLOW, "lag exits slow", AcmTacticExit.name(left));
+    left = AcmLag.exitReason(lr, 52, 200, en, lp, idle.withHeadingDelta(90), ls, 10);
+    check(left == AcmTacticExit.REVERSE, "lag exits on 90 deg reverse", AcmTacticExit.name(left));
+
+    AcmScissorsParams sp = new AcmScissorsParams();
+    AcmVec rear = new AcmVec(0, 200, -350);
+    AcmRelative sr = AcmGeometry.relative(own, n, n.scale(46), rear, n.scale(56), n);
+    check(AcmScissors.canEnter(sr, 46, 200, en, sp, idle, null), "scissors enter: closing tail", "");
+    AcmRelative eq = AcmGeometry.relative(own, n, n.scale(46), rear, n.scale(46), n);
+    check(!AcmScissors.canEnter(eq, 46, 200, en, sp, idle, null), "scissors skip: no closure", "");
+    AcmVec rightBandit = new AcmVec(-40, 200, -350);
+    int s1 = AcmScissors.pickSide(idle.withShip(2L), own, n.scale(46), rightBandit, sp);
+    int s2 = AcmScissors.pickSide(idle.withShip(2L), own, n.scale(46), rightBandit, sp);
+    check(s1 == 1 && s1 == s2, "scissors side is deterministic toward the bandit", "" + s1);
+    int sTieA = AcmScissors.pickSide(idle.withShip(2L), own, n.scale(46), rear, sp);
+    int sTieB = AcmScissors.pickSide(idle.withShip(3L), own, n.scale(46), rear, sp);
+    check(sTieA != sTieB, "scissors tie-break uses ship id, not random", sTieA + "/" + sTieB);
+    AcmScissorsState ss = new AcmScissorsState();
+    AcmSteer sc = AcmScissors.steer(own, n, n.scale(46), rear, sr, en, 46, 0, ss, sp, idle);
+    check(ss.phase == AcmScissorsState.A && ss.side != 0, "scissors starts A with a fixed side", sc.label);
+    ss.latSign = 1;
+    check(!AcmScissors.canReverse(sr, own, n, n.scale(46), rear, en, sp, idle, ss, 5),
+        "scissors does not reverse before heading/time/crossing", "");
+    AcmVec turned = AcmTactics.headingVec(ss.enterHeading + ss.side * 40.0);
+    ss.lastTurnTick = 0;
+    check(!AcmScissors.canReverse(sr, own, turned, n.scale(46), rear, en, sp, idle, ss, 25),
+        "scissors needs a lat crossing, not just time", "");
+    AcmVec crossed = new AcmVec(120, 200, -350);
+    check(AcmScissors.canReverse(sr, own, turned, n.scale(46), crossed, en, sp, idle, ss, 25),
+        "scissors reverses only after lat crossing and safety", "");
+    ss.phase = AcmScissorsState.OBSERVE;
+    ss.observeTicks = 20;
+    ss.reversals = 0;
+    left = AcmScissors.exitReason(sr, 46, 200, en, sp, idle, ss, 40);
+    check(left == AcmTacticExit.NO_REVERSAL, "scissors exits observe without a forced second cut", AcmTacticExit.name(left));
+    ss.reversals = 2;
+    ss.observeTicks = 20;
+    left = AcmScissors.exitReason(sr, 46, 200, en, sp, idle, ss, 40);
+    check(left == AcmTacticExit.LIMIT, "scissors stops after two reversals", AcmTacticExit.name(left));
+    ss = new AcmScissorsState();
+    ss.begin(0, own, n, 1, 9);
+    ss.overshootHold = 10;
+    left = AcmScissors.exitReason(sr, 46, 200, en, sp, idle, ss, 20);
+    check(left == AcmTacticExit.OVERSHOOT, "scissors overshoot is reassess not a win", AcmTacticExit.name(left));
+
+    AcmPilotMemory mem = new AcmPilotMemory(2L, per, en);
+    AcmTacticSense both = AcmTacticSense.idle().withHeadingDelta(20).withTick(4);
+    int bothMode = AcmBfm.desiredMode(r, 52, 38, 200, en, per, 0, 0, false, both, mem);
+    check(bothMode == AcmBfm.HIGH_YOYO, "yoyo wins over lag when both qualify", AcmBfm.name(bothMode));
+    int pri = AcmBfm.desiredMode(sr, 46, 56, 200, en, per, 0, 0, false, idle, mem);
+    check(pri == AcmBfm.SCISSORS, "tailed geometry picks scissors before offense", AcmBfm.name(pri));
   }
 
   static void hysteresis() {
@@ -326,6 +438,136 @@ public final class AcmA3A4Harness {
     check(hdN > 50 && hdMean >= 30.0, "two-ship pincer: members fly different headings in BVR", "mean " + hdMean);
     check(same < 45 && minSep > 15, "two-ship: no identical tracks, no collision", "identical " + same + " minSep " + minSep);
     check(wvrBoth == 0 || support > 0, "two-ship: engaged/supporting roles split in WVR", support + "/" + wvrBoth);
+  }
+
+  static AcmPairCue pairCue(long a, long b, AcmVec ap, AcmVec bp, AcmVec an, AcmVec bn, double as, double bs,
+      AcmVec tp, AcmVec tv, AcmVec th, long tick, boolean ident) {
+    AcmPairCue c = new AcmPairCue();
+    c.tick = tick;
+    c.selfId = a;
+    c.mateId = b;
+    c.selfPos = ap;
+    c.matePos = bp;
+    c.selfNose = an;
+    c.mateNose = bn;
+    c.selfSpeed = as;
+    c.mateSpeed = bs;
+    c.selfVel = an.scale(as);
+    c.mateVel = bn.scale(bs);
+    c.selfAgl = 200;
+    c.mateAgl = 200;
+    c.mateTick = tick;
+    c.tgtId = 9;
+    c.tgtPos = tp;
+    c.tgtVel = tv;
+    c.tgtHead = th;
+    c.tgtSeen = tick;
+    c.identified = ident;
+    return c;
+  }
+
+  static void pairTactics() {
+    AcmEnergy en = AcmEnergy.fighter();
+    AcmPairParams p = AcmPairParams.forEnergy(en);
+    AcmVec north = new AcmVec(0, 0, 1);
+    AcmVec a = new AcmVec(-125, 200, 0);
+    AcmVec b = new AcmVec(125, 200, 0);
+    AcmVec e = new AcmVec(0, 200, 1800);
+    AcmVec mid = AcmPairGeom.mid(a, b);
+    AcmVec axis = AcmPairGeom.freezeAxis(mid, e);
+    check(axis.z > 0.9, "pair axis toward target", "" + axis.z);
+    long left = AcmPairGeom.pickLeft(1, a, 2, b, mid, axis);
+    check(left == 1L, "pair left is west aircraft", "" + left);
+    long left2 = AcmPairGeom.pickLeft(1, a, 2, b, mid, axis);
+    check(left2 == left, "pair left frozen when target yaws", "" + left2);
+    AcmPairCue ca = pairCue(1, 2, a, b, north, north, 52, 52, e, new AcmVec(0, 0, -50), north, 0, true);
+    check(AcmBracket.canEnter(ca, p, en), "bracket enter: 2v1 ahead", "");
+    ca.identified = false;
+    check(!AcmBracket.canEnter(ca, p, en), "bracket skip: unidentified track", "");
+    ca.identified = true;
+    ca.inbound = true;
+    check(!AcmBracket.canEnter(ca, p, en), "bracket skip: inbound", "");
+    check(!AcmPairGeom.tailed(a, north, e, new AcmVec(0, 0, -50), 45, 30, 8),
+        "nose-on bandit is not a lock warning", "");
+
+    AcmPairDesk desk = new AcmPairDesk();
+    AcmPairCue a0 = pairCue(1, 2, a, b, north, north, 52, 52, e, new AcmVec(0, 0, -50), north, 0, true);
+    AcmPairCue b0 = pairCue(2, 1, b, a, north, north, 52, 52, e, new AcmVec(0, 0, -50), north, 0, true);
+    AcmPairSession s1 = desk.observe(a0, p, en);
+    check(s1 != null && s1.phase == AcmPairSession.PHASE_CONFIRM && s1.leftId == 1L,
+        "pair confirm starts with frozen left", s1 == null ? "null" : (s1.phase + "/" + s1.leftId));
+    AcmPairSession s2 = desk.observe(b0, p, en);
+    check(s2 != null && s2.bothConfirmed() && s2.flying() && s2.kind == AcmPairSession.KIND_BRACKET,
+        "pair both confirm then fly", s2 == null ? "null" : (s2.phase + "/" + s2.kind));
+    AcmSteer stL = desk.steer(s2, a0, p, en);
+    AcmSteer stR = desk.steer(s2, b0, p, en);
+    double hd = AcmTactics.wrapDelta(AcmTactics.headingDeg(stL.dir), AcmTactics.headingDeg(stR.dir));
+    if (hd < 0) hd = -hd;
+    check(hd >= 40.0, "pair spread headings differ", "" + hd);
+    check(stL.label.contains("spread") && stR.label.contains("spread"), "pair spread labels", stL.label);
+
+    AcmPairDesk one = new AcmPairDesk();
+    AcmPairCue only = pairCue(1, 2, a, b, north, north, 52, 52, e, new AcmVec(0, 0, -50), north, 0, true);
+    one.observe(only, p, en);
+    AcmPairCue late = pairCue(1, 2, a, b, north, north, 52, 52, e, new AcmVec(0, 0, -50), north, 21, true);
+    AcmPairSession gone = one.observe(late, p, en);
+    check(gone == null || !gone.flying(), "pair confirm timeout cancels", gone == null ? "null" : "" + gone.phase);
+
+    AcmCommand fire = new AcmCommand(0, 0, 1, 52 / S, true, 9, 0, "gun");
+    a0.selfWeapon = true;
+    boolean atk = desk.allowFire(s2, a0, fire, p, 4);
+    boolean atk2 = desk.allowFire(s2, a0, fire, p, 5);
+    b0.selfId = 2;
+    boolean sup = desk.allowFire(s2, b0, fire, p, 50);
+    check(atk && !atk2, "pair salvo throttle", atk + "/" + atk2);
+    check(!sup, "pair support cannot steal fire", "" + sup);
+
+    s2.attackerId = 1;
+    s2.supportId = 2;
+    s2.handoffReq = false;
+    s2.roleHoldUntil = 0;
+    a0.tick = 50;
+    a0.tgtSeen = 50;
+    a0.mateTick = 50;
+    a0.inbound = true;
+    a0.mateInbound = false;
+    a0.identified = true;
+    b0.tick = 50;
+    b0.tgtSeen = 50;
+    b0.mateTick = 50;
+    b0.inbound = false;
+    b0.mateInbound = true;
+    b0.selfWeapon = true;
+    b0.identified = true;
+    desk.observe(a0, p, en);
+    AcmPairSession after = desk.observe(b0, p, en);
+    check(after != null && after.attackerId == 2L, "pair handoff to safe support",
+        after == null ? "null" : "" + after.attackerId);
+
+    AcmVec d = new AcmVec(0, 200, 0);
+    AcmVec sPos = new AcmVec(600, 200, 0);
+    AcmVec bandit = new AcmVec(0, 200, -450);
+    AcmVec ev = new AcmVec(0, 0, 55);
+    AcmPairCue sd = pairCue(3, 4, d, sPos, north, north, 50, 52, bandit, ev, north, 0, true);
+    check(AcmSandwich.canEnter(sd, p, en), "sandwich enter: tail chase", "");
+    check(AcmSandwich.pickDefended(sd, p) == 3L, "sandwich D is the tailed aircraft",
+        "" + AcmSandwich.pickDefended(sd, p));
+    sd.inbound = false;
+    AcmPairDesk sw = new AcmPairDesk();
+    AcmPairCue ss = pairCue(4, 3, sPos, d, north, north, 52, 50, bandit, ev, north, 0, true);
+    AcmPairSession w1 = sw.observe(sd, p, en);
+    AcmPairSession w2 = sw.observe(ss, p, en);
+    check(w2 != null && w2.kind == AcmPairSession.KIND_SANDWICH && w2.flying() && w2.defendId == 3L,
+        "sandwich roles after confirm", w2 == null ? "null" : (w2.kind + "/" + w2.defendId));
+
+    AcmVec onRay = new AcmVec(300, 200, -225);
+    check(AcmPairGeom.friendOnShot(sPos, bandit, onRay, north.scale(50), 80, 1),
+        "sandwich corridor blocks friend on shot", "");
+    check(!AcmPairGeom.friendOnShot(sPos, bandit, new AcmVec(400, 200, 200), north.scale(50), 80, 1),
+        "sandwich corridor clear when friend is off line", "");
+
+    desk.drop(1);
+    check(desk.sessionOf(2) == null, "pair drop mate cancels session", "");
   }
 }
 

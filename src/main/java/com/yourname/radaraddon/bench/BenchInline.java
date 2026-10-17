@@ -6,7 +6,7 @@ import java.util.Locale;
 
 /**
  * 命令行内联参数（纯类）：{@code /radar_bench run <场景> [局数] [种子] [蓝单位] [红单位]}、
- * {@code /radar_bench probe [蓝单位] [红单位]}、{@code /radar_bench duel <蓝单位> <红单位> 1v1|2v2 [局数] [种子]}。
+ * {@code /radar_bench probe [蓝单位] [红单位]}、{@code /radar_bench duel <蓝单位> <红单位> 1v1|2v2|3v3 [局数] [种子]}。
  * 单位写法同场景文件 {@code <side>.units}：{@code 命名空间:名字*数量}，多种用 {@code ;} 连接，例如
  * {@code taov:f16*2} 或 {@code taov:f16*1;taov:mig29*1}。内联值只对这一次运行覆盖场景文件，不改资源。
  * Brigadier 的 word 参数不收 {@code : * ;}，所以单位部分走 greedyString，这里按空白切词。
@@ -64,12 +64,13 @@ public final class BenchInline {
         return true;
     }
 
-    /** 1v1 → 1，2v2 → 2，其它 → IllegalArgumentException。 */
+    /** 1v1 → 1，2v2 → 2，3v3 → 3，其它 → IllegalArgumentException。 */
     public static int perSide(String mode) {
         String m = mode == null ? "" : mode.trim().toLowerCase(Locale.ROOT);
         if (m.equals("1v1")) return 1;
         if (m.equals("2v2")) return 2;
-        throw new IllegalArgumentException("mode must be 1v1 or 2v2 (got '" + mode + "')");
+        if (m.equals("3v3")) return 3;
+        throw new IllegalArgumentException("mode must be 1v1, 2v2 or 3v3 (got '" + mode + "')");
     }
 
     /** run/probe 的尾部：0–2 个单位串（蓝、红）；缺的为 null（用场景文件）。 */
@@ -81,11 +82,11 @@ public final class BenchInline {
         return new BenchInlineUnits(blue, red);
     }
 
-    /** duel 尾部：{@code <蓝单位> <红单位> 1v1|2v2 [局数] [种子]}；单位不带 *数量（数量由 1v1/2v2 定）。 */
+    /** duel 尾部：{@code <蓝单位> <红单位> 1v1|2v2|3v3 [局数] [种子]}；单位不带 *数量（数量由模式定）。 */
     public static BenchDuelArgs duel(String rest) {
         String[] t = tokens(rest);
         if (t.length < 3 || t.length > 5) {
-            throw new IllegalArgumentException("usage: duel <blueUnit> <redUnit> 1v1|2v2 [rounds] [seed]");
+            throw new IllegalArgumentException("usage: duel <blueUnit> <redUnit> 1v1|2v2|3v3 [rounds] [seed]");
         }
         for (int i = 0; i < 2; i++) {
             if (t[i].indexOf('*') >= 0 || t[i].indexOf(';') >= 0 || !validUnit(t[i])) {

@@ -184,17 +184,107 @@ public final class AcmHarness {
 		check(c.mode == AcmDefense.DRAG && c.dx < -0.9 && c.decoy == 0, "low-energy missile: drag cold, no decoys");
 		AcmThreatView mid = new AcmThreatView(true, 1, 0, 0, 1200, 220, true, false, true);
 		c = AcmDefense.choose(me, mid, false, AcmKinds.SARH);
-		check(c.mode == AcmDefense.BEAM && Math.abs(c.dx) < 0.2 && c.decoy == AcmCommand.DECOY_CHAFF,
-				"medium radar missile: beam perpendicular + chaff");
-		check(c.dy < 0.0, "beam descends toward clutter when high");
+		check(c.mode == AcmDefense.M39 && Math.abs(c.dx) < 0.2 && c.decoy == AcmCommand.DECOY_CHAFF,
+				"medium radar missile: 39 + chaff");
+		c = AcmDefense.choose(me, mid, false, AcmKinds.SARH, AcmGenome.defaults().with(AcmGenome.CHAFF_ON_39, 0.0));
+		check(c.mode == AcmDefense.M39 && c.decoy == AcmCommand.DECOY_NONE, "39 can skip chaff");
+		c = AcmDefense.choose(me, mid, false, AcmKinds.SARH, AcmGenome.defaults().with(AcmGenome.M39_USE, 0.0));
+		check(c.mode == AcmDefense.BEAM && c.decoy == AcmCommand.DECOY_CHAFF && c.dy < 0.0,
+				"low m39Use keeps old beam + chaff");
 		c = AcmDefense.choose(me, new AcmThreatView(true, 1, 0, 0, 900, 200, false, false, true), false, AcmKinds.IR);
-		check(c.mode == AcmDefense.BEAM && c.decoy == 0, "medium IR: beam, flares saved for the end");
+		check(c.mode == AcmDefense.M39 && c.decoy == 0, "medium IR: 39, flares saved for the end");
 		c = AcmDefense.choose(me, new AcmThreatView(true, Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN,
 				true, false, false), false, AcmKinds.NONE);
-		check(c.mode == AcmDefense.BEAM && c.decoy == AcmCommand.DECOY_CHAFF, "RWR-only warning: beam + chaff");
+		check(c.mode == AcmDefense.M39 && c.decoy == AcmCommand.DECOY_CHAFF, "RWR-only warning: 39 + chaff");
 		AcmSelf low = new AcmSelf(0, 90, 0, 2.4, 0, 0, 1, 0, 0, 2.4, 60, 0, 1, 1);
 		c = AcmDefense.choose(low, mid, false, AcmKinds.SARH);
-		check(c.dy >= -0.05, "beam does not dive into terrain when already low");
+		check(c.mode == AcmDefense.M39 && c.dy >= -0.05, "39 choose does not dive into terrain when already low");
+		AcmM39 seq = new AcmM39();
+		AcmDefenseChoice s0 = seq.step(me, mid, AcmCommand.DECOY_CHAFF);
+		check(s0.decoy == AcmCommand.DECOY_CHAFF && s0.mode == AcmDefense.M39 && seq.phase() == AcmM39.PHASE_BEAM,
+				"39 first tick dumps chaff and beams");
+		AcmDefenseChoice s1 = seq.step(self(0, 400, 0, 2.4, 0, 1), mid, AcmCommand.DECOY_CHAFF);
+		check(s1.decoy == 0, "39 chaff once per cycle");
+		int phaseAfterBeam = -1;
+		double diveDy = 0.0;
+		for (int t = 2; t < 50; t++) {
+			AcmDefenseChoice s = seq.step(self(0, 400, 0, 0.1, 2.4, t), mid, AcmCommand.DECOY_CHAFF);
+			if (seq.phase() == AcmM39.PHASE_DIVE) {
+				phaseAfterBeam = t;
+				diveDy = s.dy;
+				break;
+			}
+		}
+		check(phaseAfterBeam > 0 && diveDy < 0.0, "39 beams then dives 20 m");
+		int climbed = 0;
+		for (int t = phaseAfterBeam + 1; t < phaseAfterBeam + 90; t++) {
+			seq.step(self(0, 390, 0, 0.1, 2.4, t), mid, AcmCommand.DECOY_CHAFF);
+			if (seq.phase() == AcmM39.PHASE_CLIMB) {
+				climbed = t;
+				break;
+			}
+		}
+		check(climbed > 0, "39 climb follows the dive");
+		beamHold();
+	}
+
+	static void beamHold() {
+		AcmBeamHoldParams p = new AcmBeamHoldParams();
+		AcmThreatView mid = new AcmThreatView(true, 1, 0, 0, 1200, 220, true, false, true);
+		AcmThreatView rwr = new AcmThreatView(true, 1, 0, 0, Double.NaN, Double.NaN, true, false, false);
+		AcmThreatView far = new AcmThreatView(true, 1, 0, 0, 2000, 400, true, false, true);
+		check(AcmBeamHold.canEnter(mid, p), "range 1200 may enter beam-hold");
+		check(AcmBeamHold.canEnter(rwr, p), "bearing-only RWR may enter");
+		check(!AcmBeamHold.canEnter(far, p), "far visual with long TTG does not enter");
+		AcmSelf notch = new AcmSelf(0, 300, 0, 0, 0, 2.5, 0, 0, 1, 2.5, 60, 0, 1, 1);
+		check(Math.abs(AcmBeamHold.velThreatDeg(notch, 1, 0) - 90.0) < 1e-6, "三九 uses horizontal velocity not nose");
+		AcmBeamHold hold = new AcmBeamHold();
+		AcmDefenseChoice c0 = hold.step(notch, mid, AcmKinds.SARH, AcmCommand.DECOY_CHAFF, p);
+		check(c0.mode == AcmDefense.M39 && c0.decoy == AcmCommand.DECOY_BOTH && hold.phase() == AcmBeamHold.PHASE_HOLD
+				&& hold.holdTicks() == 1, "in-window first tick: hold + combined decoy");
+		hold.markReleased(0);
+		AcmDefenseChoice c1 = hold.step(self(0, 300, 0, 0, 2.5, 1), mid, AcmKinds.SARH, AcmCommand.DECOY_CHAFF, p);
+		check(c1.decoy == AcmCommand.DECOY_NONE && hold.burstReleased() == 1, "decoy interval 10 ticks; hardware 8 is lower");
+		int shots = 1;
+		for (int t = 2; t <= 50; t++) {
+			AcmDefenseChoice s = hold.step(self(0, 300, 0, 0, 2.5, t), mid, AcmKinds.SARH, AcmCommand.DECOY_CHAFF, p);
+			if (s.decoy == AcmCommand.DECOY_BOTH) {
+				hold.markReleased(t);
+				shots++;
+			}
+		}
+		check(shots == 4 && !hold.burstLive(), "one sequence is 4 combined dumps");
+		int extra = 0;
+		for (int t = 51; t < 51 + 80; t++) {
+			AcmDefenseChoice s = hold.step(self(0, 300, 0, 0, 2.5, t), mid, AcmKinds.SARH, AcmCommand.DECOY_CHAFF, p);
+			if (s.decoy != 0) extra++;
+		}
+		check(extra == 0, "next decoy round waits 80 ticks");
+		AcmBeamHold retry = new AcmBeamHold();
+		retry.step(notch, mid, AcmKinds.SARH, AcmCommand.DECOY_CHAFF, p);
+		retry.step(self(0, 300, 0, 0, 2.5, 1), mid, AcmKinds.SARH, AcmCommand.DECOY_CHAFF, p);
+		check(retry.burstReleased() == 0, "failed request is not counted as released");
+		AcmSelf head = self(0, 300, 0, 2.5, 0, 0);
+		AcmBeamHold turn = new AcmBeamHold();
+		AcmDefenseChoice t0 = turn.step(head, mid, AcmKinds.SARH, AcmCommand.DECOY_CHAFF, p);
+		check(t0.decoy == 0 && turn.phase() == AcmBeamHold.PHASE_TURN && turn.holdTicks() == 0,
+				"head-on is turning; hold success is not counted outside the window");
+		int first = -1;
+		int locked = turn.sideSign();
+		boolean flipped = false;
+		for (int t = 1; t <= 45; t++) {
+			AcmSelf s = self(0, 300, 0, 2.5, t < 20 ? 0.0 : -2.5, t);
+			AcmDefenseChoice ch = turn.step(s, mid, AcmKinds.SARH, AcmCommand.DECOY_CHAFF, p);
+			if (t < 40 && turn.sideSign() != locked) flipped = true;
+			if (first < 0 && ch.decoy == AcmCommand.DECOY_BOTH) first = t;
+		}
+		check(!flipped, "same beam side held at least 40 ticks");
+		check(first >= 40, "decoy round starts after 40 ticks still outside the window");
+		AcmBeamHold dry = new AcmBeamHold();
+		AcmDefenseChoice empty = dry.step(notch, mid, AcmKinds.SARH, AcmCommand.DECOY_NONE, p);
+		check(empty.decoy == 0, "no decoy stock / chaff gene off: maneuver only");
+		double[] velSide = AcmGeo.beamSideVel(1, 0, notch);
+		check(Math.abs(velSide[0]) < 0.2 && Math.abs(Math.abs(velSide[2]) - 1.0) < 0.2, "beamSideVel follows velocity");
 	}
 
 	// ---------------------------------------------------------------- wez
@@ -365,8 +455,15 @@ public final class AcmHarness {
 		try {
 			AcmCommand cmd = b.tick(new AcmBrainInput(me, cs, mid, false, AcmKinds.SARH, false, AcmRwr.NONE,
 					load(0, 2, 0), 42L, w, specs));
-			check(b.mode() == AcmBrain.DEFEND && !cmd.fire && cmd.decoy == AcmCommand.DECOY_CHAFF, "defense has priority over firing");
+			check(b.mode() == AcmBrain.DEFEND && !cmd.fire, "defense has priority over firing");
+			check(cmd.decoy == AcmCommand.DECOY_NONE, "head-on first tick turns to the beam; no decoy yet");
 			check(hook.calls == 0, "maneuver hook not used during missile defense");
+			AcmSelf notched = new AcmSelf(0, 300, 0, 0, 0, 2.5, 0, 0, 1, 2.5, 60, 1000, 1, 1);
+			AcmBrain bn = new AcmBrain();
+			AcmCommand ncmd = bn.tick(new AcmBrainInput(notched, cs, mid, false, AcmKinds.SARH, false, AcmRwr.NONE,
+					load(0, 2, 0), 42L, w, specs));
+			check(ncmd.decoy == AcmCommand.DECOY_BOTH && ncmd.mode.contains("beam"),
+					"in-window inbound requests combined decoy");
 			AcmBrain b2 = new AcmBrain();
 			AcmContact farTgt = new AcmContact(42L, 4000, 300, 0, -2.5, 0, 0, Double.NaN, Double.NaN, Double.NaN, 20, false,
 					true, false, 1000);

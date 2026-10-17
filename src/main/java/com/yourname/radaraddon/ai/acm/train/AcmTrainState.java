@@ -21,12 +21,18 @@ import java.util.Map;
  * opponent), history / ranking are updated and {@link AcmEvolution#next} breeds the next population with an RNG
  * derived from (seed, generation) - so a resumed run breeds exactly what an uninterrupted one would.
  *
- * <p>Status: running / paused (session ended: server stop, abort streak, arena) / stopped (train stop) / done.
+ * <p>Status: running / paused (session ended: server stop, abort streak, arena) / stopped (train stop) / done
+ * (only a finite generation count). {@code generations == 0} keeps planning until stop; it never becomes done.
  * Everything needed to resume is in {@link #toJson} (run.json). Pure, top-level.
  */
 public final class AcmTrainState {
 	public static final int FORMAT = 1;
 	public static final int MAX_RETRIES = 2;
+	/**
+	 * Auto-export + reload when a new champion is at least this much fitter than the last published one.
+	 * ABORT-only generations score {@link AcmFitness#NO_DATA} and never count. First valid champion is progress.
+	 */
+	public static final double PROGRESS_DELTA = 0.5;
 	public static final String RUNNING = "running";
 	public static final String PAUSED = "paused";
 	public static final String STOPPED = "stopped";
@@ -49,9 +55,19 @@ public final class AcmTrainState {
 	private AcmGenome champion = AcmGenome.defaults();
 	private double championFitness = Double.NaN;
 	private int championGeneration = -1;
+	/** Fitness last auto-exported / reloaded. NaN = nothing published yet. */
+	private double publishedFitness = Double.NaN;
 	private final List<Map<String, Object>> history = new ArrayList<Map<String, Object>>();
 	private final List<AcmGenome> ranked = new ArrayList<AcmGenome>();
 	private final List<Double> rankedFitness = new ArrayList<Double>();
+	/** One entry per completed generation champion (genome + bonus from later meets). */
+	private final List<Map<String, Object>> hall = new ArrayList<Map<String, Object>>();
+	private final List<Map<String, Object>> hallLog = new ArrayList<Map<String, Object>>();
+	private boolean hallActive;
+	private int hallMeetId;
+	private int hallIndex;
+	private int hallAttempt;
+	private boolean finishAfterHall;
 
 	private AcmTrainState(AcmTrainConfig config, int[] mask) {
 		this.config = config;
@@ -86,11 +102,34 @@ public final class AcmTrainState {
 	}
 
 	public AcmTrainPlan nextPlan() {
-		if (!RUNNING.equals(status) || generation >= config.generations) return null;
+		if (!RUNNING.equals(status)) return null;
+		if (hallActive) return hallPlan();
+		if (!config.infinite() && generation >= config.generations) return null;
 		AcmGenome cand = population.get(candidate);
 		boolean champ = vsChampion(candidate, round);
-		return new AcmTrainPlan(generation, candidate, round, attempt, roundSeed(config.seed, generation, round), cand,
-				champ, champion);
+		long seed = roundSeed(config.seed, generation, round);
+		int per = config.modeMix ? AcmTrainModes.pick(seed) : config.perSide;
+		return new AcmTrainPlan(generation, candidate, round, attempt, seed, cand, champ, hallOpponent(champ), per,
+				false, null, null);
+	}
+
+	private AcmGenome hallOpponent(boolean vsChamp) {
+		if (!vsChamp || hall.isEmpty()) return champion;
+		int pick = candidate + round + generation;
+		if (pick % 3 != 2) return champion;
+		Map<String, Object> e = hall.get(Math.floorMod(pick, hall.size()));
+		Object g = e.get("genome");
+		if (g instanceof Map) return AcmGenome.fromMap((Map<?, ?>) g, AcmTier.MIXED, "hall-opp");
+		return champion;
+	}
+
+	private AcmTrainPlan hallPlan() {
+		List<AcmTrainPlan> plans = AcmTrainHall.plans(hall, config.seed, hallMeetId);
+		if (hallIndex >= plans.size()) {
+			finishHall();
+			return nextPlan();
+		}
+		return plans.get(hallIndex).withAttempt(hallAttempt);
 	}
 
 	/**
@@ -98,10 +137,15 @@ public final class AcmTrainState {
 	 * generation files). A plan that is not the current one (stale) is ignored.
 	 */
 	public boolean onRound(AcmTrainPlan plan, boolean aborted, AcmRoundResult result) {
-		if (plan == null || plan.generation != generation || plan.candidate != candidate || plan.round != round
-				|| generation >= config.generations) {
+		return onRound(plan, aborted, result, null);
+	}
+
+	public boolean onRound(AcmTrainPlan plan, boolean aborted, AcmRoundResult result, AcmRoundResult other) {
+		if (plan != null && plan.hall) return onHallRound(plan, aborted, result, other);
+		if (plan == null || plan.generation != generation || plan.candidate != candidate || plan.round != round) {
 			return false;
 		}
+		if (!config.infinite() && generation >= config.generations) return false;
 		if (aborted || result == null) {
 			abortedThisGen++;
 			abortedTotal++;
@@ -154,7 +198,7 @@ public final class AcmTrainState {
 		h.put("champion", champion.toMap());
 		history.add(h);
 		int next = generation + 1;
-		if (next < config.generations) {
+		if (config.infinite() || next < config.generations) {
 			population = AcmEvolution.next(population, f, next, AcmRng.forGeneration(config.seed, next), mask);
 		}
 		generation = next;
@@ -162,10 +206,110 @@ public final class AcmTrainState {
 		round = 0;
 		attempt = 0;
 		resetResults();
-		if (generation >= config.generations) {
+		appendHall(best.withTier(AcmTier.MIXED, "champion-g" + (generation - 1)), f[ord[0]], generation - 1);
+		if (AcmTrainHall.due(history.size())) startHall();
+		if (!config.infinite() && generation >= config.generations) {
+			if (hallActive) {
+				finishAfterHall = true;
+			} else {
+				status = DONE;
+				why = "all generations evaluated";
+			}
+		}
+	}
+
+	private void appendHall(AcmGenome g, double fitness, int gen) {
+		Map<String, Object> e = new LinkedHashMap<String, Object>();
+		e.put("gen", Integer.valueOf(gen));
+		e.put("fitness", Double.valueOf(fitness));
+		e.put("genome", g.toMap());
+		e.put("bonus", Double.valueOf(0.0));
+		hall.add(e);
+	}
+
+	private void startHall() {
+		hallMeetId = history.size();
+		hallIndex = 0;
+		hallAttempt = 0;
+		hallActive = AcmTrainHall.planCount(hall, config.seed, hallMeetId) > 0;
+	}
+
+	private void finishHall() {
+		hallActive = false;
+		hallIndex = 0;
+		hallAttempt = 0;
+		if (finishAfterHall || (!config.infinite() && generation >= config.generations)) {
+			finishAfterHall = false;
 			status = DONE;
 			why = "all generations evaluated";
 		}
+	}
+
+	private boolean onHallRound(AcmTrainPlan plan, boolean aborted, AcmRoundResult result, AcmRoundResult other) {
+		if (plan == null || !plan.hall || plan.generation != hallMeetId || plan.candidate != hallIndex) return false;
+		if (aborted || result == null) {
+			hallAttempt++;
+			if (hallAttempt <= MAX_RETRIES) return false;
+		} else {
+			creditHallSide(plan.blueSlots, plan.candidateGenome, result);
+			creditHallSide(plan.redSlots, plan.opponentGenome, other);
+			Map<String, Object> row = new LinkedHashMap<String, Object>();
+			row.put("meet", Integer.valueOf(hallMeetId));
+			row.put("pair", Integer.valueOf(hallIndex));
+			row.put("mode", AcmTrainModes.label(plan.perSide));
+			row.put("blue", result.toMap());
+			if (other != null) row.put("red", other.toMap());
+			hallLog.add(row);
+		}
+		hallAttempt = 0;
+		hallIndex++;
+		if (hallIndex >= AcmTrainHall.planCount(hall, config.seed, hallMeetId)) finishHall();
+		return false;
+	}
+
+	private void creditHallSide(AcmGenome[] slots, AcmGenome lead, AcmRoundResult result) {
+		if (result == null) return;
+		if (slots != null && slots.length > 0) {
+			for (int i = 0; i < slots.length; i++) creditHall(slots[i], result);
+			return;
+		}
+		creditHall(lead, result);
+	}
+
+	private void creditHall(AcmGenome g, AcmRoundResult result) {
+		if (g == null || result == null) return;
+		List<AcmRoundResult> one = new ArrayList<AcmRoundResult>();
+		one.add(result);
+		double add = AcmFitness.score(one);
+		for (int i = 0; i < hall.size(); i++) {
+			Map<String, Object> e = hall.get(i);
+			Object raw = e.get("genome");
+			if (!(raw instanceof Map)) continue;
+			AcmGenome hg = AcmGenome.fromMap((Map<?, ?>) raw, AcmTier.MIXED, "");
+			if (!hg.sameValues(g)) continue;
+			Object b = e.get("bonus");
+			double prev = b instanceof Number ? ((Number) b).doubleValue() : 0.0;
+			e.put("bonus", Double.valueOf(prev + add));
+			return;
+		}
+	}
+
+	/**
+	 * True once when the latest champion is a real improvement over the last auto-export, then latches.
+	 * Call after a generation completes. ABORT-only / NO_DATA scores are not progress.
+	 */
+	public boolean consumeProgress() {
+		if (championGeneration < 0) return false;
+		if (Double.isNaN(championFitness) || championFitness <= AcmFitness.NO_DATA + 0.5) return false;
+		if (Double.isNaN(publishedFitness)) {
+			publishedFitness = championFitness;
+			return true;
+		}
+		if (championFitness >= publishedFitness + PROGRESS_DELTA) {
+			publishedFitness = championFitness;
+			return true;
+		}
+		return false;
 	}
 
 	// ---- control ----
@@ -233,6 +377,14 @@ public final class AcmTrainState {
 		return championFitness;
 	}
 
+	public int championGeneration() {
+		return championGeneration;
+	}
+
+	public double publishedFitness() {
+		return publishedFitness;
+	}
+
 	public List<AcmGenome> population() {
 		return new ArrayList<AcmGenome>(population);
 	}
@@ -244,6 +396,18 @@ public final class AcmTrainState {
 	/** Best-first genomes of the last completed generation. */
 	public List<AcmGenome> ranked() {
 		return new ArrayList<AcmGenome>(ranked);
+	}
+
+	public boolean hallActive() {
+		return hallActive;
+	}
+
+	public int hallSize() {
+		return hall.size();
+	}
+
+	public List<Map<String, Object>> hall() {
+		return new ArrayList<Map<String, Object>>(hall);
 	}
 
 	public List<Double> rankedFitness() {
@@ -280,19 +444,29 @@ public final class AcmTrainState {
 		AcmGenome vet = b.size() > 1 ? b.get(1) : ace;
 		AcmGenome rook = b.size() > 2 ? b.get(2) : vet;
 		return com.yourname.radaraddon.ai.acm.AcmTierBook.toJson(rook, vet, ace,
-				"acm-train " + config.runId + " gen " + Math.max(0, championGeneration) + " (" + config.blueUnit + " vs "
-						+ config.redUnit + " " + config.mode() + ")");
+				"acm-train snapshot " + config.runId + " gen " + Math.max(0, championGeneration) + " (" + config.blueUnit
+						+ " vs " + config.redUnit + " " + config.mode() + ", not a final book)");
 	}
 
 	public String describe() {
 		StringBuilder b = new StringBuilder();
 		b.append("run ").append(config.runId).append(' ').append(status);
 		if (!why.isEmpty()) b.append(" (").append(why).append(')');
-		b.append(String.format(Locale.ROOT, " gen %d/%d cand %d/%d round %d/%d valid %d aborted %d",
-				Math.min(generation + 1, config.generations), config.generations, candidate + 1, config.population,
-				round + 1, config.roundsPerCandidate, validTotal, abortedTotal));
+		if (config.infinite()) {
+			b.append(String.format(Locale.ROOT, " gen %d cand %d/%d round %d/%d valid %d aborted %d",
+					generation + 1, candidate + 1, config.population, round + 1, config.roundsPerCandidate,
+					validTotal, abortedTotal));
+		} else {
+			b.append(String.format(Locale.ROOT, " gen %d/%d cand %d/%d round %d/%d valid %d aborted %d",
+					Math.min(generation + 1, config.generations), config.generations, candidate + 1, config.population,
+					round + 1, config.roundsPerCandidate, validTotal, abortedTotal));
+		}
 		if (championGeneration >= 0) {
 			b.append(String.format(Locale.ROOT, " champion g%d fitness %.2f", championGeneration, championFitness));
+		}
+		if (hallActive) {
+			b.append(String.format(Locale.ROOT, " hall %d/%d", hallIndex + 1,
+					Math.max(1, AcmTrainHall.planCount(hall, config.seed, hallMeetId))));
 		}
 		b.append(" | ").append(config.blueUnit).append(" vs ").append(config.redUnit).append(' ').append(config.mode())
 				.append(" pop ").append(config.population).append(" seed ").append(config.seed);
@@ -342,6 +516,8 @@ public final class AcmTrainState {
 			top.add(e);
 		}
 		m.put("lastGenerationRanking", top);
+		m.put("hall", new ArrayList<Object>(hall));
+		m.put("hallLog", new ArrayList<Object>(hallLog));
 		return AcmJson.write(m) + "\n";
 	}
 
@@ -365,6 +541,7 @@ public final class AcmTrainState {
 		m.put("champion", champion.toMap());
 		m.put("championFitness", Double.isNaN(championFitness) ? null : Double.valueOf(championFitness));
 		m.put("championGeneration", Integer.valueOf(championGeneration));
+		m.put("publishedFitness", Double.isNaN(publishedFitness) ? null : Double.valueOf(publishedFitness));
 		List<Object> pop = new ArrayList<Object>();
 		for (AcmGenome g : population) pop.add(g.toMap());
 		m.put("population", pop);
@@ -384,6 +561,13 @@ public final class AcmTrainState {
 			rk.add(e);
 		}
 		m.put("ranked", rk);
+		m.put("hall", new ArrayList<Object>(hall));
+		m.put("hallLog", new ArrayList<Object>(hallLog));
+		m.put("hallActive", Boolean.valueOf(hallActive));
+		m.put("hallMeetId", Integer.valueOf(hallMeetId));
+		m.put("hallIndex", Integer.valueOf(hallIndex));
+		m.put("hallAttempt", Integer.valueOf(hallAttempt));
+		m.put("finishAfterHall", Boolean.valueOf(finishAfterHall));
 		return AcmJson.write(m) + "\n";
 	}
 
@@ -416,6 +600,8 @@ public final class AcmTrainState {
 		Object cf = m.get("championFitness");
 		s.championFitness = cf instanceof Number ? ((Number) cf).doubleValue() : Double.NaN;
 		s.championGeneration = m.get("championGeneration") instanceof Number ? num(m.get("championGeneration")) : -1;
+		Object pf = m.get("publishedFitness");
+		s.publishedFitness = pf instanceof Number ? ((Number) pf).doubleValue() : Double.NaN;
 		s.population = new ArrayList<AcmGenome>();
 		Object pop = m.get("population");
 		if (pop instanceof List) {
@@ -461,7 +647,24 @@ public final class AcmTrainState {
 				s.rankedFitness.add(Double.valueOf(f instanceof Number ? ((Number) f).doubleValue() : Double.NaN));
 			}
 		}
+		copyMapList(m.get("hall"), s.hall);
+		copyMapList(m.get("hallLog"), s.hallLog);
+		s.hallActive = Boolean.TRUE.equals(m.get("hallActive"));
+		s.hallMeetId = m.get("hallMeetId") instanceof Number ? num(m.get("hallMeetId")) : 0;
+		s.hallIndex = m.get("hallIndex") instanceof Number ? num(m.get("hallIndex")) : 0;
+		s.hallAttempt = m.get("hallAttempt") instanceof Number ? num(m.get("hallAttempt")) : 0;
+		s.finishAfterHall = Boolean.TRUE.equals(m.get("finishAfterHall"));
 		return s;
+	}
+
+	private static void copyMapList(Object raw, List<Map<String, Object>> dest) {
+		if (!(raw instanceof List)) return;
+		for (Object o : (List<?>) raw) {
+			if (!(o instanceof Map)) continue;
+			Map<String, Object> h = new LinkedHashMap<String, Object>();
+			for (Map.Entry<?, ?> e : ((Map<?, ?>) o).entrySet()) h.put(String.valueOf(e.getKey()), e.getValue());
+			dest.add(h);
+		}
 	}
 
 	/** History values come back from run.json as Double: print integers without ".0". */

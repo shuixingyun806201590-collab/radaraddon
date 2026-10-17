@@ -6,8 +6,10 @@ package com.yourname.radaraddon.ai.acm;
  *   <li>Terminal (time-to-go below ~2.5 s or very close): hard BREAK across/into the missile line of sight,
  *   chaff vs radar, flares vs IR, both when unknown.</li>
  *   <li>Low energy (it cannot catch me if I run away at full speed): DRAG cold, slight descent into denser air.</li>
- *   <li>Otherwise: BEAM perpendicular to the missile line of sight (Doppler notch) and descend toward
- *   terrain/sea for clutter; chaff vs radar missiles (seeker rule: AamSeekerLogic notch + chaff).</li>
+ *   <li>Otherwise: maneuver 39 when {@link AcmGenome#M39_USE} ≥ 0.5 (default). With
+ *   {@link AcmBeamHoldParams#ENABLED} the stepper is {@link AcmBeamHold} (horizontal-velocity beam
+ *   + combined decoys). {@link AcmGenome#CHAFF_ON_39} enables the decoy burst. Off switch or
+ *   {@code ENABLED=false} falls back to {@link AcmM39}. Below the 39 threshold: old BEAM.</li>
  * </ul>
  */
 public final class AcmDefense {
@@ -15,11 +17,16 @@ public final class AcmDefense {
 	public static final int DRAG = 1;
 	public static final int BEAM = 2;
 	public static final int BREAK = 3;
+	public static final int M39 = 4;
 
 	public static final double SPEED_MAX = 2.9;
 	public static final double SPEED_BREAK = 2.2;
 	public static final double BEAM_AGL = 45.0;
 	public static final double DRAG_AGL = 90.0;
+	public static final double M39_USE_DEFAULT = 0.85;
+	public static final double CHAFF_ON_39_DEFAULT = 0.7;
+	public static final double M39_USE_THRESHOLD = 0.5;
+	public static final double CHAFF_THRESHOLD = 0.5;
 
 	private AcmDefense() {
 	}
@@ -28,13 +35,27 @@ public final class AcmDefense {
 		if (mode == DRAG) return "drag";
 		if (mode == BEAM) return "beam";
 		if (mode == BREAK) return "break";
+		if (mode == M39) return "m39";
 		return "none";
+	}
+
+	public static boolean useM39(AcmGenome g) {
+		return AcmGenome.value(g, AcmGenome.M39_USE, M39_USE_DEFAULT) >= M39_USE_THRESHOLD;
+	}
+
+	public static boolean chaffOn39(AcmGenome g) {
+		return AcmGenome.value(g, AcmGenome.CHAFF_ON_39, CHAFF_ON_39_DEFAULT) >= CHAFF_THRESHOLD;
 	}
 
 	/**
 	 * @param missileKind AcmKinds code if known from sight (NONE when only the RWR warned)
 	 */
 	public static AcmDefenseChoice choose(AcmSelf self, AcmThreatView v, boolean dragDefeats, int missileKind) {
+		return choose(self, v, dragDefeats, missileKind, null);
+	}
+
+	public static AcmDefenseChoice choose(AcmSelf self, AcmThreatView v, boolean dragDefeats, int missileKind,
+			AcmGenome g) {
 		if (v == null || !v.present) return new AcmDefenseChoice(NONE, self.nx, self.ny, self.nz, 2.4, 0);
 		double bx;
 		double bz;
@@ -66,6 +87,11 @@ public final class AcmDefense {
 			return new AcmDefenseChoice(DRAG, d[0], d[1], d[2], SPEED_MAX, AcmCommand.DECOY_NONE);
 		}
 		double[] side = AcmGeo.beamSide(bx, bz, self.nx, self.nz);
+		if (useM39(g)) {
+			int decoy = AcmCommand.DECOY_NONE;
+			if (chaffOn39(g) && !ir) decoy = AcmCommand.DECOY_CHAFF;
+			return new AcmDefenseChoice(M39, side[0], 0.0, side[2], SPEED_MAX, decoy);
+		}
 		double dy = AcmGeo.slopeTo(self.y, self.groundY + BEAM_AGL, 200.0, -0.35, 0.1);
 		double[] d = AcmGeo.withSlope(side[0], side[2], dy);
 		return new AcmDefenseChoice(BEAM, d[0], d[1], d[2], SPEED_MAX,

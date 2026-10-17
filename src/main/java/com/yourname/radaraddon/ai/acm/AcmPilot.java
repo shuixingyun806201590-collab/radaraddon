@@ -146,6 +146,9 @@ public final class AcmPilot {
 		applyTurnLimit(sl, tickCounter);
 		noteManeuver(cmd, persona, tickCounter);
 
+		if (cmd != null && com.yourname.radaraddon.bench.BenchAcmGate.holdWeapons(myId)) {
+			cmd = new AcmCommand(cmd.dx, cmd.dy, cmd.dz, cmd.speed, false, 0L, AcmCommand.DECOY_NONE, "hold");
+		}
 		if (cmd.fire && brain.fireKind() != AcmKinds.NONE && cmd.fireTarget != 0L) {
 			int kind = brain.fireKind();
 			AcmFireDecision dec = brain.lastDecision();

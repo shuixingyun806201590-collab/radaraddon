@@ -183,6 +183,7 @@ public class ServerEvents {
 
     @SubscribeEvent
     public static void onLevelTick(TickEvent.LevelTickEvent event) {
+        long tickT0 = System.nanoTime();
         if (event.phase == TickEvent.Phase.START && event.level instanceof ServerLevel level) {
             // 禁止硬引用 TaovHelmIndex：EventBus 类走 ModuleClassLoader 会 CNF（jar 里有也会）
             try {
@@ -194,6 +195,9 @@ public class ServerEvents {
                 Class<?> emp = Class.forName("com.yourname.radaraddon.munitions.EmpPulseTracker");
                 emp.getMethod("crippleActiveHelms", ServerLevel.class).invoke(null, level);
             } catch (Throwable ignored) {}
+            // #region agent log
+            com.yourname.radaraddon.debug.TickOccupancyProbe.addReflect(System.nanoTime() - tickT0);
+            // #endregion
             return;
         }
 
@@ -207,24 +211,45 @@ public class ServerEvents {
 
         // === 原有逻辑（每20tick执行） ===
         if (level.getGameTime() % 2 == 0) {
+            long t0 = System.nanoTime();
             try {
                 ActiveMissileIndex.refresh(level);
             } catch (Throwable ignored) {}
+            // #region agent log
+            com.yourname.radaraddon.debug.TickOccupancyProbe.addIdx(System.nanoTime() - t0);
+            // #endregion
+            t0 = System.nanoTime();
             try {
                 com.yourname.radaraddon.munition.MissileTrailPublish.tick(level);
             } catch (Throwable ignored) {}
+            // #region agent log
+            com.yourname.radaraddon.debug.TickOccupancyProbe.addTrail(System.nanoTime() - t0);
+            // #endregion
         }
         // MITL/跟飞：每 tick 按弹药实体续临时区块票并回推位姿
+        long tChase = System.nanoTime();
         MissileChaseChunkSupport.tickLevel(level);
+        // #region agent log
+        com.yourname.radaraddon.debug.TickOccupancyProbe.addChase(System.nanoTime() - tChase);
+        // #endregion
+        long tEcho = System.nanoTime();
         try {
             com.yourname.radaraddon.radar.EchoBake.tick(level);
         } catch (Throwable ignored) {}
+        // #region agent log
+        com.yourname.radaraddon.debug.TickOccupancyProbe.addEcho(System.nanoTime() - tEcho);
+        // #endregion
         try {
             com.yourname.radaraddon.guidance.aam.DecoyCloudIndex.tick(level);
         } catch (Throwable ignored) {}
         // 火控/飞机需要更密的舰位；2 tick 一次（原 20）
         if (level.getGameTime() % 2 == 0) {
+            long t0 = System.nanoTime();
             VsShipCache.update(level);
+            // #region agent log
+            com.yourname.radaraddon.debug.TickOccupancyProbe.addVs(System.nanoTime() - t0);
+            com.yourname.radaraddon.debug.TickOccupancyProbe.noteShips(VsShipCache.cachedCount(level));
+            // #endregion
         }
         if (level.getGameTime() % 10 == 0) {
             try {
@@ -234,7 +259,13 @@ public class ServerEvents {
         try {
             com.yourname.radaraddon.ew.EwPodIndex.finishTick(level);
         } catch (Throwable ignored) {}
-        if (level.getGameTime() % 20 != 0) return;
+        if (level.getGameTime() % 20 != 0) {
+            // #region agent log
+            com.yourname.radaraddon.debug.TickOccupancyProbe.addLvl(System.nanoTime() - tickT0);
+            // #endregion
+            return;
+        }
+        long tOther = System.nanoTime();
         JammingRegistry.cleanup(level);
         VirtualTargetRegistry.cleanup(level);
         com.yourname.radaraddon.ew.EwPodIndex.cleanup(level);
@@ -245,6 +276,10 @@ public class ServerEvents {
         try {
             com.yourname.radaraddon.radar.SensorIlluminateIndex.prune(level);
         } catch (Throwable ignored) {}
+        // #region agent log
+        com.yourname.radaraddon.debug.TickOccupancyProbe.addOtherLvl(System.nanoTime() - tOther);
+        com.yourname.radaraddon.debug.TickOccupancyProbe.addLvl(System.nanoTime() - tickT0);
+        // #endregion
     }
 
     // ── ServerTick ──
@@ -252,6 +287,7 @@ public class ServerEvents {
     @SubscribeEvent
     public static void onServerTick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
+        long srvT0 = System.nanoTime();
 
         try {
             com.yourname.radaraddon.compat.create.KineticPropagatorGuard.endTick();
@@ -273,6 +309,7 @@ public class ServerEvents {
             com.yourname.radaraddon.client.worldmap.WorldMapSaSync.tick(event.getServer());
         } catch (Throwable ignored) {
         }
+        long fanT0 = System.nanoTime();
         try {
             for (ServerLevel level : event.getServer().getAllLevels()) {
                 com.yourname.radaraddon.strike.StrikeZoneOps.tick(level);
@@ -310,6 +347,9 @@ public class ServerEvents {
             } catch (Throwable ignored) {
             }
         }
+        // #region agent log
+        com.yourname.radaraddon.debug.TickOccupancyProbe.addFan(System.nanoTime() - fanT0);
+        // #endregion
 
         // 旧羊毛中队存档/清理已停用
         if (event.getServer().getTickCount() % 20 == 0) {
@@ -318,6 +358,7 @@ public class ServerEvents {
 
         // === 原有导弹跟踪：每 2 tick 刷新面包坐标 NBT（制导由 MissileGuidanceSystem 主责） ===
         if (event.getServer().getTickCount() % 2 == 0) {
+            long t0 = System.nanoTime();
             TRACKED.entrySet().removeIf(entry -> {
                 ServerMissileJoinSnap track = entry.getValue();
                 Entity entity = track.level().getEntity(entry.getKey());
@@ -332,7 +373,15 @@ public class ServerEvents {
                 updateMissileTarget(track.level(), entity, track.shipId(), track.className(), false);
                 return false;
             });
+            // #region agent log
+            com.yourname.radaraddon.debug.TickOccupancyProbe.addTrack(System.nanoTime() - t0);
+            com.yourname.radaraddon.debug.TickOccupancyProbe.noteTracked(TRACKED.size());
+            // #endregion
         }
+        // #region agent log
+        com.yourname.radaraddon.debug.TickOccupancyProbe.addSrv(System.nanoTime() - srvT0);
+        com.yourname.radaraddon.debug.TickOccupancyProbe.tickEnd();
+        // #endregion
     }
 
     // ── 原有导弹跟踪（保持不变） ──

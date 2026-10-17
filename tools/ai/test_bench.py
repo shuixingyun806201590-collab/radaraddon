@@ -92,6 +92,7 @@ public class Harness {
     tallyOnce();
     tallyShipyard();
     tallyUnattr();
+    tallyCensus();
     statsSkipAbort();
     writerOk();
     // ---- PL004-W3 ----
@@ -548,6 +549,26 @@ public class Harness {
     check(t.unattributedDmgMass() == 4 && t.unattributedKills() == 1, "unattributed");
   }
 
+  static void tallyCensus() {
+    BenchTally t = new BenchTally();
+    t.bind(1, "blue");
+    t.bind(2, "red");
+    t.setFighting(false);
+    check(!t.noteCensusLost(2), "census settle ignored");
+    t.setFighting(true);
+    check(t.noteCensusLost(2), "census first");
+    check(!t.noteCensusLost(2), "census once");
+    check(t.blueKills() == 1 && t.redLosses() == 1 && t.unattributedKills() == 0, "census is a kill");
+    t.noteLost(2, 1, "SUNK");
+    check(t.blueKills() == 1 && t.redLosses() == 1, "census then sunk not double");
+    BenchTally u = new BenchTally();
+    u.bind(1, "blue");
+    u.bind(2, "red");
+    u.setFighting(true);
+    u.noteLost(2, 1, "SUNK");
+    check(!u.noteCensusLost(2) && u.blueKills() == 1 && u.redLosses() == 1, "sunk then census skipped");
+  }
+
   static void statsSkipAbort() {
     String[] h = BenchCsv.COLUMNS;
     List<String[]> rows = new ArrayList<>();
@@ -635,6 +656,22 @@ public class Demo {
 '''
 
 
+# BenchScenario.hostedBy 引用 ServerPlayer；纯类测试只编译、不调用。
+HOSTED_STUBS = {
+    'net/minecraft/resources/ResourceLocation.java': '''package net.minecraft.resources;
+public class ResourceLocation { @Override public String toString() { return "minecraft:overworld"; } }''',
+    'net/minecraft/resources/ResourceKey.java': '''package net.minecraft.resources;
+public class ResourceKey<T> { public ResourceLocation location() { return new ResourceLocation(); } }''',
+    'net/minecraft/server/level/ServerLevel.java': '''package net.minecraft.server.level;
+public class ServerLevel {
+  public net.minecraft.resources.ResourceKey<?> dimension() { return new net.minecraft.resources.ResourceKey<>(); } }''',
+    'net/minecraft/server/level/ServerPlayer.java': '''package net.minecraft.server.level;
+public class ServerPlayer {
+  public ServerLevel serverLevel() { return new ServerLevel(); }
+  public double getX() { return 0; } public double getY() { return 64; } public double getZ() { return 0; } }''',
+}
+
+
 def compile_run(tmp: Path, extra_java: list[str], main: str,
                 mutate: tuple[str, str, str] | None = None) -> subprocess.CompletedProcess:
     src = tmp / 'src'
@@ -661,6 +698,11 @@ def compile_run(tmp: Path, extra_java: list[str], main: str,
         shutil.copy2(prop, res / prop.name)
     files = [str(p) for p in pkg.glob('*.java')]
     files.extend(extra_java)
+    for rel, text in HOSTED_STUBS.items():
+        stub = src / rel
+        stub.parent.mkdir(parents=True, exist_ok=True)
+        stub.write_text(text, encoding='utf-8')
+        files.append(str(stub))
     r = subprocess.run([tool('javac'), '--release', '17', '-encoding', 'UTF-8', '-d', str(out), *files],
                        cwd=tmp, capture_output=True, text=True)
     if r.returncode != 0:

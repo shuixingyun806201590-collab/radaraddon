@@ -3,7 +3,9 @@ ai/acm/train pure classes against the Minecraft stubs of test_acm_a1a2 and check
 
   * genome defaults == the constants the brain used before (and a default genome flies identically to none);
   * bounds / mutation / crossover / seeded reproducibility / per-ship jitter;
-  * fitness ordering (more kills better, never-engage and disengaging penalized, ammo waste penalized);
+  * fitness ordering (more kills better, never-engage and disengaging penalized, ammo waste penalized,
+    early-kill fixed bonus / late-drag penalty, emptying the enemy rack, trying the new BFM cards,
+    landing gun hits, and seed-picked opening range excluding the TAOV protect circle);
   * the training state machine (generation advance, ABORT retried and never counted, stop / pause / resume,
     run.json round trip, resumed run == uninterrupted run, export as rookie/veteran/ace tiers.json);
   * per-side genome mapping set / cleared, per-ship ACM switch, in-memory aggression override restored;
@@ -36,8 +38,8 @@ MAN = ACM / 'maneuver'
 TRAIN = ACM / 'train'
 BENCH = SRC / 'bench'
 HARNESS = ROOT / 'tools/ai/acm/AcmTrainHarness.java'
-TRAIN_PURE = ['AcmRng', 'AcmRoundResult', 'AcmFitness', 'AcmEvolution', 'AcmTrainConfig', 'AcmTrainPlan',
-              'AcmTrainState', 'AcmTrainFiles']
+TRAIN_PURE = ['AcmRng', 'AcmRoundResult', 'AcmFitness', 'AcmTrainRanges', 'AcmTrainModes', 'AcmTrainHall',
+              'AcmEvolution', 'AcmTrainConfig', 'AcmTrainPlan', 'AcmTrainState', 'AcmTrainFiles']
 
 failures: list[str] = []
 
@@ -141,6 +143,27 @@ DEMOS = [
     ('no ammo term in fitness',
      patched('AcmFitness.java', ('W_AMMO = 0.75;', 'W_AMMO = 0.0;')),
      'ammo waste penalized'),
+    ('no early-kill fixed bonus',
+     patched('AcmFitness.java', ('W_EARLY = 3.0;', 'W_EARLY = 0.0;')),
+     'early kill earns a fixed bonus'),
+    ('no late-drag penalty',
+     patched('AcmFitness.java', ('W_LATE = 4.0;', 'W_LATE = 0.0;')),
+     'later in the second half scores lower'),
+    ('500m kept inside TAOV expire',
+     patched('AcmTrainRanges.java', ('TAOV_EXPIRE_M = 550.0;', 'TAOV_EXPIRE_M = 0.0;')),
+     '500 dropped, 800 kept'),
+    ('no exhaust term',
+     patched('AcmFitness.java', ('W_EXHAUST = 2.5;', 'W_EXHAUST = 0.0;')),
+     'emptying enemy racks while surviving scores higher'),
+    ('no tactic-try term',
+     patched('AcmFitness.java', ('W_TRY = 2.5;', 'W_TRY = 0.0;')),
+     'holding a new tactic scores higher'),
+    ('no gun-hit term',
+     patched('AcmFitness.java', ('W_GUN = 4.0;', 'W_GUN = 0.0;')),
+     'gun hits score higher'),
+    ('no coop-kill term',
+     patched('AcmFitness.java', ('W_COOP = 3.0;', 'W_COOP = 0.0;')),
+     'cooperative kill scores higher than a solo kill'),
     ('ABORT rounds counted',
      patched('AcmTrainState.java', ('\t\t\tattempt++;\n\t\t\tif (attempt <= MAX_RETRIES) return false;',
                                     '\t\t\tattempt++;\n\t\t\tvalidThisGen++;\n\t\t\tvalidTotal++;\n\t\t\treturn advance();')),
@@ -149,7 +172,7 @@ DEMOS = [
      patched('AcmBrain.java', ('AcmGenome.value(genome, AcmGenome.CRANK_DEG, CRANK_DEG)', 'CRANK_DEG')),
      'brain: non-default genome changes brain behaviour (crank wired)'),
     ('mapping never released',
-     patched('AcmGenomes.java', ('\t\tASSIGNED.remove(key);\n\t\tACM_SIDE.remove(key);\n\t\tfor', '\t\tfor')),
+     patched('AcmGenomes.java', ('\t\tASSIGNED.remove(key);\n\t\tACM_SIDE.remove(key);\n\t\tTACTICS.remove(key);\n\t\tfor', '\t\tfor')),
      'mapping cleared after the round'),
     ('jar tiers before world tiers',
      patched('AcmTierBook.java', ('return parse(worldJson, SOURCE_WORLD);', 'return parse(jarJson != null ? jarJson : worldJson, jarJson != null ? SOURCE_JAR : SOURCE_WORLD);')),
@@ -191,7 +214,8 @@ def offline_checks(demo: bool):
         late = sum(m for _, m in gens[-3:]) / 3.0
         print(f"offline: {res['duels']} duels {res['seconds']:.1f}s mean gen0 {first:.3f} -> last3 {late:.3f}; "
               f"held-out default {res['heldout_default']:.3f} -> champion {res['heldout_champion']:.3f}")
-        if len(gens) != gens_n or res['duels'] != gens_n * pop * duels:
+        expected = gens_n * pop * duels
+        if len(gens) != gens_n or res['duels'] < expected:
             fail('offline run did not evaluate every generation x candidate x duel')
         if not late > first:
             fail(f'offline mean fitness did not rise over generations ({first} -> {late})')
@@ -250,6 +274,20 @@ def source_guards():
         fail('driven bench session must check the arena before each round and ask the driver')
     if 'if (ArenaTeamRegistry.isActive()) return "arena match active";' not in runner:
         fail('BenchRunner.start must keep refusing during an arena match')
+    if 'withOpeningGap(' not in begin or 'openingGapM()' not in begin:
+        fail('driven rounds must apply openingGapM only when the plan sets it')
+    if 'withPerSide(' not in begin or 'perSide()' not in begin:
+        fail('driven rounds must apply perSide when the plan sets it')
+    scene = read(BENCH / 'BenchScenario.java')
+    if 'HOSTED_HALF_M = 400.0' not in scene:
+        fail('ordinary hosted geometry must stay 800 m (HOSTED_HALF_M=400)')
+    if 'gapM * 0.5' not in scene:
+        fail('withOpeningGap must use half-gap (two-plane spacing, not a doubled radius)')
+    planTxt = read(BENCH / 'BenchRoundPlan.java')
+    if 'double openingGapM' not in planTxt:
+        fail('BenchRoundPlan must carry openingGapM (0 = ordinary bench geometry)')
+    if 'int perSide' not in planTxt:
+        fail('BenchRoundPlan must carry perSide for 1v1/2v2/3v3 mix')
     ok('BenchRunner: per-round genome mapping set at spawn, cleared at cleanup/session end; arena guard')
     trainer = strip(read(TRAIN / 'AcmTrainer.java'))
     if 'AcmSavedData' in trainer or 'setEnabled' in trainer or 'setTier' in trainer:
@@ -264,6 +302,26 @@ def source_guards():
         fail('AcmTrainer must drive BenchRunner and stop it on train stop')
     if 'Boolean.TRUE, p.opponentGenome' not in trainer or 'p.vsChampion ? Boolean.TRUE : Boolean.FALSE' not in trainer:
         fail('training rounds: blue ACM on with candidate; red champion (ACM on) or legacy (ACM off)')
+    if 'tally.firstLossTick(them)' not in trainer or 'acm.ammoStart(them)' not in trainer:
+        fail('train fitness must record first kill tick and enemy starting ammo')
+    if 'AcmGenomes.yoyoTicksMatching(genome)' not in trainer or 'AcmGenomes.scissorsTicksMatching(genome)' not in trainer:
+        fail('train fitness must record blue High Yo-Yo / lag / scissors hold ticks')
+    if 'acm.gunHits(us)' not in trainer and 'acm.gunHits("blue")' not in trainer:
+        fail('train fitness must record blue gun hits on the enemy')
+    if 'tally.coopKills(us)' not in trainer:
+        fail('train fitness must record cooperative kills')
+    if 'AcmTrainModes.pick(' not in read(TRAIN / 'AcmTrainState.java'):
+        fail('training must pick 1v1/2v2/3v3 from the round seed when mixing')
+    if 'AcmTrainHall.due(' not in read(TRAIN / 'AcmTrainState.java') or 'startHall()' not in read(TRAIN / 'AcmTrainState.java'):
+        fail('training must queue a champion meet every two generations')
+    if 'TRAIN_FIGHT_TICKS = 4800' not in trainer or 'TRAIN_SETTLE_TICKS = 40' not in trainer:
+        fail('training fight must be 4 min and settle 2 s')
+    if 'withIdFightSettle(' not in trainer:
+        fail('training must set fight/settle on the scene without editing properties')
+    if 'AcmTrainRanges.pick(p.seed)' not in trainer:
+        fail('training must pick the opening gap from the round seed')
+    if 'consumeProgress()' not in trainer or 'writeProgress(' not in trainer or 'AcmTierFiles.reload(' not in trainer:
+        fail('training must auto-export train-current and reload only on consumeProgress')
     if 'if (aborted && stopRequested) return;' not in trainer:
         fail('the ABORT caused by train stop must not consume a retry')
     ok('AcmTrainer: bench-driven, ACM per side, global settings untouched, override dropped on end/stop')
@@ -273,9 +331,9 @@ def source_guards():
         if need not in events:
             fail('AcmTrainEvents lacks ' + need)
     cmds = read(ACM / 'AcmCommands.java')
-    for need in ('Commands.literal("train")', 'Commands.literal("resume")', 'Commands.literal("export")',
-                 'Commands.literal("reload")', 'AcmTrainer.status(', 'AcmTrainer.stop()', 'StringArgumentType.greedyString()',
-                 'requires(s -> s.hasPermission(2))'):
+    for need in ('Commands.literal("train")', 'Commands.literal("start")', 'Commands.literal("resume")',
+                 'Commands.literal("export")', 'Commands.literal("reload")', 'AcmTrainer.status(', 'AcmTrainer.stop()',
+                 'StringArgumentType.greedyString()', 'requires(s -> s.hasPermission(2))'):
         if need not in cmds:
             fail('AcmCommands lacks ' + need)
     ok('/radar_acm train|train status|stop|resume|export and tier reload registered (op 2)')

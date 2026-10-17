@@ -20,6 +20,7 @@
         "taov.MixinAIManagerFarKeep",
         "taov.MixinAIServerSchematics",
         "taov.MixinAIManagerCombatMass",
+        "taov.MixinAIManagerClearItems",
         "taov.MixinAIPoolArenaKeep",
         "taov.MixinAIPoolDiscardNoDrops",
         "taov.MixinPlayerHelmGyroTarget",
@@ -29,6 +30,7 @@
         "taov.MixinPlayerCannonScheduleAimHold",
         "taov.MixinCannonControllerScopeHold",
         "taov.MixinTaovFloaterZeroMass",
+        "controlcraft.MixinControlCraftExecutorSafeTick",
         "controlcraft.MixinPhysShipWrapperForceScale",
         "controlcraft.MixinOnShipCombatMass",
         "controlcraft.MixinCcPlantGetter",
@@ -45,6 +47,8 @@
         "vs.MixinShipAssemblyKtIndustry",
         "vs.MixinShipAssemblerItemIndustry",
         "vs.MixinShipCreatorItemIndustry",
+        "vs.MixinQueryableShipDataRemoveSafe",
+        "vs.MixinTickableCoroutineSafe",
         "cbc.MixinPartialBlockDamageManager",
         "cbc.MixinCbcArmorWeakFire",
         "cbc.MixinAbstractAutocannonProjectile",
@@ -140,7 +144,8 @@
         "controlcraft.MixinCameraClientChunkCacheExtension",
         "taov.MixinIslandStatusScreenMiner",
         "taov.MixinEconomyDailyFigure",
-        "vs.MixinVSGameUtilsKtLaserPodCamera"
+        "vs.MixinVSGameUtilsKtLaserPodCamera",
+        "vs.MixinShipObjectClientWorldRemoveSafe"
     ],
     "injectors": {
         "defaultRequire": 1

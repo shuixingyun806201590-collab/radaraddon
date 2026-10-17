@@ -16,13 +16,14 @@ public final class SensorWorldBank {
         if (snap != null) incoming.offer(snap);
     }
 
-    public void drain() {
+    public int drain() {
         SensorSnapshot s;
         int n = 0;
         while (n < 32 && (s = incoming.poll()) != null) {
             byDim.put(s.dimKey, s);
             n++;
         }
+        return n;
     }
 
     public SensorSnapshot snapshot(long dimKey) {

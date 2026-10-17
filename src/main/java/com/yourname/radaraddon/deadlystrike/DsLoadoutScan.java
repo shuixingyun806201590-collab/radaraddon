@@ -54,6 +54,11 @@ public final class DsLoadoutScan {
 		}
 	}
 
+	/** Loaded air-to-air racks on a ship (0 if missing / not scanned). */
+	public static int aamCount(ServerLevel level, long shipId) {
+		return of(level, shipId).aamCount();
+	}
+
 	private static DsLoadout scan(ServerLevel level, long shipId, long now) {
 		Object ship = VS2ReflectionHelper.getLoadedShipById(level, shipId);
 		if (ship == null) {

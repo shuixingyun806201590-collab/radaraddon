@@ -51,6 +51,9 @@ public final class AcmBrain {
 	private long lastThreatTick = Long.MIN_VALUE;
 	private boolean defending;
 	private int defenseMode = AcmDefense.NONE;
+	private final AcmM39 m39 = new AcmM39();
+	private final AcmBeamHold beamHold = new AcmBeamHold();
+	private final AcmBeamHoldParams beamParams = new AcmBeamHoldParams();
 	private int decoysUsed;
 	private long lastDecoy = Long.MIN_VALUE;
 	private long extendUntil = Long.MIN_VALUE;
@@ -224,37 +227,76 @@ public final class AcmBrain {
 		AcmDefenseChoice c;
 		if (v == null) {
 			// Short hold after the threat vanished: keep the last defensive line.
+			m39.reset();
+			beamHold.reset();
 			c = new AcmDefenseChoice(defenseMode, self.nx, Math.min(0.0, self.ny), self.nz, AcmDefense.SPEED_MAX, 0);
 		} else {
-			c = AcmDefense.choose(self, v, in.dragDefeats, in.threatKind);
-			if (c.mode != defenseMode) {
-				event(String.format("defend %s ttg=%s range=%s radar=%b visual=%b", c.label(), fmt(v.timeToGo),
-						fmt(v.range), v.radarGuided, v.visual));
+			c = AcmDefense.choose(self, v, in.dragDefeats, in.threatKind, genome);
+			if (c.mode == AcmDefense.M39 && AcmBeamHoldParams.enabled()) {
+				m39.reset();
+				c = beamHold.step(self, v, in.threatKind, c.decoy, beamParams);
+			} else if (c.mode == AcmDefense.M39) {
+				beamHold.reset();
+				c = m39.step(self, v, c.decoy);
+			} else {
+				m39.reset();
+				beamHold.reset();
 			}
+			if (c.mode != defenseMode) {
+				event(String.format("defend %s ttg=%s range=%s radar=%b visual=%b chaff=%d m39=%s beam=%s", c.label(),
+						fmt(v.timeToGo), fmt(v.range), v.radarGuided, v.visual, c.decoy, AcmM39.phaseName(m39.phase()),
+						AcmBeamHold.phaseName(beamHold.phase())));
+			}
+			// #region agent log
+			if (c.mode == AcmDefense.M39 && AcmBeamHoldParams.enabled()
+					&& (beamHold.phaseChanged() || c.decoy != AcmCommand.DECOY_NONE)) {
+				dbgBeam(self, v, c, "H1");
+				beamHold.markLogged();
+			} else if (c.mode == AcmDefense.M39 && (m39.phaseChanged() || c.decoy != AcmCommand.DECOY_NONE)) {
+				dbgM39(self, v, c, "H1");
+				m39.markLogged();
+			}
+			// #endregion
 		}
 		defenseMode = c.mode;
 		int decoy = AcmCommand.DECOY_NONE;
 		if (c.decoy != AcmCommand.DECOY_NONE && decoysUsed < DECOY_BUDGET) {
-			long gap = c.mode == AcmDefense.BREAK
-					? AcmGenome.ticks(genome, AcmGenome.DECOY_GAP_TERMINAL, DECOY_GAP_TERMINAL)
-					: AcmGenome.ticks(genome, AcmGenome.DECOY_GAP, DECOY_GAP);
+			long gap;
+			if (c.mode == AcmDefense.BREAK) {
+				gap = AcmGenome.ticks(genome, AcmGenome.DECOY_GAP_TERMINAL, DECOY_GAP_TERMINAL);
+			} else if (c.mode == AcmDefense.M39 && AcmBeamHoldParams.enabled()) {
+				gap = beamParams.decoyGap;
+			} else {
+				gap = AcmGenome.ticks(genome, AcmGenome.DECOY_GAP, DECOY_GAP);
+			}
 			if (lastDecoy == Long.MIN_VALUE || now - lastDecoy >= gap) {
 				decoy = c.decoy;
 				decoysUsed++;
 				lastDecoy = now;
+				if (c.mode == AcmDefense.M39 && AcmBeamHoldParams.enabled()) {
+					beamHold.markReleased(now);
+				}
 			}
 		}
 		// Keep illuminating a supported shot only if the radar can still see it; the adapter drops it otherwise.
 		if (tgt != null && book.needsSupport(tgt.shipId, now, tgt.x, tgt.y, tgt.z, in.specs) != null) {
 			lockWanted = tgt.shipId;
 		}
-		return new AcmCommand(c.dx, c.dy, c.dz, c.speed, false, 0L, decoy, "defend-" + c.label());
+		String label = "defend-" + c.label();
+		if (c.mode == AcmDefense.M39 && AcmBeamHoldParams.enabled()) {
+			label = "defend-beam-" + AcmBeamHold.phaseName(beamHold.phase());
+		} else if (c.mode == AcmDefense.M39) {
+			label = "defend-m39-" + AcmM39.phaseName(m39.phase());
+		}
+		return new AcmCommand(c.dx, c.dy, c.dz, c.speed, false, 0L, decoy, label);
 	}
 
 	private void afterDefense(AcmBrainInput in, AcmContact tgt) {
 		AcmSelf self = in.self;
 		defending = false;
 		defenseMode = AcmDefense.NONE;
+		m39.reset();
+		beamHold.reset();
 		boolean armed = in.loadout.anyAam() || in.loadout.gun;
 		if (armed && tgt != null && tgt.uncertainty < 400.0) {
 			event("re-engage tgt=" + tgt.shipId);
@@ -437,6 +479,47 @@ public final class AcmBrain {
 		return String.format("%.0f", v);
 	}
 
+	// #region agent log
+	private void dbgM39(AcmSelf self, AcmThreatView v, AcmDefenseChoice c, String hyp) {
+		try {
+			String json = "{\"sessionId\":\"a1aecd\",\"runId\":\"m39\",\"hypothesisId\":\"" + hyp
+					+ "\",\"location\":\"AcmBrain.defend\",\"message\":\"m39\""
+					+ ",\"timestamp\":" + System.currentTimeMillis() + ",\"data\":{\"ship\":" + self.shipId
+					+ ",\"phase\":\"" + AcmM39.phaseName(m39.phase()) + "\",\"decoy\":" + c.decoy
+					+ ",\"use\":" + AcmDefense.useM39(genome) + ",\"chaffGene\":" + AcmDefense.chaffOn39(genome)
+					+ ",\"ttg\":" + (v == null || Double.isNaN(v.timeToGo) ? -1.0 : v.timeToGo)
+					+ ",\"range\":" + (v == null || Double.isNaN(v.range) ? -1.0 : v.range)
+					+ ",\"radar\":" + (v != null && v.radarGuided) + ",\"y\":" + self.y + "}}\n";
+			java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
+					java.nio.charset.StandardCharsets.UTF_8,
+					java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+		} catch (Throwable ignored) {
+		}
+	}
+
+	private void dbgBeam(AcmSelf self, AcmThreatView v, AcmDefenseChoice c, String hyp) {
+		try {
+			double ang = 0.0;
+			if (v != null && v.hasBearing()) {
+				ang = AcmBeamHold.velThreatDeg(self, v.bearingX, v.bearingZ);
+			}
+			String json = "{\"sessionId\":\"a1aecd\",\"runId\":\"beam\",\"hypothesisId\":\"" + hyp
+					+ "\",\"location\":\"AcmBrain.defend\",\"message\":\"beam-hold\""
+					+ ",\"timestamp\":" + System.currentTimeMillis() + ",\"data\":{\"ship\":" + self.shipId
+					+ ",\"phase\":\"" + AcmBeamHold.phaseName(beamHold.phase()) + "\",\"decoy\":" + c.decoy
+					+ ",\"hold\":" + beamHold.holdTicks() + ",\"burst\":" + beamHold.burstReleased()
+					+ ",\"ang\":" + ang + ",\"side\":" + beamHold.sideSign()
+					+ ",\"ttg\":" + (v == null || Double.isNaN(v.timeToGo) ? -1.0 : v.timeToGo)
+					+ ",\"range\":" + (v == null || Double.isNaN(v.range) ? -1.0 : v.range)
+					+ ",\"radar\":" + (v != null && v.radarGuided) + ",\"y\":" + self.y + "}}\n";
+			java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"), json,
+					java.nio.charset.StandardCharsets.UTF_8,
+					java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+		} catch (Throwable ignored) {
+		}
+	}
+	// #endregion
+
 	public void reset() {
 		book.clear();
 		events.clear();
@@ -445,6 +528,8 @@ public final class AcmBrain {
 		anchored = false;
 		defending = false;
 		defenseMode = AcmDefense.NONE;
+		m39.reset();
+		beamHold.reset();
 		extendUntil = Long.MIN_VALUE;
 		lockWanted = 0L;
 		fireKind = AcmKinds.NONE;

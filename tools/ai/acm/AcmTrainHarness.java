@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -32,7 +33,11 @@ public final class AcmTrainHarness {
     equivalence();
     bounds();
     fitness();
+    opening();
+    modes();
     stateMachine();
+    hallMeet();
+    continuous(tmp);
     resumeAndFiles(tmp);
     evolutionImproves();
     mapping();
@@ -58,7 +63,9 @@ public final class AcmTrainHarness {
         && d.get(AcmGenome.TERMINAL_TICKS) == AcmThreat.TERMINAL_TICKS && d.get(AcmGenome.TERMINAL_RANGE) == AcmThreat.TERMINAL_RANGE
         && d.get(AcmGenome.BFM_WVR_RANGE) == mb.wvrRange && d.get(AcmGenome.BFM_WVR_EXIT) == mb.wvrExitFactor
         && d.get(AcmGenome.BFM_MIN_HOLD) == AcmBfm.MIN_HOLD_TICKS && d.get(AcmGenome.BFM_CONFIRM) == AcmBfm.CONFIRM_TICKS
-        && d.get(AcmGenome.SYNC_GAIN) == mb.syncGain;
+        && d.get(AcmGenome.SYNC_GAIN) == mb.syncGain
+        && d.get(AcmGenome.M39_USE) == AcmDefense.M39_USE_DEFAULT
+        && d.get(AcmGenome.CHAFF_ON_39) == AcmDefense.CHAFF_ON_39_DEFAULT;
     check(persona && brain, "genome defaults equal current constants", d.toJson());
     boolean inside = true;
     for (int i = 0; i < AcmGenome.COUNT; i++) {
@@ -257,6 +264,20 @@ public final class AcmTrainHarness {
     return new AcmRoundResult(k, l, a, h, in, s, eng, fight, false);
   }
 
+  static AcmRoundResult r(int k, int l, int a, int h, int in, int s, int eng, int fight, int firstKill, int el, int ea) {
+    return new AcmRoundResult(k, l, a, h, in, s, eng, fight, false, firstKill, el, ea);
+  }
+
+  static AcmRoundResult r(int k, int l, int a, int h, int in, int s, int eng, int fight, int firstKill, int el, int ea,
+      int yoyo, int lag, int scissors) {
+    return new AcmRoundResult(k, l, a, h, in, s, eng, fight, false, firstKill, el, ea, yoyo, lag, scissors);
+  }
+
+  static AcmRoundResult r(int k, int l, int a, int h, int in, int s, int eng, int fight, int firstKill, int el, int ea,
+      int yoyo, int lag, int scissors, int gunHits) {
+    return new AcmRoundResult(k, l, a, h, in, s, eng, fight, false, firstKill, el, ea, yoyo, lag, scissors, gunHits);
+  }
+
   static double score(AcmRoundResult... rs) {
     List<AcmRoundResult> l = new ArrayList<AcmRoundResult>();
     for (AcmRoundResult x : rs) l.add(x);
@@ -278,8 +299,130 @@ public final class AcmTrainHarness {
     double lose = score(r(1, 2, 4, 1, 3, 1, 2000, 4000));
     check(score(r(1, 0, 4, 1, 3, 3, 2000, 4000)) > lose, "losses weigh against", "");
     check(score(r(1, 0, 4, 1, 4, 4, 2000, 4000)) > score(r(1, 0, 4, 1, 4, 1, 2000, 4000)), "inbound survival counts", "");
+    check(score(r(0, 0, 4, 4, 0, 0, 2000, 4000)) > score(r(0, 0, 4, 0, 0, 0, 2000, 4000)), "hit rate counts", "");
+    double earlyA = score(r(1, 0, 2, 1, 2, 2, 2000, 4800, 200, 0, 0));
+    double earlyB = score(r(1, 0, 2, 1, 2, 2, 2000, 4800, 2200, 0, 0));
+    check(Math.abs(earlyA - earlyB) < 1.0e-9, "early kills share a fixed bonus", earlyA + " vs " + earlyB);
+    check(AcmFitness.W_EARLY > 0.0
+        && Math.abs(AcmFitness.timeTerm(r(1, 0, 2, 1, 2, 2, 2000, 4800, 200, 0, 0)) - AcmFitness.W_EARLY) < 1.0e-9,
+        "early kill earns a fixed bonus", "");
+    double lateA = score(r(1, 0, 2, 1, 2, 2, 2000, 4800, 2500, 0, 0));
+    double lateB = score(r(1, 0, 2, 1, 2, 2, 2000, 4800, 4000, 0, 0));
+    check(lateA > lateB, "later in the second half scores lower", lateA + " > " + lateB);
+    check(earlyA > lateA, "an early kill scores above a late kill", earlyA + " > " + lateA);
+    double timeout = score(r(0, 0, 0, 0, 0, 0, 0, 4800));
+    double earlyNoKill = score(r(0, 0, 0, 0, 0, 0, 0, 2400));
+    check(earlyNoKill > timeout, "4 min timeout takes the full late penalty", earlyNoKill + " > " + timeout);
+    check(AcmFitness.timeTerm(r(0, 0, 0, 0, 0, 0, 0, 400)) == 0.0, "no kill in the first half: no time term", "");
+    check(Math.abs(AcmFitness.timeTerm(r(0, 0, 0, 0, 0, 0, 0, 4800)) + AcmFitness.W_LATE) < 1.0e-9,
+        "timeout full late", "");
+    check(AcmFitness.W_EARLY < AcmFitness.W_KILL && AcmFitness.W_LATE < AcmFitness.W_KILL
+        && AcmFitness.W_LATE < AcmFitness.W_LOSS, "time weights below a kill and below dying", "");
+    double empty = score(r(0, 0, 0, 0, 4, 4, 2000, 4000, -1, 6, 6));
+    double half = score(r(0, 0, 0, 0, 2, 2, 2000, 4000, -1, 3, 6));
+    check(empty > half, "emptying enemy racks while surviving scores higher", empty + " > " + half);
+    check(empty > score(r(0, 1, 0, 0, 4, 0, 2000, 4000, -1, 6, 6)), "exhaust bonus requires own survival", "");
+    check(empty > score(r(0, 0, 0, 0, 0, 0, 2000, 4000, -1, 6, 6)), "exhaust bonus requires inbound", "");
+    check(AcmFitness.exhaustTerm(r(0, 0, 0, 0, 4, 4, 2000, 4000, -1, 6, 0)) == 0.0, "unknown enemy rack is not full exhaust", "");
+    double noTry = score(r(1, 0, 2, 1, 2, 2, 2000, 4000));
+    double oneTry = score(r(1, 0, 2, 1, 2, 2, 2000, 4000, -1, 0, 0, 40, 0, 0));
+    double farm = score(r(1, 0, 2, 1, 2, 2, 2000, 4000, -1, 0, 0, 5000, 0, 0));
+    double three = score(r(1, 0, 2, 1, 2, 2, 2000, 4000, -1, 0, 0, 40, 40, 40));
+    double flicker = score(r(1, 0, 2, 1, 2, 2, 2000, 4000, -1, 0, 0, 5, 5, 5));
+    check(oneTry > noTry, "holding a new tactic scores higher", oneTry + " > " + noTry);
+    check(Math.abs(farm - oneTry) < 1.0e-9, "extra ticks on the same tactic do not farm", farm + " vs " + oneTry);
+    check(three > oneTry, "trying all three new tactics scores higher than one", three + " > " + oneTry);
+    check(Math.abs(flicker - noTry) < 1.0e-9, "sub-hold flicker does not count as trying", flicker + " vs " + noTry);
+    check(AcmFitness.tryTerm(r(0, 0, 0, 0, 0, 0, 0, 4000, -1, 0, 0, 11, 11, 11)) == 0.0
+        && AcmFitness.tryTerm(r(0, 0, 0, 0, 0, 0, 0, 4000, -1, 0, 0, 12, 0, 0)) == AcmFitness.W_TRY / 3.0,
+        "try term needs TRY_MIN_TICKS per card", "");
+    check(AcmFitness.W_TRY < AcmFitness.W_KILL && AcmFitness.W_TRY <= AcmFitness.W_EXHAUST + 1.0e-9,
+        "try bonus is smaller than a kill", "");
+    double noGun = score(r(1, 0, 2, 1, 2, 2, 2000, 4000));
+    double someGun = score(r(1, 0, 2, 1, 2, 2, 2000, 4000, -1, 0, 0, 0, 0, 0, 3));
+    double capGun = score(r(1, 0, 2, 1, 2, 2, 2000, 4000, -1, 0, 0, 0, 0, 0, 8));
+    double sprayGun = score(r(1, 0, 2, 1, 2, 2, 2000, 4000, -1, 0, 0, 0, 0, 0, 80));
+    check(someGun > noGun, "gun hits score higher", someGun + " > " + noGun);
+    check(capGun > someGun, "more gun hits up to the cap score higher", capGun + " > " + someGun);
+    check(Math.abs(sprayGun - capGun) < 1.0e-9, "gun hits past the cap do not farm", sprayGun + " vs " + capGun);
+    check(AcmFitness.gunTerm(r(0, 0, 0, 0, 0, 0, 0, 4000, -1, 0, 0, 0, 0, 0, 0)) == 0.0
+        && Math.abs(AcmFitness.gunTerm(r(0, 0, 0, 0, 0, 0, 0, 4000, -1, 0, 0, 0, 0, 0, 4)) - AcmFitness.W_GUN * 0.5) < 1.0e-9
+        && Math.abs(AcmFitness.gunTerm(r(0, 0, 0, 0, 0, 0, 0, 4000, -1, 0, 0, 0, 0, 0, 8)) - AcmFitness.W_GUN) < 1.0e-9,
+        "gun term is hits / GUN_CAP up to W_GUN", "");
+    check(AcmFitness.W_GUN < AcmFitness.W_KILL && AcmFitness.W_GUN < AcmFitness.W_HIT + 1.0e-9,
+        "gun bonus is smaller than a kill", "");
     check(AcmFitness.score(new ArrayList<AcmRoundResult>()) == AcmFitness.NO_DATA, "no valid rounds -> NO_DATA", "");
     check(AcmFitness.W_LOSS > AcmFitness.W_KILL, "loss weight > kill weight", "");
+    check(AcmFitness.W_HIT > 4.0 && AcmFitness.W_SURVIVE > 3.0, "hit and inbound survival weights raised", "");
+    Map<String, Object> old = new HashMap<String, Object>();
+    old.put("kills", Integer.valueOf(1));
+    old.put("losses", Integer.valueOf(0));
+    old.put("launched", Integer.valueOf(2));
+    old.put("hits", Integer.valueOf(1));
+    old.put("inbound", Integer.valueOf(1));
+    old.put("survived", Integer.valueOf(1));
+    old.put("engagementTicks", Integer.valueOf(100));
+    old.put("fightTicks", Integer.valueOf(2000));
+    AcmRoundResult loaded = AcmRoundResult.fromMap(old);
+    check(loaded.firstKillTick == -1 && loaded.enemyLaunched == 0 && loaded.enemyAmmo == 0
+        && loaded.yoyoTicks == 0 && loaded.lagTicks == 0 && loaded.scissorsTicks == 0
+        && loaded.gunHits == 0 && loaded.coopKills == 0 && AcmFitness.tryTerm(loaded) == 0.0 && AcmFitness.gunTerm(loaded) == 0.0
+        && Math.abs(AcmFitness.timeTerm(loaded) - AcmFitness.W_EARLY) < 1.0e-9,
+        "old run.json without TTK/exhaust/try/gun/coop fields still loads", "");
+    double solo = score(r(1, 0, 2, 1, 2, 2, 2000, 4000));
+    AcmRoundResult coopR = new AcmRoundResult(1, 0, 2, 1, 2, 2, 2000, 4000, false, -1, 0, 0, 0, 0, 0, 0, 1);
+    double coop = AcmFitness.score(java.util.Collections.singletonList(coopR));
+    check(coop > solo, "cooperative kill scores higher than a solo kill", coop + " > " + solo);
+    check(Math.abs(AcmFitness.score(java.util.Collections.singletonList(coopR)) - solo - AcmFitness.W_COOP) < 1.0e-9,
+        "coop term is W_COOP per shared kill", "");
+    check(AcmFitness.W_COOP < AcmFitness.W_KILL && AcmFitness.W_COOP > 0.0, "coop bonus is smaller than a kill", "");
+  }
+
+  static void opening() {
+    check(AcmTrainRanges.TAOV_EXPIRE_M == 550.0, "TAOV expireDistance is 550",
+        "" + AcmTrainRanges.TAOV_EXPIRE_M);
+    boolean has500 = false;
+    boolean has800 = false;
+    boolean inside = false;
+    for (int i = 0; i < AcmTrainRanges.allowedCount(); i++) {
+      double g = AcmTrainRanges.allowedAt(i);
+      if (Math.abs(g - 500.0) < 0.5) has500 = true;
+      if (Math.abs(g - 800.0) < 0.5) has800 = true;
+      if (g < AcmTrainRanges.TAOV_EXPIRE_M) inside = true;
+    }
+    check(!has500 && has800 && !inside, "500 dropped, 800 kept",
+        "count=" + AcmTrainRanges.allowedCount());
+    check(Math.abs(AcmTrainRanges.pick(42L) - AcmTrainRanges.pick(42L)) < 1.0e-9,
+        "same seed same opening gap", "");
+    boolean differ = false;
+    for (long s = 1L; s < 200L; s++) {
+      if (Math.abs(AcmTrainRanges.pick(s) - AcmTrainRanges.pick(s + 17L)) > 0.5) {
+        differ = true;
+        break;
+      }
+    }
+    check(differ, "two rounds can have different opening gaps", "");
+    boolean leaked = false;
+    for (long s = 0L; s < 64L; s++) {
+      if (AcmTrainRanges.pick(s) < AcmTrainRanges.TAOV_EXPIRE_M) leaked = true;
+    }
+    check(!leaked, "seed pick stays outside the TAOV protect circle", "");
+  }
+
+  static void modes() {
+    check(AcmTrainModes.count() == 3 && AcmTrainModes.at(0) == 1 && AcmTrainModes.at(2) == 3,
+        "modes are 1/2/3", "");
+    check(AcmTrainModes.pick(42L) == AcmTrainModes.pick(42L), "same seed same mode", "");
+    boolean seen1 = false, seen2 = false, seen3 = false;
+    for (long s = 0L; s < 80L; s++) {
+      int p = AcmTrainModes.pick(s);
+      if (p == 1) seen1 = true;
+      if (p == 2) seen2 = true;
+      if (p == 3) seen3 = true;
+      if (p < 1 || p > 3) check(false, "mode pick in 1..3", "" + p);
+    }
+    check(seen1 && seen2 && seen3, "seed pick covers 1v1, 2v2 and 3v3", "");
+    check(!AcmTrainModes.label(2).equals(AcmTrainModes.label(1)), "mode labels differ", AcmTrainModes.label(2));
   }
 
   // ------------------------------------------------------------------ state machine
@@ -299,9 +442,21 @@ public final class AcmTrainHarness {
     AcmTrainConfig dflt = AcmTrainConfig.parse("taov:a taov:b 1v1 5 4", "run-b");
     check(dflt.population == AcmTrainConfig.DEFAULT_POPULATION && dflt.seed == AcmTrainConfig.DEFAULT_SEED && dflt.perSide == 1,
         "train defaults population 8 / seed 1001 / 1v1 -> 1 per side", "");
-    boolean bad = false;
-    try { AcmTrainConfig.parse("taov:a taov:b 3v3 5 4", "x"); } catch (IllegalArgumentException e) { bad = true; }
-    check(bad, "train rejects 3v3", "");
+    AcmTrainConfig t3 = AcmTrainConfig.parse("taov:a taov:b 3v3 5 4", "x");
+    check(t3.perSide == 3 && !t3.modeMix && t3.mode().equals("3v3"), "train accepts locked 3v3", t3.mode());
+    AcmTrainConfig mix = AcmTrainConfig.parse("taov:a taov:b mix 2 2", "mx");
+    check(mix.modeMix && mix.mode().equals("mix") && mix.spawnPerSide() == 3, "finite mix randomizes per round", mix.mode());
+    Map<String, Object> oldMap = new java.util.LinkedHashMap<String, Object>();
+    oldMap.put("runId", "old");
+    oldMap.put("blueUnit", "taov:a");
+    oldMap.put("redUnit", "taov:b");
+    oldMap.put("mode", "1v1");
+    oldMap.put("generations", Integer.valueOf(2));
+    oldMap.put("roundsPerCandidate", Integer.valueOf(2));
+    oldMap.put("population", Integer.valueOf(4));
+    oldMap.put("seed", Long.valueOf(1L));
+    AcmTrainConfig oldLock = AcmTrainConfig.fromMap(oldMap);
+    check(!oldLock.modeMix && oldLock.perSide == 1, "old run.json without modeMix stays locked 1v1", oldLock.mode());
     AcmTrainState st = AcmTrainState.create(cfg, null, null);
     AcmTrainPlan p0 = st.nextPlan();
     check(p0.generation == 0 && p0.candidate == 0 && p0.round == 0 && p0.vsChampion && p0.opponentGenome != null
@@ -358,6 +513,55 @@ public final class AcmTrainHarness {
         "generations.csv: header + one row per generation", csv.split("\n")[0]);
   }
 
+  static void hallMeet() {
+    check(AcmTrainHall.due(2) && AcmTrainHall.due(4) && !AcmTrainHall.due(1) && !AcmTrainHall.due(3),
+        "hall every two completed generations", "");
+    AcmTrainConfig cfg = AcmTrainConfig.parse("taov:a taov:b 1v1 6 2 4 9", "hall");
+    AcmTrainState st = AcmTrainState.create(cfg, null, null);
+    int gens = 0;
+    int guard = 0;
+    AcmTrainPlan p;
+    while ((p = st.nextPlan()) != null && gens < 2 && guard++ < 200) {
+      check(!p.hall, "no hall before two champions", p.label());
+      if (st.onRound(p, false, synth(p))) gens++;
+    }
+    check(gens == 2 && st.hallSize() == 2, "two generation champions enter the hall", "" + st.hallSize());
+    AcmTrainPlan meet = st.nextPlan();
+    check(meet != null && meet.hall && meet.perSide == 1 && meet.vsChampion && meet.opponentGenome != null,
+        "after two gens the next plan is a 1v1 champion meet", meet == null ? "null" : meet.label());
+    List<AcmTrainPlan> a = AcmTrainHall.plans(st.hall(), cfg.seed, 2);
+    List<AcmTrainPlan> b = AcmTrainHall.plans(st.hall(), cfg.seed, 2);
+    check(a.size() == 1 && b.size() == 1 && a.get(0).seed == b.get(0).seed && a.get(0).candidateGenome.sameValues(b.get(0).candidateGenome),
+        "two champions -> one 1v1 pair, seeded", "" + a.size());
+    st.onRound(meet, false, synth(meet), synth(meet));
+    check(!st.nextPlan().hall, "meet ends and the next generation resumes", st.describe());
+    List<Map<String, Object>> six = new ArrayList<Map<String, Object>>();
+    for (int i = 0; i < 6; i++) {
+      Map<String, Object> e = new java.util.LinkedHashMap<String, Object>();
+      e.put("gen", Integer.valueOf(i));
+      e.put("fitness", Double.valueOf(10 + i));
+      e.put("genome", AcmGenome.defaults().with(AcmGenome.CRANK_DEG, 40 + i).toMap());
+      six.add(e);
+    }
+    boolean has2 = false, has3 = false, has1 = false;
+    for (int mid = 0; mid < 24; mid++) {
+      int fmt = AcmTrainHall.pickFormat(3L, mid, 6);
+      if (fmt == 1) has1 = true;
+      if (fmt == 2) has2 = true;
+      if (fmt == 3) has3 = true;
+    }
+    check(has1 && has2 && has3, "six champions can draw 1v1, 2v2 or 3v3 meets", "");
+    List<AcmTrainPlan> rr = AcmTrainHall.plans(six, 1L, 0);
+    int pairs = 0;
+    for (int i = 0; i < 4; i++) for (int j = i + 1; j < 4; j++) pairs++;
+    int fmt0 = AcmTrainHall.pickFormat(1L, 0, 6);
+    if (fmt0 == 1) check(rr.size() == pairs, "1v1 meet is each pair once among last 4", "" + rr.size());
+    if (fmt0 == 2) check(rr.size() == 1 && rr.get(0).perSide == 2 && rr.get(0).blueSlots.length == 2,
+        "2v2 meet is one team fight", rr.get(0).label());
+    if (fmt0 == 3) check(rr.size() == 1 && rr.get(0).perSide == 3 && rr.get(0).blueSlots.length == 3,
+        "3v3 meet is one team fight", rr.get(0).label());
+  }
+
   static void resumeAndFiles(Path tmp) throws Exception {
     AcmTrainConfig cfg = AcmTrainConfig.parse("taov:a taov:b 1v1 3 3 6 5", "20261017-000000-s5");
     AcmTrainState full = AcmTrainState.create(cfg, null, null);
@@ -397,6 +601,62 @@ public final class AcmTrainHarness {
     check(AcmTrainFiles.safeName("../x") .equals("__x") || !AcmTrainFiles.safeName("../x").contains("/"), "export name sanitised", AcmTrainFiles.safeName("../x"));
   }
 
+  static void continuous(Path tmp) throws Exception {
+    AcmTrainConfig start = AcmTrainConfig.parse("start taov:a taov:b 1v1 2 4 11", "inf");
+    check(start.infinite() && start.generations == 0 && start.roundsPerCandidate == 2 && start.population == 4
+        && start.seed == 11L && start.modeMix, "train start omits gens and mixes 1v1/2v2/3v3", start.mode());
+    AcmTrainConfig dfltR = AcmTrainConfig.parse("start taov:a taov:b 2v2", "inf0");
+    check(dfltR.infinite() && dfltR.roundsPerCandidate == AcmTrainConfig.DEFAULT_ROUNDS
+        && dfltR.population == AcmTrainConfig.DEFAULT_POPULATION && dfltR.modeMix && dfltR.spawnPerSide() == 3,
+        "train start defaults rounds/pop and always mixes", "");
+    AcmTrainConfig oldZero = AcmTrainConfig.parse("taov:a taov:b 1v1 0 2", "z");
+    check(oldZero.infinite() && oldZero.roundsPerCandidate == 2, "0 gens is infinite", "");
+    AcmTrainConfig old = AcmTrainConfig.parse("taov:a taov:b 1v1 3 2", "f");
+    check(!old.infinite() && old.generations == 3, "old gens form still finite", "");
+    AcmTrainState st = AcmTrainState.create(start, null, null);
+    int gens = 0;
+    int pub = 0;
+    int nopub = 0;
+    int guard = 0;
+    while (guard++ < 200) {
+      AcmTrainPlan p = st.nextPlan();
+      check(p != null && !st.done(), "infinite generations do not mark done", st.describe());
+      boolean gen = st.onRound(p, false, synth(p));
+      if (gen) {
+        gens++;
+        if (st.consumeProgress()) pub++;
+        else nopub++;
+        if (gens >= 3) break;
+      }
+    }
+    check(gens >= 3 && !st.done() && st.nextPlan() != null, "infinite keeps planning after several generations",
+        st.describe());
+    check(pub >= 1, "first completed generation is progress", "pub=" + pub);
+    check(!st.consumeProgress(), "no extra publish without new progress", "");
+    Path world = tmp.resolve("progress-world");
+    Path dir = AcmTrainFiles.runDir(world, start.runId);
+    Path cur = AcmTrainFiles.writeProgress(world, dir, st);
+    Path snap = dir.resolve("g" + st.championGeneration() + ".tiers.json");
+    check(Files.isRegularFile(cur) && "train-current.tiers.json".equals(cur.getFileName().toString())
+        && Files.isRegularFile(snap)
+        && AcmTierBook.parse(new String(Files.readAllBytes(cur), StandardCharsets.UTF_8), AcmTierBook.SOURCE_TRAIN)
+            .has(AcmTier.ACE),
+        "progress writes train-current and gN snapshot", cur.toString());
+    check(!Files.isRegularFile(world.resolve(AcmTierBook.WORLD_RELATIVE)),
+        "progress does not overwrite user tiers.json", AcmTierBook.WORLD_RELATIVE);
+    st.stop("train stop");
+    check(st.nextPlan() == null && st.status().equals(AcmTrainState.STOPPED) && !st.done(),
+        "stop ends an infinite run", st.describe());
+    AcmTrainState ab = AcmTrainState.create(AcmTrainConfig.parse("start taov:a taov:b 1v1 2 4 3", "ab"), null, null);
+    int ag = 0;
+    while (ag++ < 80) {
+      AcmTrainPlan p = ab.nextPlan();
+      boolean gen = ab.onRound(p, true, null);
+      if (gen) break;
+    }
+    check(!ab.consumeProgress(), "ABORT-only generation is not progress", ab.describe());
+  }
+
   // ------------------------------------------------------------------ loop improves a synthetic objective
   static void evolutionImproves() {
     AcmTrainConfig cfg = AcmTrainConfig.parse("taov:a taov:b 1v1 12 2 8 3", "syn");
@@ -421,6 +681,12 @@ public final class AcmTrainHarness {
     AcmGenome g = AcmGenome.defaults().with(AcmGenome.CRANK_DEG, 33);
     AcmGenomes.assign(101L, g, Boolean.TRUE);
     AcmGenomes.assign(202L, null, Boolean.FALSE);
+    AcmGenomes.noteTactic(101L, AcmGenomes.TACTIC_YOYO);
+    AcmGenomes.noteTactic(101L, AcmGenomes.TACTIC_YOYO);
+    AcmGenomes.noteTactic(202L, AcmGenomes.TACTIC_LAG);
+    AcmGenomes.noteTactic(303L, AcmGenomes.TACTIC_SCISSORS);
+    check(AcmGenomes.yoyoTicksMatching(g) == 2 && AcmGenomes.lagTicks(202L) == 1 && AcmGenomes.scissorsTicks(303L) == 0,
+        "tactic ticks follow assigned ships and ignore unassigned", "");
     check(AcmGenomes.effective(101L, AcmTier.MIXED) == g && AcmGenomes.acmOverride(101L) == Boolean.TRUE,
         "bench side genome + ACM on assigned to blue ship", "");
     check(AcmGenomes.effective(202L, AcmTier.MIXED) == null && AcmGenomes.acmOverride(202L) == Boolean.FALSE,
@@ -431,7 +697,8 @@ public final class AcmTrainHarness {
     check(mb.genome(101L) == g && mb.persona(101L).aggression == g.get(AcmGenome.AGGRESSION), "maneuver brain uses the side genome", "");
     AcmGenomes.release(101L);
     AcmGenomes.release(202L);
-    check(AcmGenomes.effective(101L, AcmTier.MIXED) == null && AcmGenomes.acmOverride(202L) == null && AcmGenomes.assignedCount() == 0,
+    check(AcmGenomes.effective(101L, AcmTier.MIXED) == null && AcmGenomes.acmOverride(202L) == null && AcmGenomes.assignedCount() == 0
+        && AcmGenomes.yoyoTicksMatching(g) == 0 && AcmGenomes.yoyoTicks(101L) == 0,
         "mapping cleared after the round", "");
     check(mb.genome(101L) == null, "maneuver brain drops the genome once cleared (rebuilds persona)", "");
     AcmGenomes.assign(1L, g, Boolean.TRUE);
@@ -449,6 +716,9 @@ public final class AcmTrainHarness {
     StringBuilder log = new StringBuilder();
     AcmTierBook w = AcmTierBook.choose(world, jar, log);
     check(w != null && w.source.equals(AcmTierBook.SOURCE_WORLD), "tiers: world file wins over jar", w == null ? "null" : w.describe());
+    AcmTierBook tr = AcmTierBook.choose(world, jar, jar, log);
+    check(tr != null && tr.source.equals(AcmTierBook.SOURCE_TRAIN),
+        "tiers: train-current wins over world and jar", tr == null ? "null" : tr.describe());
     AcmTierBook j = AcmTierBook.choose(null, jar, log);
     check(j != null && j.source.equals(AcmTierBook.SOURCE_JAR) && j.tier(AcmTier.ACE).get(AcmGenome.CRANK_DEG) == 58,
         "tiers: jar used when no world file; missing tier -> nearest present", j == null ? "null" : j.describe());

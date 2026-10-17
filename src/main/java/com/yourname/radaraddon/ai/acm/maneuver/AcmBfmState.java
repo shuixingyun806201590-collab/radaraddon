@@ -16,6 +16,8 @@ public final class AcmBfmState {
 	public int switches;
 	/** 剪刀/急转当前侧。 */
 	public int side = 1;
+	/** 战术安全退出：下一拍滞回允许立刻离开当前牌。 */
+	public boolean forceLeave;
 
 	public long age(long tick) {
 		return tick - since;
