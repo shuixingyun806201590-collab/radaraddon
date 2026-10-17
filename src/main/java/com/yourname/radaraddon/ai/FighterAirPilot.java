@@ -1,6 +1,9 @@
 package com.yourname.radaraddon.ai;
 
 import com.yourname.radaraddon.IffRegistry;
+import com.yourname.radaraddon.ai.acm.AcmCommand;
+import com.yourname.radaraddon.ai.acm.AcmPilot;
+import com.yourname.radaraddon.ai.acm.AcmToggle;
 import com.yourname.radaraddon.RadarBand;
 import com.yourname.radaraddon.RadarRegistry;
 import com.yourname.radaraddon.bread.cannon.CountermeasureLauncherOps;
@@ -273,6 +276,10 @@ public final class FighterAirPilot {
 	private ServerLevel learnLevel;
 	private DsLearnLease learnLease;
 	private boolean learnRemoved;
+	/** PL-008 ACM brain adapter; only exists while /radar_acm is on and this aircraft flies air-to-air. */
+	private AcmPilot acm;
+	private int acmEligibleAt = Integer.MIN_VALUE;
+	private boolean acmEligible;
 
 	public void tick(ServerLevel sl, BlockPos worldPosition, Object ship, long myId) {
 		if (sl == null || worldPosition == null || myId == 0L) return;
@@ -313,6 +320,9 @@ public final class FighterAirPilot {
 			return;
 		}
 		if (tickComposed(sl, ship, worldPosition, myId)) {
+			return;
+		}
+		if (tickAcm(sl, ship, worldPosition, myId)) {
 			return;
 		}
 		refreshAim(sl);
@@ -3980,7 +3990,78 @@ public final class FighterAirPilot {
 		warnOn = true;
 	}
 
+	/**
+	 * PL-008 ACM hook (the only one). Off (default) or not an air-to-air airframe: returns false and the old
+	 * paths below run unchanged. On: fair perception + envelope fire control + missile defense decide, and this
+	 * class only applies the command (TAOV takeover, rack launch inside AcmPilot, dispensers, nose gun).
+	 */
+	private boolean tickAcm(ServerLevel sl, Object ship, BlockPos worldPosition, long myId) {
+		if (!AcmToggle.enabled(sl) || !acmEligible(sl, worldPosition, myId)) {
+			if (acm != null) {
+				acm.release(sl, worldPosition);
+				acm = null;
+			}
+			return false;
+		}
+		if (acm == null) {
+			acm = new AcmPilot(myId);
+			if (warnOn) {
+				AiLockWarnServer.pulse(sl, worldPosition, myId, targetShipId, null, 0, 1, false);
+				warnOn = false;
+			}
+		}
+		DsProgram prog = DsHooks.programOf(myId);
+		if (prog instanceof DsGraphProgram && tickCounter % 40 == 0) {
+			DsTaovTuneApply.apply(sl, myId, (DsGraphProgram) prog);
+		}
+		AcmCommand cmd = acm.tick(sl, worldPosition, ship, tickCounter, noseGun.ammoAvailable());
+		if (cmd == null) {
+			return true;
+		}
+		TaovAirFlightBridge.tickTakeover(sl, ship, cmd.dx, cmd.dy, cmd.dz, cmd.speed * 20.0);
+		if (cmd.decoy != AcmCommand.DECOY_NONE) {
+			dumpChaff(sl, ship, worldPosition);
+		}
+		if (acm.gunTarget() != 0L) {
+			double[] g = acm.gunAim();
+			Vec3 aim = new Vec3(g[0], g[1], g[2]);
+			noseGun.fireLearned(learnLease(sl, myId), sl, ship, myId, aim,
+					new Vec3(g[3] * 20.0, g[4] * 20.0, g[5] * 20.0), AiNoseGun.MIN_DOT);
+			noseGunPulse = true;
+			if (tickCounter % 10 == 0) {
+				AiGunStrafe.fire(sl, VS2ReflectionHelper.getShipyardAABB(ship), aim);
+			}
+		}
+		tickSonicBoom(sl, ship, worldPosition);
+		return true;
+	}
+
+	/** Air-to-air airframes only: not helicopters, AGM/heli graphs or pure bomber graphs. Cached 1 s. */
+	private boolean acmEligible(ServerLevel sl, BlockPos worldPosition, long myId) {
+		if (acmEligibleAt != Integer.MIN_VALUE && tickCounter - acmEligibleAt < 20 && tickCounter >= acmEligibleAt) {
+			return acmEligible;
+		}
+		acmEligibleAt = tickCounter;
+		boolean ok = !DsHeliAirframe.around(sl, worldPosition) && !DsHeliAirframe.aroundAgm(sl, worldPosition);
+		DsProgram prog = DsHooks.programOf(myId);
+		if (ok && prog instanceof DsGraphProgram) {
+			DsGraphProgram g = (DsGraphProgram) prog;
+			boolean air = DsGraphProgram.looksLikeBvr(g) || DsGraphProgram.looksLikeFox2(g);
+			if (DsGraphProgram.looksLikeHeliAgm(g) || DsGraphProgram.looksLikeHeliGun(g) || DsGraphProgram.looksLikeAgm(g)) {
+				ok = false;
+			} else if (!air && DsGraphProgram.looksLikeBomber(g)) {
+				ok = false;
+			}
+		}
+		acmEligible = ok;
+		return ok;
+	}
+
 	public void onRemoved(ServerLevel sl, BlockPos worldPosition) {
+		if (acm != null) {
+			acm.release(sl, worldPosition);
+			acm = null;
+		}
 		learnRemoved = true;
 		DsLearnPilot.retire(learnLease, learnLevel == null ? 0 : learnLevel.getGameTime());
 		if (sl != null && worldPosition != null) {
