@@ -82,6 +82,44 @@ public record BenchScenario(
                 spawnPerTick, jitterPos, jitterHeadingDeg, blue, red);
     }
 
+    /**
+     * 内联单位：null 的一侧照旧，非 null 的一侧换成给定单位（unitsUnset=false）。只这一次运行有效，不改资源文件。
+     */
+    public BenchScenario withUnits(List<BenchUnitSpec> blueUnits, List<BenchUnitSpec> redUnits) {
+        return new BenchScenario(id, version, dimension, rounds, seedBase, settleTicks, fightTicks,
+                spawnPerTick, jitterPos, jitterHeadingDeg, side(blue, blueUnits), side(red, redUnits));
+    }
+
+    /** 换 id / 交战拍数（训练：场景 id 用于输出文件名，交战拍数有上限）。 */
+    public BenchScenario withIdAndFight(String newId, int newFightTicks) {
+        if (newFightTicks < 1) throw new IllegalArgumentException("fightTicks must be >= 1");
+        return new BenchScenario(newId, version, dimension, rounds, seedBase, settleTicks, newFightTicks,
+                spawnPerTick, jitterPos, jitterHeadingDeg, blue, red);
+    }
+
+    /**
+     * {@code /radar_bench duel}：用本场景（s1_2v2_fighter）的几何与时长，两队各 perSide（1 或 2）架给定单位，
+     * id = duel_1v1 / duel_2v2。rounds/seed 为 null 时照本场景。
+     */
+    public BenchScenario duel(String blueUnit, String redUnit, int perSide, Integer newRounds, Long newSeed) {
+        if (perSide != 1 && perSide != 2) throw new IllegalArgumentException("perSide must be 1 or 2");
+        BenchScenario s = withUnits(List.of(new BenchUnitSpec(blueUnit, perSide)),
+                List.of(new BenchUnitSpec(redUnit, perSide)));
+        int r = newRounds != null ? newRounds : rounds;
+        long sd = newSeed != null ? newSeed : seedBase;
+        if (r < 1) throw new IllegalArgumentException("rounds must be >= 1");
+        return new BenchScenario("duel_" + perSide + "v" + perSide, version, dimension, r, sd, settleTicks,
+                fightTicks, spawnPerTick, jitterPos, jitterHeadingDeg, s.blue, s.red);
+    }
+
+    private static BenchSideSpec side(BenchSideSpec s, List<BenchUnitSpec> units) {
+        if (units == null) return s;
+        if (units.isEmpty()) throw new IllegalArgumentException("inline units empty for " + s.team());
+        return new BenchSideSpec(s.team(), s.iff(), s.ox(), s.oy(), s.oz(), s.headingDeg(), s.sx(), s.sy(), s.sz(),
+                List.copyOf(units), false, s.stayStatic(), s.ships(), s.shipsUnset(), s.requirePiloted(),
+                s.requireRadiating());
+    }
+
     public int craftCount() {
         return count(blue) + count(red);
     }

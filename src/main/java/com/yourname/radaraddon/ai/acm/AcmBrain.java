@@ -26,6 +26,8 @@ public final class AcmBrain {
 	public static final double WVR_RANGE = 1500.0;
 	public static final double GUN_RANGE = 250.0;
 	public static final double GUN_DOT = 0.96;
+	/** FCR-spiked and beyond this range (and not WVR): crank instead of pressing in. */
+	public static final double SPIKED_CRANK_RANGE = 2500.0;
 	public static final double ORBIT_RADIUS = 2500.0;
 	public static final long DEFEND_HOLD = 10L;
 	public static final long EXTEND_TICKS = 100L;
@@ -39,6 +41,8 @@ public final class AcmBrain {
 	private final AcmShotBook book = new AcmShotBook();
 	private final List<String> events = new ArrayList<>();
 	private double aggression = AcmFireControl.DEFAULT_AGGRESSION;
+	/** Tuned thresholds (AcmGenome); null = the constants above (pre-training behaviour). */
+	private AcmGenome genome;
 	private int mode = SEARCH;
 	private long target;
 	private boolean anchored;
@@ -75,6 +79,21 @@ public final class AcmBrain {
 
 	public double aggression() {
 		return aggression;
+	}
+
+	/** The adapter sets the aircraft's genome every tick (null = constants). */
+	public void genome(AcmGenome g) {
+		genome = g;
+	}
+
+	public AcmGenome genome() {
+		return genome;
+	}
+
+	/** Fire-control aggression after the genome's offset (equals {@link #aggression()} without a genome). */
+	public double fireAggression() {
+		if (genome == null) return aggression;
+		return AcmGeo.clamp(aggression + genome.get(AcmGenome.FIRE_AGGR_OFFSET), 0.0, 1.0);
 	}
 
 	public int mode() {
@@ -162,7 +181,7 @@ public final class AcmBrain {
 		if (in.threat.present) {
 			lastThreatTick = now;
 			cmd = defend(in, tgt);
-		} else if (defending && now - lastThreatTick <= DEFEND_HOLD) {
+		} else if (defending && now - lastThreatTick <= AcmGenome.ticks(genome, AcmGenome.DEFEND_HOLD, DEFEND_HOLD)) {
 			cmd = defend(in, tgt);
 		} else {
 			if (defending) afterDefense(in, tgt);
@@ -216,7 +235,9 @@ public final class AcmBrain {
 		defenseMode = c.mode;
 		int decoy = AcmCommand.DECOY_NONE;
 		if (c.decoy != AcmCommand.DECOY_NONE && decoysUsed < DECOY_BUDGET) {
-			long gap = c.mode == AcmDefense.BREAK ? DECOY_GAP_TERMINAL : DECOY_GAP;
+			long gap = c.mode == AcmDefense.BREAK
+					? AcmGenome.ticks(genome, AcmGenome.DECOY_GAP_TERMINAL, DECOY_GAP_TERMINAL)
+					: AcmGenome.ticks(genome, AcmGenome.DECOY_GAP, DECOY_GAP);
 			if (lastDecoy == Long.MIN_VALUE || now - lastDecoy >= gap) {
 				decoy = c.decoy;
 				decoysUsed++;
@@ -248,7 +269,7 @@ public final class AcmBrain {
 		double[] h = AcmGeo.horiz(-fx, -fz);
 		extendX = h[0];
 		extendZ = h[2];
-		extendUntil = self.tick + EXTEND_TICKS;
+		extendUntil = self.tick + AcmGenome.ticks(genome, AcmGenome.EXTEND_TICKS, EXTEND_TICKS);
 		event("extend");
 	}
 
@@ -297,7 +318,7 @@ public final class AcmBrain {
 			lockWanted = tgt.shipId;
 			return crank(self, tgt, "support");
 		}
-		boolean wvr = range <= WVR_RANGE && tgt.visual;
+		boolean wvr = range <= AcmGenome.value(genome, AcmGenome.WVR_RANGE, WVR_RANGE) && tgt.visual;
 		setMode(wvr ? WVR : INTERCEPT, self, String.format("r=%.0f", range));
 
 		// Lead pursuit on the estimated track.
@@ -310,7 +331,7 @@ public final class AcmBrain {
 		double[] d = AcmGeo.norm(ax - self.x, ay - self.y, az - self.z);
 		double speed = range > 3000.0 ? SPEED_FAST : (wvr ? SPEED_TURN : SPEED_CRUISE);
 		AcmCommand proposed = new AcmCommand(d[0], d[1], d[2], speed, false, 0L, 0, wvr ? "wvr" : "intercept");
-		if (in.spiked && !wvr && range > 2500.0) {
+		if (in.spiked && !wvr && range > AcmGenome.value(genome, AcmGenome.SPIKED_CRANK_RANGE, SPIKED_CRANK_RANGE)) {
 			proposed = crank(self, tgt, "spiked-crank");
 		}
 
@@ -319,7 +340,7 @@ public final class AcmBrain {
 		double off = Math.toDegrees(Math.acos(AcmGeo.clamp(AcmGeo.noseDot(self, tgt.x, tgt.y, tgt.z), -1.0, 1.0)));
 		AcmFireInput fin = new AcmFireInput(now, tgt.shipId, range, AcmFireControl.aspectDeg(tgt, self.x, self.y, self.z),
 				tgt.speed(), tgt.y - self.y, off, tgt.visual, in.lockedTarget == tgt.shipId, tgt.uncertainty, self.speed,
-				aggression, usable);
+				fireAggression(), usable);
 		AcmFireDecision dec = AcmFireControl.decide(fin, in.wez, book, in.specs);
 		lastDecision = dec;
 		if (dec.fire) {
@@ -363,7 +384,7 @@ public final class AcmBrain {
 			double cross = self.nx * lz - self.nz * lx;
 			crankSide = cross >= 0.0 ? -1 : 1;
 		}
-		double[] h = AcmGeo.rotateY(lx, lz, crankSide * CRANK_DEG);
+		double[] h = AcmGeo.rotateY(lx, lz, crankSide * AcmGenome.value(genome, AcmGenome.CRANK_DEG, CRANK_DEG));
 		double dy = AcmGeo.slopeTo(self.y, Math.max(tgt.y, self.groundY + CRUISE_AGL * 0.6), 400.0, -0.2, 0.2);
 		double[] d = AcmGeo.withSlope(h[0], h[2], dy);
 		return new AcmCommand(d[0], d[1], d[2], 2.6, false, 0L, 0, label);

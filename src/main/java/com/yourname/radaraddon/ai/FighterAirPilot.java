@@ -4574,7 +4574,7 @@ public final class FighterAirPilot {
 	 * class only applies the command (TAOV takeover, rack launch inside AcmPilot, dispensers, nose gun).
 	 */
 	private boolean tickAcm(ServerLevel sl, Object ship, BlockPos worldPosition, long myId) {
-		if (!AcmToggle.enabled(sl) || !acmEligible(sl, worldPosition, myId)) {
+		if (!AcmToggle.enabled(sl, myId) || !acmEligible(sl, worldPosition, myId)) {
 			if (acm != null) {
 				acm.release(sl, worldPosition);
 				acm = null;

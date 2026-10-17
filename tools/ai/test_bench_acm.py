@@ -576,6 +576,13 @@ def write_tree(tmp: Path, mutate=None, stubs=False, hooks=False, runner=False):
         shutil.copy2(BENCH / 'BenchAcmHooks.java', pkg / 'BenchAcmHooks.java')
     if runner:
         shutil.copy2(BENCH / 'BenchRunner.java', pkg / 'BenchRunner.java')
+        # ACM 训练驱动（BenchRoundDriver/Plan）与它登记的纯 ACM 参数行类
+        for name in ('BenchRoundDriver.java', 'BenchRoundPlan.java'):
+            shutil.copy2(BENCH / name, pkg / name)
+        acm = src / 'com/yourname/radaraddon/ai/acm'
+        acm.mkdir(parents=True, exist_ok=True)
+        for name in ('AcmGenome.java', 'AcmGenomes.java', 'AcmTierBook.java', 'AcmJson.java', 'AcmTier.java'):
+            shutil.copy2(SRC / 'ai/acm' / name, acm / name)
     if mutate is not None:
         name, old, new = mutate
         text = (pkg / name).read_text(encoding='utf-8')

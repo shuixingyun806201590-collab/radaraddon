@@ -1,5 +1,7 @@
 package com.yourname.radaraddon.ai.acm.maneuver;
 
+import com.yourname.radaraddon.ai.acm.AcmGenome;
+
 /**
  * 大脑里每架机的私有记忆：性格、反应缓冲、能量账、BFM/BVR 状态。不存档（种子可复现）。
  * 顶层类，勿写内部类型。
@@ -22,11 +24,18 @@ public final class AcmPilotMemory {
 	public AcmVec prevTargetVel;
 	public long prevTargetId;
 	public long prevTargetTick = Long.MIN_VALUE;
+	/** 该机生效的参数行（基准分配或难度档 tiers.json）；null = 常量 + 按船号生成的性格（训练前行为）。 */
+	public final AcmGenome genome;
 
 	public AcmPilotMemory(long shipId, AcmPersona persona, AcmEnergy energy) {
+		this(shipId, persona, energy, null);
+	}
+
+	public AcmPilotMemory(long shipId, AcmPersona persona, AcmEnergy energy, AcmGenome genome) {
 		this.shipId = shipId;
 		this.persona = persona;
 		this.energy = energy;
 		this.reaction = new AcmReaction(persona.reactionTicks);
+		this.genome = genome;
 	}
 }

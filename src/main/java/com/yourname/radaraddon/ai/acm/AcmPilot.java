@@ -28,7 +28,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * TaovAirFlightBridge.tickTakeover, decoys via its real rack dispensers, nose gun via its gun). Never spawns munitions.
  * <ul>
  *   <li>Installs the A3/A4 maneuver brain (idempotent) and gives it the server difficulty tier; the pilot persona
- *   (ship id + tier) also sets this aircraft's fire-control aggression (AcmFireControl.personaAggression).</li>
+ *   (ship id + tier) also sets this aircraft's fire-control aggression (AcmFireControl.personaAggression).
+ *   When a genome is active for this ship (AcmGenomes: bench side assignment, else tiers.json tier) the persona
+ *   comes from it and its thresholds go to the brain / threat picture; otherwise the constants apply.</li>
  *   <li>Energy is binding: every tick the maneuver layer's energy account is stepped (hook or
  *   {@link AcmManeuverBrain#account}) and its allowed turn rate is written into TAOV ai_flight omega
  *   (DsTaovTuneApply.writeTurnOmega, AcmTurnLimit mapping); {@link #release} puts the airframe's omega back.</li>
@@ -109,6 +111,10 @@ public final class AcmPilot {
 		if (tickCounter % AIRFRAME_EVERY == 0 || !Double.isFinite(airframeYawDeg)) refreshAirframe();
 		AcmPersona persona = maneuver.persona(myId);
 		brain.aggression(AcmFireControl.personaAggression(AcmToggle.aggression(), persona.aggression));
+		// Tuned thresholds of this aircraft (bench side genome / tiers.json tier; null = constants).
+		AcmGenome genome = maneuver.genome(myId);
+		brain.genome(genome);
+		threat.genome(genome);
 		if (tickCounter % LOADOUT_EVERY == 0 || loadout == AcmLoadout.EMPTY) {
 			loadout = AcmRacks.loadout(sl, myId, gun);
 		}
@@ -245,7 +251,7 @@ public final class AcmPilot {
 			notes.add(String.format("energy v=%.1fb/s turn=%.2f/%.2fdeg/t omega=%.2f/%.2f tier=%s skill=%.2f react=%d aggr=%.2f fireAggr=%.2f mode=%s",
 					m.state.speed, m.state.maxTurnDeg, m.energy.rMax, lastYawOmega, lastPitchOmega,
 					AcmTier.name(persona.tier), persona.skill, persona.reactionTicks, persona.aggression,
-					brain.aggression(), label));
+					brain.fireAggression(), label));
 		}
 	}
 

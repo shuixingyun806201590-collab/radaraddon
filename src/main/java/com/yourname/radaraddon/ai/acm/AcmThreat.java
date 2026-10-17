@@ -32,6 +32,15 @@ public final class AcmThreat {
 	private boolean dragDefeats;
 	private int threatKind = AcmKinds.NONE;
 	private AcmThreatView last = AcmThreatView.NONE;
+	/** BREAK switch thresholds: the constants, or the aircraft's AcmGenome (set by the adapter each tick). */
+	private double terminalTicks = TERMINAL_TICKS;
+	private double terminalRange = TERMINAL_RANGE;
+
+	/** Tuned defense switch thresholds; null puts the constants back. */
+	public void genome(AcmGenome g) {
+		terminalTicks = AcmGenome.value(g, AcmGenome.TERMINAL_TICKS, TERMINAL_TICKS);
+		terminalRange = AcmGenome.value(g, AcmGenome.TERMINAL_RANGE, TERMINAL_RANGE);
+	}
 
 	public AcmThreat() {
 		for (int k = 0; k < AcmKinds.COUNT; k++) specs[k] = AcmMissileSpec.defaults(k);
@@ -170,7 +179,7 @@ public final class AcmThreat {
 			double flown = AcmMissileModel.flown(s, mage, ASSUMED_V0, 0.0, my);
 			double ttg = AcmMissileModel.timeToGo(s, mage, t.speed(), range, away, my, flown);
 			double ttgRun = AcmMissileModel.timeToGo(s, mage, t.speed(), range, Math.max(away, maxRun), my, flown);
-			boolean terminal = ttg <= TERMINAL_TICKS || range <= TERMINAL_RANGE;
+			boolean terminal = ttg <= terminalTicks || range <= terminalRange;
 			boolean better = ttg < bestTtg || (ttg == bestTtg && range < bestRange);
 			if (best == null || better) {
 				best = new AcmThreatView(true, ux, uy, uz, range, ttg, AcmKinds.radar(t.kind), terminal, true);

@@ -1,6 +1,7 @@
 """PL-008 A3+A4: compile the real ACM maneuver classes against the REAL contract classes from ai/acm and check
 energy, geometry, BFM selection, hysteresis, personas, reaction delay, threat pass-through,
-a point-mass duel simulator against a naive pure-pursuit baseline, and two-ship deconfliction.
+a point-mass duel simulator against a naive pure-pursuit baseline (tools/ai/acm/AcmDuelSim.java, shared with
+tools/ai/acm_train_offline.py), and two-ship deconfliction.
 Mutation demos (energy bleed off, hysteresis off, same split side, reaction off) must fail.
 
 Contract units (AcmUnits): speeds/velocities in AcmSelf/AcmContact/AcmCommand are blocks/TICK. The harness
@@ -37,7 +38,9 @@ def tool(name: str) -> str:
 PKG = ROOT / 'src/main/java/com/yourname/radaraddon/ai/acm/maneuver'
 REAL = sorted(PKG.glob('*.java'))
 CONTRACT_DIR = ROOT / 'src/main/java/com/yourname/radaraddon/ai/acm'
-CONTRACT = ['AcmSelf', 'AcmContact', 'AcmThreatView', 'AcmCommand', 'AcmManeuverHook', 'AcmManeuvers', 'AcmUnits']
+CONTRACT = ['AcmSelf', 'AcmContact', 'AcmThreatView', 'AcmCommand', 'AcmManeuverHook', 'AcmManeuvers', 'AcmUnits',
+            # ACM training: genome lookup used by AcmPersona / AcmManeuverBrain (null = constants).
+            'AcmGenome', 'AcmGenomes', 'AcmTierBook', 'AcmJson', 'AcmTier']
 
 HARNESS = r'''
 import com.yourname.radaraddon.ai.acm.AcmCommand;
@@ -269,37 +272,18 @@ public final class AcmA3A4Harness {
     AcmManeuvers.set(null);
   }
 
-  // ---------------- duel simulator ----------------
-  static double czRange = 300;
-
+  // ---------------- duel simulator (tools/ai/acm/AcmDuelSim.java, shared with acm_train_offline.py) ----------------
   static void duels() {
     int n = 40, wins = 0, losses = 0, ties = 0, crashA = 0, crashB = 0;
     long czA = 0, czB = 0, ticks = 0; double spdA = 0, spdB = 0; long spdN = 0;
     double minSpdA = 1e9;
     for (int seed = 0; seed < n; seed++) {
-      Random rnd = new Random(seed * 7919L + 13L);
-      AcmManeuverBrain brain = new AcmManeuverBrain();
-      double alt = 220 + rnd.nextDouble() * 80;
-      SimCraft a = new SimCraft(1000L + seed * 7L, 1, new AcmVec(0, alt, 0), new AcmVec(0, 0, 1).rotateY(rnd.nextDouble() * 360), 50);
-      double brg = rnd.nextDouble() * 360, dist = 600 + rnd.nextDouble() * 900;
-      AcmVec bp = new AcmVec(0, 220 + rnd.nextDouble() * 80, 0).add(new AcmVec(0, 0, dist).rotateY(brg));
-      SimCraft b = new SimCraft(5L, 2, bp, new AcmVec(0, 0, 1).rotateY(rnd.nextDouble() * 360), 50);
-      int ca = 0, cb = 0;
-      for (int t = 0; t < 1200; t++) {
-        AcmCommand cmd = brain.maneuver(a.self(t), b.contact(t), null, NO_THREAT, a.pursuit(b, 52, t));
-        AcmCommand base = b.pursuit(a, 58, t);
-        a.step(new AcmVec(cmd.dx, cmd.dy, cmd.dz), cmd.speed);
-        b.step(new AcmVec(base.dx, base.dy, base.dz), base.speed);
-        if (AcmGeometry.inControlZone(a.pos, a.nose, b.pos, b.nose)) ca++;
-        if (AcmGeometry.inControlZone(b.pos, b.nose, a.pos, a.nose)) cb++;
-        spdA += a.st.speed; spdB += b.st.speed; spdN++;
-        minSpdA = Math.min(minSpdA, a.st.speed);
-        ticks++;
-        if (a.pos.y < 2) { crashA++; break; }
-        if (b.pos.y < 2) { crashB++; break; }
-      }
-      czA += ca; czB += cb;
-      if (ca > cb) wins++; else if (ca < cb) losses++; else ties++;
+      DuelResult r = AcmDuelSim.duel(seed, null, false, null, false);
+      czA += r.czA; czB += r.czB; ticks += r.ticks;
+      spdA += r.spdA; spdB += r.spdB; spdN += r.spdN;
+      minSpdA = Math.min(minSpdA, r.minSpdA);
+      crashA += r.crashA; crashB += r.crashB;
+      if (r.czA > r.czB) wins++; else if (r.czA < r.czB) losses++; else ties++;
     }
     System.out.println("duel acm-vs-pure: wins " + wins + " losses " + losses + " ties " + ties
         + " czShareAcm " + (double) czA / ticks + " czSharePure " + (double) czB / ticks
@@ -345,42 +329,6 @@ public final class AcmA3A4Harness {
   }
 }
 
-final class SimCraft {
-  final long id; final int team; AcmVec pos; AcmVec nose; final AcmEnergy en = AcmEnergy.fighter(); final AcmEnergyState st;
-
-  SimCraft(long id, int team, AcmVec pos, AcmVec nose, double speed) {
-    this.id = id; this.team = team; this.pos = pos; this.nose = nose.norm(); this.st = new AcmEnergyState(speed);
-  }
-
-  /** Contract edge: physics state is blocks/second, AcmSelf/AcmContact carry blocks/tick. */
-  AcmSelf self(long t) {
-    AcmVec v = nose.scale(st.speed / 20.0);
-    return new AcmSelf(pos.x, pos.y, pos.z, v.x, v.y, v.z, nose.x, nose.y, nose.z, st.speed / 20.0, 0.0, t, id, team);
-  }
-
-  AcmContact contact(long t) {
-    AcmVec v = nose.scale(st.speed / 20.0);
-    return new AcmContact(id, pos.x, pos.y, pos.z, v.x, v.y, v.z, nose.x, nose.y, nose.z, 0.0, true, true, false, t);
-  }
-
-  /** Naive baseline: point the nose straight at the target, constant throttle (speed given in blocks/second). */
-  AcmCommand pursuit(SimCraft other, double speedBps, long t) {
-    AcmVec d = other.pos.sub(pos).norm(nose);
-    return new AcmCommand(d.x, d.y, d.z, speedBps / 20.0, false, 0L, 0, "pure");
-  }
-
-  /** Point-mass physics: TAOV turns at the energy-limited rate, energy model sets speed. throttle = contract blocks/tick. */
-  void step(AcmVec dir, double throttleBpt) {
-    double throttle = throttleBpt * 20.0;
-    double maxT = en.maxTurnRateDeg(st.speed);
-    AcmVec next = AcmGeometry.rotateToward(nose, en.limitPitch(dir, st.speed), maxT, null);
-    double turn = AcmVec.angleDeg(nose, next);
-    double climb = next.y * st.speed / 20.0;
-    en.step(st, turn, climb, 1.0, throttle);
-    nose = next;
-    pos = pos.addScaled(nose, st.speed / 20.0);
-  }
-}
 '''
 
 
@@ -403,6 +351,14 @@ def run_java(overrides=None) -> subprocess.CompletedProcess:
             copy.parent.mkdir(parents=True, exist_ok=True)
             copy.write_text(text, encoding='utf-8')
             sources.append(copy)
+        for rel in ('ai/acm/train/AcmRoundResult.java',):
+            copy = src / 'com/yourname/radaraddon' / rel
+            copy.parent.mkdir(parents=True, exist_ok=True)
+            copy.write_text((ROOT / 'src/main/java/com/yourname/radaraddon' / rel).read_text(encoding='utf-8'), encoding='utf-8')
+            sources.append(copy)
+        sim = src / 'AcmDuelSim.java'
+        sim.write_text((ROOT / 'tools/ai/acm/AcmDuelSim.java').read_text(encoding='utf-8'), encoding='utf-8')
+        sources.append(sim)
         harness = src / 'AcmA3A4Harness.java'
         harness.write_text(HARNESS, encoding='utf-8')
         sources.append(harness)
