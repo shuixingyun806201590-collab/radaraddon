@@ -577,7 +577,7 @@ public final class DsFireGate {
 		}
 		// #region agent log
 		try {
-			java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
+			if (com.yourname.radaraddon.debug.DebugProbe.ON) java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
 					"{\"sessionId\":\"a1aecd\",\"hypothesisId\":\"P0\",\"runId\":\"land-probe\",\"location\":\"DsFireGate.tryAiAirMine\",\"message\":\"drop-geom\",\"data\":{\"ok\":"
 							+ ok + ",\"leadX\":" + ax + ",\"leadZ\":" + az + ",\"y\":" + planeY + ",\"planeX\":"
 							+ planeX + ",\"planeZ\":" + planeZ + ",\"tgtX\":" + tgtX + ",\"tgtZ\":" + tgtZ
@@ -591,7 +591,7 @@ public final class DsFireGate {
 		// #endregion
 		// #region agent log
 		try {
-			java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
+			if (com.yourname.radaraddon.debug.DebugProbe.ON) java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
 					"{\"sessionId\":\"a1aecd\",\"hypothesisId\":\"M4\",\"runId\":\"post-fix\",\"location\":\"DsFireGate.tryAiAirMine\",\"message\":\"drop-y\",\"data\":{\"ok\":"
 							+ ok + ",\"x\":" + pos.x + ",\"y\":" + pos.y + ",\"z\":" + pos.z
 							+ "},\"timestamp\":" + System.currentTimeMillis() + "}\n",
@@ -602,7 +602,7 @@ public final class DsFireGate {
 		// #endregion
 		// #region agent log
 		try {
-			java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
+			if (com.yourname.radaraddon.debug.DebugProbe.ON) java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
 					"{\"sessionId\":\"a1aecd\",\"hypothesisId\":\"M1\",\"runId\":\"mk62\",\"location\":\"DsFireGate.tryAiAirMine\",\"message\":\"drop\",\"data\":{\"ok\":"
 							+ ok + ",\"x\":" + pos.x + ",\"z\":" + pos.z
 							+ "},\"timestamp\":" + System.currentTimeMillis() + "}\n",
@@ -619,7 +619,7 @@ public final class DsFireGate {
 		boolean virt = !rack && spawnArm(level, brainPos, preferShipId, emitter);
 		// #region agent log
 		try {
-			java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
+			if (com.yourname.radaraddon.debug.DebugProbe.ON) java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
 					"{\"sessionId\":\"a1aecd\",\"hypothesisId\":\"D\",\"location\":\"DsFireGate.tryAiArm\",\"message\":\"gate\",\"data\":{\"rack\":"
 							+ rack + ",\"virt\":" + virt + ",\"tgt\":" + preferShipId
 							+ "},\"timestamp\":" + System.currentTimeMillis() + "}\n",
@@ -667,7 +667,7 @@ public final class DsFireGate {
 			}
 			// #region agent log
 			try {
-				java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
+				if (com.yourname.radaraddon.debug.DebugProbe.ON) java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
 						"{\"sessionId\":\"a1aecd\",\"hypothesisId\":\"A1\",\"location\":\"DsFireGate.spawnArm\",\"message\":\"shot\",\"data\":{\"ship\":"
 								+ id + ",\"tgt\":" + preferShipId + ",\"eid\":" + spawned.getId()
 								+ "},\"timestamp\":" + System.currentTimeMillis() + "}\n",
@@ -680,7 +680,7 @@ public final class DsFireGate {
 		} catch (Throwable fail) {
 			// #region agent log
 			try {
-				java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
+				if (com.yourname.radaraddon.debug.DebugProbe.ON) java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
 						"{\"sessionId\":\"a1aecd\",\"hypothesisId\":\"E\",\"location\":\"DsFireGate.spawnArm\",\"message\":\"fail\",\"data\":{\"err\":\""
 								+ String.valueOf(fail.getClass().getSimpleName()) + "\"},\"timestamp\":"
 								+ System.currentTimeMillis() + "}\n",

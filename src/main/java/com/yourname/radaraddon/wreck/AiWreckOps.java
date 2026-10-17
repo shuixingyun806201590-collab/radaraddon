@@ -56,6 +56,12 @@ public final class AiWreckOps {
 	public static final int MAX_SITES = 16;
 	public static final int PLACE_PER_TICK = 256;
 	public static final int SWEEP_PER_TICK = 512;
+	/** Cells looked at per tick, loaded or not: unloaded cells used to cost a full list scan every tick. */
+	public static final int SWEEP_SCAN_PER_TICK = 2048;
+	/** Rotating site cursor so a big unloaded site does not starve the others. */
+	private static int sweepCursor = Integer.MAX_VALUE;
+	/** Rotating cell cursor inside a site, so a run of unloaded cells cannot hide the loaded ones. */
+	private static int cellCursor = Integer.MAX_VALUE;
 	public static final long LIFE_TICKS = 144000L;
 	private static final long RECENT_TICKS = 400L;
 	private static final long WORLD_LIMIT = 10_000_000L;
@@ -401,8 +407,15 @@ public final class AiWreckOps {
 		long now = server.overworld().getGameTime();
 		AiWreckSavedData data = AiWreckSavedData.get(server);
 		int budget = SWEEP_PER_TICK;
+		int scans = SWEEP_SCAN_PER_TICK;
 		boolean dirty = false;
-		for (int s = data.sites.size() - 1; s >= 0 && budget > 0; s--) {
+		int n = data.sites.size();
+		if (n == 0) return;
+		int start = Math.floorMod(sweepCursor, n);
+		for (int k = 0; k < n && budget > 0 && scans > 0; k++) {
+			int s = Math.floorMod(start - k, n);
+			if (s >= data.sites.size()) continue;
+			sweepCursor = s - 1;
 			AiWreckSite site = data.sites.get(s);
 			if (site.pos.isEmpty() && !site.placing) {
 				data.sites.remove(s);
@@ -413,7 +426,13 @@ public final class AiWreckOps {
 			ServerLevel level = levelOf(server, site.dim);
 			if (level == null) continue;
 			if (VS2ReflectionHelper.isLiveMinecraftLevel(level)) AiWreckFish.dismiss(level, site);
-			for (int i = site.pos.size() - 1; i >= 0 && budget > 0; i--) {
+			int size = site.pos.size();
+			int off = size == 0 ? 0 : Math.floorMod(cellCursor, size);
+			for (int j = 0; j < size && budget > 0; j++) {
+				if (--scans <= 0) break;
+				int i = Math.floorMod(off - j, size);
+				if (i >= site.pos.size()) continue;
+				cellCursor = i - 1;
 				long packed = site.pos.getLong(i);
 				BlockPos pos = BlockPos.of(packed);
 				if (!level.isLoaded(pos)) continue;

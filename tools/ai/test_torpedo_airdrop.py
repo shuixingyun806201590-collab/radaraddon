@@ -279,7 +279,8 @@ stub(B + 'munitions/WeaponSpectacle', '''public class WeaponSpectacle { public s
 stub(B + 'munitions/WeaponFxGate', 'public class WeaponFxGate { public static boolean skipForeign(net.minecraft.world.entity.Entity e){return false;} }')
 stub(B + 'sonar/SonarHoming', '''public class SonarHoming { public static final String NBT_SHIP="sonar_lock_ship"; public static int aims;
   public static void stamp(net.minecraft.world.entity.Entity e,net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){}
-  public static boolean maintainAim(net.minecraft.world.entity.Entity e,net.minecraft.server.level.ServerLevel l){aims++;return true;} }''')
+  public static boolean maintainAim(net.minecraft.world.entity.Entity e,net.minecraft.server.level.ServerLevel l){aims++;return true;}
+  public static boolean stampShip(net.minecraft.world.entity.Entity e,net.minecraft.server.level.ServerLevel l,long ship){return true;} }''')
 stub(B + 'vs2/VS2ReflectionHelper', '''import net.minecraft.world.phys.*;
 public class VS2ReflectionHelper { public static Object managing; public static Vec3 pointVel=new Vec3(0,0,0);
   public static final java.util.Map<Long,Object> byId=new java.util.HashMap<>(); public static final java.util.Map<Object,AABB> boxes=new java.util.HashMap<>();

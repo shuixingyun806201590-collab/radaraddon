@@ -2474,18 +2474,16 @@ public class VS2ReflectionHelper {
     }
 
     /** 客户端优先 renderTransform，保证跟画面同步 */
+    private static final ClassValue<java.lang.reflect.Method> RENDER_TRANSFORM = new RenderTransformLookup();
+
     public static Object resolveShipTransform(Object ship) {
         if (ship == null) return null;
+        // Per ship class: VS hands out several ship classes, and a Method cached from the first one threw
+        // IllegalArgumentException (receiver check) on every call for the others (spark 2026-10-17).
         try {
-            if (m_getRenderTransform == null) {
-                try {
-                    m_getRenderTransform = ship.getClass().getMethod("getRenderTransform");
-                } catch (NoSuchMethodException e) {
-                    m_getRenderTransform = null;
-                }
-            }
-            if (m_getRenderTransform != null) {
-                Object t = m_getRenderTransform.invoke(ship);
+            java.lang.reflect.Method render = RENDER_TRANSFORM.get(ship.getClass());
+            if (render != null) {
+                Object t = render.invoke(ship);
                 if (t != null) return t;
             }
         } catch (Throwable ignored) {}

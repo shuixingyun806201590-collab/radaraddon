@@ -48,7 +48,7 @@ public class FleetCruisemissileEntity extends CruisemissiletansheEntity {
      if(round()==FleetRound.KH58){
       // #region agent log
       try{
-       java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
+       if (com.yourname.radaraddon.debug.DebugProbe.ON) java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
         "{\"sessionId\":\"a1aecd\",\"hypothesisId\":\"K1\",\"runId\":\"post-fix\",\"location\":\"FleetCruisemissileEntity.burst\",\"message\":\"kh58-hangdan\",\"data\":{\"x\":"
          +p.x+",\"y\":"+p.y+",\"z\":"+p.z+"},\"timestamp\":"+System.currentTimeMillis()+"}\n",
         java.nio.charset.StandardCharsets.UTF_8,

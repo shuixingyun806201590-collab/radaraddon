@@ -1207,7 +1207,7 @@ public final class FighterAirPilot {
 					emit = -1; // debug only: the AI must not read the world emitter table
 				} catch (Throwable ignoredEmit) {
 				}
-				java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
+				if (com.yourname.radaraddon.debug.DebugProbe.ON) java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
 						"{\"sessionId\":\"a1aecd\",\"hypothesisId\":\"A\",\"location\":\"FighterAirPilot.refreshGraph\",\"message\":\"state\",\"data\":{\"arm\":"
 								+ graphArm + ",\"mine\":" + graphMine + ",\"agm\":" + graphAgm + ",\"wep\":"
 								+ wepKind + ",\"rad\":" + armRadiating + ",\"gnd\":" + armGround + ",\"kind\":\""
@@ -1525,7 +1525,7 @@ public final class FighterAirPilot {
 					+ ",\"guided\":" + guided + ",\"sid\":" + targetShipId + ",\"reg\":"
 					+ (guided && targetShipId != 0L) + "},\"timestamp\":" + now
 					+ ",\"runId\":\"fox-guide\"}\n";
-			java.nio.file.Files.write(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
+			if (com.yourname.radaraddon.debug.DebugProbe.ON) java.nio.file.Files.write(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
 					line.getBytes(java.nio.charset.StandardCharsets.UTF_8),
 					java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
 		} catch (Throwable ignored) {
@@ -3312,7 +3312,7 @@ public final class FighterAirPilot {
 			// #region agent log
 			if ((tickCounter % 20) == 0) {
 				try {
-					java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
+					if (com.yourname.radaraddon.debug.DebugProbe.ON) java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
 							"{\"sessionId\":\"a1aecd\",\"hypothesisId\":\"B\",\"location\":\"FighterAirPilot.fireArm\",\"message\":\"loiter\",\"data\":{\"ship\":"
 									+ myId + ",\"tgt\":" + targetShipId + "},\"timestamp\":"
 									+ System.currentTimeMillis() + "}\n",
@@ -3328,7 +3328,7 @@ public final class FighterAirPilot {
 			// #region agent log
 			if ((tickCounter % 20) == 0) {
 				try {
-					java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
+					if (com.yourname.radaraddon.debug.DebugProbe.ON) java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
 							"{\"sessionId\":\"a1aecd\",\"hypothesisId\":\"C\",\"location\":\"FighterAirPilot.fireArm\",\"message\":\"spent\",\"data\":{\"ship\":"
 									+ myId + "},\"timestamp\":" + System.currentTimeMillis() + "}\n",
 							java.nio.charset.StandardCharsets.UTF_8,
@@ -3351,7 +3351,7 @@ public final class FighterAirPilot {
 			// #region agent log
 			if ((tickCounter % 20) == 0) {
 				try {
-					java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
+					if (com.yourname.radaraddon.debug.DebugProbe.ON) java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
 							"{\"sessionId\":\"a1aecd\",\"hypothesisId\":\"C\",\"location\":\"FighterAirPilot.fireArm\",\"message\":\"geom\",\"data\":{\"r\":"
 									+ Math.round(fireR) + ",\"nose\":" + Math.round(fireNose * 100.0)
 									+ "},\"timestamp\":" + System.currentTimeMillis() + "}\n",
@@ -3366,7 +3366,7 @@ public final class FighterAirPilot {
 		if (!DsFireGate.tryAiArm(sl, worldPosition, targetShipId > 0L ? targetShipId : 0L, armEmitter)) {
 			// #region agent log
 			try {
-				java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
+				if (com.yourname.radaraddon.debug.DebugProbe.ON) java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
 						"{\"sessionId\":\"a1aecd\",\"hypothesisId\":\"D\",\"location\":\"FighterAirPilot.fireArm\",\"message\":\"spawnFail\",\"data\":{\"tgt\":"
 								+ targetShipId + "},\"timestamp\":" + System.currentTimeMillis() + "}\n",
 						java.nio.charset.StandardCharsets.UTF_8,
@@ -3407,7 +3407,7 @@ public final class FighterAirPilot {
 			// #region agent log
 			if ((tickCounter % 20) == 0) {
 				try {
-					java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
+					if (com.yourname.radaraddon.debug.DebugProbe.ON) java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
 							"{\"sessionId\":\"a1aecd\",\"hypothesisId\":\"P2\",\"runId\":\"from-plane\",\"location\":\"FighterAirPilot.dropMines\",\"message\":\"ballistic-wait\",\"data\":{\"r\":"
 									+ Math.round(own == null ? -1.0 : Math.hypot(tx - own.x, tz - own.z))
 									+ ",\"left\":" + bombSalvoLeft
@@ -4419,7 +4419,7 @@ public final class FighterAirPilot {
 					String line = "{\"sessionId\":\"a1aecd\",\"hypothesisId\":\"G2\",\"location\":\"FighterAirPilot.fireChaff\",\"message\":\"drop\",\"data\":{\"n\":"
 							+ chaffPos.size() + ",\"left\":" + chaffLeft
 							+ "},\"timestamp\":" + now + ",\"runId\":\"fox-guide\"}\n";
-					java.nio.file.Files.write(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
+					if (com.yourname.radaraddon.debug.DebugProbe.ON) java.nio.file.Files.write(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
 							line.getBytes(java.nio.charset.StandardCharsets.UTF_8),
 							java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
 				}

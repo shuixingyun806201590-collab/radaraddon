@@ -17,7 +17,7 @@ public final class FoxGuideLog {
 					+ "\",\"location\":\"" + location + "\",\"message\":\"" + message
 					+ "\",\"data\":" + dataJson + ",\"timestamp\":" + System.currentTimeMillis()
 					+ ",\"runId\":\"fox-maneuver\"}\n";
-			Files.write(Path.of("D:/5/debug-a1aecd.log"), line.getBytes(StandardCharsets.UTF_8),
+			if (com.yourname.radaraddon.debug.DebugProbe.ON) Files.write(Path.of("D:/5/debug-a1aecd.log"), line.getBytes(StandardCharsets.UTF_8),
 					StandardOpenOption.CREATE, StandardOpenOption.APPEND);
 		} catch (Throwable ignored) {
 		}

@@ -171,6 +171,20 @@ public final class MissileBurnout {
         return engineOn(e);
     }
 
+    /**
+     * Read-only exhaust visibility for publishers outside the missile's own tick (trail packets): no state
+     * advance, no world reads — only the burnout NBT and the entity's cached water flags. The full
+     * {@link #showExhaust} ticks the burnout state and can touch the world, which from a publisher loop
+     * forced synchronous chunk loads for missiles in not-yet-loaded chunks (spark 2026-10-17).
+     */
+    public static boolean exhaustVisible(Entity e) {
+        if (e == null) return false;
+        if (!applies(e) && !waterApplies(e)) return true;
+        if (drowned(e) || inWetAscent(e) || submerged(e)) return false;
+        if (AamDropSafe.inFreefall(e) || AamDropSafe.isDud(e) || BombDropSafe.suppressGuidance(e)) return false;
+        return engineOn(e);
+    }
+
     public static double turnScale(Entity e) {
         tick(e);
         if (drowned(e) || (submerged(e) && !inWetAscent(e))) return WATER_TURN;
@@ -338,7 +352,8 @@ public final class MissileBurnout {
         if (!waterApplies(e)) return;
         CompoundTag tag = e.getPersistentData();
         boolean under = e.isUnderWater();
-        boolean touching = e.isInWater() || e.isInWaterOrBubble() || under;
+        // cached flags only: isInWaterOrBubble() reads the block (bubble column) and can block on chunk loads
+        boolean touching = e.isInWater() || under;
         boolean alreadyLit = tag.getBoolean(NBT_AIR_LIT);
 
         if (!tag.contains(NBT_ASCENT) && !alreadyLit) {
