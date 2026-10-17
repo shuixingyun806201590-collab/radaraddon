@@ -258,7 +258,13 @@ def fighter_guard():
         fail('tickAcm does not check the toggle first')
     if 'TaovAirFlightBridge.tickTakeover(sl, ship, cmd.dx, cmd.dy, cmd.dz, AcmUnits.toTaovSpeed(cmd.speed))' not in body:
         fail('ACM command not applied through TaovAirFlightBridge.tickTakeover with the AcmUnits actuator conversion')
-    # OFF path unchanged: against the integrate base the file only gains lines.
+    # OFF path unchanged: while developing on an acm-* branch, against the integrate base the file only
+    # gains lines. On integrate itself (or any other branch) other work legitimately edits this file,
+    # and the merge base is HEAD, so the diff check is meaningless there; the structural checks above stay.
+    br = subprocess.run(['git', '-C', str(ROOT), 'rev-parse', '--abbrev-ref', 'HEAD'], capture_output=True, text=True)
+    if br.returncode != 0 or not br.stdout.strip().startswith('acm-'):
+        ok('FighterAirPilot hook shape (OFF-path diff check only runs on acm-* branches)')
+        return
     base = None
     for ref in ('origin/integrate-20261014', 'integrate-20261014'):
         r = subprocess.run(['git', '-C', str(ROOT), 'merge-base', 'HEAD', ref], capture_output=True, text=True)

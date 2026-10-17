@@ -192,7 +192,7 @@ def main():
 
     for label, f, new_old, new in [
         ("fan wanted() always true", "DsFanLogic.java", "DsModuleInstance inst = spec == null", "if (true) return true;\n\t\tDsModuleInstance inst = spec == null"),
-        ("bind ignores AUTO", "DsV2Bindings.java", "if (AUTO.remove(shipId)) {", "if (false) {"),
+        ("bind ignores AUTO", "DsV2Bindings.java", "boolean wasAuto = AUTO.remove(shipId);", "boolean wasAuto = false; AUTO.remove(shipId);"),
         ("queueAuto overwrites", "DsV2Bindings.java", "if (shipId == 0L || brain == null || engaged(shipId)) {\n\t\t\treturn;\n\t\t}\n\t\tPENDING.put(shipId, brain);\n\t\tAUTO.add(shipId);",
          "if (shipId == 0L || brain == null) {\n\t\t\treturn;\n\t\t}\n\t\tPENDING.put(shipId, brain);\n\t\tAUTO.add(shipId);"),
     ]:

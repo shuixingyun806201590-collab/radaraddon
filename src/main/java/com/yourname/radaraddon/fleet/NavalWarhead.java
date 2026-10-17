@@ -26,7 +26,7 @@ public final class NavalWarhead {
 		Vec3 at = BlastWorldPoint.worldOrNull(level, hit);
 		FleetRound round = FleetRound.of(source);
 		boolean sam = round != null && round.airDefense();
-		AirHit air = sam ? findAir(level, at, Math.max(24.0, power * 3.0)) : AirHit.NONE;
+		NavalAirHit air = sam ? findAir(level, at, Math.max(24.0, power * 3.0)) : NavalAirHit.NONE;
 		float blast = air.id != 0L ? TaovHeBlast.VLS_POWER : power;
 		if (!WeaponDestruction.beginTerminal(source, at, blast)) {
 			return;
@@ -73,31 +73,16 @@ public final class NavalWarhead {
 					AiCombatMass.onBurst(level, at.x, at.y, at.z, blast, source, id);
 				}
 			}
-			// #region agent log
-			try {
-				java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
-						"{\"sessionId\":\"a1aecd\",\"hypothesisId\":\"S1\",\"runId\":\"post-fix\",\"location\":\"NavalWarhead.explode\",\"message\":\"sam-hit\",\"data\":{\"sid\":"
-								+ air.id + ",\"air\":" + (air.id != 0L) + ",\"ai\":"
-								+ (air.id != 0L && AiCombatMass.isTaovAi(air.id)) + ",\"power\":" + power
-								+ ",\"blast\":" + blast + ",\"discarded\":" + discarded + ",\"vs\":" + vs
-								+ ",\"eff\":" + eff + ",\"round\":\"" + (round == null ? "" : round.id)
-								+ "\"},\"timestamp\":" + System.currentTimeMillis() + "}\n",
-						java.nio.charset.StandardCharsets.UTF_8,
-						java.nio.file.StandardOpenOption.CREATE,
-						java.nio.file.StandardOpenOption.APPEND);
-			} catch (Throwable ignoredLog) {
-			}
-			// #endregion
 		}
 		com.yourname.radaraddon.MissileChaseChunkSupport.notifyDestroyed(level, source.getId());
 		source.discard();
 	}
 
-	private static AirHit findAir(ServerLevel level, Vec3 at, double reach) {
+	private static NavalAirHit findAir(ServerLevel level, Vec3 at, double reach) {
 		if (at == null || reach <= 0.0) {
-			return AirHit.NONE;
+			return NavalAirHit.NONE;
 		}
-		AirHit best = AirHit.NONE;
+		NavalAirHit best = NavalAirHit.NONE;
 		double bestD = reach * reach;
 		for (Object ship : WeaponDestructionService.shipCandidates(level, new AABB(at, at).inflate(reach))) {
 			long id = VsPhysics.shipId(ship);
@@ -111,7 +96,7 @@ public final class NavalWarhead {
 			double d = nearest.distanceToSqr(at);
 			if (d < bestD) {
 				bestD = d;
-				best = new AirHit(id, ship);
+				best = new NavalAirHit(id, ship);
 			}
 		}
 		return best;
@@ -123,7 +108,4 @@ public final class NavalWarhead {
 		return DsContactKind.air(kind);
 	}
 
-	private record AirHit(long id, Object ship) {
-		static final AirHit NONE = new AirHit(0L, null);
-	}
 }
