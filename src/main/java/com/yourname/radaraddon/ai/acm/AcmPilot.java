@@ -20,6 +20,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Per-aircraft ACM adapter owned by FighterAirPilot: gathers fair perception, asks {@link AcmBrain} and launches
@@ -48,6 +49,11 @@ public final class AcmPilot {
 	private final AcmBrain brain = new AcmBrain();
 	private final AcmRadar radar;
 	private final long myId;
+	/** First omega read per ship this session: a recreated pilot must not capture an already limited value as "original". */
+	private static final ConcurrentHashMap<Long, double[]> ORIGINAL_OMEGA = new ConcurrentHashMap<>();
+	/** Pilots whose TAOV omega is currently limited; restored on server stop so a save never keeps the limit. */
+	private static final ConcurrentHashMap<Long, AcmPilot> LIMITED = new ConcurrentHashMap<>();
+	private ServerLevel limitedLevel;
 	private AcmLoadout loadout = AcmLoadout.EMPTY;
 	private long lockedTarget;
 	private long logWindowStart = Long.MIN_VALUE;
@@ -170,7 +176,7 @@ public final class AcmPilot {
 		AcmPilotMemory m = maneuver.memory(myId);
 		if (m.energy == null || m.state == null) return;
 		if (!omegaCaptured) {
-			double[] o = DsTaovTuneApply.readTurnOmega(sl, myId);
+			double[] o = ORIGINAL_OMEGA.computeIfAbsent(myId, k -> DsTaovTuneApply.readTurnOmega(sl, myId));
 			origYawOmega = o[0];
 			origPitchOmega = o[1];
 			omegaCaptured = true;
@@ -185,7 +191,27 @@ public final class AcmPilot {
 			lastYawOmega = yaw;
 			lastPitchOmega = pitch;
 			omegaTouched = true;
+			limitedLevel = sl;
+			LIMITED.put(myId, this);
 		}
+	}
+
+	/** Server stopping (before the final save): put every limited airframe back to its own turn rate. */
+	public static void restoreAll() {
+		for (AcmPilot p : LIMITED.values()) {
+			try {
+				p.restoreTurnLimit(p.limitedLevel);
+			} catch (RuntimeException e) {
+				LOG.warn("[acm] omega restore failed ship={}: {}", p.myId, e.toString());
+			}
+		}
+		LIMITED.clear();
+	}
+
+	/** After the server stopped: ship ids may be reused by the next world. */
+	public static void clearSession() {
+		LIMITED.clear();
+		ORIGINAL_OMEGA.clear();
 	}
 
 	/** Puts the airframe's own omega back (captured value, else the knob mapping), then re-applies the program tune. */
@@ -200,6 +226,8 @@ public final class AcmPilot {
 		DsProgram prog = DsHooks.programOf(myId);
 		if (prog instanceof DsGraphProgram) DsTaovTuneApply.apply(sl, myId, (DsGraphProgram) prog);
 		omegaTouched = false;
+		LIMITED.remove(myId, this);
+		limitedLevel = null;
 		lastYawOmega = Double.NaN;
 		lastPitchOmega = Double.NaN;
 	}
