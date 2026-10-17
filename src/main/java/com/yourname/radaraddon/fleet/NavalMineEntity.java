@@ -89,6 +89,39 @@ public final class NavalMineEntity extends Projectile {
   if(!VS2ReflectionHelper.isLiveMinecraftLevel(level()))return;
   if(level().isClientSide){interpolate();return;}
   if(state.spent()){discard();return;}
+  if(AiMk62Drop.expired(this,(ServerLevel)level())){discard();return;}
+  AiMk62Drop.probeLand(this,(ServerLevel)level());
+  if(AiMk62Drop.falling(this)){
+   noPhysics=true;
+   Vec3 fall=getDeltaMovement().add(0,-.035,0);
+   setDeltaMovement(fall);
+   setPos(position().add(fall));
+   // #region agent log
+   if(tickCount==1||tickCount==20){
+    try{
+     java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
+      "{\"sessionId\":\"a1aecd\",\"hypothesisId\":\"M2\",\"location\":\"NavalMineEntity.tick\",\"message\":\"alive\",\"data\":{\"id\":"
+       +getId()+",\"age\":"+tickCount+",\"y\":"+getY()+",\"wet\":"+level().getFluidState(blockPosition()).is(FluidTags.WATER)
+       +"},\"timestamp\":"+System.currentTimeMillis()+"}\n",
+      java.nio.charset.StandardCharsets.UTF_8,
+      java.nio.file.StandardOpenOption.CREATE,java.nio.file.StandardOpenOption.APPEND);
+    }catch(Throwable ignoredLog){}
+   }
+   // #endregion
+   return;
+  }
+  // #region agent log
+  if(getPersistentData().getBoolean(AiMk62Drop.TAG)&&(tickCount==20||tickCount==100)){
+   try{
+    java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
+     "{\"sessionId\":\"a1aecd\",\"hypothesisId\":\"M3\",\"runId\":\"post-fix\",\"location\":\"NavalMineEntity.tick\",\"message\":\"post-fall\",\"data\":{\"id\":"
+      +getId()+",\"age\":"+tickCount+",\"y\":"+getY()+",\"alive\":"+isAlive()+",\"wet\":"+level().getFluidState(blockPosition()).is(FluidTags.WATER)
+      +"},\"timestamp\":"+System.currentTimeMillis()+"}\n",
+     java.nio.charset.StandardCharsets.UTF_8,
+     java.nio.file.StandardOpenOption.CREATE,java.nio.file.StandardOpenOption.APPEND);
+   }catch(Throwable ignoredLog){}
+  }
+  // #endregion
   if(getY()<level().getMinBuildHeight()-32){discard();return;}
   BlockPos here=blockPosition();if(!level().hasChunkAt(here)){state.invalidate();entityData.set(ARMED,false);return;}
   boolean wet=level().getFluidState(here).is(FluidTags.WATER);

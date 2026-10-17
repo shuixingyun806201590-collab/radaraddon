@@ -1656,21 +1656,6 @@ public final class ShipYardOps {
         if (u.blueprint != null) {
             for (var e : u.blueprint.blocks) minLocalY = Math.min(minLocalY, e.y());
         }
-        // #region agent log
-        MyshipPhysDebugLog.log(
-                "C,E",
-                "ShipYardOps.adminDeployUnclaimed",
-                "before deploy",
-                "{\"playerY\":" + MyshipPhysDebugLog.fmt(admin.getY())
-                        + ",\"sea\":" + sea
-                        + ",\"origin\":[" + origin.getX() + "," + origin.getY() + "," + origin.getZ() + "]"
-                        + ",\"deployHeight\":" + ShipYardConfig.DEPLOY_HEIGHT
-                        + ",\"sizeY\":" + (u.blueprint == null ? -1 : u.blueprint.sizeY)
-                        + ",\"minLocalY\":" + minLocalY
-                        + ",\"captureWorldY\":" + MyshipPhysDebugLog.fmt(
-                                u.blueprint == null ? Double.NaN : u.blueprint.captureWorldY)
-                        + "}");
-        // #endregion
         Object ship = FullShipIO.deployKeepItems(admin.serverLevel(), u.blueprint, origin, Rotation.NONE);
         if (ship == null) return "§c放出失败";
         long newId = VS2ReflectionHelper.getShipId(ship);

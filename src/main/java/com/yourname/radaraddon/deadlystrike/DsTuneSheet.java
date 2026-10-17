@@ -9,7 +9,7 @@ public final class DsTuneSheet {
 	public static final int GOOD = 0;
 	public static final int MID = 1;
 	public static final int POOR = 2;
-	public static final int WEAPON_KINDS = 9;
+	public static final int WEAPON_KINDS = 12;
 
 	private DsTuneSheet() {
 	}
@@ -112,11 +112,20 @@ public final class DsTuneSheet {
 		if (kind == 8) {
 			return "本模AGM";
 		}
+		if (kind == 9) {
+			return "航空水雷";
+		}
+		if (kind == 10) {
+			return "KH58反辐射";
+		}
+		if (kind == 11) {
+			return "精确制导炸弹";
+		}
 		return "CBC高爆机炮";
 	}
 
 	public static boolean ourWeapon(int kind) {
-		return kind >= 4 && kind <= 8;
+		return kind >= 4 && kind <= 11;
 	}
 
 	public static String taovWeaponName(int kind) {
@@ -403,7 +412,7 @@ public final class DsTuneSheet {
 			return new float[]{5.0f, 200.0f, 200.0f, 8.0f, 8000.0f, 16000.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
 		}
 		if (kind == DsNodeKind.CFG_LOADOUT) {
-			return new float[]{72.0f, 8.0f, 32.0f};
+			return new float[]{72.0f, 11.0f, 32.0f};
 		}
 		if (kind == DsNodeKind.CFG_SPEED) {
 			return new float[]{72.0f};
@@ -412,7 +421,7 @@ public final class DsTuneSheet {
 			return new float[]{32.0f};
 		}
 		if (kind == DsNodeKind.CFG_WEPKIND) {
-			return new float[]{8.0f};
+			return new float[]{11.0f};
 		}
 		if (kind == DsNodeKind.CFG_YAW_RATE || kind == DsNodeKind.CFG_PITCH_RATE) {
 			return new float[]{30.0f};

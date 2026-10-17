@@ -53,6 +53,11 @@ public final class SonarHoming {
 		writeLock(projectile, sl, ship);
 	}
 
+	public static boolean stampShip(Entity projectile, ServerLevel sl, long ship) {
+		if (projectile == null || sl == null || ship <= 0L) return false;
+		return writeLock(projectile, sl, ship);
+	}
+
 	/**
 	 * 有效目标继续刷新；连续两次采样失败才清旧锁并重捕获，兼顾缓存短缺口与真实失锁。
 	 */

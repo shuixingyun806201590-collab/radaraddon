@@ -153,6 +153,21 @@ public final class FlightPublisher {
             MissileBurnout.captureCoastSpeed(missile);
             missile.setNoGravity(!MissileBurnout.wantsGravity(missile));
         }
+        if (write.gravity && AamKind.fromEntity(missile).isAam()
+                && MissileBurnout.engineOn(missile)
+                && MissileBurnout.engineTicks(missile) >= 20) {
+            double stallSpd = Math.sqrt(write.vx * write.vx + write.vy * write.vy + write.vz * write.vz);
+            MissileFlightProfile stallProfile = MissileFlightProfiles.forEntity(missile);
+            if (stallProfile != null && stallSpd < stallProfile.minControlSpeed() * 0.95) {
+                MissileBurnout.cutMotor(missile);
+                missile.setNoGravity(false);
+                // #region agent log
+                com.yourname.radaraddon.deadlystrike.FoxGuideLog.emit("H9", "FlightPublisher.apply", "cut",
+                        "{\"eid\":" + missile.getId() + ",\"spd\":"
+                                + String.format(java.util.Locale.ROOT, "%.2f", stallSpd) + "}");
+                // #endregion
+            }
+        }
         missile.getPersistentData().putLong(NBT_STEP, now);
         missile.getPersistentData().putLong(NBT_STEP_WRITE, write.gameTime);
     }
@@ -238,7 +253,7 @@ public final class FlightPublisher {
                 ? Math.PI
                 : SeekerGLimit.overshootRad(SeekerGLimit.isAi(missile));
         s.terminal = terminal;
-        s.ai = SeekerGLimit.isAi(missile);
+        s.ai = SeekerGLimit.isAi(missile) && kind.isAam();
         s.gravity = profile.useGravity() || MissileBurnout.wantsGravity(missile);
         s.distAim = distAim;
         if (MissileFlightProfiles.forEntity(missile) == null) {

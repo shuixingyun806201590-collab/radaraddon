@@ -37,6 +37,7 @@ public class Rocketmissiletrail4Particle extends TextureSheetParticle {
 		this.spriteSet = spriteSet;
 		this.setSize(0f, 0f);
 		this.quadSize *= 15f;
+		com.yourname.radaraddon.client.MissileTrailVis.scale(this, world, x, y, z);
 		this.lifetime = 10;
 		this.gravity = 0.01f;
 		this.hasPhysics = false;

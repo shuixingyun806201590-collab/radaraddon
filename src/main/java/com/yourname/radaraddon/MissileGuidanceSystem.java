@@ -1417,6 +1417,11 @@ public class MissileGuidanceSystem {
             return null;
         }
 
+        if (agm1) {
+            boolean cruiseNow = AgmSeaSkim.cruise(missile, horizToCenter);
+            double gNow = MissileDynamics.availableG(missile, profile, speed, !cruiseNow,
+                    com.yourname.radaraddon.guidance.SeekerGLimit.isAi(missile));
+        }
         if (AgmSeaSkim.cruise(missile, horizToCenter) && missile.level() instanceof ServerLevel skimLevel) {
             Vec3 cruiseAim = AgmSeaSkim.cruiseAim(skimLevel, missile, pos, centerPos);
             Vec3 cruiseDir = AgmSeaSkim.cruiseDir(pos, vel, cruiseAim);

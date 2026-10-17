@@ -83,6 +83,21 @@ public final class CountermeasureCloud {
             return;
         }
         missile.getPersistentData().putUUID(NBT_SEDUCED, decoyId);
+        // #region agent log
+        if (missile.getPersistentData().getBoolean("ai_controlled")) {
+            try {
+                long now = System.currentTimeMillis();
+                String line = "{\"sessionId\":\"a1aecd\",\"hypothesisId\":\"G2\",\"location\":\"CountermeasureCloud.commit\",\"message\":\"seduce\",\"data\":{\"id\":\""
+                        + missile.getUUID() + "\",\"age\":" + missile.tickCount
+                        + ",\"cm\":\"" + decoyId + "\"},\"timestamp\":" + now
+                        + ",\"runId\":\"fox-guide\"}\n";
+                java.nio.file.Files.write(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
+                        line.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                        java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+            } catch (Throwable ignored) {
+            }
+        }
+        // #endregion
     }
 
     public static void clearCommit(Entity missile) {

@@ -45,6 +45,18 @@ public class FleetCruisemissileEntity extends CruisemissiletansheEntity {
      if(level().isClientSide)return;
      Vec3 p=com.yourname.radaraddon.destruction.BlastWorldPoint.worldOrNull(level(),hit);
      if(p==null){discard();return;}
+     if(round()==FleetRound.KH58){
+      // #region agent log
+      try{
+       java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
+        "{\"sessionId\":\"a1aecd\",\"hypothesisId\":\"K1\",\"runId\":\"post-fix\",\"location\":\"FleetCruisemissileEntity.burst\",\"message\":\"kh58-hangdan\",\"data\":{\"x\":"
+         +p.x+",\"y\":"+p.y+",\"z\":"+p.z+"},\"timestamp\":"+System.currentTimeMillis()+"}\n",
+        java.nio.charset.StandardCharsets.UTF_8,
+        java.nio.file.StandardOpenOption.CREATE,java.nio.file.StandardOpenOption.APPEND);
+      }catch(Throwable ignoredLog){}
+      // #endregion
+      com.yourname.radaraddon.bread.procedures.BombexplodeProcedure.execute(level(),p.x,p.y,p.z,this);return;
+     }
      if(round().airDefense()||round().antiRadiation()||round()==FleetRound.KH38MT){NavalWarhead.explode(this,p,round().power);return;}
      com.yourname.radaraddon.bread.procedures.BombexplodeProcedure.execute(level(),p.x,p.y,p.z,this);
     }

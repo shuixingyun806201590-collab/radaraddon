@@ -152,6 +152,10 @@ public final class WeaponSpectacle {
 
 	public static byte kindOf(@Nullable Entity src) {
 		if (src == null) return MEDIUM;
+		if (src instanceof com.yourname.radaraddon.fleet.FleetCruisemissileEntity fleet
+				&& fleet.round() == com.yourname.radaraddon.fleet.FleetRound.KH58) {
+			return HANGDAN;
+		}
 		return kindOfName(src.getClass().getName());
 	}
 

@@ -21,7 +21,8 @@ public final class DsV2Bindings {
 		if (shipId == 0L || runtime == null) {
 			return;
 		}
-		if (AUTO.remove(shipId)) {
+		boolean wasAuto = AUTO.remove(shipId);
+		if (wasAuto) {
 			PENDING.remove(shipId);
 			PENDING_ASSETS.remove(shipId);
 		}

@@ -84,7 +84,7 @@ public final class FighterManeuver {
 		} else if (move == LOW_YOYO) {
 			ax = bx * horiz + v.x * 16.0;
 			az = bz * horiz + v.z * 16.0;
-			wantY = own.y - 10.0;
+			wantY = Math.max(floor + AiAltitude.PERCH, own.y - 10.0);
 		} else if (move == CRANK) {
 			Vec3 off = rotate(bx, bz, 40.0 * side);
 			ax = off.x;
@@ -143,7 +143,7 @@ public final class FighterManeuver {
 			az /= hl;
 		}
 		if (wantY < floor + AiAltitude.PERCH) wantY = floor + AiAltitude.PERCH;
-		if (wantY > 180.0) wantY = 180.0;
+		if (wantY > AiAltitude.CEILING) wantY = AiAltitude.CEILING;
 		double dy = (wantY - own.y) * 0.045;
 		if (move == IMMELMANN && dy < 0.55) dy = 0.62;
 		if ((move == STRAFE || move == CLIMB || move == BEAM) && own.y < wantY - 2.0 && dy < 0.22) dy = 0.28;

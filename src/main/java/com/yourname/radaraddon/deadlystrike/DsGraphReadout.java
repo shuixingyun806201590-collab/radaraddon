@@ -42,7 +42,9 @@ public final class DsGraphReadout {
 			return out;
 		}
 		Map<Integer, DsGraphNode> byId = index(nodes);
-		boolean bomber = DsGraphProgram.looksLikeBomber(new DsGraphProgram(nodes));
+		DsGraphProgram shown = new DsGraphProgram(nodes);
+		boolean pgm = DsGraphProgram.looksLikePgm(shown);
+		boolean bomber = pgm || DsGraphProgram.looksLikeBomber(shown);
 		DsGraphNode start = startOf(nodes);
 		if (start == null) {
 			return out;
@@ -68,11 +70,11 @@ public final class DsGraphReadout {
 					continue;
 				}
 				if (node.kind.branch()) {
-					out.add(branchLine(node, byId, bomber));
+					out.add(branchLine(node, byId, bomber, pgm));
 					cur = node.next;
 					continue;
 				}
-				out.add(actionName(node, bomber));
+				out.add(actionName(node, bomber, pgm));
 				cur = node.next;
 			}
 		}
@@ -203,9 +205,9 @@ public final class DsGraphReadout {
 		return "—";
 	}
 
-	private static String branchLine(DsGraphNode node, Map<Integer, DsGraphNode> byId, boolean bomber) {
-		String yes = destName(node.next, byId, bomber);
-		String no = destName(node.alt, byId, bomber);
+	private static String branchLine(DsGraphNode node, Map<Integer, DsGraphNode> byId, boolean bomber, boolean pgm) {
+		String yes = destName(node.next, byId, bomber, pgm);
+		String no = destName(node.alt, byId, bomber, pgm);
 		if (bomber && node.kind == DsNodeKind.IF_RANGE_GT) {
 			int r = Math.max(1, Math.round(node.argVal));
 			if ("偏航回转".equals(yes)) {
@@ -216,7 +218,7 @@ public final class DsGraphReadout {
 		return node.face() + " 是→" + yes + "  否→" + no;
 	}
 
-	private static String destName(int id, Map<Integer, DsGraphNode> byId, boolean bomber) {
+	private static String destName(int id, Map<Integer, DsGraphNode> byId, boolean bomber, boolean pgm) {
 		if (id < 0) {
 			return "停";
 		}
@@ -225,16 +227,16 @@ public final class DsGraphReadout {
 			return "停";
 		}
 		if (node.kind.tune() || node.kind == DsNodeKind.NOTE) {
-			return destName(node.next, byId, bomber);
+			return destName(node.next, byId, bomber, pgm);
 		}
 		if (node.kind.branch()) {
 			String face = node.face();
 			return face.startsWith("如果") ? face.substring(2) : face;
 		}
-		return actionName(node, bomber);
+		return actionName(node, bomber, pgm);
 	}
 
-	private static String actionName(DsGraphNode node, boolean bomber) {
+	private static String actionName(DsGraphNode node, boolean bomber, boolean pgm) {
 		if (node == null) {
 			return "停";
 		}
@@ -247,7 +249,7 @@ public final class DsGraphReadout {
 			}
 			if (node.kind == DsNodeKind.CLIMB) {
 				int h = Math.max(1, Math.round(node.argVal > 0.0f ? node.argVal : 80.0f));
-				return "爬到目标+" + h;
+				return pgm ? "爬到高度" + h : "爬到目标+" + h;
 			}
 			if (node.kind == DsNodeKind.SPEED_UP) {
 				return "平飞";
@@ -256,7 +258,9 @@ public final class DsGraphReadout {
 				int n = Math.max(1, Math.round(node.argVal));
 				float gap = node.arg1 > 0 ? node.arg1 / 20.0f : 0.5f;
 				String gapTxt = Math.abs(gap - 0.5f) < 0.02f ? "0.5" : String.format("%.1f", gap);
-				return "弹道预测落点投小航弹 " + n + "×" + gapTxt + "s";
+				return pgm
+						? "GPS投放JDAM-2 " + n + "×" + gapTxt + "s"
+						: "弹道预测落点投小航弹 " + n + "×" + gapTxt + "s";
 			}
 		}
 		if (node.kind == DsNodeKind.FIRE_CLOSE && node.argVal >= 2.0f) {

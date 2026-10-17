@@ -34,7 +34,20 @@ public final class NavalMineRenderer extends EntityRenderer<NavalMineEntity> {
    p.scale(MineVisuals.BODY_SCALE,MineVisuals.BODY_SCALE,MineVisuals.BODY_SCALE);
    p.mulPose(Axis.XP.rotationDegrees(180));
   }else{
-   p.scale(1.25f,1.25f,1.25f);
+   float sc=1.25f;
+   // #region agent log
+   if(e.railDrop()&&e.tickCount%40==0){
+    try{
+     java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
+      "{\"sessionId\":\"a1aecd\",\"hypothesisId\":\"C1\",\"runId\":\"post-fix\",\"location\":\"NavalMineRenderer.render\",\"message\":\"draw\",\"data\":{\"id\":"
+       +e.getId()+",\"age\":"+e.tickCount+",\"y\":"+e.getY()+",\"sc\":"+sc
+       +"},\"timestamp\":"+System.currentTimeMillis()+"}\n",
+      java.nio.charset.StandardCharsets.UTF_8,
+      java.nio.file.StandardOpenOption.CREATE,java.nio.file.StandardOpenOption.APPEND);
+    }catch(Throwable ignoredLog){}
+   }
+   // #endregion
+   p.scale(sc,sc,sc);
    p.mulPose(Axis.YP.rotationDegrees(Mth.rotLerp(pt,e.yRotO,e.getYRot())));
    p.mulPose(Axis.XP.rotationDegrees(-90-Mth.rotLerp(pt,e.xRotO,e.getXRot())));
   }

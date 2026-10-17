@@ -39,8 +39,26 @@ public final class MissileDynamics {
                                     boolean terminal, boolean ai) {
         if (profile == null) return 0.0;
         double g = profile.structG(terminal) * controlAuthority(missile, profile, speedBpt);
-        if (ai) g *= 0.32;
-        return Math.max(0.0, g);
+        boolean aam = com.yourname.radaraddon.guidance.aam.AamKind.fromEntity(missile).isAam();
+        if (ai && aam) {
+            g *= com.yourname.radaraddon.guidance.SeekerGLimit.AI_G_MUL;
+        }
+        g = Math.max(0.0, g);
+        // #region agent log
+        if (ai && aam && missile != null && (missile.tickCount % 20) == 0) {
+            double turn = 0.0;
+            double vBps = Math.max(0.0, speedBpt) * 20.0;
+            if (vBps > 1.0e-3 && g > 0.0) {
+                turn = Math.min(profile.maxTurnDegPerTick(), Math.toDegrees(g / vBps) / 20.0);
+            }
+            com.yourname.radaraddon.deadlystrike.FoxGuideLog.emit("H1", "MissileDynamics.availableG", "g",
+                    "{\"id\":\"" + missile.getUUID() + "\",\"g\":" + (int) g
+                            + ",\"turn\":" + String.format(java.util.Locale.ROOT, "%.2f", turn)
+                            + ",\"spd\":" + String.format(java.util.Locale.ROOT, "%.2f", speedBpt)
+                            + ",\"term\":" + terminal + "}");
+        }
+        // #endregion
+        return g;
     }
 
     public static double turnDegCap(Entity missile, MissileFlightProfile profile, double speedBpt,
@@ -85,7 +103,11 @@ public final class MissileDynamics {
         } else speed = Math.min(speed, MissileBurnout.coastSpeedCap(missile));
         double u = Mth.clamp(usedTurnFraction, 0.0, 1.0);
         if (u > 0.02) {
-            speed *= 1.0 - Math.min(0.24, profile.turnEnergyLoss() * u * u);
+            double loss = profile.turnEnergyLoss() * u * u;
+            if (com.yourname.radaraddon.guidance.aam.AamKind.fromEntity(missile).isAam()) {
+                loss *= 1.35;
+            }
+            speed *= 1.0 - Math.min(0.22, loss);
         }
         return Double.isFinite(speed) ? Math.max(0.0, speed) : 0.0;
     }

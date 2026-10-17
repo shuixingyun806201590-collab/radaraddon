@@ -4,35 +4,28 @@ import com.yourname.radaraddon.RadarAddonMod;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtIo;
 
-import java.io.BufferedReader;
 import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * 把 jar 内置 CAI 蓝图注入 TAOV {@code AIServerSchematics}。
  * 文件夹里已有同名则不覆盖。顶层类。
- * 清单是 jar 内 {@code data/radaraddon/ai_schematics/index.txt}（由 tools/ai/jar_ai_blueprint.py 维护，构建时校验）；
- * 读不到清单才退回 {@link #FILES}。
  */
 public final class DsBundledAiSchematics {
 
-	static final String DIR = "/data/radaraddon/ai_schematics/";
-
-	/** 旧版硬编码清单，仅在 index.txt 缺失时使用。 */
 	public static final String[] FILES = {
 			"default-il-28AGM.nbt",
+			"default-il-28ARM.nbt",
 			"default-il-28bomb.nbt",
+			"default-il-28jdam.nbt",
+			"default-il-28mine.nbt",
+			"default-il-28torpedo.nbt",
 			"default-krwqm.nbt",
+			"default-noxes-FOX2-2.nbt",
 			"default-noxes-FOX2.nbt",
+			"default-noxes-FOX3-2.nbt",
 			"default-noxes-FOX3.nbt",
 			"default-noxes.nbt",
 			"default-noxes2.nbt",
@@ -54,8 +47,9 @@ public final class DsBundledAiSchematics {
 		}
 		Method keyDecode = null;
 		Method bodyDecode = null;
+		Class<?> keyClz;
 		try {
-			Class<?> keyClz = Class.forName("com.verr1.taov.unstable.data.schematic.SchematicKey");
+			keyClz = Class.forName("com.verr1.taov.unstable.data.schematic.SchematicKey");
 			Class<?> bodyClz = Class.forName("com.verr1.taov.unstable.data.schematic.AISchematic");
 			keyDecode = keyClz.getMethod("deserialize", CompoundTag.class);
 			bodyDecode = bodyClz.getMethod("deserialize", CompoundTag.class);
@@ -65,7 +59,7 @@ public final class DsBundledAiSchematics {
 		}
 		int added = 0;
 		int skip = 0;
-		for (String file : files()) {
+		for (String file : FILES) {
 			CompoundTag root = readBundled(file);
 			if (root == null || !root.contains("schematicsKey", 10) || !root.contains("schematicsContent", 10)) {
 				RadarAddonMod.LOGGER.warn("[radaraddon] bundled AI schematic missing: {}", file);
@@ -76,8 +70,17 @@ public final class DsBundledAiSchematics {
 				if (key == null) {
 					continue;
 				}
-				if (loaded.containsKey(key)) {
+				boolean pair = file.contains("FOX2-2") || file.contains("FOX3-2");
+				if (pair) {
+					String want = file.contains("FOX3-2") ? "noxes-FOX3-2" : "noxes-FOX2-2";
+					key = keyClz.getConstructor(String.class, String.class).newInstance("default", want);
+				}
+				Object existing = loaded.get(key);
+				if (existing != null && !pair) {
 					skip++;
+					// #region agent log
+					dbgInject(file, true, key, existing);
+					// #endregion
 					continue;
 				}
 				Object body = bodyDecode.invoke(null, root.getCompound("schematicsContent"));
@@ -86,6 +89,9 @@ public final class DsBundledAiSchematics {
 				}
 				loaded.put(key, body);
 				added++;
+				// #region agent log
+				dbgInject(file, false, key, existing);
+				// #endregion
 			} catch (Throwable t) {
 				RadarAddonMod.LOGGER.warn("[radaraddon] bundled AI schematic fail {}: {}", file, t.toString());
 			}
@@ -95,45 +101,8 @@ public final class DsBundledAiSchematics {
 		}
 	}
 
-	/** index.txt 中的文件名；一行一个，# 开头为注释。缺清单时返回 {@link #FILES}。 */
-	public static List<String> files() {
-		try (InputStream in = DsBundledAiSchematics.class.getResourceAsStream(DIR + "index.txt")) {
-			if (in != null) {
-				return parseIndex(new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8)).lines().toList());
-			}
-		} catch (Throwable t) {
-			RadarAddonMod.LOGGER.warn("[radaraddon] bundled AI schematic index: {}", t.toString());
-		}
-		return List.of(FILES);
-	}
-
-	static List<String> parseIndex(List<String> lines) {
-		Set<String> out = new LinkedHashSet<>();
-		for (String raw : lines) {
-			String line = raw == null ? "" : raw.trim();
-			if (line.startsWith("\uFEFF")) {
-				line = line.substring(1).trim();
-			}
-			if (line.isEmpty() || line.startsWith("#")) {
-				continue;
-			}
-			if (!validName(line)) {
-				RadarAddonMod.LOGGER.warn("[radaraddon] bundled AI schematic index: bad entry {}", line);
-				continue;
-			}
-			out.add(line);
-		}
-		return new ArrayList<>(out);
-	}
-
-	/** 只允许 index 指向本目录下的 .nbt，不允许路径。 */
-	static boolean validName(String file) {
-		return file.toLowerCase(Locale.ROOT).endsWith(".nbt") && file.length() > 4
-				&& file.indexOf('/') < 0 && file.indexOf('\\') < 0 && !file.contains("..");
-	}
-
 	private static CompoundTag readBundled(String file) {
-		String path = DIR + file;
+		String path = "/data/radaraddon/ai_schematics/" + file;
 		try (InputStream in = DsBundledAiSchematics.class.getResourceAsStream(path)) {
 			if (in == null) {
 				return null;
@@ -158,5 +127,32 @@ public final class DsBundledAiSchematics {
 			RadarAddonMod.LOGGER.warn("[radaraddon] bundled AI schematics map: {}", t.toString());
 		}
 		return null;
+	}
+
+	private static void dbgInject(String file, boolean skipped, Object key, Object existing) {
+		if (file == null || (!file.contains("FOX2-2") && !file.contains("FOX3-2"))) {
+			return;
+		}
+		// #region agent log
+		try {
+			String kn = "";
+			if (key != null) {
+				java.lang.reflect.Field nf = key.getClass().getDeclaredField("name");
+				nf.setAccessible(true);
+				Object v = nf.get(key);
+				kn = v == null ? "" : v.toString();
+			}
+			long now = System.currentTimeMillis();
+			String line = "{\"sessionId\":\"a1aecd\",\"hypothesisId\":\"F2\",\"location\":\"DsBundledAiSchematics.inject\",\"message\":\""
+					+ (skipped ? "skip" : "added") + "\",\"data\":{\"file\":\"" + file
+					+ "\",\"skip\":" + skipped + ",\"key\":\"" + kn.replace("\"", "'")
+					+ "\",\"had\":" + (existing != null) + "},\"timestamp\":" + now
+					+ ",\"runId\":\"fox-pair-2\"}\n";
+			java.nio.file.Files.write(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
+					line.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+					java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+		} catch (Throwable ignored) {
+		}
+		// #endregion
 	}
 }

@@ -18,6 +18,7 @@ public final class DsBuiltinGroups {
 	public static final String MANEUVER39 = "39机动防御";
 	public static final String BOMB39 = "39投弹";
 	public static final String AGM = "AGM攻击";
+	public static final String TORPEDO = "鱼雷攻击";
 	public static final String TAIL = "尾炮防御";
 	public static final String GUN = "机炮格斗";
 	public static final String FOX2 = "红外格斗";
@@ -36,6 +37,7 @@ public final class DsBuiltinGroups {
 		List<DsLibraryEntry> out = new ArrayList<>();
 		out.add(entry(BOMB39, bomb39()));
 		out.add(entry(AGM, agmStrike()));
+		out.add(entry(TORPEDO, torpedoStrike()));
 		out.add(entry(TAIL, tailGun()));
 		out.add(entry(GUN, gunDogfight()));
 		out.add(entry(FOX2, fox2Dogfight()));
@@ -50,7 +52,7 @@ public final class DsBuiltinGroups {
 		if (name == null || name.isBlank()) {
 			return false;
 		}
-		return MANEUVER39.equals(name) || BOMB39.equals(name) || AGM.equals(name)
+		return MANEUVER39.equals(name) || BOMB39.equals(name) || AGM.equals(name) || TORPEDO.equals(name)
 				|| TAIL.equals(name) || GUN.equals(name) || FOX2.equals(name) || BVR.equals(name)
 				|| HELI_GUN.equals(name) || HELI_AGM.equals(name) || ENGAGE.equals(name);
 	}
@@ -64,6 +66,9 @@ public final class DsBuiltinGroups {
 		}
 		if (AGM.equals(name)) {
 			return agmStrike();
+		}
+		if (TORPEDO.equals(name)) {
+			return torpedoStrike();
 		}
 		if (TAIL.equals(name)) {
 			return tailGun();
@@ -106,6 +111,10 @@ public final class DsBuiltinGroups {
 
 	public static DsGraphProgram agmStrike() {
 		return DsGraphProgram.agmStrikeChain();
+	}
+
+	public static DsGraphProgram torpedoStrike() {
+		return DsGraphProgram.torpedoStrikeChain();
 	}
 
 	public static DsGraphProgram tailGun() {

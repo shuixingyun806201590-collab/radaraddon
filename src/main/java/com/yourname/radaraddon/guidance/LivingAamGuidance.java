@@ -90,6 +90,13 @@ public final class LivingAamGuidance {
                     mode == GuidanceMode.APN, intercept);
             double gMax = MissileDynamics.availableG(missile, flight, speed, terminal,
                     SeekerGLimit.isAi(missile));
+            // #region agent log
+            if (SeekerGLimit.isAi(missile) && (missile.tickCount % 20) == 0) {
+                com.yourname.radaraddon.deadlystrike.FoxGuideLog.emit("H3", "LivingAamGuidance.tick", "steer",
+                        "{\"id\":\"" + missile.getUUID() + "\",\"g\":" + (int) gMax
+                                + ",\"dist\":" + (int) dist + ",\"sat\":" + SeekerGLimit.saturated(cmd, gMax) + "}");
+            }
+            // #endregion
             boolean saturated = SeekerGLimit.saturated(cmd, gMax);
             cmd = SeekerGLimit.clamp(cmd, speed, gMax);
             SeekerBrain.markG(missile, saturated);

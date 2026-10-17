@@ -22,8 +22,8 @@ import java.util.*;
 /** Independent versioned channel: never consumes an ID in the legacy main channel. */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID)
 public final class MunitionNetwork {
-    // Layout bytes and authoritative motor state require the same build on both ends.
-    private static final String VERSION = "7";
+    // Layout bytes, motor state, and detached far-trail samples require the same build.
+    private static final String VERSION = "8";
     public static String protocol() { return VERSION; }
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(RadarAddonMod.MOD_ID, "munition"), () -> VERSION, VERSION::equals, VERSION::equals);
@@ -37,7 +37,16 @@ public final class MunitionNetwork {
                 MunitionBatchPacket::decode, MunitionBatchPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(1, BackfaceFxPacket.class, BackfaceFxPacket::encode,
                 BackfaceFxPacket::decode, BackfaceFxPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(2, MunitionTrailPacket.class, MunitionTrailPacket::encode,
+                MunitionTrailPacket::decode, MunitionTrailPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         ready = true;
+    }
+
+    /** Far exhaust samples. Independent of logical-munition admission. */
+    public static void sendTrails(ServerPlayer player, ServerLevel level, java.util.List<MunitionTrailHint> hints) {
+        if (!ready || player == null || level == null || hints == null || hints.isEmpty()) return;
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player),
+                new MunitionTrailPacket(level.dimension().location(), level.getGameTime(), hints));
     }
     /** Backface effect (OP-01) to players within 96 blocks of the back point. */
     public static void sendBackface(ServerLevel level, Vec3 at, BackfaceFxPayload payload) {

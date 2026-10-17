@@ -17,8 +17,8 @@ public final class SeekerGLimit {
     /** 模块弹 SAM 的 lerp 0.24–0.30 折合。 */
     public static final double SAM_TURN_DEG = 5.5;
     /** AI 弹过载相对玩家弹。躲开后不该再拧 180° 回来。 */
-    public static final double AI_G_MUL = 0.32;
-    public static final double AI_OVERSHOOT_DEG = 50.0;
+    public static final double AI_G_MUL = 0.92;
+    public static final double AI_OVERSHOOT_DEG = 80.0;
     public static final double PLAYER_OVERSHOOT_DEG = 90.0;
     public static final String NBT_AI = "ai_controlled";
     public static final String NBT_OVERSHOOT = "radaraddon_overshoot";
@@ -43,12 +43,12 @@ public final class SeekerGLimit {
             g = 180.0;
         } else {
             g = switch (kind) {
-                case IR_FOX2, AA_IR_RADAR -> 260.0;
-                case VLS_SAM -> 220.0;
-                case SARH_FOX1 -> 200.0;
-                case ARH_FOX3_MED -> terminal ? 220.0 : 170.0;
-                case ARH_FOX3_FAR -> terminal ? 200.0 : 150.0;
-                default -> 180.0;
+                case IR_FOX2, AA_IR_RADAR -> 380.0;
+                case VLS_SAM -> 320.0;
+                case SARH_FOX1 -> 300.0;
+                case ARH_FOX3_MED -> terminal ? 330.0 : 260.0;
+                case ARH_FOX3_FAR -> terminal ? 320.0 : 250.0;
+                default -> 220.0;
             };
         }
         if (ai) g *= AI_G_MUL;

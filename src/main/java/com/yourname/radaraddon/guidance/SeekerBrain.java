@@ -68,6 +68,9 @@ public final class SeekerBrain {
                 slewGimbal(missile, targetPos, profile);
             }
             AamSeekerResult raw = AamSeekerLogic.evaluate(level, missile, targetPos, targetVel, profile, contract, phase);
+            // #region agent log
+            dbgFoxSeek(missile, raw, targetPos, profile);
+            // #endregion
             if (enabled()) {
                 raw = applyGimbalMemory(missile, profile, raw);
             }
@@ -522,5 +525,48 @@ public final class SeekerBrain {
             return want;
         }
         return cur + (float) Math.copySign(step, d);
+    }
+
+    private static void dbgFoxSeek(Entity missile, AamSeekerResult raw, Vec3 targetPos, AamProfile profile) {
+        if (missile == null || raw == null || !missile.getPersistentData().getBoolean("ai_controlled")) {
+            return;
+        }
+        AamKind kind = profile == null ? AamKind.NONE : profile.kind();
+        if (kind != AamKind.IR_FOX2 && kind != AamKind.ARH_FOX3_FAR && kind != AamKind.AA_IR_RADAR) {
+            return;
+        }
+        String out = raw.outcome() == null ? "null" : raw.outcome().name();
+        String prev = missile.getPersistentData().getString("dbg_seek_out");
+        int age = missile.tickCount;
+        boolean change = !out.equals(prev);
+        if (!change && age > 2 && (age % 20) != 0) {
+            return;
+        }
+        missile.getPersistentData().putString("dbg_seek_out", out);
+        Vec3 pos = missile.position();
+        double dist = targetPos == null ? -1.0 : pos.distanceTo(targetPos);
+        Vec3 vel = missile.getDeltaMovement();
+        double vdot = 0.0;
+        if (targetPos != null && vel.lengthSqr() > 1.0e-8 && pos.distanceToSqr(targetPos) > 1.0e-8) {
+            vdot = vel.normalize().dot(targetPos.subtract(pos).normalize());
+        }
+        String hid = "SEDUCED".equals(out) ? "G2" : ("LOST".equals(out) ? "G3" : (com.yourname.radaraddon.AamDropSafe.inFreefall(missile) ? "G4" : "G5"));
+        try {
+            long now = System.currentTimeMillis();
+            String line = "{\"sessionId\":\"a1aecd\",\"hypothesisId\":\"" + hid
+                    + "\",\"location\":\"SeekerBrain.evaluate\",\"message\":\"seek\",\"data\":{\"id\":\""
+                    + missile.getUUID() + "\",\"age\":" + age + ",\"kind\":\"" + kind
+                    + "\",\"out\":\"" + out + "\",\"sid\":"
+                    + missile.getPersistentData().getLong("target_ship") + ",\"dist\":"
+                    + Math.round(dist) + ",\"vdot\":" + Math.round(vdot * 100.0)
+                    + ",\"cm\":" + com.yourname.radaraddon.guidance.aam.CountermeasureCloud.isCommitted(missile)
+                    + ",\"ff\":" + com.yourname.radaraddon.AamDropSafe.inFreefall(missile)
+                    + ",\"lost\":" + missile.getPersistentData().getBoolean(com.yourname.radaraddon.guidance.LivingAamGuidance.NBT_LOST)
+                    + "},\"timestamp\":" + now + ",\"runId\":\"fox-guide\"}\n";
+            java.nio.file.Files.write(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
+                    line.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                    java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+        } catch (Throwable ignored) {
+        }
     }
 }

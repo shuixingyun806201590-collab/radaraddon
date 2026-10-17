@@ -886,17 +886,6 @@ public class ShipYardScreen extends Screen {
 
     private void act(ShipYardActionPacket.Action a, UUID id, String t, String t2, int n) {
         if (a == ShipYardActionPacket.Action.STORE || a == ShipYardActionPacket.Action.RETRIEVE) {
-            // #region agent log
-            boolean lan = minecraft != null && minecraft.hasSingleplayerServer();
-            String addr = minecraft != null && minecraft.getCurrentServer() != null
-                    ? minecraft.getCurrentServer().ip : "local";
-            com.yourname.radaraddon.shipyard.MyshipPhysDebugLog.log(
-                    "F",
-                    "ShipYardScreen.act",
-                    "client click",
-                    "{\"action\":\"" + a + "\",\"singleplayer\":" + lan
-                            + ",\"server\":\"" + addr.replace("\"", "'") + "\"}");
-            // #endregion
         }
         RadarAddonNetwork.INSTANCE.sendToServer(new ShipYardActionPacket(a, id, t, t2, n));
     }

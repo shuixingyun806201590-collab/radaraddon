@@ -25,6 +25,10 @@ public final class DsGraphProgram implements DsProgram {
 	private static final DsGraphProgram HELI_AGM_DEFAULT = makeHeliAgm();
 	private static final DsGraphProgram BOMBER_DEFAULT = makeBomberDefault();
 	private static final DsGraphProgram AGM_DEFAULT = makeAgmDefault();
+	private static final DsGraphProgram TORPEDO_DEFAULT = makeTorpedoDefault();
+	private static final DsGraphProgram MINE_DEFAULT = makeMineDefault();
+	private static final DsGraphProgram ARM_DEFAULT = makeArmDefault();
+	private static final DsGraphProgram PGM_DEFAULT = makePgmDefault();
 
 	private final List<DsGraphNode> nodes;
 
@@ -91,6 +95,26 @@ public final class DsGraphProgram implements DsProgram {
 		return AGM_DEFAULT;
 	}
 
+	/** 伊尔-28torpedo：低空对准后投放制导鱼雷。 */
+	public static DsGraphProgram torpedoDefault() {
+		return TORPEDO_DEFAULT;
+	}
+
+	/** 伊尔-28mine：预判前方投放航空水雷。 */
+	public static DsGraphProgram mineDefault() {
+		return MINE_DEFAULT;
+	}
+
+	/** 伊尔-28ARM：雷达开机才射 KH-58。 */
+	public static DsGraphProgram armDefault() {
+		return ARM_DEFAULT;
+	}
+
+	/** 伊尔-28jdam：高空约 350 投放 JDAM-2 GPS。 */
+	public static DsGraphProgram pgmDefault() {
+		return PGM_DEFAULT;
+	}
+
 	/** 完整 39机动 + 投弹，画布上一张图。 */
 	public static DsGraphProgram bomber39Strike() {
 		return new DsGraphProgram(BOMBER_DEFAULT.copyNodes());
@@ -137,7 +161,7 @@ public final class DsGraphProgram implements DsProgram {
 	}
 
 	public static boolean looksLikeAgm(DsGraphProgram program) {
-		if (program == null || program.isEmpty()) {
+		if (program == null || program.isEmpty() || looksLikeArm(program)) {
 			return false;
 		}
 		for (DsGraphNode node : program.nodes) {
@@ -161,6 +185,84 @@ public final class DsGraphProgram implements DsProgram {
 		return false;
 	}
 
+	public static boolean looksLikePgm(DsGraphProgram program) {
+		if (program == null || program.isEmpty()) {
+			return false;
+		}
+		for (DsGraphNode node : program.nodes) {
+			if (node == null || node.kind != DsNodeKind.CFG_WEPKIND) {
+				continue;
+			}
+			int w = node.arg0;
+			if (node.tune != null && node.tune.length > 0) {
+				w = Math.round(node.tune[0]);
+			}
+			if (DsTuneSheet.clampWeapon(w) == 11) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	public static boolean looksLikeMine(DsGraphProgram program) {
+		if (program == null || program.isEmpty() || looksLikeAgm(program) || looksLikeArm(program)
+				|| looksLikePgm(program)) {
+			return false;
+		}
+		for (DsGraphNode node : program.nodes) {
+			if (node == null || node.kind != DsNodeKind.CFG_WEPKIND) {
+				continue;
+			}
+			int w = node.arg0;
+			if (node.tune != null && node.tune.length > 0) {
+				w = Math.round(node.tune[0]);
+			}
+			if (DsTuneSheet.clampWeapon(w) == 9) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	public static boolean looksLikeArm(DsGraphProgram program) {
+		if (program == null || program.isEmpty()) {
+			return false;
+		}
+		for (DsGraphNode node : program.nodes) {
+			if (node == null || node.kind != DsNodeKind.CFG_WEPKIND) {
+				continue;
+			}
+			int w = node.arg0;
+			if (node.tune != null && node.tune.length > 0) {
+				w = Math.round(node.tune[0]);
+			}
+			if (DsTuneSheet.clampWeapon(w) == 10) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	public static boolean looksLikeTorpedo(DsGraphProgram program) {
+		if (program == null || program.isEmpty() || looksLikeAgm(program) || looksLikeArm(program)
+				|| looksLikeMine(program) || looksLikePgm(program)) {
+			return false;
+		}
+		for (DsGraphNode node : program.nodes) {
+			if (node == null || node.kind != DsNodeKind.CFG_WEPKIND) {
+				continue;
+			}
+			int w = node.arg0;
+			if (node.tune != null && node.tune.length > 0) {
+				w = Math.round(node.tune[0]);
+			}
+			if (DsTuneSheet.clampWeapon(w) == 2) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	public static boolean looksLikeTailGun(DsGraphProgram program) {
 		return tailGunNode(program) != null;
 	}
@@ -178,7 +280,7 @@ public final class DsGraphProgram implements DsProgram {
 	}
 
 	public static boolean looksLikeBvr(DsGraphProgram program) {
-		if (program == null || program.isEmpty() || looksLikeAgm(program)) {
+		if (program == null || program.isEmpty() || looksLikeAgm(program) || looksLikeArm(program)) {
 			return false;
 		}
 		boolean gun = false;
@@ -249,7 +351,9 @@ public final class DsGraphProgram implements DsProgram {
 
 	public static boolean looksLikeBomber(DsGraphProgram program) {
 		if (program == null || program.isEmpty() || looksLikeFox2(program) || looksLikeBvr(program)
-				|| looksLikeHeliGun(program) || looksLikeHeliAgm(program)) {
+				|| looksLikeHeliGun(program) || looksLikeHeliAgm(program) || looksLikeTorpedo(program)
+				|| looksLikeAgm(program) || looksLikeMine(program) || looksLikeArm(program)
+				|| looksLikePgm(program)) {
 			return false;
 		}
 		boolean body = false;
@@ -553,15 +657,15 @@ public final class DsGraphProgram implements DsProgram {
 		start.more = new int[]{70};
 		nodes.add(start);
 		nodes.add(knob(18, DsNodeKind.CFG_SPEED, 140, 80, 19, 48.0f));
-		nodes.add(knob(19, DsNodeKind.CFG_YAW_RATE, 300, 80, 20, 5.0f));
-		nodes.add(knob(20, DsNodeKind.CFG_PITCH_RATE, 500, 80, 1, 0.0f));
+		nodes.add(knob(19, DsNodeKind.CFG_YAW_RATE, 300, 80, 20, 12.0f));
+		nodes.add(knob(20, DsNodeKind.CFG_PITCH_RATE, 500, 80, 1, 4.0f));
 		nodes.add(cfg(1, DsNodeKind.CFG_AIR, 700, 80, 21, DsTuneSheet.MID, agmAirTune()));
 		nodes.add(knob(21, DsNodeKind.CFG_WEPKIND, 860, 80, 2, 8.0f));
 		nodes.add(cfg(2, DsNodeKind.CFG_WEAPON, 1020, 80, 16, 8, agmWeaponTune()));
 		nodes.add(knob(16, DsNodeKind.CFG_AMMO, 1220, 80, 17, 4.0f));
 		nodes.add(cfg(17, DsNodeKind.CFG_POLICY, 1380, 80, 52, DsTuneSheet.MID, null));
 		nodes.add(knob(52, DsNodeKind.CFG_LOCK_CONE, 1560, 80, 53, 45.0f));
-		nodes.add(knob(53, DsNodeKind.CFG_LOCK_SEC, 1740, 80, 54, 3.0f));
+		nodes.add(knob(53, DsNodeKind.CFG_LOCK_SEC, 1740, 80, 54, 1.5f));
 		nodes.add(knob(54, DsNodeKind.CFG_TRACK_CONE, 1920, 80, 3, 75.0f));
 		nodes.add(new DsGraphNode(3, DsNodeKind.IF_AMMO, 2100, 72, 4, 8));
 		nodes.add(new DsGraphNode(4, DsNodeKind.IF_TARGET, 2260, 72, 30, 9));
@@ -588,7 +692,7 @@ public final class DsGraphProgram implements DsProgram {
 		nodes.add(new DsGraphNode(47, DsNodeKind.GOTO, 3320, 8, 30, -1));
 		nodes.add(new DsGraphNode(51, DsNodeKind.NOTE, 2780, 72, -1, -1));
 		nodes.add(new DsGraphNode(55, DsNodeKind.IF_AGM_LOCK, 2420, 200, 56, 58));
-		nodes.add(new DsGraphNode(58, DsNodeKind.IF_RANGE_GT, 2600, 200, 10, 11, 0, 0, 500.0f));
+		nodes.add(new DsGraphNode(58, DsNodeKind.IF_RANGE_GT, 2600, 200, 10, 11, 0, 0, 750.0f));
 		DsGraphNode fire = new DsGraphNode(56, DsNodeKind.FIRE_FAR, 2780, 200, -1, -1, 0, 20, 1.0f);
 		nodes.add(fire);
 		nodes.add(new DsGraphNode(8, DsNodeKind.RTB, 2100, 160, -1, -1));
@@ -599,6 +703,128 @@ public final class DsGraphProgram implements DsProgram {
 		tailNote.arg0 = 2;
 		nodes.add(tailNote);
 		nodes.add(new DsGraphNode(71, DsNodeKind.TAIL_GUN, 360, 340, -1, -1, 60, 100, 200.0f));
+		return new DsGraphProgram(nodes);
+	}
+
+	private static DsGraphProgram makeTorpedoDefault() {
+		List<DsGraphNode> nodes = new ArrayList<>();
+		nodes.add(new DsGraphNode(0, DsNodeKind.START, 8, 80, 18, -1));
+		nodes.add(knob(18, DsNodeKind.CFG_SPEED, 140, 80, 19, 32.0f));
+		nodes.add(knob(19, DsNodeKind.CFG_YAW_RATE, 300, 80, 20, 8.0f));
+		nodes.add(knob(20, DsNodeKind.CFG_PITCH_RATE, 500, 80, 1, 6.0f));
+		nodes.add(cfg(1, DsNodeKind.CFG_AIR, 700, 80, 21, DsTuneSheet.MID, torpedoAirTune()));
+		nodes.add(knob(21, DsNodeKind.CFG_WEPKIND, 860, 80, 2, 2.0f));
+		nodes.add(cfg(2, DsNodeKind.CFG_WEAPON, 1020, 80, 16, 2, torpedoWeaponTune()));
+		nodes.add(knob(16, DsNodeKind.CFG_AMMO, 1220, 80, 17, 3.0f));
+		nodes.add(cfg(17, DsNodeKind.CFG_POLICY, 1380, 80, 3, DsTuneSheet.MID, null));
+		nodes.add(new DsGraphNode(3, DsNodeKind.IF_AMMO, 1560, 72, 4, 8));
+		nodes.add(new DsGraphNode(4, DsNodeKind.IF_TARGET, 1720, 72, 5, 9));
+		nodes.add(new DsGraphNode(5, DsNodeKind.IF_RANGE_GT, 1880, 72, 10, 15, 0, 0, 75.0f));
+		nodes.add(new DsGraphNode(15, DsNodeKind.IF_RANGE_LT, 2060, 72, 11, 6, 0, 0, 20.0f));
+		nodes.add(new DsGraphNode(6, DsNodeKind.IF_ALT_GT, 2240, 72, 14, 7, 0, 0, 18.0f));
+		nodes.add(new DsGraphNode(7, DsNodeKind.IF_NOSE, 2420, 72, 13, 10, 0, 0, 30.0f));
+		nodes.add(new DsGraphNode(8, DsNodeKind.RTB, 1560, 160, -1, -1));
+		nodes.add(new DsGraphNode(9, DsNodeKind.SPEED_UP, 1720, 160, -1, -1, 0, 0, 32.0f));
+		nodes.add(new DsGraphNode(10, DsNodeKind.FACE, 1880, 200, -1, -1));
+		nodes.add(new DsGraphNode(11, DsNodeKind.SEPARATE, 2060, 200, -1, -1));
+		nodes.add(new DsGraphNode(14, DsNodeKind.DIVE, 2240, 200, -1, -1, 0, 0, 12.0f));
+		DsGraphNode drop = new DsGraphNode(13, DsNodeKind.FIRE_CLOSE, 2420, 200, -1, -1, 0, 20, 1.0f);
+		nodes.add(drop);
+		return new DsGraphProgram(nodes);
+	}
+
+	private static DsGraphProgram makeMineDefault() {
+		DsGraphProgram src = makeBomberDefault();
+		List<DsGraphNode> nodes = src.copyNodes();
+		for (DsGraphNode node : nodes) {
+			if (node == null || node.kind == null) {
+				continue;
+			}
+			if (node.kind == DsNodeKind.CFG_WEPKIND) {
+				node.arg0 = 9;
+				node.argVal = 9.0f;
+				node.tune = new float[]{9.0f};
+			}
+			if (node.kind == DsNodeKind.CFG_WEAPON) {
+				node.arg0 = 9;
+				if (node.tune != null && node.tune.length > 1) {
+					node.tune[1] = 9.0f;
+				}
+			}
+			if (node.kind == DsNodeKind.CFG_AMMO) {
+				node.argVal = 8.0f;
+				node.tune = new float[]{8.0f};
+			}
+		}
+		return new DsGraphProgram(nodes);
+	}
+
+	private static DsGraphProgram makePgmDefault() {
+		DsGraphProgram src = makeBomberDefault();
+		List<DsGraphNode> nodes = src.copyNodes();
+		for (DsGraphNode node : nodes) {
+			if (node == null || node.kind == null) {
+				continue;
+			}
+			if (node.kind == DsNodeKind.CFG_WEPKIND) {
+				node.arg0 = 11;
+				node.argVal = 11.0f;
+				node.tune = new float[]{11.0f};
+			}
+			if (node.kind == DsNodeKind.CFG_WEAPON) {
+				node.arg0 = 11;
+				if (node.tune != null && node.tune.length > 1) {
+					node.tune[1] = 11.0f;
+				}
+			}
+			if (node.kind == DsNodeKind.CFG_AMMO) {
+				node.argVal = 1.0f;
+				node.tune = new float[]{1.0f};
+			}
+			if (node.kind == DsNodeKind.IF_RANGE_GT) {
+				if (node.argVal >= 340.0f && node.argVal <= 360.0f) {
+					node.argVal = 1000.0f;
+				} else if (node.argVal >= 290.0f && node.argVal <= 310.0f) {
+					node.argVal = 800.0f;
+				}
+			}
+			if (node.kind == DsNodeKind.IF_ALT_LT) {
+				node.argVal = 280.0f;
+			}
+			if (node.kind == DsNodeKind.CLIMB) {
+				node.argVal = 350.0f;
+			}
+			if (node.kind == DsNodeKind.FIRE_CLOSE) {
+				node.argVal = 1.0f;
+				node.arg1 = 10;
+			}
+		}
+		return new DsGraphProgram(nodes);
+	}
+
+	private static DsGraphProgram makeArmDefault() {
+		DsGraphProgram src = makeAgmDefault();
+		List<DsGraphNode> nodes = src.copyNodes();
+		for (DsGraphNode node : nodes) {
+			if (node == null || node.kind == null) {
+				continue;
+			}
+			if (node.kind == DsNodeKind.CFG_WEPKIND) {
+				node.arg0 = 10;
+				node.argVal = 10.0f;
+				node.tune = new float[]{10.0f};
+			}
+			if (node.kind == DsNodeKind.CFG_WEAPON) {
+				node.arg0 = 10;
+				if (node.tune != null && node.tune.length > 1) {
+					node.tune[1] = 10.0f;
+				}
+			}
+			if (node.kind == DsNodeKind.CFG_AMMO) {
+				node.argVal = 8.0f;
+				node.tune = new float[]{8.0f};
+			}
+		}
 		return new DsGraphProgram(nodes);
 	}
 
@@ -682,6 +908,23 @@ public final class DsGraphProgram implements DsProgram {
 	private static float[] agmWeaponTune() {
 		float[] t = new float[DsTuneSheet.len(DsNodeKind.CFG_WEAPON)];
 		DsTuneSheet.fill(DsNodeKind.CFG_WEAPON, 8, t);
+		return t;
+	}
+
+	private static float[] torpedoAirTune() {
+		float[] t = bomberAirTune();
+		t[2] = 160.0f;
+		t[3] = 16.0f;
+		t[16] = 500.0f;
+		t[21] = 200.0f;
+		t[22] = 280.0f;
+		t[23] = 16.0f;
+		return t;
+	}
+
+	private static float[] torpedoWeaponTune() {
+		float[] t = new float[DsTuneSheet.len(DsNodeKind.CFG_WEAPON)];
+		DsTuneSheet.fill(DsNodeKind.CFG_WEAPON, 2, t);
 		return t;
 	}
 
@@ -1342,19 +1585,42 @@ public final class DsGraphProgram implements DsProgram {
 
 	public static DsGraphProgram agmStrikeChain() {
 		List<DsGraphNode> n = new ArrayList<>();
-		n.add(new DsGraphNode(0, DsNodeKind.START, 8, 40, 1, -1));
-		n.add(knob(1, DsNodeKind.CFG_LOCK_CONE, 140, 40, 2, 45.0f));
-		n.add(knob(2, DsNodeKind.CFG_LOCK_SEC, 320, 40, 3, 3.0f));
-		n.add(knob(3, DsNodeKind.CFG_TRACK_CONE, 500, 40, 4, 75.0f));
-		n.add(knob(4, DsNodeKind.CFG_WEPKIND, 680, 40, 5, 8.0f));
+		n.add(new DsGraphNode(0, DsNodeKind.START, 8, 40, 20, -1));
+		n.add(knob(20, DsNodeKind.CFG_YAW_RATE, 140, 40, 21, 12.0f));
+		n.add(knob(21, DsNodeKind.CFG_PITCH_RATE, 300, 40, 22, 4.0f));
+		n.add(knob(22, DsNodeKind.CFG_SPEED, 460, 40, 1, 48.0f));
+		n.add(knob(1, DsNodeKind.CFG_LOCK_CONE, 640, 40, 2, 45.0f));
+		n.add(knob(2, DsNodeKind.CFG_LOCK_SEC, 820, 40, 3, 1.5f));
+		n.add(knob(3, DsNodeKind.CFG_TRACK_CONE, 1000, 40, 4, 75.0f));
+		n.add(knob(4, DsNodeKind.CFG_WEPKIND, 1180, 40, 5, 8.0f));
 		n.add(new DsGraphNode(5, DsNodeKind.IF_TARGET, 860, 32, 6, -1));
 		n.add(new DsGraphNode(6, DsNodeKind.IF_AGM_LOCK, 1040, 32, 7, 12));
-		n.add(new DsGraphNode(12, DsNodeKind.IF_RANGE_GT, 1220, 32, 8, 11, 0, 0, 500.0f));
+		n.add(new DsGraphNode(12, DsNodeKind.IF_RANGE_GT, 1220, 32, 8, 11, 0, 0, 750.0f));
 		DsGraphNode fire = new DsGraphNode(7, DsNodeKind.FIRE_FAR, 1400, 24, -1, -1, 0, 20, 1.0f);
 		n.add(fire);
 		n.add(new DsGraphNode(8, DsNodeKind.FACE, 1220, 120, -1, -1));
 		n.add(new DsGraphNode(11, DsNodeKind.SEPARATE, 1040, 120, -1, -1));
 		n.add(new DsGraphNode(9, DsNodeKind.NOTE, 680, 120, -1, -1));
+		return new DsGraphProgram(n);
+	}
+
+	public static DsGraphProgram torpedoStrikeChain() {
+		List<DsGraphNode> n = new ArrayList<>();
+		n.add(new DsGraphNode(0, DsNodeKind.START, 8, 40, 1, -1));
+		n.add(knob(1, DsNodeKind.CFG_YAW_RATE, 140, 40, 2, 8.0f));
+		n.add(knob(2, DsNodeKind.CFG_PITCH_RATE, 320, 40, 3, 6.0f));
+		n.add(knob(3, DsNodeKind.CFG_SPEED, 500, 40, 12, 32.0f));
+		n.add(knob(12, DsNodeKind.CFG_WEPKIND, 680, 40, 4, 2.0f));
+		n.add(new DsGraphNode(4, DsNodeKind.IF_TARGET, 680, 32, 5, -1));
+		n.add(new DsGraphNode(5, DsNodeKind.IF_RANGE_GT, 860, 32, 8, 6, 0, 0, 75.0f));
+		n.add(new DsGraphNode(6, DsNodeKind.IF_RANGE_LT, 1040, 32, 11, 13, 0, 0, 20.0f));
+		n.add(new DsGraphNode(13, DsNodeKind.IF_ALT_GT, 1220, 32, 14, 7, 0, 0, 18.0f));
+		n.add(new DsGraphNode(14, DsNodeKind.DIVE, 1400, 120, -1, -1, 0, 0, 12.0f));
+		n.add(new DsGraphNode(7, DsNodeKind.IF_NOSE, 1220, 120, 9, 8, 0, 0, 25.0f));
+		n.add(new DsGraphNode(8, DsNodeKind.FACE, 860, 200, -1, -1));
+		DsGraphNode fire = new DsGraphNode(9, DsNodeKind.FIRE_CLOSE, 1580, 24, -1, -1, 0, 20, 1.0f);
+		n.add(fire);
+		n.add(new DsGraphNode(11, DsNodeKind.SEPARATE, 1040, 200, -1, -1));
 		return new DsGraphProgram(n);
 	}
 

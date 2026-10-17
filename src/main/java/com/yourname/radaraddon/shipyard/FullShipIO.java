@@ -304,24 +304,6 @@ public final class FullShipIO {
 
         BlockPos center = placed.get(placed.size() / 2);
         Object ship = VS2ShipOps.createShipWithBlocks(level, center, placed);
-        // #region agent log
-        if (ship != null) {
-            double sumX = 0, sumY = 0, sumZ = 0;
-            for (BlockPos p : placed) { sumX += p.getX(); sumY += p.getY(); sumZ += p.getZ(); }
-            int n = placed.size();
-            MyshipPhysDebugLog.log("A,E", "FullShipIO.deployKeepItems", "assembled",
-                    "{\"blocks\":" + n
-                            + ",\"centerIdx\":[" + center.getX() + "," + center.getY() + "," + center.getZ() + "]"
-                            + ",\"centroid\":[" + (sumX / n) + "," + (sumY / n) + "," + (sumZ / n) + "]"
-                            + ",\"origin\":[" + origin.getX() + "," + origin.getY() + "," + origin.getZ() + "]"
-                            + ",\"snap\":" + MyshipPhysDebugLog.shipSnap(ship) + "}");
-            int lowY = Integer.MAX_VALUE;
-            for (BlockPos p : placed) lowY = Math.min(lowY, p.getY());
-            int seaNow = com.yourname.radaraddon.RadarSeaMask.seaLevelAt(level, origin.getX(), origin.getZ());
-            MyshipPhysDebugLog.logHover("B,C", "FullShipIO.deployKeepItems", "assembled hover",
-                    ship, seaNow, origin.getY(), lowY, 0);
-        }
-        // #endregion
         if (ship == null) {
             com.yourname.radaraddon.RadarAddonMod.LOGGER.error(
                     "[FullShipIO] assemble failed blocks={} origin={} center={} (see [VS2ShipOps] above)",
@@ -382,12 +364,6 @@ public final class FullShipIO {
         }
 
         boolean restoredAssembled = BlueprintShipEntities.hasAssembledContraption(bp.entities);
-        // #region agent log
-        AgentDebugLog.emit("Y1", "FullShipIO.deployKeepItemsUnguarded", "restore",
-                "{\"assembled\":" + restoredAssembled
-                        + ",\"ents\":" + (bp.entities == null ? 0 : bp.entities.size())
-                        + ",\"blocks\":" + bp.blockCount + "}", true);
-        // #endregion
         // 先生成组装实体（VMod：不剥船坞方块）。再邻接更新。
         // 先更新邻接会让挂座 assembleNextTick 从船体再吸一块，把炮方块化并挤开周围。
         if (!bp.entities.isEmpty()) {
@@ -480,10 +456,6 @@ public final class FullShipIO {
             BlueprintContraptionPrep.tryReassemblePhysSummons(yard, ship);
             CreateKineticRedeploy.scheduleReattach(level.getServer(), yard, ship);
             BlueprintContraptionPrep.refreshCopycatAndContraptionVisuals(level, ship, yard);
-            // #region agent log
-            AgentDebugLog.emit("Y1", "FullShipIO.schedulePostDeploy", "delayed",
-                    "{\"skipAssemble\":" + skipDelayedAssemble + "}", true);
-            // #endregion
         });
 
         if (level.getServer() != null && restoredAssembled) {
@@ -494,11 +466,6 @@ public final class FullShipIO {
                 Object s = VS2ReflectionHelper.getShipById(level, liveId);
                 ServerLevel y = s == null ? null : VS2ReflectionHelper.resolveShipyardLevel(s, level);
                 int live = BlueprintShipEntities.countLiveContraptions(level, y, s);
-                // #region agent log
-                AgentDebugLog.emit("Y3", "FullShipIO.liveCheck", "live",
-                        "{\"expect\":" + expectContra + ",\"live\":" + live
-                                + ",\"fallback\":false}", true);
-                // #endregion
                 if (s != null) {
                     ServerLevel yy = y != null ? y : level;
                     BlueprintContraptionPrep.tryReassembleCbcMounts(yy, s);
@@ -511,27 +478,6 @@ public final class FullShipIO {
         if (!Double.isNaN(bp.yawRad)) {
             VS2ShipOps.applyYawOnly(ship, bp.yawRad);
         }
-        // #region agent log
-        MyshipPhysDebugLog.log("C,D", "FullShipIO.deployKeepItems", "after yaw",
-                "{\"yawRad\":" + MyshipPhysDebugLog.fmt(bp.yawRad)
-                        + ",\"snap\":" + MyshipPhysDebugLog.shipSnap(ship) + "}");
-        int lowYSettle = Integer.MAX_VALUE;
-        for (BlockPos p : placed) lowYSettle = Math.min(lowYSettle, p.getY());
-        final int originY = origin.getY();
-        final int lowestSolidY = lowYSettle;
-        final int seaSettle = com.yourname.radaraddon.RadarSeaMask.seaLevelAt(level, origin.getX(), origin.getZ());
-        if (level.getServer() != null) {
-            int now = level.getServer().getTickCount();
-            for (int delay : new int[]{20, 80}) {
-                final int d = delay;
-                level.getServer().tell(new net.minecraft.server.TickTask(now + d, () -> {
-                    MyshipPhysDebugLog.logHover("A,B,C", "FullShipIO.deployKeepItems", "settle hover",
-                            ship, seaSettle, originY, lowestSolidY, d);
-                    if (d == 80) maybeSnapWaterline(level, ship);
-                }));
-            }
-        }
-        // #endregion
 
         Vec3 pos = VS2ReflectionHelper.getShipPos(ship);
         System.out.println("[FullShipIO] deployed ship #" + newId
@@ -555,14 +501,6 @@ public final class FullShipIO {
         Vec3 dest = new Vec3(pos.x, pos.y - hover, pos.z);
         if (!VS2ShipOps.isReasonableWorldPos(dest)) return;
         VS2ShipOps.teleportShip(level, ship, dest);
-        // #region agent log
-        MyshipPhysDebugLog.log("B", "FullShipIO.maybeSnapWaterline", "snapped",
-                "{\"sea\":" + sea
-                        + ",\"hoverBefore\":" + MyshipPhysDebugLog.fmt(hover)
-                        + ",\"from\":" + MyshipPhysDebugLog.vecJson(pos)
-                        + ",\"to\":" + MyshipPhysDebugLog.vecJson(dest)
-                        + ",\"snap\":" + MyshipPhysDebugLog.shipSnap(ship) + "}");
-        // #endregion
     }
 
     private static void preloadYardChunks(ServerLevel yardLevel, AABB yard) {

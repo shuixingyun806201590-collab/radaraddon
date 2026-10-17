@@ -184,7 +184,8 @@ public final class DsLibraryOps {
 
 	private static void createNew(ServerPlayer player, DsConsoleHost console, DsLibraryActionPacket pkt) {
 		String name = uniqueName(player, sanitize(pkt.name));
-		boolean bomber = pkt.bomber || (console.airConsole() && DsGraphProgram.looksLikeBomber(console.defaultProgram()));
+		boolean bomber = pkt.bomber || (console.airConsole() && (DsGraphProgram.looksLikeBomber(console.defaultProgram())
+				|| DsGraphProgram.looksLikePgm(console.defaultProgram())));
 		DsLibraryEntry e = new DsLibraryEntry();
 		e.name = name;
 		e.air = console.airConsole();
@@ -209,7 +210,7 @@ public final class DsLibraryOps {
 		DsLibraryEntry e = new DsLibraryEntry();
 		e.name = name;
 		e.air = console.airConsole();
-		e.bomber = pkt.bomber || DsGraphProgram.looksLikeBomber(graph);
+		e.bomber = pkt.bomber || DsGraphProgram.looksLikeBomber(graph) || DsGraphProgram.looksLikePgm(graph);
 		e.time = System.currentTimeMillis();
 		e.program = graph;
 		e.policy = policy;
@@ -229,7 +230,7 @@ public final class DsLibraryOps {
 		DsLibraryEntry e = new DsLibraryEntry();
 		e.name = name;
 		e.air = console.airConsole();
-		e.bomber = pkt.bomber || DsGraphProgram.looksLikeBomber(graph);
+		e.bomber = pkt.bomber || DsGraphProgram.looksLikeBomber(graph) || DsGraphProgram.looksLikePgm(graph);
 		e.time = System.currentTimeMillis();
 		e.program = graph;
 		e.policy = policy;

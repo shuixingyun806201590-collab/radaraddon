@@ -247,19 +247,8 @@ public final class LaserSpotGuidance {
                     tag.getDouble(NBT_MANUAL_DX),
                     tag.getDouble(NBT_MANUAL_DY),
                     tag.getDouble(NBT_MANUAL_DZ));
-            // #region agent log
-            AgentDebugLog.emit("G1", "LaserSpotGuidance.tryMitlGuide", "manual",
-                    "{\"coord\":" + coord + ",\"fromPod\":" + fromPod
-                            + ",\"dir2\":" + String.format(java.util.Locale.ROOT, "%.4f", dir.lengthSqr()) + "}", true);
-            // #endregion
             if (dir.lengthSqr() <= 1.0e-6) return true;
             double cap = mitlTurnCap(munition, turnCap);
-            // #region agent log
-            AgentDebugLog.emit("A", "LaserSpotGuidance.tryMitlGuide", "steerCruise",
-                    "{\"mode\":\"manual\",\"cruise\":" + isCruiseMunition(munition)
-                            + ",\"inCap\":" + String.format(java.util.Locale.ROOT, "%.2f", turnCap)
-                            + ",\"outCap\":" + String.format(java.util.Locale.ROOT, "%.2f", cap) + "}", true);
-            // #endregion
             steerTowardDirection(munition, dir, speedScale, cap);
             return true;
         }
@@ -280,23 +269,12 @@ public final class LaserSpotGuidance {
                 double wireCap = isCruiseMunition(munition)
                         ? mitlTurnCap(munition, turnCap)
                         : Math.max(3.0, turnCap * 0.5);
-                // #region agent log
-                AgentDebugLog.emit("A", "LaserSpotGuidance.tryMitlGuide", "steerCruise",
-                        "{\"mode\":\"coop\",\"cruise\":" + isCruiseMunition(munition)
-                                + ",\"wireCap\":" + String.format(java.util.Locale.ROOT, "%.2f", wireCap) + "}", true);
-                // #endregion
                 steerTowardPoint(munition, laser, speedScale, wireCap);
                 return true;
             }
             if (!fromPod) clearIllum(munition);
         }
 
-        // #region agent log
-        if (coord) {
-            AgentDebugLog.emit("G1", "LaserSpotGuidance.tryMitlGuide", "coord_skip",
-                    "{\"fromPod\":" + fromPod + "}", false);
-        }
-        // #endregion
         return false;
     }
 

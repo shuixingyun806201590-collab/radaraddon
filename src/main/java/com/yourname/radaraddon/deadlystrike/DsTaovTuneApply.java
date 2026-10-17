@@ -81,7 +81,7 @@ public final class DsTaovTuneApply {
 				each(net, managerClz, be -> writeSurvive(be, t));
 			} else if (node.kind == DsNodeKind.CFG_WEAPON) {
 				int kind = DsTuneSheet.clampWeapon(node.arg0);
-				if (kind == 7 || kind == 8) {
+				if (kind == 7 || kind == 8 || kind == 11) {
 					continue;
 				}
 				each(net, weaponClz, be -> writeWeapon(be, kind, t, false));
@@ -149,7 +149,7 @@ public final class DsTaovTuneApply {
 	}
 
 	private static void writeWepKind(Object net, int kind) {
-		if (kind == 7 || kind == 8) {
+		if (kind == 7 || kind == 8 || kind == 11) {
 			return;
 		}
 		each(net, weaponClz, be -> writeWeaponKindOnly(be, kind, false));

@@ -13,7 +13,7 @@ public final class BvrAirSteer {
 	public static final double SEA_CLEAR = 18.0;
 	public static final double TERRAIN_PAD = 16.0;
 	public static final double MIN_FLOOR = 78.0;
-	public static final double CRUISE_ABOVE = 52.0;
+	public static final double CRUISE_ABOVE = 88.0;
 	public static final double STANDOFF = 480.0;
 	public static final double TOO_CLOSE = 300.0;
 	public static final double TOO_FAR = 720.0;
@@ -100,20 +100,20 @@ public final class BvrAirSteer {
 
 		double floor = AiAltitude.floorAhead(sl, own.x, own.z, hx, hz, nx, nz);
 		double cruiseY = floor + CRUISE_ABOVE;
-		if (cruiseY > 180.0) cruiseY = 180.0;
+		if (cruiseY > AiAltitude.CEILING) cruiseY = AiAltitude.CEILING;
 
 		double wantY = cruiseY;
 		if (shape == 1) {
 			wantY = cruiseY;
 		} else if (shape == 4) {
-			wantY = Math.min(180.0, own.y + 40.0);
+			wantY = Math.min(AiAltitude.CEILING, own.y + 40.0);
 		} else if (shape == 5) {
 			wantY = Math.max(cruiseY, own.y + 14.0);
 		} else if (phase == BvrAirPhase.BREAK) {
-			wantY = Math.max(floor + 8.0, own.y - 6.0);
-			if (own.y < floor + 20.0) wantY = cruiseY;
+			wantY = Math.max(floor + AiAltitude.PERCH, own.y);
+			if (own.y < floor + 28.0) wantY = cruiseY;
 		} else if (phase == BvrAirPhase.COOL) {
-			wantY = Math.min(180.0, cruiseY + 12.0);
+			wantY = Math.min(AiAltitude.CEILING, cruiseY + 12.0);
 		}
 
 		double dy = (wantY - own.y) * 0.045;
@@ -129,11 +129,11 @@ public final class BvrAirSteer {
 	public static double floorY(ServerLevel sl, double x, double z, double nx, double nz) {
 		double terrain = SEA;
 		if (sl != null) {
-			int h0 = RadarTerrainLos.sampleLoadedHeight(sl, x, z, (int) SEA);
+			int h0 = RadarTerrainLos.sampleHintHeight(sl, x, z, (int) SEA);
 			if (h0 != Integer.MIN_VALUE) terrain = Math.max(terrain, h0);
-			int[] dist = {16, 40, 72};
+			int[] dist = {24, 64, 120, 200};
 			for (int d : dist) {
-				int h = RadarTerrainLos.sampleLoadedHeight(sl, x + nx * d, z + nz * d, (int) SEA);
+				int h = RadarTerrainLos.sampleHintHeight(sl, x + nx * d, z + nz * d, (int) SEA);
 				if (h != Integer.MIN_VALUE) terrain = Math.max(terrain, h);
 			}
 		}

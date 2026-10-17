@@ -671,18 +671,6 @@ public final class VS2ShipOps {
             Method set = c.getDeclaredMethod("setTransform", Class.forName("org.valkyrienskies.core.api.ships.properties.ShipTransform"));
             set.setAccessible(true);
             set.invoke(ship, neu);
-            // #region agent log
-            try {
-               String pw = posInWorld.getClass().getMethod("toString").invoke(posInWorld).toString().replace("\"", "'");
-               String ps = posInShip.getClass().getMethod("toString").invoke(posInShip).toString().replace("\"", "'");
-               com.yourname.radaraddon.shipyard.MyshipPhysDebugLog.log(
-                  "C",
-                  "VS2ShipOps.writeTransform",
-                  "setTransform",
-                  "{\"posInWorld\":\"" + pw + "\",\"posInShip\":\"" + ps + "\",\"scaleForced\":\"1,1,1\"}");
-            } catch (Throwable ignored) {
-            }
-            // #endregion
 
             try {
                VS2ReflectionHelper.setShipVelocityQuiet(ship, Vec3.ZERO);

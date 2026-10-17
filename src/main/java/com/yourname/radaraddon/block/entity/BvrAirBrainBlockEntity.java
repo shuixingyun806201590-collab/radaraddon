@@ -37,8 +37,16 @@ public class BvrAirBrainBlockEntity extends BlockEntity implements DsConsoleHost
 	private boolean savedFox2;
 	private boolean savedHeli;
 	private boolean savedHeliAgm;
+	private boolean savedTorpedo;
+	private boolean savedMine;
+	private boolean savedArm;
+	private boolean savedJdam;
 	private boolean bomber;
 	private boolean agm;
+	private boolean torpedo;
+	private boolean mine;
+	private boolean arm;
+	private boolean jdam;
 	private boolean fox2;
 	private boolean bvr;
 	private boolean heli;
@@ -84,6 +92,10 @@ public class BvrAirBrainBlockEntity extends BlockEntity implements DsConsoleHost
 		}
 		if (savedBomber) into.add("flag:dsBomber");
 		if (savedAgm) into.add("flag:dsAgm");
+		if (savedTorpedo) into.add("flag:dsTorpedo");
+		if (savedMine) into.add("flag:dsMine");
+		if (savedArm) into.add("flag:dsArm");
+		if (savedJdam) into.add("flag:dsJdam");
 		if (savedBvr) into.add("flag:dsBvr");
 		if (savedFox2) into.add("flag:dsFox2");
 		if (savedHeli) into.add("flag:dsHeli");
@@ -99,6 +111,18 @@ public class BvrAirBrainBlockEntity extends BlockEntity implements DsConsoleHost
 		rememberBvr();
 		rememberFox2();
 		rememberHeli();
+		if (mine) {
+			return DsGraphProgram.mineDefault();
+		}
+		if (arm) {
+			return DsGraphProgram.armDefault();
+		}
+		if (jdam) {
+			return DsGraphProgram.pgmDefault();
+		}
+		if (torpedo) {
+			return DsGraphProgram.torpedoDefault();
+		}
 		if (agm) {
 			return DsGraphProgram.agmDefault();
 		}
@@ -155,10 +179,15 @@ public class BvrAirBrainBlockEntity extends BlockEntity implements DsConsoleHost
 		}
 		if (!com.yourname.radaraddon.deadlystrike.DsRtbExchange.hostReady(sl, pos, e.deployMarker())) return;
         DsBrainV2Attach.ensure(sl, pos, e.brainText(), e.runtimeV2);
+		if (e.jdam && e.customProgram && !DsGraphProgram.looksLikePgm(e.program)) {
+			e.customProgram = false;
+			e.program = null;
+			e.setChanged();
+		}
 		if (e.brainText().isBlank()) {
-			if (!e.agm && (sl.getGameTime() % 20L) == 0L && e.bomberScanLeft < 40) {
+			if (!e.agm && !e.mine && !e.arm && !e.jdam && (sl.getGameTime() % 20L) == 0L && e.bomberScanLeft < 40) {
 				e.rememberBomber();
-				if (!e.agm) {
+				if (!e.agm && !e.mine && !e.arm && !e.jdam) {
 					e.bomberScanLeft++;
 				}
 			}
@@ -199,6 +228,18 @@ public class BvrAirBrainBlockEntity extends BlockEntity implements DsConsoleHost
 		if (agm) {
 			tag.putBoolean("dsAgm", true);
 		}
+		if (torpedo) {
+			tag.putBoolean("dsTorpedo", true);
+		}
+		if (mine) {
+			tag.putBoolean("dsMine", true);
+		}
+		if (arm) {
+			tag.putBoolean("dsArm", true);
+		}
+		if (jdam) {
+			tag.putBoolean("dsJdam", true);
+		}
 		if (fox2) {
 			tag.putBoolean("dsFox2", true);
 		}
@@ -235,6 +276,10 @@ public class BvrAirBrainBlockEntity extends BlockEntity implements DsConsoleHost
 		deployMarker = tag.getString("dsDeploy");
 		savedBomber = tag.getBoolean("dsBomber");
 		savedAgm = tag.getBoolean("dsAgm");
+		savedTorpedo = tag.getBoolean("dsTorpedo");
+		savedMine = tag.getBoolean("dsMine");
+		savedArm = tag.getBoolean("dsArm");
+		savedJdam = tag.getBoolean("dsJdam");
 		savedBvr = tag.getBoolean("dsBvr");
 		savedFox2 = tag.getBoolean("dsFox2");
 		savedHeli = tag.getBoolean("dsHeli");
@@ -245,26 +290,35 @@ public class BvrAirBrainBlockEntity extends BlockEntity implements DsConsoleHost
 		}
 		if (!brainText().isBlank()) {
 			agm = tag.getBoolean("dsAgm");
+			torpedo = tag.getBoolean("dsTorpedo");
+			mine = tag.getBoolean("dsMine");
+			arm = tag.getBoolean("dsArm");
+			jdam = tag.getBoolean("dsJdam");
 			bvr = tag.getBoolean("dsBvr");
 			fox2 = tag.getBoolean("dsFox2");
 			heliAgm = tag.getBoolean("dsHeliAgm");
 			heli = tag.getBoolean("dsHeli");
 			bomber = tag.getBoolean("dsBomber");
-			bomberScanLeft = agm ? 40 : 0;
+			bomberScanLeft = agm || torpedo || mine || arm || jdam ? 40 : 0;
 			return;
 		}
 		if (program != null && program.isEmpty()) {
 			customProgram = false;
 			program = null;
 		}
-		agm = tag.getBoolean("dsAgm") || DsGraphProgram.looksLikeAgm(program);
+		mine = tag.getBoolean("dsMine") || DsGraphProgram.looksLikeMine(program);
+		arm = tag.getBoolean("dsArm") || DsGraphProgram.looksLikeArm(program);
+		jdam = tag.getBoolean("dsJdam") || DsGraphProgram.looksLikePgm(program);
+		agm = !arm && (tag.getBoolean("dsAgm") || DsGraphProgram.looksLikeAgm(program));
+		torpedo = !mine && !arm && !jdam && (tag.getBoolean("dsTorpedo") || DsGraphProgram.looksLikeTorpedo(program));
 		bvr = tag.getBoolean("dsBvr") || DsGraphProgram.looksLikeBvr(program);
 		fox2 = !bvr && (tag.getBoolean("dsFox2") || DsGraphProgram.looksLikeFox2(program));
 		heliAgm = tag.getBoolean("dsHeliAgm") || DsGraphProgram.looksLikeHeliAgm(program);
-		heli = !bvr && !fox2 && !agm && (tag.getBoolean("dsHeli") || heliAgm
+		heli = !bvr && !fox2 && !agm && !torpedo && !mine && !arm && !jdam && (tag.getBoolean("dsHeli") || heliAgm
 				|| DsGraphProgram.looksLikeHeliGun(program));
-		bomber = tag.getBoolean("dsBomber") || agm || DsGraphProgram.looksLikeBomber(program);
-		bomberScanLeft = agm ? 40 : 0;
+		bomber = tag.getBoolean("dsBomber") || agm || torpedo || mine || arm || jdam
+				|| DsGraphProgram.looksLikeBomber(program);
+		bomberScanLeft = agm || torpedo || mine || arm || jdam ? 40 : 0;
 	}
 
 	private void rememberBvr() {
@@ -314,7 +368,36 @@ public class BvrAirBrainBlockEntity extends BlockEntity implements DsConsoleHost
 	}
 
 	private void rememberBomber() {
-		if (!agm && DsBomberAirframe.aroundAgm(getLevel(), getBlockPos())) {
+		if (!mine && DsBomberAirframe.aroundMine(getLevel(), getBlockPos())) {
+			mine = true;
+			bomber = true;
+			agm = false;
+			arm = false;
+			torpedo = false;
+			bomberScanLeft = 40;
+			setChanged();
+			return;
+		}
+		if (!arm && DsBomberAirframe.aroundArm(getLevel(), getBlockPos())) {
+			arm = true;
+			bomber = true;
+			agm = false;
+			if (policy != null) {
+				policy.allowAgm = true;
+			}
+			bomberScanLeft = 40;
+			setChanged();
+			return;
+		}
+		if (!torpedo && DsBomberAirframe.aroundTorpedo(getLevel(), getBlockPos())) {
+			torpedo = true;
+			bomber = true;
+			agm = false;
+			bomberScanLeft = 40;
+			setChanged();
+			return;
+		}
+		if (!agm && !torpedo && !mine && !arm && DsBomberAirframe.aroundAgm(getLevel(), getBlockPos())) {
 			agm = true;
 			bomber = true;
 			if (policy != null) {
@@ -324,7 +407,14 @@ public class BvrAirBrainBlockEntity extends BlockEntity implements DsConsoleHost
 			setChanged();
 			return;
 		}
-		if (agm || bomber) {
+		if (!jdam && !mine && !arm && !torpedo && !agm && DsBomberAirframe.aroundJdam(getLevel(), getBlockPos())) {
+			jdam = true;
+			bomber = true;
+			bomberScanLeft = 40;
+			setChanged();
+			return;
+		}
+		if (agm || torpedo || mine || arm || jdam || bomber) {
 			return;
 		}
 		if (DsBomberAirframe.around(getLevel(), getBlockPos())) {

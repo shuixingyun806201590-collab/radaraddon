@@ -74,16 +74,6 @@ public final class BlueprintShipAttachments {
                     if (f instanceof Number n) factor = n.doubleValue();
                 }
             } catch (Throwable ignored) {}
-            // #region agent log
-            com.yourname.radaraddon.shipyard.MyshipPhysDebugLog.log(
-                    "A,B",
-                    "BlueprintShipAttachments.restoreFloaterAttachment",
-                    "restore floater",
-                    "{\"before\":" + before + ",\"scanned\":" + count
-                            + ",\"mass\":" + com.yourname.radaraddon.shipyard.MyshipPhysDebugLog.fmt(mass)
-                            + ",\"factor\":" + com.yourname.radaraddon.shipyard.MyshipPhysDebugLog.fmt(factor)
-                            + ",\"snap\":" + com.yourname.radaraddon.shipyard.MyshipPhysDebugLog.shipSnap(ship) + "}");
-            // #endregion
             try {
                 attClz.getMethod("refresh").invoke(att);
             } catch (Throwable ignored) {}
@@ -144,14 +134,6 @@ public final class BlueprintShipAttachments {
             final int d = delay;
             server.tell(new TickTask(now + d, () -> {
                 try {
-                    // #region agent log
-                    com.yourname.radaraddon.shipyard.MyshipPhysDebugLog.log(
-                            "A,B",
-                            "BlueprintShipAttachments.schedulePostDeploy",
-                            "delayed restore tick",
-                            "{\"delay\":" + d
-                                    + ",\"snap\":" + com.yourname.radaraddon.shipyard.MyshipPhysDebugLog.shipSnap(ship) + "}");
-                    // #endregion
                     restoreFloaterAttachment(ship, yardLevel);
                     if (extraAssemble != null) extraAssemble.run();
                     com.yourname.radaraddon.compat.create.CreateKineticRedeploy.reattachShip(yardLevel, ship);

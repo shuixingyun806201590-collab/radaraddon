@@ -161,6 +161,15 @@ public final class RadarTerrainLos {
         return columnHeight(level, x, z, sea, level.getGameTime());
     }
 
+    /** AI look-ahead: live column, else last seen atlas. Still unknown if never sampled. */
+    public static int sampleHintHeight(Level level, double x, double z, int sea) {
+        int live = sampleLoadedHeight(level, x, z, sea);
+        if (live != Integer.MIN_VALUE) return live;
+        if (level == null) return Integer.MIN_VALUE;
+        int seen = SeenTerrainAtlas.peek(SeenTerrainAtlas.dimKey(level), x, z);
+        return seen;
+    }
+
     private static int columnHeight(Level level, double x, double z, int sea, long gameTime) {
         if (Math.abs(x) > SHIPYARD_ABS || Math.abs(z) > SHIPYARD_ABS) return sea;
         int gx = Mth.floor(x);

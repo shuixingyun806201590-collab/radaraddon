@@ -65,6 +65,8 @@ public final class SurfacePassGate {
                 speed, snap.phase == SurfacePassSnap.TERMINAL, SeekerGLimit.isAi(missile));
         SurfacePass.advance(snap, now, missile.tickCount, shaping, lock, targetId, dist, rear, speed, lat);
         save(missile, snap);
+        if (!wasMissed && snap.phase == SurfacePassSnap.MISSED) {
+        }
         return snap.phase == SurfacePassSnap.MISSED;
     }
 

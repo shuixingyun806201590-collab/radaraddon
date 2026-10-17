@@ -17,12 +17,13 @@ import java.util.Locale;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * noxes / noxes2 / noxes-FOX2 / noxes-BVR 对打：按蓝图名互认为敌，不走同队 IFF。顶层类，勿写内部类型。
+ * noxes / noxes2 / noxes-FOX2 / noxes-FOX2-2 / noxes-FOX3 / noxes-FOX3-2 对打：按蓝图名互认为敌，不走同队 IFF。顶层类，勿写内部类型。
  */
 public final class DsNoxesSpar {
 
 	private static final ConcurrentHashMap<Long, String> LABEL = new ConcurrentHashMap<>();
 	private static final ConcurrentHashMap<Long, Long> LABEL_AT = new ConcurrentHashMap<>();
+	private static long LAST_SPAR_LOG;
 
 	private DsNoxesSpar() {
 	}
@@ -38,9 +39,25 @@ public final class DsNoxesSpar {
 		if (!named(a) || !named(b)) {
 			return false;
 		}
-		return (one(a) && two(b)) || (two(a) && one(b))
-				|| (fox2(a) && !fox2(b)) || (fox2(b) && !fox2(a))
-				|| (bvr(a) && !bvr(b)) || (bvr(b) && !bvr(a));
+		boolean hit;
+		if (fox2(a) && fox2(b)) {
+			hit = fox2Two(a) != fox2Two(b);
+		} else if (bvr(a) && bvr(b)) {
+			hit = bvrTwo(a) != bvrTwo(b);
+		} else {
+			hit = (one(a) && two(b)) || (two(a) && one(b))
+					|| (fox2(a) && !fox2(b)) || (fox2(b) && !fox2(a))
+					|| (bvr(a) && !bvr(b)) || (bvr(b) && !bvr(a));
+		}
+		// #region agent log
+		if ((fox2(a) && fox2(b)) || (bvr(a) && bvr(b))) {
+			dbg("F1", "DsNoxesSpar.rivals", hit ? "pair" : "same-variant",
+					"{\"a\":\"" + esc(a) + "\",\"b\":\"" + esc(b) + "\",\"hit\":" + hit
+							+ ",\"a2\":" + (fox2(a) ? fox2Two(a) : bvrTwo(a))
+							+ ",\"b2\":" + (fox2(b) ? fox2Two(b) : bvrTwo(b)) + "}");
+		}
+		// #endregion
+		return hit;
 	}
 
 	public static boolean one(String raw) {
@@ -83,11 +100,28 @@ public final class DsNoxesSpar {
 	}
 
 	public static boolean two(String raw) {
-		if (raw == null || raw.isBlank()) {
+		if (raw == null || raw.isBlank() || fox2(raw) || bvr(raw)) {
 			return false;
 		}
 		String s = raw.toLowerCase(Locale.ROOT);
 		return s.contains("noxes2") || s.contains("noxes_2") || s.contains("noxes-2");
+	}
+
+	public static boolean fox2Two(String raw) {
+		return fox2(raw) && pairSuffix(raw);
+	}
+
+	public static boolean bvrTwo(String raw) {
+		return bvr(raw) && pairSuffix(raw);
+	}
+
+	private static boolean pairSuffix(String raw) {
+		if (raw == null || raw.isBlank()) {
+			return false;
+		}
+		String s = raw.toLowerCase(Locale.ROOT);
+		return s.endsWith("-2") || s.endsWith("_2") || s.contains("fox2-2") || s.contains("fox3-2")
+				|| s.contains("fox-2-2") || s.contains("fox-3-2");
 	}
 
 	public static boolean named(String raw) {
@@ -119,6 +153,13 @@ public final class DsNoxesSpar {
 	private static String readLabel(ServerLevel sl, long shipId) {
 		String host = DsPolicyStore.hostName(shipId);
 		if (named(host)) {
+			// #region agent log
+			if (fox2(host) || bvr(host)) {
+				dbg("F3", "DsNoxesSpar.readLabel", "host",
+						"{\"src\":\"host\",\"name\":\"" + esc(host) + "\",\"id\":" + shipId
+								+ ",\"two\":" + (fox2(host) ? fox2Two(host) : bvrTwo(host)) + "}");
+			}
+			// #endregion
 			return host;
 		}
 		String slug = DsPolicyStore.hostSlug(shipId);
@@ -136,7 +177,16 @@ public final class DsNoxesSpar {
 		String fromBe = schematicName(sl, ship);
 		if (named(fromBe)) {
 			DsPolicyStore.rememberSchematic(shipId, "default",
-					bvr(fromBe) ? "noxes-BVR" : (fox2(fromBe) ? "noxes-FOX2" : (two(fromBe) ? "noxes2" : "noxes")));
+					bvr(fromBe) ? (bvrTwo(fromBe) ? "noxes-FOX3-2" : "noxes-FOX3")
+							: (fox2(fromBe) ? (fox2Two(fromBe) ? "noxes-FOX2-2" : "noxes-FOX2")
+									: (two(fromBe) ? "noxes2" : "noxes")));
+			// #region agent log
+			if (fox2(fromBe) || bvr(fromBe)) {
+				dbg("F3", "DsNoxesSpar.readLabel", "schematic",
+						"{\"src\":\"be\",\"name\":\"" + esc(fromBe) + "\",\"id\":" + shipId
+								+ ",\"two\":" + (fox2(fromBe) ? fox2Two(fromBe) : bvrTwo(fromBe)) + "}");
+			}
+			// #endregion
 			return fromBe;
 		}
 		if (named(host)) {
@@ -224,5 +274,38 @@ public final class DsNoxesSpar {
 			}
 		}
 		return "";
+	}
+
+	public static void dbgPick(ServerLevel sl, long myId, long id, boolean rival, String why) {
+		// #region agent log
+		String a = label(sl, myId);
+		String b = label(sl, id);
+		if ((fox2(a) && fox2(b)) || (bvr(a) && bvr(b))) {
+			dbg("F4", "DsNoxesSpar.dbgPick", why,
+					"{\"a\":\"" + esc(a) + "\",\"b\":\"" + esc(b) + "\",\"rival\":" + rival + "}");
+		}
+		// #endregion
+	}
+
+	private static void dbg(String hypothesisId, String location, String message, String dataJson) {
+		long now = System.currentTimeMillis();
+		if (now - LAST_SPAR_LOG <= 2000L) {
+			return;
+		}
+		LAST_SPAR_LOG = now;
+		try {
+			String line = "{\"sessionId\":\"a1aecd\",\"hypothesisId\":\"" + hypothesisId
+					+ "\",\"location\":\"" + location + "\",\"message\":\"" + message
+					+ "\",\"data\":" + dataJson + ",\"timestamp\":" + now
+					+ ",\"runId\":\"fox-pair\"}\n";
+			java.nio.file.Files.write(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
+					line.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+					java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+		} catch (Throwable ignored) {
+		}
+	}
+
+	private static String esc(String raw) {
+		return raw == null ? "" : raw.replace("\\", "/").replace("\"", "'");
 	}
 }

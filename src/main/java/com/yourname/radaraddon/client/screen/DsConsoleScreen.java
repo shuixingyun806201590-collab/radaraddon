@@ -1151,7 +1151,8 @@ public class DsConsoleScreen extends Screen {
 		DsLibraryEntry entry = new DsLibraryEntry();
 		entry.name = name;
 		entry.air = airConsole;
-		entry.bomber = bomberAirframe || DsGraphProgram.looksLikeBomber(graph);
+		entry.bomber = bomberAirframe || DsGraphProgram.looksLikeBomber(graph)
+				|| DsGraphProgram.looksLikePgm(graph);
 		entry.time = System.currentTimeMillis();
 		entry.program = graph;
 		entry.policy = policy;
@@ -1670,7 +1671,7 @@ public class DsConsoleScreen extends Screen {
 		customProgram = pkt.customProgram;
 		nodes.clear();
 		DsGraphProgram program = pkt.program;
-		if (airConsole && DsGraphProgram.looksLikeBomber(program)) {
+		if (airConsole && (DsGraphProgram.looksLikeBomber(program) || DsGraphProgram.looksLikePgm(program))) {
 			bomberAirframe = true;
 		}
 		if (airConsole && DsGraphProgram.looksLikeAgm(program)) {

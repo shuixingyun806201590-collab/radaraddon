@@ -403,10 +403,15 @@ public final class FlightKernelWork {
         double cap = sample.maxSpeed + (sample.aam ? sample.speedStack : 0.0);
         if (sample.powered) speed = Math.min(speed, Math.max(sample.minSpeed, cap));
         if (used > 0.02) {
-            speed *= 1.0 - Math.min(0.24, sample.turnEnergyLoss * used * used);
+            double loss = sample.turnEnergyLoss * used * used;
+            if (sample.aam) loss *= 1.35;
+            speed *= 1.0 - Math.min(0.22, loss);
         }
-        if (!Double.isFinite(speed)) speed = Math.max(0.05, sample.minSpeed);
+        if (!Double.isFinite(speed)) speed = Math.max(0.03, sample.minSpeed * 0.25);
         speed = Math.max(0.03, speed);
+        if (sample.aam && sample.engineTicks >= 20 && speed < sample.minControlSpeed * 0.9) {
+            out.gravity = true;
+        }
         out.steered = true;
         out.vx = nx * speed;
         out.vy = ny * speed;
@@ -460,6 +465,8 @@ public final class FlightKernelWork {
         double[] want = diveClamp(sample.desiredX, sample.desiredY, sample.desiredZ, sample.maxDiveAngleDeg);
         double maxAoA = Math.toRadians(sample.maxAoADeg > 1.0 ? sample.maxAoADeg : 20.0);
         double dt = TICK_SECONDS / steps;
+        double peakFrac = 0.0;
+        double speedIn = Math.sqrt(vx * vx + vy * vy + vz * vz);
         for (int i = 0; i < steps; i++) {
             double speed = Math.sqrt(vx * vx + vy * vy + vz * vz);
             if (!Double.isFinite(speed)) break;
@@ -494,6 +501,7 @@ public final class FlightKernelWork {
                 }
             }
             double frac = maxAoA > 1.0e-6 ? clamp(aoa / maxAoA, 0.0, 1.0) : 0.0;
+            if (frac > peakFrac) peakFrac = frac;
             if (speed > 1.0e-6 && frac > 0.0 && aMax > 0.0) {
                 double turn = Math.min(aoa, (aMax * frac / (speed * 20.0)) * dt);
                 double[] dir = rotateToward(hx, hy, hz, bx, by, bz, turn);
@@ -536,6 +544,31 @@ public final class FlightKernelWork {
                 vz *= scale;
             }
         }
+        double speed = Math.sqrt(vx * vx + vy * vy + vz * vz);
+        if (peakFrac > 0.02 && speed > 1.0e-8) {
+            double loss = sample.turnEnergyLoss * peakFrac * peakFrac;
+            if (sample.aam) loss *= 1.35;
+            loss = Math.min(0.22, loss);
+            double keep = 1.0 - loss;
+            vx *= keep;
+            vy *= keep;
+            vz *= keep;
+            speed *= keep;
+        }
+        if (sample.aam && sample.engineTicks >= 20 && speed < sample.minControlSpeed * 0.9) {
+            out.gravity = true;
+        }
+        // #region agent log
+        if (sample.aam && peakFrac > 0.08 && (sample.gameTime % 10L) == 0L) {
+            com.yourname.radaraddon.deadlystrike.FoxGuideLog.emit("H8", "FlightKernelWork.integrateAero",
+                    out.gravity ? "stall" : "bleed",
+                    "{\"eid\":" + sample.entityId + ",\"frac\":"
+                            + String.format(java.util.Locale.ROOT, "%.2f", peakFrac)
+                            + ",\"in\":" + String.format(java.util.Locale.ROOT, "%.2f", speedIn)
+                            + ",\"out\":" + String.format(java.util.Locale.ROOT, "%.2f", speed)
+                            + ",\"g\":" + out.gravity + "}");
+        }
+        // #endregion
         if (!Double.isFinite(vx) || !Double.isFinite(vy) || !Double.isFinite(vz)) {
             vx = 0.0;
             vy = 0.0;
@@ -561,8 +594,17 @@ public final class FlightKernelWork {
         double dynamic = density(y) * speedRatio * speedRatio;
         double authority = clamp(dynamic, 0.0, 1.0);
         double g = sample.structG * authority;
-        if (sample.ai) g *= 0.32;
-        return g > 0.0 ? g : 0.0;
+        if (sample.ai && sample.aam) g *= com.yourname.radaraddon.guidance.SeekerGLimit.AI_G_MUL;
+        g = g > 0.0 ? g : 0.0;
+        // #region agent log
+        if (sample.ai && sample.aam && (sample.gameTime % 20L) == 0L) {
+            com.yourname.radaraddon.deadlystrike.FoxGuideLog.emit("H1", "FlightKernelWork.availableG", "g",
+                    "{\"eid\":" + sample.entityId + ",\"g\":" + (int) g
+                            + ",\"spd\":" + String.format(java.util.Locale.ROOT, "%.2f", speedBpt)
+                            + ",\"sg\":" + (int) sample.structG + "}");
+        }
+        // #endregion
+        return g;
     }
 
     /** 绕稳定转轴旋转，反向向量不会归一化回原方向或一步翻过去。 */

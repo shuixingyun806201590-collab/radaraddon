@@ -75,6 +75,67 @@ public final class GhostMinePulse {
         return true;
     }
 
+    public static final UUID AI_AIR_OWNER = new UUID(0x41494D494E453031L, 0x5241444152414444L);
+    public static final int AI_MAX = 40;
+    public static final long AI_TTL_TICKS = 20L * 60L * 5L;
+
+    public static boolean plantAiAir(ServerLevel sl, BlockPos pos, GhostMineKind kind) {
+        if (sl == null || pos == null || kind == null) {
+            return false;
+        }
+        GhostMineSavedData data = GhostMineSavedData.get(sl);
+        GhostMine oldest = null;
+        int live = 0;
+        for (GhostMine x : data.byId.values()) {
+            if (x == null || !AI_AIR_OWNER.equals(x.owner)) {
+                continue;
+            }
+            live++;
+            if (oldest == null || x.expireAt < oldest.expireAt) {
+                oldest = x;
+            }
+        }
+        if (live >= AI_MAX && oldest != null) {
+            data.remove(oldest.id);
+        }
+        if (data.byId.size() >= GhostMineSavedData.MAX) {
+            GhostMine any = null;
+            for (GhostMine x : data.byId.values()) {
+                if (any == null || x.expireAt < any.expireAt) {
+                    any = x;
+                }
+            }
+            if (any != null) {
+                data.remove(any.id);
+            }
+        }
+        GhostMine m = new GhostMine();
+        m.id = data.allocId();
+        m.kind = kind;
+        m.x = pos.getX() + 0.5;
+        m.y = pos.getY();
+        m.z = pos.getZ() + 0.5;
+        m.yaw = sl.random.nextFloat() * 360.0F;
+        m.expireAt = sl.getGameTime() + AI_TTL_TICKS;
+        m.armedAt = sl.getGameTime() + GhostMineServer.ARM_TICKS;
+        m.owner = AI_AIR_OWNER;
+        data.put(m, true);
+        sl.sendParticles(ParticleTypes.CLOUD, m.x, m.y + 0.2, m.z, 4, 0.15, 0.05, 0.15, 0.01);
+        syncNear(sl, m.x, m.z);
+        // #region agent log
+        try {
+            java.nio.file.Files.writeString(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
+                    "{\"sessionId\":\"a1aecd\",\"hypothesisId\":\"M1\",\"location\":\"GhostMinePulse.plantAiAir\",\"message\":\"plant\",\"data\":{\"x\":"
+                            + pos.getX() + ",\"z\":" + pos.getZ() + ",\"live\":" + live
+                            + "},\"timestamp\":" + System.currentTimeMillis() + "}\n",
+                    java.nio.charset.StandardCharsets.UTF_8,
+                    java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+        } catch (Throwable ignored) {
+        }
+        // #endregion
+        return true;
+    }
+
     public static void tryDetonateNearest(ServerPlayer sp) {
         if (sp == null || !(sp.level() instanceof ServerLevel sl)) {
             return;

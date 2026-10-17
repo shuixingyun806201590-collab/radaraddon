@@ -504,11 +504,6 @@ public final class MissileChaseCamController {
 
     private static void beginNoSignal(String reason) {
         if (noSignalTicks > 0) return;
-        // #region agent log
-        AgentDebugLog.emit("M1", "MissileChaseCamController.beginNoSignal", "lost",
-                "{\"reason\":\"" + reason + "\",\"eid\":" + targetEntityId
-                        + ",\"hasPose\":" + hasServerPose + ",\"miss\":" + serverMissTicks + "}", true);
-        // #endregion
         if (targetId != null) {
             MitlFlightRoster.noteGone(targetId);
         }
@@ -634,15 +629,6 @@ public final class MissileChaseCamController {
             camX = cam.x;
             camY = cam.y;
             camZ = cam.z;
-            // #region agent log
-            double dx = cam.x - pos.x, dy = cam.y - pos.y, dz = cam.z - pos.z;
-            AgentDebugLog.emit("M3", "MissileChaseCamController.updateChasePosition", "nose",
-                    "{\"fwd\":" + String.format(java.util.Locale.ROOT, "%.2f", fwd)
-                            + ",\"off\":" + String.format(java.util.Locale.ROOT, "%.2f", Math.sqrt(dx * dx + dy * dy + dz * dz))
-                            + ",\"bbW\":" + String.format(java.util.Locale.ROOT, "%.2f", missile.getBbWidth())
-                            + ",\"bbH\":" + String.format(java.util.Locale.ROOT, "%.2f", missile.getBbHeight())
-                            + ",\"remain\":" + mitlRemainTicks + "}", false);
-            // #endregion
             return;
         }
         Vec3 vel = missile.getDeltaMovement();
@@ -1015,18 +1001,6 @@ public final class MissileChaseCamController {
         double lookDot = (aim != null && look.lengthSqr() > 1.0e-8)
                 ? look.normalize().dot(aim) : 1.0;
         int[] hdgNow = headingScreen(0f);
-        // #region agent log
-        AgentDebugLog.emit("H", "MissileChaseCamController.tickSeekerAim", "boxSteer",
-                "{\"alt\":" + boxAltHeld + ",\"trk\":" + trackedShipId
-                        + ",\"bx\":" + (int) boxPx + ",\"by\":" + (int) boxPy
-                        + ",\"lookDot\":" + String.format(java.util.Locale.ROOT, "%.3f", lookDot)
-                        + ",\"world\":" + (lastWorldAim != null)
-                        + ",\"hx\":" + (hdgNow == null ? -1 : hdgNow[0])
-                        + ",\"hy\":" + (hdgNow == null ? -1 : hdgNow[1])
-                        + ",\"syaw\":" + String.format(java.util.Locale.ROOT, "%.1f", serverYaw)
-                        + ",\"cyaw\":" + String.format(java.util.Locale.ROOT, "%.1f", camYaw)
-                        + ",\"pose\":" + hasServerPose + "}", true);
-        // #endregion
         return aim;
     }
 
@@ -1038,10 +1012,6 @@ public final class MissileChaseCamController {
             Vec3 from = new Vec3(camX, camY, camZ);
             LaserPodTrackClient.onFPress(from, dir);
             aimArmed = true;
-            // #region agent log
-            AgentDebugLog.emit("G", "MissileChaseCamController.tickSeekerFKey", "trk",
-                    "{\"hit\":" + LaserPodTrackClient.primaryId() + ",\"now\":" + trackedShipId + "}", true);
-            // #endregion
         }
         wasFDown = f;
         boolean clear = EoKeys.down(EoKeys.UNTRACK);
@@ -1219,13 +1189,6 @@ public final class MissileChaseCamController {
         camYaw = wrapCamYaw((float) (Mth.atan2(-clipped.x, clipped.z) * (180.0 / Math.PI)));
         camPitch = Mth.clamp((float) (Mth.atan2(-clipped.y, Math.sqrt(clipped.x * clipped.x + clipped.z * clipped.z))
                 * (180.0 / Math.PI)), -89.5f, 89.5f);
-        // #region agent log
-        AgentDebugLog.emit("F", "MissileChaseCamController.clampMitlLookToHemisphere", "fovClamp",
-                "{\"ang\":" + String.format(java.util.Locale.ROOT, "%.1f", Math.toDegrees(Math.acos(Mth.clamp(dot, -1, 1))))
-                        + ",\"half\":" + SEEKER_HALF_FOV_DEG
-                        + ",\"yaw\":" + String.format(java.util.Locale.ROOT, "%.1f", camYaw)
-                        + ",\"pit\":" + String.format(java.util.Locale.ROOT, "%.1f", camPitch) + "}", true);
-        // #endregion
     }
 
     private static float wrapCamYaw(float yaw) {

@@ -210,6 +210,9 @@ public class ServerEvents {
             try {
                 ActiveMissileIndex.refresh(level);
             } catch (Throwable ignored) {}
+            try {
+                com.yourname.radaraddon.munition.MissileTrailPublish.tick(level);
+            } catch (Throwable ignored) {}
         }
         // MITL/跟飞：每 tick 按弹药实体续临时区块票并回推位姿
         MissileChaseChunkSupport.tickLevel(level);

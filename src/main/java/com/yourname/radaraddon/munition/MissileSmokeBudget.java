@@ -13,6 +13,7 @@ public final class MissileSmokeBudget {
     public static final int NEWSMOKE2_LIFETIME = 134;
     public static final int MAX_PER_TICK = 256;
     public static final int MAX_RESERVED_ALIVE = 4096;
+    public static final double VIEW_BLOCKS = 2000.0;
     private static final int WINDOW = 256;
     private static final int MAX_EMITTERS = 4096;
     private static final Map<Object, MissileSmokeEmitterState> EMITTERS = new HashMap<>();
@@ -64,15 +65,21 @@ public final class MissileSmokeBudget {
         advance(level, tick);
         double dx = x - cameraX, dy = y - cameraY, dz = z - cameraZ;
         double distanceSq = hasCamera ? dx * dx + dy * dy + dz * dz : 0;
-        if (distanceSq > 512.0 * 512.0) return false;
-        int interval = distanceSq > 256.0 * 256.0 ? 4 : distanceSq > 96.0 * 96.0 ? 2 : 1;
+        if (distanceSq > VIEW_BLOCKS * VIEW_BLOCKS) {
+            // #region agent log
+            dbgSmoke(false, distanceSq);
+            // #endregion
+            return false;
+        }
+        int interval = distanceSq > 800.0 * 800.0 ? 6 : distanceSq > 256.0 * 256.0 ? 4
+                : distanceSq > 96.0 * 96.0 ? 2 : 1;
         if (Math.floorMod(tick + phase, interval) != 0) return false;
         MissileSmokeEmitterState state = EMITTERS.get(emitterId);
         if (state != null) {
             long age = tick - state.lastTick;
             if (age <= 0) return false;
             double sx = x - state.x, sy = y - state.y, sz = z - state.z;
-            double spacing = interval == 4 ? 6.0 : interval == 2 ? 3.0 : 1.0;
+            double spacing = interval == 6 ? 10.0 : interval == 4 ? 6.0 : interval == 2 ? 3.0 : 1.0;
             if (age < interval * 3L && sx * sx + sy * sy + sz * sz < spacing * spacing) return false;
         }
         if (count > MAX_PER_TICK - generated || count > MAX_RESERVED_ALIVE - reservedAlive) return false;
@@ -88,7 +95,25 @@ public final class MissileSmokeBudget {
         generated += count;
         reservedAlive += count;
         EXPIRING[Math.floorMod(tick + lifetime, WINDOW)] += count;
+        // #region agent log
+        if (distanceSq > 400.0 * 400.0) {
+            dbgSmoke(true, distanceSq);
+        }
+        // #endregion
         return true;
+    }
+
+    private static long lastSmokeLog;
+
+    private static void dbgSmoke(boolean ok, double distanceSq) {
+        long now = System.currentTimeMillis();
+        if (now - lastSmokeLog < 1500L) {
+            return;
+        }
+        lastSmokeLog = now;
+        com.yourname.radaraddon.deadlystrike.FoxGuideLog.emit("H2", "MissileSmokeBudget.reserve",
+                ok ? "ok" : "cull",
+                "{\"ok\":" + ok + ",\"dist\":" + (int) Math.sqrt(Math.max(0.0, distanceSq)) + "}");
     }
 
     private static void advance(Object level, long tick) {

@@ -117,12 +117,6 @@ public class CruisemissiletrailProcedure {
 				if (horiz <= 150) {
 					com.yourname.radaraddon.guidance.BreadPnSteer.toward(immediatesourceentity, aim, true, 5.0, false);
 				}
-				// #region agent log
-				com.yourname.radaraddon.client.AgentDebugLog.emit("B", "CruisemissiletrailProcedure", "steerCruise",
-						"{\"phase\":\"" + (horiz > 150 ? "far" : "near") + "\",\"turn\":"
-								+ String.format(java.util.Locale.ROOT, "%.1f", horiz > 150 ? turnFar : turnNear)
-								+ ",\"ang\":" + String.format(java.util.Locale.ROOT, "%.1f", angle) + "}", false);
-				// #endregion
 				if (immediatesourceentity.getPersistentData().getBoolean("locked") == true) {
 					if (world instanceof Level _level) {
 						if (!_level.isClientSide()) {

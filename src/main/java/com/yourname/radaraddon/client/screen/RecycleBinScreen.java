@@ -199,15 +199,6 @@ public class RecycleBinScreen extends Screen {
     }
 
     private void act(RecycleBinActionPacket.Action a, java.util.UUID id) {
-        // #region agent log
-        if (a == RecycleBinActionPacket.Action.DEPLOY) {
-            com.yourname.radaraddon.shipyard.MyshipPhysDebugLog.log(
-                    "E",
-                    "RecycleBinScreen.act",
-                    "client deploy click",
-                    "{\"id\":\"" + id + "\"}");
-        }
-        // #endregion
         RadarAddonNetwork.INSTANCE.sendToServer(new RecycleBinActionPacket(a, id));
     }
 

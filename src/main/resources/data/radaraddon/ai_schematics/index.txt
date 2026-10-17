@@ -1,7 +1,13 @@
 default-il-28AGM.nbt
+default-il-28ARM.nbt
 default-il-28bomb.nbt
+default-il-28jdam.nbt
+default-il-28mine.nbt
+default-il-28torpedo.nbt
 default-krwqm.nbt
+default-noxes-FOX2-2.nbt
 default-noxes-FOX2.nbt
+default-noxes-FOX3-2.nbt
 default-noxes-FOX3.nbt
 default-noxes.nbt
 default-noxes2.nbt

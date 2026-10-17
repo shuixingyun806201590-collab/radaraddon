@@ -127,10 +127,6 @@ public final class MissileChaseChunkSupport {
             Session s = en.getValue();
             if (s.entityId != entityId) continue;
             ServerPlayer player = level.getServer().getPlayerList().getPlayer(en.getKey());
-            // #region agent log
-            AgentDebugLog.emit("M2", "MissileChaseChunkSupport.notifyDestroyed", "kill",
-                    "{\"eid\":" + entityId + "}", true);
-            // #endregion
             if (player != null) {
                 RadarAddonNetwork.sendToClient(player, MissileChaseStatePacket.dead());
                 player.getPersistentData().putBoolean("missile_chase_cam", false);
@@ -194,10 +190,6 @@ public final class MissileChaseChunkSupport {
             }
             Session s = en.getValue();
             if (now - s.lastClientPulse > STALE_TICKS) {
-                // #region agent log
-                AgentDebugLog.emit("M2", "MissileChaseChunkSupport.tickLevel", "stale",
-                        "{\"eid\":" + s.entityId + ",\"gap\":" + (now - s.lastClientPulse) + "}", true);
-                // #endregion
                 if (s.ticketPos != null) {
                     dropChaseTicket(level, s.ticketPos);
                 }
@@ -217,19 +209,8 @@ public final class MissileChaseChunkSupport {
         boolean live = e != null && e.isAlive() && !e.isRemoved();
         if (!live) {
             s.missTicks++;
-            // #region agent log
-            AgentDebugLog.emit("M2", "MissileChaseChunkSupport.tickOne", "miss",
-                    "{\"eid\":" + s.entityId + ",\"miss\":" + s.missTicks
-                            + ",\"hasPose\":" + s.hasPose
-                            + ",\"grace\":" + ENTITY_GRACE_TICKS + "}",
-                    s.missTicks <= 3 || (s.missTicks % 20) == 0);
-            // #endregion
             // 票把块拉热之后实体仍可能还没进表（C2ME/跨块）。真销毁走 notifyDestroyed。
             if (s.missTicks >= ENTITY_GRACE_TICKS) {
-                // #region agent log
-                AgentDebugLog.emit("M2", "MissileChaseChunkSupport.tickOne", "dead",
-                        "{\"eid\":" + s.entityId + ",\"miss\":" + s.missTicks + "}", true);
-                // #endregion
                 RadarAddonNetwork.sendToClient(player, MissileChaseStatePacket.dead());
                 if (s.ticketPos != null) {
                     dropChaseTicket(level, s.ticketPos);

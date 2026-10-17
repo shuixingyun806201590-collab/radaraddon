@@ -279,6 +279,13 @@ public final class TorpedoOps {
 		return false;
 	}
 
+	/** 伊尔-28torpedo：无鱼雷管时从机头虚拟空投，仍走同一包线。 */
+	public static boolean spawnAiAirDrop(ServerLevel sl, BlockPos brainPos, Object carrier,
+			RackLaunchSpawn spawn, long targetShip) {
+		if (sl == null || brainPos == null || carrier == null || spawn == null) return false;
+		return airDrop(sl, brainPos, true, false, spawn, carrier, targetShip);
+	}
+
 	public static boolean envelopeOk(ServerLevel sl, Object carrier, Vec3 pos) {
 		return evaluateCarrier(sl, carrier, pos) == DropVerdict.OK;
 	}
@@ -440,6 +447,11 @@ public final class TorpedoOps {
 	 */
 	private static boolean airDrop(ServerLevel sl, BlockPos tubePos, boolean guided, boolean copyGps,
 								   RackLaunchSpawn spawn, Object carrier) {
+		return airDrop(sl, tubePos, guided, copyGps, spawn, carrier, 0L);
+	}
+
+	private static boolean airDrop(ServerLevel sl, BlockPos tubePos, boolean guided, boolean copyGps,
+								   RackLaunchSpawn spawn, Object carrier, long lockShip) {
 		Vec3 pos = spawn.pos();
 		Vec3 dir = spawn.dir();
 		if (dir.lengthSqr() < 1.0e-8) dir = new Vec3(0.0, 0.0, 1.0);
@@ -468,6 +480,9 @@ public final class TorpedoOps {
 		if (!finishSpawn(sl, arrow, tubePos, guided,
 				copyGps ? ExistingBlockEntities.get(sl, tubePos) : null, true)) {
 			return false;
+		}
+		if (lockShip > 0L) {
+			SonarHoming.stampShip(arrow, sl, lockShip);
 		}
 		RadarAddonLog.info(String.format(Locale.ROOT, "[torpedo-air] drop tube %s at (%.1f, %.1f, %.1f) %s dropV=%.2f -> released",
 				tubePos.toShortString(), pos.x, pos.y, pos.z, text, tag.getDouble(TorpedoAirborne.NBT_DROP_V)));

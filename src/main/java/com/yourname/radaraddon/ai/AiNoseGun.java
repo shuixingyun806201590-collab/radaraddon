@@ -1,6 +1,10 @@
 package com.yourname.radaraddon.ai;
 
+import com.yourname.radaraddon.IffRegistry;
+import com.yourname.radaraddon.compat.taov.TaovAllyIff;
+import com.yourname.radaraddon.deadlystrike.DsNoxesSpar;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import com.yourname.radaraddon.vs2.VsShipCache;
 import com.yourname.radaraddon.deadlystrike.learn.DsLearnGuide;
 import com.yourname.radaraddon.deadlystrike.learn.DsLearnLease;
 import com.yourname.radaraddon.deadlystrike.learn.DsLearnPilot;
@@ -86,7 +90,13 @@ public final class AiNoseGun {
 	}
 
 	public static double fireDot(double range) {
-		return AIR_DOT;
+		if (range < 60.0) {
+			return 0.80;
+		}
+		if (range < 120.0) {
+			return 0.88;
+		}
+		return 0.94;
 	}
 
 	/** Unclamped prediction used by the firing gate, not the steering preview. */
@@ -110,16 +120,11 @@ public final class AiNoseGun {
 	/** Shared by legacy and V2 pilots: derive real range, lead, alignment and weapon availability. */
 	public int fireLearned(DsLearnLease lease, ServerLevel sl, Object ship, long myId,
 			Vec3 target, Vec3 velocity, double minDot) {
-		if (sl == null || ship == null || !VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return -1;
+		if (sl == null || ship == null || !VS2ReflectionHelper.isLiveMinecraftLevel(sl)
+				|| !DsLearnPilot.owns(lease, sl, myId)) return -1;
 		Vec3 own = VS2ReflectionHelper.getRawPositionInWorld(ship);
 		if (own == null) own = VS2ReflectionHelper.getShipPos(ship);
 		Vec3 aim = firingAim(own, target, velocity);
-		if (lease == null) {
-			// Learning is optional: no slot (budget full, pilot retired its lease) keeps the pre-B1 gun.
-			return aim == null ? -1 : fireCounted(sl, ship, myId, aim.x, aim.y, aim.z, minDot);
-		}
-		// A lease that exists but belongs to another ship or a closed world never fires.
-		if (!DsLearnPilot.owns(lease, sl, myId)) return -1;
 		Vec3 nose = VS2ReflectionHelper.getShipNose(ship);
 		if (nose == null) nose = VS2ReflectionHelper.getShipForward(ship);
 		double need = minDot > 0.5 && minDot < 1.0 ? minDot : MIN_DOT;
@@ -207,6 +212,10 @@ public final class AiNoseGun {
 			acc = 0.0f;
 			return 0;
 		}
+		if (allyOnLine(sl, myId, center, nose, nlen)) {
+			acc = 0.0f;
+			return 0;
+		}
 		AABB box = VS2ReflectionHelper.getShipAABB(ship);
 		double half = 8.0;
 		if (box != null) {
@@ -279,6 +288,39 @@ public final class AiNoseGun {
 		long shot = DsLearnTrace.bind(e.getUUID(), "nose-gun", DsLearnGuide.NONE);
 		if (shot > 0L) e.getPersistentData().putLong(DsLearnGuide.SHOT, shot);
 		return true;
+	}
+
+	private static boolean allyOnLine(ServerLevel sl, long myId, Vec3 from, Vec3 nose, double toTgt) {
+		if (sl == null || from == null || nose == null || toTgt < 16.0) {
+			return false;
+		}
+		for (VsShipCache.CachedShip c : VsShipCache.all(sl)) {
+			if (c == null || c.id() == myId) {
+				continue;
+			}
+			if (DsNoxesSpar.rivals(sl, myId, c.id())) {
+				continue;
+			}
+			if (!(IffRegistry.isFriend(sl, myId, c.id()) || TaovAllyIff.isSameTeamOrAlly(sl, myId, c.id()))) {
+				continue;
+			}
+			Vec3 p = c.pos();
+			if (p == null) {
+				continue;
+			}
+			double dx = p.x - from.x;
+			double dy = p.y - from.y;
+			double dz = p.z - from.z;
+			double along = dx * nose.x + dy * nose.y + dz * nose.z;
+			if (along < 10.0 || along > toTgt - 6.0) {
+				continue;
+			}
+			double side = Math.sqrt(Math.max(0.0, dx * dx + dy * dy + dz * dz - along * along));
+			if (side < 16.0) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private static void playSound(ServerLevel sl, Vec3 at) {

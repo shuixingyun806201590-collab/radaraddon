@@ -16,7 +16,7 @@ import net.minecraft.world.phys.Vec3;
 public final class AgmSeaSkim {
 
 	public static final double CLEAR = 5.0;
-	public static final double TERMINAL_HORIZ = 56.0;
+	public static final double TERMINAL_HORIZ = 140.0;
 	public static final String PHASE = "SEA_SKIMMING";
 
 	private AgmSeaSkim() {
@@ -106,7 +106,13 @@ public final class AgmSeaSkim {
 		if (mid > floor) {
 			floor = mid;
 		}
-		return new Vec3(tgt.x, floor, tgt.z);
+		double horiz = Math.hypot(hx, hz);
+		double aimY = floor;
+		if (horiz < 220.0) {
+			double t = Math.max(0.0, Math.min(1.0, (220.0 - horiz) / 80.0));
+			aimY = floor + (tgt.y - floor) * t;
+		}
+		return new Vec3(tgt.x, aimY, tgt.z);
 	}
 
 	public static double floorY(Level level, Entity missile, double x, double z, double hx, double hz) {

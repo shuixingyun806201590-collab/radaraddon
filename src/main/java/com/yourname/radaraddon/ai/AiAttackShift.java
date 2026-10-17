@@ -38,7 +38,7 @@ public final class AiAttackShift {
 		double side = sign >= 0 ? 1.0 : -1.0;
 		double a = bearing + Math.toRadians(turn) * side;
 		double y = cruiseY;
-		if (y > 180.0) y = 180.0;
+		if (y > AiAltitude.CEILING) y = AiAltitude.CEILING;
 		return new Vec3(tx + Math.cos(a) * range, y, tz + Math.sin(a) * range);
 	}
 

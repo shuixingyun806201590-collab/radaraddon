@@ -79,7 +79,7 @@ public final class MissileFlightProfiles {
         if (kind == AamKind.ARH_FOX3_FAR) {
             return p(8.0, CombatRangeConfig.FAR_AAM_THRUST, CombatRangeConfig.FAR_AAM_MAX_BPT,
                     1.55, 88.0, false, false,
-                    50, 900, 1.20, 0.9994, 0.994, 0.040,
+                    50, 900, 1.20, 0.9994, 0.994, 0.100,
                     FlightAeroCoeff.AAM_FAR_G_MID, FlightAeroCoeff.AAM_FAR_G_TERM, 1.20,
                     FlightAeroCoeff.balance(CombatRangeConfig.FAR_AAM_THRUST, CombatRangeConfig.FAR_AAM_MAX_BPT),
                     FlightAeroCoeff.AAM_FAR_INDUCED);
@@ -87,7 +87,7 @@ public final class MissileFlightProfiles {
         if (kind == AamKind.SARH_FOX1 || kind == AamKind.ARH_FOX3_MED) {
             return p(8.0, CombatRangeConfig.AAM_THRUST, CombatRangeConfig.AAM_MAX_BPT,
                     1.50, 86.0, false, false,
-                    45, 650, 1.30, 0.9992, 0.993, 0.050,
+                    45, 650, 1.30, 0.9992, 0.993, 0.110,
                     FlightAeroCoeff.AAM_MED_G_MID, FlightAeroCoeff.AAM_MED_G_TERM, 1.15,
                     FlightAeroCoeff.balance(CombatRangeConfig.AAM_THRUST, CombatRangeConfig.AAM_MAX_BPT),
                     FlightAeroCoeff.AAM_MED_INDUCED);
@@ -95,14 +95,14 @@ public final class MissileFlightProfiles {
         if (kind == AamKind.AA_IR_RADAR) {
             return p(8.0, CombatRangeConfig.AAM_THRUST, CombatRangeConfig.IR_AAM_MAX_BPT,
                     1.45, 85.0, false, false,
-                    40, 600, 1.35, 0.9991, 0.991, 0.060, 196, 242, 1.10,
+                    40, 600, 1.35, 0.9991, 0.991, 0.120, 196, 242, 1.10,
                     FlightAeroCoeff.balance(CombatRangeConfig.AAM_THRUST, CombatRangeConfig.IR_AAM_MAX_BPT),
                     0.0016);
         }
         if (kind == AamKind.IR_FOX2) {
             return p(8.0, CombatRangeConfig.AAM_THRUST, CombatRangeConfig.IR_AAM_MAX_BPT,
                     1.40, 84.0, false, false,
-                    35, 320, 1.40, 0.9990, 0.990, 0.070,
+                    35, 320, 1.40, 0.9990, 0.990, 0.130,
                     FlightAeroCoeff.AAM_IR_G_MID, FlightAeroCoeff.AAM_IR_G_TERM, 1.05,
                     FlightAeroCoeff.balance(CombatRangeConfig.AAM_THRUST, CombatRangeConfig.IR_AAM_MAX_BPT),
                     FlightAeroCoeff.AAM_IR_INDUCED);
@@ -115,10 +115,10 @@ public final class MissileFlightProfiles {
         }
         if (agm || className.contains("tvguided")) {
             boolean topAttack = com.yourname.radaraddon.guidance.AgmFamily.topAttack(className);
-            return p(6.0, 0.045, 3.8, 1.05, 75.0, false, topAttack,
-                    45, 500, 1.25, 0.9992, 0.993, 0.018,
-                    FlightAeroCoeff.AGM_G_MID, FlightAeroCoeff.AGM_G_TERM, 2.5,
-                    FlightAeroCoeff.balance(0.045, 3.8), FlightAeroCoeff.AGM_INDUCED);
+            return p(8.5, 0.050, 3.8, 1.05, 82.0, false, topAttack,
+                    45, 500, 1.25, 0.9992, 0.993, 0.014,
+                    FlightAeroCoeff.AGM_G_MID, FlightAeroCoeff.AGM_G_TERM, 2.2,
+                    FlightAeroCoeff.balance(0.050, 3.8), FlightAeroCoeff.AGM_INDUCED);
         }
         if (className.contains("groundmissile") || className.contains("groundnuclear")) {
             return p(6.0, 0.050, 4.0, 1.15, 75.0, false, false,

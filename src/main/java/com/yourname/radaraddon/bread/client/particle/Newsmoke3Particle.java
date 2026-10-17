@@ -37,6 +37,7 @@ public class Newsmoke3Particle extends TextureSheetParticle {
 		this.spriteSet = spriteSet;
 		this.setSize(0.1f, 0.1f);
 		this.quadSize *= 15f;
+		com.yourname.radaraddon.client.MissileTrailVis.scale(this, world, x, y, z);
 		this.lifetime = 134;
 		this.gravity = 0.01f;
 		this.hasPhysics = true;

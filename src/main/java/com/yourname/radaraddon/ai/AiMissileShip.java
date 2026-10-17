@@ -105,11 +105,6 @@ public final class AiMissileShip {
 			tickOne(level, ship, now);
 		}
 		if (now % 80L == 0L) {
-			// #region agent log
-			AiMissileDbg.log("A", "AiMissileShip.java:scan", "tick",
-					"{\"cache\":" + cache + ",\"ai\":" + ai + ",\"hit\":" + hit
-							+ ",\"t\":" + now + ",\"sample\":\"" + sample + "\"}");
-			// #endregion
 		}
 		if (now % 200L == 0L) {
 			prune(now);
@@ -137,7 +132,9 @@ public final class AiMissileShip {
 	private static void tickOne(ServerLevel level, VsShipCache.CachedShip ship, long now) {
 		long id = ship.id();
         if (com.yourname.radaraddon.deadlystrike.v2.DsStagingGate.blocks(id)) return;
-        if (com.yourname.radaraddon.deadlystrike.v2.DsV2Bindings.engaged(id)) return;
+        if (com.yourname.radaraddon.deadlystrike.v2.DsV2Bindings.engaged(id)) {
+			return;
+		}
 		AiMissileShipMem mem = MEM.computeIfAbsent(id, k -> new AiMissileShipMem());
 		if (mem.tickAt == now) {
 			return;
@@ -180,10 +177,6 @@ public final class AiMissileShip {
 				mem.smokeLong = SMOKE_LONG;
 				mem.smokeUsed = 0;
 			}
-			// #region agent log
-			AiMissileDbg.log("C", "AiMissileShip.java:smoke", "throw",
-					"{\"ship\":" + id + ",\"n\":" + nSmoke + ",\"horiz\":" + Math.round(smokeH) + "}");
-			// #endregion
 		}
 
 		long tgt = mem.tgtId;
@@ -199,13 +192,6 @@ public final class AiMissileShip {
 			}
 		}
 		if (now % 40L == 0L) {
-			// #region agent log
-			AiMissileDbg.log("C", "AiMissileShip.java:pick", "wait",
-					"{\"ship\":" + id + ",\"tgt\":" + tgt + ",\"horiz\":" + Math.round(horiz)
-							+ ",\"smokeH\":" + Math.round(smokeH) + ",\"cool\":" + mem.mslCool
-							+ ",\"salvo\":" + mem.salvoLeft + ",\"pl\":" + (smokePl != null)
-							+ ",\"sCool\":" + mem.smokeCool + ",\"sLong\":" + mem.smokeLong + "}");
-			// #endregion
 		}
 
 		if (mem.salvoLeft <= 0) {
@@ -235,10 +221,6 @@ public final class AiMissileShip {
 			return;
 		}
 		mem.launchFails = 0;
-		// #region agent log
-		AiMissileDbg.log("D", "AiMissileShip.java:fire", "shot",
-				"{\"ship\":" + id + ",\"tgt\":" + mem.tgtId + ",\"ok\":" + ok + ",\"idx\":" + idx + "}");
-		// #endregion
 		mem.salvoLeft--;
 		if (mem.salvoLeft > 0) {
 			mem.salvoGap = GAP;
