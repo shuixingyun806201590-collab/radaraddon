@@ -88,6 +88,8 @@ public class JointProbe {
   backupWorld.now+=20;backup=unit(backupWorld,4,10,3,false,false,20,false,false,false,false);DsJointTasks.update(backupWorld,backup);
   ck(DsJointTasks.propose(backupWorld,backup,backupCall).stream().anyMatch(p->p.proposalId.endsWith(":handoff")),"fresh scout observation supplies acquisition task");
   ck(DsJointTasks.movementPicture(backupWorld,backup,backupCall).aimX==1000,"handoff uses transmitted observed fix");
+  scout.picture=new DsSituationSnapshot(backupWorld.now-20,"d",new DsTargetRef("d","SURFACE","g99",backupWorld.now-41,true,false),null,false,false,false,true,true,0,1000,20,0);
+  ck(DsJointTasks.propose(backupWorld,backup,backupCall).stream().noneMatch(p->p.proposalId.endsWith(":handoff")),"relay cannot freshen an expired target observation");
   backupWorld.los=false;backupWorld.radio=false;ck(DsJointTasks.propose(backupWorld,backup,backupCall).stream().noneMatch(p->p.proposalId.endsWith(":handoff")),"disconnected scout cannot update target fix");
   var no=new ServerLevel();ck(DsJointTasks.update(no,unit(no,9,44,0,true,false,0,true,false,false,true))==null,"unarmed bomber creates no fictional strike package");
   var task=new RadioJointTask();task.team=1;task.target=3;task.started=100;task.phaseAt=100;task.advance(100,false,false,false,false,false);task.advance(260,false,false,false,false,false);ck(task.phase.equals("RETREAT"),"no replacement cannot wait forever");
@@ -98,12 +100,14 @@ public class JointProbe {
 }
 '''
 FILES=['radionet/RadioCallSnap.java','radionet/RadioNetSavedData.java','radionet/RadioJointTask.java','radionet/RadioJointMember.java','radionet/RadioJointReview.java','deadlystrike/DsJointTasks.java','deadlystrike/DsJointUnit.java','deadlystrike/DsLoadout.java','deadlystrike/DsWeaponSlot.java','deadlystrike/DsWeaponChannel.java','deadlystrike/v2/DsActionKind.java','deadlystrike/v2/DsActionProposal.java','deadlystrike/v2/DsActionArbiter.java','deadlystrike/v2/DsActionFrame.java','deadlystrike/v2/DsExecutionReceipt.java','deadlystrike/v2/DsReceiptKind.java','deadlystrike/v2/DsSituationSnapshot.java','deadlystrike/v2/DsTargetRef.java','deadlystrike/v2/DsJointView.java','deadlystrike/v2/DsSenseExtra.java','deadlystrike/v2/DsUnitAdapter.java','deadlystrike/learn/DsDecisionEvidence.java','deadlystrike/learn/DsFailureCause.java','combat/ShipLostReason.java','ai/TargetReservations.java','ai/TacticalConfig.java']
-def run(mutant=False):
+def run(mutant=False,old_relay=False):
     files=dict(S)
     for rel in FILES: files[P+rel]=(SRC/rel).read_text(encoding='utf-8')
     if mutant:
         key=P+'deadlystrike/DsJointTasks.java'; old='if (a == null || b == null || !a.fresh(now) || !b.fresh(now)) return false;'
         assert old in files[key]; files[key]=files[key].replace(old,'if (a == null || b == null) return false;')
+    if old_relay:
+        files[P+'deadlystrike/DsJointTasks.java']=subprocess.check_output(['git','show','02d1d34b:src/main/java/'+P+'deadlystrike/DsJointTasks.java'],cwd=Path(__file__).resolve().parents[2]).decode('utf-8')
     files['JointProbe.java']=H
     with tempfile.TemporaryDirectory(prefix='acm-r3-joint-') as d:
         paths=[]
@@ -117,3 +121,6 @@ if __name__=='__main__':
     code,out=run(); print(out,end=''); assert code==0,out
     code,out=run(True); assert code!=0 and 'stale telemetry cannot be a live link' in out,out
     print('EXPECTED MUTATION FAILURE: '+out.splitlines()[0])
+
+    code,out=run(old_relay=True);assert code!=0 and 'relay cannot freshen an expired target observation' in out,out
+    print('EXPECTED PRE-FIX FAILURE: '+out.splitlines()[0])

@@ -177,7 +177,7 @@ public final class DsJointTasks {
                     DsJointUnit replacement = units.get(candidate.ship);
                     if (replacement != null && replacement.fresh(now) && replacement.strikeReady()
                             && needsArm == (replacement.attack == DsActionKind.ARM_FIRE)
-                            && usable(replacement.picture.ground, replacement.picture)
+                            && usable(replacement.picture.ground, replacement.picture, now)
                             && shipId(replacement.picture.ground.id) == task.target
                             && candidate.status.equals("ACCEPTED") && linked(level, self, replacement)) {
                         task.leader = replacement.id; candidate.role = role(replacement); leader = replacement;
@@ -195,8 +195,8 @@ public final class DsJointTasks {
             boolean ready = leader != null && linked(level, self, leader);
             boolean radiationClear = !ready || leader.picture.rwrLevel < 2;
             task.advance(now, ready, ready && leader.strikeReady(), escort,
-                    ready && (leader.picture.inbound || usable(leader.picture.air, leader.picture)),
-                    ready && radiationClear && usable(leader.picture.ground, leader.picture) && shipId(leader.picture.ground.id) == task.target);
+                    ready && (leader.picture.inbound || usable(leader.picture.air, leader.picture, now)),
+                    ready && radiationClear && usable(leader.picture.ground, leader.picture, now) && shipId(leader.picture.ground.id) == task.target);
             task.review(found.id, 0, "TEAM", task.reason, now);
         }
         found.status = RadioCallSnap.READBACK; found.phase = RadioCallSnap.READBACK;
@@ -216,7 +216,8 @@ public final class DsJointTasks {
     private static String role(DsJointUnit u) {
         return u.attack == DsActionKind.ARM_FIRE ? "SEAD" : !u.air ? "SUPPORT" : u.heli ? "SCOUT" : "STRIKE";
     }
-    private static boolean usable(DsTargetRef r, DsSituationSnapshot p) { return r != null && r.usable(p.dimension, p.gameTime); }
+    private static boolean usable(DsTargetRef r, DsSituationSnapshot p) { return usable(r, p, p.gameTime); }
+    private static boolean usable(DsTargetRef r, DsSituationSnapshot p, long now) { return r != null && r.usable(p.dimension, now); }
     private static long shipId(String id) {
         try { return Long.parseLong(id.startsWith("g") ? id.substring(1) : id); }
         catch (RuntimeException bad) { return 0; }
@@ -340,7 +341,7 @@ public final class DsJointTasks {
         for (RadioJointMember m : call.joint.members) {
             if (!m.role.equals("SCOUT") || !m.status.equals("ACCEPTED")) continue;
             DsJointUnit scout = WORLDS.get(level).get(m.ship);
-            if (!linked(level, self, scout) || !usable(scout.picture.ground, scout.picture)
+            if (!linked(level, self, scout) || !(scout.picture.ground != null && scout.picture.ground.usable(self.picture.dimension, level.getGameTime()))
                     || shipId(scout.picture.ground.id) != call.joint.target
                     || !Double.isFinite(scout.picture.aimX) || !Double.isFinite(scout.picture.aimY)
                     || !Double.isFinite(scout.picture.aimZ)) continue;
