@@ -6,8 +6,10 @@ import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
@@ -36,6 +38,12 @@ public final class BenchEvents {
     @SubscribeEvent
     public static void lost(ShipLostEvent event) {
         BenchRunner.onLost(event);
+    }
+
+    /** PL-008 A0：空空弹进世界（只在基准 FIGHT 阶段 arm 时干活，见 BenchAcmGate）。最后一个跑、不收已取消的。 */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void join(EntityJoinLevelEvent event) {
+        BenchAcmHooks.onJoin(event);
     }
 
     @SubscribeEvent
