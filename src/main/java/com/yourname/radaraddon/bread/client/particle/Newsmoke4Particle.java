@@ -37,6 +37,7 @@ public class Newsmoke4Particle extends TextureSheetParticle {
 		this.spriteSet = spriteSet;
 		this.setSize(0.1f, 0.1f);
 		this.quadSize *= 20f;
+		com.yourname.radaraddon.client.MissileTrailVis.scale(this, world, x, y, z);
 		this.lifetime = (int) Math.max(1, 180 + (this.random.nextInt(40) - 20));
 		this.gravity = 0.1f;
 		this.hasPhysics = false; // Decorative exhaust does not need per-particle block collision.

@@ -14,5 +14,6 @@ public final class MunitionDisplaySetup {
         event.enqueueWork(() -> MunitionClientBridge.install(MunitionDisplay::accept,
                 MunitionDisplay::tracked, MunitionDisplay::apply));
         event.enqueueWork(() -> MunitionClientBridge.installBackface(com.yourname.radaraddon.client.fx.BackfaceFx::accept));
+        event.enqueueWork(() -> MunitionClientBridge.installTrail(MissileFarTrail::accept));
     }
 }
