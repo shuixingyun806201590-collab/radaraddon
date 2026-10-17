@@ -1,0 +1,48 @@
+package com.yourname.radaraddon.ai.acm;
+
+import com.yourname.radaraddon.deadlystrike.DsEngagePolicy;
+import com.yourname.radaraddon.deadlystrike.DsFireGate;
+import com.yourname.radaraddon.deadlystrike.DsLoadout;
+import com.yourname.radaraddon.deadlystrike.DsLoadoutScan;
+import com.yourname.radaraddon.deadlystrike.DsPolicyStore;
+import com.yourname.radaraddon.deadlystrike.DsWeaponChannel;
+import com.yourname.radaraddon.deadlystrike.DsWeaponSlot;
+import net.minecraft.server.level.ServerLevel;
+
+/**
+ * The ONLY launch path of the ACM brain: real blueprint racks through DsFireGate.fireSlot (same path as
+ * DsFireGate.tryAirRack). Nothing is spawned here; an aircraft without air-to-air racks is gun-only.
+ */
+public final class AcmRacks {
+	private AcmRacks() {
+	}
+
+	public static AcmLoadout loadout(ServerLevel sl, long myId, boolean gun) {
+		int[] counts = new int[AcmKinds.COUNT];
+		if (sl != null && myId > 0L) {
+			DsLoadout load = DsLoadoutScan.of(sl, myId);
+			for (DsWeaponSlot slot : load.slots) {
+				if (slot == null || slot.channel != DsWeaponChannel.RACK || !slot.loaded || !slot.airToAir()) continue;
+				int k = AcmKinds.ofRack(slot.rackKind);
+				if (k != AcmKinds.NONE) counts[k]++;
+			}
+		}
+		return new AcmLoadout(counts, gun);
+	}
+
+	/** Fires one loaded rack of {@code kind} at {@code targetShipId}; true only if the rack launched. */
+	public static boolean fire(ServerLevel sl, long myId, int kind, long targetShipId) {
+		if (sl == null || myId <= 0L || kind == AcmKinds.NONE || targetShipId <= 0L) return false;
+		DsLoadout load = DsLoadoutScan.of(sl, myId);
+		DsEngagePolicy policy = DsPolicyStore.policy(myId);
+		for (DsWeaponSlot slot : load.slots) {
+			if (slot == null || slot.channel != DsWeaponChannel.RACK || !slot.loaded || !slot.airToAir()) continue;
+			if (AcmKinds.ofRack(slot.rackKind) != kind) continue;
+			if (DsFireGate.fireSlot(sl, slot, targetShipId, policy, true)) {
+				DsLoadoutScan.invalidate(myId);
+				return true;
+			}
+		}
+		return false;
+	}
+}
