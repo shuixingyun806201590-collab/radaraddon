@@ -62,6 +62,7 @@ scenario,round,seed,blueAamLaunched,redAamLaunched,blueAamHits,redAamHits,blueAa
 - [x] 协议 / 存档键 / 注册 ID：未改
 
 ## 6 结果
+- 提交：`52f5b73c`（分支 `acm-a0-metrics`，已推送）。
 - 编译：仅在测试里对桩编译通过；真实 Forge 编译待 Grok 4.6。运行：未跑。
 - 基线步骤（Grok 4.6，部署后）：
   1. 场景单位还是 `unset`：先 `/radar_bench units` 选 2 种带本模组空空弹的 TAOV 战斗机，写进 `s1_2v2_fighter.properties` 的 `blue.units/red.units`（另一张卡或用户定，合线重部署）。
