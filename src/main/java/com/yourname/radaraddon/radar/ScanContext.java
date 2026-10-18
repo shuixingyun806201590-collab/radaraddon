@@ -122,6 +122,21 @@ public final class ScanContext {
         this.prevHeadingDeg = prevHeadingDeg;
     }
 
+    /** ECS uses the physical dish and feed. No virtual fallback beam or range. */
+    public static ScanContext forEcs(ServerLevel level, BlockPos pos, RadarAntennaBlockEntity ant,
+                                    int displayRange, float previousHeading) {
+        Vec3 origin = ant.feedWorldPos();
+        Vec3 beam = ant.viewVectorWorld();
+        RadarBand band = RadarBand.fromGHz(ant.feedGhz());
+        float physicalHalf = ant.searchHalfDeg(band);
+        return stampRf(new ScanContext(level, pos, origin, ownShipId(level, pos),
+                RadarSeaMask.seaLevel(level, origin), band, headingOf(beam),
+                RadarWaveQuality.dwellHalf(physicalHalf), Math.min(displayRange, ant.detectRange()), beam,
+                true, true, true, ant.getBlockPos(), true, ant.apertureBlocks(), physicalHalf,
+                previousHeading, SEARCH_FAN_UP, SEARCH_FAN_DOWN, RadarQuery.EL_FAN),
+                ant, ant.feedGhz(), (float) ant.effectiveArea());
+    }
+
     public static ScanContext forSearch(SearchRadarBlockEntity be, ServerLevel level, BlockPos pos) {
         long shipId = ownShipId(level, pos);
         Vec3 fallback = VsShipCache.getBlockWorldPos(level, pos);

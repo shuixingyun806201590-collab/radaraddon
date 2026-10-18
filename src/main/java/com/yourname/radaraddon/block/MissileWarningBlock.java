@@ -50,6 +50,17 @@ public class MissileWarningBlock extends BaseEntityBlock {
     }
 
     @Override
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState next, boolean moving) {
+        if (!level.isClientSide && com.yourname.radaraddon.vs2.VsPhysics.isLiveLevel(level)
+                && !state.is(next.getBlock())
+                && com.yourname.radaraddon.world.ExistingBlockEntities.get(level, pos) instanceof MissileWarningBlockEntity ecs) {
+            com.yourname.radaraddon.radar.AntennaIndex.releaseConsole(level, ecs.getBoundAntennaPos(), pos);
+            ecs.setPowered(false);
+        }
+        super.onRemove(state, level, pos, next, moving);
+    }
+
+    @Override
     public RenderShape getRenderShape(BlockState state) {
         return RenderShape.MODEL;
     }

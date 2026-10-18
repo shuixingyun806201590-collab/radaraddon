@@ -1,11 +1,12 @@
 # 修复经验索引
 
-按症状/类名查命中条目；历史不等于当前已修。新经验按[模板](../docs/ai/templates/lesson.md)入库，重复问题更新原条目。
-疑难/反复问题先查[技术卡](tech/INDEX.md)的不变量与无效试法。
+按症状查；历史不代表已修。按[模板](../docs/ai/templates/lesson.md)入库，同题更新原条目；疑难查[技术卡](tech/INDEX.md)。
 
 ## 高频定位
 - `阵面朝向 收放卡住 BB动画 倾斜拼接` → [可动阵面](lessons/fixed-array-modeling.md)；生产类替身/资源已验，游戏待验。
+- `ECS 天线 余迹` → [观测授权](lessons/ecs-observation-authority.md)；游戏待验。
 - `实物弹药 实扣伤害 断链补位` → [R2武器事实](lessons/ds-weapon-facts.md)；生产替身回归通过；游戏待验。
+- `无挂架投弹 假发射 跨世界武备` → [R2武器事实](lessons/ds-weapon-facts.md)；生产替身回归通过，整层与游戏待验。
 - `远距尾烟 硬色带 余烟` → [尾烟柔边](lessons/missile-far-trail.md)；游戏待验。
 - `模型透明 壳体缺面 负缩放 开盖悬空 玛瑙开翼 鱼叉挂架 多方块 红石不发射 无锁/锁定坠地 垂发不转弯 180翻转 黑影` → [模型渲染与占位](lessons/fleet-model-rendering.md)；10-16 替身过，游戏待验。
 - `半球坑 480 限额 船心补炸 穿甲方洞 核爆拉块 接触存档 INDEX guard` → [统一破坏边界](lessons/weapon-destruction.md)；2026-10-15 C4 审查返修替身通过，游戏待验。

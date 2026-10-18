@@ -732,19 +732,14 @@ public final class ClientPacketHooks {
          fcr.updateAntennaDirectory(pkt);
       } else if (sc instanceof AirborneRadarScreen air && air.getMenu().getBlockPos().equals(pkt.console)) {
          air.updateAntennaDirectory(pkt);
+      } else if (sc instanceof MissileWarningScreen ecs && ecs.getMenu().getBlockPos().equals(pkt.console)) {
+         ecs.updateAntennaDirectory(pkt);
       }
    }
 
    public static void missileWarningData(MissileWarningDataPacket pkt) {
       if (Minecraft.getInstance().screen instanceof MissileWarningScreen screen && screen.getMenu().getBlockPos().equals(pkt.pos)) {
-         screen.lastReceivedTracks = pkt.tracks;
-         screen.lastReceivedRadarWorldPos = pkt.radarWorldPos;
-         screen.lastReceivedRadius = pkt.radius;
-         screen.lastApsMode = pkt.apsMode & 7;
-         screen.lastVsEngage = (pkt.apsMode & 0x40) != 0;
-         screen.lastReadyRounds = pkt.readyRounds;
-         screen.lastReadyCells = pkt.readyCells;
-         screen.lastPowered = pkt.powered;
+         screen.receive(pkt);
       }
    }
 

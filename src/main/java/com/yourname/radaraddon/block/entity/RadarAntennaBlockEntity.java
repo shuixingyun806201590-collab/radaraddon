@@ -412,6 +412,7 @@ public class RadarAntennaBlockEntity extends MechanicalBearingBlockEntity {
             return "EXCL " + switch (exclKind) {
                 case FCR -> "FC";
                 case AIRBORNE -> "AB";
+                case ECS -> "ECS";
                 default -> "SR";
             };
         }
@@ -424,6 +425,7 @@ public class RadarAntennaBlockEntity extends MechanicalBearingBlockEntity {
                 if (be instanceof TrackingRadarBlockEntity) tag = "FC";
                 else if (be instanceof SearchRadarBlockEntity) tag = "SR";
                 else if (be instanceof AirborneRadarBlockEntity) tag = "AB";
+                else if (be instanceof MissileWarningBlockEntity) tag = "ECS";
             }
             if (sb.length() > 0) sb.append('+');
             sb.append(tag);

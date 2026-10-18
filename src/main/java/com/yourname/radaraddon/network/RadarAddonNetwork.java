@@ -18,7 +18,7 @@ import org.apache.logging.log4j.Logger;
 
 public class RadarAddonNetwork {
    private static final Logger LOGGER = LogManager.getLogger();
-	private static final String PROTOCOL_VERSION = "357";
+	private static final String PROTOCOL_VERSION = "359";
 	public static String protocol() { return PROTOCOL_VERSION; }
    public static final SimpleChannel INSTANCE = NetworkRegistry.newSimpleChannel(
       new ResourceLocation("radaraddon", "main"), () -> PROTOCOL_VERSION, PROTOCOL_VERSION::equals, PROTOCOL_VERSION::equals

@@ -36,6 +36,11 @@ public class TogglePowerPacket {
             if (sender == null) return;
             var level = sender.serverLevel();
             if (!NetworkGuards.allowSensorC2S(sender, pkt.pos)) return;
+            if (com.yourname.radaraddon.world.ExistingBlockEntities.sensorFor(sender, pkt.pos)
+                    instanceof MissileWarningBlockEntity ecs) {
+                ecs.setPowered(pkt.powered);
+                return;
+            }
             BlockEntity be = com.yourname.radaraddon.world.ExistingBlockEntities.sensorAt(level, pkt.pos);
             if (be == null) {
                 try {

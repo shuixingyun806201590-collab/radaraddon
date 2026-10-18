@@ -35,10 +35,10 @@ public class MissileWarningEngagePacket {
             ServerPlayer sp = ctx.get().getSender();
             if (sp == null) return;
             if (!NetworkGuards.requireNearBlock(sp, pkt.pos, NetworkGuards.DEFAULT_BLOCK_RANGE)) return;
-            BlockEntity be = sp.level().getBlockEntity(pkt.pos);
+            BlockEntity be = com.yourname.radaraddon.world.ExistingBlockEntities.sensorFor(sp, pkt.pos);
             if (be instanceof MissileWarningBlockEntity maw) {
                 boolean ok = maw.engageThreat(pkt.threatId);
-                sp.displayClientMessage(Component.literal(ok ? "§aENGAGE · 拦截弹已分配" : "§cENGAGE 失败（无弹/冷却/模式关闭）"), true);
+                sp.displayClientMessage(Component.literal(ok ? "§a拦截弹已发射" : "§c未能发射：检查雷达、航迹时效、模式与弹药"), true);
             }
         });
         ctx.get().setPacketHandled(true);

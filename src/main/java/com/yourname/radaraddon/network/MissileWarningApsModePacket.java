@@ -36,7 +36,7 @@ public class MissileWarningApsModePacket {
             ServerPlayer sp = ctx.get().getSender();
             if (sp == null) return;
             if (!NetworkGuards.allowSensorC2S(sp, pkt.pos)) return;
-            BlockEntity be = sp.level().getBlockEntity(pkt.pos);
+            BlockEntity be = com.yourname.radaraddon.world.ExistingBlockEntities.sensorFor(sp, pkt.pos);
             if (be instanceof MissileWarningBlockEntity maw) {
                 if (pkt.modeOrdinal == CIWS_VS_OFF || pkt.modeOrdinal == CIWS_VS_ON) {
                     maw.setEngageHostileVs(pkt.modeOrdinal == CIWS_VS_ON);
