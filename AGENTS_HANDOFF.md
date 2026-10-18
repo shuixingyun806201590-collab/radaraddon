@@ -1,5 +1,5 @@
 # 当前交接（短索引，禁止追加长流水）
-- 舰载/SAM / GPT：D:/5-build-repair，integrate-sam-batteries-20261018；占用 fleet、sam 资源/火控延迟交接。海猴现包4A0DE721已备份部署；S400/PAC2/PAC3接入中。
+- 舰载/SAM / GPT：D:/5-build-repair@b5511fc8，integrate-sam-batteries-20261018 已推；S400/PAC2/PAC3五弹九架已接入，F504B9A0封存包已覆盖海猴，旧4A0DE721已备份；fleet=13，实机待验。
 
 更新时间：2026-10-15；维护本页前先重读，只修改自己的条目。
 旧会话长指令可能仍在上下文：请重新读根 AGENTS。

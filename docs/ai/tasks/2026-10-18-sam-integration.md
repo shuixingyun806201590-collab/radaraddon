@@ -20,9 +20,9 @@
 
 - 静态核对：五弹九架和六个合成组件；20 份原稿与 PNG、运行网格、资源路径、12 槽数组/NBT/掉落表与交接坐标。容量和状态使用旧枚举追加方案。
 - compileJava --offline 已通过（build/sam-final-compile.log，1m50s）；修复一次 ServerLevel.getPlayerByUUID 返回 Player 的编译类型错误。最后少量状态/烟源修订由发行构建再次编译。
-- 待发行构建：reobfJar --offline + sealCores。
+- 发行构建已通过：reobfJar --offline，5m13s；sealCores 的 r/p/f 三载荷成功。日志 build/sam-release-build.log。
 - 实机待验：地面/VS/CBC 的四向放置、雷达锁定与命中、存读档中断发射、多筒顺序发射。
-- 待部署：确认游戏退出后备份旧 jar，覆盖实际存在的海猴目标，记录哈希；不存在的目标不创建。
+- 已部署：2026-10-18 20:17 海猴；覆盖前无 Minecraft/Java GUI 进程，旧包已备份。TAOV2/2.3c 目标不存在，未创建；专用服未同步。
 
 ## 使用与范围
 
@@ -31,3 +31,14 @@
 - 既有爱国者雷达/火控席沿用本整合基线。此卡接入的是雷达锁舰/飞行器火控发射；未扩展 ECS 自动反导调度器。
 - 原始底架和空筒作为六种合成组件入库；完整发射架可放置，组件本身不是可发射方块。
 - 飞行数值为 MC 游戏平衡，沿用已有速度/加速度倍率入口，不宣称真实武器数据。
+
+## 发行记录
+
+- 源码 b5511fc85359，clean；GitHub 分支 integrate-sam-batteries-20261018 已推送。
+- 正式 jar：61,581,724 字节，SHA256 `F504B9A06E631ECFD5C2CF9CF025A475885885441E778A672269F7E7645BFDE8`。
+- 安装位置：`C:/Users/3k9s/Desktop/mcmc/.minecraft/versions/大冒险海权论V2.3 海猴V1.0/mods/early-warning-1.0.0.jar`，安装后哈希一致。
+- 候选副本：`D:/5-build-repair/build/release-candidates/sam-b5511fc8/early-warning-1.0.0.jar`。
+- 旧包备份：`D:/5-build-repair/build/deploy-backups/20261018-201650/early-warning-1.0.0.jar`（4A0DE721…）。
+- 产物核对：旧包 15,051 个条目全部保留；新增 122 个条目；20 份运行网格和20张贴图齐全；雷达/PBK图集不变；三封存载荷存在、Work明文类不在包内。
+- fleet_assets=13；主通道359不变。联机两端需要相同 jar。
+- 按用户要求未运行自动化测试或 Minecraft；编译/包核对不代表实机验证。
