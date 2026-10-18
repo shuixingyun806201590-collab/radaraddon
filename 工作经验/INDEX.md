@@ -3,7 +3,7 @@
 按症状查；历史不代表已修。按[模板](../docs/ai/templates/lesson.md)入库，同题更新原条目；疑难查[技术卡](tech/INDEX.md)。
 
 ## 高频定位
-- `阵面朝向 收放卡住 BB动画 倾斜拼接` → [可动阵面](lessons/fixed-array-modeling.md)；生产类替身/资源已验，游戏待验。
+- `阵面朝向 收放卡住 BB动画 倾斜拼接 紫黑缺材质` → [可动阵面](lessons/fixed-array-modeling.md)；生产类替身/资源已验，游戏待验。
 - `ECS 天线 余迹` → [观测授权](lessons/ecs-observation-authority.md)；游戏待验。
 - `实物弹药 实扣伤害 断链补位` → [R2武器事实](lessons/ds-weapon-facts.md)；生产替身回归通过；游戏待验。
 - `无挂架投弹 假发射 跨世界武备` → [R2武器事实](lessons/ds-weapon-facts.md)；生产替身回归通过，整层与游戏待验。
