@@ -1,0 +1,99 @@
+"""Production trail history/math/mesh checks with minimal rendering fixtures; no Minecraft boot.
+Also exports actual old/new mesh vertices for an explicitly offline art comparison.
+"""
+from pathlib import Path
+import os, subprocess, json
+ROOT=Path(__file__).resolve().parents[2]; OUT=ROOT/'build/far-trail-test'
+FILES={
+'net/minecraft/world/phys/Vec3.java':r"""package net.minecraft.world.phys;
+public class Vec3 {public final double x,y,z;public static final Vec3 ZERO=new Vec3(0,0,0);
+public Vec3(double x,double y,double z){this.x=x;this.y=y;this.z=z;}
+public Vec3 add(Vec3 v){return add(v.x,v.y,v.z);}public Vec3 add(double x,double y,double z){return new Vec3(this.x+x,this.y+y,this.z+z);}
+public Vec3 subtract(Vec3 v){return add(-v.x,-v.y,-v.z);}public Vec3 scale(double s){return new Vec3(x*s,y*s,z*s);}
+public double dot(Vec3 v){return x*v.x+y*v.y+z*v.z;}public Vec3 cross(Vec3 v){return new Vec3(y*v.z-z*v.y,z*v.x-x*v.z,x*v.y-y*v.x);}
+public double lengthSqr(){return dot(this);}public double length(){return Math.sqrt(lengthSqr());}
+public Vec3 normalize(){double l=length();return l<1e-9?ZERO:scale(1/l);}public Vec3 lerp(Vec3 v,double u){return add(v.subtract(this).scale(u));}
+public double distanceToSqr(Vec3 v){return subtract(v).lengthSqr();}public double distanceTo(Vec3 v){return Math.sqrt(distanceToSqr(v));}}
+""",
+'org/joml/Matrix4f.java':'package org.joml; public class Matrix4f {}',
+'com/mojang/blaze3d/vertex/BufferBuilder.java':r"""package com.mojang.blaze3d.vertex;
+import java.util.*;import org.joml.Matrix4f;
+public class BufferBuilder {public final List<float[]> vertices=new ArrayList<>();float[] v;
+public BufferBuilder vertex(Matrix4f m,float x,float y,float z){v=new float[]{x,y,z,1,1,1,1,-1,-1};return this;}
+public BufferBuilder color(float r,float g,float b,float a){v[3]=r;v[4]=g;v[5]=b;v[6]=a;return this;}
+public BufferBuilder uv(float u,float w){v[7]=u;v[8]=w;return this;}public void endVertex(){vertices.add(v);}}
+""",
+'Probe.java':r"""import com.yourname.radaraddon.client.*;import net.minecraft.world.phys.Vec3;
+import com.mojang.blaze3d.vertex.BufferBuilder;import org.joml.Matrix4f;import java.util.*;import java.nio.file.*;
+public class Probe {
+static int count;static void ok(boolean v,String why){count++;if(!v)throw new AssertionError(why);}
+static boolean near(double a,double b){return Math.abs(a-b)<1e-6;}static Vec3 R=new Vec3(1,0,0),U=new Vec3(0,1,0);static Matrix4f M=new Matrix4f();
+static boolean same(float[] a,float[] b){for(int i=0;i<3;i++)if(!near(a[i],b[i]))return false;return true;}
+public static void main(String[] args)throws Exception{
+ ok(near(MissileTrailStyle.fade(1200),1),"minute hold");ok(near(MissileTrailStyle.fade(1300),.5),"smooth fade midpoint");ok(MissileTrailStyle.fade(1400)==0,"fade end");
+ for(double d:new double[]{0,50,500,1000,1850,1950,1999}){
+  ok(MissileTrailStyle.range(d)>0,"visible inside radius "+d);
+  ok(MissileTrailStyle.width(1400,d)<4.5,"width cap "+d);
+  for(double age:new double[]{0,80,500,1200,1300,1400})ok(MissileTrailStyle.ribbonAlpha(age,d)>=0&&MissileTrailStyle.ribbonAlpha(age,d)<.3,"bounded alpha");
+ }
+ ok(MissileTrailStyle.range(2000)==0&&MissileTrailStyle.range(2100)==0,"outside range");
+ ok(MissileTrailStyle.billows(100000,2,100)<=8,"long segment cap");ok(MissileTrailStyle.billows(Double.NaN,2,100)==0,"bad geometry no detail");
+ for(int setting=0;setting<3;setting++){int budget=MissileTrailStyle.detailBudget(setting),used=0;for(int i=0;i<2048;i++){int n=Math.min(budget,MissileTrailStyle.billows(40,2,100));budget-=n;used+=n;}ok(used==MissileTrailStyle.detailBudget(setting),"global budget");}
+ ok(MissileTrailStyle.detailBudget(2)<MissileTrailStyle.detailBudget(1)&&MissileTrailStyle.detailBudget(1)<MissileTrailStyle.detailBudget(0),"particle tiers");
+ Vec3 a=new Vec3(-15,0,100),b=new Vec3(0,12,100),c=new Vec3(17,14,100);
+ Vec3 na=MissileTrailCurve.side(a,a,b,R,null),nb=MissileTrailCurve.side(a,b,c,R,na),nc=MissileTrailCurve.side(b,c,c,R,nb);
+ ok(near(na.length(),1)&&near(nb.length(),1)&&near(nc.length(),1),"unit sides");
+ Vec3 endOn=MissileTrailCurve.side(new Vec3(0,0,20),new Vec3(0,0,30),new Vec3(0,0,40),R,null);
+ ok(near(endOn.dot(R),1),"end-on fallback");
+ ok(MissileTrailStyle.axisVisibility(30,1)<MissileTrailStyle.axisVisibility(30,0),"end-on density reduced");
+ var s1=new MissileTrailSegment(a,b,na,nb,30,60,1.2,1.5,10000,17);
+ var s2=new MissileTrailSegment(b,c,nb,nc,60,90,1.5,1.8,10000,41);
+ var v1=new BufferBuilder();var v2=new BufferBuilder();MissileTrailMesh.smoke(v1,M,s1);MissileTrailMesh.smoke(v2,M,s2);
+ ok(v1.vertices.size()==30,"ribbon vertex count");
+ var old1=new BufferBuilder();var old2=new BufferBuilder();LegacyTrailMesh.smoke(old1,M,s1,R,U,true);LegacyTrailMesh.smoke(old2,M,s2,R,U,true);
+ ok(!same(old1.vertices.get(2),old2.vertices.get(1)),"old independent normals reproduce join gap");
+ ok(old1.vertices.size()>v1.vertices.size()+8*6,"textured detail uses fewer vertices than old billows");
+ for(int lane=0;lane<5;lane++)ok(same(v1.vertices.get(lane*6+2),v2.vertices.get(lane*6+1))&&same(v1.vertices.get(lane*6+5),v2.vertices.get(lane*6)),"shared join lane "+lane);
+ var billow=new BufferBuilder();MissileTrailMesh.billows(billow,M,s1,R,U,8);ok(billow.vertices.size()==48,"billow vertex bound");
+ for(var v:billow.vertices){for(float f:v)if(!Float.isFinite(f))throw new AssertionError("nonfinite vertex");if(v[6]<0||v[6]>1||v[7]<0||v[7]>1||v[8]<0||v[8]>1)throw new AssertionError("bad UV/alpha");}ok(true,"finite textured geometry");
+ var t=new MissileFarTrailTrack(UUID.fromString("00000000-0000-0000-0000-000000000013"));
+ t.push(0,0,0,true,0,0);t.push(10,0,0,true,2,2);ok(t.joined[t.prev(0)],"continuous emission");
+ t.push(99,0,0,true,1,3);ok(near(t.last().x,10),"stale packet ignored");
+ t.push(20,0,0,false,4,4);ok(t.count==2&&!t.powered&&!t.expired(50),"burnout preserves smoke");
+ t.push(30,0,0,true,6,6);ok(!t.joined[t.prev(0)],"restart never bridges");
+ t.push(1000,0,0,true,8,8);ok(!t.joined[t.prev(0)],"teleport never bridges");
+ t.push(1001,0,0,true,30,30);ok(!t.joined[t.prev(0)],"packet gap never bridges");
+ var longTrail=new MissileFarTrailTrack(UUID.randomUUID());for(int tick=0;tick<=2000;tick+=2){longTrail.push(tick,0,0,true,tick,tick);if(tick%20==0)longTrail.compact(tick);}
+ ok(longTrail.count<=MissileFarTrailTrack.CAP,"history capacity");ok(2000-longTrail.time[longTrail.prev(longTrail.count-1)]>=1200,"minute survives compression");
+ ok(!longTrail.expired(3200)&&longTrail.expired(3405),"expiry follows last smoke");
+ var gap=new MissileFarTrailTrack(UUID.randomUUID());for(int tick=0;tick<=2000;tick+=2){gap.push(tick,0,0,tick%100<50,tick,tick);if(tick%20==0)gap.compact(tick);}
+ boolean intact=true;for(int age=0;age<gap.count-1;age++){int i=gap.prev(age),j=gap.prev(age+1);if(gap.joined[i]&&((long)gap.time[i]/100!=(long)gap.time[j]/100))intact=false;}ok(intact,"compression preserves all restart breaks");
+ Files.createDirectories(Path.of(args[0]));
+ for(int distance:new int[]{150,750,1750}){
+  List<MissileTrailSegment> segs=new ArrayList<>();Vec3[] points=new Vec3[121],sides=new Vec3[121];double[] widths=new double[121];
+  for(int i=0;i<points.length;i++){double x=(i-60)/60.0;points[i]=new Vec3(x*distance*.65,(.18*Math.sin(x*2.5)+x*.08)*distance,distance);widths[i]=MissileTrailStyle.width(30+i*6,points[i].length())*MissileTrailStyle.turbulence(1000-i*6,19);}
+  for(int i=0;i<points.length;i++)sides[i]=MissileTrailCurve.side(points[Math.max(0,i-1)],points[i],points[Math.min(120,i+1)],R,i==0?null:sides[i-1]);
+  for(int i=0;i<120;i++)segs.add(new MissileTrailSegment(points[i],points[i+1],sides[i],sides[i+1],30+i*6,36+i*6,widths[i],widths[i+1],points[i].lerp(points[i+1],.5).lengthSqr(),19+(1000-i*6)*31));
+  segs.sort(Comparator.comparingDouble(MissileTrailSegment::distanceSquared).reversed());
+  var old=new BufferBuilder();var fresh=new BufferBuilder();
+  for(var s:segs){LegacyTrailMesh.smoke(old,M,s,R,U,true);MissileTrailMesh.smoke(fresh,M,s);}
+  for(var s:segs)MissileTrailMesh.billows(fresh,M,s,R,U,MissileTrailStyle.billows(s.a().distanceTo(s.b()),(s.widthA()+s.widthB())*.5,Math.sqrt(s.distanceSquared())));
+  write(Path.of(args[0],"old-"+distance+".json"),old);write(Path.of(args[0],"new-"+distance+".json"),fresh);
+ }
+ System.out.println("PASS "+count+" production math/history/mesh assertions; Minecraft NOT_RUN");
+}
+static void write(Path p,BufferBuilder b)throws Exception{var s=new StringBuilder("[");for(int i=0;i<b.vertices.size();i++){if(i>0)s.append(',');s.append(Arrays.toString(b.vertices.get(i)));}Files.writeString(p,s.append(']').toString());}
+}
+"""
+}
+OUT.mkdir(parents=True,exist_ok=True)
+for name,source in FILES.items():
+ p=OUT/'src'/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(source,encoding='utf8')
+base='src/main/java/com/yourname/radaraddon/client/'
+legacy=subprocess.check_output(['git','show','c5a4f2b9:'+base+'MissileTrailMesh.java'],cwd=ROOT,text=True)
+p=OUT/'src/com/yourname/radaraddon/client/LegacyTrailMesh.java';p.parent.mkdir(parents=True,exist_ok=True);p.write_text(legacy.replace('MissileTrailMesh','LegacyTrailMesh'),encoding='utf8')
+sources=list((OUT/'src').rglob('*.java'))+[ROOT/base/(n+'.java') for n in ['MissileFarTrailTrack','MissileTrailStyle','MissileTrailCurve','MissileTrailSegment','MissileTrailMesh']]
+jdk=Path(os.environ['JAVA_HOME'])/'bin'
+subprocess.run([str(jdk/'javac.exe'),'-encoding','UTF-8','-d',str(OUT/'classes'),*map(str,sources)],check=True)
+result=subprocess.check_output([str(jdk/'java.exe'),'-cp',str(OUT/'classes'),'Probe',str(OUT/'meshes')],text=True)
+print(result,end='');(OUT/'result.txt').write_text(result,encoding='utf8')

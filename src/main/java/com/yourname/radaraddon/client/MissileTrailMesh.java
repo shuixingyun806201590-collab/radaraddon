@@ -9,51 +9,49 @@ public final class MissileTrailMesh {
  private static final double[] LANES={-1,-.64,-.25,.25,.64,1};
  private static final float[] OPACITY={0,.42f,1,1,.42f,0};
  private MissileTrailMesh(){}
- private static float fade(double age){
-  double t=Math.max(0,Math.min(1,(age-MissileFarTrailTrack.HOLD)/MissileFarTrailTrack.FADE));
-  return (float)(1-t*t*(3-2*t));
- }
- private static double width(double age,double distance){
-  // Perspective visibility floor is bounded; no 28-block-wide distant orange boards.
-  double growth=Math.sqrt(Math.max(0,age))*.17;
-  return (.19+2.4*(1-Math.exp(-growth/2.4)))*Math.min(2.1,1+distance/1300);
- }
  private static Vec3 side(Vec3 a,Vec3 b,Vec3 cameraRight){
   Vec3 axis=b.subtract(a),normal=axis.cross(a.add(b).scale(-.5));
   return normal.lengthSqr()>1e-9?normal.normalize():cameraRight;
  }
- public static void smoke(BufferBuilder out,Matrix4f m,MissileTrailSegment s,Vec3 right,Vec3 up,boolean wisps){
-  double distance=Math.sqrt(s.distanceSquared()),range=Math.max(0,Math.min(1,(2000-distance)/200));
-  float near=(float)(.48+.52*Math.min(1,distance/100));
-  Vec3 n=side(s.a(),s.b(),right);
-  double wa=width(s.ageA(),distance),wb=width(s.ageB(),distance);
-  float aa=fade(s.ageA())*.26f*near*(float)range,ab=fade(s.ageB())*.26f*near*(float)range;
+ public static void smoke(BufferBuilder out,Matrix4f m,MissileTrailSegment s){
+  double distance=Math.sqrt(s.distanceSquared());
+  float aa=MissileTrailStyle.ribbonAlpha(s.ageA(),distance),ab=MissileTrailStyle.ribbonAlpha(s.ageB(),distance);
+  // Adjacent segments share their endpoint side and radius: no turn-dependent gaps or double seams.
   for(int i=0;i<LANES.length-1;i++){
-   Vec3 a0=s.a().add(n.scale(wa*LANES[i])),a1=s.a().add(n.scale(wa*LANES[i+1]));
-   Vec3 b0=s.b().add(n.scale(wb*LANES[i])),b1=s.b().add(n.scale(wb*LANES[i+1]));
+   Vec3 a0=s.a().add(s.sideA().scale(s.widthA()*LANES[i])),a1=s.a().add(s.sideA().scale(s.widthA()*LANES[i+1]));
+   Vec3 b0=s.b().add(s.sideB().scale(s.widthB()*LANES[i])),b1=s.b().add(s.sideB().scale(s.widthB()*LANES[i+1]));
    quad(out,m,a0,a1,b1,b0,.79f,.82f,.85f,aa*OPACITY[i],aa*OPACITY[i+1],ab*OPACITY[i+1],ab*OPACITY[i]);
   }
-  if(!wisps||s.ageB()<5)return;
-  // Two offset, softly edged billows break up the straight ribbon silhouette.
-  for(int j=0;j<2;j++){
-   double u=j==0?.27:.73,age=s.ageA()+(s.ageB()-s.ageA())*u;
-   double phase=(s.seed()&65535)*.17+j*2.4;
-   Vec3 center=s.a().lerp(s.b(),u).add(right.scale(Math.sin(phase)*wb*.36)).add(up.scale(Math.cos(phase)*wb*.25));
-   puff(out,m,center,right,up,wb*(.72+.14*Math.sin(phase)),fade(age)*.085f*near*(float)range,phase);
+ }
+ /** Uses an existing bread smoke sprite, with no particle objects and no moving emitter attachment. */
+ public static void billows(BufferBuilder out,Matrix4f m,MissileTrailSegment s,Vec3 right,Vec3 up,int count){
+  if(count<=0)return;
+  double distance=Math.sqrt(s.distanceSquared()),length=s.a().distanceTo(s.b());
+  Vec3 axis=s.b().subtract(s.a()).normalize(),view=s.a().add(s.b()).normalize();
+  double visibility=MissileTrailStyle.axisVisibility(length,axis.dot(view));
+  for(int j=0;j<count;j++){
+   double u=(j+.5)/count,age=s.ageA()+(s.ageB()-s.ageA())*u;
+   double phase=(s.seed()&65535)*.021+j*2.39996323;
+   double w=s.widthA()+(s.widthB()-s.widthA())*u;
+   Vec3 center=s.a().lerp(s.b(),u).add(s.sideA().scale(Math.sin(phase)*w*.22));
+   double radius=w*(1.35+.18*Math.sin(phase*1.7));
+   double angle=phase+age*.0015,c=Math.cos(angle),sn=Math.sin(angle);
+   Vec3 x=right.scale(c*radius).add(up.scale(sn*radius));
+   Vec3 y=up.scale(c*radius*.86).subtract(right.scale(sn*radius*.86));
+   float alpha=MissileTrailStyle.fade(age)*MissileTrailStyle.range(distance)
+       *(float)((.19+.09*Math.exp(-age/100))*visibility);
+   // Thin gaps survive, while overdraw along an end-on path stays bounded.
+   float tone=(float)(.84+.07*Math.sin(phase));
+   tex(out,m,center.subtract(x).subtract(y),0,1,tone,alpha);
+   tex(out,m,center.add(x).subtract(y),1,1,tone,alpha);
+   tex(out,m,center.add(x).add(y),1,0,tone,alpha);
+   tex(out,m,center.subtract(x).subtract(y),0,1,tone,alpha);
+   tex(out,m,center.add(x).add(y),1,0,tone,alpha);
+   tex(out,m,center.subtract(x).add(y),0,0,tone,alpha);
   }
  }
- private static void puff(BufferBuilder out,Matrix4f m,Vec3 center,Vec3 right,Vec3 up,double radius,float alpha,double phase){
-  for(int i=0;i<10;i++){
-   double a=i*Math.PI/5,b=(i+1)*Math.PI/5;
-   Vec3 da=right.scale(Math.cos(a)).add(up.scale(Math.sin(a)));
-   Vec3 db=right.scale(Math.cos(b)).add(up.scale(Math.sin(b)));
-   double ra=radius*(1+.1*Math.sin(a*3+phase)),rb=radius*(1+.1*Math.sin(b*3+phase));
-   vertex(out,m,center,.83f,.85f,.87f,alpha);
-   vertex(out,m,center.add(da.scale(ra*.55)),.83f,.85f,.87f,alpha*.6f);
-   vertex(out,m,center.add(db.scale(rb*.55)),.83f,.85f,.87f,alpha*.6f);
-   quad(out,m,center.add(da.scale(ra*.55)),center.add(da.scale(ra)),center.add(db.scale(rb)),center.add(db.scale(rb*.55)),
-       .83f,.85f,.87f,alpha*.6f,0,0,alpha*.6f);
-  }
+ private static void tex(BufferBuilder out,Matrix4f m,Vec3 p,float u,float v,float tone,float alpha){
+  out.vertex(m,(float)p.x,(float)p.y,(float)p.z).uv(u,v).color(tone,tone+.015f,tone+.025f,alpha).endVertex();
  }
  public static void flame(BufferBuilder out,Matrix4f m,Vec3 head,Vec3 tail,Vec3 right,float freshness,double distance){
   if(freshness<=0)return;
