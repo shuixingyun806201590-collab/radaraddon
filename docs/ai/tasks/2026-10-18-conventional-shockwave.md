@@ -23,5 +23,8 @@
 
 ## 验证与交付
 - 精简源码 b188f22a2e69：完整reobfJar含sealCores已通过，2分10秒；已核对无云环/puff类、dust shader/mist纹理和Work.class，三份封存数据齐全。
-- 首包在构建期间新增预览截图，构建标识dirty=true；不作为最终候选。待报告提交后从干净树重新打包，身份结果回填。
+- 首包在构建期间新增预览截图，构建标识dirty=true；不作为最终候选。已从报告提交后的干净树重新打包，见下。
 - [保留层0.20秒预览](../previews/shockwave-v4-020s.png)；浏览器已显示只剩折射和橙色破片。未执行自动化/实机测试，未覆盖游戏。
+
+- 最终干净树包：`5a6cfd084ec4`，dirty=false，reobfJar+sealCores成功（1分49秒）。大小59842568，SHA256 `d0448011e9577275022fa3ac9c4e7722d1bb761cf7c2e16ff577261c1b6ddc72`。
+- 候选：`D:/5-shockwave/build/release-candidates/shockwave-v4-5a6cfd08/early-warning-1.0.0.jar`，同目录manifest。确认被删类/资源均不在jar、f/r/p.dat齐全、无Work.class；未部署。
