@@ -30,9 +30,7 @@ import java.util.List;
 public final class ConventionalShockwave {
     private static final ImmediateMeshGuard MESH=new ImmediateMeshGuard("conventionalShockwave",262144);
     private static final List<ConventionalShockwaveBurst> BURSTS=new ArrayList<>();
-    private static final List<ConventionalShockwavePuff> PUFFS=new ArrayList<>();
     private static final List<ConventionalShockwaveBurst> VISIBLE=new ArrayList<>();
-    private static final List<ConventionalShockwaveBurst> WATER_PENDING=new ArrayList<>();
     private static ClientLevel world;
     private static long errorsAt;
     private ConventionalShockwave(){}
@@ -41,7 +39,7 @@ public final class ConventionalShockwave {
         if(next!=world){clear();world=next;}return world!=null;
     }
     public static void clear(){
-        BURSTS.clear();VISIBLE.clear();PUFFS.clear();WATER_PENDING.clear();ConventionalDebris.clear();world=null;
+        BURSTS.clear();VISIBLE.clear();ConventionalDebris.clear();world=null;
         if(RenderSystem.isOnRenderThread())ConventionalShockwaveScene.release();
         else RenderSystem.recordRenderCall(ConventionalShockwaveScene::release);
     }
@@ -60,14 +58,6 @@ public final class ConventionalShockwave {
         if(world.hasChunkAt(pos)){
             if(world.getFluidState(pos).is(FluidTags.WATER)){
                 medium=ConventionalShockwaveBurst.WATER;
-                // Deep explosions stay underwater; don't invent a ring at arbitrary sea level.
-                for(int i=0;i<32;i++){
-                    BlockPos p=pos.above(i);if(!world.hasChunkAt(p))break;
-                    if(!world.getFluidState(p).is(FluidTags.WATER))break;
-                    if(!world.getFluidState(p.above()).is(FluidTags.WATER)){
-                        surface=p.getY()+world.getFluidState(p).getHeight(world,p)+.04;break;
-                    }
-                }
             }else{
                 for(int i=0;i<=4;i++){
                     BlockPos p=pos.below(i);if(!world.hasChunkAt(p))break;
@@ -82,27 +72,16 @@ public final class ConventionalShockwave {
                 }
             }
         }
-        float light=.65f;
-        if(world.hasChunkAt(pos)){
-            int sky=Math.max(0,world.getBrightness(net.minecraft.world.level.LightLayer.SKY,pos)-world.getSkyDarken());
-            int block=world.getBrightness(net.minecraft.world.level.LightLayer.BLOCK,pos);
-            light=.3f+.7f*Math.max(sky,block)/15f;
-        }
-        var burst=new ConventionalShockwaveBurst(at,now,Math.max(1,Math.min(36,power)),medium,surface,light,
+        var burst=new ConventionalShockwaveBurst(at,now,Math.max(1,Math.min(36,power)),medium,surface,
                 Double.doubleToLongBits(x)^Long.rotateLeft(Double.doubleToLongBits(z),23)^now);
         BURSTS.add(burst);
         if(at.distanceToSqr(camera)<360*360){
             ConventionalDebris.spawn(burst,Minecraft.getInstance().options.particles().get()==ParticleStatus.MINIMAL);
-            if(medium==ConventionalShockwaveBurst.WATER)WATER_PENDING.add(burst);
         }
     }
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent e){
         if(e.phase!=TickEvent.Phase.END||!world()||Minecraft.getInstance().isPaused())return;
-        BURSTS.removeIf(b->world.getGameTime()-b.born()>b.life());
-        WATER_PENDING.removeIf(b->{
-            if(world.getGameTime()-b.born()<b.surfaceDelay())return false;
-            ConventionalDebris.water(b,Minecraft.getInstance().options.particles().get()==ParticleStatus.MINIMAL);return true;
-        });
+        BURSTS.removeIf(b->world.getGameTime()-b.born()>b.frontLife());
         ConventionalDebris.tick(world);
     }
     @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut e){clear();}
@@ -116,7 +95,7 @@ public final class ConventionalShockwave {
             boolean minimal=mc.options.particles().get()==ParticleStatus.MINIMAL;
             Vector3f r=new Vector3f(1,0,0).rotate(e.getCamera().rotation()),u=new Vector3f(0,1,0).rotate(e.getCamera().rotation());
             Vec3 right=new Vec3(r.x,r.y,r.z),up=new Vec3(u.x,u.y,u.z);
-            VISIBLE.clear();PUFFS.clear();
+            VISIBLE.clear();
             for(var b:BURSTS)if(b.origin().distanceToSqr(camera)<1200*1200)VISIBLE.add(b);
             VISIBLE.sort(Comparator.comparingDouble(b->b.origin().distanceToSqr(camera)));
             if(VISIBLE.size()>16)VISIBLE.subList(16,VISIBLE.size()).clear();
@@ -128,7 +107,7 @@ public final class ConventionalShockwave {
             if(refract){
                 ConventionalShockwaveScene.bind();
                 var refraction=MESH.begin(VertexFormat.Mode.TRIANGLES,DefaultVertexFormat.POSITION_TEX_COLOR);
-                // The nearest eight fronts get scene refraction; all selected bursts retain dust/debris.
+                // The nearest eight fronts get scene refraction; orange fragments have their own lifetime.
                 for(int i=Math.max(0,VISIBLE.size()-8);i<VISIBLE.size();i++){
                     var b=VISIBLE.get(i);double distance=b.origin().distanceTo(camera);
                     ConventionalShockwaveMesh.refract(refraction,pose.last().pose(),b,camera,right,up,now-b.born(),
@@ -138,30 +117,7 @@ public final class ConventionalShockwave {
             }
             RenderSystem.setShader(GameRenderer::getPositionColorShader);
             var out=MESH.begin(VertexFormat.Mode.TRIANGLES,DefaultVertexFormat.POSITION_COLOR);
-            for(var b:VISIBLE){
-                double distance=b.origin().distanceTo(camera),age=now-b.born();
-                float range=(float)ConventionalShockwaveBurst.clamp((1200-distance)/180);
-                int detail=minimal||distance>180?24:48;
-                ConventionalShockwaveMesh.front(out,pose.last().pose(),b,camera,age,detail,range);
-                ConventionalShockwaveMesh.puffs(PUFFS,b,camera,age,detail,range);
-            }
-            ConventionalDebris.render(out,pose.last().pose(),camera,right,up,e.getPartialTick(),PUFFS);
-            MESH.drawIfBuilding();
-            PUFFS.sort(Comparator.comparingDouble((ConventionalShockwavePuff p)->p.at().lengthSqr()).reversed());
-            RenderSystem.setShader(ConventionalShockwaveShaders.dust()!=null
-                    ?ConventionalShockwaveShaders::dust:GameRenderer::getPositionTexColorShader);
-            if(ConventionalShockwaveShaders.dust()!=null){
-                out=MESH.begin(VertexFormat.Mode.TRIANGLES,DefaultVertexFormat.POSITION_TEX_COLOR);
-                for(var b:VISIBLE){
-                    double distance=b.origin().distanceTo(camera);
-                    ConventionalCloudRingMesh.draw(out,pose.last().pose(),b,camera,now-b.born(),
-                            minimal||distance>180?24:48,(float)ConventionalShockwaveBurst.clamp((1200-distance)/180));
-                }
-                MESH.drawIfBuilding();
-            }
-            out=MESH.begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_TEX_COLOR);
-            if(ConventionalShockwaveShaders.dust()!=null)
-                for(var p:PUFFS)ConventionalShockwaveMesh.puff(out,pose.last().pose(),p,right,up);
+            ConventionalDebris.render(out,pose.last().pose(),camera,right,up,e.getPartialTick());
             MESH.drawIfBuilding();
         }catch(RuntimeException ex){
             MESH.discardQuiet();long now=System.currentTimeMillis();

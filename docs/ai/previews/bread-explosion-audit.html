@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>面包军火库 2.6 · 爆炸效果研究</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#142027;color:#e5e9e6;font:16px/1.8 "Microsoft YaHei",sans-serif}main{max-width:1080px;margin:auto;padding:30px 24px 70px}h1{font-size:30px;line-height:1.4}h2{font-size:22px;color:#e7c58a;margin-top:36px}h3{font-size:18px}p{margin:10px 0}a{color:#99d3e3}code{font-size:13px;overflow-wrap:anywhere;color:#bbcdd4}.muted{color:#a8b9be}.facts{display:flex;gap:12px;flex-wrap:wrap}.facts>div{border:1px solid #46606a;padding:12px 20px}.facts b{font-size:25px;color:#e7c58a}.scope{border-left:3px solid #d1ac70;padding:5px 20px;background:#1d3038}article{border-bottom:1px solid #39515b;padding:15px 0}.chain{padding:12px;background:#22353d}.catalog{display:grid;grid-template-columns:1fr 1fr;gap:12px}.entry{border:1px solid #39515b;padding:10px 14px;font-size:14px}.entry h3{margin:0;font-size:15px;overflow-wrap:anywhere}.entry p{margin:3px 0}details{border-top:1px solid #39515b;padding-top:14px;margin-top:20px}summary{cursor:pointer;color:#e7c58a}input{margin:12px 0;padding:10px;width:100%;color:#fff;background:#22353d;border:1px solid #6b8790;font:inherit}li{margin:8px 0}@media(max-width:650px){.catalog{grid-template-columns:1fr}main{padding:20px 16px}h1{font-size:25px}}
+</style>
+<main>
+<p class="muted">RADARADDON · 本地附件静态研究 · 2026-10-18</p>
+<h1>面包军火库的爆炸：资源、组合与值得借鉴的部分</h1>
+<p>核心不是“烟圈越多越好”，而是<strong>像素动画本身的变化、不同层的运动方向，以及声音与余烟的持续时间</strong>。这份研究依据你提供的 2.6.0 jar，已检查全部粒子资源定义，并盘点爆炸相关调用。未启动该模组，不能把静态分析当成实机效果验收。</p>
+<div class="scope"><p><b>我们的修改已经缩减：</b>仅保留透明背景折射冲击波、橙色高速破片（含金属撞击橙色火花）。删除新增烟团、云环、灰色碎块、木屑、粉尘、水柱、水滴、泡沫与着色水面波纹。面包已有爆炸、核爆、伤害和声音不动。此次先研究，没有擅自把下面整套方案移植进游戏。</p></div>
+<div class="facts"><div><b>100</b><br>粒子资源定义，全量参数索引</div><div><b>190</b><br>相关程序静态解析，含尾迹与辅助流程</div><div><b>16</b><br>爆炸／核爆命名的声音事件</div></div>
+<p><a href="conventional-shockwave.html?t=0.2">查看两层精简版</a> · <a href="../../../build/bread-v260-audit/sprites.html">本机原始贴图研究页</a> · <a href="bread-explosion-catalog.json">完整事实索引</a></p>
+<p class="muted">原始贴图链接仅在本机服务可用。第三方贴图、音频、反编译代码没有提交 GitHub，也没有复制进我们的资源包。</p>
+
+<h2>各类爆炸是怎么组成的</h2>
+<article><h3>1. 普通火球：大、小、微型共用同一套像素动画</h3>
+<p><code>explosionlarge / explosionsmall / explosionsmall_2</code> 各登记123帧，实际逐帧文件比对三套完全相同，都是16×16。区别是尺寸、漂移、碰撞与播放速度。画面由亮芯变为火焰、暗烟，再分裂成零散轮廓；不是123张互不相关的烟花。</p>
+<p>大号粒子寿命约16–18秒，每3个游戏tick换一帧；小号约5–6秒、微型约3.5–4.5秒，都是每tick换帧。<b>123帧是资源张数，不代表123 FPS</b>，寿命也不保证播放完所有帧。22／17／9是相对基础粒子尺寸的倍率，不能读成22／17／9格。</p>
+<p class="muted">依据：三个 Explosion…Particle 构造和tick；对应 particles/*.json；逐帧PNG字节比对。</p></article>
+<article><h3>2. 航弹、导弹、迫击炮和手雷：通过组合区分威力</h3>
+<p>手雷和部分小弹只调用小火球；小航弹还混合大／小火球、10次火花发射和自身爆音。中、大航弹扩大火球分布区域，并加入扩散冲击、余烟、实体破片和远近爆音。迫击炮还有独立爆音和另一组破片流程。空爆、子母弹及无人机毁伤会复用这些资源，未发现每个武器都拥有独立爆炸动画。</p>
+<p class="chain">大航弹的空气分支：火球群 → Explosionblastwork（扩散层／震动）＋ Explosionblastwork2（后续余烟）＋ Explosionshrapnel1（实体破片／火花）。水中切换 Waterexplosionblastwork。</p>
+<p class="muted">重点核对：Bombexplode、MediumBombexplode、LittleBombexplode、Mortarammoexplode、Grenade2bao、Mortarairbursttrail、Torpedoexplode。完整变体引用见下方索引。</p></article>
+<article><h3>3. 扩散冲击层：本身仍然是规则环形粒子</h3>
+<p><code>explosionblast</code> 只有5帧16×16，亮橙→浅色→灰暗，单颗约0.35–0.8秒。发射程序按72个方向循环，每次约5°，上下两层向外喷射，合计144次粒子发射，并触发视角震动。</p>
+<p>这部分<b>不是透明空气折射</b>。该jar没有自带shader资源，所查效果使用贴图粒子。不能因为它整体好看，就把这套规则烟环搬回来；那会再次接近你反感的“锅盖”。</p></article>
+<article><h3>4. 火花和带烟破片：两套不同东西</h3>
+<p><code>spark / spark_2 / spark_2small / spark_3 / sparkwhite</code> 有2、9或6帧，主要是亮点逐渐变红、缩小。大部分开启粒子碰撞，并设置重力和全亮；不是单纯贴在爆心的动画。</p>
+<p>另一套由继承箭实体的 <code>Shrapnel / Shrapnel2 / Shrapnel3 / Shrapnel4</code> 移动，每tick沿自身位置生成发光点与烟迹。四种 <code>shrapnel_trailsmoke</code> 都有30帧，单颗寿命约3–16秒不等。因此破片飞走后，沿途烟迹仍能留一段时间。</p>
+<p>这些原模组实体还包含伤害／点火逻辑，不能把整个程序当纯视觉调用；我们的橙色破片继续仅为客户端视觉，不增加伤害。原实体和粒子也有自己的删除条件，并不等同于“碎块一直落地保留”。</p></article>
+<article><h3>5. 水下爆炸：独立的扩散层、上抛喷溅和回落</h3>
+<p><code>waterexplosion_1 / waterexplosion_2</code> 各4帧16×16，白色与浅蓝色碎散轮廓，正重力，约7–8秒寿命；每40tick换帧。<code>waterexplosionblast</code> 另有4帧，约0.5–0.85秒，用于快速向外扩散。</p>
+<p>小／中／大水爆都叠加水平两层扩散、分层竖直上抛和随机外围喷溅。规模通过上抛层数（8／10／20层）、速度、外围散布与音量区分，并播放 <code>water_explosion</code>。鱼雷与普通炸弹的水中分支会用它。</p>
+<p>这是白蓝像素水花的组合，<b>不是流体水锤或真实水面变形</b>。值得学的是“向外扩散、竖直上抛、重力回落”三个方向清楚；它的规则环、慢换帧和无独立水面几何也有局限。</p></article>
+<article><h3>6. 弹药架殉爆、燃烧弹、白磷、烟幕与毒气</h3>
+<p>弹药架殉爆有黑、灰、橙、红、白、黄及小尺寸变体，共10种六帧粒子，叠加火球、喷射实体、破片，并用延时循环继续喷发数十秒。它有明确的持续殉爆节奏，不是一次性把所有粒子放完。</p>
+<p>燃烧弹／燃烧火箭复用火球和火花，并关联燃烧行为；白磷分为首次喷发与子弹药后续喷烟，使用 <code>newsmoke_1</code> 和小尺寸彩色喷发粒子。烟幕弹使用63帧 <code>newsmokegrenadesmoke_1</code>；毒气使用35帧绿色 <code>gassmoke_1</code>。普通新烟团有30、64、67帧，另有 <code>ssmoke</code> 单帧系列。它们应归为专用持续效果，不该全塞到普通炸弹中。</p></article>
+<article><h3>7. 瞬闪、拦截和反应装甲</h3>
+<p><code>whiteflash</code> 是2帧16×16、约0.05–0.1秒的全亮星形闪光，不是烟。APS拦截会复用小火球／火花／破片；ERA流程也混用了原版 <code>poof</code>。本包并非完全不用MC原版粒子，关键仍在主体资源和组合。</p></article>
+<article><h3>8. 核爆：单独研究，不纳入本次改动</h3>
+<p>三种 <code>nukeexplosion</code> 各70帧，三种 <code>nukesmoke</code> 分别67／123／53帧，通过大尺寸、抬升、延时和长生命周期叠出体量。核爆火球不同型号约19–22秒或98–110秒；核烟约29–65秒。配套近、远核爆声音。仅记录实现，不修改我们的核爆。</p></article>
+
+<h2>声音与收尾同样构成爆炸</h2>
+<p>查到16个按爆炸／核爆命名的声音事件：烟爆、导弹、航弹、火箭、小航弹、迫击炮、水爆、弹药架、机枪爆炸、五种远处爆音、近远核爆。大航弹会同时播放主爆音和两种远声，使用不同音量与随机音高；代码体现的是多层声音叠加，不能据此宣称有完整声速传播模拟。这里只核对资源和调用，没有实际试听。</p>
+<p>余烟不只靠延长主火球。<code>Explosionblastwork2</code> 在满足地形条件后有概率延迟约16–19秒，再循环发出焦土烟。弹药架有另外两组定时喷发。这种收尾有助于避免爆完立刻“像什么都没发生”。</p>
+
+<h2>下一版应学什么、避开什么</h2>
+<ul><li><b>应学：</b>低分辨率原画里的轮廓变化、热亮到暗烟的阶段过渡；大小爆炸共享视觉语言但改变分布、速度、持续时间和声音。</li>
+<li><b>应学：</b>高速亮片、运动中的破片实体、残留烟迹分开；水爆先保证喷射方向与重力回落读得清楚。</li>
+<li><b>不要照搬：</b>72等分烟环、全部层同步出现、大量逐条粒子命令、未区分伤害的效果程序调用。</li>
+<li><b>仍需改进：</b>所查粒子类主要靠贴图帧与寿命终止，没有统一的独立透明度淡出曲线；部分寿命会提前截断帧序列，单帧烟也可能突然结束。完整渐显、淡出和碰撞观感仍需另做，不能说面包已经全部解决。</li>
+<li><b>本轮不继续堆效果：</b>保留你选的两层，以上作为下一步重新设计的依据。</li></ul>
+
+<details><summary>粒子全量参数索引（100项，包含与爆炸无关的尾迹／标记，避免误称“100种爆炸”）</summary>
+<p class="muted">寿命按20tick/秒换算。尺寸为构造器倍率，非世界格数；帧数是资源列表长度。元数据不能代替视觉播放。</p><input id="particleSearch" aria-label="筛选粒子" placeholder="输入 explosion、water、smoke、spark 等"><div class="catalog" id="particles"></div></details>
+<details><summary>相关程序引用索引（190项；爆炸名程序＋全包常量引用补查，含辅助和尾迹流程）</summary>
+<p class="muted">该列表展示直接引用，未标为逐武器运行通过。原程序混合声音、粒子、伤害、方块变化；不能整体调用来复用外观。</p><input id="procedureSearch" aria-label="筛选程序" placeholder="输入 Bomb、Torpedo、Grenade、Nuke 等"><div id="procedures"></div></details>
+<details><summary>来源与可复核范围</summary><p>输入24982027字节；SHA-256 <code>29c7aa81da4593d220fa2e0f1eca8bf4658fff35a8507af4aefef2e8d77b2363</code>。模组ID <code>mianbaos_modernwarfare</code>，版本2.6.0，Forge1.20.1。仅ZIP读取、javap和本机已有Vineflower静态反编译；全量检查100份粒子JSON与100个粒子类，扫描全包程序常量池补充160个直接引用点，解析190个相关程序。重点阅读上述爆炸流程，未运行附件或逐武器实测。</p><p>精简版属于客户端效果调整；完整 reobfJar 含 sealCores 单独编译封存，不自动覆盖游戏。未执行自动化或Minecraft测试。</p></details>
+</main>
+<script src="bread-explosion-catalog.js"></script>
+<script>
+const el=(tag,text)=>{let e=document.createElement(tag);e.textContent=text;return e};
+function drawParticles(){let root=document.getElementById('particles'),q=document.getElementById('particleSearch').value.toLowerCase();root.replaceChildren();for(let p of breadExplosionCatalog.particles){if(!p.id.includes(q))continue;let c=el('div','');c.className='entry';c.append(el('h3',p.id),el('p',`${p.frames}帧 · ${p.pixels.join('×')} · ${p.ticksPerFrame===null?'无固定帧步进':'每'+p.ticksPerFrame+'tick换帧'}`),el('p',`寿命 ${p.lifeTicks.join('–')}tick（${p.lifeTicks.map(x=>(x/20).toFixed(2)).join('–')}秒）`),el('p',`尺寸倍率 ${p.scale===null?'基础值':p.scale} · 重力参数 ${p.gravity} · 碰撞 ${p.collision?'开':'关'} · 全亮 ${p.fullbright?'是':'否'}`),el('code',p.class));root.append(c)}}
+function drawProcedures(){let root=document.getElementById('procedures'),q=document.getElementById('procedureSearch').value.toLowerCase();root.replaceChildren();for(let p of breadExplosionCatalog.procedures){if(!JSON.stringify(p).toLowerCase().includes(q))continue;let c=el('article','');c.append(el('h3',p.procedure),el('p','粒子：'+(p.particles.join('、')||'无直接自定义粒子引用')),el('p','后续流程：'+(p.calls.join('、')||'无')),el('p','声音：'+(p.sounds.join('、')||'无直接引用')),el('p','实体：'+(p.entities.join('、')||'无直接生成')));root.append(c)}}
+document.getElementById('particleSearch').oninput=drawParticles;document.getElementById('procedureSearch').oninput=drawProcedures;drawParticles();drawProcedures();
+</script></html>
