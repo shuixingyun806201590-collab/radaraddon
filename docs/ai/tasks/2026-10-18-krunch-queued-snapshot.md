@@ -40,4 +40,10 @@
 
 ## 交付
 
-待补完整封存构建、提交与实际部署记录。
+- 源码 `26da20f2b016` 已推到 `origin/fix/krunch-snapshot-20261018`。
+- compileJava 通过；reobfJar --offline / sealCores 通过（1m48s），三内核已封存、无明文 Work.class、新 Mixin 已入发行包；dirty=false。
+- 实际海猴已部署：`mods/early-warning-1.0.0.jar`，61,583,547 字节；SHA256 `2CDB9F1A6C9F02AAA5785EA8D18FD4A10342149ABD608F1B502A239201D5E28A`。协议保持当前整合包 main=359 等原值。
+- 覆盖前确认没有 Minecraft Java 进程且安装包仍为 F504B9A0；备份 `D:/5-krunch-snapshot/build/deploy-backups/early-warning-F504B9A0.jar`，备份与部署后哈希均核对。
+- 仅海猴；TAOV2/2.3c 目标目录未找到，未修改；专服未同步。源码分支已推送，未自动合整合线。
+- 现在可重新启动海猴复测同一训练场景；不用重新入库。游戏未在本轮启动，不能记运行已验。
+- 默认 deploy-log 命令会同时校验缺失的其他目标而拒绝追加；改用其已有 packs 参数仅记录实际部署的海猴，没有绕过 build.properties/hash 校验。
