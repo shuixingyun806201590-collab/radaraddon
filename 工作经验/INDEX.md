@@ -4,6 +4,7 @@
 疑难/反复问题先查[技术卡](tech/INDEX.md)的不变量与无效试法。
 
 ## 高频定位
+- `阵面朝向 收放卡住 BB动画 倾斜拼接` → [可动阵面](lessons/fixed-array-modeling.md)；生产类替身/资源已验，游戏待验。
 - `实物弹药 实扣伤害 断链补位` → [R2武器事实](lessons/ds-weapon-facts.md)；生产替身回归通过；游戏待验。
 - `远距尾烟 硬色带 余烟` → [尾烟柔边](lessons/missile-far-trail.md)；游戏待验。
 - `模型透明 壳体缺面 负缩放 开盖悬空 玛瑙开翼 鱼叉挂架 多方块 红石不发射 无锁/锁定坠地 垂发不转弯 180翻转 黑影` → [模型渲染与占位](lessons/fleet-model-rendering.md)；10-16 替身过，游戏待验。
