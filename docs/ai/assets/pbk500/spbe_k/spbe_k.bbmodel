@@ -1,0 +1,1925 @@
+{
+  "meta": {
+    "format_version": "4.10",
+    "model_format": "free",
+    "box_uv": false
+  },
+  "name": "spbe_k",
+  "model_identifier": "spbe_k",
+  "box_uv": false,
+  "resolution": {
+    "width": 512,
+    "height": 512
+  },
+  "elements": [
+    {
+      "name": "submunition_body_x",
+      "uuid": "55267b37-1fe1-58f2-a060-7d969c87d49e",
+      "type": "cube",
+      "from": [
+        -1.6,
+        -2.24,
+        -0.6627416997969523
+      ],
+      "to": [
+        1.6,
+        2.08,
+        0.6627416997969523
+      ],
+      "origin": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "mirror_uv": false,
+      "visibility": true,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            129,
+            1,
+            190,
+            126
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            129,
+            1,
+            190,
+            126
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            129,
+            1,
+            190,
+            126
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            129,
+            1,
+            190,
+            126
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            129,
+            1,
+            190,
+            126
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            129,
+            1,
+            190,
+            126
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "submunition_body_z",
+      "uuid": "b9123106-e42a-5c9d-b329-09b55cb3e457",
+      "type": "cube",
+      "from": [
+        -0.6627416997969523,
+        -2.24,
+        -1.6
+      ],
+      "to": [
+        0.6627416997969523,
+        2.08,
+        1.6
+      ],
+      "origin": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "mirror_uv": false,
+      "visibility": true,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            129,
+            1,
+            190,
+            126
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            129,
+            1,
+            190,
+            126
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            129,
+            1,
+            190,
+            126
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            129,
+            1,
+            190,
+            126
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            129,
+            1,
+            190,
+            126
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            129,
+            1,
+            190,
+            126
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "submunition_body_bevel_0",
+      "uuid": "d7c4fbf6-6fce-5b52-8ce1-c4d4d5f7cd01",
+      "type": "cube",
+      "from": [
+        3.3306690738754696e-16,
+        -2.24,
+        3.3306690738754696e-16
+      ],
+      "to": [
+        1.3254833995939044,
+        2.08,
+        1.3254833995939044
+      ],
+      "origin": [
+        0.6627416997969523,
+        0.0,
+        0.6627416997969523
+      ],
+      "rotation": [
+        0,
+        45,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "mirror_uv": false,
+      "visibility": true,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            129,
+            1,
+            190,
+            126
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            129,
+            1,
+            190,
+            126
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            129,
+            1,
+            190,
+            126
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            129,
+            1,
+            190,
+            126
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            129,
+            1,
+            190,
+            126
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            129,
+            1,
+            190,
+            126
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "submunition_body_bevel_1",
+      "uuid": "f6a90107-7f57-5a77-9fb1-3f5e663d4e73",
+      "type": "cube",
+      "from": [
+        3.3306690738754696e-16,
+        -2.24,
+        -1.3254833995939044
+      ],
+      "to": [
+        1.3254833995939044,
+        2.08,
+        -3.3306690738754696e-16
+      ],
+      "origin": [
+        0.6627416997969523,
+        0.0,
+        -0.6627416997969523
+      ],
+      "rotation": [
+        0,
+        45,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "mirror_uv": false,
+      "visibility": true,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            129,
+            1,
+            190,
+            126
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            129,
+            1,
+            190,
+            126
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            129,
+            1,
+            190,
+            126
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            129,
+            1,
+            190,
+            126
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            129,
+            1,
+            190,
+            126
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            129,
+            1,
+            190,
+            126
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "submunition_body_bevel_2",
+      "uuid": "ef25df29-07d5-523f-b51a-491189f9c349",
+      "type": "cube",
+      "from": [
+        -1.3254833995939044,
+        -2.24,
+        3.3306690738754696e-16
+      ],
+      "to": [
+        -3.3306690738754696e-16,
+        2.08,
+        1.3254833995939044
+      ],
+      "origin": [
+        -0.6627416997969523,
+        0.0,
+        0.6627416997969523
+      ],
+      "rotation": [
+        0,
+        45,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "mirror_uv": false,
+      "visibility": true,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            129,
+            1,
+            190,
+            126
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            129,
+            1,
+            190,
+            126
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            129,
+            1,
+            190,
+            126
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            129,
+            1,
+            190,
+            126
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            129,
+            1,
+            190,
+            126
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            129,
+            1,
+            190,
+            126
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "submunition_body_bevel_3",
+      "uuid": "eb26c3ff-b653-5635-bedc-c7be682801ed",
+      "type": "cube",
+      "from": [
+        -1.3254833995939044,
+        -2.24,
+        -1.3254833995939044
+      ],
+      "to": [
+        -3.3306690738754696e-16,
+        2.08,
+        -3.3306690738754696e-16
+      ],
+      "origin": [
+        -0.6627416997969523,
+        0.0,
+        -0.6627416997969523
+      ],
+      "rotation": [
+        0,
+        45,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "mirror_uv": false,
+      "visibility": true,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            129,
+            1,
+            190,
+            126
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            129,
+            1,
+            190,
+            126
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            129,
+            1,
+            190,
+            126
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            129,
+            1,
+            190,
+            126
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            129,
+            1,
+            190,
+            126
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            129,
+            1,
+            190,
+            126
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "submunition_lid_x",
+      "uuid": "89a74061-06b7-553c-aca5-db096f32318f",
+      "type": "cube",
+      "from": [
+        -1.68,
+        1.92,
+        -0.6958787847867998
+      ],
+      "to": [
+        1.68,
+        2.4,
+        0.6958787847867998
+      ],
+      "origin": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "mirror_uv": false,
+      "visibility": true,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            321,
+            1,
+            382,
+            126
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            321,
+            1,
+            382,
+            126
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            321,
+            1,
+            382,
+            126
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            321,
+            1,
+            382,
+            126
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            321,
+            1,
+            382,
+            126
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            321,
+            1,
+            382,
+            126
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "submunition_lid_z",
+      "uuid": "7b1fe11c-f964-587e-a1bb-d6ad0bc7e441",
+      "type": "cube",
+      "from": [
+        -0.6958787847867998,
+        1.92,
+        -1.68
+      ],
+      "to": [
+        0.6958787847867998,
+        2.4,
+        1.68
+      ],
+      "origin": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "mirror_uv": false,
+      "visibility": true,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            321,
+            1,
+            382,
+            126
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            321,
+            1,
+            382,
+            126
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            321,
+            1,
+            382,
+            126
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            321,
+            1,
+            382,
+            126
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            321,
+            1,
+            382,
+            126
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            321,
+            1,
+            382,
+            126
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "submunition_lid_bevel_0",
+      "uuid": "d68c2dfc-7e8c-5080-94f4-06060ca5997d",
+      "type": "cube",
+      "from": [
+        2.220446049250313e-16,
+        1.92,
+        2.220446049250313e-16
+      ],
+      "to": [
+        1.3917575695735993,
+        2.4,
+        1.3917575695735993
+      ],
+      "origin": [
+        0.6958787847867998,
+        0.0,
+        0.6958787847867998
+      ],
+      "rotation": [
+        0,
+        45,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "mirror_uv": false,
+      "visibility": true,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            321,
+            1,
+            382,
+            126
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            321,
+            1,
+            382,
+            126
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            321,
+            1,
+            382,
+            126
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            321,
+            1,
+            382,
+            126
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            321,
+            1,
+            382,
+            126
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            321,
+            1,
+            382,
+            126
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "submunition_lid_bevel_1",
+      "uuid": "6d6d0cc1-3dba-5a7a-8cd0-9176b000feaf",
+      "type": "cube",
+      "from": [
+        2.220446049250313e-16,
+        1.92,
+        -1.3917575695735993
+      ],
+      "to": [
+        1.3917575695735993,
+        2.4,
+        -2.220446049250313e-16
+      ],
+      "origin": [
+        0.6958787847867998,
+        0.0,
+        -0.6958787847867998
+      ],
+      "rotation": [
+        0,
+        45,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "mirror_uv": false,
+      "visibility": true,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            321,
+            1,
+            382,
+            126
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            321,
+            1,
+            382,
+            126
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            321,
+            1,
+            382,
+            126
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            321,
+            1,
+            382,
+            126
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            321,
+            1,
+            382,
+            126
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            321,
+            1,
+            382,
+            126
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "submunition_lid_bevel_2",
+      "uuid": "82684446-f119-5f57-9bd9-7e688e05661a",
+      "type": "cube",
+      "from": [
+        -1.3917575695735993,
+        1.92,
+        2.220446049250313e-16
+      ],
+      "to": [
+        -2.220446049250313e-16,
+        2.4,
+        1.3917575695735993
+      ],
+      "origin": [
+        -0.6958787847867998,
+        0.0,
+        0.6958787847867998
+      ],
+      "rotation": [
+        0,
+        45,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "mirror_uv": false,
+      "visibility": true,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            321,
+            1,
+            382,
+            126
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            321,
+            1,
+            382,
+            126
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            321,
+            1,
+            382,
+            126
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            321,
+            1,
+            382,
+            126
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            321,
+            1,
+            382,
+            126
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            321,
+            1,
+            382,
+            126
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "submunition_lid_bevel_3",
+      "uuid": "c24d5251-8876-5930-b2ca-ee2d2b8499aa",
+      "type": "cube",
+      "from": [
+        -1.3917575695735993,
+        1.92,
+        -1.3917575695735993
+      ],
+      "to": [
+        -2.220446049250313e-16,
+        2.4,
+        -2.220446049250313e-16
+      ],
+      "origin": [
+        -0.6958787847867998,
+        0.0,
+        -0.6958787847867998
+      ],
+      "rotation": [
+        0,
+        45,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "mirror_uv": false,
+      "visibility": true,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            321,
+            1,
+            382,
+            126
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            321,
+            1,
+            382,
+            126
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            321,
+            1,
+            382,
+            126
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            321,
+            1,
+            382,
+            126
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            321,
+            1,
+            382,
+            126
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            321,
+            1,
+            382,
+            126
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "submunition_base_x",
+      "uuid": "52419f77-43de-52ef-884e-622486efd965",
+      "type": "cube",
+      "from": [
+        -1.68,
+        -2.56,
+        -0.6958787847867998
+      ],
+      "to": [
+        1.68,
+        -2.08,
+        0.6958787847867998
+      ],
+      "origin": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "mirror_uv": false,
+      "visibility": true,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            257,
+            1,
+            318,
+            126
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            257,
+            1,
+            318,
+            126
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            257,
+            1,
+            318,
+            126
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            257,
+            1,
+            318,
+            126
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            257,
+            1,
+            318,
+            126
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            257,
+            1,
+            318,
+            126
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "submunition_base_z",
+      "uuid": "515aa0e1-77b6-5f20-9f2a-58507357f0fa",
+      "type": "cube",
+      "from": [
+        -0.6958787847867998,
+        -2.56,
+        -1.68
+      ],
+      "to": [
+        0.6958787847867998,
+        -2.08,
+        1.68
+      ],
+      "origin": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "mirror_uv": false,
+      "visibility": true,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            257,
+            1,
+            318,
+            126
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            257,
+            1,
+            318,
+            126
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            257,
+            1,
+            318,
+            126
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            257,
+            1,
+            318,
+            126
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            257,
+            1,
+            318,
+            126
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            257,
+            1,
+            318,
+            126
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "submunition_base_bevel_0",
+      "uuid": "236187ac-d032-56f7-ae3d-60fa42692239",
+      "type": "cube",
+      "from": [
+        2.220446049250313e-16,
+        -2.56,
+        2.220446049250313e-16
+      ],
+      "to": [
+        1.3917575695735993,
+        -2.08,
+        1.3917575695735993
+      ],
+      "origin": [
+        0.6958787847867998,
+        0.0,
+        0.6958787847867998
+      ],
+      "rotation": [
+        0,
+        45,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "mirror_uv": false,
+      "visibility": true,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            257,
+            1,
+            318,
+            126
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            257,
+            1,
+            318,
+            126
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            257,
+            1,
+            318,
+            126
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            257,
+            1,
+            318,
+            126
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            257,
+            1,
+            318,
+            126
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            257,
+            1,
+            318,
+            126
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "submunition_base_bevel_1",
+      "uuid": "79955122-66bb-5b2f-89b7-a8bf7aad8b4d",
+      "type": "cube",
+      "from": [
+        2.220446049250313e-16,
+        -2.56,
+        -1.3917575695735993
+      ],
+      "to": [
+        1.3917575695735993,
+        -2.08,
+        -2.220446049250313e-16
+      ],
+      "origin": [
+        0.6958787847867998,
+        0.0,
+        -0.6958787847867998
+      ],
+      "rotation": [
+        0,
+        45,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "mirror_uv": false,
+      "visibility": true,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            257,
+            1,
+            318,
+            126
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            257,
+            1,
+            318,
+            126
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            257,
+            1,
+            318,
+            126
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            257,
+            1,
+            318,
+            126
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            257,
+            1,
+            318,
+            126
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            257,
+            1,
+            318,
+            126
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "submunition_base_bevel_2",
+      "uuid": "0480a138-0c1f-5ebb-a4db-b9b0f7249c2d",
+      "type": "cube",
+      "from": [
+        -1.3917575695735993,
+        -2.56,
+        2.220446049250313e-16
+      ],
+      "to": [
+        -2.220446049250313e-16,
+        -2.08,
+        1.3917575695735993
+      ],
+      "origin": [
+        -0.6958787847867998,
+        0.0,
+        0.6958787847867998
+      ],
+      "rotation": [
+        0,
+        45,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "mirror_uv": false,
+      "visibility": true,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            257,
+            1,
+            318,
+            126
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            257,
+            1,
+            318,
+            126
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            257,
+            1,
+            318,
+            126
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            257,
+            1,
+            318,
+            126
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            257,
+            1,
+            318,
+            126
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            257,
+            1,
+            318,
+            126
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "submunition_base_bevel_3",
+      "uuid": "3f41d1da-c828-5751-975b-1d527aacc8fa",
+      "type": "cube",
+      "from": [
+        -1.3917575695735993,
+        -2.56,
+        -1.3917575695735993
+      ],
+      "to": [
+        -2.220446049250313e-16,
+        -2.08,
+        -2.220446049250313e-16
+      ],
+      "origin": [
+        -0.6958787847867998,
+        0.0,
+        -0.6958787847867998
+      ],
+      "rotation": [
+        0,
+        45,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "mirror_uv": false,
+      "visibility": true,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            257,
+            1,
+            318,
+            126
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            257,
+            1,
+            318,
+            126
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            257,
+            1,
+            318,
+            126
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            257,
+            1,
+            318,
+            126
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            257,
+            1,
+            318,
+            126
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            257,
+            1,
+            318,
+            126
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "submunition_sensor",
+      "uuid": "c399b34a-a3c5-5f5e-a7be-5a1a743b32b2",
+      "type": "cube",
+      "from": [
+        1.376,
+        -1.28,
+        -0.88
+      ],
+      "to": [
+        2.112,
+        1.52,
+        0.88
+      ],
+      "origin": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "mirror_uv": false,
+      "visibility": true,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            385,
+            1,
+            446,
+            126
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            385,
+            1,
+            446,
+            126
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            385,
+            1,
+            446,
+            126
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            385,
+            1,
+            446,
+            126
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            385,
+            1,
+            446,
+            126
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            385,
+            1,
+            446,
+            126
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "submunition_sensor_glass",
+      "uuid": "d7fc8810-944a-59dd-96c7-0213f6107e8d",
+      "type": "cube",
+      "from": [
+        2.096,
+        -0.88,
+        -0.544
+      ],
+      "to": [
+        2.192,
+        1.04,
+        0.544
+      ],
+      "origin": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "mirror_uv": false,
+      "visibility": true,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            129,
+            129,
+            190,
+            254
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            129,
+            129,
+            190,
+            254
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            129,
+            129,
+            190,
+            254
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            129,
+            129,
+            190,
+            254
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            129,
+            129,
+            190,
+            254
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            129,
+            129,
+            190,
+            254
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "submunition_band",
+      "uuid": "f8677db1-dadd-531e-96cd-2f870d5d782c",
+      "type": "cube",
+      "from": [
+        -1.76,
+        -0.16,
+        -0.56
+      ],
+      "to": [
+        1.76,
+        0.24,
+        0.56
+      ],
+      "origin": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "mirror_uv": false,
+      "visibility": true,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            321,
+            1,
+            382,
+            126
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            321,
+            1,
+            382,
+            126
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            321,
+            1,
+            382,
+            126
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            321,
+            1,
+            382,
+            126
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            321,
+            1,
+            382,
+            126
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            321,
+            1,
+            382,
+            126
+          ],
+          "texture": 0
+        }
+      }
+    }
+  ],
+  "outliner": [
+    {
+      "name": "submunition",
+      "uuid": "5151b9d9-a95e-5d2d-8727-d0ee789b31c7",
+      "origin": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "export": true,
+      "visibility": true,
+      "isOpen": false,
+      "children": [
+        "55267b37-1fe1-58f2-a060-7d969c87d49e",
+        "b9123106-e42a-5c9d-b329-09b55cb3e457",
+        "d7c4fbf6-6fce-5b52-8ce1-c4d4d5f7cd01",
+        "f6a90107-7f57-5a77-9fb1-3f5e663d4e73",
+        "ef25df29-07d5-523f-b51a-491189f9c349",
+        "eb26c3ff-b653-5635-bedc-c7be682801ed",
+        "89a74061-06b7-553c-aca5-db096f32318f",
+        "7b1fe11c-f964-587e-a1bb-d6ad0bc7e441",
+        "d68c2dfc-7e8c-5080-94f4-06060ca5997d",
+        "6d6d0cc1-3dba-5a7a-8cd0-9176b000feaf",
+        "82684446-f119-5f57-9bd9-7e688e05661a",
+        "c24d5251-8876-5930-b2ca-ee2d2b8499aa",
+        "52419f77-43de-52ef-884e-622486efd965",
+        "515aa0e1-77b6-5f20-9f2a-58507357f0fa",
+        "236187ac-d032-56f7-ae3d-60fa42692239",
+        "79955122-66bb-5b2f-89b7-a8bf7aad8b4d",
+        "0480a138-0c1f-5ebb-a4db-b9b0f7249c2d",
+        "3f41d1da-c828-5751-975b-1d527aacc8fa",
+        "c399b34a-a3c5-5f5e-a7be-5a1a743b32b2",
+        "d7fc8810-944a-59dd-96c7-0213f6107e8d",
+        "f8677db1-dadd-531e-96cd-2f870d5d782c"
+      ]
+    }
+  ],
+  "textures": [
+    {
+      "name": "spbe_k.png",
+      "path": "spbe_k.png",
+      "relative_path": "spbe_k.png",
+      "uuid": "0141d0dc-2844-5c8d-9afa-01b07b34172f",
+      "id": "0",
+      "width": 512,
+      "height": 512,
+      "uv_width": 512,
+      "uv_height": 512,
+      "mode": "bitmap",
+      "saved": true,
+      "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAgAAAAIACAYAAAD0eNT6AAAQyUlEQVR4nO3dy3OVZZ7A8SfcQrgJclXk4gVvqKCCImCXbdkLa2bZf0Evp6qXXVNdNavZuHCqZuFm/oPZz2aqZ6a7ZrpnUEEurYh0tLkJgkDkJpcgmKnfMzlMSE7COQnhpPP7fKpSweQkOSfvMc/3fd7nfU/Xex+8P1AS6+mZWzI72NtbMlu69OGS2Re9fyqZ/eLnf10y+7u//8eS2T+897clsxmdvgMAQAcDoLu7u2TR398/4mMev+2fhee///+H8/evu2T8/98MAAAkJAAAICEBAAAJCQAASEgAAEBCAgAAEhIAAJCQAACAhAQAACQkAAAgIQEAAAkJAABISAAAQEICAAASEgAAkJAAAICEBAAAJCQAACAhAQAACQkAAEhIAABAQgIAABISAACQkAAAgIQEAAAkJAAAICEBAAAJCQAASEgAAEBCAgAAEhIAAJCQAACAhAQAACQkAAAgIQEAAAkJAABISAAAQEICAAASEgAAkJAAAICEBAAAJCQAACAhAQAACQkAAEhIAABAQgIAABISAACQkAAAgIQEAAAkJAAAICEBAAAJCQAASEgAAEBCAgAAEhIAAJCQAACAhAQAACQkAAAgIQEAAAkJAABISAAAQEICAAASEgAAkJAAAICEBAAAJCQAACAhAQAACQkAAEhIAABAQgIAABISAACQkAAAgIQEAAAkJAAAICEBAAAJCQAASEgAAEBCAgAAEhIAAJCQAACAhAQAACQkAAAgIQEAAAkJAABISAAAQEICAAASEgAAkJAAAICEBAAAJCQAACAhAQAACQkAAEhIAABAQgIAABISAACQkAAAgIQEAAAkJAAAICEBAAAJCQAASEgAAEBCAgAAEhIAAJCQAACAhAQAACQkAAAgIQEAAAkJAABISAAAQEICAAASEgAAkJAAAICEBAAAJCQAACAhAQAACQkAAEhIAABAQgIAABISAACQkAAAgIQEAAAkJAAAICEBAACZA6C/v79k0d3dPeJjHr/tn4Xnv///h/P3r79k/P/fDAAAJNS1492fDpTE/mbezJLZP/WsKZn13O4rmf3bP/9LV6fvA9AZZgAAIHMANDsuOF01O97l8dv+WWQ63guMzgwAACQkAAAgIQEAAAkJAABISAAAQEICAAASEgAAkJAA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"
+    }
+  ],
+  "animations": [
+    {
+      "uuid": "1c694cc4-1a16-54a9-86fd-5ace703483dc",
+      "name": "fall_spin",
+      "loop": "hold",
+      "override": false,
+      "length": 2,
+      "snapping": 20,
+      "animators": {
+        "5151b9d9-a95e-5d2d-8727-d0ee789b31c7": {
+          "name": "submunition",
+          "type": "bone",
+          "keyframes": [
+            {
+              "uuid": "f892c0ef-7363-5ea2-a8df-15eec977ef7e",
+              "channel": "rotation",
+              "time": 0,
+              "interpolation": "linear",
+              "data_points": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "z": 0
+                }
+              ]
+            },
+            {
+              "uuid": "f39b85d7-0689-599c-b5d4-13541659542a",
+              "channel": "rotation",
+              "time": 2,
+              "interpolation": "linear",
+              "data_points": [
+                {
+                  "x": 0,
+                  "y": -360,
+                  "z": 0
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "credit": "Original Minecraft art. Public external visual references listed in README. Artistic scale and timing."
+}

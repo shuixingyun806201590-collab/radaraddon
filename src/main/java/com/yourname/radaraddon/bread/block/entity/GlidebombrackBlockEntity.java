@@ -33,7 +33,11 @@ public class GlidebombrackBlockEntity extends RandomizableContainerBlockEntity i
 	private final LazyOptional<? extends IItemHandler>[] handlers = SidedInvWrapper.create(this, Direction.values());
 
 	public GlidebombrackBlockEntity(BlockPos position, BlockState state) {
-		super(MianbaosModernwarfareModBlockEntities.GLIDEBOMBRACK.get(), position, state);
+		this(MianbaosModernwarfareModBlockEntities.GLIDEBOMBRACK.get(), position, state);
+	}
+
+	protected GlidebombrackBlockEntity(net.minecraft.world.level.block.entity.BlockEntityType<?> type, BlockPos position, BlockState state) {
+		super(type, position, state);
 	}
 
 	@Override

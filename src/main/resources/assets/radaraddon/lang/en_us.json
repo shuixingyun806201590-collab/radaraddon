@@ -1574,5 +1574,8 @@
   "fleet.radaraddon.mine_depth_surface": "Selected mine depth: surface",
   "fleet.radaraddon.mine_depth_scroll": "Scroll up: shallower | Scroll down: deeper (0–20)",
   "fleet.radaraddon.mine_depth_limited": "Limited by water depth or terrain; selected depth retained",
-  "fleet.radaraddon.mine_depth_denied": "You can only adjust your own or unowned mines"
+  "fleet.radaraddon.mine_depth_denied": "You can only adjust your own or unowned mines",
+  "item.radaraddon.pbk500": "PBK-500U SPBE-K Drel",
+  "item.radaraddon.spbe_k": "SPBE-K Submunition",
+  "block.radaraddon.pbk500_rack": "Drel Pylon"
 }

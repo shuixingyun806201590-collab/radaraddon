@@ -1,0 +1,8 @@
+{
+  "production_armor": "PASS 61 production math/armor adapter assertions; live VS/game NOT_RUN",
+  "production_lifecycle_rack": "PASS 16 production entity/rack assertions; Minecraft client/VS engine NOT_RUN",
+  "existing_rack_regression": "PASS 6; legacy rejected-spawn counterexample failed as expected",
+  "runtime": "NOT_RUN",
+  "independent_review": "PENDING",
+  "deployment": "PENDING integration with successor of withdrawn V3"
+}

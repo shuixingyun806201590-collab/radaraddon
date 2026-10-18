@@ -1638,5 +1638,8 @@
   "fleet.radaraddon.mine_depth_surface": "预定布雷深度：水面",
   "fleet.radaraddon.mine_depth_scroll": "滚轮上：调浅  |  滚轮下：调深（0–20 格）",
   "fleet.radaraddon.mine_depth_limited": "当前水深或地形受限，保留预定深度",
-  "fleet.radaraddon.mine_depth_denied": "只能调整自己投放或无主的水雷"
+  "fleet.radaraddon.mine_depth_denied": "只能调整自己投放或无主的水雷",
+  "item.radaraddon.pbk500": "PBK-500U SPBE-K「钻头」",
+  "item.radaraddon.spbe_k": "SPBE-K 末敏子弹",
+  "block.radaraddon.pbk500_rack": "「钻头」挂架"
 }

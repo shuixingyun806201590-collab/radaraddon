@@ -88,6 +88,9 @@ public final class RackLoadMap {
 
 	@Nullable
 	private static Block nextBlock(Block cur, Item item) {
+		if (cur == MianbaosModernwarfareModBlocks.RACK.get()
+				&& item == com.yourname.radaraddon.pbk.PbkContent.BOMB)
+			return com.yourname.radaraddon.pbk.PbkContent.RACK;
 		// empty universal pylon
 		if (cur == MianbaosModernwarfareModBlocks.RACK.get()) {
 			if (item == MianbaosModernwarfareModItems.LASER_GUIDED_MISSILE.get()) {

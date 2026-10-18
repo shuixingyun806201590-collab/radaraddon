@@ -110,6 +110,8 @@ public final class RackMunitionLaunch {
 			}
 		}
 		if (!com.yourname.radaraddon.eo.OpticalWeaponService.defaultAgmBeforeSpawn(arrow, tagPos)) return false;
+		if (arrow instanceof com.yourname.radaraddon.pbk.PbkBombEntity pbk)
+			com.yourname.radaraddon.pbk.PbkRackLaunch.configure(pbk, sl, tagPos);
 		if (!sl.addFreshEntity(arrow)) {
 			return false;
 		}
@@ -156,6 +158,8 @@ public final class RackMunitionLaunch {
 
 	@Nullable
 	private static AbstractArrow createArrow(ServerLevel sl, BlockState state, byte kind) {
+		if (state.getBlock() == com.yourname.radaraddon.pbk.PbkContent.RACK)
+			return new com.yourname.radaraddon.pbk.PbkBombEntity(com.yourname.radaraddon.pbk.PbkContent.BOMB_ENTITY, sl);
 		if (state.getBlock() == MianbaosModernwarfareModBlocks.TV_GUIDED_MISSILE_RACK.get()) {
 			return new TvguidedtansheEntity(MianbaosModernwarfareModEntities.TV_GUIDED_TANSHE.get(), sl);
 		}
