@@ -10,12 +10,14 @@ def main():
  'org/spongepowered/asm/mixin/injection/Inject.java':'package org.spongepowered.asm.mixin.injection; public @interface Inject { String method(); At at(); boolean cancellable() default false; boolean remap() default true; }',
  'org/spongepowered/asm/mixin/injection/Redirect.java':'package org.spongepowered.asm.mixin.injection; public @interface Redirect { String method(); At at(); boolean remap() default true; }',
  'org/spongepowered/asm/mixin/injection/callback/CallbackInfo.java':'package org.spongepowered.asm.mixin.injection.callback; public class CallbackInfo { public boolean cancelled; public void cancel(){cancelled=true;} }',
+ 'org/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable.java':'package org.spongepowered.asm.mixin.injection.callback; public class CallbackInfoReturnable<T> extends CallbackInfo { public T value; public void setReturnValue(T v){value=v;cancel();} }',
  'org/valkyrienskies/physics_api/VSByteBuffer.java':'package org.valkyrienskies.physics_api; public interface VSByteBuffer {}',
  'org/valkyrienskies/physics_api_krunch/voxel/KrunchLod1BlockRegistry.java':'package org.valkyrienskies.physics_api_krunch.voxel; public class KrunchLod1BlockRegistry {}',
  }
  files['com/yourname/radaraddon/vs2/KrunchVoxelLifetime.java']=(SRC/'vs2/KrunchVoxelLifetime.java').read_text(encoding='utf-8')
  mix=(SRC/'mixin/vs/MixinKrunchVoxelChunkCloseSafe.java').read_text(encoding='utf-8')
  mix=mix.replace('private static native void deleteChunk(long addr);','private static void deleteChunk(long addr) { ProbeNative.deletes.incrementAndGet(); }')
+ mix=mix.replace('private void ensureNotDeleted() { throw new AssertionError(); }','private void ensureNotDeleted() { if (chunkAddress == 0) throw new IllegalStateException("deleted"); }')
  for name,args in [('applyDenseVoxelChunkUpdate','long a, long r, long b, int n'),('applySparseVoxelChunkUpdate','long a, long r, long b, int n'),('bakeVoxel16Chunk','long a, long r')]:
   mix=mix.replace('private static native void '+name+'('+args+');','private static void '+name+'('+args+') { if (ProbeNative.fail) throw new IllegalStateException("native fixture"); }')
  files['com/yourname/radaraddon/mixin/vs/MixinKrunchVoxelChunkCloseSafe.java']=mix
@@ -24,6 +26,7 @@ def main():
 import com.yourname.radaraddon.mixin.vs.*;
 import com.yourname.radaraddon.vs2.KrunchVoxelLifetime;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import java.lang.reflect.*;
 public class CloseProbe extends MixinKrunchVoxelChunkCloseSafe {
  static void check(boolean b,String m){if(!b)throw new AssertionError(m);System.out.println("PASS "+m);}
@@ -43,6 +46,23 @@ public class CloseProbe extends MixinKrunchVoxelChunkCloseSafe {
   Thread.sleep(1200);check(ProbeNative.deletes.get()==0&&duplicate.cancelled,"duplicate close cancels; held native user prevents delete past 1 second");
   KrunchVoxelLifetime.endUse(77);t.join(2000);
   check(!t.isAlive()&&ci.cancelled&&ProbeNative.deletes.get()==1&&a.getLong(obj)==0,"exactly one delete after drain and original close cancelled");
+  CloseProbe moved=new CloseProbe();a.setLong(moved,88L);KrunchVoxelLifetime.claim(88);
+  KrunchVoxelLifetime.beginUse(88);
+  CallbackInfoReturnable<Long> transfer=new CallbackInfoReturnable<>();
+  Method move=method("radar$transferOwnership",CallbackInfoReturnable.class);
+  java.util.concurrent.atomic.AtomicReference<Throwable> failure=new java.util.concurrent.atomic.AtomicReference<>();
+  Thread mover=new Thread(()->{try{move.invoke(moved,transfer);}catch(Throwable e){failure.set(e);}});mover.start();
+  deadline=System.nanoTime()+2_000_000_000L;while(!KrunchVoxelLifetime.isClosed(88)&&System.nanoTime()<deadline)Thread.yield();
+  check(KrunchVoxelLifetime.isClosed(88)&&transfer.value==null,"ownership transfer blocks while native reader is active");
+  close.invoke(moved,new CallbackInfo());
+  check(ProbeNative.deletes.get()==1,"close cannot delete an address detached by transfer");
+  KrunchVoxelLifetime.endUse(88);mover.join(2000);
+  check(!mover.isAlive()&&failure.get()==null&&transfer.cancelled&&transfer.value==88L,"transfer returns original address after draining, without deleting it");
+  check(!KrunchVoxelLifetime.beginUse(88),"native-owned page no longer has stale Java ownership claim");
+  boolean repeat=false;try{move.invoke(moved,new CallbackInfoReturnable<Long>());}catch(InvocationTargetException e){repeat=e.getCause() instanceof IllegalStateException;}
+  check(repeat,"second ownership transfer retains VS deleted-reference failure");
+  KrunchVoxelLifetime.claim(88);check(KrunchVoxelLifetime.beginUse(88),"new allocation at same address is immediately usable");
+  KrunchVoxelLifetime.endUse(88);KrunchVoxelLifetime.markClosingAndWait(88);KrunchVoxelLifetime.released(88);
  }
 }
 """

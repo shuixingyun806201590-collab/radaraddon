@@ -1,31 +1,24 @@
-# VS 清场重复删船导致 Krunch 体素拷贝炸 JVM
+# VS 排队体素拷贝原生崩溃
 
-- 状态：力帽已用探针证实；体素 UAF 护栏已部署，换局运行待验
-- 适用范围：VS 2.3.0-beta.10 + ACM/台架换局；客户端物理线程池
-- 检索词：`ShipUnloadEventClient` `QueryableShipDataImpl.remove` `copyVoxel16ChunkUnsafe` `EXCEPTION_UNCAUGHT_CXX_EXCEPTION` `0xe06d7363` `0xc0000005`
-- 来源：海猴 2026-10-18 `hs_err_pid56076` / `hs_err_pid13148` / `hs_err_pid36568`
+- 范围：VS 2.3.0-beta.10；ACM/台架清场与船体修改。
+- 关键词：copyVoxel16ChunkUnsafe、0xe06d7363、getChunkAddress、native ownership、快照。
+- 状态：代码反例与回归通过；游戏运行待验。
 
-## 事实与根因
-3v3/2v2 结束时 TAOV 已删无质量船，客户端再处理删除包。`remove(id)` 原抛 IAE；上一轮 mixin 改返回 null 后，`ShipObjectClientWorld.removeShip` 仍用空船构造 Kotlin 非空 `ShipUnloadEventClient` → NPE。该方法已有 `catch (Exception)` + printStackTrace，所以 Java 栈不是杀进程的原因。真正杀进程的是 Krunch 线程池稍后 `copyVoxel16ChunkUnsafe` 复制已释放体素，C++ 未捕获异常。暂停游戏/开视频选项时线程池仍会跑排队拷贝。
+## 证据与适用边界
+2026-10-18 22:28 的 hs_err_pid33732：Thread-189 在 native copyVoxel16ChunkUnsafe 崩溃，经过本模组 safeCopy。运行包 b5511fc8 / F504B9A0。此前 loot_entity 保存异常被捕获，随后还运行约一分钟，不是该次进程终止点。
 
-## 修复与无效尝试
-- `MixinShipObjectClientWorldRemoveSafe`：船上已不在 loaded 表则 cancel 整段 `removeShip`。
-- 保留 `MixinQueryableShipDataRemoveSafe`：其它调用方 `remove` 缺船时不抛 IAE。
-- `MixinTickableCoroutineSafe`：隔离 dispatcher 单任务失败。
-- 清场冻 80 tick，每 10 tick 删一艘，再等 300 tick。
-- 不能给 `copyVoxel16ChunkUnsafe` 套 Java try/catch。
-- 未改 VS/TAOV 源码。
-- 2026-10-18 04:00：质量封顶后仍崩。`debug-a1aecd` 6119 条 `post-fix`：0 条 ≥1e12，最大 1.11e10（船 3213 mass 5.7e6，未超 mass×5000）。`cleanup-start` 后 6 秒内 4 次 `deleteShip`，`hs_err_pid36568` Thread-93 在 `copyVoxel16ChunkUnsafe` 读已释放页。前 5 局同样清场未崩。
-- 新增 `KrunchVoxelLifetime` + `MixinKrunchCopyVoxelChunkSafe` / `MixinKrunchVoxelChunkCloseSafe`：`close` 先登记废址并等在飞拷贝（≤1s），排队拷贝遇废址改造空块。未在游戏里验证。
+实际 VS 字节码证明：getChunkAddress 是移交地址并清零，native shape 可不经 Java chunk.close 释放原页。构造认领表即使计数原子化，也不能保护由船体持有的借用指针。Aq.b(Aj) 四处取得裸指针再入队，两种 worker 各消费一次。当前报告没有释放地址历史；这是已证实缺口，不冒称已重现真实 DLL 崩溃。
 
-## 下次如何验证
-1. `/radar_acm train start default:noxes-FOX3 default:noxes-FOX3 mix`
-2. 等至少一局结束并进入下一局；可暂停一次。
-3. 日志不应再刷 `ShipUnloadEventClient` NPE；进程不应写出新的 `hs_err`。
-4. 未跑游戏前标运行待验。
+## 修复
+- MixinKrunchQueuedSnapshot：物理拥有者线程入队前取得独立完整快照，后台原子领取一次；不改 solid/liquid、缺块 null 语义，烘焙继续后台。四入口严格匹配；不用于 VS 2.4。
+- getChunkAddress 与 close 同步分离地址，等待 reader 退出，撤销 Java 认领；不删除已转交 native 的页。
+- 取消且不再引用的快照沿原 KrunchChunk.finalize→close 回收；无永久快照表，回收时延与 native RSS 仍需实测。
 
-## 定位入口
-`mixin/vs/MixinShipObjectClientWorldRemoveSafe.java`；`bench/BenchRunner.startCleanup`
+## 历史修法与无效尝试
+缺船跳过 removeShip 修了 Kotlin 非空事件报错；不能凭它断定 native 崩溃根因。历史力帽探针没有超限，质量封顶后仍崩。
+60 秒废址表会毒化复用地址；跳过复制时每拍新建 native 空块会漏页。1 秒等待超时后强行释放不安全；并发计数/关闭幂等修法见 [TK-ACM](../tech/TK-ACM-native-lifetime.md)。本轮运行包已含该修法，仍会在未覆盖的 native 船体路径崩溃。不能套 Java try/catch 吞 C++ 致命异常。
 
-## 2026-10-18 ACM-R1 纠正
-旧≤1秒等待不是安全释放条件，真实类反例确认到时仍有使用者。改用原子计数/条件等待、finally归还和只关闭一次；详见[TK-ACM](../tech/TK-ACM-native-lifetime.md)。此前对历史崩溃根因的判断不能由这个反例独立证明，游戏仍待验。
+## 验证与交接
+快照 6 项、四入口契约、旧延迟借用反例失败；handler 11 项、lifetime 10 项及旧超时反例。替身测试不等于 DLL/游戏验收。
+同场景训练超过原约 17 分钟窗口，覆盖击毁、换局、停止、退世界；检查 hs_err、碰撞完整性、物理线程延迟与 RSS。复制前移会增加物理线程当拍工作，性能待测。
+详见 [本轮卡](../../docs/ai/tasks/2026-10-18-krunch-queued-snapshot.md)。

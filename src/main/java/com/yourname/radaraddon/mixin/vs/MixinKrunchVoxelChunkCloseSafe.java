@@ -7,6 +7,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.valkyrienskies.physics_api.VSByteBuffer;
 import org.valkyrienskies.physics_api_krunch.voxel.KrunchLod1BlockRegistry;
 
@@ -37,6 +38,23 @@ public abstract class MixinKrunchVoxelChunkCloseSafe {
 	}
 
     @Shadow(remap = false) private static native void deleteChunk(long addr);
+
+    @Shadow(remap = false) private void ensureNotDeleted() { throw new AssertionError(); }
+
+    @Inject(method = "getChunkAddress()J", at = @At("HEAD"), cancellable = true, remap = false)
+    private void radar$transferOwnership(CallbackInfoReturnable<Long> cir) {
+        long addr;
+        synchronized (this) {
+            ensureNotDeleted();
+            addr = this.chunkAddress;
+            this.chunkAddress = 0L;
+        }
+        // getChunkAddress is a MOVE into a native shape, not a getter. The native
+        // shape may free this page without invoking Java close. Forget the claim.
+        KrunchVoxelLifetime.markClosingAndWait(addr);
+        KrunchVoxelLifetime.released(addr);
+        cir.setReturnValue(addr);
+    }
 
     @Inject(method = "close", at = @At("HEAD"), cancellable = true, remap = false)
     private void radar$closeAfterUsers(CallbackInfo ci) {

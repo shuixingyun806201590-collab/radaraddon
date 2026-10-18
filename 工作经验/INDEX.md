@@ -45,5 +45,5 @@
 - 舰载模型落地/整合缺类 → [接入](lessons/naval-model-integration.md)、[目录](lessons/fleet-catalog-runtime.md)、[水雷轨道与旋翼](lessons/fleet-visual-rework.md)。
 
 - `AcmPromotion 跨代高分 发布失败` → [配对晋级](lessons/acm-promotion-validation.md)；源码/入口回归通过，游戏待验。
-- `KrunchVoxelLifetime 超时 并发计数` → [TK-ACM](tech/TK-ACM-native-lifetime.md)；源码反例已验，游戏待验。
+- Krunch：[计数](tech/TK-ACM-native-lifetime.md) / [排队快照](lessons/vs-krunch-voxel-remove.md)，运行待验。
 - 常规冲击环/水雾/纯展示 → [接线与介质](lessons/conventional-shockwave.md)。
