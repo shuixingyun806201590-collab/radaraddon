@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ICI",
+    "TRT",
+    "ICI"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_block"
+    },
+    "C": {
+      "item": "minecraft:observer"
+    },
+    "T": {
+      "item": "radaraddon:s400_empty_canister_large"
+    },
+    "R": {
+      "item": "radaraddon:s400_launcher_rack"
+    }
+  },
+  "result": {
+    "item": "radaraddon:s400_quad_48n6"
+  }
+}

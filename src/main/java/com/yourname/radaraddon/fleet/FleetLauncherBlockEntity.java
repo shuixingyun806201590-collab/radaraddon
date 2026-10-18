@@ -19,14 +19,14 @@ import net.minecraft.world.phys.*;
 public class FleetLauncherBlockEntity extends BlockEntity {
  private int mask,selected,pendingCell=-1,remaining;
  private CompoundTag pending=new CompoundTag();
- private final long[] launched=new long[8];
- private final long[] manualTimes=new long[8];
- private final float[] manualFrom=new float[8];
+ private final long[] launched=new long[16];
+ private final long[] manualTimes=new long[16];
+ private final float[] manualFrom=new float[16];
  private int manualMask;
  public boolean powered;
  public boolean structured;
  private int capGone;
- private final java.util.UUID[] capIds=new java.util.UUID[8];
+ private final java.util.UUID[] capIds=new java.util.UUID[16];
  public int capGone(){return capGone;}
  public FleetLauncherBlockEntity(BlockPos p,BlockState s){super(FleetRegistry.LAUNCHER_BE.get(),p,s);java.util.Arrays.fill(launched,Long.MIN_VALUE);}
  @Override public void onLoad(){super.onLoad();if(structured&&level instanceof ServerLevel&&com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(level)&&level.getBlockEntity(worldPosition)==this)level.scheduleTick(worldPosition,getBlockState().getBlock(),20);}
@@ -38,16 +38,17 @@ public class FleetLauncherBlockEntity extends BlockEntity {
  private void reconcile(){
   int count=Math.min(kind().cells,getBlockState().getValue(FleetLauncherBlock.AMMO));
   mask=FleetMagazine.sanitize(mask,kind().cells);
-  while(Integer.bitCount(mask)<count)mask=FleetMagazine.load(mask,selected,kind().cells);
+  while(Integer.bitCount(mask)<count){int old=mask;mask=FleetMagazine.load(mask,selected,kind().cells);resetLoadedCell(old);}
   while(Integer.bitCount(mask)>count)mask&=mask-1;
  }
  public void selectNext(){selected=(selected+1)%kind().cells;changed(null,worldPosition);}
  public boolean reload(){
   if(busy()||ammo()>=kind().cells)return false;
-  mask=FleetMagazine.load(mask,selected,kind().cells);setCount(null,worldPosition);return true;
+  int oldMask=mask;mask=FleetMagazine.load(mask,selected,kind().cells);resetLoadedCell(oldMask);setCount(null,worldPosition);return true;
  }
  public void toggleHatch(){
   if(level==null||kind().openTicks==0)return;
+  if(kind().sam())return;
   if(kind().ejectsCap()){if((capGone&(1<<selected))!=0)restoreCap(selected,null);else ejectCap(selected,null,worldPosition,worldPosition);return;}
   manualFrom[selected]=manualHatch(selected,0);manualTimes[selected]=level.getGameTime();manualMask^=1<<selected;changed(null,worldPosition);
  }
@@ -55,6 +56,16 @@ public class FleetLauncherBlockEntity extends BlockEntity {
   if(!com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(level)||kind().openTicks==0)return 0;
   float t=Math.max(0,Math.min(1,(level.getGameTime()-manualTimes[i]+partial)/kind().openTicks));
   return manualFrom[i]+(((manualMask&(1<<i))!=0?1:0)-manualFrom[i])*t;
+ }
+ public float launchAge(int i,float partial){
+  if(level==null||launched[i]==Long.MIN_VALUE)return -1;
+  float age=level.getGameTime()-launched[i]+partial;
+  return pendingCell==i?Math.min(kind().openTicks,Math.max(0,age)):Math.min(120,Math.max(0,age));
+ }
+ private void resetLoadedCell(int oldMask){
+  if(!kind().sam())return;
+  int added=mask&~oldMask;
+  for(int i=0;i<kind().cells;i++)if((added&(1<<i))!=0){launched[i]=Long.MIN_VALUE;capGone&=~(1<<i);}
  }
  public float hatch(int i,float partial){
   if(!com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(level))return 0;
@@ -80,6 +91,7 @@ public class FleetLauncherBlockEntity extends BlockEntity {
   }
   if(kind().round.antiRadiation())FleetArmGuidance.prepare(arrow);
   if(getPersistentData().hasUUID("NavalLoader"))arrow.setOwner(sl.getPlayerByUUID(getPersistentData().getUUID("NavalLoader")));
+  if(kind().sam())SamRadarScope.bind(arrow);
   pending=new CompoundTag();arrow.save(pending);pendingCell=cell;remaining=kind().openTicks;
   launched[cell]=level.getGameTime();changed(ace,local);
   if(remaining==0){int before=mask;advance(ace,local,original);return mask!=before;}
@@ -87,9 +99,20 @@ public class FleetLauncherBlockEntity extends BlockEntity {
  }
  public static void tickWorld(Level l,BlockPos p,BlockState s,FleetLauncherBlockEntity be){be.advance(null,p,p);}
  public void advance(AbstractContraptionEntity ace,BlockPos local,BlockPos original){
-  if(!(level instanceof ServerLevel sl)||!busy())return;
+  if(!(level instanceof ServerLevel sl)||!busy()||!com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(level))return;
   if(kind().ejectsCap()&&(capGone&(1<<pendingCell))==0&&!ejectCap(pendingCell,ace,local,original))return;
   if(remaining>0){
+   if(kind().sam()){
+    int age=kind().openTicks-remaining;var spec=SamCatalog.get(kind());
+    // Hot-launch exhaust vents at the rear until the moving nozzle clears its tube.
+    Vec3 artNozzle=spec.nozzle(pendingCell,age>=25?age:0);
+    if(kind().coldSam())artNozzle=spec.nozzle(pendingCell,0).add(spec.direction(pendingCell).scale(kind().round.halfLength()*2+.45));
+    Direction facing=getBlockState().getValue(FleetLauncherBlock.FACING);
+    Vec3 localNozzle=Vec3.atLowerCornerOf(local).add(.5,0,.5).add(FleetLaunchGeometry.rotate(artNozzle,facing));
+    Vec3 world=worldPoint(localNozzle,ace,original);
+    Vec3 tipFx=worldPoint(localNozzle.add(FleetLaunchGeometry.rotate(spec.direction(pendingCell),facing)),ace,original);
+    if(world!=null&&tipFx!=null&&Double.isFinite(world.lengthSqr()))SamLaunchFx.tick(sl,kind(),age,world,tipFx.subtract(world).normalize());
+   }
    // A paused/unloaded launcher resumes with its lid at the matching stage, never fires through a closed lid.
    launched[pendingCell]=level.getGameTime()-(kind().openTicks-remaining);
    remaining--;changed(ace,local);return;
@@ -101,6 +124,10 @@ public class FleetLauncherBlockEntity extends BlockEntity {
   Vec3 direction=kind().vertical()?new Vec3(0,1,0):Vec3.atLowerCornerOf(getBlockState().getValue(FleetLauncherBlock.FACING).getNormal());
   if(kind()==FleetLauncherKind.TERMIT_RACK||kind()==FleetLauncherKind.TERMIT_BOX)
    direction=direction.scale(Math.cos(Math.toRadians(11.5))).add(0,Math.sin(Math.toRadians(11.5)),0).normalize();
+  if(kind().sam()){
+   var spec=SamCatalog.get(kind());direction=FleetLaunchGeometry.rotate(spec.direction(pendingCell),getBlockState().getValue(FleetLauncherBlock.FACING));
+   arrow.getPersistentData().putFloat("SamReleaseSpeed",spec.speed(pendingCell));
+  }
   double half=kind().round.halfLength()*(kind().round==FleetRound.MK62?1.25:1);
   Vec3 base=Vec3.atCenterOf(local).add(off).subtract(direction.scale(half));
   Vec3 from,tip;
@@ -120,6 +147,7 @@ public class FleetLauncherBlockEntity extends BlockEntity {
   if(!FleetLaunch.spawn(sl,arrow,original,from,dir)){cancel(ace,local);return;}
   mask=FleetMagazine.commit(mask,pendingCell,true);selected=(pendingCell+1)%kind().cells;pendingCell=-1;pending=new CompoundTag();
   setCount(ace,local);
+  if(kind().sam())SamRadarLink.spawned(sl,arrow,original);
   if(kind().standardRack()){
    BlockState empty=MountableWeaponRack.copyFacing(getBlockState(),com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlocks.RACK.get().defaultBlockState());
    if(ace!=null)ace.setBlock(local,new StructureBlockInfo(local,empty,null));else level.setBlock(worldPosition,empty,3);
@@ -129,13 +157,13 @@ public class FleetLauncherBlockEntity extends BlockEntity {
   getPersistentData().putUUID("NavalLoader",player.getUUID());
   var stack=player.getItemInHand(hand);
   if(stack.getItem()==FleetRegistry.AMMO.get(kind().round).get()){
-   if(!busy()&&ammo()<kind().cells){mask=FleetMagazine.load(mask,selected,kind().cells);setCount(ace,local);if(!player.getAbilities().instabuild)stack.shrink(1);}return;
+   if(!busy()&&ammo()<kind().cells){int oldMask=mask;mask=FleetMagazine.load(mask,selected,kind().cells);resetLoadedCell(oldMask);setCount(ace,local);if(!player.getAbilities().instabuild)stack.shrink(1);}return;
   }
   if(!stack.isEmpty())return;
   if(player.isShiftKeyDown())selected=(selected+1)%kind().cells;
   else if(kind().ejectsCap()){
    if((capGone&(1<<selected))!=0)restoreCap(selected,null,ace,local);else ejectCap(selected,ace,local,original);
-  }else if(kind().openTicks>0){manualFrom[selected]=manualHatch(selected,0);manualTimes[selected]=level.getGameTime();manualMask^=1<<selected;}
+  }else if(kind().openTicks>0&&!kind().sam()){manualFrom[selected]=manualHatch(selected,0);manualTimes[selected]=level.getGameTime();manualMask^=1<<selected;}
   changed(ace,local);
   player.displayClientMessage(net.minecraft.network.chat.Component.translatable("fleet.radaraddon.launcher_status",selected+1,ammo(),kind().cells,busy()?"…":""),true);
  }
@@ -166,7 +194,7 @@ public class FleetLauncherBlockEntity extends BlockEntity {
   if(capIds[cell]!=null&&sl.getEntity(capIds[cell]) instanceof FleetCapEntity cap)cap.discard();
   capGone&=~(1<<cell);capIds[cell]=null;launched[cell]=Long.MIN_VALUE;changed(ace,local);return true;
  }
- private void cancel(AbstractContraptionEntity ace,BlockPos local){pendingCell=-1;pending=new CompoundTag();changed(ace,local);}
+ private void cancel(AbstractContraptionEntity ace,BlockPos local){if(kind().sam()&&pendingCell>=0)launched[pendingCell]=Long.MIN_VALUE;pendingCell=-1;pending=new CompoundTag();changed(ace,local);}
  private void setCount(AbstractContraptionEntity ace,BlockPos local){
   BlockState next=getBlockState().setValue(FleetLauncherBlock.AMMO,Integer.bitCount(mask));
   setBlockState(next);
@@ -178,9 +206,9 @@ public class FleetLauncherBlockEntity extends BlockEntity {
   if(ace!=null)ace.setBlock(local,new StructureBlockInfo(local,getBlockState(),saveWithFullMetadata()));
   else level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),3);
  }
- @Override protected void saveAdditional(CompoundTag n){super.saveAdditional(n);n.putInt("FleetSchema",2);n.putBoolean("FleetStructured",structured);n.putInt("FleetCapGone",capGone);for(int i=0;i<8;i++)if(capIds[i]!=null)n.putUUID("FleetCap"+i,capIds[i]);n.putInt("FleetMask",mask);n.putInt("FleetSelected",selected);n.putInt("FleetPendingCell",pendingCell);n.putInt("FleetRemaining",remaining);n.put("FleetPending",pending.copy());n.putLongArray("FleetLaunchTimes",launched);n.putBoolean("FleetPowered",powered);n.putInt("FleetManualMask",manualMask);n.putLongArray("FleetManualTimes",manualTimes);for(int i=0;i<8;i++)n.putFloat("FleetManualFrom"+i,manualFrom[i]);}
- @Override public void load(CompoundTag n){super.load(n);structured=n.getBoolean("FleetStructured");capGone=FleetMagazine.sanitize(n.getInt("FleetCapGone"),kind().cells);for(int i=0;i<8;i++)capIds[i]=n.hasUUID("FleetCap"+i)?n.getUUID("FleetCap"+i):null;mask=FleetMagazine.sanitize(n.getInt("FleetMask"),kind().cells);selected=Math.floorMod(n.getInt("FleetSelected"),kind().cells);pendingCell=n.contains("FleetPendingCell")?n.getInt("FleetPendingCell"):-1;remaining=Math.max(0,Math.min(kind().openTicks,n.getInt("FleetRemaining")));pending=n.getCompound("FleetPending").copy();if(pendingCell<0||pendingCell>=kind().cells||pending.isEmpty())pendingCell=-1;long[] a=n.getLongArray("FleetLaunchTimes");java.util.Arrays.fill(launched,Long.MIN_VALUE);System.arraycopy(a,0,launched,0,Math.min(8,a.length));powered=n.getBoolean("FleetPowered");manualMask=FleetMagazine.sanitize(n.getInt("FleetManualMask"),kind().cells);long[] mt=n.getLongArray("FleetManualTimes");System.arraycopy(mt,0,manualTimes,0,Math.min(8,mt.length));for(int i=0;i<8;i++){float f=n.getFloat("FleetManualFrom"+i);manualFrom[i]=Float.isFinite(f)?Math.max(0,Math.min(1,f)):0;}}
+ @Override protected void saveAdditional(CompoundTag n){super.saveAdditional(n);n.putInt("FleetSchema",3);n.putBoolean("FleetStructured",structured);n.putInt("FleetCapGone",capGone);for(int i=0;i<16;i++)if(capIds[i]!=null)n.putUUID("FleetCap"+i,capIds[i]);n.putInt("FleetMask",mask);n.putInt("FleetSelected",selected);n.putInt("FleetPendingCell",pendingCell);n.putInt("FleetRemaining",remaining);n.put("FleetPending",pending.copy());n.putLongArray("FleetLaunchTimes",launched);n.putBoolean("FleetPowered",powered);n.putInt("FleetManualMask",manualMask);n.putLongArray("FleetManualTimes",manualTimes);for(int i=0;i<16;i++)n.putFloat("FleetManualFrom"+i,manualFrom[i]);}
+ @Override public void load(CompoundTag n){super.load(n);structured=n.getBoolean("FleetStructured");capGone=FleetMagazine.sanitize(n.getInt("FleetCapGone"),kind().cells);for(int i=0;i<16;i++)capIds[i]=n.hasUUID("FleetCap"+i)?n.getUUID("FleetCap"+i):null;mask=FleetMagazine.sanitize(n.getInt("FleetMask"),kind().cells);selected=Math.floorMod(n.getInt("FleetSelected"),kind().cells);pendingCell=n.contains("FleetPendingCell")?n.getInt("FleetPendingCell"):-1;remaining=Math.max(0,Math.min(kind().openTicks,n.getInt("FleetRemaining")));pending=n.getCompound("FleetPending").copy();if(pendingCell<0||pendingCell>=kind().cells||pending.isEmpty())pendingCell=-1;long[] a=n.getLongArray("FleetLaunchTimes");java.util.Arrays.fill(launched,Long.MIN_VALUE);System.arraycopy(a,0,launched,0,Math.min(16,a.length));powered=n.getBoolean("FleetPowered");manualMask=FleetMagazine.sanitize(n.getInt("FleetManualMask"),kind().cells);long[] mt=n.getLongArray("FleetManualTimes");System.arraycopy(mt,0,manualTimes,0,Math.min(16,mt.length));for(int i=0;i<16;i++){float f=n.getFloat("FleetManualFrom"+i);manualFrom[i]=Float.isFinite(f)?Math.max(0,Math.min(1,f)):0;}}
  @Override public CompoundTag getUpdateTag(){return saveWithoutMetadata();}
  @Override public ClientboundBlockEntityDataPacket getUpdatePacket(){return ClientboundBlockEntityDataPacket.create(this);}
- @Override public AABB getRenderBoundingBox(){return new AABB(worldPosition).inflate(11);}
+ @Override public AABB getRenderBoundingBox(){return new AABB(worldPosition).inflate(kind().sam()?24:11);}
 }

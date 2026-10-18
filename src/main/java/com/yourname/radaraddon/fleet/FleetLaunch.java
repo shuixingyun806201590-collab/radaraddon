@@ -8,7 +8,7 @@ import net.minecraft.world.phys.Vec3;
 import com.yourname.radaraddon.bread.procedures.RackVsLaunch;
 public final class FleetLaunch {
  private FleetLaunch(){}
- public static Projectile create(ServerLevel l,FleetRound r){return switch(r){case HARPOON->FleetRegistry.HARPOON.get().create(l);case SPIKE->FleetRegistry.SPIKE.get().create(l);case ONIKS->FleetRegistry.ONIKS.get().create(l);case TERMIT->FleetRegistry.TERMIT.get().create(l);case ESSM->FleetRegistry.ESSM.get().create(l);case SM6->FleetRegistry.SM6.get().create(l);case MK62->FleetRegistry.MK62.get().create(l);case KH38MT->FleetRegistry.KH38MT.get().create(l);case LD10->FleetRegistry.LD10.get().create(l);case KH58->FleetRegistry.KH58.get().create(l);case KH31P->FleetRegistry.KH31P.get().create(l);case AIM54->FleetRegistry.AIM54.get().create(l);case AIM260->FleetRegistry.AIM260.get().create(l);case R37M->FleetRegistry.R37M.get().create(l);};}
+ public static Projectile create(ServerLevel l,FleetRound r){return switch(r){case HARPOON->FleetRegistry.HARPOON.get().create(l);case SPIKE->FleetRegistry.SPIKE.get().create(l);case ONIKS->FleetRegistry.ONIKS.get().create(l);case TERMIT->FleetRegistry.TERMIT.get().create(l);case ESSM->FleetRegistry.ESSM.get().create(l);case SM6->FleetRegistry.SM6.get().create(l);case MK62->FleetRegistry.MK62.get().create(l);case KH38MT->FleetRegistry.KH38MT.get().create(l);case LD10->FleetRegistry.LD10.get().create(l);case KH58->FleetRegistry.KH58.get().create(l);case KH31P->FleetRegistry.KH31P.get().create(l);case AIM54->FleetRegistry.AIM54.get().create(l);case AIM260->FleetRegistry.AIM260.get().create(l);case R37M->FleetRegistry.R37M.get().create(l);case S400_40N6->FleetRegistry.S400_40N6.get().create(l);case S400_48N6->FleetRegistry.S400_48N6.get().create(l);case S400_9M96E2->FleetRegistry.S400_9M96E2.get().create(l);case PAC2->FleetRegistry.PAC2.get().create(l);case PAC3_MSE->FleetRegistry.PAC3_MSE.get().create(l);};}
  public static boolean spawn(ServerLevel l,Projectile projectile,BlockPos rack,Vec3 p,Vec3 dir){
   if(projectile==null||dir.lengthSqr()<.5)return false;
   if(projectile instanceof NavalMineEntity mine){
@@ -22,7 +22,8 @@ public final class FleetLaunch {
   FleetFlight.initialize(arrow,dir);
   if(FleetRound.of(arrow)!=null&&FleetRound.of(arrow).antiRadiation())com.yourname.radaraddon.guidance.ArmSeeker.storeSeekDir(arrow,dir);
   arrow.setPos(p);arrow.setSilent(true);arrow.pickup=AbstractArrow.Pickup.DISALLOWED;
-  arrow.shoot(dir.x,dir.y,dir.z,.85f,0);arrow.setNoGravity(true);
+  float releaseSpeed=arrow.getPersistentData().contains("SamReleaseSpeed")?arrow.getPersistentData().getFloat("SamReleaseSpeed"):.85f;
+  arrow.shoot(dir.x,dir.y,dir.z,releaseSpeed,0);arrow.setNoGravity(true);
   com.yourname.radaraddon.AamDropSafe.setLaunchDir(arrow,dir);
   if(arrow instanceof FleetCruisemissileEntity f&&f.round().airDefense()){
    com.yourname.radaraddon.BreadMissileVsSafety.rememberLaunchContextAt(arrow,rack);

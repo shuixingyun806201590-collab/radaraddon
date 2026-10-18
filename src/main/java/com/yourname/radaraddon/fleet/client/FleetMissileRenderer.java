@@ -11,7 +11,7 @@ import com.mojang.math.Axis;
 import net.minecraft.util.Mth;
 public class FleetMissileRenderer<T extends Entity> extends EntityRenderer<T> {
  public FleetMissileRenderer(EntityRendererProvider.Context c){super(c);}
- @Override public ResourceLocation getTextureLocation(T e){return FleetModels.missile(FleetRound.of(e)).texture;}
+ @Override public ResourceLocation getTextureLocation(T e){var r=FleetRound.of(e);return r.sam()?SamModels.texture(SamCatalog.model(r)):FleetModels.missile(r).texture;}
  @Override public void render(T e,float yaw,float pt,PoseStack p,MultiBufferSource b,int light){
   float age=e instanceof FleetCruisemissileEntity f?f.flightAge():((SpikeTvguidedEntity)e).flightAge();
   p.pushPose();p.mulPose(Axis.YP.rotationDegrees(Mth.rotLerp(pt,e.yRotO,e.getYRot())));p.mulPose(Axis.XP.rotationDegrees(-90-Mth.rotLerp(pt,e.xRotO,e.getXRot())));

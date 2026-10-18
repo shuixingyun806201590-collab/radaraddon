@@ -15,6 +15,12 @@ public final class FleetClient {
  @SubscribeEvent public static void renderers(EntityRenderersEvent.RegisterRenderers e){
   e.registerEntityRenderer(FleetRegistry.HARPOON.get(),FleetMissileRenderer::new);e.registerEntityRenderer(FleetRegistry.ONIKS.get(),FleetMissileRenderer::new);e.registerEntityRenderer(FleetRegistry.TERMIT.get(),FleetMissileRenderer::new);e.registerEntityRenderer(FleetRegistry.SPIKE.get(),FleetMissileRenderer::new);
   e.registerEntityRenderer(FleetRegistry.CAP.get(),FleetCapRenderer::new);
+  e.registerEntityRenderer(FleetRegistry.S400_40N6.get(),FleetMissileRenderer::new);
+  e.registerEntityRenderer(FleetRegistry.S400_48N6.get(),FleetMissileRenderer::new);
+  e.registerEntityRenderer(FleetRegistry.S400_9M96E2.get(),FleetMissileRenderer::new);
+  e.registerEntityRenderer(FleetRegistry.PAC2.get(),FleetMissileRenderer::new);
+  e.registerEntityRenderer(FleetRegistry.PAC3_MSE.get(),FleetMissileRenderer::new);
+
   e.registerEntityRenderer(FleetRegistry.LD10.get(),FleetMissileRenderer::new);
   e.registerEntityRenderer(FleetRegistry.KH58.get(),FleetMissileRenderer::new);
   e.registerEntityRenderer(FleetRegistry.KH31P.get(),FleetMissileRenderer::new);

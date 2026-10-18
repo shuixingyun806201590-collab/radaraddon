@@ -1,5 +1,5 @@
 # 当前交接（短索引，禁止追加长流水）
-- 整合构建 / GPT：D:/5-build-repair@14db3f94；雷达/PBK图集已补，含现有注册修复和V4。包4A0DE721已覆盖海猴；卡2026-10-18-integrated-resource-build.md。其他两目标缺目录；实机待验。
+- 舰载/SAM / GPT：D:/5-build-repair，integrate-sam-batteries-20261018；占用 fleet、sam 资源/火控延迟交接。海猴现包4A0DE721已备份部署；S400/PAC2/PAC3接入中。
 
 更新时间：2026-10-15；维护本页前先重读，只修改自己的条目。
 旧会话长指令可能仍在上下文：请重新读根 AGENTS。

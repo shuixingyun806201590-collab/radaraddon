@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ICI",
+    "TRT",
+    "ICI"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_block"
+    },
+    "C": {
+      "item": "minecraft:comparator"
+    },
+    "T": {
+      "item": "radaraddon:patriot_empty_canister_pac2"
+    },
+    "R": {
+      "item": "radaraddon:patriot_launcher_rack"
+    }
+  },
+  "result": {
+    "item": "radaraddon:patriot_launcher_pac2"
+  }
+}

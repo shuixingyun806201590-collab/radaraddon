@@ -24,6 +24,7 @@ public final class FleetCollision {
   if(level instanceof net.minecraft.world.level.Level world&&!world.hasChunkAt(root))return Shapes.block();
   BlockState controller=root.equals(pos)?state:level.getBlockState(root);
   if(!(controller.getBlock() instanceof FleetLauncherBlock block))return Shapes.block();
+  if(block.kind.sam())return SamCollision.shape(block.kind,controller.getValue(FleetLauncherBlock.FACING),pos.subtract(root));
   if(block.kind.mk41()||block.kind==FleetLauncherKind.SM6_TUBE)return navalShape(block.kind,controller.getValue(FleetLauncherBlock.FACING),pos.subtract(root));
   if(block.kind!=FleetLauncherKind.SPIKE_BOX&&block.kind!=FleetLauncherKind.SPIKE_TWIN)return Shapes.block();
   boolean twin=block.kind==FleetLauncherKind.SPIKE_TWIN;

@@ -6,6 +6,7 @@ import net.minecraft.world.phys.Vec3;
 public final class FleetLaunchGeometry {
  private FleetLaunchGeometry(){}
  public static Vec3 offset(FleetLauncherKind k,int cell){
+  if(k.sam()){var s=SamCatalog.get(k);return s.center(cell).add(s.direction(cell).scale(k.round.halfLength())).subtract(0,.5,0);}
   if(k==FleetLauncherKind.VLS)return FleetOniksGeometry.vlsCenter(cell).add(0,k.round.halfLength(),0).subtract(.5,.5,.5);
   return FleetVisualFit.of(k).offset(authoredOffset(k,cell));
  }

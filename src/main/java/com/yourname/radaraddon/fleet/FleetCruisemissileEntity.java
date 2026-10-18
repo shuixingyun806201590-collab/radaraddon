@@ -22,6 +22,11 @@ public class FleetCruisemissileEntity extends CruisemissiletansheEntity {
         if(getType()==FleetRegistry.AIM54.get())return FleetRound.AIM54;
         if(getType()==FleetRegistry.AIM260.get())return FleetRound.AIM260;
         if(getType()==FleetRegistry.R37M.get())return FleetRound.R37M;
+        if(getType()==FleetRegistry.S400_40N6.get())return FleetRound.S400_40N6;
+        if(getType()==FleetRegistry.S400_48N6.get())return FleetRound.S400_48N6;
+        if(getType()==FleetRegistry.S400_9M96E2.get())return FleetRound.S400_9M96E2;
+        if(getType()==FleetRegistry.PAC2.get())return FleetRound.PAC2;
+        if(getType()==FleetRegistry.PAC3_MSE.get())return FleetRound.PAC3_MSE;
         return FleetRound.HARPOON;
     }
     @Override protected void defineSynchedData(){super.defineSynchedData();entityData.define(AGE,0);entityData.define(DETACHED,0);}
