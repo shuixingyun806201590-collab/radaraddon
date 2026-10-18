@@ -20,4 +20,10 @@ PNG 实际存在，但放在 `textures/fixed_array` / `textures/pbk`，并非默
 
 ## 交付状态
 
-构建与封存结果待补。无游戏实测，不声明其他日志中的第三方模组错误已修复。
+源码提交 `14db3f94e009`，dirty=false。`reobfJar --offline` 成功，2m36s，含 sealCores 的 f/r/p 三内核；日志 `build/resource-repair-build.log`。
+
+候选：`D:/5-build-repair/build/release-candidates/radar-resource-14db3f94/early-warning-1.0.0.jar`，60,181,058 字节，SHA256 `4a0de7210a9399fef4f5cc2b7f4cd218c0a24c172a20806f3a212f613ce0bdb6`。同目录 `manifest.json` 保存包内比对结果。
+
+包内 CRC、两张 PNG、图集定义、19 个独立模型引用（去重前为 37 次引用）核对通过，V3 云环/烟雾资源不存在。和实际已装包 SHA256 `f96ceaaf06b8e96d7c1caf9a5861764b3305c0e0bf22f9202cad05e7345e2621` 对比：只新增 blocks.json；无文件删除；变化仅为构建元数据、manifest 和封存密钥分片/加密载荷。其余 class/美术资源逐字节一致，保留当前整合功能。
+
+未运行自动化测试/游戏，未覆盖整合包；不声明其他日志中的第三方模组错误已修复。代码与记录上传本任务分支。

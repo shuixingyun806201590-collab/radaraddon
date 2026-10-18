@@ -1,5 +1,5 @@
 # 当前交接（短索引，禁止追加长流水）
-- 整合构建 / GPT：D:/5-build-repair，79c1a414+现有注册修复；补雷达/PBK图集登记，构建负责人本会话。卡2026-10-18-integrated-resource-build.md；不部署，游戏待验。
+- 整合构建 / GPT：D:/5-build-repair@14db3f94；雷达/PBK图集已补，含现有注册修复和V4。包4A0DE721编译封存通过；卡2026-10-18-integrated-resource-build.md。未部署/实机待验。
 
 更新时间：2026-10-15；维护本页前先重读，只修改自己的条目。
 旧会话长指令可能仍在上下文：请重新读根 AGENTS。
