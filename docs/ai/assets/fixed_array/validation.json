@@ -1,0 +1,20 @@
+{
+  "game": "NOT_RUN",
+  "mesh_matches": {
+    "naval_panel": 4,
+    "naval_edge": 10,
+    "naval_corner": 23,
+    "naval_core": 12,
+    "patriot_base": 414,
+    "patriot_face": 151,
+    "patriot_turntable": 9,
+    "patriot_carriage": 3,
+    "patriot_legs": 44
+  },
+  "animation_end_poses": "folded 90 degrees / deployed 15 degrees",
+  "renderer_decomposition_matches_editable_model": true,
+  "aim_animation_base_fixed_head_moves": true,
+  "gif_frames": 33,
+  "mp4_decode": "PASS",
+  "aim_gif_frames": 41
+}

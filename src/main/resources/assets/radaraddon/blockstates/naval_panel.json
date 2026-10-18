@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "radaraddon:block/naval_panel"
+    }
+  }
+}

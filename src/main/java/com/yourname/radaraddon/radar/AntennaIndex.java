@@ -234,7 +234,7 @@ public final class AntennaIndex {
     @Nullable
     public static AesaArrayBlockEntity getAesaIfPresent(Level level, BlockPos pos) {
         BlockEntity be = existingBlockEntity(level, pos);
-        return be instanceof AesaArrayBlockEntity a ? a : null;
+        return be instanceof AesaArrayBlockEntity a && a.isAntennaAvailable() ? a : null;
     }
 
     /**
