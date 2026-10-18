@@ -266,8 +266,8 @@ def guards():
         fail('omega must be re-forced on the ticks FighterAirPilot re-applies the program tune (every 40)')
     if 'DsTaovTuneApply.writeTurnOmega(' not in restore or 'DsTaovTuneApply.apply(sl, myId' not in restore:
         fail('AcmPilot.restoreTurnLimit must put the airframe omega back and re-apply the program tune')
-    if not release.strip('{ \n\t').startswith('restoreTurnLimit(sl);'):
-        fail('AcmPilot.release must restore omega first')
+    if 'AcmLaunchEvents.QUEUE.cancel(sl, this);' not in release or release.index('restoreTurnLimit(sl);') > release.index('maneuver.forget(myId)'):
+        fail('AcmPilot.release must cancel launches and restore omega before forgetting maneuver state')
     if 'maneuver.account(self, cmd)' not in pilot or 'maneuver.setMaxTurn(myId, airframeYawDeg)' not in pilot:
         fail('energy must be stepped every tick and aligned to CFG_YAW_RATE')
     if 'acm.release(sl, worldPosition);' not in tick_acm or fighter.count('acm.release(sl, worldPosition);') < 2:

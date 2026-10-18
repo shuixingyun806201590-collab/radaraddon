@@ -39,15 +39,21 @@ public class TrainerEntryProbe {
    if(fail){Files.createDirectories(server.path.resolve("radaraddon"));Files.writeString(server.path.resolve("radaraddon/acm"),"obstruction");}
    var ctor=AcmTrainer.class.getDeclaredConstructor(Path.class,AcmTrainState.class,MinecraftServer.class);ctor.setAccessible(true);
    AcmTrainer driver=ctor.newInstance(dir,st,server);
+   AcmGenome expected=st.population().get(1);
    int validation=0;
    for(int i=0;i<30;i++) {
     BenchRoundPlan round=driver.nextRound(i);
     AcmTrainPlan p=st.nextPlan();ck(round!=null && p!=null,"real nextRound produces plan "+i);
-    boolean blue=p.validation?p.candidateOnBlue:p.candidate==1;
+    boolean blue=p.validation?p.candidateOnBlue:((p.candidate==1)==p.candidateOnBlue);
+    if(!p.validation) {
+     ck(round.blueAcm()==p.blueAcm() && round.redAcm()==p.redAcm(), "real driver assigns ACM switches for both candidate sides");
+     ck((p.candidateOnBlue?round.blueGenome():round.redGenome()).sameValues(st.population().get(p.candidate)), "candidate genome follows actual side");
+    }
     if(p.validation){validation++;ck(round.blueGenome().sameValues(p.candidateOnBlue?st.champion():st.incumbent()),"bench receives swapped validation genome");}
     driver.roundEnded(round,blue?BenchEndReason.BLUE_WIN:BenchEndReason.RED_WIN,new BenchTally(p.perSide,blue),new BenchAcmTally(p.perSide,blue),1800);
     if(validation==12)break;
    }
+   ck(st.champion().sameValues(expected),"red-side candidate wins counted toward the correct genome");
    ck(validation==12,"real driver consumes both sides of all twelve validation rounds");
    if(fail) {
     ck(st.consumeProgress() && st.status().equals(AcmTrainState.PAUSED) && AcmTierBook.current()==null,"real publication IO failure pauses and retains old live book");
@@ -57,6 +63,10 @@ public class TrainerEntryProbe {
    AcmTrainState saved=AcmTrainFiles.load(dir);
    ck(saved.incumbent().sameValues(st.incumbent())&&!saved.consumeProgress(),"acknowledged state persisted");
    ck(Files.isRegularFile(server.path.resolve(AcmTierBook.TRAIN_CURRENT_RELATIVE)),"production file exists");
+   var old=(java.util.Map<String,Object>)AcmJson.parse(saved.toJson());old.put("format",2);
+   String oldText=AcmJson.write(old);Files.writeString(dir.resolve("run.json"),oldText);
+   ck(AcmTrainer.resume(server,null,"entry").contains("old scoring/side format"),"actual resume refuses biased historical scoring");
+   ck(Files.readString(dir.resolve("run.json")).equals(oldText),"historical run untouched by resume refusal");
   }
  }
 }

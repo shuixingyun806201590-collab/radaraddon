@@ -94,10 +94,15 @@ public class AcmReliabilityHarness {
   Map<Integer,String> schedule=new HashMap<>(); int gen=fair.generation();
   while(fair.generation()==gen) {
    AcmTrainPlan q=fair.nextPlan();
-   String key=q.seed+":"+q.perSide+":"+q.vsChampion+":"+(q.opponentGenome==null?"legacy":q.opponentGenome.toJson());
+   ck(q.candidateOnBlue==((q.round&1)==0),"training selection swaps sides "+q.round);
+   AcmGenome opponent=q.candidateOnBlue?q.opponentGenome:q.candidateGenome;
+   String key=q.seed+":"+q.perSide+":"+q.vsChampion+":"+(opponent==null?"legacy":opponent.toJson());
    String prev=schedule.putIfAbsent(q.round,key); ck(prev==null || prev.equals(key),"candidate schedule fair "+q.candidate+"/"+q.round);
    fair.onRound(q,false,result(q.perSide,true));
   }
+  Map<String,Object> old=(Map<String,Object>)AcmJson.parse(fair.toJson());old.put("format",2);
+  ck(AcmTrainState.fromJson(AcmJson.write(old)).legacyRun(),"format2 single-side scores marked historical");
+  ck(fair.describe().contains("generation-winner")&&fair.describe().contains("published=none"),"generation winner not mislabeled as published policy");
   System.out.println("PASS reliability "+checks+" checks");
  }
 }

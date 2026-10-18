@@ -14,8 +14,7 @@ import java.util.Map;
  * Resumable ACM training run (pure state machine; the game side only feeds it bench rounds and writes its files).
  *
  * <p>Loop: for each generation, for each candidate c, for each round r: {@link #nextPlan} gives the round
- * (seed shared by every candidate of the generation; opponent alternates champion / legacy by r parity, so
- * with an even rounds count each candidate sees exactly half of each); {@link #onRound} records it. ABORT rounds
+ * (seed shared by every candidate of the generation; each same-seed pair swaps candidate sides; pairs alternate champion / legacy); {@link #onRound} records it. ABORT rounds
  * are not counted: the same round is retried up to {@link #MAX_RETRIES} times, then skipped. After the last
  * candidate the generation is scored ({@link AcmFitness}), the best becomes the champion (next generation's
  * opponent), history / ranking are updated and {@link AcmEvolution#next} breeds the next population with an RNG
@@ -26,7 +25,7 @@ import java.util.Map;
  * Everything needed to resume is in {@link #toJson} (run.json). Pure, top-level.
  */
 public final class AcmTrainState {
-	public static final int FORMAT = 2;
+	public static final int FORMAT = 3;
 	public static final int MAX_RETRIES = 2;
 	/**
 	 * Minimum paired validation score advantage. Raw training scores never authorize publication.
@@ -82,6 +81,7 @@ public final class AcmTrainState {
 
 	/** New run: generation 0 = seed genome (default constants when null) + mutated copies. */
 	public static AcmTrainState create(AcmTrainConfig config, AcmGenome seedGenome, int[] mask) {
+		config = config.balanced();
 		AcmTrainState s = new AcmTrainState(config, mask);
 		AcmGenome base = seedGenome == null ? AcmGenome.defaults() : seedGenome;
 		s.champion = base;
@@ -98,14 +98,14 @@ public final class AcmTrainState {
 		validThisGen = 0;
 	}
 
-	/** Spawn seed of a round: shared by all candidates of a generation (common random numbers). */
+	/** Spawn seed shared by both legs of a pair and all candidates of a generation. */
 	public static long roundSeed(long runSeed, int generation, int round) {
-		return runSeed + generation * 1000L + round;
+		return runSeed + generation * 1000L + round / 2;
 	}
 
-	/** Champion vs legacy alternation (exactly half each per candidate when rounds is even). */
+	/** Champion pair then legacy pair; four rounds per complete balanced block. */
 	public static boolean vsChampion(int candidate, int round) {
-		return (round & 1) == 0;
+		return ((round / 2) & 1) == 0;
 	}
 
 	public AcmTrainPlan nextPlan() {
@@ -118,13 +118,16 @@ public final class AcmTrainState {
 		boolean champ = vsChampion(candidate, round);
 		long seed = roundSeed(config.seed, generation, round);
 		int per = config.modeMix ? AcmTrainModes.pick(seed) : config.perSide;
-		return new AcmTrainPlan(generation, candidate, round, attempt, seed, cand, champ, hallOpponent(champ), per,
-				false, null, null);
+		boolean blue = (round & 1) == 0;
+        AcmGenome opponent = champ ? hallOpponent(true) : null;
+        return new AcmTrainPlan(generation, candidate, round, attempt, seed,
+                blue ? cand : opponent, champ, blue ? opponent : cand, per,
+                false, null, null, false, blue);
 	}
 
 	private AcmGenome hallOpponent(boolean vsChamp) {
 		if (!vsChamp || hall.isEmpty()) return champion;
-		int pick = round + generation;
+		int pick = round / 2 + generation;
 		if (pick % 3 != 2) return champion;
 		Map<String, Object> e = hall.get(Math.floorMod(pick, hall.size()));
 		Object g = e.get("genome");
@@ -499,10 +502,13 @@ public final class AcmTrainState {
 					round + 1, config.roundsPerCandidate, validTotal, abortedTotal));
 		}
 		if (championGeneration >= 0) {
-			b.append(String.format(Locale.ROOT, " champion g%d fitness %.2f", championGeneration, championFitness));
+			b.append(String.format(Locale.ROOT, " generation-winner g%d fitness %.2f", championGeneration, championFitness));
 		}
 		if (promotion != null && promotion.active()) b.append(" validation ").append(promotion.index()).append("/12");
         if (publishReady) b.append(" validated-awaiting-publication");
+        else if (promotion != null && !promotion.active() && !promotion.passed())
+            b.append(" validation-rejected ").append(promotion.index()).append("/12");
+        b.append(Double.isNaN(publishedFitness) ? " published=none" : " published=validated");
         if (hallActive) {
 			b.append(String.format(Locale.ROOT, " hall %d/%d", hallIndex + 1,
 					Math.max(1, AcmTrainHall.planCount(hall, config.seed, hallMeetId))));

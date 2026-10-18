@@ -152,19 +152,24 @@ public final class AcmPilot {
 		if (cmd.fire && brain.fireKind() != AcmKinds.NONE && cmd.fireTarget != 0L) {
 			int kind = brain.fireKind();
 			AcmFireDecision dec = brain.lastDecision();
-			if (AcmRacks.fire(sl, myId, kind, cmd.fireTarget)) {
-				double away = 0.0;
-				for (AcmContact c : contacts) {
-					if (c.shipId == cmd.fireTarget) {
-						double[] u = AcmGeo.norm(c.x - self.x, c.y - self.y, c.z - self.z);
-						away = c.vx * u[0] + c.vy * u[1] + c.vz * u[2];
-					}
+			long target = cmd.fireTarget;
+			double away = 0.0;
+			for (AcmContact c : contacts) {
+				if (c.shipId == target) {
+					double[] u = AcmGeo.norm(c.x - self.x, c.y - self.y, c.z - self.z);
+					away = c.vx * u[0] + c.vy * u[1] + c.vz * u[2];
 				}
-				brain.onLaunched(self, kind, cmd.fireTarget, dec.range, away, specs[kind], dec.rmax, dec.rne);
-				loadout = AcmRacks.loadout(sl, myId, gun);
-			} else {
-				brain.onLaunchFailed(kind, now);
 			}
+			double targetAway = away;
+			AcmLaunchEvents.QUEUE.offer(sl, this, now, () -> {
+				if (AcmRacks.fire(sl, myId, kind, target)) {
+					brain.onLaunched(self, kind, target, dec.range, targetAway, specs[kind], dec.rmax, dec.rne);
+					loadout = AcmRacks.loadout(sl, myId, gun);
+				} else {
+					brain.onLaunchFailed(kind, now);
+				}
+				flushLog(now);
+			});
 		}
 		flushLog(now);
 		return cmd;
@@ -287,6 +292,7 @@ public final class AcmPilot {
 	}
 
 	public void release(ServerLevel sl, BlockPos worldPosition) {
+		AcmLaunchEvents.QUEUE.cancel(sl, this);
 		restoreTurnLimit(sl);
 		if (maneuver != null) maneuver.forget(myId);
 		lastManeuver = "";

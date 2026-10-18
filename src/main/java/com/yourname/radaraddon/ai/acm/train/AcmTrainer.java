@@ -95,7 +95,7 @@ public final class AcmTrainer implements BenchRoundDriver {
 		} catch (IOException | RuntimeException e) {
 			return "cannot resume " + runId + ": " + e.getMessage();
 		}
-		if (st.legacyRun()) return "old scoring format: keep this run for export/history; start a new run (seeds from current ace)";
+		if (st.legacyRun()) return "old scoring/side format: keep this run for history; start a new paired run (seeds from current ace)";
         st.productionBook(AcmTierBook.current());
         if (!st.resume()) return "run " + runId + " is already done; use train export";
 		return launch(server, operator, st, dir);
@@ -205,8 +205,8 @@ public final class AcmTrainer implements BenchRoundDriver {
 		AcmTrainPlan p = state.nextPlan();
 		pending = p;
 		if (p == null) return null;
-		return new BenchRoundPlan(p.seed, p.candidateGenome, Boolean.TRUE, p.opponentGenome,
-				p.vsChampion ? Boolean.TRUE : Boolean.FALSE, p.label(), AcmTrainRanges.pick(p.seed), p.perSide,
+		return new BenchRoundPlan(p.seed, p.candidateGenome, p.blueAcm(), p.opponentGenome,
+				p.redAcm(), p.label(), AcmTrainRanges.pick(p.seed), p.perSide,
 				p.blueSlots, p.redSlots);
 	}
 
@@ -220,11 +220,13 @@ public final class AcmTrainer implements BenchRoundDriver {
 		if (aborted && stopRequested) return;
 		AcmRoundResult r = aborted ? null
 				: view(p, tally, acm, fightTicks, "blue", "red", p.candidateGenome);
-		AcmRoundResult other = aborted || (!p.hall && !p.validation) ? null
+		AcmRoundResult other = aborted ? null
 				: view(p, tally, acm, fightTicks, "red", "blue", p.opponentGenome);
-		boolean genDone = state.onRound(p, aborted, r, other);
+		AcmRoundResult candidateResult = !p.hall && !p.validation && !p.candidateOnBlue ? other : r;
+		boolean genDone = state.onRound(p, aborted, candidateResult, other);
 		persist();
-		LOG.info("[acm-train] {} {} -> {}", state.config.runId, p.label(), reason);
+		LOG.info("[acm-train] {} {} -> {} shots blue={} red={}", state.config.runId, p.label(), reason,
+				acm.aamLaunched("blue"), acm.aamLaunched("red"));
 		if (genDone) {
 			LOG.info("[acm-train] generation done: {}", state.describe());
 		}

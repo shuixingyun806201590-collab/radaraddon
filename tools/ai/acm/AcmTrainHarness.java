@@ -428,8 +428,9 @@ public final class AcmTrainHarness {
   // ------------------------------------------------------------------ state machine
   /** Synthetic round: better aggression -> more kills (lets the loop be checked without a game). */
   static AcmRoundResult synth(AcmTrainPlan p) {
-    double a = p.candidateGenome.get(AcmGenome.AGGRESSION);
-    double aim = p.candidateGenome.get(AcmGenome.AIM_ERROR_DEG);
+    AcmGenome candidate = p.candidateOnBlue ? p.candidateGenome : p.opponentGenome;
+    double a = candidate.get(AcmGenome.AGGRESSION);
+    double aim = candidate.get(AcmGenome.AIM_ERROR_DEG);
     int kills = (a > 0.6 ? 1 : 0) + (aim < 1.0 ? 1 : 0);
     int losses = p.vsChampion ? 1 : 0;
     return new AcmRoundResult(kills, losses, 2 + losses, kills, 2, 2 - losses, 1500, 4000, p.vsChampion);
@@ -437,8 +438,8 @@ public final class AcmTrainHarness {
 
   static void stateMachine() {
     AcmTrainConfig cfg = AcmTrainConfig.parse("taov:f16 taov:mig29 2v2 3 2 4 77", "run-a");
-    check(cfg.perSide == 2 && cfg.generations == 3 && cfg.roundsPerCandidate == 2 && cfg.population == 4 && cfg.seed == 77L
-        && cfg.blueUnit.equals("taov:f16"), "train args parse (2v2 3 gens 2 rounds pop 4 seed 77)", "");
+    check(cfg.perSide == 2 && cfg.generations == 3 && cfg.roundsPerCandidate == 4 && cfg.population == 4 && cfg.seed == 77L
+        && cfg.blueUnit.equals("taov:f16"), "train args parse (2v2 3 gens 2 requested -> 4 paired rounds pop 4 seed 77)", "");
     AcmTrainConfig dflt = AcmTrainConfig.parse("taov:a taov:b 1v1 5 4", "run-b");
     check(dflt.population == AcmTrainConfig.DEFAULT_POPULATION && dflt.seed == AcmTrainConfig.DEFAULT_SEED && dflt.perSide == 1,
         "train defaults population 8 / seed 1001 / 1v1 -> 1 per side", "");
@@ -464,17 +465,29 @@ public final class AcmTrainHarness {
     // seeds shared across candidates; champion/legacy alternate half/half
     Set<Long> g0seeds = new HashSet<Long>();
     int champ = 0, legacy = 0, plans = 0;
+    AcmTrainPlan previous = null;
     AcmTrainPlan p = p0;
     while (p != null && p.generation == 0 && !p.validation) {
       g0seeds.add(Long.valueOf(p.seed));
+      if ((p.round & 1) == 0) {
+        check(p.candidateOnBlue && p.blueAcm(), "first leg candidate blue ACM", p.label());
+        previous = p;
+      } else {
+        check(!p.candidateOnBlue && p.redAcm() && p.blueAcm() == p.vsChampion,
+            "return leg candidate red; legacy switch follows opponent", p.label());
+        check(p.seed == previous.seed && p.perSide == previous.perSide && p.vsChampion == previous.vsChampion
+            && p.opponentGenome.sameValues(previous.candidateGenome)
+            && (p.vsChampion ? p.candidateGenome.sameValues(previous.opponentGenome) : p.candidateGenome == null),
+            "same-seed pair swaps genomes with identical opponent and geometry", p.label());
+      }
       if (p.vsChampion) { champ++; check(p.opponentGenome != null, "champion round has genome", ""); } else { legacy++; }
       plans++;
       boolean gen = st.onRound(p, false, synth(p));
-      if (plans < 8) check(!gen, "no generation change mid-generation", "plan " + plans);
+      if (plans < cfg.population * cfg.roundsPerCandidate) check(!gen, "no generation change mid-generation", "plan " + plans);
       else check(gen && st.generation() == 1 && st.history().size() == 1, "generation advances after pop x rounds valid rounds", "plans " + plans);
       p = st.nextPlan();
     }
-    check(g0seeds.size() == 2 && champ == 4 && legacy == 4, "all candidates share the generation's 2 seeds; half vs champion, half vs legacy",
+    check(g0seeds.size() == 2 && champ == 8 && legacy == 8, "all candidates share the generation's 2 seeds; half vs champion, half vs legacy",
         g0seeds + " champ " + champ + " legacy " + legacy);
     check(st.champion() != null && !Double.isNaN(st.championFitness()) && st.ranked().size() == 4, "champion + ranking after gen 0", st.describe());
     while (st.nextPlan() != null && st.nextPlan().validation) {
@@ -610,14 +623,14 @@ public final class AcmTrainHarness {
 
   static void continuous(Path tmp) throws Exception {
     AcmTrainConfig start = AcmTrainConfig.parse("start taov:a taov:b 1v1 2 4 11", "inf");
-    check(start.infinite() && start.generations == 0 && start.roundsPerCandidate == 2 && start.population == 4
+    check(start.infinite() && start.generations == 0 && start.roundsPerCandidate == 4 && start.population == 4
         && start.seed == 11L && start.modeMix, "train start omits gens and mixes 1v1/2v2/3v3", start.mode());
     AcmTrainConfig dfltR = AcmTrainConfig.parse("start taov:a taov:b 2v2", "inf0");
     check(dfltR.infinite() && dfltR.roundsPerCandidate == AcmTrainConfig.DEFAULT_ROUNDS
         && dfltR.population == AcmTrainConfig.DEFAULT_POPULATION && dfltR.modeMix && dfltR.spawnPerSide() == 3,
         "train start defaults rounds/pop and always mixes", "");
     AcmTrainConfig oldZero = AcmTrainConfig.parse("taov:a taov:b 1v1 0 2", "z");
-    check(oldZero.infinite() && oldZero.roundsPerCandidate == 2, "0 gens is infinite", "");
+    check(oldZero.infinite() && oldZero.roundsPerCandidate == 4, "0 gens is infinite", "");
     AcmTrainConfig old = AcmTrainConfig.parse("taov:a taov:b 1v1 3 2", "f");
     check(!old.infinite() && old.generations == 3, "old gens form still finite", "");
     AcmTrainState st = AcmTrainState.create(start, null, null);
@@ -663,7 +676,7 @@ public final class AcmTrainHarness {
     AcmTrainState st = AcmTrainState.create(cfg, null, null);
     AcmTrainPlan p;
     while ((p = st.nextPlan()) != null) {
-      AcmGenome g = p.candidateGenome;
+      AcmGenome g = p.candidateOnBlue ? p.candidateGenome : p.opponentGenome;
       // smooth synthetic objective: kills grow as crankDeg -> 55 and decoyGap -> 15
       double q = 1.0 - Math.abs(g.get(AcmGenome.CRANK_DEG) - 55) / 30 - Math.abs(g.get(AcmGenome.DECOY_GAP) - 15) / 50;
       int kills = (int) Math.max(0, Math.round(q * 3));
