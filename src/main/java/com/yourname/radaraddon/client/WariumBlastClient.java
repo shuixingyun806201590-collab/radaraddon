@@ -7,7 +7,6 @@ import com.yourname.radaraddon.network.WariumBlastFxPacket;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.particles.ParticleOptions;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
@@ -15,7 +14,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 
 /**
- * Shock ring + chips + sooty streaks (particles only). No Warium fireballs or large smoke.
+ * Conventional pressure/debris presentation and existing sounds. No gameplay explosion or damage.
  */
 public final class WariumBlastClient {
 
@@ -46,59 +45,12 @@ public final class WariumBlastClient {
 		playAt(level, x, y, z, tier.farSound(), tier.farVol, farPitch);
 		playAt(level, x, y, z, tier.nearSound(), tier.nearVol, nearPitch);
 
-		double distSqr = mc.player == null ? 0.0 : mc.player.distanceToSqr(x, y, z);
-		boolean seeRing = distSqr <= 220.0 * 220.0;
-		boolean seeShards = distSqr <= 96.0 * 96.0;
-		boolean seeSoot = distSqr <= 64.0 * 64.0;
-
-		if (power > 7.0 && seeRing) {
-			spawnAlways(level, ModParticles.WARIUM_SHOCK_RING.get(), x, y, z, 0.0, 0.0, 0.0);
-		}
-
-		int shards = seeShards ? (int) Math.min(24.0, 8.0 + 1.1 * power) : 0;
-		if (!seeShards && distSqr <= 160.0 * 160.0) {
-			shards = 6;
-		}
-		double speedLo = 3.2 + 0.05 * power;
-		double speedHi = 6.4 + 0.12 * power;
-		SimpleParticleType chip = ModParticles.WARIUM_FRAG.get();
-		for (int i = 0; i < shards; i++) {
-			double dx = Mth.nextDouble(rng, -1.0, 1.0);
-			double dy = Mth.nextDouble(rng, -0.2, 1.0);
-			double dz = Mth.nextDouble(rng, -1.0, 1.0);
-			double len = Math.sqrt(dx * dx + dy * dy + dz * dz);
-			if (len < 1.0E-4) continue;
-			dx /= len;
-			dy /= len;
-			dz /= len;
-			double spd = Mth.nextDouble(rng, speedLo, speedHi);
-			double ox = x + dx * 1.35;
-			double oy = y + dy * 1.15 + 0.35;
-			double oz = z + dz * 1.35;
-			spawnAlways(level, chip, ox, oy, oz, dx * spd, dy * spd, dz * spd);
-			if ((i % 6) == 0) {
-				spawnAlways(level, ParticleTypes.CRIT, ox, oy, oz, dx * spd * 1.35, dy * spd * 1.35, dz * spd * 1.35);
-			}
-		}
-
-		int sooty = seeSoot ? (int) Math.min(8.0, 3.0 + 0.18 * power) : 0;
-		double sootLo = 1.6 + 0.04 * power;
-		double sootHi = 3.4 + 0.08 * power;
-		SimpleParticleType smokeFrag = ModParticles.WARIUM_SMOKE_SHRAPNEL.get();
-		for (int i = 0; i < sooty; i++) {
-			double dx = Mth.nextDouble(rng, -1.0, 1.0);
-			double dy = Mth.nextDouble(rng, -0.15, 0.85);
-			double dz = Mth.nextDouble(rng, -1.0, 1.0);
-			double len = Math.sqrt(dx * dx + dy * dy + dz * dz);
-			if (len < 1.0E-4) continue;
-			dx /= len;
-			dy /= len;
-			dz /= len;
-			double spd = Mth.nextDouble(rng, sootLo, sootHi);
-			spawnAlways(level, smokeFrag,
-					x + dx * 0.8, y + 0.25 + dy * 0.6, z + dz * 0.8,
-					dx * spd, dy * spd, dz * spd);
-		}
+		ConventionalShockwave.spawn(x, y, z, power);
+        // The new independent debris lifecycle replaces the old short-lived chip/soot burst.
+        // Leave Bread's own particles and the shared sonic-boom particle registry untouched.
+        var at = net.minecraft.core.BlockPos.containing(x, y, z);
+        boolean submerged = level.hasChunkAt(at) && level.getFluidState(at).is(net.minecraft.tags.FluidTags.WATER);
+        if (submerged) return;
 
 		if (Math.abs(power - 10.0F) < 0.51F) {
 			SimpleParticleType burst = ModParticles.CLUSTER_BURST.get();

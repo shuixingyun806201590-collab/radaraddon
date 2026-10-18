@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "III",
+    "ICI",
+    "III"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "C": {
+      "item": "radaraddon:aesa_array"
+    }
+  },
+  "result": {
+    "item": "radaraddon:naval_core",
+    "count": 1
+  }
+}

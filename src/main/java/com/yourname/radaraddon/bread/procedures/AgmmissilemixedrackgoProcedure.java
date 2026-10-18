@@ -23,6 +23,7 @@ import com.yourname.radaraddon.bread.procedures.McreatorArrow;
 
 public class AgmmissilemixedrackgoProcedure {
 	public static void execute(LevelAccessor world, double x, double y, double z) {
+        if (!(world instanceof ServerLevel live) || !com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(live)) return;
 		double fromZ = 0;
 		double fromX = 0;
 		double fromY = 0;
@@ -60,7 +61,7 @@ public class AgmmissilemixedrackgoProcedure {
 				_entityToSpawn.setPos(fromX, fromY, fromZ);
 				_entityToSpawn.shoot(launch.dx(), launch.dy(), launch.dz(), 1, 0);
 				RackVsLaunch.stampShipVelocityBeforeSpawn(_entityToSpawn, projectileLevel, BlockPos.containing(x, y, z));
-				projectileLevel.addFreshEntity(_entityToSpawn);
+				if (!projectileLevel.addFreshEntity(_entityToSpawn)) return;
 			}
 		}
 		if (BlockPersistentNbt.getDouble(world, BlockPos.containing(x, y, z), "missile2ammo") >= 1 && BlockPersistentNbt.getDouble(world, BlockPos.containing(x, y, z), "missile1ammo") == 0) {
@@ -87,7 +88,7 @@ public class AgmmissilemixedrackgoProcedure {
 				_entityToSpawn.setPos(fromX, fromY, fromZ);
 				_entityToSpawn.shoot(launch.dx(), launch.dy(), launch.dz(), 1, 0);
 				RackVsLaunch.stampShipVelocityBeforeSpawn(_entityToSpawn, projectileLevel, BlockPos.containing(x, y, z));
-				projectileLevel.addFreshEntity(_entityToSpawn);
+				if (!projectileLevel.addFreshEntity(_entityToSpawn)) return;
 			}
 		}
 	}

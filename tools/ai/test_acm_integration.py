@@ -126,6 +126,9 @@ public class CompoundTag {
 package net.minecraft.world.entity;
 import net.minecraft.nbt.CompoundTag;
 public class Entity {
+  public net.minecraft.world.level.Level level(){return null;}
+  public boolean isRemoved(){return false;}
+  public java.util.UUID getUUID(){return java.util.UUID.randomUUID();}
   private final CompoundTag tag = new CompoundTag();
   public CompoundTag getPersistentData() { return tag; }
 }
@@ -170,6 +173,13 @@ public final class LaunchHarness {
 }
 
 
+LAUNCH_STUBS.update({
+    'net/minecraft/world/level/Level.java': 'package net.minecraft.world.level;public class Level {}',
+    'net/minecraft/server/level/ServerLevel.java': 'package net.minecraft.server.level;public class ServerLevel extends net.minecraft.world.level.Level {public net.minecraft.world.entity.Entity getEntity(java.util.UUID id){return null;}}',
+    'net/minecraft/world/entity/projectile/Projectile.java': 'package net.minecraft.world.entity.projectile;public class Projectile extends net.minecraft.world.entity.Entity {}',
+    'com/yourname/radaraddon/munition/runtime/MunitionRuntime.java': 'package com.yourname.radaraddon.munition.runtime;public class MunitionRuntime {public static Object live(net.minecraft.world.entity.Entity e){return null;}}',
+})
+
 def host_ship():
     with tempfile.TemporaryDirectory() as d:
         tmp = Path(d)
@@ -201,7 +211,7 @@ def host_ship():
     gate = strip(read(SRC / 'deadlystrike/DsFireGate.java'))
     if 'return fireSlot(level, slot, targetShipId, policy, airThreat, 0L);' not in gate:
         fail('DsFireGate 5-arg fireSlot must delegate with host 0 (non-ACM launches unchanged)')
-    if 'DsLaunchContext.begin(targetShipId, sam, hostShipId);' not in gate:
+    if 'DsLaunchContext.begin(targetShipId, sam, host);' not in gate:
         fail('DsFireGate.fireSlot does not pass the host to DsLaunchContext')
     racks = strip(read(ACM / 'AcmRacks.java'))
     if 'DsFireGate.fireSlot(sl, slot, targetShipId, policy, true, myId)' not in racks:
@@ -274,9 +284,9 @@ def guards():
         fail('tickAcm must use rack dispensers only (dumpRackDecoys), never dumpChaff / decoy cloud')
     if not racks_decoy or 'spawnFallbackChaff' in racks_decoy or 'CountermeasureLauncherOps.tryFireCommanded' not in racks_decoy:
         fail('dumpRackDecoys must only fire real CountermeasureLauncherOps dispensers')
-    if 'spawnFallbackChaff(' not in body_of(fighter, 'private void dumpChaff('):
-        fail('OFF path dumpChaff changed')
-    ok('decoys under ACM: real rack dispensers only; OFF path unchanged')
+    if 'dumpRackDecoys(sl, worldPosition)' not in body_of(fighter, 'private void dumpChaff('):
+        fail('all AI modes must use physical decoy dispensers')
+    ok('decoys under all AI modes: real dispensers only; R2 removes the legacy virtual fallback')
     # 6. radar
     radar = strip(read(ACM / 'AcmRadar.java'))
     model = read(ACM / 'AcmRadarModel.java')

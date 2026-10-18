@@ -1,0 +1,52 @@
+{
+  "models": {
+    "naval_panel": 4,
+    "naval_edge": 10,
+    "naval_corner": 23,
+    "naval_core": 12,
+    "patriot_radar": 621,
+    "naval_array_example": 324
+  },
+  "animations": 3,
+  "runtime_scale": {
+    "patriot": 4,
+    "tiles": 1
+  },
+  "game_validation": "NOT_RUN",
+  "files": {
+    "aim.gif": "0b427ddf2e5d4170854ee3b9505a24b8cff13ca5324de5cc4232e86891f6e657",
+    "aim.mp4": "0893d6ad44b7d475c0cc1ace367a95510d01510a04f7676506f148df65f09bc7",
+    "deploy.gif": "e8a7f750958fcfa88a9c3e60b99d8b434f80deaff1a5cdd8b8fbf68a42f18b4d",
+    "deploy.mp4": "1d0e5ec43031c8e40188ed86493db9a91e7aa54eaeb59fcf3d16d15fbafcea00",
+    "naval_array.png": "0c05f6a43f852baa08a81fcbc4e67a23814e851af2dc01ebc4fec9c04acfec59",
+    "naval_array_example/naval_array_example.bbmodel": "d19ef23d17a2b66100452332fceead4f3a9b6aa050356b87afe2ab452fc9d7c8",
+    "naval_array_example/naval_array_example.mtl": "e8e194bf254b46cdeb4fdf3029995fbfdd148ebc536149484ec38cf3b84d9cb5",
+    "naval_array_example/naval_array_example.obj": "0c25fb6de40551a1352e0b0f44ca6907e2a6f9af09f7e84d12a7e7607800ee21",
+    "naval_array_example/naval_array_example.png": "e15903b96fa429744939ee427aad304df030126e38ae908d8431d36d839e9b4d",
+    "naval_core/naval_core.bbmodel": "babb8b4a1d5abb4974d38c61809bd7c22ba14a579bf3facf4939506f867f3f70",
+    "naval_core/naval_core.mtl": "1768f54e84901d8e2de59afaae28cb22c1293570912ee4e71abede7cd8390b2d",
+    "naval_core/naval_core.obj": "998aa3ef593d6fc3015588fc873c7780b512a67ad9cae4b24d3fd2b198bf9468",
+    "naval_core/naval_core.png": "e15903b96fa429744939ee427aad304df030126e38ae908d8431d36d839e9b4d",
+    "naval_corner/naval_corner.bbmodel": "a336e8eef4327617b696774f168e7ae1d29f4c363caa728b41be34ad7dc80d1b",
+    "naval_corner/naval_corner.mtl": "40dd5c704cf0c6babec66198a15c0585ebc66dafc0ba2ba61d209e0f4833a92c",
+    "naval_corner/naval_corner.obj": "3cf86e553b74bf4fa944f9e80cd923e174bfcdb7d17fca0998bc169a2891a400",
+    "naval_corner/naval_corner.png": "e15903b96fa429744939ee427aad304df030126e38ae908d8431d36d839e9b4d",
+    "naval_edge/naval_edge.bbmodel": "0a9a5d2b5d82b5e02c9764e21236060943ae46d5f69d92b86033db1a7f3e0303",
+    "naval_edge/naval_edge.mtl": "544083bd6eb21b941be1727d63871d3b6216a341e79ac8ec60a7da7184a9b005",
+    "naval_edge/naval_edge.obj": "2470a99df48a84d7c8cfd500ff8a901fa4552ca587b070ab141222797a1f9244",
+    "naval_edge/naval_edge.png": "e15903b96fa429744939ee427aad304df030126e38ae908d8431d36d839e9b4d",
+    "naval_panel/naval_panel.bbmodel": "04350033fdf725c1b1e83bb29a14a03613b56752590b0781377338b54bcb17f8",
+    "naval_panel/naval_panel.mtl": "64e2b19ff5f0203cf6dae516eb5984dea467b887396fa1ca53bd689a5d82b8fa",
+    "naval_panel/naval_panel.obj": "93163988c288bc966dea5aaa75bfbc46a2f9631f99f783207db79a6c35667900",
+    "naval_panel/naval_panel.png": "e15903b96fa429744939ee427aad304df030126e38ae908d8431d36d839e9b4d",
+    "overview.png": "2f4984b5b03e9a8510b102cf854afd1df6390137a4fc90142bf3aefd65610cad",
+    "patriot_detail.png": "eea8028cc3c476d6cf5821f2b1e7a9f8beec1fa60167a4ad818b44eef2583bfe",
+    "patriot_radar/patriot_radar.bbmodel": "e8e19f86672a0ff53faeebfc36203e970b5cd9a9f1dad2f6940adb189657fdce",
+    "patriot_radar/patriot_radar.mtl": "5c445297625f5ed2f7c62d90db0096bde0821adc6484c53fd2fe6fbcac5217ef",
+    "patriot_radar/patriot_radar.obj": "f197b2bcd479bdcf94ef210c3aefabbc2ddfa590997611a434357f394a1e6690",
+    "patriot_radar/patriot_radar.png": "e15903b96fa429744939ee427aad304df030126e38ae908d8431d36d839e9b4d",
+    "README.md": "5dcdaf3043d71566a3384e9b5e33155c05814b7d081c6b9932e5f51cc5624e3d",
+    "test-summary.json": "a7b9d1887059afed6debf567460d9a6db815b0518c597b7f9f98d1f77cdd2c2a",
+    "validation.json": "8dba87e9160f896ac0bdc9b249f2145f82f17769cb69b0ac7951664b24d76f10"
+  }
+}

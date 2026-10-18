@@ -96,6 +96,23 @@ public abstract class MixinAIManagerCombatMass {
 		return radar$wrapMass(self);
 	}
 
+	@Inject(method = "scheduleCrash", at = @At("HEAD"), remap = false, require = 0)
+	private void radar$probeScheduleCrash(CallbackInfo ci) {
+		// #region agent log
+		try {
+			AIManagerBlockEntity self = (AIManagerBlockEntity) (Object) this;
+			long id = self.getShipOrGroundID();
+			double vs = radar$inertiaMass(self);
+			Class<?> probe = Class.forName("com.yourname.radaraddon.debug.SessionCrashProbe", true, radar$cl());
+			probe.getMethod("emit", String.class, String.class, String.class, String.class)
+					.invoke(null, "E", "AIManagerBlockEntity.scheduleCrash", "schedule-crash",
+							"{\"id\":" + id + ",\"vsMass\":" + vs + ",\"initial\":" + this.initialMass
+									+ ",\"deadline\":" + this.massDeadline() + "}");
+		} catch (Throwable ignored) {
+		}
+		// #endregion
+	}
+
 	@Inject(method = "discardOnCondition", at = @At("HEAD"), remap = false)
 	private void radar$beginMassRedirect(CallbackInfo ci) {
 		this.radar$massRedirected = false;
@@ -119,6 +136,15 @@ public abstract class MixinAIManagerCombatMass {
 				var crash = self.getClass().getDeclaredMethod("scheduleCrash");
 				crash.setAccessible(true);
 				crash.invoke(self);
+				// #region agent log
+				try {
+					Class<?> probe = Class.forName("com.yourname.radaraddon.debug.SessionCrashProbe", true, radar$cl());
+					probe.getMethod("emit", String.class, String.class, String.class, String.class)
+							.invoke(null, "E", "MixinAIManagerCombatMass.forceSink", "debit-schedule-crash",
+									"{\"id\":" + id + "}");
+				} catch (Throwable ignoredLog) {
+				}
+				// #endregion
 			} catch (Throwable ignored2) {}
 		} catch (Throwable ignored) {
 		} finally {

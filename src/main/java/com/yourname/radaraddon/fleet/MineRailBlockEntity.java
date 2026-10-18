@@ -21,6 +21,10 @@ public final class MineRailBlockEntity extends BlockEntity {
  private int feedTicks,releasedId=-1;
  private UUID releasedUuid;
  private boolean completed;
+ private com.yourname.radaraddon.deadlystrike.DsQueuedWeapon aiRequest;
+ private boolean cancelAiOnLoad;
+ private String aiTeam="";
+ private int aiLine;
  private BlockPos visualLease;
  private final MineRailVisualState visual=new MineRailVisualState();
  private final List<BlockPos> chain=new ArrayList<>();
@@ -45,7 +49,27 @@ public final class MineRailBlockEntity extends BlockEntity {
  private void changed(){setChanged();if(level!=null&&!level.isClientSide)level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),3);}
  private void request(){if(kind()!=MineRailKind.RELEASE||busy())return;phase=-2;completed=false;stations=new int[0];chain.clear();chain.add(worldPosition);changed();}
  public boolean requestAi(){if(kind()!=MineRailKind.RELEASE||busy())return false;request();return true;}
+ public boolean requestAi(long host,String action,String team,int line){
+  if(!(level instanceof ServerLevel server)||!VS2ReflectionHelper.isLiveMinecraftLevel(server)
+      ||kind()!=MineRailKind.RELEASE||busy())return false;
+  var queued=new com.yourname.radaraddon.deadlystrike.DsQueuedWeapon(server,host,action);
+  if(!queued.current(server))return false;
+  aiRequest=queued;aiTeam=team==null?"":team;aiLine=line;request();return true;
+ }
+ /** Observed physical chain stock. An unloaded/incomplete chain is unknown, never empty. */
+ public int observedRounds(){
+  if(level==null||!VS2ReflectionHelper.isLiveMinecraftLevel(level)||kind()!=MineRailKind.RELEASE)return -1;
+  int count=0;BlockPos p=worldPosition;
+  for(int i=0;i<64;i++){
+   MineRailBlockEntity node=at(p);if(node==null)return -1;
+   if(node.loaded)count++;
+   if(node.kind()==MineRailKind.REAR)return count;
+   p=p.relative(facing().getOpposite());
+  }
+  return -1;
+ }
  public void cancel(){
+  if(aiRequest!=null){aiRequest.cancel("rail canceled or invalidated");aiRequest=null;}
   if(level!=null)for(BlockPos p:chain){MineRailBlockEntity b=at(p);if(b!=null&&worldPosition.equals(b.lease)){b.lease=null;b.changed();}}
   phase=-1;seek=null;chain.clear();changed();
  }
@@ -106,6 +130,10 @@ public final class MineRailBlockEntity extends BlockEntity {
    if(!server.noCollision(mine)||!server.addFreshEntity(mine)){cancel();return;}
    releasedId=mine.getId();releasedUuid=mine.getUUID();
    source.loaded=false;source.owner=null;source.changed(); // Only successful authoritative spawn consumes the round.
+   if(aiRequest!=null){
+    aiRequest.fired(mine);aiRequest=null;
+    com.yourname.radaraddon.deadlystrike.v2.DsMineLines.markDrop(aiTeam,aiLine,point.x,point.z);
+   }
   }
   phase++;
   if(phase>=feedTicks+MineRailRules.END){
@@ -116,6 +144,8 @@ public final class MineRailBlockEntity extends BlockEntity {
  }
  public static void tick(Level level,BlockPos p,BlockState s,MineRailBlockEntity b){
   if(!(level instanceof ServerLevel server)||!VS2ReflectionHelper.isLiveMinecraftLevel(level))return;
+  if(b.cancelAiOnLoad){b.cancelAiOnLoad=false;b.cancel();return;}
+  if(b.aiRequest!=null&&!b.aiRequest.current(server)){b.aiRequest.cancel("queue timeout, session ended or safety hold");b.cancel();return;}
   if(b.seek!=null)b.lookup();
   if(b.phase==-2)b.scan();else if(b.phase>=0)b.animate(server);
  }
@@ -135,6 +165,7 @@ public final class MineRailBlockEntity extends BlockEntity {
  }
  @Override protected void saveAdditional(CompoundTag n){
   super.saveAdditional(n);n.putBoolean("Loaded",loaded);n.putBoolean("Powered",powered);n.putInt("Phase",phase);
+  n.putBoolean("AiPending",aiRequest!=null);
   if(owner!=null)n.putUUID("Owner",owner);if(lease!=null)n.putLong("Lease",lease.asLong());if(seek!=null)n.putLong("Seek",seek.asLong());
   n.putLongArray("Chain",chain.stream().mapToLong(BlockPos::asLong).toArray());writeVisual(n);
  }
@@ -152,6 +183,8 @@ public final class MineRailBlockEntity extends BlockEntity {
    visual.receive(cycle,stations,feedTicks,phase,n.getLong("PhaseTime"),completed,releasedId,releasedUuid,level);
    return;
   }
+  // Never replay an AI command after load. Manual animation checkpoints retain their existing semantics.
+  cancelAiOnLoad=n.getBoolean("AiPending");aiRequest=null;
   powered=n.getBoolean("Powered");owner=n.hasUUID("Owner")?n.getUUID("Owner"):null;seek=n.contains("Seek")?BlockPos.of(n.getLong("Seek")):null;
   chain.clear();for(long p:n.getLongArray("Chain"))chain.add(BlockPos.of(p));
   // Older saves have no queue snapshot: cancel safely, leaving every stored round in place.

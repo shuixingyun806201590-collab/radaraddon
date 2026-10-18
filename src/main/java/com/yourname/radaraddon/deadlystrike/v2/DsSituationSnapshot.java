@@ -101,6 +101,12 @@ public final class DsSituationSnapshot {
 				rwrLocalized, rwrEmitterShip, next, extra);
 	}
 
+    public DsSituationSnapshot withAim(double x, double y, double z) {
+        return new DsSituationSnapshot(gameTime, dimension, ground, air, bombCommit, bombRelease, hardSafety,
+                noseAligned, nosePresent, noseAmmo, x, y, z, inbound, range, altitude, agmLock, fcLock,
+                rwrLevel, rwrKind, rwrSector, rwrLocalized, rwrEmitterShip, joint, extra);
+    }
+
 	public DsSituationSnapshot withExtra(DsSenseExtra next) {
 		return new DsSituationSnapshot(gameTime, dimension, ground, air, bombCommit, bombRelease, hardSafety, noseAligned,
 				nosePresent, noseAmmo, aimX, aimY, aimZ, inbound, range, altitude, agmLock, fcLock, rwrLevel, rwrKind, rwrSector,

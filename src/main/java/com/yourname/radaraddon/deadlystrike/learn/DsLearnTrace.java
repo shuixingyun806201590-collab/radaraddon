@@ -11,13 +11,44 @@ public final class DsLearnTrace {
     private static final Map<java.util.UUID, Long> BODIES = new java.util.HashMap<>();
     private static final Map<Long, String> SOURCES = new java.util.HashMap<>();
     private static final Map<Long, Pend> PENDING = new java.util.HashMap<>();
-    private static final Map<String, Long> VICTIMS = new java.util.HashMap<>();
+    private static final Map<Object, Map<String, Long>> VICTIMS = new java.util.IdentityHashMap<>();
     private static final ThreadLocal<Window> WINDOW = new ThreadLocal<>();
     private static long nextShot = 1L;
     private DsLearnTrace() {}
 
+    /** Separate diagnostic rows in the existing episode. No shot IDs, rewards or synthetic outcomes. */
+    public static boolean audit(DsLearnLease lease, DsDecisionEvidence evidence) {
+        synchronized (LOCK) {
+            DsLearnEpisode ep = ensure(lease);
+            if (ep == null || ep.sealed || evidence == null || evidence.tick < ep.lastTick) return false;
+            for (DsDecisionEvidence row : ep.audit)
+                if (row.tick == evidence.tick && row.actionId.equals(evidence.actionId)) return false;
+            // At most one important sample every second and eight samples per sortie.
+            if (!ep.audit.isEmpty() && evidence.tick - ep.audit.get(ep.audit.size() - 1).tick < 20) return false;
+            if (ep.audit.size() >= 8) { ep.auditDrops++; return false; }
+            ep.audit.add(evidence);
+            ep.lastTick = Math.max(ep.lastTick, evidence.tick);
+            return true;
+        }
+    }
+
+    public static void auditDrop(DsLearnLease lease) {
+        synchronized (LOCK) { DsLearnEpisode ep=ensure(lease); if(ep!=null&&!ep.sealed)ep.auditDrops++; }
+    }
+
+    public static boolean wantsAudit(DsLearnLease lease, long tick) {
+        synchronized (LOCK) {
+            DsLearnEpisode ep=ensure(lease);
+            return ep!=null && !ep.sealed && tick>=ep.lastTick && ep.audit.size()<8
+                    && (ep.audit.isEmpty() || tick-ep.audit.get(ep.audit.size()-1).tick>=20);
+        }
+    }
+
     public static DsLearnEpisode of(DsLearnLease lease) {
         synchronized (LOCK) { return lease == null ? null : lease.episode; }
+    }
+    public static long beginEpisode(DsLearnLease lease) {
+        synchronized (LOCK) { DsLearnEpisode ep = ensure(lease); return ep == null ? 0L : ep.id; }
     }
     public static void held(DsLearnLease lease, long tick, DsLearnObs obs, DsRuleDecision decision) {
         synchronized (LOCK) {
@@ -139,7 +170,8 @@ public final class DsLearnTrace {
     private static void unindex(DsLearnEpisode ep) {
         for (long id : ep.outcomes.keySet()) { SHOTS.remove(id); SOURCES.remove(id); PENDING.remove(id); }
         BODIES.entrySet().removeIf(entry -> ep.outcomes.containsKey(entry.getValue()));
-        VICTIMS.entrySet().removeIf(entry -> ep.outcomes.containsKey(entry.getValue()));
+        for (var book : VICTIMS.values()) book.entrySet().removeIf(entry -> ep.outcomes.containsKey(entry.getValue()));
+        VICTIMS.values().removeIf(Map::isEmpty);
     }
     private static void sealAndOffer(DsLearnEpisode ep, long tick, boolean freeze) {
         boolean fresh = !ep.sealed;
@@ -208,7 +240,8 @@ public final class DsLearnTrace {
                 return window.bound;
             }
             if (reported < 0) return 0;
-            fired(window.lease, window.tick, window.obs, window.decision, reported);
+            // An actuator's count without admitted identities cannot manufacture logical shots.
+            // Keep the physical caller's count, but leave its learning outcome unknown.
             return Math.max(0, reported);
         }
     }
@@ -248,11 +281,39 @@ public final class DsLearnTrace {
         synchronized (LOCK) {
             DsLearnEpisode ep = SHOTS.get(shot);
             if (ep == null || ep.outcomes.get(shot) != DsLearnKind.UNKNOWN) return;
-            ep.outcomes.put(shot, DsLearnKind.EMPTY);
-            long born = ep.shotTicks.getOrDefault(shot, Math.max(0L, ep.lastTick));
-            add(ep, new DsLearnTransition(ep.nextDecision(), born, null, null, true, 1, shot, DsLearnKind.EMPTY), 0);
-            if (!ep.rows.isEmpty() && ep.rows.get(ep.rows.size() - 1).shotId == shot)
-                ep.byShot.put(shot, ep.rows.get(ep.rows.size() - 1));
+            // A reservation is an intention. Rejection cannot consume ammunition or train a tactic.
+            if (ep.byShot.containsKey(shot)) return;
+            ep.outcomes.put(shot, DsLearnKind.REJECT);
+            if (ep.pendingReserve == shot) ep.pendingReserve = 0L;
+        }
+    }
+
+    public static boolean belongs(Object world, long shot) {
+        synchronized (LOCK) { DsLearnEpisode ep = SHOTS.get(shot); return ep != null && ep.world == world; }
+    }
+
+    public static long shotCursor(DsLearnLease lease) {
+        synchronized (LOCK) {
+            DsLearnEpisode ep = of(lease);
+            long last = 0L;
+            if (ep != null) for (long shot : ep.outcomes.keySet()) last = Math.max(last, shot);
+            return last;
+        }
+    }
+
+    /** Bounded references to admitted bodies only, for the sampled decision in the same episode. */
+    public static String admittedAfter(DsLearnLease lease, long cursor) {
+        synchronized (LOCK) {
+            DsLearnEpisode ep = of(lease);
+            if (ep == null) return "UNKNOWN";
+            StringBuilder result = new StringBuilder();
+            for (long shot : ep.outcomes.keySet()) {
+                if (shot <= cursor || !ep.byShot.containsKey(shot) || !BODIES.containsValue(shot)) continue;
+                String value = (result.isEmpty() ? "" : ",") + shot;
+                if (result.length() + value.length() > 120) { result.append(",..."); break; }
+                result.append(value);
+            }
+            return result.isEmpty() ? "NONE_ADMITTED" : result.toString();
         }
     }
 
@@ -296,9 +357,17 @@ public final class DsLearnTrace {
     /** Rebuilds a shot from the entity's own stamp after a reload. A live shot is only retargeted. */
     public static boolean recall(Object world, long shot, java.util.UUID entity, String source, long target,
             String provider, long team, int generation, double range, long tick) {
+        if (DsLearnPilot.worldEpoch(world) == null) return false;
         synchronized (LOCK) {
-            if (SHOTS.containsKey(shot)) return transfer(shot, entity, tick);
-            if (world == null || entity == null || shot <= 0L || generation <= 0 || !DsLearnGuide.supported(source)
+            if (SHOTS.containsKey(shot)) {
+                DsLearnContract existing = contract(shot);
+                // Rejoining the same saved body is allowed. A numeric ID collision must not steal a new shot.
+                return belongs(world, shot) && shot(entity) == shot && existing != null
+                        && existing.source.equals(source) && existing.target == target && existing.team == team
+                        && existing.generation == generation && existing.provider.equals(provider)
+                        && transfer(shot, entity, tick);
+            }
+            if (world == null || entity == null || shot <= 0L || generation <= 0 || !DsLearnGuide.known(source)
                     || !DsLearnContract.safe(provider) || team <= 0L || ALL.size() >= DsLearnBudget.MAX_RETAINED_EPISODES) return false;
             DsLearnEpisode ep = DsLearnEpisode.open(team, generation);
             ep.world = world;
@@ -315,6 +384,7 @@ public final class DsLearnTrace {
     }
 
     public static boolean adopt(Object world, DsLearnEpisode loaded, long shot, java.util.UUID entity, long tick) {
+        if (DsLearnPilot.worldEpoch(world) == null) return false;
         synchronized (LOCK) {
             if (world == null || loaded == null || entity == null || SHOTS.containsKey(shot) || ALL.containsKey(loaded.id)) return false;
             DsLearnContract contract = loaded.contracts.get(shot);
@@ -333,16 +403,29 @@ public final class DsLearnTrace {
     }
 
     public static boolean note(long shot, String victim, double applied, boolean killed, boolean friendly, long tick) {
+        return noteEffect(shot, victim, "HEALTH", applied, killed, friendly, tick);
+    }
+
+    public static boolean noteEffect(long shot, String victim, String unit, double applied, boolean killed, boolean friendly, long tick) {
         synchronized (LOCK) {
             DsLearnEpisode ep = SHOTS.get(shot);
             Long born = ep == null ? null : ep.shotTicks.get(shot);
             if (ep == null || victim == null || victim.isBlank() || born == null || tick < born || !credible(killed ? DsLearnKind.KILL : DsLearnKind.HIT, applied)) return false;
+            if (victim.length() > 80 || !("HEALTH".equals(unit) || "BLOCKS".equals(unit) || "MASS_FRACTION".equals(unit))) return false;
             if (!ep.accepts(tick)) { ep.late++; return false; }
-            if (ep.outcomes.get(shot) != DsLearnKind.UNKNOWN) return false;
+            DsLearnKind previous = ep.outcomes.get(shot);
+            if (previous != DsLearnKind.UNKNOWN && !(previous == DsLearnKind.HIT && (killed || friendly))) return false;
             Pend pend = PENDING.get(shot);
-            if (pend != null && pend.tick == tick && pend.victim.equals(victim) && pend.kill == killed && pend.friendly == friendly) return false;
+            if (pend != null && pend.tick == tick && pend.victim.equals(victim) && pend.unit.equals(unit) && pend.kill == killed
+                    && pend.friendly == friendly && pend.applied >= applied) return false;
+            if (pend != null && (!pend.victim.equals(victim) || !pend.unit.equals(unit))) {
+                // Never combine victim A's death with victim B's identity. Keep the strongest exact receipt.
+                if (pend.friendly || !friendly && (pend.kill || !killed
+                        && (!pend.unit.equals(unit) || pend.applied >= applied))) { ep.effectDrops++; return false; }
+                pend = null;
+            }
             if (pend == null) pend = new Pend();
-            pend.victim = victim; pend.applied = Math.max(pend.applied, applied); pend.kill |= killed; pend.friendly |= friendly; pend.tick = tick;
+            pend.victim = victim; pend.unit = unit; pend.applied = Math.max(pend.applied, applied); pend.kill |= killed; pend.friendly |= friendly; pend.tick = tick;
             PENDING.put(shot, pend);
             return true;
         }
@@ -356,15 +439,23 @@ public final class DsLearnTrace {
                 DsLearnEpisode ep = SHOTS.get(entry.getKey());
                 if (ep == null || ep.world != world || entry.getValue().tick > tick) continue;
                 Pend pend = entry.getValue(); it.remove();
+                Map<String, Long> victims = VICTIMS.computeIfAbsent(world, unused -> new java.util.HashMap<>());
                 DsLearnKind kind = pend.friendly ? DsLearnKind.FRIENDLY : pend.kill ? DsLearnKind.KILL : DsLearnKind.HIT;
                 if (pend.kill && !pend.friendly) {
-                    Long earlier = VICTIMS.get(pend.victim);
+                    Long earlier = victims.get(pend.victim);
                     if (earlier != null && earlier != entry.getKey() && SHOTS.get(earlier) != null
                             && SHOTS.get(earlier).outcomes.get(earlier) == DsLearnKind.UNKNOWN)
                         commit(earlier, DsLearnKind.ASSIST, pend.applied, tick);
+                    if (earlier != null && earlier != entry.getKey() && outcome(earlier) == DsLearnKind.KILL)
+                        kind = DsLearnKind.ASSIST;
                 }
                 commit(entry.getKey(), kind, pend.applied, tick);
-                if (kind == DsLearnKind.HIT || kind == DsLearnKind.KILL) VICTIMS.put(pend.victim, entry.getKey());
+                if (ep.effects.containsKey(entry.getKey()) || ep.effects.size() < 32)
+                    ep.effects.put(entry.getKey(), new DsShotEffect(pend.victim, pend.unit, pend.applied, pend.tick, pend.kill));
+                else ep.effectDrops++;
+                Long prior = victims.get(pend.victim);
+                if ((kind == DsLearnKind.HIT || kind == DsLearnKind.KILL)
+                        && (prior == null || outcome(prior) != DsLearnKind.KILL)) victims.put(pend.victim, entry.getKey());
             }
         }
     }
@@ -382,12 +473,14 @@ public final class DsLearnTrace {
 
     private static void commit(long shot, DsLearnKind kind, double applied, long tick) {
         DsLearnEpisode ep = SHOTS.get(shot);
-        if (ep == null || ep.outcomes.get(shot) != DsLearnKind.UNKNOWN || !ep.accepts(tick)) {
+        DsLearnKind previous = ep == null ? null : ep.outcomes.get(shot);
+        boolean upgrade = previous == DsLearnKind.HIT && (kind == DsLearnKind.KILL || kind == DsLearnKind.FRIENDLY);
+        if (ep == null || previous != DsLearnKind.UNKNOWN && !upgrade || !ep.accepts(tick)) {
             if (ep != null && !ep.accepts(tick)) ep.late++;
             return;
         }
         double part = DsLearnReward.contribution(kind, applied, rangeOf(ep, shot), false);
-        if (kind == DsLearnKind.KILL && part > 0) ep.kills = Math.min(1, ep.kills + 1);
+        if (kind == DsLearnKind.KILL) ep.kills = Math.min(DsLearnBudget.MAX_EPISODE_SHOTS, ep.kills + 1);
         else if (part > 0) ep.damageCredit = Math.min(DsLearnReward.DAMAGE_CAP, ep.damageCredit + part);
         ep.outcomes.put(shot, kind);
         if (ep.dropped.containsKey(shot)) ep.dropped.put(shot, kind);
@@ -399,5 +492,5 @@ public final class DsLearnTrace {
         DsLearnLease lease; long tick; DsLearnObs obs; DsRuleDecision decision; int bound; long first;
         final java.util.ArrayList<Long> ids = new java.util.ArrayList<>();
     }
-    private static final class Pend { String victim = ""; double applied; boolean kill, friendly; long tick; }
+    private static final class Pend { String victim = "", unit = "HEALTH"; double applied; boolean kill, friendly; long tick; }
 }

@@ -61,15 +61,18 @@ public final class DsJointSense {
 			if (TacticalWing.team(level, other.id()) != team) {
 				continue;
 			}
+            DsSituationSnapshot their = DsJointTasks.sharedPicture(level, selfId, other.id());
+            boolean visual = own.distanceToSqr(other.pos()) <= DsJointLogic.VISUAL_RANGE * DsJointLogic.VISUAL_RANGE
+                    && CiwsVsTargeting.clearLos(level, own, other.pos(), selfId, other.id());
+            if (their == null && !visual) continue;
 			mates++;
 			ids.add(other.id());
 			double dist = own.distanceTo(other.pos());
 			if (!Double.isFinite(nearest) || dist < nearest) {
 				nearest = dist;
 			}
-			DsSituationSnapshot their = DsV2Bindings.situation(other.id());
-			if (their != null && ((their.air != null && their.air.usable(their.dimension, their.gameTime))
-					|| (their.ground != null && their.ground.usable(their.dimension, their.gameTime)))) {
+			if (their != null && ((their.air != null && their.air.usable(their.dimension, now))
+					|| (their.ground != null && their.ground.usable(their.dimension, now)))) {
 				engaged = true;
 			}
 		}
@@ -94,6 +97,8 @@ public final class DsJointSense {
 			}
 			boolean los = dist <= DsJointLogic.VISUAL_RANGE
 					&& CiwsVsTargeting.clearLos(level, own, ep, selfId, other.id());
+			// A held id or localized radiation cue does not reveal the enemy's true nose orientation.
+            if (!los) continue;
 			if (!DsJointLogic.known(holds(snap, other.id(), now), rwrLocalized(snap, other.id()), dist, los)) {
 				DsTailHold.update(selfId, other.id(), false, now);
 				continue;

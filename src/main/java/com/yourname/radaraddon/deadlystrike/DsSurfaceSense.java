@@ -26,20 +26,25 @@ public final class DsSurfaceSense {
 			if (picked > 0L) {
 				for (VsShipCache.CachedShip other : VsShipCache.all(level)) {
 					if (other == null || other.id() != picked || other.pos() == null) continue;
+					if (self.pos().distanceTo(other.pos()) > com.yourname.radaraddon.ai.acm.AcmPerception.VISUAL_RANGE
+                            || !com.yourname.radaraddon.ai.acm.AcmSense.clearLos(level, self.pos(), other.pos(), self.id(), other.id())) continue;
 					nearest = other;
 					best = self.pos().distanceToSqr(other.pos());
 					break;
 				}
 			}
 		}
-		DsTargetRef ground = nearest == null ? null
+        boolean airborne = nearest != null && DsContactKind.air(DsContactKind.of(level, self.id(), nearest.id(),
+                VS2ReflectionHelper.getLoadedShipById(level, nearest.id()), nearest.pos(), 0));
+		DsTargetRef ground = nearest == null || airborne ? null
 				: new DsTargetRef(dim, "SURFACE", "g" + nearest.id(), now, true, false);
+        DsTargetRef air = nearest == null || !airborne ? null : new DsTargetRef(dim, "AIR", Long.toString(nearest.id()), now, true, false);
 		double range = nearest == null ? Double.NaN : Math.sqrt(best);
 		double ax = nearest == null ? Double.NaN : nearest.pos().x;
 		double ay = nearest == null ? Double.NaN : nearest.pos().y;
 		double az = nearest == null ? Double.NaN : nearest.pos().z;
 		double altitude = self == null || self.pos() == null ? Double.NaN : self.pos().y;
-		DsSituationSnapshot snap = new DsSituationSnapshot(now, dim, ground, null, false, false, false, false, false,
+		DsSituationSnapshot snap = new DsSituationSnapshot(now, dim, ground, air, false, false, false, false, false,
 				Integer.MIN_VALUE, ax, ay, az, false, range, altitude, false, false);
 		if (level == null || self == null) {
 			return snap;
@@ -52,8 +57,8 @@ public final class DsSurfaceSense {
 				: com.yourname.radaraddon.ai.AiRwrSense.sense(level, self.id(), own, Vec3.ZERO, now);
 		int rwrCode = rwr.kind() == com.yourname.radaraddon.ai.AiRwrKind.FCR ? 2
 				: rwr.kind() == com.yourname.radaraddon.ai.AiRwrKind.SEARCH ? 1 : 0;
-		snap = new DsSituationSnapshot(now, dim, ground, null, false, false, false, false, false,
-				Integer.MIN_VALUE, ax, ay, az, false, range, altitude, false, false,
+		snap = new DsSituationSnapshot(now, dim, ground, air, false, false, false, false, false,
+				Integer.MIN_VALUE, ax, ay, az, rwr.inboundMissile(), range, altitude, false, false,
 				rwr.threatLevel(), rwrCode, rwr.sector8(), rwr.localized(), rwr.emitterShipId());
 		snap = snap.withJoint(DsJointSense.picture(level, self.id(), body, own, nose, now, snap));
 		double rel = Double.NaN;

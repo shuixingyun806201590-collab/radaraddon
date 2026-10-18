@@ -64,6 +64,11 @@ public final class RcwsGuns {
     public static Vec3 strikeLiving(ServerLevel level, Vec3 from, Vec3 to, @Nullable Entity owner,
                                     @Nullable java.util.UUID ownerId, float damage,
                                     java.util.List<LivingEntity> living) {
+        return strikeLiving(level, from, to, owner, ownerId, damage, living, 0L);
+    }
+
+    public static Vec3 strikeLiving(ServerLevel level, Vec3 from, Vec3 to, @Nullable Entity owner,
+            @Nullable java.util.UUID ownerId, float damage, java.util.List<LivingEntity> living, long shot) {
         if (level == null || from == null || to == null || living == null) return null;
         if (from.distanceToSqr(to) < 1.0E-4) return null;
         LivingEntity best = null;
@@ -86,7 +91,7 @@ public final class RcwsGuns {
         DamageSource src = owner instanceof Player player
                 ? level.damageSources().playerAttack(player)
                 : level.damageSources().explosion(null, null);
-        best.hurt(src, damage);
+        com.yourname.radaraddon.deadlystrike.DsHurtReceipts.hurtWithShot(shot, best, src, damage);
         return bestAt;
     }
 

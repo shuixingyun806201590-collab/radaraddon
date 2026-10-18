@@ -60,6 +60,7 @@ public final class RcwsShellFlight {
         shell.inBand = round.inBand;
         shell.best = round.best;
         shell.age = round.age;
+        shell.learnShot = round.learnShot;
         return shell;
     }
 
@@ -108,7 +109,8 @@ public final class RcwsShellFlight {
         Vec3 at = hit.location();
         if (hit.kind() == WorldShipRayKind.SHIP && hit.shipId() > 0L && hit.shipId() != shell.ownShip) {
             boolean aircraft = TaovAllyIff.isAircraft(level, hit.shipId());
-            AiCombatMass.onCiwsHit(level, hit.shipId(), aircraft);
+            double applied = AiCombatMass.onCiwsHitApplied(level, hit.shipId(), aircraft);
+            com.yourname.radaraddon.deadlystrike.DsLearnHits.ship(level, shell.learnShot, hit.shipId(), applied, false);
         }
         BlockPos pos = hit.blockPos() != null ? hit.blockPos() : BlockPos.containing(at);
         if (level.isLoaded(pos)) {
@@ -137,7 +139,8 @@ public final class RcwsShellFlight {
             aircraft = TaovAllyIff.isAircraft(level, ship.id());
         }
         if (shipId > 0L && shipDist <= ARM + 0.6) {
-            AiCombatMass.onCiwsHit(level, shipId, aircraft);
+            double applied = AiCombatMass.onCiwsHitApplied(level, shipId, aircraft);
+            com.yourname.radaraddon.deadlystrike.DsLearnHits.ship(level, shell.learnShot, shipId, applied, false);
         }
         hurtNear(level, shell, at, 3.2, 9.0F);
         level.playSound(null, at.x, at.y, at.z, SoundEvents.GENERIC_EXPLODE, SoundSource.BLOCKS, 0.7F, 1.15F);
@@ -151,7 +154,8 @@ public final class RcwsShellFlight {
             double d = Math.sqrt(living.getBoundingBox().distanceToSqr(at));
             if (d > radius) continue;
             float scale = (float) (1.0 - d / radius);
-            living.hurt(level.damageSources().explosion(null, null), Math.max(2.0F, damage * scale));
+            com.yourname.radaraddon.deadlystrike.DsHurtReceipts.hurtWithShot(shell.learnShot, living,
+                    level.damageSources().explosion(null, null), Math.max(2.0F, damage * scale));
         }
     }
 

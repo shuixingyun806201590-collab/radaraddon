@@ -27,6 +27,7 @@ import com.yourname.radaraddon.bread.procedures.McreatorArrow;
 
 public class Mixed_glide_bomb_rack_goProcedure {
 	public static void execute(LevelAccessor world, double x, double y, double z) {
+        if (!(world instanceof ServerLevel live) || !com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(live)) return;
 		BlockPos rackPos = BlockPos.containing(x, y, z);
 		// 航弹实体生成后由 WeaponFlightChunkSupport 挂临时票。
 		RackLaunchSpawn launch = RackVsLaunch.resolveBombDrop(world, x, y, z);
@@ -42,7 +43,7 @@ public class Mixed_glide_bomb_rack_goProcedure {
 			Projectile _entityToSpawn = McreatorArrow.of(new GlidebombtansheEntity(MianbaosModernwarfareModEntities.GLIDEBOMBTANSHE.get(), projectileLevel), 20, 5);
 			_entityToSpawn.setPos(launch.x(), launch.y(), launch.z());
 			RackVsLaunch.tagBombDrop(_entityToSpawn, projectileLevel, rackPos, launch);
-			projectileLevel.addFreshEntity(_entityToSpawn);
+			if (!projectileLevel.addFreshEntity(_entityToSpawn)) return;
 			spawned = _entityToSpawn;
 		}
 		Glide_bomb_goProcedure.stampGps(world, rackPos, spawned);

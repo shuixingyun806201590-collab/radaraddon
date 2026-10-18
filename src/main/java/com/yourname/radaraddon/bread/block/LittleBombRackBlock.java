@@ -121,7 +121,9 @@ public class LittleBombRackBlock extends Block {
 			Projectile spawned = McreatorArrow.of(new LittlebombEntity(MianbaosModernwarfareModEntities.LITTLEBOMB.get(), sl), 20, 5);
 			spawned.setPos(launch.x(), launch.y(), launch.z());
 			RackVsLaunch.tagBombDrop(spawned, sl, pos, launch);
-			sl.addFreshEntity(spawned);
+			if (!sl.addFreshEntity(spawned)) return false;
+		} else {
+			return false;
 		}
 		world.setBlock(pos, MountableWeaponRack.copyFacing(current, MianbaosModernwarfareModBlocks.RACK.get().defaultBlockState()), 3);
 		return true;

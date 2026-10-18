@@ -50,8 +50,15 @@ public class AesaArrayBlockEntity extends BlockEntity implements GeoBlockEntity 
     private boolean twsWiggle = true;
 
     public AesaArrayBlockEntity(BlockPos pos, BlockState state) {
-        super(RadarAddonMod.AESA_ARRAY_ENTITY.get(), pos, state);
+        this(RadarAddonMod.AESA_ARRAY_ENTITY.get(), pos, state);
     }
+
+    protected AesaArrayBlockEntity(net.minecraft.world.level.block.entity.BlockEntityType<?> type, BlockPos pos, BlockState state) {
+        super(type, pos, state);
+    }
+
+    /** Fixed installations can withdraw a folded or disabled antenna from the directory. */
+    public boolean isAntennaAvailable() { return true; }
 
     public static void tick(Level level, BlockPos pos, BlockState state, AesaArrayBlockEntity be) {
         if (level.isClientSide) {

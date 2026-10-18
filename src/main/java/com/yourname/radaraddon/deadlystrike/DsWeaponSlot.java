@@ -11,12 +11,19 @@ public final class DsWeaponSlot {
 	public final BlockPos pos;
 	public final int rackKind;
 	public final boolean loaded;
+	/** -1 means unknown; it never means unlimited ammunition. */
+	public final int ammunition;
 
 	public DsWeaponSlot(DsWeaponChannel channel, BlockPos pos, int rackKind, boolean loaded) {
+		this(channel, pos, rackKind, loaded, -1);
+	}
+
+	public DsWeaponSlot(DsWeaponChannel channel, BlockPos pos, int rackKind, boolean loaded, int ammunition) {
 		this.channel = channel;
 		this.pos = pos.immutable();
 		this.rackKind = rackKind;
-		this.loaded = loaded;
+		this.ammunition = Math.max(-1, ammunition);
+		this.loaded = loaded && ammunition != 0;
 	}
 
 	public boolean airToAir() {
@@ -30,6 +37,8 @@ public final class DsWeaponSlot {
 	public boolean farAam() {
 		return rackKind == 14 || rackKind == 17 || rackKind == 20;
 	}
+
+    public boolean surfaceStrike() { return rackKind == 10 || rackKind == 11; }
 
 	public boolean samLike() {
 		return rackKind == 10 || rackKind == 11 || rackKind == 12 || rackKind == 21;
@@ -67,4 +76,6 @@ public final class DsWeaponSlot {
 
 	public static final int KIND_TORPEDO = 50;
 	public static final int KIND_MINE_RAIL = 51;
+    public static final int KIND_SMOKE = 52;
+    public boolean smoke() { return rackKind == KIND_SMOKE; }
 }

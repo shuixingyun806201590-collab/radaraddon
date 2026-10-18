@@ -1,13 +1,18 @@
 package com.yourname.radaraddon.mixin.taov;
 
 import com.verr1.taov.foundation.ai.context.air.IAirParamsContext;
+import com.verr1.taov.foundation.vs.IPhysObject;
 import com.verr1.taov.foundation.vs.attachments.AIAirForceInducer;
+import com.verr1.taov.foundation.vs.contexts.LogicalAir;
 import org.joml.Quaterniondc;
 import org.joml.Vector3dc;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.valkyrienskies.core.api.ships.properties.ShipTransform;
 
 import java.lang.reflect.Method;
 
@@ -24,6 +29,10 @@ public abstract class MixinAIAirHoverYaw {
     private static Method radar$any;
     @Unique
     private static Method radar$note;
+    @Unique
+    private static Method radar$emit;
+    @Unique
+    private static Method radar$emitThrottled;
 
     @Redirect(
             method = "aiAirControlLinear",
@@ -53,6 +62,74 @@ public abstract class MixinAIAirHoverYaw {
         return used;
     }
 
+    // #region agent log
+    @Inject(method = "aiAirCrash", at = @At("HEAD"), remap = false, require = 0)
+    private static void radar$enterCrash(IPhysObject obj, LogicalAir air, CallbackInfo ci) {
+        radar$snapshot("A", "AIAirForceInducer.aiAirCrash", "enter-crash", obj, 4, 8);
+    }
+
+    @Inject(method = "aiAirControlLinear", at = @At("HEAD"), remap = false, require = 0)
+    private static void radar$enterControl(IPhysObject obj, LogicalAir air, CallbackInfo ci) {
+        if (radar$looksBroken(obj)) {
+            radar$snapshot("A", "AIAirForceInducer.aiAirControlLinear", "enter-control", obj, 6, 20);
+        }
+    }
+
+    // #endregion
+
+    @Unique
+    private static boolean radar$looksBroken(IPhysObject obj) {
+        if (obj == null) {
+            return false;
+        }
+        try {
+            if (obj.getMass() < 12000.0) {
+                return true;
+            }
+            Vector3dc vel = obj.getVelocity();
+            if (vel != null && vel.lengthSquared() > 6400.0) {
+                return true;
+            }
+            ShipTransform tf = obj.getTransform();
+            Vector3dc p = tf == null ? null : tf.getPositionInWorld();
+            return p != null && (Math.abs(p.x()) > 8000.0 || Math.abs(p.y()) > 2000.0 || Math.abs(p.z()) > 8000.0
+                    || !Double.isFinite(p.x()) || !Double.isFinite(p.y()) || !Double.isFinite(p.z()));
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    @Unique
+    private static void radar$snapshot(String hyp, String loc, String msg, IPhysObject obj, int keep, int every) {
+        try {
+            long id = obj == null ? 0L : obj.getId();
+            double mass = obj == null ? 0.0 : obj.getMass();
+            Vector3dc vel = obj == null ? null : obj.getVelocity();
+            ShipTransform tf = obj == null ? null : obj.getTransform();
+            Vector3dc p = tf == null ? null : tf.getPositionInWorld();
+            radar$probeThrottled("snap-" + msg + "-" + id, keep, every, hyp, loc, msg,
+                    "{\"id\":" + id + ",\"mass\":" + mass
+                            + ",\"x\":" + (p == null ? 0 : p.x())
+                            + ",\"y\":" + (p == null ? 0 : p.y())
+                            + ",\"z\":" + (p == null ? 0 : p.z())
+                            + ",\"vx\":" + (vel == null ? 0 : vel.x())
+                            + ",\"vy\":" + (vel == null ? 0 : vel.y())
+                            + ",\"vz\":" + (vel == null ? 0 : vel.z()) + "}");
+        } catch (Throwable ignored) {
+        }
+    }
+
+    @Unique
+    private static void radar$probeThrottled(String key, int keep, int every, String hyp, String loc, String msg, String data) {
+        try {
+            radar$resolve();
+            if (radar$emitThrottled != null) {
+                radar$emitThrottled.invoke(null, key, keep, every, hyp, loc, msg, data);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
     @Unique
     private static void radar$resolve() {
         if (radar$resolved) {
@@ -63,6 +140,13 @@ public abstract class MixinAIAirHoverYaw {
             Class<?> clz = Class.forName("com.yourname.radaraddon.ship.HeliAirHover", true, radar$cl());
             radar$any = clz.getMethod("anyLive");
             radar$note = clz.getMethod("noteOmega", double.class, double.class);
+        } catch (Throwable ignored) {
+        }
+        try {
+            Class<?> probe = Class.forName("com.yourname.radaraddon.debug.SessionCrashProbe", true, radar$cl());
+            radar$emit = probe.getMethod("emit", String.class, String.class, String.class, String.class);
+            radar$emitThrottled = probe.getMethod("emitThrottled", String.class, int.class, int.class,
+                    String.class, String.class, String.class, String.class);
         } catch (Throwable ignored) {
         }
     }

@@ -1,0 +1,17 @@
+{
+  "parent": "radaraddon:block/pbk500_rack",
+  "display": {
+    "gui": {
+      "rotation": [
+        25,
+        135,
+        0
+      ],
+      "scale": [
+        0.4,
+        0.4,
+        0.4
+      ]
+    }
+  }
+}

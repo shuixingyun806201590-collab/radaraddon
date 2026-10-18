@@ -74,8 +74,7 @@ public class CloseMissileexplodeProcedure {
 				float s = 0f;
 				if (_world != null && _ray != null && world instanceof ServerLevel _fxSeen) s = com.yourname.radaraddon.destruction.LegacyBlastShield.seen(_fxSeen, _ray, entityiterator);
 				if (s > 0f) {
-					entityiterator.hurt(new DamageSource(world.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(DamageTypes.EXPLOSION)), (float) com.yourname.radaraddon.destruction.LegacyBlastShield.scale(90, s));
-					com.yourname.radaraddon.deadlystrike.DsLearnHits.blast(immediatesourceentity, entityiterator, com.yourname.radaraddon.destruction.LegacyBlastShield.scale(90.0, s), !entityiterator.isAlive());
+					com.yourname.radaraddon.deadlystrike.DsHurtReceipts.hurtWithSource(immediatesourceentity, entityiterator, new DamageSource(world.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(DamageTypes.EXPLOSION)), (float) com.yourname.radaraddon.destruction.LegacyBlastShield.scale(90, s));
 				}
 				if (entityiterator instanceof Player || entityiterator instanceof ServerPlayer) {
 					{

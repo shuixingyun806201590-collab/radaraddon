@@ -1,0 +1,12 @@
+{
+  "runtime": "NOT_RUN",
+  "checks": {
+    "pbk500_game_geometry_matches_bb": 202,
+    "spbe_k_game_geometry_matches_bb": 21,
+    "rack_exact_stock_cubes_and_payload_orientation": true,
+    "four_editable_models_animation_transforms": true,
+    "unchanged_bread_26_sprite_frames": 190,
+    "gif_decoded_frames": 61,
+    "mp4_complete_decode": true
+  }
+}

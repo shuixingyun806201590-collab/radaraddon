@@ -4,6 +4,8 @@
 疑难/反复问题先查[技术卡](tech/INDEX.md)的不变量与无效试法。
 
 ## 高频定位
+- `阵面朝向 收放卡住 BB动画 倾斜拼接` → [可动阵面](lessons/fixed-array-modeling.md)；生产类替身/资源已验，游戏待验。
+- `实物弹药 实扣伤害 断链补位` → [R2武器事实](lessons/ds-weapon-facts.md)；生产替身回归通过；游戏待验。
 - `远距尾烟 硬色带 余烟` → [尾烟柔边](lessons/missile-far-trail.md)；游戏待验。
 - `模型透明 壳体缺面 负缩放 开盖悬空 玛瑙开翼 鱼叉挂架 多方块 红石不发射 无锁/锁定坠地 垂发不转弯 180翻转 黑影` → [模型渲染与占位](lessons/fleet-model-rendering.md)；10-16 替身过，游戏待验。
 - `半球坑 480 限额 船心补炸 穿甲方洞 核爆拉块 接触存档 INDEX guard` → [统一破坏边界](lessons/weapon-destruction.md)；2026-10-15 C4 审查返修替身通过，游戏待验。
@@ -37,7 +39,7 @@
 ## 维护
 - 未验证假设留任务卡；保留反例、失败尝试与版本范围，不把“编译通过”写成“运行已修”。
 - 仅普适且重要的约束进入 AGENTS，其余留这里；单条目标 ≤3 KiB，索引 ≤6 KiB。
-- 归档不删除证据；每条能回答“下次怎样少走弯路、怎样确认没有复发”。
+- 归档保留证据与复发判据。
 - `吊舱手感 甩鼠标丢输入 跟踪跳动 视场跟玩家FOV 热像剪纸` → [吊舱手感](lessons/eo-tgp-feel.md)；2026-10-14 源码/纯函数通过，游戏待验。
 - `吊舱稳像 准星漂 狂按F 丢锁 天顶天底狂转` → [吊舱稳像/跟踪/过顶](lessons/eo-gimbal-stab-track.md)；2026-10-14 纯函数/生产类替身通过，游戏待验。
 - [导弹打船不破坏方块（船坞坐标爆心）；薄 copycat 外壳不破](lessons/destruction-ship-coords.md)
@@ -45,3 +47,4 @@
 
 - `AcmPromotion 跨代高分 发布失败` → [配对晋级](lessons/acm-promotion-validation.md)；源码/入口回归通过，游戏待验。
 - `KrunchVoxelLifetime 超时 并发计数` → [TK-ACM](tech/TK-ACM-native-lifetime.md)；源码反例已验，游戏待验。
+- 常规冲击环/水雾/纯展示 → [接线与介质](lessons/conventional-shockwave.md)。

@@ -361,6 +361,11 @@ public final class TorpedoOps {
 		if (!sl.addFreshEntity(arrow)) {
 			return false;
 		}
+        long aiHost = com.yourname.radaraddon.deadlystrike.DsLaunchContext.aiHost();
+        if (aiHost > 0L) {
+            long shot = com.yourname.radaraddon.deadlystrike.DsShotReceipts.admitted(sl, aiHost, 0L, arrow.getUUID(), "torpedo");
+            com.yourname.radaraddon.deadlystrike.DsLearnHits.stamp(arrow, shot);
+        }
 		if (!air) TorpedoAcousticIndex.publish(arrow, BreadMissileVsSafety.launchShipId(arrow));
 		return true;
 	}
@@ -561,7 +566,7 @@ public final class TorpedoOps {
 		return -1;
 	}
 
-	private static int countAmmo(HighexplosiveguidedtorpedoblockBlockEntity be) {
+	public static int countAmmo(HighexplosiveguidedtorpedoblockBlockEntity be) {
 		int n = 0;
 		for (int i = 0; i < be.getContainerSize(); i++) {
 			ItemStack slot = be.getItem(i);

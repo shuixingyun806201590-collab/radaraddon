@@ -7,6 +7,7 @@
     "plugin": "com.yourname.radaraddon.mixin.RadarMixinPlugin",
     "mixins": [
         "MixinDestructionBlockRevision",
+        "MixinLivingAppliedDamage",
         "MixinDestructionParticles",
         "cbc.MixinOwnCannonDestruction",
         "taov.MixinAIBigCannonTargeting",

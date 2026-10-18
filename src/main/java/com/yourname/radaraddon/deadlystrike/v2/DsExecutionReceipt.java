@@ -14,14 +14,14 @@ public final class DsExecutionReceipt {
 	}
 
 	public static DsExecutionReceipt fired(DsActionProposal p, int n) {
-		return new DsExecutionReceipt(p.proposalId, n > 0 ? DsReceiptKind.FIRED : DsReceiptKind.FAILED, n, "");
+		return new DsExecutionReceipt(p == null ? "" : p.proposalId, n > 0 ? DsReceiptKind.FIRED : DsReceiptKind.FAILED, n, "");
 	}
 
 	public static DsExecutionReceipt accepted(DsActionProposal p) {
-		return new DsExecutionReceipt(p.proposalId, DsReceiptKind.ACCEPTED, 0, "");
+		return new DsExecutionReceipt(p == null ? "" : p.proposalId, DsReceiptKind.ACCEPTED, 0, "");
 	}
 
 	public static DsExecutionReceipt blocked(DsActionProposal p, String why) {
-		return new DsExecutionReceipt(p.proposalId, DsReceiptKind.BLOCKED, 0, why);
+		return new DsExecutionReceipt(p == null ? "" : p.proposalId, DsReceiptKind.BLOCKED, 0, why);
 	}
 }

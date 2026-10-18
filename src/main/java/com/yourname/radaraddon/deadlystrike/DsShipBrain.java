@@ -68,6 +68,7 @@ public final class DsShipBrain {
 		if (load.hasAirBrain || BvrAirGhost.isPiloted(id)) {
 			return;
 		}
+        if (DsJointTasks.tickSurface(level, ship)) return;
 		com.yourname.radaraddon.deadlystrike.v2.DsV2Bindings.poll(id);
 		if (com.yourname.radaraddon.deadlystrike.v2.DsV2Bindings.engaged(id)) {
 			com.yourname.radaraddon.deadlystrike.v2.DsBrainRuntime runtime =
@@ -75,7 +76,8 @@ public final class DsShipBrain {
 			if (runtime != null) {
 				DsMountMemory.ensure(level, id);
 				com.yourname.radaraddon.deadlystrike.v2.DsUnitController.tick(id, runtime,
-						DsSurfaceSense.of(level, ship), new DsSurfaceDriver(level, id));
+						DsSurfaceSense.of(level, ship), DsDecisionAudit.wrap(level, id, runtime.compiled.contentHash,
+								new DsSurfaceDriver(level, id)));
 				DsMountMemory.store(level, id);
 			}
 			return;
@@ -89,7 +91,8 @@ public final class DsShipBrain {
 				if (runtime != null) {
 					DsMountMemory.ensure(level, id);
 					com.yourname.radaraddon.deadlystrike.v2.DsUnitController.tick(id, runtime,
-							DsSurfaceSense.of(level, ship), new DsSurfaceDriver(level, id));
+							DsSurfaceSense.of(level, ship), DsDecisionAudit.wrap(level, id, runtime.compiled.contentHash,
+									new DsSurfaceDriver(level, id)));
 					DsMountMemory.store(level, id);
 				}
 			}

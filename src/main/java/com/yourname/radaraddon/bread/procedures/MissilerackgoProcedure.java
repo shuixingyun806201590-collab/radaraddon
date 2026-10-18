@@ -32,6 +32,7 @@ import com.yourname.radaraddon.bread.procedures.McreatorArrow;
 
 public class MissilerackgoProcedure {
 	public static void execute(LevelAccessor world, double x, double y, double z) {
+        if (!(world instanceof ServerLevel live) || !com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(live)) return;
 		double fromZ = 0;
 		double fromX = 0;
 		double fromY = 0;
@@ -52,7 +53,7 @@ public class MissilerackgoProcedure {
 			_entityToSpawn.setPos(fromX, fromY, fromZ);
 			_entityToSpawn.shoot(launch.dx(), launch.dy(), launch.dz(), 1, 0);
 			RackVsLaunch.stampShipVelocityBeforeSpawn(_entityToSpawn, projectileLevel, BlockPos.containing(x, y, z));
-			projectileLevel.addFreshEntity(_entityToSpawn);
+			if (!projectileLevel.addFreshEntity(_entityToSpawn)) return;
 		}
 		if (!world.isClientSide()) {
 			BlockPos _bp = BlockPos.containing(x, y, z);

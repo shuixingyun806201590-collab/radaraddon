@@ -66,6 +66,7 @@ public final class DsLearnLog {
             ep.drops=(int)number(root,"drops",0,Integer.MAX_VALUE);ep.late=(int)number(root,"late",0,Integer.MAX_VALUE);
             ep.sealTick=number(root,"sealTick",-1,Long.MAX_VALUE);ep.settleUntil=number(root,"settleUntil",-1,Long.MAX_VALUE);
             ep.damageCredit=decimal(root,"damageCredit");ep.kills=(int)number(root,"kills",0,DsLearnBudget.MAX_EPISODE_SHOTS);
+            if(root.containsKey("effectDrops"))ep.effectDrops=(int)number(root,"effectDrops",0,Integer.MAX_VALUE);
             ep.truth=decimal(root,"truth");
             if(!Double.isFinite(ep.damageCredit)||ep.damageCredit<0||ep.damageCredit>DsLearnReward.DAMAGE_CAP
                     ||(ep.frozen&&!ep.sealed)||(ep.sealed&&(ep.sealTick<0||ep.settleUntil<ep.sealTick)))throw new IllegalArgumentException("state");
@@ -86,6 +87,13 @@ public final class DsLearnLog {
                 DsLearnKind outcome=DsLearnKind.valueOf(string(r,"outcome"));
                 if(ep.outcomes.putIfAbsent(id,outcome)!=null)throw new IllegalArgumentException("duplicate shot");
                 ep.shotTicks.put(id,tick);
+                if(r.containsKey("effect")) {
+                    Map<?,?> effect=map(required(r,"effect"));
+                    number(effect,"version",1,1);
+                    if(ep.effects.size()>=32)throw new IllegalArgumentException("effect budget");
+                    ep.effects.put(id,new DsShotEffect(string(effect,"victim"),string(effect,"unit"),
+                            decimal(effect,"applied"),number(effect,"tick",tick,Long.MAX_VALUE),flag(effect,"killed")));
+                }
                 if(r.containsKey("source")) {
                     String guide=string(r,"source"); if(!DsLearnGuide.known(guide))throw new IllegalArgumentException("source");
                     long target=r.containsKey("target")?number(r,"target",0,Long.MAX_VALUE):0L;
@@ -100,11 +108,30 @@ public final class DsLearnLog {
                     if(row.tick!=tick||(id==row.shotId&&row.outcome!=outcome))throw new IllegalArgumentException("shot mismatch");
                     ep.byShot.put(id,row);found=true;break;
                 }
-                if(!found) { if(!ep.truncated)throw new IllegalArgumentException("orphan shot");ep.dropped.put(id,outcome); }
+                if(!found && outcome!=DsLearnKind.REJECT) { if(!ep.truncated)throw new IllegalArgumentException("orphan shot");ep.dropped.put(id,outcome); }
             }
             for(var row:ep.rows)if(row.spawned>0&&!ep.truncated) {
                 if(row.spawned>DsLearnBudget.MAX_SHOTS_PER_RECEIPT||row.shotId<=0)throw new IllegalArgumentException("missing shots");
                 for(int i=0;i<row.spawned;i++)if(!ep.outcomes.containsKey(row.shotId+i))throw new IllegalArgumentException("missing shot");
+            }
+            if (root.containsKey("auditVersion")) {
+                number(root,"auditVersion",1,1);
+                ep.auditDrops=(int)number(root,"auditDrops",0,Integer.MAX_VALUE);
+                long previous=-1;
+                for(Object item:list(root,"audit",8)) {
+                    Map<?,?> r=map(item);
+                    long tick=number(r,"tick",0,Long.MAX_VALUE);
+                    if(tick<=previous)throw new IllegalArgumentException("audit order");
+                    previous=tick;
+                    Map<String,String> facts=new LinkedHashMap<>();
+                    for(var entry:map(required(r,"facts")).entrySet()) {
+                        if(!(entry.getKey() instanceof String k) || !(entry.getValue() instanceof String v))
+                            throw new IllegalArgumentException("audit fact");
+                        facts.put(k,v);
+                    }
+                    ep.audit.add(new DsDecisionEvidence(tick,string(r,"actionId"),facts));
+                    ep.lastTick=Math.max(ep.lastTick,tick);
+                }
             }
             return ep;
         } catch(RuntimeException ex) { // Legacy schema omitted observations; never fabricate them as training data.
@@ -135,9 +162,37 @@ public final class DsLearnLog {
              .append(c==null?"NONE":c.source).append("\",\"target\":").append(c==null?0:c.target)
              .append(",\"provider\":\"").append(c==null?"unknown":c.provider).append("\",\"team\":").append(c==null?0:c.team)
              .append(",\"generation\":").append(c==null?ep.generation:c.generation)
-             .append(",\"range\":").append(jsonNumber(c==null?Double.NaN:c.range)).append('}');
+             .append(",\"range\":").append(jsonNumber(c==null?Double.NaN:c.range));
+            DsShotEffect effect=ep.effects.get(id);
+            if(effect!=null)b.append(",\"effect\":{\"version\":1,\"victim\":").append(quote(effect.victim()))
+                    .append(",\"unit\":").append(quote(effect.unit())).append(",\"applied\":").append(jsonNumber(effect.applied()))
+                    .append(",\"tick\":").append(effect.tick()).append(",\"killed\":").append(effect.killed()).append('}');
+            b.append('}');
+        }
+        b.append("],\"effectDrops\":").append(ep.effectDrops).append(",\"auditVersion\":1,\"auditDrops\":").append(ep.auditDrops).append(",\"audit\":[");
+        first=true;
+        for(DsDecisionEvidence evidence:ep.audit) {
+            if(!first)b.append(',');first=false;
+            b.append("{\"tick\":").append(evidence.tick).append(",\"actionId\":").append(quote(evidence.actionId))
+                    .append(",\"facts\":{");
+            boolean factFirst=true;
+            for(var entry:evidence.facts.entrySet()) {
+                if(!factFirst)b.append(',');factFirst=false;
+                b.append(quote(entry.getKey())).append(':').append(quote(entry.getValue()));
+            }
+            b.append("}}");
         }
         return b.append("]}").toString();
+    }
+    private static String quote(String value) {
+        StringBuilder b=new StringBuilder("\"");
+        for(int i=0;i<value.length();i++) {
+            char c=value.charAt(i);
+            if(c=='"' || c=='\\')b.append('\\').append(c);
+            else if(c<32)b.append(String.format(java.util.Locale.ROOT,"\\u%04x",(int)c));
+            else b.append(c);
+        }
+        return b.append('"').toString();
     }
     private static String jsonNumber(double n){return Double.isFinite(n)?Double.toString(n):"null";}
     private static Map<?,?> map(Object o){if(o instanceof Map<?,?> m)return m;throw new IllegalArgumentException("object");}

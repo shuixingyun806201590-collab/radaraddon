@@ -512,6 +512,28 @@ public final class LaserPodRackScan {
      * 挂架 BE 走 chunk.getBlockEntities。
      * mixedjdamrack_* / mixedracklasermissile_* 没有 BE， paletted section.maybeHas 扫。
      */
+    /** AI loadout scan: same loaded-only palette reader as the pod, without its global GUI cache.
+     * The chunk budget bounds one ship scan; an omitted mount is unavailable until observed.
+     */
+    public static void collectLoadedShipRacks(Level level, Object ship, long shipId, AABB yard,
+                                              List<Slot> out, int maxSlots) {
+        if (level == null || ship == null || shipId <= 0L || yard == null || out == null
+                || !VS2ReflectionHelper.isLiveMinecraftLevel(level)
+                || !Double.isFinite(yard.minX) || !Double.isFinite(yard.maxX)
+                || !Double.isFinite(yard.minZ) || !Double.isFinite(yard.maxZ)) return;
+        int cx0 = (int) Math.floor(yard.minX) >> 4;
+        int cz0 = (int) Math.floor(yard.minZ) >> 4;
+        int cx1 = (int) Math.floor(yard.maxX) >> 4;
+        int cz1 = (int) Math.floor(yard.maxZ) >> 4;
+        int budget = 64;
+        for (int cx = cx0; cx <= cx1 && budget > 0; cx++) {
+            for (int cz = cz0; cz <= cz1 && budget-- > 0; cz++) {
+                if (out.size() >= Math.max(1, maxSlots)) return;
+                collectChunkBes(level, cx, cz, ship, shipId, true, out);
+            }
+        }
+    }
+
     private static void collectChunkBes(Level level, int cx, int cz, @Nullable Object ship, long shipId,
                                         boolean requireShip, List<Slot> out) {
         // 不用 Level#getChunk：武器吊舱所在船坞块一加载，方块实体初始化抛了会把机载雷达整包带走。

@@ -93,6 +93,9 @@ public final class RcwsRoundService {
         RcwsRound round = new RcwsRound(id, mg ? RcwsRound.MG : RcwsRound.CANNON, dim, pos, vel,
                 prox && !mg, ownShip, owner, stationKey);
         if (!occupy(dim, round)) return false;
+        round.learnShot = com.yourname.radaraddon.deadlystrike.DsShotReceipts.admitted(
+                level, ownShip, 0, round.receiptId, mg ? "rcws-mg" : "rcws-cannon");
+        try {
         if (mg) {
             level.playSound(null, from.x, from.y, from.z,
                     com.yourname.radaraddon.bread.init.MianbaosModernwarfareModSounds.NEW_MACHINEGUN_FIRE.get(),
@@ -104,6 +107,9 @@ public final class RcwsRoundService {
                     SoundSource.BLOCKS, 2.0F, 1.0F);
         }
         sendShot(level, round, from, dir);
+        } catch (RuntimeException effectFailure) {
+            RadarAddonMod.LOGGER.warn("RCWS admitted round {} presentation failed: {}", round.id, effectFailure.toString());
+        }
         return true;
     }
 
@@ -188,7 +194,7 @@ public final class RcwsRoundService {
         }
         Vec3 end = block ? hit.location() : p1;
         float dmg = round.weapon == RcwsRound.MG ? 4.0F : 8.0F;
-        Vec3 body = RcwsGuns.strikeLiving(level, p0, end, null, round.owner, dmg, bodies);
+        Vec3 body = RcwsGuns.strikeLiving(level, p0, end, null, round.owner, dmg, bodies, round.learnShot);
         if (body != null) {
             if (round.weapon == RcwsRound.CANNON) {
                 level.playSound(null, body.x, body.y, body.z, SoundEvents.GENERIC_EXPLODE, SoundSource.BLOCKS, 0.45F, 1.5F);

@@ -22,10 +22,12 @@ import com.yourname.radaraddon.bread.procedures.McreatorArrow;
 
 public class BombrackgoProcedure {
 	public static void execute(LevelAccessor world, double x, double y, double z) {
+        if (!(world instanceof ServerLevel live) || !com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(live)) return;
 		execute(world, x, y, z, false);
 	}
 
 	public static void execute(LevelAccessor world, double x, double y, double z, boolean force) {
+        if (!(world instanceof ServerLevel live) || !com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(live)) return;
 		BlockPos rackPos = BlockPos.containing(x, y, z);
 		RackLaunchSpawn launch = RackVsLaunch.resolveBombDrop(world, x, y, z);
 		if (!force && world instanceof Level _level9 && !_level9.hasNeighborSignal(rackPos)) {
@@ -42,7 +44,7 @@ public class BombrackgoProcedure {
 			Projectile _entityToSpawn = McreatorArrow.of(new BombtansheEntity(MianbaosModernwarfareModEntities.BOMBTANSHE.get(), projectileLevel), 20, 5);
 			_entityToSpawn.setPos(launch.x(), launch.y(), launch.z());
 			RackVsLaunch.tagBombDrop(_entityToSpawn, projectileLevel, rackPos, launch);
-			projectileLevel.addFreshEntity(_entityToSpawn);
+			if (!projectileLevel.addFreshEntity(_entityToSpawn)) return;
 		}
 		{
 			BlockPos _bp = rackPos;
