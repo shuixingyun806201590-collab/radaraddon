@@ -75,5 +75,6 @@ MissileWarningScreen/BlockEntity/DataPacket/Track、专用 Ecs* 顶层类型；A
 - 协同：账本是顶层 `EcsEngageBook`。拆掉控制台或卸载维度时清这台的账，不删除已经飞出的拦截弹。新的自动/手动发射仍走原来的雷达时效和拒绝门。
 - 训练：没有新的训练回路，也没有把消失记成分数。后面的训练不能从这条路径读到确认击杀。
 - `python tools/ai/test_ecs_engage.py` PASS 17。把消失结果改回 `KILL` 的反例失败。`test_ecs_radar.py` PASS 235。`compileJava --offline` 通过（83 个警告，无错误）。主协议仍 359。游戏运行待验。未覆盖海猴或专用服。
+- 提交后 `reobfJar --offline` 成功（含 sealCores）。候选 60,725,548 字节；SHA-256 `fec877e9b8a33cb006095030c3ead68735f348e0970306350b8a9de37eb9be72`。jar 内 `commit=b47edd309f27`、`dirty=false`、`seal=aes-gcm`，`assets/radaraddon/seal/` 下 f/r/p.dat 齐全，`Work.class` 不存在，`EcsEngageBook.class` 在。位置：`D:/5-ecs-console/build/release-candidates/ecs-b47edd30/early-warning-1.0.0.jar`。未启动 Minecraft。
 - 增补源码 `2736b7849f4b` 已推 GitHub。最终 `reobfJar --offline` 成功（2 分 52 秒，含 sealCores），60,722,802 字节，SHA-256 `ff57b2e1fbb0cc7f221b514920b42667c7c3b7a443d8aa49393f9e76f1f50faf`。包内提交一致、dirty=false、f/r/p 封存齐全、无 Work.class、新库存类及主协议 359 已核对。
 - 最新候选：`D:/5-ecs-console/build/release-candidates/ecs-2736b784/early-warning-1.0.0.jar`；替代本卡首批 9c9ade31 候选。继续保留其他会话更新的海猴安装；未部署、未运行 Minecraft 或专用服。
