@@ -1,0 +1,20 @@
+// Compile production code and run state-machine checks. Does not run Minecraft or package a jar.
+allprojects {
+    afterEvaluate {
+        tasks.register('compileCampaignChecks', JavaCompile) {
+            dependsOn tasks.named('compileJava')
+            source project.fileTree(new File(project.projectDir, 'tools/ai/campaign-tests')) { include '**/*.java' }
+            classpath = sourceSets.main.output.classesDirs + sourceSets.main.compileClasspath
+            destinationDirectory = layout.buildDirectory.dir('campaign-checks')
+            options.encoding = 'UTF-8'
+            sourceCompatibility = '17'
+            targetCompatibility = '17'
+        }
+        tasks.register('campaignCoreChecks', JavaExec) {
+            dependsOn tasks.named('compileCampaignChecks')
+            classpath = files(layout.buildDirectory.dir('campaign-checks')) + sourceSets.main.output.classesDirs + sourceSets.main.compileClasspath
+            mainClass = 'CampaignCoreChecks'
+            maxHeapSize = '512m'
+        }
+    }
+}

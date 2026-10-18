@@ -1,0 +1,20 @@
+package com.yourname.radaraddon.campaign;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.phys.Vec3;
+import java.util.UUID;
+/** Logical projectile. The detached entity is an adapter, never a second ticking authority. */
+public final class CampaignShot {
+    public UUID id,owner,intercept;
+    public long target,source,age;
+    public int waitTicks;
+    public long trackAt=-1000,decoyUntil;public Vec3 track=Vec3.ZERO,trackVelocity=Vec3.ZERO;public boolean impactPending;
+    public Vec3 pos,vel,body;
+    public boolean ended;
+    public CompoundTag entityData;
+    public Entity shell;
+    public CampaignShot(Entity e){id=e.getUUID();shell=e;pos=com.yourname.radaraddon.flight.MunitionKinematics.worldPos(e);vel=com.yourname.radaraddon.flight.MunitionKinematics.worldDelta(e);body=vel.normalize();entityData=new CompoundTag();e.save(entityData);target=e.getPersistentData().getLong("target_ship");source=e.getPersistentData().getLong("CampaignSource");owner=CampaignCombat.owner(e);if(e.getPersistentData().hasUUID("CampaignIntercept"))intercept=e.getPersistentData().getUUID("CampaignIntercept");age=Math.max(e.tickCount,e.getPersistentData().getInt("radar_eng_on"));}
+    public CompoundTag save(){CompoundTag t=new CompoundTag();t.putUUID("id",id);if(owner!=null)t.putUUID("owner",owner);if(intercept!=null)t.putUUID("intercept",intercept);t.putLong("target",target);t.putLong("source",source);t.putLong("age",age);t.putLong("trackAt",trackAt);t.putLong("decoyUntil",decoyUntil);CampaignUnit.vector(t,"track",track);CampaignUnit.vector(t,"trackVelocity",trackVelocity);t.putBoolean("impactPending",impactPending);t.putInt("wait",waitTicks);CampaignUnit.vector(t,"p",pos);CampaignUnit.vector(t,"v",vel);CampaignUnit.vector(t,"b",body);t.put("entity",entityData.copy());return t;}
+    public static CampaignShot load(ServerLevel l,CompoundTag t){Entity e=EntityType.loadEntityRecursive(t.getCompound("entity"),l,x->x);if(e==null)throw new IllegalArgumentException("unknown shot type");CampaignShot s=new CampaignShot(e);s.id=t.getUUID("id");e.setUUID(s.id);s.owner=t.hasUUID("owner")?t.getUUID("owner"):null;s.intercept=t.hasUUID("intercept")?t.getUUID("intercept"):null;s.target=t.getLong("target");s.source=t.getLong("source");s.age=t.getLong("age");s.trackAt=t.contains("trackAt")?t.getLong("trackAt"):-1000;s.decoyUntil=t.getLong("decoyUntil");s.track=CampaignUnit.vector(t,"track");s.trackVelocity=CampaignUnit.vector(t,"trackVelocity");s.impactPending=t.getBoolean("impactPending");s.waitTicks=t.getInt("wait");s.pos=CampaignUnit.vector(t,"p");s.vel=CampaignUnit.vector(t,"v");s.body=CampaignUnit.vector(t,"b");return s;}
+}

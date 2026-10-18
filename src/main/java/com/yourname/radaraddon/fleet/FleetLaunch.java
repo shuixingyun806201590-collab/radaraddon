@@ -37,6 +37,7 @@ public final class FleetLaunch {
       || com.yourname.radaraddon.eo.OpticalWeaponService.flightContext(arrow)==null
       || com.yourname.radaraddon.eo.OpticalWeaponService.flightContext(arrow).mode()!=com.yourname.radaraddon.eo.WeaponSeekerMode.INFRARED))return false;
   long ship=arrow.getPersistentData().getLong("target_ship");
+  if(arrow.getPersistentData().getLong("CampaignSource")!=0){if(!com.yourname.radaraddon.campaign.CampaignBases.authorized(l,arrow))return false;boolean ok=com.yourname.radaraddon.campaign.CampaignCombat.adopt(l,arrow);if(ok){com.yourname.radaraddon.campaign.CampaignBases.confirmed(l,arrow);l.playSound(null,p.x,p.y,p.z,net.minecraftforge.registries.ForgeRegistries.SOUND_EVENTS.getValue(new net.minecraft.resources.ResourceLocation("radaraddon","missile_launcher")),net.minecraft.sounds.SoundSource.BLOCKS,2,1);}return ok;}
   if(!l.addFreshEntity(arrow))return false;
   // Join listeners may copy ordinary radar intent; emitter seekers must not keep its tracker.
   if(FleetRound.of(arrow)!=null&&FleetRound.of(arrow).antiRadiation())FleetArmGuidance.prepare(arrow);

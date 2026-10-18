@@ -36,6 +36,7 @@ public final class TaovHitCredit {
 
 	public static void note(ServerLevel level, long victimShipId, @Nullable Entity source, double mass) {
 		if (level == null || level.isClientSide() || victimShipId <= 0L) return;
+        if(com.yourname.radaraddon.campaign.CampaignBodies.member(level,victimShipId))return;
 		try {
 			com.yourname.radaraddon.strike.BomberRaidOps.noteHit(level, victimShipId, source);
 		} catch (Throwable ignored) {

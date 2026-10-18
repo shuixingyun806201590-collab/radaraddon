@@ -1,0 +1,11 @@
+package com.yourname.radaraddon.campaign;
+
+public enum CampaignKind {
+    FIGHTER(100,12,4,15,70), BOMBER(180,24,7,25,40), SHIP(600,18,12,65,12),
+    RADAR(150,6,8,8,0), PAC2(250,6,5,10,0), PAC3(250,6,5,10,0),
+    COMMAND(200,5,4,5,0), SUPPLY(200,5,3,5,0);
+    public final double hp,dx,dy,dz,speed;
+    CampaignKind(double hp,double dx,double dy,double dz,double speed){this.hp=hp;this.dx=dx;this.dy=dy;this.dz=dz;this.speed=speed;}
+    public boolean mobile(){return speed>0;}
+    public String rewardKey(){return this==FIGHTER?"fighter":this==BOMBER?"bomber":this==SHIP?"ship":"component";}
+}

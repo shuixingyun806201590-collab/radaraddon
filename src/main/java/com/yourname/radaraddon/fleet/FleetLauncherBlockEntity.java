@@ -75,6 +75,7 @@ public class FleetLauncherBlockEntity extends BlockEntity {
  }
  public boolean request(AbstractContraptionEntity ace,BlockPos local,BlockPos original){
   if(!(level instanceof ServerLevel sl)||busy()||!com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(level))return false;
+  if(com.yourname.radaraddon.campaign.CampaignBases.at(sl,original)!=null)return false;
   reconcile();int cell=FleetMagazine.next(mask,selected,kind().cells);if(cell<0)return false;
   if(launched[cell]!=Long.MIN_VALUE&&level.getGameTime()-launched[cell]<kind().openTicks*2+55)return false;
   if(kind().round==FleetRound.KH38MT && !OpticalWeaponService.canLaunchInfrared(sl,original))return false;
@@ -97,9 +98,16 @@ public class FleetLauncherBlockEntity extends BlockEntity {
   if(remaining==0){int before=mask;advance(ace,local,original);return mask!=before;}
   return true;
  }
+ public boolean requestCampaign(Projectile arrow){
+  if(!(level instanceof ServerLevel)||busy()||ammo()<=0||!kind().sam())return false;
+  int cell=FleetMagazine.next(mask,selected,kind().cells);
+  if(cell<0)return false;pending=new CompoundTag();arrow.save(pending);pendingCell=cell;remaining=kind().openTicks;launched[cell]=level.getGameTime();changed(null,worldPosition);return true;
+ }
+ public void campaignAmmo(int amount){if(level==null||busy())return;int desired=Math.max(0,Math.min(kind().cells,amount));if(ammo()==desired)return;mask=desired==0?0:(1<<desired)-1;setCount(null,worldPosition);}
  public static void tickWorld(Level l,BlockPos p,BlockState s,FleetLauncherBlockEntity be){be.advance(null,p,p);}
  public void advance(AbstractContraptionEntity ace,BlockPos local,BlockPos original){
   if(!(level instanceof ServerLevel sl)||!busy()||!com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(level))return;
+  if(pending.getCompound("ForgeData").getLong("CampaignSource")!=0 && !com.yourname.radaraddon.campaign.CampaignBases.authorized(sl,pending)){cancel(ace,local);return;}
   if(kind().ejectsCap()&&(capGone&(1<<pendingCell))==0&&!ejectCap(pendingCell,ace,local,original))return;
   if(remaining>0){
    if(kind().sam()){

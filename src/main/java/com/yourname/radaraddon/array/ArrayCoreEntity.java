@@ -43,6 +43,7 @@ public final class ArrayCoreEntity extends AesaArrayBlockEntity implements Array
         be.headPitch=net.minecraft.util.Mth.approach(be.headPitch,be.deployed||be.progress>.4f?be.pose.headPitch():90,6);
         if(be.settleTicks>0)be.settleTicks--;
         if(l.isClientSide)return;
+        if(com.yourname.radaraddon.campaign.CampaignBases.at(l,p)!=null){AntennaIndex.remove(l,p);return;}
         if(be.isAntennaAvailable())AesaArrayBlockEntity.tick(l,p,s,be);
         else AntennaIndex.remove(l,p);
     }

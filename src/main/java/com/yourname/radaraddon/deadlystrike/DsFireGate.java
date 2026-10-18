@@ -72,6 +72,7 @@ public final class DsFireGate {
         if (level == null || slot == null || !slot.loaded || (policy != null && !policy.allows(slot))) return false;
         long host = hostShipId > 0L ? hostShipId
                 : VS2ReflectionHelper.getShipId(VS2ReflectionHelper.getShipManagingPos(level, slot.pos));
+        if (!com.yourname.radaraddon.campaign.CampaignBodies.permits(level,host,targetShipId))return false;
         if (host <= 0 || cooling(level, host, policy) || com.yourname.radaraddon.bench.BenchAcmGate.holdWeapons(host)) return false;
         ServerLevel yard = fireLevel(level, slot.pos);
         if (slot.closeAam()) {

@@ -143,6 +143,7 @@ public final class SensorPlatform {
     }
 
     public static SensorBody toBody(ServerLevel sl, VsShipCache.CachedShip ship, long gt) {
+        if(sl!=null){var campaign=com.yourname.radaraddon.campaign.CampaignRuntime.unit(sl,ship.id());if(campaign!=null&&campaign.alive())return com.yourname.radaraddon.campaign.CampaignIntel.body(campaign,gt);}
         Vec3 p = ship.pos();
         Vec3 v = ship.vel() != null ? ship.vel() : Vec3.ZERO;
         SensorFace[] faces = SensorAabbFaces.box(ship.dx(), ship.dy(), ship.dz());

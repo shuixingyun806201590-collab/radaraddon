@@ -54,7 +54,7 @@ public final class FleetStructure {
   // Assembly removes the root as well: this scheduled check only sees a surviving stationary root.
   for(BlockPos offset:cells(state)){
    BlockPos p=root.offset(offset);if(!level.hasChunkAt(p)){level.scheduleTick(root,state.getBlock(),20);return;}
-   if(!p.equals(root)&&!owns(level,p,root)){level.destroyBlock(root,true);return;}
+   if(!p.equals(root)&&!owns(level,p,root)){var campaign=com.yourname.radaraddon.campaign.CampaignBases.at(level,root);if(campaign!=null&&level instanceof net.minecraft.server.level.ServerLevel sl)com.yourname.radaraddon.campaign.CampaignCombat.damage(sl,campaign,campaign.hp,null);else level.destroyBlock(root,true);return;}
   }
  }
 }

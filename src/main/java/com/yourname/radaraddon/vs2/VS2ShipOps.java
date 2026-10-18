@@ -332,7 +332,12 @@ public final class VS2ShipOps {
    }
 
    /** VS 2.3 专用服：必须走 {@code ServerShipWorldCore.teleportShip}，船体上没有 teleport。 */
-   private static boolean teleportViaWorldApi(ServerLevel level, Object ship, Vec3 worldPos, double yawRad) {
+   public static boolean teleportShipRotation(ServerLevel level,Object ship,Vec3 position,org.joml.Quaterniondc rotation){
+      if(ship==null||position==null||rotation==null||!isReasonableWorldPos(position))return false;
+      return teleportViaWorldApi(level,ship,position,Double.NaN,new org.joml.Quaterniond(rotation));
+   }
+   private static boolean teleportViaWorldApi(ServerLevel level, Object ship, Vec3 worldPos, double yawRad) {return teleportViaWorldApi(level,ship,worldPos,yawRad,null);}
+   private static boolean teleportViaWorldApi(ServerLevel level, Object ship, Vec3 worldPos, double yawRad,Object requestedRotation) {
       Object world = getShipObjectWorld(level);
       if (world == null || ship == null) {
          return false;
@@ -344,7 +349,7 @@ public final class VS2ShipOps {
          Class<?> dataClz = Class.forName("org.valkyrienskies.core.impl.game.ShipTeleportDataImpl");
          Object pos = v3d.getConstructor(double.class, double.class, double.class)
                .newInstance(worldPos.x, worldPos.y, worldPos.z);
-         Object rot = currentRotation(ship);
+         Object rot = requestedRotation!=null?requestedRotation:currentRotation(ship);
          if (!Double.isNaN(yawRad)) {
             rot = yawQuaternion(yawRad);
          }
@@ -420,7 +425,7 @@ public final class VS2ShipOps {
       return null;
    }
 
-   private static Object currentRotation(Object ship) {
+   public static Object currentRotation(Object ship) {
       try {
          Object t = ship.getClass().getMethod("getTransform").invoke(ship);
          if (t == null) {
@@ -713,6 +718,7 @@ public final class VS2ShipOps {
 
    public static Object createShipWithBlocks(ServerLevel level, BlockPos center, Collection<BlockPos> positions) {
       if (level != null && center != null && positions != null && !positions.isEmpty()) {
+         for(BlockPos pos:positions)if(com.yourname.radaraddon.campaign.CampaignBases.at(level,pos)!=null)return null;
          try {
             Class<?> setCls = Class.forName("org.valkyrienskies.core.util.datastructures.DenseBlockPosSet");
             Object set = setCls.getConstructor().newInstance();

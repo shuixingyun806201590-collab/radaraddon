@@ -22,7 +22,9 @@ public final class RadarContactResolve {
 	public static Vec3 pos(Level level, long id) {
 		if (id == 0L || level == null) return null;
 		if (level instanceof ServerLevel sl) {
-			var ship = VsShipCache.get(sl, id);
+			var campaign = com.yourname.radaraddon.campaign.CampaignRuntime.unit(sl,id);
+            if(campaign!=null&&campaign.alive())return campaign.pos;
+            var ship = VsShipCache.get(sl, id);
 			if (ship.isPresent() && ship.get().pos() != null) return ship.get().pos();
 			var ghost = GhostAircraftRegistry.get(sl, id);
 			if (ghost.isPresent()) return ghost.get().pos();
@@ -48,7 +50,9 @@ public final class RadarContactResolve {
 	public static Vec3 vel(Level level, long id) {
 		if (id == 0L || level == null) return Vec3.ZERO;
 		if (level instanceof ServerLevel sl) {
-			var ship = VsShipCache.get(sl, id);
+			var campaign = com.yourname.radaraddon.campaign.CampaignRuntime.unit(sl,id);
+            if(campaign!=null&&campaign.alive())return campaign.vel;
+            var ship = VsShipCache.get(sl, id);
 			if (ship.isPresent() && ship.get().vel() != null) return ship.get().vel();
 			var ghost = GhostAircraftRegistry.get(sl, id);
 			if (ghost.isPresent() && ghost.get().vel() != null) return ghost.get().vel();
@@ -62,6 +66,7 @@ public final class RadarContactResolve {
 	@Nullable
 	public static AABB box(Level level, long id) {
 		if (id == 0L || !(level instanceof ServerLevel sl)) return null;
+        var campaign=com.yourname.radaraddon.campaign.CampaignRuntime.unit(sl,id);if(campaign!=null&&campaign.alive())return AABB.ofSize(campaign.kind.mobile()?campaign.pos:campaign.pos.add(0,campaign.kind.dy/2,0),campaign.kind.dx,campaign.kind.dy,campaign.kind.dz);
 		var ship = VsShipCache.get(sl, id);
 		if (ship.isPresent()) {
 			double dx = Math.max(4.0, ship.get().dx());

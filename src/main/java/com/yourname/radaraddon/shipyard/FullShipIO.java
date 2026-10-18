@@ -40,6 +40,7 @@ public final class FullShipIO {
     private FullShipIO() {}
 
     public static AircraftBlueprint captureKeepItems(ServerLevel level, Object ship, String name) {
+        if(com.yourname.radaraddon.campaign.CampaignBodies.member(level,com.yourname.radaraddon.vs2.VsPhysics.shipId(ship)))return null;
         ShipYardCaptureGuard.begin();
         try {
             return captureKeepItemsUnguarded(level, ship, name, true);
@@ -50,6 +51,7 @@ public final class FullShipIO {
 
     /** 导出用：不吃掉胶/装饰，结束后只把刚才拆掉的襟翼/炮重新组装（方块化的不要强制实体化）。 */
     public static AircraftBlueprint snapshotKeepItems(ServerLevel level, Object ship, String name) {
+        if(com.yourname.radaraddon.campaign.CampaignBodies.member(level,com.yourname.radaraddon.vs2.VsPhysics.shipId(ship))&&!com.yourname.radaraddon.campaign.CampaignBodies.snapshotAllowed())return null;
         ShipYardCaptureGuard.begin();
         try {
             return captureKeepItemsUnguarded(level, ship, name, false);

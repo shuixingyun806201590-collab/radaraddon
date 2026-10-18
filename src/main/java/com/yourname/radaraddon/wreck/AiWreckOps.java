@@ -86,6 +86,7 @@ public final class AiWreckOps {
 	}
 
 	public static void capture(Object ship, ServerLevel level) {
+        if(com.yourname.radaraddon.campaign.CampaignBodies.member(level,com.yourname.radaraddon.vs2.VsPhysics.shipId(ship)))return;
 		try {
 			captureInner(ship, level);
 		} catch (Throwable ignored) {}

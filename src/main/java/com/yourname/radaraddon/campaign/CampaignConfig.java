@@ -1,0 +1,52 @@
+package com.yourname.radaraddon.campaign;
+
+import net.minecraft.nbt.CompoundTag;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/** Saved per-world tuning. Distances in blocks, intervals in seconds. */
+public final class CampaignConfig {
+    public static final Map<String, Double> DEFAULTS = Map.ofEntries(
+        Map.entry("materialize",3000d), Map.entry("virtualize",3600d),
+        Map.entry("base_distance",400d), Map.entry("live_limit",6d),
+        Map.entry("patrol_min",480d), Map.entry("patrol_max",900d),
+        Map.entry("reinforcement_delay",30d), Map.entry("reinforcement_gap",120d),
+        Map.entry("reinforcement_cooldown",1800d), Map.entry("recovery",3600d),
+        Map.entry("lost_contact",300d), Map.entry("reserve",4d),
+        Map.entry("fighter_cheques",180d),Map.entry("fighter_rp",10d),
+        Map.entry("bomber_cheques",250d),Map.entry("bomber_rp",15d),
+        Map.entry("ship_cheques",600d),Map.entry("ship_rp",30d),
+        Map.entry("component_cheques",80d),Map.entry("component_rp",5d),
+        Map.entry("patrol_one",50d),Map.entry("patrol_two",35d),Map.entry("patrol_three",15d),
+        Map.entry("reinforcement_zero",50d),Map.entry("reinforcement_one",35d),Map.entry("reinforcement_two",15d),
+        Map.entry("patrol_groups",2d),Map.entry("virtualize_delay",30d),Map.entry("spawn_gap",1d));
+    public final Map<String,Double> values = new LinkedHashMap<>(DEFAULTS);
+    public double get(String key) { return values.getOrDefault(key,0d); }
+    public long ticks(String key) { return Math.round(get(key)*20); }
+    public boolean set(String key,double value) {
+        if(!validValue(key,value))return false;
+        if(key.equals("live_limit")&&(value>24||value!=Math.floor(value)))return false;
+        if(key.equals("reserve")&&(value>128||value!=Math.floor(value)))return false;
+        if(key.equals("materialize")&&value>=get("virtualize"))return false;
+        if(key.equals("virtualize")&&value<=get("materialize"))return false;
+        if(key.equals("patrol_min")&&value>get("patrol_max"))return false;
+        if(key.equals("patrol_max")&&value<get("patrol_min"))return false;
+        values.put(key,value); return true;
+    }
+    public CompoundTag save(){CompoundTag t=new CompoundTag();values.forEach(t::putDouble);return t;}
+    private static boolean validValue(String key,double value){
+        if(!DEFAULTS.containsKey(key)||!Double.isFinite(value)||value<0||value>72000)return false;
+        boolean weight=key.matches("(patrol|reinforcement)_(zero|one|two|three)");
+        if(value==0&&!weight&&!key.endsWith("_rp")&&!key.endsWith("_cheques"))return false;
+        if((weight||key.equals("live_limit")||key.equals("reserve")||key.equals("patrol_groups"))&&value!=Math.floor(value))return false;
+        return !(key.equals("live_limit")&&value>24||key.equals("reserve")&&value>128||key.equals("patrol_groups")&&value>8);
+    }
+    public int patrolSize(java.util.Random random){return weighted(random,"patrol_one","patrol_two","patrol_three")+1;}
+    public int reinforcementBudget(java.util.Random random){return weighted(random,"reinforcement_zero","reinforcement_one","reinforcement_two");}
+    private int weighted(java.util.Random random,String a,String b,String c){double total=get(a)+get(b)+get(c);if(total<=0)return 0;double pick=random.nextDouble()*total;return pick<get(a)?0:pick<get(a)+get(b)?1:2;}
+    public void load(CompoundTag t){
+        for(String k:DEFAULTS.keySet())if(t.contains(k)&&validValue(k,t.getDouble(k)))values.put(k,t.getDouble(k));
+        if(get("virtualize")<=get("materialize")){values.put("materialize",3000d);values.put("virtualize",3600d);}
+        if(get("patrol_min")>get("patrol_max")){values.put("patrol_min",480d);values.put("patrol_max",900d);}
+    }
+}

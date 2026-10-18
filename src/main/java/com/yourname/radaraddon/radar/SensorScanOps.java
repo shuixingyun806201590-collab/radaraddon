@@ -49,6 +49,7 @@ public final class SensorScanOps {
         RadarQuery q = searchQuery(be, sl, pos, ctx);
         q.overlay = overlays(sl, ctx, origin, range);
         RadarFrame raw = SensorCore.query(q);
+        com.yourname.radaraddon.campaign.CampaignIntel.observe(sl, origin, ctx.ownShipId, raw);
         be.setLastJam(raw.jam);
         // C10-4: hold/merge on game ticks so pause does not mint new observations.
         RadarFrame shown = be.sensorField().merge(raw, sl.getGameTime());
@@ -104,6 +105,7 @@ public final class SensorScanOps {
         }
         fillJamFields(q, sl, ctx.ownShipId, origin, true, true);
         RadarFrame raw = SensorCore.query(q);
+        com.yourname.radaraddon.campaign.CampaignIntel.observe(sl, origin, ctx.ownShipId, raw);
         RadarFrame shown = be.sensorField().merge(raw, sl.getGameTime()); // C10-4 game ticks, not wall clock.
         be.setLastSensorFrame(shown);
         for (var p : raw.illuminates) SensorIlluminateIndex.publish(sl, p);
@@ -131,6 +133,7 @@ public final class SensorScanOps {
             SensorPlatform.ingest(sl, radarPos, range);
             RadarQuery q = trackingQuery(sl, radarPos, shipId, ctx);
             RadarFrame f = SensorCore.query(q);
+            com.yourname.radaraddon.campaign.CampaignIntel.observe(sl,radarPos,q.ownId,f);
             return f.spanOf(shipId);
         } catch (Throwable ignored) {
             return null;
@@ -179,6 +182,7 @@ public final class SensorScanOps {
             q.worldTick = sl.getGameTime();
             q.worldSeed = sl.getSeed();
             q.seaLevel = com.yourname.radaraddon.RadarSeaMask.seaLevel(sl, pos);
+            q.overlay = com.yourname.radaraddon.campaign.CampaignIntel.bodies(sl,pos,range).toArray(new SensorBody[0]);
             q.mode = RadarQueryMode.PITBULL;
             q.focusId = shipId;
             q.prfHz = 15000;
@@ -242,6 +246,7 @@ public final class SensorScanOps {
         }
         q.mode = RadarQueryMode.STT;
         q.focusId = shipId;
+        if(sl!=null&&radarPos!=null)q.overlay=com.yourname.radaraddon.campaign.CampaignIntel.bodies(sl,radarPos,range).toArray(new SensorBody[0]);
         applyRf(q, ctx, RadarBand.X);
         if (sl != null && SensorCore.iffInSnapshot() && q.ownId != 0) {
             q.ownIff = IffRegistry.get(sl, q.ownId);
@@ -351,6 +356,7 @@ public final class SensorScanOps {
 
     private static SensorBody[] overlays(ServerLevel sl, ScanContext ctx, Vec3 origin, double range) {
         List<SensorBody> extra = new ArrayList<>();
+        extra.addAll(com.yourname.radaraddon.campaign.CampaignIntel.bodies(sl, origin, range));
         long gt = sl.getGameTime();
         long my = ctx.ownShipId;
         for (var g : com.yourname.radaraddon.carrier.GhostAircraftRegistry.inRange(sl, origin, range)) {
