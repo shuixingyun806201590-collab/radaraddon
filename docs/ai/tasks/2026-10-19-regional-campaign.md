@@ -63,7 +63,7 @@
 
 ## 5 自检与提交
 
-- 源码提交：待写入提交号；交付分支 `feat/regional-campaign-20261019`。
+- 源码提交：`4f5069aa255b6b49612592cd63c8ed3f746f9793`；交付分支 `feat/regional-campaign-20261019`。
 - 验证入口：`gradlew.bat -I tools/ai/campaign_checks.gradle campaignCoreChecks --offline`，运行真实生产 NBT/调度/奖励类；不启动游戏、不生成 jar。
 - 构建日志：`build/campaign-checks.log`。最终输出 `PASS campaign core: 41 checks`、`BUILD SUCCESSFUL in 1m 5s`；最后修改后的生产源码已重新编译。覆盖增援调度/冷却、NBT 身份与完整姿态、损坏记录隔离、离线贡献奖励去重、中立孔洞及放置中断记录。
 - `git diff --check`、`python -X utf8 tools/ai/workspace.py check` 通过。
