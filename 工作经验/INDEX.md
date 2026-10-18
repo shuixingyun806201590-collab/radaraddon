@@ -44,6 +44,6 @@
 - [导弹打船不破坏方块（船坞坐标爆心）；薄 copycat 外壳不破](lessons/destruction-ship-coords.md)
 - 舰载模型落地/整合缺类 → [接入](lessons/naval-model-integration.md)、[目录](lessons/fleet-catalog-runtime.md)、[水雷轨道与旋翼](lessons/fleet-visual-rework.md)。
 
-- `AcmPromotion 跨代高分 发布失败 红方不开火 同拍抢先 选拔换边` → [配对晋级](lessons/acm-promotion-validation.md)；源码/入口回归通过，游戏待验。
+- `AcmPromotion 跨代高分 红方不开火 同拍抢先` → [配对晋级](lessons/acm-promotion-validation.md)；回归通过，实机待验。
 - Krunch：[计数](tech/TK-ACM-native-lifetime.md) / [排队快照](lessons/vs-krunch-voxel-remove.md)，运行待验。
 - 常规冲击环/水雾/纯展示 → [接线与介质](lessons/conventional-shockwave.md)。

@@ -27,7 +27,7 @@ Owner：GPT；用户要求查因、修复、测试、推 GitHub；禁止替换�
 - `test_acm_offline_sides.py`：35 项；模拟器保留旧调用接口，新增独立双边控制与红方结果转换，双方战术计数不串用。
 - A1/A2：127 项、原破坏演示与接线检查通过；integration：40 项及边界检查通过。
 - 训练纯类/原破坏演示通过。离线抽样固定种子 1，30 代、12 候选、每候选 24 局，共 8889 局（含附加赛）；400 局未见过的红蓝配对考题，默认 13.271 → 候选 14.967；可重复性和冻结突变反例通过。这仅是简化 WVR 模拟，不是游戏效果证明。
-- `reobfJar --offline` + `sealCores` 初次完整构建成功；提交后再核对候选包身份。无网络包变动。
+- `reobfJar --offline` + `sealCores` 提交后完整构建成功；最终候选包身份见交付。无网络包变动。
 
 ## 排查中的失败与修正
 
@@ -40,3 +40,10 @@ Owner：GPT；用户要求查因、修复、测试、推 GitHub；禁止替换�
 - 状态 `generation-winner gN` 只是本代优胜；`published=none` 表示本轮尚未正式采用；失败的验证显示 `validation-rejected`。不承诺每代都晋级。
 - 实机待验：复现原 800 格场景，确认两侧库存/锁定条件；查看每局 candidate=blue/red 与 shots blue/red，配对开局种子/规模/对手必须相同。红方有正常发射窗口时应可发射；已有来袭选择防御仍属正常，不能以强制五五胜率/强制还击验收。
 - 这是 ACM 导弹发射的决策/提交分离，不是全世界所有武器/雷达/诱饵的事务快照；旧脑仍走原路径。双方轮换消除固定站位对候选排序的偏置，不保证不同蓝图、不同控制器同等战力。真实 VS 动态、多人/专用服与完整多局持续运行待游戏核验。
+
+## 交付
+
+源码提交 `aba1e49eb83bd8ad16402eac75970afc459ba938` 已推 `origin/fix/acm-training-fairness-20261019`。
+最终 `test_acm_train.py --no-demo` 全流程 PASS；原破坏演示及新增反例分别通过。workspace check PASS。
+候选包 `build/libs/early-warning-1.0.0.jar`：commit=aba1e49eb83b、dirty=false、seal=aes-gcm；SHA-256 `23E80485842529A774C29AB7FB6C95326375B1585FA56F367B1F8EE30FF2403B`。三份内核 dat 齐全，Work 实现类不在发行包中。仅本地构建，没有替换 mods、上传 jar 或部署。
+结论：代码与替身回归通过；游戏运行待验。后续整合请携带源码提交，不覆盖其他 agent 的更新。
