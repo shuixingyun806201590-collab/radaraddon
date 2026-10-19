@@ -81,6 +81,11 @@ public final class BomberRaidOps {
 		BomberRaidSavedData data = BomberRaidSavedData.get(sl);
 		long now = sl.getGameTime();
 		boolean on = StrikeZoneOps.isEnabled(sl);
+		// Campaign on: bombers and interceptors are run by the campaign; a standalone raid in progress stands down.
+		if (on && data.raid != null && com.yourname.radaraddon.campaign.CampaignRuntime.enabled(sl)) {
+			endRaid(sl, data, false, "campaign");
+			return;
+		}
 		if (!on) {
 			if (data.raid != null) {
 				endRaid(sl, data, false, "off");

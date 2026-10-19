@@ -64,7 +64,7 @@ public final class CampaignIntel {
             String kind=c.getString("kind");if(!kind.equals("FIGHTER")&&!kind.equals("BOMBER")&&!kind.equals("SHIP"))return;
             c.remove("kind");c.remove("faction");c.putByte("size",(byte)(kind.equals("SHIP")?2:kind.equals("BOMBER")?1:0));contacts.add(c);});
         data.put("contacts",contacts);
-        ListTag nodes=new ListTag();for(CampaignNode n:d.nodes.values()){CompoundTag a=new CompoundTag();a.putInt("id",n.id);a.putDouble("x",n.pos.x);a.putDouble("z",n.pos.z);a.putBoolean("off",n.disabled);
+        ListTag nodes=new ListTag();for(CampaignNode n:d.nodes.values()){CompoundTag a=new CompoundTag();a.putInt("id",n.id);a.putDouble("x",n.pos.x);a.putDouble("z",n.pos.z);a.putBoolean("off",n.disabled);a.putString("type",n.type);a.putInt("zone",n.zone);
             a.putBoolean("pac",!n.disabled&&(CampaignRuntime.componentAlive(d,n,CampaignKind.PAC2)||CampaignRuntime.componentAlive(d,n,CampaignKind.PAC3)));nodes.add(a);}
         data.put("nodes",nodes);data.putDouble("pacRange",d.config.get("threat_pac"));
         if(admin){ListTag all=new ListTag();for(CampaignUnit u:d.units.values()){if(all.size()>=256)break;if(!u.alive()||u.retired||!u.kind.mobile())continue;   // fixed components: the node icon stands in

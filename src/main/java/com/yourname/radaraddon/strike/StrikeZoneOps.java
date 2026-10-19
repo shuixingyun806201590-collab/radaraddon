@@ -115,12 +115,14 @@ public final class StrikeZoneOps {
 		if (level.dimension() != Level.OVERWORLD) return;
 		StrikeZoneSavedData data = StrikeZoneSavedData.get(level);
 		long now = level.getGameTime();
+		boolean campaign = com.yourname.radaraddon.campaign.CampaignRuntime.enabled(level);
+		// Campaign on: random strike zones and their interceptors hand over to the campaign (strike nodes).
+		if ((!data.enabled || campaign) && data.zones.stream().anyMatch(z -> z != null && !z.campaign())) endStandalone(level, data);
+		// Campaign off: its strike nodes go away silently; on re-enable the nodes find them gone and rebuild elsewhere.
+		if (!campaign && data.zones.stream().anyMatch(z -> z != null && z.campaign())) for (StrikeZoneState z : new ArrayList<>(data.zones)) if (z != null && z.campaign()) endZone(level, data, z, false, false);
 		if (!data.enabled) {
-			if (!data.zones.isEmpty()) {
-				endAll(level, data, false);
-			} else if (now % SYNC_INTERVAL == 0L) {
-				sync(level, data);
-			}
+			for (StrikeZoneState zone : new ArrayList<>(data.zones)) if (zone != null && zone.campaign() && now % SMOKE_INTERVAL == 0L) puffSmoke(level, zone);
+			if (now % SYNC_INTERVAL == 0L) sync(level, data);
 			return;
 		}
 		if (!data.zones.isEmpty()) {
@@ -132,6 +134,10 @@ public final class StrikeZoneOps {
 			List<StrikeZoneState> copy = new ArrayList<>(data.zones);
 			for (StrikeZoneState zone : copy) {
 				if (zone == null) continue;
+				if (zone.campaign()) {          // fixed on its node: no idle expiry, no standalone interceptors
+					if (now % SMOKE_INTERVAL == 0L) puffSmoke(level, zone);
+					continue;
+				}
 				if (now - zone.lastDamageTick >= IDLE_TICKS) {
 					endZone(level, data, zone, false);
 					continue;
@@ -218,12 +224,12 @@ public final class StrikeZoneOps {
 		if (!VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return;
 		if (sl.dimension() != Level.OVERWORLD) return;
 		StrikeZoneSavedData data = StrikeZoneSavedData.get(sl);
-		if (!data.enabled || data.zones.isEmpty()) return;
+		if (data.zones.isEmpty()) return;
 		Vec3 pos = explosion.getPosition();
 		if (pos == null || !Double.isFinite(pos.x) || !Double.isFinite(pos.z)) return;
 		if (Math.abs(pos.x) > 1.0e6 || Math.abs(pos.z) > 1.0e6) return;
 		StrikeZoneState zone = nearestZone(sl, pos.x, pos.z, 0.0);
-		if (zone == null || zone.hp <= 0f) return;
+		if (zone == null || zone.hp <= 0f || (!data.enabled && !zone.campaign())) return;
 		double dx = pos.x - zone.x;
 		double dz = pos.z - zone.z;
 		if (dx * dx + dz * dz > (double) zone.radius * (double) zone.radius) return;
@@ -244,6 +250,7 @@ public final class StrikeZoneOps {
 			data.ensureSeason(wall);
 			data.noteFirstSeen(who, wall);
 		}
+		if (zone.campaign()) com.yourname.radaraddon.campaign.CampaignStrikeLink.damaged(sl, zone.campaignNode, who);
 		data.setDirty();
 		if (zone.hp <= 0.01f) {
 			zone.hp = 0f;
@@ -263,10 +270,10 @@ public final class StrikeZoneOps {
 			if (exploded != null && exploded == sl.getGameTime()) return;
 		}
 		StrikeZoneSavedData data = StrikeZoneSavedData.get(sl);
-		if (!data.enabled || data.zones.isEmpty()) return;
+		if (data.zones.isEmpty()) return;
 		if (!Double.isFinite(pos.x) || !Double.isFinite(pos.z)) return;
 		StrikeZoneState zone = nearestZone(sl, pos.x, pos.z, 0.0);
-		if (zone == null || zone.hp <= 0f) return;
+		if (zone == null || zone.hp <= 0f || (!data.enabled && !zone.campaign())) return;
 		double dx = pos.x - zone.x;
 		double dz = pos.z - zone.z;
 		if (dx * dx + dz * dz > (double) zone.radius * (double) zone.radius) return;
@@ -280,6 +287,7 @@ public final class StrikeZoneOps {
 			data.ensureSeason(wall);
 			data.noteFirstSeen(who, wall);
 		}
+		if (zone.campaign()) com.yourname.radaraddon.campaign.CampaignStrikeLink.damaged(sl, zone.campaignNode, who);
 		data.setDirty();
 		if (zone.hp <= 0.01f) {
 			zone.hp = 0f;
@@ -904,6 +912,7 @@ public final class StrikeZoneOps {
 	private static void endAll(ServerLevel sl, StrikeZoneSavedData data, boolean talk) {
 		List<StrikeZoneState> copy = new ArrayList<>(data.zones);
 		for (StrikeZoneState zone : copy) {
+			if (zone != null && zone.campaign()) continue;   // campaign strike nodes live with the campaign, not this toggle
 			endZone(sl, data, zone, false, talk);
 		}
 		try {
@@ -922,20 +931,50 @@ public final class StrikeZoneOps {
 		float dealt = 0f;
 		for (float v : share.values()) dealt += v;
 		data.zones.remove(zone);
-		data.nextSpawnTick = sl.getGameTime() + cooldown(sl);
+		if (!zone.campaign()) data.nextSpawnTick = sl.getGameTime() + cooldown(sl);
 		data.setDirty();
 		try {
 			StrikeInterceptOps.cleanup(sl, ids);
 		} catch (Throwable ignored) {}
+		if (zone.campaign() && destroyed) com.yourname.radaraddon.campaign.CampaignStrikeLink.destroyed(sl, zone.campaignNode);
 		if (talk) {
 			if (destroyed && dealt > 0.01f) {
 				pay(sl, share, dealt);
-				announce(sl.getServer(), "§a空袭战区已摧毁，按伤害分成绿宝石券与研发点。");
+				announce(sl.getServer(), zone.campaign() ? "§a敌方打击节点已摧毁，按伤害分成绿宝石券与研发点。" : "§a空袭战区已摧毁，按伤害分成绿宝石券与研发点。");
 			} else {
 				announce(sl.getServer(), "§7空袭战区超时消失。");
 			}
 		}
 		sync(sl, data);
+	}
+
+	private static void endStandalone(ServerLevel sl, StrikeZoneSavedData data) {
+		for (StrikeZoneState zone : new ArrayList<>(data.zones)) if (zone != null && !zone.campaign()) endZone(sl, data, zone, false, false);
+	}
+
+	/* ---- campaign strike nodes ---- */
+	public static void beginCampaignZone(ServerLevel sl, int node, double x, double z) {
+		if (sl == null || node < 0 || !VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return;
+		StrikeZoneSavedData data = StrikeZoneSavedData.get(sl);
+		if (data.zones.stream().anyMatch(o -> o != null && o.campaignNode == node)) return;
+		long next = data.nextSpawnTick;
+		StrikeZoneState zone = beginZone(sl, data, sl.getGameTime(), x, z, 0f);
+		zone.campaignNode = node;
+		data.nextSpawnTick = next;          // a campaign node is not a standalone spawn
+		data.setDirty();
+	}
+
+	public static boolean campaignZoneAlive(ServerLevel sl, int node) {
+		if (sl == null) return false;
+		for (StrikeZoneState z : StrikeZoneSavedData.get(sl).zones) if (z != null && z.campaignNode == node && z.hp > 0f) return true;
+		return false;
+	}
+
+	/** Remove a campaign zone without payout (node relocated or campaign reset). */
+	public static void endCampaignZone(ServerLevel sl, int node) {
+		if (sl == null) return;
+		StrikeZoneSavedData data = StrikeZoneSavedData.get(sl);
+		for (StrikeZoneState z : new ArrayList<>(data.zones)) if (z != null && z.campaignNode == node) endZone(sl, data, z, false, false);
 	}
 
 	private static int cooldown(ServerLevel sl) {

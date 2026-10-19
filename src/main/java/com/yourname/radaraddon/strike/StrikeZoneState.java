@@ -26,6 +26,10 @@ public final class StrikeZoneState {
 	public long lastDamageTick;
 	public final Map<UUID, Float> damage = new LinkedHashMap<>();
 	public final List<Long> interceptIds = new ArrayList<>();
+	/** Campaign strike node this zone belongs to, or -1 for a standalone (random) strike zone. */
+	public int campaignNode = -1;
+
+	public boolean campaign() { return campaignNode >= 0; }
 
 	public StrikeZoneSnap snap(long gameTime) {
 		int remain = StrikeZoneOps.idleRemainSec(this, gameTime);
@@ -67,6 +71,7 @@ public final class StrikeZoneState {
 			ids[i] = v == null ? 0L : v;
 		}
 		tag.putLongArray("I", ids);
+		if (campaignNode >= 0) tag.putInt("CN", campaignNode);
 		return tag;
 	}
 
@@ -88,6 +93,7 @@ public final class StrikeZoneState {
 				z.damage.put(row.getUUID("U"), row.getFloat("V"));
 			} catch (Throwable ignored) {}
 		}
+		z.campaignNode = tag.contains("CN") ? tag.getInt("CN") : -1;
 		if (tag.contains("I")) {
 			for (long id : tag.getLongArray("I")) {
 				z.interceptIds.add(id);

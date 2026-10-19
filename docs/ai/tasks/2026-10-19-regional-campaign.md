@@ -107,6 +107,15 @@
 
 - **地图（Xaero 世界地图 / `/campaign map`，用户 10-19 定）**：只画敌方控制区（淡红填充 + 边框），控制区以外即中立不画、不标字；12 个节点只画简单菱形（失能变灰），不写名字和部件；玩家在某控制区内且距该节点 ≤ PAC 射程 + 1500 格时才画其 PAC 射程圈（`threat_pac`）。敌方单位：非 OP 战争迷雾，只显示自己雷达情报中的战斗机/轰炸机/舰艇，按小/中/大菱形，3 秒后渐隐、60 秒消失；服务端只下发 `size`（不发 `kind`）。OP（权限 2）额外收到全部机动单位真实位置与类型。HUD 警报保持具体简写。预览 https://claude.ai/artifact/Xsmyb1KLH1ox7g51Rc1u7Q 。未进游戏。
 
+- **节点类型 / 打击节点（用户 10-19 定）**：分支 `feat/campaign-node-types-20261019`。示意图 https://claude.ai/artifact/PNFiRJUFyZzU45DLZ1rmHR 。
+  - 每个控制区节点数不固定：建点随机选控制区（单区上限 5）、随机选址、按权重随机类型 `node_pac/node_radar/node_strike`（默认 40/30/30）。`CampaignNode` 新增 `type`/`zone`/`nextRestock`/打击焦点；旧档无 `type` 视作 PAC、无 `zone` 取 id/3。战区判断全部改用 `n.zone`（`region()`/`zoneOf()`）。
+  - PAC = 雷达+PAC2+PAC3+指挥+补给；雷达站 = 雷达+指挥+补给（只有 RDR 警报，无 PAC 圈）；打击节点 = 绑定该节点的空袭战区（`StrikeZoneState.campaignNode`，NBT `CN`），无实体部件。
+  - 打击节点受击 → `CampaignStrikeLink.damaged` 记凶手并开战，战役从最近的有补给+指挥节点调拦截机；炸毁 → `pay()` 照旧按伤害结算 + 节点转重建计时。战役节点不过期、不走独立拦截、不进独立战区同步（地图按节点图标画）、不占独立 4 区上限；停用战役时静默移除。
+  - 每个存活打击节点让同控制区补员周期 12000/(1+`strike_restock`·n) tick（默认 0.5，下限 3000）。
+  - 被毁节点 `recovery` 到期后在新位置（可换控制区）以随机类型重建；选不到址 60 秒后再试。
+  - 战役开启时：独立随机战区与进行中的独立轰炸机编队收场，拦截机/轰炸机全由战役管理。
+  - 地图图标：◆防空 ▲雷达站 ☒打击节点，重建中变灰。`CampaignCoreChecks` 加旧档/类型/补员/权重用例；`test_campaign_threat_hud.py` 加接线守卫。未整树编译、未跑 campaignCoreChecks、未进游戏。
+
 ## 8 审查结论
 
 待独立审查。以上为实施与自检记录，不冒充独立终审或游戏验收。

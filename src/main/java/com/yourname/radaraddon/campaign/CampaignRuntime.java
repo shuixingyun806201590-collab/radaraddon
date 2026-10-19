@@ -20,8 +20,10 @@ public final class CampaignRuntime {
     /** Hot path (TAOV targeting mixins, entity join, flying weapons, sensors): O(1) by contact id or indexed ship id. */
     public static CampaignUnit unit(ServerLevel l,long id){if(id<=0||!VsPhysics.isLiveLevel(l)||l.dimension()!=Level.OVERWORLD)return null;CampaignSavedData d=CampaignSavedData.get(l);CampaignUnit u=d.contacts.get(id);return u!=null?u:d.byShip(id);}
     public static CampaignUnit component(CampaignSavedData d,CampaignNode n,CampaignKind k){if(n==null)return null;for(CampaignUnit u:d.units.values())if(u.node==n.id&&u.kind==k&&!u.retired)return u;return null;}
-    /** 节点所在地理战区（节点 id/3）；单一势力后不能再用 faction 当战区下标。 */
-    public static CampaignRegion region(CampaignSavedData d,CampaignNode n){int i=n.id/3;return i>=0&&i<d.regions.size()?d.regions.get(i):null;}
+    /** 节点所在控制区（CampaignNode.zone，随机分配、重建时可变）；单一势力后不能再用 faction 当战区下标。 */
+    public static CampaignRegion region(CampaignSavedData d,CampaignNode n){int i=n.zone;return i>=0&&i<d.regions.size()?d.regions.get(i):null;}
+    /** 单位所属节点的控制区；节点行缺失时按旧规则 id/3。 */
+    public static int zoneOf(CampaignSavedData d,int node){CampaignNode n=d.nodes.get(node);return n!=null?n.zone:node<0?-1:node/3;}
     public static boolean componentAlive(CampaignSavedData d,CampaignNode n,CampaignKind k){CampaignUnit u=component(d,n,k);return u!=null&&u.alive();}
     @SubscribeEvent public static void tick(TickEvent.LevelTickEvent e){
         if(e.phase!=TickEvent.Phase.END||!(e.level instanceof ServerLevel l)||!VsPhysics.isLiveLevel(l)||l.dimension()!=Level.OVERWORLD)return;
@@ -65,20 +67,36 @@ public final class CampaignRuntime {
     private static void createNode(ServerLevel l,CampaignSavedData d){
         // Never reuse the id of a set-aside node row: its surviving units still reference it.
         Set<Integer> used=new HashSet<>(d.nodes.keySet());for(CampaignUnit u:d.units.values())used.add(u.node);int id=0;while(id<12&&used.contains(id))id++;if(id>=12)return;
-        int f=id/3;/* 地理战区，不是势力 */Random r=new Random(l.getSeed()+id*7919L+d.clock/20);
-        for(int attempt=0;attempt<4;attempt++){
-            double cx=(f%2==0?-1:1)*10000,cz=(f<2?-1:1)*10000,a=(id%3)*Math.PI*2/3+r.nextDouble()*.8;
-            double x=cx+Math.cos(a)*(1800+r.nextDouble()*2200),z=cz+Math.sin(a)*(1800+r.nextDouble()*2200);
+        Random r=new Random(l.getSeed()+id*7919L+d.clock/20);
+        // 每个控制区节点数不固定（用户 10-19）：随机控制区（单区上限 MAX_PER_ZONE）、随机类型、随机选址。
+        int f=pickZone(d,r,-1);if(f<0)return;Vec3 site=pickSite(l,d,f,r,-1);if(site==null)return;
+        CampaignNode n=new CampaignNode();n.id=id;n.faction=0;n.zone=f;n.type=d.config.nodeType(r);n.pos=site;n.reserve=(int)d.config.get("reserve");n.nextPatrol=d.clock+d.config.ticks("patrol_min")+r.nextLong(Math.max(1,d.config.ticks("patrol_max")-d.config.ticks("patrol_min")+1));d.nodes.put(id,n);createComponents(l,d,n);
+    }
+    static final int MAX_PER_ZONE=5;
+    /** 随机挑一个未满的控制区；self 为正在重建的节点（不计入自身）。 */
+    private static int pickZone(CampaignSavedData d,Random r,int self){
+        List<Integer> open=new ArrayList<>();for(int f=0;f<d.regions.size();f++){int z=f;if(d.nodes.values().stream().filter(n->n.id!=self&&n.zone==z).count()<MAX_PER_ZONE)open.add(f);}
+        return open.isEmpty()?-1:open.get(r.nextInt(open.size()));
+    }
+    /** 控制区内的陆地点：避开保护区/禁区/玩家 2500 格/其他节点 2200 格；找不到返回 null。 */
+    private static Vec3 pickSite(ServerLevel l,CampaignSavedData d,int f,Random r,int self){
+        double cx=(f%2==0?-1:1)*10000,cz=(f<2?-1:1)*10000;
+        for(int attempt=0;attempt<8;attempt++){
+            double a=r.nextDouble()*Math.PI*2,rad=1800+r.nextDouble()*2200,x=cx+Math.cos(a)*rad,z=cz+Math.sin(a)*rad;
             if(CampaignTerrain.protectedArea(l,x,z)||!d.regions.get(f).contains(x,z)||StrikeZoneOps.blocked(l,x,z)||!StrikeZoneOps.isLand(l,x,z))continue;
             if(l.players().stream().anyMatch(p->p.position().distanceToSqr(new Vec3(x,p.getY(),z))<2500d*2500))continue;
-            if(d.nodes.values().stream().anyMatch(n->Math.hypot(n.pos.x-x,n.pos.z-z)<2200))continue;
+            if(d.nodes.values().stream().anyMatch(n->n.id!=self&&Math.hypot(n.pos.x-x,n.pos.z-z)<2200))continue;
             int y=l.getChunkSource().getGenerator().getBaseHeight((int)x,(int)z,Heightmap.Types.WORLD_SURFACE_WG,l,l.getChunkSource().randomState());
-            CampaignNode n=new CampaignNode();n.id=id;n.faction=0;n.pos=new Vec3(Math.floor(x),y,Math.floor(z));n.reserve=(int)d.config.get("reserve");n.nextPatrol=d.clock+d.config.ticks("patrol_min")+r.nextLong(Math.max(1,d.config.ticks("patrol_max")-d.config.ticks("patrol_min")+1));d.nodes.put(id,n);createComponents(l,d,n);break;
+            return new Vec3(Math.floor(x),y,Math.floor(z));
         }
+        return null;
     }
     static void createComponents(ServerLevel l,CampaignSavedData d,CampaignNode n){
-        CampaignKind[] kinds={CampaignKind.RADAR,CampaignKind.PAC2,CampaignKind.PAC3,CampaignKind.COMMAND,CampaignKind.SUPPLY};
-        Vec3[] offsets={new Vec3(0,0,0),new Vec3(-14,0,16),new Vec3(14,0,16),new Vec3(-12,0,-12),new Vec3(12,0,-12)};
+        // 打击节点没有实体组件：就是绑定该节点的空袭战区（StrikeZoneOps），炸毁走战区结算。
+        if(n.strike()){StrikeZoneOps.beginCampaignZone(l,n.id,n.pos.x,n.pos.z);return;}
+        boolean pac=n.type.equals("PAC");
+        CampaignKind[] kinds=pac?new CampaignKind[]{CampaignKind.RADAR,CampaignKind.PAC2,CampaignKind.PAC3,CampaignKind.COMMAND,CampaignKind.SUPPLY}:new CampaignKind[]{CampaignKind.RADAR,CampaignKind.COMMAND,CampaignKind.SUPPLY};
+        Vec3[] offsets=pac?new Vec3[]{new Vec3(0,0,0),new Vec3(-14,0,16),new Vec3(14,0,16),new Vec3(-12,0,-12),new Vec3(12,0,-12)}:new Vec3[]{new Vec3(0,0,0),new Vec3(-12,0,-12),new Vec3(12,0,-12)};
         for(int i=0;i<kinds.length;i++){Vec3 p=n.pos.add(offsets[i]);int y=l.getChunkSource().getGenerator().getBaseHeight((int)p.x,(int)p.z,Heightmap.Types.WORLD_SURFACE_WG,l,l.getChunkSource().randomState());newUnit(d,n,kinds[i],new Vec3(p.x,y,p.z));}
     }
     static CampaignUnit newUnit(CampaignSavedData d,CampaignNode n,CampaignKind kind,Vec3 p){
@@ -86,20 +104,18 @@ public final class CampaignRuntime {
         u.blueprint=kind==CampaignKind.BOMBER?"default:il-28bomb":kind==CampaignKind.SHIP?"default:xgetl":(id%2==0?"default:noxes-FOX3":"default:noxes-FOX2");d.add(u);return u;
     }
     private static void updateNode(ServerLevel l,CampaignSavedData d,CampaignNode n){
-        if(n.disabled){if(n.battleStart>=0&&d.clock-n.lastCombat>d.config.ticks("lost_contact"))CampaignReinforcements.end(n,d.clock,d.config);if(d.clock>=n.recoverAt&&near(l,n.pos)>4000&&n.battleStart<0&&n.blocks.isEmpty()){
-            for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile())u.retired=true;
-            n.disabled=false;d.setDirty();n.reserve=(int)d.config.get("reserve");n.placed=false;createComponents(l,d,n);n.nextPatrol=d.clock+d.config.ticks("patrol_min");
-        }return;}
-        boolean any=d.units.values().stream().anyMatch(u->u.node==n.id&&!u.kind.mobile()&&u.alive());
+        if(n.disabled){if(n.battleStart>=0&&d.clock-n.lastCombat>d.config.ticks("lost_contact"))CampaignReinforcements.end(n,d.clock,d.config);if(d.clock>=n.recoverAt&&near(l,n.pos)>4000&&n.battleStart<0&&n.blocks.isEmpty())rebuild(l,d,n);return;}
+        boolean any=n.strike()?StrikeZoneOps.campaignZoneAlive(l,n.id):d.units.values().stream().anyMatch(u->u.node==n.id&&!u.kind.mobile()&&u.alive());
         if(!any){n.disabled=true;n.recoverAt=d.clock+d.config.ticks("recovery");d.setDirty();return;}
         boolean supply=componentAlive(d,n,CampaignKind.SUPPLY);
-        if(supply&&n.battleStart<0&&d.clock%12000==0){d.setDirty();n.reserve=Math.min((int)d.config.get("reserve"),n.reserve+1);for(CampaignKind k:new CampaignKind[]{CampaignKind.PAC2,CampaignKind.PAC3}){CampaignUnit launcher=component(d,n,k);if(launcher!=null&&launcher.alive())launcher.ammo=Math.min(k==CampaignKind.PAC3?12:4,launcher.ammo+1);}}
+        if(n.nextRestock<=0){n.nextRestock=d.clock+restockPeriod(l,d,n);d.setDirty();}
+        if(supply&&n.battleStart<0&&d.clock>=n.nextRestock){d.setDirty();n.nextRestock=d.clock+restockPeriod(l,d,n);n.reserve=Math.min((int)d.config.get("reserve"),n.reserve+1);for(CampaignKind k:new CampaignKind[]{CampaignKind.PAC2,CampaignKind.PAC3}){CampaignUnit launcher=component(d,n,k);if(launcher!=null&&launcher.alive())launcher.ammo=Math.min(k==CampaignKind.PAC3?12:4,launcher.ammo+1);}}
         if(supply&&componentAlive(d,n,CampaignKind.COMMAND)&&d.clock>=n.nextPatrol){d.setDirty();
             long groups=d.units.values().stream().filter(u->u.node==n.id&&u.kind==CampaignKind.FIGHTER&&u.alive()&&!u.reinforcement).map(u->u.group).distinct().count();
             Random r=new Random(l.getSeed()^d.clock^n.id);int count=d.config.patrolSize(r);
             if(groups<d.config.get("patrol_groups")&&n.reserve>0){int group=(int)d.nextId;for(int i=0;i<Math.min(count,n.reserve);i++){CampaignUnit u=newUnit(d,n,CampaignKind.FIGHTER,n.pos.add(i*45,Math.max(220,n.pos.y+140)-n.pos.y,0));u.group=group;u.vel=new Vec3(0,0,u.kind.speed);}n.reserve-=Math.min(count,n.reserve);}
             long min=d.config.ticks("patrol_min"),max=d.config.ticks("patrol_max");n.nextPatrol=d.clock+min+r.nextLong(Math.max(1,max-min+1));
-            if(n.reserve>0&&r.nextInt(3)==0&&d.units.values().stream().noneMatch(u->u.node/3==n.id/3&&u.alive()&&(u.kind==CampaignKind.SHIP||u.kind==CampaignKind.BOMBER))){
+            if(n.reserve>0&&r.nextInt(3)==0&&d.units.values().stream().noneMatch(u->zoneOf(d,u.node)==n.zone&&u.alive()&&(u.kind==CampaignKind.SHIP||u.kind==CampaignKind.BOMBER))){
                 if(r.nextBoolean()){newUnit(d,n,CampaignKind.BOMBER,n.pos.add(0,200,0));n.reserve--;}else if(CampaignTerrain.spawnShip(l,d,n))n.reserve--;
             }
         }
@@ -107,15 +123,33 @@ public final class CampaignRuntime {
             if(n.inTransit!=null){CampaignUnit u=d.units.get(n.inTransit);if(u!=null)u.task="RETURN";CampaignReinforcements.arrived(n,d.clock,d.config);}CampaignReinforcements.end(n,d.clock,d.config);
         }
         if(n.inTransit!=null){CampaignUnit u=d.units.get(n.inTransit);if(u==null||!u.alive()||!u.task.equals("REINFORCE"))CampaignReinforcements.arrived(n,d.clock,d.config);}
-        if(!CampaignReinforcements.ready(n,d.clock,d.config)||!componentAlive(d,n,CampaignKind.COMMAND))return;
+        // 打击节点没有指挥所：增援由战役统一从最近的有补给+指挥的节点调拦截机。
+        if(!CampaignReinforcements.ready(n,d.clock,d.config)||!(n.strike()||componentAlive(d,n,CampaignKind.COMMAND)))return;
         CampaignNode source=d.nodes.values().stream().filter(s->s.faction==n.faction&&!s.disabled&&s.reserve>0&&componentAlive(d,s,CampaignKind.SUPPLY)&&componentAlive(d,s,CampaignKind.COMMAND))
             .min(Comparator.comparingDouble(s->s.pos.distanceToSqr(n.pos))).orElse(null);
         if(source==null)return;
-        CampaignUnit focus=d.units.values().stream().filter(u->u.node==n.id&&u.alive()&&u.hostile!=null).findFirst().orElse(null);
-        if(focus==null)return;
-        CampaignUnit u=newUnit(d,source,CampaignKind.FIGHTER,source.pos.add(0,220,0));u.group=-(n.id+1);u.battleNode=n.id;u.reinforcement=true;u.task="REINFORCE";u.hostile=focus.hostile;u.lastKnown=focus.lastKnown;u.lastSeen=focus.lastSeen;
+        UUID hostile;Vec3 lastKnown;long lastSeen;
+        if(n.strike()){if(n.strikeHostile==null||n.strikeSeen<0)return;hostile=n.strikeHostile;lastKnown=n.strikePos;lastSeen=n.strikeSeen;}
+        else{CampaignUnit focus=d.units.values().stream().filter(u->u.node==n.id&&u.alive()&&u.hostile!=null).findFirst().orElse(null);if(focus==null)return;hostile=focus.hostile;lastKnown=focus.lastKnown;lastSeen=focus.lastSeen;}
+        CampaignUnit u=newUnit(d,source,CampaignKind.FIGHTER,source.pos.add(0,220,0));u.group=-(n.id+1);u.battleNode=n.id;u.reinforcement=true;u.task="REINFORCE";u.hostile=hostile;u.lastKnown=lastKnown;u.lastSeen=lastSeen;
         source.reserve--;n.inTransit=u.id;n.dispatched++;d.setDirty();
     }
+    /** 被毁节点重建：换位置、可换控制区、随机类型（用户 10-19）；选不到址则一分钟后再试。 */
+    private static void rebuild(ServerLevel l,CampaignSavedData d,CampaignNode n){
+        Random r=new Random(l.getSeed()^d.clock^((long)n.id<<40));
+        int f=pickZone(d,r,n.id);Vec3 site=f<0?null:pickSite(l,d,f,r,n.id);
+        if(site==null){n.recoverAt=d.clock+1200;d.setDirty();return;}
+        for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile())u.retired=true;
+        StrikeZoneOps.endCampaignZone(l,n.id);
+        n.zone=f;n.pos=site;n.type=d.config.nodeType(r);n.strikeHostile=null;n.strikeSeen=-1;
+        n.disabled=false;d.setDirty();n.reserve=(int)d.config.get("reserve");n.placed=false;n.nextRestock=0;createComponents(l,d,n);n.nextPatrol=d.clock+d.config.ticks("patrol_min");
+    }
+    /** 补员周期：12000 tick，同控制区每个存活打击节点按 strike_restock 加速，下限 3000。 */
+    static long restockPeriod(ServerLevel l,CampaignSavedData d,CampaignNode n){
+        long strikes=d.nodes.values().stream().filter(s->s.strike()&&!s.disabled&&s.zone==n.zone&&StrikeZoneOps.campaignZoneAlive(l,s.id)).count();
+        return restockPeriod(strikes,d.config.get("strike_restock"));
+    }
+    public static long restockPeriod(long strikes,double bonus){return Math.max(3000,Math.round(12000/(1+bonus*strikes)));}
     public static void engage(ServerLevel l,CampaignSavedData d,CampaignUnit u,ServerPlayer p,boolean observed){
         boolean newlyHostile=u.hostile==null;u.hostile=p.getUUID();if(!observed&&newlyHostile){u.lastKnown=u.pos;u.lastSeen=d.clock;u.task="INVESTIGATE";}if(observed){u.lastKnown=CampaignIntel.playerPos(p);u.lastSeen=d.clock;}
         if(observed&&!u.task.equals("REINFORCE")&&!(u.kind.mobile()&&(u.fuel<=60||u.ammo<=0||u.task.equals("RETURN"))))u.task="ENGAGE";
@@ -125,7 +159,7 @@ public final class CampaignRuntime {
         CampaignNode n=d.nodes.get(u.node);if(n==null)return;
         if(u.hostile!=null&&d.clock-u.lastSeen>d.config.ticks("lost_contact")){u.hostile=null;u.task="RETURN";}
         if(u.fuel<=60)u.task="RETURN";
-        if(d.clock%20==Math.floorMod(u.contact,20))for(ServerPlayer player:l.players()){if(player.isSpectator()||player.isCreative())continue;Vec3 pp=CampaignIntel.playerPos(player);if(u.pos.distanceToSqr(pp)<64*64&&CampaignIntel.armed(l,player)){engage(l,d,u,player,true);break;}if((u.hostile!=null||(u.node>=0&&u.node/3<d.regions.size()&&d.regions.get(u.node/3).contains(pp.x,pp.z)))&&CampaignIntel.enemySees(l,u,player,5000)){engage(l,d,u,player,true);break;}}
+        if(d.clock%20==Math.floorMod(u.contact,20))for(ServerPlayer player:l.players()){if(player.isSpectator()||player.isCreative())continue;Vec3 pp=CampaignIntel.playerPos(player);if(u.pos.distanceToSqr(pp)<64*64&&CampaignIntel.armed(l,player)){engage(l,d,u,player,true);break;}if((u.hostile!=null||(zoneOf(d,u.node)>=0&&zoneOf(d,u.node)<d.regions.size()&&d.regions.get(zoneOf(d,u.node)).contains(pp.x,pp.z)))&&CampaignIntel.enemySees(l,u,player,5000)){engage(l,d,u,player,true);break;}}
         Vec3 target;
         if(u.task.equals("RETURN"))target=u.home;
         else if(u.hostile!=null)target=u.lastKnown.add(0,u.kind==CampaignKind.SHIP?0:45,0);

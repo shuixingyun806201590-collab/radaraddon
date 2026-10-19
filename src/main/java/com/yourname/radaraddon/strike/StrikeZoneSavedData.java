@@ -51,9 +51,13 @@ public final class StrikeZoneSavedData extends SavedData {
 		}
 		if (tag.contains("ZONES", Tag.TAG_LIST)) {
 			ListTag list = tag.getList("ZONES", Tag.TAG_COMPOUND);
-			for (int i = 0; i < list.size() && d.zones.size() < StrikeZoneOps.MAX_ZONES; i++) {
+			int standalone = 0;
+			for (int i = 0; i < list.size(); i++) {
 				try {
-					d.zones.add(StrikeZoneState.load(list.getCompound(i)));
+					StrikeZoneState z = StrikeZoneState.load(list.getCompound(i));
+					if (!z.campaign() && standalone++ >= StrikeZoneOps.MAX_ZONES) continue;
+					if (z.campaign() && d.zones.stream().anyMatch(o -> o.campaignNode == z.campaignNode)) continue;
+					d.zones.add(z);
 				} catch (Throwable ignored) {}
 			}
 		} else if (tag.getBoolean("A")) {
@@ -111,13 +115,14 @@ public final class StrikeZoneSavedData extends SavedData {
 	public List<StrikeZoneSnap> snaps(long gameTime) {
 		List<StrikeZoneSnap> out = new ArrayList<>(zones.size());
 		for (StrikeZoneState z : zones) {
-			if (z != null) out.add(z.snap(gameTime));
+			// Campaign strike nodes are drawn by the campaign map (plain node icon), not as standalone strike zones.
+			if (z != null && !z.campaign()) out.add(z.snap(gameTime));
 		}
 		return out;
 	}
 
 	public boolean isFull() {
-		return zones.size() >= StrikeZoneOps.MAX_ZONES;
+		return zones.stream().filter(z -> z != null && !z.campaign()).count() >= StrikeZoneOps.MAX_ZONES;
 	}
 
 	public void ensureSeason(long nowMs) {

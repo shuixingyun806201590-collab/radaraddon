@@ -49,12 +49,15 @@ public final class CampaignClient {
         double pacRange=state.getDouble("pacRange");var me=mc.player;
         for(Tag tag:state.getList("nodes",10)){
             CompoundTag n=(CompoundTag)tag;double wx=n.getDouble("x"),wz=n.getDouble("z"),x=w*.5+(wx/div-camX)*scale,y=h*.5+(wz/div-camZ)*scale;
-            int zone=n.getInt("id")/3;
+            int zone=n.contains("zone")?n.getInt("zone"):n.getInt("id")/3;
             if(me!=null&&n.getBoolean("pac")&&pacRange>0&&zone<zones.size()&&zones.get(zone).contains(me.getX(),me.getZ())
                     &&Math.hypot(me.getX()-wx,me.getZ()-wz)<=pacRange+PAC_RING_NEAR)c.bigRing(x,y,pacRange/div*scale,1,0xFF8A1F,.9f);
             if(x<-8||x>w+8||y<-8||y>h+8)continue;
             boolean off=n.getBoolean("off");int col=off?0x8A8F96:0xFF5A4A;
-            double[] dia={x,y-5,x+5,y,x,y+5,x-5,y};c.fill(dia,col,.3f);c.stroke(dia,true,1.2,col,1f);c.fill(new double[]{x-1,y-1,x+1,y-1,x+1,y+1,x-1,y+1},col,1f);
+            String type=n.getString("type");
+            if(type.equals("RADAR")){double[] tri={x,y-5.5,x+5,y+4,x-5,y+4};c.fill(tri,col,.3f);c.stroke(tri,true,1.2,col,1f);c.fill(new double[]{x-1,y,x+1,y,x+1,y+2,x-1,y+2},col,1f);}
+            else if(type.equals("STRIKE")){double[] sq={x-4.5,y-4.5,x+4.5,y-4.5,x+4.5,y+4.5,x-4.5,y+4.5};c.fill(sq,col,.25f);c.stroke(sq,true,1.2,col,1f);c.stroke(new double[]{x-3,y-3,x+3,y+3},false,1.2,col,1f);c.stroke(new double[]{x+3,y-3,x-3,y+3},false,1.2,col,1f);}
+            else{double[] dia={x,y-5,x+5,y,x,y+5,x-5,y};c.fill(dia,col,.3f);c.stroke(dia,true,1.2,col,1f);c.fill(new double[]{x-1,y-1,x+1,y-1,x+1,y+1,x-1,y+1},col,1f);}
         }
         long clock=state.getLong("clock")+(mc.level.getGameTime()-received);
         boolean admin=state.contains("admin");

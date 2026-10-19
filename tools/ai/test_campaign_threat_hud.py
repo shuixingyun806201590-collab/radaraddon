@@ -95,6 +95,18 @@ def main():
     check("zones.get(zone).contains(me.getX(),me.getZ())" in client_src and "pacRange+PAC_RING_NEAR" in client_src,
           "map: PAC ring only inside that control zone and near the ring")
     check('"战区 "' not in client_src and "中立" not in client_src, "map: no zone/neutral labels, nodes are plain icons")
+    rt = (SRC / "CampaignRuntime.java").read_text(encoding="utf-8")
+    check("n.zone" in rt and "/3==" not in rt and "u.node/3" not in rt, "zones come from CampaignNode.zone, not id/3")
+    check("if(n.strike()){StrikeZoneOps.beginCampaignZone(l,n.id,n.pos.x,n.pos.z);return;}" in rt, "strike node = campaign-bound strike zone, no unit components")
+    check("private static void rebuild(" in rt and "pickSite(l,d,f,r,n.id)" in rt and "n.type=d.config.nodeType(r)" in rt, "destroyed node rebuilds at a new site with a random type")
+    check("restockPeriod(l,d,n)" in rt and "d.clock%12000==0" not in rt, "reserve restock speeds up with live strike nodes")
+    check("n.strike()||componentAlive(d,n,CampaignKind.COMMAND)" in rt, "campaign reinforces an attacked strike node")
+    zo = (SRC.parent / "strike/StrikeZoneOps.java").read_text(encoding="utf-8")
+    check("CampaignStrikeLink.damaged(sl, zone.campaignNode, who)" in zo and "CampaignStrikeLink.destroyed(sl, zone.campaignNode)" in zo, "strike zone damage/destroy reaches the campaign")
+    check("(!data.enabled || campaign)" in zo and "endStandalone(level, data)" in zo, "campaign on: standalone strike zones stand down")
+    check('endRaid(sl, data, false, "campaign")' in (SRC.parent / "strike/BomberRaidOps.java").read_text(encoding="utf-8"), "campaign on: standalone bomber raid stands down")
+    check("!z.campaign()" in (SRC.parent / "strike/StrikeZoneSavedData.java").read_text(encoding="utf-8"), "campaign strike zones hidden from standalone strike sync/cap")
+    check('n.getString("type")' in client_src and 'a.putString("type",n.type)' in intel_src, "map draws per-type node icons")
     print(("FAIL %d" % len(FAILS)) if FAILS else "PASS campaign threat hud")
     return 1 if FAILS else 0
 
