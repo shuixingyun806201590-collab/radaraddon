@@ -726,9 +726,10 @@ def source_checks() -> int:
 
     gate = GATE.read_text(encoding='utf-8')
     hook_lines = [l for l in gate.splitlines() if 'BenchShotCounter' in l]
-    ok(len(hook_lines) == 4, 'DsFireGate has exactly 4 BenchShotCounter lines')
-    ok(sum('AGM_GATE' in l for l in hook_lines) == 2 and sum('LITTLE_BOMB_GATE' in l for l in hook_lines) == 2,
-       'DsFireGate hooks: 2 AGM_GATE + 2 LITTLE_BOMB_GATE')
+    # 10-18 起只在真实挂架发射成功（if (fired)）后计一次：小航弹、AGM 各一行
+    ok(len(hook_lines) == 2 and gate.count('if (fired) {') >= 2, 'DsFireGate counts each gate once, only after a real rack launch')
+    ok(sum('AGM_GATE' in l for l in hook_lines) == 1 and sum('LITTLE_BOMB_GATE' in l for l in hook_lines) == 1,
+       'DsFireGate hooks: 1 AGM_GATE + 1 LITTLE_BOMB_GATE')
     ok('import com.yourname.radaraddon.bench' not in gate, 'DsFireGate adds no import line')
     verr = sorted(p.name for p in BENCH.glob('*.java') if 'com.verr1' in p.read_text(encoding='utf-8'))
     ok(verr == ['BenchTaovSpawner.java'], 'only BenchTaovSpawner references com.verr1 (' + ','.join(verr) + ')')

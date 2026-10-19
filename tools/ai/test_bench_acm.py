@@ -509,7 +509,7 @@ public final class ActiveMissileSnap { public final java.util.UUID id; public Ac
   public java.util.UUID id() { return id; } }''',
     'com/yourname/radaraddon/fleet/FleetCruisemissileEntity.java': '''package com.yourname.radaraddon.fleet;
 public class FleetCruisemissileEntity extends net.minecraft.world.entity.Entity { public Round round() { return new Round(); }
-  public static class Round { public boolean airToAir() { return false; } } }''',
+  public static class Round { public boolean airToAir() { return false; } public boolean sam() { return false; } } }''',
     # ---- 只为编译 BenchRunner ----
     'com/yourname/radaraddon/RadarAddonMod.java': '''package com.yourname.radaraddon;
 public class RadarAddonMod { public static final Log LOGGER = new Log();
@@ -690,6 +690,7 @@ def write_tree(tmp: Path, mutate=None, stubs=False, hooks=False, runner=False):
         dbg = src / 'com/yourname/radaraddon/debug'
         dbg.mkdir(parents=True, exist_ok=True)
         shutil.copy2(SRC / 'debug/DebugProbe.java', dbg / 'DebugProbe.java')
+        shutil.copy2(SRC / 'debug/SessionCrashProbe.java', dbg / 'SessionCrashProbe.java')
         # ACM 训练驱动（BenchRoundDriver/Plan）与它登记的纯 ACM 参数行类
         for name in ('BenchRoundDriver.java', 'BenchRoundPlan.java'):
             shutil.copy2(BENCH / name, pkg / name)
