@@ -146,7 +146,7 @@ def main():
     i4 = (SRC / "CampaignIntel.java").read_text(encoding="utf-8")
     check("PERSON_AIR_RANGE=2500,PERSON_GROUND_RANGE=900" in i4 and "if(ship==0){ // a person" in i4, "players outside VS vehicles are detected by line of sight (air 2500 / ground 900)")
     bod4 = (SRC / "CampaignBodies.java").read_text(encoding="utf-8")
-    check("focusPlayer" not in bod4 and "if(players){if(target<=0||!permits(l,id,target))return java.util.List.of();" in bod4 and "return focus>0&&(target<=0||target==focus);" in bod4, "campaign fighters never target a person on foot; untagged rounds (IR AAM) ride the VS-vehicle engagement")
+    check("focusPlayer" not in bod4 and "if(players){if(target<=0||!permits(l,id,target))return java.util.List.of();" in bod4 and "if(focus<=0||target>0&&target!=focus)return false;" in bod4, "campaign fighters never target a person on foot; untagged rounds (IR AAM) ride the VS-vehicle engagement")
     check("CampaignShot.NBT_TARGET_PLAYER" not in (SRC / "CampaignBases.java").read_text(encoding="utf-8") and "if(ship==0&&incoming==null)continue;" in (SRC / "CampaignBases.java").read_text(encoding="utf-8"), "PAC missiles lock VS vehicles only, never a person")
     check("int inside = zones(d, p," in (SRC / "CampaignThreats.java").read_text(encoding="utf-8"), "HUD warnings for players without a vehicle too")
     b5 = (SRC / "CampaignBodies.java").read_text(encoding="utf-8")
@@ -227,8 +227,9 @@ def main():
           "at most fighter_cap (2) fighters and bomber_cap (1) bombers committed/real at once; reinforcements and raids only fill free slots")
     check('if("spawn_chunk_not_ready".equals(u.diagnostic)){if(u.spawnHoldUntil<0)u.spawnHoldUntil=d.clock+SPAWN_HOLD;' in rd("CampaignBodies.java") and "if(d.clock<u.spawnHoldUntil)return;" in rd("CampaignRuntime.java"),
           "a far spawn waits in place for its chunk (lease renewed each retry) instead of backing off while flying into unloaded chunks")
-    check("public boolean armed(){return ammo>0||kind==CampaignKind.FIGHTER;}" in rd("CampaignUnit.java") and "u.alive()&&u.live()&&!d.paused&&u.armed()&&u.fuel>0" in rd("CampaignBodies.java")
-          and "u.fuel>900&&u.armed()?\"PATROL\":\"RETURN\"" in rd("CampaignRuntime.java"), "fighters keep engaging with the gun after their missiles are gone (TAOV gets the target)")
+    check("public boolean armed(){return ammo>0||kind==CampaignKind.FIGHTER||kind==CampaignKind.SHIP;}" in rd("CampaignUnit.java") and 'if(u.task.equals("ENGAGE")&&u.armed()&&d.clock-u.trackSeen<=80)return true;' in rd("CampaignBodies.java")
+          and "distanceToSqr(u.pos)<=BOMBER_GUN_RANGE*BOMBER_GUN_RANGE" in rd("CampaignBodies.java")
+          and "u.fuel>900&&u.armed()?\"PATROL\":\"RETURN\"" in rd("CampaignRuntime.java"), "fighters/ships keep engaging with guns after their missiles are gone; bombers' guns defend within 600 blocks in any task")
     check("if(s.source!=0&&FleetRound.of(e)==FleetRound.ONIKS){f.maxTurnDegPerTick=ASM_TURN_DEG;" in rd("CampaignCombat.java") and "desired=asmSteer(s,desired);" in rd("CampaignCombat.java")
           and "s.pitchTrim=Math.max(0,Math.min(" in rd("CampaignCombat.java") and "ASM_OVERSHOOT_DEG=60" in rd("CampaignCombat.java"),
           "campaign P-800: turn drag / lower g, no 180° reversal after overshoot, pitch trim against the powered-flight sag")

@@ -48,11 +48,17 @@ public final class CampaignBodies {
     public static boolean permits(ServerLevel l,long ship,long target){
         CampaignUnit u=CampaignRuntime.unit(l,ship);if(u==null)return true;
         CampaignSavedData d=CampaignSavedData.get(l);
-        if(!(u.alive()&&u.live()&&!d.paused&&u.armed()&&u.fuel>0&&u.task.equals("ENGAGE")&&d.clock-u.trackSeen<=80))return false;
+        if(!(u.alive()&&u.live()&&!d.paused&&u.fuel>0))return false;
         long focus=focus(l,ship);
         // VS vehicles only, never a person on foot (user 10-19). Rounds without a target tag (IR AAM capture, native rockets) ride the current vehicle engagement.
-        return focus>0&&(target<=0||target==focus);
+        if(focus<=0||target>0&&target!=focus)return false;
+        if(u.task.equals("ENGAGE")&&u.armed()&&d.clock-u.trackSeen<=80)return true;
+        // Bomber defensive guns (user 10-19): the il-28's twin autocannon fires at its hostile's vehicle inside BOMBER_GUN_RANGE whatever the
+        // bomber is doing (bombing run, raid, heading home after spotting an aircraft); the campaign keeps flying it, TAOV only aims the gun.
+        if(u.kind==CampaignKind.BOMBER){Object foe=VsPhysics.shipById(l,focus);return foe!=null&&VsPhysics.worldPos(foe).distanceToSqr(u.pos)<=BOMBER_GUN_RANGE*BOMBER_GUN_RANGE;}
+        return false;
     }
+    static final double BOMBER_GUN_RANGE=600;
     /** Null means an unrelated native AI; empty means a campaign AI must withhold fire. */
     public static java.util.List<Object> nativeTargets(ServerLevel l,long id,boolean players){
         if(l==null||!member(l,id))return null;

@@ -47,8 +47,11 @@ public final class CampaignUnit {
     }
     public static final int ASM_ROUNDS=2;
     public boolean alive(){return !destroyed&&!retired&&hp>0;}
-    /** 还能打（用户 10-19：导弹打完就不再攻击、从不用炮）：ammo 只数导弹/炸弹；战役战斗机都是 noxes 系列蓝图，带 CBC 速射炮，导弹打完仍可交给 TAOV 用炮打。 */
-    public boolean armed(){return ammo>0||kind==CampaignKind.FIGHTER;}
+    /**
+     * 还能打（用户 10-19：导弹打完就不再攻击、从不用炮）：ammo 只数导弹/炸弹。战役战斗机（noxes，CBC 速射炮）和舰艇（xgetl，重型机炮）
+     * 打完导弹仍可交给 TAOV 用炮打；轰炸机炸弹投完返航，机炮只自卫（CampaignBodies.permits）。
+     */
+    public boolean armed(){return ammo>0||kind==CampaignKind.FIGHTER||kind==CampaignKind.SHIP;}
     public boolean live(){return shipId>0&&representation.equals("LIVE");}
     public CompoundTag save(){
         CompoundTag t=new CompoundTag();t.putUUID("id",id);t.putLong("contact",contact);t.putInt("node",node);t.putInt("faction",faction);t.putString("kind",kind.name());
