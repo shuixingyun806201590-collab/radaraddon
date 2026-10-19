@@ -33,6 +33,8 @@ public abstract class MixinAIAirHoverYaw {
     private static Method radar$emit;
     @Unique
     private static Method radar$emitThrottled;
+    @Unique
+    private static boolean radar$probeOn;
 
     @Redirect(
             method = "aiAirControlLinear",
@@ -65,11 +67,16 @@ public abstract class MixinAIAirHoverYaw {
     // #region agent log
     @Inject(method = "aiAirCrash", at = @At("HEAD"), remap = false, require = 0)
     private static void radar$enterCrash(IPhysObject obj, LogicalAir air, CallbackInfo ci) {
+        radar$resolve();
+        if (!radar$probeOn) return;
         radar$snapshot("A", "AIAirForceInducer.aiAirCrash", "enter-crash", obj, 4, 8);
     }
 
     @Inject(method = "aiAirControlLinear", at = @At("HEAD"), remap = false, require = 0)
     private static void radar$enterControl(IPhysObject obj, LogicalAir air, CallbackInfo ci) {
+        // 探针关时（发布默认）每个控制拍不做质量/速度判断，也不拼 JSON、不反射调用。
+        radar$resolve();
+        if (!radar$probeOn) return;
         if (radar$looksBroken(obj)) {
             radar$snapshot("A", "AIAirForceInducer.aiAirControlLinear", "enter-control", obj, 6, 20);
         }
@@ -147,6 +154,7 @@ public abstract class MixinAIAirHoverYaw {
             radar$emit = probe.getMethod("emit", String.class, String.class, String.class, String.class);
             radar$emitThrottled = probe.getMethod("emitThrottled", String.class, int.class, int.class,
                     String.class, String.class, String.class, String.class);
+            radar$probeOn = probe.getField("ON").getBoolean(null);
         } catch (Throwable ignored) {
         }
     }

@@ -3328,6 +3328,8 @@ public final class FighterAirPilot {
     private boolean tickJoint(ServerLevel sl, Object ship, BlockPos pos, long id) {
         if (com.yourname.radaraddon.bench.BenchAcmGate.watches(id)
                 || DsV2Bindings.engaged(id) && !DsV2Bindings.auto(id)) return false;
+        // ACM 接管的战斗机不进联合任务：否则 tickAcm 永不运行、acm.release() 不调，TAOV omega 一直被限。
+        if (AcmToggle.enabled(sl, id) && acmEligible(sl, pos, id)) return false;
         if (tickCounter != 1 && tickCounter % 10 != 0
                 && !com.yourname.radaraddon.deadlystrike.DsJointTasks.owns(sl, id)) return false;
         Vec3 own = origin(sl, pos);

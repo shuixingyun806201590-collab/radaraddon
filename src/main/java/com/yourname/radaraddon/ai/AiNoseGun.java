@@ -113,8 +113,20 @@ public final class AiNoseGun {
 
 	/** The mounted station owns the ammunition; registries and decorative barrels are not stock. */
 	public boolean ammoAvailable(ServerLevel level, Object ship) {
-        return com.yourname.radaraddon.deadlystrike.DsMountedGuns.ammunition(level, ship) > 0;
+        // DsMountedGuns.ammunition 扫最多 64 区块的方块实体；ACM/学习路径每拍都问，按 20 拍缓存一次。
+        long now = level == null ? 0L : level.getGameTime();
+        if (ship != ammoShip || now < ammoAt || now - ammoAt >= AMMO_RECHECK_TICKS) {
+            ammoCached = com.yourname.radaraddon.deadlystrike.DsMountedGuns.ammunition(level, ship) > 0;
+            ammoShip = ship;
+            ammoAt = now;
+        }
+        return ammoCached;
     }
+
+    private static final long AMMO_RECHECK_TICKS = 20L;
+    private Object ammoShip;
+    private long ammoAt = Long.MIN_VALUE;
+    private boolean ammoCached;
 
 	/** Shared by legacy and V2 pilots: derive real range, lead, alignment and weapon availability. */
 	public int fireLearned(DsLearnLease lease, ServerLevel sl, Object ship, long myId,

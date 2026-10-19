@@ -84,21 +84,21 @@ public abstract class MixinKrunchVoxelChunkCloseSafe {
     @Redirect(method = "bakeChunk", at = @At(value = "INVOKE",
         target = "Lorg/valkyrienskies/physics_api_krunch/voxel/KrunchVoxelChunk16;applyDenseVoxelChunkUpdate(JJJI)V"), remap = false)
     private void radar$dense(long a, long r, long b, int n) {
-        if (!KrunchVoxelLifetime.beginUse(a)) return;
+        if (!KrunchVoxelLifetime.beginUse(a)) { KrunchVoxelLifetime.skipped("dense"); return; }
         try { applyDenseVoxelChunkUpdate(a, r, b, n); }
         finally { KrunchVoxelLifetime.endUse(a); }
     }
     @Redirect(method = "bakeChunk", at = @At(value = "INVOKE",
         target = "Lorg/valkyrienskies/physics_api_krunch/voxel/KrunchVoxelChunk16;applySparseVoxelChunkUpdate(JJJI)V"), remap = false)
     private void radar$sparse(long a, long r, long b, int n) {
-        if (!KrunchVoxelLifetime.beginUse(a)) return;
+        if (!KrunchVoxelLifetime.beginUse(a)) { KrunchVoxelLifetime.skipped("sparse"); return; }
         try { applySparseVoxelChunkUpdate(a, r, b, n); }
         finally { KrunchVoxelLifetime.endUse(a); }
     }
     @Redirect(method = "bakeChunk", at = @At(value = "INVOKE",
         target = "Lorg/valkyrienskies/physics_api_krunch/voxel/KrunchVoxelChunk16;bakeVoxel16Chunk(JJ)V"), remap = false)
     private void radar$bake(long a, long r) {
-        if (!KrunchVoxelLifetime.beginUse(a)) return;
+        if (!KrunchVoxelLifetime.beginUse(a)) { KrunchVoxelLifetime.skipped("bake"); return; }
         try { bakeVoxel16Chunk(a, r); }
         finally { KrunchVoxelLifetime.endUse(a); }
     }

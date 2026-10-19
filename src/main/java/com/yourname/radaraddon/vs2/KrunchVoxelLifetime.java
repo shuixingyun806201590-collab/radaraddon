@@ -34,6 +34,19 @@ public final class KrunchVoxelLifetime {
         synchronized (LOCK) { return addr == 0L || CLOSING.contains(addr) || !CLAIMED.contains(addr); }
     }
     private static int count(long addr) { return IN_FLIGHT.getOrDefault(addr, 0); }
+    private static long lastSkipLogMs;
+    private static int skippedSinceLog;
+    /** 拥有快照后跳过烘焙应不可能发生；发生即说明体素更新丢了，限频报出（不静默）。 */
+    public static void skipped(String op) {
+        long now = System.currentTimeMillis();
+        synchronized (LOCK) {
+            skippedSinceLog++;
+            if (lastSkipLogMs != 0L && now - lastSkipLogMs < 10_000L) return;
+            System.err.println("[RadarAddon] Krunch bakeChunk " + op + " skipped on a closed/unclaimed chunk (" + skippedSinceLog + " since last report)");
+            lastSkipLogMs = now;
+            skippedSinceLog = 0;
+        }
+    }
     public static int inFlight(long addr) { synchronized (LOCK) { return count(addr); } }
     public static int inFlight() {
         synchronized (LOCK) {

@@ -208,7 +208,7 @@ public final class AcmTrainState {
 		championFitness = f[ord[0]];
 		championGeneration = generation;
         promotion = championFitness > AcmFitness.NO_DATA + 0.5 && !champion.sameValues(incumbent)
-                ? new AcmPromotion(champion, incumbent, generation, config.seed, config.modeMix ? 0 : config.perSide) : null;
+                ? new AcmPromotion(champion, incumbent, generation, promotionSeed(), config.modeMix ? 0 : config.perSide) : null;
 		ranked.clear();
 		rankedFitness.clear();
 		for (int i : ord) {
@@ -341,8 +341,16 @@ public final class AcmTrainState {
             publishReady = false;
             promotion = championGeneration >= 0 && championFitness > AcmFitness.NO_DATA + 0.5
                     && !champion.sameValues(live)
-                    ? new AcmPromotion(champion, live, championGeneration, config.seed, config.modeMix ? 0 : config.perSide) : null;
+                    ? new AcmPromotion(champion, live, championGeneration, promotionSeed(), config.modeMix ? 0 : config.perSide) : null;
         }
+    }
+    /**
+     * 每次晋升验证换一组留出种子（第 1 次与旧版相同）：长跑里冠军反复对同 6 局会变成对考题选拔。
+     * 派生种子存进 AcmPromotion（toMap "seed"），续跑一致，run.json 格式不变。
+     */
+    private long promotionSeed() {
+        int trial = validationLog.size();
+        return trial == 0 ? config.seed : config.seed ^ (0x9E3779B97F4A7C15L * trial);
     }
     /** Only the validated ace is promoted. Unvalidated runners-up must never replace other tiers. */
     public String validatedTiers() {

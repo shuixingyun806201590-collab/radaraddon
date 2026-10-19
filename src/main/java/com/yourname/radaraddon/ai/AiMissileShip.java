@@ -169,7 +169,7 @@ public final class AiMissileShip {
 		if (origin == null) {
 			return;
 		}
-		BlockPos hint = hintPos(id, origin);
+		BlockPos hint = hintPos(level, id, origin);
 		Object vs = VS2ReflectionHelper.getLoadedShipById(level, id);
 		if (vs == null) {
 			vs = VS2ReflectionHelper.getShipById(level, id);
@@ -248,10 +248,18 @@ public final class AiMissileShip {
 		mem.warned = false;
 	}
 
-	private static BlockPos hintPos(long shipId, Vec3 origin) {
+	/**
+	 * DsFireGate 由此坐标反查所属船，必须是船坞（shipyard）坐标。没有 DS 控制台时 hostPos 为空，
+	 * 用真实挂架的船坞坐标；世界坐标只作最后回退（查不到船 → 不开火，而不是凭空生成）。
+	 */
+	private static BlockPos hintPos(ServerLevel level, long shipId, Vec3 origin) {
 		BlockPos host = DsPolicyStore.hostPos(shipId);
 		if (host != null) {
 			return host;
+		}
+		for (com.yourname.radaraddon.deadlystrike.DsWeaponSlot slot
+				: com.yourname.radaraddon.deadlystrike.DsLoadoutScan.of(level, shipId).slots) {
+			if (slot.pos != null) return slot.pos;
 		}
 		return BlockPos.containing(origin.x, origin.y, origin.z);
 	}
@@ -314,7 +322,7 @@ public final class AiMissileShip {
     }
 
     private static int throwSmoke(ServerLevel level, VsShipCache.CachedShip ship, Vec3 origin, Vec3 player) {
-        boolean fired = com.yourname.radaraddon.deadlystrike.DsFireGate.trySmoke(level, hintPos(ship.id(), origin));
+        boolean fired = com.yourname.radaraddon.deadlystrike.DsFireGate.trySmoke(level, hintPos(level, ship.id(), origin));
         AiMissileShipMem owner = memory(level).get(ship.id());
         if (owner != null) owner.learnLease = DsLearnPilot.lease(level, ship.id());
         return fired ? 1 : 0;

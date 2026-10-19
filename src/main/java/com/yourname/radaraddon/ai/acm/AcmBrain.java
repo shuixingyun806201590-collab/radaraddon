@@ -161,7 +161,15 @@ public final class AcmBrain {
 
 	/** Adapter: no rack of that kind would fire; stop asking for a while. */
 	public void onLaunchFailed(int kind, long now) {
-		if (kind > 0 && kind < AcmKinds.COUNT) kindBlockedUntil[kind] = now + 100L;
+		onLaunchFailed(kind, now, false);
+	}
+
+	/**
+	 * {@code rackLeft}: a loaded rack of that kind still exists, so the rejection was transient
+	 * (DsFireGate per-ship cooldown, IR not yet captured) — back off briefly instead of 100 ticks.
+	 */
+	public void onLaunchFailed(int kind, long now, boolean rackLeft) {
+		if (kind > 0 && kind < AcmKinds.COUNT) kindBlockedUntil[kind] = now + (rackLeft ? 20L : 100L);
 	}
 
 	public AcmCommand tick(AcmBrainInput in) {

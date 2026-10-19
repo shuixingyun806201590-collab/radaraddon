@@ -54,6 +54,23 @@ public final class ShipForceLedger {
         return APPLIER_SHIP_OBJ.get(System.identityHashCode(applier));
     }
 
+    private static final Map<Class<?>, java.lang.reflect.Method> MASS_GETTER = new ConcurrentHashMap<>();
+
+    /** 物理线程每次施力都问质量：getMethod 按类缓存一次；取不到返回 0（与原行为一致）。 */
+    public static double massOf(@Nullable Object ship) {
+        if (ship == null) return 0.0;
+        try {
+            java.lang.reflect.Method m = MASS_GETTER.get(ship.getClass());
+            if (m == null) {
+                m = ship.getClass().getMethod("getMass");
+                MASS_GETTER.put(ship.getClass(), m);
+            }
+            return m.invoke(ship) instanceof Number n ? n.doubleValue() : 0.0;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return 0.0;
+        }
+    }
+
     public static void beginJavaSample() {
         SAMPLE_START_NS.set(System.nanoTime());
     }
