@@ -117,6 +117,9 @@ public final class CampaignRuntime {
         if(n.nextRestock<=0){n.nextRestock=d.clock+restockPeriod(l,d,n);d.setDirty();}
         if(supply&&n.battleStart<0&&d.clock>=n.nextRestock){d.setDirty();n.nextRestock=d.clock+restockPeriod(l,d,n);n.reserve=Math.min((int)d.config.get("reserve"),n.reserve+1);for(CampaignKind k:new CampaignKind[]{CampaignKind.PAC2,CampaignKind.PAC3}){CampaignUnit launcher=component(d,n,k);if(launcher!=null&&launcher.alive())launcher.ammo=Math.min(k==CampaignKind.PAC3?12:4,launcher.ammo+(k==CampaignKind.PAC3?4:2));} // each resupply: PAC-3 +4, PAC-2 +2
             for(CampaignUnit launcher:d.units.values())if(launcher.node==n.id&&launcher.kind==CampaignKind.ASM&&launcher.alive())launcher.ammo=Math.min(CampaignUnit.ASM_ROUNDS,launcher.ammo+1);}
+        // In battle the supply truck still reloads slowly (user 10-19): PAC-3 +1 every battle_reload seconds, PAC-2 +1 every other time.
+        long reload=20*Math.max(1,Math.round(d.config.get("battle_reload")));
+        if(supply&&n.battleStart>=0&&d.clock>n.battleStart&&d.clock%reload==0){boolean both=(d.clock/reload)%2==0;for(CampaignKind k:new CampaignKind[]{CampaignKind.PAC2,CampaignKind.PAC3}){if(k==CampaignKind.PAC2&&!both)continue;CampaignUnit launcher=component(d,n,k);if(launcher!=null&&launcher.alive()&&launcher.ammo<(k==CampaignKind.PAC3?12:4)){launcher.ammo++;d.setDirty();}}}
         if(supply&&componentAlive(d,n,CampaignKind.COMMAND)&&d.clock>=n.nextPatrol){d.setDirty();
             long groups=d.units.values().stream().filter(u->u.node==n.id&&u.kind==CampaignKind.FIGHTER&&u.alive()&&!u.reinforcement).map(u->u.group).distinct().count();
             Random r=new Random(l.getSeed()^d.clock^n.id);int count=d.config.patrolSize(r);
@@ -180,7 +183,8 @@ public final class CampaignRuntime {
         boolean newlyHostile=u.hostile==null;u.hostile=p.getUUID();if(!observed&&newlyHostile){u.lastKnown=u.pos;u.lastSeen=d.clock;u.task="INVESTIGATE";}if(observed){u.lastKnown=CampaignIntel.playerPos(p);u.lastSeen=d.clock;}
         // 轰炸机（用户 10-19）：发现玩家的船优先攻击；发现飞机就返航，交给战斗机（下面照常开战触发增援）。
         if(observed&&u.kind==CampaignKind.BOMBER&&CampaignIntel.airborne(l,p))u.task="RETURN";
-        else if(observed&&!u.task.equals("REINFORCE")&&!(u.kind.mobile()&&(u.fuel<=60||u.ammo<=0||u.task.equals("RETURN"))))u.task="ENGAGE";
+        // A reinforcement that sees the player itself engages; waiting to reach a moving aircraft's last position never happened.
+        else if(observed&&!(u.kind.mobile()&&(u.fuel<=60||u.ammo<=0||u.task.equals("RETURN"))))u.task="ENGAGE";
         CampaignNode n=d.nodes.get(u.battleNode);if(n!=null)CampaignReinforcements.engage(n,d.clock,l.getSeed(),d.config);
     }
     private static void move(ServerLevel l,CampaignSavedData d,CampaignUnit u){

@@ -163,6 +163,11 @@
   - 近炸：原来按船中心半径 5 判，大船永远不到 → 对船改为弹道线段到船世界包围盒距离 ≤6 格即在最近点引爆（`segmentToBox`）；人/拦截保持球判。
   - 补弹：非战斗且补给车存活时每个补给周期 PAC-3 +4（上限 12）、PAC-2 +2（上限 4）。
 
+- **第五轮（用户：战斗机别打步行的人；战斗机不打我的飞机；PAC 战斗中也缓慢补弹）**：
+  - 不打人：删 `focusPlayer`；`nativeTargets(players)` 对战役单位恒为空；`permits` 只认 VS 载具（focus>0）。
+  - 不打飞机根因：① 座椅识别（上一轮已修，需新包）；② `permits(target=0)` 在锁船时为 false → 无 `target_ship` 标记的弹（DsFireGate 红外近距弹以 0 发射、原生火箭）在 `CampaignEvents.joined` 被取消；改为无标记弹跟随当前载具交战放行；③ 增援任务 REINFORCE 要飞到 lastKnown 250 格内才转 ENGAGE，追运动中的飞机永远到不了，且 REINFORCE 时 `permits` 拒绝开火；改为看见玩家即 ENGAGE。
+  - 战斗补弹：补给车存活时每 `battle_reload`（默认 45 秒）PAC-3 +1，隔一次 PAC-2 +1；非战斗补给周期照旧。
+
 ## 8 审查结论
 
 待独立审查。以上为实施与自检记录，不冒充独立终审或游戏验收。

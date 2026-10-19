@@ -26,25 +26,19 @@ public final class CampaignBodies {
         CampaignSavedData d=CampaignSavedData.get(l);
         if(!(u.alive()&&u.live()&&!d.paused&&u.ammo>0&&u.fuel>0&&u.task.equals("ENGAGE")&&d.clock-u.lastSeen<=80))return false;
         long focus=focus(l,ship);
-        // A person not in a VS vehicle has no ship id: entity-targeted shots (target 0) are allowed against them.
-        return target>0?target==focus:focus==0&&focusPlayer(l,ship)!=null;
-    }
-    /** The campaign unit's hostile player when that player is not aboard a VS vehicle (else null). */
-    public static ServerPlayer focusPlayer(ServerLevel l,long ship){
-        CampaignUnit u=CampaignRuntime.unit(l,ship);if(u==null||u.hostile==null)return null;
-        ServerPlayer p=l.getServer().getPlayerList().getPlayer(u.hostile);
-        return p!=null&&p.serverLevel()==l&&!CampaignIntel.exempt(CampaignSavedData.get(l),p)&&CampaignIntel.playerShip(p)==0?p:null;
+        // VS vehicles only, never a person on foot (user 10-19). Rounds without a target tag (IR AAM capture, native rockets) ride the current vehicle engagement.
+        return focus>0&&(target<=0||target==focus);
     }
     /** Null means an unrelated native AI; empty means a campaign AI must withhold fire. */
     public static java.util.List<Object> nativeTargets(ServerLevel l,long id,boolean players){
         if(l==null||!member(l,id))return null;
         long target=focus(l,id);Object ship=VsPhysics.shipById(l,target);
-        if(players){ServerPlayer person=focusPlayer(l,id);return person!=null&&permits(l,id,0)?java.util.List.of(person):java.util.List.of();}
+        if(players)return java.util.List.of();
         return ship!=null&&permits(l,id,target)?java.util.List.of(ship):java.util.List.of();
     }
     public static boolean holdsPilot(ServerLevel l,Object ship,long id){
         CampaignUnit u=CampaignRuntime.unit(l,id);if(u==null)return false;
-        var d=CampaignSavedData.get(l);if(!d.paused&&u.alive()&&u.task.equals("ENGAGE")&&(u.kind==CampaignKind.FIGHTER||u.kind==CampaignKind.BOMBER)&&(focus(l,id)>0||focusPlayer(l,id)!=null)&&d.clock-u.lastSeen<=80)return false; // bombers attacking a ship fly TAOV's own attack run
+        var d=CampaignSavedData.get(l);if(!d.paused&&u.alive()&&u.task.equals("ENGAGE")&&(u.kind==CampaignKind.FIGHTER||u.kind==CampaignKind.BOMBER)&&focus(l,id)>0&&d.clock-u.lastSeen<=80)return false; // bombers attacking a ship fly TAOV's own attack run
         if(u.kind!=CampaignKind.SHIP){Vec3 to=liveGoal(d,u).subtract(u.pos).normalize();com.yourname.radaraddon.compat.taov.TaovAirFlightBridge.tickTakeover(l,ship,to.x,to.y,to.z,u.kind.speed);}
         return true;
     }

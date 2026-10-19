@@ -28,7 +28,9 @@ public final class CampaignConfig {
         // 岸舰导弹阵地（COASTAL）：只建在海岸（2500 格内有海）；对水面/地面上的玩家载具开火。
         Map.entry("node_coastal",25d),Map.entry("asm_range",7000d),
         // 1 = 创造模式玩家也会被探测/攻击（测试用）；默认 0。
-        Map.entry("engage_creative",0d));
+        Map.entry("engage_creative",0d),
+        // 战斗中补给车缓慢补弹：每隔该秒数 PAC-3 +1，隔一次 PAC-2 +1。
+        Map.entry("battle_reload",45d));
     public final Map<String,Double> values = new LinkedHashMap<>(DEFAULTS);
     public double get(String key) { return values.getOrDefault(key,0d); }
     public long ticks(String key) { return Math.round(get(key)*20); }
