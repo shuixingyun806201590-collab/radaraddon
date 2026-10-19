@@ -37,6 +37,10 @@ public final class EwRwrSampler {
         double bestFcr = Double.MAX_VALUE;
         double bestSrch = Double.MAX_VALUE;
 
+        // "Locked" means a fire-control radar is locked on THIS ship: the lock comes from a TRACK/SARH illumination addressed to our ship id
+        // (SensorIlluminateIndex), never from merely being near a radar in tracking mode (that told every RWR within ESM_FCR it was locked).
+        IlluminatePulse onMe = SensorIlluminateIndex.highest(sl, ownShipId);
+        long lockSource = onMe != null && onMe.rank() >= 2 && onMe.sourceId != ownShipId ? onMe.sourceId : Long.MIN_VALUE;
         for (RadiatingEmitterEntry e : RadiatingEmitterIndex.all(sl).values()) {
             if (e == null || e.kind() == RadiatingEmitterKind.JAMMER) continue;
             if (e.shipId() == ownShipId) continue;
@@ -45,7 +49,8 @@ public final class EwRwrSampler {
             Vec3 rp = RadiatingEmitterIndex.worldPos(sl, e.pos());
             if (rp == null) continue;
             double dist = Math.hypot(rp.x - ownPos.x, rp.z - ownPos.z);
-            boolean fcr = e.kind() == RadiatingEmitterKind.TRACKING;
+            // A tracking radar locked on someone else shows up like a search radar here (present, bearing), not as a lock on us.
+            boolean fcr = e.kind() == RadiatingEmitterKind.TRACKING && e.shipId() == lockSource;
             double max = fcr ? CombatRangeConfig.ESM_FCR : CombatRangeConfig.ESM_SEARCH_RADAR;
             if (dist > max) continue;
             byte kind = fcr ? EwRwrOut.FCR : EwRwrOut.SEARCH;

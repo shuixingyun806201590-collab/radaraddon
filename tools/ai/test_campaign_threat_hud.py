@@ -207,6 +207,8 @@ def main():
     check("static boolean active(ServerLevel l)" in rd("CampaignProtection.java"), "node blocks protected only while the campaign runs on a live level")
     check("CampaignSnapshotPacket.cleared()" in rd("CampaignCommands.java") and "CampaignBodies.reconcile(l,d,u)" in rd("CampaignCommands.java"), "disable: live hulls recalled, client map cleared")
     check("hasCoast(l,d,f)" in rt and "Arrays.fill(COAST,null)" in rt, "coast detection per world (cleared on unload), no PAC pile-up on a missed coastal pick")
+    rwr = (SRC.parent / "ew/EwRwrSampler.java").read_text(encoding="utf-8")
+    check("e.kind() == RadiatingEmitterKind.TRACKING && e.shipId() == lockSource" in rwr, "RWR 'locked' only when a lock illumination targets this ship, not for every ship near a tracking radar")
     print(("FAIL %d" % len(FAILS)) if FAILS else "PASS campaign threat hud")
     return 1 if FAILS else 0
 
