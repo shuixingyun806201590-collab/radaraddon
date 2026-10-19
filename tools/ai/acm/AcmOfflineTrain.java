@@ -41,13 +41,16 @@ public final class AcmOfflineTrain {
     long n = 0;
     AcmTrainPlan p;
     while ((p = st.nextPlan()) != null) {
-      DuelResult r = AcmDuelSim.duel(p.seed, p.candidateGenome, p.vsChampion, p.opponentGenome, true);
+      DuelResult r = AcmDuelSim.duel(p.seed, p.candidateGenome, p.blueAcm(), p.opponentGenome, p.redAcm(), true);
       n++;
-      if (st.onRound(p, false, r.toRound(p.vsChampion))) {
+      boolean blueResult = p.hall || p.validation || p.candidateOnBlue;
+      if (st.onRound(p, false, r.toRound(p.vsChampion, blueResult), r.toRound(p.vsChampion, false))) {
         Map<String, Object> h = st.history().get(st.history().size() - 1);
         System.out.println(String.format(Locale.ROOT, "GEN %s best %.4f mean %.4f", h.get("gen"),
             ((Number) h.get("best")).doubleValue(), ((Number) h.get("mean")).doubleValue()));
       }
+      // Simulation-only incumbent. Never writes/installs the world's production tier book.
+      if (st.consumeProgress()) st.acknowledgePublication();
     }
     double secs = (System.nanoTime() - t0) / 1e9;
     double def = heldOut(AcmGenome.defaults(), heldOut, seed);
@@ -60,13 +63,15 @@ public final class AcmOfflineTrain {
     System.out.println("CHAMPION " + st.champion().toJson());
   }
 
-  /** Fixed reference: half vs the default-genome ACM pilot, half vs the pure-pursuit baseline, unseen seeds. */
+  /** Fixed reference: unseen same-seed pairs, candidate on both physical sides against each reference. */
   static double heldOut(AcmGenome g, int n, long seed) {
     List<AcmRoundResult> rs = new ArrayList<AcmRoundResult>();
     for (int i = 0; i < n; i++) {
-      long s = 7_000_000L + seed * 131L + i;
-      boolean acm = (i & 1) == 0;
-      rs.add(AcmDuelSim.duel(s, g, acm, AcmGenome.defaults(), true).toRound(acm));
+      long s = 7_000_000L + seed * 131L + i / 2;
+      boolean acm = ((i / 2) & 1) == 0;
+      boolean blue = (i & 1) == 0;
+      rs.add(AcmDuelSim.duel(s, blue ? g : AcmGenome.defaults(), blue || acm,
+          blue ? AcmGenome.defaults() : g, !blue || acm, true).toRound(acm, blue));
     }
     return AcmFitness.score(rs);
   }

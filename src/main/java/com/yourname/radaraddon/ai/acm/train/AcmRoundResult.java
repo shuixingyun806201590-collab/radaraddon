@@ -4,7 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * One valid (non-ABORT) training round seen from the candidate side (BLUE). Numbers come from the bench
+ * One valid (non-ABORT) training round seen from one physical side (training selects the candidate side). Numbers come from the bench
  * tallies (BenchTally kills/losses, BenchAcmTally AAM / inbound / engagement / gunHits) or, offline,
  * from the duel simulator (gunHits stay 0). Immutable, pure, top-level.
  */

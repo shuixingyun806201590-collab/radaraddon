@@ -24,3 +24,6 @@ if __name__=='__main__':
  s=(train.TRAIN/'AcmPromotion.java').read_text(encoding='utf-8').replace('boolean blue = index % 2 == 0;', 'boolean blue = true;')
  bad=run({'AcmPromotion.java':s});assert bad.returncode!=0 and 'side swap' in bad.stderr
  print('PASS mutation: removing side swap fails')
+ s=(train.TRAIN/'AcmTrainState.java').read_text(encoding='utf-8').replace('boolean blue = (round & 1) == 0;', 'boolean blue = true;')
+ bad=run({'AcmTrainState.java':s});assert bad.returncode!=0 and 'training selection swaps sides' in bad.stderr
+ print('PASS mutation: removing training selection side swap fails')

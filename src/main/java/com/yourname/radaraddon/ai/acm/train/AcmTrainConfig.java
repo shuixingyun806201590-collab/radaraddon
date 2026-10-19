@@ -15,7 +15,7 @@ import java.util.Map;
  */
 public final class AcmTrainConfig {
 	public static final int DEFAULT_POPULATION = 8;
-	public static final int DEFAULT_ROUNDS = 2;
+	public static final int DEFAULT_ROUNDS = 4;
 	public static final long DEFAULT_SEED = 1001L;
 	public static final int MAX_GENERATIONS = 1000;
 	public static final int MAX_ROUNDS = 100;
@@ -94,8 +94,15 @@ public final class AcmTrainConfig {
 			if (left >= 3) pop = intArg(t[a + 2], "population");
 			if (left >= 4) seed = longArg(t[a + 3]);
 		}
-		return new AcmTrainConfig(runId, t[i], t[i + 1], per, gens, rounds, pop, seed, mix);
+		return new AcmTrainConfig(runId, t[i], t[i + 1], per, gens, rounds, pop, seed, mix).balanced();
 	}
+
+    /** New runs need both sides against each opponent: champion pair, then legacy pair. */
+    public AcmTrainConfig balanced() {
+        int rounds = Math.max(4, ((roundsPerCandidate + 3) / 4) * 4);
+        return rounds == roundsPerCandidate ? this : new AcmTrainConfig(runId, blueUnit, redUnit,
+                perSide, generations, rounds, population, seed, modeMix);
+    }
 
 	private static String usage() {
 		return "usage: train start <blue> <red> 1v1|2v2|3v3|mix [rounds] [population] [seed]"

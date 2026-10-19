@@ -3,8 +3,8 @@ package com.yourname.radaraddon.ai.acm.train;
 import com.yourname.radaraddon.ai.acm.AcmGenome;
 
 /**
- * The next training round: candidate (BLUE, ACM on, its genome) vs either the previous champion (RED, ACM on,
- * champion genome) or the legacy brain (RED, ACM off, no genome). Hall meets may put different genomes on each
+ * The next training round: candidate swaps physical sides within same-seed pairs against either
+ * the champion (ACM on) or the legacy brain (ACM off). Hall meets may put different genomes on each
  * ship ({@link #blueSlots} / {@link #redSlots}). Immutable, pure, top-level.
  */
 public final class AcmTrainPlan {
@@ -15,9 +15,10 @@ public final class AcmTrainPlan {
 	public final int round;
 	public final int attempt;
 	public final long seed;
+	/** Physical BLUE genome (historical field name); use candidateOnBlue for candidate scoring. */
 	public final AcmGenome candidateGenome;
 	public final boolean vsChampion;
-	/** Opponent genome when {@link #vsChampion}, else null (legacy brain). */
+	/** Physical RED genome; null only when that physical side uses the legacy brain. */
 	public final AcmGenome opponentGenome;
 	/** Craft per side this round (1 / 2 / 3). */
 	public final int perSide;
@@ -52,7 +53,7 @@ public final class AcmTrainPlan {
 		this.seed = seed;
 		this.candidateGenome = candidateGenome;
 		this.vsChampion = vsChampion;
-		this.opponentGenome = vsChampion ? opponentGenome : null;
+		this.opponentGenome = opponentGenome;
 		this.perSide = perSide < 1 ? 1 : (perSide > 3 ? 3 : perSide);
 		this.hall = hall;
 		this.blueSlots = blueSlots;
@@ -64,9 +65,12 @@ public final class AcmTrainPlan {
 				opponentGenome, perSide, hall, blueSlots, redSlots, validation, candidateOnBlue);
 	}
 
+    public boolean blueAcm() { return validation || hall || candidateOnBlue || vsChampion; }
+    public boolean redAcm() { return validation || hall || !candidateOnBlue || vsChampion; }
+
 	public String label() {
 		return "g" + generation + " c" + candidate + " r" + round + (attempt > 0 ? " retry" + attempt : "")
 				+ (validation ? " validation" : "") + " " + AcmTrainModes.label(perSide) + (hall ? " hall" : "")
-				+ (vsChampion ? " vs-champion" : " vs-legacy");
+				+ (vsChampion ? " vs-champion" : " vs-legacy") + (candidateOnBlue ? " candidate=blue" : " candidate=red");
 	}
 }

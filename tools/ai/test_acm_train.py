@@ -300,8 +300,8 @@ def source_guards():
             fail(body + ' must drop the training aggression override')
     if 'BenchRunner.startDriven(' not in trainer or 'BenchRunner.stop("train stop")' not in trainer:
         fail('AcmTrainer must drive BenchRunner and stop it on train stop')
-    if 'Boolean.TRUE, p.opponentGenome' not in trainer or 'p.vsChampion ? Boolean.TRUE : Boolean.FALSE' not in trainer:
-        fail('training rounds: blue ACM on with candidate; red champion (ACM on) or legacy (ACM off)')
+    if 'p.blueAcm()' not in trainer or 'p.redAcm()' not in trainer:
+        fail('training rounds: ACM switch must follow swapped candidate/opponent sides')
     if 'tally.firstLossTick(them)' not in trainer or 'acm.ammoStart(them)' not in trainer:
         fail('train fitness must record first kill tick and enemy starting ammo')
     if 'AcmGenomes.yoyoTicksMatching(genome)' not in trainer or 'AcmGenomes.scissorsTicksMatching(genome)' not in trainer:
