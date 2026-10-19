@@ -45,8 +45,16 @@ public final class CampaignBodies {
     public static boolean holdsPilot(ServerLevel l,Object ship,long id){
         CampaignUnit u=CampaignRuntime.unit(l,id);if(u==null)return false;
         var d=CampaignSavedData.get(l);if(!d.paused&&u.alive()&&u.task.equals("ENGAGE")&&(u.kind==CampaignKind.FIGHTER||u.kind==CampaignKind.BOMBER)&&(focus(l,id)>0||focusPlayer(l,id)!=null)&&d.clock-u.lastSeen<=80)return false; // bombers attacking a ship fly TAOV's own attack run
-        if(u.kind!=CampaignKind.SHIP){Vec3 to=(u.task.equals("RETURN")?u.home:u.lastKnown.add(0,100,0)).subtract(u.pos).normalize();com.yourname.radaraddon.compat.taov.TaovAirFlightBridge.tickTakeover(l,ship,to.x,to.y,to.z,u.kind.speed);}
+        if(u.kind!=CampaignKind.SHIP){Vec3 to=liveGoal(d,u).subtract(u.pos).normalize();com.yourname.radaraddon.compat.taov.TaovAirFlightBridge.tickTakeover(l,ship,to.x,to.y,to.z,u.kind.speed);}
         return true;
+    }
+    /** Where a live aircraft flies while the campaign holds its stick (same intent as the virtual mover; no stale lastKnown orbit). */
+    static Vec3 liveGoal(CampaignSavedData d,CampaignUnit u){
+        if(u.task.equals("RETURN"))return u.home;
+        if(u.task.equals("RAID"))return u.lastKnown.add(0,u.kind==CampaignKind.BOMBER?160:220,0);
+        if(u.hostile!=null)return u.lastKnown.add(0,100,0);
+        Vec3 wp=CampaignPatrol.point(d,u);if(wp!=null)return wp;
+        double phase=d.clock/2400d+u.group*.9;return u.home.add(Math.cos(phase)*1400,0,Math.sin(phase)*1400);
     }
     public static long focus(ServerLevel l,long ship){CampaignUnit u=CampaignRuntime.unit(l,ship);if(u==null||u.hostile==null)return 0;ServerPlayer p=l.getServer().getPlayerList().getPlayer(u.hostile);return p!=null&&p.serverLevel()==l?CampaignIntel.playerShip(p):0;}
     public static void schedule(ServerLevel l,CampaignSavedData d){
@@ -71,7 +79,8 @@ public final class CampaignBodies {
                 }else u.farSince=-1;
                 continue;
             }
-            if(u.hostile==null||CampaignRuntime.near(l,u.pos)>d.config.get("materialize")||d.clock<d.nextSpawn||live>=d.config.get("live_limit"))continue;
+            // Any virtual aircraft/ship within `materialize` of a player becomes a real TAOV vehicle (/cai spawn path), hostile or not.
+            if(CampaignRuntime.near(l,u.pos)>d.config.get("materialize")||d.clock<d.nextSpawn||live>=d.config.get("live_limit"))continue;
             d.nextSpawn=d.clock+d.config.ticks("spawn_gap");if(materialize(l,d,u))live++;
         }
     }
@@ -116,6 +125,13 @@ public final class CampaignBodies {
         u.pos=p;u.rotation=VsPhysics.rotation(ship);u.vel=VsPhysics.pointVelocity(ship,p);u.fuel=Math.max(0,u.fuel-.05);
         if(u.task.equals("REINFORCE")&&u.pos.distanceToSqr(u.lastKnown)<250*250)u.task="ENGAGE";
         if(u.fuel<=60||u.ammo<=0)u.task="RETURN";
+        // A live unit looks for players itself (it used to wait for the node radar to hand it a hostile): same rule as the virtual mover.
+        if(d.clock%20==Math.floorMod(u.contact,20)&&u.hostile==null&&!u.task.equals("RETURN"))for(ServerPlayer player:l.players()){
+            if(CampaignIntel.exempt(d,player))continue;Vec3 pp=CampaignIntel.playerPos(player);int zone=CampaignRuntime.zoneOf(d,u.node);
+            boolean close=u.pos.distanceToSqr(pp)<64*64&&CampaignIntel.armed(l,player),inZone=zone>=0&&zone<d.regions.size()&&d.regions.get(zone).contains(pp.x,pp.z);
+            if((close||inZone)&&CampaignIntel.enemySees(l,u,player,5000)){CampaignRuntime.engage(l,d,u,player,true);break;}
+        }
+        if(u.hostile==null&&u.task.equals("PATROL")){Vec3 wp=CampaignPatrol.point(d,u);if(wp!=null&&CampaignPatrol.arrived(u.pos,wp)){u.leg++;d.setDirty();}}
         if(d.clock%20==0&&u.hostile!=null){ServerPlayer player=l.getServer().getPlayerList().getPlayer(u.hostile);
             if(player!=null&&player.serverLevel()==l&&CampaignIntel.enemySees(l,u,player,5000))CampaignRuntime.engage(l,d,u,player,true);
             if(!u.task.equals("RAID")&&(player==null||d.clock-u.lastSeen>d.config.ticks("lost_contact")))u.task="RETURN";

@@ -7,7 +7,7 @@ import java.util.Map;
 /** Saved per-world tuning. Distances in blocks, intervals in seconds. */
 public final class CampaignConfig {
     public static final Map<String, Double> DEFAULTS = Map.ofEntries(
-        Map.entry("materialize",3000d), Map.entry("virtualize",3600d),
+        Map.entry("materialize",1800d), Map.entry("virtualize",2400d),
         Map.entry("base_distance",400d), Map.entry("live_limit",6d),
         Map.entry("patrol_min",480d), Map.entry("patrol_max",900d),
         Map.entry("reinforcement_delay",30d), Map.entry("reinforcement_gap",120d),
@@ -57,7 +57,9 @@ public final class CampaignConfig {
     private int weighted(java.util.Random random,String a,String b,String c){double total=get(a)+get(b)+get(c);if(total<=0)return 0;double pick=random.nextDouble()*total;return pick<get(a)?0:pick<get(a)+get(b)?1:2;}
     public void load(CompoundTag t){
         for(String k:DEFAULTS.keySet())if(t.contains(k)&&validValue(k,t.getDouble(k)))values.put(k,t.getDouble(k));
-        if(get("virtualize")<=get("materialize")){values.put("materialize",3000d);values.put("virtualize",3600d);}
+        // 10-19: real TAOV aircraft appear within 1800 blocks (user); saves still on the old 3000/3600 defaults move over.
+        if(get("materialize")==3000d&&get("virtualize")==3600d){values.put("materialize",1800d);values.put("virtualize",2400d);}
+        if(get("virtualize")<=get("materialize")){values.put("materialize",1800d);values.put("virtualize",2400d);}
         if(get("patrol_min")>get("patrol_max")){values.put("patrol_min",480d);values.put("patrol_max",900d);}
     }
 }

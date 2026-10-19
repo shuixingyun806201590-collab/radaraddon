@@ -148,6 +148,14 @@ def main():
     check("public static ServerPlayer focusPlayer(" in bod4 and "java.util.List.of(person)" in bod4, "campaign TAOV AI may target a person (players list) when the hostile is not in a vehicle")
     check("CampaignShot.NBT_TARGET_PLAYER" in (SRC / "CampaignBases.java").read_text(encoding="utf-8") and "s.targetPlayer!=null&&s.source!=0" in (SRC / "CampaignCombat.java").read_text(encoding="utf-8"), "PAC engages an airborne person (elytra/flying)")
     check("int inside = zones(d, p," in (SRC / "CampaignThreats.java").read_text(encoding="utf-8"), "HUD warnings for players without a vehicle too")
+    b5 = (SRC / "CampaignBodies.java").read_text(encoding="utf-8")
+    check('if(CampaignRuntime.near(l,u.pos)>d.config.get("materialize")' in b5 and "u.hostile==null||CampaignRuntime.near" not in b5, "any virtual aircraft within materialize range becomes a real TAOV vehicle")
+    check("static Vec3 liveGoal(" in b5 and "u.hostile==null&&!u.task.equals(\"RETURN\"))for(ServerPlayer player" in b5, "live aircraft acquire players themselves and patrol instead of orbiting a stale point")
+    check('getList("visible",10)' not in (SRC / "client/CampaignVisuals.java").read_text(encoding="utf-8"), "no block-silhouette stand-ins for virtual units")
+    cfg5 = (SRC / "CampaignConfig.java").read_text(encoding="utf-8")
+    check('Map.entry("materialize",1800d)' in cfg5 and 'get("materialize")==3000d&&get("virtualize")==3600d' in cfg5, "materialize 1800 / virtualize 2400, old defaults migrated")
+    b6 = (SRC / "CampaignBases.java").read_text(encoding="utf-8")
+    check("openFacing(l,root)" in b6 and "Direction facing=launcherFacing(l,root);" in b6, "launchers face the open side, launch geometry follows the real facing")
     print(("FAIL %d" % len(FAILS)) if FAILS else "PASS campaign threat hud")
     return 1 if FAILS else 0
 

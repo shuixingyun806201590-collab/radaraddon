@@ -103,7 +103,8 @@ public final class CampaignBases {
         CampaignUnit radar=CampaignRuntime.component(d,d.nodes.get(u.node),CampaignKind.RADAR);
         if(radar==null||!radar.alive()||!radar.radiating){u.pending=new CompoundTag();return;}
         var kind=u.kind==CampaignKind.PAC3?FleetLauncherKind.PATRIOT_PAC3_MSE:FleetLauncherKind.PATRIOT_PAC2;var spec=SamCatalog.get(kind);int cell=Math.floorMod(kind.cells-u.ammo,kind.cells);
-        Vec3 dir=FleetLaunchGeometry.rotate(spec.direction(cell),Direction.SOUTH);p.setPos(u.pos.add(.5,0,.5).add(FleetLaunchGeometry.rotate(spec.center(cell),Direction.SOUTH)));p.setDeltaMovement(dir.scale(spec.speed(cell)));FleetFlight.initialize((net.minecraft.world.entity.projectile.AbstractArrow)p,dir);
+        Direction facing=launcherFacing(l,root);
+        Vec3 dir=FleetLaunchGeometry.rotate(spec.direction(cell),facing);p.setPos(u.pos.add(.5,0,.5).add(FleetLaunchGeometry.rotate(spec.center(cell),facing)));p.setDeltaMovement(dir.scale(spec.speed(cell)));FleetFlight.initialize((net.minecraft.world.entity.projectile.AbstractArrow)p,dir);
         p.getPersistentData().putDouble("fadongji",com.yourname.radaraddon.BombDropSafe.CRUISE_MOTOR_TICKS);
         if(authorized(l,p)&&CampaignCombat.adopt(l,p))confirmed(l,p);
     }
@@ -116,6 +117,22 @@ public final class CampaignBases {
     public static boolean authorized(ServerLevel l,Entity missile){CompoundTag t=new CompoundTag();missile.save(t);return authorized(l,t);}
     public static void confirmed(ServerLevel l,Entity missile){var d=CampaignSavedData.get(l);CampaignUnit u=CampaignRuntime.unit(l,missile.getPersistentData().getLong("CampaignSource"));if(u==null||u.pending.isEmpty()||!u.pending.hasUUID("UUID")||!u.pending.getUUID("UUID").equals(missile.getUUID()))return;
         u.ammo=Math.max(0,u.ammo-1);u.pending=new CompoundTag();u.restartAfter=d.clock+100;d.setDirty();}
+    /** 发射架朝向：四个水平方向里，前方 48 格内地形最低（最开阔）的那个；区块没加载的方向不选。 */
+    static Direction openFacing(ServerLevel l,BlockPos root){
+        Direction best=Direction.SOUTH;double bestRise=Double.MAX_VALUE;
+        for(Direction dir:new Direction[]{Direction.SOUTH,Direction.EAST,Direction.NORTH,Direction.WEST}){
+            double rise=0;boolean known=true;
+            for(int k=8;k<=48;k+=8){BlockPos c=root.relative(dir,k);if(!l.hasChunkAt(c)){known=false;break;}
+                rise=Math.max(rise,(l.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,c.getX(),c.getZ())-root.getY())/(double)k);}
+            if(known&&rise<bestRise){bestRise=rise;best=dir;}
+        }
+        return best;
+    }
+    /** 已放置发射架的实际朝向（发射几何跟着它转）；没放置/未加载时按南。 */
+    static Direction launcherFacing(ServerLevel l,BlockPos root){
+        if(l.hasChunkAt(root)){BlockState s=l.getBlockState(root);if(s.getBlock() instanceof FleetLauncherBlock&&s.hasProperty(FleetLauncherBlock.FACING))return s.getValue(FleetLauncherBlock.FACING);}
+        return Direction.SOUTH;
+    }
     /** 布置距离（水平）：飞机在节点上空高处也算到了；旧档 base_distance 更大时取大的。 */
     static final double PLACE_DISTANCE=1000;
     /** 地基最多往下填多深。 */
@@ -170,6 +187,7 @@ public final class CampaignBases {
         }
         LinkedHashMap<BlockPos,BlockState> writes=new LinkedHashMap<>();LinkedHashMap<BlockPos,UUID> ownership=new LinkedHashMap<>();
         for(var e:roots.entrySet()){CampaignUnit u=e.getKey();BlockPos root=e.getValue();BlockState state=state(u);
+            if(state.hasProperty(FleetLauncherBlock.FACING))state=state.setValue(FleetLauncherBlock.FACING,openFacing(l,root)); // never aim the canisters into a hill
             writes.put(root,state);ownership.put(root,u.id);
             if(state.getBlock() instanceof FleetLauncherBlock)for(BlockPos off:FleetStructure.cells(state))ownership.put(root.offset(off),u.id);
         }
