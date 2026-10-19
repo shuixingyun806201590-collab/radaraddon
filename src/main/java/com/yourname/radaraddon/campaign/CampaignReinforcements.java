@@ -7,7 +7,11 @@ public final class CampaignReinforcements {
     private CampaignReinforcements(){}
     public static void engage(CampaignNode n,long now,long seed,CampaignConfig config){
         n.lastCombat=now;
-        if(n.battleStart>=0)return;
+        if(n.battleStart>=0){
+            // A battle opened during cooldown draws its single allowance once the cooldown expires; cooldownUntil is then spent.
+            if(n.battleStart<n.cooldownUntil&&now>=n.cooldownUntil){n.reinforcementBudget=config.reinforcementBudget(new Random(seed ^ ((long)n.id<<32) ^ n.cooldownUntil));n.cooldownUntil=n.battleStart;}
+            return;
+        }
         n.battleStart=now;n.dispatched=0;n.inTransit=null;
         n.reinforcementBudget=now<n.cooldownUntil?0:config.reinforcementBudget(new Random(seed ^ ((long)n.id<<32) ^ now));
     }

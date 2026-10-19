@@ -23,7 +23,7 @@ public final class RadarContactResolve {
 		if (id == 0L || level == null) return null;
 		if (level instanceof ServerLevel sl) {
 			var campaign = com.yourname.radaraddon.campaign.CampaignRuntime.unit(sl,id);
-            if(campaign!=null&&campaign.alive())return campaign.pos;
+            if(campaign!=null&&campaign.alive())return com.yourname.radaraddon.campaign.CampaignIntel.sharedPos(sl,campaign); // observed intel, null when undetected
             var ship = VsShipCache.get(sl, id);
 			if (ship.isPresent() && ship.get().pos() != null) return ship.get().pos();
 			var ghost = GhostAircraftRegistry.get(sl, id);
@@ -51,7 +51,7 @@ public final class RadarContactResolve {
 		if (id == 0L || level == null) return Vec3.ZERO;
 		if (level instanceof ServerLevel sl) {
 			var campaign = com.yourname.radaraddon.campaign.CampaignRuntime.unit(sl,id);
-            if(campaign!=null&&campaign.alive())return campaign.vel;
+            if(campaign!=null&&campaign.alive())return com.yourname.radaraddon.campaign.CampaignIntel.sharedVel(sl,campaign);
             var ship = VsShipCache.get(sl, id);
 			if (ship.isPresent() && ship.get().vel() != null) return ship.get().vel();
 			var ghost = GhostAircraftRegistry.get(sl, id);
@@ -66,7 +66,7 @@ public final class RadarContactResolve {
 	@Nullable
 	public static AABB box(Level level, long id) {
 		if (id == 0L || !(level instanceof ServerLevel sl)) return null;
-        var campaign=com.yourname.radaraddon.campaign.CampaignRuntime.unit(sl,id);if(campaign!=null&&campaign.alive())return AABB.ofSize(campaign.kind.mobile()?campaign.pos:campaign.pos.add(0,campaign.kind.dy/2,0),campaign.kind.dx,campaign.kind.dy,campaign.kind.dz);
+        var campaign=com.yourname.radaraddon.campaign.CampaignRuntime.unit(sl,id);if(campaign!=null&&campaign.alive()){Vec3 seen=com.yourname.radaraddon.campaign.CampaignIntel.sharedPos(sl,campaign);return seen==null?null:AABB.ofSize(campaign.kind.mobile()||campaign.live()?seen:seen.add(0,campaign.kind.dy/2,0),campaign.kind.dx,campaign.kind.dy,campaign.kind.dz);}
 		var ship = VsShipCache.get(sl, id);
 		if (ship.isPresent()) {
 			double dx = Math.max(4.0, ship.get().dx());

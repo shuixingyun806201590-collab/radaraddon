@@ -17,7 +17,8 @@ import java.util.*;
 public final class CampaignRuntime {
     private CampaignRuntime(){}
     public static boolean enabled(ServerLevel l){return VsPhysics.isLiveLevel(l)&&l.dimension()==Level.OVERWORLD&&CampaignSavedData.get(l).enabled;}
-    public static CampaignUnit unit(ServerLevel l,long id){if(!VsPhysics.isLiveLevel(l)||l.dimension()!=Level.OVERWORLD)return null;CampaignSavedData d=CampaignSavedData.get(l);CampaignUnit u=d.contacts.get(id);if(u!=null)return u;for(CampaignUnit v:d.units.values())if(v.shipId==id&&id>0)return v;return null;}
+    /** Hot path (TAOV targeting mixins, entity join, flying weapons, sensors): O(1) by contact id or indexed ship id. */
+    public static CampaignUnit unit(ServerLevel l,long id){if(id<=0||!VsPhysics.isLiveLevel(l)||l.dimension()!=Level.OVERWORLD)return null;CampaignSavedData d=CampaignSavedData.get(l);CampaignUnit u=d.contacts.get(id);return u!=null?u:d.byShip(id);}
     public static CampaignUnit component(CampaignSavedData d,CampaignNode n,CampaignKind k){if(n==null)return null;for(CampaignUnit u:d.units.values())if(u.node==n.id&&u.kind==k&&!u.retired)return u;return null;}
     public static boolean componentAlive(CampaignSavedData d,CampaignNode n,CampaignKind k){CampaignUnit u=component(d,n,k);return u!=null&&u.alive();}
     @SubscribeEvent public static void tick(TickEvent.LevelTickEvent e){
@@ -28,12 +29,12 @@ public final class CampaignRuntime {
         com.yourname.radaraddon.munition.terrain.AmmoBaseHeightService.prepare(l);
         com.yourname.radaraddon.munition.terrain.AmmoBaseHeightService.drain(l);
         if(!d.initialized)initialize(l,d);
-        CampaignCombat.tick(l,d);
+        CampaignCombat.tick(l,d);boolean moved=false;
         for(CampaignUnit u:new ArrayList<>(d.units.values())){
             if(!u.alive()||!u.kind.mobile())continue;
-            if(u.live()){CampaignBodies.update(l,d,u);continue;}
+            if(u.live()){CampaignBodies.update(l,d,u);moved=true;continue;}
             if(!u.representation.equals("VIRTUAL"))continue; // an interrupted transfer must reconcile before movement
-            move(l,d,u);
+            move(l,d,u);moved=true;
         }
         if(d.clock%20!=0)return;
         if(d.nodes.size()<12)createNode(l,d);
@@ -44,7 +45,9 @@ public final class CampaignRuntime {
         CampaignBodies.schedule(l,d);
         CampaignIntel.tick(l,d);
         CampaignRewards.deliver(l,d);
-        d.setDirty();
+        d.prune();
+        // Moving units, live battles and node state changes persist; an idle campaign only persists its clock once a minute.
+        if(moved||d.clock%1200==0||d.nodes.values().stream().anyMatch(n->n.battleStart>=0||n.inTransit!=null||n.placing))d.setDirty();
     }
     @SubscribeEvent public static void unload(LevelEvent.Unload e){if(e.getLevel() instanceof ServerLevel l){CampaignIntel.clear(l);CampaignCombat.clear(l);}}
     private static void initialize(ServerLevel l,CampaignSavedData d){
@@ -57,7 +60,9 @@ public final class CampaignRuntime {
         d.initialized=true;d.setDirty();
     }
     private static void createNode(ServerLevel l,CampaignSavedData d){
-        int id=d.nodes.size(),f=id/3;Random r=new Random(l.getSeed()+id*7919L+d.clock/20);
+        // Never reuse the id of a set-aside node row: its surviving units still reference it.
+        Set<Integer> used=new HashSet<>(d.nodes.keySet());for(CampaignUnit u:d.units.values())used.add(u.node);int id=0;while(id<12&&used.contains(id))id++;if(id>=12)return;
+        int f=id/3;Random r=new Random(l.getSeed()+id*7919L+d.clock/20);
         for(int attempt=0;attempt<4;attempt++){
             double cx=(f%2==0?-1:1)*10000,cz=(f<2?-1:1)*10000,a=(id%3)*Math.PI*2/3+r.nextDouble()*.8;
             double x=cx+Math.cos(a)*(1800+r.nextDouble()*2200),z=cz+Math.sin(a)*(1800+r.nextDouble()*2200);
@@ -80,13 +85,13 @@ public final class CampaignRuntime {
     private static void updateNode(ServerLevel l,CampaignSavedData d,CampaignNode n){
         if(n.disabled){if(n.battleStart>=0&&d.clock-n.lastCombat>d.config.ticks("lost_contact"))CampaignReinforcements.end(n,d.clock,d.config);if(d.clock>=n.recoverAt&&near(l,n.pos)>4000&&n.battleStart<0&&n.blocks.isEmpty()){
             for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile())u.retired=true;
-            n.disabled=false;n.reserve=(int)d.config.get("reserve");n.placed=false;createComponents(l,d,n);n.nextPatrol=d.clock+d.config.ticks("patrol_min");
+            n.disabled=false;d.setDirty();n.reserve=(int)d.config.get("reserve");n.placed=false;createComponents(l,d,n);n.nextPatrol=d.clock+d.config.ticks("patrol_min");
         }return;}
         boolean any=d.units.values().stream().anyMatch(u->u.node==n.id&&!u.kind.mobile()&&u.alive());
-        if(!any){n.disabled=true;n.recoverAt=d.clock+d.config.ticks("recovery");return;}
+        if(!any){n.disabled=true;n.recoverAt=d.clock+d.config.ticks("recovery");d.setDirty();return;}
         boolean supply=componentAlive(d,n,CampaignKind.SUPPLY);
-        if(supply&&n.battleStart<0&&d.clock%12000==0){n.reserve=Math.min((int)d.config.get("reserve"),n.reserve+1);for(CampaignKind k:new CampaignKind[]{CampaignKind.PAC2,CampaignKind.PAC3}){CampaignUnit launcher=component(d,n,k);if(launcher!=null&&launcher.alive())launcher.ammo=Math.min(k==CampaignKind.PAC3?12:4,launcher.ammo+1);}}
-        if(supply&&componentAlive(d,n,CampaignKind.COMMAND)&&d.clock>=n.nextPatrol){
+        if(supply&&n.battleStart<0&&d.clock%12000==0){d.setDirty();n.reserve=Math.min((int)d.config.get("reserve"),n.reserve+1);for(CampaignKind k:new CampaignKind[]{CampaignKind.PAC2,CampaignKind.PAC3}){CampaignUnit launcher=component(d,n,k);if(launcher!=null&&launcher.alive())launcher.ammo=Math.min(k==CampaignKind.PAC3?12:4,launcher.ammo+1);}}
+        if(supply&&componentAlive(d,n,CampaignKind.COMMAND)&&d.clock>=n.nextPatrol){d.setDirty();
             long groups=d.units.values().stream().filter(u->u.node==n.id&&u.kind==CampaignKind.FIGHTER&&u.alive()&&!u.reinforcement).map(u->u.group).distinct().count();
             Random r=new Random(l.getSeed()^d.clock^n.id);int count=d.config.patrolSize(r);
             if(groups<d.config.get("patrol_groups")&&n.reserve>0){int group=(int)d.nextId;for(int i=0;i<Math.min(count,n.reserve);i++){CampaignUnit u=newUnit(d,n,CampaignKind.FIGHTER,n.pos.add(i*45,Math.max(220,n.pos.y+140)-n.pos.y,0));u.group=group;u.vel=new Vec3(0,0,u.kind.speed);}n.reserve-=Math.min(count,n.reserve);}
@@ -117,7 +122,7 @@ public final class CampaignRuntime {
         CampaignNode n=d.nodes.get(u.node);if(n==null)return;
         if(u.hostile!=null&&d.clock-u.lastSeen>d.config.ticks("lost_contact")){u.hostile=null;u.task="RETURN";}
         if(u.fuel<=60)u.task="RETURN";
-        if(d.clock%20==Math.floorMod(u.contact,20))for(ServerPlayer player:l.players()){if(player.isSpectator()||player.isCreative())continue;Vec3 pp=CampaignIntel.playerPos(player);if(u.pos.distanceToSqr(pp)<64*64){engage(l,d,u,player,true);break;}if((u.hostile!=null||d.regions.get(u.faction).contains(pp.x,pp.z))&&CampaignIntel.enemySees(l,u,player,5000)){engage(l,d,u,player,true);break;}}
+        if(d.clock%20==Math.floorMod(u.contact,20))for(ServerPlayer player:l.players()){if(player.isSpectator()||player.isCreative())continue;Vec3 pp=CampaignIntel.playerPos(player);if(u.pos.distanceToSqr(pp)<64*64&&CampaignIntel.armed(l,player)){engage(l,d,u,player,true);break;}if((u.hostile!=null||d.regions.get(u.faction).contains(pp.x,pp.z))&&CampaignIntel.enemySees(l,u,player,5000)){engage(l,d,u,player,true);break;}}
         Vec3 target;
         if(u.task.equals("RETURN"))target=u.home;
         else if(u.hostile!=null)target=u.lastKnown.add(0,u.kind==CampaignKind.SHIP?0:45,0);
@@ -128,7 +133,7 @@ public final class CampaignRuntime {
         if(change.length()>limit)change=change.normalize().scale(limit);Vec3 velocity=u.vel.add(change),next=u.pos.add(velocity.scale(.05));
         if(CampaignTerrain.clearStep(l,u,next)){u.pos=next;u.vel=velocity;if(velocity.lengthSqr()>.01)u.rotation.slerp(new org.joml.Quaterniond().rotationYXZ(Math.atan2(-velocity.x,velocity.z),Math.atan2(velocity.y,Math.hypot(velocity.x,velocity.z)),0),.05);u.fuel=Math.max(0,u.fuel-.05);}else{u.diagnostic="terrain_wait";u.vel=u.vel.scale(.98);}
         if(u.task.equals("REINFORCE")&&u.pos.distanceTo(target)<250){u.task="ENGAGE";}
-        if(u.task.equals("RETURN")&&u.pos.distanceTo(target)<180){u.retired=true;u.hull=new net.minecraft.nbt.CompoundTag();if(!n.disabled&&componentAlive(d,n,CampaignKind.SUPPLY))n.reserve=Math.min((int)d.config.get("reserve"),n.reserve+1);}
+        if(u.task.equals("RETURN")&&u.pos.distanceTo(target)<180){u.retired=true;if(!n.disabled&&componentAlive(d,n,CampaignKind.SUPPLY))n.reserve=Math.min((int)d.config.get("reserve"),n.reserve+1);}
     }
     public static double near(ServerLevel l,Vec3 p){double best=Double.POSITIVE_INFINITY;for(ServerPlayer player:l.players())if(!player.isSpectator())best=Math.min(best,CampaignIntel.playerPos(player).distanceTo(p));return best;}
 }

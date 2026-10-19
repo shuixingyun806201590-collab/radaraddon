@@ -661,7 +661,10 @@ public class MissileGuidanceSystem {
 
             SharedTargetPredictSnap snap = SharedTargetPredict.getOrCompute(level, trackIdFinal, shipIdFinal, () -> {
                 var campaign = com.yourname.radaraddon.campaign.CampaignRuntime.unit(level, shipIdFinal);
-                if(campaign != null && campaign.alive())return new SharedTargetPredictSnap(campaign.pos,campaign.vel,campaign.kind.dx,campaign.kind.dy,campaign.kind.dz,level.getGameTime());
+                if(campaign != null && campaign.alive()) { // observed intel only, never ground truth
+                    Vec3 seen = com.yourname.radaraddon.campaign.CampaignIntel.sharedPos(level, campaign);
+                    return seen == null ? null : new SharedTargetPredictSnap(seen,com.yourname.radaraddon.campaign.CampaignIntel.sharedVel(level, campaign),campaign.kind.dx,campaign.kind.dy,campaign.kind.dz,level.getGameTime());
+                }
                 var opt = VsShipCache.get(level, shipIdFinal);
                 if (opt.isPresent()) {
                     VsShipCache.CachedShip ship = opt.get();

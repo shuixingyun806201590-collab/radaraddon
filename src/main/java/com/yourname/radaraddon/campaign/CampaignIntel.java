@@ -25,7 +25,8 @@ public final class CampaignIntel {
     public static void observe(ServerLevel l,Vec3 origin,long ownShip,RadarFrame frame){
         if(!CampaignRuntime.enabled(l)||frame==null)return;
         for(ServerPlayer p:l.players()){
-            long ship=playerShip(p);boolean local=ship!=0&&ship==ownShip||playerPos(p).distanceToSqr(origin)<96*96;
+            // Ship radars feed only the crew aboard; a fixed station (no ship) feeds players standing at it. Others need a datalink.
+            long ship=playerShip(p);boolean local=ownShip!=0?ship!=0&&ship==ownShip:ship==0&&playerPos(p).distanceToSqr(origin)<96*96;
             Set<Long> shared=new HashSet<>();
             if(!local&&ship!=0)for(var channel:com.yourname.radaraddon.DataLinkRegistry.snapshot(l,p.blockPosition(),ship)){
                 var entry=com.yourname.radaraddon.DataLinkRegistry.getEntry(l,channel.channel());
@@ -56,8 +57,9 @@ public final class CampaignIntel {
         CompoundTag data=new CompoundTag();data.putString("dimension",l.dimension().location().toString());data.putLong("clock",d.clock);ListTag regions=new ListTag();d.regions.forEach(r->regions.add(r.save()));data.put("regions",regions);
         ListTag contacts=new ListTag();var known=CampaignSavedData.get(l).intel.computeIfAbsent(p.getUUID(),k->new LinkedHashMap<>());
         known.values().stream().sorted(java.util.Comparator.comparingLong((CompoundTag a)->a.getLong("seen")).reversed()).limit(256).forEach(row->contacts.add(row.copy()));data.put("contacts",contacts);
-        ListTag visible=new ListTag();Vec3 viewer=playerPos(p);for(CampaignUnit u:d.units.values())if(u.alive()&&u.kind.mobile()&&!u.live()&&u.pos.distanceToSqr(viewer)<512*512&&known.containsKey(u.contact)&&d.clock-known.get(u.contact).getLong("seen")<=40&&visible.size()<48){
-            CompoundTag v=new CompoundTag();v.putLong("id",u.contact);v.putString("kind",u.kind.name());CampaignUnit.vector(v,"p",u.pos);CampaignUnit.vector(v,"v",u.vel);v.putLong("generation",u.generation);visible.add(v);
+        // Near silhouettes use the recipient's own (noisy) observation, never the true position.
+        ListTag visible=new ListTag();Vec3 viewer=playerPos(p);for(CompoundTag k:known.values()){if(visible.size()>=48)break;if(d.clock-k.getLong("seen")>40)continue;CampaignUnit u=d.contacts.get(k.getLong("id"));if(u==null||!u.alive()||!u.kind.mobile()||u.live())continue;Vec3 seen=CampaignUnit.vector(k,"p");if(seen.distanceToSqr(viewer)>=512*512)continue;
+            CompoundTag v=new CompoundTag();v.putLong("id",u.contact);v.putString("kind",u.kind.name());CampaignUnit.vector(v,"p",seen);CampaignUnit.vector(v,"v",CampaignUnit.vector(k,"v"));v.putLong("generation",u.generation);visible.add(v);
         }data.put("visible",visible);
         ListTag shots=new ListTag();for(CampaignShot shot:CampaignCombat.shots(l))if(!shot.ended&&shot.pos.distanceToSqr(viewer)<512*512&&shots.size()<64){CompoundTag s=new CompoundTag();s.putUUID("id",shot.id);s.putString("type",shot.entityData.getString("id"));s.putLong("age",shot.age);var round=com.yourname.radaraddon.fleet.FleetRound.of(shot.shell);if(round!=null)s.putString("round",round.name());CampaignUnit.vector(s,"p",shot.pos);CampaignUnit.vector(s,"v",shot.vel);shots.add(s);}data.put("shots",shots);
         // Per-recipient deltas: public geometry once; contact removals and changed observations only.
@@ -78,8 +80,22 @@ public final class CampaignIntel {
         if(owner==null)return Vec3.ZERO;var known=CampaignSavedData.get(l).intel.get(owner);var c=known==null?null:known.get(contact);
         return c==null||CampaignSavedData.get(l).clock-c.getLong("seen")>100?Vec3.ZERO:CampaignUnit.vector(c,"v");
     }
+    /** Freshest observation of a virtual unit by any player within 100 ticks, or null. */
+    private static CompoundTag freshest(ServerLevel l,long contact){
+        CampaignSavedData d=CampaignSavedData.get(l);CompoundTag best=null;
+        for(var known:d.intel.values()){CompoundTag c=known.get(contact);if(c!=null&&!c.getBoolean("destroyed")&&(best==null||c.getLong("seen")>best.getLong("seen")))best=c;}
+        return best==null||d.clock-best.getLong("seen")>100?null:best;
+    }
+    /** Shared lookups without requester context: a live hull is an ordinary VS ship; a virtual unit only exposes observed intel. Null when undetected. */
+    public static Vec3 sharedPos(ServerLevel l,CampaignUnit u){
+        if(u.live())return u.pos;CompoundTag c=freshest(l,u.contact);if(c==null)return null;
+        long age=CampaignSavedData.get(l).clock-c.getLong("seen");return CampaignUnit.vector(c,"p").add(CampaignUnit.vector(c,"v").scale(Math.min(40,age)/20d));
+    }
+    public static Vec3 sharedVel(ServerLevel l,CampaignUnit u){if(u.live())return u.vel;CompoundTag c=freshest(l,u.contact);return c==null?Vec3.ZERO:CampaignUnit.vector(c,"v");}
+    /** Combat vehicle: the player is aboard a ship with a loaded, non-smoke weapon slot. On foot or unarmed never counts. */
+    public static boolean armed(ServerLevel l,ServerPlayer p){long ship=playerShip(p);return ship>0&&com.yourname.radaraddon.deadlystrike.DsHooks.loadout(l,ship).slots.stream().anyMatch(s->s.loaded&&!s.smoke());}
     public static boolean enemySees(ServerLevel l,CampaignUnit sensor,ServerPlayer p,double range){
-        if(!sensor.alive()||!sensor.radiating||playerShip(p)==0)return false;Vec3 target=playerPos(p);if(sensor.pos.distanceToSqr(target)>range*range)return false;
+        if(!sensor.alive()||!sensor.radiating||playerShip(p)==0)return false;Vec3 target=playerPos(p);if(sensor.pos.distanceToSqr(target)>range*range||!armed(l,p))return false;
         RadarQuery q=new RadarQuery();q.dimKey=SensorPlatform.dimKey(l);q.ox=sensor.pos.x;q.oy=sensor.pos.y+6;q.oz=sensor.pos.z;q.maxRange=range;q.worldTick=l.getGameTime();q.worldSeed=l.getSeed();q.seaLevel=l.getSeaLevel();
         q.headingDeg=(l.getGameTime()*1.8)%360;q.halfAzDeg=65;q.halfElDeg=70;q.elBelowDeg=25;q.peakPower=com.yourname.radaraddon.radar.RadarAperture.peakPower(sensor.kind.mobile()?16:60);q.gain=com.yourname.radaraddon.radar.RadarAperture.gainDb(sensor.kind.mobile()?16:60);q.lambda=.1;q.minRange=0;q.rayBudget=24;
         Object ship=VsPhysics.shipById(l,playerShip(p));var box=VsPhysics.localBounds(ship);Vec3 vel=VsPhysics.pointVelocity(ship,target);

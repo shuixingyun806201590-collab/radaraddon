@@ -25,7 +25,8 @@ public final class CampaignCombat {
     public static void clear(ServerLevel l){SHOTS.remove(l);}
     public static Collection<CampaignShot> shots(ServerLevel l){return SHOTS.getOrDefault(l,Map.of()).values();}
     public static Entity resolve(ServerLevel l,UUID id){CampaignShot s=SHOTS.getOrDefault(l,Map.of()).get(id);return s==null||s.ended?null:s.shell;}
-    public static boolean engagedNear(ServerLevel l,Vec3 p,double radius){return shots(l).stream().anyMatch(s->!s.ended&&s.pos.distanceToSqr(p)<radius*radius);}
+    /** Logical campaign shots plus any indexed real missile (player or native) near the point. */
+    public static boolean engagedNear(ServerLevel l,Vec3 p,double radius){return shots(l).stream().anyMatch(s->!s.ended&&s.pos.distanceToSqr(p)<radius*radius)||ActiveMissileIndex.anyWithin(l,p,radius);}
     public static boolean adopt(ServerLevel l,Entity e){
         var map=loadShots(l);if(map.containsKey(e.getUUID())||CampaignSavedData.get(l).impacts.containsKey(e.getUUID())){if(e.isAddedToWorld())e.discard();WeaponFlightChunkSupport.forget(l,e.getUUID());return true;}if(map.size()>=256)return false;
         CampaignShot s=new CampaignShot(e);CampaignUnit victim=CampaignRuntime.unit(l,s.target);if(victim!=null){s.target=victim.contact;s.entityData.getCompound("ForgeData").putLong("target_ship",s.target);}s.shell=EntityType.loadEntityRecursive(s.entityData.copy(),l,x->x);if(s.shell==null)return false;s.shell.setUUID(s.id);
@@ -46,7 +47,7 @@ public final class CampaignCombat {
         AmmoBaseHeightService.setEnabled(true);AmmoBaseHeightService.prepare(l);AmmoBaseHeightService.drain(l);
         for(CampaignShot s:new ArrayList<>(map.values()))if(!s.ended)step(l,d,s);
         for(CampaignShot s:new ArrayList<>(map.values()))if(s.ended){map.remove(s.id);d.shots.remove(s.id);d.setDirty();ActiveMissileIndex.remove(l,s.id);AmmoChunkLeases.release(l,s.id);}
-        else if(d.clock%20==0)d.shots.put(s.id,s.save());
+        else if(d.clock%20==0){d.shots.put(s.id,s.save());d.setDirty();}
     }
     private static void step(ServerLevel l,CampaignSavedData d,CampaignShot s){
         Entity e=s.shell;if(s.impactPending){worldImpact(l,d,s);return;}e.setPos(s.pos);e.setDeltaMovement(s.vel);e.tickCount=(int)s.age;
@@ -63,7 +64,8 @@ public final class CampaignCombat {
             if(AntiRadiationHelper.isArm(e)){if(com.yourname.radaraddon.guidance.EmitterWatch.ensureArm(l,e,com.yourname.radaraddon.guidance.GuidanceContract.fromEntity(e)).guiding())aim=target.pos;}
             else{aim=CampaignIntel.observedAim(l,s.owner,target.contact);if(s.pos.distanceToSqr(target.pos)<1200*1200&&com.yourname.radaraddon.radar.SensorScanOps.pitbullSees(l,s.pos,s.body,60,1400,target.contact,e))aim=target.pos;}
             targetVelocity=CampaignIntel.observedVelocity(l,s.owner,target.contact);
-            if(s.pos.distanceToSqr(target.pos)<1800*1800&&d.clock%20==0){target.lastThreat=d.clock;if(target.decoys>0&&target.skill>.45&&d.clock%80==0){target.decoys--;s.decoyUntil=d.clock+Math.round(20+target.skill*30);aim=null;}}
+            // Evasion and decoys need the target's own sensor to have detected this missile.
+            if(s.pos.distanceToSqr(target.pos)<1800*1800&&d.clock%20==0&&target.radiating&&canDetectMissile(l,target,e)){target.lastThreat=d.clock;if(target.decoys>0&&target.skill>.45&&d.clock%80==0){target.decoys--;s.decoyUntil=d.clock+Math.round(20+target.skill*30);aim=null;}}
             ServerPlayer owner=s.owner==null?null:l.getServer().getPlayerList().getPlayer(s.owner);if(owner!=null&&target.hostile==null)CampaignRuntime.engage(l,d,target,owner,false);
         }else if(s.target!=0&&s.source!=0){
             Object ship=VsPhysics.shipById(l,s.target);Vec3 actual=ship==null?null:VsPhysics.worldPos(ship);
@@ -121,9 +123,14 @@ public final class CampaignCombat {
         s.shell.setPos(s.pos);s.shell.tickCount=(int)s.age;s.shell.getPersistentData().putInt("radar_eng_on",(int)s.age);FleetRound r=FleetRound.of(s.shell);NavalWarhead.explode(s.shell,s.pos,r==null?6:r.power);d.setDirty();
     }
     public static void damage(ServerLevel l,CampaignUnit u,double amount,UUID owner){
-        if(u==null||!u.alive()||!Double.isFinite(amount)||amount<=0)return;CampaignSavedData d=CampaignSavedData.get(l);double dealt=Math.min(u.hp,amount);u.hp-=dealt;
+        if(u==null||!u.alive()||!Double.isFinite(amount)||amount<=0)return;CampaignSavedData d=CampaignSavedData.get(l);double dealt=Math.min(u.hp,amount);u.hp-=dealt;u.lastHit=d.clock;
         if(owner!=null){u.damage.merge(owner,dealt,Double::sum);ServerPlayer p=l.getServer().getPlayerList().getPlayer(owner);if(p!=null)CampaignRuntime.engage(l,d,u,p,false);}
-        if(u.hp<=0){CampaignRewards.destroyed(d,u);if(u.shipId>0){com.yourname.radaraddon.munitions.AiCombatMass.discardAi(l,u.shipId);com.yourname.radaraddon.vs2.VS2ShipOps.deleteShipById(l,u.shipId);if(VsPhysics.shipById(l,u.shipId)==null)u.shipId=0;}CampaignBases.destroy(l,d,u);}d.setDirty();
+        if(u.hp<=0){CampaignRewards.destroyed(d,u);if(u.shipId>0){com.yourname.radaraddon.munitions.AiCombatMass.discardAi(l,u.shipId);com.yourname.radaraddon.vs2.VS2ShipOps.deleteShipById(l,u.shipId);if(VsPhysics.shipById(l,u.shipId)==null){u.shipId=0;d.shipsChanged();}}CampaignBases.destroy(l,d,u);}d.setDirty();
     }
-    public static UUID owner(Entity e){if(e!=null&&e.level() instanceof ServerLevel l){long ship=BreadMissileVsSafety.launchShipId(e);if(ship!=0)for(ServerPlayer p:l.players())if(CampaignIntel.playerShip(p)==ship)return p.getUUID();}if(e instanceof net.minecraft.server.level.ServerPlayer player)return player.getUUID();if(e instanceof Projectile p&&p.getOwner()!=null)return p.getOwner().getUUID();return e==null?null:e.getPersistentData().hasUUID("NavalLoader")?e.getPersistentData().getUUID("NavalLoader"):null;}
+    /** Credit goes to the launch-time owner (projectile owner, then loader tag); "a player aboard the launching ship" is only a fallback. Non-player owners earn nothing. */
+    public static UUID owner(Entity e){if(e==null)return null;if(e instanceof ServerPlayer player)return player.getUUID();
+        if(e instanceof Projectile p&&p.getOwner() instanceof net.minecraft.world.entity.player.Player player)return player.getUUID();
+        if(e.getPersistentData().hasUUID("NavalLoader"))return e.getPersistentData().getUUID("NavalLoader");
+        if(e.level() instanceof ServerLevel l){long ship=BreadMissileVsSafety.launchShipId(e);if(ship!=0)for(ServerPlayer p:l.players())if(CampaignIntel.playerShip(p)==ship)return p.getUUID();}
+        return null;}
 }
