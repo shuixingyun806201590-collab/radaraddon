@@ -247,7 +247,10 @@ public final class CampaignBodies {
             network.getAttachedData().set(TaovAISpawningUtils.AI_INFO,info(u));vs.setSlug(slug(u));
         }
         u.representation="LIVE";u.generation++;u.farSince=-1;u.missingSince=-1;u.diagnostic="";d.setDirty();
-        if(!VsPhysics.teleportPose(l,ship,u.pos,u.rotation)){u.diagnostic="pose_restore_failed";return false;}
+        // TAOV already spawned the hull at u.pos: a failed pose restore only loses the heading. It used to abort the bind here, leaving a LIVE
+        // fighter without its fire program, loadout or damage state (user 10-19 debug: pose_restore_failed, never attacked).
+        org.joml.Quaterniond pose=new org.joml.Quaterniond(u.rotation);if(!Double.isFinite(pose.lengthSquared())||pose.lengthSquared()<1e-9)pose.identity();else pose.normalize();
+        if(!VsPhysics.teleportPose(l,ship,u.pos,pose)&&!VsPhysics.teleportPose(l,ship,u.pos,new org.joml.Quaterniond()))u.diagnostic="pose_default";
         VsPhysics.wake(ship);VsPhysics.applyDeltaV(ship,u.vel.subtract(VsPhysics.pointVelocity(ship,VsPhysics.worldPos(ship))));
         // Bombers get the bombing program (they all used to get the air-to-air BVR program and never made a bombing run); ships AGM; fighters BVR.
         com.yourname.radaraddon.deadlystrike.DsHooks.setProgram(u.shipId,com.yourname.radaraddon.deadlystrike.DsGraphProgram.airProgram(u.kind==CampaignKind.BOMBER,u.kind==CampaignKind.SHIP,false,u.kind==CampaignKind.FIGHTER));

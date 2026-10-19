@@ -17,6 +17,9 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class CampaignPlayerShip {
     private static final Map<UUID,long[]> CACHE=new ConcurrentHashMap<>(); // {tick, shipId}
+    /** 最近一次在包围盒里找到的船 {shipId, tick}：高速飞行时玩家坐标与船体包围盒同一 tick 对不齐，1 格余量会时有时无。 */
+    private static final Map<UUID,long[]> ABOARD=new ConcurrentHashMap<>();
+    static final int ABOARD_HOLD=100;static final double ABOARD_SLACK=8;
     private static volatile Method mounted;private static volatile boolean mountedLooked;
     private CampaignPlayerShip(){}
 
@@ -27,7 +30,7 @@ public final class CampaignPlayerShip {
     }
     /** 玩家所在船对象（找不到为 null）。 */
     public static Object ship(ServerPlayer p){long id=of(p);return id==0?null:VsPhysics.shipById(p.level(),id);}
-    public static void forget(UUID player){CACHE.remove(player);HOW.remove(player);}
+    public static void forget(UUID player){CACHE.remove(player);HOW.remove(player);ABOARD.remove(player);}
 
     private static final Map<UUID,String> HOW=new ConcurrentHashMap<>();
     /** /campaign debug: which step found the vehicle (or why none). */
@@ -37,7 +40,11 @@ public final class CampaignPlayerShip {
         // Seats (Create/TAOV seat entities) stay in the shipyard even when VS shows the rider in world space.
         for(Entity v=p.getVehicle();v!=null;v=v.getVehicle()){Object s=VsPhysics.shipAt(v.level(),v.blockPosition());if(s!=null){HOW.put(p.getUUID(),"座椅 "+v.getType().toShortString());return VsPhysics.shipId(s);}}
         Object m=mountedShip(p);if(m!=null){HOW.put(p.getUUID(),"VS骑乘");return VS2ReflectionHelper.getShipId(m);}
-        Vec3 pos=p.position();long best=0;double vol=Double.MAX_VALUE;
+        Vec3 pos=p.position();long best=0;double vol=Double.MAX_VALUE;long now=p.level().getGameTime();
+        // The ship this player was found in a moment ago stays theirs while they are still within a few blocks of its box (fast flight jitter).
+        long[] last=ABOARD.get(p.getUUID());
+        if(last!=null&&now-last[1]<=ABOARD_HOLD){Object prev=VsPhysics.shipById(p.level(),last[0]);AABB box=prev==null?null:VS2ReflectionHelper.getShipAABB(prev);
+            if(box!=null&&box.inflate(ABOARD_SLACK).contains(pos)){if(box.inflate(1).contains(pos))last[1]=now;HOW.put(p.getUUID(),"包围盒（保持）");return last[0];}}
         for(Object ship:VsPhysics.allShips(p.level())){
             AABB box=VS2ReflectionHelper.getShipAABB(ship);if(box==null)continue;
             // Standing on a deck (VS keeps that player in world space): tight box only, so someone on a pier next to the hull is not "aboard";
@@ -45,6 +52,7 @@ public final class CampaignPlayerShip {
             if(!box.inflate(1).contains(pos)||CampaignBodies.member((net.minecraft.server.level.ServerLevel)p.level(),VS2ReflectionHelper.getShipId(ship)))continue;
             double v=box.getXsize()*box.getYsize()*box.getZsize();if(v<vol){vol=v;best=VS2ReflectionHelper.getShipId(ship);}
         }
+        if(best!=0)ABOARD.put(p.getUUID(),new long[]{best,now});
         HOW.put(p.getUUID(),best!=0?"包围盒":p.getVehicle()==null?"无（没有骑乘任何实体）":"无（骑乘 "+p.getVehicle().getType().toShortString()+" 但不在船上）");
         return best;
     }

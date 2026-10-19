@@ -258,6 +258,19 @@ public final class CampaignRuntime {
     static final double SPAWN_MIN_AIR=500;
     /** 已投入战斗的战斗机：交战、调查、增援途中、空袭护航（巡逻与返航的不算）。 */
     static boolean committed(CampaignUnit u){return u.task.equals("ENGAGE")||u.task.equals("INVESTIGATE")||u.task.equals("REINFORCE")||u.task.equals("RAID");}
+    /**
+     * 满额时由更合适的单位顶替（用户 10-19：已刷在玩家身边的两架因名额被远处虚拟机占着，回不到交战）：实体单位顶掉任一虚拟已投入单位，
+     * 虚拟单位只顶掉离这名玩家再远 200 格以上的虚拟单位；被顶的回去巡逻/返航。空袭编队不顶。
+     */
+    static boolean takeSlot(CampaignSavedData d,CampaignUnit u,ServerPlayer p){
+        Vec3 pp=CampaignIntel.playerPos(p);double mine=u.pos.distanceTo(pp),worst=-1;CampaignUnit far=null;
+        for(CampaignUnit o:d.units.values()){
+            if(o==u||!o.alive()||o.kind!=u.kind||!committed(o)||o.live()||o.task.equals("RAID"))continue;
+            double dist=o.pos.distanceTo(pp);if((u.live()||dist>mine+200)&&dist>worst){worst=dist;far=o;}
+        }
+        if(far==null)return false;
+        lostContact(far);d.setDirty();return true;
+    }
     /** 同场上限：战斗机 fighter_cap、轰炸机 bomber_cap；其他类型不限。 */
     static int cap(CampaignSavedData d,CampaignKind k){return k==CampaignKind.FIGHTER?(int)d.config.get("fighter_cap"):k==CampaignKind.BOMBER?(int)d.config.get("bomber_cap"):Integer.MAX_VALUE;}
     static boolean capped(CampaignKind k){return k==CampaignKind.FIGHTER||k==CampaignKind.BOMBER;}
@@ -293,7 +306,7 @@ public final class CampaignRuntime {
         if(CampaignIntel.exempt(d,p)||CampaignIntel.playerShip(p)==0)return;
         if(u.kind==CampaignKind.BOMBER&&u.task.equals("RAID"))return; // 空袭轰炸机不改航向，护航战斗机照常迎战
         // 同场上限（用户 10-19）：这一类已满额投入战斗时，其余的（巡逻中、被雷达站连带唤起的）不再投入。
-        if(capped(u.kind)&&!committed(u)&&room(d,u.kind)<=0)return;
+        if(capped(u.kind)&&!committed(u)&&room(d,u.kind)<=0&&!takeSlot(d,u,p))return;
         // Keep the current focus while its track is fresh: another player only takes over a stale one (no per-sighting flip-flop between players).
         if(u.hostile!=null&&!u.hostile.equals(p.getUUID())&&d.clock-u.trackSeen<=CampaignIntel.TRACK_HOLD)return;
         boolean newlyHostile=!p.getUUID().equals(u.hostile);u.hostile=p.getUUID();

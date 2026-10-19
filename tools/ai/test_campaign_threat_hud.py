@@ -221,12 +221,18 @@ def main():
     check("if(mobile&&cu!=null&&cu.live())return;" in rd("CampaignIntel.java") and "||u.live())continue;   // fixed" in rd("CampaignIntel.java"), "map markers of a unit disappear once it is a real VS vehicle")
     check("n.coastal()&&n.battleStart>=0&&d.clock>n.battleStart&&d.clock%(reload*2)==0" in rd("CampaignRuntime.java"), "coastal launchers reload during battle too")
     check("u.airFloor=top;" in rd("CampaignTerrain.java") and "probeBudget(now)" in rd("CampaignTerrain.java"), "virtual aircraft over unloaded chunks no longer wait forever for the height cache")
-    check('Map.entry("fighter_cap",2d)' in rd("CampaignConfig.java") and 'Map.entry("bomber_cap",1d)' in rd("CampaignConfig.java") and "if(capped(u.kind)&&!committed(u)&&room(d,u.kind)<=0)return;" in rd("CampaignRuntime.java")
+    check('Map.entry("fighter_cap",2d)' in rd("CampaignConfig.java") and 'Map.entry("bomber_cap",1d)' in rd("CampaignConfig.java") and "if(capped(u.kind)&&!committed(u)&&room(d,u.kind)<=0&&!takeSlot(d,u,p))return;" in rd("CampaignRuntime.java")
           and "if(lead==CampaignKind.FIGHTER?fighters<=0:bombers<=0)return;" in rd("CampaignRuntime.java") and "if(real>=cap){candidates.removeIf(u->u.kind==k);" in rd("CampaignBodies.java")
           and "Math.min(BOMBERS,CampaignRuntime.room(d,CampaignKind.BOMBER))" in rd("CampaignRaids.java") and "Math.min(ESCORTS,CampaignRuntime.room(d,CampaignKind.FIGHTER))" in rd("CampaignRaids.java"),
           "at most fighter_cap (2) fighters and bomber_cap (1) bombers committed/real at once; reinforcements and raids only fill free slots")
     check('if("spawn_chunk_not_ready".equals(u.diagnostic)){if(u.spawnHoldUntil<0)u.spawnHoldUntil=d.clock+SPAWN_HOLD;' in rd("CampaignBodies.java") and "if(d.clock<u.spawnHoldUntil)return;" in rd("CampaignRuntime.java"),
           "a far spawn waits in place for its chunk (lease renewed each retry) instead of backing off while flying into unloaded chunks")
+    check('u.diagnostic="pose_default";' in rd("CampaignBodies.java") and 'u.diagnostic="pose_restore_failed";return false;' not in rd("CampaignBodies.java"),
+          "a failed pose restore no longer aborts the bind (fire program, loadout, damage state still applied)")
+    check("&&!takeSlot(d,u,p))return;" in rd("CampaignRuntime.java") and "if((u.live()||dist>mine+200)&&dist>worst)" in rd("CampaignRuntime.java"),
+          "a live (or much nearer) aircraft takes a committed slot from a far virtual one")
+    check('HOW.put(p.getUUID(),"包围盒（保持）")' in rd("CampaignPlayerShip.java") and "ABOARD_SLACK=8" in rd("CampaignPlayerShip.java"),
+          "fast flight keeps the player's ship (bounding-box detection no longer flickers to 'not in a vehicle')")
     check("if(hd<standoff+300){" in rd("CampaignRuntime.java") and "gap>=CampaignRuntime.SPAWN_MIN_AIR" in rd("CampaignBodies.java"), "virtual aircraft wait on the standoff ring and never materialize in a player's face")
     check('putInt("CampaignLane",rank%2==0?1:-1)' in rd("CampaignBases.java") and 'e.getPersistentData().getInt("CampaignLane")' in rd("CampaignCombat.java"), "a coastal salvo's two rounds fly separate lanes instead of nose-to-tail on one line")
     check("Math.floorMod(d.clock+p.getId(),VISUAL_TICKS)==0" in rd("CampaignIntel.java") and "AIR_PROBE_TICKS=100" in rd("CampaignTerrain.java"), "spark 10-19: visual sighting raycasts and virtual-aircraft noise probes throttled")

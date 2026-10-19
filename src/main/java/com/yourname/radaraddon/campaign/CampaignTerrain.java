@@ -80,10 +80,10 @@ public final class CampaignTerrain {
     private static final java.util.Map<Long,Integer> GEN_CACHE=new java.util.HashMap<>();static final int GEN_CACHE_MAX=200_000;
     static void clearCache(){GEN_CACHE.clear();}
     /** Virtual aircraft terrain probe: interval, grid, and generator probes (cache misses) allowed per tick before aircraft defer theirs. */
-    static final int AIR_PROBE_TICKS=100,AIR_CELL=32,PROBES_PER_TICK=3;
+    static final int AIR_PROBE_TICKS=100,AIR_CELL=64,PROBES_PER_TICK=2;
     private static long probeTick=-1;private static int probes;
     static boolean probeBudget(long now){return now!=probeTick||probes<PROBES_PER_TICK;}
-    /** Generator surface at the centre of the 32-block cell (virtual aircraft keep a 48-block margin above it). */
+    /** Generator surface at the centre of the 64-block cell (virtual aircraft keep a 48-block margin above it). */
     static int airHeight(ServerLevel l,double x,double z){
         int cx=Math.floorDiv((int)Math.floor(x),AIR_CELL)*AIR_CELL+AIR_CELL/2,cz=Math.floorDiv((int)Math.floor(z),AIR_CELL)*AIR_CELL+AIR_CELL/2;
         return genHeight(l,cx,cz,Heightmap.Types.WORLD_SURFACE_WG);
