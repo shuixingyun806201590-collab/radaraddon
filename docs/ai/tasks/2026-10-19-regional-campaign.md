@@ -192,6 +192,8 @@
 
 - **第十四轮（用户：刷之前先 cai join taov blank 拿名额，别建太多 AI）**：`TaovAiBridge.ensurePoolSlot`（与竞技场同一路径）：本维度池无空位时 join 一个 `taov-blank`，有空位不加，最多一个闲置空白位；战役每次实体化前调用，失败记 `taov_pool_empty` 并退避。运行待验。
 
+- **第十五轮（用户：R-37M 锁住粉色战役战斗机后发不出去）**：不是 R37M 专属；HUD 雷达空空弹预热圈判 LOCK 用 `visorCenter`（只认客户端 VS 船），战役虚拟目标/同步距离外的船永远 SLV，空格只关圈。改 `AamWarmupClient.lockPin`：无客户端船时用雷达数据的目标位置（与 LOK 框同一回退）。运行待验。
+
 ## 8 审查结论
 
 待独立审查。以上为实施与自检记录，不冒充独立终审或游戏验收。

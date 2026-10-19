@@ -303,7 +303,7 @@ public final class AamWarmupClient {
                 }
             } else {
                 long cand = 0L;
-                if (lok != 0L && inSeekerPos(mc, lok, tickOwn, tickFwd,
+                if (lok != 0L && inSeekerPos(mc, lok, feed, tickOwn, tickFwd,
                         railCone, tickProf.seekerRange())) {
                     cand = lok;
                 }
@@ -337,7 +337,7 @@ public final class AamWarmupClient {
         } else {
             long lok = radarLok(feed);
             if (lok != 0L) {
-                AirborneHmdHudPos hp = projectShip(mc, lok, cx, cy, sw, sh);
+                AirborneHmdHudPos hp = projectShip(mc, lok, feed, cx, cy, sw, sh);
                 if (hp != null) {
                     scx = hp.x;
                     scy = hp.y;
@@ -451,9 +451,30 @@ public final class AamWarmupClient {
         }
     }
 
-    private static boolean inSeekerPos(Minecraft mc, long shipId, Vec3 own, Vec3 fwd, double halfCone, double range) {
+    /**
+     * Radar-lock target position: the client ship when it is loaded, else the radar feed's own track (same fallback the LOK box uses).
+     * Without it a target the client has no ship for (campaign virtual unit, a real ship beyond VS sync range) never reached LOCK,
+     * and SPACE just closed the warm-up circle: "locked but the missile will not launch".
+     */
+    @Nullable
+    private static Vec3 lockPin(Minecraft mc, long id, @Nullable SensorFeedCache.AirborneFeed feed) {
+        Vec3 fb = null, fv = Vec3.ZERO;
+        long at = 0L;
+        if (feed != null) {
+            at = feed.updatedAtMs;
+            if (id == feed.primaryLockedId && feed.targetPos != null && feed.targetPos.lengthSqr() > 1) {
+                fb = feed.targetPos;
+                fv = feed.targetVel;
+            } else if (feed.targets != null) {
+                for (var t : feed.targets) if (t != null && t.shipId() == id) { fb = t.pos(); fv = t.vel(); break; }
+            }
+        }
+        return AirborneHmdHud.visorPin(mc, id, fb, fv, at);
+    }
+
+    private static boolean inSeekerPos(Minecraft mc, long shipId, @Nullable SensorFeedCache.AirborneFeed feed, Vec3 own, Vec3 fwd, double halfCone, double range) {
         if (shipId == 0L || own == null || fwd == null || fwd.lengthSqr() < 1e-8) return false;
-        Vec3 pin = AirborneHmdHud.visorCenter(mc, shipId, null);
+        Vec3 pin = lockPin(mc, shipId, feed);
         if (pin == null) return false;
         Vec3 to = pin.subtract(own);
         double dist = to.length();
@@ -500,8 +521,8 @@ public final class AamWarmupClient {
     }
 
     @Nullable
-    private static AirborneHmdHudPos projectShip(Minecraft mc, long shipId, int cx, int cy, int sw, int sh) {
-        Vec3 pin = AirborneHmdHud.visorCenter(mc, shipId, null);
+    private static AirborneHmdHudPos projectShip(Minecraft mc, long shipId, @Nullable SensorFeedCache.AirborneFeed feed, int cx, int cy, int sw, int sh) {
+        Vec3 pin = lockPin(mc, shipId, feed);
         if (pin == null) return null;
         int[] on = HudWorldProjector.projectOnScreen(mc, pin, sw, sh);
         if (on != null) return new AirborneHmdHudPos(on[0], on[1], true);

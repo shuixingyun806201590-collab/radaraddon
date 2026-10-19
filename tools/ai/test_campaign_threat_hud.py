@@ -223,6 +223,8 @@ def main():
     check("u.airFloor=Math.max(" in rd("CampaignTerrain.java"), "virtual aircraft over unloaded chunks no longer wait forever for the height cache")
     br = (SRC.parent / "arena/TaovAiBridge.java").read_text(encoding="utf-8")
     check("public static boolean ensurePoolSlot(ServerLevel level)" in br and "if (pickAvailableInDimension(manager, dim) >= 0) return true;" in br and "TaovAiBridge.ensurePoolSlot(l)" in rd("CampaignBodies.java"), "campaign spawn takes a TAOV pool slot first (join taov-blank only when none is free)")
+    aw = (SRC.parent / "client/hmd/AamWarmupClient.java").read_text(encoding="utf-8")
+    check("private static Vec3 lockPin(" in aw and "Vec3 pin = lockPin(mc, shipId, feed);" in aw and "AirborneHmdHud.visorCenter(mc, shipId, null)" not in aw, "radar AAM warm-up reaches LOCK on targets the client has no ship for (campaign virtual units, far ships)")
     print(("FAIL %d" % len(FAILS)) if FAILS else "PASS campaign threat hud")
     return 1 if FAILS else 0
 
