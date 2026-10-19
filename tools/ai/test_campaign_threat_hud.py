@@ -224,6 +224,7 @@ def main():
     check('Map.entry("fighter_cap",2d)' in rd("CampaignConfig.java") and "if(u.kind==CampaignKind.FIGHTER&&!committed(u)&&fighterRoom(d)<=0)return;" in rd("CampaignRuntime.java")
           and "int room=fighterRoom(d);if(lead==CampaignKind.FIGHTER&&room<=0)return;" in rd("CampaignRuntime.java") and "if(fighters>=cap)candidates.removeIf(u->u.kind==CampaignKind.FIGHTER);" in rd("CampaignBodies.java")
           and "Math.min(ESCORTS,CampaignRuntime.fighterRoom(d))" in rd("CampaignRaids.java"), "at most fighter_cap (2) fighters committed/real at once; reinforcements only top up to the cap")
+    check('putInt("CampaignLane",rank%2==0?1:-1)' in rd("CampaignBases.java") and 'e.getPersistentData().getInt("CampaignLane")' in rd("CampaignCombat.java"), "a coastal salvo's two rounds fly separate lanes instead of nose-to-tail on one line")
     check("Math.floorMod(d.clock+p.getId(),VISUAL_TICKS)==0" in rd("CampaignIntel.java") and "AIR_PROBE_TICKS=100" in rd("CampaignTerrain.java"), "spark 10-19: visual sighting raycasts and virtual-aircraft noise probes throttled")
     br = (SRC.parent / "arena/TaovAiBridge.java").read_text(encoding="utf-8")
     check("public static boolean ensurePoolSlot(ServerLevel level)" in br and "if (pickAvailableInDimension(manager, dim) >= 0) return true;" in br and "TaovAiBridge.ensurePoolSlot(l)" in rd("CampaignBodies.java"), "campaign spawn takes a TAOV pool slot first (join taov-blank only when none is free)")

@@ -111,6 +111,9 @@ public final class CampaignCoreChecks {
             &&CampaignCombat.skim(new Vec3(300,70,0),launch,63,100,63).y==70,"anti-ship terminal pops up above the target, then dives onto the hull inside ASM_DIVE");
         check(CampaignCombat.skim(new Vec3(5000,70,0),launch,63,100,110).y==110+CampaignCombat.ASM_TERRAIN_CLEAR,"anti-ship cruise clears coastal hills ahead");
         check(CampaignCombat.skim(new Vec3(300,60,0),launch,63,100,63).y==65,"anti-ship terminal never aims below the sea surface");
+        check(CampaignCombat.skim(new Vec3(5000,70,0),launch,63,100,63,1).z>0&&CampaignCombat.skim(new Vec3(5000,70,0),launch,63,100,63,-1).z<0
+            &&CampaignCombat.skim(new Vec3(5000,70,0),launch,63,100,63,-1).y>CampaignCombat.skim(new Vec3(5000,70,0),launch,63,100,63,1).y
+            &&CampaignCombat.skim(new Vec3(300,70,0),launch,63,100,63,1).equals(CampaignCombat.skim(new Vec3(300,70,0),launch,63,100,63,-1)),"salvo rounds fly separate lanes (left/right, different heights) and merge on the dive");
         CompoundTag corrupt=node.save();corrupt.putInt("faction",999);boolean badNode=false;try{CampaignNode.load(corrupt);}catch(IllegalArgumentException expected){badNode=true;}check(badNode,"bad faction rejected before region lookup");
         CompoundTag brokenSave=d.save(new CompoundTag());ListTag brokenNodes=new ListTag();brokenNodes.add(corrupt);brokenSave.put("nodes",brokenNodes);var quarantine=CampaignSavedData.load(brokenSave);check(quarantine.enabled==d.enabled&&quarantine.nodes.isEmpty()&&quarantine.unread.size()==1&&!quarantine.units.isEmpty(),"corrupt node row set aside without disabling");
         check(CampaignSavedData.load(quarantine.save(new CompoundTag())).unread.size()==1,"set-aside row written back");

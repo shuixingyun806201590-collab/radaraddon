@@ -187,7 +187,7 @@ public final class CampaignCombat {
         // cruise ASM_UNLOADED_LIFT higher there and only drop to the sea where chunks are loaded (near players and the target).
         if(Double.isNaN(s.cruiseFloor)||d.clock-s.cruiseAt>=10){Vec3 to=aim.subtract(s.pos);double floor=CampaignTerrain.floorAhead(l,s.pos,to);
             s.cruiseFloor=floor;s.cruiseLift=CampaignTerrain.loadedAhead(l,s.pos,to)?0:ASM_UNLOADED_LIFT;s.cruiseAt=d.clock;}
-        Vec3 point=skim(aim,s.pos,l.getSeaLevel(),s.age,s.cruiseFloor);
+        Vec3 point=skim(aim,s.pos,l.getSeaLevel(),s.age,s.cruiseFloor,e.getPersistentData().getInt("CampaignLane"));
         return Math.hypot(aim.x-s.pos.x,aim.z-s.pos.z)<=ASM_TERMINAL?point:point.add(0,s.cruiseLift,0); // cruise gets the unloaded-chunk lift once
     }
     /** 船体水线以上的中点（世界包围盒）；取不到包围盒时用船心但不低于海面 +2。 */
@@ -204,16 +204,24 @@ public final class CampaignCombat {
      * 爬升段（前 40 tick）不往下压。原来全程瞄"海面 +6"，从内陆阵地发射时一头撞上海岸山体（10-19）。
      * 末段：跃升到目标点上方 ASM_POPUP，ASM_DIVE 内俯冲瞄船体 —— 从上方下来，航迹在命中点之前始终高于海面（原来贴海平飞瞄水线，稍一过冲就入水）。
      */
-    public static Vec3 skim(Vec3 aim,Vec3 pos,double seaLevel,long age,double floor){
+    public static Vec3 skim(Vec3 aim,Vec3 pos,double seaLevel,long age,double floor){return skim(aim,pos,seaLevel,age,floor,0);}
+    /**
+     * 齐射分道（用户 10-19：两发一前一后走同一条线，"卡在一起飞"）：lane ±1 的弹瞄目标左/右 ASM_LANE 格的虚拟点，
+     * 左道巡航再高 ASM_LANE_RISE、跃升再高 ASM_LANE_POP；偏移在末段线性收拢，俯冲段两发都瞄船体。lane 0 = 单发直飞。
+     */
+    public static Vec3 skim(Vec3 aim,Vec3 pos,double seaLevel,long age,double floor,int lane){
         double dx=aim.x-pos.x,dz=aim.z-pos.z,h=Math.hypot(dx,dz);
         Vec3 hull=aim.y>=seaLevel+2?aim:new Vec3(aim.x,seaLevel+2,aim.z); // never aim into the water
         if(h<=ASM_DIVE)return hull;
-        double cruise=Double.isFinite(floor)&&floor>seaLevel+1?floor+ASM_TERRAIN_CLEAR:seaLevel+ASM_SKIM_ABOVE_SEA;
-        if(h<=ASM_TERMINAL){double ahead=Math.min(ASM_LOOKAHEAD,Math.max(80,h-ASM_DIVE));return new Vec3(pos.x+dx/h*ahead,Math.max(cruise,hull.y+ASM_POPUP),pos.z+dz/h*ahead);}
+        double cruise=(Double.isFinite(floor)&&floor>seaLevel+1?floor+ASM_TERRAIN_CLEAR:seaLevel+ASM_SKIM_ABOVE_SEA)+(lane<0?ASM_LANE_RISE:0);
+        double spread=Integer.signum(lane)*ASM_LANE*Math.min(1,(h-ASM_DIVE)/(ASM_TERMINAL-ASM_DIVE));
+        double tx=dx-dz/h*spread,tz=dz+dx/h*spread,th=Math.hypot(tx,tz); // steer toward the lane point beside the target
+        if(h<=ASM_TERMINAL){double ahead=Math.min(ASM_LOOKAHEAD,Math.max(80,h-ASM_DIVE));return new Vec3(pos.x+tx/th*ahead,Math.max(cruise,hull.y+ASM_POPUP+(lane<0?ASM_LANE_POP:0)),pos.z+tz/th*ahead);}
         if(age<40)cruise=Math.max(cruise,pos.y);
         double ahead=Math.min(ASM_LOOKAHEAD,h-ASM_TERMINAL*.5);
-        return new Vec3(pos.x+dx/h*ahead,cruise,pos.z+dz/h*ahead);
+        return new Vec3(pos.x+tx/th*ahead,cruise,pos.z+tz/th*ahead);
     }
+    public static final double ASM_LANE=150,ASM_LANE_RISE=4,ASM_LANE_POP=15;
     /** 近炸半径：对人 8 格；对玩家载具按船体包围盒外 6 格。 */
     public static final double PERSON_FUSE=8,SHIP_FUSE=6;
     /** 反舰弹是触发引信：贴到船体（1.5 格内）才爆，爆点在船上而不是 6 格外的水面上（用户 10-19：威力小、提前爆）。 */

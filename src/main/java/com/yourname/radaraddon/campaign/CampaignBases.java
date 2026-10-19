@@ -104,6 +104,8 @@ public final class CampaignBases {
             arrow.setPos(launchPoint(l,u));arrow.setDeltaMovement(dir.scale(ASM_LAUNCH_SPEED));FleetFlight.initialize(arrow,dir);
             arrow.getPersistentData().putDouble("fadongji",com.yourname.radaraddon.BombDropSafe.CRUISE_MOTOR_TICKS);
             arrow.getPersistentData().putLong("CampaignSource",u.contact);arrow.getPersistentData().putLong("target_ship",ship);
+            // Salvo lanes: the node's launchers alternate left/right so the two rounds approach on separate paths (CampaignCombat.skim).
+            long rank=d.units.values().stream().filter(o->o.node==n.id&&o.kind==CampaignKind.ASM&&o.contact<u.contact).count();arrow.getPersistentData().putInt("CampaignLane",rank%2==0?1:-1);
             if(!CampaignCombat.adopt(l,arrow)){u.restartAfter=d.clock+40;continue;}
             CampaignCombat.seedTrack(l,arrow.getUUID(),aim,d.clock);
             u.ammo=Math.max(0,u.ammo-1);u.restartAfter=d.clock+ASM_GAP;n.lastSalvo=d.clock;n.fireWhy="已发射";d.setDirty();
