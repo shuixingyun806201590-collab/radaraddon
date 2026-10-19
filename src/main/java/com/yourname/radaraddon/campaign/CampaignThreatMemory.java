@@ -6,6 +6,8 @@ public final class CampaignThreatMemory {
     public final long[] lastInside = new long[CampaignThreats.CODES];
     /** Last game tick a campaign sensor actually detected the player (CampaignIntel.enemySees). */
     public long detectedAt = Long.MIN_VALUE / 2;
+    /** Last game tick a node fire-control radar held a lock on this player's vehicle. */
+    public long lockedAt = Long.MIN_VALUE / 2;
     /** Last mask sent to the HUD and when (for /campaign debug). */
     public int lastMask;
     public long lastSentAt = Long.MIN_VALUE / 2;

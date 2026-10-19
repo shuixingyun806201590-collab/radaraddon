@@ -21,7 +21,8 @@ import java.util.UUID;
  */
 @Mod.EventBusSubscriber(modid = "radaraddon")
 public final class CampaignThreats {
-    public static final int DET = 0, PAC = 1, RDR = 2, FTR = 3, BMR = 4, NAV = 5, ASM = 6, CODES = 7;
+    /** LCK: a node fire-control radar has locked your vehicle (shown before any launch, also on vehicles without RWR gear). */
+    public static final int DET = 0, PAC = 1, RDR = 2, FTR = 3, BMR = 4, NAV = 5, ASM = 6, LCK = 7, CODES = 8;
     static final int PERIOD = 10, REARM_TICKS = 200, DET_HOLD = 40, INTEL_FRESH = 100;
     static final double BOMBER_RANGE = 3000, SHIP_RANGE = 5000;
     private static final Map<UUID, CampaignThreatMemory> MEMORY = new HashMap<>();
@@ -33,18 +34,24 @@ public final class CampaignThreats {
         MEMORY.computeIfAbsent(p.getUUID(), k -> new CampaignThreatMemory()).detectedAt = gameTime;
     }
 
+    /** Called by CampaignBases.lock every node tick while a fire-control lock is held on this player's vehicle. */
+    public static void locked(ServerPlayer p, long gameTime) {
+        MEMORY.computeIfAbsent(p.getUUID(), k -> new CampaignThreatMemory()).lockedAt = gameTime;
+    }
+
     static void tick(ServerLevel l, CampaignSavedData d) {
         long now = l.getGameTime();
         if (now % PERIOD != 0) return;
         double radarRange = d.config.get("threat_radar"), pacRange = d.config.get("threat_pac");
         for (ServerPlayer p : l.players()) {
-            if (p.isSpectator() || p instanceof net.minecraftforge.common.util.FakePlayer) continue;
+            // Exempt players (creative without engage_creative, spectators) are never engaged, so they get no warnings either.
+            if (CampaignIntel.exempt(d, p) || p instanceof net.minecraftforge.common.util.FakePlayer) continue;
             CampaignThreatMemory m = MEMORY.computeIfAbsent(p.getUUID(), k -> new CampaignThreatMemory());
             // Everyone gets warnings (on foot too); ASM only matters to someone aboard a surface vessel.
             int inside = zones(d, p, CampaignIntel.playerPos(p), radarRange, pacRange,
                     CampaignIntel.playerShip(p) != 0 && !CampaignIntel.airborne(l, p), d.config.get("asm_range"));
-            int mask = now - m.detectedAt <= DET_HOLD ? 1 << DET : 0;
-            for (int code = PAC; code < CODES; code++) {
+            int mask = (now - m.detectedAt <= DET_HOLD ? 1 << DET : 0) | (now - m.lockedAt <= DET_HOLD ? 1 << LCK : 0);
+            for (int code = PAC; code < LCK; code++) {
                 if ((inside & (1 << code)) == 0) continue;
                 if (now - m.lastInside[code] > REARM_TICKS) mask |= 1 << code;
                 m.lastInside[code] = now;
@@ -87,7 +94,7 @@ public final class CampaignThreats {
     public static String lastSent(ServerPlayer p, long now) {
         CampaignThreatMemory m = MEMORY.get(p.getUUID());
         if (m == null || m.lastSentAt < 0) return "从未发送";
-        String[] names = {"DET", "PAC", "RDR", "FTR", "BMR", "NAV", "ASM"};
+        String[] names = {"DET", "PAC", "RDR", "FTR", "BMR", "NAV", "ASM", "LCK"};
         StringBuilder b = new StringBuilder();
         for (int i = 0; i < names.length; i++) if ((m.lastMask & (1 << i)) != 0) b.append(names[i]).append(' ');
         return b.toString().trim() + "（" + (now - m.lastSentAt) / 20 + " 秒前）";

@@ -54,6 +54,8 @@ public final class CampaignRaids {
             return;
         }
         if(s.waitingLogin){s.waitingLogin=false;s.attackMs=now+LOGIN_LEAD_MS;s.notified=0;announce(l.getServer(),s);d.setDirty();return;}
+        // The attack time passed while the world was closed or the campaign paused: never launch without the 10-minute warning.
+        if(now>=s.attackMs-60_000&&(s.notified&1)==0){s.attackMs=now+LOGIN_LEAD_MS;s.notified=0;announce(l.getServer(),s);d.setDirty();return;}
         long left=s.attackMs-now;
         if(left<=10*60_000&&(s.notified&1)==0){s.notified|=1;all(l.getServer(),"§c[战役] 10 分钟后（"+clock(s.attackMs)+"）敌方轰炸机空袭 "+s.targetName+" 的基地（"+(int)s.base.x+", "+(int)s.base.z+" 附近）。");d.setDirty();}
         if(left<=60_000&&(s.notified&2)==0){s.notified|=2;all(l.getServer(),"§c[战役] 1 分钟后敌方轰炸机编队起飞，目标 "+s.targetName+" 的基地。");d.setDirty();}
@@ -107,7 +109,7 @@ public final class CampaignRaids {
     public static String setEnabled(MinecraftServer server,boolean on){
         CampaignSavedData d=CampaignSavedData.get(server.overworld());CampaignRaidState s=d.raid;
         if(!on&&s.target!=null){if(s.approved)all(server,"§a[战役] 对 "+s.targetName+" 基地的空袭已被管理员取消。");s.clearPlan();}
-        s.enabled=on;d.setDirty();return on?"§a基地空袭：开（每 48 小时最多一次，须批准）":"§e基地空袭：关";
+        s.enabled=on;d.setDirty();return (on?"§a基地空袭：开（每 48 小时最多一次，须批准）":"§e基地空袭：关")+(on&&!d.enabled?"§c（战役停用中：需 OP 执行 /campaign enable 才会发生）":"");
     }
     public static String toggle(MinecraftServer server){return setEnabled(server,!CampaignSavedData.get(server.overworld()).raid.enabled);}
     public static boolean enabled(MinecraftServer server){try{return CampaignSavedData.get(server.overworld()).raid.enabled;}catch(Throwable t){return false;}}

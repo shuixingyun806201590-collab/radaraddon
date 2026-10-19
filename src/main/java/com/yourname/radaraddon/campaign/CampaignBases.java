@@ -21,7 +21,9 @@ public final class CampaignBases {
     public static CampaignUnit at(Level world,BlockPos p){if(!(world instanceof ServerLevel l)||l.dimension()!=Level.OVERWORLD)return null;var d=CampaignSavedData.get(l);for(CampaignNode n:d.nodes.values()){UUID id=n.blocks.get(p);if(id!=null)return d.units.get(id);}return null;}
     public static CampaignUnit emitter(ServerLevel l,BlockPos p){if(l.dimension()!=Level.OVERWORLD)return null;for(CampaignUnit u:CampaignSavedData.get(l).units.values())if(u.kind==CampaignKind.RADAR&&!u.retired&&BlockPos.containing(u.pos).equals(p))return u;return null;}
     public static void tick(ServerLevel l,CampaignSavedData d,CampaignNode n){
-        if(n.placing){n.diagnostic="placement_interrupted";for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()&&u.alive()&&l.hasChunkAt(BlockPos.containing(u.pos))&&l.getBlockState(BlockPos.containing(u.pos)).isAir())CampaignCombat.damage(l,u,u.hp,null);n.placing=false;n.placed=true;d.setDirty();}
+        // A placement cut off by a crash: take back what was written and place again (it used to count the missing blocks as destroyed components).
+        if(n.placing){n.diagnostic="placement_interrupted";for(var row:new ArrayList<>(n.blocks.entrySet()))if(l.hasChunkAt(row.getKey())&&!l.getBlockState(row.getKey()).isAir()&&!(l.getBlockState(row.getKey()).getBlock() instanceof FleetPartBlock))l.removeBlock(row.getKey(),false);
+            n.blocks.clear();n.placing=false;n.placed=false;n.seatRetryAt=d.clock+SEAT_RETRY;d.setDirty();}
         if(!n.placed&&!n.disabled&&nearFlat(l,n.pos)<=Math.max(PLACE_DISTANCE,d.config.get("base_distance")))place(l,d,n);
         for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()&&!u.retired){
             BlockPos root=BlockPos.containing(u.pos);
@@ -29,7 +31,9 @@ public final class CampaignBases {
             if(!u.alive()){destroy(l,d,u);continue;}
             if(u.kind==CampaignKind.PAC2||u.kind==CampaignKind.PAC3||u.kind==CampaignKind.ASM){if(l.hasChunkAt(root)&&l.getBlockEntity(root) instanceof FleetLauncherBlockEntity be)be.campaignAmmo(u.ammo);}
         }
-        CampaignUnit radar=CampaignRuntime.component(d,n,CampaignKind.RADAR);if(radar==null||!radar.alive()||n.disabled){for(CampaignUnit u:d.units.values())if(u.node==n.id)u.pending=new CompoundTag();return;}
+        CampaignUnit radar=CampaignRuntime.component(d,n,CampaignKind.RADAR);if(radar==null||!radar.alive()||n.disabled){for(CampaignUnit u:d.units.values())if(u.node==n.id)u.pending=new CompoundTag();n.lockShip=0;n.lockSince=-1;n.fireWhy=n.disabled?"节点已毁（重建中）":"雷达已毁";return;}
+        // Fixed components forget a hostile after lost_contact (the hostile flag bypasses the zone/envelope gate below).
+        long lost=d.config.ticks("lost_contact");for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()&&u.hostile!=null&&d.clock-u.lastSeen>lost)u.hostile=null;
         // Emission control only reacts to anti-radiation missiles this radar has actually detected (CampaignEmcon).
         CampaignEmcon.tick(l,d,n,radar);
         BlockPos radarRoot=BlockPos.containing(radar.pos);if(l.hasChunkAt(radarRoot)&&l.getBlockEntity(radarRoot) instanceof com.yourname.radaraddon.array.ArrayCoreEntity be){var a=be.pose();float yaw=net.minecraft.util.Mth.wrapDegrees((float)(-90-(l.getGameTime()*1.8)%360));be.configure(new com.yourname.radaraddon.array.ArrayPose(a.yaw(),a.pitch(),a.roll(),a.x(),a.y(),a.z(),a.width(),a.height(),yaw,15),true);}
@@ -45,17 +49,18 @@ public final class CampaignBases {
             }
         }
         lock(l,d,n,radar);
-        boolean guiding=CampaignCombat.shots(l).stream().anyMatch(s->s.source!=0&&CampaignRuntime.unit(l,s.source)!=null&&CampaignRuntime.unit(l,s.source).node==n.id&&!s.ended);
-        RadiatingEmitterIndex.upsert(l,BlockPos.containing(radar.pos),radar.contact,n.lockShip!=0||guiding?RadiatingEmitterKind.TRACKING:RadiatingEmitterKind.SEARCH,radar.radiating);
+        // The emitter stays SEARCH: a TRACKING emitter told every RWR within 6 km it was locked. The lock itself is the targeted TRACK illumination from lock().
+        RadiatingEmitterIndex.upsert(l,BlockPos.containing(radar.pos),radar.contact,RadiatingEmitterKind.SEARCH,radar.radiating);
         EmitterWatch.invalidate(l,BlockPos.containing(radar.pos));
         for(CampaignKind kind:new CampaignKind[]{CampaignKind.PAC3,CampaignKind.PAC2}){
             CampaignUnit launcher=CampaignRuntime.component(d,n,kind);if(launcher==null||!launcher.alive())continue;
             if(!launcher.pending.isEmpty()){advance(l,d,launcher);continue;}
             if(launcher.ammo<=0||d.clock<launcher.restartAfter||!radar.radiating)continue;
-            long active=CampaignCombat.shots(l).stream().filter(s->s.source==launcher.contact&&!s.ended).count();if(active>=2)continue;
+            // Up to two rounds at aircraft; intercepts are counted separately so a salvo never blocks self-defence.
+            long active=CampaignCombat.shots(l).stream().filter(s->s.source==launcher.contact&&!s.ended&&s.intercept==null).count();
             UUID incoming=null;long ship=0;
             // PAC-3 engages one incoming missile at a time (user 10-19): no new intercept while one is in flight; take the soonest arrival.
-            boolean intercepting=CampaignCombat.shots(l).stream().anyMatch(s->s.source==launcher.contact&&!s.ended&&s.intercept!=null);
+            boolean intercepting=CampaignCombat.shots(l).stream().anyMatch(s->s.source==launcher.contact&&!s.ended&&s.intercept!=null&&ActiveMissileIndex.resolve(l,s.intercept)!=null);
             double soonest=Double.POSITIVE_INFINITY;
             if(kind==CampaignKind.PAC3&&!intercepting)for(var contact:ActiveMissileIndex.query(l,radar.pos,3000)){
                 Entity e=ActiveMissileIndex.resolve(l,contact.id());if(e==null||e.getPersistentData().getLong("CampaignSource")!=0)continue;
@@ -63,13 +68,14 @@ public final class CampaignBases {
                 double speed=velocity.lengthSqr();if(speed<1e-6)continue;double eta=radar.pos.subtract(pos).dot(velocity)/speed;if(eta<=0||eta>600||eta>=soonest||pos.add(velocity.scale(eta)).distanceToSqr(radar.pos)>600*600)continue;if(!CampaignCombat.canDetectMissile(l,radar,e))continue;incoming=e.getUUID();soonest=eta;
             }
             // Missiles lock VS vehicles only, never a person; a launch at one waits until the lock has shown on its RWR for LOCK_LEAD (user 10-19).
-            if(incoming==null&&fireReady(d,n,n.lockShip))ship=n.lockShip;
+            if(incoming==null&&active<2&&fireReady(d,n,n.lockShip,LOCK_LEAD))ship=n.lockShip;
             if(ship==0&&incoming==null)continue;
             Projectile arrow=FleetLaunch.create(l,kind==CampaignKind.PAC3?FleetRound.PAC3_MSE:FleetRound.PAC2);if(arrow==null)continue;
             arrow.getPersistentData().putLong("CampaignSource",launcher.contact);arrow.getPersistentData().putLong("target_ship",ship);if(incoming!=null)arrow.getPersistentData().putUUID("CampaignIntercept",incoming);
-            launcher.pending=new CompoundTag();arrow.save(launcher.pending);launcher.restartAfter=d.clock+(kind==CampaignKind.PAC3?FleetLauncherKind.PATRIOT_PAC3_MSE:FleetLauncherKind.PATRIOT_PAC2).openTicks;
+            launcher.pending=new CompoundTag();arrow.save(launcher.pending);launcher.pendingAt=d.clock;launcher.restartAfter=d.clock+(kind==CampaignKind.PAC3?FleetLauncherKind.PATRIOT_PAC3_MSE:FleetLauncherKind.PATRIOT_PAC2).openTicks;
             BlockPos root=BlockPos.containing(launcher.pos);
-            if(n.placed&&l.hasChunkAt(root)&&l.getBlockEntity(root) instanceof FleetLauncherBlockEntity be){if(!be.requestCampaign(arrow)){launcher.pending=new CompoundTag();launcher.restartAfter=d.clock+40;}}
+            // The launcher animation only runs where block entities tick; elsewhere (border chunks, unplaced node) the launch is logical.
+            if(n.placed&&l.shouldTickBlocksAt(net.minecraft.world.level.ChunkPos.asLong(root))&&l.getBlockEntity(root) instanceof FleetLauncherBlockEntity be){if(!be.requestCampaign(arrow)){launcher.pending=new CompoundTag();launcher.restartAfter=d.clock+40;}}
         }
         coastal(l,d,n,radar);
     }
@@ -79,7 +85,7 @@ public final class CampaignBases {
     /** ONIKS_TWIN 发射筒结构顶（FleetFootprint maxY 9 → 方块顶 +10）。 */
     static final int ASM_STRUCTURE_TOP=10;
     private static void coastal(ServerLevel l,CampaignSavedData d,CampaignNode n,CampaignUnit radar){
-        if(!n.coastal()||!fireReady(d,n,n.lockShip))return;
+        if(!n.coastal()||!fireReady(d,n,n.lockShip,COASTAL_LEAD))return;
         long ship=n.lockShip;Vec3 aim=track(l,d,n,ship);if(aim==null)return;double range=d.config.get("asm_range");
         for(CampaignUnit u:d.units.values()){
             if(u.node!=n.id||u.kind!=CampaignKind.ASM||!u.alive()||u.ammo<=0||d.clock<u.restartAfter)continue;
@@ -92,6 +98,7 @@ public final class CampaignBases {
             arrow.getPersistentData().putDouble("fadongji",com.yourname.radaraddon.BombDropSafe.CRUISE_MOTOR_TICKS);
             arrow.getPersistentData().putLong("CampaignSource",u.contact);arrow.getPersistentData().putLong("target_ship",ship);
             if(!CampaignCombat.adopt(l,arrow)){u.restartAfter=d.clock+40;continue;}
+            CampaignCombat.seedTrack(l,arrow.getUUID(),aim,d.clock);
             u.ammo=Math.max(0,u.ammo-1);u.restartAfter=d.clock+ASM_GAP;n.fireWhy="已发射";d.setDirty();
             com.yourname.radaraddon.munitions.WeaponSpectacle.broadcast(l,u.pos.x,u.pos.y+ASM_STRUCTURE_TOP,u.pos.z,com.yourname.radaraddon.munitions.WeaponSpectacle.SMALL,2f);
         }
@@ -104,12 +111,15 @@ public final class CampaignBases {
     }
     /** 火控锁定提前量（用户 10-19）：锁定在目标 RWR 上至少亮 5 秒才发射；航迹超过 TRACK_FRESH 没更新就算丢。 */
     public static final long LOCK_LEAD=100,TRACK_FRESH=80;
-    public static boolean fireReady(CampaignSavedData d,CampaignNode n,long ship){return ship!=0&&n.lockShip==ship&&n.lockSince>=0&&d.clock-n.lockSince>=LOCK_LEAD;}
+    public static boolean fireReady(CampaignSavedData d,CampaignNode n,long ship,long lead){return ship!=0&&n.lockShip==ship&&n.lockSince>=0&&d.clock-n.lockSince>=lead;}
+    /** 岸舰没有 PAC 的开盖延迟：多等一个节点 tick，保证目标 RWR 至少亮满 5 秒（ESM 采样 5–20 tick）。 */
+    static final long COASTAL_LEAD=LOCK_LEAD+20;
     /** 本节点武器包线：岸舰 = 任一发射车 asm_range 内且目标在水面/地面；防空 = 任一 PAC 发射架 threat_pac 内。 */
     static boolean inEnvelope(ServerLevel l,CampaignSavedData d,CampaignNode n,ServerPlayer p,Vec3 pp){
         if(CampaignIntel.playerShip(p)==0)return false;
         if(n.coastal()){if(CampaignIntel.airborne(l,p))return false;double r=d.config.get("asm_range");
             for(CampaignUnit u:d.units.values())if(u.node==n.id&&u.kind==CampaignKind.ASM&&u.alive()&&u.pos.distanceToSqr(pp)<=r*r)return true;return false;}
+        if(!CampaignIntel.airborne(l,p))return false; // PAC engages aircraft only; ships and ground vehicles belong to the coastal batteries
         double r=d.config.get("threat_pac");
         for(CampaignKind k:new CampaignKind[]{CampaignKind.PAC2,CampaignKind.PAC3}){CampaignUnit u=CampaignRuntime.component(d,n,k);if(u!=null&&u.alive()&&u.pos.distanceToSqr(pp)<=r*r)return true;}
         return false;
@@ -121,26 +131,31 @@ public final class CampaignBases {
     static Vec3 track(ServerLevel l,CampaignSavedData d,CampaignNode n,long ship){
         if(n==null||ship==0)return null;CampaignUnit best=null;
         for(CampaignUnit u:d.units.values()){
-            if(!u.alive()||!u.radiating||u.hostile==null||d.clock-u.lastSeen>=TRACK_FRESH)continue;
+            // Only real sensors (radars and aircraft/ships with their own radar) and only real sightings (trackSeen, not a damage-report lastSeen).
+            if(!u.alive()||!u.radiating||u.hostile==null||d.clock-u.trackSeen>=TRACK_FRESH||!(u.kind==CampaignKind.RADAR||u.kind.mobile()))continue;
             if(!(u.node==n.id&&u.kind==CampaignKind.RADAR)&&!(n.coastal()&&CampaignRuntime.zoneOf(d,u.node)==n.zone))continue;
             ServerPlayer p=l.getServer().getPlayerList().getPlayer(u.hostile);if(p==null||p.serverLevel()!=l||CampaignIntel.playerShip(p)!=ship)continue;
-            if(best==null||u.lastSeen>best.lastSeen)best=u;
+            if(best==null||u.trackSeen>best.trackSeen)best=u;
         }
         return best==null?null:best.lastKnown;
     }
     /** 每节点 tick（20 tick）：选锁定目标并向目标载具发 TRACK 照射（RWR 显示被锁），不满足时记下原因。 */
     private static void lock(ServerLevel l,CampaignSavedData d,CampaignNode n,CampaignUnit radar){
         long ship=0;Vec3 at=null;String why=radar.radiating?"无目标":"雷达关机（躲反辐射）";double best=Double.MAX_VALUE;
-        if(radar.radiating&&(n.coastal()||CampaignRuntime.componentAlive(d,n,CampaignKind.PAC2)||CampaignRuntime.componentAlive(d,n,CampaignKind.PAC3)))for(ServerPlayer p:l.players()){
+        boolean armed=n.coastal()?d.units.values().stream().anyMatch(u->u.node==n.id&&u.kind==CampaignKind.ASM&&u.alive()&&u.ammo>0)
+            :CampaignRuntime.componentAlive(d,n,CampaignKind.PAC2)||CampaignRuntime.componentAlive(d,n,CampaignKind.PAC3);
+        if(radar.radiating&&!armed)why=n.coastal()?"发射车没弹（等补给）":"发射架已毁";
+        if(radar.radiating&&armed)for(ServerPlayer p:l.players()){
             if(CampaignIntel.exempt(d,p))continue;long target=CampaignIntel.playerShip(p);Vec3 pp=CampaignIntel.playerPos(p);double dist=pp.distanceToSqr(radar.pos);
             String reason;Vec3 seen=null;
             if(target==0)reason="目标不在 VS 载具里（导弹只锁载具）";
             else if((seen=track(l,d,n,target))==null)reason="雷达没有你的航迹";
             else if(n.coastal()&&CampaignIntel.airborne(l,p))reason="目标在空中（岸舰导弹只打水面/地面）";
-            else if(!n.coastal()&&pp.y<=l.getSeaLevel()+12)reason="目标贴海（PAC 只打离海面 12 格以上）";
+            else if(!n.coastal()&&!CampaignIntel.airborne(l,p))reason="目标不在空中（PAC 只打飞机）";
             else if(!inEnvelope(l,d,n,p,pp))reason="目标在射程外";
             else reason=null;
-            if(reason==null){if(dist<best||ship==0){best=dist;ship=target;at=seen;}}
+            // Keep the current lock while it stays valid (two players crossing distances used to reset it forever); otherwise the nearest.
+            if(reason==null){if(ship==0||ship!=n.lockShip&&(target==n.lockShip||dist<best)){best=dist;ship=target;at=seen;}}
             else if(ship==0&&dist<best){best=dist;why=reason;}
         }
         if(ship==0){n.lockShip=0;n.lockSince=-1;n.fireWhy=why;return;}
@@ -148,10 +163,13 @@ public final class CampaignBases {
         long held=d.clock-n.lockSince;n.fireWhy=held<LOCK_LEAD?"锁定中 "+held/20+"/"+LOCK_LEAD/20+" 秒":"已锁定，可发射";
         Vec3 to=at.subtract(radar.pos);
         com.yourname.radaraddon.radar.SensorIlluminateIndex.publish(l,ship,radar.contact,com.yourname.radaraddon.sensor.IlluminateKind.TRACK,Math.toDegrees(Math.atan2(to.z,to.x)),1f);
+        for(ServerPlayer crew:l.players())if(CampaignIntel.playerShip(crew)==ship)CampaignThreats.locked(crew,l.getGameTime()); // HUD LCK for everyone aboard
     }
     private static void advance(ServerLevel l,CampaignSavedData d,CampaignUnit u){
         BlockPos root=BlockPos.containing(u.pos);
-        if(l.hasChunkAt(root)&&l.getBlockEntity(root) instanceof FleetLauncherBlockEntity be&&be.busy())return;
+        var lk=u.kind==CampaignKind.PAC3?FleetLauncherKind.PATRIOT_PAC3_MSE:FleetLauncherKind.PATRIOT_PAC2;
+        // A busy launcher animates the launch; one whose block entity stopped ticking times out to the logical launch (the BE then cancels on the UUID check).
+        if(l.shouldTickBlocksAt(net.minecraft.world.level.ChunkPos.asLong(root))&&l.getBlockEntity(root) instanceof FleetLauncherBlockEntity be&&be.busy()&&d.clock-u.pendingAt<=lk.openTicks+60)return;
         if(d.clock<u.restartAfter)return;
         Entity entity=EntityType.loadEntityRecursive(u.pending,l,e->e);if(!(entity instanceof Projectile p)){u.pending=new CompoundTag();u.diagnostic="invalid_pending_shot";return;}
         CampaignUnit radar=CampaignRuntime.component(d,d.nodes.get(u.node),CampaignKind.RADAR);
@@ -160,13 +178,17 @@ public final class CampaignBases {
         Direction facing=launcherFacing(l,root);
         Vec3 dir=FleetLaunchGeometry.rotate(spec.direction(cell),facing);p.setPos(u.pos.add(.5,0,.5).add(FleetLaunchGeometry.rotate(spec.center(cell),facing)));p.setDeltaMovement(dir.scale(spec.speed(cell)));FleetFlight.initialize((net.minecraft.world.entity.projectile.AbstractArrow)p,dir);
         p.getPersistentData().putDouble("fadongji",com.yourname.radaraddon.BombDropSafe.CRUISE_MOTOR_TICKS);
-        if(authorized(l,p)&&CampaignCombat.adopt(l,p))confirmed(l,p);
+        if(!authorized(l,p)){u.pending=new CompoundTag();u.restartAfter=d.clock+20;return;} // target gone/lock lost: drop it, no ammo spent
+        if(CampaignCombat.adopt(l,p))confirmed(l,p);
     }
     public static boolean authorized(ServerLevel l, CompoundTag arrow){
         var pd=arrow.getCompound("ForgeData");CampaignUnit u=CampaignRuntime.unit(l,pd.getLong("CampaignSource"));
         if(u==null||!u.alive()||u.ammo<=0||u.pending.isEmpty()||!arrow.hasUUID("UUID")||!u.pending.hasUUID("UUID"))return false;
         CampaignSavedData d=CampaignSavedData.get(l);CampaignUnit radar=CampaignRuntime.component(d,d.nodes.get(u.node),CampaignKind.RADAR);
-        return !d.paused && radar!=null && radar.alive() && radar.radiating && arrow.getUUID("UUID").equals(u.pending.getUUID("UUID"));
+        if(d.paused||radar==null||!radar.alive()||!radar.radiating||!arrow.getUUID("UUID").equals(u.pending.getUUID("UUID")))return false;
+        // Still worth launching: an intercept needs its incoming missile alive; a shot at a vehicle needs the node's lock still on it.
+        if(pd.hasUUID("CampaignIntercept"))return ActiveMissileIndex.resolve(l,pd.getUUID("CampaignIntercept"))!=null;
+        CampaignNode n=d.nodes.get(u.node);return n!=null&&pd.getLong("target_ship")!=0&&n.lockShip==pd.getLong("target_ship");
     }
     public static boolean authorized(ServerLevel l,Entity missile){CompoundTag t=new CompoundTag();missile.save(t);return authorized(l,t);}
     public static void confirmed(ServerLevel l,Entity missile){var d=CampaignSavedData.get(l);CampaignUnit u=CampaignRuntime.unit(l,missile.getPersistentData().getLong("CampaignSource"));if(u==null||u.pending.isEmpty()||!u.pending.hasUUID("UUID")||!u.pending.getUUID("UUID").equals(missile.getUUID()))return;
@@ -198,6 +220,10 @@ public final class CampaignBases {
         if(s.is(Blocks.BEE_NEST))return true;                       // natural, though it carries a block entity
         if(s.hasBlockEntity()||s.is(Blocks.BEDROCK)||s.is(Blocks.BARRIER))return false; // containers/machines, unbreakables
         if(s.is(net.minecraft.tags.BlockTags.LOGS)||s.is(net.minecraft.tags.BlockTags.LEAVES))return true;
+        // Natural terrain and plants from any mod (modpacks add their own flowers, bushes, stones): tags first, namespace check below only for the rest.
+        if(s.is(net.minecraft.tags.BlockTags.REPLACEABLE)||s.is(net.minecraft.tags.BlockTags.FLOWERS)||s.is(net.minecraft.tags.BlockTags.SAPLINGS)||s.is(net.minecraft.tags.BlockTags.DIRT)
+            ||s.is(net.minecraft.tags.BlockTags.BASE_STONE_OVERWORLD)||s.is(net.minecraft.tags.BlockTags.SNOW)||s.is(net.minecraft.tags.BlockTags.ICE)||s.is(net.minecraft.tags.BlockTags.SAND)
+            ||s.is(net.minecraftforge.common.Tags.Blocks.GRAVEL)||s.is(net.minecraftforge.common.Tags.Blocks.ORES))return true;
         // Typical building blocks are left alone even this far from players' homes.
         if(s.is(net.minecraft.tags.BlockTags.PLANKS)||s.is(net.minecraft.tags.BlockTags.WOOL)||s.is(net.minecraft.tags.BlockTags.STAIRS)||s.is(net.minecraft.tags.BlockTags.SLABS)
             ||s.is(net.minecraft.tags.BlockTags.WALLS)||s.is(net.minecraft.tags.BlockTags.FENCES)||s.is(net.minecraft.tags.BlockTags.DOORS)||s.is(net.minecraft.tags.BlockTags.TRAPDOORS)
@@ -218,20 +244,29 @@ public final class CampaignBases {
     static final int SEAT_STEP=4,SEAT_RINGS=5;static final long SEAT_RETRY=100;
     /** 7×7 地基下或根格有水 → site_water；场地内有不可清的方块 → site_obstructed@坐标 方块ID；可用返回 null。 */
     static String siteProblem(ServerLevel l,BlockPos root,int radius){
-        for(int x=-3;x<=3;x+=3)for(int z=-3;z<=3;z+=3)if(!l.getFluidState(root.offset(x,-1,z)).isEmpty()||!l.getFluidState(root.offset(x,0,z)).isEmpty())return "site_water";
+        // Shallow water/marsh/ice is fine: the foundation fills up to FOUNDATION_DEPTH below the pad. Only water too deep to fill (or on the pad itself) rejects.
+        for(int x=-3;x<=3;x+=3)for(int z=-3;z<=3;z+=3){
+            if(wet(l,root.offset(x,0,z)))return "site_water";
+            int depth=0;while(depth<FOUNDATION_DEPTH&&wet(l,root.offset(x,-1-depth,z)))depth++;
+            if(depth>=FOUNDATION_DEPTH)return "site_water";
+        }
         for(BlockPos p:BlockPos.betweenClosed(root.offset(-radius,0,-radius),root.offset(radius,9,radius)))
             if(!clearable(l.getBlockState(p)))return "site_obstructed@"+p.toShortString()+" "+net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(l.getBlockState(p).getBlock());
         return null;
     }
-    /** 7×7 地基之间至少隔一格（清场范围可以重叠：先全部清场再打地基）。 */
-    static final int PAD_SPACING=8;
-    private static boolean overlaps(BlockPos r,int radius,Map<CampaignUnit,BlockPos> roots){
-        for(BlockPos o:roots.values())if(Math.max(Math.abs(o.getX()-r.getX()),Math.abs(o.getZ()-r.getZ()))<PAD_SPACING)return true;
+    static boolean wet(ServerLevel l,BlockPos p){return !l.getFluidState(p).isEmpty()||l.getBlockState(p).is(net.minecraft.tags.BlockTags.ICE);}
+    /** 部件水平半宽：Patriot 发射架结构最远 6 格（随朝向旋转），其余按 7×7 地基半宽 3。地基/结构之间至少隔一格。 */
+    static int extent(CampaignKind k){return k==CampaignKind.PAC2||k==CampaignKind.PAC3?6:k==CampaignKind.RADAR?4:3;}
+    private static boolean overlaps(BlockPos r,CampaignKind kind,Map<CampaignUnit,BlockPos> roots){
+        for(var e:roots.entrySet()){BlockPos o=e.getValue();if(Math.max(Math.abs(o.getX()-r.getX()),Math.abs(o.getZ()-r.getZ()))<=extent(kind)+extent(e.getKey().kind))return true;}
         return false;
     }
+    /** 整轮落位失败多少次后整个节点换址（CampaignRuntime.relocate）。 */
+    static final int SEAT_GIVE_UP=3;
     private static void place(ServerLevel l,CampaignSavedData d,CampaignNode n){
         if(d.clock<n.seatRetryAt)return;
-        if(CampaignTerrain.protectedArea(l,n.pos.x,n.pos.z)){n.diagnostic="player_site_conflict";return;}
+        // A player's base appeared here after the node was planned: move the node instead of waiting forever (it would keep firing invisibly).
+        if(CampaignTerrain.protectedArea(l,n.pos.x,n.pos.z)){n.diagnostic="player_site_conflict";CampaignRuntime.relocate(l,d,n,"player_site_conflict");return;}
         // Pass 1: real surface per component, chunk readiness and player blocks (never destroyed).
         LinkedHashMap<CampaignUnit,BlockPos> roots=new LinkedHashMap<>();
         for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()&&u.alive()){
@@ -241,15 +276,18 @@ public final class CampaignBases {
                 if(!l.hasChunkAt(c)){com.yourname.radaraddon.munition.terrain.AmmoChunkLeases.request(l,u.id,new net.minecraft.world.level.ChunkPos(c),com.yourname.radaraddon.munition.terrain.LeasePurpose.PREPARATION,3);n.diagnostic="site_chunks_not_ready";return;}}
             // A lake or a house on the planned column no longer blocks the whole node (new worlds stayed on site_water, 10-19):
             // try columns around it, nearest ring first, without overlapping pads already chosen.
-            BlockPos root=null;String why=null;
+            BlockPos root=null;String first=null;int water=0,blocked=0,unloaded=0,crowded=0;
             for(int ring=0;ring<=SEAT_RINGS&&root==null;ring++)for(int dx=-ring;dx<=ring&&root==null;dx++)for(int dz=-ring;dz<=ring&&root==null;dz++){
                 if(Math.max(Math.abs(dx),Math.abs(dz))!=ring)continue;BlockPos c=col.offset(dx*SEAT_STEP,0,dz*SEAT_STEP);
-                if(!l.hasChunkAt(c.offset(-radius,0,-radius))||!l.hasChunkAt(c.offset(radius,0,radius))||!l.hasChunkAt(c.offset(-radius,0,radius))||!l.hasChunkAt(c.offset(radius,0,-radius)))continue;
+                if(!l.hasChunkAt(c.offset(-radius,0,-radius))||!l.hasChunkAt(c.offset(radius,0,radius))||!l.hasChunkAt(c.offset(-radius,0,radius))||!l.hasChunkAt(c.offset(radius,0,-radius))){unloaded++;continue;}
                 BlockPos r=new BlockPos(c.getX(),ground(l,c.getX(),c.getZ()),c.getZ());
-                if(overlaps(r,radius,roots))continue;
-                String bad=siteProblem(l,r,radius);if(bad==null)root=r;else if(why==null)why=bad;
+                if(overlaps(r,u.kind,roots)){crowded++;continue;}
+                String bad=siteProblem(l,r,radius);if(bad==null)root=r;else{if(bad.equals("site_water"))water++;else{blocked++;if(first==null)first=bad;}}
             }
-            if(root==null){n.diagnostic=why==null?"site_crowded":why;n.seatRetryAt=d.clock+SEAT_RETRY;return;}
+            if(root==null){
+                // Every reason counted (the first rejection used to hide the rest), then retry; after SEAT_GIVE_UP rounds the whole node moves.
+                n.diagnostic=u.kind+" 无处落位：水×"+water+" 障碍×"+blocked+(first==null?"":"("+first+")")+" 挤×"+crowded+" 未加载×"+unloaded+" · 第"+(n.seatFails+1)+"/"+SEAT_GIVE_UP+"轮";
+                n.seatRetryAt=d.clock+SEAT_RETRY;if(++n.seatFails>=SEAT_GIVE_UP)CampaignRuntime.relocate(l,d,n,"no_site");return;}
             roots.put(u,root);
         }
         // Pass 2: clear vegetation/terrain above the pads, lay a stone-brick foundation under each 7x7 pad, re-seat the units.
@@ -259,8 +297,6 @@ public final class CampaignBases {
             for(BlockPos p:BlockPos.betweenClosed(root.offset(-radius,0,-radius),root.offset(radius,9,radius)))if(!l.getBlockState(p).isAir())l.setBlock(p,air,2);}
         for(var e:roots.entrySet()){CampaignUnit u=e.getKey();BlockPos root=e.getValue();
             for(int x=-3;x<=3;x++)for(int z=-3;z<=3;z++)for(int dy=1;dy<=FOUNDATION_DEPTH;dy++){BlockPos f=root.offset(x,-dy,z);if(l.getBlockState(f).isSolidRender(l,f))break;l.setBlock(f,foundation,2);}
-            BlockPos old=BlockPos.containing(u.pos);
-            if(!old.equals(root)){if(u.kind==CampaignKind.RADAR)RadiatingEmitterIndex.remove(l,old);u.pos=new Vec3(root.getX(),root.getY(),root.getZ());}
         }
         LinkedHashMap<BlockPos,BlockState> writes=new LinkedHashMap<>();LinkedHashMap<BlockPos,UUID> ownership=new LinkedHashMap<>();
         for(var e:roots.entrySet()){CampaignUnit u=e.getKey();BlockPos root=e.getValue();BlockState state=state(u);
@@ -268,16 +304,23 @@ public final class CampaignBases {
             writes.put(root,state);ownership.put(root,u.id);
             if(state.getBlock() instanceof FleetLauncherBlock)for(BlockPos off:FleetStructure.cells(state))ownership.put(root.offset(off),u.id);
         }
+        // Units sit on their pads before the setBlock callbacks (CampaignBases.emitter matches by position); a failed write puts them back,
+        // so a retry no longer drifts them ±20 blocks each time.
+        Map<CampaignUnit,Vec3> olds=new HashMap<>();
+        for(var e:roots.entrySet()){CampaignUnit u=e.getKey();BlockPos root=e.getValue();olds.put(u,u.pos);BlockPos old=BlockPos.containing(u.pos);
+            if(!old.equals(root)){if(u.kind==CampaignKind.RADAR){RadiatingEmitterIndex.remove(l,old);EmitterWatch.invalidate(l,old);}u.pos=new Vec3(root.getX(),root.getY(),root.getZ());}}
         // Root ownership is installed before setBlock callbacks, so no normal radar controller takes over.
         n.blocks.putAll(ownership);n.placing=true;d.setDirty(); // the placing marker is reconciled by tick(); no forced save
         List<BlockPos> made=new ArrayList<>();
         for(var entry:writes.entrySet()){
-            if(!l.setBlock(entry.getKey(),entry.getValue(),3)){n.diagnostic="placement_failed";rollback(l,n,made);return;}made.add(entry.getKey());
-            if(entry.getValue().getBlock() instanceof FleetLauncherBlock&&!FleetStructure.fill(l,entry.getKey(),entry.getValue(),null)){n.diagnostic="structure_failed";rollback(l,n,made);return;}
+            if(!l.setBlock(entry.getKey(),entry.getValue(),3)){n.diagnostic="placement_failed";rollback(l,d,n,made,olds);return;}made.add(entry.getKey());
+            if(entry.getValue().getBlock() instanceof FleetLauncherBlock&&!FleetStructure.fill(l,entry.getKey(),entry.getValue(),null)){n.diagnostic="structure_failed";rollback(l,d,n,made,olds);return;}
         }
-        n.placing=false;n.placed=true;n.diagnostic="";d.setDirty();
+        n.placing=false;n.placed=true;n.seatFails=0;n.diagnostic="";d.setDirty();
     }
-    private static void rollback(ServerLevel l,CampaignNode n,List<BlockPos> made){for(BlockPos p:made)l.removeBlock(p,false);n.blocks.clear();n.placing=false;}
+    private static void rollback(ServerLevel l,CampaignSavedData d,CampaignNode n,List<BlockPos> made,Map<CampaignUnit,Vec3> olds){for(BlockPos p:made)l.removeBlock(p,false);n.blocks.clear();n.placing=false;
+        olds.forEach((u,p)->{if(u.kind==CampaignKind.RADAR){RadiatingEmitterIndex.remove(l,BlockPos.containing(u.pos));EmitterWatch.invalidate(l,BlockPos.containing(u.pos));}u.pos=p;});
+        n.seatRetryAt=d.clock+SEAT_RETRY;if(++n.seatFails>=SEAT_GIVE_UP)CampaignRuntime.relocate(l,d,n,n.diagnostic);} // back off, then move the node
     private static BlockState state(CampaignUnit u){return switch(u.kind){
         case RADAR->com.yourname.radaraddon.array.ArrayContent.PATRIOT.defaultBlockState();
         case PAC2->FleetRegistry.LAUNCHERS.get(FleetLauncherKind.PATRIOT_PAC2).get().defaultBlockState().setValue(FleetLauncherBlock.FACING,Direction.SOUTH).setValue(FleetLauncherBlock.AMMO,u.ammo);

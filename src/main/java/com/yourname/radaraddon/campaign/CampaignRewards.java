@@ -30,8 +30,12 @@ public final class CampaignRewards {
         for(var it=d.rewards.entrySet().iterator();it.hasNext();){var row=it.next();
             CompoundTag w=row.getValue();if(w.getBoolean("paid")){it.remove();d.setDirty();continue;}ServerPlayer p=l.getServer().getPlayerList().getPlayer(w.getUUID("player"));if(p==null)continue;
             CompoundTag persisted=p.getPersistentData().getCompound(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG);CompoundTag receipts=persisted.getCompound("CampaignRewards");String key=row.getKey().toString();CompoundTag before=receipts.copy();
-            if(!receipts.getBoolean(key+"m")){if(w.getInt("money")>0&&(!ChequeCurrency.itemsPresent()||!room(p,w.getInt("money"))))continue;ChequeCurrency.giveChequePoints(p,w.getInt("money"));receipts.putBoolean(key+"m",true);}
-            if(!receipts.getBoolean(key+"r")&&(w.getInt("rp")==0||TaovFactionBridge.giveResearchPoints(p,w.getInt("rp"))))receipts.putBoolean(key+"r",true);
+            // Money and research points settle independently: a full inventory no longer holds the points back, and a missing bridge/currency never blocks forever.
+            if(!receipts.getBoolean(key+"m")){int money=w.getInt("money");
+                if(money<=0||!ChequeCurrency.itemsPresent()){receipts.putBoolean(key+"m",true);w.putInt("money",0);} // nothing to give without the currency mod
+                else if(room(p,money)){ChequeCurrency.giveChequePoints(p,money);receipts.putBoolean(key+"m",true);}
+                else if(!w.getBoolean("fullNotified")){w.putBoolean("fullNotified",true);d.setDirty();p.sendSystemMessage(Component.literal("§e战役战果：背包已满，"+money+" 券待领（腾出空位后自动发放）"));}}
+            if(!receipts.getBoolean(key+"r")){int rp=w.getInt("rp");if(rp<=0||TaovFactionBridge.giveResearchPoints(p,rp))receipts.putBoolean(key+"r",true);else if(!TaovFactionBridge.available()){receipts.putBoolean(key+"r",true);w.putInt("rp",0);}} // the message reports only what was given
             persisted.put("CampaignRewards",receipts);p.getPersistentData().put(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG,persisted);
             changed|=!before.equals(receipts);
             if(receipts.getBoolean(key+"m")&&receipts.getBoolean(key+"r")){w.putBoolean("paid",true);p.sendSystemMessage(Component.literal("战役战果：+"+w.getInt("money")+" 券，+"+w.getInt("rp")+" 研发点"));it.remove();d.setDirty();}

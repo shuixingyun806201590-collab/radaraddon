@@ -9,7 +9,10 @@ import net.minecraftforge.fml.common.Mod;
 public final class CampaignCommands {
     private CampaignCommands(){}
     @SubscribeEvent public static void register(RegisterCommandsEvent e){e.getDispatcher().register(Commands.literal("campaign")
-        .then(Commands.literal("map").executes(c->{var p=c.getSource().getPlayerOrException();var l=c.getSource().getServer().overworld();CampaignIntel.send(l,CampaignSavedData.get(l),p,true);return 1;}))
+        .then(Commands.literal("map").executes(c->{var p=c.getSource().getPlayerOrException();var l=c.getSource().getServer().overworld();var d=CampaignSavedData.get(l);
+            if(!d.enabled||!d.initialized){c.getSource().sendFailure(Component.literal("战役未启用：OP 执行 /campaign enable"));return 0;}
+            if(p.level().dimension()!=net.minecraft.world.level.Level.OVERWORLD){c.getSource().sendFailure(Component.literal("战役地图只在主世界"));return 0;}
+            CampaignIntel.send(l,d,p,true);return 1;}))
         .then(Commands.literal("enable").requires(s->s.hasPermission(2)).executes(c->enable(c.getSource(),true)))
         .then(Commands.literal("disable").requires(s->s.hasPermission(2)).executes(c->enable(c.getSource(),false)))
         .then(Commands.literal("reconcile").requires(s->s.hasPermission(2)).then(Commands.argument("id",LongArgumentType.longArg()).executes(c->{var s=c.getSource();var l=s.getServer().overworld();var d=CampaignSavedData.get(l);var u=CampaignRuntime.unit(l,LongArgumentType.getLong(c,"id"));if(u==null){s.sendFailure(Component.literal("无此战役单位"));return 0;}String why=CampaignBodies.reconcile(l,d,u);if(!why.isEmpty()){s.sendFailure(Component.literal("未能转为虚拟："+why));return 0;}s.sendSuccess(()->Component.literal(u.contact+" 已转为虚拟 generation="+u.generation),true);return 1;})))
@@ -21,12 +24,29 @@ public final class CampaignCommands {
         .then(Commands.literal("resume").requires(s->s.hasPermission(2)).executes(c->pause(c.getSource(),false)))
         .then(Commands.literal("config").requires(s->s.hasPermission(2)).executes(c->{var d=CampaignSavedData.get(c.getSource().getServer().overworld());c.getSource().sendSuccess(()->Component.literal(d.config.values.toString()),false);return 1;})
             .then(Commands.argument("key",StringArgumentType.word()).suggests((c,b)->{CampaignConfig.DEFAULTS.keySet().forEach(b::suggest);return b.buildFuture();})
-                .then(Commands.argument("value",DoubleArgumentType.doubleArg(0,72000)).executes(c->{var d=CampaignSavedData.get(c.getSource().getServer().overworld());boolean ok=d.config.set(StringArgumentType.getString(c,"key"),DoubleArgumentType.getDouble(c,"value"));if(ok)d.setDirty();else c.getSource().sendFailure(Component.literal("配置范围或相互约束无效"));return ok?1:0;})))));}
+                .then(Commands.argument("value",DoubleArgumentType.doubleArg(0,72000)).executes(c->{var d=CampaignSavedData.get(c.getSource().getServer().overworld());String key=StringArgumentType.getString(c,"key");double value=DoubleArgumentType.getDouble(c,"value");
+                    if(!CampaignConfig.DEFAULTS.containsKey(key)){c.getSource().sendFailure(Component.literal("未知配置项 "+key));return 0;}
+                    boolean ok=d.config.set(key,value);if(ok){d.setDirty();c.getSource().sendSuccess(()->Component.literal(key+" = "+value),true);}
+                    else c.getSource().sendFailure(Component.literal(key+" 不接受 "+value+"：间隔类至少 1 秒（lost_contact 至少 5）、计数为整数、materialize 必须小于 virtualize（先调大 virtualize）、patrol_min ≤ patrol_max"));return ok?1:0;})))));}
     private static int enable(CommandSourceStack s,boolean on){var l=s.getServer().overworld();var d=CampaignSavedData.get(l);
         if(on&&d.foreign!=null){s.sendFailure(Component.literal("战役存档版本未知，保持停用且原样保留"));return 0;}
         if(on&&d.initialized&&d.regions.size()!=4){s.sendFailure(Component.literal("战役区域数据损坏，保持停用"));return 0;}
-        if(!on){CampaignBodies.holdAll(l,d,true);for(CampaignUnit u:d.units.values())if(u.kind==CampaignKind.RADAR)com.yourname.radaraddon.guidance.RadiatingEmitterIndex.remove(l,net.minecraft.core.BlockPos.containing(u.pos));}
-        d.enabled=on;d.setDirty();return status(s);}
+        if(!on){
+            // Live enemy hulls go back to the virtual layer instead of hanging frozen in the sky; what cannot be removed now stays held.
+            for(CampaignUnit u:d.units.values())if(u.alive()&&u.kind.mobile()&&u.live())CampaignBodies.reconcile(l,d,u);
+            CampaignBodies.holdAll(l,d,true);for(CampaignUnit u:d.units.values())if(u.kind==CampaignKind.RADAR)com.yourname.radaraddon.guidance.RadiatingEmitterIndex.remove(l,net.minecraft.core.BlockPos.containing(u.pos));
+            d.enabled=on;d.setDirty();for(var p:l.getServer().getPlayerList().getPlayers())CampaignNetwork.send(p,CampaignSnapshotPacket.cleared());
+            s.sendSuccess(()->Component.literal("战役已停用：敌方载具已收回，节点方块不再受保护，可以拆除。"),true);return status(s);}
+        d.enabled=on;d.setDirty();guide(s,d);return status(s);}
+    /** 启用后的上手说明：最近战区的方向与距离、创造模式豁免、排查命令。 */
+    private static void guide(CommandSourceStack s,CampaignSavedData d){
+        var p=s.getPlayer();String where="";
+        if(p!=null){double best=Double.MAX_VALUE;int zone=-1;for(int f=0;f<4;f++){double cx=(f%2==0?-1:1)*10000,cz=(f<2?-1:1)*10000,dist=Math.hypot(cx-p.getX(),cz-p.getZ());if(dist<best){best=dist;zone=f;}}
+            double cx=(zone%2==0?-1:1)*10000,cz=(zone<2?-1:1)*10000;where="最近战区 #"+zone+" 中心 ("+(int)cx+", "+(int)cz+")，距你约 "+(int)(best/1000)+" km。";}
+        final String msg="§b[战役] 已启用。"+where+"四个战区中心在 (±10000, ±10000)，节点在战区中心 1.8–4 km；靠近节点 1 km 内才布置方块。"
+            +"导弹只锁 VS 载具（坐进船/飞机）；创造模式默认不交战（测试：/campaign config engage_creative 1）。/campaign map 看地图，/campaign debug 排查。详见 docs/campaign-quickstart.md";
+        s.sendSuccess(()->Component.literal(msg),false);
+    }
     private static int pause(CommandSourceStack s,boolean pause){var d=CampaignSavedData.get(s.getServer().overworld());d.paused=pause;d.setDirty();return status(s);}
     private static int status(CommandSourceStack s){var d=CampaignSavedData.get(s.getServer().overworld());s.sendSuccess(()->Component.literal("战役 "+(!d.enabled?"停用":d.paused?"暂停":"运行")+" clock="+d.clock+" nodes="+d.nodes.size()+" units="+d.units.values().stream().filter(CampaignUnit::alive).count()+" live="+d.units.values().stream().filter(CampaignUnit::live).count()+"/"+(int)d.config.get("live_limit")+" 排队="+d.units.values().stream().filter(u->u.alive()&&u.kind.mobile()&&!u.live()&&u.hostile!=null&&CampaignRuntime.near(s.getServer().overworld(),u.pos)<=d.config.get("materialize")).count()+" 待处理="+d.unread.size()),false);
         for(CampaignNode n:d.nodes.values())s.sendSuccess(()->Component.literal("节点 "+n.id+" 预备队="+n.reserve+" 增援="+n.dispatched+"/"+n.reinforcementBudget+" 在途="+n.inTransit+" "+n.diagnostic),false);return 1;}

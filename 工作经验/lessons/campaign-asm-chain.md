@@ -24,3 +24,4 @@
 
 ## 验证
 `tools/ai/test_campaign_threat_hud.py`（守卫）、`campaign-tests/CampaignCoreChecks.java`（`skim` 数值，gradle 侧）。游戏：`/campaign debug` 看"岸舰火控"行。
+- 后续全线审查与其他根因：[campaign-audit](campaign-audit.md)。

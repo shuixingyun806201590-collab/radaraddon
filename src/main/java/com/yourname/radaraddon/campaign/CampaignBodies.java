@@ -24,7 +24,7 @@ public final class CampaignBodies {
     public static boolean permits(ServerLevel l,long ship,long target){
         CampaignUnit u=CampaignRuntime.unit(l,ship);if(u==null)return true;
         CampaignSavedData d=CampaignSavedData.get(l);
-        if(!(u.alive()&&u.live()&&!d.paused&&u.ammo>0&&u.fuel>0&&u.task.equals("ENGAGE")&&d.clock-u.lastSeen<=80))return false;
+        if(!(u.alive()&&u.live()&&!d.paused&&u.ammo>0&&u.fuel>0&&u.task.equals("ENGAGE")&&d.clock-u.trackSeen<=80))return false;
         long focus=focus(l,ship);
         // VS vehicles only, never a person on foot (user 10-19). Rounds without a target tag (IR AAM capture, native rockets) ride the current vehicle engagement.
         return focus>0&&(target<=0||target==focus);
@@ -33,12 +33,13 @@ public final class CampaignBodies {
     public static java.util.List<Object> nativeTargets(ServerLevel l,long id,boolean players){
         if(l==null||!member(l,id))return null;
         long target=focus(l,id);Object ship=VsPhysics.shipById(l,target);
-        if(players)return java.util.List.of();
+        // Players list: only the focus player while they are aboard the focus vehicle (TAOV AIs that pick targets by player); never a person on foot.
+        if(players){if(target<=0||!permits(l,id,target))return java.util.List.of();CampaignUnit u=CampaignRuntime.unit(l,id);ServerPlayer p=u==null||u.hostile==null?null:l.getServer().getPlayerList().getPlayer(u.hostile);return p==null?java.util.List.of():java.util.List.of(p);}
         return ship!=null&&permits(l,id,target)?java.util.List.of(ship):java.util.List.of();
     }
     public static boolean holdsPilot(ServerLevel l,Object ship,long id){
         CampaignUnit u=CampaignRuntime.unit(l,id);if(u==null)return false;
-        var d=CampaignSavedData.get(l);if(!d.paused&&u.alive()&&u.task.equals("ENGAGE")&&(u.kind==CampaignKind.FIGHTER||u.kind==CampaignKind.BOMBER)&&focus(l,id)>0&&d.clock-u.lastSeen<=80)return false; // bombers attacking a ship fly TAOV's own attack run
+        var d=CampaignSavedData.get(l);if(!d.paused&&u.alive()&&u.task.equals("ENGAGE")&&(u.kind==CampaignKind.FIGHTER||u.kind==CampaignKind.BOMBER)&&focus(l,id)>0&&d.clock-u.trackSeen<=80)return false; // bombers attacking a ship fly TAOV's own attack run
         if(u.kind!=CampaignKind.SHIP){Vec3 to=liveGoal(d,u).subtract(u.pos).normalize();com.yourname.radaraddon.compat.taov.TaovAirFlightBridge.tickTakeover(l,ship,to.x,to.y,to.z,u.kind.speed);}
         return true;
     }
@@ -54,7 +55,7 @@ public final class CampaignBodies {
     public static void schedule(ServerLevel l,CampaignSavedData d){
         int live=(int)d.units.values().stream().filter(u->u.alive()&&u.kind.mobile()&&!u.representation.equals("VIRTUAL")).count();
         // Live slots go to bombers attacking a player ship (or raiding) first (user 10-19), then everything else in saved order.
-        List<CampaignUnit> order=new ArrayList<>(d.units.values());order.sort(Comparator.comparingInt(CampaignBodies::slotPriority));
+        List<CampaignUnit> order=new ArrayList<>(d.units.values());order.sort(Comparator.comparingInt(CampaignBodies::slotPriority));List<CampaignUnit> candidates=new ArrayList<>();
         for(CampaignUnit u:order){
             if(!u.alive()){if(u.shipId>0){if(u.destroyed&&VsPhysics.shipById(l,u.shipId)!=null){AiCombatMass.discardAi(l,u.shipId);VS2ShipOps.deleteShipById(l,u.shipId);}if(VsPhysics.shipById(l,u.shipId)==null){u.shipId=0;d.shipsChanged();d.setDirty();}}continue;}if(!u.kind.mobile())continue;
             if(!u.representation.equals("VIRTUAL")&&!u.live()){
@@ -74,12 +75,32 @@ public final class CampaignBodies {
                 continue;
             }
             // Any virtual aircraft/ship within `materialize` of a player becomes a real TAOV vehicle (/cai spawn path), hostile or not.
-            if(CampaignRuntime.near(l,u.pos)>d.config.get("materialize")||d.clock<d.nextSpawn||live>=d.config.get("live_limit"))continue;
-            d.nextSpawn=d.clock+d.config.ticks("spawn_gap");if(materialize(l,d,u))live++;
+            if(d.clock>=u.spawnRetryAt&&CampaignRuntime.near(l,u.pos)<=d.config.get("materialize"))candidates.add(u);
+        }
+        // Spawn order: priority (attacking bombers, raids), then the unit nearest to a player. A unit that fails backs off on its own,
+        // so one hull that can never spawn (blocked volume, missing blueprint) no longer takes the single spawn slot forever.
+        if(d.clock<d.nextSpawn||live>=d.config.get("live_limit"))return;
+        candidates.sort(Comparator.comparingInt(CampaignBodies::slotPriority).thenComparingDouble(u->CampaignRuntime.near(l,u.pos)));
+        int tries=0;
+        for(CampaignUnit u:candidates){if(tries++>=3)break;
+            // Spawned (live, or awaiting its ack) uses the slot.
+            if(materialize(l,d,u)||!u.representation.equals("VIRTUAL")){u.spawnFails=0;d.nextSpawn=d.clock+d.config.ticks("spawn_gap");return;}
+            u.spawnFails++;u.spawnRetryAt=d.clock+Math.min(2400,100L<<Math.min(5,u.spawnFails));
         }
     }
+    /**
+     * Count guided rounds/bombs only (gun belts are counted in the hundreds), and lock it in only once racks report something loaded:
+     * a scan right after spawn with racks not yet loaded used to fix ammo at 0 for good (RETURN, never fires). Re-run from update() until known.
+     */
+    static void scanLoadout(ServerLevel l,CampaignUnit u){
+        if(u.loadoutKnown)return;var loadout=com.yourname.radaraddon.deadlystrike.DsHooks.loadout(l,u.shipId);
+        int rounds=loadout.slots.stream().filter(s->s.loaded&&!s.smoke()&&(s.airToAir()||s.agm()||s.arm()||s.pgm()||s.torpedo()||s.littleBomb()||s.surfaceStrike()||s.samLike()||s.airMine())).mapToInt(s->Math.max(1,s.ammunition)).sum();
+        if(rounds>0){u.ammo=rounds;u.loadoutKnown=true;}
+    }
+    /** Slug keeps the blueprint name (airframe checks such as DsBomberAirframe read it). */
+    static String slug(CampaignUnit u){String b=u.blueprint;int c=b.indexOf(':');return "ai_campaign_"+u.id+"_"+(c<0?b:b.substring(c+1));}
     private static boolean matches(org.valkyrienskies.core.api.ships.ServerShip ship,CampaignUnit u){
-        if(("ai_campaign_"+u.id).equals(ship.getSlug()))return true;
+        String slug=ship.getSlug();if(slug!=null&&(slug.equals("ai_campaign_"+u.id)||slug.startsWith("ai_campaign_"+u.id+"_")))return true;
         var network=ship.getAttachment(com.verr1.taov.unstable.valkyrienskies.attachments.AIBlockNetwork.class);if(network==null)return false;var info=network.getAttachedData().get(TaovAISpawningUtils.AI_INFO);
         return info!=null&&("campaign_"+u.faction+"_"+u.id).equals(info.team);
     }
@@ -88,6 +109,8 @@ public final class CampaignBodies {
         if(u.missingSince<0||u.missingSince>d.clock){u.missingSince=d.clock;u.diagnostic=u.shipId>0?"ship_missing":"spawn_unconfirmed";return false;}
         if(d.clock-u.missingSince<MISSING_TICKS)return false;
         if(u.shipId>0&&VS2ShipOps.shipPresence(l.getServer(),u.shipId)!=ShipPresence.ABSENT){u.diagnostic="ship_presence_unconfirmed";return false;}
+        // A hull that vanished right after being hit (TAOV's own crash/discard, another mod) was shot down: it must not come back at full health.
+        if(u.shipId>0&&d.clock-u.lastHit<=QUIET_TICKS+MISSING_TICKS){com.yourname.radaraddon.RadarAddonMod.LOGGER.info("Campaign unit {} hull vanished after a hit; counted as destroyed",u.id);CampaignCombat.damage(l,u,u.hp,null);return true;}
         com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("Campaign unit {} lost ship {} while {}; returning to virtual",u.id,u.shipId,u.representation);
         revert(l,d,u);return true;
     }
@@ -118,18 +141,18 @@ public final class CampaignBodies {
         if(ship instanceof org.valkyrienskies.core.api.ships.ServerShip vs&&d.clock%20==0){var network=com.verr1.taov.unstable.valkyrienskies.attachments.AIBlockNetwork.getOrCreate(vs);var info=network.getAttachedData().get(TaovAISpawningUtils.AI_INFO);if(info==null||!("campaign_"+u.faction+"_"+u.id).equals(info.team))network.getAttachedData().set(TaovAISpawningUtils.AI_INFO,info(u));}
         u.pos=p;u.rotation=VsPhysics.rotation(ship);u.vel=VsPhysics.pointVelocity(ship,p);u.fuel=Math.max(0,u.fuel-.05);
         if(u.task.equals("REINFORCE")&&u.pos.distanceToSqr(u.lastKnown)<250*250)u.task="ENGAGE";
+        if(d.clock%40==0)scanLoadout(l,u);
         if(u.fuel<=60||u.ammo<=0)u.task="RETURN";
-        // A live unit looks for players itself (it used to wait for the node radar to hand it a hostile): same rule as the virtual mover.
-        if(d.clock%20==Math.floorMod(u.contact,20)&&u.hostile==null&&!u.task.equals("RETURN"))for(ServerPlayer player:l.players()){
-            if(CampaignIntel.exempt(d,player))continue;Vec3 pp=CampaignIntel.playerPos(player);int zone=CampaignRuntime.zoneOf(d,u.node);
-            boolean close=u.pos.distanceToSqr(pp)<64*64&&CampaignIntel.armed(l,player),inZone=zone>=0&&zone<d.regions.size()&&d.regions.get(zone).contains(pp.x,pp.z);
-            if((close||inZone)&&CampaignIntel.enemySees(l,u,player,5000)){CampaignRuntime.engage(l,d,u,player,true);break;}
-        }
+        // A live unit looks for players itself (same rule as the virtual mover, CampaignRuntime.acquire).
+        if(d.clock%20==Math.floorMod(u.contact,20)){CampaignRuntime.acquire(l,d,u);
+            if(u.hostile!=null&&!u.task.equals("RAID")&&(l.getServer().getPlayerList().getPlayer(u.hostile)==null||d.clock-u.lastSeen>d.config.ticks("lost_contact")))CampaignRuntime.lostContact(u);}
         if(u.hostile==null&&u.task.equals("PATROL")){Vec3 wp=CampaignPatrol.point(d,u);if(wp!=null&&CampaignPatrol.arrived(u.pos,wp)){u.leg++;d.setDirty();}}
-        if(d.clock%20==0&&u.hostile!=null){ServerPlayer player=l.getServer().getPlayerList().getPlayer(u.hostile);
-            if(player!=null&&player.serverLevel()==l&&CampaignIntel.enemySees(l,u,player,5000))CampaignRuntime.engage(l,d,u,player,true);
-            if(!u.task.equals("RAID")&&(player==null||d.clock-u.lastSeen>d.config.ticks("lost_contact")))u.task="RETURN";
-        }
+        // Hulls without a radaraddon ghost pilot (e.g. the il-28 without racks/radar) were never steered by the campaign: steer them here,
+        // and hand them back to TAOV's own attack AI when the campaign releases the stick.
+        if(u.kind!=CampaignKind.SHIP&&!com.yourname.radaraddon.ai.BvrAirGhost.isPiloted(u.shipId)){
+            if(holdsPilot(l,ship,u.shipId))u.taovMuted=true;else if(u.taovMuted&&com.yourname.radaraddon.compat.taov.TaovAirFlightBridge.release(l,ship))u.taovMuted=false;}
+        // Keep the flight ticket with a fast aircraft (lease() runs once a second with a 3-chunk radius).
+        if(d.clock%10==0)com.yourname.radaraddon.ai.AiFarKeep.pulse(l,u.shipId,p.x,p.y,p.z);
         CampaignRaids.overTarget(l,d,u);
     }
     private static AIVehicleBlackboard info(CampaignUnit u){
@@ -141,9 +164,15 @@ public final class CampaignBodies {
         lease(l,u);
         // Missing chunks queue; a lease never grants invulnerability.
         if(!l.hasChunkAt(BlockPos.containing(u.pos))){u.diagnostic="spawn_chunk_not_ready";return false;}
-        if(!clearSpawn(l,u)){u.diagnostic="spawn_volume_not_clear";return false;}
-        AIVehicleUnit template=find(u.blueprint);if(template==null){u.diagnostic="missing_blueprint:"+u.blueprint;return false;}
-        u.representation="MATERIALIZING";u.generation++;u.missingSince=-1;d.setDirty();
+        if(!clearSpawn(l,u)){
+            // An aircraft in trees/terrain climbs up to 64 blocks for a clear volume; a ship has nowhere to go.
+            Vec3 at=u.pos;boolean clear=false;if(u.kind!=CampaignKind.SHIP)for(int up=16;up<=64&&!clear;up+=16){u.pos=at.add(0,up,0);clear=clearSpawn(l,u);}
+            if(!clear){u.pos=at;u.diagnostic="spawn_volume_not_clear";return false;}
+        }
+        AIVehicleUnit template=find(u.blueprint);
+        if(template==null&&u.kind==CampaignKind.FIGHTER){String other=u.blueprint.endsWith("FOX3")?"default:noxes-FOX2":"default:noxes-FOX3";template=find(other);if(template!=null)u.blueprint=other;}
+        if(template==null){u.diagnostic="missing_blueprint:"+u.blueprint;if(u.spawnFails==0)com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("Campaign unit {}: TAOV blueprint {} not found",u.id,u.blueprint);return false;}
+        u.representation="MATERIALIZING";u.missingSince=-1;d.setDirty();
         try{
             AIVehicleBlackboard bb=info(u);bb.generateDistance=4000;
             AISpawnResult result=TaovAISpawningUtils.spawnVehicleFromUnit(template,u.pos,l,bb);
@@ -158,13 +187,14 @@ public final class CampaignBodies {
         u.shipId=VsPhysics.shipId(ship);d.shipsChanged();
         if(ship instanceof org.valkyrienskies.core.api.ships.ServerShip vs){
             var network=com.verr1.taov.unstable.valkyrienskies.attachments.AIBlockNetwork.getOrCreate(vs);
-            network.getAttachedData().set(TaovAISpawningUtils.AI_INFO,info(u));vs.setSlug("ai_campaign_"+u.id);
+            network.getAttachedData().set(TaovAISpawningUtils.AI_INFO,info(u));vs.setSlug(slug(u));
         }
-        u.representation="LIVE";u.farSince=-1;u.missingSince=-1;u.diagnostic="";d.setDirty();
+        u.representation="LIVE";u.generation++;u.farSince=-1;u.missingSince=-1;u.diagnostic="";d.setDirty();
         if(!VsPhysics.teleportPose(l,ship,u.pos,u.rotation)){u.diagnostic="pose_restore_failed";return false;}
         VsPhysics.wake(ship);VsPhysics.applyDeltaV(ship,u.vel.subtract(VsPhysics.pointVelocity(ship,VsPhysics.worldPos(ship))));
-        com.yourname.radaraddon.deadlystrike.DsHooks.setProgram(u.shipId,com.yourname.radaraddon.deadlystrike.DsGraphProgram.airProgram(false,u.kind==CampaignKind.SHIP,false,true));
-        if(!u.loadoutKnown){var loadout=com.yourname.radaraddon.deadlystrike.DsHooks.loadout(l,u.shipId);if(!loadout.slots.isEmpty()){u.ammo=loadout.slots.stream().filter(s->s.loaded&&!s.smoke()).mapToInt(s->Math.max(1,s.ammunition)).sum();u.loadoutKnown=true;}}
+        // Bombers get the bombing program (they all used to get the air-to-air BVR program and never made a bombing run); ships AGM; fighters BVR.
+        com.yourname.radaraddon.deadlystrike.DsHooks.setProgram(u.shipId,com.yourname.radaraddon.deadlystrike.DsGraphProgram.airProgram(u.kind==CampaignKind.BOMBER,u.kind==CampaignKind.SHIP,false,u.kind==CampaignKind.FIGHTER));
+        scanLoadout(l,u);
         // Retain strategic damage as the campaign kill threshold, even for a fresh template hull.
         CampaignShipState.apply(l,ship,u);d.setDirty();return true;
     }
@@ -172,7 +202,8 @@ public final class CampaignBodies {
         Object ship=VsPhysics.shipById(l,u.shipId);if(ship==null)return false;
         if(com.yourname.radaraddon.blueprint.BlueprintIO.hasPlayerOnShip(l,ship)){u.diagnostic="occupied_ship";return false;}
         var box=VsPhysics.worldBounds(ship);if(box!=null){
-            if(!l.getEntities((net.minecraft.world.entity.Entity)null,box.inflate(8),e->e.isAlive()).isEmpty()){u.diagnostic="nearby_entity_contact";return false;}
+            // Seated crew/pilot entities, items and projectiles no longer pin a hull live forever; players and free-standing mobs still do.
+            if(!l.getEntities((net.minecraft.world.entity.Entity)null,box.inflate(8),e->e.isAlive()&&(e instanceof net.minecraft.world.entity.player.Player||e instanceof net.minecraft.world.entity.LivingEntity&&!e.isPassenger())).isEmpty()){u.diagnostic="nearby_entity_contact";return false;}
             for(Object other:com.yourname.radaraddon.destruction.WeaponDestructionService.shipCandidates(l,box.inflate(8)))if(VsPhysics.shipId(other)!=u.shipId){var bounds=VsPhysics.worldBounds(other);if(bounds!=null&&bounds.intersects(box.inflate(8))){u.diagnostic="nearby_ship_contact";return false;}}
         }
         // No hull snapshot and no forced save: the marker plus schedule() reconciliation cover an interrupted teardown.
@@ -191,7 +222,8 @@ public final class CampaignBodies {
     private static boolean clearSpawn(ServerLevel l,CampaignUnit u){
         int x=(int)Math.ceil(u.kind.dx/2+4),y=(int)Math.ceil(u.kind.dy/2+4),z=(int)Math.ceil(u.kind.dz/2+4);
         var p=BlockPos.containing(u.pos);
-        for(BlockPos b:BlockPos.betweenClosed(p.offset(-x,-y,-z),p.offset(x,y,z))){var chunk=l.getChunkSource().getChunkNow(b.getX()>>4,b.getZ()>>4);if(chunk==null)return false;var state=chunk.getBlockState(b);if(!state.isAir()&&!(u.kind==CampaignKind.SHIP&&!state.getFluidState().isEmpty()))return false;}
+        // A ship only needs the volume above the waterline clear (the seabed check is done when it is placed: CampaignTerrain.spawnShip).
+        for(BlockPos b:BlockPos.betweenClosed(p.offset(-x,-y,-z),p.offset(x,y,z))){if(u.kind==CampaignKind.SHIP&&b.getY()<l.getSeaLevel()-1)continue;var chunk=l.getChunkSource().getChunkNow(b.getX()>>4,b.getZ()>>4);if(chunk==null)return false;var state=chunk.getBlockState(b);if(!state.isAir()&&!(u.kind==CampaignKind.SHIP&&!state.getFluidState().isEmpty()))return false;}
         return true;
     }
     public static AIVehicleUnit find(String key){

@@ -16,9 +16,12 @@ public final class CampaignClient {
     public static long received;
     private CampaignClient(){}
     public static void accept(CampaignSnapshotPacket p){
-        var mc=Minecraft.getInstance();if(mc.level==null)return;CompoundTag n=p.data().copy();if(n.getList("contacts",10).size()>256||n.getList("visible",10).size()>48||n.getList("regions",10).size()>4||n.getList("shots",10).size()>64||n.getList("nodes",10).size()>12||n.getList("admin",10).size()>256)return;
+        var mc=Minecraft.getInstance();if(mc.level==null)return;CompoundTag n=p.data().copy();
+        if(n.getBoolean("cleared")){state=new CompoundTag();received=0;CampaignVisuals.clear();return;}if(n.getList("contacts",10).size()>256||n.getList("visible",10).size()>48||n.getList("regions",10).size()>4||n.getList("shots",10).size()>64||n.getList("nodes",10).size()>12||n.getList("admin",10).size()>256)return;
         if(!n.getString("dimension").equals(mc.level.dimension().location().toString()))return;
         if(state.getString("dimension").equals(n.getString("dimension"))&&n.getLong("clock")<state.getLong("clock"))return;
+        // A delta only applies on top of the full snapshot it was diffed against; after a dropped packet wait for the next full one (server resets on dimension change/respawn).
+        if(n.getBoolean("delta")&&(!state.getString("dimension").equals(n.getString("dimension"))||!state.contains("regions")))return;
         if(n.getBoolean("delta")){
             Map<Long,CompoundTag> merged=new LinkedHashMap<>();for(Tag a:state.getList("contacts",10)){CompoundTag c=(CompoundTag)a;merged.put(c.getLong("id"),c);}
             for(long id:n.getLongArray("removed"))merged.remove(id);
@@ -65,7 +68,7 @@ public final class CampaignClient {
         }
         long clock=state.getLong("clock")+(mc.level.getGameTime()-received);
         boolean admin=state.contains("admin");
-        if(!admin)for(Tag tag:state.getList("contacts",10)){
+        for(Tag tag:state.getList("contacts",10)){ // own radar picture for everyone; operators get the admin layer on top
             CompoundTag k=(CompoundTag)tag;if(!k.contains("size")||k.getBoolean("destroyed"))continue;long age=Math.max(0,clock-k.getLong("seen"));if(age>BLIP_FADE)continue;
             var p=CampaignUnit.vector(k,"p");double x=w*.5+(p.x/div-camX)*scale,y=h*.5+(p.z/div-camZ)*scale;if(x<-8||x>w+8||y<-8||y>h+8)continue;
             double r=new double[]{2.5,4,6}[Math.max(0,Math.min(2,k.getByte("size")))];float a=age<=60?1f:(float)(1-(age-60)/(double)(BLIP_FADE-60));

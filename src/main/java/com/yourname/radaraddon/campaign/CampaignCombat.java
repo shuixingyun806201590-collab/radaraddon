@@ -24,15 +24,23 @@ public final class CampaignCombat {
     }
     public static void clear(ServerLevel l){SHOTS.remove(l);}
     public static Collection<CampaignShot> shots(ServerLevel l){return SHOTS.getOrDefault(l,Map.of()).values();}
-    public static Entity resolve(ServerLevel l,UUID id){CampaignShot s=SHOTS.getOrDefault(l,Map.of()).get(id);return s==null||s.ended?null:s.shell;}
+    public static Entity resolve(ServerLevel l,UUID id){CampaignShot s=SHOTS.getOrDefault(l,Map.of()).get(id);if(s==null||s.ended||s.shell==null||s.shell.isRemoved())return null;
+        CampaignSavedData d=CampaignSavedData.get(l);return d.enabled&&!d.paused?s.shell:null;} // a frozen (paused/disabled) shot is not an inbound threat
     /** Logical campaign shots plus any indexed real missile (player or native) near the point. */
     public static boolean engagedNear(ServerLevel l,Vec3 p,double radius){return shots(l).stream().anyMatch(s->!s.ended&&s.pos.distanceToSqr(p)<radius*radius)||ActiveMissileIndex.anyWithin(l,p,radius);}
     public static boolean adopt(ServerLevel l,Entity e){
         var map=loadShots(l);if(map.containsKey(e.getUUID())||CampaignSavedData.get(l).impacts.containsKey(e.getUUID())){if(e.isAddedToWorld())e.discard();WeaponFlightChunkSupport.forget(l,e.getUUID());return true;}if(map.size()>=256)return false;
+        // Launch point must be in the snapshot: NavalWarhead's safety check otherwise records the impact point as the launch point and never detonates.
+        if(!e.isAddedToWorld())BreadMissileVsSafety.rememberLaunchContext(e); // campaign-created rounds only; a player missile adopted mid-flight already has its own
         CampaignShot s=new CampaignShot(e);CampaignUnit victim=CampaignRuntime.unit(l,s.target);if(victim!=null){s.target=victim.contact;s.entityData.getCompound("ForgeData").putLong("target_ship",s.target);}s.shell=EntityType.loadEntityRecursive(s.entityData.copy(),l,x->x);if(s.shell==null)return false;s.shell.setUUID(s.id);
         s.shell.getPersistentData().putBoolean("CampaignLogical",true);map.put(s.id,s);CampaignSavedData d=CampaignSavedData.get(l);d.shots.put(s.id,s.save());d.setDirty();
         if(e.isAddedToWorld()){e.getPersistentData().putBoolean("CampaignTransfer",true);e.discard();}WeaponFlightChunkSupport.forget(l,e.getUUID());return true;
     }
+    static boolean isOurs(Entity e){return FleetRound.of(e)!=null||BreadMissileVsSafety.isRadaraddonEntity(e);}
+    /** 岸舰发射时把火控航迹交给导弹（中段第一拍就有方向，不靠下一次数据链）。 */
+    static void seedTrack(ServerLevel l,UUID id,Vec3 aim,long clock){CampaignShot s=loadShots(l).get(id);if(s!=null&&aim!=null){s.track=aim;s.trackAt=clock;}}
+    /** 制导丢失超过这么多 tick：战役防空弹空中自毁（只有特效，不炸方块）。 */
+    static final int BLIND_LIMIT=60,ASM_BLIND_LIMIT=400,INTERCEPT_GRACE=10;
     private static Map<UUID,CampaignShot> loadShots(ServerLevel l){
         Map<UUID,CampaignShot> map=SHOTS.get(l);if(map!=null)return map;
         CampaignSavedData d=CampaignSavedData.get(l);map=new LinkedHashMap<>();
@@ -42,7 +50,9 @@ public final class CampaignCombat {
     public static void tick(ServerLevel l,CampaignSavedData d){
         Map<UUID,CampaignShot> map=loadShots(l);
         // Adopt only missiles actually launched at a campaign identity. Ordinary combat keeps its existing owner.
-        List<Entity> transfers=new ArrayList<>();WeaponFlightChunkSupport.forEachAlive(l,e->{long id=e.getPersistentData().getLong("target_ship");if(CampaignRuntime.unit(l,id)!=null&&!com.yourname.radaraddon.guidance.ir.IrSeekerFlight.owns(e)&&!com.yourname.radaraddon.munition.runtime.MunitionRuntime.managed(e)&&e instanceof Projectile&&MissileFlightProfiles.forEntity(e)!=null)transfers.add(e);});transfers.forEach(e->adopt(l,e));
+        List<Entity> transfers=new ArrayList<>();WeaponFlightChunkSupport.forEachAlive(l,e->{long id=e.getPersistentData().getLong("target_ship");CampaignUnit victim=CampaignRuntime.unit(l,id);
+            // Only rounds at a virtual unit (a live one is a real VS ship and takes real hits); only this mod's munitions (forEntity never returns null).
+            if(victim!=null&&victim.alive()&&!victim.live()&&!com.yourname.radaraddon.guidance.ir.IrSeekerFlight.owns(e)&&!com.yourname.radaraddon.munition.runtime.MunitionRuntime.managed(e)&&e instanceof Projectile&&isOurs(e))transfers.add(e);});transfers.forEach(e->adopt(l,e));
         if(map.isEmpty())return;
         AmmoBaseHeightService.setEnabled(true);AmmoBaseHeightService.prepare(l);AmmoBaseHeightService.drain(l);
         for(CampaignShot s:new ArrayList<>(map.values()))if(!s.ended)step(l,d,s);
@@ -50,12 +60,19 @@ public final class CampaignCombat {
         else if(d.clock%20==0){d.shots.put(s.id,s.save());d.setDirty();}
     }
     private static void step(ServerLevel l,CampaignSavedData d,CampaignShot s){
-        Entity e=s.shell;if(s.impactPending){worldImpact(l,d,s);return;}e.setPos(s.pos);e.setDeltaMovement(s.vel);e.tickCount=(int)s.age;
+        Entity e=s.shell;if(s.impactPending){worldImpact(l,d,s);return;}
+        if(e.isRemoved()){s.ended=true;return;} // killed by CIWS/APS/airburst (they discard the resolved shell)
+        e.setPos(s.pos);e.setDeltaMovement(s.vel);e.tickCount=(int)s.age;
         var profile=MissileFlightProfiles.forEntity(e);if(profile==null||s.age>profile.burnTicks()+600){s.ended=true;return;}
         Vec3 aim=null,targetVelocity=Vec3.ZERO;CampaignUnit target=CampaignRuntime.unit(l,s.target);
         CampaignUnit launcher=CampaignRuntime.unit(l,s.source);CampaignNode node=launcher==null?null:d.nodes.get(launcher.node);CampaignUnit radar=CampaignRuntime.component(d,node,CampaignKind.RADAR);
+        if(s.source==0&&s.target!=0&&target!=null&&!target.alive()){s.ended=true;return;} // adopted player round whose virtual target already died
         if(s.intercept!=null){Entity incoming=ActiveMissileIndex.resolve(l,s.intercept);
-            if(incoming!=null&&incoming.isAlive()&&d.clock%10==0&&((radar!=null&&radar.alive()&&radar.radiating&&canDetectMissile(l,radar,incoming))||(FleetRound.of(e)==FleetRound.PAC3_MSE&&missileSeen(l,s.pos,Math.toDegrees(Math.atan2(s.body.z,s.body.x)),40,1200,4,incoming)))){
+            // Target gone (hit by another interceptor, impacted): free the launcher. A few ticks of grace for a missile crossing into an unloaded chunk.
+            if(incoming==null||!incoming.isAlive()){if(++s.lostIncoming>INTERCEPT_GRACE){selfDestruct(l,s);return;}}else s.lostIncoming=0;
+            // While tracking, the node radar stays on the missile (no sweep gaps); first acquisition uses the sweep (canDetectMissile).
+            boolean radarSees=radar!=null&&radar.alive()&&radar.radiating&&(d.clock-s.trackAt<80?missileSeen(l,radar.pos.add(0,6,0),bearing(radar.pos,MunitionKinematics.worldPos(incoming)),65,3000,60,incoming):canDetectMissile(l,radar,incoming));
+            if(d.clock%10==0&&(radarSees||(FleetRound.of(e)==FleetRound.PAC3_MSE&&missileSeen(l,s.pos,Math.toDegrees(Math.atan2(s.body.z,s.body.x)),40,1200,4,incoming)))){
                 s.track=MunitionKinematics.worldPos(incoming);s.trackVelocity=MunitionKinematics.worldDelta(incoming).scale(20);s.trackAt=d.clock;
             }
             if(d.clock-s.trackAt<80){aim=s.track.add(s.trackVelocity.scale((d.clock-s.trackAt)/20d));targetVelocity=s.trackVelocity;}
@@ -69,7 +86,8 @@ public final class CampaignCombat {
             ServerPlayer owner=s.owner==null?null:l.getServer().getPlayerList().getPlayer(s.owner);if(owner!=null&&target.hostile==null)CampaignRuntime.engage(l,d,target,owner,false);
         }else if(s.target!=0&&s.source!=0){
             Object ship=VsPhysics.shipById(l,s.target);Vec3 actual=ship==null?null:VsPhysics.worldPos(ship);
-            if(radar!=null&&radar.alive()&&radar.radiating&&d.clock-radar.lastSeen<=80&&radar.hostile!=null&&l.getServer().getPlayerList().getPlayer(radar.hostile)!=null&&CampaignIntel.playerShip(l.getServer().getPlayerList().getPlayer(radar.hostile))==s.target){aim=radar.lastKnown;}
+            // Semi-active: while the node's fire-control lock stays on this vehicle the radar illuminates it; guide on the true hull with lead.
+            if(actual!=null&&radar!=null&&radar.alive()&&radar.radiating&&node!=null&&node.lockShip==s.target){aim=actual;targetVelocity=VsPhysics.pointVelocity(ship,actual);}
             if(actual!=null&&FleetRound.of(e)==FleetRound.PAC3_MSE&&s.pos.distanceToSqr(actual)<1200*1200&&com.yourname.radaraddon.radar.SensorScanOps.pitbullSees(l,s.pos,s.body,60,1200,s.target,e)){aim=actual;targetVelocity=VsPhysics.pointVelocity(ship,actual);}
             // Anti-ship midcourse: the battery's fire-control track, fed by any campaign sensor in its zone (datalink), refreshed every 10 ticks.
             if(FleetRound.of(e)==FleetRound.ONIKS)aim=antiShipAim(l,d,s,e,d.clock%10==0?CampaignBases.track(l,d,node,s.target):null,ship,actual);
@@ -85,6 +103,8 @@ public final class CampaignCombat {
         if(s.source!=0&&s.intercept==null&&FleetRound.of(e)!=FleetRound.ONIKS){ // anti-ship rounds are fire-and-forget (INS + own seeker)
             if(radar==null||!radar.alive()||!radar.radiating)if(FleetRound.of(e)!=FleetRound.PAC3_MSE||aim==null||s.pos.distanceToSqr(aim)>1200*1200)aim=null;
         }
+        // Campaign rounds that lost guidance self-destruct in the air (effects only) instead of flying 10 km straight into someone's base.
+        if(s.source!=0&&s.age>40){s.blind=aim==null?s.blind+1:0;if(s.blind>(FleetRound.of(e)==FleetRound.ONIKS?ASM_BLIND_LIMIT:BLIND_LIMIT)){selfDestruct(l,s);return;}}
         double distance=aim==null?1e9:s.pos.distanceTo(aim);Vec3 desired=aim==null?s.body:MissileGuidanceSystem.computeInterceptPoint(s.pos,Math.max(15,s.vel.length()*20),aim,targetVelocity).subtract(s.pos).normalize();
         FlightSample f=new FlightSample();f.uuidMost=s.id.getMostSignificantBits();f.uuidLeast=s.id.getLeastSignificantBits();f.gameTime=l.getGameTime();f.px=s.pos.x;f.py=s.pos.y;f.pz=s.pos.z;f.vx=s.vel.x;f.vy=s.vel.y;f.vz=s.vel.z;f.bodyX=s.body.x;f.bodyY=s.body.y;f.bodyZ=s.body.z;f.desiredX=desired.x;f.desiredY=desired.y;f.desiredZ=desired.z;
         f.engineTicks=(int)s.age;f.powered=s.age<profile.burnTicks();f.thrustPerTick=profile.thrustPerTick();f.boostTicks=profile.boostTicks();f.burnTicks=profile.burnTicks();f.boostThrustMultiplier=profile.boostThrustMultiplier();f.maxSpeed=profile.maxSpeed();f.minSpeed=profile.minSpeed();f.poweredDrag=profile.poweredDrag();f.coastDrag=profile.coastDrag();f.turnEnergyLoss=profile.turnEnergyLoss();f.structG=profile.structG(distance<120);f.minControlSpeed=profile.minControlSpeed();f.maxTurnDegPerTick=profile.maxTurnDegPerTick();f.turnScale=1;f.maxDiveAngleDeg=profile.maxDiveAngleDeg();f.overshootRad=Math.PI;f.terminal=distance<120;f.aam=true;f.ai=s.source!=0;f.gravity=profile.useGravity()||!f.powered;f.distAim=distance;f.aero=true;f.maxAoADeg=20;f.dragCoeff=profile.dragCoeff();f.inducedCoeff=profile.inducedCoeff();
@@ -94,32 +114,44 @@ public final class CampaignCombat {
             for(var cp:terrain.requiredChunks())AmmoChunkLeases.request(l,s.id,cp,LeasePurpose.COLLISION);if(++s.waitTicks>200)s.ended=true;return;
         }
 
-        CampaignContact contact=CampaignCollision.trace(l,s.pos,next,s.source);
-        if(contact!=null&&(!terrain.hasHit()||s.pos.distanceToSqr(contact.point())<s.pos.distanceToSqr(terrain.hit().location()))){
+        // The first ticks off the rail ignore the node's own launcher structure (a round leaving a canister starts inside its collision box).
+        boolean terrainHit=terrain.hasHit()&&terrain.exact()&&!(s.age<OWN_GRACE&&ownBlock(l,terrain.hit().location(),v));
+        // Campaign rounds never collide with campaign units (no fratricide); player rounds hit virtual units.
+        CampaignContact contact=s.source!=0?null:CampaignCollision.trace(l,s.pos,next,s.source);
+        if(contact!=null&&(!terrainHit||s.pos.distanceToSqr(contact.point())<s.pos.distanceToSqr(terrain.hit().location()))){
             TerrainResult exact=AmmoTerrainProvider.queryFlight(l,s.pos,contact.point(),BreadMissileVsSafety.launchShipId(e),false,null);
             if(!exact.exact()){for(var cp:exact.requiredChunks())AmmoChunkLeases.request(l,s.id,cp,LeasePurpose.COLLISION);if(++s.waitTicks>200)s.ended=true;return;}
-            if(!exact.hasHit()){s.pos=contact.point();impact(l,d,s,contact.unit());return;}
+            if(exact.hasHit()){s.pos=exact.hit().location();impact(l,d,s,null);return;} // terrain in front of the unit: the hill takes it
+            s.pos=contact.point();impact(l,d,s,contact.unit());return;
         }
-        if(terrain.hasHit()&&terrain.exact()){s.pos=terrain.hit().location();impact(l,d,s,null);return;}
         // Swept segment, not an endpoint test: high speed tuning must not tunnel through aircraft or missiles.
-        Vec3 physicalTarget=target!=null&&target.alive()?target.pos:null;
-        if(s.intercept!=null){Entity incoming=ActiveMissileIndex.resolve(l,s.intercept);if(incoming!=null&&!incoming.isRemoved())physicalTarget=MunitionKinematics.worldPos(incoming);}
+        Vec3 physicalTarget=target!=null&&target.alive()?target.pos:null,fuzeVelocity=targetVelocity;
+        if(s.intercept!=null){Entity incoming=ActiveMissileIndex.resolve(l,s.intercept);if(incoming!=null&&!incoming.isRemoved()){physicalTarget=MunitionKinematics.worldPos(incoming);fuzeVelocity=MunitionKinematics.worldDelta(incoming).scale(20);}}
         else if(s.targetPlayer!=null){ServerPlayer p=l.getServer().getPlayerList().getPlayer(s.targetPlayer);if(p!=null&&p.serverLevel()==l&&p.isAlive())physicalTarget=CampaignIntel.playerPos(p).add(0,1,0);}
         else if(target==null&&s.target!=0){Object ship=VsPhysics.shipById(l,s.target);if(ship!=null)physicalTarget=VsPhysics.worldPos(ship);}
         if(physicalTarget!=null){Vec3 actual=physicalTarget;double radius=s.intercept!=null?4:s.targetPlayer!=null?PERSON_FUSE:target==null?5:Math.max(3,target.kind.dy*.55);
             // Proximity fuse against a player vehicle measures to its hull box, not its centre (a wing-tip pass used to be a clean miss).
             net.minecraft.world.phys.AABB hull=null;if(s.intercept==null&&s.targetPlayer==null&&target==null&&s.target!=0){Object ts=VsPhysics.shipById(l,s.target);hull=ts==null?null:VsPhysics.worldBounds(ts);}
-            double tHit=hull!=null?segmentToBox(s.pos,next,hull,SHIP_FUSE):segmentT(s.pos.subtract(actual),next.subtract(actual.add(targetVelocity.scale(.05))),radius);
-            if(tHit>=0){Vec3 burst=s.pos.add(next.subtract(s.pos).scale(tHit)); // burst at the point of closest approach
-                TerrainResult confirmation=AmmoTerrainProvider.queryFlight(l,s.pos,next,BreadMissileVsSafety.launchShipId(e),false,null);
+            double tHit=hull!=null?segmentToBox(s.pos,next,hull,SHIP_FUSE):segmentT(s.pos.subtract(actual),next.subtract(actual.add(fuzeVelocity.scale(.05))),radius);
+            // The earlier of fuze and terrain wins (a low pass used to hit the ground first even with the target right there).
+            double tTerrain=terrainHit?s.pos.distanceTo(terrain.hit().location())/Math.max(1e-6,v.length()):2;
+            if(tHit>=0&&tHit<=tTerrain){Vec3 burst=s.pos.add(next.subtract(s.pos).scale(tHit)); // burst at the point of closest approach
+                TerrainResult confirmation=AmmoTerrainProvider.queryFlight(l,s.pos,burst,BreadMissileVsSafety.launchShipId(e),false,null);
                 if(!confirmation.exact()){for(var cp:confirmation.requiredChunks())AmmoChunkLeases.request(l,s.id,cp,LeasePurpose.COLLISION);if(++s.waitTicks>200)s.ended=true;return;}
-                if(confirmation.hasHit()){s.pos=confirmation.hit().location();impact(l,d,s,null);return;}
+                if(confirmation.hasHit()&&!(s.age<OWN_GRACE&&ownBlock(l,confirmation.hit().location(),v))){s.pos=confirmation.hit().location();impact(l,d,s,null);return;}
                 s.pos=burst;if(s.intercept!=null){killIncoming(l,s.intercept);proximityKill(l,s,actual);s.ended=true;
                 }else impact(l,d,s,target);return;
             }
         }
+        if(terrainHit){s.pos=terrain.hit().location();impact(l,d,s,null);return;}
         s.waitTicks=0;s.age++;s.vel=v;s.body=new Vec3(w.bodyX,w.bodyY,w.bodyZ).normalize();s.pos=next;e.setPos(next);e.setDeltaMovement(v);e.setYRot((float)Math.toDegrees(Math.atan2(v.x,v.z)));e.setXRot((float)Math.toDegrees(Math.atan2(v.y,Math.hypot(v.x,v.z))));ActiveMissileIndex.put(l,s.id,next);
     }
+    /** 离轨后这么多 tick 内忽略自家节点的结构方块。 */
+    static final int OWN_GRACE=20;
+    static boolean ownBlock(ServerLevel l,Vec3 hit,Vec3 v){Vec3 into=v.lengthSqr()<1e-9?hit:hit.add(v.normalize().scale(.05));return CampaignBases.at(l,net.minecraft.core.BlockPos.containing(into))!=null;}
+    static double bearing(Vec3 from,Vec3 to){return Math.toDegrees(Math.atan2(to.z-from.z,to.x-from.x));}
+    /** 空中自毁：只放特效、不炸方块、不算命中。 */
+    static void selfDestruct(ServerLevel l,CampaignShot s){s.ended=true;com.yourname.radaraddon.munitions.WeaponSpectacle.broadcast(l,s.pos.x,s.pos.y,s.pos.z,com.yourname.radaraddon.munitions.WeaponSpectacle.SMALL,1f);}
     /** Proximity fuze: a second incoming missile flying close to the intercepted one can die in the same blast (at most one extra). */
     public static final double PROXIMITY_KILL=12;
     public static double proximityKillChance(double distance){return distance>=PROXIMITY_KILL||!Double.isFinite(distance)?0:1-Math.max(0,distance)/PROXIMITY_KILL;}
@@ -134,7 +166,8 @@ public final class CampaignCombat {
     private static void killIncoming(ServerLevel l,UUID id){
         CampaignShot other=SHOTS.getOrDefault(l,Map.of()).get(id);if(other!=null){other.ended=true;return;}
         Entity incoming=ActiveMissileIndex.resolve(l,id);if(incoming==null)return;
-        var rt=com.yourname.radaraddon.munition.runtime.MunitionRuntime.find(l);if(rt!=null&&com.yourname.radaraddon.munition.runtime.MunitionRuntime.managed(incoming))rt.campaignIntercept(id);else incoming.discard();
+        var rt=com.yourname.radaraddon.munition.runtime.MunitionRuntime.find(l);if(rt!=null&&com.yourname.radaraddon.munition.runtime.MunitionRuntime.managed(incoming))rt.campaignIntercept(id);
+        else{MissileChaseChunkSupport.notifyDestroyed(l,incoming.getId());incoming.discard();ActiveMissileIndex.remove(l,id);}
     }
     /** 岸舰导弹：雷达有更新就记下目标位置（中段惯导飞向最后已知点），末段 2500 格内弹上雷达自己找船；巡航段贴海飞行。 */
     public static final double ASM_SEEKER_RANGE=2500,ASM_SEEKER_CONE=45,ASM_SKIM_ABOVE_SEA=6,ASM_TERMINAL=1200;
@@ -146,11 +179,15 @@ public final class CampaignCombat {
             aim=actual;s.track=actual;s.trackAt=d.clock;
         }
         if(aim==null)return null;
-        if(Double.isNaN(s.cruiseFloor)||d.clock-s.cruiseAt>=10){s.cruiseFloor=CampaignTerrain.floorAhead(l,s.pos,aim.subtract(s.pos));s.cruiseAt=d.clock;}
-        return skim(aim,s.pos,l.getSeaLevel(),s.age,s.cruiseFloor);
+        // Over chunks nobody has loaded the terrain provider has no usable approximation at skim height and would load every chunk on the way:
+        // cruise ASM_UNLOADED_LIFT higher there and only drop to the sea where chunks are loaded (near players and the target).
+        if(Double.isNaN(s.cruiseFloor)||d.clock-s.cruiseAt>=10){Vec3 to=aim.subtract(s.pos);double floor=CampaignTerrain.floorAhead(l,s.pos,to);
+            s.cruiseFloor=floor;s.cruiseLift=CampaignTerrain.loadedAhead(l,s.pos,to)?0:ASM_UNLOADED_LIFT;s.cruiseAt=d.clock;}
+        Vec3 point=skim(aim,s.pos,l.getSeaLevel(),s.age,s.cruiseFloor);
+        return point==aim?aim:point.add(0,s.cruiseLift,0); // terminal aims at the target itself; cruise gets the unloaded-chunk lift once
     }
     /** 陆地上空巡航留的离地高度；前视点距离（中段瞄前方这么远的巡航高度点，而不是几千格外的目标）。 */
-    public static final double ASM_TERRAIN_CLEAR=25,ASM_LOOKAHEAD=500;
+    public static final double ASM_TERRAIN_CLEAR=25,ASM_LOOKAHEAD=500,ASM_UNLOADED_LIFT=16;
     /**
      * 中段（离目标水平距离超过 ASM_TERMINAL）：瞄前方 ASM_LOOKAHEAD 处的巡航高度点 —— 海上贴海 6 格，前方有陆地就按最高地表 +25 越过；
      * 爬升段（前 40 tick）不往下压。末段直接瞄目标。原来全程瞄"海面 +6"，从内陆阵地发射时一头撞上海岸山体（10-19）。

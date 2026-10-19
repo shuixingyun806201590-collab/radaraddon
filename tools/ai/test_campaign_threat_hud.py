@@ -36,8 +36,8 @@ public class BufferBuilder { public static int count, flame; float x,y; boolean 
     "Harness.java": """import com.yourname.radaraddon.campaign.client.*; import com.mojang.blaze3d.vertex.BufferBuilder;
 public class Harness { static int draw(int code,double t){ BufferBuilder.count=0; BufferBuilder.flame=0; ThreatCanvas c=new ThreatCanvas(new org.joml.Matrix4f(),.5f);
     c.begin(); c.push(); c.scale(.54); ThreatIcons.frame(c,t); ThreatIcons.draw(c,code,t); c.pop(); c.end(); return BufferBuilder.count; }
-  public static void main(String[] a){ String[] n={"DET","PAC","RDR","FTR","BMR","NAV","ASM"};
-    for(int code=0;code<7;code++){ int min=Integer.MAX_VALUE; for(int k=0;k<=60;k++) min=Math.min(min,draw(code,k*.05)); System.out.println(n[code]+" minVerts "+min); }
+  public static void main(String[] a){ String[] n={"DET","PAC","RDR","FTR","BMR","NAV","ASM","LCK"};
+    for(int code=0;code<8;code++){ int min=Integer.MAX_VALUE; for(int k=0;k<=60;k++) min=Math.min(min,draw(code,k*.05)); System.out.println(n[code]+" minVerts "+min); }
     draw(1,1.0); int idle=BufferBuilder.flame; draw(1,2.3); int fire=BufferBuilder.flame; System.out.println("PAC flame idle "+idle+" firing "+fire);
     ThreatPath p=ThreatPath.of("M0 0 L10 0 L10 10 Z M20 0 Q25 5 20 10"); System.out.println("path parts "+p.parts.size()+" closed "+p.closed.get(0)+" "+p.closed.get(1)+" qpoints "+p.parts.get(1).length/2);
   } }""",
@@ -67,7 +67,7 @@ def main():
         r = subprocess.run([java, "-cp", str(out), "Harness"], capture_output=True, text=True)
         check(r.returncode == 0, "every icon frame 0-3 s draws without NaN or begin/end misuse" + ("" if r.returncode == 0 else ": " + r.stderr[-600:]))
         txt = r.stdout
-        for code in ("DET", "PAC", "RDR", "FTR", "BMR", "NAV", "ASM"):
+        for code in ("DET", "PAC", "RDR", "FTR", "BMR", "NAV", "ASM", "LCK"):
             m = re.search(code + r" minVerts (\d+)", txt)
             check(m is not None and int(m.group(1)) > 30, code + " draws geometry in every frame")
         m = re.search(r"PAC flame idle (\d+) firing (\d+)", txt)
@@ -75,7 +75,8 @@ def main():
         check("path parts 2 closed true false qpoints 9" in txt, "SVG subset parser: Z closes, Q flattens")
 
     net = (SRC / "CampaignNetwork.java").read_text(encoding="utf-8")
-    check('VERSION="4"' in net and "registerMessage(1,CampaignThreatPacket.class" in net, "campaign channel v4 (ASM bit) registers threat packet as message 1")
+    check('VERSION="5"' in net and "registerMessage(1,CampaignThreatPacket.class" in net, "campaign channel v5 registers threat packet as message 1")
+    check("& ((1 << CampaignThreats.CODES) - 1)" in (SRC / "CampaignThreatPacket.java").read_text(encoding="utf-8"), "threat packet decode keeps every code incl. ASM (bit 6 was masked off by 0x3F)")
     intel = (SRC / "CampaignIntel.java").read_text(encoding="utf-8")
     check("CampaignThreats.detected(p,l.getGameTime());return true;" in intel, "DET comes from a real enemySees detection")
     th = (SRC / "CampaignThreats.java").read_text(encoding="utf-8")
@@ -126,9 +127,9 @@ def main():
     import re as _re
     _pv = _re.search(r'PROTOCOL_VERSION = "(\d+)"', (SRC.parent / "network/RadarAddonNetwork.java").read_text(encoding="utf-8"))
     check(_pv is not None and int(_pv.group(1)) >= 360, "main protocol bumped for the new action/OpsDiag field (>=360)")
-    check("StrikeZoneOps.isLand(l,p.x,p.z)" in (SRC / "CampaignTerrain.java").read_text(encoding="utf-8"), "ship spawn no longer needs loaded chunks")
+    check("if(!deepWater(l,p.x,p.z,SHIP_DEPTH)" in (SRC / "CampaignTerrain.java").read_text(encoding="utf-8") and "getBaseHeight(ix,iz,Heightmap.Types.OCEAN_FLOOR_WG" in (SRC / "CampaignTerrain.java").read_text(encoding="utf-8"), "ship spawn no longer needs loaded chunks; requires deep open water")
     th2 = (SRC / "CampaignThreats.java").read_text(encoding="utf-8")
-    check("ASM = 6, CODES = 7" in th2 and "if (surface && n.coastal() && radar.radiating)" in th2, "ASM warning: coastal battery, radar on, player on the surface only")
+    check("ASM = 6, LCK = 7, CODES = 8" in th2 and "if (surface && n.coastal() && radar.radiating)" in th2, "ASM warning: coastal battery, radar on, player on the surface only")
     bases = (SRC / "CampaignBases.java").read_text(encoding="utf-8")
     check("private static void coastal(" in bases and 'else if(n.coastal()&&CampaignIntel.airborne(l,p))reason=' in bases and "FleetRound.ONIKS" in bases, "coastal launchers fire P-800 only at surface player vehicles")
     comb2 = (SRC / "CampaignCombat.java").read_text(encoding="utf-8")
@@ -140,17 +141,17 @@ def main():
     check("nearFlat(l,n.pos)<=Math.max(PLACE_DISTANCE" in b3 and "static boolean clearable(" in b3 and "STONE_BRICKS" in b3, "bases place within 1000 blocks horizontally, clearing vegetation and laying a foundation")
     check("CampaignDebug.report" in (SRC / "CampaignCommands.java").read_text(encoding="utf-8"), "/campaign debug explains engagement/placement")
     ps = (SRC / "CampaignPlayerShip.java").read_text(encoding="utf-8")
-    check("getShipMountedTo" in ps and "inflate(3).contains(pos)" in ps and "return CampaignPlayerShip.of(p);" in (SRC / "CampaignIntel.java").read_text(encoding="utf-8"),
+    check("getShipMountedTo" in ps and "!box.inflate(1).contains(pos)||CampaignBodies.member(" in ps and "return CampaignPlayerShip.of(p);" in (SRC / "CampaignIntel.java").read_text(encoding="utf-8"),
           "player's vehicle found when seated (mounted ship / world bounds), not only by the block under the player")
     i4 = (SRC / "CampaignIntel.java").read_text(encoding="utf-8")
-    check("PERSON_AIR_RANGE=2500,PERSON_GROUND_RANGE=900" in i4 and "if(playerShip(p)==0){" in i4, "players outside VS vehicles are detected by line of sight (air 2500 / ground 900)")
+    check("PERSON_AIR_RANGE=2500,PERSON_GROUND_RANGE=900" in i4 and "if(ship==0){ // a person" in i4, "players outside VS vehicles are detected by line of sight (air 2500 / ground 900)")
     bod4 = (SRC / "CampaignBodies.java").read_text(encoding="utf-8")
-    check("focusPlayer" not in bod4 and "if(players)return java.util.List.of();" in bod4 and "return focus>0&&(target<=0||target==focus);" in bod4, "campaign fighters never target a person on foot; untagged rounds (IR AAM) ride the VS-vehicle engagement")
+    check("focusPlayer" not in bod4 and "if(players){if(target<=0||!permits(l,id,target))return java.util.List.of();" in bod4 and "return focus>0&&(target<=0||target==focus);" in bod4, "campaign fighters never target a person on foot; untagged rounds (IR AAM) ride the VS-vehicle engagement")
     check("CampaignShot.NBT_TARGET_PLAYER" not in (SRC / "CampaignBases.java").read_text(encoding="utf-8") and "if(ship==0&&incoming==null)continue;" in (SRC / "CampaignBases.java").read_text(encoding="utf-8"), "PAC missiles lock VS vehicles only, never a person")
     check("int inside = zones(d, p," in (SRC / "CampaignThreats.java").read_text(encoding="utf-8"), "HUD warnings for players without a vehicle too")
     b5 = (SRC / "CampaignBodies.java").read_text(encoding="utf-8")
-    check('if(CampaignRuntime.near(l,u.pos)>d.config.get("materialize")' in b5 and "u.hostile==null||CampaignRuntime.near" not in b5, "any virtual aircraft within materialize range becomes a real TAOV vehicle")
-    check("static Vec3 liveGoal(" in b5 and "u.hostile==null&&!u.task.equals(\"RETURN\"))for(ServerPlayer player" in b5, "live aircraft acquire players themselves and patrol instead of orbiting a stale point")
+    check('if(d.clock>=u.spawnRetryAt&&CampaignRuntime.near(l,u.pos)<=d.config.get("materialize"))candidates.add(u);' in b5 and "u.hostile==null||CampaignRuntime.near" not in b5, "any virtual aircraft within materialize range becomes a real TAOV vehicle")
+    check("static Vec3 liveGoal(" in b5 and "CampaignRuntime.acquire(l,d,u);" in b5, "live aircraft acquire players themselves and patrol instead of orbiting a stale point")
     check('getList("visible",10)' not in (SRC / "client/CampaignVisuals.java").read_text(encoding="utf-8"), "no block-silhouette stand-ins for virtual units")
     cfg5 = (SRC / "CampaignConfig.java").read_text(encoding="utf-8")
     check('Map.entry("materialize",1800d)' in cfg5 and 'get("materialize")==3000d&&get("virtualize")==3600d' in cfg5, "materialize 1800 / virtualize 2400, old defaults migrated")
@@ -166,20 +167,46 @@ def main():
     check('d.config.get("battle_reload")' in rt8 and "n.battleStart>=0&&d.clock>n.battleStart" in rt8 and 'Map.entry("battle_reload",45d)' in (SRC / "CampaignConfig.java").read_text(encoding="utf-8"), "PAC reloads slowly during battle")
     b9 = (SRC / "CampaignBases.java").read_text(encoding="utf-8")
     check("ASM_STRUCTURE_TOP=10" in b9 and "arrow.setPos(launchPoint(l,u))" in b9 and "u.kind.dy+1.5" not in b9, "P-800 spawns above its 10-block canister structure, not inside it")
-    check("LOCK_LEAD=100" in b9 and "if(incoming==null&&fireReady(d,n,n.lockShip))ship=n.lockShip;" in b9 and "if(!n.coastal()||!fireReady(d,n,n.lockShip))return;" in b9, "PAC and coastal launches wait for a 5 s fire-control lock")
-    check("IlluminateKind.TRACK" in b9 and "n.lockShip!=0||guiding?RadiatingEmitterKind.TRACKING" in b9, "the lock shows on the target's RWR (TRACK pulse + tracking emitter) before launch")
+    check("LOCK_LEAD=100" in b9 and "if(incoming==null&&active<2&&fireReady(d,n,n.lockShip,LOCK_LEAD))ship=n.lockShip;" in b9 and "if(!n.coastal()||!fireReady(d,n,n.lockShip,COASTAL_LEAD))return;" in b9, "PAC and coastal launches wait for a 5 s fire-control lock")
+    check("IlluminateKind.TRACK" in b9 and "radar.contact,RadiatingEmitterKind.SEARCH,radar.radiating" in b9 and "CampaignThreats.locked(crew" in b9, "the lock shows on the target's RWR (targeted TRACK pulse; emitter stays SEARCH so bystanders are not 'locked') and as HUD LCK")
     check("&&!inEnvelope(l,d,n,p,pp))continue;" in b9 and "n.coastal()&&CampaignRuntime.zoneOf(d,u.node)==n.zone" in b9, "nodes engage inside their weapon envelope; coastal battery takes zone datalink tracks")
     sii = (SRC.parent / "radar/SensorIlluminateIndex.java").read_text(encoding="utf-8")
     check("a.rank() > b.rank() && b.tick - a.tick <= TTL ? a : b" in sii, "same-rank illumination refreshes instead of expiring at TTL")
     i9 = (SRC / "CampaignIntel.java").read_text(encoding="utf-8")
     check("boolean tracking=p.getUUID().equals(sensor.hostile)" in i9 and "SHOT_VIEW=2048" in i9, "radar stays on a held track; logical missiles drawn within 2048 blocks")
     c9 = (SRC / "CampaignCombat.java").read_text(encoding="utf-8")
-    check("CampaignTerrain.floorAhead(l,s.pos,aim.subtract(s.pos))" in c9 and "floor>seaLevel+1?floor+ASM_TERRAIN_CLEAR" in c9, "anti-ship cruise clears coastal terrain, skims only over water")
+    check("CampaignTerrain.floorAhead(l,s.pos,to)" in c9 and "CampaignTerrain.loadedAhead(l,s.pos,to)" in c9 and "floor>seaLevel+1?floor+ASM_TERRAIN_CLEAR" in c9, "anti-ship cruise clears coastal terrain, skims only over water")
     r9 = (SRC / "CampaignRuntime.java").read_text(encoding="utf-8")
     check("static String needed(" in r9 and "if(d.clock%200==0)rebalance(l,d);" in r9 and "new Random(mix(l.getSeed()^id*0x9E3779B97F4A7C15L" in r9, "every zone gets a PAC and a coastal battery; old saves rebalanced; node seeds decorrelated")
     check("火控" in (SRC / "CampaignDebug.java").read_text(encoding="utf-8"), "/campaign debug explains PAC/coastal fire control")
     b10 = (SRC / "CampaignBases.java").read_text(encoding="utf-8")
     check("static String siteProblem(" in b10 and "for(int ring=0;ring<=SEAT_RINGS&&root==null;ring++)" in b10 and "n.seatRetryAt=d.clock+SEAT_RETRY" in b10, "a component on water/obstructed re-seats on nearby dry ground instead of blocking the node")
+    # ---- 10-19 full audit (five review lines) ----
+    def rd(name): return (SRC / name).read_text(encoding="utf-8")
+    cb, bo, rt, ba, it, te = rd("CampaignCombat.java"), rd("CampaignBodies.java"), rd("CampaignRuntime.java"), rd("CampaignBases.java"), rd("CampaignIntel.java"), rd("CampaignTerrain.java")
+    check("if(!e.isAddedToWorld())BreadMissileVsSafety.rememberLaunchContext(e);" in cb, "logical shots carry their launch point (warhead safety no longer duds every ONIKS / unplaced-node PAC)")
+    check("if(e.isRemoved()){s.ended=true;return;}" in cb and "s.shell.isRemoved())return null;" in cb, "CIWS/APS kills of campaign missiles count")
+    check("if(++s.lostIncoming>INTERCEPT_GRACE){selfDestruct(l,s);return;}" in cb and "BLIND_LIMIT=60" in cb, "interceptors and blind SAMs self-destruct in the air instead of flying 10 km")
+    check("if(exact.hasHit()){s.pos=exact.hit().location();impact(l,d,s,null);return;}" in cb and "tHit>=0&&tHit<=tTerrain" in cb, "terrain before a unit stops the round; fuze vs terrain: the earlier wins")
+    check("victim.alive()&&!victim.live()" in cb and "isOurs(e)" in cb, "only rounds at virtual units are adopted; only our munitions")
+    check("u.spawnRetryAt=d.clock+Math.min(2400,100L<<Math.min(5,u.spawnFails))" in bo, "per-unit spawn backoff: one unspawnable unit no longer blocks every spawn")
+    check("airProgram(u.kind==CampaignKind.BOMBER,u.kind==CampaignKind.SHIP,false,u.kind==CampaignKind.FIGHTER)" in bo and "static String slug(" in bo, "bombers get the bombing program; slug keeps the blueprint name")
+    check("TaovAirFlightBridge.release(l,ship)" in bo and "BvrAirGhost.isPiloted(u.shipId)" in bo, "hulls without a ghost pilot are steered and released to TAOV's own attack AI")
+    check("static void acquire(" in rt and "u.pos.distanceToSqr(pp)<near*near" in rt and "CampaignIntel.playerShip(player)==0)continue;" in rt, "units engage player VS vehicles in zone or within materialize; never a person on foot")
+    check("if(CampaignIntel.exempt(d,p)||CampaignIntel.playerShip(p)==0)return;" in rt and "d.clock-u.trackSeen<=CampaignIntel.TRACK_HOLD)return;" in rt, "engage: pedestrians/exempt ignored, focus kept while its track is fresh")
+    check("static void lostContact(" in rt and '"PATROL":"RETURN"' in rt, "lost contact resumes patrol instead of using up the group")
+    check("SURFACE_AIR=6000,SURFACE_SHIP=3000" in it and "if(!airborne(l,p)){" in it and "q.ownId=sensor.shipId" in it, "surface vessels are found by line of sight (slow ships no longer lost in MTI clutter)")
+    check("static boolean deepWater(" in te and "if(!deepWater(l,p.x,p.z,SHIP_DEPTH)" in te and "public static boolean dry(" in te, "ships spawn/sail only in deep water; node sites must be dry")
+    check("depth>=FOUNDATION_DEPTH" in ba and "CampaignRuntime.relocate(l,d,n," in ba and "static void relocate(" in rt, "shallow water is filled; a node that cannot be seated moves instead of hanging forever")
+    check("SITE_MISSES[z]<SITE_GIVE_UP" in rt and "needed(d,f,-1,true)" in rt, "a zone without sites cannot starve the others; rebalance never replaces a destroyed node")
+    check("authorized(l,p)){u.pending=new CompoundTag();" in ba and "n.lockShip==pd.getLong(\"target_ship\")" in ba, "a pending launch re-checks the lock/incoming at release")
+    rw = rd("CampaignRewards.java")
+    check("fullNotified" in rw and "TaovFactionBridge.available()" in rw, "rewards: money and research points settle independently, full inventory told once")
+    cfg = rd("CampaignConfig.java")
+    check("SECONDS.contains(key)&&value<(key.equals(\"lost_contact\")?5:1)" in cfg and 't.getInt("cfg_ver")<1' in cfg, "config: intervals at least 1 s, one-time migration")
+    check("static boolean active(ServerLevel l)" in rd("CampaignProtection.java"), "node blocks protected only while the campaign runs on a live level")
+    check("CampaignSnapshotPacket.cleared()" in rd("CampaignCommands.java") and "CampaignBodies.reconcile(l,d,u)" in rd("CampaignCommands.java"), "disable: live hulls recalled, client map cleared")
+    check("hasCoast(l,d,f)" in rt and "Arrays.fill(COAST,null)" in rt, "coast detection per world (cleared on unload), no PAC pile-up on a missed coastal pick")
     print(("FAIL %d" % len(FAILS)) if FAILS else "PASS campaign threat hud")
     return 1 if FAILS else 0
 

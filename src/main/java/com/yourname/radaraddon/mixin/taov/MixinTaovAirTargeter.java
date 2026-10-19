@@ -24,6 +24,7 @@ public abstract class MixinTaovAirTargeter {
     @Unique
     private static boolean radar$resolved;
     @Unique private static Method radar$campaignTargets;
+    @Unique private static final java.util.Set<String> radar$bridgeWarned=java.util.concurrent.ConcurrentHashMap.newKeySet();
     @Unique
     private static Method radar$active;
     @Unique
@@ -91,8 +92,14 @@ public abstract class MixinTaovAirTargeter {
 
     @Unique private List<?> radar$campaign(boolean players){
         radar$resolve();if(radar$campaignTargets==null)return null;
-        try{return (List<?>)radar$campaignTargets.invoke(null,radar$levelOf(delegate()),selfShipId(),players);}
-        catch(ReflectiveOperationException ex){throw new IllegalStateException("Campaign native targeting bridge failed",ex);}
+        Object be=delegate();ServerLevel level=be instanceof net.minecraft.world.level.block.entity.BlockEntity b&&b.getLevel() instanceof ServerLevel sl?sl:radar$levelOf(be); // not via the arena helper (an arena class failing used to null this)
+        try{return (List<?>)radar$campaignTargets.invoke(null,level,selfShipId(),players);}
+        catch(Throwable ex){
+            // Never crash a TAOV block-entity tick. A failure inside the bridge (method found, threw) fails closed: a campaign hull withholds fire
+            // rather than falling back to native targeting (which could pick a person on foot). Logged once per exception type.
+            String kind=(ex instanceof java.lang.reflect.InvocationTargetException ite&&ite.getCause()!=null?ite.getCause():ex).getClass().getName();
+            if(radar$bridgeWarned.add(kind))org.slf4j.LoggerFactory.getLogger("radaraddon").error("Campaign native targeting bridge failed ({})",kind,ex);
+            return ex instanceof java.lang.reflect.InvocationTargetException?java.util.Collections.emptyList():null;}
     }
 
     private Object delegate() {
@@ -215,6 +222,12 @@ public abstract class MixinTaovAirTargeter {
     private static void radar$resolve() {
         if (radar$resolved) return;
         radar$resolved = true;
+        // Campaign bridge and ship id resolve on their own: an arena class failing below used to leave selfShipId at -1 and silently bypass campaign targeting.
+        try {
+            ClassLoader cl0 = radar$cl();
+            radar$campaignTargets=Class.forName("com.yourname.radaraddon.campaign.CampaignBodies",true,cl0).getMethod("nativeTargets",ServerLevel.class,long.class,boolean.class);
+            radar$shipId = Class.forName("com.yourname.radaraddon.arena.ArenaFriendlyFire", true, cl0).getMethod("shipId", Object.class);
+        } catch (Throwable ignored) {}
         try {
             ClassLoader cl = radar$cl();
             radar$campaignTargets=Class.forName("com.yourname.radaraddon.campaign.CampaignBodies",true,cl).getMethod("nativeTargets",ServerLevel.class,long.class,boolean.class);

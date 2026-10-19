@@ -46,7 +46,8 @@ public final class CampaignEvents {
         if(ship==0)ship=com.yourname.radaraddon.BreadMissileVsSafety.launchShipId(e.getEntity());
         CampaignUnit u=CampaignRuntime.unit(l,ship);
         if(u==null||!(e.getEntity() instanceof net.minecraft.world.entity.projectile.Projectile))return;
-        if(com.yourname.radaraddon.MissileFlightProfiles.forEntity(e.getEntity())==null)return;
+        // Missiles/rockets only (forEntity never returns null, so every cannon shell used to be gated and debited as a missile).
+        if(!com.yourname.radaraddon.BreadMissileVsSafety.isMunition(e.getEntity()))return;
         long target=n.getLong("target_ship");
         if(!CampaignBodies.permits(l,ship,target)){e.setCanceled(true);return;}
         if(!n.getBoolean("CampaignResourceDebited")){
@@ -54,6 +55,8 @@ public final class CampaignEvents {
         }
     }
 
+    @SubscribeEvent public static void changedDimension(PlayerEvent.PlayerChangedDimensionEvent e){CampaignIntel.reset(e.getEntity().getUUID());}
+    @SubscribeEvent public static void respawn(PlayerEvent.PlayerRespawnEvent e){CampaignIntel.reset(e.getEntity().getUUID());}
     @SubscribeEvent public static void login(PlayerEvent.PlayerLoggedInEvent e){
         if(e.getEntity() instanceof net.minecraft.server.level.ServerPlayer p)
             CampaignIntel.reset(p.getUUID());

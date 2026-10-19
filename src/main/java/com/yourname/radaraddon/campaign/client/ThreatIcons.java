@@ -23,6 +23,7 @@ public final class ThreatIcons {
             case 4 -> bmr(c, t);
             case 5 -> nav(c, t);
             case 6 -> asm(c, t);
+            case 7 -> lck(c, t);
             default -> det(c, t);
         }
     }
@@ -268,6 +269,16 @@ public final class ThreatIcons {
     /* DET (red): wavefronts sweep toward your jet, it jinks, the lock box lags then tightens, a diamond locks on. */
     private static double jx(double t) { return 30 + 3.2 * Math.sin(t * 3.1) * seg(t, .6, 1.2); }
     private static double jy(double t) { return 15 + 1.2 * Math.sin(t * 4.7) * seg(t, .6, 1.2); }
+    /* LCK: your jet in the middle, a reticle snapping shut on it, then the lock dot blinking fast. */
+    private static void lck(ThreatCanvas c, double t) {
+        c.push(); c.translate(24, 15); c.scale(.5); c.translate(-24, -15); c.sil(JET); c.pop();
+        double k = ease(seg(t, 0, .6)), r = 14 - 7 * k;
+        c.ring(24, 15, r, .8, 1f);
+        c.line(24 - r - 3, 15, 24 - r + 2, 15, .8, 1f); c.line(24 + r - 2, 15, 24 + r + 3, 15, .8, 1f);
+        c.line(24, 15 - r - 3, 24, 15 - r + 2, .8, 1f); c.line(24, 15 + r - 2, 24, 15 + r + 3, .8, 1f);
+        if (t > .6) c.hotDot(24, 15, 1.1, blink(t, 10) ? 1f : .25f);
+    }
+
     private static void det(ThreatCanvas c, double t) {
         double x = jx(t), y = jy(t), bx = jx(Math.max(0, t - .3)), by = jy(Math.max(0, t - .3));
         c.push(); c.translate(x, y); c.rotate(-14 * Math.cos(t * 3.1) * seg(t, .6, 1.2)); c.scale(.42); c.translate(-24, -15);

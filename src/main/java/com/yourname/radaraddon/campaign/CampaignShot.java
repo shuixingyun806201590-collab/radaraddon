@@ -15,6 +15,12 @@ public final class CampaignShot {
     public boolean ended;
     /** 岸舰导弹前方地表最高点与采样时刻（不存档，重载后重新采样）。 */
     public double cruiseFloor=Double.NaN;public long cruiseAt=-1000;
+    /** 连续无瞄准点的 tick 数（不存档）。 */
+    public int blind;
+    /** 前方区块未加载时的额外巡航高度（不存档）。 */
+    public double cruiseLift;
+    /** 拦截目标连续找不到的 tick 数（不存档）。 */
+    public int lostIncoming;
     public CompoundTag entityData;
     public Entity shell;
     public CampaignShot(Entity e){id=e.getUUID();shell=e;pos=com.yourname.radaraddon.flight.MunitionKinematics.worldPos(e);vel=com.yourname.radaraddon.flight.MunitionKinematics.worldDelta(e);body=vel.normalize();entityData=new CompoundTag();e.save(entityData);target=e.getPersistentData().getLong("target_ship");source=e.getPersistentData().getLong("CampaignSource");owner=CampaignCombat.owner(e);if(e.getPersistentData().hasUUID("CampaignIntercept"))intercept=e.getPersistentData().getUUID("CampaignIntercept");if(e.getPersistentData().hasUUID(NBT_TARGET_PLAYER))targetPlayer=e.getPersistentData().getUUID(NBT_TARGET_PLAYER);age=Math.max(e.tickCount,e.getPersistentData().getInt("radar_eng_on"));}

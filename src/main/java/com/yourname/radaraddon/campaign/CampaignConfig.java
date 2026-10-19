@@ -44,11 +44,16 @@ public final class CampaignConfig {
         if(key.equals("patrol_max")&&value<get("patrol_min"))return false;
         values.put(key,value); return true;
     }
-    public CompoundTag save(){CompoundTag t=new CompoundTag();values.forEach(t::putDouble);return t;}
+    public CompoundTag save(){CompoundTag t=new CompoundTag();values.forEach(t::putDouble);t.putInt("cfg_ver",CFG_VER);return t;}
+    /** 1 = 10-19 迁移（1800/2400）已做过；之后管理员显式设的 3000/3600 不再被改回。 */
+    static final int CFG_VER=1;
+    /** 以秒计的间隔：0 或小于 1 秒会让 ticks() 变 0（每 tick 丢目标/立刻清理）。 */
+    static final java.util.Set<String> SECONDS=java.util.Set.of("patrol_min","patrol_max","reinforcement_delay","reinforcement_gap","reinforcement_cooldown","recovery","lost_contact","virtualize_delay","spawn_gap","prune_delay","battle_reload");
     private static boolean validValue(String key,double value){
         if(!DEFAULTS.containsKey(key)||!Double.isFinite(value)||value<0||value>72000)return false;
+        if(SECONDS.contains(key)&&value<(key.equals("lost_contact")?5:1))return false;
         boolean weight=key.matches("(patrol|reinforcement)_(zero|one|two|three)|node_(pac|radar|strike|coastal)|engage_creative");
-        if(value==0&&!weight&&!key.endsWith("_rp")&&!key.endsWith("_cheques"))return false;
+        if(value==0&&!weight&&!key.equals("reserve")&&!key.equals("strike_restock")&&!key.endsWith("_rp")&&!key.endsWith("_cheques"))return false;
         if((weight||key.equals("live_limit")||key.equals("reserve")||key.equals("patrol_groups"))&&value!=Math.floor(value))return false;
         return !(key.equals("live_limit")&&value>24||key.equals("reserve")&&value>128||key.equals("patrol_groups")&&value>8);
     }
@@ -60,7 +65,7 @@ public final class CampaignConfig {
     public void load(CompoundTag t){
         for(String k:DEFAULTS.keySet())if(t.contains(k)&&validValue(k,t.getDouble(k)))values.put(k,t.getDouble(k));
         // 10-19: real TAOV aircraft appear within 1800 blocks (user); saves still on the old 3000/3600 defaults move over.
-        if(get("materialize")==3000d&&get("virtualize")==3600d){values.put("materialize",1800d);values.put("virtualize",2400d);}
+        if(t.getInt("cfg_ver")<1&&get("materialize")==3000d&&get("virtualize")==3600d){values.put("materialize",1800d);values.put("virtualize",2400d);}
         if(get("virtualize")<=get("materialize")){values.put("materialize",1800d);values.put("virtualize",2400d);}
         if(get("patrol_min")>get("patrol_max")){values.put("patrol_min",480d);values.put("patrol_max",900d);}
     }

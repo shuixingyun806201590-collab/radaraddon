@@ -80,16 +80,33 @@ public final class TaovAirFlightBridge {
 	}
 
 	private static void muteAir(Object net) {
-		muteClass(net, airClz, setShouldAITick);
-		muteClass(net, airExClz, setShouldAITickEx);
+		muteClass(net, airClz, setShouldAITick, Boolean.FALSE);
+		muteClass(net, airExClz, setShouldAITickEx, Boolean.FALSE);
 	}
 
-	private static void muteClass(Object net, Class<?> type, Method setter) {
+	/** 结束接管：TAOV 原生空战 AI 重新 tick（tickTakeover 静音过的），飞控不再被覆盖。 */
+	public static boolean release(ServerLevel level, Object ship) {
+		if (!ensure() || level == null || ship == null || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) return false;
+		Object loaded = VS2ReflectionHelper.asLoadedServerShip(ship);
+		if (loaded == null) loaded = ship;
+		Object net;
+		try {
+			net = networkGet.invoke(null, loaded);
+		} catch (Throwable t) {
+			return false;
+		}
+		if (net == null) return false;
+		muteClass(net, airClz, setShouldAITick, Boolean.TRUE);
+		muteClass(net, airExClz, setShouldAITickEx, Boolean.TRUE);
+		return true;
+	}
+
+	private static void muteClass(Object net, Class<?> type, Method setter, Boolean value) {
 		if (net == null || type == null || setter == null || forEachObject == null) return;
 		try {
 			Consumer<Object> op = be -> {
 				try {
-					setter.invoke(be, Boolean.FALSE);
+					setter.invoke(be, value);
 				} catch (Throwable ignored) {
 				}
 			};

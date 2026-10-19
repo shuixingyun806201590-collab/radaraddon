@@ -13,7 +13,8 @@ public final class CampaignDebug {
     public static int report(CommandSourceStack s){
         ServerPlayer p;try{p=s.getPlayerOrException();}catch(Exception e){s.sendFailure(Component.literal("需要玩家执行"));return 0;}
         ServerLevel l=s.getServer().overworld();CampaignSavedData d=CampaignSavedData.get(l);
-        line(s,"§b[战役诊断] 战役 "+(!d.enabled?"§c停用":d.paused?"§e暂停":"§a运行")+"§b · 你在"+(p.serverLevel()==l?"主世界":"§c其他维度"));
+        line(s,"§b[战役诊断] 战役 "+(!d.enabled?"§c停用（OP 执行 /campaign enable）":d.paused?"§e暂停":"§a运行")+"§b · 你在"+(p.serverLevel()==l?"主世界":"§c其他维度"));
+        if(p.serverLevel()!=l){line(s,"§c战役只在主世界运行，回主世界再查");return 1;}
         long ship=CampaignIntel.playerShip(p);line(s,"载具识别 "+CampaignPlayerShip.how(p));
         line(s,"载具 "+(ship==0?"无（按人算：空中 2500 格/地面 900 格内有视线就会被发现）":"#"+ship)+"§r · 在天上 "+CampaignIntel.airborne(l,p)
             +" · 豁免 "+(CampaignIntel.exempt(d,p)?"§c是（创造/旁观；测试可 /campaign config engage_creative 1）":"否")+"§r · 挂架已装填 "+CampaignIntel.armed(l,p));
@@ -25,7 +26,7 @@ public final class CampaignDebug {
         CampaignUnit radar=CampaignRuntime.component(d,n,CampaignKind.RADAR);
         if(radar==null||!radar.alive())line(s,"§c雷达已毁：节点看不见、不能制导");
         else{
-            boolean sees=CampaignIntel.enemySees(l,radar,p,com.yourname.radaraddon.fleet.FleetRound.PAC2.range);
+            boolean sees=CampaignIntel.enemySees(l,radar,p,com.yourname.radaraddon.fleet.FleetRound.PAC2.range,false); // look only: no DET warning from running debug
             line(s,"雷达 "+(radar.radiating?"开机":"§e关机（躲反辐射）")+"§r · 现在看得见你 "+sees+" · 跟踪你 "+p.getUUID().equals(radar.hostile)
                 +" · 最后看到 "+(radar.lastSeen<=0?"从未":(d.clock-radar.lastSeen)/20+" 秒前"));
         }

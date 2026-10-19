@@ -40,7 +40,9 @@ public final class CampaignPlayerShip {
         Vec3 pos=p.position();long best=0;double vol=Double.MAX_VALUE;
         for(Object ship:VsPhysics.allShips(p.level())){
             AABB box=VS2ReflectionHelper.getShipAABB(ship);if(box==null)continue;
-            if(!box.inflate(3).contains(pos))continue;
+            // Standing on a deck (VS keeps that player in world space): tight box only, so someone on a pier next to the hull is not "aboard";
+            // never a campaign enemy hull (missiles would be aimed at the campaign's own unit).
+            if(!box.inflate(1).contains(pos)||CampaignBodies.member((net.minecraft.server.level.ServerLevel)p.level(),VS2ReflectionHelper.getShipId(ship)))continue;
             double v=box.getXsize()*box.getYsize()*box.getZsize();if(v<vol){vol=v;best=VS2ReflectionHelper.getShipId(ship);}
         }
         HOW.put(p.getUUID(),best!=0?"包围盒":p.getVehicle()==null?"无（没有骑乘任何实体）":"无（骑乘 "+p.getVehicle().getType().toShortString()+" 但不在船上）");

@@ -118,7 +118,7 @@ public final class StrikeZoneOps {
 		boolean campaign = com.yourname.radaraddon.campaign.CampaignRuntime.enabled(level);
 		// Campaign on: random strike zones and their interceptors hand over to the campaign (strike nodes).
 		if ((!data.enabled || campaign) && data.zones.stream().anyMatch(z -> z != null && !z.campaign())) endStandalone(level, data);
-		// Campaign off: its strike nodes go away silently; on re-enable the nodes find them gone and rebuild elsewhere.
+		// Campaign off: its strike zones go away silently; on re-enable CampaignRuntime.updateNode recreates them in place (destruction disables the node first, so that is not a rebuild).
 		if (!campaign && data.zones.stream().anyMatch(z -> z != null && z.campaign())) for (StrikeZoneState z : new ArrayList<>(data.zones)) if (z != null && z.campaign()) endZone(level, data, z, false, false);
 		if (!data.enabled) {
 			for (StrikeZoneState zone : new ArrayList<>(data.zones)) if (zone != null && zone.campaign() && now % SMOKE_INTERVAL == 0L) puffSmoke(level, zone);

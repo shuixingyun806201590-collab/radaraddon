@@ -15,7 +15,7 @@ import java.util.List;
  */
 public final class CampaignThreatHud {
     static final long IDENTIFY_MS = 3000, ARMED_MS = 5000, FADE_MS = 450;
-    private static final String[] CODES = {"DET", "PAC", "RDR", "FTR", "BMR", "NAV", "ASM"};
+    private static final String[] CODES = {"DET", "PAC", "RDR", "FTR", "BMR", "NAV", "ASM", "LCK"};
     private static final int WARN = 0xFF8A1F, WARN_HOT = 0xFFB15C, DET = 0xFF2E2E, DET_HOT = 0xFF6A5C;
     private static final float ICON_W = 26, ICON_H = 17, UNIT = ICON_W / 48f, GAP = 5, ITEM_H = 29;
     private static final List<CampaignThreatAlert> ALERTS = new ArrayList<>();
@@ -39,7 +39,7 @@ public final class CampaignThreatHud {
             break;
         }
         CampaignThreatAlert fresh = new CampaignThreatAlert(code, now);
-        if (code == 0) ALERTS.add(0, fresh); else ALERTS.add(fresh);
+        if (code == 0 || code == 7) ALERTS.add(0, fresh); else ALERTS.add(fresh);   // DET and LCK on top
     }
 
     public static void clear() { ALERTS.clear(); }
@@ -61,7 +61,7 @@ public final class CampaignThreatHud {
     }
 
     private static void drawAlert(GuiGraphics g, Font font, CampaignThreatAlert a, long now, float cx, float top, float minPx) {
-        boolean det = a.code == 0;
+        boolean det = a.code == 0 || a.code == 7;   // DET and LCK are red
         int base = det ? DET : WARN, hot = det ? DET_HOT : WARN_HOT;
         double t = (now - a.startMs) / 1000.0, armT = (now - a.armMs) / 1000.0;
         // whole-alert pop-in and fade-out

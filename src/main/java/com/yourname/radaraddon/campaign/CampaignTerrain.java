@@ -18,8 +18,14 @@ public final class CampaignTerrain {
     /** 前方 0..600 格（每 120 格一点）最高地表，水面按海平面：已加载区块读高度图，未加载读生成器噪声。岸舰导弹巡航高度用。 */
     public static double floorAhead(ServerLevel l,Vec3 pos,Vec3 toward){
         Vec3 flat=new Vec3(toward.x,0,toward.z);flat=flat.lengthSqr()<1e-6?new Vec3(1,0,0):flat.normalize();double best=l.getSeaLevel();
-        for(int k=0;k<=5;k++)best=Math.max(best,surface(l,(int)Math.floor(pos.x+flat.x*k*120),(int)Math.floor(pos.z+flat.z*k*120)));
+        for(int k=0;k<=15;k++)best=Math.max(best,surface(l,(int)Math.floor(pos.x+flat.x*k*40),(int)Math.floor(pos.z+flat.z*k*40))); // 40-block steps: narrow ridges no longer slip between samples
         return best;
+    }
+    /** 前方 600 格内的区块是否都已加载（已加载才能贴海飞；未加载段抬高巡航）。 */
+    public static boolean loadedAhead(ServerLevel l,Vec3 pos,Vec3 toward){
+        Vec3 flat=new Vec3(toward.x,0,toward.z);flat=flat.lengthSqr()<1e-6?new Vec3(1,0,0):flat.normalize();
+        for(int k=0;k<=600;k+=16){int x=(int)Math.floor(pos.x+flat.x*k),z=(int)Math.floor(pos.z+flat.z*k);if(l.getChunkSource().getChunkNow(x>>4,z>>4)==null)return false;}
+        return true;
     }
     static int surface(ServerLevel l,int x,int z){
         var c=l.getChunkSource().getChunkNow(x>>4,z>>4);if(c!=null)return c.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x&15,z&15)+1;
@@ -27,14 +33,19 @@ public final class CampaignTerrain {
     }
     public static boolean nearSea(ServerLevel l,double x,double z){
         for(double r:new double[]{600,1200,1800,COAST_REACH})for(int i=0;i<12;i++){double a=i*Math.PI/6;double sx=x+Math.cos(a)*r,sz=z+Math.sin(a)*r;
-            if(!com.yourname.radaraddon.strike.StrikeZoneOps.isLand(l,sx,sz)&&!com.yourname.radaraddon.strike.StrikeZoneOps.isLand(l,sx+Math.cos(a)*80,sz+Math.sin(a)*80))return true;}
+            if(deepWater(l,sx,sz,6)&&deepWater(l,sx+Math.cos(a)*80,sz+Math.sin(a)*80,6))return true;} // real sea, not a pond/river/marsh
         return false;
     }
     public static boolean clearStep(ServerLevel l,CampaignUnit u,Vec3 p){
         BlockPos b=BlockPos.containing(p);var c=l.getChunkSource().getChunkNow(b.getX()>>4,b.getZ()>>4);
         if(u.kind==CampaignKind.SHIP){
-            for(int x=-10;x<=10;x+=5)for(int z=-34;z<=34;z+=4){BlockPos test=new BlockPos(b.getX()+x,l.getSeaLevel()-2,b.getZ()+z);var water=l.getChunkSource().getChunkNow(test.getX()>>4,test.getZ()>>4);if(water==null||!water.getFluidState(test).is(net.minecraft.tags.FluidTags.WATER))return false;}
-            return true;
+            boolean loaded=true;
+            for(int x=-10;x<=10&&loaded;x+=5)for(int z=-34;z<=34;z+=4){BlockPos test=new BlockPos(b.getX()+x,l.getSeaLevel()-2,b.getZ()+z);var water=l.getChunkSource().getChunkNow(test.getX()>>4,test.getZ()>>4);if(water==null){loaded=false;break;}if(!water.getFluidState(test).is(net.minecraft.tags.FluidTags.WATER))return false;}
+            if(loaded)return true;
+            // Far from players (chunks unloaded) the ship used to stand still forever: check deep water ahead on the generator, once a second.
+            long now=l.getGameTime();if(now-u.seaCheckAt<20)return u.seaOk;u.seaCheckAt=now;
+            Vec3 ahead=u.vel.lengthSqr()<1e-6?p:p.add(new Vec3(u.vel.x,0,u.vel.z).normalize().scale(40));
+            u.seaOk=deepWater(l,p.x,p.z,SHIP_DEPTH)&&deepWater(l,ahead.x,ahead.z,SHIP_DEPTH);return u.seaOk;
         }
         if(c!=null){double floor=c.getHeight(Heightmap.Types.WORLD_SURFACE,b.getX()&15,b.getZ()&15)+24;if(p.y<=floor){u.vel=new Vec3(u.vel.x*.9,Math.max(8,u.vel.y),u.vel.z*.9);u.pos=u.pos.add(0,.4,0);return false;}return true;}
         // High altitude patrols may use cached generator heights; this is not a weapon collision verdict.
@@ -42,12 +53,27 @@ public final class CampaignTerrain {
         if(sample==null){com.yourname.radaraddon.munition.terrain.AmmoBaseHeightService.offer(l,b.getX()>>4,b.getZ()>>4);return false;}
         if(p.y<=sample.maxHeight()+48){u.vel=new Vec3(u.vel.x*.9,Math.max(8,u.vel.y),u.vel.z*.9);u.pos=u.pos.add(0,.4,0);return false;}return true;
     }
+    /** 地表没有水（海床高度 = 地表高度）：沼泽、浅滩、河湖不算干地。已加载区块读高度图，未加载读生成器。 */
+    public static boolean dry(ServerLevel l,double x,double z){
+        int ix=(int)Math.floor(x),iz=(int)Math.floor(z);var c=l.getChunkSource().getChunkNow(ix>>4,iz>>4);
+        if(c!=null)return c.getHeight(Heightmap.Types.OCEAN_FLOOR,ix&15,iz&15)>=c.getHeight(Heightmap.Types.MOTION_BLOCKING,ix&15,iz&15); // equal unless water stands on the floor
+        var g=l.getChunkSource().getGenerator();var rs=l.getChunkSource().randomState();
+        return g.getBaseHeight(ix,iz,Heightmap.Types.OCEAN_FLOOR_WG,l,rs)>=g.getBaseHeight(ix,iz,Heightmap.Types.WORLD_SURFACE_WG,l,rs);
+    }
+    /** 舰艇需要的最小水深（海平面以下格数）：出生点与虚拟航行都用；实体化体积检查只看水线以上。 */
+    static final int SHIP_DEPTH=12;
+    /** 生成器海床（OCEAN_FLOOR_WG）在海平面以下至少 depth 格；已加载区块读真实高度图。 */
+    static boolean deepWater(ServerLevel l,double x,double z,int depth){
+        int ix=(int)Math.floor(x),iz=(int)Math.floor(z);var c=l.getChunkSource().getChunkNow(ix>>4,iz>>4);
+        int floor=c!=null?c.getHeight(Heightmap.Types.OCEAN_FLOOR,ix&15,iz&15)+1:l.getChunkSource().getGenerator().getBaseHeight(ix,iz,Heightmap.Types.OCEAN_FLOOR_WG,l,l.getChunkSource().randomState());
+        return floor<=l.getSeaLevel()-depth;
+    }
     public static boolean spawnShip(ServerLevel l,CampaignSavedData d,CampaignNode n){
         // Bug fix (10-19): only loaded chunks were checked, so ships almost never spawned away from players. Use the generator noise probe instead.
         for(double radius:new double[]{1800,2600,3400})for(int i=0;i<16;i++){double a=i*Math.PI/8;Vec3 p=n.pos.add(Math.cos(a)*radius,0,Math.sin(a)*radius);
-            if(com.yourname.radaraddon.strike.StrikeZoneOps.isLand(l,p.x,p.z)||protectedArea(l,p.x,p.z))continue;
-            boolean open=true;for(int k=0;k<4&&open;k++){double b=k*Math.PI/2;if(com.yourname.radaraddon.strike.StrikeZoneOps.isLand(l,p.x+Math.cos(b)*60,p.z+Math.sin(b)*60))open=false;}if(!open)continue;
+            if(!deepWater(l,p.x,p.z,SHIP_DEPTH)||protectedArea(l,p.x,p.z))continue; // deep open sea, not a lake/shallows where it could never spawn or sail
+            boolean open=true;for(int k=0;k<4&&open;k++){double b=k*Math.PI/2;if(!deepWater(l,p.x+Math.cos(b)*60,p.z+Math.sin(b)*60,SHIP_DEPTH))open=false;}if(!open)continue;
             CampaignRuntime.newUnit(d,n,CampaignKind.SHIP,new Vec3(p.x,l.getSeaLevel(),p.z));return true;}
-        n.diagnostic="ship_route_unverified";return false;
+        return false; // no deep water near this node (no longer overwrites the node's placement diagnostic)
     }
 }

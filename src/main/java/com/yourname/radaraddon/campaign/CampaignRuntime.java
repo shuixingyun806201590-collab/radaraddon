@@ -55,7 +55,7 @@ public final class CampaignRuntime {
         // Moving units, live battles and node state changes persist; an idle campaign only persists its clock once a minute.
         if(moved||d.clock%1200==0||d.nodes.values().stream().anyMatch(n->n.battleStart>=0||n.inTransit!=null||n.placing))d.setDirty();
     }
-    @SubscribeEvent public static void unload(LevelEvent.Unload e){if(e.getLevel() instanceof ServerLevel l){CampaignIntel.clear(l);CampaignCombat.clear(l);CampaignEmcon.clear();}}
+    @SubscribeEvent public static void unload(LevelEvent.Unload e){if(e.getLevel() instanceof ServerLevel l){CampaignIntel.clear(l);CampaignCombat.clear(l);CampaignEmcon.clear();java.util.Arrays.fill(COAST,null);java.util.Arrays.fill(SITE_MISSES,0);}}
     private static void initialize(ServerLevel l,CampaignSavedData d){
         // 单一敌对势力（用户 10-19）：四个地理战区同色，共 12 节点，每区 3 个。
         int[] colors={0xDE7164,0xDE7164,0xDE7164,0xDE7164};Random r=new Random(l.getSeed()^0x43414d504149474eL);
@@ -73,8 +73,9 @@ public final class CampaignRuntime {
         Random r=new Random(mix(l.getSeed()^id*0x9E3779B97F4A7C15L^d.clock*0xC2B2AE3D27D4EB4FL));
         // 每个控制区节点数不固定（用户 10-19）：随机控制区（单区上限 MAX_PER_ZONE）、随机选址；类型先补齐每区一个 PAC、一个岸舰，其余随机。
         int f=pickZone(d,r,-1);if(f<0)return;String need=needed(d,f,-1),type=need!=null?need:d.config.nodeType(r);Vec3 site=pickSite(l,d,f,r,-1,type.equals("COASTAL"));
-        if(site==null&&type.equals("COASTAL")){coastMissed(f);type="PAC";site=pickSite(l,d,f,r,-1,false);} // 本区没有海岸：退回防空阵地
-        if(site==null)return;
+        // A failed coastal pick falls back to PAC only when the zone really has no coast; otherwise try again next round (players nearby, spacing).
+        if(site==null&&type.equals("COASTAL")){if(hasCoast(l,d,f)){SITE_MISSES[f]++;return;}type="PAC";site=pickSite(l,d,f,r,-1,false);}
+        if(site==null){SITE_MISSES[f]++;return;}SITE_MISSES[f]=0;
         CampaignNode n=new CampaignNode();n.id=id;n.faction=0;n.zone=f;n.type=type;n.pos=site;n.reserve=(int)d.config.get("reserve");n.nextPatrol=d.clock+d.config.ticks("patrol_min")+r.nextLong(Math.max(1,d.config.ticks("patrol_max")-d.config.ticks("patrol_min")+1));d.nodes.put(id,n);createComponents(l,d,n);
     }
     static final int MAX_PER_ZONE=5;
@@ -82,20 +83,55 @@ public final class CampaignRuntime {
     private static int pickZone(CampaignSavedData d,Random r,int self){
         List<Integer> open=new ArrayList<>();for(int f=0;f<d.regions.size();f++){int z=f;if(d.nodes.values().stream().filter(n->n.id!=self&&n.zone==z).count()<MAX_PER_ZONE)open.add(f);}
         // Zones still missing their PAC / coastal battery come first.
-        List<Integer> missing=open.stream().filter(z->needed(d,z,self)!=null).toList();
+        // ...unless such a zone keeps failing to yield a site (all sea / deny zones): then it no longer starves every other zone's build and rebuild.
+        List<Integer> missing=open.stream().filter(z->needed(d,z,self)!=null&&SITE_MISSES[z]<SITE_GIVE_UP).toList();
         List<Integer> pool=missing.isEmpty()?open:missing;
         return pool.isEmpty()?-1:pool.get(r.nextInt(pool.size()));
     }
     /** 每个控制区至少一个 PAC 防空、一个岸舰阵地（用户 10-19）；返回本区还缺的类型，齐了返回 null。本区连续选不到海岸址 COAST_GIVE_UP 次就当内陆区，不再要求岸舰。 */
-    static String needed(CampaignSavedData d,int zone,int self){
+    static String needed(CampaignSavedData d,int zone,int self){return needed(d,zone,self,false);}
+    /** @param countDisabled true = a destroyed node still holds its slot (rebalance must not replace what the player just destroyed). */
+    static String needed(CampaignSavedData d,int zone,int self,boolean countDisabled){
         boolean pac=false,coastal=false;
-        for(CampaignNode n:d.nodes.values())if(n.id!=self&&n.zone==zone&&!n.disabled){pac|=n.type.equals("PAC");coastal|=n.coastal();}
-        return !pac?"PAC":!coastal&&(zone<0||zone>=COAST_MISSES.length||COAST_MISSES[zone]<COAST_GIVE_UP)?"COASTAL":null;
+        for(CampaignNode n:d.nodes.values())if(n.id!=self&&n.zone==zone&&(countDisabled||!n.disabled)){pac|=n.type.equals("PAC");coastal|=n.coastal();}
+        return !pac?"PAC":!coastal&&(zone<0||zone>=COAST.length||COAST[zone]!=Boolean.FALSE)?"COASTAL":null;
     }
-    static final int COAST_GIVE_UP=3;
-    /** 本进程内各区选海岸址失败次数（不存档：重启后再试几次）。 */
-    private static final int[] COAST_MISSES=new int[4];
-    private static void coastMissed(int zone){if(zone>=0&&zone<COAST_MISSES.length)COAST_MISSES[zone]++;}
+    /** 各区有没有可建岸舰的海岸（按需探测一次；世界卸载清空）。null = 还没测。 */
+    private static final Boolean[] COAST=new Boolean[4];
+    /** 各区连续选址失败次数（世界卸载清空）；到 SITE_GIVE_UP 后不再优先该区。 */
+    private static final int[] SITE_MISSES=new int[4];static final int SITE_GIVE_UP=5;
+    /** 区内是否存在"陆地且 2500 格内有海"的点：区心周围 4 圈 × 12 方向取样（与 pickSite 的选址半径一致）。 */
+    static boolean hasCoast(ServerLevel l,CampaignSavedData d,int f){
+        if(f<0||f>=COAST.length||f>=d.regions.size())return false;if(COAST[f]!=null)return COAST[f];
+        double cx=(f%2==0?-1:1)*10000,cz=(f<2?-1:1)*10000;boolean found=false;
+        for(double rad:new double[]{1800,2600,3400,4000})for(int i=0;i<12&&!found;i++){double a=i*Math.PI/6,x=cx+Math.cos(a)*rad,z=cz+Math.sin(a)*rad;
+            if(d.regions.get(f).contains(x,z)&&StrikeZoneOps.isLand(l,x,z)&&CampaignTerrain.nearSea(l,x,z))found=true;}
+        COAST[f]=found;if(!found)RadarAddonMod.LOGGER.info("Campaign zone {} has no coast: no coastal battery required there",f);return found;
+    }
+    /**
+     * 节点落位反复失败或被玩家基地占了：整个节点换址（部件保持相对布局，hp/弹量不变）。先在原址 120–360 格内找，找不到再在本区重新选址。
+     * 原来只会每 5 秒重试同一处，节点永远不出现却照样以虚拟形态开火。
+     */
+    static void relocate(ServerLevel l,CampaignSavedData d,CampaignNode n,String why){
+        if(n.placed||n.placing||n.strike()||n.disabled)return;
+        Vec3 site=null;
+        for(int ring=1;ring<=3&&site==null;ring++)for(int i=0;i<12&&site==null;i++){double a=i*Math.PI/6+ring*.4,x=n.pos.x+Math.cos(a)*ring*120,z=n.pos.z+Math.sin(a)*ring*120;
+            if(usable(l,d,n,x,z))site=new Vec3(Math.floor(x),surfaceY(l,x,z),Math.floor(z));}
+        if(site==null)site=pickSite(l,d,n.zone,new Random(mix(l.getSeed()^d.clock^n.id*31L)),n.id,n.coastal());
+        if(site==null){n.seatRetryAt=d.clock+1200;n.seatFails=0;n.diagnostic="换址失败("+why+")，1 分钟后再试";d.setDirty();return;}
+        Vec3 delta=new Vec3(site.x-n.pos.x,0,site.z-n.pos.z);
+        for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()&&!u.retired){
+            if(u.kind==CampaignKind.RADAR)com.yourname.radaraddon.guidance.RadiatingEmitterIndex.remove(l,net.minecraft.core.BlockPos.containing(u.pos));
+            Vec3 p=u.pos.add(delta);u.pos=new Vec3(p.x,surfaceY(l,p.x,p.z),p.z);u.pending=new net.minecraft.nbt.CompoundTag();}
+        RadarAddonMod.LOGGER.info("Campaign node {} relocated ({}) from {} to {}",n.id,why,n.pos,site);
+        n.pos=site;n.seatFails=0;n.seatRetryAt=0;n.diagnostic="已换址（"+why+"）";n.lockShip=0;n.lockSince=-1;d.setDirty();
+    }
+    private static boolean usable(ServerLevel l,CampaignSavedData d,CampaignNode n,double x,double z){
+        if(n.zone<0||n.zone>=d.regions.size()||!d.regions.get(n.zone).contains(x,z)||CampaignTerrain.protectedArea(l,x,z)||StrikeZoneOps.blocked(l,x,z)||!StrikeZoneOps.isLand(l,x,z)||!CampaignTerrain.dry(l,x,z))return false;
+        if(d.nodes.values().stream().anyMatch(o->o.id!=n.id&&Math.hypot(o.pos.x-x,o.pos.z-z)<600))return false;
+        return !n.coastal()||CampaignTerrain.nearSea(l,x,z);
+    }
+    private static int surfaceY(ServerLevel l,double x,double z){return l.getChunkSource().getGenerator().getBaseHeight((int)Math.floor(x),(int)Math.floor(z),Heightmap.Types.WORLD_SURFACE_WG,l,l.getChunkSource().randomState());}
     /** SplitMix64 finalizer: decorrelates nearby seeds before java.util.Random. */
     static long mix(long z){z=(z^(z>>>30))*0xBF58476D1CE4E5B9L;z=(z^(z>>>27))*0x94D049BB133111EBL;return z^(z>>>31);}
     /**
@@ -104,16 +140,17 @@ public final class CampaignRuntime {
      */
     private static void rebalance(ServerLevel l,CampaignSavedData d){
         for(int f=0;f<d.regions.size();f++){
-            String need=needed(d,f,-1);if(need==null)continue;int zone=f;
+            String need=needed(d,f,-1,true);if(need==null)continue;int zone=f;
             // Prefer a surplus node of this zone (converted in place); else move a spare one from a zone that keeps its own PAC/coastal and at least 2 nodes.
             CampaignNode donor=d.nodes.values().stream().filter(n->n.zone==zone&&idle(n)&&!n.type.equals(need)&&surplus(d,n)).min(Comparator.comparingInt(n->n.id)).orElse(null);
-            if(donor==null)donor=d.nodes.values().stream().filter(n->n.zone!=zone&&idle(n)&&!n.strike()&&needed(d,n.zone,n.id)==null&&d.nodes.values().stream().filter(o->o.zone==n.zone&&!o.disabled).count()>2)
+            long here=d.nodes.values().stream().filter(o->o.zone==zone).count();
+            if(donor==null&&here<MAX_PER_ZONE)donor=d.nodes.values().stream().filter(n->n.zone!=zone&&idle(n)&&!n.strike()&&CampaignBases.nearFlat(l,n.pos)>1500&&needed(d,n.zone,n.id,true)==null&&d.nodes.values().stream().filter(o->o.zone==n.zone&&!o.disabled).count()>2)
                 .min(Comparator.comparingInt(n->n.id)).orElse(null);
             if(donor==null)continue;
             Vec3 site=donor.pos;
             if(donor.zone!=zone||need.equals("COASTAL")&&!CampaignTerrain.nearSea(l,donor.pos.x,donor.pos.z)){
                 site=pickSite(l,d,zone,new Random(mix(l.getSeed()^d.clock^donor.id)),donor.id,need.equals("COASTAL"));
-                if(site==null){if(need.equals("COASTAL"))coastMissed(zone);continue;}
+                if(site==null){if(need.equals("COASTAL"))hasCoast(l,d,zone);continue;}
             }
             donor.zone=zone;convert(l,d,donor,need,site);
         }
@@ -126,7 +163,7 @@ public final class CampaignRuntime {
         return d.nodes.values().stream().anyMatch(o->o.id!=n.id&&o.zone==n.zone&&!o.disabled&&o.type.equals(n.type));
     }
     private static void convert(ServerLevel l,CampaignSavedData d,CampaignNode n,String type,Vec3 site){
-        for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()&&!u.retired){u.retired=true;if(u.kind==CampaignKind.RADAR)com.yourname.radaraddon.guidance.RadiatingEmitterIndex.remove(l,net.minecraft.core.BlockPos.containing(u.pos));}
+        for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()&&!u.retired){u.retired=true;u.pending=new net.minecraft.nbt.CompoundTag();if(u.kind==CampaignKind.RADAR)com.yourname.radaraddon.guidance.RadiatingEmitterIndex.remove(l,net.minecraft.core.BlockPos.containing(u.pos));}
         n.type=type;n.pos=site;n.diagnostic="";n.lockShip=0;n.lockSince=-1;n.fireWhy="";createComponents(l,d,n);d.setDirty();
         RadarAddonMod.LOGGER.info("Campaign node {} in zone {} converted to {} (zone composition)",n.id,n.zone,type);
     }
@@ -138,6 +175,7 @@ public final class CampaignRuntime {
             if(CampaignTerrain.protectedArea(l,x,z)||!d.regions.get(f).contains(x,z)||StrikeZoneOps.blocked(l,x,z)||!StrikeZoneOps.isLand(l,x,z))continue;
             if(l.players().stream().anyMatch(p->p.position().distanceToSqr(new Vec3(x,p.getY(),z))<2500d*2500))continue;
             if(d.nodes.values().stream().anyMatch(n->n.id!=self&&Math.hypot(n.pos.x-x,n.pos.z-z)<2200))continue;
+            if(!CampaignTerrain.dry(l,x,z))continue; // marsh/shallows counted as land and left nodes stuck on site_water
             if(coast&&!CampaignTerrain.nearSea(l,x,z))continue;
             int y=l.getChunkSource().getGenerator().getBaseHeight((int)x,(int)z,Heightmap.Types.WORLD_SURFACE_WG,l,l.getChunkSource().randomState());
             return new Vec3(Math.floor(x),y,Math.floor(z));
@@ -160,6 +198,8 @@ public final class CampaignRuntime {
     }
     private static void updateNode(ServerLevel l,CampaignSavedData d,CampaignNode n){
         if(n.disabled){if(n.battleStart>=0&&d.clock-n.lastCombat>d.config.ticks("lost_contact"))CampaignReinforcements.end(n,d.clock,d.config);if(d.clock>=n.recoverAt&&near(l,n.pos)>4000&&n.battleStart<0&&n.blocks.isEmpty())rebuild(l,d,n);return;}
+        // A strike zone ended by /campaign disable (not destroyed: destruction disables the node first) is recreated instead of counting as destroyed.
+        if(n.strike()&&!StrikeZoneOps.campaignZoneAlive(l,n.id))StrikeZoneOps.beginCampaignZone(l,n.id,n.pos.x,n.pos.z);
         boolean any=n.strike()?StrikeZoneOps.campaignZoneAlive(l,n.id):d.units.values().stream().anyMatch(u->u.node==n.id&&!u.kind.mobile()&&u.alive());
         if(!any){n.disabled=true;n.recoverAt=d.clock+d.config.ticks("recovery");d.setDirty();return;}
         boolean supply=componentAlive(d,n,CampaignKind.SUPPLY);
@@ -188,7 +228,8 @@ public final class CampaignRuntime {
         if(!CampaignReinforcements.ready(n,d.clock,d.config)||!(n.strike()||componentAlive(d,n,CampaignKind.COMMAND)))return;
         UUID hostile;Vec3 lastKnown;long lastSeen;
         if(n.strike()){if(n.strikeHostile==null||n.strikeSeen<0)return;hostile=n.strikeHostile;lastKnown=n.strikePos;lastSeen=n.strikeSeen;}
-        else{CampaignUnit focus=d.units.values().stream().filter(u->u.node==n.id&&u.alive()&&u.hostile!=null).findFirst().orElse(null);if(focus==null)return;hostile=focus.hostile;lastKnown=focus.lastKnown;lastSeen=focus.lastSeen;}
+        // The freshest real sighting by this node's units (findFirst used to pick a stale track, even one chasing another player far away).
+        else{long fresh=d.config.ticks("lost_contact");CampaignUnit focus=d.units.values().stream().filter(u->u.node==n.id&&u.alive()&&u.hostile!=null&&d.clock-u.trackSeen<=fresh).max(Comparator.comparingLong(u->u.trackSeen)).orElse(null);if(focus==null)return;hostile=focus.hostile;lastKnown=focus.lastKnown;lastSeen=focus.lastSeen;}
         // 增援看玩家载具（用户 10-19）：飞机 → 战斗机双机；船/地面 → 轰炸机 + 1 架护航。先就近抽调同区空闲巡逻组，再动预备队。
         ServerPlayer enemy=l.getServer().getPlayerList().getPlayer(hostile);
         CampaignKind lead=enemy==null||enemy.serverLevel()!=l||CampaignIntel.airborne(l,enemy)?CampaignKind.FIGHTER:CampaignKind.BOMBER;
@@ -214,11 +255,11 @@ public final class CampaignRuntime {
     private static void rebuild(ServerLevel l,CampaignSavedData d,CampaignNode n){
         Random r=new Random(mix(l.getSeed()^d.clock^((long)n.id<<40)));
         int f=pickZone(d,r,n.id);String need=f<0?null:needed(d,f,n.id),type=need!=null?need:d.config.nodeType(r);Vec3 site=f<0?null:pickSite(l,d,f,r,n.id,type.equals("COASTAL"));
-        if(site==null&&f>=0&&type.equals("COASTAL")){coastMissed(f);type="PAC";site=pickSite(l,d,f,r,n.id,false);}
-        if(site==null){n.recoverAt=d.clock+1200;d.setDirty();return;}
-        for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile())u.retired=true;
+        if(site==null&&f>=0&&type.equals("COASTAL")&&!hasCoast(l,d,f)){type="PAC";site=pickSite(l,d,f,r,n.id,false);}
+        if(site==null){if(f>=0)SITE_MISSES[f]++;n.recoverAt=d.clock+1200;n.diagnostic="rebuild_no_site";d.setDirty();return;}if(f>=0)SITE_MISSES[f]=0;
+        for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()){u.retired=true;u.pending=new net.minecraft.nbt.CompoundTag();}
         StrikeZoneOps.endCampaignZone(l,n.id);
-        n.zone=f;n.pos=site;n.type=type;n.strikeHostile=null;n.strikeSeen=-1;
+        n.zone=f;n.pos=site;n.type=type;n.strikeHostile=null;n.strikeSeen=-1;n.diagnostic="";n.lockShip=0;n.lockSince=-1;n.seatFails=0;n.seatRetryAt=0;
         n.disabled=false;d.setDirty();n.reserve=(int)d.config.get("reserve");n.placed=false;n.nextRestock=0;createComponents(l,d,n);n.nextPatrol=d.clock+d.config.ticks("patrol_min");
     }
     /** 补员周期：12000 tick，同控制区每个存活打击节点按 strike_restock 加速，下限 3000。 */
@@ -228,19 +269,25 @@ public final class CampaignRuntime {
     }
     public static long restockPeriod(long strikes,double bonus){return Math.max(3000,Math.round(12000/(1+bonus*strikes)));}
     public static void engage(ServerLevel l,CampaignSavedData d,CampaignUnit u,ServerPlayer p,boolean observed){
+        // Only players aboard a VS vehicle are engaged; exempt players (creative/spectator) and persons on foot get detection/HUD only (user 10-19).
+        if(CampaignIntel.exempt(d,p)||CampaignIntel.playerShip(p)==0)return;
         if(u.kind==CampaignKind.BOMBER&&u.task.equals("RAID"))return; // 空袭轰炸机不改航向，护航战斗机照常迎战
-        boolean newlyHostile=u.hostile==null;u.hostile=p.getUUID();if(!observed&&newlyHostile){u.lastKnown=u.pos;u.lastSeen=d.clock;u.task="INVESTIGATE";}if(observed){u.lastKnown=CampaignIntel.playerPos(p);u.lastSeen=d.clock;}
+        // Keep the current focus while its track is fresh: another player only takes over a stale one (no per-sighting flip-flop between players).
+        if(u.hostile!=null&&!u.hostile.equals(p.getUUID())&&d.clock-u.trackSeen<=CampaignIntel.TRACK_HOLD)return;
+        boolean newlyHostile=!p.getUUID().equals(u.hostile);u.hostile=p.getUUID();
+        if(!observed&&newlyHostile){u.lastKnown=u.pos;u.lastSeen=d.clock;u.task="INVESTIGATE";}
+        if(observed){u.lastKnown=CampaignIntel.playerPos(p);u.lastSeen=d.clock;u.trackSeen=d.clock;}
         // 轰炸机（用户 10-19）：发现玩家的船优先攻击；发现飞机就返航，交给战斗机（下面照常开战触发增援）。
         if(observed&&u.kind==CampaignKind.BOMBER&&CampaignIntel.airborne(l,p))u.task="RETURN";
-        // A reinforcement that sees the player itself engages; waiting to reach a moving aircraft's last position never happened.
-        else if(observed&&!(u.kind.mobile()&&(u.fuel<=60||u.ammo<=0||u.task.equals("RETURN"))))u.task="ENGAGE";
+        // A unit that sees the player engages unless it is out of fuel/ammo (a RETURN on lost contact no longer blocks it for good).
+        else if(observed&&!(u.kind.mobile()&&(u.fuel<=60||u.ammo<=0)))u.task="ENGAGE";
         CampaignNode n=d.nodes.get(u.battleNode);if(n!=null)CampaignReinforcements.engage(n,d.clock,l.getSeed(),d.config);
     }
     private static void move(ServerLevel l,CampaignSavedData d,CampaignUnit u){
         CampaignNode n=d.nodes.get(u.node);if(n==null)return;
-        if(u.hostile!=null&&!u.task.equals("RAID")&&d.clock-u.lastSeen>d.config.ticks("lost_contact")){u.hostile=null;u.task="RETURN";}
+        if(u.hostile!=null&&!u.task.equals("RAID")&&d.clock-u.lastSeen>d.config.ticks("lost_contact"))lostContact(u);
         if(u.fuel<=60)u.task="RETURN";
-        if(d.clock%20==Math.floorMod(u.contact,20))for(ServerPlayer player:l.players()){if(CampaignIntel.exempt(d,player))continue;Vec3 pp=CampaignIntel.playerPos(player);if(u.pos.distanceToSqr(pp)<64*64&&CampaignIntel.armed(l,player)){engage(l,d,u,player,true);break;}if((u.hostile!=null||(zoneOf(d,u.node)>=0&&zoneOf(d,u.node)<d.regions.size()&&d.regions.get(zoneOf(d,u.node)).contains(pp.x,pp.z)))&&CampaignIntel.enemySees(l,u,player,5000)){engage(l,d,u,player,true);break;}}
+        if(d.clock%20==Math.floorMod(u.contact,20))acquire(l,d,u);
         Vec3 target;
         Vec3 waypoint=null;
         if(u.task.equals("RETURN"))target=u.home;
@@ -258,5 +305,26 @@ public final class CampaignRuntime {
         CampaignRaids.overTarget(l,d,u);
         if(u.task.equals("RETURN")&&u.pos.distanceTo(target)<180){u.retired=true;if(!n.disabled&&componentAlive(d,n,CampaignKind.SUPPLY))n.reserve=Math.min((int)d.config.get("reserve"),n.reserve+1);}
     }
+    /**
+     * 机动单位找目标（虚拟与实体同一规则，每秒一次）：先刷新当前目标的航迹；当前目标航迹过期才换人。
+     * 只找在 VS 载具里的玩家：在本区内，或在 materialize（1800）内 —— 原来区外只认 64 格内且"带武器"的，区与区之间的海面没人打（10-19）。
+     */
+    static void acquire(ServerLevel l,CampaignSavedData d,CampaignUnit u){
+        if(u.task.equals("RETURN")||u.kind==CampaignKind.BOMBER&&u.task.equals("RAID"))return;
+        if(u.hostile!=null){ServerPlayer current=l.getServer().getPlayerList().getPlayer(u.hostile);
+            boolean target=current!=null&&current.serverLevel()==l&&!CampaignIntel.exempt(d,current)&&CampaignIntel.playerShip(current)!=0;
+            if(target&&CampaignIntel.enemySees(l,u,current,5000)){engage(l,d,u,current,true);return;}
+            if(d.clock-u.trackSeen<=CampaignIntel.TRACK_HOLD)return;
+            if(!target&&!u.task.equals("RAID"))lostContact(u); // left the vehicle / went creative: stop circling over them
+        }
+        double near=d.config.get("materialize");int zone=zoneOf(d,u.node);
+        for(ServerPlayer player:l.players()){
+            if(player.getUUID().equals(u.hostile)||CampaignIntel.exempt(d,player)||CampaignIntel.playerShip(player)==0)continue;
+            Vec3 pp=CampaignIntel.playerPos(player);boolean inZone=zone>=0&&zone<d.regions.size()&&d.regions.get(zone).contains(pp.x,pp.z);
+            if((inZone||u.pos.distanceToSqr(pp)<near*near)&&CampaignIntel.enemySees(l,u,player,5000)){engage(l,d,u,player,true);return;}
+        }
+    }
+    /** 丢失目标：巡逻单位回到巡逻（还有油弹时），增援/没油没弹的返航。原来一律返航，一次接触就打光整个巡逻组。 */
+    static void lostContact(CampaignUnit u){u.hostile=null;u.task=!u.reinforcement&&u.fuel>900&&u.ammo>0?"PATROL":"RETURN";}
     public static double near(ServerLevel l,Vec3 p){double best=Double.POSITIVE_INFINITY;for(ServerPlayer player:l.players())if(!player.isSpectator())best=Math.min(best,CampaignIntel.playerPos(player).distanceTo(p));return best;}
 }

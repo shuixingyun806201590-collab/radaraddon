@@ -25,6 +25,16 @@ public final class CampaignUnit {
     public long damageTick=-1;public double tickBlocks,tickMass;public int hullBlocks=100;
     /** lastHit: campaign clock of the last damage report. endedAt: when a dead unit was first seen without a ship (pruning). missingSince: transient reconcile timer. */
     public long lastHit=-1000,endedAt=-1,missingSince=-1;
+    /** 真正看到 hostile 的时刻（不存档）：lastSeen 在"被打了先去查看"时也会刷新，火控/数据链/放手给 TAOV 只认这个。 */
+    public long trackSeen=-100000;
+    /** 待发射弹交给发射架动画的时刻（不存档）：发射架实体不 tick 时超时改走逻辑发射。 */
+    public long pendingAt;
+    /** 实体化失败退避（不存档）：下次再试的时刻、连续失败次数。 */
+    public long spawnRetryAt;public int spawnFails;
+    /** 虚拟舰艇在未加载区块的水深判定缓存（不存档）。 */
+    public long seaCheckAt=-1000;public boolean seaOk;
+    /** 战役在替 TAOV 原生空战 AI 驾驶（已静音），放手时要恢复（不存档）。 */
+    public boolean taovMuted;
     public CompoundTag pending=new CompoundTag();
     public final Map<UUID,Double> damage=new LinkedHashMap<>();
     public CampaignUnit(UUID id,long contact,int node,int faction,CampaignKind kind,Vec3 pos){

@@ -71,8 +71,10 @@ public final class CampaignIntel {
         // node components are represented by the public node icons instead.
         boolean admin=p.hasPermissions(2);
         known.values().stream().sorted(java.util.Comparator.comparingLong((CompoundTag a)->a.getLong("seen")).reversed()).limit(256).forEach(row->{
-            CompoundTag c=row.copy();if(admin){contacts.add(c);return;}
-            String kind=c.getString("kind");if(!kind.equals("FIGHTER")&&!kind.equals("BOMBER")&&!kind.equals("SHIP"))return;
+            CompoundTag c=row.copy();String kind=c.getString("kind");boolean mobile=kind.equals("FIGHTER")||kind.equals("BOMBER")||kind.equals("SHIP");
+            // Operators keep the type, and still get the size class so their own radar picture is drawn under the admin layer.
+            if(admin){if(mobile)c.putByte("size",(byte)(kind.equals("SHIP")?2:kind.equals("BOMBER")?1:0));contacts.add(c);return;}
+            if(!mobile)return;
             c.remove("kind");c.remove("faction");c.putByte("size",(byte)(kind.equals("SHIP")?2:kind.equals("BOMBER")?1:0));contacts.add(c);});
         data.put("contacts",contacts);
         ListTag nodes=new ListTag();for(CampaignNode n:d.nodes.values()){CompoundTag a=new CompoundTag();a.putInt("id",n.id);a.putDouble("x",n.pos.x);a.putDouble("z",n.pos.z);a.putBoolean("off",n.disabled);a.putString("type",n.type);a.putBoolean("asm",!n.disabled&&n.coastal()&&d.units.values().stream().anyMatch(u->u.node==n.id&&u.kind==CampaignKind.ASM&&u.alive()));a.putInt("zone",n.zone);
@@ -126,19 +128,39 @@ public final class CampaignIntel {
     public static final long TRACK_HOLD=100;
     /** 逻辑导弹画给 2048 格内的玩家（原 512：岸舰导弹从 7000 格外飞来只在最后几秒可见）。 */
     public static final double SHOT_VIEW=2048;
-    public static boolean enemySees(ServerLevel l,CampaignUnit sensor,ServerPlayer p,double range){
+    public static boolean enemySees(ServerLevel l,CampaignUnit sensor,ServerPlayer p,double range){return enemySees(l,sensor,p,range,true);}
+    /** 水面/地面载具的搜索距离：机载雷达 6000、舰载 3000、固定雷达按调用方 range（视线 + 不受低速杂波门限影响）。 */
+    public static final double SURFACE_AIR=6000,SURFACE_SHIP=3000;
+    /**
+     * @param report false = 只查不记（/campaign debug 用）：不触发 DET 警告。
+     * 空中载具走完整雷达模型；水面/地面载具（慢速、贴海）走"视线 + 距离"的对海搜索：原来低速船被 MTI 杂波门限压掉，单位一直看不见船就永远不交战（10-19）。
+     */
+    public static boolean enemySees(ServerLevel l,CampaignUnit sensor,ServerPlayer p,double range,boolean report){
         if(!sensor.alive()||!sensor.radiating)return false;Vec3 target=playerPos(p);if(sensor.pos.distanceToSqr(target)>range*range)return false; // detection is physics only; whether to shoot is the caller's rule
-        if(playerShip(p)==0){ // a person (on foot, elytra, non-VS vehicle): tiny return, seen at short range with a clear line of sight
+        Vec3 origin=sensor.pos.add(0,6,0);
+        if(sensor.live()){Object own=VsPhysics.shipById(l,sensor.shipId);var ob=own==null?null:VsPhysics.worldBounds(own);if(ob!=null)origin=new Vec3(origin.x,Math.max(origin.y,ob.maxY+2),origin.z);} // look over its own hull
+        long ship=playerShip(p);
+        if(ship==0){ // a person (on foot, elytra, non-VS vehicle): tiny return, seen at short range with a clear line of sight
             double r=Math.min(range,airborne(l,p)?PERSON_AIR_RANGE:PERSON_GROUND_RANGE);
-            if(sensor.pos.distanceToSqr(target)>r*r||!com.yourname.radaraddon.radar.SensorScanOps.irClear(l,sensor.pos.add(0,6,0),target.add(0,1,0)))return false;
-            CampaignThreats.detected(p,l.getGameTime());return true;
+            if(sensor.pos.distanceToSqr(target)>r*r||!com.yourname.radaraddon.radar.SensorScanOps.irClear(l,origin,target.add(0,1,0)))return false;
+            if(report)CampaignThreats.detected(p,l.getGameTime());return true;
         }
-        RadarQuery q=new RadarQuery();q.dimKey=SensorPlatform.dimKey(l);q.ox=sensor.pos.x;q.oy=sensor.pos.y+6;q.oz=sensor.pos.z;q.maxRange=range;q.worldTick=l.getGameTime();q.worldSeed=l.getSeed();q.seaLevel=l.getSeaLevel();
+        Object hull=VsPhysics.shipById(l,ship);var wb=hull==null?null:VsPhysics.worldBounds(hull);
+        if(!airborne(l,p)){
+            double r=Math.min(range,!sensor.kind.mobile()?range:sensor.kind==CampaignKind.SHIP?SURFACE_SHIP:SURFACE_AIR);
+            Vec3 mast=wb==null?target.add(0,2,0):new Vec3(target.x,Math.max(target.y,wb.maxY-1),target.z);
+            if(sensor.pos.distanceToSqr(target)>r*r)return false;SensorPlatform.ingest(l,sensor.pos,r);
+            if(!com.yourname.radaraddon.radar.SensorScanOps.irClear(l,origin,mast))return false;
+            if(report)CampaignThreats.detected(p,l.getGameTime());return true;
+        }
+        RadarQuery q=new RadarQuery();q.dimKey=SensorPlatform.dimKey(l);q.ox=origin.x;q.oy=origin.y;q.oz=origin.z;q.maxRange=range;q.worldTick=l.getGameTime();q.worldSeed=l.getSeed();q.seaLevel=l.getSeaLevel();
+        if(sensor.live())q.ownId=sensor.shipId; // never mask with its own hull
         // Search sweeps (1.8°/tick); once this sensor holds a fresh track on the player it stays on it (track mode) instead of losing it every rotation.
-        boolean tracking=p.getUUID().equals(sensor.hostile)&&CampaignSavedData.get(l).clock-sensor.lastSeen<=TRACK_HOLD;
-        q.headingDeg=tracking?Math.toDegrees(Math.atan2(target.z-sensor.pos.z,target.x-sensor.pos.x)):(l.getGameTime()*1.8)%360;q.halfAzDeg=65;q.halfElDeg=70;q.elBelowDeg=25;q.peakPower=com.yourname.radaraddon.radar.RadarAperture.peakPower(sensor.kind.mobile()?16:60);q.gain=com.yourname.radaraddon.radar.RadarAperture.gainDb(sensor.kind.mobile()?16:60);q.lambda=.1;q.minRange=0;q.rayBudget=24;
-        Object ship=VsPhysics.shipById(l,playerShip(p));var box=VsPhysics.localBounds(ship);Vec3 vel=VsPhysics.pointVelocity(ship,target);
-        q.overlay=new SensorBody[]{new SensorBody(playerShip(p),target.x,target.y,target.z,vel.x,vel.y,vel.z,box==null?12:box.getXsize(),box==null?5:box.getYsize(),box==null?15:box.getZsize(),l.getGameTime(),null,false,false,false,"PLAYER")};
-        SensorPlatform.ingest(l,sensor.pos,range);RadarFrame f=SensorCore.query(q);for(RadarSpan s:f.spans)if(s.shipId==playerShip(p)&&(s.pdPass||s.pd>=.28)){CampaignThreats.detected(p,l.getGameTime());return true;}return false;
+        boolean tracking=p.getUUID().equals(sensor.hostile)&&CampaignSavedData.get(l).clock-sensor.trackSeen<=TRACK_HOLD;
+        boolean aircraft=sensor.kind==CampaignKind.FIGHTER||sensor.kind==CampaignKind.BOMBER;
+        q.headingDeg=tracking?Math.toDegrees(Math.atan2(target.z-sensor.pos.z,target.x-sensor.pos.x)):(l.getGameTime()*1.8)%360;q.halfAzDeg=65;q.halfElDeg=70;q.elBelowDeg=aircraft?80:25;q.peakPower=com.yourname.radaraddon.radar.RadarAperture.peakPower(sensor.kind.mobile()?16:60);q.gain=com.yourname.radaraddon.radar.RadarAperture.gainDb(sensor.kind.mobile()?16:60);q.lambda=.1;q.minRange=0;q.rayBudget=24;
+        var box=VsPhysics.localBounds(hull);Vec3 vel=VsPhysics.pointVelocity(hull,target);
+        q.overlay=new SensorBody[]{new SensorBody(ship,target.x,target.y,target.z,vel.x,vel.y,vel.z,box==null?12:box.getXsize(),box==null?5:box.getYsize(),box==null?15:box.getZsize(),l.getGameTime(),null,false,false,false,"PLAYER")};
+        SensorPlatform.ingest(l,sensor.pos,range);RadarFrame f=SensorCore.query(q);for(RadarSpan s:f.spans)if(s.shipId==ship&&(s.pdPass||s.pd>=.28)){if(report)CampaignThreats.detected(p,l.getGameTime());return true;}return false;
     }
 }
