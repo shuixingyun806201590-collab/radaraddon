@@ -72,6 +72,8 @@ public final class CampaignIntel {
         boolean admin=p.hasPermissions(2);
         known.values().stream().sorted(java.util.Comparator.comparingLong((CompoundTag a)->a.getLong("seen")).reversed()).limit(256).forEach(row->{
             CompoundTag c=row.copy();String kind=c.getString("kind");boolean mobile=kind.equals("FIGHTER")||kind.equals("BOMBER")||kind.equals("SHIP");
+            // Once a unit is a real VS vehicle the map stops drawing its campaign marker: the hull is on the normal radar/map (the old virtual blip lingered).
+            CampaignUnit cu=d.contacts.get(c.getLong("id"));if(mobile&&cu!=null&&cu.live())return;
             // Operators keep the type, and still get the size class so their own radar picture is drawn under the admin layer.
             if(admin){if(mobile)c.putByte("size",(byte)(kind.equals("SHIP")?2:kind.equals("BOMBER")?1:0));contacts.add(c);return;}
             if(!mobile)return;
@@ -80,7 +82,7 @@ public final class CampaignIntel {
         ListTag nodes=new ListTag();for(CampaignNode n:d.nodes.values()){CompoundTag a=new CompoundTag();a.putInt("id",n.id);a.putDouble("x",n.pos.x);a.putDouble("z",n.pos.z);a.putBoolean("off",n.disabled);a.putString("type",n.type);a.putBoolean("asm",!n.disabled&&n.coastal()&&d.units.values().stream().anyMatch(u->u.node==n.id&&u.kind==CampaignKind.ASM&&u.alive()));a.putInt("zone",n.zone);
             a.putBoolean("pac",!n.disabled&&(CampaignRuntime.componentAlive(d,n,CampaignKind.PAC2)||CampaignRuntime.componentAlive(d,n,CampaignKind.PAC3)));nodes.add(a);}
         data.put("nodes",nodes);data.putDouble("pacRange",d.config.get("threat_pac"));data.putDouble("asmRange",d.config.get("asm_range"));
-        if(admin){ListTag all=new ListTag();for(CampaignUnit u:d.units.values()){if(all.size()>=256)break;if(!u.alive()||u.retired||!u.kind.mobile())continue;   // fixed components: the node icon stands in
+        if(admin){ListTag all=new ListTag();for(CampaignUnit u:d.units.values()){if(all.size()>=256)break;if(!u.alive()||u.retired||!u.kind.mobile()||u.live())continue;   // fixed components: the node icon stands in
             
             CompoundTag a=new CompoundTag();a.putLong("id",u.contact);a.putString("kind",u.kind.name());CampaignUnit.vector(a,"p",u.pos);a.putBoolean("live",u.live());all.add(a);}data.put("admin",all);}
         // Near silhouettes use the recipient's own (noisy) observation, never the true position.

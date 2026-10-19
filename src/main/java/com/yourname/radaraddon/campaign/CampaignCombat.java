@@ -90,7 +90,8 @@ public final class CampaignCombat {
             if(actual!=null&&radar!=null&&radar.alive()&&radar.radiating&&node!=null&&node.lockShip==s.target){aim=actual;targetVelocity=VsPhysics.pointVelocity(ship,actual);}
             if(actual!=null&&FleetRound.of(e)==FleetRound.PAC3_MSE&&s.pos.distanceToSqr(actual)<1200*1200&&com.yourname.radaraddon.radar.SensorScanOps.pitbullSees(l,s.pos,s.body,60,1200,s.target,e)){aim=actual;targetVelocity=VsPhysics.pointVelocity(ship,actual);}
             // Anti-ship midcourse: the battery's fire-control track, fed by any campaign sensor in its zone (datalink), refreshed every 10 ticks.
-            if(FleetRound.of(e)==FleetRound.ONIKS)aim=antiShipAim(l,d,s,e,d.clock%10==0?CampaignBases.track(l,d,node,s.target):null,ship,actual);
+            // The seeker aims at the hull above the waterline: the ship's centre of mass sits at/below the sea, and a dive at it hit the water ~40 m short.
+            if(FleetRound.of(e)==FleetRound.ONIKS)aim=antiShipAim(l,d,s,e,d.clock%10==0?CampaignBases.track(l,d,node,s.target):null,ship,hullPoint(l,ship,actual));
         }else if(s.targetPlayer!=null&&s.source!=0){ // a person in the air (elytra / flying), not aboard a VS vehicle
             ServerPlayer p=l.getServer().getPlayerList().getPlayer(s.targetPlayer);
             if(p!=null&&p.serverLevel()==l&&p.isAlive()){Vec3 actual=CampaignIntel.playerPos(p).add(0,1,0);
@@ -132,14 +133,15 @@ public final class CampaignCombat {
         if(physicalTarget!=null){Vec3 actual=physicalTarget;double radius=s.intercept!=null?4:s.targetPlayer!=null?PERSON_FUSE:target==null?5:Math.max(3,target.kind.dy*.55);
             // Proximity fuse against a player vehicle measures to its hull box, not its centre (a wing-tip pass used to be a clean miss).
             net.minecraft.world.phys.AABB hull=null;if(s.intercept==null&&s.targetPlayer==null&&target==null&&s.target!=0){Object ts=VsPhysics.shipById(l,s.target);hull=ts==null?null:VsPhysics.worldBounds(ts);}
-            double tHit=hull!=null?segmentToBox(s.pos,next,hull,SHIP_FUSE):segmentT(s.pos.subtract(actual),next.subtract(actual.add(fuzeVelocity.scale(.05))),radius);
+            double tHit=hull!=null?segmentToBox(s.pos,next,hull,FleetRound.of(e)==FleetRound.ONIKS?ASM_FUSE:SHIP_FUSE):segmentT(s.pos.subtract(actual),next.subtract(actual.add(fuzeVelocity.scale(.05))),radius);
             // The earlier of fuze and terrain wins (a low pass used to hit the ground first even with the target right there).
             double tTerrain=terrainHit?s.pos.distanceTo(terrain.hit().location())/Math.max(1e-6,v.length()):2;
             if(tHit>=0&&tHit<=tTerrain){Vec3 burst=s.pos.add(next.subtract(s.pos).scale(tHit)); // burst at the point of closest approach
                 TerrainResult confirmation=AmmoTerrainProvider.queryFlight(l,s.pos,burst,BreadMissileVsSafety.launchShipId(e),false,null);
                 if(!confirmation.exact()){for(var cp:confirmation.requiredChunks())AmmoChunkLeases.request(l,s.id,cp,LeasePurpose.COLLISION);if(++s.waitTicks>200)s.ended=true;return;}
                 if(confirmation.hasHit()&&!(s.age<OWN_GRACE&&ownBlock(l,confirmation.hit().location(),v))){s.pos=confirmation.hit().location();impact(l,d,s,null);return;}
-                s.pos=burst;if(s.intercept!=null){killIncoming(l,s.intercept);proximityKill(l,s,actual);s.ended=true;
+                s.pos=burst;if(FleetRound.of(e)==FleetRound.ONIKS&&v.lengthSqr()>1e-6)s.pos=burst.add(v.normalize().scale(1.5)); // anti-ship: the warhead goes off in the hull
+                if(s.intercept!=null){killIncoming(l,s.intercept);proximityKill(l,s,actual);s.ended=true;
                 }else impact(l,d,s,target);return;
             }
         }
@@ -184,7 +186,14 @@ public final class CampaignCombat {
         if(Double.isNaN(s.cruiseFloor)||d.clock-s.cruiseAt>=10){Vec3 to=aim.subtract(s.pos);double floor=CampaignTerrain.floorAhead(l,s.pos,to);
             s.cruiseFloor=floor;s.cruiseLift=CampaignTerrain.loadedAhead(l,s.pos,to)?0:ASM_UNLOADED_LIFT;s.cruiseAt=d.clock;}
         Vec3 point=skim(aim,s.pos,l.getSeaLevel(),s.age,s.cruiseFloor);
-        return point==aim?aim:point.add(0,s.cruiseLift,0); // terminal aims at the target itself; cruise gets the unloaded-chunk lift once
+        return Math.hypot(aim.x-s.pos.x,aim.z-s.pos.z)<=ASM_TERMINAL?point:point.add(0,s.cruiseLift,0); // cruise gets the unloaded-chunk lift once
+    }
+    /** 船体水线以上的中点（世界包围盒）；取不到包围盒时用船心但不低于海面 +2。 */
+    static Vec3 hullPoint(ServerLevel l,Object ship,Vec3 actual){
+        if(actual==null)return null;var box=VsPhysics.worldBounds(ship);double sea=l.getSeaLevel();
+        if(box==null||!Double.isFinite(box.maxY))return new Vec3(actual.x,Math.max(actual.y,sea+2),actual.z);
+        double low=Math.max(box.minY,sea+1),y=box.maxY>low?(low+box.maxY)/2:Math.max(actual.y,sea+2);
+        return new Vec3(actual.x,y,actual.z);
     }
     /** 陆地上空巡航留的离地高度；前视点距离（中段瞄前方这么远的巡航高度点，而不是几千格外的目标）。 */
     public static final double ASM_TERRAIN_CLEAR=25,ASM_LOOKAHEAD=500,ASM_UNLOADED_LIFT=16;
@@ -194,7 +203,7 @@ public final class CampaignCombat {
      */
     public static Vec3 skim(Vec3 aim,Vec3 pos,double seaLevel,long age,double floor){
         double dx=aim.x-pos.x,dz=aim.z-pos.z,h=Math.hypot(dx,dz);
-        if(h<=ASM_TERMINAL)return aim;
+        if(h<=ASM_TERMINAL)return aim.y>=seaLevel+2?aim:new Vec3(aim.x,seaLevel+2,aim.z); // terminal: never aim into the water
         double cruise=Double.isFinite(floor)&&floor>seaLevel+1?floor+ASM_TERRAIN_CLEAR:seaLevel+ASM_SKIM_ABOVE_SEA;
         if(age<40)cruise=Math.max(cruise,pos.y);
         double ahead=Math.min(ASM_LOOKAHEAD,h-ASM_TERMINAL*.5);
@@ -202,6 +211,8 @@ public final class CampaignCombat {
     }
     /** 近炸半径：对人 8 格；对玩家载具按船体包围盒外 6 格。 */
     public static final double PERSON_FUSE=8,SHIP_FUSE=6;
+    /** 反舰弹是触发引信：贴到船体（1.5 格内）才爆，爆点在船上而不是 6 格外的水面上（用户 10-19：威力小、提前爆）。 */
+    public static final double ASM_FUSE=1.5;
     /** Parameter t in [0,1] of closest approach when the relative segment comes within radius of the origin, else -1. */
     static double segmentT(Vec3 a,Vec3 b,double radius){Vec3 delta=b.subtract(a);double t=delta.lengthSqr()<1e-12?0:Math.max(0,Math.min(1,-a.dot(delta)/delta.lengthSqr()));return a.add(delta.scale(t)).length()<=radius?t:-1;}
     /** First sampled point of the segment within fuse of the box, as t in [0,1], else -1. */

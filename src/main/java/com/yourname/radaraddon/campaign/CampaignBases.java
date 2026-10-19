@@ -127,7 +127,7 @@ public final class CampaignBases {
     /** PAC 先开盖 29 tick 再出弹：提前一个节点 tick 下令，导弹约 3.5 秒离架。 */
     static final long PAC_LEAD=LOCK_LEAD-20;
     /** 同节点对载具两次发射的最小间隔（tick）。 */
-    static final long SALVO_GAP=60;
+    static final long SALVO_GAP=20; // 1 s between the node's launchers (user 10-19); a campaign burst no longer sets off its own rounds anyway
     /** 本节点武器包线：岸舰 = 任一发射车 asm_range 内且目标在水面/地面；防空 = 任一 PAC 发射架 threat_pac 内。 */
     static boolean inEnvelope(ServerLevel l,CampaignSavedData d,CampaignNode n,ServerPlayer p,Vec3 pp){
         if(CampaignIntel.playerShip(p)==0)return false;

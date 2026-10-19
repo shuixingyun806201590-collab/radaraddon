@@ -108,6 +108,7 @@ public final class CampaignCoreChecks {
         check(CampaignCombat.skim(new Vec3(5000,70,0),launch,63,100,63).y==63+CampaignCombat.ASM_SKIM_ABOVE_SEA&&CampaignCombat.skim(new Vec3(5000,70,0),launch,63,100,63).x==CampaignCombat.ASM_LOOKAHEAD
             &&CampaignCombat.skim(new Vec3(800,70,0),launch,63,100,63).y==70&&CampaignCombat.skim(new Vec3(5000,70,0),launch,63,10,63).y==80,"anti-ship cruise skims the sea (look-ahead point), holds altitude while climbing out, pops to the target in the terminal");
         check(CampaignCombat.skim(new Vec3(5000,70,0),launch,63,100,110).y==110+CampaignCombat.ASM_TERRAIN_CLEAR,"anti-ship cruise clears coastal hills ahead");
+        check(CampaignCombat.skim(new Vec3(800,60,0),launch,63,100,63).y==65,"anti-ship terminal never aims below the sea surface");
         CompoundTag corrupt=node.save();corrupt.putInt("faction",999);boolean badNode=false;try{CampaignNode.load(corrupt);}catch(IllegalArgumentException expected){badNode=true;}check(badNode,"bad faction rejected before region lookup");
         CompoundTag brokenSave=d.save(new CompoundTag());ListTag brokenNodes=new ListTag();brokenNodes.add(corrupt);brokenSave.put("nodes",brokenNodes);var quarantine=CampaignSavedData.load(brokenSave);check(quarantine.enabled==d.enabled&&quarantine.nodes.isEmpty()&&quarantine.unread.size()==1&&!quarantine.units.isEmpty(),"corrupt node row set aside without disabling");
         check(CampaignSavedData.load(quarantine.save(new CompoundTag())).unread.size()==1,"set-aside row written back");

@@ -76,7 +76,7 @@ public final class CampaignClient {
         }
         c.end();
         if(admin){
-            g.drawString(mc.font,"管理员视图：显示全部敌方单位",6,6,0xffff9ad5,true);
+            g.drawString(mc.font,"管理员视图：显示全部敌方虚拟单位（已刷成 VS 载具的不再标）",6,6,0xffff9ad5,true);
             for(Tag tag:state.getList("admin",10)){
                 CompoundTag u=(CompoundTag)tag;var p=CampaignUnit.vector(u,"p");int x=(int)(w*.5+(p.x/div-camX)*scale),y=(int)(h*.5+(p.z/div-camZ)*scale);if(x<0||x>=w||y<0||y>=h)continue;
                 int color=u.getBoolean("live")?0xffff7864:0xffff9ad5;g.fill(x-2,y-2,x+3,y+3,color);g.drawString(mc.font,name(u.getString("kind")),x+5,y-4,color,false);

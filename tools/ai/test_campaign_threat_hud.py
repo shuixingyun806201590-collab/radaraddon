@@ -133,7 +133,7 @@ def main():
     bases = (SRC / "CampaignBases.java").read_text(encoding="utf-8")
     check("private static void coastal(" in bases and 'else if(n.coastal()&&CampaignIntel.airborne(l,p))reason=' in bases and "FleetRound.ONIKS" in bases, "coastal launchers fire P-800 only at surface player vehicles")
     comb2 = (SRC / "CampaignCombat.java").read_text(encoding="utf-8")
-    check("antiShipAim(l,d,s,e,d.clock%10==0?CampaignBases.track(l,d,node,s.target):null,ship,actual)" in comb2 and "FleetRound.of(e)!=FleetRound.ONIKS){" in comb2, "anti-ship rounds: INS to last known + own seeker, sea skim, not cut off when the radar goes dark")
+    check("antiShipAim(l,d,s,e,d.clock%10==0?CampaignBases.track(l,d,node,s.target):null,ship,hullPoint(l,ship,actual))" in comb2 and "FleetRound.of(e)!=FleetRound.ONIKS){" in comb2, "anti-ship rounds: INS to last known + own seeker, sea skim, not cut off when the radar goes dark")
     check('"COASTAL"' in (SRC / "CampaignRuntime.java").read_text(encoding="utf-8") and "nearSea(" in (SRC / "CampaignTerrain.java").read_text(encoding="utf-8"), "coastal nodes only on the coast; fall back to PAC")
     intel3 = (SRC / "CampaignIntel.java").read_text(encoding="utf-8")
     check("range*range||!armed(l,p))" not in intel3 and "public static boolean exempt(" in intel3, "detection no longer depends on the player's loadout scan; creative exempt unless engage_creative")
@@ -216,6 +216,9 @@ def main():
     check(arm.count("if (!EmitterWatch.isRadiating(sl, e.pos())) continue;") == 2, "ARM seeker never (re)acquires a destroyed/silent emitter left in the index")
     check("PRESENCE_GIVE_UP" in rd("CampaignBodies.java") and "spawnWhy" in rd("CampaignDebug.java"), "stuck hulls release their slot; debug shows why spawning waits")
     check("LOCK_MEMORY=100" in rd("CampaignBases.java") and "d.clock-n.lockSeen<=LOCK_MEMORY" in rd("CampaignBases.java") and "已锁定，未发射：" in rd("CampaignBases.java"), "a brief track gap keeps the lock timer; debug says why a ready coastal lock is not firing")
+    check("static Vec3 hullPoint(" in rd("CampaignCombat.java") and "ASM_FUSE=1.5" in rd("CampaignCombat.java") and "never aim into the water" in rd("CampaignCombat.java"), "anti-ship terminal aims at the hull above the waterline, contact fuze (no bursts 40 m short in the sea)")
+    check("SALVO_GAP=20" in rd("CampaignBases.java"), "the node's launchers fire 1 s apart")
+    check("if(mobile&&cu!=null&&cu.live())return;" in rd("CampaignIntel.java") and "||u.live())continue;   // fixed" in rd("CampaignIntel.java"), "map markers of a unit disappear once it is a real VS vehicle")
     print(("FAIL %d" % len(FAILS)) if FAILS else "PASS campaign threat hud")
     return 1 if FAILS else 0
 
