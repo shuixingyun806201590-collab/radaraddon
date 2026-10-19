@@ -219,6 +219,8 @@ def main():
     check("static Vec3 hullPoint(" in rd("CampaignCombat.java") and "ASM_FUSE=1.5" in rd("CampaignCombat.java") and "never aim into the water" in rd("CampaignCombat.java"), "anti-ship terminal aims at the hull above the waterline, contact fuze (no bursts 40 m short in the sea)")
     check("SALVO_GAP=20" in rd("CampaignBases.java"), "the node's launchers fire 1 s apart")
     check("if(mobile&&cu!=null&&cu.live())return;" in rd("CampaignIntel.java") and "||u.live())continue;   // fixed" in rd("CampaignIntel.java"), "map markers of a unit disappear once it is a real VS vehicle")
+    check("n.coastal()&&n.battleStart>=0&&d.clock>n.battleStart&&d.clock%(reload*2)==0" in rd("CampaignRuntime.java"), "coastal launchers reload during battle too")
+    check("u.airFloor=Math.max(" in rd("CampaignTerrain.java"), "virtual aircraft over unloaded chunks no longer wait forever for the height cache")
     print(("FAIL %d" % len(FAILS)) if FAILS else "PASS campaign threat hud")
     return 1 if FAILS else 0
 

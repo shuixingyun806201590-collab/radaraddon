@@ -50,8 +50,18 @@ public final class CampaignTerrain {
         if(c!=null){double floor=c.getHeight(Heightmap.Types.WORLD_SURFACE,b.getX()&15,b.getZ()&15)+24;if(p.y<=floor){u.vel=new Vec3(u.vel.x*.9,Math.max(8,u.vel.y),u.vel.z*.9);u.pos=u.pos.add(0,.4,0);return false;}return true;}
         // High altitude patrols may use cached generator heights; this is not a weapon collision verdict.
         var sample=com.yourname.radaraddon.munition.terrain.AmmoBaseHeightService.lookup(l,b.getX()>>4,b.getZ()>>4);
-        if(sample==null){com.yourname.radaraddon.munition.terrain.AmmoBaseHeightService.offer(l,b.getX()>>4,b.getZ()>>4);return false;}
-        if(p.y<=sample.maxHeight()+48){u.vel=new Vec3(u.vel.x*.9,Math.max(8,u.vel.y),u.vel.z*.9);u.pos=u.pos.add(0,.4,0);return false;}return true;
+        double ceiling;
+        if(sample!=null)ceiling=sample.maxHeight();
+        else{
+            // No cached height yet (busy/unsupported service): the aircraft used to wait in place forever (terrain_wait). Probe the generator once a second instead.
+            com.yourname.radaraddon.munition.terrain.AmmoBaseHeightService.offer(l,b.getX()>>4,b.getZ()>>4);
+            long now=l.getGameTime();
+            if(now-u.seaCheckAt>=20){u.seaCheckAt=now;Vec3 ahead=u.vel.lengthSqr()<1e-6?p:p.add(u.vel.normalize().scale(60));
+                u.airFloor=Math.max(l.getChunkSource().getGenerator().getBaseHeight(b.getX(),b.getZ(),Heightmap.Types.WORLD_SURFACE_WG,l,l.getChunkSource().randomState()),
+                    l.getChunkSource().getGenerator().getBaseHeight((int)Math.floor(ahead.x),(int)Math.floor(ahead.z),Heightmap.Types.WORLD_SURFACE_WG,l,l.getChunkSource().randomState()));}
+            ceiling=u.airFloor;
+        }
+        if(p.y<=ceiling+48){u.vel=new Vec3(u.vel.x*.9,Math.max(8,u.vel.y),u.vel.z*.9);u.pos=u.pos.add(0,.4,0);return false;}return true;
     }
     /** 地表没有水（海床高度 = 地表高度）：沼泽、浅滩、河湖不算干地。已加载区块读高度图，未加载读生成器。 */
     public static boolean dry(ServerLevel l,double x,double z){

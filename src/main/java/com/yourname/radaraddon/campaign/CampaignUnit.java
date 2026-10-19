@@ -35,6 +35,8 @@ public final class CampaignUnit {
     public long seaCheckAt=-1000;public boolean seaOk;
     /** 战役在替 TAOV 原生空战 AI 驾驶（已静音），放手时要恢复（不存档）。 */
     public boolean taovMuted;
+    /** 虚拟飞机在未加载区块上空的地表高度（生成器探测缓存，不存档）。 */
+    public double airFloor;
     public CompoundTag pending=new CompoundTag();
     public final Map<UUID,Double> damage=new LinkedHashMap<>();
     public CampaignUnit(UUID id,long contact,int node,int faction,CampaignKind kind,Vec3 pos){
