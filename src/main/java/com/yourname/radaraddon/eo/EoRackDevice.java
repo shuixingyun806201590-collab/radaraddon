@@ -105,6 +105,12 @@ public final class EoRackDevice extends LaserTargetingPodBlockEntity {
         double length=Math.hypot(yaw-headYaw,pitch-headPitch),scale=length>maxDegrees?maxDegrees/length:1;
         setLook(headYaw+(float)((yaw-headYaw)*scale),headPitch+(float)((pitch-headPitch)*scale));
     }
+    /** Seeker-head view releases optical contexts only (never lasers): same rule as {@link #tryFireSelectedRack}. */
+    @Override public boolean eoFireReady(ServerLevel server) {
+        var slot = slot(); if (slot == null || !slot.loaded() || MunitionLoad.denyReason(server,worldPosition,slot)!=null) return false;
+        WeaponLaunchContext context = eo().launchContext(server.getGameTime());
+        return context!=null&&context.mode()!=WeaponSeekerMode.LASER&&LaserPodRackScan.supportsOpticalMode(slot.kind(),context.mode());
+    }
     @Override public String tryFireSelectedRack(ServerPlayer player) {
         if (!(level instanceof ServerLevel server) || !player.getUUID().equals(viewer) || !eoCanUse(player)) return "§c导引头会话无效";
         if (lastFire != Long.MIN_VALUE && server.getGameTime()-lastFire<8) return "§7发射冷却中";

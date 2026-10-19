@@ -18,7 +18,7 @@ import org.apache.logging.log4j.Logger;
 
 public class RadarAddonNetwork {
    private static final Logger LOGGER = LogManager.getLogger();
-	private static final String PROTOCOL_VERSION = "360";
+	private static final String PROTOCOL_VERSION = "361";
 	public static String protocol() { return PROTOCOL_VERSION; }
    public static final SimpleChannel INSTANCE = NetworkRegistry.newSimpleChannel(
       new ResourceLocation("radaraddon", "main"), () -> PROTOCOL_VERSION, PROTOCOL_VERSION::equals, PROTOCOL_VERSION::equals
@@ -191,13 +191,9 @@ public class RadarAddonNetwork {
       INSTANCE.registerMessage(id++, EnterLaserPodPacket.class, EnterLaserPodPacket::encode, EnterLaserPodPacket::decode, EnterLaserPodPacket::handle);
       INSTANCE.registerMessage(id++, ExitLaserPodPacket.class, ExitLaserPodPacket::encode, ExitLaserPodPacket::decode, ExitLaserPodPacket::handle);
       INSTANCE.registerMessage(id++, LaserPodSyncPacket.class, LaserPodSyncPacket::encode, LaserPodSyncPacket::decode, LaserPodSyncPacket::handle);
-      INSTANCE.registerMessage(id++, LaserPodAimPacket.class, LaserPodAimPacket::encode, LaserPodAimPacket::decode, LaserPodAimPacket::handle);
-      INSTANCE.registerMessage(id++, LaserPodLockPacket.class, LaserPodLockPacket::encode, LaserPodLockPacket::decode, LaserPodLockPacket::handle);
-      INSTANCE.registerMessage(id++, LaserPodLasePacket.class, LaserPodLasePacket::encode, LaserPodLasePacket::decode, LaserPodLasePacket::handle);
       INSTANCE.registerMessage(
          id++, RequestEnterLaserPodPacket.class, RequestEnterLaserPodPacket::encode, RequestEnterLaserPodPacket::decode, RequestEnterLaserPodPacket::handle
       );
-      INSTANCE.registerMessage(id++, LaserPodFirePacket.class, LaserPodFirePacket::encode, LaserPodFirePacket::decode, LaserPodFirePacket::handle);
       INSTANCE.registerMessage(
          id++, LaserPodSelectRackPacket.class, LaserPodSelectRackPacket::encode, LaserPodSelectRackPacket::decode, LaserPodSelectRackPacket::handle
       );
@@ -209,9 +205,6 @@ public class RadarAddonNetwork {
       );
       INSTANCE.registerMessage(
          id++, LaserPodMunitionSpawnPacket.class, LaserPodMunitionSpawnPacket::encode, LaserPodMunitionSpawnPacket::decode, LaserPodMunitionSpawnPacket::handle
-      );
-      INSTANCE.registerMessage(
-         id++, MissileManualSteerPacket.class, MissileManualSteerPacket::encode, MissileManualSteerPacket::decode, MissileManualSteerPacket::handle
       );
       INSTANCE.registerMessage(
          id++, BindSensorDisplayPacket.class, BindSensorDisplayPacket::encode, BindSensorDisplayPacket::decode, BindSensorDisplayPacket::handle

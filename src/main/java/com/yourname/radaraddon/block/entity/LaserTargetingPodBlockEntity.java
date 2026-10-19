@@ -6,19 +6,12 @@ import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.LaserPodRackFire;
 import com.yourname.radaraddon.LaserPodRackScan;
 import com.yourname.radaraddon.LaserPodRegistry;
-import com.yourname.radaraddon.IffRegistry;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.airborne.PendingPgBind;
 import com.yourname.radaraddon.block.ElectroOpticalPod2Block;
 import com.yourname.radaraddon.block.LaserTargetingPodBlock;
-import com.yourname.radaraddon.bread.entity.Laserpoint4Entity;
-import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities;
-import com.yourname.radaraddon.bread.procedures.RackVsLaunch;
-import com.yourname.radaraddon.guidance.LaserIlluminationIndex;
-import com.yourname.radaraddon.guidance.LaserIlluminationSnap;
 import com.yourname.radaraddon.guidance.LaserSpotGuidance;
 import com.yourname.radaraddon.network.ExitLaserPodPacket;
-import com.yourname.radaraddon.network.FcrWeaponActionPacket;
 import com.yourname.radaraddon.network.LaserPodMunitionSpawnPacket;
 import com.yourname.radaraddon.network.LaserPodRackEntry;
 import com.yourname.radaraddon.network.LaserPodRackSyncPacket;
@@ -26,14 +19,12 @@ import com.yourname.radaraddon.network.LaserPodSyncPacket;
 import com.yourname.radaraddon.network.RadarAddonNetwork;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VsShipCache;
-import com.yourname.radaraddon.vs2.WorldShipRayClip;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
-import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
@@ -50,7 +41,8 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * 激光瞄准吊舱 BE：占用、瞄准、锁定 VS 舰、服务端激光光斑。
+ * 激光瞄准吊舱 BE：占用、瞄准与挂架选择；跟踪/照射/发射合同全部由 {@link EoStationRuntime} 决定（EO-R1）。
+ * 激光只发布到 OpticalLaserSources；非光电弹在生成瞬间按发射作用域绑定（锁舰 / GPS / 照射源），从不搜附近实体。
  */
 public class LaserTargetingPodBlockEntity extends BlockEntity {
 
@@ -100,9 +92,6 @@ public class LaserTargetingPodBlockEntity extends BlockEntity {
     private long lastExitTime = 0;
     private static final long EXIT_COOLDOWN_MS = 250;
 
-    @Nullable
-    private UUID spotEntityId = null;
-
     private Vec3 aimPoint = Vec3.ZERO;
     private double aimRange = 0;
     private int selectedRackSlot = 0;
@@ -137,9 +126,6 @@ public class LaserTargetingPodBlockEntity extends BlockEntity {
     public long getLockedShipId() { return lockedShipId; }
     public boolean isLasing() { return lasing; }
     public Vec3 getAimPoint() { return aimPoint; }
-    @Nullable
-    public UUID getSpotId() { return spotEntityId; }
-
     public BlockPos bindIndexPos() {
         if (currentUser != null) {
             BlockPos st = com.yourname.radaraddon.wingman.WingmanPilotIndex.stationOf(currentUser);
@@ -153,28 +139,6 @@ public class LaserTargetingPodBlockEntity extends BlockEntity {
         this.aimRange = range;
     }
 
-    public void tickLaserSpot(ServerLevel sl) {
-        ensureSpot(sl);
-    }
-
-    public void publishIlluminationAt(ServerLevel sl, BlockPos indexPos, Vec3 operator, long ownerId) {
-        publishIlluminationAt(sl, indexPos, operator, ownerId, -1);
-    }
-
-    public void publishIlluminationAt(ServerLevel sl, BlockPos indexPos, Vec3 operator, long ownerId, int iffOverride) {
-        if (sl == null || indexPos == null || !VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return;
-        if (!lasing || aimPoint == null || aimRange <= 0.5) {
-            LaserIlluminationIndex.removePod(sl, indexPos);
-            return;
-        }
-        Object host = VS2ReflectionHelper.getShipManagingPos(sl, indexPos);
-        long hostId = host != null ? VS2ReflectionHelper.getShipId(host) : 0L;
-        int iff = iffOverride >= 0 ? IffRegistry.clamp(iffOverride)
-                : (hostId != 0L ? IffRegistry.get(sl, hostId) : 0);
-        Vec3 op = operator != null ? operator : VsShipCache.getBlockWorldPos(sl, indexPos);
-        LaserIlluminationIndex.putPod(sl, indexPos, new LaserIlluminationSnap(
-                LaserIlluminationSnap.POD, 2, iff, aimPoint, op, currentUser, indexPos, ownerId));
-    }
     public double getAimRange() { return aimRange; }
     public int getShiftX() { return shiftX; }
     public int getShiftY() { return shiftY; }
@@ -228,52 +192,16 @@ public class LaserTargetingPodBlockEntity extends BlockEntity {
         setChanged();
     }
 
+    /** 僚机指令把锁舰写到挂载吊舱上（显示用）；吊舱发射时的锁舰只取 EO 跟踪的真实观测。 */
     public void setLockedShipId(long id) {
         this.lockedShipId = id;
         setChanged();
         sync();
-        refreshPaintRegistry();
-        // 解锁不再关掉 L：线控与锁定彼此独立
-        if (id == 0L && !lasing) {
-            discardSpot();
-        }
-    }
-
-    public void setLasing(boolean on) {
-        if (this.lasing == on) return;
-        this.lasing = on;
-        setChanged();
-        sync();
-        refreshPaintRegistry();
-        if (level instanceof ServerLevel sl) {
-            if (on) {
-                updateAim(sl, getBlockState());
-                ensureSpot(sl);
-                publishIllumination(sl);
-            } else {
-                discardSpot();
-                LaserIlluminationIndex.removePod(sl, worldPosition);
-            }
-        }
-    }
-
-    /** 仅「激光+锁定」时登记 VS 交接；纯线控 LGB 只追 Laserpoint。 */
-    private void refreshPaintRegistry() {
-        if (eo.hasSession()) return;
-        if (!(level instanceof ServerLevel sl)) return;
-        if (lasing && lockedShipId != 0L) {
-            LaserPodRegistry.register(sl, worldPosition, lockedShipId);
-        } else {
-            LaserPodRegistry.unregister(sl, worldPosition);
-        }
     }
 
     public void onBlockRemoved() {
         if (level instanceof ServerLevel sl) {
             EoStations.remove(sl,this);
-            LaserPodRegistry.unregister(sl, worldPosition);
-            LaserIlluminationIndex.removePod(sl, worldPosition);
-            discardSpot();
             kickUser();
         }
     }
@@ -414,66 +342,37 @@ public class LaserTargetingPodBlockEntity extends BlockEntity {
             refreshRackCache(); syncRacksToUser();
             return "§a" + context.mode().name() + " " + ammoLabel(kind) + " 已发射";
         }
-        boolean rocketKind = LaserPodRackScan.isRocketKind(kind);
-        boolean dualAtgm = LaserPodRackScan.isAtgmDualKind(kind);
-        boolean laserKind = LaserPodRackScan.isLaserSeekerKind(kind)
-                || (LaserPodRackScan.isDualModeBombKind(kind) && lasing)
-                || (dualAtgm && lasing);
-        boolean radarKind = LaserPodRackScan.isRadarSeekerKind(kind) && !(dualAtgm && lasing);
+        long now = sl.getGameTime();
+        long shipLock = eo.trackedShip(now);
+        boolean podLasing = eo.laserLive(sl, now);
+        boolean laserKind = laserKind(kind, podLasing);
+        boolean radarKind = radarKind(kind, podLasing);
         boolean gpsKind = EoOptics.isGpsCoordKind(kind) && !laserKind;
-        if (radarKind && lockedShipId == 0L && !rocketKind) {
-            return "§c请先 F 锁定目标后再射雷达制导武器";
-        }
-        if (laserKind && !lasing && !rocketKind) {
-            return "§c请先 L 开激光线控后再射激光弹";
-        }
-        if (!radarKind && !laserKind && !gpsKind && !lasing && lockedShipId == 0L && !rocketKind) {
-            return "§c请先 L 开激光或 F 锁定后再射";
-        }
-
-        updateAim(sl, getBlockState());
-        if (laserKind || lasing) {
-            ensureSpot(sl);
-        }
+        Vec3 gps = gpsKind ? eo.gpsPoint(now) : null;
+        String denial = nonOpticalDenial(kind, shipLock, podLasing, gps != null);
+        if (denial != null) return denial;
 
         LaserPodRackScan.invalidateCacheNear(worldPosition);
-        Entity munition = null;
+        Entity munition;
         boolean ok;
-        BlockPos bindPos = bindIndexPos();
-        if (laserKind) {
-            LaserSpotGuidance.beginBind(spotEntityId, bindPos);
-        }
+        boolean bindLaser = laserKind && podLasing;
+        // Spawn-time binding only (PendingPgBind / LaserSpotGuidance windows are read by the entity-join hook).
+        if (bindLaser) LaserSpotGuidance.beginBind(eo.sourceId(), eo.laserCode(), eo.laserGroup(), bindIndexPos());
+        PendingPgBind.begin(gps, radarKind ? shipLock : 0L);
         try {
-            if (gpsKind) {
-                PendingPgBind.begin(aimPoint, 0L);
-                try {
-                    ok = fireAssembledOrWorld(sl, slot.pos());
-                    if (!ok) ok = LaserPodRackFire.fireDirect(sl, slot.pos());
-                    munition = findNearbyMunition(sl, slot.pos());
-                } finally {
-                    PendingPgBind.end();
-                }
-            } else {
-                ok = fireAssembledOrWorld(sl, slot.pos());
-                if (!ok) ok = LaserPodRackFire.fireDirect(sl, slot.pos());
-            }
+            ok = fireAssembledOrWorld(sl, slot.pos());
+            if (!ok) ok = LaserPodRackFire.fireDirect(sl, slot.pos());
+            munition = bindLaser ? LaserSpotGuidance.lastBound() : PendingPgBind.spawned();
         } finally {
-            if (laserKind) LaserSpotGuidance.endBind();
+            PendingPgBind.end();
+            if (bindLaser) LaserSpotGuidance.endBind();
         }
         if (!ok) {
             return "§c发射失败";
         }
-        lastFireGameTime = sl.getGameTime();
+        lastFireGameTime = now;
         RadarAddonMod.LOGGER.info("[LaserPod] fire rack={} slot={} kind={} lock={} lase={} gps={}",
-                slot.pos(), selectedRackSlot, kind, lockedShipId, lasing, gpsKind);
-
-        if (radarKind && lockedShipId != 0L) {
-            player.getPersistentData().putLong("locked_ship", lockedShipId);
-            tagRadarSoon(sl, slot.pos(), lockedShipId);
-            if (munition == null) munition = findNearbyMunition(sl, slot.pos());
-        } else if (laserKind) {
-            munition = tagLaserSoon(sl, slot.pos(), spotEntityId, munition, bindPos);
-        }
+                slot.pos(), selectedRackSlot, kind, shipLock, podLasing, gpsKind);
         notifyMunitionSpawn(munition);
 
         refreshRackCache();
@@ -482,13 +381,49 @@ public class LaserTargetingPodBlockEntity extends BlockEntity {
         if (gpsKind) {
             return "§aGPS " + ammo + " #" + (selectedRackSlot + 1) + " → 落点";
         }
-        if (radarKind && lockedShipId != 0L) {
-            return "§a雷达制导 " + ammo + " #" + (selectedRackSlot + 1) + " → #" + lockedShipId;
+        if (radarKind) {
+            return "§a雷达制导 " + ammo + " #" + (selectedRackSlot + 1) + " → #" + shipLock;
         }
-        if (lasing) {
-            return "§a线控 " + ammo + " #" + (selectedRackSlot + 1) + "（追准星光斑）";
+        if (bindLaser) {
+            return "§a激光 " + ammo + " #" + (selectedRackSlot + 1) + "（编码 " + eo.laserCode() + "）";
         }
-        return "§a锁定制导 " + ammo + " #" + (selectedRackSlot + 1);
+        return "§a已发射 " + ammo + " #" + (selectedRackSlot + 1);
+    }
+
+    private static boolean laserKind(byte kind, boolean podLasing) {
+        return LaserPodRackScan.isLaserSeekerKind(kind)
+                || (LaserPodRackScan.isDualModeBombKind(kind) && podLasing)
+                || (LaserPodRackScan.isAtgmDualKind(kind) && podLasing);
+    }
+    private static boolean radarKind(byte kind, boolean podLasing) {
+        return LaserPodRackScan.isRadarSeekerKind(kind) && !(LaserPodRackScan.isAtgmDualKind(kind) && podLasing);
+    }
+    /** Release rule for non-optical racks fired from the pod (null = may release). Shared by the release and the HUD flag. */
+    static String nonOpticalDenial(byte kind, long shipLock, boolean podLasing, boolean hasGps) {
+        boolean rocketKind = LaserPodRackScan.isRocketKind(kind);
+        boolean laserKind = laserKind(kind, podLasing);
+        boolean radarKind = radarKind(kind, podLasing);
+        boolean gpsKind = EoOptics.isGpsCoordKind(kind) && !laserKind;
+        if (radarKind && shipLock == 0L && !rocketKind) return "§c请先 F 跟踪一艘船再射雷达制导武器";
+        if (laserKind && !podLasing && !rocketKind) return "§c请先 L 开激光照射再射激光弹";
+        if (!radarKind && !laserKind && !gpsKind && !podLasing && shipLock == 0L && !rocketKind) return "§c请先 L 开激光或 F 跟踪后再射";
+        if (gpsKind && !hasGps) return "§c需要明确 GPS 地点（M 装定，或 F 跟踪）";
+        return null;
+    }
+    /** Server verdict for the HUD "RDY" lamp: exactly what {@link #tryFireSelectedRack} would accept now (minus cooldown). */
+    public boolean eoFireReady(ServerLevel sl) {
+        if (cachedRacks.isEmpty() || selectedRackSlot < 0 || selectedRackSlot >= cachedRacks.size()) return false;
+        LaserPodRackScan.Slot slot = cachedRacks.get(selectedRackSlot);
+        if (!slot.loaded() || com.yourname.radaraddon.munition.MunitionLoad.denyReason(sl, slot.pos(), slot) != null) return false;
+        long now = sl.getGameTime();
+        byte kind = slot.kind();
+        if (LaserPodRackScan.isOpticalSeekerKind(kind)) {
+            WeaponLaunchContext context = eo.launchContext(now);
+            return context != null && LaserPodRackScan.supportsOpticalMode(kind, context.mode());
+        }
+        boolean podLasing = eo.laserLive(sl, now);
+        boolean gpsKind = EoOptics.isGpsCoordKind(kind) && !laserKind(kind, podLasing);
+        return nonOpticalDenial(kind, eo.trackedShip(now), podLasing, !gpsKind || eo.gpsPoint(now) != null) == null;
     }
 
     private boolean fireAssembledOrWorld(ServerLevel sl, BlockPos rackPos) {
@@ -514,69 +449,6 @@ public class LaserTargetingPodBlockEntity extends BlockEntity {
         if (sp != null) {
             RadarAddonNetwork.sendToClient(sp, new LaserPodMunitionSpawnPacket(munition.getId(), munition.getUUID()));
         }
-    }
-
-    private void tagRadarSoon(ServerLevel sl, BlockPos rackPos, long shipId) {
-        Runnable tag = () -> FcrWeaponActionPacket.tagNearby(sl, rackPos, shipId);
-        tag.run();
-        int t = sl.getServer().getTickCount();
-        sl.getServer().tell(new TickTask(t + 1, tag));
-        sl.getServer().tell(new TickTask(t + 2, tag));
-    }
-
-    @Nullable
-    private Entity tagLaserSoon(ServerLevel sl, BlockPos rackPos, UUID spotId, @Nullable Entity already) {
-        return tagLaserSoon(sl, rackPos, spotId, already, bindIndexPos());
-    }
-
-    @Nullable
-    private Entity tagLaserSoon(ServerLevel sl, BlockPos rackPos, UUID spotId, @Nullable Entity already, BlockPos bindPos) {
-        BlockPos key = bindPos != null ? bindPos : worldPosition;
-        Entity first = already != null ? already : findNearbyMunition(sl, rackPos);
-        if (first != null) {
-            LaserSpotGuidance.tagFromPod(first, spotId, key);
-            final UUID id = first.getUUID();
-            Runnable retry = () -> {
-                Entity e = sl.getEntity(id);
-                if (e == null || !e.isAlive()) e = findNearbyMunition(sl, rackPos);
-                if (e != null) LaserSpotGuidance.tagFromPod(e, spotId, key);
-            };
-            int t = sl.getServer().getTickCount();
-            sl.getServer().tell(new TickTask(t + 1, retry));
-            sl.getServer().tell(new TickTask(t + 2, retry));
-            return first;
-        }
-        Runnable delayed = () -> {
-            Entity e = findNearbyMunition(sl, rackPos);
-            if (e != null) {
-                LaserSpotGuidance.tagFromPod(e, spotId, key);
-                notifyMunitionSpawn(e);
-            }
-        };
-        int t = sl.getServer().getTickCount();
-        sl.getServer().tell(new TickTask(t + 1, delayed));
-        sl.getServer().tell(new TickTask(t + 2, delayed));
-        return null;
-    }
-
-    @Nullable
-    private static Entity findNearbyMunition(ServerLevel sl, BlockPos rackPos) {
-        Vec3 rackW = RackVsLaunch.rackWorldCenter(sl, rackPos);
-        AABB box = new AABB(rackW, rackW).inflate(16.0);
-        Entity best = null;
-        double bestD = Double.MAX_VALUE;
-        for (Entity e : sl.getEntities((Entity) null, box, ent -> ent != null && ent.isAlive())) {
-            String n = e.getType().toShortString().toLowerCase();
-            if (!(n.contains("missile") || n.contains("tanshe") || n.contains("jdam")
-                    || n.contains("cruise") || n.contains("agm") || n.contains("bomb")
-                    || n.contains("arm") || n.contains("rocket"))) continue;
-            double d = e.distanceToSqr(rackW);
-            if (d < bestD) {
-                bestD = d;
-                best = e;
-            }
-        }
-        return best;
     }
 
     public boolean eoCanUse(ServerPlayer user) { return isUserInRange(user); }
@@ -605,45 +477,6 @@ public class LaserTargetingPodBlockEntity extends BlockEntity {
             userShip = VS2ReflectionHelper.getShipManagingPos(sl, BlockPos.containing(user.getVehicle().position()));
         }
         return userShip != null && VS2ReflectionHelper.getShipId(userShip) == podId;
-    }
-
-    private void updateAim(ServerLevel sl, BlockState state) {
-        Vec3 center = VsShipCache.getBlockWorldPos(sl, worldPosition);
-        Vec3 look = computeLookDir(state);
-        Vec3 tip = tipWorld(sl, state, center, look);
-
-        // 无人占用且未开激光：不要每 tick 打超远射线
-        if (!lasing && currentUser == null) {
-            aimPoint = tip.add(look.scale(Math.min(MAX_LASE_RANGE, 80)));
-            aimRange = tip.distanceTo(aimPoint);
-            return;
-        }
-
-        Vec3 end = tip.add(look.scale(MAX_LASE_RANGE));
-        long skipShip = 0L;
-        Object own = VS2ReflectionHelper.getShipManagingPos(sl, worldPosition);
-        if (own != null) skipShip = VS2ReflectionHelper.getShipId(own);
-        // 必须打到船坞体素，不能停在目标船世界 AABB 空面上（炸弹会在盒边晃）
-        aimPoint = WorldShipRayClip.hitOrEnd(sl, tip, end, skipShip);
-        aimRange = tip.distanceTo(aimPoint);
-    }
-
-    /** P2：本舰光电吊舱开 L 时登记联合照射。禁止内部类。 */
-    private void publishIllumination(ServerLevel sl) {
-        if (sl == null || !VS2ReflectionHelper.isLiveMinecraftLevel(sl)) {
-            if (sl != null) LaserIlluminationIndex.removePod(sl, worldPosition);
-            return;
-        }
-        if (!lasing || aimPoint == null || aimRange <= 0.5) {
-            LaserIlluminationIndex.removePod(sl, worldPosition);
-            return;
-        }
-        Object own = VS2ReflectionHelper.getShipManagingPos(sl, worldPosition);
-        long shipId = own != null ? VS2ReflectionHelper.getShipId(own) : 0L;
-        int iff = shipId != 0L ? IffRegistry.get(sl, shipId) : 0;
-        Vec3 op = VsShipCache.getBlockWorldPos(sl, worldPosition);
-        LaserIlluminationIndex.putPod(sl, worldPosition, new LaserIlluminationSnap(
-                LaserIlluminationSnap.POD, 2, iff, aimPoint, op, null, worldPosition, shipId));
     }
 
     /** II 型镜头在光学头前方；旧吊舱沿瞄准短推出。锁舰不再覆盖该落点。 */
@@ -714,10 +547,9 @@ public class LaserTargetingPodBlockEntity extends BlockEntity {
         eoSetObservation(p.aim(),p.range(),p.ship(),p.laser());
     }
     public void eoPublishObservation() {
-        // One publication per measurement, without destroying/recreating a spot during intermediate states.
+        // The laser itself is published by EoStationRuntime to OpticalLaserSources; here only the visible sparkle and pose.
         if(level instanceof ServerLevel sl){
-            if(lasing){ensureSpot(sl);publishIllumination(sl);}
-            else {discardSpot();LaserIlluminationIndex.removePod(sl,worldPosition);}
+            if(lasing)laserSparkle(sl);
             com.yourname.radaraddon.eo.net.EoNetwork.observe(sl,new com.yourname.radaraddon.eo.net.EoPosePacket(
                     sl.dimension().location(),worldPosition,sl.getGameTime(),yawOffset,pitchOffset,zoom,aimPoint,aimRange,lockedShipId,lasing));
         }
@@ -726,51 +558,20 @@ public class LaserTargetingPodBlockEntity extends BlockEntity {
         super.onLoad();if(level instanceof ServerLevel sl)EoStations.touch(sl,this);
     }
     @Override public void setRemoved() {
-        if(level instanceof ServerLevel sl){EoStations.remove(sl,this);LaserIlluminationIndex.removePod(sl,worldPosition);discardSpot();}
+        if(level instanceof ServerLevel sl)EoStations.remove(sl,this);
         super.setRemoved();
     }
 
-    private void ensureSpot(ServerLevel sl) {
-        if (aimPoint == null || aimRange <= 0.5 || aimRange > MAX_LASE_RANGE) {
-            discardSpot();
-            return;
-        }
-        Entity existing = spotEntityId == null ? null : sl.getEntity(spotEntityId);
-        if (existing == null || !existing.isAlive()) {
-            Laserpoint4Entity spot = new Laserpoint4Entity(MianbaosModernwarfareModEntities.LASERPOINT_4.get(), sl);
-            spot.moveTo(aimPoint.x, aimPoint.y, aimPoint.z, 0, 0);
-            spot.setNoGravity(true);
-            spot.setInvisible(true);
-            spot.setSilent(true);
-            spot.setInvulnerable(true);
-            spot.setPersistenceRequired();
-            spot.getPersistentData().putBoolean("radaraddon_server_spot", true);
-            spot.getPersistentData().putLong("radaraddon_pod_ship", lockedShipId);
-            sl.addFreshEntity(spot);
-            spotEntityId = spot.getUUID();
-        } else {
-            existing.moveTo(aimPoint.x, aimPoint.y, aimPoint.z, 0, 0);
-            existing.setInvulnerable(true);
-            existing.getPersistentData().putBoolean("radaraddon_server_spot", true);
-            existing.getPersistentData().putLong("radaraddon_pod_ship", lockedShipId);
-        }
-        // 红激光落点（REDLASER + 红尘光晕）
-        if (sl.getGameTime() % 2 == 0) {
-            sl.sendParticles(
-                    com.yourname.radaraddon.bread.init.MianbaosModernwarfareModParticleTypes.REDLASER.get(),
-                    aimPoint.x, aimPoint.y + 0.15, aimPoint.z, 2, 0.04, 0.04, 0.04, 0.0);
-            sl.sendParticles(
-                    new net.minecraft.core.particles.DustParticleOptions(
-                            new org.joml.Vector3f(1.0f, 0.12f, 0.08f), 1.15f),
-                    aimPoint.x, aimPoint.y + 0.05, aimPoint.z, 3, 0.12, 0.04, 0.12, 0.0);
-        }
-    }
-
-    private void discardSpot() {
-        if (spotEntityId == null || !(level instanceof ServerLevel sl)) return;
-        Entity e = sl.getEntity(spotEntityId);
-        if (e != null) e.discard();
-        spotEntityId = null;
+    /** 落点红光（只是粒子，没有实体；导引只读 OpticalLaserSources）。 */
+    private void laserSparkle(ServerLevel sl) {
+        if (aimPoint == null || aimRange <= 0.5 || aimRange > MAX_LASE_RANGE || sl.getGameTime() % 2 != 0) return;
+        sl.sendParticles(
+                com.yourname.radaraddon.bread.init.MianbaosModernwarfareModParticleTypes.REDLASER.get(),
+                aimPoint.x, aimPoint.y + 0.15, aimPoint.z, 2, 0.04, 0.04, 0.04, 0.0);
+        sl.sendParticles(
+                new net.minecraft.core.particles.DustParticleOptions(
+                        new org.joml.Vector3f(1.0f, 0.12f, 0.08f), 1.15f),
+                aimPoint.x, aimPoint.y + 0.05, aimPoint.z, 3, 0.12, 0.04, 0.12, 0.0);
     }
 
     private void sync() {

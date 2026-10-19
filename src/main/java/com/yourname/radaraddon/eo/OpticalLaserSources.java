@@ -25,6 +25,17 @@ public final class OpticalLaserSources {
         return sources.values().stream().filter(s -> s.group() == group && get(level,s.sourceId(),code) != null)
                 .sorted(Comparator.comparing(s -> s.sourceId().toString())).limit(32).toList();
     }
+    /** Live EO station spots (pods / wingman stations), any code; legacy laser consumers read pods only through this. */
+    public static List<OpticalLaserSpot> liveStations(ServerLevel level) {
+        Map<UUID, OpticalLaserSpot> sources = WORLDS.get(level);
+        if (sources == null) return List.of();
+        long now = level.getGameTime();
+        return sources.values().stream().filter(s -> s.station() && now >= s.tick() && now - s.tick() <= 5).limit(64).toList();
+    }
+    /** The one matching rule for every laser consumer: same code and same cooperation group. */
+    public static boolean matches(OpticalLaserSpot spot, int code, int group) {
+        return spot != null && spot.code() == code && spot.group() == group;
+    }
     public static void remove(ServerLevel level, UUID source) {
         Map<UUID, OpticalLaserSpot> sources = WORLDS.get(level);
         if (sources != null) sources.remove(source);

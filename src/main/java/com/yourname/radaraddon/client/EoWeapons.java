@@ -29,11 +29,11 @@ public final class EoWeapons {
         RadarAddonNetwork.sendToServer(new LaserPodSelectRackPacket(podPos, s));
     }
 
-    public static boolean canFireSelected(List<LaserPodRackEntry> slots, int selected,
-                                          boolean lasing, long lockedShipId) {
-        if (slots == null || selected < 0 || selected >= slots.size()) return false;
-        LaserPodRackEntry e = slots.get(selected);
-        return EoOptics.canFire(e.loaded(), e.kind(), lasing, lockedShipId);
+    /** HUD ready lamp follows the server's verdict (EoStatePacket.fireReady), never a client-side lasing/lock guess. */
+    public static boolean canFireSelected(List<LaserPodRackEntry> slots, int selected) {
+        if (slots == null || selected < 0 || selected >= slots.size() || !slots.get(selected).loaded()) return false;
+        var state = com.yourname.radaraddon.client.eo.EoClientSession.state();
+        return state != null && state.fireReady;
     }
 
     public static double tofSpeedSelected(List<LaserPodRackEntry> slots, int selected) {

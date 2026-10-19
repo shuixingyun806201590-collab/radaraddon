@@ -22,6 +22,8 @@ public final class EoStatePacket {
     public final UUID selectedSource;
     /** Pod-designated GPS point for the next GPS round, or null. Since EO protocol 3. */
     public final Vec3 gps;
+    /** Server verdict that the selected weapon would release now (same rule as the release itself). Since EO protocol 6. */
+    public boolean fireReady;
     public EoStatePacket(BlockPos pos, UUID session, long seq, long tick, String track, boolean laser,
                          String weapon, String reason, Vec3 aim, OpticalTargetRef target,
                          int channel, int mode, int code, int group, UUID source, List<UUID> sources) {
@@ -44,6 +46,7 @@ public final class EoStatePacket {
         b.writeBoolean(p.selectedSource!=null);if(p.selectedSource!=null)b.writeUUID(p.selectedSource);
         b.writeVarInt(p.sources.size());for(UUID source:p.sources)b.writeUUID(source);
         b.writeBoolean(p.gps!=null);if(p.gps!=null){b.writeDouble(p.gps.x);b.writeDouble(p.gps.y);b.writeDouble(p.gps.z);}
+        b.writeBoolean(p.fireReady);
     }
     public static EoStatePacket decode(FriendlyByteBuf b) {
         BlockPos pos=b.readBlockPos();UUID session=b.readUUID();long seq=b.readLong(),tick=b.readLong();
@@ -53,7 +56,9 @@ public final class EoStatePacket {
         int count=b.readVarInt();if(count<0||count>32)throw new IllegalArgumentException("EO source count");
         List<UUID> sources=new ArrayList<>(count);for(int i=0;i<count;i++)sources.add(b.readUUID());
         Vec3 gps=b.readBoolean()?new Vec3(b.readDouble(),b.readDouble(),b.readDouble()):null;
-        return new EoStatePacket(pos,session,seq,tick,track,laser,weapon,reason,aim,target,channel,mode,code,group,source,sources,gps);
+        EoStatePacket p=new EoStatePacket(pos,session,seq,tick,track,laser,weapon,reason,aim,target,channel,mode,code,group,source,sources,gps);
+        p.fireReady=b.readBoolean();
+        return p;
     }
     public static void handle(EoStatePacket p,Supplier<NetworkEvent.Context> ctx) {
         ctx.get().enqueueWork(() -> SafeClientDispatch.run("com.yourname.radaraddon.client.eo.EoClientSession","receive",EoStatePacket.class,p));

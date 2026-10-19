@@ -124,7 +124,7 @@ public class CoordinateDesignatorBlockEntity extends BlockEntity implements Menu
             tag.putDouble("y_target", target.y);
             tag.putDouble("z_target", target.z);
             tag.putBoolean("\u5750\u6807\u6A21\u5F0F", true);
-            tag.putBoolean("\u9501\u5B9A\u6A21\u5F0D", false);
+            tag.putBoolean("\u9501\u5B9A\u6A21\u5F0F", false);
             be.setChanged();
             level.sendBlockUpdated(check, be.getBlockState(), be.getBlockState(), 3);
         }

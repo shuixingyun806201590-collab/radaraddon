@@ -92,8 +92,14 @@ stub(P+'eo/OpticalFlightNotifications', '''public class OpticalFlightNotificatio
 stub(P+'eo/OpticalVisibilityService', '''import net.minecraft.server.level.ServerLevel;import net.minecraft.world.phys.Vec3; public class OpticalVisibilityService {
  public static OpticalTargetRef acquired;public static boolean clear=true; public static int calls;public static Vec3 measured=new Vec3(0,0,100),velocity=new Vec3(2,0,0);
  public static OpticalObservation acquire(ServerLevel l,Vec3 o,Vec3 d,double range,OpticalChannel c,long skip){return observe(l,o,acquired,c,skip);}
+ public static final double MAX_RANGE=5000;
+ public static OpticalObservation acquire(ServerLevel l,Vec3 o,Vec3 d,double range,OpticalChannel c,long skip,OpticalSensorSpec spec){return observe(l,o,acquired,c,skip);}
+ public static OpticalObservation observe(ServerLevel l,Vec3 o,OpticalTargetRef r,OpticalChannel c,long skip,OpticalSensorSpec spec){return observe(l,o,r,c,skip);}
  public static OpticalObservation observe(ServerLevel l,Vec3 o,OpticalTargetRef r,OpticalChannel c,long skip){calls++;return new OpticalObservation(r,measured,velocity,l.getGameTime(),c,clear?1:0,new OpticalVisibilityResult(clear?OpticalVisibility.CLEAR:OpticalVisibility.BLOCKED,measured,clear?1:0,"fixture"));}
 }''')
+
+stub(P+'eo/OpticalTargets', '''public class OpticalTargets {public static net.minecraft.world.phys.Vec3 center;public static net.minecraft.world.phys.Vec3 bodyCenter(net.minecraft.server.level.ServerLevel l,OpticalTargetRef r){return center;}}''')
+stub(P+'IffRegistry', '''public class IffRegistry {public static java.util.Map<Long,Integer> codes=new java.util.HashMap<>();public static int get(net.minecraft.server.level.ServerLevel l,long ship){return codes.getOrDefault(ship,0);}}''')
 
 stub(P+'fleet/FleetRound', '''public enum FleetRound {KH38MT;public static FleetRound of(net.minecraft.world.entity.Entity e){return e.n.getBoolean("kh38")?KH38MT:null;}}''')
 
@@ -141,9 +147,7 @@ public class EoWeaponChecks {
   gpsData.putDouble("target_z",Double.NaN);check(!OpticalWeaponService.canLaunchAgm(l,other),"nonfinite saved GPS fails without consuming rack");
   var tvBlank=new WeaponLaunchContext(op,rack,WeaponSeekerMode.TV,null,null,Vec3.ZERO,l.time,null,1688,1);
   Entity tv=launch(l,rack,tvBlank);check(tv!=null,"TV can fire before target acquisition");
-  check(!OpticalWeaponService.retarget(l,tv.id,UUID.randomUUID(),context(l,WeaponSeekerMode.TV,op,null)),"TV operator authorization");
-  tv.n.putBoolean("missed",true);check(OpticalWeaponService.retarget(l,tv.id,op,context(l,WeaponSeekerMode.TV,op,null))&&tv.n.getBoolean("missed"),"TV retarget does not clear missed state");
-  check(!OpticalWeaponService.retarget(l,exact.id,op,context(l,WeaponSeekerMode.TV,op,null)),"non-TV cannot change mode in flight");
+  // EO-R1: the in-flight retarget API had no production caller and was deleted; TV rounds are flown via EoTvSessions only.
   OpticalLaserSources.publish(l,new OpticalLaserSpot(source,1688,0,Vec3.ZERO,new Vec3(0,0,100),visible.target(),l.time,op));
   Entity laser=launch(l,rack,context(l,WeaponSeekerMode.LASER,op,source));check(laser!=null,"explicit fresh laser source accepted");
   check(OpticalLaserSources.get(l,source,1111)==null,"laser code enforced");
@@ -250,7 +254,8 @@ def main():
     javac = shutil.which('javac') or r'C:\Program Files\BellSoft\LibericaJDK-17\bin\javac.exe'
     java = str(Path(javac).with_name('java.exe' if javac.endswith('.exe') else 'java'))
     production = ['WeaponSeekerMode','WeaponLaunchContext','OpticalLaunchScope','OpticalFlightState','OpticalWeaponService','OpticalSeekerAdapter',
-                  'OpticalTargetRef','OpticalTargetKind','OpticalChannel','OpticalObservation','OpticalVisibility','OpticalVisibilityResult','OpticalLaserSpot','OpticalLaserSources','OpticalTrack','OpticalTrackState','OpticalAiPending','OpticalAiLaunches']
+                  'OpticalTargetRef','OpticalTargetKind','OpticalChannel','OpticalObservation','OpticalVisibility','OpticalVisibilityResult','OpticalLaserSpot','OpticalLaserSources','OpticalTrack','OpticalTrackState','OpticalAiPending','OpticalAiLaunches',
+                  'OpticalTuning','OpticalRayBudget','OpticalSensorSpec','OpticalEnvironment']
     with tempfile.TemporaryDirectory(prefix='eo-weapons-') as directory:
         out = Path(directory)
         for name, text in S.items():

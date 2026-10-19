@@ -518,8 +518,7 @@ public final class LaserPodHudRenderer {
             List<LaserPodRackEntry> slots = LaserPodClientController.getRackSlots();
             int sel = LaserPodClientController.getSelectedRack();
             boolean ready = slots != null && sel >= 0 && sel < slots.size() && slots.get(sel).loaded();
-            boolean canFire = ready && EoWeapons.canFireSelected(slots, sel,
-                    LaserPodClientController.isLasing(), LaserPodClientController.getLockedShipId());
+            boolean canFire = ready && EoWeapons.canFireSelected(slots, sel);
             lamp = canFire ? "RDY" : "STBY";
             color = canFire ? HmdSymbology.PHOS : HmdSymbology.withAlpha(HmdSymbology.PHOS, 0.45f);
         }

@@ -16,39 +16,70 @@ import net.minecraft.world.phys.Vec3;
 /** Sensor observations request steering. They do not inject speed or bypass the flight kernel. */
 public final class OpticalSeekerAdapter {
     private OpticalSeekerAdapter() {}
-    private static final int OBSERVATION_TICKS = 2, MEMORY_TICKS = 20;
 
     static Vec3 aim(ServerLevel level, Entity e, OpticalFlightState s) {
         long now = level.getGameTime();
         WeaponLaunchContext c = s.context;
         if (c.mode() == WeaponSeekerMode.GPS) return c.aim();
+        int period = OpticalTuning.SEEKER_OBSERVATION_TICKS;
         if (s.checkedTick == Long.MIN_VALUE || now != s.checkedTick
-                && Math.floorMod(now, OBSERVATION_TICKS) == Math.floorMod(e.getUUID().hashCode(), OBSERVATION_TICKS)) {
-            s.checkedTick = now;
-            OpticalTargetRef ref = c.target();
+                && Math.floorMod(now, period) == Math.floorMod(e.getUUID().hashCode(), period)) {
+            OpticalTargetRef ref = s.anchor;
             if (c.mode() == WeaponSeekerMode.LASER) {
                 OpticalLaserSpot spot = c.laserSourceId() == null ? null : OpticalLaserSources.get(level, c.laserSourceId(), c.laserCode());
+                double gate = OpticalTuning.FAR_LASER_RECEIVE;
                 if (spot != null && com.yourname.radaraddon.guidance.LaserSpotGuidance.isFarLaserRocket(e)
-                        && spot.point().distanceToSqr(e.position()) > 600.0 * 600.0
-                        && spot.origin().distanceToSqr(e.position()) > 600.0 * 600.0) spot = null;
+                        && spot.point().distanceToSqr(e.position()) > gate * gate
+                        && spot.origin().distanceToSqr(e.position()) > gate * gate) spot = null;
                 // Preserve a ship-local surface or entity offset; a world point inside a moving hull is air in the level.
                 ref = spot == null ? null : spot.target();
             }
-            if (ref != null) {
+            if (ref == null) s.checkedTick = now;
+            else {
                 long skip = e.getPersistentData().getLong(BreadMissileVsSafety.NBT_LAUNCH_SHIP);
-                OpticalObservation o = OpticalVisibilityService.observe(level, e.position(), ref, c.mode().channel(), skip);
-                if (o != null && o.position() != null && o.visibility().clear() && o.quality() > 0.0 && withinCone(e, o.position())) {
-                    s.point = o.position(); s.velocity = o.velocity() == null ? Vec3.ZERO : o.velocity();
-                    s.observedTick = now; s.lost = false; s.captured = true;
+                OpticalRayBudget budget = OpticalRayBudget.of(level);
+                OpticalObservation o = budget.observeShared(level, e.position(), ref, c.mode().channel(), skip, OpticalSensorSpec.WEAPON_SEEKER);
+                // Budget exhausted this tick: coast on memory and look again next tick (checkedTick unchanged).
+                if (o != null) {
+                    s.checkedTick = now;
+                    if (!usable(e, o) && ref.kind() == OpticalTargetKind.SHIP && c.mode() != WeaponSeekerMode.LASER) {
+                        OpticalObservation other = reanchor(level, e, s, ref, c.mode().channel(), skip, now, budget);
+                        if (other != null) { o = other; s.anchor = other.target(); }
+                    }
+                    if (usable(e, o)) {
+                        s.point = o.position(); s.velocity = o.velocity() == null ? Vec3.ZERO : o.velocity();
+                        s.observedTick = now; s.lost = false; s.captured = true;
+                    }
                 }
             }
         }
         long age = now - s.observedTick;
-        int memory = c.podCue() && !s.captured ? 120 : MEMORY_TICKS;
-        if (s.point == null || age < 0 || age > memory) { s.lost = true; return null; }
+        int memory = OpticalTuning.memoryTicks(c.podCue(), s.captured);
+        long ahead = OpticalTuning.extrapolationTicks(age, memory);
+        // Final loss is honest: no point is returned and the caller coasts (FlightPublisher.hold) to burnout/fuze.
+        if (s.point == null || ahead < 0) { s.lost = true; return null; }
         // Laser loss uses a last-position memory, never hidden source/target coordinates or another emitter.
         // Before capture only the frozen launch cue is available; no live hidden-target updates.
-        return s.point.add(s.velocity.scale(Math.min(age, MEMORY_TICKS) / 20.0));
+        return s.point.add(s.velocity.scale(ahead / 20.0));
+    }
+    private static boolean usable(Entity e, OpticalObservation o) {
+        return o != null && o.position() != null && o.visibility().clear() && o.quality() > 0.0 && withinCone(e, o.position());
+    }
+    /**
+     * Weapon-seeker re-anchor (pod root cause #3 of eo-gimbal-stab-track): a turning ship hides the tracked surface
+     * point behind its own hull. Look along the last line and at the hull middle; accept only the same ship.
+     */
+    private static OpticalObservation reanchor(ServerLevel level, Entity e, OpticalFlightState s, OpticalTargetRef ref,
+                                               OpticalChannel channel, long skip, long now, OpticalRayBudget budget) {
+        Vec3 from = e.position();
+        Vec3 last = s.point == null ? null : s.point.add(s.velocity.scale(Math.max(0, now - s.observedTick) / 20.0));
+        for (Vec3 p : new Vec3[]{last, OpticalTargets.bodyCenter(level, ref)}) {
+            if (p == null || !withinCone(e, p) || !budget.tryCharge(1)) continue;
+            Vec3 d = p.subtract(from); double length = d.length(); if (length < 1) continue;
+            OpticalObservation o = OpticalVisibilityService.acquire(level, from, d, length + 64, channel, skip, OpticalSensorSpec.WEAPON_SEEKER);
+            if (o != null && o.target() != null && o.target().kind() == OpticalTargetKind.SHIP && o.target().shipId() == ref.shipId() && usable(e, o)) return o;
+        }
+        return null;
     }
     /** Observation-only bridge for weapons which already own a specialized ballistic integrator. */
     public static Vec3 observedAim(Entity e) {
@@ -63,7 +94,8 @@ public final class OpticalSeekerAdapter {
         Vec3 axis = e.getDeltaMovement();
         if (axis == null || axis.lengthSqr() < 1.0e-8 || e.tickCount < 12) axis = e.getLookAngle();
         Vec3 line = target.subtract(e.position());
-        return line.lengthSqr() < 1.0e-8 || axis.lengthSqr() < 1.0e-8 || axis.normalize().dot(line.normalize()) >= 0.5;
+        return line.lengthSqr() < 1.0e-8 || axis.lengthSqr() < 1.0e-8
+                || axis.normalize().dot(line.normalize()) >= Math.cos(Math.toRadians(OpticalTuning.FLIGHT_CONE_DEGREES));
     }
     /** Entity path. true also means lost/corrupt EO ownership: callers must not fall back to radar. */
     public static boolean guide(Entity e) {

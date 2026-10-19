@@ -181,12 +181,7 @@ public class MissileGuidanceSystem {
                     nbt.putDouble("x_target", anchor.x);
                     nbt.putDouble("y_target", anchor.y);
                     nbt.putDouble("z_target", anchor.z);
-                    if (kind.isIrOnly()) {
-                        nbt.putBoolean("\u9501\u5B9A\u6A21\u5F0D", true);
-                        nbt.putBoolean("\u5750\u6807\u6A21\u5F0F", false);
-                    } else {
-                        nbt.putBoolean("\u5750\u6807\u6A21\u5F0F", true);
-                    }
+                    nbt.putBoolean("\u5750\u6807\u6A21\u5F0F", true);
                 }
             }
         }
