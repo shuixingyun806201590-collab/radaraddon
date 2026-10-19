@@ -5,9 +5,11 @@ public enum CampaignKind {
     RADAR(150,6,8,8,0), PAC2(250,6,5,10,0), PAC3(250,6,5,10,0),
     COMMAND(200,5,4,5,0), SUPPLY(200,5,3,5,0),
     /** 岸舰导弹发射车（Bastion 式，双联装 P-800）。 */
-    ASM(250,6,5,12,0);
+    ASM(250,6,5,12,0),
+    /** 武装直升机（用户 10-19：只打船、占战斗机名额）。按名字存档，加在末尾不影响旧档。 */
+    HELI(120,10,5,14,35);
     public final double hp,dx,dy,dz,speed;
     CampaignKind(double hp,double dx,double dy,double dz,double speed){this.hp=hp;this.dx=dx;this.dy=dy;this.dz=dz;this.speed=speed;}
     public boolean mobile(){return speed>0;}
-    public String rewardKey(){return this==FIGHTER?"fighter":this==BOMBER?"bomber":this==SHIP?"ship":"component";}
+    public String rewardKey(){return this==FIGHTER||this==HELI?"fighter":this==BOMBER?"bomber":this==SHIP?"ship":"component";}
 }

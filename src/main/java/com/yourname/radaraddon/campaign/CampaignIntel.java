@@ -75,7 +75,7 @@ public final class CampaignIntel {
         // node components are represented by the public node icons instead.
         boolean admin=p.hasPermissions(2);
         known.values().stream().sorted(java.util.Comparator.comparingLong((CompoundTag a)->a.getLong("seen")).reversed()).limit(256).forEach(row->{
-            CompoundTag c=row.copy();String kind=c.getString("kind");boolean mobile=kind.equals("FIGHTER")||kind.equals("BOMBER")||kind.equals("SHIP");
+            CompoundTag c=row.copy();String kind=c.getString("kind");boolean mobile=kind.equals("FIGHTER")||kind.equals("BOMBER")||kind.equals("SHIP")||kind.equals("HELI");
             // Once a unit is a real VS vehicle the map stops drawing its campaign marker: the hull is on the normal radar/map (the old virtual blip lingered).
             CampaignUnit cu=d.contacts.get(c.getLong("id"));if(mobile&&cu!=null&&cu.live())return;
             // Operators keep the type, and still get the size class so their own radar picture is drawn under the admin layer.
@@ -163,7 +163,7 @@ public final class CampaignIntel {
         if(sensor.live())q.ownId=sensor.shipId; // never mask with its own hull
         // Search sweeps (1.8°/tick); once this sensor holds a fresh track on the player it stays on it (track mode) instead of losing it every rotation.
         boolean tracking=p.getUUID().equals(sensor.hostile)&&CampaignSavedData.get(l).clock-sensor.trackSeen<=TRACK_HOLD;
-        boolean aircraft=sensor.kind==CampaignKind.FIGHTER||sensor.kind==CampaignKind.BOMBER;
+        boolean aircraft=sensor.kind==CampaignKind.FIGHTER||sensor.kind==CampaignKind.BOMBER||sensor.kind==CampaignKind.HELI;
         q.headingDeg=tracking?Math.toDegrees(Math.atan2(target.z-sensor.pos.z,target.x-sensor.pos.x)):(l.getGameTime()*1.8)%360;q.halfAzDeg=65;q.halfElDeg=70;q.elBelowDeg=aircraft?80:25;q.peakPower=com.yourname.radaraddon.radar.RadarAperture.peakPower(sensor.kind.mobile()?16:60);q.gain=com.yourname.radaraddon.radar.RadarAperture.gainDb(sensor.kind.mobile()?16:60);q.lambda=.1;q.minRange=0;q.rayBudget=24;
         var box=VsPhysics.localBounds(hull);Vec3 vel=VsPhysics.pointVelocity(hull,target);
         q.overlay=new SensorBody[]{new SensorBody(ship,target.x,target.y,target.z,vel.x,vel.y,vel.z,box==null?12:box.getXsize(),box==null?5:box.getYsize(),box==null?15:box.getZsize(),l.getGameTime(),null,false,false,false,"PLAYER")};

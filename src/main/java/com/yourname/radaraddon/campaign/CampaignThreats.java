@@ -22,7 +22,8 @@ import java.util.UUID;
 @Mod.EventBusSubscriber(modid = "radaraddon")
 public final class CampaignThreats {
     /** LCK: a node fire-control radar has locked your vehicle (shown before any launch, also on vehicles without RWR gear). */
-    public static final int DET = 0, PAC = 1, RDR = 2, FTR = 3, BMR = 4, NAV = 5, ASM = 6, LCK = 7, CODES = 8;
+    /** HEL: an enemy attack helicopter is engaging your vessel (user 10-19). Bit 8: the packet mask is a short since campaign protocol 6. */
+    public static final int DET = 0, PAC = 1, RDR = 2, FTR = 3, BMR = 4, NAV = 5, ASM = 6, LCK = 7, HEL = 8, CODES = 9;
     static final int PERIOD = 10, REARM_TICKS = 200, DET_HOLD = 40, INTEL_FRESH = 100;
     static final double BOMBER_RANGE = 3000, SHIP_RANGE = 5000;
     private static final Map<UUID, CampaignThreatMemory> MEMORY = new HashMap<>();
@@ -51,12 +52,12 @@ public final class CampaignThreats {
             int inside = zones(d, p, CampaignIntel.playerPos(p), radarRange, pacRange,
                     CampaignIntel.playerShip(p) != 0 && !CampaignIntel.airborne(l, p), d.config.get("asm_range"));
             int mask = (now - m.detectedAt <= DET_HOLD ? 1 << DET : 0) | (now - m.lockedAt <= DET_HOLD ? 1 << LCK : 0);
-            for (int code = PAC; code < LCK; code++) {
-                if ((inside & (1 << code)) == 0) continue;
+            for (int code = PAC; code < CODES; code++) {
+                if (code == LCK || (inside & (1 << code)) == 0) continue;
                 if (now - m.lastInside[code] > REARM_TICKS) mask |= 1 << code;
                 m.lastInside[code] = now;
             }
-            if (mask != 0) { CampaignNetwork.sendThreats(p, new CampaignThreatPacket((byte) mask)); m.lastMask = mask; m.lastSentAt = now; }
+            if (mask != 0) { CampaignNetwork.sendThreats(p, new CampaignThreatPacket((short) mask)); m.lastMask = mask; m.lastSentAt = now; }
         }
     }
 
@@ -78,8 +79,8 @@ public final class CampaignThreats {
         Map<Long, CompoundTag> known = d.intel.get(p.getUUID());
         for (CampaignUnit u : d.units.values()) {
             if (!u.alive() || !u.kind.mobile()) continue;
-            if (u.kind == CampaignKind.FIGHTER) {
-                if (p.getUUID().equals(u.hostile) && (u.task.equals("ENGAGE") || u.task.equals("REINFORCE"))) bits |= 1 << FTR;
+            if (u.kind == CampaignKind.FIGHTER || u.kind == CampaignKind.HELI) {
+                if (p.getUUID().equals(u.hostile) && (u.task.equals("ENGAGE") || u.task.equals("REINFORCE"))) bits |= 1 << (u.kind == CampaignKind.HELI ? HEL : FTR);
                 continue;
             }
             CompoundTag seen = known == null ? null : known.get(u.contact);
@@ -94,7 +95,7 @@ public final class CampaignThreats {
     public static String lastSent(ServerPlayer p, long now) {
         CampaignThreatMemory m = MEMORY.get(p.getUUID());
         if (m == null || m.lastSentAt < 0) return "从未发送";
-        String[] names = {"DET", "PAC", "RDR", "FTR", "BMR", "NAV", "ASM", "LCK"};
+        String[] names = {"DET", "PAC", "RDR", "FTR", "BMR", "NAV", "ASM", "LCK", "HEL"};
         StringBuilder b = new StringBuilder();
         for (int i = 0; i < names.length; i++) if ((m.lastMask & (1 << i)) != 0) b.append(names[i]).append(' ');
         return b.toString().trim() + "（" + (now - m.lastSentAt) / 20 + " 秒前）";

@@ -52,6 +52,8 @@ public final class CampaignBodies {
         long focus=focus(l,ship);
         // VS vehicles only, never a person on foot (user 10-19). Rounds without a target tag (IR AAM capture, native rockets) ride the current vehicle engagement.
         if(focus<=0||target>0&&target!=focus)return false;
+        // Helicopters only attack ships (user 10-19): the moment their hostile is airborne they hold fire.
+        if(u.kind==CampaignKind.HELI){ServerPlayer foe=u.hostile==null?null:l.getServer().getPlayerList().getPlayer(u.hostile);if(foe==null||CampaignIntel.airborne(l,foe))return false;}
         if(u.task.equals("ENGAGE")&&u.armed()&&d.clock-u.trackSeen<=80)return true;
         // Bomber defensive guns (user 10-19): the il-28's twin autocannon fires at its hostile's vehicle inside BOMBER_GUN_RANGE whatever the
         // bomber is doing (bombing run, raid, heading home after spotting an aircraft); the campaign keeps flying it, TAOV only aims the gun.
@@ -69,10 +71,12 @@ public final class CampaignBodies {
     }
     /** /campaign debug: would holdsPilot keep the stick right now (no side effects). */
     public static boolean holdsPilotNow(ServerLevel l,CampaignUnit u){var d=CampaignSavedData.get(l);
-        return !(!d.paused&&u.alive()&&u.task.equals("ENGAGE")&&(u.kind==CampaignKind.FIGHTER||u.kind==CampaignKind.BOMBER)&&focus(l,u.shipId)>0&&d.clock-u.trackSeen<=80);}
+        return !(!d.paused&&u.alive()&&u.task.equals("ENGAGE")&&attacker(u.kind)&&focus(l,u.shipId)>0&&d.clock-u.trackSeen<=80);}
+    /** Aircraft TAOV flies on its own attack run while engaging (the campaign steers everything else). */
+    static boolean attacker(CampaignKind k){return k==CampaignKind.FIGHTER||k==CampaignKind.BOMBER||k==CampaignKind.HELI;}
     public static boolean holdsPilot(ServerLevel l,Object ship,long id){
         CampaignUnit u=CampaignRuntime.unit(l,id);if(u==null)return false;
-        var d=CampaignSavedData.get(l);if(!d.paused&&u.alive()&&u.task.equals("ENGAGE")&&(u.kind==CampaignKind.FIGHTER||u.kind==CampaignKind.BOMBER)&&focus(l,id)>0&&d.clock-u.trackSeen<=80)return false; // bombers attacking a ship fly TAOV's own attack run
+        var d=CampaignSavedData.get(l);if(!d.paused&&u.alive()&&u.task.equals("ENGAGE")&&attacker(u.kind)&&focus(l,id)>0&&d.clock-u.trackSeen<=80)return false; // bombers attacking a ship fly TAOV's own attack run
         if(u.kind!=CampaignKind.SHIP){Vec3 to=liveGoal(d,u).subtract(u.pos).normalize();com.yourname.radaraddon.compat.taov.TaovAirFlightBridge.tickTakeover(l,ship,to.x,to.y,to.z,u.kind.speed);}
         return true;
     }
@@ -80,7 +84,7 @@ public final class CampaignBodies {
     static Vec3 liveGoal(CampaignSavedData d,CampaignUnit u){
         if(u.task.equals("RETURN"))return u.home;
         if(u.task.equals("RAID"))return u.lastKnown.add(0,u.kind==CampaignKind.BOMBER?160:220,0);
-        if(u.hostile!=null)return u.lastKnown.add(0,100,0);
+        if(u.hostile!=null)return u.lastKnown.add(0,u.kind==CampaignKind.HELI?40:100,0);
         Vec3 wp=CampaignPatrol.point(d,u);if(wp!=null)return wp;
         double phase=d.clock/2400d+u.group*.9;return u.home.add(Math.cos(phase)*1400,0,Math.sin(phase)*1400);
     }
@@ -113,16 +117,16 @@ public final class CampaignBodies {
             double gap=CampaignRuntime.near(l,u.pos);
             if(d.clock>=u.spawnRetryAt&&gap<=d.config.get("materialize")&&(u.kind==CampaignKind.SHIP||gap>=CampaignRuntime.SPAWN_MIN_AIR)&&(!CampaignRuntime.capped(u.kind)||CampaignRuntime.committed(u)))candidates.add(u);
         }
-        // At most fighter_cap real fighters / bomber_cap real bombers at once: a committed one replaces a live one that has left the fight
+        // At most fighter_cap real fighters+helicopters / bomber_cap real bombers at once: a committed one replaces a live one that has left the fight
         // (patrol/return), else waits virtual on the standoff ring.
         String capWhy="";
         for(CampaignKind k:new CampaignKind[]{CampaignKind.FIGHTER,CampaignKind.BOMBER}){
-            int cap=CampaignRuntime.cap(d,k),real=(int)d.units.values().stream().filter(u->u.alive()&&u.kind==k&&!u.representation.equals("VIRTUAL")).count();
-            if(real<cap||candidates.stream().noneMatch(u->u.kind==k))continue;
-            CampaignUnit idle=d.units.values().stream().filter(x->x.alive()&&x.kind==k&&x.live()&&!CampaignRuntime.committed(x)&&d.clock-x.lastHit>=QUIET_TICKS)
+            int cap=CampaignRuntime.cap(d,k),real=(int)d.units.values().stream().filter(u->u.alive()&&CampaignRuntime.slot(u.kind)==k&&!u.representation.equals("VIRTUAL")).count();
+            if(real<cap||candidates.stream().noneMatch(u->CampaignRuntime.slot(u.kind)==k))continue;
+            CampaignUnit idle=d.units.values().stream().filter(x->x.alive()&&CampaignRuntime.slot(x.kind)==k&&x.live()&&!CampaignRuntime.committed(x)&&d.clock-x.lastHit>=QUIET_TICKS)
                 .max(Comparator.comparingDouble(x->CampaignRuntime.near(l,x.pos))).orElse(null);
             if(idle!=null&&virtualize(l,d,idle)){real--;live--;}
-            if(real>=cap){candidates.removeIf(u->u.kind==k);capWhy=(k==CampaignKind.FIGHTER?"战斗机":"轰炸机")+"同场上限 "+real+"/"+cap;}
+            if(real>=cap){candidates.removeIf(u->CampaignRuntime.slot(u.kind)==k);capWhy=(k==CampaignKind.FIGHTER?"战斗机/直升机":"轰炸机")+"同场上限 "+real+"/"+cap;}
         }
         // Spawn order: priority (attacking bombers, raids), then the unit nearest to a player. A unit that fails backs off on its own,
         // so one hull that can never spawn (blocked volume, missing blueprint) no longer takes the single spawn slot forever.
@@ -232,6 +236,9 @@ public final class CampaignBodies {
         }
         AIVehicleUnit template=find(u.blueprint);
         if(template==null&&u.kind==CampaignKind.FIGHTER){String other=u.blueprint.endsWith("FOX3")?"default:noxes-FOX2":"default:noxes-FOX3";template=find(other);if(template!=null)u.blueprint=other;}
+        // Missing variant (an older bundle without the torpedo/mine/AGM il-28 or the AGM helicopter): fall back to the base airframe.
+        if(template==null&&u.kind==CampaignKind.BOMBER&&!u.blueprint.equals(CampaignRuntime.BOMBER_RAID)){template=find(CampaignRuntime.BOMBER_RAID);if(template!=null)u.blueprint=CampaignRuntime.BOMBER_RAID;}
+        if(template==null&&u.kind==CampaignKind.HELI){template=find(CampaignRuntime.HELI_FALLBACK);if(template!=null)u.blueprint=CampaignRuntime.HELI_FALLBACK;}
         if(template==null){u.diagnostic="missing_blueprint:"+u.blueprint;if(u.spawnFails==0)com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("Campaign unit {}: TAOV blueprint {} not found",u.id,u.blueprint);return false;}
         // TAOV spawns from its AI pool; an empty pool made spawns fail silently. Take a slot first (= /cai join taov blank, only when none is free).
         if(!com.yourname.radaraddon.arena.TaovAiBridge.ensurePoolSlot(l)){u.diagnostic="taov_pool_empty";return false;}
@@ -258,8 +265,11 @@ public final class CampaignBodies {
         org.joml.Quaterniond pose=new org.joml.Quaterniond(u.rotation);if(!Double.isFinite(pose.lengthSquared())||pose.lengthSquared()<1e-9)pose.identity();else pose.normalize();
         if(!VsPhysics.teleportPose(l,ship,u.pos,pose)&&!VsPhysics.teleportPose(l,ship,u.pos,new org.joml.Quaterniond()))u.diagnostic="pose_default";
         VsPhysics.wake(ship);VsPhysics.applyDeltaV(ship,u.vel.subtract(VsPhysics.pointVelocity(ship,VsPhysics.worldPos(ship))));
-        // Bombers get the bombing program (they all used to get the air-to-air BVR program and never made a bombing run); ships AGM; fighters BVR.
-        com.yourname.radaraddon.deadlystrike.DsHooks.setProgram(u.shipId,com.yourname.radaraddon.deadlystrike.DsGraphProgram.airProgram(u.kind==CampaignKind.BOMBER,u.kind==CampaignKind.SHIP,false,u.kind==CampaignKind.FIGHTER));
+        // Bombers get the bombing program (they all used to get the air-to-air BVR program and never made a bombing run), the AGM il-28 and ships
+        // the AGM program, fighters BVR, helicopters the helicopter program (AGM variant when it carries AGMs).
+        boolean agm=u.blueprint.endsWith("AGM");
+        com.yourname.radaraddon.deadlystrike.DsHooks.setProgram(u.shipId,u.kind==CampaignKind.HELI?com.yourname.radaraddon.deadlystrike.DsGraphProgram.airProgram(false,false,false,false,true,agm)
+            :com.yourname.radaraddon.deadlystrike.DsGraphProgram.airProgram(u.kind==CampaignKind.BOMBER,u.kind==CampaignKind.SHIP||u.kind==CampaignKind.BOMBER&&agm,false,u.kind==CampaignKind.FIGHTER));
         scanLoadout(l,u);
         // Retain strategic damage as the campaign kill threshold, even for a fresh template hull.
         CampaignShipState.apply(l,ship,u);d.setDirty();return true;

@@ -194,8 +194,12 @@ public final class CampaignRuntime {
     }
     static CampaignUnit newUnit(CampaignSavedData d,CampaignNode n,CampaignKind kind,Vec3 p){
         long id=d.allocate();CampaignUnit u=new CampaignUnit(UUID.randomUUID(),id,n.id,n.faction,kind,p);u.born=d.clock;u.skill=.35+(id%4)*.15;
-        u.blueprint=kind==CampaignKind.BOMBER?"default:il-28bomb":kind==CampaignKind.SHIP?"default:xgetl":(id%2==0?"default:noxes-FOX3":"default:noxes-FOX2");d.add(u);return u;
+        u.blueprint=kind==CampaignKind.BOMBER?BOMBER_LOADOUTS[(int)Math.floorMod(mix(id),(long)BOMBER_LOADOUTS.length)]:kind==CampaignKind.SHIP?"default:xgetl":kind==CampaignKind.HELI?HELI_BLUEPRINT
+            :(id%2==0?"default:noxes-FOX3":"default:noxes-FOX2");d.add(u);return u;
     }
+    /** 轰炸机挂载（用户 10-19：鱼雷、水雷、AGM 和炸弹四种随机）；空袭陆上基地固定用炸弹型（CampaignRaids）。 */
+    static final String[] BOMBER_LOADOUTS={"default:il-28bomb","default:il-28torpedo","default:il-28mine","default:il-28AGM"};
+    static final String BOMBER_RAID="default:il-28bomb",HELI_BLUEPRINT="default:rseji-AGM",HELI_FALLBACK="default:rseji";
     private static void updateNode(ServerLevel l,CampaignSavedData d,CampaignNode n){
         if(n.disabled){if(n.battleStart>=0&&d.clock-n.lastCombat>d.config.ticks("lost_contact"))CampaignReinforcements.end(n,d.clock,d.config);if(d.clock>=n.recoverAt&&near(l,n.pos)>4000&&n.battleStart<0&&n.blocks.isEmpty())rebuild(l,d,n);return;}
         // A strike zone ended by /campaign disable (not destroyed: destruction disables the node first) is recreated instead of counting as destroyed.
@@ -217,9 +221,11 @@ public final class CampaignRuntime {
             int route=CampaignPatrol.pickRoute(d,n,CampaignKind.FIGHTER,r);
             if(groups<d.config.get("patrol_groups")&&n.reserve>0){int group=(int)d.nextId;for(int i=0;i<Math.min(count,n.reserve);i++){CampaignUnit u=newUnit(d,n,CampaignKind.FIGHTER,n.pos.add(i*45,Math.max(220,n.pos.y+140)-n.pos.y,0));u.group=group;u.vel=new Vec3(0,0,u.kind.speed);u.route=route;}n.reserve-=Math.min(count,n.reserve);}
             long min=d.config.ticks("patrol_min"),max=d.config.ticks("patrol_max");n.nextPatrol=d.clock+min+r.nextLong(Math.max(1,max-min+1));
-            if(n.reserve>0&&r.nextInt(3)==0&&d.units.values().stream().noneMatch(u->zoneOf(d,u.node)==n.zone&&u.alive()&&(u.kind==CampaignKind.SHIP||u.kind==CampaignKind.BOMBER))){
-                // 轰炸机也走巡逻航线：发现玩家船就攻击，发现飞机就返航并呼叫战斗机（engage）。
-                if(r.nextBoolean()){CampaignUnit b=newUnit(d,n,CampaignKind.BOMBER,n.pos.add(0,200,0));b.group=(int)d.nextId;b.route=CampaignPatrol.pickRoute(d,n,CampaignKind.BOMBER,r);n.reserve--;}else if(CampaignTerrain.spawnShip(l,d,n))n.reserve--;
+            if(n.reserve>0&&r.nextInt(3)==0&&d.units.values().stream().noneMatch(u->zoneOf(d,u.node)==n.zone&&u.alive()&&(u.kind==CampaignKind.SHIP||u.kind==CampaignKind.BOMBER||u.kind==CampaignKind.HELI))){
+                // 轰炸机/直升机也走巡逻航线：发现玩家船就攻击；轰炸机发现飞机就返航并呼叫战斗机，直升机不理飞机（engage）。
+                int pick=r.nextInt(3);
+                if(pick<2){CampaignKind k=pick==0?CampaignKind.BOMBER:CampaignKind.HELI;CampaignUnit b=newUnit(d,n,k,n.pos.add(0,k==CampaignKind.HELI?HELI_ALT:200,0));b.group=(int)d.nextId;b.route=CampaignPatrol.pickRoute(d,n,k,r);n.reserve--;}
+                else if(CampaignTerrain.spawnShip(l,d,n))n.reserve--;
             }
         }
         if(n.battleStart>=0&&d.clock-n.lastCombat>d.config.ticks("lost_contact")){
@@ -234,20 +240,21 @@ public final class CampaignRuntime {
         else{long fresh=d.config.ticks("lost_contact");CampaignUnit focus=d.units.values().stream().filter(u->u.node==n.id&&u.alive()&&u.hostile!=null&&d.clock-u.trackSeen<=fresh).max(Comparator.comparingLong(u->u.trackSeen)).orElse(null);if(focus==null)return;hostile=focus.hostile;lastKnown=focus.lastKnown;lastSeen=focus.lastSeen;}
         // 增援看玩家载具（用户 10-19）：飞机 → 战斗机双机；船/地面 → 轰炸机 + 1 架护航。先就近抽调同区空闲巡逻组，再动预备队。
         ServerPlayer enemy=l.getServer().getPlayerList().getPlayer(hostile);
-        CampaignKind lead=enemy==null||enemy.serverLevel()!=l||CampaignIntel.airborne(l,enemy)?CampaignKind.FIGHTER:CampaignKind.BOMBER;
-        // 增援只补到同场上限（用户 10-19）：战斗机 fighter_cap、轰炸机 bomber_cap 分开算；领队那一类满了就不派，护航只补空位。
-        int fighters=room(d,CampaignKind.FIGHTER),bombers=room(d,CampaignKind.BOMBER);if(lead==CampaignKind.FIGHTER?fighters<=0:bombers<=0)return;
+        // 对船/地面目标轮流派轰炸机或直升机（用户 10-19）；直升机占战斗机名额。
+        CampaignKind lead=enemy==null||enemy.serverLevel()!=l||CampaignIntel.airborne(l,enemy)?CampaignKind.FIGHTER:(n.dispatched%2==0?CampaignKind.BOMBER:CampaignKind.HELI);
+        // 增援只补到同场上限（用户 10-19）：战斗机（含直升机）fighter_cap、轰炸机 bomber_cap 分开算；领队那一类满了就不派，护航只补空位。
+        int fighters=room(d,CampaignKind.FIGHTER),bombers=room(d,CampaignKind.BOMBER);if(slot(lead)==CampaignKind.FIGHTER?fighters<=0:bombers<=0)return;
         CampaignUnit patrol=d.units.values().stream().filter(u->u.alive()&&u.kind==lead&&!u.reinforcement&&u.hostile==null&&u.task.equals("PATROL")&&u.fuel>900&&zoneOf(d,u.node)==n.zone&&u.pos.distanceToSqr(lastKnown)<RETASK_RANGE*RETASK_RANGE)
             .min(Comparator.comparingDouble(u->u.pos.distanceToSqr(lastKnown))).orElse(null);
         if(patrol!=null){
-            reinforce(patrol,n,hostile,lastKnown,lastSeen);if(lead==CampaignKind.FIGHTER)fighters--;else bombers--;   // the tracked lead first, then wingmen while there is room
-            for(CampaignUnit u:d.units.values())if(u!=patrol&&u.alive()&&u.node==patrol.node&&u.group==patrol.group&&u.kind.mobile()&&u.hostile==null&&u.task.equals("PATROL")&&(u.kind==CampaignKind.FIGHTER?fighters-->0:u.kind!=CampaignKind.BOMBER||bombers-->0))reinforce(u,n,hostile,lastKnown,lastSeen);
+            reinforce(patrol,n,hostile,lastKnown,lastSeen);if(slot(lead)==CampaignKind.FIGHTER)fighters--;else bombers--;   // the tracked lead first, then wingmen while there is room
+            for(CampaignUnit u:d.units.values())if(u!=patrol&&u.alive()&&u.node==patrol.node&&u.group==patrol.group&&u.kind.mobile()&&u.hostile==null&&u.task.equals("PATROL")&&(slot(u.kind)==CampaignKind.FIGHTER?fighters-->0:u.kind!=CampaignKind.BOMBER||bombers-->0))reinforce(u,n,hostile,lastKnown,lastSeen);
             n.inTransit=patrol.id;n.dispatched++;d.setDirty();return;
         }
         CampaignNode source=d.nodes.values().stream().filter(s->s.faction==n.faction&&!s.disabled&&s.reserve>0&&componentAlive(d,s,CampaignKind.SUPPLY)&&componentAlive(d,s,CampaignKind.COMMAND))
             .min(Comparator.comparingDouble(s->s.pos.distanceToSqr(n.pos))).orElse(null);
         if(source==null)return;
-        CampaignUnit u=newUnit(d,source,lead,source.pos.add(0,lead==CampaignKind.BOMBER?200:220,0));reinforce(u,n,hostile,lastKnown,lastSeen);source.reserve--;if(lead==CampaignKind.FIGHTER)fighters--;else bombers--;
+        CampaignUnit u=newUnit(d,source,lead,source.pos.add(0,lead==CampaignKind.BOMBER?200:lead==CampaignKind.HELI?HELI_ALT:220,0));reinforce(u,n,hostile,lastKnown,lastSeen);source.reserve--;if(slot(lead)==CampaignKind.FIGHTER)fighters--;else bombers--;
         if(source.reserve>0&&fighters>0){CampaignUnit wing=newUnit(d,source,CampaignKind.FIGHTER,source.pos.add(45,226,0));reinforce(wing,n,hostile,lastKnown,lastSeen);source.reserve--;}
         n.inTransit=u.id;n.dispatched++;d.setDirty();
     }
@@ -265,19 +272,23 @@ public final class CampaignRuntime {
     static boolean takeSlot(CampaignSavedData d,CampaignUnit u,ServerPlayer p){
         Vec3 pp=CampaignIntel.playerPos(p);double mine=u.pos.distanceTo(pp),worst=-1;CampaignUnit far=null;
         for(CampaignUnit o:d.units.values()){
-            if(o==u||!o.alive()||o.kind!=u.kind||!committed(o)||o.live()||o.task.equals("RAID"))continue;
+            if(o==u||!o.alive()||slot(o.kind)!=slot(u.kind)||!committed(o)||o.live()||o.task.equals("RAID"))continue;
             double dist=o.pos.distanceTo(pp);if((u.live()||dist>mine+200)&&dist>worst){worst=dist;far=o;}
         }
         if(far==null)return false;
         lostContact(far);d.setDirty();return true;
     }
     /** 同场上限：战斗机 fighter_cap、轰炸机 bomber_cap；其他类型不限。 */
-    static int cap(CampaignSavedData d,CampaignKind k){return k==CampaignKind.FIGHTER?(int)d.config.get("fighter_cap"):k==CampaignKind.BOMBER?(int)d.config.get("bomber_cap"):Integer.MAX_VALUE;}
-    static boolean capped(CampaignKind k){return k==CampaignKind.FIGHTER||k==CampaignKind.BOMBER;}
+    static int cap(CampaignSavedData d,CampaignKind k){k=slot(k);return k==CampaignKind.FIGHTER?(int)d.config.get("fighter_cap"):k==CampaignKind.BOMBER?(int)d.config.get("bomber_cap"):Integer.MAX_VALUE;}
+    static boolean capped(CampaignKind k){k=slot(k);return k==CampaignKind.FIGHTER||k==CampaignKind.BOMBER;}
+    /** 名额归属：直升机占战斗机名额（用户 10-19）。 */
+    static CampaignKind slot(CampaignKind k){return k==CampaignKind.HELI?CampaignKind.FIGHTER:k;}
+    /** 直升机巡航/出发高度（离节点）。 */
+    static final double HELI_ALT=90;
     /** 这一类还能投入几架（上限减去已投入的）。 */
     static int room(CampaignSavedData d,CampaignKind k){
         if(!capped(k))return Integer.MAX_VALUE;int busy=0;
-        for(CampaignUnit u:d.units.values())if(u.alive()&&u.kind==k&&committed(u))busy++;
+        for(CampaignUnit u:d.units.values())if(u.alive()&&slot(u.kind)==slot(k)&&committed(u))busy++;
         return Math.max(0,cap(d,k)-busy);
     }
     private static void reinforce(CampaignUnit u,CampaignNode n,UUID hostile,Vec3 lastKnown,long lastSeen){
@@ -305,6 +316,7 @@ public final class CampaignRuntime {
         // Only players aboard a VS vehicle are engaged; exempt players (creative/spectator) and persons on foot get detection/HUD only (user 10-19).
         if(CampaignIntel.exempt(d,p)||CampaignIntel.playerShip(p)==0)return;
         if(u.kind==CampaignKind.BOMBER&&u.task.equals("RAID"))return; // 空袭轰炸机不改航向，护航战斗机照常迎战
+        if(u.kind==CampaignKind.HELI&&CampaignIntel.airborne(l,p))return; // 直升机只打船（用户 10-19）：飞机不理，被飞机打也不追
         // 同场上限（用户 10-19）：这一类已满额投入战斗时，其余的（巡逻中、被雷达站连带唤起的）不再投入。
         if(capped(u.kind)&&!committed(u)&&room(d,u.kind)<=0&&!takeSlot(d,u,p))return;
         // Keep the current focus while its track is fresh: another player only takes over a stale one (no per-sighting flip-flop between players).
@@ -328,7 +340,7 @@ public final class CampaignRuntime {
         Vec3 waypoint=null;
         if(u.task.equals("RETURN"))target=u.home;
         else if(u.task.equals("RAID"))target=u.lastKnown.add(0,u.kind==CampaignKind.BOMBER?160:220,0);
-        else if(u.hostile!=null)target=u.lastKnown.add(0,u.kind==CampaignKind.SHIP?0:45,0);
+        else if(u.hostile!=null)target=u.lastKnown.add(0,u.kind==CampaignKind.SHIP?0:u.kind==CampaignKind.HELI?30:45,0);
         else if((waypoint=CampaignPatrol.point(d,u))!=null)target=waypoint;
         else{double phase=d.clock/2400d+u.group*.9;target=u.home.add(Math.cos(phase)*(u.kind==CampaignKind.SHIP?200:1400),0,Math.sin(phase)*(u.kind==CampaignKind.SHIP?200:1400));}
         if(u.kind==CampaignKind.SHIP)target=new Vec3(target.x,u.pos.y,target.z);

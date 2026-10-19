@@ -84,6 +84,7 @@ public final class CampaignRaids {
         if(bombers<=0){s.attackMs=now+10*60_000;s.notified=0;all(l.getServer(),"§e[战役] 敌方轰炸机都在执行任务，基地空袭推迟 10 分钟（"+clock(s.attackMs)+"）。");d.setDirty();return;}
         for(int i=0;i<bombers+escorts;i++){boolean bomber=i<bombers;CampaignKind k=bomber?CampaignKind.BOMBER:CampaignKind.FIGHTER;
             CampaignUnit u=CampaignRuntime.newUnit(d,from,k,from.pos.add((i-2)*50,(bomber?200:240)+i*6,0));
+            if(bomber)u.blueprint=CampaignRuntime.BOMBER_RAID; // a land base: bombs, not torpedoes/mines/AGMs
             u.group=group;u.battleNode=from.id;u.reinforcement=true;u.task="RAID";u.hostile=s.target;u.lastKnown=base;u.lastSeen=d.clock;u.vel=dir.scale(k.speed);if(bomber)u.ammo=BOMBS;}
         double eta=Math.hypot(base.x-from.pos.x,base.z-from.pos.z)/CampaignKind.BOMBER.speed;
         all(l.getServer(),"§4[战役] 敌方轰炸机编队已起飞（"+bombers+" 架轰炸机 + "+escorts+" 架护航），目标 "+s.targetName+" 的基地，预计约 "+Math.round(eta/60)+" 分钟后抵达。");

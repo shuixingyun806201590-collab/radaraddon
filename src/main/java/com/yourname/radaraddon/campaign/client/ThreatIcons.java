@@ -24,6 +24,7 @@ public final class ThreatIcons {
             case 5 -> nav(c, t);
             case 6 -> asm(c, t);
             case 7 -> lck(c, t);
+            case 8 -> hel(c, t);
             default -> det(c, t);
         }
     }
@@ -269,6 +270,46 @@ public final class ThreatIcons {
     /* DET (red): wavefronts sweep toward your jet, it jinks, the lock box lags then tightens, a diamond locks on. */
     private static double jx(double t) { return 30 + 3.2 * Math.sin(t * 3.1) * seg(t, .6, 1.2); }
     private static double jy(double t) { return 15 + 1.2 * Math.sin(t * 4.7) * seg(t, .6, 1.2); }
+    static final String HELI = "M24 3.6 C26.3 3.6 27.3 6.2 27.3 9.2 L27.3 14.8 C27.3 17.4 25.9 18.9 24 18.9 C22.1 18.9 20.7 17.4 20.7 14.8 L20.7 9.2 C20.7 6.2 21.7 3.6 24 3.6 Z";
+    /** Main rotor angle (deg): spins up during the first second, then 3 turns a second. */
+    public static double rotorDeg(double t) { return t < 1 ? 540 * t * t : 540 + 1080 * (t - 1); }
+    /* HEL: attack helicopter (user 10-19): main rotor spins up with a faint disc, downwash ripples, tail rotor flicker,
+       nose dips into the attack and an AGM leaves the right stub wing. */
+    private static void hel(ThreatCanvas c, double t) {
+        for (int k = 0; k < 2; k++) {   // downwash ripples
+            double ph = ((t * .9) + k * .5) % 1;
+            if (t > .4) c.ring(24, 11, 13 + ph * 6, .4, (float) (.35 * (1 - ph) * seg(t, .4, 1)));
+        }
+        double dip = 1 - .1 * ease(seg(t, 1.4, 1.9));   // nose down for the run: the top view foreshortens
+        c.push(); c.translate(24, 15); c.scale(1, dip); c.translate(-24, -15);
+        c.rectSil(23.35, 18.4, 1.3, 8.8, false);   // tail boom
+        c.rectSil(21, 24.4, 6, 1.1, false);        // stabiliser
+        c.line(25.7, 25 + (blink(t, 14) ? .6 : 0), 25.7, 28.4 - (blink(t, 14) ? 0 : .6), .5, .85f);   // tail rotor flicker
+        c.rectSil(16.4, 11.4, 15.2, 1.8, false);   // stub wings
+        boolean fired = t > 1.95;
+        c.rectSil(16.2, 9.8, 1.3, 4.4, true);
+        if (!fired) c.rectSil(30.5, 9.8, 1.3, 4.4, true);
+        c.sil(HELI);
+        c.dl("M22.6 6.2 C23.4 5.4 24.6 5.4 25.4 6.2");   // canopy frame
+        c.pop();
+        // main rotor: disc + four blades + hub
+        double sp = seg(t, 0, 1);
+        c.ring(24, 11, 13, .35, (float) (.25 * sp));
+        c.push(); c.translate(24, 11); c.rotate(rotorDeg(t));
+        for (int i = 0; i < 4; i++) { c.rotate(90); c.line(0, 0, 13, 0, .8, (float) (.95 - .45 * sp)); }
+        c.pop();
+        c.dot(24, 11, .9);
+        // AGM off the right wing: smoke puff, flame dot, climbing away
+        double m = seg(t, 1.95, 2.75);
+        puff(c, 31.2, 12, m, .5, 3.2);
+        if (m > 0 && m < 1) {
+            double y = 12 - ease(m) * 13, x = 31.2 + m * 1.2;
+            c.line(31.2, 12.5, x, y + 2.2, .7, (float) (.8 - m * .5));
+            c.rectSil(x - .5, y - 1.6, 1, 3.4, true);
+            c.hotDot(x, y + 2.2, .7, (float) (1 - m * .4));
+        }
+    }
+
     /* LCK: your jet in the middle, a reticle snapping shut on it, then the lock dot blinking fast. */
     private static void lck(ThreatCanvas c, double t) {
         c.push(); c.translate(24, 15); c.scale(.5); c.translate(-24, -15); c.sil(JET); c.pop();

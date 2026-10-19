@@ -92,5 +92,5 @@ public final class CampaignClient {
         for(var gap:gaps){int a=Math.max(left,(int)Math.floor(gap[0])),b=Math.min(right,(int)Math.ceil(gap[1]));if(b<=cursor||a>=right)continue;if(a>cursor)g.fill(cursor,y,a,Math.min(h,y+2),0x30000000|r.color);cursor=Math.max(cursor,b);}
         if(cursor<right)g.fill(cursor,y,right,Math.min(h,y+2),0x30000000|r.color);
     }
-    private static String name(String s){return switch(s){case "FIGHTER"->"战斗机";case "BOMBER"->"轰炸机";case "SHIP"->"导弹舰";case "RADAR"->"雷达";case "PAC2","PAC3"->s;case "COMMAND"->"指挥节点";case "ASM"->"岸舰导弹";case "SUPPLY"->"补给";default->"未知目标";};}
+    private static String name(String s){return switch(s){case "FIGHTER"->"战斗机";case "HELI"->"直升机";case "BOMBER"->"轰炸机";case "SHIP"->"导弹舰";case "RADAR"->"雷达";case "PAC2","PAC3"->s;case "COMMAND"->"指挥节点";case "ASM"->"岸舰导弹";case "SUPPLY"->"补给";default->"未知目标";};}
 }

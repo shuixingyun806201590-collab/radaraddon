@@ -36,9 +36,10 @@ public class BufferBuilder { public static int count, flame; float x,y; boolean 
     "Harness.java": """import com.yourname.radaraddon.campaign.client.*; import com.mojang.blaze3d.vertex.BufferBuilder;
 public class Harness { static int draw(int code,double t){ BufferBuilder.count=0; BufferBuilder.flame=0; ThreatCanvas c=new ThreatCanvas(new org.joml.Matrix4f(),.5f);
     c.begin(); c.push(); c.scale(.54); ThreatIcons.frame(c,t); ThreatIcons.draw(c,code,t); c.pop(); c.end(); return BufferBuilder.count; }
-  public static void main(String[] a){ String[] n={"DET","PAC","RDR","FTR","BMR","NAV","ASM","LCK"};
-    for(int code=0;code<8;code++){ int min=Integer.MAX_VALUE; for(int k=0;k<=60;k++) min=Math.min(min,draw(code,k*.05)); System.out.println(n[code]+" minVerts "+min); }
+  public static void main(String[] a){ String[] n={"DET","PAC","RDR","FTR","BMR","NAV","ASM","LCK","HEL"};
+    for(int code=0;code<9;code++){ int min=Integer.MAX_VALUE; for(int k=0;k<=60;k++) min=Math.min(min,draw(code,k*.05)); System.out.println(n[code]+" minVerts "+min); }
     draw(1,1.0); int idle=BufferBuilder.flame; draw(1,2.3); int fire=BufferBuilder.flame; System.out.println("PAC flame idle "+idle+" firing "+fire);
+    draw(8,1.0); int hidle=BufferBuilder.flame; draw(8,2.3); int hfire=BufferBuilder.flame; System.out.println("HEL flame idle "+hidle+" firing "+hfire+" rotor "+(ThreatIcons.rotorDeg(2)-ThreatIcons.rotorDeg(1.9)));
     ThreatPath p=ThreatPath.of("M0 0 L10 0 L10 10 Z M20 0 Q25 5 20 10"); System.out.println("path parts "+p.parts.size()+" closed "+p.closed.get(0)+" "+p.closed.get(1)+" qpoints "+p.parts.get(1).length/2);
   } }""",
 }
@@ -67,15 +68,17 @@ def main():
         r = subprocess.run([java, "-cp", str(out), "Harness"], capture_output=True, text=True)
         check(r.returncode == 0, "every icon frame 0-3 s draws without NaN or begin/end misuse" + ("" if r.returncode == 0 else ": " + r.stderr[-600:]))
         txt = r.stdout
-        for code in ("DET", "PAC", "RDR", "FTR", "BMR", "NAV", "ASM", "LCK"):
+        for code in ("DET", "PAC", "RDR", "FTR", "BMR", "NAV", "ASM", "LCK", "HEL"):
             m = re.search(code + r" minVerts (\d+)", txt)
             check(m is not None and int(m.group(1)) > 30, code + " draws geometry in every frame")
         m = re.search(r"PAC flame idle (\d+) firing (\d+)", txt)
         check(m is not None and int(m.group(2)) > int(m.group(1)), "PAC launch adds flash/flame geometry at 2.3 s")
+        m = re.search(r"HEL flame idle (\d+) firing (\d+) rotor ([\d.]+)", txt)
+        check(m is not None and int(m.group(2)) > int(m.group(1)) and float(m.group(3)) > 50, "HEL: rotor turns every frame, AGM launch adds flame at 2.3 s")
         check("path parts 2 closed true false qpoints 9" in txt, "SVG subset parser: Z closes, Q flattens")
 
     net = (SRC / "CampaignNetwork.java").read_text(encoding="utf-8")
-    check('VERSION="5"' in net and "registerMessage(1,CampaignThreatPacket.class" in net, "campaign channel v5 registers threat packet as message 1")
+    check('VERSION="6"' in net and "registerMessage(1,CampaignThreatPacket.class" in net, "campaign channel v6 registers threat packet as message 1")
     check("& ((1 << CampaignThreats.CODES) - 1)" in (SRC / "CampaignThreatPacket.java").read_text(encoding="utf-8"), "threat packet decode keeps every code incl. ASM (bit 6 was masked off by 0x3F)")
     intel = (SRC / "CampaignIntel.java").read_text(encoding="utf-8")
     check("CampaignThreats.detected(p,l.getGameTime());return true;" in intel, "DET comes from a real enemySees detection")
@@ -114,7 +117,7 @@ def main():
     comb = (SRC / "CampaignCombat.java").read_text(encoding="utf-8")
     check("killIncoming(l,s.intercept);proximityKill(l,s,actual);s.ended=true;" in comb and "CampaignEmcon.armHit(d,target)" in comb, "intercept may kill a close second missile; ARM hits teach EMCON")
     rt2 = (SRC / "CampaignRuntime.java").read_text(encoding="utf-8")
-    check("CampaignIntel.airborne(l,enemy)?CampaignKind.FIGHTER:CampaignKind.BOMBER" in rt2 and "RETASK_RANGE" in rt2, "reinforcement type follows the player's vehicle; idle patrols retask first")
+    check("CampaignIntel.airborne(l,enemy)?CampaignKind.FIGHTER:(n.dispatched%2==0?CampaignKind.BOMBER:CampaignKind.HELI)" in rt2 and "RETASK_RANGE" in rt2, "reinforcement type follows the player's vehicle; idle patrols retask first")
     check("CampaignPatrol.point(d,u)" in rt2 and "u.leg++" in rt2, "patrols fly border or node-to-node routes")
     check('u.kind==CampaignKind.BOMBER&&CampaignIntel.airborne(l,p))u.task="RETURN"' in rt2, "bombers attack ships, turn home from aircraft")
     check("CampaignRaids.tick(l,d);" in rt2 and "CampaignRaids.overTarget(l,d,u);" in rt2, "base raid scheduler and bomb run wired")
@@ -129,7 +132,7 @@ def main():
     check(_pv is not None and int(_pv.group(1)) >= 360, "main protocol bumped for the new action/OpsDiag field (>=360)")
     check("if(!deepWater(l,p.x,p.z,SHIP_DEPTH)" in (SRC / "CampaignTerrain.java").read_text(encoding="utf-8") and "genHeight(l,ix,iz,Heightmap.Types.OCEAN_FLOOR_WG)" in (SRC / "CampaignTerrain.java").read_text(encoding="utf-8"), "ship spawn no longer needs loaded chunks; requires deep open water")
     th2 = (SRC / "CampaignThreats.java").read_text(encoding="utf-8")
-    check("ASM = 6, LCK = 7, CODES = 8" in th2 and "if (surface && n.coastal() && radar.radiating)" in th2, "ASM warning: coastal battery, radar on, player on the surface only")
+    check("ASM = 6, LCK = 7, HEL = 8, CODES = 9" in th2 and "if (surface && n.coastal() && radar.radiating)" in th2, "ASM warning: coastal battery, radar on, player on the surface only")
     bases = (SRC / "CampaignBases.java").read_text(encoding="utf-8")
     check("private static void coastal(" in bases and 'else if(n.coastal()&&CampaignIntel.airborne(l,p))reason=' in bases and "FleetRound.ONIKS" in bases, "coastal launchers fire P-800 only at surface player vehicles")
     comb2 = (SRC / "CampaignCombat.java").read_text(encoding="utf-8")
@@ -190,7 +193,7 @@ def main():
     check("if(exact.hasHit()){s.pos=exact.hit().location();impact(l,d,s,null);return;}" in cb and "tHit>=0&&tHit<=tTerrain" in cb, "terrain before a unit stops the round; fuze vs terrain: the earlier wins")
     check("victim.alive()&&!victim.live()" in cb and "isOurs(e)" in cb, "only rounds at virtual units are adopted; only our munitions")
     check("u.spawnRetryAt=d.clock+Math.min(2400,100L<<Math.min(5,u.spawnFails))" in bo, "per-unit spawn backoff: one unspawnable unit no longer blocks every spawn")
-    check("airProgram(u.kind==CampaignKind.BOMBER,u.kind==CampaignKind.SHIP,false,u.kind==CampaignKind.FIGHTER)" in bo and "static String slug(" in bo, "bombers get the bombing program; slug keeps the blueprint name")
+    check("airProgram(u.kind==CampaignKind.BOMBER,u.kind==CampaignKind.SHIP||u.kind==CampaignKind.BOMBER&&agm,false,u.kind==CampaignKind.FIGHTER)" in bo and "static String slug(" in bo, "bombers get the bombing program; slug keeps the blueprint name")
     check("TaovAirFlightBridge.release(l,ship)" in bo and "BvrAirGhost.isPiloted(u.shipId)" in bo, "hulls without a ghost pilot are steered and released to TAOV's own attack AI")
     check("static void acquire(" in rt and "u.pos.distanceToSqr(pp)<near*near" in rt and "CampaignIntel.playerShip(player)==0)continue;" in rt, "units engage player VS vehicles in zone or within materialize; never a person on foot")
     check("if(CampaignIntel.exempt(d,p)||CampaignIntel.playerShip(p)==0)return;" in rt and "d.clock-u.trackSeen<=CampaignIntel.TRACK_HOLD)return;" in rt, "engage: pedestrians/exempt ignored, focus kept while its track is fresh")
@@ -222,12 +225,12 @@ def main():
     check("n.coastal()&&n.battleStart>=0&&d.clock>n.battleStart&&d.clock%(reload*2)==0" in rd("CampaignRuntime.java"), "coastal launchers reload during battle too")
     check("u.airFloor=top;" in rd("CampaignTerrain.java") and "probeBudget(now)" in rd("CampaignTerrain.java"), "virtual aircraft over unloaded chunks no longer wait forever for the height cache")
     check('Map.entry("fighter_cap",2d)' in rd("CampaignConfig.java") and 'Map.entry("bomber_cap",1d)' in rd("CampaignConfig.java") and "if(capped(u.kind)&&!committed(u)&&room(d,u.kind)<=0&&!takeSlot(d,u,p))return;" in rd("CampaignRuntime.java")
-          and "if(lead==CampaignKind.FIGHTER?fighters<=0:bombers<=0)return;" in rd("CampaignRuntime.java") and "if(real>=cap){candidates.removeIf(u->u.kind==k);" in rd("CampaignBodies.java")
+          and "if(slot(lead)==CampaignKind.FIGHTER?fighters<=0:bombers<=0)return;" in rd("CampaignRuntime.java") and "if(real>=cap){candidates.removeIf(u->CampaignRuntime.slot(u.kind)==k);" in rd("CampaignBodies.java")
           and "Math.min(BOMBERS,CampaignRuntime.room(d,CampaignKind.BOMBER))" in rd("CampaignRaids.java") and "Math.min(ESCORTS,CampaignRuntime.room(d,CampaignKind.FIGHTER))" in rd("CampaignRaids.java"),
           "at most fighter_cap (2) fighters and bomber_cap (1) bombers committed/real at once; reinforcements and raids only fill free slots")
     check('if("spawn_chunk_not_ready".equals(u.diagnostic)){if(u.spawnHoldUntil<0)u.spawnHoldUntil=d.clock+SPAWN_HOLD;' in rd("CampaignBodies.java") and "if(d.clock<u.spawnHoldUntil)return;" in rd("CampaignRuntime.java"),
           "a far spawn waits in place for its chunk (lease renewed each retry) instead of backing off while flying into unloaded chunks")
-    check("public boolean armed(){return ammo>0||kind==CampaignKind.FIGHTER||kind==CampaignKind.SHIP;}" in rd("CampaignUnit.java") and 'if(u.task.equals("ENGAGE")&&u.armed()&&d.clock-u.trackSeen<=80)return true;' in rd("CampaignBodies.java")
+    check("public boolean armed(){return ammo>0||kind==CampaignKind.FIGHTER||kind==CampaignKind.SHIP||kind==CampaignKind.HELI;}" in rd("CampaignUnit.java") and 'if(u.task.equals("ENGAGE")&&u.armed()&&d.clock-u.trackSeen<=80)return true;' in rd("CampaignBodies.java")
           and "distanceToSqr(u.pos)<=BOMBER_GUN_RANGE*BOMBER_GUN_RANGE" in rd("CampaignBodies.java")
           and "u.fuel>900&&u.armed()?\"PATROL\":\"RETURN\"" in rd("CampaignRuntime.java"), "fighters/ships keep engaging with guns after their missiles are gone; bombers' guns defend within 600 blocks in any task")
     check("if(s.source!=0&&FleetRound.of(e)==FleetRound.ONIKS){f.maxTurnDegPerTick=ASM_TURN_DEG;" in rd("CampaignCombat.java") and "desired=asmSteer(s,desired);" in rd("CampaignCombat.java")
@@ -241,6 +244,13 @@ def main():
           "fast flight keeps the player's ship (bounding-box detection no longer flickers to 'not in a vehicle')")
     check("if(hd<standoff+300){" in rd("CampaignRuntime.java") and "gap>=CampaignRuntime.SPAWN_MIN_AIR" in rd("CampaignBodies.java"), "virtual aircraft wait on the standoff ring and never materialize in a player's face")
     check('putInt("CampaignLane",rank%2==0?1:-1)' in rd("CampaignBases.java") and 'e.getPersistentData().getInt("CampaignLane")' in rd("CampaignCombat.java"), "a coastal salvo's two rounds fly separate lanes instead of nose-to-tail on one line")
+    check("HELI(120,10,5,14,35);" in rd("CampaignKind.java") and "static CampaignKind slot(CampaignKind k){return k==CampaignKind.HELI?CampaignKind.FIGHTER:k;}" in rd("CampaignRuntime.java")
+          and "if(u.kind==CampaignKind.HELI&&CampaignIntel.airborne(l,p))return;" in rd("CampaignRuntime.java") and "if(foe==null||CampaignIntel.airborne(l,foe))return false;" in rd("CampaignBodies.java")
+          and "airProgram(false,false,false,false,true,agm)" in rd("CampaignBodies.java"), "helicopters: ships only, share the fighter slots, helicopter fire program")
+    check('BOMBER_LOADOUTS={"default:il-28bomb","default:il-28torpedo","default:il-28mine","default:il-28AGM"}' in rd("CampaignRuntime.java") and "if(bomber)u.blueprint=CampaignRuntime.BOMBER_RAID;" in rd("CampaignRaids.java")
+          and all((ROOT / "src/main/resources/data/radaraddon/ai_schematics" / f).exists() for f in ("default-il-28torpedo.nbt","default-il-28mine.nbt","default-il-28AGM.nbt","default-rseji-AGM.nbt","default-rseji.nbt")),
+          "bombers draw bomb/torpedo/mine/AGM loadouts (raids keep bombs); every blueprint is bundled")
+    check("bits |= 1 << (u.kind == CampaignKind.HELI ? HEL : FTR)" in rd("CampaignThreats.java") and "public record CampaignThreatPacket(short mask)" in rd("CampaignThreatPacket.java"), "HEL warning when a helicopter engages you")
     check("Math.floorMod(d.clock+p.getId(),VISUAL_TICKS)==0" in rd("CampaignIntel.java") and "AIR_PROBE_TICKS=100" in rd("CampaignTerrain.java"), "spark 10-19: visual sighting raycasts and virtual-aircraft noise probes throttled")
     br = (SRC.parent / "arena/TaovAiBridge.java").read_text(encoding="utf-8")
     check("public static boolean ensurePoolSlot(ServerLevel level)" in br and "if (pickAvailableInDimension(manager, dim) >= 0) return true;" in br and "TaovAiBridge.ensurePoolSlot(l)" in rd("CampaignBodies.java"), "campaign spawn takes a TAOV pool slot first (join taov-blank only when none is free)")

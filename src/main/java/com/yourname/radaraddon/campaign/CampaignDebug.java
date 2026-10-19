@@ -41,7 +41,7 @@ public final class CampaignDebug {
                 .forEach(u->lives.append(" ").append(u.kind).append(u.representation.equals("LIVE")?"":"("+u.representation+")").append(" ").append((int)u.pos.distanceTo(pos)).append("格").append(u.diagnostic.isEmpty()?"":"["+u.diagnostic+"]"));
             line(s,"实体化 "+live+"/"+(int)d.config.get("live_limit")+" ·"+lives+(d.spawnWhy.isEmpty()?"":" · 等待："+d.spawnWhy)+(near.spawnFails>0?" · 该单位失败 "+near.spawnFails+" 次，"+Math.max(0,(near.spawnRetryAt-d.clock)/20)+" 秒后重试（"+near.diagnostic+"）":""));}
         // Nearest real (live) enemy aircraft: is it engaging, does it see you, may it fire, who flies it.
-        CampaignUnit air=d.units.values().stream().filter(u->u.alive()&&u.live()&&(u.kind==CampaignKind.FIGHTER||u.kind==CampaignKind.BOMBER)).min(Comparator.comparingDouble(u->u.pos.distanceToSqr(pos))).orElse(null);
+        CampaignUnit air=d.units.values().stream().filter(u->u.alive()&&u.live()&&(u.kind==CampaignKind.FIGHTER||u.kind==CampaignKind.BOMBER||u.kind==CampaignKind.HELI)).min(Comparator.comparingDouble(u->u.pos.distanceToSqr(pos))).orElse(null);
         if(air!=null){long seen=d.clock-air.trackSeen;long target=CampaignBodies.focus(l,air.shipId);
             line(s,"最近实体敌机 "+air.kind+" #"+air.shipId+" "+(int)air.pos.distanceTo(pos)+" 格 · 任务 "+air.task+" · 目标是你 "+p.getUUID().equals(air.hostile)
                 +" · 上次看见你 "+(seen>100000?"从未":seen/20+" 秒前")+" · 可开火 "+(target>0&&CampaignBodies.permits(l,air.shipId,target))
