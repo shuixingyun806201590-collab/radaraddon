@@ -301,7 +301,7 @@ public class ShipYardScreen extends Screen {
         descBox.setTextColor(0xB8E8FF);
         addRenderableWidget(descBox);
         priceBox = new EditBox(font, left + 14, top + BODY_Y + 150, 80, 16, Component.literal("price"));
-        priceBox.setMaxLength(5);
+        priceBox.setMaxLength(10); // MAX_PRICE 1e9
         priceBox.setValue("100");
         priceBox.setTextColor(0xB8E8FF);
         addRenderableWidget(priceBox);
@@ -374,7 +374,7 @@ public class ShipYardScreen extends Screen {
         bureauShipBox.setTextColor(0xE8D5A0);
         addRenderableWidget(bureauShipBox);
         bureauPriceBox = new EditBox(font, left + 98, ay, 52, 14, Component.literal("bprice"));
-        bureauPriceBox.setMaxLength(5);
+        bureauPriceBox.setMaxLength(10);
         bureauPriceBox.setValue("");
         bureauPriceBox.setHint(Component.literal("空=港口+10%"));
         bureauPriceBox.setTextColor(0xE8D5A0);

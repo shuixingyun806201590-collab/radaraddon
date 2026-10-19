@@ -14,6 +14,31 @@ public final class ChequeCurrency {
 
     private ChequeCurrency() {}
 
+    /** 可用于付款的总额：船坞货款余额（卖船收入）+ 背包支票。 */
+    public static long payable(PlayerYardProfile account, ServerPlayer player) {
+        return Math.max(0, account.pendingBalance) + balanceInInventory(player.getInventory());
+    }
+
+    /**
+     * 付款：先扣船坞货款余额，不够再扣背包支票（背包最多装约 2.3 万点，高价船靠余额付）。
+     * 不够时什么都不扣、返回 false。退款请加回 {@code account.pendingBalance}。
+     */
+    public static boolean pay(PlayerYardProfile account, ServerPlayer player, int amount) {
+        if (amount <= 0) return true;
+        if (payable(account, player) < amount) return false;
+        long fromBalance = Math.min(Math.max(0, account.pendingBalance), amount);
+        int rest = (int) (amount - fromBalance);
+        if (rest > 0 && !tryTake(player, rest)) return false;
+        account.pendingBalance -= fromBalance;
+        return true;
+    }
+
+    /** 付款不足时的提示。 */
+    public static String shortfall(PlayerYardProfile account, ServerPlayer player, int amount) {
+        return "§c支票不足（需要 " + amount + "，货款余额 " + Math.max(0, account.pendingBalance)
+                + " + 背包 " + balanceInInventory(player.getInventory()) + "）";
+    }
+
     public static Item chequeItem() {
         return BuiltInRegistries.ITEM.get(new ResourceLocation(ShipYardConfig.CHEQUE_ID));
     }

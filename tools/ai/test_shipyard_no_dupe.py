@@ -84,6 +84,15 @@ def main():
     ready = method_body(ops, "public static boolean deleteReady(")
     ok("asLoadedServerShip(" in ready and "getShipObjectWorld(" in ready, "deleteReady: needs ship world and a loaded server ship")
 
+    # Market price cap lifted (user 10-19): payment takes the yard balance first, refunds go back to it (no double pay / free ship).
+    cfg = (SRC / "shipyard/ShipYardConfig.java").read_text(encoding="utf-8")
+    cur = (SRC / "shipyard/ChequeCurrency.java").read_text(encoding="utf-8")
+    ok("MAX_PRICE = 1_000_000_000;" in cfg, "market price cap lifted to the int-safe 1e9")
+    pay = method_body(cur, "public static boolean pay(")
+    ok(pay.find("payable(") < pay.find("tryTake(") < pay.find("account.pendingBalance -= fromBalance"), "pay: checks the total first, deducts the balance only after the cheques were taken")
+    buy = method_body(yard, "public static String buy(ServerPlayer buyer, UUID listingId)")
+    ok("ChequeCurrency.pay(account, buyer, m.price)" in buy and "account.pendingBalance += m.price" in buy and "giveChequePoints(buyer, m.price)" not in buy, "market buy: balance-first payment, failed deploy refunds to the balance")
+
     print("ALL PASS %d shipyard no-dupe source checks" % n)
 
 

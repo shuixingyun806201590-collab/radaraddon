@@ -14,7 +14,11 @@ public final class ShipYardConfig {
     public static final int MAX_BOUND_SHIPS = 2;
     public static final int MAX_MARKET_LISTINGS = 3;
     public static final int MIN_PRICE = 1;
-    public static final int MAX_PRICE = 20000;
+    /**
+     * 标价上限（用户 10-19：20000 太低，取消限制）。只保留 int 安全范围；超过背包能装的支票（约 2.3 万）时，
+     * 购买先扣船坞货款余额（{@link ChequeCurrency#pay}）。
+     */
+    public static final int MAX_PRICE = 1_000_000_000;
     public static final int MARKET_RECYCLE_PRICE = 64; // cheque 点数
     public static final int DEPLOY_HEIGHT = 30;
     /**

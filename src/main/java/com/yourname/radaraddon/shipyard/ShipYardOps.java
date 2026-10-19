@@ -990,17 +990,19 @@ public final class ShipYardOps {
         if (!ChequeCurrency.itemsPresent()) {
             return "§c支票物品未加载（需要 taov_core:emerald_cheque），无法交易";
         }
-        if (!ChequeCurrency.tryTake(buyer, m.price)) {
-            return "§c支票不足（需要 " + m.price + "，背包 "
-                    + ChequeCurrency.balanceInInventory(buyer.getInventory()) + "）· 请把支票放进背包";
+        PlayerYardProfile account = data.profile(buyer.getUUID());
+        // Balance first, then inventory: with the price cap lifted a ship can cost more than an inventory of cheques holds.
+        if (!ChequeCurrency.pay(account, buyer, m.price)) {
+            return ChequeCurrency.shortfall(account, buyer, m.price) + " · 请把支票放进背包";
         }
 
         ServerLevel level = buyer.serverLevel();
         BlockPos origin = FullShipIO.originAbovePlayer(buyer.position(), rec.blueprint, level);
         Object ship = FullShipIO.deployKeepItems(level, rec.blueprint, origin, Rotation.NONE);
         if (ship == null) {
-            ChequeCurrency.giveChequePoints(buyer, m.price); // 退款
-            return "§c放出失败，已退款";
+            account.pendingBalance += m.price; // 退款到货款余额（可提现）
+            data.setDirty();
+            return "§c放出失败，已退款到货款余额";
         }
         long newId = VS2ReflectionHelper.getShipId(ship);
         String deployName = rec.displayName;

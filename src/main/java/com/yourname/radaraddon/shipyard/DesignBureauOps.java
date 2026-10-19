@@ -294,20 +294,22 @@ public final class DesignBureauOps {
             if (!buyer.canBindMore()) {
                 return "§c世界绑定已满，请先入库或解绑再提现货";
             }
-            if (!ChequeCurrency.tryTake(player, price)) {
-                return "§c支票不足（需要 " + price + "）";
+            if (!ChequeCurrency.pay(buyer, player, price)) {
+                return ChequeCurrency.shortfall(buyer, player, price);
             }
             String err;
             try {
                 err = deployBound(player, data, e);
             } catch (RuntimeException | Error ex) {
-                // 已扣款但放船中途抛出：先退款再抛，交给包处理器记录
-                ChequeCurrency.giveChequePoints(player, price);
+                // 已扣款但放船中途抛出：先退款（到货款余额）再抛，交给包处理器记录
+                buyer.pendingBalance += price;
+                data.setDirty();
                 throw ex;
             }
             if (err != null) {
-                ChequeCurrency.giveChequePoints(player, price);
-                return err;
+                buyer.pendingBalance += price;
+                data.setDirty();
+                return err + "（已退款到货款余额）";
             }
             owned.add(e.id);
             int royalty = selfBuy ? 0 : royaltyShare(price);
@@ -323,8 +325,8 @@ public final class DesignBureauOps {
         if (pending >= ShipYardConfig.MAX_CONCURRENT_ORDERS) {
             return "§c建造订单已满（" + ShipYardConfig.MAX_CONCURRENT_ORDERS + "），请先提船";
         }
-        if (!ChequeCurrency.tryTake(player, price)) {
-            return "§c支票不足（需要 " + price + "）";
+        if (!ChequeCurrency.pay(buyer, player, price)) {
+            return ChequeCurrency.shortfall(buyer, player, price);
         }
         long ready = System.currentTimeMillis() + Math.max(ShipYardConfig.MIN_BUILD_CD_MS, e.buildCdMs);
         DesignOrder o = new DesignOrder(UUID.randomUUID(), player.getUUID(), e.id, e.bureauId,
