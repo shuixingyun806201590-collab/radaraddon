@@ -227,6 +227,8 @@ def main():
           "at most fighter_cap (2) fighters and bomber_cap (1) bombers committed/real at once; reinforcements and raids only fill free slots")
     check('if("spawn_chunk_not_ready".equals(u.diagnostic)){if(u.spawnHoldUntil<0)u.spawnHoldUntil=d.clock+SPAWN_HOLD;' in rd("CampaignBodies.java") and "if(d.clock<u.spawnHoldUntil)return;" in rd("CampaignRuntime.java"),
           "a far spawn waits in place for its chunk (lease renewed each retry) instead of backing off while flying into unloaded chunks")
+    check("public boolean armed(){return ammo>0||kind==CampaignKind.FIGHTER;}" in rd("CampaignUnit.java") and "u.alive()&&u.live()&&!d.paused&&u.armed()&&u.fuel>0" in rd("CampaignBodies.java")
+          and "u.fuel>900&&u.armed()?\"PATROL\":\"RETURN\"" in rd("CampaignRuntime.java"), "fighters keep engaging with the gun after their missiles are gone (TAOV gets the target)")
     check("if(s.source!=0&&FleetRound.of(e)==FleetRound.ONIKS){f.maxTurnDegPerTick=ASM_TURN_DEG;" in rd("CampaignCombat.java") and "desired=asmSteer(s,desired);" in rd("CampaignCombat.java")
           and "s.pitchTrim=Math.max(0,Math.min(" in rd("CampaignCombat.java") and "ASM_OVERSHOOT_DEG=60" in rd("CampaignCombat.java"),
           "campaign P-800: turn drag / lower g, no 180° reversal after overshoot, pitch trim against the powered-flight sag")

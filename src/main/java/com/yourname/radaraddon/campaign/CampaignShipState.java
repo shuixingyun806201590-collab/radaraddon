@@ -7,6 +7,6 @@ public final class CampaignShipState {
     public static void capture(ServerLevel l,Object ship,CampaignUnit u){u.rotation=VsPhysics.rotation(ship);u.pos=VsPhysics.worldPos(ship);u.vel=VsPhysics.pointVelocity(ship,u.pos);}
     public static void apply(ServerLevel l,Object ship,CampaignUnit u){
         // hp/ammo/fuel/decoy budgets remain on the stable UUID; hp is the kill threshold for the fresh hull.
-        if(u.fuel<=0||u.ammo<=0)u.task="RETURN";
+        if(u.fuel<=0||!u.armed())u.task="RETURN";
     }
 }

@@ -315,7 +315,7 @@ public final class CampaignRuntime {
         // 轰炸机（用户 10-19）：发现玩家的船优先攻击；发现飞机就返航，交给战斗机（下面照常开战触发增援）。
         if(observed&&u.kind==CampaignKind.BOMBER&&CampaignIntel.airborne(l,p))u.task="RETURN";
         // A unit that sees the player engages unless it is out of fuel/ammo (a RETURN on lost contact no longer blocks it for good).
-        else if(observed&&!(u.kind.mobile()&&(u.fuel<=60||u.ammo<=0)))u.task="ENGAGE";
+        else if(observed&&!(u.kind.mobile()&&(u.fuel<=60||!u.armed())))u.task="ENGAGE";
         CampaignNode n=d.nodes.get(u.battleNode);if(n!=null)CampaignReinforcements.engage(n,d.clock,l.getSeed(),d.config);
     }
     private static void move(ServerLevel l,CampaignSavedData d,CampaignUnit u){
@@ -368,6 +368,6 @@ public final class CampaignRuntime {
         }
     }
     /** 丢失目标：巡逻单位回到巡逻（还有油弹时），增援/没油没弹的返航。原来一律返航，一次接触就打光整个巡逻组。 */
-    static void lostContact(CampaignUnit u){u.hostile=null;u.task=!u.reinforcement&&u.fuel>900&&u.ammo>0?"PATROL":"RETURN";}
+    static void lostContact(CampaignUnit u){u.hostile=null;u.task=!u.reinforcement&&u.fuel>900&&u.armed()?"PATROL":"RETURN";}
     public static double near(ServerLevel l,Vec3 p){double best=Double.POSITIVE_INFINITY;for(ServerPlayer player:l.players())if(!player.isSpectator())best=Math.min(best,CampaignIntel.playerPos(player).distanceTo(p));return best;}
 }

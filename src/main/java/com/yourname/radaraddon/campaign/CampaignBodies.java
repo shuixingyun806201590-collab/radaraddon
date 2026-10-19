@@ -48,7 +48,7 @@ public final class CampaignBodies {
     public static boolean permits(ServerLevel l,long ship,long target){
         CampaignUnit u=CampaignRuntime.unit(l,ship);if(u==null)return true;
         CampaignSavedData d=CampaignSavedData.get(l);
-        if(!(u.alive()&&u.live()&&!d.paused&&u.ammo>0&&u.fuel>0&&u.task.equals("ENGAGE")&&d.clock-u.trackSeen<=80))return false;
+        if(!(u.alive()&&u.live()&&!d.paused&&u.armed()&&u.fuel>0&&u.task.equals("ENGAGE")&&d.clock-u.trackSeen<=80))return false;
         long focus=focus(l,ship);
         // VS vehicles only, never a person on foot (user 10-19). Rounds without a target tag (IR AAM capture, native rockets) ride the current vehicle engagement.
         return focus>0&&(target<=0||target==focus);
@@ -197,7 +197,7 @@ public final class CampaignBodies {
         u.pos=p;u.rotation=VsPhysics.rotation(ship);u.vel=VsPhysics.pointVelocity(ship,p);u.fuel=Math.max(0,u.fuel-.05);
         if(u.task.equals("REINFORCE")&&u.pos.distanceToSqr(u.lastKnown)<250*250)u.task="ENGAGE";
         if(d.clock%40==0)scanLoadout(l,u);
-        if(u.fuel<=60||u.ammo<=0)u.task="RETURN";
+        if(u.fuel<=60||!u.armed())u.task="RETURN";
         // A live unit looks for players itself (same rule as the virtual mover, CampaignRuntime.acquire).
         if(d.clock%20==Math.floorMod(u.contact,20)){CampaignRuntime.acquire(l,d,u);
             if(u.hostile!=null&&!u.task.equals("RAID")&&(l.getServer().getPlayerList().getPlayer(u.hostile)==null||d.clock-u.lastSeen>d.config.ticks("lost_contact")))CampaignRuntime.lostContact(u);}
