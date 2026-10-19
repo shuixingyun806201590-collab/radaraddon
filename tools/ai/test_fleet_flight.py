@@ -13,6 +13,8 @@ STUBS={
  'net/minecraft/world/entity/Entity.java':'package net.minecraft.world.entity; public class Entity {}',
  'com/yourname/radaraddon/fleet/FleetCruisemissileEntity.java':'package com.yourname.radaraddon.fleet; public class FleetCruisemissileEntity extends net.minecraft.world.entity.Entity { public FleetRound round(){return FleetRound.HARPOON;} }',
  'com/yourname/radaraddon/fleet/SpikeTvguidedEntity.java':'package com.yourname.radaraddon.fleet; public class SpikeTvguidedEntity extends net.minecraft.world.entity.Entity {}',
+ 'com/yourname/radaraddon/deadlystrike/FoxGuideLog.java':'package com.yourname.radaraddon.deadlystrike; public final class FoxGuideLog {public static void emit(String h,String l,String m,String d){}}',
+ 'com/yourname/radaraddon/guidance/SeekerGLimit.java':'package com.yourname.radaraddon.guidance; public final class SeekerGLimit {public static final double AI_G_MUL=0.92;}',
  'com/yourname/radaraddon/munitions/TaovHeBlast.java':'package com.yourname.radaraddon.munitions; public class TaovHeBlast {public static final float AGM1_POWER=12;}',
 }
 HARNESS=r'''package com.yourname.radaraddon.flight;

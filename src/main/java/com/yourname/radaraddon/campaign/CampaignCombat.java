@@ -107,8 +107,13 @@ public final class CampaignCombat {
         // Campaign rounds that lost guidance self-destruct in the air (effects only) instead of flying 10 km straight into someone's base.
         if(s.source!=0&&s.age>40){s.blind=aim==null?s.blind+1:0;if(s.blind>(FleetRound.of(e)==FleetRound.ONIKS?ASM_BLIND_LIMIT:BLIND_LIMIT)){selfDestruct(l,s);return;}}
         double distance=aim==null?1e9:s.pos.distanceTo(aim);Vec3 desired=aim==null?s.body:MissileGuidanceSystem.computeInterceptPoint(s.pos,Math.max(15,s.vel.length()*20),aim,targetVelocity).subtract(s.pos).normalize();
+        if(aim!=null&&FleetRound.of(e)==FleetRound.ONIKS){desired=asmSteer(s,desired);if(s.missed>=0&&s.age-s.missed>ASM_MISS_FUSE){selfDestruct(l,s);return;}}
         FlightSample f=new FlightSample();f.uuidMost=s.id.getMostSignificantBits();f.uuidLeast=s.id.getLeastSignificantBits();f.gameTime=l.getGameTime();f.px=s.pos.x;f.py=s.pos.y;f.pz=s.pos.z;f.vx=s.vel.x;f.vy=s.vel.y;f.vz=s.vel.z;f.bodyX=s.body.x;f.bodyY=s.body.y;f.bodyZ=s.body.z;f.desiredX=desired.x;f.desiredY=desired.y;f.desiredZ=desired.z;
         f.engineTicks=(int)s.age;f.powered=s.age<profile.burnTicks();f.thrustPerTick=profile.thrustPerTick();f.boostTicks=profile.boostTicks();f.burnTicks=profile.burnTicks();f.boostThrustMultiplier=profile.boostThrustMultiplier();f.maxSpeed=profile.maxSpeed();f.minSpeed=profile.minSpeed();f.poweredDrag=profile.poweredDrag();f.coastDrag=profile.coastDrag();f.turnEnergyLoss=profile.turnEnergyLoss();f.structG=profile.structG(distance<120);f.minControlSpeed=profile.minControlSpeed();f.maxTurnDegPerTick=profile.maxTurnDegPerTick();f.turnScale=1;f.maxDiveAngleDeg=profile.maxDiveAngleDeg();f.overshootRad=Math.PI;f.terminal=distance<120;f.aam=true;f.ai=s.source!=0;f.gravity=profile.useGravity()||!f.powered;f.distAim=distance;f.aero=true;f.maxAoADeg=20;f.dragCoeff=profile.dragCoeff();f.inducedCoeff=profile.inducedCoeff();
+        // Campaign P-800 (user 10-19: chased forever, pulled 180° reversals): slower actuator, lower g, more turn drag. Real kernel sim: a 180°
+        // reversal took 2.2 s at full speed, now 4.2 s ending near half speed; still hits a 1 b/t ship from 18° off, misses a crossing/passed
+        // aircraft. Campaign rounds only: the player's ship-launched P-800 keeps its profile (short-range VLS shots need the agility).
+        if(s.source!=0&&FleetRound.of(e)==FleetRound.ONIKS){f.maxTurnDegPerTick=ASM_TURN_DEG;f.structG=distance<120?ASM_G_TERMINAL:ASM_G;f.turnEnergyLoss=ASM_TURN_LOSS;f.inducedCoeff=ASM_INDUCED;}
         FlightWrite w=FlightCore.integrateNow(MissileTuning.sample(e,f));Vec3 v=new Vec3(w.vx,w.vy,w.vz),next=s.pos.add(v);
         AmmoBaseHeightService.prefetch(l,s.pos,v.scale(20));TerrainResult terrain=AmmoTerrainProvider.queryFlight(l,s.pos,next,BreadMissileVsSafety.launchShipId(e),true,null);
         if(terrain.confidence()==TerrainConfidence.UNKNOWN||terrain.waitReason()!=TerrainWaitReason.NONE){
@@ -189,6 +194,23 @@ public final class CampaignCombat {
             s.cruiseFloor=floor;s.cruiseLift=CampaignTerrain.loadedAhead(l,s.pos,to)?0:ASM_UNLOADED_LIFT;s.cruiseAt=d.clock;}
         Vec3 point=skim(aim,s.pos,l.getSeaLevel(),s.age,s.cruiseFloor,e.getPersistentData().getInt("CampaignLane"));
         return Math.hypot(aim.x-s.pos.x,aim.z-s.pos.z)<=ASM_TERMINAL?point:point.add(0,s.cruiseLift,0); // cruise gets the unloaded-chunk lift once
+    }
+    /** 战役 P-800 机动：舵速（°/tick）、中段/末段可用过载、转弯速度损失、诱导阻力（用户 10-19：转弯阻力）。 */
+    public static final double ASM_TURN_DEG=1.2,ASM_G=45,ASM_G_TERMINAL=50,ASM_TURN_LOSS=.03,ASM_INDUCED=.006;
+    /** 过头角：离轨 ASM_OVERSHOOT_AGE（8 秒，垂直发射已改平）后目标偏出这么多度就不再掉头，ASM_MISS_FUSE 后自毁。 */
+    public static final double ASM_OVERSHOOT_DEG=60,ASM_TRIM_GAIN=.05,ASM_TRIM_MAX_DEG=15;public static final long ASM_OVERSHOOT_AGE=160,ASM_MISS_FUSE=60;
+    /**
+     * P-800 转向：①过头——目标偏出 ASM_OVERSHOOT_DEG 就保持直飞，3 秒内没回到视场就空中自毁，不再 180° 拧回来；
+     * ②积分俯仰配平——按"想要的俯仰 − 实际速度俯仰"累积抬头量，抵消内核动力段的重力下沉（模拟：原来巡航比瞄准点低约 20 格）。
+     */
+    static Vec3 asmSteer(CampaignShot s,Vec3 desired){
+        double speed=s.vel.length();if(speed<1e-6||s.age<=40)return desired;Vec3 heading=s.vel.scale(1/speed);
+        if(s.age>ASM_OVERSHOOT_AGE&&Math.toDegrees(Math.acos(Math.max(-1,Math.min(1,heading.dot(desired)))))>ASM_OVERSHOOT_DEG){if(s.missed<0)s.missed=s.age;return heading;}
+        s.missed=-1;
+        double want=Math.asin(Math.max(-1,Math.min(1,desired.y))),have=Math.asin(Math.max(-1,Math.min(1,heading.y)));
+        s.pitchTrim=Math.max(0,Math.min(Math.toRadians(ASM_TRIM_MAX_DEG),s.pitchTrim+(want-have)*ASM_TRIM_GAIN));
+        double flat=Math.hypot(desired.x,desired.z);if(flat<1e-6)return desired;double pitch=Math.min(Math.toRadians(89),want+s.pitchTrim);
+        return new Vec3(desired.x/flat*Math.cos(pitch),Math.sin(pitch),desired.z/flat*Math.cos(pitch));
     }
     /** 船体水线以上的中点（世界包围盒）；取不到包围盒时用船心但不低于海面 +2。 */
     static Vec3 hullPoint(ServerLevel l,Object ship,Vec3 actual){

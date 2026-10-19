@@ -19,6 +19,10 @@ public final class CampaignShot {
     public int blind;
     /** 前方区块未加载时的额外巡航高度（不存档）。 */
     public double cruiseLift;
+    /** 反舰弹积分俯仰配平（弧度，不存档）：内核有动力时加重力、升力只跟角误差走，纯指向会稳定吊在瞄准高度下方约 20 格（贴海就入水）。 */
+    public double pitchTrim;
+    /** 反舰弹判定过头的时刻（age，-1 = 没有；不存档）：过头后 ASM_MISS_FUSE tick 空中自毁。 */
+    public long missed=-1;
     /** 拦截目标连续找不到的 tick 数（不存档）。 */
     public int lostIncoming;
     public CompoundTag entityData;
