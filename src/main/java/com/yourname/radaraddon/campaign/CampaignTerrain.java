@@ -55,9 +55,13 @@ public final class CampaignTerrain {
         else{
             // No cached height yet (busy/unsupported service): the aircraft used to wait in place forever (terrain_wait). Probe the generator once a second instead.
             com.yourname.radaraddon.munition.terrain.AmmoBaseHeightService.offer(l,b.getX()>>4,b.getZ()>>4);
+            // spark 10-19: one probe pair per aircraft per second was 12% of the server tick (each probe builds a noise chunk). Now every 5 s, on a
+            // 32-block grid (patrol loops reuse the memo), covering the whole path to the next probe, and only while this tick's probe budget lasts.
             long now=l.getGameTime();
-            if(now-u.seaCheckAt>=20){u.seaCheckAt=now;Vec3 ahead=u.vel.lengthSqr()<1e-6?p:p.add(u.vel.normalize().scale(60));
-                u.airFloor=Math.max(genHeight(l,b.getX(),b.getZ(),Heightmap.Types.WORLD_SURFACE_WG),genHeight(l,(int)Math.floor(ahead.x),(int)Math.floor(ahead.z),Heightmap.Types.WORLD_SURFACE_WG));}
+            if(now-u.seaCheckAt>=AIR_PROBE_TICKS&&probeBudget(now)){u.seaCheckAt=now;
+                Vec3 flat=new Vec3(u.vel.x,0,u.vel.z);flat=flat.lengthSqr()<1e-6?Vec3.ZERO:flat.normalize();double reach=u.kind.speed*AIR_PROBE_TICKS/20d+60;
+                int top=airHeight(l,p.x,p.z);for(int k=1;k<=3;k++)top=Math.max(top,airHeight(l,p.x+flat.x*reach*k/3,p.z+flat.z*reach*k/3));
+                u.airFloor=top;}
             ceiling=u.airFloor;
         }
         if(p.y<=ceiling+48){u.vel=new Vec3(u.vel.x*.9,Math.max(8,u.vel.y),u.vel.z*.9);u.pos=u.pos.add(0,.4,0);return false;}return true;
@@ -69,11 +73,21 @@ public final class CampaignTerrain {
     static int genHeight(ServerLevel l,int x,int z,Heightmap.Types type){
         long key=(((long)(x>>2))<<32)^((z>>2)&0xffffffffL)^((long)type.ordinal()<<60);
         Integer hit=GEN_CACHE.get(key);if(hit!=null)return hit;
+        long now=l.getGameTime();if(now!=probeTick){probeTick=now;probes=0;}probes++;
         int h=l.getChunkSource().getGenerator().getBaseHeight(x,z,type,l,l.getChunkSource().randomState());
         if(GEN_CACHE.size()>GEN_CACHE_MAX)GEN_CACHE.clear();GEN_CACHE.put(key,h);return h;
     }
     private static final java.util.Map<Long,Integer> GEN_CACHE=new java.util.HashMap<>();static final int GEN_CACHE_MAX=200_000;
     static void clearCache(){GEN_CACHE.clear();}
+    /** Virtual aircraft terrain probe: interval, grid, and generator probes (cache misses) allowed per tick before aircraft defer theirs. */
+    static final int AIR_PROBE_TICKS=100,AIR_CELL=32,PROBES_PER_TICK=6;
+    private static long probeTick=-1;private static int probes;
+    static boolean probeBudget(long now){return now!=probeTick||probes<PROBES_PER_TICK;}
+    /** Generator surface at the centre of the 32-block cell (virtual aircraft keep a 48-block margin above it). */
+    static int airHeight(ServerLevel l,double x,double z){
+        int cx=Math.floorDiv((int)Math.floor(x),AIR_CELL)*AIR_CELL+AIR_CELL/2,cz=Math.floorDiv((int)Math.floor(z),AIR_CELL)*AIR_CELL+AIR_CELL/2;
+        return genHeight(l,cx,cz,Heightmap.Types.WORLD_SURFACE_WG);
+    }
     /** 地表没有水（海床高度 = 地表高度）：沼泽、浅滩、河湖不算干地。已加载区块读高度图，未加载读生成器。 */
     public static boolean dry(ServerLevel l,double x,double z){
         int ix=(int)Math.floor(x),iz=(int)Math.floor(z);var c=l.getChunkSource().getChunkNow(ix>>4,iz>>4);

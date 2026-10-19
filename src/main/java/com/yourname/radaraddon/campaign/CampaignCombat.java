@@ -172,7 +172,9 @@ public final class CampaignCombat {
         else{MissileChaseChunkSupport.notifyDestroyed(l,incoming.getId());incoming.discard();ActiveMissileIndex.remove(l,id);}
     }
     /** 岸舰导弹：雷达有更新就记下目标位置（中段惯导飞向最后已知点），末段 2500 格内弹上雷达自己找船；巡航段贴海飞行。 */
-    public static final double ASM_SEEKER_RANGE=2500,ASM_SEEKER_CONE=45,ASM_SKIM_ABOVE_SEA=6,ASM_TERMINAL=1200;
+    public static final double ASM_SEEKER_RANGE=2500,ASM_SEEKER_CONE=45,ASM_SKIM_ABOVE_SEA=8,ASM_TERMINAL=1200;
+    /** 末段跃升（用户 10-19：末端贴海冲向水线时坠海）：进入末段先爬到目标点上方 ASM_POPUP 格，水平距离 ASM_DIVE 内再俯冲扎进船体。 */
+    public static final double ASM_POPUP=60,ASM_DIVE=320;
     private static Vec3 antiShipAim(ServerLevel l,CampaignSavedData d,CampaignShot s,Entity e,Vec3 radarAim,Object ship,Vec3 actual){
         Vec3 aim=radarAim;
         if(aim!=null){s.track=aim;s.trackAt=d.clock;}
@@ -198,13 +200,16 @@ public final class CampaignCombat {
     /** 陆地上空巡航留的离地高度；前视点距离（中段瞄前方这么远的巡航高度点，而不是几千格外的目标）。 */
     public static final double ASM_TERRAIN_CLEAR=25,ASM_LOOKAHEAD=500,ASM_UNLOADED_LIFT=16;
     /**
-     * 中段（离目标水平距离超过 ASM_TERMINAL）：瞄前方 ASM_LOOKAHEAD 处的巡航高度点 —— 海上贴海 6 格，前方有陆地就按最高地表 +25 越过；
-     * 爬升段（前 40 tick）不往下压。末段直接瞄目标。原来全程瞄"海面 +6"，从内陆阵地发射时一头撞上海岸山体（10-19）。
+     * 中段（离目标水平距离超过 ASM_TERMINAL）：瞄前方 ASM_LOOKAHEAD 处的巡航高度点 —— 海上贴海 8 格，前方有陆地就按最高地表 +25 越过；
+     * 爬升段（前 40 tick）不往下压。原来全程瞄"海面 +6"，从内陆阵地发射时一头撞上海岸山体（10-19）。
+     * 末段：跃升到目标点上方 ASM_POPUP，ASM_DIVE 内俯冲瞄船体 —— 从上方下来，航迹在命中点之前始终高于海面（原来贴海平飞瞄水线，稍一过冲就入水）。
      */
     public static Vec3 skim(Vec3 aim,Vec3 pos,double seaLevel,long age,double floor){
         double dx=aim.x-pos.x,dz=aim.z-pos.z,h=Math.hypot(dx,dz);
-        if(h<=ASM_TERMINAL)return aim.y>=seaLevel+2?aim:new Vec3(aim.x,seaLevel+2,aim.z); // terminal: never aim into the water
+        Vec3 hull=aim.y>=seaLevel+2?aim:new Vec3(aim.x,seaLevel+2,aim.z); // never aim into the water
+        if(h<=ASM_DIVE)return hull;
         double cruise=Double.isFinite(floor)&&floor>seaLevel+1?floor+ASM_TERRAIN_CLEAR:seaLevel+ASM_SKIM_ABOVE_SEA;
+        if(h<=ASM_TERMINAL){double ahead=Math.min(ASM_LOOKAHEAD,Math.max(80,h-ASM_DIVE));return new Vec3(pos.x+dx/h*ahead,Math.max(cruise,hull.y+ASM_POPUP),pos.z+dz/h*ahead);}
         if(age<40)cruise=Math.max(cruise,pos.y);
         double ahead=Math.min(ASM_LOOKAHEAD,h-ASM_TERMINAL*.5);
         return new Vec3(pos.x+dx/h*ahead,cruise,pos.z+dz/h*ahead);

@@ -30,7 +30,9 @@ public final class CampaignConfig {
         // 1 = 创造模式玩家也会被探测/攻击（测试用）；默认 0。
         Map.entry("engage_creative",0d),
         // 战斗中补给车缓慢补弹：每隔该秒数 PAC-3 +1，隔一次 PAC-2 +1。
-        Map.entry("battle_reload",45d));
+        Map.entry("battle_reload",45d),
+        // 同场战斗机上限（用户 10-19）：投入战斗（交战/增援/空袭护航）的战斗机与实体化的战斗机都不超过此数；满了就不再增援。
+        Map.entry("fighter_cap",2d));
     public final Map<String,Double> values = new LinkedHashMap<>(DEFAULTS);
     public double get(String key) { return values.getOrDefault(key,0d); }
     public long ticks(String key) { return Math.round(get(key)*20); }
@@ -54,8 +56,8 @@ public final class CampaignConfig {
         if(SECONDS.contains(key)&&value<(key.equals("lost_contact")?5:1))return false;
         boolean weight=key.matches("(patrol|reinforcement)_(zero|one|two|three)|node_(pac|radar|strike|coastal)|engage_creative");
         if(value==0&&!weight&&!key.equals("reserve")&&!key.equals("strike_restock")&&!key.endsWith("_rp")&&!key.endsWith("_cheques"))return false;
-        if((weight||key.equals("live_limit")||key.equals("reserve")||key.equals("patrol_groups"))&&value!=Math.floor(value))return false;
-        return !(key.equals("live_limit")&&value>24||key.equals("reserve")&&value>128||key.equals("patrol_groups")&&value>8);
+        if((weight||key.equals("live_limit")||key.equals("reserve")||key.equals("patrol_groups")||key.equals("fighter_cap"))&&value!=Math.floor(value))return false;
+        return !(key.equals("live_limit")&&value>24||key.equals("reserve")&&value>128||key.equals("patrol_groups")&&value>8||key.equals("fighter_cap")&&value>8);
     }
     public int patrolSize(java.util.Random random){return weighted(random,"patrol_one","patrol_two","patrol_three")+1;}
     public int reinforcementBudget(java.util.Random random){return weighted(random,"reinforcement_zero","reinforcement_one","reinforcement_two");}

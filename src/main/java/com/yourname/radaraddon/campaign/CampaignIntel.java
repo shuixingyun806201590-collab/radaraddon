@@ -56,8 +56,12 @@ public final class CampaignIntel {
         var known=CampaignSavedData.get(l).intel.computeIfAbsent(p.getUUID(),k->new LinkedHashMap<>());
         CompoundTag c=new CompoundTag();c.putLong("id",u.contact);c.putString("kind",u.kind.name());c.putInt("faction",u.faction);c.putLong("seen",CampaignSavedData.get(l).clock);c.putFloat("quality",quality);CampaignUnit.vector(c,"p",pos);CampaignUnit.vector(c,"v",vel);c.putBoolean("destroyed",!u.alive());known.put(u.contact,c);if(known.size()>1024){Long oldest=known.entrySet().stream().filter(row->!row.getValue().getString("kind").matches("RADAR|PAC2|PAC3|COMMAND|SUPPLY|ASM")).min(java.util.Comparator.comparingLong(row->row.getValue().getLong("seen"))).map(Map.Entry::getKey).orElse(null);if(oldest!=null)known.remove(oldest);}CampaignSavedData.get(l).setDirty();
     }
+    static final int VISUAL_TICKS=10;
     public static void tick(ServerLevel l,CampaignSavedData d){
         for(ServerPlayer p:l.players()){
+            // Visual sighting: twice a second per player (staggered); intel ages are 40/100 ticks, so nothing downstream goes stale.
+            // spark 10-19: every unit within 256 blocks, every tick, through VS's ship-aware clip was 22% of the server tick.
+            if(Math.floorMod(d.clock+p.getId(),VISUAL_TICKS)==0)
             for(CampaignUnit u:d.units.values())if(u.alive()&&u.pos.distanceToSqr(playerPos(p))<256*256&&l.hasChunkAt(BlockPos.containing(u.pos))){
                 if(l.clip(new net.minecraft.world.level.ClipContext(p.getEyePosition(),u.pos,net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,p)).getType()==net.minecraft.world.phys.HitResult.Type.MISS)remember(l,p,u,u.pos,u.vel,1);
             }

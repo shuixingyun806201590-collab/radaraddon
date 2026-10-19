@@ -25,4 +25,5 @@
 - `/campaign debug`（OP）：载具识别、所在战区、最近节点放置状态、雷达是否看见你、防空/岸舰火控为什么没打、本区节点构成、HUD 最后发送。
 - `/campaign status`、`/campaign inspect <id>`：节点与单位状态。
 - `/campaign config`：列出全部参数；`/campaign config <键> <值>` 修改（成功会回显）。
+- `fighter_cap`（默认 2）：同时投入战斗/实体化的敌方战斗机上限；满了不再派战斗机增援。
 - 基地空袭：`/vsphys` 里开关，每 48 小时最多一次，需批准，开始前 10 分钟和 1 分钟提醒；战役停用时不会发生。
