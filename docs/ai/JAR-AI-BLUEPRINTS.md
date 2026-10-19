@@ -16,6 +16,17 @@
 就是在游戏里用 TAOV/本模组 AI 编辑流程保存后，出现在实例 `ai_schematics/` 下的 `<namespace>-<name>.nbt`。
 `.radarship`、`.dsai`、`ds-ai-v2/blobs/*.bin` **不是**这个格式，工具会拒收。
 
+## 一键同步本机整合包（用户 10-19：别人装 jar 就能直接用）
+在源码仓库根目录运行，`--game` 指向用户在用的整合包实例目录（含 `ai_schematics/` 与 `saves/`）：
+```
+python tools/ai/jar_ai_blueprint.py sync --game "<实例目录>" --world "<训练用的存档名>" --dry-run   # 先看会改什么
+python tools/ai/jar_ai_blueprint.py sync --game "<实例目录>" --world "<训练用的存档名>"
+```
+- jar 里已有的蓝图（`index.txt` 所列）按实例文件夹同名文件更新（字节不同才写），输出新旧 SHA-256 前 8 位。
+- 文件夹里其余非 `taov_core` 蓝图只列出；确认是我们的机型后用 `--add <文件名>`（或 `--all`）加入，船用 `--ship <名称>`。新增行 `weight=0`。
+- 训练出的 ACM 难度档：存档 `radaraddon/acm/train-current.tiers.json`（训练自动导出的冠军），没有则 `tiers.json`，复制为 jar 内 `data/radaraddon/acm/tiers.json`（`AcmTierFiles` 在没有存档档案时读它）。不给 `--world` 时取所有存档里最新的一份。
+- 之后照下面第 2–5 步检查、提交、打包。提交说明写同步了哪些文件及指纹。
+
 ## Grok 操作步骤
 在源码仓库根目录（Windows 是 `D:/5`）、自己的工作分支上：
 

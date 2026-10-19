@@ -13,6 +13,9 @@ jar 内目录：src/main/resources/data/radaraddon/ai_schematics/
                                            [--no-pool] [--replace]
   python tools/ai/jar_ai_blueprint.py remove <namespace-name>[.nbt] [--keep-pool]
   python tools/ai/jar_ai_blueprint.py check
+  python tools/ai/jar_ai_blueprint.py sync --game <游戏目录> [--world <存档名>] [--all] [--add 文件名 ...] [--ship 名称 ...] [--dry-run]
+      从本机整合包同步：jar 里已有的蓝图按 <游戏目录>/ai_schematics 同名文件更新；--all/--add 把其余非 TAOV 自带蓝图也加进来；
+      训练出的 ACM 难度档（存档 radaraddon/acm/train-current.tiers.json，其次 tiers.json）复制为 jar 内 acm/tiers.json。
 详细说明见 docs/ai/JAR-AI-BLUEPRINTS.md。
 """
 from __future__ import annotations
@@ -345,6 +348,113 @@ def cmd_check(repo: Repo, a) -> int:
     return 1 if errors else 0
 
 
+TIERS_REL = Path("src/main/resources/data/radaraddon/acm/tiers.json")
+TIER_KEYS = ("rookie", "veteran", "ace")
+
+
+def fp(data: bytes) -> str:
+    import hashlib
+    return hashlib.sha256(data).hexdigest()[:8]
+
+
+def valid_tiers(data: bytes) -> bool:
+    try:
+        root = json.loads(data.decode("utf-8-sig"))
+    except (ValueError, UnicodeDecodeError):
+        return False
+    return isinstance(root, dict) and any(isinstance(root.get(k), dict) for k in TIER_KEYS)
+
+
+def find_tiers(game: Path, world: str | None) -> Path | None:
+    """训练导出优先（train-current），其次存档 tiers.json；不给存档名时取所有存档里最新的一份。"""
+    saves = game / "saves"
+    worlds = [saves / world] if world else sorted(p for p in saves.glob("*") if p.is_dir())
+    found = []
+    for w in worlds:
+        for i, name in enumerate(("train-current.tiers.json", "tiers.json")):
+            f = w / "radaraddon" / "acm" / name
+            if f.is_file() and valid_tiers(f.read_bytes()):
+                found.append((f.stat().st_mtime if not world else -i, f))
+                break
+    return max(found)[1] if found else None
+
+
+def cmd_sync(repo: Repo, a) -> int:
+    game = Path(a.game)
+    folder = game / "ai_schematics"
+    if not folder.is_dir():
+        raise ToolError(f"找不到 {folder}；--game 要给整合包实例目录（含 ai_schematics/ 与 saves/）")
+    files = repo.index()
+    keys = {}
+    for f in files:
+        try:
+            keys[schematic_key(read_nbt((repo.dir / f).read_bytes())[1])] = f
+        except (ToolError, OSError):
+            pass
+    wanted = set(a.add or [])
+    updated, added, extra = [], [], []
+    rows = repo.pool_rows()
+    for src in sorted(folder.glob("*.nbt")):
+        data = src.read_bytes()
+        try:
+            ns, name = schematic_key(read_nbt(data)[1])
+        except ToolError as e:
+            print(f"SKIP {src.name}: {e}")
+            continue
+        if src.name in files:
+            dest = repo.dir / src.name
+            if dest.read_bytes() != data:
+                updated.append(f"{src.name} {fp(dest.read_bytes())}→{fp(data)}")
+                if not a.dry_run:
+                    dest.write_bytes(data)
+            continue
+        if ns == "taov_core":
+            continue  # TAOV 自带蓝图随 TAOV 发布
+        if not (a.all or src.name in wanted or f"{ns}:{name}" in wanted):
+            extra.append(f"{src.name}（{ns}:{name}）")
+            continue
+        if (ns, name) in keys:
+            print(f"SKIP {src.name}: 键 {ns}:{name} 已由 jar 内 {keys[(ns, name)]} 占用")
+            continue
+        keys[(ns, name)] = src.name
+        added.append(f"{src.name} {fp(data)}")
+        if not a.dry_run:
+            (repo.dir / src.name).write_bytes(data)
+            files.append(src.name)
+            rows = [r for r in rows if not (r.get("namespace") == ns and r.get("name") == name)]
+            rows.append({"namespace": ns, "name": name, "vehicleType": TYPES["ship" if name in (a.ship or []) else "aircraft"],
+                         "profession": "taov_core:normal", "strengthReference": 80, "weight": 0, "generateDistance": 400})
+    if not a.dry_run and added:
+        repo.write_index(files)
+        repo.write_pool(rows)
+    tiers = find_tiers(game, a.world)
+    tier_msg = "未找到训练档（saves/<存档>/radaraddon/acm/train-current.tiers.json 或 tiers.json）；jar 保持现状"
+    if tiers is not None:
+        data = tiers.read_bytes()
+        dest = repo.root / TIERS_REL
+        old = dest.read_bytes() if dest.exists() else None
+        if old == data:
+            tier_msg = f"ACM 难度档已是最新 {fp(data)}（{tiers}）"
+        else:
+            tier_msg = f"ACM 难度档 {fp(old) if old else '无'}→{fp(data)}，来源 {tiers}"
+            if not a.dry_run:
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_bytes(data)
+    pre = "（演练，未写入）" if a.dry_run else ""
+    for u in updated:
+        print(f"UPDATE{pre} {u}")
+    for x in added:
+        print(f"ADD{pre} {x}")
+    for x in extra:
+        print(f"INFO 未打进 jar：{x}；需要就加 --add {x.split('（')[0]} 或 --all")
+    print(f"TIERS{pre} {tier_msg}")
+    print(f"同步{pre}：更新 {len(updated)}，新增 {len(added)}，未选 {len(extra)}")
+    errors, _, _ = collect(repo)
+    for e in errors:
+        print("ERROR", e)
+    return 1 if errors else 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="TAOV AI 敌人蓝图打进 jar")
     ap.add_argument("--root", default=".", help="仓库根目录")
@@ -362,13 +472,20 @@ def main(argv=None) -> int:
     ad.add_argument("--profession", default="taov_core:normal")
     ad.add_argument("--no-pool", action="store_true")
     ad.add_argument("--replace", action="store_true")
+    sy = sub.add_parser("sync")
+    sy.add_argument("--game", required=True, help="整合包实例目录（含 ai_schematics/ 与 saves/）")
+    sy.add_argument("--world", help="存档名；不给就取所有存档里最新的训练档")
+    sy.add_argument("--all", action="store_true", help="把文件夹里其余非 TAOV 自带蓝图也打进 jar")
+    sy.add_argument("--add", nargs="*", help="额外打进 jar 的文件名或 namespace:name")
+    sy.add_argument("--ship", nargs="*", help="新加蓝图里是船的名称（其余按飞机）")
+    sy.add_argument("--dry-run", action="store_true")
     rm = sub.add_parser("remove")
     rm.add_argument("key")
     rm.add_argument("--keep-pool", action="store_true")
     a = ap.parse_args(argv)
     try:
         repo = Repo(Path(a.root).resolve())
-        return {"list": cmd_list, "check": cmd_check, "add": cmd_add, "remove": cmd_remove}[a.cmd](repo, a)
+        return {"list": cmd_list, "check": cmd_check, "add": cmd_add, "remove": cmd_remove, "sync": cmd_sync}[a.cmd](repo, a)
     except ToolError as e:
         print("ERROR", e, file=sys.stderr)
         return 2

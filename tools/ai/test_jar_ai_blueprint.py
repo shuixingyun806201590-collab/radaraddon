@@ -108,6 +108,31 @@ def main() -> int:
     gradle = (ROOT / "build.gradle").read_text(encoding="utf-8")
     check("dependsOn tasks.named('checkAiSchematicIndex')" in gradle, "build checks index")
 
+    # sync：按整合包文件夹更新已打包蓝图、按需新增、复制训练出的 ACM 难度档
+    with tempfile.TemporaryDirectory() as t:
+        root = fake_repo(Path(t) / "repo")
+        game = Path(t) / "game"
+        (game / "ai_schematics").mkdir(parents=True)
+        newer = gzip.compress(gzip.decompress(src.read_bytes()), mtime=12345)
+        (game / "ai_schematics" / "default-noxes.nbt").write_bytes(newer)
+        n, r = tool.read_nbt(src.read_bytes())
+        r["schematicsKey"][1]["name"] = (8, "testjet")
+        (game / "ai_schematics" / "default-testjet.nbt").write_bytes(tool.write_nbt(n, r))
+        acm = game / "saves" / "w1" / "radaraddon" / "acm"
+        acm.mkdir(parents=True)
+        (acm / "train-current.tiers.json").write_text('{"ace":{"aggression":0.9}}', encoding="utf-8")
+        check(run(root, "sync", "--game", str(game), "--dry-run") == 0, "sync dry-run")
+        check((root / tool.SCHEM_REL / "default-noxes.nbt").read_bytes() == src.read_bytes() and not (root / tool.TIERS_REL).exists(), "dry-run writes nothing")
+        check(run(root, "sync", "--game", str(game)) == 0, "sync")
+        check((root / tool.SCHEM_REL / "default-noxes.nbt").read_bytes() == newer, "bundled blueprint updated from the instance folder")
+        check("default-testjet.nbt" not in tool.Repo(root).index(), "unbundled blueprint only listed without --all/--add")
+        check((root / tool.TIERS_REL).read_text(encoding="utf-8") == '{"ace":{"aggression":0.9}}', "trained ACM tiers copied into the jar resources")
+        check(run(root, "sync", "--game", str(game), "--world", "w1", "--add", "default-testjet.nbt") == 0, "sync --add")
+        check("default-testjet.nbt" in tool.Repo(root).index() and any(x.get("name") == "testjet" and x.get("weight") == 0 for x in tool.Repo(root).pool_rows()), "added blueprint indexed with a weight-0 pool row")
+        check(run(root, "check") == 0, "check after sync")
+        (acm / "train-current.tiers.json").write_text('{"nope":1}', encoding="utf-8")
+        check(tool.find_tiers(game, "w1") is None, "invalid tiers file ignored")
+
     print(f"{'PASS' if FAIL == 0 else 'FAIL'} jar_ai_blueprint {PASS} passed, {FAIL} failed")
     return 1 if FAIL else 0
 
