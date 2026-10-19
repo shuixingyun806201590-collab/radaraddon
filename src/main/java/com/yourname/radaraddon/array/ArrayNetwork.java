@@ -13,7 +13,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 
 /** Independent two-packet channel; does not consume main-channel discriminators. */
 public final class ArrayNetwork {
-    public static final String PROTOCOL="2";
+    public static final String PROTOCOL="3";
     public static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(ArrayContent.id("fixed_array"),()->PROTOCOL,PROTOCOL::equals,PROTOCOL::equals);
     private ArrayNetwork(){}
     public static void register(){
@@ -33,8 +33,12 @@ public final class ArrayNetwork {
     public static void changed(BlockEntity be){
         if(!(be.getLevel() instanceof net.minecraft.server.level.ServerLevel sl)||!VsPhysics.isLiveLevel(sl))return;
         ArrayPart part=(ArrayPart)be;
-        ArraySyncPacket packet=new ArraySyncPacket(sl.dimension().location(),be.getBlockPos(),part.pose(),part.deployed());
-        // Edits only, never tick broadcasts. A far observer may still hold the chunk in memory.
-        for(ServerPlayer p:sl.players())CHANNEL.send(PacketDistributor.PLAYER.with(()->p),packet);
+        ArraySyncPacket packet=be instanceof ArrayCoreEntity core
+                ?new ArraySyncPacket(sl.dimension().location(),be.getBlockPos(),part.pose(),part.deployed(),core.rawCallsign(),core.commandYaw(),core.commandPitch(),core.volumeScan())
+                :new ArraySyncPacket(sl.dimension().location(),be.getBlockPos(),part.pose(),part.deployed());
+        // Edits and steering changes only, never tick broadcasts; only players tracking the block's chunk.
+        // Shipyard chunks are tracked like any other chunk, so this also covers arrays on VS ships.
+        var chunk=sl.getChunkSource().getChunkNow(be.getBlockPos().getX()>>4,be.getBlockPos().getZ()>>4);
+        if(chunk!=null)CHANNEL.send(PacketDistributor.TRACKING_CHUNK.with(()->chunk),packet);
     }
 }

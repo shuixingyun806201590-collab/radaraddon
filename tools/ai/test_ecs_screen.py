@@ -51,7 +51,8 @@ def tree():
  }''')
  add('com.yourname.radaraddon.menu.MissileWarningMenu','public class MissileWarningMenu extends net.minecraft.world.inventory.AbstractContainerMenu {private final net.minecraft.core.BlockPos p;public MissileWarningMenu(int i,net.minecraft.core.BlockPos p){this.p=p;}public net.minecraft.core.BlockPos getBlockPos(){return p;}}')
  add('com.yourname.radaraddon.network.RadarAddonNetwork','''public class RadarAddonNetwork {public static final RadarAddonNetwork INSTANCE=new RadarAddonNetwork();public static MissileWarningDataPacket last;public static final java.util.List<Object> sent=new java.util.ArrayList<>();
- public static void sendToNearbyPlayers(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p,Object o){if(o instanceof MissileWarningDataPacket m)last=m;}public void sendToServer(Object o){sent.add(o);}}''')
+ public static void sendToNearbyPlayers(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p,Object o){if(o instanceof MissileWarningDataPacket m)last=m;}public void sendToServer(Object o){sent.add(o);}
+ public static void sendToClient(net.minecraft.server.level.ServerPlayer sp,Object o){if(o instanceof MissileWarningDataPacket m)last=m;}}''')
  for cls,tail in [('MissileWarningRadiusPacket','int r'),('MissileWarningEngagePacket','java.util.UUID id'),('MissileWarningApsModePacket','int m'),('TogglePowerPacket','boolean b'),('AntennaBindPacket','net.minecraft.core.BlockPos dish,byte mode')]:
   constants='public static final int CIWS_VS_ON=9,CIWS_VS_OFF=8;' if cls=='MissileWarningApsModePacket' else 'public static final byte SHARE=1,EXCL=2,UNBIND=0;' if cls=='AntennaBindPacket' else ''
   add('com.yourname.radaraddon.network.'+cls,'public class '+cls+' {'+constants+' public '+cls+'(net.minecraft.core.BlockPos p,'+tail+'){} }')

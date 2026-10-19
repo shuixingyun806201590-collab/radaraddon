@@ -26,6 +26,8 @@ public final class ArrayClient {
         var mc=Minecraft.getInstance();
         if(mc.level==null||!mc.level.dimension().location().equals(packet.dimension())||!packet.pose().valid())return;
         if(!mc.level.hasChunk(packet.pos().getX()>>4,packet.pos().getZ()>>4))return;
-        if(mc.level.getBlockEntity(packet.pos()) instanceof ArrayPart part)part.configure(packet.pose(),packet.deployed());
+        var be=mc.level.getBlockEntity(packet.pos());
+        if(be instanceof ArrayPart part)part.configure(packet.pose(),packet.deployed());
+        if(be instanceof ArrayCoreEntity core)core.applyClientSync(packet.callsign(),packet.cmdYaw(),packet.cmdPitch(),packet.wiggle());
     }
 }

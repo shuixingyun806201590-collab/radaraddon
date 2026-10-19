@@ -162,6 +162,8 @@ public final class AesaBeamRenderer {
 
     private static void addAesa(BlockEntity be, Set<BlockPos> seen, List<AesaArrayBlockEntity> out) {
         if (!(be instanceof AesaArrayBlockEntity aesa) || aesa.isRemoved()) return;
+        // Folded or disabled fixed arrays are withdrawn from the directory; do not draw a scan fan for them.
+        if (!aesa.isAntennaAvailable()) return;
         BlockPos key = aesa.getBlockPos();
         if (!seen.add(key)) return;
         out.add(aesa);

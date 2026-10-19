@@ -15,6 +15,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Inventory;
@@ -40,34 +41,82 @@ public class MissileWarningBlockEntity extends BlockEntity implements MenuProvid
     private EcsRadarLink radar = new EcsRadarLink(EcsSensorState.UNBOUND, null, null);
     private List<MissileWarningTrack> missileTracks = new ArrayList<>();
     private int readyRounds, readyCells;
+    /** Antenna position this console last registered as a SEARCH emitter (runtime only). */
+    private BlockPos emitKey;
 
     public MissileWarningBlockEntity(BlockPos pos, BlockState state) {
         super(RadarAddonMod.MISSILE_WARNING_ENTITY.get(), pos, state);
     }
+    /** Scan cadence: idle, with tracks or threats nearby, and with an operator at the console. */
+    private static final int SCAN_IDLE = 40, SCAN_ACTIVE = 10, SCAN_MENU = 5;
+    /** Skip heavy scans while the world settles after load (old ECS guard). */
+    private static final int STARTUP_GUARD_TICKS = 100;
+
     public static void tick(Level level, BlockPos pos, BlockState state, MissileWarningBlockEntity ecs) {
         if (!(level instanceof ServerLevel sl) || !VsPhysics.isLiveLevel(sl)) return;
+        if (sl.getServer() != null && sl.getServer().getTickCount() < STARTUP_GUARD_TICKS) return;
+        long t = sl.getGameTime();
         // Idle power checks its own 20-tick cadence; do not starve it with the phased scan cadence.
-        if (ecs.powered && sl.getGameTime() % 20 == 0 && SensorIdlePower.tickIdle(sl, pos, ecs,
+        if (ecs.powered && t % 20 == 0 && SensorIdlePower.tickIdle(sl, pos, ecs,
                 SensorIdlePower.isGuiOrWatch(sl, pos) || !ecs.missileTracks.isEmpty())) return;
-        if (sl.getGameTime() % 5 != Math.floorMod(pos.asLong(), 5)) return;
+        long p = pos.asLong();
+        // 5/10/40 share one phase, so each slower cadence is a subset of the faster one.
+        if (t % SCAN_MENU != Math.floorMod(p, SCAN_MENU)) return;
+        if (!ecs.hasMenuViewer(sl)) {
+            if (t % SCAN_ACTIVE != Math.floorMod(p, SCAN_ACTIVE)) return;
+            if (ecs.missileTracks.isEmpty() && t % SCAN_IDLE != Math.floorMod(p, SCAN_IDLE)
+                    && !ecs.threatsNearby(sl)) return;
+        }
+        // Age the engagement book even when the radar is down, so LOST rows and dead interceptors expire.
+        ApsEngagementCoordinator.age(sl, pos);
         if (!ecs.powered || !SensorTickGate.shouldRun(sl, pos)) { ecs.stopObserving(sl); return; }
         ecs.performScan(sl);
+    }
+    private boolean threatsNearby(ServerLevel sl) {
+        if (!powered || boundAntenna == null) return false;
+        return ActiveMissileIndex.anyWithin(sl, VsShipCache.getRadarWorldPos(sl, worldPosition), searchRadius);
+    }
+    /** Players whose open container is this console's menu; only they render the full frame. */
+    private List<ServerPlayer> menuViewers(ServerLevel sl) {
+        List<ServerPlayer> out = new ArrayList<>(1);
+        for (ServerPlayer p : sl.players()) {
+            if (p.containerMenu instanceof MissileWarningMenu m && worldPosition.equals(m.getBlockPos())) out.add(p);
+        }
+        return out;
+    }
+    private boolean hasMenuViewer(ServerLevel sl) {
+        for (ServerPlayer p : sl.players()) {
+            if (p.containerMenu instanceof MissileWarningMenu m && worldPosition.equals(m.getBlockPos())) return true;
+        }
+        return false;
     }
     private EcsRadarLink resolveRadar(ServerLevel sl) {
         return EcsRadarLink.resolve(sl, worldPosition, boundAntenna, powered, searchRadius, lastScanHeading);
     }
     private void stopObserving(ServerLevel sl) {
         memory.clear(); missileTracks.clear(); lastScanHeading = Float.NaN;
-        com.yourname.radaraddon.guidance.RadiatingEmitterIndex.remove(sl, worldPosition);
+        clearEmission(sl);
         CiwsGunControl.dispatch(sl, worldPosition, ApsMode.OFF, List.of(), false);
+    }
+    /**
+     * The emitter is the antenna, not the console: consoles sharing one antenna share one SEARCH entry.
+     * Another console still using it re-registers on its next scan.
+     */
+    private void clearEmission(ServerLevel sl) {
+        if (emitKey != null) com.yourname.radaraddon.guidance.RadiatingEmitterIndex.remove(sl, emitKey);
+        emitKey = null;
+        // Entries keyed by the console position came from older builds.
+        com.yourname.radaraddon.guidance.RadiatingEmitterIndex.remove(sl, worldPosition);
     }
     private void syncEmission(ServerLevel sl) {
         boolean emits = radar.active() || radar.state() == EcsSensorState.JAMMED;
         if (!emits || boundAntenna == null) {
-            com.yourname.radaraddon.guidance.RadiatingEmitterIndex.remove(sl, worldPosition);
+            clearEmission(sl);
             return;
         }
-        com.yourname.radaraddon.guidance.RadiatingEmitterIndex.upsert(sl, worldPosition,
+        if (emitKey != null && !emitKey.equals(boundAntenna)) clearEmission(sl);
+        emitKey = boundAntenna;
+        com.yourname.radaraddon.guidance.RadiatingEmitterIndex.upsert(sl, boundAntenna,
                 VsPhysics.shipId(VsPhysics.shipAt(sl, boundAntenna)),
                 com.yourname.radaraddon.guidance.RadiatingEmitterKind.SEARCH, true, boundAntenna);
     }
@@ -153,6 +202,9 @@ public class MissileWarningBlockEntity extends BlockEntity implements MenuProvid
         return "MSL";
     }
     private void syncToClients(ServerLevel sl) {
+        // The frame is only read by an open ECS screen; chunk trackers never render it.
+        List<ServerPlayer> viewers = menuViewers(sl);
+        if (viewers.isEmpty()) return;
         var cells = ApsFireControl.findReadyCells(sl, worldPosition);
         var weapons = EcsWeaponInventory.read(sl, worldPosition, cells);
         readyRounds = weapons.stream().mapToInt(EcsWeaponStock::ready).sum();
@@ -161,10 +213,11 @@ public class MissileWarningBlockEntity extends BlockEntity implements MenuProvid
         Vec3 origin = radar.context() == null ? own : radar.context().origin;
         float range = radar.active() ? (float) radar.context().maxRange : 0;
         float heading = radar.context() == null ? 0 : (float) radar.context().headingDeg;
-        RadarAddonNetwork.sendToNearbyPlayers(sl, worldPosition, new MissileWarningDataPacket(worldPosition,
+        var pkt = new MissileWarningDataPacket(worldPosition,
                 own, missileTracks, searchRadius, apsMode.ordinal() | (engageHostileVs ? 0x40 : 0),
                 readyRounds, readyCells, powered, radar.state(), boundAntenna,
-                radar.antenna() == null ? "" : radar.antenna().effectiveCallsign(), origin, range, heading, weapons));
+                radar.antenna() == null ? "" : radar.antenna().effectiveCallsign(), origin, range, heading, weapons);
+        for (ServerPlayer p : viewers) RadarAddonNetwork.sendToClient(p, pkt);
     }
     public void setAntennaBind(BlockPos pos, boolean exclusive) {
         boundAntenna = pos == null ? null : pos.immutable();

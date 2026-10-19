@@ -207,7 +207,32 @@ public class AesaArrayBlockEntity extends BlockEntity implements GeoBlockEntity 
         return (float) ScanContext.normalizeAngle(bore + err);
     }
 
+    /**
+     * 自带定长同步包的子类在这里发包并返回 true，跳过原版方块更新（船坞远坐标也能同步）。
+     */
+    protected boolean syncDedicated() {
+        return false;
+    }
+
+    public String rawCallsign() { return callsign == null ? "" : callsign; }
+    public float commandYaw() { return cmdYaw; }
+    public float commandPitch() { return cmdPitch; }
+    public boolean volumeScan() { return twsWiggle; }
+
+    /** 客户端收到定长同步包：呼号与电子指向。 */
+    public void applyClientSync(String rawCallsign, float yawDeg, float pitchDeg, boolean wiggle) {
+        if (level == null || !level.isClientSide) return;
+        this.callsign = AntennaBindOps.sanitizeCallsign(rawCallsign);
+        this.cmdYaw = Float.isFinite(yawDeg) ? Mth.clamp(yawDeg, -GIMBAL_MAX, GIMBAL_MAX) : 0f;
+        this.cmdPitch = Float.isFinite(pitchDeg) ? Mth.clamp(pitchDeg, -GIMBAL_MAX, GIMBAL_MAX) : 0f;
+        this.twsWiggle = wiggle;
+    }
+
     private void sync() {
+        if (syncDedicated()) {
+            setChanged();
+            return;
+        }
         // 船坞坐标超过 ±10 万时，原版方块包会在客户端被读成超长字符串并踢人。
         // 波束角留在内存里，画面包已经带扫描角。
         if (worldPosition != null

@@ -22,6 +22,8 @@ public final class ArrayCoreEntity extends AesaArrayBlockEntity implements Array
     public ArrayPose pose(){return pose;}
     public boolean deployed(){return deployed;}
     @Override public void setCallsign(String raw){super.setCallsign(raw);setChanged();}
+    // Callsign and electronic steering ride the fixed-size array message, never the vanilla BE packet.
+    @Override protected boolean syncDedicated(){ArrayNetwork.changed(this);return true;}
     public float progress(float partial){return previous+(progress-previous)*partial;}
     public float headLift(float partial){return patriot()?ArrayGeometry.lift(progress(partial)):0;}
     public float headYaw(float partial){return net.minecraft.util.Mth.rotLerp(partial,previousHeadYaw,headYaw);}
