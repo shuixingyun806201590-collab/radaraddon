@@ -99,7 +99,11 @@
 ## 用户调整（10-19）
 
 - **单一势力**：全场只有一个敌对势力，共 12 个节点；保留四个地理战区（同色）各 3 节点作选点范围。战区判断改用节点 id/3（`CampaignRuntime.region`），舰船/轰炸机"同时只能一架"改为按战区计（仍是全场最多 4 架）；增援来源为最近的可用节点；地图标签"势力 N"改"战区 N"。仅新建节点为 faction 0，旧档已有节点不改写。未编译整树、未进游戏。
-- **节点威胁 HUD**（待用户确认演示后实现）：屏幕中间偏右弹出橙色荧光正三角 + 感叹号，下方英文简写（PAC/RDR/FTR/BMR/NAV），5 秒消失，多条从上往下排，同类再触发只重置计时。演示：https://claude.ai/artifact/UQfjPYq5Q4U2axk6zEVwg8 。
+- **节点威胁 HUD**（用户 10-19 定 A 风格，已实现，未进游戏）：屏幕中间偏右，每条 3 秒识别动画（锁定框+扫描线揭示剪影；PAC 升架双发、RDR 天线旋转扫波束、FTR 干扰弹+发射、BMR 投弹、NAV 开炮+垂发、DET 跟踪锁定）+ 进度条，收拢爆环后橙色三角"!"保持 5 秒，下方简写；DET 红色置顶。演示 https://claude.ai/artifact/UQfjPYq5Q4U2axk6zEVwg8 。
+  - 服务端 `CampaignThreats`（每 10 tick）：RDR/PAC = 进入存活且未失能节点的雷达（`threat_radar` 默认 7200）/PAC 阵地（`threat_pac` 默认 6500）范围，节点位置本就公开；FTR = 战斗机正对该玩家 ENGAGE/REINFORCE；BMR/NAV = 玩家自己 100 tick 内侦察到且在 3000/5000 格内（不泄露未探测单位）；区域提示进入时发一次，离开 ≥10 秒再进才重发；DET = `CampaignIntel.enemySees` 真探测到，40 tick 内持续刷新。
+  - 协议：`radaraddon:campaign` 2→3，新增消息 1 `CampaignThreatPacket`（1 字节位掩码）；主通道不变。
+  - 客户端：`CampaignThreatOverlay`（registerAboveAll）→ `CampaignThreatHud`；`ThreatCanvas` 线段四边形+发光+耳切填充，`ThreatPath` 解析演示同款 SVG 路径，`ThreatIcons` 按时间 t 计算动作（与演示 1:1）。
+  - 验证：`tools/ai/test_campaign_threat_hud.py`（真实绘制类对渲染替身逐帧 0–3 秒运行 + 接线守卫）通过；帧图光栅化与演示一致。未整树编译、未进游戏。
 
 ## 8 审查结论
 

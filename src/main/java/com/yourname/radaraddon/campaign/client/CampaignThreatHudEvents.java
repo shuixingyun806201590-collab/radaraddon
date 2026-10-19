@@ -1,0 +1,17 @@
+package com.yourname.radaraddon.campaign.client;
+
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+/** Mod-bus overlay registration for the node threat HUD. */
+@Mod.EventBusSubscriber(modid = "radaraddon", bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+public final class CampaignThreatHudEvents {
+    private CampaignThreatHudEvents() {}
+
+    @SubscribeEvent
+    public static void overlays(RegisterGuiOverlaysEvent e) {
+        e.registerAboveAll("campaign_threat", new CampaignThreatOverlay());
+    }
+}

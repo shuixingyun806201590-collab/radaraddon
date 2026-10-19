@@ -100,6 +100,6 @@ public final class CampaignIntel {
         q.headingDeg=(l.getGameTime()*1.8)%360;q.halfAzDeg=65;q.halfElDeg=70;q.elBelowDeg=25;q.peakPower=com.yourname.radaraddon.radar.RadarAperture.peakPower(sensor.kind.mobile()?16:60);q.gain=com.yourname.radaraddon.radar.RadarAperture.gainDb(sensor.kind.mobile()?16:60);q.lambda=.1;q.minRange=0;q.rayBudget=24;
         Object ship=VsPhysics.shipById(l,playerShip(p));var box=VsPhysics.localBounds(ship);Vec3 vel=VsPhysics.pointVelocity(ship,target);
         q.overlay=new SensorBody[]{new SensorBody(playerShip(p),target.x,target.y,target.z,vel.x,vel.y,vel.z,box==null?12:box.getXsize(),box==null?5:box.getYsize(),box==null?15:box.getZsize(),l.getGameTime(),null,false,false,false,"PLAYER")};
-        SensorPlatform.ingest(l,sensor.pos,range);RadarFrame f=SensorCore.query(q);for(RadarSpan s:f.spans)if(s.shipId==playerShip(p)&&(s.pdPass||s.pd>=.28))return true;return false;
+        SensorPlatform.ingest(l,sensor.pos,range);RadarFrame f=SensorCore.query(q);for(RadarSpan s:f.spans)if(s.shipId==playerShip(p)&&(s.pdPass||s.pd>=.28)){CampaignThreats.detected(p,l.getGameTime());return true;}return false;
     }
 }

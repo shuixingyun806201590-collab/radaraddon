@@ -31,7 +31,7 @@ public final class CampaignRuntime {
         com.yourname.radaraddon.munition.terrain.AmmoBaseHeightService.prepare(l);
         com.yourname.radaraddon.munition.terrain.AmmoBaseHeightService.drain(l);
         if(!d.initialized)initialize(l,d);
-        CampaignCombat.tick(l,d);boolean moved=false;
+        CampaignCombat.tick(l,d);CampaignThreats.tick(l,d);boolean moved=false;
         for(CampaignUnit u:new ArrayList<>(d.units.values())){
             if(!u.alive()||!u.kind.mobile())continue;
             if(u.live()){CampaignBodies.update(l,d,u);moved=true;continue;}

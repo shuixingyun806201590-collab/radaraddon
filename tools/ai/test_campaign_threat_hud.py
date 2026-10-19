@@ -1,0 +1,95 @@
+"""Node threat HUD: run the real vector canvas + style-A icons against render stubs, plus wiring guards."""
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+SRC = ROOT / "src/main/java/com/yourname/radaraddon/campaign"
+FAILS = []
+
+
+def check(ok, why):
+    print(("PASS " if ok else "FAIL ") + why)
+    if not ok:
+        FAILS.append(why)
+
+
+STUBS = {
+    "com/mojang/blaze3d/systems/RenderSystem.java": "package com.mojang.blaze3d.systems; public class RenderSystem { public static void enableBlend(){} public static void defaultBlendFunc(){} public static void disableCull(){} public static void enableCull(){} public static void setShader(java.util.function.Supplier<Object> s){} }",
+    "net/minecraft/client/renderer/GameRenderer.java": "package net.minecraft.client.renderer; public class GameRenderer { public static Object getPositionColorShader(){return null;} }",
+    "org/joml/Matrix4f.java": "package org.joml; public class Matrix4f {}",
+    "com/mojang/blaze3d/vertex/VertexFormat.java": "package com.mojang.blaze3d.vertex; public class VertexFormat { public enum Mode { TRIANGLES } }",
+    "com/mojang/blaze3d/vertex/DefaultVertexFormat.java": "package com.mojang.blaze3d.vertex; public class DefaultVertexFormat { public static final VertexFormat POSITION_COLOR=new VertexFormat(); }",
+    "com/mojang/blaze3d/vertex/BufferBuilder.java": """package com.mojang.blaze3d.vertex;
+public class BufferBuilder { public static int count, flame; float x,y; boolean open;
+  public void begin(VertexFormat.Mode m, VertexFormat f){ if(open) throw new IllegalStateException("begin twice"); open=true; }
+  public BufferBuilder vertex(org.joml.Matrix4f m,float x,float y,float z){ if(!open) throw new IllegalStateException("vertex outside begin"); if(!Float.isFinite(x)||!Float.isFinite(y)) throw new IllegalStateException("NaN vertex"); return this; }
+  public BufferBuilder color(int r,int g,int b,int a){ count++; if(r==255&&g==241&&b==196&&a>0) flame++; return this; }
+  public void endVertex(){}
+  public RenderedBuffer end(){ if(!open) throw new IllegalStateException("end without begin"); open=false; return new RenderedBuffer(); }
+  public static class RenderedBuffer{} }""",
+    "com/mojang/blaze3d/vertex/Tesselator.java": "package com.mojang.blaze3d.vertex; public class Tesselator { static final Tesselator I=new Tesselator(); final BufferBuilder b=new BufferBuilder(); public static Tesselator getInstance(){return I;} public BufferBuilder getBuilder(){return b;} }",
+    "com/mojang/blaze3d/vertex/BufferUploader.java": "package com.mojang.blaze3d.vertex; public class BufferUploader { public static void drawWithShader(BufferBuilder.RenderedBuffer r){} }",
+    "Harness.java": """import com.yourname.radaraddon.campaign.client.*; import com.mojang.blaze3d.vertex.BufferBuilder;
+public class Harness { static int draw(int code,double t){ BufferBuilder.count=0; BufferBuilder.flame=0; ThreatCanvas c=new ThreatCanvas(new org.joml.Matrix4f(),.5f);
+    c.begin(); c.push(); c.scale(.54); ThreatIcons.frame(c,t); ThreatIcons.draw(c,code,t); c.pop(); c.end(); return BufferBuilder.count; }
+  public static void main(String[] a){ String[] n={"DET","PAC","RDR","FTR","BMR","NAV"};
+    for(int code=0;code<6;code++){ int min=Integer.MAX_VALUE; for(int k=0;k<=60;k++) min=Math.min(min,draw(code,k*.05)); System.out.println(n[code]+" minVerts "+min); }
+    draw(1,1.0); int idle=BufferBuilder.flame; draw(1,2.3); int fire=BufferBuilder.flame; System.out.println("PAC flame idle "+idle+" firing "+fire);
+    ThreatPath p=ThreatPath.of("M0 0 L10 0 L10 10 Z M20 0 Q25 5 20 10"); System.out.println("path parts "+p.parts.size()+" closed "+p.closed.get(0)+" "+p.closed.get(1)+" qpoints "+p.parts.get(1).length/2);
+  } }""",
+}
+
+
+def main():
+    javac, java = shutil.which("javac"), shutil.which("java")
+    if not javac or not java:
+        check(False, "javac/java available")
+        return 1
+    with tempfile.TemporaryDirectory() as tmp:
+        src = pathlib.Path(tmp) / "src"
+        out = pathlib.Path(tmp) / "out"
+        for rel, text in STUBS.items():
+            f = src / rel
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(text, encoding="utf-8")
+        dst = src / "com/yourname/radaraddon/campaign/client"
+        dst.mkdir(parents=True, exist_ok=True)
+        for name in ("ThreatPath.java", "ThreatCanvas.java", "ThreatIcons.java"):
+            shutil.copy2(SRC / "client" / name, dst / name)
+        r = subprocess.run([javac, "-encoding", "UTF-8", "-d", str(out), *map(str, src.rglob("*.java"))], capture_output=True, text=True)
+        check(r.returncode == 0, "real ThreatPath/ThreatCanvas/ThreatIcons compile against render stubs" + ("" if r.returncode == 0 else ": " + r.stderr[-600:]))
+        if r.returncode != 0:
+            return 1
+        r = subprocess.run([java, "-cp", str(out), "Harness"], capture_output=True, text=True)
+        check(r.returncode == 0, "every icon frame 0-3 s draws without NaN or begin/end misuse" + ("" if r.returncode == 0 else ": " + r.stderr[-600:]))
+        txt = r.stdout
+        for code in ("DET", "PAC", "RDR", "FTR", "BMR", "NAV"):
+            m = re.search(code + r" minVerts (\d+)", txt)
+            check(m is not None and int(m.group(1)) > 30, code + " draws geometry in every frame")
+        m = re.search(r"PAC flame idle (\d+) firing (\d+)", txt)
+        check(m is not None and int(m.group(2)) > int(m.group(1)), "PAC launch adds flash/flame geometry at 2.3 s")
+        check("path parts 2 closed true false qpoints 9" in txt, "SVG subset parser: Z closes, Q flattens")
+
+    net = (SRC / "CampaignNetwork.java").read_text(encoding="utf-8")
+    check('VERSION="3"' in net and "registerMessage(1,CampaignThreatPacket.class" in net, "campaign channel v3 registers threat packet as message 1")
+    intel = (SRC / "CampaignIntel.java").read_text(encoding="utf-8")
+    check("CampaignThreats.detected(p,l.getGameTime());return true;" in intel, "DET comes from a real enemySees detection")
+    th = (SRC / "CampaignThreats.java").read_text(encoding="utf-8")
+    check("known.get(u.contact)" in th and "INTEL_FRESH" in th, "BMR/NAV need the player's own fresh intel (no ground-truth leak)")
+    check('p.getUUID().equals(u.hostile)' in th, "FTR only when a fighter is engaging this player")
+    check("now - m.lastInside[code] > REARM_TICKS" in th, "zone warnings fire on entry and re-arm after leaving")
+    check("CampaignThreats.tick(l,d)" in (SRC / "CampaignRuntime.java").read_text(encoding="utf-8"), "threat tick runs inside the campaign tick")
+    hud = (SRC / "client/CampaignThreatHud.java").read_text(encoding="utf-8")
+    check("IDENTIFY_MS = 3000, ARMED_MS = 5000" in hud, "3 s identify + 5 s triangle timing")
+    check('registerAboveAll("campaign_threat"' in (SRC / "client/CampaignThreatHudEvents.java").read_text(encoding="utf-8"), "overlay registered")
+    check("CampaignThreatHud.clear()" in (SRC / "client/CampaignThreatHudLogout.java").read_text(encoding="utf-8"), "logout clears warnings")
+    print(("FAIL %d" % len(FAILS)) if FAILS else "PASS campaign threat hud")
+    return 1 if FAILS else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

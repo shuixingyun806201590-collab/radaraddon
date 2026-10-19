@@ -20,7 +20,9 @@ public final class CampaignConfig {
         Map.entry("patrol_one",50d),Map.entry("patrol_two",35d),Map.entry("patrol_three",15d),
         Map.entry("reinforcement_zero",50d),Map.entry("reinforcement_one",35d),Map.entry("reinforcement_two",15d),
         Map.entry("patrol_groups",2d),Map.entry("virtualize_delay",30d),Map.entry("spawn_gap",1d),
-        Map.entry("prune_delay",300d));
+        Map.entry("prune_delay",300d),
+        // HUD warning zones (blocks): node search radar query range (FleetRound.PAC2) and PAC-3 MSE envelope.
+        Map.entry("threat_radar",7200d),Map.entry("threat_pac",6500d));
     public final Map<String,Double> values = new LinkedHashMap<>(DEFAULTS);
     public double get(String key) { return values.getOrDefault(key,0d); }
     public long ticks(String key) { return Math.round(get(key)*20); }

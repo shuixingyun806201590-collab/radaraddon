@@ -1,0 +1,86 @@
+package com.yourname.radaraddon.campaign;
+
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * Node threat warnings for the client HUD (bitmask per {@link CampaignThreatPacket}).
+ * Zone codes fire once on entry (re-armed after {@link #REARM_TICKS} outside); DET refreshes while a
+ * campaign sensor keeps detecting the player. Only public node positions, the player's own intel, or
+ * an enemy actively engaging the player feed a warning — never an undetected unit's position.
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon")
+public final class CampaignThreats {
+    public static final int DET = 0, PAC = 1, RDR = 2, FTR = 3, BMR = 4, NAV = 5, CODES = 6;
+    static final int PERIOD = 10, REARM_TICKS = 200, DET_HOLD = 40, INTEL_FRESH = 100;
+    static final double BOMBER_RANGE = 3000, SHIP_RANGE = 5000;
+    private static final Map<UUID, CampaignThreatMemory> MEMORY = new HashMap<>();
+
+    private CampaignThreats() {}
+
+    /** Called by {@link CampaignIntel#enemySees} when a campaign radar really sees the player. */
+    public static void detected(ServerPlayer p, long gameTime) {
+        MEMORY.computeIfAbsent(p.getUUID(), k -> new CampaignThreatMemory()).detectedAt = gameTime;
+    }
+
+    static void tick(ServerLevel l, CampaignSavedData d) {
+        long now = l.getGameTime();
+        if (now % PERIOD != 0) return;
+        double radarRange = d.config.get("threat_radar"), pacRange = d.config.get("threat_pac");
+        for (ServerPlayer p : l.players()) {
+            if (p.isSpectator() || p instanceof net.minecraftforge.common.util.FakePlayer) continue;
+            CampaignThreatMemory m = MEMORY.computeIfAbsent(p.getUUID(), k -> new CampaignThreatMemory());
+            int inside = CampaignIntel.playerShip(p) == 0 ? 0 : zones(d, p, CampaignIntel.playerPos(p), radarRange, pacRange);
+            int mask = now - m.detectedAt <= DET_HOLD ? 1 << DET : 0;
+            for (int code = PAC; code < CODES; code++) {
+                if ((inside & (1 << code)) == 0) continue;
+                if (now - m.lastInside[code] > REARM_TICKS) mask |= 1 << code;
+                m.lastInside[code] = now;
+            }
+            if (mask != 0) CampaignNetwork.sendThreats(p, new CampaignThreatPacket((byte) mask));
+        }
+    }
+
+    private static int zones(CampaignSavedData d, ServerPlayer p, Vec3 pos, double radarRange, double pacRange) {
+        int bits = 0;
+        for (CampaignNode n : d.nodes.values()) {
+            if (n.disabled) continue;
+            CampaignUnit radar = CampaignRuntime.component(d, n, CampaignKind.RADAR);
+            if (radar == null || !radar.alive()) continue;   // no radar: the node cannot see or guide
+            if (radar.radiating && radar.pos.distanceToSqr(pos) <= radarRange * radarRange) bits |= 1 << RDR;
+            for (CampaignKind k : new CampaignKind[]{CampaignKind.PAC2, CampaignKind.PAC3}) {
+                CampaignUnit u = CampaignRuntime.component(d, n, k);
+                if (u != null && u.alive() && u.pos.distanceToSqr(pos) <= pacRange * pacRange) bits |= 1 << PAC;
+            }
+        }
+        Map<Long, CompoundTag> known = d.intel.get(p.getUUID());
+        for (CampaignUnit u : d.units.values()) {
+            if (!u.alive() || !u.kind.mobile()) continue;
+            if (u.kind == CampaignKind.FIGHTER) {
+                if (p.getUUID().equals(u.hostile) && (u.task.equals("ENGAGE") || u.task.equals("REINFORCE"))) bits |= 1 << FTR;
+                continue;
+            }
+            CompoundTag seen = known == null ? null : known.get(u.contact);
+            if (seen == null || seen.getBoolean("destroyed") || d.clock - seen.getLong("seen") > INTEL_FRESH) continue;
+            double r = u.kind == CampaignKind.BOMBER ? BOMBER_RANGE : SHIP_RANGE;
+            if (u.pos.distanceToSqr(pos) <= r * r) bits |= 1 << (u.kind == CampaignKind.BOMBER ? BMR : NAV);
+        }
+        return bits;
+    }
+
+    @SubscribeEvent
+    public static void logout(PlayerEvent.PlayerLoggedOutEvent e) { MEMORY.remove(e.getEntity().getUUID()); }
+
+    @SubscribeEvent
+    public static void stopped(ServerStoppedEvent e) { MEMORY.clear(); }
+}
