@@ -39,26 +39,31 @@ public final class CampaignCoreChecks {
         check(!CampaignReinforcements.ready(saved,99999,c),"destroyed en-route counts against cap");
         CampaignReinforcements.end(saved,4000,c);CampaignReinforcements.engage(saved,4100,12,c);
         check(saved.reinforcementBudget==0,"brief re-engagement cannot reset cooldown");
+        saved.reinforcementBudget=0;CampaignReinforcements.engage(saved,saved.cooldownUntil,12,c);check(saved.cooldownUntil==saved.battleStart,"battle opened in cooldown draws once after expiry");int drawn=saved.reinforcementBudget;CampaignReinforcements.engage(saved,saved.battleStart+90000,77,c);check(saved.reinforcementBudget==drawn,"post-cooldown draw happens once");
         int[] distribution=new int[3];Random random=new Random(23);for(int i=0;i<100000;i++)distribution[c.reinforcementBudget(random)]++;
         check(Math.abs(distribution[0]-50000)<1000&&Math.abs(distribution[1]-35000)<1000&&Math.abs(distribution[2]-15000)<1000,"50/35/15 distribution");
 
-        CampaignSavedData d=new CampaignSavedData();d.clock=881;d.nodes.put(7,node);
+        check(!new CampaignSavedData().enabled,"new worlds start disabled");
+        CampaignSavedData d=new CampaignSavedData();d.enabled=true;d.clock=881;d.nodes.put(7,node);
         CampaignUnit u=new CampaignUnit(UUID.randomUUID(),d.allocate(),7,1,CampaignKind.FIGHTER,new Vec3(5000,230,8000));
         u.rotation.rotationXYZ(.3,.4,.5);u.hp=37;u.ammo=1;u.fuel=117;u.decoys=2;u.task="REINFORCE";u.battleNode=2;u.representation="DEMATERIALIZING";u.shipId=112;
-        u.hull.putString("sentinel","damaged exact inventory");u.pending.putUUID("UUID",UUID.randomUUID());u.vel=new Vec3(30,2,-40);d.add(u);
+        u.pending.putUUID("UUID",UUID.randomUUID());u.vel=new Vec3(30,2,-40);d.add(u);
         UUID player=UUID.randomUUID();CompoundTag intel=new CompoundTag();intel.putLong("id",u.contact);intel.putLong("seen",701);d.intel.put(player,new LinkedHashMap<>(Map.of(u.contact,intel)));
         UUID shot=UUID.randomUUID();d.impacts.put(shot,880L);
         CampaignSavedData reload=CampaignSavedData.load(d.save(new CompoundTag()));CampaignUnit v=reload.units.get(u.id);
         check(v!=null&&v.contact==u.contact&&v.shipId==112,"permanent identity and transitional binding survive");
         check(v.rotation.equals(u.rotation,1e-10),"roll pitch yaw preserved across representation snapshot");
         check(v.hp==37&&v.ammo==1&&v.fuel==117&&v.decoys==2,"no fresh health ammo fuel decoys");
-        check(v.hull.equals(u.hull)&&v.pending.equals(u.pending),"exact snapshot and pending shot preserved");
+        check(v.pending.equals(u.pending)&&!u.save().contains("hull"),"pending shot preserved; no hull snapshot written");
+        check(reload.enabled&&reload.byShip(112)==v&&reload.byShip(0)==null,"stored enabled flag kept; ship index exact");
+        v.shipId=113;check(reload.byShip(112)==null&&reload.byShip(113)==v,"stale ship index entry never answers");reload.shipsChanged();v.shipId=112;reload.shipsChanged();
+        CompoundTag legacy=u.save();legacy.put("hull",new CompoundTag());legacy.getCompound("hull").putString("sentinel","old");check(CampaignUnit.load(legacy).hp==37,"schema 1 hull key tolerated");
         check(v.task.equals("REINFORCE")&&v.battleNode==2,"reinforcement destination distinct from supply node");
         check(reload.clock==881&&reload.intel.get(player).get(u.contact).getLong("seen")==701,"intel age survives restart");
         check(reload.impacts.containsKey(shot),"hit receipt survives restart");
         check(reload.allocate()!=u.contact,"new unit never reuses identity");
         var snapshot=d.save(new CompoundTag());snapshot.putLong("nextId",1);var repaired=CampaignSavedData.load(snapshot);check(repaired.allocate()!=u.contact,"stale identity counter repaired");
-        CompoundTag future=new CompoundTag();future.putInt("schema",99);CampaignSavedData unknown=CampaignSavedData.load(future);check(!unknown.enabled&&!unknown.unread.isEmpty(),"unknown schema quarantined without spawn");
+        CompoundTag future=new CompoundTag();future.putInt("schema",99);CampaignSavedData unknown=CampaignSavedData.load(future);check(!unknown.enabled&&unknown.save(new CompoundTag()).equals(future),"unknown schema kept verbatim and disabled");
         CompoundTag invalid=u.save();invalid.putDouble("vx",Double.NaN);boolean rejected=false;try{CampaignUnit.load(invalid);}catch(IllegalArgumentException expected){rejected=true;}check(rejected,"corrupt velocity cannot poison simulation");
 
         CampaignUnit bomber=new CampaignUnit(UUID.randomUUID(),d.allocate(),7,1,CampaignKind.BOMBER,Vec3.ZERO);d.add(bomber);
@@ -74,7 +79,11 @@ public final class CampaignCoreChecks {
         CampaignRegion rr=CampaignRegion.load(region.save());check(!rr.contains(0,0)&&rr.contains(500,0),"neutral pocket persists");
         CampaignNode placing=new CampaignNode();placing.placing=true;check(CampaignNode.load(placing.save()).placing,"interrupted base placement is not a fresh spawn");
         CompoundTag corrupt=node.save();corrupt.putInt("faction",999);boolean badNode=false;try{CampaignNode.load(corrupt);}catch(IllegalArgumentException expected){badNode=true;}check(badNode,"bad faction rejected before region lookup");
-        CompoundTag brokenSave=d.save(new CompoundTag());ListTag brokenNodes=new ListTag();brokenNodes.add(corrupt);brokenSave.put("nodes",brokenNodes);var quarantine=CampaignSavedData.load(brokenSave);check(!quarantine.enabled&&!quarantine.unread.isEmpty(),"corrupt node pauses rather than replacing world state");
+        CompoundTag brokenSave=d.save(new CompoundTag());ListTag brokenNodes=new ListTag();brokenNodes.add(corrupt);brokenSave.put("nodes",brokenNodes);var quarantine=CampaignSavedData.load(brokenSave);check(quarantine.enabled==d.enabled&&quarantine.nodes.isEmpty()&&quarantine.unread.size()==1&&!quarantine.units.isEmpty(),"corrupt node row set aside without disabling");
+        check(CampaignSavedData.load(quarantine.save(new CompoundTag())).unread.size()==1,"set-aside row written back");
+        CampaignSavedData pr=CampaignSavedData.load(d.save(new CompoundTag()));pr.nodes.clear();CampaignUnit dead=pr.units.get(bomber.id);pr.prune();pr.clock+=pr.config.ticks("prune_delay");pr.prune();
+        check(!pr.units.containsKey(bomber.id)&&pr.removed.contains(bomber.contact)&&pr.contacts.get(bomber.contact)==null,"settled dead unit pruned");
+        boolean resurrect=false;try{pr.add(dead);}catch(IllegalArgumentException expected){resurrect=true;}check(resurrect&&CampaignSavedData.load(pr.save(new CompoundTag())).removed.contains(bomber.contact),"pruned identity cannot return");
         CampaignNode cancelled=new CampaignNode();cancelled.battleStart=1;cancelled.reinforcementBudget=2;cancelled.dispatched=1;cancelled.inTransit=UUID.randomUUID();CampaignReinforcements.arrived(cancelled,5000,c);check(cancelled.dispatched==1&&!CampaignReinforcements.ready(cancelled,5001,c),"cancelled reinforcement keeps spent slot and gap");
         System.out.println("PASS campaign core: "+checks+" checks");
     }

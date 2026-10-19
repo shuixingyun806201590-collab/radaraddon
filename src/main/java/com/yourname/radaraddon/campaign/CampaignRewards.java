@@ -10,7 +10,7 @@ import java.util.*;
 public final class CampaignRewards {
     private CampaignRewards(){}
     public static void destroyed(CampaignSavedData d,CampaignUnit u){
-        if(u.settled)return;u.settled=true;u.destroyed=true;u.hp=0;u.radiating=false;u.hull=new CompoundTag();u.pending=new CompoundTag();
+        if(u.settled)return;u.settled=true;u.destroyed=true;u.hp=0;u.radiating=false;u.pending=new CompoundTag();
         for(var known:d.intel.entrySet()){CompoundTag c=known.getValue().get(u.contact);if(c!=null&&(d.clock-c.getLong("seen")<=60||u.damage.containsKey(known.getKey()))){c.putBoolean("destroyed",true);c.putLong("seen",d.clock);}}
         double total=u.damage.values().stream().mapToDouble(Double::doubleValue).sum();if(total<=0){d.setDirty();return;}
         String key=u.kind.rewardKey();int money=(int)d.config.get(key+"_cheques"),rp=(int)d.config.get(key+"_rp"),remainingMoney=money,remainingRp=rp;
@@ -26,14 +26,15 @@ public final class CampaignRewards {
     }
     public static void deliver(ServerLevel l,CampaignSavedData d){
         boolean changed=false;
-        for(var row:d.rewards.entrySet()){
-            CompoundTag w=row.getValue();if(w.getBoolean("paid"))continue;ServerPlayer p=l.getServer().getPlayerList().getPlayer(w.getUUID("player"));if(p==null)continue;
+        // Paid rows are dropped: the player's persisted receipts already block a repeat, and a settled unit never re-issues rewards.
+        for(var it=d.rewards.entrySet().iterator();it.hasNext();){var row=it.next();
+            CompoundTag w=row.getValue();if(w.getBoolean("paid")){it.remove();d.setDirty();continue;}ServerPlayer p=l.getServer().getPlayerList().getPlayer(w.getUUID("player"));if(p==null)continue;
             CompoundTag persisted=p.getPersistentData().getCompound(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG);CompoundTag receipts=persisted.getCompound("CampaignRewards");String key=row.getKey().toString();CompoundTag before=receipts.copy();
             if(!receipts.getBoolean(key+"m")){if(w.getInt("money")>0&&(!ChequeCurrency.itemsPresent()||!room(p,w.getInt("money"))))continue;ChequeCurrency.giveChequePoints(p,w.getInt("money"));receipts.putBoolean(key+"m",true);}
             if(!receipts.getBoolean(key+"r")&&(w.getInt("rp")==0||TaovFactionBridge.giveResearchPoints(p,w.getInt("rp"))))receipts.putBoolean(key+"r",true);
             persisted.put("CampaignRewards",receipts);p.getPersistentData().put(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG,persisted);
             changed|=!before.equals(receipts);
-            if(receipts.getBoolean(key+"m")&&receipts.getBoolean(key+"r")){w.putBoolean("paid",true);p.sendSystemMessage(Component.literal("战役战果：+"+w.getInt("money")+" 券，+"+w.getInt("rp")+" 研发点"));d.setDirty();}
+            if(receipts.getBoolean(key+"m")&&receipts.getBoolean(key+"r")){w.putBoolean("paid",true);p.sendSystemMessage(Component.literal("战役战果：+"+w.getInt("money")+" 券，+"+w.getInt("rp")+" 研发点"));it.remove();d.setDirty();}
         }
         if(changed)l.getServer().getPlayerList().saveAll();
     }

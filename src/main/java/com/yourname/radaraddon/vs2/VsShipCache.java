@@ -88,8 +88,10 @@ public class VsShipCache {
 
     public static Optional<CachedShip> get(ServerLevel level, long shipId) {
         if(com.yourname.radaraddon.campaign.CampaignSavedData.contactId(shipId)){
-            var unit=com.yourname.radaraddon.campaign.CampaignRuntime.unit(level,shipId);
-            return unit==null||!unit.alive()?Optional.empty():Optional.of(new CachedShip(unit.contact,unit.pos,unit.vel,unit.kind.dx,unit.kind.dy,unit.kind.dz,level.getGameTime()));
+            // Shared lookup with no requester: a virtual campaign unit only exposes observed intel, never ground truth.
+            var unit=com.yourname.radaraddon.campaign.CampaignRuntime.unit(level,shipId);if(unit==null||!unit.alive())return Optional.empty();
+            Vec3 seen=com.yourname.radaraddon.campaign.CampaignIntel.sharedPos(level,unit);
+            return seen==null?Optional.empty():Optional.of(new CachedShip(unit.contact,seen,com.yourname.radaraddon.campaign.CampaignIntel.sharedVel(level,unit),unit.kind.dx,unit.kind.dy,unit.kind.dz,level.getGameTime()));
         }
         Map<Long, CachedShip> map = CACHE.get(level.dimension());
         return map == null ? Optional.empty() : Optional.ofNullable(map.get(shipId));

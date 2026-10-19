@@ -21,7 +21,8 @@ public final class CampaignUnit {
     public boolean destroyed,settled,radiating=true,reinforcement,retired;
     public UUID hostile;
     public long damageTick=-1;public double tickBlocks,tickMass;public int hullBlocks=100;
-    public CompoundTag hull=new CompoundTag();
+    /** lastHit: campaign clock of the last damage report. endedAt: when a dead unit was first seen without a ship (pruning). missingSince: transient reconcile timer. */
+    public long lastHit=-1000,endedAt=-1,missingSince=-1;
     public CompoundTag pending=new CompoundTag();
     public final Map<UUID,Double> damage=new LinkedHashMap<>();
     public CampaignUnit(UUID id,long contact,int node,int faction,CampaignKind kind,Vec3 pos){
@@ -36,8 +37,9 @@ public final class CampaignUnit {
         t.putString("blueprint",blueprint);t.putString("task",task);t.putString("representation",representation);t.putString("diagnostic",diagnostic);
         t.putLong("ship",shipId);t.putLong("generation",generation);t.putLong("far",farSince);t.putLong("seen",lastSeen);t.putLong("born",born);t.putLong("threat",lastThreat);t.putLong("restart",restartAfter);
         t.putDouble("hp",hp);t.putDouble("fuel",fuel);t.putDouble("skill",skill);t.putInt("ammo",ammo);t.putInt("decoys",decoys);t.putInt("group",group);
-        t.putBoolean("loadoutKnown",loadoutKnown);t.putBoolean("pausedHeld",pausedHeld);t.putBoolean("destroyed",destroyed);t.putBoolean("settled",settled);t.putBoolean("radiating",radiating);t.putBoolean("reinforcement",reinforcement);t.putBoolean("retired",retired);
-        if(hostile!=null)t.putUUID("hostile",hostile);if(!hull.isEmpty())t.put("hull",hull.copy());t.put("pending",pending.copy());
+        t.putBoolean("loadoutKnown",loadoutKnown);t.putBoolean("pausedHeld",pausedHeld);t.putBoolean("destroyed",destroyed);t.putBoolean("settled",settled);t.putBoolean("radiating",radiating);t.putBoolean("reinforcement",reinforcement);t.putBoolean("retired",retired);t.putLong("hit",lastHit);t.putLong("ended",endedAt);
+        // Legacy "hull" snapshots are no longer written: every materialization spawns from the TAOV template.
+        if(hostile!=null)t.putUUID("hostile",hostile);t.put("pending",pending.copy());
         ListTag shares=new ListTag();damage.forEach((who,value)->{CompoundTag s=new CompoundTag();s.putUUID("who",who);s.putDouble("damage",value);shares.add(s);});t.put("damage",shares);return t;
     }
     public static CampaignUnit load(CompoundTag t){
@@ -46,8 +48,8 @@ public final class CampaignUnit {
         u.hullBlocks=Math.max(100,t.getInt("hullBlocks"));u.battleNode=t.contains("battleNode")?t.getInt("battleNode"):u.node;u.home=t.contains("homex")?vector(t,"home"):u.pos;u.vel=vector(t,"v");u.lastKnown=vector(t,"known");u.blueprint=t.getString("blueprint");u.task=t.getString("task");u.representation=t.getString("representation");u.diagnostic=t.getString("diagnostic");
         u.shipId=t.getLong("ship");u.generation=t.getLong("generation");u.farSince=t.getLong("far");u.lastSeen=t.getLong("seen");u.born=t.getLong("born");u.lastThreat=t.getLong("threat");u.restartAfter=t.getLong("restart");
         u.hp=t.getDouble("hp");u.fuel=t.getDouble("fuel");u.skill=t.getDouble("skill");u.ammo=t.getInt("ammo");u.decoys=t.getInt("decoys");u.group=t.getInt("group");
-        u.loadoutKnown=t.getBoolean("loadoutKnown");u.pausedHeld=t.getBoolean("pausedHeld");u.destroyed=t.getBoolean("destroyed");u.settled=t.getBoolean("settled");u.radiating=t.getBoolean("radiating");u.reinforcement=t.getBoolean("reinforcement");u.retired=t.getBoolean("retired");
-        if(t.hasUUID("hostile"))u.hostile=t.getUUID("hostile");u.hull=t.getCompound("hull").copy();u.pending=t.getCompound("pending").copy();
+        u.loadoutKnown=t.getBoolean("loadoutKnown");u.pausedHeld=t.getBoolean("pausedHeld");u.destroyed=t.getBoolean("destroyed");u.settled=t.getBoolean("settled");u.radiating=t.getBoolean("radiating");u.reinforcement=t.getBoolean("reinforcement");u.retired=t.getBoolean("retired");u.lastHit=t.contains("hit")?t.getLong("hit"):-1000;u.endedAt=t.contains("ended")?t.getLong("ended"):-1;
+        if(t.hasUUID("hostile"))u.hostile=t.getUUID("hostile");u.pending=t.getCompound("pending").copy(); // a schema-1 "hull" key is ignored
         for(Tag tag:t.getList("damage",Tag.TAG_COMPOUND)){CompoundTag s=(CompoundTag)tag;double amount=s.getDouble("damage");if(!Double.isFinite(amount)||amount<0)throw new IllegalArgumentException("Invalid contribution");u.damage.put(s.getUUID("who"),amount);}
         if(u.node<0||u.node>=12||u.faction<0||u.faction>=4||!Double.isFinite(u.home.lengthSqr())||!Double.isFinite(u.hp)||u.hp<0||!Double.isFinite(u.fuel)||u.fuel<0||!Double.isFinite(u.skill)||u.skill<0||u.skill>1||u.ammo<0||u.decoys<0||!Double.isFinite(u.pos.lengthSqr())||!Double.isFinite(u.vel.lengthSqr())||!Double.isFinite(u.lastKnown.lengthSqr()))throw new IllegalArgumentException("Invalid campaign unit");return u;
     }

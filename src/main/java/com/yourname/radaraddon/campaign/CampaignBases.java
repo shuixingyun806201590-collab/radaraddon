@@ -30,7 +30,8 @@ public final class CampaignBases {
             if(u.kind==CampaignKind.PAC2||u.kind==CampaignKind.PAC3){if(l.hasChunkAt(root)&&l.getBlockEntity(root) instanceof FleetLauncherBlockEntity be)be.campaignAmmo(u.ammo);}
         }
         CampaignUnit radar=CampaignRuntime.component(d,n,CampaignKind.RADAR);if(radar==null||!radar.alive()||n.disabled){for(CampaignUnit u:d.units.values())if(u.node==n.id)u.pending=new CompoundTag();return;}
-        boolean threat=CampaignCombat.shots(l).stream().anyMatch(s->s.source==0&&s.pos.distanceToSqr(radar.pos)<3000*3000&&com.yourname.radaraddon.AntiRadiationHelper.isArm(s.shell));
+        // Emission control only reacts to an anti-radiation missile this radar has actually detected.
+        boolean threat=radar.radiating&&radar.skill>.5&&radar.restartAfter<=d.clock&&CampaignCombat.shots(l).stream().anyMatch(s->s.source==0&&!s.ended&&s.pos.distanceToSqr(radar.pos)<3000*3000&&com.yourname.radaraddon.AntiRadiationHelper.isArm(s.shell)&&CampaignCombat.canDetectMissile(l,radar,s.shell));
         if(threat&&radar.skill>.5&&radar.restartAfter<=d.clock){radar.radiating=false;radar.restartAfter=d.clock+160;}
         if(!radar.radiating&&d.clock>=radar.restartAfter){radar.radiating=true;radar.restartAfter=d.clock+400;}
         RadiatingEmitterIndex.upsert(l,BlockPos.containing(radar.pos),radar.contact,CampaignCombat.shots(l).stream().anyMatch(s->s.source!=0&&CampaignRuntime.unit(l,s.source)!=null&&CampaignRuntime.unit(l,s.source).node==n.id&&!s.ended)?RadiatingEmitterKind.TRACKING:RadiatingEmitterKind.SEARCH,radar.radiating);
@@ -57,7 +58,7 @@ public final class CampaignBases {
                 double speed=velocity.lengthSqr();if(speed<1e-6)continue;double eta=radar.pos.subtract(pos).dot(velocity)/speed;if(eta<=0||eta>600||pos.add(velocity.scale(eta)).distanceToSqr(radar.pos)>600*600)continue;if(!CampaignCombat.canDetectMissile(l,radar,e))continue;incoming=e.getUUID();break;
             }
             ServerPlayer p=radar.hostile==null?null:l.getServer().getPlayerList().getPlayer(radar.hostile);
-            if(incoming==null&&p!=null&&p.serverLevel()==l&&d.clock-radar.lastSeen<80){Vec3 pos=CampaignIntel.playerPos(p);if(pos.y>l.getSeaLevel()+12)ship=CampaignIntel.playerShip(p);}
+            if(incoming==null&&p!=null&&p.serverLevel()==l&&d.clock-radar.lastSeen<80&&CampaignIntel.armed(l,p)){Vec3 pos=CampaignIntel.playerPos(p);if(pos.y>l.getSeaLevel()+12)ship=CampaignIntel.playerShip(p);}
             if(ship==0&&incoming==null)continue;
             Projectile arrow=FleetLaunch.create(l,kind==CampaignKind.PAC3?FleetRound.PAC3_MSE:FleetRound.PAC2);if(arrow==null)continue;
             arrow.getPersistentData().putLong("CampaignSource",launcher.contact);arrow.getPersistentData().putLong("target_ship",ship);if(incoming!=null)arrow.getPersistentData().putUUID("CampaignIntercept",incoming);
@@ -103,7 +104,7 @@ public final class CampaignBases {
             if(state.getBlock() instanceof FleetLauncherBlock)for(BlockPos off:FleetStructure.cells(state))ownership.put(root.offset(off),u.id);
         }
         // Root ownership is installed before setBlock callbacks, so no normal radar controller takes over.
-        n.blocks.putAll(ownership);n.placing=true;d.setDirty();l.getDataStorage().save();
+        n.blocks.putAll(ownership);n.placing=true;d.setDirty(); // the placing marker is reconciled by tick(); no forced save
         List<BlockPos> made=new ArrayList<>();
         for(var entry:writes.entrySet()){
             if(!l.setBlock(entry.getKey(),entry.getValue(),3)){n.diagnostic="placement_failed";rollback(l,n,made);return;}made.add(entry.getKey());

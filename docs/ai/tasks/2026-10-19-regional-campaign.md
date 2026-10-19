@@ -42,7 +42,7 @@
 
 - `CampaignRuntime/Config/Region/Node/Unit/SavedData`：四区域与节点、持久状态、巡逻、补给、返航、恢复、无人在线暂停。
 - `CampaignReinforcements`：同节点合并战斗；一次抽签；有限预备队；一架在途；到场/摧毁/取消后间隔；两架上限；战后冷却。
-- `CampaignBodies/ShipState`：3000/3600 边界、六艘额度、每秒一艘、占位和接触检查、TAOV 蓝图、完整船体库存快照、姿态与速度回写、过渡期身份核对。
+- `CampaignBodies/ShipState`：3000/3600 边界、六艘额度、每秒一艘、占位和接触检查、TAOV 蓝图（10-19 起一律走 TAOV 原生刷出，取消船体快照）、姿态与速度回写、过渡期身份核对。
 - `CampaignIntel/Network/client`：公开色块与中立孔洞、已侦察联系、旧情报时间、数据链权限、Xaero 与 `/campaign map`、近距轻量剪影和逻辑导弹模型。
 - `CampaignCombat/Shot/Collision`：逻辑飞行、真实弹药、末段接近、反辐射、PAC3 实际拦截飞行、地形等待、一次命中收据。已有逻辑弹运行器也可扫掠命中虚拟单位。
 - `CampaignBases/Protection`：400 格首次永久阵地、全占地验证、雷达/发射架分组件状态、停机规避、库存同步、不可交互拆卸/搬运、破坏不掉整套装备。
@@ -82,6 +82,19 @@
 - 初次辅助任务文件的相对 source 路径解析到 init 脚本目录，`compileCampaignChecks NO-SOURCE` 后找不到主类；已改为 `project.projectDir` 绝对定位，禁止以 NO-SOURCE 作为通过。
 - 校正依赖的真实 API：`CachedShip.id()`、MissileFlightProfiles 所在包、PlayerList 单人保存受保护、VS Ship 接口姿态通过现有兼容层读取。
 - 全量源码编译与状态测试通过后仍不推导实际命中率、TPS/FPS 或跨模组兼容结论。
+
+## 审查修复（Opus 10-19）
+
+分支 `fix/review-campaign-20261019`（基于 `integrate-20261014@7c8989dc`）。**仅源码修改：未编译（离线无 MC 类路径，只做了 javac 语法解析）、未跑 campaignCoreChecks、未进游戏**；`workspace.py check` 通过。
+- 刷 AI 一律 `TaovAISpawningUtils.spawnVehicleFromUnit`（用户指令“尽量使用 taov 的指令”）；删除 `FullShipIO` 快照/重部署与 `hull` 写入，旧档 `hull` 键加载时忽略；`snapshotAllowed()` 恒 false；占位检查只用 `kind` 尺寸。损伤仍由单位 hp 承载。
+- 卡死单位：MATERIALIZING 找不到船、LIVE 船消失超过 200 tick，且 `shipPresence==ABSENT` → 回虚拟（保留位姿，generation+1，释放区块租约）；新增 `/campaign reconcile <id>`。
+- `CampaignRuntime.unit`：id≤0 直接 null，船号走 `CampaignSavedData.byShip` 索引（命中校验，shipId 写入处均失效重建）。死亡已结算且无船超过 `prune_delay`（默认 300 s）的单位被清除，contact 记入 `removed`（long 数组）防复活/重复奖励；`impacts` 超 36000 tick 过期；已付奖励行删除（玩家收据防重复）。
+- 去掉 3 处强制 `getDataStorage().save()`；每秒 setDirty 改为有移动/战斗/节点变化时，空闲每分钟一次。
+- 存档：新档默认停用（`/campaign enable|disable`，权限 2）；未知 schema 原样写回且停用；单条坏节点/单位/奖励行只隔离到 `unread`，不停用全局，且坏节点 id 不再被重建。`/campaign map` 用主世界。
+- 情报：`VsShipCache.get`、`RadarContactResolve`、`FireControlTarget`、`MissileGuidanceSystem` 对虚拟单位只返回最近 100 tick 内的观测位置（未探测为空）；地图 `visible` 用观测位置；雷达情报只给本船乘员（固定站 96 格内步行玩家）或数据链。
+- AI：节点雷达静默与单位诱饵/规避须先 `canDetectMissile`；交战/开战须玩家载具有已装填非烟雾挂点（`CampaignIntel.armed`），步行不触发；受击 200 tick 内不虚拟化，`engagedNear` 计入 `ActiveMissileIndex`。
+- 击杀归属优先弹体发射者/`NavalLoader`，非玩家所有者不计；冷却中开始的战斗在冷却到期后补抽一次增援；客户端未知 `FleetRound` 名不再抛异常。
+- `tools/ai/campaign-tests/CampaignCoreChecks.java` 随行为更新（快照、隔离、默认停用、索引、清除），待有 Gradle 环境实跑。
 
 ## 8 审查结论
 

@@ -7,7 +7,10 @@ import java.util.*;
 
 public final class CampaignSavedData extends SavedData {
     public static final long PREFIX=0x4341000000000000L;
-    public boolean enabled=true,paused,initialized;
+    /** Receipts outlive the longest logical/native shot (burn + 600 coast + terrain waits) by a wide margin. */
+    public static final long IMPACT_TTL=36000;
+    /** New worlds start disabled; an administrator opts in with /campaign enable. Saved worlds keep their stored flag. */
+    public boolean enabled=false,paused,initialized;
     public long clock,nextId=1,nextSpawn;
     public final CampaignConfig config=new CampaignConfig();
     public final List<CampaignRegion> regions=new ArrayList<>();
@@ -18,20 +21,52 @@ public final class CampaignSavedData extends SavedData {
     public final Map<UUID,Map<Long,CompoundTag>> intel=new HashMap<>();
     public final Map<UUID,Long> impacts=new HashMap<>();
     public final Map<UUID,CompoundTag> shots=new LinkedHashMap<>();
+    /** Contact ids of pruned units. They can never be re-added, so late destruction reports cannot resurrect or re-reward. */
+    public final Set<Long> removed=new HashSet<>();
     public final ListTag unread=new ListTag();
+    /** Whole tag of an unknown schema; written back verbatim so a newer save is never overwritten. */
+    public CompoundTag foreign;
+    private final Map<Long,CampaignUnit> byShip=new HashMap<>();
+    private boolean shipIndexValid;
     public CampaignSavedData(){}
     public static CampaignSavedData get(ServerLevel l){return l.getDataStorage().computeIfAbsent(CampaignSavedData::load,CampaignSavedData::new,"radaraddon_campaign");}
     public long allocate(){if(nextId>=0x0000ffffffffffffL)throw new IllegalStateException("Campaign identities exhausted");return PREFIX|nextId++;}
-    public void add(CampaignUnit u){if(!contactId(u.contact))throw new IllegalArgumentException("Invalid campaign identity");nextId=Math.max(nextId,(u.contact&0x0000ffffffffffffL)+1);units.put(u.id,u);contacts.put(u.contact,u);setDirty();}
+    public void add(CampaignUnit u){if(!contactId(u.contact)||removed.contains(u.contact))throw new IllegalArgumentException("Invalid campaign identity");nextId=Math.max(nextId,(u.contact&0x0000ffffffffffffL)+1);units.put(u.id,u);contacts.put(u.contact,u);shipIndexValid=false;setDirty();}
     public static boolean contactId(long id){return (id&0xffff000000000000L)==PREFIX;}
-    @Override public CompoundTag save(CompoundTag t){t.putInt("schema",1);t.putBoolean("enabled",enabled);t.putBoolean("paused",paused);t.putBoolean("initialized",initialized);t.putLong("clock",clock);t.putLong("nextId",nextId);t.putLong("nextSpawn",nextSpawn);t.put("config",config.save());
+    /** Call after every write to CampaignUnit.shipId. */
+    public void shipsChanged(){shipIndexValid=false;}
+    /** Exact ship-id lookup. A hit is verified against the unit, so a stale entry never answers; a miss on a valid index is authoritative. */
+    public CampaignUnit byShip(long ship){
+        if(ship<=0)return null;
+        if(shipIndexValid){CampaignUnit u=byShip.get(ship);if(u==null||u.shipId==ship)return u;}
+        byShip.clear();for(CampaignUnit u:units.values())if(u.shipId>0)byShip.putIfAbsent(u.shipId,u);shipIndexValid=true;return byShip.get(ship);
+    }
+    /** Drops long-dead units and expired receipts. Units still referenced by a node, a pending shot or a ship binding stay. */
+    public void prune(){
+        long ttl=config.ticks("prune_delay");boolean changed=false;Set<UUID> held=new HashSet<>();
+        for(CampaignNode n:nodes.values()){held.addAll(n.blocks.values());if(n.inTransit!=null)held.add(n.inTransit);}
+        for(Iterator<CampaignUnit> it=units.values().iterator();it.hasNext();){CampaignUnit u=it.next();
+            if(u.alive()||!(u.settled||u.retired)||u.shipId!=0||!u.pending.isEmpty()||held.contains(u.id))continue;
+            if(u.endedAt<0||u.endedAt>clock){u.endedAt=clock;changed=true;continue;}
+            if(clock-u.endedAt<ttl)continue;
+            it.remove();contacts.remove(u.contact);removed.add(u.contact);changed=true;
+        }
+        changed|=impacts.values().removeIf(time->clock-time>IMPACT_TTL);
+        if(changed){shipIndexValid=false;setDirty();}
+    }
+    @Override public CompoundTag save(CompoundTag t){if(foreign!=null){for(String k:foreign.getAllKeys())t.put(k,foreign.get(k).copy());return t;}
+        t.putInt("schema",1);t.putBoolean("enabled",enabled);t.putBoolean("paused",paused);t.putBoolean("initialized",initialized);t.putLong("clock",clock);t.putLong("nextId",nextId);t.putLong("nextSpawn",nextSpawn);t.put("config",config.save());
         ListTag rs=new ListTag();regions.forEach(r->rs.add(r.save()));t.put("regions",rs);ListTag ns=new ListTag();nodes.values().forEach(n->ns.add(n.save()));t.put("nodes",ns);
-        ListTag us=new ListTag();units.values().forEach(u->us.add(u.save()));t.put("units",us);ListTag ws=new ListTag();rewards.forEach((id,value)->{CompoundTag w=value.copy();w.putUUID("id",id);ws.add(w);});t.put("rewards",ws);ListTag ss=new ListTag();shots.values().forEach(s->ss.add(s.copy()));t.put("shots",ss);ListTag intelligence=new ListTag();intel.forEach((player,known)->{CompoundTag record=new CompoundTag();record.putUUID("player",player);ListTag list=new ListTag();known.values().forEach(c->list.add(c.copy()));record.put("contacts",list);intelligence.add(record);});t.put("intel",intelligence);ListTag hitList=new ListTag();impacts.forEach((id,time)->{CompoundTag a=new CompoundTag();a.putUUID("id",id);a.putLong("time",time);hitList.add(a);});t.put("impacts",hitList);t.put("unread",unread.copy());return t;}
-    public static CampaignSavedData load(CompoundTag t){CampaignSavedData d=new CampaignSavedData();if(t.getInt("schema")!=1){d.enabled=false;d.unread.add(t.copy());return d;}
+        ListTag us=new ListTag();units.values().forEach(u->us.add(u.save()));t.put("units",us);ListTag ws=new ListTag();rewards.forEach((id,value)->{CompoundTag w=value.copy();w.putUUID("id",id);ws.add(w);});t.put("rewards",ws);ListTag ss=new ListTag();shots.values().forEach(s->ss.add(s.copy()));t.put("shots",ss);ListTag intelligence=new ListTag();intel.forEach((player,known)->{CompoundTag record=new CompoundTag();record.putUUID("player",player);ListTag list=new ListTag();known.values().forEach(c->list.add(c.copy()));record.put("contacts",list);intelligence.add(record);});t.put("intel",intelligence);ListTag hitList=new ListTag();impacts.forEach((id,time)->{CompoundTag a=new CompoundTag();a.putUUID("id",id);a.putLong("time",time);hitList.add(a);});t.put("impacts",hitList);
+        t.putLongArray("removed",removed.stream().mapToLong(Long::longValue).sorted().toArray());t.put("unread",unread.copy());return t;}
+    public static CampaignSavedData load(CompoundTag t){CampaignSavedData d=new CampaignSavedData();if(t.getInt("schema")!=1){d.enabled=false;d.foreign=t.copy();return d;}
         d.enabled=t.getBoolean("enabled");d.paused=t.getBoolean("paused");d.initialized=t.getBoolean("initialized");d.clock=t.getLong("clock");d.nextId=Math.max(1,t.getLong("nextId"));d.nextSpawn=t.getLong("nextSpawn");d.config.load(t.getCompound("config"));
-        for(Tag a:t.getList("regions",Tag.TAG_COMPOUND))d.regions.add(CampaignRegion.load((CompoundTag)a));for(Tag a:t.getList("nodes",Tag.TAG_COMPOUND)){try{CampaignNode n=CampaignNode.load((CompoundTag)a);if(d.nodes.putIfAbsent(n.id,n)!=null)throw new IllegalArgumentException("duplicate node");}catch(RuntimeException bad){d.unread.add(a.copy());d.enabled=false;}}
+        for(long id:t.getLongArray("removed"))d.removed.add(id);
+        // A bad row is set aside and written back under "unread"; the rest keeps running. Only broken region geometry (below) disables the campaign.
+        for(Tag a:t.getList("regions",Tag.TAG_COMPOUND)){try{d.regions.add(CampaignRegion.load((CompoundTag)a));}catch(RuntimeException bad){d.unread.add(a.copy());}}
+        for(Tag a:t.getList("nodes",Tag.TAG_COMPOUND)){try{CampaignNode n=CampaignNode.load((CompoundTag)a);if(d.nodes.putIfAbsent(n.id,n)!=null)throw new IllegalArgumentException("duplicate node");}catch(RuntimeException bad){d.unread.add(a.copy());}}
         for(Tag a:t.getList("units",Tag.TAG_COMPOUND)){try{CampaignUnit u=CampaignUnit.load((CompoundTag)a);if(d.units.containsKey(u.id)||d.contacts.containsKey(u.contact))throw new IllegalArgumentException("duplicate");d.add(u);}catch(RuntimeException bad){d.unread.add(a.copy());}}
-        for(Tag a:t.getList("rewards",Tag.TAG_COMPOUND)){CompoundTag w=(CompoundTag)a;if(w.hasUUID("id")&&w.hasUUID("player")&&w.getInt("money")>=0&&w.getInt("rp")>=0)d.rewards.putIfAbsent(w.getUUID("id"),w.copy());else{d.unread.add(w.copy());d.enabled=false;}}for(Tag a:t.getList("shots",Tag.TAG_COMPOUND)){CompoundTag s=(CompoundTag)a;if(s.hasUUID("id"))d.shots.putIfAbsent(s.getUUID("id"),s.copy());}for(Tag a:t.getList("intel",Tag.TAG_COMPOUND)){CompoundTag v=(CompoundTag)a;if(!v.hasUUID("player"))continue;Map<Long,CompoundTag> known=new LinkedHashMap<>();for(Tag c:v.getList("contacts",Tag.TAG_COMPOUND)){CompoundTag row=(CompoundTag)c;if(known.size()<1024)known.put(row.getLong("id"),row.copy());}d.intel.put(v.getUUID("player"),known);}
+        for(Tag a:t.getList("rewards",Tag.TAG_COMPOUND)){CompoundTag w=(CompoundTag)a;if(w.hasUUID("id")&&w.hasUUID("player")&&w.getInt("money")>=0&&w.getInt("rp")>=0)d.rewards.putIfAbsent(w.getUUID("id"),w.copy());else d.unread.add(w.copy());}for(Tag a:t.getList("shots",Tag.TAG_COMPOUND)){CompoundTag s=(CompoundTag)a;if(s.hasUUID("id"))d.shots.putIfAbsent(s.getUUID("id"),s.copy());}for(Tag a:t.getList("intel",Tag.TAG_COMPOUND)){CompoundTag v=(CompoundTag)a;if(!v.hasUUID("player"))continue;Map<Long,CompoundTag> known=new LinkedHashMap<>();for(Tag c:v.getList("contacts",Tag.TAG_COMPOUND)){CompoundTag row=(CompoundTag)c;if(known.size()<1024)known.put(row.getLong("id"),row.copy());}d.intel.put(v.getUUID("player"),known);}
         for(Tag a:t.getList("impacts",Tag.TAG_COMPOUND)){CompoundTag v=(CompoundTag)a;if(v.hasUUID("id"))d.impacts.put(v.getUUID("id"),v.getLong("time"));}
         d.unread.addAll(t.getList("unread",Tag.TAG_COMPOUND));if(d.initialized&&d.regions.size()!=4)d.enabled=false;return d;}
 }

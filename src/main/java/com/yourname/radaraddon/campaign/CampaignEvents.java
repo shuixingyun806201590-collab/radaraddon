@@ -16,6 +16,7 @@ public final class CampaignEvents {
     @SubscribeEvent public static void damage(ShipDamageEvent e) {
         CampaignUnit u=CampaignRuntime.unit(e.level,e.targetShipId);
         if(u==null||!u.alive()||!u.live())return;
+        u.lastHit=CampaignSavedData.get(e.level).clock; // any native hit, even a zero-delta report, delays virtualization
         double amount=switch(e.kind){
             case MASS_FRACTION -> e.amount*u.kind.hp;
             case BLOCKS -> e.amount*u.kind.hp/Math.max(100,u.hullBlocks);
