@@ -14,7 +14,7 @@ public final class CampaignNode {
     public UUID inTransit;
     public String diagnostic="";
     /** 火控锁定（不存档，重启后重新锁）：锁定的玩家载具、开始时刻、为什么没发射（/campaign debug）。 */
-    public long lockShip,lockSince=-1;public String fireWhy="";
+    public long lockShip,lockSince=-1,lockSeen=-100000;public String fireWhy="";
     /** 落位整轮失败后下次再试的时刻（不存档）。 */
     public long seatRetryAt;
     /** 上一次对载具发射的时刻（不存档）：同一节点的两个发射架错开发射，不再同时出弹在目标处连环殉爆。 */

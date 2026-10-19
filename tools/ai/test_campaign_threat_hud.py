@@ -167,7 +167,7 @@ def main():
     check('d.config.get("battle_reload")' in rt8 and "n.battleStart>=0&&d.clock>n.battleStart" in rt8 and 'Map.entry("battle_reload",45d)' in (SRC / "CampaignConfig.java").read_text(encoding="utf-8"), "PAC reloads slowly during battle")
     b9 = (SRC / "CampaignBases.java").read_text(encoding="utf-8")
     check("ASM_STRUCTURE_TOP=10" in b9 and "arrow.setPos(launchPoint(l,u))" in b9 and "u.kind.dy+1.5" not in b9, "P-800 spawns above its 10-block canister structure, not inside it")
-    check("LOCK_LEAD=100" in b9 and "d.clock-n.lastSalvo>=SALVO_GAP&&fireReady(d,n,n.lockShip,LOCK_LEAD))ship=n.lockShip;" in b9 and "if(!n.coastal()||!fireReady(d,n,n.lockShip,COASTAL_LEAD))return;" in b9, "PAC and coastal launches wait for a 5 s fire-control lock")
+    check("LOCK_LEAD=60" in b9 and "d.clock-n.lastSalvo>=SALVO_GAP&&fireReady(d,n,n.lockShip,PAC_LEAD))ship=n.lockShip;" in b9 and "if(!n.coastal()||!fireReady(d,n,n.lockShip,COASTAL_LEAD))return;" in b9, "PAC and coastal launches wait for a 3 s fire-control lock (user 10-19)")
     check("IlluminateKind.TRACK" in b9 and "radar.contact,RadiatingEmitterKind.SEARCH,radar.radiating" in b9 and "CampaignThreats.locked(crew" in b9, "the lock shows on the target's RWR (targeted TRACK pulse; emitter stays SEARCH so bystanders are not 'locked') and as HUD LCK")
     check("&&!inEnvelope(l,d,n,p,pp))continue;" in b9 and "n.coastal()&&CampaignRuntime.zoneOf(d,u.node)==n.zone" in b9, "nodes engage inside their weapon envelope; coastal battery takes zone datalink tracks")
     sii = (SRC.parent / "radar/SensorIlluminateIndex.java").read_text(encoding="utf-8")
@@ -215,6 +215,7 @@ def main():
     arm = (SRC.parent / "guidance/ArmSeeker.java").read_text(encoding="utf-8")
     check(arm.count("if (!EmitterWatch.isRadiating(sl, e.pos())) continue;") == 2, "ARM seeker never (re)acquires a destroyed/silent emitter left in the index")
     check("PRESENCE_GIVE_UP" in rd("CampaignBodies.java") and "spawnWhy" in rd("CampaignDebug.java"), "stuck hulls release their slot; debug shows why spawning waits")
+    check("LOCK_MEMORY=100" in rd("CampaignBases.java") and "d.clock-n.lockSeen<=LOCK_MEMORY" in rd("CampaignBases.java") and "已锁定，未发射：" in rd("CampaignBases.java"), "a brief track gap keeps the lock timer; debug says why a ready coastal lock is not firing")
     print(("FAIL %d" % len(FAILS)) if FAILS else "PASS campaign threat hud")
     return 1 if FAILS else 0
 

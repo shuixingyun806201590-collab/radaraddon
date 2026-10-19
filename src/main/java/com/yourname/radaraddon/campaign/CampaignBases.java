@@ -69,7 +69,7 @@ public final class CampaignBases {
             }
             // Missiles lock VS vehicles only, never a person; a launch at one waits until the lock has shown on its RWR for LOCK_LEAD (user 10-19).
             // Shoot-look-shoot: one round at a vehicle per SALVO_GAP for the whole node (PAC-2 and PAC-3 used to launch on the same tick).
-            if(incoming==null&&active<2&&d.clock-n.lastSalvo>=SALVO_GAP&&fireReady(d,n,n.lockShip,LOCK_LEAD))ship=n.lockShip;
+            if(incoming==null&&active<2&&d.clock-n.lastSalvo>=SALVO_GAP&&fireReady(d,n,n.lockShip,PAC_LEAD))ship=n.lockShip;
             if(ship==0&&incoming==null)continue;
             Projectile arrow=FleetLaunch.create(l,kind==CampaignKind.PAC3?FleetRound.PAC3_MSE:FleetRound.PAC2);if(arrow==null)continue;
             arrow.getPersistentData().putLong("CampaignSource",launcher.contact);arrow.getPersistentData().putLong("target_ship",ship);if(incoming!=null)arrow.getPersistentData().putUUID("CampaignIntercept",incoming);
@@ -88,12 +88,16 @@ public final class CampaignBases {
     static final int ASM_STRUCTURE_TOP=10;
     private static void coastal(ServerLevel l,CampaignSavedData d,CampaignNode n,CampaignUnit radar){
         if(!n.coastal()||!fireReady(d,n,n.lockShip,COASTAL_LEAD))return;
-        long ship=n.lockShip;Vec3 aim=track(l,d,n,ship);if(aim==null)return;double range=d.config.get("asm_range");
+        long ship=n.lockShip;Vec3 aim=track(l,d,n,ship);if(aim==null){n.fireWhy="已锁定，等航迹";return;}double range=d.config.get("asm_range");
+        String hold=null;
         for(CampaignUnit u:d.units.values()){
-            if(u.node!=n.id||u.kind!=CampaignKind.ASM||!u.alive()||u.ammo<=0||d.clock<u.restartAfter)continue;
-            if(d.clock-n.lastSalvo<SALVO_GAP)break; // the two launchers alternate instead of launching together
-            if(u.pos.distanceToSqr(aim)>range*range)continue;
-            if(CampaignCombat.shots(l).stream().anyMatch(s->s.source==u.contact&&!s.ended))continue;
+            if(u.node!=n.id||u.kind!=CampaignKind.ASM||!u.alive())continue;
+            if(u.ammo<=0){if(hold==null)hold="发射车没弹";continue;}
+            if(d.clock<u.restartAfter){hold="发射车装填 "+(u.restartAfter-d.clock+19)/20+" 秒";continue;}
+            if(d.clock-n.lastSalvo<SALVO_GAP){hold="两车错开发射";break;} // the two launchers alternate instead of launching together
+            if(u.pos.distanceToSqr(aim)>range*range){hold="目标在该车射程外";continue;}
+            if(CampaignCombat.shots(l).stream().anyMatch(s->s.source==u.contact&&!s.ended)){hold="该车导弹还在飞";continue;}
+            hold=null;
             Projectile arrow=FleetLaunch.create(l,FleetRound.ONIKS);if(arrow==null)continue;
             Vec3 to=aim.subtract(u.pos),flat=new Vec3(to.x,0,to.z);flat=flat.lengthSqr()<1?new Vec3(0,0,1):flat.normalize();
             Vec3 dir=new Vec3(flat.x*.35,1,flat.z*.35).normalize(); // near-vertical canister launch, then pitch over toward the sea
@@ -105,6 +109,7 @@ public final class CampaignBases {
             u.ammo=Math.max(0,u.ammo-1);u.restartAfter=d.clock+ASM_GAP;n.lastSalvo=d.clock;n.fireWhy="已发射";d.setDirty();
             com.yourname.radaraddon.munitions.WeaponSpectacle.broadcast(l,u.pos.x,u.pos.y+ASM_STRUCTURE_TOP,u.pos.z,com.yourname.radaraddon.munitions.WeaponSpectacle.SMALL,2f);
         }
+        if(hold!=null&&!"已发射".equals(n.fireWhy))n.fireWhy="已锁定，未发射："+hold;
     }
     /** 发射点在发射筒口正上方、整枚弹体离开结构：原来生成在 5 格高处（结构 10 格高），第一步就撞上自己的发射架（10-19）。 */
     static Vec3 launchPoint(ServerLevel l,CampaignUnit u){
@@ -113,10 +118,14 @@ public final class CampaignBases {
         return new Vec3(mouth.x,root.getY()+ASM_STRUCTURE_TOP+FleetRound.ONIKS.halfLength()+1.5,mouth.z);
     }
     /** 火控锁定提前量（用户 10-19）：锁定在目标 RWR 上至少亮 5 秒才发射；航迹超过 TRACK_FRESH 没更新就算丢。 */
-    public static final long LOCK_LEAD=100,TRACK_FRESH=80;
-    public static boolean fireReady(CampaignSavedData d,CampaignNode n,long ship,long lead){return ship!=0&&n.lockShip==ship&&n.lockSince>=0&&d.clock-n.lockSince>=lead;}
-    /** 岸舰没有 PAC 的开盖延迟：多等一个节点 tick，保证目标 RWR 至少亮满 5 秒（ESM 采样 5–20 tick）。 */
-    static final long COASTAL_LEAD=LOCK_LEAD+20;
+    public static final long LOCK_LEAD=60,TRACK_FRESH=80;
+    /** 航迹短暂中断（这么多 tick 内同一目标重新捕获）不重新计锁定时间：原来一次中断就从头再等。 */
+    static final long LOCK_MEMORY=100;
+    public static boolean fireReady(CampaignSavedData d,CampaignNode n,long ship,long lead){return ship!=0&&n.lockShip==ship&&n.lockSince>=0&&d.clock-n.lockSince>=lead&&d.clock-n.lockSeen<=20;}
+    /** 锁定后 3 秒发射（用户 10-19：PAC 与岸舰都是 3 秒）。 */
+    static final long COASTAL_LEAD=LOCK_LEAD;
+    /** PAC 先开盖 29 tick 再出弹：提前一个节点 tick 下令，导弹约 3.5 秒离架。 */
+    static final long PAC_LEAD=LOCK_LEAD-20;
     /** 同节点对载具两次发射的最小间隔（tick）。 */
     static final long SALVO_GAP=60;
     /** 本节点武器包线：岸舰 = 任一发射车 asm_range 内且目标在水面/地面；防空 = 任一 PAC 发射架 threat_pac 内。 */
@@ -163,8 +172,12 @@ public final class CampaignBases {
             if(reason==null){if(ship==0||ship!=n.lockShip&&(target==n.lockShip||dist<best)){best=dist;ship=target;at=seen;}}
             else if(ship==0&&dist<best){best=dist;why=reason;}
         }
-        if(ship==0){n.lockShip=0;n.lockSince=-1;n.fireWhy=why;return;}
+        if(ship==0){
+            // Brief track gap on the same vehicle: keep the lock timer (no pulse, no launch) instead of starting the wait over.
+            if(n.lockShip!=0&&d.clock-n.lockSeen<=LOCK_MEMORY){n.fireWhy="航迹短暂中断（"+why+"）";return;}
+            n.lockShip=0;n.lockSince=-1;n.fireWhy=why;return;}
         if(n.lockShip!=ship){n.lockShip=ship;n.lockSince=d.clock;}
+        n.lockSeen=d.clock;
         long held=d.clock-n.lockSince;n.fireWhy=held<LOCK_LEAD?"锁定中 "+held/20+"/"+LOCK_LEAD/20+" 秒":"已锁定，可发射";
         Vec3 to=at.subtract(radar.pos);
         com.yourname.radaraddon.radar.SensorIlluminateIndex.publish(l,ship,radar.contact,com.yourname.radaraddon.sensor.IlluminateKind.TRACK,Math.toDegrees(Math.atan2(to.z,to.x)),1f);
