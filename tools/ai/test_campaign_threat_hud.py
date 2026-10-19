@@ -178,6 +178,8 @@ def main():
     r9 = (SRC / "CampaignRuntime.java").read_text(encoding="utf-8")
     check("static String needed(" in r9 and "if(d.clock%200==0)rebalance(l,d);" in r9 and "new Random(mix(l.getSeed()^id*0x9E3779B97F4A7C15L" in r9, "every zone gets a PAC and a coastal battery; old saves rebalanced; node seeds decorrelated")
     check("火控" in (SRC / "CampaignDebug.java").read_text(encoding="utf-8"), "/campaign debug explains PAC/coastal fire control")
+    b10 = (SRC / "CampaignBases.java").read_text(encoding="utf-8")
+    check("static String siteProblem(" in b10 and "for(int ring=0;ring<=SEAT_RINGS&&root==null;ring++)" in b10 and "n.seatRetryAt=d.clock+SEAT_RETRY" in b10, "a component on water/obstructed re-seats on nearby dry ground instead of blocking the node")
     print(("FAIL %d" % len(FAILS)) if FAILS else "PASS campaign threat hud")
     return 1 if FAILS else 0
 

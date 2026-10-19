@@ -214,7 +214,23 @@ public final class CampaignBases {
             if(b.is(net.minecraft.tags.BlockTags.LOGS)||b.is(net.minecraft.tags.BlockTags.LEAVES)||(b.canBeReplaced()&&b.getFluidState().isEmpty()))y--;else break;}
         return y;
     }
+    /** 部件落位搜索：步长 4 格、最多 5 圈（±20 格）；整轮失败后 SEAT_RETRY tick 再试（扫描不便宜）。 */
+    static final int SEAT_STEP=4,SEAT_RINGS=5;static final long SEAT_RETRY=100;
+    /** 7×7 地基下或根格有水 → site_water；场地内有不可清的方块 → site_obstructed@坐标 方块ID；可用返回 null。 */
+    static String siteProblem(ServerLevel l,BlockPos root,int radius){
+        for(int x=-3;x<=3;x+=3)for(int z=-3;z<=3;z+=3)if(!l.getFluidState(root.offset(x,-1,z)).isEmpty()||!l.getFluidState(root.offset(x,0,z)).isEmpty())return "site_water";
+        for(BlockPos p:BlockPos.betweenClosed(root.offset(-radius,0,-radius),root.offset(radius,9,radius)))
+            if(!clearable(l.getBlockState(p)))return "site_obstructed@"+p.toShortString()+" "+net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(l.getBlockState(p).getBlock());
+        return null;
+    }
+    /** 7×7 地基之间至少隔一格（清场范围可以重叠：先全部清场再打地基）。 */
+    static final int PAD_SPACING=8;
+    private static boolean overlaps(BlockPos r,int radius,Map<CampaignUnit,BlockPos> roots){
+        for(BlockPos o:roots.values())if(Math.max(Math.abs(o.getX()-r.getX()),Math.abs(o.getZ()-r.getZ()))<PAD_SPACING)return true;
+        return false;
+    }
     private static void place(ServerLevel l,CampaignSavedData d,CampaignNode n){
+        if(d.clock<n.seatRetryAt)return;
         if(CampaignTerrain.protectedArea(l,n.pos.x,n.pos.z)){n.diagnostic="player_site_conflict";return;}
         // Pass 1: real surface per component, chunk readiness and player blocks (never destroyed).
         LinkedHashMap<CampaignUnit,BlockPos> roots=new LinkedHashMap<>();
@@ -223,10 +239,17 @@ public final class CampaignBases {
             int radius=u.kind==CampaignKind.RADAR?8:6;BlockPos col=BlockPos.containing(u.pos);
             for(int x=-radius;x<=radius+15;x+=16)for(int z=-radius;z<=radius+15;z+=16){BlockPos c=col.offset(Math.min(x,radius),0,Math.min(z,radius));
                 if(!l.hasChunkAt(c)){com.yourname.radaraddon.munition.terrain.AmmoChunkLeases.request(l,u.id,new net.minecraft.world.level.ChunkPos(c),com.yourname.radaraddon.munition.terrain.LeasePurpose.PREPARATION,3);n.diagnostic="site_chunks_not_ready";return;}}
-            BlockPos root=new BlockPos(col.getX(),ground(l,col.getX(),col.getZ()),col.getZ());
-            if(!l.getFluidState(root.below()).isEmpty()||!l.getFluidState(root).isEmpty()){n.diagnostic="site_water";return;}
-            for(BlockPos p:BlockPos.betweenClosed(root.offset(-radius,0,-radius),root.offset(radius,9,radius)))
-                if(!clearable(l.getBlockState(p))){n.diagnostic="site_obstructed@"+p.toShortString()+" "+net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(l.getBlockState(p).getBlock());return;}
+            // A lake or a house on the planned column no longer blocks the whole node (new worlds stayed on site_water, 10-19):
+            // try columns around it, nearest ring first, without overlapping pads already chosen.
+            BlockPos root=null;String why=null;
+            for(int ring=0;ring<=SEAT_RINGS&&root==null;ring++)for(int dx=-ring;dx<=ring&&root==null;dx++)for(int dz=-ring;dz<=ring&&root==null;dz++){
+                if(Math.max(Math.abs(dx),Math.abs(dz))!=ring)continue;BlockPos c=col.offset(dx*SEAT_STEP,0,dz*SEAT_STEP);
+                if(!l.hasChunkAt(c.offset(-radius,0,-radius))||!l.hasChunkAt(c.offset(radius,0,radius))||!l.hasChunkAt(c.offset(-radius,0,radius))||!l.hasChunkAt(c.offset(radius,0,-radius)))continue;
+                BlockPos r=new BlockPos(c.getX(),ground(l,c.getX(),c.getZ()),c.getZ());
+                if(overlaps(r,radius,roots))continue;
+                String bad=siteProblem(l,r,radius);if(bad==null)root=r;else if(why==null)why=bad;
+            }
+            if(root==null){n.diagnostic=why==null?"site_crowded":why;n.seatRetryAt=d.clock+SEAT_RETRY;return;}
             roots.put(u,root);
         }
         // Pass 2: clear vegetation/terrain above the pads, lay a stone-brick foundation under each 7x7 pad, re-seat the units.
