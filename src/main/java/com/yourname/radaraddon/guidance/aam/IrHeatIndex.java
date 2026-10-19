@@ -29,7 +29,6 @@ public final class IrHeatIndex {
     public static final double FLARE_HEAT = 2.5 * JET_UNIT;
     /** 低于此视为冷目标，不能锁 */
     public static final double COLD_GATE = JET_UNIT * 0.05;
-    public static final double FLARE_WIN = 1.15;
     private static final int MEMO_TICKS = 12;
     private static final double DECAY = 0.88;
     private static final int MAX_BE = 384;
@@ -45,16 +44,6 @@ public final class IrHeatIndex {
     public static double apparent(double heat, double dist) {
         double d = Math.max(8.0, dist);
         return heat / (d * d);
-    }
-
-    public static boolean flareBeatsShip(double shipHeat, double shipDist, double flareAppSum) {
-        if (flareAppSum <= 0.0) {
-            return false;
-        }
-        if (!isHot(shipHeat)) {
-            return true;
-        }
-        return flareAppSum > apparent(shipHeat, shipDist) * FLARE_WIN;
     }
 
     public static double heatOfShip(@Nullable Level level, long shipId) {
@@ -213,7 +202,7 @@ public final class IrHeatIndex {
 
     private static double readThrust(BlockEntity be) {
         Object o = be;
-        double v = invokeNum(o, "thrust", "getThrust", "getDeliveredThrust", "maxThrust");
+        double v = invokeNum(o, "thrust", "getThrust", "getDeliveredThrust"); // 不读 maxThrust：怠速发动机会被当成满推
         if (v > 0.0) {
             return v;
         }

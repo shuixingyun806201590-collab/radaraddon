@@ -74,7 +74,9 @@ public final class PendingPgBind {
         }
         added = true;
         onSpawned(e);
-        bound = shipId != 0L && e.getPersistentData().getLong("target_ship") == shipId;
+        // 纯红外把捕获转成导引头初始指向（不写 target_ship），交接以 cue 为准
+        bound = shipId != 0L && (e.getPersistentData().getLong("target_ship") == shipId
+                || e.getPersistentData().getLong(com.yourname.radaraddon.guidance.ir.IrSeekerFlight.NBT_CUE_SHIP) == shipId);
     }
 
     public static com.yourname.radaraddon.guidance.aam.IrLaunchReceipt receipt() {
@@ -101,6 +103,7 @@ public final class PendingPgBind {
             if (shotId != 0L) {
                 com.yourname.radaraddon.guidance.aam.IrShotTrace.note(shotId, "register", String.valueOf(shipId));
             }
+            if (com.yourname.radaraddon.guidance.ir.IrSeekerFlight.owns(e)) return; // 红外导引头不吃坐标
             if (aim != null) {
                 AirbornePgBoard.applyGps(e, aim);
             }
@@ -118,7 +121,8 @@ public final class PendingPgBind {
         if (e == null) return false;
         if (com.yourname.radaraddon.eo.OpticalWeaponService.owns(e)) return true;
         var nbt = e.getPersistentData();
-        return nbt.getBoolean("radaraddon_gps_only")
+        return nbt.getBoolean(com.yourname.radaraddon.guidance.ir.IrSeekerFlight.NBT_OWNED)
+                || nbt.getBoolean("radaraddon_gps_only")
                 || nbt.getLong("target_ship") != 0L
                 || nbt.getBoolean("radaraddon_guided")
                 || nbt.getBoolean(com.yourname.radaraddon.guidance.LaserSpotGuidance.NBT_FROM_POD);

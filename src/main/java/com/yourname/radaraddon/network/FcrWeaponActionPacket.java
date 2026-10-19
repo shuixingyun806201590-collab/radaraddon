@@ -119,15 +119,11 @@ public class FcrWeaponActionPacket {
                     && menu.stillValid(player);
             com.yourname.radaraddon.guidance.aam.IrLaunchDecision ir = null;
             if (irAam) {
-                ir = com.yourname.radaraddon.guidance.aam.IrLaunchCueService.evaluate(
-                        sl, player, pkt.fcrPos, pkt.rackPos, targetId, 0L,
-                        com.yourname.radaraddon.guidance.aam.IrLaunchCueService.racksAgree(sl, pkt.fcrPos, pkt.rackPos),
-                        permitted, hit.kind());
-                if (!ir.captured()) {
-                    player.displayClientMessage(Component.literal(ir.message), true);
-                    return;
-                }
-                targetId = ir.targetId;
+                // 火控席没有 HUD 捕获会话（旧版永远"预热中"发不出去）：按挂架光轴自主捕获，
+                // 没捕获就无锁发射，弹上导引头飞行中自己找热点（IR-R1）。
+                ir = com.yourname.radaraddon.guidance.aam.IrLaunchCueService.evaluateAutonomous(sl, pkt.rackPos, (byte) hit.kind());
+                targetId = ir.captured() ? ir.targetId : 0L;
+                if (!ir.captured()) player.displayClientMessage(Component.literal("§e红外未捕获：无锁发射，导引头飞行中自寻"), true);
             }
             if (!permitted) {
                 player.displayClientMessage(Component.literal("§c不在火控席"), true);
@@ -175,7 +171,7 @@ public class FcrWeaponActionPacket {
                 player.displayClientMessage(Component.literal("§c发射失败"), true);
                 return;
             }
-            if (irAam) {
+            if (irAam && targetId != 0L) {
                 if (!com.yourname.radaraddon.airborne.PendingPgBind.committed()) {
                     com.yourname.radaraddon.guidance.aam.IrShotTrace.note(ir.shotId, "spawn", "missing");
                     player.displayClientMessage(Component.literal("§c红外未交接"), true);

@@ -249,7 +249,7 @@ public final class FighterAirPilot {
 	private boolean shipPass;
 	private boolean foxPass;
 	private int foxPassShots;
-	private boolean foxNearRolled;
+	private boolean foxNearRolled, foxNearPassed;
 	private boolean foxSeenStandoff;
 	private double tgtTopY;
 	private double tgtHullY;
@@ -1342,9 +1342,13 @@ public final class FighterAirPilot {
 			if (foxNearRolled) {
 				return false;
 			}
-			foxNearRolled = true;
-			if (sl.getRandom().nextFloat() > 0.20f) {
-				return false;
+			// 只判一次；通过后保持到真正发射（旧版判定在红外捕获预热完成前就用掉，近距几乎不开火）
+			if (!foxNearPassed) {
+				if (sl.getRandom().nextFloat() > 0.20f) {
+					foxNearRolled = true;
+					return false;
+				}
+				foxNearPassed = true;
 			}
 		}
 		double heat = com.yourname.radaraddon.guidance.aam.IrHeatIndex.heatOfShip(sl, targetShipId);
@@ -1354,6 +1358,10 @@ public final class FighterAirPilot {
 		}
 		boolean ok = launch(sl, worldPosition, true, true);
 		if (ok) {
+			if (near) {
+				foxNearRolled = true;
+				foxNearPassed = false;
+			}
 			roundBusy = true;
 			foxPassShots++;
 			if (foxPassShots >= FOX2_PER_PASS) {
@@ -2517,18 +2525,21 @@ public final class FighterAirPilot {
 		}
 		if (range >= FOX2_PREF) {
 			foxNearRolled = false;
+			foxNearPassed = false;
 			foxSeenStandoff = true;
 		}
 		if (range > FOX2_MAX) {
 			foxPass = false;
 			foxPassShots = 0;
 			foxNearRolled = false;
+			foxNearPassed = false;
 			graphKind = DsIntentKind.FACE;
 		} else if (foxPass) {
 			if (range > FOX2_PASS_OUT) {
 				foxPass = false;
 				foxPassShots = 0;
 				foxNearRolled = false;
+			foxNearPassed = false;
 				graphKind = DsIntentKind.FACE;
 			} else {
 				graphKind = DsIntentKind.SEPARATE;
@@ -4112,6 +4123,7 @@ public final class FighterAirPilot {
 		foxPass = false;
 		foxPassShots = 0;
 		foxNearRolled = false;
+			foxNearPassed = false;
 		foxSeenStandoff = false;
 		foxKindSticky = 0;
 		refreshAim(sl);

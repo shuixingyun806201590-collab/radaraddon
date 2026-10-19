@@ -573,6 +573,7 @@ public class ServerEvents {
     }
 
     private static void updateMissileTarget(ServerLevel level, Entity missile, long shipId, String className, boolean firstTime) {
+        if (com.yourname.radaraddon.guidance.ir.IrSeekerFlight.owns(missile)) return; // 红外导引头不吃目标坐标
         Vec3 targetPos = null;
         Vec3 targetVel = Vec3.ZERO;
 

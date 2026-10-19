@@ -133,6 +133,13 @@ public class MissileGuidanceSystem {
     public static void register(Entity entity, long shipId) {
         if (shipId == 0 || entity == null) return;
         if (com.yourname.radaraddon.eo.OpticalWeaponService.owns(entity)) return;
+        // 纯红外：发射捕获只当导引头初始指向，不进雷达航迹（IR-R1）
+        if (com.yourname.radaraddon.guidance.ir.IrSeekerFlight.owns(entity)) {
+            BreadMissileVsSafety.rememberLaunchContext(entity);
+            queueLaunchInertia(entity); // 冷发射继承载机速度（经验不变量）
+            com.yourname.radaraddon.guidance.ir.IrSeekerFlight.cue(entity, shipId);
+            return;
+        }
         if (BreadMissileVsSafety.rejectsFireControlLock(entity)) return;
         if (entity instanceof com.yourname.radaraddon.ordnance.OrdinanceMissileEntity) {
             entity.getPersistentData().putLong("target_ship", shipId);
@@ -192,6 +199,7 @@ public class MissileGuidanceSystem {
                 || missile.tickCount<8) {
             return;
         }
+        if(com.yourname.radaraddon.guidance.ir.IrSeekerFlight.owns(missile)){com.yourname.radaraddon.guidance.ir.IrSeekerFlight.tick(level,missile);return;}
         var logical=com.yourname.radaraddon.munition.runtime.MunitionRuntime.live(missile);
         if(logical==null)return;
         boolean restore=!logical.seekerAttached;
@@ -237,6 +245,7 @@ public class MissileGuidanceSystem {
         if (missile == null || missile.level().isClientSide()) return false;
         AamKind kind = AamKind.fromEntity(missile);
         if (!kind.isIr() && kind != AamKind.VLS_SAM) return false;
+        if (com.yourname.radaraddon.guidance.ir.IrSeekerFlight.owns(missile)) return false; // 红外导引头自己找热点，不按船号截获
         if (missile.getPersistentData().getLong("target_ship") != 0L) return true;
         if (!(missile.level() instanceof ServerLevel sl)) return false;
 
@@ -775,13 +784,9 @@ public class MissileGuidanceSystem {
                     continue;
                 }
                 if (aamRes.outcome() == AamSeekerOutcome.LOST && aamKind.isIr()) {
-                    boolean aiLock = missile.getPersistentData().getBoolean("ai_controlled")
-                            && (missile.getPersistentData().getLong("target_ship") != 0L
-                            || missile.getPersistentData().getLong("ai_target_ship") != 0L);
-                    if (!aiLock) {
-                        com.yourname.radaraddon.flight.FlightPublisher.hold(missile);
-                        continue;
-                    }
+                    // AI 与玩家同一规则：红外丢锁就滑行（旧版 AI 忽略丢锁继续追真目标）
+                    com.yourname.radaraddon.flight.FlightPublisher.hold(missile);
+                    continue;
                 }
                 if (aamRes.outcome() == AamSeekerOutcome.LOST && !aamKind.isIr()) {
                     if (fadongji % 20 == 0) {

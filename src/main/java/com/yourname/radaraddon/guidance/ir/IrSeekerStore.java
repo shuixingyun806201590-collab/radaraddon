@@ -1,0 +1,27 @@
+package com.yourname.radaraddon.guidance.ir;
+
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.phys.Vec3;
+
+/** 导引头状态 ↔ 弹体 persistentData（随实体存盘，重进存档延续）。 */
+public final class IrSeekerStore {
+    private static final String P="radaraddon_irs_";
+    private IrSeekerStore(){}
+    public static IrSeekerState load(CompoundTag t){
+        IrSeekerState s=new IrSeekerState();
+        if(t.contains(P+"ax")){Vec3 a=new Vec3(t.getDouble(P+"ax"),t.getDouble(P+"ay"),t.getDouble(P+"az"));if(Double.isFinite(a.lengthSqr())&&a.lengthSqr()>.25)s.axis=a.normalize();}
+        s.locked=t.getBoolean(P+"lock");s.lostTicks=t.getInt(P+"lost");s.key=t.getString(P+"key");s.outcome=t.getInt(P+"out");
+        s.aimDir=vec(t,"d");s.aimVel=vec(t,"v");s.aimRange=t.getDouble(P+"range");
+        s.lastStep=t.contains(P+"at")?t.getLong(P+"at"):Long.MIN_VALUE;s.minDist=t.contains(P+"min")?t.getDouble(P+"min"):Double.MAX_VALUE;s.fuzeKey=t.getString(P+"fk");
+        if(!Double.isFinite(s.aimRange)||s.aimRange<0){s.aimRange=0;s.outcome=IrSeekerStep.SEARCH;}
+        return s;
+    }
+    public static void save(CompoundTag t,IrSeekerState s){
+        if(s.axis!=null){t.putDouble(P+"ax",s.axis.x);t.putDouble(P+"ay",s.axis.y);t.putDouble(P+"az",s.axis.z);}
+        t.putBoolean(P+"lock",s.locked);t.putInt(P+"lost",s.lostTicks);t.putString(P+"key",s.key);t.putInt(P+"out",s.outcome);
+        put(t,"d",s.aimDir);put(t,"v",s.aimVel);t.putDouble(P+"range",s.aimRange);
+        if(s.lastStep!=Long.MIN_VALUE)t.putLong(P+"at",s.lastStep);t.putDouble(P+"min",s.minDist);t.putString(P+"fk",s.fuzeKey);
+    }
+    private static Vec3 vec(CompoundTag t,String k){Vec3 v=new Vec3(t.getDouble(P+k+"x"),t.getDouble(P+k+"y"),t.getDouble(P+k+"z"));return Double.isFinite(v.lengthSqr())?v:Vec3.ZERO;}
+    private static void put(CompoundTag t,String k,Vec3 v){Vec3 w=v==null?Vec3.ZERO:v;t.putDouble(P+k+"x",w.x);t.putDouble(P+k+"y",w.y);t.putDouble(P+k+"z",w.z);}
+}

@@ -42,7 +42,7 @@ public final class CampaignCombat {
     public static void tick(ServerLevel l,CampaignSavedData d){
         Map<UUID,CampaignShot> map=loadShots(l);
         // Adopt only missiles actually launched at a campaign identity. Ordinary combat keeps its existing owner.
-        List<Entity> transfers=new ArrayList<>();WeaponFlightChunkSupport.forEachAlive(l,e->{long id=e.getPersistentData().getLong("target_ship");if(CampaignRuntime.unit(l,id)!=null&&!com.yourname.radaraddon.munition.runtime.MunitionRuntime.managed(e)&&e instanceof Projectile&&MissileFlightProfiles.forEntity(e)!=null)transfers.add(e);});transfers.forEach(e->adopt(l,e));
+        List<Entity> transfers=new ArrayList<>();WeaponFlightChunkSupport.forEachAlive(l,e->{long id=e.getPersistentData().getLong("target_ship");if(CampaignRuntime.unit(l,id)!=null&&!com.yourname.radaraddon.guidance.ir.IrSeekerFlight.owns(e)&&!com.yourname.radaraddon.munition.runtime.MunitionRuntime.managed(e)&&e instanceof Projectile&&MissileFlightProfiles.forEntity(e)!=null)transfers.add(e);});transfers.forEach(e->adopt(l,e));
         if(map.isEmpty())return;
         AmmoBaseHeightService.setEnabled(true);AmmoBaseHeightService.prepare(l);AmmoBaseHeightService.drain(l);
         for(CampaignShot s:new ArrayList<>(map.values()))if(!s.ended)step(l,d,s);

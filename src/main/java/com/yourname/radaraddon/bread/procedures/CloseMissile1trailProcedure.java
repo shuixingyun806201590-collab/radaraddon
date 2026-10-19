@@ -79,70 +79,9 @@ public class CloseMissile1trailProcedure {
 			immediatesourceentity
 					.setDeltaMovement(new Vec3((immediatesourceentity.getDeltaMovement().x() * com.yourname.radaraddon.flight.MissileTuning.boost(immediatesourceentity, Math.pow(5, 0.1))), (immediatesourceentity.getDeltaMovement().y() * com.yourname.radaraddon.flight.MissileTuning.boost(immediatesourceentity, Math.pow(5, 0.1))), (immediatesourceentity.getDeltaMovement().z() * com.yourname.radaraddon.flight.MissileTuning.boost(immediatesourceentity, Math.pow(5, 0.1)))));
 		}
-		velocity = Math.sqrt(immediatesourceentity.getDeltaMovement().x() * immediatesourceentity.getDeltaMovement().x() + immediatesourceentity.getDeltaMovement().y() * immediatesourceentity.getDeltaMovement().y()
-				+ immediatesourceentity.getDeltaMovement().z() * immediatesourceentity.getDeltaMovement().z());
-		// 近距红外：仅锥内按热源自主截获，不锁 LivingEntity、trail 不 90° 必偏
-		var kind = com.yourname.radaraddon.guidance.aam.AamKind.fromEntity(immediatesourceentity);
-		boolean irOnly = kind.isIrOnly();
-		if (immediatesourceentity.getPersistentData().getDouble("fadongji1") >= 8
-				&& !MissileGuidanceSystem.isRadarGuided(immediatesourceentity)) {
-			if (irOnly) {
-				var prof = com.yourname.radaraddon.guidance.aam.AamProfile.of(kind);
-				MissileGuidanceSystem.tryAcquireNearestShip(immediatesourceentity,
-						Math.min(CombatRangeConfig.CLOSE_AAM_LOCK, prof.seekerRange()),
-						com.yourname.radaraddon.guidance.aam.IrUncage.liveHalfCone(immediatesourceentity, prof));
-			}
-		}
-		boolean radarGuided = MissileGuidanceSystem.isRadarGuided(immediatesourceentity);
-		if (!irOnly && !radarGuided
-				&& !immediatesourceentity.getPersistentData().getBoolean(LivingAamGuidance.NBT_LOST)
-				&& !world.getEntitiesOfClass(LivingEntity.class, AABB.ofSize(new Vec3(x, y, z), 200, 200, 200), e -> true).isEmpty() && !immediatesourceentity.getPersistentData().getBoolean("jamed") && !(McreatorEntityUuid.fromString(immediatesourceentity.getPersistentData().getString("\u6240\u5C5E"), world instanceof Level _lv ? _lv : null) == null)) {
-			{
-				final Vec3 _center = new Vec3(x, y, z);
-				List<Entity> _entfound = world.getEntitiesOfClass(Entity.class, new AABB(_center, _center).inflate(200 / 2d), e -> true).stream().sorted(Comparator.comparingDouble(_entcnd -> _entcnd.distanceToSqr(_center))).toList();
-				for (Entity entityiterator : _entfound) {
-					if ((entityiterator instanceof LivingEntity && !(entityiterator instanceof PathfinderMob) && !(entityiterator instanceof Player) && !(entityiterator instanceof ServerPlayer) || entityiterator instanceof Monster
-							|| entityiterator instanceof Player
-									&& !((entityiterator instanceof LivingEntity _teamEnt && _teamEnt.level().getScoreboard().getPlayersTeam(_teamEnt instanceof Player _pl ? _pl.getGameProfile().getName() : _teamEnt.getStringUUID()) != null
-											? _teamEnt.level().getScoreboard().getPlayersTeam(_teamEnt instanceof Player _pl ? _pl.getGameProfile().getName() : _teamEnt.getStringUUID()).getName()
-											: "").equals(McreatorEntityUuid.fromString(immediatesourceentity.getPersistentData().getString("\u6240\u5C5E"), world instanceof Level _lv ? _lv : null) instanceof LivingEntity _teamEnt
-													&& _teamEnt.level().getScoreboard().getPlayersTeam(_teamEnt instanceof Player _pl ? _pl.getGameProfile().getName() : _teamEnt.getStringUUID()) != null
-															? _teamEnt.level().getScoreboard().getPlayersTeam(_teamEnt instanceof Player _pl ? _pl.getGameProfile().getName() : _teamEnt.getStringUUID()).getName()
-															: ""))
-									&& (entityiterator.isPassenger() || entityiterator instanceof Player player && player.getAbilities().flying)
-							|| entityiterator instanceof ServerPlayer
-									&& !((entityiterator instanceof LivingEntity _teamEnt && _teamEnt.level().getScoreboard().getPlayersTeam(_teamEnt instanceof Player _pl ? _pl.getGameProfile().getName() : _teamEnt.getStringUUID()) != null
-											? _teamEnt.level().getScoreboard().getPlayersTeam(_teamEnt instanceof Player _pl ? _pl.getGameProfile().getName() : _teamEnt.getStringUUID()).getName()
-											: "").equals(McreatorEntityUuid.fromString(immediatesourceentity.getPersistentData().getString("\u6240\u5C5E"), world instanceof Level _lv ? _lv : null) instanceof LivingEntity _teamEnt
-													&& _teamEnt.level().getScoreboard().getPlayersTeam(_teamEnt instanceof Player _pl ? _pl.getGameProfile().getName() : _teamEnt.getStringUUID()) != null
-															? _teamEnt.level().getScoreboard().getPlayersTeam(_teamEnt instanceof Player _pl ? _pl.getGameProfile().getName() : _teamEnt.getStringUUID()).getName()
-															: ""))
-									&& (entityiterator.isPassenger() || entityiterator instanceof Player player && player.getAbilities().flying))
-							&& !entityiterator.isInWaterOrBubble() && !((world.getBlockState(BlockPos.containing(entityiterator.getX(), entityiterator.getY(), entityiterator.getZ()))).getBlock() instanceof LiquidBlock)
-							&& !(world.getBlockState(BlockPos.containing(entityiterator.getX(), entityiterator.getY(), entityiterator.getZ()))).getFluidState().isSource() && !entityiterator.onGround()
-							&& !(entityiterator instanceof LivingEntity _livEnt61 && _livEnt61.hasEffect(MianbaosModernwarfareModMobEffects.JAMED.get()))) {
-						target = entityiterator;
-						if (entityiterator instanceof LivingEntity _entity && !_entity.level().isClientSide())
-							_entity.addEffect(new MobEffectInstance(MianbaosModernwarfareModMobEffects.LOCKON_2.get(), 5, 1, false, false));
-						if (entityiterator instanceof LivingEntity _entity && !_entity.level().isClientSide())
-							_entity.addEffect(new MobEffectInstance(MobEffects.GLOWING, 5, 1, false, false));
-						if (entityiterator instanceof Player _player && !_player.level().isClientSide())
-							_player.displayClientMessage(Component.literal("\u5BFC\u5F39\u6765\u88AD\uFF01\uFF01\uFF01"), true);
-						break;
-					}
-				}
-			}
-		}
-		if (!radarGuided && target != null && world instanceof ServerLevel sl
-				&& immediatesourceentity.getPersistentData().getDouble("fadongji1") >= 10
-				&& immediatesourceentity.getPersistentData().getDouble("fadongji1") <= 2000) {
-			AamProfile profile = AamProfile.of(kind);
-			AamSeekerOutcome outcome = LivingAamGuidance.guide(sl, immediatesourceentity, target, profile);
-			if (outcome == AamSeekerOutcome.AIRBURST
-					|| immediatesourceentity.position().distanceTo(target.position()) <= 10.0) {
-				CloseMissileexplodeProcedure.execute(world, x, y, z, immediatesourceentity);
-			}
-		}
+		// 纯红外（IR-R1，用户 10-19）：弹上导引头只看热点、追视线角，丢锁就滑行；不按船号/生物身份锁定。
+		if (world instanceof ServerLevel sl)
+			com.yourname.radaraddon.guidance.ir.IrSeekerFlight.tick(sl, immediatesourceentity);
 		MunitionFlightBudget.rememberLaunch(immediatesourceentity);
 		if (com.yourname.radaraddon.munition.MissileBurnout.shouldExpire(immediatesourceentity, CombatRangeConfig.CLOSE_AAM_FLY)) {
 			CloseMissileexplodeProcedure.execute(world, x, y, z, immediatesourceentity);

@@ -1,0 +1,144 @@
+package com.yourname.radaraddon.guidance.ir;
+
+import com.yourname.radaraddon.AamDropSafe;
+import com.yourname.radaraddon.MissileDynamics;
+import com.yourname.radaraddon.MissileFlightProfile;
+import com.yourname.radaraddon.MissileFlightProfiles;
+import com.yourname.radaraddon.MissileGuidanceSystem;
+import com.yourname.radaraddon.flight.FlightPublisher;
+import com.yourname.radaraddon.flight.MunitionKinematics;
+import com.yourname.radaraddon.guidance.MissileSeekerRuntime;
+import com.yourname.radaraddon.guidance.ProportionalNav;
+import com.yourname.radaraddon.guidance.ProportionalNavCmd;
+import com.yourname.radaraddon.guidance.SeekerBrain;
+import com.yourname.radaraddon.guidance.SeekerGLimit;
+import com.yourname.radaraddon.guidance.aam.AamKind;
+import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import com.yourname.radaraddon.vs2.VsShipCache;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * 纯红外弹（AamKind.IR_FOX2）的唯一制导入口（IR-R1，用户 10-19）：
+ * 导引头每 2 tick 采样视场（IrSceneScan）→ IrSeekerLogic 跟踪热点 → 每 tick 比例导引转向；
+ * 不读 target_ship，不进 MissileGuidanceSystem 雷达航迹；引信对导引头当前主热源（非诱饵）结算。AI 与玩家同一规则。
+ */
+public final class IrSeekerFlight {
+    public static final String NBT_OWNED="radaraddon_irs_owned",NBT_CUE_SHIP="radaraddon_irs_cue_ship",NBT_CUE_ENTITY="radaraddon_irs_cue_ent";
+    public static final int STEP_TICKS=2;
+    /** 离轨前不转向（与面包推力爬升段一致）。 */
+    public static final int RAIL_TICKS=3;
+    private IrSeekerFlight(){}
+
+    public static boolean owns(Entity e){
+        if(e==null||e.level().isClientSide())return false;
+        if(com.yourname.radaraddon.eo.OpticalWeaponService.owns(e))return false;
+        return AamKind.fromEntity(e)==AamKind.IR_FOX2;
+    }
+
+    /** 发射捕获（HUD/红石/AI/火控/单兵）→ 只记下初始指向用的热源，不写 target_ship。 */
+    public static void cue(Entity e,long shipId){
+        if(e==null)return;CompoundTag t=e.getPersistentData();
+        t.putBoolean(NBT_OWNED,true);if(shipId!=0)t.putLong(NBT_CUE_SHIP,shipId);
+        String living=t.getString("target");if(!living.isEmpty()&&!t.contains(NBT_CUE_ENTITY))t.putString(NBT_CUE_ENTITY,living);
+        t.remove("target_ship");t.remove("ai_target_ship");t.putBoolean("radaraddon_guided",false);
+        com.yourname.radaraddon.BreadMissileVsSafety.rememberLaunchContext(e);
+    }
+
+    /** trail 每 tick 调用；返回 true 表示本弹由红外导引头接管（调用方不要再走旧制导）。 */
+    public static boolean tick(ServerLevel l,Entity m){
+        if(!owns(m)||!VS2ReflectionHelper.isLiveMinecraftLevel(l))return false;
+        CompoundTag t=m.getPersistentData();
+        if(!t.getBoolean(NBT_OWNED))adoptLegacyCue(m);
+        else if(t.getLong("target_ship")!=0||t.getLong("ai_target_ship")!=0){ // 发射后旧接口补写的船号只算一次指向提示
+            if(t.getLong(NBT_CUE_SHIP)==0)t.putLong(NBT_CUE_SHIP,t.getLong("target_ship")!=0?t.getLong("target_ship"):t.getLong("ai_target_ship"));
+            t.remove("target_ship");t.remove("ai_target_ship");}
+        if(AamDropSafe.inFreefall(m)||AamDropSafe.isDud(m)||m.tickCount<RAIL_TICKS)return true;
+        IrSeekerSpec spec=IrSeekerSpec.forAirframe(m.getClass().getName(),t.getBoolean("radaraddon_manpads"));
+        IrSeekerState s=IrSeekerStore.load(t);
+        Vec3 pos=MunitionKinematics.worldPos(m),vel=MunitionKinematics.worldDelta(m);
+        Vec3 body=vel.lengthSqr()>1e-8?vel.normalize():AamDropSafe.getLaunchDir(m);
+        if(s.axis==null)IrSeekerLogic.cue(s,spec,pos,body,cuePos(l,t));
+        long now=l.getGameTime();
+        if(s.lastStep==Long.MIN_VALUE||now-s.lastStep>=STEP_TICKS){
+            int dt=s.lastStep==Long.MIN_VALUE?STEP_TICKS:(int)Math.min(20,now-s.lastStep);
+            double half=s.locked?spec.gateHalfDeg:spec.searchHalfDeg;
+            List<IrHeatSource> seen=IrSceneScan.scan(l,m,pos,s.axis==null?body:s.axis,half+spec.trackRateDegPerTick*dt,spec);
+            IrSeekerStep step=IrSeekerLogic.step(s,spec,pos,body,seen,dt);
+            s.outcome=step.outcome;s.aimDir=step.aimDir;s.aimRange=step.range;s.aimVel=step.aimVel;s.lastStep=now;
+            if(step.outcome==IrSeekerStep.TRACK&&step.primary!=null&&!step.primary.decoy()){
+                if(fuze(l,m,s,step.primary,pos,spec)){IrSeekerStore.save(t,s);return true;}
+            }else s.minDist=Double.MAX_VALUE;
+        }
+        campaignContact(l,m,pos,vel);
+        if(!m.isAlive()){return true;}
+        if(s.outcome==IrSeekerStep.TRACK&&s.aimRange>0)steer(l,m,pos,vel,pos.add(s.aimDir.scale(s.aimRange)).add(s.aimVel.scale((now-s.lastStep)/20.0)),s.aimVel);
+        else FlightPublisher.hold(m);
+        IrSeekerStore.save(t,s);return true;
+    }
+
+    /** 旧档在飞的红外弹 / 旧接口写了 target_ship：转成一次性初始指向。 */
+    private static void adoptLegacyCue(Entity m){
+        CompoundTag t=m.getPersistentData();long ship=t.getLong("target_ship");if(ship==0)ship=t.getLong("ai_target_ship");
+        cue(m,ship);
+    }
+    private static Vec3 cuePos(ServerLevel l,CompoundTag t){
+        long ship=t.getLong(NBT_CUE_SHIP);
+        if(ship!=0){var c=VsShipCache.get(l,ship);if(c.isPresent())return c.get().pos();}
+        String ent=t.getString(NBT_CUE_ENTITY);
+        if(!ent.isEmpty())try{Entity e=l.getEntity(UUID.fromString(ent));if(e!=null)return e.position().add(0,e.getBbHeight()*.5,0);}catch(IllegalArgumentException ignored){}
+        return null;
+    }
+
+    private static void steer(ServerLevel l,Entity m,Vec3 pos,Vec3 vel,Vec3 aim,Vec3 aimVelBps){
+        double dist=pos.distanceTo(aim),speed=Math.max(.05,vel.length());boolean terminal=dist<=MissileSeekerRuntime.TERMINAL_RANGE;
+        if(!terminal&&dist>=Math.max(speed*2.0,8.0))FlightPublisher.applyPending(m);
+        MissileFlightProfile flight=MissileFlightProfiles.forEntity(m);
+        Vec3 intercept=MissileGuidanceSystem.computeInterceptPoint(pos,Math.max(15.0,speed*20.0),aim,aimVelBps);
+        CompoundTag t=m.getPersistentData();Vec3 prev=t.contains("radaraddon_irs_pvx")?new Vec3(t.getDouble("radaraddon_irs_pvx"),t.getDouble("radaraddon_irs_pvy"),t.getDouble("radaraddon_irs_pvz")):null;
+        ProportionalNavCmd cmd=ProportionalNav.compute(pos,vel,aim,aimVelBps,prev,false,intercept);
+        double gMax=MissileDynamics.availableG(m,flight,speed,terminal,SeekerGLimit.isAi(m));
+        boolean saturated=SeekerGLimit.saturated(cmd,gMax);cmd=SeekerGLimit.clamp(cmd,speed,gMax);SeekerBrain.markG(m,saturated);
+        t.putDouble("radaraddon_irs_pvx",aimVelBps.x);t.putDouble("radaraddon_irs_pvy",aimVelBps.y);t.putDouble("radaraddon_irs_pvz",aimVelBps.z);
+        Vec3 desired=cmd.desiredDir();
+        if(desired==null||desired.lengthSqr()<1e-8||!FlightPublisher.steer(m,desired,flight,terminal,dist))FlightPublisher.hold(m);
+    }
+
+    /** 近炸：主热源（非诱饵）进入引信半径，或已逼近后开始远离（掠过）即起爆。 */
+    private static boolean fuze(ServerLevel l,Entity m,IrSeekerState s,IrHeatSource h,Vec3 pos,IrSeekerSpec spec){
+        if(!h.key.equals(s.fuzeKey)){s.fuzeKey=h.key;s.minDist=Double.MAX_VALUE;}
+        double d=surfaceDistance(l,h,pos);
+        boolean pass=s.minDist<=spec.fuseRadius*3&&d>s.minDist+1.0;
+        s.minDist=Math.min(s.minDist,d);
+        if(d>spec.fuseRadius&&!pass)return false;
+        if(h.kind==IrHeatSource.CAMPAIGN)hitCampaign(l,m,h.contact);
+        MissileGuidanceSystem.explodeNow(m,l);return true;
+    }
+    private static double surfaceDistance(ServerLevel l,IrHeatSource h,Vec3 pos){
+        AABB box=null;
+        if(h.kind==IrHeatSource.SHIP){Object ship=VsPhysics.shipById(l,h.shipId);box=ship==null?null:VsPhysics.worldBounds(ship);}
+        else if(h.kind==IrHeatSource.LIVING&&h.entity!=null){Entity e=l.getEntity(h.entity);box=e==null?null:e.getBoundingBox();}
+        else if(h.kind==IrHeatSource.CAMPAIGN){var u=com.yourname.radaraddon.campaign.CampaignRuntime.unit(l,h.contact);if(u!=null)box=AABB.ofSize(u.pos,u.kind.dx,u.kind.dy,u.kind.dz);}
+        if(box==null)return pos.distanceTo(h.pos);
+        double x=Math.max(box.minX,Math.min(pos.x,box.maxX)),y=Math.max(box.minY,Math.min(pos.y,box.maxY)),z=Math.max(box.minZ,Math.min(pos.z,box.maxZ));
+        return pos.distanceTo(new Vec3(x,y,z));
+    }
+    /** 战役虚拟单位没有实体：飞行线段穿过其包围盒即命中。 */
+    private static void campaignContact(ServerLevel l,Entity m,Vec3 pos,Vec3 vel){
+        if(!m.isAlive()||vel.lengthSqr()<1e-8)return;
+        var hit=com.yourname.radaraddon.campaign.CampaignCollision.trace(l,pos,pos.add(vel));
+        if(hit==null)return;hitCampaign(l,m,hit.unit().contact);MissileGuidanceSystem.explodeNow(m,l);
+    }
+    private static void hitCampaign(ServerLevel l,Entity m,long contact){
+        var u=com.yourname.radaraddon.campaign.CampaignRuntime.unit(l,contact);if(u==null||!u.alive()||u.live())return;
+        com.yourname.radaraddon.campaign.CampaignCollision.commit(l,m.getUUID(),u,CAMPAIGN_DAMAGE,com.yourname.radaraddon.campaign.CampaignCombat.owner(m));
+    }
+    /** 与战役逻辑弹的默认弹头一致（威力 6 × 12）。 */
+    public static final double CAMPAIGN_DAMAGE=72;
+}

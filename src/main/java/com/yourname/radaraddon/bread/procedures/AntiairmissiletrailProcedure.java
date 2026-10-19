@@ -72,6 +72,15 @@ public class AntiairmissiletrailProcedure {
 			missile.setDeltaMovement(v.x * boost, v.y * boost, v.z * boost);
 		}
 
+		// 纯红外（舰载红外防空 / 单兵防空，IR-R1）：弹上导引头接管，旧的身份截获/频道/生物锁定只留给双模弹。
+		if (kind == AamKind.IR_FOX2 && world instanceof ServerLevel irLevel) {
+			com.yourname.radaraddon.guidance.ir.IrSeekerFlight.tick(irLevel, missile);
+			MunitionFlightBudget.rememberLaunch(missile);
+			if (missile.isAlive() && com.yourname.radaraddon.munition.MissileBurnout.shouldExpire(missile, CombatRangeConfig.AA_IR_FLY)) {
+				PortableantiairmissileexplodeProcedure.execute(world, x, y, z, missile);
+			}
+			return;
+		}
 		double lockRange = kind == AamKind.AA_IR_RADAR
 				? CombatRangeConfig.AA_DUAL_LOCK
 				: CombatRangeConfig.AA_IR_LOCK;

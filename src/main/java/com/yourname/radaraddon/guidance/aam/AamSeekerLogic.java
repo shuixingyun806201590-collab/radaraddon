@@ -167,20 +167,8 @@ public final class AamSeekerLogic {
                     }
                 }
             }
-            if (profile.isIr()) {
-                boolean manpads = missile.getPersistentData().getBoolean("radaraddon_manpads");
-                if (!com.yourname.radaraddon.radar.SensorScanOps.irClear(level, pos, targetPos)) {
-                    if (manpads) {
-                        int blocked = missile.getPersistentData().getInt("radaraddon_ir_block") + 1;
-                        missile.getPersistentData().putInt("radaraddon_ir_block", blocked);
-                        if (blocked > 10) return AamSeekerResult.lost();
-                        return AamSeekerResult.ok();
-                    }
-                    return AamSeekerResult.okInertial(Math.max(searchInflate, 18.0));
-                }
-                if (manpads) {
-                    missile.getPersistentData().putInt("radaraddon_ir_block", 0);
-                }
+            if (profile.isIr() && !com.yourname.radaraddon.radar.SensorScanOps.irClear(level, pos, targetPos)) {
+                return AamSeekerResult.okInertial(Math.max(searchInflate, 18.0));
             }
         }
 
@@ -194,32 +182,15 @@ public final class AamSeekerLogic {
             Vec3 sunDir = sunDirection(level);
             boolean sunRoll = level.getGameTime() % 20L == 0L;
             if (sunRoll && sunDir != null && inCone(dir, sunDir, 4.0)) {
-                if (level.random.nextDouble() < 0.25) {
+                if (level.random.nextDouble() < SUN_SEDUCE_CHANCE) {
                     return AamSeekerResult.seduced(pos.add(sunDir.scale(80)));
                 }
             }
             List<CountermeasureDecoy> flares = CountermeasureCloud.inSeeker(
                     level, pos, dir, targetPos, liveHalf,
                     profile.seekerRange(), CountermeasureCloud.TYPE_FLARE);
-            if (profile.kind().isIrOnly()) {
-                CountermeasureDecoy pick = null;
-                double flareApp = 0.0;
-                double pickApp = 0.0;
-                for (CountermeasureDecoy f : flares) {
-                    if (f == null || f.pos() == null) continue;
-                    double a = IrHeatIndex.apparent(IrHeatIndex.FLARE_HEAT, pos.distanceTo(f.pos()));
-                    flareApp += a;
-                    if (a > pickApp) {
-                        pickApp = a;
-                        pick = f;
-                    }
-                }
-                double shipHeat = shipId != 0 ? IrHeatIndex.heatOfShip(level, shipId) : 0.0;
-                if (pick != null && IrHeatIndex.flareBeatsShip(shipHeat, dist, flareApp)) {
-                    CountermeasureCloud.commit(missile, pick.id());
-                    return AamSeekerResult.seduced(pick.pos());
-                }
-            } else {
+            // 纯红外（IR_FOX2）已由 guidance/ir 导引头接管；这里只剩双模弹的红外半段。
+            {
                 CountermeasureDecoy pick = pickDecoy(flares, pos, targetPos);
                 if (pick != null) {
                     double pFlare = StackedSeduceChance.stacked(profile.flareSeduceChance(), flares.size());
