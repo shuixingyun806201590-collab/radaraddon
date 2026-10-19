@@ -250,6 +250,8 @@ def main():
     check('BOMBER_LOADOUTS={"default:il-28bomb","default:il-28torpedo","default:il-28mine","default:il-28AGM"}' in rd("CampaignRuntime.java") and "if(bomber)u.blueprint=CampaignRuntime.BOMBER_RAID;" in rd("CampaignRaids.java")
           and all((ROOT / "src/main/resources/data/radaraddon/ai_schematics" / f).exists() for f in ("default-il-28torpedo.nbt","default-il-28mine.nbt","default-il-28AGM.nbt","default-rseji-AGM.nbt","default-rseji.nbt")),
           "bombers draw bomb/torpedo/mine/AGM loadouts (raids keep bombs); every blueprint is bundled")
+    check("if(n.reserve>0&&r.nextInt(2)==0&&d.units.values().stream().noneMatch(u->zoneOf(d,u.node)==n.zone&&u.alive()&&u.kind==CampaignKind.SHIP)&&CampaignTerrain.spawnShip(l,d,n))n.reserve--;" in rd("CampaignRuntime.java"),
+          "ships roll on their own each patrol period (no longer 1/9 and blocked by any bomber/helicopter in the zone)")
     check("bits |= 1 << (u.kind == CampaignKind.HELI ? HEL : FTR)" in rd("CampaignThreats.java") and "public record CampaignThreatPacket(short mask)" in rd("CampaignThreatPacket.java"), "HEL warning when a helicopter engages you")
     check("Math.floorMod(d.clock+p.getId(),VISUAL_TICKS)==0" in rd("CampaignIntel.java") and "AIR_PROBE_TICKS=100" in rd("CampaignTerrain.java"), "spark 10-19: visual sighting raycasts and virtual-aircraft noise probes throttled")
     br = (SRC.parent / "arena/TaovAiBridge.java").read_text(encoding="utf-8")

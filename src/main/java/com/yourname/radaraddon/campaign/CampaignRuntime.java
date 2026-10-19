@@ -221,11 +221,12 @@ public final class CampaignRuntime {
             int route=CampaignPatrol.pickRoute(d,n,CampaignKind.FIGHTER,r);
             if(groups<d.config.get("patrol_groups")&&n.reserve>0){int group=(int)d.nextId;for(int i=0;i<Math.min(count,n.reserve);i++){CampaignUnit u=newUnit(d,n,CampaignKind.FIGHTER,n.pos.add(i*45,Math.max(220,n.pos.y+140)-n.pos.y,0));u.group=group;u.vel=new Vec3(0,0,u.kind.speed);u.route=route;}n.reserve-=Math.min(count,n.reserve);}
             long min=d.config.ticks("patrol_min"),max=d.config.ticks("patrol_max");n.nextPatrol=d.clock+min+r.nextLong(Math.max(1,max-min+1));
-            if(n.reserve>0&&r.nextInt(3)==0&&d.units.values().stream().noneMatch(u->zoneOf(d,u.node)==n.zone&&u.alive()&&(u.kind==CampaignKind.SHIP||u.kind==CampaignKind.BOMBER||u.kind==CampaignKind.HELI))){
+            // 舰艇单独判定（用户 10-19 复查：原来与轰炸机/直升机共用 1/3 再三选一，且本区有任一架就不再出舰，几乎刷不出来）：
+            // 本区没有存活舰艇时每个巡逻周期 1/2 出一艘（节点 1800–3400 格内要有深水，内陆节点不出）。
+            if(n.reserve>0&&r.nextInt(2)==0&&d.units.values().stream().noneMatch(u->zoneOf(d,u.node)==n.zone&&u.alive()&&u.kind==CampaignKind.SHIP)&&CampaignTerrain.spawnShip(l,d,n))n.reserve--;
+            if(n.reserve>0&&r.nextInt(3)==0&&d.units.values().stream().noneMatch(u->zoneOf(d,u.node)==n.zone&&u.alive()&&(u.kind==CampaignKind.BOMBER||u.kind==CampaignKind.HELI))){
                 // 轰炸机/直升机也走巡逻航线：发现玩家船就攻击；轰炸机发现飞机就返航并呼叫战斗机，直升机不理飞机（engage）。
-                int pick=r.nextInt(3);
-                if(pick<2){CampaignKind k=pick==0?CampaignKind.BOMBER:CampaignKind.HELI;CampaignUnit b=newUnit(d,n,k,n.pos.add(0,k==CampaignKind.HELI?HELI_ALT:200,0));b.group=(int)d.nextId;b.route=CampaignPatrol.pickRoute(d,n,k,r);n.reserve--;}
-                else if(CampaignTerrain.spawnShip(l,d,n))n.reserve--;
+                CampaignKind k=r.nextBoolean()?CampaignKind.BOMBER:CampaignKind.HELI;CampaignUnit b=newUnit(d,n,k,n.pos.add(0,k==CampaignKind.HELI?HELI_ALT:200,0));b.group=(int)d.nextId;b.route=CampaignPatrol.pickRoute(d,n,k,r);n.reserve--;
             }
         }
         if(n.battleStart>=0&&d.clock-n.lastCombat>d.config.ticks("lost_contact")){
