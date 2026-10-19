@@ -15,6 +15,8 @@ public final class CampaignUnit {
     public long shipId,generation=1,farSince=-1,lastSeen,born,lastThreat=-1000,restartAfter;
     public double hp,fuel=3600,skill=.5;
     public int ammo=4,decoys=12,group,battleNode;
+    /** 巡逻航线：0 绕家盘旋（舰艇/旧档），1 沿控制区边界，2 节点之间；leg 为当前航点序号。 */
+    public int route,leg;
     public Vec3 home=Vec3.ZERO;
     public org.joml.Quaterniond rotation=new org.joml.Quaterniond();
     public boolean pausedHeld,loadoutKnown;
@@ -36,7 +38,7 @@ public final class CampaignUnit {
         t.putDouble("qx",rotation.x);t.putDouble("qy",rotation.y);t.putDouble("qz",rotation.z);t.putDouble("qw",rotation.w);t.putInt("hullBlocks",hullBlocks);t.putInt("battleNode",battleNode);vector(t,"home",home);vector(t,"p",pos);vector(t,"v",vel);vector(t,"known",lastKnown);
         t.putString("blueprint",blueprint);t.putString("task",task);t.putString("representation",representation);t.putString("diagnostic",diagnostic);
         t.putLong("ship",shipId);t.putLong("generation",generation);t.putLong("far",farSince);t.putLong("seen",lastSeen);t.putLong("born",born);t.putLong("threat",lastThreat);t.putLong("restart",restartAfter);
-        t.putDouble("hp",hp);t.putDouble("fuel",fuel);t.putDouble("skill",skill);t.putInt("ammo",ammo);t.putInt("decoys",decoys);t.putInt("group",group);
+        t.putDouble("hp",hp);t.putDouble("fuel",fuel);t.putDouble("skill",skill);t.putInt("ammo",ammo);t.putInt("decoys",decoys);t.putInt("group",group);t.putInt("route",route);t.putInt("leg",leg);
         t.putBoolean("loadoutKnown",loadoutKnown);t.putBoolean("pausedHeld",pausedHeld);t.putBoolean("destroyed",destroyed);t.putBoolean("settled",settled);t.putBoolean("radiating",radiating);t.putBoolean("reinforcement",reinforcement);t.putBoolean("retired",retired);t.putLong("hit",lastHit);t.putLong("ended",endedAt);
         // Legacy "hull" snapshots are no longer written: every materialization spawns from the TAOV template.
         if(hostile!=null)t.putUUID("hostile",hostile);t.put("pending",pending.copy());
@@ -47,7 +49,7 @@ public final class CampaignUnit {
         if(t.contains("qw")){u.rotation.set(t.getDouble("qx"),t.getDouble("qy"),t.getDouble("qz"),t.getDouble("qw"));if(!Double.isFinite(u.rotation.lengthSquared())||u.rotation.lengthSquared()<.01)throw new IllegalArgumentException("Invalid pose");u.rotation.normalize();}
         u.hullBlocks=Math.max(100,t.getInt("hullBlocks"));u.battleNode=t.contains("battleNode")?t.getInt("battleNode"):u.node;u.home=t.contains("homex")?vector(t,"home"):u.pos;u.vel=vector(t,"v");u.lastKnown=vector(t,"known");u.blueprint=t.getString("blueprint");u.task=t.getString("task");u.representation=t.getString("representation");u.diagnostic=t.getString("diagnostic");
         u.shipId=t.getLong("ship");u.generation=t.getLong("generation");u.farSince=t.getLong("far");u.lastSeen=t.getLong("seen");u.born=t.getLong("born");u.lastThreat=t.getLong("threat");u.restartAfter=t.getLong("restart");
-        u.hp=t.getDouble("hp");u.fuel=t.getDouble("fuel");u.skill=t.getDouble("skill");u.ammo=t.getInt("ammo");u.decoys=t.getInt("decoys");u.group=t.getInt("group");
+        u.hp=t.getDouble("hp");u.fuel=t.getDouble("fuel");u.skill=t.getDouble("skill");u.ammo=t.getInt("ammo");u.decoys=t.getInt("decoys");u.group=t.getInt("group");u.route=t.getInt("route");u.leg=t.getInt("leg");if(u.route<0||u.route>2)u.route=0;
         u.loadoutKnown=t.getBoolean("loadoutKnown");u.pausedHeld=t.getBoolean("pausedHeld");u.destroyed=t.getBoolean("destroyed");u.settled=t.getBoolean("settled");u.radiating=t.getBoolean("radiating");u.reinforcement=t.getBoolean("reinforcement");u.retired=t.getBoolean("retired");u.lastHit=t.contains("hit")?t.getLong("hit"):-1000;u.endedAt=t.contains("ended")?t.getLong("ended"):-1;
         if(t.hasUUID("hostile"))u.hostile=t.getUUID("hostile");u.pending=t.getCompound("pending").copy(); // a schema-1 "hull" key is ignored
         for(Tag tag:t.getList("damage",Tag.TAG_COMPOUND)){CompoundTag s=(CompoundTag)tag;double amount=s.getDouble("damage");if(!Double.isFinite(amount)||amount<0)throw new IllegalArgumentException("Invalid contribution");u.damage.put(s.getUUID("who"),amount);}

@@ -18,7 +18,7 @@ public final class CampaignConfig {
         Map.entry("ship_cheques",600d),Map.entry("ship_rp",30d),
         Map.entry("component_cheques",80d),Map.entry("component_rp",5d),
         Map.entry("patrol_one",50d),Map.entry("patrol_two",35d),Map.entry("patrol_three",15d),
-        Map.entry("reinforcement_zero",50d),Map.entry("reinforcement_one",35d),Map.entry("reinforcement_two",15d),
+        Map.entry("reinforcement_zero",25d),Map.entry("reinforcement_one",45d),Map.entry("reinforcement_two",30d),
         Map.entry("patrol_groups",2d),Map.entry("virtualize_delay",30d),Map.entry("spawn_gap",1d),
         Map.entry("prune_delay",300d),
         // HUD warning zones (blocks): node search radar query range (FleetRound.PAC2) and PAC-3 MSE envelope.

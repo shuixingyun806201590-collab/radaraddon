@@ -467,9 +467,11 @@ public final class ServerOpsControl {
 		try {
 			strikeZone = com.yourname.radaraddon.strike.StrikeZoneOps.isEnabled(server.overworld());
 		} catch (Throwable ignored) {}
-		return new OpsDiag(d.aiSpawnBoost, d.autoClearItems, d.autoClearMobs,
+		OpsDiag out = new OpsDiag(d.aiSpawnBoost, d.autoClearItems, d.autoClearMobs,
 				d.sweepIntervalTicks / 20, d.itemWorldCap, d.mobWorldCap,
 				d.mobFilters, items, mobs, d.sweepItems.size(), allowMyship, strikeZone, d.aiWreckEnabled);
+		out.baseRaidEnabled = com.yourname.radaraddon.campaign.CampaignRaids.enabled(server);
+		return out;
 	}
 
 	private static boolean nearPlayer(ServerLevel level, double x, double z, double r) {

@@ -42,7 +42,7 @@ public class PhysDiagActionPacket {
         TOGGLE_OWNER_OFFLINE_RECLAIM, TOGGLE_MARKET_EXPIRE, TOGGLE_UNCLAIMED_EXPIRE,
         TOGGLE_BOOST_PRIORITY, TOGGLE_BOOST_AFFINITY, TOGGLE_SYNC_PHYS, TOGGLE_VOXEL_LOD,
         INVASIVE_ALL_OFF, TOGGLE_PLAYER_MYSHIP, TOGGLE_STRIKE_ZONE, TOGGLE_AI_WRECK,
-        TOGGLE_RADAR_DIAG
+        TOGGLE_RADAR_DIAG, TOGGLE_BASE_RAID
     }
 
     public final Action action;
@@ -417,6 +417,11 @@ public class PhysDiagActionPacket {
                     player.displayClientMessage(Component.literal(next
                             ? "§a普通玩家 /myship：开"
                             : "§e普通玩家 /myship：关（OP 仍可用）"), false);
+                    sync(player, sl);
+                }
+                case TOGGLE_BASE_RAID -> {
+                    player.displayClientMessage(Component.literal(
+                            com.yourname.radaraddon.campaign.CampaignRaids.toggle(player.server)), false);
                     sync(player, sl);
                 }
                 case TOGGLE_STRIKE_ZONE -> {

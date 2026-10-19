@@ -34,14 +34,16 @@ public final class CampaignBodies {
     }
     public static boolean holdsPilot(ServerLevel l,Object ship,long id){
         CampaignUnit u=CampaignRuntime.unit(l,id);if(u==null)return false;
-        var d=CampaignSavedData.get(l);if(!d.paused&&u.alive()&&u.task.equals("ENGAGE")&&u.kind==CampaignKind.FIGHTER&&focus(l,id)>0&&d.clock-u.lastSeen<=80)return false;
+        var d=CampaignSavedData.get(l);if(!d.paused&&u.alive()&&u.task.equals("ENGAGE")&&(u.kind==CampaignKind.FIGHTER||u.kind==CampaignKind.BOMBER)&&focus(l,id)>0&&d.clock-u.lastSeen<=80)return false; // bombers attacking a ship fly TAOV's own attack run
         if(u.kind!=CampaignKind.SHIP){Vec3 to=(u.task.equals("RETURN")?u.home:u.lastKnown.add(0,100,0)).subtract(u.pos).normalize();com.yourname.radaraddon.compat.taov.TaovAirFlightBridge.tickTakeover(l,ship,to.x,to.y,to.z,u.kind.speed);}
         return true;
     }
     public static long focus(ServerLevel l,long ship){CampaignUnit u=CampaignRuntime.unit(l,ship);if(u==null||u.hostile==null)return 0;ServerPlayer p=l.getServer().getPlayerList().getPlayer(u.hostile);return p!=null&&p.serverLevel()==l?CampaignIntel.playerShip(p):0;}
     public static void schedule(ServerLevel l,CampaignSavedData d){
         int live=(int)d.units.values().stream().filter(u->u.alive()&&u.kind.mobile()&&!u.representation.equals("VIRTUAL")).count();
-        for(CampaignUnit u:d.units.values()){
+        // Live slots go to bombers attacking a player ship (or raiding) first (user 10-19), then everything else in saved order.
+        List<CampaignUnit> order=new ArrayList<>(d.units.values());order.sort(Comparator.comparingInt(CampaignBodies::slotPriority));
+        for(CampaignUnit u:order){
             if(!u.alive()){if(u.shipId>0){if(u.destroyed&&VsPhysics.shipById(l,u.shipId)!=null){AiCombatMass.discardAi(l,u.shipId);VS2ShipOps.deleteShipById(l,u.shipId);}if(VsPhysics.shipById(l,u.shipId)==null){u.shipId=0;d.shipsChanged();d.setDirty();}}continue;}if(!u.kind.mobile())continue;
             if(!u.representation.equals("VIRTUAL")&&!u.live()){
                 Object ship=VsPhysics.shipById(l,u.shipId);
@@ -96,6 +98,7 @@ public final class CampaignBodies {
     public static void holdAll(ServerLevel l,CampaignSavedData d,boolean hold){
         for(CampaignUnit u:d.units.values())if(u.live()&&u.pausedHeld!=hold){Object ship=VsPhysics.shipById(l,u.shipId);if(ship!=null){VsPhysics.setStatic(ship,hold);u.pausedHeld=hold;d.setDirty();}}
     }
+    static int slotPriority(CampaignUnit u){return u.kind==CampaignKind.BOMBER&&(u.task.equals("ENGAGE")||u.task.equals("RAID"))?0:1;}
     public static void update(ServerLevel l,CampaignSavedData d,CampaignUnit u){
         Object ship=VsPhysics.shipById(l,u.shipId);if(ship==null)return; // schedule() reconciles a vanished ship
         Vec3 p=VsPhysics.worldPos(ship);if(p==null||!Double.isFinite(p.lengthSqr())){u.diagnostic="invalid_ship_pose";return;}
@@ -105,8 +108,9 @@ public final class CampaignBodies {
         if(u.fuel<=60||u.ammo<=0)u.task="RETURN";
         if(d.clock%20==0&&u.hostile!=null){ServerPlayer player=l.getServer().getPlayerList().getPlayer(u.hostile);
             if(player!=null&&player.serverLevel()==l&&CampaignIntel.enemySees(l,u,player,5000))CampaignRuntime.engage(l,d,u,player,true);
-            if(player==null||d.clock-u.lastSeen>d.config.ticks("lost_contact"))u.task="RETURN";
+            if(!u.task.equals("RAID")&&(player==null||d.clock-u.lastSeen>d.config.ticks("lost_contact")))u.task="RETURN";
         }
+        CampaignRaids.overTarget(l,d,u);
     }
     private static AIVehicleBlackboard info(CampaignUnit u){
         var info=AIVehicleBlackboard.getDefault();var template=find(u.blueprint);if(template!=null){info.namespace=template.namespace;info.name=template.name;info.type=template.vehicleType;info.profession=template.profession;info.strength=template.strengthReference;}

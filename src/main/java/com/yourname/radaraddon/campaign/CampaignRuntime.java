@@ -48,6 +48,7 @@ public final class CampaignRuntime {
         }
         CampaignBodies.schedule(l,d);
         CampaignIntel.tick(l,d);
+        CampaignRaids.tick(l,d);
         CampaignRewards.deliver(l,d);
         d.prune();
         // Moving units, live battles and node state changes persist; an idle campaign only persists its clock once a minute.
@@ -113,10 +114,12 @@ public final class CampaignRuntime {
         if(supply&&componentAlive(d,n,CampaignKind.COMMAND)&&d.clock>=n.nextPatrol){d.setDirty();
             long groups=d.units.values().stream().filter(u->u.node==n.id&&u.kind==CampaignKind.FIGHTER&&u.alive()&&!u.reinforcement).map(u->u.group).distinct().count();
             Random r=new Random(l.getSeed()^d.clock^n.id);int count=d.config.patrolSize(r);
-            if(groups<d.config.get("patrol_groups")&&n.reserve>0){int group=(int)d.nextId;for(int i=0;i<Math.min(count,n.reserve);i++){CampaignUnit u=newUnit(d,n,CampaignKind.FIGHTER,n.pos.add(i*45,Math.max(220,n.pos.y+140)-n.pos.y,0));u.group=group;u.vel=new Vec3(0,0,u.kind.speed);}n.reserve-=Math.min(count,n.reserve);}
+            int route=CampaignPatrol.pickRoute(d,n,CampaignKind.FIGHTER,r);
+            if(groups<d.config.get("patrol_groups")&&n.reserve>0){int group=(int)d.nextId;for(int i=0;i<Math.min(count,n.reserve);i++){CampaignUnit u=newUnit(d,n,CampaignKind.FIGHTER,n.pos.add(i*45,Math.max(220,n.pos.y+140)-n.pos.y,0));u.group=group;u.vel=new Vec3(0,0,u.kind.speed);u.route=route;}n.reserve-=Math.min(count,n.reserve);}
             long min=d.config.ticks("patrol_min"),max=d.config.ticks("patrol_max");n.nextPatrol=d.clock+min+r.nextLong(Math.max(1,max-min+1));
             if(n.reserve>0&&r.nextInt(3)==0&&d.units.values().stream().noneMatch(u->zoneOf(d,u.node)==n.zone&&u.alive()&&(u.kind==CampaignKind.SHIP||u.kind==CampaignKind.BOMBER))){
-                if(r.nextBoolean()){newUnit(d,n,CampaignKind.BOMBER,n.pos.add(0,200,0));n.reserve--;}else if(CampaignTerrain.spawnShip(l,d,n))n.reserve--;
+                // 轰炸机也走巡逻航线：发现玩家船就攻击，发现飞机就返航并呼叫战斗机（engage）。
+                if(r.nextBoolean()){CampaignUnit b=newUnit(d,n,CampaignKind.BOMBER,n.pos.add(0,200,0));b.group=(int)d.nextId;b.route=CampaignPatrol.pickRoute(d,n,CampaignKind.BOMBER,r);n.reserve--;}else if(CampaignTerrain.spawnShip(l,d,n))n.reserve--;
             }
         }
         if(n.battleStart>=0&&d.clock-n.lastCombat>d.config.ticks("lost_contact")){
@@ -125,14 +128,29 @@ public final class CampaignRuntime {
         if(n.inTransit!=null){CampaignUnit u=d.units.get(n.inTransit);if(u==null||!u.alive()||!u.task.equals("REINFORCE"))CampaignReinforcements.arrived(n,d.clock,d.config);}
         // 打击节点没有指挥所：增援由战役统一从最近的有补给+指挥的节点调拦截机。
         if(!CampaignReinforcements.ready(n,d.clock,d.config)||!(n.strike()||componentAlive(d,n,CampaignKind.COMMAND)))return;
-        CampaignNode source=d.nodes.values().stream().filter(s->s.faction==n.faction&&!s.disabled&&s.reserve>0&&componentAlive(d,s,CampaignKind.SUPPLY)&&componentAlive(d,s,CampaignKind.COMMAND))
-            .min(Comparator.comparingDouble(s->s.pos.distanceToSqr(n.pos))).orElse(null);
-        if(source==null)return;
         UUID hostile;Vec3 lastKnown;long lastSeen;
         if(n.strike()){if(n.strikeHostile==null||n.strikeSeen<0)return;hostile=n.strikeHostile;lastKnown=n.strikePos;lastSeen=n.strikeSeen;}
         else{CampaignUnit focus=d.units.values().stream().filter(u->u.node==n.id&&u.alive()&&u.hostile!=null).findFirst().orElse(null);if(focus==null)return;hostile=focus.hostile;lastKnown=focus.lastKnown;lastSeen=focus.lastSeen;}
-        CampaignUnit u=newUnit(d,source,CampaignKind.FIGHTER,source.pos.add(0,220,0));u.group=-(n.id+1);u.battleNode=n.id;u.reinforcement=true;u.task="REINFORCE";u.hostile=hostile;u.lastKnown=lastKnown;u.lastSeen=lastSeen;
-        source.reserve--;n.inTransit=u.id;n.dispatched++;d.setDirty();
+        // 增援看玩家载具（用户 10-19）：飞机 → 战斗机双机；船/地面 → 轰炸机 + 1 架护航。先就近抽调同区空闲巡逻组，再动预备队。
+        ServerPlayer enemy=l.getServer().getPlayerList().getPlayer(hostile);
+        CampaignKind lead=enemy==null||enemy.serverLevel()!=l||CampaignIntel.airborne(l,enemy)?CampaignKind.FIGHTER:CampaignKind.BOMBER;
+        CampaignUnit patrol=d.units.values().stream().filter(u->u.alive()&&u.kind==lead&&!u.reinforcement&&u.hostile==null&&u.task.equals("PATROL")&&u.fuel>900&&zoneOf(d,u.node)==n.zone&&u.pos.distanceToSqr(lastKnown)<RETASK_RANGE*RETASK_RANGE)
+            .min(Comparator.comparingDouble(u->u.pos.distanceToSqr(lastKnown))).orElse(null);
+        if(patrol!=null){
+            for(CampaignUnit u:d.units.values())if(u.alive()&&u.node==patrol.node&&u.group==patrol.group&&u.kind.mobile()&&u.hostile==null&&u.task.equals("PATROL"))reinforce(u,n,hostile,lastKnown,lastSeen);
+            n.inTransit=patrol.id;n.dispatched++;d.setDirty();return;
+        }
+        CampaignNode source=d.nodes.values().stream().filter(s->s.faction==n.faction&&!s.disabled&&s.reserve>0&&componentAlive(d,s,CampaignKind.SUPPLY)&&componentAlive(d,s,CampaignKind.COMMAND))
+            .min(Comparator.comparingDouble(s->s.pos.distanceToSqr(n.pos))).orElse(null);
+        if(source==null)return;
+        CampaignUnit u=newUnit(d,source,lead,source.pos.add(0,lead==CampaignKind.BOMBER?200:220,0));reinforce(u,n,hostile,lastKnown,lastSeen);source.reserve--;
+        if(source.reserve>0){CampaignUnit wing=newUnit(d,source,CampaignKind.FIGHTER,source.pos.add(45,226,0));reinforce(wing,n,hostile,lastKnown,lastSeen);source.reserve--;}
+        n.inTransit=u.id;n.dispatched++;d.setDirty();
+    }
+    static final double RETASK_RANGE=8000;
+    private static void reinforce(CampaignUnit u,CampaignNode n,UUID hostile,Vec3 lastKnown,long lastSeen){
+        u.group=-(n.id+1);u.battleNode=n.id;u.reinforcement=true;u.task="REINFORCE";u.hostile=hostile;u.lastKnown=lastKnown;u.lastSeen=lastSeen;
+        if(u.vel.lengthSqr()<1e-6){Vec3 dir=lastKnown.subtract(u.pos);u.vel=new Vec3(dir.x,0,dir.z).normalize().scale(u.kind.speed);}
     }
     /** 被毁节点重建：换位置、可换控制区、随机类型（用户 10-19）；选不到址则一分钟后再试。 */
     private static void rebuild(ServerLevel l,CampaignSavedData d,CampaignNode n){
@@ -151,18 +169,24 @@ public final class CampaignRuntime {
     }
     public static long restockPeriod(long strikes,double bonus){return Math.max(3000,Math.round(12000/(1+bonus*strikes)));}
     public static void engage(ServerLevel l,CampaignSavedData d,CampaignUnit u,ServerPlayer p,boolean observed){
+        if(u.kind==CampaignKind.BOMBER&&u.task.equals("RAID"))return; // 空袭轰炸机不改航向，护航战斗机照常迎战
         boolean newlyHostile=u.hostile==null;u.hostile=p.getUUID();if(!observed&&newlyHostile){u.lastKnown=u.pos;u.lastSeen=d.clock;u.task="INVESTIGATE";}if(observed){u.lastKnown=CampaignIntel.playerPos(p);u.lastSeen=d.clock;}
-        if(observed&&!u.task.equals("REINFORCE")&&!(u.kind.mobile()&&(u.fuel<=60||u.ammo<=0||u.task.equals("RETURN"))))u.task="ENGAGE";
+        // 轰炸机（用户 10-19）：发现玩家的船优先攻击；发现飞机就返航，交给战斗机（下面照常开战触发增援）。
+        if(observed&&u.kind==CampaignKind.BOMBER&&CampaignIntel.airborne(l,p))u.task="RETURN";
+        else if(observed&&!u.task.equals("REINFORCE")&&!(u.kind.mobile()&&(u.fuel<=60||u.ammo<=0||u.task.equals("RETURN"))))u.task="ENGAGE";
         CampaignNode n=d.nodes.get(u.battleNode);if(n!=null)CampaignReinforcements.engage(n,d.clock,l.getSeed(),d.config);
     }
     private static void move(ServerLevel l,CampaignSavedData d,CampaignUnit u){
         CampaignNode n=d.nodes.get(u.node);if(n==null)return;
-        if(u.hostile!=null&&d.clock-u.lastSeen>d.config.ticks("lost_contact")){u.hostile=null;u.task="RETURN";}
+        if(u.hostile!=null&&!u.task.equals("RAID")&&d.clock-u.lastSeen>d.config.ticks("lost_contact")){u.hostile=null;u.task="RETURN";}
         if(u.fuel<=60)u.task="RETURN";
         if(d.clock%20==Math.floorMod(u.contact,20))for(ServerPlayer player:l.players()){if(player.isSpectator()||player.isCreative())continue;Vec3 pp=CampaignIntel.playerPos(player);if(u.pos.distanceToSqr(pp)<64*64&&CampaignIntel.armed(l,player)){engage(l,d,u,player,true);break;}if((u.hostile!=null||(zoneOf(d,u.node)>=0&&zoneOf(d,u.node)<d.regions.size()&&d.regions.get(zoneOf(d,u.node)).contains(pp.x,pp.z)))&&CampaignIntel.enemySees(l,u,player,5000)){engage(l,d,u,player,true);break;}}
         Vec3 target;
+        Vec3 waypoint=null;
         if(u.task.equals("RETURN"))target=u.home;
+        else if(u.task.equals("RAID"))target=u.lastKnown.add(0,u.kind==CampaignKind.BOMBER?160:220,0);
         else if(u.hostile!=null)target=u.lastKnown.add(0,u.kind==CampaignKind.SHIP?0:45,0);
+        else if((waypoint=CampaignPatrol.point(d,u))!=null)target=waypoint;
         else{double phase=d.clock/2400d+u.group*.9;target=u.home.add(Math.cos(phase)*(u.kind==CampaignKind.SHIP?200:1400),0,Math.sin(phase)*(u.kind==CampaignKind.SHIP?200:1400));}
         if(u.kind==CampaignKind.SHIP)target=new Vec3(target.x,u.pos.y,target.z);
         if(u.lastThreat+80>d.clock){double a=(u.id.getLeastSignificantBits()&1)==0?1:-1;Vec3 lateral=new Vec3(-u.vel.z,0,u.vel.x).normalize().scale(a*600);target=u.pos.add(lateral).add(0,u.kind==CampaignKind.SHIP?0:100*u.skill,0);}
@@ -170,6 +194,8 @@ public final class CampaignRuntime {
         if(change.length()>limit)change=change.normalize().scale(limit);Vec3 velocity=u.vel.add(change),next=u.pos.add(velocity.scale(.05));
         if(CampaignTerrain.clearStep(l,u,next)){u.pos=next;u.vel=velocity;if(velocity.lengthSqr()>.01)u.rotation.slerp(new org.joml.Quaterniond().rotationYXZ(Math.atan2(-velocity.x,velocity.z),Math.atan2(velocity.y,Math.hypot(velocity.x,velocity.z)),0),.05);u.fuel=Math.max(0,u.fuel-.05);}else{u.diagnostic="terrain_wait";u.vel=u.vel.scale(.98);}
         if(u.task.equals("REINFORCE")&&u.pos.distanceTo(target)<250){u.task="ENGAGE";}
+        if(waypoint!=null&&CampaignPatrol.arrived(u.pos,waypoint)){u.leg++;d.setDirty();}
+        CampaignRaids.overTarget(l,d,u);
         if(u.task.equals("RETURN")&&u.pos.distanceTo(target)<180){u.retired=true;if(!n.disabled&&componentAlive(d,n,CampaignKind.SUPPLY))n.reserve=Math.min((int)d.config.get("reserve"),n.reserve+1);}
     }
     public static double near(ServerLevel l,Vec3 p){double best=Double.POSITIVE_INFINITY;for(ServerPlayer player:l.players())if(!player.isSpectator())best=Math.min(best,CampaignIntel.playerPos(player).distanceTo(p));return best;}

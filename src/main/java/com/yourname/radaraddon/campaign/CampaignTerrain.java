@@ -26,8 +26,10 @@ public final class CampaignTerrain {
         if(p.y<=sample.maxHeight()+48){u.vel=new Vec3(u.vel.x*.9,Math.max(8,u.vel.y),u.vel.z*.9);u.pos=u.pos.add(0,.4,0);return false;}return true;
     }
     public static boolean spawnShip(ServerLevel l,CampaignSavedData d,CampaignNode n){
-        for(int i=0;i<16;i++){double a=i*Math.PI/8;Vec3 p=n.pos.add(Math.cos(a)*1800,0,Math.sin(a)*1800);BlockPos b=BlockPos.containing(p.x,l.getSeaLevel()-1,p.z);
-            var c=l.getChunkSource().getChunkNow(b.getX()>>4,b.getZ()>>4);if(c==null||c.getFluidState(b).isEmpty())continue;
+        // Bug fix (10-19): only loaded chunks were checked, so ships almost never spawned away from players. Use the generator noise probe instead.
+        for(double radius:new double[]{1800,2600,3400})for(int i=0;i<16;i++){double a=i*Math.PI/8;Vec3 p=n.pos.add(Math.cos(a)*radius,0,Math.sin(a)*radius);
+            if(com.yourname.radaraddon.strike.StrikeZoneOps.isLand(l,p.x,p.z)||protectedArea(l,p.x,p.z))continue;
+            boolean open=true;for(int k=0;k<4&&open;k++){double b=k*Math.PI/2;if(com.yourname.radaraddon.strike.StrikeZoneOps.isLand(l,p.x+Math.cos(b)*60,p.z+Math.sin(b)*60))open=false;}if(!open)continue;
             CampaignRuntime.newUnit(d,n,CampaignKind.SHIP,new Vec3(p.x,l.getSeaLevel(),p.z));return true;}
         n.diagnostic="ship_route_unverified";return false;
     }

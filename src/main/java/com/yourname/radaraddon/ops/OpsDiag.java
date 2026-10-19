@@ -25,6 +25,8 @@ public final class OpsDiag {
 	public final boolean allowPlayerMyship;
 	public final boolean strikeZoneEnabled;
 	public final boolean aiWreckEnabled;
+	/** 战役基地空袭开关（/vsphys baseraid）；协议 360 起追加在包尾。 */
+	public boolean baseRaidEnabled;
 
 	public OpsDiag(int aiBoost, boolean autoItems, boolean autoMobs, int intervalSec,
 			int itemCap, int mobCap, List<String> filters, int worldItems, int worldMobs, int binItems) {
@@ -85,6 +87,7 @@ public final class OpsDiag {
 		buf.writeBoolean(allowPlayerMyship);
 		buf.writeBoolean(strikeZoneEnabled);
 		buf.writeBoolean(aiWreckEnabled);
+		buf.writeBoolean(baseRaidEnabled);
 	}
 
 	public static OpsDiag read(FriendlyByteBuf buf) {
@@ -103,7 +106,10 @@ public final class OpsDiag {
 		boolean allowMyship = !buf.isReadable() || buf.readBoolean();
 		boolean strikeZone = buf.isReadable() && buf.readBoolean();
 		boolean aiWreck = !buf.isReadable() || buf.readBoolean();
-		return new OpsDiag(boost, ai, am, interval, itemCap, mobCap, f,
+		boolean baseRaid = buf.isReadable() && buf.readBoolean();
+		OpsDiag out = new OpsDiag(boost, ai, am, interval, itemCap, mobCap, f,
 				worldItems, worldMobs, binItems, allowMyship, strikeZone, aiWreck);
+		out.baseRaidEnabled = baseRaid;
+		return out;
 	}
 }

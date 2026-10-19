@@ -17,6 +17,16 @@ public final class CampaignIntel {
     public static void clear(ServerLevel l){SENT.clear();}
     public static Vec3 playerPos(ServerPlayer p){Object ship=VsPhysics.shipAt(p.level(),p.blockPosition());return ship==null?p.position():VsPhysics.pointToWorld(ship,p.position(),false);}
     public static long playerShip(ServerPlayer p){return VsPhysics.shipId(VsPhysics.shipAt(p.level(),p.blockPosition()));}
+    /** 玩家是不是在飞：所乘载具船体底部离海面/地表超过 AIR_CLEARANCE 格算飞机，否则算水面/地面目标（船）；未乘载具按人离地高度。 */
+    public static final double AIR_CLEARANCE=6;
+    public static boolean airborne(ServerLevel l,ServerPlayer p){
+        Object ship=VsPhysics.shipAt(p.level(),p.blockPosition());Vec3 pos=playerPos(p);var bounds=ship==null?null:VsPhysics.worldBounds(ship);
+        double bottom=bounds!=null&&Double.isFinite(bounds.minY)?bounds.minY:pos.y-(ship==null?8:0);
+        double floor=l.getSeaLevel();BlockPos b=BlockPos.containing(pos);
+        if(l.hasChunkAt(b))floor=Math.max(floor,l.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,b.getX(),b.getZ()));
+        return airborne(bottom,floor);
+    }
+    public static boolean airborne(double bottom,double floor){return bottom-floor>AIR_CLEARANCE;}
     public static List<SensorBody> bodies(ServerLevel l,Vec3 origin,double range){
         if(!CampaignRuntime.enabled(l))return List.of();List<SensorBody> result=new ArrayList<>();
         for(CampaignUnit u:CampaignSavedData.get(l).units.values())if(u.alive()&&!u.live()&&u.pos.distanceToSqr(origin)<=range*range)result.add(body(u,l.getGameTime()));return result;

@@ -47,7 +47,7 @@ public class PhysDiagScreen extends Screen {
     private Button btnSwExtreme, btnSwSleep, btnSwSoft, btnSwBoost;
     private Button btnSwAff, btnSwSync, btnSwVoxel, btnSwRem;
     private Button btnSw24h, btnSw7d, btnSwMarket, btnSwExpire;
-    private Button btnSwItems, btnSwMobs, btnSwStrike, btnSwWreck, btnSwMyship, btnSwAllOff, btnSwRadarDiag;
+    private Button btnSwItems, btnSwMobs, btnSwStrike, btnSwWreck, btnSwMyship, btnSwAllOff, btnSwRadarDiag, btnSwBaseRaid;
     private boolean radarDiagOn;
     private Button btnArenaAbort, btnArenaOpen, btnArenaStatus, btnOpsMap;
     private Button btnAiBoost, btnSweepAutoI, btnSweepAutoM, btnSweepInterval, btnItemCap, btnMobCap;
@@ -354,6 +354,9 @@ public class PhysDiagScreen extends Screen {
         btnSwRadarDiag = addRenderableWidget(new RadarGuiTheme.StyledButton(
                 left + 8, top + 148, 200, 16, Component.literal("诊断记录"),
                 b -> sendSw(PhysDiagActionPacket.Action.TOGGLE_RADAR_DIAG)));
+        btnSwBaseRaid = addRenderableWidget(new RadarGuiTheme.StyledButton(
+                left + 212, top + 148, 200, 16, Component.literal("基地空袭"),
+                b -> sendSw(PhysDiagActionPacket.Action.TOGGLE_BASE_RAID)));
 
         btnAiBoost = addRenderableWidget(new RadarGuiTheme.PrimaryButton(
                 left + 8, top + 58, 96, 16, Component.literal("AI加速"),
@@ -607,6 +610,7 @@ public class PhysDiagScreen extends Screen {
         setSw(btnSwWreck, switches, ops == null || ops.aiWreckEnabled, "AI残骸");
         setSw(btnSwMyship, switches, ops == null || ops.allowPlayerMyship, "玩家myship");
         setSw(btnSwRadarDiag, switches, radarDiagOn, "诊断记录");
+        setSw(btnSwBaseRaid, switches, ops != null && ops.baseRaidEnabled, "基地空袭");
         if (btnSwAllOff != null) {
             btnSwAllOff.visible = switches;
             btnSwAllOff.active = switches;

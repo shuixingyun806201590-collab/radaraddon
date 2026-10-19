@@ -312,6 +312,39 @@ public final class PhysicsDiagCommands {
                                                     ctx.getSource().getServer(), false)), false);
                                     return 1;
                                 })))
+                        .then(Commands.literal("baseraid")
+                                .executes(ctx -> {
+                                    ctx.getSource().sendSuccess(() -> Component.literal(
+                                            com.yourname.radaraddon.campaign.CampaignRaids.status(ctx.getSource().getServer())), false);
+                                    return 1;
+                                })
+                                .then(Commands.literal("on").executes(ctx -> {
+                                    ctx.getSource().sendSuccess(() -> Component.literal(
+                                            com.yourname.radaraddon.campaign.CampaignRaids.setEnabled(ctx.getSource().getServer(), true)), true);
+                                    return 1;
+                                }))
+                                .then(Commands.literal("off").executes(ctx -> {
+                                    ctx.getSource().sendSuccess(() -> Component.literal(
+                                            com.yourname.radaraddon.campaign.CampaignRaids.setEnabled(ctx.getSource().getServer(), false)), true);
+                                    return 1;
+                                }))
+                                .then(Commands.literal("approve").executes(ctx -> {
+                                    ctx.getSource().sendSuccess(() -> Component.literal(
+                                            com.yourname.radaraddon.campaign.CampaignRaids.approve(ctx.getSource().getServer())), true);
+                                    return 1;
+                                }))
+                                .then(Commands.literal("deny").executes(ctx -> {
+                                    ctx.getSource().sendSuccess(() -> Component.literal(
+                                            com.yourname.radaraddon.campaign.CampaignRaids.deny(ctx.getSource().getServer())), true);
+                                    return 1;
+                                }))
+                                .then(Commands.literal("plan")
+                                        .then(Commands.argument("player", net.minecraft.commands.arguments.EntityArgument.player()).executes(ctx -> {
+                                            ServerPlayer target = net.minecraft.commands.arguments.EntityArgument.getPlayer(ctx, "player");
+                                            ctx.getSource().sendSuccess(() -> Component.literal(
+                                                    com.yourname.radaraddon.campaign.CampaignRaids.plan(ctx.getSource().getServer(), target)), true);
+                                            return 1;
+                                        }))))
                         .then(Commands.literal("strikezone")
                                 .executes(ctx -> {
                                     var src = ctx.getSource();
