@@ -15,6 +15,16 @@ public final class CampaignTerrain {
     }
     /** 岸舰阵地选址：2500 格内任一方向有开阔海面（生成器噪声判定，不加载区块）。 */
     public static final double COAST_REACH=2500;
+    /** 前方 0..600 格（每 120 格一点）最高地表，水面按海平面：已加载区块读高度图，未加载读生成器噪声。岸舰导弹巡航高度用。 */
+    public static double floorAhead(ServerLevel l,Vec3 pos,Vec3 toward){
+        Vec3 flat=new Vec3(toward.x,0,toward.z);flat=flat.lengthSqr()<1e-6?new Vec3(1,0,0):flat.normalize();double best=l.getSeaLevel();
+        for(int k=0;k<=5;k++)best=Math.max(best,surface(l,(int)Math.floor(pos.x+flat.x*k*120),(int)Math.floor(pos.z+flat.z*k*120)));
+        return best;
+    }
+    static int surface(ServerLevel l,int x,int z){
+        var c=l.getChunkSource().getChunkNow(x>>4,z>>4);if(c!=null)return c.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x&15,z&15)+1;
+        return l.getChunkSource().getGenerator().getBaseHeight(x,z,net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE_WG,l,l.getChunkSource().randomState());
+    }
     public static boolean nearSea(ServerLevel l,double x,double z){
         for(double r:new double[]{600,1200,1800,COAST_REACH})for(int i=0;i<12;i++){double a=i*Math.PI/6;double sx=x+Math.cos(a)*r,sz=z+Math.sin(a)*r;
             if(!com.yourname.radaraddon.strike.StrikeZoneOps.isLand(l,sx,sz)&&!com.yourname.radaraddon.strike.StrikeZoneOps.isLand(l,sx+Math.cos(a)*80,sz+Math.sin(a)*80))return true;}

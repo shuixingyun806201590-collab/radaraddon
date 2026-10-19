@@ -13,6 +13,8 @@ public final class CampaignShot {
     public long trackAt=-1000,decoyUntil;public Vec3 track=Vec3.ZERO,trackVelocity=Vec3.ZERO;public boolean impactPending;
     public Vec3 pos,vel,body;
     public boolean ended;
+    /** 岸舰导弹前方地表最高点与采样时刻（不存档，重载后重新采样）。 */
+    public double cruiseFloor=Double.NaN;public long cruiseAt=-1000;
     public CompoundTag entityData;
     public Entity shell;
     public CampaignShot(Entity e){id=e.getUUID();shell=e;pos=com.yourname.radaraddon.flight.MunitionKinematics.worldPos(e);vel=com.yourname.radaraddon.flight.MunitionKinematics.worldDelta(e);body=vel.normalize();entityData=new CompoundTag();e.save(entityData);target=e.getPersistentData().getLong("target_ship");source=e.getPersistentData().getLong("CampaignSource");owner=CampaignCombat.owner(e);if(e.getPersistentData().hasUUID("CampaignIntercept"))intercept=e.getPersistentData().getUUID("CampaignIntercept");if(e.getPersistentData().hasUUID(NBT_TARGET_PLAYER))targetPlayer=e.getPersistentData().getUUID(NBT_TARGET_PLAYER);age=Math.max(e.tickCount,e.getPersistentData().getInt("radar_eng_on"));}

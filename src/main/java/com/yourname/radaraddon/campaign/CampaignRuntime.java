@@ -42,6 +42,7 @@ public final class CampaignRuntime {
         }
         if(d.clock%20!=0)return;
         if(d.nodes.size()<12)createNode(l,d);
+        if(d.clock%200==0)rebalance(l,d);
         for(CampaignNode n:d.nodes.values()){
             CampaignBases.tick(l,d,n);
             updateNode(l,d,n);
@@ -68,10 +69,11 @@ public final class CampaignRuntime {
     private static void createNode(ServerLevel l,CampaignSavedData d){
         // Never reuse the id of a set-aside node row: its surviving units still reference it.
         Set<Integer> used=new HashSet<>(d.nodes.keySet());for(CampaignUnit u:d.units.values())used.add(u.node);int id=0;while(id<12&&used.contains(id))id++;if(id>=12)return;
-        Random r=new Random(l.getSeed()+id*7919L+d.clock/20);
-        // 每个控制区节点数不固定（用户 10-19）：随机控制区（单区上限 MAX_PER_ZONE）、随机类型、随机选址。
-        int f=pickZone(d,r,-1);if(f<0)return;String type=d.config.nodeType(r);Vec3 site=pickSite(l,d,f,r,-1,type.equals("COASTAL"));
-        if(site==null&&type.equals("COASTAL")){type="PAC";site=pickSite(l,d,f,r,-1,false);} // 本区没有海岸：退回防空阵地
+        // Seeds one apart gave java.util.Random nearly the same first draws, so zone and type came out correlated (whole zones of one type, 10-19): mix first.
+        Random r=new Random(mix(l.getSeed()^id*0x9E3779B97F4A7C15L^d.clock*0xC2B2AE3D27D4EB4FL));
+        // 每个控制区节点数不固定（用户 10-19）：随机控制区（单区上限 MAX_PER_ZONE）、随机选址；类型先补齐每区一个 PAC、一个岸舰，其余随机。
+        int f=pickZone(d,r,-1);if(f<0)return;String need=needed(d,f,-1),type=need!=null?need:d.config.nodeType(r);Vec3 site=pickSite(l,d,f,r,-1,type.equals("COASTAL"));
+        if(site==null&&type.equals("COASTAL")){coastMissed(f);type="PAC";site=pickSite(l,d,f,r,-1,false);} // 本区没有海岸：退回防空阵地
         if(site==null)return;
         CampaignNode n=new CampaignNode();n.id=id;n.faction=0;n.zone=f;n.type=type;n.pos=site;n.reserve=(int)d.config.get("reserve");n.nextPatrol=d.clock+d.config.ticks("patrol_min")+r.nextLong(Math.max(1,d.config.ticks("patrol_max")-d.config.ticks("patrol_min")+1));d.nodes.put(id,n);createComponents(l,d,n);
     }
@@ -79,7 +81,54 @@ public final class CampaignRuntime {
     /** 随机挑一个未满的控制区；self 为正在重建的节点（不计入自身）。 */
     private static int pickZone(CampaignSavedData d,Random r,int self){
         List<Integer> open=new ArrayList<>();for(int f=0;f<d.regions.size();f++){int z=f;if(d.nodes.values().stream().filter(n->n.id!=self&&n.zone==z).count()<MAX_PER_ZONE)open.add(f);}
-        return open.isEmpty()?-1:open.get(r.nextInt(open.size()));
+        // Zones still missing their PAC / coastal battery come first.
+        List<Integer> missing=open.stream().filter(z->needed(d,z,self)!=null).toList();
+        List<Integer> pool=missing.isEmpty()?open:missing;
+        return pool.isEmpty()?-1:pool.get(r.nextInt(pool.size()));
+    }
+    /** 每个控制区至少一个 PAC 防空、一个岸舰阵地（用户 10-19）；返回本区还缺的类型，齐了返回 null。本区连续选不到海岸址 COAST_GIVE_UP 次就当内陆区，不再要求岸舰。 */
+    static String needed(CampaignSavedData d,int zone,int self){
+        boolean pac=false,coastal=false;
+        for(CampaignNode n:d.nodes.values())if(n.id!=self&&n.zone==zone&&!n.disabled){pac|=n.type.equals("PAC");coastal|=n.coastal();}
+        return !pac?"PAC":!coastal&&(zone<0||zone>=COAST_MISSES.length||COAST_MISSES[zone]<COAST_GIVE_UP)?"COASTAL":null;
+    }
+    static final int COAST_GIVE_UP=3;
+    /** 本进程内各区选海岸址失败次数（不存档：重启后再试几次）。 */
+    private static final int[] COAST_MISSES=new int[4];
+    private static void coastMissed(int zone){if(zone>=0&&zone<COAST_MISSES.length)COAST_MISSES[zone]++;}
+    /** SplitMix64 finalizer: decorrelates nearby seeds before java.util.Random. */
+    static long mix(long z){z=(z^(z>>>30))*0xBF58476D1CE4E5B9L;z=(z^(z>>>27))*0x94D049BB133111EBL;return z^(z>>>31);}
+    /**
+     * 旧档迁移（10-19）：已有 12 个节点不会再新建，扎堆的类型由这里补齐。只动本区类型有富余、还没布置方块、没开战的节点：
+     * 退役旧部件、就地（岸舰不在海边则在本区另选海岸址）换成缺的类型。
+     */
+    private static void rebalance(ServerLevel l,CampaignSavedData d){
+        for(int f=0;f<d.regions.size();f++){
+            String need=needed(d,f,-1);if(need==null)continue;int zone=f;
+            // Prefer a surplus node of this zone (converted in place); else move a spare one from a zone that keeps its own PAC/coastal and at least 2 nodes.
+            CampaignNode donor=d.nodes.values().stream().filter(n->n.zone==zone&&idle(n)&&!n.type.equals(need)&&surplus(d,n)).min(Comparator.comparingInt(n->n.id)).orElse(null);
+            if(donor==null)donor=d.nodes.values().stream().filter(n->n.zone!=zone&&idle(n)&&!n.strike()&&needed(d,n.zone,n.id)==null&&d.nodes.values().stream().filter(o->o.zone==n.zone&&!o.disabled).count()>2)
+                .min(Comparator.comparingInt(n->n.id)).orElse(null);
+            if(donor==null)continue;
+            Vec3 site=donor.pos;
+            if(donor.zone!=zone||need.equals("COASTAL")&&!CampaignTerrain.nearSea(l,donor.pos.x,donor.pos.z)){
+                site=pickSite(l,d,zone,new Random(mix(l.getSeed()^d.clock^donor.id)),donor.id,need.equals("COASTAL"));
+                if(site==null){if(need.equals("COASTAL"))coastMissed(zone);continue;}
+            }
+            donor.zone=zone;convert(l,d,donor,need,site);
+        }
+    }
+    /** 可以改造的节点：没布置方块、没在布置、没开战、没被毁。 */
+    static boolean idle(CampaignNode n){return !n.disabled&&!n.placed&&!n.placing&&n.battleStart<0&&n.blocks.isEmpty();}
+    /** 换掉它本区仍有同类：雷达站随便换；PAC/岸舰要本区还有另一个同类。打击节点不动（绑着空袭战区）。 */
+    static boolean surplus(CampaignSavedData d,CampaignNode n){
+        if(n.type.equals("RADAR"))return true;if(!n.type.equals("PAC")&&!n.coastal())return false;
+        return d.nodes.values().stream().anyMatch(o->o.id!=n.id&&o.zone==n.zone&&!o.disabled&&o.type.equals(n.type));
+    }
+    private static void convert(ServerLevel l,CampaignSavedData d,CampaignNode n,String type,Vec3 site){
+        for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()&&!u.retired){u.retired=true;if(u.kind==CampaignKind.RADAR)com.yourname.radaraddon.guidance.RadiatingEmitterIndex.remove(l,net.minecraft.core.BlockPos.containing(u.pos));}
+        n.type=type;n.pos=site;n.diagnostic="";n.lockShip=0;n.lockSince=-1;n.fireWhy="";createComponents(l,d,n);d.setDirty();
+        RadarAddonMod.LOGGER.info("Campaign node {} in zone {} converted to {} (zone composition)",n.id,n.zone,type);
     }
     /** 控制区内的陆地点：避开保护区/禁区/玩家 2500 格/其他节点 2200 格；找不到返回 null。 */
     private static Vec3 pickSite(ServerLevel l,CampaignSavedData d,int f,Random r,int self,boolean coast){
@@ -163,9 +212,9 @@ public final class CampaignRuntime {
     }
     /** 被毁节点重建：换位置、可换控制区、随机类型（用户 10-19）；选不到址则一分钟后再试。 */
     private static void rebuild(ServerLevel l,CampaignSavedData d,CampaignNode n){
-        Random r=new Random(l.getSeed()^d.clock^((long)n.id<<40));
-        int f=pickZone(d,r,n.id);String type=d.config.nodeType(r);Vec3 site=f<0?null:pickSite(l,d,f,r,n.id,type.equals("COASTAL"));
-        if(site==null&&f>=0&&type.equals("COASTAL")){type="PAC";site=pickSite(l,d,f,r,n.id,false);}
+        Random r=new Random(mix(l.getSeed()^d.clock^((long)n.id<<40)));
+        int f=pickZone(d,r,n.id);String need=f<0?null:needed(d,f,n.id),type=need!=null?need:d.config.nodeType(r);Vec3 site=f<0?null:pickSite(l,d,f,r,n.id,type.equals("COASTAL"));
+        if(site==null&&f>=0&&type.equals("COASTAL")){coastMissed(f);type="PAC";site=pickSite(l,d,f,r,n.id,false);}
         if(site==null){n.recoverAt=d.clock+1200;d.setDirty();return;}
         for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile())u.retired=true;
         StrikeZoneOps.endCampaignZone(l,n.id);

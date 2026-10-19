@@ -71,7 +71,8 @@ public final class CampaignCombat {
             Object ship=VsPhysics.shipById(l,s.target);Vec3 actual=ship==null?null:VsPhysics.worldPos(ship);
             if(radar!=null&&radar.alive()&&radar.radiating&&d.clock-radar.lastSeen<=80&&radar.hostile!=null&&l.getServer().getPlayerList().getPlayer(radar.hostile)!=null&&CampaignIntel.playerShip(l.getServer().getPlayerList().getPlayer(radar.hostile))==s.target){aim=radar.lastKnown;}
             if(actual!=null&&FleetRound.of(e)==FleetRound.PAC3_MSE&&s.pos.distanceToSqr(actual)<1200*1200&&com.yourname.radaraddon.radar.SensorScanOps.pitbullSees(l,s.pos,s.body,60,1200,s.target,e)){aim=actual;targetVelocity=VsPhysics.pointVelocity(ship,actual);}
-            if(FleetRound.of(e)==FleetRound.ONIKS)aim=antiShipAim(l,d,s,e,aim,ship,actual);
+            // Anti-ship midcourse: the battery's fire-control track, fed by any campaign sensor in its zone (datalink), refreshed every 10 ticks.
+            if(FleetRound.of(e)==FleetRound.ONIKS)aim=antiShipAim(l,d,s,e,d.clock%10==0?CampaignBases.track(l,d,node,s.target):null,ship,actual);
         }else if(s.targetPlayer!=null&&s.source!=0){ // a person in the air (elytra / flying), not aboard a VS vehicle
             ServerPlayer p=l.getServer().getPlayerList().getPlayer(s.targetPlayer);
             if(p!=null&&p.serverLevel()==l&&p.isAlive()){Vec3 actual=CampaignIntel.playerPos(p).add(0,1,0);
@@ -145,12 +146,22 @@ public final class CampaignCombat {
             aim=actual;s.track=actual;s.trackAt=d.clock;
         }
         if(aim==null)return null;
-        return skim(aim,s.pos,l.getSeaLevel(),s.age);
+        if(Double.isNaN(s.cruiseFloor)||d.clock-s.cruiseAt>=10){s.cruiseFloor=CampaignTerrain.floorAhead(l,s.pos,aim.subtract(s.pos));s.cruiseAt=d.clock;}
+        return skim(aim,s.pos,l.getSeaLevel(),s.age,s.cruiseFloor);
     }
-    /** 爬升段（前 40 tick）不压高度；之后离目标超过 ASM_TERMINAL 就把瞄准点压到海面上方 6 格。 */
-    public static Vec3 skim(Vec3 aim,Vec3 pos,double seaLevel,long age){
-        if(age<40||Math.hypot(aim.x-pos.x,aim.z-pos.z)<=ASM_TERMINAL)return aim;
-        return new Vec3(aim.x,seaLevel+ASM_SKIM_ABOVE_SEA,aim.z);
+    /** 陆地上空巡航留的离地高度；前视点距离（中段瞄前方这么远的巡航高度点，而不是几千格外的目标）。 */
+    public static final double ASM_TERRAIN_CLEAR=25,ASM_LOOKAHEAD=500;
+    /**
+     * 中段（离目标水平距离超过 ASM_TERMINAL）：瞄前方 ASM_LOOKAHEAD 处的巡航高度点 —— 海上贴海 6 格，前方有陆地就按最高地表 +25 越过；
+     * 爬升段（前 40 tick）不往下压。末段直接瞄目标。原来全程瞄"海面 +6"，从内陆阵地发射时一头撞上海岸山体（10-19）。
+     */
+    public static Vec3 skim(Vec3 aim,Vec3 pos,double seaLevel,long age,double floor){
+        double dx=aim.x-pos.x,dz=aim.z-pos.z,h=Math.hypot(dx,dz);
+        if(h<=ASM_TERMINAL)return aim;
+        double cruise=Double.isFinite(floor)&&floor>seaLevel+1?floor+ASM_TERRAIN_CLEAR:seaLevel+ASM_SKIM_ABOVE_SEA;
+        if(age<40)cruise=Math.max(cruise,pos.y);
+        double ahead=Math.min(ASM_LOOKAHEAD,h-ASM_TERMINAL*.5);
+        return new Vec3(pos.x+dx/h*ahead,cruise,pos.z+dz/h*ahead);
     }
     /** 近炸半径：对人 8 格；对玩家载具按船体包围盒外 6 格。 */
     public static final double PERSON_FUSE=8,SHIP_FUSE=6;

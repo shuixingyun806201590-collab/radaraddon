@@ -32,18 +32,22 @@ public final class CampaignBases {
         CampaignUnit radar=CampaignRuntime.component(d,n,CampaignKind.RADAR);if(radar==null||!radar.alive()||n.disabled){for(CampaignUnit u:d.units.values())if(u.node==n.id)u.pending=new CompoundTag();return;}
         // Emission control only reacts to anti-radiation missiles this radar has actually detected (CampaignEmcon).
         CampaignEmcon.tick(l,d,n,radar);
-        RadiatingEmitterIndex.upsert(l,BlockPos.containing(radar.pos),radar.contact,CampaignCombat.shots(l).stream().anyMatch(s->s.source!=0&&CampaignRuntime.unit(l,s.source)!=null&&CampaignRuntime.unit(l,s.source).node==n.id&&!s.ended)?RadiatingEmitterKind.TRACKING:RadiatingEmitterKind.SEARCH,radar.radiating);
-        EmitterWatch.invalidate(l,BlockPos.containing(radar.pos));
         BlockPos radarRoot=BlockPos.containing(radar.pos);if(l.hasChunkAt(radarRoot)&&l.getBlockEntity(radarRoot) instanceof com.yourname.radaraddon.array.ArrayCoreEntity be){var a=be.pose();float yaw=net.minecraft.util.Mth.wrapDegrees((float)(-90-(l.getGameTime()*1.8)%360));be.configure(new com.yourname.radaraddon.array.ArrayPose(a.yaw(),a.pitch(),a.roll(),a.x(),a.y(),a.z(),a.width(),a.height(),yaw,15),true);}
+        double detect=n.coastal()?Math.max(FleetRound.PAC2.range,d.config.get("asm_range")):FleetRound.PAC2.range;
         if(radar.radiating)for(ServerPlayer p:l.players()){
             if(CampaignIntel.exempt(d,p))continue;
             boolean hostile=d.units.values().stream().anyMatch(u->u.node==n.id&&p.getUUID().equals(u.hostile));
-            Vec3 pp=CampaignIntel.playerPos(p);CampaignRegion zone=CampaignRuntime.region(d,n);if(!hostile&&(zone==null||!zone.contains(pp.x,pp.z)))continue;
-            if(CampaignIntel.enemySees(l,radar,p,FleetRound.PAC2.range)){
+            // In the zone, or inside this node's own weapon envelope (where the HUD already warns; user 10-19).
+            Vec3 pp=CampaignIntel.playerPos(p);CampaignRegion zone=CampaignRuntime.region(d,n);if(!hostile&&(zone==null||!zone.contains(pp.x,pp.z))&&!inEnvelope(l,d,n,p,pp))continue;
+            if(CampaignIntel.enemySees(l,radar,p,detect)){
                 CampaignRuntime.engage(l,d,radar,p,true);
                 for(CampaignUnit u:d.units.values())if(u.node==n.id&&u.alive())CampaignRuntime.engage(l,d,u,p,true);
             }
         }
+        lock(l,d,n,radar);
+        boolean guiding=CampaignCombat.shots(l).stream().anyMatch(s->s.source!=0&&CampaignRuntime.unit(l,s.source)!=null&&CampaignRuntime.unit(l,s.source).node==n.id&&!s.ended);
+        RadiatingEmitterIndex.upsert(l,BlockPos.containing(radar.pos),radar.contact,n.lockShip!=0||guiding?RadiatingEmitterKind.TRACKING:RadiatingEmitterKind.SEARCH,radar.radiating);
+        EmitterWatch.invalidate(l,BlockPos.containing(radar.pos));
         for(CampaignKind kind:new CampaignKind[]{CampaignKind.PAC3,CampaignKind.PAC2}){
             CampaignUnit launcher=CampaignRuntime.component(d,n,kind);if(launcher==null||!launcher.alive())continue;
             if(!launcher.pending.isEmpty()){advance(l,d,launcher);continue;}
@@ -58,9 +62,8 @@ public final class CampaignBases {
                 Vec3 pos=com.yourname.radaraddon.flight.MunitionKinematics.worldPos(e),velocity=com.yourname.radaraddon.flight.MunitionKinematics.worldDelta(e);
                 double speed=velocity.lengthSqr();if(speed<1e-6)continue;double eta=radar.pos.subtract(pos).dot(velocity)/speed;if(eta<=0||eta>600||eta>=soonest||pos.add(velocity.scale(eta)).distanceToSqr(radar.pos)>600*600)continue;if(!CampaignCombat.canDetectMissile(l,radar,e))continue;incoming=e.getUUID();soonest=eta;
             }
-            ServerPlayer p=radar.hostile==null?null:l.getServer().getPlayerList().getPlayer(radar.hostile);
-            if(incoming==null&&p!=null&&p.serverLevel()==l&&d.clock-radar.lastSeen<80&&!CampaignIntel.exempt(d,p)){Vec3 pos=CampaignIntel.playerPos(p);if(pos.y>l.getSeaLevel()+12)ship=CampaignIntel.playerShip(p);
-} // missiles lock VS vehicles only, never a person (user 10-19)
+            // Missiles lock VS vehicles only, never a person; a launch at one waits until the lock has shown on its RWR for LOCK_LEAD (user 10-19).
+            if(incoming==null&&fireReady(d,n,n.lockShip))ship=n.lockShip;
             if(ship==0&&incoming==null)continue;
             Projectile arrow=FleetLaunch.create(l,kind==CampaignKind.PAC3?FleetRound.PAC3_MSE:FleetRound.PAC2);if(arrow==null)continue;
             arrow.getPersistentData().putLong("CampaignSource",launcher.contact);arrow.getPersistentData().putLong("target_ship",ship);if(incoming!=null)arrow.getPersistentData().putUUID("CampaignIntercept",incoming);
@@ -70,29 +73,81 @@ public final class CampaignBases {
         }
         coastal(l,d,n,radar);
     }
-    /** 岸舰导弹：阵地雷达在跟踪、玩家载具在水面/地面（不在天上）且在射程内 → 每车一次一发，间隔 ASM_GAP。 */
+    /** 岸舰导弹：火控锁定满 LOCK_LEAD、目标载具在水面/地面且在射程内 → 每车一次一发，间隔 ASM_GAP。 */
     static final long ASM_GAP=200;
     static final double ASM_LAUNCH_SPEED=1.2;
+    /** ONIKS_TWIN 发射筒结构顶（FleetFootprint maxY 9 → 方块顶 +10）。 */
+    static final int ASM_STRUCTURE_TOP=10;
     private static void coastal(ServerLevel l,CampaignSavedData d,CampaignNode n,CampaignUnit radar){
-        if(!n.coastal()||!radar.radiating||radar.hostile==null||d.clock-radar.lastSeen>=80)return;
-        ServerPlayer p=l.getServer().getPlayerList().getPlayer(radar.hostile);
-        if(p==null||p.serverLevel()!=l||CampaignIntel.exempt(d,p)||CampaignIntel.airborne(l,p))return;
-        long ship=CampaignIntel.playerShip(p);if(ship==0)return;
-        Vec3 pp=CampaignIntel.playerPos(p);double range=d.config.get("asm_range");
+        if(!n.coastal()||!fireReady(d,n,n.lockShip))return;
+        long ship=n.lockShip;Vec3 aim=track(l,d,n,ship);if(aim==null)return;double range=d.config.get("asm_range");
         for(CampaignUnit u:d.units.values()){
             if(u.node!=n.id||u.kind!=CampaignKind.ASM||!u.alive()||u.ammo<=0||d.clock<u.restartAfter)continue;
-            if(u.pos.distanceToSqr(pp)>range*range)continue;
+            if(u.pos.distanceToSqr(aim)>range*range)continue;
             if(CampaignCombat.shots(l).stream().anyMatch(s->s.source==u.contact&&!s.ended))continue;
             Projectile arrow=FleetLaunch.create(l,FleetRound.ONIKS);if(arrow==null)continue;
-            Vec3 to=pp.subtract(u.pos),flat=new Vec3(to.x,0,to.z);flat=flat.lengthSqr()<1?new Vec3(0,0,1):flat.normalize();
+            Vec3 to=aim.subtract(u.pos),flat=new Vec3(to.x,0,to.z);flat=flat.lengthSqr()<1?new Vec3(0,0,1):flat.normalize();
             Vec3 dir=new Vec3(flat.x*.35,1,flat.z*.35).normalize(); // near-vertical canister launch, then pitch over toward the sea
-            arrow.setPos(u.pos.add(.5,u.kind.dy+1.5,.5));arrow.setDeltaMovement(dir.scale(ASM_LAUNCH_SPEED));FleetFlight.initialize(arrow,dir);
+            arrow.setPos(launchPoint(l,u));arrow.setDeltaMovement(dir.scale(ASM_LAUNCH_SPEED));FleetFlight.initialize(arrow,dir);
             arrow.getPersistentData().putDouble("fadongji",com.yourname.radaraddon.BombDropSafe.CRUISE_MOTOR_TICKS);
             arrow.getPersistentData().putLong("CampaignSource",u.contact);arrow.getPersistentData().putLong("target_ship",ship);
             if(!CampaignCombat.adopt(l,arrow)){u.restartAfter=d.clock+40;continue;}
-            u.ammo=Math.max(0,u.ammo-1);u.restartAfter=d.clock+ASM_GAP;d.setDirty();
-            com.yourname.radaraddon.munitions.WeaponSpectacle.broadcast(l,u.pos.x,u.pos.y+u.kind.dy,u.pos.z,com.yourname.radaraddon.munitions.WeaponSpectacle.SMALL,2f);
+            u.ammo=Math.max(0,u.ammo-1);u.restartAfter=d.clock+ASM_GAP;n.fireWhy="已发射";d.setDirty();
+            com.yourname.radaraddon.munitions.WeaponSpectacle.broadcast(l,u.pos.x,u.pos.y+ASM_STRUCTURE_TOP,u.pos.z,com.yourname.radaraddon.munitions.WeaponSpectacle.SMALL,2f);
         }
+    }
+    /** 发射点在发射筒口正上方、整枚弹体离开结构：原来生成在 5 格高处（结构 10 格高），第一步就撞上自己的发射架（10-19）。 */
+    static Vec3 launchPoint(ServerLevel l,CampaignUnit u){
+        BlockPos root=BlockPos.containing(u.pos);int cell=Math.floorMod(u.ammo,2);
+        Vec3 mouth=Vec3.atBottomCenterOf(root).add(FleetLaunchGeometry.rotate(FleetLaunchGeometry.offset(FleetLauncherKind.ONIKS_TWIN,cell),launcherFacing(l,root)));
+        return new Vec3(mouth.x,root.getY()+ASM_STRUCTURE_TOP+FleetRound.ONIKS.halfLength()+1.5,mouth.z);
+    }
+    /** 火控锁定提前量（用户 10-19）：锁定在目标 RWR 上至少亮 5 秒才发射；航迹超过 TRACK_FRESH 没更新就算丢。 */
+    public static final long LOCK_LEAD=100,TRACK_FRESH=80;
+    public static boolean fireReady(CampaignSavedData d,CampaignNode n,long ship){return ship!=0&&n.lockShip==ship&&n.lockSince>=0&&d.clock-n.lockSince>=LOCK_LEAD;}
+    /** 本节点武器包线：岸舰 = 任一发射车 asm_range 内且目标在水面/地面；防空 = 任一 PAC 发射架 threat_pac 内。 */
+    static boolean inEnvelope(ServerLevel l,CampaignSavedData d,CampaignNode n,ServerPlayer p,Vec3 pp){
+        if(CampaignIntel.playerShip(p)==0)return false;
+        if(n.coastal()){if(CampaignIntel.airborne(l,p))return false;double r=d.config.get("asm_range");
+            for(CampaignUnit u:d.units.values())if(u.node==n.id&&u.kind==CampaignKind.ASM&&u.alive()&&u.pos.distanceToSqr(pp)<=r*r)return true;return false;}
+        double r=d.config.get("threat_pac");
+        for(CampaignKind k:new CampaignKind[]{CampaignKind.PAC2,CampaignKind.PAC3}){CampaignUnit u=CampaignRuntime.component(d,n,k);if(u!=null&&u.alive()&&u.pos.distanceToSqr(pp)<=r*r)return true;}
+        return false;
+    }
+    /**
+     * 目标载具的最新航迹：本节点雷达；岸舰阵地另外接收同控制区任何正在跟踪它的单位（数据链，雷达被海岸地形挡住也能打）。
+     * 没有新鲜航迹返回 null。
+     */
+    static Vec3 track(ServerLevel l,CampaignSavedData d,CampaignNode n,long ship){
+        if(n==null||ship==0)return null;CampaignUnit best=null;
+        for(CampaignUnit u:d.units.values()){
+            if(!u.alive()||!u.radiating||u.hostile==null||d.clock-u.lastSeen>=TRACK_FRESH)continue;
+            if(!(u.node==n.id&&u.kind==CampaignKind.RADAR)&&!(n.coastal()&&CampaignRuntime.zoneOf(d,u.node)==n.zone))continue;
+            ServerPlayer p=l.getServer().getPlayerList().getPlayer(u.hostile);if(p==null||p.serverLevel()!=l||CampaignIntel.playerShip(p)!=ship)continue;
+            if(best==null||u.lastSeen>best.lastSeen)best=u;
+        }
+        return best==null?null:best.lastKnown;
+    }
+    /** 每节点 tick（20 tick）：选锁定目标并向目标载具发 TRACK 照射（RWR 显示被锁），不满足时记下原因。 */
+    private static void lock(ServerLevel l,CampaignSavedData d,CampaignNode n,CampaignUnit radar){
+        long ship=0;Vec3 at=null;String why=radar.radiating?"无目标":"雷达关机（躲反辐射）";double best=Double.MAX_VALUE;
+        if(radar.radiating&&(n.coastal()||CampaignRuntime.componentAlive(d,n,CampaignKind.PAC2)||CampaignRuntime.componentAlive(d,n,CampaignKind.PAC3)))for(ServerPlayer p:l.players()){
+            if(CampaignIntel.exempt(d,p))continue;long target=CampaignIntel.playerShip(p);Vec3 pp=CampaignIntel.playerPos(p);double dist=pp.distanceToSqr(radar.pos);
+            String reason;Vec3 seen=null;
+            if(target==0)reason="目标不在 VS 载具里（导弹只锁载具）";
+            else if((seen=track(l,d,n,target))==null)reason="雷达没有你的航迹";
+            else if(n.coastal()&&CampaignIntel.airborne(l,p))reason="目标在空中（岸舰导弹只打水面/地面）";
+            else if(!n.coastal()&&pp.y<=l.getSeaLevel()+12)reason="目标贴海（PAC 只打离海面 12 格以上）";
+            else if(!inEnvelope(l,d,n,p,pp))reason="目标在射程外";
+            else reason=null;
+            if(reason==null){if(dist<best||ship==0){best=dist;ship=target;at=seen;}}
+            else if(ship==0&&dist<best){best=dist;why=reason;}
+        }
+        if(ship==0){n.lockShip=0;n.lockSince=-1;n.fireWhy=why;return;}
+        if(n.lockShip!=ship){n.lockShip=ship;n.lockSince=d.clock;}
+        long held=d.clock-n.lockSince;n.fireWhy=held<LOCK_LEAD?"锁定中 "+held/20+"/"+LOCK_LEAD/20+" 秒":"已锁定，可发射";
+        Vec3 to=at.subtract(radar.pos);
+        com.yourname.radaraddon.radar.SensorIlluminateIndex.publish(l,ship,radar.contact,com.yourname.radaraddon.sensor.IlluminateKind.TRACK,Math.toDegrees(Math.atan2(to.z,to.x)),1f);
     }
     private static void advance(ServerLevel l,CampaignSavedData d,CampaignUnit u){
         BlockPos root=BlockPos.containing(u.pos);

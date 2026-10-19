@@ -19,7 +19,8 @@ public final class SensorIlluminateIndex {
     public static void publish(ServerLevel sl, IlluminatePulse pulse) {
         if (sl == null || pulse == null || pulse.targetId == 0) return;
         BY_SHIP.computeIfAbsent(sl.dimension(), k -> new ConcurrentHashMap<>())
-                .merge(pulse.targetId, pulse, (a, b) -> a.rank() >= b.rank() ? a : b);
+                // Same or higher rank refreshes: keeping the older equal pulse let a steady 20-tick lock expire at TTL and blink off.
+                .merge(pulse.targetId, pulse, (a, b) -> a.rank() > b.rank() && b.tick - a.tick <= TTL ? a : b);
     }
 
     public static void publish(ServerLevel sl, long targetId, long sourceId, IlluminateKind kind,

@@ -13,6 +13,8 @@ public final class CampaignNode {
     public int reinforcementBudget=-1,dispatched;
     public UUID inTransit;
     public String diagnostic="";
+    /** 火控锁定（不存档，重启后重新锁）：锁定的玩家载具、开始时刻、为什么没发射（/campaign debug）。 */
+    public long lockShip,lockSince=-1;public String fireWhy="";
     /** 节点类型（用户 10-19）：PAC 防空 / RADAR 雷达站 / STRIKE 打击节点（战役绑定的空袭战区）。旧档默认 PAC。 */
     public String type="PAC";
     /** 所在控制区下标 0..3；旧档默认 id/3。 */

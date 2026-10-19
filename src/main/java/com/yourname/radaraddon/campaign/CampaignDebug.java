@@ -35,6 +35,15 @@ public final class CampaignDebug {
         line(s,"战斗 "+(n.battleStart<0?"未开战":"已开战 "+(d.clock-n.battleStart)/20+" 秒，增援 "+n.dispatched+"/"+Math.max(0,n.reinforcementBudget))+" · 预备队 "+n.reserve);
         CampaignUnit near=d.units.values().stream().filter(u->u.alive()&&u.kind.mobile()).min(Comparator.comparingDouble(u->u.pos.distanceToSqr(pos))).orElse(null);
         if(near!=null)line(s,"最近敌机/舰 "+near.kind+" "+near.representation+" 距离 "+(int)near.pos.distanceTo(pos)+" 格 任务 "+near.task+(near.diagnostic.isEmpty()?"":" 诊断 "+near.diagnostic)+"（"+(int)d.config.get("materialize")+" 格内刷成真 VS 载具）");
+        // Fire control per weapon type: the nearest PAC and coastal battery, why they are (not) shooting.
+        for(String type:new String[]{"PAC","COASTAL"}){
+            CampaignNode f=d.nodes.values().stream().filter(x->x.type.equals(type)&&!x.disabled).min(Comparator.comparingDouble(x->x.pos.distanceToSqr(pos))).orElse(null);
+            if(f==null){line(s,(type.equals("PAC")?"防空":"岸舰")+"火控：§c没有这类节点");continue;}
+            StringBuilder rounds=new StringBuilder();for(CampaignUnit u:d.units.values())if(u.node==f.id&&u.alive()&&(u.kind==CampaignKind.PAC2||u.kind==CampaignKind.PAC3||u.kind==CampaignKind.ASM))rounds.append(u.kind.name()).append("×").append(u.ammo).append(d.clock<u.restartAfter?"(冷却)":"").append(' ');
+            line(s,(type.equals("PAC")?"防空":"岸舰")+"火控 #"+f.id+" 区#"+f.zone+" 距离 "+(int)Math.hypot(f.pos.x-pos.x,f.pos.z-pos.z)+" 格 · "+(f.fireWhy.isEmpty()?"待机":f.fireWhy)+" · "+rounds.toString().trim()
+                +(type.equals("COASTAL")?" · 射程 "+(int)d.config.get("asm_range"):""));
+        }
+        if(zone>=0){int z=zone;StringBuilder mix=new StringBuilder();for(CampaignNode x:d.nodes.values())if(x.zone==z)mix.append(x.type).append(x.disabled?"(毁)":"").append(' ');line(s,"本区节点 "+mix.toString().trim());}
         line(s,"HUD 警告最后发送 "+CampaignThreats.lastSent(p,l.getGameTime()));
         return 1;
     }
