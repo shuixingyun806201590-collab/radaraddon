@@ -107,6 +107,11 @@ def main():
     check('endRaid(sl, data, false, "campaign")' in (SRC.parent / "strike/BomberRaidOps.java").read_text(encoding="utf-8"), "campaign on: standalone bomber raid stands down")
     check("!z.campaign()" in (SRC.parent / "strike/StrikeZoneSavedData.java").read_text(encoding="utf-8"), "campaign strike zones hidden from standalone strike sync/cap")
     check('n.getString("type")' in client_src and 'a.putString("type",n.type)' in intel_src, "map draws per-type node icons")
+    bases = (SRC / "CampaignBases.java").read_text(encoding="utf-8")
+    check("CampaignEmcon.tick(l,d,n,radar);" in bases and "radar.skill>.5&&radar.restartAfter" not in bases, "radar EMCON goes through CampaignEmcon (no single-ARM shutdown)")
+    check("kind==CampaignKind.PAC3&&!intercepting" in bases, "PAC-3 engages one incoming missile at a time")
+    comb = (SRC / "CampaignCombat.java").read_text(encoding="utf-8")
+    check("killIncoming(l,s.intercept);proximityKill(l,s,actual);s.ended=true;" in comb and "CampaignEmcon.armHit(d,target)" in comb, "intercept may kill a close second missile; ARM hits teach EMCON")
     print(("FAIL %d" % len(FAILS)) if FAILS else "PASS campaign threat hud")
     return 1 if FAILS else 0
 

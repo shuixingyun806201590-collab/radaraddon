@@ -102,16 +102,32 @@ public final class CampaignCombat {
                 TerrainResult confirmation=AmmoTerrainProvider.queryFlight(l,s.pos,next,BreadMissileVsSafety.launchShipId(e),false,null);
                 if(!confirmation.exact()){for(var cp:confirmation.requiredChunks())AmmoChunkLeases.request(l,s.id,cp,LeasePurpose.COLLISION);if(++s.waitTicks>200)s.ended=true;return;}
                 if(confirmation.hasHit()){s.pos=confirmation.hit().location();impact(l,d,s,null);return;}
-                s.pos=next;if(s.intercept!=null){CampaignShot other=SHOTS.get(l).get(s.intercept);if(other!=null)other.ended=true;else{Entity incoming=ActiveMissileIndex.resolve(l,s.intercept);if(incoming!=null){var rt=com.yourname.radaraddon.munition.runtime.MunitionRuntime.find(l);if(rt!=null&&com.yourname.radaraddon.munition.runtime.MunitionRuntime.managed(incoming))rt.campaignIntercept(s.intercept);else incoming.discard();}}s.ended=true;
+                s.pos=next;if(s.intercept!=null){killIncoming(l,s.intercept);proximityKill(l,s,actual);s.ended=true;
                 }else impact(l,d,s,target);return;
             }
         }
         s.waitTicks=0;s.age++;s.vel=v;s.body=new Vec3(w.bodyX,w.bodyY,w.bodyZ).normalize();s.pos=next;e.setPos(next);e.setDeltaMovement(v);e.setYRot((float)Math.toDegrees(Math.atan2(v.x,v.z)));e.setXRot((float)Math.toDegrees(Math.atan2(v.y,Math.hypot(v.x,v.z))));ActiveMissileIndex.put(l,s.id,next);
     }
+    /** Proximity fuze: a second incoming missile flying close to the intercepted one can die in the same blast (at most one extra). */
+    public static final double PROXIMITY_KILL=12;
+    public static double proximityKillChance(double distance){return distance>=PROXIMITY_KILL||!Double.isFinite(distance)?0:1-Math.max(0,distance)/PROXIMITY_KILL;}
+    private static void proximityKill(ServerLevel l,CampaignShot s,Vec3 at){
+        for(var snap:ActiveMissileIndex.query(l,at,PROXIMITY_KILL)){
+            if(snap.id().equals(s.intercept)||snap.id().equals(s.id))continue;
+            Entity e=ActiveMissileIndex.resolve(l,snap.id());if(e==null||e.isRemoved()||e.getPersistentData().getLong("CampaignSource")!=0)continue;
+            double chance=proximityKillChance(MunitionKinematics.worldPos(e).distanceTo(at));
+            if(new Random(s.id.getLeastSignificantBits()^snap.id().getMostSignificantBits()).nextDouble()<chance){killIncoming(l,snap.id());return;}
+        }
+    }
+    private static void killIncoming(ServerLevel l,UUID id){
+        CampaignShot other=SHOTS.getOrDefault(l,Map.of()).get(id);if(other!=null){other.ended=true;return;}
+        Entity incoming=ActiveMissileIndex.resolve(l,id);if(incoming==null)return;
+        var rt=com.yourname.radaraddon.munition.runtime.MunitionRuntime.find(l);if(rt!=null&&com.yourname.radaraddon.munition.runtime.MunitionRuntime.managed(incoming))rt.campaignIntercept(id);else incoming.discard();
+    }
     static double segmentDistance(Vec3 a,Vec3 b){Vec3 delta=b.subtract(a);double t=delta.lengthSqr()<1e-12?0:Math.max(0,Math.min(1,-a.dot(delta)/delta.lengthSqr()));return a.add(delta.scale(t)).length();}
     private static void impact(ServerLevel l,CampaignSavedData d,CampaignShot s,CampaignUnit target){
         if(s.ended)return;Entity e=s.shell;e.setPos(s.pos);FleetRound r=FleetRound.of(e);float power=r==null?6:r.power;
-        if(target!=null){s.ended=true;CampaignCollision.commit(l,s.id,target,power*12,s.owner);
+        if(target!=null){s.ended=true;if(AntiRadiationHelper.isArm(e))CampaignEmcon.armHit(d,target);CampaignCollision.commit(l,s.id,target,power*12,s.owner);
             return;}
         s.impactPending=true;s.waitTicks=0;d.shots.put(s.id,s.save());d.setDirty();worldImpact(l,d,s);
     }

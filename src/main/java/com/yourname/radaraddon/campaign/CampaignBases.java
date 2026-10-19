@@ -30,10 +30,8 @@ public final class CampaignBases {
             if(u.kind==CampaignKind.PAC2||u.kind==CampaignKind.PAC3){if(l.hasChunkAt(root)&&l.getBlockEntity(root) instanceof FleetLauncherBlockEntity be)be.campaignAmmo(u.ammo);}
         }
         CampaignUnit radar=CampaignRuntime.component(d,n,CampaignKind.RADAR);if(radar==null||!radar.alive()||n.disabled){for(CampaignUnit u:d.units.values())if(u.node==n.id)u.pending=new CompoundTag();return;}
-        // Emission control only reacts to an anti-radiation missile this radar has actually detected.
-        boolean threat=radar.radiating&&radar.skill>.5&&radar.restartAfter<=d.clock&&CampaignCombat.shots(l).stream().anyMatch(s->s.source==0&&!s.ended&&s.pos.distanceToSqr(radar.pos)<3000*3000&&com.yourname.radaraddon.AntiRadiationHelper.isArm(s.shell)&&CampaignCombat.canDetectMissile(l,radar,s.shell));
-        if(threat&&radar.skill>.5&&radar.restartAfter<=d.clock){radar.radiating=false;radar.restartAfter=d.clock+160;}
-        if(!radar.radiating&&d.clock>=radar.restartAfter){radar.radiating=true;radar.restartAfter=d.clock+400;}
+        // Emission control only reacts to anti-radiation missiles this radar has actually detected (CampaignEmcon).
+        CampaignEmcon.tick(l,d,n,radar);
         RadiatingEmitterIndex.upsert(l,BlockPos.containing(radar.pos),radar.contact,CampaignCombat.shots(l).stream().anyMatch(s->s.source!=0&&CampaignRuntime.unit(l,s.source)!=null&&CampaignRuntime.unit(l,s.source).node==n.id&&!s.ended)?RadiatingEmitterKind.TRACKING:RadiatingEmitterKind.SEARCH,radar.radiating);
         EmitterWatch.invalidate(l,BlockPos.containing(radar.pos));
         BlockPos radarRoot=BlockPos.containing(radar.pos);if(l.hasChunkAt(radarRoot)&&l.getBlockEntity(radarRoot) instanceof com.yourname.radaraddon.array.ArrayCoreEntity be){var a=be.pose();float yaw=net.minecraft.util.Mth.wrapDegrees((float)(-90-(l.getGameTime()*1.8)%360));be.configure(new com.yourname.radaraddon.array.ArrayPose(a.yaw(),a.pitch(),a.roll(),a.x(),a.y(),a.z(),a.width(),a.height(),yaw,15),true);}
@@ -52,10 +50,13 @@ public final class CampaignBases {
             if(launcher.ammo<=0||d.clock<launcher.restartAfter||!radar.radiating)continue;
             long active=CampaignCombat.shots(l).stream().filter(s->s.source==launcher.contact&&!s.ended).count();if(active>=2)continue;
             UUID incoming=null;long ship=0;
-            if(kind==CampaignKind.PAC3)for(var contact:ActiveMissileIndex.query(l,radar.pos,3000)){
+            // PAC-3 engages one incoming missile at a time (user 10-19): no new intercept while one is in flight; take the soonest arrival.
+            boolean intercepting=CampaignCombat.shots(l).stream().anyMatch(s->s.source==launcher.contact&&!s.ended&&s.intercept!=null);
+            double soonest=Double.POSITIVE_INFINITY;
+            if(kind==CampaignKind.PAC3&&!intercepting)for(var contact:ActiveMissileIndex.query(l,radar.pos,3000)){
                 Entity e=ActiveMissileIndex.resolve(l,contact.id());if(e==null||e.getPersistentData().getLong("CampaignSource")!=0)continue;
                 Vec3 pos=com.yourname.radaraddon.flight.MunitionKinematics.worldPos(e),velocity=com.yourname.radaraddon.flight.MunitionKinematics.worldDelta(e);
-                double speed=velocity.lengthSqr();if(speed<1e-6)continue;double eta=radar.pos.subtract(pos).dot(velocity)/speed;if(eta<=0||eta>600||pos.add(velocity.scale(eta)).distanceToSqr(radar.pos)>600*600)continue;if(!CampaignCombat.canDetectMissile(l,radar,e))continue;incoming=e.getUUID();break;
+                double speed=velocity.lengthSqr();if(speed<1e-6)continue;double eta=radar.pos.subtract(pos).dot(velocity)/speed;if(eta<=0||eta>600||eta>=soonest||pos.add(velocity.scale(eta)).distanceToSqr(radar.pos)>600*600)continue;if(!CampaignCombat.canDetectMissile(l,radar,e))continue;incoming=e.getUUID();soonest=eta;
             }
             ServerPlayer p=radar.hostile==null?null:l.getServer().getPlayerList().getPlayer(radar.hostile);
             if(incoming==null&&p!=null&&p.serverLevel()==l&&d.clock-radar.lastSeen<80&&CampaignIntel.armed(l,p)){Vec3 pos=CampaignIntel.playerPos(p);if(pos.y>l.getSeaLevel()+12)ship=CampaignIntel.playerShip(p);}
@@ -121,6 +122,6 @@ public final class CampaignBases {
     public static void destroy(ServerLevel l,CampaignSavedData d,CampaignUnit u){CampaignNode n=d.nodes.get(u.node);if(n==null)return;
         if(n.blocks.containsValue(u.id))com.yourname.radaraddon.munition.terrain.AmmoChunkLeases.request(l,u.id,new net.minecraft.world.level.ChunkPos(BlockPos.containing(u.pos)),com.yourname.radaraddon.munition.terrain.LeasePurpose.EVENT,2);
         for(var row:new ArrayList<>(n.blocks.entrySet()))if(row.getValue().equals(u.id)&&l.hasChunkAt(row.getKey())){BlockPos root=BlockPos.containing(u.pos);BlockState expected=state(u);if((row.getKey().equals(root)&&expected!=null&&l.getBlockState(root).is(expected.getBlock()))||FleetStructure.owns(l,row.getKey(),root))l.removeBlock(row.getKey(),false);n.blocks.remove(row.getKey());}
-        if(u.kind==CampaignKind.RADAR)RadiatingEmitterIndex.remove(l,BlockPos.containing(u.pos));
+        if(u.kind==CampaignKind.RADAR){RadiatingEmitterIndex.remove(l,BlockPos.containing(u.pos));CampaignEmcon.forget(u.id);}
     }
 }

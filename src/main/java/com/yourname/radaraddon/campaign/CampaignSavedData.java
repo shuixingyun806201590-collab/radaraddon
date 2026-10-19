@@ -12,6 +12,8 @@ public final class CampaignSavedData extends SavedData {
     /** New worlds start disabled; an administrator opts in with /campaign enable. Saved worlds keep their stored flag. */
     public boolean enabled=false,paused,initialized;
     public long clock,nextId=1,nextSpawn;
+    /** 敌方学到的反辐射容忍度：雷达在辐射中被 ARM 打中一次就减 1（下限 0），见 CampaignEmcon。 */
+    public int armTolerance=CampaignEmcon.TOLERANCE_START;
     public final CampaignConfig config=new CampaignConfig();
     public final List<CampaignRegion> regions=new ArrayList<>();
     public final Map<Integer,CampaignNode> nodes=new LinkedHashMap<>();
@@ -55,12 +57,12 @@ public final class CampaignSavedData extends SavedData {
         if(changed){shipIndexValid=false;setDirty();}
     }
     @Override public CompoundTag save(CompoundTag t){if(foreign!=null){for(String k:foreign.getAllKeys())t.put(k,foreign.get(k).copy());return t;}
-        t.putInt("schema",1);t.putBoolean("enabled",enabled);t.putBoolean("paused",paused);t.putBoolean("initialized",initialized);t.putLong("clock",clock);t.putLong("nextId",nextId);t.putLong("nextSpawn",nextSpawn);t.put("config",config.save());
+        t.putInt("schema",1);t.putBoolean("enabled",enabled);t.putBoolean("paused",paused);t.putBoolean("initialized",initialized);t.putLong("clock",clock);t.putLong("nextId",nextId);t.putLong("nextSpawn",nextSpawn);t.putInt("armTolerance",armTolerance);t.put("config",config.save());
         ListTag rs=new ListTag();regions.forEach(r->rs.add(r.save()));t.put("regions",rs);ListTag ns=new ListTag();nodes.values().forEach(n->ns.add(n.save()));t.put("nodes",ns);
         ListTag us=new ListTag();units.values().forEach(u->us.add(u.save()));t.put("units",us);ListTag ws=new ListTag();rewards.forEach((id,value)->{CompoundTag w=value.copy();w.putUUID("id",id);ws.add(w);});t.put("rewards",ws);ListTag ss=new ListTag();shots.values().forEach(s->ss.add(s.copy()));t.put("shots",ss);ListTag intelligence=new ListTag();intel.forEach((player,known)->{CompoundTag record=new CompoundTag();record.putUUID("player",player);ListTag list=new ListTag();known.values().forEach(c->list.add(c.copy()));record.put("contacts",list);intelligence.add(record);});t.put("intel",intelligence);ListTag hitList=new ListTag();impacts.forEach((id,time)->{CompoundTag a=new CompoundTag();a.putUUID("id",id);a.putLong("time",time);hitList.add(a);});t.put("impacts",hitList);
         t.putLongArray("removed",removed.stream().mapToLong(Long::longValue).sorted().toArray());t.put("unread",unread.copy());return t;}
     public static CampaignSavedData load(CompoundTag t){CampaignSavedData d=new CampaignSavedData();if(t.getInt("schema")!=1){d.enabled=false;d.foreign=t.copy();return d;}
-        d.enabled=t.getBoolean("enabled");d.paused=t.getBoolean("paused");d.initialized=t.getBoolean("initialized");d.clock=t.getLong("clock");d.nextId=Math.max(1,t.getLong("nextId"));d.nextSpawn=t.getLong("nextSpawn");d.config.load(t.getCompound("config"));
+        d.enabled=t.getBoolean("enabled");d.paused=t.getBoolean("paused");d.initialized=t.getBoolean("initialized");d.clock=t.getLong("clock");d.nextId=Math.max(1,t.getLong("nextId"));d.nextSpawn=t.getLong("nextSpawn");d.armTolerance=t.contains("armTolerance")?Math.max(0,Math.min(CampaignEmcon.TOLERANCE_START,t.getInt("armTolerance"))):CampaignEmcon.TOLERANCE_START;d.config.load(t.getCompound("config"));
         for(long id:t.getLongArray("removed"))d.removed.add(id);
         // A bad row is set aside and written back under "unread"; the rest keeps running. Only broken region geometry (below) disables the campaign.
         for(Tag a:t.getList("regions",Tag.TAG_COMPOUND)){try{d.regions.add(CampaignRegion.load((CompoundTag)a));}catch(RuntimeException bad){d.unread.add(a.copy());}}

@@ -84,6 +84,15 @@ public final class CampaignCoreChecks {
         check(CampaignRuntime.restockPeriod(0,.5)==12000&&CampaignRuntime.restockPeriod(2,.5)==6000&&CampaignRuntime.restockPeriod(9,.5)==3000,"strike nodes speed reserve restock, floor 3000 ticks");
         CampaignConfig onlyStrike=new CampaignConfig();check(onlyStrike.set("node_pac",0)&&onlyStrike.set("node_radar",0)&&onlyStrike.nodeType(new java.util.Random(1)).equals("STRIKE"),"node type weights honoured");
         check(onlyStrike.set("node_strike",0)&&onlyStrike.nodeType(new java.util.Random(1)).equals("PAC"),"all-zero weights fall back to PAC");
+        // ARM emission control (user 10-19): PAC-3 covers one at a time; learned slack starts at 2 and drops per ARM hit.
+        check(!CampaignEmcon.shouldShut(3,1,CampaignEmcon.TOLERANCE_START,.8)&&CampaignEmcon.shouldShut(4,1,CampaignEmcon.TOLERANCE_START,.8),"untrained PAC node rides out 3 ARMs, shuts at 4");
+        check(CampaignEmcon.shouldShut(2,1,0,.8)&&!CampaignEmcon.shouldShut(1,1,0,.8),"trained PAC node shuts at 2 ARMs, intercepts a single one");
+        check(CampaignEmcon.shouldShut(1,0,0,.8)&&!CampaignEmcon.shouldShut(1,0,0,.35),"radar station without PAC-3 shuts on one; low skill reacts a missile later");
+        check(CampaignEmcon.learn(CampaignEmcon.learn(CampaignEmcon.learn(CampaignEmcon.TOLERANCE_START)))==0,"learning floors at 0");
+        check(CampaignEmcon.restartAt(1000,1010)==1000+CampaignEmcon.MIN_DARK&&CampaignEmcon.restartAt(1000,1500)==1500+CampaignEmcon.MARGIN&&CampaignEmcon.restartAt(1000,99999)==1000+CampaignEmcon.MAX_DARK,"dark at least past ARM memory, until last arrival, capped");
+        check(CampaignEmcon.MIN_DARK>com.yourname.radaraddon.guidance.EmitterWatch.MEMORY_TICKS,"minimum dark time outlasts ARM memory so the seeker loses lock");
+        CampaignSavedData learned=new CampaignSavedData();learned.armTolerance=0;check(CampaignSavedData.load(learned.save(new CompoundTag())).armTolerance==0&&new CampaignSavedData().armTolerance==CampaignEmcon.TOLERANCE_START,"learned ARM tolerance persists");
+        check(CampaignCombat.proximityKillChance(0)==1&&CampaignCombat.proximityKillChance(6)==.5&&CampaignCombat.proximityKillChance(CampaignCombat.PROXIMITY_KILL)==0,"close pair can die to one interceptor, odds fall with spacing");
         CompoundTag corrupt=node.save();corrupt.putInt("faction",999);boolean badNode=false;try{CampaignNode.load(corrupt);}catch(IllegalArgumentException expected){badNode=true;}check(badNode,"bad faction rejected before region lookup");
         CompoundTag brokenSave=d.save(new CompoundTag());ListTag brokenNodes=new ListTag();brokenNodes.add(corrupt);brokenSave.put("nodes",brokenNodes);var quarantine=CampaignSavedData.load(brokenSave);check(quarantine.enabled==d.enabled&&quarantine.nodes.isEmpty()&&quarantine.unread.size()==1&&!quarantine.units.isEmpty(),"corrupt node row set aside without disabling");
         check(CampaignSavedData.load(quarantine.save(new CompoundTag())).unread.size()==1,"set-aside row written back");
