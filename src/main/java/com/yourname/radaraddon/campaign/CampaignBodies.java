@@ -204,6 +204,8 @@ public final class CampaignBodies {
         AIVehicleUnit template=find(u.blueprint);
         if(template==null&&u.kind==CampaignKind.FIGHTER){String other=u.blueprint.endsWith("FOX3")?"default:noxes-FOX2":"default:noxes-FOX3";template=find(other);if(template!=null)u.blueprint=other;}
         if(template==null){u.diagnostic="missing_blueprint:"+u.blueprint;if(u.spawnFails==0)com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("Campaign unit {}: TAOV blueprint {} not found",u.id,u.blueprint);return false;}
+        // TAOV spawns from its AI pool; an empty pool made spawns fail silently. Take a slot first (= /cai join taov blank, only when none is free).
+        if(!com.yourname.radaraddon.arena.TaovAiBridge.ensurePoolSlot(l)){u.diagnostic="taov_pool_empty";return false;}
         u.representation="MATERIALIZING";u.missingSince=-1;d.setDirty();
         try{
             AIVehicleBlackboard bb=info(u);bb.generateDistance=4000;

@@ -233,6 +233,28 @@ public final class TaovAiBridge {
         }
     }
 
+    /**
+     * Equivalent of {@code /cai join taov blank}: when this dimension has no free pool slot, join one blank slot so a spawn can take it.
+     * Only when none is free, so at most one idle blank (single-block VS hull) exists at a time; never a pile of them.
+     */
+    public static boolean ensurePoolSlot(ServerLevel level) {
+        ensure();
+        if (!present || level == null) return false;
+        try {
+            Object manager = managerField.get(null);
+            if (manager == null) return false;
+            String dim = level.dimension().location().toString();
+            if (pickAvailableInDimension(manager, dim) >= 0) return true;
+            Object blank = makeKey("taov-blank");
+            if (blank == null) return false;
+            joinPool.invoke(manager, blank, level);
+            return pickAvailableInDimension(manager, dim) >= 0;
+        } catch (Throwable t) {
+            RadarAddonMod.LOGGER.warn("[TAOV] pool join failed: {}", t.toString());
+            return false;
+        }
+    }
+
     private static long pickAvailableInDimension(Object manager, String wantDim) throws Exception {
         @SuppressWarnings("unchecked")
         List<Long> avail = (List<Long>) listAvailableAI.invoke(manager);

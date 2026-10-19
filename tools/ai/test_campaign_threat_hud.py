@@ -221,6 +221,8 @@ def main():
     check("if(mobile&&cu!=null&&cu.live())return;" in rd("CampaignIntel.java") and "||u.live())continue;   // fixed" in rd("CampaignIntel.java"), "map markers of a unit disappear once it is a real VS vehicle")
     check("n.coastal()&&n.battleStart>=0&&d.clock>n.battleStart&&d.clock%(reload*2)==0" in rd("CampaignRuntime.java"), "coastal launchers reload during battle too")
     check("u.airFloor=Math.max(" in rd("CampaignTerrain.java"), "virtual aircraft over unloaded chunks no longer wait forever for the height cache")
+    br = (SRC.parent / "arena/TaovAiBridge.java").read_text(encoding="utf-8")
+    check("public static boolean ensurePoolSlot(ServerLevel level)" in br and "if (pickAvailableInDimension(manager, dim) >= 0) return true;" in br and "TaovAiBridge.ensurePoolSlot(l)" in rd("CampaignBodies.java"), "campaign spawn takes a TAOV pool slot first (join taov-blank only when none is free)")
     print(("FAIL %d" % len(FAILS)) if FAILS else "PASS campaign threat hud")
     return 1 if FAILS else 0
 
