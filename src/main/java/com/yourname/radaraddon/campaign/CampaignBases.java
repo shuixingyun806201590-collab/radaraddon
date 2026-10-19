@@ -68,10 +68,12 @@ public final class CampaignBases {
                 double speed=velocity.lengthSqr();if(speed<1e-6)continue;double eta=radar.pos.subtract(pos).dot(velocity)/speed;if(eta<=0||eta>600||eta>=soonest||pos.add(velocity.scale(eta)).distanceToSqr(radar.pos)>600*600)continue;if(!CampaignCombat.canDetectMissile(l,radar,e))continue;incoming=e.getUUID();soonest=eta;
             }
             // Missiles lock VS vehicles only, never a person; a launch at one waits until the lock has shown on its RWR for LOCK_LEAD (user 10-19).
-            if(incoming==null&&active<2&&fireReady(d,n,n.lockShip,LOCK_LEAD))ship=n.lockShip;
+            // Shoot-look-shoot: one round at a vehicle per SALVO_GAP for the whole node (PAC-2 and PAC-3 used to launch on the same tick).
+            if(incoming==null&&active<2&&d.clock-n.lastSalvo>=SALVO_GAP&&fireReady(d,n,n.lockShip,LOCK_LEAD))ship=n.lockShip;
             if(ship==0&&incoming==null)continue;
             Projectile arrow=FleetLaunch.create(l,kind==CampaignKind.PAC3?FleetRound.PAC3_MSE:FleetRound.PAC2);if(arrow==null)continue;
             arrow.getPersistentData().putLong("CampaignSource",launcher.contact);arrow.getPersistentData().putLong("target_ship",ship);if(incoming!=null)arrow.getPersistentData().putUUID("CampaignIntercept",incoming);
+            if(ship!=0)n.lastSalvo=d.clock;
             launcher.pending=new CompoundTag();arrow.save(launcher.pending);launcher.pendingAt=d.clock;launcher.restartAfter=d.clock+(kind==CampaignKind.PAC3?FleetLauncherKind.PATRIOT_PAC3_MSE:FleetLauncherKind.PATRIOT_PAC2).openTicks;
             BlockPos root=BlockPos.containing(launcher.pos);
             // The launcher animation only runs where block entities tick; elsewhere (border chunks, unplaced node) the launch is logical.
@@ -89,6 +91,7 @@ public final class CampaignBases {
         long ship=n.lockShip;Vec3 aim=track(l,d,n,ship);if(aim==null)return;double range=d.config.get("asm_range");
         for(CampaignUnit u:d.units.values()){
             if(u.node!=n.id||u.kind!=CampaignKind.ASM||!u.alive()||u.ammo<=0||d.clock<u.restartAfter)continue;
+            if(d.clock-n.lastSalvo<SALVO_GAP)break; // the two launchers alternate instead of launching together
             if(u.pos.distanceToSqr(aim)>range*range)continue;
             if(CampaignCombat.shots(l).stream().anyMatch(s->s.source==u.contact&&!s.ended))continue;
             Projectile arrow=FleetLaunch.create(l,FleetRound.ONIKS);if(arrow==null)continue;
@@ -99,7 +102,7 @@ public final class CampaignBases {
             arrow.getPersistentData().putLong("CampaignSource",u.contact);arrow.getPersistentData().putLong("target_ship",ship);
             if(!CampaignCombat.adopt(l,arrow)){u.restartAfter=d.clock+40;continue;}
             CampaignCombat.seedTrack(l,arrow.getUUID(),aim,d.clock);
-            u.ammo=Math.max(0,u.ammo-1);u.restartAfter=d.clock+ASM_GAP;n.fireWhy="已发射";d.setDirty();
+            u.ammo=Math.max(0,u.ammo-1);u.restartAfter=d.clock+ASM_GAP;n.lastSalvo=d.clock;n.fireWhy="已发射";d.setDirty();
             com.yourname.radaraddon.munitions.WeaponSpectacle.broadcast(l,u.pos.x,u.pos.y+ASM_STRUCTURE_TOP,u.pos.z,com.yourname.radaraddon.munitions.WeaponSpectacle.SMALL,2f);
         }
     }
@@ -114,6 +117,8 @@ public final class CampaignBases {
     public static boolean fireReady(CampaignSavedData d,CampaignNode n,long ship,long lead){return ship!=0&&n.lockShip==ship&&n.lockSince>=0&&d.clock-n.lockSince>=lead;}
     /** 岸舰没有 PAC 的开盖延迟：多等一个节点 tick，保证目标 RWR 至少亮满 5 秒（ESM 采样 5–20 tick）。 */
     static final long COASTAL_LEAD=LOCK_LEAD+20;
+    /** 同节点对载具两次发射的最小间隔（tick）。 */
+    static final long SALVO_GAP=60;
     /** 本节点武器包线：岸舰 = 任一发射车 asm_range 内且目标在水面/地面；防空 = 任一 PAC 发射架 threat_pac 内。 */
     static boolean inEnvelope(ServerLevel l,CampaignSavedData d,CampaignNode n,ServerPlayer p,Vec3 pp){
         if(CampaignIntel.playerShip(p)==0)return false;

@@ -17,6 +17,8 @@ public final class CampaignNode {
     public long lockShip,lockSince=-1;public String fireWhy="";
     /** 落位整轮失败后下次再试的时刻（不存档）。 */
     public long seatRetryAt;
+    /** 上一次对载具发射的时刻（不存档）：同一节点的两个发射架错开发射，不再同时出弹在目标处连环殉爆。 */
+    public long lastSalvo=-100000;
     /** 连续落位失败轮数（不存档）：到 CampaignBases.SEAT_GIVE_UP 换址。 */
     public int seatFails;
     /** 节点类型（用户 10-19）：PAC 防空 / RADAR 雷达站 / STRIKE 打击节点（战役绑定的空袭战区）。旧档默认 PAC。 */

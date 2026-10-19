@@ -15,11 +15,25 @@ import java.util.*;
 public final class CampaignBodies {
     private CampaignBodies(){}
     /** A unit whose ship cannot be found for this long returns to the virtual layer. */
-    static final long MISSING_TICKS=200;
+    static final long MISSING_TICKS=200,PRESENCE_GIVE_UP=6000;
     /** No virtualization within this many ticks of the last hit. */
     static final long QUIET_TICKS=200;
     /** Campaign hulls are never snapshotted; every materialization spawns from the TAOV template. Kept for FullShipIO's guard. */
     public static boolean snapshotAllowed(){return false;}
+    /** Hulls the campaign itself is removing right now (TAOV pool discard allowed for them). */
+    static final Set<Long> TEARDOWN=java.util.concurrent.ConcurrentHashMap.newKeySet();
+    /**
+     * Called from TAOV's AIPool.discard (mixin): a live campaign hull is not TAOV's to recycle (out-of-range / no-player / battle bookkeeping
+     * returned freshly spawned fighters to the pool under the ground). Allowed: the campaign's own teardown, a dead unit, a hull hit within QUIET_TICKS (shot down).
+     */
+    public static boolean blocksPoolDiscard(long id){
+        var server=net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();if(server==null)return false;ServerLevel l=server.overworld();
+        if(l==null||!CampaignRuntime.enabled(l)||TEARDOWN.contains(id))return false;
+        CampaignUnit u=CampaignRuntime.unit(l,id);var d=CampaignSavedData.get(l);
+        if(u==null||!u.alive()||!u.kind.mobile()||u.representation.equals("VIRTUAL")||u.representation.equals("DEMATERIALIZING")||d.clock-u.lastHit<=QUIET_TICKS)return false;
+        if(!"taov_discard_blocked".equals(u.diagnostic)){u.diagnostic="taov_discard_blocked";com.yourname.radaraddon.RadarAddonMod.LOGGER.info("Campaign unit {}: TAOV pool discard of hull {} blocked (campaign-owned)",u.id,id);}
+        return true;
+    }
     public static boolean member(ServerLevel l,long ship){return ship>0&&CampaignRuntime.unit(l,ship)!=null;}
     public static boolean permits(ServerLevel l,long ship,long target){
         CampaignUnit u=CampaignRuntime.unit(l,ship);if(u==null)return true;
@@ -79,8 +93,16 @@ public final class CampaignBodies {
         }
         // Spawn order: priority (attacking bombers, raids), then the unit nearest to a player. A unit that fails backs off on its own,
         // so one hull that can never spawn (blocked volume, missing blueprint) no longer takes the single spawn slot forever.
-        if(d.clock<d.nextSpawn||live>=d.config.get("live_limit"))return;
         candidates.sort(Comparator.comparingInt(CampaignBodies::slotPriority).thenComparingDouble(u->CampaignRuntime.near(l,u.pos)));
+        d.spawnWhy=candidates.isEmpty()?"":d.clock<d.nextSpawn?"间隔中":live>=d.config.get("live_limit")?"实体上限 "+live+"/"+(int)d.config.get("live_limit"):"";
+        // Slots full but a unit waits near a player: free the slot of the live unit farthest from every player (beyond `materialize`),
+        // instead of waiting out its virtualize delay (units flying home or left behind used to hold all slots).
+        if(!candidates.isEmpty()&&live>=d.config.get("live_limit")){
+            CampaignUnit far=d.units.values().stream().filter(x->x.alive()&&x.kind.mobile()&&x.live()&&d.clock-x.lastHit>=QUIET_TICKS&&CampaignRuntime.near(l,x.pos)>d.config.get("materialize"))
+                .max(Comparator.comparingDouble(x->CampaignRuntime.near(l,x.pos))).orElse(null);
+            if(far!=null&&virtualize(l,d,far))live--;
+        }
+        if(d.clock<d.nextSpawn||live>=d.config.get("live_limit"))return;
         int tries=0;
         for(CampaignUnit u:candidates){if(tries++>=3)break;
             // Spawned (live, or awaiting its ack) uses the slot.
@@ -108,7 +130,8 @@ public final class CampaignBodies {
     private static boolean missing(ServerLevel l,CampaignSavedData d,CampaignUnit u){
         if(u.missingSince<0||u.missingSince>d.clock){u.missingSince=d.clock;u.diagnostic=u.shipId>0?"ship_missing":"spawn_unconfirmed";return false;}
         if(d.clock-u.missingSince<MISSING_TICKS)return false;
-        if(u.shipId>0&&VS2ShipOps.shipPresence(l.getServer(),u.shipId)!=ShipPresence.ABSENT){u.diagnostic="ship_presence_unconfirmed";return false;}
+        // A hull VS still lists but nobody can fetch must not hold a live slot forever: give up after 5 minutes.
+        if(u.shipId>0&&VS2ShipOps.shipPresence(l.getServer(),u.shipId)!=ShipPresence.ABSENT&&d.clock-u.missingSince<PRESENCE_GIVE_UP){u.diagnostic="ship_presence_unconfirmed";return false;}
         // A hull that vanished right after being hit (TAOV's own crash/discard, another mod) was shot down: it must not come back at full health.
         if(u.shipId>0&&d.clock-u.lastHit<=QUIET_TICKS+MISSING_TICKS){com.yourname.radaraddon.RadarAddonMod.LOGGER.info("Campaign unit {} hull vanished after a hit; counted as destroyed",u.id);CampaignCombat.damage(l,u,u.hp,null);return true;}
         com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("Campaign unit {} lost ship {} while {}; returning to virtual",u.id,u.shipId,u.representation);
@@ -127,7 +150,7 @@ public final class CampaignBodies {
         if(u.shipId==0)for(Object candidate:VsPhysics.allShips(l))if(candidate instanceof org.valkyrienskies.core.api.ships.ServerShip vs&&matches(vs,u))hulls.add(candidate);
         for(Object ship:hulls)if(com.yourname.radaraddon.blueprint.BlueprintIO.hasPlayerOnShip(l,ship))return "occupied_ship";
         if(bound!=null)CampaignShipState.capture(l,bound,u);
-        for(Object ship:hulls){long id=VsPhysics.shipId(ship);AiCombatMass.discardAi(l,id);VS2ShipOps.deleteShipById(l,id);if(VsPhysics.shipById(l,id)!=null)return "teardown_pending";}
+        for(Object ship:hulls){long id=VsPhysics.shipId(ship);TEARDOWN.add(id);try{AiCombatMass.discardAi(l,id);VS2ShipOps.deleteShipById(l,id);}finally{TEARDOWN.remove(id);}if(VsPhysics.shipById(l,id)!=null)return "teardown_pending";}
         com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("Campaign unit {} reconciled by admin (ship {}, was {})",u.id,u.shipId,u.representation);
         revert(l,d,u);return "";
     }

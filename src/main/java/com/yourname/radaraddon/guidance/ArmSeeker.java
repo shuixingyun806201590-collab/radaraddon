@@ -118,6 +118,8 @@ public final class ArmSeeker {
 
         for (RadiatingEmitterEntry e : RadiatingEmitterIndex.all(sl).values()) {
             if (e.shipId() != 0L && e.shipId() == launch) continue;
+            // A destroyed or silent emitter left in the index is not a target (ARMs kept diving on the wreck of the same radar).
+            if (!EmitterWatch.isRadiating(sl, e.pos())) continue;
 
             Vec3 wp = RadiatingEmitterIndex.worldPos(sl, e.pos());
             Vec3 to = wp.subtract(pos);
@@ -148,6 +150,7 @@ public final class ArmSeeker {
         double cosMin = Math.cos(Math.toRadians(halfConeDeg));
         for (RadiatingEmitterEntry e : RadiatingEmitterIndex.all(sl).values()) {
             if (e.shipId() != shipId) continue;
+            if (!EmitterWatch.isRadiating(sl, e.pos())) continue;
             Vec3 wp = RadiatingEmitterIndex.worldPos(sl, e.pos());
             Vec3 to = wp.subtract(pos);
             double dSq = to.lengthSqr();

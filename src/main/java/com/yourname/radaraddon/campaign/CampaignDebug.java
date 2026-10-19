@@ -35,7 +35,9 @@ public final class CampaignDebug {
         line(s,"部件 "+ammo.toString().trim());
         line(s,"战斗 "+(n.battleStart<0?"未开战":"已开战 "+(d.clock-n.battleStart)/20+" 秒，增援 "+n.dispatched+"/"+Math.max(0,n.reinforcementBudget))+" · 预备队 "+n.reserve);
         CampaignUnit near=d.units.values().stream().filter(u->u.alive()&&u.kind.mobile()).min(Comparator.comparingDouble(u->u.pos.distanceToSqr(pos))).orElse(null);
-        if(near!=null)line(s,"最近敌机/舰 "+near.kind+" "+near.representation+" 距离 "+(int)near.pos.distanceTo(pos)+" 格 任务 "+near.task+(near.diagnostic.isEmpty()?"":" 诊断 "+near.diagnostic)+"（"+(int)d.config.get("materialize")+" 格内刷成真 VS 载具）");
+        if(near!=null){long live=d.units.values().stream().filter(u->u.alive()&&u.kind.mobile()&&!u.representation.equals("VIRTUAL")).count();
+            line(s,"最近敌机/舰 #"+near.contact+" "+near.kind+" "+near.representation+" 距离 "+(int)near.pos.distanceTo(pos)+" 格 任务 "+near.task+(near.diagnostic.isEmpty()?"":" 诊断 "+near.diagnostic)+"（"+(int)d.config.get("materialize")+" 格内刷成真 VS 载具）");
+            line(s,"实体化 "+live+"/"+(int)d.config.get("live_limit")+(d.spawnWhy.isEmpty()?"":" · 等待："+d.spawnWhy)+(near.spawnFails>0?" · 该单位失败 "+near.spawnFails+" 次，"+Math.max(0,(near.spawnRetryAt-d.clock)/20)+" 秒后重试（"+near.diagnostic+"）":""));}
         // Fire control per weapon type: the nearest PAC and coastal battery, why they are (not) shooting.
         for(String type:new String[]{"PAC","COASTAL"}){
             CampaignNode f=d.nodes.values().stream().filter(x->x.type.equals(type)&&!x.disabled).min(Comparator.comparingDouble(x->x.pos.distanceToSqr(pos))).orElse(null);

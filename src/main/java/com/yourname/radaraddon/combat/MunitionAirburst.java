@@ -103,6 +103,8 @@ public final class MunitionAirburst {
                                    @Nullable Entity exploder, Set<UUID> seen) {
         if (!canBeStruck(e)) return;
         if (exploder != null && (exploder == e || exploder.getUUID().equals(e.getUUID()))) return;
+        // A campaign round's burst never sets off the campaign's own rounds nearby (a PAC salvo converging on one target chain-exploded).
+        if (exploder != null && exploder.getPersistentData().getLong("CampaignSource") != 0 && e.getPersistentData().getLong("CampaignSource") != 0) return;
         if (!seen.add(e.getUUID())) return;
         double dist = e.position().distanceTo(epicenter);
         if (dist > reach) return;

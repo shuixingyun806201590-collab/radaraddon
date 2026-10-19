@@ -25,8 +25,21 @@ public abstract class MixinAIPoolArenaKeep {
     @Unique
     private static Method radarArena$sideOf;
 
+    @Unique
+    private static boolean radarCampaign$resolved;
+    @Unique
+    private static Method radarCampaign$blocks;
+
     @Inject(method = "discard", at = @At("HEAD"), cancellable = true, remap = false)
     private void radar$blockArenaDiscard(long id, CallbackInfo ci) {
+        // Live campaign hulls belong to the campaign (it spawns them 1800 blocks out; TAOV pooled them right away, "back underground").
+        try {
+            if (!radarCampaign$resolved) {
+                radarCampaign$resolved = true;
+                radarCampaign$blocks = Class.forName("com.yourname.radaraddon.campaign.CampaignBodies", true, radarArena$cl()).getMethod("blocksPoolDiscard", long.class);
+            }
+            if (radarCampaign$blocks != null && Boolean.TRUE.equals(radarCampaign$blocks.invoke(null, id))) { ci.cancel(); return; }
+        } catch (Throwable ignored) {}
         try {
             radarArena$bind();
             if (radarArena$isActive == null || radarArena$sideOf == null) return;

@@ -12,6 +12,8 @@ public final class CampaignSavedData extends SavedData {
     /** New worlds start disabled; an administrator opts in with /campaign enable. Saved worlds keep their stored flag. */
     public boolean enabled=false,paused,initialized;
     public long clock,nextId=1,nextSpawn;
+    /** /campaign debug：实体化为什么在等（不存档）。 */
+    public transient String spawnWhy="";
     /** 敌方学到的反辐射容忍度：雷达在辐射中被 ARM 打中一次就减 1（下限 0），见 CampaignEmcon。 */
     public int armTolerance=CampaignEmcon.TOLERANCE_START;
     /** 基地空袭开关/提案/计划（CampaignRaids）。 */
