@@ -31,6 +31,14 @@ public final class IrSeekerLogic {
     public static double weight(IrHeatSource h,IrSeekerSpec spec){return h.decoy()?h.apparent*(1-spec.ccm):h.apparent;}
 
     public static IrSeekerStep step(IrSeekerState s,IrSeekerSpec spec,Vec3 missilePos,Vec3 body,List<IrHeatSource> candidates,int dtTicks){
+        return step(s,spec,missilePos,body,candidates,dtTicks,null);
+    }
+
+    /**
+     * @param cage 未锁定时光轴回到的方向：null = 弹体/挂架正前方；雷达/HUD 提示或双模弹中制导时为提示方向
+     *             （提示只决定往哪看，锁不锁仍看热点）。必须在偏转角内，否则按正前方。
+     */
+    public static IrSeekerStep step(IrSeekerState s,IrSeekerSpec spec,Vec3 missilePos,Vec3 body,List<IrHeatSource> candidates,int dtTicks,Vec3 cage){
         Vec3 nose=body==null||body.lengthSqr()<1e-9?(s.axis==null?new Vec3(0,0,1):s.axis):body.normalize();
         if(s.axis==null)s.axis=nose;
         int dt=Math.max(1,dtTicks);
@@ -56,8 +64,9 @@ public final class IrSeekerLogic {
             s.key=primary==null?"":primary.key;
             return new IrSeekerStep(IrSeekerStep.TRACK,centroid,range/wSum,vel.scale(1/wSum),primary);
         }
-        // Search: caged back toward the nose, lock the hottest source above threshold inside the search window.
-        s.axis=rotateToward(s.axis,nose,spec.trackRateDegPerTick*dt);
+        // Search: caged back toward the nose (or slaved to a cue), lock the hottest source above threshold inside the search window.
+        Vec3 home=cage!=null&&cage.lengthSqr()>1e-9&&angleDeg(nose,cage)<=spec.gimbalDeg?cage.normalize():nose;
+        s.axis=rotateToward(s.axis,home,spec.trackRateDegPerTick*dt);
         IrHeatSource pick=null;double best=0;
         for(IrHeatSource h:candidates){
             Vec3 to=h.pos.subtract(missilePos);if(to.lengthSqr()<1e-6)continue;

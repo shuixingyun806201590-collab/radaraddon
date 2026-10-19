@@ -131,7 +131,9 @@ public final class RadarDiagCommands {
 
     private static int irDump(CommandSourceStack source) {
         String text = com.yourname.radaraddon.guidance.aam.IrShotTrace.dump();
-        source.sendSuccess(() -> Component.literal(text.isEmpty() ? "§e没有红外追踪" : text), false);
+        // IR-R2: scan budget counters (scans / deferred by budget) so lag reports can be checked against the seeker load.
+        String stats = com.yourname.radaraddon.guidance.ir.IrScanBudget.stats();
+        source.sendSuccess(() -> Component.literal((text.isEmpty() ? "§e没有红外追踪" : text) + "\n§7" + stats), false);
         return 1;
     }
 }

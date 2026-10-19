@@ -30,7 +30,8 @@ import java.util.UUID;
  * 不读 target_ship，不进 MissileGuidanceSystem 雷达航迹；引信对导引头当前主热源（非诱饵）结算。AI 与玩家同一规则。
  */
 public final class IrSeekerFlight {
-    public static final String NBT_OWNED="radaraddon_irs_owned",NBT_CUE_SHIP="radaraddon_irs_cue_ship",NBT_CUE_ENTITY="radaraddon_irs_cue_ent";
+    public static final String NBT_OWNED="radaraddon_irs_owned",NBT_CUE_SHIP="radaraddon_irs_cue_ship",NBT_CUE_ENTITY="radaraddon_irs_cue_ent",
+            NBT_CUE_CONTACT="radaraddon_irs_cue_cmp",NBT_CUE_POS="radaraddon_irs_cue_p",NBT_CUE_KEY="radaraddon_irs_cue_key";
     public static final int STEP_TICKS=2;
     /** 离轨前不转向（与面包推力爬升段一致）。 */
     public static final int RAIL_TICKS=3;
@@ -39,7 +40,8 @@ public final class IrSeekerFlight {
     public static boolean owns(Entity e){
         if(e==null||e.level().isClientSide())return false;
         if(com.yourname.radaraddon.eo.OpticalWeaponService.owns(e))return false;
-        return AamKind.fromEntity(e)==AamKind.IR_FOX2;
+        AamKind k=AamKind.fromEntity(e);
+        return k==AamKind.IR_FOX2||k==AamKind.AA_IR_RADAR; // 双模弹也由红外导引头决定锁定（IR-R2），雷达只做中制导
     }
 
     /** 发射捕获（HUD/红石/AI/火控/单兵）→ 只记下初始指向用的热源，不写 target_ship。 */
@@ -51,6 +53,23 @@ public final class IrSeekerFlight {
         com.yourname.radaraddon.BreadMissileVsSafety.rememberLaunchContext(e);
     }
 
+    /** 发射前导引头捕获的任意热源（船/生物/战役单位/干扰弹位置）→ 初始指向。 */
+    public static void cue(Entity e,IrCue c){
+        if(e==null)return;
+        if(c==null){cue(e,0L);return;}
+        CompoundTag t=e.getPersistentData();
+        switch(c.kind){
+            case IrHeatSource.SHIP->t.putLong(NBT_CUE_SHIP,c.shipId);
+            case IrHeatSource.LIVING->{if(c.entity!=null)t.putString(NBT_CUE_ENTITY,c.entity.toString());}
+            case IrHeatSource.CAMPAIGN->t.putLong(NBT_CUE_CONTACT,c.contact);
+            default->{}
+        }
+        c.save(t,NBT_CUE_POS);t.putString(NBT_CUE_KEY,c.key());
+        cue(e,c.shipOrZero());
+    }
+    /** 交接回执：这发弹是否已带上这条提示。 */
+    public static boolean hasCue(Entity e,IrCue c){return e!=null&&c!=null&&c.key().equals(e.getPersistentData().getString(NBT_CUE_KEY));}
+
     /** trail 每 tick 调用；返回 true 表示本弹由红外导引头接管（调用方不要再走旧制导）。 */
     public static boolean tick(ServerLevel l,Entity m){
         if(!owns(m)||!VS2ReflectionHelper.isLiveMinecraftLevel(l))return false;
@@ -60,17 +79,23 @@ public final class IrSeekerFlight {
             if(t.getLong(NBT_CUE_SHIP)==0)t.putLong(NBT_CUE_SHIP,t.getLong("target_ship")!=0?t.getLong("target_ship"):t.getLong("ai_target_ship"));
             t.remove("target_ship");t.remove("ai_target_ship");}
         if(AamDropSafe.inFreefall(m)||AamDropSafe.isDud(m)||m.tickCount<RAIL_TICKS)return true;
-        IrSeekerSpec spec=IrSeekerSpec.forAirframe(m.getClass().getName(),t.getBoolean("radaraddon_manpads"));
+        AamKind kind=AamKind.fromEntity(m);
+        IrSeekerSpec spec=IrSeekerSpec.forMissile(kind,m.getClass().getName(),t.getBoolean("radaraddon_manpads"));
         IrSeekerState s=IrSeekerStore.load(t);
         Vec3 pos=MunitionKinematics.worldPos(m),vel=MunitionKinematics.worldDelta(m);
         Vec3 body=vel.lengthSqr()>1e-8?vel.normalize():AamDropSafe.getLaunchDir(m);
         if(s.axis==null)IrSeekerLogic.cue(s,spec,pos,body,cuePos(l,t));
         long now=l.getGameTime();
-        if(s.lastStep==Long.MIN_VALUE||now-s.lastStep>=STEP_TICKS){
-            int dt=s.lastStep==Long.MIN_VALUE?STEP_TICKS:(int)Math.min(20,now-s.lastStep);
+        // Dual-mode midcourse: while the own fire-control radar still illuminates the cue ship and the IR seeker has nothing,
+        // the radar track only points the seeker (and the missile); it never becomes the lock.
+        Vec3 midcourse=kind==AamKind.AA_IR_RADAR&&!s.locked?radarMidcourse(l,t):null;
+        // Budgeted + staggered: first sample immediately, then every STEP_TICKS on this missile's phase; over budget = reuse last result.
+        boolean first=s.lastStep==Long.MIN_VALUE;
+        if(first||(now-s.lastStep>=STEP_TICKS&&(IrScanBudget.due(now,m.getUUID(),STEP_TICKS)||now-s.lastStep>STEP_TICKS))&&IrScanBudget.tryAcquire(l)){
+            int dt=first?STEP_TICKS:(int)Math.min(20,now-s.lastStep);
             double half=s.locked?spec.gateHalfDeg:spec.searchHalfDeg;
             List<IrHeatSource> seen=IrSceneScan.scan(l,m,pos,s.axis==null?body:s.axis,half+spec.trackRateDegPerTick*dt,spec);
-            IrSeekerStep step=IrSeekerLogic.step(s,spec,pos,body,seen,dt);
+            IrSeekerStep step=IrSeekerLogic.step(s,spec,pos,body,seen,dt,midcourse==null?null:midcourse.subtract(pos));
             s.outcome=step.outcome;s.aimDir=step.aimDir;s.aimRange=step.range;s.aimVel=step.aimVel;s.lastStep=now;
             if(step.outcome==IrSeekerStep.TRACK&&step.primary!=null&&!step.primary.decoy()){
                 if(fuze(l,m,s,step.primary,pos,spec)){IrSeekerStore.save(t,s);return true;}
@@ -79,6 +104,7 @@ public final class IrSeekerFlight {
         campaignContact(l,m,pos,vel);
         if(!m.isAlive()){return true;}
         if(s.outcome==IrSeekerStep.TRACK&&s.aimRange>0)steer(l,m,pos,vel,pos.add(s.aimDir.scale(s.aimRange)).add(s.aimVel.scale((now-s.lastStep)/20.0)),s.aimVel);
+        else if(midcourse!=null)steer(l,m,pos,vel,midcourse,midcourseVel(l,t));
         else FlightPublisher.hold(m);
         IrSeekerStore.save(t,s);return true;
     }
@@ -92,8 +118,19 @@ public final class IrSeekerFlight {
         long ship=t.getLong(NBT_CUE_SHIP);
         if(ship!=0){var c=VsShipCache.get(l,ship);if(c.isPresent())return c.get().pos();}
         String ent=t.getString(NBT_CUE_ENTITY);
-        if(!ent.isEmpty())try{Entity e=l.getEntity(UUID.fromString(ent));if(e!=null)return e.position().add(0,e.getBbHeight()*.5,0);}catch(IllegalArgumentException ignored){}
-        return null;
+        if(!ent.isEmpty())try{Entity e=l.getEntity(UUID.fromString(ent));if(e!=null)return e.position().add(0,e.getBbHeight()*.5,0);}catch(IllegalArgumentException badUuid){t.remove(NBT_CUE_ENTITY);}
+        long contact=t.getLong(NBT_CUE_CONTACT);
+        if(contact!=0){var u=com.yourname.radaraddon.campaign.CampaignRuntime.unit(l,contact);if(u!=null&&u.alive())return u.pos;}
+        IrCue c=IrCue.load(t,NBT_CUE_POS);
+        return c==null?null:c.pos;
+    }
+    /** 双模弹中制导点：本方火控仍在照射提示船时给出该船位置，否则 null。 */
+    private static Vec3 radarMidcourse(ServerLevel l,CompoundTag t){
+        long ship=t.getLong(NBT_CUE_SHIP);if(ship==0||!com.yourname.radaraddon.guidance.aam.AamSeekerLogic.isStillIlluminated(l,ship))return null;
+        var c=VsShipCache.get(l,ship);return c.isPresent()?c.get().pos():null;
+    }
+    private static Vec3 midcourseVel(ServerLevel l,CompoundTag t){
+        var c=VsShipCache.get(l,t.getLong(NBT_CUE_SHIP));return c.isPresent()&&c.get().vel()!=null?c.get().vel():Vec3.ZERO;
     }
 
     private static void steer(ServerLevel l,Entity m,Vec3 pos,Vec3 vel,Vec3 aim,Vec3 aimVelBps){

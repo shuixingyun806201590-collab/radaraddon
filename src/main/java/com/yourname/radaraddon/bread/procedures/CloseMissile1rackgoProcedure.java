@@ -60,7 +60,7 @@ public class CloseMissile1rackgoProcedure {
 				var ir = com.yourname.radaraddon.guidance.aam.IrLaunchCueService.evaluateAutonomous(
 						projectileLevel, rackPos, kind);
 				if (ir.captured()) {
-					com.yourname.radaraddon.airborne.PendingPgBind.begin(null, ir.targetId, ir.shotId);
+					com.yourname.radaraddon.airborne.PendingPgBind.begin(null, ir.targetId, ir.shotId, ir.irCue);
 					ownTx = true;
 					requireBind = true;
 				}

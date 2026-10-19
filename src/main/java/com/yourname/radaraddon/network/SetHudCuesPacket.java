@@ -113,14 +113,19 @@ public class SetHudCuesPacket {
             return;
         }
         boolean permitted = seated || airborne;
-        var result = com.yourname.radaraddon.guidance.aam.IrLaunchCueService.observeDetailed(
-                level, sender, pkt.pos, pkt.rack, pkt.cue, pkt.request,
-                airborne, permitted, slot.kind());
-        int code = result.code;
-        long ship = pkt.request != 0L ? pkt.request : pkt.cue;
-        if (code == com.yourname.radaraddon.guidance.aam.IrCaptureRules.NONE) ship = 0L;
+        // IR-R2: the rack seeker looks for heat itself; pkt.cue (radar lock) only points it, pkt.request is ignored.
+        var view = com.yourname.radaraddon.guidance.aam.IrLaunchCueService.observeView(
+                level, sender, pkt.pos, pkt.rack, pkt.cue, permitted, slot.kind());
+        int code = view.code;
+        long ship = view.cue != null ? view.cue.shipOrZero() : 0L;
         RadarAddonNetwork.sendToClient(sender, new HandoffAckPacket(
-                pkt.pos, ship, code == 0, result.detail, code, pkt.rack, pkt.requestSeq, pkt.sessionEpoch));
+                pkt.pos, ship, view.captured(), view.detail, code, pkt.rack, pkt.requestSeq, pkt.sessionEpoch));
+        // Seeker circle + growl for the HUD operator only, ~10 Hz.
+        if (view.axis != null && (level.getGameTime() & 1L) == 0L) {
+            ExtNetwork.sendToClient(sender, new IrSeekerHudPacket(pkt.rack, pkt.requestSeq, pkt.sessionEpoch,
+                    (float) view.axis.x, (float) view.axis.y, (float) view.axis.z, view.locked,
+                    (int) Math.round(view.signal * 255.0), code));
+        }
     }
 
     /** Before this, a guard failure sent nothing and the HUD sat on "CUE" with no reason. */

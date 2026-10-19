@@ -66,10 +66,9 @@ public final class IrShotTrace {
             for (int i = 0; i < CAP; i++) LINES[i] = null;
             count = 0;
         }
-        IrCueClock.clear();
-        IrCaptureSession.clear();
-        IrLockEpoch.clear();
-        IrLaunchCueService.clearLog();
+        com.yourname.radaraddon.guidance.ir.IrRackSeeker.clear();
+        com.yourname.radaraddon.guidance.ir.IrScanBudget.clear();
+        com.yourname.radaraddon.guidance.ir.IrSceneShips.clear();
     }
 
     @SubscribeEvent

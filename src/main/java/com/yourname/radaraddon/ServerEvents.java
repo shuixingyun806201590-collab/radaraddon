@@ -616,11 +616,6 @@ public class ServerEvents {
         Vec3 impact = ShipAimSelector.resolve(level, missile, shipId, fallback);
         targetVel = ShipAimSelector.pointVelocity(level, missile, shipId, targetVel);
         GuidanceMode mode = GuidanceMode.fromString(missile.getPersistentData().getString("radaraddon_guidance"));
-        // 瞄准坐标始终是当前落点。便携弹的提前量只在转向里算，写进坐标会让导引头去盯提前点。
-        if (com.yourname.radaraddon.guidance.aam.AamKind.fromEntity(missile).isIr()
-                || missile.getPersistentData().getBoolean("radaraddon_manpads")) {
-            mode = GuidanceMode.PURSUIT;
-        }
         Vec3 aim = impact;
         if (mode.usesProNav()) {
             double speedMps = Math.max(missile.getDeltaMovement().length() * 20.0, 30.0);

@@ -20,6 +20,17 @@ public final class IrSeekerSpec {
     /** 单兵防空（尾追为主，抗干扰差）：鞘翅玩家约 120 格可锁。 */
     public static final IrSeekerSpec MANPADS=new IrSeekerSpec(8,3,35,1.2,700,.06,.15,4,.60,8);
 
+    /** 舰载红外/雷达双模防空（portableantiairmissile_2）：作用距离更远、抗干扰更好，雷达只负责中制导把光轴带过去。 */
+    public static final IrSeekerSpec DUAL=new IrSeekerSpec(10,3,45,2.0,2400,.30,.45,6,.25,12);
+
+    /** 按弹种选导引头：双模弹 DUAL，其余按弹体。 */
+    public static IrSeekerSpec forMissile(com.yourname.radaraddon.guidance.aam.AamKind kind,String className,boolean manpads){
+        if(kind==com.yourname.radaraddon.guidance.aam.AamKind.AA_IR_RADAR)return DUAL;
+        return forAirframe(className,manpads);
+    }
+    /** 挂架 13（近距红外）与 16（近距红外二型）发射的都是近距空空弹体，用同一导引头（修 16 号曾按双模 4000 格算的不一致）。 */
+    public static IrSeekerSpec forRack(int rackKind){return AAM;}
+
     public static IrSeekerSpec forAirframe(String className,boolean manpads){
         String n=className==null?"":className.toLowerCase();
         if(manpads||n.contains("portableantiair"))return MANPADS;

@@ -22,16 +22,19 @@ public final class AamFireGate {
         return ackSeq >= acceptedSeq;
     }
 
+    /**
+     * IR-R2：挂架导引头可以锁任何热源（玩家/生物/干扰弹不是船），所以不再要求回执带船号或与客户端选的船一致；
+     * 只认同一会话、同一挂架、新鲜的服务端 CAPTURED。serverShip/lockShip 保留参数仅为兼容。
+     */
     public static boolean irCaptured(int serverCode, long serverShip, long lockShip,
                                      long serverTick, long now,
                                      long serverRack, long currentRack,
                                      int ackSession, int currentSession) {
-        if (serverCode != com.yourname.radaraddon.guidance.aam.IrCaptureRules.CAPTURED || serverShip == 0L) {
+        if (serverCode != com.yourname.radaraddon.guidance.aam.IrCaptureRules.CAPTURED) {
             return false;
         }
         if (ackSession == 0 || ackSession != currentSession) return false;
         if (serverRack == 0L || serverRack != currentRack) return false;
-        if (serverShip != lockShip) return false;
         if (serverTick == Long.MIN_VALUE || now - serverTick > ACK_HOLD_TICKS) return false;
         return true;
     }

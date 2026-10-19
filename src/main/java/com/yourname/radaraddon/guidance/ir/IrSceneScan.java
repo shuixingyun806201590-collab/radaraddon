@@ -31,22 +31,34 @@ public final class IrSceneScan {
     public static final double CLUTTER_ALT=30;
     private IrSceneScan(){}
 
+    /** 在飞导弹：排除发射平台，离轨 60 tick 内排除发射者。 */
     public static List<IrHeatSource> scan(ServerLevel l,Entity missile,Vec3 pos,Vec3 axis,double halfDeg,IrSeekerSpec spec){
-        List<IrHeatSource> out=new ArrayList<>();
         long launch=com.yourname.radaraddon.BreadMissileVsSafety.launchShipId(missile);
-        double cosHalf=Math.cos(Math.toRadians(Math.min(89,halfDeg+1.5)));
-        // VS ships and aircraft
-        for(VsShipCache.CachedShip ship:VsShipCache.queryAround(l,pos,spec.range,-1e9)){
-            if(ship.id()==launch)continue;Vec3 to=ship.pos().subtract(pos);double d=to.length();if(d<1e-3)continue;
-            double allow=Math.toDegrees(Math.atan2(.5*Math.max(ship.dx(),ship.dz()),d));
+        UUID owner=missile.tickCount<60?com.yourname.radaraddon.campaign.CampaignCombat.owner(missile):null;
+        return scan(l,pos,axis,halfDeg,spec,launch,owner);
+    }
+
+    /**
+     * 通用采样（在飞导弹与发射前挂架/单兵导引头共用）。
+     * @param ownShip 本平台船号（不算热源）；@param ownEntity 发射者（不算热源），可为 null
+     */
+    public static List<IrHeatSource> scan(ServerLevel l,Vec3 pos,Vec3 axis,double halfDeg,IrSeekerSpec spec,long ownShip,UUID ownEntity){
+        List<IrHeatSource> out=new ArrayList<>();
+        double cosHalf=Math.cos(Math.toRadians(Math.min(89,halfDeg+1.5))),rangeSq=spec.range*spec.range;
+        // VS ships and aircraft: one shared per-tick snapshot, no per-scan query/sort
+        IrSceneShipsSnap snap=IrSceneShips.get(l);
+        for(int i=0;i<snap.ships.length;i++){
+            VsShipCache.CachedShip ship=snap.ships[i];
+            if(ship.id()==ownShip||ship.id()==0)continue;Vec3 to=ship.pos().subtract(pos);double dSq=to.lengthSqr();if(dSq>rangeSq||dSq<1e-6)continue;
+            double d=Math.sqrt(dSq),allow=Math.toDegrees(Math.atan2(.5*Math.max(ship.dx(),ship.dz()),d));
             if(IrSeekerLogic.angleDeg(axis,to)>halfDeg+allow)continue;
-            double heat=IrSignature.ship(IrHeatIndex.heatOfShip(l,ship.id()),ship.vel(),to,spec.frontAspect);
+            double heat=IrSignature.ship(IrSceneShips.heat(l,snap,i),ship.vel(),to,spec.frontAspect);
             IrHeatSource h=new IrHeatSource(IrHeatSource.SHIP,"ship:"+ship.id(),ship.pos(),ship.vel(),IrSignature.apparent(heat,d));h.shipId=ship.id();out.add(h);
         }
-        // Players and mobs (players aboard a VS ship are inside that ship's signature)
+        // Players and mobs (players aboard a VS ship are inside that ship's signature); box bounded to the cone
         double lr=Math.min(LIVING_RANGE,spec.range);Vec3 far=pos.add(axis.scale(lr));double pad=lr*Math.tan(Math.toRadians(Math.min(60,halfDeg)))+4;
         AABB box=new AABB(pos,far).inflate(pad);
-        UUID owner=missile.tickCount<60?com.yourname.radaraddon.campaign.CampaignCombat.owner(missile):null;
+        UUID owner=ownEntity;
         for(LivingEntity e:l.getEntitiesOfClass(LivingEntity.class,box,e->e.isAlive()&&!e.isSpectator())){
             if(owner!=null&&owner.equals(e.getUUID()))continue;
             if(com.yourname.radaraddon.vs2.VsPhysics.shipAt(l,e.blockPosition())!=null)continue;

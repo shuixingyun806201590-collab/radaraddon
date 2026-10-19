@@ -25,8 +25,13 @@ def main():
     try:
         (tmp / "net/minecraft/world/phys").mkdir(parents=True)
         (tmp / "net/minecraft/world/phys/Vec3.java").write_text(VEC3)
+        # IR-R2: IrSeekerSpec picks the dual-mode seeker by AamKind
+        (tmp / "com/yourname/radaraddon/guidance/aam").mkdir(parents=True)
+        (tmp / "com/yourname/radaraddon/guidance/aam/AamKind.java").write_text(
+            "package com.yourname.radaraddon.guidance.aam; public enum AamKind { NONE, IR_FOX2, AA_IR_RADAR, VLS_SAM, SARH_FOX1, ARH_FOX3_MED, ARH_FOX3_FAR }")
         files = [str(IR / n) for n in ("IrSeekerLogic.java", "IrSignature.java", "IrSeekerSpec.java", "IrHeatSource.java", "IrSeekerState.java", "IrSeekerStep.java")]
-        files += [str(tmp / "net/minecraft/world/phys/Vec3.java"), str(ROOT / "tools/ai/ir-tests/IrSeekerChecks.java")]
+        files += [str(tmp / "net/minecraft/world/phys/Vec3.java"), str(tmp / "com/yourname/radaraddon/guidance/aam/AamKind.java"),
+                  str(ROOT / "tools/ai/ir-tests/IrSeekerChecks.java")]
         r = subprocess.run(["javac", "-encoding", "UTF-8", "-d", str(tmp / "out")] + files, capture_output=True, text=True)
         if r.returncode != 0:
             print(r.stdout + r.stderr); check(False, "seeker classes compile"); return 1
@@ -40,7 +45,7 @@ def main():
     check("boolean aiLock" not in mgs, "AI IR missiles no longer ignore LOST")
     check("IrSeekerFlight.tick(sl, immediatesourceentity)" in (SRC / "bread/procedures/CloseMissile1trailProcedure.java").read_text(encoding="utf-8")
           and "LOCKON_2" not in (SRC / "bread/procedures/CloseMissile1trailProcedure.java").read_text(encoding="utf-8"), "close missile trail: seeker only, no living-target lock/warning")
-    check("kind == AamKind.IR_FOX2 && world instanceof ServerLevel irLevel" in (SRC / "bread/procedures/AntiairmissiletrailProcedure.java").read_text(encoding="utf-8"), "ship AA / MANPADS IR go through the seeker")
+    check("IrSeekerFlight.tick(irLevel, missile)" in (SRC / "bread/procedures/AntiairmissiletrailProcedure.java").read_text(encoding="utf-8"), "ship AA / MANPADS IR go through the seeker")
     check("IrSeekerFlight.owns(missile)) return; // 红外导引头不吃目标坐标" in (SRC / "ServerEvents.java").read_text(encoding="utf-8"), "ServerEvents stops writing aim coordinates for IR")
     check("!com.yourname.radaraddon.guidance.ir.IrSeekerFlight.owns(e)" in (SRC / "campaign/CampaignCombat.java").read_text(encoding="utf-8"), "campaign no longer converts IR missiles into radar-style logical shots")
     asl = (SRC / "guidance/aam/AamSeekerLogic.java").read_text(encoding="utf-8")

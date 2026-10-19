@@ -166,7 +166,7 @@ public class AirborneRackFirePacket {
                 targetId = pkt.seekerShipId;
             }
             boolean gpsCoordOk = fcr != null && fcr.hasGps() && gpsShip == 0L && gpsCapable;
-            if (targetId == 0L && !isArm && !isAa && !isRocket && !isDecoy && !isOptical && !isDumb && !gpsCoordOk) {
+            if (targetId == 0L && !irAam && !isArm && !isAa && !isRocket && !isDecoy && !isOptical && !isDumb && !gpsCoordOk) {
                 player.displayClientMessage(Component.literal("§c请先锁定目标"), true);
                 return;
             }
@@ -194,8 +194,13 @@ public class AirborneRackFirePacket {
             } else if (gpsCoordOk) {
                 pendingAim = fcr.resolveAim(sl);
             }
-            com.yourname.radaraddon.airborne.PendingPgBind.begin(pendingAim, pendingShip,
-                    ir != null ? ir.shotId : 0L);
+            if (irAam && ir != null) {
+                // 红外：导引头捕获的热源（可以是玩家/生物/干扰弹）当初始指向，不带坐标
+                com.yourname.radaraddon.airborne.PendingPgBind.begin(null, ir.targetId, ir.shotId, ir.irCue);
+            } else {
+                com.yourname.radaraddon.airborne.PendingPgBind.begin(pendingAim, pendingShip,
+                        ir != null ? ir.shotId : 0L);
+            }
             boolean ok;
             try {
                 if (LaserPodRackScan.isOrdinanceKind(hit.kind()) && pendingShip != 0L) {

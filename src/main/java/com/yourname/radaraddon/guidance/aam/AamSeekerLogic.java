@@ -17,11 +17,11 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * 空空导引头：FOV、半主动照射、红外/太阳、递减诱饵叠、窄陷波、ECM、数据链质量。
+ * 雷达空空导引头：FOV、半主动照射、箔条诱饵叠、窄陷波、ECM、数据链质量。
+ * 红外弹由 guidance/ir 导引头负责（IR-R1/R2）；{@link #sunDirection} 仍供其使用。
  */
 public final class AamSeekerLogic {
 
-    public static final double SUN_SEDUCE_CHANCE = 0.25;
     /** 窄陷波：闭合速度上限（块/tick） */
     public static final double NOTCH_CLOSING_MAX = 0.55;
     /** 窄陷波：速度与视线夹角须在 90°±此值内 */
@@ -112,7 +112,6 @@ public final class AamSeekerLogic {
 
         // pitbull：半主动全程；主动需距离+齐射延迟
         boolean pitbull = profile.requiresIllumination()
-                || profile.isIr()
                 || (staggerOk && (dist <= profile.pitbullRange() + searchInflate * 0.5 || phase.forceTerminal()));
 
         if (!pitbull && arh) {
@@ -121,7 +120,7 @@ public final class AamSeekerLogic {
             return datalink ? AamSeekerResult.ok() : AamSeekerResult.okInertial(searchInflate);
         }
 
-        if (dist > profile.seekerRange() + searchInflate && pitbull && !profile.isIr()) {
+        if (dist > profile.seekerRange() + searchInflate && pitbull) {
             return AamSeekerResult.lost();
         }
 
@@ -136,10 +135,7 @@ public final class AamSeekerLogic {
                 if (ang > halfCone) {
                     int out = missile.getPersistentData().getInt("aam_out_cone") + 1;
                     missile.getPersistentData().putInt("aam_out_cone", out);
-                    // 红外尾追：视场暂时出锥不脱锁，继续跟当前位置。
-                    if (profile.isIr()) {
-                        missile.getPersistentData().putInt("aam_out_cone", 0);
-                    } else if (shipAa) {
+                    if (shipAa) {
                         if (out > profile.memoryLostTicks()) return AamSeekerResult.lost();
                     } else {
                         // 雷达弹（SARH/ARH）：锥外不硬丢锁。
@@ -153,7 +149,7 @@ public final class AamSeekerLogic {
                     missile.getPersistentData().putInt("aam_out_cone", 0);
                 }
             }
-            if (profile.isRadar() && !profile.isIr()) {
+            if (profile.isRadar()) {
                 com.yourname.radaraddon.guidance.MissileSeekerRuntime rt =
                         com.yourname.radaraddon.guidance.MissileSeekerRuntime.get(missile.getUUID());
                 boolean coast = SeekerBrain.enabled() && !rt.inFov
@@ -167,43 +163,13 @@ public final class AamSeekerLogic {
                     }
                 }
             }
-            if (profile.isIr() && !com.yourname.radaraddon.radar.SensorScanOps.irClear(level, pos, targetPos)) {
-                return AamSeekerResult.okInertial(Math.max(searchInflate, 18.0));
-            }
         }
 
         if (profile.requiresIllumination() && !illuminated) {
             return AamSeekerResult.lost();
         }
 
-        // 红外通道（含双模弹的红外半段）不读雷达散射截面。雷达半段仍走照射雷达的回波圈。
-        if (profile.isIr() && pitbull) {
-            double liveHalf = IrUncage.liveHalfCone(missile, profile);
-            Vec3 sunDir = sunDirection(level);
-            boolean sunRoll = level.getGameTime() % 20L == 0L;
-            if (sunRoll && sunDir != null && inCone(dir, sunDir, 4.0)) {
-                if (level.random.nextDouble() < SUN_SEDUCE_CHANCE) {
-                    return AamSeekerResult.seduced(pos.add(sunDir.scale(80)));
-                }
-            }
-            List<CountermeasureDecoy> flares = CountermeasureCloud.inSeeker(
-                    level, pos, dir, targetPos, liveHalf,
-                    profile.seekerRange(), CountermeasureCloud.TYPE_FLARE);
-            // 纯红外（IR_FOX2）已由 guidance/ir 导引头接管；这里只剩双模弹的红外半段。
-            {
-                CountermeasureDecoy pick = pickDecoy(flares, pos, targetPos);
-                if (pick != null) {
-                    double pFlare = StackedSeduceChance.stacked(profile.flareSeduceChance(), flares.size());
-                    if (nearTargetLos(pos, targetPos, pick.pos())) {
-                        pFlare = Math.max(pFlare, 0.72);
-                    }
-                    if (level.random.nextDouble() < pFlare) {
-                        CountermeasureCloud.commit(missile, pick.id());
-                        return AamSeekerResult.seduced(pick.pos());
-                    }
-                }
-            }
-        }
+        // 红外弹（IR_FOX2 与双模 AA_IR_RADAR）全部由 guidance/ir 导引头接管（IR-R1/R2），这里只剩雷达弹。
 
         // —— 雷达：窄陷波 + 箔条诱偏（合一诱饵当箔条）+ ECM ——
         if (profile.isRadar() && pitbull) {
@@ -253,13 +219,13 @@ public final class AamSeekerLogic {
                 pEcm = profile.ecmLoseChance();
             }
             double pLose = StackedSeduceChance.combine(pNotch, pEcm);
-            if (!profile.isIr() && pLose > 0 && level.random.nextDouble() < pLose) {
+            if (pLose > 0 && level.random.nextDouble() < pLose) {
                 return AamSeekerResult.lost();
             }
         }
 
-        // 雷达回波抽样只用于雷达弹。红外没有信噪比，不能按这个概率自己脱锁。
-        if (!profile.isIr()) {
+        // 雷达回波抽样。
+        {
             Vec3 seekerFrom = (arh && pitbull) ? pos : (plat != null ? plat : pos);
             com.yourname.radaraddon.radar.SearchEchoQuality.Echo seekEcho =
                     com.yourname.radaraddon.radar.SearchEchoQuality.ofAir(
@@ -276,21 +242,10 @@ public final class AamSeekerLogic {
             }
         }
 
-        if (profile.isIr() && dist < 8.0) {
-            Vec3 toT = targetPos.subtract(pos);
-            String cn = missile.getClass().getName().toLowerCase();
-            boolean shipAa = cn.contains("antiairmissiletanshe");
-            double missGate = shipAa ? 4.0 : profile.selfDestructMiss() * 0.35;
-            if (toT.lengthSqr() > 1e-6 && vel.dot(toT.normalize()) < -0.1
-                    && dist > missGate) {
-                return AamSeekerResult.airburst();
-            }
-        }
-
         Vec3 toOpen = targetPos.subtract(pos);
         if (toOpen.lengthSqr() > 1e-6 && vel.lengthSqr() > 1e-8 && dist > 8.0) {
             double closingBpt = vel.dot(toOpen.normalize());
-            if (closingBpt < -0.08 && !profile.isIr()) {
+            if (closingBpt < -0.08) {
                 int open = missile.getPersistentData().getInt("aam_opening") + 1;
                 missile.getPersistentData().putInt("aam_opening", open);
                 if (open > 8) {
@@ -301,9 +256,6 @@ public final class AamSeekerLogic {
             }
         }
 
-        if (profile.isIr()) {
-            return AamSeekerResult.ok();
-        }
         return illuminated || !arh ? AamSeekerResult.ok() : AamSeekerResult.okInertial(searchInflate);
     }
 
