@@ -115,7 +115,7 @@ public final class CampaignRuntime {
         if(!any){n.disabled=true;n.recoverAt=d.clock+d.config.ticks("recovery");d.setDirty();return;}
         boolean supply=componentAlive(d,n,CampaignKind.SUPPLY);
         if(n.nextRestock<=0){n.nextRestock=d.clock+restockPeriod(l,d,n);d.setDirty();}
-        if(supply&&n.battleStart<0&&d.clock>=n.nextRestock){d.setDirty();n.nextRestock=d.clock+restockPeriod(l,d,n);n.reserve=Math.min((int)d.config.get("reserve"),n.reserve+1);for(CampaignKind k:new CampaignKind[]{CampaignKind.PAC2,CampaignKind.PAC3}){CampaignUnit launcher=component(d,n,k);if(launcher!=null&&launcher.alive())launcher.ammo=Math.min(k==CampaignKind.PAC3?12:4,launcher.ammo+1);}
+        if(supply&&n.battleStart<0&&d.clock>=n.nextRestock){d.setDirty();n.nextRestock=d.clock+restockPeriod(l,d,n);n.reserve=Math.min((int)d.config.get("reserve"),n.reserve+1);for(CampaignKind k:new CampaignKind[]{CampaignKind.PAC2,CampaignKind.PAC3}){CampaignUnit launcher=component(d,n,k);if(launcher!=null&&launcher.alive())launcher.ammo=Math.min(k==CampaignKind.PAC3?12:4,launcher.ammo+(k==CampaignKind.PAC3?4:2));} // each resupply: PAC-3 +4, PAC-2 +2
             for(CampaignUnit launcher:d.units.values())if(launcher.node==n.id&&launcher.kind==CampaignKind.ASM&&launcher.alive())launcher.ammo=Math.min(CampaignUnit.ASM_ROUNDS,launcher.ammo+1);}
         if(supply&&componentAlive(d,n,CampaignKind.COMMAND)&&d.clock>=n.nextPatrol){d.setDirty();
             long groups=d.units.values().stream().filter(u->u.node==n.id&&u.kind==CampaignKind.FIGHTER&&u.alive()&&!u.reinforcement).map(u->u.group).distinct().count();

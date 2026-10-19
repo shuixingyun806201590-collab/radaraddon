@@ -14,7 +14,7 @@ public final class CampaignDebug {
         ServerPlayer p;try{p=s.getPlayerOrException();}catch(Exception e){s.sendFailure(Component.literal("需要玩家执行"));return 0;}
         ServerLevel l=s.getServer().overworld();CampaignSavedData d=CampaignSavedData.get(l);
         line(s,"§b[战役诊断] 战役 "+(!d.enabled?"§c停用":d.paused?"§e暂停":"§a运行")+"§b · 你在"+(p.serverLevel()==l?"主世界":"§c其他维度"));
-        long ship=CampaignIntel.playerShip(p);
+        long ship=CampaignIntel.playerShip(p);line(s,"载具识别 "+CampaignPlayerShip.how(p));
         line(s,"载具 "+(ship==0?"无（按人算：空中 2500 格/地面 900 格内有视线就会被发现）":"#"+ship)+"§r · 在天上 "+CampaignIntel.airborne(l,p)
             +" · 豁免 "+(CampaignIntel.exempt(d,p)?"§c是（创造/旁观；测试可 /campaign config engage_creative 1）":"否")+"§r · 挂架已装填 "+CampaignIntel.armed(l,p));
         Vec3 pos=CampaignIntel.playerPos(p);int zone=-1;for(int i=0;i<d.regions.size();i++)if(d.regions.get(i).contains(pos.x,pos.z))zone=i;
@@ -33,6 +33,8 @@ public final class CampaignDebug {
         for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile())ammo.append(u.kind.name()).append(u.alive()?"":"(毁)").append(u.kind==CampaignKind.PAC2||u.kind==CampaignKind.PAC3||u.kind==CampaignKind.ASM?"×"+u.ammo:"").append(' ');
         line(s,"部件 "+ammo.toString().trim());
         line(s,"战斗 "+(n.battleStart<0?"未开战":"已开战 "+(d.clock-n.battleStart)/20+" 秒，增援 "+n.dispatched+"/"+Math.max(0,n.reinforcementBudget))+" · 预备队 "+n.reserve);
+        CampaignUnit near=d.units.values().stream().filter(u->u.alive()&&u.kind.mobile()).min(Comparator.comparingDouble(u->u.pos.distanceToSqr(pos))).orElse(null);
+        if(near!=null)line(s,"最近敌机/舰 "+near.kind+" "+near.representation+" 距离 "+(int)near.pos.distanceTo(pos)+" 格 任务 "+near.task+(near.diagnostic.isEmpty()?"":" 诊断 "+near.diagnostic)+"（"+(int)d.config.get("materialize")+" 格内刷成真 VS 载具）");
         line(s,"HUD 警告最后发送 "+CampaignThreats.lastSent(p,l.getGameTime()));
         return 1;
     }

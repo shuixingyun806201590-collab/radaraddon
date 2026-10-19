@@ -105,12 +105,15 @@ public final class CampaignCombat {
         if(s.intercept!=null){Entity incoming=ActiveMissileIndex.resolve(l,s.intercept);if(incoming!=null&&!incoming.isRemoved())physicalTarget=MunitionKinematics.worldPos(incoming);}
         else if(s.targetPlayer!=null){ServerPlayer p=l.getServer().getPlayerList().getPlayer(s.targetPlayer);if(p!=null&&p.serverLevel()==l&&p.isAlive())physicalTarget=CampaignIntel.playerPos(p).add(0,1,0);}
         else if(target==null&&s.target!=0){Object ship=VsPhysics.shipById(l,s.target);if(ship!=null)physicalTarget=VsPhysics.worldPos(ship);}
-        if(physicalTarget!=null){Vec3 actual=physicalTarget;double radius=s.intercept!=null?4:target==null?5:Math.max(3,target.kind.dy*.55);
-            if(segmentDistance(s.pos.subtract(actual),next.subtract(actual.add(targetVelocity.scale(.05))))<=radius){
+        if(physicalTarget!=null){Vec3 actual=physicalTarget;double radius=s.intercept!=null?4:s.targetPlayer!=null?PERSON_FUSE:target==null?5:Math.max(3,target.kind.dy*.55);
+            // Proximity fuse against a player vehicle measures to its hull box, not its centre (a wing-tip pass used to be a clean miss).
+            net.minecraft.world.phys.AABB hull=null;if(s.intercept==null&&s.targetPlayer==null&&target==null&&s.target!=0){Object ts=VsPhysics.shipById(l,s.target);hull=ts==null?null:VsPhysics.worldBounds(ts);}
+            double tHit=hull!=null?segmentToBox(s.pos,next,hull,SHIP_FUSE):segmentT(s.pos.subtract(actual),next.subtract(actual.add(targetVelocity.scale(.05))),radius);
+            if(tHit>=0){Vec3 burst=s.pos.add(next.subtract(s.pos).scale(tHit)); // burst at the point of closest approach
                 TerrainResult confirmation=AmmoTerrainProvider.queryFlight(l,s.pos,next,BreadMissileVsSafety.launchShipId(e),false,null);
                 if(!confirmation.exact()){for(var cp:confirmation.requiredChunks())AmmoChunkLeases.request(l,s.id,cp,LeasePurpose.COLLISION);if(++s.waitTicks>200)s.ended=true;return;}
                 if(confirmation.hasHit()){s.pos=confirmation.hit().location();impact(l,d,s,null);return;}
-                s.pos=next;if(s.intercept!=null){killIncoming(l,s.intercept);proximityKill(l,s,actual);s.ended=true;
+                s.pos=burst;if(s.intercept!=null){killIncoming(l,s.intercept);proximityKill(l,s,actual);s.ended=true;
                 }else impact(l,d,s,target);return;
             }
         }
@@ -148,6 +151,18 @@ public final class CampaignCombat {
     public static Vec3 skim(Vec3 aim,Vec3 pos,double seaLevel,long age){
         if(age<40||Math.hypot(aim.x-pos.x,aim.z-pos.z)<=ASM_TERMINAL)return aim;
         return new Vec3(aim.x,seaLevel+ASM_SKIM_ABOVE_SEA,aim.z);
+    }
+    /** 近炸半径：对人 8 格；对玩家载具按船体包围盒外 6 格。 */
+    public static final double PERSON_FUSE=8,SHIP_FUSE=6;
+    /** Parameter t in [0,1] of closest approach when the relative segment comes within radius of the origin, else -1. */
+    static double segmentT(Vec3 a,Vec3 b,double radius){Vec3 delta=b.subtract(a);double t=delta.lengthSqr()<1e-12?0:Math.max(0,Math.min(1,-a.dot(delta)/delta.lengthSqr()));return a.add(delta.scale(t)).length()<=radius?t:-1;}
+    /** First sampled point of the segment within fuse of the box, as t in [0,1], else -1. */
+    static double segmentToBox(Vec3 from,Vec3 to,net.minecraft.world.phys.AABB box,double fuse){
+        int n=Math.max(2,(int)Math.ceil(from.distanceTo(to)/2));
+        for(int i=0;i<=n;i++){double t=i/(double)n;Vec3 q=from.add(to.subtract(from).scale(t));
+            double dx=Math.max(Math.max(box.minX-q.x,0),q.x-box.maxX),dy=Math.max(Math.max(box.minY-q.y,0),q.y-box.maxY),dz=Math.max(Math.max(box.minZ-q.z,0),q.z-box.maxZ);
+            if(dx*dx+dy*dy+dz*dz<=fuse*fuse)return t;}
+        return -1;
     }
     static double segmentDistance(Vec3 a,Vec3 b){Vec3 delta=b.subtract(a);double t=delta.lengthSqr()<1e-12?0:Math.max(0,Math.min(1,-a.dot(delta)/delta.lengthSqr()));return a.add(delta.scale(t)).length();}
     private static void impact(ServerLevel l,CampaignSavedData d,CampaignShot s,CampaignUnit target){

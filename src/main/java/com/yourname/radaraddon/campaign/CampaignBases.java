@@ -49,7 +49,7 @@ public final class CampaignBases {
             if(!launcher.pending.isEmpty()){advance(l,d,launcher);continue;}
             if(launcher.ammo<=0||d.clock<launcher.restartAfter||!radar.radiating)continue;
             long active=CampaignCombat.shots(l).stream().filter(s->s.source==launcher.contact&&!s.ended).count();if(active>=2)continue;
-            UUID incoming=null,person=null;long ship=0;
+            UUID incoming=null;long ship=0;
             // PAC-3 engages one incoming missile at a time (user 10-19): no new intercept while one is in flight; take the soonest arrival.
             boolean intercepting=CampaignCombat.shots(l).stream().anyMatch(s->s.source==launcher.contact&&!s.ended&&s.intercept!=null);
             double soonest=Double.POSITIVE_INFINITY;
@@ -60,11 +60,10 @@ public final class CampaignBases {
             }
             ServerPlayer p=radar.hostile==null?null:l.getServer().getPlayerList().getPlayer(radar.hostile);
             if(incoming==null&&p!=null&&p.serverLevel()==l&&d.clock-radar.lastSeen<80&&!CampaignIntel.exempt(d,p)){Vec3 pos=CampaignIntel.playerPos(p);if(pos.y>l.getSeaLevel()+12)ship=CampaignIntel.playerShip(p);
-                if(ship==0&&CampaignIntel.playerShip(p)==0&&CampaignIntel.airborne(l,p))person=p.getUUID();} // elytra / flying person
-            if(ship==0&&incoming==null&&person==null)continue;
+} // missiles lock VS vehicles only, never a person (user 10-19)
+            if(ship==0&&incoming==null)continue;
             Projectile arrow=FleetLaunch.create(l,kind==CampaignKind.PAC3?FleetRound.PAC3_MSE:FleetRound.PAC2);if(arrow==null)continue;
             arrow.getPersistentData().putLong("CampaignSource",launcher.contact);arrow.getPersistentData().putLong("target_ship",ship);if(incoming!=null)arrow.getPersistentData().putUUID("CampaignIntercept",incoming);
-            else if(person!=null)arrow.getPersistentData().putUUID(CampaignShot.NBT_TARGET_PLAYER,person);
             launcher.pending=new CompoundTag();arrow.save(launcher.pending);launcher.restartAfter=d.clock+(kind==CampaignKind.PAC3?FleetLauncherKind.PATRIOT_PAC3_MSE:FleetLauncherKind.PATRIOT_PAC2).openTicks;
             BlockPos root=BlockPos.containing(launcher.pos);
             if(n.placed&&l.hasChunkAt(root)&&l.getBlockEntity(root) instanceof FleetLauncherBlockEntity be){if(!be.requestCampaign(arrow)){launcher.pending=new CompoundTag();launcher.restartAfter=d.clock+40;}}

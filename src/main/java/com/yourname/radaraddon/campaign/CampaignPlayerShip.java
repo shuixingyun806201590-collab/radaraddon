@@ -27,17 +27,23 @@ public final class CampaignPlayerShip {
     }
     /** 玩家所在船对象（找不到为 null）。 */
     public static Object ship(ServerPlayer p){long id=of(p);return id==0?null:VsPhysics.shipById(p.level(),id);}
-    public static void forget(UUID player){CACHE.remove(player);}
+    public static void forget(UUID player){CACHE.remove(player);HOW.remove(player);}
 
+    private static final Map<UUID,String> HOW=new ConcurrentHashMap<>();
+    /** /campaign debug: which step found the vehicle (or why none). */
+    public static String how(ServerPlayer p){of(p);return HOW.getOrDefault(p.getUUID(),"?");}
     private static long resolve(ServerPlayer p){
-        Object at=VsPhysics.shipAt(p.level(),p.blockPosition());if(at!=null)return VsPhysics.shipId(at);
-        Object m=mountedShip(p);if(m!=null)return VS2ReflectionHelper.getShipId(m);
+        Object at=VsPhysics.shipAt(p.level(),p.blockPosition());if(at!=null){HOW.put(p.getUUID(),"脚下");return VsPhysics.shipId(at);}
+        // Seats (Create/TAOV seat entities) stay in the shipyard even when VS shows the rider in world space.
+        for(Entity v=p.getVehicle();v!=null;v=v.getVehicle()){Object s=VsPhysics.shipAt(v.level(),v.blockPosition());if(s!=null){HOW.put(p.getUUID(),"座椅 "+v.getType().toShortString());return VsPhysics.shipId(s);}}
+        Object m=mountedShip(p);if(m!=null){HOW.put(p.getUUID(),"VS骑乘");return VS2ReflectionHelper.getShipId(m);}
         Vec3 pos=p.position();long best=0;double vol=Double.MAX_VALUE;
         for(Object ship:VsPhysics.allShips(p.level())){
             AABB box=VS2ReflectionHelper.getShipAABB(ship);if(box==null)continue;
-            if(!box.inflate(1.5).contains(pos))continue;
+            if(!box.inflate(3).contains(pos))continue;
             double v=box.getXsize()*box.getYsize()*box.getZsize();if(v<vol){vol=v;best=VS2ReflectionHelper.getShipId(ship);}
         }
+        HOW.put(p.getUUID(),best!=0?"包围盒":p.getVehicle()==null?"无（没有骑乘任何实体）":"无（骑乘 "+p.getVehicle().getType().toShortString()+" 但不在船上）");
         return best;
     }
     private static Object mountedShip(Entity e){
