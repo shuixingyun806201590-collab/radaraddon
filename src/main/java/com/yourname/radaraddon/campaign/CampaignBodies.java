@@ -100,25 +100,26 @@ public final class CampaignBodies {
                 continue;
             }
             // Any virtual aircraft/ship within `materialize` of a player becomes a real TAOV vehicle (/cai spawn path), hostile or not.
-            // Fighters only become real once committed (engaging/reinforcing/escorting): a patrol passing a player stays virtual (fighter_cap, user 10-19).
+            // Fighters and bombers only become real once committed (engaging/reinforcing/raiding): a patrol passing a player stays virtual (caps, user 10-19).
             // Aircraft never pop up inside SPAWN_MIN_AIR of a player (in-face spawns); the virtual mover holds them out on the standoff ring meanwhile.
             double gap=CampaignRuntime.near(l,u.pos);
-            if(d.clock>=u.spawnRetryAt&&gap<=d.config.get("materialize")&&(u.kind==CampaignKind.SHIP||gap>=CampaignRuntime.SPAWN_MIN_AIR)&&(u.kind!=CampaignKind.FIGHTER||CampaignRuntime.committed(u)))candidates.add(u);
+            if(d.clock>=u.spawnRetryAt&&gap<=d.config.get("materialize")&&(u.kind==CampaignKind.SHIP||gap>=CampaignRuntime.SPAWN_MIN_AIR)&&(!CampaignRuntime.capped(u.kind)||CampaignRuntime.committed(u)))candidates.add(u);
         }
-        // At most fighter_cap real fighters at once: a committed one replaces a live fighter that has left the fight (patrol/return), else waits virtual.
-        int cap=(int)d.config.get("fighter_cap");
-        int fighters=(int)d.units.values().stream().filter(u->u.alive()&&u.kind==CampaignKind.FIGHTER&&!u.representation.equals("VIRTUAL")).count();
-        boolean fighterWaits=candidates.stream().anyMatch(u->u.kind==CampaignKind.FIGHTER);
-        if(fighterWaits&&fighters>=cap){
-            CampaignUnit idle=d.units.values().stream().filter(x->x.alive()&&x.kind==CampaignKind.FIGHTER&&x.live()&&!CampaignRuntime.committed(x)&&d.clock-x.lastHit>=QUIET_TICKS)
+        // At most fighter_cap real fighters / bomber_cap real bombers at once: a committed one replaces a live one that has left the fight
+        // (patrol/return), else waits virtual on the standoff ring.
+        String capWhy="";
+        for(CampaignKind k:new CampaignKind[]{CampaignKind.FIGHTER,CampaignKind.BOMBER}){
+            int cap=CampaignRuntime.cap(d,k),real=(int)d.units.values().stream().filter(u->u.alive()&&u.kind==k&&!u.representation.equals("VIRTUAL")).count();
+            if(real<cap||candidates.stream().noneMatch(u->u.kind==k))continue;
+            CampaignUnit idle=d.units.values().stream().filter(x->x.alive()&&x.kind==k&&x.live()&&!CampaignRuntime.committed(x)&&d.clock-x.lastHit>=QUIET_TICKS)
                 .max(Comparator.comparingDouble(x->CampaignRuntime.near(l,x.pos))).orElse(null);
-            if(idle!=null&&virtualize(l,d,idle)){fighters--;live--;}
+            if(idle!=null&&virtualize(l,d,idle)){real--;live--;}
+            if(real>=cap){candidates.removeIf(u->u.kind==k);capWhy=(k==CampaignKind.FIGHTER?"战斗机":"轰炸机")+"同场上限 "+real+"/"+cap;}
         }
-        if(fighters>=cap)candidates.removeIf(u->u.kind==CampaignKind.FIGHTER);
         // Spawn order: priority (attacking bombers, raids), then the unit nearest to a player. A unit that fails backs off on its own,
         // so one hull that can never spawn (blocked volume, missing blueprint) no longer takes the single spawn slot forever.
         candidates.sort(Comparator.comparingInt(CampaignBodies::slotPriority).thenComparingDouble(u->CampaignRuntime.near(l,u.pos)));
-        d.spawnWhy=candidates.isEmpty()?(fighterWaits&&fighters>=cap?"战斗机同场上限 "+fighters+"/"+cap:""):d.clock<d.nextSpawn?"间隔中":live>=d.config.get("live_limit")?"实体上限 "+live+"/"+(int)d.config.get("live_limit"):"";
+        d.spawnWhy=candidates.isEmpty()?capWhy:d.clock<d.nextSpawn?"间隔中":live>=d.config.get("live_limit")?"实体上限 "+live+"/"+(int)d.config.get("live_limit"):"";
         // Slots full but a unit waits near a player: free the slot of the live unit farthest from every player (beyond `materialize`),
         // instead of waiting out its virtualize delay (units flying home or left behind used to hold all slots).
         if(!candidates.isEmpty()&&live>=d.config.get("live_limit")){

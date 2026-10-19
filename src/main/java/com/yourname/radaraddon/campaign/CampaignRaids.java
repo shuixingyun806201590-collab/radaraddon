@@ -79,13 +79,14 @@ public final class CampaignRaids {
         Vec3 base=s.base;CampaignNode from=d.nodes.values().stream().filter(n->!n.disabled).min(Comparator.comparingDouble(n->Math.hypot(n.pos.x-base.x,n.pos.z-base.z))).orElse(null);
         if(from==null){s.attackMs=now+10*60_000;s.notified=0;all(l.getServer(),"§e[战役] 敌方暂无可用节点，基地空袭推迟 10 分钟（"+clock(s.attackMs)+"）。");d.setDirty();return;}
         int group=(int)d.nextId;Vec3 dir=new Vec3(base.x-from.pos.x,0,base.z-from.pos.z);dir=dir.lengthSqr()<1?new Vec3(0,0,1):dir.normalize();
-        // 护航战斗机也占同场战斗机名额（fighter_cap）：只补空位。
-        int escorts=Math.min(ESCORTS,CampaignRuntime.fighterRoom(d));
-        for(int i=0;i<BOMBERS+escorts;i++){boolean bomber=i<BOMBERS;CampaignKind k=bomber?CampaignKind.BOMBER:CampaignKind.FIGHTER;
+        // 轰炸机与护航都占同场名额（bomber_cap / fighter_cap）：只补空位；一架轰炸机都派不出就推迟 10 分钟。
+        int bombers=Math.min(BOMBERS,CampaignRuntime.room(d,CampaignKind.BOMBER)),escorts=Math.min(ESCORTS,CampaignRuntime.room(d,CampaignKind.FIGHTER));
+        if(bombers<=0){s.attackMs=now+10*60_000;s.notified=0;all(l.getServer(),"§e[战役] 敌方轰炸机都在执行任务，基地空袭推迟 10 分钟（"+clock(s.attackMs)+"）。");d.setDirty();return;}
+        for(int i=0;i<bombers+escorts;i++){boolean bomber=i<bombers;CampaignKind k=bomber?CampaignKind.BOMBER:CampaignKind.FIGHTER;
             CampaignUnit u=CampaignRuntime.newUnit(d,from,k,from.pos.add((i-2)*50,(bomber?200:240)+i*6,0));
             u.group=group;u.battleNode=from.id;u.reinforcement=true;u.task="RAID";u.hostile=s.target;u.lastKnown=base;u.lastSeen=d.clock;u.vel=dir.scale(k.speed);if(bomber)u.ammo=BOMBS;}
         double eta=Math.hypot(base.x-from.pos.x,base.z-from.pos.z)/CampaignKind.BOMBER.speed;
-        all(l.getServer(),"§4[战役] 敌方轰炸机编队已起飞（"+BOMBERS+" 架轰炸机 + "+escorts+" 架护航），目标 "+s.targetName+" 的基地，预计约 "+Math.round(eta/60)+" 分钟后抵达。");
+        all(l.getServer(),"§4[战役] 敌方轰炸机编队已起飞（"+bombers+" 架轰炸机 + "+escorts+" 架护航），目标 "+s.targetName+" 的基地，预计约 "+Math.round(eta/60)+" 分钟后抵达。");
         s.lastRaidMs=now;s.launchedClock=d.clock;s.group=group;s.clearPlan();s.nextProposalMs=now+INTERVAL_MS;d.setDirty();
     }
 

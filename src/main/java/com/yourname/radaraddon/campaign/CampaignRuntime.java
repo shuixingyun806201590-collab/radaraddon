@@ -235,20 +235,20 @@ public final class CampaignRuntime {
         // 增援看玩家载具（用户 10-19）：飞机 → 战斗机双机；船/地面 → 轰炸机 + 1 架护航。先就近抽调同区空闲巡逻组，再动预备队。
         ServerPlayer enemy=l.getServer().getPlayerList().getPlayer(hostile);
         CampaignKind lead=enemy==null||enemy.serverLevel()!=l||CampaignIntel.airborne(l,enemy)?CampaignKind.FIGHTER:CampaignKind.BOMBER;
-        // 增援只把战斗机补到 fighter_cap 架（用户 10-19）：已满就不派战斗机；轰炸机照派，但护航只补空位。
-        int room=fighterRoom(d);if(lead==CampaignKind.FIGHTER&&room<=0)return;
+        // 增援只补到同场上限（用户 10-19）：战斗机 fighter_cap、轰炸机 bomber_cap 分开算；领队那一类满了就不派，护航只补空位。
+        int fighters=room(d,CampaignKind.FIGHTER),bombers=room(d,CampaignKind.BOMBER);if(lead==CampaignKind.FIGHTER?fighters<=0:bombers<=0)return;
         CampaignUnit patrol=d.units.values().stream().filter(u->u.alive()&&u.kind==lead&&!u.reinforcement&&u.hostile==null&&u.task.equals("PATROL")&&u.fuel>900&&zoneOf(d,u.node)==n.zone&&u.pos.distanceToSqr(lastKnown)<RETASK_RANGE*RETASK_RANGE)
             .min(Comparator.comparingDouble(u->u.pos.distanceToSqr(lastKnown))).orElse(null);
         if(patrol!=null){
-            reinforce(patrol,n,hostile,lastKnown,lastSeen);if(lead==CampaignKind.FIGHTER)room--;   // the tracked lead first, then wingmen while there is room
-            for(CampaignUnit u:d.units.values())if(u!=patrol&&u.alive()&&u.node==patrol.node&&u.group==patrol.group&&u.kind.mobile()&&u.hostile==null&&u.task.equals("PATROL")&&(u.kind!=CampaignKind.FIGHTER||room-->0))reinforce(u,n,hostile,lastKnown,lastSeen);
+            reinforce(patrol,n,hostile,lastKnown,lastSeen);if(lead==CampaignKind.FIGHTER)fighters--;else bombers--;   // the tracked lead first, then wingmen while there is room
+            for(CampaignUnit u:d.units.values())if(u!=patrol&&u.alive()&&u.node==patrol.node&&u.group==patrol.group&&u.kind.mobile()&&u.hostile==null&&u.task.equals("PATROL")&&(u.kind==CampaignKind.FIGHTER?fighters-->0:u.kind!=CampaignKind.BOMBER||bombers-->0))reinforce(u,n,hostile,lastKnown,lastSeen);
             n.inTransit=patrol.id;n.dispatched++;d.setDirty();return;
         }
         CampaignNode source=d.nodes.values().stream().filter(s->s.faction==n.faction&&!s.disabled&&s.reserve>0&&componentAlive(d,s,CampaignKind.SUPPLY)&&componentAlive(d,s,CampaignKind.COMMAND))
             .min(Comparator.comparingDouble(s->s.pos.distanceToSqr(n.pos))).orElse(null);
         if(source==null)return;
-        CampaignUnit u=newUnit(d,source,lead,source.pos.add(0,lead==CampaignKind.BOMBER?200:220,0));reinforce(u,n,hostile,lastKnown,lastSeen);source.reserve--;if(lead==CampaignKind.FIGHTER)room--;
-        if(source.reserve>0&&room>0){CampaignUnit wing=newUnit(d,source,CampaignKind.FIGHTER,source.pos.add(45,226,0));reinforce(wing,n,hostile,lastKnown,lastSeen);source.reserve--;}
+        CampaignUnit u=newUnit(d,source,lead,source.pos.add(0,lead==CampaignKind.BOMBER?200:220,0));reinforce(u,n,hostile,lastKnown,lastSeen);source.reserve--;if(lead==CampaignKind.FIGHTER)fighters--;else bombers--;
+        if(source.reserve>0&&fighters>0){CampaignUnit wing=newUnit(d,source,CampaignKind.FIGHTER,source.pos.add(45,226,0));reinforce(wing,n,hostile,lastKnown,lastSeen);source.reserve--;}
         n.inTransit=u.id;n.dispatched++;d.setDirty();
     }
     static final double RETASK_RANGE=8000;
@@ -258,11 +258,14 @@ public final class CampaignRuntime {
     static final double SPAWN_MIN_AIR=500;
     /** 已投入战斗的战斗机：交战、调查、增援途中、空袭护航（巡逻与返航的不算）。 */
     static boolean committed(CampaignUnit u){return u.task.equals("ENGAGE")||u.task.equals("INVESTIGATE")||u.task.equals("REINFORCE")||u.task.equals("RAID");}
-    /** 还能投入几架战斗机（fighter_cap 减去已投入的）。 */
-    static int fighterRoom(CampaignSavedData d){
-        int cap=(int)d.config.get("fighter_cap"),busy=0;
-        for(CampaignUnit u:d.units.values())if(u.alive()&&u.kind==CampaignKind.FIGHTER&&committed(u))busy++;
-        return Math.max(0,cap-busy);
+    /** 同场上限：战斗机 fighter_cap、轰炸机 bomber_cap；其他类型不限。 */
+    static int cap(CampaignSavedData d,CampaignKind k){return k==CampaignKind.FIGHTER?(int)d.config.get("fighter_cap"):k==CampaignKind.BOMBER?(int)d.config.get("bomber_cap"):Integer.MAX_VALUE;}
+    static boolean capped(CampaignKind k){return k==CampaignKind.FIGHTER||k==CampaignKind.BOMBER;}
+    /** 这一类还能投入几架（上限减去已投入的）。 */
+    static int room(CampaignSavedData d,CampaignKind k){
+        if(!capped(k))return Integer.MAX_VALUE;int busy=0;
+        for(CampaignUnit u:d.units.values())if(u.alive()&&u.kind==k&&committed(u))busy++;
+        return Math.max(0,cap(d,k)-busy);
     }
     private static void reinforce(CampaignUnit u,CampaignNode n,UUID hostile,Vec3 lastKnown,long lastSeen){
         u.group=-(n.id+1);u.battleNode=n.id;u.reinforcement=true;u.task="REINFORCE";u.hostile=hostile;u.lastKnown=lastKnown;u.lastSeen=lastSeen;
@@ -289,8 +292,8 @@ public final class CampaignRuntime {
         // Only players aboard a VS vehicle are engaged; exempt players (creative/spectator) and persons on foot get detection/HUD only (user 10-19).
         if(CampaignIntel.exempt(d,p)||CampaignIntel.playerShip(p)==0)return;
         if(u.kind==CampaignKind.BOMBER&&u.task.equals("RAID"))return; // 空袭轰炸机不改航向，护航战斗机照常迎战
-        // 同场战斗机上限（用户 10-19）：已有 fighter_cap 架战斗机投入战斗时，其余战斗机（巡逻中、被雷达站连带唤起的）不再投入。
-        if(u.kind==CampaignKind.FIGHTER&&!committed(u)&&fighterRoom(d)<=0)return;
+        // 同场上限（用户 10-19）：这一类已满额投入战斗时，其余的（巡逻中、被雷达站连带唤起的）不再投入。
+        if(capped(u.kind)&&!committed(u)&&room(d,u.kind)<=0)return;
         // Keep the current focus while its track is fresh: another player only takes over a stale one (no per-sighting flip-flop between players).
         if(u.hostile!=null&&!u.hostile.equals(p.getUUID())&&d.clock-u.trackSeen<=CampaignIntel.TRACK_HOLD)return;
         boolean newlyHostile=!p.getUUID().equals(u.hostile);u.hostile=p.getUUID();
