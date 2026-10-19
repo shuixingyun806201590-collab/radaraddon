@@ -60,6 +60,14 @@ public final class AamWarmupClient {
     private static AamProfile tickProf;
     private static int tickSmallR;
     private static int emptyTicks;
+    /** 服务端挂架导引头（IR-R2）：光轴（世界方向）、锁定、信号 0..1、收到时的客户端 tick。 */
+    private static Vec3 seekAxis;
+    private static boolean seekLocked;
+    private static double seekSignal;
+    private static long seekTick = Long.MIN_VALUE;
+    private static int toneTicks;
+    /** 导引头数据多久没更新就当没有（回到挂架正前方显示）。 */
+    private static final int SEEK_FRESH = 10;
 
     private AamWarmupClient() {}
 
@@ -96,6 +104,23 @@ public final class AamWarmupClient {
         serverSession = session;
     }
 
+    /** 扩展通道导引头状态；会话代次或挂架不对就丢弃。 */
+    public static void acceptSeeker(BlockPos rack, int seq, int session, float ax, float ay, float az,
+                                    boolean locked, double signal, int code) {
+        if (!warm || !irMode) return;
+        if (session == 0 || session != sessionEpoch || rack == null || lastRack == null || !rack.equals(lastRack)) return;
+        Vec3 a = new Vec3(ax, ay, az);
+        if (!Double.isFinite(a.lengthSqr()) || a.lengthSqr() < 0.25) return;
+        seekAxis = a.normalize();
+        seekLocked = locked;
+        seekSignal = Math.max(0.0, Math.min(1.0, signal));
+        seekTick = lastLockTick;
+    }
+
+    private static boolean seekFresh() {
+        return seekAxis != null && seekTick != Long.MIN_VALUE && lastLockTick - seekTick <= SEEK_FRESH;
+    }
+
     private static void clearServerAck() {
         serverShip = 0L;
         serverCode = -1;
@@ -105,6 +130,10 @@ public final class AamWarmupClient {
         serverSession = 0;
         serverDetail = "";
         rejectTick = Long.MIN_VALUE;
+        seekAxis = null;
+        seekLocked = false;
+        seekSignal = 0.0;
+        seekTick = Long.MIN_VALUE;
     }
 
     private static void beginSession() {
@@ -260,33 +289,25 @@ public final class AamWarmupClient {
             double railCone = tickProf.railHalfConeDeg();
             int largeRTick = coneRadiusPx(railCone, sh);
             tickSmallR = Mth.clamp(coneRadiusPx(IR_GATE_DEG, sh), 10, Math.max(12, largeRTick / 3));
-            long cand = 0L;
             long lok = radarLok(feed);
             if (irMode) {
-                boolean keep = lockShipId != 0L && inSeekerPos(mc, lockShipId, tickOwn, tickFwd,
-                        railCone, tickProf.seekerRange());
-                if (keep) {
-                    cand = lockShipId;
-                } else {
-                    cand = pickIrShip(mc, seat, feed, tickOwn, tickFwd, tickProf, cx, cy, sw, sh, tickSmallR);
-                    if (cand == 0L && lok != 0L && !isFriend(feed, lok)
-                            && inSeekerPos(mc, lok, tickOwn, tickFwd, railCone, tickProf.seekerRange())) {
-                        cand = lok;
-                    }
+                // IR-R2: no client-side target pick. The server rack seeker looks for heat; the radar lock is only a pointing cue.
+                lockShipId = serverCode == com.yourname.radaraddon.guidance.aam.IrCaptureRules.CAPTURED ? serverShip : 0L;
+                tone(mc);
+                if (pylon.pos() != null) {
+                    observeSeq = AamFireGate.nextSeq(observeSeq);
+                    com.yourname.radaraddon.network.RadarAddonNetwork.INSTANCE.sendToServer(
+                            new com.yourname.radaraddon.network.SetHudCuesPacket(
+                                    seat, java.util.List.of(), true, pylon.pos(), 0L, lok,
+                                    observeSeq, sessionEpoch));
                 }
             } else {
+                long cand = 0L;
                 if (lok != 0L && inSeekerPos(mc, lok, tickOwn, tickFwd,
                         railCone, tickProf.seekerRange())) {
                     cand = lok;
                 }
-            }
-            applyLock(mc, cand);
-            if (irMode && pylon.pos() != null) {
-                observeSeq = AamFireGate.nextSeq(observeSeq);
-                com.yourname.radaraddon.network.RadarAddonNetwork.INSTANCE.sendToServer(
-                        new com.yourname.radaraddon.network.SetHudCuesPacket(
-                                seat, java.util.List.of(), true, pylon.pos(), cand, radarLok(feed),
-                                observeSeq, sessionEpoch));
+                applyLock(mc, cand);
             }
         }
 
@@ -303,11 +324,14 @@ public final class AamWarmupClient {
         int scx = cx;
         int scy = cy;
         if (irMode) {
-            if (lockShipId != 0L) {
-                AirborneHmdHudPos hp = projectShip(mc, lockShipId, cx, cy, sw, sh);
-                if (hp != null) {
-                    scx = hp.x;
-                    scy = hp.y;
+            // Seeker circle follows the server seeker axis: flares/sun can drag it off the target.
+            scx = lcx;
+            scy = lcy;
+            if (seekFresh() && own != null) {
+                int[] on = HudWorldProjector.projectOnScreen(mc, own.add(seekAxis.scale(80.0)), sw, sh);
+                if (on != null) {
+                    scx = on[0];
+                    scy = on[1];
                 }
             }
         } else {
@@ -335,7 +359,7 @@ public final class AamWarmupClient {
         drawCardinals(g, lcx, lcy, largeR, col);
         HmdSymbology.drawHudRing(g, scx, scy, smallR, col);
 
-        boolean cue = irMode && (lockShipId != 0L || radarLok(feed) != 0L);
+        boolean cue = irMode && (seekLocked || radarLok(feed) != 0L);
         String lab = locked ? "LOCK" : (cue
                 ? (serverCode == com.yourname.radaraddon.guidance.aam.IrCaptureRules.WARMUP ? "捕获中" : "CUE")
                 : (irMode ? "IR RDY" : "SLV"));
@@ -409,51 +433,22 @@ public final class AamWarmupClient {
         }
     }
 
-    private static long pickIrShip(Minecraft mc, BlockPos seat, SensorFeedCache.AirborneFeed feed,
-                                   Vec3 own, Vec3 fwd, AamProfile prof,
-                                   int cx, int cy, int sw, int sh, int smallR) {
-        if (mc.level == null || own == null || fwd == null) return 0L;
-        if (!VS2ReflectionHelper.isVS2Present() || !VS2ReflectionHelper.isLiveMinecraftLevel(mc.level)) return 0L;
-        long ownId = 0L;
-        Object ownShip = VS2ReflectionHelper.getShipManagingPos(mc.level, seat);
-        if (ownShip != null) ownId = VS2ReflectionHelper.getShipId(ownShip);
-        Vec3 bore = fwd.normalize();
-        double range = prof.seekerRange() + 8.0;
-        double rangeSq = range * range;
-        double cosMin = Math.cos(Math.toRadians(prof.railHalfConeDeg() + 0.75));
-        long best = 0L;
-        double bestApp = -1.0;
-        double bestD = Double.MAX_VALUE;
-        int scanned = 0;
-        int projected = 0;
-        for (Object ship : VS2ReflectionHelper.getAllShips(mc.level)) {
-            if (++scanned > 64) break;
-            long id = VS2ReflectionHelper.getShipId(ship);
-            if (id == 0L || id == ownId) continue;
-            if (isFriend(feed, id)) continue;
-            Vec3 pin = shipPin(ship);
-            if (pin == null) continue;
-            double distSq = pin.distanceToSqr(own);
-            if (distSq < 64.0 || distSq > rangeSq) continue;
-            Vec3 to = pin.subtract(own);
-            double dist = Math.sqrt(distSq);
-            double cos = bore.dot(to.scale(1.0 / dist));
-            if (cos < cosMin) continue;
-            if (++projected > 12) continue;
-            int[] on = HudWorldProjector.projectOnScreen(mc, pin, sw, sh);
-            if (on == null) continue;
-            double d = Math.hypot(on[0] - cx, on[1] - cy);
-            if (d > smallR) continue;
-            double heat = com.yourname.radaraddon.guidance.aam.IrHeatIndex.heatOfShip(mc.level, id);
-            boolean hot = com.yourname.radaraddon.guidance.aam.IrHeatIndex.isHot(heat);
-            double app = hot ? com.yourname.radaraddon.guidance.aam.IrHeatIndex.apparent(heat, dist) : 0.0;
-            if (app > bestApp || (Math.abs(app - bestApp) < 1.0e-9 && d < bestD)) {
-                bestApp = app;
-                bestD = d;
-                best = id;
-            }
+    /**
+     * 红外音调：锁定后高音短促连响；未锁时按信号强弱的低沉嗡嗡声（音高/音量跟信号走）；没热源静音。
+     */
+    private static void tone(Minecraft mc) {
+        if (mc.player == null || !irMode || !warm) return;
+        toneTicks++;
+        boolean fresh = seekFresh();
+        if (isLocked()) {
+            if (toneTicks % 2 == 0) mc.player.playSound(SoundEvents.NOTE_BLOCK_BIT.value(), 0.35f, 1.9f);
+            return;
         }
-        return best;
+        if (!fresh || seekSignal < 0.04) return;
+        if (toneTicks % 4 == 0) {
+            float s = (float) seekSignal;
+            mc.player.playSound(SoundEvents.NOTE_BLOCK_DIDGERIDOO.value(), 0.12f + 0.45f * s, 0.5f + 1.0f * s);
+        }
     }
 
     private static boolean inSeekerPos(Minecraft mc, long shipId, Vec3 own, Vec3 fwd, double halfCone, double range) {
@@ -468,13 +463,6 @@ public final class AamWarmupClient {
         return Math.toDegrees(Math.acos(cos)) <= halfCone + 0.75;
     }
 
-    @Nullable
-    private static Vec3 shipPin(Object ship) {
-        Vec3 live = VS2ReflectionHelper.getShipPosFromShipyard(ship);
-        if (live != null) return live;
-        return VS2ReflectionHelper.getShipPos(ship);
-    }
-
     private static long radarLok(@Nullable SensorFeedCache.AirborneFeed feed) {
         if (feed == null) return 0L;
         if (feed.primaryLockedId != 0L) return feed.primaryLockedId;
@@ -482,14 +470,6 @@ public final class AamWarmupClient {
             return feed.lockedShipIds.get(0);
         }
         return 0L;
-    }
-
-    private static boolean isFriend(@Nullable SensorFeedCache.AirborneFeed feed, long shipId) {
-        if (feed == null || feed.targets == null || shipId == 0L) return false;
-        for (var t : feed.targets) {
-            if (t.shipId() == shipId && t.iffFriend()) return true;
-        }
-        return false;
     }
 
     private static Vec3 ownPos(Minecraft mc, BlockPos seat, @Nullable SensorFeedCache.AirborneFeed feed) {

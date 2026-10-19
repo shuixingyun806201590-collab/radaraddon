@@ -13,7 +13,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
  */
 public final class ExtNetwork {
 
-    private static final String PROTOCOL = "2";
+    private static final String PROTOCOL = "3"; // 3: IrSeekerHudPacket (IR-R2)
     public static String protocol() { return PROTOCOL; }
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("radaraddon", "ext"),
@@ -36,6 +36,9 @@ public final class ExtNetwork {
                 RadarDiagChunkPacket::encode, RadarDiagChunkPacket::decode, RadarDiagChunkPacket::handle);
         CHANNEL.registerMessage(id++, PeekCamRequestPacket.class,
                 PeekCamRequestPacket::encode, PeekCamRequestPacket::decode, PeekCamRequestPacket::handle,
+                java.util.Optional.of(net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(id++, IrSeekerHudPacket.class,
+                IrSeekerHudPacket::encode, IrSeekerHudPacket::decode, IrSeekerHudPacket::handle,
                 java.util.Optional.of(net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT));
     }
 

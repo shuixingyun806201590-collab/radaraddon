@@ -78,7 +78,7 @@ public final class DsFireGate {
         if (slot.closeAam()) {
             var capture = com.yourname.radaraddon.guidance.aam.IrLaunchCueService.evaluateAutonomous(yard, slot.pos, (byte)slot.rackKind);
             if (!capture.captured() || capture.targetId != targetShipId) return false;
-            com.yourname.radaraddon.airborne.PendingPgBind.begin(null, capture.targetId, capture.shotId);
+            com.yourname.radaraddon.airborne.PendingPgBind.begin(null, capture.targetId, capture.shotId, capture.irCue);
             try {
                 // The native IR capture owns the target and guidance; never turn a radar cue into an IR lock.
                 boolean fired = launchMounted(yard, slot, 0L, false, host) != null;

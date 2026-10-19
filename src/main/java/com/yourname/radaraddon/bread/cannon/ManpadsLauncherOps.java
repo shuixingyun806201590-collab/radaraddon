@@ -10,9 +10,6 @@ import com.yourname.radaraddon.bread.procedures.RackVsLaunch;
 import com.yourname.radaraddon.bread.world.inventory.PortableantiairmissilelaunchermodeMenu;
 import com.yourname.radaraddon.item.LaserPointerOps;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
-import com.yourname.radaraddon.vs2.WorldShipRayClip;
-import com.yourname.radaraddon.vs2.WorldShipRayHit;
-import com.yourname.radaraddon.vs2.WorldShipRayKind;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -71,6 +68,10 @@ public final class ManpadsLauncherOps {
 	public static final String PD_SWING = "radaraddon_manpads_swing";
 	public static final String PD_LOCK_SFX = "radaraddon_manpads_lock_sfx";
 	public static final String PD_SHIP = "radaraddon_manpads_ship";
+	/** 导引头捕获的热源（IR-R2）：发射时交给导弹当初始指向。 */
+	public static final String PD_CUE = "radaraddon_manpads_cue_";
+	/** 单兵导引头的会话键（挂架位用一个固定值，玩家键区分不同人）。 */
+	public static final long SEEKER_RACK_KEY = 0x4d414e5041445300L;
 
 	public static final double LOCK_RANGE = 400.0;
 	public static final double LOCK_HALF_CONE_DEG = 5.0;
@@ -84,18 +85,6 @@ public final class ManpadsLauncherOps {
 	public static final int LOCK_BREAK_GRACE_TICKS = 10;
 
 	private ManpadsLauncherOps() {}
-
-	/** 便携防空已指定目标身份；飞行中仍须服从红外 FOV、记忆、诱饵与过靶规则。 */
-	public static boolean isDesignated(Entity missile) {
-		if (missile == null) {
-			return false;
-		}
-		CompoundTag tag = missile.getPersistentData();
-		if (!tag.getBoolean(NBT_MANPADS)) {
-			return false;
-		}
-		return tag.getLong("target_ship") != 0L || !tag.getString("target").isEmpty();
-	}
 
 	public static boolean isLauncher(ItemStack stack) {
 		if (stack == null || stack.isEmpty()) {
@@ -215,6 +204,7 @@ public final class ManpadsLauncherOps {
 		pd.remove(PD_CANDIDATE);
 		pd.remove(PD_LOST_TICKS);
 		pd.remove(PD_LOCK_SFX);
+		for (String k : new String[]{"k", "s", "c", "e", "x", "y", "z"}) pd.remove(PD_CUE + k);
 		if (stack != null && isLauncher(stack)) {
 			stack.getOrCreateTag().putBoolean(NBT_LOCKED_VIEW, false);
 		}
@@ -247,67 +237,55 @@ public final class ManpadsLauncherOps {
 			player.displayClientMessage(Component.literal("§c被干扰，无法锁定"), true);
 			return;
 		}
-		Entity target = findAirTarget(level, player);
-		long shipId = target == null ? findAimedShip(level, player) : 0L;
-		CompoundTag pd = player.getPersistentData();
-		if (target == null && shipId == 0L) {
-			pd.putBoolean(PD_LOCKED, false);
-			pd.putString(PD_TARGET, "");
-			pd.putLong(PD_SHIP, 0L);
-			setLockedView(player, stack, false);
-			int lost = pd.getInt(PD_LOST_TICKS) + 1;
-			pd.putInt(PD_LOST_TICKS, lost);
-			if (lost > LOCK_BREAK_GRACE_TICKS) {
-				clearLock(player, stack);
-			}
+		if (!(level instanceof ServerLevel sl)) {
 			return;
 		}
-		String targetId = target != null ? target.getStringUUID() : "ship:" + shipId;
-		String label = target != null ? target.getDisplayName().getString() : "VS舰";
-		String candidate = pd.getString(PD_CANDIDATE);
-		if (!targetId.equals(candidate)) {
-			pd.putDouble(PD_LOCKTIME, 0.0);
-			pd.putDouble(PD_LOCKTIME2, 0.0);
-			pd.putBoolean(PD_LOCKED, false);
-			pd.putString(PD_TARGET, "");
-			pd.putLong(PD_SHIP, 0L);
-			setLockedView(player, stack, false);
-			pd.putString(PD_CANDIDATE, targetId);
-		}
-		pd.putInt(PD_LOST_TICKS, 0);
-		if (target instanceof LivingEntity living && !living.level().isClientSide) {
-			living.addEffect(new net.minecraft.world.effect.MobEffectInstance(
-					net.minecraft.world.effect.MobEffects.GLOWING, 5, 1, false, false));
-			living.addEffect(new net.minecraft.world.effect.MobEffectInstance(
-					MianbaosModernwarfareModMobEffects.RADAR_LOCKON.get(), 5, 1, false, false));
+		// IR-R2: the launcher's own IR seeker (same heat model as the missile) looks along the sight line.
+		// It locks whatever is hot enough: aircraft, ships, players, mobs, burning things, flares, the sun.
+		CompoundTag pd = player.getPersistentData();
+		Object standing = VS2ReflectionHelper.getShipManagingPos(level, player.blockPosition());
+		long own = standing == null ? 0L : VS2ReflectionHelper.getShipId(standing);
+		var view = com.yourname.radaraddon.guidance.ir.IrRackSeeker.observe(sl,
+				new com.yourname.radaraddon.guidance.aam.IrCaptureKey(
+						com.yourname.radaraddon.guidance.aam.IrCaptureSession.playerKey(player.getUUID()), SEEKER_RACK_KEY),
+				player.getEyePosition(), player.getLookAngle(), null,
+				com.yourname.radaraddon.guidance.ir.IrSeekerSpec.MANPADS, own, player.getUUID());
+		int sfx = pd.getInt(PD_LOCK_SFX) + 1;
+		pd.putInt(PD_LOCK_SFX, sfx);
+		if (view.captured()) {
+			String key = view.cue.key();
+			boolean fresh = !pd.getBoolean(PD_LOCKED) || !key.equals(pd.getString(PD_CANDIDATE));
+			pd.putBoolean(PD_LOCKED, true);
+			pd.putString(PD_CANDIDATE, key);
+			pd.putString(PD_TARGET, view.cue.entity == null ? "" : view.cue.entity.toString());
+			pd.putLong(PD_SHIP, view.cue.shipOrZero());
+			view.cue.save(pd, PD_CUE);
+			pd.putInt(PD_LOST_TICKS, 0);
+			setLockedView(player, stack, true);
+			if (fresh) {
+				playSound(level, player.blockPosition(), "radaraddon", "aps_on", 1.0F, 1.6F);
+				player.displayClientMessage(Component.literal("§a已锁定/LOCKED"), true);
+			} else if (sfx % 3 == 0) {
+				playSound(level, player.blockPosition(), "radaraddon", "aps_on", 0.6F, 1.9F);
+			}
+			return;
 		}
 		if (pd.getBoolean(PD_LOCKED)) {
-			pd.putString(PD_TARGET, targetId);
-			pd.putLong(PD_SHIP, shipId);
-			setLockedView(player, stack, true);
-			int sfx = pd.getInt(PD_LOCK_SFX) + 1;
-			pd.putInt(PD_LOCK_SFX, sfx);
-			if (sfx % 10 == 1) {
-				playSound(level, player.blockPosition(), "radaraddon", "aps_on", 0.8F, 1.2F);
-				player.displayClientMessage(Component.literal("已锁定/LOCKED :" + label), true);
+			int lost = pd.getInt(PD_LOST_TICKS) + 1;
+			pd.putInt(PD_LOST_TICKS, lost);
+			if (lost <= LOCK_BREAK_GRACE_TICKS) {
+				return;
 			}
-			return;
+			clearLock(player, stack);
 		}
-		pd.putDouble(PD_LOCKTIME, pd.getDouble(PD_LOCKTIME) + 1.0);
-		if (pd.getDouble(PD_LOCKTIME) >= LOCK_CYCLE_TICKS) {
-			pd.putDouble(PD_LOCKTIME, 0.0);
-			pd.putDouble(PD_LOCKTIME2, pd.getDouble(PD_LOCKTIME2) + 1.0);
-			playSound(level, player.blockPosition(), "radaraddon", "aps_on", 0.5F, 1.2F);
-			player.displayClientMessage(Component.literal("正在锁定/LOCKING :" + label), true);
+		setLockedView(player, stack, false);
+		// Growl: pitch and volume follow the heat in the seeker's view; silence when there is none.
+		if (view.signal > 0.04 && sfx % 4 == 0) {
+			float sig = (float) view.signal;
+			playSound(level, player.blockPosition(), "radaraddon", "aps_on", 0.2F + 0.4F * sig, 0.6F + 0.8F * sig);
 		}
-		if (pd.getDouble(PD_LOCKTIME2) >= LOCK_CYCLES) {
-			pd.putBoolean(PD_LOCKED, true);
-			pd.putString(PD_TARGET, targetId);
-			pd.putLong(PD_SHIP, shipId);
-			setLockedView(player, stack, true);
-			pd.putInt(PD_LOCK_SFX, 0);
-			playSound(level, player.blockPosition(), "radaraddon", "aps_on", 1.0F, 1.4F);
-			player.displayClientMessage(Component.literal("§a已锁定/LOCKED :" + label), true);
+		if (view.code == com.yourname.radaraddon.guidance.aam.IrCaptureRules.WARMUP && sfx % 10 == 1) {
+			player.displayClientMessage(Component.literal("正在锁定/LOCKING"), true);
 		}
 	}
 
@@ -323,188 +301,6 @@ public final class ManpadsLauncherOps {
 		if (player instanceof ServerPlayer sp) {
 			sp.inventoryMenu.broadcastChanges();
 		}
-	}
-
-	@Nullable
-	private static Entity findAirTarget(Level level, Player player) {
-		Vec3 eye = player.getEyePosition();
-		Vec3 look = player.getLookAngle();
-		AABB box = player.getBoundingBox().inflate(2.0).expandTowards(look.scale(LOCK_RANGE));
-		List<Entity> found = level.getEntities(player, box, e -> isLockCandidate(player, e));
-		Entity best = null;
-		double bestAng = LOCK_HALF_CONE_DEG;
-		for (Entity e : found) {
-			Vec3 to = e.getEyePosition().subtract(eye);
-			double dist = to.length();
-			if (dist < 1.0 || dist > LOCK_RANGE) {
-				continue;
-			}
-			double ang = Math.toDegrees(Math.acos(Mth.clamp(look.dot(to.scale(1.0 / dist)), -1.0, 1.0)));
-			if (ang < bestAng) {
-				bestAng = ang;
-				best = e;
-			}
-		}
-		return best;
-	}
-
-	/** 准星附近的 VS 船体素。空 AABB 不算。站着的本船跳过。 */
-	private static long findAimedShip(Level level, Player player) {
-		if (level == null || player == null || !VS2ReflectionHelper.isVS2Present()) {
-			return 0L;
-		}
-		Vec3 eye = player.getEyePosition();
-		Vec3 look = player.getLookAngle();
-		if (look.lengthSqr() < 1.0e-8) {
-			return 0L;
-		}
-		look = look.normalize();
-		long own = 0L;
-		Object standing = VS2ReflectionHelper.getShipManagingPos(level, player.blockPosition());
-		if (standing != null) {
-			own = VS2ReflectionHelper.getShipId(standing);
-		}
-		long hit = clipShipAlong(level, eye, look, own);
-		if (hit != 0L) {
-			return hit;
-		}
-		Vec3 side = new Vec3(-look.z, 0.0, look.x);
-		if (side.lengthSqr() < 1.0e-6) {
-			side = new Vec3(1.0, 0.0, 0.0);
-		}
-		side = side.normalize();
-		Vec3 up = look.cross(side).normalize();
-		hit = clipShipFan(level, eye, look, side, up, own, 4.0, 4);
-		if (hit != 0L) {
-			return hit;
-		}
-		hit = clipShipFan(level, eye, look, side, up, own, SHIP_AIM_HALF_DEG, 8);
-		if (hit != 0L) {
-			return hit;
-		}
-		long held = heldShipId(player);
-		if (held != 0L && held != own && shipInLookCone(level, eye, look, held, SHIP_HOLD_HALF_DEG)) {
-			return held;
-		}
-		return 0L;
-	}
-
-	private static long heldShipId(Player player) {
-		CompoundTag pd = player.getPersistentData();
-		long id = pd.getLong(PD_SHIP);
-		if (id != 0L) {
-			return id;
-		}
-		String cand = pd.getString(PD_CANDIDATE);
-		if (cand == null || !cand.startsWith("ship:")) {
-			return 0L;
-		}
-		try {
-			return Long.parseLong(cand.substring(5));
-		} catch (NumberFormatException ignored) {
-			return 0L;
-		}
-	}
-
-	private static long clipShipFan(Level level, Vec3 eye, Vec3 look, Vec3 side, Vec3 up,
-			long own, double halfDeg, int spokes) {
-		double rad = Math.toRadians(halfDeg);
-		double along = Math.cos(rad);
-		double out = Math.sin(rad);
-		for (int i = 0; i < spokes; i++) {
-			double a = i * (Math.PI * 2.0 / spokes);
-			Vec3 dir = look.scale(along)
-					.add(side.scale(out * Math.cos(a)))
-					.add(up.scale(out * Math.sin(a)));
-			long id = clipShipAlong(level, eye, dir, own);
-			if (id != 0L) {
-				return id;
-			}
-		}
-		return 0L;
-	}
-
-	private static long clipShipAlong(Level level, Vec3 eye, Vec3 dir, long own) {
-		if (dir.lengthSqr() < 1.0e-8) {
-			return 0L;
-		}
-		try {
-			WorldShipRayHit hit = WorldShipRayClip.clip(level, eye, eye.add(dir.normalize().scale(LOCK_RANGE)), own);
-			if (hit == null || hit.kind() != WorldShipRayKind.SHIP || hit.shipId() == 0L || hit.shipId() == own) {
-				return 0L;
-			}
-			return hit.shipId();
-		} catch (Throwable t) {
-			if (!clipWarned) {
-				clipWarned = true;
-				LOG.warn("[radaraddon] manpads ship aim skipped: {}", t.toString());
-			}
-			return 0L;
-		}
-	}
-
-	private static boolean shipInLookCone(Level level, Vec3 eye, Vec3 look, long shipId, double halfDeg) {
-		Object ship = VS2ReflectionHelper.getShipById(level, shipId);
-		if (ship == null) {
-			return false;
-		}
-		AABB box = VS2ReflectionHelper.getShipAABB(ship);
-		if (box == null) {
-			return false;
-		}
-		box = box.inflate(3.0);
-		Vec3 near = new Vec3(
-				Mth.clamp(eye.x, box.minX, box.maxX),
-				Mth.clamp(eye.y, box.minY, box.maxY),
-				Mth.clamp(eye.z, box.minZ, box.maxZ));
-		Vec3 to = near.subtract(eye);
-		double dist = to.length();
-		if (dist < 1.0) {
-			return true;
-		}
-		if (dist > LOCK_RANGE * 1.05) {
-			return false;
-		}
-		double ang = Math.toDegrees(Math.acos(Mth.clamp(look.dot(to.scale(1.0 / dist)), -1.0, 1.0)));
-		return ang <= halfDeg;
-	}
-
-	private static boolean isLockCandidate(Player shooter, Entity e) {
-		if (e == null || e == shooter || !e.isAlive()) {
-			return false;
-		}
-		if ("CameraBoundFakePlayer".equals(e.getDisplayName().getString())) {
-			return false;
-		}
-		if (!(e instanceof LivingEntity living)) {
-			return false;
-		}
-		if (living.onGround()) {
-			return false;
-		}
-		if (living.hasEffect(MianbaosModernwarfareModMobEffects.JAMED.get())) {
-			return false;
-		}
-		if (e instanceof Player other && (other.isSpectator() || other.isCreative() && other.isShiftKeyDown())) {
-			return false;
-		}
-		String cn = e.getClass().getName().toLowerCase();
-		if (cn.contains("tanshe") || cn.contains("laserpoint") || cn.contains("smokelauncher")
-				|| cn.contains("countermeasure") || cn.contains("mortargas")) {
-			return false;
-		}
-		String a = teamName(shooter);
-		String b = teamName(e);
-		return a.isEmpty() || b.isEmpty() || !a.equals(b);
-	}
-
-	private static String teamName(Entity e) {
-		if (!(e instanceof LivingEntity living) || living.level() == null) {
-			return "";
-		}
-		String key = e instanceof Player p ? p.getGameProfile().getName() : e.getStringUUID();
-		var team = living.level().getScoreboard().getPlayersTeam(key);
-		return team == null ? "" : team.getName();
 	}
 
 	public static void tryFire(Player player) {
@@ -538,27 +334,11 @@ public final class ManpadsLauncherOps {
 			player.displayClientMessage(Component.literal("§e尚未锁定目标"), true);
 			return;
 		}
-		String lockedTarget = player.getPersistentData().getString(PD_TARGET);
-		long shipLock = player.getPersistentData().getLong(PD_SHIP);
-		Entity lockedEntity = shipLock != 0L ? null : resolveLocked(player.level(), lockedTarget);
-		if (shipLock == 0L && (lockedEntity == null || !lockedEntity.isAlive())) {
+		com.yourname.radaraddon.guidance.ir.IrCue cue = com.yourname.radaraddon.guidance.ir.IrCue.load(player.getPersistentData(), PD_CUE);
+		if (cue == null) {
 			clearLock(player, stack);
 			player.displayClientMessage(Component.literal("§e目标已丢失，需要重新锁定"), true);
 			return;
-		}
-		if (shipLock != 0L) {
-			if (!aimedShipInRange(player, shipLock)) {
-				clearLock(player, stack);
-				player.displayClientMessage(Component.literal("§e目标超出射程，需要重新锁定"), true);
-				return;
-			}
-		} else {
-			double dist = player.getEyePosition().distanceTo(lockedEntity.getEyePosition());
-			if (dist > LOCK_RANGE * 1.15) {
-				clearLock(player, stack);
-				player.displayClientMessage(Component.literal("§e目标超出射程，需要重新锁定"), true);
-				return;
-			}
 		}
 		boolean creative = player instanceof ServerPlayer sp
 				&& sp.gameMode.getGameModeForPlayer() == GameType.CREATIVE;
@@ -580,12 +360,8 @@ public final class ManpadsLauncherOps {
 		arrow.shoot(look.x, look.y, look.z, speed, 0.0F);
 		AaLauncherAmmo.tagMissile(arrow, 1);
 		arrow.getPersistentData().putBoolean(NBT_MANPADS, true);
-		arrow.getPersistentData().putString("radaraddon_guidance", "PURSUIT");
-		if (shipLock != 0L) {
-			arrow.getPersistentData().putLong("target_ship", shipLock);
-		} else {
-			arrow.getPersistentData().putString("target", lockedTarget);
-		}
+		// The captured heat source is only the missile seeker's initial pointing, never an identity lock.
+		com.yourname.radaraddon.guidance.ir.IrSeekerFlight.cue(arrow, cue);
 		RackVsLaunch.stampShipVelocityBeforeSpawn(arrow, server, player.blockPosition());
 		Object ship = VS2ReflectionHelper.getShipManagingPos(server, player.blockPosition());
 		if (ship != null) {
@@ -610,22 +386,6 @@ public final class ManpadsLauncherOps {
 			stack.setDamageValue(stack.getMaxDamage());
 		}
 		player.displayClientMessage(Component.literal("§a发射"), true);
-	}
-
-	private static boolean aimedShipInRange(Player player, long shipId) {
-		if (player == null || shipId == 0L || player.level() == null) {
-			return false;
-		}
-		Object ship = VS2ReflectionHelper.getShipById(player.level(), shipId);
-		if (ship == null) {
-			return false;
-		}
-		net.minecraft.world.phys.AABB box = VS2ReflectionHelper.getShipAABB(ship);
-		if (box == null) {
-			return false;
-		}
-		double max = LOCK_RANGE * 1.15;
-		return box.inflate(4.0).distanceToSqr(player.getEyePosition()) <= max * max;
 	}
 
 	private static int countAmmo(Player player, Item ammo) {

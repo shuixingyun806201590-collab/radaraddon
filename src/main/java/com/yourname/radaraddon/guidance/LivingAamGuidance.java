@@ -45,10 +45,6 @@ public final class LivingAamGuidance {
         AamProfile liveProfile = profile.forLivingTarget();
         AamSeekerResult result = SeekerBrain.evaluate(level, missile, targetPos, targetVel, liveProfile, null,
                 AamSeekerPhaseContext.of(terminal));
-        if (result.outcome() == AamSeekerOutcome.LOST && liveProfile.isIr()) {
-            com.yourname.radaraddon.flight.FlightPublisher.hold(missile);
-            return result.outcome();
-        }
         if (result.outcome() == AamSeekerOutcome.AIRBURST
                 || result.outcome() == AamSeekerOutcome.LOST) {
             lose(missile);
@@ -56,7 +52,7 @@ public final class LivingAamGuidance {
         }
 
         Vec3 aim = result.aimOverride() != null ? result.aimOverride() : targetPos;
-        if (result.searchInflate() > 0.0 && !liveProfile.isIr()) {
+        if (result.searchInflate() > 0.0) {
             aim = AamSeekerLogic.inflateAim(aim, missile, result.searchInflate(), level);
         }
         aim = SeekerTrackError.apply(level, missile, aim, liveProfile, result);
@@ -72,9 +68,6 @@ public final class LivingAamGuidance {
         MissileFlightProfile flight = MissileFlightProfiles.forEntity(missile);
         GuidanceMode mode = GuidanceMode.fromString(
                 missile.getPersistentData().getString("radaraddon_guidance"));
-        if (liveProfile.isIr()) {
-            mode = GuidanceMode.PURSUIT;
-        }
         Vec3 desired;
         if (mode == GuidanceMode.PURSUIT || dist < 6.0) {
             desired = aim.subtract(missilePos);

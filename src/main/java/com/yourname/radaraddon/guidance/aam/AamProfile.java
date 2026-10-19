@@ -4,7 +4,7 @@ import com.yourname.radaraddon.combat.CombatRangeConfig;
 
 /**
  * 空空弹性能档案 — 对齐 DCS/WT 简化模型：
- * 视场锥、诱饵敏感度、陷波窗、ECM、照射需求、pitbull 距离。
+ * 视场锥、陷波窗、ECM、照射需求、pitbull 距离。红外弹的导引头参数在 guidance/ir/IrSeekerSpec（IR-R2 删去了红外热焰诱偏概率字段）。
  */
 public record AamProfile(
         AamKind kind,
@@ -12,8 +12,6 @@ public record AamProfile(
         double seekerHalfConeDeg,
         /** 最大导引头作用距离（格） */
         double seekerRange,
-        /** 红外：视场内热焰每 tick 被诱偏概率 */
-        double flareSeduceChance,
         /** 雷达：陷波（目标相对速度近似 0）时每 tick 丢锁概率 */
         double notchLoseChance,
         /** 目标舰受电子干扰时每 tick 丢锁概率 */
@@ -45,7 +43,7 @@ public record AamProfile(
     public AamProfile forLivingTarget() {
         if (!requiresIllumination) return this;
         return new AamProfile(kind, seekerHalfConeDeg, seekerRange,
-                flareSeduceChance, notchLoseChance, ecmLoseChance,
+                notchLoseChance, ecmLoseChance,
                 false, seekerRange, selfDestructMiss, warheadScale,
                 gimbalLimitDeg, gimbalSlewDeg, memoryHoldTicks, memoryLostTicks, displayName);
     }
@@ -67,43 +65,43 @@ public record AamProfile(
         return switch (kind) {
             case IR_FOX2 -> new AamProfile(
                     kind, 25.0, CombatRangeConfig.CLOSE_AAM_LOCK,
-                    0.42, 0.0, 0.0,
+                    0.0, 0.0,
                     false, 0.0, 12.0, 1.0f,
                     45.0, 12.0, 10, 25,
                     "FOX-2 IR 近距");
             case AA_IR_RADAR -> new AamProfile(
                     kind, 25.0, CombatRangeConfig.AA_DUAL_LOCK,
-                    0.36, 0.10, 0.05,
+                    0.10, 0.05,
                     false, 0.0, 12.0, 1.0f,
                     42.0, 9.0, 10, 28,
                     "防空 红外+雷达");
             case VLS_SAM -> new AamProfile(
                     kind, 22.0, CombatRangeConfig.VLS_SAM_LOCK,
-                    0.10, 0.08, 0.05,
+                    0.08, 0.05,
                     false, 0.0, 14.0, 0.55f,
                     35.0, 6.0, 12, 32,
                     "垂发防空");
             case SARH_FOX1 -> new AamProfile(
                     kind, 18.0, CombatRangeConfig.MEDIUM_AAM_LOCK,
-                    0.0, 0.12, 0.07,
+                    0.12, 0.07,
                     true, 0.0, 18.0, 1.45f,
                     32.0, 5.5, 10, 20,
                     "FOX-1 SARH 中距");
             case ARH_FOX3_MED -> new AamProfile(
                     kind, 18.0, CombatRangeConfig.MEDIUM_AAM_LOCK,
-                    0.0, 0.11, 0.06,
+                    0.11, 0.06,
                     false, CombatRangeConfig.MEDIUM_AAM_LOCK * 0.55, 18.0, 1.2f,
                     35.0, 6.0, 12, 24,
                     "FOX-3 ARH 中距");
             case ARH_FOX3_FAR -> new AamProfile(
                     kind, 16.0, CombatRangeConfig.FAR_AAM_FLY,
-                    0.0, 0.10, 0.05,
+                    0.10, 0.05,
                     false, CombatRangeConfig.FAR_AAM_ACTIVE_AFTER, 20.0, 1.25f,
                     30.0, 5.0, 14, 26,
                     "FOX-3 ARH 远距");
             default -> new AamProfile(
                     AamKind.NONE, 45.0, 500.0,
-                    0, 0, 0, false, 0, 30, 1f,
+                    0, 0, false, 0, 30, 1f,
                     45.0, 10.0, 12, 24, "非空空");
         };
     }

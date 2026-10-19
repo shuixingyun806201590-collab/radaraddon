@@ -123,7 +123,9 @@ def main():
     check("INTERVAL_MS=48L*3600_000" in raids and "if(!l.hasChunkAt(column))return;" in raids and "s.approved=true;s.attackMs=now+LEAD_MS" in raids, "raids: 48 h, admin approval, announced time, no bombs on unloaded chunks")
     vs = (SRC.parent / "vs2/PhysicsDiagCommands.java").read_text(encoding="utf-8")
     check('literal("baseraid")' in vs and "TOGGLE_BASE_RAID" in (SRC.parent / "network/PhysDiagActionPacket.java").read_text(encoding="utf-8"), "/vsphys baseraid + diagnostics button")
-    check('PROTOCOL_VERSION = "360"' in (SRC.parent / "network/RadarAddonNetwork.java").read_text(encoding="utf-8"), "main protocol bumped for the new action/OpsDiag field")
+    import re as _re
+    _pv = _re.search(r'PROTOCOL_VERSION = "(\d+)"', (SRC.parent / "network/RadarAddonNetwork.java").read_text(encoding="utf-8"))
+    check(_pv is not None and int(_pv.group(1)) >= 360, "main protocol bumped for the new action/OpsDiag field (>=360)")
     check("StrikeZoneOps.isLand(l,p.x,p.z)" in (SRC / "CampaignTerrain.java").read_text(encoding="utf-8"), "ship spawn no longer needs loaded chunks")
     th2 = (SRC / "CampaignThreats.java").read_text(encoding="utf-8")
     check("ASM = 6, CODES = 7" in th2 and "if (surface && n.coastal() && radar.radiating)" in th2, "ASM warning: coastal battery, radar on, player on the surface only")

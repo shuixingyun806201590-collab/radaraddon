@@ -181,12 +181,7 @@ public class MissileGuidanceSystem {
                     nbt.putDouble("x_target", anchor.x);
                     nbt.putDouble("y_target", anchor.y);
                     nbt.putDouble("z_target", anchor.z);
-                    if (kind.isIrOnly()) {
-                        nbt.putBoolean("\u9501\u5B9A\u6A21\u5F0D", true);
-                        nbt.putBoolean("\u5750\u6807\u6A21\u5F0F", false);
-                    } else {
-                        nbt.putBoolean("\u5750\u6807\u6A21\u5F0F", true);
-                    }
+                    nbt.putBoolean("\u5750\u6807\u6A21\u5F0F", true); // 红外弹不会走到这里（IR-R1 已分流）
                 }
             }
         }
@@ -244,23 +239,16 @@ public class MissileGuidanceSystem {
     public static boolean tryAcquireNearestShip(Entity missile, double range, double maxConeDeg) {
         if (missile == null || missile.level().isClientSide()) return false;
         AamKind kind = AamKind.fromEntity(missile);
-        if (!kind.isIr() && kind != AamKind.VLS_SAM) return false;
-        if (com.yourname.radaraddon.guidance.ir.IrSeekerFlight.owns(missile)) return false; // 红外导引头自己找热点，不按船号截获
+        // 只剩陆基垂发防空用；红外弹由 guidance/ir 导引头自己找热点，不按船号截获（IR-R1/R2）。
+        if (kind != AamKind.VLS_SAM) return false;
         if (missile.getPersistentData().getLong("target_ship") != 0L) return true;
         if (!(missile.level() instanceof ServerLevel sl)) return false;
 
         AamProfile profile = AamProfile.of(kind);
-        boolean irHeat = kind.isIrOnly();
         double useRange = Math.min(range, profile.seekerRange());
-        double useCone = irHeat
-                ? com.yourname.radaraddon.guidance.aam.IrUncage.liveHalfCone(missile, profile)
-                : Math.min(maxConeDeg, profile.seekerHalfConeDeg());
+        double useCone = Math.min(maxConeDeg, profile.seekerHalfConeDeg());
         if (useRange < 8.0) useRange = profile.seekerRange();
-        if (useCone < 2.0) {
-            useCone = irHeat
-                    ? com.yourname.radaraddon.guidance.aam.IrUncage.liveHalfCone(missile, profile)
-                    : profile.seekerHalfConeDeg();
-        }
+        if (useCone < 2.0) useCone = profile.seekerHalfConeDeg();
 
         BreadMissileVsSafety.rememberLaunchContext(missile);
         long launch = BreadMissileVsSafety.launchShipId(missile);
@@ -283,7 +271,6 @@ public class MissileGuidanceSystem {
         }
 
         double bestDist = Double.MAX_VALUE;
-        double bestApp = -1.0;
         long bestId = 0L;
         for (VsShipCache.CachedShip ship : VsShipCache.query(sl, net.minecraft.core.BlockPos.containing(pos), useRange, Double.NEGATIVE_INFINITY)) {
             if (ship.id() == launch) continue;
@@ -295,17 +282,7 @@ public class MissileGuidanceSystem {
             cos = Math.max(-1.0, Math.min(1.0, cos));
             double ang = Math.toDegrees(Math.acos(cos));
             if (ang > useCone) continue;
-        // 红外只看热源和视场。吸波涂层、外形回波圈不参与截获。
-        if (irHeat) {
-                double heat = com.yourname.radaraddon.guidance.aam.IrHeatIndex.heatOfShip(sl, ship.id());
-                if (!com.yourname.radaraddon.guidance.aam.IrHeatIndex.isHot(heat)) continue;
-                double app = com.yourname.radaraddon.guidance.aam.IrHeatIndex.apparent(heat, dist);
-                if (app > bestApp) {
-                    bestApp = app;
-                    bestId = ship.id();
-                    bestDist = dist;
-                }
-            } else if (dist < bestDist) {
+            if (dist < bestDist) {
                 bestDist = dist;
                 bestId = ship.id();
             }
@@ -748,15 +725,6 @@ public class MissileGuidanceSystem {
             }
             if (aamKind.isAam()) {
                 aamKind.tag(missile);
-                if (aamKind.isIr()) {
-                    missile.getPersistentData().putString("radaraddon_guidance", "PURSUIT");
-                    var live = VsShipCache.get(level, shipIdFinal);
-                    if (live.isPresent()) {
-                        var shipNow = live.get();
-                        impactAim = shipNow.pos();
-                        targetVel = Vec3.ZERO;
-                    }
-                }
                 AamProfile aamProf = AamProfile.of(aamKind);
                 double distNow = missile.position().distanceTo(impactAim);
                 boolean staggerOk = AamSalvoCoordinator.staggerReady(missile, missile.tickCount);
@@ -783,12 +751,7 @@ public class MissileGuidanceSystem {
                     MissileSeekerRuntime.remove(uuid);
                     continue;
                 }
-                if (aamRes.outcome() == AamSeekerOutcome.LOST && aamKind.isIr()) {
-                    // AI 与玩家同一规则：红外丢锁就滑行（旧版 AI 忽略丢锁继续追真目标）
-                    com.yourname.radaraddon.flight.FlightPublisher.hold(missile);
-                    continue;
-                }
-                if (aamRes.outcome() == AamSeekerOutcome.LOST && !aamKind.isIr()) {
+                if (aamRes.outcome() == AamSeekerOutcome.LOST) {
                     if (fadongji % 20 == 0) {
                         RadarAddonMod.LOGGER.info(
                                 "[AamSeeker] LOST skip-guide {} kind={} dist={} outCone={} illum={} mode={}",
@@ -814,7 +777,7 @@ public class MissileGuidanceSystem {
                 }
                 if (aamRes.outcome() == AamSeekerOutcome.SEDUCED && aamRes.aimOverride() != null) {
                     impactAim = aamRes.aimOverride();
-                } else if (aamRes.searchInflate() > 0 && !aamKind.isIr()) {
+                } else if (aamRes.searchInflate() > 0) {
                     impactAim = AamSeekerLogic.inflateAim(impactAim, missile, aamRes.searchInflate(), level);
                 }
                 impactAim = SeekerTrackError.apply(level, missile, impactAim, aamProf, aamRes);
@@ -1365,10 +1328,6 @@ public class MissileGuidanceSystem {
         }
 
         GuidanceMode mode = GuidanceMode.fromString(missile.getPersistentData().getString("radaraddon_guidance"));
-        // 红外只盯当前目标。提前点落到身后时，整段速度会被拧到反方向。
-        if (AamKind.fromEntity(missile).isIr()) {
-            mode = GuidanceMode.PURSUIT;
-        }
 
         long passId = missile.getPersistentData().getLong("target_ship");
         if (passId == 0L) passId = missile.getPersistentData().getLong("ai_target_ship");

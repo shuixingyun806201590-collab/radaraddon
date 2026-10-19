@@ -16,7 +16,8 @@ except AssertionError:
 else:raise AssertionError('baseline did not reproduce')
 assert after==before[:-1] and len(after)==len(set(after))==256
 extended=entries((ROOT/EXT).read_text(encoding='utf-8'))
-assert extended==entries(old(EXT))+['PeekCamRequestPacket'] and len(extended)==len(set(extended))==4
+# Later packets (e.g. IR-R2 IrSeekerHudPacket at ID4) may only be appended; IDs 0..3 stay fixed.
+assert extended[:4]==entries(old(EXT))+['PeekCamRequestPacket'] and len(extended)==len(set(extended))>=4
 assert re.search(r'if \(id > 256\)\s*\{?\s*throw', (ROOT/MAIN).read_text(encoding='utf-8'))
 assert 'ExtNetwork.sendToClient(target, new PeekCamRequestPacket(token))' in (ROOT/(P+'peek/PeekCamOps.java')).read_text(encoding='utf-8')
 # Enumerate every call site: a residual main sender would silently break the newly moved message.

@@ -130,7 +130,7 @@ public class FcrWeaponActionPacket {
                 return;
             }
             // 反辐射 / 舰载防空 / 火箭巢 / 热诱弹 / 非制导航弹 / 模块化弹：允许无锁定发射
-            if (targetId == 0L && !isArm && !isAaLauncher && !isRocket && !isDecoy && !isDumb && !isOrdinance) {
+            if (targetId == 0L && !irAam && !isArm && !isAaLauncher && !isRocket && !isDecoy && !isDumb && !isOrdinance) {
                 player.displayClientMessage(Component.literal("§c请先锁定目标"), true);
                 return;
             }
@@ -142,7 +142,7 @@ public class FcrWeaponActionPacket {
                     ? VsShipCache.get(sl, targetId).map(c -> c.pos()).orElse(null)
                     : null;
             com.yourname.radaraddon.airborne.PendingPgBind.begin(bindGps, targetId,
-                    ir != null ? ir.shotId : 0L);
+                    ir != null ? ir.shotId : 0L, ir != null && ir.captured() ? ir.irCue : null);
             var samIntent=new com.yourname.radaraddon.fleet.SamRadarIntent(player.getUUID(),pkt.fcrPos);
             com.yourname.radaraddon.fleet.SamRadarScope.begin(samIntent);
             boolean ok;
@@ -171,7 +171,7 @@ public class FcrWeaponActionPacket {
                 player.displayClientMessage(Component.literal("§c发射失败"), true);
                 return;
             }
-            if (irAam && targetId != 0L) {
+            if (irAam && ir != null && ir.captured()) {
                 if (!com.yourname.radaraddon.airborne.PendingPgBind.committed()) {
                     com.yourname.radaraddon.guidance.aam.IrShotTrace.note(ir.shotId, "spawn", "missing");
                     player.displayClientMessage(Component.literal("§c红外未交接"), true);

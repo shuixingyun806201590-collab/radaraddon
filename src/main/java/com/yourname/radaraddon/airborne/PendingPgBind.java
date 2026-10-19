@@ -18,6 +18,8 @@ public final class PendingPgBind {
     private static boolean active;
     private static boolean added;
     private static boolean bound;
+    /** 红外发射前导引头捕获的热源（可以不是船）；null = 没有。 */
+    private static com.yourname.radaraddon.guidance.ir.IrCue irCue;
 
     private PendingPgBind() {}
 
@@ -26,6 +28,12 @@ public final class PendingPgBind {
     }
 
     public static void begin(@Nullable Vec3 gpsAim, long sid, long shot) {
+        begin(gpsAim, sid, shot, null);
+    }
+
+    /** 红外：把导引头捕获的热源（船/生物/战役单位/位置）交给这发弹当初始指向。 */
+    public static void begin(@Nullable Vec3 gpsAim, long sid, long shot, @Nullable com.yourname.radaraddon.guidance.ir.IrCue cue) {
+        irCue = cue;
         aim = gpsAim;
         shipId = sid;
         shotId = shot;
@@ -40,6 +48,7 @@ public final class PendingPgBind {
         aim = null;
         shipId = 0L;
         shotId = 0L;
+        irCue = null;
     }
 
     public static boolean active() {
@@ -75,8 +84,9 @@ public final class PendingPgBind {
         added = true;
         onSpawned(e);
         // 纯红外把捕获转成导引头初始指向（不写 target_ship），交接以 cue 为准
-        bound = shipId != 0L && (e.getPersistentData().getLong("target_ship") == shipId
-                || e.getPersistentData().getLong(com.yourname.radaraddon.guidance.ir.IrSeekerFlight.NBT_CUE_SHIP) == shipId);
+        bound = (irCue != null && com.yourname.radaraddon.guidance.ir.IrSeekerFlight.hasCue(e, irCue))
+                || (shipId != 0L && (e.getPersistentData().getLong("target_ship") == shipId
+                || e.getPersistentData().getLong(com.yourname.radaraddon.guidance.ir.IrSeekerFlight.NBT_CUE_SHIP) == shipId));
     }
 
     public static com.yourname.radaraddon.guidance.aam.IrLaunchReceipt receipt() {
@@ -97,6 +107,14 @@ public final class PendingPgBind {
             com.yourname.radaraddon.guidance.aam.IrShotTrace.note(shotId, "spawn", String.valueOf(e.getUUID()));
         }
         if (com.yourname.radaraddon.eo.OpticalWeaponService.owns(e)) return;
+        if (irCue != null && com.yourname.radaraddon.guidance.ir.IrSeekerFlight.owns(e)) {
+            // 导引头捕获的热源只当初始指向；保留发射惯性（经验不变量）
+            com.yourname.radaraddon.BreadMissileVsSafety.rememberLaunchContext(e);
+            MissileGuidanceSystem.queueLaunchInertia(e);
+            com.yourname.radaraddon.guidance.ir.IrSeekerFlight.cue(e, irCue);
+            if (shotId != 0L) com.yourname.radaraddon.guidance.aam.IrShotTrace.note(shotId, "register", irCue.key());
+            return;
+        }
         if (shipId != 0L) {
             e.getPersistentData().remove("radaraddon_gps_only");
             MissileGuidanceSystem.register(e, shipId);
