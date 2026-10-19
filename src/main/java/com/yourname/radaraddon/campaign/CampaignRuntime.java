@@ -310,6 +310,7 @@ public final class CampaignRuntime {
         if(u.hostile!=null&&!u.task.equals("RAID")&&d.clock-u.lastSeen>d.config.ticks("lost_contact"))lostContact(u);
         if(u.fuel<=60)u.task="RETURN";
         if(d.clock%20==Math.floorMod(u.contact,20))acquire(l,d,u);
+        if(d.clock<u.spawnHoldUntil)return; // waiting in place for its spawn chunk to load (CampaignBodies.schedule)
         Vec3 target;
         Vec3 waypoint=null;
         if(u.task.equals("RETURN"))target=u.home;

@@ -18,6 +18,8 @@ public final class CampaignBodies {
     static final long MISSING_TICKS=200,PRESENCE_GIVE_UP=6000;
     /** No virtualization within this many ticks of the last hit. */
     static final long QUIET_TICKS=200;
+    /** 最多等出生区块加载这么久（tick）。 */
+    static final long SPAWN_HOLD=300;
     /** Campaign hulls are never snapshotted; every materialization spawns from the TAOV template. Kept for FullShipIO's guard. */
     public static boolean snapshotAllowed(){return false;}
     /** Hulls the campaign itself is removing right now (TAOV pool discard allowed for them). */
@@ -131,8 +133,12 @@ public final class CampaignBodies {
         int tries=0;
         for(CampaignUnit u:candidates){if(tries++>=3)break;
             // Spawned (live, or awaiting its ack) uses the slot.
-            if(materialize(l,d,u)||!u.representation.equals("VIRTUAL")){u.spawnFails=0;d.nextSpawn=d.clock+d.config.ticks("spawn_gap");return;}
-            u.spawnFails++;u.spawnRetryAt=d.clock+Math.min(2400,100L<<Math.min(5,u.spawnFails));
+            if(materialize(l,d,u)||!u.representation.equals("VIRTUAL")){u.spawnFails=0;u.spawnHoldUntil=-1;d.nextSpawn=d.clock+d.config.ticks("spawn_gap");return;}
+            // Spawn chunk still loading (user 10-19: far units never appeared, only ones already over the player): the chunk lease lasts 2 s,
+            // but the retry waited 10 s+ while the unit flew on into other unloaded chunks. Hold the unit still and retry every 0.5 s
+            // (each try renews the lease); only a load that never completes within SPAWN_HOLD counts as a failure.
+            if("spawn_chunk_not_ready".equals(u.diagnostic)){if(u.spawnHoldUntil<0)u.spawnHoldUntil=d.clock+SPAWN_HOLD;if(d.clock<u.spawnHoldUntil){u.spawnRetryAt=d.clock+10;continue;}}
+            u.spawnHoldUntil=-1;u.spawnFails++;u.spawnRetryAt=d.clock+Math.min(2400,100L<<Math.min(5,u.spawnFails));
         }
     }
     /**
