@@ -141,7 +141,7 @@ def main():
     check("nearFlat(l,n.pos)<=Math.max(PLACE_DISTANCE" in b3 and "static boolean clearable(" in b3 and "STONE_BRICKS" in b3, "bases place within 1000 blocks horizontally, clearing vegetation and laying a foundation")
     check("CampaignDebug.report" in (SRC / "CampaignCommands.java").read_text(encoding="utf-8"), "/campaign debug explains engagement/placement")
     ps = (SRC / "CampaignPlayerShip.java").read_text(encoding="utf-8")
-    check("getShipMountedTo" in ps and "!box.inflate(1).contains(pos)||CampaignBodies.member(" in ps and "return CampaignPlayerShip.of(p);" in (SRC / "CampaignIntel.java").read_text(encoding="utf-8"),
+    check("getShipMountedTo" in ps and "!box.inflate(slack(ship,box)).contains(pos)||CampaignBodies.member(" in ps and "return CampaignPlayerShip.of(p);" in (SRC / "CampaignIntel.java").read_text(encoding="utf-8"),
           "player's vehicle found when seated (mounted ship / world bounds), not only by the block under the player")
     i4 = (SRC / "CampaignIntel.java").read_text(encoding="utf-8")
     check("PERSON_AIR_RANGE=2500,PERSON_GROUND_RANGE=900" in i4 and "if(ship==0){ // a person" in i4, "players outside VS vehicles are detected by line of sight (air 2500 / ground 900)")
@@ -234,7 +234,7 @@ def main():
           "a failed pose restore no longer aborts the bind (fire program, loadout, damage state still applied)")
     check("&&!takeSlot(d,u,p))return;" in rd("CampaignRuntime.java") and "if((u.live()||dist>mine+200)&&dist>worst)" in rd("CampaignRuntime.java"),
           "a live (or much nearer) aircraft takes a committed slot from a far virtual one")
-    check('HOW.put(p.getUUID(),"包围盒（保持）")' in rd("CampaignPlayerShip.java") and "ABOARD_SLACK=8" in rd("CampaignPlayerShip.java"),
+    check('if(box!=null&&box.inflate(slack(prev,box)+2).contains(pos)){last[1]=now;HOW.put(p.getUUID(),"包围盒（保持）");' in rd("CampaignPlayerShip.java") and "LAG_TICKS=4" in rd("CampaignPlayerShip.java"),
           "fast flight keeps the player's ship (bounding-box detection no longer flickers to 'not in a vehicle')")
     check("if(hd<standoff+300){" in rd("CampaignRuntime.java") and "gap>=CampaignRuntime.SPAWN_MIN_AIR" in rd("CampaignBodies.java"), "virtual aircraft wait on the standoff ring and never materialize in a player's face")
     check('putInt("CampaignLane",rank%2==0?1:-1)' in rd("CampaignBases.java") and 'e.getPersistentData().getInt("CampaignLane")' in rd("CampaignCombat.java"), "a coastal salvo's two rounds fly separate lanes instead of nose-to-tail on one line")

@@ -17,9 +17,12 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class CampaignPlayerShip {
     private static final Map<UUID,long[]> CACHE=new ConcurrentHashMap<>(); // {tick, shipId}
-    /** 最近一次在包围盒里找到的船 {shipId, tick}：高速飞行时玩家坐标与船体包围盒同一 tick 对不齐，1 格余量会时有时无。 */
+    /** 最近一次在包围盒里找到的船 {shipId, tick}：高速飞行时服务端玩家坐标落后船体几格，1 格余量会时有时无。 */
     private static final Map<UUID,long[]> ABOARD=new ConcurrentHashMap<>();
-    static final int ABOARD_HOLD=100;static final double ABOARD_SLACK=8;
+    static final int ABOARD_HOLD=100;
+    /** 包围盒余量：1 格 + 船体 LAG_TICKS tick 的位移（停着的船仍是 1 格，码头上的人不算在船上），封顶 MAX_SLACK。 */
+    static final double LAG_TICKS=4,MAX_SLACK=40;
+    static double slack(Object ship,AABB box){double v=VsPhysics.pointVelocity(ship,box.getCenter()).length()/20;return Math.min(MAX_SLACK,1+v*LAG_TICKS);}
     private static volatile Method mounted;private static volatile boolean mountedLooked;
     private CampaignPlayerShip(){}
 
@@ -44,12 +47,13 @@ public final class CampaignPlayerShip {
         // The ship this player was found in a moment ago stays theirs while they are still within a few blocks of its box (fast flight jitter).
         long[] last=ABOARD.get(p.getUUID());
         if(last!=null&&now-last[1]<=ABOARD_HOLD){Object prev=VsPhysics.shipById(p.level(),last[0]);AABB box=prev==null?null:VS2ReflectionHelper.getShipAABB(prev);
-            if(box!=null&&box.inflate(ABOARD_SLACK).contains(pos)){if(box.inflate(1).contains(pos))last[1]=now;HOW.put(p.getUUID(),"包围盒（保持）");return last[0];}}
+            // Refresh while within the speed slack (the old version only refreshed inside the 1-block box, so at speed the hold lapsed after 5 s).
+            if(box!=null&&box.inflate(slack(prev,box)+2).contains(pos)){last[1]=now;HOW.put(p.getUUID(),"包围盒（保持）");return last[0];}}
         for(Object ship:VsPhysics.allShips(p.level())){
             AABB box=VS2ReflectionHelper.getShipAABB(ship);if(box==null)continue;
             // Standing on a deck (VS keeps that player in world space): tight box only, so someone on a pier next to the hull is not "aboard";
             // never a campaign enemy hull (missiles would be aimed at the campaign's own unit).
-            if(!box.inflate(1).contains(pos)||CampaignBodies.member((net.minecraft.server.level.ServerLevel)p.level(),VS2ReflectionHelper.getShipId(ship)))continue;
+            if(!box.inflate(MAX_SLACK).contains(pos)||!box.inflate(slack(ship,box)).contains(pos)||CampaignBodies.member((net.minecraft.server.level.ServerLevel)p.level(),VS2ReflectionHelper.getShipId(ship)))continue;
             double v=box.getXsize()*box.getYsize()*box.getZsize();if(v<vol){vol=v;best=VS2ReflectionHelper.getShipId(ship);}
         }
         if(best!=0)ABOARD.put(p.getUUID(),new long[]{best,now});
