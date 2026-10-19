@@ -68,7 +68,7 @@ public final class OpticalWeaponService {
     }
     public static void configure(ServerLevel level, BlockPos rack, WeaponSeekerMode mode) {
         if (level == null || rack == null || mode == null) return;
-        prepare(level, rack, new WeaponLaunchContext(null, null, mode, null, null, Vec3.ZERO, 0, null, 1688, 1));
+        prepare(level, rack, new WeaponLaunchContext(null, null, mode, null, null, Vec3.ZERO, 0, null, OpticalTuning.DEFAULT_LASER_CODE, 1));
     }
     /** Explicit persisted coordinate mission; no current sensor lock is needed for GPS. */
     public static Vec3 savedGpsAim(ServerLevel level, BlockPos rack) {
@@ -84,11 +84,15 @@ public final class OpticalWeaponService {
         Vec3 point=new Vec3(n.getDouble(x),n.getDouble(y),n.getDouble(z));
         return Double.isFinite(point.x)&&Double.isFinite(point.y)&&Double.isFinite(point.z)?point:null;
     }
-    /** Before consuming a rack. Visible/IR/laser launches require a validated active launch transaction. */
+    /**
+     * Before consuming a rack. Visible/IR/laser/TV launches require a validated active launch transaction (pod or
+     * AI optical request). Outside one only an explicit stored GPS mission may fire: a TV round from redstone/FCR has
+     * no operator to fly it and no target, so it is refused instead of flying straight (EO-R1).
+     */
     public static boolean canLaunchAgm(ServerLevel level, BlockPos rack) {
         OpticalLaunchScope scope=LAUNCH.get();
         if(scope!=null&&scope.level==level&&scope.rack.equals(rack)&&validContext(level,scope.context))return true;
-        return savedGpsAim(level,rack)!=null || mode(level,rack)==WeaponSeekerMode.TV;
+        return savedGpsAim(level,rack)!=null;
     }
 
     /** Fixed imaging-IR ammunition cannot fall back to stored coordinates, TV or radar. */
@@ -107,12 +111,6 @@ public final class OpticalWeaponService {
         preset.putString("mode", context.mode().name()); preset.putInt("code", context.laserCode());
         preset.putInt("config", context.configVersion());
         data.put(NBT_PRESET, preset); if(be!=null&&be.getLevel()==level)be.setChanged();
-    }
-    public static void clearPreset(ServerLevel level, BlockPos rack) {
-        if (rack==null || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) return;
-        BlockEntity be = rackEntity(level,rack);
-        CompoundTag data=rackData(level,rack);
-        if (data != null) { data.remove(NBT_PRESET); if(be!=null&&be.getLevel()==level)be.setChanged(); }
     }
     public static Entity fire(ServerLevel level, BlockPos rack, WeaponLaunchContext context) {
         return fireUsing(level, rack, context, () -> LaserPodRackScan.fire(level, rack));
@@ -155,7 +153,7 @@ public final class OpticalWeaponService {
         var observation = OpticalVisibilityService.observe(level, origin, c.target(), c.mode().channel(), skip);
         if (observation == null || observation.position() == null || !observation.visibility().clear() || observation.quality() <= 0) return false;
         Vec3 line = observation.position().subtract(origin);
-        return line.lengthSqr() < 1.0e-8 || axis.normalize().dot(line.normalize()) >= 0.5;
+        return line.lengthSqr() < 1.0e-8 || axis.normalize().dot(line.normalize()) >= Math.cos(Math.toRadians(OpticalTuning.FLIGHT_CONE_DEGREES));
     }
     /** For AI nose launchers: validate their already acquired optical contract at the actual launch point. */
     public static boolean bindObservedAgm(Entity e, WeaponLaunchContext context) {
@@ -165,7 +163,7 @@ public final class OpticalWeaponService {
         OpticalObservation observation=OpticalVisibilityService.observe(level,e.position(),context.target(),OpticalChannel.TV,skip);
         if(observation==null||observation.position()==null||!observation.visibility().clear()||observation.quality()<.1)return false;
         Vec3 delta=observation.position().subtract(e.position());
-        if(delta.lengthSqr()>1e-10&&e.getLookAngle().normalize().dot(delta.normalize())<.5)return false;
+        if(delta.lengthSqr()>1e-10&&e.getLookAngle().normalize().dot(delta.normalize())<Math.cos(Math.toRadians(OpticalTuning.FLIGHT_CONE_DEGREES)))return false;
         bind(e,context);return true;
     }
 
@@ -186,7 +184,7 @@ public final class OpticalWeaponService {
         Vec3 gps=(n.getBoolean("radaraddon_gps_only") || n.getBoolean("坐标模式")) ? coordinates(n) : null;
         if(gps==null && rack!=null)gps=savedGpsAim(level,rack);
         WeaponSeekerMode mode = gps==null?WeaponSeekerMode.VISIBLE:WeaponSeekerMode.GPS;
-        int code = 1688, config = 1;
+        int code = OpticalTuning.DEFAULT_LASER_CODE, config = 1;
         if (rack != null) {
             CompoundTag data=rackData(level,rack);
             if (data != null && data.contains(NBT_PRESET)) {
@@ -195,7 +193,8 @@ public final class OpticalWeaponService {
                 code = p.getInt("code"); config = Math.max(1, p.getInt("config"));
             }
         }
-        if(mode!=WeaponSeekerMode.TV && gps==null)return false;
+        // Only an explicit coordinate mission flies without a launch transaction (no targetless TV/visible rounds).
+        if(gps==null)return false;
         bind(e, new WeaponLaunchContext(null, rack, mode, gps==null?null:OpticalTargetRef.world(level.dimension().location(),gps),
                 gps, Vec3.ZERO, level.getGameTime(), null, code, config));
         return true;
@@ -239,14 +238,5 @@ public final class OpticalWeaponService {
         if (state == null || state.context.mode() != WeaponSeekerMode.TV || !operator.equals(state.context.operator())) return false;
         state.manualDirection = direction.normalize(); state.manualExpires = level.getGameTime() + 5;
         return true;
-    }
-    public static boolean retarget(ServerLevel level, UUID munition, UUID operator, WeaponLaunchContext next) {
-        if (level == null || munition == null || operator == null || next == null) return false;
-        Entity e = com.yourname.radaraddon.ActiveMissileIndex.resolve(level, munition);
-        WeaponLaunchContext old = flightContext(e);
-        if (old == null || old.mode() != WeaponSeekerMode.TV || next.mode() != WeaponSeekerMode.TV
-                || !operator.equals(old.operator()) || !operator.equals(next.operator()) || !validContext(level, next)) return false;
-        // SurfacePass remains authoritative: selecting the same target cannot erase a missed attack.
-        bind(e, next); return true;
     }
 }

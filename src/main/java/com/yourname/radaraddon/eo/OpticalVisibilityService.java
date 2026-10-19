@@ -24,7 +24,7 @@ import net.minecraft.world.phys.shapes.Shapes;
 
 /** Server-thread EO measurements, independent of radar availability and rendering state. */
 public final class OpticalVisibilityService {
-    public static final double MAX_RANGE = 5000;
+    public static final double MAX_RANGE = OpticalTuning.ACQUIRE_RANGE;
     private static final Map<ServerLevel, LinkedHashMap<Long, OpticalClimate>> CLIMATE = new IdentityHashMap<>();
     private OpticalVisibilityService() {}
 
@@ -95,7 +95,7 @@ public final class OpticalVisibilityService {
     private static boolean sameTarget(OpticalTargetRef a, OpticalTargetRef b) {
         if (a == null || b == null || a.kind() != b.kind()) return false;
         return switch (a.kind()) {
-            case WORLD_POINT -> a.point().distanceToSqr(b.point()) < .04;
+            case WORLD_POINT -> a.point().distanceToSqr(b.point()) < OpticalTuning.SURFACE_HIT_TOLERANCE_SQ;
             case SHIP -> a.shipId() == b.shipId();
             case ENTITY, MUNITION -> a.entityId().equals(b.entityId());
         };

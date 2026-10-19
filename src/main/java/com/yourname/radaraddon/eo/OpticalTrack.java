@@ -46,7 +46,7 @@ public final class OpticalTrack {
             case SHIP -> a.shipId() == b.shipId();
             case ENTITY, MUNITION -> java.util.Objects.equals(a.entityId(), b.entityId());
             // Two samples of the same ground spot from a moving carrier differ by more than a block at range.
-            case WORLD_POINT -> a.point().distanceToSqr(b.point()) <= 4;
+            case WORLD_POINT -> a.point().distanceToSqr(b.point()) <= OpticalTuning.SAME_SPOT_TOLERANCE_SQ;
         };
     }
     public OpticalTrackState state(long now) {

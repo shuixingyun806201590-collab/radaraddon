@@ -52,12 +52,13 @@ public final class EoStations {
         var devices=WORLDS.get(level);if(devices==null)return "设备0";
         long queries=0,unknown=0,packets=0;int active=0;
         for(var p:devices.values()){var m=p.eo().metrics;queries+=m.measurements;unknown+=m.unknown;packets+=m.packets;if(p.eo().hasSession()||p.isLasing()||p.eo().track().target()!=null)active++;}
-        return "活动设备="+active+" 查询="+queries+" 未知="+unknown+" 单播状态="+packets;
+        OpticalRayBudget b=OpticalRayBudget.of(level);
+        return "活动设备="+active+" 查询="+queries+" 未知="+unknown+" 单播状态="+packets+" 射线累计="+b.totalRays+" 推迟="+b.deferred+" 共享="+b.reused;
     }
     @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent e){
         EoTvSessions.logout(e.getEntity().getUUID());
         for(var devices:WORLDS.values())for(var pod:devices.values())if(e.getEntity().getUUID().equals(pod.getUser()))pod.setUser(null);
     }
-    @SubscribeEvent public static void unload(LevelEvent.Unload e){if(e.getLevel() instanceof ServerLevel level){WORLDS.remove(level);OpticalLaserSources.clear(level);EoTvSessions.clear(level);}}
-    @SubscribeEvent public static void stop(ServerStoppedEvent e){WORLDS.clear();}
+    @SubscribeEvent public static void unload(LevelEvent.Unload e){if(e.getLevel() instanceof ServerLevel level){WORLDS.remove(level);OpticalLaserSources.clear(level);EoTvSessions.clear(level);OpticalRayBudget.clear(level);}}
+    @SubscribeEvent public static void stop(ServerStoppedEvent e){WORLDS.clear();OpticalRayBudget.clearAll();}
 }

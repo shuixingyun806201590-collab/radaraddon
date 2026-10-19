@@ -1,7 +1,6 @@
 package com.yourname.radaraddon.guidance;
 
 import com.yourname.radaraddon.BreadMissileVsSafety;
-import com.yourname.radaraddon.block.entity.LaserTargetingPodBlockEntity;
 import com.yourname.radaraddon.bread.entity.Laserpoint4Entity;
 import com.yourname.radaraddon.client.AgentDebugLog;
 import com.yourname.radaraddon.combat.CombatRangeConfig;
@@ -25,11 +24,16 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * 吊舱 MITL：激光光斑线控 + 弹头手动瞄准。
+ * 非光电弹（面包激光弹/炸弹/火箭）的激光线控 + 弹头手动瞄准（MITL）。
+ * EO-R1：吊舱发射的弹在生成瞬间绑定"照射源 UUID + 编码 + 协同组"，飞行中只认这一个源
+ * （{@link com.yourname.radaraddon.eo.OpticalLaserSources}），不再读吊舱方块、不再搜附近光斑实体。
  */
 public final class LaserSpotGuidance {
 
+    /** 照射源 UUID（吊舱/僚机站的 EO 激光源）。旧档里存的是已废弃的光斑实体 UUID，查不到即视为无照射。 */
     public static final String NBT_SPOT = "radaraddon_lgb_spot";
+    public static final String NBT_LASER_CODE = "radaraddon_laser_code";
+    public static final String NBT_LASER_GROUP = "radaraddon_laser_group";
     public static final String NBT_FROM_POD = "radaraddon_from_laser_pod";
     public static final String NBT_POD_POS = "radaraddon_pod_pos";
     public static final String NBT_MANUAL = "radaraddon_manual_aim";
@@ -43,24 +47,36 @@ public final class LaserSpotGuidance {
     private static boolean pendingBind;
     @Nullable
     private static UUID pendingSpot;
+    private static int pendingCode, pendingGroup;
     @Nullable
     private static BlockPos pendingPod;
+    @Nullable
+    private static Entity lastBound;
 
     private LaserSpotGuidance() {}
 
     /**
      * 吊舱 {@code fire()} 窗口：{@code addFreshEntity} 当下打标，避免 Join 偷锁 / AABB 找不到弹。
      */
-    public static void beginBind(@Nullable UUID spotId, @Nullable BlockPos podPos) {
-        pendingSpot = spotId;
+    public static void beginBind(@Nullable UUID laserSource, int code, int group, @Nullable BlockPos podPos) {
+        pendingSpot = laserSource;
+        pendingCode = code;
+        pendingGroup = group;
         pendingPod = podPos;
-        pendingBind = podPos != null;
+        pendingBind = podPos != null && laserSource != null;
+        lastBound = null;
     }
 
     public static void endBind() {
         pendingBind = false;
         pendingSpot = null;
         pendingPod = null;
+    }
+
+    /** 本次绑定窗口里被打标的弹（只在窗口结束前后同一 tick 有意义）。 */
+    @Nullable
+    public static Entity lastBound() {
+        return lastBound;
     }
 
     public static void onSpawned(@Nullable Entity e) {
@@ -74,14 +90,17 @@ public final class LaserSpotGuidance {
                 || n.contains("agm") || n.contains("cruise"))) {
             return;
         }
-        tagFromPod(e, pendingSpot, pendingPod);
+        tagFromPod(e, pendingSpot, pendingCode, pendingGroup, pendingPod);
+        lastBound = e;
     }
 
-    public static void tagFromPod(Entity munition, UUID spotId, BlockPos podPos) {
-        if (munition == null) return;
+    public static void tagFromPod(Entity munition, UUID laserSource, int code, int group, BlockPos podPos) {
+        if (munition == null || laserSource == null) return;
         if (com.yourname.radaraddon.eo.OpticalWeaponService.owns(munition)) return;
         CompoundTag tag = munition.getPersistentData();
-        if (spotId != null) tag.putUUID(NBT_SPOT, spotId);
+        tag.putUUID(NBT_SPOT, laserSource);
+        tag.putInt(NBT_LASER_CODE, code);
+        tag.putInt(NBT_LASER_GROUP, group);
         tag.putBoolean(NBT_FROM_POD, true);
         if (podPos != null) {
             tag.putIntArray(NBT_POD_POS, new int[]{podPos.getX(), podPos.getY(), podPos.getZ()});
@@ -93,29 +112,16 @@ public final class LaserSpotGuidance {
         tag.remove("ai_target_ship");
     }
 
+    /**
+     * 面包原生激光指示器（手持道具生成的 laserpoint_4 实体）。吊舱发射的弹只认自己的照射源，绝不改追附近别的光斑。
+     */
     @Nullable
     public static Entity resolvePreferredSpot(LevelAccessor world, double x, double y, double z, Entity munition) {
         if (world == null || munition == null) return null;
-        CompoundTag tag = munition.getPersistentData();
-        if (tag.hasUUID(NBT_SPOT) && world instanceof Level level) {
-            Entity bound = level instanceof ServerLevel sl
-                    ? sl.getEntity(tag.getUUID(NBT_SPOT))
-                    : null;
-            if (bound instanceof Laserpoint4Entity lp && lp.isAlive()) {
-                return lp;
-            }
-        }
+        if (munition.getPersistentData().getBoolean(NBT_FROM_POD)) return null;
         List<Laserpoint4Entity> list = world.getEntitiesOfClass(Laserpoint4Entity.class,
                 new AABB(x, y, z, x, y, z).inflate(SPOT_SEARCH), e -> true);
         if (list.isEmpty()) return null;
-
-        if (tag.hasUUID(NBT_SPOT)) {
-            UUID prefer = tag.getUUID(NBT_SPOT);
-            for (Laserpoint4Entity e : list) {
-                if (e.getUUID().equals(prefer) && e.isAlive()) return e;
-            }
-        }
-
         return list.stream()
                 .sorted(Comparator.comparingDouble(e -> e.distanceToSqr(x, y, z)))
                 .findFirst()
@@ -149,16 +155,35 @@ public final class LaserSpotGuidance {
         if (munition == null) return null;
         if (com.yourname.radaraddon.eo.OpticalWeaponService.owns(munition)) return null;
         boolean far = isFarLaserRocket(munition);
+        if (munition.getPersistentData().getBoolean(NBT_FROM_POD)) {
+            Vec3 exact = podSourcePoint(world, munition);
+            return exact == null ? null : clipLos(world, munition, exact);
+        }
         if (isLaserCapable(munition)) {
             LaserIlluminationSnap illum = LaserIlluminationIndex.pick(world, munition, far);
             if (illum != null && illum.aim != null) return clipLos(world, munition, illum.aim);
         }
-        if (far) return null;
-        Vec3 podAim = resolvePodAim(world, munition);
-        if (podAim != null) return clipLos(world, munition, podAim);
-        if (!munition.getPersistentData().getBoolean(NBT_FROM_POD)) return null;
-        Entity spot = resolvePreferredSpot(world, munition.getX(), munition.getY(), munition.getZ(), munition);
-        return spot != null && spot.isAlive() ? clipLos(world, munition, spot.position()) : null;
+        return null;
+    }
+
+    /**
+     * 吊舱发射弹的唯一照射源：绑定时的源 UUID + 编码 + 协同组，过期/换码/关照射即为无照射（不替换成别的照射器）。
+     * 远程激光火箭离光斑和照射器都超过 {@link com.yourname.radaraddon.eo.OpticalTuning#FAR_LASER_RECEIVE} 收不到。
+     */
+    @Nullable
+    public static Vec3 podSourcePoint(LevelAccessor world, Entity munition) {
+        if (!(world instanceof ServerLevel sl) || munition == null) return null;
+        if (!VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return null;
+        CompoundTag tag = munition.getPersistentData();
+        if (!tag.hasUUID(NBT_SPOT)) return null;
+        int code = LaserIlluminationIndex.laserCode(tag), group = LaserIlluminationIndex.laserGroup(tag);
+        com.yourname.radaraddon.eo.OpticalLaserSpot spot = com.yourname.radaraddon.eo.OpticalLaserSources.get(sl, tag.getUUID(NBT_SPOT), code);
+        if (spot == null || !com.yourname.radaraddon.eo.OpticalLaserSources.matches(spot, code, group)) return null;
+        if (isFarLaserRocket(munition)) {
+            double gate = com.yourname.radaraddon.eo.OpticalTuning.FAR_LASER_RECEIVE;
+            if (spot.point().distanceToSqr(munition.position()) > gate * gate && spot.origin().distanceToSqr(munition.position()) > gate * gate) return null;
+        }
+        return spot.point();
     }
 
     public static boolean isFarLaserRocket(Entity e) {
@@ -200,38 +225,6 @@ public final class LaserSpotGuidance {
         }
     }
 
-    @Nullable
-    private static Vec3 resolvePodAim(LevelAccessor world, Entity munition) {
-        if (!(world instanceof Level level) || munition == null) return null;
-        if (!VS2ReflectionHelper.isLiveMinecraftLevel(level)) return null;
-        CompoundTag tag = munition.getPersistentData();
-        if (!tag.getBoolean(NBT_FROM_POD)) return null;
-        int[] pos = tag.getIntArray(NBT_POD_POS);
-        if (pos.length < 3) return null;
-        BlockPos podPos = new BlockPos(pos[0], pos[1], pos[2]);
-        LaserTargetingPodBlockEntity pod = null;
-        if (level.isLoaded(podPos)) {
-            BlockEntity be = level.getExistingBlockEntity(podPos);
-            if (be instanceof LaserTargetingPodBlockEntity worldPod) pod = worldPod;
-        }
-        if (pod == null && level instanceof ServerLevel sl
-                && com.yourname.radaraddon.wingman.WingmanOps.isStationBlock(sl, podPos)) {
-            com.yourname.radaraddon.wingman.LoyalWingmanEntity wm =
-                    com.yourname.radaraddon.wingman.DroneStationIndex.findWingman(sl, podPos);
-            if (wm != null) {
-                BlockPos local = wm.firstLocalPod();
-                if (local != null) {
-                    pod = com.yourname.radaraddon.wingman.WingmanLaserBridge.podOn(wm, local);
-                }
-            }
-        }
-        if (pod == null) return null;
-        if (!pod.isLasing()) return null;
-        Vec3 aim = pod.getAimPoint();
-        if (aim == null || pod.getAimRange() <= 0.5) return null;
-        return aim;
-    }
-
     /**
      * @return true 若本 tick 已由 MITL（手动或吊舱线控光斑）改舵，调用方应跳过其它寻的。
      */
@@ -253,13 +246,12 @@ public final class LaserSpotGuidance {
             return true;
         }
 
-        if (isLaserCapable(munition)) {
+        if (fromPod || isLaserCapable(munition)) {
             boolean far = isFarLaserRocket(munition);
-            LaserIlluminationSnap illum = LaserIlluminationIndex.pick(world, munition, far);
-            Vec3 laser = illum != null && illum.aim != null ? clipLos(world, munition, illum.aim) : null;
-            if (laser == null && fromPod && !far) {
-                laser = resolveLaserPoint(world, munition);
-            }
+            // Pod-fired rounds: exact bound source only. Others: joint illumination pick (code + group for EO pods).
+            LaserIlluminationSnap illum = fromPod ? null : LaserIlluminationIndex.pick(world, munition, far);
+            Vec3 laser = fromPod ? resolveLaserPoint(world, munition)
+                    : illum != null && illum.aim != null ? clipLos(world, munition, illum.aim) : null;
             if (laser != null) {
                 if (illum != null && illum.source == LaserIlluminationSnap.HANDHELD) {
                     tag.putBoolean("\u5750\u6807\u6A21\u5F0F", false);
@@ -397,19 +389,8 @@ public final class LaserSpotGuidance {
             return true;
         }
         if (!tag.getBoolean(NBT_FROM_POD)) return false;
-
-        int[] pos = tag.getIntArray(NBT_POD_POS);
-        if (pos.length >= 3) {
-            BlockPos podPos = new BlockPos(pos[0], pos[1], pos[2]);
-            if (level.isLoaded(podPos)) {
-                BlockEntity be = level.getExistingBlockEntity(podPos);
-                if (be instanceof LaserTargetingPodBlockEntity pod) {
-                    return pod.isLasing();
-                }
-            }
-        }
-        // 无舱坐标时：仍有有效光斑则让路，避免与 VS 抢舵
-        return tag.hasUUID(NBT_SPOT) && resolvePreferredSpot(level, missile.getX(), missile.getY(), missile.getZ(), missile) != null;
+        // 绑定的照射源仍在照射就让路，避免与 VS 舰锁抢舵
+        return podSourcePoint(level, missile) != null;
     }
 
     private static boolean isBomb(Entity munition) {

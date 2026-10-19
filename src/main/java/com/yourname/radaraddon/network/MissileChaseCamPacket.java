@@ -62,7 +62,7 @@ public class MissileChaseCamPacket {
                 } else {
                     MissileChaseChunkSupport.clientPulse(sl, player, pkt.entityId);
                 }
-                // 与会话内 entityId 保持一致（MissileManualSteerPacket 按它校验归属）
+                // 与会话内 entityId 保持一致（EoTvSessions 的非光电线控按它校验归属）
                 if (pkt.entityId >= 0 && player.getPersistentData().getBoolean("missile_chase_cam")) {
                     player.getPersistentData().putInt("missile_chase_eid", pkt.entityId);
                 }

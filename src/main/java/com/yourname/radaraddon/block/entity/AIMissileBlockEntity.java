@@ -237,7 +237,7 @@ public class AIMissileBlockEntity extends BlockEntity implements MenuProvider {
 		nbt.putDouble("z_target", targetPos.z);
 		nbt.putBoolean("\u5750\u6807\u6A21\u5F0F", true);
 		if (!useVls) {
-			nbt.putBoolean("\u9501\u5B9A\u6A21\u5F0D", false);
+			nbt.putBoolean("\u9501\u5B9A\u6A21\u5F0F", false);
 		}
 		if (seaSkimming) {
 			com.yourname.radaraddon.guidance.AgmSeaSkim.stamp(missile, level);

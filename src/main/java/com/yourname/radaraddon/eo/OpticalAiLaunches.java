@@ -21,26 +21,27 @@ public final class OpticalAiLaunches {
     private static final Map<ServerLevel,Map<BlockPos,OpticalAiPending>> WORLDS=new IdentityHashMap<>();
     private OpticalAiLaunches() {}
 
-    /** Reuse a currently visible, friendly legacy designator and its exact authorized optical source. */
+    /**
+     * Reuse a currently published friendly laser (same rule as every other consumer: default code + group) on the
+     * AI's own target. Friendly = designator carried by the AI's ship or a ship with the same IFF; world/handheld
+     * designators count only when their IFF bridge already matched (ownerShip 0 is never assumed friendly).
+     */
     public static WeaponLaunchContext requestLaser(ServerLevel level, BlockPos rack, Vec3 origin, Vec3 axis,
             long host, long target) {
         if (level == null || rack == null || host <= 0 || target <= 0
                 || !VS2ReflectionHelper.isLiveMinecraftLevel(level)
                 || !OpticalTargetRef.finite(origin) || !OpticalTargetRef.finite(axis)) return null;
         int iff = com.yourname.radaraddon.IffRegistry.get(level, host);
-        var spots = OpticalLaserSources.available(level, 1688, 0);
-        for (var designator : com.yourname.radaraddon.guidance.LaserIlluminationIndex.near(level, origin, 5000)) {
-            if (designator.ownerShipId != host && (iff <= 0 || designator.iff != iff)) continue;
-            for (var spot : spots) {
-                if (spot.origin() == null || spot.point() == null || spot.target() == null
-                        || spot.target().kind() != OpticalTargetKind.SHIP || spot.target().shipId() != target
-                        || designator.operatorPos == null || designator.aim == null
-                        || spot.origin().distanceToSqr(designator.operatorPos) > 0.25
-                        || spot.point().distanceToSqr(designator.aim) > 0.25
-                        || !inCone(origin, axis, spot.point())) continue;
-                return new WeaponLaunchContext(null, rack, WeaponSeekerMode.LASER, spot.target(), spot.point(),
-                        null, spot.tick(), spot.sourceId(), spot.code(), 1);
-            }
+        double range2 = OpticalTuning.ACQUIRE_RANGE * OpticalTuning.ACQUIRE_RANGE;
+        for (var spot : OpticalLaserSources.available(level, OpticalTuning.DEFAULT_LASER_CODE, OpticalTuning.DEFAULT_LASER_GROUP)) {
+            if (spot.origin() == null || spot.point() == null || spot.target() == null
+                    || spot.target().kind() != OpticalTargetKind.SHIP || spot.target().shipId() != target) continue;
+            if (spot.point().distanceToSqr(origin) > range2 && spot.origin().distanceToSqr(origin) > range2) continue;
+            boolean friendly = spot.ownerShip() == host
+                    || (spot.ownerShip() != 0L && iff > 0 && com.yourname.radaraddon.IffRegistry.get(level, spot.ownerShip()) == iff);
+            if (!friendly || !inCone(origin, axis, spot.point())) continue;
+            return new WeaponLaunchContext(null, rack, WeaponSeekerMode.LASER, spot.target(), spot.point(),
+                    null, spot.tick(), spot.sourceId(), spot.code(), 1);
         }
         return null;
     }
@@ -62,7 +63,7 @@ public final class OpticalAiLaunches {
         if(!pending.track.valid(now))return null;
         OpticalObservation observed=pending.track.observation();
         return new WeaponLaunchContext(null,rack,pending.infrared?WeaponSeekerMode.INFRARED:WeaponSeekerMode.VISIBLE,observed.target(),observed.position(),
-                observed.velocity(),observed.tick(),null,1688,1);
+                observed.velocity(),observed.tick(),null,OpticalTuning.DEFAULT_LASER_CODE,1);
     }
     public static void consumed(ServerLevel level,BlockPos rack){var map=WORLDS.get(level);if(map!=null)map.remove(rack);}
     public static int pendingCount(ServerLevel level){var map=WORLDS.get(level);return map==null?0:map.size();}
@@ -74,6 +75,8 @@ public final class OpticalAiLaunches {
             OpticalAiPending p=iterator.next();
             if(now-p.lastRequest>REQUEST_TTL||!level.hasChunkAt(p.rack)){iterator.remove();continue;}
             if(((now+p.rack.asLong())&1L)!=0)continue;
+            // Background work under the shared EO ray budget: a busy tick just delays the prelaunch look.
+            if(!OpticalRayBudget.of(level).tryCharge(1))continue;
             observe(level,p,now);
         }
         if(world.isEmpty())WORLDS.remove(level);
@@ -89,14 +92,14 @@ public final class OpticalAiLaunches {
             // The cue may aim the search ray but is never accepted as a visible surface/lock itself.
             Vec3 cue=VsPhysics.worldPos(VsPhysics.shipById(level,p.targetShip));
             if(cue==null||!inCone(origin,axis,cue)){p.track.clear();return;}
-            observation=OpticalVisibilityService.acquire(level,origin,cue.subtract(origin),5000,channel,p.launchShip);
+            observation=OpticalVisibilityService.acquire(level,origin,cue.subtract(origin),OpticalTuning.ACQUIRE_RANGE,channel,p.launchShip);
         }
         if(!OpticalTrack.usable(observation,now)||observation.target().kind()!=OpticalTargetKind.SHIP
                 ||observation.target().shipId()!=p.targetShip||!inCone(origin,axis,observation.position())) {p.track.clear();return;}
         if(p.track.target()==null)p.track.acquire(observation,now);else p.track.update(observation,now);
     }
     private static boolean inCone(Vec3 origin,Vec3 axis,Vec3 target){
-        Vec3 line=target.subtract(origin);return line.lengthSqr()>1e-10&&axis.normalize().dot(line.normalize())>=Math.cos(Math.toRadians(40));
+        Vec3 line=target.subtract(origin);return line.lengthSqr()>1e-10&&axis.normalize().dot(line.normalize())>=Math.cos(Math.toRadians(OpticalTuning.RACK_FIELD_DEGREES));
     }
     @SubscribeEvent public static void unload(LevelEvent.Unload event){if(event.getLevel() instanceof ServerLevel level)WORLDS.remove(level);}
     @SubscribeEvent public static void stop(ServerStoppedEvent event){WORLDS.clear();}

@@ -14,7 +14,9 @@ try:
 except AssertionError:
     print('EXPECTED BASELINE FAILURE: 257 packets; PeekCamRequest ID256 collides with ID0')
 else:raise AssertionError('baseline did not reproduce')
-assert after==before[:-1] and len(after)==len(set(after))==256
+# EO-R1 removed dead main packets; everything else keeps its relative order, and the main channel stays within 256 IDs.
+REMOVED={'LaserPodAimPacket','LaserPodLockPacket','LaserPodLasePacket','LaserPodFirePacket','MissileManualSteerPacket'}
+assert after==[x for x in before[:-1] if x not in REMOVED] and len(after)==len(set(after))<=256
 extended=entries((ROOT/EXT).read_text(encoding='utf-8'))
 # Later packets (e.g. IR-R2 IrSeekerHudPacket at ID4) may only be appended; IDs 0..3 stay fixed.
 assert extended[:4]==entries(old(EXT))+['PeekCamRequestPacket'] and len(extended)==len(set(extended))>=4

@@ -5,7 +5,6 @@ import com.yourname.radaraddon.munitions.big_cannon.CannonMissileProjectile;
 import com.yourname.radaraddon.munitions.big_cannon.GuidedShellProjectile;
 import com.yourname.radaraddon.munitions.rocket.HeavyRocketProjectile;
 import com.yourname.radaraddon.network.MissileChaseCamPacket;
-import com.yourname.radaraddon.network.MissileManualSteerPacket;
 import com.yourname.radaraddon.network.RadarAddonNetwork;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.WorldShipRayClip;
@@ -434,9 +433,7 @@ public final class MissileChaseCamController {
         MitlFpvEffects.onSessionChanged(false);
         RadarAddonNetwork.sendToServer(new MissileChaseCamPacket(
                 MissileChaseCamPacket.STOP, steerId >= 0 ? steerId : -1, camX, camY, camZ));
-        if (wasMitl && steerId >= 0) {
-            RadarAddonNetwork.sendToServer(MissileManualSteerPacket.clear(steerId));
-        }
+        // Single MITL channel (EO-R1): EO TV rounds and non-EO chase-camera rounds both clear through the UUID packet.
         if (wasMitl && steerUuid != null)
             com.yourname.radaraddon.client.eo.EoClientSession.television(steerUuid,
                     Vec3.directionFromRotation(camPitch, camYaw), true);
@@ -514,9 +511,6 @@ public final class MissileChaseCamController {
         hasServerPose = false;
         sawLiveMissile = false;
         loadedGoneTicks = 0;
-        if (targetEntityId >= 0) {
-            RadarAddonNetwork.sendToServer(MissileManualSteerPacket.clear(targetEntityId));
-        }
         if (targetId != null) com.yourname.radaraddon.client.eo.EoClientSession.television(targetId, Vec3.ZERO, true);
         targetId = null;
         targetEntityId = -1;
@@ -1047,13 +1041,11 @@ public final class MissileChaseCamController {
         return ship == null ? null : com.yourname.radaraddon.vs2.VsPhysics.pointToWorld(ship, trackedSurfaceLocal, true);
     }
 
+    /** One channel for every flown round: EO TV (mode 3) or a non-EO round (no EO flight mode); EO image-lock rounds are not flown. */
     private static void sendSeekerAim(Vec3 aim) {
         int mode = com.yourname.radaraddon.client.eo.EoClientSession.flightMode(targetId);
-        if (mode == 3 || mode < 0) {
+        if (mode == com.yourname.radaraddon.eo.WeaponSeekerMode.TV.ordinal() || mode < 0) {
             com.yourname.radaraddon.client.eo.EoClientSession.television(targetId, aim, false);
-        }
-        if (mode < 0 && targetEntityId >= 0) {
-            RadarAddonNetwork.sendToServer(MissileManualSteerPacket.aim(targetEntityId, aim.x, aim.y, aim.z));
         }
     }
 

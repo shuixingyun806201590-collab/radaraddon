@@ -100,6 +100,12 @@ public final class EoWingmanDevice extends LaserTargetingPodBlockEntity {
         RadarAddonNetwork.sendToClient(player,new LaserPodRackSyncPacket(worldPosition,getSelectedRackSlot(),entries));
     }
     @Override public void eoPublishObservation(){/* OpticalLaserSources owns the authoritative source; no legacy station-key overwrite. */}
+    @Override public boolean eoFireReady(ServerLevel server){
+        BlockPos rack=eoSelectedRack();if(rack==null)return false;
+        var slot=racks.stream().filter(s->s.pos().equals(rack)).findFirst().orElse(null);
+        WeaponLaunchContext context=eo().launchContext(server.getGameTime());
+        return slot!=null&&slot.loaded()&&context!=null&&LaserPodRackScan.supportsOpticalMode(slot.kind(),context.mode());
+    }
     @Override public String tryFireSelectedRack(ServerPlayer player){
         if(!(level instanceof ServerLevel server)||!player.getUUID().equals(viewer)||!eoCanUse(player))return "§c无人机光电会话无效";
         long now=server.getGameTime();if(now-lastFire<8)return "§7发射冷却中";

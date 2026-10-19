@@ -46,6 +46,7 @@ def main():
         public Vec3 slewed;public void eoSlewToward(Vec3 d,float rate){slewed=d;}public Vec3 origin=Vec3.ZERO;public Vec3 rackOrigin=Vec3.ZERO;public Vec3 eoRackOrigin(BlockPos r){return rackOrigin;}public Vec3 rackLook=new Vec3(0,0,1);public Vec3 eoRackDirection(BlockPos r){return rackLook;}
         public void eoSetObservation(Vec3 p,double range,long ship,boolean laser){aim=p;this.laser=laser;}public Vec3 getAimPoint(){return aim;}
         public boolean isLasing(){return laser;}public double getAimRange(){return 0;}public void eoPublishObservation(){}
+        public boolean eoFireReady(ServerLevel l){return false;}
       }''')
     stub(base+'eo/net/EoIntentPacket', '''public record EoIntentPacket(net.minecraft.core.BlockPos pos,java.util.UUID session,long sequence,EoAction action,
       float yaw,float pitch,float zoom,int mode,int code,int group,java.util.UUID source,net.minecraft.world.phys.Vec3 point){
@@ -54,7 +55,7 @@ def main():
         float yaw,float pitch,float zoom,int mode,int code,int group,java.util.UUID source){this(pos,session,sequence,action,yaw,pitch,zoom,mode,code,group,source,null);}}''')
     stub(base+'eo/OpticalTargets', '''public class OpticalTargets {public static net.minecraft.world.phys.Vec3 center;
       public static net.minecraft.world.phys.Vec3 bodyCenter(net.minecraft.server.level.ServerLevel l,OpticalTargetRef t){return center;}}''')
-    stub(base+'eo/net/EoStatePacket', 'public class EoStatePacket {public EoStatePacket(Object...args){}}')
+    stub(base+'eo/net/EoStatePacket', 'public class EoStatePacket {public boolean fireReady;public EoStatePacket(Object...args){}}')
     stub(base+'eo/net/EoNetwork', 'public class EoNetwork {public static void send(net.minecraft.server.level.ServerPlayer p,EoStatePacket state){}}')
     stub(base+'eo/EoDiagnostics', 'public class EoDiagnostics {public static void add(net.minecraft.server.level.ServerLevel l,long t){}}')
     stub(base+'eo/OpticalReasons', 'public class OpticalReasons {public static String explain(String s){return s;}}')
@@ -66,6 +67,7 @@ def main():
     }''')
     stub(base+'eo/OpticalVisibilityService', '''import net.minecraft.server.level.ServerLevel;import net.minecraft.world.phys.Vec3;
       public class OpticalVisibilityService {
+        public static final double MAX_RANGE=5000;
         public static boolean blocked,anchorHidden,groundAtCentre,allGround,rackBlocked;public static int calls;public static Vec3 look=new Vec3(0,0,1);
         public static OpticalTargetRef ground=OpticalTargetRef.world(new net.minecraft.resources.ResourceLocation("test:world"),new Vec3(0,-50,100));
         public static OpticalTargetRef other=OpticalTargetRef.ship(new net.minecraft.resources.ResourceLocation("test:world"),1,new Vec3(3,1,98));
@@ -178,7 +180,8 @@ def main():
       }'''
     names = ['OpticalTargetKind','OpticalTargetRef','OpticalChannel','OpticalVisibility','OpticalVisibilityResult','OpticalObservation',
              'OpticalTrack','OpticalTrackState','EoControlSession','OpticalLaserSpot','OpticalLaserSources','OpticalSensorSpec',
-             'OpticalEnvironment','WeaponSeekerMode','WeaponLaunchContext','EoMetrics','EoStationRuntime','net/EoAction']
+             'OpticalEnvironment','WeaponSeekerMode','WeaponLaunchContext','EoMetrics','EoStationRuntime','net/EoAction',
+             'OpticalTuning','OpticalRayBudget']
     javac, runner = jdk_tools()
     with tempfile.TemporaryDirectory(prefix='eo-station-') as temp:
         work=Path(temp)

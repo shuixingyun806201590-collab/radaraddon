@@ -2,7 +2,6 @@ package com.yourname.radaraddon.guidance;
 
 import com.yourname.radaraddon.AntiRadiationHelper;
 import com.yourname.radaraddon.GuidanceMode;
-import com.yourname.radaraddon.LaserPodRegistry;
 import com.yourname.radaraddon.RadarRegistry;
 import com.yourname.radaraddon.VirtualTargetRegistry;
 import com.yourname.radaraddon.block.entity.AIMissileBlockEntity;
@@ -35,26 +34,9 @@ public final class WeaponAssignment {
     @Nullable
     public static WeaponLockHit findNearestLock(ServerLevel level, Vec3 origin) {
         if (level == null || origin == null) return null;
-        double laserRangeSq = LaserTargetingPodBlockEntity.MAX_LASE_RANGE
-                * LaserTargetingPodBlockEntity.MAX_LASE_RANGE;
-        double best = laserRangeSq;
+        // EO pods no longer hand their track to nearby launches (EO-R1): only fire-control radars within LOCK_RANGE.
+        double best = Double.MAX_VALUE;
         WeaponLockHit hit = null;
-
-        for (var entry : LaserPodRegistry.getPainted(level).entrySet()) {
-            BlockPos bpos = entry.getKey();
-            long shipId = entry.getValue();
-            if (shipId == 0L) continue;
-            BlockEntity be = level.getBlockEntity(bpos);
-            if (!(be instanceof LaserTargetingPodBlockEntity pod)) continue;
-            if (!pod.isLasing() || pod.getLockedShipId() != shipId) continue;
-            Vec3 wp = VsShipCache.getBlockWorldPos(level, bpos);
-            double d = origin.distanceToSqr(wp);
-            if (d < best) {
-                best = d;
-                hit = new WeaponLockHit(shipId, GuidanceMode.PROPORTIONAL, null, true,
-                        TrackFileSource.LASER_POD, bpos.immutable());
-            }
-        }
 
         for (var entry : RadarRegistry.getTrackingRadars(level).entrySet()) {
             BlockPos bpos = entry.getKey();

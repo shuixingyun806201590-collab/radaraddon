@@ -21,7 +21,9 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 联合激光照射登记。手持 P1/P3、本舰光电吊舱 P2。
+ * 联合激光照射登记。手持 P1/P3、机炮吊舱/武器站（GUN）。
+ * 光电吊舱 P2 只发布到 {@link com.yourname.radaraddon.eo.OpticalLaserSources}（EO-R1 单一发布路径），
+ * 这里读取时按"编码 + 协同组"规则并入，不再有吊舱自己的登记表。
  */
 public final class LaserIlluminationIndex {
 
@@ -98,8 +100,9 @@ public final class LaserIlluminationIndex {
                 && observation.position().distanceToSqr(s.aim) <= 0.25
                 && observation.visibility().clear() && observation.quality() > 0.0) {
             com.yourname.radaraddon.eo.OpticalLaserSources.publish(level,
-                    new com.yourname.radaraddon.eo.OpticalLaserSpot(id, 1688, 0, s.operatorPos,
-                            observation.position(), observation.target(), level.getGameTime(), s.playerId));
+                    new com.yourname.radaraddon.eo.OpticalLaserSpot(id, com.yourname.radaraddon.eo.OpticalTuning.DEFAULT_LASER_CODE,
+                            com.yourname.radaraddon.eo.OpticalTuning.DEFAULT_LASER_GROUP, s.operatorPos,
+                            observation.position(), observation.target(), level.getGameTime(), s.playerId, s.ownerShipId, false));
         } else com.yourname.radaraddon.eo.OpticalLaserSources.remove(level, id);
     }
 
@@ -143,12 +146,8 @@ public final class LaserIlluminationIndex {
         Map<BlockPos, LaserIlluminationSnap> pods = PODS.get(sl.dimension());
         if (pods != null) {
             for (LaserIlluminationSnap s : pods.values()) {
-                if (s == null || s.aim == null) continue;
-                if (s.source == LaserIlluminationSnap.GUN) {
-                    if (!gunMatches(s, munitionIff, launchShip)) continue;
-                } else if (launchShip == 0L || s.ownerShipId != launchShip) {
-                    continue;
-                }
+                if (s == null || s.aim == null || s.source != LaserIlluminationSnap.GUN) continue;
+                if (!gunMatches(s, munitionIff, launchShip)) continue;
                 if (farRocket && !nearLaser(s, pos, gate2)) continue;
                 double d = s.aim.distanceToSqr(pos);
                 if (s.priority < bestPri || (s.priority == bestPri && d < bestD)) {
@@ -158,7 +157,35 @@ public final class LaserIlluminationIndex {
                 }
             }
         }
+        // EO pods: same launching aircraft, same laser code + group as the munition (default 1688/0 for untagged rounds).
+        int code = laserCode(nbt), group = laserGroup(nbt);
+        for (com.yourname.radaraddon.eo.OpticalLaserSpot spot : com.yourname.radaraddon.eo.OpticalLaserSources.liveStations(sl)) {
+            if (launchShip == 0L || spot.ownerShip() != launchShip || !com.yourname.radaraddon.eo.OpticalLaserSources.matches(spot, code, group)) continue;
+            LaserIlluminationSnap s = snap(sl, spot);
+            if (farRocket && !nearLaser(s, pos, gate2)) continue;
+            double d = s.aim.distanceToSqr(pos);
+            if (s.priority < bestPri || (s.priority == bestPri && d < bestD)) {
+                bestPri = s.priority;
+                bestD = d;
+                best = s;
+            }
+        }
         return best;
+    }
+
+    /** Munition-side laser code (pod-tagged rounds carry the pod's code); untagged rounds use the default. */
+    public static int laserCode(CompoundTag nbt) {
+        int c = nbt == null ? 0 : nbt.getInt(LaserSpotGuidance.NBT_LASER_CODE);
+        return c >= 1 && c <= 9999 ? c : com.yourname.radaraddon.eo.OpticalTuning.DEFAULT_LASER_CODE;
+    }
+    public static int laserGroup(CompoundTag nbt) {
+        int g = nbt == null ? -1 : nbt.contains(LaserSpotGuidance.NBT_LASER_GROUP) ? nbt.getInt(LaserSpotGuidance.NBT_LASER_GROUP) : -1;
+        return g >= 0 && g <= 9999 ? g : com.yourname.radaraddon.eo.OpticalTuning.DEFAULT_LASER_GROUP;
+    }
+    /** Read-only view of an EO station spot in the legacy snap shape (priority P2). */
+    static LaserIlluminationSnap snap(ServerLevel level, com.yourname.radaraddon.eo.OpticalLaserSpot spot) {
+        int iff = spot.ownerShip() != 0L ? IffRegistry.get(level, spot.ownerShip()) : 0;
+        return new LaserIlluminationSnap(LaserIlluminationSnap.POD, 2, iff, spot.point(), spot.origin(), spot.operator(), null, spot.ownerShip());
     }
 
     /** 吊舱激光：IFF 相同的友军，或者从这架飞机自己打出去的。 */
@@ -215,6 +242,11 @@ public final class LaserIlluminationIndex {
                 out.add(s);
                 if (out.size() >= 8) return out;
             }
+        }
+        for (com.yourname.radaraddon.eo.OpticalLaserSpot spot : com.yourname.radaraddon.eo.OpticalLaserSources.liveStations(sl)) {
+            if (spot.point().distanceToSqr(origin) > r2 && spot.origin().distanceToSqr(origin) > r2) continue;
+            out.add(snap(sl, spot));
+            if (out.size() >= 8) return out;
         }
         return out;
     }

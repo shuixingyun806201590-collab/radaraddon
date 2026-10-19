@@ -691,7 +691,7 @@ public class ServerEvents {
 
         boolean isAgm = className.contains("agm") || className.contains("top_attack") || className.contains("jdam");
         if (isAgm) {
-            nbt.putBoolean("\u9501\u5B9A\u6A21\u5F0D", false);
+            nbt.putBoolean("\u9501\u5B9A\u6A21\u5F0F", false);
         }
     }
 

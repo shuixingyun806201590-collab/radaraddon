@@ -71,7 +71,7 @@ public final class DsLaunchContext {
 		}
 		if (cur.sam) {
 			nbt.putBoolean("radaraddon_guided", true);
-			nbt.putBoolean("\u9501\u5B9A\u6A21\u5F0D", true);
+			nbt.putBoolean("\u9501\u5B9A\u6A21\u5F0F", true);
 			nbt.putBoolean("\u5750\u6807\u6A21\u5F0F", false);
 			nbt.putString("radaraddon_guidance", "PROPORTIONAL");
 		}

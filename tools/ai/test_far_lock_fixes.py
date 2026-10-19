@@ -37,7 +37,10 @@ cache = src("eo/OpticalTerrainCache.java")
 check("REFRESH_TICKS = 6000" in cache and "return data == null ? null : data.get(pos);" in cache,
       "saved terrain is served while refreshing, not dropped every 10 s (B3)")
 track = src("eo/OpticalTrack.java")
-check("case WORLD_POINT -> a.point().distanceToSqr(b.point()) <= 4;" in track, "ground spot tolerance for moving carriers (B4)")
+tuning = src("eo/OpticalTuning.java")
+# EO-R1 moved the 2-block (squared 4) tolerance into OpticalTuning; the invariant is unchanged.
+check("case WORLD_POINT -> a.point().distanceToSqr(b.point()) <= OpticalTuning.SAME_SPOT_TOLERANCE_SQ;" in track
+      and "SAME_SPOT_TOLERANCE = 2.0" in tuning, "ground spot tolerance for moving carriers (B4)")
 st = src("eo/EoStationRuntime.java")
 check("acquirePin" in st and "desiredWorld=acquirePin.subtract(origin)" in st, "capture holds the first ground spot (B4)")
 check("acquisitionUntil=now+10" in st, "capture window extends while far data is pending (B2)")

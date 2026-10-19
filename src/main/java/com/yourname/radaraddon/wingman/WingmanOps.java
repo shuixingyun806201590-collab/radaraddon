@@ -11,7 +11,6 @@ import com.yourname.radaraddon.network.AirborneFcrDataPacket;
 import com.yourname.radaraddon.network.AirbornePylonSnap;
 import com.yourname.radaraddon.network.DroneStationSyncPacket;
 import com.yourname.radaraddon.network.EnterLaserPodPacket;
-import com.yourname.radaraddon.network.FcrWeaponActionPacket;
 import com.yourname.radaraddon.network.NetworkGuards;
 import com.yourname.radaraddon.network.RadarAddonNetwork;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
@@ -142,13 +141,14 @@ public final class WingmanOps {
             return result.startsWith("§a");
         }
 		LaserPodRackScan.Slot slot = ContraptionRackAccess.classifyAt(sl, rackPos);
+		// EO-R1: a carried pod lases only through its EO source (OpticalLaserSources); no spot entity, no proximity tagging.
 		boolean lasing = false;
-		UUID spot = null;
+		LaserTargetingPodBlockEntity laserPod = null;
 		if (wm.getContraption() != null) {
 			for (var be : wm.getContraption().presentBlockEntities.values()) {
-				if (be instanceof LaserTargetingPodBlockEntity pod && pod.isLasing()) {
+				if (be instanceof LaserTargetingPodBlockEntity pod && pod.eo().laserLive(sl, sl.getGameTime())) {
 					lasing = true;
-					spot = pod.getSpotId();
+					laserPod = pod;
 					break;
 				}
 			}
@@ -161,14 +161,23 @@ public final class WingmanOps {
 		if (wm.podProfile() == WingmanPodProfile.CRUISE) {
 			wm.setPodProfile(WingmanPodProfile.STRIKE);
 		}
-		if (laserKind && lasing) {
-			com.yourname.radaraddon.guidance.LaserSpotGuidance.beginBind(spot, stationPos);
+		boolean bindLaser = laserKind && lasing;
+		long lock = wm.lockShipId != 0L ? wm.lockShipId : lockOf(sl, stationPos);
+		if (bindLaser) {
+			com.yourname.radaraddon.guidance.LaserSpotGuidance.beginBind(laserPod.eo().sourceId(), laserPod.eo().laserCode(),
+					laserPod.eo().laserGroup(), stationPos);
 		}
+		// Spawn-time binding (entity-join hook) instead of searching for the nearest munition afterwards.
+		com.yourname.radaraddon.airborne.PendingPgBind.begin(null, bindLaser ? 0L : lock);
 		boolean ok;
+		Entity fired;
 		try {
 			ok = ContraptionRackAccess.tryFireOn(sl, wm, rackPos);
+			fired = bindLaser ? com.yourname.radaraddon.guidance.LaserSpotGuidance.lastBound()
+					: com.yourname.radaraddon.airborne.PendingPgBind.spawned();
 		} finally {
-			if (laserKind && lasing) com.yourname.radaraddon.guidance.LaserSpotGuidance.endBind();
+			com.yourname.radaraddon.airborne.PendingPgBind.end();
+			if (bindLaser) com.yourname.radaraddon.guidance.LaserSpotGuidance.endBind();
 		}
 		if (ok) {
 			LaserPodRackScan.invalidateCacheNear(stationPos);
@@ -176,24 +185,7 @@ public final class WingmanOps {
 			if (sl.getBlockEntity(stationPos) instanceof DroneStationBlockEntity be) {
 				be.setFireAsk(false);
 			}
-			long lock = wm.lockShipId != 0L ? wm.lockShipId : lockOf(sl, stationPos);
-			Vec3 spawn = ContraptionRackAccess.spawnWorldFor(sl, rackPos);
-			BlockPos bindAt = spawn != null ? BlockPos.containing(spawn) : rackPos;
-			if (laserKind && lasing) {
-				Entity mun = FcrWeaponActionPacket.tagNearby(sl, bindAt, 0L);
-				if (mun != null) {
-					com.yourname.radaraddon.guidance.LaserSpotGuidance.tagFromPod(mun, spot, stationPos);
-					WingmanContactRegistry.stampLaunch(mun, wm);
-				}
-			} else if (radarKind && lock != 0L) {
-				FcrWeaponActionPacket.tagNearby(sl, bindAt, lock);
-				sl.getServer().tell(new net.minecraft.server.TickTask(sl.getServer().getTickCount() + 1,
-						() -> FcrWeaponActionPacket.tagNearby(sl, bindAt, lock)));
-			} else if (lock != 0L) {
-				FcrWeaponActionPacket.tagNearby(sl, bindAt, lock);
-				sl.getServer().tell(new net.minecraft.server.TickTask(sl.getServer().getTickCount() + 1,
-						() -> FcrWeaponActionPacket.tagNearby(sl, bindAt, lock)));
-			}
+			if (fired != null) WingmanContactRegistry.stampLaunch(fired, wm);
 		}
 		return ok;
 	}
@@ -579,12 +571,20 @@ public final class WingmanOps {
 			}
 			LaserPodRackScan.Slot ready = WingmanBehaviors.firstReady(wm);
 			if (ready == null) continue;
-			if (ContraptionRackAccess.tryFireOn(sl, wm, ready.pos())) {
+			long lock = wm.lockShipId != 0L ? wm.lockShipId : lockOf(sl, station);
+			// Spawn-time binding: the round is tagged as it joins the level, never by a nearby search afterwards.
+			com.yourname.radaraddon.airborne.PendingPgBind.begin(null, lock);
+			boolean ok;
+			Entity fired;
+			try {
+				ok = ContraptionRackAccess.tryFireOn(sl, wm, ready.pos());
+				fired = com.yourname.radaraddon.airborne.PendingPgBind.spawned();
+			} finally {
+				com.yourname.radaraddon.airborne.PendingPgBind.end();
+			}
+			if (ok) {
 				n++;
-				long lock = wm.lockShipId != 0L ? wm.lockShipId : lockOf(sl, station);
-				Vec3 spawn = ContraptionRackAccess.spawnWorldFor(sl, ready.pos());
-				BlockPos bindAt = spawn != null ? BlockPos.containing(spawn) : ready.pos();
-				if (lock != 0L) FcrWeaponActionPacket.tagNearby(sl, bindAt, lock);
+				if (fired != null) WingmanContactRegistry.stampLaunch(fired, wm);
 			}
 		}
 		if (player != null) {
