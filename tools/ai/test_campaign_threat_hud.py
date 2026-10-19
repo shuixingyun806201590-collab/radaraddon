@@ -210,7 +210,7 @@ def main():
     rwr = (SRC.parent / "ew/EwRwrSampler.java").read_text(encoding="utf-8")
     check("e.kind() == RadiatingEmitterKind.TRACKING && e.shipId() == lockSource" in rwr, "RWR 'locked' only when a lock illumination targets this ship, not for every ship near a tracking radar")
     pool = (SRC.parent / "mixin/taov/MixinAIPoolArenaKeep.java").read_text(encoding="utf-8")
-    check('getMethod("blocksPoolDiscard", long.class)' in pool and "public static boolean blocksPoolDiscard(long id)" in rd("CampaignBodies.java") and "CampaignBodies.member(csl, id)" in (SRC.parent / "ai/AiFarKeep.java").read_text(encoding="utf-8"), "TAOV may not pool/expire live campaign hulls (spawned fighters went straight back underground)")
+    check('getMethod("blocksPoolDiscard", long.class)' in pool and "POOLED.add(id);" in rd("CampaignBodies.java") and "revert(l,d,u);u.diagnostic=\"taov_pooled\"" in rd("CampaignBodies.java") and "CampaignBodies.member(csl, id)" in (SRC.parent / "ai/AiFarKeep.java").read_text(encoding="utf-8"), "TAOV may not pool/expire live campaign hulls (spawned fighters went straight back underground)")
     check("d.clock-n.lastSalvo>=SALVO_GAP" in rd("CampaignBases.java") and 'exploder.getPersistentData().getLong("CampaignSource") != 0 && e.getPersistentData().getLong("CampaignSource") != 0' in (SRC.parent / "combat/MunitionAirburst.java").read_text(encoding="utf-8"), "PAC/ASM launchers alternate; a campaign burst never sets off the campaign's own rounds")
     arm = (SRC.parent / "guidance/ArmSeeker.java").read_text(encoding="utf-8")
     check(arm.count("if (!EmitterWatch.isRadiating(sl, e.pos())) continue;") == 2, "ARM seeker never (re)acquires a destroyed/silent emitter left in the index")

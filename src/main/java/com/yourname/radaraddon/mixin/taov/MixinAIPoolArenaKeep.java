@@ -32,7 +32,7 @@ public abstract class MixinAIPoolArenaKeep {
 
     @Inject(method = "discard", at = @At("HEAD"), cancellable = true, remap = false)
     private void radar$blockArenaDiscard(long id, CallbackInfo ci) {
-        // Live campaign hulls belong to the campaign (it spawns them 1800 blocks out; TAOV pooled them right away, "back underground").
+        // Campaign hulls: CampaignBodies.blocksPoolDiscard returns the unit to the virtual layer (never blocks; blocking left pooled hulls holding live slots).
         try {
             if (!radarCampaign$resolved) {
                 radarCampaign$resolved = true;

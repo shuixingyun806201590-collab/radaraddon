@@ -22,17 +22,25 @@ public final class CampaignBodies {
     public static boolean snapshotAllowed(){return false;}
     /** Hulls the campaign itself is removing right now (TAOV pool discard allowed for them). */
     static final Set<Long> TEARDOWN=java.util.concurrent.ConcurrentHashMap.newKeySet();
+    /** Hulls TAOV has taken back into its pool: never re-bound by matches() (the pool keeps them underground with our team tag). */
+    static final Set<Long> POOLED=java.util.concurrent.ConcurrentHashMap.newKeySet();
     /**
-     * Called from TAOV's AIPool.discard (mixin): a live campaign hull is not TAOV's to recycle (out-of-range / no-player / battle bookkeeping
-     * returned freshly spawned fighters to the pool under the ground). Allowed: the campaign's own teardown, a dead unit, a hull hit within QUIET_TICKS (shot down).
+     * Called from TAOV's AIPool.discard (mixin). Never blocks (blocking left pooled hulls "live" underground holding every live slot):
+     * the hull goes back to TAOV and the unit returns to the virtual layer at a sane altitude, with a spawn backoff so a repeated pooling
+     * cannot loop. A unit hit recently is left to the destruction path. The usual cause (out of range right after a 1800-block spawn)
+     * is prevented earlier by AiFarKeep.keepFromManager.
      */
     public static boolean blocksPoolDiscard(long id){
         var server=net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();if(server==null)return false;ServerLevel l=server.overworld();
         if(l==null||!CampaignRuntime.enabled(l)||TEARDOWN.contains(id))return false;
         CampaignUnit u=CampaignRuntime.unit(l,id);var d=CampaignSavedData.get(l);
-        if(u==null||!u.alive()||!u.kind.mobile()||u.representation.equals("VIRTUAL")||u.representation.equals("DEMATERIALIZING")||d.clock-u.lastHit<=QUIET_TICKS)return false;
-        if(!"taov_discard_blocked".equals(u.diagnostic)){u.diagnostic="taov_discard_blocked";com.yourname.radaraddon.RadarAddonMod.LOGGER.info("Campaign unit {}: TAOV pool discard of hull {} blocked (campaign-owned)",u.id,id);}
-        return true;
+        if(u==null||u.shipId!=id||!u.alive()||!u.kind.mobile()||d.clock-u.lastHit<=QUIET_TICKS)return false;
+        POOLED.add(id);
+        if(u.kind!=CampaignKind.SHIP)u.pos=new Vec3(u.pos.x,Math.max(u.pos.y,l.getSeaLevel()+180),u.pos.z); // a pooled hull sits underground
+        else u.pos=new Vec3(u.pos.x,l.getSeaLevel(),u.pos.z);
+        com.yourname.radaraddon.RadarAddonMod.LOGGER.info("Campaign unit {}: TAOV pooled hull {}; unit back to virtual",u.id,id);
+        revert(l,d,u);u.diagnostic="taov_pooled";u.spawnFails++;u.spawnRetryAt=d.clock+Math.min(2400,100L<<Math.min(5,u.spawnFails));
+        return false;
     }
     public static boolean member(ServerLevel l,long ship){return ship>0&&CampaignRuntime.unit(l,ship)!=null;}
     public static boolean permits(ServerLevel l,long ship,long target){
@@ -122,6 +130,7 @@ public final class CampaignBodies {
     /** Slug keeps the blueprint name (airframe checks such as DsBomberAirframe read it). */
     static String slug(CampaignUnit u){String b=u.blueprint;int c=b.indexOf(':');return "ai_campaign_"+u.id+"_"+(c<0?b:b.substring(c+1));}
     private static boolean matches(org.valkyrienskies.core.api.ships.ServerShip ship,CampaignUnit u){
+        if(POOLED.contains(ship.getId()))return false;
         String slug=ship.getSlug();if(slug!=null&&(slug.equals("ai_campaign_"+u.id)||slug.startsWith("ai_campaign_"+u.id+"_")))return true;
         var network=ship.getAttachment(com.verr1.taov.unstable.valkyrienskies.attachments.AIBlockNetwork.class);if(network==null)return false;var info=network.getAttachedData().get(TaovAISpawningUtils.AI_INFO);
         return info!=null&&("campaign_"+u.faction+"_"+u.id).equals(info.team);
@@ -207,7 +216,7 @@ public final class CampaignBodies {
     }
     /** Identity, pose and fire program for a spawned TAOV hull. */
     private static boolean bind(ServerLevel l,CampaignSavedData d,CampaignUnit u,Object ship){
-        u.shipId=VsPhysics.shipId(ship);d.shipsChanged();
+        u.shipId=VsPhysics.shipId(ship);d.shipsChanged();POOLED.remove(u.shipId); // TAOV may hand a pooled hull back out for a new spawn
         if(ship instanceof org.valkyrienskies.core.api.ships.ServerShip vs){
             var network=com.verr1.taov.unstable.valkyrienskies.attachments.AIBlockNetwork.getOrCreate(vs);
             network.getAttachedData().set(TaovAISpawningUtils.AI_INFO,info(u));vs.setSlug(slug(u));
