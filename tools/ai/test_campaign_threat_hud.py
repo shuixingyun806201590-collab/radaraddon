@@ -127,7 +127,7 @@ def main():
     import re as _re
     _pv = _re.search(r'PROTOCOL_VERSION = "(\d+)"', (SRC.parent / "network/RadarAddonNetwork.java").read_text(encoding="utf-8"))
     check(_pv is not None and int(_pv.group(1)) >= 360, "main protocol bumped for the new action/OpsDiag field (>=360)")
-    check("if(!deepWater(l,p.x,p.z,SHIP_DEPTH)" in (SRC / "CampaignTerrain.java").read_text(encoding="utf-8") and "getBaseHeight(ix,iz,Heightmap.Types.OCEAN_FLOOR_WG" in (SRC / "CampaignTerrain.java").read_text(encoding="utf-8"), "ship spawn no longer needs loaded chunks; requires deep open water")
+    check("if(!deepWater(l,p.x,p.z,SHIP_DEPTH)" in (SRC / "CampaignTerrain.java").read_text(encoding="utf-8") and "genHeight(l,ix,iz,Heightmap.Types.OCEAN_FLOOR_WG)" in (SRC / "CampaignTerrain.java").read_text(encoding="utf-8"), "ship spawn no longer needs loaded chunks; requires deep open water")
     th2 = (SRC / "CampaignThreats.java").read_text(encoding="utf-8")
     check("ASM = 6, LCK = 7, CODES = 8" in th2 and "if (surface && n.coastal() && radar.radiating)" in th2, "ASM warning: coastal battery, radar on, player on the surface only")
     bases = (SRC / "CampaignBases.java").read_text(encoding="utf-8")
@@ -225,6 +225,8 @@ def main():
     check("public static boolean ensurePoolSlot(ServerLevel level)" in br and "if (pickAvailableInDimension(manager, dim) >= 0) return true;" in br and "TaovAiBridge.ensurePoolSlot(l)" in rd("CampaignBodies.java"), "campaign spawn takes a TAOV pool slot first (join taov-blank only when none is free)")
     aw = (SRC.parent / "client/hmd/AamWarmupClient.java").read_text(encoding="utf-8")
     check("private static Vec3 lockPin(" in aw and "Vec3 pin = lockPin(mc, shipId, feed);" in aw and "AirborneHmdHud.visorCenter(mc, shipId, null)" not in aw, "radar AAM warm-up reaches LOCK on targets the client has no ship for (campaign virtual units, far ships)")
+    check("static int genHeight(" in rd("CampaignTerrain.java") and rd("CampaignTerrain.java").count("getGenerator().getBaseHeight")==1 and "SITE_MISSES[zone]++;continue;" in rd("CampaignRuntime.java"), "generator height probes memoised; rebalance stops re-searching failing zones")
+    check("最近实体敌机" in rd("CampaignDebug.java") and "public static boolean holdsPilotNow(" in rd("CampaignBodies.java"), "/campaign debug explains the nearest live enemy aircraft (engaging, sees you, may fire, who flies it)")
     print(("FAIL %d" % len(FAILS)) if FAILS else "PASS campaign threat hud")
     return 1 if FAILS else 0
 

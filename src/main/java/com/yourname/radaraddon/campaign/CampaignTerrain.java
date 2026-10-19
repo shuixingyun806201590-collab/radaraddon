@@ -29,7 +29,7 @@ public final class CampaignTerrain {
     }
     static int surface(ServerLevel l,int x,int z){
         var c=l.getChunkSource().getChunkNow(x>>4,z>>4);if(c!=null)return c.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x&15,z&15)+1;
-        return l.getChunkSource().getGenerator().getBaseHeight(x,z,net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE_WG,l,l.getChunkSource().randomState());
+        return genHeight(l,x,z,Heightmap.Types.WORLD_SURFACE_WG);
     }
     public static boolean nearSea(ServerLevel l,double x,double z){
         for(double r:new double[]{600,1200,1800,COAST_REACH})for(int i=0;i<12;i++){double a=i*Math.PI/6;double sx=x+Math.cos(a)*r,sz=z+Math.sin(a)*r;
@@ -57,25 +57,35 @@ public final class CampaignTerrain {
             com.yourname.radaraddon.munition.terrain.AmmoBaseHeightService.offer(l,b.getX()>>4,b.getZ()>>4);
             long now=l.getGameTime();
             if(now-u.seaCheckAt>=20){u.seaCheckAt=now;Vec3 ahead=u.vel.lengthSqr()<1e-6?p:p.add(u.vel.normalize().scale(60));
-                u.airFloor=Math.max(l.getChunkSource().getGenerator().getBaseHeight(b.getX(),b.getZ(),Heightmap.Types.WORLD_SURFACE_WG,l,l.getChunkSource().randomState()),
-                    l.getChunkSource().getGenerator().getBaseHeight((int)Math.floor(ahead.x),(int)Math.floor(ahead.z),Heightmap.Types.WORLD_SURFACE_WG,l,l.getChunkSource().randomState()));}
+                u.airFloor=Math.max(genHeight(l,b.getX(),b.getZ(),Heightmap.Types.WORLD_SURFACE_WG),genHeight(l,(int)Math.floor(ahead.x),(int)Math.floor(ahead.z),Heightmap.Types.WORLD_SURFACE_WG));}
             ceiling=u.airFloor;
         }
         if(p.y<=ceiling+48){u.vel=new Vec3(u.vel.x*.9,Math.max(8,u.vel.y),u.vel.z*.9);u.pos=u.pos.add(0,.4,0);return false;}return true;
     }
+    /**
+     * Generator (noise) height, memoised on a 4-block grid: noise heights never change for a world, and the campaign asks for the same
+     * columns over and over (cruise floors, coast/dry/deep-water checks, virtual aircraft). Cleared on level unload.
+     */
+    static int genHeight(ServerLevel l,int x,int z,Heightmap.Types type){
+        long key=(((long)(x>>2))<<32)^((z>>2)&0xffffffffL)^((long)type.ordinal()<<60);
+        Integer hit=GEN_CACHE.get(key);if(hit!=null)return hit;
+        int h=l.getChunkSource().getGenerator().getBaseHeight(x,z,type,l,l.getChunkSource().randomState());
+        if(GEN_CACHE.size()>GEN_CACHE_MAX)GEN_CACHE.clear();GEN_CACHE.put(key,h);return h;
+    }
+    private static final java.util.Map<Long,Integer> GEN_CACHE=new java.util.HashMap<>();static final int GEN_CACHE_MAX=200_000;
+    static void clearCache(){GEN_CACHE.clear();}
     /** 地表没有水（海床高度 = 地表高度）：沼泽、浅滩、河湖不算干地。已加载区块读高度图，未加载读生成器。 */
     public static boolean dry(ServerLevel l,double x,double z){
         int ix=(int)Math.floor(x),iz=(int)Math.floor(z);var c=l.getChunkSource().getChunkNow(ix>>4,iz>>4);
         if(c!=null)return c.getHeight(Heightmap.Types.OCEAN_FLOOR,ix&15,iz&15)>=c.getHeight(Heightmap.Types.MOTION_BLOCKING,ix&15,iz&15); // equal unless water stands on the floor
-        var g=l.getChunkSource().getGenerator();var rs=l.getChunkSource().randomState();
-        return g.getBaseHeight(ix,iz,Heightmap.Types.OCEAN_FLOOR_WG,l,rs)>=g.getBaseHeight(ix,iz,Heightmap.Types.WORLD_SURFACE_WG,l,rs);
+        return genHeight(l,ix,iz,Heightmap.Types.OCEAN_FLOOR_WG)>=genHeight(l,ix,iz,Heightmap.Types.WORLD_SURFACE_WG);
     }
     /** 舰艇需要的最小水深（海平面以下格数）：出生点与虚拟航行都用；实体化体积检查只看水线以上。 */
     static final int SHIP_DEPTH=12;
     /** 生成器海床（OCEAN_FLOOR_WG）在海平面以下至少 depth 格；已加载区块读真实高度图。 */
     static boolean deepWater(ServerLevel l,double x,double z,int depth){
         int ix=(int)Math.floor(x),iz=(int)Math.floor(z);var c=l.getChunkSource().getChunkNow(ix>>4,iz>>4);
-        int floor=c!=null?c.getHeight(Heightmap.Types.OCEAN_FLOOR,ix&15,iz&15)+1:l.getChunkSource().getGenerator().getBaseHeight(ix,iz,Heightmap.Types.OCEAN_FLOOR_WG,l,l.getChunkSource().randomState());
+        int floor=c!=null?c.getHeight(Heightmap.Types.OCEAN_FLOOR,ix&15,iz&15)+1:genHeight(l,ix,iz,Heightmap.Types.OCEAN_FLOOR_WG);
         return floor<=l.getSeaLevel()-depth;
     }
     public static boolean spawnShip(ServerLevel l,CampaignSavedData d,CampaignNode n){

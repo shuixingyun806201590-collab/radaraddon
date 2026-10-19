@@ -55,7 +55,7 @@ public final class CampaignRuntime {
         // Moving units, live battles and node state changes persist; an idle campaign only persists its clock once a minute.
         if(moved||d.clock%1200==0||d.nodes.values().stream().anyMatch(n->n.battleStart>=0||n.inTransit!=null||n.placing))d.setDirty();
     }
-    @SubscribeEvent public static void unload(LevelEvent.Unload e){if(e.getLevel() instanceof ServerLevel l){CampaignIntel.clear(l);CampaignCombat.clear(l);CampaignEmcon.clear();java.util.Arrays.fill(COAST,null);java.util.Arrays.fill(SITE_MISSES,0);}}
+    @SubscribeEvent public static void unload(LevelEvent.Unload e){if(e.getLevel() instanceof ServerLevel l){CampaignIntel.clear(l);CampaignCombat.clear(l);CampaignEmcon.clear();java.util.Arrays.fill(COAST,null);java.util.Arrays.fill(SITE_MISSES,0);CampaignTerrain.clearCache();}}
     private static void initialize(ServerLevel l,CampaignSavedData d){
         // 单一敌对势力（用户 10-19）：四个地理战区同色，共 12 节点，每区 3 个。
         int[] colors={0xDE7164,0xDE7164,0xDE7164,0xDE7164};Random r=new Random(l.getSeed()^0x43414d504149474eL);
@@ -131,7 +131,7 @@ public final class CampaignRuntime {
         if(d.nodes.values().stream().anyMatch(o->o.id!=n.id&&Math.hypot(o.pos.x-x,o.pos.z-z)<600))return false;
         return !n.coastal()||CampaignTerrain.nearSea(l,x,z);
     }
-    private static int surfaceY(ServerLevel l,double x,double z){return l.getChunkSource().getGenerator().getBaseHeight((int)Math.floor(x),(int)Math.floor(z),Heightmap.Types.WORLD_SURFACE_WG,l,l.getChunkSource().randomState());}
+    private static int surfaceY(ServerLevel l,double x,double z){return CampaignTerrain.genHeight(l,(int)Math.floor(x),(int)Math.floor(z),Heightmap.Types.WORLD_SURFACE_WG);}
     /** SplitMix64 finalizer: decorrelates nearby seeds before java.util.Random. */
     static long mix(long z){z=(z^(z>>>30))*0xBF58476D1CE4E5B9L;z=(z^(z>>>27))*0x94D049BB133111EBL;return z^(z>>>31);}
     /**
@@ -140,7 +140,7 @@ public final class CampaignRuntime {
      */
     private static void rebalance(ServerLevel l,CampaignSavedData d){
         for(int f=0;f<d.regions.size();f++){
-            String need=needed(d,f,-1,true);if(need==null)continue;int zone=f;
+            String need=needed(d,f,-1,true);if(need==null||SITE_MISSES[f]>=SITE_GIVE_UP)continue;int zone=f; // a zone that keeps failing stops costing site searches every 10 s
             // Prefer a surplus node of this zone (converted in place); else move a spare one from a zone that keeps its own PAC/coastal and at least 2 nodes.
             CampaignNode donor=d.nodes.values().stream().filter(n->n.zone==zone&&idle(n)&&!n.type.equals(need)&&surplus(d,n)).min(Comparator.comparingInt(n->n.id)).orElse(null);
             long here=d.nodes.values().stream().filter(o->o.zone==zone).count();
@@ -150,7 +150,7 @@ public final class CampaignRuntime {
             Vec3 site=donor.pos;
             if(donor.zone!=zone||need.equals("COASTAL")&&!CampaignTerrain.nearSea(l,donor.pos.x,donor.pos.z)){
                 site=pickSite(l,d,zone,new Random(mix(l.getSeed()^d.clock^donor.id)),donor.id,need.equals("COASTAL"));
-                if(site==null){if(need.equals("COASTAL"))hasCoast(l,d,zone);continue;}
+                if(site==null){if(need.equals("COASTAL"))hasCoast(l,d,zone);SITE_MISSES[zone]++;continue;}
             }
             donor.zone=zone;convert(l,d,donor,need,site);
         }

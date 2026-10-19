@@ -40,6 +40,13 @@ public final class CampaignDebug {
             StringBuilder lives=new StringBuilder();d.units.values().stream().filter(u->u.alive()&&u.kind.mobile()&&!u.representation.equals("VIRTUAL")).sorted(Comparator.comparingDouble(u->u.pos.distanceToSqr(pos))).limit(8)
                 .forEach(u->lives.append(" ").append(u.kind).append(u.representation.equals("LIVE")?"":"("+u.representation+")").append(" ").append((int)u.pos.distanceTo(pos)).append("格").append(u.diagnostic.isEmpty()?"":"["+u.diagnostic+"]"));
             line(s,"实体化 "+live+"/"+(int)d.config.get("live_limit")+" ·"+lives+(d.spawnWhy.isEmpty()?"":" · 等待："+d.spawnWhy)+(near.spawnFails>0?" · 该单位失败 "+near.spawnFails+" 次，"+Math.max(0,(near.spawnRetryAt-d.clock)/20)+" 秒后重试（"+near.diagnostic+"）":""));}
+        // Nearest real (live) enemy aircraft: is it engaging, does it see you, may it fire, who flies it.
+        CampaignUnit air=d.units.values().stream().filter(u->u.alive()&&u.live()&&(u.kind==CampaignKind.FIGHTER||u.kind==CampaignKind.BOMBER)).min(Comparator.comparingDouble(u->u.pos.distanceToSqr(pos))).orElse(null);
+        if(air!=null){long seen=d.clock-air.trackSeen;long target=CampaignBodies.focus(l,air.shipId);
+            line(s,"最近实体敌机 "+air.kind+" #"+air.shipId+" "+(int)air.pos.distanceTo(pos)+" 格 · 任务 "+air.task+" · 目标是你 "+p.getUUID().equals(air.hostile)
+                +" · 上次看见你 "+(seen>100000?"从未":seen/20+" 秒前")+" · 可开火 "+(target>0&&CampaignBodies.permits(l,air.shipId,target))
+                +" · 驾驶 "+(CampaignBodies.holdsPilotNow(l,air)?"战役接管":"放手攻击")+(com.yourname.radaraddon.ai.BvrAirGhost.isPiloted(air.shipId)?"(radaraddon 飞控)":"(TAOV 原生)")
+                +" · 弹 "+air.ammo+(air.loadoutKnown?"":"(挂架未识别)")+(air.diagnostic.isEmpty()?"":" · "+air.diagnostic));}
         // Fire control per weapon type: the nearest PAC and coastal battery, why they are (not) shooting.
         for(String type:new String[]{"PAC","COASTAL"}){
             CampaignNode f=d.nodes.values().stream().filter(x->x.type.equals(type)&&!x.disabled).min(Comparator.comparingDouble(x->x.pos.distanceToSqr(pos))).orElse(null);

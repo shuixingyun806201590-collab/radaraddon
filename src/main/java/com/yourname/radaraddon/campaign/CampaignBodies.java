@@ -59,6 +59,9 @@ public final class CampaignBodies {
         if(players){if(target<=0||!permits(l,id,target))return java.util.List.of();CampaignUnit u=CampaignRuntime.unit(l,id);ServerPlayer p=u==null||u.hostile==null?null:l.getServer().getPlayerList().getPlayer(u.hostile);return p==null?java.util.List.of():java.util.List.of(p);}
         return ship!=null&&permits(l,id,target)?java.util.List.of(ship):java.util.List.of();
     }
+    /** /campaign debug: would holdsPilot keep the stick right now (no side effects). */
+    public static boolean holdsPilotNow(ServerLevel l,CampaignUnit u){var d=CampaignSavedData.get(l);
+        return !(!d.paused&&u.alive()&&u.task.equals("ENGAGE")&&(u.kind==CampaignKind.FIGHTER||u.kind==CampaignKind.BOMBER)&&focus(l,u.shipId)>0&&d.clock-u.trackSeen<=80);}
     public static boolean holdsPilot(ServerLevel l,Object ship,long id){
         CampaignUnit u=CampaignRuntime.unit(l,id);if(u==null)return false;
         var d=CampaignSavedData.get(l);if(!d.paused&&u.alive()&&u.task.equals("ENGAGE")&&(u.kind==CampaignKind.FIGHTER||u.kind==CampaignKind.BOMBER)&&focus(l,id)>0&&d.clock-u.trackSeen<=80)return false; // bombers attacking a ship fly TAOV's own attack run
