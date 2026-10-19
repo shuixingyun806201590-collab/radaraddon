@@ -121,10 +121,18 @@ public final class CampaignBases {
     static double nearFlat(ServerLevel l,Vec3 p){double best=Double.POSITIVE_INFINITY;for(ServerPlayer pl:l.players())if(!pl.isSpectator()){Vec3 q=CampaignIntel.playerPos(pl);best=Math.min(best,Math.hypot(q.x-p.x,q.z-p.z));}return best;}
     /** 场地上可以清掉的自然方块（树、草、雪、土石）；带方块实体或其他方块一律视为玩家的东西，不动。 */
     static boolean clearable(BlockState s){
-        if(s.isAir())return true;if(s.hasBlockEntity())return false;if(s.canBeReplaced())return true;
-        return s.is(net.minecraft.tags.BlockTags.LOGS)||s.is(net.minecraft.tags.BlockTags.LEAVES)||s.is(net.minecraft.tags.BlockTags.DIRT)||s.is(net.minecraft.tags.BlockTags.SAND)
-            ||s.is(net.minecraft.tags.BlockTags.BASE_STONE_OVERWORLD)||s.is(net.minecraft.tags.BlockTags.SNOW)||s.is(net.minecraft.tags.BlockTags.ICE)||s.is(net.minecraft.tags.BlockTags.FLOWERS)
-            ||s.is(net.minecraft.tags.BlockTags.SAPLINGS)||s.is(net.minecraft.tags.BlockTags.TERRACOTTA)||s.is(Blocks.GRAVEL)||s.is(Blocks.CLAY)||s.is(Blocks.MOSS_BLOCK)||s.is(Blocks.COBBLESTONE)||s.is(Blocks.MOSSY_COBBLESTONE);
+        if(s.isAir()||s.canBeReplaced())return true;
+        if(s.is(Blocks.BEE_NEST))return true;                       // natural, though it carries a block entity
+        if(s.hasBlockEntity()||s.is(Blocks.BEDROCK)||s.is(Blocks.BARRIER))return false; // containers/machines, unbreakables
+        if(s.is(net.minecraft.tags.BlockTags.LOGS)||s.is(net.minecraft.tags.BlockTags.LEAVES))return true;
+        // Typical building blocks are left alone even this far from players' homes.
+        if(s.is(net.minecraft.tags.BlockTags.PLANKS)||s.is(net.minecraft.tags.BlockTags.WOOL)||s.is(net.minecraft.tags.BlockTags.STAIRS)||s.is(net.minecraft.tags.BlockTags.SLABS)
+            ||s.is(net.minecraft.tags.BlockTags.WALLS)||s.is(net.minecraft.tags.BlockTags.FENCES)||s.is(net.minecraft.tags.BlockTags.DOORS)||s.is(net.minecraft.tags.BlockTags.TRAPDOORS)
+            ||s.is(net.minecraftforge.common.Tags.Blocks.GLASS)||s.is(net.minecraftforge.common.Tags.Blocks.GLASS_PANES))return false;
+        var key=net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(s.getBlock());
+        if(key==null||!"minecraft".equals(key.getNamespace()))return false;  // other mods' blocks are someone's build
+        String id=key.getPath();
+        return !(id.contains("concrete")||id.contains("brick")||id.contains("glass")||id.contains("polished")||id.contains("smooth")||id.contains("cut_")||id.contains("chiseled")||id.contains("lamp")||id.contains("lantern")||id.contains("rail"));
     }
     /** 真实地表：从无叶高度图往下穿过树干/树叶/草，落到地面上一格。 */
     static int ground(ServerLevel l,int x,int z){
@@ -145,7 +153,7 @@ public final class CampaignBases {
             BlockPos root=new BlockPos(col.getX(),ground(l,col.getX(),col.getZ()),col.getZ());
             if(!l.getFluidState(root.below()).isEmpty()||!l.getFluidState(root).isEmpty()){n.diagnostic="site_water";return;}
             for(BlockPos p:BlockPos.betweenClosed(root.offset(-radius,0,-radius),root.offset(radius,9,radius)))
-                if(!clearable(l.getBlockState(p))){n.diagnostic="site_obstructed@"+p.toShortString();return;}
+                if(!clearable(l.getBlockState(p))){n.diagnostic="site_obstructed@"+p.toShortString()+" "+net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(l.getBlockState(p).getBlock());return;}
             roots.put(u,root);
         }
         // Pass 2: clear vegetation/terrain above the pads, lay a stone-brick foundation under each 7x7 pad, re-seat the units.

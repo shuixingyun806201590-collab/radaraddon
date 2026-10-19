@@ -15,12 +15,13 @@ public final class CampaignIntel {
     private CampaignIntel(){}
     public static void reset(UUID player){SENT.remove(player);}
     public static void clear(ServerLevel l){SENT.clear();}
+    /** 世界坐标：只有玩家坐标落在船坞（脚下就是船）时才需要变换；坐在座位上时 VS 已给出世界坐标。 */
     public static Vec3 playerPos(ServerPlayer p){Object ship=VsPhysics.shipAt(p.level(),p.blockPosition());return ship==null?p.position():VsPhysics.pointToWorld(ship,p.position(),false);}
-    public static long playerShip(ServerPlayer p){return VsPhysics.shipId(VsPhysics.shipAt(p.level(),p.blockPosition()));}
+    public static long playerShip(ServerPlayer p){return CampaignPlayerShip.of(p);}
     /** 玩家是不是在飞：所乘载具船体底部离海面/地表超过 AIR_CLEARANCE 格算飞机，否则算水面/地面目标（船）；未乘载具按人离地高度。 */
     public static final double AIR_CLEARANCE=6;
     public static boolean airborne(ServerLevel l,ServerPlayer p){
-        Object ship=VsPhysics.shipAt(p.level(),p.blockPosition());Vec3 pos=playerPos(p);var bounds=ship==null?null:VsPhysics.worldBounds(ship);
+        Object ship=CampaignPlayerShip.ship(p);Vec3 pos=playerPos(p);var bounds=ship==null?null:VsPhysics.worldBounds(ship);
         double bottom=bounds!=null&&Double.isFinite(bounds.minY)?bounds.minY:pos.y-(ship==null?8:0);
         double floor=l.getSeaLevel();BlockPos b=BlockPos.containing(pos);
         if(l.hasChunkAt(b))floor=Math.max(floor,l.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,b.getX(),b.getZ()));

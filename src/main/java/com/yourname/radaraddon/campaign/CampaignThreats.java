@@ -93,7 +93,7 @@ public final class CampaignThreats {
     }
 
     @SubscribeEvent
-    public static void logout(PlayerEvent.PlayerLoggedOutEvent e) { MEMORY.remove(e.getEntity().getUUID()); }
+    public static void logout(PlayerEvent.PlayerLoggedOutEvent e) { MEMORY.remove(e.getEntity().getUUID()); CampaignPlayerShip.forget(e.getEntity().getUUID()); }
 
     @SubscribeEvent
     public static void stopped(ServerStoppedEvent e) { MEMORY.clear(); }

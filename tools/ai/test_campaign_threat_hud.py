@@ -139,6 +139,9 @@ def main():
     b3 = (SRC / "CampaignBases.java").read_text(encoding="utf-8")
     check("nearFlat(l,n.pos)<=Math.max(PLACE_DISTANCE" in b3 and "static boolean clearable(" in b3 and "STONE_BRICKS" in b3, "bases place within 1000 blocks horizontally, clearing vegetation and laying a foundation")
     check("CampaignDebug.report" in (SRC / "CampaignCommands.java").read_text(encoding="utf-8"), "/campaign debug explains engagement/placement")
+    ps = (SRC / "CampaignPlayerShip.java").read_text(encoding="utf-8")
+    check("getShipMountedTo" in ps and "inflate(1.5).contains(pos)" in ps and "return CampaignPlayerShip.of(p);" in (SRC / "CampaignIntel.java").read_text(encoding="utf-8"),
+          "player's vehicle found when seated (mounted ship / world bounds), not only by the block under the player")
     print(("FAIL %d" % len(FAILS)) if FAILS else "PASS campaign threat hud")
     return 1 if FAILS else 0
 
