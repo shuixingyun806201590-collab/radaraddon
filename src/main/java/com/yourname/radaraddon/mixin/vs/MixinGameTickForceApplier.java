@@ -68,20 +68,10 @@ public abstract class MixinGameTickForceApplier {
                 || ShipQosManager.isForceMagnitudeInvalid(mag)) {
             return true;
         }
-        double mass = 0.0;
-        try {
-            Object ship = ShipForceLedger.shipOfApplier(this);
-            if (ship != null) {
-                Object raw = ship.getClass().getMethod("getMass").invoke(ship);
-                if (raw instanceof Number n) {
-                    mass = n.doubleValue();
-                }
-            }
-        } catch (Throwable ignored) {
-        }
+        double mass = ShipForceLedger.massOf(ShipForceLedger.shipOfApplier(this));
         boolean runaway = ShipQosManager.isRunawayForce(mag, mass);
         // #region agent log
-        if (runaway || mag >= 1.0e6) {
+        if (com.yourname.radaraddon.debug.SessionCrashProbe.ON && (runaway || mag >= 1.0e6)) {
             try {
                 com.yourname.radaraddon.debug.SessionCrashProbe.emitThrottled(
                         "gtfa-" + id + (runaway ? "-inv" : "-big"), 4, 20, "B",

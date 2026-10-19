@@ -20,6 +20,18 @@ public final class PbkTrace {
         for(Object ship:VsPhysics.rayShips(level,a,b))ships.add(new WorldShipRayTarget(ship,VsPhysics.shipId(ship),VsPhysics.worldBounds(ship)));
         return WorldShipRayClip.clipMunition(level,a,b,skip,ships);
     }
+    /** 自 at 向下 depth 格内先遇到流体（而非实心方块）即为水面上空。只读已加载区块，未加载返回 false。 */
+    public static boolean waterBelow(Level level,Vec3 at,double depth){
+        int x=(int)Math.floor(at.x),z=(int)Math.floor(at.z),top=(int)Math.floor(at.y);
+        var chunk=level.getChunkSource().getChunkNow(x>>4,z>>4);
+        if(chunk==null)return false;
+        for(int y=top;y>=top-(int)depth;y--){
+            var state=chunk.getBlockState(new BlockPos(x,y,z));
+            if(!state.getFluidState().isEmpty())return true;
+            if(!state.isAir())return false;
+        }
+        return false;
+    }
     public static int armor(Level level,Vec3 a,Vec3 b){
         if(!VsPhysics.isLiveLevel(level))return 3;
         int n=localArmor(level,a,b);

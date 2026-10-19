@@ -60,6 +60,9 @@ public final class PbkBombEntity extends AbstractArrow {
         }
         Vec3 old=position(),velocity=getDeltaMovement();
         if(!Double.isFinite(old.x+old.y+old.z+velocity.x+velocity.y+velocity.z)){remove(RemovalReason.DISCARDED);return;}
+        // 吊舱/FCR 的 GPS 装定写在实体 persistentData（AirbornePgBoard.applyGps，可能晚于 configure）。
+        if(!submunition()&&target==null){var n=getPersistentData();
+            if(n.getBoolean("坐标模式")&&n.contains("target_x")&&n.contains("target_y")&&n.contains("target_z"))setTarget(n.getDouble("target_x"),n.getDouble("target_y"),n.getDouble("target_z"));}
         // Deliberately modest arcade steering; flight constants are game balance, not weapon simulation.
         if(!submunition()&&target!=null&&life>PbkRules.ARM_TICKS){
             Vec3 horizontal=new Vec3(target.x-old.x,0,target.z-old.z);
@@ -78,9 +81,11 @@ public final class PbkBombEntity extends AbstractArrow {
         if(!ray.hit().miss()){
             Vec3 hit=ray.hit().location();setPos(hit.x,hit.y,hit.z);
             if(submunition()){
-                if(life>=3){finished=true;PbkBlast.apply(this,hit.subtract(velocity.normalize().scale(.015)));}
+                if(life>=SUB_ARM_TICKS){finished=true;PbkBlast.apply(this,hit.subtract(velocity.normalize().scale(.015)));}
                 remove(RemovalReason.DISCARDED);
-            }else if(life>=Math.max(PbkRules.ARM_TICKS,BombDropSafe.fuseTicks(this))){open(sl);}
+            }else if(life>=Math.max(PbkRules.ARM_TICKS,BombDropSafe.fuseTicks(this))){
+                // 撞击开伞：退回命中点上游再抛（不生成在方块/船壳里），子弹药视为已解保——否则 15 枚全按哑弹丢弃。
+                Vec3 back=velocity.lengthSqr()>1e-6?hit.subtract(velocity.normalize().scale(1.5)):hit.add(0,1.5,0);setPos(back.x,back.y,back.z);open(sl,true);}
             else {finished=true;remove(RemovalReason.DISCARDED);} // A release too low is a dud, not a carrier explosion.
             return;
         }
@@ -92,10 +97,12 @@ public final class PbkBombEntity extends AbstractArrow {
             boolean targetHeight=target!=null&&new Vec3(next.x-target.x,0,next.z-target.z).lengthSqr()<144
                     &&PbkRules.canOpen(life,velocity.y,next.y-target.y);
             var below=PbkTrace.contact(sl,next,next.add(0,-PbkRules.AIRBURST_HEIGHT,0),-1);
-            if(targetHeight||(below!=null&&below.complete()&&!below.hit().miss()))open(sl);
+            // clipWorld 不看流体：深水上空按水面空爆，而不是一头扎到海底。
+            if(targetHeight||(below!=null&&below.complete()&&!below.hit().miss())||PbkTrace.waterBelow(sl,next,PbkRules.AIRBURST_HEIGHT))open(sl,false);
         }
     }
-    private void open(ServerLevel sl){
+    private static final int SUB_ARM_TICKS=3;
+    private void open(ServerLevel sl,boolean impact){
         if(opening>0||finished)return;
         opening=1;entityData.set(OPEN,1);
         PbkEffects.burst(sl,position(),true);
@@ -106,7 +113,7 @@ public final class PbkBombEntity extends AbstractArrow {
             var sub=new PbkBombEntity(PbkContent.SUB_ENTITY,sl);sub.setOwner(getOwner());
             sub.setPos(getX()+Math.cos(angle)*.25,getY()-.15,getZ()+Math.sin(angle)*.25);
             sub.setDeltaMovement(inherited.add(Math.cos(angle)*radius,-.15-(i%3)*.03,Math.sin(angle)*radius));
-            sl.addFreshEntity(sub);
+            if(impact)sub.life=SUB_ARM_TICKS;sl.addFreshEntity(sub);
         }
     }
     @Override public void addAdditionalSaveData(CompoundTag n){

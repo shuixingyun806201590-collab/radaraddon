@@ -51,7 +51,6 @@
         "vs.MixinShipCreatorItemIndustry",
         "vs.MixinQueryableShipDataRemoveSafe",
         "vs.MixinGameTickForceApplier",
-        "vs.MixinKrunchCopyVoxelChunkSafe",
         "vs.MixinKrunchQueuedSnapshot",
         "vs.MixinKrunchVoxelChunkCloseSafe",
         "vs.MixinTickableCoroutineSafe",

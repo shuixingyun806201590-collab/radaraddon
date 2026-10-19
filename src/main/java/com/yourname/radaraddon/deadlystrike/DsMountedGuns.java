@@ -47,7 +47,8 @@ public final class DsMountedGuns {
         var observed = stations(level, ship);
         if (observed == null) return -1;
         DsPhysicalGunProvider nativeGuns = nativeGuns();
-        java.util.Set<Object> counted = new java.util.HashSet<>(); boolean unknown = nativeUnavailable;
+        // 只有真的看到读不了的炮位才算“未知”；船上没有 TAOV 炮时 provider 缺失不影响结果（0 而非 -1）。
+        java.util.Set<Object> counted = new java.util.HashSet<>(); boolean unknown = false;
         for (BlockEntity block : observed) {
             if (block instanceof RcwsStationBlockEntity station) rounds += station.gunAmmo();
             else {

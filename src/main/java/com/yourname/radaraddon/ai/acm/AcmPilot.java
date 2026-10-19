@@ -162,11 +162,20 @@ public final class AcmPilot {
 			}
 			double targetAway = away;
 			AcmLaunchEvents.QUEUE.offer(sl, this, now, () -> {
-				if (AcmRacks.fire(sl, myId, kind, target)) {
+				// 队列在世界 tick 里统一提交：一架机的异常不能炸掉世界 tick 或吞掉其余待发请求。
+				boolean fired;
+				try {
+					fired = AcmRacks.fire(sl, myId, kind, target);
+				} catch (RuntimeException e) {
+					LOG.warn("[acm] ship={} launch kind={} tgt={} failed", myId, kind, target, e);
+					fired = false;
+				}
+				if (fired) {
 					brain.onLaunched(self, kind, target, dec.range, targetAway, specs[kind], dec.rmax, dec.rne);
 					loadout = AcmRacks.loadout(sl, myId, gun);
 				} else {
-					brain.onLaunchFailed(kind, now);
+					loadout = AcmRacks.loadout(sl, myId, gun);
+					brain.onLaunchFailed(kind, now, loadout.count(kind) > 0);
 				}
 				flushLog(now);
 			});
