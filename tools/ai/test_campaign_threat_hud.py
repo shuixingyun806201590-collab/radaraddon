@@ -87,6 +87,14 @@ def main():
     check("IDENTIFY_MS = 3000, ARMED_MS = 5000" in hud, "3 s identify + 5 s triangle timing")
     check('registerAboveAll("campaign_threat"' in (SRC / "client/CampaignThreatHudEvents.java").read_text(encoding="utf-8"), "overlay registered")
     check("CampaignThreatHud.clear()" in (SRC / "client/CampaignThreatHudLogout.java").read_text(encoding="utf-8"), "logout clears warnings")
+    intel_src = (SRC / "CampaignIntel.java").read_text(encoding="utf-8")
+    check("boolean admin=p.hasPermissions(2);" in intel_src and 'c.remove("kind");' in intel_src and 'c.putByte("size"' in intel_src,
+          "map fog: non-op contacts carry only a size class, never the unit type")
+    check('if(admin){ListTag all=new ListTag();' in intel_src, "map: full enemy unit list only for operators")
+    client_src = (SRC / "client/CampaignClient.java").read_text(encoding="utf-8")
+    check("zones.get(zone).contains(me.getX(),me.getZ())" in client_src and "pacRange+PAC_RING_NEAR" in client_src,
+          "map: PAC ring only inside that control zone and near the ring")
+    check('"战区 "' not in client_src and "中立" not in client_src, "map: no zone/neutral labels, nodes are plain icons")
     print(("FAIL %d" % len(FAILS)) if FAILS else "PASS campaign threat hud")
     return 1 if FAILS else 0
 

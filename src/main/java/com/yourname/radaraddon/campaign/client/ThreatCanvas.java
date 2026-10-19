@@ -162,6 +162,13 @@ public final class ThreatCanvas {
     public void hotPoly(double[] pts, float al) { fill(pts, flame, al); }
     public void hotRect(double x, double y, double w, double h, float al) { fill(new double[]{x, y, x + w, y, x + w, y + h, x, y + h}, flame, al); }
     public void ring(double cx, double cy, double r, double w, float al) { stroke(circle(cx, cy, r, r), true, w, ink, al); }
+    /** Large circle with enough segments to stay round on the world map. */
+    public void bigRing(double cx, double cy, double r, double w, int rgb, float al) {
+        int n = (int) Math.max(24, Math.min(360, r / 3));
+        double[] p = new double[2 * n];
+        for (int k = 0; k < n; k++) { double t = k * Math.PI * 2 / n; p[2 * k] = cx + Math.cos(t) * r; p[2 * k + 1] = cy + Math.sin(t) * r; }
+        stroke(p, true, w, rgb, al);
+    }
     private static double[] circle(double cx, double cy, double rx, double ry) {
         int n = 16;
         double[] p = new double[2 * n];

@@ -16,7 +16,7 @@ public final class CampaignClient {
     public static long received;
     private CampaignClient(){}
     public static void accept(CampaignSnapshotPacket p){
-        var mc=Minecraft.getInstance();if(mc.level==null)return;CompoundTag n=p.data().copy();if(n.getList("contacts",10).size()>256||n.getList("visible",10).size()>48||n.getList("regions",10).size()>4||n.getList("shots",10).size()>64)return;
+        var mc=Minecraft.getInstance();if(mc.level==null)return;CompoundTag n=p.data().copy();if(n.getList("contacts",10).size()>256||n.getList("visible",10).size()>48||n.getList("regions",10).size()>4||n.getList("shots",10).size()>64||n.getList("nodes",10).size()>12||n.getList("admin",10).size()>256)return;
         if(!n.getString("dimension").equals(mc.level.dimension().location().toString()))return;
         if(state.getString("dimension").equals(n.getString("dimension"))&&n.getLong("clock")<state.getLong("clock"))return;
         if(n.getBoolean("delta")){
@@ -29,23 +29,52 @@ public final class CampaignClient {
     }
     @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut e){state=new CompoundTag();received=0;CampaignVisuals.clear();}
     public static boolean available(){return !state.getList("regions",10).isEmpty();}
+    /**
+     * World map overlay (Xaero GuiMap and /campaign map). Draws only enemy control zones (outside them is neutral),
+     * a plain icon per node, a node's PAC ring once the player is inside that zone and near the ring, and units:
+     * operators see every enemy unit; everyone else sees only their own radar contacts as small/medium/large blips.
+     */
     public static void paint(GuiGraphics g,int w,int h,double camX,double camZ,double scale,double div){
         var mc=Minecraft.getInstance();if(mc.level==null||!state.getString("dimension").equals(mc.level.dimension().location().toString()))return;
+        List<CampaignRegion> zones=new ArrayList<>();
         for(Tag tag:state.getList("regions",10)){
-            CampaignRegion r=CampaignRegion.load((CompoundTag)tag);double[] xs=new double[12],ys=new double[12];
+            CampaignRegion r=CampaignRegion.load((CompoundTag)tag);zones.add(r);double[] xs=new double[12],ys=new double[12];
             for(int i=0;i<12;i++){xs[i]=w*.5+(r.x[i]/div-camX)*scale;ys[i]=h*.5+(r.z[i]/div-camZ)*scale;}
             for(int y=0;y<h;y+=2){List<Double> intersections=new ArrayList<>();for(int i=0,j=11;i<12;j=i++)if((ys[i]>y)!=(ys[j]>y))intersections.add(xs[i]+(y-ys[i])*(xs[j]-xs[i])/(ys[j]-ys[i]));Collections.sort(intersections);
                 for(int i=0;i+1<intersections.size();i+=2){int left=Math.max(0,(int)Math.floor(intersections.get(i))),right=Math.min(w,(int)Math.ceil(intersections.get(i+1)));if(right>left)fillRegion(g,r,left,right,y,h,w,camX,camZ,scale,div);}}
-
-            double cx=Arrays.stream(xs).average().orElse(-100),cy=Arrays.stream(ys).average().orElse(-100);if(cx>=0&&cx<w&&cy>=0&&cy<h)g.drawCenteredString(mc.font,"战区 "+(r.id+1),(int)cx,(int)cy,0xff000000|r.color);
+        }
+        float minPx=(float)(1.0/mc.getWindow().getGuiScale());
+        ThreatCanvas c=new ThreatCanvas(g.pose().last().pose(),minPx);c.begin();
+        for(CampaignRegion r:zones){double[] edge=new double[24];for(int i=0;i<12;i++){edge[2*i]=w*.5+(r.x[i]/div-camX)*scale;edge[2*i+1]=h*.5+(r.z[i]/div-camZ)*scale;}c.stroke(edge,true,1.2,0xDE7164,.85f);}
+        double pacRange=state.getDouble("pacRange");var me=mc.player;
+        for(Tag tag:state.getList("nodes",10)){
+            CompoundTag n=(CompoundTag)tag;double wx=n.getDouble("x"),wz=n.getDouble("z"),x=w*.5+(wx/div-camX)*scale,y=h*.5+(wz/div-camZ)*scale;
+            int zone=n.getInt("id")/3;
+            if(me!=null&&n.getBoolean("pac")&&pacRange>0&&zone<zones.size()&&zones.get(zone).contains(me.getX(),me.getZ())
+                    &&Math.hypot(me.getX()-wx,me.getZ()-wz)<=pacRange+PAC_RING_NEAR)c.bigRing(x,y,pacRange/div*scale,1,0xFF8A1F,.9f);
+            if(x<-8||x>w+8||y<-8||y>h+8)continue;
+            boolean off=n.getBoolean("off");int col=off?0x8A8F96:0xFF5A4A;
+            double[] dia={x,y-5,x+5,y,x,y+5,x-5,y};c.fill(dia,col,.3f);c.stroke(dia,true,1.2,col,1f);c.fill(new double[]{x-1,y-1,x+1,y-1,x+1,y+1,x-1,y+1},col,1f);
         }
         long clock=state.getLong("clock")+(mc.level.getGameTime()-received);
-        for(Tag tag:state.getList("contacts",10)){
-            CompoundTag c=(CompoundTag)tag;var p=CampaignUnit.vector(c,"p");long age=Math.max(0,clock-c.getLong("seen"));int x=(int)(w*.5+(p.x/div-camX)*scale),y=(int)(h*.5+(p.z/div-camZ)*scale);if(x<0||x>=w||y<0||y>=h)continue;
-            boolean stale=age>60;int color=c.getBoolean("destroyed")?0xff666666:stale?0xffb5a88d:0xffff7864;g.fill(x-3,y-3,x+4,y+4,color);
-            g.drawString(mc.font,(stale?"? ":"")+name(c.getString("kind"))+(stale?" "+age/20+"秒前":""),x+6,y-4,color,false);
+        boolean admin=state.contains("admin");
+        if(!admin)for(Tag tag:state.getList("contacts",10)){
+            CompoundTag k=(CompoundTag)tag;if(!k.contains("size")||k.getBoolean("destroyed"))continue;long age=Math.max(0,clock-k.getLong("seen"));if(age>BLIP_FADE)continue;
+            var p=CampaignUnit.vector(k,"p");double x=w*.5+(p.x/div-camX)*scale,y=h*.5+(p.z/div-camZ)*scale;if(x<-8||x>w+8||y<-8||y>h+8)continue;
+            double r=new double[]{2.5,4,6}[Math.max(0,Math.min(2,k.getByte("size")))];float a=age<=60?1f:(float)(1-(age-60)/(double)(BLIP_FADE-60));
+            double[] blip={x,y-r,x+r,y,x,y+r,x-r,y};c.fill(blip,0xFF7864,(age<=60?.45f:.12f)*a);c.stroke(blip,true,1,0xFF7864,a);
+        }
+        c.end();
+        if(admin){
+            g.drawString(mc.font,"管理员视图：显示全部敌方单位",6,6,0xffff9ad5,true);
+            for(Tag tag:state.getList("admin",10)){
+                CompoundTag u=(CompoundTag)tag;var p=CampaignUnit.vector(u,"p");int x=(int)(w*.5+(p.x/div-camX)*scale),y=(int)(h*.5+(p.z/div-camZ)*scale);if(x<0||x>=w||y<0||y>=h)continue;
+                int color=u.getBoolean("live")?0xffff7864:0xffff9ad5;g.fill(x-2,y-2,x+3,y+3,color);g.drawString(mc.font,name(u.getString("kind")),x+5,y-4,color,false);
+            }
         }
     }
+    private static final double PAC_RING_NEAR=1500;
+    private static final long BLIP_FADE=1200;
     private static void fillRegion(GuiGraphics g,CampaignRegion r,int left,int right,int y,int h,int w,double camX,double camZ,double scale,double div){
         java.util.List<double[]> gaps=new ArrayList<>();double worldZ=((y-h*.5)/scale+camZ)*div;
         for(var hole:r.exclusions){double dz=worldZ-hole.z;if(Math.abs(dz)>=hole.y)continue;double dx=Math.sqrt(hole.y*hole.y-dz*dz);gaps.add(new double[]{w*.5+((hole.x-dx)/div-camX)*scale,w*.5+((hole.x+dx)/div-camX)*scale});}

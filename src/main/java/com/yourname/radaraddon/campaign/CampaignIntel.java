@@ -56,7 +56,20 @@ public final class CampaignIntel {
     public static void send(ServerLevel l,CampaignSavedData d,ServerPlayer p,boolean open){
         CompoundTag data=new CompoundTag();data.putString("dimension",l.dimension().location().toString());data.putLong("clock",d.clock);ListTag regions=new ListTag();d.regions.forEach(r->regions.add(r.save()));data.put("regions",regions);
         ListTag contacts=new ListTag();var known=CampaignSavedData.get(l).intel.computeIfAbsent(p.getUUID(),k->new LinkedHashMap<>());
-        known.values().stream().sorted(java.util.Comparator.comparingLong((CompoundTag a)->a.getLong("seen")).reversed()).limit(256).forEach(row->contacts.add(row.copy()));data.put("contacts",contacts);
+        // Fog of war: non-op players get only their own radar contacts as a size class (no type on the wire);
+        // node components are represented by the public node icons instead.
+        boolean admin=p.hasPermissions(2);
+        known.values().stream().sorted(java.util.Comparator.comparingLong((CompoundTag a)->a.getLong("seen")).reversed()).limit(256).forEach(row->{
+            CompoundTag c=row.copy();if(admin){contacts.add(c);return;}
+            String kind=c.getString("kind");if(!kind.equals("FIGHTER")&&!kind.equals("BOMBER")&&!kind.equals("SHIP"))return;
+            c.remove("kind");c.remove("faction");c.putByte("size",(byte)(kind.equals("SHIP")?2:kind.equals("BOMBER")?1:0));contacts.add(c);});
+        data.put("contacts",contacts);
+        ListTag nodes=new ListTag();for(CampaignNode n:d.nodes.values()){CompoundTag a=new CompoundTag();a.putInt("id",n.id);a.putDouble("x",n.pos.x);a.putDouble("z",n.pos.z);a.putBoolean("off",n.disabled);
+            a.putBoolean("pac",!n.disabled&&(CampaignRuntime.componentAlive(d,n,CampaignKind.PAC2)||CampaignRuntime.componentAlive(d,n,CampaignKind.PAC3)));nodes.add(a);}
+        data.put("nodes",nodes);data.putDouble("pacRange",d.config.get("threat_pac"));
+        if(admin){ListTag all=new ListTag();for(CampaignUnit u:d.units.values()){if(all.size()>=256)break;if(!u.alive()||u.retired||!u.kind.mobile())continue;   // fixed components: the node icon stands in
+            
+            CompoundTag a=new CompoundTag();a.putLong("id",u.contact);a.putString("kind",u.kind.name());CampaignUnit.vector(a,"p",u.pos);a.putBoolean("live",u.live());all.add(a);}data.put("admin",all);}
         // Near silhouettes use the recipient's own (noisy) observation, never the true position.
         ListTag visible=new ListTag();Vec3 viewer=playerPos(p);for(CompoundTag k:known.values()){if(visible.size()>=48)break;if(d.clock-k.getLong("seen")>40)continue;CampaignUnit u=d.contacts.get(k.getLong("id"));if(u==null||!u.alive()||!u.kind.mobile()||u.live())continue;Vec3 seen=CampaignUnit.vector(k,"p");if(seen.distanceToSqr(viewer)>=512*512)continue;
             CompoundTag v=new CompoundTag();v.putLong("id",u.contact);v.putString("kind",u.kind.name());CampaignUnit.vector(v,"p",seen);CampaignUnit.vector(v,"v",CampaignUnit.vector(k,"v"));v.putLong("generation",u.generation);visible.add(v);

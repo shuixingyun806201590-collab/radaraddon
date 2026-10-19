@@ -105,6 +105,8 @@
   - 客户端：`CampaignThreatOverlay`（registerAboveAll）→ `CampaignThreatHud`；`ThreatCanvas` 线段四边形+发光+耳切填充，`ThreatPath` 解析演示同款 SVG 路径，`ThreatIcons` 按时间 t 计算动作（与演示 1:1）。
   - 验证：`tools/ai/test_campaign_threat_hud.py`（真实绘制类对渲染替身逐帧 0–3 秒运行 + 接线守卫）通过；帧图光栅化与演示一致。未整树编译、未进游戏。
 
+- **地图（Xaero 世界地图 / `/campaign map`，用户 10-19 定）**：只画敌方控制区（淡红填充 + 边框），控制区以外即中立不画、不标字；12 个节点只画简单菱形（失能变灰），不写名字和部件；玩家在某控制区内且距该节点 ≤ PAC 射程 + 1500 格时才画其 PAC 射程圈（`threat_pac`）。敌方单位：非 OP 战争迷雾，只显示自己雷达情报中的战斗机/轰炸机/舰艇，按小/中/大菱形，3 秒后渐隐、60 秒消失；服务端只下发 `size`（不发 `kind`）。OP（权限 2）额外收到全部机动单位真实位置与类型。HUD 警报保持具体简写。预览 https://claude.ai/artifact/Xsmyb1KLH1ox7g51Rc1u7Q 。未进游戏。
+
 ## 8 审查结论
 
 待独立审查。以上为实施与自检记录，不冒充独立终审或游戏验收。
