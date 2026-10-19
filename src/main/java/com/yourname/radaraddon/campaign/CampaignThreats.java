@@ -21,7 +21,7 @@ import java.util.UUID;
  */
 @Mod.EventBusSubscriber(modid = "radaraddon")
 public final class CampaignThreats {
-    public static final int DET = 0, PAC = 1, RDR = 2, FTR = 3, BMR = 4, NAV = 5, CODES = 6;
+    public static final int DET = 0, PAC = 1, RDR = 2, FTR = 3, BMR = 4, NAV = 5, ASM = 6, CODES = 7;
     static final int PERIOD = 10, REARM_TICKS = 200, DET_HOLD = 40, INTEL_FRESH = 100;
     static final double BOMBER_RANGE = 3000, SHIP_RANGE = 5000;
     private static final Map<UUID, CampaignThreatMemory> MEMORY = new HashMap<>();
@@ -40,7 +40,8 @@ public final class CampaignThreats {
         for (ServerPlayer p : l.players()) {
             if (p.isSpectator() || p instanceof net.minecraftforge.common.util.FakePlayer) continue;
             CampaignThreatMemory m = MEMORY.computeIfAbsent(p.getUUID(), k -> new CampaignThreatMemory());
-            int inside = CampaignIntel.playerShip(p) == 0 ? 0 : zones(d, p, CampaignIntel.playerPos(p), radarRange, pacRange);
+            int inside = CampaignIntel.playerShip(p) == 0 ? 0 : zones(d, p, CampaignIntel.playerPos(p), radarRange, pacRange,
+                    !CampaignIntel.airborne(l, p), d.config.get("asm_range"));
             int mask = now - m.detectedAt <= DET_HOLD ? 1 << DET : 0;
             for (int code = PAC; code < CODES; code++) {
                 if ((inside & (1 << code)) == 0) continue;
@@ -51,7 +52,7 @@ public final class CampaignThreats {
         }
     }
 
-    private static int zones(CampaignSavedData d, ServerPlayer p, Vec3 pos, double radarRange, double pacRange) {
+    private static int zones(CampaignSavedData d, ServerPlayer p, Vec3 pos, double radarRange, double pacRange, boolean surface, double asmRange) {
         int bits = 0;
         for (CampaignNode n : d.nodes.values()) {
             if (n.disabled) continue;
@@ -62,6 +63,9 @@ public final class CampaignThreats {
                 CampaignUnit u = CampaignRuntime.component(d, n, k);
                 if (u != null && u.alive() && u.pos.distanceToSqr(pos) <= pacRange * pacRange) bits |= 1 << PAC;
             }
+            // ASM: coastal battery with a live launcher, radar on, and the player on the water/ground (aircraft never trigger it)
+            if (surface && n.coastal() && radar.radiating) for (CampaignUnit u : d.units.values())
+                if (u.node == n.id && u.kind == CampaignKind.ASM && u.alive() && u.pos.distanceToSqr(pos) <= asmRange * asmRange) { bits |= 1 << ASM; break; }
         }
         Map<Long, CompoundTag> known = d.intel.get(p.getUUID());
         for (CampaignUnit u : d.units.values()) {

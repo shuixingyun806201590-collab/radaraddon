@@ -71,10 +71,11 @@ public final class CampaignCombat {
             Object ship=VsPhysics.shipById(l,s.target);Vec3 actual=ship==null?null:VsPhysics.worldPos(ship);
             if(radar!=null&&radar.alive()&&radar.radiating&&d.clock-radar.lastSeen<=80&&radar.hostile!=null&&l.getServer().getPlayerList().getPlayer(radar.hostile)!=null&&CampaignIntel.playerShip(l.getServer().getPlayerList().getPlayer(radar.hostile))==s.target){aim=radar.lastKnown;}
             if(actual!=null&&FleetRound.of(e)==FleetRound.PAC3_MSE&&s.pos.distanceToSqr(actual)<1200*1200&&com.yourname.radaraddon.radar.SensorScanOps.pitbullSees(l,s.pos,s.body,60,1200,s.target,e)){aim=actual;targetVelocity=VsPhysics.pointVelocity(ship,actual);}
+            if(FleetRound.of(e)==FleetRound.ONIKS)aim=antiShipAim(l,d,s,e,aim,ship,actual);
         }
         if(d.clock<s.decoyUntil)aim=null;
         // Semi-active node shots lose support when their radar goes dark; PAC3 can continue terminal seeking.
-        if(s.source!=0&&s.intercept==null){
+        if(s.source!=0&&s.intercept==null&&FleetRound.of(e)!=FleetRound.ONIKS){ // anti-ship rounds are fire-and-forget (INS + own seeker)
             if(radar==null||!radar.alive()||!radar.radiating)if(FleetRound.of(e)!=FleetRound.PAC3_MSE||aim==null||s.pos.distanceToSqr(aim)>1200*1200)aim=null;
         }
         double distance=aim==null?1e9:s.pos.distanceTo(aim);Vec3 desired=aim==null?s.body:MissileGuidanceSystem.computeInterceptPoint(s.pos,Math.max(15,s.vel.length()*20),aim,targetVelocity).subtract(s.pos).normalize();
@@ -123,6 +124,23 @@ public final class CampaignCombat {
         CampaignShot other=SHOTS.getOrDefault(l,Map.of()).get(id);if(other!=null){other.ended=true;return;}
         Entity incoming=ActiveMissileIndex.resolve(l,id);if(incoming==null)return;
         var rt=com.yourname.radaraddon.munition.runtime.MunitionRuntime.find(l);if(rt!=null&&com.yourname.radaraddon.munition.runtime.MunitionRuntime.managed(incoming))rt.campaignIntercept(id);else incoming.discard();
+    }
+    /** 岸舰导弹：雷达有更新就记下目标位置（中段惯导飞向最后已知点），末段 2500 格内弹上雷达自己找船；巡航段贴海飞行。 */
+    public static final double ASM_SEEKER_RANGE=2500,ASM_SEEKER_CONE=45,ASM_SKIM_ABOVE_SEA=6,ASM_TERMINAL=1200;
+    private static Vec3 antiShipAim(ServerLevel l,CampaignSavedData d,CampaignShot s,Entity e,Vec3 radarAim,Object ship,Vec3 actual){
+        Vec3 aim=radarAim;
+        if(aim!=null){s.track=aim;s.trackAt=d.clock;}
+        else if(s.trackAt>-1000)aim=s.track;
+        if(actual!=null&&s.pos.distanceToSqr(actual)<ASM_SEEKER_RANGE*ASM_SEEKER_RANGE&&com.yourname.radaraddon.radar.SensorScanOps.pitbullSees(l,s.pos,s.body,ASM_SEEKER_CONE,ASM_SEEKER_RANGE,s.target,e)){
+            aim=actual;s.track=actual;s.trackAt=d.clock;
+        }
+        if(aim==null)return null;
+        return skim(aim,s.pos,l.getSeaLevel(),s.age);
+    }
+    /** 爬升段（前 40 tick）不压高度；之后离目标超过 ASM_TERMINAL 就把瞄准点压到海面上方 6 格。 */
+    public static Vec3 skim(Vec3 aim,Vec3 pos,double seaLevel,long age){
+        if(age<40||Math.hypot(aim.x-pos.x,aim.z-pos.z)<=ASM_TERMINAL)return aim;
+        return new Vec3(aim.x,seaLevel+ASM_SKIM_ABOVE_SEA,aim.z);
     }
     static double segmentDistance(Vec3 a,Vec3 b){Vec3 delta=b.subtract(a);double t=delta.lengthSqr()<1e-12?0:Math.max(0,Math.min(1,-a.dot(delta)/delta.lengthSqr()));return a.add(delta.scale(t)).length();}
     private static void impact(ServerLevel l,CampaignSavedData d,CampaignShot s,CampaignUnit target){

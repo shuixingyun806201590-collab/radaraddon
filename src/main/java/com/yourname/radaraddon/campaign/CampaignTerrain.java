@@ -13,6 +13,13 @@ public final class CampaignTerrain {
         for(var p:l.getServer().getPlayerList().getPlayers()){var bed=p.getRespawnPosition();if(p.getRespawnDimension()==l.dimension()&&bed!=null&&Math.hypot(bed.getX()-x,bed.getZ()-z)<2000)return true;}
         return com.yourname.radaraddon.strike.StrikeZoneOps.blocked(l,x,z);
     }
+    /** 岸舰阵地选址：2500 格内任一方向有开阔海面（生成器噪声判定，不加载区块）。 */
+    public static final double COAST_REACH=2500;
+    public static boolean nearSea(ServerLevel l,double x,double z){
+        for(double r:new double[]{600,1200,1800,COAST_REACH})for(int i=0;i<12;i++){double a=i*Math.PI/6;double sx=x+Math.cos(a)*r,sz=z+Math.sin(a)*r;
+            if(!com.yourname.radaraddon.strike.StrikeZoneOps.isLand(l,sx,sz)&&!com.yourname.radaraddon.strike.StrikeZoneOps.isLand(l,sx+Math.cos(a)*80,sz+Math.sin(a)*80))return true;}
+        return false;
+    }
     public static boolean clearStep(ServerLevel l,CampaignUnit u,Vec3 p){
         BlockPos b=BlockPos.containing(p);var c=l.getChunkSource().getChunkNow(b.getX()>>4,b.getZ()>>4);
         if(u.kind==CampaignKind.SHIP){

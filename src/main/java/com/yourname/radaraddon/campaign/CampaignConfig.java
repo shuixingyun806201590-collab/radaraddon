@@ -24,7 +24,9 @@ public final class CampaignConfig {
         // HUD warning zones (blocks): node search radar query range (FleetRound.PAC2) and PAC-3 MSE envelope.
         Map.entry("threat_radar",7200d),Map.entry("threat_pac",6500d),
         // 节点类型权重（建点与重建时随机）；每个存活打击节点让同控制区补员周期按 1/(1+strike_restock*n) 缩短。
-        Map.entry("node_pac",40d),Map.entry("node_radar",30d),Map.entry("node_strike",30d),Map.entry("strike_restock",.5d));
+        Map.entry("node_pac",40d),Map.entry("node_radar",30d),Map.entry("node_strike",30d),Map.entry("strike_restock",.5d),
+        // 岸舰导弹阵地（COASTAL）：只建在海岸（2500 格内有海）；对水面/地面上的玩家载具开火。
+        Map.entry("node_coastal",25d),Map.entry("asm_range",7000d));
     public final Map<String,Double> values = new LinkedHashMap<>(DEFAULTS);
     public double get(String key) { return values.getOrDefault(key,0d); }
     public long ticks(String key) { return Math.round(get(key)*20); }
@@ -41,7 +43,7 @@ public final class CampaignConfig {
     public CompoundTag save(){CompoundTag t=new CompoundTag();values.forEach(t::putDouble);return t;}
     private static boolean validValue(String key,double value){
         if(!DEFAULTS.containsKey(key)||!Double.isFinite(value)||value<0||value>72000)return false;
-        boolean weight=key.matches("(patrol|reinforcement)_(zero|one|two|three)|node_(pac|radar|strike)");
+        boolean weight=key.matches("(patrol|reinforcement)_(zero|one|two|three)|node_(pac|radar|strike|coastal)");
         if(value==0&&!weight&&!key.endsWith("_rp")&&!key.endsWith("_cheques"))return false;
         if((weight||key.equals("live_limit")||key.equals("reserve")||key.equals("patrol_groups"))&&value!=Math.floor(value))return false;
         return !(key.equals("live_limit")&&value>24||key.equals("reserve")&&value>128||key.equals("patrol_groups")&&value>8);
@@ -49,7 +51,7 @@ public final class CampaignConfig {
     public int patrolSize(java.util.Random random){return weighted(random,"patrol_one","patrol_two","patrol_three")+1;}
     public int reinforcementBudget(java.util.Random random){return weighted(random,"reinforcement_zero","reinforcement_one","reinforcement_two");}
     /** 加权抽节点类型；权重全为 0 时回退 PAC。 */
-    public String nodeType(java.util.Random random){double a=get("node_pac"),b=get("node_radar"),c=get("node_strike"),total=a+b+c;if(total<=0)return "PAC";double pick=random.nextDouble()*total;return pick<a?"PAC":pick<a+b?"RADAR":"STRIKE";}
+    public String nodeType(java.util.Random random){double a=get("node_pac"),b=get("node_radar"),c=get("node_strike"),e=get("node_coastal"),total=a+b+c+e;if(total<=0)return "PAC";double pick=random.nextDouble()*total;return pick<a?"PAC":pick<a+b?"RADAR":pick<a+b+c?"STRIKE":"COASTAL";}
     private int weighted(java.util.Random random,String a,String b,String c){double total=get(a)+get(b)+get(c);if(total<=0)return 0;double pick=random.nextDouble()*total;return pick<get(a)?0:pick<get(a)+get(b)?1:2;}
     public void load(CompoundTag t){
         for(String k:DEFAULTS.keySet())if(t.contains(k)&&validValue(k,t.getDouble(k)))values.put(k,t.getDouble(k));

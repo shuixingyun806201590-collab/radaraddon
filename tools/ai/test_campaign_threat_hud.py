@@ -36,8 +36,8 @@ public class BufferBuilder { public static int count, flame; float x,y; boolean 
     "Harness.java": """import com.yourname.radaraddon.campaign.client.*; import com.mojang.blaze3d.vertex.BufferBuilder;
 public class Harness { static int draw(int code,double t){ BufferBuilder.count=0; BufferBuilder.flame=0; ThreatCanvas c=new ThreatCanvas(new org.joml.Matrix4f(),.5f);
     c.begin(); c.push(); c.scale(.54); ThreatIcons.frame(c,t); ThreatIcons.draw(c,code,t); c.pop(); c.end(); return BufferBuilder.count; }
-  public static void main(String[] a){ String[] n={"DET","PAC","RDR","FTR","BMR","NAV"};
-    for(int code=0;code<6;code++){ int min=Integer.MAX_VALUE; for(int k=0;k<=60;k++) min=Math.min(min,draw(code,k*.05)); System.out.println(n[code]+" minVerts "+min); }
+  public static void main(String[] a){ String[] n={"DET","PAC","RDR","FTR","BMR","NAV","ASM"};
+    for(int code=0;code<7;code++){ int min=Integer.MAX_VALUE; for(int k=0;k<=60;k++) min=Math.min(min,draw(code,k*.05)); System.out.println(n[code]+" minVerts "+min); }
     draw(1,1.0); int idle=BufferBuilder.flame; draw(1,2.3); int fire=BufferBuilder.flame; System.out.println("PAC flame idle "+idle+" firing "+fire);
     ThreatPath p=ThreatPath.of("M0 0 L10 0 L10 10 Z M20 0 Q25 5 20 10"); System.out.println("path parts "+p.parts.size()+" closed "+p.closed.get(0)+" "+p.closed.get(1)+" qpoints "+p.parts.get(1).length/2);
   } }""",
@@ -67,7 +67,7 @@ def main():
         r = subprocess.run([java, "-cp", str(out), "Harness"], capture_output=True, text=True)
         check(r.returncode == 0, "every icon frame 0-3 s draws without NaN or begin/end misuse" + ("" if r.returncode == 0 else ": " + r.stderr[-600:]))
         txt = r.stdout
-        for code in ("DET", "PAC", "RDR", "FTR", "BMR", "NAV"):
+        for code in ("DET", "PAC", "RDR", "FTR", "BMR", "NAV", "ASM"):
             m = re.search(code + r" minVerts (\d+)", txt)
             check(m is not None and int(m.group(1)) > 30, code + " draws geometry in every frame")
         m = re.search(r"PAC flame idle (\d+) firing (\d+)", txt)
@@ -75,7 +75,7 @@ def main():
         check("path parts 2 closed true false qpoints 9" in txt, "SVG subset parser: Z closes, Q flattens")
 
     net = (SRC / "CampaignNetwork.java").read_text(encoding="utf-8")
-    check('VERSION="3"' in net and "registerMessage(1,CampaignThreatPacket.class" in net, "campaign channel v3 registers threat packet as message 1")
+    check('VERSION="4"' in net and "registerMessage(1,CampaignThreatPacket.class" in net, "campaign channel v4 (ASM bit) registers threat packet as message 1")
     intel = (SRC / "CampaignIntel.java").read_text(encoding="utf-8")
     check("CampaignThreats.detected(p,l.getGameTime());return true;" in intel, "DET comes from a real enemySees detection")
     th = (SRC / "CampaignThreats.java").read_text(encoding="utf-8")
@@ -98,7 +98,7 @@ def main():
     rt = (SRC / "CampaignRuntime.java").read_text(encoding="utf-8")
     check("n.zone" in rt and "/3==" not in rt and "u.node/3" not in rt, "zones come from CampaignNode.zone, not id/3")
     check("if(n.strike()){StrikeZoneOps.beginCampaignZone(l,n.id,n.pos.x,n.pos.z);return;}" in rt, "strike node = campaign-bound strike zone, no unit components")
-    check("private static void rebuild(" in rt and "pickSite(l,d,f,r,n.id)" in rt and "n.type=d.config.nodeType(r)" in rt, "destroyed node rebuilds at a new site with a random type")
+    check("private static void rebuild(" in rt and "pickSite(l,d,f,r,n.id,type.equals(\"COASTAL\"))" in rt and "String type=d.config.nodeType(r)" in rt, "destroyed node rebuilds at a new site with a random type")
     check("restockPeriod(l,d,n)" in rt and "d.clock%12000==0" not in rt, "reserve restock speeds up with live strike nodes")
     check("n.strike()||componentAlive(d,n,CampaignKind.COMMAND)" in rt, "campaign reinforces an attacked strike node")
     zo = (SRC.parent / "strike/StrikeZoneOps.java").read_text(encoding="utf-8")
@@ -125,6 +125,13 @@ def main():
     check('literal("baseraid")' in vs and "TOGGLE_BASE_RAID" in (SRC.parent / "network/PhysDiagActionPacket.java").read_text(encoding="utf-8"), "/vsphys baseraid + diagnostics button")
     check('PROTOCOL_VERSION = "360"' in (SRC.parent / "network/RadarAddonNetwork.java").read_text(encoding="utf-8"), "main protocol bumped for the new action/OpsDiag field")
     check("StrikeZoneOps.isLand(l,p.x,p.z)" in (SRC / "CampaignTerrain.java").read_text(encoding="utf-8"), "ship spawn no longer needs loaded chunks")
+    th2 = (SRC / "CampaignThreats.java").read_text(encoding="utf-8")
+    check("ASM = 6, CODES = 7" in th2 and "if (surface && n.coastal() && radar.radiating)" in th2, "ASM warning: coastal battery, radar on, player on the surface only")
+    bases = (SRC / "CampaignBases.java").read_text(encoding="utf-8")
+    check("private static void coastal(" in bases and "CampaignIntel.airborne(l,p))return;" in bases and "FleetRound.ONIKS" in bases, "coastal launchers fire P-800 only at surface player vehicles")
+    comb2 = (SRC / "CampaignCombat.java").read_text(encoding="utf-8")
+    check("antiShipAim(l,d,s,e,aim,ship,actual)" in comb2 and "FleetRound.of(e)!=FleetRound.ONIKS){" in comb2, "anti-ship rounds: INS to last known + own seeker, sea skim, not cut off when the radar goes dark")
+    check('"COASTAL"' in (SRC / "CampaignRuntime.java").read_text(encoding="utf-8") and "nearSea(" in (SRC / "CampaignTerrain.java").read_text(encoding="utf-8"), "coastal nodes only on the coast; fall back to PAC")
     print(("FAIL %d" % len(FAILS)) if FAILS else "PASS campaign threat hud")
     return 1 if FAILS else 0
 

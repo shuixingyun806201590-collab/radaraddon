@@ -22,6 +22,7 @@ public final class ThreatIcons {
             case 3 -> ftr(c, t);
             case 4 -> bmr(c, t);
             case 5 -> nav(c, t);
+            case 6 -> asm(c, t);
             default -> det(c, t);
         }
     }
@@ -201,6 +202,67 @@ public final class ThreatIcons {
         }
         for (int q = 0; q < 2; q++) puff(c, 29.6 + (q == 1 ? 2 : -2), 18.4, seg(t, 2.25 + q * .05, 2.85), .4, 2.4);
         c.dl("M44.6 21.8 Q46.8 22.4 47.6 24.2", (float) (.4 + .6 * Math.abs(Math.sin(t * 5))));
+    }
+
+    /* ASM: launch flash on the coastal cliff, the missile climbs then skims the waves throwing spray,
+       its seeker beam reaches your ship and lock brackets close, then the pop-up dive. */
+    // One smooth Catmull-Rom path (launch arc -> sea skim -> pop-up -> dive), walked by arc length with a speed profile (same as the demo).
+    private static final double[][] ASM_K = {{9, 13.2}, {11.6, 10.2}, {15, 9.4}, {19, 13.6}, {22.5, 19.6}, {26, 21.3}, {31, 21.4}, {35.4, 19.6}, {38.6, 16.8}, {41.2, 19}, {42.6, 21.6}};
+    private static final int ASM_N = 240;
+    private static final double[] ASM_LUT = new double[ASM_N + 1];
+    static {
+        double[] prev = asmSpline(0);
+        for (int q = 1; q <= ASM_N; q++) { double[] cur = asmSpline(q / (double) ASM_N); ASM_LUT[q] = ASM_LUT[q - 1] + Math.hypot(cur[0] - prev[0], cur[1] - prev[1]); prev = cur; }
+    }
+    private static double[] asmSpline(double u) {
+        int n = ASM_K.length - 1; double x = u * n; int i = Math.min(n - 1, (int) Math.floor(x)); double f = x - i, tt = f * f, ttt = tt * f;
+        double[] p0 = ASM_K[Math.max(0, i - 1)], p1 = ASM_K[i], p2 = ASM_K[i + 1], p3 = ASM_K[Math.min(n, i + 2)], out = new double[2];
+        for (int k = 0; k < 2; k++) out[k] = .5 * (2 * p1[k] + (-p0[k] + p2[k]) * f + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * tt + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * ttt);
+        return out;
+    }
+    private static double[] asmByLength(double fr) {
+        double L = fr * ASM_LUT[ASM_N]; int lo = 0, hi = ASM_N;
+        while (hi - lo > 1) { int mid = (lo + hi) >> 1; if (ASM_LUT[mid] < L) lo = mid; else hi = mid; }
+        double span = ASM_LUT[hi] - ASM_LUT[lo]; if (span <= 0) span = 1;
+        return asmSpline((lo + (L - ASM_LUT[lo]) / span) / ASM_N);
+    }
+    /** Accelerates off the rail; fastest in the dive. */
+    static double asmFrac(double t) { double x = Math.max(0, Math.min(1, (t - .35) / 2.6)); return x * (.7 + .3 * x); }
+    static double[] asmAt(double t) { double[] p = asmByLength(asmFrac(t)); if (t > 1.05 && t < 2.25) p[1] += .18 * Math.sin(t * 9); return p; }
+    private static double asmHeading(double t) { double[] a = asmAt(Math.max(.36, t - .09)), b = asmAt(t + .03); return Math.atan2(b[1] - a[1], b[0] - a[0]) / D2R; }
+    private static void asm(ThreatCanvas c, double t) {
+        c.dashed(12, 24, 48, 24, 1.8, 1.2, t * 5, .5, .95f);
+        c.dashed(14, 26.4, 48, 26.4, 1, 2.2, t * 3, .5, .6f);
+        c.sil("M0 30 V16.2 L3.2 14.6 L6.4 15.2 L9.6 14.4 L11.4 17 L12.6 24 V30 Z");
+        c.push(); c.translate(7, 14.2); c.rotate(-30); c.translate(-7, -14.2); c.rectSil(6.4, 12.4, 4, 1.4, false); c.pop();
+        c.sil("M38.6 22 H47.4 L46.6 24 H39.6 Z");
+        c.dl("M41.4 22 V20.4 H44 V22 M42.6 20.4 V18.6");
+        double lock = seg(t, 2.0, 2.3), bl = t > 2.2 ? (blink(t, 8) ? 1 : .35) : lock;
+        if (bl > 0) c.dl("M37.4 18.4 V17.2 H38.6 M47.4 17.2 H48.6 V18.4 M37.4 25 V26.2 H38.6 M47.4 26.2 H48.6 V25", (float) bl);
+        double lf = seg(t, .3, .6);
+        if (t > .3) c.hotDot(9.6, 12.6, 2 * (1 - lf) + .2, (float) (1 - lf));
+        for (int q = 0; q < 2; q++) puff(c, 8 + q * 2, 13 - q, seg(t, .32 + q * .08, 1.1), .4, 2.6);
+        double bs = seg(t, .78, 1.4);
+        if (bs > 0 && bs < 1) { double[] b0 = asmAt(.78); c.push(); c.translate(b0[0] - 2.5 - bs * 2, b0[1] + bs * bs * 9); c.rotate(bs * 260); c.alpha *= (float) (1 - bs); c.rectSil(-1.2, -.55, 2.4, 1.1, false); c.pop(); }
+        if (t >= .35 && t < 2.95) {
+            double[] p = asmAt(t);
+            double ang = asmHeading(t) + (t > 1.05 && t < 2.25 ? 2 * Math.cos(t * 9) : 0), sc = .78 + .27 * asmFrac(t);
+            double[] trail = new double[22];
+            for (int q = 0; q <= 10; q++) { double[] w = asmAt(Math.max(.35, t - .7 + .7 * q / 10.0)); trail[2 * q] = w[0]; trail[2 * q + 1] = w[1]; }
+            c.stroke(trail, false, .9, c.ink, .75f);
+            c.push(); c.translate(p[0], p[1]); c.rotate(ang); c.scale(sc);
+            c.hotPoly(new double[]{-4, -.4, -5.6 - 1.2 * Math.abs(Math.sin(t * 45)), 0, -4, .4}, 1f);
+            c.sil("M-4 -.6 H2.4 L4.2 0 L2.4 .6 H-4 Z");
+            c.sil("M-4 -.6 L-4.8 -2 H-3.7 L-2.8 -.6 Z M-4 .6 L-4.8 1.8 H-3.7 L-2.8 .6 Z M-1.2 .6 L-2.2 1.6 H-.5 L.4 .6 Z");
+            c.pop();
+        }
+        if (t > 1.15 && t < 2.3) {
+            double[] p = asmAt(Math.min(t, 2.25));
+            for (int q = 0; q < 3; q++) { double ph = ((t * 3) + q / 3.0) % 1; c.dot(p[0] - 3 - ph * 4, 23.4 - ph * 1.2 + ph * ph * 1.4, .35 * (1 - ph)); }
+        }
+        if (t > 2.0 && t < 2.95) { double[] n = asmAt(t); c.dashed(n[0] + 4, n[1], 43, 22.4, .8, 1, -t * 6, .5, blink(t, 6) ? .9f : .4f); }
+        double hb = seg(t, 2.9, 3.0);
+        if (hb > 0) c.hotDot(42.6, 21.6, 2.6 * hb, (float) hb);
     }
 
     /* DET (red): wavefronts sweep toward your jet, it jinks, the lock box lags then tightens, a diamond locks on. */

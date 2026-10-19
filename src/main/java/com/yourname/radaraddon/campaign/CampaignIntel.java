@@ -53,7 +53,7 @@ public final class CampaignIntel {
     }
     private static void remember(ServerLevel l,ServerPlayer p,CampaignUnit u,Vec3 pos,Vec3 vel,float quality){
         var known=CampaignSavedData.get(l).intel.computeIfAbsent(p.getUUID(),k->new LinkedHashMap<>());
-        CompoundTag c=new CompoundTag();c.putLong("id",u.contact);c.putString("kind",u.kind.name());c.putInt("faction",u.faction);c.putLong("seen",CampaignSavedData.get(l).clock);c.putFloat("quality",quality);CampaignUnit.vector(c,"p",pos);CampaignUnit.vector(c,"v",vel);c.putBoolean("destroyed",!u.alive());known.put(u.contact,c);if(known.size()>1024){Long oldest=known.entrySet().stream().filter(row->!row.getValue().getString("kind").matches("RADAR|PAC2|PAC3|COMMAND|SUPPLY")).min(java.util.Comparator.comparingLong(row->row.getValue().getLong("seen"))).map(Map.Entry::getKey).orElse(null);if(oldest!=null)known.remove(oldest);}CampaignSavedData.get(l).setDirty();
+        CompoundTag c=new CompoundTag();c.putLong("id",u.contact);c.putString("kind",u.kind.name());c.putInt("faction",u.faction);c.putLong("seen",CampaignSavedData.get(l).clock);c.putFloat("quality",quality);CampaignUnit.vector(c,"p",pos);CampaignUnit.vector(c,"v",vel);c.putBoolean("destroyed",!u.alive());known.put(u.contact,c);if(known.size()>1024){Long oldest=known.entrySet().stream().filter(row->!row.getValue().getString("kind").matches("RADAR|PAC2|PAC3|COMMAND|SUPPLY|ASM")).min(java.util.Comparator.comparingLong(row->row.getValue().getLong("seen"))).map(Map.Entry::getKey).orElse(null);if(oldest!=null)known.remove(oldest);}CampaignSavedData.get(l).setDirty();
     }
     public static void tick(ServerLevel l,CampaignSavedData d){
         for(ServerPlayer p:l.players()){
@@ -74,9 +74,9 @@ public final class CampaignIntel {
             String kind=c.getString("kind");if(!kind.equals("FIGHTER")&&!kind.equals("BOMBER")&&!kind.equals("SHIP"))return;
             c.remove("kind");c.remove("faction");c.putByte("size",(byte)(kind.equals("SHIP")?2:kind.equals("BOMBER")?1:0));contacts.add(c);});
         data.put("contacts",contacts);
-        ListTag nodes=new ListTag();for(CampaignNode n:d.nodes.values()){CompoundTag a=new CompoundTag();a.putInt("id",n.id);a.putDouble("x",n.pos.x);a.putDouble("z",n.pos.z);a.putBoolean("off",n.disabled);a.putString("type",n.type);a.putInt("zone",n.zone);
+        ListTag nodes=new ListTag();for(CampaignNode n:d.nodes.values()){CompoundTag a=new CompoundTag();a.putInt("id",n.id);a.putDouble("x",n.pos.x);a.putDouble("z",n.pos.z);a.putBoolean("off",n.disabled);a.putString("type",n.type);a.putBoolean("asm",!n.disabled&&n.coastal()&&d.units.values().stream().anyMatch(u->u.node==n.id&&u.kind==CampaignKind.ASM&&u.alive()));a.putInt("zone",n.zone);
             a.putBoolean("pac",!n.disabled&&(CampaignRuntime.componentAlive(d,n,CampaignKind.PAC2)||CampaignRuntime.componentAlive(d,n,CampaignKind.PAC3)));nodes.add(a);}
-        data.put("nodes",nodes);data.putDouble("pacRange",d.config.get("threat_pac"));
+        data.put("nodes",nodes);data.putDouble("pacRange",d.config.get("threat_pac"));data.putDouble("asmRange",d.config.get("asm_range"));
         if(admin){ListTag all=new ListTag();for(CampaignUnit u:d.units.values()){if(all.size()>=256)break;if(!u.alive()||u.retired||!u.kind.mobile())continue;   // fixed components: the node icon stands in
             
             CompoundTag a=new CompoundTag();a.putLong("id",u.contact);a.putString("kind",u.kind.name());CampaignUnit.vector(a,"p",u.pos);a.putBoolean("live",u.live());all.add(a);}data.put("admin",all);}

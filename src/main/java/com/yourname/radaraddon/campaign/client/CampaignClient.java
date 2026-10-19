@@ -52,10 +52,14 @@ public final class CampaignClient {
             int zone=n.contains("zone")?n.getInt("zone"):n.getInt("id")/3;
             if(me!=null&&n.getBoolean("pac")&&pacRange>0&&zone<zones.size()&&zones.get(zone).contains(me.getX(),me.getZ())
                     &&Math.hypot(me.getX()-wx,me.getZ()-wz)<=pacRange+PAC_RING_NEAR)c.bigRing(x,y,pacRange/div*scale,1,0xFF8A1F,.9f);
+            double asmRange=state.getDouble("asmRange");
+            if(me!=null&&n.getBoolean("asm")&&asmRange>0&&zone<zones.size()&&zones.get(zone).contains(me.getX(),me.getZ())
+                    &&Math.hypot(me.getX()-wx,me.getZ()-wz)<=asmRange+PAC_RING_NEAR)c.bigRing(x,y,asmRange/div*scale,1,0x4FB6FF,.85f);
             if(x<-8||x>w+8||y<-8||y>h+8)continue;
             boolean off=n.getBoolean("off");int col=off?0x8A8F96:0xFF5A4A;
             String type=n.getString("type");
-            if(type.equals("RADAR")){double[] tri={x,y-5.5,x+5,y+4,x-5,y+4};c.fill(tri,col,.3f);c.stroke(tri,true,1.2,col,1f);c.fill(new double[]{x-1,y,x+1,y,x+1,y+2,x-1,y+2},col,1f);}
+            if(type.equals("COASTAL")){double[] hex=new double[12];for(int k=0;k<6;k++){double a=Math.PI/3*k;hex[2*k]=x+5*Math.cos(a);hex[2*k+1]=y+5*Math.sin(a);}c.fill(hex,col,.3f);c.stroke(hex,true,1.2,col,1f);c.stroke(new double[]{x-3,y+1.5,x+3,y-1.5},false,1.2,col,1f);}
+            else if(type.equals("RADAR")){double[] tri={x,y-5.5,x+5,y+4,x-5,y+4};c.fill(tri,col,.3f);c.stroke(tri,true,1.2,col,1f);c.fill(new double[]{x-1,y,x+1,y,x+1,y+2,x-1,y+2},col,1f);}
             else if(type.equals("STRIKE")){double[] sq={x-4.5,y-4.5,x+4.5,y-4.5,x+4.5,y+4.5,x-4.5,y+4.5};c.fill(sq,col,.25f);c.stroke(sq,true,1.2,col,1f);c.stroke(new double[]{x-3,y-3,x+3,y+3},false,1.2,col,1f);c.stroke(new double[]{x+3,y-3,x-3,y+3},false,1.2,col,1f);}
             else{double[] dia={x,y-5,x+5,y,x,y+5,x-5,y};c.fill(dia,col,.3f);c.stroke(dia,true,1.2,col,1f);c.fill(new double[]{x-1,y-1,x+1,y-1,x+1,y+1,x-1,y+1},col,1f);}
         }
@@ -85,5 +89,5 @@ public final class CampaignClient {
         for(var gap:gaps){int a=Math.max(left,(int)Math.floor(gap[0])),b=Math.min(right,(int)Math.ceil(gap[1]));if(b<=cursor||a>=right)continue;if(a>cursor)g.fill(cursor,y,a,Math.min(h,y+2),0x30000000|r.color);cursor=Math.max(cursor,b);}
         if(cursor<right)g.fill(cursor,y,right,Math.min(h,y+2),0x30000000|r.color);
     }
-    private static String name(String s){return switch(s){case "FIGHTER"->"战斗机";case "BOMBER"->"轰炸机";case "SHIP"->"导弹舰";case "RADAR"->"雷达";case "PAC2","PAC3"->s;case "COMMAND"->"指挥节点";case "SUPPLY"->"补给";default->"未知目标";};}
+    private static String name(String s){return switch(s){case "FIGHTER"->"战斗机";case "BOMBER"->"轰炸机";case "SHIP"->"导弹舰";case "RADAR"->"雷达";case "PAC2","PAC3"->s;case "COMMAND"->"指挥节点";case "ASM"->"岸舰导弹";case "SUPPLY"->"补给";default->"未知目标";};}
 }

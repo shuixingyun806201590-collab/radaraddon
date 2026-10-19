@@ -27,7 +27,7 @@ public final class CampaignBases {
             BlockPos root=BlockPos.containing(u.pos);
             if(n.placed&&l.hasChunkAt(root)&&u.alive()&&n.blocks.containsKey(root)&&state(u)!=null&&!l.getBlockState(root).is(state(u).getBlock()))CampaignCombat.damage(l,u,u.hp,null);
             if(!u.alive()){destroy(l,d,u);continue;}
-            if(u.kind==CampaignKind.PAC2||u.kind==CampaignKind.PAC3){if(l.hasChunkAt(root)&&l.getBlockEntity(root) instanceof FleetLauncherBlockEntity be)be.campaignAmmo(u.ammo);}
+            if(u.kind==CampaignKind.PAC2||u.kind==CampaignKind.PAC3||u.kind==CampaignKind.ASM){if(l.hasChunkAt(root)&&l.getBlockEntity(root) instanceof FleetLauncherBlockEntity be)be.campaignAmmo(u.ammo);}
         }
         CampaignUnit radar=CampaignRuntime.component(d,n,CampaignKind.RADAR);if(radar==null||!radar.alive()||n.disabled){for(CampaignUnit u:d.units.values())if(u.node==n.id)u.pending=new CompoundTag();return;}
         // Emission control only reacts to anti-radiation missiles this radar has actually detected (CampaignEmcon).
@@ -66,6 +66,31 @@ public final class CampaignBases {
             launcher.pending=new CompoundTag();arrow.save(launcher.pending);launcher.restartAfter=d.clock+(kind==CampaignKind.PAC3?FleetLauncherKind.PATRIOT_PAC3_MSE:FleetLauncherKind.PATRIOT_PAC2).openTicks;
             BlockPos root=BlockPos.containing(launcher.pos);
             if(n.placed&&l.hasChunkAt(root)&&l.getBlockEntity(root) instanceof FleetLauncherBlockEntity be){if(!be.requestCampaign(arrow)){launcher.pending=new CompoundTag();launcher.restartAfter=d.clock+40;}}
+        }
+        coastal(l,d,n,radar);
+    }
+    /** 岸舰导弹：阵地雷达在跟踪、玩家载具在水面/地面（不在天上）且在射程内 → 每车一次一发，间隔 ASM_GAP。 */
+    static final long ASM_GAP=200;
+    static final double ASM_LAUNCH_SPEED=1.2;
+    private static void coastal(ServerLevel l,CampaignSavedData d,CampaignNode n,CampaignUnit radar){
+        if(!n.coastal()||!radar.radiating||radar.hostile==null||d.clock-radar.lastSeen>=80)return;
+        ServerPlayer p=l.getServer().getPlayerList().getPlayer(radar.hostile);
+        if(p==null||p.serverLevel()!=l||!CampaignIntel.armed(l,p)||CampaignIntel.airborne(l,p))return;
+        long ship=CampaignIntel.playerShip(p);if(ship==0)return;
+        Vec3 pp=CampaignIntel.playerPos(p);double range=d.config.get("asm_range");
+        for(CampaignUnit u:d.units.values()){
+            if(u.node!=n.id||u.kind!=CampaignKind.ASM||!u.alive()||u.ammo<=0||d.clock<u.restartAfter)continue;
+            if(u.pos.distanceToSqr(pp)>range*range)continue;
+            if(CampaignCombat.shots(l).stream().anyMatch(s->s.source==u.contact&&!s.ended))continue;
+            Projectile arrow=FleetLaunch.create(l,FleetRound.ONIKS);if(arrow==null)continue;
+            Vec3 to=pp.subtract(u.pos),flat=new Vec3(to.x,0,to.z);flat=flat.lengthSqr()<1?new Vec3(0,0,1):flat.normalize();
+            Vec3 dir=new Vec3(flat.x*.35,1,flat.z*.35).normalize(); // near-vertical canister launch, then pitch over toward the sea
+            arrow.setPos(u.pos.add(.5,u.kind.dy+1.5,.5));arrow.setDeltaMovement(dir.scale(ASM_LAUNCH_SPEED));FleetFlight.initialize(arrow,dir);
+            arrow.getPersistentData().putDouble("fadongji",com.yourname.radaraddon.BombDropSafe.CRUISE_MOTOR_TICKS);
+            arrow.getPersistentData().putLong("CampaignSource",u.contact);arrow.getPersistentData().putLong("target_ship",ship);
+            if(!CampaignCombat.adopt(l,arrow)){u.restartAfter=d.clock+40;continue;}
+            u.ammo=Math.max(0,u.ammo-1);u.restartAfter=d.clock+ASM_GAP;d.setDirty();
+            com.yourname.radaraddon.munitions.WeaponSpectacle.broadcast(l,u.pos.x,u.pos.y+u.kind.dy,u.pos.z,com.yourname.radaraddon.munitions.WeaponSpectacle.SMALL,2f);
         }
     }
     private static void advance(ServerLevel l,CampaignSavedData d,CampaignUnit u){
@@ -118,6 +143,7 @@ public final class CampaignBases {
         case RADAR->com.yourname.radaraddon.array.ArrayContent.PATRIOT.defaultBlockState();
         case PAC2->FleetRegistry.LAUNCHERS.get(FleetLauncherKind.PATRIOT_PAC2).get().defaultBlockState().setValue(FleetLauncherBlock.FACING,Direction.SOUTH).setValue(FleetLauncherBlock.AMMO,u.ammo);
         case PAC3->FleetRegistry.LAUNCHERS.get(FleetLauncherKind.PATRIOT_PAC3_MSE).get().defaultBlockState().setValue(FleetLauncherBlock.FACING,Direction.SOUTH).setValue(FleetLauncherBlock.AMMO,u.ammo);
+        case ASM->FleetRegistry.LAUNCHERS.get(FleetLauncherKind.ONIKS_TWIN).get().defaultBlockState().setValue(FleetLauncherBlock.FACING,Direction.SOUTH).setValue(FleetLauncherBlock.AMMO,Math.min(FleetLauncherKind.ONIKS_TWIN.cells,u.ammo));
         case COMMAND->Blocks.LODESTONE.defaultBlockState();case SUPPLY->Blocks.IRON_BLOCK.defaultBlockState();default->null;};}
     public static void destroy(ServerLevel l,CampaignSavedData d,CampaignUnit u){CampaignNode n=d.nodes.get(u.node);if(n==null)return;
         if(n.blocks.containsValue(u.id))com.yourname.radaraddon.munition.terrain.AmmoChunkLeases.request(l,u.id,new net.minecraft.world.level.ChunkPos(BlockPos.containing(u.pos)),com.yourname.radaraddon.munition.terrain.LeasePurpose.EVENT,2);

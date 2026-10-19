@@ -20,7 +20,8 @@ public final class CampaignNode {
     public long nextRestock;
     /** 打击节点最近一次受击：凶手、其当时位置、时刻；供增援选目标。 */
     public UUID strikeHostile;public Vec3 strikePos=Vec3.ZERO;public long strikeSeen=-1;
-    public static boolean validType(String t){return t.equals("PAC")||t.equals("RADAR")||t.equals("STRIKE");}
+    public static boolean validType(String t){return t.equals("PAC")||t.equals("RADAR")||t.equals("STRIKE")||t.equals("COASTAL");}
+    public boolean coastal(){return type.equals("COASTAL");}
     public boolean strike(){return type.equals("STRIKE");}
     /** Only blocks installed by the campaign. Never sweep a rectangular area on removal. */
     public final Map<BlockPos,UUID> blocks=new LinkedHashMap<>();

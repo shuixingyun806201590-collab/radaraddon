@@ -29,8 +29,9 @@ public final class CampaignUnit {
     public final Map<UUID,Double> damage=new LinkedHashMap<>();
     public CampaignUnit(UUID id,long contact,int node,int faction,CampaignKind kind,Vec3 pos){
         this.id=id;this.contact=contact;this.node=node;this.faction=faction;this.kind=kind;this.pos=pos;this.home=pos;this.battleNode=node;hp=kind.hp;
-        ammo=kind==CampaignKind.PAC3?12:4;
+        ammo=kind==CampaignKind.PAC3?12:kind==CampaignKind.ASM?ASM_ROUNDS:4;
     }
+    public static final int ASM_ROUNDS=2;
     public boolean alive(){return !destroyed&&!retired&&hp>0;}
     public boolean live(){return shipId>0&&representation.equals("LIVE");}
     public CompoundTag save(){

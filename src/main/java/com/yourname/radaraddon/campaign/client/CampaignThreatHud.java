@@ -15,7 +15,7 @@ import java.util.List;
  */
 public final class CampaignThreatHud {
     static final long IDENTIFY_MS = 3000, ARMED_MS = 5000, FADE_MS = 450;
-    private static final String[] CODES = {"DET", "PAC", "RDR", "FTR", "BMR", "NAV"};
+    private static final String[] CODES = {"DET", "PAC", "RDR", "FTR", "BMR", "NAV", "ASM"};
     private static final int WARN = 0xFF8A1F, WARN_HOT = 0xFFB15C, DET = 0xFF2E2E, DET_HOT = 0xFF6A5C;
     private static final float ICON_W = 26, ICON_H = 17, UNIT = ICON_W / 48f, GAP = 5, ITEM_H = 29;
     private static final List<CampaignThreatAlert> ALERTS = new ArrayList<>();

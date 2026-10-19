@@ -132,6 +132,13 @@
   - 协议：主通道 359→360（`PhysDiagActionPacket.Action` 追加 `TOGGLE_BASE_RAID`，`OpsDiag` 包尾追加 `baseRaidEnabled`）。双端须同 jar。
   - 用例：`CampaignCoreChecks` 加航点/判飞/48h/空袭存档/航线存档；接线守卫已加。`test_fleet_catalog.py` 在基线上也失败（与本次无关）。未整树编译、未进游戏。
 
+- **岸舰导弹阵地（用户 10-19）**：新节点类型 `COASTAL`（权重 `node_coastal` 默认 25），部件 雷达 + 2 辆 ASM 发射车（`CampaignKind.ASM`，Bastion 式双联装 P-800 `ONIKS_TWIN` 方块）+ 指挥 + 补给；只建在 2500 格内有开阔海面的地点（`CampaignTerrain.nearSea`，生成器噪声），本区没有海岸则退回 PAC。补给每轮给每车补 1 发（上限 2）。
+  - 开火（`CampaignBases.coastal`）：阵地雷达开机且在跟踪、玩家载具有武器、**不在天上**（`CampaignIntel.airborne`）、在 `asm_range`（默认 7000）内 → 每车同时一发、间隔 200 tick；近垂直出筒，作为战役逻辑弹飞行。
+  - 制导（`CampaignCombat.antiShipAim`）：雷达有更新就记下目标位置，雷达关机/丢失后惯导飞向最后已知点；离目标 2500 格内弹上雷达自己找船（45°）；巡航段（爬升 40 tick 后、离目标 >1200 格）贴海面 6 格飞行；不因阵地雷达关机而失导。命中按 P-800 战斗部真实爆炸。
+  - 警告 `ASM`（第 7 个代码，campaign 协议 3→4）：乘船（水面/地面）进入雷达开机、发射车存活的岸舰阵地射程时弹出；飞机不触发。图标：海岸峭壁发射 → 平滑样条航迹（加速离轨、抛助推器、贴海带浪花、随浪俯仰、越飞越近）→ 导引头波束与锁定框套住你的船 → 跃升俯冲。演示 https://claude.ai/artifact/7YFVtvBMzpMqr6v8T8ZWAN 。
+  - 地图：⬡ 岸舰阵地图标；进入其控制区且靠近时画蓝色射程圈（同 PAC 圈规则）。
+  - 用例：图标逐帧绘制、协议 v4、开火/制导/选址接线守卫、`CampaignCoreChecks` 加类型/弹量/贴海函数。未整树编译、未进游戏。
+
 ## 8 审查结论
 
 待独立审查。以上为实施与自检记录，不冒充独立终审或游戏验收。
