@@ -62,6 +62,21 @@ public final class EcsEngageChecks {
         req(EcsEngageBook.view(nether).get(id).status() == ApsEngStatus.ASSIGNED, "other dimension stays");
         EcsEngageBook.clearStation(nether);
         req(EcsEngageBook.view(nether).get(id) == null, "removed console drops its book without touching missiles");
+        // Two consoles on one ship: the second must see the first one's live interceptor.
+        EcsEngageBook.clearAll();
+        var a = EcsEngageBook.station("minecraft:overworld", new net.minecraft.core.BlockPos(28000000, 64, 10));
+        var b = EcsEngageBook.station("minecraft:overworld", new net.minecraft.core.BlockPos(28000002, 64, 10));
+        EcsEngageBook.view(a).put(id, new ApsEngagement(id, ApsEngStatus.LAUNCHED, 9, 1000L));
+        req(a.equals(EcsEngageBook.engagedBy("minecraft:overworld", id, 2000L)), "second console sees the first launch");
+        req(EcsEngageBook.engagedBy("minecraft:the_nether", id, 2000L) == null, "other dimension never blocks");
+        req(EcsEngageBook.engagedBy("minecraft:overworld", id, 1000L + EcsEngageBook.MAX_FLIGHT_MS + 1) == null, "flight cap ends a stuck row");
+        EcsEngageBook.view(a).put(id, new ApsEngagement(id, ApsEngStatus.LOST, 9, 1000L, 50000L));
+        req(EcsEngageBook.engagedBy("minecraft:overworld", id, 50001L) == null, "lost row does not block re-engagement");
+        var lost = EcsEngageBook.view(a).get(id);
+        req(!EcsEngageBook.lostExpired(lost, false, 50000L + EcsEngageBook.LOST_HOLD_MS), "lost hold counts from when LOST was set");
+        req(EcsEngageBook.lostExpired(lost, false, 50001L + EcsEngageBook.LOST_HOLD_MS), "lost row expires after the hold");
+        req(!EcsEngageBook.lostExpired(lost, true, 99999999L), "lost row stays while its interceptor flies");
+        req(EcsEngageBook.view(b).get(id) == null, "ledger stays per console");
         System.out.println("PASS " + n);
     }
 }

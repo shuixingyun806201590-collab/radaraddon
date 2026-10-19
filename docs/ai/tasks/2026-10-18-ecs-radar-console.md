@@ -78,3 +78,14 @@ MissileWarningScreen/BlockEntity/DataPacket/Track、专用 Ecs* 顶层类型；A
 - 提交后 `reobfJar --offline` 成功（含 sealCores）。候选 60,725,548 字节；SHA-256 `fec877e9b8a33cb006095030c3ead68735f348e0970306350b8a9de37eb9be72`。jar 内 `commit=b47edd309f27`、`dirty=false`、`seal=aes-gcm`，`assets/radaraddon/seal/` 下 f/r/p.dat 齐全，`Work.class` 不存在，`EcsEngageBook.class` 在。位置：`D:/5-ecs-console/build/release-candidates/ecs-b47edd30/early-warning-1.0.0.jar`。未启动 Minecraft。
 - 增补源码 `2736b7849f4b` 已推 GitHub。最终 `reobfJar --offline` 成功（2 分 52 秒，含 sealCores），60,722,802 字节，SHA-256 `ff57b2e1fbb0cc7f221b514920b42667c7c3b7a443d8aa49393f9e76f1f50faf`。包内提交一致、dirty=false、f/r/p 封存齐全、无 Work.class、新库存类及主协议 359 已核对。
 - 最新候选：`D:/5-ecs-console/build/release-candidates/ecs-2736b784/early-warning-1.0.0.jar`；替代本卡首批 9c9ade31 候选。继续保留其他会话更新的海猴安装；未部署、未运行 Minecraft 或专用服。
+
+## 审查修复（Opus 10-19）
+分支 `fix/review-ecs-20261019`（基线 integrate-20261014@7c8989dc）。**仅编译未验（云端无 Gradle，真实类未整体编译；只跑替身测试），未进游戏运行。**
+- 扫描节拍恢复自适应：空闲 40 tick、有航迹或范围内有来袭 10 tick、有人开 ECS 菜单才 5 tick；恢复开服前 100 tick 不扫。完整画面包只发给当前打开本台菜单的玩家，不再按区块广播。
+- 交战台账老化移到节拍门后、雷达/电源判断前，雷达失效或停机也老化。失联保留期从标记失联起算（`ApsEngagement.statusAtMs`，旧 4 参构造仍可用），拦截弹仍在飞则保留；拦截弹按弱引用移除原因区分“区段卸载”与“已销毁”，卸载的按 60 s 飞行上限兜底。
+- 同维度任一台已有在飞拦截弹打同一 UUID，其他台（同船两台）不再发射，AUTO 计为已交战。台账仍按台分开。
+- `MissileWarningEngagePacket` 改用 `allowSensorC2S`（与半径/模式包一致）。队伍/归属校验未加：现有雷达包都只做距离+活世界校验，`TaovAllyIff.isFriendlyPlayer` 对无队伍玩家返回 false，直接套用会锁死无队伍舰船，未另造权限体系。
+- ECS 辐射源按天线坐标登记，同天线两台只占一条 SEARCH；旧版按台坐标的条目在停止时顺带清。
+- 阵列：`ArraySyncPacket` 加呼号、指令方位/俯仰、体扫标志，`fixed_array` 通道协议 2→3；`ArrayCoreEntity` 的呼号与电子指向改走此包（原版 BE 包在船坞远坐标仍不用）；`ArrayNetwork.changed` 只发给追踪该区块的玩家；客户端波束扇区不画收起/停用的阵面。主通道 359 未改。
+- 补 5 个 SAM 弹体实体名（en_us / zh_cn）。SAM 渲染烘焙未做（量大，另开）。
+- 测试：`test_ecs_engage`、`test_ecs_radar`（新增节拍/受众/启动保护断言）、`test_ecs_screen`、`test_fixed_array`、`test_fixed_array_core` 通过；后者基线即因缺 `CampaignBases` 替身失败，已补替身。`test_ew09_c10` 基线即编译失败（替身签名过期），未改。

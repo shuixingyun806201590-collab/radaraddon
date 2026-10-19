@@ -34,7 +34,7 @@ public class MissileWarningEngagePacket {
         ctx.get().enqueueWork(() -> {
             ServerPlayer sp = ctx.get().getSender();
             if (sp == null) return;
-            if (!NetworkGuards.requireNearBlock(sp, pkt.pos, NetworkGuards.DEFAULT_BLOCK_RANGE)) return;
+            if (!NetworkGuards.allowSensorC2S(sp, pkt.pos)) return;
             BlockEntity be = com.yourname.radaraddon.world.ExistingBlockEntities.sensorFor(sp, pkt.pos);
             if (be instanceof MissileWarningBlockEntity maw) {
                 boolean ok = maw.engageThreat(pkt.threatId);

@@ -29,7 +29,11 @@ def tree():
  add('net.minecraft.server.level.ServerLevel','''public class ServerLevel extends net.minecraft.world.level.Level {
  public final java.util.Map<String,Boolean> missing=new java.util.HashMap<>(); public ServerLevel getChunkSource(){return this;}
  public Object getChunkNow(int x,int z){return missing.containsKey(x+","+z)?null:this;}
+ public final java.util.List<ServerPlayer> players=new java.util.ArrayList<>();public java.util.List<ServerPlayer> players(){return players;}
+ public final net.minecraft.server.MinecraftServer server=new net.minecraft.server.MinecraftServer();public net.minecraft.server.MinecraftServer getServer(){return server;}
  }''')
+ add('net.minecraft.server.MinecraftServer','public class MinecraftServer {public int ticks=1000;public int getTickCount(){return ticks;}}')
+ add('net.minecraft.server.level.ServerPlayer','public class ServerPlayer extends net.minecraft.world.entity.player.Player {public net.minecraft.world.inventory.AbstractContainerMenu containerMenu;}')
  add('net.minecraft.world.level.block.state.BlockState','public class BlockState {}')
  add('net.minecraft.world.level.block.entity.BlockEntity','''public class BlockEntity {
  protected net.minecraft.world.level.Level level; protected net.minecraft.core.BlockPos worldPosition;
@@ -58,10 +62,11 @@ def tree():
  public static void remove(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){emitting=false;}
  public static void upsert(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p,long sid,RadiatingEmitterKind k,boolean on,net.minecraft.core.BlockPos antenna){emitting=on;rf=antenna;}
  }''')
- add('com.yourname.radaraddon.menu.MissileWarningMenu','public class MissileWarningMenu extends net.minecraft.world.inventory.AbstractContainerMenu {public MissileWarningMenu(int id,net.minecraft.core.BlockPos pos){}}')
+ add('com.yourname.radaraddon.menu.MissileWarningMenu','public class MissileWarningMenu extends net.minecraft.world.inventory.AbstractContainerMenu {private final net.minecraft.core.BlockPos pos;public MissileWarningMenu(int id,net.minecraft.core.BlockPos pos){this.pos=pos;}public net.minecraft.core.BlockPos getBlockPos(){return pos;}}')
  add('com.yourname.radaraddon.network.SafeClientDispatch','public class SafeClientDispatch {public static void run(String s,Class<?> c,Object o){}}')
  add('com.yourname.radaraddon.network.RadarAddonNetwork','''public class RadarAddonNetwork {public static MissileWarningDataPacket last;
- public static void sendToNearbyPlayers(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p,Object o){if(o instanceof MissileWarningDataPacket m)last=m;}}''')
+ public static void sendToNearbyPlayers(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p,Object o){if(o instanceof MissileWarningDataPacket m)last=m;}
+ public static void sendToClient(net.minecraft.server.level.ServerPlayer sp,Object o){if(o instanceof MissileWarningDataPacket m)last=m;}}''')
  add('com.yourname.radaraddon.block.entity.RadarAntennaBlockEntity','''public class RadarAntennaBlockEntity {
  public boolean feed=true,exclusive=false,owner=false,share=true;public int spins;
  public boolean hasFeed(){return feed;}public boolean isExclusive(){return exclusive;}public boolean isOwner(net.minecraft.core.BlockPos p){return owner;}
@@ -91,6 +96,7 @@ def tree():
  public static WorldShipRayCheck clipMunition(net.minecraft.world.level.Level l,net.minecraft.world.phys.Vec3 a,net.minecraft.world.phys.Vec3 b,long skip,java.util.List<WorldShipRayTarget> ships){calls++;return new WorldShipRayCheck(new WorldShipRayHit(clear),complete,b);}}''')
  add('com.yourname.radaraddon.ActiveMissileIndex','''public class ActiveMissileIndex {public static final java.util.List<net.minecraft.world.entity.Entity> entities=new java.util.ArrayList<>();public static int queries;
  public record Snap(java.util.UUID id,net.minecraft.world.phys.Vec3 pos){}
+ public static boolean any;public static boolean anyWithin(net.minecraft.server.level.ServerLevel l,net.minecraft.world.phys.Vec3 p,double r){return any;}
  public static java.util.List<Snap> query(net.minecraft.server.level.ServerLevel l,net.minecraft.world.phys.Vec3 p,double r){queries++;return entities.stream().map(e->new Snap(e.id,e.pos)).toList();}
  public static net.minecraft.world.entity.Entity resolve(net.minecraft.server.level.ServerLevel l,java.util.UUID id){return entities.stream().filter(e->e.id.equals(id)).findFirst().orElse(null);}}''')
  add('com.yourname.radaraddon.combat.IncomingMunitionFilter','public class IncomingMunitionFilter {public static boolean ignoreForWarnAndAps(net.minecraft.server.level.ServerLevel l,long id,net.minecraft.world.phys.Vec3 p,net.minecraft.world.entity.Entity e){return false;}}')
@@ -98,7 +104,7 @@ def tree():
  add('com.yourname.radaraddon.aps.ApsInterceptorGuidance','public class ApsInterceptorGuidance {public static boolean isInterceptor(net.minecraft.world.entity.Entity e){return false;}public static boolean isValidThreat(net.minecraft.world.entity.Entity e){return true;}}')
  add('com.yourname.radaraddon.aps.ApsFireControl','public class ApsFireControl {public static java.util.List<Object> findReadyCells(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return java.util.List.of();}public static int countReadyRounds(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return 8;}public static int countCells(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return 2;}}')
  add('com.yourname.radaraddon.aps.EcsWeaponInventory','public class EcsWeaponInventory {public static java.util.List<EcsWeaponStock> read(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p,java.util.List<?> cells){return java.util.List.of(new EcsWeaponStock("radaraddon:portableantimissilemissile","item.radaraddon.portableantimissilemissile",8,8));}}')
- add('com.yourname.radaraddon.aps.ApsEngagementCoordinator','''public class ApsEngagementCoordinator {public static int launches,autoHints,clears;public static ApsEngStatus statusOf(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p,java.util.UUID id){return ApsEngStatus.TRACK;}
+ add('com.yourname.radaraddon.aps.ApsEngagementCoordinator','''public class ApsEngagementCoordinator {public static int launches,autoHints,clears,ages;public static void age(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){ages++;}public static ApsEngStatus statusOf(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p,java.util.UUID id){return ApsEngStatus.TRACK;}
  public static boolean tryEngage(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p,java.util.UUID id,boolean force){launches++;return true;}
  public static void tickAuto(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p,ApsMode m,Iterable<ApsThreatHint> h){autoHints=0;for(var x:h)autoHints++;}
  public static void clear(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){clears++;}}''')
@@ -135,7 +141,8 @@ public class EcsHarness {
   check(mem.snapshot(150).get(0).pos()==p,"coast keeps measured position");check(mem.snapshot(201).isEmpty(),"display expires");
   mem.observe(id,new Vec3(Double.NaN,0,0),v,"MSL",0);check(mem.snapshot(0).isEmpty(),"nonfinite ignored");
   for(int i=0;i<100;i++)mem.observe(new UUID(0,i),p,v,"MSL",i);check(mem.snapshot(99).size()==64,"bounded memory");mem.clear();check(!mem.authorizes(id,99),"clear revokes");
-  ServerLevel l=new ServerLevel();BlockPos dish=new BlockPos(4,70,4);RadarAntennaBlockEntity ant=new RadarAntennaBlockEntity();AntennaIndex.ant=ant;
+  ServerLevel l=new ServerLevel();BlockPos dish=new BlockPos(4,70,4);
+  ServerPlayer operator=new ServerPlayer();operator.containerMenu=new com.yourname.radaraddon.menu.MissileWarningMenu(1,BlockPos.ZERO);l.players.add(operator);RadarAntennaBlockEntity ant=new RadarAntennaBlockEntity();AntennaIndex.ant=ant;
   check(EcsRadarLink.resolve(l,BlockPos.ZERO,null,true,1000,Float.NaN).state()==EcsSensorState.UNBOUND,"no automatic antenna fallback");
   check(EcsRadarLink.resolve(l,BlockPos.ZERO,dish,false,1000,0).state()==EcsSensorState.OFF,"off");
   AntennaIndex.ant=null;check(EcsRadarLink.resolve(l,BlockPos.ZERO,dish,true,1000,0).state()==EcsSensorState.UNAVAILABLE,"unloaded");AntennaIndex.ant=ant;
@@ -171,6 +178,15 @@ public class EcsHarness {
   ecs.setAntennaBind(dish,false);scan(l,ecs,55);ecs.load(new net.minecraft.nbt.CompoundTag());check(!ecs.engageThreat(id),"load never restores target authority");
   ecs.setAntennaBind(dish,false);SensorScanOps.jam=true;scan(l,ecs,60);check(ecs.getMissileTracks().isEmpty()&&com.yourname.radaraddon.guidance.RadiatingEmitterIndex.emitting,"jammed radar still emits but grants no observation");SensorScanOps.jam=false;
   int idle=SensorIdlePower.calls;var phased=new MissileWarningBlockEntity(new BlockPos(0,1,0),null);phased.setLevel(l);l.time=60;MissileWarningBlockEntity.tick(l,new BlockPos(0,1,0),null,phased);check(SensorIdlePower.calls==idle+1,"phased scan does not starve idle clock");
+  // Cadence and frame audience: no operator means 40-tick idle / 10-tick active scans and no full frame.
+  ServerLevel q=new ServerLevel();var lone=new MissileWarningBlockEntity(BlockPos.ZERO,null);lone.setLevel(q);ActiveMissileIndex.entities.clear();
+  int ag=ApsEngagementCoordinator.ages;scan(q,lone,5);check(ApsEngagementCoordinator.ages==ag,"no operator: no 5-tick scan");
+  scan(q,lone,10);check(ApsEngagementCoordinator.ages==ag,"idle: no 10-tick scan");scan(q,lone,40);check(ApsEngagementCoordinator.ages==ag+1,"idle: 40-tick scan ages the book");
+  lone.setAntennaBind(dish,false);ActiveMissileIndex.any=true;scan(q,lone,50);check(ApsEngagementCoordinator.ages==ag+2,"threat nearby: 10-tick scan");ActiveMissileIndex.any=false;
+  RadarAddonNetwork.last=null;lone.forceSync();check(RadarAddonNetwork.last==null,"no menu viewer: full frame not sent");
+  q.players.add(operator);lone.forceSync();check(RadarAddonNetwork.last!=null,"menu viewer receives the frame");q.players.clear();
+  lone.setPowered(false);scan(q,lone,80);check(ApsEngagementCoordinator.ages==ag+3,"powered-off console still ages the book");lone.setPowered(true);
+  q.server.ticks=50;scan(q,lone,120);check(ApsEngagementCoordinator.ages==ag+3,"startup guard skips the first 100 server ticks");
   var tr=new MissileWarningTrack(id,p,v,100,"MSL",5,true,4,(byte)0,7);
   var packet=new MissileWarningDataPacket(BlockPos.ZERO,p,List.of(tr),1000,2,8,2,true,EcsSensorState.ACTIVE,dish,"TEST",p,900,36);
   FriendlyByteBuf out=new FriendlyByteBuf();MissileWarningDataPacket.encode(packet,out);byte[] bytes=out.bytes();var back=MissileWarningDataPacket.decode(new FriendlyByteBuf(bytes));
