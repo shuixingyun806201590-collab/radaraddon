@@ -20,6 +20,8 @@ public final class CampaignRuntime {
     /** Hot path (TAOV targeting mixins, entity join, flying weapons, sensors): O(1) by contact id or indexed ship id. */
     public static CampaignUnit unit(ServerLevel l,long id){if(id<=0||!VsPhysics.isLiveLevel(l)||l.dimension()!=Level.OVERWORLD)return null;CampaignSavedData d=CampaignSavedData.get(l);CampaignUnit u=d.contacts.get(id);return u!=null?u:d.byShip(id);}
     public static CampaignUnit component(CampaignSavedData d,CampaignNode n,CampaignKind k){if(n==null)return null;for(CampaignUnit u:d.units.values())if(u.node==n.id&&u.kind==k&&!u.retired)return u;return null;}
+    /** 节点所在地理战区（节点 id/3）；单一势力后不能再用 faction 当战区下标。 */
+    public static CampaignRegion region(CampaignSavedData d,CampaignNode n){int i=n.id/3;return i>=0&&i<d.regions.size()?d.regions.get(i):null;}
     public static boolean componentAlive(CampaignSavedData d,CampaignNode n,CampaignKind k){CampaignUnit u=component(d,n,k);return u!=null&&u.alive();}
     @SubscribeEvent public static void tick(TickEvent.LevelTickEvent e){
         if(e.phase!=TickEvent.Phase.END||!(e.level instanceof ServerLevel l)||!VsPhysics.isLiveLevel(l)||l.dimension()!=Level.OVERWORLD)return;
@@ -51,7 +53,8 @@ public final class CampaignRuntime {
     }
     @SubscribeEvent public static void unload(LevelEvent.Unload e){if(e.getLevel() instanceof ServerLevel l){CampaignIntel.clear(l);CampaignCombat.clear(l);}}
     private static void initialize(ServerLevel l,CampaignSavedData d){
-        int[] colors={0xDE7164,0x53B5CF,0xBE9CE5,0xD6B563};Random r=new Random(l.getSeed()^0x43414d504149474eL);
+        // 单一敌对势力（用户 10-19）：四个地理战区同色，共 12 节点，每区 3 个。
+        int[] colors={0xDE7164,0xDE7164,0xDE7164,0xDE7164};Random r=new Random(l.getSeed()^0x43414d504149474eL);
         for(int f=0;f<4;f++){CampaignRegion region=new CampaignRegion();region.id=f;region.color=colors[f];double cx=(f%2==0?-1:1)*10000,cz=(f<2?-1:1)*10000;
             for(int i=0;i<12;i++){double a=i*Math.PI/6,rad=6200+r.nextDouble()*1600;region.x[i]=cx+Math.cos(a)*rad;region.z[i]=cz+Math.sin(a)*rad;}var spawn=l.getSharedSpawnPos();region.exclusions.add(new Vec3(spawn.getX(),3000,spawn.getZ()));
             for(var player:l.getServer().getPlayerList().getPlayers()){var bed=player.getRespawnPosition();if(bed!=null&&player.getRespawnDimension()==l.dimension()&&region.exclusions.size()<128)region.exclusions.add(new Vec3(bed.getX(),2000,bed.getZ()));}
@@ -62,7 +65,7 @@ public final class CampaignRuntime {
     private static void createNode(ServerLevel l,CampaignSavedData d){
         // Never reuse the id of a set-aside node row: its surviving units still reference it.
         Set<Integer> used=new HashSet<>(d.nodes.keySet());for(CampaignUnit u:d.units.values())used.add(u.node);int id=0;while(id<12&&used.contains(id))id++;if(id>=12)return;
-        int f=id/3;Random r=new Random(l.getSeed()+id*7919L+d.clock/20);
+        int f=id/3;/* 地理战区，不是势力 */Random r=new Random(l.getSeed()+id*7919L+d.clock/20);
         for(int attempt=0;attempt<4;attempt++){
             double cx=(f%2==0?-1:1)*10000,cz=(f<2?-1:1)*10000,a=(id%3)*Math.PI*2/3+r.nextDouble()*.8;
             double x=cx+Math.cos(a)*(1800+r.nextDouble()*2200),z=cz+Math.sin(a)*(1800+r.nextDouble()*2200);
@@ -70,7 +73,7 @@ public final class CampaignRuntime {
             if(l.players().stream().anyMatch(p->p.position().distanceToSqr(new Vec3(x,p.getY(),z))<2500d*2500))continue;
             if(d.nodes.values().stream().anyMatch(n->Math.hypot(n.pos.x-x,n.pos.z-z)<2200))continue;
             int y=l.getChunkSource().getGenerator().getBaseHeight((int)x,(int)z,Heightmap.Types.WORLD_SURFACE_WG,l,l.getChunkSource().randomState());
-            CampaignNode n=new CampaignNode();n.id=id;n.faction=f;n.pos=new Vec3(Math.floor(x),y,Math.floor(z));n.reserve=(int)d.config.get("reserve");n.nextPatrol=d.clock+d.config.ticks("patrol_min")+r.nextLong(Math.max(1,d.config.ticks("patrol_max")-d.config.ticks("patrol_min")+1));d.nodes.put(id,n);createComponents(l,d,n);break;
+            CampaignNode n=new CampaignNode();n.id=id;n.faction=0;n.pos=new Vec3(Math.floor(x),y,Math.floor(z));n.reserve=(int)d.config.get("reserve");n.nextPatrol=d.clock+d.config.ticks("patrol_min")+r.nextLong(Math.max(1,d.config.ticks("patrol_max")-d.config.ticks("patrol_min")+1));d.nodes.put(id,n);createComponents(l,d,n);break;
         }
     }
     static void createComponents(ServerLevel l,CampaignSavedData d,CampaignNode n){
@@ -96,7 +99,7 @@ public final class CampaignRuntime {
             Random r=new Random(l.getSeed()^d.clock^n.id);int count=d.config.patrolSize(r);
             if(groups<d.config.get("patrol_groups")&&n.reserve>0){int group=(int)d.nextId;for(int i=0;i<Math.min(count,n.reserve);i++){CampaignUnit u=newUnit(d,n,CampaignKind.FIGHTER,n.pos.add(i*45,Math.max(220,n.pos.y+140)-n.pos.y,0));u.group=group;u.vel=new Vec3(0,0,u.kind.speed);}n.reserve-=Math.min(count,n.reserve);}
             long min=d.config.ticks("patrol_min"),max=d.config.ticks("patrol_max");n.nextPatrol=d.clock+min+r.nextLong(Math.max(1,max-min+1));
-            if(n.reserve>0&&r.nextInt(3)==0&&d.units.values().stream().noneMatch(u->u.faction==n.faction&&u.alive()&&(u.kind==CampaignKind.SHIP||u.kind==CampaignKind.BOMBER))){
+            if(n.reserve>0&&r.nextInt(3)==0&&d.units.values().stream().noneMatch(u->u.node/3==n.id/3&&u.alive()&&(u.kind==CampaignKind.SHIP||u.kind==CampaignKind.BOMBER))){
                 if(r.nextBoolean()){newUnit(d,n,CampaignKind.BOMBER,n.pos.add(0,200,0));n.reserve--;}else if(CampaignTerrain.spawnShip(l,d,n))n.reserve--;
             }
         }
@@ -122,7 +125,7 @@ public final class CampaignRuntime {
         CampaignNode n=d.nodes.get(u.node);if(n==null)return;
         if(u.hostile!=null&&d.clock-u.lastSeen>d.config.ticks("lost_contact")){u.hostile=null;u.task="RETURN";}
         if(u.fuel<=60)u.task="RETURN";
-        if(d.clock%20==Math.floorMod(u.contact,20))for(ServerPlayer player:l.players()){if(player.isSpectator()||player.isCreative())continue;Vec3 pp=CampaignIntel.playerPos(player);if(u.pos.distanceToSqr(pp)<64*64&&CampaignIntel.armed(l,player)){engage(l,d,u,player,true);break;}if((u.hostile!=null||d.regions.get(u.faction).contains(pp.x,pp.z))&&CampaignIntel.enemySees(l,u,player,5000)){engage(l,d,u,player,true);break;}}
+        if(d.clock%20==Math.floorMod(u.contact,20))for(ServerPlayer player:l.players()){if(player.isSpectator()||player.isCreative())continue;Vec3 pp=CampaignIntel.playerPos(player);if(u.pos.distanceToSqr(pp)<64*64&&CampaignIntel.armed(l,player)){engage(l,d,u,player,true);break;}if((u.hostile!=null||(u.node>=0&&u.node/3<d.regions.size()&&d.regions.get(u.node/3).contains(pp.x,pp.z)))&&CampaignIntel.enemySees(l,u,player,5000)){engage(l,d,u,player,true);break;}}
         Vec3 target;
         if(u.task.equals("RETURN"))target=u.home;
         else if(u.hostile!=null)target=u.lastKnown.add(0,u.kind==CampaignKind.SHIP?0:45,0);

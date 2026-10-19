@@ -40,7 +40,7 @@ public final class CampaignBases {
         if(radar.radiating)for(ServerPlayer p:l.players()){
             if(p.isSpectator()||p.isCreative()||CampaignIntel.playerShip(p)==0)continue;
             boolean hostile=d.units.values().stream().anyMatch(u->u.node==n.id&&p.getUUID().equals(u.hostile));
-            Vec3 pp=CampaignIntel.playerPos(p);if(!hostile&&!d.regions.get(n.faction).contains(pp.x,pp.z))continue;
+            Vec3 pp=CampaignIntel.playerPos(p);CampaignRegion zone=CampaignRuntime.region(d,n);if(!hostile&&(zone==null||!zone.contains(pp.x,pp.z)))continue;
             if(CampaignIntel.enemySees(l,radar,p,FleetRound.PAC2.range)){
                 CampaignRuntime.engage(l,d,radar,p,true);
                 for(CampaignUnit u:d.units.values())if(u.node==n.id&&u.alive())CampaignRuntime.engage(l,d,u,p,true);

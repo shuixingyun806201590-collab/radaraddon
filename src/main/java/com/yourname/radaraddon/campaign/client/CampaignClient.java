@@ -37,7 +37,7 @@ public final class CampaignClient {
             for(int y=0;y<h;y+=2){List<Double> intersections=new ArrayList<>();for(int i=0,j=11;i<12;j=i++)if((ys[i]>y)!=(ys[j]>y))intersections.add(xs[i]+(y-ys[i])*(xs[j]-xs[i])/(ys[j]-ys[i]));Collections.sort(intersections);
                 for(int i=0;i+1<intersections.size();i+=2){int left=Math.max(0,(int)Math.floor(intersections.get(i))),right=Math.min(w,(int)Math.ceil(intersections.get(i+1)));if(right>left)fillRegion(g,r,left,right,y,h,w,camX,camZ,scale,div);}}
 
-            double cx=Arrays.stream(xs).average().orElse(-100),cy=Arrays.stream(ys).average().orElse(-100);if(cx>=0&&cx<w&&cy>=0&&cy<h)g.drawCenteredString(mc.font,"势力 "+(r.id+1),(int)cx,(int)cy,0xff000000|r.color);
+            double cx=Arrays.stream(xs).average().orElse(-100),cy=Arrays.stream(ys).average().orElse(-100);if(cx>=0&&cx<w&&cy>=0&&cy<h)g.drawCenteredString(mc.font,"战区 "+(r.id+1),(int)cx,(int)cy,0xff000000|r.color);
         }
         long clock=state.getLong("clock")+(mc.level.getGameTime()-received);
         for(Tag tag:state.getList("contacts",10)){
