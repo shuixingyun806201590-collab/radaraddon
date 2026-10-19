@@ -252,6 +252,10 @@ public final class CampaignRuntime {
         n.inTransit=u.id;n.dispatched++;d.setDirty();
     }
     static final double RETASK_RANGE=8000;
+    /** 虚拟飞机等实体化时盘旋的半径：materialize 的 0.7（默认 1260 格），在刷出圈内、离玩家够远。 */
+    static double standoff(CampaignSavedData d){return d.config.get("materialize")*.7;}
+    /** 飞机不在离玩家这么近的地方实体化（贴脸刷）。 */
+    static final double SPAWN_MIN_AIR=500;
     /** 已投入战斗的战斗机：交战、调查、增援途中、空袭护航（巡逻与返航的不算）。 */
     static boolean committed(CampaignUnit u){return u.task.equals("ENGAGE")||u.task.equals("INVESTIGATE")||u.task.equals("REINFORCE")||u.task.equals("RAID");}
     /** 还能投入几架战斗机（fighter_cap 减去已投入的）。 */
@@ -311,6 +315,13 @@ public final class CampaignRuntime {
         else if((waypoint=CampaignPatrol.point(d,u))!=null)target=waypoint;
         else{double phase=d.clock/2400d+u.group*.9;target=u.home.add(Math.cos(phase)*(u.kind==CampaignKind.SHIP?200:1400),0,Math.sin(phase)*(u.kind==CampaignKind.SHIP?200:1400));}
         if(u.kind==CampaignKind.SHIP)target=new Vec3(target.x,u.pos.y,target.z);
+        // 虚拟飞机不飞到玩家脸上（用户 10-19：刷在脸上而不是远处）：有目标的虚拟飞机在 standoff 圈上盘旋，等实体名额在远处刷出；
+        // 原来一路飞到玩家头顶，名额一空就按"离玩家最近"把贴脸的那架刷出来。空袭直奔基地、返航不受影响。
+        if(u.kind!=CampaignKind.SHIP&&u.hostile!=null&&!u.task.equals("RAID")&&!u.task.equals("RETURN")){
+            ServerPlayer foe=l.getServer().getPlayerList().getPlayer(u.hostile);
+            if(foe!=null&&foe.serverLevel()==l){Vec3 pp=CampaignIntel.playerPos(foe);double hx=u.pos.x-pp.x,hz=u.pos.z-pp.z,hd=Math.hypot(hx,hz),standoff=standoff(d);
+                if(hd<standoff+300){double ox=hd<1?1:hx/hd,oz=hd<1?0:hz/hd;target=new Vec3(pp.x+ox*standoff-oz*400,target.y,pp.z+oz*standoff+ox*400);}}
+        }
         if(u.lastThreat+80>d.clock){double a=(u.id.getLeastSignificantBits()&1)==0?1:-1;Vec3 lateral=new Vec3(-u.vel.z,0,u.vel.x).normalize().scale(a*600);target=u.pos.add(lateral).add(0,u.kind==CampaignKind.SHIP?0:100*u.skill,0);}
         Vec3 desired=target.subtract(u.pos).normalize().scale(u.kind.speed),change=desired.subtract(u.vel);double limit=(u.kind==CampaignKind.SHIP?2:8+u.skill*10)/20;
         if(change.length()>limit)change=change.normalize().scale(limit);Vec3 velocity=u.vel.add(change),next=u.pos.add(velocity.scale(.05));

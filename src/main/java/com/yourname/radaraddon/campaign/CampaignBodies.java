@@ -101,7 +101,9 @@ public final class CampaignBodies {
             }
             // Any virtual aircraft/ship within `materialize` of a player becomes a real TAOV vehicle (/cai spawn path), hostile or not.
             // Fighters only become real once committed (engaging/reinforcing/escorting): a patrol passing a player stays virtual (fighter_cap, user 10-19).
-            if(d.clock>=u.spawnRetryAt&&CampaignRuntime.near(l,u.pos)<=d.config.get("materialize")&&(u.kind!=CampaignKind.FIGHTER||CampaignRuntime.committed(u)))candidates.add(u);
+            // Aircraft never pop up inside SPAWN_MIN_AIR of a player (in-face spawns); the virtual mover holds them out on the standoff ring meanwhile.
+            double gap=CampaignRuntime.near(l,u.pos);
+            if(d.clock>=u.spawnRetryAt&&gap<=d.config.get("materialize")&&(u.kind==CampaignKind.SHIP||gap>=CampaignRuntime.SPAWN_MIN_AIR)&&(u.kind!=CampaignKind.FIGHTER||CampaignRuntime.committed(u)))candidates.add(u);
         }
         // At most fighter_cap real fighters at once: a committed one replaces a live fighter that has left the fight (patrol/return), else waits virtual.
         int cap=(int)d.config.get("fighter_cap");

@@ -29,7 +29,7 @@ public final class CampaignTerrain {
     }
     static int surface(ServerLevel l,int x,int z){
         var c=l.getChunkSource().getChunkNow(x>>4,z>>4);if(c!=null)return c.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x&15,z&15)+1;
-        return genHeight(l,x,z,Heightmap.Types.WORLD_SURFACE_WG);
+        return airHeight(l,x,z); // spark 10-19: per-block probes along a 58 b/tick missile path missed the memo every call (3% of the tick); 32-block cells repeat
     }
     public static boolean nearSea(ServerLevel l,double x,double z){
         for(double r:new double[]{600,1200,1800,COAST_REACH})for(int i=0;i<12;i++){double a=i*Math.PI/6;double sx=x+Math.cos(a)*r,sz=z+Math.sin(a)*r;
