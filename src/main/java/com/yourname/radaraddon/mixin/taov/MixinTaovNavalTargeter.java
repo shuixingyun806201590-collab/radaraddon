@@ -30,6 +30,7 @@ public abstract class MixinTaovNavalTargeter {
 
     @Unique
     private static boolean radar$resolved;
+    @Unique private static Method radar$campaignTargets;
     @Unique
     private static Method radar$active;
     @Unique
@@ -65,6 +66,7 @@ public abstract class MixinTaovNavalTargeter {
 
     @Inject(method = "getTargetablePlayers", at = @At("HEAD"), cancellable = true, remap = false)
     private void radar$arenaPlayers(CallbackInfoReturnable<List<?>> cir) {
+        List<?> campaign=radar$campaign(true);if(campaign!=null){cir.setReturnValue(campaign);return;}
         if (!radar$active()) return;
         long self = selfShipId();
         Object ship = selfShip();
@@ -80,6 +82,7 @@ public abstract class MixinTaovNavalTargeter {
 
     @Inject(method = "getTargetableShips", at = @At("HEAD"), cancellable = true, remap = false)
     private void radar$arenaShips(CallbackInfoReturnable<List<?>> cir) {
+        List<?> campaign=radar$campaign(false);if(campaign!=null){cir.setReturnValue(campaign);return;}
         if (!radar$active()) return;
         long self = selfShipId();
         Object ship = selfShip();
@@ -142,6 +145,7 @@ public abstract class MixinTaovNavalTargeter {
 
     @Inject(method = "getTargetablePlayers", at = @At("RETURN"), cancellable = true, remap = false)
     private void radar$filterPlayers(CallbackInfoReturnable<List<?>> cir) {
+        if(radar$campaign(true)!=null)return;
         if (!radar$active()) return;
         List<?> src = cir.getReturnValue();
         List<Object> copy = src == null ? new ArrayList<>() : new ArrayList<>(src);
@@ -151,6 +155,7 @@ public abstract class MixinTaovNavalTargeter {
 
     @Inject(method = "getTargetableShips", at = @At("RETURN"), cancellable = true, remap = false)
     private void radar$filterShips(CallbackInfoReturnable<List<?>> cir) {
+        if(radar$campaign(false)!=null)return;
         if (!radar$active()) return;
         List<?> src = cir.getReturnValue();
         List<Object> copy = src == null ? new ArrayList<>() : new ArrayList<>(src);
@@ -162,6 +167,12 @@ public abstract class MixinTaovNavalTargeter {
     private void radar$clearAllyAfterSearch(@Coerce Object callback, CallbackInfo ci) {
         if (!radar$active()) return;
         radar$clearIfForbidden(selected(), selfShipId(), selfShip());
+    }
+
+    @Unique private List<?> radar$campaign(boolean players){
+        radar$resolve();if(radar$campaignTargets==null)return null;
+        try{return (List<?>)radar$campaignTargets.invoke(null,radar$levelOf(delegate()),selfShipId(),players);}
+        catch(ReflectiveOperationException ex){throw new IllegalStateException("Campaign native targeting bridge failed",ex);}
     }
 
     private Object delegate() {
@@ -377,6 +388,7 @@ public abstract class MixinTaovNavalTargeter {
         radar$resolved = true;
         try {
             ClassLoader cl = radar$cl();
+            radar$campaignTargets=Class.forName("com.yourname.radaraddon.campaign.CampaignBodies",true,cl).getMethod("nativeTargets",ServerLevel.class,long.class,boolean.class);
             Class<?> reg = Class.forName("com.yourname.radaraddon.arena.ArenaTeamRegistry", true, cl);
             radar$active = reg.getMethod("isActive");
             Class<?> tgt = Class.forName("com.yourname.radaraddon.arena.ArenaAiTargeting", true, cl);

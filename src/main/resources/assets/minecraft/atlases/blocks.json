@@ -1,0 +1,12 @@
+{
+  "sources": [
+    {
+      "type": "minecraft:single",
+      "resource": "radaraddon:fixed_array/atlas"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "radaraddon:pbk/pbk_atlas"
+    }
+  ]
+}

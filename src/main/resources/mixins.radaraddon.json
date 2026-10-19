@@ -6,6 +6,7 @@
     "refmap": "mixins.radaraddon.refmap.json",
     "plugin": "com.yourname.radaraddon.mixin.RadarMixinPlugin",
     "mixins": [
+    "create.MixinContraptionCampaign",
         "MixinDestructionBlockRevision",
         "MixinLivingAppliedDamage",
         "MixinDestructionParticles",
@@ -51,6 +52,7 @@
         "vs.MixinQueryableShipDataRemoveSafe",
         "vs.MixinGameTickForceApplier",
         "vs.MixinKrunchCopyVoxelChunkSafe",
+        "vs.MixinKrunchQueuedSnapshot",
         "vs.MixinKrunchVoxelChunkCloseSafe",
         "vs.MixinTickableCoroutineSafe",
         "cbc.MixinPartialBlockDamageManager",

@@ -316,6 +316,7 @@ public final class FighterAirPilot {
 
 	public void tick(ServerLevel sl, BlockPos worldPosition, Object ship, long myId) {
 		if (sl == null || worldPosition == null || myId == 0L) return;
+        if(com.yourname.radaraddon.campaign.CampaignBodies.holdsPilot(sl,ship,myId))return;
 		if (!VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return;
 		if (com.yourname.radaraddon.deadlystrike.v2.DsStagingGate.blocks(myId)) return;
 		if (DsRtbRefresh.holding(myId)) {

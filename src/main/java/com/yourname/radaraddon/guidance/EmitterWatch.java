@@ -36,6 +36,8 @@ public final class EmitterWatch {
 
     public static boolean isRadiating(ServerLevel level, BlockPos emitter) {
         if (level == null || emitter == null) return false;
+        var campaign = com.yourname.radaraddon.campaign.CampaignBases.emitter(level,emitter);
+        if(campaign!=null)return campaign.alive()&&campaign.radiating&&!com.yourname.radaraddon.campaign.CampaignSavedData.get(level).paused;
         if (!level.isLoaded(emitter)) return true;
         String k = key(level.dimension(), emitter);
         EmitterWatchState st = CACHE.get(k);

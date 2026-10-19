@@ -69,6 +69,8 @@ public final class AntiRadiationHelper {
 
     public static boolean isEmitterRadiating(ServerLevel level, BlockPos emitterPos) {
         if (level == null || emitterPos == null) return false;
+        var campaign = com.yourname.radaraddon.campaign.CampaignBases.emitter(level,emitterPos);
+        if(campaign!=null)return campaign.alive()&&campaign.radiating&&!com.yourname.radaraddon.campaign.CampaignSavedData.get(level).paused;
         // 索引由雷达自身每 10 tick 写入：船上方块 getBlockEntity 偶发失败时仍可信
         if (com.yourname.radaraddon.guidance.RadiatingEmitterIndex.all(level)
                 .containsKey(emitterPos.immutable())) {

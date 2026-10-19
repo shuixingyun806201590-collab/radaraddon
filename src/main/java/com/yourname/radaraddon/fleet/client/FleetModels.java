@@ -12,7 +12,7 @@ import java.util.EnumMap;
 import java.util.function.Consumer;
 public final class FleetModels {
  private static final EnumMap<FleetVisual,FleetBakedModel> MODELS=new EnumMap<>(FleetVisual.class);
- public static void reset(){MODELS.clear();}
+ public static void reset(){MODELS.clear();SamModels.reset();}
  public static void draw(FleetVisual v,PoseStack p,MultiBufferSource b,int light,int overlay,Consumer<ModelPart> pose){
   FleetBakedModel baked=MODELS.computeIfAbsent(v,k->{
    EntityModel<Entity> m=k.factory.apply(Minecraft.getInstance().getEntityModels().bakeLayer(k.layer));
@@ -31,11 +31,12 @@ public final class FleetModels {
  private static void spikeCap(ModelPart root,String name,float open){
   if(root.hasChild(name))hinge(root.getChild(name),new org.joml.Quaternionf().rotationX((float)Math.toRadians(110)*open),new org.joml.Vector3f(0,-26.8f,-4.27f));
  }
- public static FleetVisual missile(FleetRound r){return switch(r){case HARPOON->FleetVisual.HARPOON;case SPIKE->FleetVisual.SPIKE;case ONIKS->FleetVisual.ONIKS;case TERMIT->FleetVisual.TERMIT;case ESSM->FleetVisual.ESSM;case SM6->FleetVisual.SM6;case MK62->FleetVisual.MK62;case KH38MT->FleetVisual.KH38MT;case LD10->FleetVisual.LD10;case KH58->FleetVisual.KH58;case KH31P->FleetVisual.KH31P;case AIM54->FleetVisual.AIM54;case AIM260->FleetVisual.AIM260;case R37M->FleetVisual.R37M;};}
+ public static FleetVisual missile(FleetRound r){return switch(r){case HARPOON->FleetVisual.HARPOON;case SPIKE->FleetVisual.SPIKE;case ONIKS->FleetVisual.ONIKS;case TERMIT->FleetVisual.TERMIT;case ESSM->FleetVisual.ESSM;case SM6->FleetVisual.SM6;case MK62->FleetVisual.MK62;case KH38MT->FleetVisual.KH38MT;case LD10->FleetVisual.LD10;case KH58->FleetVisual.KH58;case KH31P->FleetVisual.KH31P;case AIM54->FleetVisual.AIM54;case AIM260->FleetVisual.AIM260;case R37M->FleetVisual.R37M;default->throw new IllegalArgumentException("Use SAM mesh renderer: "+r);};}
  public static void missile(FleetRound r,float age,PoseStack p,MultiBufferSource b,int light,int overlay){
   missile(r,age,0,p,b,light,overlay);
  }
  public static void missile(FleetRound r,float age,int detached,PoseStack p,MultiBufferSource b,int light,int overlay){
+  if(r.sam()){SamModels.missile(r,p,b,light,overlay);return;}
   draw(missile(r),p,b,light,overlay,root->{
    if(r==FleetRound.SM6)root.getChild("booster").visible=(detached&FleetStageRules.BOOSTER)==0;
    if(r==FleetRound.TERMIT){
@@ -73,6 +74,7 @@ public final class FleetModels {
   });
  }
  public static void launcher(FleetLauncherKind k,int mask,float[] hatch,int capGone,PoseStack p,MultiBufferSource b,int light,int overlay){
+  if(k.sam()){SamModels.launcher(k,mask,null,p,b,light,overlay);return;}
   FleetVisualFit fit=FleetVisualFit.of(k);
   p.pushPose();p.translate(fit.tx(),fit.ty(),fit.tz());p.scale(fit.x(),fit.y(),fit.z());
   authoredLauncher(k,mask,hatch,capGone,p,b,light,overlay);p.popPose();

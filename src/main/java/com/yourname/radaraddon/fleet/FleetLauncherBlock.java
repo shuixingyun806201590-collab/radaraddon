@@ -13,7 +13,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.*;
 public class FleetLauncherBlock extends BaseEntityBlock {
  public static final DirectionProperty FACING=HorizontalDirectionalBlock.FACING;
- public static final IntegerProperty AMMO=IntegerProperty.create("ammo",0,8);
+ public static final IntegerProperty AMMO=IntegerProperty.create("ammo",0,16);
  public final FleetLauncherKind kind;
  public FleetLauncherBlock(FleetLauncherKind k){super(Properties.of().strength(3,12).sound(SoundType.METAL).noOcclusion());kind=k;registerDefaultState(stateDefinition.any().setValue(FACING,Direction.NORTH).setValue(AMMO,0));}
  @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){b.add(FACING,AMMO);}

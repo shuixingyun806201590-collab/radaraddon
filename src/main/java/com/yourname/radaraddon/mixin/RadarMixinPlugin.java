@@ -102,6 +102,7 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.contains("MixinKrunchIslandTiming")
                 || mixinClassName.contains("MixinKrunchWorldPreStep")
                 || mixinClassName.contains("MixinKrunchCopyVoxelChunkSafe")
+                || mixinClassName.contains("MixinKrunchQueuedSnapshot")
                 || mixinClassName.contains("MixinKrunchVoxelChunkCloseSafe")
                 || mixinClassName.contains("MixinVsPhysicsThreadBoost")
                 || mixinClassName.contains("MixinVsPhysicsTickBoost")

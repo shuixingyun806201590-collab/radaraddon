@@ -23,3 +23,7 @@ BB4 辅助器已有 X/Y 动画键符号补偿，不可重复补偿。Minecraft �
 ## 定位入口
 
 array/ArrayPose、ArrayGeometry、ArrayCoreEntity、ArrayRenderer；tools/ai/build_fixed_array_assets.py、radar_patriot_geometry.py。
+
+## 紫黑缺材质（2026-10-18）
+
+海猴 build=79c1a4141937 的资源日志报 fixed_array/atlas、pbk/pbk_atlas 缺失。PNG 在 jar 中也不等于进入方块图集：自定义 textures/fixed_array、textures/pbk 不属于默认 block/item 扫描目录。须在 assets/minecraft/atlases/blocks.json 追加 single 源，或显式目录源。此次登记两张贴图，不改模型 UV；不能只查文件存在后声称资源加载通过。对照最终 jar 的图集配置、资源路径、受影响模型，游戏重载后的显示仍待验。构建记录见 [资源修复卡](../../docs/ai/tasks/2026-10-18-integrated-resource-build.md)。

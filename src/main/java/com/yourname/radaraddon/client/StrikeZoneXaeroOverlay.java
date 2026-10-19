@@ -111,7 +111,7 @@ public final class StrikeZoneXaeroOverlay {
 	public static void onXaeroMap(ScreenEvent.Render.Post event) {
 		Screen screen = event.getScreen();
 		if (screen == null || !GUI_MAP.equals(screen.getClass().getName())) return;
-		if ((LIVE == null || LIVE.isEmpty()) && (RAID == null || !RAID.active || RAID.count <= 0)) return;
+		if ((LIVE == null || LIVE.isEmpty()) && (RAID == null || !RAID.active || RAID.count <= 0) && !com.yourname.radaraddon.campaign.client.CampaignClient.available()) return;
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.level == null) return;
 		try {
@@ -333,6 +333,7 @@ public final class StrikeZoneXaeroOverlay {
 		int h = screen.height;
 		if (w < 8 || h < 8) return;
 		double dimDiv = readDimDiv();
+        com.yourname.radaraddon.campaign.client.CampaignClient.paint(g,w,h,camX,camZ,px,dimDiv);
 		Font font = mc.font;
 		g.enableScissor(0, 0, w, h);
 		try {

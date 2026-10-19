@@ -144,7 +144,7 @@ public final class StrikeZoneOps {
 				}
 			}
 		}
-		if (!data.isFull() && now >= data.nextSpawnTick && now % 20L == 0L) {
+		if (!com.yourname.radaraddon.campaign.CampaignRuntime.enabled(level) && !data.isFull() && now >= data.nextSpawnTick && now % 20L == 0L) {
 			trySpawn(level, data, now);
 		}
 		if (data.enabled && now % 20L == 0L && data.zones.isEmpty()) {

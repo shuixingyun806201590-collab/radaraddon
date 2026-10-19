@@ -660,6 +660,8 @@ public class MissileGuidanceSystem {
             final UUID uuidFinal = uuid;
 
             SharedTargetPredictSnap snap = SharedTargetPredict.getOrCompute(level, trackIdFinal, shipIdFinal, () -> {
+                var campaign = com.yourname.radaraddon.campaign.CampaignRuntime.unit(level, shipIdFinal);
+                if(campaign != null && campaign.alive())return new SharedTargetPredictSnap(campaign.pos,campaign.vel,campaign.kind.dx,campaign.kind.dy,campaign.kind.dz,level.getGameTime());
                 var opt = VsShipCache.get(level, shipIdFinal);
                 if (opt.isPresent()) {
                     VsShipCache.CachedShip ship = opt.get();
@@ -904,6 +906,9 @@ public class MissileGuidanceSystem {
      */
     private static void detonateGuidedMissile(Entity missile, ServerLevel level) {
         if (missile == null || !missile.isAlive()) return;
+        if(missile instanceof com.yourname.radaraddon.fleet.FleetCruisemissileEntity sam&&sam.round().sam()){
+            com.yourname.radaraddon.fleet.NavalWarhead.explode(missile,com.yourname.radaraddon.flight.MunitionKinematics.worldPos(missile),sam.round().power);return;
+        }
         if(missile instanceof com.yourname.radaraddon.fleet.SpikeTvguidedEntity){
             com.yourname.radaraddon.fleet.SpikeWarhead.explode(missile,
                     com.yourname.radaraddon.flight.MunitionKinematics.worldPos(missile));return;
@@ -1264,7 +1269,7 @@ public class MissileGuidanceSystem {
                 || className.contains("antiairmissiletanshe")
                 || AamKind.isVlsSamName(className)
                 // Named AAMs (AIM-54C / AIM-260A / R-37M) fly as fleet entities: same AAM fuse and decoy rules.
-                || namedRound != null && namedRound.airToAir();
+                || namedRound != null && (namedRound.airToAir()||namedRound.sam());
         // 挂架冷发射：自由落体 / 哑弹期间禁止 MGS 转向与推力（否则会 setNoGravity+thrust 抵消 DropSafe）
         if (aam && (AamDropSafe.isDud(missile) || AamDropSafe.inFreefall(missile))) {
             if (AamDropSafe.inFreefall(missile)) {

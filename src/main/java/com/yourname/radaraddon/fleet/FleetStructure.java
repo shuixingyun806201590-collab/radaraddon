@@ -10,7 +10,14 @@ import java.util.List;
 /** Main-thread, bounded footprint operations. Never loads chunks or replaces solid construction. */
 public final class FleetStructure {
  private FleetStructure(){}
- public static List<BlockPos> cells(BlockState state){return FleetFootprint.of(((FleetLauncherBlock)state.getBlock()).kind).cells(state.getValue(FleetLauncherBlock.FACING));}
+ public static List<BlockPos> cells(BlockState state){
+  FleetLauncherKind kind=((FleetLauncherBlock)state.getBlock()).kind;
+  if(kind.sam()){
+   java.util.LinkedHashSet<BlockPos> cells=new java.util.LinkedHashSet<>();cells.add(BlockPos.ZERO);
+   for(double[] b:SamCatalog.get(kind).collision)cells.add(FleetFootprint.rotate(new BlockPos((int)b[0],(int)b[1],(int)b[2]),state.getValue(FleetLauncherBlock.FACING)));
+   return new java.util.ArrayList<>(cells);
+  }
+  return FleetFootprint.of(((FleetLauncherBlock)state.getBlock()).kind).cells(state.getValue(FleetLauncherBlock.FACING));}
  public static boolean owns(Level level,BlockPos part,BlockPos root){
   return level.hasChunkAt(part)&&level.getBlockEntity(part) instanceof FleetPartBlockEntity p&&p.root().equals(root);
  }
@@ -47,7 +54,7 @@ public final class FleetStructure {
   // Assembly removes the root as well: this scheduled check only sees a surviving stationary root.
   for(BlockPos offset:cells(state)){
    BlockPos p=root.offset(offset);if(!level.hasChunkAt(p)){level.scheduleTick(root,state.getBlock(),20);return;}
-   if(!p.equals(root)&&!owns(level,p,root)){level.destroyBlock(root,true);return;}
+   if(!p.equals(root)&&!owns(level,p,root)){var campaign=com.yourname.radaraddon.campaign.CampaignBases.at(level,root);if(campaign!=null&&level instanceof net.minecraft.server.level.ServerLevel sl)com.yourname.radaraddon.campaign.CampaignCombat.damage(sl,campaign,campaign.hp,null);else level.destroyBlock(root,true);return;}
   }
  }
 }

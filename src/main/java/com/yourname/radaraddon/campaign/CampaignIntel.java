@@ -1,0 +1,89 @@
+package com.yourname.radaraddon.campaign;
+
+import com.yourname.radaraddon.radar.SensorPlatform;
+import com.yourname.radaraddon.sensor.*;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import net.minecraft.nbt.*;
+import net.minecraft.server.level.*;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.core.BlockPos;
+import java.util.*;
+
+public final class CampaignIntel {
+
+    private static final Map<UUID,CompoundTag> SENT=new HashMap<>();
+    private CampaignIntel(){}
+    public static void reset(UUID player){SENT.remove(player);}
+    public static void clear(ServerLevel l){SENT.clear();}
+    public static Vec3 playerPos(ServerPlayer p){Object ship=VsPhysics.shipAt(p.level(),p.blockPosition());return ship==null?p.position():VsPhysics.pointToWorld(ship,p.position(),false);}
+    public static long playerShip(ServerPlayer p){return VsPhysics.shipId(VsPhysics.shipAt(p.level(),p.blockPosition()));}
+    public static List<SensorBody> bodies(ServerLevel l,Vec3 origin,double range){
+        if(!CampaignRuntime.enabled(l))return List.of();List<SensorBody> result=new ArrayList<>();
+        for(CampaignUnit u:CampaignSavedData.get(l).units.values())if(u.alive()&&!u.live()&&u.pos.distanceToSqr(origin)<=range*range)result.add(body(u,l.getGameTime()));return result;
+    }
+    public static SensorBody body(CampaignUnit u,long now){return new SensorBody(u.contact,u.pos.x,u.pos.y,u.pos.z,u.vel.x,u.vel.y,u.vel.z,u.kind.dx,u.kind.dy,u.kind.dz,now,null,false,false,true,u.kind.name());}
+    public static void observe(ServerLevel l,Vec3 origin,long ownShip,RadarFrame frame){
+        if(!CampaignRuntime.enabled(l)||frame==null)return;
+        for(ServerPlayer p:l.players()){
+            long ship=playerShip(p);boolean local=ship!=0&&ship==ownShip||playerPos(p).distanceToSqr(origin)<96*96;
+            Set<Long> shared=new HashSet<>();
+            if(!local&&ship!=0)for(var channel:com.yourname.radaraddon.DataLinkRegistry.snapshot(l,p.blockPosition(),ship)){
+                var entry=com.yourname.radaraddon.DataLinkRegistry.getEntry(l,channel.channel());
+                if(entry!=null&&entry.active()&&entry.shipId()==ownShip&&com.yourname.radaraddon.vs2.VsShipCache.getRadarWorldPos(l,entry.radarPos()).distanceToSqr(origin)<16)shared.addAll(entry.targetShipIds());
+            }
+            if(!local&&shared.isEmpty())continue;
+            for(RadarSpan span:frame.spans){
+                if((!local&&!shared.contains(span.shipId))||(!span.pdPass&&span.pd<.28))continue;
+                CampaignUnit u=CampaignRuntime.unit(l,span.shipId);if(u==null)continue;
+                double error=(1-Math.min(1,span.pd))*30,phase=(u.contact^l.getGameTime()/20)*.7;
+                remember(l,p,u,new Vec3(span.cx+Math.cos(phase)*error,span.cy,span.cz+Math.sin(phase)*error),new Vec3(span.vx,span.vy,span.vz),span.pd);
+            }
+        }
+    }
+    private static void remember(ServerLevel l,ServerPlayer p,CampaignUnit u,Vec3 pos,Vec3 vel,float quality){
+        var known=CampaignSavedData.get(l).intel.computeIfAbsent(p.getUUID(),k->new LinkedHashMap<>());
+        CompoundTag c=new CompoundTag();c.putLong("id",u.contact);c.putString("kind",u.kind.name());c.putInt("faction",u.faction);c.putLong("seen",CampaignSavedData.get(l).clock);c.putFloat("quality",quality);CampaignUnit.vector(c,"p",pos);CampaignUnit.vector(c,"v",vel);c.putBoolean("destroyed",!u.alive());known.put(u.contact,c);if(known.size()>1024){Long oldest=known.entrySet().stream().filter(row->!row.getValue().getString("kind").matches("RADAR|PAC2|PAC3|COMMAND|SUPPLY")).min(java.util.Comparator.comparingLong(row->row.getValue().getLong("seen"))).map(Map.Entry::getKey).orElse(null);if(oldest!=null)known.remove(oldest);}CampaignSavedData.get(l).setDirty();
+    }
+    public static void tick(ServerLevel l,CampaignSavedData d){
+        for(ServerPlayer p:l.players()){
+            for(CampaignUnit u:d.units.values())if(u.alive()&&u.pos.distanceToSqr(playerPos(p))<256*256&&l.hasChunkAt(BlockPos.containing(u.pos))){
+                if(l.clip(new net.minecraft.world.level.ClipContext(p.getEyePosition(),u.pos,net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,p)).getType()==net.minecraft.world.phys.HitResult.Type.MISS)remember(l,p,u,u.pos,u.vel,1);
+            }
+            send(l,d,p,false);
+        }
+    }
+    public static void send(ServerLevel l,CampaignSavedData d,ServerPlayer p,boolean open){
+        CompoundTag data=new CompoundTag();data.putString("dimension",l.dimension().location().toString());data.putLong("clock",d.clock);ListTag regions=new ListTag();d.regions.forEach(r->regions.add(r.save()));data.put("regions",regions);
+        ListTag contacts=new ListTag();var known=CampaignSavedData.get(l).intel.computeIfAbsent(p.getUUID(),k->new LinkedHashMap<>());
+        known.values().stream().sorted(java.util.Comparator.comparingLong((CompoundTag a)->a.getLong("seen")).reversed()).limit(256).forEach(row->contacts.add(row.copy()));data.put("contacts",contacts);
+        ListTag visible=new ListTag();Vec3 viewer=playerPos(p);for(CampaignUnit u:d.units.values())if(u.alive()&&u.kind.mobile()&&!u.live()&&u.pos.distanceToSqr(viewer)<512*512&&known.containsKey(u.contact)&&d.clock-known.get(u.contact).getLong("seen")<=40&&visible.size()<48){
+            CompoundTag v=new CompoundTag();v.putLong("id",u.contact);v.putString("kind",u.kind.name());CampaignUnit.vector(v,"p",u.pos);CampaignUnit.vector(v,"v",u.vel);v.putLong("generation",u.generation);visible.add(v);
+        }data.put("visible",visible);
+        ListTag shots=new ListTag();for(CampaignShot shot:CampaignCombat.shots(l))if(!shot.ended&&shot.pos.distanceToSqr(viewer)<512*512&&shots.size()<64){CompoundTag s=new CompoundTag();s.putUUID("id",shot.id);s.putString("type",shot.entityData.getString("id"));s.putLong("age",shot.age);var round=com.yourname.radaraddon.fleet.FleetRound.of(shot.shell);if(round!=null)s.putString("round",round.name());CampaignUnit.vector(s,"p",shot.pos);CampaignUnit.vector(s,"v",shot.vel);shots.add(s);}data.put("shots",shots);
+        // Per-recipient deltas: public geometry once; contact removals and changed observations only.
+        CompoundTag previous=SENT.get(p.getUUID()),packet=data.copy();
+        if(!open&&previous!=null&&d.clock%200!=0){
+            packet.putBoolean("delta",true);if(Objects.equals(previous.get("regions"),data.get("regions")))packet.remove("regions");
+            Map<Long,CompoundTag> old=new HashMap<>();for(Tag item:previous.getList("contacts",10)){CompoundTag c=(CompoundTag)item;old.put(c.getLong("id"),c);}
+            ListTag changed=new ListTag();for(Tag item:contacts){CompoundTag c=(CompoundTag)item;if(!c.equals(old.remove(c.getLong("id"))))changed.add(c.copy());}
+            packet.put("contacts",changed);packet.putLongArray("removed",old.keySet().stream().mapToLong(Long::longValue).toArray());
+        }
+        SENT.put(p.getUUID(),data);CampaignNetwork.send(p,new CampaignSnapshotPacket(packet,open));
+    }
+    public static Vec3 observedAim(ServerLevel l,UUID owner,long contact){
+        if(owner==null)return null;var known=CampaignSavedData.get(l).intel.get(owner);if(known==null)return null;CompoundTag c=known.get(contact);if(c==null)return null;
+        long age=CampaignSavedData.get(l).clock-c.getLong("seen");if(age>100)return null;return CampaignUnit.vector(c,"p").add(CampaignUnit.vector(c,"v").scale(Math.min(40,age)/20d));
+    }
+    public static Vec3 observedVelocity(ServerLevel l,UUID owner,long contact){
+        if(owner==null)return Vec3.ZERO;var known=CampaignSavedData.get(l).intel.get(owner);var c=known==null?null:known.get(contact);
+        return c==null||CampaignSavedData.get(l).clock-c.getLong("seen")>100?Vec3.ZERO:CampaignUnit.vector(c,"v");
+    }
+    public static boolean enemySees(ServerLevel l,CampaignUnit sensor,ServerPlayer p,double range){
+        if(!sensor.alive()||!sensor.radiating||playerShip(p)==0)return false;Vec3 target=playerPos(p);if(sensor.pos.distanceToSqr(target)>range*range)return false;
+        RadarQuery q=new RadarQuery();q.dimKey=SensorPlatform.dimKey(l);q.ox=sensor.pos.x;q.oy=sensor.pos.y+6;q.oz=sensor.pos.z;q.maxRange=range;q.worldTick=l.getGameTime();q.worldSeed=l.getSeed();q.seaLevel=l.getSeaLevel();
+        q.headingDeg=(l.getGameTime()*1.8)%360;q.halfAzDeg=65;q.halfElDeg=70;q.elBelowDeg=25;q.peakPower=com.yourname.radaraddon.radar.RadarAperture.peakPower(sensor.kind.mobile()?16:60);q.gain=com.yourname.radaraddon.radar.RadarAperture.gainDb(sensor.kind.mobile()?16:60);q.lambda=.1;q.minRange=0;q.rayBudget=24;
+        Object ship=VsPhysics.shipById(l,playerShip(p));var box=VsPhysics.localBounds(ship);Vec3 vel=VsPhysics.pointVelocity(ship,target);
+        q.overlay=new SensorBody[]{new SensorBody(playerShip(p),target.x,target.y,target.z,vel.x,vel.y,vel.z,box==null?12:box.getXsize(),box==null?5:box.getYsize(),box==null?15:box.getZsize(),l.getGameTime(),null,false,false,false,"PLAYER")};
+        SensorPlatform.ingest(l,sensor.pos,range);RadarFrame f=SensorCore.query(q);for(RadarSpan s:f.spans)if(s.shipId==playerShip(p)&&(s.pdPass||s.pd>=.28))return true;return false;
+    }
+}

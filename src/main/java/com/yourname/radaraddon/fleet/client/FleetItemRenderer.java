@@ -13,7 +13,14 @@ public class FleetItemRenderer extends BlockEntityWithoutLevelRenderer {
  @Override public void renderByItem(ItemStack s,ItemDisplayContext ctx,PoseStack p,MultiBufferSource b,int light,int overlay){
   p.pushPose();p.translate(.5,.5,.5);
   float contextScale=ctx==ItemDisplayContext.GUI?1.18f:ctx==ItemDisplayContext.GROUND?.65f:.9f;
-  if(s.getItem() instanceof MineRailItem rail&&rail.getBlock() instanceof MineRailBlock block){
+  if(s.getItem() instanceof SamComponentItem component){
+   var bounds=SamCatalog.get(component.model).bounds;
+   double h=bounds[4]-bounds[1],w=bounds[3]-bounds[0],d=bounds[5]-bounds[2];
+   float s2=(float)(contextScale/Math.max(.5,Math.max(w*.82+d*.574,h*.94+(d*.82+w*.574)*.342)));
+   p.mulPose(Axis.XP.rotationDegrees(20));p.mulPose(Axis.YP.rotationDegrees(-35));p.scale(s2,s2,s2);
+   p.translate(-(bounds[0]+bounds[3])/2+.5,-(bounds[1]+bounds[4])/2,-(bounds[2]+bounds[5])/2+.5);
+   p.mulPose(Axis.YP.rotationDegrees(180));SamModels.raw(component.model,-1,null,p,b,light,overlay);
+  }else if(s.getItem() instanceof MineRailItem rail&&rail.getBlock() instanceof MineRailBlock block){
    p.scale(.85f,.85f,.85f);p.mulPose(Axis.XP.rotationDegrees(25));p.mulPose(Axis.YP.rotationDegrees(-35));p.translate(0,-.25,0);
    MineRailRenderer.draw(block.kind,-1,false,p,b,light,overlay);
   }else if(s.getItem() instanceof NavalMineItem){
@@ -25,6 +32,14 @@ public class FleetItemRenderer extends BlockEntityWithoutLevelRenderer {
    float scale=(float)(contextScale/(length*.82+span*.57));p.scale(scale,scale,scale);
    FleetModels.missile(a.round,20,p,b,light,overlay);
   }else if(s.getItem() instanceof FleetLauncherItem i&&i.getBlock() instanceof FleetLauncherBlock f){
+   if(f.kind.sam()){
+    var bounds=SamCatalog.get(f.kind).bounds;
+    double h=bounds[4]-bounds[1],w=bounds[3]-bounds[0],d=bounds[5]-bounds[2];
+    float s2=(float)(contextScale/Math.max(w*.82+d*.574,h*.94+(d*.82+w*.574)*.342));
+    p.mulPose(Axis.XP.rotationDegrees(20));p.mulPose(Axis.YP.rotationDegrees(-35));p.scale(s2,s2,s2);
+    p.translate(-(bounds[0]+bounds[3])/2,-(bounds[1]+bounds[4])/2,-(bounds[2]+bounds[5])/2);
+    SamModels.launcher(f.kind,0,null,p,b,light,overlay);p.popPose();return;
+   }
    p.mulPose(Axis.XP.rotationDegrees(20));p.mulPose(Axis.YP.rotationDegrees(-35));
    double height=switch(f.kind){case ESSM_VLS,SM6_VLS->8;case ESSM_CELL,SM6_CELL,SM6_TUBE->7.7;case MK62_RACK,KH38MT_RACK,LD10_RACK,KH58_RACK,KH31P_RACK,AIM54_RACK,AIM260_RACK,R37M_RACK->1;case VLS->10;case ONIKS_TWIN->10;case ONIKS_TUBE->9.6;case SPIKE_BOX->.36;case SPIKE_TWIN->.67;case HARPOON_RACK->1;default->3.5;};
    double width=switch(f.kind){case ESSM_VLS,SM6_VLS->5;case ESSM_CELL,SM6_CELL->1.1;case VLS->4;case ONIKS_TWIN->3;case TERMIT_RACK,TERMIT_BOX->3;default->1;};

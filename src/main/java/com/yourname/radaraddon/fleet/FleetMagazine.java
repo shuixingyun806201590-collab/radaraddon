@@ -12,7 +12,7 @@ public final class FleetMagazine {
  }
  public static int commit(int mask,int cell,boolean added){
   if(!added)return mask;
-  if(cell<0||cell>=8||(mask&(1<<cell))==0)throw new IllegalStateException("No reserved ammunition");
+  if(cell<0||cell>=16||(mask&(1<<cell))==0)throw new IllegalStateException("No reserved ammunition");
   return mask&~(1<<cell);
  }
  public static float hatch(float elapsed,int opening){

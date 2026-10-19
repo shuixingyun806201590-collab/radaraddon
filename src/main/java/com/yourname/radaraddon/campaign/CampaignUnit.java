@@ -1,0 +1,56 @@
+package com.yourname.radaraddon.campaign;
+
+import net.minecraft.nbt.*;
+import net.minecraft.world.phys.Vec3;
+import java.util.*;
+
+/** Server-owned identity; representation IDs may change but this UUID and contact ID never do. */
+public final class CampaignUnit {
+    public final UUID id;
+    public final long contact;
+    public final int node,faction;
+    public final CampaignKind kind;
+    public Vec3 pos,vel=Vec3.ZERO,lastKnown=Vec3.ZERO;
+    public String blueprint="default:noxes",task="PATROL",representation="VIRTUAL",diagnostic="";
+    public long shipId,generation=1,farSince=-1,lastSeen,born,lastThreat=-1000,restartAfter;
+    public double hp,fuel=3600,skill=.5;
+    public int ammo=4,decoys=12,group,battleNode;
+    public Vec3 home=Vec3.ZERO;
+    public org.joml.Quaterniond rotation=new org.joml.Quaterniond();
+    public boolean pausedHeld,loadoutKnown;
+    public boolean destroyed,settled,radiating=true,reinforcement,retired;
+    public UUID hostile;
+    public long damageTick=-1;public double tickBlocks,tickMass;public int hullBlocks=100;
+    public CompoundTag hull=new CompoundTag();
+    public CompoundTag pending=new CompoundTag();
+    public final Map<UUID,Double> damage=new LinkedHashMap<>();
+    public CampaignUnit(UUID id,long contact,int node,int faction,CampaignKind kind,Vec3 pos){
+        this.id=id;this.contact=contact;this.node=node;this.faction=faction;this.kind=kind;this.pos=pos;this.home=pos;this.battleNode=node;hp=kind.hp;
+        ammo=kind==CampaignKind.PAC3?12:4;
+    }
+    public boolean alive(){return !destroyed&&!retired&&hp>0;}
+    public boolean live(){return shipId>0&&representation.equals("LIVE");}
+    public CompoundTag save(){
+        CompoundTag t=new CompoundTag();t.putUUID("id",id);t.putLong("contact",contact);t.putInt("node",node);t.putInt("faction",faction);t.putString("kind",kind.name());
+        t.putDouble("qx",rotation.x);t.putDouble("qy",rotation.y);t.putDouble("qz",rotation.z);t.putDouble("qw",rotation.w);t.putInt("hullBlocks",hullBlocks);t.putInt("battleNode",battleNode);vector(t,"home",home);vector(t,"p",pos);vector(t,"v",vel);vector(t,"known",lastKnown);
+        t.putString("blueprint",blueprint);t.putString("task",task);t.putString("representation",representation);t.putString("diagnostic",diagnostic);
+        t.putLong("ship",shipId);t.putLong("generation",generation);t.putLong("far",farSince);t.putLong("seen",lastSeen);t.putLong("born",born);t.putLong("threat",lastThreat);t.putLong("restart",restartAfter);
+        t.putDouble("hp",hp);t.putDouble("fuel",fuel);t.putDouble("skill",skill);t.putInt("ammo",ammo);t.putInt("decoys",decoys);t.putInt("group",group);
+        t.putBoolean("loadoutKnown",loadoutKnown);t.putBoolean("pausedHeld",pausedHeld);t.putBoolean("destroyed",destroyed);t.putBoolean("settled",settled);t.putBoolean("radiating",radiating);t.putBoolean("reinforcement",reinforcement);t.putBoolean("retired",retired);
+        if(hostile!=null)t.putUUID("hostile",hostile);if(!hull.isEmpty())t.put("hull",hull.copy());t.put("pending",pending.copy());
+        ListTag shares=new ListTag();damage.forEach((who,value)->{CompoundTag s=new CompoundTag();s.putUUID("who",who);s.putDouble("damage",value);shares.add(s);});t.put("damage",shares);return t;
+    }
+    public static CampaignUnit load(CompoundTag t){
+        CampaignUnit u=new CampaignUnit(t.getUUID("id"),t.getLong("contact"),t.getInt("node"),t.getInt("faction"),CampaignKind.valueOf(t.getString("kind")),vector(t,"p"));
+        if(t.contains("qw")){u.rotation.set(t.getDouble("qx"),t.getDouble("qy"),t.getDouble("qz"),t.getDouble("qw"));if(!Double.isFinite(u.rotation.lengthSquared())||u.rotation.lengthSquared()<.01)throw new IllegalArgumentException("Invalid pose");u.rotation.normalize();}
+        u.hullBlocks=Math.max(100,t.getInt("hullBlocks"));u.battleNode=t.contains("battleNode")?t.getInt("battleNode"):u.node;u.home=t.contains("homex")?vector(t,"home"):u.pos;u.vel=vector(t,"v");u.lastKnown=vector(t,"known");u.blueprint=t.getString("blueprint");u.task=t.getString("task");u.representation=t.getString("representation");u.diagnostic=t.getString("diagnostic");
+        u.shipId=t.getLong("ship");u.generation=t.getLong("generation");u.farSince=t.getLong("far");u.lastSeen=t.getLong("seen");u.born=t.getLong("born");u.lastThreat=t.getLong("threat");u.restartAfter=t.getLong("restart");
+        u.hp=t.getDouble("hp");u.fuel=t.getDouble("fuel");u.skill=t.getDouble("skill");u.ammo=t.getInt("ammo");u.decoys=t.getInt("decoys");u.group=t.getInt("group");
+        u.loadoutKnown=t.getBoolean("loadoutKnown");u.pausedHeld=t.getBoolean("pausedHeld");u.destroyed=t.getBoolean("destroyed");u.settled=t.getBoolean("settled");u.radiating=t.getBoolean("radiating");u.reinforcement=t.getBoolean("reinforcement");u.retired=t.getBoolean("retired");
+        if(t.hasUUID("hostile"))u.hostile=t.getUUID("hostile");u.hull=t.getCompound("hull").copy();u.pending=t.getCompound("pending").copy();
+        for(Tag tag:t.getList("damage",Tag.TAG_COMPOUND)){CompoundTag s=(CompoundTag)tag;double amount=s.getDouble("damage");if(!Double.isFinite(amount)||amount<0)throw new IllegalArgumentException("Invalid contribution");u.damage.put(s.getUUID("who"),amount);}
+        if(u.node<0||u.node>=12||u.faction<0||u.faction>=4||!Double.isFinite(u.home.lengthSqr())||!Double.isFinite(u.hp)||u.hp<0||!Double.isFinite(u.fuel)||u.fuel<0||!Double.isFinite(u.skill)||u.skill<0||u.skill>1||u.ammo<0||u.decoys<0||!Double.isFinite(u.pos.lengthSqr())||!Double.isFinite(u.vel.lengthSqr())||!Double.isFinite(u.lastKnown.lengthSqr()))throw new IllegalArgumentException("Invalid campaign unit");return u;
+    }
+    public static void vector(CompoundTag t,String p,Vec3 v){t.putDouble(p+"x",v.x);t.putDouble(p+"y",v.y);t.putDouble(p+"z",v.z);}
+    public static Vec3 vector(CompoundTag t,String p){return new Vec3(t.getDouble(p+"x"),t.getDouble(p+"y"),t.getDouble(p+"z"));}
+}

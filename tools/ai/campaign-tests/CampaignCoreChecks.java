@@ -1,0 +1,81 @@
+import com.yourname.radaraddon.campaign.*;
+import net.minecraft.nbt.*;
+import net.minecraft.world.phys.Vec3;
+import java.util.*;
+
+/** Exercises actual production NBT and policy classes, not a second implementation. */
+public final class CampaignCoreChecks {
+    private static int checks;
+    private static void check(boolean value,String message){checks++;if(!value)throw new AssertionError(message);}
+    public static void main(String[] ignored){
+        CampaignConfig c=new CampaignConfig();
+        check(!c.set("materialize",3600),"entry must precede exit");
+        check(!c.set("live_limit",6.5),"fractional ship quota rejected");
+        check(!c.set("live_limit",1000),"unbounded ship quota rejected");
+        check(!c.set("patrol_min",1000),"patrol interval ordered");
+        check(!c.set("reserve",Double.NaN),"nonfinite reserve rejected");
+        check(c.set("fighter_rp",0),"zero reward configurable");
+        CompoundTag bad=c.save();bad.putDouble("live_limit",1000);bad.putDouble("reserve",Double.NaN);bad.putDouble("patrol_min",9000);
+        CampaignConfig loadedConfig=new CampaignConfig();loadedConfig.load(bad);
+        check(loadedConfig.get("live_limit")==6,"invalid saved cap reset");
+        check(loadedConfig.get("reserve")==4,"invalid saved reserve reset");
+        check(loadedConfig.get("patrol_min")<=loadedConfig.get("patrol_max"),"saved interval repaired");
+
+        CampaignNode node=new CampaignNode();node.id=7;
+        CampaignReinforcements.engage(node,100,55,c);int rolled=node.reinforcementBudget;
+        for(int i=0;i<100;i++)CampaignReinforcements.engage(node,100+i,99,c);
+        check(node.reinforcementBudget==rolled&&node.battleStart==100,"multi-player combat cannot reroll");
+        node.reinforcementBudget=2;
+        check(!CampaignReinforcements.ready(node,699,c),"30 second delay inclusive boundary");
+        check(CampaignReinforcements.ready(node,700,c),"ready at 30 seconds");
+        node.inTransit=UUID.randomUUID();node.dispatched=1;
+        check(!CampaignReinforcements.ready(node,90000,c),"one in transit even after long wait");
+        CampaignNode saved=CampaignNode.load(node.save());
+        check(saved.inTransit.equals(node.inTransit)&&saved.dispatched==1&&saved.reinforcementBudget==2,"reload preserves transit and allowance");
+        CampaignReinforcements.arrived(saved,1000,c);
+        check(!CampaignReinforcements.ready(saved,3399,c),"arrival enforces 120 second gap");
+        check(CampaignReinforcements.ready(saved,3400,c),"second may depart after gap");
+        saved.dispatched=2;
+        check(!CampaignReinforcements.ready(saved,99999,c),"destroyed en-route counts against cap");
+        CampaignReinforcements.end(saved,4000,c);CampaignReinforcements.engage(saved,4100,12,c);
+        check(saved.reinforcementBudget==0,"brief re-engagement cannot reset cooldown");
+        int[] distribution=new int[3];Random random=new Random(23);for(int i=0;i<100000;i++)distribution[c.reinforcementBudget(random)]++;
+        check(Math.abs(distribution[0]-50000)<1000&&Math.abs(distribution[1]-35000)<1000&&Math.abs(distribution[2]-15000)<1000,"50/35/15 distribution");
+
+        CampaignSavedData d=new CampaignSavedData();d.clock=881;d.nodes.put(7,node);
+        CampaignUnit u=new CampaignUnit(UUID.randomUUID(),d.allocate(),7,1,CampaignKind.FIGHTER,new Vec3(5000,230,8000));
+        u.rotation.rotationXYZ(.3,.4,.5);u.hp=37;u.ammo=1;u.fuel=117;u.decoys=2;u.task="REINFORCE";u.battleNode=2;u.representation="DEMATERIALIZING";u.shipId=112;
+        u.hull.putString("sentinel","damaged exact inventory");u.pending.putUUID("UUID",UUID.randomUUID());u.vel=new Vec3(30,2,-40);d.add(u);
+        UUID player=UUID.randomUUID();CompoundTag intel=new CompoundTag();intel.putLong("id",u.contact);intel.putLong("seen",701);d.intel.put(player,new LinkedHashMap<>(Map.of(u.contact,intel)));
+        UUID shot=UUID.randomUUID();d.impacts.put(shot,880L);
+        CampaignSavedData reload=CampaignSavedData.load(d.save(new CompoundTag()));CampaignUnit v=reload.units.get(u.id);
+        check(v!=null&&v.contact==u.contact&&v.shipId==112,"permanent identity and transitional binding survive");
+        check(v.rotation.equals(u.rotation,1e-10),"roll pitch yaw preserved across representation snapshot");
+        check(v.hp==37&&v.ammo==1&&v.fuel==117&&v.decoys==2,"no fresh health ammo fuel decoys");
+        check(v.hull.equals(u.hull)&&v.pending.equals(u.pending),"exact snapshot and pending shot preserved");
+        check(v.task.equals("REINFORCE")&&v.battleNode==2,"reinforcement destination distinct from supply node");
+        check(reload.clock==881&&reload.intel.get(player).get(u.contact).getLong("seen")==701,"intel age survives restart");
+        check(reload.impacts.containsKey(shot),"hit receipt survives restart");
+        check(reload.allocate()!=u.contact,"new unit never reuses identity");
+        var snapshot=d.save(new CompoundTag());snapshot.putLong("nextId",1);var repaired=CampaignSavedData.load(snapshot);check(repaired.allocate()!=u.contact,"stale identity counter repaired");
+        CompoundTag future=new CompoundTag();future.putInt("schema",99);CampaignSavedData unknown=CampaignSavedData.load(future);check(!unknown.enabled&&!unknown.unread.isEmpty(),"unknown schema quarantined without spawn");
+        CompoundTag invalid=u.save();invalid.putDouble("vx",Double.NaN);boolean rejected=false;try{CampaignUnit.load(invalid);}catch(IllegalArgumentException expected){rejected=true;}check(rejected,"corrupt velocity cannot poison simulation");
+
+        CampaignUnit bomber=new CampaignUnit(UUID.randomUUID(),d.allocate(),7,1,CampaignKind.BOMBER,Vec3.ZERO);d.add(bomber);
+        UUID one=UUID.randomUUID(),two=UUID.randomUUID();bomber.damage.put(one,30d);bomber.damage.put(two,70d);
+        CampaignRewards.destroyed(d,bomber);int count=d.rewards.size();CampaignRewards.destroyed(d,bomber);
+        check(d.rewards.size()==count&&count==2,"duplicate kill has one transaction per contributor");
+        check(d.rewards.values().stream().mapToInt(t->t.getInt("money")).sum()==250,"contribution shares preserve 250 vouchers");
+        check(d.rewards.values().stream().mapToInt(t->t.getInt("rp")).sum()==15,"contribution shares preserve 15 research");
+        CampaignSavedData paid=CampaignSavedData.load(d.save(new CompoundTag()));CampaignRewards.destroyed(paid,paid.units.get(bomber.id));check(paid.rewards.size()==count,"restart cannot repay settled kill");
+        check(paid.rewards.values().stream().allMatch(t->!t.getBoolean("paid")),"offline rewards remain pending");
+        CampaignRegion region=new CampaignRegion();region.id=1;for(int i=0;i<12;i++){region.x[i]=Math.cos(i*Math.PI/6)*1000;region.z[i]=Math.sin(i*Math.PI/6)*1000;}
+        region.exclusions.add(new Vec3(0,100,0));check(!region.contains(0,0)&&region.contains(500,0),"neutral pocket excluded from territory");
+        CampaignRegion rr=CampaignRegion.load(region.save());check(!rr.contains(0,0)&&rr.contains(500,0),"neutral pocket persists");
+        CampaignNode placing=new CampaignNode();placing.placing=true;check(CampaignNode.load(placing.save()).placing,"interrupted base placement is not a fresh spawn");
+        CompoundTag corrupt=node.save();corrupt.putInt("faction",999);boolean badNode=false;try{CampaignNode.load(corrupt);}catch(IllegalArgumentException expected){badNode=true;}check(badNode,"bad faction rejected before region lookup");
+        CompoundTag brokenSave=d.save(new CompoundTag());ListTag brokenNodes=new ListTag();brokenNodes.add(corrupt);brokenSave.put("nodes",brokenNodes);var quarantine=CampaignSavedData.load(brokenSave);check(!quarantine.enabled&&!quarantine.unread.isEmpty(),"corrupt node pauses rather than replacing world state");
+        CampaignNode cancelled=new CampaignNode();cancelled.battleStart=1;cancelled.reinforcementBudget=2;cancelled.dispatched=1;cancelled.inTransit=UUID.randomUUID();CampaignReinforcements.arrived(cancelled,5000,c);check(cancelled.dispatched==1&&!CampaignReinforcements.ready(cancelled,5001,c),"cancelled reinforcement keeps spent slot and gap");
+        System.out.println("PASS campaign core: "+checks+" checks");
+    }
+}

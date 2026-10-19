@@ -189,6 +189,8 @@ public final class FireControlTarget {
                 return Optional.of(new FireControlTrack(id, pos, s.vel(), s.dx(), s.dy(), s.dz(), radarPos));
             }
         }
+        var campaign = com.yourname.radaraddon.campaign.CampaignRuntime.unit(level, id);
+        if(campaign != null && campaign.alive()) return Optional.of(new FireControlTrack(id,campaign.pos,campaign.vel,campaign.kind.dx,campaign.kind.dy,campaign.kind.dz,radarPos));
         var vir = VirtualTargetRegistry.get(level, id);
         if (vir.isPresent()) {
             Vec3 p = vir.get().worldPos();

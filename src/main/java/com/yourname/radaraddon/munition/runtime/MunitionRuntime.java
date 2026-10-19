@@ -42,6 +42,7 @@ public final class MunitionRuntime {
         CloseMissileCommand.clear();
         AmmoBaseHeightService.setEnabled(false);
     }
+    public void campaignIntercept(UUID id){MunitionRecord r=data.records.get(id);if(r==null||r.terminated)return;terminate(r);data.setDirty();}
     public Collection<MunitionRecord> records() { return Collections.unmodifiableCollection(data.records.values()); }
     public boolean enabled() { return data.enabled; }
     public void enabled(boolean value) { data.enabled=value; data.setDirty(); }
@@ -116,7 +117,7 @@ public final class MunitionRuntime {
         if(lastTick==now) { metrics.duplicateTicks++; return; }
         lastTick=now;
         if(data.records.isEmpty()) {
-            if(++emptyTicks>=HEIGHT_IDLE_TICKS) {
+            if(!com.yourname.radaraddon.campaign.CampaignRuntime.enabled(level)&&++emptyTicks>=HEIGHT_IDLE_TICKS) {
                 emptyTicks=HEIGHT_IDLE_TICKS;
                 AmmoBaseHeightService.discard(level);
             }
@@ -202,7 +203,7 @@ public final class MunitionRuntime {
         List<Entity> candidates=level.getEntities((Entity)null,box.inflate(1),e->e!=r.representation && !managed(e) && !BreadMissileVsSafety.isVsCollider(e) && e.isAlive() && e.isPickable());
         Vec3 ahead=r.position().add(r.velocity().scale(2)).add(0,2*r.environment.gravityY,0);
         AABB preparationSweep=box.minmax(new AABB(r.position(),ahead));
-        boolean precise=interactionFrame.precise(preparationSweep,r.preciseTerrain) || r.inFluid || !candidates.isEmpty();
+        boolean precise=interactionFrame.precise(preparationSweep,r.preciseTerrain) || r.inFluid || !candidates.isEmpty() || com.yourname.radaraddon.campaign.CampaignCollision.nearby(level,box);
         if(r.lastPreparationTick==Long.MIN_VALUE || level.getGameTime()-r.lastPreparationTick>=5 || precise!=r.preciseTerrain) {
             AmmoFlightPreparation.prepare(level,r.id,r.position(),r.velocity(),r.environment.gravityY,!precise);
             r.lastPreparationTick=level.getGameTime();
@@ -240,6 +241,14 @@ public final class MunitionRuntime {
                 if(BreadMissileVsSafety.skipLaunchHit(r.representation,new net.minecraft.world.phys.EntityHitResult(candidate)))continue;
                 Optional<Vec3> intercept=candidate.getBoundingBox().inflate(.15).clip(from,terrain.exact()?to:terrain.knownEnd());
                 if(intercept.isPresent() && intercept.get().distanceToSqr(from)<best) { hit=intercept.get(); best=from.distanceToSqr(hit); entityHit=candidate; }
+            }
+            var campaignHit=com.yourname.radaraddon.campaign.CampaignCollision.trace(level,from,to);
+            if(campaignHit!=null&&from.distanceToSqr(campaignHit.point())<best){
+                if(!terrain.exact()){for(ChunkPos cp:terrain.requiredChunks())AmmoChunkLeases.request(level,r.id,cp,LeasePurpose.COLLISION);waitTerrain(r,TerrainWaitReason.PRECISE_REGION);return false;}
+                if(r.definition.blocksDetonation().test(r.representation)||CloseMissileCommand.coldContact(r))return false;
+                double damage=Math.max(5,r.definition.eventRadius()*4);
+                com.yourname.radaraddon.campaign.CampaignCollision.commit(level,r.id,campaignHit.unit(),damage,r.owner);
+                terminate(r);data.setDirty();return false;
             }
             if(hit!=null) {
                 // Retain armed-flight time/fuel from this tick, but stop at the swept hit, never past it.

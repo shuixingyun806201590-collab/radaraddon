@@ -91,7 +91,7 @@ public final class BomberRaidOps {
 		}
 		if (data.raid != null) {
 			step(sl, data, now);
-		} else if (now >= data.nextSpawnTick && now % 20L == 0L) {
+		} else if (!com.yourname.radaraddon.campaign.CampaignRuntime.enabled(sl) && now >= data.nextSpawnTick && now % 20L == 0L) {
 			trySpawn(sl, data, now);
 		}
 		if (data.nextSpawnTick == 0L) {

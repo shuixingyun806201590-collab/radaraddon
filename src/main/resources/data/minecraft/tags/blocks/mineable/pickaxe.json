@@ -1,0 +1,14 @@
+{
+  "replace": false,
+  "values": [
+    "radaraddon:s400_quad_40n6",
+    "radaraddon:s400_quad_48n6",
+    "radaraddon:s400_single_40n6",
+    "radaraddon:s400_single_48n6",
+    "radaraddon:s400_single_9m96e2",
+    "radaraddon:patriot_launcher_pac2",
+    "radaraddon:patriot_launcher_pac3_mse",
+    "radaraddon:patriot_single_pac2",
+    "radaraddon:patriot_single_pac3_mse"
+  ]
+}

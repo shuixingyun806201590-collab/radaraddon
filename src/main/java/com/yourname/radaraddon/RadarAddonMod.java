@@ -1686,6 +1686,7 @@ public class RadarAddonMod {
    );
 
    public RadarAddonMod() {
+      com.yourname.radaraddon.campaign.CampaignNetwork.init();
       IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
       com.yourname.radaraddon.fleet.FleetRegistry.register(bus);
       ModParticles.PARTICLE_TYPES.register(bus);

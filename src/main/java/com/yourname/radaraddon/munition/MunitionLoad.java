@@ -83,6 +83,8 @@ public final class MunitionLoad {
 
     public static MunitionLoadHud hud(LevelAccessor level, BlockPos pos, byte kind, int count) {
         if (level == null || pos == null) return MunitionLoadHud.NONE;
+        var sam=samAt(level,pos);
+        if(sam!=null)return new MunitionLoadHud((byte)100,(byte)(sam.busy()?0:sam.ammo()),(byte)sam.kind().cells,(byte)(sam.busy()||sam.ammo()==0?0:100),(byte)100);
         int k = kind & 0xFF;
         CompoundTag data = dataOf(level, pos);
         long now = level instanceof Level lv ? lv.getGameTime() : 0L;
@@ -174,6 +176,7 @@ public final class MunitionLoad {
 
     public static boolean canFireBe(@Nullable BlockEntity be, BlockPos worldPos) {
         if (be == null) return false;
+        if(be instanceof com.yourname.radaraddon.fleet.FleetLauncherBlockEntity sam&&sam.kind().sam())return !sam.busy()&&sam.ammo()>0;
         Level lv = be.getLevel();
         BlockPos p = worldPos != null ? worldPos : be.getBlockPos();
         if (lv == null) return false;
@@ -189,6 +192,8 @@ public final class MunitionLoad {
     /** {@code known} 来自清单扫描：组装挂架世界格已空气，不能再只按世界格判空。 */
     public static String denyReason(LevelAccessor level, BlockPos pos, @Nullable LaserPodRackScan.Slot known) {
         if (level == null || pos == null) return "§c武器不可用";
+        var sam=samAt(level,pos);
+        if(sam!=null)return sam.busy()?"§e发射程序运行中":sam.ammo()==0?"§c发射筒为空":null;
         LaserPodRackScan.Slot slot = (known != null && known.loaded()) ? known : slotAt(level, pos);
         if (slot == null || !slot.loaded()) return "§c挂架为空";
         MunitionLoadHud h = hud(level, pos, slot.kind(), slot.count());
@@ -216,7 +221,15 @@ public final class MunitionLoad {
         return LaserPodRackScan.classify(be.getBlockState(), pos, be);
     }
 
+    private static com.yourname.radaraddon.fleet.FleetLauncherBlockEntity samAt(LevelAccessor level,BlockPos pos){
+        if(!(level instanceof Level lv)||pos==null||!com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(lv))return null;
+        BlockEntity be=ExistingBlockEntities.get(lv,pos);
+        if(!(be instanceof com.yourname.radaraddon.fleet.FleetLauncherBlockEntity))be=ContraptionRackAccess.blockEntityAt(lv,pos);
+        return be instanceof com.yourname.radaraddon.fleet.FleetLauncherBlockEntity sam&&sam.kind().sam()?sam:null;
+    }
+
     public static void onInserted(LevelAccessor level, BlockPos pos) {
+        if(samAt(level,pos)!=null)return; // Sealed SAM rounds carry their own fuel; no legacy VLS filling stage.
         if (level == null || pos == null || (level instanceof Level lv && lv.isClientSide)) return;
         BlockEntity be = beOf(level, pos);
         BlockState st = level instanceof Level lv ? lv.getBlockState(pos) : (be != null ? be.getBlockState() : null);

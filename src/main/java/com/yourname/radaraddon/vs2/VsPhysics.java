@@ -72,6 +72,11 @@ public final class VsPhysics {
       return ship == null ? null : VS2ReflectionHelper.getShipPos(ship);
    }
 
+   public static org.joml.Quaterniond rotation(Object ship){
+      Object rotation=ship==null?null:VS2ShipOps.currentRotation(ship);return rotation instanceof org.joml.Quaterniondc q?new org.joml.Quaterniond(q):new org.joml.Quaterniond();
+   }
+   public static boolean teleportPose(ServerLevel level,Object ship,Vec3 position,org.joml.Quaterniondc rotation){return VS2ShipOps.teleportShipRotation(level,ship,position,rotation);}
+
    public static boolean isLiveLevel(Level level) {
       return level != null && VS2ReflectionHelper.isLiveMinecraftLevel(level);
    }

@@ -609,6 +609,9 @@ public class TrackingRadarBlockEntity extends BlockEntity implements MenuProvide
                 return;
             }
 
+            if(com.yourname.radaraddon.campaign.CampaignSavedData.contactId(lockedShipId)&&com.yourname.radaraddon.sensor.SensorCore.enabled()&&!SensorScanOps.kernelSees(level,radarPos,lockedShipId,ctx)){
+                trackQuality=Math.max(0,trackQuality-.1f);if(++missCount>=10)unlock();return;
+            }
             double effectiveFov = com.yourname.radaraddon.sensor.RadarJamRules.burnLamp(lastJam, lastTargetBurn)
                     ? 30.0 : FOV_HALF;
             if (jamState == com.yourname.radaraddon.sensor.JamLockState.BEAM) {

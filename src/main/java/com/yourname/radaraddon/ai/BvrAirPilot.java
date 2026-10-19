@@ -93,6 +93,7 @@ public final class BvrAirPilot {
 	private final List<BlockPos> chaffPos = new ArrayList<>();
 
 	public void tick(ServerLevel sl, BlockPos worldPosition, Object ship, long myId) {
+        if(sl!=null&&com.yourname.radaraddon.campaign.CampaignBodies.holdsPilot(sl,ship,myId))return;
 		if (sl == null || worldPosition == null || myId == 0L) return;
 		if (!VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return;
 		tickCounter++;

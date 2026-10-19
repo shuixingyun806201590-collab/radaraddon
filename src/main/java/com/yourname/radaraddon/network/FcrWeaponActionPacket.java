@@ -147,6 +147,8 @@ public class FcrWeaponActionPacket {
                     : null;
             com.yourname.radaraddon.airborne.PendingPgBind.begin(bindGps, targetId,
                     ir != null ? ir.shotId : 0L);
+            var samIntent=new com.yourname.radaraddon.fleet.SamRadarIntent(player.getUUID(),pkt.fcrPos);
+            com.yourname.radaraddon.fleet.SamRadarScope.begin(samIntent);
             boolean ok;
             try {
             if (LaserPodRackScan.isOrdinanceKind(hit.kind())) {
@@ -160,6 +162,13 @@ public class FcrWeaponActionPacket {
             }
             } finally {
                 com.yourname.radaraddon.airborne.PendingPgBind.end();
+                com.yourname.radaraddon.fleet.SamRadarScope.end();
+            }
+            if(ok && samIntent.reserved){
+                LaserPodRackScan.invalidateCacheNear(pkt.fcrPos);
+                player.displayClientMessage(Component.literal("§a发射程序已启动 → #"+targetId),true);
+                syncList(sl,player,pkt.fcrPos);
+                return;
             }
             Entity irSpawned = com.yourname.radaraddon.airborne.PendingPgBind.spawned();
             if (!ok) {

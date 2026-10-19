@@ -50,6 +50,7 @@ public final class ActiveMissileIndex {
     /** Resolve logical identity first, so a virtual projectile remains targetable. */
     public static Entity resolve(ServerLevel level,UUID id) {
         if(level==null||id==null)return null;
+        Entity campaign=com.yourname.radaraddon.campaign.CampaignCombat.resolve(level,id);if(campaign!=null)return campaign;
         var runtime=com.yourname.radaraddon.munition.runtime.MunitionRuntime.find(level);
         Entity logical=runtime==null?null:runtime.resolve(id);
         return logical!=null?logical:level.getEntity(id);

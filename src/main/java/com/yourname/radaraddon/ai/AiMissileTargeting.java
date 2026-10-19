@@ -338,6 +338,7 @@ public final class AiMissileTargeting {
 	private static boolean isLegalBvr(ServerLevel level, long myShipId, long otherId, Vec3 origin,
 									  double minRange, double maxRange, SelfSnap self) {
 		if (otherId <= 0L || otherId == myShipId) return false;
+        if(!com.yourname.radaraddon.campaign.CampaignBodies.permits(level,myShipId,otherId))return false;
 		if (!inRange(level, origin, otherId, minRange, maxRange)) return false;
 		if (JammingRegistry.isJamming(level, otherId, origin, maxRange)) return false;
 		if (isInPool(otherId)) return false;
@@ -353,6 +354,7 @@ public final class AiMissileTargeting {
 	private static boolean isLegalBvrPlayer(ServerLevel level, Vec3 origin, long myShipId, ServerPlayer player,
 											double minRange, double maxRange) {
 		if (player == null || origin == null) return false;
+        if(com.yourname.radaraddon.campaign.CampaignBodies.member(level,myShipId))return false;
 		if (player instanceof FakePlayer) return false;
 		if (!player.isAlive() || player.isSpectator() || player.isRemoved()) return false;
 		if (player.level() != level) return false;
@@ -365,6 +367,7 @@ public final class AiMissileTargeting {
 	private static boolean isLegal(ServerLevel level, long myShipId, long otherId, Vec3 origin,
 								   double minRange, double maxRange, SelfSnap self) {
 		if (otherId <= 0L || otherId == myShipId) return false;
+        if(!com.yourname.radaraddon.campaign.CampaignBodies.permits(level,myShipId,otherId))return false;
 		if (!inRange(level, origin, otherId, minRange, maxRange)) return false;
 		if (JammingRegistry.isJamming(level, otherId, origin, maxRange)) return false;
 		if (isInPool(otherId)) return false;

@@ -22,12 +22,23 @@ public enum FleetLauncherKind {
  KH31P_RACK("kh31p_rack",FleetRound.KH31P,1,0),
  AIM54_RACK("aim54c_rack",FleetRound.AIM54,1,0),
  AIM260_RACK("aim260a_rack",FleetRound.AIM260,1,0),
- R37M_RACK("r37m_rack",FleetRound.R37M,1,0);
+ R37M_RACK("r37m_rack",FleetRound.R37M,1,0),
+ S400_QUAD_40N6("s400_quad_40n6",FleetRound.S400_40N6,4,38),
+ S400_QUAD_48N6("s400_quad_48n6",FleetRound.S400_48N6,4,38),
+ S400_SINGLE_40N6("s400_single_40n6",FleetRound.S400_40N6,1,38),
+ S400_SINGLE_48N6("s400_single_48n6",FleetRound.S400_48N6,1,38),
+ S400_SINGLE_9M96E2("s400_single_9m96e2",FleetRound.S400_9M96E2,1,38),
+ PATRIOT_PAC2("patriot_launcher_pac2",FleetRound.PAC2,4,29),
+ PATRIOT_PAC3_MSE("patriot_launcher_pac3_mse",FleetRound.PAC3_MSE,12,29),
+ PATRIOT_SINGLE_PAC2("patriot_single_pac2",FleetRound.PAC2,1,29),
+ PATRIOT_SINGLE_PAC3_MSE("patriot_single_pac3_mse",FleetRound.PAC3_MSE,1,29);
  public final String id; public final FleetRound round; public final int cells,openTicks;
  FleetLauncherKind(String id,FleetRound r,int cells,int open){this.id=id;round=r;this.cells=cells;openTicks=open;}
+ public boolean sam(){return round.sam();}
+ public boolean coldSam(){return sam()&&!id.startsWith("patriot");}
  public boolean ejectsCap(){return this==ONIKS_TUBE||this==ONIKS_TWIN;}
  public boolean standardRack(){return round.newRackRound()||this==HARPOON_RACK||this==MK62_RACK||this==KH38MT_RACK;}
  public static FleetLauncherKind ordinaryRack(FleetRound r){for(var k:values())if(k.standardRack()&&k.round==r)return k;return null;}
  public boolean mk41(){return this==ESSM_CELL||this==ESSM_VLS||this==SM6_CELL||this==SM6_VLS;}
- public boolean vertical(){return mk41()||this==SM6_TUBE||this==VLS||this==ONIKS_TUBE||this==ONIKS_TWIN;}
+ public boolean vertical(){return coldSam()||mk41()||this==SM6_TUBE||this==VLS||this==ONIKS_TUBE||this==ONIKS_TWIN;}
 }
