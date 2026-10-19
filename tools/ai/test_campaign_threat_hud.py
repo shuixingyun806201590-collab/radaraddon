@@ -142,6 +142,12 @@ def main():
     ps = (SRC / "CampaignPlayerShip.java").read_text(encoding="utf-8")
     check("getShipMountedTo" in ps and "inflate(1.5).contains(pos)" in ps and "return CampaignPlayerShip.of(p);" in (SRC / "CampaignIntel.java").read_text(encoding="utf-8"),
           "player's vehicle found when seated (mounted ship / world bounds), not only by the block under the player")
+    i4 = (SRC / "CampaignIntel.java").read_text(encoding="utf-8")
+    check("PERSON_AIR_RANGE=2500,PERSON_GROUND_RANGE=900" in i4 and "if(playerShip(p)==0){" in i4, "players outside VS vehicles are detected by line of sight (air 2500 / ground 900)")
+    bod4 = (SRC / "CampaignBodies.java").read_text(encoding="utf-8")
+    check("public static ServerPlayer focusPlayer(" in bod4 and "java.util.List.of(person)" in bod4, "campaign TAOV AI may target a person (players list) when the hostile is not in a vehicle")
+    check("CampaignShot.NBT_TARGET_PLAYER" in (SRC / "CampaignBases.java").read_text(encoding="utf-8") and "s.targetPlayer!=null&&s.source!=0" in (SRC / "CampaignCombat.java").read_text(encoding="utf-8"), "PAC engages an airborne person (elytra/flying)")
+    check("int inside = zones(d, p," in (SRC / "CampaignThreats.java").read_text(encoding="utf-8"), "HUD warnings for players without a vehicle too")
     print(("FAIL %d" % len(FAILS)) if FAILS else "PASS campaign threat hud")
     return 1 if FAILS else 0
 

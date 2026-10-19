@@ -120,8 +120,15 @@ public final class CampaignIntel {
     public static boolean armed(ServerLevel l,ServerPlayer p){long ship=playerShip(p);return ship>0&&com.yourname.radaraddon.deadlystrike.DsHooks.loadout(l,ship).slots.stream().anyMatch(s->s.loaded&&!s.smoke());}
     /** 战役不理会的玩家：旁观者；创造模式除非 /campaign config engage_creative 1。 */
     public static boolean exempt(CampaignSavedData d,ServerPlayer p){return p.isSpectator()||p.isCreative()&&d.config.get("engage_creative")<=0;}
+    /** 不在 VS 载具里的玩家：空中（鞘翅/飞行）2500 格、地面 900 格内有视线即被发现。 */
+    public static final double PERSON_AIR_RANGE=2500,PERSON_GROUND_RANGE=900;
     public static boolean enemySees(ServerLevel l,CampaignUnit sensor,ServerPlayer p,double range){
-        if(!sensor.alive()||!sensor.radiating||playerShip(p)==0)return false;Vec3 target=playerPos(p);if(sensor.pos.distanceToSqr(target)>range*range)return false; // detection is physics only; whether to shoot is the caller's rule
+        if(!sensor.alive()||!sensor.radiating)return false;Vec3 target=playerPos(p);if(sensor.pos.distanceToSqr(target)>range*range)return false; // detection is physics only; whether to shoot is the caller's rule
+        if(playerShip(p)==0){ // a person (on foot, elytra, non-VS vehicle): tiny return, seen at short range with a clear line of sight
+            double r=Math.min(range,airborne(l,p)?PERSON_AIR_RANGE:PERSON_GROUND_RANGE);
+            if(sensor.pos.distanceToSqr(target)>r*r||!com.yourname.radaraddon.radar.SensorScanOps.irClear(l,sensor.pos.add(0,6,0),target.add(0,1,0)))return false;
+            CampaignThreats.detected(p,l.getGameTime());return true;
+        }
         RadarQuery q=new RadarQuery();q.dimKey=SensorPlatform.dimKey(l);q.ox=sensor.pos.x;q.oy=sensor.pos.y+6;q.oz=sensor.pos.z;q.maxRange=range;q.worldTick=l.getGameTime();q.worldSeed=l.getSeed();q.seaLevel=l.getSeaLevel();
         q.headingDeg=(l.getGameTime()*1.8)%360;q.halfAzDeg=65;q.halfElDeg=70;q.elBelowDeg=25;q.peakPower=com.yourname.radaraddon.radar.RadarAperture.peakPower(sensor.kind.mobile()?16:60);q.gain=com.yourname.radaraddon.radar.RadarAperture.gainDb(sensor.kind.mobile()?16:60);q.lambda=.1;q.minRange=0;q.rayBudget=24;
         Object ship=VsPhysics.shipById(l,playerShip(p));var box=VsPhysics.localBounds(ship);Vec3 vel=VsPhysics.pointVelocity(ship,target);

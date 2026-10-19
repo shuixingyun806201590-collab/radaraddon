@@ -72,6 +72,12 @@ public final class CampaignCombat {
             if(radar!=null&&radar.alive()&&radar.radiating&&d.clock-radar.lastSeen<=80&&radar.hostile!=null&&l.getServer().getPlayerList().getPlayer(radar.hostile)!=null&&CampaignIntel.playerShip(l.getServer().getPlayerList().getPlayer(radar.hostile))==s.target){aim=radar.lastKnown;}
             if(actual!=null&&FleetRound.of(e)==FleetRound.PAC3_MSE&&s.pos.distanceToSqr(actual)<1200*1200&&com.yourname.radaraddon.radar.SensorScanOps.pitbullSees(l,s.pos,s.body,60,1200,s.target,e)){aim=actual;targetVelocity=VsPhysics.pointVelocity(ship,actual);}
             if(FleetRound.of(e)==FleetRound.ONIKS)aim=antiShipAim(l,d,s,e,aim,ship,actual);
+        }else if(s.targetPlayer!=null&&s.source!=0){ // a person in the air (elytra / flying), not aboard a VS vehicle
+            ServerPlayer p=l.getServer().getPlayerList().getPlayer(s.targetPlayer);
+            if(p!=null&&p.serverLevel()==l&&p.isAlive()){Vec3 actual=CampaignIntel.playerPos(p).add(0,1,0);
+                if(radar!=null&&radar.alive()&&radar.radiating&&d.clock-radar.lastSeen<=80&&s.targetPlayer.equals(radar.hostile))aim=radar.lastKnown.add(0,1,0);
+                if(s.pos.distanceToSqr(actual)<1200*1200&&com.yourname.radaraddon.radar.SensorScanOps.irClear(l,s.pos,actual)){aim=actual;targetVelocity=p.getDeltaMovement().scale(20);}
+            }
         }
         if(d.clock<s.decoyUntil)aim=null;
         // Semi-active node shots lose support when their radar goes dark; PAC3 can continue terminal seeking.
@@ -97,6 +103,7 @@ public final class CampaignCombat {
         // Swept segment, not an endpoint test: high speed tuning must not tunnel through aircraft or missiles.
         Vec3 physicalTarget=target!=null&&target.alive()?target.pos:null;
         if(s.intercept!=null){Entity incoming=ActiveMissileIndex.resolve(l,s.intercept);if(incoming!=null&&!incoming.isRemoved())physicalTarget=MunitionKinematics.worldPos(incoming);}
+        else if(s.targetPlayer!=null){ServerPlayer p=l.getServer().getPlayerList().getPlayer(s.targetPlayer);if(p!=null&&p.serverLevel()==l&&p.isAlive())physicalTarget=CampaignIntel.playerPos(p).add(0,1,0);}
         else if(target==null&&s.target!=0){Object ship=VsPhysics.shipById(l,s.target);if(ship!=null)physicalTarget=VsPhysics.worldPos(ship);}
         if(physicalTarget!=null){Vec3 actual=physicalTarget;double radius=s.intercept!=null?4:target==null?5:Math.max(3,target.kind.dy*.55);
             if(segmentDistance(s.pos.subtract(actual),next.subtract(actual.add(targetVelocity.scale(.05))))<=radius){

@@ -40,8 +40,9 @@ public final class CampaignThreats {
         for (ServerPlayer p : l.players()) {
             if (p.isSpectator() || p instanceof net.minecraftforge.common.util.FakePlayer) continue;
             CampaignThreatMemory m = MEMORY.computeIfAbsent(p.getUUID(), k -> new CampaignThreatMemory());
-            int inside = CampaignIntel.playerShip(p) == 0 ? 0 : zones(d, p, CampaignIntel.playerPos(p), radarRange, pacRange,
-                    !CampaignIntel.airborne(l, p), d.config.get("asm_range"));
+            // Everyone gets warnings (on foot too); ASM only matters to someone aboard a surface vessel.
+            int inside = zones(d, p, CampaignIntel.playerPos(p), radarRange, pacRange,
+                    CampaignIntel.playerShip(p) != 0 && !CampaignIntel.airborne(l, p), d.config.get("asm_range"));
             int mask = now - m.detectedAt <= DET_HOLD ? 1 << DET : 0;
             for (int code = PAC; code < CODES; code++) {
                 if ((inside & (1 << code)) == 0) continue;

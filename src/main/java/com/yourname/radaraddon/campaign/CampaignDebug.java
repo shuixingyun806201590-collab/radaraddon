@@ -15,7 +15,7 @@ public final class CampaignDebug {
         ServerLevel l=s.getServer().overworld();CampaignSavedData d=CampaignSavedData.get(l);
         line(s,"§b[战役诊断] 战役 "+(!d.enabled?"§c停用":d.paused?"§e暂停":"§a运行")+"§b · 你在"+(p.serverLevel()==l?"主世界":"§c其他维度"));
         long ship=CampaignIntel.playerShip(p);
-        line(s,"载具 "+(ship==0?"§c无（不在 VS 载具里：节点不会探测/攻击，HUD 也不发警告）":"#"+ship)+"§r · 在天上 "+CampaignIntel.airborne(l,p)
+        line(s,"载具 "+(ship==0?"无（按人算：空中 2500 格/地面 900 格内有视线就会被发现）":"#"+ship)+"§r · 在天上 "+CampaignIntel.airborne(l,p)
             +" · 豁免 "+(CampaignIntel.exempt(d,p)?"§c是（创造/旁观；测试可 /campaign config engage_creative 1）":"否")+"§r · 挂架已装填 "+CampaignIntel.armed(l,p));
         Vec3 pos=CampaignIntel.playerPos(p);int zone=-1;for(int i=0;i<d.regions.size();i++)if(d.regions.get(i).contains(pos.x,pos.z))zone=i;
         line(s,"所在控制区 "+(zone<0?"无（中立区：只有已经和你交火的单位会追你）":"#"+zone));
