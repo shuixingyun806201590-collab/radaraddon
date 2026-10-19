@@ -134,6 +134,11 @@ def main():
     comb2 = (SRC / "CampaignCombat.java").read_text(encoding="utf-8")
     check("antiShipAim(l,d,s,e,aim,ship,actual)" in comb2 and "FleetRound.of(e)!=FleetRound.ONIKS){" in comb2, "anti-ship rounds: INS to last known + own seeker, sea skim, not cut off when the radar goes dark")
     check('"COASTAL"' in (SRC / "CampaignRuntime.java").read_text(encoding="utf-8") and "nearSea(" in (SRC / "CampaignTerrain.java").read_text(encoding="utf-8"), "coastal nodes only on the coast; fall back to PAC")
+    intel3 = (SRC / "CampaignIntel.java").read_text(encoding="utf-8")
+    check("range*range||!armed(l,p))" not in intel3 and "public static boolean exempt(" in intel3, "detection no longer depends on the player's loadout scan; creative exempt unless engage_creative")
+    b3 = (SRC / "CampaignBases.java").read_text(encoding="utf-8")
+    check("nearFlat(l,n.pos)<=Math.max(PLACE_DISTANCE" in b3 and "static boolean clearable(" in b3 and "STONE_BRICKS" in b3, "bases place within 1000 blocks horizontally, clearing vegetation and laying a foundation")
+    check("CampaignDebug.report" in (SRC / "CampaignCommands.java").read_text(encoding="utf-8"), "/campaign debug explains engagement/placement")
     print(("FAIL %d" % len(FAILS)) if FAILS else "PASS campaign threat hud")
     return 1 if FAILS else 0
 

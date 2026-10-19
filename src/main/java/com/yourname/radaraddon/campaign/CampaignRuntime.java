@@ -187,7 +187,7 @@ public final class CampaignRuntime {
         CampaignNode n=d.nodes.get(u.node);if(n==null)return;
         if(u.hostile!=null&&!u.task.equals("RAID")&&d.clock-u.lastSeen>d.config.ticks("lost_contact")){u.hostile=null;u.task="RETURN";}
         if(u.fuel<=60)u.task="RETURN";
-        if(d.clock%20==Math.floorMod(u.contact,20))for(ServerPlayer player:l.players()){if(player.isSpectator()||player.isCreative())continue;Vec3 pp=CampaignIntel.playerPos(player);if(u.pos.distanceToSqr(pp)<64*64&&CampaignIntel.armed(l,player)){engage(l,d,u,player,true);break;}if((u.hostile!=null||(zoneOf(d,u.node)>=0&&zoneOf(d,u.node)<d.regions.size()&&d.regions.get(zoneOf(d,u.node)).contains(pp.x,pp.z)))&&CampaignIntel.enemySees(l,u,player,5000)){engage(l,d,u,player,true);break;}}
+        if(d.clock%20==Math.floorMod(u.contact,20))for(ServerPlayer player:l.players()){if(CampaignIntel.exempt(d,player))continue;Vec3 pp=CampaignIntel.playerPos(player);if(u.pos.distanceToSqr(pp)<64*64&&CampaignIntel.armed(l,player)){engage(l,d,u,player,true);break;}if((u.hostile!=null||(zoneOf(d,u.node)>=0&&zoneOf(d,u.node)<d.regions.size()&&d.regions.get(zoneOf(d,u.node)).contains(pp.x,pp.z)))&&CampaignIntel.enemySees(l,u,player,5000)){engage(l,d,u,player,true);break;}}
         Vec3 target;
         Vec3 waypoint=null;
         if(u.task.equals("RETURN"))target=u.home;

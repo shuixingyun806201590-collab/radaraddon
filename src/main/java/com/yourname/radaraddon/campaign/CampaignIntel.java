@@ -117,8 +117,10 @@ public final class CampaignIntel {
     public static Vec3 sharedVel(ServerLevel l,CampaignUnit u){if(u.live())return u.vel;CompoundTag c=freshest(l,u.contact);return c==null?Vec3.ZERO:CampaignUnit.vector(c,"v");}
     /** Combat vehicle: the player is aboard a ship with a loaded, non-smoke weapon slot. On foot or unarmed never counts. */
     public static boolean armed(ServerLevel l,ServerPlayer p){long ship=playerShip(p);return ship>0&&com.yourname.radaraddon.deadlystrike.DsHooks.loadout(l,ship).slots.stream().anyMatch(s->s.loaded&&!s.smoke());}
+    /** 战役不理会的玩家：旁观者；创造模式除非 /campaign config engage_creative 1。 */
+    public static boolean exempt(CampaignSavedData d,ServerPlayer p){return p.isSpectator()||p.isCreative()&&d.config.get("engage_creative")<=0;}
     public static boolean enemySees(ServerLevel l,CampaignUnit sensor,ServerPlayer p,double range){
-        if(!sensor.alive()||!sensor.radiating||playerShip(p)==0)return false;Vec3 target=playerPos(p);if(sensor.pos.distanceToSqr(target)>range*range||!armed(l,p))return false;
+        if(!sensor.alive()||!sensor.radiating||playerShip(p)==0)return false;Vec3 target=playerPos(p);if(sensor.pos.distanceToSqr(target)>range*range)return false; // detection is physics only; whether to shoot is the caller's rule
         RadarQuery q=new RadarQuery();q.dimKey=SensorPlatform.dimKey(l);q.ox=sensor.pos.x;q.oy=sensor.pos.y+6;q.oz=sensor.pos.z;q.maxRange=range;q.worldTick=l.getGameTime();q.worldSeed=l.getSeed();q.seaLevel=l.getSeaLevel();
         q.headingDeg=(l.getGameTime()*1.8)%360;q.halfAzDeg=65;q.halfElDeg=70;q.elBelowDeg=25;q.peakPower=com.yourname.radaraddon.radar.RadarAperture.peakPower(sensor.kind.mobile()?16:60);q.gain=com.yourname.radaraddon.radar.RadarAperture.gainDb(sensor.kind.mobile()?16:60);q.lambda=.1;q.minRange=0;q.rayBudget=24;
         Object ship=VsPhysics.shipById(l,playerShip(p));var box=VsPhysics.localBounds(ship);Vec3 vel=VsPhysics.pointVelocity(ship,target);

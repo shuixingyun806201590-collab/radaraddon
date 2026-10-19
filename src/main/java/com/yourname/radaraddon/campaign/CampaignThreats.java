@@ -48,7 +48,7 @@ public final class CampaignThreats {
                 if (now - m.lastInside[code] > REARM_TICKS) mask |= 1 << code;
                 m.lastInside[code] = now;
             }
-            if (mask != 0) CampaignNetwork.sendThreats(p, new CampaignThreatPacket((byte) mask));
+            if (mask != 0) { CampaignNetwork.sendThreats(p, new CampaignThreatPacket((byte) mask)); m.lastMask = mask; m.lastSentAt = now; }
         }
     }
 
@@ -80,6 +80,16 @@ public final class CampaignThreats {
             if (u.pos.distanceToSqr(pos) <= r * r) bits |= 1 << (u.kind == CampaignKind.BOMBER ? BMR : NAV);
         }
         return bits;
+    }
+
+    /** /campaign debug: last HUD mask sent to this player and its age in ticks (-1 = never). */
+    public static String lastSent(ServerPlayer p, long now) {
+        CampaignThreatMemory m = MEMORY.get(p.getUUID());
+        if (m == null || m.lastSentAt < 0) return "从未发送";
+        String[] names = {"DET", "PAC", "RDR", "FTR", "BMR", "NAV", "ASM"};
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < names.length; i++) if ((m.lastMask & (1 << i)) != 0) b.append(names[i]).append(' ');
+        return b.toString().trim() + "（" + (now - m.lastSentAt) / 20 + " 秒前）";
     }
 
     @SubscribeEvent

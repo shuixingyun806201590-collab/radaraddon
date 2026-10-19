@@ -1,0 +1,40 @@
+package com.yourname.radaraddon.campaign;
+
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.Vec3;
+import java.util.Comparator;
+
+/** /campaign debug：逐环列出"为什么节点没打我/HUD 没警告"，给实测排查用。 */
+public final class CampaignDebug {
+    private CampaignDebug(){}
+    public static int report(CommandSourceStack s){
+        ServerPlayer p;try{p=s.getPlayerOrException();}catch(Exception e){s.sendFailure(Component.literal("需要玩家执行"));return 0;}
+        ServerLevel l=s.getServer().overworld();CampaignSavedData d=CampaignSavedData.get(l);
+        line(s,"§b[战役诊断] 战役 "+(!d.enabled?"§c停用":d.paused?"§e暂停":"§a运行")+"§b · 你在"+(p.serverLevel()==l?"主世界":"§c其他维度"));
+        long ship=CampaignIntel.playerShip(p);
+        line(s,"载具 "+(ship==0?"§c无（不在 VS 载具里：节点不会探测/攻击，HUD 也不发警告）":"#"+ship)+"§r · 在天上 "+CampaignIntel.airborne(l,p)
+            +" · 豁免 "+(CampaignIntel.exempt(d,p)?"§c是（创造/旁观；测试可 /campaign config engage_creative 1）":"否")+"§r · 挂架已装填 "+CampaignIntel.armed(l,p));
+        Vec3 pos=CampaignIntel.playerPos(p);int zone=-1;for(int i=0;i<d.regions.size();i++)if(d.regions.get(i).contains(pos.x,pos.z))zone=i;
+        line(s,"所在控制区 "+(zone<0?"无（中立区：只有已经和你交火的单位会追你）":"#"+zone));
+        CampaignNode n=d.nodes.values().stream().min(Comparator.comparingDouble(x->x.pos.distanceToSqr(pos))).orElse(null);
+        if(n==null){line(s,"§c没有节点");return 1;}
+        line(s,"最近节点 #"+n.id+" "+n.type+" 区#"+n.zone+" 距离 "+(int)Math.hypot(n.pos.x-pos.x,n.pos.z-pos.z)+" 格"+(n.disabled?" §c(已摧毁，重建中)":"")+(n.placed?" · 方块已放置":" · §e方块未放置"+(n.diagnostic.isEmpty()?"（水平 1000 格内才布置）":"："+n.diagnostic)));
+        CampaignUnit radar=CampaignRuntime.component(d,n,CampaignKind.RADAR);
+        if(radar==null||!radar.alive())line(s,"§c雷达已毁：节点看不见、不能制导");
+        else{
+            boolean sees=CampaignIntel.enemySees(l,radar,p,com.yourname.radaraddon.fleet.FleetRound.PAC2.range);
+            line(s,"雷达 "+(radar.radiating?"开机":"§e关机（躲反辐射）")+"§r · 现在看得见你 "+sees+" · 跟踪你 "+p.getUUID().equals(radar.hostile)
+                +" · 最后看到 "+(radar.lastSeen<=0?"从未":(d.clock-radar.lastSeen)/20+" 秒前"));
+        }
+        StringBuilder ammo=new StringBuilder();
+        for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile())ammo.append(u.kind.name()).append(u.alive()?"":"(毁)").append(u.kind==CampaignKind.PAC2||u.kind==CampaignKind.PAC3||u.kind==CampaignKind.ASM?"×"+u.ammo:"").append(' ');
+        line(s,"部件 "+ammo.toString().trim());
+        line(s,"战斗 "+(n.battleStart<0?"未开战":"已开战 "+(d.clock-n.battleStart)/20+" 秒，增援 "+n.dispatched+"/"+Math.max(0,n.reinforcementBudget))+" · 预备队 "+n.reserve);
+        line(s,"HUD 警告最后发送 "+CampaignThreats.lastSent(p,l.getGameTime()));
+        return 1;
+    }
+    private static void line(CommandSourceStack s,String t){s.sendSuccess(()->Component.literal(t),false);}
+}

@@ -26,7 +26,9 @@ public final class CampaignConfig {
         // 节点类型权重（建点与重建时随机）；每个存活打击节点让同控制区补员周期按 1/(1+strike_restock*n) 缩短。
         Map.entry("node_pac",40d),Map.entry("node_radar",30d),Map.entry("node_strike",30d),Map.entry("strike_restock",.5d),
         // 岸舰导弹阵地（COASTAL）：只建在海岸（2500 格内有海）；对水面/地面上的玩家载具开火。
-        Map.entry("node_coastal",25d),Map.entry("asm_range",7000d));
+        Map.entry("node_coastal",25d),Map.entry("asm_range",7000d),
+        // 1 = 创造模式玩家也会被探测/攻击（测试用）；默认 0。
+        Map.entry("engage_creative",0d));
     public final Map<String,Double> values = new LinkedHashMap<>(DEFAULTS);
     public double get(String key) { return values.getOrDefault(key,0d); }
     public long ticks(String key) { return Math.round(get(key)*20); }
@@ -43,7 +45,7 @@ public final class CampaignConfig {
     public CompoundTag save(){CompoundTag t=new CompoundTag();values.forEach(t::putDouble);return t;}
     private static boolean validValue(String key,double value){
         if(!DEFAULTS.containsKey(key)||!Double.isFinite(value)||value<0||value>72000)return false;
-        boolean weight=key.matches("(patrol|reinforcement)_(zero|one|two|three)|node_(pac|radar|strike|coastal)");
+        boolean weight=key.matches("(patrol|reinforcement)_(zero|one|two|three)|node_(pac|radar|strike|coastal)|engage_creative");
         if(value==0&&!weight&&!key.endsWith("_rp")&&!key.endsWith("_cheques"))return false;
         if((weight||key.equals("live_limit")||key.equals("reserve")||key.equals("patrol_groups"))&&value!=Math.floor(value))return false;
         return !(key.equals("live_limit")&&value>24||key.equals("reserve")&&value>128||key.equals("patrol_groups")&&value>8);

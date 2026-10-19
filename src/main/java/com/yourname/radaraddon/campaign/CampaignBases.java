@@ -22,7 +22,7 @@ public final class CampaignBases {
     public static CampaignUnit emitter(ServerLevel l,BlockPos p){if(l.dimension()!=Level.OVERWORLD)return null;for(CampaignUnit u:CampaignSavedData.get(l).units.values())if(u.kind==CampaignKind.RADAR&&!u.retired&&BlockPos.containing(u.pos).equals(p))return u;return null;}
     public static void tick(ServerLevel l,CampaignSavedData d,CampaignNode n){
         if(n.placing){n.diagnostic="placement_interrupted";for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()&&u.alive()&&l.hasChunkAt(BlockPos.containing(u.pos))&&l.getBlockState(BlockPos.containing(u.pos)).isAir())CampaignCombat.damage(l,u,u.hp,null);n.placing=false;n.placed=true;d.setDirty();}
-        if(!n.placed&&!n.disabled&&CampaignRuntime.near(l,n.pos)<=d.config.get("base_distance"))place(l,d,n);
+        if(!n.placed&&!n.disabled&&nearFlat(l,n.pos)<=Math.max(PLACE_DISTANCE,d.config.get("base_distance")))place(l,d,n);
         for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()&&!u.retired){
             BlockPos root=BlockPos.containing(u.pos);
             if(n.placed&&l.hasChunkAt(root)&&u.alive()&&n.blocks.containsKey(root)&&state(u)!=null&&!l.getBlockState(root).is(state(u).getBlock()))CampaignCombat.damage(l,u,u.hp,null);
@@ -36,7 +36,7 @@ public final class CampaignBases {
         EmitterWatch.invalidate(l,BlockPos.containing(radar.pos));
         BlockPos radarRoot=BlockPos.containing(radar.pos);if(l.hasChunkAt(radarRoot)&&l.getBlockEntity(radarRoot) instanceof com.yourname.radaraddon.array.ArrayCoreEntity be){var a=be.pose();float yaw=net.minecraft.util.Mth.wrapDegrees((float)(-90-(l.getGameTime()*1.8)%360));be.configure(new com.yourname.radaraddon.array.ArrayPose(a.yaw(),a.pitch(),a.roll(),a.x(),a.y(),a.z(),a.width(),a.height(),yaw,15),true);}
         if(radar.radiating)for(ServerPlayer p:l.players()){
-            if(p.isSpectator()||p.isCreative()||CampaignIntel.playerShip(p)==0)continue;
+            if(CampaignIntel.exempt(d,p)||CampaignIntel.playerShip(p)==0)continue;
             boolean hostile=d.units.values().stream().anyMatch(u->u.node==n.id&&p.getUUID().equals(u.hostile));
             Vec3 pp=CampaignIntel.playerPos(p);CampaignRegion zone=CampaignRuntime.region(d,n);if(!hostile&&(zone==null||!zone.contains(pp.x,pp.z)))continue;
             if(CampaignIntel.enemySees(l,radar,p,FleetRound.PAC2.range)){
@@ -59,7 +59,7 @@ public final class CampaignBases {
                 double speed=velocity.lengthSqr();if(speed<1e-6)continue;double eta=radar.pos.subtract(pos).dot(velocity)/speed;if(eta<=0||eta>600||eta>=soonest||pos.add(velocity.scale(eta)).distanceToSqr(radar.pos)>600*600)continue;if(!CampaignCombat.canDetectMissile(l,radar,e))continue;incoming=e.getUUID();soonest=eta;
             }
             ServerPlayer p=radar.hostile==null?null:l.getServer().getPlayerList().getPlayer(radar.hostile);
-            if(incoming==null&&p!=null&&p.serverLevel()==l&&d.clock-radar.lastSeen<80&&CampaignIntel.armed(l,p)){Vec3 pos=CampaignIntel.playerPos(p);if(pos.y>l.getSeaLevel()+12)ship=CampaignIntel.playerShip(p);}
+            if(incoming==null&&p!=null&&p.serverLevel()==l&&d.clock-radar.lastSeen<80&&!CampaignIntel.exempt(d,p)){Vec3 pos=CampaignIntel.playerPos(p);if(pos.y>l.getSeaLevel()+12)ship=CampaignIntel.playerShip(p);}
             if(ship==0&&incoming==null)continue;
             Projectile arrow=FleetLaunch.create(l,kind==CampaignKind.PAC3?FleetRound.PAC3_MSE:FleetRound.PAC2);if(arrow==null)continue;
             arrow.getPersistentData().putLong("CampaignSource",launcher.contact);arrow.getPersistentData().putLong("target_ship",ship);if(incoming!=null)arrow.getPersistentData().putUUID("CampaignIntercept",incoming);
@@ -75,7 +75,7 @@ public final class CampaignBases {
     private static void coastal(ServerLevel l,CampaignSavedData d,CampaignNode n,CampaignUnit radar){
         if(!n.coastal()||!radar.radiating||radar.hostile==null||d.clock-radar.lastSeen>=80)return;
         ServerPlayer p=l.getServer().getPlayerList().getPlayer(radar.hostile);
-        if(p==null||p.serverLevel()!=l||!CampaignIntel.armed(l,p)||CampaignIntel.airborne(l,p))return;
+        if(p==null||p.serverLevel()!=l||CampaignIntel.exempt(d,p)||CampaignIntel.airborne(l,p))return;
         long ship=CampaignIntel.playerShip(p);if(ship==0)return;
         Vec3 pp=CampaignIntel.playerPos(p);double range=d.config.get("asm_range");
         for(CampaignUnit u:d.units.values()){
@@ -114,18 +114,52 @@ public final class CampaignBases {
     public static boolean authorized(ServerLevel l,Entity missile){CompoundTag t=new CompoundTag();missile.save(t);return authorized(l,t);}
     public static void confirmed(ServerLevel l,Entity missile){var d=CampaignSavedData.get(l);CampaignUnit u=CampaignRuntime.unit(l,missile.getPersistentData().getLong("CampaignSource"));if(u==null||u.pending.isEmpty()||!u.pending.hasUUID("UUID")||!u.pending.getUUID("UUID").equals(missile.getUUID()))return;
         u.ammo=Math.max(0,u.ammo-1);u.pending=new CompoundTag();u.restartAfter=d.clock+100;d.setDirty();}
+    /** 布置距离（水平）：飞机在节点上空高处也算到了；旧档 base_distance 更大时取大的。 */
+    static final double PLACE_DISTANCE=1000;
+    /** 地基最多往下填多深。 */
+    static final int FOUNDATION_DEPTH=8;
+    static double nearFlat(ServerLevel l,Vec3 p){double best=Double.POSITIVE_INFINITY;for(ServerPlayer pl:l.players())if(!pl.isSpectator()){Vec3 q=CampaignIntel.playerPos(pl);best=Math.min(best,Math.hypot(q.x-p.x,q.z-p.z));}return best;}
+    /** 场地上可以清掉的自然方块（树、草、雪、土石）；带方块实体或其他方块一律视为玩家的东西，不动。 */
+    static boolean clearable(BlockState s){
+        if(s.isAir())return true;if(s.hasBlockEntity())return false;if(s.canBeReplaced())return true;
+        return s.is(net.minecraft.tags.BlockTags.LOGS)||s.is(net.minecraft.tags.BlockTags.LEAVES)||s.is(net.minecraft.tags.BlockTags.DIRT)||s.is(net.minecraft.tags.BlockTags.SAND)
+            ||s.is(net.minecraft.tags.BlockTags.BASE_STONE_OVERWORLD)||s.is(net.minecraft.tags.BlockTags.SNOW)||s.is(net.minecraft.tags.BlockTags.ICE)||s.is(net.minecraft.tags.BlockTags.FLOWERS)
+            ||s.is(net.minecraft.tags.BlockTags.SAPLINGS)||s.is(net.minecraft.tags.BlockTags.TERRACOTTA)||s.is(Blocks.GRAVEL)||s.is(Blocks.CLAY)||s.is(Blocks.MOSS_BLOCK)||s.is(Blocks.COBBLESTONE)||s.is(Blocks.MOSSY_COBBLESTONE);
+    }
+    /** 真实地表：从无叶高度图往下穿过树干/树叶/草，落到地面上一格。 */
+    static int ground(ServerLevel l,int x,int z){
+        int y=l.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x,z);
+        while(y>l.getMinBuildHeight()+1){BlockState b=l.getBlockState(new BlockPos(x,y-1,z));
+            if(b.is(net.minecraft.tags.BlockTags.LOGS)||b.is(net.minecraft.tags.BlockTags.LEAVES)||(b.canBeReplaced()&&b.getFluidState().isEmpty()))y--;else break;}
+        return y;
+    }
     private static void place(ServerLevel l,CampaignSavedData d,CampaignNode n){
         if(CampaignTerrain.protectedArea(l,n.pos.x,n.pos.z)){n.diagnostic="player_site_conflict";return;}
-        LinkedHashMap<BlockPos,BlockState> writes=new LinkedHashMap<>();LinkedHashMap<BlockPos,UUID> ownership=new LinkedHashMap<>();
+        // Pass 1: real surface per component, chunk readiness and player blocks (never destroyed).
+        LinkedHashMap<CampaignUnit,BlockPos> roots=new LinkedHashMap<>();
         for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()&&u.alive()){
-            BlockPos root=BlockPos.containing(u.pos);BlockState state=state(u);if(state==null){n.diagnostic="missing_registered_component";return;}
-            // Validate the full model envelope before placing any component, including the radar trailer.
-            int radius=u.kind==CampaignKind.RADAR?8:6;
-            for(BlockPos p:BlockPos.betweenClosed(root.offset(-radius,0,-radius),root.offset(radius,9,radius))){
-                if(!l.hasChunkAt(p)){com.yourname.radaraddon.munition.terrain.AmmoChunkLeases.request(l,u.id,new net.minecraft.world.level.ChunkPos(p),com.yourname.radaraddon.munition.terrain.LeasePurpose.PREPARATION,3);n.diagnostic="site_chunks_not_ready";return;}
-                if(!l.getBlockState(p).canBeReplaced()){n.diagnostic="site_obstructed";return;}
-            }
-            for(int x=-3;x<=3;x++)for(int z=-3;z<=3;z++)if(!l.getBlockState(root.offset(x,-1,z)).isSolidRender(l,root.offset(x,-1,z))){n.diagnostic="site_ground_uneven";return;}
+            BlockState state=state(u);if(state==null){n.diagnostic="missing_registered_component";return;}
+            int radius=u.kind==CampaignKind.RADAR?8:6;BlockPos col=BlockPos.containing(u.pos);
+            for(int x=-radius;x<=radius+15;x+=16)for(int z=-radius;z<=radius+15;z+=16){BlockPos c=col.offset(Math.min(x,radius),0,Math.min(z,radius));
+                if(!l.hasChunkAt(c)){com.yourname.radaraddon.munition.terrain.AmmoChunkLeases.request(l,u.id,new net.minecraft.world.level.ChunkPos(c),com.yourname.radaraddon.munition.terrain.LeasePurpose.PREPARATION,3);n.diagnostic="site_chunks_not_ready";return;}}
+            BlockPos root=new BlockPos(col.getX(),ground(l,col.getX(),col.getZ()),col.getZ());
+            if(!l.getFluidState(root.below()).isEmpty()||!l.getFluidState(root).isEmpty()){n.diagnostic="site_water";return;}
+            for(BlockPos p:BlockPos.betweenClosed(root.offset(-radius,0,-radius),root.offset(radius,9,radius)))
+                if(!clearable(l.getBlockState(p))){n.diagnostic="site_obstructed@"+p.toShortString();return;}
+            roots.put(u,root);
+        }
+        // Pass 2: clear vegetation/terrain above the pads, lay a stone-brick foundation under each 7x7 pad, re-seat the units.
+        BlockState foundation=Blocks.STONE_BRICKS.defaultBlockState(),air=Blocks.AIR.defaultBlockState();
+        // All clearing first, then all foundations: one pad's clearing must not undercut a neighbour's foundation.
+        for(var e:roots.entrySet()){CampaignUnit u=e.getKey();BlockPos root=e.getValue();int radius=u.kind==CampaignKind.RADAR?8:6;
+            for(BlockPos p:BlockPos.betweenClosed(root.offset(-radius,0,-radius),root.offset(radius,9,radius)))if(!l.getBlockState(p).isAir())l.setBlock(p,air,2);}
+        for(var e:roots.entrySet()){CampaignUnit u=e.getKey();BlockPos root=e.getValue();
+            for(int x=-3;x<=3;x++)for(int z=-3;z<=3;z++)for(int dy=1;dy<=FOUNDATION_DEPTH;dy++){BlockPos f=root.offset(x,-dy,z);if(l.getBlockState(f).isSolidRender(l,f))break;l.setBlock(f,foundation,2);}
+            BlockPos old=BlockPos.containing(u.pos);
+            if(!old.equals(root)){if(u.kind==CampaignKind.RADAR)RadiatingEmitterIndex.remove(l,old);u.pos=new Vec3(root.getX(),root.getY(),root.getZ());}
+        }
+        LinkedHashMap<BlockPos,BlockState> writes=new LinkedHashMap<>();LinkedHashMap<BlockPos,UUID> ownership=new LinkedHashMap<>();
+        for(var e:roots.entrySet()){CampaignUnit u=e.getKey();BlockPos root=e.getValue();BlockState state=state(u);
             writes.put(root,state);ownership.put(root,u.id);
             if(state.getBlock() instanceof FleetLauncherBlock)for(BlockPos off:FleetStructure.cells(state))ownership.put(root.offset(off),u.id);
         }
