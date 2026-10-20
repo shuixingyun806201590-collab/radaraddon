@@ -1,0 +1,74 @@
+{
+  "status": "art_asset_contract_not_runtime_registration",
+  "rack_model": "radaraddon:custom/gua_jia_",
+  "rack_texture": "radaraddon:block/gua_jia_",
+  "baseline": "art/kh35u-model-20261020@13d863891aa4f662334ca3ca00789c4d61f75df9",
+  "block_anchor": [
+    0.5,
+    0,
+    0.5
+  ],
+  "center_y": 0.3215,
+  "body_radius": 0.216,
+  "rack_underside_y": 0.5625,
+  "body_to_rail_gap": 0.025,
+  "dorsal_fairing_to_rail_gap": 0.0085,
+  "contact_lug_overlap": 0.004,
+  "standalone_blender_to_minecraft_north": "(x,y,z) -> (0.5+y, center_y+z, 0.5+x)",
+  "mounted_glb_axes": "Minecraft X/Y/Z, origin is block corner; do not add another half-block translation",
+  "blockbench_units_per_block": 16,
+  "payload_length": 3.9,
+  "payload_nose_from_center": 1.96,
+  "payload_tail_from_center": 1.94,
+  "facings": {
+    "north": {
+      "nose_marker_block": [
+        0.5,
+        0.3215,
+        -1.46
+      ],
+      "forward": [
+        0,
+        0,
+        -1
+      ]
+    },
+    "east": {
+      "nose_marker_block": [
+        2.46,
+        0.3215,
+        0.5
+      ],
+      "forward": [
+        1,
+        0,
+        0
+      ]
+    },
+    "south": {
+      "nose_marker_block": [
+        0.5,
+        0.3215,
+        2.46
+      ],
+      "forward": [
+        0,
+        0,
+        1
+      ]
+    },
+    "west": {
+      "nose_marker_block": [
+        -1.46,
+        0.3215,
+        0.5
+      ],
+      "forward": [
+        -1,
+        0,
+        0
+      ]
+    }
+  },
+  "runtime_note": "Kh35U is not in FleetRound/FleetLauncherKind. These are proposed visual/launch anchors only. A future renderer must place the center-authored payload 1.96 units behind a nose-anchored entity to avoid a spawn jump. No runtime classes or weapon behavior changed."
+}

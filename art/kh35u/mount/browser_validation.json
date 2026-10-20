@@ -1,0 +1,54 @@
+{
+  "loaded": {
+    "asset": "loaded",
+    "meshes": 75,
+    "triangles": 1690
+  },
+  "empty": {
+    "asset": "empty",
+    "meshes": 21,
+    "triangles": 252
+  },
+  "payload": {
+    "asset": "payload",
+    "meshes": 54,
+    "triangles": 1438
+  },
+  "viewer_errors": [],
+  "kh35u_mounted": {
+    "format": "free",
+    "meshes": 75,
+    "groups": 7,
+    "textures": [
+      {
+        "name": "kh35u_atlas.png",
+        "uvWidth": 256,
+        "uvHeight": 256
+      },
+      {
+        "name": "gua_jia_.png",
+        "uvWidth": 64,
+        "uvHeight": 64
+      }
+    ],
+    "faces": 727
+  },
+  "mod_rack_empty": {
+    "format": "free",
+    "meshes": 21,
+    "groups": 1,
+    "textures": [
+      {
+        "name": "kh35u_atlas.png",
+        "uvWidth": 256,
+        "uvHeight": 256
+      },
+      {
+        "name": "gua_jia_.png",
+        "uvWidth": 64,
+        "uvHeight": 64
+      }
+    ],
+    "faces": 126
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "rack_source_elements": 21,
+  "rack_imported_meshes": 21,
+  "loaded_meshes": 75,
+  "loaded_triangles": 1690,
+  "rack_geometry_scale": 1,
+  "rack_texture_sha256": "f7b3d519ed487ea73a2da11a309c4359b5b4a6b9be1ccf4206bfb38be7161a91",
+  "rack_texture_byte_identical": true,
+  "surface_intersections_excluding_contact_lugs": [],
+  "intentional_contact_intersections": [
+    {
+      "payload": "Suspension_lug_0",
+      "rack": "rack_element_02",
+      "triangle_pairs": 4
+    },
+    {
+      "payload": "Suspension_lug_1",
+      "rack": "rack_element_02",
+      "triangle_pairs": 4
+    }
+  ],
+  "sampled_noncontact_vertex_clearance": 0.02399998903274536,
+  "four_facing_nose_anchor_check": true,
+  "uv_bounds": true,
+  "no_negative_scale": true,
+  "runtime_registration": "NOT_IMPLEMENTED",
+  "minecraft_runtime": "NOT_RUN"
+}

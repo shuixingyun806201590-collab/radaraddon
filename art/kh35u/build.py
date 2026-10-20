@@ -80,9 +80,9 @@ for sign in [-1,1]:box('Intake_side_lip_'+str(sign),(.464,sign*.102,-.247),(.045
 for k,x in enumerate([-1.28,-.83,.32,.88,1.47]):
  r=.217 if x<1.4 else .207
  lathe('Panel_seam_'+str(k),[(x,r,r),(x+.012,r,r)],4)
-for i,x in enumerate([-.96,.63]):
- box('Suspension_lug_'+str(i),(x,0,.255),(.105,.078,.045),4)
- box('Lug_slot_'+str(i),(x,-.040,.258),(.048,.003,.016),3)
+for i,x in enumerate([-.31,.25]):
+ box('Suspension_lug_'+str(i),(x,0,.238),(.105,.078,.014),4)
+ box('Lug_slot_'+str(i),(x,-.040,.237),(.048,.003,.006),3)
 # Four shallow access panels on sides, not fabricated mechanisms.
 for sign in [-1,1]:
  box('Access_panel_'+str(sign),(.52,sign*.215,-.025),(.29,.008,.12),5)

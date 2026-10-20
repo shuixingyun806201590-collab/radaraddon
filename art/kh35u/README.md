@@ -1,6 +1,24 @@
-# Kh-35U · 原创游戏外观模型
+# Kh-35U · 原模组挂架配套模型
 
-![模型多视图](previews/overview.jpg)
+![挂载组合](mount/previews/overview.jpg)
+
+本次补齐 radaraddon **原有挂架的空架与带弹组合**。挂架直接读取仓库 `gua_jia_.json` 的 21 个方块元素及原贴图，保留尺寸、旋转与 UV；没有重画一个近似挂架。Kh-35U 两个挂点已调整至原挂架下导轨位置。
+
+## 配套文件
+
+- `mount/kh35u_mounted.bbmodel`、`.blend`、`.glb`、`.obj/.mtl`：带弹组合，75 个网格、1,690 个三角面；Blockbench 与 GLB 已实际导入。
+- `mount/mod_rack_empty.bbmodel`、`.glb`、`.obj/.mtl`：同一原挂架的空载状态，21 个网格、252 个三角面。
+- `mount/gua_jia_.png`：原模组 64×64 贴图，逐字节保留；弹体继续使用独立 256×256 贴图。
+- `mount/mount_contract.json`：方块原点、挂载高度、四个朝向的模型坐标及后续渲染接入注意点。
+- `mount/source/`：本次使用的原挂架资源与坐标相关 Java 文件快照，仅作建模依据。
+
+组合 GLB 使用 Minecraft X/Y/Z，原点是方块角点；默认弹头朝北（-Z）。组合 Blockbench 使用每方块 16 单位，已包含半方块定位，导入后不要再次加偏移。弹身中心高度为 0.3215；原挂架导轨底面为 0.5625；弹身到导轨间隙 0.025，顶部浅整流条间隙 0.0085。两个接触挂点各有 0.004 的有意嵌入，几何检查没有检测到其他表面相交。四向变换与 `FleetLaunchGeometry` 的方向约定一致。
+
+**这是配套美术资产交付。仓库尚未注册 Kh-35U 对应的 FleetRound/FleetLauncherKind；本轮没有实现游戏渲染接入或进行 Minecraft 运行验证。** 组合文件是对位和编辑用通用 mesh，不能直接替换原版方块 JSON。
+
+生成顺序：`python make_texture.py` → `blender -b -t 6 -P build.py` → `blender -b -t 6 -P build_mount.py`。组合的几何、碰撞、贴图一致性检查见 `mount/mount_validation.json`，实际应用导入记录见 `mount/browser_validation.json`。原挂架包含共面交叠方块；摄影棚中关闭挂架投射阴影以避免 Cycles 自阴影黑三角，导出网格保持原样。
+
+## 弹体
 
 第一版为空射外观、展开翼面、灰白弹身与深灰头罩。为 radaraddon 制作的低多边形 / 少色像素贴图美术资产，全部网格从手工形状参数生成；未使用第三方模型网格。
 
@@ -10,7 +28,7 @@
 - `kh35u.blend`：Blender 4.3.2 源文件，含独立网格分组、贴图及摄影棚。`STUDIO_*` 对象只用于预览。
 - `kh35u.glb`：通用静态模型，贴图内嵌，已用 Three.js GLTFLoader 实际加载。
 - `kh35u.obj`、`kh35u.mtl`、`kh35u_atlas.png`：通用交换格式；三者放在同一目录。
-- 运行 `python serve.py`，打开 <http://localhost:8782/preview.html> 可旋转、缩放，切换五个视角、线框和自动转台。ZIP 已包含离线依赖；从 GitHub 单独下载源码时首次运行会下载固定版本的 Three.js。
+- 运行 `python serve.py`，打开 <http://localhost:8782/preview.html> 可切换挂载组合、原模组空挂架与弹体，以及五个视角、线框和自动转台。ZIP 已包含离线依赖；从 GitHub 单独下载源码时首次运行会下载固定版本的 Three.js。
 
 ## 资产规格
 

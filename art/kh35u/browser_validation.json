@@ -1,5 +1,6 @@
 {
   "viewer": {
+    "asset": "payload",
     "meshes": 54,
     "triangles": 1438
   },
