@@ -258,6 +258,7 @@ public final class MunitionAirburst {
         CompoundTag tag = munition.getPersistentData();
         if (tag.getBoolean(NBT_DETONATING)) return;
         tag.putBoolean(NBT_DETONATING, true);
+        com.yourname.radaraddon.fleet.FleetBurstDiag.gate(munition, munition.position(), "shot_down_airburst");
 
         ActiveMissileIndex.remove(sl, munition.getUUID());
         MissileChaseChunkSupport.notifyDestroyed(sl, munition.getId());

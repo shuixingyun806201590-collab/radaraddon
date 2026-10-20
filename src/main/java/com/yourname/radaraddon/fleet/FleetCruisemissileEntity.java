@@ -44,12 +44,12 @@ public class FleetCruisemissileEntity extends CruisemissiletansheEntity {
     }}
     @Override public void addAdditionalSaveData(CompoundTag n){super.addAdditionalSaveData(n);n.putInt("FleetFlightAge",flightAge());n.putInt("FleetDetached",detached());}
     @Override public void readAdditionalSaveData(CompoundTag n){super.readAdditionalSaveData(n);entityData.set(AGE,Math.max(0,n.getInt("FleetFlightAge")));entityData.set(DETACHED,n.getInt("FleetDetached")&3);}
-    @Override public void onHitEntity(EntityHitResult h){if(!com.yourname.radaraddon.BreadMissileVsSafety.skipLaunchHit(this,h))burst(h.getLocation());}
-    @Override public void onHitBlock(BlockHitResult h){if(!com.yourname.radaraddon.BreadMissileVsSafety.skipLaunchHit(this,h))burst(h.getLocation());}
+    @Override public void onHitEntity(EntityHitResult h){if(!com.yourname.radaraddon.BreadMissileVsSafety.skipLaunchHit(this,h))burst(h.getLocation());else if(tickCount>40)FleetBurstDiag.gate(this,h.getLocation(),"own_ship_hit_entity");}
+    @Override public void onHitBlock(BlockHitResult h){if(!com.yourname.radaraddon.BreadMissileVsSafety.skipLaunchHit(this,h))burst(h.getLocation());else if(tickCount>40)FleetBurstDiag.gate(this,h.getLocation(),"own_ship_hit_block");}
     private void burst(Vec3 hit){
      if(level().isClientSide)return;
      Vec3 p=com.yourname.radaraddon.destruction.BlastWorldPoint.worldOrNull(level(),hit);
-     if(p==null){discard();return;}
+     if(p==null){FleetBurstDiag.gate(this,hit,"no_world_point");discard();return;}
      if(round()==FleetRound.KH58){
       // #region agent log
       try{

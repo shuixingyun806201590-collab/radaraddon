@@ -28,14 +28,14 @@ public class BombexplodeProcedure {
 	public static void execute(LevelAccessor world, double x, double y, double z, Entity immediatesourceentity) {
 		if (immediatesourceentity == null)
 			return;
-		if (com.yourname.radaraddon.munition.runtime.MunitionRuntime.interceptImpact(immediatesourceentity, new Vec3(x,y,z))) return;
-		if (com.yourname.radaraddon.munitions.WeaponFxGate.skipForeign(immediatesourceentity)) return;
+		if (com.yourname.radaraddon.munition.runtime.MunitionRuntime.interceptImpact(immediatesourceentity, new Vec3(x,y,z))) {com.yourname.radaraddon.fleet.FleetBurstDiag.gate(immediatesourceentity,new Vec3(x,y,z),"munition_runtime");return;}
+		if (com.yourname.radaraddon.munitions.WeaponFxGate.skipForeign(immediatesourceentity)) {com.yourname.radaraddon.fleet.FleetBurstDiag.gate(immediatesourceentity,new Vec3(x,y,z),"foreign");return;}
 		if (immediatesourceentity.level().isClientSide())
 			return;
-		if (com.yourname.radaraddon.BombDropSafe.blockDetonation(immediatesourceentity))
-			return;
-		if (com.yourname.radaraddon.BreadMissileVsSafety.isOwnShipBlast(immediatesourceentity, new Vec3(x, y, z)))
-			return;
+		if (com.yourname.radaraddon.BombDropSafe.blockDetonation(immediatesourceentity)) {
+			com.yourname.radaraddon.fleet.FleetBurstDiag.gate(immediatesourceentity,new Vec3(x,y,z),"drop_fuse");return;}
+		if (com.yourname.radaraddon.BreadMissileVsSafety.isOwnShipBlast(immediatesourceentity, new Vec3(x, y, z))) {
+			com.yourname.radaraddon.fleet.FleetBurstDiag.gate(immediatesourceentity,new Vec3(x,y,z),"own_ship_blast");return;}
 		boolean heavy = immediatesourceentity instanceof com.yourname.radaraddon.bread.entity.BombtansheEntity;
 		var fleet = com.yourname.radaraddon.fleet.FleetRound.of(immediatesourceentity);
 		if(fleet!=null&&fleet!=com.yourname.radaraddon.fleet.FleetRound.KH58
@@ -43,7 +43,8 @@ public class BombexplodeProcedure {
 			com.yourname.radaraddon.fleet.NavalWarhead.explode(immediatesourceentity,new Vec3(x,y,z),fleet.power);return;
 		}
         float he = fleet != null ? fleet.power : heavy ? com.yourname.radaraddon.munitions.TaovHeBlast.HEAVY_BOMB_POWER : 20.0F;
-		if (!com.yourname.radaraddon.destruction.WeaponDestruction.beginTerminal(immediatesourceentity, new Vec3(x,y,z), he)) return;
+		if (!com.yourname.radaraddon.destruction.WeaponDestruction.beginTerminal(immediatesourceentity, new Vec3(x,y,z), he)) {com.yourname.radaraddon.fleet.FleetBurstDiag.gate(immediatesourceentity,new Vec3(x,y,z),"terminal_refused");return;}
+		com.yourname.radaraddon.fleet.FleetBurstDiag.detonated(immediatesourceentity, new Vec3(x, y, z), he);
 		com.yourname.radaraddon.munitions.WeaponSpectacle.from(world, x, y, z, immediatesourceentity);
 		com.yourname.radaraddon.munitions.AiCombatMass.onBurst(world, x, y, z, he, immediatesourceentity);
 		if (world instanceof Level _level && !_level.isClientSide())
