@@ -95,7 +95,7 @@ rt = rd("CampaignRuntime.java")
 cfg = rd("CampaignConfig.java")
 # 1. destroyed node -> contested site, zone shrinks
 check("CampaignFront.contest(l,d,n);return;}" in rt, "node destruction opens a stronghold")
-check("if(n.strike()||n.depot()||holdsNode(d,n.id)" in front, "no stronghold for strike zones / depots / twice")
+check("if(n.strike()||n.depot()||n.nuked||holdsNode(d,n.id)" in front, "no stronghold for strike zones / depots / twice")
 check("for(var hole:holes)if(Math.hypot(px-hole.x,pz-hole.z)<hole.y)return false;" in rd("CampaignRegion.java"), "server zone excludes stronghold holes (no enemy siting there)")
 check("if(n.depot()||CampaignFront.holdsNode(d,n.id))return;" in rt, "a contested/captured node is not rebuilt elsewhere")
 # 2. hold 2 h, quick test

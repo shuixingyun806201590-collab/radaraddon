@@ -17,7 +17,7 @@ public final class CampaignClient {
     private CampaignClient(){}
     public static void accept(CampaignSnapshotPacket p){
         var mc=Minecraft.getInstance();if(mc.level==null)return;CompoundTag n=p.data().copy();
-        if(n.getBoolean("cleared")){state=new CompoundTag();received=0;CampaignVisuals.clear();return;}if(n.getList("contacts",10).size()>256||n.getList("visible",10).size()>48||n.getList("regions",10).size()>4||n.getList("shots",10).size()>64||n.getList("nodes",10).size()>16||n.getList("sites",10).size()>64||n.getList("admin",10).size()>256)return;
+        if(n.getBoolean("cleared")){state=new CompoundTag();received=0;CampaignVisuals.clear();return;}if(n.getList("contacts",10).size()>256||n.getList("visible",10).size()>48||n.getList("regions",10).size()>4||n.getList("shots",10).size()>64||n.getList("nodes",10).size()>16||n.getList("sites",10).size()>64||n.getList("ruins",10).size()>32||n.getList("admin",10).size()>256)return;
         if(!n.getString("dimension").equals(mc.level.dimension().location().toString()))return;
         if(state.getString("dimension").equals(n.getString("dimension"))&&n.getLong("clock")<state.getLong("clock"))return;
         // A delta only applies on top of the full snapshot it was diffed against; after a dropped packet wait for the next full one (server resets on dimension change/respawn).
@@ -82,6 +82,14 @@ public final class CampaignClient {
                 for(int i=0;i<=segs;i++){double a=-Math.PI/2+f*2*Math.PI*i/segs;arc[2*i]=x+9*Math.cos(a);arc[2*i+1]=y+9*Math.sin(a);}c.ring(x,y,9,.8,.35f);c.stroke(arc,false,2,col,1f);}
             if(st==1&&s.getBoolean("engineer")&&(mc.level.getGameTime()/8)%2==0)c.bigRing(x,y,11,1.6,0xFF4A3A,1f);
         }
+        // 核污染区：灰色虚线圈，敌方不在其中重建、据点不能再占领。
+        List<double[]> fallout=new ArrayList<>();
+        for(Tag tag:state.getList("ruins",10)){
+            CompoundTag f=(CompoundTag)tag;double x=w*.5+(f.getDouble("x")/div-camX)*scale,y=h*.5+(f.getDouble("z")/div-camZ)*scale,rad=f.getDouble("r")/div*scale;
+            if(x+rad<0||x-rad>w||y+rad<0||y-rad>h)continue;int segs=Math.max(16,Math.min(96,(int)(rad/3)))&~1;
+            for(int i=0;i<segs;i+=2){double a0=2*Math.PI*i/segs,a1=2*Math.PI*(i+1)/segs;c.stroke(new double[]{x+rad*Math.cos(a0),y+rad*Math.sin(a0),x+rad*Math.cos(a1),y+rad*Math.sin(a1)},false,1.2,0x9AA39A,.85f);}
+            c.stroke(new double[]{x-4,y-4,x+4,y+4},false,1.4,0x9AA39A,1f);c.stroke(new double[]{x+4,y-4,x-4,y+4},false,1.4,0x9AA39A,1f);fallout.add(new double[]{x,y});
+        }
         long clock=state.getLong("clock")+(mc.level.getGameTime()-received);
         boolean admin=state.contains("admin");
         for(Tag tag:state.getList("contacts",10)){ // own radar picture for everyone; operators get the admin layer on top
@@ -91,6 +99,7 @@ public final class CampaignClient {
             double[] blip={x,y-r,x+r,y,x,y+r,x-r,y};c.fill(blip,0xFF7864,(age<=60?.45f:.12f)*a);c.stroke(blip,true,1,0xFF7864,a);
         }
         c.end();
+        for(double[] f:fallout)g.drawCenteredString(mc.font,"核污染",(int)f[0],(int)f[1]+7,0xff9aa39a);
         if(admin){
             g.drawString(mc.font,"管理员视图：显示全部敌方虚拟单位（已刷成 VS 载具的不再标）",6,6,0xffff9ad5,true);
             for(Tag tag:state.getList("admin",10)){

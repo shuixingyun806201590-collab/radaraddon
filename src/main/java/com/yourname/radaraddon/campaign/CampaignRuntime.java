@@ -129,7 +129,7 @@ public final class CampaignRuntime {
         n.pos=site;n.seatFails=0;n.seatRetryAt=0;n.diagnostic="已换址（"+why+"）";n.lockShip=0;n.lockSince=-1;d.setDirty();
     }
     private static boolean usable(ServerLevel l,CampaignSavedData d,CampaignNode n,double x,double z){
-        if(n.zone<0||n.zone>=d.regions.size()||!d.regions.get(n.zone).contains(x,z)||CampaignTerrain.protectedArea(l,x,z)||StrikeZoneOps.blocked(l,x,z)||!StrikeZoneOps.isLand(l,x,z)||!CampaignTerrain.dry(l,x,z))return false;
+        if(n.zone<0||n.zone>=d.regions.size()||!d.regions.get(n.zone).contains(x,z)||CampaignNuke.ruined(d,x,z)||CampaignTerrain.protectedArea(l,x,z)||StrikeZoneOps.blocked(l,x,z)||!StrikeZoneOps.isLand(l,x,z)||!CampaignTerrain.dry(l,x,z))return false;
         if(d.nodes.values().stream().anyMatch(o->o.id!=n.id&&Math.hypot(o.pos.x-x,o.pos.z-z)<600))return false;
         return !n.coastal()||CampaignTerrain.nearSea(l,x,z);
     }
@@ -174,7 +174,7 @@ public final class CampaignRuntime {
         double cx=(f%2==0?-1:1)*10000,cz=(f<2?-1:1)*10000;
         for(int attempt=0;attempt<8;attempt++){
             double a=r.nextDouble()*Math.PI*2,rad=1800+r.nextDouble()*2200,x=cx+Math.cos(a)*rad,z=cz+Math.sin(a)*rad;
-            if(CampaignTerrain.protectedArea(l,x,z)||!d.regions.get(f).contains(x,z)||StrikeZoneOps.blocked(l,x,z)||!StrikeZoneOps.isLand(l,x,z))continue;
+            if(CampaignTerrain.protectedArea(l,x,z)||!d.regions.get(f).contains(x,z)||StrikeZoneOps.blocked(l,x,z)||!StrikeZoneOps.isLand(l,x,z)||CampaignNuke.ruined(d,x,z))continue;
             if(l.players().stream().anyMatch(p->{Vec3 pp=CampaignIntel.playerPos(p);return Math.hypot(pp.x-x,pp.z-z)<2500;}))continue;
             if(d.nodes.values().stream().anyMatch(n->n.id!=self&&Math.hypot(n.pos.x-x,n.pos.z-z)<2200))continue;
             if(!CampaignTerrain.dry(l,x,z))continue; // marsh/shallows counted as land and left nodes stuck on site_water
@@ -323,6 +323,7 @@ public final class CampaignRuntime {
         long wait=d.config.ticks("component_recovery");
         for(CampaignUnit u:new ArrayList<>(d.units.values())){
             if(u.node!=n.id||u.kind.mobile()||u.retired||u.alive()||u.kind==CampaignKind.RADAR)continue;
+            if(n.nuked||CampaignNuke.ruined(d,u.pos.x,u.pos.z))continue; // fallout: nothing is repaired there
             if(d.clock-u.lastHit<wait||n.blocks.containsValue(u.id))continue; // lastHit = the killing blow; wreck blocks still in an unloaded chunk wait
             u.retired=true;u.pending=new net.minecraft.nbt.CompoundTag();
             CampaignUnit fresh=newUnit(d,n,u.kind,u.pos);fresh.skill=u.skill;
@@ -356,7 +357,7 @@ public final class CampaignRuntime {
     static void reset(ServerLevel l,CampaignSavedData d,CampaignNode n,int zone,Vec3 site,String type){
         for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()){u.retired=true;u.pending=new net.minecraft.nbt.CompoundTag();}
         StrikeZoneOps.endCampaignZone(l,n.id);
-        n.zone=zone;n.pos=site;n.type=type;n.strikeHostile=null;n.strikeSeen=-1;n.diagnostic="";n.lockShip=0;n.lockSince=-1;n.seatFails=0;n.seatRetryAt=0;
+        n.zone=zone;n.pos=site;n.type=type;n.nuked=false;n.strikeHostile=null;n.strikeSeen=-1;n.diagnostic="";n.lockShip=0;n.lockSince=-1;n.seatFails=0;n.seatRetryAt=0;
         n.disabled=false;d.setDirty();n.reserve=(int)d.config.get("reserve");n.placed=false;n.placing=false;n.nextRestock=0;createComponents(l,d,n);n.nextPatrol=d.clock+d.config.ticks("patrol_min");
     }
     /** 补员周期：12000 tick，同控制区每个存活打击节点按 strike_restock 加速，下限 3000。 */

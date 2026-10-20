@@ -30,7 +30,7 @@ public final class CampaignFront {
 
     /** 节点刚被摧毁：原址变成争夺中的据点，控制区收缩。打击节点/工兵补给点不产生据点。 */
     public static void contest(ServerLevel l,CampaignSavedData d,CampaignNode n){
-        if(n.strike()||n.depot()||holdsNode(d,n.id)||n.zone<0||n.zone>=d.regions.size())return;
+        if(n.strike()||n.depot()||n.nuked||holdsNode(d,n.id)||n.zone<0||n.zone>=d.regions.size()||CampaignNuke.ruined(d,n.pos.x,n.pos.z))return; // a nuked spot cannot be captured
         CampaignSite s=new CampaignSite();s.id=d.nextSite++;s.node=n.id;s.zone=n.zone;s.nodeType=n.type;s.pos=n.pos;s.state=CampaignSite.CONTESTED;
         s.createdAt=d.clock;s.changedAt=d.clock;s.fromRadius=0;s.radius=CampaignSite.CONTESTED_R;s.need=d.config.ticks("capture_hold");s.lastHeld=d.clock;
         s.nextWave=d.clock+d.config.ticks("capture_wave");d.sites.add(s);d.setDirty();updateHoles(d);
@@ -127,6 +127,8 @@ public final class CampaignFront {
         return true;
     }
     private static void recall(CampaignSavedData d,int group){if(group==0)return;for(CampaignUnit u:d.units.values())if(u.group==group&&u.task.equals("RAID"))u.task="RETURN";}
+    /** 核弹命中的据点：直接关闭（控制区洞收回、在空的轰炸机返航、工兵撤回），之后该处是核污染区，不会再开据点。 */
+    static void destroyByNuke(CampaignSavedData d,CampaignSite s){recall(d,s.waveGroup);s.waveGroup=0;if(s.engineer!=null){CampaignUnit e=d.units.get(s.engineer);if(e!=null&&e.alive())e.task="RETURN";}close(d,s);}
     private static void close(CampaignSavedData d,CampaignSite s){s.state=CampaignSite.CLOSING;s.animateTo(0,d.clock);s.engineer=null;s.landing=0;d.setDirty();}
 
     // ---------------- 占领后：工兵补给点与夺回 ----------------
@@ -177,7 +179,7 @@ public final class CampaignFront {
         CampaignNode n=d.nodes.get(s.node);
         if(n!=null&&n.disabled&&!n.blocks.isEmpty())return; // the wreck is still being cleared (CampaignBases.destroy leases its chunk): next second
         close(d,s);engineer.task="RETURN";
-        if(n!=null&&n.disabled)CampaignRuntime.reset(l,d,n,s.zone,s.pos,s.nodeType);
+        if(n!=null&&n.disabled&&!n.nuked&&!CampaignNuke.ruined(d,s.pos.x,s.pos.z))CampaignRuntime.reset(l,d,n,s.zone,s.pos,s.nodeType);
         all(l,"§c[战役] 敌方工兵夺回了据点 #"+s.id+"，"+typeName(s.nodeType)+"节点在原址重建，"+(s.zone+1)+" 区控制范围恢复。");
         RadarAddonMod.LOGGER.info("Campaign site {} retaken; node {} rebuilt",s.id,s.node);
     }

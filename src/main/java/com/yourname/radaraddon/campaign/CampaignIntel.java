@@ -123,6 +123,8 @@ public final class CampaignIntel {
             a.putLong("landNeed",s.fast?CampaignFront.FAST_LANDING:CampaignFront.LANDING);
             CampaignNode depot=d.nodes.get(CampaignFront.depotId(s.zone));a.putBoolean("depot",depot!=null&&!depot.disabled);a.putLong("depotDue",d.depotDue[s.zone]>0?Math.max(0,d.depotDue[s.zone]-d.clock):-1);front.add(a);}
         data.put("sites",front);data.putDouble("captureRadius",d.config.get("capture_radius"));
+        // 核污染区（CampaignNuke）：公开信息，地图上画灰色虚线圈。
+        ListTag fallout=new ListTag();for(var r:d.ruins){CompoundTag a=new CompoundTag();a.putDouble("x",r.x);a.putDouble("z",r.z);a.putDouble("r",r.y);fallout.add(a);}data.put("ruins",fallout);
         data.putDouble("pacRange",d.config.get("threat_pac"));data.putDouble("asmRange",d.config.get("asm_range"));
         if(admin){ListTag all=new ListTag();for(CampaignUnit u:d.units.values()){if(all.size()>=256)break;if(!u.alive()||u.retired||!u.kind.mobile()||u.live())continue;   // fixed components: the node icon stands in
             

@@ -99,6 +99,13 @@ public final class TaovNukeStrike {
 		Vec3 at = new Vec3(x, y, z);
 		ServerPlayer actor = actorOf(sl, bomb, at);
 		String actorTeam = playerDataKey(actor);
+		// Campaign nodes are blocks and virtual units: the nuke's TAOV settlement below never touched them (user 10-20).
+		try {
+			java.util.UUID owner = actor != null ? actor.getUUID() : com.yourname.radaraddon.campaign.CampaignCombat.owner(bomb);
+			com.yourname.radaraddon.campaign.CampaignNuke.strike(sl, event, at, owner, TaovHeBlast.aiNukeScale(bomb));
+		} catch (Throwable t) {
+			com.yourname.radaraddon.RadarAddonMod.LOGGER.error("[radaraddon/nuke] campaign strike failed", t);
+		}
 
 		try {
 			Object battle = battleContaining(sl, at);
