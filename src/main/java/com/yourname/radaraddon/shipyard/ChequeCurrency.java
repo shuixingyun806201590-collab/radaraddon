@@ -36,7 +36,7 @@ public final class ChequeCurrency {
     /** 付款不足时的提示。 */
     public static String shortfall(PlayerYardProfile account, ServerPlayer player, int amount) {
         return "§c支票不足（需要 " + amount + "，货款余额 " + Math.max(0, account.pendingBalance)
-                + " + 背包 " + balanceInInventory(player.getInventory()) + "）";
+                + " + 背包 " + balanceInInventory(player.getInventory()) + "）。背包装不下时用 /myship deposit 分次把支票存进货款余额";
     }
 
     public static Item chequeItem() {
@@ -68,6 +68,21 @@ public final class ChequeCurrency {
             else if (st.is(stack)) total += st.getCount() * ShipYardConfig.STACK_TO_CHEQUE;
         }
         return total;
+    }
+
+    /** 背包主栏还能装下多少点支票（空格按整组 stack 算）。 */
+    public static long roomInInventory(Inventory inv) {
+        Item cheque = chequeItem();
+        Item stack = stackItem();
+        if (!itemsPresent()) return 0;
+        long room = 0;
+        for (int i = 0; i < inv.items.size(); i++) {
+            ItemStack st = inv.items.get(i);
+            if (st.isEmpty()) room += 64L * ShipYardConfig.STACK_TO_CHEQUE;
+            else if (st.is(stack)) room += (long) Math.max(0, st.getMaxStackSize() - st.getCount()) * ShipYardConfig.STACK_TO_CHEQUE;
+            else if (st.is(cheque)) room += Math.max(0, st.getMaxStackSize() - st.getCount());
+        }
+        return room;
     }
 
     public static boolean tryTake(ServerPlayer player, int amount) {
