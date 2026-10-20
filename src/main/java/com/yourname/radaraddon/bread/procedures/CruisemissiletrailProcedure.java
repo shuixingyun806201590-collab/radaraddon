@@ -30,6 +30,7 @@ public class CruisemissiletrailProcedure {
 	public static void execute(LevelAccessor world, double x, double y, double z, Entity immediatesourceentity) {
 		if (immediatesourceentity == null)
 			return;
+		int motorTicks = BombDropSafe.cruiseMotorTicks(immediatesourceentity);
 		double dis = 0;
 		double dis_x = 0;
 		double dis_y = 0;
@@ -61,7 +62,7 @@ public class CruisemissiletrailProcedure {
 		}
 
 		// 吊舱 MITL：只跟光斑/手动，跳过坐标锁
-		if (immediatesourceentity.getPersistentData().getDouble("fadongji") >= BombDropSafe.CRUISE_MOTOR_TICKS
+		if (immediatesourceentity.getPersistentData().getDouble("fadongji") >= motorTicks
 				&& LaserSpotGuidance.tryMitlGuide(world, immediatesourceentity, 5.0, CombatRangeConfig.CRUISE_MITL_TURN)) {
 			immediatesourceentity.setNoGravity(!com.yourname.radaraddon.munition.MissileBurnout.wantsGravity(immediatesourceentity));
 			MunitionFlightBudget.rememberLaunch(immediatesourceentity);
@@ -78,7 +79,7 @@ public class CruisemissiletrailProcedure {
 			dis_z = immediatesourceentity.getPersistentData().getDouble("target_z") - immediatesourceentity.getZ();
 			dis = Math.sqrt(Math.pow(dis_x, 2) + Math.pow(dis_y, 2) + Math.pow(dis_z, 2));
 			angle = Math.toDegrees(Math.acos((dis_x * immediatesourceentity.getDeltaMovement().x() + dis_y * immediatesourceentity.getDeltaMovement().y() + dis_z * immediatesourceentity.getDeltaMovement().z()) / (dis * velocity)));
-			if (immediatesourceentity.getPersistentData().getDouble("fadongji") == BombDropSafe.CRUISE_MOTOR_TICKS) {
+			if (immediatesourceentity.getPersistentData().getDouble("fadongji") == motorTicks) {
 				if (world instanceof Level _level) {
 					if (!_level.isClientSide()) {
 						_level.playSound(null, BlockPos.containing(x, y, z), ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation("radaraddon:missile_launcher")), SoundSource.NEUTRAL, 2, 1);
@@ -87,7 +88,7 @@ public class CruisemissiletrailProcedure {
 					}
 				}
 			}
-			if (immediatesourceentity.getPersistentData().getDouble("fadongji") >= BombDropSafe.CRUISE_MOTOR_TICKS) {
+			if (immediatesourceentity.getPersistentData().getDouble("fadongji") >= motorTicks) {
 				immediatesourceentity.setNoGravity(!com.yourname.radaraddon.munition.MissileBurnout.wantsGravity(immediatesourceentity));
 			}
 			if (com.yourname.radaraddon.fleet.FleetRound.of(immediatesourceentity) == null && com.yourname.radaraddon.munition.MissileBurnout.showExhaust(immediatesourceentity)) {
@@ -102,8 +103,8 @@ public class CruisemissiletrailProcedure {
 							"particle radaraddon:newsmoke_2 ~ ~ ~ 0.3 0.3 0.3 0.1 1 force");
 			}
 			if (!com.yourname.radaraddon.guidance.GuidanceAuthority.shouldSkipBreadHoming(immediatesourceentity)
-					&& immediatesourceentity.getPersistentData().getDouble("fadongji") > BombDropSafe.CRUISE_MOTOR_TICKS
-					&& angle <= 180 && angle != 0) {
+					&& immediatesourceentity.getPersistentData().getDouble("fadongji") >= motorTicks
+					&& Double.isFinite(angle) && angle <= 180) {
 				double horiz = Math.sqrt(Math.pow(dis_x, 2) + Math.pow(dis_z, 2));
 				double turnFar = Math.min(2700 / angle, CombatRangeConfig.CRUISE_TURN_FAR);
 				double turnNear = Math.min(1800 / angle, CombatRangeConfig.CRUISE_TURN_NEAR);

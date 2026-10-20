@@ -79,7 +79,12 @@ public final class BombDropSafe {
         if (com.yourname.radaraddon.fleet.FleetRound.of(e) != null) return false;
         String n = e.getClass().getName().toLowerCase();
         if (!n.contains("cruise")) return false;
-        return e.tickCount < (hasAim(e) ? CRUISE_MOTOR_TICKS_LOCKED : CRUISE_MOTOR_TICKS);
+        return e.tickCount < cruiseMotorTicks(e);
+    }
+
+    /** Shared by the release gate and the cruise procedure's motor/coordinate guidance gates. */
+    public static int cruiseMotorTicks(Entity e) {
+        return e != null && hasAim(e) ? CRUISE_MOTOR_TICKS_LOCKED : CRUISE_MOTOR_TICKS;
     }
 
     /** 弹上已有目标：舰船锁或坐标。 */
@@ -94,7 +99,10 @@ public final class BombDropSafe {
     }
 
     public static boolean inTip(Entity e) {
-        return isDropTagged(e) && e.tickCount <= TIP_TICKS;
+        if (!isDropTagged(e) || e.tickCount > TIP_TICKS) return false;
+        // Powered cruise already receives gravity/lift in the flight kernel.
+        // The drop animator must not re-enable vanilla gravity or overwrite its attitude at tick END.
+        return !e.getClass().getName().toLowerCase().contains("cruise") || beforeCruiseMotor(e);
     }
 
     public static int fuseTicks(Entity e) {

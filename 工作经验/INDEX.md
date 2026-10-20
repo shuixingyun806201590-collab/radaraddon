@@ -3,6 +3,7 @@
 历史≠已修；[模板](../docs/ai/templates/lesson.md)、[技术卡](tech/INDEX.md)。
 
 ## 高频定位
+- `cruisemissileblock 穿模 航迹弦 点火16/40 重力` → [巡航接触/点火](lessons/cruise-sweep-ignition.md)；生产入口反例已验，实机待验。
 - 战役身份/增援/出弹 → [收据](lessons/campaign-identity.md)；岸舰/RWR → [链路](lessons/campaign-asm-chain.md)。
 - `阵面朝向 收放卡住 BB动画 倾斜拼接 紫黑缺材质` → [可动阵面](lessons/fixed-array-modeling.md)；游戏待验。
 - `ECS 天线 余迹` → [观测授权](lessons/ecs-observation-authority.md)；游戏待验。

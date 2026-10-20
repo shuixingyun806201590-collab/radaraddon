@@ -81,7 +81,12 @@ public class CruisemissiletansheEntity extends AbstractArrow implements ItemSupp
 
 	@Override
 	public void tick() {
+		boolean conventional = getClass() == CruisemissiletansheEntity.class && !level().isClientSide();
+		var from = conventional ? com.yourname.radaraddon.flight.MunitionKinematics.worldPos(this) : null;
+		var incident = conventional ? com.yourname.radaraddon.flight.MunitionKinematics.worldDelta(this) : null;
 		super.tick();
+		if (!isAlive()) return;
+		if (conventional && com.yourname.radaraddon.guidance.CruiseMissileContact.afterMove(this, from, incident)) return;
 		com.yourname.radaraddon.bread.BombFallAudio.tick(this);
 		CruisemissiletrailProcedure.execute(this.level(), this.getX(), this.getY(), this.getZ(), this);
 		if (this.inGround) {

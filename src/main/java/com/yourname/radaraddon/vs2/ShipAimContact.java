@@ -74,7 +74,9 @@ public final class ShipAimContact {
         double sane = Math.max(16.0, velocity.length() * 4.0 + 4.0);
         if (previous.distanceToSqr(current) > sane * sane) previous = current;
         Vec3 next = current.add(velocity);
-        return raycast(level, shipId, previous, next);
+        // Two real segments, not a chord cutting across a turn at current.
+        ShipAimContact traveled = raycast(level, shipId, previous, current);
+        return traveled != null ? traveled : raycast(level, shipId, current, next);
     }
 
     public static boolean placeAtDirectContact(ServerLevel level, Entity missile, long shipId) {
@@ -101,7 +103,8 @@ public final class ShipAimContact {
         Vec3 next = now.add(vel);
         double sane = Math.max(16.0, vel.length() * 4.0 + 4.0);
         if (old.distanceToSqr(now) > sane * sane) old = now;
-        return closestOnSegment(old, next, aim).distanceToSqr(aim) <= radius * radius;
+        return closestOnSegment(old, now, aim).distanceToSqr(aim) <= radius * radius
+                || closestOnSegment(now, next, aim).distanceToSqr(aim) <= radius * radius;
     }
 
     public static boolean isArmorPiercing(Entity missile) {

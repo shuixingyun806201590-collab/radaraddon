@@ -127,6 +127,14 @@ public final class MissileFlightProfiles {
                     FlightAeroCoeff.balance(0.050, 4.0), FlightAeroCoeff.GROUND_INDUCED);
         }
         if (cruise) {
+            // Conventional rack cruise only. Fleet profiles return above; nuclear cruise keeps its envelope.
+            if (className.endsWith(".cruisemissiletansheentity") || className.equals("cruisemissiletansheentity")) {
+                return p(6.0, 0.035, 3.2, 1.15,
+                        65.0, false, false,
+                        80, 1000, 1.25, 0.9995, 0.994, 0.012,
+                        90.0, 117.0, 1.7,
+                        FlightAeroCoeff.balance(0.035, 3.2), 0.009);
+            }
             return p(6.0, 0.035, 3.2, 1.15,
                     45.0, false, false,
                     80, 1000, 1.25, 0.9995, 0.994, 0.012,
