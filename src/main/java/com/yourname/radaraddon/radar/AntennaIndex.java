@@ -162,22 +162,25 @@ public final class AntennaIndex {
     }
 
     /**
-     * 未绑定：仅同舰（或双方地面）船坞 48 格就近。跨船绝不自动绑。
-     * 他舰独占碟跳过。
+     * 未绑定：仅同舰 96 船坞格（或双方地面 48 格）就近。跨船绝不自动绑。
+     * 别的控制台独占的碟跳过；搜索控制台不自动拿只给火控用的碟。
      */
     @Nullable
     public static RadarAntennaBlockEntity findForRadar(Level level, BlockPos radarPos, long shipId) {
         if (level == null || radarPos == null) return null;
         Map<BlockPos, Entry> map = BY_DIM.getOrDefault(level.dimension(), Collections.emptyMap());
         if (map.isEmpty()) return null;
-        // 同舰就近：大船 CIC 到桅杆常超过 48 船坞格
-        double best = 96.0 * 96.0;
+        // 同舰就近：大船 CIC 到桅杆常超过 48 船坞格。地面不认 96，免得自动用上隔壁别人的碟。
+        double r = shipId != 0L ? 96.0 : MAX_BIND_BLOCKS;
+        double best = r * r;
+        boolean searchConsole = isSearchConsole(existingBlockEntity(level, radarPos));
         BlockPos found = null;
         for (Entry e : map.values()) {
             if (e.shipId() != shipId) continue;
             RadarAntennaBlockEntity ant = getIfPresent(level, e.pos());
             if (ant == null) continue;
             if (ant.isExclusive() && !ant.isOwner(radarPos)) continue;
+            if (searchConsole && fireControlOnly(level, ant, radarPos)) continue;
             double d = e.pos().distSqr(radarPos);
             if (d < best) {
                 best = d;
@@ -188,7 +191,8 @@ public final class AntennaIndex {
     }
 
     /**
-     * 有绑用绑（≤10km 世界距 + IFF）。同舰碟丢失才回退就近；跨船/远程断链保持 LOST。
+     * 有绑用绑（≤10km 世界距 + IFF + 碟上登记了本控制台）。同舰碟丢失才回退就近；跨船/远程断链保持 LOST。
+     * 碟上没登记（蓝图复制出来的控制台、存船放出后坐标对不上）不算绑定，不能驱动原船的碟。
      */
     @Nullable
     public static RadarAntennaBlockEntity findAssignedOrAuto(Level level, BlockPos radarPos,
@@ -198,6 +202,7 @@ public final class AntennaIndex {
             RadarAntennaBlockEntity ant = getIfPresent(level, bound);
             if (ant != null && inBindRange(level, radarPos, bound)
                     && !(ant.isExclusive() && !ant.isOwner(radarPos))
+                    && registered(level, ant, radarPos)
                     && iffOk(level, radarPos, bound)) {
                 return ant;
             }
@@ -207,6 +212,28 @@ public final class AntennaIndex {
             return null;
         }
         return findForRadar(level, radarPos, shipId);
+    }
+
+    /** 碟上是否登记了这台控制台（独占或共享）。客户端碟数据可能没同步，只在服务端判。 */
+    private static boolean registered(Level level, RadarAntennaBlockEntity ant, BlockPos console) {
+        if (!(level instanceof ServerLevel)) return true;
+        return ant.isOwner(console) || ant.isShareUser(console);
+    }
+
+    private static boolean isSearchConsole(@Nullable BlockEntity be) {
+        return AntennaBindOps.kindOf(be) == AntennaBindOps.Kind.SEARCH;
+    }
+
+    /** 碟上登记的控制台全是火控（独占 FC 已由独占规则挡掉）。区块没加载的用户不算火控。 */
+    private static boolean fireControlOnly(Level level, RadarAntennaBlockEntity ant, BlockPos self) {
+        List<BlockPos> users = ant.linkConsoles();
+        boolean any = false;
+        for (BlockPos p : users) {
+            if (p.equals(self)) return false;
+            if (!(existingBlockEntity(level, p) instanceof TrackingRadarBlockEntity)) return false;
+            any = true;
+        }
+        return any;
     }
 
     /** 绑定目标是否本舰（或双方地面且船坞 48 格内）。他舰远程丢失不走这条。 */

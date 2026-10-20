@@ -92,6 +92,9 @@ public class RadarAntennaBlockEntity extends MechanicalBearingBlockEntity {
     private BlockPos exclOwner;
     private AntennaBindOps.Kind exclKind = AntennaBindOps.Kind.SEARCH;
     private final List<BlockPos> softUsers = new ArrayList<>();
+    /** 上次查过重名的呼号；变了才立刻再查，否则 100 tick 一次。 */
+    @Nullable
+    private String callsignChecked;
 
     public RadarAntennaBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
@@ -461,18 +464,24 @@ public class RadarAntennaBlockEntity extends MechanicalBearingBlockEntity {
         if (level != null) {
             for (BlockPos p : prev) {
                 if (p.equals(console)) continue;
-                BlockEntity be = level.getBlockEntity(p);
-                if (be instanceof SearchRadarBlockEntity s && p.equals(s.getBoundAntennaPos())) {
+                // 只读已加载区块；没加载的控制台回来后由 findForConsole 的登记检查判成未绑
+                BlockEntity be = com.yourname.radaraddon.world.ExistingBlockEntities.get(level, p);
+                if (be instanceof MissileWarningBlockEntity e && worldPosition.equals(e.getBoundAntennaPos())) {
+                    e.setAntennaBind(null, false);
+                    if (!level.isClientSide) {
+                        level.sendBlockUpdated(p, be.getBlockState(), be.getBlockState(), 3);
+                    }
+                } else if (be instanceof SearchRadarBlockEntity s && worldPosition.equals(s.getBoundAntennaPos())) {
                     s.setAntennaBind(null, false);
                     if (!level.isClientSide) {
                         level.sendBlockUpdated(p, be.getBlockState(), be.getBlockState(), 3);
                     }
-                } else if (be instanceof TrackingRadarBlockEntity t && p.equals(t.getBoundAntennaPos())) {
+                } else if (be instanceof TrackingRadarBlockEntity t && worldPosition.equals(t.getBoundAntennaPos())) {
                     t.setAntennaBind(null, false);
                     if (!level.isClientSide) {
                         level.sendBlockUpdated(p, be.getBlockState(), be.getBlockState(), 3);
                     }
-                } else if (be instanceof AirborneRadarBlockEntity a && p.equals(a.getBoundAntennaPos())) {
+                } else if (be instanceof AirborneRadarBlockEntity a && worldPosition.equals(a.getBoundAntennaPos())) {
                     a.setAntennaBind(null, false);
                     if (!level.isClientSide) {
                         level.sendBlockUpdated(p, be.getBlockState(), be.getBlockState(), 3);
@@ -483,6 +492,44 @@ public class RadarAntennaBlockEntity extends MechanicalBearingBlockEntity {
         setChanged();
         if (level != null && !level.isClientSide) sendData();
         return true;
+    }
+
+    /**
+     * 自愈：独占主人 / 共享用户所在区块已加载，但那里不是绑回本碟的控制台（拆了、存船放出后坐标变了、
+     * VS 重组/分裂、重启丢了 PENDING_UNBIND）就去掉。区块没加载的不动。
+     */
+    public void dropStaleClaims() {
+        if (level == null || level.isClientSide || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) return;
+        boolean changed = false;
+        if (exclOwner != null && staleClaim(exclOwner)) {
+            exclOwner = null;
+            changed = true;
+        }
+        Iterator<BlockPos> it = softUsers.iterator();
+        while (it.hasNext()) {
+            if (staleClaim(it.next())) {
+                it.remove();
+                changed = true;
+            }
+        }
+        if (changed) {
+            setChanged();
+            sendData();
+        }
+    }
+
+    private boolean staleClaim(BlockPos console) {
+        if (level == null || console == null) return false;
+        if (!(level.getChunkSource().getChunkNow(console.getX() >> 4, console.getZ() >> 4)
+                instanceof net.minecraft.world.level.chunk.LevelChunk)) {
+            return false;
+        }
+        BlockEntity be = com.yourname.radaraddon.world.ExistingBlockEntities.get(level, console);
+        // 方块还在、BE 暂时没挂上（区块刚载入）不算失效
+        if (be == null) {
+            return !com.yourname.radaraddon.world.ExistingBlockEntities.blockState(level, console).hasBlockEntity();
+        }
+        return !worldPosition.equals(AntennaBindOps.boundOf(be));
     }
 
     public void unbindConsole(BlockPos console) {
@@ -834,15 +881,24 @@ public class RadarAntennaBlockEntity extends MechanicalBearingBlockEntity {
             }
         }
         if (!level.isClientSide) {
+            // 查重名是全维度遍历：呼号变了立刻查，否则 100 tick 一次（按坐标错开）
             boolean empty = dishCallsign == null || dishCallsign.isEmpty();
-            if (empty || AntennaIndex.callsignTaken(level, effectiveCallsign(), worldPosition)) {
-                String next = AntennaBindOps.allocateCallsign(level, worldPosition);
-                if (!next.equals(dishCallsign)) {
-                    dishCallsign = next;
-                    setChanged();
-                    sendData();
+            long gt = level.getGameTime();
+            boolean due = empty || !dishCallsign.equals(callsignChecked)
+                    || Math.floorMod(gt + worldPosition.asLong(), 100L) == 0L;
+            if (due) {
+                callsignChecked = dishCallsign;
+                if (empty || AntennaIndex.callsignTaken(level, effectiveCallsign(), worldPosition)) {
+                    String next = AntennaBindOps.allocateCallsign(level, worldPosition);
+                    if (!next.equals(dishCallsign)) {
+                        dishCallsign = next;
+                        setChanged();
+                        sendData();
+                    }
+                    callsignChecked = dishCallsign;
                 }
             }
+            if (Math.floorMod(gt + worldPosition.asLong(), 40L) == 0L) dropStaleClaims();
         }
         AntennaIndex.upsert(level, worldPosition, sid, true, effectiveCallsign());
         if (!level.isClientSide) AntennaIndex.drainPendingUnbinds(level, this);

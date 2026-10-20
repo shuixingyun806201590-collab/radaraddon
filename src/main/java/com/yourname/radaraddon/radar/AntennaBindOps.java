@@ -66,8 +66,9 @@ public final class AntennaBindOps {
     }
 
     /**
-     * 近距（≤96m）或同舰：任一方 IFF=0 仍可绑。
-     * 远程跨船：双方非 0 且相同，或 OP。
+     * 同舰：放行。双方地面且近距（≤96m）：放行。
+     * 跨船 / 地面↔船 / 远程地面：双方 IFF 非 0 且相同，或 OP。
+     * 旧规则「近距任一方 IFF=0 即可」能把别人船上的碟拉过来用。
      */
     public static boolean iffAllows(ServerLevel sl, BlockPos console, BlockPos dish,
                                     @Nullable ServerPlayer player, boolean remote) {
@@ -75,11 +76,50 @@ public final class AntennaBindOps {
         if (sl == null || console == null || dish == null) return false;
         long a = ScanContext.ownShipId(sl, console);
         long b = ScanContext.ownShipId(sl, dish);
-        if (a == b) return true;
+        if (a == b && a != 0L) return true;
+        if (a == 0L && b == 0L && !remote) return true;
         int ia = iffOf(sl, console, a);
         int ib = iffOf(sl, dish, b);
-        if (remote) return ia != 0 && ib != 0 && ia == ib;
-        return ia == 0 || ib == 0 || ia == ib;
+        return ia != 0 && ib != 0 && ia == ib;
+    }
+
+    /**
+     * 发包人须真的在操作这台控制台：开着它的界面（船坞/世界坐标都认），
+     * 或人在控制台所在那条船上。岸基控制台只认界面。
+     */
+    public static boolean operatesConsole(@Nullable ServerPlayer player, @Nullable BlockEntity console,
+                                          @Nullable BlockPos asked) {
+        if (player == null || console == null || !(console.getLevel() instanceof ServerLevel sl)) return false;
+        BlockPos cp = console.getBlockPos();
+        BlockPos mp = menuPos(player);
+        if (mp != null) {
+            if (mp.equals(cp) || mp.equals(asked)) return true;
+            Object ship = VS2ReflectionHelper.getShipManagingPos(sl, cp);
+            if (ship != null && cp.equals(VS2ReflectionHelper.worldToShipyard(ship, mp))) return true;
+        }
+        long sid = ScanContext.ownShipId(sl, cp);
+        if (sid == 0L) return false;
+        Object at = com.yourname.radaraddon.world.ExistingBlockEntities.playerShip(player);
+        return at != null && VS2ReflectionHelper.getShipId(at) == sid;
+    }
+
+    @Nullable
+    private static BlockPos menuPos(ServerPlayer player) {
+        var m = player.containerMenu;
+        if (m instanceof com.yourname.radaraddon.menu.SearchRadarMenu x) return x.getBlockPos();
+        if (m instanceof com.yourname.radaraddon.menu.TrackingRadarMenu x) return x.getBlockPos();
+        if (m instanceof com.yourname.radaraddon.menu.AirborneRadarMenu x) return x.getBlockPos();
+        if (m instanceof com.yourname.radaraddon.menu.MissileWarningMenu x) return x.getBlockPos();
+        return null;
+    }
+
+    /** EXCL 只给本舰碟，或独占位空着（失效的已在 dropStaleClaims 清掉）的地面碟。 */
+    private static boolean exclAllowed(ServerLevel sl, BlockPos console, BlockPos dish, RadarAntennaBlockEntity ant) {
+        long a = ScanContext.ownShipId(sl, console);
+        long b = ScanContext.ownShipId(sl, dish);
+        if (b != 0L) return a == b;
+        ant.dropStaleClaims();
+        return !ant.isExclusive() || ant.isOwner(console);
     }
 
     public static int iffOf(ServerLevel sl, BlockPos pos, long shipId) {
@@ -91,6 +131,14 @@ public final class AntennaBindOps {
         BlockEntity be = com.yourname.radaraddon.world.ExistingBlockEntities.get(sl, pos);
         if (be instanceof SearchRadarBlockEntity s) return s.getIffCode();
         if (be instanceof TrackingRadarBlockEntity t) return t.getIffCode();
+        if (be instanceof AirborneRadarBlockEntity ab) return ab.getIffCode();
+        // 地面碟本身没有 IFF：认它已登记控制台的 IFF
+        if (shipId == 0L && be instanceof RadarAntennaBlockEntity ant) {
+            for (BlockPos c : ant.linkConsoles()) {
+                int r = iffOf(sl, c, 0L);
+                if (r != 0) return r;
+            }
+        }
         return 0;
     }
 
@@ -146,6 +194,7 @@ public final class AntennaBindOps {
         if (be == null || !(be.getLevel() instanceof ServerLevel sl)) return Result.NOT_FOUND;
         Kind kind = kindOf(be);
         if (kind == null) return Result.NOT_FOUND;
+        if (!operatesConsole(player, be, console)) return Result.DENY_IFF;
 
         BlockPos current = boundOf(be);
         if (mode == Mode.UNBIND) {
@@ -179,6 +228,7 @@ public final class AntennaBindOps {
         if (be == null || !(be.getLevel() instanceof ServerLevel sl)) return Result.NOT_FOUND;
         Kind kind = kindOf(be);
         if (kind == null) return Result.NOT_FOUND;
+        if (!operatesConsole(player, be, console)) return Result.DENY_IFF;
         BlockPos dish = AntennaIndex.findPosByCallsign(sl, code);
         if (dish == null) {
             syncDirectory(sl, console, kind, Result.NOT_FOUND);
@@ -220,6 +270,11 @@ public final class AntennaBindOps {
             return Result.LOST;
         }
         BlockPos console = be.getBlockPos();
+        if (mode == Mode.EXCL && !exclAllowed(sl, console, dish, ant)
+                && !(player != null && player.hasPermissions(2))) {
+            syncDirectory(sl, console, kind, Result.BUSY);
+            return Result.BUSY;
+        }
         boolean ok = mode == Mode.EXCL
                 ? ant.tryExclusive(console, kind)
                 : ant.tryShare(console);
@@ -237,8 +292,10 @@ public final class AntennaBindOps {
     public static Result setCallsign(ServerPlayer player, BlockPos console, BlockPos dish, String raw) {
         if (player == null || console == null || dish == null) return Result.NOT_FOUND;
         if (!(player.level() instanceof ServerLevel sl)) return Result.NOT_FOUND;
-        Kind kind = kindOf(com.yourname.radaraddon.world.ExistingBlockEntities.get(sl, console));
+        BlockEntity cbe = com.yourname.radaraddon.world.ExistingBlockEntities.get(sl, console);
+        Kind kind = kindOf(cbe);
         if (kind == null) return Result.NOT_FOUND;
+        if (!operatesConsole(player, cbe, console)) return Result.DENY_IFF;
         if (!AntennaIndex.inWorldRange(sl, console, dish)) {
             syncDirectory(sl, console, kind, Result.DENY_RANGE);
             return Result.DENY_RANGE;
@@ -402,8 +459,29 @@ public final class AntennaBindOps {
         RadarAddonNetwork.sendToNearbyPlayers(sl, console, pkt);
     }
 
+    /**
+     * 周期刷新用：只发给开着这台控制台界面的人，不再全维度广播。
+     * 没人看就不建表；内容哈希没变且不到心跳就不发。返回本次内容哈希（无人看返回 0）。
+     */
+    public static int syncDirectoryToViewers(ServerLevel sl, BlockPos console, Kind kind,
+                                             int lastHash, boolean heartbeat) {
+        if (sl == null || console == null) return 0;
+        List<ServerPlayer> viewers = new ArrayList<>();
+        for (ServerPlayer p : sl.players()) {
+            if (console.equals(menuPos(p))) viewers.add(p);
+        }
+        if (viewers.isEmpty()) return 0;
+        BlockEntity be = com.yourname.radaraddon.world.ExistingBlockEntities.get(sl, console);
+        AntennaDirectoryPacket pkt = buildDirectory(sl, console, kind, boundOf(be), exclusiveOf(be), Result.NONE);
+        int h = java.util.Objects.hash(pkt.bound, pkt.exclusive, pkt.lost, pkt.rows, pkt.bindResult, pkt.remoteRf);
+        if (h == 0) h = 1;
+        if (h == lastHash && !heartbeat) return h;
+        for (ServerPlayer p : viewers) RadarAddonNetwork.sendToClient(p, pkt);
+        return h;
+    }
+
     @Nullable
-    private static BlockPos boundOf(BlockEntity be) {
+    public static BlockPos boundOf(BlockEntity be) {
         if (be instanceof com.yourname.radaraddon.block.entity.MissileWarningBlockEntity e) return e.getBoundAntennaPos();
         if (be instanceof SearchRadarBlockEntity s) return s.getBoundAntennaPos();
         if (be instanceof TrackingRadarBlockEntity t) return t.getBoundAntennaPos();

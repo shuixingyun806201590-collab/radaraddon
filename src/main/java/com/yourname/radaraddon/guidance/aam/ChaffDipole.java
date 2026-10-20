@@ -138,21 +138,18 @@ public final class ChaffDipole {
 
     private static double ghzOfRadar(ServerLevel level, BlockPos pos) {
         BlockEntity be = ExistingBlockEntities.get(level, pos);
-        BlockPos antPos = null;
         RadarBand band = null;
         if (be instanceof TrackingRadarBlockEntity tracking) {
-            antPos = tracking.getBoundAntennaPos();
             band = tracking.getRadarBand();
         } else if (be instanceof SearchRadarBlockEntity search) {
-            antPos = search.getBoundAntennaPos();
             band = search.getRadarBand();
         } else if (be instanceof AirborneRadarBlockEntity air) {
-            antPos = air.getBoundAntennaPos();
             band = RadarBand.X;
         }
-        if (antPos != null) {
-            BlockEntity antBe = ExistingBlockEntities.get(level, antPos);
-            if (antBe instanceof RadarAntennaBlockEntity ant && ant.hasFeed()) {
+        if (band != null) {
+            // 读实际在用的碟（含同舰回退），不是 NBT 里可能已失效的 ant_x/y/z
+            RadarAntennaBlockEntity ant = com.yourname.radaraddon.radar.AntennaIndex.findForConsole(level, pos);
+            if (ant != null && ant.hasFeed()) {
                 return ant.feedGhz();
             }
         }

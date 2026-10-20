@@ -273,6 +273,7 @@ public final class BlueprintBlockNbt {
         tag.putInt("x", shipyardPos.getX());
         tag.putInt("y", shipyardPos.getY());
         tag.putInt("z", shipyardPos.getZ());
+        remapAntennaLinks(tag, newShip, oldShipId, oldCenter, rot);
         Map<Long, Long> idMap = oldToNew != null ? oldToNew : Collections.emptyMap();
         Map<Long, Object> centers = centerPositions != null ? centerPositions : Collections.emptyMap();
         tag = tryOnPaste(yardLevel, shipyardPos, state, idMap, centers, tag);
@@ -295,6 +296,97 @@ public final class BlueprintBlockNbt {
         }
         yardLevel.getChunkSource().blockChanged(shipyardPos);
         yardLevel.sendBlockUpdated(shipyardPos, state, state, 3);
+    }
+
+    /** 旧船坞里、离旧船心这么近的坐标才算本船方块。 */
+    private static final double ANT_LINK_SHIP_SPAN = 1024.0;
+
+    /**
+     * 分体天线绑定是绝对船坞坐标：控制台 ant_x/y/z、ECS ecs_antenna、碟 ExclX/Y/Z 与 SoftUsers。
+     * 只平移（rot=NONE）时按新旧船坞 AABB 中心差整格平移，这和方块本身的落点一致。
+     * 旋转放出时中心取整不保证逐格精确：本船内的绑定清掉（控制台回到同舰就近自动，碟等重绑）。
+     * 指向本船外（地面/他舰）的：碟侧去掉，控制台侧保留（碟上没登记，AntennaIndex 判成未绑 / LOST）。
+     */
+    private static void remapAntennaLinks(CompoundTag tag, Object newShip, long oldShipId,
+                                          double[] oldCenter, Rotation rot) {
+        if (tag == null || !tag.getString("id").startsWith(com.yourname.radaraddon.RadarAddonMod.MOD_ID + ":")) return;
+        boolean console = tag.getBoolean("ant_bound") || tag.contains("ecs_antenna", Tag.TAG_LONG);
+        boolean dish = tag.contains("SoftUsers", Tag.TAG_LIST) || tag.getBoolean("HasExcl");
+        if (!console && !dish) return;
+        long[] shift = null;
+        if (oldShipId > 0 && newShip != null && oldCenter != null && oldCenter.length >= 3) {
+            AABB na = VS2ReflectionHelper.getShipyardAABB(newShip);
+            if (na != null) {
+                Vec3 nc = na.getCenter();
+                shift = new long[]{Math.round(nc.x - oldCenter[0]), Math.round(nc.y - oldCenter[1]),
+                        Math.round(nc.z - oldCenter[2])};
+            }
+        }
+        boolean exact = shift != null && (rot == null || rot == Rotation.NONE);
+        if (tag.getBoolean("ant_bound")) {
+            BlockPos p = new BlockPos(tag.getInt("ant_x"), tag.getInt("ant_y"), tag.getInt("ant_z"));
+            if (onOldShip(p, oldCenter, shift)) {
+                BlockPos q = exact ? shiftPos(p, shift) : null;
+                if (q != null) {
+                    tag.putInt("ant_x", q.getX());
+                    tag.putInt("ant_y", q.getY());
+                    tag.putInt("ant_z", q.getZ());
+                } else {
+                    tag.putBoolean("ant_bound", false);
+                    tag.putBoolean("ant_excl", false);
+                }
+            }
+        }
+        if (tag.contains("ecs_antenna", Tag.TAG_LONG)) {
+            BlockPos p = BlockPos.of(tag.getLong("ecs_antenna"));
+            if (onOldShip(p, oldCenter, shift)) {
+                BlockPos q = exact ? shiftPos(p, shift) : null;
+                if (q != null) tag.putLong("ecs_antenna", q.asLong());
+                else {
+                    tag.remove("ecs_antenna");
+                    tag.putBoolean("ecs_antenna_exclusive", false);
+                }
+            }
+        }
+        if (tag.getBoolean("HasExcl")) {
+            BlockPos p = new BlockPos(tag.getInt("ExclX"), tag.getInt("ExclY"), tag.getInt("ExclZ"));
+            BlockPos q = exact && onOldShip(p, oldCenter, shift) ? shiftPos(p, shift) : null;
+            if (q != null) {
+                tag.putInt("ExclX", q.getX());
+                tag.putInt("ExclY", q.getY());
+                tag.putInt("ExclZ", q.getZ());
+            } else {
+                tag.putBoolean("HasExcl", false);
+            }
+        }
+        if (tag.contains("SoftUsers", Tag.TAG_LIST)) {
+            net.minecraft.nbt.ListTag users = tag.getList("SoftUsers", Tag.TAG_COMPOUND);
+            net.minecraft.nbt.ListTag out = new net.minecraft.nbt.ListTag();
+            for (int i = 0; i < users.size(); i++) {
+                CompoundTag u = users.getCompound(i);
+                BlockPos p = new BlockPos(u.getInt("x"), u.getInt("y"), u.getInt("z"));
+                BlockPos q = exact && onOldShip(p, oldCenter, shift) ? shiftPos(p, shift) : null;
+                if (q == null) continue;
+                CompoundTag t = new CompoundTag();
+                t.putInt("x", q.getX());
+                t.putInt("y", q.getY());
+                t.putInt("z", q.getZ());
+                out.add(t);
+            }
+            tag.put("SoftUsers", out);
+        }
+    }
+
+    /** 没有旧船心时无法判断，当作本船（旋转/无偏移路径会清掉，交给自愈）。 */
+    private static boolean onOldShip(BlockPos p, double[] oldCenter, long[] shift) {
+        if (shift == null || oldCenter == null || oldCenter.length < 3) return true;
+        return Math.abs(p.getX() + 0.5 - oldCenter[0]) <= ANT_LINK_SHIP_SPAN
+                && Math.abs(p.getY() + 0.5 - oldCenter[1]) <= ANT_LINK_SHIP_SPAN
+                && Math.abs(p.getZ() + 0.5 - oldCenter[2]) <= ANT_LINK_SHIP_SPAN;
+    }
+
+    private static BlockPos shiftPos(BlockPos p, long[] shift) {
+        return new BlockPos((int) (p.getX() + shift[0]), (int) (p.getY() + shift[1]), (int) (p.getZ() + shift[2]));
     }
 
     /** HellFire onPaste 写入的 new_linked_director_pos → 真正挂回 rack */
