@@ -12,6 +12,8 @@
 
 - [TK-003](TK-003-mine-contact.md)：水雷不爆、投放擦船、深水无锚、滚轮定深；接触检测与锚泊武装门槛已修，全局失效根因待验。
 
+- [TK-004](TK-004-campaign-seated-player-position.md)：坐座椅时战役把玩家放到 3000 万格外（船坞坐标），PAC 不锁、节点不布置、AI 不来；`playerPos` 换算链+世界范围校验，实测待验。
+
 ## 待迁移（先读现有经验；下次碰到时升级成技术卡）
 - 类加载崩溃 `ClassNotFoundException` / 同名 jar 运行中被覆盖 → [运行边界](../lessons/runtime-boundaries.md)、[复测卡](../../docs/ai/tasks/2026-10-14-stability-classload.md)
 - 网络包编号超 256 → [网络容量](../lessons/network-capacity.md)
