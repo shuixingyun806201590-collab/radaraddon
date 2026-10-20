@@ -1,0 +1,23 @@
+{
+  "mesh_objects": 54,
+  "groups": 6,
+  "triangles": 1438,
+  "vertices": 844,
+  "atlas": [
+    256,
+    256
+  ],
+  "bounds_game_units": [
+    -1.96,
+    1.94
+  ],
+  "axis": "Blender: nose -X, up +Z; Blockbench/GLB: nose -X, up +Y",
+  "animation": "Static deployed display; no physical or launch simulation",
+  "checks": {
+    "finite_vertices": true,
+    "uv_in_bounds": true,
+    "nonzero_face_area": true,
+    "positive_object_scale": true,
+    "atlas_fully_opaque": true
+  }
+}

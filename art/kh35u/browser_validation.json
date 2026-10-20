@@ -1,0 +1,15 @@
+{
+  "viewer": {
+    "meshes": 54,
+    "triangles": 1438
+  },
+  "viewer_errors": [],
+  "viewer_controls": "five views, wireframe and auto-rotate clicked without page errors",
+  "blockbench": {
+    "format": "free",
+    "meshes": 54,
+    "groups": 6,
+    "textures": 1,
+    "faces": 601
+  }
+}
