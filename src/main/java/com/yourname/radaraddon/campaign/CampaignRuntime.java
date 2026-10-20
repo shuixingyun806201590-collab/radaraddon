@@ -173,7 +173,7 @@ public final class CampaignRuntime {
         for(int attempt=0;attempt<8;attempt++){
             double a=r.nextDouble()*Math.PI*2,rad=1800+r.nextDouble()*2200,x=cx+Math.cos(a)*rad,z=cz+Math.sin(a)*rad;
             if(CampaignTerrain.protectedArea(l,x,z)||!d.regions.get(f).contains(x,z)||StrikeZoneOps.blocked(l,x,z)||!StrikeZoneOps.isLand(l,x,z))continue;
-            if(l.players().stream().anyMatch(p->p.position().distanceToSqr(new Vec3(x,p.getY(),z))<2500d*2500))continue;
+            if(l.players().stream().anyMatch(p->{Vec3 pp=CampaignIntel.playerPos(p);return Math.hypot(pp.x-x,pp.z-z)<2500;}))continue;
             if(d.nodes.values().stream().anyMatch(n->n.id!=self&&Math.hypot(n.pos.x-x,n.pos.z-z)<2200))continue;
             if(!CampaignTerrain.dry(l,x,z))continue; // marsh/shallows counted as land and left nodes stuck on site_water
             if(coast&&!CampaignTerrain.nearSea(l,x,z))continue;

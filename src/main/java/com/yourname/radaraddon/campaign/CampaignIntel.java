@@ -16,7 +16,23 @@ public final class CampaignIntel {
     public static void reset(UUID player){SENT.remove(player);}
     public static void clear(ServerLevel l){SENT.clear();}
     /** 世界坐标：只有玩家坐标落在船坞（脚下就是船）时才需要变换；坐在座位上时 VS 已给出世界坐标。 */
-    public static Vec3 playerPos(ServerPlayer p){Object ship=VsPhysics.shipAt(p.level(),p.blockPosition());return ship==null?p.position():VsPhysics.pointToWorld(ship,p.position(),false);}
+    /**
+     * Player position in world space. A seated player rides in the shipyard (the seat lives there): convert it, and never hand out shipyard
+     * coordinates (user 10-20: the simulation inverse came back unconverted, the node read 31,145,747 blocks away, nothing was placed and no
+     * aircraft came). Tries the simulation inverse, the forward ship-to-world transform, then the hull centre; first one inside the world wins.
+     */
+    public static Vec3 playerPos(ServerPlayer p){
+        Vec3 raw=p.position();Object ship=VsPhysics.shipAt(p.level(),p.blockPosition());
+        if(ship==null){if(inWorld(raw))return raw;ship=CampaignPlayerShip.ship(p);if(ship==null)return raw;}
+        Vec3 w=VsPhysics.pointToWorld(ship,raw,false);if(inWorld(w))return w;
+        w=VsPhysics.pointToWorld(ship,raw,true);
+        if(!inWorld(w))w=VsPhysics.worldPos(ship);
+        if(!SHIPYARD_WARNED){SHIPYARD_WARNED=true;com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("Campaign: shipyard position of {} not converted by the simulation inverse (ship {}), using {}",p.getGameProfile().getName(),ship.getClass().getSimpleName(),w);}
+        return inWorld(w)?w:raw;
+    }
+    /** Inside the playable world (VS shipyards start around 28.7 million blocks out). */
+    static boolean inWorld(Vec3 v){return v!=null&&Double.isFinite(v.x)&&Double.isFinite(v.z)&&Math.abs(v.x)<SHIPYARD_EDGE&&Math.abs(v.z)<SHIPYARD_EDGE;}
+    static final double SHIPYARD_EDGE=27_000_000;private static boolean SHIPYARD_WARNED;
     public static long playerShip(ServerPlayer p){return CampaignPlayerShip.of(p);}
     /** 玩家是不是在飞：所乘载具船体底部离海面/地表超过 AIR_CLEARANCE 格算飞机，否则算水面/地面目标（船）；未乘载具按人离地高度。 */
     public static final double AIR_CLEARANCE=6;
@@ -63,7 +79,7 @@ public final class CampaignIntel {
             // spark 10-19: every unit within 256 blocks, every tick, through VS's ship-aware clip was 22% of the server tick.
             if(Math.floorMod(d.clock+p.getId(),VISUAL_TICKS)==0)
             for(CampaignUnit u:d.units.values())if(u.alive()&&u.pos.distanceToSqr(playerPos(p))<256*256&&l.hasChunkAt(BlockPos.containing(u.pos))){
-                if(l.clip(new net.minecraft.world.level.ClipContext(p.getEyePosition(),u.pos,net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,p)).getType()==net.minecraft.world.phys.HitResult.Type.MISS)remember(l,p,u,u.pos,u.vel,1);
+                if(l.clip(new net.minecraft.world.level.ClipContext(playerPos(p).add(0,p.getEyeHeight(),0),u.pos,net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,p)).getType()==net.minecraft.world.phys.HitResult.Type.MISS)remember(l,p,u,u.pos,u.vel,1);
             }
             send(l,d,p,false);
         }
