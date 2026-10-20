@@ -326,36 +326,27 @@ public final class StrikeZoneOps {
 		return explosionRadius(explosion);
 	}
 
-	private static float explosionRadius(Explosion explosion) {
-		float radius = 0f;
-		try {
+	/**
+	 * 爆炸半径。CBC 的 ShellExplosion 等把半径存在父类 CustomExplosion.Impl.size，原版在 Explosion.radius（生产环境 f_46017_）；
+	 * 只查 getClass() 自己声明的字段会把 CBC 炮弹读成 0，战区/打击节点就不吃 CBC 高爆弹。
+	 */
+	public static float explosionRadius(Explosion explosion) {
+		if (explosion == null) return 0f;
+		for (Class<?> c = explosion.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
 			for (String name : new String[]{"size", "radius", "f_46017_"}) {
 				try {
-					var f = explosion.getClass().getDeclaredField(name);
+					var f = c.getDeclaredField(name);
+					if (f.getType() != float.class) continue;
 					f.setAccessible(true);
 					float er = f.getFloat(explosion);
-					if (er > 0.5f && er < 64f) {
-						radius = Math.max(radius, er);
-						break;
-					}
-				} catch (NoSuchFieldException ignored) {}
-			}
-			if (radius < 0.5f) {
-				Class<?> c = explosion.getClass();
-				while (c != null && c != Object.class) {
-					try {
-						var f = c.getDeclaredField("radius");
-						f.setAccessible(true);
-						float er = f.getFloat(explosion);
-						if (er > 0.5f && er < 64f) radius = Math.max(radius, er);
-						break;
-					} catch (NoSuchFieldException ignored) {
-						c = c.getSuperclass();
-					}
+					if (er > 0.5f && er < 64f) return er;
+				} catch (NoSuchFieldException ignored) {
+				} catch (Throwable t) {
+					return 0f;
 				}
 			}
-		} catch (Throwable ignored) {}
-		return radius;
+		}
+		return 0f;
 	}
 
 	@Nullable

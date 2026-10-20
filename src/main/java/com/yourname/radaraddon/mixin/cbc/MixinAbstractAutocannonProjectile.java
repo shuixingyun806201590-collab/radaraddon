@@ -10,6 +10,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
@@ -51,9 +52,16 @@ public abstract class MixinAbstractAutocannonProjectile {
             CallbackInfoReturnable<AbstractCannonProjectile.ImpactResult> cir
     ) {
         if (state == null || blockHitResult == null) return;
+        AbstractAutocannonProjectile self = (AbstractAutocannonProjectile) (Object) this;
+        // 战役节点部件：按弹速扣血、记功，弹停下；不进 CBC partial 破块（攒满会抹掉部件方块，整件秒杀且没人记功）。
+        if (!self.level().isClientSide && radar$campaignKinetic(self, blockHitResult.getBlockPos(), false)) {
+            com.yourname.radaraddon.munitions.WeaponFxGate.leaveOurFx(self); // cancelling here skips the RETURN hook
+            cir.setReturnValue(new AbstractCannonProjectile.ImpactResult(
+                    AbstractCannonProjectile.ImpactResult.KinematicOutcome.STOP, true));
+            return;
+        }
         if (!state.is(RadarAddonMod.AMMO_MAGAZINE.get())) return;
 
-        AbstractAutocannonProjectile self = (AbstractAutocannonProjectile) (Object) this;
         Level level = self.level();
         if (level == null || level.isClientSide) return;
 
@@ -79,5 +87,37 @@ public abstract class MixinAbstractAutocannonProjectile {
 
         cir.setReturnValue(new AbstractCannonProjectile.ImpactResult(
                 AbstractCannonProjectile.ImpactResult.KinematicOutcome.STOP, false));
+    }
+
+    /** 战役部件命中（反射，CBC 侧不硬引 radaraddon）：返回 true = 已扣部件血，炮弹应停下。 */
+    @Unique
+    private static volatile java.lang.reflect.Method radar$campaignHit;
+    @Unique
+    private static volatile boolean radar$campaignLooked;
+
+    @Unique
+    private static boolean radar$campaignKinetic(net.minecraft.world.entity.Entity self, BlockPos pos, boolean big) {
+        if (!radar$campaignLooked) {
+            java.lang.reflect.Method m = null;
+            try {
+                ClassLoader cl = Thread.currentThread().getContextClassLoader();
+                try {
+                    Object inst = net.minecraftforge.fml.ModList.get().getModContainerById("radaraddon")
+                            .map(net.minecraftforge.fml.ModContainer::getMod).orElse(null);
+                    if (inst != null) cl = inst.getClass().getClassLoader();
+                } catch (Throwable ignored) {}
+                m = Class.forName("com.yourname.radaraddon.campaign.CampaignCbcHits", true, cl)
+                        .getMethod("kinetic", net.minecraft.world.entity.Entity.class, BlockPos.class, boolean.class);
+            } catch (Throwable ignored) {}
+            radar$campaignHit = m;
+            radar$campaignLooked = true;
+        }
+        java.lang.reflect.Method m = radar$campaignHit;
+        if (m == null) return false;
+        try {
+            return Boolean.TRUE.equals(m.invoke(null, self, pos, big));
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 }

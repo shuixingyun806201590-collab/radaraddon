@@ -24,6 +24,8 @@ public final class CampaignCollision {
         }
         return best;
     }
+    /** 点到部件包围盒的距离（在盒内为 0）。 */
+    static double distance(CampaignUnit u,Vec3 at){AABB b=bounds(u);return new Vec3(Math.max(b.minX,Math.min(at.x,b.maxX)),Math.max(b.minY,Math.min(at.y,b.maxY)),Math.max(b.minZ,Math.min(at.z,b.maxZ))).distanceTo(at);}
     private static AABB bounds(CampaignUnit u){return AABB.ofSize(u.kind.mobile()?u.pos:u.pos.add(0,u.kind.dy/2,0),u.kind.dx,u.kind.dy,u.kind.dz).inflate(.25);}
     public static void blast(ServerLevel l,UUID event,Vec3 at,double power,UUID owner){
         if(!CampaignRuntime.enabled(l))return;
