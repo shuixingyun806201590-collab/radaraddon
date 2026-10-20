@@ -47,6 +47,7 @@ public final class CampaignRuntime {
             CampaignBases.tick(l,d,n);
             updateNode(l,d,n);
         }
+        CampaignIntruders.tick(l,d);
         CampaignBodies.schedule(l,d);
         CampaignIntel.tick(l,d);
         CampaignRaids.tick(l,d);
@@ -55,7 +56,7 @@ public final class CampaignRuntime {
         // Moving units, live battles and node state changes persist; an idle campaign only persists its clock once a minute.
         if(moved||d.clock%1200==0||d.nodes.values().stream().anyMatch(n->n.battleStart>=0||n.inTransit!=null||n.placing))d.setDirty();
     }
-    @SubscribeEvent public static void unload(LevelEvent.Unload e){if(e.getLevel() instanceof ServerLevel l){CampaignIntel.clear(l);CampaignCombat.clear(l);CampaignEmcon.clear();java.util.Arrays.fill(COAST,null);java.util.Arrays.fill(SITE_MISSES,0);CampaignTerrain.clearCache();}}
+    @SubscribeEvent public static void unload(LevelEvent.Unload e){if(e.getLevel() instanceof ServerLevel l){CampaignIntel.clear(l);CampaignCombat.clear(l);CampaignEmcon.clear();java.util.Arrays.fill(COAST,null);java.util.Arrays.fill(SITE_MISSES,0);CampaignTerrain.clearCache();CampaignIntruders.clear();}}
     private static void initialize(ServerLevel l,CampaignSavedData d){
         // 单一敌对势力（用户 10-19）：四个地理战区同色，共 12 节点，每区 3 个。
         int[] colors={0xDE7164,0xDE7164,0xDE7164,0xDE7164};Random r=new Random(l.getSeed()^0x43414d504149474eL);
@@ -352,7 +353,9 @@ public final class CampaignRuntime {
     public static long restockPeriod(long strikes,double bonus){return Math.max(3000,Math.round(12000/(1+bonus*strikes)));}
     public static void engage(ServerLevel l,CampaignSavedData d,CampaignUnit u,ServerPlayer p,boolean observed){
         // Only players aboard a VS vehicle are engaged; exempt players (creative/spectator) and persons on foot get detection/HUD only (user 10-19).
-        if(CampaignIntel.exempt(d,p)||CampaignIntel.playerShip(p)==0)return;
+        if(CampaignIntel.exempt(d,p))return;
+        // A person on foot / in a plain boat: only helicopters take them on (user 10-20); everything else keeps to VS vehicles.
+        boolean person=CampaignIntel.playerShip(p)==0;if(person&&(u.kind!=CampaignKind.HELI||!CampaignIntel.person(l,d,p)))return;
         if(u.kind==CampaignKind.BOMBER&&u.task.equals("RAID"))return; // 空袭轰炸机不改航向，护航战斗机照常迎战
         if(u.kind==CampaignKind.HELI&&CampaignIntel.airborne(l,p))return; // 直升机只打船（用户 10-19）：飞机不理，被飞机打也不追
         // 同场上限（用户 10-19）：这一类已满额投入战斗时，其余的（巡逻中、被雷达站连带唤起的）不再投入。
@@ -366,7 +369,8 @@ public final class CampaignRuntime {
         if(observed&&u.kind==CampaignKind.BOMBER&&CampaignIntel.airborne(l,p))u.task="RETURN";
         // A unit that sees the player engages unless it is out of fuel/ammo (a RETURN on lost contact no longer blocks it for good).
         else if(observed&&!(u.kind.mobile()&&(u.fuel<=60||!u.armed())))u.task="ENGAGE";
-        CampaignNode n=d.nodes.get(u.battleNode);if(n!=null)CampaignReinforcements.engage(n,d.clock,l.getSeed(),d.config);
+        // A helicopter hunting a person opens no node battle: fighters/bombers sent as reinforcements could not engage them anyway.
+        CampaignNode n=d.nodes.get(u.battleNode);if(n!=null&&!person)CampaignReinforcements.engage(n,d.clock,l.getSeed(),d.config);
     }
     private static void move(ServerLevel l,CampaignSavedData d,CampaignUnit u){
         CampaignNode n=d.nodes.get(u.node);if(n==null)return;
@@ -405,14 +409,14 @@ public final class CampaignRuntime {
     static void acquire(ServerLevel l,CampaignSavedData d,CampaignUnit u){
         if(u.task.equals("RETURN")||u.kind==CampaignKind.BOMBER&&u.task.equals("RAID"))return;
         if(u.hostile!=null){ServerPlayer current=l.getServer().getPlayerList().getPlayer(u.hostile);
-            boolean target=current!=null&&current.serverLevel()==l&&!CampaignIntel.exempt(d,current)&&CampaignIntel.playerShip(current)!=0;
+            boolean target=current!=null&&current.serverLevel()==l&&!CampaignIntel.exempt(d,current)&&(CampaignIntel.playerShip(current)!=0||u.kind==CampaignKind.HELI&&CampaignIntel.person(l,d,current));
             if(target&&CampaignIntel.enemySees(l,u,current,5000)){engage(l,d,u,current,true);return;}
             if(d.clock-u.trackSeen<=CampaignIntel.TRACK_HOLD)return;
             if(!target&&!u.task.equals("RAID"))lostContact(u); // left the vehicle / went creative: stop circling over them
         }
         double near=d.config.get("materialize");int zone=zoneOf(d,u.node);
         for(ServerPlayer player:l.players()){
-            if(player.getUUID().equals(u.hostile)||CampaignIntel.exempt(d,player)||CampaignIntel.playerShip(player)==0)continue;
+            if(player.getUUID().equals(u.hostile)||CampaignIntel.exempt(d,player)||CampaignIntel.playerShip(player)==0&&!(u.kind==CampaignKind.HELI&&CampaignIntel.person(l,d,player)))continue;
             Vec3 pp=CampaignIntel.playerPos(player);boolean inZone=zone>=0&&zone<d.regions.size()&&d.regions.get(zone).contains(pp.x,pp.z);
             if((inZone||u.pos.distanceToSqr(pp)<near*near)&&CampaignIntel.enemySees(l,u,player,5000)){engage(l,d,u,player,true);return;}
         }
