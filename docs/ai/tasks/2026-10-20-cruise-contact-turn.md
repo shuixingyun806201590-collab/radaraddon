@@ -1,10 +1,10 @@
 # CRUISE-01 普通巡航弹 VS 接触与机动
 
-- 状态：实现自检中；独立审查及游戏待验。
+- 状态：实现自检/发行封存通过；独立审查及游戏待验。
 - 来源：用户报告 `radaraddon:cruisemissileblock` 穿过 VS 船，并要求适度增强机动。
 - 执行/构建负责人：本会话 GPT；不自动派发。
 - 基线：`origin/integrate-20261014@86b6f1de`（含 Claude 提前点火修复）。
-- 源码分支：`fix/cruise-contact-turn-20261020`；隔离目录 `D:/5-cruise-contact`。
+- 源码：`fix/cruise-contact-turn-20261020@35150aff4f9c`（主修复 `0ba1d970`），已推 GitHub；隔离目录 `D:/5-cruise-contact`。
 - 部署：用户指定只推 GitHub，不替换 jar、不改存档。
 - 实际安装：海猴 `early-warning-0.1.1.jar`，内置 `commit=cd932c25b102`、`dirty=false`。尚未安装上述基线或本次修复。
 
@@ -44,9 +44,12 @@
 - `test_cruise_flight.py`：211 次断言通过（含逐拍有限值/限速）。固定初速 3.2 格/tick、180 高度的 85°转向：中段 34→24 拍、末段 27→19 拍。仅内核场景，不承诺游戏命中率。
 - `test_fleet_flight.py`：全舰射弹、地形/运动目标/出管回归通过。
 - `test_weapon_destruction.py`：3778 项及弹药协议 7 契约通过。
-- `test_munition_farflight_runtime.py`：未通过编译；现有替身缺 FoxGuideLog、SeekerGLimit、CampaignRuntime、CampaignCollision。此次未改这些生产类或该测试；不记 PASS，也不扩大本卡修改战役/远距弹逻辑。
+- `test_munition_farflight_runtime.py`：初次编译失败，现有替身缺 FoxGuideLog、SeekerGLimit、CampaignRuntime、CampaignCollision。补齐日志及“战役关闭”边界替身后，41 项实际 runtime 断言通过；未改战役/远距弹生产代码，不声称覆盖战役碰撞。
 - 初次飞行测试的过靶样例把目标距离放到了转弯半径以外，不满足既定判失条件；将测试输入改为半径内持续远离后通过，未放宽生产过靶规则。
-- 完整构建/封存：待补；源码推送：待补。
+- 完整 `reobfJar --offline` + `sealCores` 通过，最终构建 2m14s，83 条既有警告，AI 蓝图索引 16 项通过。
+- jar 内 `commit=35150aff4f9c`、`dirty=false`、`seal=aes-gcm`，指纹 `c1cd4be4`；CRC、f/r/p 封存、三个 Work.class 原文缺席检查通过。
+- 本地验证产物：`D:/5-cruise-contact/build/libs/early-warning-0.1.1.jar`，61875554 bytes；SHA256 `207CEEE23475A892035EE092012DFEC176FEFDD256B078B1F66020EB19420E8C`。未复制到 mods。
+- `workspace.py check` / `git diff --check` 通过；源码已推并核对远端提交。后续提交只补测试替身及记录，不改变已构建生产代码。
 
 ## 6 发布与交接
 
