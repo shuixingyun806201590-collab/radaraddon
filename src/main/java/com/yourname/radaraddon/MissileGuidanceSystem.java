@@ -421,7 +421,12 @@ public class MissileGuidanceSystem {
         }
 
         long shipId = 0;
-        Player nearest = findNearestLockingPlayer(level, entity, 10.0);
+        // A missile that already carries its own aim (GPS / assigned ship) keeps it: a bystander's old
+        // locked_ship (never cleared) used to replace it and send the round after the wrong hull (user 10-20).
+        var joinNbt = entity.getPersistentData();
+        boolean ownAim = joinNbt.getLong("target_ship") != 0L || joinNbt.getBoolean("\u5750\u6807\u6A21\u5F0F")
+                || joinNbt.getBoolean("radaraddon_gps_only");
+        Player nearest = ownAim ? null : findNearestLockingPlayer(level, entity, 10.0);
         if (nearest != null) {
             shipId = nearest.getPersistentData().getLong("locked_ship");
             if (shipId != 0) {

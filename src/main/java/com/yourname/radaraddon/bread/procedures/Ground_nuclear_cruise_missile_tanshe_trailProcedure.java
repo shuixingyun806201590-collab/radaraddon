@@ -69,6 +69,7 @@ public class Ground_nuclear_cruise_missile_tanshe_trailProcedure {
 			immediatesourceentity.setDeltaMovement(
 					new Vec3((immediatesourceentity.getDeltaMovement().x() * com.yourname.radaraddon.flight.MissileTuning.boost(immediatesourceentity, Math.pow(10, 0.025))), (immediatesourceentity.getDeltaMovement().y() * com.yourname.radaraddon.flight.MissileTuning.boost(immediatesourceentity, Math.pow(10, 0.025))), (immediatesourceentity.getDeltaMovement().z() * com.yourname.radaraddon.flight.MissileTuning.boost(immediatesourceentity, Math.pow(10, 0.025)))));
 		}
+		com.yourname.radaraddon.guidance.GroundChannelLock.refresh(world, immediatesourceentity); // channel lock feeds the coordinate branch
 		if (immediatesourceentity.getPersistentData().getBoolean("\u5750\u6807\u6A21\u5F0F")) {
 			dis_x = immediatesourceentity.getPersistentData().getDouble("x_target") - immediatesourceentity.getX();
 			dis_y = immediatesourceentity.getPersistentData().getDouble("y_target") - immediatesourceentity.getY();

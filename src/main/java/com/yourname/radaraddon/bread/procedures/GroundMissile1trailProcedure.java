@@ -102,6 +102,7 @@ public class GroundMissile1trailProcedure {
 					new Vec3((immediatesourceentity.getDeltaMovement().x() * com.yourname.radaraddon.flight.MissileTuning.boost(immediatesourceentity, Math.pow(10, 0.025))), (immediatesourceentity.getDeltaMovement().y() * com.yourname.radaraddon.flight.MissileTuning.boost(immediatesourceentity, Math.pow(10, 0.025))), (immediatesourceentity.getDeltaMovement().z() * com.yourname.radaraddon.flight.MissileTuning.boost(immediatesourceentity, Math.pow(10, 0.025)))));
 		}
 		velocity = Math.sqrt(Math.pow(immediatesourceentity.getDeltaMovement().x(), 2) + Math.pow(immediatesourceentity.getDeltaMovement().y(), 2) + Math.pow(immediatesourceentity.getDeltaMovement().z(), 2));
+		com.yourname.radaraddon.guidance.GroundChannelLock.refresh(world, immediatesourceentity); // channel lock feeds the coordinate branch
 		if (immediatesourceentity.getPersistentData().getBoolean("\u5750\u6807\u6A21\u5F0F")) {
 			dis_x = immediatesourceentity.getPersistentData().getDouble("x_target") - immediatesourceentity.getX();
 			dis_y = immediatesourceentity.getPersistentData().getDouble("y_target") - immediatesourceentity.getY();

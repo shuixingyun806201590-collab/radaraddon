@@ -698,6 +698,8 @@ public class ServerEvents {
     private static boolean hasVlsGpsAim(Entity entity) {
         if (entity == null) return false;
         CompoundTag nbt = entity.getPersistentData();
+        // Channel mode turns coordinate mode off; a stale target_x left on the launcher is not a GPS aim.
+        if (nbt.getBoolean("\u9501\u5B9A\u6A21\u5F0F") && !nbt.getBoolean("\u5750\u6807\u6A21\u5F0F")) return false;
         if (nbt.getBoolean("\u5750\u6807\u6A21\u5F0F") || nbt.getBoolean("radaraddon_gps_only")) {
             return true;
         }
