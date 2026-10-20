@@ -7,6 +7,12 @@ public final class DestructionMath {
     // gives power 18 on iron r~5 depth 4, stone r~6, dirt r~9 (scratch sim). Rebalance here, not ray counts.
     public static final double CBC_DAMAGE_PER_ENERGY=48;
     /**
+     * VS 船上方块的爆炸韧性倍率（用户 10-20：整合包的装甲块 T12-19，中型航弹/导弹打 AI 船平均只碎 12-14 块，地形一炸上千块；
+     * 船体要能大面积撕开）。只作用于船域格子，地形校准不变；破碎线、遮挡、衰减都用缩放后的值，模型自洽。
+     * 0.2：T19 的装甲按 T3.8 结算（接近石头），power 18 约 r6 的口子。
+     */
+    public static final double HULL_TOUGHNESS_SCALE=.2;
+    /**
      * Per-block blast attenuation from toughness, not from CBC's ricochet hardness alone: a cannon pack can raise
      * hardness for shells and silently make blasts stop at the first block. CBC hardness still counts, capped.
      */

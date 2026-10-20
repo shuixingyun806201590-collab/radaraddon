@@ -39,6 +39,8 @@ public abstract class MixinAIManagerCombatMass {
 	private static Method radar$effectiveMass;
 	@Unique
 	private static Method radar$suppressExplode;
+	@Unique
+	private static Method radar$noteHpSpan;
 
 	@Redirect(
 			method = "discardOnCondition",
@@ -164,7 +166,21 @@ public abstract class MixinAIManagerCombatMass {
 			if (level != null && (level.getGameTime() & 3L) != 0L) return;
 		} catch (Throwable ignored) {
 		}
+		radar$noteSpan();
 		radar$pushEffectiveHp();
+	}
+
+	/** 把 TAOV 血条总量报给 AiCombatMass：武器按血条百分比扣（不管 TAOV 加了多少虚拟血量）。 */
+	@Unique
+	private void radar$noteSpan() {
+		try {
+			radar$resolve();
+			if (radar$noteHpSpan == null) return;
+			AIManagerBlockEntity self = (AIManagerBlockEntity) (Object) this;
+			double initial = this.initialMass;
+			radar$noteHpSpan.invoke(null, self.getShipOrGroundID(), initial - this.massDeadline() * initial);
+		} catch (Throwable ignored) {
+		}
 	}
 
 	@Unique
@@ -249,6 +265,7 @@ public abstract class MixinAIManagerCombatMass {
 			radar$belowDeadline = mass.getMethod("belowDeadline", long.class, double.class, double.class, double.class);
 			radar$effectiveMass = mass.getMethod("effectiveMass", long.class, double.class);
 			radar$suppressExplode = mass.getMethod("suppressCrashExplode");
+			radar$noteHpSpan = mass.getMethod("noteHpSpan", long.class, double.class);
 		} catch (Throwable ignored) {
 		}
 	}

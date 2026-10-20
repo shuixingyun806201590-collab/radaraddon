@@ -33,6 +33,14 @@ public final class AiCombatMass {
 	public static final double NAVAL_HE_FRACTION = 0.15;
 	private static final double HIT_NEAR_M = 40.0;
 	private static final ConcurrentHashMap<Long, AiCombatDebit> BY_SHIP = new ConcurrentHashMap<>();
+	/**
+	 * TAOV 血条总量（等效质量单位）：initialMass − 沉没线，由 MixinAIManagerCombatMass 每 4 tick 报上来。
+	 * 有它时每发武器扣的是"血条的百分比"（用户 10-20：不管虚拟血量多大、船体多硬，保证百分比）；
+	 * 方块被炸掉减少的 VS 质量照样另外掉血。没报上来之前退回按 VS 质量算。
+	 */
+	private static final ConcurrentHashMap<Long, Double> HP_SPAN = new ConcurrentHashMap<>();
+	/** 按血条扣时账上最多记到血条的 105%：保证能越过沉没线。 */
+	private static final double SPAN_CAP = 1.05;
 	private static final ConcurrentHashMap<Long, Long> DEBITED_THIS_TICK = new ConcurrentHashMap<>();
 	private static final ConcurrentHashMap<Long, Long> HEAT_TICK = new ConcurrentHashMap<>();
 	private static final ConcurrentHashMap<Long, Long> GAS_TICK = new ConcurrentHashMap<>();
@@ -59,13 +67,19 @@ public final class AiCombatMass {
 	}
 
 	public static void sinkNow(long shipId, double vsMass) {
-		applyFraction(shipId, vsMass, CAP);
+		applyFraction(shipId, vsMass, SPAN_CAP);
+	}
+
+	/** Mixin 报血条总量（initialMass − massDeadline·initialMass）。 */
+	public static void noteHpSpan(long shipId, double span) {
+		if (shipId <= 0L || !Double.isFinite(span) || span <= 1.0e-6) return;
+		HP_SPAN.put(shipId, span);
 	}
 
 	public static void sinkNow(@Nullable ServerLevel level, long shipId, double vsMass) {
 		SINKING.set(Boolean.TRUE);
 		try {
-			double removed = applyFraction(shipId, vsMass, CAP, level, null, null, false);
+			double removed = applyFraction(shipId, vsMass, SPAN_CAP, level, null, null, false);
 			if (level != null && shipId > 0L) {
 				try {
 					ShipDamageEvents.sink(level, shipId, null, removed);
@@ -123,6 +137,7 @@ public final class AiCombatMass {
 	public static void clear(long shipId) {
 		if (shipId <= 0L) return;
 		BY_SHIP.remove(shipId);
+		HP_SPAN.remove(shipId);
 		HEAT_TICK.remove(shipId);
 		GAS_TICK.remove(shipId);
 	}
@@ -130,6 +145,7 @@ public final class AiCombatMass {
 	/** 关服：船 id 在换存档后会复用，账必须清空。 */
 	public static void clearAll() {
 		BY_SHIP.clear();
+		HP_SPAN.clear();
 		DEBITED_THIS_TICK.clear();
 		HEAT_TICK.clear();
 		GAS_TICK.clear();
@@ -298,11 +314,14 @@ public final class AiCombatMass {
 		if (shipId <= 0L || fraction <= 0.0 || !Double.isFinite(vsMass)) return 0.0;
 		double[] added = new double[1];
 		double[] baseline = new double[1];
+		Double span = HP_SPAN.get(shipId);
 		BY_SHIP.compute(shipId, (id, cur) -> {
 			double base = cur == null ? Math.max(vsMass, 1.0) : cur.baseline();
-			baseline[0] = base;
+			// Known TAOV bar: a fraction of the bar, whatever its virtual HP; otherwise a fraction of VS mass as before.
+			double unit = span != null ? span : base;
+			baseline[0] = unit;
 			double prev = cur == null ? 0.0 : cur.debit();
-			double next = Math.min(prev + base * fraction, base * CAP);
+			double next = Math.min(prev + unit * fraction, span != null ? unit * SPAN_CAP : base * CAP);
 			added[0] = Math.max(0.0, next - prev);
 			return new AiCombatDebit(base, next);
 		});
@@ -326,13 +345,18 @@ public final class AiCombatMass {
 		return removed;
 	}
 
+	/**
+	 * 每发命中扣 TAOV 血条的比例（用户 10-20，"比较弱的 AI 船"几发沉；炸掉方块另外掉血）：
+	 * 中型航弹(7) 5 发，AGM(12/14)、集束(10) 5 发，重型航弹/鱼雷(18) 3 发，
+	 * 垂发巡航/JDAM/反舰导弹(20-26) 2-3 发，28 以上 2 发。
+	 */
 	public static double fractionForPower(float power) {
-		if (power >= 28.0F) return 0.28;
-		if (power >= 15.0F) return 0.18;
-		if (power >= 13.0F) return 0.15;
-		if (power >= 10.0F) return 0.12;
-		if (power >= 6.0F) return 0.08;
-		return 0.05;
+		if (power >= 28.0F) return 0.50;
+		if (power >= 20.0F) return 0.40;
+		if (power >= 15.0F) return 0.34;
+		if (power >= 10.0F) return 0.22;
+		if (power >= 6.0F) return 0.20;
+		return 0.08;
 	}
 
 	public static boolean isTaovAi(long shipId) {

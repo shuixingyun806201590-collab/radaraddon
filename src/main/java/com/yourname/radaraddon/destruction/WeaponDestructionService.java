@@ -250,6 +250,7 @@ public final class WeaponDestructionService extends SavedData {
                 finally{WeaponFxGate.leaveBlockFx();}
                 if(!Double.isFinite(hardness)||hardness<0)hardness=Math.max(.3,Math.max(state.getDestroySpeed(level,pos),state.getBlock().getExplosionResistance()/5));
                 if(!Double.isFinite(toughness)||toughness<0)toughness=state.getBlock().getExplosionResistance();
+                if(domain.shipId!=0)toughness*=DestructionMath.HULL_TOUGHNESS_SCALE; // ship hulls tear open (user 10-20)
                 hardness=DestructionMath.blastHardness(hardness,toughness);
             }
         }
