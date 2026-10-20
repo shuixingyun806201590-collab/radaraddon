@@ -12,6 +12,8 @@ public final class CampaignConfig {
         Map.entry("patrol_min",480d), Map.entry("patrol_max",900d),
         Map.entry("reinforcement_delay",30d), Map.entry("reinforcement_gap",120d),
         Map.entry("reinforcement_cooldown",1800d), Map.entry("recovery",3600d),
+        // 单个部件（发射架/岸舰车/指挥所/补给站）被毁后多久补一个新的；只在节点未开战、玩家都在布置距离外时补（用户 10-20）。
+        Map.entry("component_recovery",900d),
         Map.entry("lost_contact",300d), Map.entry("reserve",4d),
         Map.entry("fighter_cheques",180d),Map.entry("fighter_rp",10d),
         Map.entry("bomber_cheques",250d),Map.entry("bomber_rp",15d),
@@ -52,7 +54,7 @@ public final class CampaignConfig {
     /** 1 = 10-19 迁移（1800/2400）已做过；之后管理员显式设的 3000/3600 不再被改回。 */
     static final int CFG_VER=1;
     /** 以秒计的间隔：0 或小于 1 秒会让 ticks() 变 0（每 tick 丢目标/立刻清理）。 */
-    static final java.util.Set<String> SECONDS=java.util.Set.of("patrol_min","patrol_max","reinforcement_delay","reinforcement_gap","reinforcement_cooldown","recovery","lost_contact","virtualize_delay","spawn_gap","prune_delay","battle_reload");
+    static final java.util.Set<String> SECONDS=java.util.Set.of("patrol_min","patrol_max","reinforcement_delay","reinforcement_gap","reinforcement_cooldown","recovery","component_recovery","lost_contact","virtualize_delay","spawn_gap","prune_delay","battle_reload");
     private static boolean validValue(String key,double value){
         if(!DEFAULTS.containsKey(key)||!Double.isFinite(value)||value<0||value>72000)return false;
         if(SECONDS.contains(key)&&value<(key.equals("lost_contact")?5:1))return false;

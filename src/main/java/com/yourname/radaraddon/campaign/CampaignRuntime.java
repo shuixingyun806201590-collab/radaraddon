@@ -205,7 +205,12 @@ public final class CampaignRuntime {
         // A strike zone ended by /campaign disable (not destroyed: destruction disables the node first) is recreated instead of counting as destroyed.
         if(n.strike()&&!StrikeZoneOps.campaignZoneAlive(l,n.id))StrikeZoneOps.beginCampaignZone(l,n.id,n.pos.x,n.pos.z);
         boolean any=n.strike()?StrikeZoneOps.campaignZoneAlive(l,n.id):d.units.values().stream().anyMatch(u->u.node==n.id&&!u.kind.mobile()&&u.alive());
+        // The radar is the node's eye: without it nothing here can fire (CampaignBases "雷达已毁"), so the node is out of action and
+        // the rebuild clock starts (user 10-20) instead of a blind site standing forever.
+        CampaignUnit eye=n.strike()?null:component(d,n,CampaignKind.RADAR);
+        if(any&&eye!=null&&!eye.alive()){scuttle(l,d,n);any=false;n.diagnostic="radar_lost";}
         if(!any){n.disabled=true;n.recoverAt=d.clock+d.config.ticks("recovery");d.setDirty();return;}
+        if(!n.strike()&&n.battleStart<0&&d.clock%20==0)repairComponents(l,d,n);
         boolean supply=componentAlive(d,n,CampaignKind.SUPPLY);
         if(n.nextRestock<=0){n.nextRestock=d.clock+restockPeriod(l,d,n);d.setDirty();}
         if(supply&&n.battleStart<0&&d.clock>=n.nextRestock){d.setDirty();n.nextRestock=d.clock+restockPeriod(l,d,n);n.reserve=Math.min((int)d.config.get("reserve"),n.reserve+1);for(CampaignKind k:new CampaignKind[]{CampaignKind.PAC2,CampaignKind.PAC3}){CampaignUnit launcher=component(d,n,k);if(launcher!=null&&launcher.alive())launcher.ammo=Math.min(k==CampaignKind.PAC3?12:4,launcher.ammo+(k==CampaignKind.PAC3?4:2));} // each resupply: PAC-3 +4, PAC-2 +2
@@ -295,6 +300,38 @@ public final class CampaignRuntime {
     private static void reinforce(CampaignUnit u,CampaignNode n,UUID hostile,Vec3 lastKnown,long lastSeen){
         u.group=-(n.id+1);u.battleNode=n.id;u.reinforcement=true;u.task="REINFORCE";u.hostile=hostile;u.lastKnown=lastKnown;u.lastSeen=lastSeen;
         if(u.vel.lengthSqr()<1e-6){Vec3 dir=lastKnown.subtract(u.pos);u.vel=new Vec3(dir.x,0,dir.z).normalize().scale(u.kind.speed);}
+    }
+    /** 补建要求玩家都在这个水平距离外（比布置距离远一点）：新部件不会在玩家眼前凭空出现，方块等玩家下次靠近时再放。 */
+    static final double REPAIR_CLEAR=CampaignBases.PLACE_DISTANCE+200;
+    /**
+     * 单个部件被毁后补一个新的（用户 10-20）：被毁满 component_recovery、节点没开战、玩家都在 REPAIR_CLEAR 外、残骸方块已清。
+     * 旧单位退役（照常清理），新单位在原位置，方块由 CampaignBases.tick 在玩家靠近时只为它补放。雷达不在此列：雷达毁了节点整体失效。
+     */
+    static void repairComponents(ServerLevel l,CampaignSavedData d,CampaignNode n){
+        if(CampaignBases.nearFlat(l,n.pos)<=REPAIR_CLEAR)return;
+        long wait=d.config.ticks("component_recovery");
+        for(CampaignUnit u:new ArrayList<>(d.units.values())){
+            if(u.node!=n.id||u.kind.mobile()||u.retired||u.alive()||u.kind==CampaignKind.RADAR)continue;
+            if(d.clock-u.lastHit<wait||n.blocks.containsValue(u.id))continue; // lastHit = the killing blow; wreck blocks still in an unloaded chunk wait
+            u.retired=true;u.pending=new net.minecraft.nbt.CompoundTag();
+            CampaignUnit fresh=newUnit(d,n,u.kind,u.pos);fresh.skill=u.skill;
+            RadarAddonMod.LOGGER.info("Campaign node {} replaced destroyed {} ({} -> {})",n.id,u.kind,u.contact,fresh.contact);
+            d.setDirty();
+        }
+    }
+    /** 雷达被毁：其余部件原地自毁（不给奖励），方块照常由 CampaignBases.destroy 清掉，节点随后走重建计时。 */
+    static void scuttle(ServerLevel l,CampaignSavedData d,CampaignNode n){
+        for(CampaignUnit u:new ArrayList<>(d.units.values())){
+            if(u.node!=n.id||u.kind.mobile()||!u.alive())continue;
+            u.hp=0;u.pending=new net.minecraft.nbt.CompoundTag();
+            net.minecraft.core.BlockPos at=net.minecraft.core.BlockPos.containing(u.pos);
+            if(l.hasChunkAt(at)){
+                l.sendParticles(net.minecraft.core.particles.ParticleTypes.EXPLOSION,u.pos.x+.5,u.pos.y+1,u.pos.z+.5,3,1.5,1,1.5,0);
+                l.playSound(null,at,net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE,net.minecraft.sounds.SoundSource.BLOCKS,2f,.9f);
+            }
+            CampaignBases.destroy(l,d,u);
+        }
+        n.lockShip=0;n.lockSince=-1;d.setDirty();
     }
     /** 被毁节点重建：换位置、可换控制区、随机类型（用户 10-19）；选不到址则一分钟后再试。 */
     private static void rebuild(ServerLevel l,CampaignSavedData d,CampaignNode n){
