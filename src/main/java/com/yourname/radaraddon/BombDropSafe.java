@@ -42,6 +42,11 @@ public final class BombDropSafe {
 
     public static final int RELEASE_TICKS = 12;
     public static final int CRUISE_MOTOR_TICKS = 40;
+    /**
+     * 已锁定目标（雷达舰船锁 / 坐标）的挂架巡航弹：离架锁姿后很快点火转向（用户 10-20）。
+     * 实测近距、高空投放时 40 tick 无导引自由落体，转向开始时已掉到目标前方入水或冲过头，导引过载远没用满。
+     */
+    public static final int CRUISE_MOTOR_TICKS_LOCKED = RELEASE_TICKS + 4;
     /** 慢低头约 2.2s（含离架锁姿段） */
     public static final int TIP_TICKS = 44;
     /** 默认引信安全 2.0s；0～5s */
@@ -74,7 +79,14 @@ public final class BombDropSafe {
         if (com.yourname.radaraddon.fleet.FleetRound.of(e) != null) return false;
         String n = e.getClass().getName().toLowerCase();
         if (!n.contains("cruise")) return false;
-        return e.tickCount < CRUISE_MOTOR_TICKS;
+        return e.tickCount < (hasAim(e) ? CRUISE_MOTOR_TICKS_LOCKED : CRUISE_MOTOR_TICKS);
+    }
+
+    /** 弹上已有目标：舰船锁或坐标。 */
+    static boolean hasAim(Entity e) {
+        CompoundTag n = e.getPersistentData();
+        return n.getLong("target_ship") != 0L || n.getLong("ai_target_ship") != 0L
+                || n.getBoolean("\u5750\u6807\u6A21\u5F0F") || n.getBoolean("radaraddon_gps_only");
     }
 
     public static boolean suppressGuidance(Entity e) {
