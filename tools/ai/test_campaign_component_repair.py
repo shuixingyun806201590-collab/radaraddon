@@ -35,7 +35,7 @@ check("REPAIR_CLEAR=CampaignBases.PLACE_DISTANCE+200" in rt, "replacement range 
 check("u.kind==CampaignKind.RADAR" in rep, "radar is never replaced on its own")
 check("d.clock-u.lastHit<wait" in rep and "n.blocks.containsValue(u.id)" in rep, "waits component_recovery and for the wreck blocks")
 check("u.retired=true" in rep and "newUnit(d,n,u.kind,u.pos)" in rep, "old unit retired, new unit of the same kind on the same spot")
-check(re.search(r"n\.battleStart<0&&d\.clock%20==0\)repairComponents", rt) is not None, "no replacement during a battle")
+check(re.search(r"n\.battleStart<0&&d\.clock%20==0\)\{?repairComponents", rt) is not None, "no replacement during a battle")
 
 # Radar loss
 check(re.search(r"if\(any&&eye!=null&&!eye\.alive\(\)\)\{scuttle\(l,d,n\);any=false;", rt) is not None,

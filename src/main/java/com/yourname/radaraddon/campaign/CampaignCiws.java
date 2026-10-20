@@ -1,0 +1,73 @@
+package com.yourname.radaraddon.campaign;
+
+import com.yourname.radaraddon.aps.CiwsVsTargeting;
+import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import com.yourname.radaraddon.vs2.VsShipCache;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import javax.annotation.Nullable;
+import java.util.UUID;
+
+/**
+ * 节点近防炮（用户 10-20）：战役放下的 ai_ciws 方块走这里选目标，而不是 AI 近防炮原来的"打玩家导弹/飞机"。
+ * 只打 RANGE 内的 VS 船/载具（不打战役自己的、TAOV AI 和系统船）和不在 VS 载具里的玩家；导弹、生物、掉落物一概不打。
+ * 免战玩家（创造/旁观，未开 engage_creative）不打，他们在的船也不打。
+ */
+public final class CampaignCiws {
+    private CampaignCiws(){}
+    public static final double RANGE=300;
+    /** 对步行玩家：每秒伤害（半秒结算一次，躲开原版受击无敌帧）；命中率随距离从 PK_NEAR 降到 PK_FAR。 */
+    static final float PERSON_DPS=5f,PK_NEAR=.85f,PK_FAR=.25f;
+
+    /** 这座 ai_ciws 是活着的战役近防炮部件（战役关掉后残留的方块恢复成普通 AI 近防炮）。 */
+    public static boolean owns(ServerLevel l,BlockPos pos){
+        if(!CampaignProtection.active(l))return false;
+        CampaignUnit u=CampaignBases.at(l,pos);return u!=null&&u.kind==CampaignKind.CIWS&&u.alive();
+    }
+
+    /** 射程内最近的 VS 船/载具；keep 仍有效就继续打它。 */
+    @Nullable public static CiwsVsTargeting.Aim pickShip(ServerLevel l,Vec3 muzzle,long keep){
+        CampaignSavedData d=CampaignSavedData.get(l);
+        CiwsVsTargeting.Aim best=null;
+        for(VsShipCache.CachedShip s:VsShipCache.queryAround(l,muzzle,RANGE+64,Double.NEGATIVE_INFINITY)){
+            CiwsVsTargeting.Aim a=aim(l,d,muzzle,s);if(a==null)continue;
+            if(a.shipId()==keep)return a;
+            if(best==null||a.dist()<best.dist())best=a;
+        }
+        return best;
+    }
+    @Nullable private static CiwsVsTargeting.Aim aim(ServerLevel l,CampaignSavedData d,Vec3 muzzle,VsShipCache.CachedShip s){
+        long id=s.id();if(id<=0||CampaignRuntime.unit(l,id)!=null||com.yourname.radaraddon.munitions.AiCombatMass.isTaovAi(id))return null;
+        Object raw=VS2ReflectionHelper.getLoadedShipById(l,id);if(raw==null)raw=VS2ReflectionHelper.getShipById(l,id);
+        if(raw==null||com.yourname.radaraddon.shipyard.ShipYardOps.isAiOrSystemShip(raw))return null;
+        for(ServerPlayer p:l.players())if(CampaignIntel.playerShip(p)==id&&CampaignIntel.exempt(d,p))return null; // never engage an exempt player's vehicle
+        AABB box=VS2ReflectionHelper.getShipAABB(raw);Vec3 pos=box!=null?CiwsVsTargeting.closestOnAabb(box,muzzle):s.pos();
+        double dist=muzzle.distanceTo(pos);if(dist>RANGE)return null;
+        Vec3 vel=s.vel()!=null?s.vel():Vec3.ZERO;
+        return new CiwsVsTargeting.Aim(id,pos,vel.scale(1.0/20.0),com.yourname.radaraddon.compat.taov.TaovAllyIff.isAircraft(l,id),dist);
+    }
+
+    /** 射程内最近的、不在 VS 载具里的玩家（步行、鞘翅、原版船/矿车等）。 */
+    @Nullable public static ServerPlayer pickPerson(ServerLevel l,Vec3 muzzle,@Nullable UUID keep){
+        CampaignSavedData d=CampaignSavedData.get(l);ServerPlayer best=null;double bestD=RANGE*RANGE;
+        for(ServerPlayer p:l.players()){
+            if(!p.isAlive()||p.isSpectator()||CampaignIntel.exempt(d,p)||CampaignIntel.playerShip(p)!=0)continue;
+            double d2=p.position().distanceToSqr(muzzle);if(d2>RANGE*RANGE)continue;
+            if(p.getUUID().equals(keep))return p;
+            if(d2<bestD){bestD=d2;best=p;}
+        }
+        return best;
+    }
+
+    /** 一发打向玩家：按距离掷命中，每半秒结算一次伤害。返回 false = 这发没打中。 */
+    public static boolean hitPerson(ServerLevel l,ServerPlayer p,Vec3 muzzle){
+        double dist=p.position().distanceTo(muzzle);
+        float pk=(float)Math.max(PK_FAR,PK_NEAR-(PK_NEAR-PK_FAR)*dist/RANGE);
+        if(l.random.nextFloat()>pk)return false;
+        if(l.getGameTime()%10==0)p.hurt(l.damageSources().generic(),PERSON_DPS/2f);
+        return true;
+    }
+}

@@ -361,7 +361,8 @@ public final class CampaignBases {
         case PAC2->FleetRegistry.LAUNCHERS.get(FleetLauncherKind.PATRIOT_PAC2).get().defaultBlockState().setValue(FleetLauncherBlock.FACING,Direction.SOUTH).setValue(FleetLauncherBlock.AMMO,u.ammo);
         case PAC3->FleetRegistry.LAUNCHERS.get(FleetLauncherKind.PATRIOT_PAC3_MSE).get().defaultBlockState().setValue(FleetLauncherBlock.FACING,Direction.SOUTH).setValue(FleetLauncherBlock.AMMO,u.ammo);
         case ASM->FleetRegistry.LAUNCHERS.get(FleetLauncherKind.ONIKS_TWIN).get().defaultBlockState().setValue(FleetLauncherBlock.FACING,Direction.SOUTH).setValue(FleetLauncherBlock.AMMO,Math.min(FleetLauncherKind.ONIKS_TWIN.cells,u.ammo));
-        case COMMAND->Blocks.LODESTONE.defaultBlockState();case SUPPLY->Blocks.IRON_BLOCK.defaultBlockState();default->null;};}
+        case COMMAND->Blocks.LODESTONE.defaultBlockState();case SUPPLY->Blocks.IRON_BLOCK.defaultBlockState();
+        case CIWS->com.yourname.radaraddon.RadarAddonMod.AI_CIWS_BLOCK.get().defaultBlockState().setValue(com.yourname.radaraddon.block.AiCiwsBlock.FACING,Direction.SOUTH);default->null;};}
     public static void destroy(ServerLevel l,CampaignSavedData d,CampaignUnit u){CampaignNode n=d.nodes.get(u.node);if(n==null)return;
         if(n.blocks.containsValue(u.id))com.yourname.radaraddon.munition.terrain.AmmoChunkLeases.request(l,u.id,new net.minecraft.world.level.ChunkPos(BlockPos.containing(u.pos)),com.yourname.radaraddon.munition.terrain.LeasePurpose.EVENT,2);
         for(var row:new ArrayList<>(n.blocks.entrySet()))if(row.getValue().equals(u.id)&&l.hasChunkAt(row.getKey())){BlockPos root=BlockPos.containing(u.pos);BlockState expected=state(u);if((row.getKey().equals(root)&&expected!=null&&l.getBlockState(root).is(expected.getBlock()))||FleetStructure.owns(l,row.getKey(),root))l.removeBlock(row.getKey(),false);n.blocks.remove(row.getKey());}

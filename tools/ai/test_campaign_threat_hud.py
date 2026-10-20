@@ -244,7 +244,7 @@ def main():
           "fast flight keeps the player's ship (bounding-box detection no longer flickers to 'not in a vehicle')")
     check("if(hd<standoff+300){" in rd("CampaignRuntime.java") and "gap>=CampaignRuntime.SPAWN_MIN_AIR" in rd("CampaignBodies.java"), "virtual aircraft wait on the standoff ring and never materialize in a player's face")
     check('putInt("CampaignLane",rank%2==0?1:-1)' in rd("CampaignBases.java") and 'e.getPersistentData().getInt("CampaignLane")' in rd("CampaignCombat.java"), "a coastal salvo's two rounds fly separate lanes instead of nose-to-tail on one line")
-    check("HELI(120,10,5,14,35);" in rd("CampaignKind.java") and "static CampaignKind slot(CampaignKind k){return k==CampaignKind.HELI?CampaignKind.FIGHTER:k;}" in rd("CampaignRuntime.java")
+    check("HELI(120,10,5,14,35)" in rd("CampaignKind.java") and "static CampaignKind slot(CampaignKind k){return k==CampaignKind.HELI?CampaignKind.FIGHTER:k;}" in rd("CampaignRuntime.java")
           and "if(u.kind==CampaignKind.HELI&&CampaignIntel.airborne(l,p))return;" in rd("CampaignRuntime.java") and "if(foe==null||CampaignIntel.airborne(l,foe))return false;" in rd("CampaignBodies.java")
           and "airProgram(false,false,false,false,true,agm)" in rd("CampaignBodies.java"), "helicopters: ships only, share the fighter slots, helicopter fire program")
     check('BOMBER_LOADOUTS={"default:il-28bomb","default:il-28torpedo","default:il-28mine","default:il-28AGM"}' in rd("CampaignRuntime.java") and "if(bomber)u.blueprint=CampaignRuntime.BOMBER_RAID;" in rd("CampaignRaids.java")
