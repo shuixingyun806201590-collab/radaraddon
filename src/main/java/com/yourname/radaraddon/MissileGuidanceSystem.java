@@ -1028,6 +1028,10 @@ public class MissileGuidanceSystem {
             return true;
         } catch (Throwable t) {
             EXPLODE_PROC_CACHE.remove(procSimple);
+            // A procedure that throws mid-way used to vanish silently (the fallback then found the blast already claimed).
+            Throwable cause = t instanceof java.lang.reflect.InvocationTargetException ite && ite.getCause() != null ? ite.getCause() : t;
+            RadarAddonMod.LOGGER.warn("[MissileDetonate] {} threw for {} at {} {} {}",
+                    procSimple, missile.getType().toShortString(), fmt(x), fmt(y), fmt(z), cause);
             return false;
         }
     }
