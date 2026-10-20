@@ -15,7 +15,7 @@ public final class CampaignDebug {
         ServerLevel l=s.getServer().overworld();CampaignSavedData d=CampaignSavedData.get(l);
         line(s,"§b[战役诊断] 战役 "+(!d.enabled?"§c停用（OP 执行 /campaign enable）":d.paused?"§e暂停":"§a运行")+"§b · 你在"+(p.serverLevel()==l?"主世界":"§c其他维度"));
         if(p.serverLevel()!=l){line(s,"§c战役只在主世界运行，回主世界再查");return 1;}
-        long ship=CampaignIntel.playerShip(p);line(s,"载具识别 "+CampaignPlayerShip.how(p));
+        long ship=CampaignIntel.playerShip(p);line(s,"载具识别 "+CampaignPlayerShip.how(p));line(s,CampaignIntel.playerPosReport(p));
         line(s,"载具 "+(ship==0?"无（按人算：空中 2500 格/地面 900 格内有视线就会被发现）":"#"+ship)+"§r · 在天上 "+CampaignIntel.airborne(l,p)
             +" · 豁免 "+(CampaignIntel.exempt(d,p)?"§c是（创造/旁观；测试可 /campaign config engage_creative 1）":"否")+"§r · 挂架已装填 "+CampaignIntel.armed(l,p));
         Vec3 pos=CampaignIntel.playerPos(p);int zone=-1;for(int i=0;i<d.regions.size();i++)if(d.regions.get(i).contains(pos.x,pos.z))zone=i;

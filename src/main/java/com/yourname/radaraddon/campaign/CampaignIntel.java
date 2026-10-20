@@ -30,6 +30,15 @@ public final class CampaignIntel {
         if(!SHIPYARD_WARNED){SHIPYARD_WARNED=true;com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("Campaign: shipyard position of {} not converted by the simulation inverse (ship {}), using {}",p.getGameProfile().getName(),ship.getClass().getSimpleName(),w);}
         return inWorld(w)?w:raw;
     }
+    /** /campaign debug: raw entity position, each conversion attempt and which one playerPos uses. */
+    public static String playerPosReport(ServerPlayer p){
+        Vec3 raw=p.position();Object at=VsPhysics.shipAt(p.level(),p.blockPosition()),ship=at!=null?at:CampaignPlayerShip.ship(p);
+        StringBuilder b=new StringBuilder("坐标 原始 ").append(xz(raw)).append(inWorld(raw)?"（世界）":"（船坞）");
+        if(ship!=null){b.append(" · 船").append(at!=null?"(脚下)":"(载具)").append(" 逆变换 ").append(xz(VsPhysics.pointToWorld(ship,raw,false)))
+            .append(" 正变换 ").append(xz(VsPhysics.pointToWorld(ship,raw,true))).append(" 船心 ").append(xz(VsPhysics.worldPos(ship)));}
+        return b.append(" → 采用 ").append(xz(playerPos(p))).toString();
+    }
+    private static String xz(Vec3 v){return v==null?"无":"("+Math.round(v.x)+","+Math.round(v.z)+")";}
     /** Inside the playable world (VS shipyards start around 28.7 million blocks out). */
     static boolean inWorld(Vec3 v){return v!=null&&Double.isFinite(v.x)&&Double.isFinite(v.z)&&Math.abs(v.x)<SHIPYARD_EDGE&&Math.abs(v.z)<SHIPYARD_EDGE;}
     static final double SHIPYARD_EDGE=27_000_000;private static boolean SHIPYARD_WARNED;
