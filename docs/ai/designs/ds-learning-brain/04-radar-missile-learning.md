@@ -1,6 +1,6 @@
 # 雷达与导弹：具体学习接口、训练闭环和验收
 
-入口：[学习脑任务卡](../../tasks/2026-10-13-ds-learning-brain-grok.md)。本页是该卡的必做补充，细化此前只定义到感知/武器适配层的部分。源码核对基线 `701b9a99d351756a7319eedb3c3b8c6b7ee7c8e3`，结论是静态代码事实，未做游戏验证。前缀 `P=src/main/java/com/yourname/radaraddon/`。
+入口：[学习脑任务卡](../../tasks/archive/2026-10-13-ds-learning-brain-grok.md)。本页是该卡的必做补充，细化此前只定义到感知/武器适配层的部分。源码核对基线 `701b9a99d351756a7319eedb3c3b8c6b7ee7c8e3`，结论是静态代码事实，未做游戏验证。前缀 `P=src/main/java/com/yourname/radaraddon/`。
 
 ## 1. 学什么，以及现有接口为何不够
 
@@ -23,7 +23,7 @@
 | `guidance/GuidanceContract` 与 `guidance/aam/AamProfile` | 有多个制导/照射描述来源；合同 `requiresIllumination` 的设置还包含 ARM/激光语义 | 不能按一个 bool 的名字决定“己方雷达必须照射” |
 | `MissileGuidanceSystem`、`guidance/aam/AamSeekerLogic` | 有从真实船缓存刷新目标、宽泛照射查询、AI 特例等兼容路径 | 仅屏蔽 actor 真值不够，需审计动作执行及弹体消费路径，防止学习利用隐藏旁路 |
 
-这些事实不意味着全面重写玩家雷达或导弹。V1 保留原行为；新增版本化 V2 AI 感知/武器合同，明确每条生产路径采用的规则。涉及旧弹药模块的接缝与正在实施的 [AGM 总任务](../../tasks/2026-10-13-agm-complete-grok.md) 协调，不能顺带改气动、伤害或旧玩家模式。
+这些事实不意味着全面重写玩家雷达或导弹。V1 保留原行为；新增版本化 V2 AI 感知/武器合同，明确每条生产路径采用的规则。涉及旧弹药模块的接缝与正在实施的 [AGM 总任务](../../tasks/archive/2026-10-13-agm-complete-grok.md) 协调，不能顺带改气动、伤害或旧玩家模式。
 
 ## 2. 每台设备提供能力描述，不按载具名称猜
 

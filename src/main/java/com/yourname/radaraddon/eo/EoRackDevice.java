@@ -109,6 +109,8 @@ public final class EoRackDevice extends LaserTargetingPodBlockEntity {
         String denied = MunitionLoad.denyReason(server,worldPosition,slot); if(denied!=null)return denied;
         WeaponLaunchContext context = eo().launchContext(server.getGameTime());
         if(context==null)return "§e"+eo().weaponState();
+        // A seeker head has no designator: a laser round needs a pod or wingman lasing, so it is released from there.
+        if(context.mode()==WeaponSeekerMode.LASER)return "§c激光制导：需吊舱照射，挂架导引头视角不能发射";
         if(!LaserPodRackScan.supportsOpticalMode(slot.kind(),context.mode()))return "§c该武器不支持所选导引头";
         Entity fired=OpticalWeaponService.fire(server,worldPosition,context);
         if(fired==null)return "§c武器未截获或发射失败";

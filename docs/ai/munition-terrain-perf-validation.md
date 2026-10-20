@@ -1,6 +1,6 @@
 # 区块优化：迁移边界与验收细则
 
-配套[当前Grok任务卡](tasks/2026-10-13-munition-terrain-perf-grok.md)，不是已完成报告。以下要求实施时必须读取。
+配套[当前Grok任务卡](tasks/archive/2026-10-13-munition-terrain-perf-grok.md)，不是已完成报告。以下要求实施时必须读取。
 
 ## P3：旧AGM加载成本与真实事件边界
 

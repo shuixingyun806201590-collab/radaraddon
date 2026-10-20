@@ -150,8 +150,17 @@ public final class MitlFlightRoster {
                 continue;
             }
             Entity e = findLive(s);
+            if (e == null && MitlRosterRules.vanishedNearby(s, mc.player != null,
+                    mc.player == null ? 0 : mc.player.getX(), mc.player == null ? 0 : mc.player.getY(),
+                    mc.player == null ? 0 : mc.player.getZ(), now)) {
+                // It was in client range and disappeared while still close: it exploded, not flew away.
+                SLOTS.remove(i);
+                continue;
+            }
             if (e != null) {
                 s.entityId = e.getId();
+                s.seenMs = now;
+                s.seenX = e.getX(); s.seenY = e.getY(); s.seenZ = e.getZ();
                 String lab = MissileChaseCamController.munitionLabel(e);
                 if (lab != null && !lab.isEmpty()) s.label = lab;
                 if (!e.isAlive() || e.isRemoved()) {

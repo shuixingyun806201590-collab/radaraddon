@@ -59,7 +59,7 @@ public final class DsTaovPoolInsert {
 					}
 					boolean exists = false;
 					for (DsLibraryEntry e : rows) {
-						if (e != null && name.equals(e.name) && e.source == DsLibraryEntry.SRC_TAOV) {
+						if (e != null && name.equals(e.name) && ns.equals(e.note) && e.source == DsLibraryEntry.SRC_TAOV) {
 							exists = true;
 							break;
 						}
@@ -151,41 +151,50 @@ public final class DsTaovPoolInsert {
 					StandardCharsets.UTF_8);
 		}
 		Path json = root.resolve("data").resolve("radaraddon").resolve("ai_vehicles").resolve("custom.json");
-		List<String> names = new ArrayList<>();
-		if (Files.exists(json)) {
-			String prev = Files.readString(json, StandardCharsets.UTF_8);
-			int idx = 0;
-			while (true) {
-				int a = prev.indexOf("\"name\":", idx);
-				if (a < 0) {
-					break;
+		String previous = Files.exists(json) ? Files.readString(json, StandardCharsets.UTF_8) : "";
+		String next = DsTaovPoolJson.upsert(previous, "radaraddon", name,
+				air ? "taov_core:default" : "taov_core:ship");
+		if (next == null) {
+			throw new java.io.IOException("custom.json");
+		}
+		Files.writeString(json, next, StandardCharsets.UTF_8);
+	}
+
+	/** Top-level objects only. Existing text is kept, including unknown fields. */
+	private static List<String> jsonObjects(String json) {
+		List<String> out = new ArrayList<>();
+		int depth = 0;
+		int start = -1;
+		boolean quote = false;
+		boolean escape = false;
+		for (int i = 0; i < json.length(); i++) {
+			char c = json.charAt(i);
+			if (quote) {
+				if (escape) {
+					escape = false;
+				} else if (c == '\\') {
+					escape = true;
+				} else if (c == '"') {
+					quote = false;
 				}
-				int q1 = prev.indexOf('"', a + 7);
-				int q2 = q1 < 0 ? -1 : prev.indexOf('"', q1 + 1);
-				if (q2 < 0) {
-					break;
+				continue;
+			}
+			if (c == '"') {
+				quote = true;
+			} else if (c == '{') {
+				if (depth == 0) {
+					start = i;
 				}
-				names.add(prev.substring(q1 + 1, q2));
-				idx = q2 + 1;
+				depth++;
+			} else if (c == '}') {
+				depth--;
+				if (depth == 0 && start >= 0) {
+					out.add(json.substring(start, i + 1));
+					start = -1;
+				}
 			}
 		}
-		if (!names.contains(name)) {
-			names.add(name);
-		}
-		StringBuilder sb = new StringBuilder();
-		sb.append("[\n");
-		for (int i = 0; i < names.size(); i++) {
-			if (i > 0) {
-				sb.append(",\n");
-			}
-			sb.append("  {\"namespace\":\"radaraddon\",\"name\":\"").append(escape(names.get(i)))
-					.append("\",\"vehicleType\":\"")
-					.append(air ? "taov_core:default" : "taov_core:ship")
-					.append("\",\"strengthReference\":30,\"profession\":\"taov_core:default\",\"weight\":1,")
-					.append("\"generateDistance\":150}");
-		}
-		sb.append("\n]\n");
-		Files.writeString(json, sb.toString(), StandardCharsets.UTF_8);
+		return out;
 	}
 
 	private static String escape(String s) {

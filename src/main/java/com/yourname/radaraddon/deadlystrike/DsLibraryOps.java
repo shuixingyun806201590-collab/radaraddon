@@ -192,12 +192,9 @@ public final class DsLibraryOps {
 		e.time = System.currentTimeMillis();
 		e.program = console.airConsole() ? DsGraphProgram.airProgram(bomber) : DsGraphProgram.starter();
 		e.policy = DsEngagePolicy.fromDifficulty(2);
-		DsLibrarySavedData.get(player.server).put(e);
-		console.applyLocal(e.policy, true, e.program);
-		DsConsoleOps.stampAirHosts(console, e.policy, true, e.program);
-		long ship = DsConsoleOps.shipOf(console.getLevel(), console.getBlockPos());
-		if (ship > 0L) {
-			DsPolicyStore.markWritten(ship);
+		if (!DsLibrarySavedData.get(player.server).put(e)) {
+			sendList(player, pkt.pos, "库已满，没有新建「" + name + "」");
+			return;
 		}
 		sendList(player, pkt.pos, "已新建「" + name + "」");
 		DsConsoleOps.openEditor(player, pkt.pos);
@@ -216,7 +213,10 @@ public final class DsLibraryOps {
 		e.time = System.currentTimeMillis();
 		e.program = graph;
 		e.policy = policy;
-		DsLibrarySavedData.get(player.server).put(e);
+		if (!DsLibrarySavedData.get(player.server).put(e)) {
+			sendList(player, pkt.pos, "库已满，没有保存「" + name + "」");
+			return;
+		}
 		sendList(player, pkt.pos, "已保存「" + name + "」", name, e.save());
 	}
 
@@ -233,7 +233,10 @@ public final class DsLibraryOps {
 		e.time = System.currentTimeMillis();
 		e.program = graph;
 		e.policy = policy;
-		DsLibrarySavedData.get(player.server).put(e);
+		if (!DsLibrarySavedData.get(player.server).put(e)) {
+			player.displayClientMessage(Component.literal("库已满，没有保存「" + name + "」"), true);
+			return;
+		}
 		player.displayClientMessage(Component.literal("已保存「" + name + "」"), true);
 	}
 
@@ -250,10 +253,10 @@ public final class DsLibraryOps {
 			sendList(player, pkt.pos, "名称已占用");
 			return;
 		}
-		data.remove(from);
-		e.name = to;
-		e.time = System.currentTimeMillis();
-		data.put(e);
+		if (!data.rename(from, to)) {
+			sendList(player, pkt.pos, "没有「" + from + "」");
+			return;
+		}
 		sendList(player, pkt.pos, "已重命名为「" + to + "」");
 	}
 
@@ -273,6 +276,8 @@ public final class DsLibraryOps {
 		DsGraphProgram graph = e.program == null ? null : e.program.readyToInstall();
 		boolean custom = !asDefault && graph != null && !graph.isEmpty();
 		console.applyLocal(policy, custom, graph);
+		DsHostGeneration.bump(DsConsoleOps.dimensionOf(console.getLevel()),
+				DsConsoleOps.shipOf(console.getLevel(), console.getBlockPos()), console.getBlockPos());
 		DsConsoleOps.stampAirHosts(console, policy, custom, graph);
 		long ship = DsConsoleOps.shipOf(console.getLevel(), console.getBlockPos());
 		if (ship > 0L && console.getLevel() instanceof ServerLevel sl) {
@@ -294,11 +299,11 @@ public final class DsLibraryOps {
 		}
 		DsLibrarySavedData data = DsLibrarySavedData.get(player.server);
 		if (!console.airConsole()) {
-			data.surfaceDefault = e.name;
+			data.index.surfaceDefault = e.name;
 		} else if (e.bomber) {
-			data.bomberDefault = e.name;
+			data.index.bomberDefault = e.name;
 		} else {
-			data.airDefault = e.name;
+			data.index.airDefault = e.name;
 		}
 		data.setDirty();
 		apply(player, console, pkt, true);
@@ -371,6 +376,8 @@ public final class DsLibraryOps {
 		DsEngagePolicy policy = DsEngagePolicy.fromProgram(graph, console.policy());
 		boolean custom = console.customProgram() || (graph != null && !graph.isEmpty());
 		console.applyLocal(policy, custom, graph);
+		DsHostGeneration.bump(DsConsoleOps.dimensionOf(console.getLevel()),
+				DsConsoleOps.shipOf(console.getLevel(), console.getBlockPos()), console.getBlockPos());
 		DsConsoleOps.stampAirHosts(console, policy, custom, graph);
 		long ship = DsConsoleOps.shipOf(console.getLevel(), console.getBlockPos());
 		if (ship > 0L && console.getLevel() instanceof ServerLevel sl) {

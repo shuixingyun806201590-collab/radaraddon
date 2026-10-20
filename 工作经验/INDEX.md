@@ -2,23 +2,31 @@
 
 先按症状/类名搜索本页，再读命中条目；不默认读取全部经验。历史记录不等于当前已修或根因已证实。
 新重要修复按 [模板](../docs/ai/templates/lesson.md) 写入 `lessons/`，本页只加一行关键词+结论+链接。重复问题更新原条目。
+重大/疑难/反复问题先查 [技术卡索引](tech/INDEX.md)（不变量与无效试法在那里）。
 
 ## 高频定位
+- `整合线 合并后编不过 文本无冲突 删方法 改签名 IffRegistry.set` → [语义合并断点](lessons/semantic-merge-break.md)；合并后扫被删/改签名方法的调用方。
 - `半球坑 480 限额 船心补炸 穿甲方洞 核爆拉块` → [统一破坏边界](lessons/weapon-destruction.md)；2026-10-13源码/替身通过，游戏与性能待验。
 - `光电卡手 假锁 解锁误发 无人机横滚 串弹` → [光电观测与发射边界](lessons/eo-observation-authority.md)；2026-10-13源码/生产类替身回归，实机待验。
 - `导弹过靶 增能 integrateAero AGM回追 /400` → [气动能量与过靶](lessons/missile-aero-energy.md)；2026-10-13 源码与探针口径已返修；最新探针/封存/实机未验。
+- `工坊 上传 下载串包 付费重放 dsDeploy 船坞坐标 假发射` → [部署与传输](lessons/ds-workbench-deployment.md)；已修生产接缝，V2缺口仍未放行。
+- `工坊 保存重试 CAS 旧草稿覆盖 hullHash 半资产` → [工坊保存事务](lessons/ds-workbench-transactions.md)；2026-10-13生产Java及故障注入已验，游戏未验。
 - `虚拟IR丢跟踪 模块点火延迟 无尾烟 反复装配 powered` → [实体早退适配审查](lessons/munition-adapter-audit.md)；首批代码修复/替身已验，实机专项待验。
 - `失锁旧方向 哑弹继续飞 动态配置 穿透重复 船几何` → [寻的与接触事件](lessons/munition-guidance-contact.md)；核心替身已验，实机待验。
 - `滑翔定速 舵角存档 预测过期 未知高度 封存测试` → [控制与预测边界](lessons/munition-control-prediction.md)；G2核心/替身已验，滑翔弹实机未验。
 - `逻辑弹 重复UUID 存档复活 代次 实体切换 区块就绪 弹轴` → [逻辑弹药边界](lessons/munition-runtime.md)；2026-10-12源码/替身回归，游戏待验。
+- `EVENT 169 租约全表扫描 等待永不过期 owns kind3` → [EVENT一票与等待过期](lessons/munition-event-leases.md)；替身已验，G1/G2 运行待验。
 - `远距停飞 近似1835 等待1937 前探票 船坞缺块` → [远距续飞与租约](lessons/munition-farflight.md)；2026-10-12源码/替身回归，实机待验。
 - `虚拟弹无特效 烟预算超限 高度任务代次 ID冲突` → [特效与高度任务](lessons/munition-fx-height.md)；2026-10-12源码/替身回归，游戏待验。
 - `CNF NoClassDefFoundError ClassNotFoundException FakeLevel getBlockEntity Already building Tesselator` → [运行边界](lessons/runtime-boundaries.md)；历史防护约定，当前类加载根因仍需逐案核对。
 - `CBC TAOV 炮弹消失 鱼雷 船坞 pin discard` → [飞行弹坐标](lessons/projectile-shipyard.md)；历史回滚结论。
 - `GPS 火控只剩地图 scissor depth GUI` → [界面状态泄漏](lessons/gui-state.md)；历史修复经验。
 - `所有船消失 industry dropShips claim 维度` → [跨维度删船](lessons/ship-dimension.md)；历史高影响事故。
-- `VarInt too big 锁定掉线 256 registerMessage 协议` → [网络容量](lessons/network-capacity.md)；2026-10-12 静态核对。
-- `log刷屏 VMod Copycats 蓝图预览 AssertionError` → 当前待修记录在 [项目待验任务](../docs/ai/tasks/2026-10-12-stability-followup.md)，尚不写成已验证修复经验。
+- `ordinance_missile kind5 引爆 CORE ord_fuel eligible` → 模块弹压测（课未进本树）；salvo 须盖 HE+油。
+- `xgetl 烟雾弹 所有AI 邻船 蓝图方块 saveloads` → 导弹船认船（课未进本树）；只认本船 schematic BE。
+- `VarInt too big 锁定掉线 256 registerMessage 协议` → [网络容量](lessons/network-capacity.md)；2026-10-13 末包已迁出，实机未验。
+- `DsNdjson debug-7be50b D:/5 主线程同步日志` → [发行热路径禁止写死盘符](lessons/sync-debug-log.md)；调用已删，kind3/滑翔弹运行待验。
+- `log刷屏 VMod Copycats 蓝图预览 AssertionError` → 当前待修记录在 [项目待验任务](../docs/ai/tasks/archive/2026-10-12-stability-followup.md)，尚不写成已验证修复经验。
 
 - `激光挂架 无BE 离轴 MITL 白屏 热像 大块体素` → [光电实测/热像表面](lessons/eo-field-thermal.md)；GPU/生产类回归通过，游戏画面待验。
 
@@ -34,3 +42,5 @@
 - 仅普适且重要的约束进入 AGENTS，其余留这里；单条目标 ≤3 KiB，索引 ≤6 KiB。
 - 归档不删除证据；每条能回答“下次怎样少走弯路、怎样确认没有复发”。
 - `吊舱手感 甩鼠标丢输入 跟踪跳动 视场跟玩家FOV 热像剪纸` → [吊舱手感](lessons/eo-tgp-feel.md)；2026-10-14 源码/纯函数通过，游戏待验。
+- `吊舱稳像 准星漂 狂按F 丢锁 天顶天底狂转` → [吊舱稳像/跟踪/过顶](lessons/eo-gimbal-stab-track.md)；2026-10-14 纯函数/生产类替身通过，游戏待验。
+- [导弹打船不破坏方块（船坞坐标爆心）；薄 copycat 外壳不破；移动船碰撞见 TK-001](lessons/destruction-ship-coords.md)

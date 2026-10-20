@@ -25,7 +25,12 @@ def main():
     stub('net/minecraft/server/level/ServerPlayer', '''public class ServerPlayer {
       public final java.util.UUID id=java.util.UUID.randomUUID();public final ServerLevel level;
       public ServerPlayer(ServerLevel level){this.level=level;}public java.util.UUID getUUID(){return id;}public ServerLevel serverLevel(){return level;}
+      public String lastMessage;public void displayClientMessage(net.minecraft.network.chat.Component c,boolean bar){lastMessage=c.text;}
     }''')
+    stub('net/minecraft/network/chat/Component', '''public class Component {public final String text;private Component(String t){text=t;}
+      public static Component literal(String t){return new Component(t);}}''')
+    stub(base+'airborne/AirborneCrewBus', '''public final class AirborneCrewBus {public static net.minecraft.world.phys.Vec3 lastPoint;
+      public static void onPodLasePoint(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p,net.minecraft.world.phys.Vec3 v){lastPoint=v;}}''')
     stub('net/minecraft/world/level/block/state/BlockState', 'public class BlockState {public Object getBlock(){return null;}}')
     stub(base+'block/ElectroOpticalPod2Block', 'public class ElectroOpticalPod2Block {}')
     stub(base+'block/entity/LaserTargetingPodBlockEntity', '''import java.util.*;import net.minecraft.core.BlockPos;
@@ -36,13 +41,18 @@ def main():
         public Vec3 eoDirection(float y,float p){return look;}public void setZoom(float z){zoom=z;}public float getZoom(){return zoom;}
         public void setChanged(){dirty++;}public BlockPos eoSelectedRack(){return rack;}public String tryFireSelectedRack(ServerPlayer p){fires++;return "fire";}
         public void setUser(UUID p){}public BlockState getBlockState(){return new BlockState();}public BlockPos getBlockPos(){return new BlockPos(0,0,0);}
-        public Vec3 computeLookDir(BlockState s){return look;}public Vec3 eoOrigin(){return Vec3.ZERO;}public long eoOwnShipId(){return 0;}
-        public void eoSlewToward(Vec3 d,float rate){}public Vec3 eoRackOrigin(BlockPos r){return Vec3.ZERO;}public Vec3 rackLook=new Vec3(0,0,1);public Vec3 eoRackDirection(BlockPos r){return rackLook;}
+        public Vec3 computeLookDir(BlockState s){return look;}public Vec3 eoOrigin(){return origin;}public long eoOwnShipId(){return 0;}
+        public Vec3 slewed;public void eoSlewToward(Vec3 d,float rate){slewed=d;}public Vec3 origin=Vec3.ZERO;public Vec3 eoRackOrigin(BlockPos r){return Vec3.ZERO;}public Vec3 rackLook=new Vec3(0,0,1);public Vec3 eoRackDirection(BlockPos r){return rackLook;}
         public void eoSetObservation(Vec3 p,double range,long ship,boolean laser){aim=p;this.laser=laser;}public Vec3 getAimPoint(){return aim;}
         public boolean isLasing(){return laser;}public double getAimRange(){return 0;}public void eoPublishObservation(){}
       }''')
     stub(base+'eo/net/EoIntentPacket', '''public record EoIntentPacket(net.minecraft.core.BlockPos pos,java.util.UUID session,long sequence,EoAction action,
-      float yaw,float pitch,float zoom,int mode,int code,int group,java.util.UUID source){}''')
+      float yaw,float pitch,float zoom,int mode,int code,int group,java.util.UUID source,net.minecraft.world.phys.Vec3 point){
+      public static final int AIM_SLEWING=1;
+      public EoIntentPacket(net.minecraft.core.BlockPos pos,java.util.UUID session,long sequence,EoAction action,
+        float yaw,float pitch,float zoom,int mode,int code,int group,java.util.UUID source){this(pos,session,sequence,action,yaw,pitch,zoom,mode,code,group,source,null);}}''')
+    stub(base+'eo/OpticalTargets', '''public class OpticalTargets {public static net.minecraft.world.phys.Vec3 center;
+      public static net.minecraft.world.phys.Vec3 bodyCenter(net.minecraft.server.level.ServerLevel l,OpticalTargetRef t){return center;}}''')
     stub(base+'eo/net/EoStatePacket', 'public class EoStatePacket {public EoStatePacket(Object...args){}}')
     stub(base+'eo/net/EoNetwork', 'public class EoNetwork {public static void send(net.minecraft.server.level.ServerPlayer p,EoStatePacket state){}}')
     stub(base+'eo/EoDiagnostics', 'public class EoDiagnostics {public static void add(net.minecraft.server.level.ServerLevel l,long t){}}')
@@ -55,15 +65,22 @@ def main():
     }''')
     stub(base+'eo/OpticalVisibilityService', '''import net.minecraft.server.level.ServerLevel;import net.minecraft.world.phys.Vec3;
       public class OpticalVisibilityService {
-        public static boolean blocked;public static int calls;
+        public static boolean blocked,anchorHidden,groundAtCentre;public static int calls;public static Vec3 look=new Vec3(0,0,1);
+        public static OpticalTargetRef ground=OpticalTargetRef.world(new net.minecraft.resources.ResourceLocation("test:world"),new Vec3(0,-50,100));
+        public static OpticalTargetRef other=OpticalTargetRef.ship(new net.minecraft.resources.ResourceLocation("test:world"),1,new Vec3(3,1,98));
         public static OpticalTargetRef target=OpticalTargetRef.ship(new net.minecraft.resources.ResourceLocation("test:world"),1,new Vec3(0,0,100));
         static OpticalObservation result(ServerLevel l,OpticalTargetRef t,OpticalChannel c){calls++;
           return new OpticalObservation(t,t.point(),Vec3.ZERO,l.time,c,1,new OpticalVisibilityResult(blocked?OpticalVisibility.BLOCKED:OpticalVisibility.CLEAR,t.point(),1,"test"));}
-        public static OpticalObservation acquire(ServerLevel l,Vec3 o,Vec3 d,double range,OpticalChannel c,long own,OpticalSensorSpec spec){return result(l,target,c);}
-        public static OpticalObservation observe(ServerLevel l,Vec3 o,OpticalTargetRef t,OpticalChannel c,long own,OpticalSensorSpec... spec){return result(l,t,c);}
+        public static OpticalObservation acquire(ServerLevel l,Vec3 o,Vec3 d,double range,OpticalChannel c,long own,OpticalSensorSpec spec){
+          Vec3 n=d.normalize();boolean centre=n.x*look.x+n.y*look.y+n.z*look.z>1-1e-9;
+          if(groundAtCentre&&centre)return result(l,ground,c);
+          return result(l,anchorHidden?other:target,c);}
+        public static OpticalObservation observe(ServerLevel l,Vec3 o,OpticalTargetRef t,OpticalChannel c,long own,OpticalSensorSpec... spec){
+          if(anchorHidden&&t.point().equals(target.point())){calls++;return new OpticalObservation(t,null,Vec3.ZERO,l.time,c,0,new OpticalVisibilityResult(OpticalVisibility.BLOCKED,t.point(),0,"occluded"));}
+          return result(l,t,c);}
       }''')
     sources['StationProbe.java'] = '''import java.util.*;import com.yourname.radaraddon.eo.*;import com.yourname.radaraddon.eo.net.*;
-      import com.yourname.radaraddon.block.entity.LaserTargetingPodBlockEntity;import net.minecraft.server.level.*;import net.minecraft.core.BlockPos;
+      import com.yourname.radaraddon.block.entity.LaserTargetingPodBlockEntity;import com.yourname.radaraddon.airborne.AirborneCrewBus;import net.minecraft.server.level.*;import net.minecraft.core.BlockPos;
       public class StationProbe {
         static int n;static long seq;static ServerLevel l=new ServerLevel();static ServerPlayer p=new ServerPlayer(l);
         static LaserTargetingPodBlockEntity pod=new LaserTargetingPodBlockEntity();static EoStationRuntime r=new EoStationRuntime(pod);
@@ -90,12 +107,40 @@ def main():
           pod.rack=new BlockPos(2,0,0);ok(r.launchContext(l.time)==null,"rack switch cannot consume previous weapon context");steps(10);
           ok(r.launchContext(l.time)!=null,"selected rack independently reacquires");
           OpticalVisibilityService.blocked=true;steps(2);ok(r.launchContext(l.time)==null,"blocked observation revokes launch");
-          ok(r.track().state(l.time)==OpticalTrackState.MEMORY,"memory cannot become ready");steps(22);ok(r.track().state(l.time)==OpticalTrackState.LOST,"memory expires");
+          ok(r.track().state(l.time)==OpticalTrackState.MEMORY,"memory cannot become ready");steps(40);
+          ok(r.track().state(l.time)==OpticalTrackState.MEMORY,"pod coasts through two seconds of cover");steps(22);ok(r.track().state(l.time)==OpticalTrackState.LOST,"memory expires");
           r.close();calls=OpticalVisibilityService.calls;steps(8);ok(calls==OpticalVisibilityService.calls,"inactive lost station does not rescan forever");
           OpticalVisibilityService.blocked=false;r.begin(p,UUID.randomUUID());seq=0;lock();
           r.close();ok(r.launchContext(l.time)==null,"closing session retires operator launch");
           p=new ServerPlayer(l);r.begin(p,UUID.randomUUID());seq=0;ok(r.launchContext(l.time)==null,"new operator never inherits old contract");lock();
           action(EoAction.RECENTER);ok(r.launchContext(l.time)==null,"recenter cannot launch old track");
+          // GPS from the pod: no track and no ground point -> refused; tracked point -> stored and pushed to the WSO seat.
+          AirborneCrewBus.lastPoint=null;action(EoAction.DESIGNATE_GPS);
+          ok(AirborneCrewBus.lastPoint==null&&p.lastMessage==null,"no ground point, no GPS");
+          lock();action(EoAction.DESIGNATE_GPS);
+          ok(AirborneCrewBus.lastPoint!=null&&p.lastMessage!=null&&p.lastMessage.contains("GPS"),"tracked point becomes GPS");
+          // World aim: the held point is turned into a direction from this pod's own optics.
+          action(EoAction.UNTRACK);pod.origin=new net.minecraft.world.phys.Vec3(10,20,30);
+          r.intent(p,new EoIntentPacket(pod.getBlockPos(),r.session().id(),seq++,EoAction.AIM_WORLD,0,0,1,0,1688,0,null,new net.minecraft.world.phys.Vec3(10,20,130)));
+          steps(1);ok(pod.slewed!=null&&pod.slewed.z>.999,"sight point becomes a direction from the server's optics");
+          r.intent(p,new EoIntentPacket(pod.getBlockPos(),r.session().id(),seq++,EoAction.AIM_WORLD,90,0,1,0,1688,0,null,null));
+          steps(1);ok(pod.slewed.x<-.999,"without a point the world look angles are used");
+          pod.origin=net.minecraft.world.phys.Vec3.ZERO;
+          // Tracking: the gimbal follows its own track unless the operator is slewing.
+          lock();r.intent(p,new EoIntentPacket(pod.getBlockPos(),r.session().id(),seq++,EoAction.AIM_WORLD,90,0,1,0,1688,0,null,null));
+          steps(1);ok(pod.slewed.z>.99,"track drives the gimbal, a follow-up aim does not");
+          r.intent(p,new EoIntentPacket(pod.getBlockPos(),r.session().id(),seq++,EoAction.AIM_WORLD,90,0,1,EoIntentPacket.AIM_SLEWING,1688,0,null,null));
+          steps(1);ok(pod.slewed.x<-.999,"slewing operator owns the gimbal");
+          // Gate: ground under the cross, a ship just beside it -> the ship is captured.
+          action(EoAction.UNTRACK);OpticalVisibilityService.groundAtCentre=true;action(EoAction.TRACK);steps(6);
+          ok(r.track().target()!=null&&r.track().target().kind()==OpticalTargetKind.SHIP,"capture gate takes the ship next to the cross");
+          ok(r.track().valid(l.time),"captured in a few ticks, no repeated F");
+          OpticalVisibilityService.groundAtCentre=false;
+          // Re-anchor: the tracked hull point turns away, another part of the same ship is in sight.
+          action(EoAction.UNTRACK);lock();OpticalVisibilityService.anchorHidden=true;OpticalTargets.center=new net.minecraft.world.phys.Vec3(0,0,100);steps(4);
+          ok(r.track().valid(l.time),"same ship keeps the track through a turn");
+          ok(r.track().target().point().equals(OpticalVisibilityService.other.point()),"track moved to the visible hull point");
+          OpticalVisibilityService.anchorHidden=false;OpticalTargets.center=null;
           var saved=new net.minecraft.nbt.CompoundTag();r.save(saved);var resumed=new EoStationRuntime(pod);resumed.load(saved);
           ok(resumed.launchContext(l.time)==null&&!resumed.hasSession(),"restart restores no transient authority");
           System.out.println("EO production station assertions: "+n+" passed");

@@ -161,12 +161,7 @@ public final class DsFigurineBake {
 		be.palList = null;
 		be.palMap = null;
 		tell(player, "正在拓印船壳");
-		// #region agent log
-		DsNdjson.log("A", "DsFigurineBake.begin", "bake-start",
-				"{\"ship\":" + shipId + ",\"sx\":" + sizeX + ",\"sy\":" + sizeY + ",\"sz\":" + sizeZ
-						+ ",\"area\":" + area + "}");
-		// #endregion
-	}
+			}
 
 	public static void step(DsFigurineBlockEntity be, ServerLevel world) {
 		if (be == null || !be.baking || world == null) {
@@ -505,12 +500,7 @@ public final class DsFigurineBake {
 	}
 
 	private static void finishPhase(DsFigurineBlockEntity be, ServerLevel world) {
-		// #region agent log
-		DsNdjson.log("B", "DsFigurineBake.finishPhase", be.phase == PHASE_COUNT ? "count-done" : "fill-done",
-				"{\"phase\":" + be.phase + ",\"surface\":" + be.surfaceSeen + ",\"chunks\":" + be.dbgChunks
-						+ ",\"solids\":" + be.dbgSolids + ",\"stored\":" + be.stored + ",\"stride\":" + be.stride + "}");
-		// #endregion
-		if (be.phase == PHASE_COUNT) {
+				if (be.phase == PHASE_COUNT) {
 			if (be.surfaceSeen <= 0) {
 				be.baking = false;
 				tell(world, be.who, "已加载的船壳是空的，靠近船再点一次");
@@ -533,14 +523,7 @@ public final class DsFigurineBake {
 			be.phase = PHASE_FILL;
 			return;
 		}
-		// #region agent log
-		String sample = be.dbgSample == null ? "" : be.dbgSample.replace("\\", "").replace("\"", "");
-		DsNdjson.log("H", "DsFigurineBake.finishPhase", "shape",
-				"{\"full\":" + be.dbgFull + ",\"part\":" + be.dbgPart + ",\"sample\":\"" + sample + "\"}");
-		DsNdjson.log("I", "DsFigurineBake.finishPhase", "barrel",
-				"{\"barrel\":" + be.dbgBarrel + "}");
-		// #endregion
-		publish(be, world);
+				publish(be, world);
 	}
 
 	private static void publish(DsFigurineBlockEntity be, ServerLevel world) {
@@ -825,10 +808,7 @@ public final class DsFigurineBake {
 		be.crewY = ys;
 		be.crewZ = zs;
 		be.crewYaw = yaw;
-		// #region agent log
-		DsNdjson.log("L", "DsFigurineBake.captureCrew", "crew", "{\"n\":" + n + "}");
-		// #endregion
-	}
+			}
 
 	public static void load(DsFigurineBlockEntity be, CompoundTag tag) {
 		be.gen = tag.getInt("gen");
@@ -976,10 +956,7 @@ public final class DsFigurineBake {
 	}
 
 	private static void tell(ServerPlayer player, String msg) {
-		// #region agent log
-		DsNdjson.log("A", "DsFigurineBake.tell", msg == null ? "" : msg, "{}");
-		// #endregion
-		if (player != null && msg != null && !msg.isEmpty()) {
+				if (player != null && msg != null && !msg.isEmpty()) {
 			player.displayClientMessage(Component.literal(msg), true);
 		}
 	}

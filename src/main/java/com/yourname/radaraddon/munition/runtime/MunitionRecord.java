@@ -41,6 +41,8 @@ public final class MunitionRecord {
     public boolean inFluid;
     public long lastPreparationTick = Long.MIN_VALUE;
     public int terrainWaitStreak;
+    public int waitTicks;
+    public int eventWaitTicks;
     public boolean pendingImpact;
     public boolean terminated;
     public boolean committing;

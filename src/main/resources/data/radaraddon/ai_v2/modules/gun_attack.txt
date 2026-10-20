@@ -1,0 +1,4 @@
+radaraddon:gun_attack revision 1
+executor GUN_ATTACK
+resources LOCOMOTION,WEAPON:NOSE_GUN
+optional

@@ -309,12 +309,7 @@ public class DsFigurineBlockEntity extends BlockEntity {
 		sourceShip = buildShip;
 		gen = buildGen;
 		revision++;
-		// #region agent log
-		DsNdjson.log("C", "DsFigurineBlockEntity.accept", "committed",
-				"{\"gen\":" + gen + ",\"count\":" + count + ",\"rev\":" + revision
-						+ ",\"sx\":" + spanX + ",\"sy\":" + spanY + ",\"sz\":" + spanZ + "}");
-		// #endregion
-	}
+			}
 
 	private static boolean allSeen(boolean[] seen) {
 		if (seen == null) {

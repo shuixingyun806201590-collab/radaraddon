@@ -1,46 +1,30 @@
 # 当前交接（短索引，禁止追加长流水）
 
-更新时间：2026-10-14；维护本页前先重读，只修改自己的条目。
+更新时间：2026-10-18；维护本页前先重读，只修改自己的条目。
+旧会话长指令可能仍在上下文：请重新读根 AGENTS。
 
 ## 当前任务与范围
-- `eo-tgp-g1-g6` / Grok：[占用](docs/ai/tasks/2026-10-14-eo-tgp-feel-grok.md) G1–G6 已构建三包，运行待验。不占 `RadarAddonNetwork`/`ShipYardOps`。不抢 G4/C8/C9。
-- GPT：[破坏候选版/待验](docs/ai/tasks/2026-10-13-weapon-destruction.md)：三包1BC157C8已备份部署；保留Cursor C3/H1/H2；3093回归/54入口源码过，游戏、压力及剩余架构缺口未过。D:/5其他工作不合并。
-- Claude修破坏5项(未构建)；Grok实测:[卡](docs/ai/tasks/2026-10-13-weapon-destruction-grok-test.md)
-- `ds-ai-workbench-v2` / Grok待实施、GPT代码验收：[工坊](docs/ai/tasks/2026-10-13-ds-ai-workbench-grok.md)；[学习脑/联合AI](docs/ai/tasks/2026-10-13-ds-learning-brain-grok.md)。设计就绪，64项检查；[机动/IR修复](docs/ai/tasks/2026-10-14-missile-authority-ir-grok.md)待Grok实施。未实现、训练或部署。
-- `agm-complete-20261013` / 总范围未完：[AGM总交接](docs/ai/tasks/2026-10-13-agm-complete-grok.md)。A11未迁移，实机未验。
-- `munition-terrain-perf-20261013` / P1已交：[区块卡](docs/ai/tasks/2026-10-13-munition-terrain-perf-grok.md)。无性能采样，不能标达成。
-- `missile-aero-20261013` / GPT补齐T1/T2：[返修卡](docs/ai/tasks/2026-10-13-missile-aero-gpt-review.md)。仅静态检查，未运行新探针。
-- `munition-final-audit` / GPT：[全批验收与修复](docs/ai/tasks/2026-10-12-munition-final-audit.md)，本轮代码修复/封存/三包部署完成，无占用。仍仅kind0–5首批，不能写全弹种G0–G4通过；实机/压力/弹间扫掠等缺口见卡。
-- `munition-g34-core` / GPT：[G3修复/G4接口已交付](docs/ai/tasks/2026-10-12-munition-g34-core.md)，占用结束。失锁/哑弹已修，计算器与穿透接口已补。G4首批见下方，整批未实机验收。
-- `munition-g2-core` / GPT：[控制/预测前置](docs/ai/tasks/2026-10-12-munition-g2-core.md)已交付，无占用。最新发行见下方 G4。
-- `munition-g1-registry` / GPT：[注册接口已交付](docs/ai/tasks/2026-10-12-munition-g1-registry.md)，源码占用结束。schema2兼容旧1，后续中弹/近距弹进度见Grok条目；旧包部署记录已被下方最新基线取代。
-- **阶段结论：用户明确确认G0验收通过，G1注册前置已补齐，可按新接口接入。** 最新15发复测：引爆15、切换65、近似续飞483、地形等待0、数值失败0、结束弹/租约0；此前“不放行G1”均为历史阶段结论。专项未测项仍保留后续待办，不冒充已测。
-- `munition-farflight-20261012` / GPT：[远距续飞修复](docs/ai/tasks/2026-10-12-munition-terrain-followup.md)已交付，无占用。15发远距是上一基线。最新发行见下方 G4。
-- `munition-runtime-20261012` / GPT：[原型记录](docs/ai/tasks/2026-10-12-munition-runtime.md)。4子步6DOF/存档/独立同步/索引/烟优化已交付，源码占用结束；后续远飞与G0用户结论见上方，不能再按本卡旧停点阻塞接入。
-- `munition-acceptance-20261012` / GPT：[原型修复证据](docs/ai/tasks/2026-10-12-munition-acceptance-fixes.md)，无占用；旧远飞失败已被G0通过取代，存档/多人/压力专项待测。[旧交接](docs/ai/archive/2026-10-12-g34-handoff-before.md)。
-- `aero-review-20261012` / GPT：[气动审查完成](docs/ai/tasks/2026-10-12-missile-aero-review.md)，单位/子步/增能问题已留复现，尚未修复；本轮未部署。
-- 本会话：10 份 CAI 蓝图打进 jar；xgetl 认船/打点仍在。
-- `munition-g1-g3` / Grok：[批次](docs/ai/tasks/2026-10-12-munition-grok-batches.md)。kind 2/4 在更旧的包里；kind 3 替身 lifecycle 30。实机未验。
-- `workflow-20261012` / GPT：[工作模式整理已完成](docs/ai/tasks/2026-10-12-workspace-workflow.md)，没有占用游戏源码。
-- `munition-g4-heap` / Grok：[G4 HE/AP](docs/ai/tasks/2026-10-12-munition-grok-batches.md)。kind 5。通道 5，主353/schema3。CORE/导引/特殊弹头仍走旧路径。三包已覆盖，实机未验。
-- `munition-terrain-baseheight` / Grok：[基础高度](docs/ai/tasks/2026-10-12-munition-terrain-followup.md)。第1–2项完成，服务默认关。第3–7项未做。
-- [稳定性待验](docs/ai/tasks/2026-10-12-stability-followup.md)：尚未开始修复；owner 待分配，不能写成“已解决”。
-- 原有其他会话是否仍在运行未知；不要把旧流水的职责表当实时锁。动共享文件前核对文件变化和用户当前任务。
+- 整合 / 本会话：ACM R2/R3、PBK-500、爱国者与舰载阵面、ECS 控制台与交战簿、冲击波 V4 已合入 `integrate-20261014` `79c1a414`。海猴已装整包 `955F6A7E…`；无 TAOV2/2.3c；专服未同步。须全退再进。画面运行待验。
+- **收口状态（2026-10-16 Opus，用户"直接做完、不测试了"）**：全部代码卡已合整合线 `e3956777`（K3、VS-01、EW-10、W1、EW-14、N1、EW-11、FX-01 A/B、FX-02、FX-03、GPT 舰队弹药整合、EW-07、N0、W4、OP-01、W5、W3、EW-08、W2，及 BACKLOG：船坞删船失败不再一船两份、鱼雷写发射舰、武器站标题；10-16 晚：GPT 舰队目录、`/radarsight` 对齐 K2、武器站 R2 服务端稳像（rcws 协议 3）与 R4/UI-002 界面手感、B2 混淆默认关，用法见 [TK-002](工作经验/tech/TK-002-core-obfuscation.md)；GPT 导弹调参命令与原创旋翼；AI 蓝图随 jar 发布）。本轮无一项整树编译、无一项游戏实测。
+- **GT-01 第 0 步 / 本会话**：三包磁盘现为 `1112a9fa04c9` 59359236 SHA `25705A9B…` 主357 fleet=11 obf=off（J 审查修：扇面仅鱼雷、原版 xgetl 走 VLS、控制台 V2 替换自动脚本、ARM/GPS 不钉船）。覆盖 `.542d17cd.bak`。无 java 进程。**须全退再进**；专服未同步；**运行待验**。卡 [GT-01](docs/ai/tasks/2026-10-16-gt-pass-01.md)。
+- 实测：全部停（TEST-01/02、EW-04/05、EO-T1、GT-01 第 1–6 段），转随玩反馈，各卡保持"运行未验"。可选：Fable 合后复看 EW-07/W4，Astra 定 W2 包线与 W5/W3 占位数、复看 OP-01。
+- 策划 / Fable（10-16）：[PL-006](docs/ai/plans/PL-006-joint-ops-20261016.md) **用户拍板方案二**；J0–J3 已合 `22fbfbed`，J7/J8/J5/J2 已合 `542d17cd`，审查修 `1112a9fa`。设计敌人机/舰前读[手册](docs/ai/designs/ai-joint-ops/00-handbook.md)。 [PL-007](docs/ai/plans/PL-007-dogfight-variety-learning-20261017.md)（10-17）：表演队根因 + 学习脑无模型 + 推荐性格/错拍/接通死相位 + 样本驱动参数进化，待拍板。
+- 未立卡待办见 [BACKLOG](docs/ai/BACKLOG.md)。10-12～10-14 旧卡已移到 `docs/ai/tasks/archive/`；本节旧条目原文：[归档](docs/ai/archive/2026-10-16-handoff-completed.md)。
+- 动共享文件前核对变化；不以旧职责表当实时锁。
 
-## 运行/发布基线（有日期的快照，不替代现场核对）
-- 2026-10-12 GPT验收修复：海猴/TAOV2/2.3c同 SHA256 `2923C5744B8EA5F34642BC843F0498076424FC609B31A98109BD92092A9F458C`，57443825字节。主353/弹药6/schema3。覆盖前无Java；专用服未部署。旧Grok G4包 `7E416326…`已备份。
-- 日常动态信息：`python tools/ai/workspace.py context`；部署前加 `--hash`，核对所有目标与源码范围。
-- 构建/部署及双端要求：[环境说明](AGENTS_DEV_ENV.md)。**必须双端同jar全退再进**，不用重新入库。schema3存档降级旧jar需配套旧存档。
-- `D:/5-hot352` 为旧玩家测试样品，不能把主线升协议包放进去；细则见 [边界约定](docs/ai/BOUNDARIES.md)。
+## 运行/发布基线
+- 三包身份与协议：[deploy-log](docs/ai/deploy-log.md)，核对 [G5](docs/ai/tasks/archive/2026-10-14-cr-g5-deployed-jar.md)。
+- 构建/双端：[环境说明](AGENTS_DEV_ENV.md)。**必须双端同 jar 全退再进**。
+- `D:/5-hot352` 禁放主线升协议包；见 [边界约定](docs/ai/BOUNDARIES.md)。
 
 ## 共享文件
 `RadarAddonNetwork`、`ShipYardOps`、`ShipYardSnapshot`、`RecycleBinScreen`、`LaserPodRackScan`、`NukeSpectacleRenderer`。
+任务卡写明 owner/基线/文件范围；文件交接不是互斥锁。
 
 ## 最近结果（最多 3 条）
-- 2026-10-13 GPT：补齐探针角度、停追锁存及回转历史统计；S1/S2静态通过。未测试/构建/部署。
-- 2026-10-12 GPT验收：修虚拟IR寻的、重复接入解析、点火错峰和尾烟。final_runtime36、registry65、client141、原核心/存档回归通过；封存g4core9408。GitHub main获用户授权；实机未验。
-- 2026-10-12：G3 低空哑弹替身仍有效。地形高度第3–7项未做。
+- 2026-10-17：Opus 修复 `4814c0bf` 本地树覆盖造成的回退（J7–J2、复审修复、W4 感知；ARM 改回 RWR 选源），合入 ACM 训练管线，整合线 `031426d9`；未整树编译、未进游戏。**禁止整份覆盖提交，见语义合并经验。**
+- 2026-10-17：PL-008 ACM 空战大脑 A0–A4 合入 `9e499e21`（默认关，`/radar_acm`）；巨炮修复、J1 公平、J7 复审修复已合；均未整树编译、未进游戏。
+- 2026-10-17：三包 `1112a9fa04c9` 59359236 SHA `25705A9B…` 主357 fleet=11；J 审查修；须全退再进；运行待验。
 
 ## 去哪里查
-- 重要修复经验：[索引](工作经验/INDEX.md)；过程/失败试法在本任务卡，原始日志保留原路径。
-- 完整旧交接与原始规则：[归档目录说明](docs/ai/ARCHIVE.md)。不要从头读取 852 KB 旧文件。
+- 经验：[索引](工作经验/INDEX.md)。旧交接：[归档说明](docs/ai/ARCHIVE.md)。

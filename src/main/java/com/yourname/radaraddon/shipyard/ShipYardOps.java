@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.shipyard;
 
+import com.yourname.radaraddon.combat.ShipLostReason;
 import com.yourname.radaraddon.arena.ArenaOps;
 import com.yourname.radaraddon.blueprint.BlueprintSchematicNotes;
 import com.yourname.radaraddon.blueprint.AircraftBlueprint;
@@ -673,8 +674,8 @@ public final class ShipYardOps {
                 return "§c捕获失败（空船或船坞 AABB 无效）。详见服务端日志 [FullShipIO]";
             }
 
-            BlueprintControlCraft.deleteCompanionShips(level, bp.companions);
-            if (!VS2ShipOps.deleteShip(level, ship)) {
+            BlueprintControlCraft.deleteCompanionShips(level, bp.companions, ShipLostReason.DELETED_BY_SHIPYARD);
+            if (!VS2ShipOps.deleteShip(level, ship, ShipLostReason.DELETED_BY_SHIPYARD)) {
                 StoredShipRecord backup = new StoredShipRecord(UUID.randomUUID(), vaultOwner, bp.name + "·删船失败备份", bp);
                 vault.vault.add(backup);
                 data.setDirty();
@@ -1143,11 +1144,11 @@ public final class ShipYardOps {
                     for (long cid : BlueprintControlCraft.discoverCompanionShipIds(yardLevel, yard, wreckId, wreck)) {
                         if (cid == newId || cid <= 0) continue;
                         for (ServerLevel lv : player.server.getAllLevels()) {
-                            if (VS2ShipOps.deleteShipById(lv, cid)) break;
+                            if (VS2ShipOps.deleteShipById(lv, cid, ShipLostReason.DELETED_BY_SHIPYARD)) break;
                         }
                     }
                 }
-                deleted = VS2ShipOps.deleteShip(wreckLevel, wreck);
+                deleted = VS2ShipOps.deleteShip(wreckLevel, wreck, ShipLostReason.DELETED_BY_SHIPYARD);
             } catch (Exception e) {
                 System.err.println("[ShipYard] insurance claim delete wreck #" + wreckId + " failed: " + e);
             } finally {
@@ -1257,8 +1258,8 @@ public final class ShipYardOps {
                 return;
             }
             Vec3 lastPos = VS2ReflectionHelper.getShipPos(ship);
-            BlueprintControlCraft.deleteCompanionShips(level, bp.companions);
-            if (!VS2ShipOps.deleteShip(level, ship)) {
+            BlueprintControlCraft.deleteCompanionShips(level, bp.companions, ShipLostReason.DELETED_BY_SHIPYARD);
+            if (!VS2ShipOps.deleteShip(level, ship, ShipLostReason.DELETED_BY_SHIPYARD)) {
                 // 删失败：蓝图进回收站备份
                 UnclaimedShipRecord backup = new UnclaimedShipRecord(UUID.randomUUID(), bp,
                         reason + " · 删船失败备份");
@@ -1337,8 +1338,8 @@ public final class ShipYardOps {
             u.nearestPlayerDist = near.distMeters;
             Vec3 lastPos = VS2ReflectionHelper.getShipPos(ship);
             u.setLastPos(lastPos, level.dimension());
-            BlueprintControlCraft.deleteCompanionShips(level, bp.companions);
-            if (!VS2ShipOps.deleteShip(level, ship)) return;
+            BlueprintControlCraft.deleteCompanionShips(level, bp.companions, ShipLostReason.DELETED_BY_SHIPYARD);
+            if (!VS2ShipOps.deleteShip(level, ship, ShipLostReason.DELETED_BY_SHIPYARD)) return;
             com.yourname.radaraddon.blueprint.BlueprintTaovShipRegistry.remove(level, id);
             data.worldClaims.remove(id);
             data.unclaimedSeenSince.remove(id);

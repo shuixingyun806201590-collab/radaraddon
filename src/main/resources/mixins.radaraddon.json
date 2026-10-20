@@ -132,6 +132,7 @@
         "client.MixinClientChunkCacheShipYardGuard",
         "client.MixinClientPacketListenerShipyardChunk",
         "client.MixinParticleShouldCull",
+        "client.MixinEntityRenderDispatcherSeekerHide",
         "client.MixinSingleQuadParticleFarDepth",
         "client.MixinParticleEngineWater",
         "create.MixinControlledContraptionTelNestRender",

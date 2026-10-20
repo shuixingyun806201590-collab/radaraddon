@@ -90,7 +90,8 @@ public final class LaserPodHudRenderer {
      */
     private static void drawSidePanels(GuiGraphics g, int w, int h) {
         var layout = com.yourname.radaraddon.client.eo.EoTgpLayout.of(w, h);
-        var p = com.yourname.radaraddon.client.eo.EoTgpPanels.of(layout);
+        var p = com.yourname.radaraddon.client.eo.EoTgpPanels.of(layout, MitlFlightRoster.selectedSlot() != null
+                || com.yourname.radaraddon.client.eo.RackSeekerTile.active());
         int prev = HmdSymbology.pushPhos(0xB9C3C3);
         try {
             if (p.rwr) drawRwr(g, p.rwrX, p.rwrY);
@@ -403,7 +404,7 @@ public final class LaserPodHudRenderer {
         boolean rack = LaserPodClientController.isRackView();
         float nx = Mth.clamp(yaw / (rack ? 60f : LaserTargetingPodBlockEntity.MAX_YAW), -1f, 1f);
         float p0 = rack ? -60f : LaserTargetingPodBlockEntity.MIN_PITCH;
-        float p1 = rack ? 60f : LaserTargetingPodBlockEntity.MAX_PITCH;
+        float p1 = LaserPodClientController.gimbalMaxPitch();
         float ny = Mth.clamp((pitch - p0) / (p1 - p0), 0f, 1f);
         int px = cx + Math.round(nx * (bw / 2f - 6));
         int py = y + 6 + Math.round(ny * (bh - 12));

@@ -185,11 +185,7 @@ public final class DsFigurineCrew {
 			buffers = cutB;
 			skins = cutS;
 		}
-		// #region agent log
-		com.yourname.radaraddon.deadlystrike.DsNdjson.log("L", "DsFigurineCrew.build", "crew-mesh",
-				"{\"n\":" + made + ",\"rev\":" + be.revision + "}");
-		// #endregion
-		return new DsFigurineCrewMesh(buffers, skins, be.revision);
+				return new DsFigurineCrewMesh(buffers, skins, be.revision);
 	}
 
 	private static ResourceLocation skinOf(UUID id, boolean[] slim) {

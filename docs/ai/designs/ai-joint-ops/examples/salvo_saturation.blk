@@ -1,0 +1,4 @@
+B1
+[(on_threat#s_s1 priority=90) (flare#s_a1) (defend#s_a2) (wait#s_w1 sec=2)]
+[(on_ground_target#s_s2 priority=60) (if_else#s_b1 :cond (and#s_c1 :a (agm_lock#s_c2) :b (range_lt#s_c3 dist=1100)) :then [(if_else#s_b2 :cond (in_salvo_window#s_c4) :then [(agm#s_a3) (set_var#s_v1 var=fired value=1)] :else [(face#s_a4 target=GROUND) (wait_salvo#s_a5 sec=2)])] :else [(fly_to_target#s_a6 target=GROUND)])]
+[(on_tick#s_s3 priority=40) (if#s_b3 :cond (var_gt#s_c5 var=fired value=0) :then [(separate#s_a7) (rtb#s_a8)])]

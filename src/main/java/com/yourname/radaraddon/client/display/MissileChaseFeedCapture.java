@@ -65,6 +65,8 @@ public final class MissileChaseFeedCapture {
     private static boolean wallWatching;
     private static long lastTrackMs;
     private static long lastCaptureMs;
+    /** Wall-clock cost of the last nested world render, ms. */
+    private static long lastCaptureCostMs;
     private static long wantUntilMs;
     @Nullable private static UUID wantId;
     private static long frameId;
@@ -74,6 +76,8 @@ public final class MissileChaseFeedCapture {
     private static String trackName = "";
     private static boolean submergedHold;
     private static boolean selectedSeeker;
+    /** The selected weapon is still seated on (or creeping off) its rail; the preview says so instead of filming the rack. */
+    private static boolean railHold;
     private static int selectedEntityId=-1;
     private static net.minecraft.client.renderer.PostChain grayscale;
     private static RenderTarget grayscaleOwner;
@@ -83,7 +87,7 @@ public final class MissileChaseFeedCapture {
 
     public static boolean isCapturing() { return capturing; }
     public static boolean isSelectedSeeker() { return selectedSeeker; }
-    public static boolean selectedFrame(UUID id) { return id!=null&&id.equals(wantId)&&selectedSeeker&&hasFrame(); }
+    public static boolean selectedFrame(UUID id) { return id!=null&&id.equals(wantId)&&selectedSeeker&&!lastFrameWasPose&&hasFrame(); }
     public static void requestSelected(com.yourname.radaraddon.client.MitlFlightSlot slot) {
         if(slot==null)return;
         if(!slot.uuid.equals(wantId)||!selectedSeeker){hasFrame=false;lastCaptureMs=0;status="等待导引头画面";}
@@ -94,6 +98,7 @@ public final class MissileChaseFeedCapture {
     public static int colorTextureId() { return feed != null ? feed.getColorTextureId() : 0; }
     public static ResourceLocation textureLocation() { return TEX; }
     public static String status() { return status; }
+    public static boolean railHold() { return railHold; }
     public static long frameId() { return frameId; }
     public static double trackDist() { return trackDist; }
     public static double trackAlt() { return trackAlt; }
@@ -107,11 +112,37 @@ public final class MissileChaseFeedCapture {
         return submergedHold;
     }
 
+    /** A wall/desk MSL window being painted; uses the display position the painter is drawing, if any. */
     public static void requestWall() {
+        requestWall(SensorDisplayPainters.displayOverride);
+    }
+
+    /**
+     * Each capture renders the whole world again. A display only earns that while the player stands at it:
+     * a screen seen from across the deck kept re-rendering every half second and halved the frame rate.
+     */
+    public static void requestWall(@Nullable net.minecraft.core.BlockPos display) {
+        if (display != null && !playerAtDisplay(display)) return;
+        if (poseWanted && System.currentTimeMillis() <= poseUntilMs) return;
         if(selectedSeeker&&System.currentTimeMillis()<=wantUntilMs)return;
         selectedSeeker=false;
         wallWatching = true;
         wantUntilMs = System.currentTimeMillis() + 900;
+    }
+
+    private static final double WALL_READ_RANGE = 12.0;
+
+    private static boolean playerAtDisplay(net.minecraft.core.BlockPos pos) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null) return false;
+        Vec3 at = Vec3.atCenterOf(pos);
+        Object ship = com.yourname.radaraddon.vs2.VsPhysics.shipAt(mc.level, pos);
+        if (ship != null) {
+            Vec3 world = com.yourname.radaraddon.vs2.VsPhysics.pointToWorld(ship, at, true);
+            if (world == null) return false;
+            at = world;
+        }
+        return mc.player.getEyePosition().distanceToSqr(at) <= WALL_READ_RANGE * WALL_READ_RANGE;
     }
 
     @Nullable
@@ -135,7 +166,7 @@ public final class MissileChaseFeedCapture {
 
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onFov(ViewportEvent.ComputeFov event) {
-        if (applyFov) event.setFOV(CAPTURE_FOV);
+        if (applyFov) event.setFOV(fovNow);
     }
 
     @SubscribeEvent
@@ -180,6 +211,7 @@ public final class MissileChaseFeedCapture {
         trackName = "";
         hasFrame = false;
         submergedHold = false;
+        railHold = false;
         // 丢目标瞬间最容易残留小 viewport → 画面被拉扯缩小
         FeedCaptureGlState.forceFullRestore(mc);
     }
@@ -191,11 +223,18 @@ public final class MissileChaseFeedCapture {
                 || FcrBarrelFeedCapture.isCapturing() || WingmanEoFeedCapture.isCapturing()) return;
         if (DesignatorRtsHudRenderer.rtsModeActive || MissileChaseCamController.isActive()) return;
         if (OptClientSettings.quality() == OptClientSettings.Quality.OFF) return;
+        long now = System.currentTimeMillis();
+        // A weapon in flight being watched comes first; otherwise a rack seeker picture if one is wanted.
+        if (!(selectedSeeker && now <= wantUntilMs)) {
+            Minecraft pm = Minecraft.getInstance();
+            if (pm.level != null && pm.player != null && pm.gameRenderer != null && tickPose(pm, event.renderTickTime, now)) return;
+        }
         if (!hasTrack() && !selectedSeeker) return;
 
-        long now = System.currentTimeMillis();
         if (now > wantUntilMs) return;
-        if (now - lastCaptureMs < (selectedSeeker?200:CAPTURE_INTERVAL_MS)) return;
+        // Back off by the measured cost: about a tenth of the frame time at most goes to this view.
+        long interval = Math.max(selectedSeeker ? 200 : CAPTURE_INTERVAL_MS, lastCaptureCostMs * 10L);
+        if (now - lastCaptureMs < interval) return;
 
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null || mc.gameRenderer == null) return;
@@ -205,6 +244,9 @@ public final class MissileChaseFeedCapture {
             return;
         }
 
+        railHold = selectedSeeker && com.yourname.radaraddon.client.eo.EoSeekerEye.onRail(
+                missile.getDeltaMovement().length(), missile.tickCount);
+        if (railHold) return;
         // 水下抓帧会触发光影水下管线，还原后玩家视角易抽搐 → 入水后冻结上一帧
         if (isWorldWater(mc, missile.position()) || isWorldWater(mc, chaseCamTip(missile, event.renderTickTime))) {
             submergedHold = true;
@@ -215,7 +257,30 @@ public final class MissileChaseFeedCapture {
 
         if (!com.yourname.radaraddon.client.eo.EoSubviewBudget.claim("missile",2)) return;
         lastCaptureMs = now;
-        try { capture(mc, missile, event.renderTickTime); } finally { com.yourname.radaraddon.client.eo.EoSubviewBudget.finish(); }
+        long t0 = System.nanoTime();
+        try { capture(mc, missile, event.renderTickTime); } finally {
+            com.yourname.radaraddon.client.eo.EoSubviewBudget.finish();
+            lastCaptureCostMs = Math.min(1000L, (System.nanoTime() - t0) / 1_000_000L);
+        }
+    }
+
+    private static Vec3 lastAxis = new Vec3(0, 0, 1);
+
+    /**
+     * Body axis for the warhead view: where the weapon is going. Not getViewVector: projectiles store yaw with the
+     * opposite handedness to cameras, so a rotation-based axis pointed the view backwards/sideways.
+     */
+    private static Vec3 bodyAxis(Entity missile, float partial) {
+        Vec3 vel = missile.getDeltaMovement();
+        if (vel.lengthSqr() > 1e-4) lastAxis = vel.normalize();
+        return lastAxis;
+    }
+
+    /** Eye just ahead of the nose, so the picture is the seeker's, not the inside of the missile. */
+    private static Vec3 noseEye(Entity missile, float partial) {
+        int segments = missile instanceof com.yourname.radaraddon.ordnance.OrdinanceMissileEntity om ? om.segmentCount() : 0;
+        double reach = com.yourname.radaraddon.client.eo.EoSeekerEye.reach(missile.getBbWidth(), missile.getBbHeight(), segments);
+        return missile.getPosition(partial).add(0, missile.getBbHeight() * 0.45, 0).add(bodyAxis(missile, partial).scale(reach));
     }
 
     private static Vec3 chaseCamTip(Entity missile, float partial) {
@@ -223,7 +288,7 @@ public final class MissileChaseFeedCapture {
         Vec3 vel = missile.getDeltaMovement();
         Vec3 dir = vel.lengthSqr() > 1e-6 ? vel.normalize() : new Vec3(0, 0, 1);
         if (dir.lengthSqr() < 1e-6) dir = new Vec3(0, 0, 1);
-        if(selectedSeeker)return pos.add(dir.scale(Math.max(.8,missile.getBbWidth())));
+        if(selectedSeeker)return noseEye(missile, partial);
         double back = Math.max(CHASE_BACK, Math.max(missile.getBbWidth(), missile.getBbHeight()) * 6.0);
         return pos.subtract(dir.scale(back)).add(0, CHASE_UP, 0);
     }
@@ -260,19 +325,59 @@ public final class MissileChaseFeedCapture {
     }
 
     private static void capture(Minecraft mc, Entity missile, float partial) {
-        if (com.yourname.radaraddon.client.ShaderPipelineCompat.skipNestedLevelRender()) return;
         Vec3 pos = missile.getPosition(partial);
         Vec3 vel = missile.getDeltaMovement();
-        Vec3 dir = vel.lengthSqr() > 1e-6 ? vel.normalize() : new Vec3(0, 0, 1);
+        Vec3 dir = selectedSeeker ? bodyAxis(missile, partial) : vel.lengthSqr() > 1e-6 ? vel.normalize() : new Vec3(0, 0, 1);
         if (dir.lengthSqr() < 1e-6) dir = new Vec3(0, 0, 1);
         double back = Math.max(CHASE_BACK, Math.max(missile.getBbWidth(), missile.getBbHeight()) * 6.0);
         Vec3 camPos = selectedSeeker?chaseCamTip(missile,partial):pos.subtract(dir.scale(back)).add(0, CHASE_UP, 0);
+        captureAt(mc, camPos, dir, partial, missile, selectedSeeker, CAPTURE_FOV);
+    }
+
+    // ---- Fixed-pose capture: a weapon's seeker still on its rack (RackSeekerTile). ----
+    private static boolean poseWanted;
+    private static long poseUntilMs;
+    private static Vec3 poseEye, poseDir;
+    private static float poseFov = 12f;
+    private static boolean lastFrameWasPose;
+    private static float fovNow = CAPTURE_FOV;
+
+    /** Ask for a seeker picture from a fixed eye and direction; must be repeated every frame it is wanted. */
+    public static void requestPose(Vec3 eye, Vec3 dir, float fovDeg) {
+        if (eye == null || dir == null || dir.lengthSqr() < 1e-8) return;
+        if (!poseWanted) { hasFrame = false; lastCaptureMs = 0; }
+        poseWanted = true; poseEye = eye; poseDir = dir.normalize(); poseFov = fovDeg;
+        poseUntilMs = System.currentTimeMillis() + 300;
+    }
+    public static boolean poseFrame() { return poseWanted && lastFrameWasPose && hasFrame(); }
+
+    /** Runs the pose capture if one is wanted; true when this frame belonged to the pose view. */
+    private static boolean tickPose(Minecraft mc, float partial, long now) {
+        if (!poseWanted) return false;
+        if (now > poseUntilMs) { poseWanted = false; return false; }
+        long interval = Math.max(200L, lastCaptureCostMs * 10L);
+        if (now - lastCaptureMs < interval) return true;
+        if (!com.yourname.radaraddon.client.eo.EoSubviewBudget.claim("rack-seeker", 2)) return true;
+        lastCaptureMs = now;
+        long t0 = System.nanoTime();
+        try { captureAt(mc, poseEye, poseDir, partial, null, true, poseFov); lastFrameWasPose = true; } finally {
+            com.yourname.radaraddon.client.eo.EoSubviewBudget.finish();
+            lastCaptureCostMs = Math.min(1000L, (System.nanoTime() - t0) / 1_000_000L);
+        }
+        return true;
+    }
+
+    private static void captureAt(Minecraft mc, Vec3 camPos, Vec3 dir, float partial, @Nullable Entity hide,
+                                  boolean seekerLook, float fov) {
+        if (com.yourname.radaraddon.client.ShaderPipelineCompat.skipNestedLevelRender()) return;
+        lastFrameWasPose = false;
         float yaw = (float) (Mth.atan2(-dir.x, dir.z) * (180.0 / Math.PI));
         float pitch = (float) (Mth.atan2(-dir.y, Math.sqrt(dir.x * dir.x + dir.z * dir.z)) * (180.0 / Math.PI));
 
         FeedCaptureSnapshot gl = FeedCaptureGlState.push(mc);
         capturing = true;
         applyFov = true;
+        fovNow = fov;
         Entity prevCam = mc.getCameraEntity();
         boolean prevHide = mc.options.hideGui;
         RenderTarget main = mc.getMainRenderTarget();
@@ -302,10 +407,15 @@ public final class MissileChaseFeedCapture {
             RenderSystem.clearColor(0.08f, 0.12f, 0.2f, 1f);
             RenderSystem.clear(16640, Minecraft.ON_OSX);
             forcePose(mc, camPos, yaw, pitch);
-            mc.gameRenderer.renderLevel(partial, System.nanoTime(), new PoseStack());
+            com.yourname.radaraddon.client.SeekerViewHide.beginCapture(hide);
+            try {
+                mc.gameRenderer.renderLevel(partial, System.nanoTime(), new PoseStack());
+            } finally {
+                com.yourname.radaraddon.client.SeekerViewHide.endCapture();
+            }
 
             RenderTarget after = mc.getMainRenderTarget() != null ? mc.getMainRenderTarget() : main;
-            if(selectedSeeker){
+            if(seekerLook){
                 if(grayscale==null||grayscaleOwner!=after){
                     if(grayscale!=null)grayscale.close();
                     grayscale=new net.minecraft.client.renderer.PostChain(mc.getTextureManager(),mc.getResourceManager(),after,
@@ -446,7 +556,9 @@ public final class MissileChaseFeedCapture {
         trackDist = -1;
         trackAlt = Double.NaN;
         trackName = "";
-        hasFrame = false;
+        // Runs every client tick while no missile is watched; a rack seeker picture lives between its captures
+        // (200 ms or more apart), so wiping it here made the corner tile blink to the placeholder.
+        if (!(poseWanted && lastFrameWasPose)) hasFrame = false;
         submergedHold = false;
         FeedCaptureGlState.forceFullRestore(Minecraft.getInstance());
     }

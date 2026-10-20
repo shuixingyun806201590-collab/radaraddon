@@ -84,6 +84,28 @@ public class TgpFeelTest {
   // Common GUI-scaled sizes (1080p at scale 2, 1440p at scale 2/3) show every panel.
   for(int[] s:new int[][]{{960,540},{1280,720},{1280,540},{853,480}}){var P=EoTgpPanels.of(EoTgpLayout.of(s[0],s[1]));
    check(P.rwr&&P.stores&&P.esm&&P.infl,"all panels at "+s[0]+"x"+s[1]);}
+  // With the weapon video: it shows at common sizes and nothing overlaps it.
+  for(int[] s:sizes){var L=EoTgpLayout.of(s[0],s[1]);var P=EoTgpPanels.of(L,true);check(P.ok(L),"panels+video clear "+s[0]+"x"+s[1]);
+   System.out.println("video "+s[0]+"x"+s[1]+" preview="+P.preview+" esm="+P.esm);}
+  for(int[] s:new int[][]{{960,540},{1280,720},{853,480}}){check(EoTgpPanels.of(EoTgpLayout.of(s[0],s[1]),true).preview,"video at "+s[0]+"x"+s[1]);}
+  check(EoSeekerEye.reach(0.5,0.5,0)>=2.6&&EoSeekerEye.reach(0.8,0.8,7)>=4.1-1e-9,"eye clears bread and 7-segment ordnance noses");
+  check(EoSeekerEye.onRail(0.0,10)&&!EoSeekerEye.onRail(2.0,10)&&!EoSeekerEye.onRail(0.0,400),"rail hold only while seated and young");
+  check(EoWeaponViewText.authority(3).equals("MITL  TV")&&EoWeaponViewText.authority(0).equals("VIEW ONLY")&&EoWeaponViewText.authority(-1).equals("MITL  LEGACY"),"authority");
+  check(EoWeaponViewText.clock(20*75).equals("01:15")&&EoWeaponViewText.clock(-5).equals("00:00"),"clock");
+  check(EoWeaponViewText.remain(600,2400)==0.25&&EoWeaponViewText.remain(9999,2400)==1.0&&EoWeaponViewText.remain(5,0)==0.0,"remain");
+  check(EoWeaponViewText.low(0.1)&&!EoWeaponViewText.low(0.5),"low link");
+  // Rack seeker: forward south, up +y, right = west (the server rack adapter's frame).
+  double[] F={0,0,1},U={0,1,0},R={-1,0,0};
+  double[] d0=RackSeekerMath.direction(F,R,U,0,0);check(Math.abs(d0[2]-1)<1e-9,"caged looks along the rack");
+  double[] d1=RackSeekerMath.direction(F,R,U,10,0);check(d1[0]<0&&d1[2]>0,"yaw + turns right (west when facing south)");
+  double[] d2=RackSeekerMath.direction(F,R,U,0,10);check(d2[1]<0,"pitch + looks down");
+  float[] ang=RackSeekerMath.angles(F,R,U,RackSeekerMath.direction(F,R,U,23,-17));check(Math.abs(ang[0]-23)<1e-3&&Math.abs(ang[1]+17)<1e-3,"angles invert direction");
+  float[] lim=RackSeekerMath.angles(F,R,U,new double[]{0,0,-1});check(Math.abs(Math.abs(lim[0])-60)<1e-3,"gimbal limit 60");
+  double[] c=RackSeekerMath.project(d0,U,d0,8);check(c!=null&&Math.abs(c[0])<1e-9&&Math.abs(c[1])<1e-9,"boresight at centre");
+  double[] rr=RackSeekerMath.project(d0,U,RackSeekerMath.direction(F,R,U,2,0),8);check(rr!=null&&rr[0]>0,"target to the right shows right");
+  double[] dn=RackSeekerMath.project(d0,U,RackSeekerMath.direction(F,R,U,0,2),8);check(dn!=null&&dn[1]<0,"target below shows below");
+  check(RackSeekerMath.project(d0,U,RackSeekerMath.direction(F,R,U,20,0),8)==null,"outside the 8 degree picture is null");
+  check(EoWeaponViewText.speedAlt(820.4,1240.6).equals("V 820   ALT 1241"),"speed alt");
   System.out.println("PASS "+n+" tgp feel");
  }
 }'''
@@ -93,7 +115,7 @@ def main():
         work = Path(t)
         test = work / 'TgpFeelTest.java'
         test.write_text(HARNESS, encoding='utf-8')
-        sources = [str(test)] + [str(EO / (n + '.java')) for n in ('EoAngles', 'EoCameraMath', 'EoTgpText', 'EoTgpLayout', 'EoTgpPanels')]
+        sources = [str(test)] + [str(EO / (n + '.java')) for n in ('EoAngles', 'EoCameraMath', 'EoTgpText', 'EoTgpLayout', 'EoTgpPanels', 'EoSeekerEye', 'EoWeaponViewText', 'RackSeekerMath')]
         subprocess.run([tool('javac'), '-encoding', 'UTF-8', '-d', str(work / 'out'), *sources], check=True)
         subprocess.run([tool('java'), '-cp', str(work / 'out'), 'com.yourname.radaraddon.client.eo.TgpFeelTest'], check=True)
 

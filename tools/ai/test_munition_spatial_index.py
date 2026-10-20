@@ -12,8 +12,12 @@ import tempfile
 
 
 STUBS = {
+    "net/minecraft/resources/ResourceLocation.java": r'''package net.minecraft.resources;
+public final class ResourceLocation {private final String v;public ResourceLocation(String v){this.v=v;}public String toString(){return v;} }''',
     "net/minecraft/resources/ResourceKey.java": r'''package net.minecraft.resources;
-public final class ResourceKey<T> {private final String id;public ResourceKey(String id){this.id=id;}public boolean equals(Object o){return o instanceof ResourceKey<?> k&&id.equals(k.id);}public int hashCode(){return id.hashCode();} }''',
+public final class ResourceKey<T> {private final String id;public ResourceKey(String id){this.id=id;}public ResourceLocation location(){return new ResourceLocation(id);}public boolean equals(Object o){return o instanceof ResourceKey<?> k&&id.equals(k.id);}public int hashCode(){return id.hashCode();} }''',
+    "com/yourname/radaraddon/guidance/aam/AamSalvoCoordinator.java": r'''package com.yourname.radaraddon.guidance.aam;
+public final class AamSalvoCoordinator {public static void onMissileDone(java.util.UUID id){}public static void clearDimension(String prefix){}}''',
     "net/minecraft/world/level/Level.java": r'''package net.minecraft.world.level;public class Level {}''',
     "net/minecraft/world/phys/Vec3.java": r'''package net.minecraft.world.phys;
 public final class Vec3 {

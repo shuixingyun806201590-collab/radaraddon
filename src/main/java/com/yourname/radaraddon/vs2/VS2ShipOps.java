@@ -1,5 +1,7 @@
 package com.yourname.radaraddon.vs2;
 
+import com.yourname.radaraddon.combat.ShipDamageEvents;
+import com.yourname.radaraddon.combat.ShipLostReason;
 import java.lang.reflect.Method;
 import java.util.Collection;
 import net.minecraft.core.BlockPos;
@@ -58,6 +60,31 @@ public final class VS2ShipOps {
    }
 
    public static boolean deleteShip(ServerLevel level, Object ship) {
+      return deleteShip(level, ship, ShipLostReason.UNKNOWN);
+   }
+
+   public static boolean deleteShip(ServerLevel level, Object ship, ShipLostReason reason) {
+      boolean deleted = deleteLoaded(level, ship);
+      if (deleted) {
+         try {
+            long id = VS2ReflectionHelper.getShipId(ship);
+            ShipDamageEvents.lost(level, id, reason == null ? ShipLostReason.UNKNOWN : reason);
+         } catch (Throwable ignored) {
+         }
+      }
+      return deleted;
+   }
+
+   public static boolean deleteShipById(ServerLevel level, long shipId) {
+      return deleteShipById(level, shipId, ShipLostReason.UNKNOWN);
+   }
+
+   public static boolean deleteShipById(ServerLevel level, long shipId, ShipLostReason reason) {
+      Object ship = VS2ReflectionHelper.getShipById(level, shipId);
+      return deleteShip(level, ship, reason);
+   }
+
+   private static boolean deleteLoaded(ServerLevel level, Object ship) {
       Object world = getShipObjectWorld(level);
       if (world != null && ship != null) {
          Object target = VS2ReflectionHelper.asLoadedServerShip(ship);
@@ -84,11 +111,6 @@ public final class VS2ShipOps {
       } else {
          return false;
       }
-   }
-
-   public static boolean deleteShipById(ServerLevel level, long shipId) {
-      Object ship = VS2ReflectionHelper.getShipById(level, shipId);
-      return deleteShip(level, ship);
    }
 
    public static boolean renameShip(Object ship, String name) {

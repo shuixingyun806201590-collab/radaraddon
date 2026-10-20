@@ -116,6 +116,14 @@ public final class DsFireGate {
 	}
 
 	public static boolean tryAirRack(ServerLevel level, BlockPos brainPos, long targetShipId, boolean close) {
+		return tryAirRack(level, brainPos, targetShipId, close, false);
+	}
+
+	public static boolean tryAirRackExact(ServerLevel level, BlockPos brainPos, long targetShipId, boolean close) {
+		return tryAirRack(level, brainPos, targetShipId, close, true);
+	}
+
+	private static boolean tryAirRack(ServerLevel level, BlockPos brainPos, long targetShipId, boolean close, boolean exact) {
 		if (level == null || brainPos == null) {
 			return false;
 		}
@@ -141,6 +149,7 @@ public final class DsFireGate {
 				return true;
 			}
 		}
+		if (exact) return false;
 		for (DsWeaponSlot slot : load.slots) {
 			if (slot.channel != DsWeaponChannel.RACK || !slot.airToAir()) {
 				continue;
@@ -178,6 +187,14 @@ public final class DsFireGate {
 
 	/** AGM：先打对地导弹挂架，没有则从机头射出玩家同款 agm_1tanshe。 */
 	public static boolean tryAgm(ServerLevel level, BlockPos brainPos, long targetShipId) {
+		return tryAgm(level, brainPos, targetShipId, true);
+	}
+
+	public static boolean tryAgmMounted(ServerLevel level, BlockPos brainPos, long targetShipId) {
+		return tryAgm(level, brainPos, targetShipId, false);
+	}
+
+	private static boolean tryAgm(ServerLevel level, BlockPos brainPos, long targetShipId, boolean allowVirtual) {
 		if (level == null || brainPos == null || targetShipId <= 0L) {
 			return false;
 		}
@@ -203,7 +220,7 @@ public final class DsFireGate {
 				}
 			}
 		}
-		if (spawnAgm(level, brainPos, ship, targetShipId)) {
+		if (allowVirtual && spawnAgm(level, brainPos, ship, targetShipId)) {
 			if (id != 0L) {
 				markFired(level, id, policy);
 			}
@@ -232,6 +249,9 @@ public final class DsFireGate {
 			RackVsLaunch.stampShipVelocityBeforeSpawn(spawned, level, brainPos);
             if(!com.yourname.radaraddon.eo.OpticalWeaponService.bindObservedAgm(spawned,optical)||!level.addFreshEntity(spawned))return false;
             com.yourname.radaraddon.eo.OpticalAiLaunches.consumed(level,brainPos);
+			DsLaunchContext.stampIfPending(spawned);
+			MissileGuidanceSystem.register(spawned, targetShipId);
+			com.yourname.radaraddon.airborne.PendingPgBind.onSpawned(spawned);
 			return true;
 		} catch (Throwable ignored) {
 			return false;
@@ -314,8 +334,7 @@ public final class DsFireGate {
 					new LittlebombEntity(MianbaosModernwarfareModEntities.LITTLEBOMB.get(), level), 20, 5);
 			spawned.setPos(launch.x(), launch.y(), launch.z());
 			RackVsLaunch.tagBombDrop(spawned, level, brainPos, launch);
-			level.addFreshEntity(spawned);
-			return true;
+			return level.addFreshEntity(spawned);
 		} catch (Throwable ignored) {
 			return false;
 		}

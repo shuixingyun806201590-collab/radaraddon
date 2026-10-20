@@ -86,7 +86,13 @@ public final class DsProgramFiles {
 		String base = sanitize(entry.name);
 		Path dest = dir().resolve(base + EXT);
 		byte[] raw = toBytes(entry.save());
-		Files.write(dest, raw);
+		Path tmp = dest.resolveSibling(dest.getFileName().toString() + ".tmp");
+		Files.write(tmp, raw);
+		try {
+			Files.move(tmp, dest, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+		} catch (java.nio.file.AtomicMoveNotSupportedException ex) {
+			Files.move(tmp, dest, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+		}
 	}
 
 	public static void writeSidecar(String blueprintName, DsLibraryEntry entry) throws IOException {

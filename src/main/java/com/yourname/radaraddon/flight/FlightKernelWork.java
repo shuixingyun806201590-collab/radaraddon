@@ -246,6 +246,11 @@ public final class FlightKernelWork {
         double localSpeed = Math.sqrt(localX * localX + localY * localY + bodyAirZ * bodyAirZ);
         double finCoefficient = .5 * e.densityKgPerBlock3 * p.referenceArea * p.crossflowDragCoefficient * localSpeed;
         double finX = -finCoefficient * localX, finY = -finCoefficient * localY;
+        s.diagLiftN = pressureArea * cl;
+        s.diagInducedN = pressureArea * p.inducedDragFactor * cl * cl;
+        s.diagZeroDragN = pressureArea * p.zeroLiftDragCoefficient;
+        s.diagCrossflowN = Math.hypot(finX, finY);
+        s.diagThrustN = s.thrust;
         forceX += m00 * finX + m01 * finY;
         forceY += m10 * finX + m11 * finY;
         forceZ += m20 * finX + m21 * finY;

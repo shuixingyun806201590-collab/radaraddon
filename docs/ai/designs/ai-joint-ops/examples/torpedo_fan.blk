@@ -1,0 +1,4 @@
+B1
+[(on_threat#t_s1 priority=90) (flare#t_a1) (defend#t_a2) (wait#t_w1 sec=2)]
+[(on_ground_target#t_s2 priority=60) (if_else#t_b1 :cond (range_gt#t_c1 dist=1500) :then [(fly_to_target#t_a3 target=GROUND)] :else [(if_else#t_b2 :cond (alt_gt#t_c2 alt=45) :then [(dive#t_a4 sec=2)] :else [(if_else#t_b3 :cond (and#t_c3 :a (fan_bearing_ok#t_c4) :b (and#t_c5 :a (torpedo_envelope#t_c6) :b (range_lt#t_c7 dist=600))) :then [(torpedo#t_a5) (set_var#t_v1 var=dropped value=1)] :else [(face#t_a6 target=GROUND)])])])]
+[(on_tick#t_s3 priority=70) (if#t_b4 :cond (var_gt#t_c8 var=dropped value=0) :then [(turn#t_a7 dir=LEFT deg=120) (climb#t_a8 sec=3) (rtb#t_a9)])]

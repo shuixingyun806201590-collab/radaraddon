@@ -8,4 +8,5 @@ final class AmmoChunkLease {
     final Map<UUID, Long> owners = new HashMap<>();
     boolean added;
     long lastAdded;
+    int ticketRadius;
 }

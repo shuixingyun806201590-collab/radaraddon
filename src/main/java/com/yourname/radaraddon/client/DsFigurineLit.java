@@ -8,7 +8,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexBuffer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.yourname.radaraddon.RadarAddonMod;
-import com.yourname.radaraddon.deadlystrike.DsNdjson;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.ShaderInstance;
@@ -39,7 +38,6 @@ public final class DsFigurineLit {
 	private static int texStamp = 0xFFFFFFFF;
 	private static int cachedProg = -1;
 	private static int cachedLoc = -2;
-	private static boolean lightLogged;
 	private static final float[] MAT = new float[16];
 
 	private static final int CAP = 2000000;
@@ -308,11 +306,6 @@ public final class DsFigurineLit {
 		int loc = lightLoc(shader);
 		int block = (light >> 4) & 15;
 		int sky = (light >> 20) & 15;
-		if (!lightLogged) {
-			lightLogged = true;
-			DsNdjson.log("T", "DsFigurineLit.steerLight", "light",
-					"{\"loc\":" + loc + ",\"block\":" + block + ",\"sky\":" + sky + ",\"packed\":" + light + "}");
-		}
 		if (loc < 0) {
 			return false;
 		}

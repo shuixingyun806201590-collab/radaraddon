@@ -7,6 +7,7 @@ public final class AiMissileShipMem {
 
 	public int mslCool;
 	public int salvoLeft;
+	public int launchFails;
 	public int salvoGap;
 	public long tgtId;
 	public int smokeCool;
@@ -15,6 +16,8 @@ public final class AiMissileShipMem {
 	public long lastSeen;
 	public long tickAt;
 	public boolean warned;
+	/** Learning lease this ship attached itself; returned when the ship is pruned. */
+	public com.yourname.radaraddon.deadlystrike.learn.DsLearnLease learnLease;
 
 	public AiMissileShipMem() {
 	}

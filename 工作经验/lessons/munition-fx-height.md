@@ -1,7 +1,7 @@
 # 虚拟弹特效与高度任务代次
 
 检索：虚拟弹无尾迹、尖啸停止、烟预算超限、旧高度任务误清新任务。
-来源：[验收修复](../../docs/ai/tasks/2026-10-12-munition-acceptance-fixes.md)，2026-10-12；源码回归通过，游戏效果待验。
+来源：[验收修复](../../docs/ai/tasks/archive/2026-10-12-munition-acceptance-fixes.md)，2026-10-12；源码回归通过，游戏效果待验。
 
 - **虚拟代理只 render，不会执行实体 tick。** 把特效补在实体接管返回处仍会漏掉远距弹。由 `MunitionDisplay` 在客户端 tick 按逻辑 UUID 调用视觉入口；render/PiP 不发粒子，不 tick 代理，不能恢复旧推力。实体/虚拟表示共用效果身份，删除、超时、会话变化与换世界都停止声音。
 - **数字实体 ID 不等于逻辑身份。** 服务器下发的实体 ID 可能与客户端新建的 detached 对象 ID 相同。逻辑声音/烟用 UUID，原生路径保留整数 ID，存储键空间分离；停止声音还要核对 source 对象，防重用 ID 误停别的弹。单靠 `level.getEntity(id)` 找不到 detached 弹。

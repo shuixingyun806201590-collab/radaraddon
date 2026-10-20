@@ -100,6 +100,10 @@ public final class LivingAamGuidance {
         }
         if (desired != null && desired.lengthSqr() > 1.0e-8
                 && com.yourname.radaraddon.guidance.aam.AamKind.fromEntity(missile).isAam()) {
+            if (AamPassGate.suppress(missile, targetPos, targetVel, false, livingId(target))) {
+                com.yourname.radaraddon.flight.FlightPublisher.hold(missile);
+                return result.outcome();
+            }
             Vec3 los = aim.subtract(missilePos);
             double losLen = los.length();
             double losRad = 0.0;
@@ -125,6 +129,13 @@ public final class LivingAamGuidance {
             if (SeekerGLimit.overshot(missile)) lose(missile);
         }
         return result.outcome();
+    }
+
+    private static long livingId(Entity target) {
+        if (target == null) return 0L;
+        long id = target.getUUID().getMostSignificantBits() ^ target.getUUID().getLeastSignificantBits();
+        if (id != 0L) return id;
+        return target.getId() == 0 ? 1L : target.getId();
     }
 
     private static void lose(Entity missile) {

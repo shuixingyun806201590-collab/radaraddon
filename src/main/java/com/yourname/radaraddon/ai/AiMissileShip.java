@@ -14,6 +14,9 @@ import com.yourname.radaraddon.bread.procedures.RackVsLaunch;
 import com.yourname.radaraddon.combat.CombatRangeConfig;
 import com.yourname.radaraddon.compat.taov.TaovAllyIff;
 import com.yourname.radaraddon.deadlystrike.DsLaunchContext;
+import com.yourname.radaraddon.deadlystrike.learn.DsLearnGuide;
+import com.yourname.radaraddon.deadlystrike.learn.DsLearnPilot;
+import com.yourname.radaraddon.deadlystrike.learn.DsLearnTrace;
 import com.yourname.radaraddon.deadlystrike.DsMissileShipAirframe;
 import com.yourname.radaraddon.deadlystrike.DsPolicyStore;
 import com.yourname.radaraddon.munition.VlsFlight;
@@ -119,6 +122,8 @@ public final class AiMissileShip {
 			Map.Entry<Long, AiMissileShipMem> e = it.next();
 			AiMissileShipMem m = e.getValue();
 			if (m == null || now - m.lastSeen > 200L) {
+				// Each missile ship used to keep its slot forever; 64 leaks silenced every fighter's gun.
+				if (m != null) DsLearnPilot.retire(m.learnLease, now);
 				it.remove();
 			}
 		}
@@ -126,6 +131,8 @@ public final class AiMissileShip {
 
 	private static void tickOne(ServerLevel level, VsShipCache.CachedShip ship, long now) {
 		long id = ship.id();
+        if (com.yourname.radaraddon.deadlystrike.v2.DsStagingGate.blocks(id)) return;
+        if (com.yourname.radaraddon.deadlystrike.v2.DsV2Bindings.engaged(id)) return;
 		AiMissileShipMem mem = MEM.computeIfAbsent(id, k -> new AiMissileShipMem());
 		if (mem.tickAt == now) {
 			return;
@@ -213,6 +220,16 @@ public final class AiMissileShip {
 		}
 		int idx = SALVO - mem.salvoLeft;
 		boolean ok = fireOne(level, ship, origin, hint, mem.tgtId, idx);
+		if (!ok) {
+			mem.launchFails++;
+			if (mem.launchFails >= 3) {
+				mem.salvoLeft = 0;
+				mem.mslCool = MSL_COOL;
+				endWarn(level, hint, id);
+			}
+			return;
+		}
+		mem.launchFails = 0;
 		// #region agent log
 		AiMissileDbg.log("D", "AiMissileShip.java:fire", "shot",
 				"{\"ship\":" + id + ",\"tgt\":" + mem.tgtId + ",\"ok\":" + ok + ",\"idx\":" + idx + "}");
@@ -321,6 +338,8 @@ public final class AiMissileShip {
 		Vec3 up = new Vec3(0.0, 1.0, 0.0);
 		Vec3 spawn = VS2ReflectionHelper.ejectOutsideShipWorld(level, want, up);
 		Vec3 dir = up.add(to.scale(0.22)).normalize();
+		long shot = 0L;
+		boolean added = false;
 		DsLaunchContext.begin(tgtId, false);
 		try {
 			Projectile spawned = McreatorArrow.of(
@@ -352,16 +371,35 @@ public final class AiMissileShip {
 			nbt.putDouble("y_target", tgt.y);
 			nbt.putDouble("z_target", tgt.z);
 			RackVsLaunch.stampShipVelocityBeforeSpawn(spawned, level, hint);
-			level.addFreshEntity(spawned);
+			var lease = DsLearnPilot.lease(level, ship.id());
+			if (lease == null) {
+				lease = DsLearnPilot.attach(level, ship.id(), level.getGameTime());
+				AiMissileShipMem owner = MEM.get(ship.id());
+				if (lease != null && owner != null) owner.learnLease = lease;
+			}
+			shot = DsLearnGuide.reserve(lease, level.getGameTime(), DsLearnGuide.PROPORTIONAL, tgtId, "xgetl-vls", ship.id(), origin.distanceTo(tgt));
+			added = level.addFreshEntity(spawned);
+			if (!added) {
+				DsLearnGuide.abandon(shot);
+				return false;
+			}
+			if (shot > 0L && DsLearnGuide.confirm(shot, spawned.getUUID())) {
+				com.yourname.radaraddon.deadlystrike.DsLearnHits.stamp(spawned, shot);
+			}
 			DsLaunchContext.stampIfPending(spawned);
-			MissileGuidanceSystem.register(spawned, tgtId);
+			var owned = DsLearnTrace.of(lease);
+			int generation = owned == null ? 0 : owned.generation;
+			if (shot <= 0L || DsLearnGuide.support(shot, DsLearnGuide.PROPORTIONAL, tgtId, ship.id(), generation, level.getGameTime())) {
+				MissileGuidanceSystem.register(spawned, tgtId);
+			}
 			PendingPgBind.onSpawned(spawned);
 			VlsFlight.leaveTube(spawned, new RackLaunchSpawn(spawn.x, spawn.y, spawn.z, dir.x, dir.y, dir.z));
 			level.playSound(null, spawn.x, spawn.y, spawn.z,
 					MianbaosModernwarfareModSounds.MISSILELAUNCH.get(), SoundSource.NEUTRAL, 12.0f, 0.8f);
 			return true;
 		} catch (Throwable t) {
-			return false;
+			if (!added) DsLearnGuide.abandon(shot);
+			return added;
 		} finally {
 			DsLaunchContext.end();
 		}

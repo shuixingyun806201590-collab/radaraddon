@@ -39,6 +39,22 @@ public final class HudWorldProjector {
     private static boolean capValid;
     private static int capGameTime = Integer.MIN_VALUE;
     private static double worldFovDeg = 70.0;
+    /** Camera roll set through ViewportEvent (the pod near the zenith/nadir); Camera's own axes do not carry it. */
+    private static float viewRollDeg;
+
+    public static void setViewRoll(float deg) {
+        viewRollDeg = Float.isFinite(deg) ? deg : 0f;
+    }
+
+    /** Picture axes after the camera roll: right' = right cos - up sin, up' = up cos + right sin. */
+    private static void applyRoll(Vector3f right, Vector3f up) {
+        if (viewRollDeg == 0f) return;
+        float c = Mth.cos(viewRollDeg * Mth.DEG_TO_RAD), s = Mth.sin(viewRollDeg * Mth.DEG_TO_RAD);
+        float rx = right.x * c - up.x * s, ry = right.y * c - up.y * s, rz = right.z * c - up.z * s;
+        float ux = up.x * c + right.x * s, uy = up.y * c + right.y * s, uz = up.z * c + right.z * s;
+        right.set(rx, ry, rz);
+        up.set(ux, uy, uz);
+    }
 
     private HudWorldProjector() {}
 
@@ -97,12 +113,14 @@ public final class HudWorldProjector {
     /** 相机在原点：x=右 y=上 z=朝后（OpenGL）。 */
     private static void viewFromCamera(Camera cam, Matrix4f dest) {
         Vector3f look = cam.getLookVector();
-        Vector3f up = cam.getUpVector();
+        Vector3f up = new Vector3f(cam.getUpVector());
         Vector3f left = cam.getLeftVector();
+        Vector3f right = new Vector3f(-left.x(), -left.y(), -left.z());
+        applyRoll(right, up);
         dest.identity();
-        dest.m00(-left.x());
-        dest.m10(-left.y());
-        dest.m20(-left.z());
+        dest.m00(right.x());
+        dest.m10(right.y());
+        dest.m20(right.z());
         dest.m30(0f);
         dest.m01(up.x());
         dest.m11(up.y());
@@ -202,6 +220,7 @@ public final class HudWorldProjector {
         } else {
             RIGHT.normalize();
         }
+        applyRoll(RIGHT, UP);
         double rx = dx * RIGHT.x + dy * RIGHT.y + dz * RIGHT.z;
         double ry = dx * UP.x + dy * UP.y + dz * UP.z;
         double fwd = dx * LOOK.x + dy * LOOK.y + dz * LOOK.z;

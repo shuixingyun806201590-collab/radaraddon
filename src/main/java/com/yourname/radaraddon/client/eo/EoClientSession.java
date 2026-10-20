@@ -16,6 +16,10 @@ public final class EoClientSession {
     private EoClientSession() {}
     public static void begin(BlockPos p){if(session!=null)end();pos=p.immutable();session=UUID.randomUUID();confirmed=false;sequence=0;lastTick=-1;state=null;
         EoNetwork.send(new EoIntentPacket(pos,session,0,EoAction.BEGIN,0,0,zoom,0,1688,0,null));}
+    /** A rack seeker session for the corner tile: no full-screen view is entered. */
+    public static void beginSubview(BlockPos p){if(session!=null)end();pos=p.immutable();session=UUID.randomUUID();confirmed=false;sequence=0;lastTick=-1;state=null;
+        EoNetwork.send(new EoIntentPacket(pos,session,0,EoAction.BEGIN,0,0,zoom,EoIntentPacket.BEGIN_SUBVIEW,1688,0,null));}
+    public static BlockPos position(){return pos;}
     public static boolean ready(){return pos!=null&&session!=null&&confirmed;}
     public static UUID sessionId(){return session;}
     public static long lastSentSequence(){return sequence-1;}
@@ -30,6 +34,13 @@ public final class EoClientSession {
         state=p;lastTick=p.tick;receivedNanos=System.nanoTime();
     }
     public static void sendAim(float y,float p,float z){yaw=y;pitch=p;zoom=z;action(EoAction.AIM);}
+    /** World look angles (and the held sight point, if any); see {@link EoAction#AIM_WORLD}. */
+    public static void sendAimWorld(float y,float p,float z,boolean slewing,net.minecraft.world.phys.Vec3 point){
+        yaw=y;pitch=p;zoom=z;
+        if(!ready())return;
+        EoNetwork.send(new EoIntentPacket(pos,session,sequence++,EoAction.AIM_WORLD,yaw,pitch,zoom,slewing?EoIntentPacket.AIM_SLEWING:0,
+                state==null?1688:state.laserCode,state==null?0:state.group,state==null?null:state.selectedSource,point));
+    }
     public static void action(EoAction action){
         if(!ready())return;
         EoNetwork.send(new EoIntentPacket(pos,session,sequence++,action,yaw,pitch,zoom,

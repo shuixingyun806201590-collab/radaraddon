@@ -85,11 +85,7 @@ public final class DsFigurineYawPacket {
 		DsFigurineYawPacket out = new DsFigurineYawPacket(pos, yaw);
 		DsFigurineChannel.sendTracking(level, pos, out);
 		DsFigurineChannel.sendToClient(player, out);
-		// #region agent log
-		DsNdjson.log("G", "DsFigurineYawPacket.apply", "yaw-ok",
-				"{\"yaw\":" + yaw + ",\"x\":" + pos.getX() + ",\"y\":" + pos.getY() + ",\"z\":" + pos.getZ() + "}");
-		// #endregion
-	}
+			}
 
 	private static boolean lookingAt(ServerPlayer player, BlockPos pos) {
 		Vec3 eye = player.getEyePosition();

@@ -2,6 +2,8 @@ package com.yourname.radaraddon.deadlystrike;
 
 import com.yourname.radaraddon.ai.AiMissileTargeting;
 import com.yourname.radaraddon.ai.BvrAirGhost;
+import com.yourname.radaraddon.ai.ShipBrainCursor;
+import com.yourname.radaraddon.ai.TacticalWing;
 import com.yourname.radaraddon.munitions.AiCombatMass;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VsShipCache;
@@ -25,25 +27,40 @@ public final class DsShipBrain {
 		if (time % 10L != 0L) {
 			return;
 		}
-		int n = 0;
+		String world = TacticalWing.world(level);
+		int count = 0;
 		for (VsShipCache.CachedShip ship : VsShipCache.all(level)) {
-			if (ship == null || ship.id() <= 0L) {
-				continue;
-			}
-			boolean ai = AiCombatMass.isTaovAi(ship.id());
-			boolean custom = DsPolicyStore.hasOverride(ship.id());
-			if (!ai && !custom) {
-				continue;
-			}
-			if (n++ >= 32) {
-				break;
-			}
-			tickShip(level, ship);
+			if (brainShip(ship)) count++;
 		}
+		int start = ShipBrainCursor.start(count, ShipBrainCursor.cursor(world));
+		int processed = tickSome(level, start, count, 0);
+		if (processed < 32 && start > 0) processed = tickSome(level, 0, start, processed);
+		ShipBrainCursor.remember(world, ShipBrainCursor.advance(count, start, processed));
+	}
+
+	private static boolean brainShip(VsShipCache.CachedShip ship) {
+		if (ship == null || ship.id() <= 0L) return false;
+		return AiCombatMass.isTaovAi(ship.id()) || DsPolicyStore.hasOverride(ship.id());
+	}
+
+	private static int tickSome(ServerLevel level, int from, int until, int processed) {
+		int index = 0;
+		for (VsShipCache.CachedShip ship : VsShipCache.all(level)) {
+			if (!brainShip(ship)) continue;
+			int at = index++;
+			if (at < from) continue;
+			if (at >= until) break;
+			if (processed >= 32) break;
+			tickShip(level, ship);
+			processed++;
+		}
+		return processed;
 	}
 
 	private static void tickShip(ServerLevel level, VsShipCache.CachedShip ship) {
 		long id = ship.id();
+        if (com.yourname.radaraddon.deadlystrike.v2.DsStagingGate.blocks(id)) return;
+        if (com.yourname.radaraddon.deadlystrike.v2.DsV2Bindings.engaged(id)) return;
 		DsLoadout load = DsLoadoutScan.of(level, id);
 		if (load.hasAirBrain || BvrAirGhost.isPiloted(id)) {
 			return;

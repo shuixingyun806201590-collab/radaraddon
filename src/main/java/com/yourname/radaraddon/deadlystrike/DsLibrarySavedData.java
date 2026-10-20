@@ -9,20 +9,15 @@ import net.minecraft.world.level.saveddata.SavedData;
 
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 /** 世界存档里的命名作战程序。 */
 public final class DsLibrarySavedData extends SavedData {
 
 	public static final String NAME = "radaraddon_ds_library";
-	public static final int MAX = 64;
+	public static final int MAX = DsLibraryCatalog.MAX;
 
-	public final Map<String, DsLibraryEntry> programs = new LinkedHashMap<>();
-	public String airDefault = "";
-	public String bomberDefault = "";
-	public String surfaceDefault = "";
+	public final DsLibraryCatalog index = new DsLibraryCatalog();
 
 	public static DsLibrarySavedData get(MinecraftServer server) {
 		if (server == null) {
@@ -37,14 +32,14 @@ public final class DsLibrarySavedData extends SavedData {
 		if (tag == null) {
 			return data;
 		}
-		data.airDefault = tag.getString("airDef");
-		data.bomberDefault = tag.getString("bombDef");
-		data.surfaceDefault = tag.getString("surfDef");
+		data.index.airDefault = tag.getString("airDef");
+		data.index.bomberDefault = tag.getString("bombDef");
+		data.index.surfaceDefault = tag.getString("surfDef");
 		ListTag list = tag.getList("p", Tag.TAG_COMPOUND);
-		for (int i = 0; i < list.size() && data.programs.size() < MAX; i++) {
+		for (int i = 0; i < list.size() && data.index.programs.size() < MAX; i++) {
 			DsLibraryEntry e = DsLibraryEntry.load(list.getCompound(i));
 			if (e.name != null && !e.name.isBlank()) {
-				data.programs.put(e.name, e);
+				data.index.put(e.name, e);
 			}
 		}
 		return data;
@@ -52,12 +47,12 @@ public final class DsLibrarySavedData extends SavedData {
 
 	@Override
 	public CompoundTag save(CompoundTag tag) {
-		tag.putString("airDef", airDefault == null ? "" : airDefault);
-		tag.putString("bombDef", bomberDefault == null ? "" : bomberDefault);
-		tag.putString("surfDef", surfaceDefault == null ? "" : surfaceDefault);
+		tag.putString("airDef", dataOrEmpty(index.airDefault));
+		tag.putString("bombDef", dataOrEmpty(index.bomberDefault));
+		tag.putString("surfDef", dataOrEmpty(index.surfaceDefault));
 		ListTag list = new ListTag();
-		for (DsLibraryEntry e : programs.values()) {
-			if (e != null) {
+		for (Object value : index.values()) {
+			if (value instanceof DsLibraryEntry e) {
 				list.add(e.save());
 			}
 		}
@@ -66,55 +61,61 @@ public final class DsLibrarySavedData extends SavedData {
 	}
 
 	public List<DsLibraryEntry> list() {
-		List<DsLibraryEntry> out = new ArrayList<>(programs.values());
+		List<DsLibraryEntry> out = new ArrayList<>();
+		for (Object value : index.values()) {
+			if (value instanceof DsLibraryEntry e) {
+				out.add(e);
+			}
+		}
 		out.sort(Comparator.comparingLong((DsLibraryEntry e) -> e.time).reversed());
 		return out;
 	}
 
 	public DsLibraryEntry getNamed(String name) {
-		if (name == null || name.isBlank()) {
-			return null;
-		}
-		return programs.get(name);
+		Object value = index.get(name);
+		return value instanceof DsLibraryEntry e ? e : null;
 	}
 
-	public void put(DsLibraryEntry entry) {
-		if (entry == null || entry.name == null || entry.name.isBlank()) {
-			return;
+	/** False when the name is blank or the library already holds {@link #MAX} other programs. */
+	public boolean put(DsLibraryEntry entry) {
+		if (entry == null || !index.put(entry.name, entry)) {
+			return false;
 		}
-		if (!programs.containsKey(entry.name) && programs.size() >= MAX) {
-			return;
-		}
-		programs.put(entry.name, entry);
 		setDirty();
+		return true;
+	}
+
+	/** Keeps air, bomber and surface defaults pointed at this program. */
+	public boolean rename(String from, String to) {
+		DsLibraryEntry entry = getNamed(from);
+		if (!index.rename(from, to)) {
+			return false;
+		}
+		if (entry != null) {
+			entry.name = to;
+		}
+		setDirty();
+		return true;
 	}
 
 	public void remove(String name) {
-		if (name == null) {
-			return;
-		}
-		if (programs.remove(name) != null) {
-			if (name.equals(airDefault)) {
-				airDefault = "";
-			}
-			if (name.equals(bomberDefault)) {
-				bomberDefault = "";
-			}
-			if (name.equals(surfaceDefault)) {
-				surfaceDefault = "";
-			}
+		if (index.remove(name)) {
 			setDirty();
 		}
+	}
+
+	private static String dataOrEmpty(String value) {
+		return value == null ? "" : value;
 	}
 
 	public DsGraphProgram worldDefault(boolean air, boolean bomber) {
 		String key;
 		if (!air) {
-			key = surfaceDefault;
+			key = index.surfaceDefault;
 		} else if (bomber) {
-			key = bomberDefault;
+			key = index.bomberDefault;
 		} else {
-			key = airDefault;
+			key = index.airDefault;
 		}
 		DsLibraryEntry e = getNamed(key);
 		if (e == null || e.program == null || e.program.isEmpty()) {

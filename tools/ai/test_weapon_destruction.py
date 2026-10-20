@@ -65,7 +65,7 @@ public class VsPhysics {
 import java.util.*;import net.minecraft.server.level.ServerLevel;import net.minecraft.core.BlockPos;import net.minecraft.world.phys.*;import net.minecraft.world.level.block.state.BlockState;
 public class WeaponDestructionService {
  private static final DestructionCell EMPTY=new DestructionCell(new DamageCellRef("test:world",0,0),new BlockState(true),0,0,List.of(),false);
- public boolean unknown;public int axis;public double hardness=1;public int depth=7;
+ public boolean unknown,layer;public int axis;public double hardness=1;public int depth=7;
  public final Map<DamageCellRef,Integer> damage=new HashMap<>();
  DestructionCell sample(ServerLevel level,DestructionJob job,DestructionDomain d,BlockPos p){
   if(unknown)return null;
@@ -75,7 +75,7 @@ public class WeaponDestructionService {
   int side=axis==0?p.getY():p.getX(); int side2=axis==2?p.getY():p.getZ();
   boolean solid=front>=0&&front<depth&&Math.abs(side)<13&&Math.abs(side2)<13;
   if(!solid){job.rememberAir(d,p);return EMPTY;}
-  var cell=new DestructionCell(ref,new BlockState(!solid),0,solid?hardness:0,solid?List.of(new AABB(0,0,0,1,1,1)):List.of(),false);
+  var cell=new DestructionCell(ref,new BlockState(!solid),0,solid?hardness:0,solid?List.of(layer?new AABB(0,0,0,.125,1,1):new AABB(0,0,0,1,1,1)):List.of(),false);
   job.cells.put(ref,cell);return cell;
  }
  boolean filterEvents(ServerLevel l,DestructionJob j){return true;}
@@ -136,6 +136,19 @@ public class DestructionTest {
    check(total/base>.9&&total/base<1.1,"rotation has no systematic power bias axis "+axis);}
   var hard=new WeaponDestructionService();hard.hardness=5;var h=finish(job(1536,0),hard,128,false);
   check(h.cells.values().stream().mapToDouble(c->c.dose).sum()<original.cells.values().stream().mapToDouble(c->c.dose).sum(),"harder wall not easier to damage");
+  // AI hulls are copycat layers (1/8 thick). A block counts as its whole cell, as in vanilla: same dose, same shielding.
+  var thin=new WeaponDestructionService();thin.layer=true;var lj=finish(job(1536,0),thin,64,false);
+  check(thin.damage.equals(baseline.damage),"thin copycat hull layer damaged and shields like a full block");
+  long holes=thin.damage.entrySet().stream().filter(e->e.getKey().pos().getX()==0&&e.getValue()>=60).count();
+  check(holes>=9,"blast breaches a toughness-6 copycat hull, not one cell "+holes);
+  // Blast trace: silent for an ordinary ground crater, one line naming the stage when a ship is involved.
+  check(DestructionTrace.line("a",0,0,0,10,1536,"","",50,0,0,0,30,0,3)==null,"ground blast that broke blocks stays silent");
+  check(DestructionTrace.line("a",0,0,0,10,1536,"","",0,0,0,0,0,0,3)==null,"empty air blast stays silent");
+  check(DestructionTrace.line("a",0,0,0,10,1536,"","",50,0,0,0,0,0,3).endsWith("below-break"),"dosed but unbroken ground is reported");
+  check(DestructionTrace.line("a",0,0,0,10,1536,"","7",0,0,0,0,0,0,101).endsWith("ship-dropped"),"ship that never got a domain");
+  check(DestructionTrace.line("a",0,0,0,10,1536,"7","",40,30,40,0,0,0,3).endsWith("all-filtered"),"protection listener removed every cell");
+  check(DestructionTrace.line("a",0,0,0,10,1536,"7","",40,30,0,0,10,0,3).endsWith("ship-unbroken"),"ground broke, the ship did not");
+  check(DestructionTrace.line("a",0,0,0,10,1536,"7","",40,30,0,0,10,4,3).endsWith("ok"),"ship hit that broke hull");
   var frame=DestructionDomain.ship(level,new Object(),new Vec3(2,3,4));
   Vec3 local=frame.origin.add(frame.vector(new Vec3(5,-2,7))),backVec=frame.worldOffset(local);
   check(backVec.subtract(new Vec3(5,-2,7)).lengthSqr()<1e-12,"frozen rotated ship transform round trip");
@@ -157,7 +170,7 @@ def main():
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(source, encoding='utf-8')
         package = Path('com/yourname/radaraddon/destruction')
-        for name in ['DamageCellRef','DestructionCell','DestructionDomain','DestructionMath','DestructionRayHit','DestructionRequest','WarheadDestructionProfile','DestructionJob']:
+        for name in ['DamageCellRef','DestructionCell','DestructionDomain','DestructionMath','DestructionRayHit','DestructionRequest','DestructionTrace','WarheadDestructionProfile','DestructionJob']:
             (root / package / (name+'.java')).write_text((ROOT/'src/main/java'/package/(name+'.java')).read_text(encoding='utf-8'), encoding='utf-8')
         (root/package/'DestructionTest.java').write_text(HARNESS,encoding='utf-8')
         sources = [str(p) for p in root.rglob('*.java')]

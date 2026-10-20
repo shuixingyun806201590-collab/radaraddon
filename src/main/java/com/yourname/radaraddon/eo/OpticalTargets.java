@@ -21,6 +21,19 @@ public final class OpticalTargets {
         Entity e = level.getEntity(ref.entityId());
         return e == null || !e.isAlive() ? null : e.position().add(ref.point());
     }
+    /** Middle of a ship's or entity's body in the world; null for a world point or anything unresolved. */
+    public static Vec3 bodyCenter(ServerLevel level, OpticalTargetRef ref) {
+        if (!valid(level, ref)) return null;
+        if (ref.kind() == OpticalTargetKind.SHIP) {
+            var box = VsPhysics.worldBounds(VsPhysics.shipById(level, ref.shipId()));
+            return box == null ? null : box.getCenter();
+        }
+        if (ref.kind() == OpticalTargetKind.ENTITY) {
+            Entity e = level.getEntity(ref.entityId());
+            return e == null || !e.isAlive() ? null : e.getBoundingBox().getCenter();
+        }
+        return null;
+    }
     /** Blocks per second, including angular velocity at a ship's local aim point. */
     public static Vec3 velocity(ServerLevel level, OpticalTargetRef ref) {
         if (!valid(level, ref)) return Vec3.ZERO;

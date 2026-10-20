@@ -8,25 +8,43 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
 
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * 返航：记下示意图，删船，N 秒后 /cai spawn 原样满弹。不改 {@code VS2ShipOps.deleteShip} 内部。
+ * 返航排队。先记住当时在场的船，生成出唯一的新船才删旧船并交接。
+ * 认不出新船时不改旁边的船，旧船继续留着。
  */
 public final class DsRtbRefresh {
 
 	private static final CopyOnWriteArrayList<DsRtbJob> JOBS = new CopyOnWriteArrayList<>();
+	private static final Set<Long> HOLD = ConcurrentHashMap.newKeySet();
+	private static boolean jobsLoaded;
 
 	private DsRtbRefresh() {
+	}
+
+    public static void clearSession() { JOBS.clear(); HOLD.clear(); jobsLoaded = false; }
+
+	public static boolean holding(long shipId) {
+		return shipId > 0L && HOLD.contains(shipId);
 	}
 
 	public static boolean begin(ServerLevel level, long shipId, BlockPos worldPos, Object ship, float seconds) {
 		if (level == null || shipId <= 0L || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
 			return false;
 		}
+        // V2 uses the returned ship from its own copy. The command path cannot name that ship.
+        if (com.yourname.radaraddon.deadlystrike.v2.DsV2Bindings.engaged(shipId)) {
+            return DsRtbExchange.start(level, shipId, worldPos, ship);
+        }
 		String ns = DsPolicyStore.hostNs(shipId);
 		String name = DsPolicyStore.hostName(shipId);
 		if (name == null || name.isBlank()) {
@@ -50,6 +68,9 @@ public final class DsRtbRefresh {
 		if (pos == null) {
 			return false;
 		}
+		if (holding(shipId)) {
+			return true;
+		}
 		DsRtbJob job = new DsRtbJob();
 		job.dim = level.dimension() == null || level.dimension().location() == null
 				? "" : level.dimension().location().toString();
@@ -68,14 +89,27 @@ public final class DsRtbRefresh {
 		job.policy = DsPolicyStore.policy(shipId);
 		job.air = DsPolicyStore.hostAir(shipId);
 		job.bomber = DsPolicyStore.hostBomber(shipId);
+		com.yourname.radaraddon.deadlystrike.v2.DsAiAsset asset =
+				com.yourname.radaraddon.deadlystrike.v2.DsV2Bindings.asset(shipId);
+		if (asset != null) {
+			job.assetId = asset.ref.assetId;
+			job.assetRevision = asset.ref.revision;
+			job.brainText = com.yourname.radaraddon.deadlystrike.v2.DsAssetCodec.encode(asset);
+		}
+		job.oldShipId = shipId;
+		job.seenIds = idsNow(level);
 		JOBS.add(job);
-		DsHooks.clear(shipId);
-		VS2ShipOps.deleteShip(level, ship);
+		HOLD.add(shipId);
+		saveJobs(level);
 		return true;
 	}
 
 	public static void tick(ServerLevel level) {
-		if (level == null || !VS2ReflectionHelper.isLiveMinecraftLevel(level) || JOBS.isEmpty()) {
+		if (level == null || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
+			return;
+		}
+		loadJobs(level);
+		if (JOBS.isEmpty()) {
 			return;
 		}
 		String dim = level.dimension() == null || level.dimension().location() == null
@@ -86,12 +120,21 @@ public final class DsRtbRefresh {
 			if (job == null || !dim.equals(job.dim)) {
 				continue;
 			}
-			if (now < job.dueTick) {
+			if (job.brainText != null && !job.brainText.isBlank() || job.assetId != null && !job.assetId.isBlank()) {
+                HOLD.remove(job.oldShipId);
+                continue; // Keep the pending record for recovery; never respawn/adopt a V2 job by distance.
+            }
+            if (now < job.dueTick) {
 				continue;
 			}
 			if (!job.spawned) {
-				spawn(level, job);
+				// Persist first: a restart after this point must not issue a second /cai spawn.
 				job.spawned = true;
+				saveJobs(level);
+				// Clear the slot before spawning: the old hull at the same coordinates made the copy overlap it,
+				// and keeping it after a failed adoption left two full ships.
+				retireOld(level, job);
+				spawn(level, job);
 			}
 			long newId = findNewShip(level, job);
 			if (newId > 0L) {
@@ -100,11 +143,13 @@ public final class DsRtbRefresh {
 				continue;
 			}
 			if (now > job.dueTick + 80L) {
+				HOLD.remove(job.oldShipId);
 				drop.add(job);
 			}
 		}
 		if (!drop.isEmpty()) {
 			JOBS.removeAll(drop);
+			saveJobs(level);
 		}
 	}
 
@@ -126,14 +171,17 @@ public final class DsRtbRefresh {
 	}
 
 	private static long findNewShip(ServerLevel level, DsRtbJob job) {
-		long best = 0L;
+		if (job.seenIds == null) {
+			return 0L;
+		}
+		long found = 0L;
 		double bestD = 80.0 * 80.0;
 		for (Object ship : VS2ReflectionHelper.getAllShips(level)) {
 			if (ship == null) {
 				continue;
 			}
 			long id = VS2ReflectionHelper.getShipId(ship);
-			if (id <= 0L) {
+			if (id <= 0L || seen(job, id)) {
 				continue;
 			}
 			Vec3 c = shipPos(ship);
@@ -143,15 +191,19 @@ public final class DsRtbRefresh {
 			double dx = c.x - job.x;
 			double dz = c.z - job.z;
 			double d = dx * dx + dz * dz;
-			if (d < bestD) {
-				bestD = d;
-				best = id;
+			if (d >= bestD) {
+				continue;
 			}
+			// Only ships that appeared after begin() are candidates; a blueprint with companions spawns
+			// several, so take the nearest instead of refusing (which left the copy without its program).
+			bestD = d;
+			found = id;
 		}
-		return best;
+		return found;
 	}
 
 	private static void adopt(ServerLevel level, DsRtbJob job, long shipId) {
+		if (job.oldShipId != shipId) retireOld(level, job);
 		if (job.graph != null) {
 			DsHooks.setProgram(shipId, job.graph);
 		}
@@ -169,6 +221,30 @@ public final class DsRtbRefresh {
 		if (job.graph != null) {
 			DsTaovTuneApply.apply(level, shipId, job.graph);
 		}
+		if (job.brainText != null && !job.brainText.isBlank()) {
+			com.yourname.radaraddon.deadlystrike.v2.DsAiAsset asset =
+					com.yourname.radaraddon.deadlystrike.v2.DsAssetCodec.decode(job.brainText);
+			com.yourname.radaraddon.deadlystrike.v2.DsCompileResult compiled = asset == null
+					? null : com.yourname.radaraddon.deadlystrike.v2.DsModuleCompiler.compile(asset.brain);
+			if (compiled != null && compiled.ok()) {
+				com.yourname.radaraddon.deadlystrike.v2.DsV2Bindings.bind(
+						shipId, new com.yourname.radaraddon.deadlystrike.v2.DsBrainRuntime(compiled.brain));
+				com.yourname.radaraddon.deadlystrike.v2.DsV2Bindings.remember(shipId, asset);
+			}
+		}
+	}
+
+	private static void retireOld(ServerLevel level, DsRtbJob job) {
+		if (job.oldShipId <= 0L) return;
+		Object old = VS2ReflectionHelper.getLoadedShipById(level, job.oldShipId);
+		if (old == null) {
+			old = VS2ReflectionHelper.getShipById(level, job.oldShipId);
+		}
+		DsHooks.clear(job.oldShipId);
+		if (old != null) {
+			VS2ShipOps.deleteShip(level, old);
+		}
+		HOLD.remove(job.oldShipId);
 	}
 
 	private static Vec3 shipPos(Object ship) {
@@ -178,6 +254,143 @@ public final class DsRtbRefresh {
 		}
 		net.minecraft.world.phys.AABB box = VS2ReflectionHelper.getShipAABB(ship);
 		return box == null ? null : box.getCenter();
+	}
+
+	private static long[] idsNow(ServerLevel level) {
+		List<Object> ships = VS2ReflectionHelper.getAllShips(level);
+		long[] ids = new long[ships.size()];
+		int n = 0;
+		for (Object ship : ships) {
+			long id = VS2ReflectionHelper.getShipId(ship);
+			if (id > 0L) {
+				ids[n++] = id;
+			}
+		}
+		return java.util.Arrays.copyOf(ids, n);
+	}
+
+	private static boolean seen(DsRtbJob job, long id) {
+		if (job.seenIds == null) {
+			return true;
+		}
+		for (long seen : job.seenIds) {
+			if (seen == id) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static Path jobFile(ServerLevel level) {
+		MinecraftServer server = level.getServer();
+		if (server == null) {
+			return null;
+		}
+		return server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("ds-rtb-jobs.txt");
+	}
+
+	private static void loadJobs(ServerLevel level) {
+		if (jobsLoaded) {
+			return;
+		}
+		jobsLoaded = true;
+		Path file = jobFile(level);
+		if (file == null || !Files.exists(file)) {
+			return;
+		}
+		try {
+			for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
+				DsRtbJob job = parseJob(file.getParent(), line);
+				if (job == null) {
+					continue;
+				}
+				JOBS.add(job);
+				if (job.oldShipId > 0L && job.brainText.isBlank() && job.assetId.isBlank()) {
+					HOLD.add(job.oldShipId);
+				}
+			}
+		} catch (Exception ignored) {
+		}
+	}
+
+	private static void saveJobs(ServerLevel level) {
+		Path file = jobFile(level);
+		if (file == null) {
+			return;
+		}
+		try {
+			List<String> lines = new ArrayList<>();
+			for (DsRtbJob job : JOBS) {
+				if (job == null) {
+					continue;
+				}
+				lines.add(job.dim + "\t" + job.ns + "\t" + job.name + "\t" + job.x + "\t" + job.y + "\t" + job.z + "\t"
+						+ job.yawRad + "\t" + job.dueTick + "\t" + job.oldShipId + "\t" + job.assetId + "\t"
+						+ job.assetRevision + "\t" + seenText(job.seenIds) + "\t" + job.spawned);
+				if (job.brainText != null && !job.brainText.isBlank() && job.oldShipId > 0L) {
+					Files.writeString(file.getParent().resolve("ds-rtb-" + job.oldShipId + ".txt"), job.brainText,
+							StandardCharsets.UTF_8);
+				}
+			}
+			Files.write(file, lines, StandardCharsets.UTF_8);
+		} catch (Exception ignored) {
+		}
+	}
+
+	private static String seenText(long[] ids) {
+		if (ids == null || ids.length == 0) {
+			return "";
+		}
+		StringBuilder sb = new StringBuilder();
+		for (int i = 0; i < ids.length; i++) {
+			if (i > 0) {
+				sb.append(',');
+			}
+			sb.append(ids[i]);
+		}
+		return sb.toString();
+	}
+
+	private static DsRtbJob parseJob(Path dir, String line) {
+		if (line == null || line.isBlank()) {
+			return null;
+		}
+		String[] p = line.split("\t", -1);
+		if (p.length < 12) {
+			return null;
+		}
+		DsRtbJob job = new DsRtbJob();
+		job.dim = p[0];
+		job.ns = p[1];
+		job.name = p[2];
+		job.x = Double.parseDouble(p[3]);
+		job.y = Double.parseDouble(p[4]);
+		job.z = Double.parseDouble(p[5]);
+		job.yawRad = Double.parseDouble(p[6]);
+		job.dueTick = Long.parseLong(p[7]);
+		job.oldShipId = Long.parseLong(p[8]);
+		job.assetId = p[9];
+		job.assetRevision = Integer.parseInt(p[10]);
+		if (!p[11].isBlank()) {
+			String[] ids = p[11].split(",");
+			job.seenIds = new long[ids.length];
+			for (int i = 0; i < ids.length; i++) {
+				job.seenIds[i] = Long.parseLong(ids[i]);
+			}
+		} else {
+			job.seenIds = new long[0];
+		}
+		// Field 13 was added later; older lines have not spawned yet.
+		job.spawned = p.length > 12 && Boolean.parseBoolean(p[12]);
+		Path brain = dir.resolve("ds-rtb-" + job.oldShipId + ".txt");
+		try {
+			if (Files.exists(brain)) {
+				job.brainText = Files.readString(brain, StandardCharsets.UTF_8);
+			}
+		} catch (Exception ignored) {
+			job.brainText = "";
+		}
+		return job;
 	}
 
 	public static String nsOfSlug(String slug) {

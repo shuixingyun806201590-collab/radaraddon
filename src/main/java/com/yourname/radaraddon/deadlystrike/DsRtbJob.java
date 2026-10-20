@@ -18,4 +18,9 @@ public final class DsRtbJob {
 	public DsEngagePolicy policy;
 	public boolean air;
 	public boolean bomber;
+	public String assetId = "";
+	public int assetRevision;
+	public String brainText = "";
+	public long oldShipId;
+	public long[] seenIds;
 }

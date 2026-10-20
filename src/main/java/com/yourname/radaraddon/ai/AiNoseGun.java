@@ -1,6 +1,10 @@
 package com.yourname.radaraddon.ai;
 
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import com.yourname.radaraddon.deadlystrike.learn.DsLearnGuide;
+import com.yourname.radaraddon.deadlystrike.learn.DsLearnLease;
+import com.yourname.radaraddon.deadlystrike.learn.DsLearnPilot;
+import com.yourname.radaraddon.deadlystrike.learn.DsLearnTrace;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
@@ -85,6 +89,55 @@ public final class AiNoseGun {
 		return AIR_DOT;
 	}
 
+	/** Unclamped prediction used by the firing gate, not the steering preview. */
+	public static Vec3 firingAim(Vec3 own, Vec3 target, Vec3 velocity) {
+		if (!finite(own) || !finite(target) || !finite(velocity)) return null;
+		double seconds = own.distanceTo(target) / MUZZLE_MPS;
+		Vec3 aim = target;
+		for (int i = 0; i < 3; i++) {
+			aim = target.add(velocity.scale(seconds)).add(0, DROP_K * seconds * seconds, 0);
+			seconds = own.distanceTo(aim) / MUZZLE_MPS;
+		}
+		return finite(aim) ? aim : null;
+	}
+
+	/** The legacy nose gun has unlimited ammunition; missing projectile types mean unavailable. */
+	public boolean ammoAvailable() {
+		return ForgeRegistries.ENTITY_TYPES.getValue(AP_ID) != null
+				|| ForgeRegistries.ENTITY_TYPES.getValue(FLAK_ID) != null;
+	}
+
+	/** Shared by legacy and V2 pilots: derive real range, lead, alignment and weapon availability. */
+	public int fireLearned(DsLearnLease lease, ServerLevel sl, Object ship, long myId,
+			Vec3 target, Vec3 velocity, double minDot) {
+		if (sl == null || ship == null || !VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return -1;
+		Vec3 own = VS2ReflectionHelper.getRawPositionInWorld(ship);
+		if (own == null) own = VS2ReflectionHelper.getShipPos(ship);
+		Vec3 aim = firingAim(own, target, velocity);
+		if (lease == null) {
+			// Learning is optional: no slot (budget full, pilot retired its lease) keeps the pre-B1 gun.
+			return aim == null ? -1 : fireCounted(sl, ship, myId, aim.x, aim.y, aim.z, minDot);
+		}
+		// A lease that exists but belongs to another ship or a closed world never fires.
+		if (!DsLearnPilot.owns(lease, sl, myId)) return -1;
+		Vec3 nose = VS2ReflectionHelper.getShipNose(ship);
+		if (nose == null) nose = VS2ReflectionHelper.getShipForward(ship);
+		double need = minDot > 0.5 && minDot < 1.0 ? minDot : MIN_DOT;
+		boolean aligned = aim != null && finite(nose) && nose.lengthSqr() > 1.0e-8
+				&& aim.subtract(own).lengthSqr() > 1.0e-8
+				&& nose.normalize().dot(aim.subtract(own).normalize()) >= need;
+		double range = finite(own) && finite(target) ? own.distanceTo(target) : Double.NaN;
+		double lead = aim == null ? Double.NaN : own.distanceTo(aim) / MUZZLE_MPS;
+		// B1 is a weapon gate; threat/closing maneuvers remain owned by the existing pilot.
+		return DsLearnPilot.nose(lease, sl.getGameTime(), target == null, false, true, aligned,
+				ammoAvailable(), range, lead,
+				() -> fireCounted(sl, ship, myId, aim.x, aim.y, aim.z, minDot));
+	}
+
+	private static boolean finite(Vec3 v) {
+		return v != null && Double.isFinite(v.x) && Double.isFinite(v.y) && Double.isFinite(v.z);
+	}
+
 	public static double tofSec(Vec3 own, Vec3 aim) {
 		if (own == null || aim == null) {
 			return 0.0;
@@ -106,21 +159,27 @@ public final class AiNoseGun {
 	}
 
 	public void tick(ServerLevel sl, Object ship, long myId, double tx, double ty, double tz) {
-		tick(sl, ship, myId, tx, ty, tz, MIN_DOT);
+		fireCounted(sl, ship, myId, tx, ty, tz, MIN_DOT);
 	}
 
 	public void tick(ServerLevel sl, Object ship, long myId, double tx, double ty, double tz, double minDot) {
-		if (sl == null || ship == null || myId == 0L) {
-			return;
+		fireCounted(sl, ship, myId, tx, ty, tz, minDot);
+	}
+
+	/** @return rounds whose entity was actually created */
+	public int fireCounted(ServerLevel sl, Object ship, long myId, double tx, double ty, double tz, double minDot) {
+		if (sl == null || ship == null || myId == 0L
+				|| !Double.isFinite(tx) || !Double.isFinite(ty) || !Double.isFinite(tz)) {
+			return 0;
 		}
 		double need = minDot > 0.5 && minDot < 1.0 ? minDot : MIN_DOT;
 		if (!VS2ReflectionHelper.isLiveMinecraftLevel(sl)) {
-			return;
+			return 0;
 		}
 		idleTicks = 0;
 		if (coolLeft > 0) {
 			coolLeft--;
-			return;
+			return 0;
 		}
 		Vec3 center = VS2ReflectionHelper.getRawPositionInWorld(ship);
 		if (center == null) {
@@ -131,7 +190,7 @@ public final class AiNoseGun {
 			nose = VS2ReflectionHelper.getShipForward(ship);
 		}
 		if (center == null || nose == null || nose.lengthSqr() < 1.0e-8) {
-			return;
+			return 0;
 		}
 		nose = nose.normalize();
 		double fx = tx - center.x;
@@ -142,11 +201,11 @@ public final class AiNoseGun {
 		double ndot = nlen < 1.0e-4 ? 0.0 : ahead / nlen;
 		if (ahead <= 0.0) {
 			acc = 0.0f;
-			return;
+			return 0;
 		}
 		if (ndot < need) {
 			acc = 0.0f;
-			return;
+			return 0;
 		}
 		AABB box = VS2ReflectionHelper.getShipAABB(ship);
 		double half = 8.0;
@@ -170,11 +229,13 @@ public final class AiNoseGun {
 			acc = 1.0f;
 		}
 		acc += SHOTS_PER_TICK;
+		int spawned = 0;
 		while (acc >= 1.0f && burstLeft > 0) {
 			acc -= 1.0f;
 			boolean ap = spawnAlong(sl, spawn, nose, myId, true);
 			boolean flak = spawnAlong(sl, spawn, nose, myId, false);
 			if (ap || flak) {
+				spawned += (ap ? 1 : 0) + (flak ? 1 : 0);
 				playSound(sl, spawn);
 			}
 		}
@@ -183,6 +244,7 @@ public final class AiNoseGun {
 			coolLeft = COOL_TICKS;
 			acc = 0.0f;
 		}
+		return spawned;
 	}
 
 	private static boolean spawnAlong(ServerLevel sl, Vec3 spawn, Vec3 dir, long myId, boolean ap) {
@@ -212,7 +274,10 @@ public final class AiNoseGun {
 		} else {
 			e.setDeltaMovement(dx * MUZZLE, dy * MUZZLE, dz * MUZZLE);
 		}
-		sl.addFreshEntity(e);
+		boolean added = sl.addFreshEntity(e);
+		if (!added) return false;
+		long shot = DsLearnTrace.bind(e.getUUID(), "nose-gun", DsLearnGuide.NONE);
+		if (shot > 0L) e.getPersistentData().putLong(DsLearnGuide.SHOT, shot);
 		return true;
 	}
 

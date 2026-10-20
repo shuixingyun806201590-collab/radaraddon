@@ -1,0 +1,47 @@
+# 整合包 `integrate-20261014`：一个 jar 装下目前已审的更新
+
+- 状态：待构建｜构建/部署：Grok（D:/5，`libs/` 只在本机）｜整合：Claude｜协议：主通道 **356**（源码 `RadarAddonNetwork`）；EO 通道 **4**（`EoNetwork`）
+- 未合 main：等实测后再决定。打出来的包与旧 353 包不兼容，**双端同 jar、全退再进**；不用重新入库。
+
+## 包含（按合并顺序）
+| 来源 | 内容 | 审查 |
+|---|---|---|
+| main `ee96672` + `eo-tgp-polish` | 吊舱手感/HUD/热像 + G1–G6 + 美化第二轮（热像、黑热、P 面板、完整显示布局） | 通过，运行待验 |
+| `cr-rework-half` | C1 日志与隔离、C2 爆炸区块/高度缓存、C3 飞行票、C10 第3/4/6项、C7、G5 文档；含工坊 V2 存档 `78bab59` | 通过，运行待验 |
+| `ds-blocks-core` | 工坊 V2/学习 B2 生命周期修复 `1c413a9` + 积木编程核心 `bffba20` | Claude 自写，运行待验 |
+| `grok/missile-authority-ir` | 红外返修（会话/序号/预热，协议 356）+ HUD 拒绝原因 + TAOV 冷目标热度 | GPT/Claude 审，运行待验 |
+| `eo-fixes-20261014` | 导弹打船不破坏方块（船坞坐标爆心/船等待上限）；V 键回爆点；吊舱装定 GPS（M/面板，EO 通道协议 2→3）；弹头小窗不再卡进弹体、离架提示；弹头视角与小窗重画；显示屏弹头画面只在 12 格内拍、所有弹头画面按耗时降频（投弹后掉到 21 帧）；挂架导引头角落小窗（驾驶舱 I 接管、鼠标转导引头、F 锁定、开火发射；吊舱里随动吊舱视线），激光弹不能从此发射；弹头画面改回按速度方向；爆炸掉落物按 1/威力、船上不掉、单次最多 48（原来每块都掉，炸弹后上万）；薄 copycat 外壳按整格受爆（原来只碎内部部件）；吊舱角落 SKR 小窗不再闪；吊舱世界系瞄准（STB 不漂）、F 闸门捕获、船跟踪换锚、记忆 3 s、万向节过顶 150°、天顶/天底画面不转（EO 协议 3→4，[经验](../../../../工作经验/lessons/eo-gimbal-stab-track.md)） | Claude 自写，运行待验 |
+| `cr-c8-c9` | C8 船体损伤事件/账本 + `/radar_diag shipdamage`；C9 战术层（目标预约、脱离/重整、轮转游标） | 代码通过；**本包即 G6 对战基准**，C9 合 main 前要数字 |
+
+## 不包含
+- G4 `dca0fef`（审查驳回，6 项缺陷未修）。
+- `claude/audit-fixes-1`（WIP 快照）。
+
+## 合并处理
+- `DsServerTick`：C1 与积木核心都改了 `guard`，内容等价，取一份；核对过所有 tick/clear 钩子都在。
+- `RadarDiagCommands`：红外 `/radardiag irtrace` 与 C8 `/radar_diag shipdamage` 都保留。
+- `CloseMissileCommand`：保留红外追踪的 `guide steer/hold`，去掉 C1 已清理的 `DsNdjson` 调试日志。
+- 测试桩：`test_munition_runtime.py` 补 `IrLaunchCueService`/`IrShotTrace` 桩（合并后 `MunitionRuntime` 引用了它们）。
+- 文档：删去指向 GPT 本机未入库文件的死链接。
+
+## 已验证（本机，无 Forge）
+`test_aam_fire_gate`（含热度 7 项）、`test_eo_tgp_feel` 383、破坏 3135、吊舱万向节/画面 1323、吊舱站 41、C3 半径 7、C10 齐射 9、远飞 17、弹药运行时 70、地形 173 全过；项目内类引用无缺失。**未编译**。
+
+## Grok：构建与部署
+1. `git fetch && git checkout integrate-20261014`；`compileJava --offline`，有错只修类型错误，不改行为，记在本卡。
+2. `reobfJar --offline`（含 sealCores）；记录字节数与 SHA256，写 `deploy-log`。
+3. 三包覆盖同一 jar；专用服如用也同步。
+4. 进游戏先 `/radardiag irtrace on` 能执行 = jar 对。
+
+## 实测重点
+1. 红外：锁 TAOV AI 机，圈下应 `WARM`→LOCK（不再 `COLD H0`）；发射后 `/radardiag irtrace` 截图。
+2. 吊舱：[G1–G6 清单](2026-10-14-eo-tgp-feel-grok.md) 1–8 项。
+3. C1–C3：AI 船持续工作、慢速 AGM 跨区块不冻、爆炸区块完整。
+4. 破坏：导弹打 AI 船、打地面各一发都应掉方块，船上应先在外壳开洞（不再只碎内部部件），地上掉落物只有零星几十个（不再上万）；`/radar_destruction status` 的 applied 增长、jobs 不堆积。打船后 `latest.log` 搜 `[weapon-destruction]`：每发碰到船的爆炸有一行，末尾 `-> ok` 才算船上碎了；其他结论（`ship-dropped`/`all-filtered`/`below-break`/`ship-unbroken`/`start cancelled`/`breaks no blocks`）连同这行发回。
+5. V 键：一发炸后按 V 应提示无在途弹，不再飞回爆点。
+6. GPS：吊舱跟踪目标或对准地面按 M，状态区出现 `GPS SET`、画面有菱形；FCR 挂架的 GPS 武器可发射。
+7. 弹头小窗：刚发射显示 ON RAIL，离架后是弹头前方画面，看不到自己的弹体；V 全屏同。
+8. 挂架导引头小窗：驾驶舱选中电视/红外制导弹，右上角出现 SKR 小窗（CAGED）；按 I 变 UNCAGED，鼠标转导引头，F 锁定后出 RDY，开火键发射；再按 I 释放鼠标。激光弹应提示不能发射。吊舱里没有在途弹时，角落小窗显示选中挂架导引头、随吊舱视线转（SLAVE），画面持续不闪。
+   弹头画面：发射后小窗/全屏都应朝前看。V：有飞行中的弹时按 V 应接管它（人在回路改向、重锁）。
+9. 吊舱稳像/跟踪：载机转弯爬升时准星停在地面点上不漂（状态区显示 STB）；F 一下就能锁准星旁的移动船，不用连按；目标转向、被打掉一块仍保持跟踪，遮挡 3 s 内恢复自动续上；对准地面点飞越其正上方，画面不旋转、准星不甩，越过后画面缓慢回正。
+10. G6（C9）：[基准卡](2026-10-14-cr-g6-ai-benchmark.md) 的击杀/损失比、同目标平均追击架数、交战时长、MSPT；打到 AI 船后 `/radar_diag shipdamage <id>` 应有攻击者与数量。

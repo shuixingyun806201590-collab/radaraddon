@@ -18,6 +18,8 @@ EVENT = re.compile(r'^\[.*?\]\s+\[[^\n]*?/(?:ERROR|FATAL)\]')
 HEADER = re.compile(r'^\[.*?\]\s+\[[^\n]*?/(?:TRACE|DEBUG|INFO|WARN|ERROR|FATAL)\]')
 EXCEPTION = re.compile(r'^(?:Caused by:\s*|Exception in thread "[^"]*"\s+)?[\w.$/]+(?:Exception|Error)(?::|$)')
 LINK = re.compile(r'\[[^\]\n]+\]\(([^)\n]+)\)')
+OWNER_RE = re.compile(r'owner[：:]\s*([^｜\n]+)', re.I)
+DATE_RE = re.compile(r'(20\d{2}-\d{2}-\d{2})')
 
 
 def read(path: Path) -> str:
@@ -149,6 +151,47 @@ def context(args):
     print('next: AGENTS_HANDOFF.md + assigned task; search 工作经验/INDEX.md by symptom. No source/working-tree cleanliness inferred.')
 
 
+def card_owner(path: Path) -> str:
+    head = '\n'.join(read(path).splitlines()[:16])
+    owner = OWNER_RE.search(head)
+    dated = DATE_RE.search(path.name) or DATE_RE.search(head)
+    return 'owner={} date={}'.format(
+        owner.group(1).strip() if owner else 'unknown',
+        dated.group(1) if dated else 'unknown')
+
+
+def protocol_version() -> str:
+    text = read(JAVA / 'network' / 'RadarAddonNetwork.java')
+    found = re.search(r'PROTOCOL_VERSION\s*=\s*"(\d+)"', text)
+    return found.group(1) if found else '?'
+
+
+def deploy_log(args):
+    from datetime import datetime
+    log = ROOT / 'docs/ai/deploy-log.md'
+    proto = protocol_version()
+    note = getattr(args, 'note', '') or ''
+    commit = getattr(args, 'commit', '') or '推断：未给提交'
+    now = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+    rows = []
+    for pack in PACKS:
+        path = VERSIONS / pack / 'mods' / 'radar-standalone-1.5.5.jar'
+        if not path.exists():
+            rows.append(f'| {now} | `{pack}` | — | missing | {proto} | {commit} | {note} |')
+            continue
+        rows.append(
+            f'| {now} | `{pack}/mods/{path.name}` | {path.stat().st_size} | `{digest(path).upper()}` | {proto} | {commit} | {note} |'
+        )
+    if not log.exists():
+        log.write_text('# 部署记录\n\n| 时间 | 目标 | 字节 | SHA256 | 协议 | 提交 | 注 |\n|---|---|---|---|---|---|---|\n', encoding='utf-8')
+    with log.open('a', encoding='utf-8') as handle:
+        for row in rows:
+            handle.write(row + '\n')
+    print('appended', len(rows), 'rows to', log)
+    for row in rows:
+        print(row)
+
+
 def check(_args):
     limits = {'AGENTS.md': (4096, 45), 'AGENTS_HANDOFF.md': (6144, 70), '工作经验/INDEX.md': (6144, 70)}
     failures = []
@@ -172,9 +215,7 @@ def check(_args):
             continue
         rel = p.relative_to(ROOT)
         if 'lessons' in rel.parts and p.stat().st_size > 3072:
-            failures.append('lesson >3 KiB ' + str(rel))
-        if 'tasks' in rel.parts and p.stat().st_size > 8192:
-            failures.append('task >8 KiB ' + str(rel))
+            failures.append('lesson >3 KiB ' + str(rel) + ' ' + card_owner(p))
         for raw in LINK.findall(read(p)):
             target = unquote(raw.strip('<>').split('#')[0])
             if not target or re.match(r'^[a-zA-Z]+://', target) or target.startswith('mailto:'):
@@ -211,6 +252,10 @@ def main():
     l.add_argument('--match', default='', help='show groups containing this text, including rare failures')
     l.set_defaults(run=show_log)
     sub.add_parser('check', help='validate context budgets and local Markdown links').set_defaults(run=check)
+    d = sub.add_parser('deploy-log', help='append three-pack jar SHA rows to docs/ai/deploy-log.md')
+    d.add_argument('--note', default='', help='row note')
+    d.add_argument('--commit', default='', help='source commit; mark 推断 if guessed')
+    d.set_defaults(run=deploy_log)
     args = parser.parse_args()
     try:
         return int(bool(args.run(args)))

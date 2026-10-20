@@ -248,8 +248,24 @@ public class HeadTrackRenderer {
     }
 
     /** 火箭巢按住 X 连发；空空 X/空格开预热圈，锁定后空格发射，未锁空格关圈；其余导弹/航弹仍是点按 X + 15 tick。 */
+    private static boolean wasRackSeekerDown;
+
     private static void tickHudFire(BlockPos pos) {
         if (pos == null) return;
+        // I: look out of the selected weapon's seeker while it is still on the pylon (MITL before release).
+        boolean rackKey = com.yourname.radaraddon.client.eo.EoKeys.down(com.yourname.radaraddon.client.eo.EoKeys.RACK_SEEKER);
+        if (rackKey && !wasRackSeekerDown) com.yourname.radaraddon.client.eo.RackSeekerTile.toggleControl();
+        wasRackSeekerDown = rackKey;
+        // Uncaged rack seeker: the fire key releases from its lock (server checks the seeker contract).
+        if (com.yourname.radaraddon.client.eo.RackSeekerTile.controlling()) {
+            while (KeyBindings.HUD_FIRE.consumeClick()) {
+                if (fireCoolTicks <= 0) {
+                    com.yourname.radaraddon.client.eo.RackSeekerTile.fire();
+                    fireCoolTicks = 15;
+                }
+            }
+            return;
+        }
         if (HudRadarScope.selectedStoreIsOrdinance(pos)) {
             if (AamWarmupClient.isWarm()) AamWarmupClient.reset();
             while (KeyBindings.HUD_FIRE.consumeClick()) {

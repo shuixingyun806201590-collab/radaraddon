@@ -105,7 +105,10 @@ public final class WeaponDestructionService extends SavedData {
         if(!startChecked&&MinecraftForge.EVENT_BUS.post(new ExplosionEvent.Start(level,explosion))){remember(request.id());setDirty();return false;}
         var job=new DestructionJob(request,level.getGameTime());job.domains.add(DestructionDomain.terrain(level,request.center()));
         job.secondaryPending=true;job.notBeforeTick=level.getGameTime()+1;
-        if(!allowed()||!blocksAllowed){job.ray=request.profile().rays();jobs.add(job);submitted++;setDirty();return true;}
+        if(!allowed()||!blocksAllowed){
+            refusal(level,request,!allowed()?"CBC damageRestriction forbids explosive block damage":"no-grief / strike-zone protection at the weapon");
+            job.ray=request.profile().rays();jobs.add(job);submitted++;setDirty();return true;
+        }
         captureShips(level,job);
         jobs.add(job);submitted++;setDirty();return true;
     }
@@ -149,18 +152,25 @@ public final class WeaponDestructionService extends SavedData {
         com.yourname.radaraddon.strike.StrikeZoneOps.onForgeExplosion(level,descriptor(level,job.request,job.request.center()));
     }
 
+    /** Ships that never become usable stop holding up the blast; terrain still breaks and the ship is skipped. */
+    static final long SHIP_WAIT_TICKS=100;
+    static boolean shipWaitOver(ServerLevel level,DestructionJob job){return level.getGameTime()-job.createdTick>SHIP_WAIT_TICKS;}
+
     boolean resolveDomains(ServerLevel level,DestructionJob job){
         var iterator=job.pendingShips.iterator();
+        boolean over=shipWaitOver(level,job);
         while(iterator.hasNext()){
             long id=iterator.next();Object ship=VsPhysics.shipById(level,id);
             if(ship==null){
-                if(VsPhysics.allShips(level).stream().noneMatch(s->VsPhysics.shipId(s)==id)){iterator.remove();continue;}
+                if(over||VsPhysics.allShips(level).stream().noneMatch(s->VsPhysics.shipId(s)==id)){if(over)job.droppedShips.add(id);iterator.remove();continue;}
                 unknown++;return false;
             }
             AABB bounds=VsPhysics.worldBounds(ship);
-            if(bounds==null){unknown++;return false;}
+            if(bounds==null){if(over){job.droppedShips.add(id);iterator.remove();continue;}unknown++;return false;}
             if(bounds.intersects(new AABB(job.request.center(),job.request.center()).inflate(job.request.profile().radius()))){
-                var frame=DestructionDomain.ship(level,ship,job.request.center());if(frame==null){unknown++;return false;}job.domains.add(frame);
+                var frame=DestructionDomain.ship(level,ship,job.request.center());
+                if(frame==null){if(over){job.droppedShips.add(id);iterator.remove();continue;}unknown++;return false;}
+                job.domains.add(frame);
             }
             iterator.remove();
         }
@@ -186,7 +196,8 @@ public final class WeaponDestructionService extends SavedData {
         ServerLevel level=dimension(root,domain.dimension);
         if(level==null)return null;
         if(!level.isOutsideBuildHeight(pos)&&!ready(level,job,domain.shipId,pos)){
-            if(shipGone(level,job,domain.shipId)){job.rememberAir(domain,pos);return EMPTY;}
+            // Ship chunks get no lease; after the wait an unloaded ship cell counts as empty instead of stalling.
+            if(shipGone(level,job,domain.shipId)||domain.shipId!=0&&shipWaitOver(level,job)){job.rememberAir(domain,pos);return EMPTY;}
             return null;
         }
         var state=level.isOutsideBuildHeight(pos)?Blocks.AIR.defaultBlockState():level.getBlockState(pos);
@@ -224,7 +235,7 @@ public final class WeaponDestructionService extends SavedData {
             ServerLevel level=dimension(root,cell.ref.dimension());
             if(level==null)return false;
             if(!ready(level,job,cell.ref.shipId(),cell.ref.pos())){
-                if(shipGone(level,job,cell.ref.shipId())){cell.stale=true;continue;}
+                if(shipGone(level,job,cell.ref.shipId())||cell.ref.shipId()!=0&&shipWaitOver(level,job)){cell.stale=true;continue;}
                 return false;
             }
         }
@@ -236,7 +247,7 @@ public final class WeaponDestructionService extends SavedData {
                 explosion.getToBlow().add(cell.ref.pos());
             MinecraftForge.EVENT_BUS.post(new ExplosionEvent.Detonate(level,explosion,new ArrayList<>()));
             Set<BlockPos> retained=new HashSet<>(explosion.getToBlow());
-            for(var cell:job.commits)if(cell.ref.shipId()==frame.shipId&&cell.ref.dimension().equals(frame.dimension)&&!retained.contains(cell.ref.pos()))cell.committed=true;
+            for(var cell:job.commits)if(cell.ref.shipId()==frame.shipId&&cell.ref.dimension().equals(frame.dimension)&&!retained.contains(cell.ref.pos())){if(!cell.committed)job.filtered++;cell.committed=true;}
             // ServerEvents skips DestructionExplosion, so blast integrity damage (rotors) is applied here once.
             for(var cell:job.commits)if(!cell.kinetic&&!cell.committed&&!cell.stale&&cell.ref.shipId()==frame.shipId&&cell.ref.dimension().equals(frame.dimension))
                 com.yourname.radaraddon.ship.AirshipCombatHooks.onExplosionAffect(level,cell.ref.pos(),0.28f);
@@ -269,9 +280,15 @@ public final class WeaponDestructionService extends SavedData {
             CreateBigCannons.BLOCK_DAMAGE.damageBlock(pos,added,cell.state,level,(l,p)->{
                 if(cell.kinetic)com.yourname.radaraddon.magazine.MagazineBreakCause.markAp(p);
                 else com.yourname.radaraddon.magazine.MagazineBreakCause.markBlast(p);
-                l.destroyBlock(p,true);
+                // Container contents still spill (block removal); the block itself drops only like vanilla
+                // explosion decay, capped per blast. Dropping every block left tens of thousands of items.
+                boolean drop=DestructionDrops.roll(cell.ref.shipId(),job.request.profile().power(),job.drops,l.random.nextDouble());
+                if(drop)job.drops++;
+                job.broken++;if(cell.ref.shipId()!=0)job.shipBroken++;
+                l.destroyBlock(p,drop);
             });
             applied++;
+            job.noteBlock(cell.ref.shipId());
         }finally{DestructionParticleBudget.leave();WeaponFxGate.leaveBlockFx();}
         return true;
     }
@@ -287,7 +304,10 @@ public final class WeaponDestructionService extends SavedData {
     @SubscribeEvent public static void unload(net.minecraftforge.event.level.LevelEvent.Unload event){
         if(event.getLevel() instanceof ServerLevel level){
             var service=LIVE.remove(level);
-            if(service!=null)for(var job:service.jobs)AmmoChunkLeases.release(level,job.request.id(),LeasePurpose.EVENT);
+            if(service!=null)for(var job:service.jobs){
+                reportBlocks(level,job);
+                AmmoChunkLeases.release(level,job.request.id(),LeasePurpose.EVENT);
+            }
         }
     }
 
@@ -328,6 +348,8 @@ public final class WeaponDestructionService extends SavedData {
             boolean done=job.step(service,level);visits++;if(job.commit>before)commits++;
             service.setDirty();if(job.waits>waits){blocked.add(job);service.jobs.remove(job);service.jobs.addLast(job);}
             if(done){
+                if(!job.contact)trace(level,job);
+                reportBlocks(level,job);
                 service.jobs.remove(job);service.finished++;
                 // Contact ids are random and never deduplicated; keeping them would evict terminal/nuke ids.
                 if(job.contact)service.pendingContacts.values().remove(job);else service.remember(job.request.id());
@@ -338,6 +360,46 @@ public final class WeaponDestructionService extends SavedData {
         }
         long elapsed=System.nanoTime()-start;
         for(var level:levels){var service=get(level);service.lastNanos=elapsed;service.maxNanos=Math.max(service.maxNanos,elapsed);service.lastVisits=visits;service.lastCommits=commits;if(visits>0){service.timings[service.timingCursor++%512]=elapsed;service.timingCount=Math.min(512,service.timingCount+1);}}
+    }
+
+    /** One line when a blast reached a ship or broke nothing it dosed; see DestructionTrace. */
+    private static void trace(ServerLevel level,DestructionJob job){
+        int dosed=0,shipDosed=0,stale=0;
+        if(job.commits!=null)for(var c:job.commits){dosed++;if(c.ref.shipId()!=0)shipDosed++;if(c.stale)stale++;}
+        StringBuilder ships=new StringBuilder();
+        for(var d:job.domains)if(d.shipId!=0){if(ships.length()>0)ships.append(',');ships.append(d.shipId);}
+        StringBuilder dropped=new StringBuilder();
+        for(long id:job.droppedShips){if(dropped.length()>0)dropped.append(',');dropped.append(id);}
+        var r=job.request;var c=r.center();
+        String line=DestructionTrace.line(r.id().toString().substring(0,8),c.x,c.y,c.z,r.profile().power(),r.profile().rays(),
+            ships.toString(),dropped.toString(),dosed,shipDosed,job.filtered,stale,job.broken,job.shipBroken,level.getGameTime()-job.createdTick);
+        if(line!=null)RadarAddonMod.LOGGER.info(line);
+    }
+
+    private static long lastRefusalLog=Long.MIN_VALUE;
+    /** A blast accepted but allowed to break nothing; at most one line a minute. */
+    private static void refusal(ServerLevel level,DestructionRequest request,String why){
+        long now=level.getGameTime();if(lastRefusalLog!=Long.MIN_VALUE&&now>=lastRefusalLog&&now-lastRefusalLog<1200)return;lastRefusalLog=now;
+        var c=request.center();
+        RadarAddonMod.LOGGER.info(String.format(Locale.ROOT,"[weapon-destruction] blast %s at %.1f %.1f %.1f breaks no blocks: %s",
+            request.id().toString().substring(0,8),c.x,c.y,c.z,why));
+    }
+
+    private static void reportBlocks(ServerLevel level,DestructionJob job){
+        if(job.appliedBlocks.isEmpty())return;
+        Entity attacker=attackerOf(level,job.request.source());
+        if(attacker==null)attacker=attackerOf(level,job.request.owner());
+        for(var entry:job.appliedBlocks.entrySet())
+            com.yourname.radaraddon.combat.ShipDamageEvents.blocks(level,entry.getKey(),attacker,entry.getValue());
+        job.appliedBlocks.clear();
+    }
+
+    private static Entity attackerOf(ServerLevel level,UUID id){
+        if(level==null||id==null)return null;
+        Entity found=level.getEntity(id);
+        if(found!=null)return found;
+        if(level.getServer()==null)return null;
+        return level.getServer().getPlayerList().getPlayer(id);
     }
 
     private void remember(UUID id){completed.add(id);while(completed.size()>8192)completed.remove(completed.iterator().next());}

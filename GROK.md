@@ -8,8 +8,8 @@
 
 ## 当前指定任务（2026-10-13）
 
-唯一总入口：[AGM 完整修复与优化](docs/ai/tasks/2026-10-13-agm-complete-grok.md)。先读总卡，再按其链接读气动、区块两张子卡及验收细则。总卡新增AGM1–4、旧trail乘速、GPS极速旁路与模式/分类一致性要求，不能只执行之前两卡。
+唯一总入口：[AGM 完整修复与优化](docs/ai/tasks/archive/2026-10-13-agm-complete-grok.md)。先读总卡，再按其链接读气动、区块两张子卡及验收细则。总卡新增AGM1–4、旧trail乘速、GPS极速旁路与模式/分类一致性要求，不能只执行之前两卡。
 
 顺序：入口登记/基线 → 气动与全部旁路 → 弹种/过靶 → 区块优化 → 分批迁移 → Grok回填A01–A12 → GPT独立验收。仓库以本机实际路径为准；不自动继续无关历史批次。
 
-GPT已静态审查228f83e：S1/S2生产代码通过；按用户指令补齐S3探针T1/T2，见[当前返修卡](docs/ai/tasks/2026-10-13-missile-aero-gpt-review.md)。用户要求只看代码，本阶段不跑测试/构建/游戏。
+当前实施：[红外返修](docs/ai/tasks/archive/2026-10-14-missile-authority-ir-rework.md)。R1–R6已改，主通道354，游戏和compileJava未跑，未部署。

@@ -11,14 +11,39 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 
-/** HUD 黄框候选表：替换 cues，不碰已锁定的绿框。 */
+/** HUD 黄框候选表：替换 cues，不碰已锁定的绿框。协议 356 起红外观测带请求序号和会话代次。 */
 public class SetHudCuesPacket {
     public final BlockPos pos;
     public final List<Long> ids;
+    public final boolean irObserve;
+    public final BlockPos rack;
+    public final long request;
+    public final long cue;
+    public final int requestSeq;
+    public final int sessionEpoch;
 
     public SetHudCuesPacket(BlockPos pos, List<Long> ids) {
+        this(pos, ids, false, BlockPos.ZERO, 0L, 0L, 0, 0);
+    }
+
+    public SetHudCuesPacket(BlockPos pos, List<Long> ids, boolean irObserve, BlockPos rack, long request, long cue) {
+        this(pos, ids, irObserve, rack, request, cue, 0, 0);
+    }
+
+    public SetHudCuesPacket(BlockPos pos, List<Long> ids, boolean irObserve, BlockPos rack, long request, long cue, int requestSeq) {
+        this(pos, ids, irObserve, rack, request, cue, requestSeq, 0);
+    }
+
+    public SetHudCuesPacket(BlockPos pos, List<Long> ids, boolean irObserve, BlockPos rack, long request, long cue,
+                            int requestSeq, int sessionEpoch) {
         this.pos = pos;
         this.ids = ids != null ? ids : List.of();
+        this.irObserve = irObserve;
+        this.rack = rack == null ? BlockPos.ZERO : rack;
+        this.request = request;
+        this.cue = cue;
+        this.requestSeq = requestSeq;
+        this.sessionEpoch = sessionEpoch;
     }
 
     public static void encode(SetHudCuesPacket pkt, FriendlyByteBuf buf) {
@@ -26,6 +51,12 @@ public class SetHudCuesPacket {
         int n = Math.min(3, pkt.ids.size());
         buf.writeByte(n);
         for (int i = 0; i < n; i++) buf.writeLong(pkt.ids.get(i));
+        buf.writeBoolean(pkt.irObserve);
+        buf.writeBlockPos(pkt.rack);
+        buf.writeVarLong(pkt.request);
+        buf.writeVarLong(pkt.cue);
+        buf.writeVarInt(pkt.requestSeq);
+        buf.writeVarInt(pkt.sessionEpoch);
     }
 
     public static SetHudCuesPacket decode(FriendlyByteBuf buf) {
@@ -33,13 +64,20 @@ public class SetHudCuesPacket {
         int n = buf.readUnsignedByte();
         List<Long> ids = new ArrayList<>(n);
         for (int i = 0; i < n; i++) ids.add(buf.readLong());
-        return new SetHudCuesPacket(pos, ids);
+        boolean ir = buf.readBoolean();
+        BlockPos rack = buf.readBlockPos();
+        return new SetHudCuesPacket(pos, ids, ir, rack, buf.readVarLong(), buf.readVarLong(),
+                buf.readVarInt(), buf.readVarInt());
     }
 
     public static void handle(SetHudCuesPacket pkt, Supplier<NetworkEvent.Context> ctx) {
         ctx.get().enqueueWork(() -> {
             var sender = ctx.get().getSender();
             if (sender == null) return;
+            if (pkt.irObserve) {
+                observeIr(sender, pkt);
+                return;
+            }
             var level = sender.level();
             if (level == null || level.isClientSide) return;
             BlockEntity be = com.yourname.radaraddon.world.ExistingBlockEntities.radarAction(sender, pkt.pos);
@@ -49,5 +87,47 @@ public class SetHudCuesPacket {
             }
         });
         ctx.get().setPacketHandled(true);
+    }
+
+    private static void observeIr(net.minecraft.server.level.ServerPlayer sender, SetHudCuesPacket pkt) {
+        if (!(sender.level() instanceof ServerLevel level)) return;
+        if (!NetworkGuards.requireNearBlock(sender, pkt.pos, NetworkGuards.DEFAULT_BLOCK_RANGE)) {
+            deny(sender, pkt, "seat-far");
+            return;
+        }
+        if (!NetworkGuards.requireNearBlock(sender, pkt.rack, NetworkGuards.DEFAULT_BLOCK_RANGE)) {
+            deny(sender, pkt, "rack-far");
+            return;
+        }
+        boolean seated = sender.containerMenu instanceof com.yourname.radaraddon.menu.TrackingRadarMenu menu
+                && pkt.pos.equals(menu.getBlockPos()) && menu.stillValid(sender);
+        boolean airborne = com.yourname.radaraddon.guidance.aam.IrLaunchCueService.racksAgree(level, pkt.pos, pkt.rack);
+        if (!seated && !airborne) {
+            deny(sender, pkt, "rack-not-same-ship");
+            return;
+        }
+        var slot = com.yourname.radaraddon.LaserPodRackScan.classify(
+                level, level.getBlockState(pkt.rack), pkt.rack, level.getBlockEntity(pkt.rack));
+        if (slot == null || (slot.kind() != 13 && slot.kind() != 16)) {
+            deny(sender, pkt, slot == null ? "rack-empty" : "rack-kind-" + slot.kind());
+            return;
+        }
+        boolean permitted = seated || airborne;
+        var result = com.yourname.radaraddon.guidance.aam.IrLaunchCueService.observeDetailed(
+                level, sender, pkt.pos, pkt.rack, pkt.cue, pkt.request,
+                airborne, permitted, slot.kind());
+        int code = result.code;
+        long ship = pkt.request != 0L ? pkt.request : pkt.cue;
+        if (code == com.yourname.radaraddon.guidance.aam.IrCaptureRules.NONE) ship = 0L;
+        RadarAddonNetwork.sendToClient(sender, new HandoffAckPacket(
+                pkt.pos, ship, code == 0, result.detail, code, pkt.rack, pkt.requestSeq, pkt.sessionEpoch));
+    }
+
+    /** Before this, a guard failure sent nothing and the HUD sat on "CUE" with no reason. */
+    private static void deny(net.minecraft.server.level.ServerPlayer sender, SetHudCuesPacket pkt, String why) {
+        com.yourname.radaraddon.guidance.aam.IrLaunchCueService.logGuard(sender, pkt.rack, why);
+        RadarAddonNetwork.sendToClient(sender, new HandoffAckPacket(
+                pkt.pos, 0L, false, com.yourname.radaraddon.guidance.aam.IrCaptureDetail.guard(why),
+                com.yourname.radaraddon.guidance.aam.IrCaptureRules.DENIED, pkt.rack, pkt.requestSeq, pkt.sessionEpoch));
     }
 }

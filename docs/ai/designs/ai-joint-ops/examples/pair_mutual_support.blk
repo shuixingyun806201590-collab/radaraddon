@@ -1,0 +1,4 @@
+B1
+[(on_threat#p_s1 priority=90) (flare#p_a1) (defend#p_a2) (wait#p_w1 sec=2)]
+[(on_tick#p_s2 priority=75) (if#p_b1 :cond (wingman_engaged#p_c1 dist=400) :then [(cover_wingman#p_a3) (if#p_b2 :cond (and#p_c2 :a (nose_on_target#p_c3) :b (range_lt#p_c4 dist=600)) :then [(nose_gun#p_a4)])])]
+[(on_air_target#p_s3 priority=60) (if_else#p_b3 :cond (range_lt#p_c5 dist=300) :then [(if_else#p_b4 :cond (nose_on_target#p_c6) :then [(nose_gun#p_a5)] :else [(face#p_a6 target=AIR)])] :else [(if_else#p_b5 :cond (range_lt#p_c7 dist=800) :then [(aam_close#p_a7)] :else [(engage#p_a8)])])]

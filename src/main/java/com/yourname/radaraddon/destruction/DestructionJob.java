@@ -25,7 +25,13 @@ public final class DestructionJob {
     boolean contact;
     // Ships confirmed deleted during this event; their cells read as empty/stale. Rechecked after reload.
     final Set<Long> goneShips=new HashSet<>();
+    final Map<Long,Integer> appliedBlocks=new HashMap<>();
     long createdTick, waits, notBeforeTick;
+    /** Item drops spawned by this blast; transient, a reload only allows a few more. */
+    int drops;
+    /** Blast trace only (DestructionTrace); transient. */
+    int filtered, broken, shipBroken;
+    final Set<Long> droppedShips=new HashSet<>();
     private final double[] directionBuffer = new double[3];
     private Vec3 worldDirection,localDirection;
     // Integer DDA cursor. Never re-derive the cell from origin+dir*t: at VS shipyard
@@ -99,13 +105,10 @@ public final class DestructionJob {
         double next=Math.max(t,Math.min(end,Math.min(bx,Math.min(by,bz))));
         DestructionCell cell=service.sample(level,this,frame,pos);
         if(cell==null){waits++;return false;}
-        for(AABB box:cell.shape){
-            if(box.minX==0&&box.minY==0&&box.minZ==0&&box.maxX==1&&box.maxY==1&&box.maxZ==1){
-                hits.add(new DestructionRayHit(cell,t,next-t));continue;
-            }
-            double[] clip=interval(frame.origin,dir,box.move(pos),t,next);
-            if(clip!=null&&clip[1]>clip[0])hits.add(new DestructionRayHit(cell,clip[0],clip[1]-clip[0]));
-        }
+        // Whole cell, as vanilla explosions do: CBC removes a block whole, and VS hulls are mostly copycat layers and
+        // slices. Clipping rays to those thin shapes gave the hull a fraction of the dose and let the blast pass
+        // through it into the full blocks behind (interior parts broke, the hull stayed whole).
+        if(!cell.shape.isEmpty()&&next>t)hits.add(new DestructionRayHit(cell,t,next-t));
         t=next;cellSteps++;
         if(axis==0)cellX+=dir.x>0?1:-1;else if(axis==1)cellY+=dir.y>0?1:-1;else cellZ+=dir.z>0?1:-1;
         return false;
@@ -123,6 +126,7 @@ public final class DestructionJob {
     private static int offset(BlockPos p){return ((p.getY()&15)<<8)|((p.getZ()&15)<<4)|(p.getX()&15);}
     boolean wasAir(DestructionDomain frame,BlockPos pos){var bits=airSections.get(section(frame,pos));return bits!=null&&bits.get(offset(pos));}
     void rememberAir(DestructionDomain frame,BlockPos pos){airSections.computeIfAbsent(section(frame,pos),k->new BitSet(4096)).set(offset(pos));}
+    void noteBlock(long shipId){if(shipId>0)appliedBlocks.merge(shipId,1,Integer::sum);}
 
     static double[] interval(Vec3 o,Vec3 v,AABB b,double lo,double hi){
         if(b==null)return new double[]{lo,hi};

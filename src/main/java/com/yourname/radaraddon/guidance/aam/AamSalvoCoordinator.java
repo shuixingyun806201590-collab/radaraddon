@@ -20,6 +20,7 @@ public final class AamSalvoCoordinator {
     public static final int STAGGER_TICKS = 12;
 
     private static final Map<String, AtomicInteger> COUNTERS = new ConcurrentHashMap<>();
+    private static final Map<UUID, String> SHOTS = new ConcurrentHashMap<>();
 
     private AamSalvoCoordinator() {}
 
@@ -30,9 +31,11 @@ public final class AamSalvoCoordinator {
     /** 发射/注册制导时调用：分配齐射序号与 pitbull 延迟。 */
     public static void assign(ServerLevel level, Entity missile, long shipId) {
         if (level == null || missile == null || shipId == 0L) return;
-        int idx = COUNTERS.computeIfAbsent(key(level, shipId), k -> new AtomicInteger(0)).getAndIncrement();
+        String k = key(level, shipId);
+        int idx = COUNTERS.computeIfAbsent(k, unused -> new AtomicInteger(0)).getAndIncrement();
         missile.getPersistentData().putInt(NBT_SALVO_INDEX, idx);
         missile.getPersistentData().putInt(NBT_PITBULL_DELAY, idx * STAGGER_TICKS);
+        SHOTS.put(missile.getUUID(), k);
     }
 
     public static int pitbullDelayTicks(Entity missile) {
@@ -48,11 +51,32 @@ public final class AamSalvoCoordinator {
         return ageTicks >= pitbullDelayTicks(missile);
     }
 
-    public static void clearDimension(String dimPrefix) {
-        COUNTERS.keySet().removeIf(k -> k.startsWith(dimPrefix));
+    public static int active(String counterKey) {
+        if (counterKey == null) return 0;
+        AtomicInteger c = COUNTERS.get(counterKey);
+        return c == null ? 0 : Math.max(0, c.get());
     }
 
-    public static void onMissileDone(UUID ignored) {
-        // 计数器按舰累积即可，维度卸载时清
+    /** Dimension unload; {@link com.yourname.radaraddon.ActiveMissileIndex#clearDimension} supplies {@code location|}. */
+    public static void clearDimension(String dimPrefix) {
+        if (dimPrefix == null) return;
+        COUNTERS.keySet().removeIf(k -> k.startsWith(dimPrefix));
+        SHOTS.entrySet().removeIf(e -> e.getValue().startsWith(dimPrefix));
+    }
+
+    /** 按 shot 减计数；重复调用幂等。 */
+    public static void onMissileDone(UUID id) {
+        if (id == null) return;
+        String k = SHOTS.remove(id);
+        if (k == null) return;
+        AtomicInteger c = COUNTERS.get(k);
+        if (c == null) return;
+        int left = c.decrementAndGet();
+        if (left <= 0) COUNTERS.remove(k, c);
+    }
+
+    public static void resetForTest() {
+        COUNTERS.clear();
+        SHOTS.clear();
     }
 }

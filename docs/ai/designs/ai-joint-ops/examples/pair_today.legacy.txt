@@ -1,0 +1,4 @@
+# 今天能跑的双机近似：脑资产 mod=fox2@60 + gun_attack@50 + countermeasure@70 + legacy_graph@55(frame=WING)
+# 两机各装同一份；C9 预约会把两机绑到同一目标（小目标上限 2）。被导弹锁定时抛干扰并切向。
+# 旧图：1 起点 → 2 来袭? → 3 抛干扰 → 4 切向转 → 5 近距? → 6 机炮 → 7 远距? → 8 近距弹 → 9 追
+1,START,2,0,0;2,IF_INBOUND,3,5,0;3,CHAFF,4,0,0;4,TURN_BEAM,9,0,70;5,IF_RANGE_LT,6,7,300;6,FIRE_GUN,9,0,0;7,IF_RANGE_LT,8,9,800;8,FIRE_CLOSE,9,0,1;9,ENGAGE,2,0,0
