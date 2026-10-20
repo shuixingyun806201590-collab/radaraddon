@@ -79,8 +79,7 @@ public final class ExistingBlockEntities {
 		net.minecraft.server.level.ServerLevel level = player.serverLevel();
 		BlockEntity be = sensorAt(level, pos);
 		if (be != null) return be;
-		Object ship = com.yourname.radaraddon.vs2.VS2ReflectionHelper.getShipManagingPos(level, player.blockPosition());
-		if (ship == null) ship = shipContaining(level, player.position());
+		Object ship = playerShip(player);
 		if (ship == null) return null;
 		net.minecraft.server.level.ServerLevel yard =
 				com.yourname.radaraddon.vs2.VS2ReflectionHelper.resolveShipyardLevel(ship, level);
@@ -168,8 +167,7 @@ public final class ExistingBlockEntities {
 		BlockEntity be = sensorFor(player, pos);
 		if (be != null) return be;
 		net.minecraft.server.level.ServerLevel level = player.serverLevel();
-		Object ship = com.yourname.radaraddon.vs2.VS2ReflectionHelper.getShipManagingPos(level, player.blockPosition());
-		if (ship == null) ship = shipContaining(level, player.position());
+		Object ship = playerShip(player);
 		if (ship == null) return null;
 		net.minecraft.server.level.ServerLevel yard =
 				com.yourname.radaraddon.vs2.VS2ReflectionHelper.resolveShipyardLevel(ship, level);
@@ -191,9 +189,27 @@ public final class ExistingBlockEntities {
 		long id = com.yourname.radaraddon.vs2.VS2ReflectionHelper.getShipId(blockShip);
 		if (id == 0L) return false;
 		net.minecraft.server.level.ServerLevel level = player.serverLevel();
-		Object at = com.yourname.radaraddon.vs2.VS2ReflectionHelper.getShipManagingPos(level, player.blockPosition());
-		if (at == null) at = shipContaining(level, player.position());
+		Object at = playerShip(player);
 		return at != null && com.yourname.radaraddon.vs2.VS2ReflectionHelper.getShipId(at) == id;
+	}
+
+	/**
+	 * 玩家所在的船。先认座椅 / VS 骑乘（CampaignPlayerShip），再退回脚下坐标和包围盒。
+	 * 只按"包围盒包住玩家、中心最近"会在两架机贴近时认成对方：面板送来的世界坐标被换进对方船坞，
+	 * 同一蓝图的雷达正好落在同一格，画面和按键都串到对方雷达上（用户 10-20）。
+	 */
+	@Nullable
+	public static Object playerShip(@Nullable net.minecraft.server.level.ServerPlayer player) {
+		if (player == null) return null;
+		net.minecraft.server.level.ServerLevel level = player.serverLevel();
+		Object ship = null;
+		try {
+			ship = com.yourname.radaraddon.campaign.CampaignPlayerShip.ship(player);
+		} catch (Throwable ignored) {
+		}
+		if (ship == null) ship = com.yourname.radaraddon.vs2.VS2ReflectionHelper.getShipManagingPos(level, player.blockPosition());
+		if (ship == null) ship = shipContaining(level, player.position());
+		return ship;
 	}
 
 	/** 脚下那一格不属于船时，用已经缓存的船体世界盒。 */

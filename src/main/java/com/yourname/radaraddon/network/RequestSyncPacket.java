@@ -122,7 +122,7 @@ public class RequestSyncPacket {
         if (sender == null || asked == null) return null;
         net.minecraft.server.level.ServerLevel level = sender.serverLevel();
         if (!com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(level)) return null;
-        Object ship = com.yourname.radaraddon.vs2.VS2ReflectionHelper.getShipManagingPos(level, sender.blockPosition());
+        Object ship = com.yourname.radaraddon.world.ExistingBlockEntities.playerShip(sender); // seat first: two close jets must not swap radars
         if (ship == null) {
             ship = com.yourname.radaraddon.vs2.VS2ReflectionHelper.getLoadedShipManagingPos(level, sender.blockPosition());
         }
