@@ -20,6 +20,8 @@ public final class CampaignSavedData extends SavedData {
     public CampaignRaidState raid=new CampaignRaidState();
     public final CampaignConfig config=new CampaignConfig();
     public final List<CampaignRegion> regions=new ArrayList<>();
+    /** 据点（CampaignFront）；nextSite = 下一个据点号；depotDue[区] = 该区工兵补给点建立时刻（0 = 未排期）。 */
+    public final java.util.List<CampaignSite> sites=new java.util.ArrayList<>();public int nextSite=1;public long[] depotDue=new long[4];
     public final Map<Integer,CampaignNode> nodes=new LinkedHashMap<>();
     public final Map<UUID,CampaignUnit> units=new LinkedHashMap<>();
     public final Map<Long,CampaignUnit> contacts=new HashMap<>();
@@ -64,6 +66,7 @@ public final class CampaignSavedData extends SavedData {
         t.putInt("schema",1);t.putBoolean("enabled",enabled);t.putBoolean("paused",paused);t.putBoolean("initialized",initialized);t.putLong("clock",clock);t.putLong("nextId",nextId);t.putLong("nextSpawn",nextSpawn);t.putInt("armTolerance",armTolerance);t.put("raid",raid.save());t.put("config",config.save());
         ListTag rs=new ListTag();regions.forEach(r->rs.add(r.save()));t.put("regions",rs);ListTag ns=new ListTag();nodes.values().forEach(n->ns.add(n.save()));t.put("nodes",ns);
         ListTag us=new ListTag();units.values().forEach(u->us.add(u.save()));t.put("units",us);ListTag ws=new ListTag();rewards.forEach((id,value)->{CompoundTag w=value.copy();w.putUUID("id",id);ws.add(w);});t.put("rewards",ws);ListTag ss=new ListTag();shots.values().forEach(s->ss.add(s.copy()));t.put("shots",ss);ListTag intelligence=new ListTag();intel.forEach((player,known)->{CompoundTag record=new CompoundTag();record.putUUID("player",player);ListTag list=new ListTag();known.values().forEach(c->list.add(c.copy()));record.put("contacts",list);intelligence.add(record);});t.put("intel",intelligence);ListTag hitList=new ListTag();impacts.forEach((id,time)->{CompoundTag a=new CompoundTag();a.putUUID("id",id);a.putLong("time",time);hitList.add(a);});t.put("impacts",hitList);
+        ListTag front=new ListTag();sites.forEach(x->front.add(x.save()));t.put("sites",front);t.putInt("nextSite",nextSite);t.putLongArray("depotDue",depotDue);
         t.putLongArray("removed",removed.stream().mapToLong(Long::longValue).sorted().toArray());t.put("unread",unread.copy());return t;}
     public static CampaignSavedData load(CompoundTag t){CampaignSavedData d=new CampaignSavedData();if(t.getInt("schema")!=1){d.enabled=false;d.foreign=t.copy();return d;}
         d.enabled=t.getBoolean("enabled");d.paused=t.getBoolean("paused");d.initialized=t.getBoolean("initialized");d.clock=t.getLong("clock");d.nextId=Math.max(1,t.getLong("nextId"));d.nextSpawn=t.getLong("nextSpawn");d.armTolerance=t.contains("armTolerance")?Math.max(0,Math.min(CampaignEmcon.TOLERANCE_START,t.getInt("armTolerance"))):CampaignEmcon.TOLERANCE_START;if(t.contains("raid"))d.raid=CampaignRaidState.load(t.getCompound("raid"));d.config.load(t.getCompound("config"));
@@ -74,5 +77,8 @@ public final class CampaignSavedData extends SavedData {
         for(Tag a:t.getList("units",Tag.TAG_COMPOUND)){try{CampaignUnit u=CampaignUnit.load((CompoundTag)a);if(d.units.containsKey(u.id)||d.contacts.containsKey(u.contact))throw new IllegalArgumentException("duplicate");d.add(u);}catch(RuntimeException bad){d.unread.add(a.copy());}}
         for(Tag a:t.getList("rewards",Tag.TAG_COMPOUND)){CompoundTag w=(CompoundTag)a;if(w.hasUUID("id")&&w.hasUUID("player")&&w.getInt("money")>=0&&w.getInt("rp")>=0)d.rewards.putIfAbsent(w.getUUID("id"),w.copy());else d.unread.add(w.copy());}for(Tag a:t.getList("shots",Tag.TAG_COMPOUND)){CompoundTag s=(CompoundTag)a;if(s.hasUUID("id"))d.shots.putIfAbsent(s.getUUID("id"),s.copy());}for(Tag a:t.getList("intel",Tag.TAG_COMPOUND)){CompoundTag v=(CompoundTag)a;if(!v.hasUUID("player"))continue;Map<Long,CompoundTag> known=new LinkedHashMap<>();for(Tag c:v.getList("contacts",Tag.TAG_COMPOUND)){CompoundTag row=(CompoundTag)c;if(known.size()<1024)known.put(row.getLong("id"),row.copy());}d.intel.put(v.getUUID("player"),known);}
         for(Tag a:t.getList("impacts",Tag.TAG_COMPOUND)){CompoundTag v=(CompoundTag)a;if(v.hasUUID("id"))d.impacts.put(v.getUUID("id"),v.getLong("time"));}
+        for(Tag a:t.getList("sites",Tag.TAG_COMPOUND)){try{d.sites.add(CampaignSite.load((CompoundTag)a));}catch(RuntimeException bad){d.unread.add(a.copy());}}
+        d.nextSite=Math.max(1,t.getInt("nextSite"));for(CampaignSite x:d.sites)d.nextSite=Math.max(d.nextSite,x.id+1);
+        long[] due=t.getLongArray("depotDue");for(int i=0;i<Math.min(4,due.length);i++)d.depotDue[i]=Math.max(0,due[i]);CampaignFront.updateHoles(d);
         d.unread.addAll(t.getList("unread",Tag.TAG_COMPOUND));if(d.initialized&&d.regions.size()!=4)d.enabled=false;return d;}
 }

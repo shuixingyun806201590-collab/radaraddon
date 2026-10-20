@@ -110,7 +110,15 @@ public final class CampaignIntel {
         data.put("contacts",contacts);
         ListTag nodes=new ListTag();for(CampaignNode n:d.nodes.values()){CompoundTag a=new CompoundTag();a.putInt("id",n.id);a.putDouble("x",n.pos.x);a.putDouble("z",n.pos.z);a.putBoolean("off",n.disabled);a.putString("type",n.type);a.putBoolean("asm",!n.disabled&&n.coastal()&&d.units.values().stream().anyMatch(u->u.node==n.id&&u.kind==CampaignKind.ASM&&u.alive()));a.putInt("zone",n.zone);
             a.putBoolean("pac",!n.disabled&&(CampaignRuntime.componentAlive(d,n,CampaignKind.PAC2)||CampaignRuntime.componentAlive(d,n,CampaignKind.PAC3)));nodes.add(a);}
-        data.put("nodes",nodes);data.putDouble("pacRange",d.config.get("threat_pac"));data.putDouble("asmRange",d.config.get("asm_range"));
+        data.put("nodes",nodes);
+        // 据点（CampaignFront）：公开信息，所有人都看得到（控制区收缩动画、坚守进度、夺回状态）。
+        ListTag front=new ListTag();for(CampaignSite s:d.sites){if(front.size()>=64)break;CompoundTag a=new CompoundTag();a.putInt("id",s.id);a.putInt("zone",s.zone);a.putInt("state",s.state);a.putString("type",s.nodeType);
+            a.putDouble("x",s.pos.x);a.putDouble("z",s.pos.z);a.putDouble("r",s.radius);a.putDouble("r0",s.fromRadius);a.putLong("changed",s.changedAt);a.putLong("hold",s.hold);a.putLong("need",s.need);
+            a.putLong("wave",Math.max(0,s.nextWave-d.clock));a.putBoolean("waveUp",s.waveGroup!=0);a.putBoolean("engineer",s.engineer!=null);a.putLong("landing",s.landing);a.putBoolean("fast",s.fast);
+            a.putLong("landNeed",s.fast?CampaignFront.FAST_LANDING:CampaignFront.LANDING);
+            CampaignNode depot=d.nodes.get(CampaignFront.depotId(s.zone));a.putBoolean("depot",depot!=null&&!depot.disabled);a.putLong("depotDue",d.depotDue[s.zone]>0?Math.max(0,d.depotDue[s.zone]-d.clock):-1);front.add(a);}
+        data.put("sites",front);data.putDouble("captureRadius",d.config.get("capture_radius"));
+        data.putDouble("pacRange",d.config.get("threat_pac"));data.putDouble("asmRange",d.config.get("asm_range"));
         if(admin){ListTag all=new ListTag();for(CampaignUnit u:d.units.values()){if(all.size()>=256)break;if(!u.alive()||u.retired||!u.kind.mobile()||u.live())continue;   // fixed components: the node icon stands in
             
             CompoundTag a=new CompoundTag();a.putLong("id",u.contact);a.putString("kind",u.kind.name());CampaignUnit.vector(a,"p",u.pos);a.putBoolean("live",u.live());all.add(a);}data.put("admin",all);}

@@ -13,5 +13,6 @@ public final class CampaignThreatHudEvents {
     @SubscribeEvent
     public static void overlays(RegisterGuiOverlaysEvent e) {
         e.registerAboveAll("campaign_threat", new CampaignThreatOverlay());
+        e.registerAboveAll("campaign_front", (gui, g, partial, w, h) -> CampaignFrontHud.render(g, w, h));
     }
 }

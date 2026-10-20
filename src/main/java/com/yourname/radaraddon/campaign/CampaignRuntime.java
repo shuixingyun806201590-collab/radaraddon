@@ -41,12 +41,13 @@ public final class CampaignRuntime {
             move(l,d,u);moved=true;
         }
         if(d.clock%20!=0)return;
-        if(d.nodes.size()<12)createNode(l,d);
+        if(d.nodes.values().stream().filter(n->!n.depot()).count()<12)createNode(l,d);
         if(d.clock%200==0)rebalance(l,d);
         for(CampaignNode n:d.nodes.values()){
             CampaignBases.tick(l,d,n);
             updateNode(l,d,n);
         }
+        CampaignFront.tick(l,d);
         CampaignBodies.schedule(l,d);
         CampaignIntel.tick(l,d);
         CampaignRaids.tick(l,d);
@@ -81,7 +82,7 @@ public final class CampaignRuntime {
     static final int MAX_PER_ZONE=5;
     /** 随机挑一个未满的控制区；self 为正在重建的节点（不计入自身）。 */
     private static int pickZone(CampaignSavedData d,Random r,int self){
-        List<Integer> open=new ArrayList<>();for(int f=0;f<d.regions.size();f++){int z=f;if(d.nodes.values().stream().filter(n->n.id!=self&&n.zone==z).count()<MAX_PER_ZONE)open.add(f);}
+        List<Integer> open=new ArrayList<>();for(int f=0;f<d.regions.size();f++){int z=f;if(d.nodes.values().stream().filter(n->n.id!=self&&n.zone==z&&!n.depot()).count()<MAX_PER_ZONE)open.add(f);}
         // Zones still missing their PAC / coastal battery come first.
         // ...unless such a zone keeps failing to yield a site (all sea / deny zones): then it no longer starves every other zone's build and rebuild.
         List<Integer> missing=open.stream().filter(z->needed(d,z,self)!=null&&SITE_MISSES[z]<SITE_GIVE_UP).toList();
@@ -142,9 +143,9 @@ public final class CampaignRuntime {
         for(int f=0;f<d.regions.size();f++){
             String need=needed(d,f,-1,true);if(need==null||SITE_MISSES[f]>=SITE_GIVE_UP)continue;int zone=f; // a zone that keeps failing stops costing site searches every 10 s
             // Prefer a surplus node of this zone (converted in place); else move a spare one from a zone that keeps its own PAC/coastal and at least 2 nodes.
-            CampaignNode donor=d.nodes.values().stream().filter(n->n.zone==zone&&idle(n)&&!n.type.equals(need)&&surplus(d,n)).min(Comparator.comparingInt(n->n.id)).orElse(null);
-            long here=d.nodes.values().stream().filter(o->o.zone==zone).count();
-            if(donor==null&&here<MAX_PER_ZONE)donor=d.nodes.values().stream().filter(n->n.zone!=zone&&idle(n)&&!n.strike()&&CampaignBases.nearFlat(l,n.pos)>1500&&needed(d,n.zone,n.id,true)==null&&d.nodes.values().stream().filter(o->o.zone==n.zone&&!o.disabled).count()>2)
+            CampaignNode donor=d.nodes.values().stream().filter(n->n.zone==zone&&!n.depot()&&idle(n)&&!n.type.equals(need)&&surplus(d,n)).min(Comparator.comparingInt(n->n.id)).orElse(null);
+            long here=d.nodes.values().stream().filter(o->o.zone==zone&&!o.depot()).count();
+            if(donor==null&&here<MAX_PER_ZONE)donor=d.nodes.values().stream().filter(n->n.zone!=zone&&!n.depot()&&idle(n)&&!n.strike()&&CampaignBases.nearFlat(l,n.pos)>1500&&needed(d,n.zone,n.id,true)==null&&d.nodes.values().stream().filter(o->o.zone==n.zone&&!o.disabled&&!o.depot()).count()>2)
                 .min(Comparator.comparingInt(n->n.id)).orElse(null);
             if(donor==null)continue;
             Vec3 site=donor.pos;
@@ -168,7 +169,7 @@ public final class CampaignRuntime {
         RadarAddonMod.LOGGER.info("Campaign node {} in zone {} converted to {} (zone composition)",n.id,n.zone,type);
     }
     /** 控制区内的陆地点：避开保护区/禁区/玩家 2500 格/其他节点 2200 格；找不到返回 null。 */
-    private static Vec3 pickSite(ServerLevel l,CampaignSavedData d,int f,Random r,int self,boolean coast){
+    static Vec3 pickSite(ServerLevel l,CampaignSavedData d,int f,Random r,int self,boolean coast){
         double cx=(f%2==0?-1:1)*10000,cz=(f<2?-1:1)*10000;
         for(int attempt=0;attempt<8;attempt++){
             double a=r.nextDouble()*Math.PI*2,rad=1800+r.nextDouble()*2200,x=cx+Math.cos(a)*rad,z=cz+Math.sin(a)*rad;
@@ -186,6 +187,12 @@ public final class CampaignRuntime {
         // 打击节点没有实体组件：就是绑定该节点的空袭战区（StrikeZoneOps），炸毁走战区结算。
         if(n.strike()){StrikeZoneOps.beginCampaignZone(l,n.id,n.pos.x,n.pos.z);return;}
         boolean pac=n.type.equals("PAC"),coastal=n.coastal();
+        if(n.depot()){ // 工兵补给点：补给站（夺回的前提）+ 指挥所 + 两台工兵车
+            CampaignKind[] kinds={CampaignKind.SUPPLY,CampaignKind.COMMAND,CampaignKind.ENGINEER,CampaignKind.ENGINEER};
+            Vec3[] offsets={new Vec3(0,0,0),new Vec3(-12,0,-12),new Vec3(12,0,-12),new Vec3(0,0,14)};
+            for(int i=0;i<kinds.length;i++){Vec3 p=n.pos.add(offsets[i]);int y=l.getChunkSource().getGenerator().getBaseHeight((int)p.x,(int)p.z,Heightmap.Types.WORLD_SURFACE_WG,l,l.getChunkSource().randomState());newUnit(d,n,kinds[i],new Vec3(p.x,y,p.z));}
+            return;
+        }
         CampaignKind[] kinds=pac?new CampaignKind[]{CampaignKind.RADAR,CampaignKind.PAC2,CampaignKind.PAC3,CampaignKind.COMMAND,CampaignKind.SUPPLY}
             :coastal?new CampaignKind[]{CampaignKind.RADAR,CampaignKind.ASM,CampaignKind.ASM,CampaignKind.COMMAND,CampaignKind.SUPPLY}
             :new CampaignKind[]{CampaignKind.RADAR,CampaignKind.COMMAND,CampaignKind.SUPPLY};
@@ -201,7 +208,10 @@ public final class CampaignRuntime {
     static final String[] BOMBER_LOADOUTS={"default:il-28bomb","default:il-28torpedo","default:il-28mine","default:il-28AGM"};
     static final String BOMBER_RAID="default:il-28bomb",HELI_BLUEPRINT="default:rseji-AGM",HELI_FALLBACK="default:rseji";
     private static void updateNode(ServerLevel l,CampaignSavedData d,CampaignNode n){
-        if(n.disabled){if(n.battleStart>=0&&d.clock-n.lastCombat>d.config.ticks("lost_contact"))CampaignReinforcements.end(n,d.clock,d.config);if(d.clock>=n.recoverAt&&near(l,n.pos)>4000&&n.battleStart<0&&n.blocks.isEmpty())rebuild(l,d,n);return;}
+        if(n.disabled){if(n.battleStart>=0&&d.clock-n.lastCombat>d.config.ticks("lost_contact"))CampaignReinforcements.end(n,d.clock,d.config);
+            // A destroyed depot is rebuilt only by CampaignFront (when a captured site needs one); a contested/captured node waits for its site.
+            if(n.depot()||CampaignFront.holdsNode(d,n.id))return;
+            if(d.clock>=n.recoverAt&&near(l,n.pos)>4000&&n.battleStart<0&&n.blocks.isEmpty())rebuild(l,d,n);return;}
         // A strike zone ended by /campaign disable (not destroyed: destruction disables the node first) is recreated instead of counting as destroyed.
         if(n.strike()&&!StrikeZoneOps.campaignZoneAlive(l,n.id))StrikeZoneOps.beginCampaignZone(l,n.id,n.pos.x,n.pos.z);
         boolean any=n.strike()?StrikeZoneOps.campaignZoneAlive(l,n.id):d.units.values().stream().anyMatch(u->u.node==n.id&&!u.kind.mobile()&&u.alive());
@@ -209,7 +219,7 @@ public final class CampaignRuntime {
         // the rebuild clock starts (user 10-20) instead of a blind site standing forever.
         CampaignUnit eye=n.strike()?null:component(d,n,CampaignKind.RADAR);
         if(any&&eye!=null&&!eye.alive()){scuttle(l,d,n);any=false;n.diagnostic="radar_lost";}
-        if(!any){n.disabled=true;n.recoverAt=d.clock+d.config.ticks("recovery");d.setDirty();return;}
+        if(!any){n.disabled=true;n.recoverAt=d.clock+d.config.ticks("recovery");d.setDirty();CampaignFront.contest(l,d,n);return;}
         if(!n.strike()&&n.battleStart<0&&d.clock%20==0)repairComponents(l,d,n);
         boolean supply=componentAlive(d,n,CampaignKind.SUPPLY);
         if(n.nextRestock<=0){n.nextRestock=d.clock+restockPeriod(l,d,n);d.setDirty();}
@@ -220,7 +230,7 @@ public final class CampaignRuntime {
         // Coastal launchers also reload during a long battle: +1 per launcher every 2× battle_reload (they ran dry and stayed dry for the whole battle).
         if(supply&&n.coastal()&&n.battleStart>=0&&d.clock>n.battleStart&&d.clock%(reload*2)==0)for(CampaignUnit launcher:d.units.values())if(launcher.node==n.id&&launcher.kind==CampaignKind.ASM&&launcher.alive()&&launcher.ammo<CampaignUnit.ASM_ROUNDS){launcher.ammo++;d.setDirty();}
         if(supply&&n.battleStart>=0&&d.clock>n.battleStart&&d.clock%reload==0){boolean both=(d.clock/reload)%2==0;for(CampaignKind k:new CampaignKind[]{CampaignKind.PAC2,CampaignKind.PAC3}){if(k==CampaignKind.PAC2&&!both)continue;CampaignUnit launcher=component(d,n,k);if(launcher!=null&&launcher.alive()&&launcher.ammo<(k==CampaignKind.PAC3?12:4)){launcher.ammo++;d.setDirty();}}}
-        if(supply&&componentAlive(d,n,CampaignKind.COMMAND)&&d.clock>=n.nextPatrol){d.setDirty();
+        if(!n.depot()&&supply&&componentAlive(d,n,CampaignKind.COMMAND)&&d.clock>=n.nextPatrol){d.setDirty();
             long groups=d.units.values().stream().filter(u->u.node==n.id&&u.kind==CampaignKind.FIGHTER&&u.alive()&&!u.reinforcement).map(u->u.group).distinct().count();
             Random r=new Random(l.getSeed()^d.clock^n.id);int count=d.config.patrolSize(r);
             int route=CampaignPatrol.pickRoute(d,n,CampaignKind.FIGHTER,r);
@@ -339,10 +349,14 @@ public final class CampaignRuntime {
         int f=pickZone(d,r,n.id);String need=f<0?null:needed(d,f,n.id),type=need!=null?need:d.config.nodeType(r);Vec3 site=f<0?null:pickSite(l,d,f,r,n.id,type.equals("COASTAL"));
         if(site==null&&f>=0&&type.equals("COASTAL")&&!hasCoast(l,d,f)){type="PAC";site=pickSite(l,d,f,r,n.id,false);}
         if(site==null){if(f>=0)SITE_MISSES[f]++;n.recoverAt=d.clock+1200;n.diagnostic="rebuild_no_site";d.setDirty();return;}if(f>=0)SITE_MISSES[f]=0;
+        reset(l,d,n,f,site,type);
+    }
+    /** 节点在给定区/址/类型上重新起来（重建、工兵夺回据点、工兵补给点）：旧部件退役，新部件满血满弹，方块等玩家靠近再放。 */
+    static void reset(ServerLevel l,CampaignSavedData d,CampaignNode n,int zone,Vec3 site,String type){
         for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()){u.retired=true;u.pending=new net.minecraft.nbt.CompoundTag();}
         StrikeZoneOps.endCampaignZone(l,n.id);
-        n.zone=f;n.pos=site;n.type=type;n.strikeHostile=null;n.strikeSeen=-1;n.diagnostic="";n.lockShip=0;n.lockSince=-1;n.seatFails=0;n.seatRetryAt=0;
-        n.disabled=false;d.setDirty();n.reserve=(int)d.config.get("reserve");n.placed=false;n.nextRestock=0;createComponents(l,d,n);n.nextPatrol=d.clock+d.config.ticks("patrol_min");
+        n.zone=zone;n.pos=site;n.type=type;n.strikeHostile=null;n.strikeSeen=-1;n.diagnostic="";n.lockShip=0;n.lockSince=-1;n.seatFails=0;n.seatRetryAt=0;
+        n.disabled=false;d.setDirty();n.reserve=(int)d.config.get("reserve");n.placed=false;n.placing=false;n.nextRestock=0;createComponents(l,d,n);n.nextPatrol=d.clock+d.config.ticks("patrol_min");
     }
     /** 补员周期：12000 tick，同控制区每个存活打击节点按 strike_restock 加速，下限 3000。 */
     static long restockPeriod(ServerLevel l,CampaignSavedData d,CampaignNode n){
@@ -354,6 +368,7 @@ public final class CampaignRuntime {
         // Only players aboard a VS vehicle are engaged; exempt players (creative/spectator) and persons on foot get detection/HUD only (user 10-19).
         if(CampaignIntel.exempt(d,p)||CampaignIntel.playerShip(p)==0)return;
         if(u.kind==CampaignKind.BOMBER&&u.task.equals("RAID"))return; // 空袭轰炸机不改航向，护航战斗机照常迎战
+        if(u.task.equals("RETAKE"))return; // 夺回据点的工兵直升机只管去据点
         if(u.kind==CampaignKind.HELI&&CampaignIntel.airborne(l,p))return; // 直升机只打船（用户 10-19）：飞机不理，被飞机打也不追
         // 同场上限（用户 10-19）：这一类已满额投入战斗时，其余的（巡逻中、被雷达站连带唤起的）不再投入。
         if(capped(u.kind)&&!committed(u)&&room(d,u.kind)<=0&&!takeSlot(d,u,p))return;
@@ -378,6 +393,7 @@ public final class CampaignRuntime {
         Vec3 waypoint=null;
         if(u.task.equals("RETURN"))target=u.home;
         else if(u.task.equals("RAID"))target=u.lastKnown.add(0,u.kind==CampaignKind.BOMBER?160:220,0);
+        else if(u.task.equals("RETAKE"))target=u.lastKnown.add(0,40,0);
         else if(u.hostile!=null)target=u.lastKnown.add(0,u.kind==CampaignKind.SHIP?0:u.kind==CampaignKind.HELI?30:45,0);
         else if((waypoint=CampaignPatrol.point(d,u))!=null)target=waypoint;
         else{double phase=d.clock/2400d+u.group*.9;target=u.home.add(Math.cos(phase)*(u.kind==CampaignKind.SHIP?200:1400),0,Math.sin(phase)*(u.kind==CampaignKind.SHIP?200:1400));}
@@ -403,7 +419,7 @@ public final class CampaignRuntime {
      * 只找在 VS 载具里的玩家：在本区内，或在 materialize（1800）内 —— 原来区外只认 64 格内且"带武器"的，区与区之间的海面没人打（10-19）。
      */
     static void acquire(ServerLevel l,CampaignSavedData d,CampaignUnit u){
-        if(u.task.equals("RETURN")||u.kind==CampaignKind.BOMBER&&u.task.equals("RAID"))return;
+        if(u.task.equals("RETURN")||u.task.equals("RETAKE")||u.kind==CampaignKind.BOMBER&&u.task.equals("RAID"))return;
         if(u.hostile!=null){ServerPlayer current=l.getServer().getPlayerList().getPlayer(u.hostile);
             boolean target=current!=null&&current.serverLevel()==l&&!CampaignIntel.exempt(d,current)&&CampaignIntel.playerShip(current)!=0;
             if(target&&CampaignIntel.enemySees(l,u,current,5000)){engage(l,d,u,current,true);return;}

@@ -84,6 +84,7 @@ public final class CampaignBodies {
     static Vec3 liveGoal(CampaignSavedData d,CampaignUnit u){
         if(u.task.equals("RETURN"))return u.home;
         if(u.task.equals("RAID"))return u.lastKnown.add(0,u.kind==CampaignKind.BOMBER?160:220,0);
+        if(u.task.equals("RETAKE"))return u.lastKnown.add(0,40,0);
         if(u.hostile!=null)return u.lastKnown.add(0,u.kind==CampaignKind.HELI?40:100,0);
         Vec3 wp=CampaignPatrol.point(d,u);if(wp!=null)return wp;
         double phase=d.clock/2400d+u.group*.9;return u.home.add(Math.cos(phase)*1400,0,Math.sin(phase)*1400);

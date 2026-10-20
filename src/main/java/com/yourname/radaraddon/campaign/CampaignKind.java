@@ -7,7 +7,9 @@ public enum CampaignKind {
     /** 岸舰导弹发射车（Bastion 式，双联装 P-800）。 */
     ASM(250,6,5,12,0),
     /** 武装直升机（用户 10-19：只打船、占战斗机名额）。按名字存档，加在末尾不影响旧档。 */
-    HELI(120,10,5,14,35);
+    HELI(120,10,5,14,35),
+    /** 工兵（用户 10-20）：工兵补给点上的工程车，补给点的固定部件。 */
+    ENGINEER(150,5,4,5,0);
     public final double hp,dx,dy,dz,speed;
     CampaignKind(double hp,double dx,double dy,double dz,double speed){this.hp=hp;this.dx=dx;this.dy=dy;this.dz=dz;this.speed=speed;}
     public boolean mobile(){return speed>0;}

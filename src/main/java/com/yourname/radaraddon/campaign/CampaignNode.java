@@ -28,7 +28,9 @@ public final class CampaignNode {
     public long nextRestock;
     /** 打击节点最近一次受击：凶手、其当时位置、时刻；供增援选目标。 */
     public UUID strikeHostile;public Vec3 strikePos=Vec3.ZERO;public long strikeSeen=-1;
-    public static boolean validType(String t){return t.equals("PAC")||t.equals("RADAR")||t.equals("STRIKE")||t.equals("COASTAL");}
+    public static boolean validType(String t){return t.equals("PAC")||t.equals("RADAR")||t.equals("STRIKE")||t.equals("COASTAL")||t.equals("DEPOT");}
+    /** 工兵补给点（用户 10-20）：节点号 12..15，每区至多一个；不开火、不出巡逻，只支援夺回据点。 */
+    public boolean depot(){return type.equals("DEPOT");}
     public boolean coastal(){return type.equals("COASTAL");}
     public boolean strike(){return type.equals("STRIKE");}
     /** Only blocks installed by the campaign. Never sweep a rectangular area on removal. */
@@ -41,5 +43,5 @@ public final class CampaignNode {
     public static CampaignNode load(CompoundTag t){CampaignNode n=new CampaignNode();n.id=t.getInt("id");n.faction=t.getInt("faction");n.reserve=t.getInt("reserve");n.pos=CampaignUnit.vector(t,"p");
         n.placing=t.getBoolean("placing");n.placed=t.getBoolean("placed");n.disabled=t.getBoolean("disabled");n.nextPatrol=t.getLong("patrol");n.recoverAt=t.getLong("recovery");n.battleStart=t.getLong("battle");n.lastCombat=t.getLong("combat");n.nextReinforcement=t.getLong("nextReinforcement");n.cooldownUntil=t.getLong("cooldown");n.reinforcementBudget=t.getInt("budget");n.dispatched=t.getInt("dispatched");if(t.hasUUID("transit"))n.inTransit=t.getUUID("transit");n.diagnostic=t.getString("diagnostic");
         n.type=t.contains("type")?t.getString("type"):"PAC";n.zone=t.contains("zone")&&t.getInt("zone")!=-1?t.getInt("zone"):n.id/3;n.nextRestock=t.getLong("restock");if(t.hasUUID("strikeHostile"))n.strikeHostile=t.getUUID("strikeHostile");if(t.contains("spx"))n.strikePos=CampaignUnit.vector(t,"sp");n.strikeSeen=t.contains("strikeSeen")?t.getLong("strikeSeen"):-1;
-        for(Tag a:t.getList("blocks",Tag.TAG_COMPOUND)){CompoundTag b=(CompoundTag)a;n.blocks.put(BlockPos.of(b.getLong("p")),b.getUUID("u"));}if(n.id<0||n.id>=12||n.faction<0||n.faction>=4||n.reserve<0||n.dispatched<0||n.dispatched>2||n.reinforcementBudget < -1||n.reinforcementBudget>2||!Double.isFinite(n.pos.lengthSqr())||!validType(n.type)||n.zone<0||n.zone>=4||!Double.isFinite(n.strikePos.lengthSqr()))throw new IllegalArgumentException("Invalid campaign node");return n;}
+        for(Tag a:t.getList("blocks",Tag.TAG_COMPOUND)){CompoundTag b=(CompoundTag)a;n.blocks.put(BlockPos.of(b.getLong("p")),b.getUUID("u"));}if(n.id<0||n.id>=16||n.faction<0||n.faction>=4||n.reserve<0||n.dispatched<0||n.dispatched>2||n.reinforcementBudget < -1||n.reinforcementBudget>2||!Double.isFinite(n.pos.lengthSqr())||!validType(n.type)||n.zone<0||n.zone>=4||!Double.isFinite(n.strikePos.lengthSqr()))throw new IllegalArgumentException("Invalid campaign node");return n;}
 }

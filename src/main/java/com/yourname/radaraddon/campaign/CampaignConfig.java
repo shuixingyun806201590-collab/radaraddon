@@ -14,6 +14,10 @@ public final class CampaignConfig {
         Map.entry("reinforcement_cooldown",1800d), Map.entry("recovery",3600d),
         // 单个部件（发射架/岸舰车/指挥所/补给站）被毁后多久补一个新的；只在节点未开战、玩家都在布置距离外时补（用户 10-20）。
         Map.entry("component_recovery",900d),
+        // 据点（用户 10-20）：坚守多久占领、轰炸机波次间隔、无人坚守多久放弃、坚守半径、每颗命中炸弹扣的进度比例、每波轰炸机数；
+        // 占领后敌方建工兵补给点的延迟、出动工兵夺回的间隔。快速测试用 /campaign capture start|fast。
+        Map.entry("capture_hold",7200d),Map.entry("capture_wave",900d),Map.entry("capture_abandon",900d),Map.entry("capture_radius",300d),
+        Map.entry("capture_penalty",.03d),Map.entry("capture_bombers",2d),Map.entry("depot_delay",600d),Map.entry("retake_gap",1800d),
         Map.entry("lost_contact",300d), Map.entry("reserve",4d),
         Map.entry("fighter_cheques",180d),Map.entry("fighter_rp",10d),
         Map.entry("bomber_cheques",250d),Map.entry("bomber_rp",15d),
@@ -54,13 +58,14 @@ public final class CampaignConfig {
     /** 1 = 10-19 迁移（1800/2400）已做过；之后管理员显式设的 3000/3600 不再被改回。 */
     static final int CFG_VER=1;
     /** 以秒计的间隔：0 或小于 1 秒会让 ticks() 变 0（每 tick 丢目标/立刻清理）。 */
-    static final java.util.Set<String> SECONDS=java.util.Set.of("patrol_min","patrol_max","reinforcement_delay","reinforcement_gap","reinforcement_cooldown","recovery","component_recovery","lost_contact","virtualize_delay","spawn_gap","prune_delay","battle_reload");
+    static final java.util.Set<String> SECONDS=java.util.Set.of("patrol_min","patrol_max","reinforcement_delay","reinforcement_gap","reinforcement_cooldown","recovery","component_recovery","capture_hold","capture_wave","capture_abandon","depot_delay","retake_gap","lost_contact","virtualize_delay","spawn_gap","prune_delay","battle_reload");
     private static boolean validValue(String key,double value){
         if(!DEFAULTS.containsKey(key)||!Double.isFinite(value)||value<0||value>72000)return false;
         if(SECONDS.contains(key)&&value<(key.equals("lost_contact")?5:1))return false;
         boolean weight=key.matches("(patrol|reinforcement)_(zero|one|two|three)|node_(pac|radar|strike|coastal)|engage_creative");
         if(value==0&&!weight&&!key.equals("reserve")&&!key.equals("strike_restock")&&!key.endsWith("_rp")&&!key.endsWith("_cheques"))return false;
-        if((weight||key.equals("live_limit")||key.equals("reserve")||key.equals("patrol_groups")||key.endsWith("_cap"))&&value!=Math.floor(value))return false;
+        if((weight||key.equals("live_limit")||key.equals("reserve")||key.equals("patrol_groups")||key.endsWith("_cap")||key.equals("capture_bombers"))&&value!=Math.floor(value))return false;
+        if(key.equals("capture_penalty")&&value>1||key.equals("capture_bombers")&&value>8)return false;
         return !(key.equals("live_limit")&&value>24||key.equals("reserve")&&value>128||key.equals("patrol_groups")&&value>8||key.endsWith("_cap")&&value>8);
     }
     public int patrolSize(java.util.Random random){return weighted(random,"patrol_one","patrol_two","patrol_three")+1;}

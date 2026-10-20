@@ -98,6 +98,7 @@ public final class CampaignRaids {
         BlockPos column=BlockPos.containing(u.pos.x,0,u.pos.z);if(!l.hasChunkAt(column))return;
         int y=l.getHeight(Heightmap.Types.MOTION_BLOCKING,column.getX(),column.getZ());
         l.explode(null,column.getX()+.5,y+.5,column.getZ()+.5,BOMB_POWER,Level.ExplosionInteraction.TNT);
+        CampaignFront.bombed(l,d,u,new Vec3(column.getX()+.5,y,column.getZ()+.5)); // a bomb on a held site sets the hold back
         u.ammo--;if(u.ammo<=0)u.task="RETURN";d.setDirty();
     }
 

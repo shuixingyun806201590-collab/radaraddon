@@ -17,7 +17,7 @@ public final class CampaignClient {
     private CampaignClient(){}
     public static void accept(CampaignSnapshotPacket p){
         var mc=Minecraft.getInstance();if(mc.level==null)return;CompoundTag n=p.data().copy();
-        if(n.getBoolean("cleared")){state=new CompoundTag();received=0;CampaignVisuals.clear();return;}if(n.getList("contacts",10).size()>256||n.getList("visible",10).size()>48||n.getList("regions",10).size()>4||n.getList("shots",10).size()>64||n.getList("nodes",10).size()>12||n.getList("admin",10).size()>256)return;
+        if(n.getBoolean("cleared")){state=new CompoundTag();received=0;CampaignVisuals.clear();return;}if(n.getList("contacts",10).size()>256||n.getList("visible",10).size()>48||n.getList("regions",10).size()>4||n.getList("shots",10).size()>64||n.getList("nodes",10).size()>16||n.getList("sites",10).size()>64||n.getList("admin",10).size()>256)return;
         if(!n.getString("dimension").equals(mc.level.dimension().location().toString()))return;
         if(state.getString("dimension").equals(n.getString("dimension"))&&n.getLong("clock")<state.getLong("clock"))return;
         // A delta only applies on top of the full snapshot it was diffed against; after a dropped packet wait for the next full one (server resets on dimension change/respawn).
@@ -28,7 +28,7 @@ public final class CampaignClient {
             for(Tag a:n.getList("contacts",10)){CompoundTag c=(CompoundTag)a;merged.put(c.getLong("id"),c);}
             ListTag contacts=new ListTag();merged.values().stream().limit(256).forEach(c->contacts.add(c.copy()));n.put("contacts",contacts);
         }
-        if(!n.contains("regions"))n.put("regions",state.getList("regions",10).copy());state=n;received=mc.level.getGameTime();if(p.open())mc.setScreen(new CampaignMapScreen());
+        if(!n.contains("regions"))n.put("regions",state.getList("regions",10).copy());CampaignFrontHud.onSnapshot(state,n);state=n;received=mc.level.getGameTime();if(p.open())mc.setScreen(new CampaignMapScreen());
     }
     @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut e){state=new CompoundTag();received=0;CampaignVisuals.clear();}
     public static boolean available(){return !state.getList("regions",10).isEmpty();}
@@ -40,8 +40,11 @@ public final class CampaignClient {
     public static void paint(GuiGraphics g,int w,int h,double camX,double camZ,double scale,double div){
         var mc=Minecraft.getInstance();if(mc.level==null||!state.getString("dimension").equals(mc.level.dimension().location().toString()))return;
         List<CampaignRegion> zones=new ArrayList<>();
+        long now=state.getLong("clock")+(mc.level.getGameTime()-received);
         for(Tag tag:state.getList("regions",10)){
-            CampaignRegion r=CampaignRegion.load((CompoundTag)tag);zones.add(r);double[] xs=new double[12],ys=new double[12];
+            CampaignRegion r=CampaignRegion.load((CompoundTag)tag);zones.add(r);
+            // 据点挖出的洞按半径动画（收缩 / 恢复），和服务器的 CampaignRegion.holes 同一份数据。
+            for(Tag st:state.getList("sites",10)){CompoundTag s=(CompoundTag)st;if(s.getInt("zone")==r.id){double rad=siteRadius(s,now);if(rad>1)r.exclusions.add(new net.minecraft.world.phys.Vec3(s.getDouble("x"),rad,s.getDouble("z")));}}double[] xs=new double[12],ys=new double[12];
             for(int i=0;i<12;i++){xs[i]=w*.5+(r.x[i]/div-camX)*scale;ys[i]=h*.5+(r.z[i]/div-camZ)*scale;}
             for(int y=0;y<h;y+=2){List<Double> intersections=new ArrayList<>();for(int i=0,j=11;i<12;j=i++)if((ys[i]>y)!=(ys[j]>y))intersections.add(xs[i]+(y-ys[i])*(xs[j]-xs[i])/(ys[j]-ys[i]));Collections.sort(intersections);
                 for(int i=0;i+1<intersections.size();i+=2){int left=Math.max(0,(int)Math.floor(intersections.get(i))),right=Math.min(w,(int)Math.ceil(intersections.get(i+1)));if(right>left)fillRegion(g,r,left,right,y,h,w,camX,camZ,scale,div);}}
@@ -63,8 +66,21 @@ public final class CampaignClient {
             String type=n.getString("type");
             if(type.equals("COASTAL")){double[] hex=new double[12];for(int k=0;k<6;k++){double a=Math.PI/3*k;hex[2*k]=x+5*Math.cos(a);hex[2*k+1]=y+5*Math.sin(a);}c.fill(hex,col,.3f);c.stroke(hex,true,1.2,col,1f);c.stroke(new double[]{x-3,y+1.5,x+3,y-1.5},false,1.2,col,1f);}
             else if(type.equals("RADAR")){double[] tri={x,y-5.5,x+5,y+4,x-5,y+4};c.fill(tri,col,.3f);c.stroke(tri,true,1.2,col,1f);c.fill(new double[]{x-1,y,x+1,y,x+1,y+2,x-1,y+2},col,1f);}
+            else if(type.equals("DEPOT")){double[] oct=new double[16];for(int k=0;k<8;k++){double a=Math.PI/4*k+Math.PI/8;oct[2*k]=x+5.2*Math.cos(a);oct[2*k+1]=y+5.2*Math.sin(a);}c.fill(oct,col,.3f);c.stroke(oct,true,1.2,col,1f);
+                c.stroke(new double[]{x-3,y,x+3,y},false,1.4,col,1f);c.stroke(new double[]{x,y-3,x,y+3},false,1.4,col,1f);} // engineer depot: octagon with a plus
             else if(type.equals("STRIKE")){double[] sq={x-4.5,y-4.5,x+4.5,y-4.5,x+4.5,y+4.5,x-4.5,y+4.5};c.fill(sq,col,.25f);c.stroke(sq,true,1.2,col,1f);c.stroke(new double[]{x-3,y-3,x+3,y+3},false,1.2,col,1f);c.stroke(new double[]{x+3,y-3,x-3,y+3},false,1.2,col,1f);}
             else{double[] dia={x,y-5,x+5,y,x,y+5,x-5,y};c.fill(dia,col,.3f);c.stroke(dia,true,1.2,col,1f);c.fill(new double[]{x-1,y-1,x+1,y-1,x+1,y+1,x-1,y+1},col,1f);}
+        }
+        for(Tag tag:state.getList("sites",10)){
+            CompoundTag s=(CompoundTag)tag;double wx=s.getDouble("x"),wz=s.getDouble("z"),x=w*.5+(wx/div-camX)*scale,y=h*.5+(wz/div-camZ)*scale;
+            double rad=siteRadius(s,now);int st=s.getInt("state");int col=st==0?0xFFC94A:st==1?0x58B7FF:0x8A8F96;
+            if(rad>1)c.bigRing(x,y,rad/div*scale,1.2,col,st==2?.4f:.8f);
+            if(x<-10||x>w+10||y<-10||y>h+10)continue;
+            // Flag on a pole; a contested site carries its hold progress as an arc, an incoming engineer blinks red.
+            c.stroke(new double[]{x-3,y+6,x-3,y-7},false,1.4,col,1f);double[] flag={x-3,y-7,x+5,y-4.5,x-3,y-2};c.fill(flag,col,.85f);
+            if(st==0){double f=Math.min(1,s.getLong("hold")/(double)Math.max(1,s.getLong("need")));int segs=Math.max(2,(int)(f*24));double[] arc=new double[(segs+1)*2];
+                for(int i=0;i<=segs;i++){double a=-Math.PI/2+f*2*Math.PI*i/segs;arc[2*i]=x+9*Math.cos(a);arc[2*i+1]=y+9*Math.sin(a);}c.ring(x,y,9,.8,.35f);c.stroke(arc,false,2,col,1f);}
+            if(st==1&&s.getBoolean("engineer")&&(mc.level.getGameTime()/8)%2==0)c.bigRing(x,y,11,1.6,0xFF4A3A,1f);
         }
         long clock=state.getLong("clock")+(mc.level.getGameTime()-received);
         boolean admin=state.contains("admin");
@@ -92,5 +108,7 @@ public final class CampaignClient {
         for(var gap:gaps){int a=Math.max(left,(int)Math.floor(gap[0])),b=Math.min(right,(int)Math.ceil(gap[1]));if(b<=cursor||a>=right)continue;if(a>cursor)g.fill(cursor,y,a,Math.min(h,y+2),0x30000000|r.color);cursor=Math.max(cursor,b);}
         if(cursor<right)g.fill(cursor,y,right,Math.min(h,y+2),0x30000000|r.color);
     }
-    private static String name(String s){return switch(s){case "FIGHTER"->"战斗机";case "HELI"->"直升机";case "BOMBER"->"轰炸机";case "SHIP"->"导弹舰";case "RADAR"->"雷达";case "PAC2","PAC3"->s;case "COMMAND"->"指挥节点";case "ASM"->"岸舰导弹";case "SUPPLY"->"补给";default->"未知目标";};}
+    private static String name(String s){return switch(s){case "FIGHTER"->"战斗机";case "HELI"->"直升机";case "BOMBER"->"轰炸机";case "SHIP"->"导弹舰";case "RADAR"->"雷达";case "PAC2","PAC3"->s;case "COMMAND"->"指挥节点";case "ASM"->"岸舰导弹";case "SUPPLY"->"补给";case "ENGINEER"->"工兵";default->"未知目标";};}
+    /** 据点洞的当前半径（客户端插值，和 CampaignSite.radiusAt 同一条缓动）。 */
+    public static double siteRadius(CompoundTag s,long clock){double t=Math.max(0,Math.min(1,(clock-s.getLong("changed"))/(double)CampaignSite.ANIM_TICKS));t=t*t*(3-2*t);return s.getDouble("r0")+(s.getDouble("r")-s.getDouble("r0"))*t;}
 }

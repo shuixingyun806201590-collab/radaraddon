@@ -4,7 +4,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.network.*;
 import net.minecraftforge.network.simple.SimpleChannel;
 public final class CampaignNetwork {
-    private static final String VERSION="6"; // 6: threat mask is a short (HEL = bit 8)
+    private static final String VERSION="7"; // 7: snapshot "sites" (strongholds) and DEPOT nodes
     private static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(new ResourceLocation("radaraddon","campaign"),()->VERSION,VERSION::equals,VERSION::equals);
     private CampaignNetwork(){}
     public static void init(){CHANNEL.registerMessage(0,CampaignSnapshotPacket.class,CampaignSnapshotPacket::encode,CampaignSnapshotPacket::decode,CampaignSnapshotPacket::handle,java.util.Optional.of(NetworkDirection.PLAY_TO_CLIENT));
