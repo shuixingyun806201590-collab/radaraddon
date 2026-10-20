@@ -1,6 +1,5 @@
 package com.yourname.radaraddon.campaign;
 
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
@@ -37,8 +36,7 @@ public final class CampaignIntruders {
         u.group=(int)d.nextId;u.battleNode=n.id;u.reinforcement=true;u.task="ENGAGE";u.hostile=p.getUUID();u.lastKnown=at;u.lastSeen=d.clock;u.trackSeen=d.clock;
         Vec3 dir=new Vec3(at.x-n.pos.x,0,at.z-n.pos.z);u.vel=(dir.lengthSqr()<1?new Vec3(0,0,1):dir.normalize()).scale(u.kind.speed);
         NEXT.put(n.id,d.clock+d.config.ticks("intruder_cooldown"));d.setDirty();
-        // The player is told: a gunship coming for someone on foot must not arrive unannounced.
-        p.displayClientMessage(Component.literal("§c敌方节点发现了你，武装直升机正起飞拦截！"),true);
+        // No action-bar text (user 10-20): the threat HUD's HEL warning announces the gunship while it engages.
         com.yourname.radaraddon.RadarAddonMod.LOGGER.info("Campaign node {} launched helicopter {} at intruder {}",n.id,u.contact,p.getGameProfile().getName());
         return u;
     }
