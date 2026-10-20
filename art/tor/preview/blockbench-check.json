@@ -1,0 +1,23 @@
+{
+  "report": {
+    "format": "free",
+    "elements": 61,
+    "groups": 22,
+    "animations": [
+      "radar_scan",
+      "turret_traverse",
+      "tracking_elevation",
+      "launch_1",
+      "launch_2",
+      "launch_3",
+      "launch_4",
+      "launch_5",
+      "launch_6",
+      "launch_7",
+      "launch_8",
+      "bay_inspection"
+    ],
+    "textures": 1
+  },
+  "errors": []
+}

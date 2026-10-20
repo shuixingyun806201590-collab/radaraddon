@@ -1,0 +1,92 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>三车击毁模型 · radaraddon</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#252d30;color:#e3e7db;font:14px system-ui}canvas{display:block}aside{position:absolute;left:22px;top:22px;width:270px;padding:22px;background:#151e21ef;border:1px solid #677065;border-radius:9px}h1{font-size:26px;margin:10px 0 4px}small{font-size:10px;letter-spacing:2px;color:#c2a480}p{font-size:12px;line-height:1.8;color:#bcc3bb}label{display:block;margin:15px 0 7px}select,button{font:inherit;background:#38473d;color:#eef0e5;border:1px solid #77806d;border-radius:4px;padding:8px;cursor:pointer}select{width:100%}.row{display:flex;gap:6px;margin:8px 0}.row button{flex:1}input[type=range]{width:100%;accent-color:#d3a461}footer{position:absolute;bottom:18px;left:24px;font-size:11px;color:#a8b2aa}#phase{position:absolute;top:24px;right:24px;padding:11px 16px;border:1px solid #748074;border-radius:5px;background:#172220dd;letter-spacing:1px}#detail{min-height:65px}a{color:#d5c59c}
+</style>
+<aside><small>RADARADDON / WRECK WORKSHOP</small><h1>击毁与殉爆</h1><p>独立残骸 · 原作像素材质</p>
+<label>车辆</label><select id="vehicle"><option value="t72">T-72M1</option><option value="tor">道尔 9K330</option><option value="gepard">猎豹防空车</option></select>
+<label>展示状态</label><select id="mode"><option value="cookoff">殉爆过程</option><option value="wreck">静态残骸</option><option value="intact">完好对照</option></select>
+<div class="row"><button id="play">暂停</button><button id="restart">重播</button></div>
+<label id="time">0.00 s</label><input id="scrub" type="range" min="0" max="65" step=".01" value="0">
+<div class="row"><button data-time="2.2">抛起</button><button data-time="6">落地</button><button data-time="22">余烬</button></div>
+<label>观察</label><div class="row"><button data-view="hero">整体</button><button data-view="top">上方</button><button data-view="close">近看</button></div>
+<p><label><input id="fx" type="checkbox" checked> 面包药架粒子</label><label><input id="sound" type="checkbox"> 播放原音效</label></p>
+<p id="detail"></p><p id="status">载入中…</p><p>殉爆粒子和声音来自本 mod 的面包药架流程。网页展示已接入原资源；游戏死亡事件尚未接入。</p></aside>
+<div id="phase">准备</div><footer>美术与动画预览 · 无游戏伤害计算 · 履带静止</footer>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script><script type="module">
+import * as T from 'three';import{GLTFLoader}from'./vendor/GLTFLoader.js';import{OrbitControls}from'./vendor/OrbitControls.js';
+const scene=new T.Scene();scene.background=new T.Color('#293438');
+const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setSize(innerWidth,innerHeight);renderer.setViewport(310,0,innerWidth-310,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.32;document.body.appendChild(renderer.domElement);
+const camera=new T.PerspectiveCamera(40,(innerWidth-310)/innerHeight,.1,120),controls=new OrbitControls(camera,renderer.domElement);
+controls.minDistance=3;controls.maxDistance=45;
+scene.add(new T.HemisphereLight(0xe1e7f0,0x655d48,2.6));
+const sun=new T.DirectionalLight(0xffe9cf,3.5);sun.position.set(9,15,7);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-18,right:18,top:18,bottom:-18,near:1,far:50});sun.shadow.normalBias=.025;scene.add(sun);
+const fill=new T.DirectionalLight(0xb1ccdb,1.7);fill.position.set(-8,8,-8);scene.add(fill);
+const floor=new T.Mesh(new T.PlaneGeometry(100,100),new T.MeshStandardMaterial({color:0x51594c,roughness:1}));floor.rotation.x=-Math.PI/2;floor.position.y=-.015;floor.receiveShadow=true;scene.add(floor);
+const grid=new T.GridHelper(60,60,0x7b8068,0x66715f);grid.material.transparent=true;grid.material.opacity=.21;scene.add(grid);
+const blastLight=new T.PointLight(0xffad47,0,14,2);blastLight.position.set(0,2,0);scene.add(blastLight);
+const $=s=>document.querySelector(s),q=new URLSearchParams(location.search);
+let vehicle=q.get('vehicle')||'t72',mode=q.get('mode')||'cookoff',time=0,playing=mode==='cookoff',generation=0,current=[],mixer,action,model,intactModel,fxOrigin=new T.Vector3(0,1.5,0),viewName='hero';
+const textures={},audio={},loader=new GLTFLoader(),textureLoader=new T.TextureLoader();
+const fxManifest=await(await fetch('../fx/manifest.json')).json();
+await Promise.all(Object.entries(fxManifest.sequences).map(async([key,files])=>{textures[key]=await Promise.all(files.map(async f=>{const t=await textureLoader.loadAsync('../fx/'+f);t.magFilter=t.minFilter=T.NearestFilter;t.colorSpace=T.SRGBColorSpace;return t}))}));
+for(const[k,f]of Object.entries(fxManifest.audio)){audio[k]=new Audio('../fx/'+f);audio[k].preload='auto';audio[k].volume=k==='explode_far_sound3'?.18:.32}
+const sprites=[];for(let i=0;i<112;i++){const s=new T.Sprite(new T.SpriteMaterial({transparent:true,depthWrite:false,toneMapped:false}));s.visible=false;scene.add(s);sprites.push(s)}
+function hash(x){return (Math.sin(x*127.1+311.7)*43758.5453)%1+.5}
+function rand(x){return Math.abs(hash(x))%1}
+function setView(name){viewName=name;const isT=vehicle==='t72',target=isT&&mode!=='intact'?[1.7,1.6,-.3]:[0,1.5,0];
+ const poses={hero:isT&&mode==='cookoff'?[15,10,17]:[12,8,13],top:[.01,20,.3],close:[-7,6,8]};
+ camera.position.fromArray(poses[name]||poses.hero);controls.target.fromArray(target);controls.update()}
+function stopSound(){for(const a of Object.values(audio)){a.pause();a.currentTime=0}}
+async function select(v,m){
+ const token=++generation;window.ready=false;playing=false;stopSound();vehicle=v;mode=m;$('#vehicle').value=v;$('#mode').value=m;$('#status').textContent='载入中…';
+ const url=m==='intact'?'../intact/'+v+'.glb':'../models/'+(v==='t72'&&m==='cookoff'?'t72_cookoff':v+'_wreck')+'/model.glb';
+ const [g,healthy]=await Promise.all([loader.loadAsync(url+'?rev=wreck1'),m==='cookoff'?loader.loadAsync('../intact/'+v+'.glb'):Promise.resolve(null)]);
+ if(token!==generation)return;
+ current.forEach(o=>{scene.remove(o);o.traverse(n=>{if(n.isMesh){n.geometry.dispose();(Array.isArray(n.material)?n.material:[n.material]).forEach(m=>m.dispose())}})});current=[];
+ model=g.scene;intactModel=healthy?.scene;for(const o of [model,intactModel].filter(Boolean)){scene.add(o);current.push(o);o.traverse(n=>{if(n.isMesh){n.castShadow=true;n.receiveShadow=true}})}
+ mixer=new T.AnimationMixer(model);action=null;if(g.animations.length&&m==='cookoff'){action=mixer.clipAction(g.animations[0]);action.setLoop(T.LoopOnce,1);action.clampWhenFinished=true;action.play()}
+ fxOrigin.set(0,v==='tor'?2.8:v==='gepard'?2:1.45,0);blastLight.position.copy(fxOrigin);
+ $('#detail').textContent={t72:'座圈撕开、焦黑内舱；炮塔抛起翻转，触地弹跳后保留。',tor:'弹舱掀开、空筒烧蚀；搜索雷达折倒，舱侧变形。',gepard:'雷达塌落，炮臂歪斜；左炮管折弯断裂，侧裙与机舱烧损。'}[v];
+ setView(viewName);setTime(0);playing=m==='cookoff';$('#play').textContent=playing?'暂停':'播放';$('#status').textContent='拖动旋转，滚轮缩放；可暂停并拖动时间。';window.ready=true;Object.assign(window,{model,intactModel,mixer,action});
+}
+function drawFX(t){
+ for(const s of sprites)s.visible=false;blastLight.intensity=0;
+ if(mode!=='cookoff'||!$('#fx').checked||t<.8)return;let used=0;
+ const elapsed=t-.8;
+ const phases=[{start:0,end:15,interval:.1,life:1.35,count:4,kinds:['red','orange','yellow','black'],flame:true},
+ {start:15,end:45,interval:.3,life:3.2,count:2,kinds:['redsmall','orangesmall','yellowsmall'],flame:false},
+ {start:15,end:60,interval:.75,life:3.2,count:2,kinds:['gray','blacksmall'],flame:false}];
+ for(const phase of phases){
+ const {start,end,interval,life,count,kinds,flame:main}=phase;
+ const first=Math.max(0,Math.ceil((elapsed-life-start)/interval)),last=Math.min(Math.ceil((end-start)/interval)-1,Math.floor((elapsed-start)/interval));
+ for(let k=first;k<=last;k++)for(let j=0;j<count;j++){
+   if(used>=sprites.length)break;const age=elapsed-(start+k*interval);if(age<0||age>life)continue;
+   const key='shellrackexplodepraticle'+kinds[(k+j)%kinds.length],maps=textures[key],s=sprites[used++],seed=k*17+j*3+start*123;
+   const a=rand(seed)*Math.PI*2,r=Math.sqrt(rand(seed+1))*(main?.65:1.05);
+   s.position.copy(fxOrigin).add(new T.Vector3(Math.cos(a)*r+age*(rand(seed+2)-.5)*.35,age*(main?2.7:1.1)+age*age*.35,Math.sin(a)*r+age*(rand(seed+3)-.5)*.35));
+   s.material.map=maps[Math.floor(age*20/(main?5:10))%maps.length];s.material.opacity=Math.min(1,age/.10)*Math.pow(Math.max(0,1-age/life),.7)*(main?.90:.6);
+   s.scale.setScalar((main?.65:.45)+age*(main?.75:.55));s.material.rotation=rand(seed+9)*.4;s.visible=true;
+ }
+ }
+ const pulse=elapsed%5;if(elapsed<10.35&&pulse<.35)blastLight.intensity=70*(1-pulse/.35);
+}
+function setTime(t){
+ time=Math.max(0,Math.min(65,t));if(action){action.paused=false;action.time=Math.min(8,time);mixer.update(0);action.paused=true}
+ if(model)model.visible=mode!=='cookoff'||time>=.8;if(intactModel)intactModel.visible=time<.8;
+ model?.updateMatrixWorld(true);drawFX(time);$('#scrub').value=time;$('#time').textContent=time.toFixed(2)+' s';
+ $('#phase').textContent=mode==='intact'?'完好对照':mode==='wreck'?'静态残骸':time<.8?'击毁前':vehicle==='t72'&&time<3.6?'殉爆 · 炮塔抛起':vehicle==='t72'&&time<5.3?'触地 · 弹跳停稳':time<15.8?'药架连爆':time<45.8?'余烬燃烧':time<60.8?'残烟消散':'残骸保留';
+}
+const events=[...fxManifest.source_schedule_seconds.blast.flatMap(t=>[[t+.8,'missile_explode'],[t+.8,'explode_far_sound3']]),...fxManifest.source_schedule_seconds.rack_sound.map(t=>[t+.8,'shell_rack_explode'])];
+function tickSound(old,t){if(!$('#sound').checked||mode!=='cookoff')return;for(const[at,key]of events)if(old<at&&t>=at){audio[key].currentTime=0;audio[key].play().catch(()=>{})}}
+$('#vehicle').onchange=()=>select($('#vehicle').value,mode);$('#mode').onchange=()=>select(vehicle,$('#mode').value);
+$('#play').onclick=()=>{playing=!playing;$('#play').textContent=playing?'暂停':'播放';if(!playing)stopSound()};
+$('#restart').onclick=()=>{stopSound();setTime(0);playing=true;$('#play').textContent='暂停'};
+$('#scrub').oninput=()=>{playing=false;stopSound();setTime(Number($('#scrub').value));$('#play').textContent='播放'};
+$('#fx').onchange=()=>setTime(time);$('#sound').onchange=()=>{if(!$('#sound').checked)stopSound()};
+document.querySelectorAll('[data-time]').forEach(b=>b.onclick=()=>{playing=false;stopSound();setTime(Number(b.dataset.time));$('#play').textContent='播放'});
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>setView(b.dataset.view));
+const clock=new T.Clock();function draw(){requestAnimationFrame(draw);const dt=Math.min(clock.getDelta(),.08);if(playing&&window.ready){const old=time;setTime(time+dt);tickSound(old,time);if(time>=65)playing=false}controls.update();renderer.render(scene,camera)}draw();
+onresize=()=>{renderer.setSize(innerWidth,innerHeight);renderer.setViewport(310,0,innerWidth-310,innerHeight);camera.aspect=(innerWidth-310)/innerHeight;camera.updateProjectionMatrix()};
+Object.assign(window,{T,scene,camera,controls,select,setTime,setView,sprites,stop:()=>{playing=false;stopSound();$('#play').textContent='播放'}});
+await select(vehicle,mode);if(q.has('t')){playing=false;setTime(Number(q.get('t')))}if(q.has('view'))setView(q.get('view'));if(q.get('autoplay')==='0')playing=false;
+</script></html>

@@ -1,0 +1,7 @@
+{
+  "max_tangent_error_degrees": 0.003326819478119755,
+  "turn_starts_after_tail_clears_roof": true,
+  "source_png_byte_matches": 171,
+  "no_mesh_exhaust": true,
+  "finite_geometry": true
+}

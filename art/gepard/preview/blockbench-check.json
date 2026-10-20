@@ -1,0 +1,17 @@
+{
+  "report": {
+    "format": "free",
+    "elements": 121,
+    "groups": 48,
+    "animations": [
+      "radar_scan",
+      "turret_traverse",
+      "gun_elevation",
+      "tracking_radar",
+      "radar_fold",
+      "fire_burst"
+    ],
+    "textures": 1
+  },
+  "errors": []
+}

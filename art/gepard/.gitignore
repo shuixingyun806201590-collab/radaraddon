@@ -1,0 +1,8 @@
+/reference/
+/preview/vendor/
+/preview/*.cjs
+/preview/*.log
+/export_head.txt
+/export_tail.txt
+/*.zip
+/__pycache__/

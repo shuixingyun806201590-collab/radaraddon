@@ -1,0 +1,43 @@
+{
+  "finite_geometry": true,
+  "valid_mesh_faces_and_uvs": true,
+  "all_eight_launches_isolated": true,
+  "eight_open_tubes_reach_bottom": true,
+  "chassis_tracks_static": true,
+  "blockbench_import": {
+    "format": "free",
+    "elements": 61,
+    "groups": 22,
+    "animations": [
+      "radar_scan",
+      "turret_traverse",
+      "tracking_elevation",
+      "launch_1",
+      "launch_2",
+      "launch_3",
+      "launch_4",
+      "launch_5",
+      "launch_6",
+      "launch_7",
+      "launch_8",
+      "bay_inspection"
+    ],
+    "textures": 1
+  },
+  "game_runtime": "NOT_RUN",
+  "cover_layout": "two large panels, four cells per panel",
+  "launch": {
+    "max_tangent_error_degrees": 0.003326819478119755,
+    "turn_starts_after_tail_clears_roof": true,
+    "source_png_byte_matches": 171,
+    "no_mesh_exhaust": true,
+    "finite_geometry": true
+  },
+  "particle_preview": {
+    "visible_particles": 211,
+    "deterministic_scrub": true,
+    "fade_out": true,
+    "reset_clears": true,
+    "texture_count": 171
+  }
+}

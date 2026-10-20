@@ -1,0 +1,14 @@
+{
+  "report": {
+    "poses": 243,
+    "maxRecoil": 0.24727627611524358,
+    "flashVisible": true,
+    "reset": true,
+    "clips": [
+      "turret_traverse",
+      "gun_elevation",
+      "fire"
+    ]
+  },
+  "errors": []
+}

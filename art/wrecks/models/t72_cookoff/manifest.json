@@ -1,0 +1,10 @@
+{
+  "name": "t72_cookoff",
+  "triangles": 18598,
+  "meshes": 16,
+  "groups": 2,
+  "animations": [
+    "cookoff"
+  ],
+  "finite": true
+}

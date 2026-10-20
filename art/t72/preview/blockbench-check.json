@@ -1,0 +1,14 @@
+{
+  "report": {
+    "format": "free",
+    "elements": 32,
+    "groups": 9,
+    "animations": [
+      "turret_traverse",
+      "gun_elevation",
+      "fire"
+    ],
+    "textures": 1
+  },
+  "errors": []
+}

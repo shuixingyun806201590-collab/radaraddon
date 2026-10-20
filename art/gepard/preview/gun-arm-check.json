@@ -1,0 +1,10 @@
+{
+  "mirrorMismatch": 0,
+  "uniqueArmVertices": 818,
+  "pivotError": 0,
+  "recoilRadialError": 0,
+  "maxRecoil": 0.09499997935117618,
+  "minimumGunY": 1.8659991209581497,
+  "muzzleRecess": 0.3899999999999997,
+  "sampledPoses": 243
+}

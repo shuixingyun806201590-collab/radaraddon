@@ -1,0 +1,48 @@
+{
+  "scope": "Art-only; not integrated or tested in Minecraft",
+  "finite_geometry_animation": true,
+  "valid_bb_faces_and_uv": true,
+  "browser": {
+    "report": {
+      "poses": 243,
+      "maxRecoil": 0.24727627611524358,
+      "flashVisible": true,
+      "reset": true,
+      "clips": [
+        "turret_traverse",
+        "gun_elevation",
+        "fire"
+      ]
+    },
+    "errors": []
+  },
+  "blockbench": {
+    "report": {
+      "format": "free",
+      "elements": 32,
+      "groups": 9,
+      "animations": [
+        "turret_traverse",
+        "gun_elevation",
+        "fire"
+      ],
+      "textures": 1
+    },
+    "errors": []
+  },
+  "existing_mod_particles_byte_identical": {
+    "autocannontrailsmoke_1.png": true,
+    "autocannontrailsmoke_2.png": true,
+    "autocannontrailsmoke_3.png": true,
+    "autocannontrailsmoke_4.png": true,
+    "mortarfire_1.png": true,
+    "mortarfire_2.png": true
+  },
+  "visually_reviewed": [
+    "hero",
+    "side",
+    "rear",
+    "top",
+    "turret"
+  ]
+}

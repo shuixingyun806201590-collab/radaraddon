@@ -21,6 +21,15 @@
 !/tools/
 !/工作经验/
 !/.cursor/
+!/art/
+
+# Original vehicle art deliverables; other local art/reference folders stay local.
+/art/*
+!/art/README.md
+!/art/tor/
+!/art/gepard/
+!/art/t72/
+!/art/wrecks/
 
 /tools/*
 !/tools/ai/

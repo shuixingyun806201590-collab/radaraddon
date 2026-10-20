@@ -1,0 +1,8 @@
+reference/
+preview/vendor/
+*.tmp
+*.zip
+*.log
+__pycache__/
+archive-v1/
+archive-v2/

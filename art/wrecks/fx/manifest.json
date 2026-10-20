@@ -1,0 +1,172 @@
+{
+  "origin": "Existing radaraddon Bread shell-rack port; retained original assets",
+  "runtime_entry": "com.yourname.radaraddon.magazine.ShellRackSpectacle.play(ServerLevel, Vec3, Scale.TINY)",
+  "game_hook_status": "NOT_CONNECTED: original Tor/Gepard/T72 are currently art assets without registered game vehicle/death entry",
+  "behavior_note": "Runtime procedure includes server explosions, living-entity fire and fragment entities. Invoke once server-side; do not also repeat the damage pipeline.",
+  "sequences": {
+    "shellrackexplodepraticlered": [
+      "shellrackexplodepraticlered_1.png",
+      "shellrackexplodepraticlered_2.png",
+      "shellrackexplodepraticlered_3.png",
+      "shellrackexplodepraticlered_4.png",
+      "shellrackexplodepraticlered_5.png",
+      "shellrackexplodepraticlered_6.png"
+    ],
+    "shellrackexplodepraticleorange": [
+      "shellrackexplodepraticleorange_1.png",
+      "shellrackexplodepraticleorange_2.png",
+      "shellrackexplodepraticleorange_3.png",
+      "shellrackexplodepraticleorange_4.png",
+      "shellrackexplodepraticleorange_5.png",
+      "shellrackexplodepraticleorange_6.png"
+    ],
+    "shellrackexplodepraticleyellow": [
+      "shellrackexplodepraticleyellow_1.png",
+      "shellrackexplodepraticleyellow_2.png",
+      "shellrackexplodepraticleyellow_3.png",
+      "shellrackexplodepraticleyellow_4.png",
+      "shellrackexplodepraticleyellow_5.png",
+      "shellrackexplodepraticleyellow_6.png"
+    ],
+    "shellrackexplodepraticleblack": [
+      "shellrackexplodepraticleblack_1.png",
+      "shellrackexplodepraticleblack_2.png",
+      "shellrackexplodepraticleblack_3.png",
+      "shellrackexplodepraticleblack_4.png",
+      "shellrackexplodepraticleblack_5.png",
+      "shellrackexplodepraticleblack_6.png"
+    ],
+    "shellrackexplodepraticleredsmall": [
+      "shellrackexplodepraticleredsmall_1.png",
+      "shellrackexplodepraticleredsmall_2.png",
+      "shellrackexplodepraticleredsmall_3.png",
+      "shellrackexplodepraticleredsmall_4.png",
+      "shellrackexplodepraticleredsmall_5.png",
+      "shellrackexplodepraticleredsmall_6.png"
+    ],
+    "shellrackexplodepraticleorangesmall": [
+      "shellrackexplodepraticleorangesmall_1.png",
+      "shellrackexplodepraticleorangesmall_2.png",
+      "shellrackexplodepraticleorangesmall_3.png",
+      "shellrackexplodepraticleorangesmall_4.png",
+      "shellrackexplodepraticleorangesmall_5.png",
+      "shellrackexplodepraticleorangesmall_6.png"
+    ],
+    "shellrackexplodepraticleyellowsmall": [
+      "shellrackexplodepraticleyellowsmall_1.png",
+      "shellrackexplodepraticleyellowsmall_2.png",
+      "shellrackexplodepraticleyellowsmall_3.png",
+      "shellrackexplodepraticleyellowsmall_4.png",
+      "shellrackexplodepraticleyellowsmall_5.png",
+      "shellrackexplodepraticleyellowsmall_6.png"
+    ],
+    "shellrackexplodepraticlegray": [
+      "shellrackexplodepraticlegray_1.png",
+      "shellrackexplodepraticlegray_2.png",
+      "shellrackexplodepraticlegray_3.png",
+      "shellrackexplodepraticlegray_4.png",
+      "shellrackexplodepraticlegray_5.png",
+      "shellrackexplodepraticlegray_6.png"
+    ],
+    "shellrackexplodepraticleblacksmall": [
+      "shellrackexplodepraticleblacksmall_1.png",
+      "shellrackexplodepraticleblacksmall_2.png",
+      "shellrackexplodepraticleblacksmall_3.png",
+      "shellrackexplodepraticleblacksmall_4.png",
+      "shellrackexplodepraticleblacksmall_5.png",
+      "shellrackexplodepraticleblacksmall_6.png"
+    ]
+  },
+  "audio": {
+    "shell_rack_explode": "shell_rack_explode.ogg",
+    "missile_explode": "missile_explode.ogg",
+    "explode_far_sound3": "explode_far_sound3.ogg"
+  },
+  "audio_origins": {
+    "shell_rack_explode": "D:\\5\\src\\main\\resources\\assets\\radaraddon\\sounds\\xun_bao_yin_xiao_.ogg",
+    "missile_explode": "C:\\Users\\3k9s\\Downloads\\mianbao's modernwarfare-2.6.0-forge-1.20.1 (3).jar!/assets/mianbaos_modernwarfare/sounds/dao_dan_bao_zha_.ogg",
+    "explode_far_sound3": "D:\\5\\src\\main\\resources\\assets\\radaraddon\\sounds\\xin_yuan_chu_bao_zha_.ogg"
+  },
+  "sha256": {
+    "shellrackexplodepraticlered_1.png": "55f1ef47c1c77c4532af5acf5849b8b6d07a6c80a4e33535d257ade3c7a1687e",
+    "shellrackexplodepraticlered_2.png": "13fc425d3e14576afc6bc6b47c975fb1b805c3b21ad5fa0c2ee615c7d49a4d6e",
+    "shellrackexplodepraticlered_3.png": "19e9125a37f3a680f81d65284fa368a333bcb5fb96b4c496bc5a04ce15859d48",
+    "shellrackexplodepraticlered_4.png": "6f8dc0e65cf1ca81c49d89630a74ffc9303a2fc682b7ad0919d394d410d5085d",
+    "shellrackexplodepraticlered_5.png": "0eb19a6296611ea830896df23e95543ee71e4a08729174dabf2cf8ed4793c73f",
+    "shellrackexplodepraticlered_6.png": "fb3593fe1ad69e44fe1c3a7a2912a3cefbb782da6b20c63ee6e5b50d7df728e3",
+    "shellrackexplodepraticleorange_1.png": "ee8aaa9a271e9c4da704b07e08d672dca623ec7afb4e96350f0b648c5c998b36",
+    "shellrackexplodepraticleorange_2.png": "7bdfda41310aa1ad70853e6abacbed26921fa233aa9bfbbf0a7e83cfd4c73e6f",
+    "shellrackexplodepraticleorange_3.png": "3aeda4b3d62249771b5f579996507ddbaa83abb3e719f910b8a62b7f0a4862ed",
+    "shellrackexplodepraticleorange_4.png": "b6820991ede52d8144205e6c10d17c1a5fddd3f0d3a905fc23656b24c5f5ea80",
+    "shellrackexplodepraticleorange_5.png": "6791c4a59912292e65ccddda045613ce01d95d6c9857298d0db50b618e46212d",
+    "shellrackexplodepraticleorange_6.png": "9b9b64b1b396cc64c313acd3ad663f75947cece67a41b95fa5d6455082fb8177",
+    "shellrackexplodepraticleyellow_1.png": "de7d117c24f422bee4f1d9762476ca8b1427c8b5c5e249d61c7365a4f8f6781c",
+    "shellrackexplodepraticleyellow_2.png": "6a52b29b6374103490f22ff61273cbc8f4214d4f2dd468527d39c09bc9010b9b",
+    "shellrackexplodepraticleyellow_3.png": "d712ead3e0df65636ee97123dca2bfd532c0597fe7d2c5217aa86d93ec595911",
+    "shellrackexplodepraticleyellow_4.png": "145ba6e885fbea8deba7dafb5b931ce6196fcdb4076f63df001f11304fca8307",
+    "shellrackexplodepraticleyellow_5.png": "e62fb3673d562edf89349a05547da930eb90ee4b146ff28281f6e649a7f27df5",
+    "shellrackexplodepraticleyellow_6.png": "5fb0db7acb8c7004799d987532c483337c122089dd3fd3720700dfc8393d8bc5",
+    "shellrackexplodepraticleblack_1.png": "2129906290568408b18f1297878dcfb71e656bb65e5c6af774f24565b285364e",
+    "shellrackexplodepraticleblack_2.png": "3868313ad7872636c9f9cf4a5b0ae4b0974d7abba7596a350479b5a944770b78",
+    "shellrackexplodepraticleblack_3.png": "cd0581df109c3d32673e5920b9c4d9b69cd51a0d8b770005f79f3f771e0fbd56",
+    "shellrackexplodepraticleblack_4.png": "760d092f75effb434e3d9b1533d78999729966630acf3d6758efeb29896c6450",
+    "shellrackexplodepraticleblack_5.png": "10837d1f960a2cadf93e8432c5260a4ab7e8a858f804bad8a2607ec0ed33cac4",
+    "shellrackexplodepraticleblack_6.png": "4723df455a4946163e98336fee6fa5d2f649f7beb739e868ed59a39c34a5cddc",
+    "shellrackexplodepraticleredsmall_1.png": "b9c6e418bbab0da23e3f155eec2ed00275cd6a0c4188b8c712481fbbeeca9e28",
+    "shellrackexplodepraticleredsmall_2.png": "64eebbcd83d9ae526a6f3c75c78784f0ad30940d86fb952e5505b4a0c904991a",
+    "shellrackexplodepraticleredsmall_3.png": "e51c246f38cc41da5bcccff0a38bdc99636a971ef0f457202e739685e59a08db",
+    "shellrackexplodepraticleredsmall_4.png": "4e57146fac0a034c005cf5b25fd69326afe2927b6887f47938326cdbfe3667a1",
+    "shellrackexplodepraticleredsmall_5.png": "609e908636630ac8a8a6ca75f35dd10eaf24b873195a7dda41f967adbfca18ef",
+    "shellrackexplodepraticleredsmall_6.png": "e24b4416835a58ca303558935b2d56b21f16775aafe06f5c02021f346799ba79",
+    "shellrackexplodepraticleorangesmall_1.png": "ee8aaa9a271e9c4da704b07e08d672dca623ec7afb4e96350f0b648c5c998b36",
+    "shellrackexplodepraticleorangesmall_2.png": "7bdfda41310aa1ad70853e6abacbed26921fa233aa9bfbbf0a7e83cfd4c73e6f",
+    "shellrackexplodepraticleorangesmall_3.png": "3aeda4b3d62249771b5f579996507ddbaa83abb3e719f910b8a62b7f0a4862ed",
+    "shellrackexplodepraticleorangesmall_4.png": "b6820991ede52d8144205e6c10d17c1a5fddd3f0d3a905fc23656b24c5f5ea80",
+    "shellrackexplodepraticleorangesmall_5.png": "6791c4a59912292e65ccddda045613ce01d95d6c9857298d0db50b618e46212d",
+    "shellrackexplodepraticleorangesmall_6.png": "9b9b64b1b396cc64c313acd3ad663f75947cece67a41b95fa5d6455082fb8177",
+    "shellrackexplodepraticleyellowsmall_1.png": "de7d117c24f422bee4f1d9762476ca8b1427c8b5c5e249d61c7365a4f8f6781c",
+    "shellrackexplodepraticleyellowsmall_2.png": "6a52b29b6374103490f22ff61273cbc8f4214d4f2dd468527d39c09bc9010b9b",
+    "shellrackexplodepraticleyellowsmall_3.png": "d712ead3e0df65636ee97123dca2bfd532c0597fe7d2c5217aa86d93ec595911",
+    "shellrackexplodepraticleyellowsmall_4.png": "94337402ea0df5b808a6dd9d9e94f1678a94f716c2e6f8913c262dacda63bc88",
+    "shellrackexplodepraticleyellowsmall_5.png": "087ae2bff65c8fd5f866195ca9813930702dbe67f8e36addc388253d9f0e0993",
+    "shellrackexplodepraticleyellowsmall_6.png": "65b53f0cecbd283ee880d55886151cb571ca8a0b4c408790ec18cafaec022e7b",
+    "shellrackexplodepraticlegray_1.png": "27be6f226426f8efe9bb604f3114ae19ad40f36851d618fe8825b21e0eb5f559",
+    "shellrackexplodepraticlegray_2.png": "0bee21bfb0e262f80a3fe3938c9bb70e5b73421641978da0c0ffe1d8a6dff235",
+    "shellrackexplodepraticlegray_3.png": "3fb2d1f0b125ced5642f97cecfd2b7ade9ef37f2c064677381aa233a2e2de4c9",
+    "shellrackexplodepraticlegray_4.png": "f8fe458f9b116eb03bb9e9cd4e7222c326ae0bd88d845b0d56597a3d6c4805d9",
+    "shellrackexplodepraticlegray_5.png": "c23636325fa43ba431971de524afdd29d5694fbe55912f6cdbe6103401a591af",
+    "shellrackexplodepraticlegray_6.png": "e246df31a5f8ee74c2f6994c4692b1a696d5cc826b40368ba771c6725664f325",
+    "shellrackexplodepraticleblacksmall_1.png": "2129906290568408b18f1297878dcfb71e656bb65e5c6af774f24565b285364e",
+    "shellrackexplodepraticleblacksmall_2.png": "3868313ad7872636c9f9cf4a5b0ae4b0974d7abba7596a350479b5a944770b78",
+    "shellrackexplodepraticleblacksmall_3.png": "cd0581df109c3d32673e5920b9c4d9b69cd51a0d8b770005f79f3f771e0fbd56",
+    "shellrackexplodepraticleblacksmall_4.png": "760d092f75effb434e3d9b1533d78999729966630acf3d6758efeb29896c6450",
+    "shellrackexplodepraticleblacksmall_5.png": "10837d1f960a2cadf93e8432c5260a4ab7e8a858f804bad8a2607ec0ed33cac4",
+    "shellrackexplodepraticleblacksmall_6.png": "4723df455a4946163e98336fee6fa5d2f649f7beb739e868ed59a39c34a5cddc",
+    "shell_rack_explode.ogg": "7fe6af06e54875b2db4a07008c89eb4bb5468a478162439bd2d2eaa90fd63d8c",
+    "missile_explode.ogg": "799ba8b259dbc6a234df09e01e8da8547ddbb7579dcb01f5d75cf9110412cd3c",
+    "explode_far_sound3.ogg": "b5f52dd9bcfde7a430cb8ae84ecec20e3c74bcff38c676f54547fdf275a72d3b"
+  },
+  "source_schedule_seconds": {
+    "blast": [
+      0,
+      5,
+      10
+    ],
+    "rack_sound": [
+      0,
+      3.75,
+      7.5,
+      11.25
+    ],
+    "flame_interval": 0.1,
+    "flame_stop": 15,
+    "embers_start": 15,
+    "embers_stop": 45,
+    "smoke_stop": 60
+  },
+  "preview_note": "Same sprite/audio files and phase timing; browser particle motion and sizes are a presentation adaptation, not Minecraft execution.",
+  "preview_blast_offset": 0.8,
+  "turret_lift": 0.8,
+  "first_ground_contact": 3.6,
+  "turret_settled": 5.3
+}

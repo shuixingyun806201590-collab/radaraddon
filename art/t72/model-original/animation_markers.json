@@ -1,0 +1,13 @@
+{
+  "scope": "stylized presentation timing, not weapon simulation",
+  "clips": {
+    "fire": {
+      "events": [
+        {
+          "time": 2.0,
+          "muzzle": "muzzle"
+        }
+      ]
+    }
+  }
+}

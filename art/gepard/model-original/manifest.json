@@ -1,0 +1,36 @@
+{
+  "imported_source_vertices": 0,
+  "output_triangles": 19116,
+  "parts": 121,
+  "animations": [
+    "radar_scan",
+    "turret_traverse",
+    "gun_elevation",
+    "tracking_radar",
+    "radar_fold",
+    "fire_burst"
+  ],
+  "dimensions": [
+    3.7849999999999997,
+    5.017739402336917,
+    8.622499999999999
+  ],
+  "style": "original Minecraft-style low-poly geometry",
+  "variant": "Gepard inspired game-art model; visual reference only, not an engineering replica",
+  "sha256": {
+    "animation_markers.json": "27db0dee7440dc033f68eb2c1b682a73a699789fd6483a6931b8f7419ddaab46",
+    "gepard.bbmodel": "abbe53270a0caa63e2c361c2e66993e6fd9b86ee99665b6a1200d60f64c6c92f",
+    "gepard.bin": "d52ee288afaac087301b481c25c8645d9ad7e9c9988125b871d3e8e3463e48f6",
+    "gepard.glb": "142df8fe0d91cc48aeabba985efe0d10fa27c94036259908dd046f8814596f5f",
+    "gepard.gltf": "168c00057c3fb0e6f3ae0cef3e68684f612ece2c72a5e85a074e5316f7331309",
+    "gepard_palette.png": "8d6ba461a54c76f9675a14691a7586b21639ccc010bfe25241a7d2211e0fe2e8",
+    "particle_sequences.json": "dbf6fa89e7a0c6b9f84f2e8a2a708ca44f425297f599e9533d59799a3d267409",
+    "validation.json": "d0ff649502b05fe71d555f6ef612b0724963b129bbe1df151a38e3e1d39f2f82",
+    "particle_assets/autocannontrailsmoke_1.png": "cfed504cf20ed664cc07767ab34a70f56e05d791b304699a2b8f9e8095144e6f",
+    "particle_assets/autocannontrailsmoke_2.png": "cfed504cf20ed664cc07767ab34a70f56e05d791b304699a2b8f9e8095144e6f",
+    "particle_assets/autocannontrailsmoke_3.png": "9a0afea7ef62d105f71b3994eecaf52b315de00d4cc4aedbc726704922b1dd07",
+    "particle_assets/autocannontrailsmoke_4.png": "9a0afea7ef62d105f71b3994eecaf52b315de00d4cc4aedbc726704922b1dd07",
+    "particle_assets/mortarfire_1.png": "739d61d24dba0699bf59e158df8dfb5165fcc9292eb7563884f7d7b81c8d5947",
+    "particle_assets/mortarfire_2.png": "f833c2680f0f829c7d21d51c63346e11312f9d571477c571acfea4bcf3c92879"
+  }
+}

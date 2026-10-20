@@ -1,0 +1,196 @@
+{
+  "note": "Original game presentation; illustrative timing, no weapon simulation.",
+  "clips": {
+    "fire_burst": {
+      "events": [
+        {
+          "time": 1.3,
+          "side": "left",
+          "index": 0
+        },
+        {
+          "time": 1.365,
+          "side": "right",
+          "index": 0
+        },
+        {
+          "time": 1.45,
+          "side": "left",
+          "index": 1
+        },
+        {
+          "time": 1.515,
+          "side": "right",
+          "index": 1
+        },
+        {
+          "time": 1.6,
+          "side": "left",
+          "index": 2
+        },
+        {
+          "time": 1.665,
+          "side": "right",
+          "index": 2
+        },
+        {
+          "time": 1.75,
+          "side": "left",
+          "index": 3
+        },
+        {
+          "time": 1.815,
+          "side": "right",
+          "index": 3
+        },
+        {
+          "time": 1.9,
+          "side": "left",
+          "index": 4
+        },
+        {
+          "time": 1.965,
+          "side": "right",
+          "index": 4
+        },
+        {
+          "time": 2.05,
+          "side": "left",
+          "index": 5
+        },
+        {
+          "time": 2.115,
+          "side": "right",
+          "index": 5
+        },
+        {
+          "time": 2.2,
+          "side": "left",
+          "index": 6
+        },
+        {
+          "time": 2.265,
+          "side": "right",
+          "index": 6
+        },
+        {
+          "time": 2.35,
+          "side": "left",
+          "index": 7
+        },
+        {
+          "time": 2.415,
+          "side": "right",
+          "index": 7
+        },
+        {
+          "time": 2.5,
+          "side": "left",
+          "index": 8
+        },
+        {
+          "time": 2.565,
+          "side": "right",
+          "index": 8
+        },
+        {
+          "time": 2.65,
+          "side": "left",
+          "index": 9
+        },
+        {
+          "time": 2.715,
+          "side": "right",
+          "index": 9
+        },
+        {
+          "time": 2.8,
+          "side": "left",
+          "index": 10
+        },
+        {
+          "time": 2.865,
+          "side": "right",
+          "index": 10
+        },
+        {
+          "time": 2.95,
+          "side": "left",
+          "index": 11
+        },
+        {
+          "time": 3.015,
+          "side": "right",
+          "index": 11
+        },
+        {
+          "time": 3.1,
+          "side": "left",
+          "index": 12
+        },
+        {
+          "time": 3.165,
+          "side": "right",
+          "index": 12
+        },
+        {
+          "time": 3.25,
+          "side": "left",
+          "index": 13
+        },
+        {
+          "time": 3.315,
+          "side": "right",
+          "index": 13
+        },
+        {
+          "time": 3.4,
+          "side": "left",
+          "index": 14
+        },
+        {
+          "time": 3.465,
+          "side": "right",
+          "index": 14
+        },
+        {
+          "time": 3.55,
+          "side": "left",
+          "index": 15
+        },
+        {
+          "time": 3.615,
+          "side": "right",
+          "index": 15
+        },
+        {
+          "time": 3.7,
+          "side": "left",
+          "index": 16
+        },
+        {
+          "time": 3.765,
+          "side": "right",
+          "index": 16
+        },
+        {
+          "time": 3.85,
+          "side": "left",
+          "index": 17
+        },
+        {
+          "time": 3.915,
+          "side": "right",
+          "index": 17
+        }
+      ],
+      "acquire_end": 1.15,
+      "settle_end": 8.5,
+      "muzzles": [
+        "muzzle_left",
+        "muzzle_right"
+      ]
+    }
+  },
+  "shells": "Baked decorative toss/bounce/settle animation; not collision-enabled game entities."
+}

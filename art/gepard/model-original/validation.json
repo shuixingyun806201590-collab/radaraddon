@@ -1,0 +1,75 @@
+{
+  "scope": "Art-only; no Minecraft integration, real-time collisions or game test",
+  "finite_geometry_animation": true,
+  "bb_faces_uv_and_animation_channels": true,
+  "blockbench_actual_import": {
+    "report": {
+      "format": "free",
+      "elements": 121,
+      "groups": 48,
+      "animations": [
+        "radar_scan",
+        "turret_traverse",
+        "gun_elevation",
+        "tracking_radar",
+        "radar_fold",
+        "fire_burst"
+      ],
+      "textures": 1
+    },
+    "errors": []
+  },
+  "browser_animation": {
+    "report": {
+      "finite": true,
+      "minCaseY": 0.013326591982794539,
+      "maxRecoil": 0.09499997935117618,
+      "sampled": 1206,
+      "settledDrift": 0,
+      "visibleSmoke": 7,
+      "resetEffects": true,
+      "resetShells": true,
+      "animations": [
+        "radar_scan",
+        "turret_traverse",
+        "gun_elevation",
+        "tracking_radar",
+        "radar_fold",
+        "fire_burst"
+      ]
+    },
+    "errors": []
+  },
+  "mod_particles_byte_identical": {
+    "autocannontrailsmoke_1.png": true,
+    "autocannontrailsmoke_2.png": true,
+    "autocannontrailsmoke_3.png": true,
+    "autocannontrailsmoke_4.png": true,
+    "mortarfire_1.png": true,
+    "mortarfire_2.png": true
+  },
+  "gun_arm_check": {
+    "mirrorMismatch": 0,
+    "uniqueArmVertices": 818,
+    "pivotError": 0,
+    "recoilRadialError": 0,
+    "maxRecoil": 0.09499997935117618,
+    "minimumGunY": 1.8659991209581497,
+    "muzzleRecess": 0.3899999999999997,
+    "sampledPoses": 243
+  },
+  "visual_review": [
+    "turret_detail",
+    "turret_side",
+    "radar",
+    "engine",
+    "tracking",
+    "arms",
+    "hero",
+    "side",
+    "top",
+    "fire",
+    "elevated",
+    "folded"
+  ]
+}

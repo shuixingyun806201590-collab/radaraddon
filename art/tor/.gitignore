@@ -1,0 +1,13 @@
+reference/
+reference/baked.json
+reference/scene.bin
+reference/scene.gltf
+preview/vendor/
+preview/*capture*.cjs
+preview/bake.cjs
+preview/reference.png
+rejected-drafts/
+model/
+preview/bbcodec-reference.js
+preview/adapted.png
+tor-original-model.zip

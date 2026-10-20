@@ -1,0 +1,36 @@
+[
+  {
+    "name": "tor_wreck",
+    "triangles": 8260,
+    "meshes": 9,
+    "groups": 1,
+    "animations": [],
+    "finite": true
+  },
+  {
+    "name": "gepard_wreck",
+    "triangles": 16668,
+    "meshes": 11,
+    "groups": 1,
+    "animations": [],
+    "finite": true
+  },
+  {
+    "name": "t72_cookoff",
+    "triangles": 18598,
+    "meshes": 16,
+    "groups": 2,
+    "animations": [
+      "cookoff"
+    ],
+    "finite": true
+  },
+  {
+    "name": "t72_wreck",
+    "triangles": 18598,
+    "meshes": 9,
+    "groups": 1,
+    "animations": [],
+    "finite": true
+  }
+]

@@ -1,0 +1,32 @@
+{
+  "imported_source_vertices": 0,
+  "output_triangles": 18212,
+  "parts": 32,
+  "animations": [
+    "turret_traverse",
+    "gun_elevation",
+    "fire"
+  ],
+  "dimensions": [
+    3.625,
+    3.615875148568846,
+    9.934
+  ],
+  "style": "original Minecraft-style low-poly geometry",
+  "variant": "T-72M1 inspired game-art model; visual reference only, not an engineering replica",
+  "sha256": {
+    "animation_markers.json": "bc3e020c15c6e5277cd281a9175d3456f8ffd9d0c60d36783e50765b80890188",
+    "t72.bbmodel": "757413837ad50dab2018135a2f18529fb212838898a6889b489d9cd13a588adf",
+    "t72.bin": "58ee0eed13a8d621d5aef220d524988dc1c4f32f29631facbceb4f2179648a3f",
+    "t72.glb": "3abe29d2d8896091287f9f470ffc95bec1b63fc7476e5538d8ac2af45749d895",
+    "t72.gltf": "9416ffba9c3da18440990649c25508b098532b62fe24a192c38f52d647edb8b8",
+    "t72_palette.png": "cee0246f9a6cbdcae0a4f876fc1d9f1cedf67b53af800b75fd3432683afa50d1",
+    "validation.json": "6848d9ab5cdc7b9760dab06868483eeff0c9205d39fac4754741f5339b263bba",
+    "particle_assets/autocannontrailsmoke_1.png": "cfed504cf20ed664cc07767ab34a70f56e05d791b304699a2b8f9e8095144e6f",
+    "particle_assets/autocannontrailsmoke_2.png": "cfed504cf20ed664cc07767ab34a70f56e05d791b304699a2b8f9e8095144e6f",
+    "particle_assets/autocannontrailsmoke_3.png": "9a0afea7ef62d105f71b3994eecaf52b315de00d4cc4aedbc726704922b1dd07",
+    "particle_assets/autocannontrailsmoke_4.png": "9a0afea7ef62d105f71b3994eecaf52b315de00d4cc4aedbc726704922b1dd07",
+    "particle_assets/mortarfire_1.png": "739d61d24dba0699bf59e158df8dfb5165fcc9292eb7563884f7d7b81c8d5947",
+    "particle_assets/mortarfire_2.png": "f833c2680f0f829c7d21d51c63346e11312f9d571477c571acfea4bcf3c92879"
+  }
+}

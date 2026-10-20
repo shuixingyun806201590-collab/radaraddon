@@ -1,0 +1,39 @@
+{
+  "reports": [
+    {
+      "name": "tor_wreck",
+      "format": "free",
+      "elements": 9,
+      "groups": 1,
+      "animations": [],
+      "textures": 1
+    },
+    {
+      "name": "gepard_wreck",
+      "format": "free",
+      "elements": 11,
+      "groups": 1,
+      "animations": [],
+      "textures": 1
+    },
+    {
+      "name": "t72_cookoff",
+      "format": "free",
+      "elements": 16,
+      "groups": 2,
+      "animations": [
+        "cookoff"
+      ],
+      "textures": 1
+    },
+    {
+      "name": "t72_wreck",
+      "format": "free",
+      "elements": 9,
+      "groups": 1,
+      "animations": [],
+      "textures": 1
+    }
+  ],
+  "errors": []
+}

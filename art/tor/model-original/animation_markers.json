@@ -1,0 +1,90 @@
+{
+  "launch_1": {
+    "cover_open": 0.55,
+    "ejection": 0.6,
+    "projectile_handoff": 1.35,
+    "ignition": 1.35,
+    "turn_start": 1.45,
+    "cover_close": 2.7,
+    "cover": "rear_cover",
+    "cell": 1,
+    "note": "Authored game-art motion only. World-space smoke uses launch_fx.json."
+  },
+  "launch_2": {
+    "cover_open": 0.55,
+    "ejection": 0.6,
+    "projectile_handoff": 1.35,
+    "ignition": 1.35,
+    "turn_start": 1.45,
+    "cover_close": 2.7,
+    "cover": "rear_cover",
+    "cell": 2,
+    "note": "Authored game-art motion only. World-space smoke uses launch_fx.json."
+  },
+  "launch_3": {
+    "cover_open": 0.55,
+    "ejection": 0.6,
+    "projectile_handoff": 1.35,
+    "ignition": 1.35,
+    "turn_start": 1.45,
+    "cover_close": 2.7,
+    "cover": "rear_cover",
+    "cell": 3,
+    "note": "Authored game-art motion only. World-space smoke uses launch_fx.json."
+  },
+  "launch_4": {
+    "cover_open": 0.55,
+    "ejection": 0.6,
+    "projectile_handoff": 1.35,
+    "ignition": 1.35,
+    "turn_start": 1.45,
+    "cover_close": 2.7,
+    "cover": "rear_cover",
+    "cell": 4,
+    "note": "Authored game-art motion only. World-space smoke uses launch_fx.json."
+  },
+  "launch_5": {
+    "cover_open": 0.55,
+    "ejection": 0.6,
+    "projectile_handoff": 1.35,
+    "ignition": 1.35,
+    "turn_start": 1.45,
+    "cover_close": 2.7,
+    "cover": "front_cover",
+    "cell": 5,
+    "note": "Authored game-art motion only. World-space smoke uses launch_fx.json."
+  },
+  "launch_6": {
+    "cover_open": 0.55,
+    "ejection": 0.6,
+    "projectile_handoff": 1.35,
+    "ignition": 1.35,
+    "turn_start": 1.45,
+    "cover_close": 2.7,
+    "cover": "front_cover",
+    "cell": 6,
+    "note": "Authored game-art motion only. World-space smoke uses launch_fx.json."
+  },
+  "launch_7": {
+    "cover_open": 0.55,
+    "ejection": 0.6,
+    "projectile_handoff": 1.35,
+    "ignition": 1.35,
+    "turn_start": 1.45,
+    "cover_close": 2.7,
+    "cover": "front_cover",
+    "cell": 7,
+    "note": "Authored game-art motion only. World-space smoke uses launch_fx.json."
+  },
+  "launch_8": {
+    "cover_open": 0.55,
+    "ejection": 0.6,
+    "projectile_handoff": 1.35,
+    "ignition": 1.35,
+    "turn_start": 1.45,
+    "cover_close": 2.7,
+    "cover": "front_cover",
+    "cell": 8,
+    "note": "Authored game-art motion only. World-space smoke uses launch_fx.json."
+  }
+}

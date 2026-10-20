@@ -1,0 +1,86 @@
+{
+  "results": [
+    {
+      "triangles": 18598,
+      "finite": true,
+      "sprites": 56
+    },
+    {
+      "triangles": 18598,
+      "finite": true,
+      "sprites": 56
+    },
+    {
+      "triangles": 18598,
+      "finite": true,
+      "sprites": 0
+    },
+    {
+      "triangles": 8260,
+      "finite": true,
+      "sprites": 0
+    },
+    {
+      "triangles": 16668,
+      "finite": true,
+      "sprites": 0
+    },
+    {
+      "triangles": 18598,
+      "finite": true,
+      "sprites": 32
+    }
+  ],
+  "retained": {
+    "visible": true,
+    "sprites": 0
+  },
+  "reset": {
+    "wreckVisible": false,
+    "intactVisible": true,
+    "sprites": 0
+  },
+  "audio": [
+    {
+      "name": "shell_rack_explode.ogg",
+      "duration": 5.042667
+    },
+    {
+      "name": "missile_explode.ogg",
+      "duration": 1.857596
+    },
+    {
+      "name": "explode_far_sound3.ogg",
+      "duration": 2.980862
+    }
+  ],
+  "flight": {
+    "minY": 0.02499982407509238,
+    "finite": true,
+    "finalBounds": [
+      [
+        -3.1098179817199707,
+        0,
+        -4.227501392364502
+      ],
+      [
+        5.9932955407324515,
+        3.0546395574793053,
+        3.8102062039189066
+      ]
+    ]
+  },
+  "staticBounds": [
+    [
+      -3.1098179817199707,
+      0,
+      -4.227501392364502
+    ],
+    [
+      5.993295669555664,
+      3.0546395778656006,
+      3.810206174850464
+    ]
+  ],
+  "errors": []
+}

@@ -1,0 +1,16 @@
+{
+  "apex": 8.43768447466889,
+  "min_ground_clearance_after_lift": 0.02499999999999991,
+  "land_time": 3.6,
+  "settled_time": 5.3,
+  "final_translation": [
+    5.1,
+    -0.07005735659861223,
+    -1.5
+  ],
+  "final_euler": [
+    0.0,
+    -0.48,
+    7.413185307179586
+  ]
+}

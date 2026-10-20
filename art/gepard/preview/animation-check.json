@@ -1,0 +1,21 @@
+{
+  "report": {
+    "finite": true,
+    "minCaseY": 0.013326591982794539,
+    "maxRecoil": 0.09499997935117618,
+    "sampled": 1206,
+    "settledDrift": 0,
+    "visibleSmoke": 7,
+    "resetEffects": true,
+    "resetShells": true,
+    "animations": [
+      "radar_scan",
+      "turret_traverse",
+      "gun_elevation",
+      "tracking_radar",
+      "radar_fold",
+      "fire_burst"
+    ]
+  },
+  "errors": []
+}
