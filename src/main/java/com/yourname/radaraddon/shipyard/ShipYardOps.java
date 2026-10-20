@@ -993,7 +993,7 @@ public final class ShipYardOps {
         PlayerYardProfile account = data.profile(buyer.getUUID());
         // Balance first, then inventory: with the price cap lifted a ship can cost more than an inventory of cheques holds.
         if (!ChequeCurrency.pay(account, buyer, m.price)) {
-            return ChequeCurrency.shortfall(account, buyer, m.price) + " · 请把支票放进背包";
+            return ChequeCurrency.shortfall(account, buyer, m.price);
         }
 
         ServerLevel level = buyer.serverLevel();
@@ -1250,17 +1250,42 @@ public final class ShipYardOps {
                 + (name == null || name.isBlank() ? "" : "「" + name + "」");
     }
 
+    /**
+     * 提取货款：只提背包装得下的部分，其余留在余额里（原来一次全提，余额大时支票撒一地）。
+     */
     public static String withdraw(ServerPlayer player) {
         ShipYardSavedData data = ShipYardSavedData.get(player.server);
         PlayerYardProfile p = data.profile(player.getUUID());
         touchOnline(player);
         if (p.pendingBalance <= 0) return "§e没有可提取货款";
         if (!ChequeCurrency.itemsPresent()) return "§c未安装 taov_core 支票物品";
-        long amt = p.pendingBalance;
-        p.pendingBalance = 0;
+        long room = ChequeCurrency.roomInInventory(player.getInventory());
+        long amt = Math.min(p.pendingBalance, Math.min(room, Integer.MAX_VALUE));
+        if (amt < p.pendingBalance) amt -= amt % ShipYardConfig.STACK_TO_CHEQUE; // partial: whole stacks only, no loose cheques left over
+        if (amt <= 0) return "§c背包已满，腾出空位再提取（货款余额 " + p.pendingBalance + "）";
+        p.pendingBalance -= amt;
         data.setDirty();
-        ChequeCurrency.giveChequePoints(player, (int) Math.min(Integer.MAX_VALUE, amt));
-        return "§a已提取 " + amt + " 支票点数";
+        ChequeCurrency.giveChequePoints(player, (int) amt);
+        audit(p, "提取货款", amt + " 点", player.getGameProfile().getName());
+        return "§a已提取 " + amt + " 支票点数" + (p.pendingBalance > 0 ? "，余额还剩 " + p.pendingBalance + "（背包装不下）" : "");
+    }
+
+    /**
+     * 存入货款（用户 10-20）：背包里的支票全部存进船坞货款余额。买船先扣余额，
+     * 所以贵过一背包（约 2 万点）的船可以分几次存够再买。
+     */
+    public static String deposit(ServerPlayer player) {
+        ShipYardSavedData data = ShipYardSavedData.get(player.server);
+        PlayerYardProfile p = data.profile(player.getUUID());
+        touchOnline(player);
+        if (!ChequeCurrency.itemsPresent()) return "§c未安装 taov_core 支票物品";
+        int amt = ChequeCurrency.balanceInInventory(player.getInventory());
+        if (amt <= 0) return "§e背包里没有支票";
+        if (!ChequeCurrency.tryTake(player, amt)) return "§c支票扣除失败，未存入";
+        p.pendingBalance += amt;
+        data.setDirty();
+        audit(p, "存入货款", amt + " 点", player.getGameProfile().getName());
+        return "§a已存入 " + amt + " 支票点数，货款余额 " + p.pendingBalance;
     }
 
     /**

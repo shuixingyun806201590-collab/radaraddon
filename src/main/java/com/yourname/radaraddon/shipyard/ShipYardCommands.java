@@ -79,6 +79,20 @@ public final class ShipYardCommands {
                             ctx.getSource().sendSuccess(() -> Component.literal(msg), false);
                             return 1;
                         }))
+                        .then(Commands.literal("deposit").executes(ctx -> {
+                            if (blockedMyship(ctx.getSource())) return 0;
+                            ServerPlayer p = ctx.getSource().getPlayerOrException();
+                            String msg = ShipYardOps.deposit(p);
+                            ctx.getSource().sendSuccess(() -> Component.literal(msg), false);
+                            return 1;
+                        }))
+                        .then(Commands.literal("withdraw").executes(ctx -> {
+                            if (blockedMyship(ctx.getSource())) return 0;
+                            ServerPlayer p = ctx.getSource().getPlayerOrException();
+                            String msg = ShipYardOps.withdraw(p);
+                            ctx.getSource().sendSuccess(() -> Component.literal(msg), false);
+                            return 1;
+                        }))
                         .then(Commands.literal("store").executes(ctx -> {
                             if (blockedMyship(ctx.getSource())) return 0;
                             ServerPlayer p = ctx.getSource().getPlayerOrException();
