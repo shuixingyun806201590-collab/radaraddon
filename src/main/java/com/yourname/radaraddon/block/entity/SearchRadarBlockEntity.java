@@ -50,6 +50,9 @@ public class SearchRadarBlockEntity extends BlockEntity implements MenuProvider 
     private int searchRadius = 100;
     private final List<ShipScanResult> scanResults = new ArrayList<>();
     private int tickCounter = 0;
+    /** ANT 名录：上次发给界面观众的内容哈希 / 上次心跳 gametime。 */
+    private int dirHash;
+    private long dirBeatGt = -1000L;
     private boolean powered = true;
 
     // 预热 / 冷却
@@ -641,8 +644,12 @@ public class SearchRadarBlockEntity extends BlockEntity implements MenuProvider 
         // 保留当前回波，并推给墙屏观察者（旧实现清空列表且不通知 watcher → TWS 角变了画面不动）
         emitScan(level, worldPosition, radarPos, new ArrayList<>(scanResults), jammed, ctx);
         com.yourname.radaraddon.display.SensorFeedWatchRegistry.forEachWatcher(level, worldPosition, this::syncToPlayer);
-        com.yourname.radaraddon.radar.AntennaBindOps.syncDirectory(level, worldPosition,
-                com.yourname.radaraddon.radar.AntennaBindOps.Kind.SEARCH);
+        // 名录只发给开着本台界面的人：内容变了才发，40 tick 心跳一次（旧版每 5 tick 全量广播）
+        long gt = level.getGameTime();
+        boolean beat = gt - dirBeatGt >= 40L;
+        if (beat) dirBeatGt = gt;
+        dirHash = com.yourname.radaraddon.radar.AntennaBindOps.syncDirectoryToViewers(level, worldPosition,
+                com.yourname.radaraddon.radar.AntennaBindOps.Kind.SEARCH, dirHash, beat);
     }
 
     /** 船坞方块包发不出去，客户端靠画面包记住模式，自己转碟。 */
