@@ -26,7 +26,9 @@ check('Map.entry("intruder_range",600d),Map.entry("intruder_cooldown",180d)' in 
 check("CampaignIntruders.tick(l,d);" in rt and "CampaignIntruders.clear();" in rt, "intruder tick wired; cleared on unload")
 check("if(!CampaignIntel.person(l,d,p))continue;" in intr and "if(n.disabled||n.strike())continue;" in intr, "only persons near a live node")
 check("hunted||d.clock<NEXT.getOrDefault(node.id,0L)||CampaignRuntime.room(d,CampaignKind.HELI)<=0" in intr, "one hunter per player, per-node cooldown, slot cap")
-check('u.task="ENGAGE";u.hostile=p.getUUID();' in intr and "displayClientMessage" in intr, "helicopter launched at the player, player warned")
+check('u.task="ENGAGE";u.hostile=p.getUUID();' in intr, "helicopter launched at the player")
+check("displayClientMessage" not in intr, "no action-bar text (user 10-20)")
+check('p.getUUID().equals(u.hostile) && (u.task.equals("ENGAGE")' in (C / "CampaignThreats.java").read_text(encoding="utf-8"), "the HUD HEL warning announces the hunter instead")
 # engagement rules
 check("if(person&&(u.kind!=CampaignKind.HELI||!CampaignIntel.person(l,d,p)))return;" in rt, "only helicopters engage persons")
 check("if(u.kind==CampaignKind.HELI&&CampaignIntel.airborne(l,p))return;" in rt, "helicopters still ignore aircraft")
