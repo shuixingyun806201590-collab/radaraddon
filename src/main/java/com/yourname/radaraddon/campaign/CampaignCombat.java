@@ -281,6 +281,7 @@ public final class CampaignCombat {
     public static UUID owner(Entity e){if(e==null)return null;if(e instanceof ServerPlayer player)return player.getUUID();
         if(e instanceof Projectile p&&p.getOwner() instanceof net.minecraft.world.entity.player.Player player)return player.getUUID();
         if(e.getPersistentData().hasUUID("NavalLoader"))return e.getPersistentData().getUUID("NavalLoader");
+        if(e.getPersistentData().hasUUID(CampaignCbcHits.SHOOTER))return e.getPersistentData().getUUID(CampaignCbcHits.SHOOTER); // CBC rounds carry no owner
         if(e.level() instanceof ServerLevel l){long ship=BreadMissileVsSafety.launchShipId(e);if(ship!=0)for(ServerPlayer p:l.players())if(CampaignIntel.playerShip(p)==ship)return p.getUUID();}
         return null;}
 }

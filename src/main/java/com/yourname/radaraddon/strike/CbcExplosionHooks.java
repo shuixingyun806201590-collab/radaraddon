@@ -48,6 +48,14 @@ public final class CbcExplosionHooks {
         if (!fallback) return;
         StrikeZoneOps.suppressExplosionBlocks(level, explosion);
         MagazineDamageHandler.onCbcExplosionCalculated(level, explosion);
+        // 战役部件：Forge 路径由 CampaignProtection.explode 处理，这里只补没发 Detonate 的 CBC。
+        if (level instanceof net.minecraft.server.level.ServerLevel sl) {
+            try {
+                com.yourname.radaraddon.campaign.CampaignProtection.explosion(sl, explosion, explosion.getToBlow());
+            } catch (Throwable t) {
+                RadarAddonMod.LOGGER.warn("[radaraddon] campaign CBC explosion fallback failed", t);
+            }
+        }
     }
 
     /** 仅旧 CBC 未发 Detonate 时补结算；Start 取消或正常 Forge 路径都不会重复执行。 */

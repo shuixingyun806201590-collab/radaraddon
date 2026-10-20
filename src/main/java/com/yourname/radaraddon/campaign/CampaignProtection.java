@@ -22,6 +22,26 @@ public final class CampaignProtection {
     static boolean active(ServerLevel l){return com.yourname.radaraddon.vs2.VsPhysics.isLiveLevel(l)&&l.dimension()==net.minecraft.world.level.Level.OVERWORLD&&CampaignSavedData.get(l).enabled;}
     @SubscribeEvent public static void breakBlock(BlockEvent.BreakEvent e){if(locked(e.getPlayer().level(),e.getPos()))e.setCanceled(true);}
     @SubscribeEvent public static void use(PlayerInteractEvent.RightClickBlock e){if(locked(e.getLevel(),e.getPos()))e.setCanceled(true);}
-    @SubscribeEvent public static void explode(ExplosionEvent.Detonate e){if(!(e.getLevel() instanceof ServerLevel l)||!active(l))return;Set<CampaignUnit> hit=new HashSet<>();e.getAffectedBlocks().removeIf(p->{CampaignUnit u=CampaignBases.at(l,p);if(u==null)return false;hit.add(u);return true;});
-        for(CampaignUnit u:hit){var source=e.getExplosion().getDirectSourceEntity();UUID receipt=source==null?UUID.randomUUID():UUID.nameUUIDFromBytes((source.getUUID()+":base:"+u.id).getBytes(java.nio.charset.StandardCharsets.UTF_8));CampaignCollision.commit(l,receipt,u,60,CampaignCombat.owner(source));}}
+    @SubscribeEvent public static void explode(ExplosionEvent.Detonate e){if(e.getLevel() instanceof ServerLevel l)explosion(l,e.getExplosion(),e.getAffectedBlocks());}
+    /**
+     * 任何爆炸（原版、CBC/CBCMS 炮弹、本模组弹药）打战役部件：部件方块不被炸掉，部件按爆炸半径和距离扣血（用户 10-20）。
+     * 只看 toBlow 不够：部件方块抗爆高、或 CBC 关了破坏地形时 toBlow 里没有它，炮弹落在旁边也不掉血。
+     * 也由 CbcExplosionHooks 在 CBC 没发 Detonate 时补调。
+     */
+    public static void explosion(ServerLevel l,net.minecraft.world.level.Explosion ex,List<net.minecraft.core.BlockPos> blocks){
+        if(ex==null||!active(l))return;
+        CampaignSavedData d=CampaignSavedData.get(l);Set<CampaignUnit> direct=new HashSet<>();
+        if(blocks!=null)blocks.removeIf(p->{CampaignUnit u=CampaignBases.at(l,p);if(u==null)return false;direct.add(u);return true;});
+        net.minecraft.world.phys.Vec3 at=ex.getPosition();if(at==null||!Double.isFinite(at.lengthSqr()))return;
+        float r=com.yourname.radaraddon.strike.StrikeZoneOps.explosionRadius(ex);if(r<.5f)r=4; // radius unreadable: count it as TNT
+        double base=Math.max(20,Math.min(150,15*r)),reach=2*r;
+        var source=ex.getDirectSourceEntity();UUID owner=CampaignCombat.owner(source);if(owner==null)owner=CampaignCombat.owner(ex.getIndirectSourceEntity());
+        for(CampaignUnit u:new ArrayList<>(d.units.values())){
+            if(!u.alive()||u.kind.mobile()||u.live())continue;CampaignNode n=d.nodes.get(u.node);if(n==null||!n.placed||Math.abs(n.pos.x-at.x)>128+reach||Math.abs(n.pos.z-at.z)>128+reach)continue;
+            double dist=direct.contains(u)?0:CampaignCollision.distance(u,at);if(dist>reach)continue;
+            double dmg=dist<=r?base:base*(2-dist/r);
+            UUID receipt=source==null?UUID.randomUUID():UUID.nameUUIDFromBytes((source.getUUID()+":base:"+u.id+":"+l.getGameTime()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            CampaignCollision.commit(l,receipt,u,dmg,owner);
+        }
+    }
 }

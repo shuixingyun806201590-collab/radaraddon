@@ -40,6 +40,12 @@ public final class CampaignEvents {
         }
     }
 
+    /** CBC 炮弹出膛记开炮者（它们没有 owner，打节点时要按这个记功）。存档里读回的炮弹不重记。 */
+    @SubscribeEvent public static void cannonFired(EntityJoinLevelEvent e){
+        if(e.loadedFromDisk()||!(e.getLevel() instanceof ServerLevel l)||!CampaignRuntime.enabled(l))return;
+        try{CampaignCbcHits.stamp(l,e.getEntity());}catch(RuntimeException ignored){} // attribution only: never block a spawn
+    }
+
     @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.LOWEST) public static void joined(EntityJoinLevelEvent e){
         if(!(e.getLevel() instanceof ServerLevel l))return;
         var n=e.getEntity().getPersistentData();if(n.getBoolean("CampaignResourceDebited"))return;com.yourname.radaraddon.deadlystrike.DsLaunchContext.stampIfPending(e.getEntity());long ship=n.getLong("radaraddon_host_ship");
