@@ -9,7 +9,9 @@ public enum CampaignKind {
     /** 武装直升机（用户 10-19：只打船、占战斗机名额）。按名字存档，加在末尾不影响旧档。 */
     HELI(120,10,5,14,35),
     /** 工兵（用户 10-20）：工兵补给点上的工程车，补给点的固定部件。 */
-    ENGINEER(150,5,4,5,0);
+    ENGINEER(150,5,4,5,0),
+    /** 节点近防炮（用户 10-20）：每个节点一座，只打 300 格内的 VS 船/载具和玩家。按名字存档，加在末尾。 */
+    CIWS(200,3,4,3,0);
     public final double hp,dx,dy,dz,speed;
     CampaignKind(double hp,double dx,double dy,double dz,double speed){this.hp=hp;this.dx=dx;this.dy=dy;this.dz=dz;this.speed=speed;}
     public boolean mobile(){return speed>0;}

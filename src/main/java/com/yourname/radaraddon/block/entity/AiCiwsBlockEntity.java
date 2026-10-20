@@ -73,6 +73,9 @@ public class AiCiwsBlockEntity extends BlockEntity implements CiwsTurretAnim {
     private boolean losLast;
     private int fireUsed;
     private int coolLeft;
+    /** 战役节点近防炮（CampaignCiws）：只打 300 格内 VS 船/载具和玩家，不打导弹/飞机；每秒重查一次。 */
+    private boolean campaign;
+    private int campaignCheck;
 
     private float renderYaw = Float.NaN;
     private float prevRenderYaw;
@@ -151,8 +154,29 @@ public class AiCiwsBlockEntity extends BlockEntity implements CiwsTurretAnim {
         if (coolLeft > 0) coolLeft--;
         boolean canShoot = coolLeft <= 0 && fireUsed < FIRE_BUDGET;
         boolean wantFire = false;
-        Entity threat = resolveThreat(level, pos);
-        CiwsVsTargeting.Aim shipAim = threat == null ? resolveShipAim(level, pos) : null;
+        if (--campaignCheck <= 0) {
+            boolean was = campaign;
+            campaign = com.yourname.radaraddon.campaign.CampaignCiws.owns(level, pos);
+            campaignCheck = 20;
+            if (was != campaign) { assigned = null; assignedShipId = 0L; }
+        }
+        Entity threat;
+        CiwsVsTargeting.Aim shipAim;
+        if (campaign) {
+            Vec3 muzzle = muzzleWorld(level, pos);
+            shipAim = com.yourname.radaraddon.campaign.CampaignCiws.pickShip(level, muzzle, assignedShipId);
+            net.minecraft.server.level.ServerPlayer person =
+                    com.yourname.radaraddon.campaign.CampaignCiws.pickPerson(level, muzzle, assigned);
+            // nearest of the two: a player on foot next to the guns before a hull 250 blocks out
+            if (person != null && (shipAim == null || person.position().distanceTo(muzzle) < shipAim.dist())) shipAim = null;
+            else person = null;
+            threat = person;
+            assigned = person != null ? person.getUUID() : null;
+            assignedShipId = shipAim != null ? shipAim.shipId() : 0L;
+        } else {
+            threat = resolveThreat(level, pos);
+            shipAim = threat == null ? resolveShipAim(level, pos) : null;
+        }
         if (threat != null) {
             restHold = 0;
             wantFire = trackAndMaybeFire(level, pos, threat, canShoot);
@@ -322,6 +346,13 @@ public class AiCiwsBlockEntity extends BlockEntity implements CiwsTurretAnim {
             level.sendParticles(spark, muzzle.x, muzzle.y, muzzle.z, 2, 0.12, 0.12, 0.12, 0.04);
         }
         level.sendParticles(ParticleTypes.POOF, muzzle.x, muzzle.y, muzzle.z, 1, 0.08, 0.08, 0.08, 0.02);
+        if (threat instanceof net.minecraft.server.level.ServerPlayer person) {   // campaign CIWS on a player (not in a VS vehicle)
+            if (com.yourname.radaraddon.campaign.CampaignCiws.hitPerson(level, person, muzzle) && spark != null) {
+                Vec3 p = person.position().add(0, person.getBbHeight() * 0.5, 0);
+                level.sendParticles(spark, p.x, p.y, p.z, 2, 0.2, 0.3, 0.2, 0.06);
+            }
+            return true;
+        }
         double dist = threat.position().distanceTo(muzzle);
         boolean bomb = isBombThreat(threat);
         int need = bomb ? CombatRangeConfig.CIWS_HITS_BOMB : CombatRangeConfig.CIWS_HITS_MISSILE;
@@ -354,7 +385,8 @@ public class AiCiwsBlockEntity extends BlockEntity implements CiwsTurretAnim {
         }
         level.sendParticles(ParticleTypes.POOF, muzzle.x, muzzle.y, muzzle.z, 1, 0.08, 0.08, 0.08, 0.02);
         double dist = threat.dist();
-        float pk = Mth.clamp((float) (0.92 - dist / CombatRangeConfig.CIWS_AIR_RANGE * 0.28), 0.58f, 0.95f);
+        double range = campaign ? com.yourname.radaraddon.campaign.CampaignCiws.RANGE : CombatRangeConfig.CIWS_AIR_RANGE;
+        float pk = Mth.clamp((float) (0.92 - dist / range * 0.28), 0.58f, 0.95f);
         if (level.random.nextFloat() > pk) return true;
         Vec3 p = threat.pos();
         if (spark != null) {

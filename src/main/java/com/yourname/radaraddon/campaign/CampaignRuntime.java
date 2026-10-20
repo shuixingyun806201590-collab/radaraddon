@@ -199,6 +199,20 @@ public final class CampaignRuntime {
             :new CampaignKind[]{CampaignKind.RADAR,CampaignKind.COMMAND,CampaignKind.SUPPLY};
         Vec3[] offsets=pac||coastal?new Vec3[]{new Vec3(0,0,0),new Vec3(-14,0,16),new Vec3(14,0,16),new Vec3(-12,0,-12),new Vec3(12,0,-12)}:new Vec3[]{new Vec3(0,0,0),new Vec3(-12,0,-12),new Vec3(12,0,-12)};
         for(int i=0;i<kinds.length;i++){Vec3 p=n.pos.add(offsets[i]);int y=l.getChunkSource().getGenerator().getBaseHeight((int)p.x,(int)p.z,Heightmap.Types.WORLD_SURFACE_WG,l,l.getChunkSource().randomState());newUnit(d,n,kinds[i],new Vec3(p.x,y,p.z));}
+        addCiws(l,d,n);
+    }
+    /** 每个有部件的节点一座近防炮（用户 10-20）；PAC/岸防放在两具发射架之间的前方，其余节点放在雷达前方。 */
+    static void addCiws(ServerLevel l,CampaignSavedData d,CampaignNode n){
+        if(n.strike())return;
+        Vec3 p=n.pos.add(n.type.equals("PAC")||n.coastal()?new Vec3(0,0,24):new Vec3(0,0,14));
+        int y=l.getChunkSource().getGenerator().getBaseHeight((int)p.x,(int)p.z,Heightmap.Types.WORLD_SURFACE_WG,l,l.getChunkSource().randomState());
+        newUnit(d,n,CampaignKind.CIWS,new Vec3(p.x,y,p.z));
+    }
+    /** 旧存档的节点没有近防炮：补一座（被毁的由 repairComponents 照常补建，这里只看从未有过的）。 */
+    static void ensureCiws(ServerLevel l,CampaignSavedData d,CampaignNode n){
+        if(n.strike()||n.disabled)return;
+        for(CampaignUnit u:d.units.values())if(u.node==n.id&&u.kind==CampaignKind.CIWS&&!u.retired)return;
+        addCiws(l,d,n);d.setDirty();
     }
     static CampaignUnit newUnit(CampaignSavedData d,CampaignNode n,CampaignKind kind,Vec3 p){
         long id=d.allocate();CampaignUnit u=new CampaignUnit(UUID.randomUUID(),id,n.id,n.faction,kind,p);u.born=d.clock;u.skill=.35+(id%4)*.15;
@@ -221,7 +235,7 @@ public final class CampaignRuntime {
         CampaignUnit eye=n.strike()?null:component(d,n,CampaignKind.RADAR);
         if(any&&eye!=null&&!eye.alive()){scuttle(l,d,n);any=false;n.diagnostic="radar_lost";}
         if(!any){n.disabled=true;n.recoverAt=d.clock+d.config.ticks("recovery");d.setDirty();CampaignFront.contest(l,d,n);return;}
-        if(!n.strike()&&n.battleStart<0&&d.clock%20==0)repairComponents(l,d,n);
+        if(!n.strike()&&n.battleStart<0&&d.clock%20==0){repairComponents(l,d,n);ensureCiws(l,d,n);}
         boolean supply=componentAlive(d,n,CampaignKind.SUPPLY);
         if(n.nextRestock<=0){n.nextRestock=d.clock+restockPeriod(l,d,n);d.setDirty();}
         if(supply&&n.battleStart<0&&d.clock>=n.nextRestock){d.setDirty();n.nextRestock=d.clock+restockPeriod(l,d,n);n.reserve=Math.min((int)d.config.get("reserve"),n.reserve+1);for(CampaignKind k:new CampaignKind[]{CampaignKind.PAC2,CampaignKind.PAC3}){CampaignUnit launcher=component(d,n,k);if(launcher!=null&&launcher.alive())launcher.ammo=Math.min(k==CampaignKind.PAC3?12:4,launcher.ammo+(k==CampaignKind.PAC3?4:2));} // each resupply: PAC-3 +4, PAC-2 +2
