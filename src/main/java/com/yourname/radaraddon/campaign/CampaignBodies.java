@@ -50,7 +50,10 @@ public final class CampaignBodies {
         CampaignSavedData d=CampaignSavedData.get(l);
         if(!(u.alive()&&u.live()&&!d.paused&&u.fuel>0))return false;
         long focus=focus(l,ship);
-        // VS vehicles only, never a person on foot (user 10-19). Rounds without a target tag (IR AAM capture, native rockets) ride the current vehicle engagement.
+        // A helicopter may hunt a person on foot / in a plain boat (user 10-20): it fires on them while it holds a fresh track,
+        // with its own gun rounds (untagged); it never fires at a ship while doing so.
+        if(personFocus(l,u)!=null)return target<=0&&u.task.equals("ENGAGE")&&d.clock-u.trackSeen<=80;
+        // VS vehicles only, never a person on foot (user 10-19; helicopters excepted above, 10-20). Rounds without a target tag (IR AAM capture, native rockets) ride the current vehicle engagement.
         if(focus<=0||target>0&&target!=focus)return false;
         // Helicopters only attack ships (user 10-19): the moment their hostile is airborne they hold fire.
         if(u.kind==CampaignKind.HELI){ServerPlayer foe=u.hostile==null?null:l.getServer().getPlayerList().getPlayer(u.hostile);if(foe==null||CampaignIntel.airborne(l,foe))return false;}
@@ -66,17 +69,27 @@ public final class CampaignBodies {
         if(l==null||!member(l,id))return null;
         long target=focus(l,id);Object ship=VsPhysics.shipById(l,target);
         // Players list: only the focus player while they are aboard the focus vehicle (TAOV AIs that pick targets by player); never a person on foot.
+        // A helicopter on a person: that player is its only target (TAOV's own gun aims at players); no ships.
+        if(players){CampaignUnit hunter=CampaignRuntime.unit(l,id);ServerPlayer prey=hunter==null?null:personFocus(l,hunter);if(prey!=null)return permits(l,id,0)?java.util.List.of(prey):java.util.List.of();}
+        else{CampaignUnit hunter=CampaignRuntime.unit(l,id);if(hunter!=null&&personFocus(l,hunter)!=null)return java.util.List.of();}
         if(players){if(target<=0||!permits(l,id,target))return java.util.List.of();CampaignUnit u=CampaignRuntime.unit(l,id);ServerPlayer p=u==null||u.hostile==null?null:l.getServer().getPlayerList().getPlayer(u.hostile);return p==null?java.util.List.of():java.util.List.of(p);}
         return ship!=null&&permits(l,id,target)?java.util.List.of(ship):java.util.List.of();
     }
     /** /campaign debug: would holdsPilot keep the stick right now (no side effects). */
     public static boolean holdsPilotNow(ServerLevel l,CampaignUnit u){var d=CampaignSavedData.get(l);
-        return !(!d.paused&&u.alive()&&u.task.equals("ENGAGE")&&attacker(u.kind)&&focus(l,u.shipId)>0&&d.clock-u.trackSeen<=80);}
+        return !(!d.paused&&u.alive()&&u.task.equals("ENGAGE")&&attacker(u.kind)&&attacking(l,u)&&d.clock-u.trackSeen<=80);}
     /** Aircraft TAOV flies on its own attack run while engaging (the campaign steers everything else). */
     static boolean attacker(CampaignKind k){return k==CampaignKind.FIGHTER||k==CampaignKind.BOMBER||k==CampaignKind.HELI;}
+    /** 直升机正在猎杀的"人"（不在 VS 载具里），否则 null。 */
+    static ServerPlayer personFocus(ServerLevel l,CampaignUnit u){
+        if(u==null||u.kind!=CampaignKind.HELI||u.hostile==null)return null;ServerPlayer p=l.getServer().getPlayerList().getPlayer(u.hostile);
+        return p!=null&&p.serverLevel()==l&&CampaignIntel.person(l,CampaignSavedData.get(l),p)?p:null;
+    }
+    /** TAOV flies the attack run itself: on a ship focus, or a helicopter on a person. */
+    static boolean attacking(ServerLevel l,CampaignUnit u){return focus(l,u.shipId)>0||personFocus(l,u)!=null;}
     public static boolean holdsPilot(ServerLevel l,Object ship,long id){
         CampaignUnit u=CampaignRuntime.unit(l,id);if(u==null)return false;
-        var d=CampaignSavedData.get(l);if(!d.paused&&u.alive()&&u.task.equals("ENGAGE")&&attacker(u.kind)&&focus(l,id)>0&&d.clock-u.trackSeen<=80)return false; // bombers attacking a ship fly TAOV's own attack run
+        var d=CampaignSavedData.get(l);if(!d.paused&&u.alive()&&u.task.equals("ENGAGE")&&attacker(u.kind)&&attacking(l,u)&&d.clock-u.trackSeen<=80)return false; // bombers attacking a ship fly TAOV's own attack run
         if(u.kind!=CampaignKind.SHIP){Vec3 to=liveGoal(d,u).subtract(u.pos).normalize();com.yourname.radaraddon.compat.taov.TaovAirFlightBridge.tickTakeover(l,ship,to.x,to.y,to.z,u.kind.speed);}
         return true;
     }
