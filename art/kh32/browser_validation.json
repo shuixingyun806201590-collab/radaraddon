@@ -1,0 +1,16 @@
+{
+  "viewer": {
+    "asset": "payload",
+    "meshes": 47,
+    "triangles": 1750
+  },
+  "viewer_errors": [],
+  "viewer_controls": "five views, wireframe and auto-rotate clicked without page errors",
+  "blockbench": {
+    "format": "free",
+    "meshes": 47,
+    "groups": 5,
+    "textures": 1,
+    "faces": 683
+  }
+}
