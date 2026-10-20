@@ -3,7 +3,6 @@
 历史≠已修；[模板](../docs/ai/templates/lesson.md)、[技术卡](tech/INDEX.md)。
 
 ## 高频定位
-- `cruisemissileblock 穿模 航迹弦 点火16/40 重力` → [巡航接触/点火](lessons/cruise-sweep-ignition.md)；生产入口反例已验，实机待验。
 - 战役身份/增援/出弹 → [收据](lessons/campaign-identity.md)；岸舰/RWR → [链路](lessons/campaign-asm-chain.md)。
 - `阵面朝向 收放卡住 BB动画 倾斜拼接 紫黑缺材质` → [可动阵面](lessons/fixed-array-modeling.md)；游戏待验。
 - `ECS 天线 余迹` → [观测授权](lessons/ecs-observation-authority.md)；游戏待验。
@@ -12,7 +11,7 @@
 - `模型透明/缺面 负缩放 悬盖 开翼 挂架 多方块 红石不发射 锁定坠地 垂发不转弯 翻转 黑影` → [模型渲染与占位](lessons/fleet-model-rendering.md)；替身过，游戏待验。
 - `半球坑 480 限额 船心补炸 穿甲方洞 核爆拉块 接触存档 INDEX guard` → [统一破坏边界](lessons/weapon-destruction.md)；2026-10-15 C4 审查返修替身通过，游戏待验。
 - `光电卡手 假锁 解锁误发 无人机横滚 串弹` → [光电观测与发射边界](lessons/eo-observation-authority.md)；2026-10-13源码/生产类替身回归，实机待验。
-- `导弹过靶 增能 integrateAero AGM回追 /400` → [气动能量与过靶](lessons/missile-aero-energy.md)；2026-10-13 源码与探针口径已返修；最新探针/封存/实机未验。
+- `integrateAero 增能 AGM过靶 /400` → [气动](lessons/missile-aero-energy.md)；`cruisemissileblock 穿模 点火16/40` → [巡航接触](lessons/cruise-sweep-ignition.md)；游戏待验。
 - `工坊 上传 下载串包 付费重放 dsDeploy 船坞坐标 假发射` → [部署与传输](lessons/ds-workbench-deployment.md)；已修生产接缝，V2缺口仍未放行。
 - `工坊 保存重试 CAS 旧草稿覆盖 hullHash 半资产` → [工坊保存事务](lessons/ds-workbench-transactions.md)；2026-10-13生产Java及故障注入已验，游戏未验。
 - `虚拟IR丢跟踪 模块点火延迟 无尾烟 反复装配 powered` → [实体早退适配审查](lessons/munition-adapter-audit.md)；首批代码修复/替身已验，实机专项待验。
@@ -30,7 +29,7 @@
 - `xgetl 烟雾弹 所有AI 邻船 蓝图方块 saveloads` → 导弹船认船（课未进本树）；只认本船 schematic BE。
 - `VarInt too big 锁定掉线 256 registerMessage 协议` → [网络容量](lessons/network-capacity.md)；2026-10-13 末包已迁出，实机未验。
 - `DsNdjson debug-7be50b D:/5 主线程同步日志` → [发行热路径禁止写死盘符](lessons/sync-debug-log.md)；调用已删，kind3/滑翔弹运行待验。
-- `log刷屏 VMod Copycats 蓝图预览 AssertionError` → 当前待修记录在 [项目待验任务](../docs/ai/tasks/2026-10-12-stability-followup.md)，尚不写成已验证修复经验。
+- `log刷屏 VMod Copycats 蓝图预览 AssertionError` → [待验任务](../docs/ai/tasks/2026-10-12-stability-followup.md)，未证实修复。
 
 - `激光挂架 无BE 离轴 MITL 白屏 热像 大块体素` → [光电实测/热像表面](lessons/eo-field-thermal.md)；GPU/生产类回归通过，游戏画面待验。
 

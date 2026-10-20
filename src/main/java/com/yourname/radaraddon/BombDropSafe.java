@@ -100,9 +100,9 @@ public final class BombDropSafe {
 
     public static boolean inTip(Entity e) {
         if (!isDropTagged(e) || e.tickCount > TIP_TICKS) return false;
-        // Powered cruise already receives gravity/lift in the flight kernel.
+        // This conventional rack cruise already receives gravity/lift in the flight kernel.
         // The drop animator must not re-enable vanilla gravity or overwrite its attitude at tick END.
-        return !e.getClass().getName().toLowerCase().contains("cruise") || beforeCruiseMotor(e);
+        return !e.getClass().getName().endsWith(".CruisemissiletansheEntity") || beforeCruiseMotor(e);
     }
 
     public static int fuseTicks(Entity e) {
