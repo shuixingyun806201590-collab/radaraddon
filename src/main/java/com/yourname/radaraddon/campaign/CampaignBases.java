@@ -24,7 +24,14 @@ public final class CampaignBases {
         // A placement cut off by a crash: take back what was written and place again (it used to count the missing blocks as destroyed components).
         if(n.placing){n.diagnostic="placement_interrupted";for(var row:new ArrayList<>(n.blocks.entrySet()))if(l.hasChunkAt(row.getKey())&&!l.getBlockState(row.getKey()).isAir()&&!(l.getBlockState(row.getKey()).getBlock() instanceof FleetPartBlock))l.removeBlock(row.getKey(),false);
             n.blocks.clear();n.placing=false;n.placed=false;n.seatRetryAt=d.clock+SEAT_RETRY;d.setDirty();}
-        if(!n.placed&&!n.disabled&&nearFlat(l,n.pos)<=Math.max(PLACE_DISTANCE,d.config.get("base_distance")))place(l,d,n);
+        if(!n.placed&&!n.disabled&&nearFlat(l,n.pos)<=Math.max(PLACE_DISTANCE,d.config.get("base_distance")))place(l,d,n,null);
+        // A replaced component (CampaignRuntime.repairComponents) gets its blocks when a player next comes within placement range;
+        // only its own pad is laid, the standing components are not touched.
+        else if(n.placed&&!n.placing&&!n.disabled&&d.clock>=n.seatRetryAt&&nearFlat(l,n.pos)<=Math.max(PLACE_DISTANCE,d.config.get("base_distance"))){
+            Set<CampaignUnit> missing=new LinkedHashSet<>();
+            for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()&&u.alive()&&!n.blocks.containsValue(u.id))missing.add(u);
+            if(!missing.isEmpty())place(l,d,n,missing);
+        }
         for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()&&!u.retired){
             BlockPos root=BlockPos.containing(u.pos);
             if(n.placed&&l.hasChunkAt(root)&&u.alive()&&n.blocks.containsKey(root)&&state(u)!=null&&!l.getBlockState(root).is(state(u).getBlock()))CampaignCombat.damage(l,u,u.hp,null);
@@ -283,13 +290,18 @@ public final class CampaignBases {
     }
     /** 整轮落位失败多少次后整个节点换址（CampaignRuntime.relocate）。 */
     static final int SEAT_GIVE_UP=3;
-    private static void place(ServerLevel l,CampaignSavedData d,CampaignNode n){
+    /** @param only null = lay the whole node; else just these (replacement) components next to the standing ones. */
+    private static void place(ServerLevel l,CampaignSavedData d,CampaignNode n,Set<CampaignUnit> only){
         if(d.clock<n.seatRetryAt)return;
+        boolean partial=only!=null;
         // A player's base appeared here after the node was planned: move the node instead of waiting forever (it would keep firing invisibly).
-        if(CampaignTerrain.protectedArea(l,n.pos.x,n.pos.z)){n.diagnostic="player_site_conflict";CampaignRuntime.relocate(l,d,n,"player_site_conflict");return;}
+        if(!partial&&CampaignTerrain.protectedArea(l,n.pos.x,n.pos.z)){n.diagnostic="player_site_conflict";CampaignRuntime.relocate(l,d,n,"player_site_conflict");return;}
         // Pass 1: real surface per component, chunk readiness and player blocks (never destroyed).
         LinkedHashMap<CampaignUnit,BlockPos> roots=new LinkedHashMap<>();
-        for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()&&u.alive()){
+        // Pads that may not overlap: the ones chosen this round plus, for a replacement, the components still standing.
+        LinkedHashMap<CampaignUnit,BlockPos> taken=new LinkedHashMap<>();
+        if(partial)for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()&&u.alive()&&!only.contains(u)&&n.blocks.containsValue(u.id))taken.put(u,BlockPos.containing(u.pos));
+        for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()&&u.alive()&&(!partial||only.contains(u))){
             BlockState state=state(u);if(state==null){n.diagnostic="missing_registered_component";return;}
             int radius=u.kind==CampaignKind.RADAR?8:6;BlockPos col=BlockPos.containing(u.pos);
             for(int x=-radius;x<=radius+15;x+=16)for(int z=-radius;z<=radius+15;z+=16){BlockPos c=col.offset(Math.min(x,radius),0,Math.min(z,radius));
@@ -301,20 +313,21 @@ public final class CampaignBases {
                 if(Math.max(Math.abs(dx),Math.abs(dz))!=ring)continue;BlockPos c=col.offset(dx*SEAT_STEP,0,dz*SEAT_STEP);
                 if(!l.hasChunkAt(c.offset(-radius,0,-radius))||!l.hasChunkAt(c.offset(radius,0,radius))||!l.hasChunkAt(c.offset(-radius,0,radius))||!l.hasChunkAt(c.offset(radius,0,-radius))){unloaded++;continue;}
                 BlockPos r=new BlockPos(c.getX(),ground(l,c.getX(),c.getZ()),c.getZ());
-                if(overlaps(r,u.kind,roots)){crowded++;continue;}
+                if(overlaps(r,u.kind,taken)){crowded++;continue;}
                 String bad=siteProblem(l,r,radius);if(bad==null)root=r;else{if(bad.equals("site_water"))water++;else{blocked++;if(first==null)first=bad;}}
             }
             if(root==null){
                 // Every reason counted (the first rejection used to hide the rest), then retry; after SEAT_GIVE_UP rounds the whole node moves.
                 n.diagnostic=u.kind+" 无处落位：水×"+water+" 障碍×"+blocked+(first==null?"":"("+first+")")+" 挤×"+crowded+" 未加载×"+unloaded+" · 第"+(n.seatFails+1)+"/"+SEAT_GIVE_UP+"轮";
-                n.seatRetryAt=d.clock+SEAT_RETRY;if(++n.seatFails>=SEAT_GIVE_UP)CampaignRuntime.relocate(l,d,n,"no_site");return;}
-            roots.put(u,root);
+                // A replacement that finds no pad just waits; it never moves the standing node.
+                n.seatRetryAt=d.clock+SEAT_RETRY;if(!partial&&++n.seatFails>=SEAT_GIVE_UP)CampaignRuntime.relocate(l,d,n,"no_site");return;}
+            roots.put(u,root);taken.put(u,root);
         }
         // Pass 2: clear vegetation/terrain above the pads, lay a stone-brick foundation under each 7x7 pad, re-seat the units.
         BlockState foundation=Blocks.STONE_BRICKS.defaultBlockState(),air=Blocks.AIR.defaultBlockState();
         // All clearing first, then all foundations: one pad's clearing must not undercut a neighbour's foundation.
         for(var e:roots.entrySet()){CampaignUnit u=e.getKey();BlockPos root=e.getValue();int radius=u.kind==CampaignKind.RADAR?8:6;
-            for(BlockPos p:BlockPos.betweenClosed(root.offset(-radius,0,-radius),root.offset(radius,9,radius)))if(!l.getBlockState(p).isAir())l.setBlock(p,air,2);}
+            for(BlockPos p:BlockPos.betweenClosed(root.offset(-radius,0,-radius),root.offset(radius,9,radius)))if(!n.blocks.containsKey(p)&&!l.getBlockState(p).isAir())l.setBlock(p,air,2);}
         for(var e:roots.entrySet()){CampaignUnit u=e.getKey();BlockPos root=e.getValue();
             for(int x=-3;x<=3;x++)for(int z=-3;z<=3;z++)for(int dy=1;dy<=FOUNDATION_DEPTH;dy++){BlockPos f=root.offset(x,-dy,z);if(l.getBlockState(f).isSolidRender(l,f))break;l.setBlock(f,foundation,2);}
         }
@@ -333,14 +346,16 @@ public final class CampaignBases {
         n.blocks.putAll(ownership);n.placing=true;d.setDirty(); // the placing marker is reconciled by tick(); no forced save
         List<BlockPos> made=new ArrayList<>();
         for(var entry:writes.entrySet()){
-            if(!l.setBlock(entry.getKey(),entry.getValue(),3)){n.diagnostic="placement_failed";rollback(l,d,n,made,olds);return;}made.add(entry.getKey());
-            if(entry.getValue().getBlock() instanceof FleetLauncherBlock&&!FleetStructure.fill(l,entry.getKey(),entry.getValue(),null)){n.diagnostic="structure_failed";rollback(l,d,n,made,olds);return;}
+            if(!l.setBlock(entry.getKey(),entry.getValue(),3)){n.diagnostic="placement_failed";rollback(l,d,n,made,olds,partial?ownership.keySet():null);return;}made.add(entry.getKey());
+            if(entry.getValue().getBlock() instanceof FleetLauncherBlock&&!FleetStructure.fill(l,entry.getKey(),entry.getValue(),null)){n.diagnostic="structure_failed";rollback(l,d,n,made,olds,partial?ownership.keySet():null);return;}
         }
-        n.placing=false;n.placed=true;n.seatFails=0;n.diagnostic="";d.setDirty();
+        n.placing=false;n.placed=true;if(!partial)n.seatFails=0;n.diagnostic="";d.setDirty();
     }
-    private static void rollback(ServerLevel l,CampaignSavedData d,CampaignNode n,List<BlockPos> made,Map<CampaignUnit,Vec3> olds){for(BlockPos p:made)l.removeBlock(p,false);n.blocks.clear();n.placing=false;
+    /** @param added null = whole-node placement (forget every block, count a failed round); else only these rows go. */
+    private static void rollback(ServerLevel l,CampaignSavedData d,CampaignNode n,List<BlockPos> made,Map<CampaignUnit,Vec3> olds,Set<BlockPos> added){for(BlockPos p:made)l.removeBlock(p,false);
+        if(added==null)n.blocks.clear();else n.blocks.keySet().removeAll(added);n.placing=false;
         olds.forEach((u,p)->{if(u.kind==CampaignKind.RADAR){RadiatingEmitterIndex.remove(l,BlockPos.containing(u.pos));EmitterWatch.invalidate(l,BlockPos.containing(u.pos));}u.pos=p;});
-        n.seatRetryAt=d.clock+SEAT_RETRY;if(++n.seatFails>=SEAT_GIVE_UP)CampaignRuntime.relocate(l,d,n,n.diagnostic);} // back off, then move the node
+        n.seatRetryAt=d.clock+SEAT_RETRY;if(added==null&&++n.seatFails>=SEAT_GIVE_UP)CampaignRuntime.relocate(l,d,n,n.diagnostic);} // back off, then move the node
     private static BlockState state(CampaignUnit u){return switch(u.kind){
         case RADAR->com.yourname.radaraddon.array.ArrayContent.PATRIOT.defaultBlockState();
         case PAC2->FleetRegistry.LAUNCHERS.get(FleetLauncherKind.PATRIOT_PAC2).get().defaultBlockState().setValue(FleetLauncherBlock.FACING,Direction.SOUTH).setValue(FleetLauncherBlock.AMMO,u.ammo);
