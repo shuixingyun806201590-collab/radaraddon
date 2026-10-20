@@ -1,0 +1,18 @@
+{
+  "kh32.bbmodel": "embedded atlas matches",
+  "mount/kh32_mounted.bbmodel": "embedded atlas matches",
+  "mount/mod_rack_empty.bbmodel": "embedded atlas matches",
+  "kh32.glb": "embedded white pixels match",
+  "mount/kh32_mounted.glb": "embedded white pixels match",
+  "atlas_sha256": "3aeea3df1ded10ea97d515348b3f6cc40d6bcd5d365f76b21c9572c5eea273ac",
+  "body_rgb": [
+    228,
+    231,
+    228
+  ],
+  "nose_rgb": [
+    48,
+    57,
+    63
+  ]
+}
