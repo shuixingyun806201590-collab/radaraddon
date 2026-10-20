@@ -88,6 +88,19 @@ public final class WeaponSpectacle {
 		}
 	}
 
+	/** 纯演出（火球 + 远距爆音 + 冲击环）：不伤人、不击退、不破块，不去重。战役部件殉爆用。 */
+	public static void visualOnly(ServerLevel sl, double x, double y, double z, byte kind, float power) {
+		if (sl == null || !Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)) return;
+		double range = rangeOf(kind);
+		Vec3 at = new Vec3(x, y, z);
+		NukeSpectaclePacket pkt = new NukeSpectaclePacket(x, y, z, kind);
+		for (ServerPlayer p : sl.players()) {
+			if (p.distanceToSqr(at) > range * range) continue;
+			RadarAddonNetwork.sendToClient(p, pkt);
+		}
+		if (kind != NUKE && kind != SMALL) WariumBlastFx.sendFx(sl, x, y, z, power, range);
+	}
+
 	public static float powerOf(@Nullable Entity src, byte kind) {
 		if (src != null) {
 			try {

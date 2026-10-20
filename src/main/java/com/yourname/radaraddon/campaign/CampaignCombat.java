@@ -275,7 +275,7 @@ public final class CampaignCombat {
     public static void damage(ServerLevel l,CampaignUnit u,double amount,UUID owner){
         if(u==null||!u.alive()||!Double.isFinite(amount)||amount<=0)return;CampaignSavedData d=CampaignSavedData.get(l);double dealt=Math.min(u.hp,amount);u.hp-=dealt;u.lastHit=d.clock;
         if(owner!=null){u.damage.merge(owner,dealt,Double::sum);ServerPlayer p=l.getServer().getPlayerList().getPlayer(owner);if(p!=null)CampaignRuntime.engage(l,d,u,p,false);}
-        if(u.hp<=0){CampaignRewards.destroyed(d,u);if(u.shipId>0){com.yourname.radaraddon.munitions.AiCombatMass.discardAi(l,u.shipId);com.yourname.radaraddon.vs2.VS2ShipOps.deleteShipById(l,u.shipId);if(VsPhysics.shipById(l,u.shipId)==null){u.shipId=0;d.shipsChanged();}}CampaignBases.destroy(l,d,u);}d.setDirty();
+        if(u.hp<=0){CampaignRewards.destroyed(d,u);CampaignCookoff.start(l,u);if(u.shipId>0){com.yourname.radaraddon.munitions.AiCombatMass.discardAi(l,u.shipId);com.yourname.radaraddon.vs2.VS2ShipOps.deleteShipById(l,u.shipId);if(VsPhysics.shipById(l,u.shipId)==null){u.shipId=0;d.shipsChanged();}}CampaignBases.destroy(l,d,u);}d.setDirty();
     }
     /** Credit goes to the launch-time owner (projectile owner, then loader tag); "a player aboard the launching ship" is only a fallback. Non-player owners earn nothing. */
     public static UUID owner(Entity e){if(e==null)return null;if(e instanceof ServerPlayer player)return player.getUUID();

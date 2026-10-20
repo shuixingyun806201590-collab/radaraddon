@@ -34,7 +34,12 @@ public final class WariumBlastFx {
 			int when = server.getTickCount() + 1;
 			server.tell(new TickTask(when, new WariumBlastKnock(sl, x, y, z, p)));
 		}
-		WariumBlastFxPacket pkt = new WariumBlastFxPacket(x, y, z, p);
+		sendFx(sl, x, y, z, p, range);
+	}
+
+	/** 只发客户端冲击环/破片特效：不伤人、不击退、不破块。 */
+	public static void sendFx(ServerLevel sl, double x, double y, double z, float power, double range) {
+		WariumBlastFxPacket pkt = new WariumBlastFxPacket(x, y, z, Mth.clamp(power, 4.0F, 36.0F));
 		double r2 = range * range;
 		Vec3 at = new Vec3(x, y, z);
 		for (ServerPlayer player : sl.players()) {
