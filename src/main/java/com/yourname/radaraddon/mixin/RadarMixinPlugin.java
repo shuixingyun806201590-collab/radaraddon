@@ -60,6 +60,23 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.contains("MixinCcPlantGetter")) {
             return resourcePresent("com/verr1/controlcraft/foundation/cimulink/game/PlantGetter.class");
         }
+        if (mixinClassName.contains("MixinCcFieldSyncTracking")
+                || mixinClassName.contains("MixinCcNetworkHandlerTracking")
+                || mixinClassName.contains("MixinCcBlockSyncTracking")) {
+            // Written against ControlCraft 2.25.6 bytecode; the shadows need `SmartBlockEntity delegate`.
+            String sync = "com/verr1/controlcraft/foundation/network/sync/ClientboundFieldSyncHandler.class";
+            String smart = "Lcom/simibubi/create/foundation/blockEntity/SmartBlockEntity;";
+            if (!resourceHasUtf8(sync, "flushQueued")) return false;
+            if (mixinClassName.contains("MixinCcFieldSyncTracking")) {
+                return resourceHasUtf8(sync, "delegate") && resourceHasUtf8(sync, smart);
+            }
+            if (mixinClassName.contains("MixinCcNetworkHandlerTracking")) {
+                String nh = "com/verr1/controlcraft/foundation/network/handler/NetworkHandler.class";
+                return resourceHasUtf8(nh, "syncForAllPlayers") && resourceHasUtf8(nh, "delegate")
+                        && resourceHasUtf8(nh, smart);
+            }
+            return targetClassName != null && resourcePresent(targetClassName.replace('.', '/') + ".class");
+        }
         if (mixinClassName.contains(".controlcraft.")) {
             return resourcePresent("com/verr1/controlcraft/foundation/vsapi/PhysShipWrapper.class");
         }
