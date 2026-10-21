@@ -54,6 +54,7 @@
         "vs.MixinKrunchQueuedSnapshot",
         "vs.MixinKrunchVoxelChunkCloseSafe",
         "vs.MixinTickableCoroutineSafe",
+        "vs.MixinVsDenseVoxelUpdate",
         "cbc.MixinPartialBlockDamageManager",
         "cbc.MixinCbcArmorWeakFire",
         "cbc.MixinAbstractAutocannonProjectile",

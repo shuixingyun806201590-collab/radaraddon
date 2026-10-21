@@ -63,6 +63,12 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.contains(".controlcraft.")) {
             return resourcePresent("com/verr1/controlcraft/foundation/vsapi/PhysShipWrapper.class");
         }
+        if (mixinClassName.contains("MixinVsDenseVoxelUpdate")) {
+            // Written against VS 2.3.0-beta.10 (dense builder + BlockStateInfo.Cache); 2.4 changed the terrain API.
+            return !VsVersion.isVs24OrNewer()
+                    && resourcePresent("org/valkyrienskies/mod/common/VSGameUtilsKt.class")
+                    && resourcePresent("org/valkyrienskies/mod/common/BlockStateInfo$Cache.class");
+        }
         if (mixinClassName.contains("MixinVsAdditionEntityDragger")) {
             return resourcePresent(
                     "io/github/xiewuzhiying/vs_addition/context/ExtendedEntityDragger.class");
