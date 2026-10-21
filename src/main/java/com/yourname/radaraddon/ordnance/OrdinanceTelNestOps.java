@@ -13,6 +13,7 @@ import com.simibubi.create.content.contraptions.StructureTransform;
 import com.simibubi.create.content.contraptions.bearing.BearingContraption;
 import com.simibubi.create.content.contraptions.glue.SuperGlueEntity;
 import com.simibubi.create.foundation.collision.Matrix3d;
+import com.simibubi.create.foundation.utility.BlockFace;
 import com.simibubi.create.foundation.utility.AngleHelper;
 import com.simibubi.create.foundation.utility.VecHelper;
 import com.yourname.radaraddon.RadarAddonMod;
@@ -67,6 +68,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.WeakHashMap;
 
 /**
@@ -76,6 +78,8 @@ import java.util.WeakHashMap;
 public final class OrdinanceTelNestOps {
 
 	private static final int MAX_HUBS = 8;
+	/** Structure levels counted from the primary TEL (user 10-21: turret on turret, up to five). */
+	public static final int MAX_LEVELS = 5;
 	private static final int MAX_PEEL = 4096;
 	private static final int MAX_WALK = 100000;
 	private static final String NBT_SEAT = "TelNestSeat";
@@ -535,7 +539,7 @@ public final class OrdinanceTelNestOps {
 		if (!haveRest) {
 			AbstractContraptionEntity parent = tel.moved();
 			if (parent != null) {
-				for (Entity p : parent.getPassengers()) {
+				for (Entity p : tree(parent)) {
 					if (!(p instanceof ControlledContraptionEntity nested) || nested.getContraption() == null
 							|| nested.getContraption().getBlocks() == null || childYawAxis(nested)) {
 						continue;
@@ -692,7 +696,7 @@ public final class OrdinanceTelNestOps {
 		return out;
 	}
 
-	private static void peelInFront(OrdinanceTelContraption parent, OrdinanceTelNestHub hub) {
+	private static void peelInFront(Contraption parent, OrdinanceTelNestHub hub) {
 		Map<BlockPos, StructureBlockInfo> blocks = parent.getBlocks();
 		ArrayDeque<BlockPos> q = new ArrayDeque<>();
 		Set<BlockPos> peel = new HashSet<>();
@@ -795,7 +799,7 @@ public final class OrdinanceTelNestOps {
 		}
 	}
 
-	private static void prepareCbc(OrdinanceTelContraption parent, Level world, OrdinanceTelNestHub hub) {
+	private static void prepareCbc(Contraption parent, Level world, OrdinanceTelNestHub hub) {
 		BlockPos assembly = assemblyPos(world, hub);
 		if (assembly == null || world.isEmptyBlock(assembly)) {
 			return;
@@ -821,7 +825,7 @@ public final class OrdinanceTelNestOps {
 		}
 	}
 
-	private static void drop(OrdinanceTelContraption parent, Set<BlockPos> peel) {
+	private static void drop(Contraption parent, Set<BlockPos> peel) {
 		if (peel == null || peel.isEmpty()) {
 			return;
 		}
@@ -908,13 +912,13 @@ public final class OrdinanceTelNestOps {
 		}
 		for (OrdinanceTelNestHub hub : hubs) {
 			try {
-				if (alreadyRiding(parent, oc, hub.localPos)) {
+				if (alreadyRiding(parent, hub.localPos)) {
 					continue;
 				}
 				if (hub.kind == OrdinanceTelNestHub.KIND_TEL) {
-					spawnTel(tel, parent, oc, hub, world);
+					spawnTel(tel, parent, hub, world, 2);
 				} else {
-					spawnCbc(tel, parent, oc, hub, world);
+					spawnCbc(tel, parent, hub, world);
 				}
 			} catch (Throwable t) {
 				warnOnce("remount saved nest", t);
@@ -978,13 +982,12 @@ public final class OrdinanceTelNestOps {
 		return hub;
 	}
 
-	private static boolean alreadyRiding(AbstractContraptionEntity parent, OrdinanceTelContraption oc,
-			BlockPos localPos) {
+	private static boolean alreadyRiding(AbstractContraptionEntity parent, BlockPos localPos) {
 		if (parent == null || localPos == null) {
 			return false;
 		}
 		for (Entity p : parent.getPassengers()) {
-			if (p instanceof AbstractContraptionEntity && localPos.equals(oc.nestHubOf(p.getUUID()))) {
+			if (p instanceof AbstractContraptionEntity && localPos.equals(hubOf(parent.getContraption(), p.getUUID()))) {
 				return true;
 			}
 		}
@@ -1013,9 +1016,14 @@ public final class OrdinanceTelNestOps {
 		return bestD > 256.0 ? null : best;
 	}
 
-	private static void spawnTel(OrdinanceTelBlockEntity tel, ControlledContraptionEntity parent,
-			OrdinanceTelContraption oc, OrdinanceTelNestHub hub, Level world) throws AssemblyException {
-		BearingContraption sub = assembleTelSub(oc, hub, world);
+	/** Assemble the turret on {@code hub} as structure level {@code level}, riding {@code parent} (any level). */
+	private static void spawnTel(OrdinanceTelBlockEntity tel, AbstractContraptionEntity parent,
+			OrdinanceTelNestHub hub, Level world, int level) throws AssemblyException {
+		if (level > MAX_LEVELS) {
+			return;
+		}
+		Contraption oc = parent.getContraption();
+		BearingContraption sub = assembleTelSub(oc, hub, world, level);
 		if (sub == null || sub.getBlocks() == null || sub.getBlocks().isEmpty()) {
 			return;
 		}
@@ -1033,11 +1041,64 @@ public final class OrdinanceTelNestOps {
 		child.startRiding(parent, true);
 		followSeat(parent, child);
 		AllSoundEvents.CONTRAPTION_ASSEMBLE.playOnServer(world, (Vec3i) hub.worldPos);
-		bakeRestPose(tel, oc);
+		spawnInside(tel, child, world, level);
+		bakeRestPose(tel, oc instanceof OrdinanceTelContraption root ? root : null);
+	}
+
+	/** A level that was just assembled brings up its own turrets / gun mounts as the next level (up to MAX_LEVELS). */
+	private static void spawnInside(OrdinanceTelBlockEntity tel, AbstractContraptionEntity host, Level world, int level) {
+		if (level >= MAX_LEVELS || !(host.getContraption() instanceof OrdinanceTelNestContraption nc)) {
+			return;
+		}
+		for (OrdinanceTelNestHub hub : new ArrayList<>(nc.nests)) {
+			if (alreadyRiding(host, hub.localPos)) {
+				continue;
+			}
+			try {
+				if (hub.kind == OrdinanceTelNestHub.KIND_TEL) {
+					spawnTel(tel, host, hub, world, level + 1);
+				} else {
+					spawnCbc(tel, host, hub, world);
+				}
+			} catch (Throwable t) {
+				warnOnce("spawn level " + (level + 1), t);
+			}
+		}
+	}
+
+	/**
+	 * A level assembled from the world: list its own turrets / gun mounts and leave what sits in front of them in the world
+	 * (Create's search may reach it around the cut face), so the next level can be assembled from there.
+	 */
+	private static void peelHost(OrdinanceTelNestContraption c, Level world) {
+		c.nests.clear();
+		if (c.getBlocks() == null || c.anchor == null) {
+			return;
+		}
+		for (Map.Entry<BlockPos, StructureBlockInfo> e : new ArrayList<>(c.getBlocks().entrySet())) {
+			if (c.nests.size() >= MAX_HUBS) {
+				break;
+			}
+			StructureBlockInfo info = e.getValue();
+			int kind = info == null ? 0 : kindOf(info.state());
+			Direction face = kind == 0 ? null : cutFace(info.state());
+			if (face == null || e.getKey() == null) {
+				continue;
+			}
+			c.nests.add(new OrdinanceTelNestHub(kind, c.anchor.offset(e.getKey()), e.getKey(), face,
+					info.nbt() != null ? info.nbt() : new CompoundTag()));
+		}
+		for (OrdinanceTelNestHub hub : c.nests) {
+			if (hub.kind == OrdinanceTelNestHub.KIND_TEL) {
+				peelInFront(c, hub);
+			} else {
+				prepareCbc(c, world, hub);
+			}
+		}
 	}
 
 	@Nullable
-	private static BearingContraption assembleTelSub(OrdinanceTelContraption oc, OrdinanceTelNestHub hub, Level world)
+	private static BearingContraption assembleTelSub(Contraption oc, OrdinanceTelNestHub hub, Level world, int level)
 			throws AssemblyException {
 		if (hub == null || world == null || hub.face == null) {
 			return null;
@@ -1047,6 +1108,9 @@ public final class OrdinanceTelNestOps {
 			OrdinanceTelNestContraption live = new OrdinanceTelNestContraption(hub.face);
 			try {
 				if (live.assemble(world, hub.worldPos) && live.getBlocks() != null && !live.getBlocks().isEmpty()) {
+					if (level < MAX_LEVELS) {
+						peelHost(live, world);
+					}
 					live.removeBlocksFromWorld(world, BlockPos.ZERO);
 					return live;
 				}
@@ -1071,8 +1135,9 @@ public final class OrdinanceTelNestOps {
 		return null;
 	}
 
-	private static void spawnCbc(OrdinanceTelBlockEntity tel, ControlledContraptionEntity parent,
-			OrdinanceTelContraption oc, OrdinanceTelNestHub hub, Level world) {
+	private static void spawnCbc(OrdinanceTelBlockEntity tel, AbstractContraptionEntity parent,
+			OrdinanceTelNestHub hub, Level world) {
+		Contraption oc = parent.getContraption();
 		AbstractMountedCannonContraption mounted = hub.cbc;
 		BlockPos assembly = assemblyPos(world, hub);
 		if (mounted == null) {
@@ -1186,6 +1251,118 @@ public final class OrdinanceTelNestOps {
 		child.setPos(child.getX(), child.getY(), child.getZ());
 	}
 
+	// ---- tree of nested structures (levels 2..MAX_LEVELS riding the primary TEL's contraption) ----
+
+	/** Nested structures under {@code top}, parents before children (breadth-first), never deeper than MAX_LEVELS. */
+	public static List<AbstractContraptionEntity> tree(@Nullable AbstractContraptionEntity top) {
+		List<AbstractContraptionEntity> out = new ArrayList<>();
+		if (top == null) {
+			return out;
+		}
+		List<AbstractContraptionEntity> hosts = new ArrayList<>();
+		List<Integer> levels = new ArrayList<>();
+		hosts.add(top);
+		levels.add(levelOf(top));
+		for (int i = 0; i < hosts.size(); i++) {
+			int level = levels.get(i);
+			if (level >= MAX_LEVELS) {
+				continue;
+			}
+			for (Entity p : hosts.get(i).getPassengers()) {
+				if (p instanceof AbstractContraptionEntity child && child.isAlive() && ridingTel(child)) {
+					hosts.add(child);
+					levels.add(level + 1);
+					out.add(child);
+				}
+			}
+		}
+		return out;
+	}
+
+	/** 1 for the primary TEL's own contraption, 2 for what rides it, ... */
+	public static int levelOf(@Nullable Entity e) {
+		int level = 1;
+		for (Entity at = e; at != null && level <= MAX_LEVELS + 2 && ridingTel(at)
+				&& at.getVehicle() instanceof AbstractContraptionEntity; at = at.getVehicle()) {
+			level++;
+		}
+		return level;
+	}
+
+	/** The primary TEL's contraption a nested structure (or the root itself) belongs to. */
+	@Nullable
+	public static AbstractContraptionEntity rootOf(@Nullable Entity e) {
+		Entity at = e;
+		for (int n = 0; at != null && n <= MAX_LEVELS + 2 && ridingTel(at)
+				&& at.getVehicle() instanceof AbstractContraptionEntity up; n++) {
+			at = up;
+		}
+		return at instanceof AbstractContraptionEntity ace ? ace : null;
+	}
+
+	/**
+	 * A hub's address for GUI / CC: its block in the root's assembly frame (host anchor + local - root anchor). Unique
+	 * across levels; for a hub on the root it is just the root-local position, as before.
+	 */
+	public static BlockPos address(AbstractContraptionEntity root, AbstractContraptionEntity host, BlockPos local) {
+		Contraption rc = root.getContraption(), hc = host.getContraption();
+		if (root == host || rc == null || hc == null || rc.anchor == null || hc.anchor == null) {
+			return local;
+		}
+		return hc.anchor.offset(local).subtract(rc.anchor);
+	}
+
+	@Nullable
+	private static java.lang.reflect.Field subField;
+	private static boolean subTried;
+
+	/** Contraption.stabilizedSubContraptions (protected): the hub each nested structure is mounted on; saved by Create. */
+	@SuppressWarnings("unchecked")
+	@Nullable
+	private static Map<UUID, BlockFace> subs(@Nullable Contraption c) {
+		if (c == null) {
+			return null;
+		}
+		if (!subTried) {
+			subTried = true;
+			try {
+				java.lang.reflect.Field f = Contraption.class.getDeclaredField("stabilizedSubContraptions");
+				f.setAccessible(true);
+				subField = f;
+			} catch (Throwable t) {
+				warnOnce("Contraption.stabilizedSubContraptions lookup (levels 3+ cannot bind)", t);
+			}
+		}
+		try {
+			return subField == null ? null : (Map<UUID, BlockFace>) subField.get(c);
+		} catch (Throwable t) {
+			warnOnce("Contraption.stabilizedSubContraptions read", t);
+			return null;
+		}
+	}
+
+	static void rememberNest(Contraption c, UUID id, BlockPos hubLocal, Direction face) {
+		if (c instanceof OrdinanceTelContraption oc) {
+			oc.rememberNest(id, hubLocal, face);
+			return;
+		}
+		Map<UUID, BlockFace> m = subs(c);
+		if (m != null && id != null && hubLocal != null && face != null) {
+			m.put(id, new BlockFace(hubLocal, face));
+		}
+	}
+
+	/** Hub block (in the host's local frame) a nested structure is mounted on. */
+	@Nullable
+	static BlockPos hubOf(@Nullable Contraption c, UUID id) {
+		if (c instanceof OrdinanceTelContraption oc) {
+			return oc.nestHubOf(id);
+		}
+		Map<UUID, BlockFace> m = subs(c);
+		BlockFace f = m == null || id == null ? null : m.get(id);
+		return f == null ? null : f.getPos();
+	}
+
 	static void warnOnce(String where, Throwable t) {
 		if (WARNED.add(where)) {
 			LOG.warn("[tel-nest] {} failed: {}", where, t.toString(), t);
@@ -1206,14 +1383,18 @@ public final class OrdinanceTelNestOps {
 		Level world = tel.getLevel();
 		boolean client = world != null && world.isClientSide();
 		boolean fresh = client && tel.takeNestSyncFresh();
-		for (Entity p : parent.getPassengers()) {
+		// every level, parents before children (a child follows its host's seat after the host moved)
+		for (AbstractContraptionEntity p : tree(parent)) {
+			if (!(p.getVehicle() instanceof AbstractContraptionEntity host)) {
+				continue;
+			}
 			if (p instanceof ControlledContraptionEntity nested) {
 				sphereBounds(nested);
 				OrdinanceTelNestControl ctrl = controlFor(nested, tel.getBlockPos());
 				// Every child, any axis: the server servo is the authority; the client runs the same servo toward the
 				// synced target and only re-snaps on a fresh packet that disagrees by more than RESNAP_DEG.
 				if (client) {
-					float[] synced = fresh ? syncedServo(tel, parent, nested) : null;
+					float[] synced = fresh ? tel.nestSync().get(nested.getUUID()) : null;
 					if (synced != null) {
 						ctrl.applySync(synced, RESNAP_DEG);
 					}
@@ -1223,14 +1404,12 @@ public final class OrdinanceTelNestOps {
 				} else {
 					ctrl.holdFrozen();
 				}
-				followSeat(parent, nested);
+				followSeat(host, nested);
 			} else if (p instanceof PitchOrientedContraptionEntity poce) {
 				CBC.computeIfAbsent(poce, e -> new OrdinanceTelCbcControl(tel.getBlockPos())).bind(poce);
-				// Same pose function on both sides (yaw()/pitch() are synced in the TEL packet).
-				float parentYaw = 0.0F;
-				if (parent instanceof ControlledContraptionEntity pce && pce.getRotationAxis() == Direction.Axis.Y) {
-					parentYaw = pce.getAngle(1.0F);
-				}
+				// Same pose function on both sides (yaw()/pitch() are synced in the TEL packet). A CBC mount keeps its
+				// own world yaw, so it counter-turns by every yawing level above it.
+				float parentYaw = yawAbove(poce);
 				if (tel.yawAxis()) {
 					poce.yaw = poce.getInitialYaw() - parentYaw;
 					poce.prevYaw = poce.yaw;
@@ -1238,26 +1417,38 @@ public final class OrdinanceTelNestOps {
 					poce.yaw = tel.fromCreateYaw(tel.yaw());
 				}
 				poce.pitch = tel.fromCreatePitch(tel.pitch());
-				followSeat(parent, poce);
+				followSeat(host, poce);
 			}
 		}
 	}
 
-	/** Server: per-child servo state for the TEL packet, keyed by seat (the child's connected block in the parent). */
+	/** Sum of the Y-axis turns of the levels a structure rides on. */
+	private static float yawAbove(Entity e) {
+		float sum = 0.0F;
+		Entity at = e;
+		for (int n = 0; n <= MAX_LEVELS && ridingTel(at) && at.getVehicle() instanceof AbstractContraptionEntity up; n++) {
+			if (up instanceof ControlledContraptionEntity c && c.getRotationAxis() == Direction.Axis.Y) {
+				sum += c.getAngle(1.0F);
+			}
+			at = up;
+		}
+		return sum;
+	}
+
+	/** Server: servo state of every level for the TEL packet, keyed by the structure's entity UUID (same on the client). */
 	public static ListTag writeServos(OrdinanceTelBlockEntity tel) {
 		ListTag out = new ListTag();
 		AbstractContraptionEntity parent = tel == null ? null : tel.moved();
 		if (parent == null) {
 			return out;
 		}
-		for (Entity p : parent.getPassengers()) {
+		for (AbstractContraptionEntity p : tree(parent)) {
 			OrdinanceTelNestControl ctrl = p instanceof ControlledContraptionEntity ? TEL.get(p) : null;
-			BlockPos seat = ctrl == null ? null : seatOf(parent, p);
-			if (seat == null) {
+			if (ctrl == null) {
 				continue;
 			}
 			CompoundTag t = new CompoundTag();
-			t.putLong("Seat", seat.asLong());
+			t.putUUID("Id", p.getUUID());
 			t.putFloat("T", ctrl.target());
 			t.putFloat("A", ctrl.angle());
 			t.putFloat("S", ctrl.slew());
@@ -1268,20 +1459,17 @@ public final class OrdinanceTelNestOps {
 		return out;
 	}
 
-	/** Client: packet list -> seat -> {target, angle, slew, min, max}. */
-	public static void readServos(Map<Long, float[]> into, ListTag list) {
+	/** Client: packet list -> structure UUID -> {target, angle, slew, min, max}. */
+	public static void readServos(Map<UUID, float[]> into, ListTag list) {
 		into.clear();
 		for (int i = 0; i < list.size(); i++) {
 			CompoundTag t = list.getCompound(i);
-			into.put(t.getLong("Seat"), new float[] {t.getFloat("T"), t.getFloat("A"), t.getFloat("S"),
+			if (!t.hasUUID("Id")) {
+				continue;
+			}
+			into.put(t.getUUID("Id"), new float[] {t.getFloat("T"), t.getFloat("A"), t.getFloat("S"),
 					t.getFloat("Lo"), t.getFloat("Hi")});
 		}
-	}
-
-	@Nullable
-	private static float[] syncedServo(OrdinanceTelBlockEntity tel, AbstractContraptionEntity parent, Entity child) {
-		BlockPos seat = seatOf(parent, child);
-		return seat == null ? null : tel.nestSync().get(seat.asLong());
 	}
 
 	/**
@@ -1294,7 +1482,7 @@ public final class OrdinanceTelNestOps {
 			return 0;
 		}
 		int h = 1;
-		for (Entity p : parent.getPassengers()) {
+		for (AbstractContraptionEntity p : tree(parent)) {
 			OrdinanceTelNestControl ctrl = p instanceof ControlledContraptionEntity ? TEL.get(p) : null;
 			if (ctrl != null) {
 				h = 31 * h + Float.floatToIntBits(ctrl.target());
@@ -1315,7 +1503,7 @@ public final class OrdinanceTelNestOps {
 		if (parent == null) {
 			return false;
 		}
-		for (Entity p : parent.getPassengers()) {
+		for (AbstractContraptionEntity p : tree(parent)) {
 			OrdinanceTelNestControl ctrl = p instanceof ControlledContraptionEntity ? TEL.get(p) : null;
 			if (ctrl != null && Math.abs(Mth.wrapDegrees(ctrl.target() - ctrl.angle())) > 0.01F) {
 				return true;
@@ -1338,14 +1526,14 @@ public final class OrdinanceTelNestOps {
 		}
 		Level world = tel.getLevel();
 		for (OrdinanceTelNestHub hub : oc.nests) {
-			if (hub == null || alreadyRiding(parent, oc, hub.localPos)) {
+			if (hub == null || alreadyRiding(parent, hub.localPos)) {
 				continue;
 			}
 			try {
 				if (hub.kind == OrdinanceTelNestHub.KIND_TEL) {
-					spawnTel(tel, cce, oc, hub, world);
+					spawnTel(tel, cce, hub, world, 2);
 				} else {
-					spawnCbc(tel, cce, oc, hub, world);
+					spawnCbc(tel, cce, hub, world);
 				}
 			} catch (Throwable t) {
 				warnOnce("spawn nested child", t);
@@ -1362,17 +1550,40 @@ public final class OrdinanceTelNestOps {
 		if (parent == null) {
 			return;
 		}
-		for (Entity p : parent.getPassengers()) {
-			if (p instanceof ControlledContraptionEntity nested) {
-				OrdinanceTelNestControl ctrl = TEL.get(nested);
-				if (ctrl != null && !ctrl.yawAxis()) {
-					ctrl.setSlew(tel.slewDegPerSec());
-					ctrl.setTarget(value);
-				}
-			} else if (p instanceof PitchOrientedContraptionEntity poce) {
+		for (ControlledContraptionEntity nested : aimNodes(parent, false)) {
+			OrdinanceTelNestControl ctrl = TEL.get(nested);
+			ctrl.setSlew(tel.slewDegPerSec());
+			ctrl.setTarget(value);
+		}
+		for (AbstractContraptionEntity p : tree(parent)) {
+			if (p instanceof PitchOrientedContraptionEntity poce) {
 				poce.pitch = tel.fromCreatePitch(value);
 			}
 		}
+	}
+
+	/**
+	 * Levels the turret aim drives on one axis: every nested servo of that axis at the shallowest level that has one
+	 * (level 2 elevation on a level 1 slew, as before). Deeper levels of the same axis keep their own GUI / CC targets.
+	 */
+	private static List<ControlledContraptionEntity> aimNodes(AbstractContraptionEntity root, boolean yaw) {
+		List<ControlledContraptionEntity> out = new ArrayList<>();
+		int best = Integer.MAX_VALUE;
+		for (AbstractContraptionEntity p : tree(root)) {
+			OrdinanceTelNestControl ctrl = p instanceof ControlledContraptionEntity ? TEL.get(p) : null;
+			if (ctrl == null || ctrl.yawAxis() != yaw) {
+				continue;
+			}
+			int level = levelOf(p);
+			if (level < best) {
+				out.clear();
+				best = level;
+			}
+			if (level == best) {
+				out.add((ControlledContraptionEntity) p);
+			}
+		}
+		return out;
 	}
 
 	public static void driveYaw(OrdinanceTelBlockEntity tel, float value) {
@@ -1384,14 +1595,12 @@ public final class OrdinanceTelNestOps {
 		if (parent == null) {
 			return;
 		}
-		for (Entity p : parent.getPassengers()) {
-			if (p instanceof ControlledContraptionEntity nested) {
-				OrdinanceTelNestControl ctrl = TEL.get(nested);
-				if (ctrl != null && ctrl.yawAxis()) {
-					ctrl.setTarget(value);
-				}
-			} else if (p instanceof PitchOrientedContraptionEntity poce) {
-				if (!tel.yawAxis()) {
+		for (ControlledContraptionEntity nested : aimNodes(parent, true)) {
+			TEL.get(nested).setTarget(value);
+		}
+		if (!tel.yawAxis()) {
+			for (AbstractContraptionEntity p : tree(parent)) {
+				if (p instanceof PitchOrientedContraptionEntity poce) {
 					poce.yaw = value;
 				}
 			}
@@ -1402,50 +1611,40 @@ public final class OrdinanceTelNestOps {
 		if (sl == null || parent == null) {
 			return;
 		}
-		for (Entity p : parent.getPassengers()) {
-			if (p instanceof AbstractContraptionEntity ace && ace.isAlive()) {
-				ContraptionRackAccess.fireAllOn(sl, ace);
-				if (ace instanceof PitchOrientedContraptionEntity poce
-						&& poce.getContraption() instanceof AbstractMountedCannonContraption mounted) {
-					try {
-						mounted.fireShot(sl, poce);
-					} catch (Throwable t) {
-						warnOnce("fire CBC rider", t);
-					}
+		for (AbstractContraptionEntity ace : tree(parent)) {
+			ContraptionRackAccess.fireAllOn(sl, ace);
+			if (ace instanceof PitchOrientedContraptionEntity poce
+					&& poce.getContraption() instanceof AbstractMountedCannonContraption mounted) {
+				try {
+					mounted.fireShot(sl, poce);
+				} catch (Throwable t) {
+					warnOnce("fire CBC rider", t);
 				}
 			}
 		}
 	}
 
+	/** Right click on a turret / gun mount block inside any level: assemble it as the next level riding that structure. */
 	public static boolean assembleNestAt(AbstractContraptionEntity parent, BlockPos localPos) {
-		if (parent == null || localPos == null || !(parent instanceof ControlledContraptionEntity cce)) {
+		if (parent == null || localPos == null || !(parent instanceof ControlledContraptionEntity)
+				|| parent.getContraption() == null) {
 			return false;
 		}
-		if (!(parent.getContraption() instanceof OrdinanceTelContraption oc)) {
-			return false;
-		}
+		Contraption oc = parent.getContraption();
 		Level world = parent.level();
 		if (world == null || world.isClientSide() || !VS2ReflectionHelper.isLiveMinecraftLevel(world)) {
 			return false;
 		}
-		for (Entity p : parent.getPassengers()) {
-			if (p instanceof AbstractContraptionEntity && localPos.equals(oc.nestHubOf(p.getUUID()))) {
-				return true;
-			}
+		if (alreadyRiding(parent, localPos)) {
+			return true;
 		}
-		OrdinanceTelBlockEntity tel = findPrimary(parent);
-		if (tel == null) {
+		AbstractContraptionEntity root = rootOf(parent);
+		OrdinanceTelBlockEntity tel = findPrimary(root);
+		int level = levelOf(parent) + 1;
+		if (tel == null || level > MAX_LEVELS) {
 			return false;
 		}
-		OrdinanceTelNestHub hub = null;
-		if (oc.nests != null) {
-			for (OrdinanceTelNestHub n : oc.nests) {
-				if (localPos.equals(n.localPos)) {
-					hub = n;
-					break;
-				}
-			}
-		}
+		OrdinanceTelNestHub hub = knownHub(oc, localPos);
 		if (hub == null) {
 			hub = hubFromParent(oc, parent, localPos);
 		}
@@ -1454,11 +1653,11 @@ public final class OrdinanceTelNestOps {
 		}
 		try {
 			if (hub.kind == OrdinanceTelNestHub.KIND_TEL) {
-				spawnTel(tel, cce, oc, hub, world);
+				spawnTel(tel, parent, hub, world, level);
 			} else {
-				spawnCbc(tel, cce, oc, hub, world);
+				spawnCbc(tel, parent, hub, world);
 			}
-			bakeRestPose(tel, oc);
+			bakeRestPose(tel, null);
 			return true;
 		} catch (Throwable t) {
 			warnOnce("assemble nest", t);
@@ -1466,19 +1665,36 @@ public final class OrdinanceTelNestOps {
 		}
 	}
 
+	@Nullable
+	private static OrdinanceTelNestHub knownHub(Contraption c, BlockPos local) {
+		List<OrdinanceTelNestHub> list = c instanceof OrdinanceTelContraption oc ? oc.nests
+				: c instanceof OrdinanceTelNestContraption nc ? nc.nests : null;
+		if (list != null) {
+			for (OrdinanceTelNestHub n : list) {
+				if (local.equals(n.localPos)) {
+					return n;
+				}
+			}
+		}
+		return null;
+	}
+
 	public static boolean openNestGui(Player player, AbstractContraptionEntity parent, BlockPos localPos) {
 		if (!(player instanceof ServerPlayer sp) || parent == null || localPos == null) {
 			return false;
 		}
-		OrdinanceTelBlockEntity tel = findPrimary(parent);
+		AbstractContraptionEntity root = rootOf(parent);
+		OrdinanceTelBlockEntity tel = findPrimary(root);
 		if (tel == null) {
 			return false;
 		}
-		NetworkHooks.openScreen(sp, new com.yourname.radaraddon.menu.OrdinanceTelMenuProvider(tel.getBlockPos(), localPos),
+		// any level: the GUI addresses the hub in the root's assembly frame (address())
+		BlockPos addr = address(root, parent, localPos);
+		NetworkHooks.openScreen(sp, new com.yourname.radaraddon.menu.OrdinanceTelMenuProvider(tel.getBlockPos(), addr),
 				buf -> {
 					buf.writeBlockPos(tel.getBlockPos());
 					buf.writeBoolean(true);
-					buf.writeBlockPos(localPos);
+					buf.writeBlockPos(addr);
 				});
 		return true;
 	}
@@ -1580,8 +1796,52 @@ public final class OrdinanceTelNestOps {
 	}
 
 	public static boolean nestAssemble(OrdinanceTelBlockEntity tel, BlockPos local) {
-		AbstractContraptionEntity parent = tel == null ? null : tel.moved();
-		return assembleNestAt(parent, local);
+		AbstractContraptionEntity root = tel == null ? null : tel.moved();
+		AbstractContraptionEntity host = hostAt(root, local);
+		return host != null && assembleNestAt(host, toHostLocal(root, host, local));
+	}
+
+	/** Structure (root or any level) holding the hub block at a GUI address. */
+	@Nullable
+	private static AbstractContraptionEntity hostAt(@Nullable AbstractContraptionEntity root, BlockPos addr) {
+		if (root == null || addr == null) {
+			return null;
+		}
+		List<AbstractContraptionEntity> hosts = tree(root);
+		hosts.add(0, root);
+		for (AbstractContraptionEntity h : hosts) {
+			Contraption c = h.getContraption();
+			StructureBlockInfo info = c == null || c.getBlocks() == null ? null : c.getBlocks().get(toHostLocal(root, h, addr));
+			if (info != null && kindOf(info.state()) != 0) {
+				return h;
+			}
+		}
+		return null;
+	}
+
+	private static BlockPos toHostLocal(AbstractContraptionEntity root, AbstractContraptionEntity host, BlockPos addr) {
+		Contraption rc = root.getContraption(), hc = host.getContraption();
+		if (root == host || rc == null || hc == null || rc.anchor == null || hc.anchor == null) {
+			return addr;
+		}
+		return addr.offset(rc.anchor).subtract(hc.anchor);
+	}
+
+	/** Nested structure mounted on the hub at a GUI address, any level. */
+	@Nullable
+	private static AbstractContraptionEntity nodeAt(@Nullable AbstractContraptionEntity root, BlockPos addr) {
+		if (root == null || addr == null) {
+			return null;
+		}
+		for (AbstractContraptionEntity n : tree(root)) {
+			if (n.getVehicle() instanceof AbstractContraptionEntity host) {
+				BlockPos hub = hubOf(host.getContraption(), n.getUUID());
+				if (hub != null && addr.equals(address(root, host, hub))) {
+					return n;
+				}
+			}
+		}
+		return null;
 	}
 
 	public static boolean nestDisassemble(OrdinanceTelBlockEntity tel, BlockPos local) {
@@ -1596,46 +1856,26 @@ public final class OrdinanceTelNestOps {
 		if (parent == null) {
 			return Float.NaN;
 		}
-		for (Entity p : parent.getPassengers()) {
-			if (!(p instanceof ControlledContraptionEntity nested)) {
-				continue;
-			}
-			OrdinanceTelNestControl ctrl = TEL.get(nested);
-			if (ctrl != null && ctrl.yawAxis() == yaw) {
-				return ctrl.angle();
-			}
-		}
-		return Float.NaN;
+		List<ControlledContraptionEntity> nodes = aimNodes(parent, yaw);
+		return nodes.isEmpty() ? Float.NaN : TEL.get(nodes.get(0)).angle();
 	}
 
 	@Nullable
 	private static OrdinanceTelNestControl nestCtrl(OrdinanceTelBlockEntity tel, BlockPos local) {
-		AbstractContraptionEntity parent = tel == null ? null : tel.moved();
-		if (parent == null || local == null || !(parent.getContraption() instanceof OrdinanceTelContraption oc)) {
-			return null;
-		}
-		for (Entity p : parent.getPassengers()) {
-			if (p instanceof ControlledContraptionEntity nested && local.equals(oc.nestHubOf(p.getUUID()))) {
-				return TEL.get(nested);
-			}
-		}
-		return null;
+		AbstractContraptionEntity node = nodeAt(tel == null ? null : tel.moved(), local);
+		return node instanceof ControlledContraptionEntity ? TEL.get(node) : null;
 	}
 
 	@Nullable
 	private static OrdinanceTelNestHub nestHub(OrdinanceTelBlockEntity tel, BlockPos local) {
-		AbstractContraptionEntity parent = tel == null ? null : tel.moved();
-		if (parent == null || local == null || !(parent.getContraption() instanceof OrdinanceTelContraption oc)) {
+		AbstractContraptionEntity root = tel == null ? null : tel.moved();
+		AbstractContraptionEntity host = hostAt(root, local);
+		if (host == null || host.getContraption() == null) {
 			return null;
 		}
-		if (oc.nests != null) {
-			for (OrdinanceTelNestHub hub : oc.nests) {
-				if (local.equals(hub.localPos)) {
-					return hub;
-				}
-			}
-		}
-		return hubFromParent(oc, parent, local);
+		BlockPos hl = toHostLocal(root, host, local);
+		OrdinanceTelNestHub hub = knownHub(host.getContraption(), hl);
+		return hub != null ? hub : hubFromParent(host.getContraption(), host, hl);
 	}
 
 	@Nullable
@@ -1645,15 +1885,7 @@ public final class OrdinanceTelNestOps {
 	}
 
 	public static boolean nestPassengerAssembled(AbstractContraptionEntity parent, BlockPos localPos) {
-		if (parent == null || localPos == null || !(parent.getContraption() instanceof OrdinanceTelContraption oc)) {
-			return false;
-		}
-		for (Entity p : parent.getPassengers()) {
-			if (p instanceof AbstractContraptionEntity && localPos.equals(oc.nestHubOf(p.getUUID()))) {
-				return true;
-			}
-		}
-		return false;
+		return parent != null && parent.getContraption() != null && alreadyRiding(parent, localPos);
 	}
 
 	@Nullable
@@ -1750,7 +1982,7 @@ public final class OrdinanceTelNestOps {
 	}
 
 	@Nullable
-	private static OrdinanceTelNestHub hubFromParent(OrdinanceTelContraption oc, AbstractContraptionEntity parent,
+	private static OrdinanceTelNestHub hubFromParent(Contraption oc, AbstractContraptionEntity parent,
 			BlockPos localPos) {
 		if (oc.getBlocks() == null) {
 			return null;
@@ -2044,11 +2276,11 @@ public final class OrdinanceTelNestOps {
 		passenger.getPersistentData().putLong(NBT_SEAT, local.asLong());
 	}
 
-	private static void bindNest(OrdinanceTelContraption oc, Entity e, OrdinanceTelNestHub hub) {
+	private static void bindNest(Contraption oc, Entity e, OrdinanceTelNestHub hub) {
 		if (oc == null || e == null || hub == null || hub.localPos == null || hub.face == null) {
 			return;
 		}
-		oc.rememberNest(e.getUUID(), hub.localPos, hub.face);
+		rememberNest(oc, e.getUUID(), hub.localPos, hub.face);
 		BlockPos connected = hub.localPos.relative(hub.face);
 		SEAT.put(e, connected);
 		e.getPersistentData().putLong(NBT_SEAT, connected.asLong());
@@ -2095,102 +2327,165 @@ public final class OrdinanceTelNestOps {
 		}
 	}
 
-	public static void disassembleRiders(AbstractContraptionEntity parent) {
-		if (parent == null || parent.level().isClientSide() || parent.getContraption() == null) {
+	/** Structures whose subtree an outer disassembly is flattening (their own disassemble hook must not redo it). */
+	private static final Set<Entity> FLATTENING = java.util.Collections.newSetFromMap(new WeakHashMap<>());
+	private static final int[] IDENTITY = {1, 0, 0, 0, 1, 0, 0, 0, 1};
+
+	/**
+	 * Disassembly of a structure that carries nested levels (any depth). Every level is placed from the pose before
+	 * anything moves: its snapped (90°) world rotation is the product of all levels above it and its own, its anchor is
+	 * where its seat block lands under its host's snapped rotation. Each nested level then has that whole rotation baked
+	 * into its blocks and is disassembled at angle 0, deepest first, so nothing below is ever placed with a host's
+	 * already-baked data. The top level itself is left to Create (or, if it is nested, flattened the same way).
+	 * CBC mounts are not disassembled here (unchanged behaviour); they only get their position and yaw.
+	 */
+	public static void disassembleRiders(AbstractContraptionEntity top) {
+		if (top == null || top.level().isClientSide() || top.getContraption() == null || FLATTENING.contains(top)) {
 			return;
 		}
-		StructureTransform parentTx = parentTransform(parent);
-		List<Entity> copy = new ArrayList<>(parent.getPassengers());
-		for (Entity p : copy) {
-			if (!(p instanceof AbstractContraptionEntity ace) || !ace.isAlive()) {
-				continue;
-			}
-			if (p instanceof OrientedContraptionEntity) {
-				if (TEL.get(p) != null) {
-					parkOriented(parent, parentTx, (OrientedContraptionEntity) p);
+		List<AbstractContraptionEntity> nodes = tree(top);
+		boolean nestedTop = ridingTel(top) && top.getVehicle() instanceof AbstractContraptionEntity;
+		if (nodes.isEmpty() && !nestedTop) {
+			return;
+		}
+		Map<Entity, int[]> rot = new HashMap<>();
+		Map<Entity, BlockPos> at = new HashMap<>();
+		if (nestedTop) {
+			place(top, rot, at);
+		}
+		for (AbstractContraptionEntity n : nodes) {
+			place(n, rot, at);
+		}
+		FLATTENING.add(top);
+		FLATTENING.addAll(nodes);
+		try {
+			for (int i = nodes.size() - 1; i >= 0; i--) {
+				AbstractContraptionEntity n = nodes.get(i);
+				park(n, rot.get(n), at.get(n));
+				if (n instanceof ControlledContraptionEntity) {
+					try {
+						n.disassemble();
+					} catch (Throwable t) {
+						warnOnce("disassemble nested child", t);
+					}
+					TEL.remove(n);
+					CBC.remove(n);
+					SEAT.remove(n);
 				}
-				continue;
 			}
-			if (!(p instanceof ControlledContraptionEntity cce)) {
-				continue;
+			if (nestedTop) {
+				park(top, rot.get(top), at.get(top));
 			}
-			parkControlled(parent, parentTx, cce);
-			try {
-				ace.disassemble();
-			} catch (Throwable t) {
-				warnOnce("disassemble nested child", t);
-			}
-			TEL.remove(p);
-			CBC.remove(p);
-			SEAT.remove(p);
+		} finally {
+			FLATTENING.remove(top);
+			nodes.forEach(FLATTENING::remove);
 		}
 	}
 
-	private static void parkOriented(AbstractContraptionEntity parent, @Nullable StructureTransform parentTx,
-			OrientedContraptionEntity child) {
-		if (parent == null || child == null) {
+	/** Snapped world placement of a structure: rotation (row-major 3x3 ints, VecHelper sense) and anchor block. */
+	private static void place(AbstractContraptionEntity n, Map<Entity, int[]> rot, Map<Entity, BlockPos> at) {
+		if (rot.containsKey(n)) {
 			return;
 		}
-		BlockPos connected = parent.getContraption().getBearingPosOf(child.getUUID());
-		if (connected != null && parentTx != null) {
-			BlockPos at = parentTx.apply(connected);
-			child.setPos(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
-		}
-		if (parent instanceof ControlledContraptionEntity pce && pce.getRotationAxis() == Direction.Axis.Y) {
-			child.yaw = child.getInitialYaw() - pce.getAngle(1.0F);
-			child.prevYaw = child.yaw;
-		}
-	}
-
-	private static void parkControlled(AbstractContraptionEntity parent, @Nullable StructureTransform parentTx,
-			ControlledContraptionEntity child) {
-		BlockPos connected = parent.getContraption() == null ? null
-				: parent.getContraption().getBearingPosOf(child.getUUID());
-		if (connected != null && parentTx != null) {
-			BlockPos at = parentTx.apply(connected);
-			child.setPos(at.getX(), at.getY(), at.getZ());
+		int[] own = n instanceof ControlledContraptionEntity c ? quarter(c.getRotationAxis(), snap90(c.getAngle(1.0F)))
+				: IDENTITY;
+		if (ridingTel(n) && n.getVehicle() instanceof AbstractContraptionEntity host) {
+			place(host, rot, at);
+			BlockPos seat = seatOf(host, n);
+			int[] hr = rot.get(host);
+			at.put(n, at.get(host).offset(apply(hr, seat == null ? BlockPos.ZERO : seat)));
+			rot.put(n, mul(hr, own));
 		} else {
-			Vec3 at = nestSeat(parent, child, 1.0F);
-			if (at != null) {
-				child.setPos(at.x, at.y, at.z);
-			}
+			at.put(n, BlockPos.containing(n.getAnchorVec().add(0.5, 0.5, 0.5)));
+			rot.put(n, own);
 		}
-		if (!(parent instanceof ControlledContraptionEntity pce) || pce.getRotationAxis() == null) {
+	}
+
+	private static void park(AbstractContraptionEntity n, int[] r, BlockPos anchor) {
+		if (r == null || anchor == null) {
 			return;
 		}
-		float parentA = pce.getAngle(1.0F);
-		float childA = child.getAngle(1.0F);
-		Direction.Axis parentAxis = pce.getRotationAxis();
-		Direction.Axis childAxis = child.getRotationAxis();
-		int parentSnap = snap90(parentA);
-		int childSnap = snap90(childA);
-		if (childAxis == null || childAxis == parentAxis) {
-			int combined = snap90(parentA + childA);
-			if (combined == 0) {
-				child.setAngle(0.0F);
-				return;
+		if (n instanceof ControlledContraptionEntity c) {
+			for (StructureTransform t : quarterTurns(r)) {
+				bakeFacing(c, t);
 			}
-			child.setRotationAxis(parentAxis);
-			child.setAngle(combined);
-			return;
-		}
-		if (parentSnap == 0) {
-			if (childSnap == 0) {
-				child.setAngle(0.0F);
+			c.setAngle(0.0F);
+			c.setPos(anchor.getX(), anchor.getY(), anchor.getZ());
+		} else if (n instanceof OrientedContraptionEntity o) {
+			o.setPos(anchor.getX() + 0.5, anchor.getY(), anchor.getZ() + 0.5);
+			if (r[4] == 1) {
+				// pure turn about Y: keep the mount's world heading
+				o.yaw = o.getInitialYaw() - (float) Math.toDegrees(Math.atan2(r[2], r[8]));
+				o.prevYaw = o.yaw;
 			}
-			return;
 		}
-		float x = parentAxis == Direction.Axis.X ? parentSnap : 0.0F;
-		float y = parentAxis == Direction.Axis.Y ? parentSnap : 0.0F;
-		float z = parentAxis == Direction.Axis.Z ? parentSnap : 0.0F;
-		StructureTransform turn = new StructureTransform(BlockPos.ZERO, x, y, z);
-		bakeFacing(child, turn);
-		// world = Rp·Rc·p = (Rp·Rc·Rp⁻¹)·(Rp·p): with Rp baked into the blocks, the child must spin about Rp·axis.
-		Vec3 along = turn.applyWithoutOffsetUncentered(Vec3.atLowerCornerOf(
-				Direction.get(Direction.AxisDirection.POSITIVE, childAxis).getNormal()));
-		Direction turned = Direction.getNearest(along.x, along.y, along.z);
-		child.setRotationAxis(turned.getAxis());
-		child.setAngle(turned.getAxisDirection() == Direction.AxisDirection.POSITIVE ? childA : -childA);
+	}
+
+	/** Quarter turn about an axis, same sense as VecHelper.rotate / StructureTransform. */
+	static int[] quarter(@Nullable Direction.Axis axis, int deg) {
+		int k = Math.floorMod(Math.round(deg / 90.0F), 4);
+		if (axis == null || k == 0) {
+			return IDENTITY;
+		}
+		int c = k == 2 ? -1 : 0, s = k == 1 ? 1 : k == 3 ? -1 : 0;
+		if (axis == Direction.Axis.X) {
+			return new int[] {1, 0, 0, 0, c, -s, 0, s, c};
+		}
+		if (axis == Direction.Axis.Y) {
+			return new int[] {c, 0, s, 0, 1, 0, -s, 0, c};
+		}
+		return new int[] {c, -s, 0, s, c, 0, 0, 0, 1};
+	}
+
+	static int[] mul(int[] a, int[] b) {
+		int[] o = new int[9];
+		for (int i = 0; i < 3; i++) {
+			for (int j = 0; j < 3; j++) {
+				o[i * 3 + j] = a[i * 3] * b[j] + a[i * 3 + 1] * b[3 + j] + a[i * 3 + 2] * b[6 + j];
+			}
+		}
+		return o;
+	}
+
+	static BlockPos apply(int[] m, BlockPos v) {
+		return new BlockPos(m[0] * v.getX() + m[1] * v.getY() + m[2] * v.getZ(),
+				m[3] * v.getX() + m[4] * v.getY() + m[5] * v.getZ(),
+				m[6] * v.getX() + m[7] * v.getY() + m[8] * v.getZ());
+	}
+
+	/** Up to three single-axis quarter turns whose application in order (first element first) equals {@code r}. */
+	static List<StructureTransform> quarterTurns(int[] r) {
+		List<StructureTransform> out = new ArrayList<>();
+		if (java.util.Arrays.equals(r, IDENTITY)) {
+			return out;
+		}
+		Direction.Axis[] axes = Direction.Axis.values();
+		int[] degs = {90, 180, -90};
+		for (int len = 1; len <= 3; len++) {
+			int combos = (int) Math.pow(9, len);
+			for (int code = 0; code < combos; code++) {
+				int[] m = IDENTITY;
+				int rest = code;
+				int[] picks = new int[len];
+				for (int i = 0; i < len; i++) {
+					picks[i] = rest % 9;
+					rest /= 9;
+					// applied first = rightmost factor
+					m = mul(quarter(axes[picks[i] / 3], degs[picks[i] % 3]), m);
+				}
+				if (java.util.Arrays.equals(m, r)) {
+					for (int i = 0; i < len; i++) {
+						Direction.Axis ax = axes[picks[i] / 3];
+						float d = degs[picks[i] % 3];
+						out.add(new StructureTransform(BlockPos.ZERO, ax == Direction.Axis.X ? d : 0.0F,
+								ax == Direction.Axis.Y ? d : 0.0F, ax == Direction.Axis.Z ? d : 0.0F));
+					}
+					return out;
+				}
+			}
+		}
+		warnOnce("quarter-turn decomposition", new IllegalStateException(java.util.Arrays.toString(r)));
+		return out;
 	}
 
 	private static int snap90(float deg) {
@@ -2242,18 +2537,6 @@ public final class OrdinanceTelNestOps {
 			child.getContraption().presentBlockEntities.clear();
 			child.getContraption().presentBlockEntities.putAll(bes);
 		}
-	}
-
-	private static StructureTransform parentTransform(AbstractContraptionEntity parent) {
-		BlockPos offset = BlockPos.containing(parent.getAnchorVec().add(0.5, 0.5, 0.5));
-		if (parent instanceof ControlledContraptionEntity cce && cce.getRotationAxis() != null) {
-			float a = cce.getAngle(1.0F);
-			float x = cce.getRotationAxis() == Direction.Axis.X ? a : 0.0F;
-			float y = cce.getRotationAxis() == Direction.Axis.Y ? a : 0.0F;
-			float z = cce.getRotationAxis() == Direction.Axis.Z ? a : 0.0F;
-			return new StructureTransform(offset, x, y, z);
-		}
-		return new StructureTransform(offset, 0.0F, 0.0F, 0.0F);
 	}
 
 	public static void remountSaved(AbstractContraptionEntity parent, Level world) {

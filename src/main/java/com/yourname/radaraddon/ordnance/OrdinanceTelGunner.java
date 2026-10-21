@@ -18,8 +18,8 @@ import java.util.WeakHashMap;
 
 /**
  * Gunner seat on a turret structure (user 10-21): a player on any Create seat of the TEL's own contraption or of a
- * nested child (elevating mass on the turret) aims with their view - yaw turns the first level, pitch the second - and
- * fires every weapon on both levels (taov$fire -> fireAllOn + fireRiders). Same commands as a linked TAOV cannon
+ * nested level riding it (up to OrdinanceTelNestOps.MAX_LEVELS) aims with their view - yaw turns the first level, pitch the second - and
+ * fires every weapon on every level (taov$fire -> fireAllOn + fireRiders). Same commands as a linked TAOV cannon
  * controller, so the turret behaves identically from outside and from on board. Bearing contraptions do not turn a
  * seated player's view, so aiming with it never feeds back into the turret.
  */
@@ -37,20 +37,14 @@ public final class OrdinanceTelGunner {
     /** Per TEL: last commanded yaw, pitch and the tick it was sent. */
     private static final WeakHashMap<OrdinanceTelBlockEntity, double[]> LAST_AIM = new WeakHashMap<>();
 
-    /** The TEL's own contraption for a player's vehicle: the TEL itself, or the TEL a nested child rides. Both sides. */
+    /** The TEL's own contraption for a player's vehicle: the TEL itself or any level riding it. Both sides. */
     @Nullable
     public static AbstractContraptionEntity root(@Nullable Entity vehicle) {
         if (!(vehicle instanceof AbstractContraptionEntity ace) || ace.getContraption() == null) {
             return null;
         }
-        if (ace.getContraption() instanceof OrdinanceTelContraption) {
-            return ace;
-        }
-        if (ace.getVehicle() instanceof AbstractContraptionEntity up && up.getContraption() instanceof OrdinanceTelContraption
-                && OrdinanceTelNestOps.ridingTel(ace)) {
-            return up;
-        }
-        return null;
+        AbstractContraptionEntity root = OrdinanceTelNestOps.rootOf(ace);
+        return root != null && root.getContraption() instanceof OrdinanceTelContraption ? root : null;
     }
 
     public static boolean seated(Player p) {
@@ -92,11 +86,8 @@ public final class OrdinanceTelGunner {
                 return sp;
             }
         }
-        for (Entity child : parent.getPassengers()) {
-            if (!(child instanceof AbstractContraptionEntity)) {
-                continue;
-            }
-            for (Entity p : child.getPassengers()) {
+        for (AbstractContraptionEntity level : OrdinanceTelNestOps.tree(parent)) {
+            for (Entity p : level.getPassengers()) {
                 if (p instanceof ServerPlayer sp && !RELEASED.contains(sp.getUUID())) {
                     return sp;
                 }

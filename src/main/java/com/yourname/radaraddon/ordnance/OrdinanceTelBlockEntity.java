@@ -52,8 +52,8 @@ public class OrdinanceTelBlockEntity extends MechanicalBearingBlockEntity implem
 	private float restYaw;
 	private float pitchSign = -1.0F;
 	private boolean restPoseReady;
-	/** Client copy of every nested child's servo (seat -> target, angle, slew, min, max), see OrdinanceTelNestOps.writeServos. */
-	private final java.util.Map<Long, float[]> nestSync = new java.util.HashMap<>();
+	/** Client copy of every nested level's servo (entity UUID -> target, angle, slew, min, max), see OrdinanceTelNestOps.writeServos. */
+	private final java.util.Map<java.util.UUID, float[]> nestSync = new java.util.HashMap<>();
 	private boolean nestSyncFresh;
 	private int nestSig;
 	private boolean nestPending;
@@ -418,7 +418,7 @@ public class OrdinanceTelBlockEntity extends MechanicalBearingBlockEntity implem
 		return restPoseReady;
 	}
 
-	public java.util.Map<Long, float[]> nestSync() {
+	public java.util.Map<java.util.UUID, float[]> nestSync() {
 		return nestSync;
 	}
 
@@ -594,16 +594,14 @@ public class OrdinanceTelBlockEntity extends MechanicalBearingBlockEntity implem
 		}
 		ItemStack left = ContraptionRackAccess.tryInsert(movedContraption, stack, simulate);
 		left = left == null ? stack : left;
-		// racks on the riding second-level structures are loaded too (fire already reaches them via fireRiders)
-		for (net.minecraft.world.entity.Entity p : movedContraption.getPassengers()) {
+		// racks on every riding level are loaded too (fire already reaches them via fireRiders)
+		for (com.simibubi.create.content.contraptions.AbstractContraptionEntity rider : OrdinanceTelNestOps.tree(movedContraption)) {
 			if (left.isEmpty()) {
 				break;
 			}
-			if (p instanceof com.simibubi.create.content.contraptions.AbstractContraptionEntity rider && rider.isAlive()) {
-				ItemStack r = ContraptionRackAccess.tryInsert(rider, left, simulate);
-				if (r != null) {
-					left = r;
-				}
+			ItemStack r = ContraptionRackAccess.tryInsert(rider, left, simulate);
+			if (r != null) {
+				left = r;
 			}
 		}
 		return left;

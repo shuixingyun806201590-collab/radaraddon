@@ -35,7 +35,7 @@
 任务卡写明 owner/基线/文件范围；文件交接不是互斥锁。
 
 ## 最近结果（最多 3 条）
-- 2026-10-21 Opus（`feat/arm-seeker`→integrate）：反辐射+座舱锁源、火箭巢、Kh-35U/Kh-32/旋风、战役道尔/猎豹/T-72+热源、雷达天线、多级转台+炮手座/结构梯子/挂架手装 [TK-005](工作经验/tech/TK-005-nested-contraption.md)。主协议363/fleet14/ext5。未编译、未进游戏，待 Grok 打包，双端换 jar。
+- 2026-10-21 Opus（`feat/arm-seeker`→integrate）：反辐射+座舱锁源、火箭巢、Kh-35U/Kh-32/旋风、战役道尔/猎豹/T-72+热源、雷达天线、五级转台+炮手座/结构梯子/挂架手装 [TK-005](工作经验/tech/TK-005-nested-contraption.md)。主协议363/fleet14/ext5。未编译、未进游戏，待 Grok 打包，双端换 jar。
 
 ## 去哪里查
 - 经验：[索引](工作经验/INDEX.md)。旧交接：[归档说明](docs/ai/ARCHIVE.md)。

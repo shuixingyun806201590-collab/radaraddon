@@ -87,7 +87,7 @@ check("PlayerCannonControllerBlockEntity.yawDeg(v)" in gun and "PlayerCannonCont
       "aim uses the controllers' conversion, in the TEL's ship frame")
 check("AIM_STEP_DEG" in gun and "AIM_GAP" in gun, "aim re-commanded only on change (each command sends the TEL packet)")
 rt = gun.split("public static AbstractContraptionEntity root(")[1].split("\n    }\n")[0]
-check("instanceof OrdinanceTelContraption" in rt and "OrdinanceTelNestOps.ridingTel(ace)" in rt, "seat on the turret or on its riding second level")
+check("instanceof OrdinanceTelContraption" in rt and "OrdinanceTelNestOps.rootOf(ace)" in rt, "seat on the turret or on any level riding it")
 check("!RELEASED.contains" in gun, "a released player neither aims nor fires")
 check("event.isAttack()" in cli and "event.setCanceled(true);" in cli and "!seated || !active" in cli, "attack is taken over only while seated and active")
 check("isUse" not in cli, "right click stays normal on the seat (use blocks on the structure)")
@@ -99,7 +99,7 @@ for lang in ("zh_cn", "en_us"):
 
 # 4. weapons on the second level: load and fire
 rl = be.split("public ItemStack taov$reloadCannon(")[1].split("\n\t}\n")[0]
-check("movedContraption.getPassengers()" in rl and "ContraptionRackAccess.tryInsert(rider, left, simulate)" in rl, "TEL reload also fills racks on riding structures")
+check("OrdinanceTelNestOps.tree(movedContraption)" in rl and "ContraptionRackAccess.tryInsert(rider, left, simulate)" in rl, "TEL reload also fills racks on every riding level")
 check("OrdinanceTelNestOps.fireRiders(sl, ace);" in be, "TEL fire reaches riding structures")
 ci = rack.split("public static boolean clickInsert(")[1].split("\n\t}\n")[0]
 check("matchAce(ace, c.anchor.offset(local), true)" in ci and "player.level().isClientSide()" in ci and "held.copy()" in ci,

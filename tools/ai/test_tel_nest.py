@@ -38,14 +38,14 @@ def body(src, head):
 # 1. client sync: every child, any axis, keyed by seat; re-snap only on a fresh packet
 tick = body(OPS, "public static void tick(OrdinanceTelBlockEntity tel) {")
 check("ctrl.yawAxis()" not in tick, "tick treats yaw and pitch children alike")
-check("float[] synced = fresh ? syncedServo(tel, parent, nested) : null;" in tick and "ctrl.applySync(synced, RESNAP_DEG);" in tick,
+check("float[] synced = fresh ? tel.nestSync().get(nested.getUUID()) : null;" in tick and "ctrl.applySync(synced, RESNAP_DEG);" in tick,
       "client takes the synced servo once per packet")
 check("ctrl.setSlew(tel.slewDegPerSec())" not in tick, "per-child slew (GUI) is not overwritten every tick")
 check("if (!client)" not in tick, "CBC child pose is computed the same way on both sides")
 check('compound.put("TelNestServos", OrdinanceTelNestOps.writeServos(this));' in BE and "if (clientPacket) {" in BE.split("TelNestServos")[0][-200:],
       "per-child servo list rides the client packet only")
 check("nestSyncFresh = true;" in BE and "public boolean takeNestSyncFresh()" in BE, "fresh flag set on read, consumed by tick")
-check('t.putLong("Seat", seat.asLong());' in OPS, "servo entries keyed by seat")
+check('t.putUUID("Id", p.getUUID());' in OPS and "readServos(Map<UUID, float[]> into" in OPS, "servo entries keyed by structure UUID (unique at every level)")
 check("nestCreate" not in BE + OPS and "hasPitchNest" not in BE + OPS, "single pitch-only sync removed")
 sync = body(BE, "private void syncNest(long gt) {")
 check("servoSignature(this)" in sync and "NEST_SEND_GAP" in sync and "NEST_RESYNC" in sync and "nestMoving(this)" in sync,
@@ -74,8 +74,8 @@ check("ServerSpeedProvider" not in BE and "clientAngleDiff / 3.0F" not in spd an
 rs = body(OPS, "public static AbstractContraptionEntity.ContraptionRotationState nestRotationState(")
 check("setMatrix(crs, own.multiply(world));" in rs and "up.asMatrix().copy()" in rs, "collision uses M(child)·M(parent)")
 check('getDeclaredField("matrix")' in OPS, "matrix set through the package-private cache field")
-pc = body(OPS, "private static void parkControlled(")
-check("child.setRotationAxis(turned.getAxis());" in pc and "applyWithoutOffsetUncentered" in pc, "cross-axis child spins about the turned axis")
+pc = body(OPS, "public static void disassembleRiders(AbstractContraptionEntity top) {")
+check("place(n, rot, at);" in pc and "quarterTurns" in OPS and "c.setAngle(0.0F);" in OPS, "parked levels get their whole snapped rotation baked (see test_tel_levels.py)")
 check("catch (Throwable ignored)" not in body(OPS, "public static void disassembleRiders("), "disassembly failures are logged")
 check(OPS.count("warnOnce(") >= 8, "nest failures warn once instead of vanishing")
 

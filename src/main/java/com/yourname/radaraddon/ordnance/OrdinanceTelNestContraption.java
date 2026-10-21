@@ -10,6 +10,8 @@ import net.minecraft.world.phys.AABB;
 import org.apache.commons.lang3.tuple.Pair;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -17,6 +19,9 @@ import java.util.Map;
  * 必须顶层类。
  */
 public class OrdinanceTelNestContraption extends BearingContraption {
+
+	/** Turrets / gun mounts inside this level, found when it was assembled (the next level, OrdinanceTelNestOps.spawnInside). */
+	public final List<OrdinanceTelNestHub> nests = new ArrayList<>();
 
 	public OrdinanceTelNestContraption() {
 	}
