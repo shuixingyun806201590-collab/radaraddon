@@ -1,0 +1,24 @@
+{
+  "mesh_objects": 205,
+  "triangles": 8868,
+  "missile_meshes": 20,
+  "tube_count": 6,
+  "cap_count": 12,
+  "original_rack_elements": 21,
+  "folded_radius": 0.10207842731886174,
+  "tube_inner_radius": 0.114,
+  "fin_deploy_tail_clearance": 0.19999999999999996,
+  "clips": [
+    "single",
+    "salvo"
+  ],
+  "checks": {
+    "finite_vertices": true,
+    "uv_bounds": true,
+    "nonzero_face_area": true,
+    "positive_scales": true,
+    "atlas_fully_opaque": true,
+    "bbmodel_faces_at_most_four_vertices": true
+  },
+  "minecraft_runtime": "NOT_RUN"
+}

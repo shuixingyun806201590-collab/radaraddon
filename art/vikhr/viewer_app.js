@@ -1,0 +1,37 @@
+import * as THREE from 'three';
+import {OrbitControls} from './viewer/OrbitControls.js';
+import {GLTFLoader} from './viewer/GLTFLoader.js';
+import {sampleShot,maskAt,duration,order,clamp} from './motion.js';
+const $=id=>document.getElementById(id),scene=new THREE.Scene();scene.background=new THREE.Color('#0e1920');scene.fog=new THREE.Fog('#0e1920',35,100);
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.25;$('stage').append(renderer.domElement);
+const camera=new THREE.PerspectiveCamera(35,innerWidth/innerHeight,.03,150),controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;
+scene.add(new THREE.HemisphereLight(0xc9e6f4,0x34443c,2.5));for(const [p,c,e] of [[[0,8,5],0xffead1,3],[[3,3,-5],0x8db9e3,2]]){const l=new THREE.DirectionalLight(c,e);l.position.set(...p);scene.add(l)}
+const grid=new THREE.GridHelper(100,100,0x355048,0x23363a);grid.position.y=-.4;scene.add(grid);
+const loader=new GLTFLoader();let gltf,model,mixer,action,staticModels={},time=0,playing=false,mode='single',asset='launch',last=performance.now(),aim=[0,0],cameraAnchor=new THREE.Vector3();
+const trails=[],flames=[];for(let i=0;i<6;i++){const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.BufferAttribute(new Float32Array(65*3),3));geometry.setDrawRange(0,0);const line=new THREE.Line(geometry,new THREE.LineBasicMaterial({color:i===2?0xc4e6c9:0x759b93,transparent:true,opacity:.45}));scene.add(line);trails.push(line);const flame=new THREE.Mesh(new THREE.ConeGeometry(.055,.5,8),new THREE.MeshBasicMaterial({color:0xffb45a,transparent:true,opacity:.8}));flame.rotation.z=-Math.PI/2;flame.visible=false;scene.add(flame);flames.push(flame)}
+function node(name){return model.getObjectByName(name)}
+function selectAction(){if(!mixer)return;mixer.stopAllAction();action=mixer.clipAction(THREE.AnimationClip.findByName(gltf.animations,mode));action.reset().setLoop(THREE.LoopOnce,1);action.clampWhenFinished=true;action.play();mixer.setTime(time)}
+function proceduralPose(){for(let i=0;i<6;i++){const s=sampleShot(time,i,mode,aim);node(`MISSILE_${i+1}`).position.fromArray(s.position);node(`ROLL_${i+1}`).rotation.set(s.spin,0,0);for(const family of ['TAIL','CANARD'])for(let j=1;j<=4;j++)node(`${family}_FOLD_${i+1}_${j}`).rotation.set(0,(1-s.deploy)*Math.PI/2,0);const side=i<2?1:-1;node(`CAP_front_${i+1}`).rotation.set(0,0,-side*115*Math.PI/180*s.opened);node(`CAP_rear_${i+1}`).rotation.set(0,0,side*115*Math.PI/180*s.opened)}}
+function focus(){cameraAnchor.set(0,.4,0);camera.position.set(-5.2,3.4,6.2);controls.target.copy(cameraAnchor);controls.update()}
+function draw(){if(!model)return;model.visible=asset==='launch';for(const [k,v] of Object.entries(staticModels))v.visible=k===asset;
+ if(asset==='launch'){mixer.setTime(time);if($('interactive').checked)proceduralPose();model.updateMatrixWorld(true);const active=mode==='single'?2:order[Math.min(5,Math.max(0,Math.floor((time-.55)/.7)))];
+  const sample=sampleShot(time,active,mode,aim),mask=maskAt(time,mode);$('phase').textContent=time===0?'待发':sample.stage;$('timeText').textContent=time.toFixed(2)+' s';$('time').value=time;
+  document.querySelectorAll('.cell').forEach((e,i)=>e.classList.toggle('empty',!(mask&(1<<i))));
+  if($('follow').checked){const p=node(`MISSILE_${active+1}`).getWorldPosition(new THREE.Vector3());p.y+=.35;p.x*=.92;const delta=p.clone().sub(cameraAnchor);camera.position.add(delta);controls.target.add(delta);cameraAnchor.copy(p)}
+  for(let i=0;i<6;i++){const s=sampleShot(time,i,mode,aim),line=trails[i];line.visible=s.age>1.12;const arr=line.geometry.attributes.position;let n=0;for(let j=0;j<=64;j++){const t=time-(64-j)*.012;const q=sampleShot(t,i,mode,$('interactive').checked?aim:[0,0]);if(q.age<1.12)continue;arr.setXYZ(n++,...q.position)}arr.needsUpdate=true;line.geometry.setDrawRange(0,n);line.geometry.computeBoundingSphere();flames[i].visible=s.age>1.05;flames[i].position.copy(node(`MISSILE_${i+1}`).position).add(new THREE.Vector3(1.52,0,0));flames[i].scale.y=.85+.15*Math.sin(time*51+i)}
+ }else{trails.forEach(x=>x.visible=false);flames.forEach(x=>x.visible=false)}controls.update();renderer.render(scene,camera)}
+function setTime(t,newMode=mode){if(newMode!==mode){mode=newMode;$('mode').value=mode;selectAction()}time=clamp(t,0,duration[mode]);$('time').max=duration[mode];draw()}
+$('cells').innerHTML=Array.from({length:6},(_,i)=>`<div class="cell">${i+1}</div>`).join('');
+$('play').onclick=()=>{if(time>=duration[mode]){time=0;selectAction();focus()}playing=!playing;$('play').textContent=playing?'暂停':'播放'};
+$('reset').onclick=()=>{playing=false;$('play').textContent='播放';time=0;aim=[0,0];$('aimX').value=$('aimY').value=0;selectAction();focus();draw()};
+$('mode').onchange=()=>{time=0;mode=$('mode').value;selectAction();focus();setTime(0)};
+$('time').oninput=()=>{playing=false;$('play').textContent='播放';setTime(+$('time').value)};
+$('asset').onchange=()=>{asset=$('asset').value;playing=false;$('play').textContent='播放';$('animationUI').style.display=asset==='launch'?'':'none';focus();draw()};
+$('interactive').onchange=()=>{$('aimbox').style.display=$('interactive').checked?'block':'none';aim=[0,0];selectAction();draw()};$('follow').onchange=()=>{focus();draw()};
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+try{gltf=await loader.loadAsync('./vikhr_launch.glb');model=gltf.scene;scene.add(model);mixer=new THREE.AnimationMixer(model);for(const [key,file] of [['missile','vikhr_deployed'],['folded','vikhr_folded'],['empty','apu6_empty']]){staticModels[key]=(await loader.loadAsync(`./${file}.glb`)).scene;staticModels[key].visible=false;scene.add(staticModels[key])}selectAction();focus();draw();$('loading').remove();window.vikhrReady=true}catch(e){$('error').textContent='载入失败：请通过 python serve.py 打开。';console.error(e)}
+window.reviewSetTime=(t,m='single')=>{playing=false;asset='launch';$('asset').value=asset;$('animationUI').style.display='';setTime(t,m);return window.reviewState()};
+window.reviewState=()=>({time,mode,mask:maskAt(time,mode),clips:gltf.animations.map(a=>({name:a.name,duration:a.duration,tracks:a.tracks.length})),rounds:Array.from({length:6},(_,i)=>({position:node(`MISSILE_${i+1}`).position.toArray(),fold:node(`TAIL_FOLD_${i+1}_1`).rotation.y,cap:node(`CAP_front_${i+1}`).rotation.z})),meshCount:(()=>{let n=0;model.traverse(o=>{if(o.isMesh)n++});return n})()});
+window.reviewAim=(x,y)=>{$('interactive').checked=true;$('aimbox').style.display='block';$('aimX').value=x;$('aimY').value=y;aim=[x,y];draw();return window.reviewState()};
+window.reviewCamera=(position,target)=>{camera.position.fromArray(position);controls.target.fromArray(target);cameraAnchor.copy(controls.target);$('follow').checked=false;draw()};
+function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/1000,.05);last=now;if(playing){time=Math.min(duration[mode],time+dt*+$('speed').value);if(time===duration[mode]){playing=false;$('play').textContent='播放'}}if($('interactive').checked){const a=1-Math.exp(-dt*6);aim[0]+=(+$('aimX').value-aim[0])*a;aim[1]+=(+$('aimY').value-aim[1])*a}draw()}requestAnimationFrame(frame);

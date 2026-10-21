@@ -1,0 +1,74 @@
+{
+  "apu6_loaded": {
+    "format": "free",
+    "meshes": 205,
+    "groups": 6,
+    "textures": [
+      {
+        "name": "vikhr_atlas.png",
+        "width": 256,
+        "height": 256
+      },
+      {
+        "name": "gua_jia_.png",
+        "width": 64,
+        "height": 64
+      }
+    ],
+    "faces": 5538
+  },
+  "apu6_empty": {
+    "format": "free",
+    "meshes": 85,
+    "groups": 4,
+    "textures": [
+      {
+        "name": "vikhr_atlas.png",
+        "width": 256,
+        "height": 256
+      },
+      {
+        "name": "gua_jia_.png",
+        "width": 64,
+        "height": 64
+      }
+    ],
+    "faces": 2010
+  },
+  "vikhr_deployed": {
+    "format": "free",
+    "meshes": 20,
+    "groups": 2,
+    "textures": [
+      {
+        "name": "vikhr_atlas.png",
+        "width": 256,
+        "height": 256
+      },
+      {
+        "name": "gua_jia_.png",
+        "width": 64,
+        "height": 64
+      }
+    ],
+    "faces": 588
+  },
+  "vikhr_folded": {
+    "format": "free",
+    "meshes": 20,
+    "groups": 2,
+    "textures": [
+      {
+        "name": "vikhr_atlas.png",
+        "width": 256,
+        "height": 256
+      },
+      {
+        "name": "gua_jia_.png",
+        "width": 64,
+        "height": 64
+      }
+    ],
+    "faces": 588
+  }
+}
