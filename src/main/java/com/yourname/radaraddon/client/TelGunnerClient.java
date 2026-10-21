@@ -14,8 +14,9 @@ import net.minecraftforge.fml.common.Mod;
 
 /**
  * Gunner seat on a turret structure (OrdinanceTelGunner): seated on the TEL or any level riding it, the view aims the
- * turret and holding attack fires - or, on a crane (a structure with a linear level), WASD / Space / Ctrl drive it.
- * O releases / takes the turret (released: normal attack and free look). Right click stays normal, so blocks on the structure (racks, doors, levers) can still be used from the seat.
+ * turret and holding attack fires - or, on a crane (a structure with a linear level), WASD / Space / Ctrl drive it and
+ * an attack press grabs / releases cargo on the hook. O releases / takes the turret (released: normal attack and free
+ * look). Right click stays normal, so blocks on the structure (racks, doors, levers) can still be used from the seat.
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public final class TelGunnerClient {
@@ -28,6 +29,7 @@ public final class TelGunnerClient {
 	private static int lastMask = -1;
 	private static long lastMaskSent = Long.MIN_VALUE;
 	private static long lastFire = Long.MIN_VALUE;
+	private static boolean attackWasDown;
 	/** Re-send held crane keys this often; the server stops the crane after OrdinanceTelGunner.INPUT_TIMEOUT ticks. */
 	private static final long KEEP_ALIVE = 8L;
 
@@ -77,10 +79,17 @@ public final class TelGunnerClient {
 				ExtNetwork.sendToServer(new TelGunnerActionPacket(OrdinanceTelGunner.CRANE_INPUT, mask));
 			}
 		}
-		if (active && mc.screen == null && mc.options.keyAttack.isDown() && t - lastFire >= 4) {
+		boolean attack = active && mc.screen == null && mc.options.keyAttack.isDown();
+		if (crane) {
+			// one grab / release per press, never repeated while held
+			if (attack && !attackWasDown) {
+				ExtNetwork.sendToServer(new TelGunnerActionPacket(OrdinanceTelGunner.HOOK));
+			}
+		} else if (attack && t - lastFire >= 4) {
 			lastFire = t;
 			ExtNetwork.sendToServer(new TelGunnerActionPacket(OrdinanceTelGunner.FIRE));
 		}
+		attackWasDown = attack;
 	}
 
 	/** Attack while gunning fires the turret instead of hitting blocks on the structure. */

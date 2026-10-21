@@ -56,7 +56,7 @@ check(OPS.count("structural(hub.kind)") >= 7, "every structure-hub branch accept
 st = OPS.split("private static void spawnTel(")[1].split("\n\t}\n")[0]
 check("if (hub.kind != OrdinanceTelNestHub.KIND_LINEAR) {" in st and "child.setRotationAxis(hub.face.getAxis());" in st, "linear level keeps a null rotation axis")
 check("new OrdinanceTelNestControl(tel.getBlockPos(), hub.yawAxis(), hub.nbt, travel)" in st, "linear controller knows its travel")
-check("min = 0.0F;" in CTRL and "max = LINEAR_MAX;" in CTRL and "this.yawAxis = travel == null && yawAxis;" in CTRL, "linear defaults 0..24 blocks, never a yaw servo")
+check("min = 0.0F;" in CTRL and "max = LINEAR_MAX;" in CTRL and "this.yawAxis = travel == null && !cargo && yawAxis;" in CTRL, "linear defaults 0..24 blocks, never a yaw servo")
 ns = OPS.split("public static Vec3 nestSeat(")[1].split("\n\t}\n")[0]
 check("getAngle(partialTicks)" in ns and "travel.getNormal()" in ns, "linear seat slides along travel (interpolated)")
 pl = OPS.split("private static void place(")[1].split("\n\t}\n")[0]

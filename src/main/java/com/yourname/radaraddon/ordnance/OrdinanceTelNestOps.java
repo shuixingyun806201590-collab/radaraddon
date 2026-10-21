@@ -115,6 +115,8 @@ public final class OrdinanceTelNestOps {
 			return BlockMovementChecks.CheckResult.of(cut == facing);
 		});
 		try {
+			AllInteractionBehaviours.registerBehaviour(RadarAddonMod.CRANE_HOOK.get(),
+					new com.yourname.radaraddon.crane.CraneHookInteraction());
 			AllInteractionBehaviours.registerBehaviour(RadarAddonMod.ORDINANCE_TEL.get(),
 					new OrdinanceTelMovingInteraction());
 		} catch (Throwable ignored) {
@@ -1667,7 +1669,7 @@ public final class OrdinanceTelNestOps {
 		int best = Integer.MAX_VALUE;
 		for (AbstractContraptionEntity p : tree(root)) {
 			OrdinanceTelNestControl ctrl = p instanceof ControlledContraptionEntity ? TEL.get(p) : null;
-			if (ctrl == null || ctrl.linear() || ctrl.yawAxis() != yaw) {
+			if (ctrl == null || ctrl.linear() || ctrl.cargo() || ctrl.yawAxis() != yaw) {
 				continue;
 			}
 			int level = levelOf(p);
@@ -2430,6 +2432,32 @@ public final class OrdinanceTelNestOps {
 		}
 	}
 
+	/** Hang a freshly built cargo level on {@code hook} of {@code host} (OrdinanceTelCargoOps). Server. */
+	static void adoptCargo(AbstractContraptionEntity host, ControlledContraptionEntity cargo, OrdinanceTelNestControl ctrl,
+			BlockPos hook, BlockPos hookWorld, Level world) {
+		TEL.put(cargo, ctrl);
+		bindNest(host.getContraption(), cargo, new OrdinanceTelNestHub(0, hookWorld, hook, Direction.DOWN, null));
+		followSeat(host, cargo);
+		world.addFreshEntity(cargo);
+		cargo.startRiding(host, true);
+		followSeat(host, cargo);
+	}
+
+	/** Put one level down: bake {@code r} into its blocks, place it at {@code anchor} at angle 0 (OrdinanceTelCargoOps). */
+	static void dropLevel(ControlledContraptionEntity n, int[] r, BlockPos anchor) {
+		FLATTENING.add(n);
+		try {
+			park(n, r, anchor);
+			n.disassemble();
+		} catch (Throwable t) {
+			warnOnce("release cargo", t);
+		} finally {
+			FLATTENING.remove(n);
+			TEL.remove(n);
+			SEAT.remove(n);
+		}
+	}
+
 	/** Structures whose subtree an outer disassembly is flattening (their own disassemble hook must not redo it). */
 	private static final Set<Entity> FLATTENING = java.util.Collections.newSetFromMap(new WeakHashMap<>());
 	private static final int[] IDENTITY = {1, 0, 0, 0, 1, 0, 0, 0, 1};
@@ -2595,7 +2623,7 @@ public final class OrdinanceTelNestOps {
 		return out;
 	}
 
-	private static int snap90(float deg) {
+	static int snap90(float deg) {
 		int a = Math.round(deg / 90.0F) * 90;
 		a %= 360;
 		if (a < 0) {

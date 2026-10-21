@@ -698,6 +698,10 @@ public class RadarAddonMod {
    public static final RegistryObject<Item> CRANE_TROLLEY_DRIVE_ITEM = ITEMS.register(
       "crane_trolley_drive", () -> new BlockItem((Block)CRANE_TROLLEY_DRIVE.get(), new net.minecraft.world.item.Item.Properties())
    );
+   public static final RegistryObject<Block> CRANE_HOOK = BLOCKS.register("crane_hook", com.yourname.radaraddon.crane.CraneHookBlock::new);
+   public static final RegistryObject<Item> CRANE_HOOK_ITEM = ITEMS.register(
+      "crane_hook", () -> new BlockItem((Block)CRANE_HOOK.get(), new net.minecraft.world.item.Item.Properties())
+   );
    public static final RegistryObject<Block> CRANE_HOIST = BLOCKS.register("crane_hoist", com.yourname.radaraddon.crane.CraneHoistBlock::new);
    public static final RegistryObject<Item> CRANE_HOIST_ITEM = ITEMS.register(
       "crane_hoist", () -> new BlockItem((Block)CRANE_HOIST.get(), new net.minecraft.world.item.Item.Properties())

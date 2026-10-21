@@ -16,6 +16,8 @@ import org.jetbrains.annotations.Nullable;
 public final class OrdinanceTelNestControl implements IControlContraption {
 
 	static final String NBT_DRIVEN = "TelNestDriven";
+	/** Crane cargo level: held at a fixed angle that cancels the crane's yaw at pickup; never aimed, never driven. */
+	static final String NBT_CARGO = "TelCargo";
 
 	/** Crane linear level: default travel 0..LINEAR_MAX blocks at LINEAR_SLEW blocks/s ("angle" is the offset). */
 	public static final float LINEAR_MAX = 24.0F, LINEAR_SLEW = 2.0F;
@@ -24,6 +26,7 @@ public final class OrdinanceTelNestControl implements IControlContraption {
 	private final boolean yawAxis;
 	@Nullable
 	private final Direction travel;
+	private final boolean cargo;
 	private float target;
 	private float angle;
 	private float slew = OrdinanceTelBlockEntity.DEFAULT_SLEW_DPS;
@@ -40,7 +43,8 @@ public final class OrdinanceTelNestControl implements IControlContraption {
 	public OrdinanceTelNestControl(BlockPos controllerPos, boolean yawAxis, CompoundTag nbt, @Nullable Direction travel) {
 		this.controllerPos = controllerPos == null ? BlockPos.ZERO : controllerPos.immutable();
 		this.travel = travel;
-		this.yawAxis = travel == null && yawAxis;
+		this.cargo = travel == null && nbt != null && nbt.getBoolean(NBT_CARGO);
+		this.yawAxis = travel == null && !cargo && yawAxis;
 		if (travel != null) {
 			min = 0.0F;
 			max = LINEAR_MAX;
@@ -74,7 +78,25 @@ public final class OrdinanceTelNestControl implements IControlContraption {
 		t.putFloat("TelMin", min);
 		t.putFloat("TelMax", max);
 		t.putBoolean(NBT_DRIVEN, driven);
+		if (cargo) {
+			t.putBoolean(NBT_CARGO, true);
+		}
 		return t;
+	}
+
+	/** Controller of a cargo level held at {@code angle} (limits pinned there, so it survives reloads unchanged). */
+	public static OrdinanceTelNestControl cargo(BlockPos controllerPos, float angle) {
+		CompoundTag t = new CompoundTag();
+		float a = Mth.wrapDegrees(angle);
+		t.putBoolean(NBT_CARGO, true);
+		t.putFloat("TelMin", a);
+		t.putFloat("TelMax", a);
+		t.putFloat("Angle", a);
+		return new OrdinanceTelNestControl(controllerPos, false, t, null);
+	}
+
+	public boolean cargo() {
+		return cargo;
 	}
 
 	public void load(CompoundTag t) {

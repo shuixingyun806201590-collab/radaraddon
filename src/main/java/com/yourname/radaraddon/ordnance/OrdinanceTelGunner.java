@@ -26,7 +26,7 @@ import java.util.WeakHashMap;
 public final class OrdinanceTelGunner {
     private OrdinanceTelGunner() {}
 
-    public static final int FIRE = 0, TAKE = 1, RELEASE = 2, CRANE_INPUT = 3;
+    public static final int FIRE = 0, TAKE = 1, RELEASE = 2, CRANE_INPUT = 3, HOOK = 4;
     /** Crane key bits (CRANE_INPUT arg): W, S, A, D, Space (hoist up), Ctrl (hoist down). */
     public static final int KEY_FWD = 1, KEY_BACK = 2, KEY_LEFT = 4, KEY_RIGHT = 8, KEY_UP = 16, KEY_DOWN = 32;
     /** Keys older than this (no keep-alive from the client) count as released: a lost packet stops the crane. */
@@ -211,6 +211,13 @@ public final class OrdinanceTelGunner {
 
     public static void action(ServerPlayer p, int action, int arg) {
         if (p == null) {
+            return;
+        }
+        if (action == HOOK) {
+            AbstractContraptionEntity root = root(p.getVehicle());
+            if (root != null && !RELEASED.contains(p.getUUID()) && crane(root)) {
+                OrdinanceTelCargoOps.toggle(root, p);
+            }
             return;
         }
         if (action == CRANE_INPUT) {
