@@ -50,6 +50,16 @@ public class CampaignVehicleBlock extends BaseEntityBlock {
         return SHAPE;
     }
 
+    /** Mining a wreck (user 10-21): emerald cheques, never the vehicle. A live vehicle is protected by the campaign and never gets here. */
+    @Override
+    public void playerDestroy(Level level, net.minecraft.world.entity.player.Player player, BlockPos pos, BlockState state,
+                              @Nullable BlockEntity be, net.minecraft.world.item.ItemStack tool) {
+        super.playerDestroy(level, player, pos, state, be, tool);
+        if (!(level instanceof net.minecraft.server.level.ServerLevel sl) || !state.getValue(WRECK)) return;
+        int amount = CampaignVehicles.salvage(kind, CampaignSavedData.get(sl).config.get("wreck_cheques"));
+        com.yourname.radaraddon.shipyard.ChequeCurrency.dropChequePoints(sl, pos, amount);
+    }
+
     @Nullable
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {

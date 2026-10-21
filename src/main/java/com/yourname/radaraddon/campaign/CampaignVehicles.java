@@ -14,7 +14,8 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Node ground vehicles (user 10-21, art/tor, art/gepard, art/t72): fixed campaign components shown by
+ * Node ground vehicles (user 10-21, art/tor, art/gepard, art/t72): fixed campaign components spread 200-800 blocks
+ * from the node (every node also has a group of about five T-72s in a 600-block area), shown by
  * {@link CampaignVehicleBlock}. Destroyed ones leave a wreck block (unprotected, cleared when the replacement is laid)
  * and come back through {@link CampaignRuntime#repairComponents} after vehicle_recovery.
  * <ul>
@@ -44,34 +45,79 @@ public final class CampaignVehicles {
         return Direction.from2DDataValue((int) Math.floorMod(u.contact * 31 + u.node, 4L));
     }
 
-    /** Spread around the node outside the PAC/command pads (those reach about +-20 blocks). */
+    /** Vehicles stand this far from the node centre (user 10-21: spread 200-800 blocks). */
+    static final double SPREAD_MIN = 200, SPREAD_MAX = 800;
+    /** Every node has one T-72 group: about five tanks inside a 600-block area (radius 300) around a point in the spread band. */
+    static final double TANK_AREA = 300, TANK_GAP = 40, VEHICLE_GAP = 30;
+    static final int TANKS = 5, TRIES = 48;
+
+    /** Air defence by node type + the T-72 group (strike and depot nodes have only the tanks). */
     static void add(ServerLevel l, CampaignSavedData d, CampaignNode n) {
-        if (n.strike()) return;
-        CampaignKind[] kinds;
-        Vec3[] at;
-        if (n.depot()) {
-            kinds = new CampaignKind[]{CampaignKind.T72, CampaignKind.T72};
-            at = new Vec3[]{new Vec3(-26, 0, 12), new Vec3(26, 0, 12)};
-        } else if (n.type.equals("PAC") || n.coastal()) {
-            kinds = new CampaignKind[]{CampaignKind.TOR, CampaignKind.GEPARD, CampaignKind.GEPARD, CampaignKind.T72, CampaignKind.T72, CampaignKind.T72};
-            at = new Vec3[]{new Vec3(-44, 0, 38), new Vec3(-30, 0, 0), new Vec3(30, 0, 4), new Vec3(0, 0, -36), new Vec3(-38, 0, -30), new Vec3(40, 0, -26)};
-        } else {
-            kinds = new CampaignKind[]{CampaignKind.TOR, CampaignKind.TOR, CampaignKind.GEPARD, CampaignKind.T72, CampaignKind.T72};
-            at = new Vec3[]{new Vec3(-40, 0, 32), new Vec3(40, 0, -32), new Vec3(-26, 0, 6), new Vec3(0, 0, -32), new Vec3(32, 0, 26)};
+        java.util.Random r = new java.util.Random(n.id * 0x9E3779B97F4A7C15L ^ d.clock ^ l.getSeed());
+        java.util.List<Vec3> taken = new java.util.ArrayList<>();
+        CampaignKind[] air = n.strike() || n.depot() ? new CampaignKind[0]
+                : n.type.equals("PAC") || n.coastal() ? new CampaignKind[]{CampaignKind.TOR, CampaignKind.GEPARD, CampaignKind.GEPARD}
+                : new CampaignKind[]{CampaignKind.TOR, CampaignKind.TOR, CampaignKind.GEPARD};
+        for (CampaignKind k : air) {
+            Vec3 p = spot(l, r, n.pos, SPREAD_MIN, SPREAD_MAX, taken, VEHICLE_GAP);
+            if (p != null) CampaignRuntime.newUnit(d, n, k, p);
         }
-        for (int i = 0; i < kinds.length; i++) {
-            Vec3 p = n.pos.add(at[i]);
-            int y = l.getChunkSource().getGenerator().getBaseHeight((int) p.x, (int) p.z, Heightmap.Types.WORLD_SURFACE_WG, l, l.getChunkSource().randomState());
-            CampaignRuntime.newUnit(d, n, kinds[i], new Vec3(p.x, y, p.z));
+        Vec3 group = spot(l, r, n.pos, SPREAD_MIN, SPREAD_MAX, taken, VEHICLE_GAP);
+        if (group == null) return;
+        for (int i = 0; i < TANKS; i++) {
+            Vec3 p = spot(l, r, group, 0, TANK_AREA, taken, TANK_GAP);
+            if (p != null) CampaignRuntime.newUnit(d, n, CampaignKind.T72, p);
+        }
+    }
+
+    /** A dry ground point min..max from the centre and gap away from the others (generator heights: no chunk needed). */
+    static Vec3 spot(ServerLevel l, java.util.Random r, Vec3 centre, double min, double max, java.util.List<Vec3> taken, double gap) {
+        for (int t = 0; t < TRIES; t++) {
+            double a = r.nextDouble() * Math.PI * 2, dist = min + Math.sqrt(r.nextDouble()) * (max - min);
+            double x = Math.floor(centre.x + Math.cos(a) * dist), z = Math.floor(centre.z + Math.sin(a) * dist);
+            if (!CampaignTerrain.dry(l, x, z)) continue;
+            boolean crowded = false;
+            for (Vec3 o : taken) if (Math.hypot(o.x - x, o.z - z) < gap) { crowded = true; break; }
+            if (crowded) continue;
+            int y = l.getChunkSource().getGenerator().getBaseHeight((int) x, (int) z, Heightmap.Types.WORLD_SURFACE_WG, l, l.getChunkSource().randomState());
+            Vec3 p = new Vec3(x, y, z);
+            taken.add(p);
+            return p;
+        }
+        return null;
+    }
+
+    /** A vehicle whose pad cannot be laid (water, a player's base) moves to another point of its band instead of waiting forever. */
+    static void reroll(ServerLevel l, CampaignSavedData d, CampaignNode n, CampaignUnit u) {
+        java.util.Random r = new java.util.Random(u.contact * 31 + d.clock);
+        java.util.List<Vec3> taken = new java.util.ArrayList<>();
+        for (CampaignUnit o : d.units.values()) if (o != u && o.node == n.id && vehicle(o.kind) && !o.retired) taken.add(o.pos);
+        double off = Math.hypot(u.pos.x - n.pos.x, u.pos.z - n.pos.z);
+        Vec3 p = u.kind == CampaignKind.T72 ? spot(l, r, u.pos, 8, 80, taken, TANK_GAP)
+                : spot(l, r, n.pos, Math.max(SPREAD_MIN, off - 120), Math.min(SPREAD_MAX, off + 120), taken, VEHICLE_GAP);
+        if (p != null) { u.pos = p; u.home = p; d.setDirty(); }
+    }
+
+    /** A node that goes down takes its garrison with it (wrecks), so its blocks never hold up the rebuild. */
+    static void abandon(ServerLevel l, CampaignSavedData d, CampaignNode n) {
+        for (CampaignUnit u : new java.util.ArrayList<>(d.units.values())) {
+            if (u.node != n.id || !vehicle(u.kind) || !u.alive()) continue;
+            u.hp = 0;
+            CampaignBases.destroy(l, d, u);
         }
     }
 
     /** Old saves: a node that never had vehicles gets its set once (destroyed ones are replaced by repairComponents). */
     static void ensure(ServerLevel l, CampaignSavedData d, CampaignNode n) {
-        if (n.strike() || n.disabled) return;
+        if (n.disabled) return;
         for (CampaignUnit u : d.units.values()) if (u.node == n.id && vehicle(u.kind) && !u.retired) return;
         add(l, d, n);
         d.setDirty();
+    }
+
+    /** Salvage from a mined wreck: emerald cheques (9 per stack item), never the vehicle itself. */
+    static int salvage(CampaignKind k, double base) {
+        return (int) Math.round(base * (k == CampaignKind.TOR ? 2 : k == CampaignKind.GEPARD ? 1.5 : 1));
     }
 
     /** Tor fire control, once per second from CampaignBases.tick (the node radar is up). */

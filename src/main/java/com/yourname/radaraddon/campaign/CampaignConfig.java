@@ -16,6 +16,8 @@ public final class CampaignConfig {
         Map.entry("component_recovery",900d),
         // 节点地面载具（用户 10-21）：道尔 / 猎豹 / T-72 的射程（格）与被毁后多久复活（秒，同样要玩家都远离）。
         Map.entry("tor_range",2500d),Map.entry("gepard_range",500d),Map.entry("t72_range",400d),Map.entry("vehicle_recovery",600d),
+        // 挖残骸得到的绿宝石券（T-72 ×1、猎豹 ×1.5、道尔 ×2），不掉车本身。
+        Map.entry("wreck_cheques",40d),
         // 据点（用户 10-20）：坚守多久占领、轰炸机波次间隔、无人坚守多久放弃、坚守半径、每颗命中炸弹扣的进度比例、每波轰炸机数；
         // 占领后敌方建工兵补给点的延迟、出动工兵夺回的间隔。快速测试用 /campaign capture start|fast。
         Map.entry("capture_hold",7200d),Map.entry("capture_wave",900d),Map.entry("capture_abandon",900d),Map.entry("capture_radius",300d),

@@ -122,6 +122,19 @@ public final class ChequeCurrency {
         return need == 0;
     }
 
+    /** 点数掉在地上（挖战役载具残骸，10-21）：先 stack 再零散。 */
+    public static void dropChequePoints(net.minecraft.server.level.ServerLevel level, net.minecraft.core.BlockPos pos, int amount) {
+        if (amount <= 0 || !itemsPresent()) return;
+        int stacks = amount / ShipYardConfig.STACK_TO_CHEQUE;
+        int rem = amount % ShipYardConfig.STACK_TO_CHEQUE;
+        while (stacks > 0) {
+            int n = Math.min(stacks, 64);
+            net.minecraft.world.level.block.Block.popResource(level, pos, new ItemStack(stackItem(), n));
+            stacks -= n;
+        }
+        if (rem > 0) net.minecraft.world.level.block.Block.popResource(level, pos, new ItemStack(chequeItem(), rem));
+    }
+
     /** 发点数到背包（优先合成 stack） */
     public static void giveChequePoints(ServerPlayer player, int amount) {
         if (amount <= 0 || !itemsPresent()) return;

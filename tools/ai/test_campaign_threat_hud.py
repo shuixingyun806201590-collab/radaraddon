@@ -101,7 +101,7 @@ def main():
     check('"战区 "' not in client_src and "中立" not in client_src, "map: no zone/neutral labels, nodes are plain icons")
     rt = (SRC / "CampaignRuntime.java").read_text(encoding="utf-8")
     check("n.zone" in rt and "/3==" not in rt and "u.node/3" not in rt, "zones come from CampaignNode.zone, not id/3")
-    check("if(n.strike()){StrikeZoneOps.beginCampaignZone(l,n.id,n.pos.x,n.pos.z);return;}" in rt, "strike node = campaign-bound strike zone, no unit components")
+    check("if(n.strike()){StrikeZoneOps.beginCampaignZone(l,n.id,n.pos.x,n.pos.z);CampaignVehicles.add(l,d,n);return;}" in rt, "strike node = campaign-bound strike zone; its only units are the T-72 group (10-21)")
     check("private static void rebuild(" in rt and "pickSite(l,d,f,r,n.id,type.equals(\"COASTAL\"))" in rt and "type=need!=null?need:d.config.nodeType(r)" in rt, "destroyed node rebuilds at a new site; type fills the zone's missing PAC/coastal first, else random")
     check("restockPeriod(l,d,n)" in rt and "d.clock%12000==0" not in rt, "reserve restock speeds up with live strike nodes")
     check("n.strike()||componentAlive(d,n,CampaignKind.COMMAND)" in rt, "campaign reinforces an attacked strike node")

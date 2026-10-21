@@ -30,7 +30,10 @@ public final class CampaignBases {
         else if(n.placed&&!n.placing&&!n.disabled&&d.clock>=n.seatRetryAt&&nearFlat(l,n.pos)<=Math.max(PLACE_DISTANCE,d.config.get("base_distance"))){
             Set<CampaignUnit> missing=new LinkedHashSet<>();
             for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()&&u.alive()&&!n.blocks.containsValue(u.id))missing.add(u);
-            if(!missing.isEmpty())place(l,d,n,missing);
+            // Vehicles (200-800 blocks out) are laid one at a time: one on bad ground must not hold up the pads or the others.
+            Set<CampaignUnit> pads=new LinkedHashSet<>();CampaignUnit vehicle=null;
+            for(CampaignUnit u:missing)if(!CampaignVehicles.vehicle(u.kind))pads.add(u);else if(vehicle==null)vehicle=u;
+            if(!pads.isEmpty())place(l,d,n,pads);else if(vehicle!=null)place(l,d,n,Set.of(vehicle));
         }
         for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()&&!u.retired){
             BlockPos root=BlockPos.containing(u.pos);
@@ -303,7 +306,7 @@ public final class CampaignBases {
         // Pads that may not overlap: the ones chosen this round plus, for a replacement, the components still standing.
         LinkedHashMap<CampaignUnit,BlockPos> taken=new LinkedHashMap<>();
         if(partial)for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()&&u.alive()&&!only.contains(u)&&n.blocks.containsValue(u.id))taken.put(u,BlockPos.containing(u.pos));
-        for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()&&u.alive()&&(!partial||only.contains(u))){
+        for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()&&u.alive()&&(!partial||only.contains(u))&&(partial||!CampaignVehicles.vehicle(u.kind))){
             BlockState state=state(u);if(state==null){n.diagnostic="missing_registered_component";return;}
             int radius=u.kind==CampaignKind.RADAR?8:6;BlockPos col=BlockPos.containing(u.pos);
             for(int x=-radius;x<=radius+15;x+=16)for(int z=-radius;z<=radius+15;z+=16){BlockPos c=col.offset(Math.min(x,radius),0,Math.min(z,radius));
@@ -321,7 +324,8 @@ public final class CampaignBases {
             if(root==null){
                 // Every reason counted (the first rejection used to hide the rest), then retry; after SEAT_GIVE_UP rounds the whole node moves.
                 n.diagnostic=u.kind+" 无处落位：水×"+water+" 障碍×"+blocked+(first==null?"":"("+first+")")+" 挤×"+crowded+" 未加载×"+unloaded+" · 第"+(n.seatFails+1)+"/"+SEAT_GIVE_UP+"轮";
-                // A replacement that finds no pad just waits; it never moves the standing node.
+                // A replacement that finds no pad just waits; it never moves the standing node. A lone vehicle tries another point.
+                if(partial&&only.size()==1&&CampaignVehicles.vehicle(u.kind))CampaignVehicles.reroll(l,d,n,u);
                 n.seatRetryAt=d.clock+SEAT_RETRY;if(!partial&&++n.seatFails>=SEAT_GIVE_UP)CampaignRuntime.relocate(l,d,n,"no_site");return;}
             roots.put(u,root);taken.put(u,root);
         }

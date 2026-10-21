@@ -186,7 +186,7 @@ public final class CampaignRuntime {
     }
     static void createComponents(ServerLevel l,CampaignSavedData d,CampaignNode n){
         // 打击节点没有实体组件：就是绑定该节点的空袭战区（StrikeZoneOps），炸毁走战区结算。
-        if(n.strike()){StrikeZoneOps.beginCampaignZone(l,n.id,n.pos.x,n.pos.z);return;}
+        if(n.strike()){StrikeZoneOps.beginCampaignZone(l,n.id,n.pos.x,n.pos.z);CampaignVehicles.add(l,d,n);return;} // the T-72 group only
         boolean pac=n.type.equals("PAC"),coastal=n.coastal();
         if(n.depot()){ // 工兵补给点：补给站（夺回的前提）+ 指挥所 + 两台工兵车
             CampaignKind[] kinds={CampaignKind.SUPPLY,CampaignKind.COMMAND,CampaignKind.ENGINEER,CampaignKind.ENGINEER};
@@ -236,8 +236,8 @@ public final class CampaignRuntime {
         // the rebuild clock starts (user 10-20) instead of a blind site standing forever.
         CampaignUnit eye=n.strike()?null:component(d,n,CampaignKind.RADAR);
         if(any&&eye!=null&&!eye.alive()){scuttle(l,d,n);any=false;n.diagnostic="radar_lost";}
-        if(!any){n.disabled=true;n.recoverAt=d.clock+d.config.ticks("recovery");d.setDirty();CampaignFront.contest(l,d,n);return;}
-        if(!n.strike()&&n.battleStart<0&&d.clock%20==0){repairComponents(l,d,n);ensureCiws(l,d,n);CampaignVehicles.ensure(l,d,n);}
+        if(!any){CampaignVehicles.abandon(l,d,n);n.disabled=true;n.recoverAt=d.clock+d.config.ticks("recovery");d.setDirty();CampaignFront.contest(l,d,n);return;}
+        if(n.battleStart<0&&d.clock%20==0){repairComponents(l,d,n);if(!n.strike())ensureCiws(l,d,n);CampaignVehicles.ensure(l,d,n);} // strike nodes: their T-72 group
         boolean supply=componentAlive(d,n,CampaignKind.SUPPLY);
         if(n.nextRestock<=0){n.nextRestock=d.clock+restockPeriod(l,d,n);d.setDirty();}
         if(supply&&n.battleStart<0&&d.clock>=n.nextRestock){d.setDirty();n.nextRestock=d.clock+restockPeriod(l,d,n);n.reserve=Math.min((int)d.config.get("reserve"),n.reserve+1);for(CampaignKind k:new CampaignKind[]{CampaignKind.PAC2,CampaignKind.PAC3}){CampaignUnit launcher=component(d,n,k);if(launcher!=null&&launcher.alive())launcher.ammo=Math.min(k==CampaignKind.PAC3?12:4,launcher.ammo+(k==CampaignKind.PAC3?4:2));} // each resupply: PAC-3 +4, PAC-2 +2
