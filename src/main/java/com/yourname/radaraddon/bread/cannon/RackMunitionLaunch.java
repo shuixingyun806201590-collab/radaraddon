@@ -61,6 +61,10 @@ public final class RackMunitionLaunch {
 		if (sl == null || state == null || launch == null) {
 			return false;
 		}
+		// Fleet rounds launch through FleetLauncherBlockEntity.request only; the shared kind 5 is the bread cruise missile.
+		if (state.getBlock() instanceof com.yourname.radaraddon.fleet.FleetLauncherBlock) {
+			return false;
+		}
 		LaserPodRackScan.Slot slot = LaserPodRackScan.classify(state, tagPos);
 		if (slot == null || !slot.loaded()) {
 			return false;

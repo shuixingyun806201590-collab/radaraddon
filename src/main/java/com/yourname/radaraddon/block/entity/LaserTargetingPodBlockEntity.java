@@ -262,6 +262,7 @@ public class LaserTargetingPodBlockEntity extends BlockEntity {
                         }
                     }
                 }
+                cachedRacks.removeIf(r -> LaserPodRackScan.isFleetRadarRound(sl, r.pos()));
                 if (selectedRackSlot >= cachedRacks.size() && !cachedRacks.isEmpty()) {
                     selectedRackSlot = 0;
                 }
@@ -269,6 +270,8 @@ public class LaserTargetingPodBlockEntity extends BlockEntity {
             }
         }
         cachedRacks = LaserPodRackScan.scan(level, worldPosition, LaserPodRackScan.FCR_MAX_SLOTS);
+        // Radar/INS anti-ship and SAM rounds have no EO seeker (user 10-21: listed in the pod, fired as a GPS dud).
+        cachedRacks.removeIf(r -> LaserPodRackScan.isFleetRadarRound(sl, r.pos()));
         if (selectedRackSlot >= cachedRacks.size() && !cachedRacks.isEmpty()) {
             selectedRackSlot = 0;
         }

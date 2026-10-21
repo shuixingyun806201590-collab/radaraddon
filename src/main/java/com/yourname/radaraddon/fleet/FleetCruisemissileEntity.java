@@ -47,7 +47,9 @@ public class FleetCruisemissileEntity extends CruisemissiletansheEntity {
     }}
     @Override public void addAdditionalSaveData(CompoundTag n){super.addAdditionalSaveData(n);n.putInt("FleetFlightAge",flightAge());n.putInt("FleetDetached",detached());}
     @Override public void readAdditionalSaveData(CompoundTag n){super.readAdditionalSaveData(n);entityData.set(AGE,Math.max(0,n.getInt("FleetFlightAge")));entityData.set(DETACHED,n.getInt("FleetDetached")&3);}
-    @Override public void onHitEntity(EntityHitResult h){if(!com.yourname.radaraddon.BreadMissileVsSafety.skipLaunchHit(this,h)){burst(h.getLocation());stopDud(h.getLocation());}else if(tickCount>40)FleetBurstDiag.gate(this,h.getLocation(),"own_ship_hit_entity");}
+    // Entity hits burst at the round, not at EntityHitResult.getLocation() (the struck entity's origin, which for an
+    // entity carried by a VS ship can be in another frame: pod GPS shots detonated 3e7 blocks away, user 10-21).
+    @Override public void onHitEntity(EntityHitResult h){if(!com.yourname.radaraddon.BreadMissileVsSafety.skipLaunchHit(this,h)){Vec3 at=com.yourname.radaraddon.flight.MunitionKinematics.worldPos(this);FleetBurstDiag.hit(this,h);burst(at);stopDud(at);}else if(tickCount>40)FleetBurstDiag.gate(this,h.getLocation(),"own_ship_hit_entity");}
     @Override public void onHitBlock(BlockHitResult h){if(!com.yourname.radaraddon.BreadMissileVsSafety.skipLaunchHit(this,h)){burst(h.getLocation());stopDud(h.getLocation());}else if(tickCount>40)FleetBurstDiag.gate(this,h.getLocation(),"own_ship_hit_block");}
     /** A real hit the warhead refused (unarmed, drop fuse): the round breaks up there. onHit never calls super, so
      *  without this it kept its speed and flew on through the hull (user 10-21). The runtime-owned impact waits. */
@@ -60,7 +62,7 @@ public class FleetCruisemissileEntity extends CruisemissiletansheEntity {
     }
     private void burst(Vec3 hit){
      if(level().isClientSide)return;
-     Vec3 p=com.yourname.radaraddon.destruction.BlastWorldPoint.worldOrNull(level(),hit);
+     Vec3 p=FleetBurstDiag.nearRound(this,com.yourname.radaraddon.destruction.BlastWorldPoint.worldOrNull(level(),hit));
      if(p==null){FleetBurstDiag.gate(this,hit,"no_world_point");discard();return;}
      if(round()==FleetRound.KH58){
       // #region agent log

@@ -22,7 +22,7 @@ public class SpikeTvguidedEntity extends TvguidedtansheEntity {
     }}
     @Override public void addAdditionalSaveData(CompoundTag n){super.addAdditionalSaveData(n);n.putInt("FleetFlightAge",flightAge());}
     @Override public void readAdditionalSaveData(CompoundTag n){super.readAdditionalSaveData(n);entityData.set(AGE,Math.max(0,n.getInt("FleetFlightAge")));}
-    @Override public void onHitEntity(EntityHitResult h){if(!com.yourname.radaraddon.BreadMissileVsSafety.skipLaunchHit(this,h)){burst(h.getLocation());stopDud(h.getLocation());}}
+    @Override public void onHitEntity(EntityHitResult h){if(!com.yourname.radaraddon.BreadMissileVsSafety.skipLaunchHit(this,h)){Vec3 at=com.yourname.radaraddon.flight.MunitionKinematics.worldPos(this);burst(at);stopDud(at);}}
     @Override public void onHitBlock(BlockHitResult h){if(!com.yourname.radaraddon.BreadMissileVsSafety.skipLaunchHit(this,h)){burst(h.getLocation());stopDud(h.getLocation());}}
     /** Same as the fleet rounds: an unarmed hit (SpikeWarhead returns) must not leave the round flying on through the hull. */
     private void stopDud(Vec3 hit){
@@ -34,7 +34,7 @@ public class SpikeTvguidedEntity extends TvguidedtansheEntity {
     }
     private void burst(Vec3 hit){
      if(level().isClientSide)return;
-     Vec3 p=com.yourname.radaraddon.destruction.BlastWorldPoint.worldOrNull(level(),hit);
+     Vec3 p=FleetBurstDiag.nearRound(this,com.yourname.radaraddon.destruction.BlastWorldPoint.worldOrNull(level(),hit));
      if(p==null){discard();return;}
      com.yourname.radaraddon.bread.procedures.AgmexplodeProcedure.execute(level(),p.x,p.y,p.z,this);
     }

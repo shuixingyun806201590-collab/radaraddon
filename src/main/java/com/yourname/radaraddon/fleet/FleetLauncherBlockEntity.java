@@ -168,7 +168,8 @@ public class FleetLauncherBlockEntity extends BlockEntity implements com.yournam
   if(kind().sam())SamRadarLink.spawned(sl,arrow,original);
   if(kind().standardRack()){
    BlockState empty=MountableWeaponRack.copyFacing(getBlockState(),com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlocks.RACK.get().defaultBlockState());
-   if(ace!=null)ace.setBlock(local,new StructureBlockInfo(local,empty,null));else level.setBlock(worldPosition,empty,3);
+   if(ace!=null){ace.setBlock(local,new StructureBlockInfo(local,empty,null));com.yourname.radaraddon.contraption.ContraptionBlockEntitySwap.sync(ace.getContraption(),ace.level(),local,empty,null);}
+   else level.setBlock(worldPosition,empty,3);
   }
  }
  public void interactMounted(net.minecraft.world.entity.player.Player player,net.minecraft.world.InteractionHand hand,AbstractContraptionEntity ace,BlockPos local,BlockPos original){
