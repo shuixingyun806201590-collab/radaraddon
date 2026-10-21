@@ -400,7 +400,10 @@ public class HeadTrackRenderer {
             }
         }
         while (KeyBindings.HUD_ARM.consumeClick()) {
-            HudRadarScope.markArm(activeRadarPos);
+            // 选中反辐射挂架：K = 导引头锁定/换下一个辐射源；否则仍是标记照射源
+            if (!com.yourname.radaraddon.client.hmd.ArmSeekerClient.lockKey(activeRadarPos)) {
+                HudRadarScope.markArm(activeRadarPos);
+            }
         }
         while (KeyBindings.HUD_EO.consumeClick()) {
             com.yourname.radaraddon.client.eo.EoClientSession.requestEnter();

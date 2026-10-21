@@ -84,6 +84,7 @@ public final class AirborneHmdHud {
         } else {
             AamWarmupClient.tickAndDraw(g, font, mc, radarPos, feed, alpha, false);
         }
+        ArmSeekerClient.tickAndDraw(g, font, mc, radarPos, feed, alpha, rej < REJ_2);
 
         boolean hms = modeOf(feed) == AirborneRadarBlockEntity.AirborneMode.HMS;
         int gate = hmsGateHalf();

@@ -1902,6 +1902,7 @@ public class RadarAddonMod {
          "com.yourname.radaraddon.network.CbrSyncTrack",
          "com.yourname.radaraddon.network.CbrSyncBattery",
          "com.yourname.radaraddon.network.AirborneEsmPlotSnap",
+         "com.yourname.radaraddon.guidance.ArmPilotLockState",
          "com.yourname.radaraddon.network.AntennaDirectoryRow",
          "com.yourname.radaraddon.network.DataLinkStatusRow",
          "com.yourname.radaraddon.network.RadioPresenceMember",

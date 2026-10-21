@@ -123,6 +123,11 @@ public class AirborneRackFirePacket {
                 return;
             }
             boolean isArm = hit.kind() == 15;
+            // 飞行员导引头（HUD 选中反辐射挂架按 K）锁定的源：发射时导弹直接锁它
+            com.yourname.radaraddon.guidance.ArmPilotLockState armLock = isArm
+                    ? com.yourname.radaraddon.guidance.ArmPilotLock.lockFor(player, pkt.radarPos) : null;
+            BlockPos armEmitter = armLock != null ? armLock.emitter() : null;
+            long armShip = armLock != null ? armLock.ship() : 0L;
             boolean isAa = hit.kind() == 21;
             boolean isRocket = LaserPodRackScan.isRocketKind(hit.kind());
             boolean isDecoy = LaserPodRackScan.isDecoyKind(hit.kind());
@@ -258,6 +263,8 @@ public class AirborneRackFirePacket {
             Vec3 missionAim = fcr != null ? fcr.pgBoard().consumeManualFire(sl, fcr, pkt.rackPos) : null;
             if (missionAim != null) {
                 // 任务腿已 bindAndTag：勿再用 FCR 锁舰 register，否则 GPS AGM 被抢舵
+            } else if (isArm && armEmitter != null) {
+                bindArm(sl, pkt.rackPos, armShip, armEmitter);
             } else if (pendingShip != 0L) {
                 bindGuidance(sl, pkt.rackPos, pendingShip, isArm, hit.kind());
             } else if (pendingAim != null) {
@@ -274,6 +281,14 @@ public class AirborneRackFirePacket {
             if (fcr != null) fcr.forceSync();
         });
         ctx.get().setPacketHandled(true);
+    }
+
+    private static void bindArm(ServerLevel sl, BlockPos rackPos, long preferShip, BlockPos emitter) {
+        Entity munition = FcrWeaponActionPacket.tagArmNearby(sl, rackPos, preferShip, emitter);
+        if (munition == null) {
+            sl.getServer().tell(new TickTask(sl.getServer().getTickCount() + 1,
+                    () -> FcrWeaponActionPacket.tagArmNearby(sl, rackPos, preferShip, emitter)));
+        }
     }
 
     private static void bindGuidance(ServerLevel sl, BlockPos rackPos, long targetId, boolean isArm, byte kind) {

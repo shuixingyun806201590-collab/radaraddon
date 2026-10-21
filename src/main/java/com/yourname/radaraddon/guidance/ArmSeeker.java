@@ -219,6 +219,13 @@ public final class ArmSeeker {
         return best;
     }
 
+    /** 发射前已由飞行员导引头锁定的源：直接锁这个（不走锥内自寻）。 */
+    public static boolean lockSpecific(ServerLevel sl, Entity missile, BlockPos emitter) {
+        if (sl == null || missile == null || emitter == null || !AntiRadiationHelper.isArmCapable(missile)) return false;
+        BreadMissileVsSafety.rememberLaunchContext(missile);
+        return lockEmitter(sl, missile, emitter);
+    }
+
     private static boolean lockEmitter(ServerLevel sl, Entity missile, BlockPos emitter) {
         if (emitter == null) return false;
         long shipId = 0L;

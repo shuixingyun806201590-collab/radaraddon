@@ -270,6 +270,10 @@ public final class ClientPacketHooks {
       }
    }
 
+   public static void armSeekerHud(com.yourname.radaraddon.network.ArmSeekerHudPacket pkt) {
+      com.yourname.radaraddon.client.hmd.ArmSeekerClient.accept(pkt);
+   }
+
    public static void irSeekerHud(com.yourname.radaraddon.network.IrSeekerHudPacket pkt) {
       com.yourname.radaraddon.client.hmd.AamWarmupClient.acceptSeeker(pkt.rack, pkt.requestSeq, pkt.sessionEpoch,
               pkt.ax, pkt.ay, pkt.az, pkt.locked, pkt.signal / 255.0, pkt.code);

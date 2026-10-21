@@ -75,7 +75,7 @@ def main():
     hud = read("network/SetHudCuesPacket.java")
     check("new IrSeekerHudPacket(" in hud and "(level.getGameTime() & 1L) == 0L" in hud, "seeker state sent to the operator at ~10 Hz")
     ext = read("network/ExtNetwork.java")
-    check('PROTOCOL = "3"' in ext and "IrSeekerHudPacket.class" in ext, "ext channel protocol 3 registers the seeker packet")
+    check(int(__import__("re").search(r'PROTOCOL = "(\d+)"', ext).group(1)) >= 3 and "IrSeekerHudPacket.class" in ext, "ext channel protocol >= 3 registers the seeker packet")
     check(int(__import__("re").search(r'PROTOCOL_VERSION = "(\d+)"', read("network/RadarAddonNetwork.java")).group(1)) >= 361, "main protocol bumped to 361 (observe semantics changed)")
     man = read("bread/cannon/ManpadsLauncherOps.java")
     check("IrRackSeeker.observe" in man and "findAirTarget" not in man and "RADAR_LOCKON" not in man and "GLOWING" not in man,

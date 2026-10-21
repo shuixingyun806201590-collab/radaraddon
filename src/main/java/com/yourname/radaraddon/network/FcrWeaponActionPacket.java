@@ -492,6 +492,12 @@ public class FcrWeaponActionPacket {
 
     /** 反辐射：写入寻源轴 + 可选优先舰；不强制 register（无锁时由 ArmSeeker 自寻）。 */
     public static Entity tagArmNearby(ServerLevel sl, BlockPos rackPos, long preferShipId) {
+        return tagArmNearby(sl, rackPos, preferShipId, null);
+    }
+
+    /** emitter 非空 = 飞行员导引头发射前已锁定的源，导弹直接锁它。 */
+    public static Entity tagArmNearby(ServerLevel sl, BlockPos rackPos, long preferShipId,
+                                      @org.jetbrains.annotations.Nullable BlockPos emitter) {
         Vec3 rackW = com.yourname.radaraddon.bread.procedures.RackVsLaunch.rackWorldCenter(sl, rackPos);
         AABB box = new AABB(rackW, rackW).inflate(8.0);
         Entity best = null;
@@ -517,6 +523,9 @@ public class FcrWeaponActionPacket {
             if (vel.lengthSqr() > 1e-8) {
                 com.yourname.radaraddon.guidance.ArmSeeker.storeSeekDir(best, vel);
             }
+        }
+        if (emitter != null && com.yourname.radaraddon.guidance.ArmSeeker.lockSpecific(sl, best, emitter)) {
+            return best;
         }
         // 有优先舰时立刻尝试截获；无锁则留给 trail 自主寻源
         com.yourname.radaraddon.guidance.ArmSeeker.tryAutonomousAcquire(best);
