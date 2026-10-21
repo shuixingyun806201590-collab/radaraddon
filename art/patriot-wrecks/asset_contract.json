@@ -7,7 +7,10 @@
     "coordinates": "same original BB origin and units; Blender (x,-z,y)/16; GLB and BB +Y up",
     "game_registration": "NOT_IMPLEMENTED",
     "texture_notes": "GLB source atlas is additionally darkened by a material multiply; BBModel retains the original source atlas plus the new burned palette",
-    "debris_included": true
+    "debris_included": true,
+    "ground_y": 0,
+    "revision": 2,
+    "damage_design": "shared hinge transforms; continuous sheet bends; detached groups settled to ground; artistic static damage, not blast simulation"
   },
   "patriot_launcher_pac3_mse": {
     "intact": "patriot_launcher_pac3_mse_intact.glb",
@@ -17,7 +20,10 @@
     "coordinates": "same original BB origin and units; Blender (x,-z,y)/16; GLB and BB +Y up",
     "game_registration": "NOT_IMPLEMENTED",
     "texture_notes": "GLB source atlas is additionally darkened by a material multiply; BBModel retains the original source atlas plus the new burned palette",
-    "debris_included": true
+    "debris_included": true,
+    "ground_y": 0,
+    "revision": 2,
+    "damage_design": "shared hinge transforms; continuous sheet bends; detached groups settled to ground; artistic static damage, not blast simulation"
   },
   "patriot_radar": {
     "intact": "patriot_radar_intact.glb",
@@ -27,6 +33,22 @@
     "coordinates": "same original BB origin and units; Blender (x,-z,y)/16; GLB and BB +Y up",
     "game_registration": "NOT_IMPLEMENTED",
     "texture_notes": "GLB source atlas is additionally darkened by a material multiply; BBModel retains the original source atlas plus the new burned palette",
-    "debris_included": true
+    "debris_included": true,
+    "ground_y": 0,
+    "revision": 2,
+    "damage_design": "shared hinge transforms; continuous sheet bends; detached groups settled to ground; artistic static damage, not blast simulation"
+  },
+  "p800_oniks_twin": {
+    "intact": "p800_oniks_twin_intact.glb",
+    "wreck": "p800_oniks_twin_destroyed.glb",
+    "blockbench": "p800_oniks_twin_destroyed.bbmodel",
+    "source": "source/p800_oniks_twin.bbmodel",
+    "coordinates": "same original BB origin and units; Blender (x,-z,y)/16; GLB and BB +Y up",
+    "game_registration": "NOT_IMPLEMENTED",
+    "texture_notes": "GLB source atlas is additionally darkened by a material multiply; BBModel retains the original source atlas plus the new burned palette",
+    "debris_included": true,
+    "ground_y": -4.9,
+    "revision": 2,
+    "damage_design": "shared hinge transforms; continuous sheet bends; detached groups settled to ground; artistic static damage, not blast simulation"
   }
 }

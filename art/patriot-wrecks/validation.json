@@ -1,21 +1,21 @@
 {
   "patriot_launcher_pac2": {
     "source_elements": 1009,
-    "retained_source_elements": 285,
-    "removed_source_elements": 724,
-    "wreck_editable_meshes": 335,
-    "render_groups": 15,
-    "triangles": 4020,
+    "retained_source_elements": 242,
+    "removed_source_elements": 767,
+    "wreck_editable_meshes": 431,
+    "render_groups": 11,
+    "triangles": 5140,
     "bounds_blender": [
       [
-        -3.3825325965881348,
+        -2.4200000762939453,
         -6.5,
-        -0.054999999701976776
+        0.0
       ],
       [
-        3.1034629344940186,
-        3.6615970134735107,
-        4.154837608337402
+        2.848297357559204,
+        3.1500000953674316,
+        4.276719570159912
       ]
     ],
     "checks": {
@@ -29,21 +29,21 @@
   },
   "patriot_launcher_pac3_mse": {
     "source_elements": 3205,
-    "retained_source_elements": 550,
-    "removed_source_elements": 2655,
-    "wreck_editable_meshes": 616,
-    "render_groups": 23,
-    "triangles": 7392,
+    "retained_source_elements": 535,
+    "removed_source_elements": 2670,
+    "wreck_editable_meshes": 1053,
+    "render_groups": 19,
+    "triangles": 12604,
     "bounds_blender": [
       [
-        -3.174041748046875,
+        -2.4200000762939453,
         -6.5,
-        -0.054999999701976776
+        0.0
       ],
       [
-        3.34855580329895,
-        3.6134018898010254,
-        4.11937952041626
+        2.848297357559204,
+        3.1500000953674316,
+        4.0264434814453125
       ]
     ],
     "checks": {
@@ -57,21 +57,49 @@
   },
   "patriot_radar": {
     "source_elements": 621,
-    "retained_source_elements": 522,
-    "removed_source_elements": 99,
-    "wreck_editable_meshes": 621,
-    "render_groups": 10,
-    "triangles": 7452,
+    "retained_source_elements": 532,
+    "removed_source_elements": 89,
+    "wreck_editable_meshes": 567,
+    "render_groups": 9,
+    "triangles": 6732,
     "bounds_blender": [
       [
-        -3.0188748836517334,
+        -2.6700000762939453,
         -4.21999979019165,
         -0.0820000097155571
       ],
       [
-        3.262904405593872,
+        2.848297357559204,
         4.480000019073486,
-        4.409989356994629
+        3.588862895965576
+      ]
+    ],
+    "checks": {
+      "finite_vertices": true,
+      "uv_in_bounds": true,
+      "positive_scale": true,
+      "nonzero_faces": true,
+      "no_live_missiles": true,
+      "original_ground_anchor_retained": true
+    }
+  },
+  "p800_oniks_twin": {
+    "source_elements": 334,
+    "retained_source_elements": 141,
+    "removed_source_elements": 193,
+    "wreck_editable_meshes": 404,
+    "render_groups": 6,
+    "triangles": 4824,
+    "bounds_blender": [
+      [
+        -2.4053525924682617,
+        -2.4137065410614014,
+        -4.900000095367432
+      ],
+      [
+        8.518957138061523,
+        1.0003546476364136,
+        -0.6902629137039185
       ]
     ],
     "checks": {

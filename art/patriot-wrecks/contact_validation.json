@@ -1,0 +1,84 @@
+{
+  "patriot_launcher_pac2": {
+    "pass": true,
+    "ground_contacts": {
+      "fallen_covers": {
+        "pieces": 4,
+        "max_ground_gap": 0.0
+      },
+      "ground_skins": {
+        "pieces": 4,
+        "max_ground_gap": 0.0
+      }
+    },
+    "attached_peel_roots": [
+      {
+        "piece": "tube_04_walls_right_attached_peel",
+        "root_gap": 0.0
+      },
+      {
+        "piece": "tube_04_walls_front_attached_peel",
+        "root_gap": 0.0
+      }
+    ],
+    "continuous_wall_joins": 139,
+    "scope": "selected detached pieces and peeled roots; not physical simulation or full collision certification"
+  },
+  "patriot_launcher_pac3_mse": {
+    "pass": true,
+    "ground_contacts": {
+      "fallen_covers": {
+        "pieces": 4,
+        "max_ground_gap": 0.0
+      },
+      "ground_skins": {
+        "pieces": 4,
+        "max_ground_gap": 0.0
+      }
+    },
+    "attached_peel_roots": [
+      {
+        "piece": "tube_11_walls_front_attached_peel",
+        "root_gap": 0.0
+      },
+      {
+        "piece": "tube_12_walls_right_attached_peel",
+        "root_gap": 0.0
+      },
+      {
+        "piece": "tube_12_walls_front_attached_peel",
+        "root_gap": 0.0
+      }
+    ],
+    "continuous_wall_joins": 452,
+    "scope": "selected detached pieces and peeled roots; not physical simulation or full collision certification"
+  },
+  "patriot_radar": {
+    "pass": true,
+    "ground_contacts": {
+      "ground_skins": {
+        "pieces": 4,
+        "max_ground_gap": 0.0
+      }
+    },
+    "attached_peel_roots": [],
+    "continuous_wall_joins": 0,
+    "scope": "selected detached pieces and peeled roots; not physical simulation or full collision certification"
+  },
+  "p800_oniks_twin": {
+    "pass": true,
+    "ground_contacts": {
+      "fallen_right_tube": {
+        "pieces": 1,
+        "max_ground_gap": 1.2499999968440534e-07
+      },
+      "ground_skins": {
+        "pieces": 3,
+        "max_ground_gap": 0.0
+      }
+    },
+    "attached_peel_roots": [],
+    "continuous_wall_joins": 0,
+    "scope": "selected detached pieces and peeled roots; not physical simulation or full collision certification"
+  }
+}

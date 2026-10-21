@@ -38,6 +38,18 @@
       "path": "docs/ai/assets/fixed_array/patriot_radar/patriot_radar.png",
       "sha": "b3d7c03e518d1d31954b64af58ec25215a007c75",
       "size": 3572
+    },
+    {
+      "name": "p800_oniks_twin.bbmodel",
+      "sha": "418a2af28cc71b83695f6d58769047782a2dfa91",
+      "path": "docs/ai/assets/fleet_source/oniks_twin/twin_launcher_metre_scale.bbmodel",
+      "size": 604603
+    },
+    {
+      "name": "p800_oniks_twin.png",
+      "sha": "42adbd6202cbb6fe1af6063c5aaf509146c6d46a",
+      "path": "docs/ai/assets/fleet_source/oniks_twin/twin_launcher.png",
+      "size": 1732
     }
   ]
 }

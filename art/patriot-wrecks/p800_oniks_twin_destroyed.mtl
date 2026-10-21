@@ -1,0 +1,25 @@
+# Blender 4.3.2 MTL File: 'p800_oniks_twin_destroyed.blend'
+# www.blender.org
+
+newmtl p800_oniks_twin_scorched
+Ns 3.600000
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+
+
+Kd 0.550000 0.510000 0.470000
+map_Kd source/p800_oniks_twin.png
+
+newmtl wreck_palette_final.003
+Ns 62.500000
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd wreck_atlas.png

@@ -1,5 +1,5 @@
 {
-  "source_files_verified": 6,
+  "source_files_verified": 8,
   "wreck_atlas_fully_opaque": true,
   "obj_texture_paths": {
     "patriot_launcher_pac2": [
@@ -12,6 +12,10 @@
     ],
     "patriot_radar": [
       "source/patriot_radar.png",
+      "wreck_atlas.png"
+    ],
+    "p800_oniks_twin": [
+      "source/p800_oniks_twin.png",
       "wreck_atlas.png"
     ]
   },

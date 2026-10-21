@@ -24,6 +24,14 @@
     {
       "file": "patriot_radar_destroyed.glb",
       "status": 200
+    },
+    {
+      "file": "p800_oniks_twin_intact.glb",
+      "status": 200
+    },
+    {
+      "file": "p800_oniks_twin_destroyed.glb",
+      "status": 200
     }
   ],
   "states": [
@@ -35,27 +43,27 @@
         7.609257698059082,
         9.682905435562134
       ],
-      "meshes": "GLB \u7f51\u683c 25 / \u4e09\u89d2\u5f62 4,020"
+      "meshes": "GLB \u7f51\u683c 16 / \u4e09\u89d2\u5f62 5,140"
     },
     {
       "asset": "patriot_launcher_pac2",
       "view": "destroyed",
       "bounds": [
-        6.485995531082153,
-        4.209837608039379,
-        10.16159701347351
+        5.268297433853149,
+        4.276719570159912,
+        9.650000095367432
       ],
-      "meshes": "GLB \u7f51\u683c 25 / \u4e09\u89d2\u5f62 4,020"
+      "meshes": "GLB \u7f51\u683c 16 / \u4e09\u89d2\u5f62 5,140"
     },
     {
       "asset": "patriot_launcher_pac2",
       "view": "compare",
       "bounds": [
-        13.823463010787965,
-        7.664257697761059,
-        10.16159701347351
+        13.56829743385315,
+        7.609257698059082,
+        9.682905435562134
       ],
-      "meshes": "GLB \u7f51\u683c 25 / \u4e09\u89d2\u5f62 4,020",
+      "meshes": "GLB \u7f51\u683c 16 / \u4e09\u89d2\u5f62 5,140",
       "left_label": "\u539f\u6a21\u578b"
     },
     {
@@ -66,27 +74,27 @@
         7.092604160308838,
         9.650000095367432
       ],
-      "meshes": "GLB \u7f51\u683c 41 / \u4e09\u89d2\u5f62 7,392"
+      "meshes": "GLB \u7f51\u683c 32 / \u4e09\u89d2\u5f62 12,604"
     },
     {
       "asset": "patriot_launcher_pac3_mse",
       "view": "destroyed",
       "bounds": [
-        6.522597551345825,
-        4.1743795201182365,
-        10.113401889801025
+        5.268297433853149,
+        4.0264434814453125,
+        9.650000095367432
       ],
-      "meshes": "GLB \u7f51\u683c 41 / \u4e09\u89d2\u5f62 7,392"
+      "meshes": "GLB \u7f51\u683c 32 / \u4e09\u89d2\u5f62 12,604"
     },
     {
       "asset": "patriot_launcher_pac3_mse",
       "view": "compare",
       "bounds": [
-        14.068555879592896,
-        7.147604160010815,
-        10.113401889801025
+        13.56829743385315,
+        7.092604160308838,
+        9.650000095367432
       ],
-      "meshes": "GLB \u7f51\u683c 41 / \u4e09\u89d2\u5f62 7,392",
+      "meshes": "GLB \u7f51\u683c 32 / \u4e09\u89d2\u5f62 12,604",
       "left_label": "\u539f\u6a21\u578b"
     },
     {
@@ -97,28 +105,59 @@
         4.574796907603741,
         8.699999809265137
       ],
-      "meshes": "GLB \u7f51\u683c 16 / \u4e09\u89d2\u5f62 7,452"
+      "meshes": "GLB \u7f51\u683c 12 / \u4e09\u89d2\u5f62 6,732"
     },
     {
       "asset": "patriot_radar",
       "view": "destroyed",
       "bounds": [
-        6.2817792892456055,
-        4.491989366710186,
+        5.518297433853149,
+        3.6708629056811333,
         8.699999809265137
       ],
-      "meshes": "GLB \u7f51\u683c 16 / \u4e09\u89d2\u5f62 7,452"
+      "meshes": "GLB \u7f51\u683c 12 / \u4e09\u89d2\u5f62 6,732"
     },
     {
       "asset": "patriot_radar",
       "view": "compare",
       "bounds": [
-        14.232904481887818,
+        13.81829743385315,
         4.574796907603741,
         8.699999809265137
       ],
-      "meshes": "GLB \u7f51\u683c 16 / \u4e09\u89d2\u5f62 7,452",
+      "meshes": "GLB \u7f51\u683c 12 / \u4e09\u89d2\u5f62 6,732",
       "left_label": "\u6467\u6bc1\u540e"
+    },
+    {
+      "asset": "p800_oniks_twin",
+      "view": "intact",
+      "bounds": [
+        2.619999885559082,
+        9.526000022888184,
+        1.5499999523162842
+      ],
+      "meshes": "GLB \u7f51\u683c 9 / \u4e09\u89d2\u5f62 4,824"
+    },
+    {
+      "asset": "p800_oniks_twin",
+      "view": "destroyed",
+      "bounds": [
+        10.924309730529785,
+        4.209737181663513,
+        3.414061188697815
+      ],
+      "meshes": "GLB \u7f51\u683c 9 / \u4e09\u89d2\u5f62 4,824"
+    },
+    {
+      "asset": "p800_oniks_twin",
+      "view": "compare",
+      "bounds": [
+        22.828957080841064,
+        9.526000022888184,
+        3.414061188697815
+      ],
+      "meshes": "GLB \u7f51\u683c 9 / \u4e09\u89d2\u5f62 4,824",
+      "left_label": "\u539f\u6a21\u578b"
     }
   ],
   "wireframe_reset_controls": "PASS",

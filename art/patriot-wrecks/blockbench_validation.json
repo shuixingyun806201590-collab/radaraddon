@@ -1,8 +1,8 @@
 {
   "patriot_launcher_pac2": {
     "format": "free",
-    "meshes": 335,
-    "groups": 15,
+    "meshes": 431,
+    "groups": 11,
     "textures": [
       {
         "name": "patriot_launcher_pac2.png",
@@ -15,13 +15,13 @@
         "height": 256
       }
     ],
-    "faces": 2010,
+    "faces": 2578,
     "maxFaceVertices": 4
   },
   "patriot_launcher_pac3_mse": {
     "format": "free",
-    "meshes": 616,
-    "groups": 23,
+    "meshes": 1053,
+    "groups": 19,
     "textures": [
       {
         "name": "patriot_launcher_pac3_mse.png",
@@ -34,13 +34,13 @@
         "height": 256
       }
     ],
-    "faces": 3696,
+    "faces": 6310,
     "maxFaceVertices": 4
   },
   "patriot_radar": {
     "format": "free",
-    "meshes": 621,
-    "groups": 10,
+    "meshes": 567,
+    "groups": 9,
     "textures": [
       {
         "name": "patriot_radar.png",
@@ -53,7 +53,26 @@
         "height": 256
       }
     ],
-    "faces": 3726,
+    "faces": 3384,
+    "maxFaceVertices": 4
+  },
+  "p800_oniks_twin": {
+    "format": "free",
+    "meshes": 404,
+    "groups": 6,
+    "textures": [
+      {
+        "name": "p800_oniks_twin.png",
+        "width": 512,
+        "height": 512
+      },
+      {
+        "name": "wreck_atlas.png",
+        "width": 256,
+        "height": 256
+      }
+    ],
+    "faces": 2418,
     "maxFaceVertices": 4
   }
 }
