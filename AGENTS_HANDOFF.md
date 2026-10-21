@@ -21,7 +21,6 @@
 - C8 / C9 / 破坏 EO / 工坊 V2 / 导弹红外返修：勿抢。
 - 弹药 G0–G4 已交付无占用：[归档](docs/ai/archive/2026-10-14-handoff-completed.md)。
 - 动共享文件前核对变化；不以旧职责表当实时锁。
-- 红外返修[发射链卡](docs/ai/tasks/2026-10-14-ir-launch-chain-claude.md)：已被 IR-R1/R2 取代。
 
 - 写卡 / Claude Opus（10-15）：EW-01…EW-14 + R6 已拆卡；W3/UI-002 待作者改卡，详见[归档](docs/ai/archive/2026-10-14-handoff-completed.md)。
 
@@ -35,7 +34,7 @@
 任务卡写明 owner/基线/文件范围；文件交接不是互斥锁。
 
 ## 最近结果（最多 3 条）
-- 2026-10-21 Opus（`feat/arm-seeker`→integrate）：反辐射+座舱锁源、火箭巢、Kh-35U/Kh-32/旋风、战役道尔/猎豹/T-72、天线、五级转台 [TK-005](工作经验/tech/TK-005-nested-contraption.md)、[穿船引信](工作经验/lessons/hull-contact-fuze.md)、垂发GPS。主协议363/fleet14/ext5。未编译未进游戏，待Grok打包，双端换jar。
+- 2026-10-21 Opus（`feat/arm-seeker`→integrate）：反辐射+座舱锁源、火箭巢、Kh-35U/Kh-32/旋风、战役道尔/猎豹/T-72、天线、五级转台[TK-005](工作经验/tech/TK-005-nested-contraption.md)、[穿船引信](工作经验/lessons/hull-contact-fuze.md)、垂发GPS、[服务端性能](工作经验/lessons/server-perf-patches.md)。主协议363/fleet14/ext5。未编译未进游戏，待Grok打包换jar。
 
 ## 去哪里查
 - 经验：[索引](工作经验/INDEX.md)。旧交接：[归档说明](docs/ai/ARCHIVE.md)。
