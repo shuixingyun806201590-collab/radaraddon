@@ -66,6 +66,17 @@ public abstract class MixinAbstractArrowMunitionLife {
         }
     }
 
+    /** Low-TPS client smoothing for directly fired rounds (ArrowPacketSmoothing): record every position packet. */
+    @Inject(method = {"lerpTo", "m_6453_"}, at = @At("HEAD"), remap = false, require = 0)
+    private void radar$notePositionPacket(double x, double y, double z, float yRot, float xRot, int steps, boolean teleport, CallbackInfo ci) {
+        com.yourname.radaraddon.munition.ArrowPacketSmoothing.onPacket((Entity) (Object) this, x, y, z, teleport);
+    }
+
+    @Inject(method = {"tick", "m_8119_"}, at = @At("RETURN"), remap = false, require = 0)
+    private void radar$smoothSlowServer(CallbackInfo ci) {
+        com.yourname.radaraddon.munition.ArrowPacketSmoothing.afterTick((Entity) (Object) this);
+    }
+
     @Inject(method = {"lerpTo", "m_6453_"}, at = @At("HEAD"), cancellable = true, remap = false, require = 0)
     private void radar$snapWeaponLerp(double x, double y, double z, float yRot, float xRot, int steps, boolean teleport, CallbackInfo ci) {
         AbstractArrow self = (AbstractArrow) (Object) this;

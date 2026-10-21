@@ -14,7 +14,7 @@ ok = all((
     "double time = sampleTime(0) - track.delay();" in d,
     "track.sample(sampleTime(0) - track.delay());" in d and "track.sample(time - track.delay());" in d,
     "partialTick - 2.0" not in d,
-    "Math.abs(estimate - clockOffset) > CLOCK_RESYNC" in d and "clockOffset += (estimate - clockOffset) * CLOCK_FOLLOW;" in d,
+    "CLOCK.observe(packet.tick(), clientTicks);" in d and "CLOCK.advance();" in d and "CLOCK.at(partialTick)" in d,
 ))
 print(("PASS" if ok else "FAIL") + " munition_client_smooth")
 sys.exit(0 if ok else 1)

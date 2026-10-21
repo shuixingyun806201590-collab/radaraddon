@@ -42,17 +42,16 @@ public final class MunitionDisplay {
     private static ClientLevel world;
     private static UUID session;
     private static long serverTick, clientReceivedTick;
-    /** Smoothed server-minus-client tick offset: uneven packet arrival no longer rewinds the sample time. */
-    private static double clockOffset;
-    private static boolean clockSet;
-    static final double CLOCK_RESYNC = 4.0, CLOCK_FOLLOW = 0.1;
+    /** Server time estimate: follows the real server tick rate, so a TPS drop slows the display instead of rewinding it. */
+    private static final ServerClock CLOCK = new ServerClock();
+    private static long clientTicks;
     private static boolean rendering;
     private MunitionDisplay() {}
 
     public static void clear() {
         JdamFallLoopSound.clear();
         TRACKS.clear(); REMOVED.clear(); HELD_ENTITIES.clear(); RETIRED_SESSIONS.clear();
-        world = null; session = null; serverTick = clientReceivedTick = 0; clockSet = false;
+        world = null; session = null; serverTick = clientReceivedTick = 0; CLOCK.reset();
     }
     private static boolean ensureWorld() {
         ClientLevel now = Minecraft.getInstance().level;
@@ -66,14 +65,12 @@ public final class MunitionDisplay {
             if (session != null) RETIRED_SESSIONS.add(session);
             TRACKS.values().forEach(MunitionDisplay::stopEffects);
             TRACKS.clear(); REMOVED.clear(); HELD_ENTITIES.clear(); session = packet.session();
-            serverTick = packet.tick(); clientReceivedTick = world.getGameTime(); clockSet = false;
+            serverTick = packet.tick(); clientReceivedTick = world.getGameTime(); CLOCK.reset();
         }
         long now = world.getGameTime();
         if (packet.tick() > serverTick) {
             serverTick = packet.tick(); clientReceivedTick = now;
-            double estimate = (double) packet.tick() - now;
-            if (!clockSet || Math.abs(estimate - clockOffset) > CLOCK_RESYNC) { clockOffset = estimate; clockSet = true; }
-            else clockOffset += (estimate - clockOffset) * CLOCK_FOLLOW;
+            CLOCK.observe(packet.tick(), clientTicks);
         }
         for (MunitionRemoval removal : packet.removed()) {
             MunitionDisplayTrack track = TRACKS.get(removal.id());
@@ -105,7 +102,7 @@ public final class MunitionDisplay {
     }
     private static double sampleTime(float partialTick) {
         // Per-track delay is subtracted by the caller (MunitionDisplayTrack.delay).
-        return clockSet ? world.getGameTime() + clockOffset + partialTick : serverTick + (world.getGameTime() - clientReceivedTick) + partialTick;
+        return CLOCK.set ? CLOCK.at(partialTick) : serverTick + (world.getGameTime() - clientReceivedTick) + partialTick;
     }
     /** Called once from a migrated client entity tick, before vanilla arrow physics. */
     public static boolean apply(Entity entity) {
@@ -148,6 +145,8 @@ public final class MunitionDisplay {
     @SubscribeEvent public static void onTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !ensureWorld()) return;
         if (Minecraft.getInstance().isPaused()) return;
+        clientTicks++;
+        CLOCK.advance();
         long now = world.getGameTime();
         // A stalled connection must not hand an authoritative near entity back to vanilla
         // arrow physics. Keep its last bounded pose until a lifecycle message removes it.
