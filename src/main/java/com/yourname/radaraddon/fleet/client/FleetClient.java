@@ -20,6 +20,9 @@ public final class FleetClient {
   e.registerEntityRenderer(FleetRegistry.S400_9M96E2.get(),FleetMissileRenderer::new);
   e.registerEntityRenderer(FleetRegistry.PAC2.get(),FleetMissileRenderer::new);
   e.registerEntityRenderer(FleetRegistry.PAC3_MSE.get(),FleetMissileRenderer::new);
+  e.registerEntityRenderer(FleetRegistry.KH35U.get(),FleetMissileRenderer::new);
+  e.registerEntityRenderer(FleetRegistry.KH32.get(),FleetMissileRenderer::new);
+  e.registerEntityRenderer(FleetRegistry.VIKHR.get(),FleetMissileRenderer::new);
 
   e.registerEntityRenderer(FleetRegistry.LD10.get(),FleetMissileRenderer::new);
   e.registerEntityRenderer(FleetRegistry.KH58.get(),FleetMissileRenderer::new);

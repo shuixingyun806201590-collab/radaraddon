@@ -38,6 +38,9 @@ public final class FleetRegistry {
  public static final RegistryObject<EntityType<FleetCruisemissileEntity>> S400_9M96E2=cruise("s400_9m96e2_missile");
  public static final RegistryObject<EntityType<FleetCruisemissileEntity>> PAC2=cruise("patriot_pac2_missile");
  public static final RegistryObject<EntityType<FleetCruisemissileEntity>> PAC3_MSE=cruise("patriot_pac3_mse_missile");
+ public static final RegistryObject<EntityType<FleetCruisemissileEntity>> KH35U=cruise("kh35u_missile");
+ public static final RegistryObject<EntityType<FleetCruisemissileEntity>> KH32=cruise("kh32_missile");
+ public static final RegistryObject<EntityType<FleetCruisemissileEntity>> VIKHR=cruise("vikhr_missile");
  public static final RegistryObject<EntityType<NavalMineEntity>> CONTACT_MINE=mine("ww2_contact_mine_entity",1.0f,16);
  public static final RegistryObject<EntityType<NavalMineEntity>> MK62=mine("mk62_mine_entity",.45f,256);
  public static final RegistryObject<Item> CONTACT_AMMO=ITEMS.register("ww2_contact_mine",NavalMineItem::new);

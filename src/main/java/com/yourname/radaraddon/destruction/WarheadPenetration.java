@@ -22,7 +22,8 @@ public final class WarheadPenetration {
         for(String s:SURFACE)if(n.contains(s)){surface=true;break;}
         if(!surface)return 0;
         if(AamKind.fromEntity(source).isAam())return 0;
-        return budget(power,n.contains("antitank"));
+        // Vikhr (fleet ATGM) is a tandem HEAT round like the bread anti-tank missiles.
+        return budget(power,n.contains("antitank")||com.yourname.radaraddon.fleet.FleetRound.of(source)==com.yourname.radaraddon.fleet.FleetRound.VIKHR);
     }
     /** Pure: tested without a world. Anti-tank warheads are dedicated HEAT and get a higher floor. */
     public static double budget(double power,boolean antitank){

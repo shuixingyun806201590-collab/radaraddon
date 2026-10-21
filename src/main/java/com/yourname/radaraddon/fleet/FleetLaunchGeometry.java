@@ -11,6 +11,7 @@ public final class FleetLaunchGeometry {
   return FleetVisualFit.of(k).offset(authoredOffset(k,cell));
  }
  private static Vec3 authoredOffset(FleetLauncherKind k,int cell){
+  if(k==FleetLauncherKind.VIKHR_APU6)return Apu6Geometry.muzzle(cell);
   if(k.standardRack())return new Vec3(0,FleetMountPose.center(k.round)-.5,-k.round.halfLength()*(k.round==FleetRound.MK62?1.25:1));
   return switch(k){
    case ESSM_CELL,SM6_CELL -> new Vec3(0,7.1,0);

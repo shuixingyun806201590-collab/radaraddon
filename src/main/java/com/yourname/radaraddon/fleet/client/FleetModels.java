@@ -37,6 +37,7 @@ public final class FleetModels {
  }
  public static void missile(FleetRound r,float age,int detached,PoseStack p,MultiBufferSource b,int light,int overlay){
   if(r.sam()){SamModels.missile(r,p,b,light,overlay);return;}
+  if(r.meshModel()){SamModels.raw(r.id,-1,null,p,b,light,overlay);return;}
   draw(missile(r),p,b,light,overlay,root->{
    if(r==FleetRound.SM6)root.getChild("booster").visible=(detached&FleetStageRules.BOOSTER)==0;
    if(r==FleetRound.TERMIT){
@@ -86,8 +87,22 @@ public final class FleetModels {
   p.scale(1/fit.x(),1/axis,1/(k.vertical()?fit.z():fit.y()));
   draw(v,p,b,light,overlay,null);p.popPose();
  }
+ /**
+  * Free-mesh racks (art/kh35u, art/kh32, art/vikhr): the ordinary rack block, then the mesh in the contract frame
+  * (0.5-oz, y, 0.5+ox) = translate * YP(180) * XP(-90) applied to the runtime frame (nose -Y, dorsal +Z).
+  * APU-6 tubes hang from the rack origin (y-.5); fired cells hide their missile and both tube covers (ages=null).
+  */
+ private static void meshRack(FleetLauncherKind k,int mask,PoseStack p,MultiBufferSource b,int light,int overlay){
+  Minecraft.getInstance().getBlockRenderer().renderSingleBlock(com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlocks.RACK.get().defaultBlockState(),p,b,light,overlay);
+  boolean apu6=k==FleetLauncherKind.VIKHR_APU6;
+  if(!apu6&&mask==0)return;
+  p.pushPose();p.translate(.5,apu6?-.5:FleetMountPose.center(k.round),.5);
+  p.mulPose(Axis.YP.rotationDegrees(180));p.mulPose(Axis.XP.rotationDegrees(-90));
+  SamModels.raw(apu6?k.id:k.round.id,apu6?mask:-1,null,p,b,light,overlay);p.popPose();
+ }
  private static void authoredLauncher(FleetLauncherKind k,int mask,float[] hatch,int capGone,PoseStack p,MultiBufferSource b,int light,int overlay){
   if(k.mk41()||k==FleetLauncherKind.SM6_TUBE){NavalLauncherVisual.draw(k,mask,hatch,p,b,light,overlay);return;}
+  if(k.round.meshModel()){meshRack(k,mask,p,b,light,overlay);return;}
   if(k.standardRack()){
    Minecraft.getInstance().getBlockRenderer().renderSingleBlock(com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlocks.RACK.get().defaultBlockState(),p,b,light,overlay);
    if(mask!=0){p.pushPose();p.translate(.5,FleetMountPose.center(k.round),.5);p.mulPose(Axis.XP.rotationDegrees(-90));if(k.round.authoredModel())p.mulPose(Axis.ZP.rotationDegrees(Kh38Mount.MODEL_Z_ROTATION));else if(k.round!=FleetRound.MK62)p.scale(1,-1,1);if(k.round==FleetRound.MK62)p.scale(1.25f,1.25f,1.25f);draw(missile(k.round),p,b,light,overlay,null);p.popPose();}return;

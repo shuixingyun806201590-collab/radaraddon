@@ -117,7 +117,7 @@ def guards():
           'main channel 361 without the five deleted packets')
     check(not any((SRC / ('network/' + n + '.java')).exists() for n in ('LaserPodAimPacket', 'LaserPodLockPacket', 'LaserPodLasePacket', 'LaserPodFirePacket', 'MissileManualSteerPacket')),
           'deleted packet classes are gone')
-    check('VERSION="6"' in read('eo/net/EoNetwork.java') and 'fireReady' in read('eo/net/EoStatePacket.java'), 'EO channel 6 carries the server fire-ready verdict')
+    check(int(__import__('re').search(r'VERSION="(\d+)"', read('eo/net/EoNetwork.java')).group(1)) >= 6 and 'fireReady' in read('eo/net/EoStatePacket.java'), 'EO channel 6 carries the server fire-ready verdict')
     check('MissileManualSteerPacket' not in read('client/MissileChaseCamController.java') and 'legacy(player,missile,p,session)' in read('eo/EoTvSessions.java'),
           'one MITL channel (EoTvIntentPacket) for EO and non-EO rounds')
     ows = read('eo/OpticalWeaponService.java')

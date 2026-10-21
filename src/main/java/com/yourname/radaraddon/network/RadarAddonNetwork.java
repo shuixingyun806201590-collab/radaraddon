@@ -18,7 +18,7 @@ import org.apache.logging.log4j.Logger;
 
 public class RadarAddonNetwork {
    private static final Logger LOGGER = LogManager.getLogger();
-	private static final String PROTOCOL_VERSION = "362";
+	private static final String PROTOCOL_VERSION = "363"; // 363: rack kind 47 (Vikhr APU-6), fleet rounds KH35U/KH32/VIKHR
 	public static String protocol() { return PROTOCOL_VERSION; }
    public static final SimpleChannel INSTANCE = NetworkRegistry.newSimpleChannel(
       new ResourceLocation("radaraddon", "main"), () -> PROTOCOL_VERSION, PROTOCOL_VERSION::equals, PROTOCOL_VERSION::equals

@@ -1635,5 +1635,17 @@
   "item.radaraddon.patriot_empty_canister_pac2": "PATRIOT EMPTY CANISTER PAC2",
   "item.radaraddon.patriot_empty_canister_pac3_mse": "PATRIOT EMPTY CANISTER PAC3 MSE",
   "fleet.radaraddon.sam_help": "%s cells. Load matching missiles; sneak-use to select a cell. Fire through radar fire control, or use a redstone pulse for an unguided launch.",
-  "fleet.radaraddon.sam_component": "Crafting component for the complete launcher; not a firing platform."
+  "fleet.radaraddon.sam_component": "Crafting component for the complete launcher; not a firing platform.",
+  "item.radaraddon.kh35u": "Kh-35U Subsonic Anti-Ship Missile",
+  "entity.radaraddon.kh35u_missile": "Kh-35U Subsonic Anti-Ship Missile",
+  "block.radaraddon.kh35u_rack": "Universal Rack (Kh-35U Anti-Ship Missile)",
+  "item.radaraddon.kh32": "Kh-32 Supersonic Anti-Ship Missile",
+  "entity.radaraddon.kh32_missile": "Kh-32 Supersonic Anti-Ship Missile",
+  "block.radaraddon.kh32_rack": "Universal Rack (Kh-32 Supersonic Anti-Ship Missile)",
+  "item.radaraddon.vikhr": "Vikhr Laser ATGM",
+  "entity.radaraddon.vikhr_missile": "Vikhr Laser ATGM",
+  "block.radaraddon.vikhr_apu6": "APU-6 Six-Tube Launcher (Vikhr)",
+  "fleet.radaraddon.kh35u_help": "Loads on the universal rack; subsonic sea-skimming anti-ship missile. Fire on a radar ship lock or GPS point; active radar terminal homing.",
+  "fleet.radaraddon.kh32_help": "Loads on the universal rack; heavy supersonic anti-ship missile with long range and a large warhead. Fire on a radar ship lock or GPS point.",
+  "fleet.radaraddon.vikhr_help": "Loads on the universal rack, up to 6 (APU-6). Lase the target with the EO pod and fire; flies the laser. Tandem HEAT: deep armour jet, small blast. Without a laser it flies to the radar lock."
 }

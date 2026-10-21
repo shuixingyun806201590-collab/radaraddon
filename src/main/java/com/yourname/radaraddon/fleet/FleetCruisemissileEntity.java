@@ -19,6 +19,9 @@ public class FleetCruisemissileEntity extends CruisemissiletansheEntity {
         if(getType()==FleetRegistry.LD10.get())return FleetRound.LD10;
         if(getType()==FleetRegistry.KH58.get())return FleetRound.KH58;
         if(getType()==FleetRegistry.KH31P.get())return FleetRound.KH31P;
+        if(getType()==FleetRegistry.KH35U.get())return FleetRound.KH35U;
+        if(getType()==FleetRegistry.KH32.get())return FleetRound.KH32;
+        if(getType()==FleetRegistry.VIKHR.get())return FleetRound.VIKHR;
         if(getType()==FleetRegistry.AIM54.get())return FleetRound.AIM54;
         if(getType()==FleetRegistry.AIM260.get())return FleetRound.AIM260;
         if(getType()==FleetRegistry.R37M.get())return FleetRound.R37M;
@@ -62,7 +65,7 @@ public class FleetCruisemissileEntity extends CruisemissiletansheEntity {
       // #endregion
       com.yourname.radaraddon.bread.procedures.BombexplodeProcedure.execute(level(),p.x,p.y,p.z,this);return;
      }
-     if(round().airDefense()||round().antiRadiation()||round()==FleetRound.KH38MT){NavalWarhead.explode(this,p,round().power);return;}
+     if(round().airDefense()||round().antiRadiation()||round()==FleetRound.KH38MT||round()==FleetRound.VIKHR){NavalWarhead.explode(this,p,round().power);return;}
      com.yourname.radaraddon.bread.procedures.BombexplodeProcedure.execute(level(),p.x,p.y,p.z,this);
     }
 }

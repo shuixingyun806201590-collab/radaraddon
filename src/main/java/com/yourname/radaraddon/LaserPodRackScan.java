@@ -151,6 +151,8 @@ public final class LaserPodRackScan {
     public static final byte KIND_LITTLE_BOMB = 44;
     public static final byte KIND_GAS_BOMB = 45;
     public static final byte KIND_KH38MT = 46;
+    /** Vikhr laser ATGM in the APU-6 six-tube adapter (fleet launcher, 10-21). */
+    public static final byte KIND_VIKHR = 47;
     /** 旧名：反步兵。现为毒气。 */
     public static final byte KIND_AIRMINE_AP = KIND_AIRMINE_GAS;
     /** 旧名：反坦克。现为高爆。 */
@@ -230,6 +232,7 @@ public final class LaserPodRackScan {
                 case 43 -> "block.radaraddon.farrocketwprack";
                 case 44 -> "block.radaraddon.littilebombrack";
                 case 45 -> "block.radaraddon.gasbombrack";
+                case KIND_VIKHR -> "block.radaraddon.vikhr_apu6";
                 default -> "block.radaraddon.rack";
             };
         }
@@ -284,6 +287,7 @@ public final class LaserPodRackScan {
             case 44 -> "小型炸弹";
             case 45 -> "毒气炸弹";
             case KIND_KH38MT -> "Kh-38MT 红外 AGM";
+            case KIND_VIKHR -> "旋风 激光反坦克导弹";
             default -> "激光制导导弹";
         };
     }
@@ -311,7 +315,7 @@ public final class LaserPodRackScan {
 
     /** AGM 普通 / 攻顶 / 二型 / 混架。 */
     public static boolean isAgmKind(byte kind) {
-        return kind == KIND_KH38MT || kind == 7 || kind == 8 || kind == 9 || kind == 18 || kind == 19;
+        return kind == KIND_KH38MT || kind == KIND_VIKHR || kind == 7 || kind == 8 || kind == 9 || kind == 18 || kind == 19;
     }
 
     /** 光学制导导弹：人在回路（MITL），不走雷达寻的。 */
@@ -320,7 +324,7 @@ public final class LaserPodRackScan {
     }
 
     public static boolean isOpticalSeekerKind(byte kind) {
-        return kind == KIND_KH38MT || kind == 7 || kind == 8 || kind == 18 || kind == 19 || kind == 33 || kind == 9
+        return kind == KIND_KH38MT || kind == KIND_VIKHR || kind == 7 || kind == 8 || kind == 18 || kind == 19 || kind == 33 || kind == 9
                 || isLaserSeekerKind(kind) || isDualModeBombKind(kind);
     }
 
@@ -389,7 +393,7 @@ public final class LaserPodRackScan {
 
     /** 激光导弹 / 激光混挂 / 激光制导炸弹（jdam_1）。复合制导 kind 4/6/30 开激光时另走 {@link #isDualModeBombKind}。 */
     public static boolean isLaserSeekerKind(byte kind) {
-        return kind == 0 || kind == 1 || kind == 3 || kind == KIND_FAR_ROCKET_GUIDED;
+        return kind == 0 || kind == 1 || kind == 3 || kind == KIND_FAR_ROCKET_GUIDED || kind == KIND_VIKHR;
     }
 
     /** AGM / 空空 / 垂发 / 反辐射等：雷达锁舰制导。 */

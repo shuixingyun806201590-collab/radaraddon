@@ -29,7 +29,7 @@ public enum SeekerArchetype {
             case 20 -> SARH_MID;
             case 14, 17 -> ARH_FAR;
             case 5, 28 -> ANTISHIP_CRUISE;
-            case 0, 1, 3, 4, 6, 7, 8, 9, 15, 18, 19, 30, 33 -> PG_STRIKE;
+            case 0, 1, 3, 4, 6, 7, 8, 9, 15, 18, 19, 30, 33, 47 -> PG_STRIKE;
             case 35 -> HEAVY_BALLISTIC;
             default -> OTHER;
         };

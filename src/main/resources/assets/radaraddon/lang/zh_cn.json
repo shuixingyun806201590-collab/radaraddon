@@ -1699,5 +1699,17 @@
   "item.radaraddon.patriot_empty_canister_pac2": "PAC-2 空发射筒组件",
   "item.radaraddon.patriot_empty_canister_pac3_mse": "PAC-3 MSE 空发射筒组件",
   "fleet.radaraddon.sam_help": "容量 %s 发；持对应导弹右键装填，潜行右键切换弹位。雷达火控锁定后发射，或红石脉冲直射。",
-  "fleet.radaraddon.sam_component": "用于合成完整发射架；装饰模型组件本身不发射。"
+  "fleet.radaraddon.sam_component": "用于合成完整发射架；装饰模型组件本身不发射。",
+  "item.radaraddon.kh35u": "Kh-35U 亚音速反舰导弹",
+  "entity.radaraddon.kh35u_missile": "Kh-35U 亚音速反舰导弹",
+  "block.radaraddon.kh35u_rack": "通用挂架（Kh-35U 反舰导弹）",
+  "item.radaraddon.kh32": "Kh-32 超音速反舰导弹",
+  "entity.radaraddon.kh32_missile": "Kh-32 超音速反舰导弹",
+  "block.radaraddon.kh32_rack": "通用挂架（Kh-32 超音速反舰导弹）",
+  "item.radaraddon.vikhr": "旋风 激光反坦克导弹",
+  "entity.radaraddon.vikhr_missile": "旋风 激光反坦克导弹",
+  "block.radaraddon.vikhr_apu6": "APU-6 六联装发射架（旋风）",
+  "fleet.radaraddon.kh35u_help": "普通挂架装填；亚音速掠海反舰导弹，雷达锁定舰船或 GPS 坐标后发射，末段主动雷达寻的。",
+  "fleet.radaraddon.kh32_help": "普通挂架装填；超音速重型反舰导弹，射程远、弹头大，雷达锁定舰船或 GPS 坐标后发射。",
+  "fleet.radaraddon.vikhr_help": "普通挂架装填，最多 6 发（APU-6 六联装）；光电吊舱激光照射目标后发射，激光指引飞行；串联破甲弹头，对装甲穿深高、爆炸范围小。没有激光时按雷达锁定直射。"
 }
