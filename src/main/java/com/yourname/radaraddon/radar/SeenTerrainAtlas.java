@@ -169,19 +169,22 @@ public final class SeenTerrainAtlas {
     private static SeenTerrainSlice rebuildFreeze(long dimKey) {
         ConcurrentHashMap<Long, int[]> map = BY_DIM.get(dimKey);
         if (map == null || map.isEmpty()) return SeenTerrainSlice.EMPTY;
-        ArrayList<long[]> rows = new ArrayList<>(Math.min(map.size(), MAX_CELLS));
+        // Same slice as before, built with a primitive sort: the boxed long[] rows and comparator sort were ~0.5% of
+        // the server thread (spark 10-21), rebuilt whenever a radar stamped a new cell.
+        long[] packed = new long[map.size()];
+        int n = 0;
         for (Map.Entry<Long, int[]> e : map.entrySet()) {
             int[] slot = e.getValue();
-            if (slot == null) continue;
-            rows.add(new long[]{e.getKey(), slot[0] & 0xFFFF});
+            if (slot == null || n == packed.length) continue;
+            packed[n++] = e.getKey();
         }
-        if (rows.isEmpty()) return SeenTerrainSlice.EMPTY;
-        rows.sort(Comparator.comparingLong(a -> a[0]));
-        long[] keys = new long[rows.size()];
-        short[] h = new short[rows.size()];
-        for (int i = 0; i < rows.size(); i++) {
-            keys[i] = rows.get(i)[0];
-            int v = (int) rows.get(i)[1];
+        if (n == 0) return SeenTerrainSlice.EMPTY;
+        long[] keys = java.util.Arrays.copyOf(packed, n);
+        java.util.Arrays.sort(keys);
+        short[] h = new short[n];
+        for (int i = 0; i < n; i++) {
+            int[] slot = map.get(keys[i]);
+            int v = slot == null ? 0 : slot[0] & 0xFFFF;
             h[i] = (short) Math.max(1, Math.min(65535, v + 1));
         }
         return new SeenTerrainSlice(keys, h);

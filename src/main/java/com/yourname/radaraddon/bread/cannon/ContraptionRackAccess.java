@@ -47,6 +47,10 @@ public final class ContraptionRackAccess {
 	private static final Map<Long, ContraptionRackAceMemo> ACE_MEMO = new ConcurrentHashMap<>();
 	private static final int ACE_MEMO_TTL = 40;
 	private static final int ACE_MEMO_CAP = 2048;
+	/** Recent "no structure rack here" answers: Create arms poll the same points every tick, and each miss scanned
+	 *  every contraption entity around (0.5% of the server thread, spark 10-21). A new rack is seen within MISS_TTL. */
+	private static final Map<Long, Long> MISS = new ConcurrentHashMap<>();
+	private static final int MISS_TTL = 10;
 
 	static {
 		try {
@@ -756,6 +760,14 @@ public final class ContraptionRackAccess {
 		if (cached != null) {
 			return cached;
 		}
+		Long missKey = level instanceof ServerLevel sl && originalPos != null ? memoKey(sl, originalPos) : null;
+		long now = level != null ? level.getGameTime() : 0L;
+		if (missKey != null) {
+			Long at = MISS.get(missKey);
+			if (at != null && now >= at && now - at < MISS_TTL) {
+				return null;
+			}
+		}
 		ContraptionRackHit viaMount = findViaMount(level, originalPos, false);
 		if (viaMount != null) {
 			rememberAce(level, originalPos, viaMount.ace());
@@ -764,6 +776,9 @@ public final class ContraptionRackAccess {
 		ContraptionRackHit inAces = findInAces(level, originalPos, false);
 		if (inAces != null) {
 			rememberAce(level, originalPos, inAces.ace());
+		} else if (missKey != null) {
+			if (MISS.size() > ACE_MEMO_CAP) MISS.clear();
+			MISS.put(missKey, now);
 		}
 		return inAces;
 	}

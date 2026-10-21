@@ -2403,12 +2403,27 @@ public class VS2ReflectionHelper {
         return transformDirectionToWorld(ship, shipyardDir.x, shipyardDir.y, shipyardDir.z);
     }
 
+    private static volatile Method TD_SHIP_TO_WORLD;
+    private static volatile Class<?> TD_TRANSFORM_CLASS;
+
     public static Vec3 transformDirectionToWorld(Object ship, double dx, double dy, double dz) {
         if (!isVS2Present() || ship == null || m_getTransform == null) return null;
         try {
             Object transform = resolveShipTransform(ship);
             if (transform == null) return null;
-            Object matrix = transform.getClass().getMethod("getShipToWorld").invoke(transform);
+            // Cached accessor + direct JOML call: the per-call getMethod lookups were 0.2% of the server thread
+            // (spark 10-21, AI surface sensing). Same matrix, same result.
+            Method getter = TD_SHIP_TO_WORLD;
+            if (getter == null || TD_TRANSFORM_CLASS != transform.getClass()) {
+                getter = transform.getClass().getMethod("getShipToWorld");
+                TD_SHIP_TO_WORLD = getter;
+                TD_TRANSFORM_CLASS = transform.getClass();
+            }
+            Object matrix = getter.invoke(transform);
+            if (matrix instanceof org.joml.Matrix4dc m4) {
+                org.joml.Vector3d out = m4.transformDirection(dx, dy, dz, new org.joml.Vector3d());
+                return new Vec3(out.x, out.y, out.z);
+            }
             Class<?> vector3dClass = Class.forName("org.joml.Vector3d");
             Class<?> vector3dcClass = Class.forName("org.joml.Vector3dc");
             Object in = vector3dClass.getConstructor(double.class, double.class, double.class)
