@@ -143,11 +143,19 @@ public class RequestSyncPacket {
         return be instanceof com.yourname.radaraddon.block.entity.AirborneRadarBlockEntity ? be : null;
     }
 
-    private static BlockPos lastMiss;
+    /** Last log time per missing position: several stale radars alternated and defeated a "same as last" check
+     *  (17k lines in two days of server logs, 10-21). Once a minute per position. */
+    private static final java.util.Map<BlockPos, Long> MISSES = new java.util.HashMap<>();
 
     private static void noteMiss(BlockPos pos) {
-        if (pos == null || pos.equals(lastMiss)) return;
-        lastMiss = pos.immutable();
+        if (pos == null) return;
+        long now = System.currentTimeMillis();
+        synchronized (MISSES) {
+            Long last = MISSES.get(pos);
+            if (last != null && now - last < 60_000L) return;
+            if (MISSES.size() > 256) MISSES.clear();
+            MISSES.put(pos.immutable(), now);
+        }
         com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[AirborneRadar] sync found no block at {}", pos.toShortString());
     }
 }

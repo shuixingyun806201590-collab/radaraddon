@@ -397,10 +397,21 @@ public final class FarCoordEntityGuard {
 		return 0L;
 	}
 
+	/** Fake players handled recently: TAOV's AiBoundFakePlayer stays parked at y=-999857 after dump(), so it was
+	 *  dumped again every tick (6.8k throttled log lines in the 10-20 server logs). Once per 30 s per UUID. */
+	private static final java.util.Map<java.util.UUID, Long> FAKE_HANDLED = new java.util.concurrent.ConcurrentHashMap<>();
+
 	private static void discardFake(Entity entity) {
 		if (entity == null || entity.isRemoved()) {
 			return;
 		}
+		long seen = System.currentTimeMillis();
+		Long prior = FAKE_HANDLED.get(entity.getUUID());
+		if (prior != null && seen - prior < 30_000L) {
+			return;
+		}
+		if (FAKE_HANDLED.size() > 512) FAKE_HANDLED.clear();
+		FAKE_HANDLED.put(entity.getUUID(), seen);
 		double x = entity.getX();
 		double y = entity.getY();
 		double z = entity.getZ();
