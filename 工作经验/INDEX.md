@@ -9,19 +9,20 @@
 - `实物弹药 实扣伤害 断链补位 无挂架投弹 假发射 跨世界武备` → [R2武器事实](lessons/ds-weapon-facts.md)；生产替身回归通过，整层/游戏待验。
 - `远距尾烟 硬色带 余烟` → [尾烟柔边](lessons/missile-far-trail.md)；游戏待验。
 - `模型透明/缺面 负缩放 悬盖 开翼 挂架 多方块 红石不发射 锁定坠地 垂发不转弯 翻转 黑影` → [模型渲染与占位](lessons/fleet-model-rendering.md)；替身过，游戏待验。
-- `半球坑 480 限额 船心补炸 穿甲方洞 核爆拉块 接触存档 INDEX guard` → [统一破坏边界](lessons/weapon-destruction.md)；2026-10-15 C4 审查返修替身通过，游戏待验。
-- `光电卡手 假锁 解锁误发 无人机横滚 串弹` → [光电观测与发射边界](lessons/eo-observation-authority.md)；2026-10-13源码/生产类替身回归，实机待验。
-- `导弹过靶 增能 integrateAero AGM回追 /400` → [气动能量与过靶](lessons/missile-aero-energy.md)；2026-10-13 源码与探针口径已返修；最新探针/封存/实机未验。
+- `半球坑 480 限额 船心补炸 穿甲方洞 核爆拉块 接触存档 INDEX guard` → [统一破坏边界](lessons/weapon-destruction.md)；C4返修替身过，游戏待验。
+- `光电卡手 假锁 解锁误发 无人机横滚 串弹` → [光电观测与发射边界](lessons/eo-observation-authority.md)；替身回归，实机待验。
+- `导弹过靶 增能 integrateAero AGM回追 /400` → [气动能量与过靶](lessons/missile-aero-energy.md)；探针口径已返修，实机未验。
 - `工坊 上传 下载串包 付费重放 dsDeploy 船坞坐标 假发射` → [部署与传输](lessons/ds-workbench-deployment.md)；已修生产接缝，V2缺口仍未放行。
 - `工坊 保存重试 CAS 旧草稿覆盖 hullHash 半资产` → [工坊保存事务](lessons/ds-workbench-transactions.md)；2026-10-13生产Java及故障注入已验，游戏未验。
-- `虚拟IR丢跟踪 模块点火延迟 无尾烟 反复装配 powered` → [实体早退适配审查](lessons/munition-adapter-audit.md)；首批代码修复/替身已验，实机专项待验。
+- `虚拟IR丢跟踪 模块点火延迟 无尾烟 反复装配 powered` → [实体早退适配审查](lessons/munition-adapter-audit.md)；替身已验，实机待验。
 - `失锁旧方向 哑弹继续飞 动态配置 穿透重复 船几何` → [寻的与接触事件](lessons/munition-guidance-contact.md)；核心替身已验，实机待验。
+- `KH38 巡航弹 穿船 碰炸不炸 AABB穿越` → [船体接触引信](lessons/hull-contact-fuze.md)；契约过，实机待验。
 - `滑翔定速 舵角存档 预测过期 未知高度 封存测试` → [控制与预测边界](lessons/munition-control-prediction.md)；G2核心/替身已验，滑翔弹实机未验。
 - `逻辑弹 重复UUID 存档复活 代次 实体切换 区块就绪 弹轴` → [逻辑弹药边界](lessons/munition-runtime.md)；2026-10-12源码/替身回归，游戏待验。
 - `EVENT 169 租约全表扫描 等待永不过期 owns kind3` → [EVENT一票与等待过期](lessons/munition-event-leases.md)；替身已验，G1/G2 运行待验。
 - `远距停飞 近似1835 等待1937 前探票 船坞缺块` → [远距续飞与租约](lessons/munition-farflight.md)；2026-10-12源码/替身回归，实机待验。
 - `虚拟弹无特效 烟预算超限 高度任务代次 ID冲突` → [特效与高度任务](lessons/munition-fx-height.md)；2026-10-12源码/替身回归，游戏待验。
-- `CNF NoClassDefFoundError ClassNotFoundException FakeLevel getBlockEntity Already building Tesselator` → [运行边界](lessons/runtime-boundaries.md)；历史防护约定，根因须逐案核对。
+- `CNF NoClassDefFoundError ClassNotFoundException FakeLevel getBlockEntity Already building Tesselator` → [运行边界](lessons/runtime-boundaries.md)；历史约定，根因逐案查。
 - `CBC TAOV 炮弹消失 鱼雷 船坞 pin discard` → [飞行弹坐标](lessons/projectile-shipyard.md)；历史回滚结论。
 - `GPS 火控只剩地图 scissor depth GUI` → [界面状态泄漏](lessons/gui-state.md)；历史修复经验。
 - `所有船消失 industry dropShips claim 维度` → [跨维度删船](lessons/ship-dimension.md)；历史高影响事故。

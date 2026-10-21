@@ -79,9 +79,16 @@ public final class BreadPnSteer {
 		cmd = SeekerGLimit.clamp(cmd, vel.length(), gMax);
 		Vec3 dir = cmd.desiredDir() == null ? aim.subtract(pos) : cmd.desiredDir();
 		if (flattenHoriz) {
-			dir = new Vec3(dir.x, 0.0, dir.z);
+			Vec3 losH = new Vec3(aim.x - pos.x, 0.0, aim.z - pos.z);
+			Vec3 velH = new Vec3(vel.x, 0.0, vel.z);
+			// Pitch-over from a vertical climb (user 10-21: VLS GPS shots turned onto a wrong heading): PN of a
+			// near-vertical velocity coasts or barely bends it, and flattening that leaves the launch drift, not
+			// the bearing to the aim. Only a real horizontal course toward the aim keeps the PN heading.
+			boolean pitchOver = cmd.closingMps() < 0.5 || velH.lengthSqr() < 0.25 * vel.lengthSqr()
+					|| velH.dot(losH) <= 0.0;
+			dir = pitchOver ? losH : new Vec3(dir.x, 0.0, dir.z);
 			if (dir.lengthSqr() < 1.0e-8) {
-				dir = new Vec3(aim.x - pos.x, 0.0, aim.z - pos.z);
+				dir = losH;
 			}
 		}
 		if (climb != 0.0) {

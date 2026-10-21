@@ -47,8 +47,17 @@ public class FleetCruisemissileEntity extends CruisemissiletansheEntity {
     }}
     @Override public void addAdditionalSaveData(CompoundTag n){super.addAdditionalSaveData(n);n.putInt("FleetFlightAge",flightAge());n.putInt("FleetDetached",detached());}
     @Override public void readAdditionalSaveData(CompoundTag n){super.readAdditionalSaveData(n);entityData.set(AGE,Math.max(0,n.getInt("FleetFlightAge")));entityData.set(DETACHED,n.getInt("FleetDetached")&3);}
-    @Override public void onHitEntity(EntityHitResult h){if(!com.yourname.radaraddon.BreadMissileVsSafety.skipLaunchHit(this,h))burst(h.getLocation());else if(tickCount>40)FleetBurstDiag.gate(this,h.getLocation(),"own_ship_hit_entity");}
-    @Override public void onHitBlock(BlockHitResult h){if(!com.yourname.radaraddon.BreadMissileVsSafety.skipLaunchHit(this,h))burst(h.getLocation());else if(tickCount>40)FleetBurstDiag.gate(this,h.getLocation(),"own_ship_hit_block");}
+    @Override public void onHitEntity(EntityHitResult h){if(!com.yourname.radaraddon.BreadMissileVsSafety.skipLaunchHit(this,h)){burst(h.getLocation());stopDud(h.getLocation());}else if(tickCount>40)FleetBurstDiag.gate(this,h.getLocation(),"own_ship_hit_entity");}
+    @Override public void onHitBlock(BlockHitResult h){if(!com.yourname.radaraddon.BreadMissileVsSafety.skipLaunchHit(this,h)){burst(h.getLocation());stopDud(h.getLocation());}else if(tickCount>40)FleetBurstDiag.gate(this,h.getLocation(),"own_ship_hit_block");}
+    /** A real hit the warhead refused (unarmed, drop fuse): the round breaks up there. onHit never calls super, so
+     *  without this it kept its speed and flew on through the hull (user 10-21). The runtime-owned impact waits. */
+    private void stopDud(Vec3 hit){
+     if(level().isClientSide||isRemoved()||com.yourname.radaraddon.munition.runtime.MunitionRuntime.managed(this)
+        ||com.yourname.radaraddon.BreadMissileVsSafety.isOwnShipBlast(this,hit))return;
+     FleetBurstDiag.gate(this,hit,"dud_stop");
+     if(level() instanceof net.minecraft.server.level.ServerLevel sl)com.yourname.radaraddon.MissileChaseChunkSupport.notifyDestroyed(sl,getId());
+     discard();
+    }
     private void burst(Vec3 hit){
      if(level().isClientSide)return;
      Vec3 p=com.yourname.radaraddon.destruction.BlastWorldPoint.worldOrNull(level(),hit);

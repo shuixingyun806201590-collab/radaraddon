@@ -342,7 +342,17 @@ public final class BreadMissileVsSafety {
 			boolean keep = wantsLaunchNoclip(ent);
 			if (aabbPassActive(ent)) {
 				long sid = ent.getPersistentData().getLong(NBT_AABB_SHIP);
-				if (sid != 0L && WorldShipRayClip.hasCollisionVoxel(ent.level(), ent.position(), sid)) {
+				// Swept, not the end point only: at 4-8 blocks/tick a 1-2 block hull lies between two samples and the
+				// round crossed the whole ship in noclip (user 10-21). Back up to just before the hull so the
+				// next arrow tick hits it through the normal impact guards.
+				var contact = sid != 0L ? com.yourname.radaraddon.vs2.ShipAimContact.sweep(level, ent, sid) : null;
+				if (contact != null) {
+					Vec3 v = ent.getDeltaMovement();
+					Vec3 at = v.lengthSqr() > 1.0e-6 ? contact.worldLocation().subtract(v.normalize().scale(0.5))
+							: contact.worldLocation();
+					ent.setPos(at.x, at.y, at.z);
+				}
+				if (contact != null || sid != 0L && WorldShipRayClip.hasCollisionVoxel(ent.level(), ent.position(), sid)) {
 					clearAabbPass(ent);
 					keep = wantsLaunchNoclip(ent);
 				} else {

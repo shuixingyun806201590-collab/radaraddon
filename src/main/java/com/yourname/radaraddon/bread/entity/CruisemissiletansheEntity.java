@@ -82,6 +82,14 @@ public class CruisemissiletansheEntity extends AbstractArrow implements ItemSupp
 	@Override
 	public void tick() {
 		super.tick();
+		// The arrow test misses hulls that moved into the path this tick (user 10-21: passed through VS ships).
+		if (!this.level().isClientSide() && !this.inGround) {
+			BlockHitResult hull = com.yourname.radaraddon.munition.HullContactFuze.sweep(this);
+			if (hull != null) {
+				this.onHitBlock(hull);
+				if (this.isRemoved()) return;
+			}
+		}
 		com.yourname.radaraddon.bread.BombFallAudio.tick(this);
 		CruisemissiletrailProcedure.execute(this.level(), this.getX(), this.getY(), this.getZ(), this);
 		if (this.inGround) {

@@ -305,6 +305,7 @@ public final class RackVsLaunch {
         if (missile == null || world == null || cell == null) return;
         BlockEntity be = world.getBlockEntity(cell);
         CompoundTag dst = missile.getPersistentData();
+        boolean cellAim = false;
         if (be != null) {
             CompoundTag src = be.getPersistentData();
             if (src.contains("\u9501\u5B9A\u6A21\u5F0F")) {
@@ -317,8 +318,10 @@ public final class RackVsLaunch {
             if (sid != 0L) {
                 dst.putLong("target_ship", sid);
             }
+            // Channel mode (锁定 on, 坐标 off) leaves the old target_x on the cell; that is not an aim.
+            boolean channel = src.getBoolean("\u9501\u5B9A\u6A21\u5F0F") && !src.getBoolean("\u5750\u6807\u6A21\u5F0F");
             boolean hasAim = src.getBoolean("\u5750\u6807\u6A21\u5F0F")
-                    || src.contains("target_x") || src.contains("x_target");
+                    || !channel && (src.contains("target_x") || src.contains("x_target"));
             if (hasAim) {
                 double x = src.contains("target_x") ? src.getDouble("target_x") : src.getDouble("x_target");
                 double y = src.contains("target_y") ? src.getDouble("target_y") : src.getDouble("y_target");
@@ -335,6 +338,8 @@ public final class RackVsLaunch {
                         }
                     }
                     if (p != null) {
+                        // Only a coordinate the player set (坐标模式); a leftover target_x still takes the ship lock.
+                        cellAim = src.getBoolean("\u5750\u6807\u6A21\u5F0F");
                         dst.putBoolean("\u5750\u6807\u6A21\u5F0F", true);
                         dst.putDouble("target_x", p.x);
                         dst.putDouble("target_y", p.y);
@@ -348,6 +353,12 @@ public final class RackVsLaunch {
         }
         com.yourname.radaraddon.airborne.PendingPgBind.onSpawned(missile);
         if (com.yourname.radaraddon.airborne.PendingPgBind.alreadyBound(missile)) return;
+        // The cell's own coordinate is the shot (user 10-21: GPS silo shots flew elsewhere): the own ship's radar
+        // lock or fire-control cue below must not replace it. A ship target written on the cell still steers.
+        if (cellAim && dst.getLong("target_ship") == 0L) {
+            dst.putBoolean("radaraddon_gps_only", true);
+            return;
+        }
         if (!(world instanceof ServerLevel sl)) return;
         Object ownShip = VS2ReflectionHelper.shipManaging(sl, cell);
         long own = ownShip != null ? VS2ReflectionHelper.getShipId(ownShip) : 0L;

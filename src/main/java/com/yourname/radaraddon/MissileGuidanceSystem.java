@@ -1213,6 +1213,9 @@ public class MissileGuidanceSystem {
         if (!(n.contains("groundmissile") || n.contains("cruise") || n.contains("jdam")
                 || n.contains("bomb") || n.contains("earthpenetrator") || n.contains("glide"))) return false;
         if (!(missile.level() instanceof ServerLevel sl) || hit.getType() == HitResult.Type.MISS) return false;
+        // Only the ship's own empty collider box; a mob or player on the deck is a real hit, not a 12-tick noclip.
+        if (hit instanceof net.minecraft.world.phys.EntityHitResult eh
+                && !BreadMissileVsSafety.isVsCollider(eh.getEntity())) return false;
         long sid = missile.getPersistentData().getLong("target_ship");
         if (sid == 0L) sid = missile.getPersistentData().getLong("ai_target_ship");
         if (sid == 0L || ShipAimContact.placeAtDirectContact(sl, missile, sid)) return false;
