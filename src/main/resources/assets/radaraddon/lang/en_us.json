@@ -1647,5 +1647,8 @@
   "block.radaraddon.vikhr_apu6": "APU-6 Six-Tube Launcher (Vikhr)",
   "fleet.radaraddon.kh35u_help": "Loads on the universal rack; subsonic sea-skimming anti-ship missile. Fire on a radar ship lock or GPS point; active radar terminal homing.",
   "fleet.radaraddon.kh32_help": "Loads on the universal rack; heavy supersonic anti-ship missile with long range and a large warhead. Fire on a radar ship lock or GPS point.",
-  "fleet.radaraddon.vikhr_help": "Loads on the universal rack, up to 6 (APU-6). Lase the target with the EO pod and fire; flies the laser. Tandem HEAT: deep armour jet, small blast. Without a laser it flies to the radar lock."
+  "fleet.radaraddon.vikhr_help": "Loads on the universal rack, up to 6 (APU-6). Lase the target with the EO pod and fire; flies the laser. Tandem HEAT: deep armour jet, small blast. Without a laser it flies to the radar lock.",
+  "block.radaraddon.campaign_tor": "Tor SAM Vehicle",
+  "block.radaraddon.campaign_gepard": "Gepard SPAAG",
+  "block.radaraddon.campaign_t72": "T-72 Tank"
 }

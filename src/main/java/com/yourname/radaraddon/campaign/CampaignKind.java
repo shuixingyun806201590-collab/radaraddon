@@ -11,7 +11,9 @@ public enum CampaignKind {
     /** 工兵（用户 10-20）：工兵补给点上的工程车，补给点的固定部件。 */
     ENGINEER(150,5,4,5,0),
     /** 节点近防炮（用户 10-20）：每个节点一座，只打 300 格内的 VS 船/载具和玩家。按名字存档，加在末尾。 */
-    CIWS(200,3,4,3,0);
+    CIWS(200,3,4,3,0),
+    /** 节点地面载具（用户 10-21，CampaignVehicles）：道尔中距防空、猎豹近距防空、T-72 坦克。固定部件；碰撞盒取方形（停放朝向不定）。 */
+    TOR(260,6,5.5,6,0), GEPARD(200,6,4.5,6,0), T72(150,6,3,6,0);
     public final double hp,dx,dy,dz,speed;
     CampaignKind(double hp,double dx,double dy,double dz,double speed){this.hp=hp;this.dx=dx;this.dy=dy;this.dz=dz;this.speed=speed;}
     public boolean mobile(){return speed>0;}

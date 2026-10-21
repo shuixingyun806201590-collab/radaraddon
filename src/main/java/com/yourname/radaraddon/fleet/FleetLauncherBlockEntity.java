@@ -16,7 +16,7 @@ import net.minecraft.world.level.block.entity.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo;
 import net.minecraft.world.phys.*;
-public class FleetLauncherBlockEntity extends BlockEntity {
+public class FleetLauncherBlockEntity extends BlockEntity implements com.yourname.radaraddon.thermal.ThermalEmitter {
  private int mask,selected,pendingCell=-1,remaining;
  private CompoundTag pending=new CompoundTag();
  private final long[] launched=new long[16];
@@ -29,7 +29,15 @@ public class FleetLauncherBlockEntity extends BlockEntity {
  private final java.util.UUID[] capIds=new java.util.UUID[16];
  public int capGone(){return capGone;}
  public FleetLauncherBlockEntity(BlockPos p,BlockState s){super(FleetRegistry.LAUNCHER_BE.get(),p,s);java.util.Arrays.fill(launched,Long.MIN_VALUE);}
- @Override public void onLoad(){super.onLoad();if(structured&&level instanceof ServerLevel&&com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(level)&&level.getBlockEntity(worldPosition)==this)level.scheduleTick(worldPosition,getBlockState().getBlock(),20);}
+ /** Thermal (10-21): launchers are drawn by their BER, so the thermal pass needs them registered. SAM batteries run generators; a fresh launch glows. */
+ @Override public int thermalHeat(){
+  if(level==null)return 0;long now=level.getGameTime();
+  for(int i=0;i<kind().cells&&i<launched.length;i++)if(launched[i]!=Long.MIN_VALUE&&now-launched[i]>=0&&now-launched[i]<200)return 236;
+  return kind().sam()?178:150;
+ }
+ @Override public void setRemoved(){com.yourname.radaraddon.thermal.ThermalEmitters.removed(this);super.setRemoved();}
+ @Override public void onChunkUnloaded(){com.yourname.radaraddon.thermal.ThermalEmitters.removed(this);super.onChunkUnloaded();}
+ @Override public void onLoad(){super.onLoad();com.yourname.radaraddon.thermal.ThermalEmitters.loaded(this);if(structured&&level instanceof ServerLevel&&com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(level)&&level.getBlockEntity(worldPosition)==this)level.scheduleTick(worldPosition,getBlockState().getBlock(),20);}
  public FleetLauncherKind kind(){return ((FleetLauncherBlock)getBlockState().getBlock()).kind;}
  public int selected(){return selected;}
  public boolean busy(){return pendingCell>=0;}

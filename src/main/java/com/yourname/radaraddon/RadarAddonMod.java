@@ -985,6 +985,20 @@ public class RadarAddonMod {
             )
             .build(null)
    );
+   /** Campaign node vehicles (10-21): no item, placed and protected by the campaign; WRECK state after destruction. */
+   public static final RegistryObject<Block> CAMPAIGN_TOR = BLOCKS.register("campaign_tor", () -> new com.yourname.radaraddon.campaign.CampaignVehicleBlock(
+         com.yourname.radaraddon.campaign.CampaignKind.TOR, Properties.of().mapColor(MapColor.COLOR_GREEN).strength(5.0F, 6.0F).sound(SoundType.METAL).noOcclusion()));
+   public static final RegistryObject<Block> CAMPAIGN_GEPARD = BLOCKS.register("campaign_gepard", () -> new com.yourname.radaraddon.campaign.CampaignVehicleBlock(
+         com.yourname.radaraddon.campaign.CampaignKind.GEPARD, Properties.of().mapColor(MapColor.COLOR_GREEN).strength(5.0F, 6.0F).sound(SoundType.METAL).noOcclusion()));
+   public static final RegistryObject<Block> CAMPAIGN_T72 = BLOCKS.register("campaign_t72", () -> new com.yourname.radaraddon.campaign.CampaignVehicleBlock(
+         com.yourname.radaraddon.campaign.CampaignKind.T72, Properties.of().mapColor(MapColor.COLOR_GREEN).strength(5.0F, 6.0F).sound(SoundType.METAL).noOcclusion()));
+   public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.campaign.CampaignVehicleBlockEntity>> CAMPAIGN_VEHICLE_BE = BLOCK_ENTITIES.register(
+      "campaign_vehicle",
+      () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
+               com.yourname.radaraddon.campaign.CampaignVehicleBlockEntity::new, new Block[]{CAMPAIGN_TOR.get(), CAMPAIGN_GEPARD.get(), CAMPAIGN_T72.get()}
+            )
+            .build(null)
+   );
    public static final RegistryObject<Block> AI_ESM_BLOCK = BLOCKS.register(
       "ai_esm", () -> new AIESMBlock(Properties.of().mapColor(MapColor.COLOR_GREEN).strength(2.0F).sound(SoundType.METAL).noOcclusion().requiresCorrectToolForDrops())
    );
@@ -1903,6 +1917,9 @@ public class RadarAddonMod {
          "com.yourname.radaraddon.network.CbrSyncBattery",
          "com.yourname.radaraddon.network.AirborneEsmPlotSnap",
          "com.yourname.radaraddon.guidance.ArmPilotLockState",
+         "com.yourname.radaraddon.campaign.CampaignVehicleBlockEntity",
+         "com.yourname.radaraddon.campaign.CampaignVehicles",
+         "com.yourname.radaraddon.thermal.ThermalEmitters",
          "com.yourname.radaraddon.network.AntennaDirectoryRow",
          "com.yourname.radaraddon.network.DataLinkStatusRow",
          "com.yourname.radaraddon.network.RadioPresenceMember",

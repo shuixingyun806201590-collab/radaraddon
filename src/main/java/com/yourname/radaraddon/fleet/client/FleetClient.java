@@ -36,5 +36,5 @@ public final class FleetClient {
   e.registerBlockEntityRenderer(FleetRegistry.MINE_RAIL_BE.get(),MineRailRenderer::new);
   e.registerBlockEntityRenderer(FleetRegistry.LAUNCHER_BE.get(),FleetLauncherRenderer::new);
  }
- @SubscribeEvent public static void reload(EntityRenderersEvent.AddLayers e){FleetModels.reset();}
+ @SubscribeEvent public static void reload(EntityRenderersEvent.AddLayers e){FleetModels.reset();com.yourname.radaraddon.campaign.client.VehicleModels.reset();}
 }

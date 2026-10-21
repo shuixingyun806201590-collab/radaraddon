@@ -41,7 +41,7 @@ import java.util.UUID;
 /**
  * AI 近防炮：无 GUI / FE / 弹药。累计开火 20s 后冷却 200s。打玩家飞机和玩家导弹。
  */
-public class AiCiwsBlockEntity extends BlockEntity implements CiwsTurretAnim {
+public class AiCiwsBlockEntity extends BlockEntity implements CiwsTurretAnim, com.yourname.radaraddon.thermal.ThermalEmitter {
 
     public static final String NBT_HITS = CiwsBlockEntity.NBT_HITS;
     public static final int FIRE_BUDGET = 400;
@@ -102,6 +102,12 @@ public class AiCiwsBlockEntity extends BlockEntity implements CiwsTurretAnim {
     }
 
     @Override
+    /** Thermal (10-21): BER-only model; a firing gun barrel glows. */
+    @Override public int thermalHeat() { return firing ? 236 : 168; }
+    @Override public void onLoad() { super.onLoad(); com.yourname.radaraddon.thermal.ThermalEmitters.loaded(this); }
+    @Override public void setRemoved() { com.yourname.radaraddon.thermal.ThermalEmitters.removed(this); super.setRemoved(); }
+    @Override public void onChunkUnloaded() { com.yourname.radaraddon.thermal.ThermalEmitters.removed(this); super.onChunkUnloaded(); }
+
     public boolean firing() {
         return firing;
     }

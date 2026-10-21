@@ -185,6 +185,8 @@ public class ClientSetup {
                 com.yourname.radaraddon.client.CiwsBlockEntityRenderer::new);
         event.registerBlockEntityRenderer(RadarAddonMod.AI_CIWS_ENTITY.get(),
                 com.yourname.radaraddon.client.AiCiwsBlockEntityRenderer::new);
+        event.registerBlockEntityRenderer(RadarAddonMod.CAMPAIGN_VEHICLE_BE.get(),
+                com.yourname.radaraddon.campaign.client.CampaignVehicleRenderer::new);
         event.registerBlockEntityRenderer(RadarAddonMod.RCWS_BE.get(),
                 com.yourname.radaraddon.client.RcwsStationRenderer::new);
         event.registerBlockEntityRenderer(RadarAddonMod.CANNON_TURRET_BE.get(),

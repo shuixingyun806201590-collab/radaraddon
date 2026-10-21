@@ -29,33 +29,36 @@ public final class CampaignCiws {
     }
 
     /** 射程内最近的 VS 船/载具；keep 仍有效就继续打它。 */
-    @Nullable public static CiwsVsTargeting.Aim pickShip(ServerLevel l,Vec3 muzzle,long keep){
+    @Nullable public static CiwsVsTargeting.Aim pickShip(ServerLevel l,Vec3 muzzle,long keep){return pickShip(l,muzzle,keep,RANGE);}
+    /** Same rules with another reach (node Gepard / T-72, CampaignVehicleBlockEntity). */
+    @Nullable public static CiwsVsTargeting.Aim pickShip(ServerLevel l,Vec3 muzzle,long keep,double range){
         CampaignSavedData d=CampaignSavedData.get(l);
         CiwsVsTargeting.Aim best=null;
-        for(VsShipCache.CachedShip s:VsShipCache.queryAround(l,muzzle,RANGE+64,Double.NEGATIVE_INFINITY)){
-            CiwsVsTargeting.Aim a=aim(l,d,muzzle,s);if(a==null)continue;
+        for(VsShipCache.CachedShip s:VsShipCache.queryAround(l,muzzle,range+64,Double.NEGATIVE_INFINITY)){
+            CiwsVsTargeting.Aim a=aim(l,d,muzzle,s,range);if(a==null)continue;
             if(a.shipId()==keep)return a;
             if(best==null||a.dist()<best.dist())best=a;
         }
         return best;
     }
-    @Nullable private static CiwsVsTargeting.Aim aim(ServerLevel l,CampaignSavedData d,Vec3 muzzle,VsShipCache.CachedShip s){
+    @Nullable private static CiwsVsTargeting.Aim aim(ServerLevel l,CampaignSavedData d,Vec3 muzzle,VsShipCache.CachedShip s,double range){
         long id=s.id();if(id<=0||CampaignRuntime.unit(l,id)!=null||com.yourname.radaraddon.munitions.AiCombatMass.isTaovAi(id))return null;
         Object raw=VS2ReflectionHelper.getLoadedShipById(l,id);if(raw==null)raw=VS2ReflectionHelper.getShipById(l,id);
         if(raw==null||com.yourname.radaraddon.shipyard.ShipYardOps.isAiOrSystemShip(raw))return null;
         for(ServerPlayer p:l.players())if(CampaignIntel.playerShip(p)==id&&CampaignIntel.exempt(d,p))return null; // never engage an exempt player's vehicle
         AABB box=VS2ReflectionHelper.getShipAABB(raw);Vec3 pos=box!=null?CiwsVsTargeting.closestOnAabb(box,muzzle):s.pos();
-        double dist=muzzle.distanceTo(pos);if(dist>RANGE)return null;
+        double dist=muzzle.distanceTo(pos);if(dist>range)return null;
         Vec3 vel=s.vel()!=null?s.vel():Vec3.ZERO;
         return new CiwsVsTargeting.Aim(id,pos,vel.scale(1.0/20.0),com.yourname.radaraddon.compat.taov.TaovAllyIff.isAircraft(l,id),dist);
     }
 
     /** 射程内最近的、不在 VS 载具里的玩家（步行、鞘翅、原版船/矿车等）。 */
-    @Nullable public static ServerPlayer pickPerson(ServerLevel l,Vec3 muzzle,@Nullable UUID keep){
-        CampaignSavedData d=CampaignSavedData.get(l);ServerPlayer best=null;double bestD=RANGE*RANGE;
+    @Nullable public static ServerPlayer pickPerson(ServerLevel l,Vec3 muzzle,@Nullable UUID keep){return pickPerson(l,muzzle,keep,RANGE);}
+    @Nullable public static ServerPlayer pickPerson(ServerLevel l,Vec3 muzzle,@Nullable UUID keep,double range){
+        CampaignSavedData d=CampaignSavedData.get(l);ServerPlayer best=null;double bestD=range*range;
         for(ServerPlayer p:l.players()){
             if(!p.isAlive()||p.isSpectator()||CampaignIntel.exempt(d,p)||CampaignIntel.playerShip(p)!=0)continue;
-            double d2=p.position().distanceToSqr(muzzle);if(d2>RANGE*RANGE)continue;
+            double d2=p.position().distanceToSqr(muzzle);if(d2>range*range)continue;
             if(p.getUUID().equals(keep))return p;
             if(d2<bestD){bestD=d2;best=p;}
         }
@@ -63,9 +66,10 @@ public final class CampaignCiws {
     }
 
     /** 一发打向玩家：按距离掷命中，每半秒结算一次伤害。返回 false = 这发没打中。 */
-    public static boolean hitPerson(ServerLevel l,ServerPlayer p,Vec3 muzzle){
+    public static boolean hitPerson(ServerLevel l,ServerPlayer p,Vec3 muzzle){return hitPerson(l,p,muzzle,RANGE);}
+    public static boolean hitPerson(ServerLevel l,ServerPlayer p,Vec3 muzzle,double range){
         double dist=p.position().distanceTo(muzzle);
-        float pk=(float)Math.max(PK_FAR,PK_NEAR-(PK_NEAR-PK_FAR)*dist/RANGE);
+        float pk=(float)Math.max(PK_FAR,PK_NEAR-(PK_NEAR-PK_FAR)*dist/range);
         if(l.random.nextFloat()>pk)return false;
         if(l.getGameTime()%10==0)p.hurt(l.damageSources().generic(),PERSON_DPS/2f);
         return true;

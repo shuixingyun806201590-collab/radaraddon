@@ -19,17 +19,17 @@ import java.util.List;
 public final class CampaignCookoff {
     private CampaignCookoff(){}
     /** 主爆威力（火球/冲击环尺寸，非伤害）；之后 MIN..MAX 次殉爆，分散在 SPREAD tick 内。 */
-    static final float MAIN_PAC=18,MAIN_ASM=22;static final int MIN=2,MAX=4,SPREAD=60,CAP=64;
+    static final float MAIN_PAC=18,MAIN_ASM=22,MAIN_VEHICLE=14;static final int MIN=2,MAX=4,SPREAD=60,CAP=64;
     private record Burst(ServerLevel level,long at,double x,double y,double z,byte kind,float power){}
     private static final List<Burst> PENDING=new ArrayList<>();
 
-    public static boolean launcher(CampaignKind k){return k==CampaignKind.PAC2||k==CampaignKind.PAC3||k==CampaignKind.ASM;}
+    public static boolean launcher(CampaignKind k){return k==CampaignKind.PAC2||k==CampaignKind.PAC3||k==CampaignKind.ASM||CampaignVehicles.vehicle(k);} // vehicles: ammunition cook-off (10-21)
 
     /** CampaignCombat.damage 判毁时调用（服务器线程）。 */
     static void start(ServerLevel l,CampaignUnit u){
         if(u==null||!launcher(u.kind)||u.pos==null)return;
         Vec3 c=u.pos.add(0,u.kind.dy/2,0);RandomSource r=l.random;long now=l.getGameTime();
-        WeaponSpectacle.visualOnly(l,c.x,c.y,c.z,WeaponSpectacle.LARGE,u.kind==CampaignKind.ASM?MAIN_ASM:MAIN_PAC);
+        WeaponSpectacle.visualOnly(l,c.x,c.y,c.z,WeaponSpectacle.LARGE,u.kind==CampaignKind.ASM?MAIN_ASM:CampaignVehicles.vehicle(u.kind)?MAIN_VEHICLE:MAIN_PAC);
         int n=MIN+r.nextInt(MAX-MIN+1);
         for(int i=0;i<n&&PENDING.size()<CAP;i++)
             PENDING.add(new Burst(l,now+8+r.nextInt(SPREAD),c.x+(r.nextDouble()-.5)*u.kind.dx,c.y+r.nextDouble()*u.kind.dy,c.z+(r.nextDouble()-.5)*u.kind.dz,

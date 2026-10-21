@@ -88,6 +88,8 @@ public final class CampaignCombat {
             Object ship=VsPhysics.shipById(l,s.target);Vec3 actual=ship==null?null:VsPhysics.worldPos(ship);
             // Semi-active: while the node's fire-control lock stays on this vehicle the radar illuminates it; guide on the true hull with lead.
             if(actual!=null&&radar!=null&&radar.alive()&&radar.radiating&&node!=null&&node.lockShip==s.target){aim=actual;targetVelocity=VsPhysics.pointVelocity(ship,actual);}
+            // Tor (10-21): command guidance from its own track radar while the Tor lives and the target stays in reach.
+            if(actual!=null&&CampaignVehicles.torGuides(d,launcher,actual)){aim=actual;targetVelocity=VsPhysics.pointVelocity(ship,actual);}
             if(actual!=null&&FleetRound.of(e)==FleetRound.PAC3_MSE&&s.pos.distanceToSqr(actual)<1200*1200&&com.yourname.radaraddon.radar.SensorScanOps.pitbullSees(l,s.pos,s.body,60,1200,s.target,e)){aim=actual;targetVelocity=VsPhysics.pointVelocity(ship,actual);}
             // Anti-ship midcourse: the battery's fire-control track, fed by any campaign sensor in its zone (datalink), refreshed every 10 ticks.
             // The seeker aims at the hull above the waterline: the ship's centre of mass sits at/below the sea, and a dive at it hit the water ~40 m short.
@@ -96,12 +98,13 @@ public final class CampaignCombat {
             ServerPlayer p=l.getServer().getPlayerList().getPlayer(s.targetPlayer);
             if(p!=null&&p.serverLevel()==l&&p.isAlive()){Vec3 actual=CampaignIntel.playerPos(p).add(0,1,0);
                 if(radar!=null&&radar.alive()&&radar.radiating&&d.clock-radar.lastSeen<=80&&s.targetPlayer.equals(radar.hostile))aim=radar.lastKnown.add(0,1,0);
+                if(CampaignVehicles.torGuides(d,launcher,actual)&&com.yourname.radaraddon.radar.SensorScanOps.irClear(l,launcher.pos.add(0,5,0),actual)){aim=actual;targetVelocity=p.getDeltaMovement().scale(20);}
                 if(s.pos.distanceToSqr(actual)<1200*1200&&com.yourname.radaraddon.radar.SensorScanOps.irClear(l,s.pos,actual)){aim=actual;targetVelocity=p.getDeltaMovement().scale(20);}
             }
         }
         if(d.clock<s.decoyUntil)aim=null;
         // Semi-active node shots lose support when their radar goes dark; PAC3 can continue terminal seeking.
-        if(s.source!=0&&s.intercept==null&&FleetRound.of(e)!=FleetRound.ONIKS){ // anti-ship rounds are fire-and-forget (INS + own seeker)
+        if(s.source!=0&&s.intercept==null&&FleetRound.of(e)!=FleetRound.ONIKS&&!(launcher!=null&&launcher.kind==CampaignKind.TOR)){ // anti-ship rounds are fire-and-forget (INS + own seeker); Tor rounds follow the Tor
             if(radar==null||!radar.alive()||!radar.radiating)if(FleetRound.of(e)!=FleetRound.PAC3_MSE||aim==null||s.pos.distanceToSqr(aim)>1200*1200)aim=null;
         }
         // Campaign rounds that lost guidance self-destruct in the air (effects only) instead of flying 10 km straight into someone's base.

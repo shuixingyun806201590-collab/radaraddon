@@ -125,12 +125,36 @@ public final class LaserPodFlirEffects {
                 catch(Exception e){FAILED_RENDERERS.add(key);RadarAddonMod.LOGGER.warn("[Thermal] unsupported entity renderer {}",key,e);}
                 finally{pose.popPose();BUFFERS.endBatch();}
             }
+            drawEmitters(event,pose);
             maskReady=true;maskNanos=System.nanoTime();
         }catch(Exception e){fail("surface pass",e);}
         finally{
             drawing=false;global.popPose();RenderSystem.applyModelViewMatrix();RenderSystem.setProjectionMatrix(previousProjection,sorting);
             MC.getMainRenderTarget().bindWrite(true);RenderSystem.setShaderColor(1,1,1,1);RenderSystem.depthMask(true);
             ShaderPipelineCompat.popPipeline();
+        }
+    }
+    /**
+     * Block entities drawn only by their renderer (campaign vehicles, fleet/PAC launchers; ThermalEmitters): the surface
+     * pass sees baked block models only, so they were cold. Re-draw their renderer into the heat mask (10-21).
+     */
+    @SuppressWarnings({"unchecked","rawtypes"})
+    private static void drawEmitters(RenderLevelStageEvent event,PoseStack pose){
+        for(net.minecraft.world.level.block.entity.BlockEntity be:com.yourname.radaraddon.thermal.ThermalEmitters.snapshot()){
+            if(be.getLevel()!=MC.level||!(be instanceof com.yourname.radaraddon.thermal.ThermalEmitter emitter))continue;
+            int heat=emitter.thermalHeat();if(heat<=0)continue;
+            net.minecraft.core.BlockPos bp=be.getBlockPos();
+            if(bp.distToCenterSqr(camera.x,camera.y,camera.z)>1024.0*1024.0||!event.getFrustum().isVisible(be.getRenderBoundingBox()))continue;
+            net.minecraft.client.renderer.blockentity.BlockEntityRenderer renderer=MC.getBlockEntityRenderDispatcher().getRenderer(be);
+            if(renderer==null)continue;String key=renderer.getClass().getName();if(FAILED_RENDERERS.contains(key))continue;
+            pose.pushPose();pose.translate(bp.getX()-camera.x,bp.getY()-camera.y,bp.getZ()-camera.z);
+            MultiBufferSource thermal=type->{
+                var tex=ThermalRenderTypes.texture(type);
+                return new ThermalVertexConsumer(tex==null||type.mode()!=com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS?null:BUFFERS.getBuffer(ThermalRenderTypes.mask(tex)),heat);
+            };
+            try{renderer.render(be,event.getPartialTick(),pose,thermal,0xF000F0,net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);}
+            catch(Exception e){FAILED_RENDERERS.add(key);RadarAddonMod.LOGGER.warn("[Thermal] unsupported block entity renderer {}",key,e);}
+            finally{pose.popPose();BUFFERS.endBatch();}
         }
     }
     /** Called after shader-pack composition and before HUD. Never grayscale the HUD or UI itself. */

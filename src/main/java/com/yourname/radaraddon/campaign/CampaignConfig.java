@@ -14,6 +14,8 @@ public final class CampaignConfig {
         Map.entry("reinforcement_cooldown",1800d), Map.entry("recovery",3600d),
         // 单个部件（发射架/岸舰车/指挥所/补给站）被毁后多久补一个新的；只在节点未开战、玩家都在布置距离外时补（用户 10-20）。
         Map.entry("component_recovery",900d),
+        // 节点地面载具（用户 10-21）：道尔 / 猎豹 / T-72 的射程（格）与被毁后多久复活（秒，同样要玩家都远离）。
+        Map.entry("tor_range",2500d),Map.entry("gepard_range",500d),Map.entry("t72_range",400d),Map.entry("vehicle_recovery",600d),
         // 据点（用户 10-20）：坚守多久占领、轰炸机波次间隔、无人坚守多久放弃、坚守半径、每颗命中炸弹扣的进度比例、每波轰炸机数；
         // 占领后敌方建工兵补给点的延迟、出动工兵夺回的间隔。快速测试用 /campaign capture start|fast。
         Map.entry("capture_hold",7200d),Map.entry("capture_wave",900d),Map.entry("capture_abandon",900d),Map.entry("capture_radius",300d),
@@ -60,7 +62,7 @@ public final class CampaignConfig {
     /** 1 = 10-19 迁移（1800/2400）已做过；之后管理员显式设的 3000/3600 不再被改回。 */
     static final int CFG_VER=1;
     /** 以秒计的间隔：0 或小于 1 秒会让 ticks() 变 0（每 tick 丢目标/立刻清理）。 */
-    static final java.util.Set<String> SECONDS=java.util.Set.of("patrol_min","patrol_max","reinforcement_delay","reinforcement_gap","reinforcement_cooldown","recovery","component_recovery","capture_hold","capture_wave","intruder_cooldown","capture_abandon","depot_delay","retake_gap","lost_contact","virtualize_delay","spawn_gap","prune_delay","battle_reload");
+    static final java.util.Set<String> SECONDS=java.util.Set.of("patrol_min","patrol_max","reinforcement_delay","reinforcement_gap","reinforcement_cooldown","recovery","component_recovery","vehicle_recovery","capture_hold","capture_wave","intruder_cooldown","capture_abandon","depot_delay","retake_gap","lost_contact","virtualize_delay","spawn_gap","prune_delay","battle_reload");
     private static boolean validValue(String key,double value){
         if(!DEFAULTS.containsKey(key)||!Double.isFinite(value)||value<0||value>72000)return false;
         if(SECONDS.contains(key)&&value<(key.equals("lost_contact")?5:1))return false;

@@ -192,6 +192,7 @@ public final class CampaignRuntime {
             CampaignKind[] kinds={CampaignKind.SUPPLY,CampaignKind.COMMAND,CampaignKind.ENGINEER,CampaignKind.ENGINEER};
             Vec3[] offsets={new Vec3(0,0,0),new Vec3(-12,0,-12),new Vec3(12,0,-12),new Vec3(0,0,14)};
             for(int i=0;i<kinds.length;i++){Vec3 p=n.pos.add(offsets[i]);int y=l.getChunkSource().getGenerator().getBaseHeight((int)p.x,(int)p.z,Heightmap.Types.WORLD_SURFACE_WG,l,l.getChunkSource().randomState());newUnit(d,n,kinds[i],new Vec3(p.x,y,p.z));}
+            CampaignVehicles.add(l,d,n);
             return;
         }
         CampaignKind[] kinds=pac?new CampaignKind[]{CampaignKind.RADAR,CampaignKind.PAC2,CampaignKind.PAC3,CampaignKind.COMMAND,CampaignKind.SUPPLY}
@@ -200,6 +201,7 @@ public final class CampaignRuntime {
         Vec3[] offsets=pac||coastal?new Vec3[]{new Vec3(0,0,0),new Vec3(-14,0,16),new Vec3(14,0,16),new Vec3(-12,0,-12),new Vec3(12,0,-12)}:new Vec3[]{new Vec3(0,0,0),new Vec3(-12,0,-12),new Vec3(12,0,-12)};
         for(int i=0;i<kinds.length;i++){Vec3 p=n.pos.add(offsets[i]);int y=l.getChunkSource().getGenerator().getBaseHeight((int)p.x,(int)p.z,Heightmap.Types.WORLD_SURFACE_WG,l,l.getChunkSource().randomState());newUnit(d,n,kinds[i],new Vec3(p.x,y,p.z));}
         addCiws(l,d,n);
+        CampaignVehicles.add(l,d,n);
     }
     /** 每个有部件的节点一座近防炮（用户 10-20）；PAC/岸防放在两具发射架之间的前方，其余节点放在雷达前方。 */
     static void addCiws(ServerLevel l,CampaignSavedData d,CampaignNode n){
@@ -235,7 +237,7 @@ public final class CampaignRuntime {
         CampaignUnit eye=n.strike()?null:component(d,n,CampaignKind.RADAR);
         if(any&&eye!=null&&!eye.alive()){scuttle(l,d,n);any=false;n.diagnostic="radar_lost";}
         if(!any){n.disabled=true;n.recoverAt=d.clock+d.config.ticks("recovery");d.setDirty();CampaignFront.contest(l,d,n);return;}
-        if(!n.strike()&&n.battleStart<0&&d.clock%20==0){repairComponents(l,d,n);ensureCiws(l,d,n);}
+        if(!n.strike()&&n.battleStart<0&&d.clock%20==0){repairComponents(l,d,n);ensureCiws(l,d,n);CampaignVehicles.ensure(l,d,n);}
         boolean supply=componentAlive(d,n,CampaignKind.SUPPLY);
         if(n.nextRestock<=0){n.nextRestock=d.clock+restockPeriod(l,d,n);d.setDirty();}
         if(supply&&n.battleStart<0&&d.clock>=n.nextRestock){d.setDirty();n.nextRestock=d.clock+restockPeriod(l,d,n);n.reserve=Math.min((int)d.config.get("reserve"),n.reserve+1);for(CampaignKind k:new CampaignKind[]{CampaignKind.PAC2,CampaignKind.PAC3}){CampaignUnit launcher=component(d,n,k);if(launcher!=null&&launcher.alive())launcher.ammo=Math.min(k==CampaignKind.PAC3?12:4,launcher.ammo+(k==CampaignKind.PAC3?4:2));} // each resupply: PAC-3 +4, PAC-2 +2
@@ -334,9 +336,10 @@ public final class CampaignRuntime {
      */
     static void repairComponents(ServerLevel l,CampaignSavedData d,CampaignNode n){
         if(CampaignBases.nearFlat(l,n.pos)<=REPAIR_CLEAR)return;
-        long wait=d.config.ticks("component_recovery");
+        long componentWait=d.config.ticks("component_recovery"),vehicleWait=d.config.ticks("vehicle_recovery");
         for(CampaignUnit u:new ArrayList<>(d.units.values())){
             if(u.node!=n.id||u.kind.mobile()||u.retired||u.alive()||u.kind==CampaignKind.RADAR)continue;
+            long wait=CampaignVehicles.vehicle(u.kind)?vehicleWait:componentWait; // node vehicles come back sooner (user 10-21)
             if(n.nuked||CampaignNuke.ruined(d,u.pos.x,u.pos.z))continue; // fallout: nothing is repaired there
             if(d.clock-u.lastHit<wait||n.blocks.containsValue(u.id))continue; // lastHit = the killing blow; wreck blocks still in an unloaded chunk wait
             u.retired=true;u.pending=new net.minecraft.nbt.CompoundTag();

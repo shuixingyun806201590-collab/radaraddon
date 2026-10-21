@@ -11,13 +11,18 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /** Fixed faces reuse the existing console's TWS/SCR/STT pipeline, with no mechanical scan animation. */
-public final class ArrayCoreEntity extends AesaArrayBlockEntity implements ArrayPart {
+public final class ArrayCoreEntity extends AesaArrayBlockEntity implements ArrayPart, com.yourname.radaraddon.thermal.ThermalEmitter {
     private ArrayPose pose=ArrayPose.DEFAULT;
     private boolean deployed=true;
     private float progress=1, previous=1;
     private float headYaw, previousHeadYaw, headPitch=15, previousHeadPitch=15;
     private int settleTicks;
     public ArrayCoreEntity(BlockPos p,BlockState s){super(ArrayContent.CORE_ENTITY,p,s);}
+    /** Thermal (10-21): the array is drawn by its BER only; transmitters and the generator read warm in FLIR. */
+    @Override public int thermalHeat(){return 176;}
+    @Override public void onLoad(){super.onLoad();com.yourname.radaraddon.thermal.ThermalEmitters.loaded(this);}
+    @Override public void setRemoved(){com.yourname.radaraddon.thermal.ThermalEmitters.removed(this);super.setRemoved();}
+    @Override public void onChunkUnloaded(){com.yourname.radaraddon.thermal.ThermalEmitters.removed(this);super.onChunkUnloaded();}
     public boolean patriot(){return getBlockState().is(ArrayContent.PATRIOT);}
     public ArrayPose pose(){return pose;}
     public boolean deployed(){return deployed;}

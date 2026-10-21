@@ -117,7 +117,7 @@ public final class CampaignClient {
         for(var gap:gaps){int a=Math.max(left,(int)Math.floor(gap[0])),b=Math.min(right,(int)Math.ceil(gap[1]));if(b<=cursor||a>=right)continue;if(a>cursor)g.fill(cursor,y,a,Math.min(h,y+2),0x30000000|r.color);cursor=Math.max(cursor,b);}
         if(cursor<right)g.fill(cursor,y,right,Math.min(h,y+2),0x30000000|r.color);
     }
-    private static String name(String s){return switch(s){case "FIGHTER"->"战斗机";case "HELI"->"直升机";case "BOMBER"->"轰炸机";case "SHIP"->"导弹舰";case "RADAR"->"雷达";case "PAC2","PAC3"->s;case "COMMAND"->"指挥节点";case "ASM"->"岸舰导弹";case "SUPPLY"->"补给";case "ENGINEER"->"工兵";default->"未知目标";};}
+    private static String name(String s){return switch(s){case "FIGHTER"->"战斗机";case "HELI"->"直升机";case "BOMBER"->"轰炸机";case "SHIP"->"导弹舰";case "RADAR"->"雷达";case "PAC2","PAC3"->s;case "COMMAND"->"指挥节点";case "ASM"->"岸舰导弹";case "SUPPLY"->"补给";case "ENGINEER"->"工兵";case "TOR"->"道尔防空车";case "GEPARD"->"猎豹防空车";case "T72"->"T-72 坦克";default->"未知目标";};}
     /** 据点洞的当前半径（客户端插值，和 CampaignSite.radiusAt 同一条缓动）。 */
     public static double siteRadius(CompoundTag s,long clock){double t=Math.max(0,Math.min(1,(clock-s.getLong("changed"))/(double)CampaignSite.ANIM_TICKS));t=t*t*(3-2*t);return s.getDouble("r0")+(s.getDouble("r")-s.getDouble("r0"))*t;}
 }

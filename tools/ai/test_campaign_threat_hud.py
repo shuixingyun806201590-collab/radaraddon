@@ -136,7 +136,7 @@ def main():
     bases = (SRC / "CampaignBases.java").read_text(encoding="utf-8")
     check("private static void coastal(" in bases and 'else if(n.coastal()&&CampaignIntel.airborne(l,p))reason=' in bases and "FleetRound.ONIKS" in bases, "coastal launchers fire P-800 only at surface player vehicles")
     comb2 = (SRC / "CampaignCombat.java").read_text(encoding="utf-8")
-    check("antiShipAim(l,d,s,e,d.clock%10==0?CampaignBases.track(l,d,node,s.target):null,ship,hullPoint(l,ship,actual))" in comb2 and "FleetRound.of(e)!=FleetRound.ONIKS){" in comb2, "anti-ship rounds: INS to last known + own seeker, sea skim, not cut off when the radar goes dark")
+    check("antiShipAim(l,d,s,e,d.clock%10==0?CampaignBases.track(l,d,node,s.target):null,ship,hullPoint(l,ship,actual))" in comb2 and "FleetRound.of(e)!=FleetRound.ONIKS&&" in comb2, "anti-ship rounds: INS to last known + own seeker, sea skim, not cut off when the radar goes dark")
     check('"COASTAL"' in (SRC / "CampaignRuntime.java").read_text(encoding="utf-8") and "nearSea(" in (SRC / "CampaignTerrain.java").read_text(encoding="utf-8"), "coastal nodes only on the coast; fall back to PAC")
     intel3 = (SRC / "CampaignIntel.java").read_text(encoding="utf-8")
     check("range*range||!armed(l,p))" not in intel3 and "public static boolean exempt(" in intel3, "detection no longer depends on the player's loadout scan; creative exempt unless engage_creative")

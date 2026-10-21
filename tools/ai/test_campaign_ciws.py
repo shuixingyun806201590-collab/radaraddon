@@ -25,9 +25,9 @@ kind = rd("campaign/CampaignKind.java")
 bases = rd("campaign/CampaignBases.java")
 
 # one per node, old saves backfilled, destroyed ones repaired by the existing path
-check("CIWS(200,3,4,3,0);" in kind and kind.rstrip().endswith("}") and kind.index("HELI(") < kind.index("CIWS("), "CIWS appended (saved by name)")
-check("addCiws(l,d,n);\n    }" in rt and "if(n.strike())return;" in rt.split("static void addCiws")[1][:120], "every node with components gets one (strike nodes have none)")
-check("u.kind==CampaignKind.CIWS&&!u.retired)return;" in rt and "{repairComponents(l,d,n);ensureCiws(l,d,n);}" in rt, "exactly one: backfill only when the node never had one")
+check("CIWS(200,3,4,3,0)" in kind and kind.rstrip().endswith("}") and kind.index("HELI(") < kind.index("CIWS("), "CIWS appended (saved by name)")
+check("addCiws(l,d,n);\n        CampaignVehicles.add(l,d,n);\n    }" in rt and "if(n.strike())return;" in rt.split("static void addCiws")[1][:120], "every node with components gets one (strike nodes have none)")
+check("u.kind==CampaignKind.CIWS&&!u.retired)return;" in rt and "{repairComponents(l,d,n);ensureCiws(l,d,n);" in rt, "exactly one: backfill only when the node never had one")
 check("case CIWS->com.yourname.radaraddon.RadarAddonMod.AI_CIWS_BLOCK.get()" in bases, "placed as the existing ai_ciws block")
 # targets: VS ships and players only
 check("RANGE=300" in ciws, "300 blocks")

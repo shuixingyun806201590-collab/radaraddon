@@ -56,6 +56,7 @@ public final class CampaignBases {
             }
         }
         lock(l,d,n,radar);
+        CampaignVehicles.tor(l,d,n); // own radar and fire control; needs only the node to be up
         // The emitter stays SEARCH: a TRACKING emitter told every RWR within 6 km it was locked. The lock itself is the targeted TRACK illumination from lock().
         RadiatingEmitterIndex.upsert(l,BlockPos.containing(radar.pos),radar.contact,RadiatingEmitterKind.SEARCH,radar.radiating);
         EmitterWatch.invalidate(l,BlockPos.containing(radar.pos));
@@ -244,6 +245,7 @@ public final class CampaignBases {
     /** 场地上可以清掉的自然方块（树、草、雪、土石）；带方块实体或其他方块一律视为玩家的东西，不动。 */
     static boolean clearable(BlockState s){
         if(s.isAir()||s.canBeReplaced())return true;
+        if(s.getBlock() instanceof CampaignVehicleBlock)return true; // an old vehicle wreck on the pad of its replacement
         if(s.is(Blocks.BEE_NEST))return true;                       // natural, though it carries a block entity
         if(s.hasBlockEntity()||s.is(Blocks.BEDROCK)||s.is(Blocks.BARRIER))return false; // containers/machines, unbreakables
         if(s.is(net.minecraft.tags.BlockTags.LOGS)||s.is(net.minecraft.tags.BlockTags.LEAVES))return true;
@@ -283,7 +285,7 @@ public final class CampaignBases {
     }
     static boolean wet(ServerLevel l,BlockPos p){return !l.getFluidState(p).isEmpty()||l.getBlockState(p).is(net.minecraft.tags.BlockTags.ICE);}
     /** 部件水平半宽：Patriot 发射架结构最远 6 格（随朝向旋转），其余按 7×7 地基半宽 3。地基/结构之间至少隔一格。 */
-    static int extent(CampaignKind k){return k==CampaignKind.PAC2||k==CampaignKind.PAC3?6:k==CampaignKind.RADAR?4:3;}
+    static int extent(CampaignKind k){return k==CampaignKind.PAC2||k==CampaignKind.PAC3?6:k==CampaignKind.RADAR||CampaignVehicles.vehicle(k)?4:3;}
     private static boolean overlaps(BlockPos r,CampaignKind kind,Map<CampaignUnit,BlockPos> roots){
         for(var e:roots.entrySet()){BlockPos o=e.getValue();if(Math.max(Math.abs(o.getX()-r.getX()),Math.abs(o.getZ()-r.getZ()))<=extent(kind)+extent(e.getKey().kind))return true;}
         return false;
@@ -363,10 +365,17 @@ public final class CampaignBases {
         case ASM->FleetRegistry.LAUNCHERS.get(FleetLauncherKind.ONIKS_TWIN).get().defaultBlockState().setValue(FleetLauncherBlock.FACING,Direction.SOUTH).setValue(FleetLauncherBlock.AMMO,Math.min(FleetLauncherKind.ONIKS_TWIN.cells,u.ammo));
         case COMMAND->Blocks.LODESTONE.defaultBlockState();case SUPPLY->Blocks.IRON_BLOCK.defaultBlockState();
         case ENGINEER->Blocks.SMITHING_TABLE.defaultBlockState();
-        case CIWS->com.yourname.radaraddon.RadarAddonMod.AI_CIWS_BLOCK.get().defaultBlockState().setValue(com.yourname.radaraddon.block.AiCiwsBlock.FACING,Direction.SOUTH);default->null;};}
+        case CIWS->com.yourname.radaraddon.RadarAddonMod.AI_CIWS_BLOCK.get().defaultBlockState().setValue(com.yourname.radaraddon.block.AiCiwsBlock.FACING,Direction.SOUTH);
+        case TOR->vehicle(com.yourname.radaraddon.RadarAddonMod.CAMPAIGN_TOR.get(),u);case GEPARD->vehicle(com.yourname.radaraddon.RadarAddonMod.CAMPAIGN_GEPARD.get(),u);case T72->vehicle(com.yourname.radaraddon.RadarAddonMod.CAMPAIGN_T72.get(),u);
+        default->null;};}
+    private static BlockState vehicle(net.minecraft.world.level.block.Block b,CampaignUnit u){return b.defaultBlockState().setValue(CampaignVehicleBlock.FACING,CampaignVehicles.facing(u)).setValue(CampaignVehicleBlock.WRECK,false);}
     public static void destroy(ServerLevel l,CampaignSavedData d,CampaignUnit u){CampaignNode n=d.nodes.get(u.node);if(n==null)return;
         if(n.blocks.containsValue(u.id))com.yourname.radaraddon.munition.terrain.AmmoChunkLeases.request(l,u.id,new net.minecraft.world.level.ChunkPos(BlockPos.containing(u.pos)),com.yourname.radaraddon.munition.terrain.LeasePurpose.EVENT,2);
-        for(var row:new ArrayList<>(n.blocks.entrySet()))if(row.getValue().equals(u.id)&&l.hasChunkAt(row.getKey())){BlockPos root=BlockPos.containing(u.pos);BlockState expected=state(u);if((row.getKey().equals(root)&&expected!=null&&l.getBlockState(root).is(expected.getBlock()))||FleetStructure.owns(l,row.getKey(),root))l.removeBlock(row.getKey(),false);n.blocks.remove(row.getKey());}
+        for(var row:new ArrayList<>(n.blocks.entrySet()))if(row.getValue().equals(u.id)&&l.hasChunkAt(row.getKey())){BlockPos root=BlockPos.containing(u.pos);BlockState expected=state(u);
+            // Vehicles (10-21) leave their burning hulk: no longer a campaign block (unprotected), cleared when the replacement's pad is laid.
+            if(CampaignVehicles.vehicle(u.kind)&&row.getKey().equals(root)&&l.getBlockState(root).getBlock() instanceof CampaignVehicleBlock){l.setBlock(root,l.getBlockState(root).setValue(CampaignVehicleBlock.WRECK,true),3);if(l.getBlockEntity(root) instanceof CampaignVehicleBlockEntity be)be.markWreck(l);}
+            else if((row.getKey().equals(root)&&expected!=null&&l.getBlockState(root).is(expected.getBlock()))||FleetStructure.owns(l,row.getKey(),root))l.removeBlock(row.getKey(),false);n.blocks.remove(row.getKey());}
+        CampaignVehicles.forget(l,u);
         if(u.kind==CampaignKind.RADAR){RadiatingEmitterIndex.remove(l,BlockPos.containing(u.pos));CampaignEmcon.forget(u.id);}
     }
 }
