@@ -1,0 +1,8 @@
+{
+  "models": {
+    "crane_track_3": 33,
+    "crane_slider": 26,
+    "crane_motor": 40
+  },
+  "errors": []
+}

@@ -1,0 +1,46 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>起重模块 · 三个独立方块</title><style>
+*{box-sizing:border-box}body{margin:0;background:#d9dfdb;color:#24332f;font:14px system-ui}canvas{display:block}aside{position:absolute;left:24px;top:24px;width:270px;background:#f2f1e9ed;border:1px solid #9ba99c;padding:23px;border-radius:8px}small{font-size:10px;letter-spacing:2px;color:#88723e}h1{font-size:27px;margin:12px 0 4px}p{font-size:12px;line-height:1.8;color:#52645b}label{display:block;margin:18px 0 7px}select,button{font:inherit;padding:9px;border:1px solid #a2ab98;border-radius:4px;background:#dfe4d7;color:#24342d;cursor:pointer}select{width:100%}.row{display:flex;gap:6px;margin:10px 0}.row button{flex:1}#count{font-size:11px}footer{position:absolute;bottom:18px;left:24px;font-size:11px;color:#52655c}#tag{position:absolute;right:22px;top:23px;background:#eff0e5dd;border:1px solid #a0a995;padding:10px 16px;border-radius:4px}</style>
+<aside><small>RADARADDON / MODULAR LIFT</small><h1>三个独立部件</h1><p>轨道 · 滑索小车 · 电机<br>16px 像素贴图 / 黄色工业机械</p>
+<label>查看单件</label><select id="select"><option value="crane_track_3">轨道 · 长 3 × 宽 1 × 高 1</option><option value="crane_slider">滑索 · 吊挂小车</option><option value="crane_motor">电机 · 独立驱动</option></select>
+<div class="row"><button data-view="hero">整体</button><button data-view="front">正面</button><button data-view="back">背面</button></div><div class="row"><button data-view="top">上方</button><button data-view="bottom">下方</button></div>
+<label><input id="inverted" type="checkbox"> 翻转安装方向</label>
+<label><input id="rotate" type="checkbox"> 缓慢旋转</label><p id="desc"></p><p id="count"></p><p>拖动旋转 · 滚轮缩放<br>细节为模型自身的钢梁、滚轮和接口。</p></aside>
+<div id="tag">载入中</div><footer>美术模型与安装方向预览 · 尚未接入游戏放置与驱动逻辑</footer>
+<script type="importmap">{"imports":{"three":"../../preview/vendor/three.module.js"}}</script><script type="module">import * as T from'three';import{OrbitControls}from'../../preview/vendor/OrbitControls.js';import{mergeGeometries}from'../../preview/vendor/BufferGeometryUtils.js';
+const scene=new T.Scene();scene.background=new T.Color('#d1dbd6');scene.fog=new T.Fog('#d1dbd6',95,220);
+const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setSize(innerWidth,innerHeight);renderer.setViewport(310,0,innerWidth-310,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;document.body.appendChild(renderer.domElement);
+const camera=new T.PerspectiveCamera(38,(innerWidth-310)/innerHeight,.05,300),controls=new OrbitControls(camera,renderer.domElement);controls.autoRotateSpeed=.6;controls.maxDistance=100;
+scene.add(new T.HemisphereLight(0xe5edee,0x6b7763,2.4));const sun=new T.DirectionalLight(0xffe9c9,3);sun.position.set(24,42,-21);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-32,right:32,top:32,bottom:-32,near:1,far:100});sun.shadow.normalBias=.035;scene.add(sun);scene.add(sun.target);sun.shadow.bias=-.0001;const fill=new T.DirectionalLight(0xc9e1ec,1);fill.position.set(-30,20,30);scene.add(fill);
+const floor=new T.Mesh(new T.PlaneGeometry(500,500),new T.MeshStandardMaterial({color:0x99a391,roughness:1}));floor.rotation.x=-Math.PI/2;floor.position.y=-.02;floor.receiveShadow=true;scene.add(floor);const grid=new T.GridHelper(100,100,0x8d9a85,0x9caa93);grid.material.transparent=true;grid.material.opacity=.4;scene.add(grid);
+const data=await(await fetch('models.json?rev=1')).json(),textures={},materials={},cache={};
+const refs=[...new Set(Object.values(data).flatMap(m=>Object.values(m.textures)))];await Promise.all(refs.map(async ref=>{const t=await new T.TextureLoader().loadAsync('../assets/radaraddon/textures/block/'+ref.split('/').pop()+'.png');t.magFilter=T.NearestFilter;t.minFilter=T.NearestMipmapLinearFilter;t.colorSpace=T.SRGBColorSpace;textures[ref]=t;materials[ref]=new T.MeshStandardMaterial({map:t,roughness:1})}));
+const faceNames=['east','west','up','down','south','north'];
+function block(id){if(cache[id])return cache[id].clone();const spec=data[id],batches={},group=new T.Group();
+ for(const el of spec.elements){const a=new T.Vector3(...el.from),b=new T.Vector3(...el.to),size=b.clone().sub(a).multiplyScalar(1/16),c=a.clone().add(b).multiplyScalar(1/32).subScalar(.5);const geo=new T.BoxGeometry(size.x,size.y,size.z).toNonIndexed();geo.translate(c.x,c.y,c.z);
+  if(el.rotation){const r=el.rotation,o=new T.Vector3(...r.origin).multiplyScalar(1/16).subScalar(.5);geo.translate(-o.x,-o.y,-o.z);const mat=new T.Matrix4().makeRotationAxis(new T.Vector3(r.axis==='x'?1:0,r.axis==='y'?1:0,r.axis==='z'?1:0),T.MathUtils.degToRad(r.angle));geo.applyMatrix4(mat);geo.translate(o.x,o.y,o.z)}
+  for(let i=0;i<6;i++){const f=el.faces[faceNames[i]],ref=spec.textures[f.texture.slice(1)],g=new T.BufferGeometry();for(const key of ['position','normal','uv']){const attr=geo.attributes[key],n=attr.itemSize;g.setAttribute(key,new T.Float32BufferAttribute(attr.array.slice(i*6*n,(i+1)*6*n),n))}const uv=g.attributes.uv;for(let j=0;j<uv.count;j++)uv.setXY(j,(f.uv[0]+uv.getX(j)*(f.uv[2]-f.uv[0]))/16,1-(f.uv[3]-uv.getY(j)*(f.uv[3]-f.uv[1]))/16);(batches[ref]??=[]).push(g)}geo.dispose()
+ }
+ for(const[ref,gs]of Object.entries(batches)){const m=new T.Mesh(mergeGeometries(gs),materials[ref]);m.castShadow=m.receiveShadow=true;group.add(m);gs.forEach(g=>g.dispose())}cache[id]=group;return group.clone();}
+
+let current,bounds,selected='crane_track_3',pieces=[];
+function mergeParts(){const batches={},special=[];for(const p of pieces){p.updateMatrixWorld(true);p.traverse(n=>{if(!n.isMesh)return;const ref=n.material.uuid,g=n.geometry.clone().applyMatrix4(n.matrixWorld);(batches[ref]??={material:n.material,gs:[]}).gs.push(g)})}const root=new T.Group();for(const{material,gs}of Object.values(batches)){const mesh=new T.Mesh(mergeGeometries(gs),material);mesh.castShadow=mesh.receiveShadow=true;root.add(mesh);gs.forEach(g=>g.dispose())}return root}
+
+const descriptions={crane_track_3:'三格长工字轨：顶部安装翼板、中央腹板、下方钢制行走面。翻转后可用于地面安装。',crane_slider:'滑索暂按沿轨道滑动的吊挂小车制作：四个滚轮、两侧抱架、下方挂接销。上部滚轮伸入轨道空间。',crane_motor:'独立齿轮电机：散热筋、接线盒、风罩和前方输出轴。通过输出接口连接后续驱动系统。'};
+function select(id){
+ if(!data[id])id='crane_track_3';
+ if(current){scene.remove(current);current.traverse(n=>n.geometry?.dispose())}
+ selected=id;const part=block(id);if(document.querySelector('#inverted').checked)part.rotation.x=Math.PI;
+ pieces=[part];current=mergeParts();const bb=new T.Box3().setFromObject(current);current.position.y=-bb.min.y+.05;scene.add(current);
+ bounds=new T.Box3().setFromObject(current);const c=bounds.getCenter(new T.Vector3()),s=bounds.getSize(new T.Vector3()),span=Math.max(s.x,s.y,s.z),extent=span*.8+1;
+ sun.position.copy(c).add(new T.Vector3(1,1.8,-1).normalize().multiplyScalar(8));sun.target.position.copy(c);sun.target.updateMatrixWorld(true);
+ Object.assign(sun.shadow.camera,{left:-extent,right:extent,top:extent,bottom:-extent,near:.1,far:30});sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.006;
+ document.querySelector('#select').value=id;document.querySelector('#tag').textContent=document.querySelector('#select').selectedOptions[0].textContent+(document.querySelector('#inverted').checked?' / 倒装':'');
+ document.querySelector('#desc').textContent=descriptions[id];document.querySelector('#count').textContent=`${data[id].elements.length} 个方块元素 · 原绘不透明贴图`;
+ view('hero');Object.assign(window,{current,selected,ready:true});
+}
+function view(name){const c=bounds.getCenter(new T.Vector3()),s=bounds.getSize(new T.Vector3()),r=s.length()*.5/Math.sin(T.MathUtils.degToRad(camera.fov*.5))*1.10;const poses={hero:[1,.65,-1.25],front:[0,.18,-1.65],back:[-1,.55,1.2],top:[.01,1.7,.02],bottom:[1,-.72,-1.3]};const v=new T.Vector3(...(poses[name]||poses.hero)).normalize().multiplyScalar(r);camera.position.copy(c).add(v);controls.target.copy(c);floor.visible=grid.visible=name!=='bottom';controls.update()}
+
+document.querySelector('#select').onchange=e=>select(e.target.value);document.querySelector('#inverted').onchange=()=>select(selected);document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>view(b.dataset.view));document.querySelector('#rotate').onchange=e=>controls.autoRotate=e.target.checked;
+onresize=()=>{renderer.setSize(innerWidth,innerHeight);renderer.setViewport(310,0,innerWidth-310,innerHeight);camera.aspect=(innerWidth-310)/innerHeight;camera.updateProjectionMatrix()};
+function draw(){requestAnimationFrame(draw);controls.update();renderer.render(scene,camera)}draw();Object.assign(window,{select,view,T,scene});const q=new URLSearchParams(location.search);document.querySelector('#inverted').checked=q.get('inverted')==='1';select(q.get('model')||'crane_track_3');if(q.has('view'))view(q.get('view'));
+</script></html>

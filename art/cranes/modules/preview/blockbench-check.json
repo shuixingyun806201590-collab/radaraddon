@@ -1,0 +1,20 @@
+[
+  {
+    "name": "crane_motor.bbmodel",
+    "format": "java_block",
+    "elements": 40,
+    "roundtripMismatch": false
+  },
+  {
+    "name": "crane_slider.bbmodel",
+    "format": "java_block",
+    "elements": 26,
+    "roundtripMismatch": false
+  },
+  {
+    "name": "crane_track_3.bbmodel",
+    "format": "java_block",
+    "elements": 33,
+    "roundtripMismatch": false
+  }
+]

@@ -54,6 +54,16 @@
 
 ## 6 GPT 交付记录
 
+### 用户最新缩减要求（2026-10-21，优先于本卡原始整机范围）
+
+- Owner：GPT；隔离目录 D:/5-tor-reference；分支 art/cranes-20261021；基线 302159df。
+- 当前只做三个独立部件：长 3 / 宽 1 / 高 1 的可正倒装轨道、滑索小车、独立电机。以 `art/cranes/modules/` 为准，不要求接入旧整机和其它装饰件。
+- 滑索暂按轨道吊挂小车解释。美术名 crane_track_3 / crane_slider / crane_motor，不擅自变更已有注册 ID。
+- BBmodel / Java JSON / 16px PNG 与挂接约定均在新目录；只改 art/cranes 和本卡，不改游戏源码、不打包部署。
+- 最新单件预览：http://127.0.0.1:8783/modules/preview/ 。安装方向展示不等于游戏放置功能已接入。
+
+### 之前的完整套件草稿（保留记录，不作为本次接入清单）
+
 - 目录 `art/cranes/`，15 份 Java Block BBmodel、15 份 JSON、全部 16px 不透明 PNG，钢索贴图 `crane_cable.png`。
 - 3 个功能件、7 个吊机外观件、5 个集装箱面板全部完成；两种整机组合和功能件三视角 PNG 在 `preview/`。
 - `mount_contract.json`：驱动 DOWN / NORTH，卷扬 DOWN，钩向下；各外观件原始方向及挂接点。源码钢索从中心起画，美术出口位于 DOWN 边界，仅作为渲染挂接约定，不改变位移语义。

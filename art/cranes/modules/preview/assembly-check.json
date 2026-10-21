@@ -1,0 +1,9 @@
+{
+  "track_offset_px": [
+    0,
+    16,
+    0
+  ],
+  "solid_intersections": [],
+  "inverted_pair": "same rigid rotation preserves clearance"
+}
