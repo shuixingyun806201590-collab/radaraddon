@@ -81,7 +81,9 @@ public class Agm1tansheEntity extends AbstractArrow implements ItemSupplier {
 			com.yourname.radaraddon.BreadMissileVsSafety.unstickLaunchCollision(this);
 			return;
 		}
-		if (!this.level().getFluidState(blockHitResult.getBlockPos()).isEmpty()) {
+		// A waterlogged hull block (slab, stair) is still the ship: the missile used to pass through it.
+		if (!this.level().getFluidState(blockHitResult.getBlockPos()).isEmpty()
+				&& com.yourname.radaraddon.vs2.VsPhysics.shipAt(this.level(), blockHitResult.getBlockPos()) == null) {
 			com.yourname.radaraddon.BreadMissileVsSafety.unstickLaunchCollision(this);
 			return;
 		}

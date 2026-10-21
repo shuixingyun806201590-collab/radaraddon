@@ -27,6 +27,41 @@ public final class HullContactFuze {
     /** Ship motion above this per tick is a teleport, not flight: no shift. */
     static final double MAX_SHIP_STEP = 8.0;
 
+    static final String NBT_LAST = "radaraddon_hull_fuze_at";
+
+    /**
+     * Every other arrow munition of ours (bread AAM/SAM/AGM/ARM/VLS, Spike, pod rockets, bombs, ordinance on the
+     * legacy path), from the AbstractArrow tick RETURN mixin: the impact methods are protected there, so a contact
+     * puts the round just before the hull and clears an AABB pass; the next arrow tick hits it through the round's
+     * own impact code and guards. Once per contact, so a hit those guards cancel does not pin the round in place.
+     */
+    public static void afterArrowTick(AbstractArrow arrow) {
+        if (arrow == null || arrow.level().isClientSide() || arrow.isRemoved()
+                || arrow instanceof com.yourname.radaraddon.bread.entity.CruisemissiletansheEntity
+                || !BreadMissileVsSafety.isRadaraddonEntity(arrow) || !BreadMissileVsSafety.isMunition(arrow)
+                || BreadMissileVsSafety.isInGround(arrow)
+                || com.yourname.radaraddon.munition.runtime.MunitionRuntime.managed(arrow)) {
+            return;
+        }
+        long now = arrow.level().getGameTime();
+        var tag = arrow.getPersistentData();
+        if (tag.contains(NBT_LAST) && now - tag.getLong(NBT_LAST) < 4L) {
+            return;
+        }
+        Vec3 vel = arrow.getDeltaMovement();
+        if (vel.lengthSqr() < 1.0e-4) {
+            return;
+        }
+        BlockHitResult hit = sweep(arrow);
+        if (hit == null) {
+            return;
+        }
+        tag.putLong(NBT_LAST, now);
+        Vec3 at = hit.getLocation().subtract(vel.normalize().scale(0.5));
+        arrow.setPos(at.x, at.y, at.z);
+        BreadMissileVsSafety.clearAabbPass(arrow);
+    }
+
     /** The first real hull contact on this tick's ship-relative path (plus one tick ahead), or null. Server only. */
     @Nullable
     public static BlockHitResult sweep(AbstractArrow missile) {

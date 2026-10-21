@@ -171,6 +171,12 @@ public abstract class MixinAbstractArrowMunitionLife {
         }
     }
 
+    /** Ship-relative hull contact for our arrow munitions (HullContactFuze; user 10-21 rounds passing through ships). */
+    @Inject(method = {"tick", "m_8119_"}, at = @At("RETURN"), remap = false, require = 0)
+    private void radar$hullContactFuze(CallbackInfo ci) {
+        com.yourname.radaraddon.munition.HullContactFuze.afterArrowTick((AbstractArrow) (Object) this);
+    }
+
     @Inject(method = {"tick", "m_8119_"}, at = @At("RETURN"), remap = false, require = 0)
     private void radar$restoreMuzzleLook(CallbackInfo ci) {
         AbstractArrow self = (AbstractArrow) (Object) this;

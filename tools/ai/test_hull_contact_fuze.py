@@ -59,16 +59,45 @@ check('"dud_stop"' in dud and "notifyDestroyed" in dud and "discard();" in dud, 
 check("round()==FleetRound.VIKHR){NavalWarhead.explode" in FLEET, "warhead routing unchanged")
 
 # 4. AABB pass
+AIM = (J / "vs2/ShipAimContact.java").read_text(encoding="utf-8")
+empty = AIM.split("public static boolean isEmptyTargetAabbHit(")[1].split("\n    }\n")[0]
+check("if (!com.yourname.radaraddon.BreadMissileVsSafety.isVsCollider(entityHit.getEntity())) return false;" in empty,
+      "entity on deck is a real hit (MGS and ordinance both use this)")
 aabb = MGS.split("private static boolean shouldIgnoreVlsAabbHit(Entity missile, HitResult hit) {")[1].split("\n    }\n")[0]
-check("!BreadMissileVsSafety.isVsCollider(eh.getEntity())) return false;" in aabb, "entity on deck is a real hit")
-check(aabb.index("isVsCollider") < aabb.index("beginAabbPass"), "checked before the pass starts")
+check(aabb.index("isEmptyTargetAabbHit") < aabb.index("beginAabbPass"), "checked before the pass starts")
 tln = SAFE.split("public static void tickLaunchNoclip(ServerLevel level) {")[1].split("\n\t}\n")[0]
 check("ShipAimContact.sweep(level, ent, sid)" in tln, "pass ends on a swept hull test")
 check("contact.worldLocation().subtract(v.normalize().scale(0.5))" in tln and tln.index("ent.setPos(") < tln.index("clearAabbPass(ent);"),
       "backs up before the hull, then normal physics")
 
 
-# 5. arithmetic: the ship-relative segment catches a hull the frozen test misses
+# 5. the other weapons (user 10-21: "你看看其他武器有没有类似情况")
+MIX = (J / "mixin/MixinAbstractArrowMunitionLife.java").read_text(encoding="utf-8")
+SPIKE = (J / "fleet/SpikeTvguidedEntity.java").read_text(encoding="utf-8")
+AGM1 = (J / "bread/entity/Agm1tansheEntity.java").read_text(encoding="utf-8")
+hook = MIX.split("private void radar$hullContactFuze(CallbackInfo ci) {")
+check(len(hook) == 2 and '@Inject(method = {"tick", "m_8119_"}, at = @At("RETURN"), remap = false, require = 0)' in hook[0][-200:]
+      and "HullContactFuze.afterArrowTick((AbstractArrow) (Object) this);" in hook[1][:200], "every arrow tick RETURN")
+after = FUZE.split("public static void afterArrowTick(AbstractArrow arrow) {")[1].split("\n    }\n")[0]
+check("instanceof com.yourname.radaraddon.bread.entity.CruisemissiletansheEntity" in after, "cruise family keeps its direct hook")
+check("isRadaraddonEntity(arrow)" in after and "isMunition(arrow)" in after and "MunitionRuntime.managed(arrow)" in after
+      and "isInGround(arrow)" in after, "only our flying munitions; runtime-owned rounds untouched")
+check("now - tag.getLong(NBT_LAST) < 4L" in after, "once per contact: a cancelled hit cannot pin the round")
+check("hit.getLocation().subtract(vel.normalize().scale(0.5))" in after and "clearAabbPass(arrow)" in after,
+      "puts it before the hull so its own impact code runs next tick")
+check("stopDud(h.getLocation());" in SPIKE and '"dud_stop"' in SPIKE, "Spike NLOS: unarmed hit stops")
+check("VsPhysics.shipAt(this.level(), blockHitResult.getBlockPos()) == null" in AGM1, "AGM: waterlogged hull block is a hit")
+dud = SAFE.split("private static boolean dudOnForeignHull(")[1].split("\n\t}\n")[0]
+check("hitShip == launch" in dud and "isOwnShipHit(projectile, hit)" in dud and "HitResult.Type.BLOCK" in dud and "discard();" in dud,
+      "foreign hull blocks only")
+ign = SAFE.split("public static boolean shouldIgnoreImpact(Entity projectile, HitResult hit) {")[1].split("\n\t}\n")[0]
+check(ign.count("dudOnForeignHull(") == 4, "rack fuse, decoyed, freefall, dud: stop on a foreign hull")
+prox = AIM.split("public static boolean proximity(")[1].split("\n    }\n")[0]
+check("VsPhysics.pointVelocity(VsPhysics.shipById(level, shipId), aim).scale(1.0 / 20.0)" in prox
+      and "old = old.add(step);" in prox and "next = next.subtract(step);" in prox, "proximity fuze in the target's frame")
+
+
+# 6. arithmetic: the ship-relative segment catches a hull the frozen test misses
 def seg_hits_slab(a, b, x0, x1):
     """does segment a->b (x only) cross the slab [x0,x1]"""
     lo, hi = min(a, b), max(a, b)

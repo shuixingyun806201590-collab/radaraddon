@@ -879,6 +879,10 @@ public final class BreadMissileVsSafety {
 
 		if (isOwnShipHit(projectile, hit)) return true;
 		if (isPodRocket(projectile) && projectile.tickCount < armingTicks(projectile)) {
+			if (level instanceof ServerLevel fuseLevel
+					&& dudOnForeignHull(projectile, hit, shipIdFromHit(fuseLevel, hit), launchShipId(projectile))) {
+				return true;
+			}
 			unstickLaunchCollision(projectile);
 			return true;
 		}
@@ -900,6 +904,7 @@ public final class BreadMissileVsSafety {
 				target = projectile.getPersistentData().getLong("ai_target_ship");
 			}
 			if (target != 0L && hitShip == target) {
+				dudOnForeignHull(projectile, hit, hitShip, launch);
 				return true;
 			}
 			if (hit.getType() == HitResult.Type.ENTITY && hit instanceof EntityHitResult vsHit
@@ -914,10 +919,14 @@ public final class BreadMissileVsSafety {
 			boolean ownShip = launch != 0 && hitShip == launch;
 			if (!ownShip && !stillInsideLaunchShip(projectile)) {
 				AamDropSafe.tryBecomeDudBeforeEngine(projectile);
+				dudOnForeignHull(projectile, hit, hitShip, launch);
 			}
 			return true;
 		}
-		if (AamDropSafe.isDud(projectile)) return true;
+		if (AamDropSafe.isDud(projectile)) {
+			dudOnForeignHull(projectile, hit, hitShip, launch);
+			return true;
+		}
 
 		if (BombDropSafe.inFuse(projectile)) {
 			boolean own = stillInsideLaunchShip(projectile)
@@ -967,6 +976,23 @@ public final class BreadMissileVsSafety {
 		}
 
 		return false;
+	}
+
+	/**
+	 * A real hull block of another ship that the round may not detonate on (rack fuse not run out, dud, decoyed,
+	 * freefall): it breaks up there instead of flying on through the ship (user 10-21). Own / launch hulls and
+	 * terrain keep the old behaviour.
+	 */
+	private static boolean dudOnForeignHull(Entity projectile, HitResult hit, long hitShip, long launch) {
+		if (hit.getType() != HitResult.Type.BLOCK || hitShip == 0L || hitShip == launch
+				|| projectile.isRemoved() || isOwnShipHit(projectile, hit)) {
+			return false;
+		}
+		if (projectile.level() instanceof ServerLevel sl) {
+			com.yourname.radaraddon.MissileChaseChunkSupport.notifyDestroyed(sl, projectile.getId());
+		}
+		projectile.discard();
+		return true;
 	}
 
 	public static boolean isOwnShipHit(Entity projectile, HitResult hit) {

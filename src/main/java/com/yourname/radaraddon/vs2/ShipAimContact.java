@@ -101,6 +101,12 @@ public final class ShipAimContact {
         Vec3 next = now.add(vel);
         double sane = Math.max(16.0, vel.length() * 4.0 + 4.0);
         if (old.distanceToSqr(now) > sane * sane) old = now;
+        // In the target's frame: a 4 b/t aircraft moves about one fuze radius per tick (user 10-21 pass-through).
+        Vec3 step = VsPhysics.pointVelocity(VsPhysics.shipById(level, shipId), aim).scale(1.0 / 20.0);
+        if (step.lengthSqr() <= 64.0) {
+            old = old.add(step);
+            next = next.subtract(step);
+        }
         return closestOnSegment(old, next, aim).distanceToSqr(aim) <= radius * radius;
     }
 
@@ -135,6 +141,9 @@ public final class ShipAimContact {
                 }
             }
         } else if (hit instanceof EntityHitResult entityHit) {
+            // Only the ship's own empty collider box; a mob or player on the deck is a real hit (user 10-21: it
+            // started a 12-tick noclip through the ship).
+            if (!com.yourname.radaraddon.BreadMissileVsSafety.isVsCollider(entityHit.getEntity())) return false;
             hitPos = BlockPos.containing(entityHit.getEntity().position());
         }
         if (hitPos == null) return false;
