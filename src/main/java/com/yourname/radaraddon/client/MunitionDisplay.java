@@ -42,13 +42,17 @@ public final class MunitionDisplay {
     private static ClientLevel world;
     private static UUID session;
     private static long serverTick, clientReceivedTick;
+    /** Smoothed server-minus-client tick offset: uneven packet arrival no longer rewinds the sample time. */
+    private static double clockOffset;
+    private static boolean clockSet;
+    static final double CLOCK_RESYNC = 4.0, CLOCK_FOLLOW = 0.1;
     private static boolean rendering;
     private MunitionDisplay() {}
 
     public static void clear() {
         JdamFallLoopSound.clear();
         TRACKS.clear(); REMOVED.clear(); HELD_ENTITIES.clear(); RETIRED_SESSIONS.clear();
-        world = null; session = null; serverTick = clientReceivedTick = 0;
+        world = null; session = null; serverTick = clientReceivedTick = 0; clockSet = false;
     }
     private static boolean ensureWorld() {
         ClientLevel now = Minecraft.getInstance().level;
@@ -62,11 +66,14 @@ public final class MunitionDisplay {
             if (session != null) RETIRED_SESSIONS.add(session);
             TRACKS.values().forEach(MunitionDisplay::stopEffects);
             TRACKS.clear(); REMOVED.clear(); HELD_ENTITIES.clear(); session = packet.session();
-            serverTick = packet.tick(); clientReceivedTick = world.getGameTime();
+            serverTick = packet.tick(); clientReceivedTick = world.getGameTime(); clockSet = false;
         }
         long now = world.getGameTime();
         if (packet.tick() > serverTick) {
             serverTick = packet.tick(); clientReceivedTick = now;
+            double estimate = (double) packet.tick() - now;
+            if (!clockSet || Math.abs(estimate - clockOffset) > CLOCK_RESYNC) { clockOffset = estimate; clockSet = true; }
+            else clockOffset += (estimate - clockOffset) * CLOCK_FOLLOW;
         }
         for (MunitionRemoval removal : packet.removed()) {
             MunitionDisplayTrack track = TRACKS.get(removal.id());
@@ -97,7 +104,8 @@ public final class MunitionDisplay {
         return ensureWorld() && (TRACKS.containsKey(id) || HELD_ENTITIES.containsKey(id));
     }
     private static double sampleTime(float partialTick) {
-        return serverTick + (world.getGameTime() - clientReceivedTick) + partialTick - 2.0;
+        // Per-track delay is subtracted by the caller (MunitionDisplayTrack.delay).
+        return clockSet ? world.getGameTime() + clockOffset + partialTick : serverTick + (world.getGameTime() - clientReceivedTick) + partialTick;
     }
     /** Called once from a migrated client entity tick, before vanilla arrow physics. */
     public static boolean apply(Entity entity) {
@@ -115,7 +123,7 @@ public final class MunitionDisplay {
         if(entity.getClass()!=MunitionTypes.CATALOG.requireKind(track.current.kind()).entityClass())return false;
         track.actual = entity;
         JdamFallLoopSound.stopForEntity(entity);
-        double time = sampleTime(0);
+        double time = sampleTime(0) - track.delay();
         // Derive both interpolation endpoints from the same snapshot history, rather
         // than accepting coordinates most recently touched by a vanilla movement packet.
         track.sample(time - 1.0);
@@ -208,7 +216,7 @@ public final class MunitionDisplay {
     private static void tickEffects(MunitionDisplayTrack track, long now) {
         if (now - track.receivedTick > 60 || track.lastFxTick == now) return;
         track.lastFxTick = now;
-        track.sample(sampleTime(0));
+        track.sample(sampleTime(0) - track.delay());
         Entity proxy = proxy(track);
         proxy.setPos(track.x, track.y, track.z);
         applyLayout(proxy, track.current);
@@ -244,7 +252,7 @@ public final class MunitionDisplay {
             for (MunitionDisplayTrack track : TRACKS.values()) {
                 // Native near entities keep their existing renderer; never draw a second copy.
                 if (!track.current.virtual() || actual(track) != null) continue;
-                track.sample(time);
+                track.sample(time - track.delay());
                 double extent=Math.max(2,track.current.layout().size()*.5+1);
                 AABB box = new AABB(track.x-extent, track.y-extent, track.z-extent, track.x+extent, track.y+extent, track.z+extent);
                 if (!event.getFrustum().isVisible(box)) continue;

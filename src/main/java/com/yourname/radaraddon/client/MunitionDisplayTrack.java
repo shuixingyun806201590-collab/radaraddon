@@ -27,6 +27,16 @@ final class MunitionDisplayTrack {
         receivedTick = clientTick;
     }
 
+    /**
+     * Interpolation delay in ticks: one snapshot interval plus a tick (at least 2). Far rounds are sent every 2 or
+     * 10 ticks (MunitionSyncPolicy); a fixed 2-tick delay ran past the newest snapshot, extrapolated, then snapped
+     * back when the next one landed (user 10-21: bombs twitching).
+     */
+    double delay() {
+        long spacing = currentTick - previousTick;
+        return spacing <= 0 ? 2.0 : Math.max(2.0, Math.min(12.0, spacing + 1.0));
+    }
+
     void sample(double tick) {
         MunitionSnapshot a = previous, b = current;
         if (tick <= currentTick && currentTick > previousTick) {
