@@ -6,6 +6,14 @@
 
 ![模型总览](previews/overview.jpg)
 
+## 翼面修订（第二版）
+
+修正第一版前后翼共用窄根平板轮廓的问题：前翼为较小的后掠片状轮廓；尾翼为宽翼根、带弧度及外缘切角的曲面。尾翼沿弹身周向收拢，前翼单独使用自己的收展轴。GLB、Blend、四种静态模型及浏览器程序姿态一并更新。
+
+前后翼外观主要交叉核对 DCS 官方侧视、前部和尾部展示图；这是有参考的游戏美术修正，仍不称为实物测绘模型。
+
+![翼面修订对比](previews/wing_revision.jpg)
+
 ## 文件
 
 | 文件 | 用途 |
@@ -36,7 +44,7 @@ GLB 在支持 glTF 动画的软件内可直接选择 `single` 或 `salvo`。Blen
 - 单发：3 号筒，4.6 秒；六发：3 → 6 → 1 → 2 → 4 → 5，8.1 秒。均为游戏演出时序。
 - 顺序为前后盖打开、弹体移出、弹尾离筒、翼片展开、弹体自转及小幅螺旋飞行。
 - `MISSILE_1..6` 控制各弹平移；`ROLL_1..6` 控制自转。
-- `TAIL_HINGE_*` / `CANARD_HINGE_*` 固定在翼根；其子节点 `*_FOLD_*` 负责收展，不移动翼根。
+- `TAIL_HINGE_*` / `CANARD_HINGE_*` 固定在翼根；其子节点 `*_FOLD_*` 负责收展，不移动翼根。尾翼绕 Blender 局部 X 轴，前翼绕局部 Z 轴，具体角度见 `mount_contract.json`。
 - `CAP_front_*` / `CAP_rear_*` 独立控制十二个筒盖。筒盖保持打开直到演示重置。
 - Blender：弹头朝 -X，+Z 向上；GLB / 预览：弹头朝 -X，+Y 向上。BBModel 坐标乘以 16。
 - 六筒布局为上二下四的本项目游戏适配版本；不是 APU-6 实物布局或安装尺寸的精确复刻。铰链开盖同样是本次演出设计。
@@ -44,7 +52,7 @@ GLB 在支持 glTF 动画的软件内可直接选择 `single` 或 `salvo`。Blen
 
 ## 验证与边界
 
-已验证 Blender 导出、两段 GLB 实际播放、四个 BBModel 在 Blockbench Web 导入、纹理 UV、正缩放、非零面面积、收翼状态与筒内空间、出筒后再开翼。满装组合 205 个网格、8,868 个三角形；单弹 20 个网格。具体结果见 `validation.json`、`browser_validation.json`、`blockbench_validation.json`。
+已验证 Blender 导出、两段 GLB 实际播放、四个 BBModel 在 Blockbench Web 导入、纹理 UV、正缩放、非零面面积、收翼状态与筒内空间、出筒后再开翼。满装组合 205 个网格、9,732 个三角形；单弹 20 个网格。具体结果见 `validation.json`、`browser_validation.json`、`blockbench_validation.json`。
 
 `node test_motion.js` 检查 9,156 个采样状态：数值有限、筒位只消耗一次、单发隔离、开盖先于移动、弹尾出筒先于开翼、六发顺序唯一以及显式重置。弹数掩码只是预览状态；不能当作游戏服务端权威弹药管理。
 
@@ -54,8 +62,9 @@ GLB 在支持 glTF 动画的软件内可直接选择 `single` 或 `salvo`。Blen
 
 ## 外观参考与来源
 
-- [RecoMonkey：9M127 Vikhr 实物照片](https://www.recomonkey.com/Ammunition/Missiles-Rockets/Air-to-Surface/9M127-Vikhr)：浅色弹体和外部轮廓。
+- [RecoMonkey：9M127 Vikhr 实物照片](https://www.recomonkey.com/Ammunition/Missiles-Rockets/Air-to-Surface/9M127-Vikhr)：筒装与运输状态参考，不作为翼面轮廓依据。
 - [Missilery：Vikhr 图文](https://missilery.info/missile/vichr)：绿色筒式挂载的外观参考，未据此认定为精确 APU-6 六筒布局。
+- [DCS 官方侧视图](https://www.digitalcombatsimulator.com/upload/iblock/ffe/ATGM_9M127_Vikhr_01-1920.jpg)及[前部视图](https://www.digitalcombatsimulator.com/upload/iblock/cac/ATGM_9M127_Vikhr_02-1920.jpg)：核对前后翼轮廓、朝向和相对位置。
 - [DCS 官方展示图](https://www.digitalcombatsimulator.com/upload/iblock/60a/ATGM_9M127_Vikhr_03-1920.jpg)：作为二级游戏美术参考，辅助翼片轮廓与尾段配色，非实物尺寸依据。
 
 网格、UV 和新贴图由本目录脚本原创生成，没有提取或复制 DCS 模型/贴图。参考照片不随包分发。原挂架来自用户 radaraddon 仓库。Three.js 的 MIT 许可见 `THIRD_PARTY_LICENSE.txt`。

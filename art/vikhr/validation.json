@@ -1,11 +1,12 @@
 {
   "mesh_objects": 205,
-  "triangles": 8868,
+  "triangles": 9732,
   "missile_meshes": 20,
   "tube_count": 6,
   "cap_count": 12,
+  "revision": "distinct swept canards and curved wraparound tail fins",
   "original_rack_elements": 21,
-  "folded_radius": 0.10207842731886174,
+  "folded_radius": 0.10303034205581918,
   "tube_inner_radius": 0.114,
   "fin_deploy_tail_clearance": 0.19999999999999996,
   "clips": [
@@ -17,8 +18,8 @@
     "uv_bounds": true,
     "nonzero_face_area": true,
     "positive_scales": true,
-    "atlas_fully_opaque": true,
-    "bbmodel_faces_at_most_four_vertices": true
+    "bbmodel_faces_at_most_four_vertices": true,
+    "atlas_fully_opaque": true
   },
   "minecraft_runtime": "NOT_RUN"
 }

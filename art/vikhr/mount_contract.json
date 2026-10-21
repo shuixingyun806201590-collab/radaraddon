@@ -39,6 +39,10 @@
   "mod_rack_source": "radaraddon:custom/gua_jia_",
   "original_rack_to_blender": "(mcX,mcY,mcZ) -> (mcZ-.5,mcX-.5,mcY+.5)",
   "mount_contact_blender_z": 1.0625,
+  "fold_axes_blender": {
+    "TAIL": "local X: +120 degrees folded, 0 deployed",
+    "CANARD": "local Z: -90 degrees folded, 0 deployed"
+  },
   "single_duration": 4.6,
   "salvo_duration": 8.1,
   "animation_notes": "Timings, spiral radius and spin are artistic. Not a real guidance or ballistic model. BBModel/OBJ are static; GLB and Blend contain animation.",

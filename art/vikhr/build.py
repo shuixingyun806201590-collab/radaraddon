@@ -52,6 +52,7 @@ def fin(name,outline,angle,tile=0,group='wings',thick=.018):
 # Model authoring axes: nose -X, Blender up +Z. All dimensions are game units.
 import shutil
 from mathutils import Matrix
+TAIL_FOLD_ANGLE=math.radians(120)
 FPS=30;SLOTS=[(-.36,.42),(.36,.42),(-.54,.02),(-.18,.02),(.18,.02),(.54,.02)];ORDER=[2,5,0,1,3,4]
 (P/'previews').mkdir(exist_ok=True)
 def empty(name,parent=None,at=(0,0,0)):
@@ -112,11 +113,30 @@ for i,(y,z) in enumerate(SLOTS):
   ob=m(lathe(f'Rear_dark_detail_{i+1}_{side}',[(1.291,.024,.024),(1.296,.024,.024)],3,12,'missile'))
   for v in ob.data.vertices:v.co.y+=side*.035
  for x in [-1.04,-.67,-.18,.38,.93]:m(lathe(f'Seam_{i+1}',[(x,.085,.085),(x+.008,.085,.085)],4,16,'missile'))
- for family,x,span,chord in [('TAIL',1.04,.20,.10),('CANARD',-.88,.095,.045)]:
+ # Separate silhouettes and animation axes for the two fin families.
+ # Tail uses a curved strip, wrapped around the body in the folded pose.
+ for family,x,radius in [('TAIL',1.015,.094),('CANARD',-.88,.084)]:
   for j in range(4):
-   a=math.pi/4+j*math.pi/2;hinge=empty(f'{family}_HINGE_{i+1}_{j+1}',roll,(x,.084*math.cos(a),.084*math.sin(a)));hinge.rotation_euler.x=a
-   fold=empty(f'{family}_FOLD_{i+1}_{j+1}',hinge);fold.rotation_euler.z=math.pi/2;bones.append(fold)
-   adopt(fin(f'{family}_BLADE_{i+1}_{j+1}',[(0,0),(.018,0),(.018,span),(-chord,span)],0,4 if family=='TAIL' else 1,'fins',.008),fold)
+   a=j*math.pi/2;hinge=empty(f'{family}_HINGE_{i+1}_{j+1}',roll,(x,radius*math.cos(a),radius*math.sin(a)));hinge.rotation_euler.x=a
+   fold=empty(f'{family}_FOLD_{i+1}_{j+1}',hinge);fold['family']=family;bones.append(fold)
+   if family=='TAIL':
+    # Six low-poly arc stations; clipped outer corners and a broad chord.
+    stations=[(0,0,.23),(.18,0,.23),(.40,.014,.23),(.68,.037,.23),(.88,.053,.227),(1,.065,.215)]
+    vs=[];R=.094;thick=.005
+    for side in [-1,1]:
+     for u,front,back in stations:
+      angle=u*math.radians(78);radial=R*math.sin(angle);tangent=R*(1-math.cos(angle))
+      for xx in [front,back]:vs.append((xx,radial-side*thick/2*math.sin(angle),tangent+side*thick/2*math.cos(angle)))
+    n=len(stations);fs=[]
+    for k in range(n-1):
+     a0=2*k;b0=a0+2
+     fs.extend([(a0,b0,b0+1,a0+1),(a0+2*n,a0+1+2*n,b0+1+2*n,b0+2*n),(a0,a0+2*n,b0+2*n,b0),(a0+1,b0+1,b0+1+2*n,a0+1+2*n)])
+    fs.extend([(0,1,1+2*n,2*n),(2*n-2,4*n-2,4*n-1,2*n-1)])
+    vs=[(xx,yy*math.cos(math.pi/6)+zz*math.sin(math.pi/6),-yy*math.sin(math.pi/6)+zz*math.cos(math.pi/6)) for xx,yy,zz in vs]
+    adopt(mesh(f'{family}_BLADE_{i+1}_{j+1}',vs,fs,4,'fins'),fold)
+   else:
+    # Small aft-swept canard; broad root and narrow, clipped outer edge.
+    adopt(fin(f'{family}_BLADE_{i+1}_{j+1}',[(-.019,0),(.019,0),(.056,.070),(.050,.075),(.030,.075)],0,4,'fins',.005),fold)
  finbones.append(bones)
 # Correct normals before writing files.
 for ob in parts:
@@ -127,7 +147,9 @@ def pose(t,mode='single',key=False):
  for i,(root,roll) in enumerate(rounds):
   start=ORDER.index(i)*.7 if mode=='salvo' else (0 if i==2 else 1000);a=t-start;d=max(0,a-.55)*6;u=smooth((a-1.12)/.4);phase=max(0,a-1.12)*math.pi*3
   root.location=(-d,SLOTS[i][0]-.12*u*math.cos(phase),SLOTS[i][1]+.12*u*math.sin(phase));roll.rotation_euler.x=max(0,a-1.05)*math.pi*2.4
-  for ob in finbones[i]:ob.rotation_euler.z=(1-smooth((a-1.05)/.22))*math.pi/2
+  for ob in finbones[i]:
+   f=(1-smooth((a-1.05)/.22))*math.pi/2
+   ob.rotation_euler=(f*4/3,0,0) if ob['family']=='TAIL' else (0,0,-f)
   for cap in caps[2*i:2*i+2]:cap.rotation_euler.y=cap['cap_sign']*math.radians(115)*smooth((a-.06)/.30)
  if key:
   for ob in animated:
@@ -173,9 +195,9 @@ pose(0);static_export('apu6_loaded',descendants(system))
 for c in caps:c.rotation_euler.y=c['cap_sign']*math.radians(115)
 bpy.context.view_layer.update();static_export('apu6_empty',descendants(rack)+descendants(modrack))
 root,roll=rounds[2];root.location=(0,0,0)
-for b in finbones[2]:b.rotation_euler.z=0
+for b in finbones[2]:b.rotation_euler=(0,0,0)
 bpy.context.view_layer.update();static_export('vikhr_deployed',descendants(root))
-for b in finbones[2]:b.rotation_euler.z=math.pi/2
+for b in finbones[2]:b.rotation_euler=(TAIL_FOLD_ANGLE,0,0) if b['family']=='TAIL' else (0,0,-math.pi/2)
 bpy.context.view_layer.update();static_export('vikhr_folded',descendants(root))
 pose(0)
 for ob in animated:
@@ -205,8 +227,11 @@ render('empty_hero.png',(-5,-7,3.4),(0,0,.5),4.8)
 for o in descendants(rack)+descendants(modrack):o.hide_render=True
 root,roll=rounds[2];root.location=(0,0,0)
 for o in descendants(root):o.hide_render=False
-for b in finbones[2]:b.rotation_euler.z=0
+for b in finbones[2]:b.rotation_euler=(0,0,0)
 render('missile_hero.png',(-4,-6,2.6),(0,0,0),3.45)
+render('missile_side.png',(0,-7,0),(0,0,0),3.1)
+render('tail_detail.png',(3.8,-3,1.8),(1.10,0,0),.80)
+render('canard_detail.png',(-2.5,-3,1.4),(-.85,0,0),.65)
 for o in descendants(system):o.hide_render=False
 pose(0);scene.frame_start=0;scene.frame_end=138
 for ob in animated:
@@ -223,6 +248,6 @@ for ob in animated:
 pose(0);foldradius=max(math.hypot((o.matrix_world@v.co).y-SLOTS[2][0],(o.matrix_world@v.co).z-SLOTS[2][1]) for o in descendants(rounds[2][0]) if o.type=='MESH' for v in o.data.vertices)
 assert foldradius<.114,foldradius
 assert (1.05-.55)*6-1.30>1.5
-report={'mesh_objects':len(parts),'triangles':sum(sum(len(p.vertices)-2 for p in o.data.polygons) for o in parts),'missile_meshes':sum(o.type=='MESH' for o in descendants(rounds[2][0])),'tube_count':6,'cap_count':12,'original_rack_elements':21,'folded_radius':foldradius,'tube_inner_radius':.114,'fin_deploy_tail_clearance':(1.05-.55)*6-1.30-1.5,'clips':['single','salvo'],'checks':checks,'minecraft_runtime':'NOT_RUN'}
+report={'mesh_objects':len(parts),'triangles':sum(sum(len(p.vertices)-2 for p in o.data.polygons) for o in parts),'missile_meshes':sum(o.type=='MESH' for o in descendants(rounds[2][0])),'tube_count':6,'cap_count':12,'revision':'distinct swept canards and curved wraparound tail fins','original_rack_elements':21,'folded_radius':foldradius,'tube_inner_radius':.114,'fin_deploy_tail_clearance':(1.05-.55)*6-1.30-1.5,'clips':['single','salvo'],'checks':checks,'minecraft_runtime':'NOT_RUN'}
 (P/'validation.json').write_text(json.dumps(report,indent=2));print('VIKHR_REPORT',json.dumps(report))
-(P/'mount_contract.json').write_text(json.dumps({'units':'artistic game units, not engineering measurements','axes':'Blender nose -X up +Z; GLB nose -X up +Y','launcher_layout':'upper 2 / lower 4 game adapter','tube_centers_blender':SLOTS,'fire_order_1based':[i+1 for i in ORDER],'mod_rack_source':'radaraddon:custom/gua_jia_','original_rack_to_blender':'(mcX,mcY,mcZ) -> (mcZ-.5,mcX-.5,mcY+.5)','mount_contact_blender_z':1.0625,'single_duration':4.6,'salvo_duration':8.1,'animation_notes':'Timings, spiral radius and spin are artistic. Not a real guidance or ballistic model. BBModel/OBJ are static; GLB and Blend contain animation.','runtime_registration':'NOT_IMPLEMENTED'},indent=2))
+(P/'mount_contract.json').write_text(json.dumps({'units':'artistic game units, not engineering measurements','axes':'Blender nose -X up +Z; GLB nose -X up +Y','launcher_layout':'upper 2 / lower 4 game adapter','tube_centers_blender':SLOTS,'fire_order_1based':[i+1 for i in ORDER],'mod_rack_source':'radaraddon:custom/gua_jia_','original_rack_to_blender':'(mcX,mcY,mcZ) -> (mcZ-.5,mcX-.5,mcY+.5)','mount_contact_blender_z':1.0625,'fold_axes_blender':{'TAIL':'local X: +120 degrees folded, 0 deployed','CANARD':'local Z: -90 degrees folded, 0 deployed'},'single_duration':4.6,'salvo_duration':8.1,'animation_notes':'Timings, spiral radius and spin are artistic. Not a real guidance or ballistic model. BBModel/OBJ are static; GLB and Blend contain animation.','runtime_registration':'NOT_IMPLEMENTED'},indent=2))
