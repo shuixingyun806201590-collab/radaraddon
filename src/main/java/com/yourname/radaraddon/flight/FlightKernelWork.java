@@ -672,12 +672,21 @@ public final class FlightKernelWork {
         return 1.0 - (1.0 - base) * density(y);
     }
 
+    /**
+     * Minimum turn radius in blocks (user 10-21: trails folded into a sharp V). Our rounds fly 40-130 m/s with a
+     * 60-190 G envelope, i.e. a ~20-block radius: a full reversal in under two seconds. AAMs keep a dogfight radius,
+     * everything else turns on a visible arc and gets a tighter one only in the terminal phase.
+     */
+    static final double MIN_TURN_RADIUS = 70.0, MIN_TURN_RADIUS_TERMINAL = 40.0, MIN_TURN_RADIUS_AAM = 25.0;
+
     private static double turnDegCap(FlightSample sample, double y, double speedBpt) {
         double g = availableG(sample, y, speedBpt);
         double vBps = Math.max(0.0, speedBpt) * 20.0;
         if (vBps < 1.0e-3 || g <= 0.0) return 0.0;
         double fromG = Math.toDegrees(g / vBps) / 20.0;
-        return Math.min(Math.max(0.0, sample.maxTurnDegPerTick), Math.max(0.0, fromG));
+        double radius = sample.aam ? MIN_TURN_RADIUS_AAM : sample.terminal ? MIN_TURN_RADIUS_TERMINAL : MIN_TURN_RADIUS;
+        double fromRadius = Math.toDegrees(vBps / radius) / 20.0;
+        return Math.min(Math.max(0.0, sample.maxTurnDegPerTick), Math.max(0.0, Math.min(fromG, fromRadius)));
     }
 
     private static double[] diveClamp(double x, double y, double z, double maxDiveDeg) {
