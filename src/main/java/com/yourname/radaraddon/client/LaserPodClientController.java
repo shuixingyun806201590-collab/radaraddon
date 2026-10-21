@@ -530,6 +530,17 @@ public final class LaserPodClientController {
         wsoSession = pendingWsoSession;
         pendingWsoSession = false;
 
+        // Pre-cue from outside the pod (EoPreCue): open stabilised on that point, whatever the stored aim was.
+        Vec3 preCue = com.yourname.radaraddon.client.eo.EoPreCue.take();
+        if (preCue != null) {
+            stabEnabled = true;
+            stabPoint = preCue;
+            stabPointValid = true;
+            needsStabRecapture = false;
+            enterStabBoostTicks = 0;
+            preCueAimPending = true;
+        }
+
         float[] base = computeShipBaseAngles();
         yawOffset = Mth.clamp(yawOffset, -yawLimit(), yawLimit());
         pitchOffset = Mth.clamp(pitchOffset,
@@ -578,6 +589,7 @@ public final class LaserPodClientController {
     private static void finishExit() {
         EoClientSession.end();
         isActive = false;
+        preCueAimPending = false;
         activePodPos = null; EoKeyLatch.clear();
         wingmanEntityId = 0;
         wingmanLocalPod = null;
@@ -1317,9 +1329,32 @@ public final class LaserPodClientController {
         lastOpticalAck = Long.MIN_VALUE;
     }
 
+    /**
+     * The pod view is first person only: in third person the camera sits behind the pod's camera entity and shows the
+     * aircraft under the pod HUD (user 10-21). F5 or a vehicle mod switching the view is undone every tick and frame.
+     */
+    /** A pre-cued entry tells the server its new sight as soon as the EO session is confirmed. */
+    private static boolean preCueAimPending;
+
+    private static void holdFirstPerson() {
+        if (isActive && mc.options.getCameraType() != CameraType.FIRST_PERSON) {
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onRenderTickFirstPerson(TickEvent.RenderTickEvent event) {
+        if (event.phase == TickEvent.Phase.START) holdFirstPerson();
+    }
+
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
+        holdFirstPerson();
+        if (isActive && preCueAimPending && EoClientSession.ready()) {
+            preCueAimPending = false;
+            sendCurrentAim();
+        }
         if (exitGuardTicks > 0) exitGuardTicks--;
         if (fireSuppressTicks > 0) fireSuppressTicks--;
         if (cameraRestoreTicks > 0) {

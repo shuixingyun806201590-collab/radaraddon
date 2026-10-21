@@ -1057,6 +1057,8 @@
   "key.radaraddon.coordinatechangerbutton": "坐标设置器远程设置",
   "key.radaraddon.headtrack_lock": "机载雷达锁定 (B，同 F)",
   "key.radaraddon.hud_cue_lock": "机载 HUD 进表/锁定 (F)",
+  "message.radaraddon.eo_precue.set": "吊舱预指已设：%s 格外，进吊舱即对准这里",
+  "message.radaraddon.eo_precue.miss": "吊舱预指：准星处没有打到地面或船",
   "block.radaraddon.crane_hook": "起重机吊钩",
   "message.radaraddon.crane_hook.picked": "已挂上货物",
   "message.radaraddon.crane_hook.released": "货物已放下",

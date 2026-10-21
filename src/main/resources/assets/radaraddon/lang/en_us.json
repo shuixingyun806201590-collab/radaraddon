@@ -1003,6 +1003,8 @@
   "key.radaraddon.coordinatechangerbutton": "Coordinate setter visual set",
   "key.radaraddon.headtrack_lock": "Airborne Radar Lock (B, same as F)",
   "key.radaraddon.hud_cue_lock": "HMD Cue/Lock (F)",
+  "message.radaraddon.eo_precue.set": "Pod pre-cue set %s blocks out: the pod opens on it",
+  "message.radaraddon.eo_precue.miss": "Pod pre-cue: nothing under the crosshair",
   "block.radaraddon.crane_hook": "Crane Hook",
   "message.radaraddon.crane_hook.picked": "Cargo hooked",
   "message.radaraddon.crane_hook.released": "Cargo set down",

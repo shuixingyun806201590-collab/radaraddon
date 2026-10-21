@@ -41,6 +41,13 @@ public final class FeedCaptureEyeFix {
     private static long lastSanitizeLogMs;
     private static long lastFailLogMs;
 
+    /**
+     * View mode before a capture. GameRenderer.renderLevel places the camera from it, so in third person every seeker /
+     * camera feed was taken from behind its fake lens (user 10-21: pod rack tile showed the aircraft). Captures run in
+     * first person and the player's mode comes back afterwards.
+     */
+    @Nullable private static net.minecraft.client.CameraType savedCameraType;
+
     @Nullable private static Field fEye;
     @Nullable private static Field fEyeOld;
     private static boolean fieldsResolved;
@@ -55,6 +62,10 @@ public final class FeedCaptureEyeFix {
     public static void beginCapture(Minecraft mc, String source) {
         lastSource = source != null ? source : "?";
         captureSeq++;
+        if (mc != null && mc.options != null) {
+            if (savedCameraType == null) savedCameraType = mc.options.getCameraType();
+            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+        }
         ensureFields();
         float eye = readEye(mc);
         float old = readEyeOld(mc);
@@ -94,6 +105,10 @@ public final class FeedCaptureEyeFix {
     }
 
     public static void restoreAfterCapture(Minecraft mc, @Nullable Entity prevCam) {
+        if (mc != null && mc.options != null && savedCameraType != null) {
+            mc.options.setCameraType(savedCameraType);
+            savedCameraType = null;
+        }
         Entity back = prevCam != null ? prevCam : (mc != null ? mc.player : null);
         if (mc == null || back == null) return;
         mc.setCameraEntity(back);
