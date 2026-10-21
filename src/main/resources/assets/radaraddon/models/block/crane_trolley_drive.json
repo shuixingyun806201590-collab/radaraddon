@@ -1,9 +1,0 @@
-{
-  "parent": "minecraft:block/cube_bottom_top",
-  "textures": {
-    "particle": "minecraft:block/yellow_concrete",
-    "top": "minecraft:block/yellow_concrete",
-    "side": "create:block/andesite_casing",
-    "bottom": "minecraft:block/iron_trapdoor"
-  }
-}

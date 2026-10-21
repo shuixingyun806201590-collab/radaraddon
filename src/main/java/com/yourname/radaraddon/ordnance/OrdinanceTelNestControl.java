@@ -5,10 +5,8 @@ import com.simibubi.create.content.contraptions.ControlledContraptionEntity;
 import com.simibubi.create.content.contraptions.IControlContraption;
 import com.simibubi.create.foundation.utility.AngleHelper;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.Mth;
-import org.jetbrains.annotations.Nullable;
 
 /**
  * 被一级转台吃进去的二级 {@code ordinance_tel} 伺服。不是方块实体。
@@ -16,17 +14,9 @@ import org.jetbrains.annotations.Nullable;
 public final class OrdinanceTelNestControl implements IControlContraption {
 
 	static final String NBT_DRIVEN = "TelNestDriven";
-	/** Crane cargo level: held at a fixed angle that cancels the crane's yaw at pickup; never aimed, never driven. */
-	static final String NBT_CARGO = "TelCargo";
-
-	/** Crane linear level: default travel 0..LINEAR_MAX blocks at LINEAR_SLEW blocks/s ("angle" is the offset). */
-	public static final float LINEAR_MAX = 24.0F, LINEAR_SLEW = 2.0F;
 
 	private final BlockPos controllerPos;
 	private final boolean yawAxis;
-	@Nullable
-	private final Direction travel;
-	private final boolean cargo;
 	private float target;
 	private float angle;
 	private float slew = OrdinanceTelBlockEntity.DEFAULT_SLEW_DPS;
@@ -36,20 +26,8 @@ public final class OrdinanceTelNestControl implements IControlContraption {
 	private ControlledContraptionEntity entity;
 
 	public OrdinanceTelNestControl(BlockPos controllerPos, boolean yawAxis, CompoundTag nbt) {
-		this(controllerPos, yawAxis, nbt, null);
-	}
-
-	/** {@code travel} non-null: a crane linear level (offset along travel, in blocks, instead of an angle). */
-	public OrdinanceTelNestControl(BlockPos controllerPos, boolean yawAxis, CompoundTag nbt, @Nullable Direction travel) {
 		this.controllerPos = controllerPos == null ? BlockPos.ZERO : controllerPos.immutable();
-		this.travel = travel;
-		this.cargo = travel == null && nbt != null && nbt.getBoolean(NBT_CARGO);
-		this.yawAxis = travel == null && !cargo && yawAxis;
-		if (travel != null) {
-			min = 0.0F;
-			max = LINEAR_MAX;
-			slew = LINEAR_SLEW;
-		}
+		this.yawAxis = yawAxis;
 		if (nbt != null) {
 			if (nbt.contains("TelSlew")) {
 				slew = Mth.clamp(nbt.getFloat("TelSlew"), OrdinanceTelBlockEntity.MIN_SLEW_DPS,
@@ -78,25 +56,7 @@ public final class OrdinanceTelNestControl implements IControlContraption {
 		t.putFloat("TelMin", min);
 		t.putFloat("TelMax", max);
 		t.putBoolean(NBT_DRIVEN, driven);
-		if (cargo) {
-			t.putBoolean(NBT_CARGO, true);
-		}
 		return t;
-	}
-
-	/** Controller of a cargo level held at {@code angle} (limits pinned there, so it survives reloads unchanged). */
-	public static OrdinanceTelNestControl cargo(BlockPos controllerPos, float angle) {
-		CompoundTag t = new CompoundTag();
-		float a = Mth.wrapDegrees(angle);
-		t.putBoolean(NBT_CARGO, true);
-		t.putFloat("TelMin", a);
-		t.putFloat("TelMax", a);
-		t.putFloat("Angle", a);
-		return new OrdinanceTelNestControl(controllerPos, false, t, null);
-	}
-
-	public boolean cargo() {
-		return cargo;
 	}
 
 	public void load(CompoundTag t) {
@@ -126,15 +86,6 @@ public final class OrdinanceTelNestControl implements IControlContraption {
 
 	public boolean yawAxis() {
 		return yawAxis;
-	}
-
-	@Nullable
-	public Direction travel() {
-		return travel;
-	}
-
-	public boolean linear() {
-		return travel != null;
 	}
 
 	public float angle() {

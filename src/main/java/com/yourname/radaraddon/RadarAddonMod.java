@@ -691,21 +691,6 @@ public class RadarAddonMod {
    public static final RegistryObject<Item> ORDINANCE_BALLISTIC_PYLON_TAIL_ITEM = ITEMS.register(
       "ordinance_ballistic_pylon_tail", () -> new BlockItem((Block)ORDINANCE_BALLISTIC_PYLON_TAIL.get(), new net.minecraft.world.item.Item.Properties())
    );
-   /** Crane card 2026-10-21: linear levels of a turret structure (trolley / gantry bridge, hoist). */
-   public static final RegistryObject<Block> CRANE_TROLLEY_DRIVE = BLOCKS.register(
-      "crane_trolley_drive", com.yourname.radaraddon.crane.CraneTrolleyDriveBlock::new
-   );
-   public static final RegistryObject<Item> CRANE_TROLLEY_DRIVE_ITEM = ITEMS.register(
-      "crane_trolley_drive", () -> new BlockItem((Block)CRANE_TROLLEY_DRIVE.get(), new net.minecraft.world.item.Item.Properties())
-   );
-   public static final RegistryObject<Block> CRANE_HOOK = BLOCKS.register("crane_hook", com.yourname.radaraddon.crane.CraneHookBlock::new);
-   public static final RegistryObject<Item> CRANE_HOOK_ITEM = ITEMS.register(
-      "crane_hook", () -> new BlockItem((Block)CRANE_HOOK.get(), new net.minecraft.world.item.Item.Properties())
-   );
-   public static final RegistryObject<Block> CRANE_HOIST = BLOCKS.register("crane_hoist", com.yourname.radaraddon.crane.CraneHoistBlock::new);
-   public static final RegistryObject<Item> CRANE_HOIST_ITEM = ITEMS.register(
-      "crane_hoist", () -> new BlockItem((Block)CRANE_HOIST.get(), new net.minecraft.world.item.Item.Properties())
-   );
    public static final RegistryObject<Block> ORDINANCE_TEL = BLOCKS.register("ordinance_tel", OrdinanceTelBlock::new);
    public static final RegistryObject<Item> ORDINANCE_TEL_ITEM = ITEMS.register(
       "ordinance_tel", () -> new BlockItem((Block)ORDINANCE_TEL.get(), new net.minecraft.world.item.Item.Properties())

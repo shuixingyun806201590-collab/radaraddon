@@ -26,11 +26,7 @@ import java.util.WeakHashMap;
 public final class OrdinanceTelGunner {
     private OrdinanceTelGunner() {}
 
-    public static final int FIRE = 0, TAKE = 1, RELEASE = 2, CRANE_INPUT = 3, HOOK = 4;
-    /** Crane key bits (CRANE_INPUT arg): W, S, A, D, Space (hoist up), Ctrl (hoist down). */
-    public static final int KEY_FWD = 1, KEY_BACK = 2, KEY_LEFT = 4, KEY_RIGHT = 8, KEY_UP = 16, KEY_DOWN = 32;
-    /** Keys older than this (no keep-alive from the client) count as released: a lost packet stops the crane. */
-    static final long INPUT_TIMEOUT = 15L;
+    public static final int FIRE = 0, TAKE = 1, RELEASE = 2;
     /** Re-command only past this change, at most every AIM_GAP ticks (each command sends the TEL packet). */
     static final float AIM_STEP_DEG = 0.25F;
     static final long AIM_GAP = 2L, FIRE_GAP = 4L;
@@ -38,10 +34,6 @@ public final class OrdinanceTelGunner {
     /** Players who let go of the turret (server; seated again -> TAKE clears it). */
     private static final Set<UUID> RELEASED = new HashSet<>();
     private static final Map<UUID, Long> LAST_FIRE = new java.util.HashMap<>();
-    /** Crane keys per player: {mask, tick received}. */
-    private static final Map<UUID, long[]> INPUT = new java.util.HashMap<>();
-    /** Last direction each crane level / root was commanded with (-1, 0, 1): commands go out only when it changes. */
-    private static final WeakHashMap<Object, Integer> CRANE_DIR = new WeakHashMap<>();
     /** Per TEL: last commanded yaw, pitch and the tick it was sent. */
     private static final WeakHashMap<OrdinanceTelBlockEntity, double[]> LAST_AIM = new WeakHashMap<>();
 
@@ -66,15 +58,10 @@ public final class OrdinanceTelGunner {
             return;
         }
         ServerPlayer gunner = gunner(parent);
-        long now = tel.getLevel().getGameTime();
-        if (crane(parent)) {
-            long[] in = gunner == null ? null : INPUT.get(gunner.getUUID());
-            driveCrane(tel, parent, in == null || now - in[1] > INPUT_TIMEOUT || now < in[1] ? 0 : (int) in[0]);
-            return;
-        }
         if (gunner == null) {
             return;
         }
+        long now = tel.getLevel().getGameTime();
         double[] last = LAST_AIM.computeIfAbsent(tel, t -> new double[] {Double.NaN, Double.NaN, Double.NaN});
         if (!Double.isNaN(last[2]) && now - last[2] < AIM_GAP) {
             return;
@@ -126,106 +113,9 @@ public final class OrdinanceTelGunner {
         return new double[] {PlayerCannonControllerBlockEntity.yawDeg(v), PlayerCannonControllerBlockEntity.pitchDeg(v)};
     }
 
-    /** A structure with a crane linear level is operated with keys instead of aimed with the view. Both sides. */
-    public static boolean crane(@Nullable AbstractContraptionEntity root) {
-        for (AbstractContraptionEntity n : OrdinanceTelNestOps.tree(root)) {
-            if (OrdinanceTelNestOps.linearTravel(n) != null) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Crane keys -> servo targets. A/D slew the root turret when it can turn, otherwise move the first horizontal linear
-     * level (gantry bridge); W/S move the next horizontal linear level (trolley); Space/Ctrl the first vertical one
-     * (hoist). Pressing sends the far limit as target, releasing sends the current position, so a key press costs two
-     * commands, not one per tick.
-     */
-    static void driveCrane(OrdinanceTelBlockEntity tel, AbstractContraptionEntity root, int mask) {
-        java.util.List<com.simibubi.create.content.contraptions.ControlledContraptionEntity> horiz = new java.util.ArrayList<>();
-        com.simibubi.create.content.contraptions.ControlledContraptionEntity vert = null;
-        for (AbstractContraptionEntity n : OrdinanceTelNestOps.tree(root)) {
-            net.minecraft.core.Direction t = OrdinanceTelNestOps.linearTravel(n);
-            if (t == null || !(n instanceof com.simibubi.create.content.contraptions.ControlledContraptionEntity c)) {
-                continue;
-            }
-            if (t.getAxis().isHorizontal()) {
-                horiz.add(c);
-            } else if (vert == null) {
-                vert = c;
-            }
-        }
-        int lat = axis(mask, KEY_LEFT, KEY_RIGHT), lon = axis(mask, KEY_FWD, KEY_BACK), up = axis(mask, KEY_UP, KEY_DOWN);
-        int next = 0;
-        if (tel.yawAxis() && tel.maxAngle() - tel.minAngle() > 0.5F) {
-            slewRoot(tel, lat);
-        } else if (!horiz.isEmpty()) {
-            driveLevel(horiz.get(next++), lat);
-        }
-        if (next < horiz.size()) {
-            driveLevel(horiz.get(next), lon);
-        }
-        if (vert != null) {
-            net.minecraft.core.Direction t = OrdinanceTelNestOps.linearTravel(vert);
-            driveLevel(vert, t == net.minecraft.core.Direction.DOWN ? -up : up);
-        }
-    }
-
-    private static int axis(int mask, int plus, int minus) {
-        return (mask & plus) != 0 && (mask & minus) == 0 ? 1 : (mask & minus) != 0 && (mask & plus) == 0 ? -1 : 0;
-    }
-
-    private static void driveLevel(com.simibubi.create.content.contraptions.ControlledContraptionEntity node, int dir) {
-        OrdinanceTelNestControl ctrl = OrdinanceTelNestOps.control(node);
-        Integer last = CRANE_DIR.get(node);
-        if (ctrl == null || (last != null && last == dir) || (last == null && dir == 0)) {
-            return;
-        }
-        CRANE_DIR.put(node, dir);
-        ctrl.setTarget(dir > 0 ? ctrl.max() : dir < 0 ? ctrl.min() : ctrl.angle());
-    }
-
-    private static void slewRoot(OrdinanceTelBlockEntity tel, int dir) {
-        Integer last = CRANE_DIR.get(tel);
-        boolean limited = tel.maxAngle() - tel.minAngle() < 359.0F;
-        boolean renew = dir != 0 && !limited
-                && Math.abs(net.minecraft.util.Mth.wrapDegrees(tel.targetAngle() - tel.currentAngle())) < 90.0F;
-        if (!renew && ((last != null && last == dir) || (last == null && dir == 0))) {
-            return;
-        }
-        CRANE_DIR.put(tel, dir);
-        if (dir == 0) {
-            tel.setTargetAngle(tel.currentAngle());
-        } else if (limited) {
-            tel.setTargetAngle(dir > 0 ? tel.maxAngle() : tel.minAngle());
-        } else {
-            tel.setTargetAngle(tel.currentAngle() + dir * 170.0F);
-        }
-    }
-
     /** C2S action from a seated player (TelGunnerActionPacket). */
     public static void action(ServerPlayer p, int action) {
-        action(p, action, 0);
-    }
-
-    public static void action(ServerPlayer p, int action, int arg) {
         if (p == null) {
-            return;
-        }
-        if (action == HOOK) {
-            AbstractContraptionEntity root = root(p.getVehicle());
-            if (root != null && !RELEASED.contains(p.getUUID()) && crane(root)) {
-                OrdinanceTelCargoOps.toggle(root, p);
-            }
-            return;
-        }
-        if (action == CRANE_INPUT) {
-            if (root(p.getVehicle()) != null && !RELEASED.contains(p.getUUID())) {
-                INPUT.put(p.getUUID(), new long[] {arg & 63, p.level().getGameTime()});
-            } else {
-                INPUT.remove(p.getUUID());
-            }
             return;
         }
         if (action == RELEASE) {

@@ -115,8 +115,6 @@ public final class OrdinanceTelNestOps {
 			return BlockMovementChecks.CheckResult.of(cut == facing);
 		});
 		try {
-			AllInteractionBehaviours.registerBehaviour(RadarAddonMod.CRANE_HOOK.get(),
-					new com.yourname.radaraddon.crane.CraneHookInteraction());
 			AllInteractionBehaviours.registerBehaviour(RadarAddonMod.ORDINANCE_TEL.get(),
 					new OrdinanceTelMovingInteraction());
 		} catch (Throwable ignored) {
@@ -158,33 +156,7 @@ public final class OrdinanceTelNestOps {
 		if (state.getBlock() instanceof FixedCannonMountBlock && state.hasProperty(BlockStateProperties.FACING)) {
 			return state.getValue(BlockStateProperties.FACING);
 		}
-		if (state.getBlock() instanceof com.yourname.radaraddon.crane.CraneTrolleyDriveBlock) {
-			return state.getValue(com.yourname.radaraddon.crane.CraneTrolleyDriveBlock.ATTACH);
-		}
-		if (state.getBlock() instanceof com.yourname.radaraddon.crane.CraneHoistBlock) {
-			return state.getValue(com.yourname.radaraddon.crane.CraneHoistBlock.FACING);
-		}
 		return null;
-	}
-
-	/** Travel direction of a crane drive / hoist hub (positive offset). */
-	@Nullable
-	public static Direction travelOf(@Nullable BlockState state) {
-		if (state == null) {
-			return null;
-		}
-		if (state.getBlock() instanceof com.yourname.radaraddon.crane.CraneTrolleyDriveBlock) {
-			return state.getValue(com.yourname.radaraddon.crane.CraneTrolleyDriveBlock.TRAVEL);
-		}
-		if (state.getBlock() instanceof com.yourname.radaraddon.crane.CraneHoistBlock) {
-			return state.getValue(com.yourname.radaraddon.crane.CraneHoistBlock.FACING);
-		}
-		return null;
-	}
-
-	/** Hubs whose next level is a bearing-style structure in front of the cut face (turret or crane drive). */
-	static boolean structural(int kind) {
-		return kind == OrdinanceTelNestHub.KIND_TEL || kind == OrdinanceTelNestHub.KIND_LINEAR;
 	}
 
 	public static int kindOf(BlockState state) {
@@ -199,10 +171,6 @@ public final class OrdinanceTelNestOps {
 		}
 		if (state.getBlock() instanceof FixedCannonMountBlock) {
 			return OrdinanceTelNestHub.KIND_CBC_FIXED;
-		}
-		if (state.getBlock() instanceof com.yourname.radaraddon.crane.CraneTrolleyDriveBlock
-				|| state.getBlock() instanceof com.yourname.radaraddon.crane.CraneHoistBlock) {
-			return OrdinanceTelNestHub.KIND_LINEAR;
 		}
 		return 0;
 	}
@@ -439,7 +407,7 @@ public final class OrdinanceTelNestOps {
 		Set<BlockPos> seen = new HashSet<>();
 		Set<SuperGlueEntity> glue = new HashSet<>();
 		BlockPos front = hub.worldPos.relative(hub.face);
-		if (!structural(hub.kind)) {
+		if (hub.kind != OrdinanceTelNestHub.KIND_TEL) {
 			BlockPos assembly = assemblyPos(world, hub);
 			if (assembly != null && !world.getBlockState(assembly).isAir() && seen.add(assembly)) {
 				q.add(assembly);
@@ -528,7 +496,7 @@ public final class OrdinanceTelNestOps {
 			return;
 		}
 		for (OrdinanceTelNestHub hub : hubs) {
-			if (structural(hub.kind)) {
+			if (hub.kind == OrdinanceTelNestHub.KIND_TEL) {
 				peelInFront(parent, hub);
 				peelWorldFront(world, parent, hub);
 			} else {
@@ -550,7 +518,7 @@ public final class OrdinanceTelNestOps {
 		Direction pitchFace = null;
 		if (oc != null && oc.nests != null) {
 			for (OrdinanceTelNestHub hub : oc.nests) {
-				if (hub == null || hub.yawAxis() || hub.kind == OrdinanceTelNestHub.KIND_LINEAR) {
+				if (hub == null || hub.yawAxis()) {
 					continue;
 				}
 				pitchFace = hub.face;
@@ -573,8 +541,7 @@ public final class OrdinanceTelNestOps {
 			if (parent != null) {
 				for (Entity p : tree(parent)) {
 					if (!(p instanceof ControlledContraptionEntity nested) || nested.getContraption() == null
-							|| nested.getContraption().getBlocks() == null || childYawAxis(nested)
-							|| linearTravel(nested) != null) {
+							|| nested.getContraption().getBlocks() == null || childYawAxis(nested)) {
 						continue;
 					}
 					if (nested.getContraption() instanceof BearingContraption bc && bc.getFacing() != null) {
@@ -948,7 +915,7 @@ public final class OrdinanceTelNestOps {
 				if (alreadyRiding(parent, hub.localPos)) {
 					continue;
 				}
-				if (structural(hub.kind)) {
+				if (hub.kind == OrdinanceTelNestHub.KIND_TEL) {
 					spawnTel(tel, parent, hub, world, 2);
 				} else {
 					spawnCbc(tel, parent, hub, world);
@@ -1060,19 +1027,11 @@ public final class OrdinanceTelNestOps {
 		if (sub == null || sub.getBlocks() == null || sub.getBlocks().isEmpty()) {
 			return;
 		}
-		Direction travel = hub.kind == OrdinanceTelNestHub.KIND_LINEAR ? travelOf(world.getBlockState(hub.worldPos)) : null;
-		if (travel == null && hub.kind == OrdinanceTelNestHub.KIND_LINEAR && oc != null && oc.getBlocks() != null) {
-			StructureBlockInfo hi = oc.getBlocks().get(hub.localPos);
-			travel = hi == null ? null : travelOf(hi.state());
-		}
-		OrdinanceTelNestControl ctrl = new OrdinanceTelNestControl(tel.getBlockPos(), hub.yawAxis(), hub.nbt, travel);
+		OrdinanceTelNestControl ctrl = new OrdinanceTelNestControl(tel.getBlockPos(), hub.yawAxis(), hub.nbt);
 		ControlledContraptionEntity child = ControlledContraptionEntity.create(world, ctrl, sub);
 		BlockPos anchor = hub.worldPos.relative(hub.face);
 		child.setPos(anchor.getX(), anchor.getY(), anchor.getZ());
-		if (hub.kind != OrdinanceTelNestHub.KIND_LINEAR) {
-			// a crane linear level keeps a null axis: it never turns, its "angle" is the travel offset
-			child.setRotationAxis(hub.face.getAxis());
-		}
+		child.setRotationAxis(hub.face.getAxis());
 		ctrl.attach(child);
 		ctrl.snapTo(child.getAngle(1.0F));
 		TEL.put(child, ctrl);
@@ -1096,7 +1055,7 @@ public final class OrdinanceTelNestOps {
 				continue;
 			}
 			try {
-				if (structural(hub.kind)) {
+				if (hub.kind == OrdinanceTelNestHub.KIND_TEL) {
 					spawnTel(tel, host, hub, world, level + 1);
 				} else {
 					spawnCbc(tel, host, hub, world);
@@ -1130,7 +1089,7 @@ public final class OrdinanceTelNestOps {
 					info.nbt() != null ? info.nbt() : new CompoundTag()));
 		}
 		for (OrdinanceTelNestHub hub : c.nests) {
-			if (structural(hub.kind)) {
+			if (hub.kind == OrdinanceTelNestHub.KIND_TEL) {
 				peelInFront(c, hub);
 			} else {
 				prepareCbc(c, world, hub);
@@ -1166,7 +1125,7 @@ public final class OrdinanceTelNestOps {
 			}
 		}
 		if (!world.getBlockState(hub.worldPos).isAir()
-				&& structural(kindOf(world.getBlockState(hub.worldPos)))) {
+				&& kindOf(world.getBlockState(hub.worldPos)) == OrdinanceTelNestHub.KIND_TEL) {
 			BearingContraption fromHub = new BearingContraption(false, hub.face);
 			if (fromHub.assemble(world, hub.worldPos) && fromHub.getBlocks() != null && !fromHub.getBlocks().isEmpty()) {
 				fromHub.removeBlocksFromWorld(world, BlockPos.ZERO);
@@ -1249,7 +1208,7 @@ public final class OrdinanceTelNestOps {
 			return c;
 		}
 		CompoundTag saved = RESTORED.remove(nested);
-		c = new OrdinanceTelNestControl(controllerPos, childYawAxis(nested), saved, travelFromHub(nested));
+		c = new OrdinanceTelNestControl(controllerPos, childYawAxis(nested), saved);
 		c.attach(nested);
 		if (saved != null) {
 			c.adoptAngle(nested.getAngle(1.0F));
@@ -1402,63 +1361,6 @@ public final class OrdinanceTelNestOps {
 		Map<UUID, BlockFace> m = subs(c);
 		BlockFace f = m == null || id == null ? null : m.get(id);
 		return f == null ? null : f.getPos();
-	}
-
-	@Nullable
-	public static OrdinanceTelNestControl control(@Nullable Entity nested) {
-		return nested == null ? null : TEL.get(nested);
-	}
-
-	/** Travel direction of a crane linear level, null for a turning one. Both sides. */
-	@Nullable
-	public static Direction linearTravel(@Nullable Entity child) {
-		OrdinanceTelNestControl c = child == null ? null : TEL.get(child);
-		return c != null ? c.travel() : travelFromHub(child);
-	}
-
-	/** From the hub block in the host (server: Create's hub record; client: the block next to the seat facing it). */
-	@Nullable
-	private static Direction travelFromHub(@Nullable Entity child) {
-		if (child == null || !(child.getVehicle() instanceof AbstractContraptionEntity host) || host.getContraption() == null
-				|| host.getContraption().getBlocks() == null) {
-			return null;
-		}
-		BlockPos hub = hubLocal(host, child);
-		StructureBlockInfo info = hub == null ? null : host.getContraption().getBlocks().get(hub);
-		return info != null && kindOf(info.state()) == OrdinanceTelNestHub.KIND_LINEAR ? travelOf(info.state()) : null;
-	}
-
-	/** Hub block of a nested level in its host's local frame (server: Create's record; client: next to the seat). */
-	@Nullable
-	private static BlockPos hubLocal(AbstractContraptionEntity host, Entity child) {
-		BlockPos hub = hubOf(host.getContraption(), child.getUUID());
-		if (hub != null || host.getContraption() == null || host.getContraption().getBlocks() == null) {
-			return hub;
-		}
-		BlockPos seat = seatOf(host, child);
-		for (Direction d : seat == null ? new Direction[0] : Direction.values()) {
-			StructureBlockInfo info = host.getContraption().getBlocks().get(seat.relative(d.getOpposite()));
-			if (info != null && structural(kindOf(info.state())) && cutFace(info.state()) == d) {
-				return seat.relative(d.getOpposite());
-			}
-		}
-		return null;
-	}
-
-	/** Crane cable of a linear level, world space: drive / hoist block centre -> the level's anchor centre. */
-	@Nullable
-	public static Vec3[] cable(AbstractContraptionEntity child, float partialTicks) {
-		Direction travel = linearTravel(child);
-		if (travel == null || !(child instanceof ControlledContraptionEntity c)
-				|| !(child.getVehicle() instanceof AbstractContraptionEntity host)) {
-			return null;
-		}
-		BlockPos hub = hubLocal(host, child), seat = seatOf(host, child);
-		if (hub == null || seat == null) {
-			return null;
-		}
-		Vec3 end = VecHelper.getCenterOf(seat).add(Vec3.atLowerCornerOf(travel.getNormal()).scale(c.getAngle(partialTicks)));
-		return new Vec3[] {host.toGlobalVector(VecHelper.getCenterOf(hub), partialTicks), host.toGlobalVector(end, partialTicks)};
 	}
 
 	static void warnOnce(String where, Throwable t) {
@@ -1628,7 +1530,7 @@ public final class OrdinanceTelNestOps {
 				continue;
 			}
 			try {
-				if (structural(hub.kind)) {
+				if (hub.kind == OrdinanceTelNestHub.KIND_TEL) {
 					spawnTel(tel, cce, hub, world, 2);
 				} else {
 					spawnCbc(tel, cce, hub, world);
@@ -1669,7 +1571,7 @@ public final class OrdinanceTelNestOps {
 		int best = Integer.MAX_VALUE;
 		for (AbstractContraptionEntity p : tree(root)) {
 			OrdinanceTelNestControl ctrl = p instanceof ControlledContraptionEntity ? TEL.get(p) : null;
-			if (ctrl == null || ctrl.linear() || ctrl.cargo() || ctrl.yawAxis() != yaw) {
+			if (ctrl == null || ctrl.yawAxis() != yaw) {
 				continue;
 			}
 			int level = levelOf(p);
@@ -1750,7 +1652,7 @@ public final class OrdinanceTelNestOps {
 			return false;
 		}
 		try {
-			if (structural(hub.kind)) {
+			if (hub.kind == OrdinanceTelNestHub.KIND_TEL) {
 				spawnTel(tel, parent, hub, world, level);
 			} else {
 				spawnCbc(tel, parent, hub, world);
@@ -2239,14 +2141,7 @@ public final class OrdinanceTelNestOps {
 		if (local == null) {
 			return null;
 		}
-		Vec3 inHost = VecHelper.getCenterOf(local);
-		Direction travel = passenger instanceof ControlledContraptionEntity ? linearTravel(passenger) : null;
-		if (travel != null) {
-			// crane linear level: its seat slides along the drive's travel direction in the host's frame
-			inHost = inHost.add(Vec3.atLowerCornerOf(travel.getNormal())
-					.scale(((ControlledContraptionEntity) passenger).getAngle(partialTicks)));
-		}
-		Vec3 center = parent.toGlobalVector(inHost, partialTicks);
+		Vec3 center = parent.toGlobalVector(VecHelper.getCenterOf(local), partialTicks);
 		if (passenger instanceof ControlledContraptionEntity) {
 			return center.subtract(0.5, 0.5, 0.5);
 		}
@@ -2432,32 +2327,6 @@ public final class OrdinanceTelNestOps {
 		}
 	}
 
-	/** Hang a freshly built cargo level on {@code hook} of {@code host} (OrdinanceTelCargoOps). Server. */
-	static void adoptCargo(AbstractContraptionEntity host, ControlledContraptionEntity cargo, OrdinanceTelNestControl ctrl,
-			BlockPos hook, BlockPos hookWorld, Level world) {
-		TEL.put(cargo, ctrl);
-		bindNest(host.getContraption(), cargo, new OrdinanceTelNestHub(0, hookWorld, hook, Direction.DOWN, null));
-		followSeat(host, cargo);
-		world.addFreshEntity(cargo);
-		cargo.startRiding(host, true);
-		followSeat(host, cargo);
-	}
-
-	/** Put one level down: bake {@code r} into its blocks, place it at {@code anchor} at angle 0 (OrdinanceTelCargoOps). */
-	static void dropLevel(ControlledContraptionEntity n, int[] r, BlockPos anchor) {
-		FLATTENING.add(n);
-		try {
-			park(n, r, anchor);
-			n.disassemble();
-		} catch (Throwable t) {
-			warnOnce("release cargo", t);
-		} finally {
-			FLATTENING.remove(n);
-			TEL.remove(n);
-			SEAT.remove(n);
-		}
-	}
-
 	/** Structures whose subtree an outer disassembly is flattening (their own disassemble hook must not redo it). */
 	private static final Set<Entity> FLATTENING = java.util.Collections.newSetFromMap(new WeakHashMap<>());
 	private static final int[] IDENTITY = {1, 0, 0, 0, 1, 0, 0, 0, 1};
@@ -2523,10 +2392,6 @@ public final class OrdinanceTelNestOps {
 		if (ridingTel(n) && n.getVehicle() instanceof AbstractContraptionEntity host) {
 			place(host, rot, at);
 			BlockPos seat = seatOf(host, n);
-			Direction travel = n instanceof ControlledContraptionEntity lc ? linearTravel(lc) : null;
-			if (seat != null && travel != null) {
-				seat = seat.relative(travel, Math.round(((ControlledContraptionEntity) n).getAngle(1.0F)));
-			}
 			int[] hr = rot.get(host);
 			at.put(n, at.get(host).offset(apply(hr, seat == null ? BlockPos.ZERO : seat)));
 			rot.put(n, mul(hr, own));
@@ -2623,7 +2488,7 @@ public final class OrdinanceTelNestOps {
 		return out;
 	}
 
-	static int snap90(float deg) {
+	private static int snap90(float deg) {
 		int a = Math.round(deg / 90.0F) * 90;
 		a %= 360;
 		if (a < 0) {

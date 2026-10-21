@@ -18,8 +18,6 @@ public final class OrdinanceTelNestHub {
 	public static final int KIND_TEL = 1;
 	public static final int KIND_CBC_MOUNT = 2;
 	public static final int KIND_CBC_FIXED = 3;
-	/** Crane drive / hoist: the next level translates along the drive's travel direction instead of turning. */
-	public static final int KIND_LINEAR = 4;
 
 	public final int kind;
 	public final BlockPos worldPos;
@@ -39,6 +37,6 @@ public final class OrdinanceTelNestHub {
 	}
 
 	public boolean yawAxis() {
-		return kind != KIND_LINEAR && face != null && face.getAxis() == Direction.Axis.Y;
+		return face != null && face.getAxis() == Direction.Axis.Y;
 	}
 }
