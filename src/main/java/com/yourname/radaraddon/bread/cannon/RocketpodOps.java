@@ -250,7 +250,8 @@ public final class RocketpodOps {
 
 	/** 中型巢模型跟弹量走：有弹满挂、没弹空巢（只同步真实世界里的方块，组装件里的不动）。 */
 	public static void syncMediumModel(@Nullable BlockEntity be) {
-		if (be == null || !(be.getLevel() instanceof Level lv) || lv.isClientSide) {
+		Level lv = be == null ? null : be.getLevel();
+		if (lv == null || lv.isClientSide) {
 			return;
 		}
 		BlockPos pos = be.getBlockPos();
