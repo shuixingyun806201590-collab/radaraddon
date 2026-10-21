@@ -58,6 +58,7 @@
 
 - Owner：GPT；隔离目录 D:/5-tor-reference；分支 art/cranes-20261021；基线 302159df。
 - 当前只做三个独立部件：长 3 / 宽 1 / 高 1 的可正倒装轨道、滑索小车、独立电机。以 `art/cranes/modules/` 为准，不要求接入旧整机和其它装饰件。
+- 后续配色修改：三个模块改为棕色外壳配灰色金属，标识条同步棕灰；原整机草稿配色保持原状。只更新贴图生成配色及预览，不改几何或挂接点。
 - 滑索暂按轨道吊挂小车解释。美术名 crane_track_3 / crane_slider / crane_motor，不擅自变更已有注册 ID。
 - BBmodel / Java JSON / 16px PNG 与挂接约定均在新目录；只改 art/cranes 和本卡，不改游戏源码、不打包部署。
 - 最新单件预览：http://127.0.0.1:8783/modules/preview/ 。安装方向展示不等于游戏放置功能已接入。

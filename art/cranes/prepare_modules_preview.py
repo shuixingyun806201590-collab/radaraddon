@@ -6,10 +6,12 @@ css=old.split('<style>',1)[1].split('</style>',1)[0]
 start=old.split("import * as T",1)[1].split('let pieces=',1)[0]
 start='import * as T'+start
 start=start.replace("'./vendor/","'../../preview/vendor/")
+start=start.replace('models.json?rev=1','models.json?rev=brown-gray-2')
+start=start.replace("+'.png'","+'.png?rev=brown-gray-2'")
 merge=old.split('function mergeParts()',1)[1].split('function select(',1)[0]
 view=old.split('function view(name)',1)[1].split("document.querySelector('#select').onchange",1)[0]
 html='''<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>起重模块 · 三个独立方块</title><style>'''+css+'''</style>
-<aside><small>RADARADDON / MODULAR LIFT</small><h1>三个独立部件</h1><p>轨道 · 滑索小车 · 电机<br>16px 像素贴图 / 黄色工业机械</p>
+<aside><small>RADARADDON / MODULAR LIFT</small><h1>三个独立部件</h1><p>轨道 · 滑索小车 · 电机<br>16px 像素贴图 / 棕色外壳 · 灰色金属</p>
 <label>查看单件</label><select id="select"><option value="crane_track_3">轨道 · 长 3 × 宽 1 × 高 1</option><option value="crane_slider">滑索 · 吊挂小车</option><option value="crane_motor">电机 · 独立驱动</option></select>
 <div class="row"><button data-view="hero">整体</button><button data-view="front">正面</button><button data-view="back">背面</button></div><div class="row"><button data-view="top">上方</button><button data-view="bottom">下方</button></div>
 <label><input id="inverted" type="checkbox"> 翻转安装方向</label>

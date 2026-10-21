@@ -12,7 +12,7 @@
 
 - `blockbench/`：Java Block 格式 BBmodel。
 - `assets/radaraddon/models/block/`：Java JSON。
-- `assets/radaraddon/textures/block/`：16px 原绘不透明贴图，沿用本项目吊机配色。
+- `assets/radaraddon/textures/block/`：16px 原绘不透明贴图，按用户最新要求使用棕色外壳、中性灰金属和棕灰标识条。
 - `mount_contract.json`：尺寸、接口和正倒安装旋转。
 - [单件预览](http://127.0.0.1:8783/modules/preview/)：只展示三个部件，可翻转与查看多角度。
 
