@@ -2,16 +2,17 @@
 e=[]
 # One block, two parallel I beams joined by two timber sleepers.
 for z in (1,11):
-    C(e,(0,0,z),(16,4,z+4),'wood',name='timber_sleeper')
+    C(e,(0,0,z),(16,2,z+4),'wood',name='timber_sleeper')
     for x in (.5,6,9,14.5):
-        C(e,(x,4.02,z+.7),(x+.9,4.55,z+1.6),'dark',name='rail_clamp_bolt')
+        C(e,(x,2.02,z+.7),(x+.9,2.45,z+1.6),'dark',name='rail_clamp_bolt')
 for x in (3,13):
-    C(e,(x-2.5,4,0),(x+2.5,6,16),'steel',name='i_beam_lower_flange')
-    C(e,(x-.7,6,0),(x+.7,14,16),'dark',name='i_beam_web')
-    C(e,(x-2.5,14,0),(x+2.5,16,16),'steel',name='i_beam_running_head')
+    C(e,(x-1.75,2,0),(x+1.75,2.8,16),'steel',name='i_beam_lower_flange')
+    C(e,(x-.45,2.8,0),(x+.45,5.2,16),'dark',name='i_beam_web')
+    C(e,(x-1.75,5.2,0),(x+1.75,6,16),'steel',name='i_beam_running_head')
 save('crane_track_1',e,body='crane_brown',contract={'dimensions_blocks_xyz':[1,1,1],
     'length_axis':'Z','mounting_face':'DOWN','travel_axis':'Z bidirectional',
-    'rail_centers_x_px':[3,13],'running_surface_y_px':16,
+    'rail_centers_x_px':[3,13],'running_surface_y_px':6,'visible_height_px':6,
+    'size_note':'One block placement footprint; visible timber + rail height is only 6/16 block.',
     'rotations':{'floor':{'x':0,'y':[0,90,180,270]},'ceiling':{'x':180,'y':[0,90,180,270]}},
     'placement_note':'Single block dual I beams with timber sleepers; invert around block center.'})
 
@@ -19,7 +20,7 @@ e=[]
 # Rail bogie: upper central block is the anchor. Wheel layer below it.
 for z in (-16,0,16):
     C(e,(0,0,z),(16,4,z+16),'body',name='main_box_frame')
-    for x in (.3,14):C(e,(x,-3,z),(x+1.7,0,z+16),'dark',name='underframe_side')
+    for x in (.3,14):C(e,(x,-1.5,z),(x+1.7,0,z+16),'dark',name='underframe_side')
     C(e,(1,4,z),(15,5,z+16),'steel',name='frame_top_plate')
 for z in (-16,30):C(e,(0,1,z),(16,5,z+2),'dark',name='end_crossmember')
 C(e,(3,5,0),(13,8,16),'body',name='center_bolster')
@@ -32,24 +33,26 @@ def wheel(x0,x1,cy,cz,r,texture,name):
     bands=[(-1,-.83,.5),(-.83,-.5,.83),(-.5,.5,1),(.5,.83,.83),(.83,1,.5)]
     for a,b,w in bands:C(e,(x0,cy+a*r,cz-w*r),(x1,cy+b*r,cz+w*r),texture,name=name)
 for z in (-8,24):
-    C(e,(2,-10.9,z-.9),(14,-9.1,z+.9),'steel',name='wheelset_axle')
+    C(e,(2,-6.7,z-.7),(14,-5.3,z+.7),'steel',name='wheelset_axle')
     for x0,x1,face in ((.5,4.8,.25),(11.2,15.5,15.5)):
-        wheel(x0,x1,-10,z,6,'steel','steel_rail_wheel')
-        wheel(face,face+.25,-10,z,4.3,'dark','recessed_wheel_face')
-        wheel(face-.1,face+.35,-10,z,1.8,'steel','wheel_hub')
+        wheel(x0,x1,-6,z,4,'steel','steel_rail_wheel')
+        wheel(face,face+.25,-6,z,2.8,'dark','recessed_wheel_face')
+        wheel(face-.1,face+.35,-6,z,1.25,'steel','wheel_hub')
     for x in (0,13.5):
-        C(e,(x,-10,z-2),(x+2.5,-3,z+2),'body',name='axlebox_hanger')
-        C(e,(x,-11.6,z-1.6),(x+2.5,-8.4,z+1.6),'dark',name='bearing_cap')
-        for y in (-3,-1.9,-.8):C(e,(x,y,z-5),(x+2.5,y+.6,z+5),'steel',name='leaf_spring')
+        C(e,(x,-6,z-1.5),(x+2.5,-1.5,z+1.5),'body',name='axlebox_hanger')
+        C(e,(x,-7.2,z-1.2),(x+2.5,-4.8,z+1.2),'dark',name='bearing_cap')
+        for y in (-1.5,-.8,-.1):C(e,(x,y,z-4),(x+2.5,y+.4,z+4),'steel',name='leaf_spring')
 save('crane_bogie',e,contract={'role':'gantry travelling rail bogie',
-    'dimensions_blocks_xyz':[1,2,3],'dimensions_user_width_length_height':[1,3,2],
-    'visual_envelope_px':[[0,-16,-16],[16,16,32]],
+    'dimensions_blocks_xyz':[1,1.625,3],'dimensions_user_width_length_height':[1,3,1.625],
+    'visual_envelope_px':[[0,-10,-16],[16,16,32]],
+    'assembled_with_track_envelope_px':[[0,-16,-16],[16,16,32]],
+    'assembled_dimensions_blocks_xyz':[1,2,3],
     'anchor_block_px':[[0,0,0],[16,16,16]],'anchor_description':'upper layer, middle block along length',
     'collision_box_px':[[0,0,-16],[16,16,32]],'collision_dimensions_blocks_xyz':[1,1,3],
     'collision_note':'Upper layer only; lower wheel layer is visual. Integration must implement this box.',
-    'rail_anchor_offset_blocks':[0,-2,0],'rail_segment_z_offsets_blocks':[-1,0,1],
-    'wheel_centers_px':[[3,-10,-8],[13,-10,-8],[3,-10,24],[13,-10,24]],
-    'wheel_contact_y_px':-16,'gantry_attachment_px':[8,16,8],
+    'rail_anchor_offset_blocks':[0,-1,0],'rail_segment_z_offsets_blocks':[-1,0,1],
+    'wheel_centers_px':[[3,-6,-8],[13,-6,-8],[3,-6,24],[13,-6,24]],
+    'wheel_contact_y_px':-10,'gantry_attachment_px':[8,16,8],
     'travel_axis':'Z','rotations':{'x':[0,180],'y':[0,90,180,270]}})
 
 e=[]
@@ -98,14 +101,14 @@ assert not errors,errors
 hits=[]
 for zoff in (-16,0,16):
     for rail in all_models['crane_track_1']['elements']:
-        offset=[0,-32,zoff]
+        offset=[0,-16,zoff]
         lo=[rail['from'][i]+offset[i] for i in range(3)]
         hi=[rail['to'][i]+offset[i] for i in range(3)]
         for bogie in all_models['crane_bogie']['elements']:
             overlap=[min(hi[i],bogie['to'][i])-max(lo[i],bogie['from'][i]) for i in range(3)]
             if all(v>.01 for v in overlap):hits.append([rail['name'],bogie['name'],overlap])
 (R/'preview/assembly-check.json').write_text(json.dumps({
-    'rail_offsets_px':[[0,-32,-16],[0,-32,0],[0,-32,16]],
+    'rail_offsets_px':[[0,-16,-16],[0,-16,0],[0,-16,16]],
     'solid_intersections':hits,'anchor_block':'upper middle',
     'collision_box_px':contracts['crane_bogie']['native_orientation']['collision_box_px'],
     'inversion':'Apply same rigid transform to both parts; clearance is preserved.',

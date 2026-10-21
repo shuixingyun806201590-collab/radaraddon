@@ -6,13 +6,13 @@ css=old.split('<style>',1)[1].split('</style>',1)[0]
 start=old.split("import * as T",1)[1].split('let pieces=',1)[0]
 start='import * as T'+start
 start=start.replace("'./vendor/","'../../preview/vendor/")
-start=start.replace('models.json?rev=1','models.json?rev=rail-bogie-3')
-start=start.replace("+'.png'","+'.png?rev=rail-bogie-3'")
+start=start.replace('models.json?rev=1','models.json?rev=thin-rail-4')
+start=start.replace("+'.png'","+'.png?rev=thin-rail-4'")
 merge=old.split('function mergeParts()',1)[1].split('function select(',1)[0]
 view=old.split('function view(name)',1)[1].split("document.querySelector('#select').onchange",1)[0]
 html='''<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>起重模块 · 三个独立方块</title><style>'''+css+'''</style>
 <aside><small>RADARADDON / MODULAR LIFT</small><h1>三个独立部件</h1><p>双钢轨 · 走行轮组 · 电机<br>16px 像素贴图 / 棕色外壳 · 灰色金属</p>
-<label>查看单件</label><select id="select"><option value="crane_track_1">轨道 · 双工字钢＋木梁 · 1 格</option><option value="crane_bogie">走行轮组 · 宽 1 × 长 3 × 高 2</option><option value="crane_motor">电机 · 独立驱动</option></select>
+<label>查看单件</label><select id="select"><option value="crane_track_1">轨道 · 双工字钢＋木梁 · 1 格</option><option value="crane_bogie">走行轮组 · 配轨后总高 2 格</option><option value="crane_motor">电机 · 独立驱动</option></select>
 <div class="row"><button data-view="hero">整体</button><button data-view="front">正面</button><button data-view="back">背面</button></div><div class="row"><button data-view="top">上方</button><button data-view="bottom">下方</button></div>
 <label><input id="inverted" type="checkbox"> 翻转安装方向</label>
 <label><input id="bounds" type="checkbox"> 显示中心块与碰撞范围</label><label><input id="fitrail" type="checkbox"> 查看轮组与轨道配合</label><label><input id="rotate" type="checkbox"> 缓慢旋转</label><p id="desc"></p><p id="count"></p><p>拖动旋转 · 滚轮缩放<br>细节为模型自身的钢梁、滚轮和接口。</p></aside>
@@ -20,12 +20,12 @@ html='''<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>起重模
 <script type="importmap">{"imports":{"three":"../../preview/vendor/three.module.js"}}</script><script type="module">'''+start+'''
 let current,bounds,selected='crane_track_1',pieces=[];
 function mergeParts()'''+merge+'''
-const descriptions={crane_track_1:'一个方块内的两根平行工字钢，配棕色木枕梁；可连续铺设、正装或倒装。',crane_bogie:'火车轮式走行架，外观宽 1 × 长 3 × 高 2。中心块位于上层中间；青色框为上层 1 × 3 × 1 碰撞范围，金色框为中心块。下层轮组仅作为外观。',crane_motor:'独立齿轮电机：散热筋、接线盒、风罩和前方输出轴。通过输出接口连接后续驱动系统。'};
+const descriptions={crane_track_1:'两根薄型工字钢配木枕梁，占地一格，实物仅 6/16 格高；支持连续铺设和倒装。',crane_bogie:'轮组与轨道共用下层空间，组合总尺寸宽 1 × 高 2 × 长 3。中心块位于上层中间；青色框为上层 1 × 3 × 1 碰撞范围，金色框为中心块。下层轮组仅作为外观。',crane_motor:'独立齿轮电机：散热筋、接线盒、风罩和前方输出轴。通过输出接口连接后续驱动系统。'};
 function select(id){
  if(!data[id])id='crane_track_1';
  if(current){scene.remove(current);current.traverse(n=>n.geometry?.dispose())}
  selected=id;const part=new T.Group();part.add(block(id));
- if(id==='crane_bogie' && document.querySelector('#fitrail').checked){for(const z of [-1,0,1]){const rail=block('crane_track_1');rail.position.set(0,-2,z);part.add(rail)}}
+ if(id==='crane_bogie' && document.querySelector('#fitrail').checked){for(const z of [-1,0,1]){const rail=block('crane_track_1');rail.position.set(0,-1,z);part.add(rail)}}
  if(document.querySelector('#inverted').checked)part.rotation.x=Math.PI;
  pieces=[part];current=mergeParts();const bb=new T.Box3().setFromObject(current);current.position.y=-bb.min.y+.05;scene.add(current);
  bounds=new T.Box3().setFromObject(current);const c=bounds.getCenter(new T.Vector3()),s=bounds.getSize(new T.Vector3()),span=Math.max(s.x,s.y,s.z),extent=span*.8+1;

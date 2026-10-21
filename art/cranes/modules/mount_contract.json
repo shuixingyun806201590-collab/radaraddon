@@ -22,7 +22,9 @@
         3,
         13
       ],
-      "running_surface_y_px": 16,
+      "running_surface_y_px": 6,
+      "visible_height_px": 6,
+      "size_note": "One block placement footprint; visible timber + rail height is only 6/16 block.",
       "rotations": {
         "floor": {
           "x": 0,
@@ -53,7 +55,7 @@
       ],
       [
         15.998,
-        15.995,
+        5.995,
         15.9955
       ]
     ]
@@ -72,15 +74,27 @@
       "role": "gantry travelling rail bogie",
       "dimensions_blocks_xyz": [
         1,
-        2,
+        1.625,
         3
       ],
       "dimensions_user_width_length_height": [
         1,
         3,
-        2
+        1.625
       ],
       "visual_envelope_px": [
+        [
+          0,
+          -10,
+          -16
+        ],
+        [
+          16,
+          16,
+          32
+        ]
+      ],
+      "assembled_with_track_envelope_px": [
         [
           0,
           -16,
@@ -91,6 +105,11 @@
           16,
           32
         ]
+      ],
+      "assembled_dimensions_blocks_xyz": [
+        1,
+        2,
+        3
       ],
       "anchor_block_px": [
         [
@@ -125,7 +144,7 @@
       "collision_note": "Upper layer only; lower wheel layer is visual. Integration must implement this box.",
       "rail_anchor_offset_blocks": [
         0,
-        -2,
+        -1,
         0
       ],
       "rail_segment_z_offsets_blocks": [
@@ -136,26 +155,26 @@
       "wheel_centers_px": [
         [
           3,
-          -10,
+          -6,
           -8
         ],
         [
           13,
-          -10,
+          -6,
           -8
         ],
         [
           3,
-          -10,
+          -6,
           24
         ],
         [
           13,
-          -10,
+          -6,
           24
         ]
       ],
-      "wheel_contact_y_px": -16,
+      "wheel_contact_y_px": -10,
       "gantry_attachment_px": [
         8,
         16,
@@ -178,7 +197,7 @@
     "geometry_bounds_px": [
       [
         0.002,
-        -15.9925,
+        -9.9925,
         -15.998
       ],
       [
