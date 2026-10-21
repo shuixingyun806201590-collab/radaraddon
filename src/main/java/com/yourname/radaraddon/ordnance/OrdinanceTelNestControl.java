@@ -5,8 +5,10 @@ import com.simibubi.create.content.contraptions.ControlledContraptionEntity;
 import com.simibubi.create.content.contraptions.IControlContraption;
 import com.simibubi.create.foundation.utility.AngleHelper;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.Mth;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * 被一级转台吃进去的二级 {@code ordinance_tel} 伺服。不是方块实体。
@@ -15,8 +17,13 @@ public final class OrdinanceTelNestControl implements IControlContraption {
 
 	static final String NBT_DRIVEN = "TelNestDriven";
 
+	/** Crane linear level: default travel 0..LINEAR_MAX blocks at LINEAR_SLEW blocks/s ("angle" is the offset). */
+	public static final float LINEAR_MAX = 24.0F, LINEAR_SLEW = 2.0F;
+
 	private final BlockPos controllerPos;
 	private final boolean yawAxis;
+	@Nullable
+	private final Direction travel;
 	private float target;
 	private float angle;
 	private float slew = OrdinanceTelBlockEntity.DEFAULT_SLEW_DPS;
@@ -26,8 +33,19 @@ public final class OrdinanceTelNestControl implements IControlContraption {
 	private ControlledContraptionEntity entity;
 
 	public OrdinanceTelNestControl(BlockPos controllerPos, boolean yawAxis, CompoundTag nbt) {
+		this(controllerPos, yawAxis, nbt, null);
+	}
+
+	/** {@code travel} non-null: a crane linear level (offset along travel, in blocks, instead of an angle). */
+	public OrdinanceTelNestControl(BlockPos controllerPos, boolean yawAxis, CompoundTag nbt, @Nullable Direction travel) {
 		this.controllerPos = controllerPos == null ? BlockPos.ZERO : controllerPos.immutable();
-		this.yawAxis = yawAxis;
+		this.travel = travel;
+		this.yawAxis = travel == null && yawAxis;
+		if (travel != null) {
+			min = 0.0F;
+			max = LINEAR_MAX;
+			slew = LINEAR_SLEW;
+		}
 		if (nbt != null) {
 			if (nbt.contains("TelSlew")) {
 				slew = Mth.clamp(nbt.getFloat("TelSlew"), OrdinanceTelBlockEntity.MIN_SLEW_DPS,
@@ -86,6 +104,15 @@ public final class OrdinanceTelNestControl implements IControlContraption {
 
 	public boolean yawAxis() {
 		return yawAxis;
+	}
+
+	@Nullable
+	public Direction travel() {
+		return travel;
+	}
+
+	public boolean linear() {
+		return travel != null;
 	}
 
 	public float angle() {

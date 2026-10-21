@@ -76,10 +76,10 @@ for _ in range(300):
 check(ok, "sphere bounds hold every block of the child under any parent∘child rotation")
 
 # 3. gunner seat
-check('PROTOCOL = "5"' in ext and "TelGunnerActionPacket::handle" in ext and ext.split("TelGunnerActionPacket::handle")[1][:120].count("PLAY_TO_SERVER") == 1,
-      "ext channel protocol 5, gunner packet is C2S")
+check(int(ext.split('PROTOCOL = "')[1].split('"')[0]) >= 5 and "TelGunnerActionPacket::handle" in ext and ext.split("TelGunnerActionPacket::handle")[1][:120].count("PLAY_TO_SERVER") == 1,
+      "ext channel protocol >= 5, gunner packet is C2S")
 pkt = rd("network/TelGunnerActionPacket.java")
-check("BlockPos" not in pkt and "OrdinanceTelGunner.action(sender, pkt.action)" in pkt, "packet carries no position: the server only trusts the sender's vehicle")
+check("BlockPos" not in pkt and "OrdinanceTelGunner.action(sender, pkt.action, pkt.arg)" in pkt, "packet carries no position: the server only trusts the sender's vehicle")
 check("OrdinanceTelGunner.tick(this);" in be, "aim applied from the TEL server tick")
 act = gun.split("public static void action(ServerPlayer p, int action) {")[1]
 check("root(p.getVehicle())" in act and "FIRE_GAP" in act and "tel.taov$fire(15, true);" in act, "fire: only from a seat on that turret, rate-limited, same fire path as the controller")

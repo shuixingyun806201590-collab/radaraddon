@@ -1,0 +1,30 @@
+{
+  "variants": {
+    "facing=down": {
+      "model": "radaraddon:block/crane_hoist"
+    },
+    "facing=up": {
+      "model": "radaraddon:block/crane_hoist",
+      "x": 180
+    },
+    "facing=north": {
+      "model": "radaraddon:block/crane_hoist",
+      "x": 90,
+      "y": 180
+    },
+    "facing=south": {
+      "model": "radaraddon:block/crane_hoist",
+      "x": 90
+    },
+    "facing=east": {
+      "model": "radaraddon:block/crane_hoist",
+      "x": 90,
+      "y": 270
+    },
+    "facing=west": {
+      "model": "radaraddon:block/crane_hoist",
+      "x": 90,
+      "y": 90
+    }
+  }
+}
