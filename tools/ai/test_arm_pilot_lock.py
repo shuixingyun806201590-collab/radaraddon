@@ -45,7 +45,7 @@ hmd = rd("client/hmd/AirborneHmdHud.java")
 mod = rd("RadarAddonMod.java")
 
 # 1. network: ext channel only, protocol bumped, directions set
-check('PROTOCOL = "4"' in ext, "ext channel protocol bumped to 4")
+check(int(ext.split('PROTOCOL = "')[1].split('"')[0]) >= 4, "ext channel protocol bumped to 4 (or later)")
 check("ArmSeekerActionPacket.class" in ext and "PLAY_TO_SERVER" in ext.split("ArmSeekerActionPacket.class")[1][:300], "action packet C2S")
 check("ArmSeekerHudPacket.class" in ext and "PLAY_TO_CLIENT" in ext.split("ArmSeekerHudPacket.class")[1][:300], "hud packet S2C")
 check("ArmSeeker" not in rd("network/RadarAddonNetwork.java"), "main channel (256 cap) untouched")

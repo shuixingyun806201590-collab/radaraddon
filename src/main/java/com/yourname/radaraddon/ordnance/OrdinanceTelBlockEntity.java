@@ -320,6 +320,7 @@ public class OrdinanceTelBlockEntity extends MechanicalBearingBlockEntity implem
 		super.tick();
 		OrdinanceTelNestOps.tick(this);
 		if (!level.isClientSide() && running) {
+			OrdinanceTelGunner.tick(this);
 			syncNest(level.getGameTime());
 		}
 		if (!level.isClientSide() && userAssemble) {
@@ -592,7 +593,20 @@ public class OrdinanceTelBlockEntity extends MechanicalBearingBlockEntity implem
 			return stack == null ? ItemStack.EMPTY : stack;
 		}
 		ItemStack left = ContraptionRackAccess.tryInsert(movedContraption, stack, simulate);
-		return left == null ? stack : left;
+		left = left == null ? stack : left;
+		// racks on the riding second-level structures are loaded too (fire already reaches them via fireRiders)
+		for (net.minecraft.world.entity.Entity p : movedContraption.getPassengers()) {
+			if (left.isEmpty()) {
+				break;
+			}
+			if (p instanceof com.simibubi.create.content.contraptions.AbstractContraptionEntity rider && rider.isAlive()) {
+				ItemStack r = ContraptionRackAccess.tryInsert(rider, left, simulate);
+				if (r != null) {
+					left = r;
+				}
+			}
+		}
+		return left;
 	}
 
 	@Override

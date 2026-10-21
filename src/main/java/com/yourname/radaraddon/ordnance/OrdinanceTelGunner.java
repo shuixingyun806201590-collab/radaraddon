@@ -1,0 +1,155 @@
+package com.yourname.radaraddon.ordnance;
+
+import com.simibubi.create.content.contraptions.AbstractContraptionEntity;
+import com.verr1.taov.blocks.cannon_control.player_cannon_control.PlayerCannonControllerBlockEntity;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Vector3d;
+
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.WeakHashMap;
+
+/**
+ * Gunner seat on a turret structure (user 10-21): a player on any Create seat of the TEL's own contraption or of a
+ * nested child (elevating mass on the turret) aims with their view - yaw turns the first level, pitch the second - and
+ * fires every weapon on both levels (taov$fire -> fireAllOn + fireRiders). Same commands as a linked TAOV cannon
+ * controller, so the turret behaves identically from outside and from on board. Bearing contraptions do not turn a
+ * seated player's view, so aiming with it never feeds back into the turret.
+ */
+public final class OrdinanceTelGunner {
+    private OrdinanceTelGunner() {}
+
+    public static final int FIRE = 0, TAKE = 1, RELEASE = 2;
+    /** Re-command only past this change, at most every AIM_GAP ticks (each command sends the TEL packet). */
+    static final float AIM_STEP_DEG = 0.25F;
+    static final long AIM_GAP = 2L, FIRE_GAP = 4L;
+
+    /** Players who let go of the turret (server; seated again -> TAKE clears it). */
+    private static final Set<UUID> RELEASED = new HashSet<>();
+    private static final Map<UUID, Long> LAST_FIRE = new java.util.HashMap<>();
+    /** Per TEL: last commanded yaw, pitch and the tick it was sent. */
+    private static final WeakHashMap<OrdinanceTelBlockEntity, double[]> LAST_AIM = new WeakHashMap<>();
+
+    /** The TEL's own contraption for a player's vehicle: the TEL itself, or the TEL a nested child rides. Both sides. */
+    @Nullable
+    public static AbstractContraptionEntity root(@Nullable Entity vehicle) {
+        if (!(vehicle instanceof AbstractContraptionEntity ace) || ace.getContraption() == null) {
+            return null;
+        }
+        if (ace.getContraption() instanceof OrdinanceTelContraption) {
+            return ace;
+        }
+        if (ace.getVehicle() instanceof AbstractContraptionEntity up && up.getContraption() instanceof OrdinanceTelContraption
+                && OrdinanceTelNestOps.ridingTel(ace)) {
+            return up;
+        }
+        return null;
+    }
+
+    public static boolean seated(Player p) {
+        return p != null && root(p.getVehicle()) != null;
+    }
+
+    /** Server, from the TEL tick: the first seated player who has not released it aims the turret. */
+    public static void tick(OrdinanceTelBlockEntity tel) {
+        AbstractContraptionEntity parent = tel == null ? null : tel.moved();
+        if (parent == null || !parent.isAlive() || tel.getLevel() == null) {
+            return;
+        }
+        ServerPlayer gunner = gunner(parent);
+        if (gunner == null) {
+            return;
+        }
+        long now = tel.getLevel().getGameTime();
+        double[] last = LAST_AIM.computeIfAbsent(tel, t -> new double[] {Double.NaN, Double.NaN, Double.NaN});
+        if (!Double.isNaN(last[2]) && now - last[2] < AIM_GAP) {
+            return;
+        }
+        double[] aim = aim(tel, gunner.getLookAngle());
+        float yaw = (float) aim[0], pitch = (float) aim[1];
+        if (!Double.isNaN(last[0]) && Math.abs(net.minecraft.util.Mth.wrapDegrees(yaw - (float) last[0])) < AIM_STEP_DEG
+                && Math.abs(pitch - last[1]) < AIM_STEP_DEG) {
+            return;
+        }
+        last[0] = yaw;
+        last[1] = pitch;
+        last[2] = now;
+        tel.taov$setYaw(yaw);
+        tel.taov$setPitch(pitch);
+    }
+
+    @Nullable
+    private static ServerPlayer gunner(AbstractContraptionEntity parent) {
+        for (Entity p : parent.getPassengers()) {
+            if (p instanceof ServerPlayer sp && !RELEASED.contains(sp.getUUID())) {
+                return sp;
+            }
+        }
+        for (Entity child : parent.getPassengers()) {
+            if (!(child instanceof AbstractContraptionEntity)) {
+                continue;
+            }
+            for (Entity p : child.getPassengers()) {
+                if (p instanceof ServerPlayer sp && !RELEASED.contains(sp.getUUID())) {
+                    return sp;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * World look -> TAOV yaw/pitch in the TEL's own frame (ship frame when the TEL is on a VS ship), with the same
+     * conversion the linked cannon controllers use (FcrAaSlewBridgeInner), so all control paths agree.
+     */
+    static double[] aim(OrdinanceTelBlockEntity tel, Vec3 look) {
+        Vec3 dir = look;
+        Object ship = VsPhysics.shipAt(tel.getLevel(), tel.getBlockPos());
+        if (ship != null) {
+            Vec3 local = VsPhysics.directionToLocal(ship, look, false);
+            if (local != null) {
+                dir = local;
+            }
+        }
+        Vector3d v = new Vector3d(dir.x, dir.y, dir.z);
+        return new double[] {PlayerCannonControllerBlockEntity.yawDeg(v), PlayerCannonControllerBlockEntity.pitchDeg(v)};
+    }
+
+    /** C2S action from a seated player (TelGunnerActionPacket). */
+    public static void action(ServerPlayer p, int action) {
+        if (p == null) {
+            return;
+        }
+        if (action == RELEASE) {
+            RELEASED.add(p.getUUID());
+            return;
+        }
+        if (action == TAKE) {
+            RELEASED.remove(p.getUUID());
+            return;
+        }
+        if (action != FIRE || RELEASED.contains(p.getUUID())) {
+            return;
+        }
+        AbstractContraptionEntity root = root(p.getVehicle());
+        OrdinanceTelBlockEntity tel = root == null ? null : OrdinanceTelNestOps.primaryOf(root);
+        if (tel == null || !tel.taov$isAssembled()) {
+            return;
+        }
+        long now = p.level().getGameTime();
+        Long last = LAST_FIRE.get(p.getUUID());
+        if (last != null && now - last < FIRE_GAP && now >= last) {
+            return;
+        }
+        LAST_FIRE.put(p.getUUID(), now);
+        tel.taov$fire(15, true);
+        tel.taov$fire(0, true);
+    }
+}

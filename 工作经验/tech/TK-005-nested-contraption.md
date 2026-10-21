@@ -27,6 +27,20 @@
 | 存档 | 子实体 NBT：`TelNestSeat` + `TelNestServo`（TelTarget/TelSlew/TelMin/TelMax/TelNestDriven）；读档先进 `RESTORED`，建控制器时取用 |
 | 拆装 | 一级拆时 `disassembleRiders`：子结构位置按父 StructureTransform；同轴角度相加；异轴把父的 90° 转向烤进子方块，并把子轴改成 Rp·轴（带符号） |
 
+## 交互层（10-21 第二轮：让结构用起来像瓦尔基里船）
+
+| 能力 | 实现 | 说明 |
+|---|---|---|
+| 炮手座 | `OrdinanceTelGunner` + `TelGunnerClient` + 扩展通道 `TelGunnerActionPacket`（协议 5） | 坐在一级结构或二级子结构的任意机械动力座椅上：视线瞄准（方位→一级、俯仰→二级），按住左键开火（两级武器都打），O 释放/接管。服务端只认发送者当前骑乘的结构，包里没有坐标；开火限速 4 tick。瞄准换算与 TAOV 控制器相同（`yawDeg/pitchDeg`，船上转船体坐标），所以外部控制器、炮手座、CC 结果一致 |
+| 梯子 / 藤蔓 / 脚手架 | `ContraptionClimb` + `MixinLivingEntityContraptionClimb`（`onClimbable`/`m_6147_`）+ 客户端 `MixinLocalPlayerContraptionLadder`（`move`/`m_6478_`） | 所有机械动力结构通用。机械动力的碰撞不设 `horizontalCollision`，所以在客户端推着前进时补上，走向梯子即可上爬；空格同样能爬 |
+| 二级结构包围盒 | `sphereBounds`（每 tick 对子结构，两端） | 子结构只按自身轴扩包围盒，父结构一转，方块就出盒，导致点击射线、实体碰撞、渲染剔除全部漏掉。改成绕旋转中心的球；包围盒随结构存档，读档后不再重复放大 |
+| 手持弹药装填挂架 | `ContraptionRackAccess.clickInsert` + `MixinContraptionRackInteract` | 我们的挂架在结构里没有交互，机械动力不处理的右键由这里接手。只认挂架类方块；客户端返回 true，机械动力才会发交互包 |
+| 转台装填 | `taov$reloadCannon` | 弹匣 / 控制器装填会继续装进骑乘的二级结构（开火本来就经 `fireRiders` 打到二级） |
+| 站在子结构上被带着走 | 机械动力原生 `getContactPointMotion` | 它走 `toLocalVector/toGlobalVector(partialTicks)`，嵌套 mixin 已经包含父结构转动，不需要额外代码（实机待验） |
+| 座椅视角 | 机械动力原生 | 轴承结构不转坐着的玩家的视角（`alignPassenger` 只给列车用），所以视线瞄准不会形成反馈 |
+
+做不到（结构限制）：结构上的红石运行、任意方块实体 tick、其他模组方块的界面。这些只能逐个方块写适配。
+
 ## 根因（本轮修掉的）
 
 1. 只同步一个俯仰值（`TelNestTarget/Angle`），客户端 tick 只伺服 `!yawAxis()` 的子结构 → 方位子转台在客户端永远不动（服务端在转，碰撞/交互错位）。
@@ -48,6 +62,9 @@
 - 嵌套深度 2：只有一级是真 BE、会 tick；三级结构不会被驱动。要做更深的层级，先把 tick 源改成递归遍历乘客。
 - 拆装只按 90° 取整（Create StructureTransform 规则），异轴必须同时改子轴和角度符号。
 - 失败要 `warnOnce` 留日志，不得空 catch。
+- 炮手包只能由服务端从发送者的骑乘关系解析出转台，不得在包里带坐标让服务端信任；释放的玩家不能瞄准也不能开火。
+- 新的结构类交互（新方块、新武器）优先挂在"机械动力没处理时"的回退点（`MixinContraptionRackInteract` 这类 RETURN 注入），不要覆盖机械动力已有的行为。
+- 炮手座和已连接的 TAOV 控制器同时驱动一个转台时，后写的赢；坐上去的人可以按 O 让出。
 
 ## 无效试法
 
@@ -56,6 +73,7 @@
 
 ## 回归保护
 
+- `tools/ai/test_tel_gunner.py`：交互层约定，以及球形包围盒在任意父∘子旋转下都能包住子结构的数值校验。
 - `tools/ai/test_tel_nest.py`：源码约定 + 旋转代数。全轴组合 360 例：M(子)·M(父) 都是 父∘子 的逆；旧的欧拉相加在“子轴排在父轴之后”的组合里全错；yawOffset 折算；异轴拆装 90° 情况全对。
 - 日志：`[tel-nest] <位置> failed`（每类只打一次）。
 

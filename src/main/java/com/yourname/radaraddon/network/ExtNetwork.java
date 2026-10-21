@@ -13,7 +13,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
  */
 public final class ExtNetwork {
 
-    private static final String PROTOCOL = "4"; // 3: IrSeekerHudPacket (IR-R2); 4: ArmSeekerAction/Hud (pilot ARM seeker lock)
+    private static final String PROTOCOL = "5"; // 3: IrSeekerHudPacket (IR-R2); 4: ArmSeekerAction/Hud (pilot ARM seeker lock); 5: TelGunnerAction
     public static String protocol() { return PROTOCOL; }
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("radaraddon", "ext"),
@@ -46,6 +46,9 @@ public final class ExtNetwork {
         CHANNEL.registerMessage(id++, ArmSeekerHudPacket.class,
                 ArmSeekerHudPacket::encode, ArmSeekerHudPacket::decode, ArmSeekerHudPacket::handle,
                 java.util.Optional.of(net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(id++, TelGunnerActionPacket.class,
+                TelGunnerActionPacket::encode, TelGunnerActionPacket::decode, TelGunnerActionPacket::handle,
+                java.util.Optional.of(net.minecraftforge.network.NetworkDirection.PLAY_TO_SERVER));
     }
 
     public static <T> void sendToClient(ServerPlayer player, T packet) {

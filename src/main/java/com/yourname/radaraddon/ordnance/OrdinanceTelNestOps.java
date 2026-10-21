@@ -92,6 +92,8 @@ public final class OrdinanceTelNestOps {
 	@Nullable
 	private static java.lang.reflect.Field crsMatrix;
 	private static boolean crsMatrixTried;
+	/** Child contraptions whose bounds were already widened to a sphere (never widen twice). */
+	private static final WeakHashMap<Contraption, Boolean> SPHERED = new WeakHashMap<>();
 	private static boolean checks;
 
 	private OrdinanceTelNestOps() {}
@@ -1152,6 +1154,38 @@ public final class OrdinanceTelNestOps {
 		return c;
 	}
 
+	/**
+	 * A child's bounds are widened by Create only around its own axis; once the parent turns, its blocks leave that box
+	 * and Create's click raytrace, entity collision and render culling (all keyed on the entity box) miss them. A sphere
+	 * around the rotation centre (local block 0 centre) holds under any parent∘child rotation.
+	 */
+	static void sphereBounds(AbstractContraptionEntity child) {
+		Contraption c = child == null ? null : child.getContraption();
+		if (c == null || c.bounds == null || SPHERED.containsKey(c)) {
+			return;
+		}
+		SPHERED.put(c, Boolean.TRUE);
+		AABB b = c.bounds;
+		// Create saves bounds with the contraption: a reloaded child already holds the cube - widening it again would grow
+		// it by √3 per reload.
+		double hx = b.maxX - 0.5;
+		if (Math.abs(b.minX + b.maxX - 1.0) < 1.0E-6 && Math.abs(b.minY + b.maxY - 1.0) < 1.0E-6
+				&& Math.abs(b.minZ + b.maxZ - 1.0) < 1.0E-6 && Math.abs(b.maxY - 0.5 - hx) < 1.0E-6
+				&& Math.abs(b.maxZ - 0.5 - hx) < 1.0E-6) {
+			return;
+		}
+		double r = 0.0;
+		for (double x : new double[] {b.minX, b.maxX}) {
+			for (double y : new double[] {b.minY, b.maxY}) {
+				for (double z : new double[] {b.minZ, b.maxZ}) {
+					r = Math.max(r, Math.sqrt((x - 0.5) * (x - 0.5) + (y - 0.5) * (y - 0.5) + (z - 0.5) * (z - 0.5)));
+				}
+			}
+		}
+		c.bounds = new AABB(0.5 - r, 0.5 - r, 0.5 - r, 0.5 + r, 0.5 + r, 0.5 + r);
+		child.setPos(child.getX(), child.getY(), child.getZ());
+	}
+
 	static void warnOnce(String where, Throwable t) {
 		if (WARNED.add(where)) {
 			LOG.warn("[tel-nest] {} failed: {}", where, t.toString(), t);
@@ -1174,6 +1208,7 @@ public final class OrdinanceTelNestOps {
 		boolean fresh = client && tel.takeNestSyncFresh();
 		for (Entity p : parent.getPassengers()) {
 			if (p instanceof ControlledContraptionEntity nested) {
+				sphereBounds(nested);
 				OrdinanceTelNestControl ctrl = controlFor(nested, tel.getBlockPos());
 				// Every child, any axis: the server servo is the authority; the client runs the same servo toward the
 				// synced target and only re-snaps on a fresh packet that disagrees by more than RESNAP_DEG.
@@ -1619,6 +1654,11 @@ public final class OrdinanceTelNestOps {
 			}
 		}
 		return false;
+	}
+
+	@Nullable
+	public static OrdinanceTelBlockEntity primaryOf(AbstractContraptionEntity parent) {
+		return findPrimary(parent);
 	}
 
 	@Nullable

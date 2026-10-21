@@ -181,6 +181,14 @@ public class KeyBindings {
             "key.categories.radaraddon"
     );
 
+    /** 坐在转台结构座椅上：接管 / 释放炮手（视线瞄准、左键开火） */
+    public static final KeyMapping TEL_GUNNER = new KeyMapping(
+            "key.radaraddon.tel_gunner",
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_O,
+            "key.categories.radaraddon"
+    );
+
     @SubscribeEvent
     public static void onRegisterKeyMappings(RegisterKeyMappingsEvent event) {
         event.register(HEADTRACK_LOCK);
@@ -204,6 +212,7 @@ public class KeyBindings {
         event.register(HUD_STORE_PREV);
         event.register(HUD_STORE_NEXT);
         event.register(HUD_CUE_LOCK);
+        event.register(TEL_GUNNER);
         event.register(WORLD_MAP);
         event.register(AI_ISLAND);
     }

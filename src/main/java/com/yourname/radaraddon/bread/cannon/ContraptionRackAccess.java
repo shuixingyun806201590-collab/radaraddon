@@ -254,6 +254,35 @@ public final class ContraptionRackAccess {
 	}
 
 	/**
+	 * Right click with a munition on a rack cell of a contraption (Create registers no interaction for our racks, so a
+	 * rack that is part of a turret / crane structure could not be loaded by hand). Client: true for a rack cell so
+	 * Create sends the interaction packet; server: inserts into that cell. Works on nested children (the clicked entity).
+	 */
+	public static boolean clickInsert(AbstractContraptionEntity ace, net.minecraft.world.entity.player.Player player,
+			BlockPos local, net.minecraft.world.InteractionHand hand) {
+		if (ace == null || player == null || local == null || hand == null) {
+			return false;
+		}
+		ItemStack held = player.getItemInHand(hand);
+		Contraption c = ace.getContraption();
+		if (held.isEmpty() || c == null || c.anchor == null) {
+			return false;
+		}
+		ContraptionRackHit hit = matchAce(ace, c.anchor.offset(local), true);
+		if (hit == null) {
+			return false;
+		}
+		if (player.level().isClientSide()) {
+			return true;
+		}
+		ItemStack left = insertCell(hit, held.copy(), false);
+		if (left != null && left.getCount() < held.getCount() && !player.getAbilities().instabuild) {
+			player.setItemInHand(hand, left);
+		}
+		return true;
+	}
+
+	/**
 	 * Insert one munition into the first matching pylon / AA cell on this contraption.
 	 * @return remainder, or {@code null} if this entity is not our rack/AA assembly
 	 */
