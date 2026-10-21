@@ -1,0 +1,53 @@
+newmtl body
+Kd 1 1 1
+Ka 0 0 0
+d 1
+map_Kd radaraddon:block/crane_bogie
+
+newmtl steel
+Kd 1 1 1
+Ka 0 0 0
+d 1
+map_Kd radaraddon:block/crane_steel
+
+newmtl dark
+Kd 1 1 1
+Ka 0 0 0
+d 1
+map_Kd radaraddon:block/crane_dark
+
+newmtl white
+Kd 1 1 1
+Ka 0 0 0
+d 1
+map_Kd radaraddon:block/crane_white
+
+newmtl glass
+Kd 1 1 1
+Ka 0 0 0
+d 1
+map_Kd radaraddon:block/crane_glass
+
+newmtl warning
+Kd 1 1 1
+Ka 0 0 0
+d 1
+map_Kd radaraddon:block/crane_warning
+
+newmtl concrete
+Kd 1 1 1
+Ka 0 0 0
+d 1
+map_Kd radaraddon:block/crane_concrete
+
+newmtl wood
+Kd 1 1 1
+Ka 0 0 0
+d 1
+map_Kd radaraddon:block/crane_wood
+
+newmtl cable
+Kd 1 1 1
+Ka 0 0 0
+d 1
+map_Kd radaraddon:block/crane_cable

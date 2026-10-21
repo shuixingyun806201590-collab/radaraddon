@@ -10,11 +10,11 @@
 
 ## 文件与预览
 
-- `blockbench/`：Java Block 格式 BBmodel。
-- `assets/radaraddon/models/block/`：Java JSON。
+- `blockbench/`：轨道与电机是 Java Block；走行轮组改为 **Free 格式**，两个梯形体为真实平面网格，每体 6 个四边形面，没有阶梯层。
+- `assets/radaraddon/models/block/`：轨道、电机仍为 Java JSON；轮组为 **Forge OBJ 加载 JSON + crane_bogie.obj + crane_bogie.mtl**，三件文件必须一同接入。不能再把轮组工程导出为仅方块元素的 Java 模型，否则会丢失斜面。
 - `assets/radaraddon/textures/block/`：16px 原绘不透明贴图，按用户最新要求使用棕色外壳、中性灰金属和棕灰标识条。
 - `mount_contract.json`：尺寸、接口和正倒安装旋转。
-- [单件预览](http://127.0.0.1:8783/modules/preview/?rev=six-wheel-trapezoid-5)：三个部件、多角度和翻转方向。轮组可勾选“显示中心块与碰撞范围”和“查看轮组与轨道配合”。
+- [单件预览](http://127.0.0.1:8783/modules/preview/?rev=flat-slope-6)：三个部件、多角度和翻转方向。轮组可勾选“显示中心块与碰撞范围”和“查看轮组与轨道配合”。
 
 从仓库根执行 `python art/cranes/build_modules.py` 重建资产，`python art/cranes/prepare_modules_preview.py` 重建页面；`python art/cranes/prepare_preview.py` 启动预览服务。
 
@@ -27,5 +27,7 @@
 本轮只做模型，不新增方块注册、碰撞、三格占地检测或驱动逻辑。安装状态、游戏碰撞及小车运动由接入方实现。没有编译或部署 jar，没有游戏实测。
 
 验证：正体积、六面 UV、贴图格式、Blockbench 实际导入/Java 重导和浏览器渲染。`preview/assembly-check.json` 检查约定安装位置上的部件几何间隙，不代表游戏碰撞实现。
+
+轮组本轮采用平面网格，不再执行 Java 元素重导检查；检查 Free 导入的网格顶点、面和 UV，并校验 OBJ 平面度与资源对应。`smooth_bogie.py` 使用同一套顶点生成预览、OBJ 和 Free 工程，避免只在预览里补斜面。加载字段依据 [Forge 1.20.x ObjLoader](https://github.com/MinecraftForge/MinecraftForge/blob/1.20.x/src/main/java/net/minecraftforge/client/model/obj/ObjLoader.java)；该资源尚未在游戏内验证。
 
 `preview/wheel-clearance-check.json` 单独检查支柱、轴承、弹簧和底架与车轮轮面/轮毂的体积相交；车轴进入轮毂属于正常机械连接，不列为穿模。轮子是静态像素轮廓，未实现游戏滚动动画。

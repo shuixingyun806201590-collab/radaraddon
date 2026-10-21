@@ -15,3 +15,5 @@ for old,new in {
 scope={'__file__':str(root/'modules/build.py'),'__name__':'__main__'}
 exec(compile(helpers,str(root/'build.py'),'exec'),scope)
 exec(compile((root/'modules_geometry.py').read_text(encoding='utf8'),str(root/'modules_geometry.py'),'exec'),scope)
+from smooth_bogie import export_smooth
+export_smooth(root/'modules')

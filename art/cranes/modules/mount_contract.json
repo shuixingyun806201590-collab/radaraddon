@@ -210,15 +210,17 @@
     "geometry_bounds_px": [
       [
         0.002,
-        -9.9885,
+        -9.99325,
         -15.998
       ],
       [
         15.998,
-        15.99,
-        31.9975
+        15.99475,
+        31.998
       ]
-    ]
+    ],
+    "asset_format": "Forge OBJ + MTL; BB Free mesh",
+    "integration_note": "Use JSON + OBJ + MTL together; do not export the BB project as Java cubes."
   },
   "crane_motor": {
     "origin_px": [

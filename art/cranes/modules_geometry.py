@@ -18,19 +18,14 @@ save('crane_track_1',e,body='crane_brown',contract={'dimensions_blocks_xyz':[1,1
 
 e=[]
 # Rail bogie: upper central block is the anchor. Wheel layer below it.
-# Pixel-stepped trapezoidal deck, wide at wheel side and tapered towards its top.
-for layer in range(4):
-    inset=layer*.5
-    for z in (-16,0,16):
-        C(e,(inset,layer,max(z,-16+inset)),(16-inset,layer+1,min(z+16,32-inset)),'body',name='tapered_main_frame')
+# Temporary bounds for the flat-surface exporter. These are never delivered:
+# smooth_bogie replaces them with exact six-face frusta in OBJ and BB Free.
+C(e,(0,0,-16),(16,4,32),'body',name='smooth_deck_placeholder')
 for z in (-16,0,16):
     for x in (.3,14):C(e,(x,-1.5,z),(x+1.7,0,z+16),'dark',name='underframe_side')
     C(e,(2,4,max(z,-14)),(14,5,min(z+16,30)),'steel',name='frame_top_plate')
 for z in (-16,30):C(e,(0,0,z),(16,.8,z+2),'dark',name='end_crossmember')
-# Taper the formerly rectangular upper mount as well, with a smaller cap.
-for layer in range(9):
-    inset=layer*.25
-    C(e,(2+inset,5+layer,inset),(14-inset,6+layer,16-inset),'body',name='trapezoid_mount')
+C(e,(2,5,0),(14,14,16),'body',name='smooth_mount_placeholder')
 C(e,(4,14,2),(12,16,14),'steel',name='gantry_mount_plate')
 for x in (4.6,10.5):
     for z in (2.7,12):C(e,(x,15.7,z),(x+.9,16,z+.9),'dark',name='mount_bolt')
@@ -50,14 +45,6 @@ for z in (-8,8,24):
         C(e,(x,-6,z-1.5),(x+1.6,0,z+1.5),'body',name='axlebox_hanger')
         C(e,(x,-7.2,z-1.2),(x+1.6,-4.8,z+1.2),'dark',name='bearing_cap')
         for y in (-1.5,-.8,-.1):C(e,(x,y,z-4),(x+1.6,y+.4,z+4),'steel',name='leaf_spring')
-# Continuous vertical UV across the tapered layers avoids a bright paint edge
-# on every narrow strip; small geometric steps preserve the pixel-art silhouette.
-for part in e:
-    if part['name'] in ('tapered_main_frame','trapezoid_mount'):
-        for face in ('north','south','east','west'):
-            part['faces'][face]['uv'][1]=2+(14-part['to'][1])*.7
-            part['faces'][face]['uv'][3]=2+(14-part['from'][1])*.7
-        part['faces']['up']['uv']=[1,3,15,13]
 save('crane_bogie',e,contract={'role':'gantry travelling rail bogie',
     'dimensions_blocks_xyz':[1,1.625,3],'dimensions_user_width_length_height':[1,3,1.625],
     'visual_envelope_px':[[0,-10,-16],[16,16,32]],

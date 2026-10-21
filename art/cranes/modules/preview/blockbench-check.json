@@ -1,9 +1,10 @@
 [
   {
     "name": "crane_bogie.bbmodel",
-    "format": "java_block",
-    "elements": 160,
-    "roundtripMismatch": false
+    "format": "free",
+    "elements": 141,
+    "meshes": 2,
+    "importMismatch": false
   },
   {
     "name": "crane_motor.bbmodel",

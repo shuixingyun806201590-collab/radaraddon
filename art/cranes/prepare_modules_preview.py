@@ -6,8 +6,15 @@ css=old.split('<style>',1)[1].split('</style>',1)[0]
 start=old.split("import * as T",1)[1].split('let pieces=',1)[0]
 start='import * as T'+start
 start=start.replace("'./vendor/","'../../preview/vendor/")
-start=start.replace('models.json?rev=1','models.json?rev=six-wheel-trapezoid-5')
-start=start.replace("+'.png'","+'.png?rev=six-wheel-trapezoid-5'")
+start=start.replace(" for(const[ref,gs]of Object.entries(batches))", """
+ for(const face of (spec.mesh_surfaces||[])){
+   const pos=[],uv=[];for(const i of [0,1,2,0,2,3]){pos.push(...face.vertices[i].map(v=>v/16-.5));uv.push(face.uv[i][0]/16,1-face.uv[i][1]/16)}
+   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.computeVertexNormals();
+   (batches[spec.textures[face.texture.slice(1)]]??=[]).push(g);
+ }
+ for(const[ref,gs]of Object.entries(batches))""")
+start=start.replace('models.json?rev=1','models.json?rev=flat-slope-6')
+start=start.replace("+'.png'","+'.png?rev=flat-slope-6'")
 merge=old.split('function mergeParts()',1)[1].split('function select(',1)[0]
 view=old.split('function view(name)',1)[1].split("document.querySelector('#select').onchange",1)[0]
 html='''<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>起重模块 · 三个独立方块</title><style>'''+css+'''</style>
@@ -32,7 +39,7 @@ function select(id){
  sun.position.copy(c).add(new T.Vector3(1,1.8,-1).normalize().multiplyScalar(8));sun.target.position.copy(c);sun.target.updateMatrixWorld(true);
  Object.assign(sun.shadow.camera,{left:-extent,right:extent,top:extent,bottom:-extent,near:.1,far:30});sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.006;
  document.querySelector('#select').value=id;document.querySelector('#tag').textContent=document.querySelector('#select').selectedOptions[0].textContent+(document.querySelector('#inverted').checked?' / 倒装':'');
- document.querySelector('#desc').textContent=descriptions[id];document.querySelector('#count').textContent=`${data[id].elements.length} 个方块元素 · 原绘不透明贴图`;
+ document.querySelector('#desc').textContent=descriptions[id];document.querySelector('#count').textContent=`${data[id].mesh_surfaces ? "六轮 · 连续平整斜面" : "原绘不透明贴图"} · 棕灰像素风格`;
  if(id==='crane_bogie' && document.querySelector('#bounds').checked){
    const overlay=new T.Group();
    for(const [sz,color]of [[[1,1,3],0x28cee3],[[1.015,1.015,1.015],0xffbf42]]){const edges=new T.EdgesGeometry(new T.BoxGeometry(...sz));const lines=new T.LineSegments(edges,new T.LineBasicMaterial({color,depthTest:false,transparent:true,opacity:.95}));lines.renderOrder=9;overlay.add(lines)}

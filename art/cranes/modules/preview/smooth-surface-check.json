@@ -1,0 +1,9 @@
+{
+  "sloped_parts": 2,
+  "planar_quad_faces": 12,
+  "step_elements": 0,
+  "obj_quad_faces": 846,
+  "editable_format": "free",
+  "game_model_loader": "forge:obj",
+  "game_verified": false
+}

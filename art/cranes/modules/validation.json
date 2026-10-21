@@ -1,8 +1,22 @@
 {
   "models": {
     "crane_track_1": 16,
-    "crane_bogie": 160,
+    "crane_bogie": 141,
     "crane_motor": 40
   },
-  "errors": []
+  "errors": [],
+  "formats": {
+    "crane_bogie": "forge:obj / BB Free",
+    "crane_track_1": "Java Block",
+    "crane_motor": "Java Block"
+  },
+  "smooth_surfaces": {
+    "sloped_parts": 2,
+    "planar_quad_faces": 12,
+    "step_elements": 0,
+    "obj_quad_faces": 846,
+    "editable_format": "free",
+    "game_model_loader": "forge:obj",
+    "game_verified": false
+  }
 }
