@@ -68,6 +68,13 @@ public class RadarAntennaBlockEntity extends MechanicalBearingBlockEntity {
     private float cmdHalf = 75.0f;
     private int cmdPri = -1;
     private long cmdGameTime = Long.MIN_VALUE;
+    /** Server: last pose packet and a deferred one (sends are throttled, never dropped; 10-21). */
+    private long lastPoseSend = Long.MIN_VALUE / 4;
+    private boolean posePending;
+    /** Fast heading changes (stare on a moving target) send at most every POSE_SEND_GAP ticks; a running dish resyncs every POSE_RESYNC. */
+    private static final long POSE_SEND_GAP = 4L, POSE_RESYNC = 40L;
+    /** Bearing degrees per tick never exceed this, whatever the heading-to-bearing ratio. */
+    private static final float MAX_BEARING_STEP = 20.0f;
     /** 火控盯视前的搜索/机载运动。脱锁后交还这个，不要一律转圈。 */
     private Drive resumeDrive = Drive.SPIN;
     private float resumeHeading;
@@ -584,12 +591,24 @@ public class RadarAntennaBlockEntity extends MechanicalBearingBlockEntity {
         return (float) ScanContext.normalizeAngle(Math.toDegrees(Math.atan2(to.z, to.x)));
     }
 
+    /**
+     * 10-21: the old guard returned for every shipyard position (|x|,|z| > 100 000), so a dish on a ship never synced its
+     * drive and the client spun open-loop. Now every position syncs; bursts are throttled to one packet per
+     * {@link #POSE_SEND_GAP} ticks and the last one is sent late instead of dropped.
+     */
     @Override
     public void sendData() {
-        if (worldPosition != null
-                && (Math.abs(worldPosition.getX()) > 100_000 || Math.abs(worldPosition.getZ()) > 100_000)) {
+        if (level == null || level.isClientSide) {
+            super.sendData();
             return;
         }
+        long gt = level.getGameTime();
+        if (gt - lastPoseSend < POSE_SEND_GAP) {
+            posePending = true;
+            return;
+        }
+        lastPoseSend = gt;
+        posePending = false;
         super.sendData();
     }
 
@@ -789,13 +808,8 @@ public class RadarAntennaBlockEntity extends MechanicalBearingBlockEntity {
         if (Math.abs(speed) < 1.0e-4f && Math.abs(step) > 0.75f) {
             speed = step;
         }
-        if (level != null && level.isClientSide) {
-            speed *= ServerSpeedProvider.get();
-            // 盯视时不要再叠 clientAngleDiff，否则和本地伺服对拉会抽搐
-            if (mode != Drive.STARE) {
-                speed += clientAngleDiff / 3.0f;
-            }
-        }
+        // Servo modes (stare / sector) converge on the same target heading on both sides: no ServerSpeedProvider
+        // scaling (it overshot the clamped step) and no clientAngleDiff pull (it fought the local servo).
         return speed;
     }
 
@@ -812,17 +826,22 @@ public class RadarAntennaBlockEntity extends MechanicalBearingBlockEntity {
         return (float) ScanContext.normalizeAngle(h1 - h0);
     }
 
+    /**
+     * Pure read. 10-21: this used to expire STARE itself, and it runs from getters on both sides (render included):
+     * the client's stale cmdGameTime dropped STARE on its own, spun, then snapped back on the next packet.
+     * Expiry is now server-only ({@link #expireStare()}); the client shows the synced drive.
+     */
     private Drive activeDrive() {
-        if (drive == Drive.IDLE) return Drive.IDLE;
-        if (drive == Drive.STARE
-                && level != null
-                && cmdGameTime != Long.MIN_VALUE
-                && level.getGameTime() - cmdGameTime > 8L) {
-            restoreResume();
-            if (!level.isClientSide) sendData();
-            return drive;
-        }
         return drive;
+    }
+
+    /** Server tick: a fire-control stare that was not refreshed for 8 ticks hands the dish back to search. */
+    private void expireStare() {
+        if (drive == Drive.STARE && level != null && !level.isClientSide
+                && cmdGameTime != Long.MIN_VALUE && level.getGameTime() - cmdGameTime > 8L) {
+            restoreResume();
+            sendData();
+        }
     }
 
     private void restoreResume() {
@@ -851,12 +870,22 @@ public class RadarAntennaBlockEntity extends MechanicalBearingBlockEntity {
         double h1 = headingDeg();
         angle = saved;
         double dh = ScanContext.normalizeAngle(h1 - h0);
-        if (Math.abs(dh) < 1.0e-4) return 0f;
-        return headingDelta / (float) dh;
+        // Feed almost on the bearing axis / tilted bearing: the ratio blows up (or flips). Fall back to 1:1 and cap.
+        if (Math.abs(dh) < 0.05) return Mth.clamp(headingDelta, -MAX_BEARING_STEP, MAX_BEARING_STEP);
+        return Mth.clamp(headingDelta / (float) dh, -MAX_BEARING_STEP, MAX_BEARING_STEP);
     }
 
     @Override
     public void tick() {
+        if (level != null && !level.isClientSide) {
+            expireStare();
+            long gt = level.getGameTime();
+            // Deferred packet from a throttled burst, and a periodic resync while the dish moves (SPIN is open-loop on the client).
+            if ((posePending && gt - lastPoseSend >= POSE_SEND_GAP) || (drive != Drive.IDLE && gt - lastPoseSend >= POSE_RESYNC)) {
+                lastPoseSend = gt - POSE_SEND_GAP;
+                sendData();
+            }
+        }
         super.tick();
         if (level == null) return;
         Drive mode = activeDrive();
