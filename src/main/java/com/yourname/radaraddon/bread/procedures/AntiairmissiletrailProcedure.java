@@ -66,7 +66,7 @@ public class AntiairmissiletrailProcedure {
 		if (age <= 10 && !MissileGuidanceSystem.isRadarGuided(missile)) {
 			Vec3 v = missile.getDeltaMovement();
 			double boost = com.yourname.radaraddon.flight.MissileTuning.boost(missile, Math.pow(5, 0.1));
-			missile.setDeltaMovement(v.x * boost, v.y * boost, v.z * boost);
+			com.yourname.radaraddon.munition.ServerVel.set(missile, v.x * boost, v.y * boost, v.z * boost);
 		}
 
 		// 舰载红外防空 / 单兵防空 / 双模（IR-R1、IR-R2）：一律由弹上红外导引头接管（只追热点，雷达只做双模中制导）。

@@ -48,7 +48,7 @@ public class Rocket_trailProcedure {
 				double next = Math.min(spd / 0.99 * CRUISE_DRAG, cap);
 				v = new Vec3(dir.x * next, dir.y * next - CRUISE_GRAVITY, dir.z * next);
 			}
-			rocket.setDeltaMovement(v);
+			com.yourname.radaraddon.munition.ServerVel.set(rocket, v);
 		}
 		if (world.isClientSide()) {
 			visual(world, x, y, z, rocket);

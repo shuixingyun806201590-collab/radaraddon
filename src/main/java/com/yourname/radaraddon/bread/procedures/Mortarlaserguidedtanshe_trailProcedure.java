@@ -41,7 +41,7 @@ public class Mortarlaserguidedtanshe_trailProcedure {
 		Vx = immediatesourceentity.getPersistentData().getDouble("Vx");
 		Vy = immediatesourceentity.getPersistentData().getDouble("Vy");
 		Vz = immediatesourceentity.getPersistentData().getDouble("Vz");
-		immediatesourceentity.setDeltaMovement(new Vec3(Vx, Vy, Vz));
+		com.yourname.radaraddon.munition.ServerVel.set(immediatesourceentity, new Vec3(Vx, Vy, Vz));
 		Vec3 laser = LaserSpotGuidance.resolveLaserPoint(world, immediatesourceentity);
 		if (laser != null) {
 			steerMortar(immediatesourceentity, laser.x, laser.y, laser.z);
@@ -81,7 +81,7 @@ public class Mortarlaserguidedtanshe_trailProcedure {
 		mortar.getPersistentData().putDouble("Vx", Vx + (velocity * (dis_x / dis) - Vx) / k);
 		mortar.getPersistentData().putDouble("Vy", Vy + (velocity * (dis_y / dis) - Vy) / k);
 		mortar.getPersistentData().putDouble("Vz", Vz + (velocity * (dis_z / dis) - Vz) / k);
-		mortar.setDeltaMovement(new Vec3(
+		com.yourname.radaraddon.munition.ServerVel.set(mortar, new Vec3(
 				mortar.getPersistentData().getDouble("Vx"),
 				mortar.getPersistentData().getDouble("Vy"),
 				mortar.getPersistentData().getDouble("Vz")));

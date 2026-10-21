@@ -49,7 +49,7 @@ public class Jdam2trailProcedure {
 				dis = Math.sqrt(Math.pow(dis_x, 2) + Math.pow(dis_y, 2) + Math.pow(dis_z, 2));
 				angle = Math.toDegrees(Math.acos((dis_x * immediatesourceentity.getDeltaMovement().x() + dis_y * immediatesourceentity.getDeltaMovement().y() + dis_z * immediatesourceentity.getDeltaMovement().z()) / (dis * velocity)));
 				if (angle <= 90) {
-					immediatesourceentity.setDeltaMovement(new Vec3((immediatesourceentity.getDeltaMovement().x() + (3 * (dis_x / dis) - immediatesourceentity.getDeltaMovement().x()) / Math.min(900 / angle, 10)),
+					com.yourname.radaraddon.munition.ServerVel.set(immediatesourceentity, new Vec3((immediatesourceentity.getDeltaMovement().x() + (3 * (dis_x / dis) - immediatesourceentity.getDeltaMovement().x()) / Math.min(900 / angle, 10)),
 							(immediatesourceentity.getDeltaMovement().y() + (3 * (dis_y / dis) - immediatesourceentity.getDeltaMovement().y()) / Math.min(900 / angle, 10)),
 							(immediatesourceentity.getDeltaMovement().z() + (3 * (dis_z / dis) - immediatesourceentity.getDeltaMovement().z()) / Math.min(900 / angle, 10))));
 				}
@@ -65,7 +65,7 @@ public class Jdam2trailProcedure {
 			angle = Math.toDegrees(Math.acos((dis_x * immediatesourceentity.getDeltaMovement().x() + dis_y * immediatesourceentity.getDeltaMovement().y() + dis_z * immediatesourceentity.getDeltaMovement().z()) / (dis * velocity)));
 			if (immediatesourceentity.getPersistentData().getDouble("fadongji") > 10) {
 				if (angle <= 90) {
-					immediatesourceentity.setDeltaMovement(new Vec3((immediatesourceentity.getDeltaMovement().x() + (3 * (dis_x / dis) - immediatesourceentity.getDeltaMovement().x()) / Math.min(900 / angle, 10)),
+					com.yourname.radaraddon.munition.ServerVel.set(immediatesourceentity, new Vec3((immediatesourceentity.getDeltaMovement().x() + (3 * (dis_x / dis) - immediatesourceentity.getDeltaMovement().x()) / Math.min(900 / angle, 10)),
 							(immediatesourceentity.getDeltaMovement().y() + (3 * (dis_y / dis) - immediatesourceentity.getDeltaMovement().y()) / Math.min(900 / angle, 10)),
 							(immediatesourceentity.getDeltaMovement().z() + (3 * (dis_z / dis) - immediatesourceentity.getDeltaMovement().z()) / Math.min(900 / angle, 10))));
 				}

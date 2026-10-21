@@ -12,7 +12,7 @@ public class HighresistancebombtrailProcedure {
 		double anglex = 0;
 		double angley = 0;
 		double anglez = 0;
-		immediatesourceentity.setDeltaMovement(new Vec3(
+		com.yourname.radaraddon.munition.ServerVel.set(immediatesourceentity, new Vec3(
 				immediatesourceentity.getDeltaMovement().x() * 0.95,
 				immediatesourceentity.getDeltaMovement().y(),
 				immediatesourceentity.getDeltaMovement().z() * 0.95));

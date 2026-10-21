@@ -63,7 +63,7 @@ public class EarthpenetratorbombtrailProcedure {
 		double angle = Math.toDegrees(Math.acos(cos));
 		if (angle <= 90) {
 			double turn = Math.min(900 / Math.max(angle, 1.0), 10.0);
-			bomb.setDeltaMovement(new Vec3(
+			com.yourname.radaraddon.munition.ServerVel.set(bomb, new Vec3(
 					vel.x + (3 * (dis_x / dis) - vel.x) / turn,
 					vel.y + (3 * (dis_y / dis) - vel.y) / turn,
 					vel.z + (3 * (dis_z / dis) - vel.z) / turn));

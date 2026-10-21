@@ -48,7 +48,7 @@ public class Glide_bomb_trailProcedure {
 		Vec3 vel = bomb.getDeltaMovement();
 		double speed = vel.length();
 		if (speed <= 1.0E-3) {
-			bomb.setDeltaMovement(new Vec3(CMD_SPEED * dx / dis, CMD_SPEED * dy / dis, CMD_SPEED * dz / dis));
+			com.yourname.radaraddon.munition.ServerVel.set(bomb, new Vec3(CMD_SPEED * dx / dis, CMD_SPEED * dy / dis, CMD_SPEED * dz / dis));
 			return;
 		}
 		double cos = Mth.clamp((dx * vel.x + dy * vel.y + dz * vel.z) / (dis * speed), -1.0, 1.0);
@@ -56,7 +56,7 @@ public class Glide_bomb_trailProcedure {
 		if (angle > FOV_DEG)
 			return;
 		double turn = Math.min(900.0 / Math.max(angle, 1.0), 10.0);
-		bomb.setDeltaMovement(new Vec3(
+		com.yourname.radaraddon.munition.ServerVel.set(bomb, new Vec3(
 				vel.x + (CMD_SPEED * (dx / dis) - vel.x) / turn,
 				vel.y + (CMD_SPEED * (dy / dis) - vel.y) / turn,
 				vel.z + (CMD_SPEED * (dz / dis) - vel.z) / turn));
