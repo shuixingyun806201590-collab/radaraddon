@@ -1005,8 +1005,19 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
     public boolean acceptWsoHandoff(long shipId, ServerLevel level) {
         long id = shipId != 0L ? shipId : lastWsoCueId;
         if (id == 0L) return false;
+        // A handoff is taken once; a cue the pilot dropped must not come back on every press, nor from out of range.
+        if (id == lastWsoCueId) lastWsoCueId = 0L;
+        if (!inLockRange(level, id)) return false;
         applyLock(id, level);
         return lockedShipIds.contains(id);
+    }
+
+    /** Real ships only (virtual / ghost tracks come from the search picture): within the radar's lock range. */
+    private boolean inLockRange(ServerLevel level, long shipId) {
+        var ship = VsShipCache.get(level, shipId);
+        if (ship.isEmpty()) return true;
+        double reach = Math.max(LOCK_RANGE, Math.max(EXTENDED_LOCK_RANGE, SCR_LOCK_RANGE));
+        return ship.get().predictedPos(level.getGameTime()).distanceToSqr(airborneOrigin(level)) <= reach * reach;
     }
 
     /** HUD 黄框表：只换候选，已锁绿框不动。 */
@@ -1040,7 +1051,9 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
         ServerLevel home = this.level instanceof ServerLevel sl ? sl : level;
         if (home == null) return;
         if (AntennaIndex.rfBlockOf(home, this.worldPosition) != null) {
-            applyLock(shipId, home, actor, true);
+            // Still within lock range (user 10-21: one VS ship re-locked at any distance; the track loop then
+            // dropped it after RANGE_MISS and the next press locked it again).
+            if (inLockRange(home, shipId)) applyLock(shipId, home, actor, true);
             return;
         }
         for (AirborneRadarTarget t : searchResults) {

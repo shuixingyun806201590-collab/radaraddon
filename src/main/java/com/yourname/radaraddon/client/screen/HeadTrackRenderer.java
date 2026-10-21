@@ -363,19 +363,25 @@ public class HeadTrackRenderer {
         tickStoreCycle(activeFcrPos);
     }
 
+    /** F held on the previous client tick (lock key press-edge). */
+    private static boolean lockKeyHeld;
+
     private static void tickRadarKeys(Minecraft mc) {
         boolean mocapF = CarrierMocapClientKeys.mocapHotkeysArmed();
-        while (KeyBindings.HEADTRACK_LOCK.consumeClick()) {
+        // Press edge only: key-repeat while F is held sent lock / unlock of the same ship every 280 ms (user 10-21).
+        int presses = 0;
+        while (KeyBindings.HEADTRACK_LOCK.consumeClick()) presses++;
+        boolean lockDown = KeyBindings.HEADTRACK_LOCK.isDown();
+        if (!mocapF) {
+            while (KeyBindings.HUD_CUE_LOCK.consumeClick()) presses++;
+            lockDown |= KeyBindings.HUD_CUE_LOCK.isDown();
+            while (KeyBindings.MOCAP_MARK.consumeClick()) {}
+        }
+        if (presses > 0 && !lockKeyHeld) {
             flashTicks = 8;
             HudRadarScope.cueOrLock(mc, activeRadarPos);
         }
-        if (!mocapF) {
-            while (KeyBindings.HUD_CUE_LOCK.consumeClick()) {
-                flashTicks = 8;
-                HudRadarScope.cueOrLock(mc, activeRadarPos);
-            }
-            while (KeyBindings.MOCAP_MARK.consumeClick()) {}
-        }
+        lockKeyHeld = lockDown;
         while (KeyBindings.HUD_RADAR_MODE.consumeClick()) {
             if (com.yourname.radaraddon.client.LaserPointerClient.isLasingHeld()) continue;
             HudRadarScope.cycleMode(activeRadarPos);

@@ -80,6 +80,14 @@ public final class HudRadarScope {
     private static float dragSentAz = 999f;
     private static float dragSentEl = 999f;
     private static long dragSentMs;
+    private static boolean inFeed(SensorFeedCache.AirborneFeed feed, long shipId) {
+        if (feed == null || feed.targets == null || shipId == 0) return false;
+        for (var t : feed.targets) {
+            if (t.shipId() == shipId) return true;
+        }
+        return false;
+    }
+
     private static boolean feedFriend(SensorFeedCache.AirborneFeed feed, long shipId) {
         if (feed == null || feed.targets == null || shipId == 0) return false;
         for (var t : feed.targets) {
@@ -839,11 +847,12 @@ public final class HudRadarScope {
             if (aim == 0 && scr) aim = pickAimed(mc, feed, cam, look, AIM_COS, false);
         }
         if (aim == 0) {
+            // Fallbacks only for a ship the radar still shows (user 10-21: a stale selection re-locked at any range).
             long sel = selectedShipId;
-            if (sel != 0 && !feedFriend(feed, sel)) return sendLock(radarPos, sel);
+            if (sel != 0 && inFeed(feed, sel) && !feedFriend(feed, sel)) return sendLock(radarPos, sel);
             if (cueIds.size() == 1) {
                 long only = cueIds.get(0);
-                if (only != 0 && !feedFriend(feed, only)) return sendLock(radarPos, only);
+                if (only != 0 && inFeed(feed, only) && !feedFriend(feed, only)) return sendLock(radarPos, only);
             }
             return false;
         }
@@ -951,9 +960,10 @@ public final class HudRadarScope {
         cueIds.addAll(next);
         long wso = com.yourname.radaraddon.client.CrewBusClient.fresh()
                 ? com.yourname.radaraddon.client.CrewBusClient.wsoCue : 0L;
-        if (wso != 0L && wso != locked && !cueIds.contains(wso)) {
+        if (wso != 0L && wso != locked && !cueIds.contains(wso) && inFeed(feed, wso)) {
             cueIds.add(0, wso);
         }
+        if (selectedShipId != 0 && selectedShipId != locked && !inFeed(feed, selectedShipId)) selectedShipId = 0;
         if (!sync) return;
         if (cueSyncCooldown > 0) {
             cueSyncCooldown--;
