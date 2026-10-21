@@ -1,7 +1,7 @@
 {
   "models": {
-    "crane_track_3": 33,
-    "crane_slider": 26,
+    "crane_track_1": 16,
+    "crane_bogie": 103,
     "crane_motor": 40
   },
   "errors": []

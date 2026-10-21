@@ -1,47 +1,56 @@
 """Three independent modules. Executed after the existing cube/export helpers."""
 e=[]
-# A 48 px long I rail. Split at block boundaries to preserve 16 px texel density.
-for z in (-16,0,16):
-    C(e,(0,13,z),(16,16,z+16),'body',name='mounting_flange')
-    C(e,(7,4,z),(9,13,z+16),'dark',name='rail_web')
-    C(e,(2,0,z),(14,4,z+16),'steel',name='running_flange')
-    for x in (3,10.5):
-        C(e,(x,4.02,z),(x+2.5,4.3,z+16),'steel',name='polished_running_surface')
-    for x in (1,14):
-        for zz in (z+2,z+12):
-            C(e,(x,12.3,zz),(x+1,13,zz+1),'steel',name='mount_bolt')
-for z in (-14,8,28):
-    for x in (5.8,9):C(e,(x,4.4,z),(x+1.2,12.8,z+1),'body',name='web_stiffener')
-save('crane_track_3',e,contract={'dimensions_blocks_xyz':[1,1,3],
-    'length_axis':'Z','mounting_face':'UP','travel_axis':'Z bidirectional',
-    'mounting_plane_px':16,'running_surface_y_px':4.3,
-    'rotations':{'ceiling':{'x':0,'y':[0,90,180,270]},'floor':{'x':180,'y':[0,90,180,270]}},
-    'placement_note':'Artwork only. Occupancy / collision across 3 blocks must be implemented by integration owner.'})
+# One block, two parallel I beams joined by two timber sleepers.
+for z in (1,11):
+    C(e,(0,0,z),(16,4,z+4),'wood',name='timber_sleeper')
+    for x in (.5,6,9,14.5):
+        C(e,(x,4.02,z+.7),(x+.9,4.55,z+1.6),'dark',name='rail_clamp_bolt')
+for x in (3,13):
+    C(e,(x-2.5,4,0),(x+2.5,6,16),'steel',name='i_beam_lower_flange')
+    C(e,(x-.7,6,0),(x+.7,14,16),'dark',name='i_beam_web')
+    C(e,(x-2.5,14,0),(x+2.5,16,16),'steel',name='i_beam_running_head')
+save('crane_track_1',e,body='crane_brown',contract={'dimensions_blocks_xyz':[1,1,1],
+    'length_axis':'Z','mounting_face':'DOWN','travel_axis':'Z bidirectional',
+    'rail_centers_x_px':[3,13],'running_surface_y_px':16,
+    'rotations':{'floor':{'x':0,'y':[0,90,180,270]},'ceiling':{'x':180,'y':[0,90,180,270]}},
+    'placement_note':'Single block dual I beams with timber sleepers; invert around block center.'})
 
 e=[]
-# Separate rail trolley. Coupling anchor [8,16,8]. Rollers project above
-# the anchor block into the track profile when assembled (see mount contract).
-for x in (.1,14.3):
-    C(e,(x,9,2),(x+1.6,23.2,14),'body',name='trolley_cheek')
-    C(e,(x-.15,10,3),(x+1.75,12,13),'warning',name='safety_band')
-for x in (3.2,10.8):
-    for z in (4.2,11.8):
-        # Step bevel wheel: rolling axis X. Positive, non-overlapping stepped profile.
-        C(e,(x,20.4,z-1.8),(x+2,24,z+1.8),'steel',name='flanged_roller_core')
-        C(e,(x,21,z-2.4),(x+2,23.4,z-1.8),'steel',name='roller_bevel')
-        C(e,(x,21,z+1.8),(x+2,23.4,z+2.4),'steel',name='roller_bevel')
-        C(e,(x-.5,21.6,z-.6),(x+2.5,22.8,z+.6),'dark',name='roller_axle')
-C(e,(1.2,8,2),(14.8,10,14),'dark',name='load_bridge')
-C(e,(3,5.5,3),(13,8,13),'body',name='suspension_bolster')
-for x in (3.6,10.4):
-    C(e,(x,1,6),(x+2,5.5,10),'steel',name='clevis_side')
-C(e,(3.6,1,6),(12.4,2.5,10),'steel',name='clevis_bottom')
-C(e,(2.6,2.2,7.4),(13.4,3.5,8.6),'dark',name='load_pin')
-save('crane_slider',e,contract={'role':'rail travelling suspension trolley (user term: 滑索)',
-    'travel_axis':'Z','rail_anchor_offset_blocks':[0,1,0],
-    'load_attachment_px':[8,2.8,8],'roller_tread_y_px':20.4,
-    'assembly_note':'Track anchor one block above slider anchor; roller bottom aligns to rail top at y=20.3 in slider coordinates. Rotate whole pair for floor mounting.',
-    'rotations':{'x':[0,180],'y':[0,90,180,270]}})
+# Rail bogie: upper central block is the anchor. Wheel layer below it.
+for z in (-16,0,16):
+    C(e,(0,0,z),(16,4,z+16),'body',name='main_box_frame')
+    for x in (.3,14):C(e,(x,-3,z),(x+1.7,0,z+16),'dark',name='underframe_side')
+    C(e,(1,4,z),(15,5,z+16),'steel',name='frame_top_plate')
+for z in (-16,30):C(e,(0,1,z),(16,5,z+2),'dark',name='end_crossmember')
+C(e,(3,5,0),(13,8,16),'body',name='center_bolster')
+C(e,(4,8,3),(12,14,13),'dark',name='upper_anchor_neck')
+C(e,(1,14,1),(15,16,15),'steel',name='gantry_mount_plate')
+for x in (2,12):
+    for z in (2,12):C(e,(x,13.1,z),(x+1.5,14,z+1.5),'dark',name='mount_bolt')
+def wheel(x0,x1,cy,cz,r,texture,name):
+    # A stepped circular profile, built entirely from legal Java cubes.
+    bands=[(-1,-.83,.5),(-.83,-.5,.83),(-.5,.5,1),(.5,.83,.83),(.83,1,.5)]
+    for a,b,w in bands:C(e,(x0,cy+a*r,cz-w*r),(x1,cy+b*r,cz+w*r),texture,name=name)
+for z in (-8,24):
+    C(e,(2,-10.9,z-.9),(14,-9.1,z+.9),'steel',name='wheelset_axle')
+    for x0,x1,face in ((.5,4.8,.25),(11.2,15.5,15.5)):
+        wheel(x0,x1,-10,z,6,'steel','steel_rail_wheel')
+        wheel(face,face+.25,-10,z,4.3,'dark','recessed_wheel_face')
+        wheel(face-.1,face+.35,-10,z,1.8,'steel','wheel_hub')
+    for x in (0,13.5):
+        C(e,(x,-10,z-2),(x+2.5,-3,z+2),'body',name='axlebox_hanger')
+        C(e,(x,-11.6,z-1.6),(x+2.5,-8.4,z+1.6),'dark',name='bearing_cap')
+        for y in (-3,-1.9,-.8):C(e,(x,y,z-5),(x+2.5,y+.6,z+5),'steel',name='leaf_spring')
+save('crane_bogie',e,contract={'role':'gantry travelling rail bogie',
+    'dimensions_blocks_xyz':[1,2,3],'dimensions_user_width_length_height':[1,3,2],
+    'visual_envelope_px':[[0,-16,-16],[16,16,32]],
+    'anchor_block_px':[[0,0,0],[16,16,16]],'anchor_description':'upper layer, middle block along length',
+    'collision_box_px':[[0,0,-16],[16,16,32]],'collision_dimensions_blocks_xyz':[1,1,3],
+    'collision_note':'Upper layer only; lower wheel layer is visual. Integration must implement this box.',
+    'rail_anchor_offset_blocks':[0,-2,0],'rail_segment_z_offsets_blocks':[-1,0,1],
+    'wheel_centers_px':[[3,-10,-8],[13,-10,-8],[3,-10,24],[13,-10,24]],
+    'wheel_contact_y_px':-16,'gantry_attachment_px':[8,16,8],
+    'travel_axis':'Z','rotations':{'x':[0,180],'y':[0,90,180,270]}})
 
 e=[]
 # Independent geared electric drive, shaft on NORTH. No built-in trolley.
@@ -85,4 +94,21 @@ for name,m in all_models.items():
         if im.size!=(16,16) or im.getextrema()[3]!=(255,255):errors.append(name+': texture')
 (R/'validation.json').write_text(json.dumps({'models':{k:len(v['elements']) for k,v in all_models.items()},'errors':errors},indent=2),encoding='utf8')
 assert not errors,errors
+# Check the exported surfaces in the mounting pose used by the viewer.
+hits=[]
+for zoff in (-16,0,16):
+    for rail in all_models['crane_track_1']['elements']:
+        offset=[0,-32,zoff]
+        lo=[rail['from'][i]+offset[i] for i in range(3)]
+        hi=[rail['to'][i]+offset[i] for i in range(3)]
+        for bogie in all_models['crane_bogie']['elements']:
+            overlap=[min(hi[i],bogie['to'][i])-max(lo[i],bogie['from'][i]) for i in range(3)]
+            if all(v>.01 for v in overlap):hits.append([rail['name'],bogie['name'],overlap])
+(R/'preview/assembly-check.json').write_text(json.dumps({
+    'rail_offsets_px':[[0,-32,-16],[0,-32,0],[0,-32,16]],
+    'solid_intersections':hits,'anchor_block':'upper middle',
+    'collision_box_px':contracts['crane_bogie']['native_orientation']['collision_box_px'],
+    'inversion':'Apply same rigid transform to both parts; clearance is preserved.',
+},indent=2),encoding='utf8')
+assert not hits,hits
 print(json.dumps({'models':list(all_models),'errors':errors}))

@@ -1,9 +1,34 @@
 {
-  "track_offset_px": [
-    0,
-    16,
-    0
+  "rail_offsets_px": [
+    [
+      0,
+      -32,
+      -16
+    ],
+    [
+      0,
+      -32,
+      0
+    ],
+    [
+      0,
+      -32,
+      16
+    ]
   ],
   "solid_intersections": [],
-  "inverted_pair": "same rigid rotation preserves clearance"
+  "anchor_block": "upper middle",
+  "collision_box_px": [
+    [
+      0,
+      0,
+      -16
+    ],
+    [
+      16,
+      16,
+      32
+    ]
+  ],
+  "inversion": "Apply same rigid transform to both parts; clearance is preserved."
 }
