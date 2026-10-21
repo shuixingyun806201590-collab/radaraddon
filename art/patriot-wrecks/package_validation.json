@@ -1,0 +1,20 @@
+{
+  "source_files_verified": 6,
+  "wreck_atlas_fully_opaque": true,
+  "obj_texture_paths": {
+    "patriot_launcher_pac2": [
+      "source/patriot_launcher_pac2.png",
+      "wreck_atlas.png"
+    ],
+    "patriot_launcher_pac3_mse": [
+      "source/patriot_launcher_pac3_mse.png",
+      "wreck_atlas.png"
+    ],
+    "patriot_radar": [
+      "source/patriot_radar.png",
+      "wreck_atlas.png"
+    ]
+  },
+  "blender_version": "4.3.2",
+  "all_pass": true
+}

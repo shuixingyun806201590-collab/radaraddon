@@ -1,0 +1,43 @@
+{
+  "repository": "shuixingyun806201590-collab/radaraddon",
+  "base_branch": "build/latest-package-20261020",
+  "base_commit": "a7415bd3f957b26e330e34e875d99f036bd0231d",
+  "files": [
+    {
+      "name": "patriot_launcher_pac2.bbmodel",
+      "path": "docs/ai/assets/sam-source/patriot_launcher_pac2.bbmodel",
+      "sha": "e7aa350d4132ddbeac41159c49641fd267dee092",
+      "size": 784660
+    },
+    {
+      "name": "patriot_launcher_pac2.png",
+      "path": "docs/ai/assets/sam-source/patriot_launcher_pac2.png",
+      "sha": "36ddf3b08d0be1621d8b38ce5622262c78467e2c",
+      "size": 2108
+    },
+    {
+      "name": "patriot_launcher_pac3_mse.bbmodel",
+      "path": "docs/ai/assets/sam-source/patriot_launcher_pac3_mse.bbmodel",
+      "sha": "3251f871f48af47b2ac9170f0f7aa48b96bdce39",
+      "size": 2496794
+    },
+    {
+      "name": "patriot_launcher_pac3_mse.png",
+      "path": "docs/ai/assets/sam-source/patriot_launcher_pac3_mse.png",
+      "sha": "36ddf3b08d0be1621d8b38ce5622262c78467e2c",
+      "size": 2108
+    },
+    {
+      "name": "patriot_radar.bbmodel",
+      "path": "docs/ai/assets/fixed_array/patriot_radar/patriot_radar.bbmodel",
+      "sha": "c5818e8afdd90c1cb161122b6a6b95dc30a1e923",
+      "size": 959483
+    },
+    {
+      "name": "patriot_radar.png",
+      "path": "docs/ai/assets/fixed_array/patriot_radar/patriot_radar.png",
+      "sha": "b3d7c03e518d1d31954b64af58ec25215a007c75",
+      "size": 3572
+    }
+  ]
+}

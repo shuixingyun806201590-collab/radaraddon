@@ -1,0 +1,59 @@
+{
+  "patriot_launcher_pac2": {
+    "format": "free",
+    "meshes": 335,
+    "groups": 15,
+    "textures": [
+      {
+        "name": "patriot_launcher_pac2.png",
+        "width": 512,
+        "height": 512
+      },
+      {
+        "name": "wreck_atlas.png",
+        "width": 256,
+        "height": 256
+      }
+    ],
+    "faces": 2010,
+    "maxFaceVertices": 4
+  },
+  "patriot_launcher_pac3_mse": {
+    "format": "free",
+    "meshes": 616,
+    "groups": 23,
+    "textures": [
+      {
+        "name": "patriot_launcher_pac3_mse.png",
+        "width": 512,
+        "height": 512
+      },
+      {
+        "name": "wreck_atlas.png",
+        "width": 256,
+        "height": 256
+      }
+    ],
+    "faces": 3696,
+    "maxFaceVertices": 4
+  },
+  "patriot_radar": {
+    "format": "free",
+    "meshes": 621,
+    "groups": 10,
+    "textures": [
+      {
+        "name": "patriot_radar.png",
+        "width": 512,
+        "height": 512
+      },
+      {
+        "name": "wreck_atlas.png",
+        "width": 256,
+        "height": 256
+      }
+    ],
+    "faces": 3726,
+    "maxFaceVertices": 4
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "patriot_launcher_pac2": {
+    "intact": "patriot_launcher_pac2_intact.glb",
+    "wreck": "patriot_launcher_pac2_destroyed.glb",
+    "blockbench": "patriot_launcher_pac2_destroyed.bbmodel",
+    "source": "source/patriot_launcher_pac2.bbmodel",
+    "coordinates": "same original BB origin and units; Blender (x,-z,y)/16; GLB and BB +Y up",
+    "game_registration": "NOT_IMPLEMENTED",
+    "texture_notes": "GLB source atlas is additionally darkened by a material multiply; BBModel retains the original source atlas plus the new burned palette",
+    "debris_included": true
+  },
+  "patriot_launcher_pac3_mse": {
+    "intact": "patriot_launcher_pac3_mse_intact.glb",
+    "wreck": "patriot_launcher_pac3_mse_destroyed.glb",
+    "blockbench": "patriot_launcher_pac3_mse_destroyed.bbmodel",
+    "source": "source/patriot_launcher_pac3_mse.bbmodel",
+    "coordinates": "same original BB origin and units; Blender (x,-z,y)/16; GLB and BB +Y up",
+    "game_registration": "NOT_IMPLEMENTED",
+    "texture_notes": "GLB source atlas is additionally darkened by a material multiply; BBModel retains the original source atlas plus the new burned palette",
+    "debris_included": true
+  },
+  "patriot_radar": {
+    "intact": "patriot_radar_intact.glb",
+    "wreck": "patriot_radar_destroyed.glb",
+    "blockbench": "patriot_radar_destroyed.bbmodel",
+    "source": "source/patriot_radar.bbmodel",
+    "coordinates": "same original BB origin and units; Blender (x,-z,y)/16; GLB and BB +Y up",
+    "game_registration": "NOT_IMPLEMENTED",
+    "texture_notes": "GLB source atlas is additionally darkened by a material multiply; BBModel retains the original source atlas plus the new burned palette",
+    "debris_included": true
+  }
+}
