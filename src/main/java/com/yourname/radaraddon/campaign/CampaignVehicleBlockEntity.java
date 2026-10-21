@@ -150,7 +150,7 @@ public class CampaignVehicleBlockEntity extends BlockEntity implements ThermalEm
         Vec3 at = ship != null ? ship.pos().add(ship.velTick().scale(muzzle.distanceTo(ship.pos()) / CampaignGepardGun.SPEED))
                 : person.position().add(0, 1, 0);
         boolean on = point(muzzle, at, GEPARD_SLEW);
-        if (!on || cool > 0) { shotAcc = 0; return; }
+        if (!on || cool > 0 || CampaignGepardGun.friendlyInLine(l, muzzle, at, keepShip)) { shotAcc = 0; return; }
         shotAcc += CampaignGepardGun.perTick(d);
         Vec3 dir = at.subtract(muzzle).normalize();
         Vec3 side = new Vec3(-dir.z, 0, dir.x);

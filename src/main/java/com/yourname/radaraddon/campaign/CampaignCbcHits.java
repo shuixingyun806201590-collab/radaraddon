@@ -29,6 +29,8 @@ public final class CampaignCbcHits {
     /** 炮弹撞上战役部件方块：扣血并返回 true（调用方让炮弹停下，不破块）；不是战役方块返回 false，CBC 照常处理。 */
     public static boolean kinetic(Entity projectile,BlockPos pos,boolean big){
         if(projectile==null||pos==null||!(projectile.level() instanceof ServerLevel l)||!CampaignProtection.active(l))return false;
+        // A Gepard round on a campaign-side hull (own AI fighter crossing the line) stops without damage.
+        if(projectile.getPersistentData().getLong("CampaignSource")!=0L&&CampaignGepardGun.campaignSide(l,com.yourname.radaraddon.vs2.VsPhysics.shipId(com.yourname.radaraddon.vs2.VsPhysics.shipAt(l,pos))))return true;
         CampaignUnit u=CampaignBases.at(l,pos);if(u==null)return false;
         if(projectile.getPersistentData().getLong("CampaignSource")!=0L)return true; // the campaign's own Gepard rounds stop on its own armour
         if(!u.alive())return true; // wreck block waiting to be cleared: absorbs the round, no second kill
