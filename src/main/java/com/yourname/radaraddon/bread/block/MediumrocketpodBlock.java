@@ -27,6 +27,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -38,11 +39,13 @@ import java.util.List;
 
 public class MediumrocketpodBlock extends Block implements EntityBlock {
 	public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
+	/** 有没有弹（只管模型：空巢不再显示满挂）。旧存档没有这个属性时按默认 true 读，第一次增减弹后同步。 */
+	public static final BooleanProperty LOADED = BooleanProperty.create("loaded");
 
 	public MediumrocketpodBlock() {
 		super(BlockBehaviour.Properties.of().sound(SoundType.METAL).strength(1f, 10f).noOcclusion()
 				.isRedstoneConductor((bs, br, bp) -> false));
-		this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH));
+		this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(LOADED, true));
 	}
 
 	@Override
@@ -78,7 +81,7 @@ public class MediumrocketpodBlock extends Block implements EntityBlock {
 	@Override
 	protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
 		super.createBlockStateDefinition(builder);
-		builder.add(FACING);
+		builder.add(FACING, LOADED);
 	}
 
 	@Override
@@ -122,6 +125,9 @@ public class MediumrocketpodBlock extends Block implements EntityBlock {
 			BlockHitResult hit) {
 		if (RocketpodOps.isRocketAmmo(entity.getItemInHand(hand))
 				|| RocketpodOps.isRocketAmmo(entity.getOffhandItem())) {
+			if (world.isClientSide) {
+				return InteractionResult.SUCCESS;
+			}
 			RocketpodOps.reload(world, pos, entity);
 			return InteractionResult.CONSUME;
 		}

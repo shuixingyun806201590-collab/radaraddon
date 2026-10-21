@@ -338,7 +338,7 @@
   "block.radaraddon.jdam_2rack": "复合制导炸弹",
   "block.radaraddon.glidebombrack": "滑翔炸弹",
   "block.radaraddon.rocketpod": "火箭巢",
-  "block.radaraddon.rocketpod.description_0": "右键火箭弹一发装一发（最多15）；机载雷达/火控装填冷却结束后才能射",
+  "block.radaraddon.rocketpod.description_0": "右键火箭弹一发装一发（最多14，打空仍是空巢）；空巢装第一发后要等准备完成才能射",
   "block.radaraddon.rocketpod_1": "火箭巢",
   "block.radaraddon.rocketpod_2": "火箭巢",
   "block.radaraddon.rocketpod_3": "火箭巢",

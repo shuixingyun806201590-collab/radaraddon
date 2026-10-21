@@ -127,6 +127,7 @@ public class MediumrocketpodBlockEntity extends RandomizableContainerBlockEntity
 			stacks.set(0, ItemStack.EMPTY);
 		}
 		setChanged();
+		RocketpodOps.syncMediumModel(this);
 		if (next > prev && getLevel() != null && !getLevel().isClientSide) {
 			MunitionLoad.onInserted(getLevel(), getBlockPos());
 		}
@@ -144,6 +145,7 @@ public class MediumrocketpodBlockEntity extends RandomizableContainerBlockEntity
 		}
 		getPersistentData().putDouble(RocketpodOps.MEDIUM_NBT, n - take);
 		setChanged();
+		RocketpodOps.syncMediumModel(this);
 		return new ItemStack(MianbaosModernwarfareModItems.ROCKETS.get(), take);
 	}
 
@@ -159,6 +161,7 @@ public class MediumrocketpodBlockEntity extends RandomizableContainerBlockEntity
 			stacks.set(i, ItemStack.EMPTY);
 		}
 		setChanged();
+		RocketpodOps.syncMediumModel(this);
 	}
 
 	@Override

@@ -263,6 +263,8 @@ public final class MunitionLoad {
             return;
         }
         if (!slot.loaded()) return;
+        // 火箭巢补弹不重新计时：只有从空巢装进第一发才走准备时间（原来每装一发都重等 10 秒，漏斗补弹时永远打不出去）
+        if (RocketpodOps.isRocketKind(slot.kind()) && slot.count() > 1) return;
         beginArm(data, now, RACK_ARM_TICKS);
         flush(level, pos, be);
     }
@@ -448,8 +450,7 @@ public final class MunitionLoad {
             st = be.getBlockState();
         }
         if (st != null) {
-            int light = RocketpodOps.lightAmmo(st.getBlock());
-            if (light > 0) return light;
+            if (RocketpodOps.isLight(st.getBlock())) return RocketpodOps.lightAmmo(st.getBlock());
             if (RocketpodOps.isMedium(st.getBlock())) {
                 return RocketpodOps.mediumAmmo(be);
             }
@@ -458,8 +459,7 @@ public final class MunitionLoad {
         if (RocketpodOps.isMedium(be.getBlockState().getBlock())) {
             return RocketpodOps.mediumAmmo(be);
         }
-        int lightBe = RocketpodOps.lightAmmo(be.getBlockState().getBlock());
-        if (lightBe > 0) return lightBe;
+        if (RocketpodOps.isLight(be.getBlockState().getBlock())) return RocketpodOps.lightAmmo(be.getBlockState().getBlock());
         int aa = AaLauncherAmmo.ammoCount(be);
         if (aa > 0) return aa;
         CompoundTag d = be.getPersistentData();

@@ -30,14 +30,16 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * 面包火箭巢：{@code rocketpod} 15 发分块、{@code mediumrocketpod} NBT {@code rockets}。
+ * 面包火箭巢：{@code rocketpod} 14 发分块（{@code rocketpod_14} = 空巢）、{@code mediumrocketpod} NBT {@code rockets}。
+ * 10-21：模型只有 14 管，原来按 15 发算、打空换成通用挂架（模型变挂架、HUD kind 变 2、空挂架被自动装填改装成火箭巢）；
+ * 现在打空停在空巢，通用挂架只接受玩家手动装火箭改装。
  * 同时认 {@code radaraddon:} 与整合包里仍在的 {@code mianbaos_modernwarfare:}。
  */
 public final class RocketpodOps {
 
 	public static final byte KIND_LIGHT = 31;
 	public static final byte KIND_MEDIUM = 32;
-	public static final int LIGHT_FULL = 15;
+	public static final int LIGHT_FULL = 14;
 	public static final int MEDIUM_FULL = 36;
 	public static final String MEDIUM_NBT = "rockets";
 	/** 格/tick；轻型约 68 m/s、中型约 80 m/s。 */
@@ -65,7 +67,16 @@ public final class RocketpodOps {
 	}
 
 	public static boolean isFamily(Block block) {
-		return lightAmmo(block) > 0 || isMedium(block);
+		return isLight(block) || isMedium(block);
+	}
+
+	/** 轻型火箭巢（含空巢 {@code rocketpod_14}）。 */
+	public static boolean isLight(Block block) {
+		if (block instanceof RocketpodBlock) {
+			return true;
+		}
+		ResourceLocation id = ForgeRegistries.BLOCKS.getKey(block);
+		return id != null && LIGHT_PATH.matcher(id.getPath()).matches();
 	}
 
 	public static boolean isMedium(Block block) {
@@ -117,9 +128,9 @@ public final class RocketpodOps {
 			return null;
 		}
 		Block b = state.getBlock();
-		int light = lightAmmo(b);
-		if (light > 0) {
-			return new LaserPodRackScan.Slot(pos, true, light, KIND_LIGHT);
+		if (isLight(b)) {
+			int light = lightAmmo(b);
+			return new LaserPodRackScan.Slot(pos, light > 0, light, KIND_LIGHT);
 		}
 		if (isMedium(b)) {
 			int n = mediumAmmo(be);
@@ -187,12 +198,12 @@ public final class RocketpodOps {
 	}
 
 	public static BlockState nextLight(BlockState current) {
-		int next = lightAmmo(current.getBlock()) - 1;
+		int next = Math.max(0, lightAmmo(current.getBlock()) - 1);
 		ResourceLocation id = ForgeRegistries.BLOCKS.getKey(current.getBlock());
 		String ns = id != null ? id.getNamespace() : "radaraddon";
 		Block block = lightBlock(ns, next);
 		if (block == null) {
-			block = MianbaosModernwarfareModBlocks.RACK.get();
+			return current;
 		}
 		return MountableWeaponRack.copyFacing(current, block.defaultBlockState());
 	}
@@ -203,10 +214,7 @@ public final class RocketpodOps {
 			return current;
 		}
 		ResourceLocation id = ForgeRegistries.BLOCKS.getKey(current.getBlock());
-		String ns = id != null ? id.getNamespace() : "radaraddon";
-		if (lightAmmo(current.getBlock()) <= 0) {
-			ns = "radaraddon";
-		}
+		String ns = id != null && isLight(current.getBlock()) ? id.getNamespace() : "radaraddon";
 		Block block = lightBlock(ns, next);
 		if (block == null) {
 			return current;
@@ -214,16 +222,16 @@ public final class RocketpodOps {
 		return MountableWeaponRack.copyFacing(current, block.defaultBlockState());
 	}
 
+	/** 弹量 → 方块：14 = {@code rocketpod}，0 = 空巢 {@code rocketpod_14}；该命名空间缺块时用本模组的。 */
 	@Nullable
-	private static Block lightBlock(String ns, int ammo) {
-		if (ammo <= 0) {
-			Block rack = ForgeRegistries.BLOCKS.getValue(new ResourceLocation(ns, "rack"));
-			return rack != null ? rack : MianbaosModernwarfareModBlocks.RACK.get();
+	static Block lightBlock(String ns, int ammo) {
+		int a = Math.max(0, Math.min(LIGHT_FULL, ammo));
+		String path = a >= LIGHT_FULL ? "rocketpod" : "rocketpod_" + (LIGHT_FULL - a);
+		Block block = ForgeRegistries.BLOCKS.getValue(new ResourceLocation(ns, path));
+		if (block == null || block == net.minecraft.world.level.block.Blocks.AIR) {
+			block = ForgeRegistries.BLOCKS.getValue(new ResourceLocation("radaraddon", path));
 		}
-		if (ammo >= LIGHT_FULL) {
-			return ForgeRegistries.BLOCKS.getValue(new ResourceLocation(ns, "rocketpod"));
-		}
-		return ForgeRegistries.BLOCKS.getValue(new ResourceLocation(ns, "rocketpod_" + (LIGHT_FULL - ammo)));
+		return block == net.minecraft.world.level.block.Blocks.AIR ? null : block;
 	}
 
 	public static void consumeMedium(LevelAccessor world, BlockPos pos) {
@@ -237,6 +245,27 @@ public final class RocketpodOps {
 		int n = mediumAmmo(be);
 		be.getPersistentData().putDouble(MEDIUM_NBT, Math.max(0, n - 1));
 		be.setChanged();
+		syncMediumModel(be);
+	}
+
+	/** 中型巢模型跟弹量走：有弹满挂、没弹空巢（只同步真实世界里的方块，组装件里的不动）。 */
+	public static void syncMediumModel(@Nullable BlockEntity be) {
+		if (be == null || !(be.getLevel() instanceof Level lv) || lv.isClientSide) {
+			return;
+		}
+		BlockPos pos = be.getBlockPos();
+		if (lv.getBlockEntity(pos) != be) {
+			return;
+		}
+		// 读世界里的方块（不是 BE 缓存的）：拆除时 onRemove 掉落物品会走到这里，此时世界里已是新方块，不能把巢放回去
+		BlockState st = lv.getBlockState(pos);
+		if (!(st.getBlock() instanceof MediumrocketpodBlock) || !st.hasProperty(MediumrocketpodBlock.LOADED)) {
+			return;
+		}
+		boolean loaded = mediumAmmo(be) > 0;
+		if (st.getValue(MediumrocketpodBlock.LOADED) != loaded) {
+			lv.setBlock(pos, st.setValue(MediumrocketpodBlock.LOADED, loaded), 3);
+		}
 	}
 
 	/** Create / CBC 组装件：只生成弹并扣中型 NBT，轻型换块由调用方 `afterAssembledFire`。 */
@@ -265,7 +294,7 @@ public final class RocketpodOps {
 		if (isMedium(current.getBlock())) {
 			return current;
 		}
-		if (lightAmmo(current.getBlock()) > 0) {
+		if (isLight(current.getBlock()) && lightAmmo(current.getBlock()) > 0) {
 			return nextLight(current);
 		}
 		return current;
@@ -289,6 +318,7 @@ public final class RocketpodOps {
 		if (!simulate) {
 			be.getPersistentData().putDouble(MEDIUM_NBT, n + 1);
 			be.setChanged();
+			syncMediumModel(be);
 		}
 		return true;
 	}
@@ -302,6 +332,7 @@ public final class RocketpodOps {
 			data.putDouble(MEDIUM_NBT, 0);
 			be.setChanged();
 		}
+		syncMediumModel(be);
 	}
 
 	public static boolean reload(LevelAccessor world, BlockPos pos, @Nullable Player player) {
@@ -315,22 +346,26 @@ public final class RocketpodOps {
 		if (isMedium(state.getBlock())) {
 			return reloadMedium(world, pos, player);
 		}
-		if (lightAmmo(state.getBlock()) <= 0 && state.getBlock() != MianbaosModernwarfareModBlocks.RACK.get()) {
+		boolean bareRack = state.getBlock() == MianbaosModernwarfareModBlocks.RACK.get();
+		if (!isLight(state.getBlock()) && !bareRack) {
 			return false;
 		}
-		// 空通用挂架只接受火箭弹；创造模式也不能用导弹把挂架变成火箭巢
-		if (lightAmmo(state.getBlock()) <= 0 && !heldRocketAmmo(player)) {
+		// 空通用挂架只接受玩家手里的火箭弹（改装成 1 发的火箭巢）；创造模式也不能用导弹把挂架变成火箭巢
+		if (bareRack && !heldRocketAmmo(player)) {
 			return false;
 		}
-		if (lightAmmo(state.getBlock()) >= LIGHT_FULL) {
+		if (!bareRack && lightAmmo(state.getBlock()) >= LIGHT_FULL) {
 			return false;
 		}
 		if (!takeRocket(player, world)) {
 			return false;
 		}
-		if (lightAmmo(state.getBlock()) <= 0) {
-			world.setBlock(pos, MountableWeaponRack.copyFacing(state,
-					MianbaosModernwarfareModBlocks.ROCKETPOD_14.get().defaultBlockState()), 3);
+		if (bareRack) {
+			Block one = lightBlock("radaraddon", 1);
+			if (one == null) {
+				return false;
+			}
+			world.setBlock(pos, MountableWeaponRack.copyFacing(state, one.defaultBlockState()), 3);
 		} else {
 			world.setBlock(pos, prevLight(state), 3);
 		}
@@ -355,6 +390,7 @@ public final class RocketpodOps {
 		}
 		be.getPersistentData().putDouble(MEDIUM_NBT, n + 1);
 		be.setChanged();
+		syncMediumModel(be);
 		markReloaded(player, world);
 		if (world instanceof Level lv && !lv.isClientSide) {
 			com.yourname.radaraddon.munition.MunitionLoad.onInserted(world, pos);
@@ -428,11 +464,8 @@ public final class RocketpodOps {
 			return null;
 		}
 		Block cur = current.getBlock();
-		if (cur == MianbaosModernwarfareModBlocks.RACK.get()) {
-			return MountableWeaponRack.copyFacing(current,
-					MianbaosModernwarfareModBlocks.ROCKETPOD_14.get().defaultBlockState());
-		}
-		if (lightAmmo(cur) > 0 && lightAmmo(cur) < LIGHT_FULL) {
+		// 自动装填只给已经是火箭巢的补弹；空通用挂架不会被改装成火箭巢（原来打空的导弹挂架会被装上火箭）
+		if (isLight(cur) && lightAmmo(cur) < LIGHT_FULL) {
 			return prevLight(current);
 		}
 		return null;

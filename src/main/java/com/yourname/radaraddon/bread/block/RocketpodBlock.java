@@ -29,7 +29,10 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
-/** 轻型火箭巢。{@code ammo} 15=满挂 {@code rocketpod}，14={@code rocketpod_1}，…，1={@code rocketpod_14}。 */
+/**
+ * 轻型火箭巢。{@code ammo} 14=满挂 {@code rocketpod}，13={@code rocketpod_1}，…，0={@code rocketpod_14}（空巢）。
+ * 模型只有 14 管，{@code huo_jian_chao_N} 是打掉 N 管的样子；10-21 起打空停在空巢，不再变成通用挂架。
+ */
 public class RocketpodBlock extends Block {
 	public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
 
@@ -38,7 +41,7 @@ public class RocketpodBlock extends Block {
 	public RocketpodBlock(int ammo) {
 		super(BlockBehaviour.Properties.of().sound(SoundType.METAL).strength(1f, 10f).noOcclusion()
 				.isRedstoneConductor((bs, br, bp) -> false));
-		this.ammo = Math.max(1, ammo);
+		this.ammo = Math.max(0, ammo);
 		this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH));
 	}
 
@@ -116,6 +119,10 @@ public class RocketpodBlock extends Block {
 			BlockHitResult hit) {
 		if (RocketpodOps.isRocketAmmo(entity.getItemInHand(hand))
 				|| RocketpodOps.isRocketAmmo(entity.getOffhandItem())) {
+			// 装填只在服务端做：客户端也 setBlock/扣物品会出幽灵方块和幽灵物品
+			if (world.isClientSide) {
+				return InteractionResult.SUCCESS;
+			}
 			RocketpodOps.reload(world, pos, entity);
 			return InteractionResult.CONSUME;
 		}

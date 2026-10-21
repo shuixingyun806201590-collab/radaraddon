@@ -326,7 +326,7 @@
   "block.radaraddon.jdam_2rack": "JDAM type II",
   "block.radaraddon.glidebombrack": "Glide bomb",
   "block.radaraddon.rocketpod": "Rocket pod",
-  "block.radaraddon.rocketpod.description_0": "RMB with rockets: 1 item = 1 round (15 max); airborne HUD arming must finish before fire",
+  "block.radaraddon.rocketpod.description_0": "RMB with rockets: 1 item = 1 round (14 max, empty pod stays a pod); first round after empty needs HUD arming",
   "block.radaraddon.rocketpod_1": "Rocket pod",
   "block.radaraddon.rocketpod_2": "Rocket pod",
   "block.radaraddon.rocketpod_3": "Rocket pod",

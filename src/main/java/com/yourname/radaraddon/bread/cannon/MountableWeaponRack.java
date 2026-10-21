@@ -77,7 +77,7 @@ public final class MountableWeaponRack {
 			return MianbaosModernwarfareModBlocks.RACK.get().defaultBlockState();
 		}
 		Block b = current.getBlock();
-		if (RocketpodOps.lightAmmo(b) > 0) {
+		if (RocketpodOps.isLight(b)) {
 			return RocketpodOps.nextLight(current);
 		}
 		if (RocketpodOps.isMedium(b)) {

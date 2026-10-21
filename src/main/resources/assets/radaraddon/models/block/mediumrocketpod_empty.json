@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/zhong_xing_huo_jian_chao_2_empty",
+  "textures": {
+    "all": "radaraddon:block/zhong_xing_huo_jian_chao_2",
+    "particle": "radaraddon:block/zhong_xing_huo_jian_chao_2",
+    "0": "radaraddon:block/zhong_xing_huo_jian_chao_2"
+  },
+  "render_type": "solid"
+}
