@@ -19,10 +19,11 @@ import net.minecraft.world.phys.Vec3;
  * {@link CampaignVehicleBlock}. Destroyed ones leave a wreck block (unprotected, cleared when the replacement is laid)
  * and come back through {@link CampaignRuntime#repairComponents} after vehicle_recovery.
  * <ul>
- *   <li>Tor: own search/track radar, engages aircraft (VS craft in the air, flying players) out to tor_range with
- *       command-guided rounds; 8 ready rounds, then a reload. Driven from the campaign tick, so it fights without loaded chunks.
+ *   <li>Tor: own search/track radar, engages aircraft (VS craft in the air; never a player's body) out to tor_range
+ *       with command-guided rounds, at least 8 s apart; 8 ready rounds, then a reload. Driven from the campaign tick, so it fights without loaded chunks.
  *       It radiates, so anti-radiation missiles can hunt it.</li>
- *   <li>Gepard: twin 35 mm, block-entity driven like the node CIWS, reaches farther (gepard_range).</li>
+ *   <li>Gepard: twin 35 mm firing real CBC autocannon rounds (CampaignGepardGun, gepard_rpm), block-entity driven,
+ *       reaches farther (gepard_range).</li>
  *   <li>T-72: slow, inaccurate main gun at ground targets inside t72_range; mostly a target.</li>
  * </ul>
  */
@@ -30,8 +31,8 @@ public final class CampaignVehicles {
     private CampaignVehicles() {}
 
     public static final int TOR_CELLS = 8;
-    /** Ticks between Tor rounds, reload after the eighth, rounds in flight per Tor. */
-    static final long TOR_GAP = 50, TOR_RELOAD = 1200;
+    /** Ticks between Tor rounds (user 10-21: hard 8 s between missiles), reload after the eighth, rounds in flight per Tor. */
+    static final long TOR_GAP = 160, TOR_RELOAD = 1200;
     static final int TOR_SALVO = 2;
     /** Cold vertical launch from the top of the combat module (model height 5.46). */
     static final double TOR_LAUNCH_Y = 5.8, TOR_LAUNCH_SPEED = .9;
@@ -138,7 +139,8 @@ public final class CampaignVehicles {
             ServerPlayer best = null;
             double bestD = range * range;
             for (ServerPlayer p : l.players()) {
-                if (CampaignIntel.exempt(d, p) || !CampaignIntel.airborne(l, p)) continue;
+                // Aircraft only (user 10-21): a player on foot or on elytra is for the CIWS and the Gepard, never the Tor.
+                if (CampaignIntel.exempt(d, p) || !CampaignIntel.airborne(l, p) || CampaignIntel.playerShip(p) == 0) continue;
                 double d2 = CampaignIntel.playerPos(p).distanceToSqr(u.pos);
                 if (d2 > bestD || !CampaignIntel.enemySees(l, u, p, range)) continue;
                 best = p;
@@ -162,9 +164,7 @@ public final class CampaignVehicles {
         arrow.setDeltaMovement(dir.scale(TOR_LAUNCH_SPEED));
         FleetFlight.initialize(arrow, dir);
         arrow.getPersistentData().putLong("CampaignSource", u.contact);
-        long ship = CampaignIntel.playerShip(target);
-        if (ship != 0) arrow.getPersistentData().putLong("target_ship", ship);
-        else arrow.getPersistentData().putUUID(CampaignShot.NBT_TARGET_PLAYER, target.getUUID());
+        arrow.getPersistentData().putLong("target_ship", CampaignIntel.playerShip(target));
         if (!CampaignCombat.adopt(l, arrow)) {
             u.restartAfter = d.clock + 40;
             return false;

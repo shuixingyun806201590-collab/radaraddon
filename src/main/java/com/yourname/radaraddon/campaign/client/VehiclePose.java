@@ -10,12 +10,24 @@ public final class VehiclePose {
 
     final float turretYaw, gunPitch, radarSpin;
     final int mask;
+    /** Barrel run-back along the bore while firing (Gepard gun_left / gun_right), blocks. */
+    final float recoilLeft, recoilRight;
 
     public VehiclePose(float turretYaw, float gunPitch, float radarSpin, int mask) {
+        this(turretYaw, gunPitch, radarSpin, mask, 0f, 0f);
+    }
+
+    public VehiclePose(float turretYaw, float gunPitch, float radarSpin, int mask, float recoilLeft, float recoilRight) {
         this.turretYaw = turretYaw;
         this.gunPitch = gunPitch;
         this.radarSpin = radarSpin;
         this.mask = mask;
+        this.recoilLeft = recoilLeft;
+        this.recoilRight = recoilRight;
+    }
+
+    float recoil(String name) {
+        return name.equals("gun_left") ? recoilLeft : name.equals("gun_right") ? recoilRight : 0f;
     }
 
     float yaw(String name) {

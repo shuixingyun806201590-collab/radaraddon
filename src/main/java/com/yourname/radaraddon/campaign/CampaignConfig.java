@@ -15,6 +15,8 @@ public final class CampaignConfig {
         // 单个部件（发射架/岸舰车/指挥所/补给站）被毁后多久补一个新的；只在节点未开战、玩家都在布置距离外时补（用户 10-20）。
         Map.entry("component_recovery",900d),
         // 节点地面载具（用户 10-21）：道尔 / 猎豹 / T-72 的射程（格）与被毁后多久复活（秒，同样要玩家都远离）。
+        // 猎豹射速（发/分，两管交替，CBC 机炮弹；用户 10-21）。
+        Map.entry("gepard_rpm",600d),
         Map.entry("tor_range",2500d),Map.entry("gepard_range",500d),Map.entry("t72_range",400d),Map.entry("vehicle_recovery",600d),
         // 挖残骸得到的绿宝石券（T-72 ×1、猎豹 ×1.5、道尔 ×2），不掉车本身。
         Map.entry("wreck_cheques",40d),

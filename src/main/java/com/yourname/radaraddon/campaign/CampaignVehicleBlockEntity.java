@@ -27,8 +27,8 @@ import java.util.UUID;
  * pitch = degrees above the horizon.
  */
 public class CampaignVehicleBlockEntity extends BlockEntity implements ThermalEmitter {
-    /** Gepard bursts: a shot pair every GEPARD_PERIOD ticks for GEPARD_BURST ticks, then GEPARD_COOL. */
-    static final int GEPARD_PERIOD = 3, GEPARD_BURST = 30, GEPARD_COOL = 25;
+    /** Gepard bursts of GEPARD_BURST ticks, then GEPARD_COOL; the rate is CampaignGepardGun.perTick (gepard_rpm). */
+    static final int GEPARD_BURST = 30, GEPARD_COOL = 25;
     static final float GEPARD_SLEW = 7f, T72_SLEW = 1.6f, TOR_SLEW = 4f, AIM_TOLERANCE = 3f;
     static final int T72_RELOAD = 160;
     static final float T72_POWER = 2.5f;
@@ -44,7 +44,8 @@ public class CampaignVehicleBlockEntity extends BlockEntity implements ThermalEm
     public float renderYaw = Float.NaN, renderPitch, prevRenderYaw, prevRenderPitch;
 
     private CampaignUnit unit;
-    private int check, reload, burst, cool, syncCool;
+    private int check, reload, burst, cool, syncCool, barrel;
+    private double shotAcc;
     private long keepShip;
     private UUID keepPerson;
     private float sentYaw = Float.NaN, sentPitch;
@@ -145,23 +146,26 @@ public class CampaignVehicleBlockEntity extends BlockEntity implements ThermalEm
         keepPerson = person != null ? person.getUUID() : null;
         if (cool > 0) cool--;
         if (ship == null && person == null) { burst = 0; slew(hullYaw(), 0, GEPARD_SLEW); return; }
-        Vec3 at = ship != null ? ship.pos().add(ship.velTick().scale(muzzle.distanceTo(ship.pos()) / 55.0)) : person.position().add(0, 1, 0);
+        // Lead for the CBC round's flight time; a person on foot is aimed at the chest.
+        Vec3 at = ship != null ? ship.pos().add(ship.velTick().scale(muzzle.distanceTo(ship.pos()) / CampaignGepardGun.SPEED))
+                : person.position().add(0, 1, 0);
         boolean on = point(muzzle, at, GEPARD_SLEW);
-        if (!on || cool > 0 || l.getGameTime() % GEPARD_PERIOD != 0) return;
-        double dist = muzzle.distanceTo(at);
-        if (ship != null) {
-            double pk = Math.max(.25, .85 - .6 * dist / range);
-            for (int gun = 0; gun < 2; gun++) if (l.random.nextDouble() < pk) CiwsVsTargeting.applyHit(l, ship.pos(), ship.shipId(), ship.aircraft());
-        } else CampaignCiws.hitPerson(l, person, muzzle, range * .6);
-        firedAt = l.getGameTime();
+        if (!on || cool > 0) { shotAcc = 0; return; }
+        shotAcc += CampaignGepardGun.perTick(d);
         Vec3 dir = at.subtract(muzzle).normalize();
-        for (int side = -1; side <= 1; side += 2) {
-            Vec3 m = muzzle.add(dir.scale(3.2)).add(new Vec3(-dir.z, 0, dir.x).normalize().scale(side * 1.4));
-            l.sendParticles(ParticleTypes.FLASH, m.x, m.y, m.z, 1, 0, 0, 0, 0);
-            l.sendParticles(ParticleTypes.SMOKE, m.x, m.y, m.z, 2, .1, .1, .1, .02);
+        Vec3 side = new Vec3(-dir.z, 0, dir.x);
+        side = side.lengthSqr() < 1.0e-6 ? new Vec3(1, 0, 0) : side.normalize();
+        boolean air = ship != null && ship.aircraft();
+        while (shotAcc >= 1.0) {
+            shotAcc -= 1.0;
+            // the barrels alternate (gun_left / gun_right, 1.4 blocks either side, 3.2 ahead of the turret pivot)
+            int gun = barrel++ & 1;
+            Vec3 m = muzzle.add(dir.scale(3.2)).add(side.scale(gun == 0 ? -1.4 : 1.4));
+            if (!CampaignGepardGun.fire(l, m, at, air, range, unit.contact)) break;
+            CampaignGepardGun.effects(l, m, dir);
+            firedAt = l.getGameTime();
         }
-        if (burst % 6 == 0) l.playSound(null, muzzle.x, muzzle.y, muzzle.z, SoundEvents.GENERIC_EXPLODE, SoundSource.HOSTILE, 1.4f, 1.8f);
-        burst += GEPARD_PERIOD;
+        burst++;
         if (burst >= GEPARD_BURST) { burst = 0; cool = GEPARD_COOL; }
     }
 

@@ -30,6 +30,7 @@ public final class CampaignCbcHits {
     public static boolean kinetic(Entity projectile,BlockPos pos,boolean big){
         if(projectile==null||pos==null||!(projectile.level() instanceof ServerLevel l)||!CampaignProtection.active(l))return false;
         CampaignUnit u=CampaignBases.at(l,pos);if(u==null)return false;
+        if(projectile.getPersistentData().getLong("CampaignSource")!=0L)return true; // the campaign's own Gepard rounds stop on its own armour
         if(!u.alive())return true; // wreck block waiting to be cleared: absorbs the round, no second kill
         double speed=projectile.getDeltaMovement().length();
         double dmg=big?clamp(speed*BIG_PER_SPEED,BIG_MIN,BIG_MAX):clamp(speed*AUTO_PER_SPEED,AUTO_MIN,AUTO_MAX);
@@ -40,7 +41,7 @@ public final class CampaignCbcHits {
 
     /** 出膛（EntityJoinLevelEvent）：记下开炮者。舰炮记这条船上的玩家，岸炮记炮位附近最近的玩家。 */
     static void stamp(ServerLevel l,Entity e){
-        if(!cannonRound(e))return;var tag=e.getPersistentData();if(tag.hasUUID(SHOOTER))return;
+        if(!cannonRound(e))return;var tag=e.getPersistentData();if(tag.hasUUID(SHOOTER)||tag.getLong("CampaignSource")!=0L)return;
         UUID who=null;Vec3 at=e.position();
         Object ship=com.yourname.radaraddon.vs2.VsPhysics.shipAt(l,BlockPos.containing(at));long id=com.yourname.radaraddon.vs2.VsPhysics.shipId(ship);
         if(id!=0){at=com.yourname.radaraddon.vs2.VsPhysics.pointToWorld(ship,at,false);for(ServerPlayer p:l.players())if(CampaignIntel.playerShip(p)==id){who=p.getUUID();break;}}

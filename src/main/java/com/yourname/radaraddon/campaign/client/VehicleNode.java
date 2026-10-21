@@ -54,13 +54,14 @@ public final class VehicleNode {
 
     void draw(PoseStack p, VertexConsumer out, int light, int overlay, VehiclePose pose) {
         if (pose.hidden(name)) return;
-        float yaw = pose.yaw(name), pitch = pose.pitch(name);
-        boolean moved = yaw != 0 || pitch != 0;
+        float yaw = pose.yaw(name), pitch = pose.pitch(name), recoil = pose.recoil(name);
+        boolean moved = yaw != 0 || pitch != 0 || recoil != 0;
         if (moved) {
             p.pushPose();
             p.translate(px, py, pz);
             if (yaw != 0) p.mulPose(Axis.YP.rotationDegrees(yaw));
             if (pitch != 0) p.mulPose(Axis.XP.rotationDegrees(-pitch));
+            if (recoil != 0) p.translate(0, 0, -recoil); // along the bore (model front is +Z)
             p.translate(-px, -py, -pz);
         }
         var last = p.last();
