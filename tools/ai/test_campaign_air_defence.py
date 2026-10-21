@@ -68,6 +68,20 @@ check('tag.getLong("CampaignSource")!=0L)return;' in stamp, "own rounds are not 
 check("float recoil(String name)" in POSE and 'p.translate(0, 0, -recoil);' in NODE, "barrel run-back along the bore")
 check("kind == CampaignKind.GEPARD && time - be.firedAt < 6" in REN, "recoil while the synced firedAt is recent")
 
+# Gepard friendly fire (user 10-21 "猎豹也会攻击自己的ai战斗机": real rounds hit own fighters near the target)
+GUN = (J / "campaign/CampaignGepardGun.java").read_text(encoding="utf-8")
+HITS = (J / "campaign/CampaignCbcHits.java").read_text(encoding="utf-8")
+gep = BE.split("private void gepardTick(ServerLevel l) {")[1].split("\n    }\n")[0]
+check("CampaignGepardGun.friendlyInLine(l, muzzle, at, keepShip)) { shotAcc = 0; return; }" in gep, "hold fire with own hull on the line")
+side = GUN.split("static boolean campaignSide(ServerLevel l, long shipId) {")[1].split("\n    }\n")[0]
+check("CampaignRuntime.unit(l, shipId) != null" in side and "isTaovAi(shipId)" in side and "!com.yourname.radaraddon.compat.taov.TaovAllyIff.isPlayerSideAi(l, shipId)" in side,
+      "campaign side = campaign unit or non-player TAOV AI")
+line = GUN.split("static boolean friendlyInLine(")[1].split("\n    }\n")[0]
+check("s.id() == target" in line and "along > len + LINE_PAST" in line and "LINE_CLEAR" in line, "line to the aim and past it, target excluded")
+kin = HITS.split("public static boolean kinetic(")[1].split("\n    }\n")[0]
+check('getLong("CampaignSource")!=0L&&CampaignGepardGun.campaignSide(l,' in kin and kin.index("campaignSide") < kin.index("CampaignBases.at"),
+      "a Gepard round on a campaign-side hull stops without damage")
+
 # CIWS IFF
 snap = CIWS.split("private static Aim snapshot(ServerLevel level, Vec3 muzzle, long ownShipId,\n                                VsShipCache.CachedShip ship, boolean engageHostileVs) {")[1].split("\n    }\n")[0]
 check("!AiCombatMass.isTaovAi(ownShipId) && TaovAllyIff.isPlayerSideAi(level, ship.id())) return null;" in snap,
@@ -76,6 +90,17 @@ check(snap.index("isPlayerSideAi") < snap.index("if (ownShipId != 0L) {"), "befo
 check("return snap != null && snap.hasBb && snap.allyLike;" in IFF, "allyLike = TAOV hired || isFriendly")
 
 # LOD
+VM = (J / "campaign/client/VehicleModels.java").read_text(encoding="utf-8")
+check('texture(lod < 0 ? id : id.substring(0, lod))' in VM, "LODs use the base palette texture (no missing-texture)")
+check("return 384;" in REN, "drawn out to 384 blocks (LOD2 is cheap)")
+for name in ("tor", "gepard", "t72", "tor_wreck", "gepard_wreck", "t72_wreck"):
+    check((ROOT / f"src/main/resources/assets/radaraddon/textures/vehicle/{name}.png").exists(), f"{name}.png exists")
+FXS = (J / "campaign/CampaignLaunchFx.java").read_text(encoding="utf-8")
+check("CampaignLaunchFx.coldLaunch(l, start.x, start.y, start.z);" in VEH and "WeaponSpectacle" not in launch,
+      "Tor launch: smoke + launch sound, no explosion spectacle")
+check("WeaponSpectacle" not in FXS and "ModSounds.MISSILE_LAUNCH" in FXS, "launch FX has no blast")
+BASES = (J / "campaign/CampaignBases.java").read_text(encoding="utf-8")
+check("CampaignLaunchFx.coldLaunch(l,u.pos.x,u.pos.y+ASM_STRUCTURE_TOP,u.pos.z);" in BASES, "coastal ASM launch too")
 check('String lod = d2 > LOD2 ? "_lod2" : d2 > LOD1 ? "_lod1" : "";' in REN and 'id + lod' in REN and '"_wreck" + lod' in REN,
       "renderer picks the LOD by camera distance (wrecks too)")
 

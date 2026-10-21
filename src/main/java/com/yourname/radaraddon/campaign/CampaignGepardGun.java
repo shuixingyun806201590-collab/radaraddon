@@ -53,6 +53,40 @@ public final class CampaignGepardGun {
         return l.addFreshEntity(round);
     }
 
+    /**
+     * A campaign-side hull: a campaign unit's ship or a TAOV AI that is not a player's hired / friendly one
+     * (user 10-21: the Gepard's real rounds hit the campaign's own AI fighters).
+     */
+    static boolean campaignSide(ServerLevel l, long shipId) {
+        if (shipId <= 0L) return false;
+        if (CampaignRuntime.unit(l, shipId) != null) return true;
+        return com.yourname.radaraddon.munitions.AiCombatMass.isTaovAi(shipId)
+                && !com.yourname.radaraddon.compat.taov.TaovAllyIff.isPlayerSideAi(l, shipId);
+    }
+
+    /**
+     * Hold fire while a campaign-side hull is near the line of fire (past the muzzle, short of the aim plus the
+     * proximity-fuze reach): the flak would burst on it and AP rounds go on past a miss.
+     */
+    static boolean friendlyInLine(ServerLevel l, Vec3 muzzle, Vec3 aim, long target) {
+        Vec3 d = aim.subtract(muzzle);
+        double len = d.length();
+        if (len < 1.0e-3) return false;
+        Vec3 u = d.scale(1.0 / len);
+        for (var s : com.yourname.radaraddon.vs2.VsShipCache.queryAround(l, muzzle, len + LINE_PAST, Double.NEGATIVE_INFINITY)) {
+            if (s.id() == target || s.pos() == null || !campaignSide(l, s.id())) continue;
+            Vec3 r = s.pos().subtract(muzzle);
+            double along = r.dot(u);
+            if (along < 2.0 || along > len + LINE_PAST) continue;
+            double radius = .5 * Math.sqrt(s.dx() * s.dx() + s.dy() * s.dy() + s.dz() * s.dz()) + LINE_CLEAR;
+            if (r.subtract(u.scale(along)).lengthSqr() < radius * radius) return true;
+        }
+        return false;
+    }
+
+    /** Fire-line clearance: hull half-diagonal plus this; checked this far past the aim point. */
+    static final double LINE_CLEAR = 10.0, LINE_PAST = 60.0;
+
     /** Muzzle flash, smoke and the shot sound (this mod's assets). */
     static void effects(ServerLevel l, Vec3 m, Vec3 dir) {
         var fire = MianbaosModernwarfareModParticleTypes.MORTARFIRE.get();

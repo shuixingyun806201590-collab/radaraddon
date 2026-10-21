@@ -63,6 +63,6 @@ public class CampaignVehicleRenderer implements BlockEntityRenderer<CampaignVehi
 
     @Override
     public int getViewDistance() {
-        return 192;
+        return 384; // far ones draw the 1.6k-triangle LOD2 (user 10-21: vehicles vanished at range)
     }
 }

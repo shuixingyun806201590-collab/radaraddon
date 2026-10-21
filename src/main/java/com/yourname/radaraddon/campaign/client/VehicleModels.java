@@ -41,7 +41,9 @@ public final class VehicleModels {
     }
 
     public static void draw(String id, VehiclePose pose, PoseStack p, MultiBufferSource b, int light, int overlay) {
-        var out = b.getBuffer(RenderType.entityCutoutNoCull(texture(id)));
+        // LOD meshes (<id>_lod1/_lod2) share the base model's palette texture (user 10-21: they drew missing-texture).
+        int lod = id.indexOf("_lod");
+        var out = b.getBuffer(RenderType.entityCutoutNoCull(texture(lod < 0 ? id : id.substring(0, lod))));
         for (VehicleNode n : MODELS.computeIfAbsent(id, VehicleModels::load)) n.draw(p, out, light, overlay, pose);
     }
 }
