@@ -71,20 +71,35 @@ public final class RocketpodOps {
 	}
 
 	/** 轻型火箭巢（含空巢 {@code rocketpod_14}）。 */
+	/** Per-block answers: Create arms classify every block of a cannon structure each tick, and the registry lookup +
+	 *  regex was ~0.5% of the server thread (spark 10-21). Blocks are registry singletons, so the answer never changes. */
+	private static final java.util.Map<Block, Boolean> LIGHT = new java.util.concurrent.ConcurrentHashMap<>();
+	private static final java.util.Map<Block, Boolean> MEDIUM = new java.util.concurrent.ConcurrentHashMap<>();
+
 	public static boolean isLight(Block block) {
-		if (block instanceof RocketpodBlock) {
-			return true;
+		if (block == null) {
+			return false;
 		}
-		ResourceLocation id = ForgeRegistries.BLOCKS.getKey(block);
-		return id != null && LIGHT_PATH.matcher(id.getPath()).matches();
+		return LIGHT.computeIfAbsent(block, b -> {
+			if (b instanceof RocketpodBlock) {
+				return true;
+			}
+			ResourceLocation id = ForgeRegistries.BLOCKS.getKey(b);
+			return id != null && LIGHT_PATH.matcher(id.getPath()).matches();
+		});
 	}
 
 	public static boolean isMedium(Block block) {
-		if (block instanceof MediumrocketpodBlock) {
-			return true;
+		if (block == null) {
+			return false;
 		}
-		ResourceLocation id = ForgeRegistries.BLOCKS.getKey(block);
-		return id != null && "mediumrocketpod".equals(id.getPath());
+		return MEDIUM.computeIfAbsent(block, b -> {
+			if (b instanceof MediumrocketpodBlock) {
+				return true;
+			}
+			ResourceLocation id = ForgeRegistries.BLOCKS.getKey(b);
+			return id != null && "mediumrocketpod".equals(id.getPath());
+		});
 	}
 
 	/** 轻型余弹；非轻型返回 0。 */

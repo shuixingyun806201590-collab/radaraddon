@@ -38,12 +38,20 @@ public final class CountermeasureLauncherOps {
 
 	private CountermeasureLauncherOps() {}
 
+	/** Per-block answer (registry singletons): this ran for every structure block an arm looked at (spark 10-21). */
+	private static final java.util.Map<Block, Boolean> LAUNCHER = new java.util.concurrent.ConcurrentHashMap<>();
+
 	public static boolean isLauncher(Block block) {
-		if (block instanceof CountermeasurelauncherBlock) {
-			return true;
+		if (block == null) {
+			return false;
 		}
-		var id = ForgeRegistries.BLOCKS.getKey(block);
-		return id != null && "countermeasurelauncher".equals(id.getPath());
+		return LAUNCHER.computeIfAbsent(block, b -> {
+			if (b instanceof CountermeasurelauncherBlock) {
+				return true;
+			}
+			var id = ForgeRegistries.BLOCKS.getKey(b);
+			return id != null && "countermeasurelauncher".equals(id.getPath());
+		});
 	}
 
 	public static boolean isAmmo(Item item) {
