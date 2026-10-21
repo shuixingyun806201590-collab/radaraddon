@@ -6,7 +6,6 @@ import com.simibubi.create.content.contraptions.ControlledContraptionEntity;
 import com.simibubi.create.content.contraptions.bearing.BearingBlock;
 import com.simibubi.create.content.contraptions.bearing.MechanicalBearingBlockEntity;
 import com.simibubi.create.foundation.utility.AngleHelper;
-import com.simibubi.create.foundation.utility.ServerSpeedProvider;
 import com.verr1.taov.mixinduck.ICannonAccess;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.bread.cannon.ContraptionRackAccess;
@@ -53,9 +52,16 @@ public class OrdinanceTelBlockEntity extends MechanicalBearingBlockEntity implem
 	private float restYaw;
 	private float pitchSign = -1.0F;
 	private boolean restPoseReady;
-	private float nestCreateTarget;
-	private float nestCreateAngle;
-	private int nestSyncTicks;
+	/** Client copy of every nested child's servo (seat -> target, angle, slew, min, max), see OrdinanceTelNestOps.writeServos. */
+	private final java.util.Map<Long, float[]> nestSync = new java.util.HashMap<>();
+	private boolean nestSyncFresh;
+	private int nestSig;
+	private boolean nestPending;
+	private long lastNestSend;
+	/** Nest packets: at most one per NEST_SEND_GAP ticks on change, plus a resync every NEST_RESYNC ticks while a child slews. */
+	private static final long NEST_SEND_GAP = 2L, NEST_RESYNC = 20L;
+	/** Client: a packet this far from the local servo angle is a real desync and is taken at once. */
+	private static final float CLIENT_RESNAP_DEG = 30.0F;
 
 	public OrdinanceTelBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
 		super(type, pos, state);
@@ -291,9 +297,11 @@ public class OrdinanceTelBlockEntity extends MechanicalBearingBlockEntity implem
 	@Override
 	public float getAngularSpeed() {
 		float step = servoStep();
-		if (level != null && level.isClientSide()) {
-			step *= ServerSpeedProvider.get();
-			step += clientAngleDiff / 3.0F;
+		// Both sides run the same clamped servo toward the synced target; Create's speed scale and clientAngleDiff
+		// pull made the client overshoot and hunt at the end of a slew (same fault as the radar antenna).
+		if (level != null && level.isClientSide() && Math.abs(clientAngleDiff) > CLIENT_RESNAP_DEG) {
+			step += clientAngleDiff;
+			clientAngleDiff = 0.0F;
 		}
 		return step;
 	}
@@ -311,11 +319,8 @@ public class OrdinanceTelBlockEntity extends MechanicalBearingBlockEntity implem
 		}
 		super.tick();
 		OrdinanceTelNestOps.tick(this);
-		if (!level.isClientSide() && running && OrdinanceTelNestOps.hasPitchNest(this)) {
-			if (++nestSyncTicks >= 2) {
-				nestSyncTicks = 0;
-				sendData();
-			}
+		if (!level.isClientSide() && running) {
+			syncNest(level.getGameTime());
 		}
 		if (!level.isClientSide() && userAssemble) {
 			if (running) {
@@ -333,6 +338,21 @@ public class OrdinanceTelBlockEntity extends MechanicalBearingBlockEntity implem
 		}
 	}
 
+	/** Server: send the TEL packet when a child's command changes (throttled), and slowly while one is still slewing. */
+	private void syncNest(long gt) {
+		int sig = OrdinanceTelNestOps.servoSignature(this);
+		if (sig != nestSig) {
+			nestSig = sig;
+			nestPending = true;
+		}
+		boolean resync = gt - lastNestSend >= NEST_RESYNC && OrdinanceTelNestOps.nestMoving(this);
+		if ((nestPending && gt - lastNestSend >= NEST_SEND_GAP) || resync) {
+			nestPending = false;
+			lastNestSend = gt;
+			sendData();
+		}
+	}
+
 	@Override
 	public void write(CompoundTag compound, boolean clientPacket) {
 		compound.putFloat("TelTarget", targetAngle);
@@ -345,8 +365,9 @@ public class OrdinanceTelBlockEntity extends MechanicalBearingBlockEntity implem
 		compound.putFloat("TelRestYaw", restYaw);
 		compound.putFloat("TelPitchSign", pitchSign);
 		compound.putBoolean("TelRestReady", restPoseReady);
-		compound.putFloat("TelNestTarget", nestCreateTarget);
-		compound.putFloat("TelNestAngle", nestCreateAngle);
+		if (clientPacket) {
+			compound.put("TelNestServos", OrdinanceTelNestOps.writeServos(this));
+		}
 		super.write(compound, clientPacket);
 	}
 
@@ -370,18 +391,19 @@ public class OrdinanceTelBlockEntity extends MechanicalBearingBlockEntity implem
 				angle = targetAngle;
 			}
 		}
-		lastCmdYaw = compound.getFloat(NBT_YAW);
-		lastCmdPitch = compound.getFloat(NBT_PITCH);
 		if (compound.contains("TelRestYaw")) {
 			restYaw = compound.getFloat("TelRestYaw");
 			pitchSign = compound.getFloat("TelPitchSign") >= 0.0F ? 1.0F : -1.0F;
 			restPoseReady = compound.getBoolean("TelRestReady");
 		}
-		if (compound.contains("TelNestTarget")) {
-			nestCreateTarget = compound.getFloat("TelNestTarget");
-		}
-		if (compound.contains("TelNestAngle")) {
-			nestCreateAngle = compound.getFloat("TelNestAngle");
+		// NBT_YAW / NBT_PITCH hold Create-frame angles (write() stores yaw()/pitch(); the legacy branch above reads
+		// them as a target). The last command is kept in the world frame, so convert back - reading them raw flipped
+		// the commanded pitch on every client packet and after every reload.
+		lastCmdYaw = fromCreateYaw(compound.getFloat(NBT_YAW));
+		lastCmdPitch = fromCreatePitch(compound.getFloat(NBT_PITCH));
+		if (clientPacket && compound.contains("TelNestServos")) {
+			OrdinanceTelNestOps.readServos(nestSync, compound.getList("TelNestServos", net.minecraft.nbt.Tag.TAG_COMPOUND));
+			nestSyncFresh = true;
 		}
 	}
 
@@ -395,17 +417,15 @@ public class OrdinanceTelBlockEntity extends MechanicalBearingBlockEntity implem
 		return restPoseReady;
 	}
 
-	public void setNestCreateServo(float target, float ang) {
-		this.nestCreateTarget = target;
-		this.nestCreateAngle = ang;
+	public java.util.Map<Long, float[]> nestSync() {
+		return nestSync;
 	}
 
-	public float nestCreateTarget() {
-		return nestCreateTarget;
-	}
-
-	public float nestCreateAngle() {
-		return nestCreateAngle;
+	/** Client: true once per received packet (children re-check against it only then). */
+	public boolean takeNestSyncFresh() {
+		boolean f = nestSyncFresh;
+		nestSyncFresh = false;
+		return f;
 	}
 
 	public float toCreateYaw(float worldYaw) {

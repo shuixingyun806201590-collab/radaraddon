@@ -12,6 +12,8 @@ import com.simibubi.create.content.contraptions.OrientedContraptionEntity;
 import com.simibubi.create.content.contraptions.StructureTransform;
 import com.simibubi.create.content.contraptions.bearing.BearingContraption;
 import com.simibubi.create.content.contraptions.glue.SuperGlueEntity;
+import com.simibubi.create.foundation.collision.Matrix3d;
+import com.simibubi.create.foundation.utility.AngleHelper;
 import com.simibubi.create.foundation.utility.VecHelper;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.bread.cannon.ContraptionRackAccess;
@@ -32,6 +34,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
@@ -79,6 +82,16 @@ public final class OrdinanceTelNestOps {
 	private static final WeakHashMap<Entity, OrdinanceTelNestControl> TEL = new WeakHashMap<>();
 	private static final WeakHashMap<Entity, OrdinanceTelCbcControl> CBC = new WeakHashMap<>();
 	private static final WeakHashMap<Entity, BlockPos> SEAT = new WeakHashMap<>();
+	/** Child servo settings read from entity NBT before its controller exists (consumed by controlFor). */
+	private static final WeakHashMap<Entity, CompoundTag> RESTORED = new WeakHashMap<>();
+	private static final String NBT_SERVO = "TelNestServo";
+	/** Client: re-snap a child only when a fresh packet says it is this far off (otherwise both sides run the same servo). */
+	private static final float RESNAP_DEG = 12.0F;
+	private static final org.slf4j.Logger LOG = com.mojang.logging.LogUtils.getLogger();
+	private static final Set<String> WARNED = new HashSet<>();
+	@Nullable
+	private static java.lang.reflect.Field crsMatrix;
+	private static boolean crsMatrixTried;
 	private static boolean checks;
 
 	private OrdinanceTelNestOps() {}
@@ -651,24 +664,6 @@ public final class OrdinanceTelNestOps {
 		return null;
 	}
 
-	public static boolean hasPitchNest(OrdinanceTelBlockEntity tel) {
-		AbstractContraptionEntity parent = tel == null ? null : tel.moved();
-		if (parent == null) {
-			return false;
-		}
-		for (Entity p : parent.getPassengers()) {
-			if (p instanceof ControlledContraptionEntity nested) {
-				OrdinanceTelNestControl ctrl = TEL.get(nested);
-				if (ctrl != null && !ctrl.yawAxis()) {
-					return true;
-				}
-			} else if (p instanceof PitchOrientedContraptionEntity) {
-				return true;
-			}
-		}
-		return false;
-	}
-
 	private static List<OrdinanceTelNestHub> listHubs(OrdinanceTelContraption parent) {
 		List<OrdinanceTelNestHub> out = new ArrayList<>();
 		for (Map.Entry<BlockPos, StructureBlockInfo> e : parent.getBlocks().entrySet()) {
@@ -819,7 +814,8 @@ public final class OrdinanceTelNestOps {
 			}
 			drop(parent, peel);
 		} catch (AssemblyException ignored) {
-		} catch (Throwable ignored) {
+		} catch (Throwable t) {
+			warnOnce("peel nested hubs", t);
 		}
 	}
 
@@ -918,7 +914,8 @@ public final class OrdinanceTelNestOps {
 				} else {
 					spawnCbc(tel, parent, oc, hub, world);
 				}
-			} catch (Throwable ignored) {
+			} catch (Throwable t) {
+				warnOnce("remount saved nest", t);
 			}
 		}
 	}
@@ -1091,7 +1088,8 @@ public final class OrdinanceTelNestOps {
 		}
 		try {
 			mounted.removeBlocksFromWorld(world, BlockPos.ZERO);
-		} catch (Throwable ignored) {
+		} catch (Throwable t) {
+			warnOnce("remove mounted blocks", t);
 		}
 		Direction ori = mounted.initialOrientation();
 		PitchOrientedContraptionEntity poce = PitchOrientedContraptionEntity.create(world, mounted, ori, false);
@@ -1136,6 +1134,30 @@ public final class OrdinanceTelNestOps {
 		return null;
 	}
 
+	/** One controller per nested child, on both sides; saved settings (RESTORED) win over the bare entity angle. */
+	private static OrdinanceTelNestControl controlFor(ControlledContraptionEntity nested, BlockPos controllerPos) {
+		OrdinanceTelNestControl c = TEL.get(nested);
+		if (c != null) {
+			return c;
+		}
+		CompoundTag saved = RESTORED.remove(nested);
+		c = new OrdinanceTelNestControl(controllerPos, childYawAxis(nested), saved);
+		c.attach(nested);
+		if (saved != null) {
+			c.adoptAngle(nested.getAngle(1.0F));
+		} else {
+			c.snapTo(nested.getAngle(1.0F));
+		}
+		TEL.put(nested, c);
+		return c;
+	}
+
+	static void warnOnce(String where, Throwable t) {
+		if (WARNED.add(where)) {
+			LOG.warn("[tel-nest] {} failed: {}", where, t.toString(), t);
+		}
+	}
+
 	public static void tick(OrdinanceTelBlockEntity tel) {
 		if (tel == null) {
 			return;
@@ -1149,58 +1171,122 @@ public final class OrdinanceTelNestOps {
 		}
 		Level world = tel.getLevel();
 		boolean client = world != null && world.isClientSide();
+		boolean fresh = client && tel.takeNestSyncFresh();
 		for (Entity p : parent.getPassengers()) {
 			if (p instanceof ControlledContraptionEntity nested) {
-				OrdinanceTelNestControl ctrl = TEL.computeIfAbsent(nested, e -> {
-					OrdinanceTelNestControl c = new OrdinanceTelNestControl(tel.getBlockPos(), childYawAxis(nested),
-							null);
-					c.attach(nested);
-					c.snapTo(nested.getAngle(1.0F));
-					return c;
-				});
+				OrdinanceTelNestControl ctrl = controlFor(nested, tel.getBlockPos());
+				// Every child, any axis: the server servo is the authority; the client runs the same servo toward the
+				// synced target and only re-snaps on a fresh packet that disagrees by more than RESNAP_DEG.
 				if (client) {
-					if (!ctrl.yawAxis()) {
-						ctrl.setSlew(tel.slewDegPerSec());
-						ctrl.setTarget(tel.nestCreateTarget());
-						float synced = tel.nestCreateAngle();
-						if (Math.abs(Mth.wrapDegrees(ctrl.angle() - synced)) > 12.0F) {
-							ctrl.snapTo(synced);
-						}
-						ctrl.tickServo();
+					float[] synced = fresh ? syncedServo(tel, parent, nested) : null;
+					if (synced != null) {
+						ctrl.applySync(synced, RESNAP_DEG);
 					}
-				} else if (ctrl.driven()) {
-					ctrl.setSlew(tel.slewDegPerSec());
 					ctrl.tickServo();
-					if (!ctrl.yawAxis()) {
-						tel.setNestCreateServo(ctrl.target(), ctrl.angle());
-					}
+				} else if (ctrl.driven()) {
+					ctrl.tickServo();
 				} else {
 					ctrl.holdFrozen();
-					if (!ctrl.yawAxis()) {
-						tel.setNestCreateServo(ctrl.target(), ctrl.angle());
-					}
 				}
 				followSeat(parent, nested);
 			} else if (p instanceof PitchOrientedContraptionEntity poce) {
-				if (!client) {
-					CBC.computeIfAbsent(poce, e -> new OrdinanceTelCbcControl(tel.getBlockPos())).bind(poce);
-					float parentYaw = 0.0F;
-					if (parent instanceof ControlledContraptionEntity pce
-							&& pce.getRotationAxis() == Direction.Axis.Y) {
-						parentYaw = pce.getAngle(1.0F);
-					}
-					if (tel.yawAxis()) {
-						poce.yaw = poce.getInitialYaw() - parentYaw;
-						poce.prevYaw = poce.yaw;
-						poce.pitch = tel.fromCreatePitch(tel.pitch());
-					} else {
-						poce.yaw = tel.fromCreateYaw(tel.yaw());
-						poce.pitch = tel.fromCreatePitch(tel.pitch());
-					}
+				CBC.computeIfAbsent(poce, e -> new OrdinanceTelCbcControl(tel.getBlockPos())).bind(poce);
+				// Same pose function on both sides (yaw()/pitch() are synced in the TEL packet).
+				float parentYaw = 0.0F;
+				if (parent instanceof ControlledContraptionEntity pce && pce.getRotationAxis() == Direction.Axis.Y) {
+					parentYaw = pce.getAngle(1.0F);
 				}
+				if (tel.yawAxis()) {
+					poce.yaw = poce.getInitialYaw() - parentYaw;
+					poce.prevYaw = poce.yaw;
+				} else {
+					poce.yaw = tel.fromCreateYaw(tel.yaw());
+				}
+				poce.pitch = tel.fromCreatePitch(tel.pitch());
 				followSeat(parent, poce);
 			}
 		}
+	}
+
+	/** Server: per-child servo state for the TEL packet, keyed by seat (the child's connected block in the parent). */
+	public static ListTag writeServos(OrdinanceTelBlockEntity tel) {
+		ListTag out = new ListTag();
+		AbstractContraptionEntity parent = tel == null ? null : tel.moved();
+		if (parent == null) {
+			return out;
+		}
+		for (Entity p : parent.getPassengers()) {
+			OrdinanceTelNestControl ctrl = p instanceof ControlledContraptionEntity ? TEL.get(p) : null;
+			BlockPos seat = ctrl == null ? null : seatOf(parent, p);
+			if (seat == null) {
+				continue;
+			}
+			CompoundTag t = new CompoundTag();
+			t.putLong("Seat", seat.asLong());
+			t.putFloat("T", ctrl.target());
+			t.putFloat("A", ctrl.angle());
+			t.putFloat("S", ctrl.slew());
+			t.putFloat("Lo", ctrl.min());
+			t.putFloat("Hi", ctrl.max());
+			out.add(t);
+		}
+		return out;
+	}
+
+	/** Client: packet list -> seat -> {target, angle, slew, min, max}. */
+	public static void readServos(Map<Long, float[]> into, ListTag list) {
+		into.clear();
+		for (int i = 0; i < list.size(); i++) {
+			CompoundTag t = list.getCompound(i);
+			into.put(t.getLong("Seat"), new float[] {t.getFloat("T"), t.getFloat("A"), t.getFloat("S"),
+					t.getFloat("Lo"), t.getFloat("Hi")});
+		}
+	}
+
+	@Nullable
+	private static float[] syncedServo(OrdinanceTelBlockEntity tel, AbstractContraptionEntity parent, Entity child) {
+		BlockPos seat = seatOf(parent, child);
+		return seat == null ? null : tel.nestSync().get(seat.asLong());
+	}
+
+	/**
+	 * Server: changes whenever a child's commanded state (target / slew / limits) or a CBC child's command changes, so the
+	 * TEL only sends a packet on change instead of every other tick.
+	 */
+	public static int servoSignature(OrdinanceTelBlockEntity tel) {
+		AbstractContraptionEntity parent = tel == null ? null : tel.moved();
+		if (parent == null) {
+			return 0;
+		}
+		int h = 1;
+		for (Entity p : parent.getPassengers()) {
+			OrdinanceTelNestControl ctrl = p instanceof ControlledContraptionEntity ? TEL.get(p) : null;
+			if (ctrl != null) {
+				h = 31 * h + Float.floatToIntBits(ctrl.target());
+				h = 31 * h + Float.floatToIntBits(ctrl.slew());
+				h = 31 * h + Float.floatToIntBits(ctrl.min());
+				h = 31 * h + Float.floatToIntBits(ctrl.max());
+			} else if (p instanceof PitchOrientedContraptionEntity) {
+				// only the commanded axis: the other one follows the parent angle, which the client already has
+				h = 31 * h + Float.floatToIntBits(tel.yawAxis() ? tel.pitch() : tel.yaw());
+			}
+		}
+		return h;
+	}
+
+	/** Server: some child is still slewing (a slow resync covers lost packets meanwhile). */
+	public static boolean nestMoving(OrdinanceTelBlockEntity tel) {
+		AbstractContraptionEntity parent = tel == null ? null : tel.moved();
+		if (parent == null) {
+			return false;
+		}
+		for (Entity p : parent.getPassengers()) {
+			OrdinanceTelNestControl ctrl = p instanceof ControlledContraptionEntity ? TEL.get(p) : null;
+			if (ctrl != null && Math.abs(Mth.wrapDegrees(ctrl.target() - ctrl.angle())) > 0.01F) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private static void ensureNestedDriven(OrdinanceTelBlockEntity tel) {
@@ -1226,7 +1312,8 @@ public final class OrdinanceTelNestOps {
 				} else {
 					spawnCbc(tel, cce, oc, hub, world);
 				}
-			} catch (Throwable ignored) {
+			} catch (Throwable t) {
+				warnOnce("spawn nested child", t);
 			}
 		}
 	}
@@ -1246,7 +1333,6 @@ public final class OrdinanceTelNestOps {
 				if (ctrl != null && !ctrl.yawAxis()) {
 					ctrl.setSlew(tel.slewDegPerSec());
 					ctrl.setTarget(value);
-					tel.setNestCreateServo(ctrl.target(), ctrl.angle());
 				}
 			} else if (p instanceof PitchOrientedContraptionEntity poce) {
 				poce.pitch = tel.fromCreatePitch(value);
@@ -1288,7 +1374,8 @@ public final class OrdinanceTelNestOps {
 						&& poce.getContraption() instanceof AbstractMountedCannonContraption mounted) {
 					try {
 						mounted.fireShot(sl, poce);
-					} catch (Throwable ignored) {
+					} catch (Throwable t) {
+						warnOnce("fire CBC rider", t);
 					}
 				}
 			}
@@ -1338,7 +1425,8 @@ public final class OrdinanceTelNestOps {
 			}
 			bakeRestPose(tel, oc);
 			return true;
-		} catch (Throwable ignored) {
+		} catch (Throwable t) {
+			warnOnce("assemble nest", t);
 			return false;
 		}
 	}
@@ -1655,12 +1743,7 @@ public final class OrdinanceTelNestOps {
 		if (!ridingTel(cce)) {
 			return null;
 		}
-		return TEL.computeIfAbsent(cce, e -> {
-			OrdinanceTelNestControl c = new OrdinanceTelNestControl(cce.blockPosition(), childYawAxis(cce), null);
-			c.attach(cce);
-			c.snapTo(cce.getAngle(1.0F));
-			return c;
-		});
+		return controlFor(cce, cce.blockPosition());
 	}
 
 	@Nullable
@@ -1813,18 +1896,74 @@ public final class OrdinanceTelNestOps {
 				seat.z - Mth.lerp(partialTicks, self.zo, self.getZ()));
 	}
 
+	/**
+	 * Collision frame of a nested child. Create's collider maps world -> local with {@code asMatrix()}, which it builds as
+	 * Rx(-x)·Ry(-y)·Rz(-z) from per-axis sums - wrong whenever the child axis follows the parent's in x-y-z order
+	 * (a Z-axis pitch child on a yaw base, any Y/Z child on an X base).
+	 * The child's local->world is parent∘child (see nestApplyRotation), so world->local = M(child)·M(parent); that
+	 * product is put in the state's cached matrix. The Euler fields stay filled for hasVerticalRotation().
+	 */
 	@Nullable
 	public static AbstractContraptionEntity.ContraptionRotationState nestRotationState(ControlledContraptionEntity self) {
-		if (self == null || !(self.getVehicle() instanceof ControlledContraptionEntity parent)) {
+		if (self == null || !(self.getVehicle() instanceof AbstractContraptionEntity parent)) {
 			return null;
 		}
 		if (!ridingTel(self)) {
 			return null;
 		}
+		AbstractContraptionEntity.ContraptionRotationState up = parent.getRotationState();
 		AbstractContraptionEntity.ContraptionRotationState crs = new AbstractContraptionEntity.ContraptionRotationState();
-		addAxis(crs, self.getRotationAxis(), self.getAngle(1.0F));
-		addAxis(crs, parent.getRotationAxis(), parent.getAngle(1.0F));
+		float a = self.getAngle(1.0F);
+		addAxis(crs, self.getRotationAxis(), a);
+		crs.xRotation += up.xRotation;
+		crs.yRotation += up.yRotation + up.secondYRotation;
+		crs.zRotation += up.zRotation;
+		Matrix3d world = up.asMatrix().copy();
+		if (up.secondYRotation != 0.0F) {
+			// the collider turns by -yawOffset before the matrix: parent world->local = M·Ry(-yawOffset)
+			world.multiply(new Matrix3d().asYRotation(AngleHelper.rad(-up.secondYRotation)));
+		}
+		Matrix3d own = axisMatrix(self.getRotationAxis(), a);
+		setMatrix(crs, own.multiply(world));
 		return crs;
+	}
+
+	/** Create's single-axis world->local: inverse of VecHelper.rotate(v, deg, axis). */
+	static Matrix3d axisMatrix(@Nullable Direction.Axis axis, float deg) {
+		Matrix3d m = new Matrix3d();
+		float r = AngleHelper.rad(-deg);
+		if (axis == Direction.Axis.X) {
+			return m.asXRotation(r);
+		}
+		if (axis == Direction.Axis.Y) {
+			return m.asYRotation(r);
+		}
+		if (axis == Direction.Axis.Z) {
+			return m.asZRotation(r);
+		}
+		return m.asIdentity();
+	}
+
+	/** ContraptionRotationState.matrix is package-private; asMatrix() returns it as is when set. */
+	private static void setMatrix(AbstractContraptionEntity.ContraptionRotationState crs, Matrix3d m) {
+		if (!crsMatrixTried) {
+			crsMatrixTried = true;
+			try {
+				java.lang.reflect.Field f = AbstractContraptionEntity.ContraptionRotationState.class.getDeclaredField("matrix");
+				f.setAccessible(true);
+				crsMatrix = f;
+			} catch (Throwable t) {
+				warnOnce("ContraptionRotationState.matrix lookup (nested collision falls back to Euler sums)", t);
+			}
+		}
+		if (crsMatrix == null) {
+			return;
+		}
+		try {
+			crsMatrix.set(crs, m);
+		} catch (Throwable t) {
+			warnOnce("ContraptionRotationState.matrix set", t);
+		}
 	}
 
 	public static void writeSeatNbt(Entity passenger, CompoundTag compound) {
@@ -1838,10 +1977,26 @@ public final class OrdinanceTelNestOps {
 		if (local != null) {
 			compound.putLong(NBT_SEAT, local.asLong());
 		}
+		OrdinanceTelNestControl ctrl = TEL.get(passenger);
+		if (ctrl != null) {
+			compound.put(NBT_SERVO, ctrl.save());
+		}
 	}
 
 	public static void readSeatNbt(Entity passenger, CompoundTag compound) {
-		if (passenger == null || compound == null || !compound.contains(NBT_SEAT)) {
+		if (passenger == null || compound == null) {
+			return;
+		}
+		if (compound.contains(NBT_SERVO)) {
+			CompoundTag servo = compound.getCompound(NBT_SERVO);
+			OrdinanceTelNestControl ctrl = TEL.get(passenger);
+			if (ctrl != null) {
+				ctrl.load(servo);
+			} else {
+				RESTORED.put(passenger, servo);
+			}
+		}
+		if (!compound.contains(NBT_SEAT)) {
 			return;
 		}
 		BlockPos local = BlockPos.of(compound.getLong(NBT_SEAT));
@@ -1922,7 +2077,8 @@ public final class OrdinanceTelNestOps {
 			parkControlled(parent, parentTx, cce);
 			try {
 				ace.disassemble();
-			} catch (Throwable ignored) {
+			} catch (Throwable t) {
+				warnOnce("disassemble nested child", t);
 			}
 			TEL.remove(p);
 			CBC.remove(p);
@@ -1987,7 +2143,14 @@ public final class OrdinanceTelNestOps {
 		float x = parentAxis == Direction.Axis.X ? parentSnap : 0.0F;
 		float y = parentAxis == Direction.Axis.Y ? parentSnap : 0.0F;
 		float z = parentAxis == Direction.Axis.Z ? parentSnap : 0.0F;
-		bakeFacing(child, new StructureTransform(BlockPos.ZERO, x, y, z));
+		StructureTransform turn = new StructureTransform(BlockPos.ZERO, x, y, z);
+		bakeFacing(child, turn);
+		// world = Rp·Rc·p = (Rp·Rc·Rp⁻¹)·(Rp·p): with Rp baked into the blocks, the child must spin about Rp·axis.
+		Vec3 along = turn.applyWithoutOffsetUncentered(Vec3.atLowerCornerOf(
+				Direction.get(Direction.AxisDirection.POSITIVE, childAxis).getNormal()));
+		Direction turned = Direction.getNearest(along.x, along.y, along.z);
+		child.setRotationAxis(turned.getAxis());
+		child.setAngle(turned.getAxisDirection() == Direction.AxisDirection.POSITIVE ? childA : -childA);
 	}
 
 	private static int snap90(float deg) {

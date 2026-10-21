@@ -13,6 +13,8 @@ import net.minecraft.util.Mth;
  */
 public final class OrdinanceTelNestControl implements IControlContraption {
 
+	static final String NBT_DRIVEN = "TelNestDriven";
+
 	private final BlockPos controllerPos;
 	private final boolean yawAxis;
 	private float target;
@@ -39,7 +41,47 @@ public final class OrdinanceTelNestControl implements IControlContraption {
 				angle = nbt.getFloat("Angle");
 				target = angle;
 			}
+			if (nbt.contains(NBT_DRIVEN)) {
+				target = clamp(nbt.getFloat("TelTarget"));
+				driven = nbt.getBoolean(NBT_DRIVEN);
+			}
 		}
+	}
+
+	/** Saved with the child entity (writeSeatNbt), so a reload keeps this child's own target / slew / limits. */
+	public CompoundTag save() {
+		CompoundTag t = new CompoundTag();
+		t.putFloat("TelTarget", target);
+		t.putFloat("TelSlew", slew);
+		t.putFloat("TelMin", min);
+		t.putFloat("TelMax", max);
+		t.putBoolean(NBT_DRIVEN, driven);
+		return t;
+	}
+
+	public void load(CompoundTag t) {
+		if (t == null) {
+			return;
+		}
+		setSlew(t.getFloat("TelSlew"));
+		setLimits(t.getFloat("TelMin"), t.getFloat("TelMax"));
+		target = clamp(t.getFloat("TelTarget"));
+		driven = t.getBoolean(NBT_DRIVEN);
+	}
+
+	/** Server servo state as the client sees it: target, angle, slew, min, max (OrdinanceTelBlockEntity nest sync). */
+	public void applySync(float[] s, float resnap) {
+		setSlew(s[2]);
+		setLimits(s[3], s[4]);
+		target = clamp(s[0]);
+		if (Math.abs(Mth.wrapDegrees(angle - s[1])) > resnap) {
+			angle = clamp(s[1]);
+		}
+	}
+
+	/** Follow the entity's angle without dropping the target (restored children keep slewing to it). */
+	public void adoptAngle(float deg) {
+		this.angle = clamp(deg);
 	}
 
 	public boolean yawAxis() {
