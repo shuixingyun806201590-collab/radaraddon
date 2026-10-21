@@ -65,7 +65,7 @@ public class FarMissile1trailProcedure {
 			double sp = boost.length();
 			if (sp > 1.0e-6 && sp < 5.0 * com.yourname.radaraddon.flight.MissileTuning.get(immediatesourceentity).speed()) {
 				double mul = Math.min(com.yourname.radaraddon.flight.MissileTuning.boost(immediatesourceentity, Math.pow(6, 0.1)), 5.0 * com.yourname.radaraddon.flight.MissileTuning.get(immediatesourceentity).speed() / sp);
-				immediatesourceentity.setDeltaMovement(boost.scale(mul));
+				com.yourname.radaraddon.munition.ServerVel.set(immediatesourceentity, boost.scale(mul));
 			}
 		}
 		// 远程空空（ARH）：无火控锁目标则直飞，禁止锥内搜舰。

@@ -57,8 +57,7 @@ public class ArmMissiletrailProcedure {
 					(Mth.nextDouble(RandomSource.create(), -0.5, 0.5)));
 		}
 		if (immediatesourceentity.getPersistentData().getDouble("fadongji1") <= 10) {
-			immediatesourceentity
-					.setDeltaMovement(new Vec3((immediatesourceentity.getDeltaMovement().x() * com.yourname.radaraddon.flight.MissileTuning.boost(immediatesourceentity, Math.pow(6, 0.1))), (immediatesourceentity.getDeltaMovement().y() * com.yourname.radaraddon.flight.MissileTuning.boost(immediatesourceentity, Math.pow(6, 0.1))), (immediatesourceentity.getDeltaMovement().z() * com.yourname.radaraddon.flight.MissileTuning.boost(immediatesourceentity, Math.pow(6, 0.1)))));
+			com.yourname.radaraddon.munition.ServerVel.set(immediatesourceentity, new Vec3((immediatesourceentity.getDeltaMovement().x() * com.yourname.radaraddon.flight.MissileTuning.boost(immediatesourceentity, Math.pow(6, 0.1))), (immediatesourceentity.getDeltaMovement().y() * com.yourname.radaraddon.flight.MissileTuning.boost(immediatesourceentity, Math.pow(6, 0.1))), (immediatesourceentity.getDeltaMovement().z() * com.yourname.radaraddon.flight.MissileTuning.boost(immediatesourceentity, Math.pow(6, 0.1)))));
 		}
 		// 反辐射：无需预锁，前向锥 ~200 格自寻辐射源（排除本舰）
 		if (com.yourname.radaraddon.AntiRadiationHelper.isArmCapable(immediatesourceentity)

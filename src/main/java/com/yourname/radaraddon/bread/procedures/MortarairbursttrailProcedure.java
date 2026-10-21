@@ -62,7 +62,7 @@ public class MortarairbursttrailProcedure {
 		Vx = immediatesourceentity.getPersistentData().getDouble("Vx");
 		Vy = immediatesourceentity.getPersistentData().getDouble("Vy");
 		Vz = immediatesourceentity.getPersistentData().getDouble("Vz");
-		immediatesourceentity.setDeltaMovement(new Vec3(Vx, Vy, Vz));
+		com.yourname.radaraddon.munition.ServerVel.set(immediatesourceentity, new Vec3(Vx, Vy, Vz));
 		velocity = Math.sqrt(Math.pow(immediatesourceentity.getDeltaMovement().x(), 2) + Math.pow(immediatesourceentity.getDeltaMovement().y(), 2) + Math.pow(immediatesourceentity.getDeltaMovement().z(), 2));
 		while (t <= Mth.nextInt(RandomSource.create(), 50, 100)) {
 			X_block = x + (Vx / velocity) * (t / 10);

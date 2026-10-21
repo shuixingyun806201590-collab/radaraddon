@@ -78,7 +78,7 @@ public class GroundMissile3trailProcedure {
 				&& !missile.getPersistentData().getBoolean("radaraddon_guided")) {
 			double boost = com.yourname.radaraddon.flight.MissileTuning.boost(missile, Math.pow(10, 0.025));
 			Vec3 v = missile.getDeltaMovement();
-			missile.setDeltaMovement(v.x * boost, v.y * boost, v.z * boost);
+			com.yourname.radaraddon.munition.ServerVel.set(missile, v.x * boost, v.y * boost, v.z * boost);
 		}
 
 		AamProfile profile = AamProfile.of(AamKind.VLS_SAM);

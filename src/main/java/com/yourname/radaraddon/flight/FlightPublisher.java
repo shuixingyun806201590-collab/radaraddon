@@ -125,6 +125,8 @@ public final class FlightPublisher {
     public static void apply(Entity missile, FlightWrite write) {
         if (com.yourname.radaraddon.munition.runtime.MunitionRuntime.managed(missile)) return;
         if (missile == null || write == null) return;
+        // Velocity is server-authoritative and synced every tick; a client-side write double-steers the prediction.
+        if (missile.level() != null && missile.level().isClientSide()) return;
         if (!Double.isFinite(write.vx) || !Double.isFinite(write.vy) || !Double.isFinite(write.vz)) return;
         long now = gameTime(missile);
         var stepTag = missile.getPersistentData();

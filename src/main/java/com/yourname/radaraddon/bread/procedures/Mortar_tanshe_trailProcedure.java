@@ -27,7 +27,7 @@ public class Mortar_tanshe_trailProcedure {
 		Vx = immediatesourceentity.getPersistentData().getDouble("Vx");
 		Vy = immediatesourceentity.getPersistentData().getDouble("Vy");
 		Vz = immediatesourceentity.getPersistentData().getDouble("Vz");
-		immediatesourceentity.setDeltaMovement(new Vec3(Vx, Vy, Vz));
+		com.yourname.radaraddon.munition.ServerVel.set(immediatesourceentity, new Vec3(Vx, Vy, Vz));
 		world.addParticle((SimpleParticleType) (MianbaosModernwarfareModParticleTypes.MORTARTRAIL.get()), x, y, z, 0, 0, 0);
 	}
 }

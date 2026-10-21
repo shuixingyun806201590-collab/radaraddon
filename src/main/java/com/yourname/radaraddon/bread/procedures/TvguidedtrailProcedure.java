@@ -76,7 +76,7 @@ public class TvguidedtrailProcedure {
 			return;
 		}
 		if (immediatesourceentity.getPersistentData().getDouble("fadongji") <= 10) {
-			immediatesourceentity.setDeltaMovement(
+			com.yourname.radaraddon.munition.ServerVel.set(immediatesourceentity, 
 					new Vec3((immediatesourceentity.getDeltaMovement().x() * com.yourname.radaraddon.flight.MissileTuning.boost(immediatesourceentity, Math.pow(4.5, 0.1))), (immediatesourceentity.getDeltaMovement().y() * com.yourname.radaraddon.flight.MissileTuning.boost(immediatesourceentity, Math.pow(4.5, 0.1))), (immediatesourceentity.getDeltaMovement().z() * com.yourname.radaraddon.flight.MissileTuning.boost(immediatesourceentity, Math.pow(4.5, 0.1)))));
 		}
 		if (immediatesourceentity.getPersistentData().getDouble("fadongji") > 10

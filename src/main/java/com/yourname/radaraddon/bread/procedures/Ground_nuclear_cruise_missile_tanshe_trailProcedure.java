@@ -66,7 +66,7 @@ public class Ground_nuclear_cruise_missile_tanshe_trailProcedure {
 		}
 		if (com.yourname.radaraddon.munition.MissileBurnout.engineOn(immediatesourceentity)
 				&& immediatesourceentity.getPersistentData().getDouble("fadongji1") >= 10 && immediatesourceentity.getPersistentData().getDouble("fadongji1") <= 50) {
-			immediatesourceentity.setDeltaMovement(
+			com.yourname.radaraddon.munition.ServerVel.set(immediatesourceentity, 
 					new Vec3((immediatesourceentity.getDeltaMovement().x() * com.yourname.radaraddon.flight.MissileTuning.boost(immediatesourceentity, Math.pow(10, 0.025))), (immediatesourceentity.getDeltaMovement().y() * com.yourname.radaraddon.flight.MissileTuning.boost(immediatesourceentity, Math.pow(10, 0.025))), (immediatesourceentity.getDeltaMovement().z() * com.yourname.radaraddon.flight.MissileTuning.boost(immediatesourceentity, Math.pow(10, 0.025)))));
 		}
 		com.yourname.radaraddon.guidance.GroundChannelLock.refresh(world, immediatesourceentity); // channel lock feeds the coordinate branch

@@ -33,7 +33,7 @@ public class CloseMissile1trailProcedure {
 				&& !com.yourname.radaraddon.guidance.GuidanceAuthority.shouldSkipBreadHoming(immediatesourceentity)) {
 			double boost = com.yourname.radaraddon.flight.MissileTuning.boost(immediatesourceentity, Math.pow(5, 0.1));
 			Vec3 v = immediatesourceentity.getDeltaMovement();
-			immediatesourceentity.setDeltaMovement(new Vec3(v.x() * boost, v.y() * boost, v.z() * boost));
+			com.yourname.radaraddon.munition.ServerVel.set(immediatesourceentity, new Vec3(v.x() * boost, v.y() * boost, v.z() * boost));
 		}
 		// 纯红外（IR-R1，用户 10-19）：弹上导引头只看热点、追视线角，丢锁就滑行；不按船号/生物身份锁定。
 		if (world instanceof ServerLevel sl)
