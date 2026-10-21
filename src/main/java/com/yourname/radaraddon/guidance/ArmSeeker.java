@@ -15,15 +15,39 @@ import org.jetbrains.annotations.Nullable;
 /**
  * 反辐射自主截获：前向锥内寻找辐射源（优先搜索雷达，排除本舰）。
  * 若本舰正被敌火控照射，优先打照射源。
+ * <p>
+ * 10-21 重制：不再是"朝大概方向一扔就精准命中"——
+ * 有前置测向（火控/AI 指定舰、本舰被照射）才有大锥远距，盲射只有窄锥近距且不随飞行放宽；
+ * 导引头只测得方向（{@link #perceivedAim} 带随距离收敛的测向误差），目标关机后瞄点冻结在最后测得点。
  */
 public final class ArmSeeker {
 
-    /** 自主寻源最大距离（格） */
-    public static final double AUTO_RANGE = 4000.0;
-    /** 前向半锥角（度） */
-    public static final double AUTO_HALF_CONE_DEG = 55.0;
-    /** 末端硬锁：进入该距离后不再因关机失锁 */
-    public static final double COMMIT_RANGE = 50.0;
+    /** 有前置测向（火控/AI 指定舰、本舰被照射）时的截获距离（格）与前向半锥角（度） */
+    public static final double CUED_RANGE = 3000.0;
+    public static final double CUED_HALF_CONE_DEG = 30.0;
+    /** 盲射（只有挂架朝向）：窄锥近距，不随飞行时间放宽 */
+    public static final double BLIND_RANGE = 1200.0;
+    public static final double BLIND_HALF_CONE_DEG = 20.0;
+    /** 调试锥显示用（客户端 AamConeDebugRenderer） */
+    public static final double AUTO_RANGE = CUED_RANGE;
+    public static final double AUTO_HALF_CONE_DEG = CUED_HALF_CONE_DEG;
+    /** 末端硬锁：进入该距离后不再因关机失锁（瞄点仍是冻结的最后测得点） */
+    public static final double COMMIT_RANGE = 25.0;
+
+    /** 测向误差（1σ，度）：ERR_NEAR 格内 ERR_NEAR_DEG，ERR_FAR 格外 ERR_FAR_DEG，之间线性；每 ERR_STEP tick 缓慢漂移一次 */
+    static final double ERR_FAR_DEG = 1.5, ERR_NEAR_DEG = 0.6, ERR_NEAR = 150.0, ERR_FAR = 1000.0;
+    static final int ERR_STEP = 10;
+    /** 漂移的记忆系数（新值 = KEEP·旧 + √(1−KEEP²)·N(0,1)，方差保持 1）；单轴最多 ERR_CLAMP σ */
+    static final double ERR_KEEP = 0.7, ERR_CLAMP = 2.0;
+
+    static final String NBT_ERR_A = "radaraddon_arm_err_a";
+    static final String NBT_ERR_B = "radaraddon_arm_err_b";
+    static final String NBT_ERR_T = "radaraddon_arm_err_t";
+    /** 最后一次测得（带误差）的辐射源世界坐标；关机后导弹飞向这里 */
+    static final String NBT_FIX_X = "radaraddon_arm_fix_x";
+    static final String NBT_FIX_Y = "radaraddon_arm_fix_y";
+    static final String NBT_FIX_Z = "radaraddon_arm_fix_z";
+    public static final String NBT_FROZEN = "radaraddon_arm_frozen";
 
     /** 发射瞬间挂架朝向（世界系单位向量），优先于速度作寻源轴 */
     public static final String NBT_SEEK_DX = "radaraddon_arm_seek_dx";
@@ -66,29 +90,24 @@ public final class ArmSeeker {
         if (dir == null) return false;
 
         long preferShip = missile.getPersistentData().getLong(NBT_PREFER_SHIP);
+        boolean cued = preferShip != 0L && preferShip != launch;
 
-        // 1) 优先：火控指定舰上的辐射源（可略放宽锥）
-        if (preferShip != 0L && preferShip != launch) {
-            BlockPos onShip = pickOnShipInCone(sl, preferShip, pos, dir, 80.0);
+        // 1) 优先：火控指定舰上的辐射源
+        if (cued) {
+            BlockPos onShip = pickOnShipInCone(sl, preferShip, pos, dir, CUED_HALF_CONE_DEG);
             if (onShip != null) return lockEmitter(sl, missile, onShip);
         }
 
-        // 2) 本舰被敌火控照射 → 优先打照射源
-        BlockPos prefer = pickIlluminatorInCone(sl, launch, pos, dir, AUTO_HALF_CONE_DEG);
+        // 2) 本舰被敌火控照射 → 告警已给出方位，按有测向打照射源
+        BlockPos prefer = pickIlluminatorInCone(sl, launch, pos, dir, CUED_HALF_CONE_DEG);
         if (prefer != null) {
             return lockEmitter(sl, missile, prefer);
         }
 
-        // 3) 锥内搜索：55° → 80° → 飞行一段时间后 110°（红石盲射容错）
-        double half = AUTO_HALF_CONE_DEG;
-        double fadongji = missile.getPersistentData().getDouble("fadongji1");
-        if (fadongji >= 40) half = 110.0;
-        else if (fadongji >= 16) half = 80.0;
-
-        BlockPos pick = pickBestInCone(sl, launch, pos, dir, half);
-        if (pick == null && half < 110.0) {
-            pick = pickBestInCone(sl, launch, pos, dir, 110.0);
-        }
+        // 3) 锥内搜索：有测向 30°/3000，盲射 20°/1200，不随飞行时间放宽
+        BlockPos pick = cued
+                ? pickBestInCone(sl, launch, pos, dir, CUED_RANGE, CUED_HALF_CONE_DEG)
+                : pickBestInCone(sl, launch, pos, dir, BLIND_RANGE, BLIND_HALF_CONE_DEG);
         return pick != null && lockEmitter(sl, missile, pick);
     }
 
@@ -107,13 +126,13 @@ public final class ArmSeeker {
     }
 
     @Nullable
-    private static BlockPos pickBestInCone(ServerLevel sl, long launch, Vec3 pos, Vec3 dir, double halfConeDeg) {
+    private static BlockPos pickBestInCone(ServerLevel sl, long launch, Vec3 pos, Vec3 dir, double range, double halfConeDeg) {
         BlockPos bestSearch = null;
         double bestSearchD = Double.MAX_VALUE;
         BlockPos bestOther = null;
         double bestOtherD = Double.MAX_VALUE;
 
-        double rangeSq = AUTO_RANGE * AUTO_RANGE;
+        double rangeSq = range * range;
         double cosMin = Math.cos(Math.toRadians(halfConeDeg));
 
         for (RadiatingEmitterEntry e : RadiatingEmitterIndex.all(sl).values()) {
@@ -146,7 +165,7 @@ public final class ArmSeeker {
     private static BlockPos pickOnShipInCone(ServerLevel sl, long shipId, Vec3 pos, Vec3 dir, double halfConeDeg) {
         BlockPos best = null;
         double bestD = Double.MAX_VALUE;
-        double rangeSq = AUTO_RANGE * AUTO_RANGE;
+        double rangeSq = CUED_RANGE * CUED_RANGE;
         double cosMin = Math.cos(Math.toRadians(halfConeDeg));
         for (RadiatingEmitterEntry e : RadiatingEmitterIndex.all(sl).values()) {
             if (e.shipId() != shipId) continue;
@@ -174,7 +193,7 @@ public final class ArmSeeker {
         var illuminators = RadarRegistry.getIlluminators(sl, launchShipId);
         if (illuminators == null || illuminators.isEmpty()) return null;
 
-        double rangeSq = AUTO_RANGE * AUTO_RANGE;
+        double rangeSq = CUED_RANGE * CUED_RANGE;
         double cosMin = Math.cos(Math.toRadians(halfConeDeg));
         BlockPos best = null;
         double bestD = Double.MAX_VALUE;
@@ -232,6 +251,76 @@ public final class ArmSeeker {
         }
         MissileGuidanceSystem.register(missile, assigned != 0L ? assigned : shipId);
         return true;
+    }
+
+    /**
+     * 导引头看到的辐射源位置。开机时 = 真实位置 + 垂直视线的测向误差（远处约 1.5°，150 格内收敛到约 0.6°，
+     * 误差每 {@link #ERR_STEP} tick 缓慢漂移），并记为最后测得点；关机后返回冻结的最后测得点，不再跟随目标移动。
+     * 每 tick 只应调用一次（MissileGuidanceSystem 制导段）。
+     */
+    public static Vec3 perceivedAim(ServerLevel level, Entity missile, BlockPos emitter) {
+        CompoundTag nbt = missile.getPersistentData();
+        if (!EmitterWatch.isRadiating(level, emitter) && nbt.contains(NBT_FIX_X)) {
+            nbt.putBoolean(NBT_FROZEN, true);
+            return lastFix(nbt);
+        }
+        Vec3 truth = RadiatingEmitterIndex.worldPos(level, emitter);
+        Vec3 from = missile.position();
+        Vec3 los = truth.subtract(from);
+        double dist = los.length();
+        Vec3 aim = truth;
+        if (dist > 1.0) {
+            stepError(level, missile, nbt);
+            Vec3 n = los.scale(1.0 / dist);
+            Vec3 u = n.cross(new Vec3(0, 1, 0));
+            if (u.lengthSqr() < 1e-6) u = n.cross(new Vec3(1, 0, 0));
+            u = u.normalize();
+            Vec3 v = u.cross(n).normalize();
+            double lateral = dist * Math.tan(Math.toRadians(errDeg(dist)));
+            aim = truth.add(u.scale(nbt.getDouble(NBT_ERR_A) * lateral)).add(v.scale(nbt.getDouble(NBT_ERR_B) * lateral));
+        }
+        nbt.putDouble(NBT_FIX_X, aim.x);
+        nbt.putDouble(NBT_FIX_Y, aim.y);
+        nbt.putDouble(NBT_FIX_Z, aim.z);
+        nbt.putBoolean(NBT_FROZEN, false);
+        return aim;
+    }
+
+    /** 上一 tick {@link #perceivedAim} 判定目标已关机、瞄点已冻结（目标速度不再参与提前量）。 */
+    public static boolean frozen(Entity missile) {
+        return missile.getPersistentData().getBoolean(NBT_FROZEN);
+    }
+
+    /** 最后测得点；从未测得返回 null。 */
+    @Nullable
+    public static Vec3 lastFix(Entity missile) {
+        CompoundTag nbt = missile.getPersistentData();
+        return nbt.contains(NBT_FIX_X) ? lastFix(nbt) : null;
+    }
+
+    private static Vec3 lastFix(CompoundTag nbt) {
+        return new Vec3(nbt.getDouble(NBT_FIX_X), nbt.getDouble(NBT_FIX_Y), nbt.getDouble(NBT_FIX_Z));
+    }
+
+    static double errDeg(double dist) {
+        double t = Math.max(0.0, Math.min(1.0, (dist - ERR_NEAR) / (ERR_FAR - ERR_NEAR)));
+        return ERR_NEAR_DEG + (ERR_FAR_DEG - ERR_NEAR_DEG) * t;
+    }
+
+    private static void stepError(ServerLevel level, Entity missile, CompoundTag nbt) {
+        long now = level.getGameTime();
+        boolean fresh = !nbt.contains(NBT_ERR_T);
+        if (!fresh && now - nbt.getLong(NBT_ERR_T) < ERR_STEP) return;
+        var r = missile.getRandom();
+        double keep = fresh ? 0.0 : ERR_KEEP;
+        double mix = Math.sqrt(1.0 - keep * keep);
+        nbt.putDouble(NBT_ERR_A, clampErr(keep * nbt.getDouble(NBT_ERR_A) + mix * r.nextGaussian()));
+        nbt.putDouble(NBT_ERR_B, clampErr(keep * nbt.getDouble(NBT_ERR_B) + mix * r.nextGaussian()));
+        nbt.putLong(NBT_ERR_T, now);
+    }
+
+    private static double clampErr(double v) {
+        return Math.max(-ERR_CLAMP, Math.min(ERR_CLAMP, v));
     }
 
     public static double distanceToEmitter(ServerLevel level, Entity missile) {

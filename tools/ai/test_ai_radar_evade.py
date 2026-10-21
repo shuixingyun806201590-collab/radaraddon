@@ -265,7 +265,7 @@ public final class RwrScan {
 ''',
     'com/yourname/radaraddon/guidance/ArmSeeker.java': '''
 package com.yourname.radaraddon.guidance;
-public final class ArmSeeker { public static final double COMMIT_RANGE = 50.0; }
+public final class ArmSeeker { public static final double COMMIT_RANGE = 25.0; }
 ''',
     'com/yourname/radaraddon/guidance/EmitterWatch.java': '''
 package com.yourname.radaraddon.guidance;
@@ -674,7 +674,7 @@ def source_contracts():
     seeker = (PKG / 'guidance/ArmSeeker.java').read_text(encoding='utf-8')
     watch = (PKG / 'guidance/EmitterWatch.java').read_text(encoding='utf-8')
     ranges = (PKG / 'combat/CombatRangeConfig.java').read_text(encoding='utf-8')
-    if 'COMMIT_RANGE = 50.0' not in seeker or 'MEMORY_TICKS = 100' not in watch or 'ESM_MISSILE = 3000' not in ranges:
+    if 'COMMIT_RANGE = 25.0' not in seeker or 'MEMORY_TICKS = 100' not in watch or 'ESM_MISSILE = 3000' not in ranges:
         raise SystemExit('stub constants no longer match ArmSeeker / EmitterWatch / CombatRangeConfig')
     be = PKG / 'block/entity'
     for name, needs in (

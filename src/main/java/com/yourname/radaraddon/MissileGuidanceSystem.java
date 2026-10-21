@@ -696,7 +696,9 @@ public class MissileGuidanceSystem {
                 impactAim = shipImpactAim(missile.position(), centerPos, shipDx, shipDy, shipDz);
                 BlockPos ep = AntiRadiationHelper.getEmitterBlockPos(missile);
                 if (ep != null) {
-                    impactAim = com.yourname.radaraddon.guidance.RadiatingEmitterIndex.worldPos(level, ep);
+                    // 导引头只测方向：带测向误差；目标关机后瞄点冻结，目标速度不再给提前量
+                    impactAim = com.yourname.radaraddon.guidance.ArmSeeker.perceivedAim(level, missile, ep);
+                    if (com.yourname.radaraddon.guidance.ArmSeeker.frozen(missile)) targetVel = Vec3.ZERO;
                 }
             } else {
                 Vec3 fallback = shipImpactAim(
