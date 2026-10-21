@@ -1,0 +1,122 @@
+{
+  "credit": "Original radaraddon crane art",
+  "ambientocclusion": true,
+  "textures": {
+    "body": "radaraddon:block/cargo_container_floor",
+    "steel": "radaraddon:block/crane_steel",
+    "dark": "radaraddon:block/crane_dark",
+    "white": "radaraddon:block/crane_white",
+    "glass": "radaraddon:block/crane_glass",
+    "warning": "radaraddon:block/crane_warning",
+    "concrete": "radaraddon:block/crane_concrete",
+    "wood": "radaraddon:block/crane_wood",
+    "cable": "radaraddon:block/crane_cable"
+  },
+  "elements": [
+    {
+      "name": "part",
+      "from": [
+        0.002,
+        0.002,
+        0.002
+      ],
+      "to": [
+        15.998,
+        1.998,
+        15.998
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            2
+          ],
+          "texture": "#wood"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            2
+          ],
+          "texture": "#wood"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            2
+          ],
+          "texture": "#wood"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            2
+          ],
+          "texture": "#wood"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#wood"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#wood"
+        }
+      }
+    }
+  ],
+  "display": {
+    "gui": {
+      "rotation": [
+        30,
+        225,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.7,
+        0.7,
+        0.7
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.6,
+        0.6,
+        0.6
+      ]
+    }
+  }
+}

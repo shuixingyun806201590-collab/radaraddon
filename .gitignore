@@ -30,6 +30,8 @@
 !/art/gepard/
 !/art/t72/
 !/art/wrecks/
+!/art/supply_pallet/
+!/art/cranes/
 
 /tools/*
 !/tools/ai/

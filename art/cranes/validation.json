@@ -1,0 +1,122 @@
+[
+  {
+    "id": "crane_trolley_drive",
+    "elements": 25,
+    "positive_volume": true,
+    "six_faces": true,
+    "opaque_16px": true,
+    "errors": []
+  },
+  {
+    "id": "crane_hoist",
+    "elements": 18,
+    "positive_volume": true,
+    "six_faces": true,
+    "opaque_16px": true,
+    "errors": []
+  },
+  {
+    "id": "crane_hook",
+    "elements": 14,
+    "positive_volume": true,
+    "six_faces": true,
+    "opaque_16px": true,
+    "errors": []
+  },
+  {
+    "id": "crane_lattice",
+    "elements": 20,
+    "positive_volume": true,
+    "six_faces": true,
+    "opaque_16px": true,
+    "errors": []
+  },
+  {
+    "id": "crane_lattice_tip",
+    "elements": 14,
+    "positive_volume": true,
+    "six_faces": true,
+    "opaque_16px": true,
+    "errors": []
+  },
+  {
+    "id": "crane_counterweight",
+    "elements": 5,
+    "positive_volume": true,
+    "six_faces": true,
+    "opaque_16px": true,
+    "errors": []
+  },
+  {
+    "id": "crane_cab",
+    "elements": 15,
+    "positive_volume": true,
+    "six_faces": true,
+    "opaque_16px": true,
+    "errors": []
+  },
+  {
+    "id": "crane_girder",
+    "elements": 10,
+    "positive_volume": true,
+    "six_faces": true,
+    "opaque_16px": true,
+    "errors": []
+  },
+  {
+    "id": "crane_leg",
+    "elements": 6,
+    "positive_volume": true,
+    "six_faces": true,
+    "opaque_16px": true,
+    "errors": []
+  },
+  {
+    "id": "crane_rail",
+    "elements": 9,
+    "positive_volume": true,
+    "six_faces": true,
+    "opaque_16px": true,
+    "errors": []
+  },
+  {
+    "id": "cargo_container_side",
+    "elements": 8,
+    "positive_volume": true,
+    "six_faces": true,
+    "opaque_16px": true,
+    "errors": []
+  },
+  {
+    "id": "cargo_container_door",
+    "elements": 19,
+    "positive_volume": true,
+    "six_faces": true,
+    "opaque_16px": true,
+    "errors": []
+  },
+  {
+    "id": "cargo_container_corner",
+    "elements": 6,
+    "positive_volume": true,
+    "six_faces": true,
+    "opaque_16px": true,
+    "errors": []
+  },
+  {
+    "id": "cargo_container_roof",
+    "elements": 6,
+    "positive_volume": true,
+    "six_faces": true,
+    "opaque_16px": true,
+    "errors": []
+  },
+  {
+    "id": "cargo_container_floor",
+    "elements": 1,
+    "positive_volume": true,
+    "six_faces": true,
+    "opaque_16px": true,
+    "errors": []
+  }
+]

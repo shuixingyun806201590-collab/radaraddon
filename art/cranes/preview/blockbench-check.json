@@ -1,0 +1,92 @@
+[
+  {
+    "name": "cargo_container_corner.bbmodel",
+    "format": "java_block",
+    "elements": 6,
+    "roundtripMismatch": false
+  },
+  {
+    "name": "cargo_container_door.bbmodel",
+    "format": "java_block",
+    "elements": 19,
+    "roundtripMismatch": false
+  },
+  {
+    "name": "cargo_container_floor.bbmodel",
+    "format": "java_block",
+    "elements": 1,
+    "roundtripMismatch": false
+  },
+  {
+    "name": "cargo_container_roof.bbmodel",
+    "format": "java_block",
+    "elements": 6,
+    "roundtripMismatch": false
+  },
+  {
+    "name": "cargo_container_side.bbmodel",
+    "format": "java_block",
+    "elements": 8,
+    "roundtripMismatch": false
+  },
+  {
+    "name": "crane_cab.bbmodel",
+    "format": "java_block",
+    "elements": 15,
+    "roundtripMismatch": false
+  },
+  {
+    "name": "crane_counterweight.bbmodel",
+    "format": "java_block",
+    "elements": 5,
+    "roundtripMismatch": false
+  },
+  {
+    "name": "crane_girder.bbmodel",
+    "format": "java_block",
+    "elements": 10,
+    "roundtripMismatch": false
+  },
+  {
+    "name": "crane_hoist.bbmodel",
+    "format": "java_block",
+    "elements": 18,
+    "roundtripMismatch": false
+  },
+  {
+    "name": "crane_hook.bbmodel",
+    "format": "java_block",
+    "elements": 14,
+    "roundtripMismatch": false
+  },
+  {
+    "name": "crane_lattice.bbmodel",
+    "format": "java_block",
+    "elements": 20,
+    "roundtripMismatch": false
+  },
+  {
+    "name": "crane_lattice_tip.bbmodel",
+    "format": "java_block",
+    "elements": 14,
+    "roundtripMismatch": false
+  },
+  {
+    "name": "crane_leg.bbmodel",
+    "format": "java_block",
+    "elements": 6,
+    "roundtripMismatch": false
+  },
+  {
+    "name": "crane_rail.bbmodel",
+    "format": "java_block",
+    "elements": 9,
+    "roundtripMismatch": false
+  },
+  {
+    "name": "crane_trolley_drive.bbmodel",
+    "format": "java_block",
+    "elements": 25,
+    "roundtripMismatch": false
+  }
+]

@@ -1,0 +1,8 @@
+{
+  "name": "empty_pallet",
+  "triangles": 600,
+  "meshes": 3,
+  "groups": 1,
+  "animations": [],
+  "finite": true
+}

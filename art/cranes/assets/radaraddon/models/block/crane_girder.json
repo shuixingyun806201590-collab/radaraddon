@@ -1,0 +1,743 @@
+{
+  "credit": "Original radaraddon crane art",
+  "ambientocclusion": true,
+  "textures": {
+    "body": "radaraddon:block/crane_girder",
+    "steel": "radaraddon:block/crane_steel",
+    "dark": "radaraddon:block/crane_dark",
+    "white": "radaraddon:block/crane_white",
+    "glass": "radaraddon:block/crane_glass",
+    "warning": "radaraddon:block/crane_warning",
+    "concrete": "radaraddon:block/crane_concrete",
+    "wood": "radaraddon:block/crane_wood",
+    "cable": "radaraddon:block/crane_cable"
+  },
+  "elements": [
+    {
+      "name": "box_web",
+      "from": [
+        0.002,
+        4.002,
+        1.002
+      ],
+      "to": [
+        15.998,
+        11.998,
+        14.998
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            8
+          ],
+          "texture": "#body"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            14,
+            8
+          ],
+          "texture": "#body"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            8
+          ],
+          "texture": "#body"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            14,
+            8
+          ],
+          "texture": "#body"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            14
+          ],
+          "texture": "#body"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            14
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "flange",
+      "from": [
+        0.00225,
+        3.00225,
+        0.00225
+      ],
+      "to": [
+        15.99775,
+        3.99775,
+        15.99775
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            1
+          ],
+          "texture": "#body"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            1
+          ],
+          "texture": "#body"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            1
+          ],
+          "texture": "#body"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            1
+          ],
+          "texture": "#body"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#body"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "flange",
+      "from": [
+        0.0025,
+        12.0025,
+        0.0025
+      ],
+      "to": [
+        15.9975,
+        12.9975,
+        15.9975
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            1
+          ],
+          "texture": "#body"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            1
+          ],
+          "texture": "#body"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            1
+          ],
+          "texture": "#body"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            1
+          ],
+          "texture": "#body"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#body"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "stiffener",
+      "from": [
+        1.00275,
+        4.00275,
+        0.80275
+      ],
+      "to": [
+        1.54725,
+        11.99725,
+        1.09725
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            0.55,
+            8
+          ],
+          "texture": "#steel"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            0.30000000000000004,
+            8
+          ],
+          "texture": "#steel"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            0.55,
+            8
+          ],
+          "texture": "#steel"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            0.30000000000000004,
+            8
+          ],
+          "texture": "#steel"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            0.55,
+            0.30000000000000004
+          ],
+          "texture": "#steel"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            0.55,
+            0.30000000000000004
+          ],
+          "texture": "#steel"
+        }
+      }
+    },
+    {
+      "name": "stiffener",
+      "from": [
+        8.003,
+        4.003,
+        0.803
+      ],
+      "to": [
+        8.547,
+        11.997,
+        1.097
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            0.5500000000000007,
+            8
+          ],
+          "texture": "#steel"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            0.30000000000000004,
+            8
+          ],
+          "texture": "#steel"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            0.5500000000000007,
+            8
+          ],
+          "texture": "#steel"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            0.30000000000000004,
+            8
+          ],
+          "texture": "#steel"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            0.5500000000000007,
+            0.30000000000000004
+          ],
+          "texture": "#steel"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            0.5500000000000007,
+            0.30000000000000004
+          ],
+          "texture": "#steel"
+        }
+      }
+    },
+    {
+      "name": "stiffener",
+      "from": [
+        14.00325,
+        4.00325,
+        0.80325
+      ],
+      "to": [
+        14.54675,
+        11.99675,
+        1.09675
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            0.5500000000000007,
+            8
+          ],
+          "texture": "#steel"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            0.30000000000000004,
+            8
+          ],
+          "texture": "#steel"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            0.5500000000000007,
+            8
+          ],
+          "texture": "#steel"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            0.30000000000000004,
+            8
+          ],
+          "texture": "#steel"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            0.5500000000000007,
+            0.30000000000000004
+          ],
+          "texture": "#steel"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            0.5500000000000007,
+            0.30000000000000004
+          ],
+          "texture": "#steel"
+        }
+      }
+    },
+    {
+      "name": "stiffener",
+      "from": [
+        1.0035,
+        4.0035,
+        14.9035
+      ],
+      "to": [
+        1.5465,
+        11.9965,
+        15.1965
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            0.55,
+            8
+          ],
+          "texture": "#steel"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            0.3000000000000007,
+            8
+          ],
+          "texture": "#steel"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            0.55,
+            8
+          ],
+          "texture": "#steel"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            0.3000000000000007,
+            8
+          ],
+          "texture": "#steel"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            0.55,
+            0.3000000000000007
+          ],
+          "texture": "#steel"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            0.55,
+            0.3000000000000007
+          ],
+          "texture": "#steel"
+        }
+      }
+    },
+    {
+      "name": "stiffener",
+      "from": [
+        8.00375,
+        4.00375,
+        14.90375
+      ],
+      "to": [
+        8.54625,
+        11.99625,
+        15.19625
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            0.5500000000000007,
+            8
+          ],
+          "texture": "#steel"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            0.3000000000000007,
+            8
+          ],
+          "texture": "#steel"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            0.5500000000000007,
+            8
+          ],
+          "texture": "#steel"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            0.3000000000000007,
+            8
+          ],
+          "texture": "#steel"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            0.5500000000000007,
+            0.3000000000000007
+          ],
+          "texture": "#steel"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            0.5500000000000007,
+            0.3000000000000007
+          ],
+          "texture": "#steel"
+        }
+      }
+    },
+    {
+      "name": "stiffener",
+      "from": [
+        14.004,
+        4.004,
+        14.904
+      ],
+      "to": [
+        14.546,
+        11.996,
+        15.196
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            0.5500000000000007,
+            8
+          ],
+          "texture": "#steel"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            0.3000000000000007,
+            8
+          ],
+          "texture": "#steel"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            0.5500000000000007,
+            8
+          ],
+          "texture": "#steel"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            0.3000000000000007,
+            8
+          ],
+          "texture": "#steel"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            0.5500000000000007,
+            0.3000000000000007
+          ],
+          "texture": "#steel"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            0.5500000000000007,
+            0.3000000000000007
+          ],
+          "texture": "#steel"
+        }
+      }
+    },
+    {
+      "name": "part",
+      "from": [
+        0.00425,
+        4.00425,
+        15.22425
+      ],
+      "to": [
+        15.99575,
+        5.99575,
+        15.39575
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            2
+          ],
+          "texture": "#warning"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            0.17999999999999972,
+            2
+          ],
+          "texture": "#warning"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            2
+          ],
+          "texture": "#warning"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            0.17999999999999972,
+            2
+          ],
+          "texture": "#warning"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            0.17999999999999972
+          ],
+          "texture": "#warning"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            0.17999999999999972
+          ],
+          "texture": "#warning"
+        }
+      }
+    }
+  ],
+  "display": {
+    "gui": {
+      "rotation": [
+        30,
+        225,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.7,
+        0.7,
+        0.7
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.6,
+        0.6,
+        0.6
+      ]
+    }
+  }
+}

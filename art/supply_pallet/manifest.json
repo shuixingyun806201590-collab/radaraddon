@@ -1,0 +1,18 @@
+{
+  "loaded": {
+    "name": "supply_pallet",
+    "triangles": 3298,
+    "meshes": 32,
+    "groups": 7,
+    "animations": [],
+    "finite": true
+  },
+  "empty": {
+    "name": "empty_pallet",
+    "triangles": 600,
+    "meshes": 3,
+    "groups": 1,
+    "animations": [],
+    "finite": true
+  }
+}

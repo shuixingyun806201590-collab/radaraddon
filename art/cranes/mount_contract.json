@@ -1,0 +1,509 @@
+{
+  "units": "16 model pixels = 1 block",
+  "rotation_origin_px": [
+    8,
+    8,
+    8
+  ],
+  "server_cable_start_note": "Current runtime uses block center [8,8,8]; the visual outlet is on DOWN boundary. Renderer may terminate within housing without changing movement semantics.",
+  "models": {
+    "crane_trolley_drive": {
+      "origin_px": [
+        8,
+        8,
+        8
+      ],
+      "block_bounds_px": [
+        0,
+        16
+      ],
+      "native_orientation": {
+        "attachment": "DOWN",
+        "attachment_px": [
+          8,
+          0,
+          8
+        ],
+        "travel": "NORTH (-Z)",
+        "arrow": "top points -Z",
+        "allowed_state_rotations": {
+          "x": [
+            0,
+            180
+          ],
+          "y": [
+            0,
+            90,
+            180,
+            270
+          ]
+        }
+      },
+      "geometry_bounds_px": [
+        [
+          0.3025,
+          0.0065,
+          1.002
+        ],
+        [
+          15.69625,
+          14.29275,
+          14.998
+        ]
+      ]
+    },
+    "crane_hoist": {
+      "origin_px": [
+        8,
+        8,
+        8
+      ],
+      "block_bounds_px": [
+        0,
+        16
+      ],
+      "native_orientation": {
+        "attachment": "DOWN",
+        "attachment_px": [
+          8,
+          0,
+          8
+        ],
+        "travel": "DOWN (-Y)",
+        "six_way_x_y_rotation_only": true
+      },
+      "geometry_bounds_px": [
+        [
+          1.002,
+          0.006,
+          1.002
+        ],
+        [
+          14.99775,
+          15.9975,
+          15.17375
+        ]
+      ]
+    },
+    "crane_hook": {
+      "origin_px": [
+        8,
+        8,
+        8
+      ],
+      "block_bounds_px": [
+        0,
+        16
+      ],
+      "native_orientation": {
+        "hook_direction": "DOWN",
+        "cable_attachment_px": [
+          8,
+          16,
+          8
+        ],
+        "native_front": "NORTH (-Z)",
+        "horizontal_facing": true
+      },
+      "geometry_bounds_px": [
+        [
+          3.002,
+          -2.9955,
+          3.55275
+        ],
+        [
+          12.998,
+          15.99625,
+          12.447
+        ]
+      ]
+    },
+    "crane_lattice": {
+      "origin_px": [
+        8,
+        8,
+        8
+      ],
+      "block_bounds_px": [
+        0,
+        16
+      ],
+      "native_orientation": {
+        "axis": "Y",
+        "axis_variants": {
+          "y": {
+            "x": 0,
+            "y": 0
+          },
+          "x": {
+            "x": 90,
+            "y": 90
+          },
+          "z": {
+            "x": 90,
+            "y": 0
+          }
+        }
+      },
+      "geometry_bounds_px": [
+        [
+          1.002,
+          -0.295,
+          1.002
+        ],
+        [
+          14.9975,
+          16.295,
+          14.99775
+        ]
+      ]
+    },
+    "crane_lattice_tip": {
+      "origin_px": [
+        8,
+        8,
+        8
+      ],
+      "block_bounds_px": [
+        0,
+        16
+      ],
+      "native_orientation": {
+        "tip_direction": "SOUTH (+Z)",
+        "horizontal_facing": true
+      },
+      "geometry_bounds_px": [
+        [
+          2.002,
+          1.002,
+          -0.3975
+        ],
+        [
+          13.99775,
+          10.997,
+          16.3975
+        ]
+      ]
+    },
+    "crane_counterweight": {
+      "origin_px": [
+        8,
+        8,
+        8
+      ],
+      "block_bounds_px": [
+        0,
+        16
+      ],
+      "native_orientation": {
+        "orientation": "none",
+        "stackable": true
+      },
+      "geometry_bounds_px": [
+        [
+          0.00225,
+          0.002,
+          0.00225
+        ],
+        [
+          15.99775,
+          15.99725,
+          15.99775
+        ]
+      ]
+    },
+    "crane_cab": {
+      "origin_px": [
+        8,
+        8,
+        8
+      ],
+      "block_bounds_px": [
+        0,
+        16
+      ],
+      "native_orientation": {
+        "front": "NORTH (-Z)",
+        "horizontal_facing": true,
+        "glass": "opaque"
+      },
+      "geometry_bounds_px": [
+        [
+          0.002,
+          0.002,
+          0.002
+        ],
+        [
+          15.998,
+          15.9975,
+          15.998
+        ]
+      ]
+    },
+    "crane_girder": {
+      "origin_px": [
+        8,
+        8,
+        8
+      ],
+      "block_bounds_px": [
+        0,
+        16
+      ],
+      "native_orientation": {
+        "axis": "X",
+        "axis_variants": {
+          "x": {
+            "y": 0
+          },
+          "z": {
+            "y": 90
+          }
+        }
+      },
+      "geometry_bounds_px": [
+        [
+          0.002,
+          3.00225,
+          0.00225
+        ],
+        [
+          15.998,
+          12.9975,
+          15.99775
+        ]
+      ]
+    },
+    "crane_leg": {
+      "origin_px": [
+        8,
+        8,
+        8
+      ],
+      "block_bounds_px": [
+        0,
+        16
+      ],
+      "native_orientation": {
+        "axis": "Y"
+      },
+      "geometry_bounds_px": [
+        [
+          2.00225,
+          0.002,
+          2.00225
+        ],
+        [
+          13.9975,
+          15.998,
+          13.99775
+        ]
+      ]
+    },
+    "crane_rail": {
+      "origin_px": [
+        8,
+        8,
+        8
+      ],
+      "block_bounds_px": [
+        0,
+        16
+      ],
+      "native_orientation": {
+        "axis": "X",
+        "height_px": 3.6,
+        "axis_variants": {
+          "x": {
+            "y": 0
+          },
+          "z": {
+            "y": 90
+          }
+        }
+      },
+      "geometry_bounds_px": [
+        [
+          0.0025,
+          0.002,
+          0.002
+        ],
+        [
+          15.9975,
+          3.597,
+          15.998
+        ]
+      ]
+    },
+    "cargo_container_side": {
+      "origin_px": [
+        8,
+        8,
+        8
+      ],
+      "block_bounds_px": [
+        0,
+        16
+      ],
+      "native_orientation": {
+        "outward_face": "NORTH (-Z)",
+        "horizontal_facing": true,
+        "module_size_blocks": [
+          1,
+          1,
+          1
+        ],
+        "panel_plane": "south edge; rotate around block center",
+        "door_note": "decorative panel, no hinge animation"
+      },
+      "geometry_bounds_px": [
+        [
+          0.002,
+          0.002,
+          13.0035
+        ],
+        [
+          15.998,
+          15.998,
+          15.998
+        ]
+      ]
+    },
+    "cargo_container_door": {
+      "origin_px": [
+        8,
+        8,
+        8
+      ],
+      "block_bounds_px": [
+        0,
+        16
+      ],
+      "native_orientation": {
+        "outward_face": "NORTH (-Z)",
+        "horizontal_facing": true,
+        "module_size_blocks": [
+          1,
+          1,
+          1
+        ],
+        "panel_plane": "south edge; rotate around block center",
+        "door_note": "decorative panel, no hinge animation"
+      },
+      "geometry_bounds_px": [
+        [
+          0.002,
+          0.002,
+          12.30525
+        ],
+        [
+          15.998,
+          15.998,
+          15.998
+        ]
+      ]
+    },
+    "cargo_container_corner": {
+      "origin_px": [
+        8,
+        8,
+        8
+      ],
+      "block_bounds_px": [
+        0,
+        16
+      ],
+      "native_orientation": {
+        "outward_face": "NORTH (-Z)",
+        "horizontal_facing": true,
+        "module_size_blocks": [
+          1,
+          1,
+          1
+        ],
+        "panel_plane": "south edge; rotate around block center",
+        "door_note": "decorative panel, no hinge animation"
+      },
+      "geometry_bounds_px": [
+        [
+          0.002,
+          0.002,
+          0.00225
+        ],
+        [
+          3.9975,
+          15.998,
+          15.998
+        ]
+      ]
+    },
+    "cargo_container_roof": {
+      "origin_px": [
+        8,
+        8,
+        8
+      ],
+      "block_bounds_px": [
+        0,
+        16
+      ],
+      "native_orientation": {
+        "outward_face": "UP",
+        "horizontal_facing": true,
+        "module_size_blocks": [
+          1,
+          1,
+          1
+        ],
+        "panel_plane": "south edge; rotate around block center",
+        "door_note": "decorative panel, no hinge animation"
+      },
+      "geometry_bounds_px": [
+        [
+          0.002,
+          14.002,
+          0.002
+        ],
+        [
+          15.998,
+          15.998,
+          15.998
+        ]
+      ]
+    },
+    "cargo_container_floor": {
+      "origin_px": [
+        8,
+        8,
+        8
+      ],
+      "block_bounds_px": [
+        0,
+        16
+      ],
+      "native_orientation": {
+        "outward_face": "DOWN",
+        "horizontal_facing": true,
+        "module_size_blocks": [
+          1,
+          1,
+          1
+        ],
+        "panel_plane": "south edge; rotate around block center",
+        "door_note": "decorative panel, no hinge animation"
+      },
+      "geometry_bounds_px": [
+        [
+          0.002,
+          0.002,
+          0.002
+        ],
+        [
+          15.998,
+          1.998,
+          15.998
+        ]
+      ]
+    }
+  }
+}
