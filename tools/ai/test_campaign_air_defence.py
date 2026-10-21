@@ -76,6 +76,17 @@ check(snap.index("isPlayerSideAi") < snap.index("if (ownShipId != 0L) {"), "befo
 check("return snap != null && snap.hasBb && snap.allyLike;" in IFF, "allyLike = TAOV hired || isFriendly")
 
 # LOD
+VM = (J / "campaign/client/VehicleModels.java").read_text(encoding="utf-8")
+check('texture(lod < 0 ? id : id.substring(0, lod))' in VM, "LODs use the base palette texture (no missing-texture)")
+check("return 384;" in REN, "drawn out to 384 blocks (LOD2 is cheap)")
+for name in ("tor", "gepard", "t72", "tor_wreck", "gepard_wreck", "t72_wreck"):
+    check((ROOT / f"src/main/resources/assets/radaraddon/textures/vehicle/{name}.png").exists(), f"{name}.png exists")
+FXS = (J / "campaign/CampaignLaunchFx.java").read_text(encoding="utf-8")
+check("CampaignLaunchFx.coldLaunch(l, start.x, start.y, start.z);" in VEH and "WeaponSpectacle" not in launch,
+      "Tor launch: smoke + launch sound, no explosion spectacle")
+check("WeaponSpectacle" not in FXS and "ModSounds.MISSILE_LAUNCH" in FXS, "launch FX has no blast")
+BASES = (J / "campaign/CampaignBases.java").read_text(encoding="utf-8")
+check("CampaignLaunchFx.coldLaunch(l,u.pos.x,u.pos.y+ASM_STRUCTURE_TOP,u.pos.z);" in BASES, "coastal ASM launch too")
 check('String lod = d2 > LOD2 ? "_lod2" : d2 > LOD1 ? "_lod1" : "";' in REN and 'id + lod' in REN and '"_wreck" + lod' in REN,
       "renderer picks the LOD by camera distance (wrecks too)")
 

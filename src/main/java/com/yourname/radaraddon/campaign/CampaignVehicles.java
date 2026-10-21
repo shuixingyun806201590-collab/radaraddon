@@ -172,8 +172,7 @@ public final class CampaignVehicles {
         CampaignCombat.seedTrack(l, arrow.getUUID(), aim, d.clock);
         u.ammo = Math.max(0, u.ammo - 1);
         u.restartAfter = d.clock + (u.ammo == 0 ? TOR_RELOAD : TOR_GAP);
-        com.yourname.radaraddon.munitions.WeaponSpectacle.broadcast(l, start.x, start.y, start.z,
-                com.yourname.radaraddon.munitions.WeaponSpectacle.SMALL, 1.5f);
+        CampaignLaunchFx.coldLaunch(l, start.x, start.y, start.z);
         return true;
     }
 

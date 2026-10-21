@@ -120,7 +120,7 @@ public final class CampaignBases {
             if(!CampaignCombat.adopt(l,arrow)){u.restartAfter=d.clock+40;continue;}
             CampaignCombat.seedTrack(l,arrow.getUUID(),aim,d.clock);
             u.ammo=Math.max(0,u.ammo-1);u.restartAfter=d.clock+ASM_GAP;n.lastSalvo=d.clock;n.fireWhy="已发射";d.setDirty();
-            com.yourname.radaraddon.munitions.WeaponSpectacle.broadcast(l,u.pos.x,u.pos.y+ASM_STRUCTURE_TOP,u.pos.z,com.yourname.radaraddon.munitions.WeaponSpectacle.SMALL,2f);
+            CampaignLaunchFx.coldLaunch(l,u.pos.x,u.pos.y+ASM_STRUCTURE_TOP,u.pos.z);
         }
         if(hold!=null&&!"已发射".equals(n.fireWhy))n.fireWhy="已锁定，未发射："+hold;
     }
