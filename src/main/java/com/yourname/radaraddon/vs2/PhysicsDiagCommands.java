@@ -44,7 +44,8 @@ public final class PhysicsDiagCommands {
         }
 
         // QoS / 告警：轻量常开（降频），与重遥测解耦
-        if (tc % 10 == 0) {
+        // tickCount 和 gameTime 差一个存档决定的常数：两边各取模会让巡检只在约 1/10 的开服里运行
+        if (tc % ShipQosManager.CHECK_INTERVAL == 0) {
             for (ServerLevel level : event.getServer().getAllLevels()) {
                 ShipQosManager.serverTick(level);
             }
@@ -114,7 +115,13 @@ public final class PhysicsDiagCommands {
 
     @SubscribeEvent
     public static void onStop(ServerStoppingEvent event) {
-        // 静态锁/排队唤醒按船 id 记：集成服换存档 id 会复用，不能带过去
+        // 静态锁/排队唤醒按船 id 记：集成服换存档 id 会复用，不能带过去。
+        // QoS 自己冻住的船放回可动（临时冻结不能随存档变成永久 static）；别人设的 static 不碰。
+        try {
+            ShipQosManager.releaseOwnFreezes(event.getServer());
+        } catch (Throwable t) {
+            RadarAddonMod.LOGGER.warn("[vsphys] releaseOwnFreezes failed", t);
+        }
         VsPhysics.releaseAllStaticHolds();
         ShipQosManager.clearPendingControlWakes();
         try {
@@ -525,7 +532,7 @@ public final class PhysicsDiagCommands {
                             ServerPlayer p = ctx.getSource().getPlayerOrException();
                             int n = ShipQosManager.unfreezeAll(p.serverLevel());
                             ctx.getSource().sendSuccess(() -> Component.literal(
-                                    "§a[vsphys] §f已解冻/硬唤醒 " + n + " 次（含全船 unset static）"), false);
+                                    "§a[vsphys] §f已解冻 " + n + " 次（QoS 冻结 + 活动/竞技场静态锁；玩家自设 static 的船不动）"), false);
                             return 1;
                         }))
                         .then(Commands.literal("safe").executes(ctx -> {

@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.vs2;
 
+import com.google.common.collect.MapMaker;
 import javax.annotation.Nullable;
 import java.util.Map;
 import java.util.Set;
@@ -12,10 +13,13 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class ShipForceLedger {
 
     private static final Map<Long, ShipForceAcc> ACC = new ConcurrentHashMap<>();
-    /** GameTickForceApplier identity -> shipId */
-    private static final Map<Integer, Long> APPLIER_SHIP = new ConcurrentHashMap<>();
-    /** GameTickForceApplier identity -> ship 实例（冲量兜底用） */
-    private static final Map<Integer, Object> APPLIER_SHIP_OBJ = new ConcurrentHashMap<>();
+    /**
+     * GameTickForceApplier -> shipId / ship 实例（冲量兜底用）。Weak, identity-keyed (Guava weakKeys compares with ==):
+     * a deleted ship and its applier drop out by themselves. The old identityHashCode keys never left (a strong ref to
+     * every ship that ever had forces) and could collide onto another ship's id / mass (review 10-21).
+     */
+    private static final Map<Object, Long> APPLIER_SHIP = new MapMaker().weakKeys().makeMap();
+    private static final Map<Object, Object> APPLIER_SHIP_OBJ = new MapMaker().weakKeys().weakValues().makeMap();
     private static final Set<Long> HOT_INDUCERS = ConcurrentHashMap.newKeySet();
     private static final ThreadLocal<Long> SAMPLE_START_NS = new ThreadLocal<>();
 
@@ -32,26 +36,26 @@ public final class ShipForceLedger {
 
     public static void bindApplier(Object applier, long shipId) {
         if (applier == null || shipId <= 0) return;
-        APPLIER_SHIP.put(System.identityHashCode(applier), shipId);
+        APPLIER_SHIP.put(applier, shipId);
     }
 
     public static void bindApplier(Object applier, Object ship) {
         if (applier == null || ship == null) return;
         long shipId = VS2ReflectionHelper.getShipId(ship);
-        if (shipId > 0) APPLIER_SHIP.put(System.identityHashCode(applier), shipId);
-        APPLIER_SHIP_OBJ.put(System.identityHashCode(applier), ship);
+        if (shipId > 0) APPLIER_SHIP.put(applier, shipId);
+        APPLIER_SHIP_OBJ.put(applier, ship);
     }
 
     public static long shipIdOfApplier(Object applier) {
         if (applier == null) return 0L;
-        Long id = APPLIER_SHIP.get(System.identityHashCode(applier));
+        Long id = APPLIER_SHIP.get(applier);
         return id == null ? 0L : id;
     }
 
     @Nullable
     public static Object shipOfApplier(Object applier) {
         if (applier == null) return null;
-        return APPLIER_SHIP_OBJ.get(System.identityHashCode(applier));
+        return APPLIER_SHIP_OBJ.get(applier);
     }
 
     private static final Map<Class<?>, java.lang.reflect.Method> MASS_GETTER = new ConcurrentHashMap<>();
@@ -100,7 +104,7 @@ public final class ShipForceLedger {
 
     public static void recordViaApplier(Object applier, boolean force, double mag, long javaNs) {
         if (applier == null) return;
-        Long id = APPLIER_SHIP.get(System.identityHashCode(applier));
+        Long id = APPLIER_SHIP.get(applier);
         if (id == null || id <= 0) return;
         record(id, force, mag, javaNs);
     }

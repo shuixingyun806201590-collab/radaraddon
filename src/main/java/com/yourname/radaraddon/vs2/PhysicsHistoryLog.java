@@ -10,11 +10,17 @@ import net.minecraftforge.fml.loading.FMLPaths;
 import java.io.Reader;
 import java.io.Writer;
 import java.nio.file.Files;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Spark 风格物理历史：约 6 小时环缓采样 + 卡顿瞬间嫌疑快照，便于溯源。
@@ -153,6 +159,15 @@ public final class PhysicsHistoryLog {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final List<Sample> SAMPLES = new CopyOnWriteArrayList<>();
     private static final List<Incident> INCIDENTS = new CopyOnWriteArrayList<>();
+    private static final Object WRITE_LOCK = new Object();
+    private static final AtomicReference<PersistData> PENDING_SAVE = new AtomicReference<>();
+    private static final AtomicBoolean SAVE_QUEUED = new AtomicBoolean();
+    private static final ExecutorService SAVE_EXECUTOR = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "radaraddon-physhist-save");
+        t.setDaemon(true);
+        return t;
+    });
+    private static volatile long lastSaveWarnMs;
     private static volatile long lastSampleMs;
     private static volatile long lastIncidentMs;
     private static volatile long lastSaveMs;
@@ -206,7 +221,7 @@ public final class PhysicsHistoryLog {
         maybeIncident(now, snap);
         if (now - lastSaveMs > 300_000L) {
             lastSaveMs = now;
-            saveQuiet();
+            saveAsync();
         }
     }
 
@@ -234,7 +249,7 @@ public final class PhysicsHistoryLog {
         }
         if (now - lastSaveMs > 300_000L) {
             lastSaveMs = now;
-            saveQuiet();
+            saveAsync();
         }
     }
 
@@ -271,7 +286,7 @@ public final class PhysicsHistoryLog {
                 snap.hottestIslandShipId(), verdict, briefs);
         INCIDENTS.add(in);
         while (INCIDENTS.size() > MAX_INCIDENTS) INCIDENTS.remove(0);
-        saveQuiet();
+        saveAsync();
     }
 
     public static ReportView viewForGui() {
@@ -383,19 +398,58 @@ public final class PhysicsHistoryLog {
         }
     }
 
+    /** Synchronous save (server stop, export). */
     public static void saveQuiet() {
-        try {
-            Path dir = FMLPaths.CONFIGDIR.get().resolve("radaraddon");
-            Files.createDirectories(dir);
-            Path ring = dir.resolve("phys_history_ring.json");
-            PersistData data = new PersistData();
-            data.samples = new ArrayList<>(SAMPLES);
-            data.incidents = new ArrayList<>(INCIDENTS);
-            data.exportedAt = System.currentTimeMillis();
-            try (Writer w = Files.newBufferedWriter(ring)) {
-                GSON.toJson(data, w);
+        writeRing(snapshotData());
+    }
+
+    /**
+     * Periodic / incident save: snapshot on the caller, pretty-print and write on a background thread (the 6 h ring
+     * is ~660 KB, 20-40 ms on the server thread every 5 min, review 10-21). Latest snapshot wins.
+     */
+    private static void saveAsync() {
+        PENDING_SAVE.set(snapshotData());
+        if (SAVE_QUEUED.compareAndSet(false, true)) {
+            SAVE_EXECUTOR.execute(() -> {
+                SAVE_QUEUED.set(false);
+                PersistData d = PENDING_SAVE.getAndSet(null);
+                if (d != null) writeRing(d);
+            });
+        }
+    }
+
+    private static PersistData snapshotData() {
+        PersistData data = new PersistData();
+        data.samples = new ArrayList<>(SAMPLES);
+        data.incidents = new ArrayList<>(INCIDENTS);
+        data.exportedAt = System.currentTimeMillis();
+        return data;
+    }
+
+    /** Temp file then move: a crash mid-write keeps the previous ring instead of an empty one. */
+    private static void writeRing(PersistData data) {
+        synchronized (WRITE_LOCK) {
+            try {
+                Path dir = FMLPaths.CONFIGDIR.get().resolve("radaraddon");
+                Files.createDirectories(dir);
+                Path ring = dir.resolve("phys_history_ring.json");
+                Path tmp = dir.resolve("phys_history_ring.json.tmp");
+                try (Writer w = Files.newBufferedWriter(tmp)) {
+                    GSON.toJson(data, w);
+                }
+                try {
+                    Files.move(tmp, ring, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                } catch (AtomicMoveNotSupportedException e) {
+                    Files.move(tmp, ring, StandardCopyOption.REPLACE_EXISTING);
+                }
+            } catch (Exception e) {
+                long now = System.currentTimeMillis();
+                if (now - lastSaveWarnMs > 600_000L) {
+                    lastSaveWarnMs = now;
+                    com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[vsphys] physics history save failed: {}", e.toString());
+                }
             }
-        } catch (Exception ignored) {}
+        }
     }
 
     private static void load() {

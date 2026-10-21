@@ -2279,6 +2279,25 @@ public class VS2ReflectionHelper {
     // ==================== Shipyard 坐标转换 ====================
 
     /**
+     * VS's ship world (getAllShips) spans every dimension. True when the ship's chunk claim belongs to {@code level}
+     * (VS 2.3: both sides are VS dimension-id strings). Unknown either way: true, so callers keep their old behaviour.
+     */
+    public static boolean isShipInDimension(Object ship, Level level) {
+        if (ship == null || level == null) return false;
+        try {
+            Method claim = ReflectCache.publicMethod(ship.getClass(), "getChunkClaimDimension");
+            Method want = ReflectCache.publicMethod(level.getClass(), "getDimensionId");
+            if (claim == null || want == null) return true;
+            Object dim = claim.invoke(ship);
+            Object id = want.invoke(level);
+            if (!(dim instanceof String d) || !(id instanceof String w)) return true;
+            return d.equals(w);
+        } catch (Throwable t) {
+            return true;
+        }
+    }
+
+    /**
      * 读取舰船方块所用的 Level。
      * VS2 的 shipyard 方块通常在「世界维度的超远 ChunkClaim 坐标」，Ship 上往往没有 getShipyard()。
      */

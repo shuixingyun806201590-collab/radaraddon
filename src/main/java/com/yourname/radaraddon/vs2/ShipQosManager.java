@@ -59,6 +59,12 @@ public final class ShipQosManager {
     private static final Map<Long, Long> LAST_CONTROL_WAKE_GT = new ConcurrentHashMap<>();
     /** 非服务端线程（VS 物理线程 / ControlCraft 施力）请求的唤醒，服务端 tick 里统一执行。 */
     private static final Set<Long> PENDING_CONTROL_WAKES = ConcurrentHashMap.newKeySet();
+    /**
+     * Ships whose VS static flag QoS itself turned on. Only these are ever made dynamic again by QoS, control wake,
+     * "unfreeze all" or server stop. VS saves isStatic with the ship, so a station / parked ship a player set static
+     * (VS command, VMod) must never be cleared by us (user 10-21 review: every stop and every boarding cleared it).
+     */
+    private static final Set<Long> OWN_STATIC = ConcurrentHashMap.newKeySet();
     private static boolean autoSleepParked = false; // 默认关；与单人一致，诊断台可开
     private static volatile long lastRecoveryUnfreezeAt = -1;
     private static volatile long lastClosePairCalmAt = -1;
@@ -94,6 +100,16 @@ public final class ShipQosManager {
         if (nearestPlayer <= 64) return Life.STANDBY;
         if (nearestPlayer > 160) return Life.FAR;
         return Life.PARKED;
+    }
+
+    /** VS's ship list spans every dimension; QoS judges a ship only against its own dimension's players. */
+    private static List<Object> shipsOf(ServerLevel level) {
+        List<Object> all = VS2ReflectionHelper.getAllShips(level);
+        List<Object> out = new ArrayList<>(all.size());
+        for (Object ship : all) {
+            if (ship != null && VS2ReflectionHelper.isShipInDimension(ship, level)) out.add(ship);
+        }
+        return out;
     }
 
     public static boolean isOccupied(ServerLevel level, Object ship) {
@@ -153,13 +169,55 @@ public final class ShipQosManager {
         // 手动解冻也可清非法标记（玩家明确操作）
         INVALID.remove(shipId);
         if (ship == null) return false;
+        return clearOwnStatic(ship, shipId);
+    }
+
+    /** Undo a static flag QoS set (zero velocity first, as when it froze). Any other static ship is left alone. */
+    private static boolean clearOwnStatic(Object ship, long shipId) {
+        if (!OWN_STATIC.contains(shipId)) return false;
+        if (VsPhysics.isStaticHeld(shipId)) {
+            // an activity / arena / campaign hold took this ship over: its owner decides when it moves
+            OWN_STATIC.remove(shipId);
+            return false;
+        }
         VS2ReflectionHelper.setShipVelocityQuiet(ship, Vec3.ZERO);
-        return trySetStatic(ship, false);
+        boolean ok = trySetStatic(ship, false);
+        if (ok) OWN_STATIC.remove(shipId);
+        return ok;
     }
 
     /**
-     * 一键解冻：清 QoS 标记，并对本维度所有船强制 unset static。
-     * 避免「标记清了但 VS 仍 static → VMod 拖不动」的不同步。
+     * Server stopping: hand back every ship QoS froze (dynamic again, as before it was frozen) so a temporary freeze
+     * is not saved as a permanent static flag, then forget all session state (ship ids are per world). Ships made
+     * static by anything else keep their flag.
+     */
+    public static int releaseOwnFreezes(net.minecraft.server.MinecraftServer server) {
+        int n = 0;
+        if (server != null && !OWN_STATIC.isEmpty()) {
+            for (Long id : java.util.List.copyOf(OWN_STATIC)) {
+                if (id == null) continue;
+                for (ServerLevel level : server.getAllLevels()) {
+                    Object ship = VS2ReflectionHelper.getShipById(level, id);
+                    if (ship == null) continue;
+                    if (clearOwnStatic(ship, id)) n++;
+                    break;
+                }
+            }
+        }
+        OWN_STATIC.clear();
+        FROZEN.clear();
+        REASONS.clear();
+        INVALID.clear();
+        IDLE_SINCE.clear();
+        LAST_CONTROL_WAKE_GT.clear();
+        PENDING_CONTROL_WAKES.clear();
+        return n;
+    }
+
+    /**
+     * 一键解冻（管理员 / 跑分）：解冻 QoS 冻住的船，并释放外部静态锁（活动/竞技场/战役冻结）连同它们锁住的船。
+     * 只动这两类：玩家自己设 static 的船（VS 指令、VMod）不清，正在飞的船不清速度
+     * （10-21 审查：旧版对全服每条船清速 + unset static，关服和进世界也会调用）。
      */
     public static int unfreezeAll(ServerLevel level) {
         if (level == null) return 0;
@@ -167,14 +225,17 @@ public final class ShipQosManager {
         for (Long id : java.util.List.copyOf(FROZEN)) {
             if (id != null && unfreezeShip(level, id)) n++;
         }
+        for (Long id : java.util.List.copyOf(OWN_STATIC)) {
+            Object ship = id == null ? null : VS2ReflectionHelper.getShipById(level, id);
+            if (ship != null && clearOwnStatic(ship, id)) n++;
+        }
         FROZEN.clear();
         REASONS.clear();
         INVALID.clear();
         IDLE_SINCE.clear();
-        // 管理员救急：连外部静态锁（活动/竞技场冻结）一起释放
-        VsPhysics.releaseAllStaticHolds();
-        // 硬唤醒：把残留 static 全清掉（管理员救急）
-        for (Object ship : VS2ReflectionHelper.getAllShips(level)) {
+        // 管理员救急：连外部静态锁一起释放，并放开被锁的船
+        for (Long id : VsPhysics.releaseAllStaticHoldIds()) {
+            Object ship = id == null ? null : VS2ReflectionHelper.getShipById(level, id);
             if (ship == null) continue;
             VS2ReflectionHelper.setShipVelocityQuiet(ship, Vec3.ZERO);
             if (trySetStatic(ship, false)) n++;
@@ -185,7 +246,7 @@ public final class ShipQosManager {
     /** 一键休眠：仅 FAR/远距 PARK，近玩家/有人/AI 一律跳过 */
     public static int sleepAllParked(ServerLevel level) {
         int n = 0;
-        for (Object ship : VS2ReflectionHelper.getAllShips(level)) {
+        for (Object ship : shipsOf(level)) {
             long id = VS2ReflectionHelper.getShipId(ship);
             if (id <= 0) continue;
             if (!calmEligible(level, ship, true)) continue;
@@ -204,7 +265,7 @@ public final class ShipQosManager {
     public static int forceCalmAll(ServerLevel level) {
         if (level == null) return 0;
         int n = 0;
-        for (Object ship : VS2ReflectionHelper.getAllShips(level)) {
+        for (Object ship : shipsOf(level)) {
             long id = VS2ReflectionHelper.getShipId(ship);
             if (id <= 0) continue;
             if (!calmEligible(level, ship, true)) continue;
@@ -273,7 +334,7 @@ public final class ShipQosManager {
     public static int forceCalmByLife(ServerLevel level, boolean includeParked) {
         if (level == null) return 0;
         int n = 0;
-        for (Object ship : VS2ReflectionHelper.getAllShips(level)) {
+        for (Object ship : shipsOf(level)) {
             long id = VS2ReflectionHelper.getShipId(ship);
             if (id <= 0) continue;
             if (!calmEligible(level, ship, includeParked)) continue;
@@ -294,8 +355,13 @@ public final class ShipQosManager {
             return false;
         }
         try {
+            // Already static and not by us (player station, VMod, a hold): nothing to freeze, and recording it would
+            // make a later unfreeze clear someone else's flag. INVALID still records it to block forces.
+            boolean wasStatic = !OWN_STATIC.contains(id) && VsPhysics.isStaticNow(ship);
+            if (wasStatic && reason != FreezeReason.INVALID) return false;
             // 先 static：失败则不记 FROZEN（除非非法隔离必须钉死）
-            boolean staticOk = trySetStatic(ship, true);
+            boolean staticOk = !wasStatic && trySetStatic(ship, true);
+            if (staticOk) OWN_STATIC.add(id);
             if (!staticOk && reason != FreezeReason.INVALID && reason != FreezeReason.MANUAL) {
                 return false;
             }
@@ -336,7 +402,7 @@ public final class ShipQosManager {
             if (snap != null) hotRep = snap.hottestIslandShipId();
         } catch (Throwable ignored) {}
 
-        List<Object> ships = new ArrayList<>(VS2ReflectionHelper.getAllShips(level));
+        List<Object> ships = new ArrayList<>(shipsOf(level));
         // FAR 优先，减轻有人附近误伤
         ships.sort(Comparator.comparingInt(s -> {
             Life l = classifyByDistance(level, s, VS2ReflectionHelper.getShipPos(s));
@@ -431,7 +497,7 @@ public final class ShipQosManager {
         if (!autoSleepParked) return 0;
         // STANDBY 永不进紧急休眠（近玩家）；只冻 FAR/远 PARK
         int n = 0;
-        for (Object ship : VS2ReflectionHelper.getAllShips(level)) {
+        for (Object ship : shipsOf(level)) {
             long id = VS2ReflectionHelper.getShipId(ship);
             if (id <= 0 || FROZEN.contains(id)) continue;
             if (!calmEligible(level, ship, true)) continue;
@@ -448,7 +514,7 @@ public final class ShipQosManager {
     public static int containInvalidShips(ServerLevel level) {
         if (level == null) return 0;
         int n = 0;
-        for (Object ship : VS2ReflectionHelper.getAllShips(level)) {
+        for (Object ship : shipsOf(level)) {
             long id = VS2ReflectionHelper.getShipId(ship);
             if (id <= 0) continue;
             if (!VS2ReflectionHelper.isShipPhysicallyValid(ship)) {
@@ -509,7 +575,6 @@ public final class ShipQosManager {
 
     public static void serverTick(ServerLevel level) {
         if (!VS2ReflectionHelper.isVS2Present()) return;
-        if (level.getGameTime() % CHECK_INTERVAL != 0) return;
 
         long gt = level.getGameTime();
         boolean scoreBlocks = PhysScoreRunner.busy() && !PhysScoreRunner.optsAllowed();
@@ -576,9 +641,15 @@ public final class ShipQosManager {
             }
         }
 
+        // seen covers every dimension (the pruning below must not drop another dimension's freezes);
+        // the loop itself only judges this dimension's ships against this dimension's players
         Set<Long> seen = ConcurrentHashMap.newKeySet();
+        for (Object any : VS2ReflectionHelper.getAllShips(level)) {
+            long anyId = VS2ReflectionHelper.getShipId(any);
+            if (anyId > 0) seen.add(anyId);
+        }
 
-        for (Object ship : VS2ReflectionHelper.getAllShips(level)) {
+        for (Object ship : shipsOf(level)) {
             long id = VS2ReflectionHelper.getShipId(ship);
             if (id <= 0) continue;
             seen.add(id);
@@ -606,8 +677,8 @@ public final class ShipQosManager {
                     // 必须走完整解冻：只清 FROZEN 不清 static → 旋翼/深度控「有力不动」
                     unfreezeShip(level, id);
                 } else if (!INVALID.contains(id) && REASONS.get(id) != FreezeReason.MANUAL) {
-                    // 标记已空但仍可能残留 static（上次解冻失败）
-                    trySetStatic(ship, false);
+                    // 标记已空但仍可能残留我们设的 static（上次解冻失败）；别人设的 static 不动
+                    clearOwnStatic(ship, id);
                 }
                 continue;
             }
@@ -623,10 +694,12 @@ public final class ShipQosManager {
                     }
                 }
             } else if (!INVALID.contains(id)) {
-                // 近玩家且未标记冻结：仍清残留 static，避免施力被 VS 静船吞掉
-                Life near = classifyByDistance(level, ship, pos);
-                if (near == Life.ACTIVE || near == Life.STANDBY) {
-                    trySetStatic(ship, false);
+                // 近玩家且未标记冻结：仍清我们残留的 static，避免施力被 VS 静船吞掉
+                if (OWN_STATIC.contains(id)) {
+                    Life near = classifyByDistance(level, ship, pos);
+                    if (near == Life.ACTIVE || near == Life.STANDBY) {
+                        clearOwnStatic(ship, id);
+                    }
                 }
             }
 
@@ -718,7 +791,7 @@ public final class ShipQosManager {
 
     public static int countByLife(ServerLevel level, Life want) {
         int n = 0;
-        for (Object ship : VS2ReflectionHelper.getAllShips(level)) {
+        for (Object ship : shipsOf(level)) {
             Vec3 pos = VS2ReflectionHelper.getShipPos(ship);
             if (classify(level, ship, pos) == want) n++;
         }
@@ -758,6 +831,8 @@ public final class ShipQosManager {
         if (shipId <= 0) return true;
         if (!mayClearStatic(shipId)) return false;
         boolean frozen = FROZEN.contains(shipId);
+        // Not frozen by QoS and no static flag of ours left: a static ship is someone else's choice, nothing to wake.
+        if (!frozen && !OWN_STATIC.contains(shipId)) return !shouldBlockForces(shipId);
         var current = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
         if (current != null && !current.isSameThread()) {
             PENDING_CONTROL_WAKES.add(shipId);
@@ -781,7 +856,7 @@ public final class ShipQosManager {
                 if (frozen) {
                     unfreezeShip(level, shipId);
                 } else {
-                    trySetStatic(ship, false);
+                    clearOwnStatic(ship, shipId);
                 }
                 LAST_CONTROL_WAKE_GT.put(shipId, PhysicsLoadGovernor.gameTime());
                 return !shouldBlockForces(shipId);

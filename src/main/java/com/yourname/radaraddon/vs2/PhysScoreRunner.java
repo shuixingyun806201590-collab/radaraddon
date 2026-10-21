@@ -120,8 +120,10 @@ public final class PhysScoreRunner {
     }
 
     public static synchronized void clear(ServerLevel level) {
+        // onStop calls this for every level on every shutdown: with no run there is nothing of ours to undo
+        boolean active = settingsSaved || phase != Phase.IDLE;
         if (settingsSaved && level != null) restore();
-        if (level != null) ShipQosManager.unfreezeAll(level);
+        if (active && level != null) ShipQosManager.unfreezeAll(level);
         VSPhysicsSoftTuner.setLoadFloor(PhysicsLoad.OK);
         phase = Phase.IDLE;
         phaseUntilGt = 0;

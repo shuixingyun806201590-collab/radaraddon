@@ -174,9 +174,28 @@ public final class VsPhysics {
       return shipId > 0L && STATIC_HOLDS.contains(shipId);
    }
 
-   /** 管理员一键解冻用：释放全部外部静态锁。 */
+   /** 关服：忘掉内存里的外部静态锁（不动船；船的 static 由 VS 存档保留，锁的主人重启后自己管）。 */
    static void releaseAllStaticHolds() {
       STATIC_HOLDS.clear();
+   }
+
+   /** 管理员一键解冻用：释放全部外部静态锁，返回原先被锁的船 id（调用方负责放开这些船）。 */
+   static List<Long> releaseAllStaticHoldIds() {
+      List<Long> ids = new ArrayList<>(STATIC_HOLDS);
+      STATIC_HOLDS.removeAll(ids);
+      return ids;
+   }
+
+   /** VS 侧当前是否 static（读不到按 false）。 */
+   static boolean isStaticNow(@Nullable Object ship) {
+      if (ship == null) return false;
+      Method m = ReflectCache.publicMethod(ship.getClass(), "isStatic");
+      if (m == null) return false;
+      try {
+         return Boolean.TRUE.equals(m.invoke(ship));
+      } catch (Throwable ignored) {
+         return false;
+      }
    }
 
    /** 只切 VS 侧 static（船 + PhysShip + 施力器），不改静态锁。 */
