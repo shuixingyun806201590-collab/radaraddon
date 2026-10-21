@@ -21,7 +21,7 @@
         "root_gap": 0.0
       }
     ],
-    "continuous_wall_joins": 139,
+    "continuous_wall_joins": 68,
     "scope": "selected detached pieces and peeled roots; not physical simulation or full collision certification"
   },
   "patriot_launcher_pac3_mse": {
@@ -38,10 +38,6 @@
     },
     "attached_peel_roots": [
       {
-        "piece": "tube_11_walls_front_attached_peel",
-        "root_gap": 0.0
-      },
-      {
         "piece": "tube_12_walls_right_attached_peel",
         "root_gap": 0.0
       },
@@ -50,12 +46,16 @@
         "root_gap": 0.0
       }
     ],
-    "continuous_wall_joins": 452,
+    "continuous_wall_joins": 199,
     "scope": "selected detached pieces and peeled roots; not physical simulation or full collision certification"
   },
   "patriot_radar": {
     "pass": true,
     "ground_contacts": {
+      "fallen_array_section": {
+        "pieces": 1,
+        "max_ground_gap": 0.0
+      },
       "ground_skins": {
         "pieces": 4,
         "max_ground_gap": 0.0

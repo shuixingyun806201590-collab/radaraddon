@@ -1,7 +1,7 @@
 {
   "patriot_launcher_pac2": {
     "format": "free",
-    "meshes": 431,
+    "meshes": 396,
     "groups": 11,
     "textures": [
       {
@@ -15,12 +15,12 @@
         "height": 256
       }
     ],
-    "faces": 2578,
+    "faces": 2368,
     "maxFaceVertices": 4
   },
   "patriot_launcher_pac3_mse": {
     "format": "free",
-    "meshes": 1053,
+    "meshes": 865,
     "groups": 19,
     "textures": [
       {
@@ -34,13 +34,13 @@
         "height": 256
       }
     ],
-    "faces": 6310,
+    "faces": 5182,
     "maxFaceVertices": 4
   },
   "patriot_radar": {
     "format": "free",
-    "meshes": 567,
-    "groups": 9,
+    "meshes": 579,
+    "groups": 10,
     "textures": [
       {
         "name": "patriot_radar.png",
@@ -53,12 +53,12 @@
         "height": 256
       }
     ],
-    "faces": 3384,
+    "faces": 3456,
     "maxFaceVertices": 4
   },
   "p800_oniks_twin": {
     "format": "free",
-    "meshes": 404,
+    "meshes": 329,
     "groups": 6,
     "textures": [
       {
@@ -72,7 +72,7 @@
         "height": 256
       }
     ],
-    "faces": 2418,
+    "faces": 1968,
     "maxFaceVertices": 4
   }
 }

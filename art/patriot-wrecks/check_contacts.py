@@ -1,6 +1,6 @@
 """Geometric attachment/contact checks, not a physics or blast simulation."""
 from pathlib import Path
-import json, math
+import json, math, sys
 P=Path(__file__).resolve().parent
 IDS=['patriot_launcher_pac2','patriot_launcher_pac3_mse','patriot_radar','p800_oniks_twin']
 def sub(a,b):return tuple(x-y for x,y in zip(a,b))
@@ -28,13 +28,14 @@ def tris(e):
   for k in range(1,len(ids)-1):out.append(tuple(tuple(v/16 for v in vs[j]) for j in [ids[0],ids[k],ids[k+1]]))
  return out
 def distance(p,triangles):return min(math.dist(p,closest(p,*t)) for t in triangles)
-report={}
+report=json.loads((P/'contact_validation.json').read_text()) if len(sys.argv)>1 else {}
+if len(sys.argv)>1:IDS=sys.argv[1:]
 for stem in IDS:
  d=json.loads((P/(stem+'_destroyed.bbmodel')).read_text());es={e['uuid']:e for e in d['elements']};groups={g['name']:[es[x] for x in g['children']] for g in d['outliner']};ground=-4.9 if stem=='p800_oniks_twin' else 0
  contact={}
- for g in ['fallen_covers','fallen_right_tube','ground_skins']:
+ for g in ['fallen_covers','fallen_right_tube','fallen_array_section','ground_skins']:
   if g not in groups:continue
-  chunks=[groups[g]] if g=='fallen_right_tube' else [groups[g][i:i+2] for i in range(0,len(groups[g]),2)] if g=='ground_skins' else [[e] for e in groups[g]]
+  chunks=[groups[g]] if g in ['fallen_right_tube','fallen_array_section'] else [groups[g][i:i+2] for i in range(0,len(groups[g]),2)] if g=='ground_skins' else [[e] for e in groups[g]]
   gaps=[min(v[1]/16 for e in cc for v in e['vertices'].values())-ground for cc in chunks]
   assert all(abs(v)<1e-6 for v in gaps),(stem,g,gaps);contact[g]={'pieces':len(chunks),'max_ground_gap':max(map(abs,gaps))}
  peels=[e for e in es.values() if e['name'].endswith('_attached_peel')];roots=[]

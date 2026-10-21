@@ -1,11 +1,11 @@
 {
   "patriot_launcher_pac2": {
     "source_elements": 1009,
-    "retained_source_elements": 242,
-    "removed_source_elements": 767,
-    "wreck_editable_meshes": 431,
+    "retained_source_elements": 226,
+    "removed_source_elements": 783,
+    "wreck_editable_meshes": 396,
     "render_groups": 11,
-    "triangles": 5140,
+    "triangles": 4720,
     "bounds_blender": [
       [
         -2.4200000762939453,
@@ -15,7 +15,7 @@
       [
         2.848297357559204,
         3.1500000953674316,
-        4.276719570159912
+        4.045000076293945
       ]
     ],
     "checks": {
@@ -29,11 +29,11 @@
   },
   "patriot_launcher_pac3_mse": {
     "source_elements": 3205,
-    "retained_source_elements": 535,
-    "removed_source_elements": 2670,
-    "wreck_editable_meshes": 1053,
+    "retained_source_elements": 436,
+    "removed_source_elements": 2769,
+    "wreck_editable_meshes": 865,
     "render_groups": 19,
-    "triangles": 12604,
+    "triangles": 10348,
     "bounds_blender": [
       [
         -2.4200000762939453,
@@ -43,7 +43,7 @@
       [
         2.848297357559204,
         3.1500000953674316,
-        4.0264434814453125
+        3.7799999713897705
       ]
     ],
     "checks": {
@@ -57,21 +57,21 @@
   },
   "patriot_radar": {
     "source_elements": 621,
-    "retained_source_elements": 532,
-    "removed_source_elements": 89,
-    "wreck_editable_meshes": 567,
-    "render_groups": 9,
-    "triangles": 6732,
+    "retained_source_elements": 543,
+    "removed_source_elements": 78,
+    "wreck_editable_meshes": 579,
+    "render_groups": 10,
+    "triangles": 6876,
     "bounds_blender": [
       [
-        -2.6700000762939453,
+        -5.02797269821167,
         -4.21999979019165,
         -0.0820000097155571
       ],
       [
         2.848297357559204,
         4.480000019073486,
-        3.588862895965576
+        3.450000047683716
       ]
     ],
     "checks": {
@@ -85,21 +85,21 @@
   },
   "p800_oniks_twin": {
     "source_elements": 334,
-    "retained_source_elements": 141,
-    "removed_source_elements": 193,
-    "wreck_editable_meshes": 404,
+    "retained_source_elements": 106,
+    "removed_source_elements": 228,
+    "wreck_editable_meshes": 329,
     "render_groups": 6,
-    "triangles": 4824,
+    "triangles": 3924,
     "bounds_blender": [
       [
         -2.4053525924682617,
-        -2.4137065410614014,
+        -2.9088282585144043,
         -4.900000095367432
       ],
       [
-        8.518957138061523,
+        8.59398078918457,
         1.0003546476364136,
-        -0.6902629137039185
+        -2.490262985229492
       ]
     ],
     "checks": {

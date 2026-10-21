@@ -9,8 +9,9 @@
     "texture_notes": "GLB source atlas is additionally darkened by a material multiply; BBModel retains the original source atlas plus the new burned palette",
     "debris_included": true,
     "ground_y": 0,
-    "revision": 2,
-    "damage_design": "shared hinge transforms; continuous sheet bends; detached groups settled to ground; artistic static damage, not blast simulation"
+    "revision": 4,
+    "visual_style": "heavy destruction with large silhouette changes and restrained soot textures",
+    "damage_design": "collapsed shared cradle; stepped canister loss; broken radar upper half on ground; short coastal stump and grounded fallen tube; artistic static damage, not blast simulation"
   },
   "patriot_launcher_pac3_mse": {
     "intact": "patriot_launcher_pac3_mse_intact.glb",
@@ -22,8 +23,9 @@
     "texture_notes": "GLB source atlas is additionally darkened by a material multiply; BBModel retains the original source atlas plus the new burned palette",
     "debris_included": true,
     "ground_y": 0,
-    "revision": 2,
-    "damage_design": "shared hinge transforms; continuous sheet bends; detached groups settled to ground; artistic static damage, not blast simulation"
+    "revision": 4,
+    "visual_style": "heavy destruction with large silhouette changes and restrained soot textures",
+    "damage_design": "collapsed shared cradle; stepped canister loss; broken radar upper half on ground; short coastal stump and grounded fallen tube; artistic static damage, not blast simulation"
   },
   "patriot_radar": {
     "intact": "patriot_radar_intact.glb",
@@ -35,8 +37,9 @@
     "texture_notes": "GLB source atlas is additionally darkened by a material multiply; BBModel retains the original source atlas plus the new burned palette",
     "debris_included": true,
     "ground_y": 0,
-    "revision": 2,
-    "damage_design": "shared hinge transforms; continuous sheet bends; detached groups settled to ground; artistic static damage, not blast simulation"
+    "revision": 4,
+    "visual_style": "heavy destruction with large silhouette changes and restrained soot textures",
+    "damage_design": "collapsed shared cradle; stepped canister loss; broken radar upper half on ground; short coastal stump and grounded fallen tube; artistic static damage, not blast simulation"
   },
   "p800_oniks_twin": {
     "intact": "p800_oniks_twin_intact.glb",
@@ -48,7 +51,8 @@
     "texture_notes": "GLB source atlas is additionally darkened by a material multiply; BBModel retains the original source atlas plus the new burned palette",
     "debris_included": true,
     "ground_y": -4.9,
-    "revision": 2,
-    "damage_design": "shared hinge transforms; continuous sheet bends; detached groups settled to ground; artistic static damage, not blast simulation"
+    "revision": 4,
+    "damage_design": "collapsed shared cradle; stepped canister loss; broken radar upper half on ground; short coastal stump and grounded fallen tube; artistic static damage, not blast simulation",
+    "visual_style": "heavy destruction with large silhouette changes and restrained soot textures"
   }
 }

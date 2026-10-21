@@ -29,8 +29,10 @@ def record(name,points,faces,uv,mat,group,source=None):
 def boxrec(name,lo,hi,tile,group,m=Matrix.Identity(4)):
  pts=[C@m@Vector(v) for v in cube(lo,hi)];fs=list(FACE.values());return record(name,pts,fs,[tileuv(tile)]*6,1,group)
 def source_records(d,stem,wreck=False):
- es={e['uuid']:e for e in d['elements']};out=[];removed=[];radar=stem=='patriot_radar';oniks=stem=='p800_oniks_twin';mse='mse' in stem;debris=[]
+ es={e['uuid']:e for e in d['elements']};out=[];removed=[];radar=stem=='patriot_radar';oniks=stem=='p800_oniks_twin';mse='mse' in stem;debris=[];cut_edge=None
  def emit(e,parent,path):
+  nonlocal cut_edge
+  cut_edge=None
   name=e['name'];lo=Vector(e['from'])/16;hi=Vector(e['to'])/16;center=(lo+hi)/2;pathstr='/'.join(path);group=path[0] if path else 'body';m=parent
   if any('flame' in p for p in path):return
   if not wreck:make(e,lo,hi,m,group);return
@@ -38,17 +40,17 @@ def source_records(d,stem,wreck=False):
   if oniks:
    group='base' if 'BASE' in path else 'broken_cradle' if 'CRADLE' in path else 'left_tube_stump' if 'LEFT_TUBE' in path else 'fallen_right_tube'
    if 'LEFT_TUBE' in path:
-    if lo.y>-.8:removed.append(e['uuid']);return
-    if 'wall_' in name and hi.y>-.8:
-     hi.y=-.8+.11*math.sin(center.x*13+center.z*11)
-    elif hi.y>-.8:removed.append(e['uuid']);return
+    if lo.y>-2.6:removed.append(e['uuid']);return
+    if 'wall_' in name and hi.y>-2.6:
+     hi.y=-2.6+.11*math.sin(center.x*13+center.z*11)
+    elif hi.y>-2.6:removed.append(e['uuid']);return
    if 'RIGHT_TUBE' in path:
     if 'front_cap' in pathstr:removed.append(e['uuid']);return
     if center.y>3.4:removed.append(e['uuid']);return
     hi.y=min(hi.y,3.15+.35*math.sin(center.x*9+center.z*12))
    if 'CRADLE' in path:
-    if lo.y>-.95:removed.append(e['uuid']);return
-    hi.y=min(hi.y,-.95)
+    if lo.y>-2.75:removed.append(e['uuid']);return
+    hi.y=min(hi.y,-2.75)
    if hi.y<=lo.y:return
    # Long walls are segmented before the single coherent bend field.
    if 'wall_' in name:
@@ -62,12 +64,14 @@ def source_records(d,stem,wreck=False):
    if 'face' in path:
     group='damaged_array'
     if name in ['head_housing','head_rear_cover'] or name.startswith('lift_'):removed.append(e['uuid']);return
-    # One connected upper-right fracture, shared by housing, face and trim.
-    if center.y>2.82:
-     edge=.10+.085*math.sin(center.y*31)
-     if lo.x>edge:removed.append(e['uuid']);return
-     hi.x=min(hi.x,edge)
-    make(e,lo,hi,m,group,tile=1 if center.y>2.55 else None,deform='array');return
+    # Split crossing frame members too, so the detached section has no long legs.
+    if hi.y>2.82:
+     a=lo.copy();a.y=max(a.y,2.82)
+     make(e,a,hi,m,'fallen_array_section',tile=1 if center.x>.25 else None)
+    if lo.y<2.82:
+     b=hi.copy();b.y=min(b.y,2.82)
+     make(e,lo,b,m,group,tile=1 if center.y>2.55 else None,deform='array')
+    return
    if name=='equipment_cabin' or name.startswith(('roof_','exhaust','lift_')):
     removed.append(e['uuid']);return
    # Remove only fittings situated in the opened upper front/starboard corner.
@@ -85,8 +89,9 @@ def source_records(d,stem,wreck=False):
   if t:
    group=f'canister_{t:02}'
    # The concentrated torn area affects the same corner across the bundle.
-   edge=7.40+.36*center.x+.23*(center.z+2.55)
-   if 'walls_' in name:edge+=.11*math.sin(center.x*17+center.z*11)
+   edge=([3.85,5.05,6.80,7.20] if not mse else [3.60,4.45,5.10,4.05,5.45,4.90,6.15,5.25,6.50,7.10,6.25,7.15])[t-1]
+   if 'walls_' in name:edge+=.06*math.sin(center.x*17+center.z*11)
+   cut_edge=edge
    if lo.y>=edge:removed.append(e['uuid']);return
    hi.y=min(hi.y,edge)
    if 'walls_' in name:
@@ -117,9 +122,14 @@ def source_records(d,stem,wreck=False):
     n=max(1,math.ceil((hi.y-lo.y)/.42))
     for j in range(n):
      a=lo.copy();b=hi.copy();a.y=lo.y+(hi.y-lo.y)*j/n;b.y=lo.y+(hi.y-lo.y)*(j+1)/n
-     make(e,a,b,m,group,suffix=f'_connected{j}',tile=1 if b.y>5.9 else None,deform='canister')
+     if j==n-1:
+      axis=0 if name.endswith(('_front','_back')) else 2
+      for k in range(4):
+       aa=a.copy();bb=b.copy();aa[axis]=a[axis]+(b[axis]-a[axis])*k/4;bb[axis]=a[axis]+(b[axis]-a[axis])*(k+1)/4
+       make(e,aa,bb,m,group,suffix=f'_fracture{k}',tile=1,deform='canister')
+     else:make(e,a,b,m,group,suffix=f'_connected{j}',tile=1 if b.y>min(5.9,edge-.55) else None,deform='canister')
     return
-   make(e,lo,hi,m,group,tile=1 if center.y>5.9 else None,deform='canister');return
+   make(e,lo,hi,m,group,tile=1 if center.y>min(5.9,edge-.55) else None,deform='canister');return
   if name.startswith('tyre') and 'wheel0_1' in pathstr:removed.append(e['uuid']);return
   make(e,lo,hi,m,group,tile=1 if center.y>1.3 and center.z>1.4 else None)
  def make(e,lo,hi,m,group,suffix='',tile=None,deform=None,fold=None):
@@ -127,10 +137,11 @@ def source_records(d,stem,wreck=False):
   if deform:
    for v in local:
     if deform=='canister':
-     f=max(0,v.y-5.9);v.x+=.16*f*f*(.7 if v.x>=0 else -1);v.z+=.09*f*f*(-1 if v.z<-2.55 else 1)
-    elif deform=='array':v.z+=.13*max(0,v.y-2.35)**2
+     if cut_edge is not None and abs(v.y-cut_edge)<1e-5:v.y+=.10*math.sin(v.x*19+v.z*13)+.045*math.sin(v.x*37-v.z*21)
+     f=max(0,v.y-5.9);v.x+=.035*f*f*(.7 if v.x>=0 else -1);v.z+=.025*f*f*(-1 if v.z<-2.55 else 1)
+    elif deform=='array':v.z+=.035*max(0,v.y-2.35)**2
     elif deform=='oniks_left':
-     f=max(0,v.y+2.1);v.x+=.18*f*f*(1 if v.x>.43 else -1);v.z+=.12*f*f*(1 if v.z>0 else -1)
+     f=max(0,v.y+3.1);v.x+=.10*f*f*(1 if v.x>.43 else -1);v.z+=.07*f*f*(1 if v.z>0 else -1)
     elif deform=='oniks_right':
      f=max(0,v.y-.9);v.z+=.05*f*f
   if fold is not None:local=[fold@v if v.y>5.200001 else v for v in local]
@@ -150,12 +161,18 @@ def source_records(d,stem,wreck=False):
    if isinstance(g,str):emit(es[g],parent,path);continue
    name=g['name'];p=Vector(g.get('origin',[0,0,0]))/16;r=list(g.get('rotation',[0,0,0]))
    if wreck and name=='erector':r=[90,0,0]
-   if wreck and name=='face':r=[43,0,0]
+   if wreck and name=='face':r=[72,0,0]
    walk(g.get('children',[]),parent@xf(p,r),path+[name])
  walk(d['outliner'])
+ if wreck and radar:
+  fallen=[r for r in out if r['group']=='fallen_array_section']
+  R=rot((18,0,-18));points=[R@Vector(v) for r in fallen for v in r['pts']]
+  mn=Vector([min(v[a] for v in points) for a in range(3)]);mx=Vector([max(v[a] for v in points) for a in range(3)])
+  delta=Vector((-3.45-(mn.x+mx.x)/2,.5-(mn.y+mx.y)/2,-mn.z))
+  for r in fallen:r['pts']=[tuple(R@Vector(v)+delta) for v in r['pts']]
  if wreck and oniks:
   # Detached RIGHT_TUBE is moved as one rigid body, then settled on the ground.
-  fallen=[r for r in out if r['group']=='fallen_right_tube'];R=rot((0,90,0));pts=[R@Vector(v) for r in fallen for v in r['pts']]
+  fallen=[r for r in out if r['group']=='fallen_right_tube'];R=rot((0,90,12));pts=[R@Vector(v) for r in fallen for v in r['pts']]
   mn=Vector([min(v[a] for v in pts) for a in range(3)]);mx=Vector([max(v[a] for v in pts) for a in range(3)])
   delta=Vector((.55-mn.x,-1.8-(mn.y+mx.y)/2,-4.9-mn.z))
   for r in fallen:r['pts']=[tuple(R@Vector(v)+delta) for v in r['pts']]
@@ -200,11 +217,9 @@ def additions(stem):
   for i in range(4):
    z=-.95+i*.46
    sheet('side_torn_edge'+str(i),[(1.23,1.96,z),(1.23,1.96,z+.40),(1.50,2.10,z+.34),(1.37,2.34,z+.07)],.025,1,'cabin_shell')
-  H=xf((0,1.15,-2.5),(43,0,0))
+  H=xf((0,1.15,-2.5),(72,0,0))
   add('array_lower_back',(-1.38,1.15,-2.43),(1.38,2.80,-2.31),1,'array_frame',H)
-  add('array_upper_left_back',(-1.38,2.80,-2.43),(.04,4.55,-2.31),1,'array_frame',H)
   for x in [-1.34,1.27]:add('array_lower_stile'+str(x),(x,1.15,-2.34),(x+.07,2.78,-2.19),3,'array_frame',H)
-  add('array_upper_left_stile',(-1.34,2.78,-2.34),(-1.27,4.55,-2.19),3,'array_frame',H)
   add('array_fracture_cross',(-1.30,2.73,-2.34),(1.30,2.80,-2.18),3,'array_frame',H)
   # Fallen original-sized panel on the cabin floor, no intact display-rack interior.
   r=add('collapsed_inner_panel',(-.60,1.28,-.35),(.65,1.32,.86),1,'cabin_debris',xf((0,1.3,.3),(4,14,0)));settle([r],1.28)
@@ -219,7 +234,7 @@ def additions(stem):
  else:
   # Cradle stumps connect to the original base; the other tube lies on terrain.
   for x in [-.85,.85]:
-   beam('cradle_broken_brace'+str(x),(x,-4.55,-.48),(x,-1.13,-.48),.09,1,'cradle_stump')
+   beam('cradle_broken_brace'+str(x),(x,-4.55,-.48),(x,-2.85,-.48),.09,1,'cradle_stump')
  # Few broad fallen skins in a local fan, with exact contact at ground, not evenly scattered confetti.
  specs=[(2.0,-.9,.60,1.15,17),(2.5,.4,.42,.82,-22),(1.8,1.5,.35,.66,36),(-1.8,.9,.42,.75,-12)] if not oniks else [(-1.9,-.4,.60,1.1,12),(-2.1,1.3,.48,.90,-19),(1.9,1.7,.36,.60,22)]
  for i,(x,z,w,l,angle) in enumerate(specs):
@@ -234,7 +249,7 @@ def additions(stem):
 def material(name,path,dark=False):
  im=bpy.data.images.load(str(path),check_existing=True);im.pack();m=bpy.data.materials.new(name);m.use_nodes=True;n=m.node_tree.nodes.new('ShaderNodeTexImage');n.image=im;n.interpolation='Closest';b=m.node_tree.nodes.get('Principled BSDF');b.inputs['Roughness'].default_value=.94 if dark else .75
  if dark:
-  mix=m.node_tree.nodes.new('ShaderNodeMixRGB');mix.blend_type='MULTIPLY';mix.inputs[0].default_value=1;mix.inputs[2].default_value=(.55,.51,.47,1);m.node_tree.links.new(n.outputs['Color'],mix.inputs[1]);m.node_tree.links.new(mix.outputs[0],b.inputs['Base Color'])
+  mix=m.node_tree.nodes.new('ShaderNodeMixRGB');mix.blend_type='MULTIPLY';mix.inputs[0].default_value=1;mix.inputs[2].default_value=(.68,.69,.67,1);m.node_tree.links.new(n.outputs['Color'],mix.inputs[1]);m.node_tree.links.new(mix.outputs[0],b.inputs['Base Color'])
  else:m.node_tree.links.new(n.outputs['Color'],b.inputs['Base Color'])
  return m
 
@@ -275,7 +290,7 @@ def export_glb(name,obs):
  bpy.ops.export_scene.gltf(filepath=str(P/(name+'.glb')),export_format='GLB',use_selection=True,export_yup=True,export_animations=False)
 
 def studio():
- scene=bpy.context.scene;scene.render.engine='CYCLES';scene.cycles.samples=20;scene.cycles.use_denoising=False;scene.render.resolution_x=1600;scene.render.resolution_y=1100;scene.render.resolution_percentage=100;scene.world.color=(.2,.2,.2);scene.view_settings.view_transform='AgX'
+ scene=bpy.context.scene;scene.render.engine='CYCLES';scene.cycles.samples=32;scene.cycles.use_denoising=False;scene.render.resolution_x=1600;scene.render.resolution_y=1100;scene.render.resolution_percentage=100;scene.world.color=(.2,.2,.2);scene.view_settings.view_transform='AgX'
  fm=bpy.data.materials.new('studio_floor');fm.diffuse_color=(.045,.061,.065,1);bpy.ops.mesh.primitive_plane_add(size=200,location=(0,0,GROUND-.01));floor=bpy.context.object;floor.name='STUDIO_floor';floor.data.materials.append(fm)
  for name,pos,power,size,col in [('key',(1,4,12),2200,8,(1,.94,.84)),('fill',(-7,2,7),1700,7,(.78,.86,1)),('rim',(3,-7,9),2100,6,(1,.82,.65))]:
   bpy.ops.object.light_add(type='AREA',location=pos);o=bpy.context.object;o.name='STUDIO_'+name;o.data.energy=power;o.data.shape='DISK';o.data.size=size;o.data.color=col;o.rotation_euler=(Vector((0,0,1.7))-o.location).to_track_quat('-Z','Y').to_euler()
@@ -310,7 +325,7 @@ for stem in IDS:
  checks={'finite_vertices':all(math.isfinite(x) for v in points for x in v),'uv_in_bounds':all(0<=x<=1 for r in wreck for uv in r['uv'] for pair in uv for x in pair),'positive_scale':all(x>0 for o in obs for x in o.scale),'nonzero_faces':all(p.area>1e-10 for o in obs for p in o.data.polygons),'no_live_missiles':not any(r['name'].startswith('missile') for r in wreck),'original_ground_anchor_retained':bounds[0][2]>=GROUND-.09}
  assert all(checks.values()),(stem,checks,bounds)
  REPORT[stem]={'source_elements':len(d['elements']),'retained_source_elements':len(set(r['source'] for r in wreck if r['source'])),'removed_source_elements':len(set(removed)-{r['source'] for r in wreck if r['source']}),'wreck_editable_meshes':len(wreck),'render_groups':len(obs),'triangles':sum(len(f)-2 for r in wreck for f in r['faces']),'bounds_blender':bounds,'checks':checks}
- CONTRACT[stem]={'intact':stem+'_intact.glb','wreck':stem+'_destroyed.glb','blockbench':stem+'_destroyed.bbmodel','source':str(Path('source')/(stem+'.bbmodel')),'coordinates':'same original BB origin and units; Blender (x,-z,y)/16; GLB and BB +Y up','game_registration':'NOT_IMPLEMENTED','texture_notes':'GLB source atlas is additionally darkened by a material multiply; BBModel retains the original source atlas plus the new burned palette','debris_included':True,'ground_y':GROUND,'revision':2,'damage_design':'shared hinge transforms; continuous sheet bends; detached groups settled to ground; artistic static damage, not blast simulation'}
+ CONTRACT[stem]={'intact':stem+'_intact.glb','wreck':stem+'_destroyed.glb','blockbench':stem+'_destroyed.bbmodel','source':str(Path('source')/(stem+'.bbmodel')),'coordinates':'same original BB origin and units; Blender (x,-z,y)/16; GLB and BB +Y up','game_registration':'NOT_IMPLEMENTED','texture_notes':'GLB source atlas is additionally darkened by a material multiply; BBModel retains the original source atlas plus the new burned palette','debris_included':True,'ground_y':GROUND,'revision':4,'visual_style':'heavy destruction with large silhouette changes and restrained soot textures','damage_design':'collapsed shared cradle; stepped canister loss; broken radar upper half on ground; short coastal stump and grounded fallen tube; artistic static damage, not blast simulation'}
  print('WRECK_REPORT',stem,json.dumps(REPORT[stem]),flush=True)
 (P/'validation.json').write_text(json.dumps(REPORT,indent=2));(P/'asset_contract.json').write_text(json.dumps(CONTRACT,indent=2))
 # OBJ MTL cannot represent MixRGB; restore atlas plus equivalent Kd multiply.
