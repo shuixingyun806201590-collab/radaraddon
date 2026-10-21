@@ -1,0 +1,75 @@
+package com.yourname.radaraddon.campaign;
+
+import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModParticleTypes;
+import com.yourname.radaraddon.init.ModSounds;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.registries.ForgeRegistries;
+import rbasamoyai.createbigcannons.munitions.autocannon.AbstractAutocannonProjectile;
+
+/**
+ * Gepard twin 35 mm (user 10-21: "猎豹几乎没有伤害，直接用 CBC 的机炮"): real CBC autocannon rounds instead of a dice
+ * roll. Flak with a proximity fuze at aircraft, AP at everything else; tracers; CBC handles flight, damage and
+ * penetration (its server config limits block damage). Fire sound and muzzle flash are this mod's assets. The rounds
+ * carry CampaignSource, so CampaignCbcHits never charges a campaign component for them. Top-level class (tick path).
+ */
+public final class CampaignGepardGun {
+    private CampaignGepardGun() {}
+
+    /** Muzzle speed, blocks/tick (CBC steel autocannon with a full barrel run). */
+    static final double SPEED = 7.0;
+    static final float SPREAD = 0.6f;
+    static final ResourceLocation AP = new ResourceLocation("createbigcannons", "ap_autocannon");
+    static final ResourceLocation FLAK = new ResourceLocation("createbigcannons", "flak_autocannon");
+    static final ResourceLocation PROXIMITY = new ResourceLocation("createbigcannons", "proximity_fuze");
+
+    /** Rounds per tick from the configured rate (gepard_rpm, default 600 a minute = one every 2 ticks). */
+    static double perTick(CampaignSavedData d) {
+        return Math.max(0.0, d.config.get("gepard_rpm")) / 1200.0;
+    }
+
+    /** One round from a barrel muzzle toward the aim. False when CBC cannot make the round. */
+    static boolean fire(ServerLevel l, Vec3 muzzle, Vec3 aim, boolean air, double range, long source) {
+        Vec3 dir = aim.subtract(muzzle);
+        if (dir.lengthSqr() < 1.0e-6) return false;
+        EntityType<?> type = ForgeRegistries.ENTITY_TYPES.getValue(air ? FLAK : AP);
+        Entity made = type == null ? null : type.create(l);
+        if (!(made instanceof AbstractAutocannonProjectile round)) return false;
+        round.setPos(muzzle.x, muzzle.y, muzzle.z);
+        round.shoot(dir.x, dir.y, dir.z, (float) SPEED, SPREAD);
+        round.setLifetime((int) Math.ceil(range / SPEED) + 10);
+        call(round, "setTracer", boolean.class, true);
+        if (air) {
+            Item fuze = ForgeRegistries.ITEMS.getValue(PROXIMITY);
+            if (fuze != null) call(round, "setFuze", ItemStack.class, new ItemStack(fuze));
+        }
+        round.getPersistentData().putLong("CampaignSource", source);
+        return l.addFreshEntity(round);
+    }
+
+    /** Muzzle flash, smoke and the shot sound (this mod's assets). */
+    static void effects(ServerLevel l, Vec3 m, Vec3 dir) {
+        var fire = MianbaosModernwarfareModParticleTypes.MORTARFIRE.get();
+        var spark = MianbaosModernwarfareModParticleTypes.SPARK.get();
+        var smoke = MianbaosModernwarfareModParticleTypes.AUTOCANNONTRAILSMOKE.get();
+        if (fire != null) l.sendParticles(fire, m.x, m.y, m.z, 1, dir.x * .05, dir.y * .05, dir.z * .05, .02);
+        if (spark != null) l.sendParticles(spark, m.x, m.y, m.z, 3, .12, .12, .12, .05);
+        if (smoke != null) l.sendParticles(smoke, m.x, m.y, m.z, 2, .15, .15, .15, .01);
+        l.playSound(null, m.x, m.y, m.z, ModSounds.AUTO_CANNON_FIRE.get(), SoundSource.HOSTILE, 3.0f,
+                0.9f + l.random.nextFloat() * 0.2f);
+    }
+
+    /** CBC builds differ in which setters they expose; a missing one only costs the tracer or the fuze. */
+    private static void call(Object target, String name, Class<?> arg, Object value) {
+        try {
+            target.getClass().getMethod(name, arg).invoke(target, value);
+        } catch (ReflectiveOperationException | RuntimeException ignored) {
+        }
+    }
+}

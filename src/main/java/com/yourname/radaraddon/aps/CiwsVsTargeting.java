@@ -80,6 +80,9 @@ public final class CiwsVsTargeting {
         if (ship == null || ship.id() <= 0L) return null;
         if (ownShipId != 0L && ship.id() == ownShipId) return null;
         if (!AiCombatMass.isTaovAi(ship.id())) return null;
+        // A player's CIWS (on land or on a ship with no TAOV team) never engages the player side's hired/friendly AI;
+        // the team checks below need a registered own team and were skipped entirely off a ship.
+        if (!AiCombatMass.isTaovAi(ownShipId) && TaovAllyIff.isPlayerSideAi(level, ship.id())) return null;
         if (ownShipId != 0L) {
             if (IffRegistry.isFriend(level, ownShipId, ship.id())) return null;
             if (TaovAllyIff.isSameTeamOrAlly(level, ownShipId, ship.id())) return null;

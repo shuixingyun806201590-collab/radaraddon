@@ -45,12 +45,25 @@ public final class FleetStructure {
   if(level.getBlockEntity(root) instanceof FleetLauncherBlockEntity be){be.structured=true;be.setChanged();}
   return true;
  }
+ /**
+  * Root gone: each collision cell checks itself next tick and goes if the root is still gone (FleetPartBlock.tick).
+  * Not removed here: VS assembly / yard deploy moves blocks one by one with moving=false, and removing the cells not
+  * yet moved left the rebuilt ship with the model and no collision (user 10-21 "垂发单元…入库…碰撞箱会消失").
+  */
  public static void clear(Level level,BlockPos root,BlockState old){
   if(!com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(level))return;
-  for(BlockPos offset:cells(old)){BlockPos p=root.offset(offset);if(!p.equals(root)&&owns(level,p,root))level.removeBlock(p,false);}
+  for(BlockPos offset:cells(old)){BlockPos p=root.offset(offset);if(!p.equals(root)&&owns(level,p,root))level.scheduleTick(p,FleetRegistry.PART.get(),1);}
+ }
+ /** A loaded collision cell that is not this root's (lost to an older assembly, or never placed). */
+ public static boolean missing(Level level,BlockPos root,BlockState state){
+  for(BlockPos offset:cells(state)){BlockPos p=root.offset(offset);if(!p.equals(root)&&level.hasChunkAt(p)&&!owns(level,p,root))return true;}
+  return false;
  }
  public static void check(Level level,BlockPos root,BlockState state){
   if(!(level.getBlockEntity(root) instanceof FleetLauncherBlockEntity be)||!be.structured)return;
+  // Load-time check: put back cells an older assembly lost instead of destroying the launcher (saves broken before
+  // the clear() fix). A cell broken by hand afterwards still takes the launcher down (part-removal check below).
+  if(be.repairOnCheck){be.repairOnCheck=false;if(missing(level,root,state)&&fill(level,root,state,null))return;}
   // Assembly removes the root as well: this scheduled check only sees a surviving stationary root.
   for(BlockPos offset:cells(state)){
    BlockPos p=root.offset(offset);if(!level.hasChunkAt(p)){level.scheduleTick(root,state.getBlock(),20);return;}

@@ -92,6 +92,14 @@ public final class TaovAllyIff {
         return false;
     }
 
+    /** Hired or player-friendly TAOV AI: a player's own wingmen and escorts (user 10-21: own CIWS shot them). */
+    public static boolean isPlayerSideAi(ServerLevel level, long shipId) {
+        if (!ensure() || level == null || shipId == 0L) return false;
+        begin(level);
+        Snap snap = aiSnap(level, shipId);
+        return snap != null && snap.hasBb && snap.allyLike;
+    }
+
     public static boolean isAircraft(ServerLevel level, long shipId) {
         if (!ensure() || level == null || shipId == 0L) return false;
         begin(level);

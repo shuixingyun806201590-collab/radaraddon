@@ -25,6 +25,8 @@ public class FleetLauncherBlockEntity extends BlockEntity implements com.yournam
  private int manualMask;
  public boolean powered;
  public boolean structured;
+ /** Set when the chunk loads: the next structure check refills lost collision cells (not saved). */
+ public boolean repairOnCheck;
  private int capGone;
  private final java.util.UUID[] capIds=new java.util.UUID[16];
  public int capGone(){return capGone;}
@@ -37,7 +39,7 @@ public class FleetLauncherBlockEntity extends BlockEntity implements com.yournam
  }
  @Override public void setRemoved(){com.yourname.radaraddon.thermal.ThermalEmitters.removed(this);super.setRemoved();}
  @Override public void onChunkUnloaded(){com.yourname.radaraddon.thermal.ThermalEmitters.removed(this);super.onChunkUnloaded();}
- @Override public void onLoad(){super.onLoad();com.yourname.radaraddon.thermal.ThermalEmitters.loaded(this);if(structured&&level instanceof ServerLevel&&com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(level)&&level.getBlockEntity(worldPosition)==this)level.scheduleTick(worldPosition,getBlockState().getBlock(),20);}
+ @Override public void onLoad(){super.onLoad();com.yourname.radaraddon.thermal.ThermalEmitters.loaded(this);if(structured&&level instanceof ServerLevel&&com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(level)&&level.getBlockEntity(worldPosition)==this){repairOnCheck=true;level.scheduleTick(worldPosition,getBlockState().getBlock(),20);}}
  public FleetLauncherKind kind(){return ((FleetLauncherBlock)getBlockState().getBlock()).kind;}
  public int selected(){return selected;}
  public boolean busy(){return pendingCell>=0;}

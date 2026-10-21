@@ -32,7 +32,7 @@ public class FleetLauncherBlock extends BaseEntityBlock {
   if(!(l.getBlockEntity(p) instanceof FleetLauncherBlockEntity be))return InteractionResult.PASS;
   if(l.isClientSide)return InteractionResult.SUCCESS;
   be.getPersistentData().putUUID("NavalLoader",player.getUUID());
-  if(!be.structured&&!FleetStructure.fill(l,p,s,player)){
+  if((!be.structured||FleetStructure.missing(l,p,s))&&!FleetStructure.fill(l,p,s,player)){
    player.displayClientMessage(net.minecraft.network.chat.Component.translatable("fleet.radaraddon.space_required"),true);return InteractionResult.CONSUME;
   }
   if(player.getItemInHand(hand).getItem()==FleetRegistry.AMMO.get(kind.round).get()){
