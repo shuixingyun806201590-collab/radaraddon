@@ -30,10 +30,5 @@
       32
     ]
   ],
-  "inversion": "Apply same rigid transform to both parts; clearance is preserved.",
-  "measured_assembly_size_xyz_blocks": [
-    0.9997499999999999,
-    1.9994999999999998,
-    2.999625
-  ]
+  "inversion": "Apply same rigid transform to both parts; clearance is preserved."
 }

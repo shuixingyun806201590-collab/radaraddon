@@ -18,30 +18,46 @@ save('crane_track_1',e,body='crane_brown',contract={'dimensions_blocks_xyz':[1,1
 
 e=[]
 # Rail bogie: upper central block is the anchor. Wheel layer below it.
+# Pixel-stepped trapezoidal deck, wide at wheel side and tapered towards its top.
+for layer in range(4):
+    inset=layer*.5
+    for z in (-16,0,16):
+        C(e,(inset,layer,max(z,-16+inset)),(16-inset,layer+1,min(z+16,32-inset)),'body',name='tapered_main_frame')
 for z in (-16,0,16):
-    C(e,(0,0,z),(16,4,z+16),'body',name='main_box_frame')
     for x in (.3,14):C(e,(x,-1.5,z),(x+1.7,0,z+16),'dark',name='underframe_side')
-    C(e,(1,4,z),(15,5,z+16),'steel',name='frame_top_plate')
-for z in (-16,30):C(e,(0,1,z),(16,5,z+2),'dark',name='end_crossmember')
-C(e,(3,5,0),(13,8,16),'body',name='center_bolster')
-C(e,(4,8,3),(12,14,13),'dark',name='upper_anchor_neck')
-C(e,(1,14,1),(15,16,15),'steel',name='gantry_mount_plate')
-for x in (2,12):
-    for z in (2,12):C(e,(x,13.1,z),(x+1.5,14,z+1.5),'dark',name='mount_bolt')
+    C(e,(2,4,max(z,-14)),(14,5,min(z+16,30)),'steel',name='frame_top_plate')
+for z in (-16,30):C(e,(0,0,z),(16,.8,z+2),'dark',name='end_crossmember')
+# Taper the formerly rectangular upper mount as well, with a smaller cap.
+for layer in range(9):
+    inset=layer*.25
+    C(e,(2+inset,5+layer,inset),(14-inset,6+layer,16-inset),'body',name='trapezoid_mount')
+C(e,(4,14,2),(12,16,14),'steel',name='gantry_mount_plate')
+for x in (4.6,10.5):
+    for z in (2.7,12):C(e,(x,15.7,z),(x+.9,16,z+.9),'dark',name='mount_bolt')
 def wheel(x0,x1,cy,cz,r,texture,name):
     # A stepped circular profile, built entirely from legal Java cubes.
     bands=[(-1,-.83,.5),(-.83,-.5,.83),(-.5,.5,1),(.5,.83,.83),(.83,1,.5)]
     for a,b,w in bands:C(e,(x0,cy+a*r,cz-w*r),(x1,cy+b*r,cz+w*r),texture,name=name)
-for z in (-8,24):
+for z in (-8,8,24):
     C(e,(2,-6.7,z-.7),(14,-5.3,z+.7),'steel',name='wheelset_axle')
     for x0,x1,face in ((.5,4.8,.25),(11.2,15.5,15.5)):
         wheel(x0,x1,-6,z,4,'steel','steel_rail_wheel')
         wheel(face,face+.25,-6,z,2.8,'dark','recessed_wheel_face')
         wheel(face-.1,face+.35,-6,z,1.25,'steel','wheel_hub')
-    for x in (0,13.5):
-        C(e,(x,-6,z-1.5),(x+2.5,-1.5,z+1.5),'body',name='axlebox_hanger')
-        C(e,(x,-7.2,z-1.2),(x+2.5,-4.8,z+1.2),'dark',name='bearing_cap')
-        for y in (-1.5,-.8,-.1):C(e,(x,y,z-4),(x+2.5,y+.4,z+4),'steel',name='leaf_spring')
+    # Bearings and their pillars are on the inboard side of each wheel.
+    # Keep a 0.3 px lateral gap to the tyre, rather than cutting across its face.
+    for x in (5.1,9.3):
+        C(e,(x,-6,z-1.5),(x+1.6,0,z+1.5),'body',name='axlebox_hanger')
+        C(e,(x,-7.2,z-1.2),(x+1.6,-4.8,z+1.2),'dark',name='bearing_cap')
+        for y in (-1.5,-.8,-.1):C(e,(x,y,z-4),(x+1.6,y+.4,z+4),'steel',name='leaf_spring')
+# Continuous vertical UV across the tapered layers avoids a bright paint edge
+# on every narrow strip; small geometric steps preserve the pixel-art silhouette.
+for part in e:
+    if part['name'] in ('tapered_main_frame','trapezoid_mount'):
+        for face in ('north','south','east','west'):
+            part['faces'][face]['uv'][1]=2+(14-part['to'][1])*.7
+            part['faces'][face]['uv'][3]=2+(14-part['from'][1])*.7
+        part['faces']['up']['uv']=[1,3,15,13]
 save('crane_bogie',e,contract={'role':'gantry travelling rail bogie',
     'dimensions_blocks_xyz':[1,1.625,3],'dimensions_user_width_length_height':[1,3,1.625],
     'visual_envelope_px':[[0,-10,-16],[16,16,32]],
@@ -51,7 +67,8 @@ save('crane_bogie',e,contract={'role':'gantry travelling rail bogie',
     'collision_box_px':[[0,0,-16],[16,16,32]],'collision_dimensions_blocks_xyz':[1,1,3],
     'collision_note':'Upper layer only; lower wheel layer is visual. Integration must implement this box.',
     'rail_anchor_offset_blocks':[0,-1,0],'rail_segment_z_offsets_blocks':[-1,0,1],
-    'wheel_centers_px':[[3,-6,-8],[13,-6,-8],[3,-6,24],[13,-6,24]],
+    'wheel_centers_px':[[x,-6,z] for z in (-8,8,24) for x in (3,13)],
+    'axle_count':3,'wheel_count':6,'inboard_support_wheel_clearance_px':.3,
     'wheel_contact_y_px':-10,'gantry_attachment_px':[8,16,8],
     'travel_axis':'Z','rotations':{'x':[0,180],'y':[0,90,180,270]}})
 
@@ -114,4 +131,17 @@ for zoff in (-16,0,16):
     'inversion':'Apply same rigid transform to both parts; clearance is preserved.',
 },indent=2),encoding='utf8')
 assert not hits,hits
+bogie=all_models['crane_bogie']['elements']
+supports=[p for p in bogie if p['name'] in ('axlebox_hanger','bearing_cap','leaf_spring','underframe_side')]
+wheels=[p for p in bogie if p['name'] in ('steel_rail_wheel','recessed_wheel_face','wheel_hub')]
+support_hits=[]
+for a in supports:
+    for b in wheels:
+        if all(min(a['to'][i],b['to'][i])-max(a['from'][i],b['from'][i])>.001 for i in range(3)):
+            support_hits.append([a['name'],b['name']])
+(R/'preview/wheel-clearance-check.json').write_text(json.dumps({
+    'axles':3,'wheels':6,'support_wheel_intersections':support_hits,
+    'design_lateral_gap_px':.3,'axle_hub_contact':'intentional mechanical connection',
+},indent=2),encoding='utf8')
+assert not support_hits,support_hits
 print(json.dumps({'models':list(all_models),'errors':errors}))

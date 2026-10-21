@@ -6,8 +6,8 @@ css=old.split('<style>',1)[1].split('</style>',1)[0]
 start=old.split("import * as T",1)[1].split('let pieces=',1)[0]
 start='import * as T'+start
 start=start.replace("'./vendor/","'../../preview/vendor/")
-start=start.replace('models.json?rev=1','models.json?rev=thin-rail-4')
-start=start.replace("+'.png'","+'.png?rev=thin-rail-4'")
+start=start.replace('models.json?rev=1','models.json?rev=six-wheel-trapezoid-5')
+start=start.replace("+'.png'","+'.png?rev=six-wheel-trapezoid-5'")
 merge=old.split('function mergeParts()',1)[1].split('function select(',1)[0]
 view=old.split('function view(name)',1)[1].split("document.querySelector('#select').onchange",1)[0]
 html='''<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>起重模块 · 三个独立方块</title><style>'''+css+'''</style>
@@ -20,7 +20,7 @@ html='''<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>起重模
 <script type="importmap">{"imports":{"three":"../../preview/vendor/three.module.js"}}</script><script type="module">'''+start+'''
 let current,bounds,selected='crane_track_1',pieces=[];
 function mergeParts()'''+merge+'''
-const descriptions={crane_track_1:'两根薄型工字钢配木枕梁，占地一格，实物仅 6/16 格高；支持连续铺设和倒装。',crane_bogie:'轮组与轨道共用下层空间，组合总尺寸宽 1 × 高 2 × 长 3。中心块位于上层中间；青色框为上层 1 × 3 × 1 碰撞范围，金色框为中心块。下层轮组仅作为外观。',crane_motor:'独立齿轮电机：散热筋、接线盒、风罩和前方输出轴。通过输出接口连接后续驱动系统。'};
+const descriptions={crane_track_1:'两根薄型工字钢配木枕梁，占地一格，实物仅 6/16 格高；支持连续铺设和倒装。',crane_bogie:'六轮三轴走行架，梯形承载台与收坡底架。支柱位于车轮内侧，避开轮面；配轨后总尺寸宽 1 × 高 2 × 长 3。中心块位于上层中间；青色框为上层 1 × 3 × 1 碰撞范围，金色框为中心块。下层轮组仅作为外观。',crane_motor:'独立齿轮电机：散热筋、接线盒、风罩和前方输出轴。通过输出接口连接后续驱动系统。'};
 function select(id){
  if(!data[id])id='crane_track_1';
  if(current){scene.remove(current);current.traverse(n=>n.geometry?.dispose())}

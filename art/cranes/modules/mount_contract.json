@@ -166,6 +166,16 @@
         [
           3,
           -6,
+          8
+        ],
+        [
+          13,
+          -6,
+          8
+        ],
+        [
+          3,
+          -6,
           24
         ],
         [
@@ -174,6 +184,9 @@
           24
         ]
       ],
+      "axle_count": 3,
+      "wheel_count": 6,
+      "inboard_support_wheel_clearance_px": 0.3,
       "wheel_contact_y_px": -10,
       "gantry_attachment_px": [
         8,
@@ -197,13 +210,13 @@
     "geometry_bounds_px": [
       [
         0.002,
-        -9.9925,
+        -9.9885,
         -15.998
       ],
       [
         15.998,
-        15.994,
-        31.996
+        15.99,
+        31.9975
       ]
     ]
   },

@@ -1,0 +1,7 @@
+{
+  "axles": 3,
+  "wheels": 6,
+  "support_wheel_intersections": [],
+  "design_lateral_gap_px": 0.3,
+  "axle_hub_contact": "intentional mechanical connection"
+}
