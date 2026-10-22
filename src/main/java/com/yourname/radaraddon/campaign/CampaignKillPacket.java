@@ -10,13 +10,15 @@ import java.util.function.Supplier;
 
 /** S2C kill notice: the unit this player helped destroy, whether they got the kill or an assist, and their share of the reward. */
 public record CampaignKillPacket(byte kind, byte visual, boolean assist, int money, int rp) {
-    /** Destruction animation on the client (client KillFx): 0 jet, 1 bomber, 2 heli, 3 ship, 4 ground, 5 battleship. */
+    /** Destruction animation on the client (client KillFx): 0 jet, 1 bomber, 2 heli, 3 ship, 4 ground, 5 battleship, 6 tank
+     *  (tracked turret vehicles: T-72, Tor, Gepard; an older client draws an unknown class as ground). */
     public static byte visual(CampaignUnit u) {
         return switch (u.kind) {
             case FIGHTER -> 0;
             case BOMBER -> 1;
             case HELI -> 2;
             case SHIP -> battleship(u.blueprint) ? (byte) 5 : 3;
+            case T72, TOR, GEPARD -> 6;
             default -> 4;
         };
     }

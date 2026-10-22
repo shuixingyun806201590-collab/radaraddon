@@ -4,6 +4,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
 
 /** Bounded terrain probes. Never generate/load a chunk to scan it. */
 public final class CampaignTerrain {
@@ -61,10 +62,18 @@ public final class CampaignTerrain {
             // spark 10-19: one probe pair per aircraft per second was 12% of the server tick (each probe builds a noise chunk). Now every 5 s, on a
             // 32-block grid (patrol loops reuse the memo), covering the whole path to the next probe, and only while this tick's probe budget lasts.
             long now=l.getGameTime();
-            if(now-u.seaCheckAt>=AIR_PROBE_TICKS&&probeBudget(now)){u.seaCheckAt=now;
+            if(now-u.seaCheckAt>=AIR_PROBE_TICKS){
+                // spark rQynPgudQC: these generator probes were still 3 % of the server tick. The path heights now come from the async
+                // height service: this probe reads what the last one queued (the path one interval further on) and queues the next stretch.
+                // The generator is probed on the server thread only when nothing along the path is cached yet, within the tick's budget.
                 Vec3 flat=new Vec3(u.vel.x,0,u.vel.z);flat=flat.lengthSqr()<1e-6?Vec3.ZERO:flat.normalize();double reach=u.kind.speed*AIR_PROBE_TICKS/20d+60;
-                int top=airHeight(l,p.x,p.z);for(int k=1;k<=3;k++)top=Math.max(top,airHeight(l,p.x+flat.x*reach*k/3,p.z+flat.z*reach*k/3));
-                u.airFloor=top;}
+                int top=Integer.MIN_VALUE;
+                for(int k=0;k<=3;k++){double x=p.x+flat.x*reach*k/3,z=p.z+flat.z*reach*k/3;
+                    var cached=com.yourname.radaraddon.munition.terrain.AmmoBaseHeightService.lookup(l,Mth.floor(x)>>4,Mth.floor(z)>>4);
+                    if(cached!=null)top=Math.max(top,cached.maxHeight());else com.yourname.radaraddon.munition.terrain.AmmoBaseHeightService.offer(l,Mth.floor(x)>>4,Mth.floor(z)>>4);
+                    com.yourname.radaraddon.munition.terrain.AmmoBaseHeightService.offer(l,Mth.floor(x+flat.x*reach)>>4,Mth.floor(z+flat.z*reach)>>4);}
+                if(top==Integer.MIN_VALUE&&probeBudget(now))top=airHeight(l,p.x,p.z);
+                if(top!=Integer.MIN_VALUE){u.seaCheckAt=now;u.airFloor=top;}}
             ceiling=u.airFloor;
         }
         if(p.y<=ceiling+48){u.vel=new Vec3(u.vel.x*.9,Math.max(8,u.vel.y),u.vel.z*.9);u.pos=u.pos.add(0,.4,0);return false;}return true;

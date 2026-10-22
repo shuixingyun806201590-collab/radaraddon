@@ -100,11 +100,11 @@ public final class TaovHelmPenaltyFix {
                     } catch (Exception ignored) {}
                 }
 
-                double maxThrust = (Double) taovHelmClass.getMethod("maxThrust").invoke(be);
-                double maxPivot = (Double) taovHelmClass.getMethod("maxPivot").invoke(be);
-                double cruiseMaxAcc = (Double) taovHelmClass.getMethod("cruiseMaxAcceleration").invoke(be);
-                double cruiseAccRate = (Double) taovHelmClass.getMethod("cruiseAccelerationRate").invoke(be);
-                double cruiseMaxAngularAcc = (Double) taovHelmClass.getMethod("cruiseMaxAngularAcceleration").invoke(be);
+                double maxThrust = (Double) helmMethod("maxThrust").invoke(be);
+                double maxPivot = (Double) helmMethod("maxPivot").invoke(be);
+                double cruiseMaxAcc = (Double) helmMethod("cruiseMaxAcceleration").invoke(be);
+                double cruiseAccRate = (Double) helmMethod("cruiseAccelerationRate").invoke(be);
+                double cruiseMaxAngularAcc = (Double) helmMethod("cruiseMaxAngularAcceleration").invoke(be);
 
                 Double cached;
                 cached = normalMaxThrust.get(be);
@@ -135,32 +135,32 @@ public final class TaovHelmPenaltyFix {
                 cached = normalMaxThrust.get(be);
                 if (cached != null && cached > 0 && maxThrust > 0 && maxThrust < cached * 0.5) {
                     correctedMaxThrust = cached * 5.0 / 6.0;
-                    taovHelmClass.getMethod("setMaxThrust", double.class).invoke(be, correctedMaxThrust);
+                    helmMethod("setMaxThrust", double.class).invoke(be, correctedMaxThrust);
                     changed = true;
                 }
 
                 cached = normalMaxPivot.get(be);
                 if (cached != null && cached > 0 && maxPivot > 0 && maxPivot < cached * 0.5) {
                     correctedMaxPivot = cached * 5.0 / 6.0;
-                    taovHelmClass.getMethod("setMaxPivot", double.class).invoke(be, correctedMaxPivot);
+                    helmMethod("setMaxPivot", double.class).invoke(be, correctedMaxPivot);
                     changed = true;
                 }
 
                 cached = normalCruiseMaxAcc.get(be);
                 if (cached != null && cached > 0 && cruiseMaxAcc > 0 && cruiseMaxAcc < cached * 0.5) {
-                    taovHelmClass.getMethod("setCruiseMaxAcceleration", double.class).invoke(be, cached * 5.0 / 6.0);
+                    helmMethod("setCruiseMaxAcceleration", double.class).invoke(be, cached * 5.0 / 6.0);
                     changed = true;
                 }
 
                 cached = normalCruiseAccRate.get(be);
                 if (cached != null && cached > 0 && cruiseAccRate > 0 && cruiseAccRate < cached * 0.5) {
-                    taovHelmClass.getMethod("setCruiseAccelerationRate", double.class).invoke(be, cached * 5.0 / 6.0);
+                    helmMethod("setCruiseAccelerationRate", double.class).invoke(be, cached * 5.0 / 6.0);
                     changed = true;
                 }
 
                 cached = normalCruiseMaxAngularAcc.get(be);
                 if (cached != null && cached > 0 && cruiseMaxAngularAcc > 0 && cruiseMaxAngularAcc < cached * 0.5) {
-                    taovHelmClass.getMethod("setCruiseMaxAngularAcceleration", double.class).invoke(be, cached * 5.0 / 6.0);
+                    helmMethod("setCruiseMaxAngularAcceleration", double.class).invoke(be, cached * 5.0 / 6.0);
                     changed = true;
                 }
 
@@ -197,6 +197,19 @@ public final class TaovHelmPenaltyFix {
         if ((fixed[0] > 0 || fixed[1] > 0) && level.getGameTime() % 100 == 0) {
             RadarAddonMod.LOGGER.debug("[TAOV] Fixed {} inFluid + {} numeric PlayerHelm penalties", fixed[0], fixed[1]);
         }
+    }
+
+    /** PlayerHelmBlockEntity methods, looked up once: getMethod on every helm every tick was most of this fix's cost (spark rQynPgudQC). */
+    private static final java.util.Map<String, java.lang.reflect.Method> HELM_METHODS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static java.lang.reflect.Method helmMethod(String name, Class<?>... args) throws NoSuchMethodException {
+        String key = args.length == 0 ? name : name + "/" + args.length;
+        java.lang.reflect.Method m = HELM_METHODS.get(key);
+        if (m == null) {
+            m = taovHelmClass.getMethod(name, args);
+            HELM_METHODS.put(key, m);
+        }
+        return m;
     }
 
     private static void rescanTaovHelms(ServerLevel level) {

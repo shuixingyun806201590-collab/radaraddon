@@ -12,7 +12,7 @@ import static com.yourname.radaraddon.campaign.client.ThreatIcons.seg;
  * the hit lands at {@link #hitT}, and each kind keeps moving until the notice fades.
  */
 final class KillFx {
-    static final int JET = 0, BOMBER = 1, HELI = 2, SHIP = 3, GROUND = 4, BATTLESHIP = 5, COUNT = 6;
+    static final int JET = 0, BOMBER = 1, HELI = 2, SHIP = 3, GROUND = 4, BATTLESHIP = 5, TANK = 6, COUNT = 7;
     static final double DEFAULT_HIT = .5;
     private static final String BRACKETS = "M3 6 V2.6 H7 M41 2.6 H45 V6 M3 24 V27.4 H7 M41 27.4 H45 V24";
     private static final double[] FULL = {-8, -8, 56, 40};
@@ -20,7 +20,7 @@ final class KillFx {
 
     private KillFx() {}
 
-    static double hitT(int v) { return v == JET ? 1.15 : v == BATTLESHIP ? .9 : DEFAULT_HIT; }
+    static double hitT(int v) { return v == JET ? 1.15 : v == BATTLESHIP ? .9 : v == TANK ? .75 : DEFAULT_HIT; }
     static double life(int v) { return v == JET ? 3.6 : 4.2; }
 
     /* ---------------- whole icon: brackets, scan, incoming missile, reveal / destruction, hit burst ---------------- */
@@ -79,6 +79,7 @@ final class KillFx {
             case HELI -> new double[]{24, 11};
             case SHIP -> new double[]{27, 16.5};
             case BATTLESHIP -> new double[]{32, 16.8};
+            case TANK -> new double[]{21.5, 11.2};
             default -> new double[]{17, 12};
         };
     }
@@ -93,6 +94,7 @@ final class KillFx {
             case BOMBER -> { p = new double[]{s > 0 ? 56 : -8, 30, s > 0 ? 34 : 14, 13}; from = .15; }
             case BATTLESHIP -> { p = new double[]{s > 0 ? 58 : -10, 21.4, 32, 16.8}; from = .2; }
             case GROUND -> { p = new double[]{s > 0 ? 50 : -4, -14, 17, 12}; from = .15; }
+            case TANK -> { p = new double[]{s > 0 ? 40 : 8, -18, 21.5, 11.2}; from = .15; }   // top attack onto the turret roof
             default -> { return; }
         }
         double u = seg(t, from, e.hitT);
@@ -115,6 +117,7 @@ final class KillFx {
             case HELI -> heli(c);
             case SHIP -> { water(c, t); ship(c); }
             case BATTLESHIP -> { water(c, t); battleship(c, false); }
+            case TANK -> tankPre(c, t);
             default -> { groundChassis(c); groundLauncher(c, 30); }
         }
     }
@@ -126,6 +129,7 @@ final class KillFx {
             case HELI -> heliDraw(c, e, tt);
             case SHIP -> shipDraw(c, e, tt);
             case BATTLESHIP -> battleshipDraw(c, e, tt);
+            case TANK -> tankDraw(c, e, tt);
             default -> groundDraw(c, e, tt);
         }
     }
@@ -275,6 +279,20 @@ final class KillFx {
         c.rectSil(35.8, 16.4, 5, 3.2, false); c.dl("M36.8 17.4 H39.8 M36.8 18.5 H39.8");
         for (double x : new double[]{10.6, 15.2, 34.4}) { c.circleSil(x, 25, 2); c.dot(x, 25, .55); }
         c.line(21.6, 21.2, 17, 13.6, 1.15, 1f);
+    }
+    /** Tank, side view, gun to the right: track run, road wheels, hull with sloped glacis. */
+    private static void tankHull(ThreatCanvas c) {
+        c.sil("M5.6 21 H42 C44 21 45 22.6 44.2 24.2 L42.6 26.2 H7.2 L5 24.2 C4.2 22.6 4.2 21 5.6 21 Z");
+        for (double x : new double[]{10.6, 15.6, 20.6, 25.6, 30.6, 35.6}) { c.circleSil(x, 23.7, 1.5); c.dot(x, 23.7, .4); }
+        c.sil("M6.6 21 V18.8 L9.4 16.6 H38.4 L43.6 19.4 L42.6 21 Z");
+        c.rectSil(6.6, 17.2, 2.6, 1.4, true);   // fuel drums on the rear
+    }
+    /** Turret with gun; ring centre (23, 14.2). */
+    private static void tankTurret(ThreatCanvas c) {
+        c.sil("M14.6 16.6 L16.2 12.8 C16.8 11.8 17.8 11.2 19 11.2 H27.2 L31.6 13.2 L32.2 16.6 Z");
+        c.rectSil(18.6, 9.8, 3.4, 1.4, false);
+        c.rectSil(32, 13.3, 11.4, 1.1, false); c.rectSil(43.4, 13, 1.8, 1.7, false);
+        c.line(16.4, 11.6, 14.6, 5.6, .4, .8f);
     }
     private static void groundLauncher(ThreatCanvas c, double ang) {
         c.push(); c.translate(9.2, 20.4); c.rotate(-ang);
@@ -509,6 +527,55 @@ final class KillFx {
             if (rr > 0) c.dot(18 + vx * m, 13 + vy * m + 14 * m * m, rr);
         }
         double[][] pops = {{1.4, 27, 18}, {2.0, 12, 19}, {2.6, 33, 18}, {3.2, 20, 18}};
+        for (double[] p : pops) pop2(c, tt, p[0], p[1], p[2], 3.5);
+    }
+
+    /* ---------------- tank: top-attack hit, ammunition cook-off throws the turret, the hull burns ---------------- */
+    private static void tankPre(ThreatCanvas c, double t) {
+        c.push(); c.translate(0, .25 * Math.sin(t * 14));
+        c.dashed(7.4, 26.2, 42.4, 26.2, 1.4, 1, t * 6, .5, .9f);   // track links running
+        tankHull(c); tankTurret(c);
+        c.pop();
+        for (int q = 0; q < 3; q++) { double ph = (t * 1.6 + q / 3.0) % 1; puff(c, 5 - ph * 4, 17.6 - ph * 2, ph, 1.6, .5); }   // exhaust
+    }
+    private static void tankDraw(ThreatCanvas c, CampaignKillEntry e, double tt) {
+        int s = e.side;
+        double pop = .32, land = 1.72, sag = out(seg(tt, 0, .4));
+        column(c, tt, 23, 12, 18, 4.6, .55);
+        c.push(); c.translate(24, 26 + .8 * sag); c.rotate(s * 2.5 * sag); c.translate(-24, -26);
+        tankHull(c);
+        if (tt < pop) { tankTurret(c); tongue(c, 20.3, 9.8, 2 + 3 * seg(tt, 0, pop), tt, .95, 0); flicker(c, 20.3, 10, 1, tt, 1); }   // fire out of the hatch
+        double[][] fires = {{17, 3.6, .9}, {21, 4.4, .8}, {25, 3.8, 1}, {29, 3, 1.3}, {37, 2.4, 1.8}};
+        for (double[] fi : fires) tongue(c, fi[0], 16.6, fi[1] * seg(tt, fi[2], fi[2] + .4), tt, .9, 0);
+        c.pop();
+        // cook-off: flash and shock at the turret ring, then a blowtorch jet out of the open ring
+        double v = seg(tt, pop, pop + .3);
+        if (v > 0 && v < 1) { c.hotDot(23, 15, 9 * (1 - v) + 1, (float) (1 - v)); c.ring(23, 15, 3 + 22 * v, 1, (float) (1 - v)); c.ring(23, 15, 2 + 12 * v, .5, (float) (.7 * (1 - v))); }
+        double j = seg(tt, pop, pop + .12) * (1 - seg(tt, pop + .9, pop + 1.5));
+        if (j > 0) for (double[] jt : new double[][]{{19, 15}, {23, 20}, {27, 14}}) tongue(c, jt[0], 16.6, jt[1] * j, tt, .95, jt[0]);
+        // turret thrown up, spinning, landing beside the hull barrel up and rocking to rest
+        double m = tt - pop;
+        if (m > 0) {
+            double mm = Math.min(m, land), k = mm / land, rest = m - land;
+            double tx = 23 + s * 25 * k, ty = 14.2 - 46 * mm + 28 * mm * mm;
+            double ang = k * (-90 - s * 360) + (rest > 0 ? 7 * Math.exp(-6 * rest) * Math.sin(18 * rest) : 0);
+            c.push(); c.translate(tx, ty); c.rotate(ang); c.translate(-23, -14.2);
+            tankTurret(c); if (rest < 0) flicker(c, 23, 16, 1.1, tt, 1);
+            c.pop();
+            if (rest > 0) {
+                double d = seg(rest, 0, .5);
+                if (d < 1) for (int q = 0; q < 3; q++) c.ring(tx + (q - 1) * 3 * d, 26 - 1.5 * d, .6 + 2.4 * d, .45, (float) (1 - d));   // dust where it lands
+                column(c, rest, tx, 18, 8, 2, .35);
+            }
+        }
+        // fragments flung out by the cook-off
+        for (int i = 0; i < 8; i++) {
+            double q = tt - (pop + .03 * i);
+            if (q <= 0 || q > 1.4) continue;
+            double vx = Math.sin(i * 2.1 + e.seed) * 10, vy = -(12 + 5 * ((i * 5) % 3)), rr = .45 * (1 - seg(q, 1, 1.4));
+            if (rr > 0) c.dot(23 + vx * q, 14 + vy * q + 14 * q * q, rr);
+        }
+        double[][] pops = {{1.3, 20, 15}, {2.1, 27, 15}, {2.9, 23, 14}};
         for (double[] p : pops) pop2(c, tt, p[0], p[1], p[2], 3.5);
     }
 }

@@ -168,7 +168,7 @@ public final class MissileChaseCamController {
     public static boolean hasOwnInFlight() {
         if (mc.player == null || mc.level == null) return false;
         for (Entity e : mc.level.getEntities(mc.player, mc.player.getBoundingBox().inflate(ENTITY_QUERY_INFLATE), MissileChaseCamController::isChaseable)) {
-            if (MitlFlightRoster.ownedByLocal(e)) return true;
+            if (WeaponCamKeys.launchedByMe(e)) return true;
         }
         MitlFlightRoster.prune();
         return MitlFlightRoster.size() > 0;
@@ -179,7 +179,7 @@ public final class MissileChaseCamController {
         if (mc.player == null || mc.level == null) return;
         Entity best = null;
         for (Entity e : mc.level.getEntities(mc.player, mc.player.getBoundingBox().inflate(ENTITY_QUERY_INFLATE), MissileChaseCamController::isChaseable)) {
-            if (!MitlFlightRoster.ownedByLocal(e)) continue;
+            if (!WeaponCamKeys.launchedByMe(e)) continue;
             if (best == null || e.tickCount < best.tickCount) best = e;
         }
         if (best != null) enter(best, false);
