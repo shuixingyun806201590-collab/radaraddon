@@ -138,6 +138,9 @@ def main():
     pk = rd("CampaignKillPacket.java")
     check("case T72, TOR, GEPARD -> 6;" in pk and "TANK = 6, COUNT = 7" in rd("client/KillFx.java"), "tracked turret vehicles use the tank animation (user 10-22)")
     feed = rd("KillFeed.java")
+    check("CampaignCombat.crew(e.level,e.attackerShipId)" in rd("CampaignEvents.java") and "CampaignCombat.crew(e.level, e.attackerShipId)" in feed
+          and "static UUID crew(ServerLevel l,long ship)" in rd("CampaignCombat.java"),
+          "rack rounds with no player owner credit the launching crew, so the kill pays and is announced (user 10-22)")
     check('n.contains("t-72")' in feed and 'return 6;' in feed, "TAOV tanks get the tank animation")
     check("CampaignKillHud.accept(" in pk and "DistExecutor.unsafeRunWhenOn(Dist.CLIENT" in pk, "kill packet reaches the client HUD on the client only")
     rw = rd("CampaignRewards.java")

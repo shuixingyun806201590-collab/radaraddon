@@ -37,7 +37,8 @@ check("if (lockView() && !MissileChaseCamController.hasOwnInFlight()) return;" i
 check(keys.count("takeOffLock();") >= 3 and "while (KeyBindings.HEADTRACK_LOCK.consumeClick()) {}" in keys, "a B used by the weapon camera is taken off the radar lock (enter, exit, Shift+B)")
 check("priority = net.minecraftforge.eventbus.api.EventPriority.HIGH" in keys, "weapon camera key tick runs before the HUD lock tick")
 check('ObfuscationReflectionHelper.findMethod(\n                        net.minecraft.client.Camera.class, "m_90584_"' in cam, "camera position set through SRG m_90584_ (VS 2.3 has no setPositionVS; 'setPosition' is dev-only)")
-check("Mth.clamp((now - hdgPoseNs) / 100_000_000.0, 0.0, 1.0)" in cam, "far rounds: no overshoot between server poses")
+check("Mth.clamp((now - hdgPoseNs) / 1.0e9, 0.0, 0.25)" in cam and "poseGapNs * .7" in cam, "far rounds: dead-reckoned from the newest pose at the measured pose rate, at most 0.25 s ahead (user 10-22: 卡顿不丝滑)")
+check("followPt = ahead.add(p.subtract(ahead).scale(1.0 - Math.exp(-dt / 0.1)))" in cam and "followPt.distanceToSqr(p) > 400.0" in cam, "the chased point moves with the round and eases onto it (no 3-6 block jumps between client and server sources)")
 check("EntityJoinLevelEvent" in keys and "event.getLevel().isClientSide()" in keys and "MitlFlightRoster.ownedByLocal(w)" in keys and "pendingTicks = 2;" in keys,
       "auto-follow: own launch on the client, entered once it left the rail")
 check("@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT)" in keys and "public final class WeaponCamKeys" in keys, "top-level client event class")
@@ -53,7 +54,7 @@ fc = cam.split("private static void computeFollowCamera(float pt)")[1].split("pr
 check("Math.exp(-dt / 0.18)" in fc and "Math.exp(-dt / 0.05)" in fc, "smoothed chase direction and camera (no hard snap)")
 check("now - orbitInputNs > 1_000_000_000L" in fc and "Math.exp(-dt / 0.6)" in fc, "look-around eases back astern after 1 s hands-off")
 check("ClipContext" in fc and "HitResult.Type.MISS" in fc, "camera never goes through terrain")
-check("m.getPosition(pt)" in fc and "hdgPoseNs) / 100_000_000.0" in fc, "per-frame interpolation: live entity by partial tick, far rounds between server poses")
+check("m.getPosition(pt)" in fc and "hdgPoseNs) / 1.0e9" in fc, "per-frame motion: live entity by partial tick, far rounds dead-reckoned between server poses")
 check("if (isFollowView()) computeFollowCamera((float) event.getPartialTick());" in cam, "view computed every frame in ComputeCameraAngles")
 check("LINGER_TICKS = 30" in cam and "else if (isFollowView()) beginLinger();" in cam and "if (--lingerTicks <= 0) exit();" in cam, "dead round: watch the blast 1.5 s, then back to the player")
 check("followTarget.distanceTo(mc.player.position()) < 160.0" in cam and "++goneTicks >= 3" in cam, "a round that vanishes close by (no dead packet) also lingers")

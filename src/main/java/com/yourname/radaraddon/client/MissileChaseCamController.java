@@ -130,6 +130,9 @@ public final class MissileChaseCamController {
     private static long orbitInputNs, followNs;
     private static Vec3 chaseDir = new Vec3(0, 0, 1), followVel = Vec3.ZERO;
     private static long followLogNs;
+    /** Smoothed point the weapon camera chases; measured gap between server poses (ns). */
+    private static Vec3 followPt;
+    private static long poseGapNs = 100_000_000L;
     private static int followLogs;
     @javax.annotation.Nullable private static Vec3 followCam, followTarget, lingerPos;
     private static int lingerTicks, goneTicks;
@@ -310,7 +313,8 @@ public final class MissileChaseCamController {
         }
         orbitYaw = orbitPitch = 0f;
         followDist = 1f;
-        followCam = followTarget = lingerPos = null;
+        followCam = followTarget = lingerPos = followPt = null;
+        poseGapNs = 100_000_000L;
         followNs = 0L;
         followLogs = 0;
         lingerTicks = goneTicks = 0;
@@ -503,7 +507,8 @@ public final class MissileChaseCamController {
             mc.player.xRotO = returnPitch;
         }
         lingerTicks = 0;
-        followCam = followTarget = lingerPos = null;
+        followCam = followTarget = lingerPos = followPt = null;
+        poseGapNs = 100_000_000L;
         sessionMitl = false;
         aimArmed = true;
         wasVDown = false;
@@ -553,7 +558,9 @@ public final class MissileChaseCamController {
         serverZ = pkt.z;
         serverYaw = pkt.yaw;
         serverPitch = pkt.pitch;
-        hdgPoseNs = System.nanoTime();
+        long poseNow = System.nanoTime();
+        if (hasPrevServer && hdgPoseNs > 0L) poseGapNs = Math.max(40_000_000L, Math.min(500_000_000L, (long) (poseGapNs * .7 + (poseNow - hdgPoseNs) * .3)));
+        hdgPoseNs = poseNow;
         if (hasPrevServer && targetEntityId >= 0 && (mc.level == null || mc.level.getEntity(targetEntityId) == null)) {
             Vec3 step = new Vec3(serverX - serverPX, serverY - serverPY, serverZ - serverPZ).scale(0.5);   // poses come every 2 ticks
             followVel = step;
@@ -1319,13 +1326,16 @@ public final class MissileChaseCamController {
             setFollowPose(cam, lingerPos);
             return;
         }
-        Vec3 p = null, v = null, ps = null, pv = null;
+        Vec3 p = null, v = null, ps = null, pv = null, velS = Vec3.ZERO;
         if (hasServerPose) {
             Vec3 cur = new Vec3(serverX, serverY, serverZ);
             if (hasPrevServer) {
-                double u = hdgPoseNs <= 0L ? 1.0 : Mth.clamp((now - hdgPoseNs) / 100_000_000.0, 0.0, 1.0);   // never overshoot and snap back (judder)
+                // Dead-reckon from the newest pose at the measured pose rate (up to 0.25 s ahead): stopping at each pose until
+                // the next one arrived made a far round step every 100 ms (user 10-22: "有点卡顿不丝滑").
                 Vec3 prev = new Vec3(serverPX, serverPY, serverPZ);
-                ps = prev.add(cur.subtract(prev).scale(u));
+                velS = cur.subtract(prev).scale(1.0e9 / Math.max(40_000_000L, poseGapNs));
+                double age = hdgPoseNs <= 0L ? 0.0 : Mth.clamp((now - hdgPoseNs) / 1.0e9, 0.0, 0.25);
+                ps = cur.add(velS.scale(age));
                 pv = cur.subtract(prev);
             } else {
                 ps = cur;
@@ -1344,16 +1354,25 @@ public final class MissileChaseCamController {
             if (v.lengthSqr() < 1.0e-6) v = m.getDeltaMovement();
             if (v.lengthSqr() < 1.0e-6) v = m.getLookAngle();
             followVel = v;
+            velS = m.position().subtract(m.xo, m.yo, m.zo).scale(20.0);
         } else if (ps != null) {
             p = ps;
             v = pv;
             if (pv.lengthSqr() > 1.0e-6) followVel = pv.scale(0.5);   // poses come every 2 ticks
         }
+        String src = p == null ? "stale" : p == pc ? "client" : "server";
+        // The point the camera chases moves with the round's velocity and eases onto the measured position, so the 3-6 block
+        // client/server disagreement and pose arrival jitter glide instead of jumping. A stalled source holds it still.
+        if (p != null) {
+            if (followPt == null || followPt.distanceToSqr(p) > 400.0) followPt = p;
+            else { Vec3 ahead = followPt.add(velS.scale(dt)); followPt = ahead.add(p.subtract(ahead).scale(1.0 - Math.exp(-dt / 0.1))); }
+            p = followPt;
+        }
         if (now - followLogNs > 1_000_000_000L && followLogs < 15) {   // diagnostic for the next log (first 15 s of each follow session)
             followLogNs = now;
             followLogs++;
             com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[WeaponCam] id={} src={} client={} server={} fresh={} drift={} target={}",
-                    targetEntityId, p == pc && pc != null ? "client" : p == ps && ps != null ? "server" : "stale",
+                    targetEntityId, src,
                     pc == null ? "-" : String.format(java.util.Locale.ROOT, "%.0f,%.0f,%.0f", pc.x, pc.y, pc.z),
                     ps == null ? "-" : String.format(java.util.Locale.ROOT, "%.0f,%.0f,%.0f", ps.x, ps.y, ps.z),
                     serverFresh, pc != null && ps != null ? String.format(java.util.Locale.ROOT, "%.1f", pc.distanceTo(ps)) : "-",

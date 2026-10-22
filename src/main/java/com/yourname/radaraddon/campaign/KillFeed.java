@@ -45,7 +45,8 @@ public final class KillFeed {
     /** Player damage our weapons did to a hull (fallback when TAOV has no contribution for it). */
     @SubscribeEvent
     public static void damage(ShipDamageEvent e) {
-        if (e.attackerPlayer == null || e.targetShipId <= 0 || !(e.amount > 0)) return;
+        UUID who = e.attackerPlayer != null ? e.attackerPlayer.getUUID() : CampaignCombat.crew(e.level, e.attackerShipId);   // rack rounds: the launching crew
+        if (who == null || e.targetShipId <= 0 || !(e.amount > 0)) return;
         long now = e.gameTime;
         if (HIT_AT.size() > 512) {
             for (var it = HIT_AT.entrySet().iterator(); it.hasNext(); ) {
@@ -53,7 +54,7 @@ public final class KillFeed {
                 if (now - row.getValue() > HIT_MEMORY) { HITS.remove(row.getKey()); it.remove(); }
             }
         }
-        HITS.computeIfAbsent(e.targetShipId, k -> new ConcurrentHashMap<>()).merge(e.attackerPlayer.getUUID(), e.amount, Double::sum);
+        HITS.computeIfAbsent(e.targetShipId, k -> new ConcurrentHashMap<>()).merge(who, e.amount, Double::sum);
         HIT_AT.put(e.targetShipId, now);
     }
 
