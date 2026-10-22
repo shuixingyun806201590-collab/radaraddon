@@ -9,3 +9,8 @@
 - 击毁账和贡献奖励账分开；旧战役单位、销毁收据不能因表示消失而删除并重新生成。管理员清理不进入击杀奖励。
 
 证据：`tools/ai/campaign-tests/CampaignCoreChecks.java` 实际调用生产状态类，覆盖重载、一次抽签、串行间隔、取消名额、损伤库存、重复击毁、贡献总额和离线待领。没有游戏世界/网络/物理的测试不能证明跨模组提取防护或崩溃恢复已经验收。
+
+## 2026-10-22 实体化来源（契约 `test_campaign_arrival.py`，游戏待验）
+- 模板查找只翻 TAOV 五个内置表；本模组 `ai_vehicles/bundled.json`（FOX2/3、il-28 变体、xgetl）是独立表，10-21 日志 `noxes-FOX2 not found`。现先查五表再遍历 `view()`。
+- 舰艇出生点不得在任一玩家 `virtualize` 内（原先 1800 内当场实体化）。等名额的虚拟飞机停在"玩家→本单位基地"方向线上，不再绕玩家转圈。
+- 大写文件名蓝图被 MC 资源加载拒收（Invalid path），靠 `DsBundledAiSchematics` 从 jar 注入（added=7）；`rseji-AGM.nbt` 内部键是 `rsAGM`。

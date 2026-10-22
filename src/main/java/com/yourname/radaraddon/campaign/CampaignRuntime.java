@@ -294,6 +294,8 @@ public final class CampaignRuntime {
     static final double RETASK_RANGE=8000;
     /** 虚拟飞机等实体化时盘旋的半径：materialize 的 0.7（默认 1260 格），在刷出圈内、离玩家够远。 */
     static double standoff(CampaignSavedData d){return d.config.get("materialize")*.7;}
+    /** 等名额时同一方向上几架飞机横向错开的间距（格）。 */
+    static final double HOLD_SPREAD=150;
     /** 飞机不在离玩家这么近的地方实体化（贴脸刷）。 */
     static final double SPAWN_MIN_AIR=500;
     /** 已投入战斗的战斗机：交战、调查、增援途中、空袭护航（巡逻与返航的不算）。 */
@@ -425,7 +427,13 @@ public final class CampaignRuntime {
         if(u.kind!=CampaignKind.SHIP&&u.hostile!=null&&!u.task.equals("RAID")&&!u.task.equals("RETURN")){
             ServerPlayer foe=l.getServer().getPlayerList().getPlayer(u.hostile);
             if(foe!=null&&foe.serverLevel()==l){Vec3 pp=CampaignIntel.playerPos(foe);double hx=u.pos.x-pp.x,hz=u.pos.z-pp.z,hd=Math.hypot(hx,hz),standoff=standoff(d);
-                if(hd<standoff+300){double ox=hd<1?1:hx/hd,oz=hd<1?0:hz/hd;target=new Vec3(pp.x+ox*standoff-oz*400,target.y,pp.z+oz*standoff+ox*400);}}
+                // Hold on the inbound axis, toward the unit's own base, not orbiting the player (user 10-22: "更像是刷出来的，不像是长途奔袭来的":
+                // after a few laps the hold ring had units popping in from any bearing, behind the player too). Wingmen spread abreast.
+                // A player sitting on top of the base: no axis, keep the unit's own bearing.
+                if(hd<standoff+300){double bx=u.home.x-pp.x,bz=u.home.z-pp.z,bd=Math.hypot(bx,bz),ox,oz;
+                    if(bd>standoff){ox=bx/bd;oz=bz/bd;}else{ox=hd<1?1:hx/hd;oz=hd<1?0:hz/hd;}
+                    double abreast=(Math.floorMod(u.contact,5)-2)*HOLD_SPREAD;
+                    target=new Vec3(pp.x+ox*standoff-oz*abreast,target.y,pp.z+oz*standoff+ox*abreast);}}
         }
         if(u.lastThreat+80>d.clock){double a=(u.id.getLeastSignificantBits()&1)==0?1:-1;Vec3 lateral=new Vec3(-u.vel.z,0,u.vel.x).normalize().scale(a*600);target=u.pos.add(lateral).add(0,u.kind==CampaignKind.SHIP?0:100*u.skill,0);}
         Vec3 desired=target.subtract(u.pos).normalize().scale(u.kind.speed),change=desired.subtract(u.vel);double limit=(u.kind==CampaignKind.SHIP?2:8+u.skill*10)/20;

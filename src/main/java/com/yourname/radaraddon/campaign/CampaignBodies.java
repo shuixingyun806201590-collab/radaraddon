@@ -319,6 +319,12 @@ public final class CampaignBodies {
     public static AIVehicleUnit find(String key){
         for(String cat:new String[]{AIVehicleUnitList.COMMON_AIRCRAFT,AIVehicleUnitList.RAIDS,"taov_core:common_ship","taov_core:riot","taov_core:common_island"}){
             var list=AIVehicleUnitList.get(cat);if(list==null)continue;for(AIVehicleUnit u:list)if(u!=null&&key.equals(u.namespace+":"+u.name))return u;
-        }return null;
+        }
+        // This mod's own pool (data/radaraddon/ai_vehicles/bundled.json: noxes-FOX2/3, il-28 variants, rseji-AGM, xgetl) is a category of its
+        // own, not one of TAOV's five above: "TAOV blueprint default:noxes-FOX2 not found" in the 10-21 logs, the fighter never became real.
+        // Look through every list TAOV loaded (TaovNukeStrike does the same).
+        try{var view=AIVehicleUnitList.view();if(view!=null)for(var list:view.values()){if(list==null)continue;for(AIVehicleUnit u:list)if(u!=null&&key.equals(u.namespace+":"+u.name))return u;}}
+        catch(RuntimeException ignored){} // an older TAOV without view(): the five lists above stay the answer
+        return null;
     }
 }
