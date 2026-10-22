@@ -45,9 +45,12 @@ public final class CampaignTerrain {
             // Far from players (chunks unloaded) the ship used to stand still forever: check deep water ahead on the generator, once a second.
             long now=l.getGameTime();if(now-u.seaCheckAt<20)return u.seaOk;u.seaCheckAt=now;
             Vec3 ahead=u.vel.lengthSqr()<1e-6?p:p.add(new Vec3(u.vel.x,0,u.vel.z).normalize().scale(40));
-            u.seaOk=deepWater(l,p.x,p.z,SHIP_DEPTH)&&deepWater(l,ahead.x,ahead.z,SHIP_DEPTH);return u.seaOk;
+            // spark 10-22: on the 4-block memo grid every probe of a moving ship was a fresh noise column; on 32-block cells today's 'ahead'
+            // probe is tomorrow's 'here' (about 4x fewer generator probes, deep open sea is wider than a cell anyway).
+            u.seaOk=deepWater(l,seaCell(p.x),seaCell(p.z),SHIP_DEPTH)&&deepWater(l,seaCell(ahead.x),seaCell(ahead.z),SHIP_DEPTH);return u.seaOk;
         }
         if(c!=null){double floor=c.getHeight(Heightmap.Types.WORLD_SURFACE,b.getX()&15,b.getZ()&15)+24;if(p.y<=floor){u.vel=new Vec3(u.vel.x*.9,Math.max(8,u.vel.y),u.vel.z*.9);u.pos=u.pos.add(0,.4,0);return false;}return true;}
+        if(p.y>l.getMaxBuildHeight()+48)return true; // above any possible terrain: no generator probe (spark 10-22)
         // High altitude patrols may use cached generator heights; this is not a weapon collision verdict.
         var sample=com.yourname.radaraddon.munition.terrain.AmmoBaseHeightService.lookup(l,b.getX()>>4,b.getZ()>>4);
         double ceiling;
@@ -94,6 +97,9 @@ public final class CampaignTerrain {
         if(c!=null)return c.getHeight(Heightmap.Types.OCEAN_FLOOR,ix&15,iz&15)>=c.getHeight(Heightmap.Types.MOTION_BLOCKING,ix&15,iz&15); // equal unless water stands on the floor
         return genHeight(l,ix,iz,Heightmap.Types.OCEAN_FLOOR_WG)>=genHeight(l,ix,iz,Heightmap.Types.WORLD_SURFACE_WG);
     }
+    /** Far-sea probe cell for virtual ships (block units). */
+    static final int SEA_CELL=32;
+    static double seaCell(double v){return Math.floor(v/SEA_CELL)*SEA_CELL+SEA_CELL/2d;}
     /** 舰艇需要的最小水深（海平面以下格数）：出生点与虚拟航行都用；实体化体积检查只看水线以上。 */
     static final int SHIP_DEPTH=12;
     /** 生成器海床（OCEAN_FLOOR_WG）在海平面以下至少 depth 格；已加载区块读真实高度图。 */
