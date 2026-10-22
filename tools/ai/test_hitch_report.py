@@ -119,6 +119,15 @@ def main():
           "world map tiles are copied on the client thread and written in the background (hitch 10-22: 53 % of slow frames)")
     check("WorldMapSaveJob queued = PENDING.get(f);" in disk and "PENDING.containsKey(f) ||" in disk, "a tile read back before its write lands comes from the queued copy")
     check("WorldMapDisk.drain(5000);" in rd("client/worldmap/WorldMapEngine.java"), "leaving the world waits for the queued writes")
+    tile = rd("client/worldmap/WorldMapTile.java")
+    check("UPLOADS_PER_FRAME = 3" in tile and "if (gpuDirty && !uploadAllowed()) return texture == null ? null : texId;" in tile,
+          "map panel uploads at most 3 tiles a frame; the rest keep their old texture a frame longer (HUD spikes 10-22)")
+    check("if (argb[i] == color && (height == null || height[i] == (short) y)) return;" in tile and "if (argb[i] == color) return;" in tile,
+          "re-sampling unchanged ground no longer dirties the tile")
+    conv = lambda c: (c & 0xFF00FF00) | ((c >> 16) & 0xFF) | ((c & 0xFF) << 16)
+    old = lambda c: (((c >> 24) & 0xFF) << 24) | ((c & 0xFF) << 16) | (((c >> 8) & 0xFF) << 8) | ((c >> 16) & 0xFF)
+    check(all(conv(c) == old(c) for c in (0xFF123456, 0x80ABCDEF, 0x00000000, 0xFFFFFFFF, 0x7F00FF01)) and "(c & 0xFF00FF00) | ((c >>> 16) & 0xFF) | ((c & 0xFF) << 16)" in tile,
+          "ARGB->ABGR bit swap equals the old per-channel conversion")
     check(re.search(r"^final class WorldMapSaveJob\b", rd("client/worldmap/WorldMapSaveJob.java"), re.M) is not None, "save job is a top-level class")
     cl = rd("client/HitchClient.java")
     check('Commands.literal("hitch")' in cl and '"start"' in cl and '"stop"' in cl and '"status"' in cl, "/hitch start|stop|status client command")
