@@ -81,6 +81,10 @@ public class KillHarness {
     CampaignKillHud.clear(); for(int k=0;k<7;k++){ net.minecraft.Util.now=60000+k*100; CampaignKillHud.accept(3,5,k%2==1,600,30); }
     net.minecraft.Util.now=60000+700+460; BufferBuilder.reset(); CampaignKillHud.render(g,640,360); System.out.println("burst ok verts "+BufferBuilder.count);
     CampaignKillHud.accept(99,42,false,1,1); net.minecraft.Util.now+=600; CampaignKillHud.render(g,640,360); System.out.println("bad ids ok");
+    CampaignKillHud.clear(); GuiGraphics.TEXT.clear(); net.minecraft.Util.now=90000; CampaignKillHud.accept(-1,0,false,0,0);
+    for(long ms=0;ms<3000;ms+=25){ net.minecraft.Util.now=90000+ms; CampaignKillHud.render(g,640,360); }
+    boolean anyReward=false; for(String t:GuiGraphics.TEXT) if(t.contains("券")) anyReward=true;
+    System.out.println("ai kill name "+GuiGraphics.TEXT.contains("敌方战斗机")+" title "+GuiGraphics.TEXT.contains("摧毁敌方单位")+" reward "+anyReward);
   } }""",
 }
 
@@ -123,6 +127,7 @@ def main():
         check("streak badge true true" in txt, "kills within 8 s show 双杀 then 三杀")
         check("no streak after 10 s true" in txt, "streak resets after 8 s")
         check("burst ok" in txt and "bad ids ok" in txt, "7 notices at once (capped at 4) and out-of-range ids do not crash")
+        check("ai kill name true title true reward false" in txt, "AI kill outside the campaign: name by class, no reward line")
 
     rd = lambda rel: (SRC / rel).read_text(encoding="utf-8")
     net = rd("CampaignNetwork.java")
@@ -133,6 +138,13 @@ def main():
     check("int top=0;" in rw and "CampaignNetwork.sendKill(killer,new CampaignKillPacket((byte)u.kind.ordinal(),CampaignKillPacket.visual(u),i!=top,m,r))" in rw,
           "every online contributor gets a notice with their own share; largest share = kill, others assist")
     check("if(u.settled)return;" in rw, "a settled unit never notifies twice")
+    kf = rd("KillFeed.java")
+    check('contains("NO_MASS")' in kf and '"isFriendly"' in kf and "CampaignRuntime.unit(sl, shipId) != null) return;" in kf,
+          "every enemy AI kill (TAOV NO_MASS, not friendly, not a campaign unit) notifies (user 10-22)")
+    check('"contribution"' in kf and "HITS.get(shipId)" in kf and "!p.getUUID().equals(top)" in kf, "kill to the largest contributor (TAOV map, else our weapon hits), others assist")
+    check("boolean notify=l!=null&&KillFeed.claim(l,u.shipId);" in rw and "if (online.isEmpty() || !claim(sl, shipId)) return;" in kf, "one notice per hull across campaign and TAOV paths")
+    mix = (SRC.parent / "mixin/taov/MixinTaovBattleDestruction.java").read_text(encoding="utf-8")
+    check('"com.yourname.radaraddon.campaign.KillFeed"' in mix and "radar$kill.invoke(null, level, data, destruction, destructionPos, shipId)" in mix, "TAOV destruction hook calls KillFeed reflectively (no hard reference)")
     check("CampaignRewards.destroyed(l,d,u);" in rd("CampaignCombat.java"), "killing blow passes the level so notices can be sent")
     ev = rd("client/CampaignThreatHudEvents.java")
     check('registerAboveAll("campaign_kill"' in ev and "CampaignKillHud.render(g, w, h)" in ev, "kill overlay registered")

@@ -28,6 +28,8 @@ public abstract class MixinTaovBattleDestruction {
     private static Method radar$tech;
     @Unique
     private static Method radar$diag;
+    @Unique
+    private static Method radar$kill;
 
     @Inject(method = "updateDestruction", at = @At("HEAD"), remap = false, require = 0)
     private static void radar$companySweep(AIVehicleBlackboard data, AIDestroyType destruction,
@@ -45,12 +47,19 @@ public abstract class MixinTaovBattleDestruction {
                 radar$diag.invoke(null, level, data, destruction, destructionPos, shipId);
             }
         } catch (Throwable ignored) {}
+        try {   // kill notice for any enemy AI (user 10-22); separate so a missing company/diag class cannot disable it
+            if (radar$kill != null) radar$kill.invoke(null, level, data, destruction, destructionPos, shipId);
+        } catch (Throwable ignored) {}
     }
 
     @Unique
     private static void radar$resolve() {
         if (radar$resolved) return;
         radar$resolved = true;
+        try {
+            radar$kill = Class.forName("com.yourname.radaraddon.campaign.KillFeed", true, radar$cl())
+                    .getMethod("onAiDestroyed", ServerLevel.class, Object.class, Object.class, BlockPos.class, long.class);
+        } catch (Throwable ignored) {}
         try {
             ClassLoader cl = radar$cl();
             Class<?>[] sig = {ServerLevel.class, Object.class, Object.class, BlockPos.class};
