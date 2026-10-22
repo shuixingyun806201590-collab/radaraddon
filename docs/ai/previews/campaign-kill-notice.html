@@ -63,6 +63,7 @@ td:first-child { font-family: var(--font-mono); color: var(--warn-hot); white-sp
       <button class="kill" id="k-ship" data-k="ship">舰船</button>
       <button class="kill" id="k-bb" data-k="bb">战列舰</button>
       <button class="kill" id="k-ground" data-k="ground">防空阵地</button>
+      <button class="kill" id="k-tank" data-k="tank">坦克</button>
     </div>
     <div class="group"><span>方式</span>
       <button id="assist" aria-pressed="false">协助摧毁</button>
@@ -211,8 +212,23 @@ const ICONS = {
     rectSil(-.6, -.8, 21.4, .8, false);
     for (let i = 0; i < 3; i++) rectSil(0, -(.8 + 6.9) + i * 2.3, 20, 2.3, false);
     pop();
+  },
+  tank() { ICONS.tankHull(); ICONS.tankTurret(); },
+  tankHull() {   // side view, gun to the right: track run, road wheels, hull with sloped glacis
+    sil('M5.6 21 H42 C44 21 45 22.6 44.2 24.2 L42.6 26.2 H7.2 L5 24.2 C4.2 22.6 4.2 21 5.6 21 Z');
+    for (const x of [10.6, 15.6, 20.6, 25.6, 30.6, 35.6]) { circleSil(x, 23.7, 1.5); dot(x, 23.7, .4); }
+    sil('M6.6 21 V18.8 L9.4 16.6 H38.4 L43.6 19.4 L42.6 21 Z');
+    rectSil(6.6, 17.2, 2.6, 1.4, true);   // fuel drums on the rear
+  },
+  tankTurret() {   // ring centre (23, 14.2)
+    sil('M14.6 16.6 L16.2 12.8 C16.8 11.8 17.8 11.2 19 11.2 H27.2 L31.6 13.2 L32.2 16.6 Z');
+    rectSil(18.6, 9.8, 3.4, 1.4, false);
+    rectSil(32, 13.3, 11.4, 1.1, false); rectSil(43.4, 13, 1.8, 1.7, false);
+    line(16.4, 11.6, 14.6, 5.6, .4, .8);
   }
 };
+// track links running under a moving tank
+function tracks(t) { push(); ctx.setLineDash([1.4, 1]); ctx.lineDashOffset = t * 6; line(7.4, 26.2, 42.4, 26.2, .5, .9); pop(); }
 
 /* ---------- kill entries ---------- */
 const KINDS = {
@@ -221,7 +237,8 @@ const KINDS = {
   heli: { name: '敌方武装直升机', money: 180, rp: 10 },
   ship: { name: '敌方舰船', money: 600, rp: 30 },
   bb: { name: '敌方战列舰', money: 600, rp: 30 },
-  ground: { name: '敌方防空阵地', money: 80, rp: 5 }
+  ground: { name: '敌方防空阵地', money: 80, rp: 5 },
+  tank: { name: '敌方坦克', money: 80, rp: 5 }
 };
 const PALS = {
   warn: { title: '#FFB15C', hot: '#FFB15C', flame: '#FFF1C4', sub: '#FF8A1F', reward: '#FFF1C4', assist: '#FF8A1F' },
@@ -540,6 +557,55 @@ const FX = {
       }
       for (const [t0, x, y] of [[1.4, 27, 18], [2.0, 12, 19], [2.6, 33, 18], [3.2, 20, 18]]) pop2(tt, t0, x, y, 3.5);
     }
+  },
+  /* tank: a top-attack missile dives onto the turret roof; fire spurts from the hatch, then the ammunition cooks off:
+     the turret is thrown high, spinning, and comes down beside the hull barrel up; a jet of flame roars out of the
+     open turret ring, then the hull burns under a smoke column with rounds still popping */
+  tank: {
+    hit: () => [21.5, 11.2],
+    incoming: e => [[e.side > 0 ? 40 : 8, -18], [21.5, 11.2]],
+    hitT: .75,
+    pre(e, t) {
+      push(); ctx.translate(0, .25 * Math.sin(t * 14)); tracks(t); ICONS.tank(); pop();
+      for (let q = 0; q < 3; q++) { const ph = (t * 1.6 + q / 3) % 1; puff(5 - ph * 4, 17.6 - ph * 2, ph, 1.6, .5); }   // exhaust
+    },
+    draw(e, tt) {
+      const s = e.side, POP = .32, LAND = 1.72, sag = out_(seg(tt, 0, .4));
+      column(tt, 23, 12, 18, 4.6, .55);
+      push(); ctx.translate(24, 26 + .8 * sag); ctx.rotate(s * 2.5 * sag * D2R); ctx.translate(-24, -26);
+      ICONS.tankHull();
+      if (tt < POP) { ICONS.tankTurret(); tongue(20.3, 9.8, 2 + 3 * seg(tt, 0, POP), tt, .95); flicker(20.3, 10, 1, tt, 1); }   // fire out of the hatch
+      for (const [x, h, d] of [[17, 3.6, .9], [21, 4.4, .8], [25, 3.8, 1], [29, 3, 1.3], [37, 2.4, 1.8]]) tongue(x, 16.6, h * seg(tt, d, d + .4), tt, .9);
+      pop();
+      // cook-off: flash and shock at the turret ring, then a blowtorch jet out of the open ring
+      const v = seg(tt, POP, POP + .3);
+      if (v > 0 && v < 1) { hotDot(23, 15, 9 * (1 - v) + 1, 1 - v); ring(23, 15, 3 + 22 * v, 1, 1 - v); ring(23, 15, 2 + 12 * v, .5, .7 * (1 - v)); }
+      const j = seg(tt, POP, POP + .12) * (1 - seg(tt, POP + .9, POP + 1.5));
+      if (j > 0) for (const [x, h] of [[19, 15], [23, 20], [27, 14]]) tongue(x, 16.6, h * j, tt, .95, x);
+      // turret thrown up, spinning, landing beside the hull barrel up and rocking to rest
+      const m = tt - POP;
+      if (m > 0) {
+        const mm = Math.min(m, LAND), k = mm / LAND, rest = m - LAND;
+        const tx = 23 + s * 25 * k, ty = 14.2 - 46 * mm + 28 * mm * mm;
+        const ang = k * (-90 - s * 360) + (rest > 0 ? 7 * Math.exp(-6 * rest) * Math.sin(18 * rest) : 0);
+        push(); ctx.translate(tx, ty); ctx.rotate(ang * D2R); ctx.translate(-23, -14.2);
+        ICONS.tankTurret(); if (rest < 0) flicker(23, 16, 1.1, tt, 1);
+        pop();
+        if (rest > 0) {
+          const d = seg(rest, 0, .5);
+          if (d < 1) for (let q = 0; q < 3; q++) ring(tx + (q - 1) * 3 * d, 26 - 1.5 * d, .6 + 2.4 * d, .45, 1 - d);   // dust where it lands
+          column(rest, tx, 18, 8, 2, .35);
+        }
+      }
+      // fragments flung out by the cook-off
+      for (let i = 0; i < 8; i++) {
+        const t0 = POP + .03 * i, q = tt - t0;
+        if (q <= 0 || q > 1.4) continue;
+        const vx = Math.sin(i * 2.1 + e.seed) * 10, vy = -(12 + 5 * ((i * 5) % 3));
+        dot(23 + vx * q, 14 + vy * q + 14 * q * q, .45 * (1 - seg(q, 1, 1.4)));
+      }
+      for (const [t0, x, y] of [[1.3, 20, 15], [2.1, 27, 15], [2.9, 23, 14]]) pop2(tt, t0, x, y, 3.5);
+    }
   }
 };
 
@@ -688,7 +754,7 @@ function resize() {
 }
 new ResizeObserver(resize).observe(cv); resize();
 
-const SCRIPT = [[.6, 'jet', false], [2.1, 'heli', true], [3.3, 'bomber', false], [4.5, 'jet', false], [7.5, 'bb', false], [10, 'ship', false], [14.5, 'ground', false], [15.6, 'jet', true]];
+const SCRIPT = [[.6, 'jet', false], [2.1, 'heli', true], [3.3, 'bomber', false], [4.5, 'jet', false], [7.5, 'bb', false], [10, 'ship', false], [14.5, 'ground', false], [15.6, 'jet', true], [17.4, 'tank', false]];
 const LOOP = 20;
 let auto = true, autoBase = 0, autoIdx = 0;
 function runAuto() {

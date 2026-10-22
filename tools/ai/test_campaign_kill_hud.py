@@ -61,9 +61,9 @@ public class KillHarness {
     System.out.println("clip verts "+clipped+" of "+BufferBuilder.count+" maxX "+mx+" full maxX "+BufferBuilder.maxX);
     BufferBuilder.reset(); c.begin(); c.push(); c.clipRect(0,0,24,30); c.push(); c.translate(30,0); c.clipRect(0,0,10,10); ThreatIcons.draw(c,3,1.0); c.pop(); c.pop(); c.end();
     System.out.println("disjoint clip verts "+BufferBuilder.count);
-    int[] kinds={0,1,9,2,7,2}; String[] names={"JET","BOMBER","HELI","SHIP","GROUND","BATTLESHIP"};
+    int[] kinds={0,1,9,2,7,2,14}; String[] names={"JET","BOMBER","HELI","SHIP","GROUND","BATTLESHIP","TANK"};
     GuiGraphics g=new GuiGraphics();
-    for(int v=0;v<6;v++) for(int as=0;as<2;as++){
+    for(int v=0;v<7;v++) for(int as=0;as<2;as++){
       CampaignKillHud.clear(); GuiGraphics.TEXT.clear(); net.minecraft.Util.now=1000; CampaignKillHud.accept(kinds[v],v,as==1,180,10);
       int min=Integer.MAX_VALUE, frames=0; for(long ms=0;ms<=4400;ms+=25){ net.minecraft.Util.now=1000+ms; BufferBuilder.reset(); CampaignKillHud.render(g,640,360); if(ms>=150&&ms<=3000){ min=Math.min(min,BufferBuilder.count); frames++; } }
       if(com.mojang.blaze3d.vertex.PoseStack.depth!=0||GuiGraphics.scissors!=0) throw new IllegalStateException("unbalanced pose/scissor");
@@ -84,6 +84,8 @@ public class KillHarness {
     CampaignKillHud.clear(); GuiGraphics.TEXT.clear(); net.minecraft.Util.now=90000; CampaignKillHud.accept(-1,0,false,0,0);
     for(long ms=0;ms<3000;ms+=25){ net.minecraft.Util.now=90000+ms; CampaignKillHud.render(g,640,360); }
     boolean anyReward=false; for(String t:GuiGraphics.TEXT) if(t.contains("券")) anyReward=true;
+    CampaignKillHud.accept(-1,6,false,0,0); for(long ms=3000;ms<4600;ms+=25){ net.minecraft.Util.now=90000+ms; CampaignKillHud.render(g,640,360); }
+    System.out.println("ai tank name "+GuiGraphics.TEXT.contains("敌方坦克"));
     System.out.println("ai kill name "+GuiGraphics.TEXT.contains("敌方战斗机")+" title "+GuiGraphics.TEXT.contains("摧毁敌方单位")+" reward "+anyReward);
   } }""",
 }
@@ -118,7 +120,7 @@ def main():
         check(m is not None and 0 < int(m.group(1)) < int(m.group(2)) and float(m.group(3)) <= 25.5 < float(m.group(4)),
               "clipRect cuts fills and strokes at the rectangle (FTR jet: left half only)")
         check("disjoint clip verts 0" in txt, "nested clips intersect (disjoint rects draw nothing)")
-        for name in ("JET", "BOMBER", "HELI", "SHIP", "GROUND", "BATTLESHIP"):
+        for name in ("JET", "BOMBER", "HELI", "SHIP", "GROUND", "BATTLESHIP", "TANK"):
             for mode in ("kill", "assist"):
                 m = re.search(name + " " + mode + r" minVerts (\d+) frames (\d+) title (\w+) reward (\w+)", txt)
                 check(m is not None and int(m.group(1)) > 40 and int(m.group(2)) > 100, f"{name} {mode}: geometry in every frame until the fade")
@@ -127,12 +129,16 @@ def main():
         check("streak badge true true" in txt, "kills within 8 s show 双杀 then 三杀")
         check("no streak after 10 s true" in txt, "streak resets after 8 s")
         check("burst ok" in txt and "bad ids ok" in txt, "7 notices at once (capped at 4) and out-of-range ids do not crash")
+        check("ai tank name true" in txt, "AI tank outside the campaign is named 敌方坦克")
         check("ai kill name true title true reward false" in txt, "AI kill outside the campaign: name by class, no reward line")
 
     rd = lambda rel: (SRC / rel).read_text(encoding="utf-8")
     net = rd("CampaignNetwork.java")
     check('VERSION="8"' in net and "registerMessage(2,CampaignKillPacket.class" in net and "sendKill(" in net, "campaign channel v8 registers the kill packet as message 2")
     pk = rd("CampaignKillPacket.java")
+    check("case T72, TOR, GEPARD -> 6;" in pk and "TANK = 6, COUNT = 7" in rd("client/KillFx.java"), "tracked turret vehicles use the tank animation (user 10-22)")
+    feed = rd("KillFeed.java")
+    check('n.contains("t-72")' in feed and 'return 6;' in feed, "TAOV tanks get the tank animation")
     check("CampaignKillHud.accept(" in pk and "DistExecutor.unsafeRunWhenOn(Dist.CLIENT" in pk, "kill packet reaches the client HUD on the client only")
     rw = rd("CampaignRewards.java")
     check("int top=0;" in rw and "CampaignNetwork.sendKill(killer,new CampaignKillPacket((byte)u.kind.ordinal(),CampaignKillPacket.visual(u),i!=top,m,r))" in rw,

@@ -71,6 +71,7 @@ public final class CampaignKillHud {
             case KillFx.HELI -> "敌方直升机";
             case KillFx.SHIP -> "敌方舰船";
             case KillFx.BATTLESHIP -> "敌方战列舰";
+            case KillFx.TANK -> "敌方坦克";
             default -> "敌方地面单位";
         };
     }

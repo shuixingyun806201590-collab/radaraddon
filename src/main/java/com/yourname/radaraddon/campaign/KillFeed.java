@@ -99,6 +99,7 @@ public final class KillFeed {
         String t = (type == null ? "" : type).toLowerCase(Locale.ROOT), n = (name == null ? "" : name).toLowerCase(Locale.ROOT);
         if (t.contains("heli")) return 2;
         if (t.contains("ship") || t.contains("boat") || t.contains("naval")) return CampaignKillPacket.battleship(n) ? (byte) 5 : 3;
+        if (t.contains("tank") || n.contains("tank") || n.contains("t-72") || n.contains("t72") || n.contains("坦克")) return 6;
         if (t.contains("bomb") || n.contains("bomb")) return 1;
         if (t.contains("plane") || t.contains("aircraft") || t.contains("fighter") || t.contains("jet")) return 0;
         return 4;
