@@ -41,3 +41,7 @@
 ## 7 风险与猜测
 - 骑乘 VS 船时，VS 相机 mixin 已由 `DetachedWorldCamera` 跳过；若镜头仍被钉回座位，记录船/座椅类型。
 - 视角晃动（view bobbing）与受伤抖动仍按玩家本身生效，若干扰明显只记录。
+
+## 10-22 回报：“视角还在原地”（HUD 速度在变，镜头停在发射处）
+- 未定根因。已改：服务端位姿（每 2 tick）新鲜且与客户端弹体相差 >8 格时，镜头跟服务端位姿。
+- 诊断：每次跟随前 15 秒每秒一行 `[WeaponCam] id= src=client|server|stale client= server= fresh= drift= target=`。`src=stale` 说明两路都没位置；`drift` 大说明客户端弹体停住。

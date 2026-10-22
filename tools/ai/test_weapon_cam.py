@@ -66,5 +66,9 @@ check("mc.screen instanceof net.minecraft.client.gui.screens.ChatScreen" in cam,
 check("if (mitl) mc.player.setDeltaMovement(Vec3.ZERO);" in cam and "beginNoSignal(\"pkt_dead\")" in cam, "MITL keeps its freeze and NO SIGNAL screen")
 check(re.search(r"public static boolean isFollowView\(\) \{\s*return active && !sessionMitl && !mitlSteer && noSignalTicks <= 0;", cam) is not None, "follow view excludes MITL and the no-signal screen")
 
+# user 10-22 "视角还在原地": a fresh server pose wins over a drifted client copy; diagnostic per session
+check("pc.distanceToSqr(ps) > 64.0" in cam and "now - hdgPoseNs < 400_000_000L" in cam, "server pose wins when the client copy drifts")
+check("[WeaponCam] id={} src={}" in cam and "followLogs < 15" in cam and "followLogs = 0;" in cam, "follow source logged, capped per session")
+
 print(("FAILED: " + "; ".join(FAILS)) if FAILS else "ALL PASS")
 sys.exit(1 if FAILS else 0)

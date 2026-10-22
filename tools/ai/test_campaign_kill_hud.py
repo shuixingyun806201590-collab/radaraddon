@@ -154,6 +154,10 @@ def main():
     check("Math.max(height * .12f, CampaignFrontHud.bottom + 8)" in hud and "bottom=y+15+lines*11" in rd("client/CampaignFrontHud.java"), "notice sits at the top, below the stronghold panel (user 10-22)")
     check("TITLE = 0xFFFFFF" in hud and "int titleCol = e.assist ? ASSIST : TITLE;" in hud and "REWARD = 0xFFD25C" in hud, "white scheme: white title, grey names, gold reward")
     check("public final class CampaignKillHud" in hud and "final class CampaignKillEntry" in rd("client/CampaignKillEntry.java"), "render-path data are top-level classes")
+    late = rd("client/CampaignKillHudLate.java")
+    check("overlayDrew = true;" in hud and "if (!overlayDrew) draw(g, width, height);" in hud
+          and "EventPriority.LOWEST" in late and "RenderGuiEvent.Post" in late and "public final class CampaignKillHudLate" in late,
+          "a view that cancels overlays (EO pod) still shows the notice, drawn last (user 10-22)")
     return 1 if FAILS else 0
 
 
