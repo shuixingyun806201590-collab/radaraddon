@@ -144,6 +144,12 @@ def main():
           "SAM icons parse their model in the background; world rendering still loads on demand")
     check("n.lod(size/64f)" in sam and "icon&&iconQuads!=null?iconQuads:quads" in node and "SamModels.icon=ctx==ItemDisplayContext.GUI;" in item and "finally{SamModels.icon=false;}" in item,
           "inventory icons skip quads under 1/64 of the model; held/placed models keep every quad")
+    far, bodies = rd("ai/AiFarKeep.java"), rd("campaign/CampaignBodies.java")
+    check('"radaraddon_ai_air_lead"' in far and "lead(sl, shipId, x, z, next);" in far and "if (len > LEAD_MAX)" in far and "TELEPORT * TELEPORT" in far,
+          "aircraft chunk tickets lead the hull by its velocity, capped, and ignore spawn/pool teleports (10-23 server stalls)")
+    check("LAST.remove(shipId);" in far and "dropLead(sl, id);" in far and "now == (long) last[2]" in far, "lead tickets are dropped with the follow ticket; one velocity sample per tick")
+    check('if(!spawnChunksReady(l,u.pos)){u.diagnostic="spawn_chunk_not_ready";return false;}' in bodies and "getChunkNow(cx+x,cz+z)==null" in bodies and "SPAWN_READY=2" in bodies,
+          "a campaign hull spawns only when the leased square around it is loaded (never loads one itself)")
     check(re.search(r"^final class WorldMapSaveJob\b", rd("client/worldmap/WorldMapSaveJob.java"), re.M) is not None, "save job is a top-level class")
     cl = rd("client/HitchClient.java")
     check('Commands.literal("hitch")' in cl and '"start"' in cl and '"stop"' in cl and '"status"' in cl, "/hitch start|stop|status client command")

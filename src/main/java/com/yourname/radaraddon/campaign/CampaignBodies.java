@@ -261,7 +261,9 @@ public final class CampaignBodies {
     private static boolean materialize(ServerLevel l,CampaignSavedData d,CampaignUnit u){
         lease(l,u);
         // Missing chunks queue; a lease never grants invulnerability.
-        if(!l.hasChunkAt(BlockPos.containing(u.pos))){u.diagnostic="spawn_chunk_not_ready";return false;}
+        // The whole leased square, not just the centre: TAOV/VS touch the chunks around the new hull at once, and one still loading
+        // was then loaded on the server thread (hitch 10-23: CampaignRuntime.tick 1111 ms waiting in beforeAwaitChunk).
+        if(!spawnChunksReady(l,u.pos)){u.diagnostic="spawn_chunk_not_ready";return false;}
         if(!clearSpawn(l,u)){
             // An aircraft in trees/terrain climbs up to 64 blocks for a clear volume; a ship has nowhere to go.
             Vec3 at=u.pos;boolean clear=false;if(u.kind!=CampaignKind.SHIP)for(int up=16;up<=64&&!clear;up+=16){u.pos=at.add(0,up,0);clear=clearSpawn(l,u);}
@@ -328,6 +330,14 @@ public final class CampaignBodies {
             revert(l,d,u);return true;
         }catch(RuntimeException ex){com.yourname.radaraddon.RadarAddonMod.LOGGER.error("Campaign teardown failed for {}",u.id,ex);u.representation="LIVE";u.diagnostic="teardown:"+ex.getClass().getSimpleName();return false;}
     }
+    /** Chunks within SPAWN_READY of the spawn point all fully loaded (never loads one). */
+    static boolean spawnChunksReady(ServerLevel l,Vec3 pos){
+        int cx=net.minecraft.util.Mth.floor(pos.x)>>4,cz=net.minecraft.util.Mth.floor(pos.z)>>4;
+        for(int x=-SPAWN_READY;x<=SPAWN_READY;x++)for(int z=-SPAWN_READY;z<=SPAWN_READY;z++)if(l.getChunkSource().getChunkNow(cx+x,cz+z)==null)return false;
+        return true;
+    }
+    /** Inside the representation lease (radius 3 = fully loaded), with a chunk to spare for its border. */
+    static final int SPAWN_READY=2;
     private static void lease(ServerLevel l,CampaignUnit u){
         var cp=new net.minecraft.world.level.ChunkPos(BlockPos.containing(u.pos));
         com.yourname.radaraddon.munition.terrain.AmmoChunkLeases.retain(l,u.id,com.yourname.radaraddon.munition.terrain.LeasePurpose.REPRESENTATION,Set.of(cp.toLong()));
