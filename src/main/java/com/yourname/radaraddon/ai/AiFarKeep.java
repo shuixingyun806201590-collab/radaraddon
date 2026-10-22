@@ -95,6 +95,8 @@ public final class AiFarKeep {
 				return false;
 			}
 			apply(be);
+			// A campaign shell (static, flown by teleport) keeps TAOV's 8000 expire range but no world-chunk ticket.
+			if (campaign && com.yourname.radaraddon.campaign.CampaignShell.isShell((ServerLevel) lvl, id)) return true;
 			Object level = levelOf(be);
 			if (level instanceof ServerLevel sl && VS2ReflectionHelper.isLiveMinecraftLevel(sl)) {
 				Vec3 pos = worldOf(be, sl, id);
@@ -103,6 +105,17 @@ public final class AiFarKeep {
 			return true;
 		} catch (Throwable ignored) {
 			return false;
+		}
+	}
+
+	/** Drop this ship's follow ticket (campaign shell: no world chunks needed). */
+	public static void release(ServerLevel sl, long shipId) {
+		ChunkPos pos = TICKETS.remove(shipId);
+		DIM.remove(shipId);
+		if (sl == null || pos == null) return;
+		try {
+			sl.getChunkSource().removeRegionTicket(TICKET, pos, RADIUS, pos, true);
+		} catch (Throwable ignored) {
 		}
 	}
 
@@ -120,6 +133,7 @@ public final class AiFarKeep {
 	public static void pulse(ServerLevel sl, long shipId, double x, double y, double z) {
 		if (sl == null || shipId == 0L) return;
 		if (!VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return;
+		if (com.yourname.radaraddon.campaign.CampaignShell.isShell(sl, shipId)) return; // static shell: no world chunks
 		if (!Double.isFinite(y)) y = 64.0;
 		Vec3 world = VS2ReflectionHelper.worldPosForFlightTicket(sl, x, y, z);
 		if (world == null) return;

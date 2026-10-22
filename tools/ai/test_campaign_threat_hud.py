@@ -153,7 +153,10 @@ def main():
     check("CampaignShot.NBT_TARGET_PLAYER" not in (SRC / "CampaignBases.java").read_text(encoding="utf-8") and "if(ship==0&&incoming==null)continue;" in (SRC / "CampaignBases.java").read_text(encoding="utf-8"), "PAC missiles lock VS vehicles only, never a person")
     check("int inside = zones(d, p," in (SRC / "CampaignThreats.java").read_text(encoding="utf-8"), "HUD warnings for players without a vehicle too")
     b5 = (SRC / "CampaignBodies.java").read_text(encoding="utf-8")
-    check('if(d.clock>=u.spawnRetryAt&&gap<=d.config.get("materialize")&&(u.kind==CampaignKind.SHIP||gap>=CampaignRuntime.SPAWN_MIN_AIR)&&(!CampaignRuntime.capped(u.kind)||CampaignRuntime.committed(u)))candidates.add(u);' in b5 and "u.hostile==null||CampaignRuntime.near" not in b5, "virtual ships within materialize range become real TAOV vehicles; fighters/bombers once committed (caps)")
+    # 10-22: the range comes from CampaignShell.spawnRange, which is `materialize` unless the shell prototype is on (test_campaign_shell)
+    shell_src = (SRC / "CampaignShell.java").read_text(encoding="utf-8")
+    check('if(d.clock>=u.spawnRetryAt&&gap<=CampaignShell.spawnRange(d,u.kind)&&(u.kind==CampaignKind.SHIP||gap>=CampaignRuntime.SPAWN_MIN_AIR)&&(!CampaignRuntime.capped(u.kind)||CampaignRuntime.committed(u)))candidates.add(u);' in b5 and "u.hostile==null||CampaignRuntime.near" not in b5
+          and 'return on(d) && kind(k) ? Math.max(materialize, d.config.get("shell_far")) : materialize;' in shell_src, "virtual ships within materialize range become real TAOV vehicles; fighters/bombers once committed (caps)")
     check("static Vec3 liveGoal(" in b5 and "CampaignRuntime.acquire(l,d,u);" in b5, "live aircraft acquire players themselves and patrol instead of orbiting a stale point")
     check('getList("visible",10)' not in (SRC / "client/CampaignVisuals.java").read_text(encoding="utf-8"), "no block-silhouette stand-ins for virtual units")
     cfg5 = (SRC / "CampaignConfig.java").read_text(encoding="utf-8")

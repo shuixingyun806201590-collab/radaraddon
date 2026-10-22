@@ -382,6 +382,51 @@ public final class VS2ShipOps {
       return false;
    }
 
+   private static volatile java.lang.reflect.Constructor<?> kinData;
+   private static volatile Method kinTeleport;
+   private static volatile Class<?> kinWorldClass;
+
+   /**
+    * Per-tick kinematic move (campaign shells, user 10-22): pose, full rotation and velocity in the ship's own dimension.
+    * VS 2.3 same-dimension teleportShip only bumps the teleport id and writes transform + velocity (the physics thread
+    * takes that pose instead of its own on the next frame), so this is cheap; the reflection is resolved once.
+    */
+   public static boolean teleportKinematic(ServerLevel level, Object ship, Vec3 pos, org.joml.Quaterniondc rot, Vec3 vel) {
+      if (level == null || ship == null || pos == null || rot == null || !isReasonableWorldPos(pos)) return false;
+      try {
+         Method worldGetter = ReflectCache.publicMethod(level.getClass(), "getShipObjectWorld");
+         Object world = worldGetter != null ? worldGetter.invoke(level) : getShipObjectWorld(level);
+         if (world == null) return false;
+         java.lang.reflect.Constructor<?> ctor = kinData;
+         if (ctor == null) {
+            ctor = Class.forName("org.valkyrienskies.core.impl.game.ShipTeleportDataImpl").getConstructor(
+                  org.joml.Vector3dc.class, org.joml.Quaterniondc.class, org.joml.Vector3dc.class, org.joml.Vector3dc.class,
+                  String.class, Double.class);
+            kinData = ctor;
+         }
+         Method tp = kinTeleport;
+         if (tp == null || kinWorldClass != world.getClass()) {
+            tp = null;
+            for (Method m : world.getClass().getMethods()) {
+               if ("teleportShip".equals(m.getName()) && m.getParameterCount() == 2) {
+                  tp = m;
+                  break;
+               }
+            }
+            if (tp == null) return false;
+            kinTeleport = tp;
+            kinWorldClass = world.getClass();
+         }
+         Vec3 v = vel == null ? Vec3.ZERO : vel;
+         Object data = ctor.newInstance(new org.joml.Vector3d(pos.x, pos.y, pos.z), new org.joml.Quaterniond(rot),
+               new org.joml.Vector3d(v.x, v.y, v.z), new org.joml.Vector3d(), vsDimensionId(level), null);
+         tp.invoke(world, ship, data);
+         return true;
+      } catch (Throwable t) {
+         return false;
+      }
+   }
+
    /** VS's dimension id for this level (DimensionIdProvider, mixed into Level), or null when unavailable. */
    static String vsDimensionId(ServerLevel level) {
       if (level == null) return null;

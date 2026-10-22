@@ -1874,6 +1874,10 @@ public class VS2ReflectionHelper {
 
     public static Vec3 getShipVelocity(Object ship) {
         if (!isVS2Present() || m_getVelocity == null) return Vec3.ZERO;
+        if (ship != null && !KinematicShipVelocity.isEmpty()) {
+            Vec3 kinematic = KinematicShipVelocity.get(getShipId(ship)); // static + teleported: its computed flight
+            if (kinematic != null) return kinematic;
+        }
         try {
             Object vec = m_getVelocity.invoke(ship);
             double x = vecCoord(vec, "x");
@@ -1886,6 +1890,7 @@ public class VS2ReflectionHelper {
     /** 船体角速度（世界系，rad/s）；无 API 时 ZERO。 */
     public static Vec3 getShipOmega(Object ship) {
         if (!isVS2Present() || m_getOmega == null || ship == null) return Vec3.ZERO;
+        if (!KinematicShipVelocity.isEmpty() && KinematicShipVelocity.has(getShipId(ship))) return Vec3.ZERO;
         try {
             Object vec = m_getOmega.invoke(ship);
             double x = vecCoord(vec, "x");

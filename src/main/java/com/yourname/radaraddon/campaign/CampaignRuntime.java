@@ -36,7 +36,7 @@ public final class CampaignRuntime {
         CampaignCombat.tick(l,d);CampaignThreats.tick(l,d);boolean moved=false;
         for(CampaignUnit u:new ArrayList<>(d.units.values())){
             if(!u.alive()||!u.kind.mobile())continue;
-            if(u.live()){CampaignBodies.update(l,d,u);moved=true;continue;}
+            if(u.live()){if(u.shell)CampaignShell.tick(l,d,u);else CampaignBodies.update(l,d,u);moved=true;continue;}
             if(!u.representation.equals("VIRTUAL"))continue; // an interrupted transfer must reconcile before movement
             move(l,d,u);moved=true;
         }
@@ -57,7 +57,7 @@ public final class CampaignRuntime {
         // Moving units, live battles and node state changes persist; an idle campaign only persists its clock once a minute.
         if(moved||d.clock%1200==0||d.nodes.values().stream().anyMatch(n->n.battleStart>=0||n.inTransit!=null||n.placing))d.setDirty();
     }
-    @SubscribeEvent public static void unload(LevelEvent.Unload e){if(e.getLevel() instanceof ServerLevel l){CampaignIntel.clear(l);CampaignCombat.clear(l);CampaignEmcon.clear();java.util.Arrays.fill(COAST,null);java.util.Arrays.fill(SITE_MISSES,0);CampaignTerrain.clearCache();CampaignIntruders.clear();}}
+    @SubscribeEvent public static void unload(LevelEvent.Unload e){if(e.getLevel() instanceof ServerLevel l){CampaignIntel.clear(l);CampaignCombat.clear(l);com.yourname.radaraddon.vs2.KinematicShipVelocity.clear();CampaignEmcon.clear();java.util.Arrays.fill(COAST,null);java.util.Arrays.fill(SITE_MISSES,0);CampaignTerrain.clearCache();CampaignIntruders.clear();}}
     private static void initialize(ServerLevel l,CampaignSavedData d){
         // 单一敌对势力（用户 10-19）：四个地理战区同色，共 12 节点，每区 3 个。
         int[] colors={0xDE7164,0xDE7164,0xDE7164,0xDE7164};Random r=new Random(l.getSeed()^0x43414d504149474eL);
@@ -407,7 +407,8 @@ public final class CampaignRuntime {
         // A helicopter hunting a person opens no node battle: fighters/bombers sent as reinforcements could not engage them anyway.
         CampaignNode n=d.nodes.get(u.battleNode);if(n!=null&&!person)CampaignReinforcements.engage(n,d.clock,l.getSeed(),d.config);
     }
-    private static void move(ServerLevel l,CampaignSavedData d,CampaignUnit u){
+    /** Virtual mover; also flies live shells (CampaignShell.tick). */
+    static void move(ServerLevel l,CampaignSavedData d,CampaignUnit u){
         CampaignNode n=d.nodes.get(u.node);if(n==null)return;
         if(u.hostile!=null&&!u.task.equals("RAID")&&d.clock-u.lastSeen>d.config.ticks("lost_contact"))lostContact(u);
         if(u.fuel<=60)u.task="RETURN";
@@ -424,7 +425,8 @@ public final class CampaignRuntime {
         if(u.kind==CampaignKind.SHIP)target=new Vec3(target.x,u.pos.y,target.z);
         // 虚拟飞机不飞到玩家脸上（用户 10-19：刷在脸上而不是远处）：有目标的虚拟飞机在 standoff 圈上盘旋，等实体名额在远处刷出；
         // 原来一路飞到玩家头顶，名额一空就按"离玩家最近"把贴脸的那架刷出来。空袭直奔基地、返航不受影响。
-        if(u.kind!=CampaignKind.SHIP&&u.hostile!=null&&!u.task.equals("RAID")&&!u.task.equals("RETURN")){
+        // (a live shell already holds its slot: it flies straight in, CampaignShell keeps it outside shell_near when physics is full)
+        if(u.kind!=CampaignKind.SHIP&&!u.live()&&u.hostile!=null&&!u.task.equals("RAID")&&!u.task.equals("RETURN")){
             ServerPlayer foe=l.getServer().getPlayerList().getPlayer(u.hostile);
             if(foe!=null&&foe.serverLevel()==l){Vec3 pp=CampaignIntel.playerPos(foe);double hx=u.pos.x-pp.x,hz=u.pos.z-pp.z,hd=Math.hypot(hx,hz),standoff=standoff(d);
                 // Hold on the inbound axis, toward the unit's own base, not orbiting the player (user 10-22: "更像是刷出来的，不像是长途奔袭来的":
