@@ -1,0 +1,742 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>战役击杀提示</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@500;700&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Layout: one 16:9 "1080p screen" stage on top, controls under it, then the timing sheet. Single dark look by choice (HUD on a game screen). */
+:root {
+  color-scheme: dark;
+  --bg: #0f1216;
+  --panel: #171b21;
+  --line: #2a3038;
+  --fg: #e9e4dc;
+  --muted: #98a0aa;
+  --warn: #ff8a1f;
+  --warn-hot: #ffb15c;
+  --flame: #fff1c4;
+  --font-body: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); }
+.wrap { max-width: 1040px; margin: 0 auto; padding-block: 20px 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 16px; }
+header { display: grid; gap: 4px; }
+h1 { font-size: 20px; margin: 0; font-weight: 700; text-wrap: balance; }
+header p { margin: 0; color: var(--muted); font-size: 13px; max-width: 65ch; line-height: 1.6; }
+.stage { position: relative; width: 100%; max-width: 100%; aspect-ratio: 16 / 9; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; background: #1b222b; }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.group > span { color: var(--muted); font-size: 12px; margin-right: 2px; }
+button { font: 500 13px/1 var(--font-body); color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 3px; padding: 8px 11px; cursor: pointer; }
+button:hover { border-color: var(--warn); }
+button:focus-visible { outline: 2px solid var(--warn-hot); outline-offset: 2px; }
+button[aria-pressed="true"] { border-color: var(--warn); color: var(--warn-hot); background: #24190f; }
+button.kill { border-color: #4a3420; }
+.sheet { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 14px 16px; min-width: 0; }
+.card h2 { font-size: 12px; letter-spacing: .08em; color: var(--warn-hot); margin: 0 0 10px; font-weight: 700; }
+.card ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 13px; line-height: 1.6; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+td { padding: 5px 0; border-top: 1px solid var(--line); vertical-align: top; }
+td:first-child { font-family: var(--font-mono); color: var(--warn-hot); white-space: nowrap; padding-right: 12px; font-variant-numeric: tabular-nums; font-size: 12px; }
+.note { color: var(--muted); font-size: 12px; }
+@media (prefers-reduced-motion: reduce) { button { transition: none; } }
+</style>
+</head><body>
+
+<div class="wrap">
+  <header>
+    <h1>战役击杀提示</h1>
+    <p>沿用威胁警示的矢量画法和弹入节奏：识别框锁定 → 命中闪白 → 按单位类型各自毁伤 → 标题擦入 → 奖励计数。画面按 1080p、GUI 缩放 3 等比例绘制。这是预览，游戏里还没接。</p>
+  </header>
+
+  <div class="stage"><canvas id="stage" aria-label="击杀提示动画预览"></canvas></div>
+
+  <div class="controls">
+    <div class="group"><span>击杀</span>
+      <button class="kill" id="k-jet" data-k="jet">战斗机</button>
+      <button class="kill" id="k-bomber" data-k="bomber">轰炸机</button>
+      <button class="kill" id="k-heli" data-k="heli">武装直升机</button>
+      <button class="kill" id="k-ship" data-k="ship">舰船</button>
+      <button class="kill" id="k-bb" data-k="bb">战列舰</button>
+      <button class="kill" id="k-ground" data-k="ground">防空阵地</button>
+    </div>
+    <div class="group"><span>方式</span>
+      <button id="assist" aria-pressed="false">协助摧毁</button>
+      <button id="streak">8 秒内三连杀</button>
+    </div>
+    <div class="group"><span>演示</span>
+      <button id="auto" aria-pressed="true">自动循环</button>
+      <button id="slow" aria-pressed="false">慢放 ¼</button>
+    </div>
+    <div class="group"><span>配色</span>
+      <button id="pal-warn" aria-pressed="true">橙（同警示）</button>
+      <button id="pal-white" aria-pressed="false">白金</button>
+    </div>
+    <div class="group"><span>位置</span>
+      <button id="pos-low" aria-pressed="true">准星下方</button>
+      <button id="pos-high" aria-pressed="false">屏幕上方</button>
+    </div>
+  </div>
+
+  <div class="sheet">
+    <div class="card">
+      <h2>规则（拟定）</h2>
+      <ul>
+        <li>单位被击毁时，伤害份额最高的玩家看到“摧毁敌方单位”，其他造成过伤害的玩家看到“协助摧毁”。</li>
+        <li>奖励数字是该玩家实得的份额，与现有战果结算一致（战斗机 180 券 / 10 研发点，轰炸机 250 / 15，舰船 600 / 30，地面部件 80 / 5）。</li>
+        <li>8 秒内连续摧毁出现“双杀 / 三杀”角标；协助不计入连杀。</li>
+        <li>居中在准星下方，不压右侧威胁警示。新的在最上，旧的缩小下移，最多 4 条，每条 4.2 秒。</li>
+        <li>按 F1 隐藏界面时不画；聊天栏里那行“战役战果”消息保留。</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2>动画节拍（秒）</h2>
+      <table>
+        <tr><td>0 – 0.22</td><td>整体弹入，缩放 0.6 → 1.08 → 1，透明度闪一下（与警示相同曲线）</td></tr>
+        <tr><td>0 – 0.45</td><td>识别框合拢，扫描线自上而下，剪影分 20 级显现</td></tr>
+        <tr><td>0.50</td><td>命中点闪白，两道冲击环，火星四散（命中点随类型不同）</td></tr>
+        <tr><td>0.53 – 4.2</td><td>按类型毁伤，一直动到淡出：残骸持续下坠、旋转、往远处缩小，中途有二次爆炸</td></tr>
+        <tr><td>0.42 – 0.78</td><td>标题从左向右擦入，亮边扫过；下划线随后展开</td></tr>
+        <tr><td>0.95 – 1.50</td><td>奖励从 0 计数到实得值，结束时亮一下</td></tr>
+        <tr><td>3.75 – 4.20</td><td>淡出并上移 4 像素（警示是右移）</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="card">
+    <h2>毁伤方式（左右随机）</h2>
+    <table>
+      <tr><td>战斗机</td><td>导弹出现前就开始左右急摆、撒红外弹，前后撒 9 颗；导弹 0.4 秒才出现、1.15 秒命中，在机翼旁炸开；机身被冲击波推开，这侧机翼折断乱翻飘走；机身滚转越来越快，沿螺旋下坠，断口着火掉火星，约 2.2 秒落完（整条提示 3.6 秒，标题和奖励跟着命中时刻走）</td></tr>
+      <tr><td>轰炸机</td><td>命中前四台发动机各拖一道细尾迹、喷口闪动；导弹从侧面飞来在翼根旁炸开，机身猛烈抖动后一直余颤；四台发动机由近到远依次着火，起火的那台尾迹换成大火和浓烟；1.0 秒近侧外翼、1.6 秒尾段、2.2 秒远侧外翼、2.8 秒机头逐块解体，整机边掉边缩小</td></tr>
+      <tr><td>直升机</td><td>旋翼四片桨叶向外飞散，机身失去反扭越转越快并下坠</td></tr>
+      <tr><td>舰船</td><td>水花溅起，甲板和舰桥起火，船体倾斜沉入水线以下，烟柱上升</td></tr>
+      <tr><td>战列舰</td><td>反舰导弹贴海飞来命中二号炮塔起火；0.45 秒弹药库殉爆，火柱冲天，二号炮塔被掀上天翻滚落海；舰体在炮塔处断成两截，舰艏断口先沉、船头翘起，舰艉慢慢下沉、舰尾翘起，期间连续爆炸，最后三号炮塔弹药库再炸一次；海面燃油起火，浓烟柱</td></tr>
+      <tr><td>地面单位</td><td>导弹从斜上方俯冲命中发射箱：整箱殉爆冲起蘑菇火球，三根发射筒被掀飞翻滚，碎片落回；车体塌在爆掉的轮胎上，从车头到车尾烧起来，黑烟柱和零星小爆炸持续到最后</td></tr>
+    </table>
+  </div>
+  <p class="note">右侧中部的三角是现有威胁警示的静态示意，用来对比位置和颜色。</p>
+</div>
+
+<script>
+(() => {
+'use strict';
+const cv = document.getElementById('stage'), ctx = cv.getContext('2d');
+const FONT = '"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
+const GW = 640, GH = 360;           // GUI pixels of a 1080p screen at GUI scale 3
+let gs = 1, dpr = 1;
+
+/* ---------- ThreatCanvas port: SVG-like stack, glow strokes, 20 % fills ---------- */
+const K = { alpha: 1, ink: '#FFB15C', flame: '#FFF1C4', fillA: .2 };
+const AS = [];
+const push = () => { ctx.save(); AS.push([K.alpha, K.ink, K.fillA]); };
+const pop = () => { ctx.restore(); [K.alpha, K.ink, K.fillA] = AS.pop(); };
+const PC = new Map();
+const P = d => { let p = PC.get(d); if (!p) { p = new Path2D(d); PC.set(d, p); } return p; };
+const unit = () => { const m = ctx.getTransform(); return Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)); };
+function stroke(p, w, col, al) {
+  const a = al * K.alpha; if (a <= .01) return;
+  const min = 1 / unit(), px = Math.max(w, min);
+  ctx.strokeStyle = col; ctx.lineJoin = 'round'; ctx.lineCap = 'butt';
+  ctx.globalAlpha = Math.min(1, a * .22); ctx.lineWidth = Math.max(px * 3, min * 3); ctx.stroke(p);
+  ctx.globalAlpha = Math.min(1, a); ctx.lineWidth = px; ctx.stroke(p);
+}
+function fill(p, col, al) { const a = al * K.alpha; if (a <= .01) return; ctx.globalAlpha = Math.min(1, a); ctx.fillStyle = col; ctx.fill(p); }
+const sil = (d, al = 1) => { const p = P(d); fill(p, K.ink, K.fillA * al); stroke(p, .7, K.ink, al); };
+const dl = (d, al = .95) => stroke(P(d), .5, K.ink, al);
+function line(x1, y1, x2, y2, w, al, col) { const p = new Path2D(); p.moveTo(x1, y1); p.lineTo(x2, y2); stroke(p, w, col || K.ink, al); }
+function circ(cx, cy, r) { const p = new Path2D(); p.arc(cx, cy, Math.max(r, .01), 0, Math.PI * 2); p.closePath(); return p; }
+const ring = (cx, cy, r, w, al) => stroke(circ(cx, cy, r), w, K.ink, al);
+function rectSil(x, y, w, h, dark) { const p = new Path2D(); p.rect(x, y, w, h); fill(p, K.ink, dark ? .06 : K.fillA); stroke(p, .7, K.ink, 1); }
+const circleSil = (cx, cy, r) => { const p = circ(cx, cy, r); fill(p, K.ink, K.fillA); stroke(p, .7, K.ink, 1); };
+const dot = (cx, cy, r) => fill(circ(cx, cy, r), K.ink, 1);
+const hotDot = (cx, cy, r, al) => { if (r > 0) fill(circ(cx, cy, r), K.flame, al); };
+const seg = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));
+const ease = x => x < .5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
+const popScale = p => p < .55 ? .6 + .48 * p / .55 : 1.08 - .08 * (p - .55) / .45;
+const popAlpha = p => p < .55 ? p / .55 : p < .75 ? 1 - .45 * (p - .55) / .2 : .55 + .45 * (p - .75) / .25;
+
+/* ---------- silhouettes (48 x 30 icon units, same art as ThreatIcons) ---------- */
+const JET = 'M24 1.2 C24.9 3.4 25.3 6 25.4 8.6 L25.7 12.2 L28.4 13.6 L39.6 19.4 L39.6 21 L26.3 19.8 L26.1 22.8 L31.4 26.4 L31.4 27.8 L25.6 26.5 L24 28.4 L22.4 26.5 L16.6 27.8 L16.6 26.4 L21.9 22.8 L21.7 19.8 L8.4 21 L8.4 19.4 L19.6 13.6 L22.3 12.2 L22.6 8.6 C22.7 6 23.1 3.4 24 1.2 Z';
+const BOMBER = 'M24 .8 C24.7 2.4 25 4 25 6 L25.1 11.4 L45.4 21.6 L45.4 23.2 L25.1 18.4 L25 24.6 L30.4 27.8 L30.4 29 L24 28 L17.6 29 L17.6 27.8 L23 24.6 L22.9 18.4 L2.6 23.2 L2.6 21.6 L22.9 11.4 L23 6 C23 4 23.3 2.4 24 .8 Z';
+const HELI = 'M24 3.6 C26.3 3.6 27.3 6.2 27.3 9.2 L27.3 14.8 C27.3 17.4 25.9 18.9 24 18.9 C22.1 18.9 20.7 17.4 20.7 14.8 L20.7 9.2 C20.7 6.2 21.7 3.6 24 3.6 Z';
+const BRACKETS = 'M3 6 V2.6 H7 M41 2.6 H45 V6 M3 24 V27.4 H7 M41 27.4 H45 V24';
+const ICONS = {
+  jet() { sil(JET); dl('M24 4.4 C24.6 5.4 24.7 7 24 8.6 C23.3 7 23.4 5.4 24 4.4 Z M22.5 12.4 L22.2 19.6 M25.5 12.4 L25.8 19.6'); },
+  bomber() {
+    sil(BOMBER);
+    for (const [x, y] of [[30.6, 14.6], [36.6, 17.6], [15.8, 14.6], [9.8, 17.6]]) rectSil(x, y, 1.6, 4.2, false);
+  },
+  heli() {
+    ICONS.heliBody();
+    push(); ctx.translate(24, 11); ctx.rotate(Math.PI / 6);
+    for (let i = 0; i < 4; i++) { ctx.rotate(Math.PI / 2); line(0, 0, 13, 0, .8, .7); }
+    pop(); dot(24, 11, .9);
+  },
+  heliBody() {
+    rectSil(23.35, 18.4, 1.3, 8.8, false); rectSil(21, 24.4, 6, 1.1, false); rectSil(16.4, 11.4, 15.2, 1.8, false);
+    rectSil(16.2, 9.8, 1.3, 4.4, true); rectSil(30.5, 9.8, 1.3, 4.4, true);
+    sil(HELI); dl('M22.6 6.2 C23.4 5.4 24.6 5.4 25.4 6.2');
+  },
+  ship() {
+    sil('M2.4 18.8 H39.6 L45.6 16.6 L42 23.6 H5.4 Z');
+    sil('M12 18.8 V14.2 H27 V18.8 Z'); sil('M19.6 14.2 V10.4 H26 V14.2 Z');
+    sil('M13.4 14.2 V11 H16.4 V14.2 Z'); sil('M32 18.8 V17.2 H35.4 V18.8 Z');
+    dl('M23 10.4 V4.2 M20.8 6.4 H25.2 M28.4 18.8 V17.6 H31');
+    rectSil(21, 3, 4, 1.1, false);
+    line(35.4, 17.9, 39.6, 16.4, 1.15, 1);
+  },
+  bb(noB) {   // battleship, side view, bow to the right: A and B forward (B superfiring), Y aft
+    sil('M1 19.4 H40 L46.6 17.4 L44 23.4 H3.6 L1 21 Z');
+    sil('M17.6 19.4 V15.6 H29 V19.4 Z'); sil('M23.6 15.6 V10.6 H27.4 V15.6 Z'); sil('M24.2 10.6 V8.6 H26.8 V10.6 Z');
+    sil('M19.2 15.6 L19.8 11.8 H22.4 V15.6 Z');
+    dl('M25.5 8.6 V4.4 M23.9 5.8 H27.1 M14.6 19.4 V13.2 M13.2 14.6 H16 M3 21.2 H43');
+    rectSil(34.4, 18.2, 4.2, 1.2, false); line(38.6, 18.7, 42.6, 18.3, .7, 1);
+    rectSil(29.8, 17.4, 1.2, 2, true);
+    if (!noB) ICONS.bbTurretB();
+    rectSil(7.6, 18.2, 4.2, 1.2, false); line(7.6, 18.7, 3.4, 18.3, .7, 1);
+  },
+  bbTurretB() { rectSil(30, 16.2, 4.2, 1.3, false); line(34.2, 16.8, 38.6, 16.3, .7, 1); },
+  ground() { ICONS.groundChassis(); ICONS.groundLauncher(); },
+  groundChassis() {
+    sil('M5 21.2 H33.6 L35.4 19.6 H41.2 L42.6 21 V22.8 H5 Z');
+    rectSil(35.8, 16.4, 5, 3.2, false); dl('M36.8 17.4 H39.8 M36.8 18.5 H39.8');
+    for (const x of [10.6, 15.2, 34.4]) { circleSil(x, 25, 2); dot(x, 25, .55); }
+    line(21.6, 21.2, 17, 13.6, 1.15, 1);
+  },
+  groundLauncher(ang = 30) {
+    push(); ctx.translate(9.2, 20.4); ctx.rotate(-ang * Math.PI / 180);
+    rectSil(-.6, -.8, 21.4, .8, false);
+    for (let i = 0; i < 3; i++) rectSil(0, -(.8 + 6.9) + i * 2.3, 20, 2.3, false);
+    pop();
+  }
+};
+
+/* ---------- kill entries ---------- */
+const KINDS = {
+  jet: { name: '敌方战斗机', money: 180, rp: 10 },
+  bomber: { name: '敌方轰炸机', money: 250, rp: 15 },
+  heli: { name: '敌方武装直升机', money: 180, rp: 10 },
+  ship: { name: '敌方舰船', money: 600, rp: 30 },
+  bb: { name: '敌方战列舰', money: 600, rp: 30 },
+  ground: { name: '敌方防空阵地', money: 80, rp: 5 }
+};
+const PALS = {
+  warn: { title: '#FFB15C', hot: '#FFB15C', flame: '#FFF1C4', sub: '#FF8A1F', reward: '#FFF1C4', assist: '#FF8A1F' },
+  white: { title: '#FFFFFF', hot: '#F2EEE6', flame: '#FFFFFF', sub: '#C4CAD1', reward: '#FFD25C', assist: '#C4CAD1' }
+};
+const LIFE = 4.2, FADE = .45, HIT = .5, MAX = 4, STREAK_S = 8;
+const UNIT = 34 / 48, IW = 34, IH = 30 * UNIT, TX = IW + 7, ROW = 34, ROW_SMALL = 27;
+const STREAK_NAMES = ['', '', '双杀', '三杀', '四杀'];
+let entries = [], sim = 0, speed = 1, pal = 'warn', anchor = .585, lastKill = -99, streak = 0, assistMode = false;
+
+function spawn(k, assist) {
+  const kd = KINDS[k];
+  if (!assist) { streak = sim - lastKill <= STREAK_S ? streak + 1 : 1; lastKill = sim; }
+  const share = assist ? .4 : 1;
+  const e = {
+    k, assist, start: sim, end: sim + (FX[k].life || LIFE), hit: FX[k].hitT || HIT, y: null, sc: 1,
+    title: assist ? '协助摧毁' : '摧毁敌方单位', name: kd.name,
+    money: Math.round(kd.money * share), rp: Math.round(kd.rp * share),
+    streak: assist ? 0 : streak, seed: Math.random() * 6.28, side: Math.random() < .5 ? -1 : 1
+  };
+  entries.unshift(e);
+  entries.forEach((x, i) => { if (i >= MAX) x.end = Math.min(x.end, sim + FADE); });
+}
+
+function font(w, s) { return `${w} ${s}px ${FONT}`; }
+function shadowOf(hex) { const n = parseInt(hex.slice(1), 16); return `rgb(${(n >> 16 & 255) >> 2},${(n >> 8 & 255) >> 2},${(n & 255) >> 2})`; }
+function text(str, x, y, size, weight, col, al, glow) {
+  if (al <= .02) return;
+  ctx.font = font(weight, size); ctx.textBaseline = 'top'; ctx.globalAlpha = Math.min(1, al);
+  ctx.fillStyle = shadowOf(col); ctx.fillText(str, x + size / 9, y + size / 9);   // Minecraft drop shadow
+  if (glow > 0) { ctx.shadowColor = col; ctx.shadowBlur = 5 * gs * dpr * glow; }
+  ctx.fillStyle = col; ctx.fillText(str, x, y);
+  ctx.shadowBlur = 0;
+}
+const rewardText = (e, r) => `+${Math.round(e.money * r)} 券  +${Math.round(e.rp * r)} 研发点`;
+function layout(e) {
+  const ts = e.assist ? 10.5 : 12;
+  ctx.font = font(700, ts); const tw = ctx.measureText(e.title).width;
+  ctx.font = font(500, 7.5); const nw = ctx.measureText(e.name).width;
+  ctx.font = font(700, 7.5); const rw = ctx.measureText(rewardText(e, 1)).width;
+  let bw = 0, label = '';
+  if (e.streak > 1) { label = STREAK_NAMES[e.streak] || `${e.streak} 连杀`; ctx.font = font(700, 7); bw = ctx.measureText(label).width + 6; }
+  return { ts, tw, nw, rw, bw, label, gw: TX + Math.max(tw + (bw ? bw + 5 : 0), nw + 6 + rw) };
+}
+
+/* ---------- per-kind destruction (tt = seconds since the hit) ---------- */
+const D2R = Math.PI / 180, FULL = 'M-8 -8 H56 V40 H-8 Z';
+const clip = (d, rule) => ctx.clip(P(d), rule || 'nonzero');
+function rot(x, y, deg) { const r = deg * D2R, c = Math.cos(r), sn = Math.sin(r); return [x * c - y * sn, x * sn + y * c]; }
+function puff(x, y, ph, r, al) { if (ph > 0 && ph < 1) ring(x, y, .6 + r * ph, .45, al * Math.sin(Math.PI * ph)); }
+// smoke left behind a moving point: each puff stays where it was emitted
+function trail(tt, pos, n, r, al) {
+  for (let q = 0; q < n; q++) {
+    const ph = (tt * 1.3 + q / n) % 1, tau = tt - ph * .75;
+    if (tau < 0) continue;
+    const [x, y] = pos(tau);
+    puff(x, y - ph * 2.5, ph, r, al * seg(tt, 0, .2));
+  }
+}
+function column(tt, x, y, h, r, al) {
+  for (let q = 0; q < 5; q++) { const ph = (tt * .8 + q / 5) % 1; puff(x + ph * 3, y - ph * h, ph, r, al * seg(tt, 0, .3)); }
+}
+const flicker = (x, y, r, tt, al) => hotDot(x, y, r * (.75 + .25 * Math.sin(tt * 37 + x)), al * (.7 + .3 * Math.sin(tt * 23 + y)));
+function tongue(x, y, h, tt, al, ph = 0) {
+  const hh = h * (.7 + .3 * Math.sin(tt * 19 + x * 3 + ph)), p = new Path2D();
+  p.moveTo(x - 1.1, y); p.quadraticCurveTo(x - .4, y - hh * .6, x + .3 * Math.sin(tt * 11 + x + ph), y - hh);
+  p.quadraticCurveTo(x + .4, y - hh * .6, x + 1.1, y); p.closePath(); fill(p, K.flame, al);
+}
+function water(t) {
+  push(); ctx.setLineDash([1.8, 1.2]); ctx.lineDashOffset = -t * 5; line(0, 22.6, 48, 22.6, .5, .95);
+  ctx.setLineDash([1, 2.2]); ctx.lineDashOffset = -t * 3; line(3, 24.4, 45, 24.4, .5, .6); pop();
+}
+// flame streaming backwards (down the icon) from a burning point
+function backFlame(x, y, h, tt, al) { push(); ctx.translate(x, y); ctx.scale(1, -1); tongue(0, 0, h, tt, al, x * 3); pop(); }
+function chute(x, y, o, al) {   // crew parachute seen from above: canopy, four shroud lines, the jumper
+  if (o <= 0) return;
+  push(); K.alpha *= al; K.ink = K.flame; o *= 1.4; ring(x, y, 1.6 * o, .5, 1);
+  for (let k = 0; k < 4; k++) { const a = (45 + 90 * k) * D2R; line(x + Math.cos(a) * .4 * o, y + Math.sin(a) * .4 * o, x + Math.cos(a) * 1.6 * o, y + Math.sin(a) * 1.6 * o, .35, .8); }
+  dot(x, y, .45 * o); pop();
+}
+const BMR_ENG = [[31.4, 19], [37.4, 22], [16.6, 19], [10.6, 22]];
+// a running engine: a thin exhaust line streaming back and a pulsing nozzle
+function engineRun(x, y, t, i, al) {
+  line(x, y, x, y + 5.5 + .8 * Math.sin(t * 21 + i * 2), .4, .6 * al);
+  hotDot(x, y - .2, .5, al * (.45 + .55 * Math.abs(Math.sin(t * 9 + i))));
+}
+const out_ = x => 1 - (1 - x) * (1 - x);   // fast start, slow finish
+function pop2(tt, t0, x, y, r) {   // secondary explosion: flash, ring, three sparks upward
+  const v = seg(tt, t0, t0 + .35);
+  if (v <= 0 || v >= 1) return;
+  ring(x, y, .5 + r * v, .5, 1 - v); hotDot(x, y, 1.4 * (1 - v), 1 - v);
+  for (let k = 0; k < 3; k++) { const a = (-90 + (k - 1) * 40) * D2R; line(x + Math.cos(a) * 3 * v, y + Math.sin(a) * 3 * v, x + Math.cos(a) * 5 * v, y + Math.sin(a) * 5 * v, .45, 1 - v, K.flame); }
+}
+function splash(x0, n, gap, sp, hMax) {   // water thrown up and falling back
+  if (sp <= 0 || sp >= 1) return;
+  for (let j = 0; j < n; j++) {
+    const x = x0 + j * gap, h = hMax * Math.sin(Math.PI * sp) * (.6 + .4 * ((j * 7) % 3) / 2);
+    fill(circ(x + (j - (n - 1) / 2) * sp, 22.4 - h, .45), K.ink, 1 - sp);
+  }
+}
+const FX = {
+  /* before the hit the jet jinks and pumps flares; the missile bursts at the wing anyway: the blast shoves it
+     sideways, that wing snaps off and tumbles away, and the jet snap-rolls into an uneven spiral, nose hunting,
+     the stub burning and shedding sparks, falling and shrinking into the distance */
+  jet: {
+    hit: e => [e.side > 0 ? 33 : 15, 17],
+    incoming: e => [[e.side > 0 ? 54 : -6, 32], [e.side > 0 ? 33 : 15, 17]],
+    hitT: 1.15, incomingFrom: .4, life: 3.6,
+    pre(e, t) {   // evasive jink while the missile closes
+      const s = e.side, j = seg(t, .1, .3), x = 24 - s * 1.6 * Math.sin(t * 9) * j, a = -s * 14 * Math.sin(t * 9) * j;
+      const rl = 1 - .3 * Math.pow(Math.sin(t * 9), 2) * j, len = 2.2 + 1.6 * Math.abs(Math.sin(t * 41));
+      for (let i = 0; i < 9; i++) {   // flares popping out behind both wings until the hit
+        const f = seg(t, .15 + i * .1, .6 + i * .1), side = i % 2 ? 1 : -1;
+        if (f > 0 && f < 1) { const fx_ = 24 + side * (4 + f * 7), fy = 24 + f * 8 + f * f * 4; line(fx_ - side * 1.4, fy - 2.2, fx_, fy, .5, .6 * (1 - f), K.flame); hotDot(fx_, fy, 1.3 - .6 * f, 1 - f * .8); }
+      }
+      push(); ctx.translate(x, 15); ctx.rotate(a * D2R); ctx.scale(rl, 1); ctx.translate(-24, -15);
+      fill(P('M22.9 27.6 L24 ' + (28.4 + len) + ' L25.1 27.6 Z'), K.flame, 1);
+      ICONS.jet(); pop();
+    },
+    draw(e, tt) {
+      const s = e.side, root = [s > 0 ? 28.6 : 19.4, 14.4];
+      const wing = s > 0 ? 'M29 9 H48 V23.5 H29 Z' : 'M19 9 H0 V23.5 H19 Z';
+      const body = tau => {
+        const q = seg(tau, 0, 2.2), kick = out_(seg(tau, 0, .25)), sp = seg(tau, .15, .7);
+        const roll = (90 * tau + 300 * tau * tau) * D2R, c = Math.cos(roll);   // roll rate only ever increases
+        return {
+          x: 24 - s * 2.5 * kick - s * 3 * q + 3 * Math.sin(tau * 5) * sp,
+          y: 15 + 1.2 * kick + 10 * q * q + 1.2 * Math.sin(tau * 3.8) * sp,
+          a: s * (18 * kick + 25 * q) + 12 * Math.sin(tau * 5 + 1) * sp,
+          rx: (c < 0 ? -1 : 1) * Math.max(.14, Math.abs(c)), k: 1 - .5 * ease(q)
+        };
+      };
+      const at = (tau, pt) => { const p = body(tau), [x, y] = rot((pt[0] - 24) * p.k * p.rx, (pt[1] - 15) * p.k, p.a); return [p.x + x, p.y + y]; };
+      trail(tt, tau => at(tau, root), 8, 2.6, .45);
+      for (let i = 0; i < 4; i++) {   // sparks shed from the burning stub
+        const t0 = .2 + i * .45 + .1 * Math.sin(i * 3 + e.seed), m = tt - t0;
+        if (m <= 0 || m > .55) continue;
+        const [x, y] = at(t0, root), f = m / .55;
+        hotDot(x + Math.sin(i * 5) * 3 * f, y + 4 * f + 3 * f * f, .55 * (1 - f) + .1, 1 - f);
+      }
+      // the broken wing tumbles away on its own, irregularly
+      const u = seg(tt, 0, 2.2), wx = s > 0 ? 34 : 14, wy = 16.5, fl = Math.cos(tt * 9 + 2 * Math.sin(tt * 3));
+      push(); K.alpha *= 1 - .8 * u;
+      ctx.translate(wx + s * (3 + 13 * out_(u)) + 1.5 * Math.sin(tt * 5), wy + 3 * out_(u) + 12 * u * u);
+      ctx.rotate(s * (520 * u + 60 * Math.sin(tt * 5)) * D2R);
+      ctx.scale((fl < 0 ? -1 : 1) * Math.max(.2, Math.abs(fl)) * (1 - .45 * u), 1 - .45 * u); ctx.translate(-wx, -wy);
+      clip(wing); ICONS.jet(); flicker(root[0] + s * 1.2, root[1] + .6, .9, tt, 1 - seg(tt, .3, 1.2));
+      pop();
+      const p = body(tt);
+      push(); ctx.translate(p.x, p.y); ctx.rotate(p.a * D2R); ctx.scale(p.k * p.rx, p.k); ctx.translate(-24, -15);
+      push(); clip(FULL + ' ' + wing, 'evenodd'); ICONS.jet(); pop();
+      backFlame(root[0], root[1] + 1, 2.5 + 2 * seg(tt, 0, .4), tt, .9); flicker(root[0], root[1], 1.2, tt, 1);
+      fill(P('M22.9 27.6 L24 ' + (28.4 + 1.5 + Math.abs(Math.sin(tt * 37))) + ' L25.1 27.6 Z'), K.flame, 1 - seg(tt, 0, .8));   // engine winding down
+      pop();
+    }
+  },
+  /* missile from the side bursts by the wing root: all four engines catch fire one after another and smoke; the
+     bomber comes apart piece by piece (near outer wing, tail, far outer wing, nose) as it falls away */
+  bomber: {
+    hit: e => [e.side > 0 ? 34 : 14, 13],
+    incoming: e => [[e.side > 0 ? 56 : -8, 30], [e.side > 0 ? 34 : 14, 13]],
+    pre(e, t) { BMR_ENG.forEach(([x, y], i) => engineRun(x, y, t, i, 1)); ICONS.bomber(); },
+    draw(e, tt) {
+      const s = e.side, ENG = BMR_ENG;
+      const near = i => (i < 2) === (s > 0), delay = i => (near(i) ? 0 : .3) + (i % 2 ? .13 : 0);
+      const R = 'M35.5 10 H56 V27 H35.5 Z', L = 'M12.5 10 H-8 V27 H12.5 Z';
+      const PIECES = [   // clip, break time, centre, drift direction, engine carried
+        [s > 0 ? R : L, 1.0, s > 0 ? 41 : 7, 20, s, .3, s > 0 ? 1 : 3],
+        ['M12.5 23.5 H35.5 V40 H12.5 Z', 1.6, 24, 26, 0, 1, -1],
+        [s > 0 ? L : R, 2.2, s > 0 ? 7 : 41, 20, -s, .3, s > 0 ? 3 : 1],
+        ['M12.5 -8 H35.5 V5.5 H12.5 Z', 2.8, 24, 3, 0, -1, -1]
+      ];
+      const body = tau => {
+        const q = seg(tau, 0, 3.6), sh = .3 + .7 * (1 - seg(tau, 0, 1.4));
+        return { x: 24 - s * 3 * q + Math.sin(tau * 47) * .7 * sh, y: 15 + 9 * q * q + Math.cos(tau * 39) * .5 * sh, a: -s * 22 * ease(q) + 6 * Math.sin(tau * 13) * sh, k: 1 - .35 * q };
+      };
+      const at = (tau, pt) => { const p = body(tau), [x, y] = rot((pt[0] - 24) * p.k, (pt[1] - 15) * p.k, p.a); return [p.x + x, p.y + y]; };
+      const gone = i => { const pc = PIECES.find(pc => pc[6] === i); return pc && tt > pc[1] ? pc[1] : 99; };
+      ENG.forEach((en, i) => { const d = delay(i); if (tt > d) trail(tt - d, tau => at(tau + d, en), 6, 3.8, .6 * (1 - seg(tt, gone(i), gone(i) + .5))); });
+      const p = body(tt);
+      push(); ctx.translate(p.x, p.y); ctx.rotate(p.a * D2R); ctx.scale(p.k, p.k); ctx.translate(-24, -15);
+      const holes = PIECES.filter(pc => tt > pc[1]).map(pc => pc[0]).join(' ');
+      push(); if (holes) clip(FULL + ' ' + holes, 'evenodd'); ICONS.bomber(); pop();
+      const burn = (i, al) => { const d = delay(i), f = seg(tt, d, d + .15); if (f <= 0) return; backFlame(ENG[i][0], ENG[i][1] + .4, 3.6 + 3.4 * seg(tt, d, d + .5), tt, .95 * f * al); backFlame(ENG[i][0] + .9, ENG[i][1] + .2, 2.4 + 2 * seg(tt, d, d + .5), tt + .3, .7 * f * al); flicker(ENG[i][0], ENG[i][1] - .3, 1.7, tt, f * al); };
+      ENG.forEach((en, i) => { if (tt <= gone(i)) burn(i, 1); if (tt < delay(i) + .15) engineRun(en[0], en[1], tt + e.hit, i, 1 - seg(tt, delay(i), delay(i) + .15)); });
+      for (const [c, t0, cx, cy, dx, dy, eng] of PIECES) {
+        if (tt <= t0) continue;
+        const u = seg(tt, t0, 3.8);
+        push(); K.alpha *= 1 - .75 * u;
+        ctx.translate(cx + dx * 7 * out_(u), cy + dy * 3 * out_(u) + 4 * out_(u) + 10 * u * u);
+        ctx.rotate((dx || (dy > 0 ? s : -s)) * 300 * u * D2R); ctx.scale(1 - .3 * u, 1 - .3 * u); ctx.translate(-cx, -cy);
+        clip(c); ICONS.bomber(); if (eng >= 0) burn(eng, 1 - u);
+        pop();
+        pop2(tt, t0, cx, cy, 4);
+      }
+      pop();
+    }
+  },
+  /* the rotor head lets go: four blades fly outward, the airframe spins up and drops trailing smoke */
+  heli: {
+    hit: () => [24, 11],
+    draw(e, tt) {
+      const s = e.side, b = seg(tt, 0, 2.4);
+      for (let i = 0; i < 4; i++) {
+        const a = (30 + 90 * (i + 1) + 160 * out_(b)) * D2R, d = 6.5 + 19 * out_(b) * (.75 + .25 * (i % 2));
+        push(); K.alpha *= 1 - b;
+        ctx.translate(24 + Math.cos(a) * d, 11 + Math.sin(a) * d + 4 * b * b); ctx.rotate(a + (i % 2 ? 1 : -1) * 14 * b);
+        line(-6.5, 0, 6.5, 0, .8, .7); pop();
+      }
+      const body = tau => { const g = seg(tau, 0, 3.6); return { y: 10 * g * g, a: s * (150 * g + 1000 * g * g), k: 1 - .3 * g }; };
+      trail(tt, tau => [24, 12 + body(tau).y], 5, 2.4, .45);
+      const p = body(tt);
+      push(); ctx.translate(24, 13 + p.y); ctx.rotate(p.a * D2R); ctx.scale(p.k, p.k); ctx.translate(-24, -13);
+      ICONS.heliBody(); dot(24, 11, .9); flicker(24, 13.5, 1.2, tt, 1);
+      pop2(tt, 1.6, 30.5, 12, 3);   // stub-wing rockets cook off
+      pop();
+    }
+  },
+  /* side view: fire on deck and amidships, the hull lists and settles below the waterline under a smoke column */
+  ship: {
+    hit: () => [27, 16.5],
+    draw(e, tt) {
+      const s = e.side, u = seg(tt, .2, 3.6);
+      column(tt, 26, 14, 14, 3.4, .45);
+      push(); clip('M-8 -20 H56 V22.4 H-8 Z');
+      push(); ctx.translate(24, 20 + 2 * out_(u) + 9 * u * u); ctx.rotate(s * 14 * out_(u) * D2R); ctx.translate(-24, -20);
+      ICONS.ship(); tongue(21, 14.2, 3.4, tt, .9); tongue(28.5, 18.8, 2.8, tt, .85); tongue(14.6, 11, 2.2 * seg(tt, .4, .7), tt, .8);
+      pop2(tt, 1.5, 15, 12, 4); pop2(tt, 2.6, 31, 16, 3.5);   // magazine, then the after mount
+      pop(); pop();
+      water(tt + HIT);
+      const sp = seg(tt, 0, .7);
+      if (sp < 1) for (let j = 0; j < 6; j++) {
+        const x = 21 + j * 2.2, h = 6 * Math.sin(Math.PI * sp) * (.6 + .4 * ((j * 7) % 3) / 2);
+        fill(circ(x + (j - 2.5) * sp, 22.4 - h, .45), K.ink, 1 - sp);
+      }
+    }
+  },
+  /* battleship: a sea-skimmer hits B turret and starts a fire; the forward magazine goes up in a towering fireball,
+     B turret is thrown into the air and splashes down, the hull breaks at the barbette: the bow plunges broken end
+     first with its stem rising, the stern settles more slowly with its fires and a last blast from Y magazine */
+  bb: {
+    hit: () => [32, 16.8],
+    incoming: e => [[e.side > 0 ? 58 : -10, 21.4], [32, 16.8]],
+    hitT: .9, incomingFrom: .2,
+    pre(e, t) { water(t); ICONS.bb(false); },
+    draw(e, tt) {
+      const s = e.side, DET = .45, u1 = seg(tt, DET, 2.7), u2 = seg(tt, DET + .1, 3.7), gone = tt > DET;
+      column(tt, 30, 13, 18, 5, .55);
+      push(); clip('M-8 -30 H56 V22.4 H-8 Z');
+      push(); ctx.translate(30, 22 + 2 * out_(u2) + 7 * u2 * u2); ctx.rotate(18 * out_(u2) * D2R); ctx.translate(-30, -22);
+      clip('M-8 -30 H30 V40 H-8 Z'); ICONS.bb(gone);
+      tongue(21, 15.6, 3.2 * seg(tt, DET, DET + .3), tt, .9); tongue(25.5, 10.6, 2.4 * seg(tt, DET + .2, DET + .6), tt, .85); tongue(13, 19.4, 2.6 * seg(tt, 1.1, 1.5), tt, .85);
+      pop2(tt, 1.5, 21, 14, 4); pop2(tt, 2.3, 9.7, 17, 5.5);
+      pop();
+      push(); ctx.translate(30, 22 + 3 * out_(u1) + 9 * u1 * u1); ctx.rotate(-30 * out_(u1) * D2R); ctx.translate(-30, -22);
+      clip('M30 -30 H60 V40 H30 Z'); ICONS.bb(gone);
+      tongue(36.5, 18.2, 2.6 * seg(tt, DET, DET + .3), tt, .85);
+      pop();
+      pop();
+      if (tt < DET + .08) { tongue(32, 16.2, 2 + 4 * seg(tt, 0, DET), tt, .95); flicker(32, 16, 1.2, tt, 1); }
+      // magazine detonation: white flash, shock rings, a fireball climbing on a burning stem
+      const v = seg(tt, DET, DET + .3);
+      if (v > 0 && v < 1) { hotDot(31, 16, 10 * (1 - v) + 1, 1 - v); ring(31, 16, 4 + 26 * v, 1, 1 - v); ring(31, 16, 2 + 15 * v, .5, .7 * (1 - v)); }
+      const f = seg(tt, DET, DET + 1.5);
+      if (f > 0 && f < 1) {
+        const fy = 14 - 13 * out_(f), fr = 2.5 + 6 * out_(f);
+        line(31, 19, 31, fy + fr * .8, .8 + 1.8 * (1 - f), .8 * (1 - f), K.flame);
+        hotDot(31, fy, fr, .9 * (1 - f)); ring(31, fy, fr + .7, .8, 1 - f); ring(31, fy, fr * 1.7, .45, .5 * (1 - f));
+      }
+      // B turret thrown up, tumbling, splashing down
+      const m = tt - DET, tx = 32.1 - s * 6 * m, ty = 16.8 - 20 * m + 18 * m * m;
+      if (m > 0 && ty < 22.4) { push(); ctx.translate(tx, ty); ctx.rotate(-s * 420 * m * D2R); rectSil(-2.1, -.65, 4.2, 1.3, false); line(2.1, 0, 6.5, -.5, .7, 1); pop(); }
+      const land = 1.33;
+      splash(32.1 - s * 6 * land - 2.5, 4, 1.6, seg(tt, DET + land, DET + land + .6), 5);
+      splash(27, 6, 1.6, seg(tt, DET, DET + .8), 7);
+      water(tt + e.hit);
+      if (tt > 1.2) for (const x of [25.5, 29, 32.5]) tongue(x, 22.4, 1.8 * seg(tt, 1.2, 1.6), tt, .7);   // oil burning on the water
+    }
+  },
+  /* side view: a missile dives in from above onto the launcher; the whole launcher box goes up in a rising
+     fireball, the three canisters are thrown up tumbling, debris rains down, and the chassis sags onto blown tyres
+     and burns under a black smoke column */
+  ground: {
+    hit: () => [17, 12],
+    incoming: e => [[e.side > 0 ? 50 : -4, -14], [17, 12]],
+    draw(e, tt) {
+      const s = e.side, sag = out_(seg(tt, .1, .6));
+      column(tt, 19, 12, 16, 4.2, .5);
+      push(); ctx.translate(24, 25 + 1.2 * sag); ctx.rotate(-s * 4 * sag * D2R); ctx.translate(-24, -25);
+      ICONS.groundChassis();
+      for (const [x, h, d] of [[9, 3.4, .2], [14, 5, .1], [19.5, 6, 0], [25.5, 4.2, .25], [31, 3, .5], [38, 3.2, 1.1]]) tongue(x, 21.2, h * seg(tt, d, d + .4), tt, .92);
+      pop();
+      // canisters thrown out of the launcher, tumbling, fading as they fall away
+      for (let i = 0; i < 3; i++) {
+        const lx = 10, ly = -7.7 + i * 2.3 + 1.15, r = -30 * D2R;
+        const cx = 9.2 + lx * Math.cos(r) - ly * Math.sin(r), cy = 20.4 + lx * Math.sin(r) + ly * Math.cos(r);
+        const vx = s * (4 + 5 * i) * (i === 1 ? -1 : 1), vy = -(15 + 5 * i), x = cx + vx * tt, y = cy + vy * tt + 13 * tt * tt;
+        push(); K.alpha *= 1 - seg(tt, .9 + .2 * i, 1.9 + .2 * i);
+        ctx.translate(x, y); ctx.rotate(-30 * D2R + s * (i === 1 ? -1 : 1) * (240 + 120 * i) * tt * D2R); ctx.scale(.9, .9);
+        rectSil(-10, -1.15, 20, 2.3, false); flicker(-9.5, 0, .8, tt + i, 1);
+        pop();
+      }
+      // rising fireball on a burning stem, turning into the smoke column
+      const f = seg(tt, 0, 1.4);
+      if (f < 1) {
+        const fy = 14 - 11 * out_(f), fr = 2 + 5 * out_(f);
+        line(18, 20, 18, fy + fr * .8, .6 + 1.4 * (1 - f), .8 * (1 - f), K.flame);
+        hotDot(18, fy, fr, .9 * (1 - f)); ring(18, fy, fr + .6, .7, 1 - f); ring(18, fy, fr * 1.8, .4, .5 * (1 - f));
+      }
+      // debris raining back down
+      for (let i = 0; i < 9; i++) {
+        const t0 = .1 + .05 * i, m = tt - t0;
+        if (m <= 0 || m > 1.6) continue;
+        const vx = Math.sin(i * 2.3 + e.seed) * 9, vy = -(10 + 6 * ((i * 5) % 3));
+        dot(18 + vx * m, 13 + vy * m + 14 * m * m, .45 * (1 - seg(m, 1.1, 1.6)));
+      }
+      for (const [t0, x, y] of [[1.4, 27, 18], [2.0, 12, 19], [2.6, 33, 18], [3.2, 20, 18]]) pop2(tt, t0, x, y, 3.5);
+    }
+  }
+};
+
+function drawIcon(e, t, P_) {
+  const H = e.hit;
+  const ink = e.assist ? P_.assist : P_.hot;
+  K.ink = ink; K.flame = P_.flame; K.fillA = .2;
+  const big = e.assist ? .7 : 1;
+  // lock brackets close in, snap tight on the hit, then dim with the wreck
+  const k = seg(t, 0, .3), snap = Math.sin(Math.PI * seg(t, H, H + .2)) * .1;
+  const s = 1.45 - .45 * (1 - Math.pow(1 - k, 3)) - snap;
+  push(); K.alpha *= k * (1 - .45 * seg(t, H + .5, H + 1.1));
+  if (t >= H && t < H + .16) K.ink = P_.flame;
+  ctx.translate(24, 15); ctx.scale(s, s); ctx.translate(-24, -15); dl(BRACKETS, 1);
+  pop();
+  const scn = seg(t, .08, .45);
+  if (scn > 0 && scn < 1) line(2, 2 + 26 * scn, 46, 2 + 26 * scn, .6, scn < .92 ? 1 : (1 - scn) / .08);
+  // silhouette revealed top-down, flashes on the hit, then each kind dies its own way
+  const flash = t >= H && t < H + .16, brk = H + .03, fx = FX[e.k];
+  if (fx.incoming) {   // the missile coming in from the side / from above
+    const [[x0, y0], [x1, y1]] = fx.incoming(e), u = seg(t, FX[e.k].incomingFrom || .15, H);
+    if (u > 0 && u < 1) {
+      const a = Math.atan2(y1 - y0, x1 - x0), x = x0 + (x1 - x0) * u, y = y0 + (y1 - y0) * u, ca = Math.cos(a), sa = Math.sin(a);
+      for (let k = 1; k <= 6; k++) { const uk = u - k * .07; if (uk < 0) break; puff(x0 + (x1 - x0) * uk, y0 + (y1 - y0) * uk, Math.min(.95, k * .15), 1.2, .5); }
+      line(x - ca * 3.4, y - sa * 3.4, x, y, .9, 1);
+      hotDot(x - ca * 3.9, y - sa * 3.9, .8, 1);
+    }
+  }
+  if (t < brk) {
+    const rv = Math.floor(seg(t, .08, .45) * 20) / 20;
+    if (rv > 0) {
+      push(); ctx.beginPath(); ctx.rect(-8, -8, 64, 8 + 30 * rv + (rv >= 1 ? 8 : 0)); ctx.clip();
+      if (flash) { K.ink = P_.flame; K.fillA = .6; }
+      if (e.k === 'ship') water(t);
+      if (fx.pre) fx.pre(e, t); else ICONS[e.k](); pop();
+    }
+  } else {
+    push(); K.alpha *= 1 - .4 * seg(t - brk, .6, 3.2);
+    if (flash) { K.ink = P_.flame; K.fillA = .6; }
+    fx.draw(e, t - brk);
+    pop();
+  }
+  // hit flash core, two shock rings and sparks at the point that was hit
+  const [hx, hy] = fx.hit(e);
+  const f = seg(t, H, H + .18);
+  if (f > 0 && f < 1) hotDot(hx, hy, 6 * big * (1 - f) + 1, (1 - f) * .85);
+  const r1 = seg(t, H, H + .55), r2 = seg(t, H + .08, H + .7);
+  if (r1 > 0 && r1 < 1) ring(hx, hy, (3 + 16 * r1) * big, .8, 1 - r1);
+  if (r2 > 0 && r2 < 1) ring(hx, hy, (2 + 10 * r2) * big, .4, .7 * (1 - r2));
+  const n = e.assist ? 5 : 8;
+  for (let i = 0; i < n; i++) {
+    const s2 = seg(t, H, H + .45 + .1 * (i % 3));
+    if (s2 <= 0 || s2 >= 1) continue;
+    const a = i * Math.PI * 2 / n + .35 * Math.sin(i * 7 + e.seed), d = (8 + 6 * (i % 2)) * big * (1 - (1 - s2) * (1 - s2));
+    const x = hx + Math.cos(a) * d, y = hy + Math.sin(a) * d * .8 + 6 * s2 * s2;
+    const pd = d * .8, px = hx + Math.cos(a) * pd, py = hy + Math.sin(a) * pd * .8 + 6 * s2 * s2 * .8;
+    line(px, py, x, y, .45, .55 * (1 - s2), P_.flame);
+    hotDot(x, y, .9 * (1 - s2) + .2, 1 - s2);
+  }
+}
+
+function drawTexts(e, t, L, alpha, P_) {
+  const base = e.assist ? P_.assist : P_.hot, titleCol = e.assist ? P_.assist : P_.title;
+  // title wipes in left to right behind a bright edge
+  const w = seg(t, .42, .78), we = ease(w), ta = alpha * popAlpha(seg(t, .42, .6));
+  if (w > 0) {
+    push(); ctx.beginPath(); ctx.rect(TX - 2, -3, L.tw * we + 3, L.ts + 6); ctx.clip();
+    text(e.title, TX, 0, L.ts, 700, titleCol, ta, 0); pop();
+    if (w < 1) { push(); K.alpha = alpha; line(TX + L.tw * we, -1, TX + L.tw * we, L.ts + 1, .8, 1, P_.flame); pop(); }
+  }
+  // underline
+  const u = ease(seg(t, .6, .95));
+  if (u > 0) { ctx.globalAlpha = alpha * .55; ctx.fillStyle = base; ctx.fillRect(TX, L.ts + 2.2, (L.gw - TX) * u, .5); ctx.fillRect(TX, L.ts + 1.4, 3 * u, 1.3); }
+  // streak badge
+  if (L.bw) {
+    const p = seg(t, .85, 1.05);
+    if (p > 0) {
+      const ps = popScale(p), bx = TX + L.tw + 5, by = 1.2, bh = L.ts - 1.8, cx = bx + L.bw / 2, cy = by + bh / 2;
+      push(); ctx.translate(cx, cy); ctx.scale(ps, ps); ctx.translate(-cx, -cy);
+      K.alpha = alpha * popAlpha(p); K.ink = base; K.fillA = .22;
+      const r = new Path2D(); r.rect(bx, by, L.bw, bh); fill(r, base, .22); stroke(r, .6, base, 1);
+      text(L.label, bx + 3, by + (bh - 7) / 2 - .4, 7, 700, P_.flame, K.alpha, 0);
+      pop();
+    }
+  }
+  // unit name, then the reward counting up
+  const a2 = seg(t, .75, .95);
+  if (a2 > 0) {
+    const x = TX - 4 * (1 - ease(a2)), y = L.ts + 4.6;
+    text(e.name, x, y, 7.5, 500, P_.sub, alpha * a2, 0);
+    const r = ease(seg(t, .95, 1.5));
+    if (r > 0) {
+      const glow = t > 1.5 ? 1 - seg(t, 1.5, 1.95) : 0;
+      text(rewardText(e, r), x + L.nw + 6, y, 7.5, 700, P_.reward, alpha * seg(t, .95, 1.1), glow);
+    }
+  }
+}
+
+function drawEntry(e, cx) {
+  const t = sim - e.start, life = e.end - e.start;
+  const inn = seg(t, 0, .22), pp = popScale(inn);
+  const out = seg(t, life - FADE, life);
+  const alpha = popAlpha(inn) * (1 - out);
+  if (alpha <= .02) return;
+  const P_ = PALS[pal], L = layout(e);
+  push();
+  ctx.translate(cx - L.gw * e.sc / 2, e.y - out * 4); ctx.scale(e.sc, e.sc);
+  push(); K.alpha = alpha;
+  ctx.translate(IW / 2, IH / 2); ctx.scale(pp, pp); ctx.translate(-IW / 2, -IH / 2); ctx.scale(UNIT, UNIT);
+  drawIcon(e, t, P_);
+  pop();
+  drawTexts(e, t - (e.hit - HIT), L, alpha, P_);
+  pop();
+}
+
+/* ---------- backdrop: sky, sea, crosshair, hotbar, a parked threat alert ---------- */
+function backdrop() {
+  const g = ctx.createLinearGradient(0, 0, 0, GH);
+  g.addColorStop(0, '#273242'); g.addColorStop(.52, '#6c7a88'); g.addColorStop(.53, '#2c3b47'); g.addColorStop(1, '#16212a');
+  ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.fillRect(0, 0, GW, GH);
+  ctx.fillStyle = 'rgba(255,255,255,.05)';
+  for (let i = 0; i < 18; i++) { const y = GH * .55 + i * i * .55; ctx.fillRect(0, y, GW, .5); }
+  // crosshair
+  ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(GW / 2 - 4.5, GH / 2 - .5, 9, 1); ctx.fillRect(GW / 2 - .5, GH / 2 - 4.5, 1, 9);
+  // hotbar
+  const hw = 182, hx = GW / 2 - hw / 2, hy = GH - 23;
+  ctx.fillStyle = 'rgba(20,20,20,.55)'; ctx.fillRect(hx, hy, hw, 22);
+  ctx.strokeStyle = 'rgba(150,150,150,.6)'; ctx.lineWidth = 1;
+  for (let i = 0; i < 9; i++) ctx.strokeRect(hx + 1 + i * 20 + .5, hy + 1.5, 19, 19);
+  ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.strokeRect(hx + .5, hy + .5, 21, 21);
+  // existing threat alert (armed state), middle right
+  const icx = GW - GW * .06, iy = GH / 2 - 14.5, ix = icx - 13;
+  push(); ctx.translate(ix, iy); ctx.scale(26 / 48, 26 / 48); K.alpha = 1; K.ink = '#FF8A1F';
+  const tri = new Path2D('M24 2 L39 28 L9 28 Z'); fill(tri, '#FF8A1F', .14); stroke(tri, 2.2, '#FF8A1F', 1);
+  K.ink = '#FFB15C'; const bar = new Path2D(); bar.rect(22.4, 10, 3.2, 10); bar.rect(22.4, 22, 3.2, 3.2); fill(bar, '#FFB15C', 1);
+  pop();
+  text('FTR', icx - 6, iy + 19.5, 7.2, 700, '#FFB15C', 1, 0);
+}
+
+/* ---------- loop ---------- */
+function resize() {
+  const r = cv.getBoundingClientRect();
+  dpr = Math.min(window.devicePixelRatio || 1, 3);
+  cv.width = Math.max(1, Math.round(r.width * dpr)); cv.height = Math.max(1, Math.round(r.height * dpr));
+  gs = r.width / GW;
+}
+new ResizeObserver(resize).observe(cv); resize();
+
+const SCRIPT = [[.6, 'jet', false], [2.1, 'heli', true], [3.3, 'bomber', false], [4.5, 'jet', false], [7.5, 'bb', false], [10, 'ship', false], [14.5, 'ground', false], [15.6, 'jet', true]];
+const LOOP = 20;
+let auto = true, autoBase = 0, autoIdx = 0;
+function runAuto() {
+  if (!auto) return;
+  while (autoIdx < SCRIPT.length && sim - autoBase >= SCRIPT[autoIdx][0]) { const [, k, a] = SCRIPT[autoIdx++]; spawn(k, a); }
+  if (sim - autoBase >= LOOP) { autoBase = sim; autoIdx = 0; }
+}
+
+let last = performance.now();
+const queued = [];
+function frame(now) {
+  const dt = Math.min(.1, (now - last) / 1000); last = now;
+  sim += dt * speed;
+  runAuto();
+  for (let i = queued.length - 1; i >= 0; i--) if (sim >= queued[i][0]) { spawn(queued[i][1], false); queued.splice(i, 1); }
+  entries = entries.filter(e => sim < e.end);
+  ctx.setTransform(gs * dpr, 0, 0, gs * dpr, 0, 0);
+  backdrop();
+  // stack: newest on top at the anchor, older ones shrink and slide down
+  let y = GH * anchor;
+  const k = Math.min(1, dt * speed * 12);
+  entries.forEach((e, i) => {
+    const sc = i === 0 ? 1 : .8;
+    if (e.y === null) { e.y = y; e.sc = sc; }
+    e.y += (y - e.y) * k; e.sc += (sc - e.sc) * k;
+    y += i === 0 ? ROW : ROW_SMALL;
+  });
+  for (let i = entries.length - 1; i >= 0; i--) drawEntry(entries[i], GW / 2);
+  ctx.globalAlpha = 1;
+  requestAnimationFrame(frame);
+}
+
+/* ---------- controls ---------- */
+const $ = id => document.getElementById(id);
+const press = (el, on) => el.setAttribute('aria-pressed', on ? 'true' : 'false');
+document.querySelectorAll('button[data-k]').forEach(b => b.addEventListener('click', () => spawn(b.dataset.k, assistMode)));
+$('assist').addEventListener('click', e => { assistMode = !assistMode; press(e.currentTarget, assistMode); });
+$('streak').addEventListener('click', () => { for (let i = 0; i < 3; i++) queued.push([sim + i * .9, 'jet']); });
+$('auto').addEventListener('click', e => { auto = !auto; press(e.currentTarget, auto); autoBase = sim; autoIdx = 0; });
+$('slow').addEventListener('click', e => { speed = speed === 1 ? .25 : 1; press(e.currentTarget, speed !== 1); });
+$('pal-warn').addEventListener('click', () => { pal = 'warn'; press($('pal-warn'), true); press($('pal-white'), false); });
+$('pal-white').addEventListener('click', () => { pal = 'white'; press($('pal-white'), true); press($('pal-warn'), false); });
+$('pos-low').addEventListener('click', () => { anchor = .585; press($('pos-low'), true); press($('pos-high'), false); entries.forEach(e => e.y = null); });
+$('pos-high').addEventListener('click', () => { anchor = .17; press($('pos-high'), true); press($('pos-low'), false); entries.forEach(e => e.y = null); });
+
+if (matchMedia('(prefers-reduced-motion: reduce)').matches) { auto = false; press($('auto'), false); spawn('jet', false); }
+(document.fonts ? document.fonts.ready : Promise.resolve()).then(() => requestAnimationFrame(t => { last = t; frame(t); }));
+})();
+</script>
+
+</body></html>

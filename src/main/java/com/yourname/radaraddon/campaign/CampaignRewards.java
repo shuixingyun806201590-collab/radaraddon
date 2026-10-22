@@ -9,14 +9,17 @@ import java.util.*;
 
 public final class CampaignRewards {
     private CampaignRewards(){}
-    public static void destroyed(CampaignSavedData d,CampaignUnit u){
+    /** Settles the kill once; every online contributor gets a kill notice (largest damage share = the kill, the rest assists). */
+    public static void destroyed(ServerLevel l,CampaignSavedData d,CampaignUnit u){
         if(u.settled)return;u.settled=true;u.destroyed=true;u.hp=0;u.radiating=false;u.pending=new CompoundTag();
         for(var known:d.intel.entrySet()){CompoundTag c=known.getValue().get(u.contact);if(c!=null&&(d.clock-c.getLong("seen")<=60||u.damage.containsKey(known.getKey()))){c.putBoolean("destroyed",true);c.putLong("seen",d.clock);}}
         double total=u.damage.values().stream().mapToDouble(Double::doubleValue).sum();if(total<=0){d.setDirty();return;}
         String key=u.kind.rewardKey();int money=(int)d.config.get(key+"_cheques"),rp=(int)d.config.get(key+"_rp"),remainingMoney=money,remainingRp=rp;
         List<Map.Entry<UUID,Double>> shares=new ArrayList<>(u.damage.entrySet());shares.sort(Map.Entry.comparingByKey());
+        int top=0;for(int i=1;i<shares.size();i++)if(shares.get(i).getValue()>shares.get(top).getValue())top=i;
         for(int i=0;i<shares.size();i++){var s=shares.get(i);boolean last=i==shares.size()-1;int m=last?remainingMoney:(int)Math.floor(money*s.getValue()/total),r=last?remainingRp:(int)Math.floor(rp*s.getValue()/total);remainingMoney-=m;remainingRp-=r;
             UUID id=UUID.nameUUIDFromBytes((u.id+":"+s.getKey()).getBytes(java.nio.charset.StandardCharsets.UTF_8));CompoundTag w=new CompoundTag();w.putUUID("player",s.getKey());w.putInt("money",m);w.putInt("rp",r);w.putBoolean("paid",false);d.rewards.putIfAbsent(id,w);
+            ServerPlayer killer=l==null?null:l.getServer().getPlayerList().getPlayer(s.getKey());if(killer!=null)CampaignNetwork.sendKill(killer,new CampaignKillPacket((byte)u.kind.ordinal(),CampaignKillPacket.visual(u),i!=top,m,r));
         }d.setDirty();
     }
     private static boolean room(ServerPlayer p,int points){

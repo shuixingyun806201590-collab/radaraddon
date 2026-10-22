@@ -1,0 +1,148 @@
+"""Campaign kill notice: run the real ThreatCanvas clip + KillFx animations + CampaignKillHud against render stubs, plus wiring guards."""
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+SRC = ROOT / "src/main/java/com/yourname/radaraddon/campaign"
+FAILS = []
+
+
+def check(ok, why):
+    print(("PASS " if ok else "FAIL ") + why)
+    if not ok:
+        FAILS.append(why)
+
+
+STUBS = {
+    "com/mojang/blaze3d/systems/RenderSystem.java": "package com.mojang.blaze3d.systems; public class RenderSystem { public static void enableBlend(){} public static void defaultBlendFunc(){} public static void disableCull(){} public static void enableCull(){} public static void setShader(java.util.function.Supplier<Object> s){} }",
+    "net/minecraft/client/renderer/GameRenderer.java": "package net.minecraft.client.renderer; public class GameRenderer { public static Object getPositionColorShader(){return null;} }",
+    "org/joml/Matrix4f.java": "package org.joml; public class Matrix4f {}",
+    "com/mojang/blaze3d/vertex/VertexFormat.java": "package com.mojang.blaze3d.vertex; public class VertexFormat { public enum Mode { TRIANGLES } }",
+    "com/mojang/blaze3d/vertex/DefaultVertexFormat.java": "package com.mojang.blaze3d.vertex; public class DefaultVertexFormat { public static final VertexFormat POSITION_COLOR=new VertexFormat(); }",
+    "com/mojang/blaze3d/vertex/BufferBuilder.java": """package com.mojang.blaze3d.vertex;
+public class BufferBuilder { public static int count; public static float minX=1e9f,maxX=-1e9f,minY=1e9f,maxY=-1e9f; boolean open;
+  public void begin(VertexFormat.Mode m, VertexFormat f){ if(open) throw new IllegalStateException("begin twice"); open=true; }
+  public BufferBuilder vertex(org.joml.Matrix4f m,float x,float y,float z){ if(!open) throw new IllegalStateException("vertex outside begin"); if(!Float.isFinite(x)||!Float.isFinite(y)) throw new IllegalStateException("NaN vertex"); minX=Math.min(minX,x); maxX=Math.max(maxX,x); minY=Math.min(minY,y); maxY=Math.max(maxY,y); return this; }
+  public BufferBuilder color(int r,int g,int b,int a){ count++; return this; }
+  public void endVertex(){}
+  public static void reset(){ count=0; minX=minY=1e9f; maxX=maxY=-1e9f; }
+  public RenderedBuffer end(){ if(!open) throw new IllegalStateException("end without begin"); open=false; return new RenderedBuffer(); }
+  public static class RenderedBuffer{} }""",
+    "com/mojang/blaze3d/vertex/Tesselator.java": "package com.mojang.blaze3d.vertex; public class Tesselator { static final Tesselator I=new Tesselator(); final BufferBuilder b=new BufferBuilder(); public static Tesselator getInstance(){return I;} public BufferBuilder getBuilder(){return b;} }",
+    "com/mojang/blaze3d/vertex/BufferUploader.java": "package com.mojang.blaze3d.vertex; public class BufferUploader { public static void drawWithShader(BufferBuilder.RenderedBuffer r){} }",
+    "com/mojang/blaze3d/vertex/PoseStack.java": """package com.mojang.blaze3d.vertex;
+public class PoseStack { public static int depth; public static class Pose { public org.joml.Matrix4f pose(){ return new org.joml.Matrix4f(); } }
+  public void pushPose(){ depth++; } public void popPose(){ if(--depth<0) throw new IllegalStateException("pose underflow"); }
+  public void translate(float x,float y,float z){ if(!Float.isFinite(x)||!Float.isFinite(y)) throw new IllegalStateException("NaN translate"); }
+  public void translate(double x,double y,double z){ translate((float)x,(float)y,(float)z); }
+  public void scale(float x,float y,float z){} public Pose last(){ return new Pose(); } }""",
+    "net/minecraft/Util.java": "package net.minecraft; public class Util { public static long now; public static long getMillis(){ return now; } }",
+    "net/minecraft/client/Options.java": "package net.minecraft.client; public class Options { public boolean hideGui; }",
+    "com/mojang/blaze3d/platform/Window.java": "package com.mojang.blaze3d.platform; public class Window { public double getGuiScale(){ return 3; } }",
+    "net/minecraft/client/Minecraft.java": "package net.minecraft.client; public class Minecraft { static final Minecraft I=new Minecraft(); public final Options options=new Options(); public final net.minecraft.client.gui.Font font=new net.minecraft.client.gui.Font(); public static Minecraft getInstance(){ return I; } public com.mojang.blaze3d.platform.Window getWindow(){ return new com.mojang.blaze3d.platform.Window(); } }",
+    "net/minecraft/client/gui/Font.java": "package net.minecraft.client.gui; public class Font { public final int lineHeight=9; public int width(String s){ return s.length()*8; } }",
+    "net/minecraft/client/gui/GuiGraphics.java": """package net.minecraft.client.gui;
+public class GuiGraphics { public static final java.util.List<String> TEXT=new java.util.ArrayList<>(); public static int scissors; final com.mojang.blaze3d.vertex.PoseStack p=new com.mojang.blaze3d.vertex.PoseStack();
+  public com.mojang.blaze3d.vertex.PoseStack pose(){ return p; }
+  public void enableScissor(int a,int b,int c,int d){ if(scissors++>0) throw new IllegalStateException("nested scissor"); if(c<a||d<b) throw new IllegalStateException("inverted scissor"); }
+  public void disableScissor(){ scissors--; }
+  public int drawString(Font f,String s,int x,int y,int color,boolean shadow){ if(((color>>>24)&255)<8) throw new IllegalStateException("alpha<8 turns opaque"); TEXT.add(s); return 0; } }""",
+    "KillHarness.java": """import com.yourname.radaraddon.campaign.client.*; import com.mojang.blaze3d.vertex.BufferBuilder; import net.minecraft.client.gui.GuiGraphics;
+public class KillHarness {
+  public static void main(String[] a){
+    // nested rect clip keeps every vertex inside (strokes may bleed by their own half width)
+    ThreatCanvas c=new ThreatCanvas(new org.joml.Matrix4f(),.33f); BufferBuilder.reset(); c.begin(); c.push(); c.clipRect(0,0,24,30); ThreatIcons.draw(c,3,1.0); c.pop(); c.end();
+    int clipped=BufferBuilder.count; float mx=BufferBuilder.maxX; BufferBuilder.reset(); c.begin(); ThreatIcons.draw(c,3,1.0); c.end();
+    System.out.println("clip verts "+clipped+" of "+BufferBuilder.count+" maxX "+mx+" full maxX "+BufferBuilder.maxX);
+    BufferBuilder.reset(); c.begin(); c.push(); c.clipRect(0,0,24,30); c.push(); c.translate(30,0); c.clipRect(0,0,10,10); ThreatIcons.draw(c,3,1.0); c.pop(); c.pop(); c.end();
+    System.out.println("disjoint clip verts "+BufferBuilder.count);
+    int[] kinds={0,1,9,2,7,2}; String[] names={"JET","BOMBER","HELI","SHIP","GROUND","BATTLESHIP"};
+    GuiGraphics g=new GuiGraphics();
+    for(int v=0;v<6;v++) for(int as=0;as<2;as++){
+      CampaignKillHud.clear(); GuiGraphics.TEXT.clear(); net.minecraft.Util.now=1000; CampaignKillHud.accept(kinds[v],v,as==1,180,10);
+      int min=Integer.MAX_VALUE, frames=0; for(long ms=0;ms<=4400;ms+=25){ net.minecraft.Util.now=1000+ms; BufferBuilder.reset(); CampaignKillHud.render(g,640,360); if(ms>=150&&ms<=3000){ min=Math.min(min,BufferBuilder.count); frames++; } }
+      if(com.mojang.blaze3d.vertex.PoseStack.depth!=0||GuiGraphics.scissors!=0) throw new IllegalStateException("unbalanced pose/scissor");
+      boolean title=GuiGraphics.TEXT.contains(as==1?"协助摧毁":"摧毁敌方单位"), reward=GuiGraphics.TEXT.contains("+180 券  +10 研发点");
+      System.out.println(names[v]+(as==1?" assist":" kill")+" minVerts "+min+" frames "+frames+" title "+title+" reward "+reward);
+      BufferBuilder.reset(); CampaignKillHud.render(g,640,360); System.out.println(names[v]+(as==1?" assist":" kill")+" after "+BufferBuilder.count);
+    }
+    CampaignKillHud.clear(); GuiGraphics.TEXT.clear();
+    for(int k=0;k<3;k++){ net.minecraft.Util.now=20000+k*2000; CampaignKillHud.accept(0,0,false,180,10); CampaignKillHud.render(g,640,360); }
+    for(long ms=0;ms<2500;ms+=50){ net.minecraft.Util.now=24000+ms; CampaignKillHud.render(g,640,360); }
+    System.out.println("streak badge "+GuiGraphics.TEXT.contains("三杀")+" "+GuiGraphics.TEXT.contains("双杀"));
+    CampaignKillHud.clear(); GuiGraphics.TEXT.clear(); net.minecraft.Util.now=40000; CampaignKillHud.accept(0,0,false,1,1); net.minecraft.Util.now=50000; CampaignKillHud.accept(0,0,false,1,1);
+    for(long ms=0;ms<1500;ms+=50){ net.minecraft.Util.now=50000+ms; CampaignKillHud.render(g,640,360); }
+    System.out.println("no streak after 10 s "+!GuiGraphics.TEXT.contains("双杀"));
+    CampaignKillHud.clear(); for(int k=0;k<7;k++){ net.minecraft.Util.now=60000+k*100; CampaignKillHud.accept(3,5,k%2==1,600,30); }
+    net.minecraft.Util.now=60000+700+460; BufferBuilder.reset(); CampaignKillHud.render(g,640,360); System.out.println("burst ok verts "+BufferBuilder.count);
+    CampaignKillHud.accept(99,42,false,1,1); net.minecraft.Util.now+=600; CampaignKillHud.render(g,640,360); System.out.println("bad ids ok");
+  } }""",
+}
+
+
+def main():
+    javac, java = shutil.which("javac"), shutil.which("java")
+    if not javac or not java:
+        check(False, "javac/java available")
+        return 1
+    with tempfile.TemporaryDirectory() as tmp:
+        src = pathlib.Path(tmp) / "src"
+        out = pathlib.Path(tmp) / "out"
+        for rel, text in STUBS.items():
+            f = src / rel
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(text, encoding="utf-8")
+        dst = src / "com/yourname/radaraddon/campaign/client"
+        dst.mkdir(parents=True, exist_ok=True)
+        for name in ("ThreatPath.java", "ThreatCanvas.java", "ThreatIcons.java", "KillFx.java", "CampaignKillEntry.java", "CampaignKillHud.java"):
+            shutil.copy2(SRC / "client" / name, dst / name)
+        shutil.copy2(SRC / "CampaignKind.java", src / "com/yourname/radaraddon/campaign/CampaignKind.java")
+        r = subprocess.run([javac, "-encoding", "UTF-8", "-d", str(out), *map(str, src.rglob("*.java"))], capture_output=True, text=True)
+        check(r.returncode == 0, "real ThreatCanvas/KillFx/CampaignKillHud compile against render stubs" + ("" if r.returncode == 0 else ": " + r.stderr[-1500:]))
+        if r.returncode != 0:
+            return 1
+        r = subprocess.run([java, "-cp", str(out), "KillHarness"], capture_output=True, text=True)
+        check(r.returncode == 0, "every kind, kill and assist, 0-4.4 s: no NaN, begin/end, pose or scissor misuse" + ("" if r.returncode == 0 else ": " + r.stderr[-1500:]))
+        txt = r.stdout
+        print(txt)
+        m = re.search(r"clip verts (\d+) of (\d+) maxX ([\d.]+) full maxX ([\d.]+)", txt)
+        check(m is not None and 0 < int(m.group(1)) < int(m.group(2)) and float(m.group(3)) <= 25.5 < float(m.group(4)),
+              "clipRect cuts fills and strokes at the rectangle (FTR jet: left half only)")
+        check("disjoint clip verts 0" in txt, "nested clips intersect (disjoint rects draw nothing)")
+        for name in ("JET", "BOMBER", "HELI", "SHIP", "GROUND", "BATTLESHIP"):
+            for mode in ("kill", "assist"):
+                m = re.search(name + " " + mode + r" minVerts (\d+) frames (\d+) title (\w+) reward (\w+)", txt)
+                check(m is not None and int(m.group(1)) > 40 and int(m.group(2)) > 100, f"{name} {mode}: geometry in every frame until the fade")
+                check(m is not None and m.group(3) == "true" and m.group(4) == "true", f"{name} {mode}: title and final reward share are drawn")
+                check(re.search(name + " " + mode + r" after 0\b", txt) is not None, f"{name} {mode}: gone after its life")
+        check("streak badge true true" in txt, "kills within 8 s show 双杀 then 三杀")
+        check("no streak after 10 s true" in txt, "streak resets after 8 s")
+        check("burst ok" in txt and "bad ids ok" in txt, "7 notices at once (capped at 4) and out-of-range ids do not crash")
+
+    rd = lambda rel: (SRC / rel).read_text(encoding="utf-8")
+    net = rd("CampaignNetwork.java")
+    check('VERSION="8"' in net and "registerMessage(2,CampaignKillPacket.class" in net and "sendKill(" in net, "campaign channel v8 registers the kill packet as message 2")
+    pk = rd("CampaignKillPacket.java")
+    check("CampaignKillHud.accept(" in pk and "DistExecutor.unsafeRunWhenOn(Dist.CLIENT" in pk, "kill packet reaches the client HUD on the client only")
+    rw = rd("CampaignRewards.java")
+    check("int top=0;" in rw and "CampaignNetwork.sendKill(killer,new CampaignKillPacket((byte)u.kind.ordinal(),CampaignKillPacket.visual(u),i!=top,m,r))" in rw,
+          "every online contributor gets a notice with their own share; largest share = kill, others assist")
+    check("if(u.settled)return;" in rw, "a settled unit never notifies twice")
+    check("CampaignRewards.destroyed(l,d,u);" in rd("CampaignCombat.java"), "killing blow passes the level so notices can be sent")
+    ev = rd("client/CampaignThreatHudEvents.java")
+    check('registerAboveAll("campaign_kill"' in ev and "CampaignKillHud.render(g, w, h)" in ev, "kill overlay registered")
+    check("CampaignKillHud.clear()" in rd("client/CampaignThreatHudLogout.java"), "logout clears kill notices")
+    hud = rd("client/CampaignKillHud.java")
+    check("if (mc.options.hideGui) return;" in hud and "STREAK_MS = 8000" in hud and "MAX = 4" in hud, "F1 hides it; 8 s streak window; at most 4 on screen")
+    check("public final class CampaignKillHud" in hud and "final class CampaignKillEntry" in rd("client/CampaignKillEntry.java"), "render-path data are top-level classes")
+    return 1 if FAILS else 0
+
+
+if __name__ == "__main__":
+    rc = main()
+    print(("FAILED: " + "; ".join(FAILS)) if FAILS else "ALL PASS")
+    sys.exit(rc)

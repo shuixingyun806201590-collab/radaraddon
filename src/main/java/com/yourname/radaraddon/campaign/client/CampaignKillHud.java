@@ -1,0 +1,186 @@
+package com.yourname.radaraddon.campaign.client;
+
+import com.yourname.radaraddon.campaign.CampaignKind;
+import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+
+import static com.yourname.radaraddon.campaign.client.ThreatIcons.ease;
+import static com.yourname.radaraddon.campaign.client.ThreatIcons.seg;
+
+/**
+ * Campaign kill notice (War Thunder "destroyed" style, approved preview 10-22), centred under the crosshair: the
+ * unit's silhouette dies its own way ({@link KillFx}), "摧毁敌方单位" / "协助摧毁" wipes in, then the unit name and the
+ * player's reward share count up. Newest on top, older ones shrink and slide down, at most 4. Kills within 8 s stack
+ * a 双杀/三杀 badge; assists never count toward a streak.
+ */
+public final class CampaignKillHud {
+    private static final long FADE_MS = 450, STREAK_MS = 8000;
+    private static final int MAX = 4, WARN = 0xFF8A1F, HOT = 0xFFB15C, FLAME = 0xFFF1C4;
+    private static final float ICON_W = 34, UNIT = ICON_W / 48f, ICON_H = 30 * UNIT, TX = ICON_W + 7, ROW = 34, ROW_SMALL = 27;
+    private static final float TITLE = 1.3f, TITLE_ASSIST = 1.15f, SMALL = .85f, BADGE = .8f;
+    private static final String[] STREAK = {"", "", "双杀", "三杀", "四杀"};
+    private static final List<CampaignKillEntry> ENTRIES = new ArrayList<>();
+    private static final Random RNG = new Random();
+    private static long lastKill = Long.MIN_VALUE / 2, lastFrame;
+    private static int streak;
+
+    private CampaignKillHud() {}
+
+    public static void accept(int kindOrdinal, int visual, boolean assist, int money, int rp) {
+        long now = Util.getMillis();
+        CampaignKind[] kinds = CampaignKind.values();
+        int v = visual >= 0 && visual < KillFx.COUNT ? visual : KillFx.GROUND;
+        String name = kindOrdinal >= 0 && kindOrdinal < kinds.length ? label(kinds[kindOrdinal], v) : "敌方单位";
+        if (!assist) { streak = now - lastKill <= STREAK_MS ? streak + 1 : 1; lastKill = now; }
+        ENTRIES.add(0, new CampaignKillEntry(v, assist, name, money, rp, assist ? 0 : streak, now, RNG.nextBoolean() ? 1 : -1, RNG.nextDouble() * 6.28));
+        for (int i = MAX; i < ENTRIES.size(); i++) ENTRIES.get(i).end = Math.min(ENTRIES.get(i).end, now + FADE_MS);
+    }
+
+    static String label(CampaignKind k, int visual) {
+        return switch (k) {
+            case FIGHTER -> "敌方战斗机";
+            case BOMBER -> "敌方轰炸机";
+            case HELI -> "敌方武装直升机";
+            case SHIP -> visual == KillFx.BATTLESHIP ? "敌方战列舰" : "敌方舰船";
+            case RADAR -> "敌方雷达站";
+            case PAC2, PAC3 -> "敌方爱国者阵地";
+            case COMMAND -> "敌方指挥所";
+            case SUPPLY -> "敌方补给站";
+            case ASM -> "敌方岸舰导弹车";
+            case ENGINEER -> "敌方工程车";
+            case CIWS -> "敌方近防炮";
+            case TOR -> "敌方道尔防空车";
+            case GEPARD -> "敌方猎豹防空车";
+            case T72 -> "敌方坦克";
+        };
+    }
+
+    public static void clear() { ENTRIES.clear(); streak = 0; lastKill = Long.MIN_VALUE / 2; }
+
+    public static void render(GuiGraphics g, int width, int height) {
+        if (ENTRIES.isEmpty()) { lastFrame = 0; return; }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.options.hideGui) return;
+        long now = Util.getMillis();
+        float dt = lastFrame == 0 ? 0 : Math.min(.1f, (now - lastFrame) / 1000f);
+        lastFrame = now;
+        ENTRIES.removeIf(e -> now >= e.end);
+        if (ENTRIES.isEmpty()) return;
+        float minPx = (float) (1.0 / mc.getWindow().getGuiScale()), y = height * .585f, k = Math.min(1, dt * 12);
+        for (int i = 0; i < ENTRIES.size(); i++) {   // newest at the anchor, older ones shrink and slide down
+            CampaignKillEntry e = ENTRIES.get(i);
+            float sc = i == 0 ? 1 : .8f;
+            if (Float.isNaN(e.y)) { e.y = y; e.sc = sc; }
+            e.y += (y - e.y) * k; e.sc += (sc - e.sc) * k;
+            y += i == 0 ? ROW : ROW_SMALL;
+        }
+        for (int i = ENTRIES.size() - 1; i >= 0; i--) draw(g, mc.font, ENTRIES.get(i), now, width / 2f, minPx);
+    }
+
+    private static double popScale(double p) { return p < .55 ? .6 + .48 * p / .55 : 1.08 - .08 * (p - .55) / .45; }
+    private static double popAlpha(double p) { return p < .55 ? p / .55 : p < .75 ? 1 - .45 * (p - .55) / .2 : .55 + .45 * (p - .75) / .25; }
+    private static String reward(CampaignKillEntry e, double r) { return "+" + Math.round(e.money * r) + " 券  +" + Math.round(e.rp * r) + " 研发点"; }
+    private static String badge(int n) { return n < STREAK.length ? STREAK[n] : n + " 连杀"; }
+
+    private static void draw(GuiGraphics g, Font font, CampaignKillEntry e, long now, float cx, float minPx) {
+        double t = (now - e.start) / 1000.0, life = (e.end - e.start) / 1000.0;
+        double in = seg(t, 0, .22), out = seg(t, life - FADE_MS / 1000.0, life);
+        float alpha = (float) (popAlpha(in) * (1 - out));
+        if (alpha <= .02f) return;
+        float ts = e.assist ? TITLE_ASSIST : TITLE, th = font.lineHeight * ts;
+        float tw = font.width(e.title) * ts, nw = font.width(e.name) * SMALL, rw = font.width(reward(e, 1)) * SMALL;
+        String label = e.streak > 1 ? badge(e.streak) : "";
+        float bw = label.isEmpty() ? 0 : font.width(label) * BADGE + 6;
+        float gw = TX + Math.max(tw + (bw > 0 ? bw + 5 : 0), nw + 6 + rw);
+        float ox = cx - gw * e.sc / 2, oy = e.y - (float) (out * 4);
+        int ink = e.assist ? WARN : HOT;
+        g.pose().pushPose();
+        g.pose().translate(ox, oy, 0);
+        g.pose().scale(e.sc, e.sc, 1);
+        ThreatCanvas c = new ThreatCanvas(g.pose().last().pose(), minPx / Math.max(.1f, e.sc));
+        c.begin();
+        c.push(); c.alpha = alpha;
+        c.translate(ICON_W / 2, ICON_H / 2); c.scale(popScale(in)); c.translate(-ICON_W / 2, -ICON_H / 2); c.scale(UNIT);
+        KillFx.icon(c, e, t, ink, FLAME);
+        c.pop();
+        c.end();
+        texts(g, font, c, e, t - (e.hitT - KillFx.DEFAULT_HIT), alpha, ink, ts, th, tw, nw, bw, gw, label, ox, oy);
+        g.pose().popPose();
+    }
+
+    /** t is shifted so the title always follows the hit. */
+    private static void texts(GuiGraphics g, Font font, ThreatCanvas c, CampaignKillEntry e, double t, float alpha, int ink,
+                              float ts, float th, float tw, float nw, float bw, float gw, String label, float ox, float oy) {
+        int titleCol = e.assist ? WARN : HOT;
+        double w = seg(t, .42, .78), we = ease(w);
+        float ta = alpha * (float) popAlpha(seg(t, .42, .6)), sc = e.sc;
+        // title wipes in left to right behind a bright edge (scissor is in GUI space, outside the pose)
+        if (w > 0) {
+            g.enableScissor((int) Math.floor(ox + (TX - 2) * sc), (int) Math.floor(oy - 3 * sc), (int) Math.ceil(ox + (TX + 1 + tw * we) * sc), (int) Math.ceil(oy + (th + 6) * sc));
+            text(g, font, e.title, TX, 0, ts, titleCol, ta);
+            g.disableScissor();
+        }
+        double u = ease(seg(t, .6, .95)), bp = seg(t, .85, 1.05);
+        boolean edge = w > 0 && w < 1, badge = bw > 0 && bp > 0;
+        if (edge || u > 0 || badge) {
+            c.begin();
+            c.push(); c.alpha = alpha;
+            if (edge) c.line(TX + tw * we, -1, TX + tw * we, th + 1, .8, FLAME, 1f);
+            if (u > 0) {
+                c.fill(new double[]{TX, th + 2.2, TX + (gw - TX) * u, th + 2.2, TX + (gw - TX) * u, th + 2.7, TX, th + 2.7}, ink, .55f);
+                c.fill(new double[]{TX, th + 1.4, TX + 3 * u, th + 1.4, TX + 3 * u, th + 2.7, TX, th + 2.7}, ink, .55f);
+            }
+            c.pop();
+            if (badge) {
+                double ps = popScale(bp), bx = TX + tw + 5, by = 1.2, bh = th - 1.8, bcx = bx + bw / 2, bcy = by + bh / 2;
+                double[] r = {bx, by, bx + bw, by, bx + bw, by + bh, bx, by + bh};
+                c.push(); c.alpha = alpha * (float) popAlpha(bp);
+                c.translate(bcx, bcy); c.scale(ps); c.translate(-bcx, -bcy);
+                c.fill(r, ink, .22f); c.stroke(r, true, .6, ink, 1f);
+                c.pop();
+            }
+            c.end();
+            if (badge) {
+                double ps = popScale(bp);
+                float bx = TX + tw + 5, by = 1.2f, bh = th - 1.8f;
+                g.pose().pushPose();
+                g.pose().translate(bx + bw / 2, by + bh / 2, 0); g.pose().scale((float) ps, (float) ps, 1); g.pose().translate(-(bx + bw / 2), -(by + bh / 2), 0);
+                text(g, font, label, bx + 3, by + (bh - font.lineHeight * BADGE) / 2 + .4f, BADGE, FLAME, alpha * (float) popAlpha(bp));
+                g.pose().popPose();
+            }
+        }
+        // unit name, then the reward counting up and flaring once when it lands
+        double a2 = seg(t, .75, .95);
+        if (a2 <= 0) return;
+        float x = TX - 4 * (float) (1 - ease(a2)), y = th + 4.6f;
+        text(g, font, e.name, x, y, SMALL, WARN, alpha * (float) a2);
+        double r = ease(seg(t, .95, 1.5));
+        if (r > 0) {
+            double glow = t > 1.5 ? 1 - seg(t, 1.5, 1.95) : 0;
+            text(g, font, reward(e, r), x + nw + 6, y, SMALL, mix(FLAME, 0xFFFFFF, glow), alpha * (float) seg(t, .95, 1.1));
+        }
+    }
+
+    private static int mix(int a, int b, double k) {
+        int r = (int) (((a >> 16) & 255) + (((b >> 16) & 255) - ((a >> 16) & 255)) * k);
+        int gg = (int) (((a >> 8) & 255) + (((b >> 8) & 255) - ((a >> 8) & 255)) * k);
+        int bb = (int) ((a & 255) + ((b & 255) - (a & 255)) * k);
+        return (r << 16) | (gg << 8) | bb;
+    }
+
+    private static void text(GuiGraphics g, Font font, String s, float x, float y, float scale, int rgb, float al) {
+        int a = (int) (Math.min(1, al) * 255);
+        if (a < 8) return;   // the font turns alpha < 4 opaque
+        g.pose().pushPose();
+        g.pose().translate(x, y, 0);
+        g.pose().scale(scale, scale, 1);
+        g.drawString(font, s, 0, 0, (a << 24) | rgb, true);
+        g.pose().popPose();
+    }
+}

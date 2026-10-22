@@ -24,7 +24,7 @@ spec = rd("munitions/WeaponSpectacle.java")
 warium = rd("munitions/WariumBlastFx.java")
 combat = rd("campaign/CampaignCombat.java")
 
-check("if(u.hp<=0){CampaignRewards.destroyed(d,u);CampaignCookoff.start(l,u);" in combat, "fires on the killing blow (any weapon, incl. block loss / nuke)")
+check("if(u.hp<=0){CampaignRewards.destroyed(l,d,u);CampaignCookoff.start(l,u);" in combat, "fires on the killing blow (any weapon, incl. block loss / nuke)")
 check("k==CampaignKind.PAC2||k==CampaignKind.PAC3||k==CampaignKind.ASM" in cook, "only PAC and anti-ship launchers")
 check("WeaponSpectacle.visualOnly(l,c.x,c.y,c.z,WeaponSpectacle.LARGE" in cook, "main blast is a LARGE fireball")
 check("MIN=2,MAX=4,SPREAD=60,CAP=64" in cook and "PENDING.size()<CAP" in cook, "2-4 secondary bursts over 3 s, bounded queue")
