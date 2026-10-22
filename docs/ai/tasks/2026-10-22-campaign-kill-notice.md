@@ -42,3 +42,9 @@
 
 ## 7 风险与猜测
 - Minecraft 字体中文字宽与预览不同，标题与奖励行的间距可能需要微调（只记录，不改）。
+
+## 8 未定根因：新刷战斗机约 5 秒被删（10-22 日志 fc271a06，构建 3da837f6）
+- 现象：战役机体 119/120 和 TAOV 自刷 123/124 在 `spawn … mass 53044` 后约 4.6–5.5 s 出现 VS "physics frame update … does not exist"，无任何本模组日志（无 `TAOV pooled`）；战役 10 s 后报 `lost ship … while LIVE`。
+- 已排除：上一份日志（bd5496b9）同型战斗机未消失；两构建间源码差只有击杀提示/KillFeed（只读）、视角（客户端）、虚拟船探针（不碰实体船），均无删船路径。
+- 新证据手段：`MixinQueryableShipDataRemoveSafe` 在服务端每次删船打印 `[ship-remove] id=… by <调用栈前 8 帧>`（每会话最多 96 行）。下一份日志按 id 搜它即可定位删除方。
+- 不要据此猜 TAOV 低质量自毁（NO_MASS 要 120 tick 后才 discard，时间对不上）。

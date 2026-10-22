@@ -877,7 +877,9 @@ public final class MissileChaseCamController {
         if (missile != null && missile.isAlive() && !missile.isRemoved()) {
             sawLiveMissile = true;
             loadedGoneTicks = 0;
-            lastSpeedKmh = missile.getDeltaMovement().length() * 20.0 * 3.6;
+            // Position step as well as the synced motion: a round moved by teleport alone reports no motion (HUD read 0 km/h).
+            double step = missile.position().subtract(missile.xo, missile.yo, missile.zo).length();
+            lastSpeedKmh = Math.max(step, missile.getDeltaMovement().length()) * 20.0 * 3.6;
             lastAltM = missile.getY();
             targetEntityId = missile.getId();
             serverMissTicks = 0;

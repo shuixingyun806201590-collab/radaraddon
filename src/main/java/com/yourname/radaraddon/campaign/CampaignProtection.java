@@ -37,7 +37,9 @@ public final class CampaignProtection {
         double base=Math.max(20,Math.min(150,15*r)),reach=2*r;
         var source=ex.getDirectSourceEntity();UUID owner=CampaignCombat.owner(source);if(owner==null)owner=CampaignCombat.owner(ex.getIndirectSourceEntity());
         for(CampaignUnit u:new ArrayList<>(d.units.values())){
-            if(!u.alive()||u.kind.mobile()||u.live())continue;CampaignNode n=d.nodes.get(u.node);if(n==null||!n.placed||Math.abs(n.pos.x-at.x)>128+reach||Math.abs(n.pos.z-at.z)>128+reach)continue;
+            // Prefilter on the component's own position: node vehicles stand 200-800 blocks from the node centre, and the old 128-block
+            // node box skipped them, so bombs next to a Tor never hurt it while its block was still kept out of toBlow (user 10-22).
+            if(!u.alive()||u.kind.mobile()||u.live())continue;CampaignNode n=d.nodes.get(u.node);if(n==null||!n.placed||Math.abs(u.pos.x-at.x)>16+reach||Math.abs(u.pos.z-at.z)>16+reach)continue;
             double dist=direct.contains(u)?0:CampaignCollision.distance(u,at);if(dist>reach)continue;
             double dmg=dist<=r?base:base*(2-dist/r);
             UUID receipt=source==null?UUID.randomUUID():UUID.nameUUIDFromBytes((source.getUUID()+":base:"+u.id+":"+l.getGameTime()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
