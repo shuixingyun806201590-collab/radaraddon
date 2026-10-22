@@ -145,5 +145,27 @@ def hold(unit, player, r):
 p = hold((900, 400, 300), (0, 100, 0), 1600)
 check(abs(math.dist(p, (0, 100, 0)) - 1600) < 1e-6, "held exactly on the circle, altitude kept")
 
+# 8. logical BVR shot from a shell (user 10-22: "逻辑导弹吧 不依赖taov")
+COMBAT = (J / "campaign/CampaignCombat.java").read_text(encoding="utf-8")
+fire = body(SHELL, "static void fire(ServerLevel l, CampaignSavedData d, CampaignUnit u) {")
+check("fire(l, d, u);" in tick, "every shell tick may fire")
+check('u.kind != CampaignKind.FIGHTER || !u.blueprint.contains("FOX3") || u.ammo <= 0' in fire, "FOX3 fighters with rounds left only")
+check("CampaignBodies.permits(l, u.shipId, target)" in fire, "same fire permission as live campaign aircraft (track, task, pause)")
+check("aim.distanceToSqr(u.pos) > far * far" in fire, "inside shell_far")
+check(fire.index("SensorIlluminateIndex.publish") < fire.index("FleetLaunch.create") and "CampaignThreats.locked(crew" in fire, "RWR lock shown before launch")
+check("d.clock - since < LOCK_LEAD" in fire and "s.source == u.contact && !s.ended" in fire and "u.restartAfter = d.clock + FIRE_GAP;" in fire, "lock lead, one in flight, gap")
+check("arrow.setDeltaMovement(u.vel.scale(1 / 20.0).add(fwd.scale(.3)));" in fire, "launch speed = computed carrier flight + eject")
+check('putLong("CampaignSource", u.contact)' in fire and 'putLong("target_ship", target)' in fire and "CampaignCombat.adopt(l, arrow)" in fire, "into the campaign's own missile layer, no TAOV")
+check("u.ammo = Math.max(0, u.ammo - 1);" in fire, "spends a round")
+check("AAM = com.yourname.radaraddon.fleet.FleetRound.R37M" in SHELL, "long-range active-radar round")
+check("launcher.kind.mobile()&&FleetRound.of(e)!=null&&FleetRound.of(e).airToAir()" in COMBAT
+      and "launcher.alive()&&d.clock-launcher.trackSeen<=80" in COMBAT and "pitbullSees(l,s.pos,s.body,60,AAM_SEEKER,s.target,e)" in COMBAT,
+      "midcourse on the aircraft's track, then own seeker")
+check("&&!(launcher!=null&&launcher.kind.mobile())){" in COMBAT, "node radar going dark does not blind an air-launched round")
+check("LOCK_SINCE.remove(u.id);" in body(SHELL, "static void release(ServerLevel l, CampaignSavedData d, CampaignUnit u, Object ship) {"), "lock timer reset at hand-over")
+carrier, fwd = (70.0, 0.0, 0.0), (1.0, 0.0, 0.0)
+launch = tuple(c / 20 + f * .3 for c, f in zip(carrier, fwd))
+check(abs(launch[0] - 3.8) < 1e-9, "70 b/s carrier -> 3.5 b/t inherited + 0.3 eject")
+
 print(f"{'PASS' if FAIL == 0 else 'FAIL'} campaign_shell {PASS} passed, {FAIL} failed")
 sys.exit(1 if FAIL else 0)

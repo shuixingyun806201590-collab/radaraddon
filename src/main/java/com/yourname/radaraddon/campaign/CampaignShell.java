@@ -118,6 +118,7 @@ public final class CampaignShell {
     /** Hand the hull to physics / TAOV, flying at the computed velocity. */
     static void release(ServerLevel l, CampaignSavedData d, CampaignUnit u, Object ship) {
         u.shell = false;
+        LOCK_SINCE.remove(u.id);
         KinematicShipVelocity.remove(u.shipId);
         if (ship != null) {
             VsPhysics.setStatic(ship, false);
@@ -145,6 +146,53 @@ public final class CampaignShell {
         if (ship instanceof org.valkyrienskies.core.api.ships.ServerShip vs && d.clock % 20 == 0) CampaignBodies.keepInfo(vs, u);
         if (d.clock % 40 == 0) CampaignBodies.scanLoadout(l, u);
         if (u.fuel <= 60 || !u.armed()) u.task = "RETURN";
+        fire(l, d, u);
+    }
+
+    /** Round a shell fires beyond visual range (FOX3 fighters only; FOX2 waits until it is a physics aircraft). */
+    static final com.yourname.radaraddon.fleet.FleetRound AAM = com.yourname.radaraddon.fleet.FleetRound.R37M;
+    /** Between one shell's launches (ticks); the lock must have shown on the target's RWR for LOCK_LEAD first. */
+    static final long FIRE_GAP = 200, LOCK_LEAD = CampaignBases.LOCK_LEAD;
+    private static final java.util.Map<java.util.UUID, Long> LOCK_SINCE = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * Logical BVR shot from a shell (user 10-22: "逻辑导弹吧 不依赖taov"): the campaign's own missile layer
+     * (CampaignCombat.adopt), not TAOV racks. Midcourse on this aircraft's track, then the round's own seeker
+     * (CampaignCombat.step). Launch velocity is the shell's computed flight plus a small eject: nothing to inherit from.
+     */
+    static void fire(ServerLevel l, CampaignSavedData d, CampaignUnit u) {
+        if (u.kind != CampaignKind.FIGHTER || !u.blueprint.contains("FOX3") || u.ammo <= 0 || u.hostile == null) { LOCK_SINCE.remove(u.id); return; }
+        ServerPlayer foe = l.getServer().getPlayerList().getPlayer(u.hostile);
+        long target = foe == null || foe.serverLevel() != l ? 0 : CampaignIntel.playerShip(foe);
+        if (target == 0 || !CampaignBodies.permits(l, u.shipId, target)) { LOCK_SINCE.remove(u.id); return; }
+        Object hull = VsPhysics.shipById(l, target);
+        Vec3 aim = hull == null ? null : VsPhysics.worldPos(hull);
+        double far = d.config.get("shell_far");
+        if (aim == null || aim.distanceToSqr(u.pos) > far * far) { LOCK_SINCE.remove(u.id); return; }
+        // Lock first: the target's RWR shows this track illumination (HUD LCK) for LOCK_LEAD before a launch.
+        if (d.clock % 10 == 0) {
+            Vec3 to = aim.subtract(u.pos);
+            com.yourname.radaraddon.radar.SensorIlluminateIndex.publish(l, target, u.contact,
+                    com.yourname.radaraddon.sensor.IlluminateKind.TRACK, Math.toDegrees(Math.atan2(to.z, to.x)), 1f);
+            for (ServerPlayer crew : l.players()) if (CampaignIntel.playerShip(crew) == target) CampaignThreats.locked(crew, l.getGameTime());
+        }
+        long since = LOCK_SINCE.computeIfAbsent(u.id, k -> d.clock);
+        if (d.clock - since < LOCK_LEAD || d.clock < u.restartAfter) return;
+        if (CampaignCombat.shots(l).stream().anyMatch(s -> s.source == u.contact && !s.ended)) return; // shoot-look-shoot
+        net.minecraft.world.entity.projectile.Projectile arrow = com.yourname.radaraddon.fleet.FleetLaunch.create(l, AAM);
+        if (arrow == null) return;
+        Vec3 fwd = u.vel.lengthSqr() > 1 ? u.vel.normalize() : aim.subtract(u.pos).normalize();
+        arrow.setPos(u.pos.add(fwd.scale(u.kind.dz * .5 + AAM.halfLength() + 1)).add(0, -2, 0));
+        arrow.setDeltaMovement(u.vel.scale(1 / 20.0).add(fwd.scale(.3))); // carrier flight (blocks/tick) + eject
+        com.yourname.radaraddon.fleet.FleetFlight.initialize(arrow, fwd);
+        arrow.getPersistentData().putDouble("fadongji", com.yourname.radaraddon.BombDropSafe.CRUISE_MOTOR_TICKS);
+        arrow.getPersistentData().putLong("CampaignSource", u.contact);
+        arrow.getPersistentData().putLong("target_ship", target);
+        if (!CampaignCombat.adopt(l, arrow)) { u.restartAfter = d.clock + 40; return; }
+        CampaignCombat.seedTrack(l, arrow.getUUID(), aim, d.clock);
+        u.ammo = Math.max(0, u.ammo - 1);
+        u.restartAfter = d.clock + FIRE_GAP;
+        d.setDirty();
     }
 
     /** No physics slot free: stay on the circle just outside shell_near of the nearest player (out of sight anyway). */

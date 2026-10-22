@@ -20,7 +20,7 @@
 - 原先我们的传送传 `"minecraft:overworld"`，VS 走跨维分支后抛异常，bind 二次传送成固定朝向（1825caab 已修）。
 - VS 不按距离卸载船（`postTick` 对所有质量>0 的船建物理对象）；船坞区块只在玩家观察距离内 forced（`ChunkManagement`）。
 - 现状每架实体 AI 机挂 `AiFarKeep` 半径 3 跟飞票 + 战役 REPRESENTATION 半径 3 租约；每个新加载区块 VS 都做一次地形→体素转换（`MixinServerLevel.postTick` → `vs$loadChunk`）。
-- 未证（本卡要测）：TAOV 的 `ai_air`/挂架在远处静态壳上是否还 tick、能否开火；壳的船坞区块由谁加载。
+- 超视距开火走战役逻辑弹（`CampaignShell.fire` → `CampaignCombat.adopt`），不依赖壳上的 TAOV 方块是否 tick。
 
 ## 3 设计（已实现，见 d24da992 提交说明）
 `campaign/CampaignShell`、`vs2/KinematicShipVelocity`、`VS2ShipOps.teleportKinematic`。配置：`shell` `shell_far` `shell_near` `shell_limit` `shell_period`。
@@ -32,7 +32,7 @@
 4. 机头朝向：同一蓝图第二次进壳/转交时，近距离目视机头沿航向（偏差学习生效）。首次如偏，记录偏多少度。
 5. 区块：同样 2 架敌机来袭，开/关各测 10 分钟，记录服务器已加载区块数（spark chunks 视图或 `/forge tps`）和 spark 里 `vs$loadChunk`/`toDenseVoxelUpdate` 占比。开时应明显少。
 6. 物理：同场景开/关 `/vsphys hud` 的 PhysTPS 平均值与最低值。
-7. 开火：壳状态（1500–3500）的战斗机是否发射超视距导弹；若发射，导弹初速是否含载机速度（导弹不在发射点附近"掉一下"）。不发射也是有效结论，写清楚。
+7. 开火（用户 10-22 定：逻辑导弹，不依赖 TAOV）：壳状态的 FOX3 战斗机先让玩家 RWR/HUD 出现锁定（LCK）≥3 秒，再发 R-37M 逻辑弹；同一架同时只一枚、间隔 10 秒。导弹从敌机位置出发、初速含载机速度（不在发射点"掉一下"），中段跟载机航迹，1200 格内自导。记录命中/脱靶各几次。FOX2 型在壳状态不开火（正确）。
 8. 重启：壳存在时正常关服再开，壳仍是 `[壳]` 并继续飞，不悬停不坠落。
 9. 回归：`python tools/ai/test_campaign_shell.py`、`test_campaign_arrival.py`、`test_vs_teleport_dimension.py`、`test_campaign_threat_hud.py` 全过。
 

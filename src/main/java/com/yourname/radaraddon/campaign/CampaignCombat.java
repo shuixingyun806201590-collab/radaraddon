@@ -91,6 +91,12 @@ public final class CampaignCombat {
             // Tor (10-21): command guidance from its own track radar while the Tor lives and the target stays in reach.
             if(actual!=null&&CampaignVehicles.torGuides(d,launcher,actual)){aim=actual;targetVelocity=VsPhysics.pointVelocity(ship,actual);}
             if(actual!=null&&FleetRound.of(e)==FleetRound.PAC3_MSE&&s.pos.distanceToSqr(actual)<1200*1200&&com.yourname.radaraddon.radar.SensorScanOps.pitbullSees(l,s.pos,s.body,60,1200,s.target,e)){aim=actual;targetVelocity=VsPhysics.pointVelocity(ship,actual);}
+            // Air-launched by a campaign shell (user 10-22): midcourse on the launching aircraft's own fresh track (datalink),
+            // then the round's active seeker; fire-and-forget once it has seen the hull.
+            if(actual!=null&&launcher!=null&&launcher.kind.mobile()&&FleetRound.of(e)!=null&&FleetRound.of(e).airToAir()){
+                if(launcher.alive()&&d.clock-launcher.trackSeen<=80){aim=actual;targetVelocity=VsPhysics.pointVelocity(ship,actual);}
+                if(s.pos.distanceToSqr(actual)<AAM_SEEKER*AAM_SEEKER&&com.yourname.radaraddon.radar.SensorScanOps.pitbullSees(l,s.pos,s.body,60,AAM_SEEKER,s.target,e)){aim=actual;targetVelocity=VsPhysics.pointVelocity(ship,actual);}
+            }
             // Anti-ship midcourse: the battery's fire-control track, fed by any campaign sensor in its zone (datalink), refreshed every 10 ticks.
             // The seeker aims at the hull above the waterline: the ship's centre of mass sits at/below the sea, and a dive at it hit the water ~40 m short.
             if(FleetRound.of(e)==FleetRound.ONIKS)aim=antiShipAim(l,d,s,e,d.clock%10==0?CampaignBases.track(l,d,node,s.target):null,ship,hullPoint(l,ship,actual));
@@ -104,7 +110,7 @@ public final class CampaignCombat {
         }
         if(d.clock<s.decoyUntil)aim=null;
         // Semi-active node shots lose support when their radar goes dark; PAC3 can continue terminal seeking.
-        if(s.source!=0&&s.intercept==null&&FleetRound.of(e)!=FleetRound.ONIKS&&!(launcher!=null&&launcher.kind==CampaignKind.TOR)){ // anti-ship rounds are fire-and-forget (INS + own seeker); Tor rounds follow the Tor
+        if(s.source!=0&&s.intercept==null&&FleetRound.of(e)!=FleetRound.ONIKS&&!(launcher!=null&&launcher.kind==CampaignKind.TOR)&&!(launcher!=null&&launcher.kind.mobile())){ // air-launched: the aircraft guides, not the node radar // anti-ship rounds are fire-and-forget (INS + own seeker); Tor rounds follow the Tor
             if(radar==null||!radar.alive()||!radar.radiating)if(FleetRound.of(e)!=FleetRound.PAC3_MSE||aim==null||s.pos.distanceToSqr(aim)>1200*1200)aim=null;
         }
         // Campaign rounds that lost guidance self-destruct in the air (effects only) instead of flying 10 km straight into someone's base.
@@ -249,6 +255,8 @@ public final class CampaignCombat {
     public static final double ASM_LANE=150,ASM_LANE_RISE=4,ASM_LANE_POP=15;
     /** 近炸半径：对人 8 格；对玩家载具按船体包围盒外 6 格。 */
     public static final double PERSON_FUSE=8,SHIP_FUSE=6;
+    /** Active seeker reach of a shell-launched air-to-air round (blocks). */
+    static final double AAM_SEEKER=1200;
     /** 反舰弹是触发引信：贴到船体（1.5 格内）才爆，爆点在船上而不是 6 格外的水面上（用户 10-19：威力小、提前爆）。 */
     public static final double ASM_FUSE=1.5;
     /** Parameter t in [0,1] of closest approach when the relative segment comes within radius of the origin, else -1. */
