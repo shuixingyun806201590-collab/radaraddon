@@ -2,6 +2,7 @@ package com.yourname.radaraddon.mixin.vs;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
@@ -30,6 +31,32 @@ public abstract class MixinQueryableShipDataRemoveSafe {
     private void radar$skipMissingShip(long id, CallbackInfoReturnable<Ship> cir) {
         if (getById(id) == null) {
             cir.setReturnValue(null);
+            return;
         }
+        radar$traceRemoval(id);
+    }
+
+    /**
+     * Diagnostic (user 10-22: fighters, campaign and TAOV-spawned alike, vanished ~5 s after spawning with no log line):
+     * who removes a ship on the server. One line per removal with the first callers outside VS core, capped per session.
+     */
+    @Unique
+    private static int radar$traced;
+
+    @Unique
+    private static void radar$traceRemoval(long id) {
+        if (radar$traced >= 96 || !"Server thread".equals(Thread.currentThread().getName())) return;
+        radar$traced++;
+        StringBuilder b = new StringBuilder();
+        int kept = 0;
+        for (StackTraceElement f : Thread.currentThread().getStackTrace()) {
+            String c = f.getClassName();
+            if (c.startsWith("java.") || c.startsWith("jdk.") || c.startsWith("org.valkyrienskies.core")
+                    || c.contains("MixinQueryableShipDataRemoveSafe") || c.contains("QueryableShipData")) continue;
+            if (kept > 0) b.append(" < ");
+            b.append(c.substring(c.lastIndexOf('.') + 1)).append('.').append(f.getMethodName()).append(':').append(f.getLineNumber());
+            if (++kept >= 8) break;
+        }
+        org.slf4j.LoggerFactory.getLogger("radaraddon").info("[ship-remove] id={} by {}", id, b);
     }
 }

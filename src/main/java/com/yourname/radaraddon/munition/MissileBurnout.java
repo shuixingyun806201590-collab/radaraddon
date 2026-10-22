@@ -40,6 +40,10 @@ public final class MissileBurnout {
     public static final String NBT_COAST = "radar_coast";
     public static final String NBT_STAMP = "radar_eng_stamp";
     public static final String NBT_CAP = "radar_coast_spd";
+    /** World height at burnout; the coast cap gives back the speed of the height lost since (coastSpeedCap). */
+    public static final String NBT_COAST_Y = "radar_coast_y";
+    /** Entity gravity, blocks/tick² (the larger of entity and flight-kernel gravity, so a real fall is never clipped). */
+    static final double FALL_G = 0.05;
     public static final String NBT_SX = "radar_svx";
     public static final String NBT_SY = "radar_svy";
     public static final String NBT_SZ = "radar_svz";
@@ -257,13 +261,26 @@ public final class MissileBurnout {
         if (tag.contains(NBT_CAP)) return;
         double sp = e.getDeltaMovement().length();
         tag.putDouble(NBT_CAP, Math.max(0.4, sp));
+        tag.putDouble(NBT_COAST_Y, worldY(e));
     }
 
+    /**
+     * Coast speed cap: the burnout speed bled by coast drag, plus what the height lost since burnout gives back
+     * (v² + 2·g·drop). The bled cap alone also clipped the fall speed gravity adds, so a spent missile slowed to a
+     * crawl and hung in the air instead of falling (user 10-22: "速度趋近于0 … 自由下落…接近于卡在空中不动").
+     */
     public static double coastSpeedCap(Entity e) {
         CompoundTag tag = e.getPersistentData();
         double base = tag.contains(NBT_CAP) ? tag.getDouble(NBT_CAP) : Math.max(0.4, e.getDeltaMovement().length());
         int c = Math.max(0, coastTicks(e));
-        return base * Math.pow(coastDrag(e), c);
+        double bled = base * Math.pow(coastDrag(e), c);
+        double drop = tag.contains(NBT_COAST_Y) ? tag.getDouble(NBT_COAST_Y) - worldY(e) : 0.0;
+        return drop > 0.0 && Double.isFinite(drop) ? Math.sqrt(bled * bled + 2.0 * FALL_G * drop) : bled;
+    }
+
+    private static double worldY(Entity e) {
+        Vec3 p = com.yourname.radaraddon.flight.MunitionKinematics.worldPos(e);
+        return p != null ? p.y : e.getY();
     }
 
     public static void applyCoastLimit(Entity e) {

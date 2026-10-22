@@ -20,3 +20,4 @@
 - 根因①：`virtualize()` 自己 `discardAi` 没进 `TEARDOWN`，被当成 TAOV 回收先 revert（船号 0），随后"船还在"分支又写回 LIVE。
 - 根因②：弹头空中击杀/核弹先记伤害账本、立刻 `discardAi`；账本要到 flush 才送达战役，钩子先看到"没挨打"。
 - 修：拆船一律进 `TEARDOWN`；钩子先 `ShipDamageEvents.flush`，死于结算时不在钩子里二次 discard（`DISCARDING`，下个调度 tick 补删）。`test_campaign_pool_guard.py`。实机待验。
+- 10-22 Tor 炸不死：爆炸伤害按节点中心128格预筛，载具在200~800格外被跳过，方块又受保护；改按部件自身坐标。

@@ -27,3 +27,6 @@ AAM恢复输入是弹速对LOS角；AGM相对远离角独立保留。生产拒�
 ## 定位入口
 
 `flight/FlightKernelWork.java`、`flight/FlightPublisher.java`、`guidance/SurfacePass.java`、`guidance/AamRecover.java`、`MissileFlightProfiles.java`
+
+## 关车悬停（10-22）
+现象：跟随视角里关车导弹速度掉到 0~2 km/h，几乎停在空中。根因：`coastSpeedCap` 只按关车速度×阻力^tick 衰减，且限制**总速度**，重力加出的下落速度也被削掉。修法：关车时记录世界高度，上限=√(衰减速度²+2g·下降高度)（g=0.05）。不要再做“只限总速度”的关车限速。运行待验。
