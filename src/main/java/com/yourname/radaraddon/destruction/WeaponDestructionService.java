@@ -318,6 +318,7 @@ public final class WeaponDestructionService extends SavedData {
                 else com.yourname.radaraddon.magazine.MagazineBreakCause.markBlast(p);
                 // Container contents still spill (block removal); the block itself drops only like vanilla
                 // explosion decay, capped per blast. Dropping every block left tens of thousands of items.
+                if(cell.ref.shipId()==0)com.yourname.radaraddon.campaign.CampaignScars.noteBreak(level,p,cell.state); // craters at campaign nodes are put back later
                 boolean drop=DestructionDrops.roll(cell.ref.shipId(),job.request.profile().power(),job.drops,l.random.nextDouble());
                 if(drop)job.drops++;
                 job.broken++;if(cell.ref.shipId()!=0)job.shipBroken++;
