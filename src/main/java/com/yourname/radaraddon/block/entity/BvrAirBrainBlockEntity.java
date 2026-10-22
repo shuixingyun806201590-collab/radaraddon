@@ -102,15 +102,24 @@ public class BvrAirBrainBlockEntity extends BlockEntity implements DsConsoleHost
 		if (savedHeliAgm) into.add("flag:dsHeliAgm");
 	}
 
+	/** Game time of the last loadout scan from {@link #defaultProgram()}. */
+	private long rememberedAt = -20L;
+
 	@Override
 	public DsGraphProgram defaultProgram() {
 		if (!brainText().isBlank()) {
 			return program == null ? DsGraphProgram.starter() : program;
 		}
-		rememberBomber();
-		rememberBvr();
-		rememberFox2();
-		rememberHeli();
+		// The console asks for this every tick (DsConsoleOps.push); the loadout scans walk the nearby block entities, so they run
+		// at most once a second (spark rQynPgudQC: rememberBomber alone was 0.9 % of the server tick).
+		long now = level == null ? 0L : level.getGameTime();
+		if (level == null || now < rememberedAt || now - rememberedAt >= 20L) {
+			rememberedAt = now;
+			rememberBomber();
+			rememberBvr();
+			rememberFox2();
+			rememberHeli();
+		}
 		if (mine) {
 			return DsGraphProgram.mineDefault();
 		}

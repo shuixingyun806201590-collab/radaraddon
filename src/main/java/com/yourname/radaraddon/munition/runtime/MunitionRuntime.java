@@ -117,8 +117,8 @@ public final class MunitionRuntime {
         if(lastTick==now) { metrics.duplicateTicks++; return; }
         lastTick=now;
         if(data.records.isEmpty()) {
-            if(!com.yourname.radaraddon.campaign.CampaignRuntime.enabled(level)&&++emptyTicks>=HEIGHT_IDLE_TICKS) {
-                emptyTicks=HEIGHT_IDLE_TICKS;
+            // Once per idle spell: discarding every tick fought AmmoChunkLeases, which re-binds the dimension each tick (spark rQynPgudQC).
+            if(!com.yourname.radaraddon.campaign.CampaignRuntime.enabled(level)&&emptyTicks<HEIGHT_IDLE_TICKS&&++emptyTicks==HEIGHT_IDLE_TICKS) {
                 AmmoBaseHeightService.discard(level);
             }
             MunitionNetwork.sync(level,records(),metrics); return;

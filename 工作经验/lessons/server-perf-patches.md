@@ -26,3 +26,8 @@
 - 不要为了省同步去掉值或降低频率：会让襟翼、摄像头动画变卡，属于损害游戏效果。
 - 不要改用 `NEAR` 半径：远程摄像头和大船上的观察者会收不到。
 - 8.6% 的 optical sensor 射线是 Create Propulsion（`com.deltasf.createpropulsion`），不是 ControlCraft。
+
+## spark rQynPgudQC（10-22，本模组约占服务端线程 16%）
+- 战役虚拟机 `airHeight` 仍占 3%：改为读异步高度服务、提前一程排队，只在路径上全无缓存时同步采样。
+- `DsConsoleOps.push` 每 tick 调 `defaultProgram` → 挂载扫描（0.9%）；`FighterAirPilot.refreshGraph` 每 tick 扫机身挂载：都改为每秒一次。
+- `TaovHelmPenaltyFix` 每舵每 tick `getMethod`：缓存 Method。无弹药维度每 tick 丢弃高度缓存、又被重建：只丢一次。

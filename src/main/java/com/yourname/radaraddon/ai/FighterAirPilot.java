@@ -940,11 +940,29 @@ public final class FighterAirPilot {
 		move = FighterManeuver.NOTCH;
 	}
 
+	/** Weapons hung around this brain, rescanned once a second: refreshGraph runs every tick and each scan walks the nearby block entities. */
+	private long frameScanAt = -20L;
+	private boolean frameHeliAgm, frameHeli, frameJdam, frameMine, frameArm, frameTorpedo, frameBvr;
+
+	private void scanAirframe(ServerLevel sl, BlockPos worldPosition) {
+		long now = sl.getGameTime();
+		if (now >= frameScanAt && now - frameScanAt < 20L) return;
+		frameScanAt = now;
+		frameHeliAgm = DsHeliAirframe.aroundAgm(sl, worldPosition);
+		frameHeli = DsHeliAirframe.around(sl, worldPosition);
+		frameJdam = DsBomberAirframe.aroundJdam(sl, worldPosition);
+		frameMine = DsBomberAirframe.aroundMine(sl, worldPosition);
+		frameArm = DsBomberAirframe.aroundArm(sl, worldPosition);
+		frameTorpedo = DsBomberAirframe.aroundTorpedo(sl, worldPosition);
+		frameBvr = DsNoxesSpar.aroundBvr(sl, worldPosition);
+	}
+
 	private void refreshGraph(ServerLevel sl, BlockPos worldPosition, long myId) {
 		DsProgram prog = DsHooks.programOf(myId);
-		graphHeliAgm = DsHeliAirframe.aroundAgm(sl, worldPosition)
+		scanAirframe(sl, worldPosition);
+		graphHeliAgm = frameHeliAgm
 				|| (prog instanceof DsGraphProgram && DsGraphProgram.looksLikeHeliAgm((DsGraphProgram) prog));
-		graphHeli = graphHeliAgm || DsHeliAirframe.around(sl, worldPosition)
+		graphHeli = graphHeliAgm || frameHeli
 				|| (prog instanceof DsGraphProgram && DsGraphProgram.looksLikeHeliGun((DsGraphProgram) prog));
 		if (!(prog instanceof DsGraphProgram)) {
 			if (graphHeli) {
@@ -972,24 +990,24 @@ public final class FighterAirPilot {
 		String slug = VS2ReflectionHelper.getShipSlug(host);
 		graphPgm = DsGraphProgram.looksLikePgm((DsGraphProgram) prog)
 				|| DsBomberAirframe.jdamNamed(slug)
-				|| DsBomberAirframe.aroundJdam(sl, worldPosition);
+				|| frameJdam;
 		if (graphPgm && !DsGraphProgram.looksLikePgm((DsGraphProgram) prog)) {
 			DsHooks.setProgram(myId, DsGraphProgram.pgmDefault());
 			prog = DsHooks.programOf(myId);
 		}
 		graphMine = !graphPgm && (DsGraphProgram.looksLikeMine((DsGraphProgram) prog)
 				|| DsBomberAirframe.mineNamed(slug)
-				|| DsBomberAirframe.aroundMine(sl, worldPosition));
+				|| frameMine);
 		graphArm = !graphPgm && !graphMine && (DsGraphProgram.looksLikeArm((DsGraphProgram) prog)
 				|| DsBomberAirframe.armNamed(slug)
-				|| DsBomberAirframe.aroundArm(sl, worldPosition));
+				|| frameArm);
 		graphAgm = !graphPgm && !graphMine && !graphArm && DsGraphProgram.looksLikeAgm((DsGraphProgram) prog);
 		graphTorpedo = !graphPgm && !graphAgm && !graphMine && !graphArm && (DsGraphProgram.looksLikeTorpedo((DsGraphProgram) prog)
 				|| DsBomberAirframe.torpedoNamed(slug)
-				|| DsBomberAirframe.aroundTorpedo(sl, worldPosition));
+				|| frameTorpedo);
 		graphBvr = DsGraphProgram.looksLikeBvr((DsGraphProgram) prog);
 		graphFox2 = !graphBvr && DsGraphProgram.looksLikeFox2((DsGraphProgram) prog);
-		if (!graphBvr && DsNoxesSpar.aroundBvr(sl, worldPosition)) {
+		if (!graphBvr && frameBvr) {
 			DsHooks.setProgram(myId, DsGraphProgram.bvrDefault());
 			prog = DsHooks.programOf(myId);
 			graphBvr = true;

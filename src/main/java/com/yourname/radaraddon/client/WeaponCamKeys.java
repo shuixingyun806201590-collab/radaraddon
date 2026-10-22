@@ -22,9 +22,11 @@ import net.minecraftforge.fml.common.Mod;
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT)
 public final class WeaponCamKeys {
-    /** Weapons without an owner on the client (bread-mod rounds) count as ours when they appear this close. */
-    private static final double OWN_SPAWN_RANGE = 24.0;
+    /** Weapons without an owner on the client (rack and bread-mod rounds) count as ours when they appear this close. */
+    private static final double OWN_SPAWN_RANGE = 32.0;
     private static int pendingId = -1, pendingTicks;
+    /** Client entity ids of the weapons this player launched (owner = us, or ownerless and appeared close by). */
+    private static final java.util.Set<Integer> LAUNCHED = new java.util.HashSet<>();
 
     private WeaponCamKeys() {}
 
@@ -33,7 +35,8 @@ public final class WeaponCamKeys {
     public static void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.level == null) { pendingId = -1; return; }
+        if (mc.player == null || mc.level == null) { pendingId = -1; LAUNCHED.clear(); return; }
+        if (!LAUNCHED.isEmpty() && mc.level.getGameTime() % 20 == 0) LAUNCHED.removeIf(id -> { Entity w = mc.level.getEntity(id); return w == null || !w.isAlive(); });
         while (KeyBindings.WEAPON_CAM.consumeClick()) press(mc);
         if (pendingId >= 0 && --pendingTicks <= 0) {   // auto-follow a launch once it has left the rail
             Entity w = mc.level.getEntity(pendingId);
@@ -46,7 +49,11 @@ public final class WeaponCamKeys {
 
     private static void press(Minecraft mc) {
         if (MissileChaseCamController.isFollowView()) { MissileChaseCamController.exit(); takeOffLock(); return; }
-        if (MissileChaseCamController.isActive() || !free(mc)) return;   // MITL keeps V; other views keep B
+        if (MissileChaseCamController.isActive()) return;   // MITL keeps V
+        if (!free(mc)) {   // other views keep B; say so instead of doing nothing (user 10-22: "按B键没反应")
+            if (mc.screen == null) mc.player.displayClientMessage(Component.literal("§7当前视角占用 B，退出该视角后再按 B 跟随武器"), true);
+            return;
+        }
         if (Screen.hasShiftDown()) {
             boolean on = !EoTgpClientConfig.weaponCamAuto();
             EoTgpClientConfig.setWeaponCamAuto(on);
@@ -70,6 +77,14 @@ public final class WeaponCamKeys {
         while (KeyBindings.HEADTRACK_LOCK.consumeClick()) {}
     }
 
+    /**
+     * A weapon this player launched. Rack-launched rounds carry no owner on the client, so ownership alone left B as the
+     * radar lock while flying with the HUD and the press did nothing (user 10-22).
+     */
+    static boolean launchedByMe(Entity e) {
+        return e != null && (MitlFlightRoster.ownedByLocal(e) || LAUNCHED.contains(e.getId()));
+    }
+
     /** No other camera view is in charge (the head-track HUD and sonar are not cameras: flying needs them). */
     static boolean free(Minecraft mc) {
         return mc.screen == null
@@ -82,13 +97,15 @@ public final class WeaponCamKeys {
 
     @SubscribeEvent
     public static void onJoin(EntityJoinLevelEvent event) {
-        if (!event.getLevel().isClientSide() || !EoTgpClientConfig.weaponCamAuto()) return;
+        if (!event.getLevel().isClientSide()) return;
         Minecraft mc = Minecraft.getInstance();
         Entity w = event.getEntity();
-        if (mc.player == null || MissileChaseCamController.isActive() || !MissileChaseCamController.isChaseable(w)) return;
+        if (mc.player == null || !MissileChaseCamController.isChaseable(w)) return;
         boolean ownerKnown = w instanceof Projectile p && p.getOwner() != null;
         boolean mine = MitlFlightRoster.ownedByLocal(w) || (!ownerKnown && w.distanceToSqr(mc.player) < OWN_SPAWN_RANGE * OWN_SPAWN_RANGE);
         if (!mine) return;
+        LAUNCHED.add(w.getId());
+        if (!EoTgpClientConfig.weaponCamAuto() || MissileChaseCamController.isActive()) return;
         pendingId = w.getId();
         pendingTicks = 2;
     }
