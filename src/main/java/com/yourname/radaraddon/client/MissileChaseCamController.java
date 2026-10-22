@@ -129,6 +129,8 @@ public final class MissileChaseCamController {
     private static float orbitYaw, orbitPitch, followDist = 1f;
     private static long orbitInputNs, followNs;
     private static Vec3 chaseDir = new Vec3(0, 0, 1), followVel = Vec3.ZERO;
+    private static long followLogNs;
+    private static int followLogs;
     @javax.annotation.Nullable private static Vec3 followCam, followTarget, lingerPos;
     private static int lingerTicks, goneTicks;
     private static boolean hasPrevServer;
@@ -310,6 +312,7 @@ public final class MissileChaseCamController {
         followDist = 1f;
         followCam = followTarget = lingerPos = null;
         followNs = 0L;
+        followLogs = 0;
         lingerTicks = goneTicks = 0;
         hasFreezeLook = true;
         mc.options.setCameraType(CameraType.FIRST_PERSON);
@@ -1316,25 +1319,45 @@ public final class MissileChaseCamController {
             setFollowPose(cam, lingerPos);
             return;
         }
-        Vec3 p = null, v = null;
-        Entity m = targetEntityId >= 0 && mc.level != null ? mc.level.getEntity(targetEntityId) : null;
-        if (m != null && (targetId == null || targetId.equals(m.getUUID())) && m.isAlive() && !m.isRemoved()) {
-            p = m.getPosition(pt).add(0, m.getBbHeight() * 0.45, 0);
-            v = m.position().subtract(m.xo, m.yo, m.zo);
-            if (v.lengthSqr() < 1.0e-6) v = m.getDeltaMovement();
-            if (v.lengthSqr() < 1.0e-6) v = m.getLookAngle();
-            followVel = v;
-        } else if (hasServerPose) {
+        Vec3 p = null, v = null, ps = null, pv = null;
+        if (hasServerPose) {
             Vec3 cur = new Vec3(serverX, serverY, serverZ);
             if (hasPrevServer) {
                 double u = hdgPoseNs <= 0L ? 1.0 : Mth.clamp((now - hdgPoseNs) / 100_000_000.0, 0.0, 1.0);   // never overshoot and snap back (judder)
                 Vec3 prev = new Vec3(serverPX, serverPY, serverPZ);
-                p = prev.add(cur.subtract(prev).scale(u));
-                v = cur.subtract(prev);
+                ps = prev.add(cur.subtract(prev).scale(u));
+                pv = cur.subtract(prev);
             } else {
-                p = cur;
-                v = Vec3.directionFromRotation(serverPitch, serverYaw);
+                ps = cur;
+                pv = Vec3.directionFromRotation(serverPitch, serverYaw);
             }
+        }
+        Entity m = targetEntityId >= 0 && mc.level != null ? mc.level.getEntity(targetEntityId) : null;
+        boolean client = m != null && (targetId == null || targetId.equals(m.getUUID())) && m.isAlive() && !m.isRemoved();
+        // The server pose (every 2 ticks) wins over a client copy that has drifted from it: a client round that stops
+        // moving left the camera at the launch point while the HUD kept counting (user 10-22: "视角还在原地").
+        boolean serverFresh = ps != null && hdgPoseNs > 0L && now - hdgPoseNs < 400_000_000L;
+        Vec3 pc = client ? m.getPosition(pt).add(0, m.getBbHeight() * 0.45, 0) : null;
+        if (pc != null && !(serverFresh && pc.distanceToSqr(ps) > 64.0)) {
+            p = pc;
+            v = m.position().subtract(m.xo, m.yo, m.zo);
+            if (v.lengthSqr() < 1.0e-6) v = m.getDeltaMovement();
+            if (v.lengthSqr() < 1.0e-6) v = m.getLookAngle();
+            followVel = v;
+        } else if (ps != null) {
+            p = ps;
+            v = pv;
+            if (pv.lengthSqr() > 1.0e-6) followVel = pv.scale(0.5);   // poses come every 2 ticks
+        }
+        if (now - followLogNs > 1_000_000_000L && followLogs < 15) {   // diagnostic for the next log (first 15 s of each follow session)
+            followLogNs = now;
+            followLogs++;
+            com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[WeaponCam] id={} src={} client={} server={} fresh={} drift={} target={}",
+                    targetEntityId, p == pc && pc != null ? "client" : p == ps && ps != null ? "server" : "stale",
+                    pc == null ? "-" : String.format(java.util.Locale.ROOT, "%.0f,%.0f,%.0f", pc.x, pc.y, pc.z),
+                    ps == null ? "-" : String.format(java.util.Locale.ROOT, "%.0f,%.0f,%.0f", ps.x, ps.y, ps.z),
+                    serverFresh, pc != null && ps != null ? String.format(java.util.Locale.ROOT, "%.1f", pc.distanceTo(ps)) : "-",
+                    followTarget == null ? "-" : String.format(java.util.Locale.ROOT, "%.0f,%.0f,%.0f", followTarget.x, followTarget.y, followTarget.z));
         }
         if (p == null) {
             if (followTarget == null) return;

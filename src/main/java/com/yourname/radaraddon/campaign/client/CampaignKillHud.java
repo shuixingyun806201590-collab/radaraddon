@@ -77,7 +77,25 @@ public final class CampaignKillHud {
 
     public static void clear() { ENTRIES.clear(); streak = 0; lastKill = Long.MIN_VALUE / 2; }
 
+    /** Set when the overlay layer drew this frame; full-screen views (EO pod, periscope, ...) cancel every overlay. */
+    private static boolean overlayDrew;
+
+    /** Overlay layer (campaign_kill). */
     public static void render(GuiGraphics g, int width, int height) {
+        overlayDrew = true;
+        draw(g, width, height);
+    }
+
+    /**
+     * After the whole GUI (CampaignKillHudLate): a view that cancelled the overlay layer, such as the EO pod, still shows
+     * the notice, drawn over that view's own HUD (user 10-22: "击杀提示好像在光电吊舱看不见").
+     */
+    static void late(GuiGraphics g, int width, int height) {
+        if (!overlayDrew) draw(g, width, height);
+        overlayDrew = false;
+    }
+
+    private static void draw(GuiGraphics g, int width, int height) {
         if (ENTRIES.isEmpty()) { lastFrame = 0; return; }
         Minecraft mc = Minecraft.getInstance();
         if (mc.options.hideGui) return;
