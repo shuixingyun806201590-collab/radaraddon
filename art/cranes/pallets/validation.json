@@ -1,6 +1,13 @@
 {
-  "styles": 3,
-  "connection_states_per_style": 16,
-  "models": 48,
+  "styles": 1,
+  "models": 16,
+  "parts_per_tile": {
+    "deck_plank": 7,
+    "fork_pocket_post": 9,
+    "bottom_runner": 3,
+    "load_crossbeam": 3,
+    "nail_head": 28
+  },
+  "original_atlas_sha256": "9c46d8f4a61782fb076b740f1c8232b816e58a0079eb555b47f0dedb6bbbacb9",
   "errors": []
 }

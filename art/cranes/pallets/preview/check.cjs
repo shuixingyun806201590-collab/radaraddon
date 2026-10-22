@@ -2,7 +2,7 @@ const fs=require('fs');const {chromium}=require('C:/Users/3k9s/.cache/codex-runt
 (async()=>{const b=await chromium.launch({headless:true,executablePath:'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',args:['--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader']});try{
  const p=await b.newPage({viewport:{width:1550,height:1050}}),errors=[];p.on('pageerror',e=>errors.push(String(e)));p.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url())});
  await p.goto('http://127.0.0.1:8783/pallets/preview/');await p.waitForFunction(()=>window.ready);
- for(const style of ['pallet_wood','pallet_reinforced','pallet_grating']){
+ for(const style of ['pallet_original']){
   await p.evaluate(style=>setStyle(style),style);
   for(const layout of ['single','platform','corner','ring']){await p.evaluate(l=>setLayout(l),layout);await p.screenshot({path:`D:/5-tor-reference/art/cranes/pallets/preview/${style}-${layout}.png`})}
  }

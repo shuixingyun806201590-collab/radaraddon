@@ -1,38 +1,14 @@
 [
   {
-    "name": "pallet_grating_00.bbmodel",
+    "name": "pallet_original_00.bbmodel",
     "format": "java_block",
-    "elements": 35,
+    "elements": 50,
     "roundtripMismatch": false
   },
   {
-    "name": "pallet_grating_15.bbmodel",
+    "name": "pallet_original_15.bbmodel",
     "format": "java_block",
-    "elements": 23,
-    "roundtripMismatch": false
-  },
-  {
-    "name": "pallet_reinforced_00.bbmodel",
-    "format": "java_block",
-    "elements": 27,
-    "roundtripMismatch": false
-  },
-  {
-    "name": "pallet_reinforced_15.bbmodel",
-    "format": "java_block",
-    "elements": 15,
-    "roundtripMismatch": false
-  },
-  {
-    "name": "pallet_wood_00.bbmodel",
-    "format": "java_block",
-    "elements": 19,
-    "roundtripMismatch": false
-  },
-  {
-    "name": "pallet_wood_15.bbmodel",
-    "format": "java_block",
-    "elements": 15,
+    "elements": 50,
     "roundtripMismatch": false
   }
 ]

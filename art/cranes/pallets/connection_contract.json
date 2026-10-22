@@ -1,9 +1,9 @@
 {
   "asset_names": [
-    "pallet_wood",
-    "pallet_reinforced",
-    "pallet_grating"
+    "pallet_original"
   ],
+  "source": "art/supply_pallet/models/empty_pallet",
+  "preserved": "7 deck boards, 9 posts, 3 runners, 3 crossbeams, 28 nails; original atlas",
   "mask_bits": {
     "north": 1,
     "east": 2,
@@ -14,7 +14,7 @@
     1,
     1
   ],
-  "height_px": 6,
+  "visual_height_blocks": 0.186,
   "collision_box_px": [
     [
       0,
@@ -23,12 +23,11 @@
     ],
     [
       16,
-      6,
+      3,
       16
     ]
   ],
-  "join_rule": "Connect same-height compatible pallets on N/E/S/W only. All three styles are compatible.",
-  "placement_and_removal": "Recompute own connections and four neighbor connections on placement/removal/load.",
-  "diagonals": "Do not connect diagonals; missing-cell edges remain exposed.",
-  "game_status": "Art and state assets only. Block registration / properties / neighbor updates are not implemented."
+  "join_rule": "Same-height pallets on N/E/S/W; extend touching boards to grid boundary. Keep original open fork pockets.",
+  "placement_and_removal": "Update self and four neighbors on placement/removal/load. No diagonal or cross-height connections.",
+  "game_status": "Art/state assets only; game registration and neighbor updates not implemented."
 }
