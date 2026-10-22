@@ -28,7 +28,7 @@ public final class CampaignEvents {
         if(e.kind==ShipDamageKind.BLOCKS)u.tickBlocks+=amount;else u.tickMass+=amount;
         // A Harpoon off the player's own aircraft rack has no player owner: credit its crew, or the kill paid and announced nobody (user 10-22).
         CampaignCombat.damage(e.level,u,Math.max(u.tickBlocks,u.tickMass)-before,
-                e.attackerPlayer!=null?e.attackerPlayer.getUUID():CampaignCombat.crew(e.level,e.attackerShipId));
+                e.attackerPlayer!=null?e.attackerPlayer.getUUID():CampaignCombat.crew(e.level,e.attackerShipId,e.targetShipId,e.gameTime));
     }
 
     @SubscribeEvent public static void lost(ShipLostEvent e) {

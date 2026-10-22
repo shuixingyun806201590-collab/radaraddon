@@ -460,8 +460,9 @@ public final class WeaponDestructionService extends SavedData {
         if(job.appliedBlocks.isEmpty())return;
         Entity attacker=attackerOf(level,job.request.source());
         if(attacker==null)attacker=attackerOf(level,job.request.owner());
+        Long launch=LAUNCH.get(job.request.id());
         for(var entry:job.appliedBlocks.entrySet()) {
-            com.yourname.radaraddon.combat.ShipDamageEvents.blocks(level,entry.getKey(),attacker,entry.getValue());
+            com.yourname.radaraddon.combat.ShipDamageEvents.blocks(level,entry.getKey(),attacker,entry.getValue(),launch==null?0L:launch);
             // Never replace an expired munition's identity with its owner for learning credit.
             com.yourname.radaraddon.deadlystrike.DsLearnHits.shipBlocks(level,job.request.source(),entry.getKey(),entry.getValue());
         }
@@ -469,6 +470,9 @@ public final class WeaponDestructionService extends SavedData {
     }
 
     /** The blast's source entity, or its owner once the source has exploded and been removed. */
+    /** Launching ship of each blast's round, taken while the round still existed (not saved: kill credit only). */
+    private static final Map<UUID,Long> LAUNCH=Collections.synchronizedMap(new LinkedHashMap<>(){@Override protected boolean removeEldestEntry(Map.Entry<UUID,Long> e){return size()>2048;}});
+    static void rememberLaunch(UUID request,long ship){if(request!=null&&ship>0)LAUNCH.put(request,ship);}
     static Entity attackerOf(ServerLevel level,DestructionRequest request){
         Entity attacker=attackerOf(level,request.source());
         return attacker!=null?attacker:attackerOf(level,request.owner());

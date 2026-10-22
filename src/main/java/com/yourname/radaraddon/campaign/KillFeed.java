@@ -45,7 +45,7 @@ public final class KillFeed {
     /** Player damage our weapons did to a hull (fallback when TAOV has no contribution for it). */
     @SubscribeEvent
     public static void damage(ShipDamageEvent e) {
-        UUID who = e.attackerPlayer != null ? e.attackerPlayer.getUUID() : CampaignCombat.crew(e.level, e.attackerShipId);   // rack rounds: the launching crew
+        UUID who = e.attackerPlayer != null ? e.attackerPlayer.getUUID() : CampaignCombat.crew(e.level, e.attackerShipId, e.targetShipId, e.gameTime);   // rack rounds: the launching crew
         if (who == null || e.targetShipId <= 0 || !(e.amount > 0)) return;
         long now = e.gameTime;
         if (HIT_AT.size() > 512) {
