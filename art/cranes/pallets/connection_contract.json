@@ -1,0 +1,34 @@
+{
+  "asset_names": [
+    "pallet_wood",
+    "pallet_reinforced",
+    "pallet_grating"
+  ],
+  "mask_bits": {
+    "north": 1,
+    "east": 2,
+    "south": 4,
+    "west": 8
+  },
+  "footprint_blocks_xz": [
+    1,
+    1
+  ],
+  "height_px": 6,
+  "collision_box_px": [
+    [
+      0,
+      0,
+      0
+    ],
+    [
+      16,
+      6,
+      16
+    ]
+  ],
+  "join_rule": "Connect same-height compatible pallets on N/E/S/W only. All three styles are compatible.",
+  "placement_and_removal": "Recompute own connections and four neighbor connections on placement/removal/load.",
+  "diagonals": "Do not connect diagonals; missing-cell edges remain exposed.",
+  "game_status": "Art and state assets only. Block registration / properties / neighbor updates are not implemented."
+}

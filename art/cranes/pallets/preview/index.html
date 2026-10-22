@@ -1,0 +1,56 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>一格一块 · 拼接托板</title><style>
+*{box-sizing:border-box}body{margin:0;background:#d9dfdb;color:#24332f;font:14px system-ui}canvas{display:block}aside{position:absolute;left:24px;top:24px;width:270px;background:#f2f1e9ed;border:1px solid #9ba99c;padding:23px;border-radius:8px}small{font-size:10px;letter-spacing:2px;color:#88723e}h1{font-size:27px;margin:12px 0 4px}p{font-size:12px;line-height:1.8;color:#52645b}label{display:block;margin:18px 0 7px}select,button{font:inherit;padding:9px;border:1px solid #a2ab98;border-radius:4px;background:#dfe4d7;color:#24342d;cursor:pointer}select{width:100%}.row{display:flex;gap:6px;margin:10px 0}.row button{flex:1}#count{font-size:11px}footer{position:absolute;bottom:18px;left:24px;font-size:11px;color:#52655c}#tag{position:absolute;right:22px;top:23px;background:#eff0e5dd;border:1px solid #a0a995;padding:10px 16px;border-radius:4px}
+#paint{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:8px 0}#paint button{height:30px;padding:0;font-size:10px}#paint button.on{background:#826046;color:#fff;border-color:#64492f}aside{padding:20px}.row button{font-size:12px;padding:7px}h1{font-size:25px}</style>
+<aside><small>RADARADDON / MODULAR PALLETS</small><h1>一格一块 · 拼接托板</h1><p>原木、金属包边与钢格栅<br>每块 1×1 格 · 薄型托板</p>
+<label>托板样式</label><select id="style"><option value="pallet_wood">原木托板</option><option value="pallet_reinforced" selected>金属包边木托板</option><option value="pallet_grating">钢格栅托板</option></select>
+<label>快速拼接</label><div class="row"><button data-layout="single">单块</button><button data-layout="strip">长条</button><button data-layout="platform">2×3</button></div><div class="row"><button data-layout="corner">L 形</button><button data-layout="tee">T 形</button><button data-layout="ring">回形</button></div>
+<label>点击格子，添加或移除一块</label><div id="paint"></div>
+<div class="row"><button data-view="hero">整体</button><button data-view="top">俯视</button><button data-view="bottom">底部</button></div>
+<label><input id="rotate" type="checkbox"> 缓慢旋转</label><p id="desc"></p><p>相邻边自动接合，只在外沿保留收边。删掉一块后，缺口重新补上外沿。</p></aside>
+<div id="tag">载入中</div><footer>美术拼接预览 · 游戏中的放置与邻接更新尚未接入</footer>
+<script type="importmap">{"imports":{"three":"../../preview/vendor/three.module.js"}}</script><script type="module">import * as T from'three';import{OrbitControls}from'../../preview/vendor/OrbitControls.js';import{mergeGeometries}from'../../preview/vendor/BufferGeometryUtils.js';
+const scene=new T.Scene();scene.background=new T.Color('#d1dbd6');scene.fog=new T.Fog('#d1dbd6',95,220);
+const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setSize(innerWidth,innerHeight);renderer.setViewport(310,0,innerWidth-310,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;document.body.appendChild(renderer.domElement);
+const camera=new T.PerspectiveCamera(38,(innerWidth-310)/innerHeight,.05,300),controls=new OrbitControls(camera,renderer.domElement);controls.autoRotateSpeed=.6;controls.maxDistance=100;
+scene.add(new T.HemisphereLight(0xe5edee,0x6b7763,2.4));const sun=new T.DirectionalLight(0xffe9c9,3);sun.position.set(24,42,-21);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-32,right:32,top:32,bottom:-32,near:1,far:100});sun.shadow.normalBias=.035;scene.add(sun);scene.add(sun.target);sun.shadow.bias=-.0001;const fill=new T.DirectionalLight(0xc9e1ec,1);fill.position.set(-30,20,30);scene.add(fill);
+const floor=new T.Mesh(new T.PlaneGeometry(500,500),new T.MeshStandardMaterial({color:0x99a391,roughness:1}));floor.rotation.x=-Math.PI/2;floor.position.y=-.02;floor.receiveShadow=true;scene.add(floor);const grid=new T.GridHelper(100,100,0x8d9a85,0x9caa93);grid.material.transparent=true;grid.material.opacity=.4;scene.add(grid);
+const data=await(await fetch('models.json?rev=pallet-tiles-1')).json(),textures={},materials={},cache={};
+const refs=[...new Set(Object.values(data).flatMap(m=>Object.values(m.textures)))];await Promise.all(refs.map(async ref=>{const t=await new T.TextureLoader().loadAsync('../assets/radaraddon/textures/block/'+ref.split('/').pop()+'.png');t.magFilter=T.NearestFilter;t.minFilter=T.NearestMipmapLinearFilter;t.colorSpace=T.SRGBColorSpace;textures[ref]=t;materials[ref]=new T.MeshStandardMaterial({map:t,roughness:1})}));
+const faceNames=['east','west','up','down','south','north'];
+function block(id){if(cache[id])return cache[id].clone();const spec=data[id],batches={},group=new T.Group();
+ for(const el of spec.elements){const a=new T.Vector3(...el.from),b=new T.Vector3(...el.to),size=b.clone().sub(a).multiplyScalar(1/16),c=a.clone().add(b).multiplyScalar(1/32).subScalar(.5);const geo=new T.BoxGeometry(size.x,size.y,size.z).toNonIndexed();geo.translate(c.x,c.y,c.z);
+  if(el.rotation){const r=el.rotation,o=new T.Vector3(...r.origin).multiplyScalar(1/16).subScalar(.5);geo.translate(-o.x,-o.y,-o.z);const mat=new T.Matrix4().makeRotationAxis(new T.Vector3(r.axis==='x'?1:0,r.axis==='y'?1:0,r.axis==='z'?1:0),T.MathUtils.degToRad(r.angle));geo.applyMatrix4(mat);geo.translate(o.x,o.y,o.z)}
+  for(let i=0;i<6;i++){const f=el.faces[faceNames[i]],ref=spec.textures[f.texture.slice(1)],g=new T.BufferGeometry();for(const key of ['position','normal','uv']){const attr=geo.attributes[key],n=attr.itemSize;g.setAttribute(key,new T.Float32BufferAttribute(attr.array.slice(i*6*n,(i+1)*6*n),n))}const uv=g.attributes.uv;for(let j=0;j<uv.count;j++)uv.setXY(j,(f.uv[0]+uv.getX(j)*(f.uv[2]-f.uv[0]))/16,1-(f.uv[3]-uv.getY(j)*(f.uv[3]-f.uv[1]))/16);(batches[ref]??=[]).push(g)}geo.dispose()
+ }
+ for(const[ref,gs]of Object.entries(batches)){const m=new T.Mesh(mergeGeometries(gs),materials[ref]);m.castShadow=m.receiveShadow=true;group.add(m);gs.forEach(g=>g.dispose())}cache[id]=group;return group.clone();}
+
+let pieces=[],current,bounds;let cells=new Set();let chosen='pallet_reinforced';
+const dirs=[[0,-1,1],[1,0,2],[0,1,4],[-1,0,8]];
+const layouts={single:[[0,0]],strip:[[0,-1],[0,0],[0,1]],platform:[[0,-1],[1,-1],[0,0],[1,0],[0,1],[1,1]],corner:[[0,-1],[0,0],[0,1],[1,1]],tee:[[-1,-1],[0,-1],[1,-1],[0,0],[0,1]],ring:[[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]]};
+function mergeParts(){const batches={},special=[];for(const p of pieces){p.updateMatrixWorld(true);p.traverse(n=>{if(!n.isMesh)return;const ref=n.material.uuid,g=n.geometry.clone().applyMatrix4(n.matrixWorld);(batches[ref]??={material:n.material,gs:[]}).gs.push(g)})}const root=new T.Group();for(const{material,gs}of Object.values(batches)){const mesh=new T.Mesh(mergeGeometries(gs),material);mesh.castShadow=mesh.receiveShadow=true;root.add(mesh);gs.forEach(g=>g.dispose())}return root}
+
+function rebuild(){
+ if(current){scene.remove(current);current.traverse(n=>n.geometry?.dispose())}
+ pieces=[];const masks={};for(const key of cells){const [x,z]=key.split(',').map(Number);let mask=0;
+   for(const[dx,dz,bit]of dirs)if(cells.has(`${x+dx},${z+dz}`))mask|=bit;
+   masks[key]=mask;const part=block(chosen+'_'+String(mask).padStart(2,'0'));part.position.set(x,.53,z);pieces.push(part);
+ }
+ current=mergeParts();scene.add(current);bounds=cells.size?new T.Box3().setFromObject(current):new T.Box3(new T.Vector3(-.5,0,-.5),new T.Vector3(.5,.4,.5));
+ const c=bounds.getCenter(new T.Vector3()),size=bounds.getSize(new T.Vector3()),span=Math.max(size.x,size.z,1),extent=span*.9+1;
+ sun.position.copy(c).add(new T.Vector3(1,1.8,-1).normalize().multiplyScalar(10));sun.target.position.copy(c);sun.target.updateMatrixWorld(true);
+ Object.assign(sun.shadow.camera,{left:-extent,right:extent,top:extent,bottom:-extent,near:.1,far:35});sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.004;
+ const label=document.querySelector('#style').selectedOptions[0].textContent;document.querySelector('#tag').textContent=label+' / '+cells.size+' 块';
+ document.querySelector('#desc').textContent=cells.size?`${cells.size} 块托板 · 共用平整上表面 · 高 6/16 格`:'点击上方格子添加第一块托板。';
+ document.querySelectorAll('#paint button').forEach(b=>{b.classList.toggle('on',cells.has(b.dataset.cell));b.textContent=cells.has(b.dataset.cell)?'■':'＋'});
+ view('hero');Object.assign(window,{ready:true,current,masks,cells:[...cells],chosen});
+}
+function setLayout(name){cells=new Set((layouts[name]||layouts.platform).map(c=>c.join(',')));rebuild()}
+function setStyle(style){chosen=style;document.querySelector('#style').value=style;rebuild()}
+function toggleCell(key){cells.has(key)?cells.delete(key):cells.add(key);rebuild()}
+function view(name){const c=bounds.getCenter(new T.Vector3()),s=bounds.getSize(new T.Vector3()),r=s.length()*.5/Math.sin(T.MathUtils.degToRad(camera.fov*.5))*1.10;const poses={hero:[1,.65,-1.25],front:[0,.18,-1.65],back:[-1,.55,1.2],top:[.01,1.7,.02],bottom:[1,-.72,-1.3]};const v=new T.Vector3(...(poses[name]||poses.hero)).normalize().multiplyScalar(r);camera.position.copy(c).add(v);controls.target.copy(c);floor.visible=grid.visible=name!=='bottom';controls.update()}
+
+for(let z=-2;z<=2;z++)for(let x=-2;x<=2;x++){const b=document.createElement('button');b.dataset.cell=`${x},${z}`;b.setAttribute('aria-label',`托板格 ${x},${z}`);b.onclick=()=>toggleCell(b.dataset.cell);document.querySelector('#paint').append(b)}
+document.querySelector('#style').onchange=e=>setStyle(e.target.value);document.querySelectorAll('[data-layout]').forEach(b=>b.onclick=()=>setLayout(b.dataset.layout));document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>view(b.dataset.view));document.querySelector('#rotate').onchange=e=>controls.autoRotate=e.target.checked;
+onresize=()=>{renderer.setSize(innerWidth,innerHeight);renderer.setViewport(310,0,innerWidth-310,innerHeight);camera.aspect=(innerWidth-310)/innerHeight;camera.updateProjectionMatrix()};
+function draw(){requestAnimationFrame(draw);controls.update();renderer.render(scene,camera)}draw();Object.assign(window,{setLayout,setStyle,toggleCell,view});const q=new URLSearchParams(location.search);chosen=q.get('style')||chosen;document.querySelector('#style').value=chosen;setLayout(q.get('layout')||'platform');
+</script></html>
