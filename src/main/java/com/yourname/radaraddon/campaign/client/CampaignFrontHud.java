@@ -36,17 +36,20 @@ public final class CampaignFrontHud {
     }
     private static void show(String text,int color,long t){toast=text;toastColor=color;toastUntil=t+120;}
 
+    /** Lowest GUI y drawn this frame (0 = nothing): the kill notice stacks below the stronghold panel. */
+    static int bottom;
     public static void render(GuiGraphics g,int w,int h){
+        bottom=0;
         var mc=Minecraft.getInstance();if(mc.level==null||mc.player==null||mc.options.hideGui)return;
         if(!CampaignClient.state.getString("dimension").equals(mc.level.dimension().location().toString()))return;
         long t=mc.level.getGameTime();Font font=mc.font;int y=34;
-        if(t<toastUntil&&!toast.isEmpty()){int tw=font.width(toast)+16;g.fill(w/2-tw/2,y,w/2+tw/2,y+14,0xcc0b1218);g.fill(w/2-tw/2,y+13,w/2+tw/2,y+14,toastColor);g.drawCenteredString(font,toast,w/2,y+3,toastColor);y+=20;}
+        if(t<toastUntil&&!toast.isEmpty()){int tw=font.width(toast)+16;g.fill(w/2-tw/2,y,w/2+tw/2,y+14,0xcc0b1218);g.fill(w/2-tw/2,y+13,w/2+tw/2,y+14,toastColor);g.drawCenteredString(font,toast,w/2,y+3,toastColor);y+=20;bottom=y;}
         CompoundTag site=nearest(mc.player.getX(),mc.player.getZ());if(site==null)return;
         double range=CampaignClient.state.getDouble("captureRadius"),dist=Math.hypot(mc.player.getX()-site.getDouble("x"),mc.player.getZ()-site.getDouble("z"));
         long elapsed=Math.max(0,t-CampaignClient.received);int st=site.getInt("state");boolean inside=dist<=range;
         int pw=232,x=w/2-pw/2,lines=st==0?3:2+(site.getBoolean("engineer")?1:0);
         boolean flash=t<bombFlashUntil&&(t/4)%2==0;
-        g.fill(x,y,x+pw,y+15+lines*11+(st==0?8:0),flash?0xcc4a0d0d:0xb80b1218);
+        g.fill(x,y,x+pw,y+15+lines*11+(st==0?8:0),flash?0xcc4a0d0d:0xb80b1218);bottom=y+15+lines*11+(st==0?8:0);
         int head=st==0?0xffffc94a:0xff58b7ff;
         g.drawString(font,"据点 #"+site.getInt("id")+" · "+(st==0?"争夺中":"已占领")+(site.getBoolean("fast")?" [测试]":""),x+6,y+4,head,false);
         String where=inside?"§a在据点内":"§7距据点 "+(int)Math.max(0,dist-range)+" 格";g.drawString(font,where,x+pw-6-font.width(where),y+4,0xffffffff,false);

@@ -14,16 +14,18 @@ import static com.yourname.radaraddon.campaign.client.ThreatIcons.ease;
 import static com.yourname.radaraddon.campaign.client.ThreatIcons.seg;
 
 /**
- * Campaign kill notice (War Thunder "destroyed" style, approved preview 10-22), centred under the crosshair: the
+ * Campaign kill notice (War Thunder "destroyed" style, approved preview 10-22; top of the screen in white, user 10-22): the
  * unit's silhouette dies its own way ({@link KillFx}), "摧毁敌方单位" / "协助摧毁" wipes in, then the unit name and the
  * player's reward share count up. Newest on top, older ones shrink and slide down, at most 4. Kills within 8 s stack
  * a 双杀/三杀 badge; assists never count toward a streak.
  */
 public final class CampaignKillHud {
     private static final long FADE_MS = 450, STREAK_MS = 8000;
-    private static final int MAX = 4, WARN = 0xFF8A1F, HOT = 0xFFB15C, FLAME = 0xFFF1C4;
+    private static final int MAX = 4;
+    /** White scheme (preview "白金"): title white, art warm white, names grey, reward gold. */
+    private static final int TITLE = 0xFFFFFF, INK = 0xF2EEE6, FLAME = 0xFFFFFF, SUB = 0xC4CAD1, ASSIST = 0xC4CAD1, REWARD = 0xFFD25C;
     private static final float ICON_W = 34, UNIT = ICON_W / 48f, ICON_H = 30 * UNIT, TX = ICON_W + 7, ROW = 34, ROW_SMALL = 27;
-    private static final float TITLE = 1.3f, TITLE_ASSIST = 1.15f, SMALL = .85f, BADGE = .8f;
+    private static final float TITLE_SCALE = 1.3f, TITLE_ASSIST = 1.15f, SMALL = .85f, BADGE = .8f;
     private static final String[] STREAK = {"", "", "双杀", "三杀", "四杀"};
     private static final List<CampaignKillEntry> ENTRIES = new ArrayList<>();
     private static final Random RNG = new Random();
@@ -72,7 +74,7 @@ public final class CampaignKillHud {
         lastFrame = now;
         ENTRIES.removeIf(e -> now >= e.end);
         if (ENTRIES.isEmpty()) return;
-        float minPx = (float) (1.0 / mc.getWindow().getGuiScale()), y = height * .585f, k = Math.min(1, dt * 12);
+        float minPx = (float) (1.0 / mc.getWindow().getGuiScale()), y = Math.max(height * .12f, CampaignFrontHud.bottom + 8), k = Math.min(1, dt * 12);   // top of the screen, below the stronghold panel
         for (int i = 0; i < ENTRIES.size(); i++) {   // newest at the anchor, older ones shrink and slide down
             CampaignKillEntry e = ENTRIES.get(i);
             float sc = i == 0 ? 1 : .8f;
@@ -93,13 +95,13 @@ public final class CampaignKillHud {
         double in = seg(t, 0, .22), out = seg(t, life - FADE_MS / 1000.0, life);
         float alpha = (float) (popAlpha(in) * (1 - out));
         if (alpha <= .02f) return;
-        float ts = e.assist ? TITLE_ASSIST : TITLE, th = font.lineHeight * ts;
+        float ts = e.assist ? TITLE_ASSIST : TITLE_SCALE, th = font.lineHeight * ts;
         float tw = font.width(e.title) * ts, nw = font.width(e.name) * SMALL, rw = font.width(reward(e, 1)) * SMALL;
         String label = e.streak > 1 ? badge(e.streak) : "";
         float bw = label.isEmpty() ? 0 : font.width(label) * BADGE + 6;
         float gw = TX + Math.max(tw + (bw > 0 ? bw + 5 : 0), nw + 6 + rw);
         float ox = cx - gw * e.sc / 2, oy = e.y - (float) (out * 4);
-        int ink = e.assist ? WARN : HOT;
+        int ink = e.assist ? ASSIST : INK;
         g.pose().pushPose();
         g.pose().translate(ox, oy, 0);
         g.pose().scale(e.sc, e.sc, 1);
@@ -117,7 +119,7 @@ public final class CampaignKillHud {
     /** t is shifted so the title always follows the hit. */
     private static void texts(GuiGraphics g, Font font, ThreatCanvas c, CampaignKillEntry e, double t, float alpha, int ink,
                               float ts, float th, float tw, float nw, float bw, float gw, String label, float ox, float oy) {
-        int titleCol = e.assist ? WARN : HOT;
+        int titleCol = e.assist ? ASSIST : TITLE;
         double w = seg(t, .42, .78), we = ease(w);
         float ta = alpha * (float) popAlpha(seg(t, .42, .6)), sc = e.sc;
         // title wipes in left to right behind a bright edge (scissor is in GUI space, outside the pose)
@@ -159,11 +161,11 @@ public final class CampaignKillHud {
         double a2 = seg(t, .75, .95);
         if (a2 <= 0) return;
         float x = TX - 4 * (float) (1 - ease(a2)), y = th + 4.6f;
-        text(g, font, e.name, x, y, SMALL, WARN, alpha * (float) a2);
+        text(g, font, e.name, x, y, SMALL, SUB, alpha * (float) a2);
         double r = ease(seg(t, .95, 1.5));
         if (r > 0) {
             double glow = t > 1.5 ? 1 - seg(t, 1.5, 1.95) : 0;
-            text(g, font, reward(e, r), x + nw + 6, y, SMALL, mix(FLAME, 0xFFFFFF, glow), alpha * (float) seg(t, .95, 1.1));
+            text(g, font, reward(e, r), x + nw + 6, y, SMALL, mix(REWARD, 0xFFFFFF, glow), alpha * (float) seg(t, .95, 1.1));
         }
     }
 
