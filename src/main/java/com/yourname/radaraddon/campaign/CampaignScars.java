@@ -1,0 +1,286 @@
+package com.yourname.radaraddon.campaign;
+
+import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.longs.Long2IntMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.LevelResource;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.level.LevelEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.zip.GZIPInputStream;
+import java.util.zip.GZIPOutputStream;
+
+/**
+ * Campaign terrain repair (user 10-22: "这种地形被完全摧毁了还会在原地刷吗 要不加个和沉船残骸一样的地形复原？"), the same idea as the
+ * wreck sites: remember the first state of every block the campaign changed at a node (pad clearing, foundations, components)
+ * and every block weapons broke within {@link #AREA} blocks of its components, then put those back - the whole site when the
+ * node is destroyed and moves elsewhere ({@link #retire}), a component's surroundings when it is rebuilt in place
+ * ({@link #healAround}). Only loaded chunks are written, a budget per tick, lowest blocks first; a cell is put back only when it
+ * is now air, fluid, fire, a campaign block / wreck, or still what the campaign put there - anything else a player changed stays.
+ * Journals live in world/data/radaraddon_campaign_scars, not in the campaign SavedData.
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon")
+public final class CampaignScars {
+    static final int AREA = 32, CAP = 400_000, BUDGET = 3000, HEAL_RADIUS = 14;
+    private static final int MAGIC = 0x52435343, VERSION = 1;
+    private static final Map<Integer, CampaignScar> SCARS = new HashMap<>();
+    private static final Long2ObjectOpenHashMap<CampaignScarBatch> QUEUE = new Long2ObjectOpenHashMap<>();
+    /** node, x, z of every standing (or not yet replaced) fixed component of a placed node. */
+    private static int[] areas = new int[0];
+    private static boolean loaded, queueDirty;
+
+    private CampaignScars() {}
+
+    private static boolean live(ServerLevel l) { return l != null && l.dimension() == Level.OVERWORLD && CampaignProtection.active(l); }
+
+    /** The campaign is about to change this block of its node: remember what it was (first change only). */
+    static void notePrior(ServerLevel l, int node, BlockPos p, BlockState state) {
+        if (!live(l)) return;
+        ensureLoaded(l);
+        record(node, p, state);
+    }
+
+    private static void record(int node, BlockPos p, BlockState state) {
+        CampaignScar s = SCARS.computeIfAbsent(node, CampaignScar::new);
+        if (s.prior.size() >= CAP) { s.capped = true; return; }
+        if (s.prior.putIfAbsent(p.asLong(), Block.getId(state)) == -1) s.dirty = true;
+    }
+
+    /** What the campaign wrote at this block (a later repair may remove it). */
+    static void notePlaced(ServerLevel l, int node, BlockPos p, BlockState state) {
+        if (!live(l)) return;
+        CampaignScar s = SCARS.computeIfAbsent(node, CampaignScar::new);
+        s.placed.put(p.asLong(), Block.getId(state));
+        s.dirty = true;
+    }
+
+    /** A weapon is about to break this world block: remembered when it lies at a campaign node. */
+    public static void noteBreak(ServerLevel l, BlockPos p, BlockState state) {
+        if (areas.length == 0 || state == null || state.isAir() || l == null || l.dimension() != Level.OVERWORLD) return;
+        int x = p.getX(), z = p.getZ();
+        for (int i = 0; i < areas.length; i += 3) {
+            if (Math.abs(areas[i + 1] - x) > AREA || Math.abs(areas[i + 2] - z) > AREA) continue;
+            record(areas[i], p, state);   // areas are only filled for a live campaign overworld, already loaded
+            return;
+        }
+    }
+
+    /** The node leaves this site (destroyed and rebuilt elsewhere, or reset): put the whole site back. */
+    static void retire(ServerLevel l, int node) {
+        if (!live(l)) return;
+        ensureLoaded(l);
+        CampaignScar s = SCARS.remove(node);
+        if (s == null) return;
+        for (Long2IntMap.Entry e : s.prior.long2IntEntrySet()) enqueue(e.getLongKey(), e.getIntValue(), s.placed.get(e.getLongKey()));
+        deleteFile(l, node);
+    }
+
+    /** A destroyed component is rebuilt in place: fill the craters around it first, leaving the other pads alone. */
+    static void healAround(ServerLevel l, CampaignSavedData d, CampaignNode n, CampaignUnit rebuilt) {
+        if (!live(l)) return;
+        ensureLoaded(l);
+        CampaignScar s = SCARS.get(n.id);
+        if (s == null || s.prior.isEmpty()) return;
+        int cx = (int) Math.floor(rebuilt.pos.x), cz = (int) Math.floor(rebuilt.pos.z);
+        IntArrayList keep = new IntArrayList();   // x, z, half-size of the pads still standing
+        for (CampaignUnit u : d.units.values()) {
+            if (u.node != n.id || u.kind.mobile() || u.retired || !u.alive() || u == rebuilt) continue;
+            keep.add((int) Math.floor(u.pos.x)); keep.add((int) Math.floor(u.pos.z)); keep.add(u.kind == CampaignKind.RADAR ? 9 : 7);
+        }
+        var it = s.prior.long2IntEntrySet().iterator();
+        while (it.hasNext()) {
+            Long2IntMap.Entry e = it.next();
+            long key = e.getLongKey();
+            int x = BlockPos.getX(key), z = BlockPos.getZ(key);
+            if (Math.abs(x - cx) > HEAL_RADIUS || Math.abs(z - cz) > HEAL_RADIUS) continue;
+            boolean pad = false;
+            for (int i = 0; i < keep.size() && !pad; i += 3) pad = Math.abs(x - keep.getInt(i)) <= keep.getInt(i + 2) && Math.abs(z - keep.getInt(i + 1)) <= keep.getInt(i + 2);
+            if (pad) continue;
+            enqueue(key, e.getIntValue(), s.placed.remove(key));
+            it.remove();
+            s.dirty = true;
+        }
+    }
+
+    private static void enqueue(long key, int prior, int placed) {
+        long chunk = ChunkPos.asLong(BlockPos.getX(key) >> 4, BlockPos.getZ(key) >> 4);
+        CampaignScarBatch b = QUEUE.get(chunk);
+        if (b == null) QUEUE.put(chunk, b = new CampaignScarBatch());
+        b.add(key, prior, placed);
+        queueDirty = true;
+    }
+
+    @SubscribeEvent
+    public static void tick(TickEvent.LevelTickEvent e) {
+        if (e.phase != TickEvent.Phase.END || !(e.level instanceof ServerLevel l) || l.dimension() != Level.OVERWORLD) return;
+        long now = l.getGameTime();
+        if (now % 40 == 0) refreshAreas(l);
+        if (now % 5 != 0 || QUEUE.isEmpty() || !live(l)) return;
+        int budget = BUDGET;
+        var it = QUEUE.long2ObjectEntrySet().iterator();
+        while (it.hasNext() && budget > 0) {
+            Long2ObjectMap.Entry<CampaignScarBatch> row = it.next();
+            long chunk = row.getLongKey();
+            if (l.getChunkSource().getChunkNow(ChunkPos.getX(chunk), ChunkPos.getZ(chunk)) == null) continue;   // waits for the chunk
+            budget -= apply(l, row.getValue());
+            it.remove();
+            queueDirty = true;
+        }
+    }
+
+    /** Lowest blocks first, so sand and gravel land on what is under them. */
+    private static int apply(ServerLevel l, CampaignScarBatch b) {
+        int n = b.pos.size();
+        Integer[] order = new Integer[n];
+        for (int i = 0; i < n; i++) order[i] = i;
+        java.util.Arrays.sort(order, (a, c) -> Integer.compare(BlockPos.getY(b.pos.getLong(a)), BlockPos.getY(b.pos.getLong(c))));
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        for (int k : order) {
+            p.set(b.pos.getLong(k));
+            BlockState want = Block.stateById(b.prior.getInt(k)), cur = l.getBlockState(p);
+            if (want == null || cur == want || !replaceable(cur, b.placed.getInt(k))) continue;
+            l.setBlock(p, want, Block.UPDATE_CLIENTS);
+        }
+        return n;
+    }
+
+    private static boolean replaceable(BlockState cur, int placed) {
+        if (cur.isAir() || !cur.getFluidState().isEmpty() || cur.is(BlockTags.FIRE)) return true;
+        if (cur.getBlock() instanceof CampaignVehicleBlock || cur.getBlock() instanceof com.yourname.radaraddon.fleet.FleetPartBlock
+                || cur.getBlock() instanceof com.yourname.radaraddon.fleet.FleetLauncherBlock) return true;
+        if (placed == -1) return false;
+        BlockState mine = Block.stateById(placed);
+        return mine != null && mine.getBlock() == cur.getBlock();
+    }
+
+    private static void refreshAreas(ServerLevel l) {
+        if (!live(l)) { areas = new int[0]; return; }
+        ensureLoaded(l);
+        CampaignSavedData d = CampaignSavedData.get(l);
+        IntArrayList out = new IntArrayList();
+        for (CampaignUnit u : d.units.values()) {
+            if (u.kind.mobile() || u.retired) continue;
+            CampaignNode n = d.nodes.get(u.node);
+            if (n == null || !n.placed) continue;
+            out.add(n.id); out.add((int) Math.floor(u.pos.x)); out.add((int) Math.floor(u.pos.z));
+        }
+        areas = out.toIntArray();
+    }
+
+    /* ---------------- files: world/data/radaraddon_campaign_scars ---------------- */
+
+    private static Path dir(MinecraftServer server) {
+        return server.getWorldPath(LevelResource.ROOT).resolve("data").resolve("radaraddon_campaign_scars");
+    }
+
+    private static void ensureLoaded(ServerLevel l) {
+        if (loaded) return;
+        loaded = true;
+        Path dir = dir(l.getServer());
+        if (!Files.isDirectory(dir)) return;
+        try (var files = Files.list(dir)) {
+            for (Path f : (Iterable<Path>) files::iterator) {
+                String name = f.getFileName().toString();
+                try (DataInputStream in = new DataInputStream(new GZIPInputStream(Files.newInputStream(f)))) {
+                    if (in.readInt() != MAGIC || in.readInt() != VERSION) continue;
+                    if (name.equals("queue.bin")) {
+                        int count = in.readInt();
+                        for (int i = 0; i < count; i++) enqueue(in.readLong(), in.readInt(), in.readInt());
+                    } else if (name.startsWith("node-")) {
+                        CampaignScar s = new CampaignScar(in.readInt());
+                        s.capped = in.readBoolean();
+                        int a = in.readInt();
+                        for (int i = 0; i < a; i++) s.prior.put(in.readLong(), in.readInt());
+                        int b = in.readInt();
+                        for (int i = 0; i < b; i++) s.placed.put(in.readLong(), in.readInt());
+                        SCARS.put(s.node, s);
+                    }
+                } catch (IOException ex) {
+                    com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("Campaign scar file {} unreadable: {}", name, ex.toString());
+                }
+            }
+        } catch (IOException ex) {
+            com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("Campaign scars not loaded: {}", ex.toString());
+        }
+        queueDirty = false;
+    }
+
+    @SubscribeEvent
+    public static void save(LevelEvent.Save e) {
+        if (!(e.getLevel() instanceof ServerLevel l) || l.dimension() != Level.OVERWORLD || !loaded) return;
+        Path dir = dir(l.getServer());
+        try {
+            Files.createDirectories(dir);
+            for (CampaignScar s : SCARS.values()) {
+                if (!s.dirty) continue;
+                try (DataOutputStream out = open(dir.resolve("node-" + s.node + ".bin"))) {
+                    out.writeInt(s.node);
+                    out.writeBoolean(s.capped);
+                    out.writeInt(s.prior.size());
+                    for (Long2IntMap.Entry en : s.prior.long2IntEntrySet()) { out.writeLong(en.getLongKey()); out.writeInt(en.getIntValue()); }
+                    out.writeInt(s.placed.size());
+                    for (Long2IntMap.Entry en : s.placed.long2IntEntrySet()) { out.writeLong(en.getLongKey()); out.writeInt(en.getIntValue()); }
+                }
+                s.dirty = false;
+            }
+            if (queueDirty) {
+                int count = 0;
+                for (CampaignScarBatch b : QUEUE.values()) count += b.pos.size();
+                try (DataOutputStream out = open(dir.resolve("queue.bin"))) {
+                    out.writeInt(count);
+                    for (CampaignScarBatch b : QUEUE.values())
+                        for (int i = 0; i < b.pos.size(); i++) { out.writeLong(b.pos.getLong(i)); out.writeInt(b.prior.getInt(i)); out.writeInt(b.placed.getInt(i)); }
+                }
+                queueDirty = false;
+            }
+        } catch (IOException ex) {
+            com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("Campaign scars not saved: {}", ex.toString());
+        }
+    }
+
+    private static DataOutputStream open(Path f) throws IOException {
+        DataOutputStream out = new DataOutputStream(new GZIPOutputStream(Files.newOutputStream(f)));
+        out.writeInt(MAGIC);
+        out.writeInt(VERSION);
+        return out;
+    }
+
+    private static void deleteFile(ServerLevel l, int node) {
+        try { Files.deleteIfExists(dir(l.getServer()).resolve("node-" + node + ".bin")); } catch (IOException ignored) {}
+    }
+
+    @SubscribeEvent
+    public static void stopped(ServerStoppedEvent e) {
+        SCARS.clear();
+        QUEUE.clear();
+        areas = new int[0];
+        loaded = queueDirty = false;
+    }
+
+    /** /campaign debug line. */
+    static String status() {
+        int journal = 0, queued = 0;
+        for (CampaignScar s : SCARS.values()) journal += s.prior.size();
+        for (CampaignScarBatch b : QUEUE.values()) queued += b.pos.size();
+        return "地形记录 " + journal + " 格（" + SCARS.size() + " 个节点），待复原 " + queued + " 格 / " + QUEUE.size() + " 区块";
+    }
+}

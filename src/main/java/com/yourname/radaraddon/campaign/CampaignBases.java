@@ -333,9 +333,9 @@ public final class CampaignBases {
         BlockState foundation=Blocks.STONE_BRICKS.defaultBlockState(),air=Blocks.AIR.defaultBlockState();
         // All clearing first, then all foundations: one pad's clearing must not undercut a neighbour's foundation.
         for(var e:roots.entrySet()){CampaignUnit u=e.getKey();BlockPos root=e.getValue();int radius=u.kind==CampaignKind.RADAR?8:6;
-            for(BlockPos p:BlockPos.betweenClosed(root.offset(-radius,0,-radius),root.offset(radius,9,radius)))if(!n.blocks.containsKey(p)&&!l.getBlockState(p).isAir())l.setBlock(p,air,2);}
+            for(BlockPos p:BlockPos.betweenClosed(root.offset(-radius,0,-radius),root.offset(radius,9,radius)))if(!n.blocks.containsKey(p)&&!l.getBlockState(p).isAir()){CampaignScars.notePrior(l,n.id,p,l.getBlockState(p));l.setBlock(p,air,2);}}
         for(var e:roots.entrySet()){CampaignUnit u=e.getKey();BlockPos root=e.getValue();
-            for(int x=-3;x<=3;x++)for(int z=-3;z<=3;z++)for(int dy=1;dy<=FOUNDATION_DEPTH;dy++){BlockPos f=root.offset(x,-dy,z);if(l.getBlockState(f).isSolidRender(l,f))break;l.setBlock(f,foundation,2);}
+            for(int x=-3;x<=3;x++)for(int z=-3;z<=3;z++)for(int dy=1;dy<=FOUNDATION_DEPTH;dy++){BlockPos f=root.offset(x,-dy,z);if(l.getBlockState(f).isSolidRender(l,f))break;CampaignScars.notePrior(l,n.id,f,l.getBlockState(f));l.setBlock(f,foundation,2);CampaignScars.notePlaced(l,n.id,f,foundation);}
         }
         LinkedHashMap<BlockPos,BlockState> writes=new LinkedHashMap<>();LinkedHashMap<BlockPos,UUID> ownership=new LinkedHashMap<>();
         for(var e:roots.entrySet()){CampaignUnit u=e.getKey();BlockPos root=e.getValue();BlockState state=state(u);
@@ -349,12 +349,14 @@ public final class CampaignBases {
         for(var e:roots.entrySet()){CampaignUnit u=e.getKey();BlockPos root=e.getValue();olds.put(u,u.pos);BlockPos old=BlockPos.containing(u.pos);
             if(!old.equals(root)){if(u.kind==CampaignKind.RADAR){RadiatingEmitterIndex.remove(l,old);EmitterWatch.invalidate(l,old);}u.pos=new Vec3(root.getX(),root.getY(),root.getZ());}}
         // Root ownership is installed before setBlock callbacks, so no normal radar controller takes over.
+        for(BlockPos p:ownership.keySet())CampaignScars.notePrior(l,n.id,p,l.getBlockState(p)); // terrain repair (CampaignScars) puts these back when the node leaves
         n.blocks.putAll(ownership);n.placing=true;d.setDirty(); // the placing marker is reconciled by tick(); no forced save
         List<BlockPos> made=new ArrayList<>();
         for(var entry:writes.entrySet()){
             if(!l.setBlock(entry.getKey(),entry.getValue(),3)){n.diagnostic="placement_failed";rollback(l,d,n,made,olds,partial?ownership.keySet():null);return;}made.add(entry.getKey());
             if(entry.getValue().getBlock() instanceof FleetLauncherBlock&&!FleetStructure.fill(l,entry.getKey(),entry.getValue(),null)){n.diagnostic="structure_failed";rollback(l,d,n,made,olds,partial?ownership.keySet():null);return;}
         }
+        for(BlockPos p:ownership.keySet())CampaignScars.notePlaced(l,n.id,p,l.getBlockState(p));
         n.placing=false;n.placed=true;if(!partial)n.seatFails=0;n.diagnostic="";d.setDirty();
     }
     /** @param added null = whole-node placement (forget every block, count a failed round); else only these rows go. */

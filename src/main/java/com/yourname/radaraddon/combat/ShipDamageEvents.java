@@ -36,6 +36,42 @@ public final class ShipDamageEvents {
 		note(level, targetShipId, source, ShipDamageKind.BLOCKS, blockCount);
 	}
 
+	/** Same, with the launching ship the destruction job remembered (the round itself is gone by now). */
+	public static void blocks(ServerLevel level, long targetShipId, @Nullable Entity source, double blockCount, long launchShip) {
+		blocks(level, targetShipId, source, blockCount);
+		if (launchShipOf(source) == 0L) noteLaunch(level, targetShipId, launchShip);
+	}
+
+	/**
+	 * Ship that launched this round: the AI host tag or the rack launch tag (player racks set only the latter). Kept beside
+	 * the ledger, not in ShipDamageEvent.attackerShipId, whose meaning insurance claims rely on.
+	 */
+	public static long launchShipOf(@Nullable Entity source) {
+		if (source == null) return 0L;
+		try {
+			long host = source.getPersistentData().getLong(HOST_SHIP);
+			return host > 0L ? host : Math.max(0L, com.yourname.radaraddon.BreadMissileVsSafety.launchShipId(source));
+		} catch (Throwable t) {
+			return 0L;
+		}
+	}
+
+	/** {launch ship, game time} of the last round that hit each ship. */
+	private static final java.util.Map<Long, long[]> RECENT_LAUNCH = new java.util.concurrent.ConcurrentHashMap<>();
+
+	private static void noteLaunch(ServerLevel level, long targetShipId, long launchShip) {
+		if (launchShip <= 0L || targetShipId <= 0L || launchShip == targetShipId) return;
+		long tick = time(level);
+		if (RECENT_LAUNCH.size() > 4096) RECENT_LAUNCH.values().removeIf(r -> tick - r[1] > 200L);
+		RECENT_LAUNCH.put(targetShipId, new long[]{launchShip, tick});
+	}
+
+	/** The ship whose round hit this ship within the last 2 s (0 if none): kill credit for rack rounds with no player owner. */
+	public static long recentLaunchShip(long targetShipId, long gameTime) {
+		long[] r = RECENT_LAUNCH.get(targetShipId);
+		return r != null && gameTime - r[1] <= 40L && gameTime >= r[1] ? r[0] : 0L;
+	}
+
 	public static void sink(ServerLevel level, long targetShipId, @Nullable Entity source, double amount) {
 		note(level, targetShipId, source, ShipDamageKind.SINK, amount > 0.0 ? amount : 0.0);
 		lost(level, targetShipId, ShipLostReason.SUNK);
@@ -111,6 +147,7 @@ public final class ShipDamageEvents {
 		if (!live(level) || targetShipId <= 0L) return;
 		long tick = time(level);
 		if (tick < 0L) return;
+		noteLaunch(level, targetShipId, launchShipOf(source));
 		ShipDamageLedger.note(world(level), tick, targetShipId, attackerShip(level, source), playerId(source),
 				typeOf(source), kind, amount);
 	}

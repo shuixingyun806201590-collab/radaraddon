@@ -32,6 +32,7 @@ public final class CampaignProtection {
         if(ex==null||!active(l))return;
         CampaignSavedData d=CampaignSavedData.get(l);Set<CampaignUnit> direct=new HashSet<>();
         if(blocks!=null)blocks.removeIf(p->{CampaignUnit u=CampaignBases.at(l,p);if(u==null)return false;direct.add(u);return true;});
+        if(blocks!=null)for(net.minecraft.core.BlockPos p:blocks)CampaignScars.noteBreak(l,p,l.getBlockState(p)); // craters at a node are put back later (CampaignScars)
         net.minecraft.world.phys.Vec3 at=ex.getPosition();if(at==null||!Double.isFinite(at.lengthSqr()))return;
         float r=com.yourname.radaraddon.strike.StrikeZoneOps.explosionRadius(ex);if(r<.5f)r=4; // radius unreadable: count it as TNT
         double base=Math.max(20,Math.min(150,15*r)),reach=2*r;

@@ -12,8 +12,20 @@ import java.nio.file.Path;
 import java.util.zip.DeflaterOutputStream;
 import java.util.zip.InflaterInputStream;
 
-/** 世界图磁盘：{@code radaraddon/worldmap/<world>/<dim>/l{n}_x_z.bin}，无洞穴层。 */
+/**
+ * 世界图磁盘：{@code radaraddon/worldmap/<world>/<dim>/l{n}_x_z.bin}，无洞穴层。
+ * Writes run on one background thread: compressing and writing six tiles every 4 s on the client thread was 53 % of the
+ * slow frames in the /hitch report of 10-22. The client thread only copies the pixels; a tile read back before its write
+ * finished comes from that copy.
+ */
 final class WorldMapDisk {
+    private static final java.util.concurrent.ExecutorService IO = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "radaraddon-worldmap-io");
+        t.setDaemon(true);
+        t.setPriority(Thread.NORM_PRIORITY - 1);
+        return t;
+    });
+    private static final java.util.concurrent.ConcurrentHashMap<Path, WorldMapSaveJob> PENDING = new java.util.concurrent.ConcurrentHashMap<>();
 
     private static final int MAGIC = 0x5241574D;
     private static final int VERSION = 7;
@@ -36,11 +48,23 @@ final class WorldMapDisk {
     }
 
     static boolean exists(Path dir, int lod, int rx, int rz) {
-        return dir != null && Files.isRegularFile(file(dir, lod, rx, rz));
+        if (dir == null) return false;
+        Path f = file(dir, lod, rx, rz);
+        return PENDING.containsKey(f) || Files.isRegularFile(f);
     }
 
     static WorldMapTile load(Path dir, int lod, int rx, int rz) {
         Path f = file(dir, lod, rx, rz);
+        WorldMapSaveJob queued = PENDING.get(f);
+        if (queued != null) {   // not on disk yet: the copy is newer than the file
+            WorldMapTile t = new WorldMapTile(lod, rx, rz);
+            t.setChunkMask(queued.mask);
+            System.arraycopy(queued.argb, 0, t.argb, 0, t.argb.length);
+            if (t.height != null && queued.height != null) System.arraycopy(queued.height, 0, t.height, 0, t.height.length);
+            t.clearDiskDirty();
+            t.markHasContent();
+            return t;
+        }
         if (!Files.isRegularFile(f)) return null;
         try (DataInputStream in = new DataInputStream(new InflaterInputStream(
                 new BufferedInputStream(Files.newInputStream(f))))) {
@@ -67,11 +91,38 @@ final class WorldMapDisk {
         }
     }
 
+    /** Copies the tile and queues the write; the tile is clean from now on (a later change dirties it again). */
     static void save(Path dir, WorldMapTile t) {
         Path f = file(dir, t.lod, t.rx, t.rz);
+        WorldMapSaveJob job = new WorldMapSaveJob(dir, t);
+        PENDING.put(f, job);
+        t.clearDiskDirty();
+        try {
+            IO.execute(() -> {
+                try {
+                    write(job, f);
+                } finally {
+                    PENDING.remove(f, job);   // a newer copy queued meanwhile stays
+                }
+            });
+        } catch (java.util.concurrent.RejectedExecutionException e) {
+            PENDING.remove(f, job);
+            t.markDiskDirty();
+        }
+    }
+
+    /** Waits (up to timeoutMs) for the queued writes, e.g. before leaving the world. */
+    static void drain(long timeoutMs) {
+        try {
+            IO.submit(() -> { }).get(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS);
+        } catch (Exception ignored) {
+        }
+    }
+
+    private static void write(WorldMapSaveJob t, Path f) {
         Path tmp = f.resolveSibling(f.getFileName() + ".tmp");
         try {
-            Files.createDirectories(dir);
+            Files.createDirectories(t.dir);
             try (DataOutputStream out = new DataOutputStream(new DeflaterOutputStream(
                     new BufferedOutputStream(Files.newOutputStream(tmp))))) {
                 out.writeInt(MAGIC);
@@ -79,8 +130,7 @@ final class WorldMapDisk {
                 out.writeByte(t.lod);
                 out.writeInt(t.rx);
                 out.writeInt(t.rz);
-                long[] mask = t.chunkMask();
-                for (int i = 0; i < 4; i++) out.writeLong(mask[i]);
+                for (int i = 0; i < 4; i++) out.writeLong(t.mask[i]);
                 int n = WorldMapCoords.PIXELS;
                 for (int i = 0; i < n; i++) out.writeInt(t.argb[i]);
                 if (t.height != null) {
@@ -88,7 +138,6 @@ final class WorldMapDisk {
                 }
             }
             Files.move(tmp, f, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-            t.clearDiskDirty();
         } catch (IOException ignored) {
             try {
                 Files.deleteIfExists(tmp);

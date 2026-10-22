@@ -138,9 +138,17 @@ def main():
     pk = rd("CampaignKillPacket.java")
     check("case T72, TOR, GEPARD -> 6;" in pk and "TANK = 6, COUNT = 7" in rd("client/KillFx.java"), "tracked turret vehicles use the tank animation (user 10-22)")
     feed = rd("KillFeed.java")
-    check("CampaignCombat.crew(e.level,e.attackerShipId)" in rd("CampaignEvents.java") and "CampaignCombat.crew(e.level, e.attackerShipId)" in feed
-          and "static UUID crew(ServerLevel l,long ship)" in rd("CampaignCombat.java"),
-          "rack rounds with no player owner credit the launching crew, so the kill pays and is announced (user 10-22)")
+    ev = (SRC.parent / "combat/ShipDamageEvents.java").read_text(encoding="utf-8")
+    ws = (SRC.parent / "destruction/WeaponDestructionService.java").read_text(encoding="utf-8")
+    check("CampaignCombat.crew(e.level,e.attackerShipId,e.targetShipId,e.gameTime)" in rd("CampaignEvents.java") and "CampaignCombat.crew(e.level, e.attackerShipId, e.targetShipId, e.gameTime)" in feed
+          and "ShipDamageEvents.recentLaunchShip(target,tick)" in rd("CampaignCombat.java"),
+          "rack rounds with no player owner credit the crew of the ship that launched them (user 10-22, second pass)")
+    check("BreadMissileVsSafety.launchShipId(source)" in ev and "noteLaunch(level, targetShipId, launchShipOf(source));" in ev,
+          "the rack launch tag (launch_ship) is read: player racks never set the AI host tag attackerShipId uses")
+    check("ShipDamageEvents.launchShipOf(source)" in (SRC.parent / "destruction/WeaponDestruction.java").read_text(encoding="utf-8")
+          and "launch==null?0L:launch" in ws, "delayed block damage keeps the launching ship taken while the round existed")
+    check("public final long attackerShipId;" in (SRC.parent / "combat/ShipDamageEvent.java").read_text(encoding="utf-8") and "return ShipDamageAttacker.resolve(ownerShip, launchShip);" in ev,
+          "ShipDamageEvent.attackerShipId keeps its meaning (insurance claims)")
     check('n.contains("t-72")' in feed and 'return 6;' in feed, "TAOV tanks get the tank animation")
     check("CampaignKillHud.accept(" in pk and "DistExecutor.unsafeRunWhenOn(Dist.CLIENT" in pk, "kill packet reaches the client HUD on the client only")
     rw = rd("CampaignRewards.java")

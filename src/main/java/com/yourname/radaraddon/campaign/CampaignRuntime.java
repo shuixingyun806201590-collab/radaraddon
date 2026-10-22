@@ -345,7 +345,7 @@ public final class CampaignRuntime {
             if(n.nuked||CampaignNuke.ruined(d,u.pos.x,u.pos.z))continue; // fallout: nothing is repaired there
             if(d.clock-u.lastHit<wait||n.blocks.containsValue(u.id))continue; // lastHit = the killing blow; wreck blocks still in an unloaded chunk wait
             u.retired=true;u.pending=new net.minecraft.nbt.CompoundTag();
-            CampaignUnit fresh=newUnit(d,n,u.kind,u.pos);fresh.skill=u.skill;
+            CampaignUnit fresh=newUnit(d,n,u.kind,u.pos);fresh.skill=u.skill;CampaignScars.healAround(l,d,n,fresh); // fill its craters before the new pad is laid
             RadarAddonMod.LOGGER.info("Campaign node {} replaced destroyed {} ({} -> {})",n.id,u.kind,u.contact,fresh.contact);
             d.setDirty();
         }
@@ -374,6 +374,7 @@ public final class CampaignRuntime {
     }
     /** 节点在给定区/址/类型上重新起来（重建、工兵夺回据点、工兵补给点）：旧部件退役，新部件满血满弹，方块等玩家靠近再放。 */
     static void reset(ServerLevel l,CampaignSavedData d,CampaignNode n,int zone,Vec3 site,String type){
+        CampaignScars.retire(l,n.id); // the old site's craters, pads and wrecks go back to the terrain it had (user 10-22)
         for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()){u.retired=true;u.pending=new net.minecraft.nbt.CompoundTag();}
         StrikeZoneOps.endCampaignZone(l,n.id);
         n.zone=zone;n.pos=site;n.type=type;n.nuked=false;n.strikeHostile=null;n.strikeSeen=-1;n.diagnostic="";n.lockShip=0;n.lockSince=-1;n.seatFails=0;n.seatRetryAt=0;

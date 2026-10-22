@@ -15,6 +15,10 @@ final class HitchStats {
     double worstMs, totalMs, gcMs;
     final Map<String, Integer> byMod = new HashMap<>(), entries = new HashMap<>(), leaves = new HashMap<>();
     final HitchTrieNode root = new HitchTrieNode("");
+    /** This mod's samples only, from its entry frame down: the main tree's 3 % cut hides one-frame spikes in our code. */
+    final HitchTrieNode own = new HitchTrieNode("");
+    long ownSamples;
+    static final String OWN = "本模组 radaraddon";
     /** {ms, description} of the slowest windows. */
     final List<Object[]> worst = new ArrayList<>();
 
@@ -35,20 +39,13 @@ final class HitchStats {
             leaves.merge(st.length > 0 ? HitchFrames.name(st[0]) : "?", 1, Integer::sum);
             local.merge(owner, 1, Integer::sum);
             localEntry.putIfAbsent(owner, entry);
-            HitchTrieNode n = root;
-            n.count++;
-            for (int i = st.length - 1; i >= 0; i--) {
-                String key = HitchFrames.name(st[i]);
-                HitchTrieNode next = n.kids.get(key);
-                if (next == null) {
-                    if (nodes >= TREE_NODES) break;
-                    next = new HitchTrieNode(key);
-                    n.kids.put(key, next);
-                    nodes++;
-                }
-                next.count++;
-                n = next;
+            if (OWN.equals(owner)) {
+                ownSamples++;
+                int from = st.length - 1;
+                while (from > 0 && !OWN.equals(HitchFrames.modOf(st[from]))) from--;
+                insert(own, st, from);
             }
+            insert(root, st, st.length - 1);
         }
         StringBuilder b = new StringBuilder(String.format(Locale.ROOT, "%6.0fms  GC %4.0fms  %s", ms, gc, context));
         int n = Math.max(1, stacks.size());
@@ -58,6 +55,22 @@ final class HitchStats {
         worst.add(new Object[]{ms, b.toString()});
         worst.sort(Comparator.comparingDouble(o -> -(double) o[0]));
         while (worst.size() > WORST) worst.remove(worst.size() - 1);
+    }
+
+    private void insert(HitchTrieNode n, StackTraceElement[] st, int from) {
+        n.count++;
+        for (int i = from; i >= 0; i--) {
+            String key = HitchFrames.name(st[i]);
+            HitchTrieNode next = n.kids.get(key);
+            if (next == null) {
+                if (nodes >= TREE_NODES) return;
+                next = new HitchTrieNode(key);
+                n.kids.put(key, next);
+                nodes++;
+            }
+            next.count++;
+            n = next;
+        }
     }
 
     void write(StringBuilder out, String what) {
@@ -70,7 +83,11 @@ final class HitchStats {
         top(out, "  各模组入口（该模组最外层的调用）", entries, 15);
         top(out, "  栈顶热点（采样时正在执行的方法）", leaves, 12);
         out.append("  调用树（≥3%，单链压缩）：\n");
-        tree(out, root, 2, Math.max(1, (int) Math.ceil(samples * .03)), new int[]{0});
+        tree(out, root, 2, Math.max(1, (int) Math.ceil(samples * .03)), new int[]{0}, samples);
+        if (ownSamples > 0) {
+            out.append(String.format(Locale.ROOT, "  本模组细分（%d 个采样，从入口起，≥2%%，百分比相对本模组）：%n", ownSamples));
+            tree(out, own, 2, Math.max(1, (int) Math.ceil(ownSamples * .02)), new int[]{0}, ownSamples);
+        }
     }
 
     private void top(StringBuilder out, String title, Map<String, Integer> m, int n) {
@@ -80,7 +97,7 @@ final class HitchStats {
     }
 
     /** Spark-like tree: a chain where one child carries (almost) all of its parent is printed on one line. */
-    private void tree(StringBuilder out, HitchTrieNode n, int indent, int min, int[] lines) {
+    private void tree(StringBuilder out, HitchTrieNode n, int indent, int min, int[] lines, long base) {
         List<HitchTrieNode> kids = new ArrayList<>(n.kids.values());
         kids.sort((a, b) -> b.count - a.count);
         for (HitchTrieNode k : kids) {
@@ -96,9 +113,9 @@ final class HitchStats {
             }
             String label = chain.size() <= 4 ? String.join(" > ", chain)
                     : chain.get(0) + " > … " + (chain.size() - 3) + " 层 … > " + chain.get(chain.size() - 2) + " > " + chain.get(chain.size() - 1);
-            out.append(" ".repeat(indent)).append(String.format(Locale.ROOT, "%5.1f%%  %s%n", 100.0 * k.count / samples, label));
+            out.append(" ".repeat(indent)).append(String.format(Locale.ROOT, "%5.1f%%  %s%n", 100.0 * k.count / base, label));
             lines[0]++;
-            tree(out, end, indent + 2, min, lines);
+            tree(out, end, indent + 2, min, lines, base);
         }
     }
 }

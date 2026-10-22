@@ -56,9 +56,15 @@ check('PRECUE = key(' in KEYS and "GLFW.GLFW_KEY_PERIOD" in KEYS.split("PRECUE")
       "pre-cue key ('.', free by default) registered")
 cue = CUE.split("private static void cue(Minecraft mc) {")[1].split("\n    }\n")[0]
 check("cam.getPosition()" in cue and "cam.getLookVector()" in cue, "ray from the camera along the screen crosshair (first or third person)")
-check("OWN_AIRFRAME" in cue and "ownShip(mc)" in cue and "WorldShipRayClip.clip(" in cue, "skips the own aircraft, long ray through world and ships")
-check("VsPhysics.pointToLocal(ship, hit.location(), true)" in cue and "VsPhysics.pointToWorld(ship, point, true)" in CUE,
-      "a point on a ship is kept in the ship's frame")
+# user 10-22: only where the crosshair points, not what is under it (DH scenery far below has no loaded blocks)
+check("WorldShipRayClip" not in CUE and "eo_precue.miss" not in CUE and "point = from.add(dir.scale(range));" in cue,
+      "the cue is the crosshair direction; no block ray, never refused")
+def rng(cam_y, dir_y, sea=63.0):
+    if dir_y > -1e-3: return 5000.0
+    return max(200.0, min(5000.0, (cam_y - sea) / -dir_y))
+check("return Math.max(MIN_RANGE, Math.min(max, (camY - seaLevel) / -dirY));" in CUE and "MIN_RANGE = 200.0" in CUE
+      and rng(563, -0.5) == 1000 and rng(263, 0.2) == 5000 and rng(100, -0.99) == 200 and rng(2063, -0.1) == 5000,
+      "point where the crosshair meets sea level, 200 m to the lase range (level or upward: the lase range)")
 check("!LaserPodClientController.isActive()" in CUE.split("onClientTick")[1][:600], "only outside the pod")
 ent = POD.split("public static void enter(BlockPos pos, int faceX, int faceZ, float zoom, float yaw, float pitch,\n                             long lock, boolean lase, int wingmanId, BlockPos localPod) {")[1].split("\n    }\n")[0]
 check("EoPreCue.take()" in ent and "stabPoint = preCue;" in ent and "stabEnabled = true;" in ent, "entering the pod opens stabilised on the cue")

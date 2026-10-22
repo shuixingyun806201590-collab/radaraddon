@@ -86,6 +86,7 @@ public final class WeaponDestruction {
         UUID id=childEvent!=null?childEvent:sourceId==null?UUID.randomUUID():UUID.nameUUIDFromBytes((sourceId+":main-blast").getBytes(StandardCharsets.UTF_8));
         UUID owner=source instanceof Projectile projectile&&projectile.getOwner()!=null?projectile.getOwner().getUUID():null;
         long seed=DestructionMath.mix(id.getMostSignificantBits()^id.getLeastSignificantBits());
+        WeaponDestructionService.rememberLaunch(id,com.yourname.radaraddon.combat.ShipDamageEvents.launchShipOf(source));
         boolean submitted=WeaponDestructionService.get(level).submit(level,new DestructionRequest(id,sourceId,owner,seed,center,direction,profile,incident,snapUsed),true,blocksAllowed);
         if(submitted)com.yourname.radaraddon.campaign.CampaignCollision.blast(level,id,center,profile.power(),com.yourname.radaraddon.campaign.CampaignCombat.owner(source));
         return submitted;
