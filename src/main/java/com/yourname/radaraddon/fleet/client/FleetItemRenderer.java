@@ -11,6 +11,10 @@ public class FleetItemRenderer extends BlockEntityWithoutLevelRenderer {
  public static FleetItemRenderer instance(){if(instance==null)instance=new FleetItemRenderer();return instance;}
  private FleetItemRenderer(){super(Minecraft.getInstance().getBlockEntityRenderDispatcher(),Minecraft.getInstance().getEntityModels());}
  @Override public void renderByItem(ItemStack s,ItemDisplayContext ctx,PoseStack p,MultiBufferSource b,int light,int overlay){
+  SamModels.icon=ctx==ItemDisplayContext.GUI;
+  try{draw(s,ctx,p,b,light,overlay);}finally{SamModels.icon=false;}
+ }
+ private void draw(ItemStack s,ItemDisplayContext ctx,PoseStack p,MultiBufferSource b,int light,int overlay){
   p.pushPose();p.translate(.5,.5,.5);
   float contextScale=ctx==ItemDisplayContext.GUI?1.18f:ctx==ItemDisplayContext.GROUND?.65f:.9f;
   if(s.getItem() instanceof SamComponentItem component){

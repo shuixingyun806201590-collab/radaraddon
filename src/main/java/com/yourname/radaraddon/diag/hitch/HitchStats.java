@@ -65,6 +65,7 @@ final class HitchStats {
             if (next == null) {
                 if (nodes >= TREE_NODES) return;
                 next = new HitchTrieNode(key);
+                next.own = OWN.equals(HitchFrames.modOf(st[i]));
                 n.kids.put(key, next);
                 nodes++;
             }
@@ -96,23 +97,38 @@ final class HitchStats {
                 out.append(String.format(Locale.ROOT, "    %5.1f%%  %s%n", 100.0 * en.getValue() / samples, en.getKey())));
     }
 
+    /**
+     * First frame, last two, and the deepest frame of this mod in between: hitch 10-23 folded "CampaignRuntime.tick > … 10 层 … >
+     * beforeAwaitChunk" and hid which campaign call waited for a chunk.
+     */
+    static String fold(List<HitchTrieNode> chain) {
+        int n = chain.size();
+        if (n <= 4) return String.join(" > ", chain.stream().map(x -> x.name).toList());
+        int own = -1;
+        for (int i = n - 3; i >= 1; i--) if (chain.get(i).own) { own = i; break; }
+        String head = chain.get(0).name, tail = chain.get(n - 2).name + " > " + chain.get(n - 1).name;
+        if (own < 0) return head + " > … " + (n - 3) + " 层 … > " + tail;
+        return head + gap(own - 1) + chain.get(own).name + gap(n - 3 - own) + tail;
+    }
+
+    private static String gap(int hidden) { return hidden <= 0 ? " > " : " > … " + hidden + " 层 … > "; }
+
     /** Spark-like tree: a chain where one child carries (almost) all of its parent is printed on one line. */
     private void tree(StringBuilder out, HitchTrieNode n, int indent, int min, int[] lines, long base) {
         List<HitchTrieNode> kids = new ArrayList<>(n.kids.values());
         kids.sort((a, b) -> b.count - a.count);
         for (HitchTrieNode k : kids) {
             if (k.count < min || lines[0] >= 160) return;
-            List<String> chain = new ArrayList<>();
-            chain.add(k.name);
+            List<HitchTrieNode> chain = new ArrayList<>();
+            chain.add(k);
             HitchTrieNode end = k;
             while (end.kids.size() >= 1) {
                 HitchTrieNode only = end.kids.values().stream().max(Comparator.comparingInt(x -> x.count)).get();
                 if (only.count < end.count * .97) break;
-                chain.add(only.name);
+                chain.add(only);
                 end = only;
             }
-            String label = chain.size() <= 4 ? String.join(" > ", chain)
-                    : chain.get(0) + " > … " + (chain.size() - 3) + " 层 … > " + chain.get(chain.size() - 2) + " > " + chain.get(chain.size() - 1);
+            String label = fold(chain);
             out.append(" ".repeat(indent)).append(String.format(Locale.ROOT, "%5.1f%%  %s%n", 100.0 * k.count / base, label));
             lines[0]++;
             tree(out, end, indent + 2, min, lines, base);

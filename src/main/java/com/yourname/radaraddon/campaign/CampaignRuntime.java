@@ -256,10 +256,12 @@ public final class CampaignRuntime {
             // 舰艇单独判定（用户 10-19 复查：原来与轰炸机/直升机共用 1/3 再三选一，且本区有任一架就不再出舰，几乎刷不出来）：
             // 本区没有存活舰艇时每个巡逻周期 1/2 出一艘（节点 1800–3400 格内要有深水，内陆节点不出）。
             if(n.reserve>0&&r.nextInt(2)==0&&d.units.values().stream().noneMatch(u->zoneOf(d,u.node)==n.zone&&u.alive()&&u.kind==CampaignKind.SHIP)&&CampaignTerrain.spawnShip(l,d,n))n.reserve--;
-            if(n.reserve>0&&r.nextInt(3)==0&&d.units.values().stream().noneMatch(u->zoneOf(d,u.node)==n.zone&&u.alive()&&(u.kind==CampaignKind.BOMBER||u.kind==CampaignKind.HELI))){
-                // 轰炸机/直升机也走巡逻航线：发现玩家船就攻击；轰炸机发现飞机就返航并呼叫战斗机，直升机不理飞机（engage）。
-                CampaignKind k=r.nextBoolean()?CampaignKind.BOMBER:CampaignKind.HELI;CampaignUnit b=newUnit(d,n,k,n.pos.add(0,k==CampaignKind.HELI?HELI_ALT:200,0));b.group=(int)d.nextId;b.route=CampaignPatrol.pickRoute(d,n,k,r);n.reserve--;
-            }
+            // 轰炸机/直升机也走巡逻航线：发现玩家船就攻击；轰炸机发现飞机就返航并呼叫战斗机，直升机不理飞机（engage）。
+            // 直升机单独判定（用户 10-23 "始终没有看到直升机"）：原来与轰炸机共用 1/3 再二选一、且本区有任一架轰炸机就不出，
+            // 预备队又先被战斗机/舰艇抽空，一个巡逻周期出直升机的机会不到 1/6；驾机的玩家又只会招来战斗机增援。
+            // 现在本区没有存活直升机时每个巡逻周期 1/2 出一架，轰炸机仍是 1/3，各看各的。
+            if(n.reserve>0&&r.nextInt(2)==0&&d.units.values().stream().noneMatch(u->zoneOf(d,u.node)==n.zone&&u.alive()&&u.kind==CampaignKind.HELI))patrolAircraft(d,n,CampaignKind.HELI,r);
+            if(n.reserve>0&&r.nextInt(3)==0&&d.units.values().stream().noneMatch(u->zoneOf(d,u.node)==n.zone&&u.alive()&&u.kind==CampaignKind.BOMBER))patrolAircraft(d,n,CampaignKind.BOMBER,r);
         }
         if(n.battleStart>=0&&d.clock-n.lastCombat>d.config.ticks("lost_contact")){
             if(n.inTransit!=null){CampaignUnit u=d.units.get(n.inTransit);if(u!=null)u.task="RETURN";CampaignReinforcements.arrived(n,d.clock,d.config);}CampaignReinforcements.end(n,d.clock,d.config);
@@ -290,6 +292,9 @@ public final class CampaignRuntime {
         CampaignUnit u=newUnit(d,source,lead,source.pos.add(0,lead==CampaignKind.BOMBER?200:lead==CampaignKind.HELI?HELI_ALT:220,0));reinforce(u,n,hostile,lastKnown,lastSeen);source.reserve--;if(slot(lead)==CampaignKind.FIGHTER)fighters--;else bombers--;
         if(source.reserve>0&&fighters>0){CampaignUnit wing=newUnit(d,source,CampaignKind.FIGHTER,source.pos.add(45,226,0));reinforce(wing,n,hostile,lastKnown,lastSeen);source.reserve--;}
         n.inTransit=u.id;n.dispatched++;d.setDirty();
+    }
+    private static void patrolAircraft(CampaignSavedData d,CampaignNode n,CampaignKind k,Random r){
+        CampaignUnit b=newUnit(d,n,k,n.pos.add(0,k==CampaignKind.HELI?HELI_ALT:200,0));b.group=(int)d.nextId;b.route=CampaignPatrol.pickRoute(d,n,k,r);n.reserve--;
     }
     static final double RETASK_RANGE=8000;
     /** 虚拟飞机等实体化时盘旋的半径：materialize 的 0.7（默认 1260 格），在刷出圈内、离玩家够远。 */
