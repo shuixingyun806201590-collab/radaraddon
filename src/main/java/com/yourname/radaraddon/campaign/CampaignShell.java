@@ -153,6 +153,8 @@ public final class CampaignShell {
     static final com.yourname.radaraddon.fleet.FleetRound AAM = com.yourname.radaraddon.fleet.FleetRound.R37M;
     /** Between one shell's launches (ticks); the lock must have shown on the target's RWR for LOCK_LEAD first. */
     static final long FIRE_GAP = 200, LOCK_LEAD = CampaignBases.LOCK_LEAD;
+    /** R-37M carried per aircraft (user 10-22: "只有两颗 且不会同时发射"); one in flight at a time. */
+    static final int AAM_ROUNDS = 2;
     private static final java.util.Map<java.util.UUID, Long> LOCK_SINCE = new java.util.concurrent.ConcurrentHashMap<>();
 
     /**
@@ -161,7 +163,7 @@ public final class CampaignShell {
      * (CampaignCombat.step). Launch velocity is the shell's computed flight plus a small eject: nothing to inherit from.
      */
     static void fire(ServerLevel l, CampaignSavedData d, CampaignUnit u) {
-        if (u.kind != CampaignKind.FIGHTER || !u.blueprint.contains("FOX3") || u.ammo <= 0 || u.hostile == null) { LOCK_SINCE.remove(u.id); return; }
+        if (u.kind != CampaignKind.FIGHTER || !u.blueprint.contains("FOX3") || u.ammo <= 0 || u.bvr >= AAM_ROUNDS || u.hostile == null) { LOCK_SINCE.remove(u.id); return; }
         ServerPlayer foe = l.getServer().getPlayerList().getPlayer(u.hostile);
         long target = foe == null || foe.serverLevel() != l ? 0 : CampaignIntel.playerShip(foe);
         if (target == 0 || !CampaignBodies.permits(l, u.shipId, target)) { LOCK_SINCE.remove(u.id); return; }
@@ -191,6 +193,7 @@ public final class CampaignShell {
         if (!CampaignCombat.adopt(l, arrow)) { u.restartAfter = d.clock + 40; return; }
         CampaignCombat.seedTrack(l, arrow.getUUID(), aim, d.clock);
         u.ammo = Math.max(0, u.ammo - 1);
+        u.bvr++;
         u.restartAfter = d.clock + FIRE_GAP;
         d.setDirty();
     }

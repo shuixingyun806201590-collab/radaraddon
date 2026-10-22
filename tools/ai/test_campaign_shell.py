@@ -157,6 +157,9 @@ check("d.clock - since < LOCK_LEAD" in fire and "s.source == u.contact && !s.end
 check("arrow.setDeltaMovement(u.vel.scale(1 / 20.0).add(fwd.scale(.3)));" in fire, "launch speed = computed carrier flight + eject")
 check('putLong("CampaignSource", u.contact)' in fire and 'putLong("target_ship", target)' in fire and "CampaignCombat.adopt(l, arrow)" in fire, "into the campaign's own missile layer, no TAOV")
 check("u.ammo = Math.max(0, u.ammo - 1);" in fire, "spends a round")
+check("static final int AAM_ROUNDS = 2;" in SHELL and "u.bvr >= AAM_ROUNDS" in fire and "u.bvr++;" in fire, "two R-37M per aircraft (user 10-22)")
+check(fire.index("u.bvr >= AAM_ROUNDS") < fire.index("SensorIlluminateIndex.publish"), "no lock warning once both are gone")
+check('t.putInt("bvr",bvr)' in UNIT and 'u.bvr=Math.max(0,t.getInt("bvr"))' in UNIT, "saved: a reload does not refill them")
 check("AAM = com.yourname.radaraddon.fleet.FleetRound.R37M" in SHELL, "long-range active-radar round")
 check("launcher.kind.mobile()&&FleetRound.of(e)!=null&&FleetRound.of(e).airToAir()" in COMBAT
       and "launcher.alive()&&d.clock-launcher.trackSeen<=80" in COMBAT and "pitbullSees(l,s.pos,s.body,60,AAM_SEEKER,s.target,e)" in COMBAT,
