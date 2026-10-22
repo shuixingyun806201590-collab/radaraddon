@@ -109,9 +109,17 @@ def main():
         check("调用树" in txt and "HitchHarness.main" in txt, "call tree from the thread root")
         check("FILE " in txt and "radaraddon/hitch/hitch-" in txt.replace("\\", "/"), "report written under radaraddon/hitch/")
         check("SAMPLER_OFF true" in txt, "stop ends the sampler thread")
+        own = txt.split("本模组细分")[1] if "本模组细分" in txt else ""
+        check(re.search(r"\n\s+\d+\.\d%\s+SlowRadar.sweepTerrain", own) is not None, "this mod's own tree starts at its entry method (one-frame spikes visible below the 3 % cut)")
         check("HEAD 客户端掉帧主要在：本模组 radaraddon" in txt, "chat headline names the top owner")
         check("p95" in txt and "p99" in txt and "最长" in txt, "frame time percentiles in the header")
     rd = lambda rel: (SRC / rel).read_text(encoding="utf-8")
+    disk = rd("client/worldmap/WorldMapDisk.java")
+    check("radaraddon-worldmap-io" in disk and "IO.execute(" in disk and "new WorldMapSaveJob(dir, t)" in disk and "PENDING.remove(f, job)" in disk,
+          "world map tiles are copied on the client thread and written in the background (hitch 10-22: 53 % of slow frames)")
+    check("WorldMapSaveJob queued = PENDING.get(f);" in disk and "PENDING.containsKey(f) ||" in disk, "a tile read back before its write lands comes from the queued copy")
+    check("WorldMapDisk.drain(5000);" in rd("client/worldmap/WorldMapEngine.java"), "leaving the world waits for the queued writes")
+    check(re.search(r"^final class WorldMapSaveJob\b", rd("client/worldmap/WorldMapSaveJob.java"), re.M) is not None, "save job is a top-level class")
     cl = rd("client/HitchClient.java")
     check('Commands.literal("hitch")' in cl and '"start"' in cl and '"stop"' in cl and '"status"' in cl, "/hitch start|stop|status client command")
     check("TickEvent.RenderTickEvent" in cl and "HitchSession.renderHitch(lastStart, now" in cl, "frames timed start to start; slow ones report their own window")

@@ -357,6 +357,7 @@ public final class WorldMapEngine {
 
     public void onLogout() {
         flush();
+        WorldMapDisk.drain(5000);   // writes run in the background: let them land before the world goes
         evictAll();
         worldKey = "";
         dimKey = "";
