@@ -4,15 +4,10 @@ import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.block.entity.LaserTargetingPodBlockEntity;
 import com.yourname.radaraddon.client.LaserPodClientController;
 import com.yourname.radaraddon.client.hmd.HudWorldProjector;
-import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
-import com.yourname.radaraddon.vs2.VsPhysics;
-import com.yourname.radaraddon.vs2.WorldShipRayClip;
-import com.yourname.radaraddon.vs2.WorldShipRayHit;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderGuiEvent;
@@ -22,10 +17,12 @@ import net.minecraftforge.fml.common.Mod;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Pod pre-cue (user 10-21): outside the pod - HUD, first or third person - the pre-cue key marks the point under the
- * screen crosshair (a long ray from the camera, own aircraft skipped); the next time the pod is entered it opens
- * stabilised on that point (LaserPodClientController.enter). A point on a VS ship is kept in the ship's frame so it
- * moves with the ship. The mark is drawn on screen until it is used, replaced or expires.
+ * Pod pre-cue (user 10-21): outside the pod - HUD, first or third person - the pre-cue key marks where the screen crosshair
+ * points; the next time the pod is entered it opens stabilised on that point (LaserPodClientController.enter). Only the
+ * crosshair direction counts, not what lies under it (user 10-22: "不需要对准方块 而是只看玩家准星在什么位置"): at altitude
+ * the far ground is often Distant Horizons scenery with no loaded blocks, and the old block ray then refused the cue. The
+ * point is where that direction meets sea level (200 m to the pod's lase range), or the lase range when it points level or
+ * up, so it stays on the same patch of ground while the aircraft flies on. Drawn on screen until used, replaced or expired.
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public final class EoPreCue {
@@ -33,12 +30,11 @@ public final class EoPreCue {
 
     /** An unused cue is dropped after this long. */
     static final long TTL_MS = 10L * 60L * 1000L;
-    /** A hit this close to the player is the own airframe (third-person camera behind it); the ray goes on past it. */
-    static final double OWN_AIRFRAME = 12.0;
+    /** Nearest cue point (a steep dive must still put it ahead of the aircraft). */
+    static final double MIN_RANGE = 200.0;
 
     @Nullable
     private static Vec3 point;
-    private static long shipId;
     private static long setAtMs;
 
     /** The cue for the pod being entered, in world space; consumed. */
@@ -46,7 +42,6 @@ public final class EoPreCue {
     public static Vec3 take() {
         Vec3 p = peek();
         point = null;
-        shipId = 0L;
         return p;
     }
 
@@ -59,12 +54,7 @@ public final class EoPreCue {
             point = null;
             return null;
         }
-        Minecraft mc = Minecraft.getInstance();
-        if (shipId == 0L || mc.level == null) {
-            return point;
-        }
-        Object ship = VsPhysics.shipById(mc.level, shipId);
-        return ship == null ? null : VsPhysics.pointToWorld(ship, point, true);
+        return point;
     }
 
     @SubscribeEvent
@@ -92,43 +82,17 @@ public final class EoPreCue {
             return;
         }
         dir = dir.normalize();
-        long own = ownShip(mc);
-        Vec3 end = from.add(dir.scale(LaserTargetingPodBlockEntity.MAX_LASE_RANGE));
-        Vec3 body = mc.player.getEyePosition();
-        WorldShipRayHit hit = null;
-        for (int i = 0; i < 4; i++) {
-            hit = WorldShipRayClip.clip(mc.level, from, end, own);
-            if (hit == null || hit.miss() || hit.location().distanceTo(body) > OWN_AIRFRAME) {
-                break;
-            }
-            from = hit.location().add(dir.scale(0.6));
-            hit = null;
-        }
-        if (hit == null || hit.miss()) {
-            mc.player.displayClientMessage(Component.translatable("message.radaraddon.eo_precue.miss"), true);
-            return;
-        }
-        shipId = hit.shipId();
-        Object ship = shipId == 0L ? null : VsPhysics.shipById(mc.level, shipId);
-        Vec3 local = ship == null ? null : VsPhysics.pointToLocal(ship, hit.location(), true);
-        if (local == null) {
-            shipId = 0L;
-        }
-        point = local != null ? local : hit.location();
+        double range = range(from.y, dir.y, mc.level.getSeaLevel());
+        point = from.add(dir.scale(range));
         setAtMs = System.currentTimeMillis();
-        mc.player.displayClientMessage(Component.translatable("message.radaraddon.eo_precue.set",
-                Math.round(hit.location().distanceTo(body))), true);
+        mc.player.displayClientMessage(Component.translatable("message.radaraddon.eo_precue.set", Math.round(range)), true);
     }
 
-    /** The ship the player sits on or stands in (skipped by the ray). */
-    private static long ownShip(Minecraft mc) {
-        for (Entity e = mc.player; e != null; e = e.getVehicle()) {
-            Object ship = VsPhysics.shipAt(mc.level, e.blockPosition());
-            if (ship != null) {
-                return VS2ReflectionHelper.getShipId(ship);
-            }
-        }
-        return 0L;
+    /** Distance along the crosshair to sea level, within [MIN_RANGE, lase range]; the lase range when it does not point down. */
+    static double range(double camY, double dirY, double seaLevel) {
+        double max = LaserTargetingPodBlockEntity.MAX_LASE_RANGE;
+        if (dirY > -1.0e-3) return max;
+        return Math.max(MIN_RANGE, Math.min(max, (camY - seaLevel) / -dirY));
     }
 
     /** The mark on screen while it waits (outside the pod). */
