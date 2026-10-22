@@ -29,9 +29,15 @@ for lang in ("en_us", "zh_cn"):
     check("key.radaraddon.weapon_cam" in data, f"{lang} names the key")
 check('define("autoFollow", false)' in cfg and "weaponCamAuto()" in cfg and "setWeaponCamAuto(" in cfg, "auto-follow is a client option, default off")
 check("Screen.hasShiftDown()" in keys and "setWeaponCamAuto(on)" in keys, "Shift+B toggles auto-follow")
-check("MissileChaseCamController.enterLatestOwn();" in keys and "if (MissileChaseCamController.isFollowView()) { MissileChaseCamController.exit(); return; }" in keys, "B follows the newest own weapon, B again returns")
-check("HeadTrackRenderer.activeRadarPos == null" in keys and "!SonarHudController.isActive()" in keys and "!DesignatorRtsHudRenderer.rtsModeActive" in keys and "!LaserPodClientController.isActive()" in keys,
-      "B does nothing while head-track / sonar / designator RTS / pod own the B key")
+check("MissileChaseCamController.enterLatestOwn();" in keys and "if (MissileChaseCamController.isFollowView()) { MissileChaseCamController.exit(); takeOffLock(); return; }" in keys, "B follows the newest own weapon, B again returns")
+free = keys.split("static boolean free(Minecraft mc)")[1].split("}")[0]
+check("HeadTrackRenderer" not in free and "SonarHudController" not in free, "radar HUD / sonar do not block the weapon camera (flying needs them, user 10-22)")
+check("!DesignatorRtsHudRenderer.rtsModeActive" in free and "!LaserPodClientController.isActive()" in free, "camera views (pod, designator RTS, periscope) still keep the key")
+check("if (lockView() && !MissileChaseCamController.hasOwnInFlight()) return;" in keys, "with the radar HUD up, B stays the lock until a weapon of yours is in flight")
+check(keys.count("takeOffLock();") >= 3 and "while (KeyBindings.HEADTRACK_LOCK.consumeClick()) {}" in keys, "a B used by the weapon camera is taken off the radar lock (enter, exit, Shift+B)")
+check("priority = net.minecraftforge.eventbus.api.EventPriority.HIGH" in keys, "weapon camera key tick runs before the HUD lock tick")
+check('ObfuscationReflectionHelper.findMethod(\n                        net.minecraft.client.Camera.class, "m_90584_"' in cam, "camera position set through SRG m_90584_ (VS 2.3 has no setPositionVS; 'setPosition' is dev-only)")
+check("Mth.clamp((now - hdgPoseNs) / 100_000_000.0, 0.0, 1.0)" in cam, "far rounds: no overshoot between server poses")
 check("EntityJoinLevelEvent" in keys and "event.getLevel().isClientSide()" in keys and "MitlFlightRoster.ownedByLocal(w)" in keys and "pendingTicks = 2;" in keys,
       "auto-follow: own launch on the client, entered once it left the rail")
 check("@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT)" in keys and "public final class WeaponCamKeys" in keys, "top-level client event class")
