@@ -26,8 +26,9 @@ public final class CampaignEvents {
         if(u.damageTick!=e.gameTime){u.damageTick=e.gameTime;u.tickBlocks=0;u.tickMass=0;}
         double before=Math.max(u.tickBlocks,u.tickMass);
         if(e.kind==ShipDamageKind.BLOCKS)u.tickBlocks+=amount;else u.tickMass+=amount;
+        // A Harpoon off the player's own aircraft rack has no player owner: credit its crew, or the kill paid and announced nobody (user 10-22).
         CampaignCombat.damage(e.level,u,Math.max(u.tickBlocks,u.tickMass)-before,
-                e.attackerPlayer==null?null:e.attackerPlayer.getUUID());
+                e.attackerPlayer!=null?e.attackerPlayer.getUUID():CampaignCombat.crew(e.level,e.attackerShipId));
     }
 
     @SubscribeEvent public static void lost(ShipLostEvent e) {
