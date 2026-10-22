@@ -12,6 +12,7 @@ public final class EoTgpClientConfig {
 	public static final ForgeConfigSpec.BooleanValue BLACK_HOT;
 	public static final ForgeConfigSpec.DoubleValue SLEW_SENS_MUL;
 	public static final ForgeConfigSpec.BooleanValue CUES;
+	public static final ForgeConfigSpec.BooleanValue WEAPON_CAM_AUTO;
 
 	static {
 		ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
@@ -24,6 +25,10 @@ public final class EoTgpClientConfig {
 				.defineInRange("slewSensMul", 1.0, 0.20, 3.00);
 		CUES = b.comment("Play vanilla lock/laser cue sounds.")
 				.define("cues", true);
+		b.pop();
+		b.push("weaponCam");
+		WEAPON_CAM_AUTO = b.comment("Follow your own guided missile / bomb automatically right after launch. Shift+B toggles.")
+				.define("autoFollow", false);
 		b.pop();
 		SPEC = b.build();
 	}
@@ -56,6 +61,14 @@ public final class EoTgpClientConfig {
 
 	public static void setBlackHot(boolean value) {
 		if (loaded()) BLACK_HOT.set(value);
+	}
+
+	public static boolean weaponCamAuto() {
+		return loaded() && WEAPON_CAM_AUTO.get();
+	}
+
+	public static void setWeaponCamAuto(boolean value) {
+		if (loaded()) WEAPON_CAM_AUTO.set(value);
 	}
 
 	public static void setSlewSensMul(float value) {
