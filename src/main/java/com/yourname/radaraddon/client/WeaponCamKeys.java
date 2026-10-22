@@ -2,7 +2,6 @@ package com.yourname.radaraddon.client;
 
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.client.eo.EoTgpClientConfig;
-import com.yourname.radaraddon.client.screen.HeadTrackRenderer;
 import com.yourname.radaraddon.client.sonar.SonarHudController;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
