@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>武器跟随视角</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@500;700&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Layout: one 16:9 game view with an HTML HUD on top, controls and a short spec below. Single dark look by choice (a game screen). */
+:root {
+  color-scheme: dark;
+  --bg: #0f1216; --panel: #171b21; --line: #2a3038; --fg: #e9e4dc; --muted: #98a0aa;
+  --hud: #00e8ff; --warn: #ff8a1f; --hot: #ffb15c; --flame: #fff1c4;
+  --font-body: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+[hidden] { display: none !important; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); }
+.wrap { max-width: 1040px; margin: 0 auto; padding-block: 20px 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 14px; }
+h1 { font-size: 20px; margin: 0; text-wrap: balance; }
+header p { margin: 4px 0 0; color: var(--muted); font-size: 13px; line-height: 1.6; max-width: 70ch; }
+.stage { position: relative; width: 100%; max-width: 100%; aspect-ratio: 16 / 9; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; background: #6f8aa3; cursor: crosshair; touch-action: none; }
+.stage canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; display: block; }
+.hud { position: absolute; inset: 0; pointer-events: none; font-family: var(--font-body); }
+.hud .top { position: absolute; top: 3%; left: 50%; transform: translateX(-50%); text-align: center; }
+.hud .title { background: rgba(6,16,24,.6); color: var(--hud); padding: 3px 12px; font-size: clamp(11px, 1.5vw, 15px); font-weight: 700; }
+.hud .hint { color: #b8c4cf; font-size: clamp(9px, 1.1vw, 12px); margin-top: 4px; text-shadow: 0 1px 2px #000; }
+.hud .info { position: absolute; bottom: 12%; left: 50%; transform: translateX(-50%); display: flex; gap: clamp(8px, 2vw, 22px); font-family: var(--font-mono); font-size: clamp(10px, 1.3vw, 14px); color: var(--hud); text-shadow: 0 1px 2px #000; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hud .info b { color: #fff; font-weight: 500; }
+.hud .impact { position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%); color: var(--hot); font-size: clamp(16px, 3vw, 30px); font-weight: 700; letter-spacing: .2em; text-shadow: 0 0 10px rgba(255,138,31,.7), 0 2px 3px #000; }
+.hud .self { position: absolute; bottom: 3%; left: 3%; font-size: clamp(9px, 1.1vw, 12px); color: #d9e2ea; text-shadow: 0 1px 2px #000; font-family: var(--font-mono); }
+.hud .roster { position: absolute; top: 14%; left: 2%; font-size: clamp(9px, 1.1vw, 12px); color: #8899aa; font-family: var(--font-mono); line-height: 1.6; }
+.hud .roster .sel { color: var(--hud); }
+.hud .cross { position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; transform: translate(-50%, -50%); }
+.hud .cross::before, .hud .cross::after { content: ""; position: absolute; background: rgba(255,255,255,.85); }
+.hud .cross::before { left: 6px; top: 0; width: 2px; height: 14px; } .hud .cross::after { top: 6px; left: 0; height: 2px; width: 14px; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.group > span { color: var(--muted); font-size: 12px; }
+button { font: 500 13px/1 var(--font-body); color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 3px; padding: 8px 11px; cursor: pointer; }
+button:hover { border-color: var(--hud); }
+button:focus-visible { outline: 2px solid var(--hud); outline-offset: 2px; }
+button[aria-pressed="true"] { border-color: var(--hud); color: var(--hud); background: #0b2028; }
+kbd { font-family: var(--font-mono); font-size: 11px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 3px; padding: 1px 5px; color: var(--fg); background: var(--panel); }
+.sheet { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 14px 16px; min-width: 0; }
+.card h2 { font-size: 12px; letter-spacing: .08em; color: var(--hud); margin: 0 0 10px; }
+.card ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 13px; line-height: 1.6; }
+</style>
+</head><body>
+
+<div class="wrap">
+  <header>
+    <h1>武器跟随视角</h1>
+    <p>点一下画面获得键盘焦点。<kbd>空格</kbd> 发射导弹，<kbd>G</kbd> 投炸弹，<kbd>B</kbd> 进入/退出跟随，<kbd>A</kbd><kbd>D</kbd> 转向本机（跟随时照常有效）。跟随时按住左键拖动环视、滚轮调远近，<kbd>[</kbd><kbd>]</kbd> 切换在飞弹药。</p>
+  </header>
+
+  <div class="stage" id="stage" tabindex="0" aria-label="武器跟随视角演示">
+    <div class="hud" id="hud">
+      <div class="cross" id="cross"></div>
+      <div class="top" id="top" hidden><div class="title" id="title"></div><div class="hint" id="hint"></div></div>
+      <div class="roster" id="roster" hidden></div>
+      <div class="info" id="info" hidden></div>
+      <div class="impact" id="impact" hidden>命中</div>
+      <div class="self" id="self"></div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div class="group"><span>操作</span>
+      <button id="b-fire">发射导弹（空格）</button>
+      <button id="b-bomb">投炸弹（G）</button>
+      <button id="b-cam">跟随 / 返回（B）</button>
+    </div>
+    <div class="group"><span>选项</span>
+      <button id="b-auto" aria-pressed="false">发射后自动跟随（Shift+B）</button>
+      <button id="b-slow" aria-pressed="false">慢放 ¼</button>
+    </div>
+  </div>
+
+  <div class="sheet">
+    <div class="card">
+      <h2>游戏里会怎样</h2>
+      <ul>
+        <li><b>B</b> 跟随自己最新发射的在飞武器，再按 B 返回；<b>Shift+B</b> 开关“发射后自动跟随”（默认关）。</li>
+        <li>镜头平滑追尾，不再死贴速度方向；鼠标环视，停手约 1 秒后慢慢回到正后方；滚轮调远近；镜头不穿地形。</li>
+        <li>看导弹时键盘仍操作本机（保持航向、油门、转向），鼠标只用于环视。</li>
+        <li>命中或引爆后镜头停在原地看爆炸约 1.5 秒，再自动回到本机。</li>
+        <li>底部信息：速度、高度、距本机；有目标的导弹显示预计命中时间，炸弹显示预计落地时间。</li>
+        <li>能跟：制导导弹、航弹/制导炸弹。吊舱里的 V 键弹头视角（MITL）不变。</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2>参考</h2>
+      <ul>
+        <li>战争雷霆：发射空对地/空对空导弹或投弹后按“武器视角”键，镜头追在弹后，可环视，命中后回到座舱。</li>
+        <li>战舰世界：鱼雷/炸弹/火箭发射后的跟随视角，命中瞬间停留片刻再回来。</li>
+        <li>B 键在头瞄 HUD、声呐、指示器 RTS、无人机站吊舱里另有用途；这些界面打开时 B 不触发跟随。</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(() => {
+'use strict';
+const stage = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+stage.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x8fb1cc);
+scene.fog = new THREE.Fog(0x8fb1cc, 400, 2600);
+const camera = new THREE.PerspectiveCamera(70, 16 / 9, 0.5, 6000);
+scene.add(new THREE.HemisphereLight(0xdfefff, 0x334455, 0.9));
+const sun = new THREE.DirectionalLight(0xffffff, 0.8); sun.position.set(300, 500, 200); scene.add(sun);
+
+// sea + blocky islands so motion reads
+const sea = new THREE.Mesh(new THREE.PlaneGeometry(8000, 8000, 1, 1), new THREE.MeshLambertMaterial({ color: 0x2f5872 }));
+sea.rotation.x = -Math.PI / 2; scene.add(sea);
+const grid = new THREE.GridHelper(8000, 160, 0x3e6e8a, 0x3e6e8a); grid.position.y = 0.2; grid.material.opacity = .35; grid.material.transparent = true; scene.add(grid);
+const isleMat = new THREE.MeshLambertMaterial({ color: 0x6d8a4e }), rockMat = new THREE.MeshLambertMaterial({ color: 0x8a8678 });
+const islands = [];
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+for (let i = 0; i < 26; i++) {
+  const x = (rnd() - .5) * 5000, z = -rnd() * 4200 + 600, w = 40 + rnd() * 160, h = 6 + rnd() * 50;
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, w * (0.6 + rnd())), rnd() > .5 ? isleMat : rockMat);
+  m.position.set(x, h / 2, z); scene.add(m); islands.push(m);
+}
+const groundY = (x, z) => { let y = 0; for (const m of islands) { const b = m.geometry.parameters; if (Math.abs(x - m.position.x) < b.width / 2 && Math.abs(z - m.position.z) < b.depth / 2) y = Math.max(y, b.height); } return y; };
+
+// player jet (blocky, Minecraft-ish)
+const jet = new THREE.Group();
+const grey = new THREE.MeshLambertMaterial({ color: 0x9aa3ad }), dark = new THREE.MeshLambertMaterial({ color: 0x4b545e });
+const addBox = (g, w, h, d, x, y, z, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); g.add(m); return m; };
+addBox(jet, 2.2, 2, 14, 0, 0, 0, grey); addBox(jet, 14, .4, 4, 0, 0, 1, grey); addBox(jet, 5, .3, 2, 0, 0, 6, grey); addBox(jet, .3, 3, 2, 0, 1.6, 6, dark); addBox(jet, 1.2, .8, 3, 0, 1.2, -3, dark);
+scene.add(jet);
+const self = { pos: new THREE.Vector3(0, 220, 400), yaw: 0, speed: 70, turn: 0 };
+
+// target ships
+const ships = [];
+for (const [x, z] of [[-120, -1500], [260, -2100], [-420, -2600]]) {
+  const s = new THREE.Group();
+  addBox(s, 14, 6, 80, 0, 3, 0, dark); addBox(s, 10, 8, 18, 0, 10, 4, grey); addBox(s, 3, 12, 3, 0, 18, 6, grey); addBox(s, 6, 3, 8, 0, 7.5, -26, grey); addBox(s, 6, 3, 8, 0, 7.5, 28, grey);
+  s.position.set(x, 0, z); scene.add(s); ships.push({ g: s, hp: 1, sink: 0 });
+}
+
+// smoke and fire particles (pooled)
+const puffGeo = new THREE.SphereGeometry(1, 6, 5);
+const puffs = [];
+function puff(p, r, life, color, rise, op = .55) {
+  const m = new THREE.Mesh(puffGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, depthWrite: false }));
+  m.position.copy(p); m.scale.setScalar(r); scene.add(m);
+  puffs.push({ m, life, age: 0, r, rise, op });
+}
+function stepPuffs(dt) {
+  for (let i = puffs.length - 1; i >= 0; i--) {
+    const q = puffs[i]; q.age += dt; const k = q.age / q.life;
+    if (k >= 1) { scene.remove(q.m); q.m.material.dispose(); puffs.splice(i, 1); continue; }
+    q.m.scale.setScalar(q.r * (1 + 2.2 * k)); const near = Math.max(0, Math.min(1, (q.m.position.distanceTo(camera.position) - q.r * 3) / 24)); q.m.material.opacity = q.op * (1 - k) * near;   // never a wall of smoke in the lens q.m.position.y += q.rise * dt;
+  }
+}
+
+// weapons
+const weapons = [];
+let wid = 0;
+const mslMat = new THREE.MeshLambertMaterial({ color: 0xe8e8e0 }), bombMat = new THREE.MeshLambertMaterial({ color: 0x5c6650 });
+function makeMissile() { const g = new THREE.Group(); addBox(g, .5, .5, 4, 0, 0, 0, mslMat); addBox(g, 1.6, .1, .6, 0, 0, 1.6, mslMat); addBox(g, .1, 1.6, .6, 0, 0, 1.6, mslMat); const f = addBox(g, .35, .35, .9, 0, 0, 2.4, new THREE.MeshBasicMaterial({ color: 0xfff1c4 })); return g; }
+function makeBomb() { const g = new THREE.Group(); addBox(g, 1, 1, 3.4, 0, 0, 0, bombMat); addBox(g, 1.8, .1, .5, 0, 0, 1.6, bombMat); addBox(g, .1, 1.8, .5, 0, 0, 1.6, bombMat); return g; }
+function fwdOf(yaw) { return new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)); }
+function launch(kind) {
+  const f = fwdOf(self.yaw);
+  const w = { id: ++wid, kind, label: kind === 'msl' ? 'Kh-35U' : 'FAB-500', pos: self.pos.clone().add(new THREE.Vector3(0, -2.5, 0)).addScaledVector(f, 4),
+    vel: f.clone().multiplyScalar(self.speed), age: 0, alive: true, mesh: kind === 'msl' ? makeMissile() : makeBomb() };
+  if (kind === 'msl') { let best = null, bd = 1e9; for (const s of ships) { if (s.hp <= 0) continue; const d = s.g.position.distanceTo(w.pos); if (d < bd) { bd = d; best = s; } } w.target = best; }
+  scene.add(w.mesh); weapons.push(w);
+  if (auto) setTimeout(() => { if (w.alive && view.mode === 'self') follow(w); }, 120 / speedMul);
+}
+function explode(w, p, onShip) {
+  w.alive = false; scene.remove(w.mesh);
+  for (let i = 0; i < 26; i++) puff(p.clone().add(new THREE.Vector3((Math.random() - .5) * 8, Math.random() * 6, (Math.random() - .5) * 8)), 2 + Math.random() * 4, .8 + Math.random() * .7, i < 12 ? 0xffd27a : 0xff8a1f, 6, .9);
+  for (let i = 0; i < 18; i++) puff(p.clone().add(new THREE.Vector3((Math.random() - .5) * 10, 4 + Math.random() * 10, (Math.random() - .5) * 10)), 4 + Math.random() * 4, 2.5 + Math.random() * 2, 0x2b2b2b, 9, .6);
+  if (onShip) onShip.hp = 0;
+  if (view.mode === 'follow' && view.w === w) { view.mode = 'linger'; view.lingerT = 0; view.lingerP = p.clone(); }
+}
+function stepWeapons(dt) {
+  for (const w of weapons) {
+    if (!w.alive) continue;
+    w.age += dt;
+    if (w.kind === 'msl') {
+      const sp = Math.min(300, w.vel.length() + 140 * dt);
+      let dir = w.vel.clone().normalize();
+      if (w.target && w.age > .6) {
+        const tp = w.target.g.position.clone().add(new THREE.Vector3(0, 6, 0)); const want = tp.sub(w.pos).normalize();
+        dir.lerp(want, Math.min(1, dt * 2.2)).normalize();
+        if (w.pos.y > 30 && w.age < 6) dir.y = Math.min(dir.y, -.05);  // dive to sea-skim
+        if (w.pos.y < 18) dir.y = Math.max(dir.y, (12 - w.pos.y) * .02);
+      } else dir.y -= .12 * dt;
+      w.vel.copy(dir.multiplyScalar(sp));
+      if (Math.random() < .9) puff(w.pos.clone().addScaledVector(w.vel.clone().normalize(), -3), .45, 2.2, 0xe6e6e6, 1.5, .4);
+    } else {
+      w.vel.y -= 9.8 * dt; w.vel.multiplyScalar(1 - .02 * dt);
+    }
+    w.pos.addScaledVector(w.vel, dt);
+    w.mesh.position.copy(w.pos);
+    w.mesh.lookAt(w.pos.clone().sub(w.vel));
+    for (const s of ships) if (s.hp > 0) { const l = s.g.position; if (Math.abs(w.pos.x - l.x) < 9 && Math.abs(w.pos.z - l.z) < 42 && w.pos.y < 18) explode(w, w.pos.clone(), s); }
+    if (w.alive && w.pos.y <= groundY(w.pos.x, w.pos.z)) explode(w, w.pos.clone(), null);
+    if (w.alive && w.age > 40) explode(w, w.pos.clone(), null);
+  }
+  for (const s of ships) if (s.hp <= 0 && s.sink < 1) { s.sink += dt / 6; s.g.position.y = -20 * s.sink; s.g.rotation.z = .3 * s.sink; if (Math.random() < .5) puff(s.g.position.clone().add(new THREE.Vector3(0, 14, 0)), 4, 3, 0x2a2a2a, 8, .5); }
+}
+
+// camera state machine: self -> follow -> linger -> self
+const view = { mode: 'self', w: null, orbitYaw: 0, orbitPitch: 0, lastInput: -9, dist: 1, chase: new THREE.Vector3(0, 0, -1), cam: new THREE.Vector3(), lingerT: 0, lingerP: null };
+let auto = false, speedMul = 1, clock = 0;
+function inflight() { return weapons.filter(w => w.alive); }
+function follow(w) {
+  if (!w) { flash('附近没有自己的在飞武器'); return; }
+  view.mode = 'follow'; view.w = w; view.chase.copy(w.vel).normalize(); view.orbitYaw = view.orbitPitch = 0; view.dist = 1;
+  view.cam.copy(camera.position);
+}
+function back() { view.mode = 'self'; view.w = null; }
+function toggleFollow() { if (view.mode === 'self') { const l = inflight(); follow(l[l.length - 1]); } else back(); }
+function cycle(d) { const l = inflight(); if (view.mode !== 'follow' || l.length < 2) return; const i = l.indexOf(view.w); follow(l[(i + d + l.length) % l.length]); }
+let toastT = 0; function flash(s) { selfEl.textContent = s; toastT = 1.6; }
+
+// input
+const keys = {};
+stage.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code === 'Space') { launch('msl'); e.preventDefault(); }
+  if (e.code === 'KeyG') launch('bomb');
+  if (e.code === 'KeyB') { if (e.shiftKey) setAuto(!auto); else toggleFollow(); }
+  if (e.code === 'BracketLeft') cycle(-1);
+  if (e.code === 'BracketRight') cycle(1);
+  if (e.code === 'Escape' && view.mode !== 'self') back();
+});
+stage.addEventListener('keyup', e => { keys[e.code] = false; });
+let drag = null;
+stage.addEventListener('pointerdown', e => { stage.focus(); drag = { x: e.clientX, y: e.clientY }; stage.setPointerCapture(e.pointerId); });
+stage.addEventListener('pointermove', e => {
+  if (!drag || view.mode === 'self') return;
+  view.orbitYaw -= (e.clientX - drag.x) * .25; view.orbitPitch = Math.max(-60, Math.min(70, view.orbitPitch + (e.clientY - drag.y) * .25));
+  drag = { x: e.clientX, y: e.clientY }; view.lastInput = clock;
+});
+stage.addEventListener('pointerup', () => { drag = null; });
+stage.addEventListener('wheel', e => { if (view.mode === 'self') return; e.preventDefault(); view.dist = Math.max(.5, Math.min(3, view.dist * Math.exp(e.deltaY * .001))); }, { passive: false });
+const $ = id => document.getElementById(id);
+$('b-fire').onclick = () => { launch('msl'); stage.focus(); };
+$('b-bomb').onclick = () => { launch('bomb'); stage.focus(); };
+$('b-cam').onclick = () => { toggleFollow(); stage.focus(); };
+function setAuto(v) { auto = v; $('b-auto').setAttribute('aria-pressed', v); flash(v ? '发射后自动跟随：开' : '发射后自动跟随：关'); }
+$('b-auto').onclick = () => { setAuto(!auto); stage.focus(); };
+$('b-slow').onclick = () => { speedMul = speedMul === 1 ? .25 : 1; $('b-slow').setAttribute('aria-pressed', speedMul !== 1); stage.focus(); };
+
+// HUD
+const topEl = $('top'), titleEl = $('title'), hintEl = $('hint'), infoEl = $('info'), impactEl = $('impact'), selfEl = $('self'), rosterEl = $('roster'), crossEl = $('cross');
+function hud() {
+  const following = view.mode !== 'self';
+  topEl.hidden = !following; infoEl.hidden = view.mode !== 'follow'; crossEl.hidden = following; rosterEl.hidden = !following || inflight().length < 2;
+  impactEl.hidden = view.mode !== 'linger';
+  if (view.mode === 'linger') impactEl.style.opacity = String(Math.max(0, 1 - view.lingerT / 1.5));
+  if (following) {
+    const w = view.w;
+    titleEl.textContent = '武器视角 · ' + w.label;
+    hintEl.textContent = view.mode === 'linger' ? '1.5 秒后返回本机 · B 立即返回' : '拖动环视 · 滚轮远近 · [ ] 切换 · B 返回';
+    if (view.mode === 'follow') {
+      const kmh = w.vel.length() * 3.6, alt = w.pos.y, dist = w.pos.distanceTo(self.pos);
+      let tti = '';
+      if (w.kind === 'msl' && w.target && w.target.hp > 0) tti = `<span>预计命中 <b>${(w.pos.distanceTo(w.target.g.position) / Math.max(1, w.vel.length())).toFixed(1)} s</b></span>`;
+      else if (w.vel.y < -1) { const agl = w.pos.y - groundY(w.pos.x, w.pos.z); const vy = -w.vel.y; const t = (-vy + Math.sqrt(vy * vy + 2 * 9.8 * Math.max(0, agl))) / 9.8; tti = `<span>落地 <b>~${(w.kind === 'msl' ? agl / vy : t).toFixed(1)} s</b></span>`; }
+      infoEl.innerHTML = `<span>速度 <b>${kmh.toFixed(0)}</b> km/h</span><span>高度 <b>${alt.toFixed(0)}</b> m</span><span>距本机 <b>${dist.toFixed(0)}</b> m</span>${tti}`;
+    }
+    const l = inflight(); rosterEl.innerHTML = l.map((x, i) => `<div class="${x === view.w ? 'sel' : ''}">${i + 1} ${x.label}</div>`).join('');
+  }
+  if (toastT <= 0) selfEl.textContent = `本机 航向 ${((((-self.yaw * 180 / Math.PI) % 360) + 360) % 360).toFixed(0)}° · A/D ${following ? '仍可转向' : '转向'} · 在飞 ${inflight().length}`;
+}
+
+// camera
+const tmp = new THREE.Vector3();
+function dirFromYawPitch(yawDeg, pitchDeg) { const y = yawDeg * Math.PI / 180, p = pitchDeg * Math.PI / 180; return new THREE.Vector3(-Math.sin(y) * Math.cos(p), Math.sin(p), -Math.cos(y) * Math.cos(p)); }
+function updateCamera(dt) {
+  if (view.mode === 'self') {
+    const f = fwdOf(self.yaw); const want = self.pos.clone().addScaledVector(f, -38).add(new THREE.Vector3(0, 9, 0));
+    camera.position.lerp(want, 1 - Math.exp(-dt / .12)); camera.lookAt(self.pos.clone().addScaledVector(f, 30));
+    return;
+  }
+  if (view.mode === 'linger') {   // hold position, keep looking at the blast, ease back a little
+    view.lingerT += dt;
+    camera.position.addScaledVector(camera.position.clone().sub(view.lingerP).normalize(), 6 * dt);
+    camera.lookAt(view.lingerP);
+    if (view.lingerT >= 1.5) back();
+    return;
+  }
+  const w = view.w;
+  if (!w.alive) { back(); return; }
+  // smooth chase direction (no hard snap to velocity)
+  view.chase.lerp(w.vel.clone().normalize(), 1 - Math.exp(-dt / .18)).normalize();
+  if (clock - view.lastInput > 1.0) { const k = Math.exp(-dt / .6); view.orbitYaw *= k; view.orbitPitch *= k; }
+  const baseYaw = Math.atan2(-view.chase.x, -view.chase.z) * 180 / Math.PI, basePitch = Math.asin(Math.max(-1, Math.min(1, view.chase.y))) * 180 / Math.PI;
+  const d = dirFromYawPitch(baseYaw + view.orbitYaw, Math.max(-80, Math.min(80, basePitch - view.orbitPitch)));
+  const dist = 11 * view.dist;
+  const want = w.pos.clone().addScaledVector(d, -dist).add(new THREE.Vector3(0, dist * .14, 0));
+  const gy = groundY(want.x, want.z) + 1.5; if (want.y < gy) want.y = gy;   // never through terrain
+  view.cam.lerp(want, 1 - Math.exp(-dt / .06));
+  camera.position.copy(view.cam);
+  camera.lookAt(w.pos.clone().addScaledVector(view.chase, 4));
+}
+
+// self flight (keeps responding while following)
+function stepSelf(dt) {
+  const turn = (keys.KeyA ? 1 : 0) - (keys.KeyD ? 1 : 0);
+  self.turn += (turn - self.turn) * Math.min(1, dt * 3);
+  self.yaw += self.turn * .45 * dt;
+  self.pos.addScaledVector(fwdOf(self.yaw), self.speed * dt);
+  jet.position.copy(self.pos); jet.rotation.set(0, self.yaw, -self.turn * .5);
+  if (Math.random() < .5) puff(self.pos.clone().addScaledVector(fwdOf(self.yaw), -8), .5, 1.2, 0xffffff, 0, .35);
+}
+
+function resize() { const r = stage.getBoundingClientRect(); renderer.setSize(r.width, r.height, false); camera.aspect = r.width / Math.max(1, r.height); camera.updateProjectionMatrix(); }
+new ResizeObserver(resize).observe(stage); resize();
+
+let last = performance.now(), demoT = 0, demoStep = 0;
+function frame(now) {
+  const raw = Math.min(.05, (now - last) / 1000); last = now;
+  const dt = raw * speedMul; clock += dt; if (toastT > 0) toastT -= raw;
+  // first-run demo so the page is alive at rest: fire, follow, watch the hit
+  demoT += dt;
+  if (demoStep === 0 && demoT > 1.2) { launch('msl'); demoStep = 1; }
+  if (demoStep === 1 && demoT > 1.6) { const l = inflight(); if (l.length && view.mode === 'self') follow(l[l.length - 1]); demoStep = 2; }
+  stepSelf(dt); stepWeapons(dt); stepPuffs(dt); updateCamera(raw * speedMul); hud();
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+})();
+</script>
+
+</body></html>

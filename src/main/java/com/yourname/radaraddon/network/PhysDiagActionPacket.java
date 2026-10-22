@@ -156,7 +156,7 @@ public class PhysDiagActionPacket {
                 case UNFREEZE_ALL -> {
                     int n = ShipQosManager.unfreezeAll(sl);
                     player.displayClientMessage(Component.literal(
-                            "§a已解冻/硬唤醒 " + n + " 次（清 QoS 标记 + 全船 unset static，VMod 可拖）"), false);
+                            "§a已解冻 " + n + " 次（QoS 冻结 + 活动/竞技场静态锁；玩家自设 static 的船不动）"), false);
                     sync(player, sl);
                 }
                 case AUTO_SAFE -> {

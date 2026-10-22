@@ -8,7 +8,7 @@ public final class ThreatIcons {
     private ThreatIcons() {}
 
     static final String JET = "M24 1.2 C24.9 3.4 25.3 6 25.4 8.6 L25.7 12.2 L28.4 13.6 L39.6 19.4 L39.6 21 L26.3 19.8 L26.1 22.8 L31.4 26.4 L31.4 27.8 L25.6 26.5 L24 28.4 L22.4 26.5 L16.6 27.8 L16.6 26.4 L21.9 22.8 L21.7 19.8 L8.4 21 L8.4 19.4 L19.6 13.6 L22.3 12.2 L22.6 8.6 C22.7 6 23.1 3.4 24 1.2 Z";
-    private static final String BOMBER = "M24 .8 C24.7 2.4 25 4 25 6 L25.1 11.4 L45.4 21.6 L45.4 23.2 L25.1 18.4 L25 24.6 L30.4 27.8 L30.4 29 L24 28 L17.6 29 L17.6 27.8 L23 24.6 L22.9 18.4 L2.6 23.2 L2.6 21.6 L22.9 11.4 L23 6 C23 4 23.3 2.4 24 .8 Z";
+    static final String BOMBER = "M24 .8 C24.7 2.4 25 4 25 6 L25.1 11.4 L45.4 21.6 L45.4 23.2 L25.1 18.4 L25 24.6 L30.4 27.8 L30.4 29 L24 28 L17.6 29 L17.6 27.8 L23 24.6 L22.9 18.4 L2.6 23.2 L2.6 21.6 L22.9 11.4 L23 6 C23 4 23.3 2.4 24 .8 Z";
     private static final double D2R = Math.PI / 180;
 
     static double seg(double t, double a, double b) { return Math.max(0, Math.min(1, (t - a) / (b - a))); }

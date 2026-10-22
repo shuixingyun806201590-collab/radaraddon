@@ -47,6 +47,10 @@ public final class ContraptionRackAccess {
 	private static final Map<Long, ContraptionRackAceMemo> ACE_MEMO = new ConcurrentHashMap<>();
 	private static final int ACE_MEMO_TTL = 40;
 	private static final int ACE_MEMO_CAP = 2048;
+	/** Recent "no structure rack here" answers: Create arms poll the same points every tick, and each miss scanned
+	 *  every contraption entity around (0.5% of the server thread, spark 10-21). A new rack is seen within MISS_TTL. */
+	private static final Map<Long, Long> MISS = new ConcurrentHashMap<>();
+	private static final int MISS_TTL = 10;
 
 	static {
 		try {
@@ -194,6 +198,16 @@ public final class ContraptionRackAccess {
 	 * 已组装到 CBC 炮座的挂架：世界格是空气，只能从 POCE {@code StructureBlockInfo} 读弹种。
 	 * 无 BlockEntity 的混挂（mixed JDAM / LGB 等）也必须走 info.state，不能只查 presentBlockEntities。
 	 */
+	/** Block state of the structure rack at this original position, or null. */
+	@Nullable
+	public static BlockState stateAt(Level level, BlockPos originalPos) {
+		if (level == null || originalPos == null) {
+			return null;
+		}
+		ContraptionRackHit hit = findAny(level, originalPos);
+		return hit == null ? null : hit.info().state();
+	}
+
 	@Nullable
 	public static LaserPodRackScan.Slot classifyAt(Level level, BlockPos originalPos) {
 		if (level == null || originalPos == null) {
@@ -431,6 +445,8 @@ public final class ContraptionRackAccess {
                 nbt = fresh;
             }
 			ace.setBlock(local, new StructureBlockInfo(local, next, nbt));
+			// Create keeps the old block entity on setBlock: swap it, or a fleet round stays a bread rack (user 10-21).
+			com.yourname.radaraddon.contraption.ContraptionBlockEntitySwap.sync(ace.getContraption(), ace.level(), local, next, nbt);
 			com.yourname.radaraddon.munition.MunitionLoad.onInserted(ace.level(), hit.original());
 		}
 		return shrinkOne(stack);
@@ -500,8 +516,16 @@ public final class ContraptionRackAccess {
 	}
 
 	private static boolean fireHitNow(ServerLevel sl, ContraptionRackHit hit) {
-        if (hit.info().state().getBlock() instanceof com.yourname.radaraddon.fleet.FleetLauncherBlock
-            && hit.contraption().presentBlockEntities.get(hit.local()) instanceof com.yourname.radaraddon.fleet.FleetLauncherBlockEntity fleet) {
+        if (hit.info().state().getBlock() instanceof com.yourname.radaraddon.fleet.FleetLauncherBlock) {
+            // Racks loaded before the block-entity swap still hold the bread RackBlockEntity: rebuild it from the
+            // block info. A fleet launcher never falls through to the bread spawn (it fired a bread cruise missile).
+            if (!(hit.contraption().presentBlockEntities.get(hit.local()) instanceof com.yourname.radaraddon.fleet.FleetLauncherBlockEntity)) {
+                com.yourname.radaraddon.contraption.ContraptionBlockEntitySwap.sync(hit.contraption(), sl, hit.local(),
+                        hit.info().state(), hit.info().nbt());
+            }
+            if (!(hit.contraption().presentBlockEntities.get(hit.local()) instanceof com.yourname.radaraddon.fleet.FleetLauncherBlockEntity fleet)) {
+                return false;
+            }
             fleet.setBlockState(hit.info().state());
             return fleet.request(hit.ace(), hit.local(), hit.original());
         }
@@ -736,6 +760,14 @@ public final class ContraptionRackAccess {
 		if (cached != null) {
 			return cached;
 		}
+		Long missKey = level instanceof ServerLevel sl && originalPos != null ? memoKey(sl, originalPos) : null;
+		long now = level != null ? level.getGameTime() : 0L;
+		if (missKey != null) {
+			Long at = MISS.get(missKey);
+			if (at != null && now >= at && now - at < MISS_TTL) {
+				return null;
+			}
+		}
 		ContraptionRackHit viaMount = findViaMount(level, originalPos, false);
 		if (viaMount != null) {
 			rememberAce(level, originalPos, viaMount.ace());
@@ -744,6 +776,9 @@ public final class ContraptionRackAccess {
 		ContraptionRackHit inAces = findInAces(level, originalPos, false);
 		if (inAces != null) {
 			rememberAce(level, originalPos, inAces.ace());
+		} else if (missKey != null) {
+			if (MISS.size() > ACE_MEMO_CAP) MISS.clear();
+			MISS.put(missKey, now);
 		}
 		return inAces;
 	}

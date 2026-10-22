@@ -88,7 +88,9 @@ public final class PhysicsTelemetry {
             PhysicsTelemetryTrack t = st.tracks.getOrDefault(id, new PhysicsTelemetryTrack());
             boolean nan = !Double.isFinite(pos.x) || !Double.isFinite(pos.y) || !Double.isFinite(pos.z)
                     || (vel != null && (!Double.isFinite(vel.x) || !Double.isFinite(vel.y) || !Double.isFinite(vel.z)));
-            double moved = t.lastPos == null ? 1 : t.lastPos.distanceTo(pos);
+            // first sample: no position delta yet, judge by velocity only (counting it as "moved" made every parked
+            // ship a HIGH-risk stall 20 s later, the remediation button's first pick; review 10-21)
+            double moved = t.lastPos == null ? 0 : t.lastPos.distanceTo(pos);
             double speed = vel == null ? 0 : vel.length();
             boolean still = moved < MOVE_EPS && speed < MOVE_EPS;
             // QoS 软冻结：故意静止，不算 STALL / 管线卡死

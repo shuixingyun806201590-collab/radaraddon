@@ -1006,6 +1006,7 @@
   "message.radaraddon.eo_precue.set": "Pod pre-cue set %s blocks out: the pod opens on it",
   "message.radaraddon.eo_precue.miss": "Pod pre-cue: nothing under the crosshair",
   "key.radaraddon.tel_gunner": "Turret Gunner Take/Release (O)",
+  "key.radaraddon.weapon_cam": "Weapon Camera: follow your weapon / back (B; Shift+B auto-follow)",
   "message.radaraddon.tel_gunner.on": "Gunner: aim with your view, hold attack to fire (%s to release)",
   "message.radaraddon.tel_gunner.off": "Turret released: free look, normal attack (%s to take)",
   "key.radaraddon.world_map": "Ops GPS Map (J, OP only)",

@@ -1182,4 +1182,18 @@ public final class LaserPodRackScan {
                 || b == MianbaosModernwarfareModBlocks.MIXEDMISSILELAUNCHER_H_1.get()
                 || b == MianbaosModernwarfareModBlocks.ANTITANKEMISSILELAUNCHER.get();
     }
+
+    /** Fleet launcher rounds on the anti-ship / SAM rack kind (Harpoon, Kh-35U, Kh-32, ONIKS, Termit, ESSM, SM-6):
+     *  radar / INS seekers, no EO; the targeting pod neither lists nor cues them. */
+    public static boolean isFleetRadarRound(net.minecraft.server.level.ServerLevel sl, BlockPos p) {
+        if (sl == null || p == null) return false;
+        BlockState st = com.yourname.radaraddon.eo.EoWingmanStations.rackState(sl, p);
+        if (st == null && sl.isLoaded(p)) st = sl.getBlockState(p);
+        if (st == null || !(st.getBlock() instanceof com.yourname.radaraddon.fleet.FleetLauncherBlock)) {
+            BlockState carried = com.yourname.radaraddon.bread.cannon.ContraptionRackAccess.stateAt(sl, p); // structure rack
+            if (carried != null) st = carried;
+        }
+        return st != null && st.getBlock() instanceof com.yourname.radaraddon.fleet.FleetLauncherBlock f
+                && f.kind.round.rackKind() == 5;
+    }
 }

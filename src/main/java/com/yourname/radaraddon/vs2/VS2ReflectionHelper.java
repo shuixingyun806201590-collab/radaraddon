@@ -1874,6 +1874,10 @@ public class VS2ReflectionHelper {
 
     public static Vec3 getShipVelocity(Object ship) {
         if (!isVS2Present() || m_getVelocity == null) return Vec3.ZERO;
+        if (ship != null && !KinematicShipVelocity.isEmpty()) {
+            Vec3 kinematic = KinematicShipVelocity.get(getShipId(ship)); // static + teleported: its computed flight
+            if (kinematic != null) return kinematic;
+        }
         try {
             Object vec = m_getVelocity.invoke(ship);
             double x = vecCoord(vec, "x");
@@ -1886,6 +1890,7 @@ public class VS2ReflectionHelper {
     /** 船体角速度（世界系，rad/s）；无 API 时 ZERO。 */
     public static Vec3 getShipOmega(Object ship) {
         if (!isVS2Present() || m_getOmega == null || ship == null) return Vec3.ZERO;
+        if (!KinematicShipVelocity.isEmpty() && KinematicShipVelocity.has(getShipId(ship))) return Vec3.ZERO;
         try {
             Object vec = m_getOmega.invoke(ship);
             double x = vecCoord(vec, "x");
@@ -2279,6 +2284,25 @@ public class VS2ReflectionHelper {
     // ==================== Shipyard 坐标转换 ====================
 
     /**
+     * VS's ship world (getAllShips) spans every dimension. True when the ship's chunk claim belongs to {@code level}
+     * (VS 2.3: both sides are VS dimension-id strings). Unknown either way: true, so callers keep their old behaviour.
+     */
+    public static boolean isShipInDimension(Object ship, Level level) {
+        if (ship == null || level == null) return false;
+        try {
+            Method claim = ReflectCache.publicMethod(ship.getClass(), "getChunkClaimDimension");
+            Method want = ReflectCache.publicMethod(level.getClass(), "getDimensionId");
+            if (claim == null || want == null) return true;
+            Object dim = claim.invoke(ship);
+            Object id = want.invoke(level);
+            if (!(dim instanceof String d) || !(id instanceof String w)) return true;
+            return d.equals(w);
+        } catch (Throwable t) {
+            return true;
+        }
+    }
+
+    /**
      * 读取舰船方块所用的 Level。
      * VS2 的 shipyard 方块通常在「世界维度的超远 ChunkClaim 坐标」，Ship 上往往没有 getShipyard()。
      */
@@ -2403,12 +2427,27 @@ public class VS2ReflectionHelper {
         return transformDirectionToWorld(ship, shipyardDir.x, shipyardDir.y, shipyardDir.z);
     }
 
+    private static volatile Method TD_SHIP_TO_WORLD;
+    private static volatile Class<?> TD_TRANSFORM_CLASS;
+
     public static Vec3 transformDirectionToWorld(Object ship, double dx, double dy, double dz) {
         if (!isVS2Present() || ship == null || m_getTransform == null) return null;
         try {
             Object transform = resolveShipTransform(ship);
             if (transform == null) return null;
-            Object matrix = transform.getClass().getMethod("getShipToWorld").invoke(transform);
+            // Cached accessor + direct JOML call: the per-call getMethod lookups were 0.2% of the server thread
+            // (spark 10-21, AI surface sensing). Same matrix, same result.
+            Method getter = TD_SHIP_TO_WORLD;
+            if (getter == null || TD_TRANSFORM_CLASS != transform.getClass()) {
+                getter = transform.getClass().getMethod("getShipToWorld");
+                TD_SHIP_TO_WORLD = getter;
+                TD_TRANSFORM_CLASS = transform.getClass();
+            }
+            Object matrix = getter.invoke(transform);
+            if (matrix instanceof org.joml.Matrix4dc m4) {
+                org.joml.Vector3d out = m4.transformDirection(dx, dy, dz, new org.joml.Vector3d());
+                return new Vec3(out.x, out.y, out.z);
+            }
             Class<?> vector3dClass = Class.forName("org.joml.Vector3d");
             Class<?> vector3dcClass = Class.forName("org.joml.Vector3dc");
             Object in = vector3dClass.getConstructor(double.class, double.class, double.class)

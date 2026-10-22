@@ -81,8 +81,16 @@ public final class CreateKineticMixinBridge {
 		CreateUnloadedStressFix.periodic(self.getOrCreateNetwork(), level.getGameTime());
 	}
 
+	static final int GHOST_PERIOD = 8;
+
 	public static void clearIsolatedGhost(Object ke) {
 		if (!(ke instanceof KineticBlockEntity self)) {
+			return;
+		}
+		// A stale source is cut within GHOST_PERIOD ticks instead of every tick (0.8% of the server thread with many
+		// kinetic blocks on ships, spark 10-21); staggered by position so the checks spread over the period.
+		Level at = self.getLevel();
+		if (at != null && Math.floorMod(at.getGameTime() + self.getBlockPos().hashCode(), GHOST_PERIOD) != 0) {
 			return;
 		}
 		if (!CreateKineticLocal.isOnShip(self)) {

@@ -16,6 +16,8 @@ public final class EoMouseInput {
         if (!MissileChaseCamController.isActive() || MissileChaseCamController.isMitlSteer()) {
             // Entity.turn normally converts these input units to degrees with the same factor.
             BUFFER.add(yaw * 0.15, pitch * 0.15);
+        } else {
+            MissileChaseCamController.orbitMouse(yaw * 0.15, pitch * 0.15);   // weapon camera: the mouse looks around, the player keeps its heading
         }
         return true;
     }

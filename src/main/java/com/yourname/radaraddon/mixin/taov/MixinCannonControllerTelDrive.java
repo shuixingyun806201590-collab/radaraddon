@@ -163,6 +163,7 @@ public abstract class MixinCannonControllerTelDrive {
 		}
 	}
 
+	@Unique
 	private static ClassLoader radar$cl() {
 		try {
 			Object inst = net.minecraftforge.fml.ModList.get()

@@ -48,7 +48,10 @@ public final class CampaignConfig {
         // 同场战斗机上限（用户 10-19）：投入战斗（交战/增援/空袭护航）的战斗机与实体化的战斗机都不超过此数；满了就不再增援。
         Map.entry("fighter_cap",2d),
         // 同场轰炸机上限（用户 10-19）：同上，单独计数；空袭轰炸机数也按空位。
-        Map.entry("bomber_cap",1d));
+        Map.entry("bomber_cap",1d),
+        // 静态壳（用户 10-22，原型，默认关）：shell=1 时战役飞机在 shell_near..shell_far 格内以静态 VS 船按计算航线逐 tick 传送
+        // （不算物理、不挂跟飞区块票），进入 shell_near 交还物理/TAOV；shell_limit 同时存在的壳数，shell_period 几 tick 传送一次。
+        Map.entry("shell",0d),Map.entry("shell_far",3500d),Map.entry("shell_near",1500d),Map.entry("shell_limit",8d),Map.entry("shell_period",1d));
     public final Map<String,Double> values = new LinkedHashMap<>(DEFAULTS);
     public double get(String key) { return values.getOrDefault(key,0d); }
     public long ticks(String key) { return Math.round(get(key)*20); }
@@ -58,6 +61,8 @@ public final class CampaignConfig {
         if(key.equals("reserve")&&(value>128||value!=Math.floor(value)))return false;
         if(key.equals("materialize")&&value>=get("virtualize"))return false;
         if(key.equals("virtualize")&&value<=get("materialize"))return false;
+        if(key.equals("shell_near")&&value>=get("shell_far"))return false;
+        if(key.equals("shell_far")&&value<=get("shell_near"))return false;
         if(key.equals("patrol_min")&&value>get("patrol_max"))return false;
         if(key.equals("patrol_max")&&value<get("patrol_min"))return false;
         values.put(key,value); return true;
@@ -70,9 +75,10 @@ public final class CampaignConfig {
     private static boolean validValue(String key,double value){
         if(!DEFAULTS.containsKey(key)||!Double.isFinite(value)||value<0||value>72000)return false;
         if(SECONDS.contains(key)&&value<(key.equals("lost_contact")?5:1))return false;
-        boolean weight=key.matches("(patrol|reinforcement)_(zero|one|two|three)|node_(pac|radar|strike|coastal)|engage_creative");
+        boolean weight=key.matches("(patrol|reinforcement)_(zero|one|two|three)|node_(pac|radar|strike|coastal)|engage_creative|shell");
         if(value==0&&!weight&&!key.equals("reserve")&&!key.equals("strike_restock")&&!key.endsWith("_rp")&&!key.endsWith("_cheques"))return false;
-        if((weight||key.equals("live_limit")||key.equals("reserve")||key.equals("patrol_groups")||key.endsWith("_cap")||key.equals("capture_bombers"))&&value!=Math.floor(value))return false;
+        if((weight||key.equals("live_limit")||key.equals("reserve")||key.equals("patrol_groups")||key.endsWith("_cap")||key.equals("capture_bombers")||key.equals("shell_limit")||key.equals("shell_period"))&&value!=Math.floor(value))return false;
+        if(key.equals("shell")&&value>1||key.equals("shell_limit")&&value>24||key.equals("shell_period")&&value>20)return false;
         if(key.equals("capture_penalty")&&value>1||key.equals("capture_bombers")&&value>8)return false;
         return !(key.equals("live_limit")&&value>24||key.equals("reserve")&&value>128||key.equals("patrol_groups")&&value>8||key.endsWith("_cap")&&value>8);
     }
@@ -87,5 +93,6 @@ public final class CampaignConfig {
         if(t.getInt("cfg_ver")<1&&get("materialize")==3000d&&get("virtualize")==3600d){values.put("materialize",1800d);values.put("virtualize",2400d);}
         if(get("virtualize")<=get("materialize")){values.put("materialize",1800d);values.put("virtualize",2400d);}
         if(get("patrol_min")>get("patrol_max")){values.put("patrol_min",480d);values.put("patrol_max",900d);}
+        if(get("shell_near")>=get("shell_far")){values.put("shell_near",1500d);values.put("shell_far",3500d);}
     }
 }

@@ -38,7 +38,7 @@ public final class CampaignDebug {
         if(near!=null){long live=d.units.values().stream().filter(u->u.alive()&&u.kind.mobile()&&!u.representation.equals("VIRTUAL")).count();
             line(s,"最近敌机/舰 #"+near.contact+" "+near.kind+" "+near.representation+" 距离 "+(int)near.pos.distanceTo(pos)+" 格 任务 "+near.task+(near.diagnostic.isEmpty()?"":" 诊断 "+near.diagnostic)+"（"+(int)d.config.get("materialize")+" 格内刷成真 VS 载具）");
             StringBuilder lives=new StringBuilder();d.units.values().stream().filter(u->u.alive()&&u.kind.mobile()&&!u.representation.equals("VIRTUAL")).sorted(Comparator.comparingDouble(u->u.pos.distanceToSqr(pos))).limit(8)
-                .forEach(u->lives.append(" ").append(u.kind).append(u.representation.equals("LIVE")?"":"("+u.representation+")").append(" ").append((int)u.pos.distanceTo(pos)).append("格").append(u.diagnostic.isEmpty()?"":"["+u.diagnostic+"]"));
+                .forEach(u->lives.append(" ").append(u.kind).append(u.shell?"[壳]":"").append(u.representation.equals("LIVE")?"":"("+u.representation+")").append(" ").append((int)u.pos.distanceTo(pos)).append("格").append(u.diagnostic.isEmpty()?"":"["+u.diagnostic+"]"));
             line(s,"实体化 "+live+"/"+(int)d.config.get("live_limit")+" ·"+lives+(d.spawnWhy.isEmpty()?"":" · 等待："+d.spawnWhy)+(near.spawnFails>0?" · 该单位失败 "+near.spawnFails+" 次，"+Math.max(0,(near.spawnRetryAt-d.clock)/20)+" 秒后重试（"+near.diagnostic+"）":""));}
         // Nearest real (live) enemy aircraft: is it engaging, does it see you, may it fire, who flies it.
         CampaignUnit air=d.units.values().stream().filter(u->u.alive()&&u.live()&&(u.kind==CampaignKind.FIGHTER||u.kind==CampaignKind.BOMBER||u.kind==CampaignKind.HELI)).min(Comparator.comparingDouble(u->u.pos.distanceToSqr(pos))).orElse(null);

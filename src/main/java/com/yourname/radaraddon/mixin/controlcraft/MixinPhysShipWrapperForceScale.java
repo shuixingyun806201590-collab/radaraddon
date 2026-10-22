@@ -91,7 +91,7 @@ public abstract class MixinPhysShipWrapperForceScale {
 
     @ModifyVariable(method = "applyInvariantTorque", at = @At("HEAD"), argsOnly = true, remap = false)
     private Vector3dc radar$scaleTorque(Vector3dc torque) {
-        return scale(torque);
+        return scale(torque, true);
     }
 
     @ModifyVariable(method = "applyRotDependentInvariantForce", at = @At("HEAD"), argsOnly = true, remap = false)
@@ -129,6 +129,11 @@ public abstract class MixinPhysShipWrapperForceScale {
     }
 
     private Vector3dc scale(Vector3dc v) {
+        return scale(v, false);
+    }
+
+    /** Torque is N·m, not N: the per-mass runaway cap is for forces only (big ships lost all turning torque). */
+    private Vector3dc scale(Vector3dc v, boolean torque) {
         if (v == null) return new Vector3d();
         double mag = v.length();
         double mass = 0.0;
@@ -141,11 +146,11 @@ public abstract class MixinPhysShipWrapperForceScale {
             lethal = p != null && FarCoordEntityGuard.isLethalWorldPos(p.x(), p.y(), p.z());
         } catch (Throwable ignored) {
         }
-        boolean runaway = lethal || ShipQosManager.isRunawayForce(mag, mass);
+        boolean runaway = lethal || ShipQosManager.isRunawayForce(mag, torque ? 0.0 : mass);
         boolean invalid = !Double.isFinite(v.x()) || !Double.isFinite(v.y()) || !Double.isFinite(v.z())
                 || ShipQosManager.isForceMagnitudeInvalid(mag) || runaway;
         // #region agent log
-        if (invalid || mag >= 1.0e6) {
+        if (com.yourname.radaraddon.debug.SessionCrashProbe.ON && (invalid || mag >= 1.0e6)) {
             try {
                 com.yourname.radaraddon.debug.SessionCrashProbe.emitThrottled(
                         "wrap-" + shipId() + (invalid ? "-inv" : "-big"), 8, 16, "B",

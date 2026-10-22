@@ -21,7 +21,7 @@ public abstract class MixinGameTickForceApplier {
 
     @Inject(method = "applyInvariantForce", at = @At("HEAD"), cancellable = true, remap = false)
     private void radar$forceHead(Vector3dc force, CallbackInfo ci) {
-        if (reject(force)) {
+        if (reject(force, false)) {
             ci.cancel();
             return;
         }
@@ -36,7 +36,7 @@ public abstract class MixinGameTickForceApplier {
 
     @Inject(method = "applyInvariantTorque", at = @At("HEAD"), cancellable = true, remap = false)
     private void radar$torqueHead(Vector3dc torque, CallbackInfo ci) {
-        if (reject(torque)) {
+        if (reject(torque, true)) {
             ci.cancel();
             return;
         }
@@ -59,7 +59,8 @@ public abstract class MixinGameTickForceApplier {
         return scale(torque);
     }
 
-    private boolean reject(Vector3dc v) {
+    /** Torque is N·m, not N: only the non-finite / absolute caps apply, never the per-mass force cap. */
+    private boolean reject(Vector3dc v, boolean torque) {
         long id = shipId();
         if (ShipQosManager.shouldBlockForces(id)) return true;
         if (v == null) return true;
@@ -68,7 +69,7 @@ public abstract class MixinGameTickForceApplier {
                 || ShipQosManager.isForceMagnitudeInvalid(mag)) {
             return true;
         }
-        double mass = ShipForceLedger.massOf(ShipForceLedger.shipOfApplier(this));
+        double mass = torque ? 0.0 : ShipForceLedger.massOf(ShipForceLedger.shipOfApplier(this));
         boolean runaway = ShipQosManager.isRunawayForce(mag, mass);
         // #region agent log
         if (com.yourname.radaraddon.debug.SessionCrashProbe.ON && (runaway || mag >= 1.0e6)) {

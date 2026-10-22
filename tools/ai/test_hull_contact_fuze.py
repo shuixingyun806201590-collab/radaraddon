@@ -51,7 +51,8 @@ check("class FleetCruisemissileEntity extends CruisemissiletansheEntity" in FLEE
 # 3. a refused hit stops the fleet round
 for kind in ("onHitEntity", "onHitBlock"):
     body = FLEET.split(f"public void {kind}(")[1].split("\n")[0]
-    check("{burst(h.getLocation());stopDud(h.getLocation());}" in body, f"{kind}: dud stop after burst")
+    check("{burst(h.getLocation());stopDud(h.getLocation());}" in body or "burst(at);stopDud(at);}" in body,
+          f"{kind}: dud stop after burst (entity hits use the round's own position, test_pod_gps_frame)")
 dud = FLEET.split("private void stopDud(Vec3 hit){")[1].split("\n    }\n")[0]
 check("isRemoved()" in dud and "MunitionRuntime.managed(this)" in dud and "isOwnShipBlast(this,hit)" in dud,
       "not after a real burst, not a runtime-owned impact, not on the own hull")

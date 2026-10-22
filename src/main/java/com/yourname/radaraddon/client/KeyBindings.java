@@ -189,6 +189,14 @@ public class KeyBindings {
             "key.categories.radaraddon"
     );
 
+    /** 武器跟随视角（用户 10-22，战雷/战舰世界式）：B 跟随自己最新在飞的导弹/炸弹，再按返回；Shift+B 开关发射后自动跟随。 */
+    public static final KeyMapping WEAPON_CAM = new KeyMapping(
+            "key.radaraddon.weapon_cam",
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_B,
+            "key.categories.radaraddon"
+    );
+
     @SubscribeEvent
     public static void onRegisterKeyMappings(RegisterKeyMappingsEvent event) {
         event.register(HEADTRACK_LOCK);
@@ -213,6 +221,7 @@ public class KeyBindings {
         event.register(HUD_STORE_NEXT);
         event.register(HUD_CUE_LOCK);
         event.register(TEL_GUNNER);
+        event.register(WEAPON_CAM);
         event.register(WORLD_MAP);
         event.register(AI_ISLAND);
     }

@@ -106,6 +106,9 @@ public final class CampaignTerrain {
         // Bug fix (10-19): only loaded chunks were checked, so ships almost never spawned away from players. Use the generator noise probe instead.
         for(double radius:new double[]{1800,2600,3400})for(int i=0;i<16;i++){double a=i*Math.PI/8;Vec3 p=n.pos.add(Math.cos(a)*radius,0,Math.sin(a)*radius);
             if(!deepWater(l,p.x,p.z,SHIP_DEPTH)||protectedArea(l,p.x,p.z))continue; // deep open sea, not a lake/shallows where it could never spawn or sail
+            // Never next to a player (user 10-22: "像是刷出来的"): a ship within `materialize` became a real hull on the spot. Out past
+            // `virtualize` it stays virtual and only shows up once it has sailed in over the horizon.
+            if(CampaignRuntime.near(l,p)<d.config.get("virtualize"))continue;
             boolean open=true;for(int k=0;k<4&&open;k++){double b=k*Math.PI/2;if(!deepWater(l,p.x+Math.cos(b)*60,p.z+Math.sin(b)*60,SHIP_DEPTH))open=false;}if(!open)continue;
             CampaignRuntime.newUnit(d,n,CampaignKind.SHIP,new Vec3(p.x,l.getSeaLevel(),p.z));return true;}
         return false; // no deep water near this node (no longer overwrites the node's placement diagnostic)

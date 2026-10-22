@@ -1060,6 +1060,7 @@
   "message.radaraddon.eo_precue.set": "吊舱预指已设：%s 格外，进吊舱即对准这里",
   "message.radaraddon.eo_precue.miss": "吊舱预指：准星处没有打到地面或船",
   "key.radaraddon.tel_gunner": "转台炮手 接管/释放 (O)",
+  "key.radaraddon.weapon_cam": "武器跟随视角 跟随/返回 (B；Shift+B 发射后自动跟随)",
   "message.radaraddon.tel_gunner.on": "炮手位：视线瞄准，按住左键开火（%s 释放）",
   "message.radaraddon.tel_gunner.off": "已释放转台：自由视角，左键正常（%s 接管）",
   "key.radaraddon.world_map": "运维 GPS 地图 (J，仅OP)",

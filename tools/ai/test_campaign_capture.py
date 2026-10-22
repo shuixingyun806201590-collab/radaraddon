@@ -130,7 +130,7 @@ check('"campaign_front"' in rd("client/CampaignThreatHudEvents.java"), "front HU
 hud = rd("client/CampaignFrontHud.java")
 check("控制区收缩" in hud and "已占领" in hud and "被敌方工兵夺回" in hud, "HUD toasts for shrink / capture / retake")
 check("下一波轰炸机" in hud and "敌方工兵正在着陆" in hud, "HUD hold panel: waves and engineer landing")
-check('VERSION="7"' in rd("CampaignNetwork.java") and 'data.put("sites",front)' in rd("CampaignIntel.java"), "snapshot carries sites (channel 7)")
+check('VERSION="8"' in rd("CampaignNetwork.java") and 'data.put("sites",front)' in rd("CampaignIntel.java"), "snapshot carries sites (channel 7+)")
 
 print(f"{'PASS' if FAIL == 0 else 'FAIL'} campaign_capture {PASS} passed, {FAIL} failed")
 sys.exit(1 if FAIL else 0)

@@ -36,10 +36,8 @@ public class ServerEvents {
     public static void onWorldLoad(LevelEvent.Load event) {
         if (!(event.getLevel() instanceof ServerLevel level)) return;
         com.yourname.radaraddon.deadlystrike.learn.DsLearnPilot.open(level);
-        // 清掉会话内残留的 QoS static，避免单人重进世界拖不动船
-        try {
-            com.yourname.radaraddon.vs2.ShipQosManager.unfreezeAll(level);
-        } catch (Throwable ignored) {}
+        // QoS 冻结在关服时已放回（ShipQosManager.releaseOwnFreezes）；这里不再对全服船清 static / 清速度：
+        // VS 把 static 存进存档，玩家自己设 static 的船每次进世界都会被放掉（10-21 审查）
         // 趁 jar 还开着把卸载清理类装进内存，避免退出世界时 CNF 打断存档
         try {
             Class.forName("com.yourname.radaraddon.magazine.MagazineHitIndex");

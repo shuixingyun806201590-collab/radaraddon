@@ -29,5 +29,25 @@ public final class FleetBurstDiag {
             near,com.yourname.radaraddon.munitions.AiCombatMass.isTaovAi(near),Math.sqrt(best),com.yourname.radaraddon.BreadMissileVsSafety.launchShipId(e)));
     }
 
+    /**
+     * The blast point, or the round's own world position when the converted hit point is not where the round is
+     * (a hit location in another ship's frame; user 10-21: pod GPS shots burst at y=1.15e7). Logged once per round.
+     */
+    public static Vec3 nearRound(Entity e,Vec3 p){
+        if(p==null)return null;
+        Vec3 self=com.yourname.radaraddon.flight.MunitionKinematics.worldPos(e);
+        double gate=e.getDeltaMovement().length()*2+16;
+        if(p.distanceToSqr(self)<=gate*gate)return p;
+        gate(e,p,"hit_point_far");
+        return self;
+    }
+
+    /** What an entity hit struck (class, its position), for the next frame problem. */
+    public static void hit(Entity e,net.minecraft.world.phys.EntityHitResult h){
+        FleetRound r=FleetRound.of(e);if(r==null||e.level().isClientSide()||h==null||h.getEntity()==null)return;
+        com.yourname.radaraddon.RadarAddonMod.LOGGER.info(String.format(java.util.Locale.ROOT,"[fleet-burst] %s id=%d hit-entity %s at=%s round=%s",
+            r,e.getId(),h.getEntity().getClass().getSimpleName(),fmt(h.getEntity().position()),fmt(e.position())));
+    }
+
     private static String fmt(Vec3 p){return p==null?"null":String.format(java.util.Locale.ROOT,"%.1f,%.1f,%.1f",p.x,p.y,p.z);}
 }
