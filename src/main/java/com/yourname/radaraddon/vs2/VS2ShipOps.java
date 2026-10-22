@@ -357,7 +357,11 @@ public final class VS2ShipOps {
             rot = Class.forName("org.joml.Quaterniond").getConstructor().newInstance();
          }
          Object zero = v3d.getConstructor(double.class, double.class, double.class).newInstance(0.0, 0.0, 0.0);
-         String dim = level.dimension().location().toString();
+         // VS compares this with the ship's chunk claim dimension, a VS id ("minecraft:dimension:minecraft:overworld").
+         // "minecraft:overworld" never matched: every teleport took VS's cross-dimension branch, whose id parser threw
+         // after the pose was already written, so callers saw false (campaign bind then re-teleported with an identity
+         // rotation: fixed heading, user 10-22). null = stay in the ship's own dimension.
+         String dim = vsDimensionId(level);
          Object data = makeTeleportData(dataClz, v3dc, quatc, pos, rot, zero, dim);
          if (data == null) {
             return false;
@@ -376,6 +380,19 @@ public final class VS2ShipOps {
          System.err.println("[VS2ShipOps] teleportViaWorldApi: " + e.getMessage());
       }
       return false;
+   }
+
+   /** VS's dimension id for this level (DimensionIdProvider, mixed into Level), or null when unavailable. */
+   static String vsDimensionId(ServerLevel level) {
+      if (level == null) return null;
+      Method m = ReflectCache.publicMethod(level.getClass(), "getDimensionId");
+      if (m == null) return null;
+      try {
+         Object id = m.invoke(level);
+         return id instanceof String s && !s.isEmpty() ? s : null;
+      } catch (Throwable ignored) {
+         return null;
+      }
    }
 
    private static Object makeTeleportData(Class<?> dataClz, Class<?> v3dc, Class<?> quatc,
