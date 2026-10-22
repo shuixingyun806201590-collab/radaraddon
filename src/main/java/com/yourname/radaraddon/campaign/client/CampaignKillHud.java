@@ -38,7 +38,7 @@ public final class CampaignKillHud {
         long now = Util.getMillis();
         CampaignKind[] kinds = CampaignKind.values();
         int v = visual >= 0 && visual < KillFx.COUNT ? visual : KillFx.GROUND;
-        String name = kindOrdinal >= 0 && kindOrdinal < kinds.length ? label(kinds[kindOrdinal], v) : "敌方单位";
+        String name = kindOrdinal >= 0 && kindOrdinal < kinds.length ? label(kinds[kindOrdinal], v) : label(v);   // -1: a TAOV AI outside the campaign
         if (!assist) { streak = now - lastKill <= STREAK_MS ? streak + 1 : 1; lastKill = now; }
         ENTRIES.add(0, new CampaignKillEntry(v, assist, name, money, rp, assist ? 0 : streak, now, RNG.nextBoolean() ? 1 : -1, RNG.nextDouble() * 6.28));
         for (int i = MAX; i < ENTRIES.size(); i++) ENTRIES.get(i).end = Math.min(ENTRIES.get(i).end, now + FADE_MS);
@@ -60,6 +60,18 @@ public final class CampaignKillHud {
             case TOR -> "敌方道尔防空车";
             case GEPARD -> "敌方猎豹防空车";
             case T72 -> "敌方坦克";
+        };
+    }
+
+    /** Name by animation class, for AI kills outside the campaign. */
+    static String label(int visual) {
+        return switch (visual) {
+            case KillFx.JET -> "敌方战斗机";
+            case KillFx.BOMBER -> "敌方轰炸机";
+            case KillFx.HELI -> "敌方直升机";
+            case KillFx.SHIP -> "敌方舰船";
+            case KillFx.BATTLESHIP -> "敌方战列舰";
+            default -> "敌方地面单位";
         };
     }
 
@@ -88,6 +100,8 @@ public final class CampaignKillHud {
     private static double popScale(double p) { return p < .55 ? .6 + .48 * p / .55 : 1.08 - .08 * (p - .55) / .45; }
     private static double popAlpha(double p) { return p < .55 ? p / .55 : p < .75 ? 1 - .45 * (p - .55) / .2 : .55 + .45 * (p - .75) / .25; }
     private static String reward(CampaignKillEntry e, double r) { return "+" + Math.round(e.money * r) + " 券  +" + Math.round(e.rp * r) + " 研发点"; }
+    /** AI kills outside the campaign pay nothing here: no reward line. */
+    private static boolean hasReward(CampaignKillEntry e) { return e.money > 0 || e.rp > 0; }
     private static String badge(int n) { return n < STREAK.length ? STREAK[n] : n + " 连杀"; }
 
     private static void draw(GuiGraphics g, Font font, CampaignKillEntry e, long now, float cx, float minPx) {
@@ -96,10 +110,10 @@ public final class CampaignKillHud {
         float alpha = (float) (popAlpha(in) * (1 - out));
         if (alpha <= .02f) return;
         float ts = e.assist ? TITLE_ASSIST : TITLE_SCALE, th = font.lineHeight * ts;
-        float tw = font.width(e.title) * ts, nw = font.width(e.name) * SMALL, rw = font.width(reward(e, 1)) * SMALL;
+        float tw = font.width(e.title) * ts, nw = font.width(e.name) * SMALL, rw = hasReward(e) ? font.width(reward(e, 1)) * SMALL + 6 : 0;
         String label = e.streak > 1 ? badge(e.streak) : "";
         float bw = label.isEmpty() ? 0 : font.width(label) * BADGE + 6;
-        float gw = TX + Math.max(tw + (bw > 0 ? bw + 5 : 0), nw + 6 + rw);
+        float gw = TX + Math.max(tw + (bw > 0 ? bw + 5 : 0), nw + rw);
         float ox = cx - gw * e.sc / 2, oy = e.y - (float) (out * 4);
         int ink = e.assist ? ASSIST : INK;
         g.pose().pushPose();
@@ -163,7 +177,7 @@ public final class CampaignKillHud {
         float x = TX - 4 * (float) (1 - ease(a2)), y = th + 4.6f;
         text(g, font, e.name, x, y, SMALL, SUB, alpha * (float) a2);
         double r = ease(seg(t, .95, 1.5));
-        if (r > 0) {
+        if (r > 0 && hasReward(e)) {
             double glow = t > 1.5 ? 1 - seg(t, 1.5, 1.95) : 0;
             text(g, font, reward(e, r), x + nw + 6, y, SMALL, mix(REWARD, 0xFFFFFF, glow), alpha * (float) seg(t, .95, 1.1));
         }

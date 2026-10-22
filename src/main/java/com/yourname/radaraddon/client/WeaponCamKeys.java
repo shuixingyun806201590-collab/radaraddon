@@ -16,8 +16,9 @@ import net.minecraftforge.fml.common.Mod;
 
 /**
  * Weapon camera keys (user 10-22, War Thunder / World of Warships style): B follows your newest weapon in flight and
- * returns; Shift+B toggles following automatically right after launch. B also locks in the head-track HUD, sonar,
- * designator RTS and the drone-station pod, so it does nothing here while one of those (or any other view) is open.
+ * returns; Shift+B toggles following automatically right after launch. B is also the radar lock in the head-track HUD and
+ * sonar (F locks too): there B follows only while one of your weapons is in flight, and the press is taken off the lock so
+ * it does not lock as well. Other views (pod, periscope, designator RTS, screens) keep the key.
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT)
 public final class WeaponCamKeys {
@@ -27,7 +28,8 @@ public final class WeaponCamKeys {
 
     private WeaponCamKeys() {}
 
-    @SubscribeEvent
+    /** Runs before the head-track HUD / sonar tick (NORMAL priority) so a B used here can be taken off the radar lock. */
+    @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.HIGH)
     public static void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         Minecraft mc = Minecraft.getInstance();
@@ -43,24 +45,36 @@ public final class WeaponCamKeys {
     }
 
     private static void press(Minecraft mc) {
-        if (MissileChaseCamController.isFollowView()) { MissileChaseCamController.exit(); return; }
+        if (MissileChaseCamController.isFollowView()) { MissileChaseCamController.exit(); takeOffLock(); return; }
         if (MissileChaseCamController.isActive() || !free(mc)) return;   // MITL keeps V; other views keep B
         if (Screen.hasShiftDown()) {
             boolean on = !EoTgpClientConfig.weaponCamAuto();
             EoTgpClientConfig.setWeaponCamAuto(on);
             mc.player.displayClientMessage(Component.literal(on ? "§a发射后自动跟随：开" : "§7发射后自动跟随：关"), true);
+            takeOffLock();
             return;
         }
+        // Flying with the radar HUD up: B is still the lock until something of yours is in the air.
+        if (lockView() && !MissileChaseCamController.hasOwnInFlight()) return;
         MissileChaseCamController.enterLatestOwn();
+        if (MissileChaseCamController.isActive()) takeOffLock();
     }
 
-    /** No other camera or B-key view is in charge. */
+    /** Views where B is the radar / sonar lock. */
+    private static boolean lockView() {
+        return HeadTrackRenderer.activeRadarPos != null || HeadTrackRenderer.activeFcrPos != null || SonarHudController.isActive();
+    }
+
+    /** The same B press also queued a radar lock click: drop it so following does not lock as well. */
+    private static void takeOffLock() {
+        while (KeyBindings.HEADTRACK_LOCK.consumeClick()) {}
+    }
+
+    /** No other camera view is in charge (the head-track HUD and sonar are not cameras: flying needs them). */
     static boolean free(Minecraft mc) {
         return mc.screen == null
                 && !LaserPodClientController.isActive()
-                && HeadTrackRenderer.activeRadarPos == null && HeadTrackRenderer.activeFcrPos == null
                 && !DesignatorRtsHudRenderer.rtsModeActive
-                && !SonarHudController.isActive()
                 && !PeriscopeClientController.isActive
                 && !CannonScopeClientController.isActive
                 && !CarrierTacticalController.active;

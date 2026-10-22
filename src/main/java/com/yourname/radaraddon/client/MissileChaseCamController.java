@@ -162,6 +162,16 @@ public final class MissileChaseCamController {
         orbitInputNs = System.nanoTime();
     }
 
+    /** One of this player's weapons is in flight (nearby and owned, or still on the in-flight roster). */
+    public static boolean hasOwnInFlight() {
+        if (mc.player == null || mc.level == null) return false;
+        for (Entity e : mc.level.getEntities(mc.player, mc.player.getBoundingBox().inflate(ENTITY_QUERY_INFLATE), MissileChaseCamController::isChaseable)) {
+            if (MitlFlightRoster.ownedByLocal(e)) return true;
+        }
+        MitlFlightRoster.prune();
+        return MitlFlightRoster.size() > 0;
+    }
+
     /** B: follow the newest weapon this player has in flight; else the roster / nearest one. */
     public static void enterLatestOwn() {
         if (mc.player == null || mc.level == null) return;
@@ -1315,7 +1325,7 @@ public final class MissileChaseCamController {
         } else if (hasServerPose) {
             Vec3 cur = new Vec3(serverX, serverY, serverZ);
             if (hasPrevServer) {
-                double u = hdgPoseNs <= 0L ? 1.0 : Mth.clamp((now - hdgPoseNs) / 100_000_000.0, 0.0, 1.25);
+                double u = hdgPoseNs <= 0L ? 1.0 : Mth.clamp((now - hdgPoseNs) / 100_000_000.0, 0.0, 1.0);   // never overshoot and snap back (judder)
                 Vec3 prev = new Vec3(serverPX, serverPY, serverPZ);
                 p = prev.add(cur.subtract(prev).scale(u));
                 v = cur.subtract(prev);
@@ -1382,8 +1392,27 @@ public final class MissileChaseCamController {
         com.yourname.radaraddon.client.hmd.HudWorldProjector.noteWorldFov(lastFovDeg);
     }
 
+    /** Camera.setPosition(DDD): SRG m_90584_ (VS 2.3 has no setPositionVS; the plain "setPosition" name only exists in dev). */
+    private static Method cameraSetPos;
+    private static boolean cameraSetPosResolved;
+
     private static void trySetPositionVS(net.minecraft.client.Camera camera, Vec3 tip) {
         if (camera == null || tip == null) return;
+        if (!cameraSetPosResolved) {
+            cameraSetPosResolved = true;
+            try {
+                cameraSetPos = net.minecraftforge.fml.util.ObfuscationReflectionHelper.findMethod(
+                        net.minecraft.client.Camera.class, "m_90584_", double.class, double.class, double.class);
+            } catch (Throwable t) {
+                com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[WeaponCam] Camera.setPosition not found: {}", t.toString());
+            }
+        }
+        if (cameraSetPos != null) {
+            try {
+                cameraSetPos.invoke(camera, tip.x, tip.y, tip.z);
+                return;
+            } catch (Throwable ignored) {}
+        }
         try {
             Method m = camera.getClass().getMethod("setPositionVS", Vec3.class);
             m.invoke(camera, tip);
