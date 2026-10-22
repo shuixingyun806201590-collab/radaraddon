@@ -26,6 +26,9 @@ public final class CampaignBodies {
     static final Set<Long> TEARDOWN=java.util.concurrent.ConcurrentHashMap.newKeySet();
     /** Hulls TAOV has taken back into its pool: never re-bound by matches() (the pool keeps them underground with our team tag). */
     static final Set<Long> POOLED=java.util.concurrent.ConcurrentHashMap.newKeySet();
+    /** Hulls inside TAOV's AIPool.discard right now: a kill settled from there must not discard/delete the same hull again (next schedule tick does). */
+    static final Set<Long> DISCARDING=java.util.concurrent.ConcurrentHashMap.newKeySet();
+    static boolean discarding(long id){return DISCARDING.contains(id);}
     /**
      * Called from TAOV's AIPool.discard (mixin). Never blocks (blocking left pooled hulls "live" underground holding every live slot):
      * the hull goes back to TAOV and the unit returns to the virtual layer at a sane altitude, with a spawn backoff so a repeated pooling
@@ -35,6 +38,9 @@ public final class CampaignBodies {
     public static boolean blocksPoolDiscard(long id){
         var server=net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();if(server==null)return false;ServerLevel l=server.overworld();
         if(l==null||!CampaignRuntime.enabled(l)||TEARDOWN.contains(id))return false;
+        // A weapon kill (fleet warhead air kill, nuke) discards the hull straight after noting its damage; the notes only reach the campaign
+        // on the ledger flush. Settle them first so the kill counts instead of the unit going back to virtual at full health (log 10-22).
+        if(CampaignRuntime.unit(l,id)!=null){DISCARDING.add(id);try{com.yourname.radaraddon.combat.ShipDamageEvents.flush(l);}finally{DISCARDING.remove(id);}}
         CampaignUnit u=CampaignRuntime.unit(l,id);var d=CampaignSavedData.get(l);
         if(u==null||u.shipId!=id||!u.alive()||!u.kind.mobile()||d.clock-u.lastHit<=QUIET_TICKS)return false;
         POOLED.add(id);
@@ -315,7 +321,9 @@ public final class CampaignBodies {
         // No hull snapshot and no forced save: the marker plus schedule() reconciliation cover an interrupted teardown.
         u.representation="DEMATERIALIZING";d.setDirty();
         try{CampaignShipState.capture(l,ship,u);long old=u.shipId;
-            AiCombatMass.discardAi(l,old);VS2ShipOps.deleteShipById(l,old);
+            // Our own teardown: without TEARDOWN the pool hook took it for TAOV pooling, reverted the unit mid-teardown (shipId 0) and the
+            // "still listed" branch below then marked it LIVE with no ship, holding a live slot and backing off its next spawn (log 10-22).
+            TEARDOWN.add(old);try{AiCombatMass.discardAi(l,old);VS2ShipOps.deleteShipById(l,old);}finally{TEARDOWN.remove(old);}
             if(VsPhysics.shipById(l,old)!=null){u.representation="LIVE";u.diagnostic="teardown_pending";return false;}
             revert(l,d,u);return true;
         }catch(RuntimeException ex){com.yourname.radaraddon.RadarAddonMod.LOGGER.error("Campaign teardown failed for {}",u.id,ex);u.representation="LIVE";u.diagnostic="teardown:"+ex.getClass().getSimpleName();return false;}

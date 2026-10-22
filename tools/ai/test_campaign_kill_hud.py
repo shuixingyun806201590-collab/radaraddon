@@ -51,6 +51,7 @@ public class GuiGraphics { public static final java.util.List<String> TEXT=new j
   public void enableScissor(int a,int b,int c,int d){ if(scissors++>0) throw new IllegalStateException("nested scissor"); if(c<a||d<b) throw new IllegalStateException("inverted scissor"); }
   public void disableScissor(){ scissors--; }
   public int drawString(Font f,String s,int x,int y,int color,boolean shadow){ if(((color>>>24)&255)<8) throw new IllegalStateException("alpha<8 turns opaque"); TEXT.add(s); return 0; } }""",
+    "com/yourname/radaraddon/campaign/client/CampaignFrontHud.java": "package com.yourname.radaraddon.campaign.client; final class CampaignFrontHud { static int bottom; }",
     "KillHarness.java": """import com.yourname.radaraddon.campaign.client.*; import com.mojang.blaze3d.vertex.BufferBuilder; import net.minecraft.client.gui.GuiGraphics;
 public class KillHarness {
   public static void main(String[] a){
@@ -138,6 +139,8 @@ def main():
     check("CampaignKillHud.clear()" in rd("client/CampaignThreatHudLogout.java"), "logout clears kill notices")
     hud = rd("client/CampaignKillHud.java")
     check("if (mc.options.hideGui) return;" in hud and "STREAK_MS = 8000" in hud and "MAX = 4" in hud, "F1 hides it; 8 s streak window; at most 4 on screen")
+    check("Math.max(height * .12f, CampaignFrontHud.bottom + 8)" in hud and "bottom=y+15+lines*11" in rd("client/CampaignFrontHud.java"), "notice sits at the top, below the stronghold panel (user 10-22)")
+    check("TITLE = 0xFFFFFF" in hud and "int titleCol = e.assist ? ASSIST : TITLE;" in hud and "REWARD = 0xFFD25C" in hud, "white scheme: white title, grey names, gold reward")
     check("public final class CampaignKillHud" in hud and "final class CampaignKillEntry" in rd("client/CampaignKillEntry.java"), "render-path data are top-level classes")
     return 1 if FAILS else 0
 

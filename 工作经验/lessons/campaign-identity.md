@@ -14,3 +14,9 @@
 - 模板查找只翻 TAOV 五个内置表；本模组 `ai_vehicles/bundled.json`（FOX2/3、il-28 变体、xgetl）是独立表，10-21 日志 `noxes-FOX2 not found`。现先查五表再遍历 `view()`。
 - 舰艇出生点不得在任一玩家 `virtualize` 内（原先 1800 内当场实体化）。等名额的虚拟飞机停在"玩家→本单位基地"方向线上，不再绕玩家转圈。
 - 大写文件名蓝图被 MC 资源加载拒收（Invalid path），靠 `DsBundledAiSchematics` 从 jar 注入（added=7）；`rseji-AGM.nbt` 内部键是 `rsAGM`。
+
+## TAOV 回收钩子（10-22 日志，`blocksPoolDiscard`）
+- 现象：`TAOV pooled hull N` 后约 10 秒 `lost ship 0 while LIVE`；导弹击中战役飞机同刻 pooled、爆炸伤害 0，单位满血回虚拟层。
+- 根因①：`virtualize()` 自己 `discardAi` 没进 `TEARDOWN`，被当成 TAOV 回收先 revert（船号 0），随后"船还在"分支又写回 LIVE。
+- 根因②：弹头空中击杀/核弹先记伤害账本、立刻 `discardAi`；账本要到 flush 才送达战役，钩子先看到"没挨打"。
+- 修：拆船一律进 `TEARDOWN`；钩子先 `ShipDamageEvents.flush`，死于结算时不在钩子里二次 discard（`DISCARDING`，下个调度 tick 补删）。`test_campaign_pool_guard.py`。实机待验。
