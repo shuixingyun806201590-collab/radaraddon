@@ -56,7 +56,7 @@ check("gap<=CampaignShell.spawnRange(d,u.kind)" in BODIES and "distance>Campaign
 check("physicsFull&&!CampaignShell.room(d))return;" in BODIES
       and 'if(physicsFull&&!(CampaignShell.kind(u.kind)&&CampaignRuntime.near(l,u.pos)>d.config.get("shell_near")))continue;' in BODIES,
       "physics full: only would-be shells spawn")
-check("x.live()&&!x.shell&&d.clock-x.lastHit" in BODIES, "a shell is never torn down to free a physics slot")
+check("x.live()&&!x.shell&&" in BODIES and "x.live()&&!x.shell&&!x.task.equals(\"SUPPLY\")&&d.clock-x.lastHit" in BODIES, "a shell (or the stronghold transport) is never torn down to free a physics slot")
 check("if(!u.shell)lease(l,u);" in BODIES, "no representation lease for a shell")
 check('distance>d.config.get("shell_near")+400' in BODIES and "!com.yourname.radaraddon.blueprint.BlueprintIO.hasPlayerOnShip(l,hull)" in BODIES,
       "physics -> shell again only past shell_near+400, quiet, nobody aboard")
