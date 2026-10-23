@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.client;
 
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.client.particle.SonicBoomVaporParticle;
 import com.yourname.radaraddon.init.ModParticles;
 import com.yourname.radaraddon.init.ModSounds;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
@@ -51,6 +52,8 @@ public final class SonicBoomClient {
 	static boolean debug;
 	static final double SCAN = 4000.0, MIN_SPAN = 2.4, ROUND_LENGTH = 5.0, NEAR = 150.0, MID = 700.0;
 	static final int MAX_SHIPS = 64, FORGET_TICKS = 60;
+	/** "volume" of sonic_boom_near / mid / far in sounds.json. */
+	static final float[] BAND_JSON_VOLUME = {3.4f, 2.6f, 2.2f};
 
 	private static final Map<Long, SonicBoomTrack> SHIPS = new HashMap<>();
 	private static final Map<Integer, SonicBoomTrack> ROUNDS = new HashMap<>();
@@ -150,7 +153,9 @@ public final class SonicBoomClient {
 		double mach = hit[2], dist = hit[3], loud = SonicBoomTrack.loudness(mach, t.length, dist);
 		if (loud < 0.03) return;
 		byte band = dist < NEAR ? (byte) 0 : dist < MID ? (byte) 1 : (byte) 2;
-		float vol = (float) Mth.clamp(loud * (band == 0 ? 1.0 : band == 1 ? 1.5 : 2.2), 0.12, 1.4);
+		// The sound engine multiplies by the sounds.json volume (3.4 / 2.6 / 2.2) and clamps at 1: divide it out, or
+		// nearly every boom plays at full volume and loudness by distance is lost.
+		float vol = (float) (Mth.clamp(loud, 0.08, 1.0) / BAND_JSON_VOLUME[band]);
 		float pitch = (float) (0.94 + level.random.nextFloat() * 0.1);
 		// Placed a few blocks from the camera toward the emission point: loudness is ours, not vanilla's distance falloff.
 		Vec3 dir = new Vec3(hit[4] - cam.x, hit[5] - cam.y, hit[6] - cam.z);
@@ -193,24 +198,34 @@ public final class SonicBoomClient {
 		if (vapor == null) return;
 		Vec3 dir = vel.normalize();
 		double longest = Math.max(sx, Math.max(sy, sz)), shortest = Math.min(sx, Math.min(sy, sz)), mid = sx + sy + sz - longest - shortest;
-		double halfLen = Mth.clamp(longest * 0.46, 2.2, 32.0), hullR = Mth.clamp(0.52 * mid, 1.3, 14.0);
-		double puff = Mth.clamp(hullR * 1.1 + shortest * 0.3, 4.0, 20.0);
+		// A real cone is about wingspan wide (mid extent) and hugs the airframe from mid-body back.
+		double halfLen = Mth.clamp(longest * 0.46, 2.2, 32.0), hullR = Mth.clamp(0.42 * mid, 1.2, 12.0);
+		double puff = Mth.clamp(0.28 * mid, 1.5, 8.0) * (0.7 + 0.3 * strength);
 		double[] uv = basis(dir.x, dir.y, dir.z);
 		RandomSource rng = level.random;
-		int segs = (int) Math.round(4 + 10 * strength);
-		// The cone's lip sits a little behind the widest part of the airframe and flares out downstream.
-		for (int ring = 0; ring < 2; ring++) {
-			double s = -halfLen * (0.15 + 0.45 * ring + 0.1 * rng.nextDouble());
-			double r = hullR * (1.0 + 0.9 * ring);
-			for (int j = 0; j < segs; j++) {
-				if (rng.nextDouble() > strength) continue;
-				double ang = (j + rng.nextDouble() * 0.5) / segs * Math.PI * 2.0;
-				double ca = Math.cos(ang), sa = Math.sin(ang);
-				double px = pos.x + dir.x * s + uv[0] * r * ca + uv[3] * r * sa;
-				double py = pos.y + dir.y * s + uv[1] * r * ca + uv[4] * r * sa;
-				double pz = pos.z + dir.z * s + uv[2] * r * ca + uv[5] * r * sa;
-				level.addAlwaysVisibleParticle(vapor, true, px, py, pz, puff * (0.6 + 0.4 * strength), 0, 0);
+		int segs = (int) Math.round(6 + 12 * strength);
+		// Puffs fly with the hull (VS velocity is per second, particles move per tick), so the cone rides the airframe.
+		// A new particle is queued and only starts moving a tick later: spawn it one tick ahead or it trails the hull.
+		SonicBoomVaporParticle.ride(vel.x / 20.0, vel.y / 20.0, vel.z / 20.0);
+		Vec3 at = pos.add(vel.scale(1.0 / 20.0));
+		try {
+			// The cone's lip sits a little behind the widest part of the airframe and flares out downstream.
+			for (int ring = 0; ring < 2; ring++) {
+				double s = -halfLen * (0.05 + 0.3 * ring + 0.15 * rng.nextDouble());
+				double r = hullR * (1.0 + 0.25 * ring);
+				for (int j = 0; j < segs; j++) {
+					// Riding puffs pile up over their ~12-tick life; spawn sparsely so the collar stays see-through.
+					if (rng.nextDouble() > strength * 0.6) continue;
+					double ang = (j + rng.nextDouble() * 0.5) / segs * Math.PI * 2.0;
+					double ca = Math.cos(ang), sa = Math.sin(ang);
+					double px = at.x + dir.x * s + uv[0] * r * ca + uv[3] * r * sa;
+					double py = at.y + dir.y * s + uv[1] * r * ca + uv[4] * r * sa;
+					double pz = at.z + dir.z * s + uv[2] * r * ca + uv[5] * r * sa;
+					level.addAlwaysVisibleParticle(vapor, true, px, py, pz, puff, 0, 0);
+				}
 			}
+		} finally {
+			SonicBoomVaporParticle.ride(0, 0, 0);
 		}
 	}
 
