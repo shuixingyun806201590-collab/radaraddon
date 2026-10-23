@@ -52,7 +52,7 @@ public final class CampaignClient {
         float minPx=(float)(1.0/mc.getWindow().getGuiScale());
         ThreatCanvas c=new ThreatCanvas(g.pose().last().pose(),minPx);c.begin();
         for(CampaignRegion r:zones){double[] edge=new double[24];for(int i=0;i<12;i++){edge[2*i]=w*.5+(r.x[i]/div-camX)*scale;edge[2*i+1]=h*.5+(r.z[i]/div-camZ)*scale;}c.stroke(edge,true,1.2,0xDE7164,.85f);}
-        double pacRange=state.getDouble("pacRange");var me=mc.player;
+        double pacRange=state.getDouble("pacRange");var me=mc.player;List<double[]> invulnerable=new ArrayList<>();
         for(Tag tag:state.getList("nodes",10)){
             CompoundTag n=(CompoundTag)tag;double wx=n.getDouble("x"),wz=n.getDouble("z"),x=w*.5+(wx/div-camX)*scale,y=h*.5+(wz/div-camZ)*scale;
             int zone=n.contains("zone")?n.getInt("zone"):n.getInt("id")/3;
@@ -63,6 +63,7 @@ public final class CampaignClient {
                     &&Math.hypot(me.getX()-wx,me.getZ()-wz)<=asmRange+PAC_RING_NEAR)c.bigRing(x,y,asmRange/div*scale,1,0x4FB6FF,.85f);
             if(x<-8||x>w+8||y<-8||y>h+8)continue;
             boolean off=n.getBoolean("off");int col=off?0x8A8F96:0xFF5A4A;
+            if(n.getLong("inv")>0){c.bigRing(x,y,9,1.6,0x6FE3FF,.9f);invulnerable.add(new double[]{x,y,n.getLong("inv")});} // W5: repaired after a lost stronghold
             String type=n.getString("type");
             if(type.equals("COASTAL")){double[] hex=new double[12];for(int k=0;k<6;k++){double a=Math.PI/3*k;hex[2*k]=x+5*Math.cos(a);hex[2*k+1]=y+5*Math.sin(a);}c.fill(hex,col,.3f);c.stroke(hex,true,1.2,col,1f);c.stroke(new double[]{x-3,y+1.5,x+3,y-1.5},false,1.2,col,1f);}
             else if(type.equals("RADAR")){double[] tri={x,y-5.5,x+5,y+4,x-5,y+4};c.fill(tri,col,.3f);c.stroke(tri,true,1.2,col,1f);c.fill(new double[]{x-1,y,x+1,y,x+1,y+2,x-1,y+2},col,1f);}
@@ -71,16 +72,21 @@ public final class CampaignClient {
             else if(type.equals("STRIKE")){double[] sq={x-4.5,y-4.5,x+4.5,y-4.5,x+4.5,y+4.5,x-4.5,y+4.5};c.fill(sq,col,.25f);c.stroke(sq,true,1.2,col,1f);c.stroke(new double[]{x-3,y-3,x+3,y+3},false,1.2,col,1f);c.stroke(new double[]{x+3,y-3,x-3,y+3},false,1.2,col,1f);}
             else{double[] dia={x,y-5,x+5,y,x,y+5,x-5,y};c.fill(dia,col,.3f);c.stroke(dia,true,1.2,col,1f);c.fill(new double[]{x-1,y-1,x+1,y-1,x+1,y+1,x-1,y+1},col,1f);}
         }
+        List<double[]> queued=new ArrayList<>();
         for(Tag tag:state.getList("sites",10)){
             CompoundTag s=(CompoundTag)tag;double wx=s.getDouble("x"),wz=s.getDouble("z"),x=w*.5+(wx/div-camX)*scale,y=h*.5+(wz/div-camZ)*scale;
-            double rad=siteRadius(s,now);int st=s.getInt("state");int col=st==0?0xFFC94A:st==1?0x58B7FF:0x8A8F96;
+            double rad=siteRadius(s,now);int st=s.getInt("state");int col=st==0?0xFFC94A:st==1?0x58B7FF:st==3?0x5A6068:0x8A8F96;
             if(rad>1)c.bigRing(x,y,rad/div*scale,1.2,col,st==2?.4f:.8f);
+            // 波次防守的支线轰炸战区（W7）：红圈，道尔战区加十字；已摧毁的变灰。
+            for(Tag zt:s.getList("side",10)){CompoundTag z=(CompoundTag)zt;double zx=w*.5+(z.getDouble("x")/div-camX)*scale,zy=h*.5+(z.getDouble("z")/div-camZ)*scale;int zc=z.getBoolean("alive")?0xFF4A3A:0x8A8F96;
+                c.bigRing(zx,zy,Math.max(6,64/div*scale),1.4,zc,.9f);if(z.getBoolean("tor")){c.stroke(new double[]{zx-4,zy,zx+4,zy},false,1.4,zc,1f);c.stroke(new double[]{zx,zy-4,zx,zy+4},false,1.4,zc,1f);}}
+            if(st==3)queued.add(new double[]{x,y,s.getInt("queue")});
             if(x<-10||x>w+10||y<-10||y>h+10)continue;
             // Flag on a pole; a contested site carries its hold progress as an arc, an incoming engineer blinks red.
             c.stroke(new double[]{x-3,y+6,x-3,y-7},false,1.4,col,1f);double[] flag={x-3,y-7,x+5,y-4.5,x-3,y-2};c.fill(flag,col,.85f);
-            if(st==0){double f=Math.min(1,s.getLong("hold")/(double)Math.max(1,s.getLong("need")));int segs=Math.max(2,(int)(f*24));double[] arc=new double[(segs+1)*2];
+            if(st==0){double f=Math.min(1,Math.max(0,s.getInt("wave")-1)/(double)Math.max(1,s.getInt("waves")));int segs=Math.max(2,(int)(f*24));double[] arc=new double[(segs+1)*2];
                 for(int i=0;i<=segs;i++){double a=-Math.PI/2+f*2*Math.PI*i/segs;arc[2*i]=x+9*Math.cos(a);arc[2*i+1]=y+9*Math.sin(a);}c.ring(x,y,9,.8,.35f);c.stroke(arc,false,2,col,1f);}
-            if(st==1&&s.getBoolean("engineer")&&(mc.level.getGameTime()/8)%2==0)c.bigRing(x,y,11,1.6,0xFF4A3A,1f);
+            if(st==0&&s.getBoolean("transport")&&(mc.level.getGameTime()/8)%2==0)c.bigRing(x,y,11,1.6,0xFFD23A,1f); // a transport is inbound
         }
         // 核污染区：灰色虚线圈，敌方不在其中重建、据点不能再占领。
         List<double[]> fallout=new ArrayList<>();
@@ -100,6 +106,8 @@ public final class CampaignClient {
         }
         c.end();
         for(double[] f:fallout)g.drawCenteredString(mc.font,"核污染",(int)f[0],(int)f[1]+7,0xff9aa39a);
+        for(double[] q:queued)g.drawCenteredString(mc.font,"排队 #"+(int)q[2],(int)q[0],(int)q[1]+9,0xff8a8f96);
+        for(double[] v:invulnerable){long left=(long)v[2]-(clockNow(mc)-state.getLong("clock"));g.drawCenteredString(mc.font,"无敌 "+CampaignFrontHud.time(Math.max(0,left)),(int)v[0],(int)v[1]+11,0xff6fe3ff);}
         if(admin){
             g.drawString(mc.font,"管理员视图：显示全部敌方虚拟单位（已刷成 VS 载具的不再标）",6,6,0xffff9ad5,true);
             for(Tag tag:state.getList("admin",10)){
@@ -108,6 +116,7 @@ public final class CampaignClient {
             }
         }
     }
+    private static long clockNow(Minecraft mc){return state.getLong("clock")+(mc.level.getGameTime()-received);}
     private static final double PAC_RING_NEAR=1500;
     private static final long BLIP_FADE=1200;
     private static void fillRegion(GuiGraphics g,CampaignRegion r,int left,int right,int y,int h,int w,double camX,double camZ,double scale,double div){

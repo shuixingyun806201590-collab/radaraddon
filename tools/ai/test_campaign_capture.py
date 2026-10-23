@@ -1,11 +1,14 @@
-"""Strongholds (10-20): node destroyed -> contested site, hold to capture under bomber waves, enemy engineer depot retakes.
+"""Strongholds, wave defence (10-23; replaces the 10-20 two-hour hold and engineer retake).
 
-1. Runs the real CampaignSite (save/load round trip, shrink/grow animation) against small NBT/Vec3 stubs.
+PAC/coastal node launchers + radar destroyed -> stronghold (one at a time, others queue), 5 waves of slot-rotated aircraft,
+bomber formations from wave 2, a ch53 transport mid-wave and at the end of every wave, side missions between waves,
+lost when the transport lands its pallet or the node is left empty, captured after wave 5.
+
+1. Runs the real CampaignSite / SiegeSlot / CampaignSiege (save/load, animation, per-wave cooldowns) against small stubs.
 2. Source contracts for the server flow and the client UI (the rest needs a running server).
 Run: python tools/ai/test_campaign_capture.py
 """
 from pathlib import Path
-import re
 import shutil
 import subprocess
 import sys
@@ -30,14 +33,22 @@ def rd(name):
 
 
 STUBS = {
+    "net/minecraft/nbt/Tag.java": """package net.minecraft.nbt; public interface Tag { int TAG_COMPOUND=10; }""",
+    "net/minecraft/nbt/ListTag.java": """package net.minecraft.nbt; public class ListTag extends java.util.ArrayList<Tag> implements Tag {}""",
     "net/minecraft/nbt/CompoundTag.java": """package net.minecraft.nbt; import java.util.*;
-public class CompoundTag { final Map<String,Object> m=new HashMap<>();
+public class CompoundTag implements Tag { final Map<String,Object> m=new HashMap<>();
+ public boolean contains(String k){return m.containsKey(k);}
  public void putInt(String k,int v){m.put(k,v);} public int getInt(String k){return (Integer)m.getOrDefault(k,0);}
  public void putLong(String k,long v){m.put(k,v);} public long getLong(String k){return (Long)m.getOrDefault(k,0L);}
  public void putDouble(String k,double v){m.put(k,v);} public double getDouble(String k){return (Double)m.getOrDefault(k,0d);}
  public void putBoolean(String k,boolean v){m.put(k,v);} public boolean getBoolean(String k){return (Boolean)m.getOrDefault(k,false);}
  public void putString(String k,String v){m.put(k,v);} public String getString(String k){return (String)m.getOrDefault(k,"");}
+ public void putLongArray(String k,long[] v){m.put(k,v.clone());} public long[] getLongArray(String k){return m.get(k) instanceof long[] a?a.clone():new long[0];}
+ public void put(String k,Tag v){m.put(k,v);} public ListTag getList(String k,int type){return m.get(k) instanceof ListTag l?l:new ListTag();}
  public void putUUID(String k,UUID v){m.put(k,v);} public boolean hasUUID(String k){return m.get(k) instanceof UUID;} public UUID getUUID(String k){return (UUID)m.get(k);} }""",
+    "net/minecraft/core/BlockPos.java": """package net.minecraft.core;
+public class BlockPos { final long v; BlockPos(long v){this.v=v;} public static BlockPos of(long v){return new BlockPos(v);} public long asLong(){return v;}
+ public boolean equals(Object o){return o instanceof BlockPos b&&b.v==v;} public int hashCode(){return Long.hashCode(v);} }""",
     "net/minecraft/world/phys/Vec3.java": """package net.minecraft.world.phys;
 public class Vec3 { public static final Vec3 ZERO=new Vec3(0,0,0); public final double x,y,z; public Vec3(double x,double y,double z){this.x=x;this.y=y;this.z=z;}
  public double lengthSqr(){return x*x+y*y+z*z;} }""",
@@ -46,21 +57,36 @@ public final class CampaignUnit { public static void vector(CompoundTag t,String
  public static Vec3 vector(CompoundTag t,String p){return new Vec3(t.getDouble(p+"x"),t.getDouble(p+"y"),t.getDouble(p+"z"));} }""",
     "com/yourname/radaraddon/campaign/CampaignNode.java": """package com.yourname.radaraddon.campaign;
 public final class CampaignNode { public static boolean validType(String t){return t.equals("PAC")||t.equals("RADAR")||t.equals("STRIKE")||t.equals("COASTAL")||t.equals("DEPOT");} }""",
-    "SiteProbe.java": """import com.yourname.radaraddon.campaign.CampaignSite; import net.minecraft.world.phys.Vec3;
+    "com/yourname/radaraddon/campaign/CampaignKind.java": """package com.yourname.radaraddon.campaign; public enum CampaignKind { FIGHTER, BOMBER, HELI }""",
+    "com/yourname/radaraddon/campaign/SiteProbe.java": """package com.yourname.radaraddon.campaign; import net.minecraft.world.phys.Vec3;
 public class SiteProbe { static int n; static void ok(boolean b,String s){n++;if(!b)throw new AssertionError(s);}
  public static void main(String[] a){
   CampaignSite s=new CampaignSite();s.id=3;s.node=5;s.zone=2;s.state=CampaignSite.CONTESTED;s.nodeType="PAC";s.pos=new Vec3(100,64,-200);
-  s.need=7200*20;s.hold=1234;s.changedAt=1000;s.fromRadius=0;s.radius=CampaignSite.CONTESTED_R;s.nextWave=5000;s.waveGroup=77;s.fast=true;s.holder=java.util.UUID.randomUUID();
+  s.changedAt=1000;s.fromRadius=0;s.radius=CampaignSite.CONTESTED_R;s.fast=true;s.wave=3;s.phase=CampaignSite.SIDE;s.waveEnd=9000;s.endSent=true;s.failures=2;s.airExtra=2;s.bomberExtra=1;
+  s.transport=java.util.UUID.randomUUID();s.transportEnd=true;s.hover=200;s.side.add(new int[]{100012,1});s.sidePos.add(new Vec3(1,0,2));s.ready[5]=777;s.formation=42;s.emptySince=-1;
+  SiegeSlot slot=new SiegeSlot();slot.bomber=true;slot.type=5;slot.unit=java.util.UUID.randomUUID();slot.arrivedAt=50;s.slots.add(slot);s.presence.put(slot.unit,400L);s.pallet.add(net.minecraft.core.BlockPos.of(123456L));
   CampaignSite r=CampaignSite.load(s.save());
-  ok(r.id==3&&r.node==5&&r.zone==2&&r.state==0&&r.hold==1234&&r.need==144000&&r.waveGroup==77&&r.fast&&r.holder.equals(s.holder)&&r.pos.z==-200,"save/load round trip");
+  ok(r.id==3&&r.node==5&&r.zone==2&&r.state==0&&r.phase==1&&r.wave==3&&r.waveEnd==9000&&r.endSent&&r.fast&&r.pos.z==-200,"save/load round trip: wave state");
+  ok(r.failures==2&&r.airExtra==2&&r.bomberExtra==1&&r.transport.equals(s.transport)&&r.transportEnd&&r.hover==200&&r.formation==42,"save/load: penalties, transport, formation");
+  ok(r.side.size()==1&&r.side.get(0)[0]==100012&&r.side.get(0)[1]==1&&r.sidePos.get(0).z==2&&r.ready[5]==777,"save/load: side zones and cooldowns");
+  ok(r.slots.size()==1&&r.slots.get(0).bomber&&r.slots.get(0).type==5&&r.slots.get(0).unit.equals(slot.unit)&&r.presence.get(slot.unit)==400L&&r.pallet.size()==1,"save/load: slots, presence, pallet");
   ok(Math.abs(s.radiusAt(1000)-0)<1e-9,"animation starts at the old radius");
   ok(Math.abs(s.radiusAt(1000+CampaignSite.ANIM_TICKS)-CampaignSite.CONTESTED_R)<1e-9,"animation ends at the target radius");
   double mid=s.radiusAt(1000+CampaignSite.ANIM_TICKS/2);ok(mid>0&&mid<CampaignSite.CONTESTED_R,"zone shrinks gradually (hole grows)");
   s.animateTo(CampaignSite.CAPTURED_R,1000+CampaignSite.ANIM_TICKS/2);ok(Math.abs(s.radiusAt(1000+CampaignSite.ANIM_TICKS/2)-mid)<1e-9,"retargeting mid-animation has no jump");
   ok(Math.abs(s.radiusAt(1000+CampaignSite.ANIM_TICKS*2)-CampaignSite.CAPTURED_R)<1e-9,"capture grows the hole to CAPTURED_R");
-  s.animateTo(0,999999);ok(s.radiusAt(999999+CampaignSite.ANIM_TICKS)==0,"retake closes the hole");
-  CampaignSite c=new CampaignSite();c.state=CampaignSite.CLOSING;ok(s.active()&&!c.active(),"closing site is not active");
+  s.animateTo(0,999999);ok(s.radiusAt(999999+CampaignSite.ANIM_TICKS)==0,"a lost stronghold closes the hole");
+  CampaignSite c=new CampaignSite();c.state=CampaignSite.CLOSING;CampaignSite q=new CampaignSite();q.state=CampaignSite.QUEUED;ok(s.active()&&!c.active()&&q.active(),"queued holds the node, closing does not");
   boolean threw=false;try{var t=s.save();t.putInt("zone",9);CampaignSite.load(t);}catch(IllegalArgumentException e){threw=true;}ok(threw,"bad zone rejected");
+  threw=false;try{var t=s.save();t.putInt("wave",6);CampaignSite.load(t);}catch(IllegalArgumentException e){threw=true;}ok(threw,"wave above 5 rejected");
+  var old=new net.minecraft.nbt.CompoundTag();old.putInt("id",1);old.putInt("zone",0);old.putString("type","PAC");old.putLong("hold",50);old.putLong("need",144000);
+  ok(CampaignSite.load(old).wave==0,"an old hold-mode save loads (wave 0 = restart at wave 1)");
+  CampaignSite w=new CampaignSite();w.wave=1;long w1=CampaignSiege.cooldown(w,0);w.wave=3;long w3=CampaignSiege.cooldown(w,0);
+  ok(w1==240*20&&w3==(240-30)*20,"FOX2 4 min, -15 s per wave, stacked");
+  w.wave=1;ok(CampaignSiege.cooldown(w,2)==180*20&&CampaignSiege.cooldown(w,1)==360*20&&CampaignSiege.cooldown(w,4)==180*20&&CampaignSiege.cooldown(w,7)==360*20,"heli gun 3 min, FOX3 6, bomb 3, JDAM 6");
+  w.airExtra=1;w.bomberExtra=1;ok(CampaignSiege.airCap(w)==3&&CampaignSiege.bomberCap(w)==2,"failed side mission adds slots");
+  ok(CampaignSiege.waveTicks(w)==24000&&CampaignSiege.hoverTicks(w)==600&&CampaignSiege.sideTicks(w)==9600&&CampaignSiege.repairTicks(w)==6000&&CampaignSiege.invulnTicks(w)==12000,"20 min waves, 30 s hover, 8 min side, 5 min repair, 10 min invulnerable");
+  w.failures=0;long e0=CampaignSiege.extendTicks(w);w.failures=1;ok(e0==6000&&CampaignSiege.extendTicks(w)==8400,"formation drop extends 5 min (7 after a failed side mission)");
   System.out.println("SITE "+n+" checks");
  } }""",
 }
@@ -77,60 +103,71 @@ def probe():
             p = t / "src" / rel
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(text, encoding="utf-8")
-        dst = t / "src/com/yourname/radaraddon/campaign/CampaignSite.java"
-        shutil.copy(C / "CampaignSite.java", dst)
+        for name in ("CampaignSite.java", "SiegeSlot.java", "CampaignSiege.java"):
+            shutil.copy(C / name, t / "src/com/yourname/radaraddon/campaign" / name)
         files = [str(p) for p in (t / "src").rglob("*.java")]
         r = subprocess.run([javac, "-encoding", "UTF-8", "-d", str(t / "out")] + files, capture_output=True, text=True)
-        check(r.returncode == 0, "CampaignSite compiles: " + r.stderr[-400:])
+        check(r.returncode == 0, "CampaignSite compiles: " + r.stderr[-600:])
         if r.returncode:
             return
-        r = subprocess.run([java, "-cp", str(t / "out"), "SiteProbe"], capture_output=True, text=True)
-        check(r.returncode == 0 and "SITE 9 checks" in r.stdout, "CampaignSite behaviour: " + (r.stdout + r.stderr)[-400:])
+        r = subprocess.run([java, "-cp", str(t / "out"), "com.yourname.radaraddon.campaign.SiteProbe"], capture_output=True, text=True)
+        check(r.returncode == 0 and "SITE 19 checks" in r.stdout, "CampaignSite behaviour: " + (r.stdout + r.stderr)[-600:])
 
 
 probe()
 
 front = rd("CampaignFront.java")
 rt = rd("CampaignRuntime.java")
-cfg = rd("CampaignConfig.java")
-# 1. destroyed node -> contested site, zone shrinks
-check("CampaignFront.contest(l,d,n);return;}" in rt, "node destruction opens a stronghold")
-check("if(n.strike()||n.depot()||n.nuked||holdsNode(d,n.id)" in front, "no stronghold for strike zones / depots / twice")
-check("for(var hole:holes)if(Math.hypot(px-hole.x,pz-hole.z)<hole.y)return false;" in rd("CampaignRegion.java"), "server zone excludes stronghold holes (no enemy siting there)")
-check("if(n.depot()||CampaignFront.holdsNode(d,n.id))return;" in rt, "a contested/captured node is not rebuilt elsewhere")
-# 2. hold 2 h, quick test
-check('Map.entry("capture_hold",7200d)' in cfg, "capture takes 2 hours by default")
-check("FAST_HOLD=120*20" in front and 'literal("start")' in rd("CampaignCommands.java") and 'literal("fast")' in rd("CampaignCommands.java"),
-      "quick test: /campaign capture start|fast (2 min hold)")
-check("if(!holders.isEmpty()){s.hold+=20;" in front, "hold only grows while someone is inside")
-check("p.isCreative()&&!s.fast&&d.config.get(\"engage_creative\")<=0" in front, "creative counts only in quick test / engage_creative")
-# 3. bomber waves; bombs set the hold back
-check('u.task="RAID";u.hostile=s.holder;u.lastKnown=at;' in front, "waves are campaign RAID bombers aimed at the stronghold")
-check("CampaignFront.bombed(l,d,u," in rd("CampaignRaids.java") and 's.hold=Math.max(0,s.hold-loss)' in front, "each bomb on the stronghold costs capture_penalty")
-check("CampaignRuntime.room(d,CampaignKind.BOMBER)" in front, "waves respect the bomber cap")
-# 4. retake needs a supply point; enemy builds one first
-check("CampaignRuntime.componentAlive(d,depot,CampaignKind.SUPPLY)" in front, "retake needs a depot with a live supply post")
-check("spawnDepot(l,d,s)" in front and 'n.type="DEPOT"' in front, "missing depot is built before a retake")
-check('e.task="RETAKE"' in front and "if(!holders.isEmpty()){" in front.split("private static void captured")[1], "engineers cannot land while the site is held")
-check("CampaignRuntime.reset(l,d,n,s.zone,s.pos,s.nodeType)" in front, "a retake rebuilds the node on its old spot")
-check('if(u.task.equals("RETAKE"))return;' in rt and 'u.task.equals("RETAKE")||u.kind==CampaignKind.BOMBER' in rt, "engineer helicopter never diverts to fight")
-check('else if(u.task.equals("RETAKE"))target=u.lastKnown.add(0,40,0);' in rt and 'if(u.task.equals("RETAKE"))return u.lastKnown.add(0,40,0);' in rd("CampaignBodies.java"),
-      "virtual and live engineer flight both head for the site")
-# depot node
-node = rd("CampaignNode.java")
-check('t.equals("DEPOT")' in node and "n.id>=16" in node and "u.node>=16" in rd("CampaignUnit.java"), "depot nodes 12..15 load")
-check("ENGINEER(150,5,4,5,0)" in rd("CampaignKind.java") and "case ENGINEER->Blocks.SMITHING_TABLE" in rd("CampaignBases.java"), "engineer component has a block")
-check("if(!n.depot()&&supply&&componentAlive(d,n,CampaignKind.COMMAND)" in rt, "depots launch no patrols")
-check("filter(n->!n.depot()).count()<12" in rt, "depots do not use regular node slots")
-# 5. UI
+bodies = rd("CampaignBodies.java")
+siege = rd("CampaignSiege.java")
+raids = rd("CampaignRaids.java")
+# 1. trigger: launchers AND radar gone; PAC/coastal only; one at a time, the rest queue without a hole
+check("if(any&&eye!=null&&!eye.alive()&&!weapons){scuttle(l,d,n);" in rt and "CampaignFront.contest(l,d,n);return;}" in rt, "launchers + radar destroyed opens a stronghold")
+check('if(!(n.type.equals("PAC")||n.coastal())||n.nuked||holdsNode(d,n.id)' in front, "only PAC / coastal nodes, never twice, never in fallout")
+check("if(current(d)==null)open(l,d,s);" in front and "s.state=CampaignSite.QUEUED" in front, "one contest at a time; others queue")
+check("if(s.active()&&s.radius>0&&" in front, "a queued site digs no hole")
+check("if(n.depot()||CampaignFront.holdsNode(d,n.id))return;" in rt, "a queued/contested/captured node is not rebuilt elsewhere and does not repair itself")
+# 2. waves and slot rotation
+check("WAVES=5" in siege and "COOLDOWN={240,360,180,360,180,360,360,360}" in siege and "FROM_WAVE={1,2,1,3,2,3,4,5}" in siege, "5 waves; per-type cooldowns; types open by wave")
+check('"default:il-28ARM","default:il-28jdam"' in siege and 'TRANSPORT="default:ch53"' in siege, "bomber slot types and the ch53 transport")
+check("s.ready[slot.type]=d.clock+CampaignSiege.cooldown(s,slot.type);" in front and "CampaignSiege.cooldown(s,slot.type)/2" in front, "death: full cooldown; turned back: half")
+check("d.clock-slot.lastTarget>=CampaignSiege.noTargetTicks(s)" in front, "3 minutes without a target after arriving: goes home")
+check("if(!flying&&(best<0||s.ready[t]<s.ready[best]))best=t;" in front, "whichever type is ready first goes next")
+check("for(int i=0;i<CampaignSiege.airCap(s);i++)spawnSlot(l,d,s,0,in);" in front, "wave 1 opens with the transport and fighters for air control")
+# 3. bomber formation
+check("count=s.failures>0?CampaignSiege.FORMATION_PUNISHED:CampaignSiege.FORMATION" in front and "if(s.wave<2)return;" in front, "formation of 2 (3 after a failed side mission) from wave 2")
+check("ExplosionInteraction.NONE" in raids and "CampaignFront.egress(u)" in raids, "formation bombs keep the terrain; empty bombers fly on")
+check("u.pos.add(h.normalize().scale(800))" in front and "vanish(l,d,u)" in front, "egress 800 blocks then vanish")
+check("s.waveEnd+=CampaignSiege.extendTicks(s)" in front and "s.formationDropped&&!killed?d.clock" in front, "each successful drop extends the wave; untouched formation: next one at once")
+check('!u.task.equals("EGRESS"))u.task="RETURN"' in bodies and '!u.task.equals("EGRESS"))u.task="RETURN"' in rd("CampaignShipState.java"), "an emptied formation bomber is not sent home")
+# 4. transport: mid and end of every wave, hover 30 s within 100 m, pallet
+check("CampaignSiege.waveTicks(s)/2" in front and "d.clock>=s.waveEnd" in front, "a transport mid-wave and at the end")
+check("t.live()&&flat(t.pos,s.pos)<=CampaignSiege.HOVER_RANGE" in front and "landPallet(l,s);fail(" in front, "hover only counts for a real transport; landing the pallet loses the site")
+check("if(end){waveCleared(l,d,s);return false;}" in front, "shooting down the end transport clears the wave")
+check('u.task.equals("SUPPLY")||u.task.equals("EGRESS"))return;' in rt and "tickHoverYaw(l,ship,0)" in bodies, "transport never diverts; hovers over the site")
+check('u.task.equals("SUPPLY")||u.kind==CampaignKind.BOMBER' in bodies, "the transport gets a live slot first")
+check("CampaignFront.palletAt(l,p)" in rd("CampaignProtection.java"), "the pallet cannot be broken or blown up")
+# 5. presence, side missions, failure, capture, rewards
+check("d.clock-s.emptySince>=CampaignSiege.graceTicks(s)" in front and 'fail(l,d,s,"节点内无人坚守")' in front, "the node must stay manned (60 s grace)")
+check("int want=2+r.nextInt(2);" in front and "boolean tor=k==0;" in front and "StrikeZoneOps.beginCampaignZone(l,id,p.x,p.z)" in front, "2-3 side strike zones, one with a Tor")
+check("if(s.failures==1){s.airExtra" in front and "l.random.nextBoolean()" in front, "first failure: both slots +1; later: a random one")
+check("n.invulnUntil=d.clock+CampaignSiege.invulnTicks(s)" in front and "d.clock<home.invulnUntil)return;" in rd("CampaignCombat.java"), "lost: node repaired in place, 10 min invulnerable")
+check("s.animateTo(CampaignSite.CAPTURED_R,d.clock)" in front and "RETAKE" not in front.split("private static void waveCleared")[1].split("private static void pay")[0], "wave 5 captures for good (no retake)")
+check("WAVE_POOL=5000,FINAL_POOL=15000" in siege and "pool*(double)e.getValue()/total" in front, "5000 a wave, 15000 for wave 5, split by time in the node")
+check('literal("expand")' in rd("CampaignCommands.java") and "s.node=-1;" in front, "/campaign capture expand pushes the zone elsewhere and frees the node")
+check("CampaignFront.sideVehicle(u)" in rt and "CampaignFront.sideVehicle(u)" in rd("CampaignBases.java"), "side-mission air defence is laid where it stands and never rebuilt")
+# 6. blueprint, UI, channel
+res = ROOT / "src/main/resources/data/radaraddon"
+check("default-ch53.nbt" in (res / "ai_schematics/index.txt").read_text(encoding="utf-8") and (res / "ai_schematics/default-ch53.nbt").is_file()
+      and '"name":"ch53"' in (res / "ai_vehicles/bundled.json").read_text(encoding="utf-8"), "ch53 bundled")
 cli = rd("client/CampaignClient.java")
-check("siteRadius(s,now)" in cli and "r.exclusions.add" in cli, "map: zone shrink/grow animation from site radius")
-check('type.equals("DEPOT")' in cli, "map: depot icon")
+check("siteRadius(s,now)" in cli and "r.exclusions.add" in cli and '"排队 #"' in cli and 'getList("side",10)' in cli, "map: hole animation, queued sites, side zones")
 check('"campaign_front"' in rd("client/CampaignThreatHudEvents.java"), "front HUD overlay registered")
 hud = rd("client/CampaignFrontHud.java")
-check("控制区收缩" in hud and "已占领" in hud and "被敌方工兵夺回" in hud, "HUD toasts for shrink / capture / retake")
-check("下一波轰炸机" in hud and "敌方工兵正在着陆" in hud, "HUD hold panel: waves and engineer landing")
-check('VERSION="8"' in rd("CampaignNetwork.java") and 'data.put("sites",front)' in rd("CampaignIntel.java"), "snapshot carries sites (channel 7+)")
+for key, what in (("waveBar", "H2 wave bar"), ("slotPanel", "H3 slots"), ("arrows", "H4 inbound arrows"), ("物资投放中", "H6 hover ring"), ("节点内无人", "H7 empty warning"),
+                  ("sideCard", "H8 side card"), ("支线失败", "H9 penalty"), ("你分得", "H10 pay"), ("据点占领", "H11 captured"), ("据点失守", "H11 lost")):
+    check(key in hud, "HUD " + what)
+check('VERSION="9"' in rd("CampaignNetwork.java") and "CampaignSiegeView.site(" in rd("CampaignIntel.java"), "snapshot carries wave-defence sites (channel 9)")
 
 print(f"{'PASS' if FAIL == 0 else 'FAIL'} campaign_capture {PASS} passed, {FAIL} failed")
 sys.exit(1 if FAIL else 0)

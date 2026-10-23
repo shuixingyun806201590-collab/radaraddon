@@ -1,198 +1,433 @@
 package com.yourname.radaraddon.campaign;
 
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.strike.StrikeZoneOps;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.FloatTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.Display;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 /**
- * 战线（用户 10-20）：节点被毁 → 原址成为据点、控制区收缩；玩家坚守 capture_hold 秒占领（期间轰炸机编队来炸据点，
- * 每颗落在据点上的炸弹扣进度）；占领后敌方必须有本区的工兵补给点才能夺回：没有就先刷一个，再出动工兵直升机，
- * 落地（据点内无玩家）满着陆时间即夺回、节点在原址重建。快速测试：/campaign capture start|fast。
- * 由 CampaignRuntime 每 20 tick 调一次；所有状态在 CampaignSavedData.sites/depotDue。
+ * 据点波次防守（用户 10-23，替换 10-20 的"坚守 2 小时 + 工兵夺回"）。流程见 docs/ai/tasks/2026-10-23-strikezone-capture.md：
+ * PAC/岸舰节点的发射架与雷达都被毁 → 据点（同时只争夺一个，其余排队）→ 5 波：栏位轮换派机、第 2 波起轰炸机编队、
+ * 每波中段和结尾各来一架 ch53 运输直升机；结尾那架被击落 = 本波守住（按在节点内时长分券），波间 8 分钟支线（2–3 个轰炸战区）。
+ * 运输机在节点上空悬停 30 秒放下物资托盘、或节点内无人超过宽限 = 失守：5 分钟后节点原址修复、洞收回、武器 10 分钟无敌。
+ * 第 5 波守住 = 占领：洞扩大、节点永久没了、敌方不能夺回（/campaign capture expand 让敌方往别处扩张）。
  */
 public final class CampaignFront {
     private CampaignFront(){}
-    /** 工兵补给点的节点号：12 + 控制区（每区至多一个）。普通节点仍是 0..11。 */
-    public static final int DEPOT_BASE=12;
-    /** 工兵直升机距据点多近（水平）算到场。 */
-    static final double ENGINEER_ARRIVE=160;
-    /** 快速测试的时长（tick）。 */
-    static final long FAST_HOLD=120*20,FAST_FIRST_WAVE=10*20,FAST_WAVE=45*20,FAST_ABANDON=300*20,FAST_DEPOT=10*20,FAST_RETAKE=20*20,FAST_LANDING=10*20;
-    static final long LANDING=30*20;
+    /** 支线战区的 StrikeZone campaignNode 号：远离真节点号 0..15，每个据点 4 个号。 */
+    static final int SIDE_BASE=100000;
+    static final String PALLET_TAG="radaraddon_siege_pallet";
+    /** 托盘下落的展示实体（不存档；重启后按标签清掉孤儿）。 */
+    private static final Map<Integer,UUID> DROP=new HashMap<>();
 
-    public static int depotId(int zone){return DEPOT_BASE+zone;}
     public static CampaignSite siteOfNode(CampaignSavedData d,int node){for(CampaignSite s:d.sites)if(s.node==node&&s.active())return s;return null;}
-    /** 据点争夺/占领期间原节点不在别处重建（它要么被占领、要么由工兵在原址夺回）。 */
+    /** 排队、争夺、占领期间原节点不在别处重建。 */
     public static boolean holdsNode(CampaignSavedData d,int node){return siteOfNode(d,node)!=null;}
+    /** 正在打的那一个（失守后等修复的不算：下一个排队的可以开始）。 */
+    static CampaignSite current(CampaignSavedData d){for(CampaignSite s:d.sites)if(s.state==CampaignSite.CONTESTED&&s.phase!=CampaignSite.REPAIR)return s;return null;}
+    /** 本据点派出的栏位机、运输机、护航与支线防空车共用的 group。 */
+    static int group(CampaignSite s){return -(1000+s.id);}
+    /** 据点派出的栏位机/运输机/护航（group ≤ -1000）。 */
+    public static boolean siegeUnit(CampaignUnit u){return u.group<=-1000;}
 
-    /** 节点刚被摧毁：原址变成争夺中的据点，控制区收缩。打击节点/工兵补给点不产生据点。 */
+    /** 节点刚被摧毁（发射架与雷达都没了）：PAC/岸舰节点变成据点；已有争夺时排队，不挖洞。 */
     public static void contest(ServerLevel l,CampaignSavedData d,CampaignNode n){
-        if(n.strike()||n.depot()||n.nuked||holdsNode(d,n.id)||n.zone<0||n.zone>=d.regions.size()||CampaignNuke.ruined(d,n.pos.x,n.pos.z))return; // a nuked spot cannot be captured
-        CampaignSite s=new CampaignSite();s.id=d.nextSite++;s.node=n.id;s.zone=n.zone;s.nodeType=n.type;s.pos=n.pos;s.state=CampaignSite.CONTESTED;
-        s.createdAt=d.clock;s.changedAt=d.clock;s.fromRadius=0;s.radius=CampaignSite.CONTESTED_R;s.need=d.config.ticks("capture_hold");s.lastHeld=d.clock;
-        s.nextWave=d.clock+d.config.ticks("capture_wave");d.sites.add(s);d.setDirty();updateHoles(d);
-        all(l,"§6[战役] "+typeName(n.type)+"节点被摧毁，"+(n.zone+1)+" 区控制范围收缩。在据点 #"+s.id+"（"+(int)s.pos.x+", "+(int)s.pos.z+"）坚守 "+duration(s.need)+" 即可占领；期间敌方会派轰炸机编队空袭据点。");
-        RadarAddonMod.LOGGER.info("Campaign site {} contested at node {} ({})",s.id,n.id,s.pos);
+        if(!(n.type.equals("PAC")||n.coastal())||n.nuked||holdsNode(d,n.id)||n.zone<0||n.zone>=d.regions.size()||CampaignNuke.ruined(d,n.pos.x,n.pos.z))return;
+        CampaignSite s=new CampaignSite();s.id=d.nextSite++;s.node=n.id;s.zone=n.zone;s.nodeType=n.type;s.pos=n.pos;s.state=CampaignSite.QUEUED;s.createdAt=d.clock;s.changedAt=d.clock;
+        d.sites.add(s);d.setDirty();
+        if(current(d)==null)open(l,d,s);
+        else all(l,"§7[战役] "+typeName(n.type)+"节点被摧毁，据点 #"+s.id+" 排队中：当前争夺结束后立即开始。");
+        RadarAddonMod.LOGGER.info("Campaign site {} at node {} ({}) {}",s.id,n.id,s.pos,s.state==CampaignSite.QUEUED?"queued":"contested");
+    }
+    private static void open(ServerLevel l,CampaignSavedData d,CampaignSite s){
+        s.state=CampaignSite.CONTESTED;s.animateTo(CampaignSite.CONTESTED_R,d.clock);startWave(l,d,s,1);updateHoles(d);
+        all(l,"§6[战役] 据点 #"+s.id+"（"+(int)s.pos.x+", "+(int)s.pos.z+"）争夺开始！"+(s.zone+1)+" 区控制范围收缩。守住 "+CampaignSiege.WAVES
+            +" 波即可占领：节点内要一直有人，击落敌方运输直升机，别让它放下物资托盘。");
+    }
+    private static void startWave(ServerLevel l,CampaignSavedData d,CampaignSite s,int wave){
+        clearSide(l,d,s);
+        s.wave=wave;s.phase=CampaignSite.WAVE;s.waveStart=d.clock;s.waveEnd=d.clock+CampaignSiege.waveTicks(s);s.openSent=wave!=1;s.midSent=false;s.endSent=false;
+        s.presence.clear();s.emptySince=-1;s.formation=0;s.formationDropped=false;s.nextFormation=d.clock;s.hover=0;s.slots.clear();Arrays.fill(s.ready,0);d.setDirty();
+        if(wave>1)all(l,"§c[战役] 据点 #"+s.id+" 第 "+wave+"/"+CampaignSiege.WAVES+" 波开始（空中栏位 "+CampaignSiege.airCap(s)+"、轰炸机栏位 "+CampaignSiege.bomberCap(s)+"）。3 分钟内回到节点。");
     }
 
-    /** /campaign capture start：把离玩家最近的节点当场判毁（不给奖励）并开一个快速测试据点。 */
+    /** /campaign capture start：把离玩家最近的 PAC/岸舰节点当场判毁（不给奖励）并开一个快速测试据点。 */
     public static String startTest(ServerLevel l,CampaignSavedData d,Vec3 at){
-        CampaignNode best=null;for(CampaignNode n:d.nodes.values())if(!n.disabled&&!n.strike()&&!n.depot()&&(best==null||n.pos.distanceToSqr(at)<best.pos.distanceToSqr(at)))best=n;
-        if(best==null)return "§c没有可用的节点";
-        CampaignRuntime.scuttle(l,d,best);best.disabled=true;best.recoverAt=d.clock+d.config.ticks("recovery");best.diagnostic="capture_test";
+        CampaignNode best=null;for(CampaignNode n:d.nodes.values())if(!n.disabled&&(n.type.equals("PAC")||n.coastal())&&(best==null||n.pos.distanceToSqr(at)<best.pos.distanceToSqr(at)))best=n;
+        if(best==null)return "§c没有可用的防空/岸舰节点";
+        CampaignRuntime.scuttle(l,d,best);CampaignVehicles.abandon(l,d,best);best.disabled=true;best.recoverAt=d.clock+d.config.ticks("recovery");best.diagnostic="capture_test";
         contest(l,d,best);CampaignSite s=siteOfNode(d,best.id);if(s==null)return "§c开据点失败";fast(d,s);
-        return "§a测试据点 #"+s.id+"（节点 "+best.id+"，"+(int)s.pos.x+", "+(int)s.pos.z+"）：坚守 2 分钟，10 秒后第一波轰炸机";
+        return "§a测试据点 #"+s.id+"（节点 "+best.id+"，"+(int)s.pos.x+", "+(int)s.pos.z+"）"+(s.state==CampaignSite.QUEUED?"排队中":"已开始")+"：快速节奏（波 3 分钟、悬停 10 秒、支线 2 分钟）";
     }
     /** /campaign capture fast：离玩家最近的据点改成快速测试节奏。 */
     public static String fastNearest(CampaignSavedData d,Vec3 at){
-        CampaignSite s=nearest(d,at);if(s==null)return "§c附近没有据点";fast(d,s);
-        return "§a据点 #"+s.id+" 已切到快速测试："+(s.state==CampaignSite.CONTESTED?"坚守 2 分钟，波次 45 秒":"补给点 10 秒、夺回 20 秒后出动、着陆 10 秒");
+        CampaignSite s=nearest(d,at);if(s==null)return "§c附近没有据点";fast(d,s);return "§a据点 #"+s.id+" 已切到快速测试节奏";
     }
     private static void fast(CampaignSavedData d,CampaignSite s){
         s.fast=true;
-        if(s.state==CampaignSite.CONTESTED){s.need=Math.min(s.need,FAST_HOLD);s.hold=Math.min(s.hold,s.need-20);s.nextWave=Math.min(s.nextWave,d.clock+FAST_FIRST_WAVE);}
-        if(s.state==CampaignSite.CAPTURED){s.nextRetake=Math.min(s.nextRetake,d.clock+FAST_RETAKE);if(d.depotDue[s.zone]>d.clock+FAST_DEPOT)d.depotDue[s.zone]=d.clock+FAST_DEPOT;}
+        if(s.state==CampaignSite.CONTESTED){s.waveEnd=Math.min(s.waveEnd,s.waveStart+CampaignSiege.waveTicks(s));s.sideEnd=Math.min(s.sideEnd,d.clock+CampaignSiege.sideTicks(s));s.repairAt=Math.min(s.repairAt,d.clock+CampaignSiege.repairTicks(s));}
         d.setDirty();
+    }
+    /** /campaign capture next：跳过当前阶段（测试）：波次 → 当作结尾运输机被击落；支线 → 立即结算。 */
+    public static String next(ServerLevel l,CampaignSavedData d){
+        CampaignSite s=current(d);if(s==null)return "§c当前没有争夺中的据点";
+        if(s.phase==CampaignSite.WAVE){waveCleared(l,d,s);return "§a已跳过第 "+s.wave+" 波";}
+        if(s.phase==CampaignSite.SIDE){s.sideEnd=d.clock;return "§a支线即将结算";}
+        return "§e据点在修复中";
     }
     static CampaignSite nearest(CampaignSavedData d,Vec3 at){CampaignSite best=null;for(CampaignSite s:d.sites)if(s.active()&&(best==null||flat(s.pos,at)<flat(best.pos,at)))best=s;return best;}
 
+    /** 每秒（CampaignRuntime）。 */
     public static void tick(ServerLevel l,CampaignSavedData d){
+        // 旧版工兵夺回已取消：在途的工兵直升机返航。
+        for(CampaignUnit u:d.units.values())if(u.alive()&&u.task.equals("RETAKE")){u.task="RETURN";d.setDirty();}
         for(CampaignSite s:new ArrayList<>(d.sites)){
-            if(s.state==CampaignSite.CONTESTED)contested(l,d,s);
-            else if(s.state==CampaignSite.CAPTURED)captured(l,d,s);
-            else if(d.clock-s.changedAt>CampaignSite.ANIM_TICKS){d.sites.remove(s);d.setDirty();}
+            if(s.state==CampaignSite.CONTESTED)siege(l,d,s);
+            else if(s.state==CampaignSite.CLOSING&&d.clock-s.changedAt>CampaignSite.ANIM_TICKS){clearPallet(l,s);d.sites.remove(s);d.setDirty();}
         }
+        if(current(d)==null)for(CampaignSite s:d.sites)if(s.state==CampaignSite.QUEUED){open(l,d,s);break;}
         updateHoles(d);
     }
-
-    /** 控制区上的洞（服务器即时；CampaignRegion.contains 会避开它们：敌方不在占领区选址、不当作本区）。 */
-    public static void updateHoles(CampaignSavedData d){
-        for(CampaignRegion r:d.regions)r.holes.clear();
-        for(CampaignSite s:d.sites)if(s.active()&&s.zone>=0&&s.zone<d.regions.size())d.regions.get(s.zone).holes.add(new Vec3(s.pos.x,s.radius,s.pos.z));
+    /** 每 tick：托盘挂索下降（悬停进度的小数部分插值，展示实体逐 tick 移动）。 */
+    public static void animate(ServerLevel l,CampaignSavedData d){
+        for(CampaignSite s:d.sites){
+            if(s.state!=CampaignSite.CONTESTED||s.transport==null||s.hover<=0)continue;
+            CampaignUnit t=d.units.get(s.transport);if(t==null||!t.alive()||!t.live()||flat(t.pos,s.pos)>CampaignSiege.HOVER_RANGE)continue;
+            drop(l,s,t,Math.min(1,(s.hover+Math.floorMod(d.clock,20))/(double)CampaignSiege.hoverTicks(s)));
+        }
     }
 
-    // ---------------- 争夺：坚守、轰炸机波次 ----------------
-    private static void contested(ServerLevel l,CampaignSavedData d,CampaignSite s){
-        List<ServerPlayer> holders=holders(l,d,s);
-        if(!holders.isEmpty()){s.hold+=20;s.lastHeld=d.clock;s.holder=holders.get(0).getUUID();}
-        else if(d.clock-s.lastHeld>(s.fast?FAST_ABANDON:d.config.ticks("capture_abandon"))){
-            close(d,s);recall(d,s.waveGroup);all(l,"§7[战役] 据点 #"+s.id+" 无人坚守，敌方控制区恢复。");return;}
-        boolean waveUp=s.waveGroup!=0&&d.units.values().stream().anyMatch(u->u.group==s.waveGroup&&u.alive()&&u.task.equals("RAID"));
-        if(!waveUp)s.waveGroup=0;
-        if(!waveUp&&d.clock>=s.nextWave){
-            // A wave only goes for a held site; an empty one waits (the abandon timer above handles a site nobody holds).
-            if(!holders.isEmpty()&&launchWave(l,d,s,"坚守中的据点"))s.nextWave=d.clock+(s.fast?FAST_WAVE:d.config.ticks("capture_wave"));
-            else s.nextWave=d.clock+20*30;
+    /** 控制区上的洞（服务器即时；CampaignRegion.contains 会避开它们：敌方不在占领区选址、不当作本区）。排队中的据点不挖洞。 */
+    public static void updateHoles(CampaignSavedData d){
+        for(CampaignRegion r:d.regions)r.holes.clear();
+        for(CampaignSite s:d.sites)if(s.active()&&s.radius>0&&s.zone>=0&&s.zone<d.regions.size())d.regions.get(s.zone).holes.add(new Vec3(s.pos.x,s.radius,s.pos.z));
+    }
+
+    // ---------------- 争夺 ----------------
+    private static void siege(ServerLevel l,CampaignSavedData d,CampaignSite s){
+        if(s.wave==0){startWave(l,d,s,1);s.openSent=false;} // an old hold-mode site carries on as wave 1
+        if(s.phase==CampaignSite.REPAIR){if(d.clock>=s.repairAt)repaired(l,d,s);return;}
+        if(s.phase==CampaignSite.SIDE){side(l,d,s);return;}
+        List<ServerPlayer> in=holders(l,d,s);
+        if(in.isEmpty()){
+            // 开波后有 3 分钟回到节点（支线在外面打）；之后节点内无人超过宽限即失守。
+            if(s.emptySince<0)s.emptySince=Math.max(d.clock,s.waveStart+returnTicks(s));
+            else if(d.clock-s.emptySince>=CampaignSiege.graceTicks(s)){fail(l,d,s,"节点内无人坚守");return;}
+        }else{s.emptySince=-1;for(ServerPlayer p:in)s.presence.merge(p.getUUID(),20L,Long::sum);}
+        if(!transports(l,d,s,in))return;
+        slots(l,d,s,in);
+        formation(l,d,s,in);
+        if(s.transport==null&&d.clock%100==0)sweepDisplays(l,s);
+        d.setDirty();
+    }
+    static long returnTicks(CampaignSite s){return s.fast?30*20:3*60*20;}
+
+    /** 运输直升机：开场（第 1 波，带两架战斗机夺制空）、中段、结尾。返回 false = 本波已结束（守住或失守）。 */
+    private static boolean transports(ServerLevel l,CampaignSavedData d,CampaignSite s,List<ServerPlayer> in){
+        if(s.transport!=null){
+            CampaignUnit t=d.units.get(s.transport);
+            if(t==null||!t.alive()||!t.task.equals("SUPPLY")){
+                boolean end=s.transportEnd,killed=t==null||t.destroyed||t.hp<=0;s.transport=null;s.hover=0;dropGone(l,s);d.setDirty();
+                all(l,"§a[战役] 据点 #"+s.id+" 的敌方运输直升机"+(killed?"被击落":"撤离")+"，物资未能投放"+(end?"。第 "+s.wave+" 波守住！":"。"));
+                if(end){waveCleared(l,d,s);return false;}
+            }else{
+                // 只有实体化的运输机才算悬停（玩家看得见、打得着）；离开投放圈进度保留不清零。
+                if(t.live()&&flat(t.pos,s.pos)<=CampaignSiege.HOVER_RANGE){
+                    if(s.hover==0)all(l,"§c[战役] 敌方运输直升机正在据点 #"+s.id+" 上空投放物资托盘！"+CampaignSiege.hoverTicks(s)/20+" 秒内击落它！");
+                    s.hover+=20;
+                    if(s.hover>=CampaignSiege.hoverTicks(s)){landPallet(l,s);fail(l,d,s,"敌方运输直升机放下了物资托盘");return false;}
+                }
+                return true;
+            }
         }
-        if(s.hold>=s.need){
-            s.state=CampaignSite.CAPTURED;s.animateTo(CampaignSite.CAPTURED_R,d.clock);recall(d,s.waveGroup);s.waveGroup=0;s.landing=0;s.engineer=null;
-            s.nextRetake=d.clock+(s.fast?FAST_RETAKE:d.config.ticks("retake_gap"));
-            CampaignNode depot=d.nodes.get(depotId(s.zone));if((depot==null||depot.disabled)&&d.depotDue[s.zone]<=0)d.depotDue[s.zone]=d.clock+(s.fast?FAST_DEPOT:d.config.ticks("depot_delay"));
-            all(l,"§a[战役] 据点 #"+s.id+" 已被占领！"+(s.zone+1)+" 区控制范围进一步收缩。敌方需要工兵补给点支援才能夺回。");
-            RadarAddonMod.LOGGER.info("Campaign site {} captured",s.id);
+        if(!s.openSent){if(spawnTransport(l,d,s,false)){s.openSent=true;for(int i=0;i<CampaignSiege.airCap(s);i++)spawnSlot(l,d,s,0,in);}} // opening: two fighters for air control
+        else if(!s.midSent&&d.clock>=s.waveStart+CampaignSiege.waveTicks(s)/2){if(spawnTransport(l,d,s,false))s.midSent=true;}
+        else if(s.midSent&&!s.endSent&&d.clock>=s.waveEnd){if(spawnTransport(l,d,s,true))s.endSent=true;}
+        return true;
+    }
+    private static boolean spawnTransport(ServerLevel l,CampaignSavedData d,CampaignSite s,boolean end){
+        CampaignNode from=source(d,s);if(from==null)return false;
+        CampaignUnit u=CampaignRuntime.newUnit(d,from,CampaignKind.HELI,from.pos.add(0,CampaignRuntime.HELI_ALT,0));u.blueprint=CampaignSiege.TRANSPORT;
+        aim(d,u,s,null,"SUPPLY");s.transport=u.id;s.transportEnd=end;s.hover=0;
+        // 最后一波的运输机带两架 FOX3 护航（不占栏位）。
+        if(s.wave>=CampaignSiege.WAVES){UUID foe=anyHolder(l,d,s);for(int i=0;i<2&&foe!=null;i++){CampaignUnit e=CampaignRuntime.newUnit(d,from,CampaignKind.FIGHTER,from.pos.add((i*2-1)*60,226,0));e.blueprint=CampaignSiege.BLUEPRINT[1];aim(d,e,s,foe,"REINFORCE");}}
+        double eta=flat(from.pos,s.pos)/CampaignKind.HELI.speed;
+        all(l,"§4[战役] 敌方运输直升机从 "+(from.zone+1)+" 区节点起飞，目标据点 #"+s.id+(end?"（第 "+s.wave+" 波最后一架）":"")+"，约 "+Math.max(1,Math.round(eta/60))+" 分钟后抵达。击落它！");
+        d.setDirty();return true;
+    }
+
+    /** 栏位轮换：死亡后按机种冷却、返航（3 分钟无目标/失去目标）冷却减半；哪个机种先好刷哪个，同一机种同时只飞一架。 */
+    private static void slots(ServerLevel l,CampaignSavedData d,CampaignSite s,List<ServerPlayer> in){
+        for(SiegeSlot slot:new ArrayList<>(s.slots)){
+            CampaignUnit u=slot.unit==null?null:d.units.get(slot.unit);
+            if(u==null||!u.alive()){s.ready[slot.type]=d.clock+CampaignSiege.cooldown(s,slot.type);s.slots.remove(slot);continue;}
+            boolean busy=u.task.equals("REINFORCE")||u.task.equals("ENGAGE")||u.task.equals("INVESTIGATE");
+            if(busy&&slot.arrivedAt<0&&flat(u.pos,s.pos)<=CampaignSiege.ARRIVE){slot.arrivedAt=d.clock;slot.lastTarget=d.clock;}
+            if(busy&&u.hostile!=null&&d.clock-u.trackSeen<=200)slot.lastTarget=d.clock;
+            if(busy&&slot.arrivedAt>=0&&d.clock-slot.lastTarget>=CampaignSiege.noTargetTicks(s)){u.task="RETURN";u.hostile=null;busy=false;}
+            if(!busy){s.ready[slot.type]=d.clock+CampaignSiege.cooldown(s,slot.type)/2;s.slots.remove(slot);if(!u.task.equals("RETURN"))u.task="RETURN";continue;}
+            // Inbound: keep the track fresh so lost_contact does not turn it around on a long flight from another node.
+            if(slot.arrivedAt<0&&u.task.equals("REINFORCE")){u.lastSeen=d.clock;if(u.hostile==null&&!in.isEmpty())u.hostile=in.get(0).getUUID();}
+        }
+        if(in.isEmpty())return;
+        int air=0,bombers=0;for(SiegeSlot slot:s.slots)if(slot.bomber)bombers++;else air++;
+        while(air<CampaignSiege.airCap(s)){int t=pick(s,false,d.clock);if(t<0||!spawnSlot(l,d,s,t,in))break;air++;}
+        while(bombers<CampaignSiege.bomberCap(s)){int t=pick(s,true,d.clock);if(t<0||!spawnSlot(l,d,s,t,in))break;bombers++;}
+    }
+    static int pick(CampaignSite s,boolean bomber,long clock){
+        int best=-1;
+        for(int t=0;t<CampaignSiege.TYPES;t++){
+            if(CampaignSiege.bomber(t)!=bomber||CampaignSiege.FROM_WAVE[t]>s.wave||s.ready[t]>clock)continue;
+            boolean flying=false;for(SiegeSlot slot:s.slots)if(slot.type==t){flying=true;break;}
+            if(!flying&&(best<0||s.ready[t]<s.ready[best]))best=t;
+        }
+        return best;
+    }
+    private static boolean spawnSlot(ServerLevel l,CampaignSavedData d,CampaignSite s,int type,List<ServerPlayer> in){
+        if(in.isEmpty())return false;CampaignNode from=source(d,s);if(from==null)return false;CampaignKind k=CampaignSiege.KIND[type];
+        CampaignUnit u=CampaignRuntime.newUnit(d,from,k,from.pos.add(0,k==CampaignKind.HELI?CampaignRuntime.HELI_ALT:k==CampaignKind.BOMBER?200:220,0));u.blueprint=CampaignSiege.BLUEPRINT[type];
+        aim(d,u,s,in.get((int)Math.floorMod(u.contact,(long)in.size())).getUUID(),"REINFORCE");
+        SiegeSlot slot=new SiegeSlot();slot.bomber=CampaignSiege.bomber(type);slot.type=type;slot.unit=u.id;slot.lastTarget=d.clock;s.slots.add(slot);d.setDirty();
+        return true;
+    }
+    static void aim(CampaignSavedData d,CampaignUnit u,CampaignSite s,UUID hostile,String task){
+        u.group=group(s);u.battleNode=u.node;u.reinforcement=true;u.task=task;u.hostile=hostile;u.lastKnown=s.pos;u.lastSeen=d.clock;
+        Vec3 dir=new Vec3(s.pos.x-u.pos.x,0,s.pos.z-u.pos.z);u.vel=(dir.lengthSqr()<1?new Vec3(0,0,1):dir.normalize()).scale(u.kind.speed);
+    }
+
+    /** 第 2 波起的轰炸机编队（不占轰炸机栏位）：投弹不破坏地形，投完直飞 800 格消失；投弹成功本波延长，全员安全离开则立刻下一编队。 */
+    private static void formation(ServerLevel l,CampaignSavedData d,CampaignSite s,List<ServerPlayer> in){
+        if(s.wave<2)return;
+        if(s.formation!=0){
+            boolean up=false,killed=false;
+            for(CampaignUnit u:d.units.values())if(u.group==s.formation){if(u.alive()&&(u.task.equals("RAID")||u.task.equals("EGRESS")))up=true;if(u.destroyed)killed=true;}
+            if(up)return;
+            if(s.formationDropped&&!s.endSent){s.waveEnd+=CampaignSiege.extendTicks(s);all(l,"§c[战役] 轰炸机编队对据点 #"+s.id+" 投弹成功，第 "+s.wave+" 波延长 "+CampaignSiege.extendTicks(s)/1200+" 分钟。");}
+            s.nextFormation=s.formationDropped&&!killed?d.clock:d.clock+CampaignSiege.formationCooldown(s);s.formation=0;s.formationDropped=false;d.setDirty();
+        }
+        if(s.endSent||d.clock<s.nextFormation||in.isEmpty())return;
+        CampaignNode from=source(d,s);if(from==null)return;
+        int count=s.failures>0?CampaignSiege.FORMATION_PUNISHED:CampaignSiege.FORMATION,group=(int)d.nextId;
+        for(int i=0;i<count;i++){CampaignUnit u=CampaignRuntime.newUnit(d,from,CampaignKind.BOMBER,from.pos.add((i-1)*50,200+i*6,0));u.blueprint=CampaignRuntime.BOMBER_RAID;
+            aim(d,u,s,in.get(0).getUUID(),"RAID");u.group=group;u.ammo=CampaignRaids.BOMBS;}
+        s.formation=group;s.formationDropped=false;d.setDirty();
+        all(l,"§4[战役] 敌方轰炸机编队（"+count+" 架）起飞，目标据点 #"+s.id+"。投弹成功本波延长 "+CampaignSiege.extendTicks(s)/1200+" 分钟——拦截它们！");
+    }
+    /** 编队轰炸机投完：不返航，沿航向直飞 800 格后消失（CampaignRuntime.move / CampaignBodies.update 调 vanish）。 */
+    public static CampaignSite formationSite(CampaignSavedData d,CampaignUnit u){if(u.group==0)return null;for(CampaignSite s:d.sites)if(s.state==CampaignSite.CONTESTED&&s.formation==u.group)return s;return null;}
+    public static void egress(CampaignUnit u){u.task="EGRESS";Vec3 h=new Vec3(u.vel.x,0,u.vel.z);if(h.lengthSqr()<1e-4)h=new Vec3(0,0,1);u.lastKnown=u.pos.add(h.normalize().scale(800));}
+    public static void egressArrived(ServerLevel l,CampaignSavedData d,CampaignUnit u){if(u.task.equals("EGRESS")&&flat(u.pos,u.lastKnown)<80)vanish(l,d,u);}
+    public static void vanish(ServerLevel l,CampaignSavedData d,CampaignUnit u){
+        u.retired=true;u.task="RETURN";u.pending=new CompoundTag();
+        if(u.shipId>0){long id=u.shipId;CampaignBodies.TEARDOWN.add(id);try{com.yourname.radaraddon.munitions.AiCombatMass.discardAi(l,id);com.yourname.radaraddon.vs2.VS2ShipOps.deleteShipById(l,id);}finally{CampaignBodies.TEARDOWN.remove(id);}
+            if(com.yourname.radaraddon.vs2.VsPhysics.shipById(l,id)==null){u.shipId=0;d.shipsChanged();}}
+        d.setDirty();
+    }
+
+    // ---------------- 结算 ----------------
+    private static void waveCleared(ServerLevel l,CampaignSavedData d,CampaignSite s){
+        recall(l,d,s);boolean last=s.wave>=CampaignSiege.WAVES;pay(d,s,last?CampaignSiege.FINAL_POOL:CampaignSiege.WAVE_POOL);
+        if(last){
+            s.state=CampaignSite.CAPTURED;s.phase=CampaignSite.WAVE;s.animateTo(CampaignSite.CAPTURED_R,d.clock);clearSide(l,d,s);d.setDirty();
+            all(l,"§a[战役] 据点 #"+s.id+" "+CampaignSiege.WAVES+" 波全部守住，已占领！"+(s.zone+1)+" 区控制范围进一步收缩，敌方无法夺回。奖励 "+CampaignSiege.FINAL_POOL+" 券按坚守时长分配。");
+            RadarAddonMod.LOGGER.info("Campaign site {} captured",s.id);return;
+        }
+        s.phase=CampaignSite.SIDE;spawnSide(l,d,s);s.sideEnd=d.clock+(s.side.isEmpty()?CampaignSiege.sideBreak(s):CampaignSiege.sideTicks(s));d.setDirty();
+        all(l,"§a[战役] 第 "+s.wave+" 波守住，"+CampaignSiege.WAVE_POOL+" 券按坚守时长分配。"+(s.side.isEmpty()?"":"§e支线：据点周边出现 "+s.side.size()+" 个敌方轰炸战区（其中一个有道尔防空），"
+            +CampaignSiege.sideTicks(s)/1200+" 分钟内全部摧毁，否则下一波敌人更多。"));
+    }
+    private static void pay(CampaignSavedData d,CampaignSite s,int pool){
+        s.lastPay=new HashMap<>();s.lastPayWave=s.wave;long total=0;for(long v:s.presence.values())total+=v;if(total<=0)return;
+        List<Map.Entry<UUID,Long>> rows=new ArrayList<>(s.presence.entrySet());rows.sort(Map.Entry.comparingByKey());int left=pool;
+        for(int i=0;i<rows.size();i++){var e=rows.get(i);int m=i==rows.size()-1?left:(int)Math.floor(pool*(double)e.getValue()/total);left-=m;if(m<=0)continue;
+            UUID id=UUID.nameUUIDFromBytes(("siege:"+s.id+":"+s.wave+":"+e.getKey()).getBytes(StandardCharsets.UTF_8));
+            CompoundTag w=new CompoundTag();w.putUUID("player",e.getKey());w.putInt("money",m);w.putInt("rp",0);w.putBoolean("paid",false);d.rewards.putIfAbsent(id,w);s.lastPay.put(e.getKey(),m);}
+        d.setDirty();
+    }
+    private static void fail(ServerLevel l,CampaignSavedData d,CampaignSite s,String why){
+        recall(l,d,s);clearSide(l,d,s);s.phase=CampaignSite.REPAIR;s.repairAt=d.clock+CampaignSiege.repairTicks(s);s.hover=0;d.setDirty();
+        all(l,"§c[战役] 据点 #"+s.id+" 失守："+why+"。敌方节点武器 "+CampaignSiege.repairTicks(s)/1200+" 分钟后修复，控制区恢复。");
+        RadarAddonMod.LOGGER.info("Campaign site {} lost: {}",s.id,why);
+    }
+    private static void repaired(ServerLevel l,CampaignSavedData d,CampaignSite s){
+        CampaignNode n=d.nodes.get(s.node);
+        if(n!=null&&n.disabled&&!n.blocks.isEmpty())return; // the wreck is still being cleared (CampaignBases.destroy leases its chunk): next second
+        if(n!=null&&n.disabled&&!n.nuked&&!CampaignNuke.ruined(d,s.pos.x,s.pos.z)){CampaignRuntime.reset(l,d,n,s.zone,s.pos,s.nodeType);n.invulnUntil=d.clock+CampaignSiege.invulnTicks(s);}
+        clearPallet(l,s);close(d,s);
+        all(l,"§c[战役] 敌方"+typeName(s.nodeType)+"节点在据点 #"+s.id+" 原址修复完毕，"+(s.zone+1)+" 区控制范围恢复；节点武器 "+CampaignSiege.invulnTicks(s)/1200+" 分钟内无敌。");
+    }
+    /** 本据点在空中的敌机全部撤回（编队里已投完的继续直飞消失）。 */
+    private static void recall(ServerLevel l,CampaignSavedData d,CampaignSite s){
+        for(CampaignUnit u:d.units.values()){if(!u.alive()||!u.kind.mobile())continue;
+            if(u.group==group(s)||s.formation!=0&&u.group==s.formation&&u.task.equals("RAID")){u.task="RETURN";u.hostile=null;}}
+        s.slots.clear();s.formation=0;s.formationDropped=false;s.transport=null;s.hover=0;dropGone(l,s);d.setDirty();
+    }
+    private static void close(CampaignSavedData d,CampaignSite s){s.state=CampaignSite.CLOSING;s.phase=CampaignSite.WAVE;s.animateTo(0,d.clock);s.transport=null;s.hover=0;d.setDirty();}
+    /** 核弹命中的据点：直接关闭（洞收回、敌机撤回、支线撤掉），之后该处是核污染区。 */
+    static void destroyByNuke(ServerLevel l,CampaignSavedData d,CampaignSite s){recall(l,d,s);clearSide(l,d,s);close(d,s);}
+
+    // ---------------- 支线 ----------------
+    private static void side(ServerLevel l,CampaignSavedData d,CampaignSite s){
+        if(!s.side.isEmpty()){
+            boolean left=false;for(int[] z:s.side)if(StrikeZoneOps.campaignZoneAlive(l,z[0])){left=true;break;}
+            if(!left){s.side.clear();s.sidePos.clear();s.sideEnd=Math.min(s.sideEnd,d.clock+CampaignSiege.sideBreak(s));d.setDirty();
+                all(l,"§a[战役] 支线完成：轰炸战区全部摧毁！第 "+(s.wave+1)+" 波 "+Math.max(1,(s.sideEnd-d.clock)/20)+" 秒后开始。");}
+            else if(d.clock>=s.sideEnd)penalize(l,d,s);
+        }
+        if(d.clock>=s.sideEnd)startWave(l,d,s,s.wave+1);
+    }
+    private static void penalize(ServerLevel l,CampaignSavedData d,CampaignSite s){
+        s.failures++;String what;
+        if(s.failures==1){s.airExtra=Math.min(8,s.airExtra+1);s.bomberExtra=Math.min(8,s.bomberExtra+1);what="空中栏位 +1、轰炸机栏位 +1";}
+        else if(l.random.nextBoolean()){s.airExtra=Math.min(8,s.airExtra+1);what="空中栏位 +1";}
+        else{s.bomberExtra=Math.min(8,s.bomberExtra+1);what="轰炸机栏位 +1";}
+        s.lastPenalty=what;d.setDirty();
+        all(l,"§c[战役] 支线失败：轰炸战区没有全部摧毁。下一波 "+what+"，轰炸机编队 3 架、投弹延长 7 分钟。");
+    }
+    /** 2–3 个轰炸战区：在本控制区内、离据点 1200–4000 格的陆地；第一个配道尔，其余配猎豹（挂在最近的有雷达节点上，CampaignBases 按车自己的位置布置）。 */
+    private static void spawnSide(ServerLevel l,CampaignSavedData d,CampaignSite s){
+        s.side.clear();s.sidePos.clear();Random r=new Random(CampaignRuntime.mix(l.getSeed()^d.clock^s.id));int want=2+r.nextInt(2);
+        CampaignRegion region=s.zone>=0&&s.zone<d.regions.size()?d.regions.get(s.zone):null;List<Vec3> taken=new ArrayList<>();
+        for(int pass=0;pass<2&&taken.size()<want;pass++)for(int t=0;t<240&&taken.size()<want;t++){
+            double a=r.nextDouble()*Math.PI*2,dist=CampaignSiege.SIDE_MIN+r.nextDouble()*(CampaignSiege.SIDE_MAX-CampaignSiege.SIDE_MIN),x=Math.floor(s.pos.x+Math.cos(a)*dist),z=Math.floor(s.pos.z+Math.sin(a)*dist);
+            if(pass==0&&region!=null&&!region.contains(x,z))continue; // second pass: anywhere around the site
+            if(!CampaignTerrain.dry(l,x,z)||CampaignNuke.ruined(d,x,z))continue;
+            boolean crowded=false;for(Vec3 o:taken)if(Math.hypot(o.x-x,o.z-z)<CampaignSiege.SIDE_GAP){crowded=true;break;}if(crowded)continue;
+            taken.add(new Vec3(x,0,z));
+        }
+        CampaignNode host=host(d,s);List<Vec3> parked=new ArrayList<>();
+        for(int k=0;k<taken.size();k++){
+            Vec3 p=taken.get(k);int id=SIDE_BASE+s.id*4+k;boolean tor=k==0;
+            StrikeZoneOps.beginCampaignZone(l,id,p.x,p.z);s.side.add(new int[]{id,tor?1:0});s.sidePos.add(p);
+            if(host==null)continue;Vec3 v=CampaignVehicles.spot(l,r,p,24,70,parked,30);if(v==null)continue;
+            CampaignUnit u=CampaignRuntime.newUnit(d,host,tor?CampaignKind.TOR:CampaignKind.GEPARD,v);u.task="SIDE";u.group=group(s);u.reinforcement=true;
         }
         d.setDirty();
     }
-    /** 据点内（水平 capture_radius）的玩家；创造模式只在快速测试或 engage_creative=1 时计入。 */
+    /** 支线结束：没打掉的战区撤掉（不给奖励），支线防空车原地报废。 */
+    private static void clearSide(ServerLevel l,CampaignSavedData d,CampaignSite s){
+        for(int[] z:s.side)StrikeZoneOps.endCampaignZone(l,z[0]);s.side.clear();s.sidePos.clear();
+        for(CampaignUnit u:new ArrayList<>(d.units.values()))if(u.task.equals("SIDE")&&u.group==group(s)&&u.alive()){u.hp=0;CampaignBases.destroy(l,d,u);}
+        d.setDirty();
+    }
+    /** 支线防空车是不是本据点的（CampaignRuntime.repairComponents 不补建它们）。 */
+    public static boolean sideVehicle(CampaignUnit u){return u.task.equals("SIDE");}
+
+    // ---------------- 托盘 ----------------
+    private static void drop(ServerLevel l,CampaignSite s,CampaignUnit t,double f){
+        BlockPos col=BlockPos.containing(s.pos.x,0,s.pos.z);if(!l.hasChunkAt(col))return;
+        double ground=l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,col.getX(),col.getZ()),top=t.pos.y-6;
+        Vec3 at=new Vec3(t.pos.x+(s.pos.x-t.pos.x)*f,top+(ground-top)*f,t.pos.z+(s.pos.z-t.pos.z)*f);
+        UUID id=DROP.get(s.id);Entity e=id==null?null:l.getEntity(id);
+        if(e==null){e=display(l,at);if(e==null)return;DROP.put(s.id,e.getUUID());}
+        e.teleportTo(at.x,at.y,at.z);
+        if(l.getGameTime()%4==0)for(int i=1;i<8;i++){Vec3 p=t.pos.add(0,-2,0).lerp(at.add(0,2,0),i/8.0);l.sendParticles(ParticleTypes.END_ROD,p.x,p.y,p.z,1,0,0,0,0);} // the sling line
+    }
+    private static Entity display(ServerLevel l,Vec3 at){
+        CompoundTag tag=new CompoundTag();tag.putString("id","minecraft:block_display");
+        CompoundTag state=new CompoundTag();state.putString("Name","radaraddon:supply_pallet");tag.put("block_state",state);
+        ListTag tags=new ListTag();tags.add(StringTag.valueOf(PALLET_TAG));tag.put("Tags",tags);
+        CompoundTag tf=new CompoundTag();tf.put("left_rotation",floats(0,0,0,1));tf.put("right_rotation",floats(0,0,0,1));tf.put("translation",floats(-1,0,-1));tf.put("scale",floats(2,2,2));tag.put("transformation",tf);
+        Entity e=EntityType.loadEntityRecursive(tag,l,x->{x.moveTo(at.x,at.y,at.z,0,0);return x;});
+        return e!=null&&l.addFreshEntity(e)?e:null;
+    }
+    private static ListTag floats(float... v){ListTag t=new ListTag();for(float f:v)t.add(FloatTag.valueOf(f));return t;}
+    private static void dropGone(ServerLevel l,CampaignSite s){UUID id=DROP.remove(s.id);if(id!=null){Entity e=l.getEntity(id);if(e!=null)e.discard();}}
+    /** 重启/崩溃留下的下落展示实体。 */
+    private static void sweepDisplays(ServerLevel l,CampaignSite s){
+        if(!l.hasChunkAt(BlockPos.containing(s.pos)))return;
+        for(Display.BlockDisplay e:l.getEntitiesOfClass(Display.BlockDisplay.class,new AABB(s.pos.x-160,l.getMinBuildHeight(),s.pos.z-160,s.pos.x+160,l.getMaxBuildHeight(),s.pos.z+160)))
+            if(e.getTags().contains(PALLET_TAG))e.discard();
+    }
+    /** 托盘落地：在节点中心铺 2×2 物资托盘（无敌，节点修复后拆掉）。 */
+    private static void landPallet(ServerLevel l,CampaignSite s){
+        dropGone(l,s);
+        Block b=palletBlock();if(b==null)return;
+        BlockPos c=BlockPos.containing(s.pos.x,0,s.pos.z);
+        for(int dx=0;dx<2;dx++)for(int dz=0;dz<2;dz++){
+            BlockPos col=c.offset(dx,0,dz);if(!l.hasChunkAt(col))continue;BlockPos p=new BlockPos(col.getX(),l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,col.getX(),col.getZ()),col.getZ());
+            if(!l.getBlockState(p).canBeReplaced())continue;
+            if(l.setBlock(p,b.defaultBlockState(),3))s.pallet.add(p);
+        }
+        l.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE,c.getX()+1,c.getY()+l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,c.getX(),c.getZ())+.5,c.getZ()+1,24,1.5,.3,1.5,.02);
+        l.playSound(null,c.above(l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,c.getX(),c.getZ())),SoundEvents.WOOD_PLACE,SoundSource.BLOCKS,3f,.6f);
+    }
+    private static void clearPallet(ServerLevel l,CampaignSite s){
+        Block b=palletBlock();for(BlockPos p:s.pallet)if(b!=null&&l.getBlockState(p).is(b))l.removeBlock(p,false);
+        s.pallet.clear();dropGone(l,s);
+    }
+    private static Block palletBlock(){Block b=net.minecraftforge.registries.ForgeRegistries.BLOCKS.getValue(new ResourceLocation("radaraddon","supply_pallet"));return b==null||b==Blocks.AIR?null:b;}
+    /** 托盘方块（CampaignProtection：拆不掉、炸不掉）。 */
+    public static boolean palletAt(Level world,BlockPos p){
+        if(!(world instanceof ServerLevel l)||l.dimension()!=Level.OVERWORLD)return false;
+        for(CampaignSite s:CampaignSavedData.get(l).sites)if(!s.pallet.isEmpty()&&s.pallet.contains(p))return true;return false;
+    }
+
+    // ---------------- 占领后：敌方向别处扩张 ----------------
+    /** /campaign capture expand <据点> [格]：本区多边形背离据点的一侧向外推，原节点换址重建（据点洞保留）。 */
+    public static String expand(ServerLevel l,CampaignSavedData d,int id,double dist){
+        CampaignSite s=null;for(CampaignSite x:d.sites)if(x.id==id)s=x;
+        if(s==null||s.state!=CampaignSite.CAPTURED)return "§c没有这个已占领的据点";
+        if(s.zone<0||s.zone>=d.regions.size())return "§c据点控制区无效";
+        CampaignRegion r=d.regions.get(s.zone);double cx=0,cz=0;for(int i=0;i<r.x.length;i++){cx+=r.x[i];cz+=r.z[i];}cx/=r.x.length;cz/=r.z.length;
+        double ax=cx-s.pos.x,az=cz-s.pos.z,al=Math.hypot(ax,az);if(al<1){ax=1;az=0;}else{ax/=al;az/=al;}
+        for(int i=0;i<r.x.length;i++){double vx=r.x[i]-cx,vz=r.z[i]-cz,vl=Math.hypot(vx,vz);if(vl<1)continue;double w=Math.max(0,(vx*ax+vz*az)/vl);r.x[i]+=vx/vl*dist*w;r.z[i]+=vz/vl*dist*w;}
+        CampaignNode n=d.nodes.get(s.node);if(n!=null&&n.disabled){n.recoverAt=d.clock;n.nuked=false;}s.node=-1;d.setDirty();
+        all(l,"§c[战役] 敌方 "+(s.zone+1)+" 区向另一侧扩张（约 "+(int)dist+" 格），失去的节点将在别处重建。");
+        return "§a"+(s.zone+1)+" 区已扩张 "+(int)dist+" 格，据点 #"+s.id+" 的节点已释放";
+    }
+
+    // ---------------- 工具 ----------------
+    /** 节点内（水平 capture_radius）的玩家；创造模式只在快速测试或 engage_creative=1 时计入。 */
     static List<ServerPlayer> holders(ServerLevel l,CampaignSavedData d,CampaignSite s){
         double r=d.config.get("capture_radius");List<ServerPlayer> out=new ArrayList<>();
         for(ServerPlayer p:l.players()){if(p.isSpectator()||p.isCreative()&&!s.fast&&d.config.get("engage_creative")<=0)continue;if(flat(CampaignIntel.playerPos(p),s.pos)<=r)out.add(p);}
         return out;
     }
-    /** 炸弹落地（CampaignRaids.overTarget）：落在争夺中据点上的，按 capture_penalty 扣坚守进度。 */
-    public static void bombed(ServerLevel l,CampaignSavedData d,CampaignUnit u,Vec3 at){
-        for(CampaignSite s:d.sites){
-            if(s.state!=CampaignSite.CONTESTED||s.waveGroup==0||u.group!=s.waveGroup||flat(at,s.pos)>CampaignRaids.BOMB_RADIUS)continue;
-            long loss=Math.round(s.need*d.config.get("capture_penalty"));s.hold=Math.max(0,s.hold-loss);d.setDirty();
-            for(ServerPlayer p:holders(l,d,s))p.displayClientMessage(Component.literal("§c据点遭轰炸！坚守进度 -"+duration(loss)),true);
-        }
+    private static UUID anyHolder(ServerLevel l,CampaignSavedData d,CampaignSite s){List<ServerPlayer> in=holders(l,d,s);return in.isEmpty()?null:in.get(0).getUUID();}
+    /** 敌机出发的节点：离据点最近的完好节点（不是据点本身、打击节点或工兵补给点）。 */
+    static CampaignNode source(CampaignSavedData d,CampaignSite s){
+        CampaignNode best=null;for(CampaignNode n:d.nodes.values())if(!n.disabled&&!n.strike()&&!n.depot()&&n.id!=s.node&&(best==null||flat(n.pos,s.pos)<flat(best.pos,s.pos)))best=n;
+        if(best==null)for(CampaignNode n:d.nodes.values())if(!n.disabled&&n.id!=s.node&&(best==null||flat(n.pos,s.pos)<flat(best.pos,s.pos)))best=n;
+        return best;
     }
-    /** 轰炸机编队（可带护航）空袭据点；同场名额满了返回 false（稍后再试）。 */
-    static boolean launchWave(ServerLevel l,CampaignSavedData d,CampaignSite s,String what){
-        Vec3 at=s.pos;CampaignNode from=d.nodes.values().stream().filter(n->!n.disabled&&!n.strike()).min(Comparator.comparingDouble(n->flat(n.pos,at))).orElse(null);
-        if(from==null)return false;
-        int bombers=Math.min((int)d.config.get("capture_bombers"),CampaignRuntime.room(d,CampaignKind.BOMBER)),escorts=Math.min(CampaignRaids.ESCORTS,CampaignRuntime.room(d,CampaignKind.FIGHTER));
-        if(bombers<=0)return false;
-        int group=(int)d.nextId;Vec3 dir=new Vec3(at.x-from.pos.x,0,at.z-from.pos.z);dir=dir.lengthSqr()<1?new Vec3(0,0,1):dir.normalize();
-        for(int i=0;i<bombers+escorts;i++){boolean bomber=i<bombers;CampaignKind k=bomber?CampaignKind.BOMBER:CampaignKind.FIGHTER;
-            CampaignUnit u=CampaignRuntime.newUnit(d,from,k,from.pos.add((i-2)*50,(bomber?200:240)+i*6,0));
-            if(bomber){u.blueprint=CampaignRuntime.BOMBER_RAID;u.ammo=CampaignRaids.BOMBS;}
-            u.group=group;u.battleNode=from.id;u.reinforcement=true;u.task="RAID";u.hostile=s.holder;u.lastKnown=at;u.lastSeen=d.clock;u.vel=dir.scale(k.speed);}
-        s.waveGroup=group;d.setDirty();
-        double eta=flat(from.pos,at)/CampaignKind.BOMBER.speed;
-        all(l,"§4[战役] 敌方轰炸机编队起飞（"+bombers+" 架轰炸机"+(escorts>0?" + "+escorts+" 架护航":"")+"），目标"+what+" #"+s.id+"，约 "+Math.max(1,Math.round(eta/60))+" 分钟后抵达。拦截它们！");
-        return true;
+    /** 支线防空车挂靠的节点：已布置、雷达完好（道尔/猎豹要节点雷达才开火）。 */
+    private static CampaignNode host(CampaignSavedData d,CampaignSite s){
+        CampaignNode best=null;
+        for(CampaignNode n:d.nodes.values())if(!n.disabled&&n.placed&&!n.strike()&&!n.depot()&&n.id!=s.node&&CampaignRuntime.componentAlive(d,n,CampaignKind.RADAR)&&(best==null||flat(n.pos,s.pos)<flat(best.pos,s.pos)))best=n;
+        return best;
     }
-    private static void recall(CampaignSavedData d,int group){if(group==0)return;for(CampaignUnit u:d.units.values())if(u.group==group&&u.task.equals("RAID"))u.task="RETURN";}
-    /** 核弹命中的据点：直接关闭（控制区洞收回、在空的轰炸机返航、工兵撤回），之后该处是核污染区，不会再开据点。 */
-    static void destroyByNuke(CampaignSavedData d,CampaignSite s){recall(d,s.waveGroup);s.waveGroup=0;if(s.engineer!=null){CampaignUnit e=d.units.get(s.engineer);if(e!=null&&e.alive())e.task="RETURN";}close(d,s);}
-    private static void close(CampaignSavedData d,CampaignSite s){s.state=CampaignSite.CLOSING;s.animateTo(0,d.clock);s.engineer=null;s.landing=0;d.setDirty();}
-
-    // ---------------- 占领后：工兵补给点与夺回 ----------------
-    private static void captured(ServerLevel l,CampaignSavedData d,CampaignSite s){
-        CampaignNode depot=d.nodes.get(depotId(s.zone));
-        boolean ready=depot!=null&&!depot.disabled&&CampaignRuntime.componentAlive(d,depot,CampaignKind.SUPPLY);
-        if(!ready){
-            // No supply point to support a retake: the enemy builds one first (after depot_delay; a destroyed one waits twice as long).
-            if(s.engineer!=null){CampaignUnit e=d.units.get(s.engineer);if(e!=null&&e.alive())e.task="RETURN";s.engineer=null;s.landing=0;}
-            if(depot!=null&&!depot.disabled)return; // standing but its supply post is gone: no retakes until it is replaced
-            if(d.depotDue[s.zone]<=0){d.depotDue[s.zone]=d.clock+(s.fast?FAST_DEPOT:d.config.ticks("depot_delay")*(depot!=null?2:1));d.setDirty();}
-            if(d.clock>=d.depotDue[s.zone]&&spawnDepot(l,d,s))d.depotDue[s.zone]=0;
-            return;
-        }
-        if(s.engineer!=null){
-            CampaignUnit e=d.units.get(s.engineer);
-            if(e==null||!e.alive()||!e.task.equals("RETAKE")){
-                s.engineer=null;s.landing=0;s.nextRetake=d.clock+(s.fast?FAST_RETAKE:d.config.ticks("retake_gap"));d.setDirty();
-                all(l,"§a[战役] 敌方夺回据点 #"+s.id+" 的工兵"+(e==null||!e.alive()?"被击毁":"已撤回")+"。");return;}
-            if(flat(e.pos,s.pos)>ENGINEER_ARRIVE){s.landing=0;return;}
-            List<ServerPlayer> holders=holders(l,d,s);
-            if(!holders.isEmpty()){if(s.landing>0)for(ServerPlayer p:holders)p.displayClientMessage(Component.literal("§e敌方工兵无法在有人坚守的据点着陆"),true);s.landing=0;return;}
-            s.landing+=20;d.setDirty();
-            if(s.landing>=(s.fast?FAST_LANDING:LANDING))retake(l,d,s,e);
-            return;
-        }
-        if(d.clock<s.nextRetake)return;
-        CampaignUnit e=CampaignRuntime.newUnit(d,depot,CampaignKind.HELI,depot.pos.add(0,CampaignRuntime.HELI_ALT,0));
-        e.blueprint=CampaignRuntime.HELI_FALLBACK;e.group=(int)d.nextId;e.battleNode=depot.id;e.reinforcement=true;e.task="RETAKE";e.lastKnown=s.pos;e.lastSeen=d.clock;
-        Vec3 dir=new Vec3(s.pos.x-depot.pos.x,0,s.pos.z-depot.pos.z);e.vel=(dir.lengthSqr()<1?new Vec3(0,0,1):dir.normalize()).scale(e.kind.speed);
-        s.engineer=e.id;s.landing=0;d.setDirty();
-        launchWave(l,d,s,"已占领的据点"); // cover for the engineers; a full cap just sends them alone
-        all(l,"§4[战役] 敌方从 "+(s.zone+1)+" 区工兵补给点出动工兵直升机，试图夺回据点 #"+s.id+"。在据点坚守或击落它！");
-    }
-    /** 本区刷一个工兵补给点（节点号 12+区）：没有就新建，被毁过的原节点换址重建。 */
-    static boolean spawnDepot(ServerLevel l,CampaignSavedData d,CampaignSite s){
-        int id=depotId(s.zone);CampaignNode n=d.nodes.get(id);
-        Vec3 site=CampaignRuntime.pickSite(l,d,s.zone,new Random(CampaignRuntime.mix(l.getSeed()^d.clock^id)),id,false);
-        if(site==null){d.depotDue[s.zone]=d.clock+1200;d.setDirty();return false;}
-        if(n!=null&&!n.blocks.isEmpty()){d.depotDue[s.zone]=d.clock+200;d.setDirty();return false;} // old depot wreck still being cleared
-        if(n==null){n=new CampaignNode();n.id=id;n.faction=0;n.type="DEPOT";d.nodes.put(id,n);}
-        CampaignRuntime.reset(l,d,n,s.zone,site,"DEPOT");n.reserve=0;
-        all(l,"§c[战役] 敌方在 "+(s.zone+1)+" 区建立了工兵补给点（约 "+(int)site.x+", "+(int)site.z+"），准备夺回据点。摧毁它可以阻止夺回。");
-        RadarAddonMod.LOGGER.info("Campaign depot {} built at {} for site {}",id,site,s.id);
-        return true;
-    }
-    private static void retake(ServerLevel l,CampaignSavedData d,CampaignSite s,CampaignUnit engineer){
-        CampaignNode n=d.nodes.get(s.node);
-        if(n!=null&&n.disabled&&!n.blocks.isEmpty())return; // the wreck is still being cleared (CampaignBases.destroy leases its chunk): next second
-        close(d,s);engineer.task="RETURN";
-        if(n!=null&&n.disabled&&!n.nuked&&!CampaignNuke.ruined(d,s.pos.x,s.pos.z))CampaignRuntime.reset(l,d,n,s.zone,s.pos,s.nodeType);
-        all(l,"§c[战役] 敌方工兵夺回了据点 #"+s.id+"，"+typeName(s.nodeType)+"节点在原址重建，"+(s.zone+1)+" 区控制范围恢复。");
-        RadarAddonMod.LOGGER.info("Campaign site {} retaken; node {} rebuilt",s.id,s.node);
-    }
-
-    // ---------------- 视图 ----------------
     public static String status(CampaignSavedData d){
         if(d.sites.stream().noneMatch(CampaignSite::active))return "§7当前没有据点。";
         StringBuilder b=new StringBuilder();
         for(CampaignSite s:d.sites){if(!s.active())continue;b.append(b.length()>0?"\n":"").append("§e据点 #").append(s.id).append(" ").append(s.zone+1).append(" 区 (").append((int)s.pos.x).append(", ").append((int)s.pos.z).append(") ");
-            if(s.state==CampaignSite.CONTESTED)b.append("争夺中 ").append(duration(s.hold)).append(" / ").append(duration(s.need)).append(s.waveGroup!=0?" · 轰炸机在途":" · 下一波 "+duration(Math.max(0,s.nextWave-d.clock)));
-            else{CampaignNode depot=d.nodes.get(depotId(s.zone));b.append("§a已占领§e");
-                b.append(depot!=null&&!depot.disabled?" · 敌方补给点 ("+(int)depot.pos.x+", "+(int)depot.pos.z+")":d.depotDue[s.zone]>0?" · 敌方补给点 "+duration(Math.max(0,d.depotDue[s.zone]-d.clock))+" 后建立":" · 无敌方补给点");
-                if(s.engineer!=null)b.append(" · 工兵直升机在途").append(s.landing>0?" 着陆 "+duration(s.landing):"");}
+            if(s.state==CampaignSite.QUEUED)b.append("§7排队中");
+            else if(s.state==CampaignSite.CAPTURED)b.append("§a已占领");
+            else if(s.phase==CampaignSite.REPAIR)b.append("§c失守，节点 ").append(duration(Math.max(0,s.repairAt-d.clock))).append(" 后修复");
+            else if(s.phase==CampaignSite.SIDE)b.append("§e第 ").append(s.wave).append(" 波已守住 · 支线剩 ").append(s.side.size()).append(" 个战区 · ").append(duration(Math.max(0,s.sideEnd-d.clock)));
+            else b.append("§c第 ").append(s.wave).append("/").append(CampaignSiege.WAVES).append(" 波 · 结尾运输机 ").append(s.endSent?"已出动":duration(Math.max(0,s.waveEnd-d.clock)))
+                .append(" · 栏位 空").append(CampaignSiege.airCap(s)).append("/炸").append(CampaignSiege.bomberCap(s)).append(s.transport!=null?" · 运输机在途":"").append(s.formation!=0?" · 编队在空":"");
             if(s.fast)b.append(" §d[快速测试]");}
         return b.toString();
     }

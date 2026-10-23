@@ -1,6 +1,6 @@
 # 战役控制区占领与争夺细化（campaign-capture-refine）
 
-- owner：Claude（本会话）；状态：**调研完成，等用户定方向，未改代码**
+- owner：Claude（本会话）；状态：**已实现（分支 `feat/campaign-wave-defense-20261023`），编译/封存通过，运行待验**
 - 基线：战役代码**不在 main**，在 `feat/s25o-integration-20261023`（最新整合线，含 e4be0a5b 据点占领）。实现须基于该分支开新分支。
 - 已部署的 f6c8037f **不含**据点占领（e4be0a5b 不是其祖先）。
 - 预计文件：`campaign/CampaignFront`、`CampaignSite`、`CampaignConfig`、`CampaignSavedData`、`CampaignSnapshotPacket`、`campaign/client/*` 据点 HUD/地图。
@@ -124,5 +124,21 @@ ch53 蓝图：`.minecraft/versions/大冒险海权论V2.3 海猴V1.0/ai_schemati
 - 战役通道改字段需升通道版本（当前 v7）；SavedData 只加新键。
 - 交付：`reobfJar --offline`（含 sealCores）+ 按 `AGENTS_DEV_ENV.md` 部署；worktree 缺 `libs/`、`tools/seal`，需从 D:/5 链接/复制，曾遇 seal 密钥不一致。D:/5 主目录勿构建。
 
+## 实现（2026-10-23）
+- 分支基于 `feat/s25o-integration-20261023`，cherry-pick 物资托盘 7841ab8d（未合入其音爆提交）。
+- 新：`CampaignSiege`（数值表）、`SiegeSlot`（栏位存档行）、`CampaignSiegeView`（快照行）；重写 `CampaignFront`（状态机）、`CampaignSite`（新存档键，旧档 wave=0 → 从第 1 波重开）、`client/CampaignFrontHud`。
+- 挂钩：`CampaignRuntime`（触发=发射架+雷达都毁；SUPPLY/EGRESS 移动；栏位机失去目标不立刻返航）、`CampaignBodies`（运输机悬停 tickHoverYaw、实体名额优先）、`CampaignRaids`（编队投弹 NONE、投完 EGRESS 800 格消失）、`CampaignCombat`（节点无敌）、`CampaignProtection`（托盘无敌）、`CampaignBases`（支线防空车按自身位置布置）、`CampaignNuke`、`CampaignCommands`（`/campaign capture next|expand <据点> [格]`）、`CampaignClient` 地图（排队灰标、支线战区圈、无敌倒计时）。
+- 战役通道 8→9（快照 sites 字段语义变化）；主通道未动。ch53 打进 jar 蓝图池（index/bundled.json/FILES）。
+- 删除：坚守 2 小时、工兵补给点/工兵夺回（旧 RETAKE 单位自动返航；已有 DEPOT 节点保留不再新建）。
+
+### 实现取舍（需实机确认）
+- 开波后有 3 分钟“回到节点”窗口，之后无人超过 60 秒宽限才失守（支线在外面打，回程需要时间）。
+- 支线全部摧毁后 60 秒开始下一波；超时则结算失败并立即开下一波。
+- 第 5 波奖励为 15000（不叠加 5000）。
+- 运输机只在实体化（玩家看得见、能打）时累计悬停；离开投放圈进度保留。
+- 托盘下落用 block_display 展示实体逐 tick 下降；落地铺 2×2 `supply_pallet`。
+- 支线防空车挂在最近的已布置、雷达完好的节点上（开火需该节点雷达）；没有合适节点则只刷战区不刷车。
+- 地面 100 m 投放圈（W8）、世界内护盾图标（W5 世界部分）未做，地图/HUD 有对应提示。
+
 ## 验证记录
-- 无（未实现）。
+- 2026-10-23：`compileJava`/`reobfJar --offline`（sealCores key c1cd4be4）通过；`tools/ai/test_campaign_*.py` 16 个全过（capture 46 项含真 CampaignSite/SiegeSlot/CampaignSiege 存取与冷却）。未进游戏。
