@@ -1,0 +1,85 @@
+package com.yourname.radaraddon.client;
+
+/**
+ * Client-side flight smoothing state for one fast weapon entity (see {@link MunitionSmoothing}). Plain doubles, no game
+ * types, so the maths is testable on its own. Top-level class (render path).
+ *
+ * The shown position is the server track extrapolated at the server's real pace plus a correction offset that fades
+ * out: a late, early or bursty position update moves the offset, never the model. Why: vanilla snaps a projectile to
+ * every server position, while between updates the client flies it with the velocity packet, which is clamped to 3.9
+ * blocks/tick (a fast missile lags, then jumps), and when the server tick rate drops the client keeps flying at 20
+ * ticks/s and is pulled back on the next update.
+ */
+public final class MunitionTrack {
+    /** Correction fade (seconds) and update period bounds (nanoseconds). */
+    static final double TAU = 0.07;
+    static final long PERIOD_MIN = 25_000_000L, PERIOD_MAX = 400_000_000L, PERIOD_START = 50_000_000L;
+    /** Extrapolate at most this many update periods past the last one: covers a late packet, and a stalled server
+     *  freezes the model there instead of flying it on (an overshoot would have to be taken back). */
+    static final double LEAD_MAX = 1.5;
+    /** A correction bigger than this (blocks, or this many updates of travel) is a teleport: snap. */
+    static final double SNAP_BLOCKS = 24, SNAP_STEPS = 4;
+    /** Packets closer than this (ns) came in one burst: same period, travel adds up. */
+    static final long BURST = 4_000_000L;
+
+    double sx, sy, sz;     // last server position
+    double vx, vy, vz;     // travel per update
+    long at;               // when it arrived (System.nanoTime)
+    double period = PERIOD_START;
+    double ox, oy, oz;     // correction offset, fades out
+    double lx, ly, lz;     // last drawn position
+    long shownAt;          // last display() call
+    int updates;
+
+    /** Server position from a move / teleport packet. */
+    public void server(double x, double y, double z, long now) {
+        if (updates == 0) {
+            sx = x; sy = y; sz = z; lx = x; ly = y; lz = z; at = now; shownAt = now; updates = 1;
+            return;
+        }
+        // What is on screen right now must stay on screen: fold the jump into the offset.
+        double[] shown = new double[3];
+        display(now, shown);
+        long dt = now - at;
+        double jx = x - sx, jy = y - sy, jz = z - sz;
+        double ex = shown[0] - x, ey = shown[1] - y, ez = shown[2] - z;
+        double prevStep = Math.sqrt(vx * vx + vy * vy + vz * vz);
+        if (Math.sqrt(ex * ex + ey * ey + ez * ez) > Math.max(SNAP_BLOCKS, SNAP_STEPS * prevStep)) {
+            // teleport (or the first real step of a very fast round): jump there, keep the old travel
+            sx = x; sy = y; sz = z; lx = x; ly = y; lz = z; ox = oy = oz = 0; at = now; shownAt = now; updates++;
+            return;
+        }
+        if (dt > BURST || updates < 2) {
+            period += (Math.max(PERIOD_MIN, Math.min(PERIOD_MAX, dt)) - period) * .3;
+            vx = jx; vy = jy; vz = jz;
+        } else {
+            vx += jx; vy += jy; vz += jz;
+        }
+        sx = x; sy = y; sz = z; at = now; updates++;
+        ox = ex; oy = ey; oz = ez;
+        shownAt = now;
+    }
+
+    /** Current travel in blocks per second (zero until two updates arrived). */
+    public void rate(double[] out) {
+        double k = updates > 1 ? 1e9 / period : 0;
+        out[0] = vx * k; out[1] = vy * k; out[2] = vz * k;
+    }
+
+    /** Position to draw at time now (nanoTime). Never steps backwards along the flight direction. */
+    public void display(long now, double[] out) {
+        double lead = updates > 1 ? Math.max(0, Math.min(LEAD_MAX, (now - at) / period)) : 0;
+        double fade = Math.exp(-Math.max(0, now - shownAt) / 1e9 / TAU);
+        ox *= fade; oy *= fade; oz *= fade;
+        shownAt = now;
+        double px = sx + vx * lead + ox, py = sy + vy * lead + oy, pz = sz + vz * lead + oz;
+        double v = Math.sqrt(vx * vx + vy * vy + vz * vz);
+        if (v > 1e-6) {
+            // An overshoot is absorbed by holding still along the track, not by flying back (the twitch users see).
+            double dx = px - lx, dy = py - ly, dz = pz - lz, along = (dx * vx + dy * vy + dz * vz) / v;
+            if (along < 0) { px -= along * vx / v; py -= along * vy / v; pz -= along * vz / v; }
+        }
+        lx = px; ly = py; lz = pz;
+        out[0] = px; out[1] = py; out[2] = pz;
+    }
+}
