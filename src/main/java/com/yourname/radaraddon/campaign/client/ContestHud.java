@@ -41,7 +41,7 @@ import static com.yourname.radaraddon.campaign.client.ThreatIcons.seg;
  * Strike cut-in "敌方空中打击群出动" (second wave, user 10-23): a taller band high above a cloud sea with sun glare. Far
  *    up, a bomber stream of three vics (nine, spread wide) crawls left to right drawing long fading contrails; far below
  *    them on the cloud tops a fighter two-ship on afterburner rips past the lens the same way, wingman stepped up and
- *    back; the altitude gap is the point. The scene shakes as they cross (the text stays still); near wisps in front.
+ *    back, the leader flying a barrel roll as it passes; the altitude gap is the point. The scene shakes as they cross (the text stays still); near wisps in front.
  * Animation only for now: the contest server logic feeds it through the static calls below; /contesthud demo plays a script.
  * Every look-and-feel constant is in the block right below, for tuning.
  */
@@ -81,6 +81,11 @@ public final class ContestHud {
             "M-22 -2.4 L-28 -12 L-23.5 -12 L-14 -2.8 Z", "M-26 1 L-31 3 L-22 2.2 Z", "M-14 1.4 L6 1.6 L-4 4.2 L-16 3.4 Z",
             "M-28 -1.6 L-31 -1.2 L-31 1.4 L-28 1.8 Z"};
     static final String SIDE_CANOPY = "M12 -5.6 C14 -8.2 19 -8.4 22 -3.6 Z";
+    /** The same fighter from above, for rolls: round fuselage (keeps its width), wings + tailplanes (span ±21), canopy. */
+    static final String PLAN_BODY = "M38 0 L30 -2 L12 -2.8 L-28 -2.6 L-31 -1.8 L-31 1.8 L-28 2.6 L12 2.8 L30 2 Z";
+    static final String[] PLAN_WINGS = {"M12 -2.6 L-10 -21 L-17 -21 L-13 -2.6 Z", "M12 2.6 L-10 21 L-17 21 L-13 2.6 Z",
+            "M-19 -2.4 L-26 -10 L-30 -10 L-29 -2.4 Z", "M-19 2.4 L-26 10 L-30 10 L-29 2.4 Z"};
+    static final String PLAN_CANOPY = "M11 0 C13 -2.2 20 -2.2 23 0 C20 2.2 13 2.2 11 0 Z";
     static final String[] SIDE_BMR = {
             "M-30 -1.5 C-30 -3 -26 -3.6 -20 -3.6 L26 -3.6 C31 -3.6 34 -2 34 0 C34 1.6 31 2.4 26 2.4 L-26 2.4 C-29 2.4 -30 1 -30 -1.5 Z",
             "M-26 -3.4 L-33 -14 L-28 -14 L-17 -3.6 Z", "M-6 0 L8 0 L3 2.4 L-10 2.4 Z", "M-6 2.4 L2 2.4 L2 4.2 L-6 4.2 Z", "M6 2.4 L13 2.4 L13 4 L6 4 Z"};
@@ -462,8 +467,10 @@ public final class ContestHud {
         }
         // fighter two-ship low on the cloud tops, same heading: wingman stepped up and back (further, so smaller and slower)
         double climb = 6 * ease(seg(t, 1.2, 2.6));
-        jet(c, cx - 990 + 480 * t + pan, y + 68 - climb, 1.6, t);
-        jet(c, cx - 900 + 520 * t + pan, y + 80 - climb, 2.1, t + .3);
+        jet(c, cx - 990 + 480 * t + pan, y + 68 - climb, 1.6, t, 0);
+        // leader: a barrel roll as it passes, corkscrewing up and round (towards the lens at the bottom of the loop)
+        double phi = 2 * Math.PI * ease(seg(t, 1.1, 2.4)), br = 1 + .08 * (1 - Math.cos(phi));
+        jet(c, cx - 900 + 520 * t + pan, y + 80 - climb - 9 * Math.sin(phi), 2.1 * br, t + .3, phi);
         for (int k = 0; k < 3; k++) puff(c, cx - 260 + k * 230 - 160 * t + pan * 1.6, y + bh * (.3 + .28 * k), 22, 0xE8EEF5, .18f, k + 20);   // wisps in front
         c.pop();
         c.end();
@@ -471,19 +478,42 @@ public final class ContestHud {
         return (int) Math.ceil(y + bh);
     }
 
-    /** One fighter in side view, nose +x and slightly up, afterburner flicker, sky-lit rim. */
-    private static void jet(ThreatCanvas c, double x, double y, double s, double t) {
-        double fl = 8 + 4 * Math.abs(Math.sin(t * 43));
+    /**
+     * One fighter, nose +x and slightly up, afterburner flicker, sky-lit rim. phi rolls it about its own axis: the side
+     * profile projects with cos, the wings with sin (planform shows mid-roll), the round fuselage keeps its width.
+     */
+    private static void jet(ThreatCanvas c, double x, double y, double s, double t, double phi) {
+        double fl = 8 + 4 * Math.abs(Math.sin(t * 43)), cs = Math.cos(phi), sn = Math.sin(phi);
         c.push();
         c.translate(x, y); c.rotate(-3); c.scale(s);
         c.fill(new double[]{-31, -1.2, -31 - fl, 0, -31, 1.4}, 0xFFB15C, .9f);
         c.fill(new double[]{-31, -.6, -31 - fl * .55, 0, -31, .8}, 0xFFF1C4, 1f);
         c.push(); c.translate(0, -.7);
-        for (String d : SIDE_JET) for (double[] part : ThreatPath.of(d).parts) c.fill(part, 0xE9F1FF, .55f);
+        jetShape(c, cs, sn, 0xE9F1FF, .55f);   // sky-lit rim
         c.pop();
-        for (String d : SIDE_JET) for (double[] part : ThreatPath.of(d).parts) c.fill(part, 0x0B0F15, 1f);
-        for (double[] part : ThreatPath.of(SIDE_CANOPY).parts) c.fill(part, 0x2B3A4C, 1f);
+        jetShape(c, cs, sn, 0x0B0F15, 1f);
+        if (Math.abs(cs) > .02) {
+            c.push(); c.scale(1, cs);
+            for (double[] part : ThreatPath.of(SIDE_CANOPY).parts) c.fill(part, 0x2B3A4C, 1f);
+            c.pop();
+        }
+        if (sn > .02) for (double[] part : ThreatPath.of(PLAN_CANOPY).parts) c.fill(part, 0x2B3A4C, (float) Math.min(1, sn * 1.4));   // top turned to the lens
         c.pop();
+    }
+
+    private static void jetShape(ThreatCanvas c, double cs, double sn, int col, float al) {
+        for (double[] part : ThreatPath.of(SIDE_JET[4]).parts) c.fill(part, col, al);
+        if (Math.abs(sn) > .02) {
+            for (double[] part : ThreatPath.of(PLAN_BODY).parts) c.fill(part, col, al);
+            c.push(); c.scale(1, sn);
+            for (String d : PLAN_WINGS) for (double[] part : ThreatPath.of(d).parts) c.fill(part, col, al);
+            c.pop();
+        }
+        if (Math.abs(cs) > .02) {
+            c.push(); c.scale(1, cs);
+            for (int i = 0; i < 4; i++) for (double[] part : ThreatPath.of(SIDE_JET[i]).parts) c.fill(part, col, al);
+            c.pop();
+        }
     }
 
     /** Sky gradient across the cut-in band, fading at both ends. */

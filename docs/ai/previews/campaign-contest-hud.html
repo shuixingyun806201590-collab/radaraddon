@@ -82,7 +82,7 @@ td:first-child { font-family: var(--font-mono); color: var(--gold); white-space:
         <tr><td>H3</td><td>右上名单：AIR / BMR 两组，每组标题带数量，行内是细线剪影 + 代号 + 状态（ACTIVE 带小方块 / REARM 倒计时 + 琥珀进度细线 / STANDBY）。新栏位：一道琥珀线从右扫入，再闪亮整行。10 秒没变化收成一行"AIR 2/3  BMR 1/1"。</td></tr>
         <tr><td>压迫感</td><td>参考正当防卫 3 的通缉升级：升波时屏幕四周红光脉冲两下，波次条一抖，新格以红色扫入并闪烁，屏幕上方砸出"THREAT LEVEL n / 局势烈度升级 · n 星"（下面一排红星）（放大压下、硬闪、停 2 秒），三声低沉警报。等级越高颜色越重：1–2 白，3–4 琥珀，5 红；4 级起边缘红色心跳一直在。</td></tr>
         <tr><td>前线</td><td>"敌方前线部队开始行动"：屏幕上方偏中一条宽银幕横条从中间张开，里面是暗红黄昏天空和远山，宣告来袭，不是空战：横条里暗红黄昏天空和两层远山，三架侧面直升机远小慢、近大快地从左向右飞过，各自轻轻起伏、点头，最近一架几乎贴着镜头掠过（2.8 倍、下半截出画）、微微侧倾，掠过时横条里的画面跟着抖（文字不抖），中间一架缓缓爬升；镜头缓慢推进 + 平移 + 手持感轻晃；机身有落日橙色轮廓光，横条带细扫描线；文字一开始就解码出现；约 4.6 秒合上。</td></tr>
-        <tr><td>打击群</td><td>第二波（烈度 2）"敌方空中打击群出动"：横条加高，冷色高空、太阳眩光、云海；高处远处三个三机楔队共 9 架轰炸机散开、拖长凝结尾迹缓缓飞过；低处贴着云顶一组战斗机双机（长机近、僚机上后方）开加力与轰炸机同向从左往右掠过镜头，两者高低差明显；掠过时横条内画面震动（文字不动）；近处薄云飘过；约 4.8 秒合上</td></tr>
+        <tr><td>打击群</td><td>第二波（烈度 2）"敌方空中打击群出动"：横条加高，冷色高空、太阳眩光、云海；高处远处三个三机楔队共 9 架轰炸机散开、拖长凝结尾迹缓缓飞过；低处贴着云顶一组战斗机双机（长机近、僚机上后方）开加力与轰炸机同向从左往右掠过镜头，长机掠过时做一圈滚筒机动（中途露出机背座舱和机腹），两者高低差明显；掠过时横条内画面震动（文字不动）；近处薄云飘过；约 4.8 秒合上</td></tr>
         <tr><td>H4</td><td>边缘标记：折角箭头指向来袭方向，细线剪影机头朝你，角框从大到小锁定；代号 ×数量解码出现，下面距离（KM）和中文机种。战斗机、直升机白色；轰炸机编队红色双箭头、每秒硬闪两次；运输直升机黄色菱形标记并带提示音。</td></tr>
       </table>
     </div>
@@ -287,6 +287,10 @@ function drawFront() {
 const SIDE_JET = ['M-28 0 L-24 -2.2 L-6 -3 L4 -3.2 L12 -5.6 L18 -5.8 L22 -3.6 L34 -1.2 L38 0 L34 1 L10 2.2 L-24 2.4 Z',
   'M-22 -2.4 L-28 -12 L-23.5 -12 L-14 -2.8 Z', 'M-26 1 L-31 3 L-22 2.2 Z', 'M-14 1.4 L6 1.6 L-4 4.2 L-16 3.4 Z', 'M-28 -1.6 L-31 -1.2 L-31 1.4 L-28 1.8 Z'];
 const SIDE_CANOPY = 'M12 -5.6 C14 -8.2 19 -8.4 22 -3.6 Z';
+/* the same fighter from above, for rolls: round fuselage (keeps its width), wings + tailplanes (span ±21), canopy */
+const PLAN_BODY = 'M38 0 L30 -2 L12 -2.8 L-28 -2.6 L-31 -1.8 L-31 1.8 L-28 2.6 L12 2.8 L30 2 Z';
+const PLAN_WINGS = ['M12 -2.6 L-10 -21 L-17 -21 L-13 -2.6 Z', 'M12 2.6 L-10 21 L-17 21 L-13 2.6 Z', 'M-19 -2.4 L-26 -10 L-30 -10 L-29 -2.4 Z', 'M-19 2.4 L-26 10 L-30 10 L-29 2.4 Z'];
+const PLAN_CANOPY = 'M11 0 C13 -2.2 20 -2.2 23 0 C20 2.2 13 2.2 11 0 Z';
 const SIDE_BMR = ['M-30 -1.5 C-30 -3 -26 -3.6 -20 -3.6 L26 -3.6 C31 -3.6 34 -2 34 0 C34 1.6 31 2.4 26 2.4 L-26 2.4 C-29 2.4 -30 1 -30 -1.5 Z',
   'M-26 -3.4 L-33 -14 L-28 -14 L-17 -3.6 Z', 'M-6 0 L8 0 L3 2.4 L-10 2.4 Z', 'M-6 2.4 L2 2.4 L2 4.2 L-6 4.2 Z', 'M6 2.4 L13 2.4 L13 4 L6 4 Z'];
 /** A cloud puff: a cluster of soft discs. */
@@ -336,7 +340,9 @@ function drawStrike() {
   // fighter two-ship, low on the cloud tops, same heading: wingman stepped up and back (further, so smaller and slower)
   const climb = 6 * ease(seg(t, 1.2, 2.6));
   jet(cx - 990 + 480 * t + pan, y + 68 - climb, 1.6, t);
-  jet(cx - 900 + 520 * t + pan, y + 80 - climb, 2.1, t + .3);
+  // leader: a barrel roll as it passes, corkscrewing up and round (towards the lens at the bottom of the loop)
+  const phi = 2 * Math.PI * ease(seg(t, 1.1, 2.4)), br = 1 + .08 * (1 - Math.cos(phi));
+  jet(cx - 900 + 520 * t + pan, y + 80 - climb - 9 * Math.sin(phi), 2.1 * br, t + .3, phi);
   // near wisps drifting past the lens
   for (let k = 0; k < 3; k++) puffCloud(cx - 260 + k * 230 - 160 * t + pan * 1.6, y + bh * (.3 + .28 * k), 22, '#e8eef5', .18, k + 20);
   pop();
@@ -350,14 +356,22 @@ function drawStrike() {
   line(cx - 92, y + 27, cx - 72, y + 27, .8, open, HOS); line(cx + 72, y + 27, cx + 92, y + 27, .8, open, HOS);
   K.alpha = 1;
 }
-/* one fighter, nose +x, slight nose-up, afterburner flicker, sky-lit rim */
-function jet(x, y, fs, t) {
-  const al = K.alpha;
+/* one fighter, nose +x, slight nose-up, afterburner flicker, sky-lit rim. phi rolls it about its own axis: the fin and side
+   profile projects with cos, the wings with sin (planform shows mid-roll), the round fuselage keeps its width. */
+function jet(x, y, fs, t, phi = 0) {
+  const al = K.alpha, cs = Math.cos(phi), sn = Math.sin(phi);
   push(); ctx.translate(x, y); ctx.rotate(-3 * Math.PI / 180); ctx.scale(fs, fs);
   const fl = 8 + 4 * Math.abs(Math.sin(t * 43));
   fill(poly([-31, -1.2, -31 - fl, 0, -31, 1.4]), '#ffb15c', .9 * al); fill(poly([-31, -.6, -31 - fl * .55, 0, -31, .8]), '#fff1c4', al);
-  push(); ctx.translate(0, -.7); for (const d of SIDE_JET) fill(P(d), '#e9f1ff', .55 * al); pop();
-  for (const d of SIDE_JET) fill(P(d), '#0b0f15', al); fill(P(SIDE_CANOPY), '#2b3a4c', al);
+  const shape = (col, a) => {
+    fill(P(SIDE_JET[4]), col, a);
+    if (Math.abs(sn) > .02) { fill(P(PLAN_BODY), col, a); push(); ctx.scale(1, sn); for (const d of PLAN_WINGS) fill(P(d), col, a); pop(); }
+    if (Math.abs(cs) > .02) { push(); ctx.scale(1, cs); for (let i = 0; i < 4; i++) fill(P(SIDE_JET[i]), col, a); pop(); }
+  };
+  push(); ctx.translate(0, -.7); shape('#e9f1ff', .55 * al); pop();   // sky-lit rim
+  shape('#0b0f15', al);
+  if (Math.abs(cs) > .02) { push(); ctx.scale(1, cs); fill(P(SIDE_CANOPY), '#2b3a4c', al); pop(); }
+  if (sn > .02) fill(P(PLAN_CANOPY), '#2b3a4c', Math.min(1, sn * 1.4) * al);   // top turned to the lens
   pop();
 }
 

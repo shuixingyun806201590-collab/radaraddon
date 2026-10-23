@@ -51,6 +51,7 @@ beats = {
     "heat: THREAT LEVEL slam with stars, shake, klaxon": ['"THREAT LEVEL "', "1 + .7 * (1 - outCubic", "star(tx, y + 25", "jolts on a level up", "NOTE_BLOCK_BASS"],
     "frontline cut-in: calm fly-past at three depths, near one close, push-in, handheld drift, rim light": ['"敌方前线部队开始行动"', "FRONT_SKY", "{2.8, .8, 330, -760", "double bell = Math.exp", "1.12 - .12 * ease", "// handheld", "orange rim"],
     "strike cut-in: high far bomber stream of three vics with contrails, low fighter two-ship same heading, taller band, scene shakes": ['"敌方空中打击群出动"', "STRIKE_SKY", "STRIKE_H = 92", "VICS = {{0, 0}, {-78, 6}, {-156, 12}}", "contrails fading out behind", "jet(c, cx - 990 + 480 * t", "jet(c, cx - 900 + 520 * t", "(t - 1.85) / .5"],
+    "strike leader barrel-rolls: profile with cos, planform with sin, corkscrew offset": ["double phi = 2 * Math.PI * ease(seg(t, 1.1, 2.4))", "9 * Math.sin(phi)", "c.scale(1, cs)", "c.scale(1, sn)", "PLAN_WINGS", "PLAN_CANOPY"],
 }
 for name, needles in beats.items():
     check(all(n in hud for n in needles), name)
@@ -59,7 +60,7 @@ check('literal("contesthud")' in demo and 'literal("demo")' in demo and 'literal
 check(not re.search(r"ContestHud\.(AIR|BOMB|INCOMING)", demo), "demo drives only the public data calls")
 check("motion streaks" not in hud, "no streak bars trailing the near helicopter (user: '唐突')")
 check("double whip" not in hud and "rt < 0 || rt > 1.2" not in hud, "no whip-pan / rocket shots: an announcement, not a dogfight (user)")
-check("rollA = " not in hud and "-31 - fl" in hud and hud.count("c.scale(-1, 1)") == 0, "strike fighters fly the bombers' heading (user: '方向一样')")
+check("-31 - fl" in hud and hud.count("c.scale(-1, 1)") == 0, "strike fighters fly the bombers' heading (user: '方向一样')")
 check((ROOT / "docs/ai/previews/campaign-contest-hud.html").exists(), "preview page present")
 
 print("ALL PASS" if not FAILS else f"{len(FAILS)} FAILED")
