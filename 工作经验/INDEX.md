@@ -3,7 +3,7 @@
 历史≠已修；[模板](../docs/ai/templates/lesson.md)、[技术卡](tech/INDEX.md)。
 
 ## 高频定位
-- 战役身份/增援/出弹/TAOV回收 → [收据](lessons/campaign-identity.md)；岸舰/RWR → [链路](lessons/campaign-asm-chain.md)。
+- 战役身份/增援/回收 → [收据](lessons/campaign-identity.md)；岸舰/RWR → [链路](lessons/campaign-asm-chain.md)。
 - `阵面朝向 收放卡住 BB动画 倾斜拼接 紫黑缺材质` → [可动阵面](lessons/fixed-array-modeling.md)；游戏待验。
 - `ECS 天线 余迹` → [观测授权](lessons/ecs-observation-authority.md)。
 - `实物弹药 实扣伤害 断链补位 无挂架投弹 假发射 跨世界武备` → [R2武器事实](lessons/ds-weapon-facts.md)；生产替身回归通过，整层/游戏待验。
@@ -11,13 +11,13 @@
 - `模型透明/缺面 负缩放 悬盖 开翼 挂架 多方块 红石不发射 锁定坠地 垂发不转弯 翻转 黑影` → [模型渲染与占位](lessons/fleet-model-rendering.md)；替身过，游戏待验。
 - `半球坑 480 限额 船心补炸 穿甲方洞 核爆拉块 接触存档 INDEX guard` → [统一破坏边界](lessons/weapon-destruction.md)；C4返修替身过，游戏待验。
 - `光电卡手 假锁 解锁误发 无人机横滚 串弹` → [光电观测与发射边界](lessons/eo-observation-authority.md)；替身回归，实机待验。
-- `导弹过靶 增能 integrateAero AGM回追 /400 关车悬停` → [气动能量与过靶](lessons/missile-aero-energy.md)；实机未验。
+- `导弹过靶 AGM回追 关车悬停` → [气动能量](lessons/missile-aero-energy.md)。
 - `工坊 上传 下载串包 付费重放 dsDeploy 船坞坐标 假发射` → [部署与传输](lessons/ds-workbench-deployment.md)；已修生产接缝，V2缺口仍未放行。
 - `工坊 保存重试 CAS 旧草稿覆盖 hullHash 半资产` → [工坊保存事务](lessons/ds-workbench-transactions.md)；10-13故障注入已验，游戏未验。
 - `虚拟IR丢跟踪 模块点火延迟 无尾烟 反复装配 powered` → [实体早退适配审查](lessons/munition-adapter-audit.md)；替身已验，实机待验。
 - `失锁旧方向 哑弹继续飞 动态配置 穿透重复 船几何` → [寻的与接触事件](lessons/munition-guidance-contact.md)；核心替身已验，实机待验。
 - `KH38 巡航弹 穿船 碰炸不炸 AABB穿越` → [船体接触引信](lessons/hull-contact-fuze.md)；契约过，实机待验。
-- `spark CC广播 toDenseVoxelUpdate` → [服务端性能](lessons/server-perf-patches.md)；`vsphys 重启掉静态船` → [vsphys](lessons/vsphys-static-ownership.md)；`静态壳 传送朝向` → [静态壳](lessons/campaign-shell.md)。实机待验。
+- `spark CC广播` → [服务端性能](lessons/server-perf-patches.md)；`vsphys 重启掉静态船` → [vsphys](lessons/vsphys-static-ownership.md)；`静态壳 传送朝向` → [静态壳](lessons/campaign-shell.md)；`Create 幽灵转速` → [传动](lessons/create-kinetics-guard.md)。实机待验。
 - `滑翔定速 舵角存档 预测过期 未知高度 封存测试` → [控制与预测边界](lessons/munition-control-prediction.md)；G2核心/替身已验，滑翔弹实机未验。
 - `逻辑弹 重复UUID 存档复活 代次 区块就绪 弹轴` → [逻辑弹药边界](lessons/munition-runtime.md)；10-12替身回归，游戏待验。
 - `EVENT 169 租约全表扫描 等待永不过期 owns kind3` → [EVENT一票与等待过期](lessons/munition-event-leases.md)；替身已验，G1/G2 运行待验。

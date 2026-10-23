@@ -35,20 +35,23 @@ import java.util.Set;
  */
 public final class CreateKineticRedeploy {
 
-	private static final ThreadLocal<Boolean> SCHEMATIC_PASTE = ThreadLocal.withInitial(() -> Boolean.FALSE);
+	/** Paste depth: a deploy that calls another deploy must not end the outer paste early (its remaining blocks would
+	 *  keep their saved Network.Id and join the old network: the "void stress" this class exists for). */
+	private static final ThreadLocal<int[]> SCHEMATIC_PASTE = ThreadLocal.withInitial(() -> new int[1]);
 
 	private CreateKineticRedeploy() {}
 
 	public static void beginSchematicPaste() {
-		SCHEMATIC_PASTE.set(Boolean.TRUE);
+		SCHEMATIC_PASTE.get()[0]++;
 	}
 
 	public static void endSchematicPaste() {
-		SCHEMATIC_PASTE.set(Boolean.FALSE);
+		int[] d = SCHEMATIC_PASTE.get();
+		if (--d[0] <= 0) SCHEMATIC_PASTE.remove();
 	}
 
 	public static boolean isSchematicPaste() {
-		return Boolean.TRUE.equals(SCHEMATIC_PASTE.get());
+		return SCHEMATIC_PASTE.get()[0] > 0;
 	}
 
 	public static void sanitizeNbt(CompoundTag tag) {
