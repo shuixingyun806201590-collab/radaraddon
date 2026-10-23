@@ -50,6 +50,8 @@ public final class CampaignFront {
     static int group(CampaignSite s){return -(1000+s.id);}
     /** 据点派出的栏位机/运输机/护航（group ≤ -1000）。 */
     public static boolean siegeUnit(CampaignUnit u){return u.group<=-1000;}
+    /** 据点自己的栏位/运输机/编队：不占战役 fighter_cap/bomber_cap 实体名额（CampaignBodies.schedule）。 */
+    public static boolean capExempt(CampaignSavedData d,CampaignUnit u){return siegeUnit(u)||formationSite(d,u)!=null;}
 
     /** 节点刚被摧毁（发射架与雷达都没了）：PAC/岸舰节点变成据点；已有争夺时排队，不挖洞。 */
     public static void contest(ServerLevel l,CampaignSavedData d,CampaignNode n){

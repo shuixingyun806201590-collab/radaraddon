@@ -150,12 +150,14 @@ public final class CampaignBodies {
         // (patrol/return), else waits virtual on the standoff ring.
         String capWhy="";
         for(CampaignKind k:new CampaignKind[]{CampaignKind.FIGHTER,CampaignKind.BOMBER}){
-            int cap=CampaignRuntime.cap(d,k),real=(int)d.units.values().stream().filter(u->u.alive()&&CampaignRuntime.slot(u.kind)==k&&!u.representation.equals("VIRTUAL")).count();
-            if(real<cap||candidates.stream().noneMatch(u->CampaignRuntime.slot(u.kind)==k))continue;
-            CampaignUnit idle=d.units.values().stream().filter(x->x.alive()&&CampaignRuntime.slot(x.kind)==k&&x.live()&&!CampaignRuntime.committed(x)&&d.clock-x.lastHit>=QUIET_TICKS)
+            // Stronghold aircraft (CampaignFront: slot units, transport, formation) fly under the stronghold's own slots, outside these caps:
+            // counted here, the ch53 transport (task SUPPLY, not "committed") was the idle unit torn down for every incoming fighter (log 10-23).
+            int cap=CampaignRuntime.cap(d,k),real=(int)d.units.values().stream().filter(u->u.alive()&&CampaignRuntime.slot(u.kind)==k&&!u.representation.equals("VIRTUAL")&&!CampaignFront.capExempt(d,u)).count();
+            if(real<cap||candidates.stream().noneMatch(u->CampaignRuntime.slot(u.kind)==k&&!CampaignFront.capExempt(d,u)))continue;
+            CampaignUnit idle=d.units.values().stream().filter(x->x.alive()&&CampaignRuntime.slot(x.kind)==k&&x.live()&&!CampaignRuntime.committed(x)&&!CampaignFront.capExempt(d,x)&&d.clock-x.lastHit>=QUIET_TICKS)
                 .max(Comparator.comparingDouble(x->CampaignRuntime.near(l,x.pos))).orElse(null);
             if(idle!=null&&virtualize(l,d,idle)){real--;live--;}
-            if(real>=cap){candidates.removeIf(u->CampaignRuntime.slot(u.kind)==k);capWhy=(k==CampaignKind.FIGHTER?"战斗机/直升机":"轰炸机")+"同场上限 "+real+"/"+cap;}
+            if(real>=cap){candidates.removeIf(u->CampaignRuntime.slot(u.kind)==k&&!CampaignFront.capExempt(d,u));capWhy=(k==CampaignKind.FIGHTER?"战斗机/直升机":"轰炸机")+"同场上限 "+real+"/"+cap;}
         }
         // Spawn order: priority (attacking bombers, raids), then the unit nearest to a player. A unit that fails backs off on its own,
         // so one hull that can never spawn (blocked volume, missing blueprint) no longer takes the single spawn slot forever.
@@ -164,7 +166,9 @@ public final class CampaignBodies {
         // Slots full but a unit waits near a player: free the slot of the live unit farthest from every player (beyond `materialize`),
         // instead of waiting out its virtualize delay (units flying home or left behind used to hold all slots).
         if(!candidates.isEmpty()&&live>=d.config.get("live_limit")){
-            CampaignUnit far=d.units.values().stream().filter(x->x.alive()&&x.kind.mobile()&&x.live()&&!x.shell&&d.clock-x.lastHit>=QUIET_TICKS&&CampaignRuntime.near(l,x.pos)>d.config.get("materialize"))
+            // A waiting stronghold transport may take the slot of any quiet live unit (it must be real to be shot down); never evict the transport itself.
+            boolean transportWaits=candidates.stream().anyMatch(u->u.task.equals("SUPPLY"));
+            CampaignUnit far=d.units.values().stream().filter(x->x.alive()&&x.kind.mobile()&&x.live()&&!x.shell&&!x.task.equals("SUPPLY")&&d.clock-x.lastHit>=QUIET_TICKS&&(transportWaits||CampaignRuntime.near(l,x.pos)>d.config.get("materialize")))
                 .max(Comparator.comparingDouble(x->CampaignRuntime.near(l,x.pos))).orElse(null);
             if(far!=null&&virtualize(l,d,far))live--;
         }

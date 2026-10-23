@@ -147,6 +147,10 @@ check("if(end){waveCleared(l,d,s);return false;}" in front, "shooting down the e
 check('u.task.equals("SUPPLY")||u.task.equals("EGRESS"))return;' in rt and "tickHoverYaw(l,ship,0)" in bodies, "transport never diverts; hovers over the site")
 check('u.task.equals("SUPPLY")||u.kind==CampaignKind.BOMBER' in bodies, "the transport gets a live slot first")
 check("CampaignFront.palletAt(l,p)" in rd("CampaignProtection.java"), "the pallet cannot be broken or blown up")
+# 10-23 in game: the ch53 was torn down as the "idle" fighter-cap unit and then flew virtually onto the player, never spawning.
+check("!CampaignFront.capExempt(d,u)).count()" in bodies and "&&!CampaignFront.capExempt(d,x)&&" in bodies, "stronghold aircraft sit outside fighter_cap/bomber_cap and are never the idle unit evicted")
+check('!x.task.equals("SUPPLY")' in bodies and "transportWaits" in bodies, "a waiting transport may take any quiet live slot; the transport is never evicted")
+check("double ring=SPAWN_MIN_AIR+300;" in rt and 'near(l,u.pos)>d.config.get("materialize")){u.vel=u.vel.scale(.85);return;}' in rt, "a virtual transport/formation holds outside the no-spawn ring until it becomes real")
 # 5. presence, side missions, failure, capture, rewards
 check("d.clock-s.emptySince>=CampaignSiege.graceTicks(s)" in front and 'fail(l,d,s,"节点内无人坚守")' in front, "the node must stay manned (60 s grace)")
 check("int want=2+r.nextInt(2);" in front and "boolean tor=k==0;" in front and "StrikeZoneOps.beginCampaignZone(l,id,p.x,p.z)" in front, "2-3 side strike zones, one with a Tor")

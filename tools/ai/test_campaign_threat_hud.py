@@ -228,9 +228,9 @@ def main():
     check("n.coastal()&&n.battleStart>=0&&d.clock>n.battleStart&&d.clock%(reload*2)==0" in rd("CampaignRuntime.java"), "coastal launchers reload during battle too")
     check("u.airFloor=top;" in rd("CampaignTerrain.java") and "probeBudget(now)" in rd("CampaignTerrain.java"), "virtual aircraft over unloaded chunks no longer wait forever for the height cache")
     check('Map.entry("fighter_cap",2d)' in rd("CampaignConfig.java") and 'Map.entry("bomber_cap",1d)' in rd("CampaignConfig.java") and "if(capped(u.kind)&&!committed(u)&&room(d,u.kind)<=0&&!takeSlot(d,u,p))return;" in rd("CampaignRuntime.java")
-          and "if(slot(lead)==CampaignKind.FIGHTER?fighters<=0:bombers<=0)return;" in rd("CampaignRuntime.java") and "if(real>=cap){candidates.removeIf(u->CampaignRuntime.slot(u.kind)==k);" in rd("CampaignBodies.java")
+          and "if(slot(lead)==CampaignKind.FIGHTER?fighters<=0:bombers<=0)return;" in rd("CampaignRuntime.java") and "if(real>=cap){candidates.removeIf(u->CampaignRuntime.slot(u.kind)==k&&!CampaignFront.capExempt(d,u));" in rd("CampaignBodies.java")
           and "Math.min(BOMBERS,CampaignRuntime.room(d,CampaignKind.BOMBER))" in rd("CampaignRaids.java") and "Math.min(ESCORTS,CampaignRuntime.room(d,CampaignKind.FIGHTER))" in rd("CampaignRaids.java"),
-          "at most fighter_cap (2) fighters and bomber_cap (1) bombers committed/real at once; reinforcements and raids only fill free slots")
+          "at most fighter_cap (2) fighters and bomber_cap (1) bombers committed/real at once (stronghold aircraft use their own slots); reinforcements and raids only fill free slots")
     check('if("spawn_chunk_not_ready".equals(u.diagnostic)){if(u.spawnHoldUntil<0)u.spawnHoldUntil=d.clock+SPAWN_HOLD;' in rd("CampaignBodies.java") and "if(d.clock<u.spawnHoldUntil)return;" in rd("CampaignRuntime.java"),
           "a far spawn waits in place for its chunk (lease renewed each retry) instead of backing off while flying into unloaded chunks")
     check("public boolean armed(){return ammo>0||kind==CampaignKind.FIGHTER||kind==CampaignKind.SHIP||kind==CampaignKind.HELI;}" in rd("CampaignUnit.java") and 'if(u.task.equals("ENGAGE")&&u.armed()&&d.clock-u.trackSeen<=80)return true;' in rd("CampaignBodies.java")

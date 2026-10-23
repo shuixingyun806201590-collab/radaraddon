@@ -430,7 +430,7 @@ public final class CampaignRuntime {
         if(u.task.equals("RETURN"))target=u.home;
         else if(u.task.equals("RAID"))target=u.lastKnown.add(0,u.kind==CampaignKind.BOMBER?160:220,0);
         else if(u.task.equals("RETAKE"))target=u.lastKnown.add(0,40,0);
-        else if(u.task.equals("SUPPLY")){if(CampaignFront.flat(u.pos,u.lastKnown)<40){u.vel=u.vel.scale(.85);return;}target=u.lastKnown.add(0,40,0);} // hover over the stronghold
+        else if(u.task.equals("SUPPLY")){if(CampaignFront.flat(u.pos,u.lastKnown)<40&&near(l,u.pos)>d.config.get("materialize")){u.vel=u.vel.scale(.85);return;}target=u.lastKnown.add(0,40,0);} // hover over the stronghold (nobody near: stays virtual)
         else if(u.task.equals("EGRESS"))target=new Vec3(u.lastKnown.x,u.pos.y,u.lastKnown.z);
         else if(u.hostile!=null)target=u.lastKnown.add(0,u.kind==CampaignKind.SHIP?0:u.kind==CampaignKind.HELI?30:45,0);
         else if((waypoint=CampaignPatrol.point(d,u))!=null)target=waypoint;
@@ -449,6 +449,13 @@ public final class CampaignRuntime {
                     if(bd>standoff){ox=bx/bd;oz=bz/bd;}else{ox=hd<1?1:hx/hd;oz=hd<1?0:hz/hd;}
                     double abreast=(Math.floorMod(u.contact,5)-2)*HOLD_SPREAD;
                     target=new Vec3(pp.x+ox*standoff-oz*abreast,target.y,pp.z+oz*standoff+ox*abreast);}}
+        }
+        // A virtual stronghold transport / formation bomber must become a real hull to be shot down, and nothing materializes within SPAWN_MIN_AIR
+        // of a player: it holds outside that ring until it spawns (10-23: the ch53 flew virtually onto the player at the site and never became real).
+        if((u.task.equals("SUPPLY")||u.task.equals("RAID")&&CampaignFront.formationSite(d,u)!=null)&&u.spawnFails<3){
+            ServerPlayer close=null;double best=Double.MAX_VALUE;for(ServerPlayer p:l.players()){if(p.isSpectator())continue;double hd=CampaignFront.flat(u.pos,CampaignIntel.playerPos(p));if(hd<best){best=hd;close=p;}}
+            double ring=SPAWN_MIN_AIR+300;
+            if(close!=null&&best<ring+100){Vec3 pp=CampaignIntel.playerPos(close);Vec3 out=best<1?new Vec3(1,0,0):new Vec3(u.pos.x-pp.x,0,u.pos.z-pp.z).normalize();target=new Vec3(pp.x+out.x*(ring+150),target.y,pp.z+out.z*(ring+150));}
         }
         if(u.lastThreat+80>d.clock){double a=(u.id.getLeastSignificantBits()&1)==0?1:-1;Vec3 lateral=new Vec3(-u.vel.z,0,u.vel.x).normalize().scale(a*600);target=u.pos.add(lateral).add(0,u.kind==CampaignKind.SHIP?0:100*u.skill,0);}
         Vec3 desired=target.subtract(u.pos).normalize().scale(u.kind.speed),change=desired.subtract(u.vel);double limit=(u.kind==CampaignKind.SHIP?2:8+u.skill*10)/20;
