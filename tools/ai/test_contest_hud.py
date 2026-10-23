@@ -52,12 +52,13 @@ beats = {
     "frontline cut-in: calm fly-past at three depths, near one close, push-in, handheld drift, rim light": ['"敌方前线部队开始行动"', "FRONT_SKY", "{2.8, .8, 330, -760", "double bell = Math.exp", "1.12 - .12 * ease", "// handheld", "orange rim"],
     "strike cut-in: high far bomber stream of three vics in true perspective (converging contrails, sheared planform), low fighter two-ship same heading, taller band, scene shakes": ['"敌方空中打击群出动"', "STRIKE_SKY", "STRIKE_H = 92", "BMR_ENGINES", "VICS = {{-150, 50, 650}, {-10, 59, 1100}, {115, 42, 1700}}", "c.transform(ax, ay, lx, ly)", "c.transform(ax, ay, 0, upy)", "BF * ey / z0", "contrails first, under every bomber", "wx = cx - 760 + 330 * t", "lx = cx - 900 + 460 * t", "(t - 2.58) / .35"],
     "raid cut-in: bombers head-on from the horizon, bombs fall ahead so the carpet walks towards the lens, flak, shake grows with nearer blasts": ['"敌方轰炸机群临空"', "RAID_SKY", "FRONT_BMR", "zl < 170 || tr > t", "amp += 200 / zl", "// fireball: a cluster of lobes", "// flak:", "the lead roaring overhead", "c.transform(0, ay, lx, 0)"],
+    "AGM cut-in: heli rack arms seeker by seeker with brackets, hard cut, bomber AGM arms, drops, fires and leaves, scene kicks": ['"敌方换装空地导弹"', "ARM_SKY", "HELI_CLOSE", "double mx = 5.4 + k * 2.4 - r * .4", "at = .9 + i * .15", "// the hard cut", "ARM_DROP", "// smoke trail left in the air", "\\u00d76", "\\u00d72", "LAUNCH"],
     "strike wingman barrel-rolls round the flight line (moves, not on the spot): profile with cos, planform with sin": ["double phi = 2 * Math.PI * ease(seg(t, 1.1, 3.3))", "k = 1 / (1 + .5 * Math.sin(phi))", "cx + (wx - cx) * k, mid + (wy - mid) * k", "9 * (1 - Math.cos(phi))", "jet(c, lx, ly, 2.1, t + .3, 0)", "c.scale(1, cs)", "c.scale(1, sn)", "PLAN_WINGS", "PLAN_CANOPY"],
 }
 for name, needles in beats.items():
     check(all(n in hud for n in needles), name)
 
-check("ContestHud.raid()" in demo and "STRIKE_LEN && now - raidAt > RAID_LEN" in hud and "raidCut(g, font, now, w, minPx)" in hud, "raid cut-in played in the demo after wave 3 and kept alive while shown")
+check("ContestHud.arm()" in demo and "now - armAt > ARM_LEN" in hud and "armCut(g, font, now, w, minPx)" in hud and "raidCut(g, font, now, w, minPx)" in hud, "AGM cut-in played in the demo after wave 3 (raid kept as a spare), both kept alive while shown")
 check('literal("contesthud")' in demo and 'literal("demo")' in demo and 'literal("stop")' in demo, "/contesthud demo | stop")
 check(not re.search(r"ContestHud\.(AIR|BOMB|INCOMING)", demo), "demo drives only the public data calls")
 check("motion streaks" not in hud, "no streak bars trailing the near helicopter (user: '唐突')")

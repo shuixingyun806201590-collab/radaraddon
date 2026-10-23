@@ -59,6 +59,7 @@ td:first-child { font-family: var(--font-mono); color: var(--gold); white-space:
       <button id="slot">栏位 +1</button>
       <button id="front">前线部队行动</button>
       <button id="strike">空中打击群出动</button>
+      <button id="arm">换装空地导弹</button>
       <button id="raid">轰炸机群临空</button>
     </div>
     <div class="group"><span>来袭</span>
@@ -84,7 +85,8 @@ td:first-child { font-family: var(--font-mono); color: var(--gold); white-space:
         <tr><td>压迫感</td><td>参考正当防卫 3 的通缉升级：升波时屏幕四周红光脉冲两下，波次条一抖，新格以红色扫入并闪烁，屏幕上方砸出"THREAT LEVEL n / 局势烈度升级 · n 星"（下面一排红星）（放大压下、硬闪、停 2 秒），三声低沉警报。等级越高颜色越重：1–2 白，3–4 琥珀，5 红；4 级起边缘红色心跳一直在。</td></tr>
         <tr><td>前线</td><td>"敌方前线部队开始行动"：屏幕上方偏中一条宽银幕横条从中间张开，里面是暗红黄昏天空和远山，宣告来袭，不是空战：横条里暗红黄昏天空和两层远山，三架侧面直升机远小慢、近大快地从左向右飞过，各自轻轻起伏、点头，最近一架几乎贴着镜头掠过（2.8 倍、下半截出画）、微微侧倾，掠过时横条里的画面跟着抖（文字不抖），中间一架缓缓爬升；镜头缓慢推进 + 平移 + 手持感轻晃；机身有落日橙色轮廓光，横条带细扫描线；文字一开始就解码出现；约 4.6 秒合上。</td></tr>
         <tr><td>打击群</td><td>第二波（烈度 2）"敌方空中打击群出动"：横条加高，冷色高空、太阳眩光、云海；高处 9 架轰炸机（三个楔队）按真透视分在近、中、远三处（近队大在左、中队居中、远队小在右贴近地平线），从下方能看到后掠翼和四个发动机吊舱，每架四条尾迹向远处汇聚，远机带雾色；低处贴着云顶一组战斗机双机与轰炸机同向从左往右：僚机落后约一个机身、在后上方，绕飞行轴做一圈滚筒（先爬升翻过顶、露机背，再朝镜头甩近到被横条裁掉一部分、露机腹，带着滚转直接冲出画面）；掠过时横条内画面震动（文字不动）；近处薄云飘过；约 4.8 秒合上</td></tr>
-        <tr><td>临空</td><td>第三波（烈度 3）"敌方轰炸机群临空"：一个连续的地面机位，黄昏、灰红烟云天空、地平线上一排城镇剪影；三机轰炸机编队从地平线正对镜头飞来（真透视，起初很小，最后一秒猛冲），炸弹落在它们前方，所以地毯式爆炸由远及近朝镜头推进——远处小、近处大，每一发有闪光、火球、贴地尘环和留下的烟柱；天上高炮炸开黑烟；爆炸越近横条晃得越厉害，近弹时画面一白；高潮时长机从头顶压过，机腹占满横条从上边冲出；约 5.2 秒合上</td></tr>
+        <tr><td>换装</td><td>第三波（烈度 3）"敌方换装空地导弹"：装备升级、冲突升级。两拍：① 贴着武装直升机短翼的跟拍，地面和薄云往后飞、旋翼阴影一闪一闪，翼下 2×3 空地导弹挂架的导引头逐个变红、锁定角框收拢，旁边读数"AGM ×6 / ARMED"；② 硬切（白帧 + 撕裂扫描线）到轰炸机翼下，一枚大型空地导弹在挂架上解锁"AGM ×2 / ARMED"，脱钩下坠、发动机点火拖着烟迹加速冲出画面（"LAUNCH"），点火时画面一震；约 5.2 秒合上</td></tr>
+        <tr><td>临空</td><td>（备用，暂不在演示里）第三波（烈度 3）"敌方轰炸机群临空"：一个连续的地面机位，黄昏、灰红烟云天空、地平线上一排城镇剪影；三机轰炸机编队从地平线正对镜头飞来（真透视，起初很小，最后一秒猛冲），炸弹落在它们前方，所以地毯式爆炸由远及近朝镜头推进——远处小、近处大，每一发有闪光、火球、贴地尘环和留下的烟柱；天上高炮炸开黑烟；爆炸越近横条晃得越厉害，近弹时画面一白；高潮时长机从头顶压过，机腹占满横条从上边冲出；约 5.2 秒合上</td></tr>
         <tr><td>H4</td><td>边缘标记：折角箭头指向来袭方向，细线剪影机头朝你，角框从大到小锁定；代号 ×数量解码出现，下面距离（KM）和中文机种。战斗机、直升机白色；轰炸机编队红色双箭头、每秒硬闪两次；运输直升机黄色菱形标记并带提示音。</td></tr>
       </table>
     </div>
@@ -100,7 +102,7 @@ td:first-child { font-family: var(--font-mono); color: var(--gold); white-space:
         <tr><td>15</td><td>本波延长 +5:00</td></tr>
         <tr><td>18</td><td>运输直升机从左后方来袭（提示音）</td></tr>
         <tr><td>21 / 23.5</td><td>一架战斗机被击落，空位开始冷却；升到第 3 波</td></tr>
-        <tr><td>26</td><td>敌方轰炸机群临空（地毯式轰炸）</td></tr>
+        <tr><td>26</td><td>敌方换装空地导弹（第 3 波：直升机、轰炸机挂 AGM）</td></tr>
         <tr><td>31.5 / 34</td><td>升到第 4 波（4 级起屏幕边缘红色心跳常驻）；争夺结束</td></tr>
       </table>
     </div>
@@ -496,6 +498,125 @@ function drawRaid() {
   line(cx - 92, y + 27, cx - 72, y + 27, .8, open, HOS); line(cx + 72, y + 27, cx + 92, y + 27, .8, open, HOS);
   K.alpha = 1;
 }
+/* "敌方换装空地导弹" (third wave, user: helicopters and bombers now carry AGMs - an equipment upgrade, the conflict
+   escalating): two beats in the same band. 1) a close tracking shot along an attack helicopter's stub wing, ground and
+   wisps streaming past, rotor shadow flicking over: under the wing a six-round AGM rack, the seekers arm one by one with
+   lock brackets and an "AGM x6 / ARMED" readout. 2) a hard glitch cut to a bomber's wing from below: a big AGM on its
+   pylon arms, drops clear, lights its motor and streaks out of frame trailing smoke, the scene kicking as it fires. */
+const ARM_D = 5.2, ARM_H = 92, ARM_CUT = 2.45, ARM_DROP = 3.5, ARM_FIRE = 3.75;
+/* side views, nose +x: the helicopter AGM (~31 units) and the bomber's big AGM (~60 units) with wings and fins */
+const AGM_S = ['M-14 -1.4 L12 -1.4 C14.5 -1.4 16 -.8 16.5 0 C16 .8 14.5 1.4 12 1.4 L-14 1.4 Z', 'M9 -1.4 L11 -3 L12 -3 L11.5 -1.4 Z', 'M9 1.4 L11 3 L12 3 L11.5 1.4 Z',
+  'M-14 -1.4 L-12 -4.2 L-10.5 -4.2 L-10 -1.4 Z', 'M-14 1.4 L-12 4.2 L-10.5 4.2 L-10 1.4 Z', 'M-14 -1 L-15 -.8 L-15 .8 L-14 1 Z'];
+const AGM_S_SEEKER = 'M12 -1.4 C14.5 -1.4 16 -.8 16.5 0 C16 .8 14.5 1.4 12 1.4 Z';
+const AGM_L = ['M-28 -2.2 L24 -2.2 C28 -2.2 31 -1 32 0 C31 1 28 2.2 24 2.2 L-28 2.2 Z', 'M-4 -2.2 L2 -2.2 L-6 -6.5 L-9 -6.5 Z', 'M-4 2.2 L2 2.2 L-6 6.5 L-9 6.5 Z',
+  'M-28 -2.2 L-22 -2.2 L-27 -7 L-29.5 -7 Z', 'M-28 2.2 L-22 2.2 L-27 7 L-29.5 7 Z', 'M-28 -1.6 L-30 -1.2 L-30 1.2 L-28 1.6 Z'];
+const AGM_L_SEEKER = 'M24 -2.2 C28 -2.2 31 -1 32 0 C31 1 28 2.2 24 2.2 Z';
+function bracketsAt(x, y, r, col, a) {   // four corner ticks round a point
+  const k = r * .5;
+  for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { line(x + sx * r, y + sy * r, x + sx * (r - k), y + sy * r, .6, a, col); line(x + sx * r, y + sy * r, x + sx * r, y + sy * (r - k), .6, a, col); }
+}
+function drawArm() {
+  const f = S.arm; if (!f) return;
+  const t = sim - f.t0, D = ARM_D; if (t > D) { S.arm = null; return; }
+  const cx = GW / 2, bw = 390, bh = ARM_H, y = 56, mid = y + bh / 2;
+  const open = outCubic(seg(t, 0, .3)), close = ease(seg(t, D - .4, D)), h = bh * open * (1 - close), top = y + (bh - h) / 2;
+  if (h < .5) return;
+  const al = flicker(t, D - .4, D), two = t >= ARM_CUT;
+  // shake: the helicopter's buzz in beat 1; in beat 2 a kick as the AGM drops and a bigger one as its motor lights
+  const amp = two ? .3 + 1.2 * Math.exp(-Math.pow((t - ARM_DROP) / .12, 2)) + 3.2 * Math.exp(-Math.pow((t - ARM_FIRE - .05) / .2, 2)) : .45;
+  const shx = amp * (Math.sin(t * 53) + .6 * Math.sin(t * 71 + 1.1)), shy = amp * (Math.sin(t * 61 + .4) + .6 * Math.sin(t * 79 + 2.6));
+  const bt = two ? t - ARM_CUT : t, zoom = two ? 1.04 + .04 * ease(seg(bt, 0, 2.7)) : 1.08 - .05 * ease(seg(t, 0, ARM_CUT));
+  const roll = two ? .3 * Math.sin(t * 1.3) : .6 * Math.sin(t * 2.1);
+  ctx.save(); ctx.beginPath(); ctx.rect(cx - bw / 2, top, bw, h); ctx.clip();
+  const gr = ctx.createLinearGradient(0, y, 0, y + bh);
+  gr.addColorStop(0, '#15171b'); gr.addColorStop(.5, '#2e3238'); gr.addColorStop(.85, '#5b5a55'); gr.addColorStop(1, '#8c7a60');
+  ctx.fillStyle = gr;
+  for (let i = 0; i < 64; i++) { const u = (i + .5) / 64, fa = Math.min(1, (1 - Math.abs(u * 2 - 1)) * 2.2); ctx.globalAlpha = .97 * fa * al; ctx.fillRect(cx - bw / 2 + bw * i / 64, y, bw / 64, bh); }
+  push(); ctx.translate(cx + shx, mid + shy); ctx.rotate(roll * Math.PI / 180); ctx.scale(zoom, zoom); ctx.translate(-cx, -mid);
+  K.alpha = al;
+  const labels = [];   // {x, y, lines} in scene space, drawn steady-ish after the camera
+  if (!two) {
+    // beat 1: ground far below and wisps streaming past (we fly right with the helicopter), the camera dollying along it
+    const gx = -70 * t;
+    ctx.globalAlpha = al; ctx.fillStyle = '#3a3630';
+    ctx.beginPath(); ctx.moveTo(cx - 260, y + bh + 4);
+    for (let k = -14; k <= 14; k++) { const xx = cx + k * 20 + (gx % 20); ctx.lineTo(xx, y + 74 - hillY(k - Math.floor(gx / 20), 7, 1.3)); }
+    ctx.lineTo(cx + 260, y + bh + 4); ctx.closePath(); ctx.fill();
+    for (let k = 0; k < 4; k++) puffCloud(((cx + 300 + k * 170 - 380 * t) % 680 + 680) % 680 + cx - 340, y + 30 + 18 * k % 50, 16, '#c9c6bd', .14, k + 30);
+    const S6 = 6.2, hx = cx - 20 + 70 * (1 - ease(seg(t, 0, ARM_CUT))) - 40, hy = y + 18 + 1.2 * Math.sin(t * 2.1);   // framed on the rack: the body runs out of the top, behind the title
+    push(); ctx.translate(hx, hy); ctx.rotate((-2 + .6 * Math.sin(t * 1.7)) * Math.PI / 180); ctx.scale(S6, S6);
+    for (const [ox, oy, c, a] of [[0, -.15, '#c98a52', .5], [0, 0, '#0d0f12', 1]]) {   // warm rim from the low sun, then the airframe
+      push(); ctx.translate(ox, oy); for (const d of [SIDE_BODY, SIDE_PARTS[0], SIDE_PARTS[1], SIDE_PARTS[2], SIDE_PARTS[4]]) fill(P(d), c, a); pop();
+    }
+    fill(P('M5 2 L9 2 L8.6 3.4 L5.4 3.4 Z'), '#0d0f12', 1); fill(P('M.5 3.4 L15 3.4 L15 4 L.5 4 Z'), '#0d0f12', 1);   // pylon and launcher beam
+    const noses = [];
+    for (let r = 1; r >= 0; r--) for (let k = 2; k >= 0; k--) {   // 2 x 3 rack, the far ones up and back, lighter
+      const i = r * 3 + k, mx = 5.4 + k * 2.4 - r * .4, my = 5 + r * 2.1 + k * .5, ms = .42 - k * .04;
+      push(); ctx.translate(mx, my); ctx.scale(ms, ms);
+      for (const d of AGM_S) fill(P(d), mixHex('#0d0f12', '#3b3c3e', k * .3), 1);
+      const armAt = .9 + i * .15, on = t > armAt;
+      fill(P(AGM_S_SEEKER), on ? '#ff4a3d' : '#2a2c30', on ? .65 + .35 * Math.sin(t * 9 + i) : 1);
+      pop();
+      noses.push([hx + S6 * (mx + 15 * ms), hy + S6 * my, armAt, i]);   // (no camera tilt: the heli's own pitch is small)
+    }
+    pop();
+    for (const [nx, ny, armAt, i] of noses) {   // lock brackets snap in as each seeker arms
+      const a = t - armAt; if (a < 0) continue;
+      const r = 3 + 5 * (1 - outCubic(Math.min(1, a / .2)));
+      bracketsAt(nx, ny, r, a < .2 ? W : HOS, a < .2 ? 1 : .8);
+    }
+    const lx = noses[0][0] + 16, ly = noses[0][1] - 3;
+    line(noses[0][0] + 5, noses[0][1], lx - 2, ly + 4, .5, .6 * Math.min(1, (t - .8) * 4), W2);
+    labels.push([lx, ly, [['AGM \u00d76', t - .8, W], [t > 1.75 ? 'ARMED' : '', t - 1.75, HOS]]]);
+    for (let k = 0; k < 2; k++) { const ph = (t * 6.3 + k * .5) % 1; if (ph < .18) { ctx.globalAlpha = .12 * al; ctx.fillStyle = '#000'; ctx.fillRect(cx - bw / 2, y + bh * (ph / .18) - 30, bw, 26); } }   // rotor shadow flicking over the lens
+  } else {
+    // beat 2: under a bomber's wing, the cloud deck streaming past far below
+    for (let k = -1; k < 14; k++) puffCloud(((cx - 230 + k * 36 - 220 * bt) % 540 + 540) % 540 + cx - 270, y + bh + 4, 14 + 4 * Math.abs(Math.sin(k * 1.9)), '#b8b2a6', .55, k);
+    fill(poly([cx - 260, y - 20, cx + 260, y - 20, cx + 260, y + 20, cx - 260, y + 31]), '#0d0f12', 1);   // the wing's underside
+    fill(poly([cx - 260, y + 31, cx + 260, y + 20, cx + 260, y + 21, cx - 260, y + 32]), '#8a6a48', .5);   // warm light on its edge
+    fill(poly([cx - 170, y + 30, cx - 70, y + 27, cx - 64, y + 33, cx - 66, y + 43, cx - 168, y + 45, cx - 176, y + 38]), '#121418', 1);   // engine nacelle
+    fill(circ(cx - 65, y + 35, 7), '#1c1f24', 1); fill(circ(cx - 65, y + 35, 4.5), '#08090b', 1);
+    fill(poly([cx + 8, y + 26, cx + 50, y + 24, cx + 46, y + 44, cx + 14, y + 45]), '#101216', 1);   // pylon
+    // the AGM: armed, then dropped clear, then the motor lights and it accelerates away
+    const fall = t < ARM_DROP ? 0 : 34 * Math.pow(Math.min(t, ARM_FIRE + .3) - ARM_DROP, 2) + (t > ARM_FIRE + .3 ? 20 * (t - ARM_FIRE - .3) : 0);
+    const go = t < ARM_FIRE ? 0 : .5 * 1400 * Math.pow(t - ARM_FIRE, 2), pitch = t < ARM_DROP ? 0 : Math.min(4, 14 * (t - ARM_DROP)) - (t > ARM_FIRE ? Math.min(4, 10 * (t - ARM_FIRE)) : 0);
+    const mx = cx + 30 + go, my = y + 52 + fall, MS = 2.5;
+    if (t > ARM_FIRE) {   // smoke trail left in the air, which streams back past us
+      for (let te = ARM_FIRE; te < t; te += .012) {
+        const age = t - te, px = cx + 30 + .5 * 1400 * Math.pow(te - ARM_FIRE, 2) - 30 * MS - 220 * age, py = y + 52 + 34 * Math.pow(Math.min(te, ARM_FIRE + .3) - ARM_DROP, 2) + 2.5 * Math.sin(te * 53) * Math.min(1, age * 3) - 4 * age;
+        fill(circ(px, py, 1.5 + 16 * Math.pow(age, .7) * (.8 + .4 * Math.abs(Math.sin(te * 97)))), '#cfc8bb', .32 * Math.max(0, 1 - age / 1.3));
+      }
+    }
+    push(); ctx.translate(mx, my); ctx.rotate(pitch * Math.PI / 180); ctx.scale(MS, MS);
+    if (t > ARM_FIRE) { const fl = 10 + 5 * Math.abs(Math.sin(t * 47)); fill(poly([-30, -1.6, -30 - fl, 0, -30, 1.6]), '#ffb15c', 1); fill(poly([-30, -.8, -30 - fl * .5, 0, -30, .8]), '#fff1c4', 1); }
+    for (const [oy, c, a] of [[-.25, '#c98a52', .45], [0, '#15171b', 1]]) { push(); ctx.translate(0, oy); for (const d of AGM_L) fill(P(d), c, a); pop(); }
+    const on = bt > .5;
+    fill(P(AGM_L_SEEKER), on ? '#ff4a3d' : '#2a2c30', on ? .7 + .3 * Math.sin(t * 9) : 1);
+    pop();
+    if (t > ARM_FIRE && t < ARM_FIRE + .08) { ctx.globalAlpha = .25 * al; ctx.fillStyle = '#fff1c4'; ctx.fillRect(cx - bw / 2, y, bw, bh); }
+    const nx = mx + 32 * MS, ny = my;
+    if (bt > .5 && t < ARM_FIRE + .2) { const a = bt - .5, r = 5 + 9 * (1 - outCubic(Math.min(1, a / .2))); bracketsAt(nx, ny, r, a < .2 ? W : HOS, a < .2 ? 1 : .8); }
+    if (t < ARM_FIRE + .4) {
+      line(nx + 6, ny - 3, nx + 18, ny - 12, .5, .6 * Math.min(1, (bt - .3) * 4), W2);
+      labels.push([nx + 20, ny - 18, [['AGM \u00d72', bt - .3, W], [bt > .9 ? (t > ARM_FIRE ? 'LAUNCH' : 'ARMED') : '', t > ARM_FIRE ? t - ARM_FIRE : bt - .9, HOS]]]);
+    }
+  }
+  pop();
+  if (t > ARM_CUT - .06 && t < ARM_CUT + .1) {   // the hard cut: a white frame and torn scanline slices
+    ctx.globalAlpha = .35 * al; ctx.fillStyle = '#e9eef0'; ctx.fillRect(cx - bw / 2, y, bw, bh);
+    for (let k = 0; k < 6; k++) { ctx.globalAlpha = .5 * al; ctx.fillStyle = k % 2 ? '#0d0f12' : '#e9eef0'; ctx.fillRect(cx - bw / 2 + 40 * Math.sin(k * 7.1 + t * 90), y + bh * ((k * .37 + t * 5) % 1), bw, 2 + k % 3); }
+  }
+  ctx.globalAlpha = .07 * al; ctx.fillStyle = '#000'; for (let ly = top; ly < top + h; ly += 2) ctx.fillRect(cx - bw / 2, ly, bw, .7);
+  K.alpha = 1;
+  for (const [lx, ly, rows] of labels) rows.forEach(([str, tt, col], j) => { if (str && tt > 0) text(decode(str, tt, .3), lx + shx, ly + shy + j * 8, 6, 600, col, al, 'left', true, 1.2); });
+  text(decode('THREAT UPGRADE \u00b7 AGM ARMED', t - .25, .45), cx, y + 12, 6, 500, HOS, al, 'center', true, 1.6);
+  text(decode('敌方换装空地导弹', t - .35, .5), cx, y + 21, 14, 700, W, al, 'center');
+  ctx.restore();
+  K.alpha = al * open * (1 - close);
+  line(cx - bw / 2 + 30, top, cx + bw / 2 - 30, top, .5, .5, W2); line(cx - bw / 2 + 30, top + h, cx + bw / 2 - 30, top + h, .5, .5, W2);
+  line(cx - 92, y + 27, cx - 72, y + 27, .8, open, HOS); line(cx + 72, y + 27, cx + 92, y + 27, .8, open, HOS);
+  K.alpha = 1;
+}
 function mixHex(a, b, k) {
   const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16), ch = sh => Math.round(((pa >> sh) & 255) * (1 - k) + ((pb >> sh) & 255) * k);
   return '#' + ((ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).padStart(6, '0');
@@ -521,7 +642,7 @@ function jet(x, y, fs, t, phi = 0) {
 
 /* ---------- model (mirrors ContestHud.java) ---------- */
 let sim = 0, speed = 1, yaw = 0;
-const S = { raid: null, strike: null, front: null, active: false, site: 3, level: 0, levelAt: -9, waveEnd: 0, extendAt: -9, extendBy: 0, rollFrom: '', rollAt: -9, openAt: -9, closedAt: -9, lastChange: -9, banner: null, air: [], bomb: [], slotsChange: -9, inc: [] };
+const S = { arm: null, raid: null, strike: null, front: null, active: false, site: 3, level: 0, levelAt: -9, waveEnd: 0, extendAt: -9, extendBy: 0, rollFrom: '', rollAt: -9, openAt: -9, closedAt: -9, lastChange: -9, banner: null, air: [], bomb: [], slotsChange: -9, inc: [] };
 const change = () => { S.lastChange = sim; };
 const roll = () => { S.rollFrom = clock(S.waveEnd - sim); S.rollAt = sim; };
 function open(site, waveS) {
@@ -532,6 +653,7 @@ function open(site, waveS) {
 function frontline() { S.front = { t0: sim }; }
 function strike() { S.strike = { t0: sim }; }
 function raid() { S.raid = { t0: sim }; }
+function arm() { S.arm = { t0: sim }; }
 function levelUp(waveS) { if (!S.active || S.level >= 5) return; roll(); S.level++; S.levelAt = sim; S.waveEnd = sim + waveS; change(); klaxon(); }
 function extend(s) { if (!S.active) return; roll(); S.waveEnd += s; S.extendAt = sim; S.extendBy = s; change(); }
 const slot = (kind, cdS) => ({ kind, cd0: sim, cd1: kind ? sim : sim + (cdS || 0), added: -9, filled: kind ? sim : -9 });
@@ -799,7 +921,7 @@ const SCRIPT = [
   [18, () => incoming('transport', 1, -125, 2, 2.6, .1, 8)],
   [21, () => emptySlot('air', 0, 20)],
   [23.5, () => levelUp(300)],
-  [26, () => raid()],
+  [26, () => arm()],
   [31.5, () => levelUp(300)],
   [34, () => { S.active = false; S.closedAt = sim; }],
 ];
@@ -827,7 +949,7 @@ function frame(now) {
   runAuto();
   ctx.setTransform(gs * dpr, 0, 0, gs * dpr, 0, 0);
   backdrop();
-  drawVignette(); drawWave(); drawSlots(); drawIncoming(); drawThreat(); drawBanner(); drawFront(); drawStrike(); drawRaid();
+  drawVignette(); drawWave(); drawSlots(); drawIncoming(); drawThreat(); drawBanner(); drawFront(); drawStrike(); drawRaid(); drawArm();
   ctx.globalAlpha = 1;
   requestAnimationFrame(frame);
 }
@@ -842,6 +964,7 @@ $('extend').addEventListener('click', () => { manual(); if (!S.active) open(3, 3
 $('front').addEventListener('click', () => { manual(); frontline(); });
 $('strike').addEventListener('click', () => { manual(); strike(); });
 $('raid').addEventListener('click', () => { manual(); raid(); });
+$('arm').addEventListener('click', () => { manual(); arm(); });
 $('slot').addEventListener('click', () => { manual(); if (!S.active) open(3, 300); addSlot(S.air.length <= S.bomb.length ? 'air' : 'bomb', 20); });
 const INC = { fighter: [2, 40, -1.5, 4.2, .22, 8.5], heli: [1, -70, 1, 3, .12, 7], bomber: [4, 170, -2, 6, .25, 9], transport: [1, -125, 2, 2.6, .1, 8] };
 document.querySelectorAll('button[data-inc]').forEach(b => b.addEventListener('click', () => { manual(); if (!S.active) open(3, 300); incoming(b.dataset.inc, ...INC[b.dataset.inc]); }));

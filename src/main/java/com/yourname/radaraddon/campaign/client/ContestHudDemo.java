@@ -77,7 +77,7 @@ public final class ContestHudDemo {
             case 8 -> group(ContestIncoming.TRANSPORT, 1, -125, 2600, 100, 2, 8);
             case 9 -> ContestHud.emptySlot(false, 0, 20);
             case 10, 12 -> ContestHud.levelUp(300);
-            case 11 -> ContestHud.raid();
+            case 11 -> ContestHud.arm();
             default -> ContestHud.close();
         }
     }
