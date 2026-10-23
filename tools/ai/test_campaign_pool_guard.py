@@ -22,7 +22,7 @@ flush = hook.find("ShipDamageEvents.flush(l)")
 check(flush > 0 and flush < hook.find("POOLED.add(id)") and flush < hook.find("u.alive()"),
       "pool hook settles pending weapon damage before judging the unit")
 check("DISCARDING.add(id);try{" in hook and "finally{DISCARDING.remove(id);}" in hook, "hull marked as being discarded while the ledger flushes")
-check("if(u.hp<=0){CampaignRewards.destroyed(l,d,u);CampaignCookoff.start(l,u);if(u.shipId>0&&!CampaignBodies.discarding(u.shipId)){" in combat,
+check("if(u.hp<=0){CampaignRewards.destroyed(l,d,u);CampaignCookoff.start(l,u);if(u.shipId>0&&!CampaignBodies.discarding(u.shipId)&&!CampaignWreck.start(l,d,u)){" in combat,
       "a kill settled inside TAOV's discard does not discard/delete the same hull again")
 check("if(u.destroyed&&VsPhysics.shipById(l,u.shipId)!=null){AiCombatMass.discardAi(l,u.shipId);VS2ShipOps.deleteShipById(l,u.shipId);}" in bodies,
       "the next schedule tick removes a dead unit's leftover hull")

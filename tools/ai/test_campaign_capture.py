@@ -155,6 +155,12 @@ check("for(CampaignUnit x:far)if(virtualize(l,d,x)){live--;break;}" in bodies, "
 check("u.lastKnown=approach(s,u);" in front and "u.kind==CampaignKind.HELI?70:180" in front, "stronghold aircraft aim well above the site (10-23: terrain_wait at ground+45, a fighter spawned low over the sea)")
 check("!member(l,VsPhysics.shipId(other))" in bodies, "campaign hulls parked together do not block each other's teardown")
 check("is real: ship {}" in bodies, "every materialization is logged with kind, blueprint and task")
+# 10-23 third round: ch53 never "is real" (SUPPLY is not committed -> never a spawn candidate); dives over the zone; no formation; kills vanish.
+check('CampaignRuntime.committed(u)||u.task.equals("SUPPLY")))candidates.add(u);' in bodies, "the transport is a spawn candidate although not committed")
+steer = rd("CampaignSteer.java")
+check("st=CampaignSteer.steer(d,u,liveGoal(d,u));" in bodies and "tangent.add(radial.scale" in steer and "Math.min(CLIMB,dy/150)" in steer, "live autopilot: level orbit near the goal, limited climb/dive")
+check("boolean passing=hd<RAID_PASS" in steer and "SLOT_SIDE*row" in steer, "bombing passes through the target; wingmen hold slots on the lead")
+check("!CampaignWreck.start(l,d,u)" in rd("CampaignCombat.java") and "if(CampaignWreck.falling(u))continue;" in bodies and "CampaignWreck.tick(l,d);" in rt, "a shot-down aircraft spirals down and is removed on impact")
 check("double ring=SPAWN_MIN_AIR+300;" in rt and 'near(l,u.pos)>d.config.get("materialize")){u.vel=u.vel.scale(.85);return;}' in rt, "a virtual transport/formation holds outside the no-spawn ring until it becomes real")
 # 5. presence, side missions, failure, capture, rewards
 check("d.clock-s.emptySince>=CampaignSiege.graceTicks(s)" in front and 'fail(l,d,s,"节点内无人坚守")' in front, "the node must stay manned (60 s grace)")

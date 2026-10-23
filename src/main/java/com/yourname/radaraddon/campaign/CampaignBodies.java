@@ -98,8 +98,11 @@ public final class CampaignBodies {
         var d=CampaignSavedData.get(l);if(!d.paused&&u.alive()&&u.task.equals("ENGAGE")&&attacker(u.kind)&&attacking(l,u)&&d.clock-u.trackSeen<=80)return false; // bombers attacking a ship fly TAOV's own attack run
         // A transport over the stronghold hovers (zero forward speed) while it lowers the pallet; it slows down on the way in.
         if(u.task.equals("SUPPLY")&&CampaignFront.flat(u.pos,u.lastKnown)<40){com.yourname.radaraddon.compat.taov.TaovAirFlightBridge.tickHoverYaw(l,ship,0);return true;}
-        if(u.kind!=CampaignKind.SHIP){Vec3 to=liveGoal(d,u).subtract(u.pos).normalize();double speed=u.task.equals("SUPPLY")?u.kind.speed*Math.max(.15,Math.min(1,CampaignFront.flat(u.pos,u.lastKnown)/300)):u.kind.speed;
-            com.yourname.radaraddon.compat.taov.TaovAirFlightBridge.tickTakeover(l,ship,to.x,to.y,to.z,speed);}
+        if(u.kind!=CampaignKind.SHIP){double[] st;
+            if(u.task.equals("SUPPLY")){Vec3 to=liveGoal(d,u).subtract(u.pos);double hd=Math.hypot(to.x,to.z);Vec3 flat=hd<1?Vec3.ZERO:new Vec3(to.x/hd,0,to.z/hd);
+                Vec3 v=new Vec3(flat.x,CampaignSteer.climb(to.y),flat.z).normalize();st=new double[]{v.x,v.y,v.z,u.kind.speed*Math.max(.15,Math.min(1,hd/300))};}
+            else st=CampaignSteer.steer(d,u,liveGoal(d,u)); // level orbits / bombing passes / formation slots instead of diving at a point (10-23)
+            com.yourname.radaraddon.compat.taov.TaovAirFlightBridge.tickTakeover(l,ship,st[0],st[1],st[2],st[3]);}
         return true;
     }
     /** Where a live aircraft flies while the campaign holds its stick (same intent as the virtual mover; no stale lastKnown orbit). */
@@ -119,7 +122,8 @@ public final class CampaignBodies {
         // Live slots go to bombers attacking a player ship (or raiding) first (user 10-19), then everything else in saved order.
         List<CampaignUnit> order=new ArrayList<>(d.units.values());order.sort(Comparator.comparingInt(CampaignBodies::slotPriority));List<CampaignUnit> candidates=new ArrayList<>();
         for(CampaignUnit u:order){
-            if(!u.alive()){if(u.shipId>0){if(u.destroyed&&VsPhysics.shipById(l,u.shipId)!=null){AiCombatMass.discardAi(l,u.shipId);VS2ShipOps.deleteShipById(l,u.shipId);}if(VsPhysics.shipById(l,u.shipId)==null){u.shipId=0;d.shipsChanged();d.setDirty();}}continue;}if(!u.kind.mobile())continue;
+            if(!u.alive()){if(CampaignWreck.falling(u))continue; // shot down, still falling (CampaignWreck deletes it on impact)
+                if(u.shipId>0){if(u.destroyed&&VsPhysics.shipById(l,u.shipId)!=null){AiCombatMass.discardAi(l,u.shipId);VS2ShipOps.deleteShipById(l,u.shipId);}if(VsPhysics.shipById(l,u.shipId)==null){u.shipId=0;d.shipsChanged();d.setDirty();}}continue;}if(!u.kind.mobile())continue;
             if(!u.representation.equals("VIRTUAL")&&!u.live()){
                 Object ship=VsPhysics.shipById(l,u.shipId);
                 if(ship==null&&u.representation.equals("MATERIALIZING"))for(Object candidate:VsPhysics.allShips(l))if(candidate instanceof org.valkyrienskies.core.api.ships.ServerShip vs&&matches(vs,u)){ship=candidate;u.shipId=vs.getId();d.shipsChanged();break;}
@@ -147,7 +151,7 @@ public final class CampaignBodies {
             // Fighters and bombers only become real once committed (engaging/reinforcing/raiding): a patrol passing a player stays virtual (caps, user 10-19).
             // Aircraft never pop up inside SPAWN_MIN_AIR of a player (in-face spawns); the virtual mover holds them out on the standoff ring meanwhile.
             double gap=CampaignRuntime.near(l,u.pos);
-            if(d.clock>=u.spawnRetryAt&&gap<=CampaignShell.spawnRange(d,u.kind)&&(u.kind==CampaignKind.SHIP||gap>=CampaignRuntime.SPAWN_MIN_AIR)&&(!CampaignRuntime.capped(u.kind)||CampaignRuntime.committed(u)))candidates.add(u);
+            if(d.clock>=u.spawnRetryAt&&gap<=CampaignShell.spawnRange(d,u.kind)&&(u.kind==CampaignKind.SHIP||gap>=CampaignRuntime.SPAWN_MIN_AIR)&&(!CampaignRuntime.capped(u.kind)||CampaignRuntime.committed(u)||u.task.equals("SUPPLY")))candidates.add(u); // the stronghold transport is not "committed" but must become real (10-23: it waited on the 0.9 km ring for good)
         }
         // At most fighter_cap real fighters+helicopters / bomber_cap real bombers at once: a committed one replaces a live one that has left the fight
         // (patrol/return), else waits virtual on the standoff ring.
