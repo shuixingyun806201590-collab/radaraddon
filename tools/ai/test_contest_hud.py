@@ -49,13 +49,14 @@ beats = {
     "H4 edge carets, colours per kind, lock brackets, chime": ["kx = ", "HOS : trn ? TRN : W", "lock < 1", "NOTE_BLOCK_BIT"],
     "heat: colour by level, edge pulses, heartbeat from level 4": ["levelCol(level)", "HEAT_PULSE", "level >= 4", "HEAT_STEADY_5"],
     "heat: THREAT LEVEL slam with stars, shake, klaxon": ['"THREAT LEVEL "', "1 + .7 * (1 - outCubic", "star(tx, y + 25", "jolts on a level up", "NOTE_BLOCK_BASS"],
-    "frontline cut-in: band, dusk sky, three depths, camera push-in, jolt": ['"敌方前线部队开始行动"', "FRONT_SKY", "{.34, .7, 52", "{1.35, .66, 240", "1.12 - .12 * ease", "the near one passing"],
+    "frontline cut-in: tracking shot, whip pan, reveal with rockets, parallax hills, rim light": ['"敌方前线部队开始行动"', "FRONT_SKY", "whip-pan at 1.3 s", "hills(c, cx, camX", "ripple of two rockets", "orange rim"],
 }
 for name, needles in beats.items():
     check(all(n in hud for n in needles), name)
 
 check('literal("contesthud")' in demo and 'literal("demo")' in demo and 'literal("stop")' in demo, "/contesthud demo | stop")
 check(not re.search(r"ContestHud\.(AIR|BOMB|INCOMING)", demo), "demo drives only the public data calls")
+check("motion streaks" not in hud, "no streak bars trailing the near helicopter (user: '唐突')")
 check((ROOT / "docs/ai/previews/campaign-contest-hud.html").exists(), "preview page present")
 
 print("ALL PASS" if not FAILS else f"{len(FAILS)} FAILED")

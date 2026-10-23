@@ -33,8 +33,10 @@ import static com.yourname.radaraddon.campaign.client.ThreatIcons.seg;
  *    a level up pulses the screen edges red twice, shakes the wave clock, sweeps the new bar in red, slams
  *    "THREAT LEVEL n / 威胁升级 · 第 n 波" down under the clock and sounds three low klaxon blasts; from level 4 a red
  *    heartbeat stays on the screen edges.
- * Frontline cut-in "敌方前线部队开始行动" (user 10-23): a letterbox band opens, three side-view helicopters at three depths
- *    fly past a dusk sky (far small and slow, near big and fast with streaks and a jolt) while the camera pushes in and pans.
+ * Frontline cut-in "敌方前线部队开始行动" (user 10-23, "大胆创作"): a letterbox band over a dusk sky, three shots: a tracking
+ *    shot on the near helicopter diving nose-down across two parallax hill layers; it pulls up and banks away as the camera
+ *    whip-pans (flash, speed lines); the reveal of the other two diving in echelon, the middle one ripple-firing rockets,
+ *    camera pushing in with a dutch tilt while the title decodes. Silhouettes are backlit with an orange rim; scanlines.
  * Animation only for now: the contest server logic feeds it through the static calls below; /contesthud demo plays a script.
  * Every look-and-feel constant is in the block right below, for tuning.
  */
@@ -49,7 +51,7 @@ public final class ContestHud {
     static final double HEAT_EDGE = 70, HEAT_PULSE = .4, HEAT_STEADY_4 = .06, HEAT_STEADY_5 = .1, CALLOUT_Y = 40, CALLOUT_HOLD = 2.1;
     static final int HEAT = 0xFF281E;
     /** Frontline cut-in: band top, width, height (px) and length (s); sky colours top → horizon. */
-    static final double FRONT_Y = 60, FRONT_W = 380, FRONT_H = 58, FRONT_LEN = 4.6;
+    static final double FRONT_Y = 54, FRONT_W = 400, FRONT_H = 70, FRONT_LEN = 5.2;
     static final int[] FRONT_SKY = {0x14090A, 0x4A1A0E, 0x9A4416, 0xB8561A};
     private static final String[] CODES = {"FTR", "HEL", "BMR", "TRN"};
     private static final String[] NAMES = {"战斗机", "武装直升机", "轰炸机编队", "运输直升机"};
@@ -364,54 +366,90 @@ public final class ContestHud {
     private static int frontCut(GuiGraphics g, Font font, double now, int w, float minPx) {
         double t = now - frontAt, D = FRONT_LEN;
         if (t < 0 || t > D) return 0;
-        double cx = w / 2.0, bw = FRONT_W, bh = FRONT_H, y = FRONT_Y;
+        double cx = w / 2.0, bw = FRONT_W, bh = FRONT_H, y = FRONT_Y, mid = y + bh / 2;
         double open = outCubic(seg(t, 0, .3)), close = ease(seg(t, D - .4, D)), h = bh * open * (1 - close), top = y + (bh - h) / 2;
         if (h < .5) return 0;
         float al = (float) flicker(t, D - .4, D);
+        // camera: track the near one, whip-pan at 1.3 s, then drift, push in and tilt
+        double whip = ease(seg(t, 1.3, 1.65));
+        double camX = lerp(nearX(Math.min(t, 1.3)) + 90, 260, whip) + (t > 1.65 ? 25 * (t - 1.65) : 0);
+        double zoom = 1 + .15 * ease(seg(t, 1.65, D)), roll = -3 * ease(seg(t, 1.65, D)) + (t < 1.3 ? 1.2 * Math.sin(t * 2.2) : 0);
+        double shake = (t > 1.3 && t < 1.7 ? (RNG.nextDouble() - .5) * 3 : 0) + (t > 2.45 && t < 2.9 ? (RNG.nextDouble() - .5) * 1.6 : 0);
         g.enableScissor((int) Math.floor(cx - bw / 2), (int) Math.floor(top), (int) Math.ceil(cx + bw / 2), (int) Math.ceil(top + h));
         ThreatCanvas c = new ThreatCanvas(g.pose().last().pose(), minPx);
         c.begin();
         int cols = 64, rows = 12;   // dusk sky, fading at both ends
         for (int i = 0; i < cols; i++) {
             double fa = Math.min(1, (1 - Math.abs((i + .5) / cols * 2 - 1)) * 2.2);
-            for (int r = 0; r < rows; r++) c.fill(rect(cx - bw / 2 + bw * i / cols, y + bh * r / rows, bw / cols, bh / rows), sky((r + .5) / rows), (float) (.9 * fa * al));
+            for (int r = 0; r < rows; r++) c.fill(rect(cx - bw / 2 + bw * i / cols, y + bh * r / rows, bw / cols, bh / rows), sky((r + .5) / rows), (float) (.97 * fa * al));
         }
-        double z = 1.12 - .12 * ease(seg(t, 0, D)), pan = 26 - 52 * seg(t, 0, D);
-        double jolt = t > 1.5 && t < 2.1 ? (RNG.nextDouble() - .5) * 2.2 * (1 - (t - 1.5) / .6) : 0;   // the near one passing
         c.push();
-        c.translate(cx, y + bh / 2 + jolt); c.scale(z); c.translate(-cx, -(y + bh / 2));   // camera: slow push-in
-        double[] ridge = new double[2 * 29];   // distant ridge, slowest layer
-        ridge[0] = cx - 260 + pan * .2; ridge[1] = y + bh;
-        for (int k = 0; k <= 26; k++) { ridge[2 + 2 * k] = cx - 260 + k * 20 + pan * .2; ridge[3 + 2 * k] = y + bh - 6 - 5 * Math.abs(Math.sin(k * 1.7)) - 3 * Math.sin(k * .6); }
-        ridge[56] = cx + 280 + pan * .2; ridge[57] = y + bh;
+        c.translate(cx, mid + shake); c.rotate(roll); c.scale(zoom); c.translate(-cx, -mid);
         c.alpha = al;
-        c.fill(ridge, 0x12080A, .55f);
-        // far (small, hazy, slow) → near (big, dark, fast)
-        double[][] helis = {{.34, .7, 52, -150, .85, .4}, {.62, .5, 105, -250, .95, 1.3}, {1.35, .66, 240, -520, 1, 2.1}};
-        int[] cols3 = {0x2A120C, 0x140806, 0x050304};
-        for (int k = 0; k < 3; k++) {
-            double[] hz = helis[k];
-            double dep = hz[0], hx = cx + hz[3] + hz[2] * t + pan * dep, hy = y + bh * hz[1] + Math.sin(t * 1.6 + hz[5]) * 1.2 * dep;
-            c.push();
-            c.translate(hx, hy); c.rotate(-3.4); c.scale(dep);
-            sideHeli(c, now, cols3[k], (float) hz[4], hz[5]);
-            if (dep > 1) { c.fill(rect(-60, -4, 34, 1.2), cols3[k], .25f); c.fill(rect(-70, 0, 40, .8), cols3[k], .25f); }   // motion streaks
-            c.pop();
+        hills(c, cx, camX, y + bh, .15, 24, 9, .3, 0x160A0A, .6f);   // far ridge, slow
+        hills(c, cx, camX, y + bh, .55, 30, 16, 2.1, 0x070404, .85f);   // near hills, fast: that is the speed
+        double sc = 1.15, d = .7;
+        heli(c, cx, camX, farX(t), .45, .65, mid - 9 + 4 * Math.sin(t * 1.1 + 1), 8 + 3 * Math.sin(t * 1.4), 1, -1, 0x2A120C, 0xA34A1C, .8f, .4, now);
+        heli(c, cx, camX, midX(t), d, sc, midY(t, mid), 12 + 6 * ease(seg(t, 2.2, 2.6)), 1, -1, 0x120706, 0xD4682A, .95f, 1.3, now);
+        for (double t0 : new double[]{2.45, 2.6}) {   // ripple of two rockets from the middle one
+            double rt = t - t0;
+            if (rt < 0 || rt > 1.2) continue;
+            double x0 = midX(t0) - 8 * sc, y0 = midY(t0, mid) + 4, rx = x0 - 330 * rt, ry = y0 + 38 * rt + 30 * rt * rt;
+            c.line(cx + (x0 - camX) * d, y0, cx + (rx - camX) * d, ry, .8, 0x9A8A80, (float) (.45 * (1 - rt / 1.2)));
+            c.fill(ThreatCanvas.circle(cx + (rx - camX) * d, ry, 1.4, 1.4), 0xFFE2A0, (float) (1 - rt / 1.4));
+            if (rt < .15) c.fill(ThreatCanvas.circle(cx + (x0 - camX) * d, y0, 5 * (1 - rt / .15), 5 * (1 - rt / .15)), 0xFFD28A, .8f);
         }
+        double pitchNear = t < 1.2 ? 10 + 2 * Math.sin(t * 3) : lerp(10, -28, ease(seg(t, 1.2, 1.7)));
+        heli(c, cx, camX, nearX(t), 1, 2.3, mid + 12 - 70 * ease(seg(t, 1.25, 2.0)), pitchNear, 1 - .45 * ease(seg(t, 1.3, 1.9)), 1, 0x040202, 0xFF8A3A, 1f, 2.1, now);
         c.pop();
+        double wp = seg(t, 1.25, 1.8);   // whip pan: speed lines and a white flash
+        if (wp > 0 && wp < 1) for (int i = 0; i < 14; i++) {
+            double ly = top + h * ((i * 37) % 100) / 100.0, len = 60 + (i * 53) % 90, lx = cx - bw / 2 + ((i * 97 + t * 1400) % (bw + 120)) - 60;
+            c.line(lx, ly, lx + len, ly, .5, 0xFFE9D0, (float) (.4 * Math.sin(Math.PI * wp)));
+        }
+        if (t > 1.45 && t < 1.7) c.fill(rect(cx - bw / 2, top, bw, h), 0xFFF4E6, (float) (.35 * (1 - seg(t, 1.45, 1.7))));
+        for (double ly = top; ly < top + h; ly += 2) c.fill(rect(cx - bw / 2, ly, bw, .7), 0x000000, .07f);   // scanlines
         c.end();
-        text(g, font, decode("ENEMY FRONTLINE ADVANCING", t - .25, .45), cx, y + 12, 6, HOS, al, 1, 1.6);
-        text(g, font, decode("敌方前线部队开始行动", t - .35, .5), cx, y + 21, 14, W, al, 1, 0);
+        text(g, font, decode("ENEMY FRONTLINE ADVANCING", t - .3, .45), cx, y + 13, 6, HOS, al, 1, 1.6);
+        text(g, font, decode("敌方前线部队开始行动", t - 1.7, .5), cx, y + 22, 15, W, al, 1, 0);
         g.disableScissor();
-        float ea = al * (float) (open * (1 - close));
+        double ra = seg(t, 1.7, 2.1);
         c.begin();
-        c.alpha = ea;
+        c.alpha = al * (float) (open * (1 - close));
         c.line(cx - bw / 2 + 30, top, cx + bw / 2 - 30, top, .5, W2, .5f);
         c.line(cx - bw / 2 + 30, top + h, cx + bw / 2 - 30, top + h, .5, W2, .5f);
-        c.line(cx - 92, y + bh / 2 + 6, cx - 72, y + bh / 2 + 6, .8, HOS, 1f);
-        c.line(cx + 72, y + bh / 2 + 6, cx + 92, y + bh / 2 + 6, .8, HOS, 1f);
+        c.line(cx - 100, y + 30, cx - 100 + 20 * ra, y + 30, .8, HOS, (float) ra);
+        c.line(cx + 100, y + 30, cx + 100 - 20 * ra, y + 30, .8, HOS, (float) ra);
         c.end();
         return (int) Math.ceil(y + bh);
+    }
+
+    private static double nearX(double t) { return -260 + 190 * t; }
+    private static double midX(double t) { return 330 - 40 * (t - 2); }
+    private static double farX(double t) { return 540 - 30 * (t - 2); }
+    private static double midY(double t, double mid) { return mid + 4 + 6 * Math.sin(t * 1.3) + 9 * ease(seg(t, 2.3, 3.2)); }
+
+    /** One parallax hill layer: world x scrolls by the camera times depth d. */
+    private static void hills(ThreatCanvas c, double cx, double camX, double base, double d, double step, double amp, double seed, int col, float al) {
+        int k0 = (int) Math.floor((camX - 500 / d) / step), k1 = (int) Math.ceil((camX + 500 / d) / step), n = k1 - k0 + 1;
+        double[] p = new double[2 * (n + 2)];
+        p[0] = cx + (k0 * step - camX) * d; p[1] = base + 30;
+        for (int k = k0; k <= k1; k++) {
+            int i = 2 * (k - k0 + 1);
+            p[i] = cx + (k * step - camX) * d;
+            p[i + 1] = base - 2 - amp * (.55 * Math.abs(Math.sin(k * 1.7 + seed)) + .45 * (.5 + .5 * Math.sin(k * .6 + seed * 2)));
+        }
+        p[2 * (n + 1)] = cx + (k1 * step - camX) * d; p[2 * (n + 1) + 1] = base + 30;
+        c.fill(p, col, al);
+    }
+
+    /** A helicopter at world x (depth d), pitch in degrees (+ = nose down), squash = banking away, face ±1. */
+    private static void heli(ThreatCanvas c, double cx, double camX, double x, double d, double sc, double y, double pitch, double squash,
+                             int face, int col, int rim, float al, double phase, double now) {
+        c.push();
+        c.translate(cx + (x - camX) * d, y); c.scale(face, 1); c.rotate(pitch); c.scale(sc, sc * squash);
+        sideHeli(c, now, col, rim, al, phase);
+        c.pop();
     }
 
     private static int sky(double v) {
@@ -427,8 +465,12 @@ public final class ContestHud {
         return (r << 16) | (g << 8) | bl;
     }
 
-    /** Side-view helicopter silhouette with a flickering main rotor blur. */
-    private static void sideHeli(ThreatCanvas c, double t, int col, float al, double phase) {
+    /** Side-view helicopter, nose +x, backlit: an orange rim on the upper edges, then the dark body; flickering rotor blur. */
+    private static void sideHeli(ThreatCanvas c, double t, int col, int rim, float al, double phase) {
+        c.push();
+        c.translate(0, -.8);
+        for (String d : SIDE_HELI) for (double[] part : ThreatPath.of(d).parts) c.fill(part, rim, al * .85f);
+        c.pop();
         for (String d : SIDE_HELI) for (double[] part : ThreatPath.of(d).parts) c.fill(part, col, al);
         c.line(0, 3, -1, 6, .9, col, al);
         c.line(14, 2.5, 15, 6, .9, col, al);
