@@ -1656,5 +1656,6 @@
   "fleet.radaraddon.vikhr_help": "Loads on the universal rack, up to 6 (APU-6). Lase the target with the EO pod and fire; flies the laser. Tandem HEAT: deep armour jet, small blast. Without a laser it flies to the radar lock.",
   "block.radaraddon.campaign_tor": "Tor SAM Vehicle",
   "block.radaraddon.campaign_gepard": "Gepard SPAAG",
-  "block.radaraddon.campaign_t72": "T-72 Tank"
+  "block.radaraddon.campaign_t72": "T-72 Tank",
+  "block.radaraddon.supply_pallet": "Loaded Supply Pallet"
 }
