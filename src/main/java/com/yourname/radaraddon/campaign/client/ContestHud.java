@@ -50,11 +50,12 @@ import static com.yourname.radaraddon.campaign.client.ThreatIcons.seg;
  *    so the carpet of blasts walks towards the camera - far ones small, near ones big, each a flash, a fireball, a dust
  *    ring, a lingering fire and smoke column; flak pops in the sky; the shake grows with every nearer blast, and the lead
  *    bomber roars overhead, out the top.
- * AGM-upgrade cut-in "敌方换装空地导弹" (third wave, user 10-23: helicopters and bombers now carry AGMs, equipment and
- *    conflict escalating): beat 1 tracks along an attack helicopter's stub wing, ground and wisps streaming past, rotor
- *    shadow flicking: the six seekers of its AGM rack arm one by one under snapping lock brackets ("AGM x6 / ARMED"); a hard
- *    glitch cut, then beat 2 under a bomber's wing: a big AGM arms on its pylon, drops clear, lights its motor and streaks
- *    out of frame trailing smoke ("LAUNCH"), the scene kicking as it fires.
+ * AGM-upgrade cut-in "敌方换装空地导弹" (third wave, user 10-23: helicopters and bombers now carry AGMs; "take the six
+ *    black rockets off, move them away, a quad Hellfire comes in from there and mounts; the bomber swaps its bombs for
+ *    missiles likewise"): two loadout swaps in flight. Beat 1 tracks along an attack helicopter's stub wing, ground and
+ *    wisps streaming past, rotor shadow flicking: the rocket rack is bracketed, unclips and slides off down and back, a
+ *    Hellfire quad slides in along the same line, lifts onto the pylon and snaps home (white flash, jolt), its seekers
+ *    arm one by one. A hard glitch cut, then beat 2 under a bomber's wing: the iron-bomb rack out, a big AGM in, armed.
  * Animation only for now: the contest server logic feeds it through the static calls below; /contesthud demo plays a script.
  * Every look-and-feel constant is in the block right below, for tuning.
  */
@@ -89,19 +90,24 @@ public final class ContestHud {
     static final String[] FRONT_BMR = {"M3.2 0 C3.2 1.77 1.77 3.2 0 3.2 C-1.77 3.2 -3.2 1.77 -3.2 0 C-3.2 -1.77 -1.77 -3.2 0 -3.2 C1.77 -3.2 3.2 -1.77 3.2 0 Z", "M2.5 -1.6 L44 1.4 L44 2.4 L2.5 1 Z", "M-2.5 -1.6 L-44 1.4 L-44 2.4 L-2.5 1 Z", "M14.6 2.6 C14.6 3.48 13.88 4.2 13 4.2 C12.12 4.2 11.4 3.48 11.4 2.6 C11.4 1.72 12.12 1 13 1 C13.88 1 14.6 1.72 14.6 2.6 Z", "M-11.4 2.6 C-11.4 3.48 -12.12 4.2 -13 4.2 C-13.88 4.2 -14.6 3.48 -14.6 2.6 C-14.6 1.72 -13.88 1 -13 1 C-12.12 1 -11.4 1.72 -11.4 2.6 Z", "M28.5 3.2 C28.5 4.03 27.83 4.7 27 4.7 C26.17 4.7 25.5 4.03 25.5 3.2 C25.5 2.37 26.17 1.7 27 1.7 C27.83 1.7 28.5 2.37 28.5 3.2 Z", "M-25.5 3.2 C-25.5 4.03 -26.17 4.7 -27 4.7 C-27.83 4.7 -28.5 4.03 -28.5 3.2 C-28.5 2.37 -27.83 1.7 -27 1.7 C-26.17 1.7 -25.5 2.37 -25.5 3.2 Z", "M-.6 -3 L-.4 -15 L.4 -15 L.6 -3 Z", "M0 -2 L15 -1.4 L15 -.8 L0 -1 Z", "M0 -2 L-15 -1.4 L-15 -.8 L0 -1 Z"};
     private static final double[][] RAID_BLASTS = new double[64][3], RAID_BOMBS = new double[16][3];
     /**
-     * AGM-upgrade cut-in "敌方换装空地导弹" (third wave): length (s), height, sky colours top → horizon, the hard cut, the drop
-     * and the motor lighting (s). AGM_S: the helicopter's AGM, side view nose +x (~31 units); AGM_L: the bomber's big AGM
-     * (~60 units) with wings and fins; their seeker domes light up when armed.
+     * AGM-upgrade cut-in "敌方换装空地导弹" (third wave): length (s), height, sky colours top → horizon, the hard cut (s).
+     * SWAP_HELI / SWAP_BMR: the loadout swap's beats (s from the beat's start): bracket the old load, unclip, gone, slid
+     * in, snapped home, first seeker armed. SWAP_DIR: off down and back, and in from there. Side views, nose +x: RKT the
+     * helicopter's unguided rocket (~26 units), AGM_S the Hellfire (~31), IRON_BOMB the bomber's iron bomb (~35), AGM_L its big
+     * AGM (~60) with wings and fins; the seeker domes light up when armed.
      */
-    static final double ARM_LEN = 5.2, ARM_H = 92, ARM_CUT = 2.45, ARM_DROP = 3.5, ARM_FIRE = 3.75;
+    static final double ARM_LEN = 5.6, ARM_H = 92, ARM_CUT = 2.75;
+    static final double[] SWAP_HELI = {.3, .75, 1.25, 1.75, 1.85, 1.95}, SWAP_BMR = {.2, .55, .95, 1.45, 1.55, 1.75}, SWAP_DIR = {-.85, .53};
     static final int[] ARM_SKY = {0x15171B, 0x2E3238, 0x5B5A55, 0x8C7A60};
+    static final String[] RKT = {"M-12 -1 L10 -1 L13.5 0 L10 1 L-12 1 Z", "M-12 -1 L-10.2 -2.6 L-9.4 -1 Z", "M-12 1 L-10.2 2.6 L-9.4 1 Z"};
     static final String[] AGM_S = {"M-14 -1.4 L12 -1.4 C14.5 -1.4 16 -.8 16.5 0 C16 .8 14.5 1.4 12 1.4 L-14 1.4 Z", "M9 -1.4 L11 -3 L12 -3 L11.5 -1.4 Z", "M9 1.4 L11 3 L12 3 L11.5 1.4 Z",
             "M-14 -1.4 L-12 -4.2 L-10.5 -4.2 L-10 -1.4 Z", "M-14 1.4 L-12 4.2 L-10.5 4.2 L-10 1.4 Z", "M-14 -1 L-15 -.8 L-15 .8 L-14 1 Z"};
     static final String AGM_S_SEEKER = "M12 -1.4 C14.5 -1.4 16 -.8 16.5 0 C16 .8 14.5 1.4 12 1.4 Z";
+    static final String[] IRON_BOMB = {"M-14 -2.6 C-6 -3.4 6 -3.4 12 -2 C15 -1 16 0 16 0 C16 0 15 1 12 2 C6 3.4 -6 3.4 -14 2.6 Z", "M-14 -2.6 L-19 -3.8 L-19 3.8 L-14 2.6 Z"};
     static final String[] AGM_L = {"M-28 -2.2 L24 -2.2 C28 -2.2 31 -1 32 0 C31 1 28 2.2 24 2.2 L-28 2.2 Z", "M-4 -2.2 L2 -2.2 L-6 -6.5 L-9 -6.5 Z", "M-4 2.2 L2 2.2 L-6 6.5 L-9 6.5 Z",
             "M-28 -2.2 L-22 -2.2 L-27 -7 L-29.5 -7 Z", "M-28 2.2 L-22 2.2 L-27 7 L-29.5 7 Z", "M-28 -1.6 L-30 -1.2 L-30 1.2 L-28 1.6 Z"};
     static final String AGM_L_SEEKER = "M24 -2.2 C28 -2.2 31 -1 32 0 C31 1 28 2.2 24 2.2 Z";
-    private static final int[] HELI_CLOSE = {0, 1, 2, 3, 5};   // SIDE_HELI without its rocket pod: the AGM rack goes there
+    private static final int[] HELI_CLOSE = {0, 1, 2, 3, 5};   // SIDE_HELI without its rocket pod: the swapped load goes there
     /** Strike band is taller than the frontline one: room for the altitude gap between the bomber stream and the two-ship. */
     static final double STRIKE_H = 92;
     /**
@@ -743,10 +749,18 @@ public final class ContestHud {
         if (h < .5) return 0;
         float al = (float) flicker(t, D - .4, D);
         boolean two = t >= ARM_CUT;
-        // shake: the helicopter's buzz in beat 1; in beat 2 a kick as the AGM drops and a bigger one as its motor lights
-        double amp = two ? .3 + 1.2 * Math.exp(-Math.pow((t - ARM_DROP) / .12, 2)) + 3.2 * Math.exp(-Math.pow((t - ARM_FIRE - .05) / .2, 2)) : .45;
+        double bt = two ? t - ARM_CUT : t;
+        double[] sw = two ? SWAP_BMR : SWAP_HELI;
+        double lab = sw[0], drop = sw[1], gone = sw[2], come = sw[3], snap = sw[4], arm = sw[5];
+        // where the old and the new load sit: slide 0..1 along SWAP_DIR and drop 0..1, or out of frame
+        boolean oldIn = bt < gone, newIn = bt >= gone;
+        double oSlide = bt < drop + .1 ? 0 : Math.pow(seg(bt, drop + .1, gone), 2), oDrop = ease(seg(bt, drop, drop + .1));
+        double nSlide = bt < come ? 1 - outCubic(seg(bt, gone, come)) : 0, nDrop = 1 - ease(seg(bt, come, snap));
+        double flash = bt > snap ? Math.max(0, 1 - (bt - snap) / .15) : 0;
+        // shake: the helicopter's buzz / the bomber's hum, a small kick as the old load unclips, a jolt as the new one snaps home
+        double amp = (two ? .3 : .45) + .8 * Math.exp(-Math.pow((bt - drop) / .06, 2)) + 1.8 * Math.exp(-Math.pow((bt - snap - .03) / .08, 2));
         double shx = amp * (Math.sin(t * 53) + .6 * Math.sin(t * 71 + 1.1)), shy = amp * (Math.sin(t * 61 + .4) + .6 * Math.sin(t * 79 + 2.6));
-        double bt = two ? t - ARM_CUT : t, zoom = two ? 1.04 + .04 * ease(seg(bt, 0, 2.7)) : 1.08 - .05 * ease(seg(t, 0, ARM_CUT));
+        double zoom = two ? 1.04 + .04 * ease(seg(bt, 0, D - ARM_CUT)) : 1.08 - .05 * ease(seg(t, 0, ARM_CUT));
         double roll = two ? .3 * Math.sin(t * 1.3) : .6 * Math.sin(t * 2.1);
         g.enableScissor((int) Math.floor(cx - bw / 2), (int) Math.floor(top), (int) Math.ceil(cx + bw / 2), (int) Math.ceil(top + h));
         ThreatCanvas c = new ThreatCanvas(g.pose().last().pose(), minPx);
@@ -755,9 +769,9 @@ public final class ContestHud {
         c.push();
         c.translate(cx + shx, mid + shy); c.rotate(roll); c.scale(zoom); c.translate(-cx, -mid);
         c.alpha = al;
-        double lx, ly;   // readout anchor (scene space)
-        String l1, l2;
-        double l1t, l2t;
+        double lx, ly, ex, ey;   // readout anchor and the point its leader line runs to (scene space)
+        int seekers;
+        String oldName, newName;
         if (!two) {
             // beat 1: ground far below and wisps streaming past (we fly right with the helicopter), the camera dollying along it
             double gx = -70 * t, gk = Math.floor(gx / 20);
@@ -771,8 +785,8 @@ public final class ContestHud {
             gp[60] = cx + 260; gp[61] = y + bh + 4;
             c.fill(gp, 0x3A3630, 1f);
             for (int k = 0; k < 4; k++) puff(c, ((cx + 300 + k * 170 - 380 * t) % 680 + 680) % 680 + cx - 340, y + 30 + 18 * k % 50, 16, 0xC9C6BD, .14f, k + 30);
-            double s6 = 6.2, hx = cx - 60 + 70 * (1 - ease(seg(t, 0, ARM_CUT))), hy = y + 18 + 1.2 * Math.sin(t * 2.1);   // framed on the rack: the body runs out of the top, behind the title
-            double[][] noses = new double[6][];
+            double s6 = 6.2, hx = cx - 60 + 70 * (1 - ease(seg(t, 0, ARM_CUT))), hy = y + 18 + 1.2 * Math.sin(t * 2.1);   // framed on the pylon: the body runs out of the top, behind the title
+            double[][] noses = new double[4][];
             c.push();
             c.translate(hx, hy); c.rotate(-2 + .6 * Math.sin(t * 1.7)); c.scale(s6);
             for (int lit = 0; lit < 2; lit++) {   // warm rim from the low sun, then the airframe
@@ -781,27 +795,44 @@ public final class ContestHud {
                 c.pop();
             }
             c.fill(new double[]{5, 2, 9, 2, 8.6, 3.4, 5.4, 3.4}, 0x0D0F12, 1f);   // pylon
-            c.fill(rect(.5, 3.4, 14.5, .6), 0x0D0F12, 1f);   // launcher beam
-            for (int r = 1; r >= 0; r--) for (int k = 2; k >= 0; k--) {   // 2 x 3 rack, the far ones up and back, lighter
-                int i = r * 3 + k;
-                double mx = 5.4 + k * 2.4 - r * .4, my = 5 + r * 2.1 + k * .5, ms = .42 - k * .04, at = .9 + i * .15;
-                boolean on = t > at;
-                c.push(); c.translate(mx, my); c.scale(ms);
-                for (String d : AGM_S) for (double[] part : ThreatPath.of(d).parts) c.fill(part, mix(0x0D0F12, 0x3B3C3E, k * .3), 1f);
-                for (double[] part : ThreatPath.of(AGM_S_SEEKER).parts) c.fill(part, on ? HOS : 0x2A2C30, on ? (float) (.65 + .35 * Math.sin(t * 9 + i)) : 1f);
+            if (oldIn) {   // the six unguided rockets on their beam
+                c.push(); c.translate(SWAP_DIR[0] * oSlide * 50, SWAP_DIR[1] * oSlide * 50 + 1.2 * oDrop);
+                c.fill(rect(.5, 3.4, 14.5, .6), 0x0D0F12, 1f);
+                for (int r = 1; r >= 0; r--) for (int k = 2; k >= 0; k--) {
+                    c.push(); c.translate(5.4 + k * 2.4 - r * .4, 5 + r * 2.1 + k * .5); c.scale(.42 - k * .04);
+                    for (String d : RKT) for (double[] part : ThreatPath.of(d).parts) c.fill(part, mix(0x0D0F12, 0x3B3C3E, k * .3), 1f);
+                    c.pop();
+                }
                 c.pop();
-                noses[i] = new double[]{hx + s6 * (mx + 15 * ms), hy + s6 * my, at};
+            }
+            if (newIn) {   // the quad Hellfire launcher: two rails, two deep
+                double ox = SWAP_DIR[0] * nSlide * 50, oy = SWAP_DIR[1] * nSlide * 50 + 1.2 * nDrop;
+                c.push(); c.translate(ox, oy);
+                c.fill(rect(1.5, 3.4, 12.5, .7), 0x0D0F12, 1f);
+                c.fill(rect(2, 6.2, 11.4, .5), 0x121418, 1f);
+                for (int r = 1; r >= 0; r--) for (int k = 1; k >= 0; k--) {
+                    int i = r * 2 + k;
+                    double mx = 6.2 + k * 2.6 - r * .3, my = 5 + r * 2.6 + k * .5, ms = .44 - k * .04, at = arm + i * .15;
+                    boolean on = bt > at;
+                    c.push(); c.translate(mx, my); c.scale(ms);
+                    for (String d : AGM_S) for (double[] part : ThreatPath.of(d).parts) c.fill(part, mix(0x0D0F12, 0x3B3C3E, k * .3), 1f);
+                    for (double[] part : ThreatPath.of(AGM_S_SEEKER).parts) c.fill(part, on ? HOS : 0x2A2C30, on ? (float) (.65 + .35 * Math.sin(t * 9 + i)) : 1f);
+                    if (flash > 0) for (String d : AGM_S) for (double[] part : ThreatPath.of(d).parts) c.fill(part, W, (float) (.5 * flash));   // snapped home
+                    c.pop();
+                    noses[i] = new double[]{hx + s6 * (mx + 15 * ms + ox), hy + s6 * (my + oy), at};
+                }
+                c.pop();
             }
             c.pop();
-            for (double[] n : noses) {   // lock brackets snap in as each seeker arms
-                double a = t - n[2];
+            if (oldIn && bt > lab && bt < drop) brackets(c, hx + s6 * 8.5, hy + s6 * 6.3, 50 + 10 * (1 - outCubic(seg(bt, lab, lab + .2))), 22, W, .8f);   // the old load picked out
+            if (newIn && bt > snap) for (double[] n : noses) {   // lock brackets snap in as each seeker arms
+                double a = bt - n[2];
                 if (a < 0) continue;
                 double r = 3 + 5 * (1 - outCubic(Math.min(1, a / .2)));
                 brackets(c, n[0], n[1], r, r, a < .2 ? W : HOS, a < .2 ? 1f : .8f);
             }
-            lx = noses[0][0] + 16; ly = noses[0][1] - 3;
-            c.line(noses[0][0] + 5, noses[0][1], lx - 2, ly + 4, .5, W2, (float) (.6 * Math.min(1, Math.max(0, (t - .8) * 4))));
-            l1 = "AGM \u00d76"; l1t = t - .8; l2 = t > 1.75 ? "ARMED" : ""; l2t = t - 1.75;
+            lx = hx + s6 * 17.5; ly = hy + s6 * 5.2; ex = hx + s6 * 14.5; ey = hy + s6 * 5.6;
+            seekers = 4; oldName = "RKT \u00d76"; newName = "HELLFIRE \u00d74";
             for (int k = 0; k < 2; k++) {   // rotor shadow flicking over the lens
                 double ph = (t * 6.3 + k * .5) % 1;
                 if (ph < .18) c.fill(rect(cx - bw / 2, y + bh * (ph / .18) - 30, bw, 26), 0x000000, .12f);
@@ -815,51 +846,60 @@ public final class ContestHud {
             c.fill(ThreatCanvas.circle(cx - 65, y + 35, 7, 7), 0x1C1F24, 1f);
             c.fill(ThreatCanvas.circle(cx - 65, y + 35, 4.5, 4.5), 0x08090B, 1f);
             c.fill(new double[]{cx + 8, y + 26, cx + 50, y + 24, cx + 46, y + 44, cx + 14, y + 45}, 0x101216, 1f);   // pylon
-            // the AGM: armed, then dropped clear, then the motor lights and it accelerates away
-            double fall = t < ARM_DROP ? 0 : 34 * Math.pow(Math.min(t, ARM_FIRE + .3) - ARM_DROP, 2) + (t > ARM_FIRE + .3 ? 20 * (t - ARM_FIRE - .3) : 0);
-            double go = t < ARM_FIRE ? 0 : .5 * 1400 * Math.pow(t - ARM_FIRE, 2);
-            double pitch = t < ARM_DROP ? 0 : Math.min(4, 14 * (t - ARM_DROP)) - (t > ARM_FIRE ? Math.min(4, 10 * (t - ARM_FIRE)) : 0);
-            double ms = 2.5, mx = cx + 30 + go, my = y + 52 + fall;
-            if (t > ARM_FIRE) for (double te = ARM_FIRE; te < t; te += .012) {   // smoke trail left in the air, which streams back past us
-                double age = t - te, px = cx + 30 + .5 * 1400 * Math.pow(te - ARM_FIRE, 2) - 30 * ms - 220 * age;
-                double py = y + 52 + 34 * Math.pow(Math.min(te, ARM_FIRE + .3) - ARM_DROP, 2) + 2.5 * Math.sin(te * 53) * Math.min(1, age * 3) - 4 * age;
-                double r = 1.5 + 16 * Math.pow(age, .7) * (.8 + .4 * Math.abs(Math.sin(te * 97)));
-                c.fill(ThreatCanvas.circle(px, py, r, r), 0xCFC8BB, (float) (.32 * Math.max(0, 1 - age / 1.3)));
-            }
-            c.push(); c.translate(mx, my); c.rotate(pitch); c.scale(ms);
-            if (t > ARM_FIRE) {
-                double fl = 10 + 5 * Math.abs(Math.sin(t * 47));
-                c.fill(new double[]{-30, -1.6, -30 - fl, 0, -30, 1.6}, 0xFFB15C, 1f);
-                c.fill(new double[]{-30, -.8, -30 - fl * .5, 0, -30, .8}, 0xFFF1C4, 1f);
-            }
-            for (int lit = 0; lit < 2; lit++) {
-                c.push(); c.translate(0, lit == 0 ? -.25 : 0);
-                for (String d : AGM_L) for (double[] part : ThreatPath.of(d).parts) c.fill(part, lit == 0 ? 0xC98A52 : 0x15171B, lit == 0 ? .45f : 1f);
+            if (oldIn) {   // an ejector rack of three iron bombs
+                c.push(); c.translate(SWAP_DIR[0] * oSlide * 320, SWAP_DIR[1] * oSlide * 320 + 6 * oDrop);
+                c.fill(new double[]{cx - 18, y + 44, cx + 78, y + 44, cx + 76, y + 47.5, cx - 16, y + 47.5}, 0x101216, 1f);
+                for (double[] b : new double[][]{{cx + 2, y + 53}, {cx + 56, y + 53}, {cx + 30, y + 63}}) {
+                    c.push(); c.translate(b[0], b[1]); c.scale(1.4);
+                    for (int lit = 0; lit < 2; lit++) {
+                        c.push(); c.translate(0, lit == 0 ? -.25 : 0);
+                        for (String d : IRON_BOMB) for (double[] part : ThreatPath.of(d).parts) c.fill(part, lit == 0 ? 0xC98A52 : 0x15171B, lit == 0 ? .45f : 1f);
+                        c.pop();
+                    }
+                    c.pop();
+                }
                 c.pop();
             }
-            boolean on = bt > .5;
-            for (double[] part : ThreatPath.of(AGM_L_SEEKER).parts) c.fill(part, on ? HOS : 0x2A2C30, on ? (float) (.7 + .3 * Math.sin(t * 9)) : 1f);
-            c.pop();
-            if (t > ARM_FIRE && t < ARM_FIRE + .08) c.fill(rect(cx - bw / 2, y, bw, bh), 0xFFF1C4, .25f);
-            double nx = mx + 32 * ms, ny = my;
-            if (bt > .5 && t < ARM_FIRE + .2) {
-                double a = bt - .5, r = 5 + 9 * (1 - outCubic(Math.min(1, a / .2)));
-                brackets(c, nx, ny, r, r, a < .2 ? W : HOS, a < .2 ? 1f : .8f);
+            double ms = 2.5, mx = cx + 30, my = y + 52;
+            if (newIn) {   // the big AGM
+                c.push(); c.translate(SWAP_DIR[0] * nSlide * 320 + mx, SWAP_DIR[1] * nSlide * 320 + 6 * nDrop + my); c.scale(ms);
+                for (int lit = 0; lit < 2; lit++) {
+                    c.push(); c.translate(0, lit == 0 ? -.25 : 0);
+                    for (String d : AGM_L) for (double[] part : ThreatPath.of(d).parts) c.fill(part, lit == 0 ? 0xC98A52 : 0x15171B, lit == 0 ? .45f : 1f);
+                    c.pop();
+                }
+                boolean on = bt > arm;
+                for (double[] part : ThreatPath.of(AGM_L_SEEKER).parts) c.fill(part, on ? HOS : 0x2A2C30, on ? (float) (.7 + .3 * Math.sin(t * 9)) : 1f);
+                if (flash > 0) for (String d : AGM_L) for (double[] part : ThreatPath.of(d).parts) c.fill(part, W, (float) (.5 * flash));   // snapped home
+                c.pop();
             }
-            boolean shown = t < ARM_FIRE + .4;
-            if (shown) c.line(nx + 6, ny - 3, nx + 18, ny - 12, .5, W2, (float) (.6 * Math.min(1, Math.max(0, (bt - .3) * 4))));
-            lx = nx + 20; ly = ny - 18;
-            l1 = shown ? "AGM \u00d72" : ""; l1t = bt - .3;
-            l2 = shown && bt > .9 ? (t > ARM_FIRE ? "LAUNCH" : "ARMED") : ""; l2t = t > ARM_FIRE ? t - ARM_FIRE : bt - .9;
+            if (oldIn && bt > lab && bt < drop) brackets(c, cx + 30, y + 56, 58 + 10 * (1 - outCubic(seg(bt, lab, lab + .2))), 16, W, .8f);   // the old load picked out
+            if (newIn && bt > arm) {
+                double a = bt - arm, r = 5 + 9 * (1 - outCubic(Math.min(1, a / .2)));
+                brackets(c, mx + 32 * ms, my, r, r, a < .2 ? W : HOS, a < .2 ? 1f : .8f);
+            }
+            lx = cx + 128; ly = y + 34; ex = cx + 112; ey = y + 46;
+            seekers = 1; oldName = "BOMB \u00d73"; newName = "AGM \u00d72";
         }
+        c.line(ex, ey, lx - 2, ly + 4, .5, W2, (float) (.6 * Math.min(1, Math.max(0, (bt - lab) * 4))));
         c.pop();
         if (t > ARM_CUT - .06 && t < ARM_CUT + .1) {   // the hard cut: a white frame and torn scanline slices
             c.fill(rect(cx - bw / 2, y, bw, bh), W, .35f * al);
             for (int k = 0; k < 6; k++) c.fill(rect(cx - bw / 2 + 40 * Math.sin(k * 7.1 + t * 90), y + bh * ((k * .37 + t * 5) % 1), bw, 2 + k % 3), k % 2 == 1 ? 0x0D0F12 : W, .5f * al);
         }
         c.end();
-        if (!l1.isEmpty() && l1t > 0) text(g, font, decode(l1, l1t, .3), lx + shx, ly + shy, 6, W, al, 0, 1.2);   // readout rides with the shake
-        if (!l2.isEmpty() && l2t > 0) text(g, font, decode(l2, l2t, .3), lx + shx, ly + shy + 8, 6, HOS, al, 0, 1.2);
+        // the readout: what is on the pylon and what is happening to it; it rides with the shake
+        double armed = arm + (seekers - 1) * .15 + .1;
+        String s1 = bt < gone ? oldName : newName, s2;
+        double t1 = bt < gone ? bt - lab : bt - gone, t2;
+        int c2;
+        if (bt < drop) { s2 = "LOADED"; t2 = bt - lab - .2; c2 = W2; }
+        else if (bt < gone) { s2 = "REMOVE"; t2 = bt - drop; c2 = AMB; }
+        else if (bt < snap) { s2 = "MOUNT"; t2 = bt - gone; c2 = W; }
+        else if (bt < armed) { s2 = "MOUNTED"; t2 = bt - snap; c2 = W; }
+        else { s2 = "ARMED"; t2 = bt - armed; c2 = HOS; }
+        if (t1 > 0) text(g, font, decode(s1, t1, .3), lx + shx, ly + shy, 6, W, al, 0, 1.2);
+        if (t2 > 0) text(g, font, decode(s2, t2, .3), lx + shx, ly + shy + 8, 6, c2, al, 0, 1.2);
         cutTitle(g, font, c, t, cx, bw, y, bh, top, h, al, open * (1 - close), "THREAT UPGRADE \u00b7 AGM ARMED", "敌方换装空地导弹");
         return (int) Math.ceil(y + bh);
     }
