@@ -1,6 +1,6 @@
 # 战役控制区占领与争夺细化（campaign-capture-refine）
 
-- owner：Claude（本会话）；状态：**已实现（分支 `feat/campaign-wave-defense-20261023`），编译/封存通过，运行待验**
+- owner：Claude（本会话）；状态：**已实现（分支 `feat/campaign-wave-defense-20261023`），编译/封存通过，已部署海猴，运行待验**
 - 基线：战役代码**不在 main**，在 `feat/s25o-integration-20261023`（最新整合线，含 e4be0a5b 据点占领）。实现须基于该分支开新分支。
 - 已部署的 f6c8037f **不含**据点占领（e4be0a5b 不是其祖先）。
 - 预计文件：`campaign/CampaignFront`、`CampaignSite`、`CampaignConfig`、`CampaignSavedData`、`CampaignSnapshotPacket`、`campaign/client/*` 据点 HUD/地图。
@@ -142,3 +142,4 @@ ch53 蓝图：`.minecraft/versions/大冒险海权论V2.3 海猴V1.0/ai_schemati
 
 ## 验证记录
 - 2026-10-23：`compileJava`/`reobfJar --offline`（sealCores key c1cd4be4）通过；`tools/ai/test_campaign_*.py` 16 个全过（capture 46 项含真 CampaignSite/SiegeSlot/CampaignSiege 存取与冷却）。未进游戏。
+- 2026-10-23 18:09：本地分支 `deploy/wave-defense-20261023`（release/0.1.2 + 本分支，构建提交 23904704，未推送）封存包部署到海猴 `mods/early-warning-0.1.2.jar`，SHA256 131EBA21…EB852；旧包 FB0676D0 备份在 `radaraddon-backups/20261023-180900`。部署前无游戏进程；TAOV2/2.3c 目录已不存在；专用服未同步；实机未验。主通道 364、战役通道 9：双端同 jar 全退再进。
