@@ -39,11 +39,11 @@ import static com.yourname.radaraddon.campaign.client.ThreatIcons.seg;
  *    one banking a little while the scene buffets as it passes (the text stays still), the middle one climbing slowly; the
  *    camera pushes in, pans and drifts like handheld. Silhouettes are backlit with an orange rim; scanlines.
  * Strike cut-in "敌方空中打击群出动" (second wave, user 10-23): a taller band high above a cloud sea with sun glare. Far
- *    up, a bomber stream of three vics (nine) in true perspective recedes left to right towards a vanishing point, four
- *    converging contrails each, nearer ones bigger, further ones hazed into the sky. Far below on the cloud tops a fighter
- *    two-ship on afterburner rips past the same way; the wingman, stepped up and well behind, passes after the leader
- *    flying a barrel roll round the flight line (up and over, then in close). The altitude gap is the point. The scene
- *    shakes as each fighter crosses (the text stays still); near wisps in front.
+ *    up, a bomber stream of three vics (nine) in true perspective, spread near / middle / far, flies left to right
+ *    towards a vanishing point, four converging contrails each, further ones hazed into the sky. Far below on the cloud
+ *    tops a fighter two-ship on afterburner rips past the same way; the wingman, a ship length back and stepped up, flies
+ *    a barrel roll round the flight line (up and over, then swinging in so close the band crops it). The altitude gap is
+ *    the point. The scene shakes as they cross (the text stays still); near wisps in front.
  * Animation only for now: the contest server logic feeds it through the static calls below; /contesthud demo plays a script.
  * Every look-and-feel constant is in the block right below, for tuning.
  */
@@ -67,12 +67,13 @@ public final class ContestHud {
     static final double STRIKE_H = 92;
     /**
      * Bomber stream in real perspective (world units; camera at the origin looking +z, focal BF, horizon on the cloud line):
-     * three vics in echelon stepping towards the lens (and down, so they stay under the title), so the rear vics are nearer
-     * and bigger and the lead vic recedes small towards the vanishing point; each vic is a lead and two wingmen either side
-     * ({along, lateral (+ away from the lens), up}). BK: sprite scale times depth.
+     * three vics spread near / middle / far rather than on one line - the near one big on the left, the middle one smaller
+     * in the centre, the far one tiny on the right close to the horizon - each placed by where its lead starts on screen
+     * {x from centre, px above the horizon, depth}; each vic is a lead and two wingmen either side {along, lateral (+ away
+     * from the lens), up}. BK: sprite scale times depth.
      */
-    static final double BF = 300, BK = 460, BALT = 200, BHEAD = Math.toRadians(15), BV = 85;
-    static final double[][] VICS = {{0, 0, 0}, {-380, -120, -18}, {-760, -240, -36}}, VIC = {{0, 0, 0}, {-120, -90, -5}, {-120, 90, 5}};
+    static final double BF = 300, BK = 460, BHEAD = Math.toRadians(15), BV = 85;
+    static final double[][] VICS = {{-150, 50, 650}, {-10, 59, 1100}, {115, 42, 1700}}, VIC = {{0, 0, 0}, {-120, -90, -5}, {-120, 90, 5}};
     /** The bomber from below for the perspective view: round fuselage, swept wings, four podded engines, tailplane. */
     static final String[] PLAN_BMR = {
             "M34 0 C34 -1.8 31 -3 26 -3 L-26 -2.6 C-29 -2.4 -31 -1.2 -31 0 C-31 1.2 -29 2.4 -26 2.6 L26 3 C31 3 34 1.8 34 0 Z",
@@ -457,7 +458,7 @@ public final class ContestHud {
         if (h < .5) return 0;
         float al = (float) flicker(t, D - .4, D);
         double pan = 20 - 40 * seg(t, 0, D), zoom = 1.1 - .1 * ease(seg(t, 0, D));   // camera trucks along with the formation
-        double bell = Math.min(1, Math.exp(-Math.pow((t - 1.75) / .4, 2)) + .8 * Math.exp(-Math.pow((t - 3.0) / .35, 2)));   // leader crossing, then the rolling wingman swinging in close: the scene (not the text) shakes
+        double bell = Math.min(1, Math.exp(-Math.pow((t - 1.75) / .4, 2)) + .8 * Math.exp(-Math.pow((t - 2.05) / .3, 2)));   // leader crossing, then the rolling wingman swinging in close: the scene (not the text) shakes
         double shx = 4 * bell * (Math.sin(t * 53) + .6 * Math.sin(t * 71 + 1.1)), shy = 3 * bell * (Math.sin(t * 61 + .4) + .6 * Math.sin(t * 79 + 2.6));
         double roll = .5 * Math.sin(t * 1.1) + 1.2 * bell * Math.sin(t * 37), drift = .7 * Math.sin(t * 1.5);
         g.enableScissor((int) Math.floor(cx - bw / 2), (int) Math.floor(top), (int) Math.ceil(cx + bw / 2), (int) Math.ceil(top + h));
@@ -471,18 +472,20 @@ public final class ContestHud {
         for (int k = -1; k < 14; k++) puff(c, cx - 230 + k * 36 + pan * .15, y + bh + 2, 13 + 4 * Math.abs(Math.sin(k * 1.9)), 0xD6DEE8, .7f, k);   // cloud sea
         for (int k = 0; k < 5; k++) puff(c, cx - 200 + k * 100 + pan * .3, y + 56 + 3 * Math.sin(k * 2.3), 8 + 3 * (k % 2), 0xB7C4D2, .22f, k + 9);   // thin layer between the two altitudes
         bombers(c, cx, y + 92, t, pan * .2);   // horizon on the cloud line
-        // fighter two-ship low on the cloud tops, same heading: wingman stepped up and back (further, so smaller and slower)
+        // fighter two-ship low on the cloud tops, same heading: wingman about a ship length back and stepped up (a bit further)
         double climb = 6 * ease(seg(t, 1.2, 2.6));
         // wingman: a barrel roll, flown round the flight line rather than on the spot: it climbs up and over (top turned to
-        // the lens, further off, smaller), then swings down and in towards the lens (belly, bigger, wider of centre) and back
-        double phi = 2 * Math.PI * ease(seg(t, 2.1, 3.5)), k = 1 - .3 * Math.sin(phi), wx = cx - 1080 + 380 * t + pan;
-        double wy = y + 62 - climb - 9 * (1 - Math.cos(phi)), lx = cx - 900 + 520 * t + pan, ly = y + 82 - climb;
-        if (k < 1.2) {   // passes in front of the leader's depth at the bottom of the roll
-            jet(c, cx + (wx - cx) * k, wy, 1.5 * k, t, phi);
+        // the lens, further off, smaller), then swings down and in right by the lens (belly, true 1/z perspective about the
+        // screen centre: twice the size and pushed outward, so the band crops it and only part of the airframe shows) and back.
+        // The near side of the roll sits low, past the band's bottom edge and clear of the title.
+        double phi = 2 * Math.PI * ease(seg(t, 1.3, 2.4)), k = 1 / (1 + .5 * Math.sin(phi)), wx = cx - 970 + 480 * t + pan;
+        double wy = y + 64 - climb - 9 * (1 - Math.cos(phi)) + 14 * Math.max(0, -Math.sin(phi)), lx = cx - 900 + 520 * t + pan, ly = y + 82 - climb;
+        if (k < 1.4) {   // in front of the leader when it swings in close
+            jet(c, cx + (wx - cx) * k, mid + (wy - mid) * k, 1.5 * k, t, phi);
             jet(c, lx, ly, 2.1, t + .3, 0);
         } else {
             jet(c, lx, ly, 2.1, t + .3, 0);
-            jet(c, cx + (wx - cx) * k, wy, 1.5 * k, t, phi);
+            jet(c, cx + (wx - cx) * k, mid + (wy - mid) * k, 1.5 * k, t, phi);
         }
         for (int k = 0; k < 3; k++) puff(c, cx - 260 + k * 230 - 160 * t + pan * 1.6, y + bh * (.3 + .28 * k), 22, 0xE8EEF5, .18f, k + 20);   // wisps in front
         c.pop();
@@ -501,9 +504,9 @@ public final class ContestHud {
         double dx = Math.cos(BHEAD), dz = Math.sin(BHEAD), u = BK / BF;   // flight line, world units per sprite unit
         int n = 0;
         for (double[] v : VICS) for (double[] o : VIC) {
-            double a = v[0] + o[0] + BV * t, l = v[1] + o[1];
+            double a = o[0] + BV * t, l = o[1];   // along the flight line, lateral (+ away from the lens)
             double[] b = BOMBERS[n++];
-            b[0] = 187 + a * dx - l * dz; b[1] = BALT + v[2] + o[2] + Math.sin(t * .8 + a) * .6; b[2] = 1400 + a * dz + l * dx;
+            b[0] = v[0] * v[2] / BF + a * dx - l * dz; b[1] = v[1] * v[2] / BF + o[2] + Math.sin(t * .8 + v[0] + o[0]) * .6; b[2] = v[2] + a * dz + l * dx;
         }
         for (int i = 1; i < n; i++) for (int j = i; j > 0 && BOMBERS[j][2] > BOMBERS[j - 1][2]; j--) {   // far first
             double[] tmp = BOMBERS[j]; BOMBERS[j] = BOMBERS[j - 1]; BOMBERS[j - 1] = tmp;
