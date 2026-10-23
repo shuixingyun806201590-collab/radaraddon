@@ -1720,5 +1720,9 @@
   "fleet.radaraddon.vikhr_help": "普通挂架装填，最多 6 发（APU-6 六联装）；光电吊舱激光照射目标后发射，激光指引飞行；串联破甲弹头，对装甲穿深高、爆炸范围小。没有激光时按雷达锁定直射。",
   "block.radaraddon.campaign_tor": "道尔防空车",
   "block.radaraddon.campaign_gepard": "猎豹防空车",
-  "block.radaraddon.campaign_t72": "T-72 坦克"
+  "block.radaraddon.campaign_t72": "T-72 坦克",
+  "item.radaraddon.s25o": "S-25-O 重型航空火箭弹",
+  "block.radaraddon.o25_launcher": "O-25 单管火箭发射筒",
+  "entity.radaraddon.s25o_rocket": "S-25-O 火箭弹",
+  "fleet.radaraddon.s25o_help": "无制导 · 单发 O-25 · 短时点火后弹道飞行；下降至地面约5格空爆，接触备用。"
 }
