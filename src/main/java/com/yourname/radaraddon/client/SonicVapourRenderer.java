@@ -23,10 +23,10 @@ import java.util.Iterator;
 import java.util.Map;
 
 /**
- * Transonic vapour cone drawn as a milky bowl on the airframe (user 10-23, after comparing with the F/A-18 photo and War
+ * Transonic vapour cone drawn as a milky cone on the airframe (user 10-23, after comparing with the F/A-18 photo and War
  * Thunder: particle puffs read as "a lump of dough with lumps", the real thing is one smooth cloud).
- * Shape: apex at -0.08 L on the axis; the front surface is a paraboloid lying 0.2 L further back at r = span and reaching
- * 1.4 span. The front is crisp and the cloud fades backward through nested bowls over 0.4 L, and outward past half the
+ * Shape (user: "a cone, not an arc"): apex at -0.05 L on the axis, straight sides at 58 degrees to the axis, reaching
+ * 1.6 span. The front is crisp and the cloud fades backward through nested cones over 0.4 L, and outward past half the
  * radius; milky texture, slow drift, slight flicker. Placed through the ship's render transform each frame, so it stays
  * glued to the hull; the ridden craft's own cone is faint. Own mesh buffer; top-level class.
  */
@@ -34,12 +34,12 @@ import java.util.Map;
 public final class SonicVapourRenderer {
 
     static final ResourceLocation TEXTURE = new ResourceLocation(RadarAddonMod.MOD_ID, "textures/effect/vapour_cone.png");
-    static final double APEX = -0.08, CURVE = 0.2, REACH = 1.4, DEPTH = 0.4;
+    static final double APEX = -0.05, SLOPE = 1.0 / Math.tan(Math.toRadians(58)), REACH = 1.6, DEPTH = 0.4;
     private static final int SHELLS = 12, RINGS = 9, AROUND = 32;
     /** Fade in / out time constants, seconds; a tick without an update counts as target 0. */
     private static final double FADE_IN_S = 0.12, FADE_OUT_S = 0.35;
-    /** Unit shape, filled once: per shell and ring the radius (× span) and axial offset (× length, excluding the
-     *  span-dependent curve) and the alpha; per segment cos/sin. */
+    /** Unit shape, filled once: per ring the radius fraction and outward fade, per shell the offset / growth / alpha,
+     *  per segment cos/sin. */
     private static final double[] RING_Q = new double[RINGS + 1], COS = new double[AROUND + 1], SIN = new double[AROUND + 1];
     private static final double[] SHELL_ALPHA = new double[SHELLS], SHELL_BACK = new double[SHELLS], SHELL_GROW = new double[SHELLS];
     private static final double[] RING_FADE = new double[RINGS + 1];
@@ -47,7 +47,7 @@ public final class SonicVapourRenderer {
     static {
         for (int j = 0; j <= RINGS; j++) {
             double q = j / (double) RINGS, e = Math.max(0, Math.min(1, (q - 0.45) / 0.55));
-            RING_Q[j] = Math.pow(q, 1.3);
+            RING_Q[j] = q;
             RING_FADE[j] = 1 - e * e * (3 - 2 * e);
         }
         for (int i = 0; i <= AROUND; i++) {
@@ -108,7 +108,7 @@ public final class SonicVapourRenderer {
                 Vec3 c = centre(mc, e.getKey(), s);
                 if (c == null) continue;
                 double flick = 0.92 + 0.08 * Math.sin(secs * 31.0) * Math.sin(secs * 17.0 + 1.3);
-                double alpha = Math.min(1, s.shown * 1.6) * flick * (s.ridden ? 0.3 : 1.0);
+                double alpha = Math.min(1, s.shown * 2.0) * flick * (s.ridden ? 0.3 : 1.0);
                 if (buf == null) buf = MESH.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR_TEX);
                 bowl(buf, mat, c.subtract(cam), s, (float) (-(secs * 0.15) % 1.0), alpha);
             }
@@ -144,7 +144,7 @@ public final class SonicVapourRenderer {
         return Double.isFinite(s.wx) ? new Vec3(s.wx, s.wy, s.wz) : null;
     }
 
-    /** All nested bowls of one craft, around its flow axis. */
+    /** All nested cones of one craft, around its flow axis. */
     private static void bowl(BufferBuilder buf, Matrix4f mat, Vec3 c, SonicVapourState s, float scroll, double alpha) {
         double L = s.length, W = Math.max(1, s.span);
         double fx = s.dx, fy = s.dy, fz = s.dz;
@@ -156,9 +156,9 @@ public final class SonicVapourRenderer {
         double[] px = new double[RINGS + 1], al = new double[RINGS + 1], rr = new double[RINGS + 1];
         for (int k = 0; k < SHELLS; k++) {
             for (int j = 0; j <= RINGS; j++) {
-                double r = REACH * W * SHELL_GROW[k] * RING_Q[j], q = r / W;
+                double r = REACH * W * SHELL_GROW[k] * RING_Q[j];
                 rr[j] = r;
-                px[j] = (APEX - SHELL_BACK[k]) * L - CURVE * L * q * q;
+                px[j] = (APEX - SHELL_BACK[k]) * L - SLOPE * r;
                 al[j] = Math.min(1, alpha * SHELL_ALPHA[k] * RING_FADE[j]);
             }
             float uo = k * 0.31f;

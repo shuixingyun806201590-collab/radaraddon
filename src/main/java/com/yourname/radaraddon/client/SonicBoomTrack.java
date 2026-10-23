@@ -53,6 +53,14 @@ public final class SonicBoomTrack {
         return false;
     }
 
+    /** Position of the sample before the latest into out[0..2]; false with fewer than two samples. */
+    public boolean previous(double[] out) {
+        if (count < 2) return false;
+        int i = index(count - 2);
+        out[0] = x[i]; out[1] = y[i]; out[2] = z[i];
+        return true;
+    }
+
     /** Latest speed, m/s. */
     public double speed() { return count == 0 ? 0 : v[index(count - 1)]; }
 

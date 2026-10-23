@@ -146,7 +146,7 @@ code { font-family: ui-monospace, Consolas, monospace; font-size: .92em; color: 
 
   <div class="notes">
     <p>站位：玩家站在平地上，眼高 1.62 格；1 格 = 1 m，声速 340 m/s。飞机是 21×5×14 格的 VS 方块战斗机，导弹长 5 格。聊天栏的那行是开了 <code>/sonicboom debug</code> 后新版打印的诊断。</p>
-    <p>新版凝结锥照 F/A-18 实拍和战争雷霆做成贴在机身上的乳白色碗形：从机翼后方开始，前沿清楚、向后向外渐淡，没有烟团；参数与仓库代码一致。浏览器里的地形、飞机外形、天空是示意；游戏里 VS 船体插值方式可能让凝结环前后偏几格，需进游戏确认。</p>
+    <p>新版凝结锥照 F/A-18 实拍和战争雷霆做成贴在机身上的乳白色圆锥：从机翼后方开始，前沿清楚、向后向外渐淡，没有烟团；低空高速掠过时地面扬尘（复用直升机旋翼扬尘粒子）。参数与仓库代码一致。浏览器里的地形、飞机外形、天空是示意；游戏里 VS 船体插值方式可能让凝结环前后偏几格，需进游戏确认。</p>
   </div>
 </div>
 
@@ -167,12 +167,15 @@ const ASSETS={"cone":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYA
 
   // ---------------- scenarios ----------------
   const SC = {
+    low: { name: "超低空掠地", kind: "jet", x0: -1800, y: 14, z: -45, v0: 0.96 * C, accelX: -500, a: 12, vmax: 1.15 * C, dur: 9,
+      old: "离地 14 格掠过：越过音速那一 tick 冒冲击环和烟管，响一声；地面没有任何反应。",
+      nu: "离地 14 格掠过：机身套着凝结锥，身下地面一路扬起灰尘，向两侧翻滚散开；过了头顶\"砰-砰\"。" },
     pass: { name: "超音速低空通场", kind: "jet", x0: -3000, y: 90, z: -35, v0: 1.3 * C, dur: 15,
       old: "飞机一直以超音速进入 720 格范围，从没\"越过\"音速线，所以一声都不响，也没有任何烟。",
       nu: "飞机过头顶后约 80 格，马赫锥扫到你：\"砰-砰\"两响（间隔 0.15 s），轻微震屏。" },
     trans: { name: "跨音速加速掠过", kind: "jet", x0: -2300, y: 110, z: -30, v0: 0.92 * C, accelX: -1138, a: 10, vmax: 1.22 * C, dur: 13,
       old: "速度越过 340 m/s 的那一 tick：机头前冒出一个直径 70 格的白色冲击环，机身后拖出几百格长的烟管；约 0.8 s 后响一声（此时飞机正好飞到头顶附近）。",
-      nu: "接近 1 马赫时机翼后方张开一个乳白色碗形凝结锥，前沿清楚、往后往外渐淡，罩住后机身；出了跨音速区时慢慢淡掉。飞机过了头顶才\"砰-砰\"。" },
+      nu: "接近 1 马赫时机翼后方张开一个乳白色圆锥形凝结锥，前沿清楚、往后往外渐淡，罩住后机身；出了跨音速区时慢慢淡掉。飞机过了头顶才\"砰-砰\"。" },
     away: { name: "背向离开时破音障", kind: "jet", x0: -160, y: 100, z: -20, v0: 0.88 * C, accelX: -1e9, a: 18, vmax: 1.3 * C, dur: 12,
       old: "飞机背对你加速，越过音速时你照样听到一声，并看到远处的冲击环和烟管。",
       nu: "激波锥永远追不上你：没有音爆。只看到远去的飞机短暂带出凝结环。" },
@@ -369,10 +372,10 @@ const ASSETS={"cone":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYA
   })();
 
   const FOGU = { fogColor: { value: new THREE.Color(0xc3d8ff) }, fogNear: { value: 420 }, fogFar: { value: 2400 } };
-  // ---------------- vapour cone (new): a milky bowl riding the airframe ----------------
-  // Mirrors SonicVapourRenderer (reference: the F/A-18 photo and War Thunder): apex at -0.08 L, front surface a paraboloid
-  // 0.2 L further back at r = span, reaching 1.4 span; crisp front, fading backward through 12 nested bowls over 0.4 L and
-  // outward past half the radius.
+  // ---------------- vapour cone (new): a milky cone riding the airframe ----------------
+  // Mirrors SonicVapourRenderer (reference: the F/A-18 photo and War Thunder): apex at -0.05 L, straight sides at 58 degrees
+  // to the axis, reaching 1.6 span; crisp front, fading backward through 12 nested cones over 0.4 L and outward past half
+  // the radius.
   const coneTex = new THREE.TextureLoader().load(ASSETS.cone); coneTex.wrapS = coneTex.wrapT = THREE.RepeatWrapping;
   const CONE_VS = `attribute float aProf; varying vec2 vUv; varying float vP; varying float vD; uniform vec2 uOff;
     void main() { vUv = uv + uOff; vP = aProf; vec4 mv = modelViewMatrix * vec4(position, 1.0); vD = -mv.z; gl_Position = projectionMatrix * mv; }`;
@@ -380,14 +383,14 @@ const ASSETS={"cone":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYA
     varying vec2 vUv; varying float vP; varying float vD;
     void main() { vec4 t = texture2D(map, vUv); float a = t.a * vP * uA; if (a < 0.004) discard;
       gl_FragColor = vec4(mix(t.rgb, fogColor, smoothstep(fogNear, fogFar, vD)), a); }`;
-  const BOWL = { apex: -.08, curve: .2, reach: 1.4, depth: .4, shells: 12, rings: 10, around: 36 };
+  const BOWL = { apex: -.05, slope: 1 / Math.tan(58 * Math.PI / 180), reach: 1.6, depth: .4, shells: 12, rings: 10, around: 36 };
   function bowl(L, W) {
     const B = BOWL, pos = [], uv = [], prof = [], idx = [];
     for (let k = 0; k < B.shells; k++) {
       const t = k / (B.shells - 1), back = t * B.depth * L, grow = 1 + .15 * t, sa = (k === 0 ? .3 : .19) * Math.pow(1 - .9 * t, 1.6), base = pos.length / 3;
       for (let j = 0; j <= B.rings; j++) for (let i = 0; i <= B.around; i++) {
-        const q = j / B.rings, r = B.reach * W * grow * Math.pow(q, 1.3), th = i / B.around * Math.PI * 2;
-        const x = B.apex * L - back - B.curve * L * (r / W) * (r / W);
+        const q = j / B.rings, r = B.reach * W * grow * q, th = i / B.around * Math.PI * 2;
+        const x = B.apex * L - back - B.slope * r;
         const e = Math.min(1, Math.max(0, (q - .45) / .55)), fade = 1 - e * e * (3 - 2 * e);
         pos.push(x, r * Math.cos(th), r * Math.sin(th)); uv.push(i / B.around * 4 + k * .31, q * 1.5); prof.push(sa * fade);
       }
@@ -451,7 +454,16 @@ const ASSETS={"cone":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYA
   const L_OLD = 1, L_NEW = 2;
   const oldSmoke = new Parts(smokeTex, 30, 4000, L_OLD), oldRing = new Parts(ringTex, 4, 16, L_OLD);
   const newSmoke = new Parts(smokeTex, 30, 4000, L_NEW), trail = new Parts(smokeTex, 30, 3000, 0);
-  const ALLP = [oldSmoke, oldRing, newSmoke, trail];
+  const newDust = new Parts(smokeTex, 30, 5000, L_NEW);
+  const ALLP = [oldSmoke, oldRing, newSmoke, trail, newDust];
+  // SonicDustParticle: white smoke frames (whitetrailsmoke_2) tinted, quad 5-10 growing 2 %/tick, life 30-59, alpha 0.65 fading, friction 0.92,
+  // slight lift, light tan tinted 20 % toward the ground block's map colour (spray over water)
+  function sonicDust(x, y, z, vx, vy, vz, size, col) {
+    return { x, y, z, vx, vy, vz, life: 30 + Math.floor(rand() * 30), alpha: .65, frame: 0, r: col[0], g: col[1], b: col[2], q: size,
+      size: p => p.q, onTick: p => { p.vx *= .92; p.vy = p.vy * .92 + .004; p.vz *= .92; p.q *= 1.02; const t = p.age / p.life; p.alpha = .65 * Math.pow(1 - t, 1.2); p.frame = Math.min(29, Math.floor(t * 30)); } };
+  }
+  const GRASS_DUST = [.82 * .8 + .5 * .2, .76 * .8 + .7 * .2, .64 * .8 + .22 * .2];
+  const groundAt = (x, z) => Math.abs(x) <= R && Math.abs(z) <= R ? H(Math.floor(x), Math.floor(z)) : 0;
 
   // SonicBoomVaporParticle: quad clamp(hint), life 10-14, alpha 0.78 fading, sprite age % 30. minQuad: old 5, new 1.
   function vapor(x, y, z, hint, minQuad, vx = 0, vy = 0, vz = 0) {
@@ -597,6 +609,20 @@ const ASSETS={"cone":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYA
       if (st >= .05) {
         if (!newSpan) newSpan = { t, el: mark(PN, t, "fx", t) }; newSpan.end = t; newSpan.el.style.width = Math.max(.4, (t - newSpan.t) / S.dur * 100) + "%";
       } else newSpan = null;
+      // ground dust: the shock and downwash of a low, fast pass (SonicBoomClient.dust)
+      const h = f.y - groundAt(f.x, f.z), Hmax = Math.max(30, 2.5 * 14), fast = clamp((mach - .75) / .35, 0, 1);
+      if (fast > 0 && h < Hmax) {
+        const str = fast * (1 - Math.max(0, h) / Hmax), prev = F[k - 1];
+        const sp = Math.hypot(f.vx, f.vz) || 1, ax = f.vx / sp, az = f.vz / sp, wide = .3 * 14 + .4 * Math.max(0, h);
+        for (let i = Math.round(8 + 30 * str); i > 0; i--) {
+          const u = rand(), side = rand() * 2 - 1, back = rand() * .5 * 21;
+          const x = lerp(u, prev.x, f.x) - ax * back - az * side * wide, z = lerp(u, prev.z, f.z) - az * back + ax * side * wide;
+          const out = (.3 + .9 * rand()) * str * 1.6 * Math.sign(side), drag = .12 * sp / 20 * rand();
+          newDust.add(sonicDust(x, groundAt(x, z) + .3 + 1.5 * rand(), z, -az * out + ax * drag, .15 + .35 * rand() * str, ax * out + az * drag,
+            (5 + 5 * rand()) * (.7 + .6 * str), GRASS_DUST));
+        }
+        if (!nu.dust) nu.dust = { t, el: mark(PN, t, "fx", t) }; nu.dust.el.style.width = Math.max(.4, (t - nu.dust.t) / S.dur * 100) + "%";
+      } else nu.dust = null;
     }
     if (track.supersonic()) {
       const hit = track.boom(CAM.x, CAM.y, CAM.z, t - DT, t);
@@ -707,7 +733,7 @@ const ASSETS={"cone":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYA
     { const tgt = paused ? cone.a : cone.target; cone.a += (tgt - cone.a) * (1 - Math.exp(-dtw / (tgt > cone.a ? .12 : .35))); }
     cone.g.visible = S.kind === "jet" && cone.a > .01;
     const flick = .92 + .08 * Math.sin(now * .031) * Math.sin(now * .017 + 1.3);
-    cone.m.uniforms.uA.value = Math.min(1, cone.a * 1.6) * flick; cone.m.uniforms.uOff.value.set(0, -now * .00015);
+    cone.m.uniforms.uA.value = Math.min(1, cone.a * 2.0) * flick; cone.m.uniforms.uOff.value.set(0, -now * .00015);
     clouds.im.position.x = (k * DT) * .6;
     expireHud();
     rain.update(paused ? 0 : dtw);
@@ -728,7 +754,7 @@ const ASSETS={"cone":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYA
 
   // ---------------- controls ----------------
   const nav = $("#scenes");
-  ["trans", "pass", "away", "ab", "missile"].forEach(id => { const b = document.createElement("button"); b.textContent = SC[id].name; b.dataset.sc = id; b.onclick = () => start(id); nav.appendChild(b); });
+  ["trans", "low", "pass", "away", "ab", "missile"].forEach(id => { const b = document.createElement("button"); b.textContent = SC[id].name; b.dataset.sc = id; b.onclick = () => start(id); nav.appendChild(b); });
   $("#replay").onclick = () => start(sceneId);
   $("#pause").onclick = e => { paused = !paused; e.currentTarget.setAttribute("aria-pressed", paused); e.currentTarget.textContent = paused ? "继续" : "暂停"; };
   function group(attr, fn) { document.querySelectorAll(`[data-${attr}]`).forEach(b => b.onclick = () => { document.querySelectorAll(`[data-${attr}]`).forEach(o => o.setAttribute("aria-pressed", o === b)); fn(b.dataset[attr]); }); }

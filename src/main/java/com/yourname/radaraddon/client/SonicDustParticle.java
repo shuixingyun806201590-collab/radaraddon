@@ -1,0 +1,79 @@
+package com.yourname.radaraddon.client;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.particle.ParticleRenderType;
+import net.minecraft.client.particle.TextureSheetParticle;
+import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
+
+/**
+ * Dust (or spray) thrown up under a low, fast jet (user 10-23: "the ground should kick up dust"). Created directly and
+ * handed to the particle engine, so it needs no registered particle type; frames are the white smoke sheet
+ * {@code whitetrailsmoke_2_*} that sonic_boom_vapor loads into the particle atlas, tinted by the caller.
+ * Quad grows 2 %/tick, alpha 0.65 fading, friction 0.92, slight lift. Top-level class.
+ */
+@OnlyIn(Dist.CLIENT)
+public final class SonicDustParticle extends TextureSheetParticle {
+    static final int FRAMES = 30;
+    private static final TextureAtlasSprite[] SPRITES = new TextureAtlasSprite[FRAMES];
+    private static TextureAtlas spriteAtlas;
+
+    private SonicDustParticle(ClientLevel level, double x, double y, double z, double vx, double vy, double vz,
+                              float size, float r, float g, float b) {
+        super(level, x, y, z);
+        this.lifetime = 30 + this.random.nextInt(30);
+        this.gravity = -0.1F;
+        this.friction = 0.92F;
+        this.hasPhysics = false;
+        this.xd = vx;
+        this.yd = vy;
+        this.zd = vz;
+        this.quadSize = size;
+        this.rCol = r;
+        this.gCol = g;
+        this.bCol = b;
+        this.alpha = 0.65F;
+        this.setSprite(SPRITES[0]);
+    }
+
+    /** Spawns one puff; false when the particle atlas has no frames yet. */
+    static boolean spawn(ClientLevel level, double x, double y, double z, double vx, double vy, double vz,
+                         float size, float r, float g, float b) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!frames(mc)) return false;
+        mc.particleEngine.add(new SonicDustParticle(level, x, y, z, vx, vy, vz, size, r, g, b));
+        return true;
+    }
+
+    /** Looks the frames up again whenever the particle atlas object changes (resource reload). */
+    private static boolean frames(Minecraft mc) {
+        // The particle atlas lives in the texture manager (ParticleEngine registers it), not in the model manager.
+        if (!(mc.getTextureManager().getTexture(TextureAtlas.LOCATION_PARTICLES) instanceof TextureAtlas atlas)) return false;
+        if (atlas != spriteAtlas) {
+            for (int i = 0; i < FRAMES; i++) {
+                SPRITES[i] = atlas.getSprite(new ResourceLocation("radaraddon", "whitetrailsmoke_2_" + (i + 1)));
+            }
+            spriteAtlas = atlas;
+        }
+        return SPRITES[0] != null;
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (this.removed) return;
+        float t = this.age / (float) Math.max(1, this.lifetime);
+        this.quadSize *= 1.02F;
+        this.alpha = 0.65F * (float) Math.pow(1 - t, 1.2);
+        this.setSprite(SPRITES[Math.min(FRAMES - 1, (int) (t * FRAMES))]);
+    }
+
+    @Override
+    public ParticleRenderType getRenderType() {
+        return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+    }
+}

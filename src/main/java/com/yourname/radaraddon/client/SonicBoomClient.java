@@ -4,6 +4,7 @@ import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.init.ModSounds;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.ParticleStatus;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -12,8 +13,10 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
@@ -36,7 +39,8 @@ import java.util.Map;
  *   when the Mach cone of a supersonic stretch sweeps the camera, once per pass, as a double crack (N-wave head and tail),
  *   loudness by Mach, body length and distance. The pilot of that craft hears nothing; subsonic bodies never boom.
  * - Vapour: a transonic condensation cone rides the hull while it flies at about Mach 0.93-1.05, thicker in rain or
- *   over water and thinner high up: a milky bowl drawn by SonicVapourRenderer.
+ *   over water and thinner high up: a milky cone drawn by SonicVapourRenderer.
+ * - Dust: a low, fast pass throws up dust (spray over water) along its ground track (SonicDustParticle).
  * Top-level class, no inner types.
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
@@ -54,6 +58,7 @@ public final class SonicBoomClient {
 	private static final Map<Long, SonicBoomTrack> SHIPS = new HashMap<>();
 	private static final Map<Integer, SonicBoomTrack> ROUNDS = new HashMap<>();
 	private static final List<SonicBoomFx> CRACKS = new ArrayList<>();
+	private static final double[] PREV = new double[3];
 	private static double lastNow = Double.NaN;
 	private static long tick;
 
@@ -122,6 +127,7 @@ public final class SonicBoomClient {
 			t.add(now, pos.x, pos.y, pos.z);
 			Vec3 vel = VS2ReflectionHelper.getShipVelocity(ship);
 			vapour(level, id, id == rideId, t, pos, vel, yard, sx, sy, sz);
+			dust(level, t, pos, sx, sy, sz);
 			if (id != rideId) listen(level, t, cam, now, from, "#" + id);
 		}
 	}
@@ -218,10 +224,56 @@ public final class SonicBoomClient {
 		}
 	}
 
+	/**
+	 * Ground dust under a low, fast pass: from Mach 0.75 (full at 1.1) below max(30, 2.5 span) blocks of clearance,
+	 * stronger the lower. Puffs along this tick's ground track and up to half a length behind, thrown sideways and up;
+	 * light tan tinted 20 % toward the ground block's map colour, white spray over water.
+	 */
+	private static void dust(ClientLevel level, SonicBoomTrack t, Vec3 pos, double sx, double sy, double sz) {
+		double mach = t.speed() / soundMps, fast = Mth.clamp((mach - 0.75) / 0.35, 0, 1);
+		if (fast <= 0 || !t.previous(PREV)) return;
+		int gx = Mth.floor(pos.x), gz = Mth.floor(pos.z);
+		if (!level.hasChunk(gx >> 4, gz >> 4)) return;
+		double longest = Math.max(sx, Math.max(sy, sz)), span = sx + sy + sz - longest - Math.min(sx, Math.min(sy, sz));
+		double h = pos.y - level.getHeight(Heightmap.Types.MOTION_BLOCKING, gx, gz), hMax = Math.max(30, 2.5 * span);
+		if (h < -2 || h >= hMax) return;
+		double mx = pos.x - PREV[0], mz = pos.z - PREV[2], step = Math.sqrt(mx * mx + mz * mz);
+		if (step < 1e-3 || step > 200) return;
+		double strength = fast * (1 - Math.max(0, h) / hMax);
+		double ax = mx / step, az = mz / step, wide = 0.3 * span + 0.4 * Math.max(0, h);
+		RandomSource rng = level.random;
+		BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+		for (int i = (int) Math.round((8 + 30 * strength) * particleShare()); i > 0; i--) {
+			double u = rng.nextDouble(), side = rng.nextDouble() * 2 - 1, back = rng.nextDouble() * 0.5 * longest;
+			double x = PREV[0] + mx * u - ax * back - az * side * wide, z = PREV[2] + mz * u - az * back + ax * side * wide;
+			int bx = Mth.floor(x), bz = Mth.floor(z);
+			if (!level.hasChunk(bx >> 4, bz >> 4)) continue;
+			int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, bx, bz);
+			at.set(bx, top - 1, bz);
+			boolean water = level.getFluidState(at).is(FluidTags.WATER);
+			float r = 0.92f, g = 0.95f, b = 1.0f;
+			if (!water) {
+				int c = level.getBlockState(at).getMapColor(level, at).col;
+				r = 0.656f + 0.2f * ((c >> 16 & 255) / 255f);
+				g = 0.608f + 0.2f * ((c >> 8 & 255) / 255f);
+				b = 0.512f + 0.2f * ((c & 255) / 255f);
+			}
+			double out = (0.3 + 0.9 * rng.nextDouble()) * strength * 1.6 * Math.signum(side), along = 0.12 * step * rng.nextDouble();
+			double up = (0.15 + 0.35 * rng.nextDouble() * strength) * (water ? 1.5 : 1.0);
+			SonicDustParticle.spawn(level, x, top + 0.3 + 1.5 * rng.nextDouble(), z, -az * out + ax * along, up, ax * out + az * along,
+					(float) ((5 + 5 * rng.nextDouble()) * (0.7 + 0.6 * strength)), r, g, b);
+		}
+	}
+
+	private static double particleShare() {
+		ParticleStatus p = Minecraft.getInstance().options.particles().get();
+		return p == ParticleStatus.ALL ? 1.0 : p == ParticleStatus.DECREASED ? 0.5 : 0.2;
+	}
+
 	/** 0..1: rain on the spot is saturated air, open water is moist, otherwise middling. */
 	private static double humidity(ClientLevel level, Vec3 pos) {
 		BlockPos at = BlockPos.containing(pos);
-		int top = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, at.getX(), at.getZ());
+		int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, at.getX(), at.getZ());
 		if (level.isRainingAt(at.atY(Math.max(at.getY(), top)))) return 1.0;
 		BlockPos sea = new BlockPos(at.getX(), level.getSeaLevel() - 1, at.getZ());
 		if (level.hasChunkAt(sea) && level.getFluidState(sea).is(FluidTags.WATER)) return 0.8;
