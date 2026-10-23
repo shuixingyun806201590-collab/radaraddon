@@ -35,9 +35,9 @@ import static com.yourname.radaraddon.campaign.client.ThreatIcons.seg;
  *    heartbeat stays on the screen edges.
  * Frontline cut-in "敌方前线部队开始行动" (user 10-23): an announcement of the first, low-heat wave, not a dogfight (the
  *    three-shot whip-pan version was turned down): a letterbox band over a dusk sky and two hill layers; three helicopters
- *    fly past at three depths (far small and slow, near big, fast and close), bobbing and nodding gently, the near one
- *    banking a little as it passes with a light jolt, the middle one climbing slowly; the camera pushes in, pans and drifts
- *    like handheld. Silhouettes are backlit with an orange rim; scanlines.
+ *    fly past at three depths (far small and slow, the near one right by the lens), bobbing and nodding gently, the near
+ *    one banking a little while the scene buffets as it passes (the text stays still), the middle one climbing slowly; the
+ *    camera pushes in, pans and drifts like handheld. Silhouettes are backlit with an orange rim; scanlines.
  * Animation only for now: the contest server logic feeds it through the static calls below; /contesthud demo plays a script.
  * Every look-and-feel constant is in the block right below, for tuning.
  */
@@ -372,8 +372,10 @@ public final class ContestHud {
         if (h < .5) return 0;
         float al = (float) flicker(t, D - .4, D);
         double pan = 26 - 52 * seg(t, 0, D), zoom = 1.12 - .12 * ease(seg(t, 0, D));
-        double jolt = t > 1.6 && t < 2.2 ? (RNG.nextDouble() - .5) * 1.4 * (1 - (t - 1.6) / .6) : 0;   // the near one passing
-        double roll = .6 * Math.sin(t * 1.3), drift = .8 * Math.sin(t * 1.7);   // handheld
+        // the near one passing right by the lens: the scene (not the text) buffets, peaking as it crosses the middle
+        double bell = Math.exp(-Math.pow((t - 2.3) / .55, 2));
+        double shx = 3.2 * bell * (Math.sin(t * 41) + .6 * Math.sin(t * 67 + 1.7)), shy = 2.4 * bell * (Math.sin(t * 47 + .5) + .6 * Math.sin(t * 59 + 2.3));
+        double roll = .6 * Math.sin(t * 1.3) + .9 * bell * Math.sin(t * 29 + .8), drift = .8 * Math.sin(t * 1.7);   // handheld + buffet
         g.enableScissor((int) Math.floor(cx - bw / 2), (int) Math.floor(top), (int) Math.ceil(cx + bw / 2), (int) Math.ceil(top + h));
         ThreatCanvas c = new ThreatCanvas(g.pose().last().pose(), minPx);
         c.begin();
@@ -383,18 +385,18 @@ public final class ContestHud {
             for (int r = 0; r < rows; r++) c.fill(rect(cx - bw / 2 + bw * i / cols, y + bh * r / rows, bw / cols, bh / rows), sky((r + .5) / rows), (float) (.97 * fa * al));
         }
         c.push();
-        c.translate(cx, mid + jolt + drift); c.rotate(roll); c.scale(zoom); c.translate(-cx, -mid);   // camera: slow push-in
+        c.translate(cx + shx, mid + shy + drift); c.rotate(roll); c.scale(zoom + .03 * bell); c.translate(-cx, -mid);   // camera: slow push-in
         c.alpha = al;
         hills(c, cx, pan, y + bh, .2, 22, 8, .3, 0x160A0A, .6f);
         hills(c, cx, pan, y + bh, .5, 30, 12, 2.1, 0x070404, .8f);
         // {depth, height in the band, speed px/s, start x, alpha, phase}: far small and slow → near big, fast and close
-        double[][] helis = {{.36, .66, 52, -150, .85, .4}, {.7, .48, 105, -250, .95, 1.3}, {1.9, .74, 250, -600, 1, 2.1}};
+        double[][] helis = {{.36, .66, 52, -150, .85, .4}, {.7, .48, 105, -250, .95, 1.3}, {2.8, .8, 330, -760, 1, 2.1}};
         int[] body = {0x2A120C, 0x140806, 0x040202}, rim = {0xA34A1C, 0xD4682A, 0xFF8A3A};
         for (int k = 0; k < 3; k++) {
             double[] hz = helis[k];
             double dep = hz[0], hx = cx + hz[3] + hz[2] * t + pan * dep;
             double hy = y + bh * hz[1] + Math.sin(t * 1.6 + hz[5]) * 1.2 * dep - (k == 1 ? 6 * ease(seg(t, 1, 4)) : 0);
-            double pitch = 4 + 2 * Math.sin(t * 1.9 + hz[5]), bank = k == 2 ? 1 - .12 * Math.sin(Math.PI * seg(t, 1.2, 2.6)) : 1;
+            double pitch = 4 + 2 * Math.sin(t * 1.9 + hz[5]), bank = k == 2 ? 1 - .12 * Math.sin(Math.PI * seg(t, 1.5, 3.1)) : 1;
             c.push();
             c.translate(hx, hy); c.rotate(pitch); c.scale(dep, dep * bank);
             sideHeli(c, now, body[k], rim[k], (float) hz[4], hz[5]);
