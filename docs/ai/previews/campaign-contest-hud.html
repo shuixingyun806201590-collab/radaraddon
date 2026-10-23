@@ -46,7 +46,7 @@ td:first-child { font-family: var(--font-mono); color: var(--gold); white-space:
 <div class="wrap">
   <header>
     <h1>据点争夺 HUD</h1>
-    <p>H1–H4 四个界面元素和它们的动画，画法沿用击杀提示和威胁警示：同一套矢量剪影、辉光描边、弹入曲线、擦入标题；争夺用据点面板的金色。画面按 1080p、GUI 缩放 3 等比例绘制。数据是演示脚本，游戏里同样可以用 <code>/contesthud demo</code> 播放。</p>
+    <p>第二版：战术风。白色细线为主，琥珀色只给关键信息，红色给敌对；英文代号和数字为主、中文做副标题（和威胁警示的 PAC / RDR 一个路子）；动画用解码、滚动数字、锁定角框、硬切闪烁，不用弹跳和胶囊。画面按 1080p、GUI 缩放 3 等比例绘制，游戏里用 <code>/contesthud demo</code> 播放同一套脚本。</p>
   </header>
 
   <div class="stage"><canvas id="stage" aria-label="据点争夺 HUD 动画预览"></canvas></div>
@@ -75,10 +75,11 @@ td:first-child { font-family: var(--font-mono); color: var(--gold); white-space:
     <div class="card">
       <h2>元素</h2>
       <table>
-        <tr><td>H1</td><td>争夺开启横幅：屏幕中上。0.38 秒从左滑入、到位闪亮，金色上下边线展开，标题从左擦入，"第 N 波"弹出；停 3 秒，0.35 秒向右滑出。</td></tr>
-        <tr><td>H2</td><td>波次条：顶部居中半透明。5 格等级 + "第 N 波" + 本波剩余时间。升波时新格点亮并闪 3 下、冒一圈光环；延长时时间数字跳一下，右边浮出"+5:00"。剩 30 秒变红闪烁。8 秒没变化缩小变淡，有变化恢复。代替现在那块据点面板。</td></tr>
-        <tr><td>H3</td><td>栏位面板：右上。空中、轰炸机两行：有敌机在场显示机种剪影，空位显示冷却倒计时环；栏位 +1 时新格从右侧弹出、金边闪亮。10 秒没变化折叠成一行"空中 2/3 · 轰炸机 1/1"，有变化展开。</td></tr>
-        <tr><td>H4</td><td>来袭告警：屏幕边缘，箭头指向来袭方向，剪影机头朝里，下面写机种、数量、距离，随转头沿边缘滑动。战斗机、直升机白色；轰炸机编队红色闪烁；运输直升机黄色专用图标并带提示音。</td></tr>
+        <tr><td>H1</td><td>任务更新式横幅：屏幕上方。细线从标题两侧拉开并带端点刻度，中间先闪一道亮线；"ZONE CONTESTED"和"据点 #n"从乱码解码成正文；琥珀色副标题"争夺开始 · 第 1 波 · 坚守据点"逐字打出；停约 3 秒，硬闪几下消失。</td></tr>
+        <tr><td>H2</td><td>波次计时：顶部居中，等宽大字"04:58"，下面"WAVE"加 5 段细条和"2/5"。升波：新段从左扫满琥珀色再硬闪 3 下；重置或延长时变化的数字上下滚动；延长后时间变琥珀色，旁边带角框的"+05:00"解码出现再淡出；剩 30 秒变红、冒号闪烁；8 秒没变化缩小变淡。代替现在那块据点面板。</td></tr>
+        <tr><td>H3</td><td>右上名单：AIR / BMR 两组，每组标题带数量，行内是细线剪影 + 代号 + 状态（ACTIVE 带小方块 / REARM 倒计时 + 琥珀进度细线 / STANDBY）。新栏位：一道琥珀线从右扫入，再闪亮整行。10 秒没变化收成一行"AIR 2/3  BMR 1/1"。</td></tr>
+        <tr><td>压迫感</td><td>参考正当防卫 3 的通缉升级：升波时屏幕四周红光脉冲两下，波次条一抖，新格以红色扫入并闪烁，屏幕上方砸出"THREAT LEVEL n / 威胁升级 · 第 n 波"（放大压下、硬闪、停 2 秒），三声低沉警报。等级越高颜色越重：1–2 白，3–4 琥珀，5 红；4 级起边缘红色心跳一直在。</td></tr>
+        <tr><td>H4</td><td>边缘标记：折角箭头指向来袭方向，细线剪影机头朝你，角框从大到小锁定；代号 ×数量解码出现，下面距离（KM）和中文机种。战斗机、直升机白色；轰炸机编队红色双箭头、每秒硬闪两次；运输直升机黄色菱形标记并带提示音。</td></tr>
       </table>
     </div>
     <div class="card">
@@ -91,7 +92,7 @@ td:first-child { font-family: var(--font-mono); color: var(--gold); white-space:
         <tr><td>11</td><td>轰炸机编队 ×4 从后方来袭，轰炸机栏位占满</td></tr>
         <tr><td>15</td><td>本波延长 +5:00</td></tr>
         <tr><td>18</td><td>运输直升机从左后方来袭（提示音）</td></tr>
-        <tr><td>21 / 24</td><td>一架战斗机被击落，空位开始冷却；升到第 3 波</td></tr>
+        <tr><td>21 / 24 / 26.5</td><td>一架战斗机被击落，空位开始冷却；升到第 3 波、第 4 波（4 级起屏幕边缘红色心跳常驻）</td></tr>
       </table>
     </div>
   </div>
@@ -159,35 +160,69 @@ function icon(kind, t) {
   }
 }
 
-/* ---------- text with the Minecraft drop shadow ---------- */
-const font = (w, s) => `${w} ${s}px ${FONT}`;
+/* ---------- tactical palette: white lines, amber only for what matters, red for hostile ---------- */
+const W = '#E9EEF0', W2 = '#97A3AB', AMB = '#FFB547', HOS = '#FF4A3D', TRN = '#F2C94C';
+const GLYPHS = '#%&@$*0123456789ABCDEFX/<>';
+
+/* ---------- text with the Minecraft drop shadow; mono codes get extra tracking ---------- */
+const MONO = '"JetBrains Mono",ui-monospace,monospace';
 function shadowOf(hex) { const n = parseInt(hex.slice(1), 16); return `rgb(${(n >> 16 & 255) >> 2},${(n >> 8 & 255) >> 2},${(n & 255) >> 2})`; }
-function text(str, x, y, size, weight, col, al, align = 'left') {
-  if (al <= .02) return;
-  ctx.font = font(weight, size); ctx.textBaseline = 'top'; ctx.textAlign = align; ctx.globalAlpha = Math.min(1, al);
-  ctx.fillStyle = shadowOf(col); ctx.fillText(str, x + size / 9, y + size / 9);
-  ctx.fillStyle = col; ctx.fillText(str, x, y);
-  ctx.textAlign = 'left';
+const fontOf = (w, s, mono) => `${w} ${s}px ${mono ? MONO : FONT}`;
+function width(str, size, weight, mono, track = 0) { ctx.font = fontOf(weight, size, mono); return ctx.measureText(str).width + track * Math.max(0, str.length - 1); }
+function text(str, x, y, size, weight, col, al, align = 'left', mono = false, track = 0) {
+  if (al <= .02 || !str) return;
+  const w = width(str, size, weight, mono, track);
+  let cx = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
+  ctx.font = fontOf(weight, size, mono); ctx.textBaseline = 'top'; ctx.textAlign = 'left'; ctx.globalAlpha = Math.min(1, al);
+  for (const ch of (track ? [...str] : [str])) {
+    ctx.fillStyle = shadowOf(col); ctx.fillText(ch, cx + size / 9, y + size / 9);
+    ctx.fillStyle = col; ctx.fillText(ch, cx, y);
+    cx += ctx.measureText(ch).width + track;
+  }
 }
-const width = (str, size, weight) => { ctx.font = font(weight, size); return ctx.measureText(str).width; };
-const clock = s => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+/** Decrypt: characters settle left to right over dur seconds, the rest are random glyphs each frame. */
+function decode(str, t, dur) {
+  if (t <= 0) return '';
+  if (t >= dur) return str;
+  const chars = [...str], n = chars.length;
+  return chars.map((c, i) => c === ' ' ? ' ' : t >= dur * (i + 1) / n ? c : GLYPHS[Math.floor(Math.random() * GLYPHS.length)]).join('');
+}
+const clock = s => { s = Math.max(0, Math.ceil(s)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
+const flicker = (t, a, b) => t > a && t < b ? (Math.floor(t * 25) % 2 ? .15 : 1) : 1;   // hard on/off, no fades
+
+/* ---------- outline icons (no fill, thin), nose up ---------- */
+function iconLine(kind, t, col) {
+  push(); K.ink = col; K.fillA = 0;
+  if (kind === 'jet' || kind === 'fighter') sil(JET);
+  else if (kind === 'bomber') sil(BOMBER);
+  else if (kind === 'heli') { sil(HELI); line(24, 18.9, 24, 27, .6, 1, col); line(19, 26.4, 29, 26.4, .6, 1, col); push(); ctx.translate(24, 11); ctx.rotate(t * 25); for (let i = 0; i < 2; i++) { ctx.rotate(Math.PI / 2); line(-12, 0, 12, 0, .5, .7, col); } pop(); }
+  else { sil(TRANSPORT); for (const [cy, sg] of [[7, 1], [23, -1]]) { push(); ctx.translate(24, cy); ctx.rotate(sg * t * 22); for (let i = 0; i < 3; i++) { ctx.rotate(Math.PI * 2 / 3); line(0, 0, 10, 0, .5, .7, col); } pop(); } }
+  pop();
+}
+/** Four corner marks around (cx, cy), half-sizes hx, hy (hy defaults to hx). */
+function brackets(cx, cy, hx, al, col, hy = hx) {
+  const k = Math.max(2.5, Math.min(hx, hy) * .45);
+  for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const p = new Path2D(); p.moveTo(cx + sx * hx, cy + sy * (hy - k)); p.lineTo(cx + sx * hx, cy + sy * hy); p.lineTo(cx + sx * (hx - k), cy + sy * hy); stroke(p, .6, col, al); }
+}
 
 /* ---------- model (mirrors ContestHud.java) ---------- */
 let sim = 0, speed = 1, yaw = 0;
-const S = { active: false, site: 3, level: 0, levelAt: -9, waveEnd: 0, extendAt: -9, extendBy: 0, openAt: -9, closedAt: -9, lastChange: -9, banner: null, air: [], bomb: [], slotsChange: -9, inc: [] };
+const S = { active: false, site: 3, level: 0, levelAt: -9, waveEnd: 0, extendAt: -9, extendBy: 0, rollFrom: '', rollAt: -9, openAt: -9, closedAt: -9, lastChange: -9, banner: null, air: [], bomb: [], slotsChange: -9, inc: [] };
 const change = () => { S.lastChange = sim; };
+const roll = () => { S.rollFrom = clock(S.waveEnd - sim); S.rollAt = sim; };
 function open(site, waveS) {
-  Object.assign(S, { active: true, site, level: 1, levelAt: sim, waveEnd: sim + waveS, openAt: sim, extendAt: -9, inc: [] });
-  S.banner = { t0: sim, title: `据点 #${site}  争夺开始`, wave: '第 1 波' };
+  Object.assign(S, { active: true, site, level: 1, levelAt: sim, waveEnd: sim + waveS, openAt: sim, extendAt: -9, rollAt: -9, inc: [] });
+  S.banner = { t0: sim, site };
   change();
 }
-function levelUp(waveS) { if (!S.active || S.level >= 5) return; S.level++; S.levelAt = sim; S.waveEnd = sim + waveS; change(); }
-function extend(s) { if (!S.active) return; S.waveEnd += s; S.extendAt = sim; S.extendBy = s; change(); }
+function levelUp(waveS) { if (!S.active || S.level >= 5) return; roll(); S.level++; S.levelAt = sim; S.waveEnd = sim + waveS; change(); klaxon(); }
+function extend(s) { if (!S.active) return; roll(); S.waveEnd += s; S.extendAt = sim; S.extendBy = s; change(); }
 const slot = (kind, cdS) => ({ kind, cd0: sim, cd1: kind ? sim : sim + (cdS || 0), added: -9, filled: kind ? sim : -9 });
 function setSlots(air, bomb) { S.air = air; S.bomb = bomb; S.slotsChange = sim; }
 function addSlot(group, cdS) { const s = slot(null, cdS); s.added = sim; S[group].push(s); S.slotsChange = sim; }
 function fillSlot(group, i, kind) { const s = S[group][i]; if (!s) return; s.kind = kind; s.filled = sim; S.slotsChange = sim; }
 function emptySlot(group, i, cdS) { const s = S[group][i]; if (!s) return; s.kind = null; s.cd0 = sim; s.cd1 = sim + cdS; S.slotsChange = sim; }
+const CODES = { fighter: 'FTR', heli: 'HEL', bomber: 'BMR', transport: 'TRN', jet: 'FTR' };
 const NAMES = { fighter: '战斗机', heli: '武装直升机', bomber: '轰炸机编队', transport: '运输直升机' };
 function incoming(kind, count, bearing, turn, dist, closing, life) {
   S.inc = S.inc.filter(i => i.kind !== kind);
@@ -195,174 +230,203 @@ function incoming(kind, count, bearing, turn, dist, closing, life) {
   if (kind === 'transport') beep();
 }
 
-/* ---------- H1 banner ---------- */
+/* ---------- heat: colour by level, red edge pulses, the level-up callout (Just Cause 3 heat style) ---------- */
+const levelCol = l => l >= 5 ? HOS : l >= 3 ? AMB : W;
+function drawVignette() {
+  if (!S.active) return;
+  const bt = sim - S.levelAt;
+  let a = S.level > 1 ? .4 * Math.max(0, Math.sin(Math.PI * seg(bt, 0, .45))) + .3 * Math.max(0, Math.sin(Math.PI * seg(bt, .5, 1))) : 0;
+  if (S.level >= 4) a = Math.max(a, (S.level >= 5 ? .1 : .06) * (1 + .8 * (.5 + .5 * Math.sin(sim * 2 * Math.PI / 1.2))));   // heartbeat that never lets go
+  if (a <= .005) return;
+  const d = 70, edges = [[0, 0, GW, d, 0, 0, 0, d], [0, GH - d, GW, d, 0, GH, 0, GH - d], [0, 0, d, GH, 0, 0, d, 0], [GW - d, 0, d, GH, GW, 0, GW - d, 0]];
+  for (const [x, y, w, h, x0, y0, x1, y1] of edges) {
+    const gr = ctx.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, 'rgba(255,40,30,1)'); gr.addColorStop(1, 'rgba(255,40,30,0)');
+    ctx.globalAlpha = a; ctx.fillStyle = gr; ctx.fillRect(x, y, w, h);
+  }
+  ctx.globalAlpha = 1;
+}
+function drawThreat() {
+  if (!S.active || S.level < 2) return;
+  const bt = sim - S.levelAt; if (bt > 2.4) return;
+  const cx = GW / 2, y = 40, al = (1 - seg(bt, 2.1, 2.4)) * flicker(bt, .12, .4) * flicker(bt, 2.1, 2.4);
+  if (al <= .02) return;
+  const slam = 1 + .7 * (1 - outCubic(seg(bt, 0, .12))), ext = outCubic(seg(bt, .05, .35));
+  push(); ctx.translate(cx, y + 8); ctx.scale(slam, slam); ctx.translate(-cx, -y - 8);
+  const gr = ctx.createLinearGradient(cx - 170, 0, cx + 170, 0);
+  gr.addColorStop(0, 'rgba(40,4,2,0)'); gr.addColorStop(.5, 'rgba(40,4,2,.6)'); gr.addColorStop(1, 'rgba(40,4,2,0)');
+  ctx.globalAlpha = al; ctx.fillStyle = gr; ctx.fillRect(cx - 170, y - 5, 340, 34);
+  K.alpha = al;
+  const big = `THREAT LEVEL ${S.level}`, bw = width(big, 11, 700, true, 2.5);
+  line(cx - bw / 2 - 10, y + 7, cx - bw / 2 - 10 - 90 * ext, y + 7, .7, 1, HOS); line(cx + bw / 2 + 10, y + 7, cx + bw / 2 + 10 + 90 * ext, y + 7, .7, 1, HOS);
+  for (let i = 0; i < S.level; i++) { const tx = cx - (S.level - 1) * 5 + i * 10, tri = poly([tx, y + 21, tx + 3.5, y + 27, tx - 3.5, y + 27]); fill(tri, HOS, i === S.level - 1 && bt < .6 && Math.floor(bt * 12) % 2 ? .2 : .95); }
+  K.alpha = 1;
+  text(big, cx, y + 1, 11, 700, HOS, al, 'center', true, 2.5);
+  text(`威胁升级 · 第 ${S.level} 波`, cx, y + 13.5, 7, 700, W, al, 'center');
+  pop();
+}
+
+/* ---------- H1: mission-update style banner ---------- */
 function drawBanner() {
   const b = S.banner; if (!b) return;
   const t = sim - b.t0; if (t > 3.75) { S.banner = null; return; }
-  const tw = width(b.title, 11, 700), pw = width(b.wave, 8, 700) + 10, W = 54 + tw + 8 + pw + 18, H = 26, y = 40;
-  const inP = outCubic(seg(t, 0, .38)), outP = Math.pow(seg(t, 3.35, 3.72), 2);
-  const x = GW / 2 - W / 2 - 180 * (1 - inP) + 200 * outP;
-  K.alpha = Math.min(seg(t, 0, .15), 1 - seg(t, 3.4, 3.72));
-  if (K.alpha <= .01) { K.alpha = 1; return; }
-  push();
-  // speed streaks while sliding
-  for (let i = 0; i < 3; i++) line(x - 40 - i * 14, y + 7 + i * 6, x - 4 - i * 6, y + 7 + i * 6, .6, .7 * (1 - inP), GOLD);
-  const band = poly([x + 10, y, x + W, y, x + W - 10, y + H, x, y + H]);
-  fill(band, '#0b1218', .8);
-  const rail = ease(seg(t, .2, .6));
-  line(x + 10, y, x + 10 + (W - 10) * rail, y, .7, 1, GOLD);
-  line(x + W - 10, y + H, x + W - 10 - (W - 10) * rail, y + H, .7, 1, GOLD);
-  // emblem: gold diamond, ring burst on arrival
-  const dcx = x + 25, dcy = y + H / 2, ep = popScale(seg(t, .3, .55));
-  push(); ctx.translate(dcx, dcy); ctx.scale(ep, ep); K.ink = GOLD;
-  const dia = poly([0, -7, 7, 0, 0, 7, -7, 0]); fill(dia, GOLD, .25); stroke(dia, .9, GOLD, 1);
-  const inner = poly([0, -3, 3, 0, 0, 3, -3, 0]); fill(inner, GOLD_HOT, 1);
-  pop();
-  const rb = seg(t, .38, .9); if (rb > 0 && rb < 1) ring(dcx, dcy, 5 + 16 * rb, .6, 1 - rb, GOLD);
-  // title wipes in behind a bright edge
-  const w = ease(seg(t, .25, .6)), tx = x + 42;
-  if (w > 0) {
-    ctx.save(); ctx.beginPath(); ctx.rect(tx - 2, y, tw * w + 3, H); ctx.clip();
-    text(b.title, tx, y + 6.5, 11, 700, INK, K.alpha);
-    ctx.restore();
-    if (w < 1) line(tx + tw * w, y + 4, tx + tw * w, y + H - 4, .8, 1, '#FFFFFF');
-  }
-  // wave pill pops
-  const pp = seg(t, .6, .82);
-  if (pp > 0) {
-    const px = tx + tw + 8, ph = 13, py = y + (H - ph) / 2, s = popScale(pp);
-    push(); ctx.translate(px + pw / 2, py + ph / 2); ctx.scale(s, s); ctx.translate(-px - pw / 2, -py - ph / 2);
-    K.alpha *= popAlpha(pp);
-    const pill = poly([px + 3, py, px + pw, py, px + pw - 3, py + ph, px, py + ph]);
-    fill(pill, GOLD, .22); stroke(pill, .6, GOLD, 1);
-    text(b.wave, px + 5, py + 2.3, 8, 700, GOLD_HOT, K.alpha);
-    pop();
-  }
-  // arrival flash
-  const fl = 1 - seg(t, .38, .62); if (t > .36 && fl > 0) fill(band, '#FFFFFF', .3 * fl);
-  pop();
+  const cx = GW / 2, y = 64, out = seg(t, 3.4, 3.7);
+  const al = seg(t, 0, .06) * (1 - out) * flicker(t, 3.4, 3.7);
+  if (al <= .02) return;
+  const title = `据点 #${b.site}`, tw = width(title, 18, 700);
+  const ext = outCubic(seg(t, 0, .3)) * (1 - ease(out)), g0 = tw / 2 + 14, len = 130 * ext;
+  // soft dark band so the text reads over sky
+  const gr = ctx.createLinearGradient(cx - 200, 0, cx + 200, 0);
+  gr.addColorStop(0, 'rgba(6,10,14,0)'); gr.addColorStop(.5, 'rgba(6,10,14,.5)'); gr.addColorStop(1, 'rgba(6,10,14,0)');
+  ctx.globalAlpha = al * ext; ctx.fillStyle = gr; ctx.fillRect(cx - 200, y - 6, 400, 50);
+  K.alpha = al;
+  // rules run out from the title, end ticks; a hot centre line flashes first
+  line(cx - g0, y + 17, cx - g0 - len, y + 17, .6, 1, W); line(cx + g0, y + 17, cx + g0 + len, y + 17, .6, 1, W);
+  if (len > 4) { line(cx - g0 - len, y + 14, cx - g0 - len, y + 20, .6, 1, W); line(cx + g0 + len, y + 14, cx + g0 + len, y + 20, .6, 1, W); }
+  const hot = 1 - seg(t, .05, .3); if (hot > 0) line(cx - 220 * ext, y + 17, cx + 220 * ext, y + 17, .4, hot, '#FFFFFF');
+  brackets(cx, y + 17.5, tw / 2 + 7, seg(t, .15, .3), W, 11);
   K.alpha = 1;
+  text(decode('ZONE CONTESTED', t - .05, .35), cx, y, 6, 500, W2, al, 'center', true, 1.6);
+  text(decode(title, t - .1, .45), cx, y + 8, 18, 700, W, al, 'center');
+  const sub = '争夺开始 · 第 1 波 · 坚守据点', sw = width(sub, 7.5, 700), n = Math.floor([...sub].length * seg(t, .45, .85));
+  text([...sub].slice(0, n).join('') + (n < [...sub].length && n > 0 && Math.floor(t * 14) % 2 ? '_' : ''), cx - sw / 2, y + 31, 7.5, 700, AMB, al);
 }
 
-/* ---------- H2 wave bar ---------- */
+/* ---------- H2: wave clock ---------- */
 function drawWave() {
-  const shown = S.active ? seg(sim - S.openAt, .1, .4) : 1 - seg(sim - S.closedAt, 0, .4);
+  const shown = S.active ? seg(sim - S.openAt, .1, .3) : 1 - seg(sim - S.closedAt, 0, .3);
   if (shown <= 0) return;
-  const compact = ease(seg(sim - S.lastChange, 8, 8.6));
-  const sc = lerp(1, .8, compact) * (S.active ? popScale(shown) : 1);
-  K.alpha = lerp(1, .62, compact) * popAlpha(shown);
-  const W = 150, H = 17, y = 5;
-  push(); ctx.translate(GW / 2, y); ctx.scale(sc, sc); ctx.translate(-W / 2, 0);
-  const bg = new Path2D(); bg.roundRect(0, 0, W, H, 3);
-  fill(bg, '#0b1218', .55); stroke(bg, .5, GOLD, .25);
-  // five level cells
+  const compact = ease(seg(sim - S.lastChange, 8, 8.6)), sc = lerp(1, .85, compact);
+  const al = lerp(1, .7, compact) * shown * flicker(sim - S.openAt, .1, .3);
+  const bt0 = sim - S.levelAt, shake = S.level > 1 && bt0 < .45 ? (Math.random() - .5) * 5 * (1 - bt0 / .45) : 0;
+  const cx = GW / 2 + shake, y = 6;
+  push(); ctx.translate(cx, y); ctx.scale(sc, sc); ctx.translate(-cx, -y);
+  const gr = ctx.createLinearGradient(cx - 80, 0, cx + 80, 0);
+  gr.addColorStop(0, 'rgba(6,10,14,0)'); gr.addColorStop(.5, 'rgba(6,10,14,.42)'); gr.addColorStop(1, 'rgba(6,10,14,0)');
+  ctx.globalAlpha = al; ctx.fillStyle = gr; ctx.fillRect(cx - 80, y - 4, 160, 33);
+  // time: rolling digits on reset / extension; amber just after an extension; red in the last 30 s (colon blinks)
+  const remain = Math.max(0, S.waveEnd - sim), late = remain < 30, et = sim - S.extendAt;
+  let str = clock(remain); if (late && Math.floor(sim * 2) % 2) str = str.replace(':', ' ');
+  const col = et < 1.2 ? AMB : late ? HOS : levelCol(S.level), size = 13, tw = width('00:00', size, 700, true), x0 = cx - tw / 2;
+  const rp = seg(sim - S.rollAt, 0, .32), from = S.rollFrom;
+  ctx.save(); ctx.beginPath(); ctx.rect(x0 - 4, y - 1, tw + 8, 16); ctx.clip();
+  let x = x0;
+  for (let i = 0; i < str.length; i++) {
+    const ch = str[i], cw = width(ch, size, 700, true);
+    if (rp < 1 && from[i] !== undefined && from[i] !== ch) {
+      const e = outCubic(rp);
+      text(from[i], x, y - 14 * e, size, 700, col, al * (1 - e), 'left', true);
+      text(ch, x, y + 14 * (1 - e), size, 700, col, al * e, 'left', true);
+    } else text(ch, x, y, size, 700, col, al, 'left', true);
+    x += cw;
+  }
+  ctx.restore();
+  // +05:00 beside the clock
+  if (et < 1.8) {
+    const ea = al * (1 - seg(et, 1.2, 1.8)), ex = x0 + tw + 8 + 4 * outCubic(seg(et, 0, .3));
+    text(decode('+' + clock(S.extendBy), et, .3), ex, y + 3, 8, 700, AMB, ea, 'left', true);
+    K.alpha = ea; brackets(ex + 17, y + 7.5, 20, 1, AMB, 6.5); K.alpha = 1;
+  }
+  // WAVE label and five segments
+  const by = y + 19, segW = 14, gap = 3, total = 5 * segW + 4 * gap, bx = cx - total / 2;
+  text('WAVE', bx - 6, by - 2.2, 5.5, 500, W2, al, 'right', true, 1.2);
+  text(`${Math.max(1, S.level)}/5`, bx + total + 6, by - 2.6, 6.5, 700, levelCol(S.level), al, 'left', true);
+  const bt = sim - S.levelAt;
   for (let i = 0; i < 5; i++) {
-    const cx = 7 + i * 12.5, cy = 5.5, cell = poly([cx + 2.5, cy, cx + 10, cy, cx + 7.5, cy + 6, cx, cy + 6]);
-    let lit = i < S.level;
-    const bt = sim - S.levelAt, fresh = i === S.level - 1 && bt < .9 && S.level > 1;
-    if (fresh) lit = Math.floor(bt / .15) % 2 === 0;
-    if (lit) { fill(cell, GOLD, .9); stroke(cell, .5, GOLD_HOT, 1); }
-    else { fill(cell, GOLD, .06); stroke(cell, .45, GOLD, .4); }
-    if (i === S.level - 1 && S.level > 1) { const rb = seg(bt, 0, .6); if (rb > 0 && rb < 1) ring(cx + 5, cy + 3, 3 + 12 * rb, .5, 1 - rb, GOLD_HOT); }
+    const sx = bx + i * (segW + gap), r = new Path2D(); r.rect(sx, by, segW, 2.4);
+    K.alpha = al;
+    if (i < S.level) {
+      const fresh = i === S.level - 1 && S.level > 1 && bt < .75;
+      if (fresh && bt < .25) { const p = new Path2D(); p.rect(sx, by, segW * outCubic(bt / .25), 2.4); fill(p, HOS, 1); stroke(r, .4, W2, .5); }
+      else if (fresh) { if (Math.floor((bt - .25) / .08) % 2 === 0) fill(r, HOS, 1); else stroke(r, .4, W2, .5); }
+      else fill(r, levelCol(S.level), .9);
+    } else stroke(r, .4, W2, .5);
   }
-  text(`第 ${Math.max(1, S.level)} 波`, 72, 4.2, 8, 700, INK, K.alpha);
-  // time: last 30 s red and pulsing; extension makes it jump and floats "+5:00"
-  const remain = Math.max(0, S.waveEnd - sim), late = remain < 30;
-  const et = sim - S.extendAt, jump = seg(et, 0, .35);
-  const ts = et < .35 ? 1.45 - .45 * outCubic(jump) : 1;
-  let col = late ? RED_HOT : INK, al = K.alpha * (late ? .7 + .3 * Math.cos(sim * 2 * Math.PI) : 1);
-  if (et < .6) col = GOLD_HOT;
-  push(); ctx.translate(W - 8, 4.2 + 4); ctx.scale(ts, ts); ctx.translate(-(W - 8), -(4.2 + 4));
-  text(clock(remain), W - 8, 4.2, 8, 700, col, al, 'right');
-  pop();
-  const fp = seg(et, 0, 1.6);
-  if (fp > 0 && fp < 1) text(`+${clock(S.extendBy)}`, W + 4, 4.2 - 9 * ease(fp), 8, 700, GOLD_HOT, K.alpha * (1 - seg(fp, .6, 1)));
-  pop();
   K.alpha = 1;
+  pop();
 }
 
-/* ---------- H3 slot panel ---------- */
+/* ---------- H3: roster, right edge ---------- */
 function drawSlots() {
-  const shown = S.active ? seg(sim - S.openAt, .3, .6) : 1 - seg(sim - S.closedAt, 0, .4);
+  const shown = S.active ? seg(sim - S.openAt, .3, .5) : 1 - seg(sim - S.closedAt, 0, .3);
   if (shown <= 0 || (!S.air.length && !S.bomb.length)) return;
-  const fold = ease(seg(sim - S.slotsChange, 10, 10.5));
-  const rows = [['空中', S.air], ['轰炸机', S.bomb]], TW = 20, TH = 17, GAP = 3, LW = 30;
-  const n = Math.max(S.air.length, S.bomb.length), fullW = 8 + LW + n * (TW + GAP) + 3, fullH = 6 + 2 * (TH + 4) + 2;
-  const sumTxt = `空中 ${S.air.filter(s => s.kind).length}/${S.air.length} · 轰炸机 ${S.bomb.filter(s => s.kind).length}/${S.bomb.length}`;
-  const compW = width(sumTxt, 7.5, 700) + 16, W = lerp(fullW, compW, fold), H = lerp(fullH, 15, fold);
-  const x = GW - 8 - W, y = 6;
-  K.alpha = popAlpha(shown);
-  push();
-  const bg = new Path2D(); bg.roundRect(x, y, W, H, 3); fill(bg, '#0b1218', .55); stroke(bg, .5, GOLD, .25);
-  if (fold > .02) text(sumTxt, x + 8, y + 4, 7.5, 700, INK, K.alpha * fold);
-  const fa = K.alpha * (1 - fold);
-  if (fa > .02) {
-    ctx.save(); ctx.beginPath(); ctx.rect(x, y, W, H); ctx.clip();
-    rows.forEach(([label, slots], r) => {
-      const ry = y + 6 + r * (TH + 4);
-      text(label, x + 7, ry + 4.5, 7.5, 700, r ? RED_HOT : SUB, fa);
-      slots.forEach((s, i) => drawTile(s, x + 8 + LW + i * (TW + GAP), ry, TW, TH, fa, r === 1));
-    });
-    ctx.restore();
+  const fold = ease(seg(sim - S.slotsChange, 10, 10.5)), al = shown * flicker(sim - S.openAt, .3, .5);
+  const R = GW - 10, RW = 104, ROW = 10;
+  let y = 8;
+  const gr = ctx.createLinearGradient(R - RW - 30, 0, R + 10, 0);
+  gr.addColorStop(0, 'rgba(6,10,14,0)'); gr.addColorStop(1, 'rgba(6,10,14,.45)');
+  const full = 2 * 12 + (S.air.length + S.bomb.length) * ROW + 4, h = lerp(full, 12, fold);
+  ctx.globalAlpha = al; ctx.fillStyle = gr; ctx.fillRect(R - RW - 30, y - 4, RW + 40, h + 8);
+  const n = arr => arr.filter(s => s.kind).length;
+  if (fold > .02) text(`AIR ${n(S.air)}/${S.air.length}   BMR ${n(S.bomb)}/${S.bomb.length}`, R, y, 6.5, 700, W, al * fold, 'right', true, 1);
+  const fa = al * (1 - fold);
+  if (fa <= .02) return;
+  ctx.save(); ctx.beginPath(); ctx.rect(R - RW - 30, y - 4, RW + 40, h + 8); ctx.clip();
+  for (const [code, label, rows, hostile] of [['AIR', '空中', S.air, false], ['BMR', '轰炸机', S.bomb, true]]) {
+    text(`${code} ${n(rows)}/${rows.length}`, R, y, 6.5, 700, hostile ? HOS : W, fa, 'right', true, 1);
+    text(label, R - RW, y + .5, 6, 500, W2, fa);
+    K.alpha = fa; line(R - RW, y + 9, R, y + 9, .4, .45, W2); K.alpha = 1;
+    y += 12;
+    rows.forEach(s => { drawRow(s, R, y, RW, fa, hostile); y += ROW; });
   }
-  pop();
-  K.alpha = 1;
+  ctx.restore();
 }
-function drawTile(s, x, y, w, h, al, bomberRow) {
-  const at = sim - s.added, slide = at >= 0 && at < .45 ? outCubic(seg(at, 0, .45)) : 1;
-  push(); K.alpha = al * (at < .45 ? popAlpha(seg(at, 0, .3)) : 1);
-  ctx.translate(18 * (1 - slide), 0);
-  const fr = new Path2D(); fr.rect(x, y, w, h);
-  fill(fr, '#ffffff', .04); stroke(fr, .45, SUB, .45);
-  if (at >= 0 && at < .9) stroke(fr, .8, GOLD_HOT, 1 - seg(at, .2, .9));   // new slot: gold edge flash
-  const cx = x + w / 2, cy = y + h / 2;
-  if (s.kind) {
-    const ft = sim - s.filled, ps = ft < .3 ? popScale(seg(ft, 0, .3)) : 1;
-    push(); ctx.translate(cx, cy); ctx.scale(ps * 15 / 48, ps * 15 / 48); ctx.translate(-24, -15);
-    K.ink = bomberRow ? RED_HOT : INK; icon(s.kind, sim); pop();
-  } else {
-    const p = s.cd1 > s.cd0 ? seg(sim, s.cd0, s.cd1) : 1, left = s.cd1 - sim;
-    ring(cx, cy, 5.2, .5, .25, GOLD);
-    if (p < 1) { arc(cx, cy, 5.2, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p, .8, 1, GOLD); text(String(Math.ceil(left)), cx, cy - 3, 6, 700, GOLD_HOT, K.alpha, 'center'); }
-    else text('—', cx, cy - 3.5, 7, 700, SUB, K.alpha * .6, 'center');
+function drawRow(s, R, y, RW, al, hostile) {
+  const at = sim - s.added;
+  if (at >= 0 && at < .6) {   // new slot: a line sweeps in from the right, then the row flickers on
+    const p = outCubic(seg(at, 0, .25)); K.alpha = al; line(R, y + 8, R - RW * p, y + 8, .6, 1, AMB); K.alpha = 1;
+    if (at < .25) return;
+    al *= flicker(at, .25, .6);
   }
-  pop();
+  const col = hostile ? HOS : W;
+  if (s.kind) {
+    const ft = sim - s.filled, fa = al * flicker(ft, 0, .3);
+    push(); ctx.translate(R - RW + 5, y + 4); ctx.scale(9 / 48, 9 / 48); ctx.translate(-24, -15); K.alpha = fa; iconLine(s.kind, sim, col); pop();
+    text(CODES[s.kind], R - RW + 14, y, 6.5, 700, col, fa, 'left', true, 1);
+    const sq = new Path2D(); sq.rect(R - 36, y + 2, 2.5, 2.5); K.alpha = fa; fill(sq, col, 1); K.alpha = 1;
+    text('ACTIVE', R, y, 6, 500, W2, fa, 'right', true, .8);
+  } else {
+    const p = s.cd1 > s.cd0 ? seg(sim, s.cd0, s.cd1) : 1;
+    text('---', R - RW + 14, y, 6.5, 700, W2, al * .7, 'left', true, 1);
+    if (p < 1) {
+      text(`REARM ${clock(s.cd1 - sim)}`, R, y, 6, 700, AMB, al, 'right', true, .8);
+      K.alpha = al; line(R - RW + 14, y + 8, R, y + 8, .4, .3, W2); line(R - RW + 14, y + 8, R - RW + 14 + (RW - 14) * p, y + 8, .6, 1, AMB); K.alpha = 1;
+    } else text('STANDBY', R, y, 6, 500, W2, al * .8, 'right', true, .8);
+  }
 }
 
-/* ---------- H4 incoming at the screen edge ---------- */
+/* ---------- H4: edge markers ---------- */
 function drawIncoming() {
-  S.inc = S.inc.filter(i => sim < i.until + .45);
+  S.inc = S.inc.filter(i => sim < i.until + .3);
   for (const inc of S.inc) {
-    const t = sim - inc.t0, out = seg(sim, inc.until, inc.until + .45);
+    const t = sim - inc.t0;
     const bearing = inc.b0 + inc.db * t, dist = Math.max(.3, inc.d0 - inc.v * t);
     const phi = (bearing - yaw) * Math.PI / 180, dx = Math.sin(phi), dy = -Math.cos(phi);
-    // edge band: clear of the banner / wave bar / slot panel on top and the hotbar below
     const L = 40, R = GW - 40, T = 74, B = GH - 52, cx = GW / 2, cy = GH / 2;
     const kx = dx > 0 ? (R - cx) / dx : dx < 0 ? (L - cx) / dx : Infinity, ky = dy > 0 ? (B - cy) / dy : dy < 0 ? (T - cy) / dy : Infinity;
     const k = Math.min(kx, ky), px = cx + dx * k, py = cy + dy * k;
-    const red = inc.kind === 'bomber', yel = inc.kind === 'transport';
-    const col = red ? RED : yel ? YEL : INK, hot = red ? RED_HOT : yel ? '#FFE9A8' : '#FFFFFF';
-    const flash = red ? (Math.floor(t * 6) % 2 ? .55 : 1) : 1;
-    const pin = seg(t, 0, .22), s = popScale(pin);
-    K.alpha = popAlpha(pin) * (1 - out) * flash; K.ink = col;
-    // burst ring at the edge on arrival
-    const rb = seg(t, .1, .7); if (rb > 0 && rb < 1) { push(); K.alpha = (1 - out); ring(px, py, 3 + 22 * rb, .6, 1 - rb, hot); pop(); }
-    push(); ctx.translate(px, py); ctx.scale(s, s);
-    // chevron pointing out toward the threat
-    push(); ctx.rotate(phi); const ch = poly([0, -9, 7, -1, 3.2, -1, 0, -4.6, -3.2, -1, -7, -1]); fill(ch, col, .35); stroke(ch, .8, col, 1); pop();
-    // silhouette 24 px inward, nose toward the player
-    const ix = -dx * 24, iy = -dy * 24;
-    push(); ctx.translate(ix, iy); ctx.rotate(phi + Math.PI); ctx.scale(22 / 48, 22 / 48); ctx.translate(-24, -15); icon(inc.kind, sim); pop();
-    // label under the icon
-    const name = NAMES[inc.kind] + (inc.count > 1 ? ` ×${inc.count}` : ''), d = dist >= 1 ? `${dist.toFixed(1)} km` : `${Math.round(dist * 1000)} m`;
-    const ly = iy + (dy > .5 ? -32 : 13), lw = Math.max(width(name, 7.5, 700), width(d, 6.5, 500)) + 8;
-    const plate = new Path2D(); plate.roundRect(ix - lw / 2, ly - 1.5, lw, 19, 2.5);
-    fill(plate, '#0b1218', .55 / Math.max(.3, flash)); stroke(plate, .45, col, .35);
-    text(name, ix, ly, 7.5, 700, red ? RED_HOT : col, K.alpha, 'center');
-    text(d, ix, ly + 9, 6.5, 500, red ? RED_HOT : SUB, K.alpha, 'center');
+    const hostile = inc.kind === 'bomber', trn = inc.kind === 'transport', col = hostile ? HOS : trn ? TRN : W;
+    const blink = hostile && Math.floor(t * 4) % 2 ? .3 : 1;   // bomber formation: hard 2 Hz blink
+    const al = seg(t, 0, .05) * (1 - seg(sim, inc.until, inc.until + .3)) * blink * flicker(t, 0, .2);
+    if (al <= .02) continue;
+    K.alpha = al;
+    // caret(s) at the edge pointing out; transport gets a diamond
+    push(); ctx.translate(px, py); ctx.rotate(phi);
+    if (trn) { const d = poly([0, -8, 4, -4, 0, 0, -4, -4]); stroke(d, .8, col, 1); }
+    else for (let i = 0; i < (hostile ? 2 : 1); i++) { const c = new Path2D(); c.moveTo(-5, -1 - i * 4); c.lineTo(0, -6 - i * 4); c.lineTo(5, -1 - i * 4); stroke(c, .9, col, 1); }
     pop();
+    // icon 22 px inward, nose toward the player, locked by brackets that snap in
+    const ix = px - dx * 22, iy = py - dy * 22;
+    push(); ctx.translate(ix, iy); ctx.rotate(phi + Math.PI); ctx.scale(18 / 48, 18 / 48); ctx.translate(-24, -15); iconLine(inc.kind, sim, col); pop();
+    const lock = outCubic(seg(t, 0, .2)); brackets(ix, iy, 9 + 14 * (1 - lock), lock < 1 ? 1 : .55, col);
+    K.alpha = 1;
+    // text on the inner side of the icon
+    const right = px < cx, tx = right ? ix + 14 : ix - 14, al2 = right ? 'left' : 'right';
+    const code = `${CODES[inc.kind]}${inc.count > 1 ? ` ×${inc.count}` : ''}`, d = dist >= 1 ? `${dist.toFixed(1)} KM` : `${Math.round(dist * 1000)} M`;
+    text(decode(code, t - .05, .3), tx, iy - 9, 7.5, 700, col, al, al2, true, 1);
+    text(d, tx, iy + .5, 6, 700, hostile ? HOS : W, al, al2, true, .6);
+    text(NAMES[inc.kind], tx, iy + 8, 6, 500, W2, al, al2);
   }
-  K.alpha = 1; K.ink = INK;
+  K.alpha = 1; K.ink = W;
 }
 
 /* ---------- sound: two-tone chirp for the transport helicopter ---------- */
@@ -375,6 +439,18 @@ function beep() {
     o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.06, t0 + .01); g.gain.linearRampToValueAtTime(0, t0 + .13);
     o.connect(g).connect(audio.destination); o.start(t0); o.stop(t0 + .15);
   });
+}
+
+/* ---------- klaxon: three low two-tone blasts on a level up ---------- */
+function klaxon() {
+  if (!soundOn) return;
+  audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+  for (let k = 0; k < 6; k++) {
+    const o = audio.createOscillator(), g = audio.createGain(), f = audio.createBiquadFilter(), t0 = audio.currentTime + k * .22;
+    o.type = 'sawtooth'; o.frequency.value = k % 2 ? 147 : 196; f.type = 'lowpass'; f.frequency.value = 900;
+    g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.09, t0 + .02); g.gain.setValueAtTime(.09, t0 + .18); g.gain.linearRampToValueAtTime(0, t0 + .21);
+    o.connect(f).connect(g).connect(audio.destination); o.start(t0); o.stop(t0 + .22);
+  }
 }
 
 /* ---------- backdrop ---------- */
@@ -403,6 +479,7 @@ const SCRIPT = [
   [18, () => incoming('transport', 1, -125, 2, 2.6, .1, 8)],
   [21, () => emptySlot('air', 0, 20)],
   [24, () => levelUp(300)],
+  [26.5, () => levelUp(300)],
   [29, () => { S.active = false; S.closedAt = sim; }],
 ];
 const LOOP = 30.5;
@@ -429,7 +506,7 @@ function frame(now) {
   runAuto();
   ctx.setTransform(gs * dpr, 0, 0, gs * dpr, 0, 0);
   backdrop();
-  drawWave(); drawSlots(); drawIncoming(); drawBanner();
+  drawVignette(); drawWave(); drawSlots(); drawIncoming(); drawThreat(); drawBanner();
   ctx.globalAlpha = 1;
   requestAnimationFrame(frame);
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stronghold contest HUD (user 10-23: "先做动画就行"): static wiring checks for the animation-only client side.
+"""Stronghold contest HUD (user 10-23: "先做动画就行", then "帅一点" + "压迫感"): static checks for the animation-only client side.
 
 - ContestHud / ContestSlot / ContestIncoming / ContestHudDemo are top-level and hold no inner types (render/tick path);
 - the overlay is registered between the stronghold panel and the kill notice, and cleared on logout;
@@ -41,12 +41,14 @@ check("if(ContestHud.active())return;" in src("CampaignFrontHud.java"), "strongh
 check("CampaignFrontHud.bottom = Math.max(CampaignFrontHud.bottom, bottom)" in hud, "kill notice stacks below the contest HUD")
 
 beats = {
-    "H1 banner slides in, holds 3 s, slides out": ["seg(t, 0, .38)", "seg(t, 3.35, 3.72)", "争夺开始", "第 1 波"],
-    "H2 five cells, new one blinks 3 times": ["i < 5", "bt / .15", "bt < .9"],
-    "H2 extension jumps and floats +time": ['"+" + clock(extendBy)', "1.45 - .45"],
-    "H2 red in the last 30 s, compact after 8 s": ["remain < 30", "seg(now - lastChange, 8, 8.6)"],
-    "H3 silhouettes, cooldown ring, slide-in, fold after 10 s": ["icon(c, s.kind, now)", "arc(cx, cy, 5.2", "slide(s, now)", "seg(now - slotsChange, 10, 10.5)"],
-    "H4 edge chevron, colours per kind, transport chime": ["kx = ", "RED : yel ? YEL : INK", "NOTE_BLOCK_BIT", "INC_NAMES"],
+    "H1 banner: rules run out, decode, hold then flicker out": ["seg(t, 0, .3)", "BANNER_OUT", 'decode("ZONE CONTESTED"', "争夺开始 · 第 1 波"],
+    "H2 five bars, new one sweeps in red and flickers 3 times": ["i < 5", "(bt - .25) / .08", "HOS, 1f); c.stroke"],
+    "H2 rolling digits, amber +extension": ["rollFrom.charAt(i)", '"+" + clock(extendBy)', "et < 1.2 ? AMB"],
+    "H2 red in the last 30 s, compact after 8 s": ["remain < LATE_S", "WAVE_COMPACT_AFTER"],
+    "H3 roster: icon, ACTIVE / REARM / STANDBY, sweep-in, fold": ['"ACTIVE"', '"REARM "', '"STANDBY"', "ROSTER_FOLD_AFTER"],
+    "H4 edge carets, colours per kind, lock brackets, chime": ["kx = ", "HOS : trn ? TRN : W", "lock < 1", "NOTE_BLOCK_BIT"],
+    "heat: colour by level, edge pulses, heartbeat from level 4": ["levelCol(level)", "HEAT_PULSE", "level >= 4", "HEAT_STEADY_5"],
+    "heat: THREAT LEVEL slam, shake, klaxon": ['"THREAT LEVEL "', "1 + .7 * (1 - outCubic", "jolts on a level up", "NOTE_BLOCK_BASS"],
 }
 for name, needles in beats.items():
     check(all(n in hud for n in needles), name)

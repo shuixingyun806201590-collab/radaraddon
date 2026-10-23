@@ -19,7 +19,7 @@ import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT)
 public final class ContestHudDemo {
     /** Script times, seconds after start; step i runs {@link #step}(i). */
-    private static final double[] AT = {.5, 2.5, 5, 8.5, 11, 15, 18, 21, 24, 29};
+    private static final double[] AT = {.5, 2.5, 5, 8.5, 11, 15, 18, 21, 24, 26.5, 29};
     private static double start = -1;
     private static int next;
     private static int site = 3;
@@ -74,7 +74,7 @@ public final class ContestHudDemo {
             case 5 -> ContestHud.extend(300);
             case 6 -> group(ContestIncoming.TRANSPORT, 1, -125, 2600, 100, 2, 8);
             case 7 -> ContestHud.emptySlot(false, 0, 20);
-            case 8 -> ContestHud.levelUp(300);
+            case 8, 9 -> ContestHud.levelUp(300);
             default -> ContestHud.close();
         }
     }

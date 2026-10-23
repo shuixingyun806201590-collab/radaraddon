@@ -17,31 +17,50 @@ import static com.yourname.radaraddon.campaign.client.ThreatIcons.ease;
 import static com.yourname.radaraddon.campaign.client.ThreatIcons.seg;
 
 /**
- * Stronghold contest HUD (user 10-23, preview docs/ai/previews/campaign-contest-hud.html; same vector art, glow strokes and
- * pop curves as the kill notice and the threat alerts, contest gold from the stronghold panel):
- * H1 banner "据点 #n 争夺开始 · 第 1 波" slides in, holds 3 s, slides out;
- * H2 wave bar, top centre: five level cells, "第 N 波" and the wave's time left (new level blinks 3 times, an extension makes
- *    the time jump and floats "+5:00"; red in the last 30 s; shrinks after 8 s without change), replacing the stronghold panel;
- * H3 slot panel, top right: air and bomber slots, an aircraft silhouette while an enemy holds the slot, a cooldown ring
- *    while empty; a new slot slides in from the right; folds to one line after 10 s without change;
- * H4 incoming at the screen edge: chevron toward the group, silhouette nose toward the player, name, count and distance;
- *    fighters and helicopters white, bomber formations flashing red, transport helicopters yellow with a chime.
+ * Stronghold contest HUD, tactical style (user 10-23: the first pass "太像二游，希望帅一点"; preview
+ * docs/ai/previews/campaign-contest-hud.html v2). White hairlines, amber only for what matters, red for hostile; English
+ * codes and figures with small Chinese captions (like the threat alert codes); motion is decode, rolling digits, snapping
+ * lock brackets and hard flicker, no bounce, no pills.
+ * H1 mission-update banner: rules run out from "据点 #n", text decodes, amber sub-line types in, holds 3 s, flickers out;
+ * H2 wave clock, top centre: mono time, "WAVE" + five bars + n/5; new level sweeps in amber and flickers 3 times, changed
+ *    digits roll, an extension turns the clock amber with a bracketed "+05:00"; red with a blinking colon in the last 30 s;
+ *    shrinks after 8 s without change; replaces the stronghold panel;
+ * H3 roster, top right: AIR / BMR groups, rows of outline icon + code + ACTIVE / REARM countdown with an amber progress
+ *    hairline / STANDBY; a new slot sweeps in from the right; folds to "AIR 2/3   BMR 1/1" after 10 s without change;
+ * H4 edge markers: caret toward the group (double and blinking red for bombers, a yellow diamond for transports), outline
+ *    icon nose toward the player locked by snapping brackets, code ×count decoding in, distance in km and the Chinese name.
+ * Heat (user 10-23: "压迫感，正当防卫 3 的通缉升级那种"): colours deepen with the level (1-2 white, 3-4 amber, 5 red);
+ *    a level up pulses the screen edges red twice, shakes the wave clock, sweeps the new bar in red, slams
+ *    "THREAT LEVEL n / 威胁升级 · 第 n 波" down under the clock and sounds three low klaxon blasts; from level 4 a red
+ *    heartbeat stays on the screen edges.
  * Animation only for now: the contest server logic feeds it through the static calls below; /contesthud demo plays a script.
+ * Every look-and-feel constant is in the block right below, for tuning.
  */
 public final class ContestHud {
-    private static final int GOLD = 0xFFC94A, GOLD_HOT = 0xFFE08A, INK = 0xF2EEE6, SUB = 0xC4CAD1, RED = 0xFF2E2E, RED_HOT = 0xFF6A5C,
-            YEL = 0xFFD25C, YEL_HOT = 0xFFE9A8, PANEL = 0x0B1218;
-    private static final String[] INC_NAMES = {"战斗机", "武装直升机", "轰炸机编队", "运输直升机"};
+    /* ---------------- look and feel (tune here) ---------------- */
+    static final int W = 0xE9EEF0, W2 = 0x97A3AB, AMB = 0xFFB547, HOS = 0xFF4A3D, TRN = 0xF2C94C, SHADE = 0x060A0E;
+    /** Banner top, wave clock top, roster right margin / width / row height, edge band insets (GUI px). */
+    static final double BANNER_Y = 64, WAVE_Y = 6, ROSTER_MARGIN = 10, ROSTER_W = 104, ROSTER_ROW = 10, EDGE_SIDE = 40, EDGE_TOP = 74, EDGE_BOTTOM = 52;
+    /** Banner hold, wave-clock shrink delay, roster fold delay, red-clock threshold (s). */
+    static final double BANNER_OUT = 3.4, WAVE_COMPACT_AFTER = 8, ROSTER_FOLD_AFTER = 10, LATE_S = 30;
+    /** Heat: edge glow depth (px), level-up pulse peak, steady heartbeat at level 4 / 5, callout top (px) and hold (s). */
+    static final double HEAT_EDGE = 70, HEAT_PULSE = .4, HEAT_STEADY_4 = .06, HEAT_STEADY_5 = .1, CALLOUT_Y = 40, CALLOUT_HOLD = 2.1;
+    static final int HEAT = 0xFF281E;
+    private static final String[] CODES = {"FTR", "HEL", "BMR", "TRN"};
+    private static final String[] NAMES = {"战斗机", "武装直升机", "轰炸机编队", "运输直升机"};
+    private static final String GLYPHS = "#%&@$*0123456789ABCDEFX/<>";
     /** Tandem-rotor transport fuselage (48×30 icon units, nose up). */
     static final String TRANSPORT = "M21.6 4.2 C21.6 2.6 26.4 2.6 26.4 4.2 L26.4 25.8 C26.4 27.4 21.6 27.4 21.6 25.8 Z";
     static final List<ContestSlot> AIR = new ArrayList<>(), BOMB = new ArrayList<>();
     static final List<ContestIncoming> INCOMING = new ArrayList<>();
-    /** Pending chime notes: {due s, pitch}. */
+    /** Pending notes: {due s, pitch, 0 transport chime / 1 level-up klaxon}. */
     private static final List<double[]> CHIME = new ArrayList<>();
     private static boolean active;
     private static int level;
-    private static double openAt = -99, closedAt = -99, levelAt = -99, waveEnd, extendAt = -99, extendBy, lastChange = -99, slotsChange = -99, bannerAt = -99;
-    private static String bannerTitle = "", bannerWave = "";
+    private static int site;
+    private static double openAt = -99, closedAt = -99, levelAt = -99, waveEnd, extendAt = -99, extendBy, lastChange = -99, slotsChange = -99, bannerAt = -99, rollAt = -99;
+    private static String rollFrom = "";
+    private static final java.util.Random RNG = new java.util.Random();
 
     private ContestHud() {}
 
@@ -58,11 +77,14 @@ public final class ContestHud {
         levelAt = openAt = lastChange = now;
         waveEnd = now + waveSeconds;
         extendAt = -99;
+        rollAt = -99;
         INCOMING.clear();
         bannerAt = now;
-        bannerTitle = "据点 #" + site + "  争夺开始";
-        bannerWave = "第 1 波";
+        ContestHud.site = site;
     }
+
+    /** Remember the clock as shown, so the digits that change roll. */
+    private static void roll(double now) { rollFrom = clock(waveEnd - now); rollAt = now; }
 
     public static void close() {
         if (!active) return;
@@ -74,7 +96,11 @@ public final class ContestHud {
     public static void setWave(int newLevel, int remainSeconds) {
         double now = now();
         newLevel = Mth.clamp(newLevel, 1, 5);
-        if (newLevel > level) levelAt = now;
+        roll(now);
+        if (newLevel > level) {
+            levelAt = now;
+            for (int k = 0; k < 6; k++) CHIME.add(new double[]{now + .22 * k, k % 2 == 0 ? .63 : .5, 1});   // klaxon: three low two-tone blasts
+        }
         level = newLevel;
         waveEnd = now + remainSeconds;
         lastChange = now;
@@ -84,6 +110,7 @@ public final class ContestHud {
 
     public static void extend(int seconds) {
         double now = now();
+        roll(now);
         waveEnd += seconds;
         extendAt = lastChange = now;
         extendBy = seconds;
@@ -127,7 +154,7 @@ public final class ContestHud {
         INCOMING.removeIf(i -> i.kind == kind);
         INCOMING.add(new ContestIncoming(kind, count, x, z, vx, vz, now, lifeS));
         if (kind == ContestIncoming.TRANSPORT) {
-            for (int k = 0; k < 4; k++) CHIME.add(new double[]{now + .16 * k, k % 2 == 0 ? 1.0 : 1.335});
+            for (int k = 0; k < 4; k++) CHIME.add(new double[]{now + .16 * k, k % 2 == 0 ? 1.0 : 1.335, 0});
         }
     }
 
@@ -137,14 +164,16 @@ public final class ContestHud {
         AIR.clear(); BOMB.clear(); INCOMING.clear(); CHIME.clear();
     }
 
-    /** Client tick: the transport chime plays even with the HUD hidden. */
+    /** Client tick: the transport chime and the klaxon play even with the HUD hidden. */
     static void tick() {
         if (CHIME.isEmpty()) return;
         double now = now();
         for (Iterator<double[]> it = CHIME.iterator(); it.hasNext(); ) {
             double[] n = it.next();
             if (now < n[0]) continue;
-            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BIT.value(), (float) n[1], .55f));
+            boolean klaxon = n[2] > 0;
+            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(
+                    (klaxon ? SoundEvents.NOTE_BLOCK_BASS : SoundEvents.NOTE_BLOCK_BIT).value(), (float) n[1], klaxon ? 1f : .55f));
             it.remove();
         }
     }
@@ -160,9 +189,11 @@ public final class ContestHud {
         float minPx = (float) (1.0 / mc.getWindow().getGuiScale());
         Font font = mc.font;
         int bottom = 0;
+        vignette(g, now, w, h, minPx);
         bottom = Math.max(bottom, wave(g, font, now, w, minPx));
         slots(g, font, now, w, minPx);
         incoming(g, font, mc, now, w, h, minPx);
+        bottom = Math.max(bottom, callout(g, font, now, w, minPx));
         bottom = Math.max(bottom, banner(g, font, now, w, minPx));
         if (bottom > 0) CampaignFrontHud.bottom = Math.max(CampaignFrontHud.bottom, bottom);   // the kill notice stacks below
     }
@@ -170,302 +201,344 @@ public final class ContestHud {
     /** H1: returns its bottom edge while shown. */
     private static int banner(GuiGraphics g, Font font, double now, int w, float minPx) {
         double t = now - bannerAt;
-        if (t < 0 || t > 3.75) return 0;
-        double tw = font.width(bannerTitle) * 11 / 8.0, pw = font.width(bannerWave) + 10, W = 54 + tw + 8 + pw + 18, H = 26, y = 40;
-        double inP = outCubic(seg(t, 0, .38)), outP = Math.pow(seg(t, 3.35, 3.72), 2);
-        double x = w / 2.0 - W / 2 - 180 * (1 - inP) + 200 * outP;
-        float al = (float) Math.min(seg(t, 0, .15), 1 - seg(t, 3.4, 3.72));
-        if (al <= .01f) return 0;
-        double wp = ease(seg(t, .25, .6)), tx = x + 42, pp = seg(t, .6, .82), ph = 13, px = tx + tw + 8, py = y + (H - ph) / 2;
+        if (t < 0 || t > BANNER_OUT + .35) return 0;
+        String title = "据点 #" + site, sub = "争夺开始 · 第 1 波 · 坚守据点";
+        double cx = w / 2.0, y = BANNER_Y, out = seg(t, BANNER_OUT, BANNER_OUT + .3);
+        float al = (float) (seg(t, 0, .06) * (1 - out) * flicker(t, BANNER_OUT, BANNER_OUT + .3));
+        if (al <= .02f) return 0;
+        double tw = width(font, title, 18, 0), ext = outCubic(seg(t, 0, .3)) * (1 - ease(out)), g0 = tw / 2 + 14, len = 130 * ext;
         ThreatCanvas c = new ThreatCanvas(g.pose().last().pose(), minPx);
         c.begin();
         c.alpha = al;
-        for (int i = 0; i < 3; i++) c.line(x - 40 - i * 14, y + 7 + i * 6, x - 4 - i * 6, y + 7 + i * 6, .6, GOLD, (float) (.7 * (1 - inP)));   // speed streaks
-        double[] band = {x + 10, y, x + W, y, x + W - 10, y + H, x, y + H};
-        c.fill(band, PANEL, .8f);
-        double rail = ease(seg(t, .2, .6));
-        c.line(x + 10, y, x + 10 + (W - 10) * rail, y, .7, GOLD, 1f);
-        c.line(x + W - 10, y + H, x + W - 10 - (W - 10) * rail, y + H, .7, GOLD, 1f);
-        double dcx = x + 25, dcy = y + H / 2, ep = popScale(seg(t, .3, .55));
-        c.push();
-        c.translate(dcx, dcy); c.scale(ep);
-        double[] dia = {0, -7, 7, 0, 0, 7, -7, 0};
-        c.fill(dia, GOLD, .25f);
-        c.stroke(dia, true, .9, GOLD, 1f);
-        c.fill(new double[]{0, -3, 3, 0, 0, 3, -3, 0}, GOLD_HOT, 1f);
-        c.pop();
-        double rb = seg(t, .38, .9);
-        if (rb > 0 && rb < 1) { c.ink = GOLD; c.ring(dcx, dcy, 5 + 16 * rb, .6, (float) (1 - rb)); }
-        if (wp > 0 && wp < 1) c.line(tx + tw * wp, y + 4, tx + tw * wp, y + H - 4, .8, 0xFFFFFF, 1f);   // wipe edge
-        if (pp > 0) {
-            double s = popScale(pp);
-            c.push(); c.alpha = al * (float) popAlpha(pp);
-            c.translate(px + pw / 2, py + ph / 2); c.scale(s); c.translate(-px - pw / 2, -py - ph / 2);
-            double[] pill = {px + 3, py, px + pw, py, px + pw - 3, py + ph, px, py + ph};
-            c.fill(pill, GOLD, .22f);
-            c.stroke(pill, true, .6, GOLD, 1f);
-            c.pop();
+        band(c, cx - 200, cx + 200, y - 6, y + 44, .5f * (float) ext, false);   // soft dark band so the text reads over sky
+        c.line(cx - g0, y + 17, cx - g0 - len, y + 17, .6, W, 1f);
+        c.line(cx + g0, y + 17, cx + g0 + len, y + 17, .6, W, 1f);
+        if (len > 4) {
+            c.line(cx - g0 - len, y + 14, cx - g0 - len, y + 20, .6, W, 1f);
+            c.line(cx + g0 + len, y + 14, cx + g0 + len, y + 20, .6, W, 1f);
         }
-        double fl = 1 - seg(t, .38, .62);
-        if (t > .36 && fl > 0) c.fill(band, 0xFFFFFF, (float) (.3 * fl));   // arrival flash
+        double hot = 1 - seg(t, .05, .3);
+        if (hot > 0) c.line(cx - 220 * ext, y + 17, cx + 220 * ext, y + 17, .4, 0xFFFFFF, (float) hot);
+        brackets(c, cx, y + 17.5, tw / 2 + 7, 11, W, (float) seg(t, .15, .3));
         c.end();
-        if (wp > 0) {
-            g.enableScissor((int) Math.floor(tx - 2), (int) Math.floor(y), (int) Math.ceil(tx + 1 + tw * wp), (int) Math.ceil(y + H));
-            text(g, font, bannerTitle, tx, y + 6.5, 11, INK, al, 0);
-            g.disableScissor();
-        }
-        if (pp > 0) {
-            float s = (float) popScale(pp);
-            g.pose().pushPose();
-            g.pose().translate((float) (px + pw / 2), (float) (py + ph / 2), 0); g.pose().scale(s, s, 1); g.pose().translate((float) -(px + pw / 2), (float) -(py + ph / 2), 0);
-            text(g, font, bannerWave, px + 5, py + 2.3, 8, GOLD_HOT, al * (float) popAlpha(pp), 0);
-            g.pose().popPose();
-        }
-        return (int) Math.ceil(y + H);
+        text(g, font, decode("ZONE CONTESTED", t - .05, .35), cx, y, 6, W2, al, 1, 1.6);
+        text(g, font, decode(title, t - .1, .45), cx, y + 8, 18, W, al, 1, 0);
+        int n = (int) Math.floor(sub.length() * seg(t, .45, .85));
+        String typed = sub.substring(0, n) + (n > 0 && n < sub.length() && ((int) Math.floor(t * 14)) % 2 == 1 ? "_" : "");
+        text(g, font, typed, cx - width(font, sub, 7.5, 0) / 2, y + 31, 7.5, AMB, al, 0, 0);
+        return (int) Math.ceil(y + 42);
     }
 
     /** H2: returns its bottom edge while shown. */
     private static int wave(GuiGraphics g, Font font, double now, int w, float minPx) {
-        double shown = active ? seg(now - openAt, .1, .4) : 1 - seg(now - closedAt, 0, .4);
+        double shown = active ? seg(now - openAt, .1, .3) : 1 - seg(now - closedAt, 0, .3);
         if (shown <= 0) return 0;
-        double compact = ease(seg(now - lastChange, 8, 8.6));
-        float sc = (float) (lerp(1, .8, compact) * (active ? popScale(shown) : 1));
-        float al = (float) (lerp(1, .62, compact) * popAlpha(shown));
-        float W = 150, H = 17, y = 5;
+        double compact = ease(seg(now - lastChange, WAVE_COMPACT_AFTER, WAVE_COMPACT_AFTER + .6));
+        float sc = (float) lerp(1, .85, compact), al = (float) (lerp(1, .7, compact) * shown * flicker(now - openAt, .1, .3));
+        double bt0 = now - levelAt, shake = level > 1 && bt0 < .45 ? (RNG.nextDouble() - .5) * 5 * (1 - bt0 / .45) : 0;   // jolts on a level up
+        float cx = (float) (w / 2.0 + shake), y = (float) WAVE_Y;
         g.pose().pushPose();
-        g.pose().translate(w / 2f, y, 0); g.pose().scale(sc, sc, 1); g.pose().translate(-W / 2, 0, 0);
+        g.pose().translate(cx, y, 0); g.pose().scale(sc, sc, 1); g.pose().translate(-cx, -y, 0);
+        double remain = Math.max(0, waveEnd - now), et = now - extendAt, bt = now - levelAt;
+        boolean late = remain < LATE_S;
+        double segW = 14, gap = 3, total = 5 * segW + 4 * gap, bx = cx - total / 2, by = y + 19;
         ThreatCanvas c = new ThreatCanvas(g.pose().last().pose(), minPx / Math.max(.1f, sc));
         c.begin();
         c.alpha = al;
-        double[] bg = round(0, 0, W, H, 3);
-        c.fill(bg, PANEL, .55f);
-        c.stroke(bg, true, .5, GOLD, .25f);
-        double bt = now - levelAt;
+        band(c, cx - 80, cx + 80, y - 4, y + 29, .42f, false);
         for (int i = 0; i < 5; i++) {
-            double cx = 7 + i * 12.5, cy = 5.5;
-            double[] cell = {cx + 2.5, cy, cx + 10, cy, cx + 7.5, cy + 6, cx, cy + 6};
-            boolean lit = i < level;
-            if (i == level - 1 && level > 1 && bt < .9) lit = ((int) Math.floor(bt / .15)) % 2 == 0;   // new level: blinks 3 times
-            if (lit) { c.fill(cell, GOLD, .9f); c.stroke(cell, true, .5, GOLD_HOT, 1f); }
-            else { c.fill(cell, GOLD, .06f); c.stroke(cell, true, .45, GOLD, .4f); }
-            double rb = seg(bt, 0, .6);
-            if (i == level - 1 && level > 1 && rb > 0 && rb < 1) { c.ink = GOLD_HOT; c.ring(cx + 5, cy + 3, 3 + 12 * rb, .5, (float) (1 - rb)); }
+            double sx = bx + i * (segW + gap);
+            double[] r = rect(sx, by, segW, 2.4);
+            boolean fresh = i == level - 1 && level > 1 && bt < .75;
+            if (i >= level) c.stroke(r, true, .4, W2, .5f);
+            else if (fresh && bt < .25) { c.fill(rect(sx, by, segW * outCubic(bt / .25), 2.4), HOS, 1f); c.stroke(r, true, .4, W2, .5f); }   // sweeps in red
+            else if (fresh) { if (((int) Math.floor((bt - .25) / .08)) % 2 == 0) c.fill(r, HOS, 1f); else c.stroke(r, true, .4, W2, .5f); }   // flickers 3 times
+            else c.fill(r, levelCol(level), .9f);
+        }
+        if (et < 1.8) {
+            double ex = cx + width(font, "00:00", 13, 0) / 2 + 8 + 4 * outCubic(seg(et, 0, .3));
+            brackets(c, ex + 17, y + 7.5, 20, 6.5, AMB, (float) (1 - seg(et, 1.2, 1.8)));
         }
         c.end();
-        text(g, font, "第 " + Math.max(1, level) + " 波", 72, 4.2, 8, INK, al, 0);
-        double remain = Math.max(0, waveEnd - now), et = now - extendAt;
-        boolean late = remain < 30;
-        float ts = (float) (et < .35 ? 1.45 - .45 * outCubic(seg(et, 0, .35)) : 1);
-        int col = et < .6 ? GOLD_HOT : late ? RED_HOT : INK;
-        float ta = al * (float) (late && et >= .6 ? .7 + .3 * Math.cos(now * 2 * Math.PI) : 1);
+        // the clock: changed digits roll; amber after an extension, red with a blinking colon near the end
+        String str = clock(remain);
+        if (late && ((int) Math.floor(now * 2)) % 2 == 1) str = str.replace(':', ' ');
+        int col = et < 1.2 ? AMB : late ? HOS : levelCol(level);
+        double size = 13, tw = width(font, "00:00", size, 0), x = cx - tw / 2, rp = seg(now - rollAt, 0, .32);
+        g.enableScissor((int) Math.floor(x - 4), (int) Math.floor(y - 1), (int) Math.ceil(x + tw + 4), (int) Math.ceil(y + 15));
+        for (int i = 0; i < str.length(); i++) {
+            String ch = str.substring(i, i + 1);
+            if (rp < 1 && i < rollFrom.length() && rollFrom.charAt(i) != str.charAt(i)) {
+                double e = outCubic(rp);
+                text(g, font, rollFrom.substring(i, i + 1), x, y - 14 * e, size, col, al * (float) (1 - e), 0, 0);
+                text(g, font, ch, x, y + 14 * (1 - e), size, col, al * (float) e, 0, 0);
+            } else text(g, font, ch, x, y, size, col, al, 0, 0);
+            x += width(font, ch, size, 0);
+        }
+        g.disableScissor();   // scissor is in screen space: only correct at full size, the roll is short and happens on a change (full size)
+        if (et < 1.8) text(g, font, decode("+" + clock(extendBy), et, .3), cx + tw / 2 + 8 + 4 * outCubic(seg(et, 0, .3)), y + 3, 8, AMB, al * (float) (1 - seg(et, 1.2, 1.8)), 0, 0);
+        text(g, font, "WAVE", bx - 6, by - 2.2, 5.5, W2, al, 2, 1.2);
+        text(g, font, Math.max(1, level) + "/5", bx + total + 6, by - 2.6, 6.5, levelCol(level), al, 0, 0);
+        g.pose().popPose();
+        return (int) Math.ceil(y + 29 * sc);
+    }
+
+    static int levelCol(int l) { return l >= 5 ? HOS : l >= 3 ? AMB : W; }
+
+    /** Heat: red edge pulses on a level up, a heartbeat that stays from level 4. */
+    private static void vignette(GuiGraphics g, double now, int w, int h, float minPx) {
+        if (!active) return;
+        double bt = now - levelAt, a = 0;
+        if (level > 1) a = HEAT_PULSE * Math.max(0, Math.sin(Math.PI * seg(bt, 0, .45))) + HEAT_PULSE * .75 * Math.max(0, Math.sin(Math.PI * seg(bt, .5, 1)));
+        if (level >= 4) a = Math.max(a, (level >= 5 ? HEAT_STEADY_5 : HEAT_STEADY_4) * (1 + .8 * (.5 + .5 * Math.sin(now * 2 * Math.PI / 1.2))));
+        if (a <= .005) return;
+        ThreatCanvas c = new ThreatCanvas(g.pose().last().pose(), minPx);
+        c.begin();
+        int n = 14;
+        double d = HEAT_EDGE;
+        for (int i = 0; i < n; i++) {
+            double u = i / (double) n, st = d / n, k = (1 - (i + .5) / n);
+            float al = (float) (a * k * k);
+            c.fill(rect(0, u * d, w, st + .01), HEAT, al);
+            c.fill(rect(0, h - u * d - st, w, st + .01), HEAT, al);
+            c.fill(rect(u * d, 0, st + .01, h), HEAT, al);
+            c.fill(rect(w - u * d - st, 0, st + .01, h), HEAT, al);
+        }
+        c.end();
+    }
+
+    /** Heat: "THREAT LEVEL n" slams down under the clock on a level up; returns its bottom edge while shown. */
+    private static int callout(GuiGraphics g, Font font, double now, int w, float minPx) {
+        if (!active || level < 2) return 0;
+        double bt = now - levelAt;
+        if (bt > CALLOUT_HOLD + .3) return 0;
+        float al = (float) ((1 - seg(bt, CALLOUT_HOLD, CALLOUT_HOLD + .3)) * flicker(bt, .12, .4) * flicker(bt, CALLOUT_HOLD, CALLOUT_HOLD + .3));
+        if (al <= .02f) return 0;
+        float cx = w / 2f, y = (float) CALLOUT_Y, slam = (float) (1 + .7 * (1 - outCubic(seg(bt, 0, .12))));
+        double ext = outCubic(seg(bt, .05, .35));
+        String big = "THREAT LEVEL " + level;
+        double bw = width(font, big, 11, 2.5);
         g.pose().pushPose();
-        g.pose().translate(W - 8, 8.2f, 0); g.pose().scale(ts, ts, 1); g.pose().translate(-(W - 8), -8.2f, 0);
-        text(g, font, clock(remain), W - 8, 4.2, 8, col, ta, 2);
+        g.pose().translate(cx, y + 8, 0); g.pose().scale(slam, slam, 1); g.pose().translate(-cx, -y - 8, 0);
+        ThreatCanvas c = new ThreatCanvas(g.pose().last().pose(), minPx / slam);
+        c.begin();
+        c.alpha = al;
+        for (int i = 0; i < 16; i++) {   // dark red band, fading at both ends
+            double u = (i + .5) / 16;
+            c.fill(rect(cx - 170 + 340.0 * i / 16, y - 5, 340.0 / 16 + .01, 34), 0x280402, (float) (.6 * (1 - Math.abs(u * 2 - 1))));
+        }
+        c.line(cx - bw / 2 - 10, y + 7, cx - bw / 2 - 10 - 90 * ext, y + 7, .7, HOS, 1f);
+        c.line(cx + bw / 2 + 10, y + 7, cx + bw / 2 + 10 + 90 * ext, y + 7, .7, HOS, 1f);
+        for (int i = 0; i < level; i++) {   // one marker per level, the new one blinking
+            double tx = cx - (level - 1) * 5 + i * 10;
+            boolean dim = i == level - 1 && bt < .6 && ((int) Math.floor(bt * 12)) % 2 == 1;
+            c.fill(new double[]{tx, y + 21, tx + 3.5, y + 27, tx - 3.5, y + 27}, HOS, dim ? .2f : .95f);
+        }
+        c.end();
+        text(g, font, big, cx, y + 1, 11, HOS, al, 1, 2.5);
+        text(g, font, "威胁升级 · 第 " + level + " 波", cx, y + 13.5, 7, W, al, 1, 0);
         g.pose().popPose();
-        double fp = seg(et, 0, 1.6);
-        if (fp > 0 && fp < 1) text(g, font, "+" + clock(extendBy), W + 4, 4.2 - 9 * ease(fp), 8, GOLD_HOT, al * (float) (1 - seg(fp, .6, 1)), 0);
-        g.pose().popPose();
-        return (int) Math.ceil(y + H * sc);
+        return (int) Math.ceil(y + 30);
     }
 
     /** H3. */
     private static void slots(GuiGraphics g, Font font, double now, int w, float minPx) {
-        double shown = active ? seg(now - openAt, .3, .6) : 1 - seg(now - closedAt, 0, .4);
+        double shown = active ? seg(now - openAt, .3, .5) : 1 - seg(now - closedAt, 0, .3);
         if (shown <= 0 || AIR.isEmpty() && BOMB.isEmpty()) return;
-        double fold = ease(seg(now - slotsChange, 10, 10.5));
-        double TW = 20, TH = 17, GAP = 3, LW = 30;
-        int n = Math.max(AIR.size(), BOMB.size());
-        String sum = "空中 " + filled(AIR) + "/" + AIR.size() + " · 轰炸机 " + filled(BOMB) + "/" + BOMB.size();
-        double W = lerp(8 + LW + n * (TW + GAP) + 3, font.width(sum) * 7.5 / 8 + 16, fold), H = lerp(6 + 2 * (TH + 4) + 2, 15, fold);
-        double x = w - 8 - W, y = 6;
-        float al = (float) popAlpha(shown), fa = al * (float) (1 - fold);
+        double fold = ease(seg(now - slotsChange, ROSTER_FOLD_AFTER, ROSTER_FOLD_AFTER + .5));
+        float al = (float) (shown * flicker(now - openAt, .3, .5)), fa = al * (float) (1 - fold);
+        double R = w - ROSTER_MARGIN, RW = ROSTER_W, top = 8;
+        double full = 2 * 12 + (AIR.size() + BOMB.size()) * ROSTER_ROW + 4, h = lerp(full, 12, fold);
         ThreatCanvas c = new ThreatCanvas(g.pose().last().pose(), minPx);
         c.begin();
         c.alpha = al;
-        double[] bg = round(x, y, W, H, 3);
-        c.fill(bg, PANEL, .55f);
-        c.stroke(bg, true, .5, GOLD, .25f);
+        band(c, R - RW - 30, R + 10, top - 4, top + h + 4, .45f, true);
         c.end();
-        if (fold > .02) text(g, font, sum, x + 8, y + 4, 7.5, INK, al * (float) fold, 0);
+        if (fold > .02) text(g, font, "AIR " + filled(AIR) + "/" + AIR.size() + "   BMR " + filled(BOMB) + "/" + BOMB.size(), R, top, 6.5, W, al * (float) fold, 2, 1);
         if (fa <= .02f) return;
-        g.enableScissor((int) Math.floor(x), (int) Math.floor(y), (int) Math.ceil(x + W), (int) Math.ceil(y + H));
-        c.begin();
+        g.enableScissor((int) Math.floor(R - RW - 30), (int) Math.floor(top - 4), (int) Math.ceil(R + 10), (int) Math.ceil(top + h + 4));
+        double y = top;
         for (int r = 0; r < 2; r++) {
             List<ContestSlot> row = r == 0 ? AIR : BOMB;
-            for (int i = 0; i < row.size(); i++) tile(c, row.get(i), x + 8 + LW + i * (TW + GAP), y + 6 + r * (TH + 4), TW, TH, fa, r == 1, now);
-        }
-        c.end();
-        for (int r = 0; r < 2; r++) {
-            List<ContestSlot> row = r == 0 ? AIR : BOMB;
-            double ry = y + 6 + r * (TH + 4);
-            text(g, font, r == 0 ? "空中" : "轰炸机", x + 7, ry + 4.5, 7.5, r == 0 ? SUB : RED_HOT, fa, 0);
-            for (int i = 0; i < row.size(); i++) tileText(g, font, row.get(i), x + 8 + LW + i * (TW + GAP), ry, TW, TH, fa, now);
+            boolean hostile = r == 1;
+            text(g, font, (hostile ? "BMR " : "AIR ") + filled(row) + "/" + row.size(), R, y, 6.5, hostile ? HOS : W, fa, 2, 1);
+            text(g, font, hostile ? "轰炸机" : "空中", R - RW, y + .5, 6, W2, fa, 0, 0);
+            c.begin(); c.alpha = fa; c.line(R - RW, y + 9, R, y + 9, .4, W2, .45f); c.end();
+            y += 12;
+            for (ContestSlot s : row) { row(g, font, c, s, R, y, RW, fa, hostile, now); y += ROSTER_ROW; }
         }
         g.disableScissor();
     }
 
     private static int filled(List<ContestSlot> row) { int k = 0; for (ContestSlot s : row) if (s.kind != ContestSlot.EMPTY) k++; return k; }
 
-    private static double slide(ContestSlot s, double now) { double at = now - s.added; return at >= 0 && at < .45 ? 18 * (1 - outCubic(seg(at, 0, .45))) : 0; }
-
-    private static float tileAlpha(ContestSlot s, double now, float al) { double at = now - s.added; return al * (float) (at >= 0 && at < .45 ? popAlpha(seg(at, 0, .3)) : 1); }
-
-    private static void tile(ThreatCanvas c, ContestSlot s, double x, double y, double w, double h, float al, boolean bomberRow, double now) {
+    private static void row(GuiGraphics g, Font font, ThreatCanvas c, ContestSlot s, double R, double y, double RW, float al, boolean hostile, double now) {
         double at = now - s.added;
-        c.push();
-        c.alpha = tileAlpha(s, now, al);
-        c.translate(slide(s, now), 0);
-        double[] fr = {x, y, x + w, y, x + w, y + h, x, y + h};
-        c.fill(fr, 0xFFFFFF, .04f);
-        c.stroke(fr, true, .45, SUB, .45f);
-        if (at >= 0 && at < .9) c.stroke(fr, true, .8, GOLD_HOT, (float) (1 - seg(at, .2, .9)));   // new slot: gold edge flash
-        double cx = x + w / 2, cy = y + h / 2;
-        if (s.kind != ContestSlot.EMPTY) {
-            double ft = now - s.filled, ps = ft < .3 ? popScale(seg(ft, 0, .3)) : 1;
-            c.push();
-            c.translate(cx, cy); c.scale(ps * 15 / 48.0); c.translate(-24, -15);
-            c.ink = bomberRow ? RED_HOT : INK;
-            icon(c, s.kind, now);
-            c.pop();
-        } else {
-            c.ink = GOLD;
-            c.ring(cx, cy, 5.2, .5, .25f);
-            double p = s.cd1 > s.cd0 ? seg(now, s.cd0, s.cd1) : 1;
-            if (p < 1) c.stroke(arc(cx, cy, 5.2, -90, -90 + 360 * p), false, .8, GOLD, 1f);
+        if (at >= 0 && at < .6) {   // new slot: a line sweeps in from the right, then the row flickers on
+            c.begin(); c.alpha = al; c.line(R, y + 8, R - RW * outCubic(seg(at, 0, .25)), y + 8, .6, AMB, 1f); c.end();
+            if (at < .25) return;
+            al *= (float) flicker(at, .25, .6);
         }
-        c.pop();
-    }
-
-    private static void tileText(GuiGraphics g, Font font, ContestSlot s, double x, double y, double w, double h, float al, double now) {
-        if (s.kind != ContestSlot.EMPTY) return;
-        double cx = x + w / 2 + slide(s, now), cy = y + h / 2, left = s.cd1 - now;
-        float a = tileAlpha(s, now, al);
-        if (left > 0) text(g, font, String.valueOf((int) Math.ceil(left)), cx, cy - 3, 6, GOLD_HOT, a, 1);
-        else text(g, font, "—", cx, cy - 3.5, 7, SUB, a * .6f, 1);
+        int col = hostile ? HOS : W;
+        if (s.kind != ContestSlot.EMPTY) {
+            float fa = al * (float) flicker(now - s.filled, 0, .3);
+            c.begin();
+            c.alpha = fa;
+            c.push(); c.translate(R - RW + 5, y + 4); c.scale(9 / 48.0); c.translate(-24, -15); icon(c, s.kind, now, col); c.pop();
+            c.fill(rect(R - 36, y + 2, 2.5, 2.5), col, 1f);
+            c.end();
+            text(g, font, CODES[s.kind], R - RW + 14, y, 6.5, col, fa, 0, 1);
+            text(g, font, "ACTIVE", R, y, 6, W2, fa, 2, .8);
+        } else {
+            double p = s.cd1 > s.cd0 ? seg(now, s.cd0, s.cd1) : 1;
+            text(g, font, "---", R - RW + 14, y, 6.5, W2, al * .7f, 0, 1);
+            if (p < 1) {
+                c.begin(); c.alpha = al;
+                c.line(R - RW + 14, y + 8, R, y + 8, .4, W2, .3f);
+                c.line(R - RW + 14, y + 8, R - RW + 14 + (RW - 14) * p, y + 8, .6, AMB, 1f);
+                c.end();
+                text(g, font, "REARM " + clock(s.cd1 - now), R, y, 6, AMB, al, 2, .8);
+            } else text(g, font, "STANDBY", R, y, 6, W2, al * .8f, 2, .8);
+        }
     }
 
     /** H4. */
     private static void incoming(GuiGraphics g, Font font, Minecraft mc, double now, int w, int h, float minPx) {
-        INCOMING.removeIf(i -> now >= i.until + .45);
+        INCOMING.removeIf(i -> now >= i.until + .3);
         if (INCOMING.isEmpty()) return;
-        double cx = w / 2.0, cy = h / 2.0, L = 40, R = w - 40, T = Math.min(74, cy - 12), B = Math.max(h - 52, cy + 12);   // clear of the top HUD and the hotbar
+        double cx = w / 2.0, cy = h / 2.0, L = EDGE_SIDE, R = w - EDGE_SIDE, T = Math.min(EDGE_TOP, cy - 12), B = Math.max(h - EDGE_BOTTOM, cy + 12);
         double px = mc.player.getX(), pz = mc.player.getZ();
         float yaw = mc.player.getYRot();
         for (ContestIncoming inc : INCOMING) {
-            double t = now - inc.start, out = seg(now, inc.until, inc.until + .45);
+            double t = now - inc.start;
             double dx = inc.xAt(now) - px, dz = inc.zAt(now) - pz, dist = Math.hypot(dx, dz);
             double phiDeg = Mth.wrapDegrees(Math.toDegrees(Math.atan2(-dx, dz)) - yaw), phi = Math.toRadians(phiDeg);
             double sx = Math.sin(phi), sy = -Math.cos(phi);
             double kx = sx > 1e-6 ? (R - cx) / sx : sx < -1e-6 ? (L - cx) / sx : Double.MAX_VALUE;
             double ky = sy > 1e-6 ? (B - cy) / sy : sy < -1e-6 ? (T - cy) / sy : Double.MAX_VALUE;
             double k = Math.min(kx, ky), ex = cx + sx * k, ey = cy + sy * k;
-            boolean red = inc.kind == ContestIncoming.BOMBER, yel = inc.kind == ContestIncoming.TRANSPORT;
-            int col = red ? RED : yel ? YEL : INK, hot = red ? RED_HOT : yel ? YEL_HOT : 0xFFFFFF;
-            double flash = red && ((int) Math.floor(t * 6)) % 2 == 1 ? .55 : 1, pin = seg(t, 0, .22), s = popScale(pin);
-            float al = (float) (popAlpha(pin) * (1 - out) * flash);
+            boolean hostile = inc.kind == ContestIncoming.BOMBER, trn = inc.kind == ContestIncoming.TRANSPORT;
+            int col = hostile ? HOS : trn ? TRN : W;
+            double blink = hostile && ((int) Math.floor(t * 4)) % 2 == 1 ? .3 : 1;   // bomber formation: hard 2 Hz blink
+            float al = (float) (seg(t, 0, .05) * (1 - seg(now, inc.until, inc.until + .3)) * blink * flicker(t, 0, .2));
             if (al <= .02f) continue;
-            String name = INC_NAMES[inc.kind] + (inc.count > 1 ? " ×" + inc.count : "");
-            String d = dist >= 1000 ? String.format(Locale.ROOT, "%.1f km", dist / 1000) : Math.round(dist) + " m";
-            double ix = -sx * 24, iy = -sy * 24, ly = iy + (sy > .5 ? -32 : 13);
-            double lw = Math.max(font.width(name) * 7.5 / 8, font.width(d) * 6.5 / 8) + 8;
+            double ix = ex - sx * 22, iy = ey - sy * 22, lock = outCubic(seg(t, 0, .2));
             ThreatCanvas c = new ThreatCanvas(g.pose().last().pose(), minPx);
             c.begin();
-            double rb = seg(t, .1, .7);
-            if (rb > 0 && rb < 1) { c.alpha = (float) (1 - out); c.ink = hot; c.ring(ex, ey, 3 + 22 * rb, .6, (float) (1 - rb)); }   // arrival burst
             c.alpha = al;
-            c.ink = col;
-            c.push();
-            c.translate(ex, ey); c.scale(s);
-            c.push();
-            c.rotate(phiDeg);
-            double[] ch = {0, -9, 7, -1, 3.2, -1, 0, -4.6, -3.2, -1, -7, -1};   // chevron pointing out toward the group
-            c.fill(ch, col, .35f);
-            c.stroke(ch, true, .8, col, 1f);
+            c.push(); c.translate(ex, ey); c.rotate(phiDeg);   // caret(s) at the edge pointing out; a diamond for transports
+            if (trn) c.stroke(new double[]{0, -8, 4, -4, 0, 0, -4, -4}, true, .8, col, 1f);
+            else for (int i = 0; i < (hostile ? 2 : 1); i++) c.stroke(new double[]{-5, -1 - i * 4, 0, -6 - i * 4, 5, -1 - i * 4}, false, .9, col, 1f);
             c.pop();
-            c.push();
-            c.translate(ix, iy); c.rotate(phiDeg + 180); c.scale(22 / 48.0); c.translate(-24, -15);   // nose toward the player
-            icon(c, inc.kind, now);
-            c.pop();
-            double[] plate = round(ix - lw / 2, ly - 1.5, lw, 19, 2.5);
-            c.fill(plate, PANEL, (float) (.55 / Math.max(.3, flash)));
-            c.stroke(plate, true, .45, col, .35f);
-            c.pop();
+            c.push(); c.translate(ix, iy); c.rotate(phiDeg + 180); c.scale(18 / 48.0); c.translate(-24, -15); icon(c, inc.kind, now, col); c.pop();   // nose toward the player
+            brackets(c, ix, iy, 9 + 14 * (1 - lock), 9 + 14 * (1 - lock), col, lock < 1 ? 1f : .55f);   // lock snaps in
             c.end();
-            g.pose().pushPose();
-            g.pose().translate((float) ex, (float) ey, 0); g.pose().scale((float) s, (float) s, 1);
-            text(g, font, name, ix, ly, 7.5, red ? RED_HOT : col, al, 1);
-            text(g, font, d, ix, ly + 9, 6.5, red ? RED_HOT : SUB, al, 1);
-            g.pose().popPose();
+            boolean right = ex < cx;
+            double tx = right ? ix + 14 : ix - 14;
+            int align = right ? 0 : 2;
+            String code = CODES[inc.kind] + (inc.count > 1 ? " ×" + inc.count : "");
+            String d = dist >= 1000 ? String.format(Locale.ROOT, "%.1f KM", dist / 1000) : Math.round(dist) + " M";
+            text(g, font, decode(code, t - .05, .3), tx, iy - 9, 7.5, col, al, align, 1);
+            text(g, font, d, tx, iy + .5, 6, hostile ? HOS : W, al, align, .6);
+            text(g, font, NAMES[inc.kind], tx, iy + 8, 6, W2, al, align, 0);
         }
     }
 
-    /** Icons in 48×30 units, nose up: 0 jet, 1 attack helicopter, 2 bomber, 3 transport helicopter (yellow special). */
-    static void icon(ThreatCanvas c, int kind, double t) {
+    /** Outline icons in 48×30 units, nose up: 0 jet, 1 attack helicopter, 2 bomber, 3 transport helicopter. */
+    static void icon(ThreatCanvas c, int kind, double t, int col) {
+        c.ink = col;
+        c.fillA = 0;
         switch (kind) {
             case 0 -> c.sil(ThreatIcons.JET);
             case 2 -> c.sil(ThreatIcons.BOMBER);
             case 1 -> {
-                c.rectSil(23.35, 18.4, 1.3, 8.8, false);
-                c.rectSil(16.4, 11.4, 15.2, 1.8, false);
                 c.sil(ThreatIcons.HELI);
-                c.ring(24, 11, 12, .35, .3f);
+                c.line(24, 18.9, 24, 27, .6, col, 1f);
+                c.line(19, 26.4, 29, 26.4, .6, col, 1f);
                 c.push(); c.translate(24, 11); c.rotate(Math.toDegrees(t * 25) % 360);
-                for (int i = 0; i < 4; i++) { c.rotate(90); c.line(0, 0, 12, 0, .7, .75f); }
+                for (int i = 0; i < 2; i++) { c.rotate(90); c.line(-12, 0, 12, 0, .5, col, .7f); }
                 c.pop();
             }
             default -> {
                 c.sil(TRANSPORT);
                 for (int r = 0; r < 2; r++) {
-                    double cy = r == 0 ? 7 : 23;
-                    c.ring(24, cy, 10, .35, .35f);
-                    c.push(); c.translate(24, cy); c.rotate(Math.toDegrees((r == 0 ? 1 : -1) * t * 22) % 360);
-                    for (int i = 0; i < 3; i++) { c.rotate(120); c.line(0, 0, 10, 0, .7, .8f); }
+                    c.push(); c.translate(24, r == 0 ? 7 : 23); c.rotate(Math.toDegrees((r == 0 ? 1 : -1) * t * 22) % 360);
+                    for (int i = 0; i < 3; i++) { c.rotate(120); c.line(0, 0, 10, 0, .5, col, .7f); }
                     c.pop();
                 }
-                c.line(19.6, 15, 28.4, 15, .5, .8f);
             }
+        }
+        c.fillA = .2f;
+    }
+
+    /** Four corner marks around (cx, cy), half-sizes hx, hy. */
+    private static void brackets(ThreatCanvas c, double cx, double cy, double hx, double hy, int col, float al) {
+        double k = Math.max(2.5, Math.min(hx, hy) * .45);
+        for (int q = 0; q < 4; q++) {
+            double sx = q == 0 || q == 3 ? -1 : 1, sy = q < 2 ? -1 : 1;
+            c.stroke(new double[]{cx + sx * hx, cy + sy * (hy - k), cx + sx * hx, cy + sy * hy, cx + sx * (hx - k), cy + sy * hy}, false, .6, col, al);
+        }
+    }
+
+    /** Horizontal shade, 16 strips: fading at both ends, or only toward the left (rightFade = false keeps both). */
+    private static void band(ThreatCanvas c, double x0, double x1, double y0, double y1, float max, boolean toRight) {
+        int n = 16;
+        for (int i = 0; i < n; i++) {
+            double u = (i + .5) / n, a = toRight ? u : 1 - Math.abs(u * 2 - 1);
+            c.fill(rect(x0 + (x1 - x0) * i / n, y0, (x1 - x0) / n + .01, y1 - y0), SHADE, (float) (max * a));
         }
     }
 
     /* ---------------- helpers ---------------- */
 
     private static double outCubic(double x) { return 1 - Math.pow(1 - x, 3); }
-    private static double popScale(double p) { return p < .55 ? .6 + .48 * p / .55 : 1.08 - .08 * (p - .55) / .45; }
-    private static double popAlpha(double p) { return p < .55 ? p / .55 : p < .75 ? 1 - .45 * (p - .55) / .2 : .55 + .45 * (p - .75) / .25; }
     private static double lerp(double a, double b, double t) { return a + (b - a) * t; }
+    /** Hard on/off at 25 Hz between a and b, 1 elsewhere (no fades). */
+    private static double flicker(double t, double a, double b) { return t > a && t < b && ((int) Math.floor(t * 25)) % 2 == 1 ? .15 : 1; }
+    private static double[] rect(double x, double y, double w, double h) { return new double[]{x, y, x + w, y, x + w, y + h, x, y + h}; }
 
-    /** Rectangle with chamfered corners (reads as rounded at HUD size). */
-    private static double[] round(double x, double y, double w, double h, double r) {
-        return new double[]{x + r, y, x + w - r, y, x + w, y + r, x + w, y + h - r, x + w - r, y + h, x + r, y + h, x, y + h - r, x, y + r};
-    }
-
-    /** Open polyline along a circle, degrees clockwise from +x (SVG sense). */
-    private static double[] arc(double cx, double cy, double r, double fromDeg, double toDeg) {
-        int n = Math.max(2, (int) Math.ceil(Math.abs(toDeg - fromDeg) / 15) + 1);
-        double[] p = new double[2 * n];
-        for (int k = 0; k < n; k++) {
-            double a = Math.toRadians(fromDeg + (toDeg - fromDeg) * k / (n - 1));
-            p[2 * k] = cx + Math.cos(a) * r;
-            p[2 * k + 1] = cy + Math.sin(a) * r;
+    /** Decrypt: characters settle left to right over dur seconds; the rest are random glyphs each frame. */
+    private static String decode(String s, double t, double dur) {
+        if (t <= 0) return "";
+        if (t >= dur) return s;
+        StringBuilder b = new StringBuilder(s.length());
+        for (int i = 0, n = s.length(); i < n; i++) {
+            char ch = s.charAt(i);
+            b.append(ch == ' ' || t >= dur * (i + 1) / n ? ch : GLYPHS.charAt(RNG.nextInt(GLYPHS.length())));
         }
-        return p;
+        return b.toString();
     }
 
     private static String clock(double seconds) {
         long s = (long) Math.ceil(Math.max(0, seconds));
-        return String.format(Locale.ROOT, "%d:%02d", s / 60, s % 60);
+        return String.format(Locale.ROOT, "%02d:%02d", s / 60, s % 60);
     }
 
-    /** Text at a preview pixel size (8 = Minecraft's own size); align 0 left, 1 centre, 2 right. */
-    private static void text(GuiGraphics g, Font font, String s, double x, double y, double size, int rgb, float al, int align) {
+    /** Width at a preview pixel size (8 = Minecraft's own), with extra tracking between characters. */
+    private static double width(Font font, String s, double size, double track) {
+        return font.width(s) * size / 8.0 + track * Math.max(0, s.length() - 1);
+    }
+
+    /** Text at a preview pixel size; align 0 left, 1 centre, 2 right; track adds px between characters. */
+    private static void text(GuiGraphics g, Font font, String s, double x, double y, double size, int rgb, float al, int align, double track) {
         int a = (int) (Math.min(1, al) * 255);
-        if (a < 8) return;   // the font turns alpha < 4 opaque
+        if (a < 8 || s.isEmpty()) return;   // the font turns alpha < 4 opaque
         float sc = (float) (size / 8.0);
-        double wpx = font.width(s) * sc, ox = align == 1 ? -wpx / 2 : align == 2 ? -wpx : 0;
+        double wpx = width(font, s, size, track), cx = x + (align == 1 ? -wpx / 2 : align == 2 ? -wpx : 0);
+        int color = (a << 24) | rgb;
+        if (track == 0) { draw(g, font, s, cx, y, sc, color); return; }
+        for (int i = 0; i < s.length(); i++) {
+            String ch = s.substring(i, i + 1);
+            draw(g, font, ch, cx, y, sc, color);
+            cx += font.width(ch) * sc + track;
+        }
+    }
+
+    private static void draw(GuiGraphics g, Font font, String s, double x, double y, float sc, int color) {
         g.pose().pushPose();
-        g.pose().translate((float) (x + ox), (float) y, 0);
+        g.pose().translate((float) x, (float) y, 0);
         g.pose().scale(sc, sc, 1);
-        g.drawString(font, s, 0, 0, (a << 24) | rgb, true);
+        g.drawString(font, s, 0, 0, color, true);
         g.pose().popPose();
     }
 }
