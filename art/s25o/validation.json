@@ -1,0 +1,140 @@
+{
+  "s25o_flight": {
+    "meshes": 33,
+    "triangles": 3264,
+    "groups": 7,
+    "bounds_blender": [
+      [
+        -1.8799999952316284,
+        -0.5850000381469727,
+        -0.5850000381469727
+      ],
+      [
+        1.8799999952316284,
+        0.5850000381469727,
+        0.5850000381469727
+      ]
+    ],
+    "checks": {
+      "finite_vertices": true,
+      "positive_scales": true,
+      "nonzero_faces": true,
+      "uv_in_bounds": true,
+      "blockbench_faces_max_four": true
+    }
+  },
+  "s25o_folded": {
+    "meshes": 33,
+    "triangles": 3264,
+    "groups": 7,
+    "bounds_blender": [
+      [
+        -1.8799999952316284,
+        -0.20999999344348907,
+        -0.20999999344348907
+      ],
+      [
+        2.106651544570923,
+        0.20999999344348907,
+        0.20999999344348907
+      ]
+    ],
+    "checks": {
+      "finite_vertices": true,
+      "positive_scales": true,
+      "nonzero_faces": true,
+      "uv_in_bounds": true,
+      "blockbench_faces_max_four": true
+    }
+  },
+  "o25_launcher": {
+    "meshes": 16,
+    "triangles": 1288,
+    "groups": 6,
+    "bounds_blender": [
+      [
+        -0.9200000166893005,
+        -0.1809999942779541,
+        -0.1809999942779541
+      ],
+      [
+        2.180000066757202,
+        0.1809999942779541,
+        0.27649998664855957
+      ]
+    ],
+    "checks": {
+      "finite_vertices": true,
+      "positive_scales": true,
+      "nonzero_faces": true,
+      "uv_in_bounds": true,
+      "blockbench_faces_max_four": true
+    }
+  },
+  "s25o_mounted": {
+    "meshes": 70,
+    "triangles": 4804,
+    "groups": 13,
+    "bounds_blender": [
+      [
+        0.28999990224838257,
+        -2.680000066757202,
+        0.07999999821186066
+      ],
+      [
+        0.7099999189376831,
+        1.3799999952316284,
+        1.0000001192092896
+      ]
+    ],
+    "checks": {
+      "finite_vertices": true,
+      "positive_scales": true,
+      "nonzero_faces": true,
+      "uv_in_bounds": true,
+      "blockbench_faces_max_four": true
+    }
+  },
+  "o25_mounted_empty": {
+    "meshes": 37,
+    "triangles": 1540,
+    "groups": 7,
+    "bounds_blender": [
+      [
+        0.3189999759197235,
+        -2.680000066757202,
+        0.10899999737739563
+      ],
+      [
+        0.6810000538825989,
+        0.5625,
+        1.0000001192092896
+      ]
+    ],
+    "checks": {
+      "finite_vertices": true,
+      "positive_scales": true,
+      "nonzero_faces": true,
+      "uv_in_bounds": true,
+      "blockbench_faces_max_four": true
+    }
+  },
+  "mount_checks": {
+    "original_rack_elements": 21,
+    "unintended_rack_surface_intersections": [],
+    "intentional_lug_contacts": [
+      [
+        "Rack_contact_lug_0",
+        "Original_rack_2"
+      ],
+      [
+        "Rack_contact_lug_1",
+        "Original_rack_2"
+      ]
+    ],
+    "folded_tube_clearance": 0.008759333689132953,
+    "fixed_hinge_checks": true,
+    "four_facing_checks": true,
+    "original_rack_texture_byte_identical": true
+  }
+}
