@@ -40,7 +40,7 @@ import java.util.Map;
  *   when the Mach cone of a supersonic stretch sweeps the camera, once per pass, as a double crack (N-wave head and tail),
  *   loudness by Mach, body length and distance. The pilot of that craft hears nothing; subsonic bodies never boom.
  * - Vapour: a transonic condensation cone rides the hull while it flies at about Mach 0.93-1.05, thicker in rain or
- *   over water and thinner high up.
+ *   over water and thinner high up: a mesh bell (SonicVapourRenderer) plus puffs and wisps that fly with it.
  * Top-level class, no inner types.
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
@@ -71,6 +71,9 @@ public final class SonicBoomClient {
 	}
 
 	public static boolean toggleDebug() { return debug = !debug; }
+
+	/** Client tick counter (vapour state freshness). */
+	static long tick() { return tick; }
 
 	@SubscribeEvent
 	public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
@@ -111,8 +114,7 @@ public final class SonicBoomClient {
 			Vec3 pos = VS2ReflectionHelper.getShipPos(ship);
 			if (pos == null || !Double.isFinite(pos.x) || pos.distanceToSqr(cam) > SCAN * SCAN) continue;
 			if (VS2ReflectionHelper.isOfficialShipyardChunk(level, Mth.floor(pos.x) >> 4, Mth.floor(pos.z) >> 4)) continue;
-			AABB box = VS2ReflectionHelper.getShipyardAABB(ship);
-			if (box == null) box = VS2ReflectionHelper.getShipAABB(ship);
+			AABB yard = VS2ReflectionHelper.getShipyardAABB(ship), box = yard != null ? yard : VS2ReflectionHelper.getShipAABB(ship);
 			double sx = box == null ? 8 : box.getXsize(), sy = box == null ? 4 : box.getYsize(), sz = box == null ? 8 : box.getZsize();
 			double longest = Math.max(sx, Math.max(sy, sz));
 			if (longest < MIN_SPAN) continue;
@@ -123,7 +125,7 @@ public final class SonicBoomClient {
 			t.seen = tick;
 			t.add(now, pos.x, pos.y, pos.z);
 			Vec3 vel = VS2ReflectionHelper.getShipVelocity(ship);
-			vapour(level, t, pos, vel, sx, sy, sz);
+			vapour(level, id, id == rideId, t, pos, vel, yard, sx, sy, sz);
 			if (id != rideId) listen(level, t, cam, now, from, "#" + id);
 		}
 	}
@@ -188,45 +190,95 @@ public final class SonicBoomClient {
 		if (snd != null) level.playLocalSound(x, y, z, snd, SoundSource.WEATHER, vol, pitch, false);
 	}
 
-	/** Transonic condensation ring around the hull, behind the nose, while near Mach 1. */
-	private static void vapour(ClientLevel level, SonicBoomTrack t, Vec3 pos, Vec3 vel, double sx, double sy, double sz) {
+	/**
+	 * Transonic vapour cone near Mach 1: the bell shell itself is drawn by {@link SonicVapourRenderer}; here we feed it and
+	 * add the fluffy part as particles that fly with the hull (body puffs on the bell, wisps shed off the rear edge), plus
+	 * a last burst of wisps when the cone lets go as the craft leaves the band.
+	 */
+	private static void vapour(ClientLevel level, long id, boolean ridden, SonicBoomTrack t, Vec3 pos, Vec3 vel, AABB yard,
+							   double sx, double sy, double sz) {
 		double mach = t.speed() / soundMps;
-		if (mach < 0.9 || mach > 1.08) return;
-		double strength = SonicBoomTrack.vapour(mach, humidity(level, pos), pos.y - level.getSeaLevel());
-		if (strength < 0.05 || vel == null || vel.lengthSqr() < 1e-4) return;
+		boolean moving = vel != null && vel.lengthSqr() > 1e-4;
+		double strength = !moving || mach < 0.9 || mach > 1.08 ? 0
+				: SonicBoomTrack.vapour(mach, humidity(level, pos), pos.y - level.getSeaLevel());
+		if (strength < 0.05) strength = 0;
+		SonicVapourState s = strength > 0 ? SonicVapourRenderer.state(id) : SonicVapourRenderer.peek(id);
+		if (s == null) return;
+		double before = s.tick == tick - 1 ? s.target : 0;
+		double longest = Math.max(sx, Math.max(sy, sz)), mid = sx + sy + sz - longest - Math.min(sx, Math.min(sy, sz));
+		s.target = strength;
+		s.tick = tick;
+		s.ridden = ridden;
+		s.length = longest;
+		s.span = mid;
+		s.wx = pos.x; s.wy = pos.y; s.wz = pos.z;
+		if (yard != null) {
+			Vec3 c = yard.getCenter();
+			s.yx = c.x; s.yy = c.y; s.yz = c.z;
+		} else {
+			s.yx = Double.NaN;
+		}
+		if (!moving) return;
+		Vec3 dir = vel.normalize();
+		s.dx = dir.x; s.dy = dir.y; s.dz = dir.z;
 		ParticleOptions vapor = ModParticles.SONIC_BOOM_VAPOR.get();
 		if (vapor == null) return;
-		Vec3 dir = vel.normalize();
-		double longest = Math.max(sx, Math.max(sy, sz)), shortest = Math.min(sx, Math.min(sy, sz)), mid = sx + sy + sz - longest - shortest;
-		// A real cone is about wingspan wide (mid extent) and hugs the airframe from mid-body back.
-		double halfLen = Mth.clamp(longest * 0.46, 2.2, 32.0), hullR = Mth.clamp(0.42 * mid, 1.2, 12.0);
-		double puff = Mth.clamp(0.28 * mid, 1.5, 8.0) * (0.7 + 0.3 * strength);
-		double[] uv = basis(dir.x, dir.y, dir.z);
 		RandomSource rng = level.random;
-		int segs = (int) Math.round(6 + 12 * strength);
-		// Puffs fly with the hull (VS velocity is per second, particles move per tick), so the cone rides the airframe.
-		// A new particle is queued and only starts moving a tick later: spawn it one tick ahead or it trails the hull.
-		SonicBoomVaporParticle.ride(vel.x / 20.0, vel.y / 20.0, vel.z / 20.0);
+		double[] uv = basis(dir.x, dir.y, dir.z);
+		// A new particle is queued and only starts moving a tick later: spawn one tick ahead or it trails the hull.
 		Vec3 at = pos.add(vel.scale(1.0 / 20.0));
 		try {
-			// The cone's lip sits a little behind the widest part of the airframe and flares out downstream.
-			for (int ring = 0; ring < 2; ring++) {
-				double s = -halfLen * (0.05 + 0.3 * ring + 0.15 * rng.nextDouble());
-				double r = hullR * (1.0 + 0.25 * ring);
-				for (int j = 0; j < segs; j++) {
-					// Riding puffs pile up over their ~12-tick life; spawn sparsely so the collar stays see-through.
-					if (rng.nextDouble() > strength * 0.6) continue;
-					double ang = (j + rng.nextDouble() * 0.5) / segs * Math.PI * 2.0;
-					double ca = Math.cos(ang), sa = Math.sin(ang);
-					double px = at.x + dir.x * s + uv[0] * r * ca + uv[3] * r * sa;
-					double py = at.y + dir.y * s + uv[1] * r * ca + uv[4] * r * sa;
-					double pz = at.z + dir.z * s + uv[2] * r * ca + uv[5] * r * sa;
-					level.addAlwaysVisibleParticle(vapor, true, px, py, pz, puff, 0, 0);
+			if (strength > 0) {
+				if (!ridden) {
+					// Body puffs on the rear 65 % of the bell, flying exactly with the hull (VS velocity is per second).
+					SonicBoomVaporParticle.ride(vel.x / 20.0, vel.y / 20.0, vel.z / 20.0);
+					for (int i = count(rng, 10 * strength); i > 0; i--) {
+						double u = 0.35 + 0.65 * Math.sqrt(rng.nextDouble()), ang = rng.nextDouble() * Math.PI * 2.0;
+						double r = bellRadius(u) * mid, along = bellAlong(u) * longest;
+						spawn(level, vapor, at, dir, uv, along, r, ang, Mth.clamp(0.16 * mid, 1.0, 5.0) * (0.7 + 0.5 * rng.nextDouble()));
+					}
 				}
+				shed(level, vapor, rng, at, dir, uv, vel, longest, mid, count(rng, 8 * strength), 0.05);
+			} else if (before > 0.15) {
+				shed(level, vapor, rng, at, dir, uv, vel, longest, mid, (int) Math.round(22 * before), 0.45);
 			}
 		} finally {
 			SonicBoomVaporParticle.ride(0, 0, 0);
 		}
+	}
+
+	/** Wisps off the rear edge: 88 % of the hull speed plus a little outward drift, so they slide back into a short trail. */
+	private static void shed(ClientLevel level, ParticleOptions vapor, RandomSource rng, Vec3 at, Vec3 dir, double[] uv, Vec3 vel,
+							 double length, double span, int n, double out) {
+		for (int i = 0; i < n; i++) {
+			double ang = rng.nextDouble() * Math.PI * 2.0, ca = Math.cos(ang), sa = Math.sin(ang);
+			double rx = uv[0] * ca + uv[3] * sa, ry = uv[1] * ca + uv[4] * sa, rz = uv[2] * ca + uv[5] * sa;
+			SonicBoomVaporParticle.ride(vel.x / 20.0 * 0.88 + rx * out, vel.y / 20.0 * 0.88 + ry * out, vel.z / 20.0 * 0.88 + rz * out);
+			spawn(level, vapor, at, dir, uv, SonicVapourRenderer.REAR * length, SonicVapourRenderer.REAR_R * span * (0.75 + 0.3 * rng.nextDouble()),
+					ang, Mth.clamp(0.2 * span, 1.0, 6.0) * (0.8 + 0.4 * rng.nextDouble()));
+		}
+	}
+
+	private static void spawn(ClientLevel level, ParticleOptions vapor, Vec3 at, Vec3 dir, double[] uv, double along, double r,
+							  double ang, double size) {
+		double ca = Math.cos(ang) * r, sa = Math.sin(ang) * r;
+		level.addAlwaysVisibleParticle(vapor, true, at.x + dir.x * along + uv[0] * ca + uv[3] * sa,
+				at.y + dir.y * along + uv[1] * ca + uv[4] * sa, at.z + dir.z * along + uv[2] * ca + uv[5] * sa, size, 0, 0);
+	}
+
+	/** Bell radius / position along the axis at u (0 front, 1 rear edge), as fractions of span / length. */
+	static double bellRadius(double u) {
+		return SonicVapourRenderer.FRONT_R + (SonicVapourRenderer.REAR_R - SonicVapourRenderer.FRONT_R) * (1 - (1 - u) * (1 - u));
+	}
+
+	static double bellAlong(double u) {
+		return SonicVapourRenderer.FRONT + (SonicVapourRenderer.REAR - SonicVapourRenderer.FRONT) * u;
+	}
+
+	/** n with the fraction rounded at random, so low strengths still spawn now and then. */
+	private static int count(RandomSource rng, double n) {
+		int whole = (int) n;
+		return whole + (rng.nextDouble() < n - whole ? 1 : 0);
 	}
 
 	/** 0..1: rain on the spot is saturated air, open water is moist, otherwise middling. */
