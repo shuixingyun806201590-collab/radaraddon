@@ -458,7 +458,7 @@ public final class ContestHud {
         if (h < .5) return 0;
         float al = (float) flicker(t, D - .4, D);
         double pan = 20 - 40 * seg(t, 0, D), zoom = 1.1 - .1 * ease(seg(t, 0, D));   // camera trucks along with the formation
-        double bell = Math.min(1, Math.exp(-Math.pow((t - 1.75) / .4, 2)) + .8 * Math.exp(-Math.pow((t - 2.05) / .3, 2)));   // leader crossing, then the rolling wingman swinging in close: the scene (not the text) shakes
+        double bell = Math.min(1, Math.exp(-Math.pow((t - 1.95) / .4, 2)) + .8 * Math.exp(-Math.pow((t - 2.58) / .35, 2)));   // leader crossing, then the rolling wingman swinging in close: the scene (not the text) shakes
         double shx = 4 * bell * (Math.sin(t * 53) + .6 * Math.sin(t * 71 + 1.1)), shy = 3 * bell * (Math.sin(t * 61 + .4) + .6 * Math.sin(t * 79 + 2.6));
         double roll = .5 * Math.sin(t * 1.1) + 1.2 * bell * Math.sin(t * 37), drift = .7 * Math.sin(t * 1.5);
         g.enableScissor((int) Math.floor(cx - bw / 2), (int) Math.floor(top), (int) Math.ceil(cx + bw / 2), (int) Math.ceil(top + h));
@@ -478,8 +478,8 @@ public final class ContestHud {
         // the lens, further off, smaller), then swings down and in right by the lens (belly, true 1/z perspective about the
         // screen centre: twice the size and pushed outward, so the band crops it and only part of the airframe shows) and back.
         // The near side of the roll sits low, past the band's bottom edge and clear of the title.
-        double phi = 2 * Math.PI * ease(seg(t, 1.3, 2.4)), k = 1 / (1 + .5 * Math.sin(phi)), wx = cx - 970 + 480 * t + pan;
-        double wy = y + 64 - climb - 9 * (1 - Math.cos(phi)) + 14 * Math.max(0, -Math.sin(phi)), lx = cx - 900 + 520 * t + pan, ly = y + 82 - climb;
+        double phi = 2 * Math.PI * ease(seg(t, 1.1, 3.3)), k = 1 / (1 + .5 * Math.sin(phi)), wx = cx - 850 + 330 * t + pan;
+        double wy = y + 64 - climb - 9 * (1 - Math.cos(phi)) + 14 * Math.max(0, -Math.sin(phi)), lx = cx - 900 + 460 * t + pan, ly = y + 82 - climb;
         if (k < 1.4) {   // in front of the leader when it swings in close
             jet(c, cx + (wx - cx) * k, mid + (wy - mid) * k, 1.5 * k, t, phi);
             jet(c, lx, ly, 2.1, t + .3, 0);
