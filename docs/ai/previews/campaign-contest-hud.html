@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>据点争夺 HUD</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@500;700&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Layout: one 16:9 "1080p screen" stage on top, controls under it, then the spec sheet. Single dark look by choice (HUD on a game screen). */
+:root {
+  color-scheme: dark;
+  --bg: #0f1216;
+  --panel: #171b21;
+  --line: #2a3038;
+  --fg: #e9e4dc;
+  --muted: #98a0aa;
+  --gold: #ffc94a;
+  --gold-dim: #6b5520;
+  --font-body: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); }
+.wrap { max-width: 1040px; margin: 0 auto; padding-block: 20px 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 16px; }
+header { display: grid; gap: 4px; }
+h1 { font-size: 20px; margin: 0; font-weight: 700; text-wrap: balance; }
+header p { margin: 0; color: var(--muted); font-size: 13px; max-width: 70ch; line-height: 1.6; }
+.stage { position: relative; width: 100%; max-width: 100%; aspect-ratio: 16 / 9; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; background: #1b222b; }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.group > span { color: var(--muted); font-size: 12px; margin-right: 2px; }
+button { font: 500 13px/1 var(--font-body); color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 3px; padding: 8px 11px; cursor: pointer; }
+button:hover { border-color: var(--gold); }
+button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+button[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); background: #241e0f; }
+.sheet { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 14px 16px; min-width: 0; }
+.card h2 { font-size: 12px; letter-spacing: .08em; color: var(--gold); margin: 0 0 10px; font-weight: 700; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+td { padding: 5px 0; border-top: 1px solid var(--line); vertical-align: top; line-height: 1.55; }
+td:first-child { font-family: var(--font-mono); color: var(--gold); white-space: nowrap; padding-right: 12px; font-variant-numeric: tabular-nums; font-size: 12px; }
+.note { color: var(--muted); font-size: 12px; margin: 0; }
+</style>
+</head><body>
+
+<div class="wrap">
+  <header>
+    <h1>据点争夺 HUD</h1>
+    <p>H1–H4 四个界面元素和它们的动画，画法沿用击杀提示和威胁警示：同一套矢量剪影、辉光描边、弹入曲线、擦入标题；争夺用据点面板的金色。画面按 1080p、GUI 缩放 3 等比例绘制。数据是演示脚本，游戏里同样可以用 <code>/contesthud demo</code> 播放。</p>
+  </header>
+
+  <div class="stage"><canvas id="stage" aria-label="据点争夺 HUD 动画预览"></canvas></div>
+
+  <div class="controls">
+    <div class="group"><span>争夺</span>
+      <button id="open">开启争夺</button>
+      <button id="up">升波</button>
+      <button id="extend">本波延长 +5:00</button>
+      <button id="slot">栏位 +1</button>
+    </div>
+    <div class="group"><span>来袭</span>
+      <button data-inc="fighter">战斗机</button>
+      <button data-inc="heli">武装直升机</button>
+      <button data-inc="bomber">轰炸机编队</button>
+      <button data-inc="transport">运输直升机</button>
+    </div>
+    <div class="group"><span>演示</span>
+      <button id="auto" aria-pressed="true">自动循环</button>
+      <button id="slow" aria-pressed="false">慢放 ¼</button>
+      <button id="sound" aria-pressed="false">提示音</button>
+    </div>
+  </div>
+
+  <div class="sheet">
+    <div class="card">
+      <h2>元素</h2>
+      <table>
+        <tr><td>H1</td><td>争夺开启横幅：屏幕中上。0.38 秒从左滑入、到位闪亮，金色上下边线展开，标题从左擦入，"第 N 波"弹出；停 3 秒，0.35 秒向右滑出。</td></tr>
+        <tr><td>H2</td><td>波次条：顶部居中半透明。5 格等级 + "第 N 波" + 本波剩余时间。升波时新格点亮并闪 3 下、冒一圈光环；延长时时间数字跳一下，右边浮出"+5:00"。剩 30 秒变红闪烁。8 秒没变化缩小变淡，有变化恢复。代替现在那块据点面板。</td></tr>
+        <tr><td>H3</td><td>栏位面板：右上。空中、轰炸机两行：有敌机在场显示机种剪影，空位显示冷却倒计时环；栏位 +1 时新格从右侧弹出、金边闪亮。10 秒没变化折叠成一行"空中 2/3 · 轰炸机 1/1"，有变化展开。</td></tr>
+        <tr><td>H4</td><td>来袭告警：屏幕边缘，箭头指向来袭方向，剪影机头朝里，下面写机种、数量、距离，随转头沿边缘滑动。战斗机、直升机白色；轰炸机编队红色闪烁；运输直升机黄色专用图标并带提示音。</td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <h2>演示脚本（秒）</h2>
+      <table>
+        <tr><td>0.5</td><td>据点 #3 争夺开始 · 第 1 波（5:00）；空中 1 架战斗机 + 1 空位，轰炸机 1 空位</td></tr>
+        <tr><td>2.5</td><td>战斗机 ×2 从右前方来袭</td></tr>
+        <tr><td>5.0</td><td>空中空位补上武装直升机，左侧来袭</td></tr>
+        <tr><td>8.5</td><td>升到第 2 波，空中栏位 +1</td></tr>
+        <tr><td>11</td><td>轰炸机编队 ×4 从后方来袭，轰炸机栏位占满</td></tr>
+        <tr><td>15</td><td>本波延长 +5:00</td></tr>
+        <tr><td>18</td><td>运输直升机从左后方来袭（提示音）</td></tr>
+        <tr><td>21 / 24</td><td>一架战斗机被击落，空位开始冷却；升到第 3 波</td></tr>
+      </table>
+    </div>
+  </div>
+  <p class="note">镜头在演示里左右慢慢转，用来看来袭箭头沿屏幕边缘滑动。</p>
+</div>
+
+<script>
+(() => {
+'use strict';
+const cv = document.getElementById('stage'), ctx = cv.getContext('2d');
+const FONT = '"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
+const GW = 640, GH = 360;
+let gs = 1, dpr = 1;
+const GOLD = '#FFC94A', GOLD_HOT = '#FFE08A', INK = '#F2EEE6', SUB = '#C4CAD1', RED = '#FF2E2E', RED_HOT = '#FF6A5C', YEL = '#FFD25C', PANEL = 'rgba(11,18,24,';
+
+/* ---------- ThreatCanvas port ---------- */
+const K = { alpha: 1, ink: INK, fillA: .2 };
+const AS = [];
+const push = () => { ctx.save(); AS.push([K.alpha, K.ink, K.fillA]); };
+const pop = () => { ctx.restore(); [K.alpha, K.ink, K.fillA] = AS.pop(); };
+const PC = new Map();
+const P = d => { let p = PC.get(d); if (!p) { p = new Path2D(d); PC.set(d, p); } return p; };
+const unit = () => { const m = ctx.getTransform(); return Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)) / dpr; };
+function stroke(p, w, col, al) {
+  const a = al * K.alpha; if (a <= .01) return;
+  const min = 1 / unit(), px = Math.max(w, min);
+  ctx.strokeStyle = col; ctx.lineJoin = 'round'; ctx.lineCap = 'butt';
+  ctx.globalAlpha = Math.min(1, a * .22); ctx.lineWidth = Math.max(px * 3, min * 3); ctx.stroke(p);
+  ctx.globalAlpha = Math.min(1, a); ctx.lineWidth = px; ctx.stroke(p);
+}
+function fill(p, col, al) { const a = al * K.alpha; if (a <= .01) return; ctx.globalAlpha = Math.min(1, a); ctx.fillStyle = col; ctx.fill(p); }
+const poly = pts => { const p = new Path2D(); p.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) p.lineTo(pts[i], pts[i + 1]); p.closePath(); return p; };
+const sil = (d, al = 1) => { const p = P(d); fill(p, K.ink, K.fillA * al); stroke(p, .7, K.ink, al); };
+function line(x1, y1, x2, y2, w, al, col) { const p = new Path2D(); p.moveTo(x1, y1); p.lineTo(x2, y2); stroke(p, w, col || K.ink, al); }
+function circ(cx, cy, r) { const p = new Path2D(); p.arc(cx, cy, Math.max(r, .01), 0, Math.PI * 2); p.closePath(); return p; }
+const ring = (cx, cy, r, w, al, col) => stroke(circ(cx, cy, r), w, col || K.ink, al);
+function arc(cx, cy, r, from, to, w, al, col) { const p = new Path2D(); p.arc(cx, cy, r, from, to); stroke(p, w, col || K.ink, al); }
+const seg = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));
+const ease = x => x < .5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
+const outCubic = x => 1 - Math.pow(1 - x, 3);
+const popScale = p => p < .55 ? .6 + .48 * p / .55 : 1.08 - .08 * (p - .55) / .45;
+const popAlpha = p => p < .55 ? p / .55 : p < .75 ? 1 - .45 * (p - .55) / .2 : .55 + .45 * (p - .75) / .25;
+const lerp = (a, b, t) => a + (b - a) * t;
+
+/* ---------- silhouettes (48 × 30 icon units, same art as ThreatIcons) ---------- */
+const JET = 'M24 1.2 C24.9 3.4 25.3 6 25.4 8.6 L25.7 12.2 L28.4 13.6 L39.6 19.4 L39.6 21 L26.3 19.8 L26.1 22.8 L31.4 26.4 L31.4 27.8 L25.6 26.5 L24 28.4 L22.4 26.5 L16.6 27.8 L16.6 26.4 L21.9 22.8 L21.7 19.8 L8.4 21 L8.4 19.4 L19.6 13.6 L22.3 12.2 L22.6 8.6 C22.7 6 23.1 3.4 24 1.2 Z';
+const BOMBER = 'M24 .8 C24.7 2.4 25 4 25 6 L25.1 11.4 L45.4 21.6 L45.4 23.2 L25.1 18.4 L25 24.6 L30.4 27.8 L30.4 29 L24 28 L17.6 29 L17.6 27.8 L23 24.6 L22.9 18.4 L2.6 23.2 L2.6 21.6 L22.9 11.4 L23 6 C23 4 23.3 2.4 24 .8 Z';
+const HELI = 'M24 3.6 C26.3 3.6 27.3 6.2 27.3 9.2 L27.3 14.8 C27.3 17.4 25.9 18.9 24 18.9 C22.1 18.9 20.7 17.4 20.7 14.8 L20.7 9.2 C20.7 6.2 21.7 3.6 24 3.6 Z';
+const TRANSPORT = 'M21.6 4.2 C21.6 2.6 26.4 2.6 26.4 4.2 L26.4 25.8 C26.4 27.4 21.6 27.4 21.6 25.8 Z';
+/** One icon in 48×30 units, nose up; t drives rotors. */
+function icon(kind, t) {
+  if (kind === 'jet' || kind === 'fighter') sil(JET);
+  else if (kind === 'bomber') sil(BOMBER);
+  else if (kind === 'heli') {
+    push(); const r = new Path2D(); r.rect(23.35, 18.4, 1.3, 8.8); r.rect(16.4, 11.4, 15.2, 1.8); fill(r, K.ink, K.fillA); stroke(r, .6, K.ink, 1); pop();
+    sil(HELI); ring(24, 11, 12, .35, .3);
+    push(); ctx.translate(24, 11); ctx.rotate(t * 25); for (let i = 0; i < 4; i++) { ctx.rotate(Math.PI / 2); line(0, 0, 12, 0, .7, .75); } pop();
+  } else if (kind === 'transport') {   // tandem rotors: the yellow special icon
+    sil(TRANSPORT);
+    for (const [cy, s] of [[7, 1], [23, -1]]) {
+      ring(24, cy, 10, .35, .35);
+      push(); ctx.translate(24, cy); ctx.rotate(s * t * 22); for (let i = 0; i < 3; i++) { ctx.rotate(Math.PI * 2 / 3); line(0, 0, 10, 0, .7, .8); } pop();
+    }
+    line(19.6, 15, 28.4, 15, .5, .8);
+  }
+}
+
+/* ---------- text with the Minecraft drop shadow ---------- */
+const font = (w, s) => `${w} ${s}px ${FONT}`;
+function shadowOf(hex) { const n = parseInt(hex.slice(1), 16); return `rgb(${(n >> 16 & 255) >> 2},${(n >> 8 & 255) >> 2},${(n & 255) >> 2})`; }
+function text(str, x, y, size, weight, col, al, align = 'left') {
+  if (al <= .02) return;
+  ctx.font = font(weight, size); ctx.textBaseline = 'top'; ctx.textAlign = align; ctx.globalAlpha = Math.min(1, al);
+  ctx.fillStyle = shadowOf(col); ctx.fillText(str, x + size / 9, y + size / 9);
+  ctx.fillStyle = col; ctx.fillText(str, x, y);
+  ctx.textAlign = 'left';
+}
+const width = (str, size, weight) => { ctx.font = font(weight, size); return ctx.measureText(str).width; };
+const clock = s => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+
+/* ---------- model (mirrors ContestHud.java) ---------- */
+let sim = 0, speed = 1, yaw = 0;
+const S = { active: false, site: 3, level: 0, levelAt: -9, waveEnd: 0, extendAt: -9, extendBy: 0, openAt: -9, closedAt: -9, lastChange: -9, banner: null, air: [], bomb: [], slotsChange: -9, inc: [] };
+const change = () => { S.lastChange = sim; };
+function open(site, waveS) {
+  Object.assign(S, { active: true, site, level: 1, levelAt: sim, waveEnd: sim + waveS, openAt: sim, extendAt: -9, inc: [] });
+  S.banner = { t0: sim, title: `据点 #${site}  争夺开始`, wave: '第 1 波' };
+  change();
+}
+function levelUp(waveS) { if (!S.active || S.level >= 5) return; S.level++; S.levelAt = sim; S.waveEnd = sim + waveS; change(); }
+function extend(s) { if (!S.active) return; S.waveEnd += s; S.extendAt = sim; S.extendBy = s; change(); }
+const slot = (kind, cdS) => ({ kind, cd0: sim, cd1: kind ? sim : sim + (cdS || 0), added: -9, filled: kind ? sim : -9 });
+function setSlots(air, bomb) { S.air = air; S.bomb = bomb; S.slotsChange = sim; }
+function addSlot(group, cdS) { const s = slot(null, cdS); s.added = sim; S[group].push(s); S.slotsChange = sim; }
+function fillSlot(group, i, kind) { const s = S[group][i]; if (!s) return; s.kind = kind; s.filled = sim; S.slotsChange = sim; }
+function emptySlot(group, i, cdS) { const s = S[group][i]; if (!s) return; s.kind = null; s.cd0 = sim; s.cd1 = sim + cdS; S.slotsChange = sim; }
+const NAMES = { fighter: '战斗机', heli: '武装直升机', bomber: '轰炸机编队', transport: '运输直升机' };
+function incoming(kind, count, bearing, turn, dist, closing, life) {
+  S.inc = S.inc.filter(i => i.kind !== kind);
+  S.inc.push({ kind, count, b0: bearing, db: turn, d0: dist, v: closing, t0: sim, until: sim + life });
+  if (kind === 'transport') beep();
+}
+
+/* ---------- H1 banner ---------- */
+function drawBanner() {
+  const b = S.banner; if (!b) return;
+  const t = sim - b.t0; if (t > 3.75) { S.banner = null; return; }
+  const tw = width(b.title, 11, 700), pw = width(b.wave, 8, 700) + 10, W = 54 + tw + 8 + pw + 18, H = 26, y = 40;
+  const inP = outCubic(seg(t, 0, .38)), outP = Math.pow(seg(t, 3.35, 3.72), 2);
+  const x = GW / 2 - W / 2 - 180 * (1 - inP) + 200 * outP;
+  K.alpha = Math.min(seg(t, 0, .15), 1 - seg(t, 3.4, 3.72));
+  if (K.alpha <= .01) { K.alpha = 1; return; }
+  push();
+  // speed streaks while sliding
+  for (let i = 0; i < 3; i++) line(x - 40 - i * 14, y + 7 + i * 6, x - 4 - i * 6, y + 7 + i * 6, .6, .7 * (1 - inP), GOLD);
+  const band = poly([x + 10, y, x + W, y, x + W - 10, y + H, x, y + H]);
+  fill(band, '#0b1218', .8);
+  const rail = ease(seg(t, .2, .6));
+  line(x + 10, y, x + 10 + (W - 10) * rail, y, .7, 1, GOLD);
+  line(x + W - 10, y + H, x + W - 10 - (W - 10) * rail, y + H, .7, 1, GOLD);
+  // emblem: gold diamond, ring burst on arrival
+  const dcx = x + 25, dcy = y + H / 2, ep = popScale(seg(t, .3, .55));
+  push(); ctx.translate(dcx, dcy); ctx.scale(ep, ep); K.ink = GOLD;
+  const dia = poly([0, -7, 7, 0, 0, 7, -7, 0]); fill(dia, GOLD, .25); stroke(dia, .9, GOLD, 1);
+  const inner = poly([0, -3, 3, 0, 0, 3, -3, 0]); fill(inner, GOLD_HOT, 1);
+  pop();
+  const rb = seg(t, .38, .9); if (rb > 0 && rb < 1) ring(dcx, dcy, 5 + 16 * rb, .6, 1 - rb, GOLD);
+  // title wipes in behind a bright edge
+  const w = ease(seg(t, .25, .6)), tx = x + 42;
+  if (w > 0) {
+    ctx.save(); ctx.beginPath(); ctx.rect(tx - 2, y, tw * w + 3, H); ctx.clip();
+    text(b.title, tx, y + 6.5, 11, 700, INK, K.alpha);
+    ctx.restore();
+    if (w < 1) line(tx + tw * w, y + 4, tx + tw * w, y + H - 4, .8, 1, '#FFFFFF');
+  }
+  // wave pill pops
+  const pp = seg(t, .6, .82);
+  if (pp > 0) {
+    const px = tx + tw + 8, ph = 13, py = y + (H - ph) / 2, s = popScale(pp);
+    push(); ctx.translate(px + pw / 2, py + ph / 2); ctx.scale(s, s); ctx.translate(-px - pw / 2, -py - ph / 2);
+    K.alpha *= popAlpha(pp);
+    const pill = poly([px + 3, py, px + pw, py, px + pw - 3, py + ph, px, py + ph]);
+    fill(pill, GOLD, .22); stroke(pill, .6, GOLD, 1);
+    text(b.wave, px + 5, py + 2.3, 8, 700, GOLD_HOT, K.alpha);
+    pop();
+  }
+  // arrival flash
+  const fl = 1 - seg(t, .38, .62); if (t > .36 && fl > 0) fill(band, '#FFFFFF', .3 * fl);
+  pop();
+  K.alpha = 1;
+}
+
+/* ---------- H2 wave bar ---------- */
+function drawWave() {
+  const shown = S.active ? seg(sim - S.openAt, .1, .4) : 1 - seg(sim - S.closedAt, 0, .4);
+  if (shown <= 0) return;
+  const compact = ease(seg(sim - S.lastChange, 8, 8.6));
+  const sc = lerp(1, .8, compact) * (S.active ? popScale(shown) : 1);
+  K.alpha = lerp(1, .62, compact) * popAlpha(shown);
+  const W = 150, H = 17, y = 5;
+  push(); ctx.translate(GW / 2, y); ctx.scale(sc, sc); ctx.translate(-W / 2, 0);
+  const bg = new Path2D(); bg.roundRect(0, 0, W, H, 3);
+  fill(bg, '#0b1218', .55); stroke(bg, .5, GOLD, .25);
+  // five level cells
+  for (let i = 0; i < 5; i++) {
+    const cx = 7 + i * 12.5, cy = 5.5, cell = poly([cx + 2.5, cy, cx + 10, cy, cx + 7.5, cy + 6, cx, cy + 6]);
+    let lit = i < S.level;
+    const bt = sim - S.levelAt, fresh = i === S.level - 1 && bt < .9 && S.level > 1;
+    if (fresh) lit = Math.floor(bt / .15) % 2 === 0;
+    if (lit) { fill(cell, GOLD, .9); stroke(cell, .5, GOLD_HOT, 1); }
+    else { fill(cell, GOLD, .06); stroke(cell, .45, GOLD, .4); }
+    if (i === S.level - 1 && S.level > 1) { const rb = seg(bt, 0, .6); if (rb > 0 && rb < 1) ring(cx + 5, cy + 3, 3 + 12 * rb, .5, 1 - rb, GOLD_HOT); }
+  }
+  text(`第 ${Math.max(1, S.level)} 波`, 72, 4.2, 8, 700, INK, K.alpha);
+  // time: last 30 s red and pulsing; extension makes it jump and floats "+5:00"
+  const remain = Math.max(0, S.waveEnd - sim), late = remain < 30;
+  const et = sim - S.extendAt, jump = seg(et, 0, .35);
+  const ts = et < .35 ? 1.45 - .45 * outCubic(jump) : 1;
+  let col = late ? RED_HOT : INK, al = K.alpha * (late ? .7 + .3 * Math.cos(sim * 2 * Math.PI) : 1);
+  if (et < .6) col = GOLD_HOT;
+  push(); ctx.translate(W - 8, 4.2 + 4); ctx.scale(ts, ts); ctx.translate(-(W - 8), -(4.2 + 4));
+  text(clock(remain), W - 8, 4.2, 8, 700, col, al, 'right');
+  pop();
+  const fp = seg(et, 0, 1.6);
+  if (fp > 0 && fp < 1) text(`+${clock(S.extendBy)}`, W + 4, 4.2 - 9 * ease(fp), 8, 700, GOLD_HOT, K.alpha * (1 - seg(fp, .6, 1)));
+  pop();
+  K.alpha = 1;
+}
+
+/* ---------- H3 slot panel ---------- */
+function drawSlots() {
+  const shown = S.active ? seg(sim - S.openAt, .3, .6) : 1 - seg(sim - S.closedAt, 0, .4);
+  if (shown <= 0 || (!S.air.length && !S.bomb.length)) return;
+  const fold = ease(seg(sim - S.slotsChange, 10, 10.5));
+  const rows = [['空中', S.air], ['轰炸机', S.bomb]], TW = 20, TH = 17, GAP = 3, LW = 30;
+  const n = Math.max(S.air.length, S.bomb.length), fullW = 8 + LW + n * (TW + GAP) + 3, fullH = 6 + 2 * (TH + 4) + 2;
+  const sumTxt = `空中 ${S.air.filter(s => s.kind).length}/${S.air.length} · 轰炸机 ${S.bomb.filter(s => s.kind).length}/${S.bomb.length}`;
+  const compW = width(sumTxt, 7.5, 700) + 16, W = lerp(fullW, compW, fold), H = lerp(fullH, 15, fold);
+  const x = GW - 8 - W, y = 6;
+  K.alpha = popAlpha(shown);
+  push();
+  const bg = new Path2D(); bg.roundRect(x, y, W, H, 3); fill(bg, '#0b1218', .55); stroke(bg, .5, GOLD, .25);
+  if (fold > .02) text(sumTxt, x + 8, y + 4, 7.5, 700, INK, K.alpha * fold);
+  const fa = K.alpha * (1 - fold);
+  if (fa > .02) {
+    ctx.save(); ctx.beginPath(); ctx.rect(x, y, W, H); ctx.clip();
+    rows.forEach(([label, slots], r) => {
+      const ry = y + 6 + r * (TH + 4);
+      text(label, x + 7, ry + 4.5, 7.5, 700, r ? RED_HOT : SUB, fa);
+      slots.forEach((s, i) => drawTile(s, x + 8 + LW + i * (TW + GAP), ry, TW, TH, fa, r === 1));
+    });
+    ctx.restore();
+  }
+  pop();
+  K.alpha = 1;
+}
+function drawTile(s, x, y, w, h, al, bomberRow) {
+  const at = sim - s.added, slide = at >= 0 && at < .45 ? outCubic(seg(at, 0, .45)) : 1;
+  push(); K.alpha = al * (at < .45 ? popAlpha(seg(at, 0, .3)) : 1);
+  ctx.translate(18 * (1 - slide), 0);
+  const fr = new Path2D(); fr.rect(x, y, w, h);
+  fill(fr, '#ffffff', .04); stroke(fr, .45, SUB, .45);
+  if (at >= 0 && at < .9) stroke(fr, .8, GOLD_HOT, 1 - seg(at, .2, .9));   // new slot: gold edge flash
+  const cx = x + w / 2, cy = y + h / 2;
+  if (s.kind) {
+    const ft = sim - s.filled, ps = ft < .3 ? popScale(seg(ft, 0, .3)) : 1;
+    push(); ctx.translate(cx, cy); ctx.scale(ps * 15 / 48, ps * 15 / 48); ctx.translate(-24, -15);
+    K.ink = bomberRow ? RED_HOT : INK; icon(s.kind, sim); pop();
+  } else {
+    const p = s.cd1 > s.cd0 ? seg(sim, s.cd0, s.cd1) : 1, left = s.cd1 - sim;
+    ring(cx, cy, 5.2, .5, .25, GOLD);
+    if (p < 1) { arc(cx, cy, 5.2, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p, .8, 1, GOLD); text(String(Math.ceil(left)), cx, cy - 3, 6, 700, GOLD_HOT, K.alpha, 'center'); }
+    else text('—', cx, cy - 3.5, 7, 700, SUB, K.alpha * .6, 'center');
+  }
+  pop();
+}
+
+/* ---------- H4 incoming at the screen edge ---------- */
+function drawIncoming() {
+  S.inc = S.inc.filter(i => sim < i.until + .45);
+  for (const inc of S.inc) {
+    const t = sim - inc.t0, out = seg(sim, inc.until, inc.until + .45);
+    const bearing = inc.b0 + inc.db * t, dist = Math.max(.3, inc.d0 - inc.v * t);
+    const phi = (bearing - yaw) * Math.PI / 180, dx = Math.sin(phi), dy = -Math.cos(phi);
+    // edge band: clear of the banner / wave bar / slot panel on top and the hotbar below
+    const L = 40, R = GW - 40, T = 74, B = GH - 52, cx = GW / 2, cy = GH / 2;
+    const kx = dx > 0 ? (R - cx) / dx : dx < 0 ? (L - cx) / dx : Infinity, ky = dy > 0 ? (B - cy) / dy : dy < 0 ? (T - cy) / dy : Infinity;
+    const k = Math.min(kx, ky), px = cx + dx * k, py = cy + dy * k;
+    const red = inc.kind === 'bomber', yel = inc.kind === 'transport';
+    const col = red ? RED : yel ? YEL : INK, hot = red ? RED_HOT : yel ? '#FFE9A8' : '#FFFFFF';
+    const flash = red ? (Math.floor(t * 6) % 2 ? .55 : 1) : 1;
+    const pin = seg(t, 0, .22), s = popScale(pin);
+    K.alpha = popAlpha(pin) * (1 - out) * flash; K.ink = col;
+    // burst ring at the edge on arrival
+    const rb = seg(t, .1, .7); if (rb > 0 && rb < 1) { push(); K.alpha = (1 - out); ring(px, py, 3 + 22 * rb, .6, 1 - rb, hot); pop(); }
+    push(); ctx.translate(px, py); ctx.scale(s, s);
+    // chevron pointing out toward the threat
+    push(); ctx.rotate(phi); const ch = poly([0, -9, 7, -1, 3.2, -1, 0, -4.6, -3.2, -1, -7, -1]); fill(ch, col, .35); stroke(ch, .8, col, 1); pop();
+    // silhouette 24 px inward, nose toward the player
+    const ix = -dx * 24, iy = -dy * 24;
+    push(); ctx.translate(ix, iy); ctx.rotate(phi + Math.PI); ctx.scale(22 / 48, 22 / 48); ctx.translate(-24, -15); icon(inc.kind, sim); pop();
+    // label under the icon
+    const name = NAMES[inc.kind] + (inc.count > 1 ? ` ×${inc.count}` : ''), d = dist >= 1 ? `${dist.toFixed(1)} km` : `${Math.round(dist * 1000)} m`;
+    const ly = iy + (dy > .5 ? -32 : 13), lw = Math.max(width(name, 7.5, 700), width(d, 6.5, 500)) + 8;
+    const plate = new Path2D(); plate.roundRect(ix - lw / 2, ly - 1.5, lw, 19, 2.5);
+    fill(plate, '#0b1218', .55 / Math.max(.3, flash)); stroke(plate, .45, col, .35);
+    text(name, ix, ly, 7.5, 700, red ? RED_HOT : col, K.alpha, 'center');
+    text(d, ix, ly + 9, 6.5, 500, red ? RED_HOT : SUB, K.alpha, 'center');
+    pop();
+  }
+  K.alpha = 1; K.ink = INK;
+}
+
+/* ---------- sound: two-tone chirp for the transport helicopter ---------- */
+let audio = null, soundOn = false;
+function beep() {
+  if (!soundOn) return;
+  audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+  [[0, 880], [.16, 1175], [.32, 880], [.48, 1175]].forEach(([dt, f]) => {
+    const o = audio.createOscillator(), g = audio.createGain(), t0 = audio.currentTime + dt;
+    o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.06, t0 + .01); g.gain.linearRampToValueAtTime(0, t0 + .13);
+    o.connect(g).connect(audio.destination); o.start(t0); o.stop(t0 + .15);
+  });
+}
+
+/* ---------- backdrop ---------- */
+function backdrop() {
+  const g = ctx.createLinearGradient(0, 0, 0, GH);
+  g.addColorStop(0, '#2b3a4c'); g.addColorStop(.5, '#7d8e9d'); g.addColorStop(.505, '#3e4a3a'); g.addColorStop(1, '#232b22');
+  ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.fillRect(0, 0, GW, GH);
+  // a few ridge lines that slide with yaw
+  ctx.fillStyle = 'rgba(30,40,32,.8)';
+  for (let i = 0; i < 6; i++) { const x = ((i * 137 - yaw * 4) % (GW + 120) + GW + 120) % (GW + 120) - 60; ctx.beginPath(); ctx.moveTo(x - 50, GH * .505); ctx.lineTo(x, GH * .46 - (i % 3) * 6); ctx.lineTo(x + 60, GH * .505); ctx.fill(); }
+  ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(GW / 2 - 4.5, GH / 2 - .5, 9, 1); ctx.fillRect(GW / 2 - .5, GH / 2 - 4.5, 1, 9);
+  const hw = 182, hx = GW / 2 - hw / 2, hy = GH - 23;
+  ctx.fillStyle = 'rgba(20,20,20,.55)'; ctx.fillRect(hx, hy, hw, 22);
+  ctx.strokeStyle = 'rgba(150,150,150,.6)'; ctx.lineWidth = 1;
+  for (let i = 0; i < 9; i++) ctx.strokeRect(hx + 1 + i * 20 + .5, hy + 1.5, 19, 19);
+}
+
+/* ---------- demo script ---------- */
+const SCRIPT = [
+  [.5, () => { open(3, 300); setSlots([slot('jet'), slot(null, 18)], [slot(null, 40)]); }],
+  [2.5, () => incoming('fighter', 2, 40, -1.5, 4.2, .22, 8.5)],
+  [5, () => { fillSlot('air', 1, 'heli'); incoming('heli', 1, -70, 1, 3, .12, 7); }],
+  [8.5, () => { levelUp(300); addSlot('air', 25); }],
+  [11, () => { incoming('bomber', 4, 170, -2, 6, .25, 9); fillSlot('bomb', 0, 'bomber'); }],
+  [15, () => extend(300)],
+  [18, () => incoming('transport', 1, -125, 2, 2.6, .1, 8)],
+  [21, () => emptySlot('air', 0, 20)],
+  [24, () => levelUp(300)],
+  [29, () => { S.active = false; S.closedAt = sim; }],
+];
+const LOOP = 30.5;
+let auto = true, base = 0, idx = 0;
+function runAuto() {
+  if (!auto) return;
+  while (idx < SCRIPT.length && sim - base >= SCRIPT[idx][0]) SCRIPT[idx++][1]();
+  if (sim - base >= LOOP) { base = sim; idx = 0; }
+}
+
+function resize() {
+  const r = cv.getBoundingClientRect();
+  dpr = Math.min(window.devicePixelRatio || 1, 3);
+  cv.width = Math.max(1, Math.round(r.width * dpr)); cv.height = Math.max(1, Math.round(r.height * dpr));
+  gs = r.width / GW;
+}
+new ResizeObserver(resize).observe(cv); resize();
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(.1, (now - last) / 1000); last = now;
+  sim += dt * speed;
+  yaw = 28 * Math.sin(sim * .22);
+  runAuto();
+  ctx.setTransform(gs * dpr, 0, 0, gs * dpr, 0, 0);
+  backdrop();
+  drawWave(); drawSlots(); drawIncoming(); drawBanner();
+  ctx.globalAlpha = 1;
+  requestAnimationFrame(frame);
+}
+
+/* ---------- controls ---------- */
+const $ = id => document.getElementById(id);
+const press = (el, on) => el.setAttribute('aria-pressed', on ? 'true' : 'false');
+const manual = () => { if (auto) { auto = false; press($('auto'), false); } };
+$('open').addEventListener('click', () => { manual(); open(3, 300); setSlots([slot('jet'), slot(null, 18)], [slot(null, 40)]); });
+$('up').addEventListener('click', () => { manual(); if (!S.active) open(3, 300); levelUp(300); });
+$('extend').addEventListener('click', () => { manual(); if (!S.active) open(3, 300); extend(300); });
+$('slot').addEventListener('click', () => { manual(); if (!S.active) open(3, 300); addSlot(S.air.length <= S.bomb.length ? 'air' : 'bomb', 20); });
+const INC = { fighter: [2, 40, -1.5, 4.2, .22, 8.5], heli: [1, -70, 1, 3, .12, 7], bomber: [4, 170, -2, 6, .25, 9], transport: [1, -125, 2, 2.6, .1, 8] };
+document.querySelectorAll('button[data-inc]').forEach(b => b.addEventListener('click', () => { manual(); if (!S.active) open(3, 300); incoming(b.dataset.inc, ...INC[b.dataset.inc]); }));
+$('auto').addEventListener('click', e => { auto = !auto; press(e.currentTarget, auto); if (auto) { base = sim; idx = 0; } });
+$('slow').addEventListener('click', e => { speed = speed === 1 ? .25 : 1; press(e.currentTarget, speed !== 1); });
+$('sound').addEventListener('click', e => { soundOn = !soundOn; press(e.currentTarget, soundOn); if (soundOn) beep(); });
+if (matchMedia('(prefers-reduced-motion: reduce)').matches) { auto = false; press($('auto'), false); SCRIPT.slice(0, 2).forEach(s => s[1]()); }
+(document.fonts ? document.fonts.ready : Promise.resolve()).then(() => requestAnimationFrame(t => { last = t; frame(t); }));
+})();
+</script>
+</body></html>

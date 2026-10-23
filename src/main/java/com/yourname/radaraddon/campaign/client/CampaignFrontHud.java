@@ -44,6 +44,7 @@ public final class CampaignFrontHud {
         if(!CampaignClient.state.getString("dimension").equals(mc.level.dimension().location().toString()))return;
         long t=mc.level.getGameTime();Font font=mc.font;int y=34;
         if(t<toastUntil&&!toast.isEmpty()){int tw=font.width(toast)+16;g.fill(w/2-tw/2,y,w/2+tw/2,y+14,0xcc0b1218);g.fill(w/2-tw/2,y+13,w/2+tw/2,y+14,toastColor);g.drawCenteredString(font,toast,w/2,y+3,toastColor);y+=20;bottom=y;}
+        if(ContestHud.active())return; // the contest wave bar (H2) replaces this panel
         CompoundTag site=nearest(mc.player.getX(),mc.player.getZ());if(site==null)return;
         double range=CampaignClient.state.getDouble("captureRadius"),dist=Math.hypot(mc.player.getX()-site.getDouble("x"),mc.player.getZ()-site.getDouble("z"));
         long elapsed=Math.max(0,t-CampaignClient.received);int st=site.getInt("state");boolean inside=dist<=range;
