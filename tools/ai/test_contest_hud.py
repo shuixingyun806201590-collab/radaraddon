@@ -50,8 +50,8 @@ beats = {
     "heat: colour by level, edge pulses, heartbeat from level 4": ["levelCol(level)", "HEAT_PULSE", "level >= 4", "HEAT_STEADY_5"],
     "heat: THREAT LEVEL slam with stars, shake, klaxon": ['"THREAT LEVEL "', "1 + .7 * (1 - outCubic", "star(tx, y + 25", "jolts on a level up", "NOTE_BLOCK_BASS"],
     "frontline cut-in: calm fly-past at three depths, near one close, push-in, handheld drift, rim light": ['"敌方前线部队开始行动"', "FRONT_SKY", "{2.8, .8, 330, -760", "double bell = Math.exp", "1.12 - .12 * ease", "// handheld", "orange rim"],
-    "strike cut-in: high far bomber stream of three vics with contrails, low fighter two-ship same heading, taller band, scene shakes": ['"敌方空中打击群出动"', "STRIKE_SKY", "STRIKE_H = 92", "VICS = {{0, 0}, {-78, 6}, {-156, 12}}", "contrails fading out behind", "wx = cx - 990 + 480 * t", "lx = cx - 900 + 520 * t", "(t - 2.4) / .35"],
-    "strike wingman barrel-rolls round the flight line (moves, not on the spot): profile with cos, planform with sin": ["double phi = 2 * Math.PI * ease(seg(t, 1.3, 2.9))", "k = 1 - .3 * Math.sin(phi)", "cx + (wx - cx) * k", "9 * (1 - Math.cos(phi))", "jet(c, lx, ly, 2.1, t + .3, 0)", "c.scale(1, cs)", "c.scale(1, sn)", "PLAN_WINGS", "PLAN_CANOPY"],
+    "strike cut-in: high far bomber stream of three vics in true perspective (converging contrails, sheared planform), low fighter two-ship same heading, taller band, scene shakes": ['"敌方空中打击群出动"', "STRIKE_SKY", "STRIKE_H = 92", "BMR_ENGINES", "c.transform(ax, ay, lx, ly)", "c.transform(ax, ay, 0, upy)", "BF * ey / z0", "contrails first, under every bomber", "wx = cx - 1080 + 380 * t", "lx = cx - 900 + 520 * t", "(t - 3.0) / .35"],
+    "strike wingman barrel-rolls round the flight line (moves, not on the spot): profile with cos, planform with sin": ["double phi = 2 * Math.PI * ease(seg(t, 2.1, 3.5))", "k = 1 - .3 * Math.sin(phi)", "cx + (wx - cx) * k", "9 * (1 - Math.cos(phi))", "jet(c, lx, ly, 2.1, t + .3, 0)", "c.scale(1, cs)", "c.scale(1, sn)", "PLAN_WINGS", "PLAN_CANOPY"],
 }
 for name, needles in beats.items():
     check(all(n in hud for n in needles), name)

@@ -39,9 +39,11 @@ import static com.yourname.radaraddon.campaign.client.ThreatIcons.seg;
  *    one banking a little while the scene buffets as it passes (the text stays still), the middle one climbing slowly; the
  *    camera pushes in, pans and drifts like handheld. Silhouettes are backlit with an orange rim; scanlines.
  * Strike cut-in "敌方空中打击群出动" (second wave, user 10-23): a taller band high above a cloud sea with sun glare. Far
- *    up, a bomber stream of three vics (nine, spread wide) crawls left to right drawing long fading contrails; far below
- *    them on the cloud tops a fighter two-ship on afterburner rips past the lens the same way, wingman stepped up and
- *    back, the wingman flying a barrel roll round the flight line (up and over, then in close); the altitude gap is the point. The scene shakes as they cross (the text stays still); near wisps in front.
+ *    up, a bomber stream of three vics (nine) in true perspective recedes left to right towards a vanishing point, four
+ *    converging contrails each, nearer ones bigger, further ones hazed into the sky. Far below on the cloud tops a fighter
+ *    two-ship on afterburner rips past the same way; the wingman, stepped up and well behind, passes after the leader
+ *    flying a barrel roll round the flight line (up and over, then in close). The altitude gap is the point. The scene
+ *    shakes as each fighter crosses (the text stays still); near wisps in front.
  * Animation only for now: the contest server logic feeds it through the static calls below; /contesthud demo plays a script.
  * Every look-and-feel constant is in the block right below, for tuning.
  */
@@ -63,8 +65,21 @@ public final class ContestHud {
     static final int[] STRIKE_SKY = {0x0E1724, 0x2C4560, 0x7B95AD, 0xA9BCCC};
     /** Strike band is taller than the frontline one: room for the altitude gap between the bomber stream and the two-ship. */
     static final double STRIKE_H = 92;
-    /** Bomber stream: three vics (offsets of each vic lead) of lead / near wing / far wing ({dx, dy, scale}). */
-    static final double[][] VICS = {{0, 0}, {-78, 6}, {-156, 12}}, VIC = {{0, 0, 1}, {-15, 4, 1.1}, {-17, -3.5, .88}};
+    /**
+     * Bomber stream in real perspective (world units; camera at the origin looking +z, focal BF, horizon on the cloud line):
+     * three vics in echelon stepping towards the lens (and down, so they stay under the title), so the rear vics are nearer
+     * and bigger and the lead vic recedes small towards the vanishing point; each vic is a lead and two wingmen either side
+     * ({along, lateral (+ away from the lens), up}). BK: sprite scale times depth.
+     */
+    static final double BF = 300, BK = 460, BALT = 200, BHEAD = Math.toRadians(15), BV = 85;
+    static final double[][] VICS = {{0, 0, 0}, {-380, -120, -18}, {-760, -240, -36}}, VIC = {{0, 0, 0}, {-120, -90, -5}, {-120, 90, 5}};
+    /** The bomber from below for the perspective view: round fuselage, swept wings, four podded engines, tailplane. */
+    static final String[] PLAN_BMR = {
+            "M34 0 C34 -1.8 31 -3 26 -3 L-26 -2.6 C-29 -2.4 -31 -1.2 -31 0 C-31 1.2 -29 2.4 -26 2.6 L26 3 C31 3 34 1.8 34 0 Z",
+            "M10 -3 L-14 -44 L-19 -44 L-8 -3 Z", "M10 3 L-14 44 L-19 44 L-8 3 Z", "M-22 -2.6 L-30 -15 L-33 -15 L-30 -2.4 Z", "M-22 2.6 L-30 15 L-33 15 L-30 2.4 Z",
+            "M9 -14.6 L-1 -14.6 L-1 -11.4 L9 -11.4 Z", "M9 14.6 L-1 14.6 L-1 11.4 L9 11.4 Z", "M1 -28.6 L-9 -28.6 L-9 -25.4 L1 -25.4 Z", "M1 28.6 L-9 28.6 L-9 25.4 L1 25.4 Z"};
+    static final double[][] BMR_ENGINES = {{-1, -13}, {-1, 13}, {-9, -27}, {-9, 27}};
+    private static final double[][] BOMBERS = new double[9][3];
     private static final String[] CODES = {"FTR", "HEL", "BMR", "TRN"};
     private static final String[] NAMES = {"战斗机", "武装直升机", "轰炸机编队", "运输直升机"};
     private static final String GLYPHS = "#%&@$*0123456789ABCDEFX/<>";
@@ -442,7 +457,7 @@ public final class ContestHud {
         if (h < .5) return 0;
         float al = (float) flicker(t, D - .4, D);
         double pan = 20 - 40 * seg(t, 0, D), zoom = 1.1 - .1 * ease(seg(t, 0, D));   // camera trucks along with the formation
-        double bell = Math.min(1, Math.exp(-Math.pow((t - 1.75) / .4, 2)) + .8 * Math.exp(-Math.pow((t - 2.4) / .35, 2)));   // leader crossing, then the rolling wingman swinging in close: the scene (not the text) shakes
+        double bell = Math.min(1, Math.exp(-Math.pow((t - 1.75) / .4, 2)) + .8 * Math.exp(-Math.pow((t - 3.0) / .35, 2)));   // leader crossing, then the rolling wingman swinging in close: the scene (not the text) shakes
         double shx = 4 * bell * (Math.sin(t * 53) + .6 * Math.sin(t * 71 + 1.1)), shy = 3 * bell * (Math.sin(t * 61 + .4) + .6 * Math.sin(t * 79 + 2.6));
         double roll = .5 * Math.sin(t * 1.1) + 1.2 * bell * Math.sin(t * 37), drift = .7 * Math.sin(t * 1.5);
         g.enableScissor((int) Math.floor(cx - bw / 2), (int) Math.floor(top), (int) Math.ceil(cx + bw / 2), (int) Math.ceil(top + h));
@@ -455,34 +470,69 @@ public final class ContestHud {
         for (int i = 14; i >= 1; i--) c.fill(ThreatCanvas.circle(cx + 120 + pan * .1, y + 10, 2.6 * i, 2.6 * i), 0xFFF1CF, .028f);   // sun glare
         for (int k = -1; k < 14; k++) puff(c, cx - 230 + k * 36 + pan * .15, y + bh + 2, 13 + 4 * Math.abs(Math.sin(k * 1.9)), 0xD6DEE8, .7f, k);   // cloud sea
         for (int k = 0; k < 5; k++) puff(c, cx - 200 + k * 100 + pan * .3, y + 56 + 3 * Math.sin(k * 2.3), 8 + 3 * (k % 2), 0xB7C4D2, .22f, k + 9);   // thin layer between the two altitudes
-        for (double[] v : VICS) for (double[] o : VIC) {   // bomber stream, very far and high: three vics of three, long contrails
-            double sc = .3 * o[2], bx = cx + 50 + v[0] + o[0] + 16 * t + pan * .2, by = y + 33 + v[1] + o[1] + Math.sin(t * .8 + v[0] + o[0]) * .4;
-            for (int q = 0; q < 9; q++) {   // contrails fading out behind
-                double x0 = bx - 28 * sc - q * 13;
-                c.line(x0, by + 3 * sc, x0 - 13, by + 3 * sc, .5 + q * .12, 0xEEF3F8, (float) (.55 * (1 - q / 9.0)));
-            }
-            c.push(); c.translate(bx, by); c.scale(sc);
-            for (String d : SIDE_BMR) for (double[] part : ThreatPath.of(d).parts) c.fill(part, 0x18212D, .9f);
-            c.pop();
-        }
+        bombers(c, cx, y + 92, t, pan * .2);   // horizon on the cloud line
         // fighter two-ship low on the cloud tops, same heading: wingman stepped up and back (further, so smaller and slower)
         double climb = 6 * ease(seg(t, 1.2, 2.6));
         // wingman: a barrel roll, flown round the flight line rather than on the spot: it climbs up and over (top turned to
         // the lens, further off, smaller), then swings down and in towards the lens (belly, bigger, wider of centre) and back
-        double phi = 2 * Math.PI * ease(seg(t, 1.3, 2.9)), k = 1 - .3 * Math.sin(phi), wx = cx - 990 + 480 * t + pan;
-        double wy = y + 68 - climb - 9 * (1 - Math.cos(phi)), lx = cx - 900 + 520 * t + pan, ly = y + 80 - climb;
+        double phi = 2 * Math.PI * ease(seg(t, 2.1, 3.5)), k = 1 - .3 * Math.sin(phi), wx = cx - 1080 + 380 * t + pan;
+        double wy = y + 62 - climb - 9 * (1 - Math.cos(phi)), lx = cx - 900 + 520 * t + pan, ly = y + 82 - climb;
         if (k < 1.2) {   // passes in front of the leader's depth at the bottom of the roll
-            jet(c, cx + (wx - cx) * k, wy, 1.6 * k, t, phi);
+            jet(c, cx + (wx - cx) * k, wy, 1.5 * k, t, phi);
             jet(c, lx, ly, 2.1, t + .3, 0);
         } else {
             jet(c, lx, ly, 2.1, t + .3, 0);
-            jet(c, cx + (wx - cx) * k, wy, 1.6 * k, t, phi);
+            jet(c, cx + (wx - cx) * k, wy, 1.5 * k, t, phi);
         }
         for (int k = 0; k < 3; k++) puff(c, cx - 260 + k * 230 - 160 * t + pan * 1.6, y + bh * (.3 + .28 * k), 22, 0xE8EEF5, .18f, k + 20);   // wisps in front
         c.pop();
         c.end();
         cutTitle(g, font, c, t, cx, bw, y, bh, top, h, al, open * (1 - close), "ENEMY STRIKE PACKAGE INBOUND", "敌方空中打击群出动");
         return (int) Math.ceil(y + bh);
+    }
+
+    /**
+     * The bomber stream, projected: every bomber is drawn on its own local basis (screen images of the flight line, the
+     * span and the vertical), so the side profile and the planform seen from below shear and foreshorten with depth; the
+     * four contrails per bomber are true 3D lines behind the engines, so they all run out of one vanishing point and widen
+     * as they come back towards the lens; further bombers fade into the sky (aerial perspective).
+     */
+    private static void bombers(ThreatCanvas c, double cx, double hz, double t, double px) {
+        double dx = Math.cos(BHEAD), dz = Math.sin(BHEAD), u = BK / BF;   // flight line, world units per sprite unit
+        int n = 0;
+        for (double[] v : VICS) for (double[] o : VIC) {
+            double a = v[0] + o[0] + BV * t, l = v[1] + o[1];
+            double[] b = BOMBERS[n++];
+            b[0] = 187 + a * dx - l * dz; b[1] = BALT + v[2] + o[2] + Math.sin(t * .8 + a) * .6; b[2] = 1400 + a * dz + l * dx;
+        }
+        for (int i = 1; i < n; i++) for (int j = i; j > 0 && BOMBERS[j][2] > BOMBERS[j - 1][2]; j--) {   // far first
+            double[] tmp = BOMBERS[j]; BOMBERS[j] = BOMBERS[j - 1]; BOMBERS[j - 1] = tmp;
+        }
+        for (double[] b : BOMBERS) for (double[] e : BMR_ENGINES) {   // contrails first, under every bomber
+            double ex = b[0] + (e[0] * dx - e[1] * dz) * u, ey = b[1] - u, ez = b[2] + (e[0] * dz + e[1] * dx) * u;
+            for (int k = 0; k < 10; k++) {
+                double s0 = (14 + k * 30) * u, s1 = s0 + 30 * u, z0 = ez - dz * s0, z1 = ez - dz * s1;
+                double x0 = cx + px + BF * (ex - dx * s0) / z0, y0 = hz - BF * ey / z0, x1 = cx + px + BF * (ex - dx * s1) / z1, y1 = hz - BF * ey / z1;
+                double w = BK / z0 * (1 + .35 * k), fade = Math.pow(1 - k / 10.0, 1.3);
+                c.line(x0, y0, x1, y1, w * 3, 0xEEF3F8, (float) (.08 * fade));
+                c.line(x0, y0, x1, y1, w, 0xF6F9FC, (float) (.45 * fade));
+            }
+        }
+        for (double[] b : BOMBERS) {
+            double x = b[0], yy = b[1], z = b[2], sx = cx + px + BF * x / z, sy = hz - BF * yy / z;
+            double zf = z + dz * u, ax = cx + px + BF * (x + dx * u) / zf - sx, ay = hz - BF * yy / zf - sy;   // flight line
+            double upy = BF * u / z;   // the vertical, pointing down the screen (sprite y is down)
+            double zl = z + dx * u, lx = cx + px + BF * (x - dz * u) / zl - sx, ly = hz - BF * yy / zl - sy;   // span
+            int col = mix(0x121A25, 0x4B6178, .15 + .55 * Math.min(1, Math.max(0, (z - 950) / 700)));
+            c.push(); c.translate(sx, sy);
+            c.push(); c.transform(ax, ay, 0, upy);   // side profile (fin up)
+            for (String d : SIDE_BMR) for (double[] part : ThreatPath.of(d).parts) c.fill(part, col, .95f);
+            c.pop();
+            c.push(); c.transform(ax, ay, lx, ly);   // planform from below
+            for (String d : PLAN_BMR) for (double[] part : ThreatPath.of(d).parts) c.fill(part, col, .95f);
+            c.pop();
+            c.pop();
+        }
     }
 
     /**
