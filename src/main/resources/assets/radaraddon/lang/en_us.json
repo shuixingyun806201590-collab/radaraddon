@@ -1660,5 +1660,6 @@
   "item.radaraddon.s25o": "S-25-O Heavy Aerial Rocket",
   "block.radaraddon.o25_launcher": "O-25 Single Rocket Launcher",
   "entity.radaraddon.s25o_rocket": "S-25-O Rocket",
-  "fleet.radaraddon.s25o_help": "Unguided · Single-shot O-25 · Short boost then ballistic coast; descending airburst at ~5 blocks, contact backup."
+  "fleet.radaraddon.s25o_help": "Unguided · Single-shot O-25 · Short boost then ballistic coast; descending airburst at ~5 blocks, contact backup.",
+  "block.radaraddon.supply_pallet": "Loaded Supply Pallet"
 }
