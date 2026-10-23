@@ -41,7 +41,7 @@ import static com.yourname.radaraddon.campaign.client.ThreatIcons.seg;
  * Strike cut-in "敌方空中打击群出动" (second wave, user 10-23): a taller band high above a cloud sea with sun glare. Far
  *    up, a bomber stream of three vics (nine, spread wide) crawls left to right drawing long fading contrails; far below
  *    them on the cloud tops a fighter two-ship on afterburner rips past the lens the same way, wingman stepped up and
- *    back, the leader flying a barrel roll as it passes; the altitude gap is the point. The scene shakes as they cross (the text stays still); near wisps in front.
+ *    back, the wingman flying a barrel roll round the flight line (up and over, then in close); the altitude gap is the point. The scene shakes as they cross (the text stays still); near wisps in front.
  * Animation only for now: the contest server logic feeds it through the static calls below; /contesthud demo plays a script.
  * Every look-and-feel constant is in the block right below, for tuning.
  */
@@ -442,7 +442,7 @@ public final class ContestHud {
         if (h < .5) return 0;
         float al = (float) flicker(t, D - .4, D);
         double pan = 20 - 40 * seg(t, 0, D), zoom = 1.1 - .1 * ease(seg(t, 0, D));   // camera trucks along with the formation
-        double bell = Math.exp(-Math.pow((t - 1.85) / .5, 2));   // the two-ship crossing the middle: the scene (not the text) shakes
+        double bell = Math.min(1, Math.exp(-Math.pow((t - 1.75) / .4, 2)) + .8 * Math.exp(-Math.pow((t - 2.4) / .35, 2)));   // leader crossing, then the rolling wingman swinging in close: the scene (not the text) shakes
         double shx = 4 * bell * (Math.sin(t * 53) + .6 * Math.sin(t * 71 + 1.1)), shy = 3 * bell * (Math.sin(t * 61 + .4) + .6 * Math.sin(t * 79 + 2.6));
         double roll = .5 * Math.sin(t * 1.1) + 1.2 * bell * Math.sin(t * 37), drift = .7 * Math.sin(t * 1.5);
         g.enableScissor((int) Math.floor(cx - bw / 2), (int) Math.floor(top), (int) Math.ceil(cx + bw / 2), (int) Math.ceil(top + h));
@@ -467,10 +467,17 @@ public final class ContestHud {
         }
         // fighter two-ship low on the cloud tops, same heading: wingman stepped up and back (further, so smaller and slower)
         double climb = 6 * ease(seg(t, 1.2, 2.6));
-        jet(c, cx - 990 + 480 * t + pan, y + 68 - climb, 1.6, t, 0);
-        // leader: a barrel roll as it passes, corkscrewing up and round (towards the lens at the bottom of the loop)
-        double phi = 2 * Math.PI * ease(seg(t, 1.1, 2.4)), br = 1 + .08 * (1 - Math.cos(phi));
-        jet(c, cx - 900 + 520 * t + pan, y + 80 - climb - 9 * Math.sin(phi), 2.1 * br, t + .3, phi);
+        // wingman: a barrel roll, flown round the flight line rather than on the spot: it climbs up and over (top turned to
+        // the lens, further off, smaller), then swings down and in towards the lens (belly, bigger, wider of centre) and back
+        double phi = 2 * Math.PI * ease(seg(t, 1.3, 2.9)), k = 1 - .3 * Math.sin(phi), wx = cx - 990 + 480 * t + pan;
+        double wy = y + 68 - climb - 9 * (1 - Math.cos(phi)), lx = cx - 900 + 520 * t + pan, ly = y + 80 - climb;
+        if (k < 1.2) {   // passes in front of the leader's depth at the bottom of the roll
+            jet(c, cx + (wx - cx) * k, wy, 1.6 * k, t, phi);
+            jet(c, lx, ly, 2.1, t + .3, 0);
+        } else {
+            jet(c, lx, ly, 2.1, t + .3, 0);
+            jet(c, cx + (wx - cx) * k, wy, 1.6 * k, t, phi);
+        }
         for (int k = 0; k < 3; k++) puff(c, cx - 260 + k * 230 - 160 * t + pan * 1.6, y + bh * (.3 + .28 * k), 22, 0xE8EEF5, .18f, k + 20);   // wisps in front
         c.pop();
         c.end();
