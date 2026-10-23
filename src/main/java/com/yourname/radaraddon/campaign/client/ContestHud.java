@@ -476,9 +476,10 @@ public final class ContestHud {
         double climb = 6 * ease(seg(t, 1.2, 2.6));
         // wingman: a barrel roll, flown round the flight line rather than on the spot: it climbs up and over (top turned to
         // the lens, further off, smaller), then swings down and in right by the lens (belly, true 1/z perspective about the
-        // screen centre: twice the size and pushed outward, so the band crops it and only part of the airframe shows) and back.
+        // screen centre: twice the size and pushed outward, so the band crops it and only part of the airframe shows); it
+        // swings in near the right edge and leaves the frame still mid-roll rather than rolling level first.
         // The near side of the roll sits low, past the band's bottom edge and clear of the title.
-        double phi = 2 * Math.PI * ease(seg(t, 1.1, 3.3)), k = 1 / (1 + .5 * Math.sin(phi)), wx = cx - 850 + 330 * t + pan;
+        double phi = 2 * Math.PI * ease(seg(t, 1.1, 3.3)), k = 1 / (1 + .5 * Math.sin(phi)), wx = cx - 760 + 330 * t + pan;
         double wy = y + 64 - climb - 9 * (1 - Math.cos(phi)) + 14 * Math.max(0, -Math.sin(phi)), lx = cx - 900 + 460 * t + pan, ly = y + 82 - climb;
         if (k < 1.4) {   // in front of the leader when it swings in close
             jet(c, cx + (wx - cx) * k, mid + (wy - mid) * k, 1.5 * k, t, phi);
