@@ -79,7 +79,9 @@ public class Littlebomb2Entity extends AbstractArrow implements ItemSupplier {
 
 	@Override
 	public void tick() {
+		com.yourname.radaraddon.munition.BombAero.before(this);
 		super.tick();
+		com.yourname.radaraddon.munition.BombAero.after(this, this.inGround);
 		Littilebomb2trailProcedure.execute(this.level(), this.getX(), this.getY(), this.getZ());
 		if (this.inGround) {
 			if (com.yourname.radaraddon.BreadMissileVsSafety.skipLaunchInGround(this)) return;

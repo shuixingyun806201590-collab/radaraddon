@@ -5,26 +5,24 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * 小航弹 {@code LittlebombEntity} 落点：原版 AbstractArrow 积分，不是真空抛物线。
- * 出膛见 {@code BombDropSafe.finishDrop}（舰速 m/s÷20 + 下抛 0.32 + 挂向 0.12，重力开着）。
- * 飞行见 1.20.1 箭矢 tick：先按当前速度位移，再 ×0.99，再 vy−0.05。不拖 VS、无制导。
+ * 小航弹 {@code LittlebombEntity} 落点：与服务端同一积分 {@code munition.BombBallistics}（普通阻力类，用户 10-23 起
+ * 炸弹不再用原版箭矢 ×0.99 / −0.05）。先按当前速度位移，再走一步弹道。
+ * 出膛见 {@code BombDropSafe.finishDrop}（舰速 m/s÷20 + 下抛 0.32 + 挂向 0.12）。不拖 VS、无制导。
  * 顶层类，无内部类型。
  */
 public final class DsLittleBombBallistics {
 
-	/** AbstractArrow 空气阻力。 */
-	public static final double AIR_DRAG = 0.99;
-	/** AbstractArrow {@code 0.05F} 重力，每 tick。 */
-	public static final double GRAVITY = 0.05;
+	/** 小航弹的阻力类。 */
+	public static final com.yourname.radaraddon.munition.BombDrag DRAG = com.yourname.radaraddon.munition.BombDrag.NORMAL;
 	/** {@code BombDropSafe} 下抛。 */
 	public static final double EJECT_DOWN = 0.32;
 	/** {@code BombDropSafe} 沿挂架方向。 */
 	public static final double HANG_TOSS = 0.12;
 	/** 与 {@code BombDropSafe} 相同的每 tick 速度帽（格/tick）。 */
-	public static final double VEL_CAP = 8.0;
+	public static final double VEL_CAP = com.yourname.radaraddon.BombDropSafe.RELEASE_SPEED_CAP;
 	public static final double ALONG_SHORT = 12.0;
 	public static final double ALONG_PAST = 8.0;
-	private static final int MAX_TICKS = 240;
+	private static final int MAX_TICKS = 600;
 
 	private DsLittleBombBallistics() {
 	}
@@ -88,38 +86,11 @@ public final class DsLittleBombBallistics {
 		}
 		hx /= hn;
 		hz /= hn;
-		double px = x;
-		double py = y;
-		double pz = z;
-		double sx = vx;
-		double sy = vy;
-		double sz = vz;
-		for (int i = 0; i < MAX_TICKS; i++) {
-			double ny = py + sy;
-			if (ny <= ty) {
-				double frac = 0.0;
-				if (Math.abs(sy) > 1.0e-8) {
-					frac = (ty - py) / sy;
-				}
-				if (frac < 0.0) {
-					frac = 0.0;
-				}
-				if (frac > 1.0) {
-					frac = 1.0;
-				}
-				double ix = px + sx * frac;
-				double iz = pz + sz * frac;
-				return (ix - tx) * hx + (iz - tz) * hz;
-			}
-			px += sx;
-			py = ny;
-			pz += sz;
-			sx *= AIR_DRAG;
-			sy *= AIR_DRAG;
-			sz *= AIR_DRAG;
-			sy -= GRAVITY;
+		double[] hit = com.yourname.radaraddon.munition.BombBallistics.impact(x, y, z, vx, vy, vz, ty, DRAG.k0, MAX_TICKS);
+		if (hit == null) {
+			return Double.NaN;
 		}
-		return Double.NaN;
+		return (hit[0] - tx) * hx + (hit[1] - tz) * hz;
 	}
 
 	public static Vec3 spawnBelow(Vec3 own) {
