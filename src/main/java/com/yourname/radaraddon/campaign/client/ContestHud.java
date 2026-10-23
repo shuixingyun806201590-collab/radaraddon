@@ -38,6 +38,9 @@ import static com.yourname.radaraddon.campaign.client.ThreatIcons.seg;
  *    fly past at three depths (far small and slow, the near one right by the lens), bobbing and nodding gently, the near
  *    one banking a little while the scene buffets as it passes (the text stays still), the middle one climbing slowly; the
  *    camera pushes in, pans and drifts like handheld. Silhouettes are backlit with an orange rim; scanlines.
+ * Strike cut-in "敌方空中打击群出动" (second wave, user 10-23): the same band high above a cloud sea with sun glare; a bomber
+ *    formation crawls across far off with fading contrails while a fighter on afterburner rips past the lens the other way,
+ *    rolling once; the scene shakes as it crosses (the text stays still); near wisps drift in front.
  * Animation only for now: the contest server logic feeds it through the static calls below; /contesthud demo plays a script.
  * Every look-and-feel constant is in the block right below, for tuning.
  */
@@ -54,6 +57,9 @@ public final class ContestHud {
     /** Frontline cut-in: band top, width, height (px) and length (s); sky colours top → horizon. */
     static final double FRONT_Y = 56, FRONT_W = 390, FRONT_H = 64, FRONT_LEN = 4.6;
     static final int[] FRONT_SKY = {0x14090A, 0x4A1A0E, 0x9A4416, 0xB8561A};
+    /** Strike cut-in length (s) and sky colours top → cloud sea. */
+    static final double STRIKE_LEN = 4.8;
+    static final int[] STRIKE_SKY = {0x0E1724, 0x2C4560, 0x7B95AD, 0xA9BCCC};
     private static final String[] CODES = {"FTR", "HEL", "BMR", "TRN"};
     private static final String[] NAMES = {"战斗机", "武装直升机", "轰炸机编队", "运输直升机"};
     private static final String GLYPHS = "#%&@$*0123456789ABCDEFX/<>";
@@ -64,6 +70,15 @@ public final class ContestHud {
             "M-6 -2 C-6 -5 -2 -6.5 3 -6.5 L12 -6.5 C17 -6.5 21 -4.5 23 -1.5 C24 0.5 22.5 2 19 2.5 L-2 3 C-5 3 -6 1 -6 -2 Z",
             "M-5 -3.2 L-24 -4.6 L-24 -2.8 L-5 0 Z", "M-23 -4.2 L-27 -10.5 L-24.6 -10.5 L-21.4 -4.4 Z",
             "M2 0.5 L12 0.5 L12 2 L2 2 Z", "M4 2 L11 2 L11 3.6 L4 3.6 Z", "M5.4 -6.5 L6.6 -6.5 L6.6 -8.6 L5.4 -8.6 Z"};
+    /** Side-view fighter (nose +x, about 70 units) and its canopy; side-view four-engine bomber (about 67 units). */
+    static final String[] SIDE_JET = {
+            "M-28 0 L-24 -2.2 L-6 -3 L4 -3.2 L12 -5.6 L18 -5.8 L22 -3.6 L34 -1.2 L38 0 L34 1 L10 2.2 L-24 2.4 Z",
+            "M-22 -2.4 L-28 -12 L-23.5 -12 L-14 -2.8 Z", "M-26 1 L-31 3 L-22 2.2 Z", "M-14 1.4 L6 1.6 L-4 4.2 L-16 3.4 Z",
+            "M-28 -1.6 L-31 -1.2 L-31 1.4 L-28 1.8 Z"};
+    static final String SIDE_CANOPY = "M12 -5.6 C14 -8.2 19 -8.4 22 -3.6 Z";
+    static final String[] SIDE_BMR = {
+            "M-30 -1.5 C-30 -3 -26 -3.6 -20 -3.6 L26 -3.6 C31 -3.6 34 -2 34 0 C34 1.6 31 2.4 26 2.4 L-26 2.4 C-29 2.4 -30 1 -30 -1.5 Z",
+            "M-26 -3.4 L-33 -14 L-28 -14 L-17 -3.6 Z", "M-6 0 L8 0 L3 2.4 L-10 2.4 Z", "M-6 2.4 L2 2.4 L2 4.2 L-6 4.2 Z", "M6 2.4 L13 2.4 L13 4 L6 4 Z"};
     static final List<ContestSlot> AIR = new ArrayList<>(), BOMB = new ArrayList<>();
     static final List<ContestIncoming> INCOMING = new ArrayList<>();
     /** Pending notes: {due s, pitch, 0 transport chime / 1 level-up klaxon}. */
@@ -71,7 +86,7 @@ public final class ContestHud {
     private static boolean active;
     private static int level;
     private static int site;
-    private static double frontAt = -99, openAt = -99, closedAt = -99, levelAt = -99, waveEnd, extendAt = -99, extendBy, lastChange = -99, slotsChange = -99, bannerAt = -99, rollAt = -99;
+    private static double strikeAt = -99, frontAt = -99, openAt = -99, closedAt = -99, levelAt = -99, waveEnd, extendAt = -99, extendBy, lastChange = -99, slotsChange = -99, bannerAt = -99, rollAt = -99;
     private static String rollFrom = "";
     private static final java.util.Random RNG = new java.util.Random();
 
@@ -101,6 +116,9 @@ public final class ContestHud {
 
     /** "敌方前线部队开始行动" cut-in. */
     public static void frontline() { frontAt = now(); }
+
+    /** "敌方空中打击群出动" cut-in (second wave). */
+    public static void strike() { strikeAt = now(); }
 
     public static void close() {
         if (!active) return;
@@ -176,7 +194,7 @@ public final class ContestHud {
 
     public static void clear() {
         active = false;
-        closedAt = bannerAt = frontAt = -99;
+        closedAt = bannerAt = frontAt = strikeAt = -99;
         AIR.clear(); BOMB.clear(); INCOMING.clear(); CHIME.clear();
     }
 
@@ -199,7 +217,7 @@ public final class ContestHud {
     /** Overlay layer (campaign_contest), between the stronghold panel and the kill notice. */
     public static void render(GuiGraphics g, int w, int h) {
         double now = now();
-        if (!active && now - closedAt > .5 && INCOMING.isEmpty() && now - frontAt > FRONT_LEN) return;
+        if (!active && now - closedAt > .5 && INCOMING.isEmpty() && now - frontAt > FRONT_LEN && now - strikeAt > STRIKE_LEN) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.options.hideGui || mc.player == null) return;
         float minPx = (float) (1.0 / mc.getWindow().getGuiScale());
@@ -212,6 +230,7 @@ public final class ContestHud {
         bottom = Math.max(bottom, callout(g, font, now, w, minPx));
         bottom = Math.max(bottom, banner(g, font, now, w, minPx));
         bottom = Math.max(bottom, frontCut(g, font, now, w, minPx));
+        bottom = Math.max(bottom, strikeCut(g, font, now, w, minPx));
         if (bottom > 0) CampaignFrontHud.bottom = Math.max(CampaignFrontHud.bottom, bottom);   // the kill notice stacks below
     }
 
@@ -379,11 +398,7 @@ public final class ContestHud {
         g.enableScissor((int) Math.floor(cx - bw / 2), (int) Math.floor(top), (int) Math.ceil(cx + bw / 2), (int) Math.ceil(top + h));
         ThreatCanvas c = new ThreatCanvas(g.pose().last().pose(), minPx);
         c.begin();
-        int cols = 64, rows = 12;   // dusk sky, fading at both ends
-        for (int i = 0; i < cols; i++) {
-            double fa = Math.min(1, (1 - Math.abs((i + .5) / cols * 2 - 1)) * 2.2);
-            for (int r = 0; r < rows; r++) c.fill(rect(cx - bw / 2 + bw * i / cols, y + bh * r / rows, bw / cols, bh / rows), sky((r + .5) / rows), (float) (.97 * fa * al));
-        }
+        skyBand(c, cx, bw, y, bh, FRONT_SKY, al);   // dusk sky, fading at both ends
         c.push();
         c.translate(cx + shx, mid + shy + drift); c.rotate(roll); c.scale(zoom + .03 * bell); c.translate(-cx, -mid);   // camera: slow push-in
         c.alpha = al;
@@ -403,19 +418,98 @@ public final class ContestHud {
             c.pop();
         }
         c.pop();
-        for (double ly = top; ly < top + h; ly += 2) c.fill(rect(cx - bw / 2, ly, bw, .7), 0x000000, .07f);   // scanlines
         c.end();
-        text(g, font, decode("ENEMY FRONTLINE ADVANCING", t - .25, .45), cx, y + 12, 6, HOS, al, 1, 1.6);
-        text(g, font, decode("敌方前线部队开始行动", t - .35, .5), cx, y + 21, 14, W, al, 1, 0);
+        cutTitle(g, font, c, t, cx, bw, y, bh, top, h, al, open * (1 - close), "ENEMY FRONTLINE ADVANCING", "敌方前线部队开始行动");
+        return (int) Math.ceil(y + bh);
+    }
+
+    /** Strike cut-in; returns its bottom edge while shown. */
+    private static int strikeCut(GuiGraphics g, Font font, double now, int w, float minPx) {
+        double t = now - strikeAt, D = STRIKE_LEN;
+        if (t < 0 || t > D) return 0;
+        double cx = w / 2.0, bw = FRONT_W, bh = FRONT_H, y = FRONT_Y, mid = y + bh / 2;
+        double open = outCubic(seg(t, 0, .3)), close = ease(seg(t, D - .4, D)), h = bh * open * (1 - close), top = y + (bh - h) / 2;
+        if (h < .5) return 0;
+        float al = (float) flicker(t, D - .4, D);
+        double pan = -20 + 40 * seg(t, 0, D), zoom = 1.1 - .1 * ease(seg(t, 0, D));
+        double bell = Math.exp(-Math.pow((t - 1.75) / .38, 2));   // the fighter crossing the middle: the scene (not the text) shakes
+        double shx = 4 * bell * (Math.sin(t * 53) + .6 * Math.sin(t * 71 + 1.1)), shy = 3 * bell * (Math.sin(t * 61 + .4) + .6 * Math.sin(t * 79 + 2.6));
+        double roll = .5 * Math.sin(t * 1.1) + 1.2 * bell * Math.sin(t * 37), drift = .7 * Math.sin(t * 1.5);
+        g.enableScissor((int) Math.floor(cx - bw / 2), (int) Math.floor(top), (int) Math.ceil(cx + bw / 2), (int) Math.ceil(top + h));
+        ThreatCanvas c = new ThreatCanvas(g.pose().last().pose(), minPx);
+        c.begin();
+        skyBand(c, cx, bw, y, bh, STRIKE_SKY, al);
+        c.push();
+        c.translate(cx + shx, mid + shy + drift); c.rotate(roll); c.scale(zoom + .04 * bell); c.translate(-cx, -mid);
+        c.alpha = al;
+        for (int i = 14; i >= 1; i--) c.fill(ThreatCanvas.circle(cx + 120 + pan * .1, y + 8, 2.6 * i, 2.6 * i), 0xFFF1CF, .028f);   // sun glare
+        for (int k = -1; k < 14; k++) puff(c, cx - 230 + k * 36 + pan * .15, y + bh + 2, 13 + 4 * Math.abs(Math.sin(k * 1.9)), 0xD6DEE8, .7f, k);   // cloud sea
+        for (int k = 0; k < 4; k++) puff(c, cx - 170 + k * 120 + pan * .45, y + bh * (.62 + .1 * Math.sin(k * 2.3)), 10 + 3 * (k % 2), 0xB7C4D2, .35f, k + 9);
+        double[][] form = {{0, 0}, {-24, 3.5}, {-48, 7}, {22, 4}, {44, 8}};   // bomber echelon, far, crawling right
+        double bs = .42;
+        for (double[] o : form) {
+            double bx = cx - 150 + o[0] + 34 * t + pan * .3, by = y + 18 + o[1] + Math.sin(t * .9 + o[0]) * .5;
+            for (double ey : new double[]{2.8, 3.6}) for (int q = 0; q < 6; q++) {   // contrails fading out behind
+                double x0 = bx - 30 * bs - q * 12;
+                c.line(x0, by + ey * bs, x0 - 12, by + ey * bs, .5 + q * .08, 0xEEF3F8, (float) (.5 * (1 - q / 6.0)));
+            }
+            c.push(); c.translate(bx, by); c.scale(bs);
+            for (String d : SIDE_BMR) for (double[] part : ThreatPath.of(d).parts) c.fill(part, 0x1A2330, .9f);
+            c.pop();
+        }
+        // fighter: right to left right by the lens, one full roll as it passes, afterburner
+        double fx = cx + 900 - 520 * t + pan, fy = mid + 8 - 10 * ease(seg(t, 1.2, 2.4)), rollA = 2 * Math.PI * ease(seg(t, 1.35, 2.15)), fl = 8 + 4 * Math.abs(Math.sin(t * 43));
+        c.push();
+        c.translate(fx, fy); c.scale(-1, 1); c.rotate(-3); c.scale(2.6, 2.6 * Math.cos(rollA));
+        c.fill(new double[]{-31, -1.2, -31 - fl, 0, -31, 1.4}, 0xFFB15C, .9f);
+        c.fill(new double[]{-31, -.6, -31 - fl * .55, 0, -31, .8}, 0xFFF1C4, 1f);
+        c.push(); c.translate(0, -.7);
+        for (String d : SIDE_JET) for (double[] part : ThreatPath.of(d).parts) c.fill(part, 0xE9F1FF, .55f);   // sky-lit rim
+        c.pop();
+        for (String d : SIDE_JET) for (double[] part : ThreatPath.of(d).parts) c.fill(part, 0x0B0F15, 1f);
+        for (double[] part : ThreatPath.of(SIDE_CANOPY).parts) c.fill(part, 0x2B3A4C, 1f);
+        c.pop();
+        for (int k = 0; k < 3; k++) puff(c, cx - 260 + k * 230 - 160 * t + pan * 1.6, y + bh * (.25 + .3 * k), 22, 0xE8EEF5, .18f, k + 20);   // wisps in front
+        c.pop();
+        c.end();
+        cutTitle(g, font, c, t, cx, bw, y, bh, top, h, al, open * (1 - close), "ENEMY STRIKE PACKAGE INBOUND", "敌方空中打击群出动");
+        return (int) Math.ceil(y + bh);
+    }
+
+    /** Sky gradient across the cut-in band, fading at both ends. */
+    private static void skyBand(ThreatCanvas c, double cx, double bw, double y, double bh, int[] pal, float al) {
+        int cols = 64, rows = 12;
+        for (int i = 0; i < cols; i++) {
+            double fa = Math.min(1, (1 - Math.abs((i + .5) / cols * 2 - 1)) * 2.2);
+            for (int r = 0; r < rows; r++) c.fill(rect(cx - bw / 2 + bw * i / cols, y + bh * r / rows, bw / cols, bh / rows), sky(pal, (r + .5) / rows), (float) (.97 * fa * al));
+        }
+    }
+
+    /** Scanlines, the two texts (scissored to the band, steady while the scene shakes), band edges and red ticks. */
+    private static void cutTitle(GuiGraphics g, Font font, ThreatCanvas c, double t, double cx, double bw, double y, double bh,
+                                 double top, double h, float al, double edge, String sub, String title) {
+        c.begin();
+        for (double ly = top; ly < top + h; ly += 2) c.fill(rect(cx - bw / 2, ly, bw, .7), 0x000000, .07f);
+        c.end();
+        text(g, font, decode(sub, t - .25, .45), cx, y + 12, 6, HOS, al, 1, 1.6);
+        text(g, font, decode(title, t - .35, .5), cx, y + 21, 14, W, al, 1, 0);
         g.disableScissor();
         c.begin();
-        c.alpha = al * (float) (open * (1 - close));
+        c.alpha = al * (float) edge;
         c.line(cx - bw / 2 + 30, top, cx + bw / 2 - 30, top, .5, W2, .5f);
         c.line(cx - bw / 2 + 30, top + h, cx + bw / 2 - 30, top + h, .5, W2, .5f);
         c.line(cx - 92, y + 27, cx - 72, y + 27, .8, HOS, 1f);
         c.line(cx + 72, y + 27, cx + 92, y + 27, .8, HOS, 1f);
         c.end();
-        return (int) Math.ceil(y + bh);
+    }
+
+    /** A cloud puff: a cluster of six soft discs. */
+    private static void puff(ThreatCanvas c, double x, double y, double r, int col, float al, double seed) {
+        for (int i = 0; i < 6; i++) {
+            double ox = (i - 2.5) * r * .42 + Math.sin(seed * 7 + i * 2.1) * r * .15, oy = -Math.abs(Math.sin(seed * 3 + i * 1.3)) * r * .35;
+            double rr = r * (.45 + .25 * Math.abs(Math.sin(seed + i)));
+            c.fill(ThreatCanvas.circle(x + ox, y + oy, rr, rr), col, al);
+        }
     }
 
     /** One hill layer across the band, shifted by the camera pan times depth d. */
@@ -432,10 +526,10 @@ public final class ContestHud {
         c.fill(p, col, al);
     }
 
-    private static int sky(double v) {
-        double p = v * (FRONT_SKY.length - 1);
-        int i = Math.min(FRONT_SKY.length - 2, (int) p);
-        return mix(FRONT_SKY[i], FRONT_SKY[i + 1], p - i);
+    private static int sky(int[] pal, double v) {
+        double p = v * (pal.length - 1);
+        int i = Math.min(pal.length - 2, (int) p);
+        return mix(pal[i], pal[i + 1], p - i);
     }
 
     private static int mix(int a, int b, double k) {

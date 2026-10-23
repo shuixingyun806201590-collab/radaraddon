@@ -50,6 +50,7 @@ beats = {
     "heat: colour by level, edge pulses, heartbeat from level 4": ["levelCol(level)", "HEAT_PULSE", "level >= 4", "HEAT_STEADY_5"],
     "heat: THREAT LEVEL slam with stars, shake, klaxon": ['"THREAT LEVEL "', "1 + .7 * (1 - outCubic", "star(tx, y + 25", "jolts on a level up", "NOTE_BLOCK_BASS"],
     "frontline cut-in: calm fly-past at three depths, near one close, push-in, handheld drift, rim light": ['"敌方前线部队开始行动"', "FRONT_SKY", "{2.8, .8, 330, -760", "double bell = Math.exp", "1.12 - .12 * ease", "// handheld", "orange rim"],
+    "strike cut-in: far bomber echelon above the clouds with fading contrails, near fighter on afterburner rolls past, scene shakes": ['"敌方空中打击群出动"', "STRIKE_SKY", "rollA = 2 * Math.PI", "contrails fading out behind", "// sun glare", "(t - 1.75) / .38"],
 }
 for name, needles in beats.items():
     check(all(n in hud for n in needles), name)

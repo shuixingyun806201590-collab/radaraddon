@@ -19,7 +19,7 @@ import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT)
 public final class ContestHudDemo {
     /** Script times, seconds after start; step i runs {@link #step}(i). */
-    private static final double[] AT = {.5, 2.5, 4.2, 5, 8.5, 11, 15, 18, 21, 24, 26.5, 29};
+    private static final double[] AT = {.5, 2.5, 4.2, 5, 8.5, 11, 12.5, 15, 18, 21, 24, 26.5, 29};
     private static double start = -1;
     private static int next;
     private static int site = 3;
@@ -71,11 +71,12 @@ public final class ContestHudDemo {
             case 2 -> ContestHud.frontline();
             case 3 -> { ContestHud.fillSlot(false, 1, ContestSlot.HELI); group(ContestIncoming.HELI, 1, -70, 3000, 120, 1, 7); }
             case 4 -> { ContestHud.levelUp(300); ContestHud.addSlot(false, ContestSlot.EMPTY, 25); }
-            case 5 -> { group(ContestIncoming.BOMBER, 4, 170, 6000, 250, -2, 9); ContestHud.fillSlot(true, 0, ContestSlot.BOMBER); }
-            case 6 -> ContestHud.extend(300);
-            case 7 -> group(ContestIncoming.TRANSPORT, 1, -125, 2600, 100, 2, 8);
-            case 8 -> ContestHud.emptySlot(false, 0, 20);
-            case 9, 10 -> ContestHud.levelUp(300);
+            case 5 -> ContestHud.strike();
+            case 6 -> { group(ContestIncoming.BOMBER, 4, 170, 6000, 250, -2, 9); ContestHud.fillSlot(true, 0, ContestSlot.BOMBER); }
+            case 7 -> ContestHud.extend(300);
+            case 8 -> group(ContestIncoming.TRANSPORT, 1, -125, 2600, 100, 2, 8);
+            case 9 -> ContestHud.emptySlot(false, 0, 20);
+            case 10, 11 -> ContestHud.levelUp(300);
             default -> ContestHud.close();
         }
     }
