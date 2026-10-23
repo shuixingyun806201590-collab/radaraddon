@@ -41,14 +41,15 @@ check("if(ContestHud.active())return;" in src("CampaignFrontHud.java"), "strongh
 check("CampaignFrontHud.bottom = Math.max(CampaignFrontHud.bottom, bottom)" in hud, "kill notice stacks below the contest HUD")
 
 beats = {
-    "H1 banner: rules run out, decode, hold then flicker out": ["seg(t, 0, .3)", "BANNER_OUT", 'decode("ZONE CONTESTED"', "争夺开始 · 第 1 波"],
-    "H2 five bars, new one sweeps in red and flickers 3 times": ["i < 5", "(bt - .25) / .08", "HOS, 1f); c.stroke"],
+    "H1 banner: rules run out, decode, hold then flicker out": ["seg(t, 0, .3)", "BANNER_OUT", 'decode("ZONE CONTESTED"', "已摧毁据点武器 · 开始争夺此据点"],
+    "H2 局势烈度: five stars, the new one slams in red and flickers": ["i < 5", '"局势烈度"', "star(sx, by, R5 * (1 + .9", "(bt - .15) / .08"],
     "H2 rolling digits, amber +extension": ["rollFrom.charAt(i)", '"+" + clock(extendBy)', "et < 1.2 ? AMB"],
     "H2 red in the last 30 s, compact after 8 s": ["remain < LATE_S", "WAVE_COMPACT_AFTER"],
     "H3 roster: icon, ACTIVE / REARM / STANDBY, sweep-in, fold": ['"ACTIVE"', '"REARM "', '"STANDBY"', "ROSTER_FOLD_AFTER"],
     "H4 edge carets, colours per kind, lock brackets, chime": ["kx = ", "HOS : trn ? TRN : W", "lock < 1", "NOTE_BLOCK_BIT"],
     "heat: colour by level, edge pulses, heartbeat from level 4": ["levelCol(level)", "HEAT_PULSE", "level >= 4", "HEAT_STEADY_5"],
-    "heat: THREAT LEVEL slam, shake, klaxon": ['"THREAT LEVEL "', "1 + .7 * (1 - outCubic", "jolts on a level up", "NOTE_BLOCK_BASS"],
+    "heat: THREAT LEVEL slam with stars, shake, klaxon": ['"THREAT LEVEL "', "1 + .7 * (1 - outCubic", "star(tx, y + 25", "jolts on a level up", "NOTE_BLOCK_BASS"],
+    "frontline cut-in: band, dusk sky, three depths, camera push-in, jolt": ['"敌方前线部队开始行动"', "FRONT_SKY", "{.34, .7, 52", "{1.35, .66, 240", "1.12 - .12 * ease", "the near one passing"],
 }
 for name, needles in beats.items():
     check(all(n in hud for n in needles), name)

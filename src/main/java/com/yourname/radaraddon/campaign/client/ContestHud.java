@@ -22,7 +22,7 @@ import static com.yourname.radaraddon.campaign.client.ThreatIcons.seg;
  * codes and figures with small Chinese captions (like the threat alert codes); motion is decode, rolling digits, snapping
  * lock brackets and hard flicker, no bounce, no pills.
  * H1 mission-update banner: rules run out from "据点 #n", text decodes, amber sub-line types in, holds 3 s, flickers out;
- * H2 wave clock, top centre: mono time, "WAVE" + five bars + n/5; new level sweeps in amber and flickers 3 times, changed
+ * H2 wave clock, top centre: mono time, "局势烈度" + five stars + n/5 (user 10-23); a new star slams in red and flickers, changed
  *    digits roll, an extension turns the clock amber with a bracketed "+05:00"; red with a blinking colon in the last 30 s;
  *    shrinks after 8 s without change; replaces the stronghold panel;
  * H3 roster, top right: AIR / BMR groups, rows of outline icon + code + ACTIVE / REARM countdown with an amber progress
@@ -33,6 +33,8 @@ import static com.yourname.radaraddon.campaign.client.ThreatIcons.seg;
  *    a level up pulses the screen edges red twice, shakes the wave clock, sweeps the new bar in red, slams
  *    "THREAT LEVEL n / 威胁升级 · 第 n 波" down under the clock and sounds three low klaxon blasts; from level 4 a red
  *    heartbeat stays on the screen edges.
+ * Frontline cut-in "敌方前线部队开始行动" (user 10-23): a letterbox band opens, three side-view helicopters at three depths
+ *    fly past a dusk sky (far small and slow, near big and fast with streaks and a jolt) while the camera pushes in and pans.
  * Animation only for now: the contest server logic feeds it through the static calls below; /contesthud demo plays a script.
  * Every look-and-feel constant is in the block right below, for tuning.
  */
@@ -46,11 +48,19 @@ public final class ContestHud {
     /** Heat: edge glow depth (px), level-up pulse peak, steady heartbeat at level 4 / 5, callout top (px) and hold (s). */
     static final double HEAT_EDGE = 70, HEAT_PULSE = .4, HEAT_STEADY_4 = .06, HEAT_STEADY_5 = .1, CALLOUT_Y = 40, CALLOUT_HOLD = 2.1;
     static final int HEAT = 0xFF281E;
+    /** Frontline cut-in: band top, width, height (px) and length (s); sky colours top → horizon. */
+    static final double FRONT_Y = 60, FRONT_W = 380, FRONT_H = 58, FRONT_LEN = 4.6;
+    static final int[] FRONT_SKY = {0x14090A, 0x4A1A0E, 0x9A4416, 0xB8561A};
     private static final String[] CODES = {"FTR", "HEL", "BMR", "TRN"};
     private static final String[] NAMES = {"战斗机", "武装直升机", "轰炸机编队", "运输直升机"};
     private static final String GLYPHS = "#%&@$*0123456789ABCDEFX/<>";
     /** Tandem-rotor transport fuselage (48×30 icon units, nose up). */
     static final String TRANSPORT = "M21.6 4.2 C21.6 2.6 26.4 2.6 26.4 4.2 L26.4 25.8 C26.4 27.4 21.6 27.4 21.6 25.8 Z";
+    /** Side-view attack helicopter for the frontline cut-in, nose right, about 52 units long. */
+    static final String[] SIDE_HELI = {
+            "M-6 -2 C-6 -5 -2 -6.5 3 -6.5 L12 -6.5 C17 -6.5 21 -4.5 23 -1.5 C24 0.5 22.5 2 19 2.5 L-2 3 C-5 3 -6 1 -6 -2 Z",
+            "M-5 -3.2 L-24 -4.6 L-24 -2.8 L-5 0 Z", "M-23 -4.2 L-27 -10.5 L-24.6 -10.5 L-21.4 -4.4 Z",
+            "M2 0.5 L12 0.5 L12 2 L2 2 Z", "M4 2 L11 2 L11 3.6 L4 3.6 Z", "M5.4 -6.5 L6.6 -6.5 L6.6 -8.6 L5.4 -8.6 Z"};
     static final List<ContestSlot> AIR = new ArrayList<>(), BOMB = new ArrayList<>();
     static final List<ContestIncoming> INCOMING = new ArrayList<>();
     /** Pending notes: {due s, pitch, 0 transport chime / 1 level-up klaxon}. */
@@ -58,7 +68,7 @@ public final class ContestHud {
     private static boolean active;
     private static int level;
     private static int site;
-    private static double openAt = -99, closedAt = -99, levelAt = -99, waveEnd, extendAt = -99, extendBy, lastChange = -99, slotsChange = -99, bannerAt = -99, rollAt = -99;
+    private static double frontAt = -99, openAt = -99, closedAt = -99, levelAt = -99, waveEnd, extendAt = -99, extendBy, lastChange = -99, slotsChange = -99, bannerAt = -99, rollAt = -99;
     private static String rollFrom = "";
     private static final java.util.Random RNG = new java.util.Random();
 
@@ -85,6 +95,9 @@ public final class ContestHud {
 
     /** Remember the clock as shown, so the digits that change roll. */
     private static void roll(double now) { rollFrom = clock(waveEnd - now); rollAt = now; }
+
+    /** "敌方前线部队开始行动" cut-in. */
+    public static void frontline() { frontAt = now(); }
 
     public static void close() {
         if (!active) return;
@@ -160,7 +173,7 @@ public final class ContestHud {
 
     public static void clear() {
         active = false;
-        closedAt = bannerAt = -99;
+        closedAt = bannerAt = frontAt = -99;
         AIR.clear(); BOMB.clear(); INCOMING.clear(); CHIME.clear();
     }
 
@@ -183,7 +196,7 @@ public final class ContestHud {
     /** Overlay layer (campaign_contest), between the stronghold panel and the kill notice. */
     public static void render(GuiGraphics g, int w, int h) {
         double now = now();
-        if (!active && now - closedAt > .5 && INCOMING.isEmpty()) return;
+        if (!active && now - closedAt > .5 && INCOMING.isEmpty() && now - frontAt > FRONT_LEN) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.options.hideGui || mc.player == null) return;
         float minPx = (float) (1.0 / mc.getWindow().getGuiScale());
@@ -195,6 +208,7 @@ public final class ContestHud {
         incoming(g, font, mc, now, w, h, minPx);
         bottom = Math.max(bottom, callout(g, font, now, w, minPx));
         bottom = Math.max(bottom, banner(g, font, now, w, minPx));
+        bottom = Math.max(bottom, frontCut(g, font, now, w, minPx));
         if (bottom > 0) CampaignFrontHud.bottom = Math.max(CampaignFrontHud.bottom, bottom);   // the kill notice stacks below
     }
 
@@ -202,7 +216,7 @@ public final class ContestHud {
     private static int banner(GuiGraphics g, Font font, double now, int w, float minPx) {
         double t = now - bannerAt;
         if (t < 0 || t > BANNER_OUT + .35) return 0;
-        String title = "据点 #" + site, sub = "争夺开始 · 第 1 波 · 坚守据点";
+        String title = "据点 #" + site, sub = "已摧毁据点武器 · 开始争夺此据点";
         double cx = w / 2.0, y = BANNER_Y, out = seg(t, BANNER_OUT, BANNER_OUT + .3);
         float al = (float) (seg(t, 0, .06) * (1 - out) * flicker(t, BANNER_OUT, BANNER_OUT + .3));
         if (al <= .02f) return 0;
@@ -241,19 +255,24 @@ public final class ContestHud {
         g.pose().translate(cx, y, 0); g.pose().scale(sc, sc, 1); g.pose().translate(-cx, -y, 0);
         double remain = Math.max(0, waveEnd - now), et = now - extendAt, bt = now - levelAt;
         boolean late = remain < LATE_S;
-        double segW = 14, gap = 3, total = 5 * segW + 4 * gap, bx = cx - total / 2, by = y + 19;
+        double R5 = 4.6, gap = 11, total = 4 * gap, bx = cx - total / 2, by = y + 22;
         ThreatCanvas c = new ThreatCanvas(g.pose().last().pose(), minPx / Math.max(.1f, sc));
         c.begin();
         c.alpha = al;
-        band(c, cx - 80, cx + 80, y - 4, y + 29, .42f, false);
-        for (int i = 0; i < 5; i++) {
-            double sx = bx + i * (segW + gap);
-            double[] r = rect(sx, by, segW, 2.4);
+        band(c, cx - 80, cx + 80, y - 4, y + 32, .42f, false);
+        for (int i = 0; i < 5; i++) {   // 局势烈度: the new star slams in red and flickers
+            double sx = bx + i * gap;
             boolean fresh = i == level - 1 && level > 1 && bt < .75;
-            if (i >= level) c.stroke(r, true, .4, W2, .5f);
-            else if (fresh && bt < .25) { c.fill(rect(sx, by, segW * outCubic(bt / .25), 2.4), HOS, 1f); c.stroke(r, true, .4, W2, .5f); }   // sweeps in red
-            else if (fresh) { if (((int) Math.floor((bt - .25) / .08)) % 2 == 0) c.fill(r, HOS, 1f); else c.stroke(r, true, .4, W2, .5f); }   // flickers 3 times
-            else c.fill(r, levelCol(level), .9f);
+            if (i >= level) { double[] st = star(sx, by, R5); c.fill(st, W2, .06f); c.stroke(st, true, .45, W2, .55f); continue; }
+            if (fresh) {
+                double[] st = star(sx, by, R5 * (1 + .9 * (1 - outCubic(seg(bt, 0, .15)))));
+                if (bt < .15 || ((int) Math.floor((bt - .15) / .08)) % 2 == 0) { c.fill(st, HOS, 1f); c.stroke(st, true, .5, HOS, 1f); }
+                else { c.fill(st, W2, .06f); c.stroke(st, true, .45, W2, .55f); }
+                continue;
+            }
+            double[] st = star(sx, by, R5);
+            c.fill(st, levelCol(level), .95f);
+            c.stroke(st, true, .45, levelCol(level), 1f);
         }
         if (et < 1.8) {
             double ex = cx + width(font, "00:00", 13, 0) / 2 + 8 + 4 * outCubic(seg(et, 0, .3));
@@ -277,10 +296,10 @@ public final class ContestHud {
         }
         g.disableScissor();   // scissor is in screen space: only correct at full size, the roll is short and happens on a change (full size)
         if (et < 1.8) text(g, font, decode("+" + clock(extendBy), et, .3), cx + tw / 2 + 8 + 4 * outCubic(seg(et, 0, .3)), y + 3, 8, AMB, al * (float) (1 - seg(et, 1.2, 1.8)), 0, 0);
-        text(g, font, "WAVE", bx - 6, by - 2.2, 5.5, W2, al, 2, 1.2);
-        text(g, font, Math.max(1, level) + "/5", bx + total + 6, by - 2.6, 6.5, levelCol(level), al, 0, 0);
+        text(g, font, "局势烈度", bx - R5 - 6, by - 3.8, 6.5, W2, al, 2, 0);
+        text(g, font, Math.max(1, level) + "/5", bx + total + R5 + 6, by - 3.4, 6.5, levelCol(level), al, 0, 0);
         g.pose().popPose();
-        return (int) Math.ceil(y + 29 * sc);
+        return (int) Math.ceil(y + 32 * sc);
     }
 
     static int levelCol(int l) { return l >= 5 ? HOS : l >= 3 ? AMB : W; }
@@ -329,16 +348,95 @@ public final class ContestHud {
         }
         c.line(cx - bw / 2 - 10, y + 7, cx - bw / 2 - 10 - 90 * ext, y + 7, .7, HOS, 1f);
         c.line(cx + bw / 2 + 10, y + 7, cx + bw / 2 + 10 + 90 * ext, y + 7, .7, HOS, 1f);
-        for (int i = 0; i < level; i++) {   // one marker per level, the new one blinking
-            double tx = cx - (level - 1) * 5 + i * 10;
+        for (int i = 0; i < level; i++) {   // one star per level, the new one blinking
+            double tx = cx - (level - 1) * 5.5 + i * 11;
             boolean dim = i == level - 1 && bt < .6 && ((int) Math.floor(bt * 12)) % 2 == 1;
-            c.fill(new double[]{tx, y + 21, tx + 3.5, y + 27, tx - 3.5, y + 27}, HOS, dim ? .2f : .95f);
+            c.fill(star(tx, y + 25, 3.6), HOS, dim ? .2f : .95f);
         }
         c.end();
         text(g, font, big, cx, y + 1, 11, HOS, al, 1, 2.5);
-        text(g, font, "威胁升级 · 第 " + level + " 波", cx, y + 13.5, 7, W, al, 1, 0);
+        text(g, font, "局势烈度升级 · " + level + " 星", cx, y + 13.5, 7, W, al, 1, 0);
         g.pose().popPose();
         return (int) Math.ceil(y + 30);
+    }
+
+    /** Frontline cut-in; returns its bottom edge while shown. */
+    private static int frontCut(GuiGraphics g, Font font, double now, int w, float minPx) {
+        double t = now - frontAt, D = FRONT_LEN;
+        if (t < 0 || t > D) return 0;
+        double cx = w / 2.0, bw = FRONT_W, bh = FRONT_H, y = FRONT_Y;
+        double open = outCubic(seg(t, 0, .3)), close = ease(seg(t, D - .4, D)), h = bh * open * (1 - close), top = y + (bh - h) / 2;
+        if (h < .5) return 0;
+        float al = (float) flicker(t, D - .4, D);
+        g.enableScissor((int) Math.floor(cx - bw / 2), (int) Math.floor(top), (int) Math.ceil(cx + bw / 2), (int) Math.ceil(top + h));
+        ThreatCanvas c = new ThreatCanvas(g.pose().last().pose(), minPx);
+        c.begin();
+        int cols = 64, rows = 12;   // dusk sky, fading at both ends
+        for (int i = 0; i < cols; i++) {
+            double fa = Math.min(1, (1 - Math.abs((i + .5) / cols * 2 - 1)) * 2.2);
+            for (int r = 0; r < rows; r++) c.fill(rect(cx - bw / 2 + bw * i / cols, y + bh * r / rows, bw / cols, bh / rows), sky((r + .5) / rows), (float) (.9 * fa * al));
+        }
+        double z = 1.12 - .12 * ease(seg(t, 0, D)), pan = 26 - 52 * seg(t, 0, D);
+        double jolt = t > 1.5 && t < 2.1 ? (RNG.nextDouble() - .5) * 2.2 * (1 - (t - 1.5) / .6) : 0;   // the near one passing
+        c.push();
+        c.translate(cx, y + bh / 2 + jolt); c.scale(z); c.translate(-cx, -(y + bh / 2));   // camera: slow push-in
+        double[] ridge = new double[2 * 29];   // distant ridge, slowest layer
+        ridge[0] = cx - 260 + pan * .2; ridge[1] = y + bh;
+        for (int k = 0; k <= 26; k++) { ridge[2 + 2 * k] = cx - 260 + k * 20 + pan * .2; ridge[3 + 2 * k] = y + bh - 6 - 5 * Math.abs(Math.sin(k * 1.7)) - 3 * Math.sin(k * .6); }
+        ridge[56] = cx + 280 + pan * .2; ridge[57] = y + bh;
+        c.alpha = al;
+        c.fill(ridge, 0x12080A, .55f);
+        // far (small, hazy, slow) → near (big, dark, fast)
+        double[][] helis = {{.34, .7, 52, -150, .85, .4}, {.62, .5, 105, -250, .95, 1.3}, {1.35, .66, 240, -520, 1, 2.1}};
+        int[] cols3 = {0x2A120C, 0x140806, 0x050304};
+        for (int k = 0; k < 3; k++) {
+            double[] hz = helis[k];
+            double dep = hz[0], hx = cx + hz[3] + hz[2] * t + pan * dep, hy = y + bh * hz[1] + Math.sin(t * 1.6 + hz[5]) * 1.2 * dep;
+            c.push();
+            c.translate(hx, hy); c.rotate(-3.4); c.scale(dep);
+            sideHeli(c, now, cols3[k], (float) hz[4], hz[5]);
+            if (dep > 1) { c.fill(rect(-60, -4, 34, 1.2), cols3[k], .25f); c.fill(rect(-70, 0, 40, .8), cols3[k], .25f); }   // motion streaks
+            c.pop();
+        }
+        c.pop();
+        c.end();
+        text(g, font, decode("ENEMY FRONTLINE ADVANCING", t - .25, .45), cx, y + 12, 6, HOS, al, 1, 1.6);
+        text(g, font, decode("敌方前线部队开始行动", t - .35, .5), cx, y + 21, 14, W, al, 1, 0);
+        g.disableScissor();
+        float ea = al * (float) (open * (1 - close));
+        c.begin();
+        c.alpha = ea;
+        c.line(cx - bw / 2 + 30, top, cx + bw / 2 - 30, top, .5, W2, .5f);
+        c.line(cx - bw / 2 + 30, top + h, cx + bw / 2 - 30, top + h, .5, W2, .5f);
+        c.line(cx - 92, y + bh / 2 + 6, cx - 72, y + bh / 2 + 6, .8, HOS, 1f);
+        c.line(cx + 72, y + bh / 2 + 6, cx + 92, y + bh / 2 + 6, .8, HOS, 1f);
+        c.end();
+        return (int) Math.ceil(y + bh);
+    }
+
+    private static int sky(double v) {
+        double p = v * (FRONT_SKY.length - 1);
+        int i = Math.min(FRONT_SKY.length - 2, (int) p);
+        return mix(FRONT_SKY[i], FRONT_SKY[i + 1], p - i);
+    }
+
+    private static int mix(int a, int b, double k) {
+        int r = (int) (((a >> 16) & 255) + (((b >> 16) & 255) - ((a >> 16) & 255)) * k);
+        int g = (int) (((a >> 8) & 255) + (((b >> 8) & 255) - ((a >> 8) & 255)) * k);
+        int bl = (int) ((a & 255) + ((b & 255) - (a & 255)) * k);
+        return (r << 16) | (g << 8) | bl;
+    }
+
+    /** Side-view helicopter silhouette with a flickering main rotor blur. */
+    private static void sideHeli(ThreatCanvas c, double t, int col, float al, double phase) {
+        for (String d : SIDE_HELI) for (double[] part : ThreatPath.of(d).parts) c.fill(part, col, al);
+        c.line(0, 3, -1, 6, .9, col, al);
+        c.line(14, 2.5, 15, 6, .9, col, al);
+        c.line(-4, 6, 19, 6, .9, col, al);
+        double L = 25 * (.3 + .7 * Math.abs(Math.cos(t * 31 + phase)));
+        c.line(6 - 26, -8.9, 6 + 26, -8.9, .7, col, al * .25f);
+        c.line(6 - L, -8.9, 6 + L, -8.9, 1.1, col, al);
+        c.stroke(ThreatCanvas.circle(-25, -6.6, 4, 4), true, .5, col, al * .35f);
     }
 
     /** H3. */
@@ -496,6 +594,17 @@ public final class ContestHud {
     /** Hard on/off at 25 Hz between a and b, 1 elsewhere (no fades). */
     private static double flicker(double t, double a, double b) { return t > a && t < b && ((int) Math.floor(t * 25)) % 2 == 1 ? .15 : 1; }
     private static double[] rect(double x, double y, double w, double h) { return new double[]{x, y, x + w, y, x + w, y + h, x, y + h}; }
+
+    /** Five-pointed star, point up. */
+    static double[] star(double cx, double cy, double r) {
+        double[] p = new double[20];
+        for (int i = 0; i < 10; i++) {
+            double rr = i % 2 == 1 ? r * .42 : r, a = -Math.PI / 2 + i * Math.PI / 5;
+            p[2 * i] = cx + Math.cos(a) * rr;
+            p[2 * i + 1] = cy + Math.sin(a) * rr;
+        }
+        return p;
+    }
 
     /** Decrypt: characters settle left to right over dur seconds; the rest are random glyphs each frame. */
     private static String decode(String s, double t, double dur) {
