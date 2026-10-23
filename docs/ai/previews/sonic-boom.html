@@ -1,0 +1,380 @@
+<title>音爆激波锥</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&family=JetBrains+Mono:wght@400;600&family=Noto+Sans+SC:wght@400;600&display=swap">
+<style>
+/* Layout: a flight-test range console. 3D range on the left, instrument column on the right; stacks on phones. */
+:root {
+  --bg: #0d1216;        /* night range */
+  --panel: #151c22;
+  --line: #26313a;
+  --ink: #dce4ea;
+  --muted: #8b9aa6;
+  --shock: #f2a33a;     /* shock / boom */
+  --wave: #5cc3d4;      /* sound wavefronts */
+  --alert: #ff6a55;
+  --ok: #7fd48b;
+  --font-display: "Barlow Condensed", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-body: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 14px; line-height: 1.55;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 16px;
+  box-sizing: border-box;
+}
+*, *::before, *::after { box-sizing: border-box; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-bottom: 12px; }
+h1 { font-family: var(--font-display); font-weight: 700; font-size: 30px; letter-spacing: .02em; margin: 0; text-wrap: balance; }
+header p { margin: 0; color: var(--muted); max-width: 68ch; }
+.app { display: flex; gap: 14px; align-items: stretch; min-height: 560px; }
+.stage { position: relative; flex: 1 1 auto; min-width: 0; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: #0a0e11; }
+#view { display: block; width: 100%; height: 100%; min-height: 520px; }
+.hud { position: absolute; left: 10px; top: 10px; font-family: var(--font-mono); font-size: 12px; line-height: 1.5; background: rgba(13,18,22,.72); border: 1px solid var(--line); border-radius: 4px; padding: 6px 9px; pointer-events: none; }
+.hud b { color: var(--shock); font-weight: 600; }
+.legend { position: absolute; right: 10px; bottom: 10px; display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 12px; color: var(--muted); background: rgba(13,18,22,.72); border: 1px solid var(--line); border-radius: 4px; padding: 6px 9px; max-width: calc(100% - 20px); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+aside { flex: 0 0 330px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px; }
+.card h2 { font-family: var(--font-display); font-weight: 500; font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+.row { display: grid; grid-template-columns: 74px 1fr 64px; align-items: center; gap: 8px; margin: 6px 0; }
+.row label { color: var(--muted); }
+.row output { font-family: var(--font-mono); text-align: right; font-variant-numeric: tabular-nums; }
+input[type=range] { width: 100%; accent-color: var(--shock); }
+.seg { display: flex; flex-wrap: wrap; gap: 6px; }
+button { font: inherit; color: var(--ink); background: #1d262e; border: 1px solid var(--line); border-radius: 4px; padding: 6px 10px; cursor: pointer; }
+button:hover { border-color: var(--muted); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--wave); outline-offset: 2px; }
+button[aria-pressed="true"] { border-color: var(--shock); color: var(--shock); }
+.log { font-family: var(--font-mono); font-size: 12px; max-height: 210px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+.log div { border-left: 3px solid var(--line); padding: 2px 0 2px 8px; }
+.log .new { border-color: var(--shock); }
+.log .old { border-color: var(--alert); }
+.log .none { color: var(--muted); }
+.note { color: var(--muted); font-size: 12.5px; margin: 6px 0 0; }
+@media (max-width: 860px) {
+  .app { flex-direction: column; }
+  aside { flex: none; }
+  #view { min-height: 58vh; }
+}
+@media (prefers-reduced-motion: reduce) { .log div { transition: none; } }
+</style>
+
+<header>
+  <h1>音爆激波锥</h1>
+  <p>超音速飞行器身后拖着一个激波锥（马赫锥，半角 μ = arcsin(1/M)）。地面上的人在锥面扫过自己的那一刻听到一次"砰-砰"。下面三个观察点用的判定和模组里的 <code>SonicBoomTrack</code> 是同一套算法。</p>
+</header>
+
+<div class="app">
+  <div class="stage">
+    <canvas id="view" aria-label="三维演示：飞行器、声波波前、马赫锥与观察点"></canvas>
+    <div class="hud" id="hud"></div>
+    <div class="legend">
+      <span><i style="background:var(--shock)"></i>马赫锥</span>
+      <span><i style="background:var(--wave)"></i>声波波前（每 0.5 s 发一圈）</span>
+      <span><i style="background:#e8eef2"></i>跨音速蒸汽锥</span>
+      <span><i style="background:var(--ok)"></i>观察点</span>
+    </div>
+  </div>
+
+  <aside>
+    <div class="card">
+      <h2>场景</h2>
+      <div class="seg" role="group" aria-label="场景">
+        <button id="sc-pass" aria-pressed="true">平飞通过</button>
+        <button id="sc-accel" aria-pressed="false">远离时破音障</button>
+        <button id="sc-loop" aria-pressed="false">往返三次</button>
+      </div>
+      <div class="row"><label for="mach">马赫数</label><input id="mach" type="range" min="0.8" max="2.5" step="0.05" value="1.5"><output id="mach-o">1.50</output></div>
+      <div class="row"><label for="alt">高度</label><input id="alt" type="range" min="100" max="3000" step="50" value="600"><output id="alt-o">600 m</output></div>
+      <div class="row"><label for="rate">播放速度</label><input id="rate" type="range" min="0.25" max="3" step="0.25" value="1"><output id="rate-o">1×</output></div>
+      <div class="seg">
+        <button id="replay">重新飞一遍</button>
+        <button id="pause" aria-pressed="false">暂停</button>
+        <button id="sound" aria-pressed="false">开声音</button>
+      </div>
+      <p class="note">"远离时破音障"固定从 0.8 马赫加速到 1.3 马赫，马赫数滑块不起作用。</p>
+    </div>
+
+    <div class="card">
+      <h2>谁在什么时候听到</h2>
+      <div class="log" id="log" aria-live="polite"></div>
+      <p class="note">橙色：新模型（激波锥扫过时响）。红色：旧模型（速度刚越过 340 m/s 时，720 格内的人在"距离÷声速"后听到）。</p>
+    </div>
+  </aside>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(() => {
+  const C = 340;                 // speed of sound, m/s (1 block = 1 m)
+  const DT = 0.05;               // 20 Hz, like the client tick
+  const SCALE = 0.01;            // scene units per metre
+  const OBS = [
+    { name: "A 航线正下方", x: 0, z: 0 },
+    { name: "B 侧面 1.5 km", x: 0, z: 1500 },
+    { name: "C 起点后方", x: -5600, z: 0 },
+  ];
+
+  // ---- the mod's SonicBoomTrack, ported (CAP 400, WINDOW 3, SAME_SHOCK 1.5 s, LATE 0.25 s) ----
+  class Track {
+    constructor(length) { this.s = []; this.length = length; this.last = new Map(); }
+    add(t, x, y, z) {
+      const p = this.s[this.s.length - 1];
+      let v = 0;
+      if (p) { const d = Math.hypot(x - p.x, y - p.y, z - p.z); v = d / (t - p.t); if (this.s.length === 1) p.v = v; }
+      this.s.push({ t, x, y, z, v });
+      if (this.s.length > 400) this.s.shift();
+    }
+    boom(key, px, py, pz, from, to) {
+      const s = this.s, n = s.length, W = 3;
+      if (n < 2 * W + 1) return null;
+      const a = s.map(q => q.t + Math.hypot(px - q.x, py - q.y, pz - q.z) / C);
+      const lastEmit = this.last.has(key) ? this.last.get(key) : -Infinity;
+      for (let k = W; k < n - W; k++) {
+        if (s[k].v <= C || a[k] <= from - 0.25 || a[k] > to || s[k].t <= lastEmit + 1.5) continue;
+        let ok = true;
+        for (let j = k - W; j <= k + W && ok; j++) if (j !== k && (a[j] < a[k] || s[j].v <= C)) ok = false;
+        if (!ok) continue;
+        this.last.set(key, s[k].t);
+        const dist = Math.hypot(px - s[k].x, py - s[k].y, pz - s[k].z);
+        return { emit: s[k].t, arrive: a[k], mach: s[k].v / C, dist, x: s[k].x };
+      }
+      return null;
+    }
+  }
+  const loudness = (m, L, r) => m <= 1 ? 0 :
+    Math.pow(m * m - 1, .125) * Math.pow(L, .75) * Math.pow(Math.max(5, r), -.75) /
+    (Math.pow(1.4 * 1.4 - 1, .125) * Math.pow(15, .75) * Math.pow(100, -.75));
+  const vapour = (m, hum, h) => Math.max(0, Math.min(1, (1 - Math.abs(m - .99) / .06) * hum * Math.exp(-Math.max(0, h) / 2000)));
+
+  // ---- scenarios: position at time t (m), with x along the track ----
+  const ui = id => document.getElementById(id);
+  let scene = "pass";
+  function path(t) {
+    const h = +ui("alt").value, M = +ui("mach").value, v = M * C;
+    if (scene === "pass") return { x: -6000 + v * t, y: h, z: 0, vx: v, vy: 0, end: 12000 / v };
+    if (scene === "accel") {
+      const v0 = 0.8 * C, a = 22, v1 = 1.3 * C, tA = (v1 - v0) / a;
+      const x = t < tA ? -5000 + v0 * t + .5 * a * t * t : -5000 + v0 * tA + .5 * a * tA * tA + v1 * (t - tA);
+      return { x, y: h, z: 0, vx: t < tA ? v0 + a * t : v1, vy: 0, end: tA + 14 };
+    }
+    const leg = 12000 / v, k = Math.floor(t / leg), u = t - k * leg, east = k % 2 === 0;
+    return { x: east ? -6000 + v * u : 6000 - v * u, y: h, z: 0, vx: east ? v : -v, vy: 0, end: 3 * leg };
+  }
+
+  // ---- three.js range ----
+  const canvas = ui("view");
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  const world = new THREE.Scene();
+  world.background = new THREE.Color(0x0a0e11);
+  world.fog = new THREE.Fog(0x0a0e11, 90, 220);
+  const cam = new THREE.PerspectiveCamera(48, 1, 0.1, 1000);
+  cam.position.set(-40, 42, 95);
+  const controls = new THREE.OrbitControls(cam, canvas);
+  controls.target.set(0, 4, 0);
+  controls.enableDamping = true;
+  world.add(new THREE.HemisphereLight(0x9fb6c8, 0x0a0e11, 0.9));
+  const sun = new THREE.DirectionalLight(0xffffff, 0.6); sun.position.set(30, 60, 20); world.add(sun);
+
+  const grid = new THREE.GridHelper(160, 32, 0x2e3b45, 0x1a232a); world.add(grid);  // 5 km cells of 500 m
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), new THREE.MeshBasicMaterial({ color: 0x0f161b, transparent: true, opacity: .85 }));
+  ground.rotation.x = -Math.PI / 2; ground.position.y = -0.02; world.add(ground);
+
+  // aircraft: a slim delta
+  const jet = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.ConeGeometry(0.35, 2.4, 10), new THREE.MeshStandardMaterial({ color: 0xc9d3da, metalness: .3, roughness: .5 }));
+  body.rotation.z = -Math.PI / 2; jet.add(body);
+  const wing = new THREE.Mesh(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0.2, 0, 0), new THREE.Vector3(-1.1, 0, 1.3), new THREE.Vector3(-1.1, 0, -1.3)]), new THREE.MeshStandardMaterial({ color: 0x9fadb7, side: THREE.DoubleSide }));
+  wing.geometry.computeVertexNormals(); jet.add(wing);
+  world.add(jet);
+
+  // Mach cone: apex at the nose, opening backwards
+  const coneMat = new THREE.MeshBasicMaterial({ color: 0xf2a33a, transparent: true, opacity: .16, side: THREE.DoubleSide, depthWrite: false });
+  const coneLen = 70;
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(1, coneLen, 48, 1, true), coneMat);
+  const coneEdge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.ConeGeometry(1, coneLen, 24, 1, true)), new THREE.LineBasicMaterial({ color: 0xf2a33a, transparent: true, opacity: .35 }));
+  const coneG = new THREE.Group(); coneG.add(cone); coneG.add(coneEdge); world.add(coneG);
+
+  // boom carpet front on the ground (where the cone meets it)
+  const carpetGeo = new THREE.BufferGeometry(); const carpetN = 81;
+  carpetGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(carpetN * 3), 3));
+  const carpet = new THREE.Line(carpetGeo, new THREE.LineBasicMaterial({ color: 0xf2a33a })); world.add(carpet);
+
+  // wavefronts (circles in the vertical plane of the track) + track line
+  const waves = [];
+  const waveMat = new THREE.LineBasicMaterial({ color: 0x5cc3d4, transparent: true, opacity: .45 });
+  const circle = (() => { const pts = []; for (let i = 0; i <= 64; i++) { const a = i / 64 * Math.PI * 2; pts.push(new THREE.Vector3(Math.cos(a), Math.sin(a), 0)); } return new THREE.BufferGeometry().setFromPoints(pts); })();
+  const trail = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x8b9aa6, transparent: true, opacity: .5 })); world.add(trail);
+
+  // vapour puffs
+  const vapourMat = new THREE.MeshBasicMaterial({ color: 0xe8eef2, transparent: true, opacity: .5, depthWrite: false });
+  const puffs = [];
+
+  // observers
+  const obsMeshes = OBS.map(o => {
+    const g = new THREE.Group();
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 1.6, 10), new THREE.MeshStandardMaterial({ color: 0x7fd48b }));
+    post.position.y = 0.8; g.add(post);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.6, 0.9, 40), new THREE.MeshBasicMaterial({ color: 0xff6a55, transparent: true, opacity: 0, side: THREE.DoubleSide }));
+    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; g.add(ring);
+    g.position.set(o.x * SCALE, 0, o.z * SCALE); world.add(g);
+    const label = document.createElement("div"); return { g, ring, flash: 0 };
+  });
+
+  // ---- simulation ----
+  let t = 0, track, wall = 0, paused = false, ended = false, oldArmed = true, lastSpeed = null;
+  const logEl = ui("log");
+  function log(cls, text) {
+    const d = document.createElement("div"); d.className = cls; d.textContent = text; logEl.prepend(d);
+    while (logEl.children.length > 40) logEl.lastChild.remove();
+  }
+  function reset() {
+    t = 0; wall = 0; ended = false; oldArmed = true; lastSpeed = null; track = new Track(15);
+    waves.splice(0).forEach(w => world.remove(w.line));
+    puffs.splice(0).forEach(p => world.remove(p.m));
+    logEl.textContent = "";
+    log("none", scene === "pass" ? "平飞通过：每个观察点应当各听到一次，且在飞机经过之后。" :
+      scene === "accel" ? "远离时破音障：飞机背对 A、C 加速过音速。新模型谁都听不到；旧模型 720 格内的 C 会听到一声。" :
+      "往返三次：恒定超音速来回飞过。新模型每次经过都响；旧模型一声都没有。");
+  }
+
+  // audio: a synthesized N-wave double crack
+  let audio = null;
+  function crack(vol, gapS) {
+    if (!audio) return;
+    [0, gapS].forEach((off, i) => {
+      const len = Math.floor(audio.sampleRate * 0.25), buf = audio.createBuffer(1, len, audio.sampleRate), d = buf.getChannelData(0);
+      for (let k = 0; k < len; k++) d[k] = (Math.random() * 2 - 1) * Math.exp(-k / (audio.sampleRate * 0.035));
+      const src = audio.createBufferSource(); src.buffer = buf;
+      const lp = audio.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 900;
+      const g = audio.createGain(); g.gain.value = Math.min(1, vol) * (i ? .8 : 1);
+      src.connect(lp).connect(g).connect(audio.destination); src.start(audio.currentTime + off);
+    });
+  }
+
+  function step() {
+    const p = path(t);
+    if (t > p.end) { if (!ended) { ended = true; log("none", "—— 飞完一遍 ——"); } return; }
+    track.add(t, p.x, p.y, p.z);
+    if (Math.round(t / DT) % 10 === 0) { // a wavefront every 0.5 s
+      const line = new THREE.Line(circle, waveMat); line.position.set(p.x * SCALE, p.y * SCALE, 0); line.scale.setScalar(0.001);
+      world.add(line); waves.push({ line, t0: t });
+      if (waves.length > 60) world.remove(waves.shift().line);
+    }
+    OBS.forEach((o, i) => {
+      const b = track.boom(i, o.x, 0, o.z, t - DT, t);
+      if (b) {
+        const loud = loudness(b.mach, 15, b.dist);
+        const past = (p.x - o.x) * Math.sign(p.vx || 1);
+        log("new", `${o.name}  t=${t.toFixed(1)}s  M${b.mach.toFixed(2)}  距发声点 ${(b.dist / 1000).toFixed(2)} km  延迟 ${(b.arrive - b.emit).toFixed(1)}s  此时飞机已过 ${Math.round(past)} m  响度 ${loud.toFixed(2)}`);
+        obsMeshes[i].flash = 1;
+        crack(loud * 0.6, Math.max(0.1, Math.min(0.3, 15 / 8 * DT)));
+      }
+    });
+    // old rule: boom when speed crosses 340 m/s upward; listeners within 720 m hear it after distance/c
+    const spd = Math.abs(p.vx);
+    if (lastSpeed !== null && oldArmed && lastSpeed < C && spd >= C) {
+      oldArmed = false;
+      OBS.forEach(o => {
+        const d = Math.hypot(p.x - o.x, p.y, p.z - o.z);
+        log("old", d <= 720 ? `旧模型：${o.name} 在 ${(t + d / C).toFixed(1)}s 听到（此刻激波锥并没有扫过它）` : `旧模型：${o.name} 在 720 格外，听不到`);
+      });
+    }
+    lastSpeed = spd;
+  }
+
+  function draw() {
+    const p = path(Math.min(t, path(0).end));
+    jet.position.set(p.x * SCALE, p.y * SCALE, 0);
+    jet.rotation.y = p.vx >= 0 ? 0 : Math.PI;
+    const M = Math.abs(p.vx) / C;
+    // cone
+    coneG.visible = M > 1.0001;
+    carpet.visible = coneG.visible;
+    if (coneG.visible) {
+      const mu = Math.asin(1 / M), r = Math.tan(mu) * coneLen;
+      coneG.scale.set(r, 1, r);
+      coneG.position.copy(jet.position);
+      // cone geometry points +Y with apex at +len/2: rotate so the apex sits on the nose and it opens backwards
+      coneG.rotation.set(0, 0, p.vx >= 0 ? Math.PI / 2 : -Math.PI / 2);
+      coneG.translateY(-coneLen / 2);
+      // ground front: x = xa -/+ sqrt(z^2 + h^2) * sqrt(M^2 - 1)
+      const pos = carpetGeo.attributes.position, k = Math.sqrt(M * M - 1), dir = Math.sign(p.vx);
+      for (let i = 0; i < carpetN; i++) {
+        const z = (i / (carpetN - 1) - .5) * 8000, x = p.x - dir * Math.hypot(z, p.y) * k;
+        pos.setXYZ(i, x * SCALE, 0.05, z * SCALE);
+      }
+      pos.needsUpdate = true;
+    }
+    // wavefronts grow at c
+    waves.forEach(w => { const r = Math.max(0.001, (t - w.t0) * C * SCALE); w.line.scale.setScalar(r); w.line.material.opacity = Math.max(0.08, .45 - (t - w.t0) * .02); });
+    // vapour cone near Mach 1
+    const s = vapour(M, 0.8, p.y);
+    if (s > 0.05 && !ended) {
+      for (let i = 0; i < Math.round(10 * s); i++) {
+        const m = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), vapourMat.clone());
+        const ang = Math.random() * Math.PI * 2, rr = 0.6 + Math.random() * 0.5, back = -0.4 - Math.random() * 0.8;
+        m.position.set(jet.position.x + back * Math.sign(p.vx || 1), jet.position.y + Math.sin(ang) * rr, Math.cos(ang) * rr);
+        world.add(m); puffs.push({ m, life: 1 });
+      }
+    }
+    for (let i = puffs.length - 1; i >= 0; i--) {
+      const q = puffs[i]; q.life -= 0.06; q.m.material.opacity = Math.max(0, q.life * 0.5); q.m.scale.setScalar(1 + (1 - q.life) * 1.5);
+      if (q.life <= 0) { world.remove(q.m); q.m.geometry.dispose(); puffs.splice(i, 1); }
+    }
+    // trail
+    const pts = track.s.filter((_, i) => i % 4 === 0).map(q => new THREE.Vector3(q.x * SCALE, q.y * SCALE, 0));
+    trail.geometry.dispose(); trail.geometry = new THREE.BufferGeometry().setFromPoints(pts);
+    // observer flashes
+    obsMeshes.forEach(o => { o.flash = Math.max(0, o.flash - 0.02); o.ring.material.opacity = o.flash; o.ring.scale.setScalar(1 + (1 - o.flash) * 6); });
+    ui("hud").innerHTML = `t <b>${Math.min(t, p.end).toFixed(1)}</b> s · 马赫 <b>${M.toFixed(2)}</b> · ${Math.round(Math.abs(p.vx))} m/s<br>` +
+      (M > 1 ? `马赫锥半角 μ = <b>${(Math.asin(1 / M) * 180 / Math.PI).toFixed(1)}°</b>` : `亚音速：没有激波锥`) +
+      (s > 0.05 ? ` · 蒸汽锥 <b>${Math.round(s * 100)}%</b>` : "");
+  }
+
+  function resize() {
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (canvas.width !== Math.floor(w * renderer.getPixelRatio()) || canvas.height !== Math.floor(h * renderer.getPixelRatio())) {
+      renderer.setSize(w, h, false); cam.aspect = w / Math.max(1, h); cam.updateProjectionMatrix();
+    }
+  }
+
+  let prev = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.1, (now - prev) / 1000); prev = now;
+    if (!paused) {
+      wall += dt * +ui("rate").value;
+      while (t + DT <= wall) { t += DT; step(); }
+    }
+    resize(); draw(); controls.update(); renderer.render(world, cam);
+    requestAnimationFrame(frame);
+  }
+
+  // ---- controls ----
+  const out = () => {
+    ui("mach-o").textContent = (+ui("mach").value).toFixed(2);
+    ui("alt-o").textContent = ui("alt").value + " m";
+    ui("rate-o").textContent = ui("rate").value + "×";
+  };
+  ["mach", "alt"].forEach(id => ui(id).addEventListener("input", () => { out(); reset(); }));
+  ui("rate").addEventListener("input", out);
+  ui("replay").addEventListener("click", reset);
+  ui("pause").addEventListener("click", e => { paused = !paused; e.currentTarget.setAttribute("aria-pressed", paused); e.currentTarget.textContent = paused ? "继续" : "暂停"; });
+  ui("sound").addEventListener("click", e => {
+    if (!audio) { try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (_) { audio = null; } }
+    else { audio.close(); audio = null; }
+    e.currentTarget.setAttribute("aria-pressed", !!audio); e.currentTarget.textContent = audio ? "关声音" : "开声音";
+  });
+  [["sc-pass", "pass"], ["sc-accel", "accel"], ["sc-loop", "loop"]].forEach(([id, name]) => ui(id).addEventListener("click", () => {
+    scene = name; ["sc-pass", "sc-accel", "sc-loop"].forEach(b => ui(b).setAttribute("aria-pressed", b === id)); reset();
+  }));
+  out(); reset(); requestAnimationFrame(frame);
+})();
+</script>

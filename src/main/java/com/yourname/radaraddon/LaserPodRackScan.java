@@ -153,6 +153,7 @@ public final class LaserPodRackScan {
     public static final byte KIND_KH38MT = 46;
     /** Vikhr laser ATGM in the APU-6 six-tube adapter (fleet launcher, 10-21). */
     public static final byte KIND_VIKHR = 47;
+    public static final byte KIND_S25O = 48;
     /** 旧名：反步兵。现为毒气。 */
     public static final byte KIND_AIRMINE_AP = KIND_AIRMINE_GAS;
     /** 旧名：反坦克。现为高爆。 */
@@ -233,6 +234,7 @@ public final class LaserPodRackScan {
                 case 44 -> "block.radaraddon.littilebombrack";
                 case 45 -> "block.radaraddon.gasbombrack";
                 case KIND_VIKHR -> "block.radaraddon.vikhr_apu6";
+                case KIND_S25O -> "block.radaraddon.o25_launcher";
                 default -> "block.radaraddon.rack";
             };
         }
@@ -288,6 +290,7 @@ public final class LaserPodRackScan {
             case 45 -> "毒气炸弹";
             case KIND_KH38MT -> "Kh-38MT 红外 AGM";
             case KIND_VIKHR -> "旋风 激光反坦克导弹";
+            case KIND_S25O -> "S-25-O 重型火箭弹";
             default -> "激光制导导弹";
         };
     }
@@ -348,7 +351,7 @@ public final class LaserPodRackScan {
 
     /** 面包火箭巢：无制导，机载雷达/FCR/激光吊舱可无锁定直射。 */
     public static boolean isRocketKind(byte kind) {
-        return RocketpodOps.isRocketKind(kind)
+        return kind == KIND_S25O || RocketpodOps.isRocketKind(kind)
                 || kind == KIND_FAR_ROCKET_HE
                 || kind == KIND_FAR_ROCKET_FIRE
                 || kind == KIND_FAR_ROCKET_CLUSTER

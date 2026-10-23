@@ -101,6 +101,7 @@ public final class BreadDecoBlocks {
     }
 
     private static void boot() {
+        h("supply_pallet", SoundType.WOOD, 2F, 3F, 0, false, 1, SupplyPalletShape.SOUTH, SupplyPalletShape.NORTH, SupplyPalletShape.EAST, SupplyPalletShape.WEST);
         h("frontlightlvse", SoundType.METAL, 1F, 6F, 15, false, 0, new double[]{2, 0, -6.15, 14, 8, 2}, new double[]{2, 0, 14, 14, 8, 22.15}, new double[]{-6.15, 0, 2, 2, 8, 14}, new double[]{14, 0, 2, 22.15, 8, 14});
         h("frontlightrightlvse", SoundType.METAL, 1F, 6F, 15, false, 0, new double[]{2, 0, -6.15, 14, 8, 2}, new double[]{2, 0, 14, 14, 8, 22.15}, new double[]{-6.15, 0, 2, 2, 8, 14}, new double[]{14, 0, 2, 22.15, 8, 14});
         h("frontlightrightshase", SoundType.METAL, 1F, 6F, 15, false, 0, new double[]{2, 0, -6.15, 14, 8, 2}, new double[]{2, 0, 14, 14, 8, 22.15}, new double[]{-6.15, 0, 2, 2, 8, 14}, new double[]{14, 0, 2, 22.15, 8, 14});

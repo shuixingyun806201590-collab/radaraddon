@@ -82,7 +82,9 @@ public class ClusterbombtansheEntity extends AbstractArrow implements ItemSuppli
 
 	@Override
 	public void tick() {
+		com.yourname.radaraddon.munition.BombAero.before(this);
 		super.tick();
+		com.yourname.radaraddon.munition.BombAero.after(this, this.inGround);
 		com.yourname.radaraddon.bread.BombFallAudio.tick(this);
 		ClusterSubOps.tickAirburst(this.level(), this.getX(), this.getY(), this.getZ(), this);
 		if (this.inGround) {

@@ -1,17 +1,9 @@
 package com.yourname.radaraddon.client;
 
-/** 音爆：跟船喷烟 + 延迟听音。顶层类，禁止挂到 EventBus。 */
+/** A second crack of an N-wave waiting to play (SonicBoomClient). Top-level class, not on the event bus. */
 public final class SonicBoomFx {
-
-	public long shipId;
-	public int smokeLeft;
-	public int puffPhase;
-	public double halfLen;
-	public double hullR;
-	public double puffScale;
-	public boolean riding;
-	public int soundDelay;
+	public long dueTick;
+	public double x, y, z;
 	public byte band;
-	public boolean soundDone;
-	public double boomX, boomY, boomZ;
+	public float volume, pitch;
 }

@@ -26,13 +26,18 @@ public final class SonicBoomCommands {
 							return 1;
 						})
 						.then(Commands.literal("reset").executes(ctx -> {
-							SonicBoomClient.setTriggerMps(SonicBoomClient.DEFAULT_TRIGGER_MPS);
+							SonicBoomClient.setSoundMps(SonicBoomClient.DEFAULT_SOUND_MPS);
+							ctx.getSource().sendSuccess(SonicBoomCommands::status, false);
+							return 1;
+						}))
+						.then(Commands.literal("debug").executes(ctx -> {
+							SonicBoomClient.toggleDebug();
 							ctx.getSource().sendSuccess(SonicBoomCommands::status, false);
 							return 1;
 						}))
 						.then(Commands.argument("mps", DoubleArgumentType.doubleArg(1.0, 2000.0)).executes(ctx -> {
 							double mps = DoubleArgumentType.getDouble(ctx, "mps");
-							SonicBoomClient.setTriggerMps(mps);
+							SonicBoomClient.setSoundMps(mps);
 							ctx.getSource().sendSuccess(SonicBoomCommands::status, false);
 							return 1;
 						}))
@@ -41,8 +46,7 @@ public final class SonicBoomCommands {
 
 	private static Component status() {
 		return Component.literal(String.format(
-				"音爆触发 %.1f m/s（须先低于 %.1f m/s 稳住约 5 秒）",
-				SonicBoomClient.triggerMps(),
-				SonicBoomClient.resetMps()));
+				"声速 %.1f m/s：超过它的飞行器/弹，激波锥扫过你时响一次（双响）；0.93–1.05 马赫挂蒸汽锥。诊断 %s（/sonicboom debug）",
+				SonicBoomClient.soundMps(), SonicBoomClient.debug ? "开" : "关"));
 	}
 }

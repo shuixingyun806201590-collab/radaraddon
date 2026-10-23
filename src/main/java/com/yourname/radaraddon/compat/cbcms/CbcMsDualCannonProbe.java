@@ -222,7 +222,7 @@ public final class CbcMsDualCannonProbe {
     }
 
     @Nullable
-    private static CbcMsDualProps propsOf(DualCannonProjectileBlock<?> pb) {
+    static CbcMsDualProps propsOf(DualCannonProjectileBlock<?> pb) {
         try {
             EntityType<?> type = pb.getAssociatedEntityType();
             if (type == null) return null;

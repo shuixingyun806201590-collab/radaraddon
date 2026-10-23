@@ -71,8 +71,8 @@ for fn in ("isAgmKind", "isOpticalSeekerKind", "isLaserSeekerKind"):
 check('case 47 -> "VKHR";' in rd("network/AirbornePylonSnap.java"), "HUD tag")
 check("FleetRound.VIKHR).get();" in rd("client/hmd/StoresVisuals.java"), "HUD store icon")
 check("33, 47 -> PG_STRIKE" in rd("guidance/SeekerArchetype.java"), "seeker archetype")
-check('PROTOCOL_VERSION = "363"' in rd("network/RadarAddonNetwork.java"), "main protocol bumped (new kind byte)")
-check('VERSION="7"' in rd("eo/net/EoNetwork.java") and 'VERSION="14"' in rd("fleet/FleetNetwork.java"), "EO + fleet protocols bumped")
+check('PROTOCOL_VERSION = "364"' in rd("network/RadarAddonNetwork.java"), "main protocol bumped (new kind byte)")
+check('VERSION="8"' in rd("eo/net/EoNetwork.java") and 'VERSION="15"' in rd("fleet/FleetNetwork.java"), "EO + fleet protocols bumped")
 
 # 4. rendering
 check("if(r.meshModel()){SamModels.raw(r.id,-1,null,p,b,light,overlay);return;}" in models, "flight: mesh drawn centred in the flight frame")

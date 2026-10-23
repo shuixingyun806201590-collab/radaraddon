@@ -16,7 +16,6 @@ public final class KineticPropagatorGuard {
 	private static final int MAX_DEPTH = 768;
 
 	private static final ThreadLocal<ArrayDeque<Object>> WALK = ThreadLocal.withInitial(ArrayDeque::new);
-	private static final ThreadLocal<ArrayDeque<Boolean>> PUSHED = ThreadLocal.withInitial(ArrayDeque::new);
 
 	private KineticPropagatorGuard() {}
 
@@ -24,47 +23,46 @@ public final class KineticPropagatorGuard {
 		return ShipYardCaptureGuard.isActive();
 	}
 
-	/** @return false 时 mixin 应取消本次 {@code propagateNewSource} */
+	/**
+	 * @return false 时 mixin 应取消本次 {@code propagateNewSource}。
+	 * 取消的那次只在 HEAD 返回，RETURN 注入不会跑、{@link #exitNewSource} 不会来，所以取消时栈里什么都不记。
+	 * 上一版取消时也压一个"没压"标记：这个标记永远没人弹，之后同一 tick 里每次退出都错位一格，
+	 * 已退出的块留在栈里，Create 合法的"同一块再进"被当成环拦掉，那段传动停在旧转速（用户 10-23 复查）。
+	 */
 	public static boolean enterNewSource(Object be) {
 		if (ShipYardCaptureGuard.isActive() || be == null) {
-			PUSHED.get().addLast(Boolean.FALSE);
 			return false;
 		}
 		ArrayDeque<Object> walk = WALK.get();
 		if (walk.size() >= MAX_DEPTH) {
-			PUSHED.get().addLast(Boolean.FALSE);
 			return false;
 		}
 		if (identityContains(walk, be) && walk.peekLast() != be) {
-			PUSHED.get().addLast(Boolean.FALSE);
 			return false;
 		}
 		walk.addLast(be);
-		PUSHED.get().addLast(Boolean.TRUE);
 		return true;
 	}
 
+	/** RETURN of a {@code propagateNewSource} that {@link #enterNewSource} let through: it is the top of the walk. */
 	public static void exitNewSource(Object be) {
-		ArrayDeque<Boolean> flags = PUSHED.get();
-		boolean did = !flags.isEmpty() && Boolean.TRUE.equals(flags.pollLast());
-		if (did) {
-			ArrayDeque<Object> walk = WALK.get();
-			if (!walk.isEmpty() && walk.peekLast() == be) {
-				walk.removeLast();
-			}
+		ArrayDeque<Object> walk = WALK.get();
+		if (!walk.isEmpty() && walk.peekLast() == be) {
+			walk.removeLast();
 		}
-		if (WALK.get().isEmpty()) {
+		if (walk.isEmpty()) {
 			WALK.remove();
-		}
-		if (flags.isEmpty()) {
-			PUSHED.remove();
 		}
 	}
 
 	/** 传播抛异常时栈可能残留；每 tick 末清掉，避免整服传动被钉死。 */
 	public static void endTick() {
 		WALK.remove();
-		PUSHED.remove();
+	}
+
+	/** Test hook: entries still on this thread's walk. */
+	static int depth() {
+		return WALK.get().size();
 	}
 
 	private static boolean identityContains(ArrayDeque<Object> walk, Object be) {

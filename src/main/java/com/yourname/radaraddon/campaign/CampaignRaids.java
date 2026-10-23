@@ -97,9 +97,11 @@ public final class CampaignRaids {
         Vec3 base=u.lastKnown;if(Math.hypot(u.pos.x-base.x,u.pos.z-base.z)>BOMB_RADIUS||Math.floorMod(d.clock,BOMB_GAP)!=Math.floorMod(u.contact,BOMB_GAP))return;
         BlockPos column=BlockPos.containing(u.pos.x,0,u.pos.z);if(!l.hasChunkAt(column))return;
         int y=l.getHeight(Heightmap.Types.MOTION_BLOCKING,column.getX(),column.getZ());
-        l.explode(null,column.getX()+.5,y+.5,column.getZ()+.5,BOMB_POWER,Level.ExplosionInteraction.TNT);
-        CampaignFront.bombed(l,d,u,new Vec3(column.getX()+.5,y,column.getZ()+.5)); // a bomb on a held site sets the hold back
-        u.ammo--;if(u.ammo<=0)u.task="RETURN";d.setDirty();
+        // A stronghold formation (CampaignFront, user 10-23) bombs without breaking terrain and, empty, flies on 800 blocks and vanishes.
+        CampaignSite siege=CampaignFront.formationSite(d,u);
+        l.explode(null,column.getX()+.5,y+.5,column.getZ()+.5,BOMB_POWER,siege!=null?Level.ExplosionInteraction.NONE:Level.ExplosionInteraction.TNT);
+        if(siege!=null)siege.formationDropped=true;
+        u.ammo--;if(u.ammo<=0){if(siege!=null)CampaignFront.egress(u);else u.task="RETURN";}d.setDirty();
     }
 
     // ---- commands (/vsphys baseraid ..., OP 3) ----

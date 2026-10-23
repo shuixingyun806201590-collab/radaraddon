@@ -93,7 +93,9 @@ public class EarthpenetratorbombtansheEntity extends AbstractArrow implements It
 
 	@Override
 	public void tick() {
+		com.yourname.radaraddon.munition.BombAero.before(this);
 		super.tick();
+		com.yourname.radaraddon.munition.BombAero.after(this, this.inGround);
 		com.yourname.radaraddon.bread.BombFallAudio.tick(this);
 		com.yourname.radaraddon.bread.procedures.EarthpenetratorbombtrailProcedure.execute(
 				this.level(), this.getX(), this.getY(), this.getZ(), this);

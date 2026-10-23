@@ -67,6 +67,11 @@ public class FramesHarness { public static void main(String[] a){
   System.out.println("GLEMB "+HitchFrames.owner(new StackTraceElement[]{gl,emb,mc}));
   System.out.println("ENGINE "+HitchFrames.owner(new StackTraceElement[]{mc}));
   System.out.println("ENTRY "+HitchFrames.entry(new StackTraceElement[]{gl,emb,mc}, "Embeddium"));
+  java.util.List<HitchTrieNode> ch=new java.util.ArrayList<>();
+  for(String s:new String[]{"CampaignRuntime.tick","A.a","B.b","CampaignBodies.spawn","C.c","D.d","ServerChunkCache.beforeAwaitChunk","BlockableEventLoop.m_18701_"}){HitchTrieNode t=new HitchTrieNode(s);t.own=s.startsWith("Campaign");ch.add(t);}
+  System.out.println("FOLD "+HitchStats.fold(ch));
+  ch.get(3).own=false;
+  System.out.println("FOLD0 "+HitchStats.fold(ch));
 } }""",
 }
 
@@ -97,6 +102,9 @@ def main():
         check("GLONLY 显卡/驱动等待（LWJGL）" in f and "GLEMB Embeddium" in f and "ENGINE Minecraft/Forge 本体" in f,
               "GPU waits go to the mod that issued them; pure engine time is labelled as such")
         check("ENTRY SodiumWorldRenderer.drawChunkLayer" in f, "entry is the outermost frame of the owning mod")
+        check("FOLD CampaignRuntime.tick > … 2 层 … > CampaignBodies.spawn > … 2 层 … > ServerChunkCache.beforeAwaitChunk > BlockableEventLoop.m_18701_" in f,
+              "a folded chain still names the deepest frame of this mod (10-23: which campaign call waited for a chunk was hidden)")
+        check("FOLD0 CampaignRuntime.tick > … 5 层 … > ServerChunkCache.beforeAwaitChunk > BlockableEventLoop.m_18701_" in f, "chains without own frames fold as before")
         r = subprocess.run([java, "-cp", str(out), "HitchHarness", str(game)], capture_output=True, text=True, timeout=120)
         check(r.returncode == 0, "fake render loop with 80 ms frames runs" + ("" if r.returncode == 0 else ": " + r.stderr[-1500:]))
         txt = r.stdout
@@ -128,6 +136,20 @@ def main():
     old = lambda c: (((c >> 24) & 0xFF) << 24) | ((c & 0xFF) << 16) | (((c >> 8) & 0xFF) << 8) | ((c >> 16) & 0xFF)
     check(all(conv(c) == old(c) for c in (0xFF123456, 0x80ABCDEF, 0x00000000, 0xFFFFFFFF, 0x7F00FF01)) and "(c & 0xFF00FF00) | ((c >>> 16) & 0xFF) | ((c & 0xFF) << 16)" in tile,
           "ARGB->ABGR bit swap equals the old per-channel conversion")
+    eng = rd("client/worldmap/WorldMapEngine.java")
+    check("if (peekResident(0, trx, trz) == null) {" in eng and "if (tileLoadsLeft <= 0) return false;" in eng and "tileLoadsLeft = mapOpen ? 3 : 1;" in eng,
+          "sampling reads at most one non-resident tile from disk per tick with the map closed (hitch 10-23: 230 ms tick)")
+    sam, node, item = rd("fleet/client/SamModels.java"), rd("fleet/client/SamNode.java"), rd("fleet/client/FleetItemRenderer.java")
+    check("supplyAsync(()->load(k),net.minecraft.Util.backgroundExecutor())" in sam and "if(!icon){model=MODELS.computeIfAbsent(id,SamModels::load);}" in sam,
+          "SAM icons parse their model in the background; world rendering still loads on demand")
+    check("n.lod(size/64f)" in sam and "icon&&iconQuads!=null?iconQuads:quads" in node and "SamModels.icon=ctx==ItemDisplayContext.GUI;" in item and "finally{SamModels.icon=false;}" in item,
+          "inventory icons skip quads under 1/64 of the model; held/placed models keep every quad")
+    far, bodies = rd("ai/AiFarKeep.java"), rd("campaign/CampaignBodies.java")
+    check('"radaraddon_ai_air_lead"' in far and "lead(sl, shipId, x, z, next);" in far and "if (len > LEAD_MAX)" in far and "TELEPORT * TELEPORT" in far,
+          "aircraft chunk tickets lead the hull by its velocity, capped, and ignore spawn/pool teleports (10-23 server stalls)")
+    check("LAST.remove(shipId);" in far and "dropLead(sl, id);" in far and "now == (long) last[2]" in far, "lead tickets are dropped with the follow ticket; one velocity sample per tick")
+    check('if(!spawnChunksReady(l,u.pos)){u.diagnostic="spawn_chunk_not_ready";return false;}' in bodies and "getChunkNow(cx+x,cz+z)==null" in bodies and "SPAWN_READY=2" in bodies,
+          "a campaign hull spawns only when the leased square around it is loaded (never loads one itself)")
     check(re.search(r"^final class WorldMapSaveJob\b", rd("client/worldmap/WorldMapSaveJob.java"), re.M) is not None, "save job is a top-level class")
     cl = rd("client/HitchClient.java")
     check('Commands.literal("hitch")' in cl and '"start"' in cl and '"stop"' in cl and '"status"' in cl, "/hitch start|stop|status client command")

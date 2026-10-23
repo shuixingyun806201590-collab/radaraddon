@@ -47,6 +47,11 @@ public final class CampaignDebug {
                 +" · 上次看见你 "+(seen>100000?"从未":seen/20+" 秒前")+" · 可开火 "+(target>0&&CampaignBodies.permits(l,air.shipId,target))
                 +" · 驾驶 "+(CampaignBodies.holdsPilotNow(l,air)?"战役接管":"放手攻击")+(com.yourname.radaraddon.ai.BvrAirGhost.isPiloted(air.shipId)?"(radaraddon 飞控)":"(TAOV 原生)")
                 +" · 弹 "+air.ammo+(air.loadoutKnown?"":"(挂架未识别)")+(air.diagnostic.isEmpty()?"":" · "+air.diagnostic));}
+        // Helicopters (user 10-23 "never saw one"): how many exist, the nearest one, and why it is not coming for you.
+        long helis=d.units.values().stream().filter(u->u.alive()&&u.kind==CampaignKind.HELI).count();
+        CampaignUnit heli=d.units.values().stream().filter(u->u.alive()&&u.kind==CampaignKind.HELI).min(Comparator.comparingDouble(u->u.pos.distanceToSqr(pos))).orElse(null);
+        line(s,"直升机 "+helis+" 架"+(heli==null?"（巡逻周期里出，本区无存活直升机时每轮 1/2）":" · 最近 "+heli.representation+" "+(int)heli.pos.distanceTo(pos)+" 格 · 任务 "+heli.task
+            +(heli.diagnostic.isEmpty()?"":" · "+heli.diagnostic))+(CampaignIntel.airborne(l,p)?" · 你在空中：直升机只打船和步行玩家，不追飞机":""));
         // Fire control per weapon type: the nearest PAC and coastal battery, why they are (not) shooting.
         for(String type:new String[]{"PAC","COASTAL"}){
             CampaignNode f=d.nodes.values().stream().filter(x->x.type.equals(type)&&!x.disabled).min(Comparator.comparingDouble(x->x.pos.distanceToSqr(pos))).orElse(null);

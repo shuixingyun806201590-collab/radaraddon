@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+"""Client flight smoothing for fast weapons (user 10-23: fast weapon models twitch / stutter with the server tick rate).
+
+Compiles the real MunitionTrack (no game types) and flies a 15 blocks/tick missile through a server whose tick rate
+drops (20 -> 8 TPS), stalls for 600 ms and then catches up in a burst, with network jitter, drawn at 60 FPS. Compares
+the old client behaviour (snap to every server position, fly the clamped 3.9 blocks/tick velocity in between, 20 Hz) with
+the track: the track must never draw the model moving backwards and must keep frame steps even; the old behaviour must
+show the backward jumps (positive control). Static checks cover the wiring.
+"""
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+SRC = ROOT / "src/main/java/com/yourname/radaraddon"
+FAILS = []
+
+
+def check(ok, name):
+    print(("PASS " if ok else "FAIL ") + name)
+    if not ok:
+        FAILS.append(name)
+
+
+HARNESS = r"""
+package com.yourname.radaraddon.client;
+public class TrackHarness {
+  // server tick times (ms): 20 TPS, then 8 TPS, a 600 ms stall, a 12-tick catch-up burst, 20 TPS again
+  static java.util.List<double[]> packets(double speed, long seed){
+    java.util.Random rnd=new java.util.Random(seed); java.util.List<double[]> pk=new java.util.ArrayList<>();
+    int tick=0; double t=0;
+    java.util.List<Double> times=new java.util.ArrayList<>();
+    for(t=0;t<1000;t+=50)times.add(t);
+    for(t=1000;t<2000;t+=125)times.add(t);
+    for(int i=0;i<12;i++)times.add(2600.0+i*0.3);
+    for(t=2650;t<4000;t+=50)times.add(t);
+    for(double tt:times){tick++;pk.add(new double[]{tt+rnd.nextDouble()*12,tick*speed});}
+    pk.sort((x,y)->Double.compare(x[0],y[0]));
+    return pk;
+  }
+  static void run(String tag,double speed){
+    java.util.List<double[]> pk=packets(speed,7);
+    MunitionTrack tr=new MunitionTrack(); double[] out=new double[3];
+    double xOld=0,x=0,acc=0; double clampV=Math.min(speed,3.9);
+    int k=0,backN=0,backO=0; double prevN=0,prevO=0;
+    java.util.List<Double> stepsN=new java.util.ArrayList<>(),stepsO=new java.util.ArrayList<>(),slowN=new java.util.ArrayList<>(),slowO=new java.util.ArrayList<>();
+    for(double f=0; f<4000; f+=1000.0/60){
+      while(k<pk.size()&&pk.get(k)[0]<=f){ tr.server(pk.get(k)[1],0,0,(long)(pk.get(k)[0]*1e6)); x=pk.get(k)[1]; k++; }
+      acc+=1000.0/60; while(acc>=50){acc-=50; xOld=x; x+=clampV;}       // old client: 20 Hz ticks at the clamped velocity
+      double oldShown=xOld+(x-xOld)*(acc/50);
+      tr.display((long)(f*1e6),out);
+      if(f>300){
+        double sn=out[0]-prevN, so=oldShown-prevO;
+        if(sn<-1e-6)backN++; if(so<-1e-6)backO++;
+        if(f<950){stepsN.add(sn);stepsO.add(so);}                         // steady 20 TPS phase
+        if(f>1300&&f<1950){slowN.add(sn);slowO.add(so);}                   // steady 8 TPS phase
+      }
+      prevN=out[0]; prevO=oldShown;
+    }
+    System.out.println(tag+"_BACK_NEW "+backN); System.out.println(tag+"_BACK_OLD "+backO);
+    System.out.printf("%s_CV_NEW %.3f%n%s_CV_OLD %.3f%n",tag,cv(stepsN),tag,cv(stepsO));
+    System.out.printf("%s_CV8_NEW %.3f%n%s_CV8_OLD %.3f%n",tag,cv(slowN),tag,cv(slowO));
+    System.out.printf("%s_END %.1f %.1f%n",tag,out[0],pk.get(pk.size()-1)[1]);
+  }
+  static double cv(java.util.List<Double> s){double m=0;for(double v:s)m+=v;m/=s.size();double q=0;for(double v:s)q+=(v-m)*(v-m);return Math.sqrt(q/s.size())/Math.max(1e-9,Math.abs(m));}
+  public static void main(String[] a){
+    run("FAST",15); run("SLOW",2);
+    MunitionTrack tp=new MunitionTrack(); double[] out=new double[3];
+    tp.server(0,0,0,0); tp.server(15,0,0,50_000_000L); tp.server(30,0,0,100_000_000L); tp.server(530,0,0,150_000_000L);
+    tp.display(150_000_000L,out); System.out.printf("TELEPORT %.1f%n", out[0]);
+    // a bomb released heading yaw 0, falling ever steeper until almost vertical with jittery horizontal drift
+    java.util.Random jr=new java.util.Random(3); MunitionTrack w=new MunitionTrack(); float[] ro=new float[2];
+    double bx=0,by=0,bz=0,vh=4,vy=0; float yawMin=999,yawMax=-999; double pitchEnd=0; long tt=0;
+    for(int i=0;i<120;i++){ vh*=0.93; vy-=0.5; double jx=(jr.nextDouble()-.5)*0.05, jz=(jr.nextDouble()-.5)*0.05;
+      bx+=jx; bz+=vh+jz; by+=vy; tt=i*50_000_000L; w.server(bx,by,bz,tt);
+      for(int f=0;f<3;f++){ if(w.attitude(tt+f*16_000_000L,ro)&&i>40){ yawMin=Math.min(yawMin,ro[0]); yawMax=Math.max(yawMax,ro[0]); } }
+      pitchEnd=ro[1]; }
+    System.out.printf("FALL_YAW_SPREAD %.1f%nFALL_PITCH %.1f%n", yawMax-yawMin, pitchEnd);
+    // raw arrow-tick yaw for the same fall (atan2 of the noisy horizontal step)
+    java.util.Random jr2=new java.util.Random(3); double rmin=999,rmax=-999; vh=4;
+    for(int i=0;i<120;i++){ vh*=0.93; double jx=(jr2.nextDouble()-.5)*0.05, jz=(jr2.nextDouble()-.5)*0.05; if(i>40){ double y=Math.toDegrees(Math.atan2(jx, vh+jz)); rmin=Math.min(rmin,y); rmax=Math.max(rmax,y);} }
+    System.out.printf("RAW_YAW_SPREAD %.1f%n", rmax-rmin);
+    MunitionTrack nw=new MunitionTrack(); nw.server(0,0,0,0); nw.server(0,0,-5,50_000_000L); nw.attitude(50_000_000L,ro);
+    System.out.printf("NORTH_YAW %.1f%n", ro[0]);
+    MunitionTrack r=new MunitionTrack(); for(int i=0;i<10;i++) r.server(i*15,0,0,i*50_000_000L); r.rate(out); System.out.printf("RATE %.1f%n", out[0]);
+  }
+}
+"""
+
+
+def main():
+    javac, java = shutil.which("javac"), shutil.which("java")
+    if not javac or not java:
+        check(False, "javac/java available")
+        return 1
+    with tempfile.TemporaryDirectory() as tmp:
+        src = pathlib.Path(tmp) / "src/com/yourname/radaraddon/client"
+        out = pathlib.Path(tmp) / "out"
+        src.mkdir(parents=True)
+        shutil.copy2(SRC / "client/MunitionTrack.java", src / "MunitionTrack.java")
+        (src / "TrackHarness.java").write_text(HARNESS, encoding="utf-8")
+        r = subprocess.run([javac, "-encoding", "UTF-8", "-d", str(out), *map(str, src.glob("*.java"))], capture_output=True, text=True)
+        check(r.returncode == 0, "MunitionTrack compiles on its own" + ("" if r.returncode == 0 else ": " + r.stderr[-1500:]))
+        if r.returncode != 0:
+            return 1
+        r = subprocess.run([java, "-cp", str(out), "com.yourname.radaraddon.client.TrackHarness"], capture_output=True, text=True, timeout=60)
+        txt = r.stdout
+        print(txt)
+        val = lambda k: float(re.search(k + r" (-?[\d.]+)", txt).group(1))
+        check(val("FAST_CV_OLD") > 0.5 and val("SLOW_BACK_OLD") > 3,
+              "positive control: the old client stutters on a fast round (uneven frame steps) and pulls a slow one backwards at 8 TPS")
+        check(val("FAST_BACK_NEW") == 0 and val("SLOW_BACK_NEW") == 0, "smoothed: never drawn moving backwards (TPS drop, stall, catch-up burst, jitter)")
+        check(val("FAST_CV_NEW") < val("FAST_CV_OLD") / 3, "smoothed: even frame steps at 20 TPS for a 15 blocks/tick round")
+        check(val("FAST_CV8_NEW") < 0.35 and val("FAST_CV8_NEW") < val("FAST_CV8_OLD") / 2, "smoothed: even frame steps at 8 TPS too (the model slows with the server instead of twitching)")
+        end = re.search(r"FAST_END ([\d.]+) ([\d.]+)", txt)
+        check(end is not None and abs(float(end.group(1)) - float(end.group(2))) < 40, "smoothed: ends where the server is (no drift)")
+        check(val("TELEPORT") > 500, "a teleport-sized jump snaps instead of sliding across the map")
+        check(abs(val("RATE") - 300) < 15, "travel rate: 15 blocks per 50 ms update = 300 blocks/s")
+        check(val("RAW_YAW_SPREAD") > 60, "positive control: the arrow tick's velocity yaw swings wildly in a near-vertical fall")
+        check(val("FALL_YAW_SPREAD") < 10 and val("FALL_PITCH") < -80, "falling bomb: yaw holds steady while the nose pitches down to the fall")
+        check(abs(abs(val("NORTH_YAW")) - 180) < 1, "projectile yaw convention: atan2(vx, vz) (flying -Z = 180)")
+    rd = lambda rel: (SRC / rel).read_text(encoding="utf-8")
+    mx = rd("mixin/client/MixinClientPacketListenerMunitionSmooth.java")
+    check('{"handleMoveEntity", "m_7865_"}' in mx and '{"handleTeleportEntity", "m_6435_"}' in mx and 'at = @At("TAIL")' in mx,
+          "server positions taken after the vanilla handlers (official + SRG names)")
+    check('"client.MixinClientPacketListenerMunitionSmooth"' in (ROOT / "src/main/resources/mixins.radaraddon.json").read_text(encoding="utf-8"), "mixin registered client-side")
+    sm = rd("client/MunitionSmoothing.java")
+    check("event.phase != TickEvent.Phase.START" in sm and "e.setPos(OUT[0] + kx * (1 - pt)" in sm and "e.xo = e.xOld = OUT[0] - kx * pt;" in sm,
+          "applied before the frame renders: lerp(pt, old, current) is the track point and current - old one tick of travel (weapon cam reads it)")
+    check("RadarAddonMod.MOD_ID.equals(id.getNamespace())" in sm and "isFlameProjectile(e)" in sm and "Math.abs(pos.x) > FAR" in sm,
+          "only this mod's projectiles, not flames/decoys, not shipyard coordinates")
+    check("MunitionTypes.CATALOG.byEntity(e) != null) return false;" in sm,
+          "munition-runtime kinds stay on MunitionDisplay's snapshot interpolation (user 10-23: those already fall smoothly)")
+    check("if (t.attitude(now, ROT))" in sm and "e.setYRot(ROT[0]); e.yRotO = ROT[0];" in sm,
+          "drawn attitude follows the smoothed track, not the arrow tick's noisy velocity yaw (falling weapons twitched)")
+    for name in ("MunitionTrack", "MunitionSmoothing"):
+        check(re.search(r"^public final class " + name + r"\b", rd("client/" + name + ".java"), re.M) is not None, f"{name} is a top-level class")
+    return 1 if FAILS else 0
+
+
+if __name__ == "__main__":
+    rc = main()
+    print(("FAILED: " + "; ".join(FAILS)) if FAILS else "ALL PASS")
+    sys.exit(rc)

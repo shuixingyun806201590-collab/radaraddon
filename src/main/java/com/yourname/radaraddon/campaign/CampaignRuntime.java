@@ -40,6 +40,7 @@ public final class CampaignRuntime {
             if(!u.representation.equals("VIRTUAL"))continue; // an interrupted transfer must reconcile before movement
             move(l,d,u);moved=true;
         }
+        CampaignFront.animate(l,d); // the supply pallet lowered under a hovering transport
         if(d.clock%20!=0)return;
         if(d.nodes.values().stream().filter(n->!n.depot()).count()<12)createNode(l,d);
         if(d.clock%200==0)rebalance(l,d);
@@ -235,7 +236,10 @@ public final class CampaignRuntime {
         // The radar is the node's eye: without it nothing here can fire (CampaignBases "雷达已毁"), so the node is out of action and
         // the rebuild clock starts (user 10-20) instead of a blind site standing forever.
         CampaignUnit eye=n.strike()?null:component(d,n,CampaignKind.RADAR);
-        if(any&&eye!=null&&!eye.alive()){scuttle(l,d,n);any=false;n.diagnostic="radar_lost";}
+        // PAC / coastal nodes (user 10-23): the node goes down - and a stronghold opens - only when its launchers AND its radar are gone.
+        // A radar loss alone leaves it blind (CampaignBases holds fire) until the launchers are destroyed too or the radar is repaired.
+        boolean weapons=(n.type.equals("PAC")||n.coastal())&&d.units.values().stream().anyMatch(u->u.node==n.id&&u.alive()&&(u.kind==CampaignKind.PAC2||u.kind==CampaignKind.PAC3||u.kind==CampaignKind.ASM));
+        if(any&&eye!=null&&!eye.alive()&&!weapons){scuttle(l,d,n);any=false;n.diagnostic="radar_lost";}
         if(!any){CampaignVehicles.abandon(l,d,n);n.disabled=true;n.recoverAt=d.clock+d.config.ticks("recovery");d.setDirty();CampaignFront.contest(l,d,n);return;}
         if(n.battleStart<0&&d.clock%20==0){repairComponents(l,d,n);if(!n.strike())ensureCiws(l,d,n);CampaignVehicles.ensure(l,d,n);} // strike nodes: their T-72 group
         boolean supply=componentAlive(d,n,CampaignKind.SUPPLY);
@@ -256,10 +260,12 @@ public final class CampaignRuntime {
             // 舰艇单独判定（用户 10-19 复查：原来与轰炸机/直升机共用 1/3 再三选一，且本区有任一架就不再出舰，几乎刷不出来）：
             // 本区没有存活舰艇时每个巡逻周期 1/2 出一艘（节点 1800–3400 格内要有深水，内陆节点不出）。
             if(n.reserve>0&&r.nextInt(2)==0&&d.units.values().stream().noneMatch(u->zoneOf(d,u.node)==n.zone&&u.alive()&&u.kind==CampaignKind.SHIP)&&CampaignTerrain.spawnShip(l,d,n))n.reserve--;
-            if(n.reserve>0&&r.nextInt(3)==0&&d.units.values().stream().noneMatch(u->zoneOf(d,u.node)==n.zone&&u.alive()&&(u.kind==CampaignKind.BOMBER||u.kind==CampaignKind.HELI))){
-                // 轰炸机/直升机也走巡逻航线：发现玩家船就攻击；轰炸机发现飞机就返航并呼叫战斗机，直升机不理飞机（engage）。
-                CampaignKind k=r.nextBoolean()?CampaignKind.BOMBER:CampaignKind.HELI;CampaignUnit b=newUnit(d,n,k,n.pos.add(0,k==CampaignKind.HELI?HELI_ALT:200,0));b.group=(int)d.nextId;b.route=CampaignPatrol.pickRoute(d,n,k,r);n.reserve--;
-            }
+            // 轰炸机/直升机也走巡逻航线：发现玩家船就攻击；轰炸机发现飞机就返航并呼叫战斗机，直升机不理飞机（engage）。
+            // 直升机单独判定（用户 10-23 "始终没有看到直升机"）：原来与轰炸机共用 1/3 再二选一、且本区有任一架轰炸机就不出，
+            // 预备队又先被战斗机/舰艇抽空，一个巡逻周期出直升机的机会不到 1/6；驾机的玩家又只会招来战斗机增援。
+            // 现在本区没有存活直升机时每个巡逻周期 1/2 出一架，轰炸机仍是 1/3，各看各的。
+            if(n.reserve>0&&r.nextInt(2)==0&&d.units.values().stream().noneMatch(u->zoneOf(d,u.node)==n.zone&&u.alive()&&u.kind==CampaignKind.HELI))patrolAircraft(d,n,CampaignKind.HELI,r);
+            if(n.reserve>0&&r.nextInt(3)==0&&d.units.values().stream().noneMatch(u->zoneOf(d,u.node)==n.zone&&u.alive()&&u.kind==CampaignKind.BOMBER))patrolAircraft(d,n,CampaignKind.BOMBER,r);
         }
         if(n.battleStart>=0&&d.clock-n.lastCombat>d.config.ticks("lost_contact")){
             if(n.inTransit!=null){CampaignUnit u=d.units.get(n.inTransit);if(u!=null)u.task="RETURN";CampaignReinforcements.arrived(n,d.clock,d.config);}CampaignReinforcements.end(n,d.clock,d.config);
@@ -290,6 +296,9 @@ public final class CampaignRuntime {
         CampaignUnit u=newUnit(d,source,lead,source.pos.add(0,lead==CampaignKind.BOMBER?200:lead==CampaignKind.HELI?HELI_ALT:220,0));reinforce(u,n,hostile,lastKnown,lastSeen);source.reserve--;if(slot(lead)==CampaignKind.FIGHTER)fighters--;else bombers--;
         if(source.reserve>0&&fighters>0){CampaignUnit wing=newUnit(d,source,CampaignKind.FIGHTER,source.pos.add(45,226,0));reinforce(wing,n,hostile,lastKnown,lastSeen);source.reserve--;}
         n.inTransit=u.id;n.dispatched++;d.setDirty();
+    }
+    private static void patrolAircraft(CampaignSavedData d,CampaignNode n,CampaignKind k,Random r){
+        CampaignUnit b=newUnit(d,n,k,n.pos.add(0,k==CampaignKind.HELI?HELI_ALT:200,0));b.group=(int)d.nextId;b.route=CampaignPatrol.pickRoute(d,n,k,r);n.reserve--;
     }
     static final double RETASK_RANGE=8000;
     /** 虚拟飞机等实体化时盘旋的半径：materialize 的 0.7（默认 1260 格），在刷出圈内、离玩家够远。 */
@@ -340,7 +349,8 @@ public final class CampaignRuntime {
         if(CampaignBases.nearFlat(l,n.pos)<=REPAIR_CLEAR)return;
         long componentWait=d.config.ticks("component_recovery"),vehicleWait=d.config.ticks("vehicle_recovery");
         for(CampaignUnit u:new ArrayList<>(d.units.values())){
-            if(u.node!=n.id||u.kind.mobile()||u.retired||u.alive()||u.kind==CampaignKind.RADAR)continue;
+            if(u.node!=n.id||u.kind.mobile()||u.retired||u.alive()||CampaignFront.sideVehicle(u))continue; // stronghold side-mission vehicles are never rebuilt
+            if(u.kind==CampaignKind.RADAR&&!(n.type.equals("PAC")||n.coastal()))continue; // a blind PAC/coastal node (launchers up) gets its radar back
             long wait=CampaignVehicles.vehicle(u.kind)?vehicleWait:componentWait; // node vehicles come back sooner (user 10-21)
             if(n.nuked||CampaignNuke.ruined(d,u.pos.x,u.pos.z))continue; // fallout: nothing is repaired there
             if(d.clock-u.lastHit<wait||n.blocks.containsValue(u.id))continue; // lastHit = the killing blow; wreck blocks still in an unloaded chunk wait
@@ -392,7 +402,7 @@ public final class CampaignRuntime {
         // A person on foot / in a plain boat: only helicopters take them on (user 10-20); everything else keeps to VS vehicles.
         boolean person=CampaignIntel.playerShip(p)==0;if(person&&(u.kind!=CampaignKind.HELI||!CampaignIntel.person(l,d,p)))return;
         if(u.kind==CampaignKind.BOMBER&&u.task.equals("RAID"))return; // 空袭轰炸机不改航向，护航战斗机照常迎战
-        if(u.task.equals("RETAKE"))return; // 夺回据点的工兵直升机只管去据点
+        if(u.task.equals("RETAKE")||u.task.equals("SUPPLY")||u.task.equals("EGRESS"))return; // 运输直升机只管去据点；投完弹的编队轰炸机直飞离开
         if(u.kind==CampaignKind.HELI&&CampaignIntel.airborne(l,p))return; // 直升机只打船（用户 10-19）：飞机不理，被飞机打也不追
         // 同场上限（用户 10-19）：这一类已满额投入战斗时，其余的（巡逻中、被雷达站连带唤起的）不再投入。
         if(capped(u.kind)&&!committed(u)&&room(d,u.kind)<=0&&!takeSlot(d,u,p))return;
@@ -420,6 +430,8 @@ public final class CampaignRuntime {
         if(u.task.equals("RETURN"))target=u.home;
         else if(u.task.equals("RAID"))target=u.lastKnown.add(0,u.kind==CampaignKind.BOMBER?160:220,0);
         else if(u.task.equals("RETAKE"))target=u.lastKnown.add(0,40,0);
+        else if(u.task.equals("SUPPLY")){if(CampaignFront.flat(u.pos,u.lastKnown)<40){u.vel=u.vel.scale(.85);return;}target=u.lastKnown.add(0,40,0);} // hover over the stronghold
+        else if(u.task.equals("EGRESS"))target=new Vec3(u.lastKnown.x,u.pos.y,u.lastKnown.z);
         else if(u.hostile!=null)target=u.lastKnown.add(0,u.kind==CampaignKind.SHIP?0:u.kind==CampaignKind.HELI?30:45,0);
         else if((waypoint=CampaignPatrol.point(d,u))!=null)target=waypoint;
         else{double phase=d.clock/2400d+u.group*.9;target=u.home.add(Math.cos(phase)*(u.kind==CampaignKind.SHIP?200:1400),0,Math.sin(phase)*(u.kind==CampaignKind.SHIP?200:1400));}
@@ -445,6 +457,7 @@ public final class CampaignRuntime {
         if(u.task.equals("REINFORCE")&&u.pos.distanceTo(target)<250){u.task="ENGAGE";}
         if(waypoint!=null&&CampaignPatrol.arrived(u.pos,waypoint)){u.leg++;d.setDirty();}
         CampaignRaids.overTarget(l,d,u);
+        CampaignFront.egressArrived(l,d,u);if(!u.alive())return;
         if(u.task.equals("RETURN")&&u.pos.distanceTo(target)<180){u.retired=true;if(!n.disabled&&componentAlive(d,n,CampaignKind.SUPPLY))n.reserve=Math.min((int)d.config.get("reserve"),n.reserve+1);}
     }
     /**
@@ -452,12 +465,13 @@ public final class CampaignRuntime {
      * 只找在 VS 载具里的玩家：在本区内，或在 materialize（1800）内 —— 原来区外只认 64 格内且"带武器"的，区与区之间的海面没人打（10-19）。
      */
     static void acquire(ServerLevel l,CampaignSavedData d,CampaignUnit u){
-        if(u.task.equals("RETURN")||u.task.equals("RETAKE")||u.kind==CampaignKind.BOMBER&&u.task.equals("RAID"))return;
+        if(u.task.equals("RETURN")||u.task.equals("RETAKE")||u.task.equals("SUPPLY")||u.task.equals("EGRESS")||u.kind==CampaignKind.BOMBER&&u.task.equals("RAID"))return;
         if(u.hostile!=null){ServerPlayer current=l.getServer().getPlayerList().getPlayer(u.hostile);
             boolean target=current!=null&&current.serverLevel()==l&&!CampaignIntel.exempt(d,current)&&(CampaignIntel.playerShip(current)!=0||u.kind==CampaignKind.HELI&&CampaignIntel.person(l,d,current));
             if(target&&CampaignIntel.enemySees(l,u,current,5000)){engage(l,d,u,current,true);return;}
             if(d.clock-u.trackSeen<=CampaignIntel.TRACK_HOLD)return;
-            if(!target&&!u.task.equals("RAID"))lostContact(u); // left the vehicle / went creative: stop circling over them
+            // left the vehicle / went creative: stop circling over them. A stronghold aircraft stays on station: CampaignFront sends it home after 3 minutes without a target.
+            if(!target&&!u.task.equals("RAID")&&!CampaignFront.siegeUnit(u))lostContact(u);
         }
         double near=d.config.get("materialize");int zone=zoneOf(d,u.node);
         for(ServerPlayer player:l.players()){

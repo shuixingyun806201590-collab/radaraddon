@@ -174,9 +174,9 @@ public class CampaignVehicleBlockEntity extends BlockEntity implements ThermalEm
         double range = d.config.get("t72_range");
         Vec3 eye = center().add(0, T72_MUZZLE_Y, 0);
         if (reload > 0) reload--;
-        CiwsVsTargeting.Aim ship = CampaignCiws.pickShip(l, eye, keepShip, range);
-        if (ship != null && ship.aircraft()) ship = null; // a tank does not shoot at aircraft
-        ServerPlayer person = ship == null ? CampaignCiws.pickPerson(l, eye, keepPerson, Math.min(range, 300)) : null;
+        // A tank does not shoot at aircraft (user 10-23): ground/surface hulls only, and no player in the air.
+        CiwsVsTargeting.Aim ship = CampaignCiws.pickGround(l, eye, keepShip, range);
+        ServerPlayer person = ship == null ? CampaignCiws.pickPerson(l, eye, keepPerson, Math.min(range, 300), true) : null;
         keepShip = ship != null ? ship.shipId() : 0L;
         keepPerson = person != null ? person.getUUID() : null;
         if (ship == null && person == null) { slew(hullYaw(), 0, T72_SLEW); return; }
@@ -189,12 +189,15 @@ public class CampaignVehicleBlockEntity extends BlockEntity implements ThermalEm
         Vec3 aim = at.add(l.random.nextGaussian() * spread, l.random.nextGaussian() * spread * .5, l.random.nextGaussian() * spread);
         Vec3 dir = aim.subtract(eye).normalize();
         Vec3 muzzle = eye.add(dir.scale(T72_BARREL));
-        Vec3 impact = firstSolid(l, muzzle, aim.add(dir.scale(3)));
         firedAt = l.getGameTime();
         l.sendParticles(ParticleTypes.EXPLOSION, muzzle.x, muzzle.y, muzzle.z, 1, 0, 0, 0, 0);
         l.sendParticles(ParticleTypes.LARGE_SMOKE, muzzle.x, muzzle.y, muzzle.z, 6, .3, .2, .3, .02);
         l.playSound(null, muzzle.x, muzzle.y, muzzle.z, SoundEvents.GENERIC_EXPLODE, SoundSource.HOSTILE, 3f, .6f);
-        // A VS hull takes block damage; near a person on foot the shell only wounds (no cratering player land).
+        // A real CBCMS standard AP shot (user 10-23), aimed with its own drop and the target's lead.
+        Vec3 targetVel = ship != null ? ship.velTick().scale(20) : person.getDeltaMovement().scale(20);
+        if (CampaignTankGun.fire(l, muzzle, aim, targetVel)) return;
+        // Without CBCMS: the old instant hit. A VS hull takes block damage; near a person the shell only wounds.
+        Vec3 impact = firstSolid(l, muzzle, aim.add(dir.scale(3)));
         l.explode(null, impact.x, impact.y, impact.z, T72_POWER, ship != null ? Level.ExplosionInteraction.TNT : Level.ExplosionInteraction.NONE);
     }
 

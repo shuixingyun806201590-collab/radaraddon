@@ -10,5 +10,5 @@ public final class FleetMountPose {
   case KH35U -> .216;case KH32 -> .3;
   default -> .1625;
  };}
- public static double center(FleetRound r){return .5625-radius(r)-.025;}
+ public static double center(FleetRound r){return r==FleetRound.S25O?.29:.5625-radius(r)-.025;}
 }

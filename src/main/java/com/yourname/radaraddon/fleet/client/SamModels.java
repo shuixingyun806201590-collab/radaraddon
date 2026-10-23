@@ -11,19 +11,32 @@ import java.io.*;
 import java.util.*;
 
 public final class SamModels {
- private static final Map<String,List<SamNode>> MODELS=new HashMap<>();
+ private static final Map<String,List<SamNode>> MODELS=new java.util.concurrent.ConcurrentHashMap<>();
+ /** Models being parsed off the render thread (21 MB of JSON; hitch 10-23: a 780 ms frame on the first creative-tab open). */
+ private static final Map<String,java.util.concurrent.CompletableFuture<List<SamNode>>> LOADING=new java.util.concurrent.ConcurrentHashMap<>();
+ /** Set by FleetItemRenderer while it draws an inventory icon (render thread only). */
+ static boolean icon;
  private SamModels(){}
- public static void reset(){MODELS.clear();}
+ public static void reset(){MODELS.clear();LOADING.clear();}
  public static ResourceLocation texture(String id){return new ResourceLocation("radaraddon","textures/sam/"+id+".png");}
  private static List<SamNode> load(String id){
   var location=new ResourceLocation("radaraddon","sam_models/"+id+".json");
   try(Reader reader=Minecraft.getInstance().getResourceManager().openAsReader(location)){
-   List<SamNode> nodes=new ArrayList<>();for(JsonElement e:JsonParser.parseReader(reader).getAsJsonObject().getAsJsonArray("nodes"))nodes.add(new SamNode(e.getAsJsonObject()));return nodes;
+   List<SamNode> nodes=new ArrayList<>();for(JsonElement e:JsonParser.parseReader(reader).getAsJsonObject().getAsJsonArray("nodes"))nodes.add(new SamNode(e.getAsJsonObject()));
+   float[] box={Float.MAX_VALUE,Float.MAX_VALUE,Float.MAX_VALUE,-Float.MAX_VALUE,-Float.MAX_VALUE,-Float.MAX_VALUE};for(SamNode n:nodes)n.extent(box);
+   float size=Math.max(box[3]-box[0],Math.max(box[4]-box[1],box[5]-box[2]));if(size>0)for(SamNode n:nodes)n.lod(size/64f);
+   return nodes;
   }catch(IOException ex){throw new IllegalStateException("Cannot load "+location,ex);}
  }
  public static void raw(String id,int mask,float[] ages,PoseStack p,MultiBufferSource b,int light,int overlay){
+  List<SamNode> model=MODELS.get(id);
+  if(model==null){
+   // Icons wait for the background parse (blank for a moment); the world still loads on demand, as before.
+   if(!icon){model=MODELS.computeIfAbsent(id,SamModels::load);}
+   else{LOADING.computeIfAbsent(id,k->java.util.concurrent.CompletableFuture.supplyAsync(()->load(k),net.minecraft.Util.backgroundExecutor()).whenComplete((m,ex)->{if(m!=null)MODELS.putIfAbsent(k,m);else com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("SAM model {} failed to load: {}",k,String.valueOf(ex));}));return;}
+  }
   var out=b.getBuffer(RenderType.entityCutoutNoCull(texture(id)));
-  for(SamNode node:MODELS.computeIfAbsent(id,SamModels::load))node.draw(p,out,light,overlay,mask,ages);
+  for(SamNode node:model)node.draw(p,out,light,overlay,mask,ages,icon);
  }
  public static void launcher(FleetLauncherKind kind,int mask,float[] ages,PoseStack p,MultiBufferSource b,int light,int overlay){
   p.pushPose();p.translate(.5,0,.5);p.mulPose(Axis.YP.rotationDegrees(180));raw(kind.id,mask,ages,p,b,light,overlay);p.popPose();

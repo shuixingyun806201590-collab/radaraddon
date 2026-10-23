@@ -213,6 +213,7 @@ public final class StoresVisuals {
                 case 45 -> MianbaosModernwarfareModItems.GASBOMBITEM.get();
                 case 46 -> com.yourname.radaraddon.fleet.FleetRegistry.AMMO.get(com.yourname.radaraddon.fleet.FleetRound.KH38MT).get();
                 case 47 -> com.yourname.radaraddon.fleet.FleetRegistry.AMMO.get(com.yourname.radaraddon.fleet.FleetRound.VIKHR).get();
+                case 48 -> com.yourname.radaraddon.fleet.FleetRegistry.AMMO.get(com.yourname.radaraddon.fleet.FleetRound.S25O).get();
                 case 36 -> MianbaosModernwarfareModItems.AIRMINE_AP_ITEM.get();
                 case 37 -> MianbaosModernwarfareModItems.AIRMINE_AT_ITEM.get();
                 case 38 -> MianbaosModernwarfareModItems.AIRMINE_FIRE_ITEM.get();

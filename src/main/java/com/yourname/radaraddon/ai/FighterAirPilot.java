@@ -238,9 +238,6 @@ public final class FighterAirPilot {
 	private int gunTacticLeft;
 	private double gunEnergy = 1.0;
 	private int gunPower;
-	private int lastGunPower = Integer.MIN_VALUE;
-	private int boomAbCool;
-	private int shipBoomLeft;
 	private int idleStreak;
 	private int chaffLeft = DsGunEnergy.CHAFF;
 	private double lastGunRange = -1.0;
@@ -498,7 +495,6 @@ public final class FighterAirPilot {
 			tickFox2(sl, worldPosition, myId);
 		}
 		drive(sl, ship, worldPosition);
-		tickSonicBoom(sl, ship, worldPosition);
 		if (graphDriven && graphKind == DsIntentKind.RTB) {
 			if (DsRtbRefresh.begin(sl, myId, worldPosition, ship, graphArgVal)) {
 				return;
@@ -2498,9 +2494,6 @@ public final class FighterAirPilot {
 			return;
 		}
 		if (range < 55.0) {
-			if (!shipPass && shipBoomLeft <= 0) {
-				shipBoomLeft = 80;
-			}
 			shipPass = true;
 			graphKind = DsIntentKind.SEPARATE;
 			return;
@@ -3073,33 +3066,6 @@ public final class FighterAirPilot {
 		if (graphKind == DsIntentKind.FIRE_FAR) {
 			fireFar(sl, worldPosition);
 		}
-	}
-
-	private void tickSonicBoom(ServerLevel sl, Object ship, BlockPos worldPosition) {
-		if (boomAbCool > 0) {
-			boomAbCool--;
-		}
-		if (shipBoomLeft > 0) {
-			shipBoomLeft--;
-			if (shipBoomLeft == 0) {
-				if (ship != null) {
-					AiSonicBoom.play(sl, ship);
-				} else {
-					AiSonicBoom.play(sl, origin(sl, worldPosition), Vec3.ZERO);
-				}
-			}
-		}
-		boolean shipRun = DsContactKind.ship(tgtKind) || shipPass;
-		if (!shipRun && gunPower == DsGunEnergy.AB && lastGunPower != DsGunEnergy.AB
-				&& lastGunPower != Integer.MIN_VALUE && boomAbCool <= 0) {
-			if (ship != null) {
-				AiSonicBoom.play(sl, ship);
-			} else {
-				AiSonicBoom.play(sl, origin(sl, worldPosition), Vec3.ZERO);
-			}
-			boomAbCool = 500;
-		}
-		lastGunPower = gunPower;
 	}
 
 	private void fireAgm(ServerLevel sl, BlockPos worldPosition, long myId) {
@@ -4650,7 +4616,6 @@ public final class FighterAirPilot {
 				AiGunStrafe.fire(sl, VS2ReflectionHelper.getShipyardAABB(ship), aim);
 			}
 		}
-		tickSonicBoom(sl, ship, worldPosition);
 		// #region agent log
 		noteAcmGate(myId, true, true, true, cmd.mode == null ? "acm" : cmd.mode);
 		// #endregion

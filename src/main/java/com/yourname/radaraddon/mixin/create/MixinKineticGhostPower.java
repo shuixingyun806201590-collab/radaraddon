@@ -30,6 +30,11 @@ public abstract class MixinKineticGhostPower {
 		if (level == null || level.isClientSide) {
 			return;
 		}
+		// Same stagger as CreateKineticMixinBridge.GHOST_PERIOD (8), checked here so the reflective call is made once
+		// per 8 ticks per block instead of every tick for every spinning block in the world.
+		if (Math.floorMod(level.getGameTime() + self.getBlockPos().hashCode(), 8) != 0) {
+			return;
+		}
 		try {
 			if (radar$ghost == null) {
 				radar$ghost = Class.forName(

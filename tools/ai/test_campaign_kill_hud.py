@@ -134,7 +134,7 @@ def main():
 
     rd = lambda rel: (SRC / rel).read_text(encoding="utf-8")
     net = rd("CampaignNetwork.java")
-    check('VERSION="8"' in net and "registerMessage(2,CampaignKillPacket.class" in net and "sendKill(" in net, "campaign channel v8 registers the kill packet as message 2")
+    check('VERSION="9"' in net and "registerMessage(2,CampaignKillPacket.class" in net and "sendKill(" in net, "campaign channel v9 registers the kill packet as message 2")
     pk = rd("CampaignKillPacket.java")
     check("case T72, TOR, GEPARD -> 6;" in pk and "TANK = 6, COUNT = 7" in rd("client/KillFx.java"), "tracked turret vehicles use the tank animation (user 10-22)")
     feed = rd("KillFeed.java")
@@ -168,7 +168,7 @@ def main():
     check("CampaignKillHud.clear()" in rd("client/CampaignThreatHudLogout.java"), "logout clears kill notices")
     hud = rd("client/CampaignKillHud.java")
     check("if (mc.options.hideGui) return;" in hud and "STREAK_MS = 8000" in hud and "MAX = 4" in hud, "F1 hides it; 8 s streak window; at most 4 on screen")
-    check("Math.max(height * .12f, CampaignFrontHud.bottom + 8)" in hud and "bottom=y+15+lines*11" in rd("client/CampaignFrontHud.java"), "notice sits at the top, below the stronghold panel (user 10-22)")
+    check("Math.max(height * .12f, CampaignFrontHud.bottom + 8)" in hud and "bottom=y;" in rd("client/CampaignFrontHud.java"), "notice sits at the top, below the stronghold panel (user 10-22)")
     check("TITLE = 0xFFFFFF" in hud and "int titleCol = e.assist ? ASSIST : TITLE;" in hud and "REWARD = 0xFFD25C" in hud, "white scheme: white title, grey names, gold reward")
     check("public final class CampaignKillHud" in hud and "final class CampaignKillEntry" in rd("client/CampaignKillEntry.java"), "render-path data are top-level classes")
     late = rd("client/CampaignKillHudLate.java")

@@ -96,14 +96,18 @@ public final class CampaignBodies {
     public static boolean holdsPilot(ServerLevel l,Object ship,long id){
         CampaignUnit u=CampaignRuntime.unit(l,id);if(u==null)return false;
         var d=CampaignSavedData.get(l);if(!d.paused&&u.alive()&&u.task.equals("ENGAGE")&&attacker(u.kind)&&attacking(l,u)&&d.clock-u.trackSeen<=80)return false; // bombers attacking a ship fly TAOV's own attack run
-        if(u.kind!=CampaignKind.SHIP){Vec3 to=liveGoal(d,u).subtract(u.pos).normalize();com.yourname.radaraddon.compat.taov.TaovAirFlightBridge.tickTakeover(l,ship,to.x,to.y,to.z,u.kind.speed);}
+        // A transport over the stronghold hovers (zero forward speed) while it lowers the pallet; it slows down on the way in.
+        if(u.task.equals("SUPPLY")&&CampaignFront.flat(u.pos,u.lastKnown)<40){com.yourname.radaraddon.compat.taov.TaovAirFlightBridge.tickHoverYaw(l,ship,0);return true;}
+        if(u.kind!=CampaignKind.SHIP){Vec3 to=liveGoal(d,u).subtract(u.pos).normalize();double speed=u.task.equals("SUPPLY")?u.kind.speed*Math.max(.15,Math.min(1,CampaignFront.flat(u.pos,u.lastKnown)/300)):u.kind.speed;
+            com.yourname.radaraddon.compat.taov.TaovAirFlightBridge.tickTakeover(l,ship,to.x,to.y,to.z,speed);}
         return true;
     }
     /** Where a live aircraft flies while the campaign holds its stick (same intent as the virtual mover; no stale lastKnown orbit). */
     static Vec3 liveGoal(CampaignSavedData d,CampaignUnit u){
         if(u.task.equals("RETURN"))return u.home;
         if(u.task.equals("RAID"))return u.lastKnown.add(0,u.kind==CampaignKind.BOMBER?160:220,0);
-        if(u.task.equals("RETAKE"))return u.lastKnown.add(0,40,0);
+        if(u.task.equals("RETAKE")||u.task.equals("SUPPLY"))return u.lastKnown.add(0,40,0);
+        if(u.task.equals("EGRESS"))return new Vec3(u.lastKnown.x,u.pos.y,u.lastKnown.z);
         if(u.hostile!=null)return u.lastKnown.add(0,u.kind==CampaignKind.HELI?40:100,0);
         Vec3 wp=CampaignPatrol.point(d,u);if(wp!=null)return wp;
         double phase=d.clock/2400d+u.group*.9;return u.home.add(Math.cos(phase)*1400,0,Math.sin(phase)*1400);
@@ -230,7 +234,7 @@ public final class CampaignBodies {
         // A shell stays static when the campaign resumes (it is flown by teleport, not by physics).
         for(CampaignUnit u:d.units.values())if(u.live()&&u.pausedHeld!=hold){Object ship=VsPhysics.shipById(l,u.shipId);if(ship!=null){if(hold||!u.shell)VsPhysics.setStatic(ship,hold);u.pausedHeld=hold;d.setDirty();}}
     }
-    static int slotPriority(CampaignUnit u){return u.kind==CampaignKind.BOMBER&&(u.task.equals("ENGAGE")||u.task.equals("RAID"))?0:1;}
+    static int slotPriority(CampaignUnit u){return u.task.equals("SUPPLY")||u.kind==CampaignKind.BOMBER&&(u.task.equals("ENGAGE")||u.task.equals("RAID"))?0:1;} // the stronghold transport must become real to be shot down
     public static void update(ServerLevel l,CampaignSavedData d,CampaignUnit u){
         Object ship=VsPhysics.shipById(l,u.shipId);if(ship==null)return; // schedule() reconciles a vanished ship
         Vec3 p=VsPhysics.worldPos(ship);if(p==null||!Double.isFinite(p.lengthSqr())){u.diagnostic="invalid_ship_pose";return;}
@@ -238,7 +242,7 @@ public final class CampaignBodies {
         u.pos=p;u.vel=VsPhysics.pointVelocity(ship,p);var hullRot=VsPhysics.rotation(ship);CampaignShell.learnNose(u,hullRot);u.rotation=CampaignShell.attitude(u,hullRot);u.fuel=Math.max(0,u.fuel-.05);
         if(u.task.equals("REINFORCE")&&u.pos.distanceToSqr(u.lastKnown)<250*250)u.task="ENGAGE";
         if(d.clock%40==0)scanLoadout(l,u);
-        if(u.fuel<=60||!u.armed())u.task="RETURN";
+        if(u.fuel<=60||!u.armed()&&!u.task.equals("EGRESS"))u.task="RETURN"; // an emptied stronghold bomber flies its egress leg (CampaignFront.egress)
         // A live unit looks for players itself (same rule as the virtual mover, CampaignRuntime.acquire).
         if(d.clock%20==Math.floorMod(u.contact,20)){CampaignRuntime.acquire(l,d,u);
             if(u.hostile!=null&&!u.task.equals("RAID")&&(l.getServer().getPlayerList().getPlayer(u.hostile)==null||d.clock-u.lastSeen>d.config.ticks("lost_contact")))CampaignRuntime.lostContact(u);}
@@ -250,6 +254,7 @@ public final class CampaignBodies {
         // Keep the flight ticket with a fast aircraft (lease() runs once a second with a 3-chunk radius).
         if(d.clock%10==0)com.yourname.radaraddon.ai.AiFarKeep.pulse(l,u.shipId,p.x,p.y,p.z);
         CampaignRaids.overTarget(l,d,u);
+        CampaignFront.egressArrived(l,d,u);
     }
     /** The hull keeps the campaign team (TAOV may rewrite its blackboard). */
     static void keepInfo(org.valkyrienskies.core.api.ships.ServerShip vs,CampaignUnit u){var network=com.verr1.taov.unstable.valkyrienskies.attachments.AIBlockNetwork.getOrCreate(vs);var info=network.getAttachedData().get(TaovAISpawningUtils.AI_INFO);if(info==null||!("campaign_"+u.faction+"_"+u.id).equals(info.team))network.getAttachedData().set(TaovAISpawningUtils.AI_INFO,info(u));}
@@ -261,7 +266,9 @@ public final class CampaignBodies {
     private static boolean materialize(ServerLevel l,CampaignSavedData d,CampaignUnit u){
         lease(l,u);
         // Missing chunks queue; a lease never grants invulnerability.
-        if(!l.hasChunkAt(BlockPos.containing(u.pos))){u.diagnostic="spawn_chunk_not_ready";return false;}
+        // The whole leased square, not just the centre: TAOV/VS touch the chunks around the new hull at once, and one still loading
+        // was then loaded on the server thread (hitch 10-23: CampaignRuntime.tick 1111 ms waiting in beforeAwaitChunk).
+        if(!spawnChunksReady(l,u.pos)){u.diagnostic="spawn_chunk_not_ready";return false;}
         if(!clearSpawn(l,u)){
             // An aircraft in trees/terrain climbs up to 64 blocks for a clear volume; a ship has nowhere to go.
             Vec3 at=u.pos;boolean clear=false;if(u.kind!=CampaignKind.SHIP)for(int up=16;up<=64&&!clear;up+=16){u.pos=at.add(0,up,0);clear=clearSpawn(l,u);}
@@ -328,6 +335,14 @@ public final class CampaignBodies {
             revert(l,d,u);return true;
         }catch(RuntimeException ex){com.yourname.radaraddon.RadarAddonMod.LOGGER.error("Campaign teardown failed for {}",u.id,ex);u.representation="LIVE";u.diagnostic="teardown:"+ex.getClass().getSimpleName();return false;}
     }
+    /** Chunks within SPAWN_READY of the spawn point all fully loaded (never loads one). */
+    static boolean spawnChunksReady(ServerLevel l,Vec3 pos){
+        int cx=net.minecraft.util.Mth.floor(pos.x)>>4,cz=net.minecraft.util.Mth.floor(pos.z)>>4;
+        for(int x=-SPAWN_READY;x<=SPAWN_READY;x++)for(int z=-SPAWN_READY;z<=SPAWN_READY;z++)if(l.getChunkSource().getChunkNow(cx+x,cz+z)==null)return false;
+        return true;
+    }
+    /** Inside the representation lease (radius 3 = fully loaded), with a chunk to spare for its border. */
+    static final int SPAWN_READY=2;
     private static void lease(ServerLevel l,CampaignUnit u){
         var cp=new net.minecraft.world.level.ChunkPos(BlockPos.containing(u.pos));
         com.yourname.radaraddon.munition.terrain.AmmoChunkLeases.retain(l,u.id,com.yourname.radaraddon.munition.terrain.LeasePurpose.REPRESENTATION,Set.of(cp.toLong()));

@@ -35,6 +35,9 @@ public final class CampaignBases {
             for(CampaignUnit u:missing)if(!CampaignVehicles.vehicle(u.kind))pads.add(u);else if(vehicle==null)vehicle=u;
             if(!pads.isEmpty())place(l,d,n,pads);else if(vehicle!=null)place(l,d,n,Set.of(vehicle));
         }
+        // Stronghold side-mission air defence (CampaignFront.spawnSide) hangs on this node but stands kilometres away: laid when a player nears the vehicle itself.
+        if(n.placed&&!n.placing&&!n.disabled&&d.clock>=n.seatRetryAt)for(CampaignUnit u:d.units.values())
+            if(u.node==n.id&&CampaignFront.sideVehicle(u)&&u.alive()&&!n.blocks.containsValue(u.id)&&nearFlat(l,u.pos)<=PLACE_DISTANCE){place(l,d,n,Set.of(u));break;}
         for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()&&!u.retired){
             BlockPos root=BlockPos.containing(u.pos);
             if(n.placed&&l.hasChunkAt(root)&&u.alive()&&n.blocks.containsKey(root)&&state(u)!=null&&!l.getBlockState(root).is(state(u).getBlock()))CampaignCombat.damage(l,u,u.hp,null);
