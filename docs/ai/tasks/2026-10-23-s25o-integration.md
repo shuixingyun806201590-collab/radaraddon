@@ -44,4 +44,13 @@
 - test_fleet_models：生产弹仓179915项断言及16原贴图/8旧发射架资源检查通过。
 - test_fleet_flight：已有制导弹种回归通过；无制导S25O不参与雷达制导命中断言，由独立真实弹道测试覆盖。
 - test_fleet_runtime / test_fleet_structure / test_fleet_catalog 未通过：旧测试桩遗漏现有SamCatalog、KH35U/KH32/VIKHR以及水雷 DsQueuedWeapon/MineRailVisualState 等依赖，不是实际Gradle编译失败；未删断言或以此宣称通过。
-- 实机项目均 NOT_RUN；独立审查 NOT_RUN。候选包待完成；未覆盖运行整合包。
+- 实机项目均 NOT_RUN；独立审查 NOT_RUN。完整 reobfJar --offline + sealCores 通过；未覆盖运行整合包。
+
+### 构建交付
+
+- 代码提交 e9192c21；GitHub 草稿 PR #7（目标 integrate-20261014），独立审查待执行。
+- 候选包：D:/5-s25o/build/libs/early-warning-0.1.1.jar；沿用该整合基线版本，没有覆盖当前运行包或降级其版本。
+- SHA256：`8bb80f3d69e7c60808f815d37bcc28ab24240f1b07945fa088127ca512a4c832`；大小 64906022 字节。
+- 包内 build.properties 对应 e9192c21 / dirty=false；三份 seal 数据存在、核心 Work 类不在发行包，新火箭实体与三个模型/纹理均已核对。
+- workspace check 未通过：基线 AGENTS_HANDOFF.md 6177/6144、工作经验/INDEX.md 6172/6144 已超预算；本任务未改这两文件。
+- 后续从整合线合入并由既定部署者构建当前版本，客户端/服务器同包；按上列场景实测。
