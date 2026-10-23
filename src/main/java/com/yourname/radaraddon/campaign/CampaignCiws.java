@@ -41,6 +41,29 @@ public final class CampaignCiws {
         }
         return best;
     }
+    /**
+     * T-72: nearest ground or surface vehicle. Aircraft are skipped by TAOV's class and, for player-built ones TAOV does not
+     * know, by height: hull bottom more than AIR_CLEARANCE above the ground or sea (user 10-23: tanks shot at aircraft).
+     */
+    @Nullable public static CiwsVsTargeting.Aim pickGround(ServerLevel l,Vec3 muzzle,long keep,double range){
+        CampaignSavedData d=CampaignSavedData.get(l);
+        CiwsVsTargeting.Aim best=null;
+        for(VsShipCache.CachedShip s:VsShipCache.queryAround(l,muzzle,range+64,Double.NEGATIVE_INFINITY)){
+            CiwsVsTargeting.Aim a=aim(l,d,muzzle,s,range);if(a==null||a.aircraft()||airborne(l,a.shipId()))continue;
+            if(a.shipId()==keep)return a;
+            if(best==null||a.dist()<best.dist())best=a;
+        }
+        return best;
+    }
+    /** Hull bottom above ground/sea by more than CampaignIntel.AIR_CLEARANCE (unloaded ground counts as sea level). */
+    static boolean airborne(ServerLevel l,long id){
+        Object raw=VS2ReflectionHelper.getLoadedShipById(l,id);AABB box=raw==null?null:VS2ReflectionHelper.getShipAABB(raw);
+        if(box==null||!Double.isFinite(box.minY))return false;
+        int x=net.minecraft.util.Mth.floor((box.minX+box.maxX)/2),z=net.minecraft.util.Mth.floor((box.minZ+box.maxZ)/2);
+        double floor=l.getSeaLevel();var c=l.getChunkSource().getChunkNow(x>>4,z>>4);
+        if(c!=null)floor=Math.max(floor,c.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x&15,z&15)+1);
+        return CampaignIntel.airborne(box.minY,floor);
+    }
     @Nullable private static CiwsVsTargeting.Aim aim(ServerLevel l,CampaignSavedData d,Vec3 muzzle,VsShipCache.CachedShip s,double range){
         long id=s.id();if(id<=0||CampaignRuntime.unit(l,id)!=null||com.yourname.radaraddon.munitions.AiCombatMass.isTaovAi(id))return null;
         Object raw=VS2ReflectionHelper.getLoadedShipById(l,id);if(raw==null)raw=VS2ReflectionHelper.getShipById(l,id);
@@ -54,10 +77,13 @@ public final class CampaignCiws {
 
     /** 射程内最近的、不在 VS 载具里的玩家（步行、鞘翅、原版船/矿车等）。 */
     @Nullable public static ServerPlayer pickPerson(ServerLevel l,Vec3 muzzle,@Nullable UUID keep){return pickPerson(l,muzzle,keep,RANGE);}
-    @Nullable public static ServerPlayer pickPerson(ServerLevel l,Vec3 muzzle,@Nullable UUID keep,double range){
+    @Nullable public static ServerPlayer pickPerson(ServerLevel l,Vec3 muzzle,@Nullable UUID keep,double range){return pickPerson(l,muzzle,keep,range,false);}
+    /** groundOnly: skip players in the air (elytra, falling, ...): the T-72 (user 10-23). */
+    @Nullable public static ServerPlayer pickPerson(ServerLevel l,Vec3 muzzle,@Nullable UUID keep,double range,boolean groundOnly){
         CampaignSavedData d=CampaignSavedData.get(l);ServerPlayer best=null;double bestD=range*range;
         for(ServerPlayer p:l.players()){
             if(!p.isAlive()||p.isSpectator()||CampaignIntel.exempt(d,p)||CampaignIntel.playerShip(p)!=0)continue;
+            if(groundOnly&&(p.isFallFlying()||CampaignIntel.airborne(l,p)))continue;
             double d2=p.position().distanceToSqr(muzzle);if(d2>range*range)continue;
             if(p.getUUID().equals(keep))return p;
             if(d2<bestD){bestD=d2;best=p;}

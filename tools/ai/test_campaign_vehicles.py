@@ -86,7 +86,17 @@ check("!(launcher!=null&&launcher.kind==CampaignKind.TOR)" in comb, "Tor rounds 
 
 # 4. Gepard / T-72
 check('d.config.get("gepard_range")' in be and "CampaignCiws.pickShip(l, muzzle, keepShip, range)" in be, "Gepard: CIWS rules, longer reach")
-check("if (ship != null && ship.aircraft()) ship = null;" in be, "T-72 does not shoot aircraft")
+check("CampaignCiws.pickGround(l, eye, keepShip, range)" in be and "a.aircraft()||airborne(l,a.shipId())" in rd("campaign/CampaignCiws.java"),
+      "T-72 does not shoot aircraft, TAOV-classed or player-built in the air (user 10-23)")
+check("pickPerson(l, eye, keepPerson, Math.min(range, 300), true)" in be and "if(groundOnly&&(p.isFallFlying()||CampaignIntel.airborne(l,p)))continue;" in rd("campaign/CampaignCiws.java"),
+      "T-72 leaves players in the air alone")
+gun, shot = rd("campaign/CampaignTankGun.java"), rd("compat/cbcms/CbcMsTankShot.java")
+check('new ResourceLocation(CbcMsApSpawn.CBCMS, "normal_ap_shot")' in shot and "proj.shoot(dir.x, dir.y, dir.z, (float) p.vel(), 0f);" in shot and "proj.setLifetime(Math.max(proj.getLifetime(), lifetime));" in shot,
+      "T-72 fires a CBCMS standard AP shot at its JSON muzzle velocity, living long enough to arrive (user 10-23)")
+check("if (!ModList.get().isLoaded(CBCMS)) return false;" in gun and "FireControlSolver.solveCbc(muzzle, Vec3.ZERO, aim, targetVel, p.vel(), p.gravity(), p.drag(), p.quadratic(), MAX_TICKS)" in gun,
+      "drop and lead from the shot's own ballistics; CBCMS classes only touched when it is loaded")
+check("if (CampaignTankGun.fire(l, muzzle, aim, targetVel)) return;" in be, "the instant explosion is only the fallback without CBCMS")
+check(re.search(r"^public final class CbcMsTankShot\b", shot, re.M) is not None and re.search(r"^final class CampaignTankGun\b", gun, re.M) is not None, "top-level classes")
 check("Level.ExplosionInteraction.NONE" in be, "T-72 near a person on foot does not crater land")
 check("switch" not in re.sub(r"//[^\n]*", "", be), "no enum switch on the tick path")
 ciws = rd("campaign/CampaignCiws.java")
