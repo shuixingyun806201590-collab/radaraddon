@@ -131,6 +131,9 @@ public final class CampaignBodies {
                 if(VsPhysics.shipById(l,u.shipId)==null){if(missing(l,d,u))live--;continue;}
                 u.missingSince=-1;if(!u.shell)lease(l,u); // a shell holds no world-chunk lease
                 double distance=CampaignRuntime.near(l,u.pos);
+                // Flying home out past `materialize`: no player will meet it, so it gives its physics slot back now (10-23: six live aircraft going
+                // home to a node 3300 blocks out sat inside dropRange 4100 for good, "实体上限 6/6", and nothing new became real near the player).
+                if(u.task.equals("RETURN")&&!u.shell&&distance>d.config.get("materialize")&&d.clock-u.lastHit>=QUIET_TICKS&&!CampaignCombat.engagedNear(l,u.pos,256)){if(virtualize(l,d,u))live--;continue;}
                 if(distance>CampaignShell.dropRange(d,u.kind)){if(u.farSince<0)u.farSince=d.clock;boolean wasShell=u.shell;
                     if(d.clock-u.farSince>=d.config.ticks("virtualize_delay")&&d.clock-u.lastHit>=QUIET_TICKS&&!CampaignCombat.engagedNear(l,u.pos,256)&&virtualize(l,d,u)&&!wasShell)live--;
                 }else{u.farSince=-1;
@@ -168,9 +171,10 @@ public final class CampaignBodies {
         if(!candidates.isEmpty()&&live>=d.config.get("live_limit")){
             // A waiting stronghold transport may take the slot of any quiet live unit (it must be real to be shot down); never evict the transport itself.
             boolean transportWaits=candidates.stream().anyMatch(u->u.task.equals("SUPPLY"));
-            CampaignUnit far=d.units.values().stream().filter(x->x.alive()&&x.kind.mobile()&&x.live()&&!x.shell&&!x.task.equals("SUPPLY")&&d.clock-x.lastHit>=QUIET_TICKS&&(transportWaits||CampaignRuntime.near(l,x.pos)>d.config.get("materialize")))
-                .max(Comparator.comparingDouble(x->CampaignRuntime.near(l,x.pos))).orElse(null);
-            if(far!=null&&virtualize(l,d,far))live--;
+            // Farthest first; one that cannot be torn down right now (a ship or entity touching it) no longer blocks the next.
+            List<CampaignUnit> far=d.units.values().stream().filter(x->x.alive()&&x.kind.mobile()&&x.live()&&!x.shell&&!x.task.equals("SUPPLY")&&d.clock-x.lastHit>=QUIET_TICKS&&(transportWaits||CampaignRuntime.near(l,x.pos)>d.config.get("materialize")))
+                .sorted(Comparator.comparingDouble((CampaignUnit x)->CampaignRuntime.near(l,x.pos)).reversed()).limit(3).toList();
+            for(CampaignUnit x:far)if(virtualize(l,d,x)){live--;break;}
         }
         boolean physicsFull=live>=d.config.get("live_limit");
         if(d.clock<d.nextSpawn||physicsFull&&!CampaignShell.room(d))return;
