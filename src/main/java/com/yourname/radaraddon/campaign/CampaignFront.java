@@ -154,6 +154,7 @@ public final class CampaignFront {
                 all(l,"§a[战役] 据点 #"+s.id+" 的敌方运输直升机"+(killed?"被击落":"撤离")+"，物资未能投放"+(end?"。第 "+s.wave+" 波守住！":"。"));
                 if(end){waveCleared(l,d,s);return false;}
             }else{
+                t.lastKnown=approach(s,t); // a save from before the altitude fix carries the ground-level aim point
                 // 只有实体化的运输机才算悬停（玩家看得见、打得着）；离开投放圈进度保留不清零。
                 if(t.live()&&flat(t.pos,s.pos)<=CampaignSiege.HOVER_RANGE){
                     if(s.hover==0)all(l,"§c[战役] 敌方运输直升机正在据点 #"+s.id+" 上空投放物资托盘！"+CampaignSiege.hoverTicks(s)/20+" 秒内击落它！");
@@ -190,7 +191,7 @@ public final class CampaignFront {
             if(busy&&slot.arrivedAt>=0&&d.clock-slot.lastTarget>=CampaignSiege.noTargetTicks(s)){u.task="RETURN";u.hostile=null;busy=false;}
             if(!busy){s.ready[slot.type]=d.clock+CampaignSiege.cooldown(s,slot.type)/2;s.slots.remove(slot);if(!u.task.equals("RETURN"))u.task="RETURN";continue;}
             // Inbound: keep the track fresh so lost_contact does not turn it around on a long flight from another node.
-            if(slot.arrivedAt<0&&u.task.equals("REINFORCE")){u.lastSeen=d.clock;if(u.hostile==null&&!in.isEmpty())u.hostile=in.get(0).getUUID();}
+            if(slot.arrivedAt<0&&u.task.equals("REINFORCE")){u.lastSeen=d.clock;u.lastKnown=approach(s,u);if(u.hostile==null&&!in.isEmpty())u.hostile=in.get(0).getUUID();}
         }
         if(in.isEmpty())return;
         int air=0,bombers=0;for(SiegeSlot slot:s.slots)if(slot.bomber)bombers++;else air++;
@@ -214,8 +215,17 @@ public final class CampaignFront {
         return true;
     }
     static void aim(CampaignSavedData d,CampaignUnit u,CampaignSite s,UUID hostile,String task){
-        u.group=group(s);u.battleNode=u.node;u.reinforcement=true;u.task=task;u.hostile=hostile;u.lastKnown=s.pos;u.lastSeen=d.clock;
+        u.group=group(s);u.battleNode=u.node;u.reinforcement=true;u.task=task;u.hostile=hostile;u.lastKnown=approach(s,u);u.lastSeen=d.clock;
         Vec3 dir=new Vec3(s.pos.x-u.pos.x,0,s.pos.z-u.pos.z);u.vel=(dir.lengthSqr()<1?new Vec3(0,0,1):dir.normalize()).scale(u.kind.speed);
+    }
+
+    /**
+     * 飞向据点时瞄的点（10-23 实机：瞄据点地面高度 + 30/45 格，虚拟机在丘陵上卡 terrain_wait 到不了、低空刷出来掉进海里）。
+     * 移动时还会再加机种高度：运输机 +40（悬停约离地 100），编队轰炸机 +160，栏位机按机种 +30/45。
+     */
+    static Vec3 approach(CampaignSite s,CampaignUnit u){
+        double up=u.task.equals("SUPPLY")?60:u.task.equals("RAID")?0:u.kind==CampaignKind.HELI?70:180;
+        return new Vec3(s.pos.x,s.pos.y+up,s.pos.z);
     }
 
     /** 第 2 波起的轰炸机编队（不占轰炸机栏位）：投弹不破坏地形，投完直飞 800 格消失；投弹成功本波延长，全员安全离开则立刻下一编队。 */

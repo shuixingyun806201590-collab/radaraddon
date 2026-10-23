@@ -308,6 +308,7 @@ public final class CampaignBodies {
             network.getAttachedData().set(TaovAISpawningUtils.AI_INFO,info(u));vs.setSlug(slug(u));
         }
         u.representation="LIVE";u.generation++;u.farSince=-1;u.missingSince=-1;u.diagnostic="";d.setDirty();
+        com.yourname.radaraddon.RadarAddonMod.LOGGER.info("Campaign unit {} {} {} task {} is real: ship {} at ({}, {}, {})",u.contact,u.kind,u.blueprint,u.task,u.shipId,Math.round(u.pos.x),Math.round(u.pos.y),Math.round(u.pos.z));
         // TAOV already spawned the hull at u.pos: a failed pose restore only loses the heading. It used to abort the bind here, leaving a LIVE
         // fighter without its fire program, loadout or damage state (user 10-19 debug: pose_restore_failed, never attacked).
         org.joml.Quaterniond pose=CampaignShell.hull(u); // flight attitude x this blueprint's learned nose offset
@@ -331,7 +332,8 @@ public final class CampaignBodies {
         var box=VsPhysics.worldBounds(ship);if(box!=null){
             // Seated crew/pilot entities, items and projectiles no longer pin a hull live forever; players and free-standing mobs still do.
             if(!l.getEntities((net.minecraft.world.entity.Entity)null,box.inflate(8),e->e.isAlive()&&(e instanceof net.minecraft.world.entity.player.Player||e instanceof net.minecraft.world.entity.LivingEntity&&!e.isPassenger())).isEmpty()){u.diagnostic="nearby_entity_contact";return false;}
-            for(Object other:com.yourname.radaraddon.destruction.WeaponDestructionService.shipCandidates(l,box.inflate(8)))if(VsPhysics.shipId(other)!=u.shipId){var bounds=VsPhysics.worldBounds(other);if(bounds!=null&&bounds.intersects(box.inflate(8))){u.diagnostic="nearby_ship_contact";return false;}}
+            // Another campaign hull touching it does not pin it (10-23: returning aircraft parked together at their node all refused teardown).
+            for(Object other:com.yourname.radaraddon.destruction.WeaponDestructionService.shipCandidates(l,box.inflate(8)))if(VsPhysics.shipId(other)!=u.shipId&&!member(l,VsPhysics.shipId(other))){var bounds=VsPhysics.worldBounds(other);if(bounds!=null&&bounds.intersects(box.inflate(8))){u.diagnostic="nearby_ship_contact";return false;}}
         }
         // No hull snapshot and no forced save: the marker plus schedule() reconciliation cover an interrupted teardown.
         u.representation="DEMATERIALIZING";d.setDirty();
