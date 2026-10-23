@@ -152,6 +152,9 @@ check("!CampaignFront.capExempt(d,u)).count()" in bodies and "&&!CampaignFront.c
 check('!x.task.equals("SUPPLY")' in bodies and "transportWaits" in bodies, "a waiting transport may take any quiet live slot; the transport is never evicted")
 check('if(u.task.equals("RETURN")&&!u.shell&&distance>d.config.get("materialize")' in bodies, "a live aircraft flying home past materialize gives its physics slot back (10-23: 6/6 held 3300 blocks out)")
 check("for(CampaignUnit x:far)if(virtualize(l,d,x)){live--;break;}" in bodies, "slot eviction tries the next unit when the farthest cannot be torn down")
+check("u.lastKnown=approach(s,u);" in front and "u.kind==CampaignKind.HELI?70:180" in front, "stronghold aircraft aim well above the site (10-23: terrain_wait at ground+45, a fighter spawned low over the sea)")
+check("!member(l,VsPhysics.shipId(other))" in bodies, "campaign hulls parked together do not block each other's teardown")
+check("is real: ship {}" in bodies, "every materialization is logged with kind, blueprint and task")
 check("double ring=SPAWN_MIN_AIR+300;" in rt and 'near(l,u.pos)>d.config.get("materialize")){u.vel=u.vel.scale(.85);return;}' in rt, "a virtual transport/formation holds outside the no-spawn ring until it becomes real")
 # 5. presence, side missions, failure, capture, rewards
 check("d.clock-s.emptySince>=CampaignSiege.graceTicks(s)" in front and 'fail(l,d,s,"节点内无人坚守")' in front, "the node must stay manned (60 s grace)")
