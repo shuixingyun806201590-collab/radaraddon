@@ -1,0 +1,58 @@
+{
+  "odab500pm": {
+    "format": "free",
+    "meshes": 22,
+    "groups": 3,
+    "textures": [
+      {
+        "name": "odab_atlas.png",
+        "width": 512,
+        "height": 512
+      }
+    ],
+    "faces": 1452,
+    "maxFaceVertices": 4
+  },
+  "parachute_open": {
+    "format": "free",
+    "meshes": 49,
+    "groups": 3,
+    "textures": [
+      {
+        "name": "odab_atlas.png",
+        "width": 512,
+        "height": 512
+      }
+    ],
+    "faces": 720,
+    "maxFaceVertices": 4
+  },
+  "parachute_packed": {
+    "format": "free",
+    "meshes": 49,
+    "groups": 3,
+    "textures": [
+      {
+        "name": "odab_atlas.png",
+        "width": 512,
+        "height": 512
+      }
+    ],
+    "faces": 720,
+    "maxFaceVertices": 4
+  },
+  "odab500pm_rig": {
+    "format": "free",
+    "meshes": 71,
+    "groups": 6,
+    "textures": [
+      {
+        "name": "odab_atlas.png",
+        "width": 512,
+        "height": 512
+      }
+    ],
+    "faces": 2172,
+    "maxFaceVertices": 4
+  }
+}

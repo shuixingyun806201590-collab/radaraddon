@@ -1,0 +1,1569 @@
+{
+  "pass": true,
+  "states": [
+    {
+      "time": 0,
+      "mode": "full",
+      "state": {
+        "t": 0,
+        "deploy": 0,
+        "position": [
+          0,
+          27,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "bombVisible": true,
+        "mist": {
+          "u": 0,
+          "visible": false,
+          "radius": 1.14,
+          "opacity": 0
+        },
+        "fire": {
+          "u": 0,
+          "visible": false,
+          "radius": 4.4,
+          "opacity": 0,
+          "flash": 0
+        },
+        "smoke": {
+          "u": 0,
+          "visible": false,
+          "radius": 12.920000000000002,
+          "opacity": 0
+        },
+        "shockwave": {
+          "u": 0,
+          "visible": false,
+          "radius": 0,
+          "opacity": 1
+        },
+        "dust": {
+          "u": 0,
+          "visible": false,
+          "radius": 4.56,
+          "opacity": 0
+        },
+        "light": 0,
+        "shake": 0,
+        "stage": "\u6295\u653e"
+      },
+      "visible": {
+        "mist": false,
+        "fire": false,
+        "smoke": false
+      },
+      "clips": [
+        {
+          "name": "parachute_deploy",
+          "duration": 4.0333333015441895,
+          "tracks": 50
+        }
+      ],
+      "meshes": 1,
+      "rendererInfo": {
+        "frame": 14,
+        "calls": 1,
+        "triangles": 2,
+        "points": 0,
+        "lines": 0
+      },
+      "glError": 0
+    },
+    {
+      "time": 1.2,
+      "mode": "full",
+      "state": {
+        "t": 1.2,
+        "deploy": 0,
+        "position": [
+          0,
+          20.951999999999998,
+          0
+        ],
+        "rotation": [
+          0,
+          0.05646424733950354,
+          0
+        ],
+        "bombVisible": true,
+        "mist": {
+          "u": 0,
+          "visible": false,
+          "radius": 1.14,
+          "opacity": 0
+        },
+        "fire": {
+          "u": 0,
+          "visible": false,
+          "radius": 4.4,
+          "opacity": 0,
+          "flash": 0
+        },
+        "smoke": {
+          "u": 0,
+          "visible": false,
+          "radius": 12.920000000000002,
+          "opacity": 0
+        },
+        "shockwave": {
+          "u": 0,
+          "visible": false,
+          "radius": 0,
+          "opacity": 1
+        },
+        "dust": {
+          "u": 0,
+          "visible": false,
+          "radius": 4.56,
+          "opacity": 0
+        },
+        "light": 0,
+        "shake": 0,
+        "stage": "\u6295\u653e"
+      },
+      "visible": {
+        "mist": false,
+        "fire": false,
+        "smoke": false
+      },
+      "clips": [
+        {
+          "name": "parachute_deploy",
+          "duration": 4.0333333015441895,
+          "tracks": 50
+        }
+      ],
+      "meshes": 1,
+      "rendererInfo": {
+        "frame": 21,
+        "calls": 1,
+        "triangles": 2,
+        "points": 0,
+        "lines": 0
+      },
+      "glError": 0
+    },
+    {
+      "time": 1.6,
+      "mode": "full",
+      "state": {
+        "t": 1.6,
+        "deploy": 0,
+        "position": [
+          0,
+          17.848,
+          0
+        ],
+        "rotation": [
+          -0.0,
+          0.07173560908995229,
+          0
+        ],
+        "bombVisible": true,
+        "mist": {
+          "u": 0,
+          "visible": false,
+          "radius": 1.14,
+          "opacity": 0
+        },
+        "fire": {
+          "u": 0,
+          "visible": false,
+          "radius": 4.4,
+          "opacity": 0,
+          "flash": 0
+        },
+        "smoke": {
+          "u": 0,
+          "visible": false,
+          "radius": 12.920000000000002,
+          "opacity": 0
+        },
+        "shockwave": {
+          "u": 0,
+          "visible": false,
+          "radius": 0,
+          "opacity": 1
+        },
+        "dust": {
+          "u": 0,
+          "visible": false,
+          "radius": 4.56,
+          "opacity": 0
+        },
+        "light": 0,
+        "shake": 0,
+        "stage": "\u964d\u843d\u4f1e\u7f13\u964d"
+      },
+      "visible": {
+        "mist": false,
+        "fire": false,
+        "smoke": false
+      },
+      "clips": [
+        {
+          "name": "parachute_deploy",
+          "duration": 4.0333333015441895,
+          "tracks": 50
+        }
+      ],
+      "meshes": 1,
+      "rendererInfo": {
+        "frame": 28,
+        "calls": 1,
+        "triangles": 2,
+        "points": 0,
+        "lines": 0
+      },
+      "glError": 0
+    },
+    {
+      "time": 1.9,
+      "mode": "full",
+      "state": {
+        "t": 1.9,
+        "deploy": 0.23601375065830196,
+        "position": [
+          0.056638662664942295,
+          15.826794566471996,
+          0.041256786801396925
+        ],
+        "rotation": [
+          -0.009738531087760792,
+          0.06214382606604176,
+          0.0016755227534355488
+        ],
+        "bombVisible": true,
+        "mist": {
+          "u": 0,
+          "visible": false,
+          "radius": 1.14,
+          "opacity": 0
+        },
+        "fire": {
+          "u": 0,
+          "visible": false,
+          "radius": 4.4,
+          "opacity": 0,
+          "flash": 0
+        },
+        "smoke": {
+          "u": 0,
+          "visible": false,
+          "radius": 12.920000000000002,
+          "opacity": 0
+        },
+        "shockwave": {
+          "u": 0,
+          "visible": false,
+          "radius": 0,
+          "opacity": 1
+        },
+        "dust": {
+          "u": 0,
+          "visible": false,
+          "radius": 4.56,
+          "opacity": 0
+        },
+        "light": 0,
+        "shake": 0,
+        "stage": "\u964d\u843d\u4f1e\u7f13\u964d"
+      },
+      "visible": {
+        "mist": false,
+        "fire": false,
+        "smoke": false
+      },
+      "clips": [
+        {
+          "name": "parachute_deploy",
+          "duration": 4.0333333015441895,
+          "tracks": 50
+        }
+      ],
+      "meshes": 1,
+      "rendererInfo": {
+        "frame": 35,
+        "calls": 1,
+        "triangles": 2,
+        "points": 0,
+        "lines": 0
+      },
+      "glError": 0
+    },
+    {
+      "time": 2.2,
+      "mode": "full",
+      "state": {
+        "t": 2.2,
+        "deploy": 0.6924411959612451,
+        "position": [
+          0.16168740693028688,
+          14.514095155338872,
+          0.12458031507695067
+        ],
+        "rotation": [
+          -0.03792184297527442,
+          0.027409866981103113,
+          -0.017907129742012473
+        ],
+        "bombVisible": true,
+        "mist": {
+          "u": 0,
+          "visible": false,
+          "radius": 1.14,
+          "opacity": 0
+        },
+        "fire": {
+          "u": 0,
+          "visible": false,
+          "radius": 4.4,
+          "opacity": 0,
+          "flash": 0
+        },
+        "smoke": {
+          "u": 0,
+          "visible": false,
+          "radius": 12.920000000000002,
+          "opacity": 0
+        },
+        "shockwave": {
+          "u": 0,
+          "visible": false,
+          "radius": 0,
+          "opacity": 1
+        },
+        "dust": {
+          "u": 0,
+          "visible": false,
+          "radius": 4.56,
+          "opacity": 0
+        },
+        "light": 0,
+        "shake": 0,
+        "stage": "\u964d\u843d\u4f1e\u7f13\u964d"
+      },
+      "visible": {
+        "mist": false,
+        "fire": false,
+        "smoke": false
+      },
+      "clips": [
+        {
+          "name": "parachute_deploy",
+          "duration": 4.0333333015441895,
+          "tracks": 50
+        }
+      ],
+      "meshes": 1,
+      "rendererInfo": {
+        "frame": 42,
+        "calls": 1,
+        "triangles": 2,
+        "points": 0,
+        "lines": 0
+      },
+      "glError": 0
+    },
+    {
+      "time": 2.55,
+      "mode": "full",
+      "state": {
+        "t": 2.55,
+        "deploy": 0.9999994687407447,
+        "position": [
+          0.20825219988603644,
+          13.471935275646873,
+          0.17588618272381082
+        ],
+        "rotation": [
+          -0.044029332118300825,
+          5.081868331669619e-08,
+          -0.056463212404206736
+        ],
+        "bombVisible": true,
+        "mist": {
+          "u": 0,
+          "visible": false,
+          "radius": 1.14,
+          "opacity": 0
+        },
+        "fire": {
+          "u": 0,
+          "visible": false,
+          "radius": 4.4,
+          "opacity": 0,
+          "flash": 0
+        },
+        "smoke": {
+          "u": 0,
+          "visible": false,
+          "radius": 12.920000000000002,
+          "opacity": 0
+        },
+        "shockwave": {
+          "u": 0,
+          "visible": false,
+          "radius": 0,
+          "opacity": 1
+        },
+        "dust": {
+          "u": 0,
+          "visible": false,
+          "radius": 4.56,
+          "opacity": 0
+        },
+        "light": 0,
+        "shake": 0,
+        "stage": "\u964d\u843d\u4f1e\u7f13\u964d"
+      },
+      "visible": {
+        "mist": false,
+        "fire": false,
+        "smoke": false
+      },
+      "clips": [
+        {
+          "name": "parachute_deploy",
+          "duration": 4.0333333015441895,
+          "tracks": 50
+        }
+      ],
+      "meshes": 1,
+      "rendererInfo": {
+        "frame": 49,
+        "calls": 1,
+        "triangles": 2,
+        "points": 0,
+        "lines": 0
+      },
+      "glError": 0
+    },
+    {
+      "time": 3.5,
+      "mode": "full",
+      "state": {
+        "t": 3.5,
+        "deploy": 1,
+        "position": [
+          0.0643838522231084,
+          11.69165624722573,
+          0.11479764638421071
+        ],
+        "rotation": [
+          0.04816166924760854,
+          0,
+          -0.04418866465106246
+        ],
+        "bombVisible": true,
+        "mist": {
+          "u": 0,
+          "visible": false,
+          "radius": 1.14,
+          "opacity": 0
+        },
+        "fire": {
+          "u": 0,
+          "visible": false,
+          "radius": 4.4,
+          "opacity": 0,
+          "flash": 0
+        },
+        "smoke": {
+          "u": 0,
+          "visible": false,
+          "radius": 12.920000000000002,
+          "opacity": 0
+        },
+        "shockwave": {
+          "u": 0,
+          "visible": false,
+          "radius": 0,
+          "opacity": 1
+        },
+        "dust": {
+          "u": 0,
+          "visible": false,
+          "radius": 4.56,
+          "opacity": 0
+        },
+        "light": 0,
+        "shake": 0,
+        "stage": "\u964d\u843d\u4f1e\u7f13\u964d"
+      },
+      "visible": {
+        "mist": false,
+        "fire": false,
+        "smoke": false
+      },
+      "clips": [
+        {
+          "name": "parachute_deploy",
+          "duration": 4.0333333015441895,
+          "tracks": 50
+        }
+      ],
+      "meshes": 1,
+      "rendererInfo": {
+        "frame": 56,
+        "calls": 1,
+        "triangles": 2,
+        "points": 0,
+        "lines": 0
+      },
+      "glError": 0
+    },
+    {
+      "time": 5.2,
+      "mode": "full",
+      "state": {
+        "t": 5.2,
+        "deploy": 1,
+        "position": [
+          -0.21627520117299867,
+          9.304830742704148,
+          -0.08604490430436164
+        ],
+        "rotation": [
+          -0.05484300923617808,
+          0,
+          0.06253551105635065
+        ],
+        "bombVisible": true,
+        "mist": {
+          "u": 0,
+          "visible": true,
+          "radius": 1.14,
+          "opacity": 0
+        },
+        "fire": {
+          "u": 0,
+          "visible": false,
+          "radius": 4.4,
+          "opacity": 0,
+          "flash": 0
+        },
+        "smoke": {
+          "u": 0,
+          "visible": false,
+          "radius": 12.920000000000002,
+          "opacity": 0
+        },
+        "shockwave": {
+          "u": 0,
+          "visible": false,
+          "radius": 0,
+          "opacity": 1
+        },
+        "dust": {
+          "u": 0,
+          "visible": false,
+          "radius": 4.56,
+          "opacity": 0
+        },
+        "light": 0,
+        "shake": 0,
+        "stage": "\u6c14\u96fe\u6269\u6563"
+      },
+      "visible": {
+        "mist": true,
+        "fire": false,
+        "smoke": false
+      },
+      "clips": [
+        {
+          "name": "parachute_deploy",
+          "duration": 4.0333333015441895,
+          "tracks": 50
+        }
+      ],
+      "meshes": 1,
+      "rendererInfo": {
+        "frame": 63,
+        "calls": 1,
+        "triangles": 2,
+        "points": 0,
+        "lines": 0
+      },
+      "glError": 0
+    },
+    {
+      "time": 6.4,
+      "mode": "full",
+      "state": {
+        "t": 6.4,
+        "deploy": 1,
+        "position": [
+          -0.2063896669991714,
+          7.68156122469926,
+          -0.17516141698053125
+        ],
+        "rotation": [
+          0.04216653221362271,
+          -0.0,
+          -0.05095145092448165
+        ],
+        "bombVisible": true,
+        "mist": {
+          "u": 0.46153846153846156,
+          "visible": true,
+          "radius": 9.041647701411016,
+          "opacity": 1
+        },
+        "fire": {
+          "u": 0,
+          "visible": false,
+          "radius": 4.4,
+          "opacity": 0,
+          "flash": 0
+        },
+        "smoke": {
+          "u": 0,
+          "visible": false,
+          "radius": 12.920000000000002,
+          "opacity": 0
+        },
+        "shockwave": {
+          "u": 0,
+          "visible": false,
+          "radius": 0,
+          "opacity": 1
+        },
+        "dust": {
+          "u": 0,
+          "visible": false,
+          "radius": 4.56,
+          "opacity": 0
+        },
+        "light": 0,
+        "shake": 0,
+        "stage": "\u6c14\u96fe\u6269\u6563"
+      },
+      "visible": {
+        "mist": true,
+        "fire": false,
+        "smoke": false
+      },
+      "clips": [
+        {
+          "name": "parachute_deploy",
+          "duration": 4.0333333015441895,
+          "tracks": 50
+        }
+      ],
+      "meshes": 1,
+      "rendererInfo": {
+        "frame": 70,
+        "calls": 1,
+        "triangles": 2,
+        "points": 0,
+        "lines": 0
+      },
+      "glError": 0
+    },
+    {
+      "time": 7.8,
+      "mode": "full",
+      "state": {
+        "t": 7.8,
+        "deploy": 1,
+        "position": [
+          0.027018130410486913,
+          5.791224463751908,
+          -0.13199673617921817
+        ],
+        "rotation": [
+          -0.03424196229472555,
+          -0.0,
+          -0.0060384288038440705
+        ],
+        "bombVisible": true,
+        "mist": {
+          "u": 0.9999999999999998,
+          "visible": true,
+          "radius": 19,
+          "opacity": 1
+        },
+        "fire": {
+          "u": 0,
+          "visible": false,
+          "radius": 4.4,
+          "opacity": 0,
+          "flash": 0
+        },
+        "smoke": {
+          "u": 0,
+          "visible": false,
+          "radius": 12.920000000000002,
+          "opacity": 0
+        },
+        "shockwave": {
+          "u": 0,
+          "visible": false,
+          "radius": 0,
+          "opacity": 1
+        },
+        "dust": {
+          "u": 0,
+          "visible": false,
+          "radius": 4.56,
+          "opacity": 0
+        },
+        "light": 0,
+        "shake": 0,
+        "stage": "\u6c14\u96fe\u6269\u6563"
+      },
+      "visible": {
+        "mist": true,
+        "fire": false,
+        "smoke": false
+      },
+      "clips": [
+        {
+          "name": "parachute_deploy",
+          "duration": 4.0333333015441895,
+          "tracks": 50
+        }
+      ],
+      "meshes": 1,
+      "rendererInfo": {
+        "frame": 77,
+        "calls": 1,
+        "triangles": 2,
+        "points": 0,
+        "lines": 0
+      },
+      "glError": 0
+    },
+    {
+      "time": 8.2,
+      "mode": "full",
+      "state": {
+        "t": 8.2,
+        "deploy": 1,
+        "position": [
+          0.10240234039573085,
+          5.25121133575329,
+          -0.09303577999153731
+        ],
+        "rotation": [
+          -0.05490507834167262,
+          -0.0,
+          0.03680445439070726
+        ],
+        "bombVisible": true,
+        "mist": {
+          "u": 1,
+          "visible": true,
+          "radius": 19,
+          "opacity": 1
+        },
+        "fire": {
+          "u": 0,
+          "visible": false,
+          "radius": 4.4,
+          "opacity": 0,
+          "flash": 0
+        },
+        "smoke": {
+          "u": 0,
+          "visible": false,
+          "radius": 12.920000000000002,
+          "opacity": 0
+        },
+        "shockwave": {
+          "u": 0,
+          "visible": false,
+          "radius": 0,
+          "opacity": 1
+        },
+        "dust": {
+          "u": 0,
+          "visible": false,
+          "radius": 4.56,
+          "opacity": 0
+        },
+        "light": 0,
+        "shake": 0,
+        "stage": "\u6c14\u96fe\u505c\u7559"
+      },
+      "visible": {
+        "mist": true,
+        "fire": false,
+        "smoke": false
+      },
+      "clips": [
+        {
+          "name": "parachute_deploy",
+          "duration": 4.0333333015441895,
+          "tracks": 50
+        }
+      ],
+      "meshes": 1,
+      "rendererInfo": {
+        "frame": 84,
+        "calls": 1,
+        "triangles": 2,
+        "points": 0,
+        "lines": 0
+      },
+      "glError": 0
+    },
+    {
+      "time": 8.599,
+      "mode": "full",
+      "state": {
+        "t": 8.599,
+        "deploy": 1,
+        "position": [
+          0.16672661004079126,
+          4.712555262751803,
+          -0.046949998315351696
+        ],
+        "rotation": [
+          -0.039133479582006664,
+          -0.0,
+          0.06503849073679648
+        ],
+        "bombVisible": true,
+        "mist": {
+          "u": 1,
+          "visible": true,
+          "radius": 19,
+          "opacity": 1
+        },
+        "fire": {
+          "u": 0,
+          "visible": false,
+          "radius": 4.4,
+          "opacity": 0,
+          "flash": 0
+        },
+        "smoke": {
+          "u": 0,
+          "visible": false,
+          "radius": 12.920000000000002,
+          "opacity": 0
+        },
+        "shockwave": {
+          "u": 0,
+          "visible": false,
+          "radius": 0,
+          "opacity": 1
+        },
+        "dust": {
+          "u": 0,
+          "visible": false,
+          "radius": 4.56,
+          "opacity": 0
+        },
+        "light": 0,
+        "shake": 0,
+        "stage": "\u6c14\u96fe\u505c\u7559"
+      },
+      "visible": {
+        "mist": true,
+        "fire": false,
+        "smoke": false
+      },
+      "clips": [
+        {
+          "name": "parachute_deploy",
+          "duration": 4.0333333015441895,
+          "tracks": 50
+        }
+      ],
+      "meshes": 1,
+      "rendererInfo": {
+        "frame": 91,
+        "calls": 1,
+        "triangles": 2,
+        "points": 0,
+        "lines": 0
+      },
+      "glError": 0
+    },
+    {
+      "time": 8.65,
+      "mode": "full",
+      "state": {
+        "t": 8.65,
+        "deploy": 1,
+        "position": [
+          0.17379825430209017,
+          4.643704771101129,
+          -0.040717843867985645
+        ],
+        "rotation": [
+          -0.034778097547904965,
+          -0.0,
+          0.06693189161905876
+        ],
+        "bombVisible": false,
+        "mist": {
+          "u": 1,
+          "visible": true,
+          "radius": 19,
+          "opacity": 0.9570312499999989
+        },
+        "fire": {
+          "u": 0.014285714285714488,
+          "visible": true,
+          "radius": 9.860430416261837,
+          "opacity": 1,
+          "flash": 0.9216104472977227
+        },
+        "smoke": {
+          "u": 0,
+          "visible": false,
+          "radius": 12.920000000000002,
+          "opacity": 0
+        },
+        "shockwave": {
+          "u": 0,
+          "visible": true,
+          "radius": 0,
+          "opacity": 1
+        },
+        "dust": {
+          "u": 0,
+          "visible": false,
+          "radius": 4.56,
+          "opacity": 0
+        },
+        "light": 21.547195728192133,
+        "shake": 0.14737153555403631,
+        "stage": "\u7a81\u7136\u5f15\u71c3"
+      },
+      "visible": {
+        "mist": true,
+        "fire": true,
+        "smoke": false
+      },
+      "clips": [
+        {
+          "name": "parachute_deploy",
+          "duration": 4.0333333015441895,
+          "tracks": 50
+        }
+      ],
+      "meshes": 1,
+      "rendererInfo": {
+        "frame": 99,
+        "calls": 1,
+        "triangles": 1152,
+        "points": 0,
+        "lines": 0
+      },
+      "glError": 0
+    },
+    {
+      "time": 9.3,
+      "mode": "full",
+      "state": {
+        "t": 9.3,
+        "deploy": 1,
+        "position": [
+          0.23378989284478657,
+          3.766201366943358,
+          0.040477490220876065
+        ],
+        "rotation": [
+          0.03460260459165339,
+          -0.0,
+          0.0515588710278449
+        ],
+        "bombVisible": false,
+        "mist": {
+          "u": 1,
+          "visible": false,
+          "radius": 19,
+          "opacity": 0
+        },
+        "fire": {
+          "u": 0.20000000000000032,
+          "visible": true,
+          "radius": 21.90290846619461,
+          "opacity": 1,
+          "flash": 1.1253517471925352e-07
+        },
+        "smoke": {
+          "u": 0,
+          "visible": false,
+          "radius": 12.920000000000002,
+          "opacity": 0
+        },
+        "shockwave": {
+          "u": 0.2600000000000001,
+          "visible": true,
+          "radius": 15.92319086812466,
+          "opacity": 0.7399999999999999
+        },
+        "dust": {
+          "u": 0.06097560975609757,
+          "visible": true,
+          "radius": 11.73963146723674,
+          "opacity": 0.4113405203058575
+        },
+        "light": 4.480001800562793,
+        "shake": 0.010945811272539187,
+        "stage": "\u7a81\u7136\u5f15\u71c3"
+      },
+      "visible": {
+        "mist": false,
+        "fire": true,
+        "smoke": false
+      },
+      "clips": [
+        {
+          "name": "parachute_deploy",
+          "duration": 4.0333333015441895,
+          "tracks": 50
+        }
+      ],
+      "meshes": 1,
+      "rendererInfo": {
+        "frame": 107,
+        "calls": 1,
+        "triangles": 1152,
+        "points": 0,
+        "lines": 0
+      },
+      "glError": 0
+    },
+    {
+      "time": 11,
+      "mode": "full",
+      "state": {
+        "t": 11,
+        "deploy": 1,
+        "position": [
+          0.09451552172891703,
+          1.4712000519926107,
+          0.17787028209786004
+        ],
+        "rotation": [
+          -0.049235305230082495,
+          -0.0,
+          -0.06641911485426868
+        ],
+        "bombVisible": false,
+        "mist": {
+          "u": 1,
+          "visible": false,
+          "radius": 19,
+          "opacity": 0
+        },
+        "fire": {
+          "u": 0.6857142857142858,
+          "visible": true,
+          "radius": 21.99999968182762,
+          "opacity": 0.9708879803483241,
+          "flash": 2.0757965768040145e-82
+        },
+        "smoke": {
+          "u": 0.07563025210084036,
+          "visible": true,
+          "radius": 13.466050420168068,
+          "opacity": 0.5440667616527581
+        },
+        "shockwave": {
+          "u": 0.9399999999999998,
+          "visible": true,
+          "radius": 40.16995497890138,
+          "opacity": 0.060000000000000164
+        },
+        "dust": {
+          "u": 0.26829268292682923,
+          "visible": true,
+          "radius": 20.778142963044026,
+          "opacity": 0.5
+        },
+        "light": 0.6914285714285708,
+        "shake": 1.219117256835368e-05,
+        "stage": "\u706b\u7403\u51b7\u5374"
+      },
+      "visible": {
+        "mist": false,
+        "fire": true,
+        "smoke": true
+      },
+      "clips": [
+        {
+          "name": "parachute_deploy",
+          "duration": 4.0333333015441895,
+          "tracks": 50
+        }
+      ],
+      "meshes": 1,
+      "rendererInfo": {
+        "frame": 115,
+        "calls": 1,
+        "triangles": 1152,
+        "points": 0,
+        "lines": 0
+      },
+      "glError": 0
+    },
+    {
+      "time": 13.5,
+      "mode": "full",
+      "state": {
+        "t": 13.5,
+        "deploy": 1,
+        "position": [
+          -0.23933560436865545,
+          -1.9037999995753943,
+          -0.00453948572585857
+        ],
+        "rotation": [
+          -0.004157666464262193,
+          0,
+          0.02668753441584581
+        ],
+        "bombVisible": false,
+        "mist": {
+          "u": 1,
+          "visible": false,
+          "radius": 19,
+          "opacity": 0
+        },
+        "fire": {
+          "u": 1,
+          "visible": false,
+          "radius": 21.99999999991008,
+          "opacity": 0,
+          "flash": 0
+        },
+        "smoke": {
+          "u": 0.28571428571428575,
+          "visible": true,
+          "radius": 14.982857142857144,
+          "opacity": 1
+        },
+        "shockwave": {
+          "u": 1,
+          "visible": false,
+          "radius": 42,
+          "opacity": 0
+        },
+        "dust": {
+          "u": 0.573170731707317,
+          "visible": true,
+          "radius": 29.181951517760588,
+          "opacity": 0.3636504737499453
+        },
+        "light": 0,
+        "shake": 0,
+        "stage": "\u6b8b\u4f59\u70df\u96fe"
+      },
+      "visible": {
+        "mist": false,
+        "fire": false,
+        "smoke": true
+      },
+      "clips": [
+        {
+          "name": "parachute_deploy",
+          "duration": 4.0333333015441895,
+          "tracks": 50
+        }
+      ],
+      "meshes": 1,
+      "rendererInfo": {
+        "frame": 122,
+        "calls": 1,
+        "triangles": 2,
+        "points": 0,
+        "lines": 0
+      },
+      "glError": 0
+    },
+    {
+      "time": 18,
+      "mode": "full",
+      "state": {
+        "t": 18,
+        "deploy": 1,
+        "position": [
+          0.194934980611345,
+          -7.978799999999929,
+          0.006052148499804605
+        ],
+        "rotation": [
+          0.005539440334587919,
+          0,
+          -0.0351252510714402
+        ],
+        "bombVisible": false,
+        "mist": {
+          "u": 1,
+          "visible": false,
+          "radius": 19,
+          "opacity": 0
+        },
+        "fire": {
+          "u": 1,
+          "visible": false,
+          "radius": 21.99999999991008,
+          "opacity": 0,
+          "flash": 0
+        },
+        "smoke": {
+          "u": 0.6638655462184874,
+          "visible": true,
+          "radius": 17.71310924369748,
+          "opacity": 1
+        },
+        "shockwave": {
+          "u": 1,
+          "visible": false,
+          "radius": 42,
+          "opacity": 0
+        },
+        "dust": {
+          "u": 1,
+          "visible": false,
+          "radius": 38,
+          "opacity": 0
+        },
+        "light": 0,
+        "shake": 0,
+        "stage": "\u6b8b\u4f59\u70df\u96fe"
+      },
+      "visible": {
+        "mist": false,
+        "fire": false,
+        "smoke": true
+      },
+      "clips": [
+        {
+          "name": "parachute_deploy",
+          "duration": 4.0333333015441895,
+          "tracks": 50
+        }
+      ],
+      "meshes": 1,
+      "rendererInfo": {
+        "frame": 129,
+        "calls": 1,
+        "triangles": 2,
+        "points": 0,
+        "lines": 0
+      },
+      "glError": 0
+    },
+    {
+      "time": 22,
+      "mode": "full",
+      "state": {
+        "t": 22,
+        "deploy": 1,
+        "position": [
+          -0.17375541877447265,
+          -13.378799999999998,
+          0.05456130421422671
+        ],
+        "rotation": [
+          0.0438873664197447,
+          -0.0,
+          -0.041942841444998574
+        ],
+        "bombVisible": false,
+        "mist": {
+          "u": 1,
+          "visible": false,
+          "radius": 19,
+          "opacity": 0
+        },
+        "fire": {
+          "u": 1,
+          "visible": false,
+          "radius": 21.99999999991008,
+          "opacity": 0,
+          "flash": 0
+        },
+        "smoke": {
+          "u": 1,
+          "visible": false,
+          "radius": 20.14,
+          "opacity": 0
+        },
+        "shockwave": {
+          "u": 1,
+          "visible": false,
+          "radius": 42,
+          "opacity": 0
+        },
+        "dust": {
+          "u": 1,
+          "visible": false,
+          "radius": 38,
+          "opacity": 0
+        },
+        "light": 0,
+        "shake": 0,
+        "stage": "\u6b8b\u4f59\u70df\u96fe"
+      },
+      "visible": {
+        "mist": false,
+        "fire": false,
+        "smoke": false
+      },
+      "clips": [
+        {
+          "name": "parachute_deploy",
+          "duration": 4.0333333015441895,
+          "tracks": 50
+        }
+      ],
+      "meshes": 1,
+      "rendererInfo": {
+        "frame": 136,
+        "calls": 1,
+        "triangles": 2,
+        "points": 0,
+        "lines": 0
+      },
+      "glError": 0
+    },
+    {
+      "time": 2.1,
+      "mode": "full",
+      "state": {
+        "t": 2.1,
+        "deploy": 0.5391058783693746,
+        "position": [
+          0.12790918628505712,
+          14.895679393298522,
+          0.0965465217896259
+        ],
+        "rotation": [
+          -0.028305499384617384,
+          0.03997902656421583,
+          -0.008176756667309538
+        ],
+        "bombVisible": true,
+        "mist": {
+          "u": 0,
+          "visible": false,
+          "radius": 1.14,
+          "opacity": 0
+        },
+        "fire": {
+          "u": 0,
+          "visible": false,
+          "radius": 4.4,
+          "opacity": 0,
+          "flash": 0
+        },
+        "smoke": {
+          "u": 0,
+          "visible": false,
+          "radius": 12.920000000000002,
+          "opacity": 0
+        },
+        "shockwave": {
+          "u": 0,
+          "visible": false,
+          "radius": 0,
+          "opacity": 1
+        },
+        "dust": {
+          "u": 0,
+          "visible": false,
+          "radius": 4.56,
+          "opacity": 0
+        },
+        "light": 0,
+        "shake": 0,
+        "stage": "\u964d\u843d\u4f1e\u7f13\u964d"
+      },
+      "visible": {
+        "mist": false,
+        "fire": false,
+        "smoke": false
+      },
+      "clips": [
+        {
+          "name": "parachute_deploy",
+          "duration": 4.0333333015441895,
+          "tracks": 50
+        }
+      ],
+      "meshes": 1,
+      "rendererInfo": {
+        "frame": 143,
+        "calls": 1,
+        "triangles": 2,
+        "points": 0,
+        "lines": 0
+      },
+      "glError": 0
+    }
+  ],
+  "connections": [
+    {
+      "time": 1.6,
+      "knotError": 0,
+      "canopyEndpointError": 1.5522042984272844e-09,
+      "morph": 0
+    },
+    {
+      "time": 1.9,
+      "knotError": 0,
+      "canopyEndpointError": 1.071372915058667e-08,
+      "morph": 0.23601375065830196
+    },
+    {
+      "time": 2.2,
+      "knotError": 0,
+      "canopyEndpointError": 2.9365487849558182e-08,
+      "morph": 0.6924411959612451
+    },
+    {
+      "time": 2.55,
+      "knotError": 0,
+      "canopyEndpointError": 4.195546015785031e-08,
+      "morph": 0.9999994687407447
+    },
+    {
+      "time": 2.1,
+      "knotError": 0,
+      "canopyEndpointError": 2.3091693668677426e-08,
+      "morph": 0.5391058783693746
+    }
+  ],
+  "animation": {
+    "clip": "parachute_deploy",
+    "tracks": 50,
+    "samples": [
+      {
+        "t": 0,
+        "weight": 0
+      },
+      {
+        "t": 0.4,
+        "weight": 0.0799999969113955
+      },
+      {
+        "t": 1.2,
+        "weight": 1
+      },
+      {
+        "t": 4,
+        "weight": 1
+      },
+      {
+        "t": 0,
+        "weight": 0
+      }
+    ]
+  },
+  "isolated": {
+    "model": {
+      "mist": false,
+      "fire": false,
+      "smoke": false
+    },
+    "parachute": {
+      "mist": false,
+      "fire": false,
+      "smoke": false
+    },
+    "mist": {
+      "mist": true,
+      "fire": false,
+      "smoke": false
+    },
+    "fire": {
+      "mist": false,
+      "fire": true,
+      "smoke": false
+    },
+    "smoke": {
+      "mist": false,
+      "fire": false,
+      "smoke": true
+    },
+    "shockwave": {
+      "mist": false,
+      "fire": false,
+      "smoke": false
+    },
+    "dust": {
+      "mist": false,
+      "fire": false,
+      "smoke": false
+    }
+  },
+  "post_changes_pixels": true,
+  "deterministic_reverse_scrub": true,
+  "hold_editor_shifts_ignition": true,
+  "descent_speed_reduction": true,
+  "all_original_project_textures_loaded": true,
+  "loads": [
+    {
+      "file": "volume.vert",
+      "status": 200
+    },
+    {
+      "file": "volume.frag",
+      "status": 200
+    },
+    {
+      "file": "explosionlarge_atlas.png",
+      "status": 200
+    },
+    {
+      "file": "new_smoke1.png",
+      "status": 200
+    },
+    {
+      "file": "gassmoke1.png",
+      "status": 200
+    },
+    {
+      "file": "dust.png",
+      "status": 200
+    },
+    {
+      "file": "parachute_deploy.glb",
+      "status": 200
+    },
+    {
+      "file": "odab500pm_rig.glb",
+      "status": 200
+    },
+    {
+      "file": "odab500pm.glb",
+      "status": 200
+    },
+    {
+      "file": "parachute_open.glb",
+      "status": 200
+    },
+    {
+      "file": "parachute_packed.glb",
+      "status": 200
+    }
+  ],
+  "errors": [],
+  "shader_errors": [],
+  "extra_models": [
+    {
+      "file": "parachute_open.glb",
+      "meshes": 49
+    },
+    {
+      "file": "parachute_packed.glb",
+      "meshes": 49
+    }
+  ]
+}

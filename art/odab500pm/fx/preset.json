@@ -1,0 +1,66 @@
+{
+  "schema": "radaraddon.art.fuel_air.v1",
+  "seed": 500,
+  "note": "All values are artistic animation settings, not real weapon physics.",
+  "duration": 22,
+  "stages": {
+    "drop": {
+      "start": 0,
+      "duration": 1.6
+    },
+    "parachute": {
+      "start": 1.6,
+      "duration": 3.6
+    },
+    "mist": {
+      "start": 5.2,
+      "duration": 2.6,
+      "hold": 0.8,
+      "radius": 19,
+      "density": 1.5
+    },
+    "fire": {
+      "start": 8.6,
+      "duration": 3.5,
+      "radius": 22,
+      "intensity": 1.35
+    },
+    "shockwave": {
+      "start": 8.65,
+      "duration": 2.5,
+      "radius": 42,
+      "opacity": 1,
+      "intensity": 0.65
+    },
+    "smoke": {
+      "start": 10.1,
+      "duration": 11.9,
+      "radius": 19,
+      "density": 1.8
+    },
+    "dust": {
+      "start": 8.8,
+      "duration": 8.2,
+      "radius": 38,
+      "opacity": 0.5
+    }
+  },
+  "post": {
+    "bloom": 0.65,
+    "heat": 0.0025,
+    "shake": 0.18,
+    "exposure": 1.0
+  },
+  "budget": {
+    "volumeSteps": 56,
+    "dustParticles": 72,
+    "embers": 96,
+    "maxConcurrentEffects": 2
+  },
+  "anchor": [
+    0,
+    6.5,
+    0
+  ],
+  "shockwave_renderer": "project_v4_refraction"
+}

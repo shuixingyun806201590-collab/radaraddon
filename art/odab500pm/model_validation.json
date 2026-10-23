@@ -1,0 +1,46 @@
+{
+  "odab500pm": {
+    "meshes": 22,
+    "triangles": 2616,
+    "finite_geometry": true,
+    "nonzero_faces": true,
+    "positive_scales": true,
+    "uv_in_bounds": true
+  },
+  "parachute_open": {
+    "meshes": 49,
+    "triangles": 1440,
+    "finite_geometry": true,
+    "nonzero_faces": true,
+    "positive_scales": true,
+    "uv_in_bounds": true
+  },
+  "parachute_packed": {
+    "meshes": 49,
+    "triangles": 1440,
+    "finite_geometry": true,
+    "nonzero_faces": true,
+    "positive_scales": true,
+    "uv_in_bounds": true
+  },
+  "odab500pm_rig": {
+    "meshes": 71,
+    "triangles": 4056,
+    "finite_geometry": true,
+    "nonzero_faces": true,
+    "positive_scales": true,
+    "uv_in_bounds": true
+  },
+  "animation": {
+    "clip": "parachute_deploy",
+    "seconds": 4,
+    "independent_canopy": true,
+    "suspension_lines": 24,
+    "same_morph_for_canopy_and_rope_endpoints": true,
+    "attachment_local_blender": [
+      0,
+      0,
+      1.16
+    ]
+  }
+}

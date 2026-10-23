@@ -1,0 +1,27 @@
+{
+  "pass": true,
+  "frames": 529,
+  "fps": 24,
+  "width": 1280,
+  "height": 720,
+  "duration": 22.041666666666668,
+  "silent_visual_demo": true,
+  "file": "odab500pm-full-sequence.mp4",
+  "page_errors": [],
+  "ffprobe": {
+    "programs": [],
+    "stream_groups": [],
+    "streams": [
+      {
+        "width": 1280,
+        "height": 720,
+        "r_frame_rate": "24/1",
+        "nb_frames": "529"
+      }
+    ],
+    "format": {
+      "duration": "22.041667",
+      "size": "1826779"
+    }
+  }
+}

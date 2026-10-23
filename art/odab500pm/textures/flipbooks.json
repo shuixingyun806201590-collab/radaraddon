@@ -1,0 +1,62 @@
+{
+  "mist": {
+    "atlas": "mist_atlas.png",
+    "vertical": "mist_vertical.png",
+    "columns": 8,
+    "rows": 4,
+    "frames": 32,
+    "frame_size": 192,
+    "order": "left to right, then top to bottom",
+    "rgba": "straight alpha",
+    "blend": "alpha; fire may optionally use additive emission",
+    "loop": false,
+    "frame_time": "normalized age from preset; mcmeta is only a preview cadence"
+  },
+  "fire": {
+    "atlas": "fire_atlas.png",
+    "vertical": "fire_vertical.png",
+    "columns": 8,
+    "rows": 4,
+    "frames": 32,
+    "frame_size": 192,
+    "order": "left to right, then top to bottom",
+    "rgba": "straight alpha",
+    "blend": "alpha; fire may optionally use additive emission",
+    "loop": false,
+    "frame_time": "normalized age from preset; mcmeta is only a preview cadence"
+  },
+  "smoke": {
+    "atlas": "smoke_atlas.png",
+    "vertical": "smoke_vertical.png",
+    "columns": 8,
+    "rows": 4,
+    "frames": 32,
+    "frame_size": 192,
+    "order": "left to right, then top to bottom",
+    "rgba": "straight alpha",
+    "blend": "alpha; fire may optionally use additive emission",
+    "loop": false,
+    "frame_time": "normalized age from preset; mcmeta is only a preview cadence"
+  },
+  "dust": {
+    "atlas": "dust_atlas.png",
+    "vertical": "dust_vertical.png",
+    "columns": 6,
+    "rows": 4,
+    "frames": 24,
+    "frame_size": 128,
+    "rgba": "straight alpha",
+    "loop": false,
+    "source": "original mod resource; scale/fade repack only"
+  },
+  "heat_flow": {
+    "file": "heat_flow.png",
+    "encoding": "RG signed XY displacement (0.5 neutral), repeat UV; requires independent scene color copy"
+  },
+  "shockwave": {
+    "renderer": "../fx/shockwave_v4.js",
+    "type": "scene-color refraction, NOT a sprite atlas",
+    "source": "current project ConventionalShockwaveMesh and shockwave_refraction.fsh",
+    "old_ring_texture_used": false
+  }
+}

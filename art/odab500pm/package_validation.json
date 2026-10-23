@@ -1,0 +1,22 @@
+{
+  "browser_validation.json": true,
+  "airdrop_validation.json": true,
+  "all_pass": true,
+  "blockbench_projects": 4,
+  "source_hashes_verified": [
+    "explosionlarge_atlas.png",
+    "new_smoke1.png",
+    "gassmoke1.png",
+    "dust.png",
+    "shockwave_refraction.fsh",
+    "shockwave_refraction.vsh",
+    "shockwave_refraction.json",
+    "ConventionalShockwaveMesh.java"
+  ],
+  "old_shock_ring_absent": true,
+  "uv_sampled_pixels_opaque": true,
+  "texture_dependencies_present": true,
+  "flipbooks_rgba": true,
+  "minecraft_runtime": "NOT_RUN",
+  "video": true
+}

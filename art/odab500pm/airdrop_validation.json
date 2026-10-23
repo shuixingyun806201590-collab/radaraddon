@@ -1,0 +1,113 @@
+{
+  "pass": true,
+  "airdrop": {
+    "clip": "airdrop",
+    "duration": 8.600000381469727,
+    "tracks": 51,
+    "samples": [
+      {
+        "t": 0,
+        "position": [
+          0,
+          27,
+          0
+        ],
+        "expected": [
+          0,
+          27,
+          0
+        ],
+        "deploy": 0,
+        "expectedDeploy": 0
+      },
+      {
+        "t": 1.6,
+        "position": [
+          0,
+          17.8479997726292,
+          -0.0
+        ],
+        "expected": [
+          0,
+          17.848,
+          0
+        ],
+        "deploy": 0,
+        "expectedDeploy": 0
+      },
+      {
+        "t": 2.2,
+        "position": [
+          0.16168738857452034,
+          14.514095480898217,
+          0.12458030324823896
+        ],
+        "expected": [
+          0.16168740693028688,
+          14.514095155338872,
+          0.12458031507695067
+        ],
+        "deploy": 0.6924411537211375,
+        "expectedDeploy": 0.6924411959612451
+      },
+      {
+        "t": 3.5,
+        "position": [
+          0.0643838495016098,
+          11.691656112670898,
+          0.11479764431715012
+        ],
+        "expected": [
+          0.0643838522231084,
+          11.69165624722573,
+          0.11479764638421071
+        ],
+        "deploy": 1,
+        "expectedDeploy": 1
+      },
+      {
+        "t": 8.6,
+        "position": [
+          0.1668680657681329,
+          4.711205997461039,
+          -0.0468283944490159
+        ],
+        "expected": [
+          0.16686811323287856,
+          4.71120525264085,
+          -0.0468283484574844
+        ],
+        "deploy": 1,
+        "expectedDeploy": 1
+      },
+      {
+        "t": 0,
+        "position": [
+          0,
+          27,
+          -0.0
+        ],
+        "expected": [
+          0,
+          27,
+          0
+        ],
+        "deploy": 0,
+        "expectedDeploy": 0
+      }
+    ]
+  },
+  "new_shockwave": {
+    "visible": true,
+    "vertices": 3456,
+    "finite": true,
+    "maximumAlpha": 0.6316993236541748,
+    "separateReadTarget": true,
+    "oldRingObject": false,
+    "glError": 0
+  },
+  "refraction_changed_pixels": 614,
+  "old_ring_not_requested": true,
+  "invalid_config_rejected": true,
+  "page_errors": []
+}

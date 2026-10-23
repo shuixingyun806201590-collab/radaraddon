@@ -1,0 +1,63 @@
+{
+  "baseline": "build/latest-package-20261020@a7415bd3f957b26e330e34e875d99f036bd0231d",
+  "new_shockwave_reference": "feat/conventional-shockwave@299cfd14eb5da6b4788a3698347cc9cfe77b539c",
+  "new_shockwave_matches_baseline": true,
+  "scope": "Explosion resources only. User explicitly requested current V4 shockwave, not the old ring texture.",
+  "files": [
+    {
+      "path": "src/main/resources/assets/radaraddon/textures/particle/explosionlarge_atlas.png",
+      "name": "explosionlarge_atlas.png",
+      "sha": "e49744297ae0911be7b738d8ab82f976a66859d3",
+      "local": "mod_resources/explosionlarge_atlas.png"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/textures/particle/new_smoke1.png",
+      "name": "new_smoke1.png",
+      "sha": "6346884d12a69e51546a6734ecabba92b3997dda",
+      "local": "mod_resources/new_smoke1.png"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/textures/particle/gassmoke1.png",
+      "name": "gassmoke1.png",
+      "sha": "c865d967479ed7a6900719304d850b5ed3322b07",
+      "local": "mod_resources/gassmoke1.png"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/textures/particle/dust.png",
+      "name": "dust.png",
+      "sha": "3ca9ccb7f3921596c50bd7505687d3d183f5f313",
+      "local": "mod_resources/dust.png"
+    },
+    {
+      "name": "shockwave_refraction.fsh",
+      "path": "src/main/resources/assets/radaraddon/shaders/core/shockwave_refraction.fsh",
+      "sha": "b528696fb1fb4c3ce4959b92b29e1a3ff1409421",
+      "local": "mod_resources/new_shockwave/shockwave_refraction.fsh"
+    },
+    {
+      "name": "shockwave_refraction.vsh",
+      "path": "src/main/resources/assets/radaraddon/shaders/core/shockwave_refraction.vsh",
+      "sha": "a9b65706bebda191cdc43fa5febb0883e408601c",
+      "local": "mod_resources/new_shockwave/shockwave_refraction.vsh"
+    },
+    {
+      "name": "shockwave_refraction.json",
+      "path": "src/main/resources/assets/radaraddon/shaders/core/shockwave_refraction.json",
+      "sha": "819eaf488b8a1986d14c36bb64800dab7d68c33b",
+      "local": "mod_resources/new_shockwave/shockwave_refraction.json"
+    },
+    {
+      "name": "ConventionalShockwaveMesh.java",
+      "path": "src/main/java/com/yourname/radaraddon/client/ConventionalShockwaveMesh.java",
+      "sha": "c96260ac92b9de0762eb289d2cf91c25088b2dcd",
+      "local": "mod_resources/new_shockwave/ConventionalShockwaveMesh.java"
+    }
+  ],
+  "usage": {
+    "explosionlarge_atlas.png": "123-frame fire sequence, fire sprites and volume colors",
+    "new_smoke1.png": "67-frame residual smoke, sprites and volume breakup",
+    "gassmoke1.png": "35-frame gas alpha mask, neutral white-gray shader color",
+    "dust.png": "12-frame ground dust",
+    "new_shockwave": "Current project V4 camera-facing pressure shell and original refraction formula; sample separate scene-color copy. Old ring absent."
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "status": "asset bindings only; no Java registration",
+  "namespace": "radaraddon",
+  "model": {
+    "nose_axis": "-Y",
+    "up_axis": "+Y",
+    "bb_units_per_game_unit": 16,
+    "parachute_attachment": [
+      0,
+      1.16,
+      0
+    ]
+  },
+  "effects": {
+    "fire": {
+      "resource_id": "radaraddon:textures/particle/explosionlarge_atlas.png",
+      "source_git_blob": "e49744297ae0911be7b738d8ab82f976a66859d3",
+      "byte_identical_copy": "../mod_resources/explosionlarge_atlas.png",
+      "columns": 123,
+      "rows": 1,
+      "frame_size": 16,
+      "blend": "additive or alpha-emissive"
+    },
+    "smoke": {
+      "resource_id": "radaraddon:textures/particle/new_smoke1.png",
+      "source_git_blob": "6346884d12a69e51546a6734ecabba92b3997dda",
+      "byte_identical_copy": "../mod_resources/new_smoke1.png",
+      "columns": 1,
+      "rows": 67,
+      "frame_size": 32,
+      "blend": "alpha",
+      "tint": "dark gray"
+    },
+    "mist": {
+      "resource_id": "radaraddon:textures/particle/gassmoke1.png",
+      "source_git_blob": "c865d967479ed7a6900719304d850b5ed3322b07",
+      "byte_identical_copy": "../mod_resources/gassmoke1.png",
+      "columns": 1,
+      "rows": 35,
+      "frame_size": 32,
+      "blend": "alpha",
+      "tint": "white-gray; ignore original green RGB, use alpha"
+    },
+    "dust": {
+      "resource_id": "radaraddon:textures/particle/dust.png",
+      "source_git_blob": "3ca9ccb7f3921596c50bd7505687d3d183f5f313",
+      "byte_identical_copy": "../mod_resources/dust.png",
+      "columns": 1,
+      "rows": 12,
+      "frame_size": 16,
+      "blend": "alpha"
+    },
+    "shockwave": {
+      "renderer": "project current V4 refraction",
+      "client_entry": "com.yourname.radaraddon.client.ConventionalShockwave.spawn",
+      "shader": "radaraddon:shockwave_refraction",
+      "browser_adapter": "../fx/shockwave_v4.js",
+      "originals": "../mod_resources/new_shockwave/",
+      "reference_branch": "feat/conventional-shockwave@299cfd14",
+      "old_ring_texture_used": false
+    }
+  }
+}
