@@ -170,6 +170,9 @@ const ASSETS={"cone":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYA
     low: { name: "超低空掠地", kind: "jet", x0: -1800, y: 14, z: -45, v0: 0.96 * C, accelX: -500, a: 12, vmax: 1.15 * C, dur: 9,
       old: "离地 14 格掠过：越过音速那一 tick 冒冲击环和烟管，响一声；地面没有任何反应。",
       nu: "离地 14 格掠过：机身套着凝结锥，身后地面扬起一个越往后越宽、尘团越大的圆锥形尘带；过了头顶\"砰-砰\"。" },
+    sea: { name: "海面超低空掠过", kind: "jet", sea: true, x0: -1800, y: 12, z: -45, v0: 0.96 * C, accelX: -500, a: 12, vmax: 1.15 * C, dur: 9,
+      old: "离海面 12 格掠过：越过音速那一 tick 冒冲击环和烟管，响一声；海面没有任何反应。",
+      nu: "离海面 12 格掠过：机身套着凝结锥，身后海面被激起白色浪花，向上溅起再落回，往后张开成圆锥；过了头顶\"砰-砰\"。" },
     pass: { name: "超音速低空通场", kind: "jet", x0: -3000, y: 90, z: -35, v0: 1.3 * C, dur: 15,
       old: "飞机一直以超音速进入 720 格范围，从没\"越过\"音速线，所以一声都不响，也没有任何烟。",
       nu: "飞机过头顶后约 80 格，马赫锥扫到你：\"砰-砰\"两响（间隔 0.15 s），轻微震屏。" },
@@ -273,6 +276,18 @@ const ASSETS={"cone":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYA
   const matBlock = new THREE.MeshBasicMaterial({ map: atlas, vertexColors: true });
   const matLeaf = new THREE.MeshBasicMaterial({ map: atlas, vertexColors: true, alphaTest: .5, side: THREE.DoubleSide });
 
+  const land = new THREE.Group(); scene.add(land);
+  // sea for the over-water pass: vanilla-ish water colour, a 3×3 plank raft under the player
+  const sea = (() => {
+    const c = document.createElement("canvas"); c.width = c.height = 16; const g = c.getContext("2d"), r = mulberry(3);
+    for (let x = 0; x < 16; x++) for (let y = 0; y < 16; y++) { const t = r(); g.fillStyle = `rgb(${Math.round(44 + 20 * t)},${Math.round(92 + 26 * t)},${Math.round(196 + 30 * t)})`; g.fillRect(x, y, 1, 1); }
+    const t = nearest(new THREE.CanvasTexture(c)); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(4000, 4000);
+    const grp = new THREE.Group();
+    const w = new THREE.Mesh(new THREE.PlaneGeometry(8000, 8000), new THREE.MeshBasicMaterial({ map: t }));
+    w.rotation.x = -Math.PI / 2; w.position.y = -.1; grp.add(w);
+    const raft = new THREE.Mesh(new THREE.BoxGeometry(3, .5, 3), new THREE.MeshBasicMaterial({ color: 0xa0824f })); raft.position.y = -.25; grp.add(raft);
+    grp.visible = false; scene.add(grp); return grp;
+  })();
   const R = 80, hr = mulberry(5);
   const H = (x, z) => {
     const d = Math.hypot(x, z), edge = clamp((R - Math.max(Math.abs(x), Math.abs(z))) / 16, 0, 1);
@@ -288,7 +303,7 @@ const ASSETS={"cone":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYA
       for (let y = h - 1; y >= low; y--) dirt.push([x, y - .5, z]);
     }
     const m = new THREE.Matrix4();
-    const inst = (geo, mat, list) => { const im = new THREE.InstancedMesh(geo, mat, list.length); list.forEach((p, i) => { m.makeTranslation(p[0] + .5, p[1], p[2] + .5); im.setMatrixAt(i, m); }); scene.add(im); return im; };
+    const inst = (geo, mat, list) => { const im = new THREE.InstancedMesh(geo, mat, list.length); list.forEach((p, i) => { m.makeTranslation(p[0] + .5, p[1], p[2] + .5); im.setMatrixAt(i, m); }); land.add(im); return im; };
     inst(cube([1, 1, 0, 2, 1, 1]), matBlock, grass);
     inst(cube([2, 2, 2, 2, 2, 2]), matBlock, dirt);
     const logs = [], leaves = [];
@@ -309,7 +324,7 @@ const ASSETS={"cone":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYA
     const gc = document.createElement("canvas"); gc.width = gc.height = 16; gc.getContext("2d").drawImage(atlas.image, 0, 0, 16, 16, 0, 0, 16, 16);
     const gt = nearest(new THREE.CanvasTexture(gc)); gt.wrapS = gt.wrapT = THREE.RepeatWrapping; gt.repeat.set(4000, 4000);
     const far = new THREE.Mesh(new THREE.PlaneGeometry(8000, 8000), new THREE.MeshBasicMaterial({ map: gt }));
-    far.rotation.x = -Math.PI / 2; far.position.y = -.03; scene.add(far);
+    far.rotation.x = -Math.PI / 2; far.position.y = -.03; land.add(far);
   })();
 
   // clouds: vanilla layer, 12×4×12 cells about 128 blocks above the ground
@@ -462,8 +477,18 @@ const ASSETS={"cone":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYA
     return { x, y, z, vx, vy, vz, life: 25 + Math.floor(rand() * 25), alpha: .65, frame: 0, r: col[0], g: col[1], b: col[2], q: size,
       size: p => p.q, onTick: p => { p.vx *= .975; p.vy = p.vy * .975 + .004; p.vz *= .975; p.q *= 1.03; const t = p.age / p.life; p.alpha = .65 * Math.pow(1 - t, 1.2); p.frame = Math.min(29, Math.floor(t * 30)); } };
   }
+  // sea spray (SonicDustParticle spray mode): white, thrown higher, falls back (gravity 0.6), grows 1.5 %/tick, life 20-39
+  function sonicSpray(x, y, z, vx, vy, vz, size) {
+    return { x, y, z, vx, vy, vz, life: 20 + Math.floor(rand() * 20), alpha: .75, frame: 0, r: .95, g: .97, b: 1, q: size,
+      size: p => p.q, onTick: p => { p.vx *= .975; p.vy = p.vy * .975 - .024; p.vz *= .975; p.q *= 1.015; const t = p.age / p.life; p.alpha = .75 * Math.pow(1 - t, 1.2); p.frame = Math.min(29, Math.floor(t * 30)); } };
+  }
+  // vanilla splash droplets: tiny, fast up, fall back
+  function droplet(x, y, z, vx, vy, vz) {
+    return { x, y, z, vx, vy, vz, life: 12 + Math.floor(rand() * 10), alpha: .95, frame: 0, r: .85, g: .92, b: 1, q: .25 + rand() * .25,
+      size: p => p.q, onTick: p => { p.vx *= .98; p.vy = p.vy * .98 - .04; p.vz *= .98; p.frame = 2; } };
+  }
   const GRASS_DUST = [.82 * .8 + .5 * .2, .76 * .8 + .7 * .2, .64 * .8 + .22 * .2];
-  const groundAt = (x, z) => Math.abs(x) <= R && Math.abs(z) <= R ? H(Math.floor(x), Math.floor(z)) : 0;
+  const groundAt = (x, z) => !S.sea && Math.abs(x) <= R && Math.abs(z) <= R ? H(Math.floor(x), Math.floor(z)) : 0;
 
   // SonicBoomVaporParticle: quad clamp(hint), life 10-14, alpha 0.78 fading, sprite age % 30. minQuad: old 5, new 1.
   function vapor(x, y, z, hint, minQuad, vx = 0, vy = 0, vz = 0) {
@@ -575,6 +600,7 @@ const ASSETS={"cone":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYA
     ALLP.forEach(p => p.clear()); HUD = [];
     panes.forEach(p => { p.chat.textContent = ""; p.subs.textContent = ""; p.lane.querySelectorAll(".mk").forEach(e => e.remove()); p.shake = { i: 0, yaw: 0, pitch: 0 }; p.done.hidden = true; });
     jet.visible = S.kind === "jet"; missile.visible = S.kind === "missile";
+    land.visible = !S.sea; sea.visible = !!S.sea;
     $("#brief-old").textContent = S.old; $("#brief-new").textContent = S.nu;
     document.querySelectorAll("#scenes button").forEach(b => b.setAttribute("aria-pressed", b.dataset.sc === id));
     const ax = $("#axis"); ax.textContent = ""; for (let s = 0; s <= S.dur; s += S.dur > 10 ? 2 : 1) { const e = document.createElement("span"); e.textContent = s + "s"; ax.appendChild(e); }
@@ -582,7 +608,7 @@ const ASSETS={"cone":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYA
     if (S.ai) chat(PN, "（本场景是 AI 战机）");
   }
 
-  const hum = () => wx === "rain" ? 1.0 : .55;
+  const hum = () => wx === "rain" ? 1.0 : S.sea ? .8 : .55;
 
   function step() {
     if (k >= F.length - 1) return false;
@@ -619,7 +645,10 @@ const ASSETS={"cone":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYA
           const x = lerp(u, prev.x, f.x) - ax * back - az * side * wide, z = lerp(u, prev.z, f.z) - az * back + ax * side * wide;
           // sideways up to 45 % of the jet's speed: older puffs sit further back and further out, so the band fans into a cone
           const out = (.15 + .85 * rand()) * .45 * sp / 20 * Math.sqrt(str) * Math.sign(side), drag = .12 * sp / 20 * rand();
-          newDust.add(sonicDust(x, groundAt(x, z) + .3 + 1.5 * rand(), z, -az * out + ax * drag, .15 + .35 * rand() * str, ax * out + az * drag,
+          if (S.sea) {
+            newDust.add(sonicSpray(x, .2 + rand(), z, -az * out + ax * drag, (.35 + .55 * rand()) * Math.sqrt(str), ax * out + az * drag, (3 + 3 * rand()) * (.7 + .6 * str)));
+            if (rand() < .6) newDust.add(droplet(x, .1, z, -az * out * .6 + ax * drag, .5 + .6 * rand(), ax * out * .6 + az * drag));
+          } else newDust.add(sonicDust(x, groundAt(x, z) + .3 + 1.5 * rand(), z, -az * out + ax * drag, .15 + .35 * rand() * str, ax * out + az * drag,
             (5 + 5 * rand()) * (.7 + .6 * str), GRASS_DUST));
         }
         if (!nu.dust) nu.dust = { t, el: mark(PN, t, "fx", t) }; nu.dust.el.style.width = Math.max(.4, (t - nu.dust.t) / S.dur * 100) + "%";
@@ -755,7 +784,7 @@ const ASSETS={"cone":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYA
 
   // ---------------- controls ----------------
   const nav = $("#scenes");
-  ["trans", "low", "pass", "away", "ab", "missile"].forEach(id => { const b = document.createElement("button"); b.textContent = SC[id].name; b.dataset.sc = id; b.onclick = () => start(id); nav.appendChild(b); });
+  ["trans", "low", "sea", "pass", "away", "ab", "missile"].forEach(id => { const b = document.createElement("button"); b.textContent = SC[id].name; b.dataset.sc = id; b.onclick = () => start(id); nav.appendChild(b); });
   $("#replay").onclick = () => start(sceneId);
   $("#pause").onclick = e => { paused = !paused; e.currentTarget.setAttribute("aria-pressed", paused); e.currentTarget.textContent = paused ? "继续" : "暂停"; };
   function group(attr, fn) { document.querySelectorAll(`[data-${attr}]`).forEach(b => b.onclick = () => { document.querySelectorAll(`[data-${attr}]`).forEach(o => o.setAttribute("aria-pressed", o === b)); fn(b.dataset[attr]); }); }

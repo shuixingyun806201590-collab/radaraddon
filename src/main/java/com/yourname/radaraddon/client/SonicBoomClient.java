@@ -7,6 +7,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.ParticleStatus;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
@@ -227,7 +228,8 @@ public final class SonicBoomClient {
 	/**
 	 * Ground dust under a low, fast pass: from Mach 0.75 (full at 1.1) below max(30, 2.5 span) blocks of clearance,
 	 * stronger the lower. Puffs along this tick's ground track, thrown sideways fast enough that the band fans into a cone;
-	 * light tan tinted 20 % toward the ground block's map colour, white spray over water.
+	 * light tan tinted 20 % toward the ground block's map colour. Over water it is sea spray instead (user 10-23): white
+	 * puffs thrown higher that fall back, plus vanilla splash droplets.
 	 */
 	private static void dust(ClientLevel level, SonicBoomTrack t, Vec3 pos, double sx, double sy, double sz) {
 		double mach = t.speed() / soundMps, fast = Mth.clamp((mach - 0.75) / 0.35, 0, 1);
@@ -250,21 +252,21 @@ public final class SonicBoomClient {
 			if (!level.hasChunk(bx >> 4, bz >> 4)) continue;
 			int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, bx, bz);
 			at.set(bx, top - 1, bz);
-			boolean water = level.getFluidState(at).is(FluidTags.WATER);
-			float r = 0.92f, g = 0.95f, b = 1.0f;
-			if (!water) {
-				int c = level.getBlockState(at).getMapColor(level, at).col;
-				r = 0.656f + 0.2f * ((c >> 16 & 255) / 255f);
-				g = 0.608f + 0.2f * ((c >> 8 & 255) / 255f);
-				b = 0.512f + 0.2f * ((c & 255) / 255f);
-			}
 			// Sideways at up to 45 % of the jet's speed: older puffs lie further back and further out (and have grown), so the
 			// band fans into a cone behind the jet (user 10-23).
 			double out = (0.15 + 0.85 * rng.nextDouble()) * 0.45 * step * Math.sqrt(strength) * Math.signum(side);
-			double along = 0.12 * step * rng.nextDouble();
-			double up = (0.15 + 0.35 * rng.nextDouble() * strength) * (water ? 1.5 : 1.0);
-			SonicDustParticle.spawn(level, x, top + 0.3 + 1.5 * rng.nextDouble(), z, -az * out + ax * along, up, ax * out + az * along,
-					(float) ((5 + 5 * rng.nextDouble()) * (0.7 + 0.6 * strength)), r, g, b);
+			double along = 0.12 * step * rng.nextDouble(), vx = -az * out + ax * along, vz = ax * out + az * along;
+			if (level.getFluidState(at).is(FluidTags.WATER)) {
+				SonicDustParticle.spray(level, x, top + 0.2 + rng.nextDouble(), z, vx, (0.35 + 0.55 * rng.nextDouble()) * Math.sqrt(strength), vz,
+						(float) ((3 + 3 * rng.nextDouble()) * (0.7 + 0.6 * strength)));
+				// SplashParticle takes the horizontal speed and pops up on its own when vy is 0.
+				if (rng.nextDouble() < 0.6) level.addAlwaysVisibleParticle(ParticleTypes.SPLASH, true, x, top + 0.1, z, vx * 0.6, 0, vz * 0.6);
+				continue;
+			}
+			int c = level.getBlockState(at).getMapColor(level, at).col;
+			SonicDustParticle.spawn(level, x, top + 0.3 + 1.5 * rng.nextDouble(), z, vx, 0.15 + 0.35 * rng.nextDouble() * strength, vz,
+					(float) ((5 + 5 * rng.nextDouble()) * (0.7 + 0.6 * strength)),
+					0.656f + 0.2f * ((c >> 16 & 255) / 255f), 0.608f + 0.2f * ((c >> 8 & 255) / 255f), 0.512f + 0.2f * ((c & 255) / 255f));
 		}
 	}
 
