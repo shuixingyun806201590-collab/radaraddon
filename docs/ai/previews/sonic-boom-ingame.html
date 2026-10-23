@@ -169,7 +169,7 @@ const ASSETS={"cone":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYA
   const SC = {
     low: { name: "超低空掠地", kind: "jet", x0: -1800, y: 14, z: -45, v0: 0.96 * C, accelX: -500, a: 12, vmax: 1.15 * C, dur: 9,
       old: "离地 14 格掠过：越过音速那一 tick 冒冲击环和烟管，响一声；地面没有任何反应。",
-      nu: "离地 14 格掠过：机身套着凝结锥，身下地面一路扬起灰尘，向两侧翻滚散开；过了头顶\"砰-砰\"。" },
+      nu: "离地 14 格掠过：机身套着凝结锥，身后地面扬起一个越往后越宽、尘团越大的圆锥形尘带；过了头顶\"砰-砰\"。" },
     pass: { name: "超音速低空通场", kind: "jet", x0: -3000, y: 90, z: -35, v0: 1.3 * C, dur: 15,
       old: "飞机一直以超音速进入 720 格范围，从没\"越过\"音速线，所以一声都不响，也没有任何烟。",
       nu: "飞机过头顶后约 80 格，马赫锥扫到你：\"砰-砰\"两响（间隔 0.15 s），轻微震屏。" },
@@ -456,11 +456,11 @@ const ASSETS={"cone":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYA
   const newSmoke = new Parts(smokeTex, 30, 4000, L_NEW), trail = new Parts(smokeTex, 30, 3000, 0);
   const newDust = new Parts(smokeTex, 30, 5000, L_NEW);
   const ALLP = [oldSmoke, oldRing, newSmoke, trail, newDust];
-  // SonicDustParticle: white smoke frames (whitetrailsmoke_2) tinted, quad 5-10 growing 2 %/tick, life 30-59, alpha 0.65 fading, friction 0.92,
+  // SonicDustParticle: white smoke frames (whitetrailsmoke_2) tinted, quad 5-10 growing 3 %/tick, life 25-49, alpha 0.65 fading, friction 0.975,
   // slight lift, light tan tinted 20 % toward the ground block's map colour (spray over water)
   function sonicDust(x, y, z, vx, vy, vz, size, col) {
-    return { x, y, z, vx, vy, vz, life: 30 + Math.floor(rand() * 30), alpha: .65, frame: 0, r: col[0], g: col[1], b: col[2], q: size,
-      size: p => p.q, onTick: p => { p.vx *= .92; p.vy = p.vy * .92 + .004; p.vz *= .92; p.q *= 1.02; const t = p.age / p.life; p.alpha = .65 * Math.pow(1 - t, 1.2); p.frame = Math.min(29, Math.floor(t * 30)); } };
+    return { x, y, z, vx, vy, vz, life: 25 + Math.floor(rand() * 25), alpha: .65, frame: 0, r: col[0], g: col[1], b: col[2], q: size,
+      size: p => p.q, onTick: p => { p.vx *= .975; p.vy = p.vy * .975 + .004; p.vz *= .975; p.q *= 1.03; const t = p.age / p.life; p.alpha = .65 * Math.pow(1 - t, 1.2); p.frame = Math.min(29, Math.floor(t * 30)); } };
   }
   const GRASS_DUST = [.82 * .8 + .5 * .2, .76 * .8 + .7 * .2, .64 * .8 + .22 * .2];
   const groundAt = (x, z) => Math.abs(x) <= R && Math.abs(z) <= R ? H(Math.floor(x), Math.floor(z)) : 0;
@@ -613,11 +613,12 @@ const ASSETS={"cone":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYA
       const h = f.y - groundAt(f.x, f.z), Hmax = Math.max(30, 2.5 * 14), fast = clamp((mach - .75) / .35, 0, 1);
       if (fast > 0 && h < Hmax) {
         const str = fast * (1 - Math.max(0, h) / Hmax), prev = F[k - 1];
-        const sp = Math.hypot(f.vx, f.vz) || 1, ax = f.vx / sp, az = f.vz / sp, wide = .3 * 14 + .4 * Math.max(0, h);
+        const sp = Math.hypot(f.vx, f.vz) || 1, ax = f.vx / sp, az = f.vz / sp, wide = .2 * 14 + .2 * Math.max(0, h);
         for (let i = Math.round(8 + 30 * str); i > 0; i--) {
           const u = rand(), side = rand() * 2 - 1, back = rand() * .5 * 21;
           const x = lerp(u, prev.x, f.x) - ax * back - az * side * wide, z = lerp(u, prev.z, f.z) - az * back + ax * side * wide;
-          const out = (.3 + .9 * rand()) * str * 1.6 * Math.sign(side), drag = .12 * sp / 20 * rand();
+          // sideways up to 45 % of the jet's speed: older puffs sit further back and further out, so the band fans into a cone
+          const out = (.15 + .85 * rand()) * .45 * sp / 20 * Math.sqrt(str) * Math.sign(side), drag = .12 * sp / 20 * rand();
           newDust.add(sonicDust(x, groundAt(x, z) + .3 + 1.5 * rand(), z, -az * out + ax * drag, .15 + .35 * rand() * str, ax * out + az * drag,
             (5 + 5 * rand()) * (.7 + .6 * str), GRASS_DUST));
         }

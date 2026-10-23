@@ -14,7 +14,7 @@ import net.minecraftforge.api.distmarker.OnlyIn;
  * Dust (or spray) thrown up under a low, fast jet (user 10-23: "the ground should kick up dust"). Created directly and
  * handed to the particle engine, so it needs no registered particle type; frames are the white smoke sheet
  * {@code whitetrailsmoke_2_*} that sonic_boom_vapor loads into the particle atlas, tinted by the caller.
- * Quad grows 2 %/tick, alpha 0.65 fading, friction 0.92, slight lift. Top-level class.
+ * Quad grows 3 %/tick, alpha 0.65 fading, friction 0.975 (keeps drifting sideways), slight lift. Top-level class.
  */
 @OnlyIn(Dist.CLIENT)
 public final class SonicDustParticle extends TextureSheetParticle {
@@ -25,9 +25,9 @@ public final class SonicDustParticle extends TextureSheetParticle {
     private SonicDustParticle(ClientLevel level, double x, double y, double z, double vx, double vy, double vz,
                               float size, float r, float g, float b) {
         super(level, x, y, z);
-        this.lifetime = 30 + this.random.nextInt(30);
+        this.lifetime = 25 + this.random.nextInt(25);
         this.gravity = -0.1F;
-        this.friction = 0.92F;
+        this.friction = 0.975F;
         this.hasPhysics = false;
         this.xd = vx;
         this.yd = vy;
@@ -67,7 +67,7 @@ public final class SonicDustParticle extends TextureSheetParticle {
         super.tick();
         if (this.removed) return;
         float t = this.age / (float) Math.max(1, this.lifetime);
-        this.quadSize *= 1.02F;
+        this.quadSize *= 1.03F;
         this.alpha = 0.65F * (float) Math.pow(1 - t, 1.2);
         this.setSprite(SPRITES[Math.min(FRAMES - 1, (int) (t * FRAMES))]);
     }

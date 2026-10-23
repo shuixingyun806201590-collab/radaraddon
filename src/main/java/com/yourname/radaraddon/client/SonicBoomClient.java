@@ -226,7 +226,7 @@ public final class SonicBoomClient {
 
 	/**
 	 * Ground dust under a low, fast pass: from Mach 0.75 (full at 1.1) below max(30, 2.5 span) blocks of clearance,
-	 * stronger the lower. Puffs along this tick's ground track and up to half a length behind, thrown sideways and up;
+	 * stronger the lower. Puffs along this tick's ground track, thrown sideways fast enough that the band fans into a cone;
 	 * light tan tinted 20 % toward the ground block's map colour, white spray over water.
 	 */
 	private static void dust(ClientLevel level, SonicBoomTrack t, Vec3 pos, double sx, double sy, double sz) {
@@ -240,7 +240,7 @@ public final class SonicBoomClient {
 		double mx = pos.x - PREV[0], mz = pos.z - PREV[2], step = Math.sqrt(mx * mx + mz * mz);
 		if (step < 1e-3 || step > 200) return;
 		double strength = fast * (1 - Math.max(0, h) / hMax);
-		double ax = mx / step, az = mz / step, wide = 0.3 * span + 0.4 * Math.max(0, h);
+		double ax = mx / step, az = mz / step, wide = 0.2 * span + 0.2 * Math.max(0, h);
 		RandomSource rng = level.random;
 		BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
 		for (int i = (int) Math.round((8 + 30 * strength) * particleShare()); i > 0; i--) {
@@ -258,7 +258,10 @@ public final class SonicBoomClient {
 				g = 0.608f + 0.2f * ((c >> 8 & 255) / 255f);
 				b = 0.512f + 0.2f * ((c & 255) / 255f);
 			}
-			double out = (0.3 + 0.9 * rng.nextDouble()) * strength * 1.6 * Math.signum(side), along = 0.12 * step * rng.nextDouble();
+			// Sideways at up to 45 % of the jet's speed: older puffs lie further back and further out (and have grown), so the
+			// band fans into a cone behind the jet (user 10-23).
+			double out = (0.15 + 0.85 * rng.nextDouble()) * 0.45 * step * Math.sqrt(strength) * Math.signum(side);
+			double along = 0.12 * step * rng.nextDouble();
 			double up = (0.15 + 0.35 * rng.nextDouble() * strength) * (water ? 1.5 : 1.0);
 			SonicDustParticle.spawn(level, x, top + 0.3 + 1.5 * rng.nextDouble(), z, -az * out + ax * along, up, ax * out + az * along,
 					(float) ((5 + 5 * rng.nextDouble()) * (0.7 + 0.6 * strength)), r, g, b);
