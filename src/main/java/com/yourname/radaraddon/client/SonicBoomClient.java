@@ -1,21 +1,17 @@
 package com.yourname.radaraddon.client;
 
 import com.yourname.radaraddon.RadarAddonMod;
-import com.yourname.radaraddon.client.particle.SonicBoomVaporParticle;
-import com.yourname.radaraddon.init.ModParticles;
 import com.yourname.radaraddon.init.ModSounds;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.AABB;
@@ -40,7 +36,7 @@ import java.util.Map;
  *   when the Mach cone of a supersonic stretch sweeps the camera, once per pass, as a double crack (N-wave head and tail),
  *   loudness by Mach, body length and distance. The pilot of that craft hears nothing; subsonic bodies never boom.
  * - Vapour: a transonic condensation cone rides the hull while it flies at about Mach 0.93-1.05, thicker in rain or
- *   over water and thinner high up: a mesh bell (SonicVapourRenderer) plus puffs and wisps that fly with it.
+ *   over water and thinner high up: a milky bowl drawn by SonicVapourRenderer.
  * Top-level class, no inner types.
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
@@ -191,9 +187,8 @@ public final class SonicBoomClient {
 	}
 
 	/**
-	 * Transonic vapour cone near Mach 1: the bell shell itself is drawn by {@link SonicVapourRenderer}; here we feed it and
-	 * add the fluffy part as particles that fly with the hull (body puffs on the bell, wisps shed off the rear edge), plus
-	 * a last burst of wisps when the cone lets go as the craft leaves the band.
+	 * Transonic vapour cone near Mach 1: feeds {@link SonicVapourRenderer}, which draws it as one smooth milky bowl on the
+	 * hull (no particles: puffs read as lumps, user 10-23).
 	 */
 	private static void vapour(ClientLevel level, long id, boolean ridden, SonicBoomTrack t, Vec3 pos, Vec3 vel, AABB yard,
 							   double sx, double sy, double sz) {
@@ -204,13 +199,12 @@ public final class SonicBoomClient {
 		if (strength < 0.05) strength = 0;
 		SonicVapourState s = strength > 0 ? SonicVapourRenderer.state(id) : SonicVapourRenderer.peek(id);
 		if (s == null) return;
-		double before = s.tick == tick - 1 ? s.target : 0;
-		double longest = Math.max(sx, Math.max(sy, sz)), mid = sx + sy + sz - longest - Math.min(sx, Math.min(sy, sz));
+		double longest = Math.max(sx, Math.max(sy, sz));
 		s.target = strength;
 		s.tick = tick;
 		s.ridden = ridden;
 		s.length = longest;
-		s.span = mid;
+		s.span = sx + sy + sz - longest - Math.min(sx, Math.min(sy, sz));
 		s.wx = pos.x; s.wy = pos.y; s.wz = pos.z;
 		if (yard != null) {
 			Vec3 c = yard.getCenter();
@@ -218,67 +212,10 @@ public final class SonicBoomClient {
 		} else {
 			s.yx = Double.NaN;
 		}
-		if (!moving) return;
-		Vec3 dir = vel.normalize();
-		s.dx = dir.x; s.dy = dir.y; s.dz = dir.z;
-		ParticleOptions vapor = ModParticles.SONIC_BOOM_VAPOR.get();
-		if (vapor == null) return;
-		RandomSource rng = level.random;
-		double[] uv = basis(dir.x, dir.y, dir.z);
-		// A new particle is queued and only starts moving a tick later: spawn one tick ahead or it trails the hull.
-		Vec3 at = pos.add(vel.scale(1.0 / 20.0));
-		try {
-			if (strength > 0) {
-				if (!ridden) {
-					// Body puffs on the rear 65 % of the bell, flying exactly with the hull (VS velocity is per second).
-					SonicBoomVaporParticle.ride(vel.x / 20.0, vel.y / 20.0, vel.z / 20.0);
-					for (int i = count(rng, 10 * strength); i > 0; i--) {
-						double u = 0.35 + 0.65 * Math.sqrt(rng.nextDouble()), ang = rng.nextDouble() * Math.PI * 2.0;
-						double r = bellRadius(u) * mid, along = bellAlong(u) * longest;
-						spawn(level, vapor, at, dir, uv, along, r, ang, Mth.clamp(0.16 * mid, 1.0, 5.0) * (0.7 + 0.5 * rng.nextDouble()));
-					}
-				}
-				shed(level, vapor, rng, at, dir, uv, vel, longest, mid, count(rng, 8 * strength), 0.05);
-			} else if (before > 0.15) {
-				shed(level, vapor, rng, at, dir, uv, vel, longest, mid, (int) Math.round(22 * before), 0.45);
-			}
-		} finally {
-			SonicBoomVaporParticle.ride(0, 0, 0);
+		if (moving) {
+			Vec3 dir = vel.normalize();
+			s.dx = dir.x; s.dy = dir.y; s.dz = dir.z;
 		}
-	}
-
-	/** Wisps off the rear edge: 88 % of the hull speed plus a little outward drift, so they slide back into a short trail. */
-	private static void shed(ClientLevel level, ParticleOptions vapor, RandomSource rng, Vec3 at, Vec3 dir, double[] uv, Vec3 vel,
-							 double length, double span, int n, double out) {
-		for (int i = 0; i < n; i++) {
-			double ang = rng.nextDouble() * Math.PI * 2.0, ca = Math.cos(ang), sa = Math.sin(ang);
-			double rx = uv[0] * ca + uv[3] * sa, ry = uv[1] * ca + uv[4] * sa, rz = uv[2] * ca + uv[5] * sa;
-			SonicBoomVaporParticle.ride(vel.x / 20.0 * 0.88 + rx * out, vel.y / 20.0 * 0.88 + ry * out, vel.z / 20.0 * 0.88 + rz * out);
-			spawn(level, vapor, at, dir, uv, SonicVapourRenderer.REAR * length, SonicVapourRenderer.REAR_R * span * (0.75 + 0.3 * rng.nextDouble()),
-					ang, Mth.clamp(0.2 * span, 1.0, 6.0) * (0.8 + 0.4 * rng.nextDouble()));
-		}
-	}
-
-	private static void spawn(ClientLevel level, ParticleOptions vapor, Vec3 at, Vec3 dir, double[] uv, double along, double r,
-							  double ang, double size) {
-		double ca = Math.cos(ang) * r, sa = Math.sin(ang) * r;
-		level.addAlwaysVisibleParticle(vapor, true, at.x + dir.x * along + uv[0] * ca + uv[3] * sa,
-				at.y + dir.y * along + uv[1] * ca + uv[4] * sa, at.z + dir.z * along + uv[2] * ca + uv[5] * sa, size, 0, 0);
-	}
-
-	/** Bell radius / position along the axis at u (0 front, 1 rear edge), as fractions of span / length. */
-	static double bellRadius(double u) {
-		return SonicVapourRenderer.FRONT_R + (SonicVapourRenderer.REAR_R - SonicVapourRenderer.FRONT_R) * (1 - (1 - u) * (1 - u));
-	}
-
-	static double bellAlong(double u) {
-		return SonicVapourRenderer.FRONT + (SonicVapourRenderer.REAR - SonicVapourRenderer.FRONT) * u;
-	}
-
-	/** n with the fraction rounded at random, so low strengths still spawn now and then. */
-	private static int count(RandomSource rng, double n) {
-		int whole = (int) n;
-		return whole + (rng.nextDouble() < n - whole ? 1 : 0);
 	}
 
 	/** 0..1: rain on the spot is saturated air, open water is moist, otherwise middling. */
@@ -289,14 +226,5 @@ public final class SonicBoomClient {
 		BlockPos sea = new BlockPos(at.getX(), level.getSeaLevel() - 1, at.getZ());
 		if (level.hasChunkAt(sea) && level.getFluidState(sea).is(FluidTags.WATER)) return 0.8;
 		return 0.55;
-	}
-
-	private static double[] basis(double fx, double fy, double fz) {
-		double ax = Math.abs(fy) > 0.94 ? 1.0 : 0.0, ay = Math.abs(fy) > 0.94 ? 0.0 : 1.0;
-		double ux = -fz * ay, uy = fz * ax, uz = fx * ay - fy * ax;
-		double ul = Math.sqrt(ux * ux + uy * uy + uz * uz);
-		if (ul < 1.0e-6) { ux = 0; uy = 0; uz = 1; ul = 1; }
-		ux /= ul; uy /= ul; uz /= ul;
-		return new double[]{ux, uy, uz, fy * uz - fz * uy, fz * ux - fx * uz, fx * uy - fy * ux};
 	}
 }

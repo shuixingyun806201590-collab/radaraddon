@@ -23,22 +23,45 @@ import java.util.Iterator;
 import java.util.Map;
 
 /**
- * Transonic vapour cone drawn as a translucent bell-shaped shell on the airframe (user 10-23: the particle collar looked
- * worse than the old smoke; real photos and War Thunder show one continuous cone, not separate puffs).
- * Shape: thin around the canopy (+0.18 L, r 0.12 W), flaring over the wings to a hard rear edge (-0.30 L, r 0.58 W) where
- * the shock recompresses the air and the cloud evaporates (ragged, drifting); soft front, streaks along the flow, three
- * nested shells for depth, slight flicker. Fluffy puffs and wisps riding with it are particles (SonicBoomClient).
- * Placed through the ship's render transform each frame, so it stays glued to the hull; the ridden craft's own cone is
- * faint so it does not blind the pilot. Own mesh buffer; top-level class.
+ * Transonic vapour cone drawn as a milky bowl on the airframe (user 10-23, after comparing with the F/A-18 photo and War
+ * Thunder: particle puffs read as "a lump of dough with lumps", the real thing is one smooth cloud).
+ * Shape: apex at -0.08 L on the axis; the front surface is a paraboloid lying 0.2 L further back at r = span and reaching
+ * 1.4 span. The front is crisp and the cloud fades backward through nested bowls over 0.4 L, and outward past half the
+ * radius; milky texture, slow drift, slight flicker. Placed through the ship's render transform each frame, so it stays
+ * glued to the hull; the ridden craft's own cone is faint. Own mesh buffer; top-level class.
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public final class SonicVapourRenderer {
 
     static final ResourceLocation TEXTURE = new ResourceLocation(RadarAddonMod.MOD_ID, "textures/effect/vapour_cone.png");
-    static final double FRONT = 0.18, REAR = -0.30, FRONT_R = 0.12, REAR_R = 0.58;
-    private static final int AROUND = 40, ALONG = 16;
-    /** Fade time constant, seconds; a tick without an update counts as target 0. */
-    private static final double FADE_S = 0.15;
+    static final double APEX = -0.08, CURVE = 0.2, REACH = 1.4, DEPTH = 0.4;
+    private static final int SHELLS = 12, RINGS = 9, AROUND = 32;
+    /** Fade in / out time constants, seconds; a tick without an update counts as target 0. */
+    private static final double FADE_IN_S = 0.12, FADE_OUT_S = 0.35;
+    /** Unit shape, filled once: per shell and ring the radius (× span) and axial offset (× length, excluding the
+     *  span-dependent curve) and the alpha; per segment cos/sin. */
+    private static final double[] RING_Q = new double[RINGS + 1], COS = new double[AROUND + 1], SIN = new double[AROUND + 1];
+    private static final double[] SHELL_ALPHA = new double[SHELLS], SHELL_BACK = new double[SHELLS], SHELL_GROW = new double[SHELLS];
+    private static final double[] RING_FADE = new double[RINGS + 1];
+
+    static {
+        for (int j = 0; j <= RINGS; j++) {
+            double q = j / (double) RINGS, e = Math.max(0, Math.min(1, (q - 0.45) / 0.55));
+            RING_Q[j] = Math.pow(q, 1.3);
+            RING_FADE[j] = 1 - e * e * (3 - 2 * e);
+        }
+        for (int i = 0; i <= AROUND; i++) {
+            COS[i] = Math.cos(i / (double) AROUND * Math.PI * 2.0);
+            SIN[i] = Math.sin(i / (double) AROUND * Math.PI * 2.0);
+        }
+        for (int k = 0; k < SHELLS; k++) {
+            double t = k / (double) (SHELLS - 1);
+            SHELL_BACK[k] = t * DEPTH;
+            SHELL_GROW[k] = 1 + 0.15 * t;
+            SHELL_ALPHA[k] = (k == 0 ? 0.3 : 0.19) * Math.pow(1 - 0.9 * t, 1.6);
+        }
+    }
+
     private static final Map<Long, SonicVapourState> STATES = new HashMap<>();
     private static final ImmediateMeshGuard MESH = new ImmediateMeshGuard("vapour", 131072);
     private static long lastNanos;
@@ -66,7 +89,7 @@ public final class SonicVapourRenderer {
         long now = System.nanoTime();
         double dt = lastNanos == 0 ? 0.05 : Math.min(0.25, (now - lastNanos) / 1.0e9);
         lastNanos = now;
-        double fade = 1 - Math.exp(-dt / FADE_S), secs = now / 1.0e9;
+        double fadeIn = 1 - Math.exp(-dt / FADE_IN_S), fadeOut = 1 - Math.exp(-dt / FADE_OUT_S), secs = now / 1.0e9;
         long tick = SonicBoomClient.tick();
         Vec3 cam = event.getCamera().getPosition();
         PoseStack pose = event.getPoseStack();
@@ -77,21 +100,17 @@ public final class SonicVapourRenderer {
                 Map.Entry<Long, SonicVapourState> e = it.next();
                 SonicVapourState s = e.getValue();
                 double target = tick - s.tick > 1 ? 0 : s.target;
-                if (!mc.isPaused()) s.shown += (target - s.shown) * fade;
+                if (!mc.isPaused()) s.shown += (target - s.shown) * (target > s.shown ? fadeIn : fadeOut);
                 if (s.shown < 0.01) {
                     if (target <= 0) it.remove();
                     continue;
                 }
                 Vec3 c = centre(mc, e.getKey(), s);
                 if (c == null) continue;
-                double flick = 0.85 + 0.15 * Math.sin(secs * 31.0) * Math.sin(secs * 17.0 + 1.3);
-                double alpha = Math.min(1, s.shown * 1.6) * 0.85 * flick * (s.ridden ? 0.3 : 1.0);
+                double flick = 0.92 + 0.08 * Math.sin(secs * 31.0) * Math.sin(secs * 17.0 + 1.3);
+                double alpha = Math.min(1, s.shown * 1.6) * flick * (s.ridden ? 0.3 : 1.0);
                 if (buf == null) buf = MESH.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR_TEX);
-                float scroll = (float) (-(secs * 0.6) % 1.0), time = (float) (secs % 3600.0);
-                Vec3 rel = c.subtract(cam);
-                shell(buf, mat, rel, s, 0.86, 0.02 * s.length, 0.61f, scroll, time, alpha * 0.7);
-                shell(buf, mat, rel, s, 1.0, 0.0, 0.0f, scroll, time, alpha);
-                shell(buf, mat, rel, s, 1.12, -0.03 * s.length, 0.37f, scroll, time, alpha * 0.6);
+                bowl(buf, mat, c.subtract(cam), s, (float) (-(secs * 0.15) % 1.0), alpha);
             }
             if (buf == null) return;
             RenderSystem.enableBlend();
@@ -125,51 +144,42 @@ public final class SonicVapourRenderer {
         return Double.isFinite(s.wx) ? new Vec3(s.wx, s.wy, s.wz) : null;
     }
 
-    /** One bell shell: u runs front (0) to the rear edge (1); r(u) = rf + (rr - rf)(1 - (1 - u)^2). */
-    private static void shell(BufferBuilder buf, Matrix4f mat, Vec3 c, SonicVapourState s, double scale, double shift,
-                              float uOff, float vOff, float time, double alpha) {
-        double L = s.length, W = s.span;
-        double sf = FRONT * L + shift, sr = REAR * L + shift, rf = FRONT_R * W * scale, rr = REAR_R * W * scale;
+    /** All nested bowls of one craft, around its flow axis. */
+    private static void bowl(BufferBuilder buf, Matrix4f mat, Vec3 c, SonicVapourState s, float scroll, double alpha) {
+        double L = s.length, W = Math.max(1, s.span);
         double fx = s.dx, fy = s.dy, fz = s.dz;
         double ax = Math.abs(fy) > 0.94 ? 1 : 0, ay = Math.abs(fy) > 0.94 ? 0 : 1;
         double ux = -fz * ay, uy = fz * ax, uz = fx * ay - fy * ax, ul = Math.sqrt(ux * ux + uy * uy + uz * uz);
         if (ul < 1e-6) { ux = 0; uy = 0; uz = 1; ul = 1; }
         ux /= ul; uy /= ul; uz /= ul;
         double vx = fy * uz - fz * uy, vy = fz * ux - fx * uz, vz = fx * uy - fy * ux;
-        for (int j = 0; j < ALONG; j++) {
-            for (int i = 0; i < AROUND; i++) {
-                vertex(buf, mat, c, s, j, i, sf, sr, rf, rr, fx, fy, fz, ux, uy, uz, vx, vy, vz, uOff, vOff, time, alpha);
-                vertex(buf, mat, c, s, j + 1, i, sf, sr, rf, rr, fx, fy, fz, ux, uy, uz, vx, vy, vz, uOff, vOff, time, alpha);
-                vertex(buf, mat, c, s, j + 1, i + 1, sf, sr, rf, rr, fx, fy, fz, ux, uy, uz, vx, vy, vz, uOff, vOff, time, alpha);
-                vertex(buf, mat, c, s, j, i + 1, sf, sr, rf, rr, fx, fy, fz, ux, uy, uz, vx, vy, vz, uOff, vOff, time, alpha);
+        double[] px = new double[RINGS + 1], al = new double[RINGS + 1], rr = new double[RINGS + 1];
+        for (int k = 0; k < SHELLS; k++) {
+            for (int j = 0; j <= RINGS; j++) {
+                double r = REACH * W * SHELL_GROW[k] * RING_Q[j], q = r / W;
+                rr[j] = r;
+                px[j] = (APEX - SHELL_BACK[k]) * L - CURVE * L * q * q;
+                al[j] = Math.min(1, alpha * SHELL_ALPHA[k] * RING_FADE[j]);
+            }
+            float uo = k * 0.31f;
+            for (int j = 0; j < RINGS; j++) {
+                for (int i = 0; i < AROUND; i++) {
+                    vertex(buf, mat, c, fx, fy, fz, ux, uy, uz, vx, vy, vz, px[j], rr[j], i, j, al[j], uo, scroll);
+                    vertex(buf, mat, c, fx, fy, fz, ux, uy, uz, vx, vy, vz, px[j + 1], rr[j + 1], i, j + 1, al[j + 1], uo, scroll);
+                    vertex(buf, mat, c, fx, fy, fz, ux, uy, uz, vx, vy, vz, px[j + 1], rr[j + 1], i + 1, j + 1, al[j + 1], uo, scroll);
+                    vertex(buf, mat, c, fx, fy, fz, ux, uy, uz, vx, vy, vz, px[j], rr[j], i + 1, j, al[j], uo, scroll);
+                }
             }
         }
     }
 
-    private static void vertex(BufferBuilder buf, Matrix4f mat, Vec3 c, SonicVapourState s, int j, int i,
-                               double sf, double sr, double rf, double rr, double fx, double fy, double fz,
+    private static void vertex(BufferBuilder buf, Matrix4f mat, Vec3 c, double fx, double fy, double fz,
                                double ux, double uy, double uz, double vx, double vy, double vz,
-                               float uOff, float vOff, float time, double alpha) {
-        double u = j / (double) ALONG, th = i / (double) AROUND * Math.PI * 2.0;
-        double r = rf + (rr - rf) * (1 - (1 - u) * (1 - u)), along = sf + (sr - sf) * u;
-        double ca = Math.cos(th) * r, sa = Math.sin(th) * r;
-        float x = (float) (c.x + fx * along + ux * ca + vx * sa);
-        float y = (float) (c.y + fy * along + uy * ca + vy * sa);
-        float z = (float) (c.z + fz * along + uz * ca + vz * sa);
-        buf.vertex(mat, x, y, z).color(0.96f, 0.97f, 1.0f, (float) Math.min(1, alpha * profile(u) * edge(u, th, time)))
-                .uv(i / (float) AROUND * 3f + uOff, (float) u * 0.8f + vOff).endVertex();
-    }
-
-    /** Soft front (smoothstep over the first 35 %), denser toward the back. */
-    static double profile(double u) {
-        double soft = Math.min(1, u / 0.35);
-        return soft * soft * (3 - 2 * soft) * (0.65 + 0.35 * u);
-    }
-
-    /** Ragged rear edge: around the cone the cloud ends 0-30 % early, drifting slowly. */
-    static double edge(double u, double th, double time) {
-        double jag = 0.5 + 0.5 * Math.sin(th * 3.0 + time * 0.7) * Math.sin(th * 5.0 - time * 0.45 + 2.0);
-        double a = 0.97 - 0.3 * jag, b = 1.0 - 0.3 * jag, k = Math.max(0, Math.min(1, (u - a) / (b - a)));
-        return 1 - k * k * (3 - 2 * k);
+                               double along, double r, int i, int j, double alpha, float uOff, float scroll) {
+        double ca = COS[i] * r, sa = SIN[i] * r;
+        buf.vertex(mat, (float) (c.x + fx * along + ux * ca + vx * sa), (float) (c.y + fy * along + uy * ca + vy * sa),
+                        (float) (c.z + fz * along + uz * ca + vz * sa))
+                .color(0.97f, 0.98f, 1.0f, (float) alpha)
+                .uv(i / (float) AROUND * 4f + uOff, j / (float) RINGS * 1.5f + scroll).endVertex();
     }
 }
