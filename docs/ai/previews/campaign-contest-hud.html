@@ -82,7 +82,7 @@ td:first-child { font-family: var(--font-mono); color: var(--gold); white-space:
         <tr><td>H3</td><td>右上名单：AIR / BMR 两组，每组标题带数量，行内是细线剪影 + 代号 + 状态（ACTIVE 带小方块 / REARM 倒计时 + 琥珀进度细线 / STANDBY）。新栏位：一道琥珀线从右扫入，再闪亮整行。10 秒没变化收成一行"AIR 2/3  BMR 1/1"。</td></tr>
         <tr><td>压迫感</td><td>参考正当防卫 3 的通缉升级：升波时屏幕四周红光脉冲两下，波次条一抖，新格以红色扫入并闪烁，屏幕上方砸出"THREAT LEVEL n / 局势烈度升级 · n 星"（下面一排红星）（放大压下、硬闪、停 2 秒），三声低沉警报。等级越高颜色越重：1–2 白，3–4 琥珀，5 红；4 级起边缘红色心跳一直在。</td></tr>
         <tr><td>前线</td><td>"敌方前线部队开始行动"：屏幕上方偏中一条宽银幕横条从中间张开，里面是暗红黄昏天空和远山，宣告来袭，不是空战：横条里暗红黄昏天空和两层远山，三架侧面直升机远小慢、近大快地从左向右飞过，各自轻轻起伏、点头，最近一架几乎贴着镜头掠过（2.8 倍、下半截出画）、微微侧倾，掠过时横条里的画面跟着抖（文字不抖），中间一架缓缓爬升；镜头缓慢推进 + 平移 + 手持感轻晃；机身有落日橙色轮廓光，横条带细扫描线；文字一开始就解码出现；约 4.6 秒合上。</td></tr>
-        <tr><td>打击群</td><td>第二波（烈度 2）"敌方空中打击群出动"：冷色高空，太阳眩光、远处云海和中层云团；远处五架轰炸机梯队缓缓飞过、各拖两道凝结尾迹；一架战斗机开加力从右往左贴着镜头掠过，经过时做一个横滚，横条内画面随之震动（文字不动）；近处薄云从镜头前飘过；约 4.8 秒合上。</td></tr>
+        <tr><td>打击群</td><td>第二波（烈度 2）"敌方空中打击群出动"：横条加高，冷色高空、太阳眩光、云海；高处远处三个三机楔队共 9 架轰炸机散开、拖长凝结尾迹缓缓飞过；低处贴着云顶一组战斗机双机（长机近、僚机上后方）开加力与轰炸机同向从左往右掠过镜头，两者高低差明显；掠过时横条内画面震动（文字不动）；近处薄云飘过；约 4.8 秒合上</td></tr>
         <tr><td>H4</td><td>边缘标记：折角箭头指向来袭方向，细线剪影机头朝你，角框从大到小锁定；代号 ×数量解码出现，下面距离（KM）和中文机种。战斗机、直升机白色；轰炸机编队红色双箭头、每秒硬闪两次；运输直升机黄色菱形标记并带提示音。</td></tr>
       </table>
     </div>
@@ -296,18 +296,21 @@ function puffCloud(x, y, r, col, a, seed) {
     fill(circ(x + ox, y + oy, rr), col, a);
   }
 }
-/* "敌方空中打击群出动" (second wave): high above a cloud sea; a bomber formation crawls across far off trailing contrails,
-   while a fighter on afterburner rips past right by the lens the other way, rolling as it goes; the scene shakes as it passes. */
-const STRIKE_D = 4.8;
+/* "敌方空中打击群出动" (second wave): a taller band high above a cloud sea. Far up, a bomber stream of three vics (nine
+   aircraft, hazed, spread wide) crawls left to right drawing long contrails; far below them, right on the cloud tops, a
+   fighter two-ship on afterburner rips past the lens the same way, leader near and wingman stepped up behind; the scene
+   (not the text) shakes as they pass. The altitude gap is the point: tiny high contrails against two big low jets. */
+const STRIKE_D = 4.8, STRIKE_H = 92;
+const VICS = [[0, 0], [-78, 6], [-156, 12]], VIC = [[0, 0, 1], [-15, 4, 1.1], [-17, -3.5, .88]];   // three vics: lead, near wing, far wing
 function drawStrike() {
   const f = S.strike; if (!f) return;
   const t = sim - f.t0, D = STRIKE_D; if (t > D) { S.strike = null; return; }
-  const cx = GW / 2, bw = 390, bh = 64, y = 56, mid = y + bh / 2;
+  const cx = GW / 2, bw = 390, bh = STRIKE_H, y = 56, mid = y + bh / 2;
   const open = outCubic(seg(t, 0, .3)), close = ease(seg(t, D - .4, D)), h = bh * open * (1 - close), top = y + (bh - h) / 2;
   if (h < .5) return;
   const al = flicker(t, D - .4, D);
-  const pan = -20 + 40 * seg(t, 0, D), zoom = 1.1 - .1 * ease(seg(t, 0, D));
-  const bell = Math.exp(-Math.pow((t - 1.75) / .38, 2));   // the fighter crossing the middle
+  const pan = 20 - 40 * seg(t, 0, D), zoom = 1.1 - .1 * ease(seg(t, 0, D));   // camera trucks along with the formation
+  const bell = Math.exp(-Math.pow((t - 1.85) / .5, 2));   // the two-ship crossing the middle
   const shx = 4 * bell * (Math.sin(t * 53) + .6 * Math.sin(t * 71 + 1.1)), shy = 3 * bell * (Math.sin(t * 61 + .4) + .6 * Math.sin(t * 79 + 2.6));
   const roll = .5 * Math.sin(t * 1.1) + 1.2 * bell * Math.sin(t * 37), drift = .7 * Math.sin(t * 1.5);
   ctx.save(); ctx.beginPath(); ctx.rect(cx - bw / 2, top, bw, h); ctx.clip();
@@ -318,29 +321,24 @@ function drawStrike() {
   push(); ctx.translate(cx + shx, mid + shy + drift); ctx.rotate(roll * Math.PI / 180); ctx.scale(zoom + .04 * bell, zoom + .04 * bell); ctx.translate(-cx, -mid);
   K.alpha = al;
   // sun glare, upper right
-  for (let i = 14; i >= 1; i--) fill(circ(cx + 120 + pan * .1, y + 8, 2.6 * i), '#fff1cf', .028);
-  // cloud sea (far, slow) and mid puffs
+  for (let i = 14; i >= 1; i--) fill(circ(cx + 120 + pan * .1, y + 10, 2.6 * i), '#fff1cf', .028);
+  // cloud sea (far, slow), a thin layer between the two altitudes
   for (let k = -1; k < 14; k++) puffCloud(cx - 230 + k * 36 + pan * .15, y + bh + 2, 13 + 4 * Math.abs(Math.sin(k * 1.9)), '#d6dee8', .7, k);
-  for (let k = 0; k < 4; k++) puffCloud(cx - 170 + k * 120 + pan * .45, y + bh * (.62 + .1 * Math.sin(k * 2.3)), 10 + 3 * (k % 2), '#b7c4d2', .35, k + 9);
-  // bomber formation, far: echelon of five crawling right, each trailing four contrails
-  const FORM = [[0, 0], [-24, 3.5], [-48, 7], [22, 4], [44, 8]];
-  for (const [ox, oy] of FORM) {
-    const bx = cx - 150 + ox + 34 * t + pan * .3, by = y + 18 + oy + Math.sin(t * .9 + ox) * .5, sc = .42;
-    for (const ey of [2.8, 3.6]) for (let q = 0; q < 6; q++) {   // contrails fading out behind
-      K.alpha = al; const x0 = bx - 30 * sc - q * 12; line(x0, by + ey * sc, x0 - 12, by + ey * sc, .5 + q * .08, .5 * (1 - q / 6), '#eef3f8');
+  for (let k = 0; k < 5; k++) puffCloud(cx - 200 + k * 100 + pan * .3, y + 56 + 3 * Math.sin(k * 2.3), 8 + 3 * (k % 2), '#b7c4d2', .22, k + 9);
+  // bomber stream, very far and high: three vics of three, hazed blue, long contrails fading behind
+  for (const [vx, vy] of VICS) for (const [ox, oy, d] of VIC) {
+    const sc = .3 * d, bx = cx + 50 + vx + ox + 16 * t + pan * .2, by = y + 33 + vy + oy + Math.sin(t * .8 + vx + ox) * .4;
+    for (let q = 0; q < 9; q++) {
+      const x0 = bx - 28 * sc - q * 13; K.alpha = al; line(x0, by + 3 * sc, x0 - 13, by + 3 * sc, .5 + q * .12, .55 * (1 - q / 9), '#eef3f8');
     }
-    push(); ctx.translate(bx, by); ctx.scale(sc, sc); for (const d of SIDE_BMR) fill(P(d), '#1a2330', .9 * al); pop();
+    push(); ctx.translate(bx, by); ctx.scale(sc, sc); for (const d2 of SIDE_BMR) fill(P(d2), '#18212d', .9 * al); pop();
   }
-  // fighter: right to left, very close, a full roll as it passes, afterburner
-  const fx = cx + 900 - 520 * t + pan, fy = mid + 8 - 10 * ease(seg(t, 1.2, 2.4)), rollA = 2 * Math.PI * ease(seg(t, 1.35, 2.15)), fs = 2.6;
-  push(); ctx.translate(fx, fy); ctx.scale(-1, 1); ctx.rotate(-3 * Math.PI / 180); ctx.scale(fs, fs * Math.cos(rollA));
-  const fl = 8 + 4 * Math.abs(Math.sin(t * 43));
-  const flame = poly([-31, -1.2, -31 - fl, 0, -31, 1.4]); fill(flame, '#ffb15c', .9 * al); fill(poly([-31, -.6, -31 - fl * .55, 0, -31, .8]), '#fff1c4', al);
-  push(); ctx.translate(0, -.7); for (const d of SIDE_JET) fill(P(d), '#e9f1ff', .55 * al); pop();   // sky-lit rim
-  for (const d of SIDE_JET) fill(P(d), '#0b0f15', al); fill(P(SIDE_CANOPY), '#2b3a4c', al);
-  pop();
-  // near wisps drifting in front of the lens
-  for (let k = 0; k < 3; k++) puffCloud(cx - 260 + k * 230 - 160 * t + pan * 1.6, y + bh * (.25 + .3 * k), 22, '#e8eef5', .18, k + 20);
+  // fighter two-ship, low on the cloud tops, same heading: wingman stepped up and back (further, so smaller and slower)
+  const climb = 6 * ease(seg(t, 1.2, 2.6));
+  jet(cx - 990 + 480 * t + pan, y + 68 - climb, 1.6, t);
+  jet(cx - 900 + 520 * t + pan, y + 80 - climb, 2.1, t + .3);
+  // near wisps drifting past the lens
+  for (let k = 0; k < 3; k++) puffCloud(cx - 260 + k * 230 - 160 * t + pan * 1.6, y + bh * (.3 + .28 * k), 22, '#e8eef5', .18, k + 20);
   pop();
   ctx.globalAlpha = .07 * al; ctx.fillStyle = '#000'; for (let ly = top; ly < top + h; ly += 2) ctx.fillRect(cx - bw / 2, ly, bw, .7);
   K.alpha = 1;
@@ -351,6 +349,16 @@ function drawStrike() {
   line(cx - bw / 2 + 30, top, cx + bw / 2 - 30, top, .5, .5, W2); line(cx - bw / 2 + 30, top + h, cx + bw / 2 - 30, top + h, .5, .5, W2);
   line(cx - 92, y + 27, cx - 72, y + 27, .8, open, HOS); line(cx + 72, y + 27, cx + 92, y + 27, .8, open, HOS);
   K.alpha = 1;
+}
+/* one fighter, nose +x, slight nose-up, afterburner flicker, sky-lit rim */
+function jet(x, y, fs, t) {
+  const al = K.alpha;
+  push(); ctx.translate(x, y); ctx.rotate(-3 * Math.PI / 180); ctx.scale(fs, fs);
+  const fl = 8 + 4 * Math.abs(Math.sin(t * 43));
+  fill(poly([-31, -1.2, -31 - fl, 0, -31, 1.4]), '#ffb15c', .9 * al); fill(poly([-31, -.6, -31 - fl * .55, 0, -31, .8]), '#fff1c4', al);
+  push(); ctx.translate(0, -.7); for (const d of SIDE_JET) fill(P(d), '#e9f1ff', .55 * al); pop();
+  for (const d of SIDE_JET) fill(P(d), '#0b0f15', al); fill(P(SIDE_CANOPY), '#2b3a4c', al);
+  pop();
 }
 
 /* ---------- model (mirrors ContestHud.java) ---------- */
