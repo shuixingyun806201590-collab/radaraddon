@@ -71,6 +71,20 @@ public class TrackHarness {
     MunitionTrack tp=new MunitionTrack(); double[] out=new double[3];
     tp.server(0,0,0,0); tp.server(15,0,0,50_000_000L); tp.server(30,0,0,100_000_000L); tp.server(530,0,0,150_000_000L);
     tp.display(150_000_000L,out); System.out.printf("TELEPORT %.1f%n", out[0]);
+    // a bomb released heading yaw 0, falling ever steeper until almost vertical with jittery horizontal drift
+    java.util.Random jr=new java.util.Random(3); MunitionTrack w=new MunitionTrack(); float[] ro=new float[2];
+    double bx=0,by=0,bz=0,vh=4,vy=0; float yawMin=999,yawMax=-999; double pitchEnd=0; long tt=0;
+    for(int i=0;i<120;i++){ vh*=0.93; vy-=0.5; double jx=(jr.nextDouble()-.5)*0.05, jz=(jr.nextDouble()-.5)*0.05;
+      bx+=jx; bz+=vh+jz; by+=vy; tt=i*50_000_000L; w.server(bx,by,bz,tt);
+      for(int f=0;f<3;f++){ if(w.attitude(tt+f*16_000_000L,ro)&&i>40){ yawMin=Math.min(yawMin,ro[0]); yawMax=Math.max(yawMax,ro[0]); } }
+      pitchEnd=ro[1]; }
+    System.out.printf("FALL_YAW_SPREAD %.1f%nFALL_PITCH %.1f%n", yawMax-yawMin, pitchEnd);
+    // raw arrow-tick yaw for the same fall (atan2 of the noisy horizontal step)
+    java.util.Random jr2=new java.util.Random(3); double rmin=999,rmax=-999; vh=4;
+    for(int i=0;i<120;i++){ vh*=0.93; double jx=(jr2.nextDouble()-.5)*0.05, jz=(jr2.nextDouble()-.5)*0.05; if(i>40){ double y=Math.toDegrees(Math.atan2(jx, vh+jz)); rmin=Math.min(rmin,y); rmax=Math.max(rmax,y);} }
+    System.out.printf("RAW_YAW_SPREAD %.1f%n", rmax-rmin);
+    MunitionTrack nw=new MunitionTrack(); nw.server(0,0,0,0); nw.server(0,0,-5,50_000_000L); nw.attitude(50_000_000L,ro);
+    System.out.printf("NORTH_YAW %.1f%n", ro[0]);
     MunitionTrack r=new MunitionTrack(); for(int i=0;i<10;i++) r.server(i*15,0,0,i*50_000_000L); r.rate(out); System.out.printf("RATE %.1f%n", out[0]);
   }
 }
@@ -105,6 +119,9 @@ def main():
         check(end is not None and abs(float(end.group(1)) - float(end.group(2))) < 40, "smoothed: ends where the server is (no drift)")
         check(val("TELEPORT") > 500, "a teleport-sized jump snaps instead of sliding across the map")
         check(abs(val("RATE") - 300) < 15, "travel rate: 15 blocks per 50 ms update = 300 blocks/s")
+        check(val("RAW_YAW_SPREAD") > 60, "positive control: the arrow tick's velocity yaw swings wildly in a near-vertical fall")
+        check(val("FALL_YAW_SPREAD") < 10 and val("FALL_PITCH") < -80, "falling bomb: yaw holds steady while the nose pitches down to the fall")
+        check(abs(abs(val("NORTH_YAW")) - 180) < 1, "projectile yaw convention: atan2(vx, vz) (flying -Z = 180)")
     rd = lambda rel: (SRC / rel).read_text(encoding="utf-8")
     mx = rd("mixin/client/MixinClientPacketListenerMunitionSmooth.java")
     check('{"handleMoveEntity", "m_7865_"}' in mx and '{"handleTeleportEntity", "m_6435_"}' in mx and 'at = @At("TAIL")' in mx,
@@ -115,6 +132,10 @@ def main():
           "applied before the frame renders: lerp(pt, old, current) is the track point and current - old one tick of travel (weapon cam reads it)")
     check("RadarAddonMod.MOD_ID.equals(id.getNamespace())" in sm and "isFlameProjectile(e)" in sm and "Math.abs(pos.x) > FAR" in sm,
           "only this mod's projectiles, not flames/decoys, not shipyard coordinates")
+    check("MunitionTypes.CATALOG.byEntity(e) != null) return false;" in sm,
+          "munition-runtime kinds stay on MunitionDisplay's snapshot interpolation (user 10-23: those already fall smoothly)")
+    check("if (t.attitude(now, ROT))" in sm and "e.setYRot(ROT[0]); e.yRotO = ROT[0];" in sm,
+          "drawn attitude follows the smoothed track, not the arrow tick's noisy velocity yaw (falling weapons twitched)")
     for name in ("MunitionTrack", "MunitionSmoothing"):
         check(re.search(r"^public final class " + name + r"\b", rd("client/" + name + ".java"), re.M) is not None, f"{name} is a top-level class")
     return 1 if FAILS else 0

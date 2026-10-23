@@ -30,6 +30,11 @@ public final class MunitionTrack {
     double lx, ly, lz;     // last drawn position
     long shownAt;          // last display() call
     int updates;
+    /** Attitude drawn (degrees). Below VERTICAL horizontal share of the speed the yaw holds; it follows fully above STEEP. */
+    static final double VERTICAL = .08, STEEP = .35;
+    float dyaw, dpitch;
+    boolean hasRot;
+    long rotAt;
 
     /** Server position from a move / teleport packet. */
     public void server(double x, double y, double z, long now) {
@@ -58,6 +63,34 @@ public final class MunitionTrack {
         sx = x; sy = y; sz = z; at = now; updates++;
         ox = ex; oy = ey; oz = ez;
         shownAt = now;
+    }
+
+    /**
+     * Attitude to draw at time now, {yaw, pitch} in the projectile convention (yaw = atan2(vx, vz), pitch = atan2(vy, h)),
+     * aimed along the smoothed track and eased. The yaw only follows as far as the flight is horizontal: in a near-vertical
+     * fall the horizontal velocity is packet noise and the arrow tick's yaw spun on it (user 10-23: falling weapons
+     * "一下落就开始抽搐"). Also immune to AbstractArrow's reversed yaw while noPhysics. false = not moving yet.
+     */
+    public boolean attitude(long now, float[] out) {
+        double v = Math.sqrt(vx * vx + vy * vy + vz * vz);
+        if (updates < 2 || v < 1e-4) return false;
+        double h = Math.sqrt(vx * vx + vz * vz);
+        float pitch = (float) Math.toDegrees(Math.atan2(vy, h)), yaw = (float) Math.toDegrees(Math.atan2(vx, vz));
+        if (!hasRot) { dyaw = yaw; dpitch = pitch; rotAt = now; hasRot = true; }
+        double k = 1 - Math.exp(-Math.max(0, now - rotAt) / 1e9 / TAU);
+        rotAt = now;
+        double follow = Math.min(1, Math.max(0, (h / v - VERTICAL) / (STEEP - VERTICAL)));
+        dyaw = (float) wrap(dyaw + wrap(yaw - dyaw) * k * follow);
+        dpitch += (float) ((pitch - dpitch) * k);
+        out[0] = dyaw; out[1] = dpitch;
+        return true;
+    }
+
+    static double wrap(double deg) {
+        deg %= 360;
+        if (deg >= 180) deg -= 360;
+        if (deg < -180) deg += 360;
+        return deg;
     }
 
     /** Current travel in blocks per second (zero until two updates arrived). */

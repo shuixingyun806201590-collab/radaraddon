@@ -30,12 +30,19 @@ public final class MunitionSmoothing {
     /** Shipyard / far-out coordinates: VS moves these, leave them alone. */
     static final double FAR = 2_000_000;
     private static final double[] OUT = new double[3], RATE = new double[3];
+    private static final float[] ROT = new float[2];
 
     private MunitionSmoothing() {}
 
-    /** This mod's projectiles except flames and decoys (cosmetic, short-lived). */
+    /**
+     * This mod's projectiles on vanilla entity sync, except flames and decoys (cosmetic, short-lived). Not the munition
+     * runtime's kinds (MunitionDisplay already interpolates their snapshots on a server clock: user 10-23 "some falling
+     * weapons are fine"), and not the ones with their own lerp (PBK bomb, naval mine: tumbling / floating).
+     */
     static boolean smoothed(Entity e) {
         if (!(e instanceof Projectile) || BreadMissileVsSafety.isFlameProjectile(e) || BreadMissileVsSafety.isDecoyProjectile(e)) return false;
+        if (com.yourname.radaraddon.munition.runtime.MunitionTypes.CATALOG.byEntity(e) != null) return false;
+        if (e instanceof com.yourname.radaraddon.pbk.PbkBombEntity || e instanceof com.yourname.radaraddon.fleet.NavalMineEntity) return false;
         ResourceLocation id = ForgeRegistries.ENTITY_TYPES.getKey(e.getType());
         return id != null && RadarAddonMod.MOD_ID.equals(id.getNamespace());
     }
@@ -68,6 +75,11 @@ public final class MunitionSmoothing {
             e.xo = e.xOld = OUT[0] - kx * pt;
             e.yo = e.yOld = OUT[1] - ky * pt;
             e.zo = e.zOld = OUT[2] - kz * pt;
+            // Nose along the smoothed track (the arrow tick aims it along its own clamped, gravity-bent velocity instead).
+            if (t.attitude(now, ROT)) {
+                e.setYRot(ROT[0]); e.yRotO = ROT[0];
+                e.setXRot(ROT[1]); e.xRotO = ROT[1];
+            }
         }
     }
 
