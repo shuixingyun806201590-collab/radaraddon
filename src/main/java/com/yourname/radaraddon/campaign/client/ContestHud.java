@@ -44,6 +44,11 @@ import static com.yourname.radaraddon.campaign.client.ThreatIcons.seg;
  *    tops a fighter two-ship on afterburner rips past the same way; the wingman, a ship length back and stepped up, flies
  *    a barrel roll round the flight line (up and over, then swinging in so close the band crops it). The altitude gap is
  *    the point. The scene shakes as they cross (the text stays still); near wisps in front.
+ * Raid cut-in "敌方轰炸机群临空" (third wave, user 10-23 "看你有什么好想法"): one continuous ground-level shot at dusk under
+ *    an ash-red sky. A three-ship bomber formation comes straight at the lens from the horizon in true perspective (tiny
+ *    and head-on at first, rushing in at the end); bombs fall ahead of it, so the carpet of blasts walks towards the
+ *    camera - far ones small, near ones big, each a flash, a fireball, a dust ring, a lingering fire and smoke column;
+ *    flak pops in the sky; the shake grows with every nearer blast, and the lead bomber roars overhead, out the top.
  * Animation only for now: the contest server logic feeds it through the static calls below; /contesthud demo plays a script.
  * Every look-and-feel constant is in the block right below, for tuning.
  */
@@ -63,6 +68,20 @@ public final class ContestHud {
     /** Strike cut-in length (s) and sky colours top → cloud sea. */
     static final double STRIKE_LEN = 4.8;
     static final int[] STRIKE_SKY = {0x0E1724, 0x2C4560, 0x7B95AD, 0xA9BCCC};
+    /**
+     * Raid cut-in "敌方轰炸机群临空" (third wave): length (s), sky colours top → horizon, and the shot in world units (camera
+     * at the origin looking +z): focal, sprite scale × depth, start depth, closing speed, bomber altitude, camera height above
+     * the ground, bomb fall time. RAID: lead and wingmen {x, depth behind, release offset (s)}. FLAK: {time, x from centre,
+     * px above the horizon}.
+     */
+    static final double RAID_LEN = 5.2, RAID_H = 92, RF = 300, RK = 460, RZ0 = 2000, RV = 480, RALT = 24, RCAM = 14, RTAU = .6;
+    static final int[] RAID_SKY = {0x0F0C0F, 0x2B2024, 0x5E3A2E, 0x93502C};
+    static final double[][] RAID = {{0, 0, 0}, {-70, 60, .06}, {70, 60, .11}};
+    static final double[][] FLAK = {{.3, -140, 40}, {.7, 90, 30}, {1, -40, 48}, {1.3, 150, 22}, {1.6, -170, 28}, {1.9, 30, 36}, {2.2, 120, 44},
+            {2.5, -90, 20}, {2.8, 170, 34}, {3.1, -20, 26}, {3.4, 60, 46}, {3.7, -130, 38}};
+    /** The bomber head-on (x span, y up): round fuselage, drooping wings, four pods, tall fin, tailplane. */
+    static final String[] FRONT_BMR = {"M3.2 0 C3.2 1.77 1.77 3.2 0 3.2 C-1.77 3.2 -3.2 1.77 -3.2 0 C-3.2 -1.77 -1.77 -3.2 0 -3.2 C1.77 -3.2 3.2 -1.77 3.2 0 Z", "M2.5 -1.6 L44 1.4 L44 2.4 L2.5 1 Z", "M-2.5 -1.6 L-44 1.4 L-44 2.4 L-2.5 1 Z", "M14.6 2.6 C14.6 3.48 13.88 4.2 13 4.2 C12.12 4.2 11.4 3.48 11.4 2.6 C11.4 1.72 12.12 1 13 1 C13.88 1 14.6 1.72 14.6 2.6 Z", "M-11.4 2.6 C-11.4 3.48 -12.12 4.2 -13 4.2 C-13.88 4.2 -14.6 3.48 -14.6 2.6 C-14.6 1.72 -13.88 1 -13 1 C-12.12 1 -11.4 1.72 -11.4 2.6 Z", "M28.5 3.2 C28.5 4.03 27.83 4.7 27 4.7 C26.17 4.7 25.5 4.03 25.5 3.2 C25.5 2.37 26.17 1.7 27 1.7 C27.83 1.7 28.5 2.37 28.5 3.2 Z", "M-25.5 3.2 C-25.5 4.03 -26.17 4.7 -27 4.7 C-27.83 4.7 -28.5 4.03 -28.5 3.2 C-28.5 2.37 -27.83 1.7 -27 1.7 C-26.17 1.7 -25.5 2.37 -25.5 3.2 Z", "M-.6 -3 L-.4 -15 L.4 -15 L.6 -3 Z", "M0 -2 L15 -1.4 L15 -.8 L0 -1 Z", "M0 -2 L-15 -1.4 L-15 -.8 L0 -1 Z"};
+    private static final double[][] RAID_BLASTS = new double[64][3], RAID_BOMBS = new double[16][3];
     /** Strike band is taller than the frontline one: room for the altitude gap between the bomber stream and the two-ship. */
     static final double STRIKE_H = 92;
     /**
@@ -112,7 +131,7 @@ public final class ContestHud {
     private static boolean active;
     private static int level;
     private static int site;
-    private static double strikeAt = -99, frontAt = -99, openAt = -99, closedAt = -99, levelAt = -99, waveEnd, extendAt = -99, extendBy, lastChange = -99, slotsChange = -99, bannerAt = -99, rollAt = -99;
+    private static double raidAt = -99, strikeAt = -99, frontAt = -99, openAt = -99, closedAt = -99, levelAt = -99, waveEnd, extendAt = -99, extendBy, lastChange = -99, slotsChange = -99, bannerAt = -99, rollAt = -99;
     private static String rollFrom = "";
     private static final java.util.Random RNG = new java.util.Random();
 
@@ -145,6 +164,9 @@ public final class ContestHud {
 
     /** "敌方空中打击群出动" cut-in (second wave). */
     public static void strike() { strikeAt = now(); }
+
+    /** "敌方轰炸机群临空" cut-in (third wave). */
+    public static void raid() { raidAt = now(); }
 
     public static void close() {
         if (!active) return;
@@ -220,7 +242,7 @@ public final class ContestHud {
 
     public static void clear() {
         active = false;
-        closedAt = bannerAt = frontAt = strikeAt = -99;
+        closedAt = bannerAt = frontAt = strikeAt = raidAt = -99;
         AIR.clear(); BOMB.clear(); INCOMING.clear(); CHIME.clear();
     }
 
@@ -243,7 +265,7 @@ public final class ContestHud {
     /** Overlay layer (campaign_contest), between the stronghold panel and the kill notice. */
     public static void render(GuiGraphics g, int w, int h) {
         double now = now();
-        if (!active && now - closedAt > .5 && INCOMING.isEmpty() && now - frontAt > FRONT_LEN && now - strikeAt > STRIKE_LEN) return;
+        if (!active && now - closedAt > .5 && INCOMING.isEmpty() && now - frontAt > FRONT_LEN && now - strikeAt > STRIKE_LEN && now - raidAt > RAID_LEN) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.options.hideGui || mc.player == null) return;
         float minPx = (float) (1.0 / mc.getWindow().getGuiScale());
@@ -257,6 +279,7 @@ public final class ContestHud {
         bottom = Math.max(bottom, banner(g, font, now, w, minPx));
         bottom = Math.max(bottom, frontCut(g, font, now, w, minPx));
         bottom = Math.max(bottom, strikeCut(g, font, now, w, minPx));
+        bottom = Math.max(bottom, raidCut(g, font, now, w, minPx));
         if (bottom > 0) CampaignFrontHud.bottom = Math.max(CampaignFrontHud.bottom, bottom);   // the kill notice stacks below
     }
 
@@ -575,6 +598,116 @@ public final class ContestHud {
             for (int i = 0; i < 4; i++) for (double[] part : ThreatPath.of(SIDE_JET[i]).parts) c.fill(part, col, al);
             c.pop();
         }
+    }
+
+    /** Raid cut-in; returns its bottom edge while shown. */
+    private static int raidCut(GuiGraphics g, Font font, double now, int w, float minPx) {
+        double t = now - raidAt, D = RAID_LEN;
+        if (t < 0 || t > D) return 0;
+        double cx = w / 2.0, bw = FRONT_W, bh = RAID_H, y = FRONT_Y, mid = y + bh / 2, hz = y + 58;
+        double open = outCubic(seg(t, 0, .3)), close = ease(seg(t, D - .4, D)), h = bh * open * (1 - close), top = y + (bh - h) / 2;
+        if (h < .5) return 0;
+        float al = (float) flicker(t, D - .4, D);
+        // the stick of bombs from each bomber: falling ones and landed blasts {x, depth, age}; nearer blasts shake harder
+        double gr = 2 * (RALT + RCAM) / (RTAU * RTAU), amp = 0;
+        int nb = 0, nx = 0;
+        boolean nearHit = false;
+        for (double[] b : RAID) for (int i = 0; ; i++) {
+            double tr = .5 + i * .18 + b[2], zr = RZ0 + b[1] - RV * tr, zl = zr - RV * RTAU;
+            if (zl < 170 || tr > t) break;
+            double bx = b[0] + 8 * Math.sin(i * 7.3 + b[0]), tau = t - tr;
+            if (tau < RTAU) {
+                if (nb < RAID_BOMBS.length) { double[] o = RAID_BOMBS[nb++]; o[0] = bx; o[1] = RALT - .5 * gr * tau * tau; o[2] = zr - RV * tau; }
+            } else if (nx < RAID_BLASTS.length) {
+                double a = tau - RTAU;
+                double[] o = RAID_BLASTS[nx++]; o[0] = bx; o[1] = zl; o[2] = a;
+                if (a < .6) amp += 200 / zl * (1 - a / .6);
+                if (zl < 380 && a < .1) nearHit = true;
+            }
+        }
+        for (int i = 1; i < nx; i++) for (int j = i; j > 0 && RAID_BLASTS[j][1] > RAID_BLASTS[j - 1][1]; j--) {   // far first
+            double[] tmp = RAID_BLASTS[j]; RAID_BLASTS[j] = RAID_BLASTS[j - 1]; RAID_BLASTS[j - 1] = tmp;
+        }
+        amp = Math.min(5, amp + 3 * Math.exp(-Math.pow((t - 3.95) / .3, 2)));   // + the lead roaring overhead
+        double pan = 10 - 20 * seg(t, 0, D), zoom = 1.06 - .06 * ease(seg(t, 0, D)), px = pan * .3;
+        double shx = amp * (Math.sin(t * 53) + .6 * Math.sin(t * 71 + 1.1)), shy = .8 * amp * (Math.sin(t * 61 + .4) + .6 * Math.sin(t * 79 + 2.6));
+        double roll = .4 * Math.sin(t * 1.2) + .25 * amp * Math.sin(t * 37), drift = .6 * Math.sin(t * 1.4);
+        g.enableScissor((int) Math.floor(cx - bw / 2), (int) Math.floor(top), (int) Math.ceil(cx + bw / 2), (int) Math.ceil(top + h));
+        ThreatCanvas c = new ThreatCanvas(g.pose().last().pose(), minPx);
+        c.begin();
+        skyBand(c, cx, bw, y, hz - y, RAID_SKY, al);
+        c.push();
+        c.translate(cx + shx, mid + shy + drift); c.rotate(roll); c.scale(zoom); c.translate(-cx, -mid);
+        c.alpha = al;
+        c.fill(ThreatCanvas.circle(cx + px, hz, 230, 9), 0xFF6A2A, (float) (.12 + .12 * Math.min(1, nx / 20.0)));   // fires along the horizon
+        for (double[] fk : FLAK) {   // flak: a spark, then a dark puff that hangs
+            double a = t - fk[0];
+            if (a < 0 || a > 1.6) continue;
+            double x = cx + fk[1] + pan * .2, yy = hz - fk[2];
+            if (a < .08) c.fill(ThreatCanvas.circle(x, yy, 3, 3), 0xFFD27A, (float) (1 - a / .08));
+            for (int j = 0; j < 3; j++) {
+                double r = (1.6 + 3.4 * outCubic(Math.min(1, a / .5))) * (1 - j * .2);
+                c.fill(ThreatCanvas.circle(x + (j - 1) * 2.2, yy + Math.sin(j * 2.1) * 1.4, r, r), 0x1B1416, (float) (.7 * (1 - a / 1.6)));
+            }
+        }
+        // ground: dark plain with field lines closing up into the distance, a town's skyline on the horizon
+        c.fill(rect(cx - bw / 2 - 20, hz, bw + 40, bh), 0x140E0D, 1f);
+        for (double z : new double[]{2400, 1300, 800, 520, 360, 260, 200}) c.fill(rect(cx - bw / 2 - 20, hz + RF * RCAM / z, bw + 40, .5), 0x7A4630, .12f);
+        for (int k = -22; k <= 22; k++) {
+            double bwid = 6 + 3 * Math.abs(Math.sin(k * 2.1)), hh = 1.5 + 5 * Math.abs(Math.sin(k * 1.3 + .5));
+            c.fill(rect(cx + k * 9.5 + px, hz - hh, bwid, hh + .5), 0x120D0D, 1f);
+        }
+        c.fill(rect(cx - bw / 2 - 20, hz, bw + 40, .7), 0x6A3A24, .3f);
+        for (int i = 0; i < nx; i++) {   // blasts, far first
+            double bx = RAID_BLASTS[i][0], z = RAID_BLASTS[i][1], a = RAID_BLASTS[i][2];
+            double gx = cx + px + RF * bx / z, gy = hz + RF * RCAM / z, sz = 2400 / z, sd = bx * 1.7 + z;
+            if (a < .7) { double rx = sz * (1 + 4 * a); c.stroke(ThreatCanvas.circle(gx, gy, rx, rx * (.12 + 6 / z)), true, .6, 0xE8C9A0, (float) (.5 * (1 - a / .7))); }   // dust ring, flatter further off
+            c.fill(ThreatCanvas.circle(gx, gy, sz * .9, sz * .3), 0xFF7A2A, (float) (.5 * (.6 + .4 * Math.sin(t * 23 + sd)) * Math.max(0, 1 - a / 4)));   // the ground keeps burning
+            for (int j = 4; j >= 0; j--) {   // ragged smoke column that stays and leans with the wind
+                double k = Math.min(1, a / 1.4), r = sz * (.5 + .22 * j) * (.35 + .65 * k) * (.85 + .3 * Math.abs(Math.sin(sd + j * 2.7)));
+                c.fill(ThreatCanvas.circle(gx + (j * .25 * a + .3 * Math.sin(sd + j)) * sz, gy - sz * (.5 + .95 * j) * k - sz * .25 * a, r, r),
+                        j < 2 ? 0x3A2A24 : 0x2A2022, (float) (.5 * Math.max(0, 1 - a / 7) * (1 - j * .12)));
+            }
+            if (a < .8) {   // fireball: a cluster of lobes, hot core, fading to dark orange
+                double k = outCubic(Math.min(1, a / .35)), lift = sz * (.5 * k + .5 * a);
+                for (int j = 0; j < 6; j++) {
+                    double ang = sd + j * 2.4, rr = sz * (.35 + .25 * Math.abs(Math.sin(sd * 1.3 + j))) * (.5 + .9 * k);
+                    c.fill(ThreatCanvas.circle(gx + Math.cos(ang) * sz * .55 * k, gy - lift - Math.abs(Math.sin(ang)) * sz * .7 * k, rr, rr), mix(0xFFB347, 0x8A2A0C, a / .8), (float) (.9 * (1 - a / .8)));
+                }
+                double cr = sz * .5 * (1 - a / .8) * (.6 + .4 * k);
+                c.fill(ThreatCanvas.circle(gx, gy - lift, cr, cr), 0xFFF1B8, (float) (.9 * (1 - a / .8)));
+            }
+            if (a < .1) c.fill(ThreatCanvas.circle(gx, gy - sz * .3, sz * 1.5, sz * 1.5), 0xFFF4D6, (float) (.75 * (1 - a / .1)));   // flash
+        }
+        for (int i = 0; i < nb; i++) {
+            double z = RAID_BOMBS[i][2], r = Math.min(2.2, Math.max(.4, 150 / z));
+            c.fill(ThreatCanvas.circle(cx + px + RF * RAID_BOMBS[i][0] / z, hz - RF * RAID_BOMBS[i][1] / z, r, r), 0x0C0A0B, 1f);
+        }
+        // the formation, far first, nose towards the lens: head-on silhouette plus the belly opening up as it climbs overhead
+        double u = RK / RF;
+        for (int pass = 0; pass < 2; pass++) for (double[] b : RAID) {   // wingmen (further back) first, then the lead
+            if ((b[1] > 0) != (pass == 0)) continue;
+            double z = RZ0 + b[1] - RV * t;
+            if (z < 30) continue;
+            double sx = cx + px + RF * b[0] / z, sy = hz - RF * RALT / z, ay = (hz - RF * RALT / (z - u)) - sy, lx = RF * u / z;
+            int col = mix(0x0C0A0B, 0x5E3A2E, .7 * Math.min(1, Math.max(0, (z - 300) / 1500)));
+            for (int lit = 0; lit < 2; lit++) {   // rim lit orange from the fires below, then the silhouette
+                double oy = lit == 0 ? .8 : 0;
+                int cc = lit == 0 ? 0xFF7A3A : col;
+                float ca = lit == 0 ? .45f : .97f;
+                c.push(); c.translate(sx, sy + oy); c.scale(lx);
+                for (String d : FRONT_BMR) for (double[] part : ThreatPath.of(d).parts) c.fill(part, cc, ca);
+                c.pop();
+                c.push(); c.translate(sx, sy + oy); c.transform(0, ay, lx, 0);
+                for (String d : PLAN_BMR) for (double[] part : ThreatPath.of(d).parts) c.fill(part, cc, ca);
+                c.pop();
+            }
+        }
+        c.pop();
+        if (nearHit) c.fill(rect(cx - bw / 2, top, bw, h), 0xFFF4D6, .12f * al);   // a near hit whites the frame
+        c.end();
+        cutTitle(g, font, c, t, cx, bw, y, bh, top, h, al, open * (1 - close), "CARPET BOMBING INBOUND", "敌方轰炸机群临空");
+        return (int) Math.ceil(y + bh);
     }
 
     /** Sky gradient across the cut-in band, fading at both ends. */
