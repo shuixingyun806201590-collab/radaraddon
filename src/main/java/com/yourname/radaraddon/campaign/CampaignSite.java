@@ -71,8 +71,9 @@ public final class CampaignSite {
         t.putLongArray("pallet",pallet.stream().mapToLong(BlockPos::asLong).toArray());return t;}
     public static CampaignSite load(CompoundTag t){CampaignSite s=new CampaignSite();s.id=t.getInt("id");s.node=t.getInt("node");s.zone=t.getInt("zone");s.state=t.getInt("state");s.nodeType=t.getString("type");s.pos=CampaignUnit.vector(t,"p");
         s.radius=t.getDouble("r");s.fromRadius=t.getDouble("r0");s.changedAt=t.getLong("changed");s.createdAt=t.getLong("created");s.fast=t.getBoolean("fast");
-        // A save from the old hold-for-two-hours sites has no "wave": CampaignFront starts it at wave 1 (wave==0).
-        s.wave=t.getInt("wave");s.phase=t.getInt("phase");s.waveStart=t.getLong("waveStart");s.waveEnd=t.getLong("waveEnd");s.openSent=t.getBoolean("openSent");s.midSent=t.getBoolean("midSent");s.endSent=t.getBoolean("endSent");
+        // A save from the old hold-for-two-hours sites has no wave number: CampaignFront starts it at wave 1 (wave==0). Its "wave" key is a
+        // long (the next bomber wave's clock, e.g. 54000): read as the wave number it failed validation and the whole site was set aside.
+        s.wave=t.contains("wave",Tag.TAG_INT)?t.getInt("wave"):0;s.phase=t.getInt("phase");s.waveStart=t.getLong("waveStart");s.waveEnd=t.getLong("waveEnd");s.openSent=t.getBoolean("openSent");s.midSent=t.getBoolean("midSent");s.endSent=t.getBoolean("endSent");
         if(t.hasUUID("transport"))s.transport=t.getUUID("transport");s.transportEnd=t.getBoolean("transportEnd");s.hover=t.getLong("hover");s.sideEnd=t.getLong("sideEnd");
         for(Tag a:t.getList("side",Tag.TAG_COMPOUND)){CompoundTag c=(CompoundTag)a;if(s.side.size()<4){s.side.add(new int[]{c.getInt("n"),c.getInt("tor")});s.sidePos.add(CampaignUnit.vector(c,"p"));}}
         s.failures=t.getInt("failures");s.airExtra=t.getInt("airExtra");s.bomberExtra=t.getInt("bomberExtra");

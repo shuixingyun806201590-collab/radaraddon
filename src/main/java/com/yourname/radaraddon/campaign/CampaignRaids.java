@@ -100,7 +100,7 @@ public final class CampaignRaids {
         // A stronghold formation (CampaignFront, user 10-23) bombs without breaking terrain and, empty, flies on 800 blocks and vanishes.
         CampaignSite siege=CampaignFront.formationSite(d,u);
         l.explode(null,column.getX()+.5,y+.5,column.getZ()+.5,BOMB_POWER,siege!=null?Level.ExplosionInteraction.NONE:Level.ExplosionInteraction.TNT);
-        if(siege!=null)siege.formationDropped=true;
+        if(siege!=null)CampaignFront.formationHit(l,siege);
         u.ammo--;if(u.ammo<=0){if(siege!=null)CampaignFront.egress(u);else u.task="RETURN";}d.setDirty();
     }
 

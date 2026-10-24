@@ -233,7 +233,7 @@ public final class CampaignRuntime {
             if(d.clock>=n.recoverAt&&near(l,n.pos)>4000&&n.battleStart<0&&n.blocks.isEmpty())rebuild(l,d,n);return;}
         // A strike zone ended by /campaign disable (not destroyed: destruction disables the node first) is recreated instead of counting as destroyed.
         if(n.strike()&&!StrikeZoneOps.campaignZoneAlive(l,n.id))StrikeZoneOps.beginCampaignZone(l,n.id,n.pos.x,n.pos.z);
-        boolean any=n.strike()?StrikeZoneOps.campaignZoneAlive(l,n.id):d.units.values().stream().anyMatch(u->u.node==n.id&&!u.kind.mobile()&&u.alive());
+        boolean any=n.strike()?StrikeZoneOps.campaignZoneAlive(l,n.id):d.units.values().stream().anyMatch(u->u.node==n.id&&!u.kind.mobile()&&u.alive()&&!CampaignFront.sideVehicle(u)); // stronghold side vehicles kilometres away do not keep their host up
         // The radar is the node's eye: without it nothing here can fire (CampaignBases "雷达已毁"), so the node is out of action and
         // the rebuild clock starts (user 10-20) instead of a blind site standing forever.
         CampaignUnit eye=n.strike()?null:component(d,n,CampaignKind.RADAR);
@@ -453,7 +453,9 @@ public final class CampaignRuntime {
         }
         // A virtual stronghold transport / formation bomber must become a real hull to be shot down, and nothing materializes within SPAWN_MIN_AIR
         // of a player: it holds outside that ring until it spawns (10-23: the ch53 flew virtually onto the player at the site and never became real).
-        if((u.task.equals("SUPPLY")||u.task.equals("RAID")&&CampaignFront.formationSite(d,u)!=null)&&u.spawnFails<3){
+        // The transport holds there however often its spawn failed: after 3 failures it used to fly on virtually over the players, where it can
+        // never spawn and so never hover, and the wave stalled until its fuel ran out (then counted as held).
+        if(u.task.equals("SUPPLY")||u.task.equals("RAID")&&CampaignFront.formationSite(d,u)!=null&&u.spawnFails<3){
             ServerPlayer close=null;double best=Double.MAX_VALUE;for(ServerPlayer p:l.players()){if(p.isSpectator())continue;double hd=CampaignFront.flat(u.pos,CampaignIntel.playerPos(p));if(hd<best){best=hd;close=p;}}
             double ring=SPAWN_MIN_AIR+300;
             if(close!=null&&best<ring+100){Vec3 pp=CampaignIntel.playerPos(close);Vec3 out=best<1?new Vec3(1,0,0):new Vec3(u.pos.x-pp.x,0,u.pos.z-pp.z).normalize();target=new Vec3(pp.x+out.x*(ring+150),target.y,pp.z+out.z*(ring+150));}

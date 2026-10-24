@@ -18,8 +18,11 @@ public final class CampaignSiegeView {
         CompoundTag a=new CompoundTag();long now=d.clock;
         a.putInt("id",s.id);a.putInt("zone",s.zone);a.putInt("state",s.state);a.putInt("phase",s.phase);a.putString("type",s.nodeType);
         a.putDouble("x",s.pos.x);a.putDouble("z",s.pos.z);a.putDouble("r",s.radius);a.putDouble("r0",s.fromRadius);a.putLong("changed",s.changedAt);a.putBoolean("fast",s.fast);a.putInt("queue",queue);
+        a.putInt("waves",CampaignSiege.WAVES);
+        // This viewer's share of the last settled wave (H10, and the capture's H11: written before the early return, or the capture showed "1 wave held" and no pay).
+        Integer pay=s.lastPay.get(viewer.getUUID());if(pay!=null){a.putInt("pay",pay);a.putInt("payWave",s.lastPayWave);}
         if(s.state!=CampaignSite.CONTESTED)return a;
-        a.putInt("wave",s.wave);a.putInt("waves",CampaignSiege.WAVES);
+        a.putInt("wave",s.wave);
         a.putLong("waveLeft",s.phase!=CampaignSite.WAVE||s.endSent?-1:Math.max(0,s.waveEnd-now));
         a.putLong("extend",CampaignSiege.extendTicks(s));a.putBoolean("endSent",s.endSent);
         a.putLong("repairLeft",s.phase==CampaignSite.REPAIR?Math.max(0,s.repairAt-now):-1);
@@ -50,8 +53,6 @@ public final class CampaignSiegeView {
         a.putLong("sideLeft",s.phase==CampaignSite.SIDE?Math.max(0,s.sideEnd-now):-1);
         ListTag side=new ListTag();for(int i=0;i<s.side.size();i++){CompoundTag r=new CompoundTag();r.putDouble("x",s.sidePos.get(i).x);r.putDouble("z",s.sidePos.get(i).z);r.putBoolean("tor",s.side.get(i)[1]==1);
             r.putBoolean("alive",com.yourname.radaraddon.strike.StrikeZoneOps.campaignZoneAlive(l,s.side.get(i)[0]));side.add(r);}a.put("side",side);
-        // This viewer's share of the last settled wave (H10).
-        Integer pay=s.lastPay.get(viewer.getUUID());if(pay!=null){a.putInt("pay",pay);a.putInt("payWave",s.lastPayWave);}
         return a;
     }
 }

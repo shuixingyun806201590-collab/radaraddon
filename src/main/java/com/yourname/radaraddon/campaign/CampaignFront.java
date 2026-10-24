@@ -199,11 +199,16 @@ public final class CampaignFront {
         while(bombers<CampaignSiege.bomberCap(s)){int t=pick(s,true,d.clock);if(t<0||!spawnSlot(l,d,s,t,in))break;bombers++;}
     }
     static int pick(CampaignSite s,boolean bomber,long clock){
-        int best=-1;
+        int best=-1,open=0,used=0;
+        for(int t=0;t<CampaignSiege.TYPES;t++)if(CampaignSiege.bomber(t)==bomber&&CampaignSiege.FROM_WAVE[t]<=s.wave)open++;
+        for(SiegeSlot slot:s.slots)if(slot.bomber==bomber)used++;
+        // More slots than types open this wave (a failed side mission's extra slot, e.g. wave 2 has only the bomb bomber): the extra slots
+        // may fly a second of a type, else the penalty slot stood empty for good. Below that, one of each type, so a slot waits on a cooldown.
+        boolean doubles=used>=open;
         for(int t=0;t<CampaignSiege.TYPES;t++){
             if(CampaignSiege.bomber(t)!=bomber||CampaignSiege.FROM_WAVE[t]>s.wave||s.ready[t]>clock)continue;
             boolean flying=false;for(SiegeSlot slot:s.slots)if(slot.type==t){flying=true;break;}
-            if(!flying&&(best<0||s.ready[t]<s.ready[best]))best=t;
+            if((!flying||doubles)&&(best<0||s.ready[t]<s.ready[best]))best=t;
         }
         return best;
     }
@@ -235,7 +240,6 @@ public final class CampaignFront {
             boolean up=false,killed=false;
             for(CampaignUnit u:d.units.values())if(u.group==s.formation){if(u.alive()&&(u.task.equals("RAID")||u.task.equals("EGRESS")))up=true;if(u.destroyed)killed=true;}
             if(up)return;
-            if(s.formationDropped&&!s.endSent){s.waveEnd+=CampaignSiege.extendTicks(s);all(l,"§c[战役] 轰炸机编队对据点 #"+s.id+" 投弹成功，第 "+s.wave+" 波延长 "+CampaignSiege.extendTicks(s)/1200+" 分钟。");}
             s.nextFormation=s.formationDropped&&!killed?d.clock:d.clock+CampaignSiege.formationCooldown(s);s.formation=0;s.formationDropped=false;d.setDirty();
         }
         if(s.endSent||d.clock<s.nextFormation||in.isEmpty())return;
@@ -245,6 +249,11 @@ public final class CampaignFront {
             aim(d,u,s,in.get(0).getUUID(),"RAID");u.group=group;u.ammo=CampaignRaids.BOMBS;}
         s.formation=group;s.formationDropped=false;d.setDirty();
         all(l,"§4[战役] 敌方轰炸机编队（"+count+" 架）起飞，目标据点 #"+s.id+"。投弹成功本波延长 "+CampaignSiege.extendTicks(s)/1200+" 分钟——拦截它们！");
+    }
+    /** 编队第一次投弹命中据点（CampaignRaids.overTarget）：本波立刻延长。原来等全编队离场才延长，期间本波结尾运输机已出发就被吞掉。 */
+    static void formationHit(ServerLevel l,CampaignSite s){
+        if(s.formationDropped)return;s.formationDropped=true;if(s.endSent)return;
+        s.waveEnd+=CampaignSiege.extendTicks(s);all(l,"§c[战役] 轰炸机编队对据点 #"+s.id+" 投弹成功，第 "+s.wave+" 波延长 "+CampaignSiege.extendTicks(s)/1200+" 分钟。");
     }
     /** 编队轰炸机投完：不返航，沿航向直飞 800 格后消失（CampaignRuntime.move / CampaignBodies.update 调 vanish）。 */
     public static CampaignSite formationSite(CampaignSavedData d,CampaignUnit u){if(u.group==0)return null;for(CampaignSite s:d.sites)if(s.state==CampaignSite.CONTESTED&&s.formation==u.group)return s;return null;}
@@ -340,11 +349,14 @@ public final class CampaignFront {
     /** 支线结束：没打掉的战区撤掉（不给奖励），支线防空车原地报废。 */
     private static void clearSide(ServerLevel l,CampaignSavedData d,CampaignSite s){
         for(int[] z:s.side)StrikeZoneOps.endCampaignZone(l,z[0]);s.side.clear();s.sidePos.clear();
-        for(CampaignUnit u:new ArrayList<>(d.units.values()))if(u.task.equals("SIDE")&&u.group==group(s)&&u.alive()){u.hp=0;CampaignBases.destroy(l,d,u);}
+        for(CampaignUnit u:new ArrayList<>(d.units.values()))if(sideVehicle(u)&&u.group==group(s)&&u.alive()){u.hp=0;CampaignBases.destroy(l,d,u);}
         d.setDirty();
     }
-    /** 支线防空车是不是本据点的（CampaignRuntime.repairComponents 不补建它们）。 */
-    public static boolean sideVehicle(CampaignUnit u){return u.task.equals("SIDE");}
+    /**
+     * 据点支线防空车（CampaignRuntime.repairComponents 不补建、节点无敌和节点存活都不算它们）。按 group 认，不按 task：
+     * 宿主雷达一看到玩家，CampaignRuntime.engage 就把固定单位的 task 改成 ENGAGE/INVESTIGATE，原来按 "SIDE" 认之后清不掉、还会被原地重建。
+     */
+    public static boolean sideVehicle(CampaignUnit u){return !u.kind.mobile()&&siegeUnit(u);}
 
     // ---------------- 托盘 ----------------
     private static void drop(ServerLevel l,CampaignSite s,CampaignUnit t,double f){

@@ -95,6 +95,7 @@ public final class CampaignBodies {
     static boolean attacking(ServerLevel l,CampaignUnit u){return focus(l,u.shipId)>0||personFocus(l,u)!=null;}
     public static boolean holdsPilot(ServerLevel l,Object ship,long id){
         CampaignUnit u=CampaignRuntime.unit(l,id);if(u==null)return false;
+        if(CampaignWreck.falling(u))return true; // shot down: CampaignWreck flies the spiral; steering it here too fought it every tick
         var d=CampaignSavedData.get(l);if(!d.paused&&u.alive()&&u.task.equals("ENGAGE")&&attacker(u.kind)&&attacking(l,u)&&d.clock-u.trackSeen<=80)return false; // bombers attacking a ship fly TAOV's own attack run
         // A transport over the stronghold hovers (zero forward speed) while it lowers the pallet; it slows down on the way in.
         if(u.task.equals("SUPPLY")&&CampaignFront.flat(u.pos,u.lastKnown)<40){com.yourname.radaraddon.compat.taov.TaovAirFlightBridge.tickHoverYaw(l,ship,0);return true;}
@@ -173,10 +174,12 @@ public final class CampaignBodies {
         // Slots full but a unit waits near a player: free the slot of the live unit farthest from every player (beyond `materialize`),
         // instead of waiting out its virtualize delay (units flying home or left behind used to hold all slots).
         if(!candidates.isEmpty()&&live>=d.config.get("live_limit")){
-            // A waiting stronghold transport may take the slot of any quiet live unit (it must be real to be shot down); never evict the transport itself.
+            // A waiting stronghold transport may take the slot of any quiet live unit (it must be real to be shot down); never evict the transport itself,
+            // a formation on its bomb run, or one within SPAWN_MIN_AIR of a player (it vanished in front of them).
             boolean transportWaits=candidates.stream().anyMatch(u->u.task.equals("SUPPLY"));
             // Farthest first; one that cannot be torn down right now (a ship or entity touching it) no longer blocks the next.
-            List<CampaignUnit> far=d.units.values().stream().filter(x->x.alive()&&x.kind.mobile()&&x.live()&&!x.shell&&!x.task.equals("SUPPLY")&&d.clock-x.lastHit>=QUIET_TICKS&&(transportWaits||CampaignRuntime.near(l,x.pos)>d.config.get("materialize")))
+            List<CampaignUnit> far=d.units.values().stream().filter(x->x.alive()&&x.kind.mobile()&&x.live()&&!x.shell&&!x.task.equals("SUPPLY")&&d.clock-x.lastHit>=QUIET_TICKS
+                    &&(transportWaits?!x.task.equals("RAID")&&!x.task.equals("EGRESS")&&CampaignRuntime.near(l,x.pos)>CampaignRuntime.SPAWN_MIN_AIR:CampaignRuntime.near(l,x.pos)>d.config.get("materialize")))
                 .sorted(Comparator.comparingDouble((CampaignUnit x)->CampaignRuntime.near(l,x.pos)).reversed()).limit(3).toList();
             for(CampaignUnit x:far)if(virtualize(l,d,x)){live--;break;}
         }

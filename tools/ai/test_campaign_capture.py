@@ -33,11 +33,12 @@ def rd(name):
 
 
 STUBS = {
-    "net/minecraft/nbt/Tag.java": """package net.minecraft.nbt; public interface Tag { int TAG_COMPOUND=10; }""",
+    "net/minecraft/nbt/Tag.java": """package net.minecraft.nbt; public interface Tag { int TAG_INT=3,TAG_LONG=4,TAG_COMPOUND=10; }""",
     "net/minecraft/nbt/ListTag.java": """package net.minecraft.nbt; public class ListTag extends java.util.ArrayList<Tag> implements Tag {}""",
     "net/minecraft/nbt/CompoundTag.java": """package net.minecraft.nbt; import java.util.*;
 public class CompoundTag implements Tag { final Map<String,Object> m=new HashMap<>();
  public boolean contains(String k){return m.containsKey(k);}
+ public boolean contains(String k,int type){Object v=m.get(k);return type==TAG_INT?v instanceof Integer:type==TAG_LONG?v instanceof Long:v!=null;}
  public void putInt(String k,int v){m.put(k,v);} public int getInt(String k){return (Integer)m.getOrDefault(k,0);}
  public void putLong(String k,long v){m.put(k,v);} public long getLong(String k){return (Long)m.getOrDefault(k,0L);}
  public void putDouble(String k,double v){m.put(k,v);} public double getDouble(String k){return (Double)m.getOrDefault(k,0d);}
@@ -79,7 +80,7 @@ public class SiteProbe { static int n; static void ok(boolean b,String s){n++;if
   CampaignSite c=new CampaignSite();c.state=CampaignSite.CLOSING;CampaignSite q=new CampaignSite();q.state=CampaignSite.QUEUED;ok(s.active()&&!c.active()&&q.active(),"queued holds the node, closing does not");
   boolean threw=false;try{var t=s.save();t.putInt("zone",9);CampaignSite.load(t);}catch(IllegalArgumentException e){threw=true;}ok(threw,"bad zone rejected");
   threw=false;try{var t=s.save();t.putInt("wave",6);CampaignSite.load(t);}catch(IllegalArgumentException e){threw=true;}ok(threw,"wave above 5 rejected");
-  var old=new net.minecraft.nbt.CompoundTag();old.putInt("id",1);old.putInt("zone",0);old.putString("type","PAC");old.putLong("hold",50);old.putLong("need",144000);
+  var old=new net.minecraft.nbt.CompoundTag();old.putInt("id",1);old.putInt("zone",0);old.putString("type","PAC");old.putLong("hold",50);old.putLong("need",144000);old.putLong("wave",54000);
   ok(CampaignSite.load(old).wave==0,"an old hold-mode save loads (wave 0 = restart at wave 1)");
   CampaignSite w=new CampaignSite();w.wave=1;long w1=CampaignSiege.cooldown(w,0);w.wave=3;long w3=CampaignSiege.cooldown(w,0);
   ok(w1==240*20&&w3==(240-30)*20,"FOX2 4 min, -15 s per wave, stacked");
@@ -132,13 +133,15 @@ check("WAVES=5" in siege and "COOLDOWN={240,360,180,360,180,360,360,360}" in sie
 check('"default:il-28ARM","default:il-28jdam"' in siege and 'TRANSPORT="default:ch53"' in siege, "bomber slot types and the ch53 transport")
 check("s.ready[slot.type]=d.clock+CampaignSiege.cooldown(s,slot.type);" in front and "CampaignSiege.cooldown(s,slot.type)/2" in front, "death: full cooldown; turned back: half")
 check("d.clock-slot.lastTarget>=CampaignSiege.noTargetTicks(s)" in front, "3 minutes without a target after arriving: goes home")
-check("if(!flying&&(best<0||s.ready[t]<s.ready[best]))best=t;" in front, "whichever type is ready first goes next")
+check("if((!flying||doubles)&&(best<0||s.ready[t]<s.ready[best]))best=t;" in front, "whichever type is ready first goes next")
+check("boolean doubles=used>=open;" in front, "slots beyond the types open (a failed side mission's extra) may fly a second of a type")
 check("for(int i=0;i<CampaignSiege.airCap(s);i++)spawnSlot(l,d,s,0,in);" in front, "wave 1 opens with the transport and fighters for air control")
 # 3. bomber formation
 check("count=s.failures>0?CampaignSiege.FORMATION_PUNISHED:CampaignSiege.FORMATION" in front and "if(s.wave<2)return;" in front, "formation of 2 (3 after a failed side mission) from wave 2")
 check("ExplosionInteraction.NONE" in raids and "CampaignFront.egress(u)" in raids, "formation bombs keep the terrain; empty bombers fly on")
 check("u.pos.add(h.normalize().scale(800))" in front and "vanish(l,d,u)" in front, "egress 800 blocks then vanish")
 check("s.waveEnd+=CampaignSiege.extendTicks(s)" in front and "s.formationDropped&&!killed?d.clock" in front, "each successful drop extends the wave; untouched formation: next one at once")
+check("CampaignFront.formationHit(l,siege)" in raids and "if(s.formationDropped)return;s.formationDropped=true;if(s.endSent)return;" in front, "the extension comes with the first bomb, not after the formation has left")
 check('!u.task.equals("EGRESS"))u.task="RETURN"' in bodies and '!u.task.equals("EGRESS"))u.task="RETURN"' in rd("CampaignShipState.java"), "an emptied formation bomber is not sent home")
 # 4. transport: mid and end of every wave, hover 30 s within 100 m, pallet
 check("CampaignSiege.waveTicks(s)/2" in front and "d.clock>=s.waveEnd" in front, "a transport mid-wave and at the end")
@@ -150,6 +153,14 @@ check("CampaignFront.palletAt(l,p)" in rd("CampaignProtection.java"), "the palle
 # 10-23 in game: the ch53 was torn down as the "idle" fighter-cap unit and then flew virtually onto the player, never spawning.
 check("!CampaignFront.capExempt(d,u)).count()" in bodies and "&&!CampaignFront.capExempt(d,x)&&" in bodies, "stronghold aircraft sit outside fighter_cap/bomber_cap and are never the idle unit evicted")
 check('!x.task.equals("SUPPLY")' in bodies and "transportWaits" in bodies, "a waiting transport may take any quiet live slot; the transport is never evicted")
+check('transportWaits?!x.task.equals("RAID")&&!x.task.equals("EGRESS")&&CampaignRuntime.near(l,x.pos)>CampaignRuntime.SPAWN_MIN_AIR' in bodies, "a waiting transport evicts no formation bomber and nothing in front of a player")
+check('if(u.task.equals("SUPPLY")||u.task.equals("RAID")&&CampaignFront.formationSite(d,u)!=null&&u.spawnFails<3){' in rt, "the transport holds outside the no-spawn ring however often its spawn failed")
+check("if(CampaignWreck.falling(u))return true;" in bodies, "a shot-down hull is flown by CampaignWreck alone")
+side_view = rd("CampaignSiegeView.java")
+check(side_view.index('a.putInt("pay",pay)') < side_view.index("if(s.state!=CampaignSite.CONTESTED)return a;"), "a captured site still sends the wave count and the viewer's pay")
+check("public static boolean sideVehicle(CampaignUnit u){return !u.kind.mobile()&&siegeUnit(u);}" in front and "if(sideVehicle(u)&&u.group==group(s)&&u.alive())" in front, "side vehicles known by their group (engage() rewrites task)")
+check("!CampaignFront.sideVehicle(u)){CampaignNode home" in rd("CampaignCombat.java") and "u.alive()&&!CampaignFront.sideVehicle(u));" in rt, "side vehicles share neither their host's invulnerability nor keep it alive")
+check('s.wave=t.contains("wave",Tag.TAG_INT)?t.getInt("wave"):0;' in rd("CampaignSite.java"), "an old save's long \"wave\" (next bomber time) is not read as the wave number")
 check('if(u.task.equals("RETURN")&&!u.shell&&distance>d.config.get("materialize")' in bodies, "a live aircraft flying home past materialize gives its physics slot back (10-23: 6/6 held 3300 blocks out)")
 check("for(CampaignUnit x:far)if(virtualize(l,d,x)){live--;break;}" in bodies, "slot eviction tries the next unit when the farthest cannot be torn down")
 check("u.lastKnown=approach(s,u);" in front and "u.kind==CampaignKind.HELI?70:180" in front, "stronghold aircraft aim well above the site (10-23: terrain_wait at ground+45, a fighter spawned low over the sea)")
