@@ -270,6 +270,12 @@ sight = rd("CampaignSight.java")
 check("CampaignSight.clear(l,p,u,playerPos(p).add(0,p.getEyeHeight(),0),u.pos,d.clock)" in rd("CampaignIntel.java") and "Heightmap.Types.OCEAN_FLOOR" in sight
       and "if (++under >= 2) return true;" in sight and "for (double s = END_SKIP; s <= len - END_SKIP; s += STEP)" in sight and "now - hit[0] < HOLD" in sight,
       "visual sighting: terrain screen on loaded heightmaps (two samples under, ends skipped), full clip otherwise, answer held 1 s")
+check("boolean clear = pathLoaded(l, eye, to) && !terrainBlocks(l, eye, to) && l.clip(" in rd("CampaignSight.java"),
+      "sighting never ray-casts through an unloaded chunk (hitch 10-25: VS clip loaded chunks on the server thread, 2.3 s tick)")
+check("u.kind==CampaignKind.HELI&&slot.arrivedAt>=0&&!in.isEmpty()&&d.clock-u.trackSeen>CampaignIntel.TRACK_HOLD" in rd("CampaignFront.java")
+      and "u.lastKnown=CampaignIntel.playerPos(target);u.lastSeen=d.clock;" in rd("CampaignFront.java"),
+      "stronghold gunships are vectored onto players inside the stronghold (they still must see them to fire)")
+check('state.replaceAll("[0-9]+","#")' in rd("CampaignHeliSteer.java"), "gun-run log: a reason with a changing count is one state (no line per tick)")
 check('VERSION="9"' in rd("CampaignNetwork.java") and "CampaignSiegeView.site(" in rd("CampaignIntel.java"), "snapshot carries wave-defence sites (channel 9)")
 
 print(f"{'PASS' if FAIL == 0 else 'FAIL'} campaign_capture {PASS} passed, {FAIL} failed")

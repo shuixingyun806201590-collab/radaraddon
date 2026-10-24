@@ -65,10 +65,10 @@ public final class CampaignHeliSteer {
      * at most every WHY_REPEAT ticks. "guns not firing" lists the guns and rounds aboard (out of the gun cone otherwise).
      */
     static void why(ServerLevel l,Object ship,CampaignUnit u,long sid,String state,double dist){
-        long now=l.getGameTime();String was=WHY.get(sid);Long at=WHY_AT.get(sid);
-        if(state.equals(was)&&at!=null&&now-at<WHY_REPEAT)return;
+        long now=l.getGameTime();String key=state.replaceAll("[0-9]+","#"),was=WHY.get(sid);Long at=WHY_AT.get(sid); // a reason carrying a count is one state (10-25 log: one line a tick)
+        if(key.equals(was)&&at!=null&&now-at<WHY_REPEAT)return;
         if(WHY.size()>256){WHY.clear();WHY_AT.clear();}
-        WHY.put(sid,state);WHY_AT.put(sid,now);
+        WHY.put(sid,key);WHY_AT.put(sid,now);
         String detail=ship!=null&&state.startsWith("in range")?" ("+com.yourname.radaraddon.deadlystrike.DsMountedGuns.guns(l,ship)+" guns, "
                 +com.yourname.radaraddon.deadlystrike.DsMountedGuns.ammunition(l,ship)+" rounds; otherwise the target is outside the gun cone)":"";
         com.yourname.radaraddon.RadarAddonMod.LOGGER.info("Campaign gunship {} ship {}: {}{}, target {} blocks",u.blueprint,sid,state,detail,dist<0?"?":String.valueOf((int)dist));

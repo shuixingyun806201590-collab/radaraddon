@@ -3,6 +3,9 @@ package com.yourname.radaraddon.vs2;
 import com.yourname.radaraddon.RadarAddonMod;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.util.BitStorage;
+import net.minecraft.world.level.chunk.Palette;
+import net.minecraft.world.level.chunk.PalettedContainer;
 import org.joml.Vector3ic;
 import org.valkyrienskies.core.apigame.world.chunks.BlockType;
 import org.valkyrienskies.core.apigame.world.chunks.TerrainUpdate;
@@ -13,6 +16,7 @@ import javax.annotation.Nullable;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.lang.reflect.Field;
 
 /**
  * VS 2.3.0-beta.10 {@code VSGameUtilsKt.toDenseVoxelUpdate}, same result with fewer lookups (spark 10-21: VS chunk
@@ -44,24 +48,33 @@ public final class VsDenseTerrainFast {
                     .newDenseTerrainUpdateBuilder(chunkPos.x(), chunkPos.y(), chunkPos.z());
             BlockType[] types = new BlockType[4096];
             // No all-air shortcut: cave/void air still go through VS's own provider, exactly as VS does. A section whose palette holds
-            // one state (open air, open water: most of a column) is that state's type throughout; the rest is read in storage order
-            // (hitch 10-25: the 4096 single-voxel reads were 30 % of this mod's server samples, ticks up to 2.2 s on chunk loads).
+            // one state (open air, open water: most of a column) is that state's type throughout; the rest reads the packed palette ids
+            // straight from the section's storage, one lookup per id (hitch 10-25: the 4096 single-voxel reads were 30 % of this mod's
+            // server samples, ticks up to 2.2 s on chunk loads). PalettedContainer.getAll was tried first: it reports each distinct
+            // state once, not each voxel (10-25 log "section read 7 voxels"; the count check turned the fast path off, terrain stayed right).
             BlockState first = section.getBlockState(0, 0, 0);
+            boolean raw = false;
             if (!section.getStates().maybeHas(new VsDenseOther(first))) {
                 java.util.Arrays.fill(types, typeOf(cache, first, air));
-            } else {
-                VsDenseSectionReader reader = new VsDenseSectionReader(cache, air, types);
-                section.getStates().getAll(reader);
-                if (reader.error != null) throw reader.error;
-                if (reader.count() != 4096) throw new IllegalStateException("section read " + reader.count() + " voxels");
+            } else if (!(raw = readRaw(section.getStates(), cache, air, types))) {
+                readVoxels(section, cache, air, types);
             }
             if (verified < VERIFY_SECTIONS && !matchesOriginal(section, cache, air, types)) {
-                enabled = false;
-                RadarAddonMod.LOGGER.warn("[VsDenseTerrainFast] differs from VS at section {} {} {}; using VS's own code",
-                        chunkPos.x(), chunkPos.y(), chunkPos.z());
-                return null;
+                if (raw) {
+                    rawOk = false; // the storage read alone goes; the per-voxel read below was verified before
+                    RadarAddonMod.LOGGER.warn("[VsDenseTerrainFast] storage read differs from VS at section {} {} {}; per-voxel read from now on",
+                            chunkPos.x(), chunkPos.y(), chunkPos.z());
+                    readVoxels(section, cache, air, types);
+                    verified--;
+                }
+                if (!matchesOriginal(section, cache, air, types)) {
+                    enabled = false;
+                    RadarAddonMod.LOGGER.warn("[VsDenseTerrainFast] differs from VS at section {} {} {}; using VS's own code",
+                            chunkPos.x(), chunkPos.y(), chunkPos.z());
+                    return null;
+                }
             }
-            i = 0;
+            int i = 0;
             for (int x = 0; x < 16; x++) {
                 for (int y = 0; y < 16; y++) {
                     for (int z = 0; z < 16; z++) {
@@ -74,6 +87,85 @@ public final class VsDenseTerrainFast {
             enabled = false;
             RadarAddonMod.LOGGER.warn("[VsDenseTerrainFast] disabled, VS's own code takes over", t);
             return null;
+        }
+    }
+
+    /** Per voxel, one BlockStateInfo lookup per distinct state (identity memo plus the previous state for runs). */
+    private static void readVoxels(LevelChunkSection section, BlockStateInfo.Cache cache, BlockType air, BlockType[] types) throws Throwable {
+        java.util.IdentityHashMap<BlockState, BlockType> memo = new java.util.IdentityHashMap<>();
+        BlockState last = null;
+        BlockType lastType = air;
+        int i = 0;
+        for (int x = 0; x < 16; x++) {
+            for (int y = 0; y < 16; y++) {
+                for (int z = 0; z < 16; z++) {
+                    BlockState state = section.getBlockState(x, y, z);
+                    if (state != last) {
+                        BlockType t = memo.get(state);
+                        if (t == null) {
+                            t = typeOf(cache, state, air);
+                            memo.put(state, t);
+                        }
+                        last = state;
+                        lastType = t;
+                    }
+                    types[i++] = lastType;
+                }
+            }
+        }
+    }
+
+    private static volatile boolean rawOk = true;
+    private static boolean rawLinked;
+    private static Field dataField, storageField, paletteField;
+
+    /**
+     * The section's packed ids (BitStorage, index = y<<8 | z<<4 | x as PalettedContainer.Strategy.SECTION_STATES) into VS's x-outer,
+     * z-inner order, one lookup per palette id. False when the storage cannot be reached (then the per-voxel read runs).
+     */
+    @SuppressWarnings("unchecked")
+    private static boolean readRaw(PalettedContainer<BlockState> states, BlockStateInfo.Cache cache, BlockType air, BlockType[] types) throws Throwable {
+        if (!rawOk || !linkRaw(states)) return false;
+        Object data = dataField.get(states);
+        if (data == null) return false;
+        BitStorage storage = (BitStorage) storageField.get(data);
+        Palette<BlockState> palette = (Palette<BlockState>) paletteField.get(data);
+        if (storage == null || palette == null || storage.getSize() != 4096) return false;
+        BlockType[] byId = new BlockType[Math.max(1, palette.getSize())];
+        for (int k = 0; k < 4096; k++) {
+            int id = storage.get(k);
+            BlockType t = id >= 0 && id < byId.length ? byId[id] : null;
+            if (t == null) {
+                t = typeOf(cache, palette.valueFor(id), air);
+                if (id >= 0 && id < byId.length) byId[id] = t;
+            }
+            types[((k & 15) << 8) | ((k >> 8) << 4) | ((k >> 4) & 15)] = t;
+        }
+        return true;
+    }
+
+    /** PalettedContainer's data record and its storage / palette fields, found by type (runtime member names are SRG). */
+    private static synchronized boolean linkRaw(PalettedContainer<?> states) {
+        if (rawLinked) return dataField != null;
+        rawLinked = true;
+        try {
+            for (Field f : PalettedContainer.class.getDeclaredFields()) {
+                if (f.getType().getName().endsWith("PalettedContainer$Data")) { dataField = f; break; }
+            }
+            if (dataField == null) return false;
+            dataField.setAccessible(true);
+            for (Field f : dataField.getType().getDeclaredFields()) {
+                if (BitStorage.class.isAssignableFrom(f.getType())) storageField = f;
+                else if (Palette.class.isAssignableFrom(f.getType())) paletteField = f;
+            }
+            if (storageField == null || paletteField == null) { dataField = null; return false; }
+            storageField.setAccessible(true);
+            paletteField.setAccessible(true);
+            return true;
+        } catch (Throwable t) {
+            dataField = null;
+            RadarAddonMod.LOGGER.warn("[VsDenseTerrainFast] section storage unreachable, per-voxel read stays: {}", t.toString());
+            return false;
         }
     }
 

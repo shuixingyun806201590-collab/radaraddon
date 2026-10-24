@@ -72,7 +72,7 @@ public final class CampaignTerrain {
                     var cached=com.yourname.radaraddon.munition.terrain.AmmoBaseHeightService.lookup(l,Mth.floor(x)>>4,Mth.floor(z)>>4);
                     if(cached!=null)top=Math.max(top,cached.maxHeight());else com.yourname.radaraddon.munition.terrain.AmmoBaseHeightService.offer(l,Mth.floor(x)>>4,Mth.floor(z)>>4);
                     com.yourname.radaraddon.munition.terrain.AmmoBaseHeightService.offer(l,Mth.floor(x+flat.x*reach)>>4,Mth.floor(z+flat.z*reach)>>4);}
-                if(top==Integer.MIN_VALUE&&probeBudget(now))top=airHeight(l,p.x,p.z);
+                if(top==Integer.MIN_VALUE&&probeBudget(now)&&CampaignBudget.room())top=airHeight(l,p.x,p.z); // a noise probe builds a noise chunk: not past this tick's budget (hitch 10-25)
                 if(top!=Integer.MIN_VALUE){u.seaCheckAt=now;u.airFloor=top;}}
             ceiling=u.airFloor;
         }
