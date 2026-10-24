@@ -46,12 +46,12 @@ check("UUID.nameUUIDFromBytes((event+\":nuke:\"+u.id)" in nuke, "one receipt per
 check("dist<=kill?u.hp:u.kind.hp*(1-(dist-kill)/Math.max(1,reach-kill))" in nuke, "fall-off damage")
 check("if(u.live()&&dist<=sink)continue;" in nuke and "TAOV_SINK_RADIUS=100" in nuke, "no double kill on hulls TAOV sinks itself")
 # 4. strongholds in the blast are destroyed for good
-check("CampaignFront.destroyByNuke(d,site)" in nuke and "static void destroyByNuke" in front, "strongholds destroyed")
+check("CampaignFront.destroyByNuke(l,d,site)" in nuke and "static void destroyByNuke" in front, "strongholds destroyed")
 dbn = front.split("static void destroyByNuke")[1].split("\n")[0]
-check("recall(d,s.waveGroup)" in dbn and 'e.task="RETURN"' in dbn and "close(d,s)" in dbn, "bombers recalled, engineer sent home, hole closes")
+check("recall(l,d,s)" in dbn and "clearSide(l,d,s)" in dbn and "close(d,s)" in dbn, "enemy aircraft recalled, side mission removed, hole closes")
 # 5. fallout: no stronghold, no in-place rebuild/repair, no siting
 check("n.nuked||holdsNode(d,n.id)" in front and "CampaignNuke.ruined(d,n.pos.x,n.pos.z))return;" in front, "a nuked node never becomes a stronghold")
-check("!n.nuked&&!CampaignNuke.ruined(d,s.pos.x,s.pos.z))CampaignRuntime.reset" in front, "engineers cannot rebuild a nuked node in place")
+check("!n.nuked&&!CampaignNuke.ruined(d,s.pos.x,s.pos.z)){CampaignRuntime.reset" in front, "a lost stronghold never rebuilds a nuked node in place")
 check("if(n.nuked||CampaignNuke.ruined(d,u.pos.x,u.pos.z))continue;" in rt, "components in fallout are not repaired")
 check("||CampaignNuke.ruined(d,x,z))continue;" in rt and "||CampaignNuke.ruined(d,x,z)||CampaignTerrain.protectedArea" in rt, "rebuild / relocation never picks a fallout site")
 check("n.nuked=false;" in rt.split("static void reset")[1], "a node rebuilt elsewhere is clean again")

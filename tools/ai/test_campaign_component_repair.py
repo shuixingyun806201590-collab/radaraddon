@@ -38,8 +38,8 @@ check("u.retired=true" in rep and "newUnit(d,n,u.kind,u.pos)" in rep, "old unit 
 check(re.search(r"n\.battleStart<0&&d\.clock%20==0\)\{?repairComponents", rt) is not None, "no replacement during a battle")
 
 # Radar loss
-check(re.search(r"if\(any&&eye!=null&&!eye\.alive\(\)\)\{scuttle\(l,d,n\);any=false;", rt) is not None,
-      "dead radar disables the node (rebuild clock)")
+check(re.search(r"if\(any&&eye!=null&&!eye\.alive\(\)&&!weapons\)\{scuttle\(l,d,n\);any=false;", rt) is not None,
+      "dead radar disables the node once its launchers are gone too (user 10-23; rebuild clock / stronghold)")
 sc = rt.split("static void scuttle")[1].split("\n    }\n")[0]
 check("u.hp=0" in sc and "CampaignRewards" not in sc and "CampaignCombat.damage" not in sc, "scuttled parts pay no reward")
 check("CampaignBases.destroy(l,d,u)" in sc, "scuttled parts' blocks are removed")

@@ -318,7 +318,7 @@ public final class ArmSeeker {
         long now = level.getGameTime();
         boolean fresh = !nbt.contains(NBT_ERR_T);
         if (!fresh && now - nbt.getLong(NBT_ERR_T) < ERR_STEP) return;
-        var r = missile.getRandom();
+        var r = level.getRandom();
         double keep = fresh ? 0.0 : ERR_KEEP;
         double mix = Math.sqrt(1.0 - keep * keep);
         nbt.putDouble(NBT_ERR_A, clampErr(keep * nbt.getDouble(NBT_ERR_A) + mix * r.nextGaussian()));

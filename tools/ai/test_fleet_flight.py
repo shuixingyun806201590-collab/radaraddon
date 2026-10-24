@@ -5,13 +5,14 @@ ROOT=Path(__file__).resolve().parents[2]
 SRC=ROOT/'src/main/java/com/yourname/radaraddon'
 tree=ast.parse((ROOT/'tools/ai/probe_flight_kernel.py').read_text(encoding='utf-8'))
 names=next(ast.literal_eval(n.value) for n in ast.walk(tree) if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='names' for t in n.targets))
-names += ['MissileFlightProfile.java','fleet/FleetRound.java','fleet/FleetLaunchCourse.java','fleet/FleetAimCommand.java','fleet/SpikeAttackPath.java','guidance/SurfacePass.java','guidance/SurfacePassSnap.java','fleet/FleetTerrainCourse.java','fleet/FleetTerrainSampler.java','fleet/FleetTerrainResult.java','guidance/ProportionalNav.java','guidance/ProportionalNavCmd.java']
+names += ['MissileFlightProfile.java','fleet/FleetRound.java','fleet/S25OPhysics.java','fleet/FleetLaunchCourse.java','fleet/FleetAimCommand.java','fleet/SpikeAttackPath.java','guidance/SurfacePass.java','guidance/SurfacePassSnap.java','fleet/FleetTerrainCourse.java','fleet/FleetTerrainSampler.java','fleet/FleetTerrainResult.java','guidance/ProportionalNav.java','guidance/ProportionalNavCmd.java']
 STUBS={
  "com/yourname/radaraddon/fleet/Kh38Mount.java":"package com.yourname.radaraddon.fleet;public class Kh38Mount{public static final double HALF_LENGTH=2.1;}",
  'org/jetbrains/annotations/Nullable.java':'package org.jetbrains.annotations; public @interface Nullable {}',
  'net/minecraft/world/phys/Vec3.java':'package net.minecraft.world.phys; public class Vec3 {\n public final double x,y,z;public static final Vec3 ZERO=new Vec3(0,0,0);\n public Vec3(double x,double y,double z){this.x=x;this.y=y;this.z=z;}\n public Vec3 add(double x,double y,double z){return new Vec3(this.x+x,this.y+y,this.z+z);} public Vec3 add(Vec3 v){return new Vec3(x+v.x,y+v.y,z+v.z);} public Vec3 subtract(Vec3 v){return new Vec3(x-v.x,y-v.y,z-v.z);}\n public Vec3 scale(double t){return new Vec3(x*t,y*t,z*t);}public double dot(Vec3 v){return x*v.x+y*v.y+z*v.z;}\n public double lengthSqr(){return dot(this);}public double length(){return Math.sqrt(lengthSqr());}\n public Vec3 normalize(){return length()<1e-12?ZERO:scale(1/length());}public double distanceTo(Vec3 v){return subtract(v).length();}\n public Vec3 cross(Vec3 v){return new Vec3(y*v.z-z*v.y,z*v.x-x*v.z,x*v.y-y*v.x);}\n}',
  'net/minecraft/world/entity/Entity.java':'package net.minecraft.world.entity; public class Entity {}',
  'com/yourname/radaraddon/fleet/FleetCruisemissileEntity.java':'package com.yourname.radaraddon.fleet; public class FleetCruisemissileEntity extends net.minecraft.world.entity.Entity { public FleetRound round(){return FleetRound.HARPOON;} }',
+ 'com/yourname/radaraddon/fleet/S25RocketEntity.java':'package com.yourname.radaraddon.fleet; public class S25RocketEntity extends net.minecraft.world.entity.Entity {}',
  'com/yourname/radaraddon/fleet/SpikeTvguidedEntity.java':'package com.yourname.radaraddon.fleet; public class SpikeTvguidedEntity extends net.minecraft.world.entity.Entity {}',
  'com/yourname/radaraddon/deadlystrike/FoxGuideLog.java':'package com.yourname.radaraddon.deadlystrike; public final class FoxGuideLog {public static void emit(String h,String l,String m,String d){}}',
  'com/yourname/radaraddon/guidance/SeekerGLimit.java':'package com.yourname.radaraddon.guidance; public final class SeekerGLimit {public static final double AI_G_MUL=0.92;}',
@@ -101,8 +102,8 @@ public class FleetFlightProbe {
   check(hit>=0,round+" radar "+(vertical?"VLS":"rack")+" range="+distance+" lateral="+lateral+" dy="+heightDelta+" miss="+closest+" pass="+pass.phase);
  }
  public static void main(String[] args){
-  for(int period:new int[]{1,3,4})for(FleetRound r:FleetRound.values())if(r!=FleetRound.MK62)for(int d=0;d<4;d++)for(double range:new double[]{200,500,1000})for(double side:new double[]{0,80,-80})for(double dy:new double[]{-2,10,50})radar(r,(r==FleetRound.ONIKS||r==FleetRound.ESSM||r==FleetRound.SM6),d,range,side,dy,false,0,period);
-  for(int period:new int[]{1,3,4})for(FleetRound r:FleetRound.values())if(r!=FleetRound.MK62)for(int d=0;d<4;d++)for(double movement:new double[]{-8,0,8})radar(r,(r==FleetRound.ONIKS||r==FleetRound.ESSM||r==FleetRound.SM6),d,600,0,0,true,movement,period);
+  for(int period:new int[]{1,3,4})for(FleetRound r:FleetRound.values())if(r!=FleetRound.MK62&&!r.unguided())for(int d=0;d<4;d++)for(double range:new double[]{200,500,1000})for(double side:new double[]{0,80,-80})for(double dy:new double[]{-2,10,50})radar(r,(r==FleetRound.ONIKS||r==FleetRound.ESSM||r==FleetRound.SM6),d,range,side,dy,false,0,period);
+  for(int period:new int[]{1,3,4})for(FleetRound r:FleetRound.values())if(r!=FleetRound.MK62&&!r.unguided())for(int d=0;d<4;d++)for(double movement:new double[]{-8,0,8})radar(r,(r==FleetRound.ONIKS||r==FleetRound.ESSM||r==FleetRound.SM6),d,600,0,0,true,movement,period);
   var unknown=FleetTerrainCourse.scan(0,82,0,0,1,500,5,(x,z)->Integer.MIN_VALUE);
   check(unknown.unknown()&&unknown.slope()>=.25&&unknown.samples()<=147,"bounded unknown terrain cannot become clear");
   var terminal=FleetTerrainCourse.scan(0,82,0,0,1,20,5,(x,z)->100);
@@ -113,8 +114,8 @@ public class FleetFlightProbe {
   var pn=com.yourname.radaraddon.guidance.ProportionalNav.compute(new net.minecraft.world.phys.Vec3(0,86,0),new net.minecraft.world.phys.Vec3(0,2,0),new net.minecraft.world.phys.Vec3(43,83,200),net.minecraft.world.phys.Vec3.ZERO,null,false,new net.minecraft.world.phys.Vec3(43,83,200));
   check(pn.desiredDir().y==1,"counterexample: old PN keeps VLS pointing up");
   System.out.println("PASS all-round hill/moving-target approaches + unknown/terminal/missed safeguards + old PN counterexample");
-  System.out.println("PASS all-round radar target approaches with production command, pass gate and aero kernel (SPIKE 2 / other 3 block swept tolerance)");
-  for(FleetRound r:FleetRound.values())if(r!=FleetRound.MK62)for(int d=0;d<4;d++)for(double h:new double[]{64,256})run(r,(r==FleetRound.ONIKS||r==FleetRound.ESSM||r==FleetRound.SM6),d,h);
+  System.out.println("PASS all-guided-round radar target approaches with production command, pass gate and aero kernel (SPIKE 2 / other 3 block swept tolerance)");
+  for(FleetRound r:FleetRound.values())if(r!=FleetRound.MK62&&!r.unguided())for(int d=0;d<4;d++)for(double h:new double[]{64,256})run(r,(r==FleetRound.ONIKS||r==FleetRound.ESSM||r==FleetRound.SM6),d,h);
   for(int i=0;i<14;i++){double[] v=FleetLaunchCourse.departure(i,0,1,0,0,-1,0);check(v[1]==1,"early target must not pitch into launcher");}
   double[] late=FleetLaunchCourse.departure(54,0,1,0,0,-1,0);check(late[1]==-1,"target controls after departure");
   System.out.println("PASS all-round fleet powered flights + targeted departure gate");

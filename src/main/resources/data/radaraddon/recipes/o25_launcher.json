@@ -1,0 +1,1 @@
+{"type":"minecraft:crafting_shaped","pattern":[" R ","I I","III"],"key":{"I":{"item":"minecraft:iron_ingot"},"R":{"item":"radaraddon:rack"}},"result":{"item":"radaraddon:o25_launcher"}}

@@ -91,9 +91,9 @@ public class FleetLauncherBlockEntity extends BlockEntity implements com.yournam
   if(kind().round==FleetRound.KH38MT && !OpticalWeaponService.canLaunchInfrared(sl,original))return false;
   Projectile arrow=FleetLaunch.create(sl,kind().round);if(arrow==null)return false;
   // Freeze launch intent while its explicit scope is active; never search for a nearby missile.
-  if(kind().round!=FleetRound.MK62&&kind().round!=FleetRound.KH38MT&&!kind().round.airDefense()&&!kind().round.antiRadiation())OpticalWeaponService.bindBeforeSpawn(arrow,original);
+  if(!kind().round.unguided()&&kind().round!=FleetRound.MK62&&kind().round!=FleetRound.KH38MT&&!kind().round.airDefense()&&!kind().round.antiRadiation())OpticalWeaponService.bindBeforeSpawn(arrow,original);
   // KH38MT has no delayed lid: bind the actual restored spawn object in FleetLaunch, inside this request scope.
-  if(kind().round!=FleetRound.KH38MT&&!OpticalWeaponService.owns(arrow)){
+  if(!kind().round.unguided()&&kind().round!=FleetRound.KH38MT&&!OpticalWeaponService.owns(arrow)){
    long ship=PendingPgBind.peekShipId();if(ship!=0)arrow.getPersistentData().putLong("target_ship",ship);
    Vec3 aim=PendingPgBind.peekAim();
    if(aim==null&&getPersistentData().getBoolean("\u5750\u6807\u6A21\u5F0F"))aim=new Vec3(getPersistentData().getDouble("target_x"),getPersistentData().getDouble("target_y"),getPersistentData().getDouble("target_z"));
@@ -166,7 +166,7 @@ public class FleetLauncherBlockEntity extends BlockEntity implements com.yournam
   mask=FleetMagazine.commit(mask,pendingCell,true);selected=(pendingCell+1)%kind().cells;pendingCell=-1;pending=new CompoundTag();
   setCount(ace,local);
   if(kind().sam())SamRadarLink.spawned(sl,arrow,original);
-  if(kind().standardRack()){
+  if(kind().standardRack()&&kind()!=FleetLauncherKind.O25){
    BlockState empty=MountableWeaponRack.copyFacing(getBlockState(),com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlocks.RACK.get().defaultBlockState());
    if(ace!=null){ace.setBlock(local,new StructureBlockInfo(local,empty,null));com.yourname.radaraddon.contraption.ContraptionBlockEntitySwap.sync(ace.getContraption(),ace.level(),local,empty,null);}
    else level.setBlock(worldPosition,empty,3);

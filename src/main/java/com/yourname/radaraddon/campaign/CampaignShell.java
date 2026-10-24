@@ -145,7 +145,7 @@ public final class CampaignShell {
         KinematicShipVelocity.put(id, u.vel);
         if (ship instanceof org.valkyrienskies.core.api.ships.ServerShip vs && d.clock % 20 == 0) CampaignBodies.keepInfo(vs, u);
         if (d.clock % 40 == 0) CampaignBodies.scanLoadout(l, u);
-        if (u.fuel <= 60 || !u.armed()) u.task = "RETURN";
+        if (u.fuel <= 60 || !u.armed() && !u.task.equals("EGRESS")) u.task = "RETURN";
         fire(l, d, u);
     }
 

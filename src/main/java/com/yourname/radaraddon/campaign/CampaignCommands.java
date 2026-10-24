@@ -27,7 +27,13 @@ public final class CampaignCommands {
             .then(Commands.literal("start").requires(s->s.hasPermission(2)).executes(c->{var l=c.getSource().getServer().overworld();var d=CampaignSavedData.get(l);if(!d.enabled){c.getSource().sendFailure(Component.literal("战役未启用"));return 0;}
                 String text=CampaignFront.startTest(l,d,c.getSource().getPosition());c.getSource().sendSuccess(()->Component.literal(text),true);return 1;}))
             .then(Commands.literal("fast").requires(s->s.hasPermission(2)).executes(c->{var d=CampaignSavedData.get(c.getSource().getServer().overworld());
-                String text=CampaignFront.fastNearest(d,c.getSource().getPosition());c.getSource().sendSuccess(()->Component.literal(text),true);return 1;})))
+                String text=CampaignFront.fastNearest(d,c.getSource().getPosition());c.getSource().sendSuccess(()->Component.literal(text),true);return 1;}))
+            // 波次防守（用户 10-23）：next = 跳过当前波/支线（测试）；expand <据点> [格] = 占领后让敌方控制区往别处扩张、原节点换址重建。
+            .then(Commands.literal("next").requires(s->s.hasPermission(2)).executes(c->{var l=c.getSource().getServer().overworld();String text=CampaignFront.next(l,CampaignSavedData.get(l));c.getSource().sendSuccess(()->Component.literal(text),true);return 1;}))
+            .then(Commands.literal("expand").requires(s->s.hasPermission(2)).then(Commands.argument("site",com.mojang.brigadier.arguments.IntegerArgumentType.integer(1))
+                .executes(c->expand(c.getSource(),com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c,"site"),2000))
+                .then(Commands.argument("blocks",com.mojang.brigadier.arguments.IntegerArgumentType.integer(200,20000))
+                    .executes(c->expand(c.getSource(),com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c,"site"),com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c,"blocks")))))))
         .then(Commands.literal("config").requires(s->s.hasPermission(2)).executes(c->{var d=CampaignSavedData.get(c.getSource().getServer().overworld());c.getSource().sendSuccess(()->Component.literal(d.config.values.toString()),false);return 1;})
             .then(Commands.argument("key",StringArgumentType.word()).suggests((c,b)->{CampaignConfig.DEFAULTS.keySet().forEach(b::suggest);return b.buildFuture();})
                 .then(Commands.argument("value",DoubleArgumentType.doubleArg(0,72000)).executes(c->{var d=CampaignSavedData.get(c.getSource().getServer().overworld());String key=StringArgumentType.getString(c,"key");double value=DoubleArgumentType.getDouble(c,"value");
@@ -54,6 +60,7 @@ public final class CampaignCommands {
         s.sendSuccess(()->Component.literal(msg),false);
     }
     private static int pause(CommandSourceStack s,boolean pause){var d=CampaignSavedData.get(s.getServer().overworld());d.paused=pause;d.setDirty();return status(s);}
+    private static int expand(CommandSourceStack s,int site,int blocks){var l=s.getServer().overworld();String text=CampaignFront.expand(l,CampaignSavedData.get(l),site,blocks);s.sendSuccess(()->Component.literal(text),true);return 1;}
     private static int status(CommandSourceStack s){var d=CampaignSavedData.get(s.getServer().overworld());s.sendSuccess(()->Component.literal("战役 "+(!d.enabled?"停用":d.paused?"暂停":"运行")+" clock="+d.clock+" nodes="+d.nodes.size()+" units="+d.units.values().stream().filter(CampaignUnit::alive).count()+" live="+d.units.values().stream().filter(CampaignUnit::live).count()+"/"+(int)d.config.get("live_limit")+" 排队="+d.units.values().stream().filter(u->u.alive()&&u.kind.mobile()&&!u.live()&&u.hostile!=null&&CampaignRuntime.near(s.getServer().overworld(),u.pos)<=d.config.get("materialize")).count()+" 待处理="+d.unread.size()),false);
         for(CampaignNode n:d.nodes.values())s.sendSuccess(()->Component.literal("节点 "+n.id+" 预备队="+n.reserve+" 增援="+n.dispatched+"/"+n.reinforcementBudget+" 在途="+n.inTransit+" "+n.diagnostic),false);return 1;}
 }

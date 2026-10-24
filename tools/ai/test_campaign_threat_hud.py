@@ -78,7 +78,7 @@ def main():
         check("path parts 2 closed true false qpoints 9" in txt, "SVG subset parser: Z closes, Q flattens")
 
     net = (SRC / "CampaignNetwork.java").read_text(encoding="utf-8")
-    check('VERSION="8"' in net and "registerMessage(1,CampaignThreatPacket.class" in net, "campaign channel v8 (v7 strongholds + kill notice) registers threat packet as message 1")
+    check('VERSION="9"' in net and "registerMessage(1,CampaignThreatPacket.class" in net, "campaign channel v9 (v7 strongholds + v8 kill notice + v9 wave defence) registers threat packet as message 1")
     check("& ((1 << CampaignThreats.CODES) - 1)" in (SRC / "CampaignThreatPacket.java").read_text(encoding="utf-8"), "threat packet decode keeps every code incl. ASM (bit 6 was masked off by 0x3F)")
     intel = (SRC / "CampaignIntel.java").read_text(encoding="utf-8")
     check("CampaignThreats.detected(p,l.getGameTime());return true;" in intel, "DET comes from a real enemySees detection")
@@ -155,8 +155,8 @@ def main():
     b5 = (SRC / "CampaignBodies.java").read_text(encoding="utf-8")
     # 10-22: the range comes from CampaignShell.spawnRange, which is `materialize` unless the shell prototype is on (test_campaign_shell)
     shell_src = (SRC / "CampaignShell.java").read_text(encoding="utf-8")
-    check('if(d.clock>=u.spawnRetryAt&&gap<=CampaignShell.spawnRange(d,u.kind)&&(u.kind==CampaignKind.SHIP||gap>=CampaignRuntime.SPAWN_MIN_AIR)&&(!CampaignRuntime.capped(u.kind)||CampaignRuntime.committed(u)))candidates.add(u);' in b5 and "u.hostile==null||CampaignRuntime.near" not in b5
-          and 'return on(d) && kind(k) ? Math.max(materialize, d.config.get("shell_far")) : materialize;' in shell_src, "virtual ships within materialize range become real TAOV vehicles; fighters/bombers once committed (caps)")
+    check('if(d.clock>=u.spawnRetryAt&&gap<=CampaignShell.spawnRange(d,u.kind)&&(u.kind==CampaignKind.SHIP||gap>=CampaignRuntime.SPAWN_MIN_AIR)&&(!CampaignRuntime.capped(u.kind)||CampaignRuntime.committed(u)||u.task.equals("SUPPLY")))candidates.add(u);' in b5 and "u.hostile==null||CampaignRuntime.near" not in b5
+          and 'return on(d) && kind(k) ? Math.max(materialize, d.config.get("shell_far")) : materialize;' in shell_src, "virtual ships within materialize range become real TAOV vehicles; fighters/bombers once committed (caps) or a stronghold transport")
     check("static Vec3 liveGoal(" in b5 and "CampaignRuntime.acquire(l,d,u);" in b5, "live aircraft acquire players themselves and patrol instead of orbiting a stale point")
     check('getList("visible",10)' not in (SRC / "client/CampaignVisuals.java").read_text(encoding="utf-8"), "no block-silhouette stand-ins for virtual units")
     cfg5 = (SRC / "CampaignConfig.java").read_text(encoding="utf-8")
@@ -228,9 +228,9 @@ def main():
     check("n.coastal()&&n.battleStart>=0&&d.clock>n.battleStart&&d.clock%(reload*2)==0" in rd("CampaignRuntime.java"), "coastal launchers reload during battle too")
     check("u.airFloor=top;" in rd("CampaignTerrain.java") and "probeBudget(now)" in rd("CampaignTerrain.java"), "virtual aircraft over unloaded chunks no longer wait forever for the height cache")
     check('Map.entry("fighter_cap",2d)' in rd("CampaignConfig.java") and 'Map.entry("bomber_cap",1d)' in rd("CampaignConfig.java") and "if(capped(u.kind)&&!committed(u)&&room(d,u.kind)<=0&&!takeSlot(d,u,p))return;" in rd("CampaignRuntime.java")
-          and "if(slot(lead)==CampaignKind.FIGHTER?fighters<=0:bombers<=0)return;" in rd("CampaignRuntime.java") and "if(real>=cap){candidates.removeIf(u->CampaignRuntime.slot(u.kind)==k);" in rd("CampaignBodies.java")
+          and "if(slot(lead)==CampaignKind.FIGHTER?fighters<=0:bombers<=0)return;" in rd("CampaignRuntime.java") and "if(real>=cap){candidates.removeIf(u->CampaignRuntime.slot(u.kind)==k&&!CampaignFront.capExempt(d,u));" in rd("CampaignBodies.java")
           and "Math.min(BOMBERS,CampaignRuntime.room(d,CampaignKind.BOMBER))" in rd("CampaignRaids.java") and "Math.min(ESCORTS,CampaignRuntime.room(d,CampaignKind.FIGHTER))" in rd("CampaignRaids.java"),
-          "at most fighter_cap (2) fighters and bomber_cap (1) bombers committed/real at once; reinforcements and raids only fill free slots")
+          "at most fighter_cap (2) fighters and bomber_cap (1) bombers committed/real at once (stronghold aircraft use their own slots); reinforcements and raids only fill free slots")
     check('if("spawn_chunk_not_ready".equals(u.diagnostic)){if(u.spawnHoldUntil<0)u.spawnHoldUntil=d.clock+SPAWN_HOLD;' in rd("CampaignBodies.java") and "if(d.clock<u.spawnHoldUntil)return;" in rd("CampaignRuntime.java"),
           "a far spawn waits in place for its chunk (lease renewed each retry) instead of backing off while flying into unloaded chunks")
     check("public boolean armed(){return ammo>0||kind==CampaignKind.FIGHTER||kind==CampaignKind.SHIP||kind==CampaignKind.HELI;}" in rd("CampaignUnit.java") and 'if(u.task.equals("ENGAGE")&&u.armed()&&d.clock-u.trackSeen<=80)return true;' in rd("CampaignBodies.java")

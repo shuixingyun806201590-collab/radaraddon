@@ -101,7 +101,6 @@ public class AiCiwsBlockEntity extends BlockEntity implements CiwsTurretAnim, co
         return Mth.DEG_TO_RAD * Mth.lerp(partial, prevRenderPitch, renderPitch);
     }
 
-    @Override
     /** Thermal (10-21): BER-only model; a firing gun barrel glows. */
     @Override public int thermalHeat() { return firing ? 236 : 168; }
     @Override public void onLoad() { super.onLoad(); com.yourname.radaraddon.thermal.ThermalEmitters.loaded(this); }

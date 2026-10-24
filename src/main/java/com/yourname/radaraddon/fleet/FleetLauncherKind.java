@@ -35,14 +35,15 @@ public enum FleetLauncherKind {
  KH35U_RACK("kh35u_rack",FleetRound.KH35U,1,0),
  KH32_RACK("kh32_rack",FleetRound.KH32,1,0),
  /** APU-6: six Vikhr tubes under the ordinary rack (art/vikhr, upper 2 / lower 4). */
- VIKHR_APU6("vikhr_apu6",FleetRound.VIKHR,6,0);
+ VIKHR_APU6("vikhr_apu6",FleetRound.VIKHR,6,0),
+ O25("o25_launcher",FleetRound.S25O,1,0);
  public final String id; public final FleetRound round; public final int cells,openTicks;
  FleetLauncherKind(String id,FleetRound r,int cells,int open){this.id=id;round=r;this.cells=cells;openTicks=open;}
  public boolean sam(){return round.sam();}
  public boolean coldSam(){return sam()&&!id.startsWith("patriot");}
  public boolean ejectsCap(){return this==ONIKS_TUBE||this==ONIKS_TWIN;}
  public boolean standardRack(){return round.newRackRound()||round.meshModel()||this==HARPOON_RACK||this==MK62_RACK||this==KH38MT_RACK;}
- public static FleetLauncherKind ordinaryRack(FleetRound r){for(var k:values())if(k.standardRack()&&k.round==r)return k;return null;}
+ public static FleetLauncherKind ordinaryRack(FleetRound r){if(r==FleetRound.S25O)return null;for(var k:values())if(k.standardRack()&&k.round==r)return k;return null;}
  public boolean mk41(){return this==ESSM_CELL||this==ESSM_VLS||this==SM6_CELL||this==SM6_VLS;}
  public boolean vertical(){return coldSam()||mk41()||this==SM6_TUBE||this==VLS||this==ONIKS_TUBE||this==ONIKS_TWIN;}
 }

@@ -68,6 +68,7 @@ public final class EoOptics {
 
     /** HUD TOF 用：选中弹种粗估速度（格/秒）。 */
     public static double tofSpeed(byte kind) {
+        if (kind == LaserPodRackScan.KIND_S25O) return 110.0; // coarse TOF only, ballistic speed varies
         if (LaserPodRackScan.isRocketKind(kind)) return kind == 32 ? 90.0 : 80.0;
         if (LaserPodRackScan.isCruiseKind(kind)) return 90.0;
         if (LaserPodRackScan.isGlideKind(kind)) return 40.0;

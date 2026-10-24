@@ -13,7 +13,7 @@ public class FleetMissileRenderer<T extends Entity> extends EntityRenderer<T> {
  public FleetMissileRenderer(EntityRendererProvider.Context c){super(c);}
  @Override public ResourceLocation getTextureLocation(T e){var r=FleetRound.of(e);return r.sam()?SamModels.texture(SamCatalog.model(r)):r.meshModel()?SamModels.texture(r.id):FleetModels.missile(r).texture;}
  @Override public void render(T e,float yaw,float pt,PoseStack p,MultiBufferSource b,int light){
-  float age=e instanceof FleetCruisemissileEntity f?f.flightAge():((SpikeTvguidedEntity)e).flightAge();
+  float age=e instanceof FleetCruisemissileEntity f?f.flightAge():e instanceof S25RocketEntity s?s.flightAge():((SpikeTvguidedEntity)e).flightAge();
   p.pushPose();p.mulPose(Axis.YP.rotationDegrees(Mth.rotLerp(pt,e.yRotO,e.getYRot())));p.mulPose(Axis.XP.rotationDegrees(-90-Mth.rotLerp(pt,e.xRotO,e.getXRot())));
   FleetModels.missile(FleetRound.of(e),age+pt,e instanceof FleetCruisemissileEntity f?f.detached():0,p,b,light,OverlayTexture.NO_OVERLAY);p.popPose();super.render(e,yaw,pt,p,b,light);
  }

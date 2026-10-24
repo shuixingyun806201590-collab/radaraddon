@@ -46,7 +46,7 @@ public final class CampaignNuke {
         // 3. Strongholds caught in the blast are gone for good (no capture, no retake); their node keeps no claim on the spot.
         for(CampaignSite site:d.sites){
             if(!site.active()||flat(site.pos,at)>siteR)continue;
-            CampaignFront.destroyByNuke(d,site);CampaignNode n=d.nodes.get(site.node);if(n!=null)n.nuked=true;sites++;
+            CampaignFront.destroyByNuke(l,d,site);CampaignNode n=d.nodes.get(site.node);if(n!=null)n.nuked=true;sites++;
         }
         // 4. Fallout: nothing is built, repaired or contested here again.
         if(d.ruins.size()>=MAX_RUINS)d.ruins.remove(0);
