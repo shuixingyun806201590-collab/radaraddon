@@ -44,10 +44,11 @@ public final class CampaignFrontHud {
             if(s.getInt("wave")>was.getInt("wave")){show(tag+" 第 "+s.getInt("wave")+" 波开始 · 回到节点",0xffff8a5a,t,80);waveFlashUntil=t+60;
                 int wave=s.getInt("wave");if(hud){ContestHud.resume(s.getInt("id"),wave,sec(s.getLong("waveLeft"))); // THREAT LEVEL n, then the wave's cut-in
                 if(wave==2)ContestHud.strike();else if(wave==3)ContestHud.arm();else if(wave>=5)ContestHud.nuclear();
-                // The voice: "战局烈度升级" then the wave's line; after a failed side mission its line already said it (wave 2) or stands in for the level-up.
-                if(!failed)ContestVoice.say(ContestVoice.LEVEL_UP);
+                // The voice: the wave's own line ("战局烈度升级（下一波）" was said when the last wave was held); after a failed side mission
+                // its "第二波或支线失败" line already said wave 2.
                 if(!(failed&&wave==2))ContestVoice.say(wave>=5?ContestVoice.WAVE5:wave==4?ContestVoice.WAVE4:wave==3?ContestVoice.WAVE3:ContestVoice.WAVE2);}}
             if(ph==1&&wph==0){show("第 "+was.getInt("wave")+" 波守住"+pay(s)+(s.getList("side",10).isEmpty()?"":" · 支线开始"),0xff7ee07e,t,100);
+                if(hud)ContestVoice.say(ContestVoice.LEVEL_UP); // a wave held: "战局烈度升级（下一波）" (user 10-24: after a round, not at the next wave's start)
                 if(hud&&!s.getList("side",10).isEmpty())ContestHud.warZone(s.getList("side",10).size(),sec(s.getLong("sideLeft")));} // the rally point = the side mission's air-defence zones
             if(ph==1&&!was.getList("side",10).isEmpty()&&s.getList("side",10).isEmpty()){show("支线完成 · 轰炸战区全部摧毁",0xff7ee07e,t,80);if(hud)ContestHud.setback();}
             if(s.getLong("waveLeft")>was.getLong("waveLeft")+40&&was.getLong("waveLeft")>=0){show("编队投弹成功 · 本波 +"+time(s.getLong("extend")),0xffff5a4a,t,50);extendFlashUntil=t+40;

@@ -18,6 +18,8 @@ public final class CampaignBodies {
     static final long MISSING_TICKS=200,PRESENCE_GIVE_UP=6000;
     /** No virtualization within this many ticks of the last hit. */
     static final long QUIET_TICKS=200;
+    /** How far a campaign-held helicopter keeps from a player it may not attack (m). */
+    static final double HELI_STANDOFF=350;
     /** A live hull this long out past twice dropRange is virtualized whatever pins it (ticks). */
     static final long FAR_FORCE=2*60*20;
     /** How far over live_limit the stronghold's own must-be-real aircraft may go when nothing can be freed (the transport and a formation of 3). */
@@ -107,6 +109,12 @@ public final class CampaignBodies {
         // the stronghold, holds over its centre and settles to the drop height while the pallet goes down (user 10-24).
         if(u.kind==CampaignKind.HELI){
             if(u.task.equals("SUPPLY")&&CampaignFront.flat(u.pos,u.lastKnown)<CampaignFront.STATION_IN)CampaignHeliSteer.fly(l,ship,u,new Vec3(u.lastKnown.x,CampaignFront.dropHeight(l,u.lastKnown),u.lastKnown.z),true);
+            else if(u.hostile!=null&&!u.task.equals("SUPPLY")&&!u.task.equals("RETURN")){
+                // A helicopter held by the campaign has nobody it may attack (a player in the air: helicopters only take on ships and people,
+                // user 10-19): it stands off HELI_STANDOFF on its own bearing instead of hovering on top of the player (10-24: "flies strangely").
+                Vec3 g=liveGoal(d,u),off=new Vec3(u.pos.x-g.x,0,u.pos.z-g.z);double r=off.length();
+                CampaignHeliSteer.fly(l,ship,u,r<1?g:new Vec3(g.x+off.x/r*HELI_STANDOFF,g.y,g.z+off.z/r*HELI_STANDOFF),false);
+            }
             else CampaignHeliSteer.fly(l,ship,u,liveGoal(d,u),false);
             return true;
         }
@@ -324,6 +332,20 @@ public final class CampaignBodies {
         }catch(RuntimeException ex){com.yourname.radaraddon.RadarAddonMod.LOGGER.error("Campaign spawn failed for {}",u.id,ex);u.diagnostic="spawn:"+ex.getClass().getSimpleName();if(u.shipId==0)u.representation="VIRTUAL";return false;}
     }
     /** Identity, pose and fire program for a spawned TAOV hull. */
+    /**
+     * Blocks in the hull (its shipyard box), for CampaignEvents' block-damage channel; 0 when unknown (box too big or not loaded).
+     * hullBlocks used to stay at its default 100 for every hull: 100 blocks knocked off a 584-block ch53 counted as all its hit points
+     * (10-24: "the bar barely moved and it was shot down"), and a missile ship of 7753 blocks died of the same 100.
+     */
+    static int countHull(ServerLevel l,Object ship){
+        net.minecraft.world.phys.AABB box=com.yourname.radaraddon.vs2.VS2ReflectionHelper.getShipyardAABB(ship);if(box==null)return 0;
+        ServerLevel yard=com.yourname.radaraddon.vs2.VS2ReflectionHelper.resolveShipyardLevel(ship,l);if(yard==null)yard=l;
+        int x0=(int)Math.floor(box.minX),y0=(int)Math.floor(box.minY),z0=(int)Math.floor(box.minZ),x1=(int)Math.ceil(box.maxX)-1,y1=(int)Math.ceil(box.maxY)-1,z1=(int)Math.ceil(box.maxZ)-1;
+        if((long)(x1-x0+1)*(y1-y0+1)*(z1-z0+1)>600_000L)return 0;
+        int n=0;BlockPos.MutableBlockPos p=new BlockPos.MutableBlockPos();
+        for(int x=x0;x<=x1;x++)for(int z=z0;z<=z1;z++){if(!yard.hasChunkAt(p.set(x,y0,z)))return 0;for(int y=y0;y<=y1;y++)if(!yard.getBlockState(p.set(x,y,z)).isAir())n++;}
+        return n;
+    }
     private static boolean bind(ServerLevel l,CampaignSavedData d,CampaignUnit u,Object ship){
         u.shipId=VsPhysics.shipId(ship);d.shipsChanged();POOLED.remove(u.shipId); // TAOV may hand a pooled hull back out for a new spawn
         if(ship instanceof org.valkyrienskies.core.api.ships.ServerShip vs){
@@ -331,6 +353,7 @@ public final class CampaignBodies {
             network.getAttachedData().set(TaovAISpawningUtils.AI_INFO,info(u));vs.setSlug(slug(u));
         }
         u.representation="LIVE";u.generation++;u.farSince=-1;u.missingSince=-1;u.diagnostic="";d.setDirty();
+        int blocks=countHull(l,ship);if(blocks>100)u.hullBlocks=blocks; // the block-damage channel's hull size (it stayed at its default 100)
         com.yourname.radaraddon.RadarAddonMod.LOGGER.info("Campaign unit {} {} {} task {} is real: ship {} at ({}, {}, {})",u.contact,u.kind,u.blueprint,u.task,u.shipId,Math.round(u.pos.x),Math.round(u.pos.y),Math.round(u.pos.z));
         // TAOV already spawned the hull at u.pos: a failed pose restore only loses the heading. It used to abort the bind here, leaving a LIVE
         // fighter without its fire program, loadout or damage state (user 10-19 debug: pose_restore_failed, never attacked).
