@@ -456,15 +456,18 @@ public final class CampaignRuntime {
         // The transport holds there however often its spawn failed: after 3 failures it used to fly on virtually over the players, where it can
         // never spawn and so never hover, and the wave stalled until its fuel ran out (then counted as held).
         // Same for the formation (10-24: shown 0.2 km out after its spawns failed, flying on virtually where it can never become real).
+        boolean holding=false;
         if(u.task.equals("SUPPLY")||u.task.equals("RAID")&&CampaignFront.formationSite(d,u)!=null){
             ServerPlayer close=null;double best=Double.MAX_VALUE;for(ServerPlayer p:l.players()){if(p.isSpectator())continue;double hd=CampaignFront.flat(u.pos,CampaignIntel.playerPos(p));if(hd<best){best=hd;close=p;}}
             double ring=SPAWN_MIN_AIR+300;
-            if(close!=null&&best<ring+100){Vec3 pp=CampaignIntel.playerPos(close);Vec3 out=best<1?new Vec3(1,0,0):new Vec3(u.pos.x-pp.x,0,u.pos.z-pp.z).normalize();target=new Vec3(pp.x+out.x*(ring+150),target.y,pp.z+out.z*(ring+150));}
+            if(close!=null&&best<ring+100){Vec3 pp=CampaignIntel.playerPos(close);Vec3 out=best<1?new Vec3(1,0,0):new Vec3(u.pos.x-pp.x,0,u.pos.z-pp.z).normalize();target=new Vec3(pp.x+out.x*(ring+150),target.y,pp.z+out.z*(ring+150));holding=true;}
         }
         if(u.lastThreat+80>d.clock){double a=(u.id.getLeastSignificantBits()&1)==0?1:-1;Vec3 lateral=new Vec3(-u.vel.z,0,u.vel.x).normalize().scale(a*600);target=u.pos.add(lateral).add(0,u.kind==CampaignKind.SHIP?0:100*u.skill,0);}
         double pace=1;
         // A formation wingman flies its slot on the lead here too (CampaignSteer.slot), speeding up or easing off to hold it.
-        Vec3[] fs=CampaignSteer.slot(d,u);
+        // Not while holding on the ring: a virtual wingman on its real lead's slot followed it over the site, where it can never become real,
+        // and bombed unseen (10-24: "one plane in the sky, three bomb trails").
+        Vec3[] fs=holding?null:CampaignSteer.slot(d,u);
         if(fs!=null){Vec3 to=fs[0].subtract(u.pos);double ahead=to.x*fs[1].x+to.z*fs[1].z;target=fs[0].add(fs[1].scale(250));pace=1+Math.max(-.35,Math.min(.35,ahead/250));}
         Vec3 desired=target.subtract(u.pos).normalize().scale(u.kind.speed*pace),change=desired.subtract(u.vel);double limit=(u.kind==CampaignKind.SHIP?2:8+u.skill*10)/20;
         if(change.length()>limit)change=change.normalize().scale(limit);Vec3 velocity=u.vel.add(change),next=u.pos.add(velocity.scale(.05));

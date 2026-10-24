@@ -211,6 +211,9 @@ public final class CampaignFront {
                 // Never got there (no live slot, a shell held out, stuck on terrain): replace it. Left alone it flew until its fuel ran out
                 // (about an hour), then counted as withdrawn - for the end transport a free "wave held".
                 boolean end=s.transportEnd;vanish(l,d,t);s.transport=null;s.hover=0;dropGone(l,s);d.setDirty();
+                // The wave's last transport: it did not drop, so the wave is held. Sending another kept the clock on 00:00 for good while
+                // nothing reached the site (10-24: "时间到0了也不会自动进入下一个波次").
+                if(end){all(l,"§a[战役] 据点 #"+s.id+" 的敌方运输直升机迟迟未到，物资未能投放。第 "+s.wave+" 波守住！");waveCleared(l,d,s);return false;}
                 all(l,"§4[战役] 据点 #"+s.id+" 的敌方运输直升机迟迟未到，敌方重新派出一架。");
                 if(!spawnTransport(l,d,s,end)){if(end)s.endSent=false;else if(s.openSent)s.midSent=false;} // no source now: the wave's own schedule retries it
                 return true;
@@ -519,6 +522,23 @@ public final class CampaignFront {
                 .append(" · 栏位 空").append(CampaignSiege.airCap(s)).append("/炸").append(CampaignSiege.bomberCap(s)).append(s.transport!=null?" · 运输机在途":"").append(s.formation!=0?" · 编队在空":"");
             if(s.fast)b.append(" §d[快速测试]");}
         return b.toString();
+    }
+    /** /campaign capture: the status line, then every unit a contested site sent and where it is stuck (10-24: "the transport and the rest never came"). */
+    public static String status(ServerLevel l,CampaignSavedData d){
+        StringBuilder b=new StringBuilder(status(d));
+        for(CampaignSite s:d.sites){if(s.state!=CampaignSite.CONTESTED)continue;
+            b.append("\n§7  #").append(s.id).append(" 节点内玩家 ").append(holders(l,d,s).size()).append(" · 实体生成 ").append(d.spawnWhy.isEmpty()?"可刷":d.spawnWhy);
+            for(SiegeSlot slot:s.slots)unitLine(l,s,b,CampaignSiege.NAME[slot.type],d.units.get(slot.unit));
+            if(s.transport!=null)unitLine(l,s,b,"运输直升机",d.units.get(s.transport));
+            if(s.formation!=0)for(CampaignUnit u:d.units.values())if(u.alive()&&u.group==s.formation)unitLine(l,s,b,"编队"+u.kind,u);}
+        return b.toString();
+    }
+    private static void unitLine(ServerLevel l,CampaignSite s,StringBuilder b,String name,CampaignUnit u){
+        b.append("\n§7  · ").append(name).append(' ');
+        if(u==null||!u.alive()){b.append("已毁");return;}
+        b.append(u.representation).append(' ').append(u.task).append(" 距据点 ").append((int)flat(u.pos,s.pos)).append(" 距玩家 ").append((int)Math.min(99999,CampaignRuntime.near(l,u.pos)));
+        if(!u.diagnostic.isEmpty())b.append(" §6").append(u.diagnostic);
+        if(u.spawnFails>0)b.append(" §c生成失败×").append(u.spawnFails);
     }
     static String typeName(String t){return switch(t){case "PAC"->"防空";case "RADAR"->"雷达站";case "COASTAL"->"岸舰导弹";case "DEPOT"->"工兵补给点";default->"";};}
     static String duration(long ticks){long s=Math.max(0,ticks/20);return s>=3600?String.format(Locale.ROOT,"%d:%02d:%02d",s/3600,s/60%60,s%60):String.format(Locale.ROOT,"%d:%02d",s/60,s%60);}

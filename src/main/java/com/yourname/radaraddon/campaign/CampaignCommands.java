@@ -23,7 +23,7 @@ public final class CampaignCommands {
         .then(Commands.literal("pause").requires(s->s.hasPermission(2)).executes(c->pause(c.getSource(),true)))
         .then(Commands.literal("resume").requires(s->s.hasPermission(2)).executes(c->pause(c.getSource(),false)))
         // 据点（用户 10-20）：/campaign capture 查看；start = 最近节点当场判毁并开 2 分钟快速测试据点；fast = 最近据点改快速节奏。
-        .then(Commands.literal("capture").executes(c->{var d=CampaignSavedData.get(c.getSource().getServer().overworld());String text=CampaignFront.status(d);c.getSource().sendSuccess(()->Component.literal(text),false);return 1;})
+        .then(Commands.literal("capture").executes(c->{var d=CampaignSavedData.get(c.getSource().getServer().overworld());String text=CampaignFront.status(c.getSource().getServer().overworld(),d);c.getSource().sendSuccess(()->Component.literal(text),false);return 1;})
             .then(Commands.literal("start").requires(s->s.hasPermission(2)).executes(c->{var l=c.getSource().getServer().overworld();var d=CampaignSavedData.get(l);if(!d.enabled){c.getSource().sendFailure(Component.literal("战役未启用"));return 0;}
                 String text=CampaignFront.startTest(l,d,c.getSource().getPosition());c.getSource().sendSuccess(()->Component.literal(text),true);return 1;}))
             .then(Commands.literal("fast").requires(s->s.hasPermission(2)).executes(c->{var d=CampaignSavedData.get(c.getSource().getServer().overworld());

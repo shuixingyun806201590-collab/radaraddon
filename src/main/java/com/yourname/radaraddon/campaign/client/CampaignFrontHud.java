@@ -54,7 +54,7 @@ public final class CampaignFrontHud {
             if(s.getLong("waveLeft")>was.getLong("waveLeft")+40&&was.getLong("waveLeft")>=0){show("编队投弹成功 · 本波 +"+time(s.getLong("extend")),0xffff5a4a,t,50);extendFlashUntil=t+40;
                 if(hud){ContestHud.extend(sec(s.getLong("extend")));ContestHud.raid();}} // H5: the bombers over the site
             if(hud&&ph==0&&s.getLong("emptyLeft")>=0&&was.getLong("emptyLeft")<0)ContestVoice.say(ContestVoice.NODE_EMPTY); // nobody left in the node: the grace countdown starts
-            if(hud&&ph==0){int[] a0=inbound(was),a1=inbound(s);for(int k=0;k<3;k++)if(a1[k]>a0[k])ContestVoice.say(k==0?ContestVoice.AIR:k==1?ContestVoice.HELI:ContestVoice.TACTICAL);} // a new group heading for the site
+            if(hud&&ph==0)dispatch(was,s); // a new unit heading for the site
             if(was.getBoolean("transport")&&!s.getBoolean("transport")&&ph!=2){if(was.getLong("hover")>0)blockedUntil=t+40;show("运输直升机被击落 · 投放阻止",0xff7ee07e,t,60);}
         }
         contestSync(next);
@@ -102,11 +102,21 @@ public final class CampaignFrontHud {
     }
     /** Snapshot inbound code -> ContestIncoming kind: slot fighters and escorts, helicopters, slot bombers and the formation, the transport. */
     private static int kindOf(int code){return code==0||code==1||code==10?ContestIncoming.FIGHTER:code==2||code==3?ContestIncoming.HELI:code>=4&&code<=7||code==9?ContestIncoming.BOMBER:code==8?ContestIncoming.TRANSPORT:-1;}
-    /** Inbound groups by voice kind: air (fighters, escorts), helicopters (slot helicopters, the transport), tactical (slot bombers, the formation). */
-    private static int[] inbound(CompoundTag s){
-        int[] n=new int[3];
-        for(Tag a:s.getList("inbound",10)){int k=((CompoundTag)a).getInt("k");if(k==0||k==1||k==10)n[0]++;else if(k==2||k==3||k==8)n[1]++;else if(k>=4&&k<=7||k==9)n[2]++;}
-        return n;
+    /** Voice kind of an inbound code: 0 air (fighters, escorts), 1 helicopters (slot helicopters, the transport), 2 tactical (slot bombers, the formation). */
+    private static int voiceKind(int k){return k==0||k==1||k==10?0:k==2||k==3||k==8?1:k>=4&&k<=7||k==9?2:-1;}
+    /** Units already announced (snapshot row "u" = the unit's contact number). */
+    private static final java.util.Set<Long> ANNOUNCED=new java.util.HashSet<>();
+    /**
+     * The dispatch line once per unit that newly heads for the site. It used to compare counts per kind: an escort whose task flips
+     * ENGAGE/PATROL drops off the inbound list and comes back, and "派遣空中单位" was said again every 45 s with nothing new coming (10-24).
+     */
+    private static void dispatch(CompoundTag was,CompoundTag s){
+        java.util.Set<Long> before=new java.util.HashSet<>();for(Tag a:was.getList("inbound",10))before.add(((CompoundTag)a).getLong("u"));
+        boolean[] fresh=new boolean[3];
+        for(Tag a:s.getList("inbound",10)){CompoundTag r=(CompoundTag)a;int k=voiceKind(r.getInt("k"));long id=r.getLong("u");
+            if(k<0||!ANNOUNCED.add(id)||before.contains(id))continue;fresh[k]=true;}
+        if(ANNOUNCED.size()>512)ANNOUNCED.clear();
+        for(int k=0;k<3;k++)if(fresh[k])ContestVoice.say(k==0?ContestVoice.AIR:k==1?ContestVoice.HELI:ContestVoice.TACTICAL);
     }
     private static int sec(long ticks){return (int)Math.max(0,ticks/20);}
     private static String pay(CompoundTag s){return s.contains("pay")?" · 你分得 "+s.getInt("pay")+" 券":"";}

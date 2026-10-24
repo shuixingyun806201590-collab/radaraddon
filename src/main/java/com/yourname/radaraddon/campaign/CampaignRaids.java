@@ -120,7 +120,7 @@ public final class CampaignRaids {
         BlockPos column=BlockPos.containing(hit[0],0,hit[1]);if(!l.hasChunkAt(column))return;
         // A stronghold formation (CampaignFront, user 10-23) bombs without breaking terrain and, empty, flies on 800 blocks and vanishes.
         CampaignSite siege=CampaignFront.formationSite(d,u);
-        if(!dropBomb(l,from,v,column,siege!=null)){
+        if(!u.live()||!dropBomb(l,from,v,column,siege!=null)){ // a virtual bomber has no hull to drop from: the old ground blast
             int y=l.getHeight(Heightmap.Types.MOTION_BLOCKING,column.getX(),column.getZ());
             l.explode(null,column.getX()+.5,y+.5,column.getZ()+.5,BOMB_POWER,siege!=null?Level.ExplosionInteraction.NONE:Level.ExplosionInteraction.TNT);
         }

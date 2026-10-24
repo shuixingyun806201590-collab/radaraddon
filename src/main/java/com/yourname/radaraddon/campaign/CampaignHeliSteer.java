@@ -31,6 +31,10 @@ public final class CampaignHeliSteer {
         Vec3 w=VS2ReflectionHelper.transformDirectionToWorld(ship,local);if(w==null)return new Vec3(0,0,1);
         double h=Math.hypot(w.x,w.z);return h<1e-6?new Vec3(0,0,1):new Vec3(w.x/h,0,w.z/h);
     }
+    /** Hover-turn watchdog: how long a turn on the spot may take, then how long to fly on, and how slowly. */
+    static final long TURN_LIMIT=60,FLY_ON=80;static final double TURN_SPEED=6;
+    private static final java.util.Map<Long,Long> TURN_SINCE=new java.util.HashMap<>(),FLY_UNTIL=new java.util.HashMap<>();
+    private static final java.util.Set<Long> STALL_LOGGED=new java.util.HashSet<>();
     static void fly(ServerLevel l,Object ship,CampaignUnit u,Vec3 goal,boolean station){
         long sid=VS2ReflectionHelper.getShipId(ship);HeliAirHover.pulse(sid);
         com.yourname.radaraddon.ai.AiHeliRotor.keep(l,ship,sid); // FighterAirPilot spins the rotor only when it flies the hull itself
@@ -43,10 +47,22 @@ public final class CampaignHeliSteer {
         if(hd<(station?STATION_R:30)){TaovAirFlightBridge.tickTakeover(l,ship,nose.x,dy,nose.z,0);return;} // over the spot: hold, settle to the height (and no spinning on a point)
         fx/=Math.max(1e-6,hd);fz/=Math.max(1e-6,hd);
         double dot=nose.x*fx+nose.z*fz;
-        if(dot<ALIGN){ // turn on the spot first
-            double diff=Math.toDegrees(Math.atan2(fx,fz))-Math.toDegrees(Math.atan2(nose.x,nose.z));diff=((diff%360)+540)%360-180; // same sign convention as heliOrbit
-            TaovAirFlightBridge.tickHoverYaw(l,ship,Math.copySign(Math.min(1,Math.abs(diff)/18),diff));return;}
+        long now=l.getGameTime();
+        if(dot<ALIGN&&now>=FLY_UNTIL.getOrDefault(sid,0L)){ // turn on the spot first
+            Long started=TURN_SINCE.get(sid);if(started==null){if(TURN_SINCE.size()>256){TURN_SINCE.clear();FLY_UNTIL.clear();}TURN_SINCE.put(sid,now);started=now;}long since=started;
+            if(now-since<TURN_LIMIT){
+                double diff=Math.toDegrees(Math.atan2(fx,fz))-Math.toDegrees(Math.atan2(nose.x,nose.z));diff=((diff%360)+540)%360-180; // same sign convention as heliOrbit
+                TaovAirFlightBridge.tickHoverYaw(l,ship,Math.copySign(Math.min(1,Math.abs(diff)/18),diff));return;}
+            // Still not lined up after TURN_LIMIT: the hover turn is not getting there (TAOV not yawing it, or the nose read the wrong way).
+            // 10-24: the transport and the slot helicopters turned on the spot 3 km out for minutes, nothing reached the node. Fly on
+            // instead for a while (TAOV turns it as it goes, slowly), then try the hover turn again.
+            if(STALL_LOGGED.add(sid))com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("Campaign heli {} ship {}: hover turn stalled (nose {}, {} to goal, dot {}); flying on",
+                    u.blueprint,sid,String.format(java.util.Locale.ROOT,"%.2f,%.2f",nose.x,nose.z),String.format(java.util.Locale.ROOT,"%.2f,%.2f",fx,fz),String.format(java.util.Locale.ROOT,"%.2f",dot));
+            FLY_UNTIL.put(sid,now+FLY_ON);TURN_SINCE.remove(sid);
+        }
+        if(dot>=ALIGN)TURN_SINCE.remove(sid);
         double speed=station?Math.max(1.5,Math.min(22,hd/5)):Math.max(4,Math.min(CRUISE_MAX,hd/8));
+        if(dot<ALIGN)speed=Math.min(speed,TURN_SPEED); // flying on while still turning: slowly
         TaovAirFlightBridge.tickTakeover(l,ship,fx,dy,fz,speed);
     }
 }
