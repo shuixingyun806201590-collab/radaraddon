@@ -21,14 +21,14 @@ public final class CampaignHeliSteer {
     static final double ALIGN=.9;
     static final double CRUISE_MAX=28,CRUISE_AGL=50,STATION_R=5;
 
-    /** Ship-local nose per hull (the ai_flight block's facing; read once, it does not change). */
-    private static final java.util.Map<Long,Vec3> LOCAL_NOSE=new java.util.HashMap<>();
-    /** The hull's horizontal nose in the world: along its ai_flight facing, not local +Z (the ch53 is built along X and flew sideways). */
+    /**
+     * The hull's horizontal nose in the world as TAOV flies it: ship-local +Z, whatever its ai_flight block faces. It was read from the
+     * ai_flight facing for the ch53 (built along X, facing east), but TAOV still flies that hull along its Z: steering by the facing made
+     * the hover turn and TAOV pull 90 degrees apart (10-24 log: "hover turn stalled ... dot -0.97" after 3 s, flying sideways). A ch53
+     * that looks right needs its blueprint rotated so the fuselage lies along Z like every other one.
+     */
     static Vec3 nose(ServerLevel l,Object ship,long sid){
-        Vec3 local=LOCAL_NOSE.get(sid);
-        if(local==null){local=TaovAirFlightBridge.flightFacing(l,ship);
-            if(local!=null&&Math.abs(local.y)<.5){if(LOCAL_NOSE.size()>256)LOCAL_NOSE.clear();LOCAL_NOSE.put(sid,local);}else local=new Vec3(0,0,1);} // only a real reading is kept (the network may not be up the tick it spawns)
-        Vec3 w=VS2ReflectionHelper.transformDirectionToWorld(ship,local);if(w==null)return new Vec3(0,0,1);
+        Vec3 w=VS2ReflectionHelper.transformDirectionToWorld(ship,new Vec3(0,0,1));if(w==null)return new Vec3(0,0,1);
         double h=Math.hypot(w.x,w.z);return h<1e-6?new Vec3(0,0,1):new Vec3(w.x/h,0,w.z/h);
     }
     /** Hover-turn watchdog: how long a turn on the spot may take, then how long to fly on, and how slowly. */
