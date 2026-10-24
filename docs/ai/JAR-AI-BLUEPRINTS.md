@@ -63,5 +63,5 @@ python tools/ai/jar_ai_blueprint.py sync --game "<实例目录>" --world "<训�
 - 蓝图是纯资源，不改 Registry ID / SavedData；不涉及网络协议。
 - 机体朝向约定（2026-10-24 由 noxes/il-28/rseji 归纳）：机身沿 Z、机头 +Z；ai_flight/ai_air/ai_weapon 与推进 jet 朝南（朝机头），ai_manager/ai_schematic 朝北。
   不合约定的蓝图会侧飞（ch53 原沿 X、jet 朝北）。`python tools/ai/rotate_ai_blueprint.py IN OUT [--face 方块=朝向]` 顺时针转 90°（方块、方块实体坐标、KineticPos、
-  facing/axis、copycat 半层/台阶正负侧及多态材质随之转），四次旋转逐字节还原；ch53 已按此转好并把 jet 设为朝南（`test_rotate_ai_blueprint.py`）。
-  注意磁盘优先：实例 `ai_schematics/` 里若有旧的 `default-ch53.nbt`，会盖过 jar 内新版本，需删掉。
+  facing/axis、copycat 半层/台阶正负侧及多态材质随之转），四次旋转逐字节还原。转好的 ch53 另存为新键 `default:ch53-2`（`default-ch53-2.nbt`，jet 朝南，
+  ai_schematic 方块内名同改；用户 10-24：新名字免得实例文件夹里的旧 ch53 盖过 jar），原 `default-ch53.nbt` 保持不变；战役运输机用 ch53-2，缺时退回 ch53。

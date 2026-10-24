@@ -130,7 +130,7 @@ check("if(s.active()&&s.radius>0&&" in front, "a queued site digs no hole")
 check("if(n.depot()||CampaignFront.holdsNode(d,n.id))return;" in rt, "a queued/contested/captured node is not rebuilt elsewhere and does not repair itself")
 # 2. waves and slot rotation
 check("WAVES=5" in siege and "COOLDOWN={240,360,180,360,180,360,360,360}" in siege and "FROM_WAVE={1,2,1,3,2,3,4,5}" in siege, "5 waves; per-type cooldowns; types open by wave")
-check('"default:il-28ARM","default:il-28jdam"' in siege and 'TRANSPORT="default:ch53"' in siege, "bomber slot types and the ch53 transport")
+check('"default:il-28ARM","default:il-28jdam"' in siege and 'TRANSPORT="default:ch53-2",TRANSPORT_OLD="default:ch53"' in siege, "bomber slot types and the ch53 transport")
 check("s.ready[slot.type]=d.clock+CampaignSiege.cooldown(s,slot.type);" in front and "CampaignSiege.cooldown(s,slot.type)/2" in front, "death: full cooldown; turned back: half")
 check("d.clock-slot.lastTarget>=CampaignSiege.noTargetTicks(s)" in front, "3 minutes without a target after arriving: goes home")
 check("if((!flying||doubles)&&(best<0||s.ready[t]<s.ready[best]))best=t;" in front, "whichever type is ready first goes next")
@@ -222,6 +222,8 @@ check("CampaignFront.sideVehicle(u)" in rt and "CampaignFront.sideVehicle(u)" in
 # 6. blueprint, UI, channel
 res = ROOT / "src/main/resources/data/radaraddon"
 check("default-ch53.nbt" in (res / "ai_schematics/index.txt").read_text(encoding="utf-8") and (res / "ai_schematics/default-ch53.nbt").is_file()
+check("default-ch53-2.nbt" in (res / "ai_schematics/index.txt").read_text(encoding="utf-8") and '"name": "ch53-2"' in (res / "ai_vehicles/bundled.json").read_text(encoding="utf-8")
+      and "if(template==null&&u.blueprint.equals(CampaignSiege.TRANSPORT)){template=spawnable(CampaignSiege.TRANSPORT_OLD);" in bodies_src, "the transport flies the turned ch53-2 from the jar (an older jar: the old ch53)")
       and '"name":"ch53"' in (res / "ai_vehicles/bundled.json").read_text(encoding="utf-8"), "ch53 bundled")
 cli = rd("client/CampaignClient.java")
 check("siteRadius(s,now)" in cli and "r.exclusions.add" in cli and '"排队 #"' in cli and 'getList("side",10)' in cli, "map: hole animation, queued sites, side zones")

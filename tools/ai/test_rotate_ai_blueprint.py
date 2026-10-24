@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""rotate_ai_blueprint: four quarter-turns are the identity, and the bundled ch53 now follows the aircraft convention
+"""rotate_ai_blueprint: four quarter-turns are the identity, and the bundled ch53-2 (the ch53 turned) follows the aircraft convention
 (nose +Z: ai_flight/ai_air/ai_weapon and the propulsion jets facing south, ai_manager/ai_schematic north; user 10-24 "侧着飞")."""
 import sys
 from pathlib import Path
@@ -18,7 +18,7 @@ def check(ok, what):
     fails += 0 if ok else 1
 
 
-src = ROOT / "src/main/resources/data/radaraddon/ai_schematics/default-ch53.nbt"
+src = ROOT / "src/main/resources/data/radaraddon/ai_schematics/default-ch53-2.nbt"
 name, root = j.read_nbt(src.read_bytes())
 base = j.write_nbt(name, root)
 for _ in range(4):

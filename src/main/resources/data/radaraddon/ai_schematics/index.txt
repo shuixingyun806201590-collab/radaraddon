@@ -15,3 +15,4 @@ default-noxes2.nbt
 default-rseji-AGM.nbt
 default-rseji.nbt
 default-xgetl.nbt
+default-ch53-2.nbt
