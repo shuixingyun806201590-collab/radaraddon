@@ -156,6 +156,7 @@ check("if(end){all(l,\"§a[战役] 据点 #\"+s.id+\" 的敌方运输直升机�
 check("CampaignFront.flat(u.pos,CampaignIntel.playerPos(p))<=HELI_ATTACK" in bodies_src, "a helicopter is flown in by the campaign until it is within attack range of a person")
 heli_src = (ROOT / "src/main/java/com/yourname/radaraddon/campaign/CampaignHeliSteer.java").read_text(encoding="utf-8")
 check("if(now-since<TURN_LIMIT)" in heli_src and "FLY_UNTIL.put(sid,now+FLY_ON)" in heli_src and "hover turn stalled" in heli_src, "a helicopter stuck turning on the spot flies on (TAOV turns it) instead of hovering in place for good")
+check("boolean none=source(d,s)==null;" in front_src and "敌方已无可出动的节点" in front_src, "no intact node left anywhere: transports skipped and the wave is held at its end (no 00:00 forever)")
 check("fileKey(keyClz, file)" in bundled_src and "loaded.put(named, alias)" in bundled_src, "bundled schematics also registered under their file-name key (default:rseji-AGM)")
 check("u.pos.add(h.normalize().scale(800))" in front and "vanish(l,d,u)" in front, "egress 800 blocks then vanish")
 check("s.waveEnd+=CampaignSiege.extendTicks(s)" in front and "s.formationDropped&&!killed?d.clock" in front, "each successful drop extends the wave; untouched formation: next one at once")

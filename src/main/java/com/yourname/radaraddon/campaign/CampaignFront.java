@@ -229,9 +229,15 @@ public final class CampaignFront {
                 return true;
             }
         }
-        if(!s.openSent){if(spawnTransport(l,d,s,false)){s.openSent=true;for(int i=0;i<CampaignSiege.airCap(s);i++)spawnSlot(l,d,s,0,in);}} // opening: two fighters for air control
-        else if(!s.midSent&&d.clock>=s.waveStart+CampaignSiege.waveTicks(s)/2){if(spawnTransport(l,d,s,false))s.midSent=true;}
-        else if(s.midSent&&!s.endSent&&d.clock>=s.waveEnd){if(spawnTransport(l,d,s,true))s.endSent=true;}
+        // Transports and slot aircraft take off from the nearest intact node anywhere on the map (source), not only this zone's. With none
+        // left at all nothing can come: the opening/middle transports are skipped and at the wave's end it is held (10-24: "没有节点的话怎么飞";
+        // before, the end transport was retried every tick and the clock sat on 00:00 for good).
+        boolean none=source(d,s)==null;
+        if(!s.openSent){if(none)s.openSent=true;else if(spawnTransport(l,d,s,false)){s.openSent=true;for(int i=0;i<CampaignSiege.airCap(s);i++)spawnSlot(l,d,s,0,in);}} // opening: two fighters for air control
+        else if(!s.midSent&&d.clock>=s.waveStart+CampaignSiege.waveTicks(s)/2){if(none||spawnTransport(l,d,s,false))s.midSent=true;}
+        else if(s.midSent&&!s.endSent&&d.clock>=s.waveEnd){
+            if(none){all(l,"§a[战役] 敌方已无可出动的节点，据点 #"+s.id+" 第 "+s.wave+" 波守住！");waveCleared(l,d,s);return false;}
+            if(spawnTransport(l,d,s,true))s.endSent=true;}
         return true;
     }
     private static boolean spawnTransport(ServerLevel l,CampaignSavedData d,CampaignSite s,boolean end){
