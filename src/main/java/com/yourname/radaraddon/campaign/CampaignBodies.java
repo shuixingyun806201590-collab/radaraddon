@@ -25,6 +25,7 @@ public final class CampaignBodies {
     /** How far over live_limit the stronghold's own must-be-real aircraft may go when nothing can be freed (the transport and a formation of 3). */
     static final int OVER_LIMIT=4;
     /** Stronghold aircraft that must be real hulls to be shot down: the transport and the bomber formation (10-24: both shown inbound and never there). */
+    static boolean formationMate(CampaignSavedData d,CampaignUnit u){return u.task.equals("RAID")&&CampaignFront.formationSite(d,u)!=null;}
     static boolean mustBeReal(CampaignSavedData d,CampaignUnit u){return u.task.equals("SUPPLY")||u.task.equals("RAID")&&CampaignFront.formationSite(d,u)!=null;}
     /** 最多等出生区块加载这么久（tick）。 */
     static final long SPAWN_HOLD=300;
@@ -209,13 +210,17 @@ public final class CampaignBodies {
         }
         boolean physicsFull=live>=d.config.get("live_limit");
         if(d.clock<d.nextSpawn||physicsFull&&!CampaignShell.room(d)&&!transportOver)return;
-        int tries=0;
+        int tries=0,formation=0;
         for(CampaignUnit u:candidates){
+            if(formation!=0&&u.group!=formation)continue; // after a formation hull: only its mates this tick
             // Physics full: only a unit that will be a shell (outside shell_near) may come in.
             if(physicsFull&&!(transportOver&&mustBeReal(d,u))&&!(CampaignShell.kind(u.kind)&&CampaignRuntime.near(l,u.pos)>d.config.get("shell_near")))continue;
             if(tries++>=3)break;
             // Spawned (live, or awaiting its ack) uses the slot.
-            if(materialize(l,d,u)||!u.representation.equals("VIRTUAL")){u.spawnFails=0;u.spawnHoldUntil=-1;d.nextSpawn=d.clock+d.config.ticks("spawn_gap");return;}
+            // A stronghold formation comes in together: the rest of it may spawn this same tick (it used to be one hull per spawn_gap, the lead
+            // real and its wingmen still virtual when it reached the site; 10-24 "one plane in the sky").
+            if(materialize(l,d,u)||!u.representation.equals("VIRTUAL")){u.spawnFails=0;u.spawnHoldUntil=-1;d.nextSpawn=d.clock+d.config.ticks("spawn_gap");
+                if(!formationMate(d,u))return;formation=u.group;continue;}
             // Spawn chunk still loading (user 10-19: far units never appeared, only ones already over the player): the chunk lease lasts 2 s,
             // but the retry waited 10 s+ while the unit flew on into other unloaded chunks. Hold the unit still and retry every 0.5 s
             // (each try renews the lease); only a load that never completes within SPAWN_HOLD counts as a failure.
