@@ -85,6 +85,13 @@ public final class AcePilot {
 		if (NATIVE.put(sid, ((ServerLevel) level).getGameTime()) == null) RadarAddonMod.LOGGER.info("Ace hull {} recognised ({})", sid, name);
 	}
 
+	/** BvrAirGhost: TAOV now carries another blueprint on this hull (pooled and reused): stop flying it as the ace at once. */
+	public static void drop(Object level, long sid, Object ship, String name) {
+		if (!(level instanceof ServerLevel l) || NATIVE.remove(sid) == null) return;
+		release(l, sid, ship);
+		RadarAddonMod.LOGGER.info("Ace hull {} now carries {}: no longer flown as the ace", sid, name);
+	}
+
 	/** TAOV-spawned aces: flown here (campaign aces are flown from CampaignBodies.update instead). */
 	@SubscribeEvent
 	public static void onLevelTick(TickEvent.LevelTickEvent e) {

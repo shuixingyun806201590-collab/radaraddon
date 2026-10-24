@@ -271,6 +271,34 @@ public final class TaovAiBridge {
         }
     }
 
+    private static final java.util.HashSet<Long> POOLED = new java.util.HashSet<>();
+    private static long pooledAt = Long.MIN_VALUE;
+
+    /**
+     * A hull parked in TAOV's pool, waiting for a blueprint (user 10-25 log: pooled hulls 313 / 314, still carrying an old
+     * blueprint's brain block but no racks, "RTB"ed every session and deleted by DsRtbRefresh, emptying the pool /cai spawn draws
+     * from). The set of pooled ids is read again at most once a second. Server thread.
+     */
+    public static boolean pooled(long shipId) {
+        if (shipId <= 0L) return false;
+        long now = System.nanoTime();
+        if (now - pooledAt > 1_000_000_000L || pooledAt == Long.MIN_VALUE) {
+            pooledAt = now;
+            POOLED.clear();
+            ensure();
+            if (present) {
+                try {
+                    Object manager = managerField.get(null);
+                    @SuppressWarnings("unchecked")
+                    List<Long> avail = manager == null ? null : (List<Long>) listAvailableAI.invoke(manager);
+                    if (avail != null) for (Long id : avail) if (id != null) POOLED.add(id);
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+        return POOLED.contains(shipId);
+    }
+
     /** Pooled (ready) hulls in this dimension, or -1 when TAOV is unavailable (CampaignPoolWarm). */
     public static int availableInDimension(ServerLevel level) {
         ensure();

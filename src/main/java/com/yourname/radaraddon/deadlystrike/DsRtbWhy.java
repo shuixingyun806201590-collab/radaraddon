@@ -60,8 +60,9 @@ public final class DsRtbWhy {
 			}
 		}
 		Long first = FIRST.get(shipId);
-		RadarAddonMod.LOGGER.info("RTB why: ship {} ({}) program says RTB; mode {}, rounds {}, rack slots {} ({} loaded, {} rounds in them), age {} ticks, at {}, campaign zone {}",
-				shipId, DsNoxesSpar.label(level, shipId), mode, rounds, slots, loaded, ammo, first == null ? -1 : now - first,
-				p == null ? "-" : Math.round(p.x) + "," + Math.round(p.y) + "," + Math.round(p.z), zone);
+		RadarAddonMod.LOGGER.info("RTB why: ship {} ({}, TAOV blueprint '{}'{}) program says RTB; mode {}, rounds {}, rack slots {} ({} loaded, {} rounds in them), age {} ticks, at {}, campaign zone {}",
+				shipId, DsNoxesSpar.label(level, shipId), com.yourname.radaraddon.ai.AiInfoName.of(ship),
+				com.yourname.radaraddon.arena.TaovAiBridge.pooled(shipId) ? ", pooled" : "", mode, rounds, slots, loaded, ammo,
+				first == null ? -1 : now - first, p == null ? "-" : Math.round(p.x) + "," + Math.round(p.y) + "," + Math.round(p.z), zone);
 	}
 }

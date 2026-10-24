@@ -61,8 +61,10 @@ ghost = (ROOT / "src/main/java/com/yourname/radaraddon/ai/BvrAirGhost.java").rea
 check("return !ace(other) && (two(other) || fox2Two(other) || bvrTwo(other));" in spar and '|| ace(raw);' in spar
       and "return named(raw) && !ace(raw) && !two(raw)" in spar, "noxes2 / noxes-FOX2-2 / noxes-FOX3-2 and the FV-80 are rivals; the other noxes leave it alone")
 check("if (scan.brain || !scan.gear) {" in ghost and "!ace" not in ghost
-      and "AcePilot.note(sl, myId, com.yourname.radaraddon.campaign.AcePilot.BLUEPRINT_NAME);" in ghost
-      and "AiContraptions.ensure(sl, myId, com.yourname.radaraddon.campaign.AcePilot.BLUEPRINT_NAME);" in ghost
+      and "String blueprint = AiInfoName.of(ship);" in ghost and "AcePilot.BLUEPRINT_NAME.equals(blueprint)" in ghost
+      and "AcePilot.note(sl, myId, blueprint);" in ghost and "AiContraptions.ensure(sl, myId, blueprint);" in ghost
+      and "AcePilot.drop(sl, myId, ship, blueprint);" in ghost and "AiContraptions.strip(sl, myId, blueprint);" in ghost
+      and "DsNoxesSpar.label" not in ghost
       and ghost.index("AiContraptions.ensure(sl, myId") < ghost.index("if (!shouldRun(sl, pos, myId, gt)) return;"),
       "TAOV's AI flies the FV-80 (ours picks VS ships only, 10-25 \"更笨了\"); the every-tick ai_air hook notes it for figures and flaps")
 check("boost = d > BOOST_MIN && nose.dot(rel.scale(1 / d)) > BOOST_CONE;" in ace and "if (boost) VsPhysics.applyForce(" in ace
@@ -97,6 +99,19 @@ check("else if (dist < cobraReach(closing, vel.length()) && ready(sid, AceManeuv
       and "const cobraReach = (closing, speed) => .75 * (closing + .4 * speed) * LENGTH[0] / 20;" in viewer
       and "KULBIT_RANGE = " + re.search(r"KULBIT_RANGE = (\d+)", ace).group(1) + ";" in viewer,
       "cobra only when the chaser is close enough to overshoot during it (else kulbit inside 450); viewer shows the same pick")
+info = (ROOT / "src/main/java/com/yourname/radaraddon/ai/AiInfoName.java").read_text(encoding="utf-8")
+bridge = (ROOT / "src/main/java/com/yourname/radaraddon/arena/TaovAiBridge.java").read_text(encoding="utf-8")
+rtb = (ROOT / "src/main/java/com/yourname/radaraddon/deadlystrike/DsRtbRefresh.java").read_text(encoding="utf-8")
+pilot = (ROOT / "src/main/java/com/yourname/radaraddon/ai/FighterAirPilot.java").read_text(encoding="utf-8")
+contr = (ROOT / "src/main/java/com/yourname/radaraddon/ai/AiContraptions.java").read_text(encoding="utf-8")
+check("network.getAttachedData().get(TaovAISpawningUtils.AI_INFO)" in info
+      and "CampaignBodies.member(sl, shipId) ? \"\"" in spar and "AiInfoName.of(VS2ReflectionHelper.getLoadedShipById(sl, shipId))" in spar
+      and spar.index("AiInfoName.of(") < spar.index("String host = DsPolicyStore.hostName(shipId);")
+      and "if (!rows(\"default-\" + name + \".nbt\").isEmpty()) return;" in contr and "e.discard();" in contr,
+      "pooled hulls reuse ids: the ace and noxes labels come from TAOV's live AI_INFO name; flaps come off a hull no longer an FV-80")
+check("if (com.yourname.radaraddon.arena.TaovAiBridge.pooled(shipId)) {" in rtb and "TaovAiBridge.pooled(myId)) return;" in pilot
+      and "listAvailableAI.invoke(manager)" in bridge[bridge.index("public static boolean pooled"):],
+      "hulls parked in TAOV's pool get no fighter AI and are never retired by RTB refresh")
 # moving parts: every contraption row sits on a compact_flap controller of the TAOV blueprint
 sys.path.insert(0, str(ROOT / "tools/ai"))
 import jar_ai_blueprint as jb  # noqa: E402

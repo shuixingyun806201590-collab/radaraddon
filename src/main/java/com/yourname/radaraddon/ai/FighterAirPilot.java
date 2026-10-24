@@ -315,6 +315,7 @@ public final class FighterAirPilot {
 		if (sl == null || worldPosition == null || myId == 0L) return;
         if(com.yourname.radaraddon.campaign.CampaignBodies.holdsPilot(sl,ship,myId))return;
 		if (!VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return;
+		if (com.yourname.radaraddon.arena.TaovAiBridge.pooled(myId)) return; // parked in TAOV's pool: not a fighter until spawned
 		if (com.yourname.radaraddon.deadlystrike.v2.DsStagingGate.blocks(myId)) return;
 		if (DsRtbRefresh.holding(myId)) {
 			com.yourname.radaraddon.deadlystrike.learn.DsGameTrainAdapter.rtb(learnLease);

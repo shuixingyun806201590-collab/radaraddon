@@ -161,6 +161,14 @@ public final class DsNoxesSpar {
 	}
 
 	private static String readLabel(ServerLevel sl, long shipId) {
+		// A TAOV AI hull: the blueprint TAOV put on it now wins over names saved by ship id, which outlive it (TAOV pools hulls and
+		// reuses ids for other blueprints; user 10-25: noxes on old FV-80 hulls were taken for the ace).
+		// Campaign hulls keep the old reading (their AI_INFO name is the campaign template's).
+		String live = com.yourname.radaraddon.campaign.CampaignBodies.member(sl, shipId) ? ""
+				: com.yourname.radaraddon.ai.AiInfoName.of(VS2ReflectionHelper.getLoadedShipById(sl, shipId));
+		if (!live.isEmpty()) {
+			return live;
+		}
 		String host = DsPolicyStore.hostName(shipId);
 		if (named(host)) {
 			// #region agent log
