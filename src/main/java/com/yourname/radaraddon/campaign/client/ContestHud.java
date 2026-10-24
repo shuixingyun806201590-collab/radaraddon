@@ -79,12 +79,12 @@ import static com.yourname.radaraddon.campaign.client.ThreatIcons.seg;
  *    box locks ("SUPPLY CONVOY / TRACKING → LASING", "TTI 3 2 1"); the bomb lands - a sensor white-out and a shock ring -
  *    then secondary blasts run down the convoy, each truck left a white-hot burning wreck trailing grey smoke, the picture
  *    jolting with each; "SPLASH", "DESTROYED", "ENEMY SUPPORT" counting down to -35%.
- * War-zone side-mission cut-in "支线任务 · 轰炸战区" (user 10-24: a C-17 flies over dropping supplies, a T-72 below
+ * Rally-point strike side-mission cut-in "支线任务 · 轰炸敌方集结点" (first named "轰炸战区"; user 10-24: a C-17 flies over dropping supplies, a T-72 below
  *    traverses its turret, with a close-up on the T-72; accented amber): late afternoon, a wide shot of the C-17 crossing
  *    low with its ramp open, three pallets rolling out, chutes opening, a small T-72 traversing below ("SIDE MISSION /
  *    ZONE RESUPPLY"); a hard cut to a low close-up of the T-72 side-on filling the band, exhaust smoking, chutes landing
  *    behind: its turret swings round until the gun points almost at the lens and stops with a jolt ("T-72 x3 / ARMOR
- *    ACTIVE", "STRIKE THE ZONE").
+ *    ACTIVE", "HIT RALLY POINT").
  * Animation only for now: the contest server logic feeds it through the static calls below; /contesthud demo plays a script.
  * Every look-and-feel constant is in the block right below, for tuning.
  */
@@ -178,7 +178,7 @@ public final class ContestHud {
     static final double[][] BUDGET_PUSH = {{-235, 16, -32, 6, 4, .25, 180}, {235, 20, 32, 8, 4, 1, 0}, {-25, 85, -2, 24, 3, 1.75, 90}};
     static final double[][] PIECE_AT = {{0, 0}, {-7.4, -5.4}, {-7.4, 5.4}, {-14.8, 0}};
     /**
-     * War-zone side-mission cut-in "支线任务 · 轰炸战区": one fixed lens, two T-72Bs abreast and broadside (the nearer
+     * Rally-point strike side-mission cut-in "支线任务 · 轰炸敌方集结点": one fixed lens, two T-72Bs abreast and broadside (the nearer
      * cropped to its turret and upper hull) crawling and braking as the C-17 comes in from far off in true perspective and
      * goes over the lens. Length, when it is overhead (s); the pallets' drops (close in) and the flare bursts, the turrets'
      * traverse (s); the lens's focal length (px), the C-17's height over the lens and the lens's over the ground (m); the
@@ -301,7 +301,7 @@ public final class ContestHud {
     /** "支线任务完成 · 敌方支援受挫" cut-in (a side mission completed: the enemy's support is set back). */
     public static void setback() { setbackAt = now(); }
 
-    /** "支线任务 · 轰炸战区" cut-in (a side mission: strike the war zone the enemy is resupplying). */
+    /** "支线任务 · 轰炸敌方集结点" cut-in (a side mission: strike the point where the enemy is massing and resupplying). */
     public static void warZone() { zoneAt = now(); }
 
     public static void close() {
@@ -1444,7 +1444,7 @@ public final class ContestHud {
         return new double[]{x, yy, Math.atan2(dy, dx)};
     }
 
-    /** War-zone side-mission cut-in; returns its bottom edge while shown. */
+    /** Rally-point strike side-mission cut-in; returns its bottom edge while shown. */
     private static int zoneCut(GuiGraphics g, Font font, double now, int w, float minPx) {
         double t = now - zoneAt, D = ZONE_LEN;
         if (t < 0 || t > D) return 0;
@@ -1509,8 +1509,8 @@ public final class ContestHud {
         if (t > .5) text(g, font, decode("ARMOR ACTIVE", t - .5, .3), cx - 188 + shx, y + 20 + shy, 6, HOS, al, 0, 1.2);
         if (t > ZONE_DROPS[0]) text(g, font, decode("C-17  AIRDROP", t - ZONE_DROPS[0], .3), cx + 122 + shx, y + 70 + shy, 6, W2, al, 0, 1.2);
         if (t > ZONE_FLARES[0]) text(g, font, decode("FLARES", t - ZONE_FLARES[0], .3), cx + 122 + shx, y + 78 + shy, 6, HOS, al, 0, 1.2);
-        if (t > ZONE_TURN[0]) text(g, font, decode("STRIKE THE ZONE", t - ZONE_TURN[0], .3), cx + 122 + shx, y + 86 + shy, 6, AMB, al, 0, 1.2);
-        cutTitle(g, font, c, t, cx, bw, y, bh, top, h, al, open * (1 - close), "SIDE MISSION · STRIKE THE WAR ZONE", "支线任务 · 轰炸战区", AMB);
+        if (t > ZONE_TURN[0]) text(g, font, decode("HIT RALLY POINT", t - ZONE_TURN[0], .3), cx + 122 + shx, y + 86 + shy, 6, AMB, al, 0, 1.2);
+        cutTitle(g, font, c, t, cx, bw, y, bh, top, h, al, open * (1 - close), "SIDE MISSION · STRIKE THE ENEMY RALLY POINT", "支线任务 · 轰炸敌方集结点", AMB);
         return (int) Math.ceil(y + bh);
     }
 
