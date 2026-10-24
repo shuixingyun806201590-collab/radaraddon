@@ -91,7 +91,7 @@ td:first-child { font-family: var(--font-mono); color: var(--gold); white-space:
         <tr><td>换装</td><td>第三波（烈度 3）"敌方已获得批准更换高级装备"：装备升级、冲突升级，两次空中换挂：① 贴着武装直升机短翼跟拍，翼下 6 发黑色火箭弹先被框出（RKT ×6 LOADED），脱钩下沉、往左下方移出画面（REMOVE），四联装地狱火发射架从同一方向滑进来、抬上挂架"咔"地装上（白闪 + 一震，MOUNT → MOUNTED），4 枚导引头逐个变红锁定（HELLFIRE ×4 ARMED）；② 硬切（白帧 + 撕裂扫描线）到轰炸机翼下，三枚普通炸弹的挂架同样取下移走（BOMB ×3），大型空地导弹从同方向滑入装上并解锁（AGM ×2 ARMED）；约 5.6 秒合上</td></tr>
         <tr><td>核支援</td><td>最后一波（烈度 5）"敌方已获得战术武器支援"：夜里。① 先是台灯下的桌面：一叠报告，笔从右下伸进来在最上面一张的批准框里打红勾、抬笔移走（RELEASE REQUEST / PENDING → APPROVED）；② 硬切成左右分屏。左：战斗机正侧面，镜头推近到挂架上的反辐射导弹，右下方远处雷达的电波一圈圈扫过来，弹头处上下弹出两个模块图标——上面是雷达锅天线、两道红线依次划成叉（反辐射导引头），下面是黄色辐射标志、慢转并带呼吸红光和周期高光闪（核弹头），导引头先变琥珀色（EMITTER DETECTED）再变红锁定（LOCK），导弹脱钩点火拖烟飞出画面（LAUNCH），镜头拉回看到空挂架；右：地平线城镇，TAC-NUC SUPPORT，倒数 T-3 T-2 T-1，核爆白屏（闪光溢到左半边）、蘑菇云升起（凝结环、底部涌浪），尘土冲击墙扑到镜头时全套最狠的一震（DETONATION）；约 6.9 秒合上</td></tr>
         <tr><td>支线失败</td><td>"支线任务失败 · 敌方提高支援预算"：① 桌上的预算申请（BUDGET REQUEST），笔在左侧一列六个勾选框里逐个打红勾，全部打完后 PENDING → APPROVED；② 硬切到俯视的作战地图桌：海、海岸线、等高线、方格和红色节点标记，台灯照着；一根地图中间一个大节点，长推杆从左、右、下三个方向依次把三堆红色棋子推到节点周围，每堆落定时桌面一震、红色油性笔补上围住节点的一段圈、堆旁弹出"+n"，左上读数 SUPPORT BUDGET 从 +0% 滚到 +40%；约 5.4 秒合上</td></tr>
-        <tr><td>支线成功</td><td>"支线任务完成 · 敌方支援受挫"（琥珀色，全新镜头，不复用失败那套）：我方吊舱的白热热成像画面俯视一条公路，镜头缓慢环绕；四辆补给卡车车队沿路行驶、发动机发白，十字线滑到头车、跟踪框锁定（SUPPLY CONVOY / TRACKING → LASING，TTI 3 2 1），炸弹命中：传感器白屏 + 冲击环，随后殉爆沿车队一辆辆炸开，每辆变成白热燃烧残骸拖着灰烟，每炸一次画面一震；读数 SPLASH、DESTROYED，ENEMY SUPPORT 滚到 -35%；约 5 秒合上</td></tr>
+        <tr><td>支线成功</td><td>"支线任务完成 · 敌方支援受挫"（琥珀色，全新镜头，不复用失败那套）：我方吊舱的白热热成像画面俯视一条公路，镜头缓慢环绕；四辆补给卡车车队沿路行驶（帆布篷货车和一辆油罐车，车头发动机发白），十字线滑到头车、跟踪框锁定（SUPPLY CONVOY / TRACKING → LASING，TTI 3 2 1），炸弹命中：传感器白屏 + 冲击环，随后殉爆沿车队一辆辆炸开，每辆变成白热燃烧残骸拖着灰烟，每炸一次画面一震；读数 SPLASH、DESTROYED，ENEMY SUPPORT 滚到 -35%；约 5 秒合上</td></tr>
         <tr><td>临空</td><td>（备用，暂不在演示里）第三波（烈度 3）"敌方轰炸机群临空"：一个连续的地面机位，黄昏、灰红烟云天空、地平线上一排城镇剪影；三机轰炸机编队从地平线正对镜头飞来（真透视，起初很小，最后一秒猛冲），炸弹落在它们前方，所以地毯式爆炸由远及近朝镜头推进——远处小、近处大，每一发有闪光、火球、贴地尘环和留下的烟柱；天上高炮炸开黑烟；爆炸越近横条晃得越厉害，近弹时画面一白；高潮时长机从头顶压过，机腹占满横条从上边冲出；约 5.2 秒合上</td></tr>
         <tr><td>H4</td><td>边缘标记：折角箭头指向来袭方向，细线剪影机头朝你，角框从大到小锁定；代号 ×数量解码出现，下面距离（KM）和中文机种。战斗机、直升机白色；轰炸机编队红色双箭头、每秒硬闪两次；运输直升机黄色菱形标记并带提示音。</td></tr>
       </table>
@@ -1021,7 +1021,7 @@ function drawBudget() {
    a sensor white-out and a shock ring - then secondary blasts run down the convoy, each truck left a white-hot burning
    wreck trailing grey smoke, the picture jolting with each; "SPLASH", "DESTROYED", "ENEMY SUPPORT" counting down. */
 const WIN_D = 5, WIN_LOCK = [.2, .9], WIN_LASE = 1.2, WIN_TTI = 1.4, WIN_HITS = [2.3, 2.55, 2.8, 3.05];
-const WIN_U0 = .5, WIN_SPEED = .012, WIN_GAP = .055;   // the lead truck's place on the road (0..1), its speed (/s), the spacing
+const WIN_U0 = .5, WIN_SPEED = .012, WIN_GAP = .066;   // the lead truck's place on the road (0..1), its speed (/s), the spacing
 function roadAt(cx, y, u) {   // the road: a cubic through the picture; {x, y, heading (rad)}
   const P = [[cx - 260, y + 74], [cx - 80, y + 86], [cx + 20, y + 18], [cx + 260, y + 30]], v = 1 - u;
   const x = v * v * v * P[0][0] + 3 * v * v * u * P[1][0] + 3 * v * u * u * P[2][0] + u * u * u * P[3][0];
@@ -1029,6 +1029,26 @@ function roadAt(cx, y, u) {   // the road: a cubic through the picture; {x, y, h
   const dx = 3 * v * v * (P[1][0] - P[0][0]) + 6 * v * u * (P[2][0] - P[1][0]) + 3 * u * u * (P[3][0] - P[2][0]);
   const dy = 3 * v * v * (P[1][1] - P[0][1]) + 6 * v * u * (P[2][1] - P[1][1]) + 3 * u * u * (P[3][1] - P[2][1]);
   return [x, yy, Math.atan2(dy, dx)];
+}
+/* a supply truck from above in white-hot, nose +x (~20 long): warm tyres out at the sides, a cab with a white-hot hood
+   and an exhaust stack, a gap, then either a canvas-covered cargo bed with its tarp hoops showing as bands, or (tanker)
+   a cool rounded fuel tank with ring bands and a walkway along its top */
+function supplyTruck(x, yy, hd, tanker) {
+  push(); ctx.translate(x, yy); ctx.rotate(hd);
+  for (const ax of [7.2, -4.2, -7]) for (const sd of [-1, 1]) fill(poly([ax - 1.1, sd * 3.1, ax + 1.1, sd * 3.1, ax + 1.1, sd * 3.9, ax - 1.1, sd * 3.9]), '#c4caca', 1);   // tyres
+  fill(poly([5.2, -2.7, 10, -2.7, 10.6, -1.8, 10.6, 1.8, 10, 2.7, 5.2, 2.7]), '#a4aaaa', 1);   // the cab
+  fill(poly([8.4, -2.4, 10.4, -1.6, 10.4, 1.6, 8.4, 2.4]), '#f2f6f6', 1); fill(poly([6.6, -2.4, 7.6, -2.4, 7.6, 2.4, 6.6, 2.4]), '#5e6464', 1);   // the hood, the windscreen
+  fill(circ(5.6, -2.2, .7), '#ffffff', 1);   // the exhaust stack
+  if (tanker) {
+    fill(poly([-10, -2.4, 3.6, -2.4, 4.4, -1.4, 4.4, 1.4, 3.6, 2.4, -10, 2.4, -10.8, 1.4, -10.8, -1.4]), '#6a7070', 1);
+    for (const bx of [-7.5, -3.5, .5]) line(bx, -2.4, bx, 2.4, .5, .9, '#545a5a');
+    line(-10, 0, 3.6, 0, .6, .9, '#8a9090');
+  } else {
+    fill(poly([-10.5, -3, 4.2, -3, 4.2, 3, -10.5, 3]), '#7c8282', 1);
+    stroke(poly([-10.5, -3, 4.2, -3, 4.2, 3, -10.5, 3]), .4, '#9aa0a0', .8);
+    for (const bx of [-8.2, -5, -1.8, 1.4]) line(bx, -3, bx, 3, .55, .9, '#9ea4a4');
+  }
+  pop();
 }
 function drawWin() {
   const f = S.win; if (!f) return;
@@ -1058,10 +1078,8 @@ function drawWin() {
   for (let i = 3; i >= 0; i--) {
     const [x, yy, hd] = roadAt(cx, y, uOf(i)), hit = t - WIN_HITS[i];
     if (hit < 0) {
-      for (let k = 0; k < 4; k++) fill(circ(x - Math.cos(hd) * (7 + k * 3), yy - Math.sin(hd) * (7 + k * 3), 1.2 + k * .6), '#7a8080', .25 * (1 - k / 4));   // warm exhaust
-      push(); ctx.translate(x, yy); ctx.rotate(hd);
-      fill(poly([-6, -2.4, 4, -2.4, 4, 2.4, -6, 2.4]), '#8e9494', 1); fill(poly([4, -2.2, 7, -2.2, 7, 2.2, 4, 2.2]), '#e8eeee', 1); fill(poly([-6, -2.4, -4.5, -2.4, -4.5, 2.4, -6, 2.4]), '#b0b6b6', 1);   // box, hot cab, warm axle
-      pop();
+      for (let k = 0; k < 4; k++) fill(circ(x - Math.cos(hd) * (12 + k * 3), yy - Math.sin(hd) * (12 + k * 3), 1.2 + k * .6), '#7a8080', .2 * (1 - k / 4));   // warm wash behind it
+      supplyTruck(x, yy, hd, i === 2);
     } else {
       fill(circ(x, yy, 9), '#1c1f20', .7);   // scorch
       for (let k = 0; k < 7; k++) { const a2 = hit - k * .18; if (a2 < 0) continue; fill(circ(x - 10 * a2 - k * 2, yy - 13 * a2 - k * 2.5, 3 + 4 * a2), '#8a9090', .35 * Math.max(0, 1 - a2 / 2.2)); }   // smoke

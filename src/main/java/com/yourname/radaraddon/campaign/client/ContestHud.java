@@ -75,7 +75,7 @@ import static com.yourname.radaraddon.campaign.client.ThreatIcons.seg;
  *    goes round the node and "+n" pops by the heap, while "SUPPORT BUDGET" counts up.
  * Side-mission-complete cut-in "支线任务完成 · 敌方支援受挫" (user 10-24: the enemy's support set back - a new design, not
  *    the failure's mirror; accented amber): our targeting pod's white-hot picture looking down on a road, the camera
- *    slowly orbiting; a four-truck supply convoy drives along it, the crosshair slews onto the lead truck and the track
+ *    slowly orbiting; a four-truck supply convoy (canvas-topped cargo trucks and a fuel tanker) drives along it, the crosshair slews onto the lead truck and the track
  *    box locks ("SUPPLY CONVOY / TRACKING → LASING", "TTI 3 2 1"); the bomb lands - a sensor white-out and a shock ring -
  *    then secondary blasts run down the convoy, each truck left a white-hot burning wreck trailing grey smoke, the picture
  *    jolting with each; "SPLASH", "DESTROYED", "ENEMY SUPPORT" counting down to -35%.
@@ -167,7 +167,7 @@ public final class ContestHud {
      * track box slewing in and locked, lasing, the time-to-impact count, each truck's hit (s); the lead truck's place on
      * the road (0..1), its speed (/s), the spacing.
      */
-    static final double WIN_LEN = 5, WIN_LOCK_IN = .2, WIN_LOCKED = .9, WIN_LASE = 1.2, WIN_TTI = 1.4, WIN_U0 = .5, WIN_SPEED = .012, WIN_GAP = .055;
+    static final double WIN_LEN = 5, WIN_LOCK_IN = .2, WIN_LOCKED = .9, WIN_LASE = 1.2, WIN_TTI = 1.4, WIN_U0 = .5, WIN_SPEED = .012, WIN_GAP = .066;
     static final double[] WIN_HITS = {2.3, 2.55, 2.8, 3.05};
     static final double[][] BUDGET_PUSH = {{-235, 16, -32, 6, 4, .25, 180}, {235, 20, 32, 8, 4, 1, 0}, {-25, 85, -2, 24, 3, 1.75, 90}};
     static final double[][] PIECE_AT = {{0, 0}, {-7.4, -5.4}, {-7.4, 5.4}, {-14.8, 0}};
@@ -1302,15 +1302,11 @@ public final class ContestHud {
             double[] tr = roadAt(cx, y, convoyU(i, t));
             double x = tr[0], yy = tr[1], hd = tr[2], hit = t - WIN_HITS[i];
             if (hit < 0) {
-                for (int k = 0; k < 4; k++) {   // warm exhaust
+                for (int k = 0; k < 4; k++) {   // warm wash behind it
                     double r = 1.2 + k * .6;
-                    c.fill(ThreatCanvas.circle(x - Math.cos(hd) * (7 + k * 3), yy - Math.sin(hd) * (7 + k * 3), r, r), 0x7A8080, (float) (.25 * (1 - k / 4.0)));
+                    c.fill(ThreatCanvas.circle(x - Math.cos(hd) * (12 + k * 3), yy - Math.sin(hd) * (12 + k * 3), r, r), 0x7A8080, (float) (.2 * (1 - k / 4.0)));
                 }
-                c.push(); c.translate(x, yy); c.rotate(Math.toDegrees(hd));
-                c.fill(rect(-6, -2.4, 10, 4.8), 0x8E9494, 1f);   // the box
-                c.fill(rect(4, -2.2, 3, 4.4), 0xE8EEEE, 1f);   // the hot cab
-                c.fill(rect(-6, -2.4, 1.5, 4.8), 0xB0B6B6, 1f);   // a warm axle
-                c.pop();
+                supplyTruck(c, x, yy, hd, i == 2);
             } else {
                 c.fill(ThreatCanvas.circle(x, yy, 9, 9), 0x1C1F20, .7f);   // scorch
                 for (int k = 0; k < 7; k++) {   // smoke
@@ -1373,6 +1369,30 @@ public final class ContestHud {
         }
         cutTitle(g, font, c, t, cx, bw, y, bh, top, h, al, open * (1 - close), "SIDE MISSION COMPLETE · ENEMY SUPPORT DISRUPTED", "支线任务完成 · 敌方支援受挫", AMB);
         return (int) Math.ceil(y + bh);
+    }
+
+    /**
+     * A supply truck from above in white-hot, nose +x (~20 long): warm tyres out at the sides, a cab with a white-hot hood
+     * and an exhaust stack, a gap, then either a canvas-covered cargo bed with its tarp hoops showing as bands, or (tanker)
+     * a cool rounded fuel tank with ring bands and a walkway along its top.
+     */
+    private static void supplyTruck(ThreatCanvas c, double x, double yy, double hd, boolean tanker) {
+        c.push(); c.translate(x, yy); c.rotate(Math.toDegrees(hd));
+        for (double ax : new double[]{7.2, -4.2, -7}) for (int sd = -1; sd <= 1; sd += 2) c.fill(rect(ax - 1.1, sd < 0 ? -3.9 : 3.1, 2.2, .8), 0xC4CACA, 1f);   // tyres
+        c.fill(new double[]{5.2, -2.7, 10, -2.7, 10.6, -1.8, 10.6, 1.8, 10, 2.7, 5.2, 2.7}, 0xA4AAAA, 1f);   // the cab
+        c.fill(new double[]{8.4, -2.4, 10.4, -1.6, 10.4, 1.6, 8.4, 2.4}, 0xF2F6F6, 1f);   // the hood
+        c.fill(rect(6.6, -2.4, 1, 4.8), 0x5E6464, 1f);   // the windscreen
+        c.fill(ThreatCanvas.circle(5.6, -2.2, .7, .7), 0xFFFFFF, 1f);   // the exhaust stack
+        if (tanker) {
+            c.fill(new double[]{-10, -2.4, 3.6, -2.4, 4.4, -1.4, 4.4, 1.4, 3.6, 2.4, -10, 2.4, -10.8, 1.4, -10.8, -1.4}, 0x6A7070, 1f);
+            for (double bx : new double[]{-7.5, -3.5, .5}) c.line(bx, -2.4, bx, 2.4, .5, 0x545A5A, .9f);
+            c.line(-10, 0, 3.6, 0, .6, 0x8A9090, .9f);
+        } else {
+            c.fill(rect(-10.5, -3, 14.7, 6), 0x7C8282, 1f);
+            c.stroke(rect(-10.5, -3, 14.7, 6), true, .4, 0x9AA0A0, .8f);
+            for (double bx : new double[]{-8.2, -5, -1.8, 1.4}) c.line(bx, -3, bx, 3, .55, 0x9EA4A4, .9f);
+        }
+        c.pop();
     }
 
     /** The lead truck is 0: where truck i is on the road at t - driving until hit, then where it burns. */
