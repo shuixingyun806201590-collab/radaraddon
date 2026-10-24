@@ -142,6 +142,7 @@ footer {
       <div style="display:flex;flex-direction:column;gap:8px">
         <div class="row"><label for="spd">进入速度</label><input id="spd" type="range" min="40" max="130" step="5" value="100"><output id="spdO">100 m/s</output></div>
         <div class="row"><label for="alt">离地高度</label><input id="alt" type="range" min="60" max="600" step="10" value="260"><output id="altO">260 m</output></div>
+        <div class="row"><label for="gap">对手距离</label><input id="gap" type="range" min="60" max="650" step="10" value="150"><output id="gapO">150 m</output></div>
         <label class="check"><input id="foeOn" type="checkbox" checked> 示意对手（简单追踪模型，不是游戏 AI）</label>
       </div>
     </section>
@@ -188,12 +189,13 @@ footer {
 "use strict";
 // ---- In-game figure model: a line-for-line port of AcePilot.pose / AceManeuver (keep in step; test_campaign_ace.py checks the constants).
 const LENGTH = [56, 64, 44, 60, 56];
-const COBRA_PITCH = 125, FIGURE_SPEED_MAX = 130;
+const COBRA_PITCH = 125, FIGURE_SPEED_MAX = 130, GUN_FROM = .2, CHASE_RANGE = 650, KULBIT_RANGE = 450;
+const cobraReach = (closing, speed) => .75 * (closing + .4 * speed) * LENGTH[0] / 20; // AcePilot.cobraReach
 const NAME = ["cobra", "kulbit", "defensive roll", "split-S", "immelmann"];
 const ZH = ["眼镜蛇", "库尔比特", "防导弹桶滚", "破 S", "殷麦曼"];
 const TRIG = [
-  "<b>触发：</b>对手在身后（机头夹角 &gt;110°）、650 格内且在接近。机头抬起 125°，速度降到 40%，对手冲过头；t&gt;55% 机头压下，进入机炮锥（cos&gt;0.9、500 格内）即开火。",
-  "<b>触发：</b>同眼镜蛇，但眼镜蛇在冷却（220 tick）时用。整圈后空翻，t&gt;75% 机头回正开火。",
+  "<b>触发：</b>对手在身后（机头夹角 &gt;110°）且在接近，并且近到眼镜蛇期间能冲过头（约 0.75×(接近率+0.4×航速)×2.8 s，航速 100、接近 18 时约 120 m）。机头抬起 125°，速度降到 40%，对手从前上方冲过头；t&gt;20% 起对手进入机炮锥（cos&gt;0.9、500 格内）即开火。",
+  "<b>触发：</b>被咬尾、450 格内，但太远不够眼镜蛇让对手冲过头，或眼镜蛇在冷却（220 tick）。整圈后空翻，t&gt;20% 起对手进入机炮锥即开火。",
   "<b>触发：</b>有带 target_ship 的导弹 2.5 秒内到达。一边滚转 360° 一边向远离导弹一侧偏航 60°，前 60% 每 4 tick 投两枚热焰弹。",
   "<b>触发：</b>被从上方咬尾（对手高 25 格以上）且离地高度够一个半筋斗，或对手在身后下方较远。半滚倒扣后向下半筋斗，掉头并加速 20%。",
   "<b>触发：</b>迎头对冲交错后 300 格内，或对手在身后较远 / 冲过头后在远离。向上半筋斗，顶点半滚改平，掉头。"
@@ -261,7 +263,8 @@ function turnToward(dir, want, maxRad) {
 }
 
 // ---- Offline run of one figure: 3 s of level flight, the figure tick by tick as AcePilot.fly does it, then 5 s handed back.
-function simulate(type, S, agl, withFoe) {
+// gap: the chaser's distance when the figure starts (cobra / kulbit / split-S chasers; the head-on pass and the missile are fixed).
+function simulate(type, S, agl, withFoe, gap = 150) {
   const dt = 1 / 20, PRE = 60, POST = 100;
   const ace = [], foe = [], events = [], shots = [], flares = [];
   let pos = new V(0, agl, -S * PRE * dt), vel = new V(0, 0, S), rot = new Q();
@@ -269,20 +272,41 @@ function simulate(type, S, agl, withFoe) {
   // the opponent for this figure
   let fp = null, fv = null, fRate = 0, missile = false, decoy = null;
   if (withFoe) {
-    if (type === 0 || type === 1) { fp = pos.clone().add(new V(6, 10, -230)); fv = new V(0, 0, S + 18); fRate = 30; }
-    else if (type === 3) { fp = pos.clone().add(new V(0, 90, -260)); fv = new V(0, -4, S + 15); fRate = 30; }
-    else if (type === 4) { fp = new V(10, agl + 4, 2 * S); fv = new V(0, 0, -S); fRate = 28; }
+    if (type === 0 || type === 1) { fp = pos.clone().add(new V(6, 10, -(gap + 18 * PRE * dt))); fv = new V(0, 0, S + 18); fRate = 30; }
+    else if (type === 3) { fp = pos.clone().add(new V(0, 90, -(Math.sqrt(Math.max(0, gap * gap - 8100)) + 15 * PRE * dt))); fv = new V(0, 0, S + 15); fRate = 30; }
+    else if (type === 4) { fp = new V(45, agl + 15, 2 * S); fv = new V(0, 0, -S); fRate = 28; }
     else { const ms = 260; fp = pos.clone().add(new V(-60, -25, -(ms - S) * 5.4)); fv = new V(0, 0, ms); fRate = 55; missile = true; }
   }
+  let minSep = Infinity, minSepT = 0, extendUntil = -1, extendDir = null;
   const stepFoe = () => {
     if (!fp) return;
     const tgt = decoy ? decoy.p : pos;
-    const want = tgt.clone().sub(fp);
-    const d = want.length();
+    const d = tgt.distanceTo(fp);
     if (missile && d < 6) { events.push({ t: tick * dt, msg: decoy ? "导弹扑向热焰弹" : "导弹命中（示意）" }); fp = null; return; }
-    const sp = fv.length();
-    // pure pursuit, turn-rate limited; the head-on foe holds course until the pass
-    if (!(type === 4 && fp.z > pos.z)) fv = turnToward(fv.clone().normalize(), want.normalize(), fRate * Math.PI / 180 * dt).multiplyScalar(sp);
+    if (!missile && d < minSep) { minSep = d; minSepT = tick * dt; }
+    const sp = fv.length(), dir = fv.clone().normalize();
+    let want, rate = fRate;
+    if (missile) want = tgt.clone().sub(fp).normalize();
+    else {
+      // A pilot does not fly through the other aircraft: chase a point 35 m above and 25 m beside it, and when the closest approach in
+      // the next second comes inside 30 m, break away at a harder turn rate and extend for 1.5 s before coming back round. So a chaser
+      // that cannot slow down overshoots past the cobra, above and to one side, instead of through it.
+      const side = new V(dir.z, 0, -dir.x).normalize();
+      want = tgt.clone().add(new V(0, 35, 0)).add(side.multiplyScalar(25)).sub(fp).normalize();
+      const rel = pos.clone().sub(fp), relv = vel.clone().sub(fv);
+      const tca = relv.lengthSq() < 1e-6 ? 0 : Math.max(0, Math.min(1, -rel.dot(relv) / relv.lengthSq()));
+      const miss = rel.clone().add(relv.clone().multiplyScalar(tca));
+      if (tick < extendUntil) { want = extendDir; rate = fRate * 1.6; }
+      else if (miss.length() < 30) {
+        const away = miss.lengthSq() < 1 ? new V(0, -1, 0) : miss.clone().normalize().multiplyScalar(-1);
+        extendDir = dir.clone().add(away.multiplyScalar(.6)).normalize(); // keeps going forward: it cannot stop, so it ends up in front
+        extendUntil = tick + 30;
+        want = extendDir; rate = fRate * 1.6;
+        events.push({ t: tick * dt, msg: "对手冲过头，避让拉开 1.5 s（示意）" });
+      }
+    }
+    // turn-rate limited; the head-on foe holds course until the pass
+    if (!(type === 4 && fp.z > pos.z)) fv = turnToward(dir, want, rate * Math.PI / 180 * dt).multiplyScalar(sp);
     fp.add(fv.clone().multiplyScalar(dt));
     foe.push({ t: tick * dt, p: fp.clone(), v: fv.clone(), q: alongVel(fv) });
   };
@@ -294,6 +318,12 @@ function simulate(type, S, agl, withFoe) {
   const fwd = new V(vel.x, 0, vel.z).normalize();
   const m = { type, start: tick, pos: pos.clone(), fwd, level: qa(AY, Math.atan2(fwd.x, fwd.z)),
     speed: Math.max(25, Math.min(FIGURE_SPEED_MAX, vel.length())), breakYaw: -1.05, vel: fwd.clone().multiplyScalar(S), rot: qa(AY, Math.atan2(fwd.x, fwd.z)) };
+  if (fp && (type === 0 || type === 1)) {
+    // what AcePilot would pick for this chaser right now (split-S aside)
+    const rel = fp.clone().sub(pos), d = rel.length(), closing = -fv.clone().sub(vel).dot(rel.clone().normalize());
+    const pick = d < cobraReach(closing, vel.length()) ? "眼镜蛇" : d < KULBIT_RANGE ? "库尔比特" : "不做机动";
+    events.push({ t: tick * dt, msg: "游戏在此距离（" + Math.round(d) + " m，接近 " + Math.round(closing) + " m/s）会选：" + pick });
+  }
   events.push({ t: tick * dt, msg: "start " + NAME[type] + " " + Math.round(m.speed) + " m/s" });
   rec(NAME[type], 0, false);
   for (let k = 1; k <= LENGTH[type]; k++) {
@@ -310,8 +340,8 @@ function simulate(type, S, agl, withFoe) {
     m.pos = next; pos = next.clone(); vel = m.vel.clone(); rot = m.rot.clone();
     stepFoe();
     rec(NAME[type], t, false);
-    // guns as the nose comes back down (AcePilot.fly)
-    if ((type === 0 && t > .55 || type === 1 && t > .75) && tick % 2 === 0 && fp) {
+    // cobra / kulbit guns (AcePilot.fly)
+    if ((type === 0 || type === 1) && t > GUN_FROM && tick % 2 === 0 && fp) {
       const nose = AZ.clone().applyQuaternion(rot), rel = fp.clone().sub(pos), d = rel.length();
       if (d < 500 && d > 5 && nose.dot(rel.normalize()) > .9) shots.push({ t: tick * dt, a: pos.clone(), b: pos.clone().add(nose.multiplyScalar(Math.min(d, 400))) });
     }
@@ -336,6 +366,8 @@ function simulate(type, S, agl, withFoe) {
     stepFoe();
     rec("taov", -1, false);
   }
+  if (isFinite(minSep)) events.push({ t: minSepT, msg: "两机最近距离 " + Math.round(minSep) + " m" });
+  events.sort((a, b) => a.t - b.t);
   // flares drift and fall
   for (const fl of flares) {
     fl.path = [];
@@ -687,14 +719,15 @@ function buildFigs() {
   });
 }
 function runSim() {
-  const S = +$("spd").value, A = +$("alt").value;
-  $("spdO").textContent = S + " m/s"; $("altO").textContent = A + " m";
+  const S = +$("spd").value, A = +$("alt").value, G = +$("gap").value;
+  $("spdO").textContent = S + " m/s"; $("altO").textContent = A + " m"; $("gapO").textContent = G + " m";
+  $("gap").disabled = fig === 2 || fig === 4;
   $("trig").innerHTML = TRIG[fig];
-  const tr = simulate(fig, S, A, $("foeOn").checked);
+  const tr = simulate(fig, S, A, $("foeOn").checked, G);
   load(tr, "模拟 · " + tr.label);
   playing = true; syncPlay();
 }
-["spd", "alt"].forEach(id => $(id).addEventListener("input", runSim));
+["spd", "alt", "gap"].forEach(id => $(id).addEventListener("input", runSim));
 $("foeOn").addEventListener("change", runSim);
 
 // ---- Log panel

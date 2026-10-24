@@ -46,9 +46,11 @@ public final class AcePilot {
 	/** Figures: global gap, per-figure cooldown (ticks). */
 	static final long GAP = 60, COOLDOWN = 220, ROLL_COOLDOWN = 120, STALE = 40;
 	/** Chased: target behind within CHASE_RANGE and closing. Head-on: guns inside HEADON_RANGE, immelmann once past. */
-	static final double CHASE_RANGE = 650, HEADON_RANGE = 700, GUN_CONE = .9, MISSILE_TTI = 2.5, MIN_AGL = 45, NATIVE_FOE_RANGE = 1500;
+	static final double CHASE_RANGE = 650, KULBIT_RANGE = 450, HEADON_RANGE = 700, GUN_CONE = .9, MISSILE_TTI = 2.5, MIN_AGL = 45, NATIVE_FOE_RANGE = 1500;
 	/** Cobra nose-up (degrees); figure speeds clamp (m/s). User 10-25: "机动也不大胆". */
 	static final double COBRA_PITCH = 125, FIGURE_SPEED_MAX = 130;
+	/** Cobra / kulbit guns from this far into the figure. */
+	static final double GUN_FROM = .2;
 	/**
 	 * Afterburner (user 10-25 "给他更高的速度和加速度"): between figures the hull gets BOOST_ACC m/s^2 more along its nose while slower
 	 * than BOOST_TOP m/s, on top of whatever TAOV asks for, only while the foe is ahead (BOOST_CONE) beyond BOOST_MIN: full time it
@@ -197,11 +199,12 @@ public final class AcePilot {
 		double ahead = nose.dot(dir);
 		Vec3 fv = foeVel(foe, fp);
 		double closing = fv == null ? 0 : -fv.subtract(vel).dot(dir);
-		// Chased from behind (and closing): cobra, or kulbit when the cobra is resting; from above with height to spare: split-S.
+		// Chased from behind (and closing): cobra when the chaser is close enough to overshoot during it, else a kulbit; from above
+		// with height to spare: split-S.
 		if (ahead < -.35 && dist < CHASE_RANGE && closing > 0) {
 			if (rel.y > 25 && agl > splitDepth(vel.length()) + 40 && ready(sid, AceManeuver.SPLIT_S, now)) start(l, sid, ship, AceManeuver.SPLIT_S, pos, vel, 0, now);
-			else if (ready(sid, AceManeuver.COBRA, now)) start(l, sid, ship, AceManeuver.COBRA, pos, vel, 0, now);
-			else if (ready(sid, AceManeuver.KULBIT, now)) start(l, sid, ship, AceManeuver.KULBIT, pos, vel, 0, now);
+			else if (dist < cobraReach(closing, vel.length()) && ready(sid, AceManeuver.COBRA, now)) start(l, sid, ship, AceManeuver.COBRA, pos, vel, 0, now);
+			else if (dist < KULBIT_RANGE && ready(sid, AceManeuver.KULBIT, now)) start(l, sid, ship, AceManeuver.KULBIT, pos, vel, 0, now);
 			return null;
 		}
 		// The foe well behind, out of chase range or opening after a pass: turn on it over the top or under the bottom instead of a slow
@@ -283,8 +286,10 @@ public final class AcePilot {
 		}
 		if (now % 2 == 0) vapour(l, ship, m);
 		if (m.type == AceManeuver.ROLL && t < .6 && (now - m.start) % 4 == 0) flares(l, sid, m);
-		// Nose coming down at the end of a cobra / kulbit: the chaser who overshot is in front of the guns.
-		if ((m.type == AceManeuver.COBRA && t > .55 || m.type == AceManeuver.KULBIT && t > .75) && now % 2 == 0) {
+		// Cobra / kulbit: the chaser who overshoots passes above and ahead while the nose is high, so the guns are live from GUN_FROM
+		// of the figure on (tools/ai/ace_viewer.html, 10-25: with fire only while the nose came down, the overshooter sat 41-120 degrees
+		// above the nose and was never in the cone).
+		if ((m.type == AceManeuver.COBRA || m.type == AceManeuver.KULBIT) && t > GUN_FROM && now % 2 == 0) {
 			Vector3d n = m.rot.transform(new Vector3d(0, 0, 1));
 			guns(l, sid, ship, m.pos, new Vec3(n.x, n.y, n.z), foe);
 		}
@@ -335,6 +340,15 @@ public final class AcePilot {
 		}
 		m.rot = q;
 		m.vel = v;
+	}
+
+	/**
+	 * Farthest chaser (blocks) a cobra makes overshoot: it closes at its own closing speed plus the ~40% of our speed the cobra
+	 * sheds, over the figure, with a quarter kept as margin so it ends in front of the guns. tools/ai/ace_viewer.html, 10-25: at
+	 * 18 m/s closing the chaser came out ahead only inside ~100-190 m (80-130 m/s); from farther the cobra just bled speed.
+	 */
+	static double cobraReach(double closing, double speed) {
+		return .75 * (closing + .4 * speed) * AceManeuver.LENGTH[AceManeuver.COBRA] / 20.0;
 	}
 
 	/** Loop depth of a split-S at this speed (blocks): twice the loop radius. */

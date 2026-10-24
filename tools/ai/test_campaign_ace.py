@@ -86,10 +86,17 @@ same = [
 ]
 check("const LENGTH = [" + lengths.replace(",", ", ") + "];" in viewer
       and "COBRA_PITCH = " + re.search(r"COBRA_PITCH = (\d+)", ace).group(1) + "," in viewer
-      and "FIGURE_SPEED_MAX = " + re.search(r"FIGURE_SPEED_MAX = (\d+)", ace).group(1) + ";" in viewer
+      and "FIGURE_SPEED_MAX = " + re.search(r"FIGURE_SPEED_MAX = (\d+)", ace).group(1) + ", GUN_FROM = " + re.search(r"GUN_FROM = ([.\d]+)", ace).group(1) + ", CHASE_RANGE = " + re.search(r"CHASE_RANGE = (\d+)", ace).group(1) + "," in viewer
+      and "(m.type == AceManeuver.COBRA || m.type == AceManeuver.KULBIT) && t > GUN_FROM" in ace and "(type === 0 || type === 1) && t > GUN_FROM" in viewer
       and all(f in ace for f in same) and all(f.replace("side.scale", "side.multiplyScalar") in viewer for f in same)
       and 'o.k === "fly"' in viewer and 'o.k === "ev"' in viewer and "o.w" in viewer and "o.ft" in viewer,
       "3D viewer: figure model in step with AcePilot.pose / AceManeuver.LENGTH; reads the NDJSON trace")
+check("else if (dist < cobraReach(closing, vel.length()) && ready(sid, AceManeuver.COBRA, now))" in ace
+      and "return .75 * (closing + .4 * speed) * AceManeuver.LENGTH[AceManeuver.COBRA] / 20.0;" in ace
+      and "else if (dist < KULBIT_RANGE && ready(sid, AceManeuver.KULBIT, now))" in ace
+      and "const cobraReach = (closing, speed) => .75 * (closing + .4 * speed) * LENGTH[0] / 20;" in viewer
+      and "KULBIT_RANGE = " + re.search(r"KULBIT_RANGE = (\d+)", ace).group(1) + ";" in viewer,
+      "cobra only when the chaser is close enough to overshoot during it (else kulbit inside 450); viewer shows the same pick")
 # moving parts: every contraption row sits on a compact_flap controller of the TAOV blueprint
 sys.path.insert(0, str(ROOT / "tools/ai"))
 import jar_ai_blueprint as jb  # noqa: E402
