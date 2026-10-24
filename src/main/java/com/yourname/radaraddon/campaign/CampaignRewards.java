@@ -11,10 +11,10 @@ public final class CampaignRewards {
     private CampaignRewards(){}
     /** Settles the kill once; every online contributor gets a kill notice (largest damage share = the kill, the rest assists). */
     public static void destroyed(ServerLevel l,CampaignSavedData d,CampaignUnit u){
-        if(u.settled)return;u.settled=true;u.destroyed=true;u.hp=0;u.radiating=false;u.pending=new CompoundTag();
+        if(u.settled)return;u.settled=true;u.destroyed=true;u.hp=0;u.radiating=false;u.pending=new CompoundTag();if(u.ace)CampaignAce.downed(l,u);
         for(var known:d.intel.entrySet()){CompoundTag c=known.getValue().get(u.contact);if(c!=null&&(d.clock-c.getLong("seen")<=60||u.damage.containsKey(known.getKey()))){c.putBoolean("destroyed",true);c.putLong("seen",d.clock);}}
         double total=u.damage.values().stream().mapToDouble(Double::doubleValue).sum();if(total<=0){d.setDirty();return;}
-        String key=u.kind.rewardKey();int money=(int)d.config.get(key+"_cheques"),rp=(int)d.config.get(key+"_rp"),remainingMoney=money,remainingRp=rp;
+        String key=u.kind.rewardKey();int bounty=u.ace?CampaignAce.REWARD_MULT:1;int money=(int)d.config.get(key+"_cheques")*bounty,rp=(int)d.config.get(key+"_rp")*bounty,remainingMoney=money,remainingRp=rp;
         List<Map.Entry<UUID,Double>> shares=new ArrayList<>(u.damage.entrySet());shares.sort(Map.Entry.comparingByKey());
         int top=0;for(int i=1;i<shares.size();i++)if(shares.get(i).getValue()>shares.get(top).getValue())top=i;
         boolean notify=l!=null&&KillFeed.claim(l,u.shipId); // one notice per hull: TAOV's destruction hook may report the same kill

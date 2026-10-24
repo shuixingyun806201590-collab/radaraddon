@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""Stronghold ace (user 10-25): spawn rule, hooks, figures. The figure check models CampaignAce.pose in Python with JOML's
+quaternion conventions (rotationY world yaw; rotateX/rotateZ right-multiplied = local axes) and asserts each figure's shape."""
+import math
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+C = ROOT / "src/main/java/com/yourname/radaraddon/campaign"
+ace = (C / "CampaignAce.java").read_text(encoding="utf-8")
+man = (C / "AceManeuver.java").read_text(encoding="utf-8")
+PASS = FAIL = 0
+
+
+def check(ok, msg):
+    global PASS, FAIL
+    if ok:
+        PASS += 1
+    else:
+        FAIL += 1
+        print("FAIL", msg)
+
+
+def rd(n):
+    return (C / n).read_text(encoding="utf-8")
+
+
+check("if (in.isEmpty() || s.wave < CampaignSiege.WAVES || s.aceWave == s.wave) return;" in ace and "s.aceWave = s.wave;" in ace,
+      "one ace per stronghold, at the final wave")
+check("u.hp = CampaignKind.FIGHTER.hp * HP_MULT;" in ace and "HP_MULT = 2, REWARD_MULT = 3" in ace
+      and "int bounty=u.ace?CampaignAce.REWARD_MULT:1;" in rd("CampaignRewards.java"), "twice the hit points, three times the bounty")
+check('if(ace)t.putBoolean("ace",true);' in rd("CampaignUnit.java") and 'u.ace=t.getBoolean("ace");' in rd("CampaignUnit.java")
+      and 't.putInt("aceWave",aceWave);' in rd("CampaignSite.java") and 's.aceWave=t.getInt("aceWave");' in rd("CampaignSite.java"),
+      "ace flag and ace wave saved (additive keys; old saves read false / 0)")
+check("CampaignAce.site(l,d,s,in);" in rd("CampaignFront.java") and "if(u.ace)CampaignAce.tick(l,d,u,ship);" in rd("CampaignBodies.java")
+      and "CampaignAce.clear();" in rd("CampaignRuntime.java") and "else if(u.ace)VsPhysics.setStatic(ship,false);" in rd("CampaignWreck.java"),
+      "hooked into the siege, the live-unit tick, level unload and the shot-down fall")
+check("VsPhysics.setStatic(ship, true);" in ace and "VsPhysics.setStatic(ship, false);" in ace and "if (SEEN.add(sid) && !ACTIVE.containsKey(u.id)) VsPhysics.setStatic(ship, false);" in ace,
+      "figures hold the hull static and always give it back (also after a restart mid-figure)")
+check("next.y < l.getHeight(Heightmap.Types.MOTION_BLOCKING, col.getX(), col.getZ()) + 12" in ace and "agl < MIN_AGL" in ace
+      and "agl > splitDepth(vel.length()) + 40" in ace, "never flies a figure into the ground; split-S only with the loop depth to spare")
+check("DecoyCloudIndex.spawn(l, at, v, com.yourname.radaraddon.guidance.aam.CountermeasureCloud.TYPE_FLARE, sid);" in ace
+      and "dist / closing < MISSILE_TTI" in ace, "defensive roll with flares when a missile arrives within 2.5 s")
+check("->" not in ace.replace("case AceManeuver.COBRA ->", "").replace("case AceManeuver.KULBIT ->", "").replace("case AceManeuver.ROLL ->", "")
+      .replace("case AceManeuver.SPLIT_S ->", "").replace("default ->", "") and "::" not in ace, "no lambdas in the tick path")
+
+# ---- figure geometry (model of CampaignAce.pose) ----
+def qmul(a, b):
+    ax, ay, az, aw = a; bx, by, bz, bw = b
+    return (aw*bx+ax*bw+ay*bz-az*by, aw*by-ax*bz+ay*bw+az*bx, aw*bz+ax*by-ay*bx+az*bw, aw*bw-ax*bx-ay*by-az*bz)
+
+
+def rot(axis, a):
+    s, c = math.sin(a / 2), math.cos(a / 2)
+    return {'x': (s, 0, 0, c), 'y': (0, s, 0, c), 'z': (0, 0, s, c)}[axis]
+
+
+def tr(q, v):
+    r = qmul(qmul(q, (v[0], v[1], v[2], 0)), (-q[0], -q[1], -q[2], q[3]))
+    return r[:3]
+
+
+def sm(x):
+    x = max(0, min(1, x)); return x * x * (3 - 2 * x)
+
+
+lengths = [int(x) for x in re.search(r"LENGTH = \{([^}]*)\}", man).group(1).split(",")]
+fwd = (0.6, 0, 0.8)
+lvl = rot('y', math.atan2(fwd[0], fwd[2]))
+
+
+def pose(kind, t, s=50):
+    q = lvl
+    if kind == 0:
+        th = math.radians(110) * sm(t / .35) if t < .35 else (math.radians(110) if t < .55 else math.radians(110) * (1 - sm((t - .55) / .45)))
+        q = qmul(q, rot('x', -th)); sp = s * (1 - .6 * sm(t / .55)) if t < .55 else s * (.4 + .35 * sm((t - .55) / .45))
+        return q, (fwd[0] * sp, 2 if t < .55 else 0, fwd[2] * sp)
+    if kind == 1:
+        q = qmul(q, rot('x', -2 * math.pi * sm(t))); f = s * (1 - .65 * math.sin(math.pi * t))
+        return q, (fwd[0] * f, 3 * math.sin(math.pi * t), fwd[2] * f)
+    if kind == 3:
+        phi = math.pi * sm(min(1, t / .25)); th = 0 if t < .25 else math.pi * sm((t - .25) / .75)
+        q = qmul(qmul(q, rot('z', phi)), rot('x', -th)); sp = s * (1 + .2 * sm(t))
+        return q, (fwd[0] * sp * math.cos(th), -sp * math.sin(th), fwd[2] * sp * math.cos(th))
+    th = math.pi * sm(min(1, t / .7)); phi = 0 if t < .7 else math.pi * sm((t - .7) / .3)
+    q = qmul(qmul(q, rot('x', -th)), rot('z', phi)); sp = s * (1 - .2 * sm(t))
+    return q, (fwd[0] * sp * math.cos(th), sp * math.sin(th), fwd[2] * sp * math.cos(th))
+
+
+def run(kind):
+    pos = [0, 0, 0]; peak = 0
+    for k in range(lengths[kind] + 1):
+        q, v = pose(kind, k / lengths[kind])
+        n = tr(q, (0, 0, 1)); peak = max(peak, math.degrees(math.asin(max(-1, min(1, n[1])))) if n[0] * fwd[0] + n[2] * fwd[2] >= 0 else 180 - math.degrees(math.asin(max(-1, min(1, n[1])))))
+        pos = [pos[i] + v[i] / 20 for i in range(3)]
+    q, v = pose(kind, 1)
+    return pos, tr(q, (0, 0, 1)), tr(q, (0, 1, 0)), v, peak
+
+
+def near(a, b, e=.02):
+    return all(abs(x - y) < e for x, y in zip(a, b))
+
+
+pos, nose, up, v, peak = run(0)
+check(105 < peak < 115 and near(nose, fwd) and near(up, (0, 1, 0)) and v[0] * fwd[0] + v[2] * fwd[2] > 0, "cobra: nose up to ~110 deg, flight path kept, ends level on the same heading")
+pos, nose, up, v, peak = run(1)
+check(near(nose, fwd) and near(up, (0, 1, 0)) and peak > 170, "kulbit: a full back flip, ends level on the same heading")
+pos, nose, up, v, _ = run(3)
+check(near(nose, (-fwd[0], 0, -fwd[2])) and near(up, (0, 1, 0)) and pos[1] < -50, "split-S: rolls inverted, pulls down, ends upright on the reverse heading and lower")
+pos, nose, up, v, _ = run(4)
+check(near(nose, (-fwd[0], 0, -fwd[2])) and near(up, (0, 1, 0)) and pos[1] > 40, "immelmann: half loop up, rolls out upright on the reverse heading and higher")
+
+print(f"{'PASS' if FAIL == 0 else 'FAIL'} campaign_ace {PASS} passed, {FAIL} failed")
+sys.exit(1 if FAIL else 0)

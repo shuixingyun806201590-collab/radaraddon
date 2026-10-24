@@ -192,6 +192,7 @@ public final class CampaignFront {
         if(!transports(l,d,s,in))return;
         slots(l,d,s,in);
         formation(l,d,s,in);
+        CampaignAce.site(l,d,s,in); // final wave: the named ace, outside the slots
         if(s.transport==null&&d.clock%100==0)sweepDisplays(l,s);
         d.setDirty();
     }
