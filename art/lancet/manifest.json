@@ -1,0 +1,31 @@
+{
+  "lancet_set": {
+    "name": "lancet_set",
+    "triangles": 1500,
+    "meshes": 21,
+    "groups": 5,
+    "animations": [
+      "launch",
+      "propeller_idle"
+    ],
+    "finite": true
+  },
+  "lancet_aircraft": {
+    "name": "lancet_aircraft",
+    "triangles": 900,
+    "meshes": 9,
+    "groups": 3,
+    "animations": [
+      "propeller_idle"
+    ],
+    "finite": true
+  },
+  "lancet_launcher": {
+    "name": "lancet_launcher",
+    "triangles": 600,
+    "meshes": 12,
+    "groups": 3,
+    "animations": [],
+    "finite": true
+  }
+}

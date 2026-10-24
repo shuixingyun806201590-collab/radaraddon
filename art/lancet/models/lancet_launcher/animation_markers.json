@@ -1,0 +1,10 @@
+{
+  "scope": "presentation only",
+  "launch": {
+    "start_slide": 0.75,
+    "release": 1.3,
+    "end": 4.0
+  },
+  "forward": "-Z",
+  "units": "game-art units, not construction dimensions"
+}

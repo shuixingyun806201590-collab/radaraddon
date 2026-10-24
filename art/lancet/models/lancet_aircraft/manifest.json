@@ -1,0 +1,10 @@
+{
+  "name": "lancet_aircraft",
+  "triangles": 900,
+  "meshes": 9,
+  "groups": 3,
+  "animations": [
+    "propeller_idle"
+  ],
+  "finite": true
+}

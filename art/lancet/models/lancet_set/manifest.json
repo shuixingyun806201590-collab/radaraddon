@@ -1,0 +1,11 @@
+{
+  "name": "lancet_set",
+  "triangles": 1500,
+  "meshes": 21,
+  "groups": 5,
+  "animations": [
+    "launch",
+    "propeller_idle"
+  ],
+  "finite": true
+}

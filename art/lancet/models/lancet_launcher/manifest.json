@@ -1,0 +1,8 @@
+{
+  "name": "lancet_launcher",
+  "triangles": 600,
+  "meshes": 12,
+  "groups": 3,
+  "animations": [],
+  "finite": true
+}
