@@ -2138,27 +2138,27 @@ function drawBanner() {
 function drawWave() {
   const shown = S.active ? seg(sim - S.openAt, .1, .3) : 1 - seg(sim - S.closedAt, 0, .3);
   if (shown <= 0) return;
-  const compact = ease(seg(sim - S.lastChange, 8, 8.6)), sc = lerp(1, .85, compact);
-  const al = lerp(1, .7, compact) * shown * flicker(sim - S.openAt, .1, .3);
+  const compact = ease(seg(sim - S.lastChange, 8, 8.6)), sc = 1;   // no shrink when it settles (it took the pixel font off the pixel grid): only dims
+  const al = lerp(1, .85, compact) * shown * flicker(sim - S.openAt, .1, .3);
   const bt0 = sim - S.levelAt, shake = S.level > 1 && bt0 < .45 ? (Math.random() - .5) * 5 * (1 - bt0 / .45) : 0;
   const cx = GW / 2 + shake, y = 6;
   push(); ctx.translate(cx, y); ctx.scale(sc, sc); ctx.translate(-cx, -y);
-  const gr = ctx.createLinearGradient(cx - 80, 0, cx + 80, 0);
-  gr.addColorStop(0, 'rgba(6,10,14,0)'); gr.addColorStop(.5, 'rgba(6,10,14,.42)'); gr.addColorStop(1, 'rgba(6,10,14,0)');
-  ctx.globalAlpha = al; ctx.fillStyle = gr; ctx.fillRect(cx - 80, y - 4, 160, 36);
+  ctx.globalAlpha = al * .5; ctx.fillStyle = '#060A0E'; ctx.fillRect(cx - 64, y - 3, 128, 36);   // a plain plate with corner ticks
+  ctx.globalAlpha = al * .35; ctx.fillStyle = W2; ctx.fillRect(cx - 64, y - 3, 128, .6);
+  K.alpha = al; brackets(cx, y + 15, 64, .7, W2, 18); K.alpha = 1;
   // time: rolling digits on reset / extension; amber just after an extension; red in the last 30 s (colon blinks)
   const remain = Math.max(0, S.waveEnd - sim), late = remain < 30, et = sim - S.extendAt;
   let str = clock(remain); if (late && Math.floor(sim * 2) % 2) str = str.replace(':', ' ');
-  const col = et < 1.2 ? AMB : late ? HOS : levelCol(S.level), size = 13, tw = width('00:00', size, 700, true), x0 = cx - tw / 2;
+  const col = et < 1.2 ? AMB : late ? HOS : levelCol(S.level), size = 16, tw = width('00:00', size, 700, true), x0 = cx - tw / 2;
   const rp = seg(sim - S.rollAt, 0, .32), from = S.rollFrom;
-  ctx.save(); ctx.beginPath(); ctx.rect(x0 - 4, y - 1, tw + 8, 16); ctx.clip();
+  ctx.save(); ctx.beginPath(); ctx.rect(x0 - 4, y - 1, tw + 8, 18); ctx.clip();
   let x = x0;
   for (let i = 0; i < str.length; i++) {
     const ch = str[i], cw = width(ch, size, 700, true);
     if (rp < 1 && from[i] !== undefined && from[i] !== ch) {
       const e = outCubic(rp);
-      text(from[i], x, y - 14 * e, size, 700, col, al * (1 - e), 'left', true);
-      text(ch, x, y + 14 * (1 - e), size, 700, col, al * e, 'left', true);
+      text(from[i], x, y - 17 * e, size, 700, col, al * (1 - e), 'left', true);
+      text(ch, x, y + 17 * (1 - e), size, 700, col, al * e, 'left', true);
     } else text(ch, x, y, size, 700, col, al, 'left', true);
     x += cw;
   }
@@ -2170,14 +2170,14 @@ function drawWave() {
     K.alpha = ea; brackets(ex + 17, y + 7.5, 20, 1, AMB, 6.5); K.alpha = 1;
   }
   // 局势烈度: five stars; the new one slams in red and flickers
-  const by = y + 22, R5 = 4.6, gap = 11, total = 4 * gap, bx = cx - total / 2;
+  const by = y + 25, R5 = 4.6, gap = 11, total = 4 * gap, bx = cx - total / 2;
   text('局势烈度', bx - R5 - 6, by - 3.8, 6.5, 700, W2, al, 'right');
   text(`${Math.max(1, S.level)}/5`, bx + total + R5 + 6, by - 3.4, 6.5, 700, levelCol(S.level), al, 'left', true);
   const bt = sim - S.levelAt;
   for (let i = 0; i < 5; i++) {
     const sx = bx + i * gap, fresh = i === S.level - 1 && S.level > 1 && bt < .75;
     K.alpha = al;
-    if (i >= S.level) { const st = star(sx, by, R5); fill(st, W2, .06); stroke(st, .45, W2, .55); continue; }
+    if (i >= S.level) { const st = star(sx, by, R5); fill(st, '#060A0E', .35); stroke(st, .5, W2, .9); continue; }
     if (fresh) {
       const k = 1 + .9 * (1 - outCubic(seg(bt, 0, .15))), st = star(sx, by, R5 * k);
       if (bt < .15 || Math.floor((bt - .15) / .08) % 2 === 0) { fill(st, HOS, 1); stroke(st, .5, HOS, 1); } else { fill(st, W2, .06); stroke(st, .45, W2, .55); }
