@@ -56,10 +56,12 @@ import static com.yourname.radaraddon.campaign.client.ThreatIcons.seg;
  *    wisps streaming past, rotor shadow flicking: the rocket rack is bracketed, unclips and slides off down and back, a
  *    Hellfire quad slides in along the same line, lifts onto the pylon and snaps home (white flash, jolt), its seekers
  *    arm one by one. A hard glitch cut, then beat 2 under a bomber's wing: the iron-bomb rack out, a big AGM in, armed.
- * Final-wave cut-in "敌方获得反辐射导弹与战术核支援" (user 10-24: the enemy now has anti-radiation missiles and tactical
- *    nuclear support): night, two beats. Our SAM radar on a rise, dish turning, emission rings pulsing ("SAM RDR /
- *    EMITTING"); an ARM dives in homing on it along a red track line and hits - flash, fireball, debris, the rings stop
- *    ("EMITTER LOST"). A hard cut to the skyline, "TAC-NUC SUPPORT / T-3 T-2 T-1", then a detonation on it: a white-out, a
+ * Final-wave cut-in "敌方已获得战术武器支援" (user 10-24: the enemy now has anti-radiation missiles and tactical nuclear
+ *    support; then a report stack approved with a red tick between the two): night, three beats. Our SAM radar on a rise,
+ *    dish turning, emission rings pulsing ("SAM RDR / EMITTING"); an ARM dives in homing on it along a red track line and
+ *    hits - flash, fireball, debris, the rings stop ("EMITTER LOST"). A hard cut to a desk under a lamp: a stack of
+ *    reports, the top one's approval box ticked in red by a pen that comes in and lifts away ("RELEASE REQUEST / PENDING →
+ *    APPROVED"). A hard cut to the skyline, "TAC-NUC SUPPORT / T-3 T-2 T-1", then a detonation on it: a white-out, a
  *    fireball climbing into a mushroom cloud with a condensation ring and a base surge, the sky lit orange; the dust shock
  *    wall rolls in at the lens and hits with the heaviest shake of the set.
  * Animation only for now: the contest server logic feeds it through the static calls below; /contesthud demo plays a script.
@@ -114,10 +116,16 @@ public final class ContestHud {
             "M-28 -2.2 L-22 -2.2 L-27 -7 L-29.5 -7 Z", "M-28 2.2 L-22 2.2 L-27 7 L-29.5 7 Z", "M-28 -1.6 L-30 -1.2 L-30 1.2 L-28 1.6 Z"};
     static final String AGM_L_SEEKER = "M24 -2.2 C28 -2.2 31 -1 32 0 C31 1 28 2.2 24 2.2 Z";
     /**
-     * Final-wave cut-in "敌方获得反辐射导弹与战术核支援": length (s), height, the hard cut, the ARM's impact (s), the detonation
-     * (s into beat 2); night sky colours top → horizon; RDR: our radar dish from the band centre and the horizon.
+     * Final-wave cut-in "敌方已获得战术武器支援": length (s), height, the two hard cuts, the ARM's impact (s), the detonation
+     * (s into beat 3); night sky colours top → horizon; RDR: our radar dish from the band centre and the horizon.
+     * The approval (beat 2): TICK the red tick's tip path from the approval box's centre; the pen comes in, inks, is done,
+     * is gone (s into the beat); PEN its side view, tip at the origin, body to +x (laid down-right at 35°).
      */
-    static final double NUKE_LEN = 6.4, NUKE_H = 92, NUKE_CUT = 2.9, NUKE_HIT = 2.1, NUKE_DET = .9;
+    static final double NUKE_LEN = 8.1, NUKE_H = 92, NUKE_CUT = 2.9, NUKE_CUT2 = 4.6, NUKE_HIT = 2.1, NUKE_DET = .9;
+    static final double[][] TICK = {{-5, -1}, {-1, 4}, {11, -11}};
+    static final double PEN_IN = .15, PEN_INK = .6, PEN_DONE = 1.05, PEN_OUT = 1.45;
+    static final String[] PEN = {"M0 0 L6 -1.6 L6 1.6 Z", "M6 -2 L20 -2.4 L20 2.4 L6 2 Z", "M20 -2.6 L70 -2.6 C72 -2.6 73 -1.5 73 0 C73 1.5 72 2.6 70 2.6 L20 2.6 Z"};
+    static final String PEN_CLIP = "M52 -2.6 L66 -4.4 L66 -3.4 L54 -2.6 Z";
     static final int[] NUKE_SKY = {0x07080C, 0x121722, 0x2A2A33, 0x5A3A2C};
     static final double[] RDR = {-90, -14};
     private static final int[] HELI_CLOSE = {0, 1, 2, 3, 5};   // SIDE_HELI without its rocket pod: the swapped load goes there
@@ -210,7 +218,7 @@ public final class ContestHud {
     /** "敌方已获得批准更换高级装备" cut-in (third wave: helicopters and bombers now carry AGMs). */
     public static void arm() { armAt = now(); }
 
-    /** "敌方获得反辐射导弹与战术核支援" cut-in (final wave). */
+    /** "敌方已获得战术武器支援" cut-in (final wave: anti-radiation missiles, the release approved, a tactical nuclear strike). */
     public static void nuclear() { nukeAt = now(); }
 
     public static void close() {
@@ -929,12 +937,13 @@ public final class ContestHud {
         double open = outCubic(seg(t, 0, .3)), close = ease(seg(t, D - .4, D)), h = bh * open * (1 - close), top = y + (bh - h) / 2;
         if (h < .5) return 0;
         float al = (float) flicker(t, D - .4, D);
-        boolean two = t >= NUKE_CUT;
-        double bt = two ? t - NUKE_CUT : t, a = bt - NUKE_DET;   // a: time since the detonation
-        double amp = two ? .25 + (a > 0 ? 1.5 * Math.exp(-a / .12) : 0) + 5 * Math.exp(-Math.pow((t - NUKE_CUT - NUKE_DET - 1.15) / .25, 2))
+        boolean desk = t >= NUKE_CUT && t < NUKE_CUT2, two = t >= NUKE_CUT2;
+        double pt = t - NUKE_CUT, bt = two ? t - NUKE_CUT2 : t, a = bt - NUKE_DET;   // a: time since the detonation
+        double amp = desk ? .12 : two ? .25 + (a > 0 ? 1.5 * Math.exp(-a / .12) : 0) + 5 * Math.exp(-Math.pow((t - NUKE_CUT2 - NUKE_DET - 1.15) / .25, 2))
                 : .2 + 3 * Math.exp(-Math.pow((t - NUKE_HIT - .04) / .12, 2));
         double shx = amp * (Math.sin(t * 53) + .6 * Math.sin(t * 71 + 1.1)), shy = amp * (Math.sin(t * 61 + .4) + .6 * Math.sin(t * 79 + 2.6));
-        double zoom = two ? 1.02 + .05 * ease(seg(bt, 0, D - NUKE_CUT)) : 1.1 - .06 * ease(seg(t, 0, NUKE_CUT)), roll = .3 * Math.sin(t * 1.2);
+        double zoom = desk ? 1 + .06 * ease(seg(pt, 0, NUKE_CUT2 - NUKE_CUT)) : two ? 1.02 + .05 * ease(seg(bt, 0, D - NUKE_CUT2)) : 1.1 - .06 * ease(seg(t, 0, NUKE_CUT));
+        double roll = desk ? 0 : .3 * Math.sin(t * 1.2);
         g.enableScissor((int) Math.floor(cx - bw / 2), (int) Math.floor(top), (int) Math.ceil(cx + bw / 2), (int) Math.ceil(top + h));
         ThreatCanvas c = new ThreatCanvas(g.pose().last().pose(), minPx);
         c.begin();
@@ -947,7 +956,59 @@ public final class ContestHud {
         double t1, t2;
         int c2;
         boolean armTag = false;
-        if (!two) {
+        if (desk) {
+            // beat 2: the release request on a desk under a lamp; a pen ticks the approval box in red
+            c.fill(rect(cx - 260, y - 10, 520, bh + 20), 0x17120E, 1f);
+            c.fill(ThreatCanvas.circle(cx - 20, y + 64, 210, 60), 0x3A2A1C, .55f);   // the lamp's pool of light
+            c.fill(ThreatCanvas.circle(cx - 20, y + 66, 130, 38), 0x5A4028, .35f);
+            double px0 = cx - 95, py0 = y + 36, pw = 150;   // the top sheet runs off the bottom of the band
+            c.fill(rect(px0 + 4, py0 + 5, pw + 2, bh), 0x000000, .35f);   // the stack's shadow
+            double[][] under = {{8, -5, 2.6, 0xBDB4A2}, {-7, -3, -1.8, 0xCFC6B3}, {3, -1.5, .9, 0xDDD5C3}};   // the sheets under it, a little askew
+            for (double[] u : under) {
+                c.push(); c.translate(px0 + pw / 2 + u[0], py0 + 40 + u[1]); c.rotate(u[2]);
+                c.fill(rect(-pw / 2, -40, pw, 100), (int) u[3], 1f);
+                c.pop();
+            }
+            c.fill(rect(px0, py0, pw, bh), 0xECE6D8, 1f);
+            c.fill(rect(px0 + 10, py0 + 5, 68, 4), 0x2A2620, .8f);   // heading
+            c.stroke(rect(px0 + 104, py0 + 3, 36, 10), true, .8, 0xC0281C, .85f);   // classification stamp
+            c.fill(rect(px0 + 108, py0 + 7, 28, 2), 0xC0281C, .7f);
+            for (int i = 0; i < 3; i++) c.fill(rect(px0 + 10, py0 + 16 + i * 5, (pw - 20) * (.55 + .4 * Math.abs(Math.sin(i * 2.3 + 1))), 1.5), 0x5A554C, .55f);   // text lines
+            double bx = px0 + 69, by = py0 + 38;   // the approval box
+            c.fill(rect(px0 + 10, by - 1, 42, 2), 0x2A2620, .7f);
+            c.stroke(rect(bx - 9, by - 6, 18, 12), true, .7, 0x2A2620, .9f);
+            c.line(px0 + 84, by + 5, px0 + pw - 10, by + 5, .5, 0x2A2620, .6f);   // the signature line
+            double[] ink = tickPath(seg(pt, PEN_INK, PEN_DONE));
+            if (pt > PEN_INK) {
+                double[] pts = new double[ink.length];
+                for (int i = 0; i < ink.length; i += 2) { pts[i] = bx + ink[i]; pts[i + 1] = by + ink[i + 1]; }
+                c.stroke(pts, false, 1.8, 0xD42A1E, .95f);
+            }
+            // the pen: comes in from the lower right, writes, lifts away up and right; its shadow drifts off when it lifts
+            double ex = ink[ink.length - 2], ey = ink[ink.length - 1], fx = cx + 210, fy = y + bh + 50, gx = cx + 230, gy = y - 30, tx, ty, lift;
+            if (pt < PEN_INK) {
+                double u = outCubic(seg(pt, PEN_IN, PEN_INK));
+                tx = fx + (bx + TICK[0][0] - fx) * u; ty = fy + (by + TICK[0][1] - fy) * u; lift = 1 - u * .85;
+            } else if (pt < PEN_DONE) {
+                tx = bx + ex; ty = by + ey; lift = .1;
+            } else {
+                double u = Math.pow(seg(pt, PEN_DONE, PEN_OUT), 2);
+                tx = bx + ex + (gx - bx - ex) * u; ty = by + ey + (gy - by - ey) * u; lift = .1 + u;
+            }
+            for (int pass = 0; pass < 2; pass++) {   // shadow, then the pen
+                boolean shadow = pass == 0;
+                c.push(); c.translate(tx + (shadow ? 3 + 6 * lift : 0), ty + (shadow ? 4 + 8 * lift : 0)); c.rotate(35); c.scale(1.25);
+                for (String d : PEN) for (double[] part : ThreatPath.of(d).parts) c.fill(part, shadow ? 0x000000 : 0x0D0F12, shadow ? .3f : 1f);
+                if (!shadow) {
+                    for (double[] part : ThreatPath.of(PEN_CLIP).parts) c.fill(part, 0x9AA0A8, 1f);
+                    c.line(22, -1.6, 68, -1.6, .5, 0x5A6068, .5f);
+                }
+                c.pop();
+            }
+            lx = cx + 98; ly = y + 44;
+            r1 = "RELEASE REQUEST"; t1 = pt - .1;
+            if (pt < PEN_DONE) { r2 = "PENDING"; t2 = pt - .25; c2 = AMB; } else { r2 = "APPROVED"; t2 = pt - PEN_DONE; c2 = HOS; }
+        } else if (!two) {
             // beat 1: our radar on a rise, emitting; an ARM homes on it
             double rx = cx + RDR[0], ry = hz + RDR[1], hit = t - NUKE_HIT;
             for (int k = 0; k < 9; k++) c.fill(ThreatCanvas.circle(cx - 180 + k * 47, y + 6 + (k * 13) % 22, .5, .5), 0xC9D2E0, .5f);   // a few stars
@@ -1063,7 +1124,7 @@ public final class ContestHud {
             c.fill(rect(cx - bw / 2, y, bw, bh), 0xFFF6E0, (float) (al * (a < .08 ? 1 : .9 * Math.exp(-(a - .08) * 4))));
             if (a > 1.1) c.fill(rect(cx - bw / 2, y, bw, bh), 0x6A4A35, (float) (al * .5 * Math.exp(-(a - 1.1) * 2.2)));
         }
-        if (t > NUKE_CUT - .06 && t < NUKE_CUT + .1) {   // the hard cut: a white frame and torn scanline slices
+        for (double ct : new double[]{NUKE_CUT, NUKE_CUT2}) if (t > ct - .06 && t < ct + .1) {   // the hard cuts: a white frame and torn scanline slices
             c.fill(rect(cx - bw / 2, y, bw, bh), W, .35f * al);
             for (int k = 0; k < 6; k++) c.fill(rect(cx - bw / 2 + 40 * Math.sin(k * 7.1 + t * 90), y + bh * ((k * .37 + t * 5) % 1), bw, 2 + k % 3), k % 2 == 1 ? 0x0D0F12 : W, .5f * al);
         }
@@ -1071,8 +1132,26 @@ public final class ContestHud {
         if (armTag) text(g, font, decode("ARM", t - .7, .3), armX + shx, armY + shy, 6, HOS, al, 0, 1.2);
         if (!r1.isEmpty() && t1 > 0) text(g, font, decode(r1, t1, .3), lx + shx, ly + shy, 6, W, al, 0, 1.2);   // readout rides with the shake
         if (!r2.isEmpty() && t2 > 0) text(g, font, decode(r2, t2, .3), lx + shx, ly + shy + 8, 6, c2, al, 0, 1.2);
-        cutTitle(g, font, c, t, cx, bw, y, bh, top, h, al, open * (1 - close), "SEAD & TACTICAL NUCLEAR SUPPORT AUTHORIZED", "敌方获得反辐射导弹与战术核支援");
+        cutTitle(g, font, c, t, cx, bw, y, bh, top, h, al, open * (1 - close), "TACTICAL WEAPONS SUPPORT AUTHORIZED", "敌方已获得战术武器支援");
         return (int) Math.ceil(y + bh);
+    }
+
+    /** The drawn part of the red tick at progress p (0..1): a polyline {x0, y0, x1, y1, ...} from the box's centre. */
+    private static double[] tickPath(double p) {
+        double tot = 0;
+        for (int i = 1; i < TICK.length; i++) tot += Math.hypot(TICK[i][0] - TICK[i - 1][0], TICK[i][1] - TICK[i - 1][1]);
+        double left = p * tot;
+        double[] out = new double[2 * TICK.length];
+        int n = 0;
+        out[n++] = TICK[0][0]; out[n++] = TICK[0][1];
+        for (int i = 1; i < TICK.length; i++) {
+            double d = Math.hypot(TICK[i][0] - TICK[i - 1][0], TICK[i][1] - TICK[i - 1][1]);
+            if (left >= d) { out[n++] = TICK[i][0]; out[n++] = TICK[i][1]; left -= d; continue; }
+            double f = left / d;
+            out[n++] = TICK[i - 1][0] + (TICK[i][0] - TICK[i - 1][0]) * f; out[n++] = TICK[i - 1][1] + (TICK[i][1] - TICK[i - 1][1]) * f;
+            break;
+        }
+        return java.util.Arrays.copyOf(out, n);
     }
 
     /** The ARM's dive: a quadratic curve from low on the right of the band down onto the radar dish. */
