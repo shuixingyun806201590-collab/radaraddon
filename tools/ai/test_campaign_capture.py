@@ -154,6 +154,8 @@ check("if(!u.live()||!dropBomb(" in raids, "only a real bomber drops a visible b
 front_src = (ROOT / "src/main/java/com/yourname/radaraddon/campaign/CampaignFront.java").read_text(encoding="utf-8")
 check("if(end){all(l,\"§a[战役] 据点 #\"+s.id+\" 的敌方运输直升机迟迟未到" in front_src and "waveCleared(l,d,s);return false;}" in front_src, "an end transport that never arrives ends the wave as held (no endless 00:00)")
 check("CampaignFront.flat(u.pos,CampaignIntel.playerPos(p))<=HELI_ATTACK" in bodies_src, "a helicopter is flown in by the campaign until it is within attack range of a person")
+heli_src = (ROOT / "src/main/java/com/yourname/radaraddon/campaign/CampaignHeliSteer.java").read_text(encoding="utf-8")
+check("if(now-since<TURN_LIMIT)" in heli_src and "FLY_UNTIL.put(sid,now+FLY_ON)" in heli_src and "hover turn stalled" in heli_src, "a helicopter stuck turning on the spot flies on (TAOV turns it) instead of hovering in place for good")
 check("fileKey(keyClz, file)" in bundled_src and "loaded.put(named, alias)" in bundled_src, "bundled schematics also registered under their file-name key (default:rseji-AGM)")
 check("u.pos.add(h.normalize().scale(800))" in front and "vanish(l,d,u)" in front, "egress 800 blocks then vanish")
 check("s.waveEnd+=CampaignSiege.extendTicks(s)" in front and "s.formationDropped&&!killed?d.clock" in front, "each successful drop extends the wave; untouched formation: next one at once")
@@ -176,7 +178,7 @@ check("double done=at==null?s.hover:s.hover-20+Math.min(20,d.clock-at);" in fron
 check("if(end){waveCleared(l,d,s);return false;}" in front, "shooting down the end transport clears the wave")
 check('u.task.equals("SUPPLY")||u.task.equals("EGRESS"))return;' in rt and "CampaignHeliSteer.fly(l,ship,u,new Vec3(u.lastKnown.x,CampaignFront.dropHeight(l,u.lastKnown),u.lastKnown.z),true)" in bodies, "transport never diverts; holds over the site's centre and settles to the drop height")
 heli = rd("CampaignHeliSteer.java")
-check("HeliAirHover.pulse(sid)" in heli and "if(dot<ALIGN){" in heli and "tickHoverYaw(l,ship,Math.copySign(Math.min(1,Math.abs(diff)/18),diff))" in heli and "if(u.kind==CampaignKind.HELI){" in bodies, "campaign helicopters fly as helicopters: yaw allowed, nose round before moving (no crabbing, no fixed-wing loops)")
+check("HeliAirHover.pulse(sid)" in heli and "if(dot<ALIGN&&now>=FLY_UNTIL.getOrDefault(sid,0L)){" in heli and "tickHoverYaw(l,ship,Math.copySign(Math.min(1,Math.abs(diff)/18),diff))" in heli and "if(u.kind==CampaignKind.HELI){" in bodies, "campaign helicopters fly as helicopters: yaw allowed, nose round before moving (no crabbing, no fixed-wing loops)")
 check('u.task.equals("SUPPLY")||u.kind==CampaignKind.BOMBER' in bodies, "the transport gets a live slot first")
 check("CampaignFront.palletAt(l,p)" in rd("CampaignProtection.java"), "the pallet cannot be broken or blown up")
 # 10-23 in game: the ch53 was torn down as the "idle" fighter-cap unit and then flew virtually onto the player, never spawning.
