@@ -1846,7 +1846,7 @@ public final class ContestHud {
         // the 125 mm gun out of its canvas boot: tapering barrel, lit along the top, thermal-sleeve clamps, fume extractor, muzzle
         // lip; at the lens's height it stays level as it turns, and in true perspective it foreshortens toward the lens and
         // its muzzle grows (pz: the tank's depth over the muzzle's)
-        double[] m = t72Ring(th, 19.5, -6.6, tz, kz);
+        double[] m = t72Ring(th, 18.6, -5.6, tz, kz);
         double gl = 44, zt = 1 / kz, zm = Math.max(.35 * zt, zt - gl * .1 * st), pz = zt / zm;
         double ex = 10 * zt * ((wx0 + m[0] * .1 + gl * .1 * ct) / zm - wx0 / zt), ey = m[1] + .05 * gl * st, gx = ex - m[0], gy = ey - m[1];
         double glen = Math.max(1e-6, Math.hypot(gx, gy)), nx = -gy / glen, ny = gx / glen, fore = Math.max(.05, Math.min(1, glen / gl));
@@ -1869,9 +1869,9 @@ public final class ContestHud {
             c.stroke(mz, true, .25, cInk, .8f);
             c.fill(ThreatCanvas.circle(ex, ey, mw * .62 * ff, mw * .62), 0x050505, (float) Math.min(1, (.7 - fore) * 2.5));
         }
-        t72Bar(c, m, gx, gy, nx, ny, -.03 / fore, .075 / fore, 2.3, t72Hw(.075, pz) + .3, 0x55583E);   // the canvas boot over the gun's root, in folds
+        t72Bar(c, m, gx, gy, nx, ny, -.08 / fore, .075 / fore, 2.3, t72Hw(.075, pz) + .3, 0x55583E);   // the canvas boot over the gun's root, in folds, sunk into the turret's face
         for (int k = 0; k < 3; k++) {
-            double f2 = (-.01 + k * .028) / fore, wf = 2.2 - k * .3;
+            double f2 = (-.05 + k * .04) / fore, wf = 2.2 - k * .3;
             c.line(m[0] + gx * f2 - nx * wf, m[1] + gy * f2 - ny * wf, m[0] + gx * f2 + nx * wf, m[1] + gy * f2 + ny * wf, .3, cGd, .7f);
         }
         for (int k = 0; k < 6; k++) {   // exhaust off the left fender

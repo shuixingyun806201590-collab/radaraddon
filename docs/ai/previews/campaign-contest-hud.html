@@ -1298,7 +1298,7 @@ function t72(x, y, sc, th, kz, t, roll, pitch, dust, wx0) {
   // the 125 mm gun out of its canvas dust cover: tapering barrel, lit along the top, thermal-sleeve clamps, fume extractor, muzzle lip
   // the gun at the lens's height stays level as it turns; in true perspective it foreshortens toward the lens and its
   // muzzle grows (pz: the tank's depth over the muzzle's)
-  const m = cp(th, 19.5, -6.6), L = 44, Z = 1 / kz, zm = Math.max(.35 * Z, Z - L * .1 * st), pz = Z / zm;
+  const m = cp(th, 18.6, -5.6), L = 44, Z = 1 / kz, zm = Math.max(.35 * Z, Z - L * .1 * st), pz = Z / zm;
   const ex = 10 * Z * ((wx0 + m[0] * .1 + L * .1 * ct) / zm - wx0 / Z), ey = m[1] + .05 * L * st, gx = ex - m[0], gy = ey - m[1], gl = Math.hypot(gx, gy) || 1, nx = -gy / gl, ny = gx / gl, fore = Math.min(1, gl / L);
   const hw = f => (1.45 - .4 * f) * (1 + (pz - 1) * f);
   const bar = (f0, f1, w0, w1, col) => { const p = poly([m[0] + gx * f0 + nx * w0, m[1] + gy * f0 + ny * w0, m[0] + gx * f1 + nx * w1, m[1] + gy * f1 + ny * w1, m[0] + gx * f1 - nx * w1, m[1] + gy * f1 - ny * w1, m[0] + gx * f0 - nx * w0, m[1] + gy * f0 - ny * w0]); fill(p, col, 1); ol(p, .6); };
@@ -1310,8 +1310,8 @@ function t72(x, y, sc, th, kz, t, roll, pitch, dust, wx0) {
   for (const f2 of [.12, .26, .66, .84]) line(m[0] + gx * f2 - nx * (hw(f2) + .15), m[1] + gy * f2 - ny * (hw(f2) + .15), m[0] + gx * f2 + nx * (hw(f2) + .15), m[1] + gy * f2 + ny * (hw(f2) + .15), .4, .9, B);
   bar(.975, 1, hw(1) + .2, hw(1) + .2, GD);
   if (fore < .7) { const mw = hw(1) + .2, ff = 1 - fore; fill(ell(ex, ey, mw * (.2 + .8 * ff), mw), '#3a3e2c', 1); stroke(ell(ex, ey, mw * (.2 + .8 * ff), mw), .25, INK, .8); fill(ell(ex, ey, mw * .62 * ff, mw * .62), '#050505', Math.min(1, (.7 - fore) * 2.5)); }   // the muzzle, turned to the lens
-  bar(-.03 / fore, .075 / fore, 2.3, hw(.075) + .3, '#55583e');   // the canvas boot over the gun's root, in folds
-  for (let k = 0; k < 3; k++) { const f2 = (-.01 + k * .028) / fore, w2 = 2.2 - k * .3; line(m[0] + gx * f2 - nx * w2, m[1] + gy * f2 - ny * w2, m[0] + gx * f2 + nx * w2, m[1] + gy * f2 + ny * w2, .3, .7, GD); }
+  bar(-.08 / fore, .075 / fore, 2.3, hw(.075) + .3, '#55583e');   // the canvas boot over the gun's root, in folds, sunk into the turret's face
+  for (let k = 0; k < 3; k++) { const f2 = (-.05 + k * .04) / fore, w2 = 2.2 - k * .3; line(m[0] + gx * f2 - nx * w2, m[1] + gy * f2 - ny * w2, m[0] + gx * f2 + nx * w2, m[1] + gy * f2 + ny * w2, .3, .7, GD); }
   for (let k = 0; k < 6; k++) { const a2 = ((t * .7 + k / 6) % 1); fill(circ(-21 - (14 + 10 * dust) * a2, -4 - 9 * a2, 1.4 + 4 * a2), '#5a5650', (.3 + .2 * dust) * (1 - a2)); }   // exhaust off the left fender
   pop();
 }
