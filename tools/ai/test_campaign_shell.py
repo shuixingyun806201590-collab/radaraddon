@@ -54,7 +54,7 @@ check('Math.max(virtualize, d.config.get("shell_far") + 600)' in SHELL, "virtual
 check("!u.representation.equals(\"VIRTUAL\") && !u.shell" in SHELL and "int live=CampaignShell.physics(d);" in BODIES, "shells cost no physics slot")
 check("gap<=CampaignShell.spawnRange(d,u.kind)" in BODIES and "distance>CampaignShell.dropRange(d,u.kind)" in BODIES, "schedule uses the ranges")
 check("physicsFull&&!CampaignShell.room(d)&&!transportOver)return;" in BODIES
-      and 'if(physicsFull&&!(transportOver&&u.task.equals("SUPPLY"))&&!(CampaignShell.kind(u.kind)&&CampaignRuntime.near(l,u.pos)>d.config.get("shell_near")))continue;' in BODIES,
+      and 'if(physicsFull&&!(transportOver&&mustBeReal(d,u))&&!(CampaignShell.kind(u.kind)&&CampaignRuntime.near(l,u.pos)>d.config.get("shell_near")))continue;' in BODIES,
       "physics full: only would-be shells spawn")
 check("x.live()&&!x.shell&&" in BODIES and "x.live()&&!x.shell&&!x.task.equals(\"SUPPLY\")&&d.clock-x.lastHit" in BODIES, "a shell (or the stronghold transport) is never torn down to free a physics slot")
 check("if(!u.shell)lease(l,u);" in BODIES, "no representation lease for a shell")

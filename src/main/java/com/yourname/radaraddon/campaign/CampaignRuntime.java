@@ -455,7 +455,8 @@ public final class CampaignRuntime {
         // of a player: it holds outside that ring until it spawns (10-23: the ch53 flew virtually onto the player at the site and never became real).
         // The transport holds there however often its spawn failed: after 3 failures it used to fly on virtually over the players, where it can
         // never spawn and so never hover, and the wave stalled until its fuel ran out (then counted as held).
-        if(u.task.equals("SUPPLY")||u.task.equals("RAID")&&CampaignFront.formationSite(d,u)!=null&&u.spawnFails<3){
+        // Same for the formation (10-24: shown 0.2 km out after its spawns failed, flying on virtually where it can never become real).
+        if(u.task.equals("SUPPLY")||u.task.equals("RAID")&&CampaignFront.formationSite(d,u)!=null){
             ServerPlayer close=null;double best=Double.MAX_VALUE;for(ServerPlayer p:l.players()){if(p.isSpectator())continue;double hd=CampaignFront.flat(u.pos,CampaignIntel.playerPos(p));if(hd<best){best=hd;close=p;}}
             double ring=SPAWN_MIN_AIR+300;
             if(close!=null&&best<ring+100){Vec3 pp=CampaignIntel.playerPos(close);Vec3 out=best<1?new Vec3(1,0,0):new Vec3(u.pos.x-pp.x,0,u.pos.z-pp.z).normalize();target=new Vec3(pp.x+out.x*(ring+150),target.y,pp.z+out.z*(ring+150));}

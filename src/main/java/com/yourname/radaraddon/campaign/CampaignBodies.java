@@ -18,6 +18,12 @@ public final class CampaignBodies {
     static final long MISSING_TICKS=200,PRESENCE_GIVE_UP=6000;
     /** No virtualization within this many ticks of the last hit. */
     static final long QUIET_TICKS=200;
+    /** A live hull this long out past twice dropRange is virtualized whatever pins it (ticks). */
+    static final long FAR_FORCE=2*60*20;
+    /** How far over live_limit the stronghold's own must-be-real aircraft may go when nothing can be freed (the transport and a formation of 3). */
+    static final int OVER_LIMIT=4;
+    /** Stronghold aircraft that must be real hulls to be shot down: the transport and the bomber formation (10-24: both shown inbound and never there). */
+    static boolean mustBeReal(CampaignSavedData d,CampaignUnit u){return u.task.equals("SUPPLY")||u.task.equals("RAID")&&CampaignFront.formationSite(d,u)!=null;}
     /** 最多等出生区块加载这么久（tick）。 */
     static final long SPAWN_HOLD=300;
     /** Campaign hulls are never snapshotted; every materialization spawns from the TAOV template. Kept for FullShipIO's guard. */
@@ -143,7 +149,9 @@ public final class CampaignBodies {
                 if(u.task.equals("RETURN")&&!u.shell&&distance>d.config.get("materialize")&&d.clock-u.lastHit>=QUIET_TICKS&&!CampaignCombat.engagedNear(l,u.pos,256)){if(virtualize(l,d,u))live--;continue;}
                 if(distance>CampaignShell.dropRange(d,u.kind)){if(u.farSince<0)u.farSince=d.clock;boolean wasShell=u.shell;
                     // Why it is still real goes in its diagnostic (/campaign debug shows it in brackets): 10-24 five hulls 16 km out held every slot, none marked.
-                    if(d.clock-u.farSince<d.config.ticks("virtualize_delay"))u.diagnostic="far_wait";else if(d.clock-u.lastHit<QUIET_TICKS)u.diagnostic="far_recently_hit";else if(CampaignCombat.engagedNear(l,u.pos,256))u.diagnostic="far_round_nearby";
+                    // Out past twice dropRange for FAR_FORCE: nobody can see it, so a stale hit or a round index entry no longer pins it (10-24: five hulls 16-19 km out).
+                    boolean forced=distance>2*CampaignShell.dropRange(d,u.kind)&&d.clock-u.farSince>=FAR_FORCE;
+                    if(d.clock-u.farSince<d.config.ticks("virtualize_delay"))u.diagnostic="far_wait";else if(!forced&&d.clock-u.lastHit<QUIET_TICKS)u.diagnostic="far_recently_hit";else if(!forced&&CampaignCombat.engagedNear(l,u.pos,256))u.diagnostic="far_round_nearby";
                     else if(virtualize(l,d,u)&&!wasShell)live--;
                 }else{u.farSince=-1;
                     // A physics aircraft that has left the fight back out past shell_near (+400 hysteresis) becomes a shell again.
@@ -181,7 +189,7 @@ public final class CampaignBodies {
         if(!candidates.isEmpty()&&live>=d.config.get("live_limit")){
             // A waiting stronghold transport may take the slot of any quiet live unit (it must be real to be shot down); never evict the transport itself,
             // a formation on its bomb run, or one within SPAWN_MIN_AIR of a player (it vanished in front of them).
-            boolean transportWaits=candidates.stream().anyMatch(u->u.task.equals("SUPPLY"));
+            boolean transportWaits=candidates.stream().anyMatch(u->mustBeReal(d,u));
             // Farthest first; one that cannot be torn down right now (a ship or entity touching it) no longer blocks the next.
             List<CampaignUnit> far=d.units.values().stream().filter(x->x.alive()&&x.kind.mobile()&&x.live()&&!x.shell&&!x.task.equals("SUPPLY")&&d.clock-x.lastHit>=QUIET_TICKS
                     &&(transportWaits?!x.task.equals("RAID")&&!x.task.equals("EGRESS")&&CampaignRuntime.near(l,x.pos)>CampaignRuntime.SPAWN_MIN_AIR:CampaignRuntime.near(l,x.pos)>d.config.get("materialize")))
@@ -189,14 +197,14 @@ public final class CampaignBodies {
             boolean freed=false;for(CampaignUnit x:far)if(virtualize(l,d,x)){live--;freed=true;break;}
             // Nothing could be freed: the transport comes in one over the physics budget rather than waiting virtual on the ring for good
             // (10-24: "实体上限 6/6" held by five hulls 16 km out, the ch53 shown at 0.9 km and never there; a wave that cannot end).
-            if(!freed&&transportWaits){transportOver=true;for(CampaignUnit u:candidates)if(u.task.equals("SUPPLY"))u.diagnostic="over_live_limit";}
+            if(!freed&&transportWaits&&live<d.config.get("live_limit")+OVER_LIMIT){transportOver=true;for(CampaignUnit u:candidates)if(mustBeReal(d,u))u.diagnostic="over_live_limit";}
         }
         boolean physicsFull=live>=d.config.get("live_limit");
         if(d.clock<d.nextSpawn||physicsFull&&!CampaignShell.room(d)&&!transportOver)return;
         int tries=0;
         for(CampaignUnit u:candidates){
             // Physics full: only a unit that will be a shell (outside shell_near) may come in.
-            if(physicsFull&&!(transportOver&&u.task.equals("SUPPLY"))&&!(CampaignShell.kind(u.kind)&&CampaignRuntime.near(l,u.pos)>d.config.get("shell_near")))continue;
+            if(physicsFull&&!(transportOver&&mustBeReal(d,u))&&!(CampaignShell.kind(u.kind)&&CampaignRuntime.near(l,u.pos)>d.config.get("shell_near")))continue;
             if(tries++>=3)break;
             // Spawned (live, or awaiting its ack) uses the slot.
             if(materialize(l,d,u)||!u.representation.equals("VIRTUAL")){u.spawnFails=0;u.spawnHoldUntil=-1;d.nextSpawn=d.clock+d.config.ticks("spawn_gap");return;}
