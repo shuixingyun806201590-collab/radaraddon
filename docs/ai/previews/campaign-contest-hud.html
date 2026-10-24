@@ -1008,6 +1008,7 @@ function drawBudget() {
     pop();
     const pct = Math.round(40 * ease(seg(mt, .2, 3)));
     readouts.push([cx - 188, y + 36, [['SUPPORT BUDGET', mt - .1, W], ['+' + pct + '%', mt - .2, AMB]]]);
+    readouts.push([cx + 122, y + 78, [[f.air ? 'AIR SLOT  +' + f.air : '', mt - 2.6, HOS], [f.bmr ? 'BMR SLOT  +' + f.bmr : '', mt - 2.8, HOS]]]);   // what the failure costs: more enemy slots
   }
   if (t > BUDGET_CUT - .06 && t < BUDGET_CUT + .1) {   // the hard cut: a white frame and torn scanline slices
     ctx.globalAlpha = .35 * al; ctx.fillStyle = '#e9eef0'; ctx.fillRect(cx - bw / 2, y, bw, bh);
@@ -1644,7 +1645,8 @@ function drawLost() {
   K.alpha = 1;
   const elv = Math.round(LOST_ELEV * ease(seg(t, LOST_PACS[0][2], LOST_PACS[0][2] + LOST_RAISE)));
   const rows = [[cx - 188, y + 12, 'PAC-2  ×2', t - .3, W], [cx - 188, y + 20, 'ELEV ' + elv + '°', t - LOST_PACS[0][2], HOS],
-    [cx + 122, y + 70, 'CH-53E  INBOUND', t - .4, W2], [cx + 122, y + 78, 'SLING LOAD', t - LOST_LOWER[0], W2], [cx + 122, y + 86, 'SITE LOST', t - LOST_RELEASE, HOS]];
+    [cx + 122, y + 70, 'CH-53E  INBOUND', t - .4, W2], [cx + 122, y + 78, 'SLING LOAD', t - LOST_LOWER[0], W2], [cx + 122, y + 86, 'SITE LOST', t - LOST_RELEASE, HOS],
+    [cx - 188, y + 28, 'INVULN ' + mmss(600 - Math.max(0, t - LOST_RELEASE - .3)), t - LOST_RELEASE - .3, HOS]];   // the node's weapons now untouchable for ten minutes
   for (const [lx, ly, str, tt, col] of rows) if (tt > 0) text(decode(str, tt, .3), lx + shx, ly + shy, 6, 600, col, al, 'left', true, 1.2);
   text(decode('CONTEST LOST · ENEMY FORTIFIES THE SITE', t - .25, .45), cx, y + 12, 6, 500, HOS, al, 'center', true, 1.6);
   text(decode('争夺失败 · 敌方加固据点', t - .35, .5), cx, y + 21, 14, 700, W, al, 'center');
@@ -1999,7 +2001,8 @@ function drawWon() {
   K.alpha = 1;
   const pct = Math.round(70 + 30 * ease(seg(t, .8, WON_RAISE[1])));
   const rows = [[cx - 188, y + 12, 'SITE 03', t - .3, W], [cx - 188, y + 20, 'CONTROL ' + pct + '%', t - .5, AMB],
-    [cx + 122, y + 78, 'ENEMY AD  DOWN', t - .7, W2], [cx + 122, y + 86, 'SITE CAPTURED', t - WON_RAISE[1], AMB]];
+    [cx + 122, y + 70, 'ENEMY AD  DOWN', t - .7, W2], [cx + 122, y + 78, 'SITE CAPTURED', t - WON_RAISE[1], AMB],
+    [cx + 122, y + 86, 'REWARD  +' + Math.round(f.reward * ease(seg(t, WON_RAISE[1] + .4, WON_RAISE[1] + 1.6))), t - WON_RAISE[1] - .4, AMB]];   // this player's share of the tickets, counting up
   for (const [lx, ly, str, tt, col] of rows) if (tt > 0) text(decode(str, tt, .3), lx + shx, ly + shy, 6, 600, col, al, 'left', true, 1.2);
   text(decode('CONTEST WON · SITE CAPTURED', t - .25, .45), cx, y + 12, 6, 500, AMB, al, 'center', true, 1.6);
   text(decode('争夺胜利 · 据点已占领', t - .35, .5), cx, y + 21, 14, 700, W, al, 'center');
@@ -2009,6 +2012,7 @@ function drawWon() {
   line(cx - 100, y + 27, cx - 80, y + 27, .8, open, AMB); line(cx + 80, y + 27, cx + 100, y + 27, .8, open, AMB);
   K.alpha = 1;
 }
+function mmss(sec) { const v = Math.max(0, Math.floor(sec)); return Math.floor(v / 60) + ':' + String(v % 60).padStart(2, '0'); }   // m:ss
 function mixHex(a, b, k) {
   const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16), ch = sh => Math.round(((pa >> sh) & 255) * (1 - k) + ((pb >> sh) & 255) * k);
   return '#' + ((ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).padStart(6, '0');
@@ -2047,12 +2051,12 @@ function strike() { S.strike = { t0: sim }; }
 function raid() { S.raid = { t0: sim }; }
 function arm() { S.arm = { t0: sim }; }
 function nuke() { S.nuke = { t0: sim }; }
-function budget() { S.budget = { t0: sim }; }
+function budget(air = 1, bmr = 1) { S.budget = { t0: sim, air, bmr }; }   // the slots the failure adds (the server: every slot +1 the first time, one at random after)
 function win() { S.win = { t0: sim }; }
 function zone() { S.zone = { t0: sim }; }
 function lost() { S.lost = { t0: sim }; }
 function ship() { S.ship = { t0: sim }; }
-function won() { S.won = { t0: sim }; }
+function won(reward = 15000) { S.won = { t0: sim, reward }; }   // this player's share of the capture's tickets
 function levelUp(waveS) { if (!S.active || S.level >= 5) return; roll(); S.level++; S.levelAt = sim; S.waveEnd = sim + waveS; change(); klaxon(); }
 function extend(s) { if (!S.active) return; roll(); S.waveEnd += s; S.extendAt = sim; S.extendBy = s; change(); }
 const slot = (kind, cdS) => ({ kind, cd0: sim, cd1: kind ? sim : sim + (cdS || 0), added: -9, filled: kind ? sim : -9 });

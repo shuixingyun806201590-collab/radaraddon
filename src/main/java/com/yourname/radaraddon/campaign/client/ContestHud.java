@@ -316,6 +316,7 @@ public final class ContestHud {
     /** The moving camera (contest-won cut-in): on while that cut draws, its position (m) and yaw / pitch (rad); zoneProj and the launchers' faces go by it. */
     private static boolean camOn;
     private static double camX, camY, camZ, camYaw, camPitch;
+    private static int budgetAir = 1, budgetBmr = 1, wonReward = 15000;
     private static double wonAt = -99, shipAt = -99, lostAt = -99, zoneAt = -99, setbackAt = -99, budgetAt = -99, nukeAt = -99, armAt = -99, raidAt = -99, strikeAt = -99, frontAt = -99, openAt = -99, closedAt = -99, levelAt = -99, waveEnd, extendAt = -99, extendBy, lastChange = -99, slotsChange = -99, bannerAt = -99, rollAt = -99;
     private static String rollFrom = "";
     private static final java.util.Random RNG = new java.util.Random();
@@ -360,7 +361,10 @@ public final class ContestHud {
     public static void nuclear() { nukeAt = now(); }
 
     /** "支线任务失败 · 敌方提高支援预算" cut-in (a side mission failed: the enemy raises its support budget). */
-    public static void budget() { budgetAt = now(); }
+    public static void budget() { budget(1, 1); }
+
+    /** The same, with the slots the failure adds (the server: every slot +1 the first time, one at random after). */
+    public static void budget(int airSlots, int bomberSlots) { budgetAt = now(); budgetAir = airSlots; budgetBmr = bomberSlots; }
 
     /** "支线任务完成 · 敌方支援受挫" cut-in (a side mission completed: the enemy's support is set back). */
     public static void setback() { setbackAt = now(); }
@@ -375,7 +379,10 @@ public final class ContestHud {
     public static void missileShip() { shipAt = now(); }
 
     /** "争夺胜利 · 据点已占领" cut-in (the contest won: the site taken, our flag up). */
-    public static void won() { wonAt = now(); }
+    public static void won() { won(15000); }
+
+    /** The same, with this player's share of the capture's tickets. */
+    public static void won(int reward) { wonAt = now(); wonReward = reward; }
 
     public static void close() {
         if (!active) return;
@@ -1338,6 +1345,9 @@ public final class ContestHud {
         c.end();
         if (t1 > 0) text(g, font, decode(r1, t1, .3), lx + shx, ly + shy, 6, W, al, 0, 1.2);
         if (t2 > 0) text(g, font, decode(r2, t2, .3), lx + shx, ly + shy + 8, 6, c2, al, 0, 1.2);
+        int slotRow = 0;   // what the failure costs: more enemy slots
+        if (!onDesk && budgetAir > 0 && mt > 2.6) text(g, font, decode("AIR SLOT  +" + budgetAir, mt - 2.6, .3), cx + 122 + shx, y + 78 + shy + 8 * slotRow++, 6, HOS, al, 0, 1.2);
+        if (!onDesk && budgetBmr > 0 && mt > 2.8) text(g, font, decode("BMR SLOT  +" + budgetBmr, mt - 2.8, .3), cx + 122 + shx, y + 78 + shy + 8 * slotRow, 6, HOS, al, 0, 1.2);
         double cr = Math.cos(Math.toRadians(rot)), sr = Math.sin(Math.toRadians(rot));
         for (double[] tg : tags) {   // the counts, carried through the table's camera to the screen
             if (tg == null) continue;
@@ -2157,6 +2167,10 @@ public final class ContestHud {
         if (t > .4) text(g, font, decode("CH-53E  INBOUND", t - .4, .3), cx + 122 + shx, y + 70 + shy, 6, W2, al, 0, 1.2);
         if (t > LOST_LOWER[0]) text(g, font, decode("SLING LOAD", t - LOST_LOWER[0], .3), cx + 122 + shx, y + 78 + shy, 6, W2, al, 0, 1.2);
         if (t > LOST_RELEASE) text(g, font, decode("SITE LOST", t - LOST_RELEASE, .3), cx + 122 + shx, y + 86 + shy, 6, HOS, al, 0, 1.2);
+        if (t > LOST_RELEASE + .3) {   // the node's weapons now untouchable for ten minutes
+            int left = (int) Math.max(0, Math.floor(600 - (t - LOST_RELEASE - .3)));
+            text(g, font, decode(String.format(Locale.ROOT, "INVULN %d:%02d", left / 60, left % 60), t - LOST_RELEASE - .3, .3), cx - 188 + shx, y + 28 + shy, 6, HOS, al, 0, 1.2);
+        }
         cutTitle(g, font, c, t, cx, bw, y, bh, top, h, al, open * (1 - close), "CONTEST LOST · ENEMY FORTIFIES THE SITE", "争夺失败 · 敌方加固据点");
         return (int) Math.ceil(y + bh);
     }
@@ -2910,8 +2924,10 @@ public final class ContestHud {
         int pct = (int) Math.round(70 + 30 * ease(seg(t, .8, WON_RAISE[1])));
         if (t > .3) text(g, font, decode("SITE 03", t - .3, .3), cx - 188 + shx, y + 12 + shy, 6, W, al, 0, 1.2);
         if (t > .5) text(g, font, decode("CONTROL " + pct + "%", t - .5, .3), cx - 188 + shx, y + 20 + shy, 6, AMB, al, 0, 1.2);
-        if (t > .7) text(g, font, decode("ENEMY AD  DOWN", t - .7, .3), cx + 122 + shx, y + 78 + shy, 6, W2, al, 0, 1.2);
-        if (t > WON_RAISE[1]) text(g, font, decode("SITE CAPTURED", t - WON_RAISE[1], .3), cx + 122 + shx, y + 86 + shy, 6, AMB, al, 0, 1.2);
+        if (t > .7) text(g, font, decode("ENEMY AD  DOWN", t - .7, .3), cx + 122 + shx, y + 70 + shy, 6, W2, al, 0, 1.2);
+        if (t > WON_RAISE[1]) text(g, font, decode("SITE CAPTURED", t - WON_RAISE[1], .3), cx + 122 + shx, y + 78 + shy, 6, AMB, al, 0, 1.2);
+        if (t > WON_RAISE[1] + .4)   // this player's share of the tickets, counting up
+            text(g, font, decode("REWARD  +" + Math.round(wonReward * ease(seg(t, WON_RAISE[1] + .4, WON_RAISE[1] + 1.6))), t - WON_RAISE[1] - .4, .3), cx + 122 + shx, y + 86 + shy, 6, AMB, al, 0, 1.2);
         cutTitle(g, font, c, t, cx, bw, y, bh, top, h, al, open * (1 - close), "CONTEST WON · SITE CAPTURED", "争夺胜利 · 据点已占领", AMB);
         return (int) Math.ceil(y + bh);
     }
