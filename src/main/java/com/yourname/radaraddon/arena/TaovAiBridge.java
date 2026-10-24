@@ -271,6 +271,41 @@ public final class TaovAiBridge {
         }
     }
 
+    /** Pooled (ready) hulls in this dimension, or -1 when TAOV is unavailable (CampaignPoolWarm). */
+    public static int availableInDimension(ServerLevel level) {
+        ensure();
+        if (!present || level == null) return -1;
+        try {
+            Object manager = managerField.get(null);
+            if (manager == null) return -1;
+            @SuppressWarnings("unchecked")
+            List<Long> avail = (List<Long>) listAvailableAI.invoke(manager);
+            if (avail == null) return 0;
+            String want = normalizeDim(level.dimension().location().toString());
+            int n = 0;
+            for (Long id : avail) if (id != null && dimsMatch(want, normalizeDim(String.valueOf(dimensionOf.invoke(manager, id.longValue()))))) n++;
+            return n;
+        } catch (Throwable t) {
+            return -1;
+        }
+    }
+
+    /** Builds one blank hull into TAOV's pool now (the slow part of a spawn: VS assembly plus parking it), ahead of need. */
+    public static boolean joinBlank(ServerLevel level) {
+        ensure();
+        if (!present || level == null) return false;
+        try {
+            Object manager = managerField.get(null);
+            Object blank = makeKey("taov-blank");
+            if (manager == null || blank == null) return false;
+            joinPool.invoke(manager, blank, level);
+            return true;
+        } catch (Throwable t) {
+            RadarAddonMod.LOGGER.warn("[TAOV] pool warm-up failed: {}", t.toString());
+            return false;
+        }
+    }
+
     private static long pickAvailableInDimension(Object manager, String wantDim) throws Exception {
         @SuppressWarnings("unchecked")
         List<Long> avail = (List<Long>) listAvailableAI.invoke(manager);

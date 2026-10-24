@@ -26,6 +26,41 @@ public final class DsTaovGuns implements DsPhysicalGunProvider {
     @Override public int rounds(Object store) { return store instanceof GunAmmoBlockEntity magazine ? ammunition(magazine) : -1; }
     @Override public int launch(BlockEntity block, Object ship, long host, Vec3 aim) { return fire(block, ship, host, aim); }
     @Override public int launch(BlockEntity block, Object ship, long host, Vec3 aim, double minDot) { return fire(block, ship, host, aim, minDot); }
+    @Override public int stock(BlockEntity block, int min) { return stockMagazine(magazine(block), min); }
+
+    /**
+     * Campaign gunships carry their own gun rounds: the bundled helicopter blueprints ship with empty gun_ammo boxes (default-rseji-AGM:
+     * both "Items:[]"), so the strafing run found no round and never fired (user 10-24 "这个直升机还是不会打我人"). Fills with the
+     * first item TAOV's magazine takes, a machine-gun round preferred.
+     */
+    public static int stockMagazine(GunAmmoBlockEntity store, int min) {
+        if (store == null || !(store.inventory() instanceof IItemHandlerModifiable inventory)) return 0;
+        int have = ammunition(store);
+        if (have >= min) return 0;
+        net.minecraft.world.item.Item item = roundItem();
+        if (item == null) return 0;
+        ItemStack rest = net.minecraftforge.items.ItemHandlerHelper.insertItemStacked(inventory, new ItemStack(item, item.getMaxStackSize()), false);
+        store.setChanged();
+        return item.getMaxStackSize() - rest.getCount();
+    }
+
+    private static net.minecraft.world.item.Item round;
+    private static boolean roundResolved;
+    static net.minecraft.world.item.Item roundItem() {
+        if (roundResolved) return round;
+        roundResolved = true;
+        int best = -1;
+        for (net.minecraft.world.item.Item item : net.minecraftforge.registries.ForgeRegistries.ITEMS.getValues()) {
+            if (!GunAmmoInventory.isAmmo(item)) continue;
+            var key = net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(item);
+            String path = key == null ? "" : key.getPath();
+            int score = path.contains("machine_gun") ? 3 : path.contains("ap_autocannon") ? 2 : path.contains("autocannon") ? 1 : 0;
+            if (score > best) { best = score; round = item; }
+        }
+        com.yourname.radaraddon.RadarAddonMod.LOGGER.info("Campaign gunship gun round: {}", round == null ? "none (TAOV takes no item)"
+                : net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(round));
+        return round;
+    }
     public static boolean supports(BlockEntity block) { return block instanceof GunBlockEntity; }
 
     public static GunAmmoBlockEntity magazine(BlockEntity block) {

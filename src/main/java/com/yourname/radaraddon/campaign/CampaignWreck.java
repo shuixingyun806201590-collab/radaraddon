@@ -38,7 +38,7 @@ public final class CampaignWreck {
             if(ship==null){it.remove();continue;}
             Vec3 p=VsPhysics.worldPos(ship);if(p==null){it.remove();continue;}u.pos=p;
             long age=d.clock-e.getValue();BlockPos col=BlockPos.containing(p);
-            double ground=l.hasChunkAt(col)?l.getHeight(Heightmap.Types.MOTION_BLOCKING,col.getX(),col.getZ()):l.getMinBuildHeight();
+            double ground=CampaignChunks.loaded(l,col)?l.getHeight(Heightmap.Types.MOTION_BLOCKING,col.getX(),col.getZ()):l.getMinBuildHeight();
             if(age>=MAX_FALL||p.y<=ground+3||p.y<l.getMinBuildHeight()+8){crash(l,d,u,p);it.remove();continue;}
             // Spiral down: the heading turns, the nose drops further every second, speed bleeds off.
             double yaw=u.contact%628/100.0+age*.06,pitch=Math.min(.95,.25+age/200.0);

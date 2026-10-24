@@ -46,6 +46,25 @@ public final class CampaignBodies {
      * cannot loop. A unit hit recently is left to the destruction path. The usual cause (out of range right after a 1800-block spawn)
      * is prevented earlier by AiFarKeep.keepFromManager.
      */
+    static final java.util.Map<java.util.UUID,Integer> REPOOL=new java.util.concurrent.ConcurrentHashMap<>();
+    static final int REPOOL_FAST=2;static final long REPOOL_DELAY=20;
+    /** A formation bomber / transport pooled in flight that may be rebuilt inside the no-spawn ring (see blocksPoolDiscard). */
+    static boolean repooled(CampaignSavedData d,CampaignUnit u){Integer n=REPOOL.get(u.id);return n!=null&&n<=REPOOL_FAST&&mustBeReal(d,u);}
+    /** Last TAOV destruction type per campaign hull (MixinAIManagerDestroyNote), for the pool log line. */
+    static final java.util.Map<Long,String> TAOV_DESTROY=new java.util.concurrent.ConcurrentHashMap<>();
+    public static void noteTaovDestroy(long id,String type){
+        var server=net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();if(server==null||id<=0)return;ServerLevel l=server.overworld();
+        if(l==null||!member(l,id))return;if(TAOV_DESTROY.size()>256)TAOV_DESTROY.clear();TAOV_DESTROY.put(id,String.valueOf(type));
+    }
+    /** The TAOV frames that led to AIPool.discard (which check pooled the hull). */
+    static String taovCaller(){
+        StringBuilder b=new StringBuilder();
+        for(StackTraceElement f:new Throwable().getStackTrace()){String c=f.getClassName();
+            if(!c.startsWith("com.verr1.")||c.endsWith(".AIPool")&&f.getMethodName().equals("discard"))continue;
+            if(b.length()>0)b.append(" < ");b.append(c.substring(c.lastIndexOf('.')+1)).append('.').append(f.getMethodName()).append(':').append(f.getLineNumber());
+            if(b.length()>200)break;}
+        return b.length()==0?"?":b.toString();
+    }
     public static boolean blocksPoolDiscard(long id){
         var server=net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();if(server==null)return false;ServerLevel l=server.overworld();
         if(l==null||!CampaignRuntime.enabled(l)||TEARDOWN.contains(id))return false;
@@ -57,8 +76,15 @@ public final class CampaignBodies {
         POOLED.add(id);
         if(u.kind!=CampaignKind.SHIP)u.pos=new Vec3(u.pos.x,Math.max(u.pos.y,l.getSeaLevel()+180),u.pos.z); // a pooled hull sits underground
         else u.pos=new Vec3(u.pos.x,l.getSeaLevel(),u.pos.z);
-        com.yourname.radaraddon.RadarAddonMod.LOGGER.info("Campaign unit {}: TAOV pooled hull {}; unit back to virtual",u.id,id);
+        String why=TAOV_DESTROY.remove(id);
+        com.yourname.radaraddon.RadarAddonMod.LOGGER.info("Campaign unit {} ({} {}): TAOV pooled hull {} ({}; via {}); unit back to virtual",
+                u.id,u.blueprint,u.task,id,why==null?"no TAOV destruction message":why,taovCaller());
         revert(l,d,u);u.diagnostic="taov_pooled";u.spawnFails++;u.spawnRetryAt=d.clock+Math.min(2400,100L<<Math.min(5,u.spawnFails));
+        // A formation bomber or the stronghold transport pooled in flight vanished in front of the player and, inside SPAWN_MIN_AIR, could not
+        // come back: the formation flew on with an invisible member (user 10-24 "轰炸机编队有时候会被TAOV刷掉"). It is rebuilt where it was
+        // at once, inside the ring too, at most REPOOL_FAST times per unit so a hull TAOV keeps pooling cannot loop.
+        if(mustBeReal(d,u)){if(REPOOL.size()>256)REPOOL.clear();int n=REPOOL.merge(u.id,1,Integer::sum);
+            if(n<=REPOOL_FAST){u.spawnRetryAt=d.clock+REPOOL_DELAY;com.yourname.radaraddon.RadarAddonMod.LOGGER.info("Campaign unit {}: formation/transport rebuilt in {} ticks ({}/{})",u.id,REPOOL_DELAY,n,REPOOL_FAST);}}
         return false;
     }
     public static boolean member(ServerLevel l,long ship){return ship>0&&CampaignRuntime.unit(l,ship)!=null;}
@@ -106,6 +132,16 @@ public final class CampaignBodies {
      * TAOV flies the attack run itself on a ship focus. A helicopter on a person on foot is not handed over: TAOV's AI hung about 2-3 km
      * out and never fired on one (10-24); the campaign flies the gun run itself (CampaignHeliSteer.strafe).
      */
+    /** Why a helicopter with a hostile is not on a gun run (diagnostics). */
+    static String noRun(ServerLevel l,CampaignSavedData d,CampaignUnit u){
+        ServerPlayer p=u.hostile==null?null:l.getServer().getPlayerList().getPlayer(u.hostile);
+        if(p==null||p.serverLevel()!=l)return "hostile not in this world";
+        if(CampaignIntel.exempt(d,p))return "hostile exempt (creative/spectator, engage_creative off)";
+        if(CampaignIntel.playerShip(p)!=0)return "hostile aboard a VS vehicle (helicopters attack it as a ship)";
+        if(CampaignIntel.airborne(l,p))return "hostile in the air";
+        if(!u.task.equals("ENGAGE"))return "task "+u.task;
+        return "track "+(d.clock-u.trackSeen)+" ticks old (over "+STRAFE_TRACK+")";
+    }
     static boolean attacking(ServerLevel l,CampaignUnit u){return focus(l,u.shipId)>0;}
     public static boolean holdsPilot(ServerLevel l,Object ship,long id){
         CampaignUnit u=CampaignRuntime.unit(l,id);if(u==null)return false;
@@ -118,6 +154,7 @@ public final class CampaignBodies {
             else if(personFocus(l,u)!=null&&u.task.equals("ENGAGE")&&d.clock-u.trackSeen<=STRAFE_TRACK){ServerPlayer prey=personFocus(l,u);
                 CampaignHeliSteer.strafe(l,ship,u,CampaignIntel.playerPos(prey),prey.getDeltaMovement());}
             else if(u.hostile!=null&&!u.task.equals("SUPPLY")&&!u.task.equals("RETURN")){
+                CampaignHeliSteer.why(l,null,u,com.yourname.radaraddon.vs2.VS2ReflectionHelper.getShipId(ship),"holding off: "+noRun(l,d,u),-1);
                 // A helicopter held by the campaign has nobody it may attack (a player in the air: helicopters only take on ships and people,
                 // user 10-19): it stands off HELI_STANDOFF on its own bearing instead of hovering on top of the player (10-24: "flies strangely").
                 Vec3 g=liveGoal(d,u),off=new Vec3(u.pos.x-g.x,0,u.pos.z-g.z);double r=off.length();
@@ -180,7 +217,7 @@ public final class CampaignBodies {
             // Fighters and bombers only become real once committed (engaging/reinforcing/raiding): a patrol passing a player stays virtual (caps, user 10-19).
             // Aircraft never pop up inside SPAWN_MIN_AIR of a player (in-face spawns); the virtual mover holds them out on the standoff ring meanwhile.
             double gap=CampaignRuntime.near(l,u.pos);
-            if(d.clock>=u.spawnRetryAt&&gap<=CampaignShell.spawnRange(d,u.kind)&&(u.kind==CampaignKind.SHIP||gap>=CampaignRuntime.SPAWN_MIN_AIR)&&(!CampaignRuntime.capped(u.kind)||CampaignRuntime.committed(u)||u.task.equals("SUPPLY")))candidates.add(u); // the stronghold transport is not "committed" but must become real (10-23: it waited on the 0.9 km ring for good)
+            if(d.clock>=u.spawnRetryAt&&gap<=CampaignShell.spawnRange(d,u.kind)&&(u.kind==CampaignKind.SHIP||gap>=CampaignRuntime.SPAWN_MIN_AIR||repooled(d,u))&&(!CampaignRuntime.capped(u.kind)||CampaignRuntime.committed(u)||u.task.equals("SUPPLY")))candidates.add(u); // the stronghold transport is not "committed" but must become real (10-23: it waited on the 0.9 km ring for good)
         }
         // At most fighter_cap real fighters+helicopters / bomber_cap real bombers at once: a committed one replaces a live one that has left the fight
         // (patrol/return), else waits virtual on the standoff ring.
@@ -223,6 +260,7 @@ public final class CampaignBodies {
             // Physics full: only a unit that will be a shell (outside shell_near) may come in.
             if(physicsFull&&!(transportOver&&mustBeReal(d,u))&&!(CampaignShell.kind(u.kind)&&CampaignRuntime.near(l,u.pos)>d.config.get("shell_near")))continue;
             if(tries++>=3)break;
+            if(formation==0&&!CampaignBudget.take())break; // tick budget spent: next round (a formation's mates still come in together)
             // Spawned (live, or awaiting its ack) uses the slot.
             // A stronghold formation comes in together: the rest of it may spawn this same tick (it used to be one hull per spawn_gap, the lead
             // real and its wingmen still virtual when it reached the site; 10-24 "one plane in the sky").
@@ -356,7 +394,7 @@ public final class CampaignBodies {
         int x0=(int)Math.floor(box.minX),y0=(int)Math.floor(box.minY),z0=(int)Math.floor(box.minZ),x1=(int)Math.ceil(box.maxX)-1,y1=(int)Math.ceil(box.maxY)-1,z1=(int)Math.ceil(box.maxZ)-1;
         if((long)(x1-x0+1)*(y1-y0+1)*(z1-z0+1)>600_000L)return 0;
         int n=0;BlockPos.MutableBlockPos p=new BlockPos.MutableBlockPos();
-        for(int x=x0;x<=x1;x++)for(int z=z0;z<=z1;z++){if(!yard.hasChunkAt(p.set(x,y0,z)))return 0;for(int y=y0;y<=y1;y++)if(!yard.getBlockState(p.set(x,y,z)).isAir())n++;}
+        for(int x=x0;x<=x1;x++)for(int z=z0;z<=z1;z++){if(!CampaignChunks.loaded(yard,p.set(x,y0,z)))return 0;for(int y=y0;y<=y1;y++)if(!yard.getBlockState(p.set(x,y,z)).isAir())n++;}
         return n;
     }
     private static boolean bind(ServerLevel l,CampaignSavedData d,CampaignUnit u,Object ship){

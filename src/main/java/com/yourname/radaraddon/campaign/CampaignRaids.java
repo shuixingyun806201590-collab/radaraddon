@@ -110,14 +110,14 @@ public final class CampaignRaids {
         if(u.kind!=CampaignKind.BOMBER||!u.task.equals("RAID")||u.ammo<=0)return;
         if(Math.floorMod(d.clock,BOMB_GAP)!=Math.floorMod(u.contact,BOMB_GAP))return;
         Vec3 base=u.lastKnown;if(Math.hypot(u.pos.x-base.x,u.pos.z-base.z)>BOMB_LOOK)return;
-        BlockPos baseCol=BlockPos.containing(base.x,0,base.z);if(!l.hasChunkAt(baseCol))return;
+        BlockPos baseCol=BlockPos.containing(base.x,0,base.z);if(!CampaignChunks.loaded(l,baseCol))return;
         Vec3 from=releasePoint(l,u),v=u.vel.scale(.05);
         if(v.lengthSqr()>BombDropSafe.RELEASE_SPEED_CAP*BombDropSafe.RELEASE_SPEED_CAP)v=v.normalize().scale(BombDropSafe.RELEASE_SPEED_CAP);
         v=v.add(0,-DsLittleBombBallistics.EJECT_DOWN,0);
         int groundY=l.getHeight(Heightmap.Types.MOTION_BLOCKING,baseCol.getX(),baseCol.getZ());
         double[] hit=BombBallistics.impact(from.x,from.y,from.z,v.x,v.y,v.z,groundY,DsLittleBombBallistics.DRAG.k0,600);
         if(hit==null||Math.hypot(hit[0]-base.x,hit[1]-base.z)>BOMB_RADIUS)return;
-        BlockPos column=BlockPos.containing(hit[0],0,hit[1]);if(!l.hasChunkAt(column))return;
+        BlockPos column=BlockPos.containing(hit[0],0,hit[1]);if(!CampaignChunks.loaded(l,column))return;
         // A stronghold formation (CampaignFront, user 10-23) bombs without breaking terrain and, empty, flies on 800 blocks and vanishes.
         CampaignSite siege=CampaignFront.formationSite(d,u);
         if(!u.live()||!dropBomb(l,from,v,column,siege!=null)){ // a virtual bomber has no hull to drop from: the old ground blast

@@ -13,7 +13,6 @@ import javax.annotation.Nullable;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
-import java.util.IdentityHashMap;
 
 /**
  * VS 2.3.0-beta.10 {@code VSGameUtilsKt.toDenseVoxelUpdate}, same result with fewer lookups (spark 10-21: VS chunk
@@ -44,27 +43,17 @@ public final class VsDenseTerrainFast {
             TerrainUpdate.Builder out = VSGameUtilsKt.getVsCore()
                     .newDenseTerrainUpdateBuilder(chunkPos.x(), chunkPos.y(), chunkPos.z());
             BlockType[] types = new BlockType[4096];
-            // No all-air shortcut: cave/void air still go through VS's own provider, exactly as VS does.
-            IdentityHashMap<BlockState, BlockType> memo = new IdentityHashMap<>();
-            BlockState last = null;
-            BlockType lastType = air;
-            int i = 0;
-            for (int x = 0; x < 16; x++) {
-                for (int y = 0; y < 16; y++) {
-                    for (int z = 0; z < 16; z++) {
-                        BlockState state = section.getBlockState(x, y, z);
-                        if (state != last) {
-                            BlockType t = memo.get(state);
-                            if (t == null) {
-                                t = typeOf(cache, state, air);
-                                memo.put(state, t);
-                            }
-                            last = state;
-                            lastType = t;
-                        }
-                        types[i++] = lastType;
-                    }
-                }
+            // No all-air shortcut: cave/void air still go through VS's own provider, exactly as VS does. A section whose palette holds
+            // one state (open air, open water: most of a column) is that state's type throughout; the rest is read in storage order
+            // (hitch 10-25: the 4096 single-voxel reads were 30 % of this mod's server samples, ticks up to 2.2 s on chunk loads).
+            BlockState first = section.getBlockState(0, 0, 0);
+            if (!section.getStates().maybeHas(new VsDenseOther(first))) {
+                java.util.Arrays.fill(types, typeOf(cache, first, air));
+            } else {
+                VsDenseSectionReader reader = new VsDenseSectionReader(cache, air, types);
+                section.getStates().getAll(reader);
+                if (reader.error != null) throw reader.error;
+                if (reader.count() != 4096) throw new IllegalStateException("section read " + reader.count() + " voxels");
             }
             if (verified < VERIFY_SECTIONS && !matchesOriginal(section, cache, air, types)) {
                 enabled = false;
@@ -104,7 +93,7 @@ public final class VsDenseTerrainFast {
     }
 
     /** VS: {@code cache.get(state)?.second ?: air}. */
-    private static BlockType typeOf(BlockStateInfo.Cache cache, BlockState state, BlockType air) throws Throwable {
+    static BlockType typeOf(BlockStateInfo.Cache cache, BlockState state, BlockType air) throws Throwable {
         Object pair = cacheGet.invoke(cache, state);
         Object second = pair == null ? null : pairSecond.invoke(pair);
         return second instanceof BlockType t ? t : air;

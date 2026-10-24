@@ -22,7 +22,7 @@ public final class CampaignBases {
     public static CampaignUnit emitter(ServerLevel l,BlockPos p){if(l.dimension()!=Level.OVERWORLD)return null;for(CampaignUnit u:CampaignSavedData.get(l).units.values())if(u.kind==CampaignKind.RADAR&&!u.retired&&BlockPos.containing(u.pos).equals(p))return u;return null;}
     public static void tick(ServerLevel l,CampaignSavedData d,CampaignNode n){
         // A placement cut off by a crash: take back what was written and place again (it used to count the missing blocks as destroyed components).
-        if(n.placing){n.diagnostic="placement_interrupted";for(var row:new ArrayList<>(n.blocks.entrySet()))if(l.hasChunkAt(row.getKey())&&!l.getBlockState(row.getKey()).isAir()&&!(l.getBlockState(row.getKey()).getBlock() instanceof FleetPartBlock))l.removeBlock(row.getKey(),false);
+        if(n.placing){n.diagnostic="placement_interrupted";for(var row:new ArrayList<>(n.blocks.entrySet()))if(CampaignChunks.loaded(l,row.getKey())&&!l.getBlockState(row.getKey()).isAir()&&!(l.getBlockState(row.getKey()).getBlock() instanceof FleetPartBlock))l.removeBlock(row.getKey(),false);
             n.blocks.clear();n.placing=false;n.placed=false;n.seatRetryAt=d.clock+SEAT_RETRY;d.setDirty();}
         if(!n.placed&&!n.disabled&&nearFlat(l,n.pos)<=Math.max(PLACE_DISTANCE,d.config.get("base_distance")))place(l,d,n,null);
         // A replaced component (CampaignRuntime.repairComponents) gets its blocks when a player next comes within placement range;
@@ -40,16 +40,16 @@ public final class CampaignBases {
             if(u.node==n.id&&CampaignFront.sideVehicle(u)&&u.alive()&&!n.blocks.containsValue(u.id)&&nearFlat(l,u.pos)<=PLACE_DISTANCE){place(l,d,n,Set.of(u));break;}
         for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()&&!u.retired){
             BlockPos root=BlockPos.containing(u.pos);
-            if(n.placed&&l.hasChunkAt(root)&&u.alive()&&n.blocks.containsKey(root)&&state(u)!=null&&!l.getBlockState(root).is(state(u).getBlock()))CampaignCombat.damage(l,u,u.hp,null);
+            if(n.placed&&CampaignChunks.loaded(l,root)&&u.alive()&&n.blocks.containsKey(root)&&state(u)!=null&&!l.getBlockState(root).is(state(u).getBlock()))CampaignCombat.damage(l,u,u.hp,null);
             if(!u.alive()){destroy(l,d,u);continue;}
-            if(u.kind==CampaignKind.PAC2||u.kind==CampaignKind.PAC3||u.kind==CampaignKind.ASM){if(l.hasChunkAt(root)&&l.getBlockEntity(root) instanceof FleetLauncherBlockEntity be)be.campaignAmmo(u.ammo);}
+            if(u.kind==CampaignKind.PAC2||u.kind==CampaignKind.PAC3||u.kind==CampaignKind.ASM){if(CampaignChunks.loaded(l,root)&&l.getBlockEntity(root) instanceof FleetLauncherBlockEntity be)be.campaignAmmo(u.ammo);}
         }
         CampaignUnit radar=CampaignRuntime.component(d,n,CampaignKind.RADAR);if(radar==null||!radar.alive()||n.disabled){for(CampaignUnit u:d.units.values())if(u.node==n.id)u.pending=new CompoundTag();n.lockShip=0;n.lockSince=-1;n.fireWhy=n.disabled?"节点已毁（重建中）":n.depot()?"工兵补给点（不设防空）":"雷达已毁";return;}
         // Fixed components forget a hostile after lost_contact (the hostile flag bypasses the zone/envelope gate below).
         long lost=d.config.ticks("lost_contact");for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()&&u.hostile!=null&&d.clock-u.lastSeen>lost)u.hostile=null;
         // Emission control only reacts to anti-radiation missiles this radar has actually detected (CampaignEmcon).
         CampaignEmcon.tick(l,d,n,radar);
-        BlockPos radarRoot=BlockPos.containing(radar.pos);if(l.hasChunkAt(radarRoot)&&l.getBlockEntity(radarRoot) instanceof com.yourname.radaraddon.array.ArrayCoreEntity be){var a=be.pose();float yaw=net.minecraft.util.Mth.wrapDegrees((float)(-90-(l.getGameTime()*1.8)%360));be.configure(new com.yourname.radaraddon.array.ArrayPose(a.yaw(),a.pitch(),a.roll(),a.x(),a.y(),a.z(),a.width(),a.height(),yaw,15),true);}
+        BlockPos radarRoot=BlockPos.containing(radar.pos);if(CampaignChunks.loaded(l,radarRoot)&&l.getBlockEntity(radarRoot) instanceof com.yourname.radaraddon.array.ArrayCoreEntity be){var a=be.pose();float yaw=net.minecraft.util.Mth.wrapDegrees((float)(-90-(l.getGameTime()*1.8)%360));be.configure(new com.yourname.radaraddon.array.ArrayPose(a.yaw(),a.pitch(),a.roll(),a.x(),a.y(),a.z(),a.width(),a.height(),yaw,15),true);}
         double detect=n.coastal()?Math.max(FleetRound.PAC2.range,d.config.get("asm_range")):FleetRound.PAC2.range;
         if(radar.radiating)for(ServerPlayer p:l.players()){
             if(CampaignIntel.exempt(d,p))continue;
@@ -232,7 +232,7 @@ public final class CampaignBases {
         Direction best=Direction.SOUTH;double bestRise=Double.MAX_VALUE;
         for(Direction dir:new Direction[]{Direction.SOUTH,Direction.EAST,Direction.NORTH,Direction.WEST}){
             double rise=0;boolean known=true;
-            for(int k=8;k<=48;k+=8){BlockPos c=root.relative(dir,k);if(!l.hasChunkAt(c)){known=false;break;}
+            for(int k=8;k<=48;k+=8){BlockPos c=root.relative(dir,k);if(!CampaignChunks.loaded(l,c)){known=false;break;}
                 rise=Math.max(rise,(l.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,c.getX(),c.getZ())-root.getY())/(double)k);}
             if(known&&rise<bestRise){bestRise=rise;best=dir;}
         }
@@ -240,7 +240,7 @@ public final class CampaignBases {
     }
     /** 已放置发射架的实际朝向（发射几何跟着它转）；没放置/未加载时按南。 */
     static Direction launcherFacing(ServerLevel l,BlockPos root){
-        if(l.hasChunkAt(root)){BlockState s=l.getBlockState(root);if(s.getBlock() instanceof FleetLauncherBlock&&s.hasProperty(FleetLauncherBlock.FACING))return s.getValue(FleetLauncherBlock.FACING);}
+        if(CampaignChunks.loaded(l,root)){BlockState s=l.getBlockState(root);if(s.getBlock() instanceof FleetLauncherBlock&&s.hasProperty(FleetLauncherBlock.FACING))return s.getValue(FleetLauncherBlock.FACING);}
         return Direction.SOUTH;
     }
     /** 布置距离（水平）：飞机在节点上空高处也算到了；旧档 base_distance 更大时取大的。 */
@@ -300,7 +300,7 @@ public final class CampaignBases {
     static final int SEAT_GIVE_UP=3;
     /** @param only null = lay the whole node; else just these (replacement) components next to the standing ones. */
     private static void place(ServerLevel l,CampaignSavedData d,CampaignNode n,Set<CampaignUnit> only){
-        if(d.clock<n.seatRetryAt)return;
+        if(d.clock<n.seatRetryAt||!CampaignBudget.take())return; // heavy (site search, clearing, foundations): next round once this tick's budget is spent
         boolean partial=only!=null;
         // A player's base appeared here after the node was planned: move the node instead of waiting forever (it would keep firing invisibly).
         if(!partial&&CampaignTerrain.protectedArea(l,n.pos.x,n.pos.z)){n.diagnostic="player_site_conflict";CampaignRuntime.relocate(l,d,n,"player_site_conflict");return;}
@@ -313,13 +313,13 @@ public final class CampaignBases {
             BlockState state=state(u);if(state==null){n.diagnostic="missing_registered_component";return;}
             int radius=u.kind==CampaignKind.RADAR?8:6;BlockPos col=BlockPos.containing(u.pos);
             for(int x=-radius;x<=radius+15;x+=16)for(int z=-radius;z<=radius+15;z+=16){BlockPos c=col.offset(Math.min(x,radius),0,Math.min(z,radius));
-                if(!l.hasChunkAt(c)){com.yourname.radaraddon.munition.terrain.AmmoChunkLeases.request(l,u.id,new net.minecraft.world.level.ChunkPos(c),com.yourname.radaraddon.munition.terrain.LeasePurpose.PREPARATION,3);n.diagnostic="site_chunks_not_ready";return;}}
+                if(!CampaignChunks.loaded(l,c)){com.yourname.radaraddon.munition.terrain.AmmoChunkLeases.request(l,u.id,new net.minecraft.world.level.ChunkPos(c),com.yourname.radaraddon.munition.terrain.LeasePurpose.PREPARATION,3);n.diagnostic="site_chunks_not_ready";return;}}
             // A lake or a house on the planned column no longer blocks the whole node (new worlds stayed on site_water, 10-19):
             // try columns around it, nearest ring first, without overlapping pads already chosen.
             BlockPos root=null;String first=null;int water=0,blocked=0,unloaded=0,crowded=0;
             for(int ring=0;ring<=SEAT_RINGS&&root==null;ring++)for(int dx=-ring;dx<=ring&&root==null;dx++)for(int dz=-ring;dz<=ring&&root==null;dz++){
                 if(Math.max(Math.abs(dx),Math.abs(dz))!=ring)continue;BlockPos c=col.offset(dx*SEAT_STEP,0,dz*SEAT_STEP);
-                if(!l.hasChunkAt(c.offset(-radius,0,-radius))||!l.hasChunkAt(c.offset(radius,0,radius))||!l.hasChunkAt(c.offset(-radius,0,radius))||!l.hasChunkAt(c.offset(radius,0,-radius))){unloaded++;continue;}
+                if(!CampaignChunks.loaded(l,c.offset(-radius,0,-radius))||!CampaignChunks.loaded(l,c.offset(radius,0,radius))||!CampaignChunks.loaded(l,c.offset(-radius,0,radius))||!CampaignChunks.loaded(l,c.offset(radius,0,-radius))){unloaded++;continue;}
                 BlockPos r=new BlockPos(c.getX(),ground(l,c.getX(),c.getZ()),c.getZ());
                 if(overlaps(r,u.kind,taken)){crowded++;continue;}
                 String bad=siteProblem(l,r,radius);if(bad==null)root=r;else{if(bad.equals("site_water"))water++;else{blocked++;if(first==null)first=bad;}}
@@ -380,7 +380,7 @@ public final class CampaignBases {
     private static BlockState vehicle(net.minecraft.world.level.block.Block b,CampaignUnit u){return b.defaultBlockState().setValue(CampaignVehicleBlock.FACING,CampaignVehicles.facing(u)).setValue(CampaignVehicleBlock.WRECK,false);}
     public static void destroy(ServerLevel l,CampaignSavedData d,CampaignUnit u){CampaignNode n=d.nodes.get(u.node);if(n==null)return;
         if(n.blocks.containsValue(u.id))com.yourname.radaraddon.munition.terrain.AmmoChunkLeases.request(l,u.id,new net.minecraft.world.level.ChunkPos(BlockPos.containing(u.pos)),com.yourname.radaraddon.munition.terrain.LeasePurpose.EVENT,2);
-        for(var row:new ArrayList<>(n.blocks.entrySet()))if(row.getValue().equals(u.id)&&l.hasChunkAt(row.getKey())){BlockPos root=BlockPos.containing(u.pos);BlockState expected=state(u);
+        for(var row:new ArrayList<>(n.blocks.entrySet()))if(row.getValue().equals(u.id)&&CampaignChunks.loaded(l,row.getKey())){BlockPos root=BlockPos.containing(u.pos);BlockState expected=state(u);
             // Vehicles (10-21) leave their burning hulk: no longer a campaign block (unprotected), cleared when the replacement's pad is laid.
             if(CampaignVehicles.vehicle(u.kind)&&row.getKey().equals(root)&&l.getBlockState(root).getBlock() instanceof CampaignVehicleBlock){l.setBlock(root,l.getBlockState(root).setValue(CampaignVehicleBlock.WRECK,true),3);if(l.getBlockEntity(root) instanceof CampaignVehicleBlockEntity be)be.markWreck(l);}
             else if((row.getKey().equals(root)&&expected!=null&&l.getBlockState(root).is(expected.getBlock()))||FleetStructure.owns(l,row.getKey(),root))l.removeBlock(row.getKey(),false);n.blocks.remove(row.getKey());}

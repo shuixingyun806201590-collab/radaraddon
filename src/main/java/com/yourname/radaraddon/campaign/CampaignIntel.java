@@ -58,7 +58,7 @@ public final class CampaignIntel {
         Vec3 pos=playerPos(p);var bounds=ship==null?null:VsPhysics.worldBounds(ship);
         double bottom=bounds!=null&&Double.isFinite(bounds.minY)?bounds.minY:pos.y-(ship==null?8:0);
         double floor=l.getSeaLevel();BlockPos b=BlockPos.containing(pos);
-        if(l.hasChunkAt(b))floor=Math.max(floor,l.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,b.getX(),b.getZ()));
+        if(CampaignChunks.loaded(l,b))floor=Math.max(floor,l.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,b.getX(),b.getZ()));
         return airborne(bottom,floor);
     }
     public static boolean airborne(double bottom,double floor){return bottom-floor>AIR_CLEARANCE;}
@@ -96,8 +96,8 @@ public final class CampaignIntel {
             // Visual sighting: twice a second per player (staggered); intel ages are 40/100 ticks, so nothing downstream goes stale.
             // spark 10-19: every unit within 256 blocks, every tick, through VS's ship-aware clip was 22% of the server tick.
             if(Math.floorMod(d.clock+p.getId(),VISUAL_TICKS)==0)
-            for(CampaignUnit u:d.units.values())if(u.alive()&&u.pos.distanceToSqr(playerPos(p))<256*256&&l.hasChunkAt(BlockPos.containing(u.pos))){
-                if(l.clip(new net.minecraft.world.level.ClipContext(playerPos(p).add(0,p.getEyeHeight(),0),u.pos,net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,p)).getType()==net.minecraft.world.phys.HitResult.Type.MISS)remember(l,p,u,u.pos,u.vel,1);
+            for(CampaignUnit u:d.units.values())if(u.alive()&&u.pos.distanceToSqr(playerPos(p))<256*256&&CampaignChunks.loaded(l,BlockPos.containing(u.pos))){
+                if(CampaignSight.clear(l,p,u,playerPos(p).add(0,p.getEyeHeight(),0),u.pos,d.clock))remember(l,p,u,u.pos,u.vel,1); // terrain screen first, clip answers held 1 s
             }
             send(l,d,p,false);
         }
