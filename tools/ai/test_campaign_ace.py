@@ -52,16 +52,51 @@ check('BLUEPRINT = "default:" + AcePilot.BLUEPRINT_NAME;' in camp and 'BLUEPRINT
       and (root / "ai_schematics/default-FV-80.nbt").exists() and "default-FV-80.nbt" in (root / "ai_schematics/index.txt").read_text(encoding="utf-8")
       and '"name":"FV-80"' in (root / "ai_vehicles/bundled.json").read_text(encoding="utf-8"), "the ace is the user's FV-80, bundled in the jar (/cai spawn default FV-80)")
 check("com.yourname.radaraddon.campaign.AcePilot.note(lvl, id, name);" in (ROOT / "src/main/java/com/yourname/radaraddon/ai/AiFarKeep.java").read_text(encoding="utf-8")
-      and "if (now - row.getValue() > 200 || CampaignBodies.member(l, sid)) {" in ace and "nearestPlayerVehicle(l, VsPhysics.worldPos(ship))" in ace,
-      "a /cai-spawned FV-80 flies the figures against the nearest player vehicle; campaign aces are not flown twice")
+      and "if (now - row.getValue() > 200 || CampaignBodies.member(l, sid)) {" in ace and "nearestFoe(l, VsPhysics.worldPos(ship))" in ace
+      and "Object foe = ship != null && VsPhysics.worldPos(ship) != null ? ship : p;" in ace and "if (foe instanceof Entity e)" in ace
+      and "AcePilot.nearestFoe(l, u.pos)" in camp,
+      "a /cai-spawned FV-80 flies the figures against the nearest player (their VS vehicle, else on foot); campaign aces are not flown twice")
 spar = (ROOT / "src/main/java/com/yourname/radaraddon/deadlystrike/DsNoxesSpar.java").read_text(encoding="utf-8")
 ghost = (ROOT / "src/main/java/com/yourname/radaraddon/ai/BvrAirGhost.java").read_text(encoding="utf-8")
 check("return !ace(other) && (two(other) || fox2Two(other) || bvrTwo(other));" in spar and '|| ace(raw);' in spar
       and "return named(raw) && !ace(raw) && !two(raw)" in spar, "noxes2 / noxes-FOX2-2 / noxes-FOX3-2 and the FV-80 are rivals; the other noxes leave it alone")
-check("if (scan.brain || !scan.gear && !ace) {" in ghost, "the fighter AI flies the FV-80 though it carries no radaraddon racks")
-check("if (vel.length() < BOOST_TOP) VsPhysics.applyForce(ship, nose.scale(VsPhysics.mass(ship) * BOOST_ACC));" in ace
-      and "GAP = 60, COOLDOWN = 220" in ace and "if (ahead < -.2 && dist >= CHASE_RANGE && dist < NATIVE_FOE_RANGE) {" in ace,
-      "afterburner between figures; figures more often; reversal onto a foe left behind")
+check("if (scan.brain || !scan.gear) {" in ghost and "!ace" not in ghost
+      and "AcePilot.note(sl, myId, com.yourname.radaraddon.campaign.AcePilot.BLUEPRINT_NAME);" in ghost
+      and "AiContraptions.ensure(sl, myId, com.yourname.radaraddon.campaign.AcePilot.BLUEPRINT_NAME);" in ghost
+      and ghost.index("AiContraptions.ensure(sl, myId") < ghost.index("if (!shouldRun(sl, pos, myId, gt)) return;"),
+      "TAOV's AI flies the FV-80 (ours picks VS ships only, 10-25 \"更笨了\"); the every-tick ai_air hook notes it for figures and flaps")
+check("boost = d > BOOST_MIN && nose.dot(rel.scale(1 / d)) > BOOST_CONE;" in ace and "if (boost) VsPhysics.applyForce(" in ace
+      and "GAP = 60, COOLDOWN = 220" in ace
+      and "if (ahead < -.2 && dist < NATIVE_FOE_RANGE && (dist >= CHASE_RANGE || closing <= 0 && dist > REVERSE_MIN)) {" in ace,
+      "afterburner only with the foe ahead and far; figures more often; reversal onto a foe left behind or after an overshoot")
+trace = (ROOT / "src/main/java/com/yourname/radaraddon/campaign/AceTrace.java").read_text(encoding="utf-8")
+check('AceTrace.fly(l, sid, "taov", -1, pos, vel, nose, local(ship, 1, 0, 0), agl(l, pos), foe, fp, foeVel(foe, fp), boost);' in ace
+      and 'AceTrace.event(l, sid, "start "' in ace and 'AceTrace.event(l, sid, "end "' in ace and "AceTrace.close();" in ace
+      and '"ace_" + LocalDateTime.now().format(FILE_TS) + ".ndjson"' in trace and "->" not in trace and "::" not in trace
+      and "(now - m.start) % AceTrace.FIGURE_SAMPLE == 0" in ace and r'append(",\"w\":")' in trace,
+      "flight trace logs/radaraddon/ace_*.ndjson: position, velocity, nose, wing, foe (every 5 ticks, every 2 in a figure); figure start / end")
+# the 3D viewer (tools/ai/ace_viewer.html) simulates the figures with a port of AcePilot.pose: its constants and formulas must stay in step
+viewer = (ROOT / "tools/ai/ace_viewer.html").read_text(encoding="utf-8")
+maneuver = (ROOT / "src/main/java/com/yourname/radaraddon/campaign/AceManeuver.java").read_text(encoding="utf-8")
+lengths = re.search(r"LENGTH = \{([^}]*)\}", maneuver).group(1).replace(" ", "")
+same = [
+    "peak * (1 - smooth((t - .55) / .45))", "s * (.4 + .35 * smooth((t - .55) / .45))", "s * (1 - .65 * Math.sin(Math.PI * t))",
+    "Math.PI * smooth(Math.min(1, t / .25))", "s * (1 + .2 * smooth(t))", "Math.PI * smooth(Math.min(1, t / .7))", "s * (1 - .2 * smooth(t))",
+    "side.multiplyScalar(-r * w * Math.sin(phi))".replace("side.multiplyScalar", "side.scale"),
+]
+check("const LENGTH = [" + lengths.replace(",", ", ") + "];" in viewer
+      and "COBRA_PITCH = " + re.search(r"COBRA_PITCH = (\d+)", ace).group(1) + "," in viewer
+      and "FIGURE_SPEED_MAX = " + re.search(r"FIGURE_SPEED_MAX = (\d+)", ace).group(1) + ", GUN_FROM = " + re.search(r"GUN_FROM = ([.\d]+)", ace).group(1) + ", CHASE_RANGE = " + re.search(r"CHASE_RANGE = (\d+)", ace).group(1) + "," in viewer
+      and "(m.type == AceManeuver.COBRA || m.type == AceManeuver.KULBIT) && t > GUN_FROM" in ace and "(type === 0 || type === 1) && t > GUN_FROM" in viewer
+      and all(f in ace for f in same) and all(f.replace("side.scale", "side.multiplyScalar") in viewer for f in same)
+      and 'o.k === "fly"' in viewer and 'o.k === "ev"' in viewer and "o.w" in viewer and "o.ft" in viewer,
+      "3D viewer: figure model in step with AcePilot.pose / AceManeuver.LENGTH; reads the NDJSON trace")
+check("else if (dist < cobraReach(closing, vel.length()) && ready(sid, AceManeuver.COBRA, now))" in ace
+      and "return .75 * (closing + .4 * speed) * AceManeuver.LENGTH[AceManeuver.COBRA] / 20.0;" in ace
+      and "else if (dist < KULBIT_RANGE && ready(sid, AceManeuver.KULBIT, now))" in ace
+      and "const cobraReach = (closing, speed) => .75 * (closing + .4 * speed) * LENGTH[0] / 20;" in viewer
+      and "KULBIT_RANGE = " + re.search(r"KULBIT_RANGE = (\d+)", ace).group(1) + ";" in viewer,
+      "cobra only when the chaser is close enough to overshoot during it (else kulbit inside 450); viewer shows the same pick")
 # moving parts: every contraption row sits on a compact_flap controller of the TAOV blueprint
 sys.path.insert(0, str(ROOT / "tools/ai"))
 import jar_ai_blueprint as jb  # noqa: E402

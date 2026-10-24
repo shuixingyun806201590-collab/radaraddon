@@ -42,6 +42,7 @@ public final class AiContraptions {
 	private static final Map<String, List<CompoundTag>> ROWS = new HashMap<>();
 	private static final Map<Long, Long> NEXT = new HashMap<>();
 	private static final Map<Long, Boolean> LOGGED = new HashMap<>();
+	private static final Map<Long, String> NOTED = new HashMap<>();
 
 	/** AiFarKeep.keepFromManager: a TAOV AI manager of blueprint `name` (default namespace) is alive on hull `sid`. */
 	public static void ensure(Object level, long sid, String name) {
@@ -63,21 +64,30 @@ public final class AiContraptions {
 	private static void restore(ServerLevel l, long sid, String name, List<CompoundTag> rows) {
 		Object ship = VsPhysics.shipById(l, sid);
 		AABB yardBox = ship == null ? null : VS2ReflectionHelper.getShipyardAABB(ship);
-		if (yardBox == null) return;
+		if (yardBox == null) {
+			note(sid, name, "no shipyard box yet");
+			return;
+		}
 		ServerLevel yard = VS2ReflectionHelper.resolveShipyardLevel(ship, l);
 		if (yard == null) yard = l;
 		AiSchematicFinder finder = new AiSchematicFinder(yard, sid);
 		ExistingBlockEntities.forEachBox(yard, (int) Math.floor(yardBox.minX) - 1, (int) Math.floor(yardBox.minY) - 1, (int) Math.floor(yardBox.minZ) - 1,
 				(int) Math.ceil(yardBox.maxX) + 1, (int) Math.ceil(yardBox.maxY) + 1, (int) Math.ceil(yardBox.maxZ) + 1, finder);
-		if (finder.origin == null) return;
+		if (finder.origin == null) {
+			note(sid, name, "no taov_core:ai_schematic block on the hull");
+			return;
+		}
 		BlockPos o = finder.origin;
 		List<Entity> present = yard.getEntities((Entity) null, yardBox.inflate(8));
-		int added = 0;
+		int added = 0, there = 0, refused = 0;
 		for (CompoundTag row : rows) {
 			Vec3 at = new Vec3(o.getX() + row.getDouble("x"), o.getY() + row.getDouble("y"), o.getZ() + row.getDouble("z"));
 			CompoundTag tag = row.getCompound("entity").copy();
 			String type = tag.getString("id");
-			if (has(present, type, at)) continue;
+			if (has(present, type, at)) {
+				there++;
+				continue;
+			}
 			tag.remove("UUID");
 			tag.remove("Passengers");
 			ListTag pos = new ListTag();
@@ -97,14 +107,25 @@ public final class AiContraptions {
 				tag.getCompound("Contraption").put("Anchor", anchor);
 			}
 			Entity e = EntityType.loadEntityRecursive(tag, yard, AiContraptionPlace.INSTANCE);
-			if (e == null) continue;
+			if (e == null) {
+				refused++;
+				continue;
+			}
 			e.moveTo(at.x, at.y, at.z, e.getYRot(), e.getXRot());
 			if (yard.addFreshEntity(e)) added++;
+			else refused++;
 		}
+		if (added == 0) note(sid, name, there + " of " + rows.size() + " already on, " + refused + " refused by the game");
 		if (added > 0 && LOGGED.put(sid, Boolean.TRUE) == null) {
 			if (LOGGED.size() > 256) LOGGED.clear();
 			RadarAddonMod.LOGGER.info("AI contraptions: {} moving part(s) of {} put back on ship {}", added, name, sid);
 		}
+	}
+
+	/** Once per hull: why nothing was put back (user 10-25 log had no line either way). */
+	private static void note(long sid, String name, String why) {
+		if (NOTED.size() > 256) NOTED.clear();
+		if (!why.equals(NOTED.put(sid, why))) RadarAddonMod.LOGGER.info("AI contraptions of {} on ship {}: {}", name, sid, why);
 	}
 
 	private static boolean has(List<Entity> present, String type, Vec3 at) {
