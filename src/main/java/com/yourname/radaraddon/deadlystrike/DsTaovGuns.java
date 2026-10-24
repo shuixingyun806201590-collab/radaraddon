@@ -25,6 +25,7 @@ public final class DsTaovGuns implements DsPhysicalGunProvider {
     @Override public Object store(BlockEntity block) { return magazine(block); }
     @Override public int rounds(Object store) { return store instanceof GunAmmoBlockEntity magazine ? ammunition(magazine) : -1; }
     @Override public int launch(BlockEntity block, Object ship, long host, Vec3 aim) { return fire(block, ship, host, aim); }
+    @Override public int launch(BlockEntity block, Object ship, long host, Vec3 aim, double minDot) { return fire(block, ship, host, aim, minDot); }
     public static boolean supports(BlockEntity block) { return block instanceof GunBlockEntity; }
 
     public static GunAmmoBlockEntity magazine(BlockEntity block) {
@@ -48,7 +49,14 @@ public final class DsTaovGuns implements DsPhysicalGunProvider {
         return total;
     }
 
-    public static int fire(BlockEntity block, Object ship, long host, Vec3 aim) {
+    public static int fire(BlockEntity block, Object ship, long host, Vec3 aim) { return fire(block, ship, host, aim, 0.99); }
+
+    /**
+     * minDot below 0.99: the gun fires once the aim is inside that cone and the round goes out along the aim at the gun's speed, like a
+     * slewing chin gun. Campaign gunships strafe a person on foot this way (user 10-24: "武装直升机是会攻击地面玩家的"; a fixed gun
+     * never lined up within 8 degrees on a target below).
+     */
+    public static int fire(BlockEntity block, Object ship, long host, Vec3 aim, double minDot) {
         if (!(block instanceof GunBlockEntity gun) || !(gun.getLevel() instanceof ServerLevel level)
                 || !VS2ReflectionHelper.isLiveMinecraftLevel(level) || gun.shouldFire()) return 0;
         long now = level.getGameTime();
@@ -69,7 +77,8 @@ public final class DsTaovGuns implements DsPhysicalGunProvider {
                 || !Double.isFinite(from.lengthSqr()) || !Double.isFinite(velocity.lengthSqr())) return 0;
         Vec3 desired = aim.subtract(from);
         if (desired.lengthSqr() < 1 || desired.lengthSqr() > velocity.lengthSqr() * 80 * 80
-                || desired.normalize().dot(velocity.normalize()) < 0.99) return 0;
+                || desired.normalize().dot(velocity.normalize()) < minDot) return 0;
+        if (minDot < 0.99) velocity = desired.normalize().scale(velocity.length());
         var obstruction = WorldShipRayClip.clip(level, from, aim, host);
         if (obstruction != null && obstruction.shipId() > 0 && (obstruction.shipId() == host
                 || IffRegistry.isFriend(level, host, obstruction.shipId())

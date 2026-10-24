@@ -60,7 +60,10 @@ public final class DsMountedGuns {
         return rounds > 0 ? rounds : unknown ? -1 : 0;
     }
 
-    public static int fire(ServerLevel level, Object ship, long host, Vec3 aim) {
+    public static int fire(ServerLevel level, Object ship, long host, Vec3 aim) { return fire(level, ship, host, aim, 0.99); }
+
+    /** As {@link #fire}, native (TAOV) guns firing anywhere inside acos(minDot) of their line (DsTaovGuns.fire). */
+    public static int fire(ServerLevel level, Object ship, long host, Vec3 aim, double minDot) {
         if (level == null || ship == null || host <= 0 || aim == null
                 || !Double.isFinite(aim.x) || !Double.isFinite(aim.y) || !Double.isFinite(aim.z)
                 || !VS2ReflectionHelper.isLiveMinecraftLevel(level)
@@ -72,7 +75,7 @@ public final class DsMountedGuns {
         for (BlockEntity block : observed) {
             if (nativeGuns != null && nativeGuns.recognizes(block)) {
                 DsLaunchContext.begin(0L, false, host);
-                try { fired += nativeGuns.launch(block, ship, host, aim); } finally { DsLaunchContext.end(); }
+                try { fired += nativeGuns.launch(block, ship, host, aim, minDot); } finally { DsLaunchContext.end(); }
                 continue;
             }
             if (!(block instanceof RcwsStationBlockEntity station)) continue;
