@@ -87,7 +87,7 @@ public final class CampaignHeliSteer {
         com.yourname.radaraddon.ai.AiHeliRotor.keep(l,ship,sid); // FighterAirPilot spins the rotor only when it flies the hull itself
         Vec3 nose=nose(l,ship,sid);
         double gy=goal.y;
-        if(!station){BlockPos col=BlockPos.containing(u.pos.x,0,u.pos.z);if(l.hasChunkAt(col))gy=Math.max(gy,l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,col.getX(),col.getZ())+CRUISE_AGL);
+        if(!station){BlockPos col=BlockPos.containing(u.pos.x,0,u.pos.z);if(CampaignChunks.loaded(l,col))gy=Math.max(gy,l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,col.getX(),col.getZ())+CRUISE_AGL);
             gy=Math.max(gy,com.yourname.radaraddon.ai.AiAltitude.floorAhead(l,u.pos.x,u.pos.z,nose.x,nose.z,nose.x,nose.z)+CRUISE_AGL);} // en route: over the ground here and ahead (heliOrbit's floorAhead), not into a ridge
         double dy=Math.max(-.4,Math.min(.5,(gy-u.pos.y)*.04));
         double fx=goal.x-u.pos.x,fz=goal.z-u.pos.z,hd=Math.hypot(fx,fz);

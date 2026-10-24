@@ -253,6 +253,10 @@ check("if(mustBeReal(d,u)){" in bodies4 and "if(n<=REPOOL_FAST){u.spawnRetryAt=d
       "a formation bomber / transport pooled by TAOV in flight is rebuilt at once (inside the no-spawn ring too), at most twice per unit")
 check("TAOV_DESTROY.remove(id)" in bodies4 and "taovCaller()" in bodies4 and '"taov.MixinAIManagerDestroyNote"' in (ROOT / "src/main/resources/mixins.radaraddon.json").read_text(encoding="utf-8"),
       "the pool log line names TAOV's destruction type and the TAOV frames that pooled the hull")
+camp_dir = ROOT / "src/main/java/com/yourname/radaraddon/campaign"
+leaks = [f.name for f in camp_dir.glob("*.java") if f.name != "CampaignChunks.java" and ".hasChunkAt(" in f.read_text(encoding="utf-8")]
+check(not leaks and "getChunkNow(p.getX()>>4,p.getZ()>>4)!=null" in rd("CampaignChunks.java"),
+      "campaign guard-then-read checks use loaded-now chunks, not ticket-level hasChunkAt (hitch 10-25 sync loads) " + str(leaks))
 check('VERSION="9"' in rd("CampaignNetwork.java") and "CampaignSiegeView.site(" in rd("CampaignIntel.java"), "snapshot carries wave-defence sites (channel 9)")
 
 print(f"{'PASS' if FAIL == 0 else 'FAIL'} campaign_capture {PASS} passed, {FAIL} failed")

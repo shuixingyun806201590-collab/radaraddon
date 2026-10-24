@@ -550,6 +550,7 @@ public final class MissileChaseFeedCapture {
     }
 
     private static void clearTrack() {
+        boolean wasTracking = wantId != null || !"IDLE".equals(status);
         selectedSeeker=false;selectedEntityId=-1;
         wantId = null;
         status = "IDLE";
@@ -560,6 +561,8 @@ public final class MissileChaseFeedCapture {
         // (200 ms or more apart), so wiping it here made the corner tile blink to the placeholder.
         if (!(poseWanted && lastFrameWasPose)) hasFrame = false;
         submergedHold = false;
-        FeedCaptureGlState.forceFullRestore(Minecraft.getInstance());
+        // Once, when a track ends: called every idle client tick it rebound the framebuffers 20 times a second for nothing
+        // (hitch 10-25: 6 % of this mod's client samples, glBindFramebuffer).
+        if (wasTracking) FeedCaptureGlState.forceFullRestore(Minecraft.getInstance());
     }
 }

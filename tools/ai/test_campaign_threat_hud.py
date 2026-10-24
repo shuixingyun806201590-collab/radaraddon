@@ -124,7 +124,7 @@ def main():
     bod = (SRC / "CampaignBodies.java").read_text(encoding="utf-8")
     check("slotPriority" in bod and "CampaignRaids.overTarget(l,d,u);" in bod, "attacking bombers get live slots first; live raid bombers drop bombs")
     raids = (SRC / "CampaignRaids.java").read_text(encoding="utf-8")
-    check("INTERVAL_MS=48L*3600_000" in raids and "if(!l.hasChunkAt(column))return;" in raids and "s.approved=true;s.attackMs=now+LEAD_MS" in raids, "raids: 48 h, admin approval, announced time, no bombs on unloaded chunks")
+    check("INTERVAL_MS=48L*3600_000" in raids and "if(!CampaignChunks.loaded(l,column))return;" in raids and "s.approved=true;s.attackMs=now+LEAD_MS" in raids, "raids: 48 h, admin approval, announced time, no bombs on unloaded chunks")
     vs = (SRC.parent / "vs2/PhysicsDiagCommands.java").read_text(encoding="utf-8")
     check('literal("baseraid")' in vs and "TOGGLE_BASE_RAID" in (SRC.parent / "network/PhysDiagActionPacket.java").read_text(encoding="utf-8"), "/vsphys baseraid + diagnostics button")
     import re as _re

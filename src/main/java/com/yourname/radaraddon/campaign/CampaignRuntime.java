@@ -367,7 +367,7 @@ public final class CampaignRuntime {
             if(u.node!=n.id||u.kind.mobile()||!u.alive())continue;
             u.hp=0;u.pending=new net.minecraft.nbt.CompoundTag();
             net.minecraft.core.BlockPos at=net.minecraft.core.BlockPos.containing(u.pos);
-            if(l.hasChunkAt(at)){
+            if(CampaignChunks.loaded(l,at)){
                 l.sendParticles(net.minecraft.core.particles.ParticleTypes.EXPLOSION,u.pos.x+.5,u.pos.y+1,u.pos.z+.5,3,1.5,1,1.5,0);
                 l.playSound(null,at,net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE,net.minecraft.sounds.SoundSource.BLOCKS,2f,.9f);
             }

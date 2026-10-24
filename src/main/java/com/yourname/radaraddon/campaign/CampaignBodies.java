@@ -393,7 +393,7 @@ public final class CampaignBodies {
         int x0=(int)Math.floor(box.minX),y0=(int)Math.floor(box.minY),z0=(int)Math.floor(box.minZ),x1=(int)Math.ceil(box.maxX)-1,y1=(int)Math.ceil(box.maxY)-1,z1=(int)Math.ceil(box.maxZ)-1;
         if((long)(x1-x0+1)*(y1-y0+1)*(z1-z0+1)>600_000L)return 0;
         int n=0;BlockPos.MutableBlockPos p=new BlockPos.MutableBlockPos();
-        for(int x=x0;x<=x1;x++)for(int z=z0;z<=z1;z++){if(!yard.hasChunkAt(p.set(x,y0,z)))return 0;for(int y=y0;y<=y1;y++)if(!yard.getBlockState(p.set(x,y,z)).isAir())n++;}
+        for(int x=x0;x<=x1;x++)for(int z=z0;z<=z1;z++){if(!CampaignChunks.loaded(yard,p.set(x,y0,z)))return 0;for(int y=y0;y<=y1;y++)if(!yard.getBlockState(p.set(x,y,z)).isAir())n++;}
         return n;
     }
     private static boolean bind(ServerLevel l,CampaignSavedData d,CampaignUnit u,Object ship){

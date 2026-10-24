@@ -48,7 +48,7 @@ public final class CampaignFront {
     private static final Map<Integer,Long> STATION_AT=new HashMap<>();
     static final long STATION_WAIT=20*20,STATION_GIVE_UP=45*20;
     /** The height the transport settles to over the site's centre to lower the pallet: DROP_AGL over the ground there (user 10-24: "悬停在投放目标中心上，然后降落一点，然后投放"). */
-    static double dropHeight(ServerLevel l,Vec3 c){BlockPos col=BlockPos.containing(c.x,0,c.z);return (l.hasChunkAt(col)?l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,col.getX(),col.getZ()):c.y)+DROP_AGL;}
+    static double dropHeight(ServerLevel l,Vec3 c){BlockPos col=BlockPos.containing(c.x,0,c.z);return (CampaignChunks.loaded(l,col)?l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,col.getX(),col.getZ()):c.y)+DROP_AGL;}
     private static boolean onStation(ServerLevel l,CampaignSavedData d,CampaignSite s,CampaignUnit t){
         if(!t.live()||flat(t.pos,s.pos)>CampaignSiege.HOVER_RANGE){STATION_AT.remove(s.id);return false;} // away from the site: the wait starts again
         long waited=d.clock-STATION_AT.computeIfAbsent(s.id,k->d.clock);
@@ -432,7 +432,7 @@ public final class CampaignFront {
 
     // ---------------- 托盘 ----------------
     private static void drop(ServerLevel l,CampaignSite s,CampaignUnit t,double f){
-        BlockPos col=BlockPos.containing(s.pos.x,0,s.pos.z);if(!l.hasChunkAt(col))return;
+        BlockPos col=BlockPos.containing(s.pos.x,0,s.pos.z);if(!CampaignChunks.loaded(l,col))return;
         double ground=l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,col.getX(),col.getZ()),top=t.pos.y-6;
         Vec3 at=new Vec3(t.pos.x+(s.pos.x-t.pos.x)*f,top+(ground-top)*f,t.pos.z+(s.pos.z-t.pos.z)*f);
         UUID id=DROP.get(s.id);Entity e=id==null?null:l.getEntity(id);
@@ -454,7 +454,7 @@ public final class CampaignFront {
     private static void dropGone(ServerLevel l,CampaignSite s){HOVER_AT.remove(s.id);STATION_AT.remove(s.id);UUID id=DROP.remove(s.id);if(id!=null){Entity e=l.getEntity(id);if(e!=null)e.discard();}}
     /** 重启/崩溃留下的下落展示实体。 */
     private static void sweepDisplays(ServerLevel l,CampaignSite s){
-        if(!l.hasChunkAt(BlockPos.containing(s.pos)))return;
+        if(!CampaignChunks.loaded(l,BlockPos.containing(s.pos)))return;
         for(Display.BlockDisplay e:l.getEntitiesOfClass(Display.BlockDisplay.class,new AABB(s.pos.x-160,l.getMinBuildHeight(),s.pos.z-160,s.pos.x+160,l.getMaxBuildHeight(),s.pos.z+160)))
             if(e.getTags().contains(PALLET_TAG))e.discard();
     }
@@ -464,7 +464,7 @@ public final class CampaignFront {
         Block b=palletBlock();if(b==null)return;
         BlockPos c=BlockPos.containing(s.pos.x,0,s.pos.z);
         for(int dx=0;dx<2;dx++)for(int dz=0;dz<2;dz++){
-            BlockPos col=c.offset(dx,0,dz);if(!l.hasChunkAt(col))continue;BlockPos p=new BlockPos(col.getX(),l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,col.getX(),col.getZ()),col.getZ());
+            BlockPos col=c.offset(dx,0,dz);if(!CampaignChunks.loaded(l,col))continue;BlockPos p=new BlockPos(col.getX(),l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,col.getX(),col.getZ()),col.getZ());
             if(!l.getBlockState(p).canBeReplaced())continue;
             if(l.setBlock(p,b.defaultBlockState(),3))s.pallet.add(p);
         }
