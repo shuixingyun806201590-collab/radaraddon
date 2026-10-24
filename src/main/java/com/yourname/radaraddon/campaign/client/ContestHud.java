@@ -178,7 +178,7 @@ public final class ContestHud {
     static final double[][] BUDGET_PUSH = {{-235, 16, -32, 6, 4, .25, 180}, {235, 20, 32, 8, 4, 1, 0}, {-25, 85, -2, 24, 3, 1.75, 90}};
     static final double[][] PIECE_AT = {{0, 0}, {-7.4, -5.4}, {-7.4, 5.4}, {-14.8, 0}};
     /**
-     * War-zone side-mission cut-in "支线任务 · 轰炸战区": one fixed lens, three T-72Bs abreast and broadside (the nearest
+     * War-zone side-mission cut-in "支线任务 · 轰炸战区": one fixed lens, two T-72Bs abreast and broadside (the nearer
      * cropped to its turret and upper hull) crawling and braking as the C-17 comes in from far off in true perspective and
      * goes over the lens. Length, when it is overhead (s); the pallets' drops (close in) and the flare bursts, the turrets'
      * traverse (s); the lens's focal length (px), the C-17's height over the lens and the lens's over the ground (m); the
@@ -190,7 +190,7 @@ public final class ContestHud {
      * road wheels.
      */
     static final double ZONE_LEN = 6.4, ZONE_OVER = 3.25, ZONE_F = 340, ZONE_ALT = 13, ZONE_CAM = 2;
-    static final double[][] ZONE_TANKS = {{12.7, 36, .2}, {.6, 20, .1}, {-4, 9, 0}}, ZONE_DROP_TO = {{5, 21}, {12, 25}, {-1, 30}};
+    static final double[][] ZONE_TANKS = {{.6, 20, .1}, {-4, 9, 0}}, ZONE_DROP_TO = {{5, 21}, {12, 25}, {-1, 30}};
     static final double ZONE_V = 1.6, ZONE_BRAKE = 2.55, ZONE_BRAKE_LEN = .45;
     static final double[] ZONE_DROPS = {2.8, 2.9, 3}, ZONE_FLARES = {2.25, 2.6, 2.9}, ZONE_TURN = {3.6, 5.3};
     static final int[] ZONE_SKY = {0x2A3442, 0x4A5868, 0x8A8478, 0xB09A7A};
@@ -199,7 +199,7 @@ public final class ContestHud {
     static final double[] C17_FWD = {-.53 / Math.hypot(.53, 1), 0, -1 / Math.hypot(.53, 1)}, C17_SPAN = {1 / Math.hypot(.53, 1), 0, -.53 / Math.hypot(.53, 1)};
     static final String T72_TRACK = "M-30.5 2.6 L31 3.2 C34.8 3.2 35.6 7.4 33.6 9.8 L30.6 12.6 L-27.6 12.6 L-32.6 10.4 C-35.6 7.8 -34.6 2.6 -30.5 2.6 Z";
     static final String T72_HULL = "M-34.8 -2.6 L25 -2.6 L34.8 2.4 L33.8 4.4 L30.6 8.2 L-33.4 8.2 L-34.8 5.2 Z";
-    static final String T72_TURRET = "M-13.6 -2.6 C-14.4 -5.6 -12 -8.2 -6 -9.2 C-1 -9.9 6 -9.9 11 -9 C15.5 -8.2 19 -6 20.5 -3.8 L20.5 -2.6 Z";
+    static final String T72_TURRET = "M-13.6 -2.6 C-14.8 -6.4 -12.2 -9.3 -6 -10.4 C-1 -11.1 6 -11.1 11 -10.2 C16.2 -9.2 19.8 -6.6 20.9 -3.8 L20.6 -2.6 Z";
     static final double T72_WD = 36;
     static final double[] T72_WHEELS = {-22.2, -13.6, -5, 3.6, 12.2, 20.8};
     private static final int[] HELI_CLOSE = {0, 1, 2, 3, 5};   // SIDE_HELI without its rocket pod: the swapped load goes there
@@ -1496,16 +1496,16 @@ public final class ContestHud {
         }
         double[] pl = c17At(t);
         if (t > .3 && pl[2] > 30) c17Fly(c, pl, cx, hz, t);
-        for (double[] tk : ZONE_TANKS) {   // the three tanks broadside, far to near: each scaled by its depth, its deck showing a little more the nearer it is
+        for (double[] tk : ZONE_TANKS) {   // the two tanks broadside, far to near: each scaled by its depth, its deck showing a little more the nearer it is
             double sc = ZONE_F * .1 / tk[1], gy = hz + ZONE_F * ZONE_CAM / tk[1];
             double[] dv = zoneDrive(t - ZONE_BRAKE - tk[2]);
             t72(c, cx + ZONE_F * (tk[0] + dv[0]) / tk[1], gy - 12.6 * sc, sc,
-                    1.2 * ease(seg(t, ZONE_TURN[0] + tk[2], ZONE_TURN[1] + tk[2])), 1 / tk[1], t + tk[1], dv[0] * 10, dv[1], dv[2]);
+                    (Math.atan2(tk[1], -tk[0]) - .06) * ease(seg(t, ZONE_TURN[0] + tk[2], ZONE_TURN[1] + tk[2])), 1 / tk[1], t + tk[1], dv[0] * 10, dv[1], dv[2], tk[0] + dv[0]);   // the gun swung to just off the lens
         }
         c.pop();
         if (t > ZONE_OVER - .15 && t < ZONE_OVER + .2) c.fill(rect(cx - bw / 2, y, bw, bh), 0x000000, (float) (.3 * Math.sin(Math.PI * (t - ZONE_OVER + .15) / .35)));   // its shadow over the lens
         c.end();
-        if (t > .3) text(g, font, decode("T-72B  ×3", t - .3, .3), cx - 188 + shx, y + 12 + shy, 6, W, al, 0, 1.2);
+        if (t > .3) text(g, font, decode("T-72B  ×2", t - .3, .3), cx - 188 + shx, y + 12 + shy, 6, W, al, 0, 1.2);
         if (t > .5) text(g, font, decode("ARMOR ACTIVE", t - .5, .3), cx - 188 + shx, y + 20 + shy, 6, HOS, al, 0, 1.2);
         if (t > ZONE_DROPS[0]) text(g, font, decode("C-17  AIRDROP", t - ZONE_DROPS[0], .3), cx + 122 + shx, y + 70 + shy, 6, W2, al, 0, 1.2);
         if (t > ZONE_FLARES[0]) text(g, font, decode("FLARES", t - ZONE_FLARES[0], .3), cx + 122 + shx, y + 78 + shy, 6, HOS, al, 0, 1.2);
@@ -1674,7 +1674,7 @@ public final class ContestHud {
      * The T-72B side-on, true to the real tank, nose +x, at (x, y) scaled sc; th the turret's traverse (0 the gun along +x,
      * toward the lens as it grows); kz how far its far side rises on the screen per unit of depth; t its own clock; roll
      * units driven (the ground links stay put, wheels and sprocket turn); pitch nose-down (deg) as it brakes; dust 0..1 off
-     * the tracks. The deck and upper glacis faces with louvres and four rows of Kontakt-1 (the near row proud side-on); the
+     * the tracks; wx0 its x in the world (m), its depth being 1 / kz - for the gun's true perspective. The deck and upper glacis faces with louvres and four rows of Kontakt-1 (the near row proud side-on); the
      * hull side, dozer blade, tow hook; the drum and unditching log on the back; the track, six dished road wheels with
      * ribs, the toothed rear sprocket and spoked front idler; the rubber skirt in bolted panels, K-1 on its front ones;
      * fender boxes, the exhaust outlet and its soot, the headlights; road dust. The cast turret with its bustle bin,
@@ -1682,7 +1682,7 @@ public final class ContestHud {
      * 902A smoke tubes, the cheek and roof K-1 - each placed by bearing and drawn behind the dome on the far side - and the
      * 125 mm gun out of its canvas boot: tapering, lit along the top, sleeve clamps, fume extractor, muzzle; the exhaust.
      */
-    private static void t72(ThreatCanvas c, double x, double y, double sc, double th, double kz, double t, double roll, double pitch, double dust) {
+    private static void t72(ThreatCanvas c, double x, double y, double sc, double th, double kz, double t, double roll, double pitch, double dust, double wx0) {
         final int cG = 0x454A32, cGd = 0x2F3322, cGl = 0x646A46, cGt = 0x596040, cE = 0x4E5436, cEt = 0x6C7350, cB = 0x23261A, cLit = 0xD8C08A, cInk = 0x15170F;
         c.push(); c.translate(x, y); c.scale(sc);
         for (int k = 0; k < 10; k++) {   // the dust the tracks throw up behind
@@ -1698,13 +1698,15 @@ public final class ContestHud {
         c.fill(new double[]{25, -2.6, 34.8, 2.4, 34.8, 2.4 + dz, 25, -2.6 + dz}, cGl, 1f);
         c.line(-34.8, -2.6 + dz, 25, -2.6 + dz, .3, cLit, .7f);
         c.line(25, -2.6 + dz, 34.8, 2.4 + dz, .3, cLit, .8f);
-        // glacis Kontakt-1: four rows down the slope, six across; the near row standing proud of the plate side-on
+        // glacis Kontakt-1: four rows down the slope, three blocks across, each a box standing proud of the plate - its top
+        // face on the glacis, its near end side-on
         for (int k = 0; k < 4; k++) {
-            double p0x = 25 + 2.45 * (k + .08), p0y = -2.6 + 1.25 * (k + .08), p1x = p0x + 2.45 * .84, p1y = p0y + 1.25 * .84;
-            for (int r = 5; r >= 0; r--) eraBrick(c, p0x + .41, p0y - .8 + dz * r / 6, 2.45 * .84, 1.25 * .84, 0, dz / 6 * .85, cEt, cB);
-            double[] prof = {p0x, p0y, p1x, p1y, p1x + .41, p1y - .8, p0x + .41, p0y - .8};
-            c.fill(prof, cE, 1f);
+            double p0x = 25 + 2.45 * (k + .06), p0y = -2.6 + 1.25 * (k + .06), p1x = p0x + 2.45 * .88, p1y = p0y + 1.25 * .88;
+            for (int r = 2; r >= 0; r--) eraBrick(c, p0x + .33, p0y - .65 + dz * (r / 3.0 + .02), 2.45 * .88, 1.25 * .88, 0, dz * .3, cE, cGd);
+            double[] prof = {p0x, p0y, p1x, p1y, p1x + .33, p1y - .65, p0x + .33, p0y - .65};
+            c.fill(prof, cGd, 1f);
             t72Outline(c, prof, .7f);
+            c.line(p0x + .33, p0y - .65, p1x + .33, p1y - .65, .3, cEt, .8f);
         }
         // the hull side, the deck edge catching the light; the dozer blade folded under the nose, a tow hook
         t72Fill(c, T72_HULL, cG, 1f, true);
@@ -1838,13 +1840,17 @@ public final class ContestHud {
         for (double[] pit : new double[][]{{-8, -6.5}, {-3, -7.8}, {5, -7}, {10, -6}, {-10, -4.2}, {0, -5}}) c.fill(ThreatCanvas.circle(pit[0], pit[1], .3, .3), cGd, .45f);   // the casting's pits
         c.fill(new double[]{-13.4, -2.6, 20.5, -2.6, 20.5, -3.2, -13.6, -3.2}, cGd, .9f);
         c.pop();
-        c.fill(ThreatCanvas.circle(3, -9.2 + tz, 12, Math.max(.3, kz * 13)), cGt, 1f);
-        c.line(-9, -9.6 + tz, 14, -9.1 + tz, .3, cLit, .55f);
+        c.fill(ThreatCanvas.circle(3, -10.2 + tz, 12, Math.max(.3, kz * 13)), cGt, 1f);
+        c.line(-9, -10.6 + tz, 14, -10.1 + tz, .3, cLit, .55f);
         for (int i = 0; i < n; i++) if (Math.sin(items[i][0]) >= 0) t72Item(c, items[i], th, kz, tz);   // the near side
-        // the 125 mm gun out of its canvas boot: tapering barrel, lit along the top, thermal-sleeve clamps, fume extractor, muzzle lip
-        double[] m = t72Ring(th, 19.5, -6.2, tz, kz);
-        double gl = 44, ex = m[0] + ct * gl, ey = m[1] + kz * gl * st, gx = ex - m[0], gy = ey - m[1], glen = Math.max(1e-6, Math.hypot(gx, gy)), nx = -gy / glen, ny = gx / glen;
-        double w0 = t72Hw(0, st), w38 = t72Hw(.38, st), w45 = t72Hw(.45, st) + .75, w52 = t72Hw(.52, st), w1 = t72Hw(1, st);
+        // the 125 mm gun out of its canvas boot: tapering barrel, lit along the top, thermal-sleeve clamps, fume extractor, muzzle
+        // lip; at the lens's height it stays level as it turns, and in true perspective it foreshortens toward the lens and
+        // its muzzle grows (pz: the tank's depth over the muzzle's)
+        double[] m = t72Ring(th, 19.5, -6.6, tz, kz);
+        double gl = 44, zt = 1 / kz, zm = Math.max(.35 * zt, zt - gl * .1 * st), pz = zt / zm;
+        double ex = 10 * zt * ((wx0 + m[0] * .1 + gl * .1 * ct) / zm - wx0 / zt), ey = m[1] + .05 * gl * st, gx = ex - m[0], gy = ey - m[1];
+        double glen = Math.max(1e-6, Math.hypot(gx, gy)), nx = -gy / glen, ny = gx / glen, fore = Math.max(.05, Math.min(1, glen / gl));
+        double w0 = t72Hw(0, pz), w38 = t72Hw(.38, pz), w45 = t72Hw(.45, pz) + .75, w52 = t72Hw(.52, pz), w1 = t72Hw(1, pz);
         t72Bar(c, m, gx, gy, nx, ny, 0, .38, w0, w38, cG);
         t72Bar(c, m, gx, gy, nx, ny, .52, 1, w52, w1, cG);
         t72Bar(c, m, gx, gy, nx, ny, .37, .53, w45, w45, cG);
@@ -1852,17 +1858,20 @@ public final class ContestHud {
         c.line(m[0] + nx * w0 * .6, m[1] + ny * w0 * .6, ex + nx * w1 * .6, ey + ny * w1 * .6, .35, cGd, .6f);
         c.line(m[0] + gx * .37 - nx * (w45 - .35), m[1] + gy * .37 - ny * (w45 - .35), m[0] + gx * .53 - nx * (w45 - .35), m[1] + gy * .53 - ny * (w45 - .35), .35, 0x7A7E56, .8f);
         for (double f2 : new double[]{.12, .26, .66, .84}) {
-            double wf = t72Hw(f2, st) + .15;
+            double wf = t72Hw(f2, pz) + .15;
             c.line(m[0] + gx * f2 - nx * wf, m[1] + gy * f2 - ny * wf, m[0] + gx * f2 + nx * wf, m[1] + gy * f2 + ny * wf, .4, cB, .9f);
         }
         t72Bar(c, m, gx, gy, nx, ny, .975, 1, w1 + .2, w1 + .2, cGd);
-        if (st > .5) {   // the muzzle, turned to the lens
-            c.fill(ThreatCanvas.circle(ex, ey, .3 + 1.1 * st, 1.25), 0x3A3E2C, 1f);
-            c.fill(ThreatCanvas.circle(ex, ey, .2 + .7 * st, .8), 0x050505, (float) ((st - .5) * 2));
+        if (fore < .7) {   // the muzzle, turned to the lens
+            double mw = w1 + .2, ff = 1 - fore;
+            double[] mz = ThreatCanvas.circle(ex, ey, mw * (.2 + .8 * ff), mw);
+            c.fill(mz, 0x3A3E2C, 1f);
+            c.stroke(mz, true, .25, cInk, .8f);
+            c.fill(ThreatCanvas.circle(ex, ey, mw * .62 * ff, mw * .62), 0x050505, (float) Math.min(1, (.7 - fore) * 2.5));
         }
-        t72Bar(c, m, gx, gy, nx, ny, -.03, .075, 2.7, t72Hw(.075, st) + .35, 0x55583E);   // the canvas boot over the gun's root, in folds
+        t72Bar(c, m, gx, gy, nx, ny, -.03 / fore, .075 / fore, 2.3, t72Hw(.075, pz) + .3, 0x55583E);   // the canvas boot over the gun's root, in folds
         for (int k = 0; k < 3; k++) {
-            double f2 = -.01 + k * .028, wf = 2.6 - k * .35;
+            double f2 = (-.01 + k * .028) / fore, wf = 2.2 - k * .3;
             c.line(m[0] + gx * f2 - nx * wf, m[1] + gy * f2 - ny * wf, m[0] + gx * f2 + nx * wf, m[1] + gy * f2 + ny * wf, .3, cGd, .7f);
         }
         for (int k = 0; k < 6; k++) {   // exhaust off the left fender
@@ -1872,8 +1881,8 @@ public final class ContestHud {
         c.pop();
     }
 
-    /** The gun's half-width f of the way to the muzzle, thickening a little as it turns to the lens (st). */
-    private static double t72Hw(double f, double st) { return (1.45 - .4 * f) * (1 + .3 * st * f); }
+    /** The gun's half-width f of the way to the muzzle, growing toward it by its nearness pz (the tank's depth over the muzzle's). */
+    private static double t72Hw(double f, double pz) { return (1.45 - .4 * f) * (1 + (pz - 1) * f); }
 
     /** A length of the gun from f0 to f1 of the way to the muzzle, half-widths w0 to w1 across (nx, ny), outlined. */
     private static void t72Bar(ThreatCanvas c, double[] m, double gx, double gy, double nx, double ny, double f0, double f1, double w0, double w1, int col) {
@@ -1944,7 +1953,7 @@ public final class ContestHud {
         } else if (kind == 8) {
             t72Brick(c, t72Ring(a, 15.5 - it[2] * .6, -7.4 + it[3] * 2.1, tz, kz), a, 2.6, 1.9, true);
         } else {
-            t72Brick(c, t72Ring(a, 13 - it[2] * 1.6, -9.4 - it[2] * .15, tz, kz), a, 2.4, 1.1, false);
+            t72Brick(c, t72Ring(a, 13 - it[2] * 1.6, -10.2 - it[2] * .2, tz, kz), a, 2.4, 1.1, false);
         }
     }
 
