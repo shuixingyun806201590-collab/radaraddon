@@ -1,0 +1,600 @@
+{
+  "pass": true,
+  "failures": [],
+  "errors": [],
+  "badResponses": [],
+  "source": "32c638e3df56cb864d8f9c23c89373f15348ab76",
+  "hashes": [
+    {
+      "file": "explosionlarge_atlas.png",
+      "match": true
+    },
+    {
+      "file": "explosionsmall_atlas.png",
+      "match": true
+    },
+    {
+      "file": "warium_shock_ring_1.png",
+      "match": true
+    },
+    {
+      "file": "warium_shock_ring_2.png",
+      "match": true
+    },
+    {
+      "file": "warium_shock_ring_3.png",
+      "match": true
+    },
+    {
+      "file": "warium_shock_ring_4.png",
+      "match": true
+    },
+    {
+      "file": "warium_frag.png",
+      "match": true
+    },
+    {
+      "file": "jdam_explode_near.ogg",
+      "match": true
+    },
+    {
+      "file": "jdam_explode_far.ogg",
+      "match": true
+    }
+  ],
+  "samples": [
+    0,
+    0.5,
+    1.1,
+    2.3,
+    2.6,
+    2.8,
+    3.4,
+    5,
+    7,
+    10,
+    12.8,
+    12.99,
+    13,
+    13.01,
+    15,
+    17.99,
+    18,
+    18.05,
+    18.25,
+    18.55,
+    18.7,
+    19.2,
+    20.5,
+    22.1,
+    24.6,
+    26,
+    28
+  ],
+  "nonFinite": 0,
+  "maxHeadGap": 0,
+  "maxSupportGap": 4.622637600810057e-8,
+  "minY": 0.0007303511956706643,
+  "endpoint": [
+    0,
+    0.040000000298023225,
+    -200
+  ],
+  "lod": [
+    {
+      "d": 5,
+      "rings": 512,
+      "maxIndex": 4095,
+      "uvEnd": 99.99749755859375
+    },
+    {
+      "d": 70,
+      "rings": 256,
+      "maxIndex": 2047,
+      "uvEnd": 99.99749755859375
+    },
+    {
+      "d": 180,
+      "rings": 128,
+      "maxIndex": 1023,
+      "uvEnd": 99.99749755859375
+    },
+    {
+      "d": 70,
+      "rings": 256,
+      "maxIndex": 2047,
+      "uvEnd": 99.99749755859375
+    },
+    {
+      "d": 5,
+      "rings": 512,
+      "maxIndex": 4095,
+      "uvEnd": 99.99749755859375
+    }
+  ],
+  "maxTransferDisplacement": 0.4777787053306217,
+  "rewind": 0,
+  "framing": [
+    {
+      "t": 3,
+      "x": -0.563068487768572,
+      "y": -0.3324541252852297
+    },
+    {
+      "t": 4,
+      "x": 0.5053516870516706,
+      "y": 0.33242249063445284
+    },
+    {
+      "t": 5,
+      "x": 0.5676288470401128,
+      "y": 0.26626023711110236
+    },
+    {
+      "t": 7,
+      "x": 0.6118664461940553,
+      "y": 0.14450014716077011
+    },
+    {
+      "t": 9,
+      "x": 0.6202968155142202,
+      "y": 0.06226036216737627
+    },
+    {
+      "t": 12,
+      "x": 0.6194197416146743,
+      "y": 0.004324175010271987
+    },
+    {
+      "t": 13,
+      "x": 0.6191874592612748,
+      "y": -0.002979393011106511
+    }
+  ],
+  "maxSprites": 116,
+  "maxFrags": 216,
+  "maxRings": 6,
+  "maxBatches": 7,
+  "resources": [
+    {
+      "geometries": 23,
+      "textures": 16
+    },
+    {
+      "geometries": 23,
+      "textures": 16
+    },
+    {
+      "geometries": 23,
+      "textures": 16
+    }
+  ],
+  "beforeBlast": {
+    "sprites": 0,
+    "fragments": 0,
+    "rings": 0,
+    "batches": 0
+  },
+  "afterBlast": {
+    "sprites": 0,
+    "fragments": 0,
+    "rings": 0,
+    "batches": 0
+  },
+  "originRange": [
+    25,
+    200
+  ],
+  "maxSampleGap": 3.977272727272748,
+  "audio": [
+    {
+      "file": "./fx/jdam_explode_near.ogg",
+      "duration": 8.298666666666668
+    },
+    {
+      "file": "./fx/jdam_explode_far.ogg",
+      "duration": 10.048
+    }
+  ],
+  "states": [
+    {
+      "t": 0,
+      "payout": 0,
+      "head": [
+        0,
+        0.798125,
+        0.71875
+      ],
+      "sprites": 0,
+      "fragments": 0,
+      "rings": 0,
+      "batches": 0
+    },
+    {
+      "t": 0.5,
+      "payout": 0,
+      "head": [
+        0,
+        0.812281684758676,
+        0.7238342859460595
+      ],
+      "sprites": 0,
+      "fragments": 0,
+      "rings": 0,
+      "batches": 0
+    },
+    {
+      "t": 1.1,
+      "payout": 0,
+      "head": [
+        0,
+        0.8487851231357856,
+        0.7447249722110088
+      ],
+      "sprites": 0,
+      "fragments": 0,
+      "rings": 0,
+      "batches": 0
+    },
+    {
+      "t": 2.3,
+      "payout": 0,
+      "head": [
+        0,
+        0.8874670219104362,
+        0.7864963945417254
+      ],
+      "sprites": 0,
+      "fragments": 0,
+      "rings": 0,
+      "batches": 0
+    },
+    {
+      "t": 2.6,
+      "payout": 0,
+      "head": [
+        0,
+        0.8874681843397265,
+        0.7864950057425043
+      ],
+      "sprites": 0,
+      "fragments": 0,
+      "rings": 0,
+      "batches": 0
+    },
+    {
+      "t": 2.8,
+      "payout": 0.005437434846527031,
+      "head": [
+        0,
+        3.278728810543317,
+        -2.1566417268453897
+      ],
+      "sprites": 0,
+      "fragments": 0,
+      "rings": 0,
+      "batches": 0
+    },
+    {
+      "t": 3.4,
+      "payout": 0.05329158037871805,
+      "head": [
+        0,
+        9.361237597506177,
+        -11.676027626836488
+      ],
+      "sprites": 0,
+      "fragments": 0,
+      "rings": 0,
+      "batches": 0
+    },
+    {
+      "t": 5,
+      "payout": 0.20198618460588946,
+      "head": [
+        0,
+        18.499999105901956,
+        -41.25510177272657
+      ],
+      "sprites": 0,
+      "fragments": 0,
+      "rings": 0,
+      "batches": 0
+    },
+    {
+      "t": 7,
+      "payout": 0.415126646269673,
+      "head": [
+        0,
+        18.886474893299482,
+        -83.65406810919471
+      ],
+      "sprites": 0,
+      "fragments": 0,
+      "rings": 0,
+      "batches": 0
+    },
+    {
+      "t": 10,
+      "payout": 0.7406464005337339,
+      "head": [
+        0,
+        8.01061850372278,
+        -148.408085226173
+      ],
+      "sprites": 0,
+      "fragments": 0,
+      "rings": 0,
+      "batches": 0
+    },
+    {
+      "t": 12.8,
+      "payout": 0.9864035395602391,
+      "head": [
+        0,
+        0.11332489505218778,
+        -197.29532410702055
+      ],
+      "sprites": 0,
+      "fragments": 0,
+      "rings": 0,
+      "batches": 0
+    },
+    {
+      "t": 12.99,
+      "payout": 0.9977605115294474,
+      "head": [
+        0,
+        0.0425340977162669,
+        -199.86635017655797
+      ],
+      "sprites": 0,
+      "fragments": 0,
+      "rings": 0,
+      "batches": 0
+    },
+    {
+      "t": 13,
+      "payout": 1,
+      "head": [
+        0,
+        0.040000000298023225,
+        -200
+      ],
+      "sprites": 0,
+      "fragments": 0,
+      "rings": 0,
+      "batches": 0
+    },
+    {
+      "t": 13.01,
+      "payout": 1,
+      "head": [
+        0,
+        0.04000000029802324,
+        -200
+      ],
+      "sprites": 0,
+      "fragments": 0,
+      "rings": 0,
+      "batches": 0
+    },
+    {
+      "t": 15,
+      "payout": 1,
+      "head": [
+        0,
+        0.040000000298023225,
+        -200
+      ],
+      "sprites": 0,
+      "fragments": 0,
+      "rings": 0,
+      "batches": 0
+    },
+    {
+      "t": 17.99,
+      "payout": 1,
+      "head": [
+        0,
+        0.040000000298023225,
+        -200
+      ],
+      "sprites": 0,
+      "fragments": 0,
+      "rings": 0,
+      "batches": 0
+    },
+    {
+      "t": 18,
+      "payout": 1,
+      "head": [
+        0,
+        0.040000000298023225,
+        -200
+      ],
+      "sprites": 1,
+      "fragments": 6,
+      "rings": 1,
+      "batches": 3
+    },
+    {
+      "t": 18.05,
+      "payout": 1,
+      "head": [
+        0,
+        0.040000000298023225,
+        -200
+      ],
+      "sprites": 7,
+      "fragments": 30,
+      "rings": 1,
+      "batches": 3
+    },
+    {
+      "t": 18.25,
+      "payout": 1,
+      "head": [
+        0,
+        0.040000000298023225,
+        -200
+      ],
+      "sprites": 41,
+      "fragments": 126,
+      "rings": 3,
+      "batches": 5
+    },
+    {
+      "t": 18.55,
+      "payout": 1,
+      "head": [
+        0,
+        0.040000000298023225,
+        -200
+      ],
+      "sprites": 106,
+      "fragments": 216,
+      "rings": 6,
+      "batches": 6
+    },
+    {
+      "t": 18.7,
+      "payout": 1,
+      "head": [
+        0,
+        0.040000000298023225,
+        -200
+      ],
+      "sprites": 114,
+      "fragments": 216,
+      "rings": 6,
+      "batches": 7
+    },
+    {
+      "t": 19.2,
+      "payout": 1,
+      "head": [
+        0,
+        0.040000000298023225,
+        -200
+      ],
+      "sprites": 116,
+      "fragments": 216,
+      "rings": 4,
+      "batches": 5
+    },
+    {
+      "t": 20.5,
+      "payout": 1,
+      "head": [
+        0,
+        0.040000000298023225,
+        -200
+      ],
+      "sprites": 47,
+      "fragments": 216,
+      "rings": 0,
+      "batches": 3
+    },
+    {
+      "t": 22.1,
+      "payout": 1,
+      "head": [
+        0,
+        0.040000000298023225,
+        -200
+      ],
+      "sprites": 35,
+      "fragments": 216,
+      "rings": 0,
+      "batches": 2
+    },
+    {
+      "t": 24.6,
+      "payout": 1,
+      "head": [
+        0,
+        0.040000000298023225,
+        -200
+      ],
+      "sprites": 2,
+      "fragments": 132,
+      "rings": 0,
+      "batches": 2
+    },
+    {
+      "t": 26,
+      "payout": 1,
+      "head": [
+        0,
+        0.040000000298023225,
+        -200
+      ],
+      "sprites": 0,
+      "fragments": 18,
+      "rings": 0,
+      "batches": 1
+    },
+    {
+      "t": 28,
+      "payout": 1,
+      "head": [
+        0,
+        0.040000000298023225,
+        -200
+      ],
+      "sprites": 0,
+      "fragments": 0,
+      "rings": 0,
+      "batches": 0
+    }
+  ],
+  "seededPattern": {
+    "reproducible": true,
+    "different": true
+  },
+  "seedBudgets": [
+    {
+      "seed": 1,
+      "sprites": 109,
+      "fragments": 216,
+      "plumes": 29,
+      "rings": 6
+    },
+    {
+      "seed": 3011,
+      "sprites": 116,
+      "fragments": 216,
+      "plumes": 37,
+      "rings": 6
+    },
+    {
+      "seed": 8127,
+      "sprites": 110,
+      "fragments": 216,
+      "plumes": 30,
+      "rings": 6
+    },
+    {
+      "seed": 77,
+      "sprites": 120,
+      "fragments": 216,
+      "plumes": 40,
+      "rings": 6
+    },
+    {
+      "seed": 24680,
+      "sprites": 114,
+      "fragments": 216,
+      "plumes": 33,
+      "rings": 6
+    },
+    {
+      "seed": 4294967295,
+      "sprites": 108,
+      "fragments": 216,
+      "plumes": 27,
+      "rings": 6
+    }
+  ]
+}

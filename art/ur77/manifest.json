@@ -1,0 +1,70 @@
+{
+  "name": "ur77",
+  "triangles": 608,
+  "meshes": 11,
+  "groups": 10,
+  "animations": [
+    "deploy_line",
+    "raise_launcher"
+  ],
+  "finite": true,
+  "closed_bounds": {
+    "min": [
+      -0.5,
+      0.0,
+      -1.0
+    ],
+    "max": [
+      0.5,
+      1.0,
+      1.0
+    ],
+    "envelope": [
+      1,
+      1,
+      2
+    ]
+  },
+  "style": {
+    "atlas": [
+      128,
+      128
+    ],
+    "primary_texels_per_block": 16,
+    "single_round": true,
+    "static_structure_triangles": 408,
+    "original_textures": true,
+    "source": "original geometry and face-painted atlas; Bread 2.6.0 visual-language study only"
+  },
+  "rope": {
+    "type": "separate procedural continuous mesh",
+    "prototype": "preview/rope-renderer.js",
+    "baked_segment_bones": false,
+    "game_integration": "NOT_IMPLEMENTED",
+    "texture": "models/ur77/rope.png",
+    "pixels_per_world_unit": 16
+  },
+  "presentation": {
+    "version": "native-aspect-10",
+    "range_m": 200,
+    "range_origin": "launcher centre; rocket tail socket lands at Z=-200",
+    "charged_range_m": [
+      25,
+      200
+    ],
+    "uncharged_lead_m": [
+      0,
+      25
+    ],
+    "duration_s": 28,
+    "detonation_s": [
+      18,
+      18.55
+    ],
+    "blast_samples": 45,
+    "damage": "NOT_IMPLEMENTED; visual sample spacing is not damage spacing",
+    "fx_sources": "preview/fx/sources.json",
+    "storage": "visible coil represents packing, not a physically conserved 200m coil",
+    "terrain": "flat preview only"
+  }
+}

@@ -1,0 +1,57 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><link rel="icon" href="data:,"><title>排雷索 · 200 米布索与起爆</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#26302b;color:#e6e8dc;font:14px system-ui}canvas{display:block}aside{position:absolute;z-index:2;top:20px;left:20px;width:276px;padding:22px;background:#19231ff2;border:1px solid #637059;border-radius:8px;max-height:calc(100vh - 65px);overflow:auto}small{color:#c6b587;font-size:10px;letter-spacing:2px}h1{font-size:27px;margin:13px 0 0}p{color:#b2bfad;font-size:12px;line-height:1.8}.rule{height:1px;background:#465443;margin:15px 0}button,select{background:#354633;border:1px solid #738363;color:#e1e6d6;border-radius:3px;padding:8px 10px;cursor:pointer;font:inherit}button:hover{background:#4e6146}.row{display:flex;gap:6px;margin:9px 0}#play{background:#b7aa7b;color:#202b20;border-color:#d4c696;width:100%;font-weight:600;font-size:13px}label{display:block;font-size:12px;margin:11px 0}input[type=range]{width:100%;accent-color:#c6b587}#time{font:12px monospace;color:#cbbd93}#phase{color:#e7e5ce;font-size:13px;min-height:24px}a{color:#c7bc96;font-size:12px}footer{position:absolute;left:24px;bottom:16px;color:#b5c1ad;font-size:11px}#badge{position:absolute;right:28px;top:26px;text-align:right;font:12px monospace;color:#e3e3cd;line-height:1.9;pointer-events:none}#legend{position:absolute;right:28px;bottom:26px;color:#d7d7c1;font-size:12px;background:#19231fcc;padding:12px 16px;line-height:1.8;pointer-events:none}.range{color:#eac077;font-size:19px;font-weight:600}#budget{font-size:10px;color:#92a58f}</style>
+<aside><small>RADARADDON / ENGINEERING</small><h1>排雷索发射仓</h1><p>长 2 × 宽 1 × 高 1 格 · 单发<br>面包风格方体 · 固定 200 米展开</p>
+<div class="row"><button data-view="hero">仓体</button><button data-view="stock">盘索</button><button data-view="wide">全线</button></div><div class="row"><button data-view="side">侧面</button><button data-view="front">正面</button><button data-view="rope">索体</button></div>
+<div class="rule"></div><div class="range">25 m — 200 m</div><p>这一整段索体连续起爆。<br>0～25 米为未装药牵引段。</p>
+<button id="play">播放 200 米布索与起爆</button><div class="row"><button id="blast">跳到起爆</button><button id="closeblast">近看爆炸</button></div><div class="row"><button id="reroll">换一组爆炸形态</button></div><div class="row"><button id="pause">暂停</button><button id="reset">复位</button><select id="speed" aria-label="播放速度"><option value="1">正常速度</option><option value=".25">¼ 慢放</option></select></div>
+<input id="scrub" aria-label="动画进度" type="range" min="0" max="28" step=".01" value="0"><div id="time">0.00 / 28.00 s</div><p id="phase">收纳状态</p>
+<label><input id="follow" type="checkbox" checked> 自动跟随与拉远镜头</label><label><input id="loop" type="checkbox"> 循环播放</label><label><input id="sound" type="checkbox"> 开启模组爆炸音效</label><label><input id="markers" type="checkbox" checked> 显示距离与范围标线</label><label><input id="bounds" type="checkbox"> 显示仓体尺寸边界</label>
+<div class="rule"></div><p>复用模组火球、冲击环和破片贴图。<br>拖动旋转 · 滚轮缩放<br>平地演出预览，尚未接入游戏。</p><div id="budget"></div><a href="./fx/sources.json">特效资源来源</a> · <a href="../models/ur77/model.glb">仓体模型</a></aside>
+<div id="badge">10 / NATIVE ASPECT BLAST<br>1 场景单位 = 1 米 = 1 格</div><div id="legend">灰色标记：未装药牵引段<br>橙色标记：25～200 米起爆范围<br>标线用于读距离，不表示伤害宽度。</div><footer>固定射程为本模组玩法设定 · 当前仅制作演示</footer>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script><script type="module">
+import * as T from 'three';import{GLTFLoader}from'./vendor/GLTFLoader.js';import{OrbitControls}from'./vendor/OrbitControls.js';
+import {LineChargeRope} from './rope-renderer.js?rev=native-aspect-10';import {LineBlast,BLAST} from './line-blast.js?rev=native-aspect-10';
+const $=s=>document.querySelector(s),params=new URLSearchParams(location.search),scene=new T.Scene();scene.background=new T.Color('#2f3b32');
+const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.NoToneMapping;document.body.appendChild(renderer.domElement);
+const camera=new T.PerspectiveCamera(37,1,.05,1200),controls=new OrbitControls(camera,renderer.domElement);controls.minDistance=.7;controls.maxDistance=600;controls.autoRotateSpeed=.5;
+scene.add(new T.HemisphereLight(0xffffff,0x909b88,1.5));const sun=new T.DirectionalLight(0xffffff,1.8);sun.position.set(-9,14,-8);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-18,right:18,top:18,bottom:-18,far:80});sun.shadow.normalBias=.025;sun.shadow.bias=-.0003;scene.add(sun);const fill=new T.DirectionalLight(0xffffff,.35);fill.position.set(7,5,6);scene.add(fill);
+const floor=new T.Mesh(new T.PlaneGeometry(800,800),new T.MeshLambertMaterial({color:0x596653}));floor.rotation.x=-Math.PI/2;floor.position.y=-.008;floor.receiveShadow=true;scene.add(floor);
+const grid=new T.GridHelper(600,120,0x82906e,0x7c896a);grid.material.transparent=true;grid.material.opacity=.13;grid.position.z=-100;scene.add(grid);
+const labelSprites=[];const markers=new T.Group();scene.add(markers);
+const stripeVertices=[],stripeColors=[];
+function stripe(x,z,w,h,color){const c=new T.Color(color);for(const [u,v] of [[-.5,-.5],[.5,.5],[.5,-.5],[-.5,-.5],[-.5,.5],[.5,.5]]){stripeVertices.push(x+u*w,.002,z+v*h);stripeColors.push(c.r,c.g,c.b)}}
+for(let d=0;d<=200;d+=5)for(const x of [-4,4])stripe(x,-d,.15,2.7,d<25?0xb8c1b2:0xb19762);
+for(const d of [0,25,50,100,150,200]){
+  stripe(0,-d,8,.13,d<25?0xb8c1b2:0xe1b869);
+  const c=document.createElement('canvas');c.width=256;c.height=64;const ctx=c.getContext('2d');ctx.fillStyle='#17251ee0';ctx.fillRect(0,0,256,64);ctx.fillStyle=d<25?'#c8d0c3':'#ecd6a1';ctx.font='bold 34px system-ui';ctx.textAlign='center';ctx.fillText(d+' m',128,44);
+  const map=new T.CanvasTexture(c),m=new T.Sprite(new T.SpriteMaterial({map,depthTest:false,depthWrite:false,transparent:true}));m.position.set(12,1,-d);m.scale.set(12,3,1);markers.add(m);labelSprites.push(m);
+}
+const markerGeometry=new T.BufferGeometry();markerGeometry.setAttribute('position',new T.Float32BufferAttribute(stripeVertices,3));markerGeometry.setAttribute('color',new T.Float32BufferAttribute(stripeColors,3));
+markers.add(new T.Mesh(markerGeometry,new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.6,depthWrite:false,side:T.DoubleSide})));
+const bounds=new T.Box3Helper(new T.Box3(new T.Vector3(-.5,0,-1),new T.Vector3(.5,1,1)),0xd3bf83);bounds.visible=false;scene.add(bounds);$('#bounds').onchange=e=>bounds.visible=e.target.checked;$('#markers').onchange=e=>{markers.visible=e.target.checked;$('#legend').hidden=!e.target.checked};
+const gltf=await new GLTFLoader().loadAsync('../models/ur77/model.glb?rev=native-aspect-10'),model=gltf.scene;scene.add(model);
+model.traverse(n=>{if(n.isMesh){n.castShadow=true;n.receiveShadow=true;const original=n.material;n.material=new T.MeshLambertMaterial({map:original.map,color:original.color,side:T.DoubleSide,alphaTest:original.alphaTest,emissive:original.emissive,emissiveMap:original.emissiveMap})}});
+const mixer=new T.AnimationMixer(model),action=mixer.clipAction(gltf.animations.find(a=>a.name==='deploy_line'));action.setLoop(T.LoopOnce,1);action.clampWhenFinished=true;action.play();let current=0,playing=false,clock=new T.Clock();
+function modelTime(t){action.reset().play();action.time=t;mixer.update(0);model.updateMatrixWorld(true)}
+const rope=new LineChargeRope(scene,model,modelTime),fx=new LineBlast(scene);if(params.has('seed'))fx.setSeed(Number(params.get('seed')));
+function view(name){$('#follow').checked=false;
+  const p={hero:[3.2,2.4,-3.5],side:[4,.95,0],front:[0,1.5,-4],rear:[2.7,2.3,3.2],top:[.01,5,.01],cover:[3.5,3,-3.5],stock:[2.6,3.5,-2.8],rope:[3.8,2.7,-28],wide:[210,175,-100],blast:[72,50,-65]};
+  if(name==='stock')seek(2.3);if(name==='rope')seek(16);
+  camera.position.fromArray(p[name]||p.hero);controls.target.set(0,name==='stock'?.7:name==='wide'?4:name==='blast'?10:name==='rope'?.15:.5,name==='wide'?-100:name==='blast'?-100:name==='rope'?-29:0);controls.update();
+}
+function follow(t){const head=rope.getHead(),span=Math.max(0,-head.z),u=T.MathUtils.smoothstep(span,0,4),focus=new T.Vector3(0,Math.max(.5,head.y*.5),-span*.5);const radius=Math.hypot(span,head.y)*.5+2,dist=radius/Math.sin(camera.fov*Math.PI/360)*1.12;const fit=focus.clone().addScaledVector(new T.Vector3(1,.8,0).normalize(),dist);camera.position.copy(new T.Vector3(3.2,2.4,-3.5).lerp(fit,u));controls.target.copy(new T.Vector3(0,.5,0).lerp(focus,u));controls.update()}
+function seek(t,auto=false){current=Math.max(0,Math.min(28,t));modelTime(current);rope.update(current);model.getObjectByName('rocket').visible=current<18.75;
+  $('#scrub').value=current;$('#time').textContent=current.toFixed(2)+' / 28.00 s';
+  $('#phase').textContent=current<.1?'收纳状态':current<2.2?'打开方形仓盖':current<2.6?'发射架就绪':current<13?'火箭牵引 · 持续展开至 200 米':current<15?'索体落地 · 保留连续形状':current<18?'布索完成 · 25～200 米待起爆':current<18.55?'整条装药段快速连续起爆':current<24.6?'火球消退 · 冲击环与破片':'效果消散 · 保留未装药牵引段';
+  if(auto&&$('#follow').checked)follow(current);fx.update(current,camera);
+}
+$('#play').onclick=()=>{fx.setSeed(crypto.getRandomValues(new Uint32Array(1))[0]);seek(0);view('hero');$('#follow').checked=true;playing=true};$('#pause').onclick=()=>{playing=!playing;if(!playing)fx.stopAudio()};$('#reset').onclick=()=>{playing=false;fx.stopAudio();seek(0);view('hero');$('#follow').checked=true};
+$('#blast').onclick=()=>{view('wide');seek(17.8);playing=true;fx.previous=17.8};$('#closeblast').onclick=()=>{view('blast');seek(17.8);playing=true;fx.previous=17.8};
+$('#reroll').onclick=()=>{fx.stopAudio();fx.setSeed(crypto.getRandomValues(new Uint32Array(1))[0]);view('wide');seek(17.8);fx.previous=17.8;playing=true};
+$('#scrub').oninput=e=>{playing=false;fx.stopAudio();seek(+e.target.value,true)};$('#sound').onchange=e=>{fx.soundEnabled=e.target.checked;if(!e.target.checked)fx.stopAudio()};
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{playing=false;fx.stopAudio();view(b.dataset.view);if(b.dataset.view==='wide')seek(16)});
+function resize(){renderer.setSize(innerWidth,innerHeight);renderer.setViewport(314,0,Math.max(200,innerWidth-314),innerHeight);camera.aspect=Math.max(200,innerWidth-314)/innerHeight;camera.updateProjectionMatrix()}addEventListener('resize',resize);resize();view(params.get('view')||'hero');$('#follow').checked=!params.has('view');seek(Number(params.get('t')||current),true);playing=params.get('autoplay')==='1';$('#loop').checked=params.get('loop')==='1';
+function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.05),speed=+$('#speed').value;if(playing){seek(current+dt*speed,true);if(current>=28){if($('#loop').checked){fx.setSeed(crypto.getRandomValues(new Uint32Array(1))[0]);seek(0,true)}else playing=false}}controls.update();rope.setViewDistance(camera.position.distanceTo(rope.geometry.boundingSphere.center));fx.update(current,camera);fx.sound(current,playing,speed);for(const label of labelSprites){const w=T.MathUtils.clamp(camera.position.distanceTo(label.position)*.045,.4,12);label.scale.set(w,w/4,1)}renderer.render(scene,camera);
+  $('#budget').textContent=`当前效果：${fx.stats.sprites} 火球 / ${fx.stats.fragments} 破片 / ${fx.stats.batches} 批绘制`;
+}frame();Object.assign(window,{ready:true,model,mixer,seek,view,camera,controls,T,rope,renderer,fx,BLAST,scene});
+</script></html>

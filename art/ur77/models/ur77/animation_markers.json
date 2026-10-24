@@ -1,0 +1,26 @@
+{
+  "scope": "stylized game-art presentation, not real operating data",
+  "deploy_line": {
+    "raise_end": 2.2,
+    "release": 2.6,
+    "stock_empty": 13,
+    "rocket_ground_contact": 13,
+    "settled": 15,
+    "detonation_start": 18,
+    "detonation_end": 18.55,
+    "end": 28
+  },
+  "rope": "procedural attachment; not baked in GLB/Blockbench",
+  "range_m": 200,
+  "charged_range_m": [
+    25,
+    200
+  ],
+  "forward": "-Z",
+  "not_implemented": [
+    "gameplay",
+    "damage",
+    "terrain collision",
+    "track movement"
+  ]
+}
