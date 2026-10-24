@@ -85,11 +85,13 @@ import static com.yourname.radaraddon.campaign.client.ThreatIcons.seg;
  *    ZONE RESUPPLY"); a hard cut to a low close-up of the T-72 side-on filling the band, exhaust smoking, chutes landing
  *    behind: its turret swings round until the gun points almost at the lens and stops with a jolt ("T-72 x3 / ARMOR
  *    ACTIVE", "HIT RALLY POINT").
- * Contest-won cut-in "争夺胜利 · 据点已占领" (user 10-24: draw it as you see fit; accented amber): dawn over the taken site,
- *    one fixed lens a touch off level in true perspective - the sun coming up behind it with its rays and a lens streak,
- *    the enemy's Patriot launchers wrecked and burning black against the glow, smoke leaning off on the wind; two of our
- *    soldiers hoist our flag hand over hand, it flies, one salutes; our jets go over low in a vic ("SITE 03", "CONTROL
- *    nn%", "ENEMY AD DOWN", "SITE CAPTURED").
+ * Contest-won cut-in "争夺胜利 · 据点已占领" (user 10-24: draw it as you see fit, then: too plain, no camera work, the jets'
+ *    coming and going badly done; accented amber): dawn over the taken site in true perspective with a moving camera - low
+ *    behind the nearer wrecked Patriot launcher, burning black against the sunrise, it cranes up and pulls back panning
+ *    right to find our flag going up its pole (user: no people), and settles low on it flying against the sun; grass,
+ *    stones and debris give the move its parallax. Our jets come in from behind the camera, big, seen from below with
+ *    their afterburners lit, sweep over - the camera tilting after them, the shot shaking - pull up and climb away into
+ *    the sunrise ("SITE 03", "CONTROL nn%", "ENEMY AD DOWN", "SITE CAPTURED").
  * Missile-cruiser side-mission cut-in "支线任务 · 摧毁敌方导弹舰" (user 10-24: draw it as you see fit; accented amber):
  *    through our submarine's periscope in high power, riding the swell - a Slava-class cruiser bow-quarter on at 1.5 km in
  *    true perspective (hull loft with its red bottom, twin AK-130, the sixteen P-500 tubes, tower foremast, funnels,
@@ -249,12 +251,16 @@ public final class ContestHud {
     static final double[] SHIP_LIGHT = {.5 / Math.sqrt(.9725), .75 / Math.sqrt(.9725), -.4 / Math.sqrt(.9725)};
     static final int[] SHIP_SKY = {0x5A6670, 0xA8B0B2}, SHIP_SEA = {0x6A777E, 0x3E4C54, 0x2C3940, 0x1C262C};
     /**
-     * Contest-won cut-in "争夺胜利 · 据点已占领": dawn over the taken site, the enemy's launchers wrecked and burning, our
-     * flag hoisted, our jets over. Length (s); the flag going up and the jets' pass (s); the wrecks (x, depth (m), the
-     * pack left at (rad), when its fire flares (s)); the flagpole (x, depth, height (m)); the dawn sky, the ground.
+     * Contest-won cut-in "争夺胜利 · 据点已占领": dawn over the taken site with a moving camera, the enemy's launchers wrecked
+     * and burning, our flag hoisted, our jets in from behind the camera and away into the sunrise. Length (s); the flag
+     * going up and the jets' pass (s); the wrecks (x, depth (m), the pack left at (rad), when its fire flares (s)); the
+     * flagpole (x, depth, height (m)); the camera's path as Bezier controls (x, y, z (m, ground at -LOST_CAM), yaw, pitch
+     * (deg)); the jets' path as Bezier controls (m); the dawn sky, the ground.
      */
     static final double WON_LEN = 6.6;
-    static final double[] WON_RAISE = {.6, 3.1}, WON_PASS = {3.5, 4.9}, WON_POLE = {12, 35, 6};
+    static final double[] WON_RAISE = {2.6, 4.8}, WON_PASS = {3.2, 6.4}, WON_POLE = {12, 35, 6};
+    static final double[][] WON_CAM = {{-9, -.9, 30, 0, 2}, {-6, 2.4, 22, 4, 3}, {0, .8, 12, 5, 5}, {4.75, -.6, 7.95, 2, 6}};
+    static final double[][] WON_JET = {{-8, 9, -70}, {-3, 4.5, 40}, {8, 10, 330}, {35, 240, 1300}};
     static final double[][] WON_WRECKS = {{-13, 44, 0, .2}, {-2, 70, .22, .45}};
     static final int[] WON_SKY = {0x1A2440, 0x3E3A58, 0x5A4A62, 0xA8604E, 0xD0784A, 0xF4B060}, WON_GROUND = {0x3A3034, 0x141418};
     private static final int[] HELI_CLOSE = {0, 1, 2, 3, 5};   // SIDE_HELI without its rocket pod: the swapped load goes there
@@ -307,6 +313,9 @@ public final class ContestHud {
     private static boolean active;
     private static int level;
     private static int site;
+    /** The moving camera (contest-won cut-in): on while that cut draws, its position (m) and yaw / pitch (rad); zoneProj and the launchers' faces go by it. */
+    private static boolean camOn;
+    private static double camX, camY, camZ, camYaw, camPitch;
     private static double wonAt = -99, shipAt = -99, lostAt = -99, zoneAt = -99, setbackAt = -99, budgetAt = -99, nukeAt = -99, armAt = -99, raidAt = -99, strikeAt = -99, frontAt = -99, openAt = -99, closedAt = -99, levelAt = -99, waveEnd, extendAt = -99, extendBy, lastChange = -99, slotsChange = -99, bannerAt = -99, rollAt = -99;
     private static String rollFrom = "";
     private static final java.util.Random RNG = new java.util.Random();
@@ -1583,6 +1592,11 @@ public final class ContestHud {
 
     /** The lens: world metres (x right, y up, z ahead) to {screen x, screen y, depth}, true perspective, horizon at hz. */
     private static double[] zoneProj(double cx, double hz, double x, double y, double z) {
+        if (camOn) {   // the moving camera: hz is then the picture's centre
+            double dx = x - camX, dy = y - camY, dz = z - camZ, cyw = Math.cos(camYaw), syw = Math.sin(camYaw), cp = Math.cos(camPitch), sp = Math.sin(camPitch);
+            double x1 = dx * cyw - dz * syw, z1 = dx * syw + dz * cyw, y1 = dy * cp - z1 * sp, z2 = Math.max(dy * sp + z1 * cp, .5);
+            return new double[]{cx + ZONE_F * x1 / z2, hz - ZONE_F * y1 / z2, z2};
+        }
         double zz = Math.max(z, 2);
         return new double[]{cx + ZONE_F * x / zz, hz - ZONE_F * y / zz, zz};
     }
@@ -2297,9 +2311,9 @@ public final class ContestHud {
                 fx += wp[0] / 4; fy += wp[1] / 4; fz += wp[2] / 4;
             }
             double nx = fx - cb[0], ny = fy - cb[1], nz = fz - cb[2], nl = Math.max(1e-6, Math.sqrt(nx * nx + ny * ny + nz * nz));
-            if (-(nx * fx + ny * fy + nz * fz) <= 0) continue;   // facing away from the lens
+            if (nx * (camX - fx) + ny * (camY - fy) + nz * (camZ - fz) <= 0) continue;   // facing away from the lens
             double lit = .62 + .38 * Math.max(0, (nx * PAC_LIGHT[0] + ny * PAC_LIGHT[1] + nz * PAC_LIGHT[2]) / nl);
-            it[0] = 0; it[1] = fx * fx + fy * fy + fz * fz; it[2] = mix(0x000000, col, lit); it[3] = det == null ? 0 : det[i * 2 + s];
+            it[0] = 0; it[1] = (fx - camX) * (fx - camX) + (fy - camY) * (fy - camY) + (fz - camZ) * (fz - camZ); it[2] = mix(0x000000, col, lit); it[3] = det == null ? 0 : det[i * 2 + s];
             items.add(it);
         }
     }
@@ -2307,14 +2321,14 @@ public final class ContestHud {
     /** A bar of the launcher (a leg, a ram, a run of cable) from a to b, w metres thick: {1, distance², w, colour, 6 coordinates}. */
     private static void pacBar(List<double[]> items, double[] a, double[] b, double w, int col) {
         double mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, mz = (a[2] + b[2]) / 2;
-        items.add(new double[]{1, mx * mx + my * my + mz * mz - .5, w, col, a[0], a[1], a[2], b[0], b[1], b[2]});
+        items.add(new double[]{1, (mx - camX) * (mx - camX) + (my - camY) * (my - camY) + (mz - camZ) * (mz - camZ) - .5, w, col, a[0], a[1], a[2], b[0], b[1], b[2]});
     }
 
     /** A wheel at x along the launcher, z across, its outer face on side s (-1 near): {2, distance², outer?, hub xyz, 16 inner rim points, 16 outer}. */
     private static void pacWheel(List<double[]> items, double ox, double oz, double x, double z, int s) {
         double[] it = new double[6 + 96];
         double[] c0 = pacW(ox, oz, 0, false, x, .55, z), hub = pacW(ox, oz, 0, false, x, .55, z + .17 * s);
-        it[0] = 2; it[1] = c0[0] * c0[0] + c0[1] * c0[1] + c0[2] * c0[2] + .3; it[2] = s < 0 ? 1 : 0; it[3] = hub[0]; it[4] = hub[1]; it[5] = hub[2];
+        it[0] = 2; it[1] = (c0[0] - camX) * (c0[0] - camX) + (c0[1] - camY) * (c0[1] - camY) + (c0[2] - camZ) * (c0[2] - camZ) + .3; it[2] = s < 0 ? 1 : 0; it[3] = hub[0]; it[4] = hub[1]; it[5] = hub[2];
         for (int r = 0; r < 2; r++) for (int k = 0; k < 16; k++) {
             double q = k / 16.0 * Math.PI * 2;
             double[] wp = pacW(ox, oz, 0, false, x + .55 * Math.cos(q), .55 + .55 * Math.sin(q), z + (r == 0 ? -.17 : .17) * s);
@@ -2786,78 +2800,112 @@ public final class ContestHud {
     private static int wonCut(GuiGraphics g, Font font, double now, int w, float minPx) {
         double t = now - wonAt, D = WON_LEN;
         if (t < 0 || t > D) return 0;
-        double cx = w / 2.0, bw = FRONT_W, bh = 92, y = FRONT_Y, mid = y + bh / 2, hz = y + 52;
+        double cx = w / 2.0, bw = FRONT_W, bh = 92, y = FRONT_Y, mid = y + bh / 2, gnd = -LOST_CAM;
         double open = outCubic(seg(t, 0, .3)), close = ease(seg(t, D - .4, D)), h = bh * open * (1 - close), top = y + (bh - h) / 2;
         if (h < .5) return 0;
         float al = (float) flicker(t, D - .4, D);
-        double pass = seg(t, WON_PASS[0], WON_PASS[1]), amp = .1 + (pass > 0 && pass < 1 ? .9 * Math.exp(-Math.pow((pass - .5) / .2, 2)) : 0);   // a rumble as the jets go over
+        double amp = .12 + 1.4 * Math.exp(-Math.pow((t - 4.15) / .3, 2));   // the jets roaring over
         double shx = amp * (Math.sin(t * 53) + .6 * Math.sin(t * 71 + 1.1)), shy = amp * (Math.sin(t * 61 + .4) + .6 * Math.sin(t * 79 + 2.6));
         g.enableScissor((int) Math.floor(cx - bw / 2), (int) Math.floor(top), (int) Math.ceil(cx + bw / 2), (int) Math.ceil(top + h));
         ThreatCanvas c = new ThreatCanvas(g.pose().last().pose(), minPx);
+        double[] sun;
         c.begin();
         c.alpha = al;
-        c.push();
-        c.translate(cx + shx, mid + shy); c.rotate(-2); c.translate(-cx, -mid);   // the fixed lens, a touch off level
-        // the dawn: night going out of the sky, the glow at the horizon, the sun coming up behind the site, its rays
-        vgrad(c, cx - 260, y - 30, 520, hz - y + 30, WON_SKY);
-        double sx = cx + 34, sy = hz - 1 - 5 * ease(seg(t, 0, D));
-        for (int k = 5; k >= 1; k--) { double r = 8 + k * 9; c.fill(ThreatCanvas.circle(sx, sy, r, r), 0xFFCF80, .07f); }
-        c.fill(ThreatCanvas.circle(sx, sy, 8.5, 8.5), 0xFFF2C8, 1f);
-        for (int k = 0; k < 9; k++) {
-            double a = -Math.PI + (k + .5) / 9 * Math.PI, wob = .04 * Math.sin(t * .7 + k);
-            c.fill(new double[]{sx, sy, sx + Math.cos(a - .05 + wob) * 260, sy + Math.sin(a - .05 + wob) * 260, sx + Math.cos(a + .05 + wob) * 260, sy + Math.sin(a + .05 + wob) * 260}, 0xFFD9A0, .06f);
-        }
-        double[] ridge = new double[2 * 29];
-        ridge[0] = cx - 260; ridge[1] = hz + 1;
-        for (int k = 0; k <= 26; k++) { ridge[2 + 2 * k] = cx - 260 + k * 20; ridge[3 + 2 * k] = hz - 2 - 2.2 * Math.abs(Math.sin(k * 1.7)) - (k % 4 == 1 ? 1.6 : 0); }
-        ridge[56] = cx + 260; ridge[57] = hz + 1;
-        c.fill(ridge, 0x1C1A22, 1f);   // the treeline against it
-        vgrad(c, cx - 260, hz, 520, bh + 40, WON_GROUND);
-        c.fill(ThreatCanvas.circle(sx, hz + 3, 120, 4), 0xE09A60, .18f);   // the light lying along the ground
-        // the wrecks: the launchers black against the dawn, burning, their smoke leaning off on the wind
-        for (double[] wr : WON_WRECKS) {
-            double wx = wr[0], wz = wr[1], kz = ZONE_F / wz;
+        wonCamAt(t);
+        try {
+            c.push();
+            c.translate(cx + shx, mid + shy); c.rotate(-3 + 2 * ease(seg(t, 0, D))); c.translate(-cx, -mid);   // the roll easing off as the camera settles
+            // the dawn: the horizon where the far ground meets the sky, the sun on it with its glow and rays
+            double hzS = zoneProj(cx, mid, camX, gnd, camZ + 8000)[1];
+            sun = zoneProj(cx, mid, camX + 250, gnd + 40 + 380 * ease(seg(t, 0, D)), camZ + 8000);
+            c.fill(rect(cx - 260, hzS - 600, 520, 495), WON_SKY[0], .97f);
+            vgrad(c, cx - 260, hzS - 110, 520, 110, WON_SKY);
+            for (int k = 5; k >= 1; k--) { double r = 8 + k * 9; c.fill(ThreatCanvas.circle(sun[0], sun[1], r, r), 0xFFCF80, .07f); }
+            c.fill(ThreatCanvas.circle(sun[0], sun[1], 8.5, 8.5), 0xFFF2C8, 1f);
             for (int k = 0; k < 9; k++) {
-                double a2 = (t * .22 + k / 9.0) % 1, r = (1.2 + 4 * a2) * kz;
-                double[] q = zoneProj(cx, hz, wx - 1 + 9 * a2, -LOST_CAM + 3 + 22 * a2, wz);
-                c.fill(ThreatCanvas.circle(q[0], q[1], r, r), k % 2 == 1 ? 0x2A262C : 0x36303A, (float) (.55 * (1 - a2)));
+                double a = -Math.PI + (k + .5) / 9 * Math.PI, wob = .04 * Math.sin(t * .7 + k);
+                c.fill(new double[]{sun[0], sun[1], sun[0] + Math.cos(a - .05 + wob) * 300, sun[1] + Math.sin(a - .05 + wob) * 300, sun[0] + Math.cos(a + .05 + wob) * 300, sun[1] + Math.sin(a + .05 + wob) * 300}, 0xFFD9A0, .06f);
             }
-            pac3(c, wx, wz, wr[2], cx, hz, .8);
-            double flare = 1 + .7 * Math.exp(-Math.pow((t - wr[3]) / .25, 2));
-            for (int k = 0; k < 3; k++) {   // flames licking up off the wreck: a glow, then tongues from red to white-hot, embers
-                double[] fb = zoneProj(cx, hz, wx - 2 + k * 1.6, -LOST_CAM + 1.4, wz - 1.4);
-                double fw = .7 * kz * flare, fh = (1.6 + .5 * Math.sin(t * 11 + k * 2.3 + wx)) * kz * flare;
-                c.fill(ThreatCanvas.circle(fb[0], fb[1] - fh * .25, fw * 1.7, fh * .7), 0xFF9A40, .16f);
-                int[] fc = {0xC8401A, 0xFF8A2A, 0xFFD27A};
-                double[] fs = {1, .74, .46};
-                for (int j = 0; j < 3; j++) {
-                    double sw = Math.sin(t * 9 + k * 1.7) * fw * .45 * fs[j], sw2 = Math.sin(t * 13 + k * 2.9) * fw * .3 * fs[j], w2 = fw * fs[j], h2 = fh * fs[j];
-                    c.fill(new double[]{fb[0] - w2, fb[1], fb[0] - w2 * .85, fb[1] - h2 * .3, fb[0] - w2 * .4 + sw2, fb[1] - h2 * .7, fb[0] + sw * 1.3, fb[1] - h2,
-                            fb[0] + w2 * .35 + sw, fb[1] - h2 * .66, fb[0] + w2 * .85, fb[1] - h2 * .3, fb[0] + w2, fb[1], fb[0], fb[1] + h2 * .1}, fc[j], .9f);
+            double[] ridge = new double[2 * 43];
+            for (int k = -20; k <= 20; k++) {
+                double[] q = zoneProj(cx, mid, camX + k * 120, gnd + 14 + 9 * Math.abs(Math.sin(k * 1.7)) + (Math.floorMod(k, 4) == 1 ? 8 : 0), camZ + 1500);
+                ridge[2 * (k + 20)] = q[0]; ridge[2 * (k + 20) + 1] = q[1];
+            }
+            ridge[82] = cx + 600; ridge[83] = hzS + 2; ridge[84] = cx - 600; ridge[85] = hzS + 2;
+            c.fill(ridge, 0x1C1A22, 1f);   // the treeline against it
+            vgrad(c, cx - 260, hzS, 520, 120, WON_GROUND);
+            c.fill(rect(cx - 260, hzS + 120, 520, 300), WON_GROUND[WON_GROUND.length - 1], 1f);
+            c.fill(ThreatCanvas.circle(sun[0], hzS + 3, 140, 4), 0xE09A60, .18f);   // the light lying along the ground
+            for (int i = 0; i < 90; i++) {   // the ground's grass, stones and debris: what gives the move its parallax
+                double[] q = zoneProj(cx, mid, -40 + (i * 37) % 80 + .5 * Math.sin(i), gnd, -8 + (i * 53) % 100);
+                if (q[2] < 1.5) continue;
+                double k = ZONE_F / q[2];
+                if (i % 5 == 0) c.fill(ThreatCanvas.circle(q[0], q[1], .35 * k, .12 * k), 0x24222A, .9f);   // a stone
+                else if (i % 7 == 0) c.line(q[0] - .5 * k, q[1], q[0] + .4 * k, q[1] - .15 * k, Math.max(.4, .08 * k), 0x1C1A20, .9f);   // twisted debris
+                else for (int b = -1; b <= 1; b++) c.line(q[0] + b * .08 * k, q[1], q[0] + b * .14 * k + .05 * k * Math.sin(t * 2 + i), q[1] - (.3 + .1 * b * b) * k, Math.max(.3, .03 * k), 0x1E1C22, .8f);   // a grass tuft
+            }
+            // the wrecks, far to near: black against the dawn, burning, their smoke leaning off on the wind
+            double[][] wrecks = WON_WRECKS.clone();
+            if (Math.hypot(wrecks[0][0] - camX, wrecks[0][1] - camZ) < Math.hypot(wrecks[1][0] - camX, wrecks[1][1] - camZ)) { double[] sw = wrecks[0]; wrecks[0] = wrecks[1]; wrecks[1] = sw; }
+            for (double[] wr : wrecks) {
+                double wx = wr[0], wz = wr[1];
+                for (int k = 0; k < 9; k++) {
+                    double a2 = (t * .22 + k / 9.0) % 1;
+                    double[] q = zoneProj(cx, mid, wx - 1 + 9 * a2, gnd + 3 + 22 * a2, wz);
+                    double r = (1.2 + 4 * a2) * ZONE_F / q[2];
+                    c.fill(ThreatCanvas.circle(q[0], q[1], r, r), k % 2 == 1 ? 0x2A262C : 0x36303A, (float) (.55 * (1 - a2)));
                 }
-                for (int e = 0; e < 3; e++) {
-                    double a3 = (t * .9 + e / 3.0 + k * .2) % 1, re = Math.max(.3, .08 * kz);
-                    c.fill(ThreatCanvas.circle(fb[0] + Math.sin(e * 3 + t * 2) * fw * 1.5, fb[1] - fh * (.8 + 2.4 * a3), re, re), 0xFFC060, (float) (.8 * (1 - a3)));
+                pac3(c, wx, wz, wr[2], cx, mid, .8);
+                double flare = 1 + .7 * Math.exp(-Math.pow((t - wr[3]) / .25, 2));
+                for (int k = 0; k < 3; k++) {   // flames licking up off the wreck: a glow, then tongues from red to white-hot, embers
+                    double[] fb = zoneProj(cx, mid, wx - 2 + k * 1.6, gnd + 1.4, wz - 1.4);
+                    double kq = ZONE_F / fb[2], fw = .7 * kq * flare, fh = (1.6 + .5 * Math.sin(t * 11 + k * 2.3 + wx)) * kq * flare;
+                    c.fill(ThreatCanvas.circle(fb[0], fb[1] - fh * .25, fw * 1.7, fh * .7), 0xFF9A40, .16f);
+                    int[] fc = {0xC8401A, 0xFF8A2A, 0xFFD27A};
+                    double[] fs = {1, .74, .46};
+                    for (int j = 0; j < 3; j++) {
+                        double sw = Math.sin(t * 9 + k * 1.7) * fw * .45 * fs[j], sw2 = Math.sin(t * 13 + k * 2.9) * fw * .3 * fs[j], w2 = fw * fs[j], h2 = fh * fs[j];
+                        c.fill(new double[]{fb[0] - w2, fb[1], fb[0] - w2 * .85, fb[1] - h2 * .3, fb[0] - w2 * .4 + sw2, fb[1] - h2 * .7, fb[0] + sw * 1.3, fb[1] - h2,
+                                fb[0] + w2 * .35 + sw, fb[1] - h2 * .66, fb[0] + w2 * .85, fb[1] - h2 * .3, fb[0] + w2, fb[1], fb[0], fb[1] + h2 * .1}, fc[j], .9f);
+                    }
+                    for (int e = 0; e < 3; e++) {
+                        double a3 = (t * .9 + e / 3.0 + k * .2) % 1, re = Math.max(.3, .08 * kq);
+                        c.fill(ThreatCanvas.circle(fb[0] + Math.sin(e * 3 + t * 2) * fw * 1.5, fb[1] - fh * (.8 + 2.4 * a3), re, re), 0xFFC060, (float) (.8 * (1 - a3)));
+                    }
                 }
             }
+            // the flagpole and the flag going up it
+            double[] pf = zoneProj(cx, mid, WON_POLE[0], gnd, WON_POLE[1]), ptop = zoneProj(cx, mid, WON_POLE[0], gnd + WON_POLE[2], WON_POLE[1]);
+            double pw = Math.max(.6, .1 * ZONE_F / pf[2]);
+            c.line(pf[0], pf[1], ptop[0], ptop[1], pw, 0x0E1012, 1f);
+            c.fill(ThreatCanvas.circle(ptop[0], ptop[1], pw, pw), 0xE0A050, .9f);
+            wonFlag(c, ease(seg(t, WON_RAISE[0], WON_RAISE[1])), t, cx, mid);
+            // our jets: in from behind the camera, over, pulling up and away into the sunrise
+            double pu = seg(t, WON_PASS[0], WON_PASS[1]);
+            if (pu > 0 && pu < 1) {
+                double[] jp = wonJetAt(pu), fw = {jp[3], jp[4], jp[5]};
+                double hor = Math.max(1e-6, Math.hypot(fw[0], fw[2])), roll = .25 * Math.sin(pu * 3);
+                double[] sd = {fw[2] / hor, 0, -fw[0] / hor}, u0 = {-fw[0] * fw[1] / hor, hor, -fw[2] * fw[1] / hor};
+                double[] up = {u0[0] * Math.cos(roll) + sd[0] * Math.sin(roll), u0[1] * Math.cos(roll), u0[2] * Math.cos(roll) + sd[2] * Math.sin(roll)};
+                double[] sv = {fw[1] * up[2] - fw[2] * up[1], fw[2] * up[0] - fw[0] * up[2], fw[0] * up[1] - fw[1] * up[0]};
+                double[][] jets = new double[3][];
+                double[][] off = {{0, 0, 0}, {-16, 13, -2}, {-16, -13, -2}};
+                for (int i = 0; i < 3; i++) for (int d = 0; d < 3; d++) {
+                    if (jets[i] == null) jets[i] = new double[3];
+                    jets[i][d] = jp[d] + fw[d] * off[i][0] + sv[d] * off[i][1] + up[d] * off[i][2];
+                }
+                for (int i = 1; i < 3; i++) for (int j = i; j > 0 && zoneProj(cx, mid, jets[j])[2] > zoneProj(cx, mid, jets[j - 1])[2]; j--) { double[] sw = jets[j]; jets[j] = jets[j - 1]; jets[j - 1] = sw; }
+                for (double[] jt : jets) {
+                    double ahead = (jt[2] - camZ) * Math.cos(camYaw) + (jt[0] - camX) * Math.sin(camYaw);
+                    if (zoneProj(cx, mid, jt)[2] > 3 && ahead > 3) wonJet(c, jt, fw, up, t, cx, mid);
+                }
+            }
+            c.pop();
+        } finally {
+            camOn = false;
         }
-        if (pass > 0 && pass < 1) for (double[] o : new double[][]{{0, 0, 0}, {-22, -3, 18}, {-22, 3, -18}}) {   // our jets: a vic going over low, left to right
-            double[] q = zoneProj(cx, hz, -150 + 300 * pass + o[0], 12 + o[1], 300 + o[2]);
-            jet(c, q[0], q[1], 15.0 / 62 * ZONE_F / (300 + o[2]), t + o[0], 0);
-        }
-        // the flagpole and the flag going up it; the two soldiers at its foot, hauling, then one saluting
-        double[] pf = zoneProj(cx, hz, WON_POLE[0], -LOST_CAM, WON_POLE[1]), ptop = zoneProj(cx, hz, WON_POLE[0], -LOST_CAM + WON_POLE[2], WON_POLE[1]);
-        double kp = ZONE_F / WON_POLE[1], pw = Math.max(.6, .1 * kp);
-        c.line(pf[0], pf[1], ptop[0], ptop[1], pw, 0x0E1012, 1f);
-        c.fill(ThreatCanvas.circle(ptop[0], ptop[1], pw, pw), 0xE0A050, .9f);
-        wonFlag(c, pf[0], pf[1], kp, ease(seg(t, WON_RAISE[0], WON_RAISE[1])), t);
-        boolean hauling = t > WON_RAISE[0] && t < WON_RAISE[1];
-        double haul = hauling ? .5 + .5 * Math.sin(t * 9) : 0;
-        wonSoldier(c, pf[0] - .6 * kp, pf[1], kp, t > WON_RAISE[1] + .2 ? 2 : haul, 1);
-        wonSoldier(c, pf[0] + .7 * kp, pf[1] + .05 * kp, kp, hauling ? 1 - haul : 0, -1);
-        c.pop();
-        c.fill(ThreatCanvas.circle(sx + shx, sy + shy, 150, 1.2), 0xFFD090, .25f);   // the sun's streak across the lens
-        c.fill(ThreatCanvas.circle(sx + shx, sy + shy, 60, .6), 0xFFF0D0, .35f);
+        c.fill(ThreatCanvas.circle(sun[0] + shx, sun[1] + shy, 150, 1.2), 0xFFD090, .25f);   // the sun's streak across the lens
+        c.fill(ThreatCanvas.circle(sun[0] + shx, sun[1] + shy, 60, .6), 0xFFF0D0, .35f);
         c.end();
         int pct = (int) Math.round(70 + 30 * ease(seg(t, .8, WON_RAISE[1])));
         if (t > .3) text(g, font, decode("SITE 03", t - .3, .3), cx - 188 + shx, y + 12 + shy, 6, W, al, 0, 1.2);
@@ -2868,43 +2916,106 @@ public final class ContestHud {
         return (int) Math.ceil(y + bh);
     }
 
-    /** The flag hoisted to up (0..1) on a pole whose foot is (px, py) at k px a metre: the cloth flying, its amber band and star, the halyard. */
-    private static void wonFlag(ThreatCanvas c, double px, double py, double k, double up, double t) {
-        double top = py - (1 + 4.6 * up) * k, len = 1.6 * k, hh = 1.05 * k, wind = .25 + .75 * up;
-        double[] tx = new double[9], ty = new double[9], by = new double[9];
+    /** Puts the moving camera where it is at t on the contest-won move (a Bezier through WON_CAM, eased; a tilt up after the jets) and turns it on. */
+    private static void wonCamAt(double t) {
+        double u = ease(seg(t, 0, WON_LEN)), v = 1 - u;
+        double[] b = {v * v * v, 3 * v * v * u, 3 * v * u * u, u * u * u}, q = new double[5];
+        for (int k = 0; k < 5; k++) for (int i = 0; i < 4; i++) q[k] += b[i] * WON_CAM[i][k];
+        q[4] += 4 * Math.exp(-Math.pow((t - 4.35) / .5, 2));   // tilting up after the jets as they go over
+        camX = q[0]; camY = q[1]; camZ = q[2]; camYaw = Math.toRadians(q[3]); camPitch = Math.toRadians(q[4]); camOn = true;
+    }
+
+    /** The lead jet at u of its pass: {x, y, z, heading x, y, z} (a Bezier through WON_JET). */
+    private static double[] wonJetAt(double u) {
+        double v = 1 - u;
+        double[] b = {v * v * v, 3 * v * v * u, 3 * v * u * u, u * u * u}, d = {-3 * v * v, 3 * v * v - 6 * u * v, 6 * u * v - 3 * u * u, 3 * u * u}, o = new double[6];
+        for (int k = 0; k < 3; k++) for (int i = 0; i < 4; i++) { o[k] += b[i] * WON_JET[i][k]; o[3 + k] += d[i] * WON_JET[i][k]; }
+        double l = Math.max(1e-6, Math.sqrt(o[3] * o[3] + o[4] * o[4] + o[5] * o[5]));
+        o[3] /= l; o[4] /= l; o[5] /= l;
+        return o;
+    }
+
+    /** A point of the fighter at p (forward f, up up, side f x up) given in its own frame (a along the nose, b to the side, c up), projected. */
+    private static double[] jetPt(double[] p, double[] f, double[] up, double[] sd, double a, double b, double cc, double cx, double cy) {
+        return zoneProj(cx, cy, p[0] + f[0] * a + sd[0] * b + up[0] * cc, p[1] + f[1] * a + sd[1] * b + up[1] * cc, p[2] + f[2] * a + sd[2] * b + up[2] * cc);
+    }
+
+    private static double[] jetFlat(double[] p, double[] f, double[] up, double[] sd, double[][] local, double cx, double cy) {
+        double[] o = new double[2 * local.length];
+        for (int k = 0; k < local.length; k++) { double[] q = jetPt(p, f, up, sd, local[k][0], local[k][1], local[k][2], cx, cy); o[2 * k] = q[0]; o[2 * k + 1] = q[1]; }
+        return o;
+    }
+
+    private static double[] jetRing(double[] p, double[] f, double[] up, double[] sd, double a, double rb, double rc, double cc, double cx, double cy) {
+        double[] o = new double[24];
+        for (int k = 0; k < 12; k++) {
+            double q = k / 12.0 * Math.PI * 2;
+            double[] s = jetPt(p, f, up, sd, a, rb * Math.cos(q), cc + rc * Math.sin(q), cx, cy);
+            o[2 * k] = s[0]; o[2 * k + 1] = s[1];
+        }
+        return o;
+    }
+
+    /**
+     * One of our fighters at p flying along f in true perspective, for the moving camera: the far fin, wings and
+     * stabilators, the fuselage in rings with its intakes, the canopy, the near fin, the sunrise on its upper edges, two
+     * afterburners with their glow and flickering plumes.
+     */
+    private static void wonJet(ThreatCanvas c, double[] p, double[] f, double[] up, double t, double cx, double cy) {
+        double[] sd = {f[1] * up[2] - f[2] * up[1], f[2] * up[0] - f[0] * up[2], f[0] * up[1] - f[1] * up[0]};
+        double kz = ZONE_F / jetPt(p, f, up, sd, 0, 0, 0, cx, cy)[2];
+        double finFar = jetPt(p, f, up, sd, -8, 1.1, 2, cx, cy)[2] > jetPt(p, f, up, sd, -8, -1.1, 2, cx, cy)[2] ? 1.1 : -1.1;
+        List<double[]> parts = new ArrayList<>();
+        List<Integer> cols = new ArrayList<>();
+        parts.add(jetFlat(p, f, up, sd, new double[][]{{-5.5, finFar, .6}, {-8.8, finFar * 1.15, 3.6}, {-9.8, finFar * 1.15, 3.6}, {-9, finFar, .6}}, cx, cy)); cols.add(0x2E333A);
+        for (int sb = -1; sb <= 1; sb += 2) {   // wings and stabilators
+            parts.add(jetFlat(p, f, up, sd, new double[][]{{2, sb, 0}, {-4.5, 6.5 * sb, 0}, {-6.5, 6.5 * sb, 0}, {-5.5, sb, 0}}, cx, cy)); cols.add(0x353A42);
+            parts.add(jetFlat(p, f, up, sd, new double[][]{{-6.5, sb, 0}, {-9.5, 3.3 * sb, 0}, {-10, 3.3 * sb, 0}, {-9.2, sb, 0}}, cx, cy)); cols.add(0x353A42);
+        }
+        for (int i = 0; i <= 18; i++) {   // the fuselage, its intakes
+            double a = 9 - 18.4 * i / 18, nose = Math.sqrt(Math.max(.04, 1 - Math.pow((a - 6) / 3.2, 2)));
+            double rb = a > 6 ? .7 * nose : a > 2 ? .8 : a > -3 ? 1.45 : a > -7 ? 1.25 : 1.1 - .1 * (-7 - a), rc = a > 6 ? .55 * nose : .75;
+            parts.add(jetRing(p, f, up, sd, a, rb, rc, 0, cx, cy)); cols.add(0x3A3F48);
+        }
+        for (int i = 0; i <= 4; i++) { parts.add(jetRing(p, f, up, sd, 6 - i * .8, .38, .32, .62, cx, cy)); cols.add(0x1A2230); }   // the canopy
+        parts.add(jetFlat(p, f, up, sd, new double[][]{{-5.5, -finFar, .6}, {-8.8, -finFar * 1.15, 3.6}, {-9.8, -finFar * 1.15, 3.6}, {-9, -finFar, .6}}, cx, cy)); cols.add(0x2E333A);
+        c.push(); c.translate(0, -.5);
+        for (double[] pp : parts) c.fill(pp, 0xFFCF90, .3f);   // the sunrise on its upper edges
+        c.pop();
+        for (int i = 0; i < parts.size(); i++) c.fill(parts.get(i), cols.get(i), 1f);
+        for (double sb : new double[]{-.55, .55}) {   // the afterburners: nozzle glow and a flickering plume
+            double[] n = jetPt(p, f, up, sd, -9.3, sb, 0, cx, cy), e = jetPt(p, f, up, sd, -9.3 - (4 + 1.5 * Math.sin(t * 41 + sb)), sb, 0, cx, cy);
+            double r = Math.max(.6, .42 * kz), rg = r * 2.2;
+            c.fill(ThreatCanvas.circle(n[0], n[1], rg, rg), 0xFF9A40, .25f);
+            c.line(n[0], n[1], e[0], e[1], Math.max(.6, r * 1.2), 0xFFB050, .7f);
+            c.line(n[0], n[1], e[0] + (n[0] - e[0]) * .4, e[1] + (n[1] - e[1]) * .4, Math.max(.4, r * .6), 0xFFF0C0, .9f);
+            c.fill(ThreatCanvas.circle(n[0], n[1], r, r), 0xFFF6DC, 1f);
+        }
+    }
+
+    /** The flag hoisted to up (0..1) up the pole, flying in true perspective: the cloth, its amber band and star, the halyard. */
+    private static void wonFlag(ThreatCanvas c, double up, double t, double cx, double cy) {
+        double px = WON_POLE[0], pz = WON_POLE[1], gnd = -LOST_CAM, top = gnd + 1 + 4.6 * up, wind = .25 + .75 * up, len = 1.6, hh = 1.05;
+        double[][] tp = new double[9][], bt = new double[9][];
         for (int i = 0; i <= 8; i++) {
-            double u = i / 8.0, wv = Math.sin(u * 5 - t * 7) * u * .18 * k * wind, sag = (1 - wind) * u * u * .8 * k;
-            tx[i] = px + u * len * (.75 + .25 * wind); ty[i] = top + wv + sag; by[i] = top + hh + wv * 1.1 + sag;
+            double u = i / 8.0, wv = Math.sin(u * 5 - t * 7) * u * .18 * wind, sag = (1 - wind) * u * u * .8, x = px + u * len * (.75 + .25 * wind), z = pz + Math.sin(u * 4 - t * 6) * u * .25 * wind;
+            tp[i] = zoneProj(cx, cy, x, top - wv - sag, z);
+            bt[i] = zoneProj(cx, cy, x, top - hh - wv * 1.1 - sag, z);
         }
         double[] cloth = new double[36], band = new double[36];
         for (int i = 0; i <= 8; i++) {
-            cloth[2 * i] = tx[i]; cloth[2 * i + 1] = ty[i];
-            cloth[34 - 2 * i] = tx[i]; cloth[35 - 2 * i] = by[i];
-            band[2 * i] = tx[i]; band[2 * i + 1] = ty[i] + (by[i] - ty[i]) * .78;
-            band[34 - 2 * i] = tx[i]; band[35 - 2 * i] = by[i];
+            cloth[2 * i] = tp[i][0]; cloth[2 * i + 1] = tp[i][1];
+            cloth[34 - 2 * i] = bt[i][0]; cloth[35 - 2 * i] = bt[i][1];
+            band[2 * i] = tp[i][0]; band[2 * i + 1] = tp[i][1] + (bt[i][1] - tp[i][1]) * .78;
+            band[34 - 2 * i] = bt[i][0]; band[35 - 2 * i] = bt[i][1];
         }
         c.fill(cloth, 0x34422E, 1f);
         c.fill(band, 0xD89A3A, 1f);   // the amber band along its foot
-        c.fill(star(tx[4], (ty[4] + by[4]) / 2 - .06 * hh, .26 * hh), 0xE8B04A, 1f);
+        double k = ZONE_F / tp[4][2];
+        c.fill(star(tp[4][0], (tp[4][1] + bt[4][1]) / 2 - .06 * hh * k, .26 * hh * k), 0xE8B04A, 1f);
         c.stroke(cloth, true, .3, 0x1A2018, .6f);
-        c.line(px + .4, top + hh, px + .4, py - .2 * k, .25, 0xC8C0A8, .7f);   // the halyard
-    }
-
-    /** A soldier's silhouette, feet at (x, y), k px a metre: legs, body and webbing, helmet, the slung rifle; pose: arms 0 hauling down .. 1 hauling up, 2 saluting; side: which way he faces. */
-    private static void wonSoldier(ThreatCanvas c, double x, double y, double k, double pose, int side) {
-        c.fill(new double[]{x - .12 * k, y, x - .05 * k, y - .9 * k, x + .05 * k, y - .9 * k, x + .14 * k, y, x + .05 * k, y, x, y - .6 * k, x - .03 * k, y}, 0x101214, 1f);
-        c.fill(new double[]{x - .19 * k, y - .88 * k, x + .19 * k, y - .88 * k, x + .16 * k, y - 1.48 * k, x - .17 * k, y - 1.48 * k}, 0x111316, 1f);
-        c.fill(ThreatCanvas.circle(x, y - 1.6 * k, .12 * k, .12 * k), 0x101214, 1f);
-        c.fill(ThreatCanvas.circle(x, y - 1.66 * k, .16 * k, .08 * k), 0x101214, 1f);
-        c.line(x - .2 * k * side, y - 1.4 * k, x + .25 * k * side, y - .85 * k, .06 * k, 0x0C0E10, 1f);
-        if (pose == 2) {
-            c.line(x + .15 * k * side, y - 1.42 * k, x + .32 * k * side, y - 1.5 * k, .08 * k, 0x101214, 1f);
-            c.line(x + .32 * k * side, y - 1.5 * k, x + .1 * k * side, y - 1.66 * k, .07 * k, 0x101214, 1f);
-        } else {
-            double hy = y - (1.5 + .5 * pose) * k;
-            c.line(x + .1 * k * side, y - 1.42 * k, x + .3 * k * side, hy, .08 * k, 0x101214, 1f);
-            c.line(x - .1 * k * side, y - 1.42 * k, x + .28 * k * side, hy + .35 * k, .08 * k, 0x101214, 1f);
-        }
+        double[] h1 = zoneProj(cx, cy, px + .05, top - hh, pz), h2 = zoneProj(cx, cy, px + .05, gnd + .8, pz);
+        c.line(h1[0], h1[1], h2[0], h2[1], .25, 0xC8C0A8, .7f);   // the halyard
     }
 
     /** The coastline on the map table: y of the k-th point. */
