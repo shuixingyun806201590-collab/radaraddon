@@ -39,6 +39,9 @@ public final class CampaignThreatHud {
             break;
         }
         CampaignThreatAlert fresh = new CampaignThreatAlert(code, now);
+        // A new enemy-unit warning gets its dispatch voice line (ContestVoice spaces repeats of one kind 45 s apart).
+        if (code == 3) ContestVoice.say(ContestVoice.AIR); else if (code == 4) ContestVoice.say(ContestVoice.TACTICAL);
+        else if (code == 5) ContestVoice.say(ContestVoice.NAVAL); else if (code == 8) ContestVoice.say(ContestVoice.HELI);
         if (code == 0 || code == 7) ALERTS.add(0, fresh); else ALERTS.add(fresh);   // DET and LCK on top
     }
 

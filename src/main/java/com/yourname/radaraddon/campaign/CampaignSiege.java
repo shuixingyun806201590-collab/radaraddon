@@ -28,6 +28,8 @@ public final class CampaignSiege {
     // ---- 时长（tick），快速测试另一套 ----
     static long waveTicks(CampaignSite s){return s.fast?3*60*20:20*60*20;}
     static long hoverTicks(CampaignSite s){return s.fast?10*20:30*20;}
+    /** A transport that has not started its drop this long after taking off is replaced (it can never get there: no live slot, stuck on terrain). */
+    static long transportTimeout(CampaignSite s){return s.fast?4*60*20:12*60*20;}
     static long sideTicks(CampaignSite s){return s.fast?2*60*20:8*60*20;}
     static long sideBreak(CampaignSite s){return s.fast?10*20:60*20;}
     static long repairTicks(CampaignSite s){return s.fast?30*20:5*60*20;}

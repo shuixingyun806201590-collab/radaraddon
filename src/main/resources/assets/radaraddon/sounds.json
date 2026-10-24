@@ -992,5 +992,57 @@
       }
     ],
     "subtitle": "subtitles.radaraddon.sonic_boom_far"
+  },
+  "contest_open": {
+    "sounds": ["radaraddon:contest/open_1", "radaraddon:contest/open_2", "radaraddon:contest/open_3"],
+    "subtitle": "subtitles.radaraddon.contest_open"
+  },
+  "contest_level_up": {
+    "sounds": ["radaraddon:contest/level_up"],
+    "subtitle": "subtitles.radaraddon.contest_level_up"
+  },
+  "contest_wave2": {
+    "sounds": ["radaraddon:contest/wave2_1", "radaraddon:contest/wave2_2", "radaraddon:contest/wave2_3", "radaraddon:contest/wave2_4"],
+    "subtitle": "subtitles.radaraddon.contest_wave2"
+  },
+  "contest_wave3": {
+    "sounds": ["radaraddon:contest/wave3_1", "radaraddon:contest/wave3_2"],
+    "subtitle": "subtitles.radaraddon.contest_wave3"
+  },
+  "contest_wave4": {
+    "sounds": ["radaraddon:contest/wave4_1", "radaraddon:contest/wave4_2"],
+    "subtitle": "subtitles.radaraddon.contest_wave4"
+  },
+  "contest_wave5": {
+    "sounds": ["radaraddon:contest/wave5_1", "radaraddon:contest/wave5_2", "radaraddon:contest/wave5_3"],
+    "subtitle": "subtitles.radaraddon.contest_wave5"
+  },
+  "contest_lost": {
+    "sounds": ["radaraddon:contest/lost_1"],
+    "subtitle": "subtitles.radaraddon.contest_lost"
+  },
+  "contest_won": {
+    "sounds": ["radaraddon:contest/won_1", "radaraddon:contest/won_2"],
+    "subtitle": "subtitles.radaraddon.contest_won"
+  },
+  "contest_dispatch_air": {
+    "sounds": ["radaraddon:contest/dispatch_air_1"],
+    "subtitle": "subtitles.radaraddon.contest_dispatch_air"
+  },
+  "contest_dispatch_heli": {
+    "sounds": ["radaraddon:contest/dispatch_heli_1", "radaraddon:contest/dispatch_heli_2", "radaraddon:contest/dispatch_heli_3"],
+    "subtitle": "subtitles.radaraddon.contest_dispatch_heli"
+  },
+  "contest_dispatch_tactical": {
+    "sounds": ["radaraddon:contest/dispatch_tactical_1", "radaraddon:contest/dispatch_tactical_2", "radaraddon:contest/dispatch_tactical_3", "radaraddon:contest/dispatch_tactical_4"],
+    "subtitle": "subtitles.radaraddon.contest_dispatch_tactical"
+  },
+  "contest_dispatch_naval": {
+    "sounds": ["radaraddon:contest/dispatch_naval_1", "radaraddon:contest/dispatch_naval_2", "radaraddon:contest/dispatch_naval_3", "radaraddon:contest/dispatch_naval_4"],
+    "subtitle": "subtitles.radaraddon.contest_dispatch_naval"
+  },
+  "contest_node_empty": {
+    "sounds": ["radaraddon:contest/node_empty_1", "radaraddon:contest/node_empty_2", "radaraddon:contest/node_empty_3", "radaraddon:contest/node_empty_4"],
+    "subtitle": "subtitles.radaraddon.contest_node_empty"
   }
 }

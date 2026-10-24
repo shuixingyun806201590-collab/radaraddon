@@ -60,6 +60,21 @@ public class ModSounds {
     public static final RegistryObject<SoundEvent> RADIO_PTT_ON = register("radio_ptt_on");
     public static final RegistryObject<SoundEvent> RADIO_PTT_OFF = register("radio_ptt_off");
 
+    /** 据点争夺语音（用户 10-24 提供的视频音轨转 ogg，各句多条随机；客户端 ContestVoice 排队播放，走语音音量）。 */
+    public static final RegistryObject<SoundEvent> CONTEST_OPEN = register("contest_open");
+    public static final RegistryObject<SoundEvent> CONTEST_LEVEL_UP = register("contest_level_up");
+    public static final RegistryObject<SoundEvent> CONTEST_WAVE2 = register("contest_wave2");
+    public static final RegistryObject<SoundEvent> CONTEST_WAVE3 = register("contest_wave3");
+    public static final RegistryObject<SoundEvent> CONTEST_WAVE4 = register("contest_wave4");
+    public static final RegistryObject<SoundEvent> CONTEST_WAVE5 = register("contest_wave5");
+    public static final RegistryObject<SoundEvent> CONTEST_LOST = register("contest_lost");
+    public static final RegistryObject<SoundEvent> CONTEST_WON = register("contest_won");
+    public static final RegistryObject<SoundEvent> CONTEST_DISPATCH_AIR = register("contest_dispatch_air");
+    public static final RegistryObject<SoundEvent> CONTEST_DISPATCH_HELI = register("contest_dispatch_heli");
+    public static final RegistryObject<SoundEvent> CONTEST_DISPATCH_TACTICAL = register("contest_dispatch_tactical");
+    public static final RegistryObject<SoundEvent> CONTEST_DISPATCH_NAVAL = register("contest_dispatch_naval");
+    public static final RegistryObject<SoundEvent> CONTEST_NODE_EMPTY = register("contest_node_empty");
+
     /** WariumVS heli rotor loops — fixed hear-range (blocks), independent of loudness. */
     public static final RegistryObject<SoundEvent> HELI_ROTOR = registerFixed("helirotor", 56f);
     public static final RegistryObject<SoundEvent> HELI_NEAR = registerFixed("helinear", 40f);

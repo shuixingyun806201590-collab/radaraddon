@@ -319,6 +319,8 @@ public final class ContestHud {
     private static int budgetAir = 1, budgetBmr = 1, wonReward = 15000, zoneCount = 3, zoneLimit = 480;
     private static double wonAt = -99, shipAt = -99, lostAt = -99, zoneAt = -99, setbackAt = -99, budgetAt = -99, nukeAt = -99, armAt = -99, raidAt = -99, strikeAt = -99, frontAt = -99, openAt = -99, closedAt = -99, levelAt = -99, waveEnd, extendAt = -99, extendBy, lastChange = -99, slotsChange = -99, bannerAt = -99, rollAt = -99;
     private static String rollFrom = "";
+    /** When the cut-in band is free again: cut-ins queue behind the banner, the level-up callout and each other instead of drawing over them. */
+    private static double busyUntil = -99;
     private static final java.util.Random RNG = new java.util.Random();
 
     private ContestHud() {}
@@ -331,6 +333,7 @@ public final class ContestHud {
 
     public static void open(int site, int waveSeconds) {
         double now = now();
+        busyUntil = Math.max(busyUntil, now + BANNER_OUT + .35);
         active = true;
         level = 1;
         levelAt = openAt = lastChange = now;
@@ -342,50 +345,72 @@ public final class ContestHud {
         ContestHud.site = site;
     }
 
+    /** The wave clock back on without the banner (logged in mid-contest, or a wave starting after a side mission): level and time left. */
+    public static void resume(int site, int newLevel, int remainSeconds) {
+        double now = now();
+        if (!active) { openAt = now; INCOMING.clear(); }
+        active = true;
+        ContestHud.site = site;
+        setWave(newLevel, remainSeconds);
+    }
+
+    /** The wave clock put right quietly (no roll, no klaxon) when it has drifted from the server's. */
+    public static void syncClock(int remainSeconds) {
+        double now = now();
+        if (active && Math.abs(waveEnd - now - remainSeconds) > 3) waveEnd = now + remainSeconds;
+    }
+
+    /** Start time for a cut-in of length len wanted delay s from now: after whatever holds the band. */
+    private static double queue(double delay, double len) {
+        double at = Math.max(now() + delay, busyUntil);
+        busyUntil = at + len;
+        return at;
+    }
+
     /** Remember the clock as shown, so the digits that change roll. */
     private static void roll(double now) { rollFrom = clock(waveEnd - now); rollAt = now; }
 
     /** "敌方前线部队开始行动" cut-in. */
-    public static void frontline() { frontAt = now(); }
+    public static void frontline() { frontAt = queue(0, FRONT_LEN); }
 
     /** "敌方空中打击群出动" cut-in (second wave). */
-    public static void strike() { strikeAt = now(); }
+    public static void strike() { strikeAt = queue(0, STRIKE_LEN); }
 
     /** "敌方轰炸机群临空" cut-in (third wave). */
-    public static void raid() { raidAt = now(); }
+    public static void raid() { raidAt = queue(0, RAID_LEN); }
 
     /** "敌方已获得批准更换高级装备" cut-in (third wave: helicopters and bombers now carry AGMs). */
-    public static void arm() { armAt = now(); }
+    public static void arm() { armAt = queue(0, ARM_LEN); }
 
     /** "敌方已获得战术武器支援" cut-in (final wave: anti-radiation missiles, the release approved, a tactical nuclear strike). */
-    public static void nuclear() { nukeAt = now(); }
+    public static void nuclear() { nukeAt = queue(0, NUKE_LEN); }
 
     /** "支线任务失败 · 敌方提高支援预算" cut-in (a side mission failed: the enemy raises its support budget). */
     public static void budget() { budget(1, 1); }
 
     /** The same, with the slots the failure adds (the server: every slot +1 the first time, one at random after). */
-    public static void budget(int airSlots, int bomberSlots) { budgetAt = now(); budgetAir = airSlots; budgetBmr = bomberSlots; }
+    public static void budget(int airSlots, int bomberSlots) { budgetAt = queue(0, BUDGET_LEN); budgetAir = airSlots; budgetBmr = bomberSlots; }
 
     /** "支线任务完成 · 敌方支援受挫" cut-in (a side mission completed: the enemy's support is set back). */
-    public static void setback() { setbackAt = now(); }
+    public static void setback() { setbackAt = queue(0, WIN_LEN); }
 
     /** "支线任务 · 轰炸敌方集结点" cut-in (a side mission: strike the point where the enemy is massing and resupplying - the air-defence zones). */
     public static void warZone() { warZone(3, 480); }
 
     /** The rally-point cut-in for the server's side mission: zones strike zones (2-3) to destroy within limitSec. */
-    public static void warZone(int zones, int limitSec) { zoneAt = now(); zoneCount = zones; zoneLimit = limitSec; }
+    public static void warZone(int zones, int limitSec) { zoneAt = queue(0, ZONE_LEN); zoneCount = zones; zoneLimit = limitSec; }
 
     /** "争夺失败 · 敌方加固据点" cut-in (the contest lost: the enemy resupplies the site and raises its air defence). */
-    public static void lost() { lostAt = now(); }
+    public static void lost() { lostAt = queue(0, LOST_LEN); }
 
     /** "支线任务 · 摧毁敌方导弹舰" cut-in (a side mission: sink the enemy's missile cruiser). */
-    public static void missileShip() { shipAt = now(); }
+    public static void missileShip() { shipAt = queue(0, SHIP_LEN); }
 
     /** "争夺胜利 · 据点已占领" cut-in (the contest won: the site taken, our flag up). */
     public static void won() { won(15000); }
 
     /** The same, with this player's share of the capture's tickets. */
-    public static void won(int reward) { wonAt = now(); wonReward = reward; }
+    public static void won(int reward) { wonAt = queue(0, WON_LEN); wonReward = reward; }
 
     public static void close() {
         if (!active) return;
@@ -399,8 +424,9 @@ public final class ContestHud {
         newLevel = Mth.clamp(newLevel, 1, 5);
         roll(now);
         if (newLevel > level) {
-            levelAt = now;
-            for (int k = 0; k < 6; k++) CHIME.add(new double[]{now + .22 * k, k % 2 == 0 ? .63 : .5, 1});   // klaxon: three low two-tone blasts
+            levelAt = Math.max(now, busyUntil);   // the THREAT LEVEL callout waits for a cut-in already playing (a failed side mission's budget)
+            busyUntil = levelAt + CALLOUT_HOLD + .3;   // the wave's own cut-in after it
+            for (int k = 0; k < 6; k++) CHIME.add(new double[]{levelAt + .22 * k, k % 2 == 0 ? .63 : .5, 1});   // klaxon: three low two-tone blasts
         }
         level = newLevel;
         waveEnd = now + remainSeconds;
@@ -461,12 +487,14 @@ public final class ContestHud {
 
     public static void clear() {
         active = false;
-        closedAt = bannerAt = frontAt = strikeAt = raidAt = armAt = nukeAt = budgetAt = setbackAt = zoneAt = -99;
+        closedAt = bannerAt = frontAt = strikeAt = raidAt = armAt = nukeAt = budgetAt = setbackAt = zoneAt = lostAt = shipAt = wonAt = busyUntil = -99;
         AIR.clear(); BOMB.clear(); INCOMING.clear(); CHIME.clear();
+        ContestVoice.clear();
     }
 
     /** Client tick: the transport chime and the klaxon play even with the HUD hidden. */
     static void tick() {
+        ContestVoice.tick();
         if (CHIME.isEmpty()) return;
         double now = now();
         for (Iterator<double[]> it = CHIME.iterator(); it.hasNext(); ) {
@@ -484,7 +512,7 @@ public final class ContestHud {
     /** Overlay layer (campaign_contest), between the stronghold panel and the kill notice. */
     public static void render(GuiGraphics g, int w, int h) {
         double now = now();
-        if (!active && now - closedAt > .5 && INCOMING.isEmpty() && now - frontAt > FRONT_LEN && now - strikeAt > STRIKE_LEN && now - raidAt > RAID_LEN && now - armAt > ARM_LEN && now - nukeAt > NUKE_LEN && now - budgetAt > BUDGET_LEN && now - setbackAt > WIN_LEN && now - zoneAt > ZONE_LEN && now - lostAt > LOST_LEN && now - shipAt > SHIP_LEN && now - wonAt > WON_LEN) return;
+        if (!active && now - closedAt > .5 && INCOMING.isEmpty() && now - bannerAt > BANNER_OUT + .35 && now - frontAt > FRONT_LEN && now - strikeAt > STRIKE_LEN && now - raidAt > RAID_LEN && now - armAt > ARM_LEN && now - nukeAt > NUKE_LEN && now - budgetAt > BUDGET_LEN && now - setbackAt > WIN_LEN && now - zoneAt > ZONE_LEN && now - lostAt > LOST_LEN && now - shipAt > SHIP_LEN && now - wonAt > WON_LEN) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.options.hideGui || mc.player == null) return;
         float minPx = (float) (1.0 / mc.getWindow().getGuiScale());
@@ -547,7 +575,7 @@ public final class ContestHud {
         if (shown <= 0) return 0;
         double compact = ease(seg(now - lastChange, WAVE_COMPACT_AFTER, WAVE_COMPACT_AFTER + .6));
         float sc = (float) lerp(1, .85, compact), al = (float) (lerp(1, .7, compact) * shown * flicker(now - openAt, .1, .3));
-        double bt0 = now - levelAt, shake = level > 1 && bt0 < .45 ? (RNG.nextDouble() - .5) * 5 * (1 - bt0 / .45) : 0;   // jolts on a level up
+        double bt0 = now - levelAt, shake = level > 1 && bt0 >= 0 && bt0 < .45 ? (RNG.nextDouble() - .5) * 5 * (1 - bt0 / .45) : 0;   // jolts on a level up
         float cx = (float) (w / 2.0 + shake), y = (float) WAVE_Y;
         g.pose().pushPose();
         g.pose().translate(cx, y, 0); g.pose().scale(sc, sc, 1); g.pose().translate(-cx, -y, 0);
@@ -560,7 +588,7 @@ public final class ContestHud {
         band(c, cx - 80, cx + 80, y - 4, y + 32, .42f, false);
         for (int i = 0; i < 5; i++) {   // 局势烈度: the new star slams in red and flickers
             double sx = bx + i * gap;
-            boolean fresh = i == level - 1 && level > 1 && bt < .75;
+            boolean fresh = i == level - 1 && level > 1 && bt >= 0 && bt < .75;   // (levelAt may wait in the queue)
             if (i >= level) { double[] st = star(sx, by, R5); c.fill(st, W2, .06f); c.stroke(st, true, .45, W2, .55f); continue; }
             if (fresh) {
                 double[] st = star(sx, by, R5 * (1 + .9 * (1 - outCubic(seg(bt, 0, .15)))));
@@ -628,7 +656,7 @@ public final class ContestHud {
     private static int callout(GuiGraphics g, Font font, double now, int w, float minPx) {
         if (!active || level < 2) return 0;
         double bt = now - levelAt;
-        if (bt > CALLOUT_HOLD + .3) return 0;
+        if (bt < 0 || bt > CALLOUT_HOLD + .3) return 0;
         float al = (float) ((1 - seg(bt, CALLOUT_HOLD, CALLOUT_HOLD + .3)) * flicker(bt, .12, .4) * flicker(bt, CALLOUT_HOLD, CALLOUT_HOLD + .3));
         if (al <= .02f) return 0;
         float cx = w / 2f, y = (float) CALLOUT_Y, slam = (float) (1 + .7 * (1 - outCubic(seg(bt, 0, .12))));
@@ -2932,7 +2960,7 @@ public final class ContestHud {
         if (t > .7) text(g, font, decode("ENEMY AD  DOWN", t - .7, .3), cx + 122 + shx, y + 70 + shy, 6, W2, al, 0, 1.2);
         if (t > WON_RAISE[1]) text(g, font, decode("SITE CAPTURED", t - WON_RAISE[1], .3), cx + 122 + shx, y + 78 + shy, 6, AMB, al, 0, 1.2);
         if (t > WON_RAISE[1] + .4)   // this player's share of the tickets, counting up
-            text(g, font, decode("REWARD  +" + Math.round(wonReward * ease(seg(t, WON_RAISE[1] + .4, WON_RAISE[1] + 1.6))), t - WON_RAISE[1] - .4, .3), cx + 122 + shx, y + 86 + shy, 6, AMB, al, 0, 1.2);
+            if (wonReward > 0) text(g, font, decode("REWARD  +" + Math.round(wonReward * ease(seg(t, WON_RAISE[1] + .4, WON_RAISE[1] + 1.6))), t - WON_RAISE[1] - .4, .3), cx + 122 + shx, y + 86 + shy, 6, AMB, al, 0, 1.2);
         cutTitle(g, font, c, t, cx, bw, y, bh, top, h, al, open * (1 - close), "CONTEST WON · SITE CAPTURED", "争夺胜利 · 据点已占领", AMB);
         return (int) Math.ceil(y + bh);
     }

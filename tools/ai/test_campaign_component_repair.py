@@ -46,7 +46,7 @@ check("CampaignBases.destroy(l,d,u)" in sc, "scuttled parts' blocks are removed"
 check("n.strike()?null:component(d,n,CampaignKind.RADAR)" in rt, "strike zones have no radar rule")
 
 # Partial placement
-check("place(l,d,n,pads)" in bases and "!n.blocks.containsValue(u.id))missing.add(u)" in bases,
+check("place(l,d,n,pads)" in bases and "!n.blocks.containsValue(u.id)&&!CampaignFront.sideVehicle(u))missing.add(u)" in bases,
       "only unplaced live components are laid next to a standing node")
 pl = bases.split("private static void place(")[1].split("private static void rollback")[0]
 check("if(!partial&&CampaignTerrain.protectedArea" in pl, "a replacement never relocates the node for a player site")
