@@ -32,8 +32,10 @@ import java.util.Set;
  * arrive, a split-S when pressed from above, guns on a head-on pass and an immelmann back round after it. TAOV's flight controller
  * fights any nose-up past the flight path, so during a figure the hull is held static and posed each tick (AceManeuver), with vapour
  * at the wingtips, then handed back to physics at the exit velocity. Flies the campaign's ace (CampaignAce) and any TAOV AI spawned
- * from the ace blueprint (user 10-25: "/cai spawn 也能直接召唤出来"; AiFarKeep notes those hulls, the target is the nearest player
- * in a VS vehicle). Keyed by ship id; a hull id not flown for STALE ticks starts fresh (ids are reused). Top-level class, no lambdas.
+ * from the ace blueprint (user 10-25: "/cai spawn 也能直接召唤出来"; BvrAirGhost / AiFarKeep note those hulls, the target is the
+ * nearest player: their VS vehicle, else the player). TAOV's own AI keeps the flying and targeting between figures (our fighter AI
+ * picks VS ships only: on it the ace ignored a player on foot, user 10-25 "更笨了"). A foe is a VS ship or an entity. Keyed by ship id;
+ * a hull id not flown for STALE ticks starts fresh (ids are reused). Top-level class, no lambdas.
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class AcePilot {
@@ -49,9 +51,12 @@ public final class AcePilot {
 	static final double COBRA_PITCH = 125, FIGURE_SPEED_MAX = 130;
 	/**
 	 * Afterburner (user 10-25 "给他更高的速度和加速度"): between figures the hull gets BOOST_ACC m/s^2 more along its nose while slower
-	 * than BOOST_TOP m/s, on top of whatever TAOV / the fighter AI asks for.
+	 * than BOOST_TOP m/s, on top of whatever TAOV asks for, only while the foe is ahead (BOOST_CONE) beyond BOOST_MIN: full time it
+	 * widened every turn and overran the target.
 	 */
-	static final double BOOST_ACC = 12, BOOST_TOP = 115;
+	static final double BOOST_ACC = 12, BOOST_TOP = 115, BOOST_CONE = .8, BOOST_MIN = 250;
+	/** Overshot (foe behind and opening, past REVERSE_MIN): back round over the top or under the bottom at once. */
+	static final double REVERSE_MIN = 120;
 
 	private static final Map<Long, AceManeuver> ACTIVE = new HashMap<>();
 	private static final Map<Long, long[]> READY = new HashMap<>();
@@ -59,6 +64,7 @@ public final class AcePilot {
 	private static final Set<Long> HEADON = new HashSet<>();
 	/** TAOV AI hulls of the ace blueprint (not campaign units): ship id to the game time AiFarKeep last noted it. */
 	private static final Map<Long, Long> NATIVE = new HashMap<>();
+	private static final Set<Long> LOGGED = new HashSet<>();
 	private static final String[][] LINES = {
 			{"想咬我的尾巴？太嫩了。", "冲过头了吧，菜鸟。"},
 			{"看好了，这才叫飞行。", "转一圈你就跟丢了？"},
@@ -95,27 +101,40 @@ public final class AcePilot {
 				it.remove();
 				continue;
 			}
-			tick(l, sid, ship, nearestPlayerVehicle(l, VsPhysics.worldPos(ship)), true);
+			tick(l, sid, ship, nearestFoe(l, VsPhysics.worldPos(ship)), true);
 		}
 	}
 
-	private static Object nearestPlayerVehicle(ServerLevel l, Vec3 from) {
+	/** The nearest player within NATIVE_FOE_RANGE: their VS vehicle when in one, else the player (on foot or in an entity vehicle). */
+	static Object nearestFoe(ServerLevel l, Vec3 from) {
 		if (from == null) return null;
 		Object best = null;
 		double bestD = NATIVE_FOE_RANGE * NATIVE_FOE_RANGE;
 		for (ServerPlayer p : l.players()) {
-			if (p.isSpectator()) continue;
+			if (p.isSpectator() || !p.isAlive()) continue;
 			long ps = CampaignIntel.playerShip(p);
 			Object ship = ps == 0 ? null : VsPhysics.shipById(l, ps);
-			Vec3 at = ship == null ? null : VsPhysics.worldPos(ship);
+			Object foe = ship != null && VsPhysics.worldPos(ship) != null ? ship : p;
+			Vec3 at = foePos(foe);
 			if (at == null) continue;
 			double d = at.distanceToSqr(from);
 			if (d < bestD) {
 				bestD = d;
-				best = ship;
+				best = foe;
 			}
 		}
 		return best;
+	}
+
+	static Vec3 foePos(Object foe) {
+		if (foe instanceof Entity e) return e.position().add(0, e.getBbHeight() * .5, 0);
+		return foe == null ? null : VsPhysics.worldPos(foe);
+	}
+
+	/** m/s. */
+	static Vec3 foeVel(Object foe, Vec3 at) {
+		if (foe instanceof Entity e) return e.getRootVehicle().getDeltaMovement().scale(20);
+		return foe == null || at == null ? null : VsPhysics.pointVelocity(foe, at);
 	}
 
 	/**
@@ -144,7 +163,19 @@ public final class AcePilot {
 		Vec3 pos = VsPhysics.worldPos(ship), vel = VsPhysics.pointVelocity(ship, pos);
 		if (pos == null || vel == null) return null;
 		Vec3 nose = nose(ship);
-		if (vel.length() < BOOST_TOP) VsPhysics.applyForce(ship, nose.scale(VsPhysics.mass(ship) * BOOST_ACC));
+		if (LOGGED.add(sid)) {
+			if (LOGGED.size() > 256) LOGGED.clear();
+			RadarAddonMod.LOGGER.info("Ace ship {} flown by AcePilot (foe {})", sid, foe == null ? "none in range" : foe instanceof Entity ? "player" : "VS vehicle");
+		}
+		Vec3 fp = foePos(foe);
+		boolean boost = false;
+		if (fp != null && vel.length() < BOOST_TOP) {
+			Vec3 rel = fp.subtract(pos);
+			double d = rel.length();
+			boost = d > BOOST_MIN && nose.dot(rel.scale(1 / d)) > BOOST_CONE;
+			if (boost) VsPhysics.applyForce(ship, nose.scale(VsPhysics.mass(ship) * BOOST_ACC));
+		}
+		if (now % AceTrace.SAMPLE == 0) AceTrace.fly(l, sid, "taov", pos, vel, nose, agl(l, pos), fp, foeVel(foe, fp), boost);
 		if (now % 5 != 0) return null;
 		guns(l, sid, ship, pos, nose, foe);
 		if (now - LAST.getOrDefault(sid, -GAP) < GAP) return null;
@@ -158,15 +189,13 @@ public final class AcePilot {
 			start(l, sid, ship, AceManeuver.ROLL, pos, vel, side > 0 ? -1.05 : 1.05, now);
 			return null;
 		}
-		if (foe == null) return null;
-		Vec3 fp = VsPhysics.worldPos(foe);
 		if (fp == null) return null;
 		Vec3 rel = fp.subtract(pos);
 		double dist = rel.length();
 		if (dist < 1) return null;
 		Vec3 dir = rel.scale(1 / dist);
 		double ahead = nose.dot(dir);
-		Vec3 fv = VsPhysics.pointVelocity(foe, fp);
+		Vec3 fv = foeVel(foe, fp);
 		double closing = fv == null ? 0 : -fv.subtract(vel).dot(dir);
 		// Chased from behind (and closing): cobra, or kulbit when the cobra is resting; from above with height to spare: split-S.
 		if (ahead < -.35 && dist < CHASE_RANGE && closing > 0) {
@@ -175,8 +204,9 @@ public final class AcePilot {
 			else if (ready(sid, AceManeuver.KULBIT, now)) start(l, sid, ship, AceManeuver.KULBIT, pos, vel, 0, now);
 			return null;
 		}
-		// The foe well behind but out of chase range: turn on it over the top or under the bottom instead of a slow flat turn.
-		if (ahead < -.2 && dist >= CHASE_RANGE && dist < NATIVE_FOE_RANGE) {
+		// The foe well behind, out of chase range or opening after a pass: turn on it over the top or under the bottom instead of a slow
+		// flat turn.
+		if (ahead < -.2 && dist < NATIVE_FOE_RANGE && (dist >= CHASE_RANGE || closing <= 0 && dist > REVERSE_MIN)) {
 			int fig = agl > splitDepth(vel.length()) + 40 && rel.y < 0 ? AceManeuver.SPLIT_S : AceManeuver.IMMELMANN;
 			if (ready(sid, fig, now)) start(l, sid, ship, fig, pos, vel, 0, now);
 			return null;
@@ -226,6 +256,8 @@ public final class AcePilot {
 		VsPhysics.setStatic(ship, true);
 		radio(l, sid, type, now);
 		RadarAddonMod.LOGGER.info("Ace ship {}: {} at {} m/s", sid, AceManeuver.NAME[type], Math.round(speed));
+		AceTrace.event(l, sid, "start " + AceManeuver.NAME[type] + " at " + Math.round(speed) + " m/s, pos " + Math.round(pos.x) + "," + Math.round(pos.y)
+				+ "," + Math.round(pos.z) + ", heading " + Math.round(Math.toDegrees(Math.atan2(fwd.x, fwd.z))));
 	}
 
 	/** One tick of a figure: next pose along its path, terrain check, vapour, flares, guns. False when it ended this tick. */
@@ -236,12 +268,19 @@ public final class AcePilot {
 		BlockPos col = BlockPos.containing(next);
 		if (CampaignChunks.loaded(l, col) && next.y < l.getHeight(Heightmap.Types.MOTION_BLOCKING, col.getX(), col.getZ()) + 12) {
 			m.vel = new Vec3(m.vel.x, Math.abs(m.vel.y) + 10, m.vel.z); // pull out: never into the ground
+			AceTrace.event(l, sid, "pull out of " + AceManeuver.NAME[m.type] + ": ground ahead");
 			end(l, sid, ship, m, true);
 			return false;
 		}
 		m.pos = next;
 		VS2ShipOps.teleportKinematic(l, ship, m.pos, m.rot, m.vel);
 		KinematicShipVelocity.put(sid, m.vel);
+		if ((now - m.start) % AceTrace.SAMPLE == 0) {
+			Vector3d n = m.rot.transform(new Vector3d(0, 0, 1));
+			Vec3 fp = foePos(foe);
+			AceTrace.fly(l, sid, AceManeuver.NAME[m.type] + " t=" + Math.round(t * 100) + "%", m.pos, m.vel, new Vec3(n.x, n.y, n.z), agl(l, m.pos),
+					fp, foeVel(foe, fp), false);
+		}
 		if (now % 2 == 0) vapour(l, ship, m);
 		if (m.type == AceManeuver.ROLL && t < .6 && (now - m.start) % 4 == 0) flares(l, sid, m);
 		// Nose coming down at the end of a cobra / kulbit: the chaser who overshot is in front of the guns.
@@ -305,6 +344,8 @@ public final class AcePilot {
 	}
 
 	private static void end(ServerLevel l, long sid, Object ship, AceManeuver m, boolean flyOn) {
+		AceTrace.event(l, sid, "end " + AceManeuver.NAME[m.type] + (flyOn ? "" : " (cut short)") + ", exit vel " + Math.round(m.vel.x) + ","
+				+ Math.round(m.vel.y) + "," + Math.round(m.vel.z) + " " + Math.round(m.vel.length()) + " m/s");
 		ACTIVE.remove(sid);
 		KinematicShipVelocity.remove(sid);
 		VsPhysics.setStatic(ship, false);
@@ -339,8 +380,7 @@ public final class AcePilot {
 
 	/** Guns at the foe when it sits inside GUN_CONE of the nose within gun range; magazines kept stocked as for gunships. */
 	private static void guns(ServerLevel l, long sid, Object ship, Vec3 pos, Vec3 nose, Object foe) {
-		if (foe == null) return;
-		Vec3 fp = VsPhysics.worldPos(foe);
+		Vec3 fp = foePos(foe);
 		if (fp == null) return;
 		Vec3 rel = fp.subtract(pos);
 		double dist = rel.length();
@@ -351,7 +391,7 @@ public final class AcePilot {
 			STOCKED.put(sid, now + 100);
 			com.yourname.radaraddon.deadlystrike.DsMountedGuns.stock(l, ship, 16);
 		}
-		Vec3 fv = VsPhysics.pointVelocity(foe, fp);
+		Vec3 fv = foeVel(foe, fp);
 		Vec3 aim = fp.add(fv == null ? Vec3.ZERO : fv.scale(dist / 300.0)); // lead for a round at about 15 blocks/tick
 		com.yourname.radaraddon.deadlystrike.DsMountedGuns.fire(l, ship, sid, aim, GUN_CONE);
 	}
@@ -410,5 +450,7 @@ public final class AcePilot {
 		TICKED.clear();
 		HEADON.clear();
 		NATIVE.clear();
+		LOGGED.clear();
+		AceTrace.close();
 	}
 }

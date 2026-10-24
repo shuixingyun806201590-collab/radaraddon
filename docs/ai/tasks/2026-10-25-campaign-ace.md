@@ -50,3 +50,9 @@
   - 更快更大胆：加力（机动间隙每 tick 沿机头 +12 m/s²，速度 <115 m/s 时）；GAP 60、冷却 220（桶滚 120）、追尾触发 650 格/ahead<−0.35；眼镜蛇 125°；各机动时长缩短（56/64/44/60/56 tick）；新增"目标在身后且超出追尾距离 → 殷麦曼/破 S 调头对头"。
   - 敌对：`DsNoxesSpar.rivals` 让 FV-80 与 "-2" 方（noxes2、noxes-FOX2-2、noxes-FOX3-2）互为敌，与其余 noxes 无关；`named()` 含 FV-80（接触分类为 AIR）。
   - test_campaign_ace 19 / campaign_capture 113 / jar_ai_blueprint 58 通过；test_ds_learning_ghost 补 DsNoxesSpar 桩（Windows JDK 测试，此处未跑）。编译待 Grok、运行待验。
+- 2026-10-25 用户 `c871843d-latest.log`："他好像更笨了"。证据：整段日志无一条 `Ace ship …` 机动、无 `AI contraptions` 记录（`/cai spawn` 两次，`[ship-remove] id=330` 为用户自删）；日志 build=3d9d6a0c036d 不在远端历史中，无法确认是否含 91d0dc7d。
+  - 判断一（代码可证）：上轮让 `FighterAirPilot` 接管 FV-80，但其选靶 `pickNearestGun` 只遍历 VS 船——玩家步行/非 VS 载具时它无目标只巡逻，而 TAOV 原生 AI 会打玩家 → "更笨"。撤回接管：`BvrAirGhost.shouldRun` 恢复 `scan.brain || !scan.gear` 跳过。
+  - 判断二（推测，待新日志）：`AcePilot.note` / `AiContraptions.ensure` 只挂在 `hasPlayersAround` 上，调用频率不明（`NATIVE` 200 tick 未登记即移除）。改为在每 tick 的 ai_air 钩子 `BvrAirGhost.tickFromAiBase` 中按 `DsNoxesSpar.label` 识别 FV-80 后登记（AiFarKeep 保留）。
+  - 目标：`AcePilot.nearestFoe` 玩家在 VS 载具则取载具，否则取玩家实体（步行/实体载具）；战役王牌无焦点船时同样回退。加力只在目标位于机头 37° 内且 >250 格时开（全程加力会把转弯半径撑大、冲过头）。冲过头（目标在后、远离、>120 格）也用殷麦曼/破 S 调头。
+  - 诊断：新增 `campaign/AceTrace` → `logs/radaraddon/ace_<时间>.log`，每 0.5 s 一行（谁在飞 taov/机动名+进度、位置、速度矢量与速率、机头、离地高、目标位置/距离/机头夹角余弦/接近率、是否加力），机动开始/结束/拉起各一行；主日志首次飞行记 `Ace ship N flown by AcePilot (foe …)`；`AiContraptions` 每船每种原因记一次未恢复原因（无船坞框/无 ai_schematic/已在/被拒）。
+  - test_campaign_ace 20 / campaign_capture 113 / jar_ai_blueprint 58 通过；test_ds_learning_ghost 补 AcePilot、AiContraptions 桩（Windows JDK，此处未跑）。编译待 Grok、运行待验。

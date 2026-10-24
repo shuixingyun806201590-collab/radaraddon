@@ -16,6 +16,10 @@ public TestBlock(net.minecraft.server.level.ServerLevel l){super(l);}}''',
 public class DsAirPilotClaim {public static boolean tryOnce(long id,long tick){return true;}}''',
 'com/yourname/radaraddon/deadlystrike/DsNoxesSpar.java': '''package com.yourname.radaraddon.deadlystrike;
 public class DsNoxesSpar {public static boolean ace(String s){return false;}public static String label(net.minecraft.server.level.ServerLevel l,long id){return "";}}''',
+'com/yourname/radaraddon/campaign/AcePilot.java': '''package com.yourname.radaraddon.campaign;
+public class AcePilot {public static final String BLUEPRINT_NAME="FV-80";public static void note(Object l,long id,String n){}}''',
+'com/yourname/radaraddon/ai/AiContraptions.java': '''package com.yourname.radaraddon.ai;
+public class AiContraptions {public static void ensure(Object l,long id,String n){}}''',
 'com/yourname/radaraddon/ai/BvrAirFitScan.java': '''package com.yourname.radaraddon.ai;
 public class BvrAirFitScan {public static boolean brain,gear=true;
 public static BvrAirFitScan scan(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return new BvrAirFitScan();}}''',

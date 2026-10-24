@@ -45,6 +45,13 @@ public final class BvrAirGhost {
 		if (previous != null && previous != sl) removePilot(myId, previous);
 		long gt = sl.getGameTime();
 		WORLDS.put(myId, sl);
+		// The ace (FV-80): TAOV's own AI flies and targets (it hunts players on foot too; ours picks VS ships only, user 10-25 "更笨了"),
+		// AcePilot adds the figures, guns and afterburner, AiContraptions the control surfaces. Noted from this every-tick ai_air hook:
+		// the AI manager's hasPlayersAround is not asked often enough to keep them alive.
+		if (com.yourname.radaraddon.deadlystrike.DsNoxesSpar.ace(com.yourname.radaraddon.deadlystrike.DsNoxesSpar.label(sl, myId))) {
+			com.yourname.radaraddon.campaign.AcePilot.note(sl, myId, com.yourname.radaraddon.campaign.AcePilot.BLUEPRINT_NAME);
+			AiContraptions.ensure(sl, myId, com.yourname.radaraddon.campaign.AcePilot.BLUEPRINT_NAME);
+		}
 		if (!shouldRun(sl, pos, myId, gt)) return;
 		if (!DsAirPilotClaim.tryOnce(myId, gt)) return;
 		LAST_TICK.put(myId, gt);
@@ -63,10 +70,7 @@ public final class BvrAirGhost {
 		}
 		BvrAirFitScan scan = BvrAirFitScan.scan(sl, pos);
 		FIT_AT.put(myId, gt);
-		// The ace (FV-80) carries only a TAOV gun, no radaraddon racks or radar: our fighter AI flies it anyway (user 10-25: on TAOV's
-		// own AI it was "比较笨").
-		boolean ace = !scan.gear && com.yourname.radaraddon.deadlystrike.DsNoxesSpar.ace(com.yourname.radaraddon.deadlystrike.DsNoxesSpar.label(sl, myId));
-		if (scan.brain || !scan.gear && !ace) {
+		if (scan.brain || !scan.gear) {
 			removePilot(myId, sl);
 			WORLDS.put(myId, sl);
 			FIT_AT.put(myId, gt);

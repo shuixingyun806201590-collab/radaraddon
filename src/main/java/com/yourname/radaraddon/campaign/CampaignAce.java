@@ -48,6 +48,7 @@ public final class CampaignAce {
 	static void tick(ServerLevel l, CampaignSavedData d, CampaignUnit u, Object ship) {
 		boolean mayFly = u.alive() && !u.shell && !CampaignWreck.falling(u);
 		Object foe = mayFly ? VsPhysics.shipById(l, CampaignBodies.focus(l, u.shipId)) : null;
+		if (foe == null && mayFly) foe = AcePilot.nearestFoe(l, u.pos); // no ship in focus: a player on foot or in an entity vehicle
 		AceManeuver m = AcePilot.tick(l, u.shipId, ship, foe, mayFly);
 		if (m != null) {
 			u.pos = m.pos;
