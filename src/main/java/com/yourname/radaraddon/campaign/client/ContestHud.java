@@ -79,6 +79,12 @@ import static com.yourname.radaraddon.campaign.client.ThreatIcons.seg;
  *    box locks ("SUPPLY CONVOY / TRACKING → LASING", "TTI 3 2 1"); the bomb lands - a sensor white-out and a shock ring -
  *    then secondary blasts run down the convoy, each truck left a white-hot burning wreck trailing grey smoke, the picture
  *    jolting with each; "SPLASH", "DESTROYED", "ENEMY SUPPORT" counting down to -35%.
+ * War-zone side-mission cut-in "支线任务 · 轰炸战区" (user 10-24: a C-17 flies over dropping supplies, a T-72 below
+ *    traverses its turret, with a close-up on the T-72; accented amber): late afternoon, a wide shot of the C-17 crossing
+ *    low with its ramp open, three pallets rolling out, chutes opening, a small T-72 traversing below ("SIDE MISSION /
+ *    ZONE RESUPPLY"); a hard cut to a low close-up of the T-72 side-on filling the band, exhaust smoking, chutes landing
+ *    behind: its turret swings round until the gun points almost at the lens and stops with a jolt ("T-72 x3 / ARMOR
+ *    ACTIVE", "STRIKE THE ZONE").
  * Animation only for now: the contest server logic feeds it through the static calls below; /contesthud demo plays a script.
  * Every look-and-feel constant is in the block right below, for tuning.
  */
@@ -171,6 +177,20 @@ public final class ContestHud {
     static final double[] WIN_HITS = {2.3, 2.55, 2.8, 3.05};
     static final double[][] BUDGET_PUSH = {{-235, 16, -32, 6, 4, .25, 180}, {235, 20, 32, 8, 4, 1, 0}, {-25, 85, -2, 24, 3, 1.75, 90}};
     static final double[][] PIECE_AT = {{0, 0}, {-7.4, -5.4}, {-7.4, 5.4}, {-14.8, 0}};
+    /**
+     * War-zone side-mission cut-in "支线任务 · 轰炸战区": length, the cut from the wide shot to the close-up, the pallets'
+     * drops, the turret's traverse start and stop (s); late-afternoon sky. C17: the transport side-on, nose +x (~80 units):
+     * fuselage with its upswept tail, high wing, nacelles, T-tail, gear fairing, ramp open. T72_*: the tank side-on, nose
+     * +x: hull, track run, side skirt, turret dome.
+     */
+    static final double ZONE_LEN = 6.4, ZONE_CUT = 3, ZONE_TURN = 3.6, ZONE_TURNED = 5.2;
+    static final double[] ZONE_DROPS = {.9, 1.15, 1.4};
+    static final int[] ZONE_SKY = {0x2A3442, 0x4A5868, 0x8A8478, 0xB09A7A};
+    static final String[] C17 = {"M-38 -2 C-30 -5 20 -6 30 -5 C36 -4.5 40 -2 41 0 C40 2 36 3.5 30 4 L-24 4 C-30 4 -34 2 -38 -2 Z", "M-6 -5.4 L14 -5.8 L13 -4.6 L-6 -4.4 Z",
+            "M1 -3.4 C1 -4.4 9 -4.4 10 -3.4 L10 -.8 C9 .2 2 .2 1 -.8 Z", "M-30 -4 L-38 -20 L-31 -20 L-24 -5 Z", "M-42 -20.5 L-27 -20.5 L-28 -18.6 L-41 -18.6 Z",
+            "M-6 4 L10 4 L9 6.5 L-5 6.5 Z", "M-24 4 L-33 2.5 L-36 6.5 L-26 8.2 Z"};
+    static final String T72_HULL = "M-34 -3 L30 -3 L36 2 L33 7 L-32 7 L-35 2 Z", T72_TRACK = "M-30 4 L31 4 C35 4 36 8 34 11 C33 12 31 12.5 29 12.5 L-28 12.5 C-31 12.5 -34 10 -33 7 C-33 5 -32 4 -30 4 Z";
+    static final String T72_SKIRT = "M-30 .5 L31 .5 L32 4.2 L-30 4.2 Z", T72_DOME = "M-10 -3 C-10 -10 -2 -12.5 6 -12.5 C14 -12.5 19 -9 19 -3 Z";
     private static final int[] HELI_CLOSE = {0, 1, 2, 3, 5};   // SIDE_HELI without its rocket pod: the swapped load goes there
     /** Strike band is taller than the frontline one: room for the altitude gap between the bomber stream and the two-ship. */
     static final double STRIKE_H = 92;
@@ -221,7 +241,7 @@ public final class ContestHud {
     private static boolean active;
     private static int level;
     private static int site;
-    private static double setbackAt = -99, budgetAt = -99, nukeAt = -99, armAt = -99, raidAt = -99, strikeAt = -99, frontAt = -99, openAt = -99, closedAt = -99, levelAt = -99, waveEnd, extendAt = -99, extendBy, lastChange = -99, slotsChange = -99, bannerAt = -99, rollAt = -99;
+    private static double zoneAt = -99, setbackAt = -99, budgetAt = -99, nukeAt = -99, armAt = -99, raidAt = -99, strikeAt = -99, frontAt = -99, openAt = -99, closedAt = -99, levelAt = -99, waveEnd, extendAt = -99, extendBy, lastChange = -99, slotsChange = -99, bannerAt = -99, rollAt = -99;
     private static String rollFrom = "";
     private static final java.util.Random RNG = new java.util.Random();
 
@@ -269,6 +289,9 @@ public final class ContestHud {
 
     /** "支线任务完成 · 敌方支援受挫" cut-in (a side mission completed: the enemy's support is set back). */
     public static void setback() { setbackAt = now(); }
+
+    /** "支线任务 · 轰炸战区" cut-in (a side mission: strike the war zone the enemy is resupplying). */
+    public static void warZone() { zoneAt = now(); }
 
     public static void close() {
         if (!active) return;
@@ -344,7 +367,7 @@ public final class ContestHud {
 
     public static void clear() {
         active = false;
-        closedAt = bannerAt = frontAt = strikeAt = raidAt = armAt = nukeAt = budgetAt = setbackAt = -99;
+        closedAt = bannerAt = frontAt = strikeAt = raidAt = armAt = nukeAt = budgetAt = setbackAt = zoneAt = -99;
         AIR.clear(); BOMB.clear(); INCOMING.clear(); CHIME.clear();
     }
 
@@ -367,7 +390,7 @@ public final class ContestHud {
     /** Overlay layer (campaign_contest), between the stronghold panel and the kill notice. */
     public static void render(GuiGraphics g, int w, int h) {
         double now = now();
-        if (!active && now - closedAt > .5 && INCOMING.isEmpty() && now - frontAt > FRONT_LEN && now - strikeAt > STRIKE_LEN && now - raidAt > RAID_LEN && now - armAt > ARM_LEN && now - nukeAt > NUKE_LEN && now - budgetAt > BUDGET_LEN && now - setbackAt > WIN_LEN) return;
+        if (!active && now - closedAt > .5 && INCOMING.isEmpty() && now - frontAt > FRONT_LEN && now - strikeAt > STRIKE_LEN && now - raidAt > RAID_LEN && now - armAt > ARM_LEN && now - nukeAt > NUKE_LEN && now - budgetAt > BUDGET_LEN && now - setbackAt > WIN_LEN && now - zoneAt > ZONE_LEN) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.options.hideGui || mc.player == null) return;
         float minPx = (float) (1.0 / mc.getWindow().getGuiScale());
@@ -386,6 +409,7 @@ public final class ContestHud {
         bottom = Math.max(bottom, nukeCut(g, font, now, w, minPx));
         bottom = Math.max(bottom, budgetCut(g, font, now, w, minPx));
         bottom = Math.max(bottom, setbackCut(g, font, now, w, minPx));
+        bottom = Math.max(bottom, zoneCut(g, font, now, w, minPx));
         if (bottom > 0) CampaignFrontHud.bottom = Math.max(CampaignFrontHud.bottom, bottom);   // the kill notice stacks below
     }
 
@@ -1407,6 +1431,139 @@ public final class ContestHud {
         double dx = 3 * v * v * (p[1][0] - p[0][0]) + 6 * v * u * (p[2][0] - p[1][0]) + 3 * u * u * (p[3][0] - p[2][0]);
         double dy = 3 * v * v * (p[1][1] - p[0][1]) + 6 * v * u * (p[2][1] - p[1][1]) + 3 * u * u * (p[3][1] - p[2][1]);
         return new double[]{x, yy, Math.atan2(dy, dx)};
+    }
+
+    /** War-zone side-mission cut-in; returns its bottom edge while shown. */
+    private static int zoneCut(GuiGraphics g, Font font, double now, int w, float minPx) {
+        double t = now - zoneAt, D = ZONE_LEN;
+        if (t < 0 || t > D) return 0;
+        double cx = w / 2.0, bw = FRONT_W, bh = 92, y = FRONT_Y, mid = y + bh / 2;
+        double open = outCubic(seg(t, 0, .3)), close = ease(seg(t, D - .4, D)), h = bh * open * (1 - close), top = y + (bh - h) / 2;
+        if (h < .5) return 0;
+        float al = (float) flicker(t, D - .4, D);
+        boolean wide = t < ZONE_CUT;
+        double ct2 = t - ZONE_CUT;
+        double amp = wide ? .15 : .2 + .7 * Math.exp(-Math.pow((t - ZONE_TURNED - .03) / .07, 2));   // idle shiver; the turret stopping
+        double shx = amp * (Math.sin(t * 53) + .6 * Math.sin(t * 71 + 1.1)), shy = amp * (Math.sin(t * 61 + .4) + .6 * Math.sin(t * 79 + 2.6));
+        g.enableScissor((int) Math.floor(cx - bw / 2), (int) Math.floor(top), (int) Math.ceil(cx + bw / 2), (int) Math.ceil(top + h));
+        ThreatCanvas c = new ThreatCanvas(g.pose().last().pose(), minPx);
+        c.begin();
+        skyBand(c, cx, bw, y, bh, ZONE_SKY, al);
+        c.alpha = al;
+        String[] rows = new String[3];
+        double[] rowT = new double[3];
+        int[] rowC = new int[3];
+        if (wide) {
+            double zoom = 1 + .04 * seg(t, 0, ZONE_CUT);
+            c.push();
+            c.translate(cx + shx, mid + shy); c.scale(zoom); c.translate(-cx, -mid);
+            // far hills and the plain
+            c.fill(new double[]{cx - 260, y + 66, cx - 200, y + 58, cx - 120, y + 62, cx - 40, y + 55, cx + 60, y + 61, cx + 150, y + 54, cx + 260, y + 60, cx + 260, y + bh + 20, cx - 260, y + bh + 20}, 0x5A5448, 1f);
+            c.fill(new double[]{cx - 260, y + 70, cx + 260, y + 68, cx + 260, y + bh + 20, cx - 260, y + bh + 20}, 0x6A6250, 1f);
+            t72(c, cx + 70, y + 76, .45, .6 * Math.sin(t * 1.3), 0x2E2C26, 0xC8A878);   // the T-72, small, traversing slowly
+            // the C-17 and its drop: low, under the title - a low-level drop
+            double px = cx - 300 + 200 * t, py = y + 42 + 2 * Math.sin(t * 1.4), sc = 1.35;
+            for (double tr : ZONE_DROPS) {
+                double d = t - tr;
+                if (d < 0) continue;
+                double rx = cx - 300 + 200 * tr - 34 * sc, ry = y + 42 + 5 * sc;
+                double fall = Math.min(d, .3), sway = d > .3 ? Math.sin(d * 2.2 + tr) * 3 : 0;
+                double qx = rx + 70 * (1 - Math.exp(-d * 2)) + sway * .5, qy = Math.min(ry + .5 * 100 * fall * fall + (d > .3 ? 7 * (d - .3) : 0), ry + 24);
+                double ch = d > .3 ? outCubic(seg(d, .3, .55)) : 0;
+                if (ch > 0) chute(c, qx, qy, ch, sway * .03, 1f);
+                c.fill(rect(qx - 2.4, qy - 2, 4.8, 4), 0x4A4234, 1f);   // the pallet, strapped
+                c.line(qx - 2.4, qy, qx + 2.4, qy, .4, 0x2A241A, .8f);
+            }
+            c.push(); c.translate(px, py); c.scale(sc);
+            for (int lit = 0; lit < 2; lit++) {   // sunlit top edge, then the grey airframe
+                c.push(); c.translate(0, lit == 0 ? -.5 : 0);
+                for (String d : C17) for (double[] part : ThreatPath.of(d).parts) c.fill(part, lit == 0 ? 0xE8C890 : 0x3A4048, lit == 0 ? .5f : 1f);
+                c.pop();
+            }
+            c.pop();
+            c.pop();
+            rows[0] = "SIDE MISSION"; rowT[0] = t - .2; rowC[0] = W;
+            rows[1] = "ZONE RESUPPLY"; rowT[1] = t - .4; rowC[1] = AMB;
+            rows[2] = "C-17  AIRDROP"; rowT[2] = t - ZONE_DROPS[0]; rowC[2] = W2;
+        } else {
+            // the close-up: low and side-on, the tank filling the band, chutes landing behind
+            double zoom = 1 + .1 * ease(seg(ct2, 0, D - ZONE_CUT)), th = 1.25 * ease(seg(t, ZONE_TURN, ZONE_TURNED));
+            c.push();
+            c.translate(cx + shx, mid + shy); c.scale(zoom); c.translate(-cx - 20 * seg(ct2, 0, D - ZONE_CUT), -mid);
+            c.fill(new double[]{cx - 260, y + 70, cx - 160, y + 62, cx - 60, y + 66, cx + 40, y + 60, cx + 140, y + 65, cx + 260, y + 61, cx + 260, y + bh + 20, cx - 260, y + bh + 20}, 0x6A6458, .9f);   // far ridge
+            double[][] far = {{150, 1.6, .7}, {-140, 2.2, .55}};
+            for (double[] fc : far) {   // chutes still coming down behind
+                double d = t - fc[1], qx = cx + fc[0] + 4 * Math.sin(d * 1.7), qy = y + 6 + 8 * d;
+                chute(c, qx, qy, fc[2], 0, .7f);
+                c.fill(rect(qx - 1.5, qy, 3, 2.5), 0x4A4234, .8f);
+            }
+            c.fill(new double[]{cx - 260, y + 80, cx + 260, y + 78, cx + 260, y + bh + 20, cx - 260, y + bh + 20}, 0x7A6E58, 1f);   // the ground it stands on
+            for (int k = 0; k < 6; k++) {   // exhaust smoke from the back deck
+                double a2 = (ct2 * .6 + k / 6.0) % 1, r = 3 + 8 * a2;
+                c.fill(ThreatCanvas.circle(cx - 105 - 30 * a2, y + 66 - 22 * a2, r, r), 0x5A5650, (float) (.35 * (1 - a2)));
+            }
+            t72(c, cx - 20, y + 62 + .3 * Math.sin(t * 31), 2.3, th, 0x2E2C26, 0xE0B880);
+            c.pop();
+            rows[0] = "T-72  ×3"; rowT[0] = ct2 - .2; rowC[0] = W;
+            rows[1] = "ARMOR ACTIVE"; rowT[1] = ct2 - .4; rowC[1] = HOS;
+            rows[2] = "STRIKE THE ZONE"; rowT[2] = ct2 - .6; rowC[2] = AMB;
+        }
+        if (t > ZONE_CUT - .06 && t < ZONE_CUT + .1) {   // the hard cut: a white frame and torn scanline slices
+            c.fill(rect(cx - bw / 2, y, bw, bh), W, .35f);
+            for (int k = 0; k < 6; k++) c.fill(rect(cx - bw / 2 + 40 * Math.sin(k * 7.1 + t * 90), y + bh * ((k * .37 + t * 5) % 1), bw, 2 + k % 3), k % 2 == 1 ? 0x0D0F12 : W, .5f);
+        }
+        c.end();
+        if (rowT[0] > 0) text(g, font, decode(rows[0], rowT[0], .3), cx - 188 + shx, y + 36 + shy, 6, rowC[0], al, 0, 1.2);
+        if (rowT[1] > 0) text(g, font, decode(rows[1], rowT[1], .3), cx - 188 + shx, y + 44 + shy, 6, rowC[1], al, 0, 1.2);
+        if (rowT[2] > 0) text(g, font, decode(rows[2], rowT[2], .3), cx + 110 + shx, y + 36 + shy, 6, rowC[2], al, 0, 1.2);
+        cutTitle(g, font, c, t, cx, bw, y, bh, top, h, al, open * (1 - close), "SIDE MISSION · STRIKE THE WAR ZONE", "支线任务 · 轰炸战区", AMB);
+        return (int) Math.ceil(y + bh);
+    }
+
+    /** A cargo chute, open by ch (0..1), tilted by tilt (rad), canopy above (x, y) on its rigging. */
+    private static void chute(ThreatCanvas c, double x, double y, double ch, double tilt, float a) {
+        c.push(); c.translate(x, y); c.rotate(Math.toDegrees(tilt));
+        double r = 7 * ch;
+        c.fill(new double[]{-r, -10 * ch, -r * .7, -15 * ch, 0, -16.5 * ch, r * .7, -15 * ch, r, -10 * ch, r * .5, -11 * ch, 0, -10.5 * ch, -r * .5, -11 * ch}, 0xD8D0BC, .95f * a);
+        for (double lx : new double[]{-r, 0, r}) c.line(lx, -10 * ch, 0, -2, .4, 0x8A8070, .8f * a);
+        c.pop();
+    }
+
+    /**
+     * A T-72 side-on, nose +x, at (x, y) scaled sc: track run, hull, turret dome lit along the top by rim, side skirt, road
+     * wheels, sprocket and idler, a rear fuel drum; the turret's cupola, smoke dischargers, mantlet and gun slide round
+     * with the traverse th (0 the gun along +x, PI/2 straight at the lens), the gun foreshortening to its muzzle.
+     */
+    private static void t72(ThreatCanvas c, double x, double y, double sc, double th, int col, int rim) {
+        c.push(); c.translate(x, y); c.scale(sc);
+        double ct = Math.cos(th), st = Math.sin(th);
+        for (int lit = 0; lit < 2; lit++) {
+            c.push(); c.translate(0, lit == 0 ? -.5 : 0);
+            for (String d : new String[]{T72_TRACK, T72_HULL, T72_DOME}) for (double[] part : ThreatPath.of(d).parts) c.fill(part, lit == 0 ? rim : col, lit == 0 ? .55f : 1f);
+            c.pop();
+        }
+        for (double[] part : ThreatPath.of(T72_SKIRT).parts) c.fill(part, mix(col, 0x000000, .25), 1f);
+        for (double wx : new double[]{-22, -13, -4, 5, 14, 23}) {
+            c.fill(ThreatCanvas.circle(wx, 9, 2.8, 2.8), mix(col, 0xFFFFFF, .08), 1f);
+            c.fill(ThreatCanvas.circle(wx, 9, 1, 1), mix(col, 0x000000, .3), 1f);
+        }
+        c.fill(ThreatCanvas.circle(-29, 8, 2.2, 2.2), mix(col, 0xFFFFFF, .1), 1f);   // sprocket
+        c.fill(ThreatCanvas.circle(30.5, 7.6, 2, 2), mix(col, 0xFFFFFF, .1), 1f);   // idler
+        c.fill(ThreatCanvas.circle(-30.5, -4.4, 2.2, 2.2), mix(col, 0xFFFFFF, .05), 1f);   // a rear fuel drum, lying across the deck
+        c.fill(ThreatCanvas.circle(-30.5, -4.4, 1, 1), mix(col, 0x000000, .25), 1f);
+        double tx = 4, ty = -7.5;
+        c.fill(rect(tx - 4 + ct * 2, -14.6, 6, 2.1), col, 1f);   // cupola
+        c.fill(rect(tx + ct * 11 - 2, ty - 3.2, 3, 1.4), mix(col, 0xFFFFFF, .1), 1f);   // smoke dischargers
+        double mx = tx + ct * 13, my = ty + st * .9, gl = 42, ex = mx + ct * gl, ey = my + st * 2.6;
+        c.fill(rect(mx - 1.6 * Math.abs(st) - .2, my - 2.2, 2.4 * ct + 1.6 * Math.abs(st) + .2, 4.4), col, 1f);   // mantlet
+        c.line(mx, my, ex, ey, 1.5, col, 1f);   // the gun
+        double fx = mx + ct * gl * .55, fy = my + st * 2.6 * .55;
+        c.line(fx - ct * 2.5, fy - st * .2, fx + ct * 2.5, fy + st * .2, 2.3, col, 1f);   // fume extractor
+        if (st > .5) {   // the muzzle, turned to the lens
+            c.fill(ThreatCanvas.circle(ex, ey, 1.4, 1.4), mix(col, 0xFFFFFF, .12), 1f);
+            c.fill(ThreatCanvas.circle(ex, ey, .8, .8), 0x050505, (float) ((st - .5) * 2));
+        }
+        c.pop();
     }
 
     /** The coastline on the map table: y of the k-th point. */
