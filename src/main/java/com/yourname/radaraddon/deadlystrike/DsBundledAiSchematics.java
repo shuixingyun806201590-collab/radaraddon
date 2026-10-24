@@ -31,6 +31,7 @@ public final class DsBundledAiSchematics {
 	public static final String[] FILES = {
 			"default-ch53.nbt",
 			"default-ch53-2.nbt",
+			"default-FV-80.nbt",
 			"default-il-28AGM.nbt",
 			"default-il-28ARM.nbt",
 			"default-il-28bomb.nbt",

@@ -40,7 +40,7 @@ check("types[((k & 15) << 8) | ((k >> 8) << 4) | ((k >> 4) & 15)] = t;" in FAST 
       "packed-id read (index = y<<8 | z<<4 | x) lands in VS's x-outer, z-inner slots; getAll (distinct states only, 10-25) is gone")
 check("rawOk = false;" in FAST and "readVoxels(section, cache, air, types);" in build,
       "a storage read that fails the self-check falls back to the verified per-voxel read, not to VS for good")
-check("if (!section.getStates().maybeHas(new VsDenseOther(first)))" in build and "java.util.Arrays.fill(types, typeOf(cache, first, air));" in build,
+check("if (!section.getStates().maybeHas(new VsDenseOther(first)))" in build and "java.util.Arrays.fill(types, typeOfMemo(cache, first, air));" in build,
       "a one-state palette (open air / water) fills that state's type, still through VS's lookup (hitch 10-25)")
 check("newDenseTerrainUpdateBuilder(chunkPos.x(), chunkPos.y(), chunkPos.z())" in build and "out.addBlock(x, y, z, types[i++]);" in build
       and "return out.build();" in build, "same builder calls")
@@ -53,5 +53,8 @@ typ = FAST.split("static BlockType typeOf(")[1].split("\n    }\n")[0]
 check("pair == null ? null : pairSecond.invoke(pair)" in typ and "second instanceof BlockType t ? t : air" in typ, "?.second ?: air")
 check('System.getProperty("radaraddon.vsDenseFast")' in FAST, "off switch")
 
+check("static BlockType typeOfMemo(" in FAST and "if (typesFor != cache)" in FAST and "typeOfMemo(cache, palette.valueFor(id), air)" in FAST
+      and "if (typeOf(cache, section.getBlockState(x, y, z), air) != types[i++]) return false;" in FAST,
+      "state -> type remembered across sections (cleared with a new VS cache); the self-check still asks VS directly")
 print(f"{'PASS' if FAIL == 0 else 'FAIL'} vs_dense_terrain {PASS} passed, {FAIL} failed")
 sys.exit(1 if FAIL else 0)

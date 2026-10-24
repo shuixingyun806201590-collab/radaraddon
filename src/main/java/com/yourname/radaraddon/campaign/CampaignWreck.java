@@ -25,6 +25,7 @@ public final class CampaignWreck {
         if(u.shipId<=0||u.kind==CampaignKind.SHIP||!u.kind.mobile())return false;
         Object ship=VsPhysics.shipById(l,u.shipId);if(ship==null)return false;
         if(u.shell){VsPhysics.setStatic(ship,false);u.shell=false;} // a teleported shell gets its physics back to fall
+        else if(u.ace)VsPhysics.setStatic(ship,false); // shot down mid-figure (CampaignAce holds the hull static while posing it)
         FALLING.put(u.id,d.clock);return true;
     }
     static boolean falling(CampaignUnit u){return FALLING.containsKey(u.id);}

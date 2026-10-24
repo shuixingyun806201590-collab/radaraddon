@@ -55,7 +55,7 @@ public final class CampaignHeliSteer {
             if(put>0&&STOCK_LOGGED.add(sid))com.yourname.radaraddon.RadarAddonMod.LOGGER.info("Campaign gunship {} ship {}: gun magazines stocked (+{} rounds)",u.blueprint,sid,put);}
         double d=foe.distanceTo(u.pos);Vec3 aim=foe.add(0,1,0).add(foeVel.scale(d/ROUND_SPEED)); // lead for a round at about ROUND_SPEED blocks/tick
         int fired=com.yourname.radaraddon.deadlystrike.DsMountedGuns.fire(l,ship,sid,aim,FIRE_CONE);
-        why(l,ship,u,sid,fired>0?"firing":"in range, guns not firing",hd);
+        why(l,ship,u,sid,fired>0?"firing":"in range, guns not firing: "+com.yourname.radaraddon.deadlystrike.DsMountedGuns.lastMiss.replaceAll("[0-9.]+","#"),hd); // one state per kind of miss
     }
     static final int STOCK_MIN=16;static final long STOCK_EVERY=100;
     private static final java.util.Map<Long,Long> STOCKED=new java.util.HashMap<>();
@@ -70,13 +70,13 @@ public final class CampaignHeliSteer {
         if(WHY.size()>256){WHY.clear();WHY_AT.clear();}
         WHY.put(sid,key);WHY_AT.put(sid,now);
         String detail=ship!=null&&state.startsWith("in range")?" ("+com.yourname.radaraddon.deadlystrike.DsMountedGuns.guns(l,ship)+" guns, "
-                +com.yourname.radaraddon.deadlystrike.DsMountedGuns.ammunition(l,ship)+" rounds; otherwise the target is outside the gun cone)":"";
+                +com.yourname.radaraddon.deadlystrike.DsMountedGuns.ammunition(l,ship)+" rounds; last gun: "+com.yourname.radaraddon.deadlystrike.DsMountedGuns.lastMiss+")":"";
         com.yourname.radaraddon.RadarAddonMod.LOGGER.info("Campaign gunship {} ship {}: {}{}, target {} blocks",u.blueprint,sid,state,detail,dist<0?"?":String.valueOf((int)dist));
     }
     static final long WHY_REPEAT=600;
     private static final java.util.Map<Long,String> WHY=new java.util.HashMap<>();
     private static final java.util.Map<Long,Long> WHY_AT=new java.util.HashMap<>();
-    static final double RUN_ALT=35,RUN_BREAK=120,RUN_RESET=450,FIRE_RANGE=500,FIRE_CONE=.94,ROUND_SPEED=6;static final long FIRE_EVERY=2;
+    static final double RUN_ALT=35,RUN_BREAK=120,RUN_RESET=450,FIRE_RANGE=500,FIRE_CONE=.87,ROUND_SPEED=6;static final long FIRE_EVERY=2;
     private static final java.util.Set<Long> PASSING=new java.util.HashSet<>();
     /** Last tick each hull was flown here: a hull id is reused by later spawns, so an old turn timer must not carry over. */
     private static final java.util.Map<Long,Long> LAST_FLOWN=new java.util.HashMap<>();

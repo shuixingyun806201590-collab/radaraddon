@@ -42,6 +42,9 @@ public final class DsMountedGuns {
         return nativeProvider;
     }
 
+    /** Why the last native gun asked to fire did not (DsTaovGuns; campaign gunship gun-run log). Server thread. */
+    public static volatile String lastMiss = "";
+
     /** Tops every native gun magazine on the hull up to min rounds (campaign gunships, DsTaovGuns.stockMagazine); rounds put in. */
     public static int stock(ServerLevel level, Object ship, int min) {
         DsPhysicalGunProvider nativeGuns = nativeGuns();

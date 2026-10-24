@@ -343,6 +343,7 @@ public final class CampaignBodies {
         // Keep the flight ticket with a fast aircraft (lease() runs once a second with a 3-chunk radius).
         if(d.clock%10==0)com.yourname.radaraddon.ai.AiFarKeep.pulse(l,u.shipId,p.x,p.y,p.z);
         CampaignRaids.overTarget(l,d,u);
+        if(u.ace)CampaignAce.tick(l,d,u,ship);
         CampaignFront.egressArrived(l,d,u);
     }
     /** The hull keeps the campaign team (TAOV may rewrite its blackboard). */

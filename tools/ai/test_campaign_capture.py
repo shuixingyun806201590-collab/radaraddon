@@ -246,7 +246,7 @@ guns_src = (ROOT / "src/main/java/com/yourname/radaraddon/deadlystrike/DsTaovGun
 heli3 = rd("CampaignHeliSteer.java")
 check("int put=com.yourname.radaraddon.deadlystrike.DsMountedGuns.stock(l,ship,STOCK_MIN);" in heli3 and "public static int stockMagazine(GunAmmoBlockEntity store, int min)" in guns_src
       and "GunAmmoInventory.isAmmo(item)" in guns_src, "gunship gun magazines are stocked by the campaign (bundled blueprints carry empty gun_ammo boxes)")
-check('why(l,ship,u,sid,fired>0?"firing":"in range, guns not firing",hd);' in heli3 and '"holding off: "+noRun(l,d,u)' in rd("CampaignBodies.java"),
+check('why(l,ship,u,sid,fired>0?"firing":"in range, guns not firing: "+com.yourname.radaraddon.deadlystrike.DsMountedGuns.lastMiss' in heli3 and '"holding off: "+noRun(l,d,u)' in rd("CampaignBodies.java"),
       "gun-run state is logged on change: closing, firing, not firing (guns/rounds), holding off and why")
 bodies4 = rd("CampaignBodies.java")
 check("if(mustBeReal(d,u)){" in bodies4 and "if(n<=REPOOL_FAST){u.spawnRetryAt=d.clock+REPOOL_DELAY;" in bodies4 and "||repooled(d,u))&&" in bodies4,
@@ -276,6 +276,9 @@ check("u.kind==CampaignKind.HELI&&slot.arrivedAt>=0&&!in.isEmpty()&&d.clock-u.tr
       and "u.lastKnown=CampaignIntel.playerPos(target);u.lastSeen=d.clock;" in rd("CampaignFront.java"),
       "stronghold gunships are vectored onto players inside the stronghold (they still must see them to fire)")
 check('state.replaceAll("[0-9]+","#")' in rd("CampaignHeliSteer.java"), "gun-run log: a reason with a changing count is one state (no line per tick)")
+check('return miss(String.format(java.util.Locale.ROOT, "target %.0f deg off the gun line' in guns_src and 'return miss("magazine empty");' in guns_src
+      and "line blocked by %s" in guns_src and "DsMountedGuns.lastMiss = why;" in guns_src and "FIRE_CONE=.87," in heli3,
+      "a gun that does not fire says why (reach, cone, own hull, magazine); strafe cone 30 degrees (user 10-25: runs flown, no gun fire)")
 check('VERSION="9"' in rd("CampaignNetwork.java") and "CampaignSiegeView.site(" in rd("CampaignIntel.java"), "snapshot carries wave-defence sites (channel 9)")
 
 print(f"{'PASS' if FAIL == 0 else 'FAIL'} campaign_capture {PASS} passed, {FAIL} failed")

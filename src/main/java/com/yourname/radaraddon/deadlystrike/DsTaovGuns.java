@@ -93,35 +93,41 @@ public final class DsTaovGuns implements DsPhysicalGunProvider {
      */
     public static int fire(BlockEntity block, Object ship, long host, Vec3 aim, double minDot) {
         if (!(block instanceof GunBlockEntity gun) || !(gun.getLevel() instanceof ServerLevel level)
-                || !VS2ReflectionHelper.isLiveMinecraftLevel(level) || gun.shouldFire()) return 0;
+                || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) return miss("not a live TAOV gun");
+        if (gun.shouldFire()) return miss("TAOV is firing it itself");
         long now = level.getGameTime();
         if (now < gun.getPersistentData().getLong(NEXT)) return 0;
         GunAmmoBlockEntity store = magazine(gun);
-        if (store == null || !(store.inventory() instanceof IItemHandlerModifiable inventory)) return 0;
+        if (store == null || !(store.inventory() instanceof IItemHandlerModifiable inventory)) return miss("no linked magazine");
         if (store.getPersistentData().contains(REFUND)) {
             ItemStack reserved = ItemStack.of(store.getPersistentData().getCompound(REFUND));
             ItemStack remaining = net.minecraftforge.items.ItemHandlerHelper.insertItemStacked(inventory, reserved, false);
             if (remaining.isEmpty()) store.getPersistentData().remove(REFUND);
             else store.getPersistentData().put(REFUND, remaining.save(new net.minecraft.nbt.CompoundTag()));
             store.setChanged();
-            if (!remaining.isEmpty()) return 0;
+            if (!remaining.isEmpty()) return miss("magazine full of a refund");
         }
         Vec3 from = VsPhysics.pointToWorld(ship, gun.tossPosition(), false);
         Vec3 velocity = VsPhysics.directionToWorld(ship, gun.tossVelocity(), false);
         if (from == null || velocity == null || aim == null || velocity.lengthSqr() < 1e-8
-                || !Double.isFinite(from.lengthSqr()) || !Double.isFinite(velocity.lengthSqr())) return 0;
+                || !Double.isFinite(from.lengthSqr()) || !Double.isFinite(velocity.lengthSqr())) return miss("no muzzle pose");
         Vec3 desired = aim.subtract(from);
-        if (desired.lengthSqr() < 1 || desired.lengthSqr() > velocity.lengthSqr() * 80 * 80
-                || desired.normalize().dot(velocity.normalize()) < minDot) return 0;
+        if (desired.lengthSqr() < 1 || desired.lengthSqr() > velocity.lengthSqr() * 80 * 80)
+            return miss(String.format(java.util.Locale.ROOT, "target %.0f blocks, gun reach %.0f", desired.length(), velocity.length() * 80));
+        double dot = desired.normalize().dot(velocity.normalize());
+        if (dot < minDot) return miss(String.format(java.util.Locale.ROOT, "target %.0f deg off the gun line (allowed %.0f)",
+                Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, dot)))), Math.toDegrees(Math.acos(minDot))));
         if (minDot < 0.99) velocity = desired.normalize().scale(velocity.length());
         var obstruction = WorldShipRayClip.clip(level, from, aim, host);
         if (obstruction != null && obstruction.shipId() > 0 && (obstruction.shipId() == host
                 || IffRegistry.isFriend(level, host, obstruction.shipId())
-                || TaovAllyIff.isSameTeamOrAlly(level, host, obstruction.shipId()))) return 0;
+                || TaovAllyIff.isSameTeamOrAlly(level, host, obstruction.shipId())))
+            return miss(String.format(java.util.Locale.ROOT, "line blocked by %s %.1f blocks from the muzzle", obstruction.shipId() == host ? "its own hull" : "a friendly ship",
+                    obstruction.location() == null ? -1 : obstruction.location().distanceTo(from)));
         int slot = -1;
         for (int i = 0; i < Math.min(64, inventory.getSlots()); i++)
             if (!inventory.getStackInSlot(i).isEmpty() && GunAmmoInventory.isAmmo(inventory.getStackInSlot(i).getItem())) { slot = i; break; }
-        if (slot < 0) return 0;
+        if (slot < 0) return miss("magazine empty");
         ItemStack before = inventory.getStackInSlot(slot).copy();
         AbstractAutocannonProjectile round = null;
         boolean admitted = false;
@@ -148,6 +154,12 @@ public final class DsTaovGuns implements DsPhysicalGunProvider {
         long shot = DsShotReceipts.admitted(level, host, 0, round.getUUID(), "taov-gun");
         DsLearnHits.stamp(round, shot);
         return 1;
+    }
+
+    /** Notes why this gun did not fire (DsMountedGuns.lastMiss, read by the gunship gun-run log). */
+    private static int miss(String why) {
+        DsMountedGuns.lastMiss = why;
+        return 0;
     }
 
     private static void refund(GunAmmoBlockEntity store, IItemHandlerModifiable inventory, int slot, ItemStack before) {

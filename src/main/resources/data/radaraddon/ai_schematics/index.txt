@@ -16,3 +16,4 @@ default-rseji-AGM.nbt
 default-rseji.nbt
 default-xgetl.nbt
 default-ch53-2.nbt
+default-FV-80.nbt

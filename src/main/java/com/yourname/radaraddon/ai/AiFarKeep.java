@@ -105,6 +105,7 @@ public final class AiFarKeep {
 			}
 			// Campaign hulls stay whatever their blueprint is called (they spawn 1800 blocks from the player, far past TAOV's 550 expire range).
 			Object lvl = levelOf(be);
+			com.yourname.radaraddon.campaign.AcePilot.note(lvl, id, name); // a /cai-spawned ace (FV-80) flies the ace figures too
 			boolean campaign = lvl instanceof ServerLevel csl && com.yourname.radaraddon.campaign.CampaignBodies.member(csl, id);
 			if (!campaign && !isAir(name, type) && !isMissileShip(name)) {
 				return false;

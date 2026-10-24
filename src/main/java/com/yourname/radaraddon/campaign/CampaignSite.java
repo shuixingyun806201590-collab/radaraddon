@@ -44,6 +44,8 @@ public final class CampaignSite {
     public final List<SiegeSlot> slots=new ArrayList<>();public final long[] ready=new long[CampaignSiege.TYPES];
     /** 轰炸机编队：group、下一编队时刻、本编队已投弹。 */
     public int formation;public long nextFormation;public boolean formationDropped;
+    /** Wave the ace was sent in (CampaignAce: once, at the final wave). */
+    public int aceWave;
     /** 节点内无人开始的时刻（-1 = 有人）；修复完成时刻；本波每名玩家在节点内的时长（tick）。 */
     public long emptySince=-1,repairAt;public final Map<UUID,Long> presence=new LinkedHashMap<>();
     /** 最近一次波次结算每人分得的券（客户端 H10 显示，不存档）。 */
@@ -66,7 +68,7 @@ public final class CampaignSite {
         ListTag sides=new ListTag();for(int i=0;i<side.size();i++){CompoundTag a=new CompoundTag();a.putInt("n",side.get(i)[0]);a.putInt("tor",side.get(i)[1]);CampaignUnit.vector(a,"p",sidePos.get(i));sides.add(a);}t.put("side",sides);
         t.putInt("failures",failures);t.putInt("airExtra",airExtra);t.putInt("bomberExtra",bomberExtra);
         ListTag ss=new ListTag();for(SiegeSlot s:slots)ss.add(s.save());t.put("slots",ss);t.putLongArray("ready",ready);
-        t.putInt("formation",formation);t.putLong("nextFormation",nextFormation);t.putBoolean("formationDropped",formationDropped);t.putLong("emptySince",emptySince);t.putLong("repairAt",repairAt);
+        t.putInt("aceWave",aceWave);t.putInt("formation",formation);t.putLong("nextFormation",nextFormation);t.putBoolean("formationDropped",formationDropped);t.putLong("emptySince",emptySince);t.putLong("repairAt",repairAt);
         ListTag who=new ListTag();presence.forEach((u,v)->{CompoundTag a=new CompoundTag();a.putUUID("u",u);a.putLong("t",v);who.add(a);});t.put("presence",who);
         t.putLongArray("pallet",pallet.stream().mapToLong(BlockPos::asLong).toArray());return t;}
     public static CampaignSite load(CompoundTag t){CampaignSite s=new CampaignSite();s.id=t.getInt("id");s.node=t.getInt("node");s.zone=t.getInt("zone");s.state=t.getInt("state");s.nodeType=t.getString("type");s.pos=CampaignUnit.vector(t,"p");
@@ -79,7 +81,7 @@ public final class CampaignSite {
         s.failures=t.getInt("failures");s.airExtra=t.getInt("airExtra");s.bomberExtra=t.getInt("bomberExtra");
         for(Tag a:t.getList("slots",Tag.TAG_COMPOUND))if(s.slots.size()<16)s.slots.add(SiegeSlot.load((CompoundTag)a));
         long[] r=t.getLongArray("ready");for(int i=0;i<Math.min(r.length,s.ready.length);i++)s.ready[i]=r[i];
-        s.formation=t.getInt("formation");s.nextFormation=t.getLong("nextFormation");s.formationDropped=t.getBoolean("formationDropped");s.emptySince=t.contains("emptySince")?t.getLong("emptySince"):-1;s.repairAt=t.getLong("repairAt");
+        s.aceWave=t.getInt("aceWave");s.formation=t.getInt("formation");s.nextFormation=t.getLong("nextFormation");s.formationDropped=t.getBoolean("formationDropped");s.emptySince=t.contains("emptySince")?t.getLong("emptySince"):-1;s.repairAt=t.getLong("repairAt");
         for(Tag a:t.getList("presence",Tag.TAG_COMPOUND)){CompoundTag c=(CompoundTag)a;if(c.hasUUID("u")&&s.presence.size()<64)s.presence.put(c.getUUID("u"),Math.max(0,c.getLong("t")));}
         for(long p:t.getLongArray("pallet"))if(s.pallet.size()<16)s.pallet.add(BlockPos.of(p));
         if(s.zone<0||s.zone>=4||s.state<0||s.state>QUEUED||s.phase<0||s.phase>REPAIR||s.wave<0||s.wave>CampaignSiege.WAVES||s.failures<0||s.airExtra<0||s.bomberExtra<0||s.airExtra>8||s.bomberExtra>8

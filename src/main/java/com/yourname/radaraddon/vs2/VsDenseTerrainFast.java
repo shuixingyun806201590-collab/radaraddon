@@ -55,7 +55,7 @@ public final class VsDenseTerrainFast {
             BlockState first = section.getBlockState(0, 0, 0);
             boolean raw = false;
             if (!section.getStates().maybeHas(new VsDenseOther(first))) {
-                java.util.Arrays.fill(types, typeOf(cache, first, air));
+                java.util.Arrays.fill(types, typeOfMemo(cache, first, air));
             } else if (!(raw = readRaw(section.getStates(), cache, air, types))) {
                 readVoxels(section, cache, air, types);
             }
@@ -103,7 +103,7 @@ public final class VsDenseTerrainFast {
                     if (state != last) {
                         BlockType t = memo.get(state);
                         if (t == null) {
-                            t = typeOf(cache, state, air);
+                            t = typeOfMemo(cache, state, air);
                             memo.put(state, t);
                         }
                         last = state;
@@ -136,7 +136,7 @@ public final class VsDenseTerrainFast {
             int id = storage.get(k);
             BlockType t = id >= 0 && id < byId.length ? byId[id] : null;
             if (t == null) {
-                t = typeOf(cache, palette.valueFor(id), air);
+                t = typeOfMemo(cache, palette.valueFor(id), air);
                 if (id >= 0 && id < byId.length) byId[id] = t;
             }
             types[((k & 15) << 8) | ((k >> 8) << 4) | ((k >> 4) & 15)] = t;
@@ -182,6 +182,26 @@ public final class VsDenseTerrainFast {
             }
         }
         return true;
+    }
+
+    /**
+     * {@link #typeOf} remembered across sections (hitch 10-25: VS's cache lookup was a quarter of this path, once per palette id per
+     * section). A state's type only changes when VS builds a new cache (tag/datapack reload): a different cache object clears it.
+     */
+    private static final java.util.concurrent.ConcurrentHashMap<BlockState, BlockType> TYPES = new java.util.concurrent.ConcurrentHashMap<>();
+    private static volatile Object typesFor;
+
+    static BlockType typeOfMemo(BlockStateInfo.Cache cache, BlockState state, BlockType air) throws Throwable {
+        if (typesFor != cache) {
+            TYPES.clear();
+            typesFor = cache;
+        }
+        BlockType t = TYPES.get(state);
+        if (t == null) {
+            t = typeOf(cache, state, air);
+            if (TYPES.size() < 65536) TYPES.put(state, t);
+        }
+        return t;
     }
 
     /** VS: {@code cache.get(state)?.second ?: air}. */

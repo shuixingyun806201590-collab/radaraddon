@@ -75,5 +75,13 @@ check("g.flush();" not in icon.split("public static boolean draw(")[1].split("\n
       "the cached icon does not flush the GUI batch per item (10-25 A/B: the flush made the cache slower than no cache)")
 glstate = (SRC / "client/display/FeedCaptureGlState.java").read_text(encoding="utf-8")
 check("if (mainShrunk(mc)) forceFullRestore(mc);" in glstate, "no main-target rebind every idle client tick")
+flip = (SRC / "mixin/client/MixinRenderSystemFlipProbe.java").read_text(encoding="utf-8")
+check('method = "flipFrame"' in flip and 'method = "pollEvents"' in flip and "require = 0" in flip
+      and '"client.MixinRenderSystemFlipProbe"' in mixins and "out.addAll(present(flipNs / 1e6 / flips, pollNs / 1e6 / flips" in probe,
+      "/gpuprobe splits the frame hand-off: input/window message pump vs swap to the driver")
+loader = (SRC / "client/ManpadsSightLoader.java").read_text(encoding="utf-8")
+check("net.minecraft.Util.backgroundExecutor().execute(loader);" in hud and "NativeImage.read(in)" in loader and "NativeImage.read" not in hud
+      and "if (l == null || !l.done) return false;" in hud,
+      "MANPADS sight decoded off the render thread, started when a launcher is held; plain sight until ready (10-25: 200 ms first aim)")
 print(("PASS" if fails == 0 else "FAIL") + " client_perf")
 raise SystemExit(1 if fails else 0)

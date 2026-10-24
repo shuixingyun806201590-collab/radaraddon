@@ -40,7 +40,7 @@ stub(P+'vs2/VS2ReflectionHelper',"""public class VS2ReflectionHelper {
  public static net.minecraft.world.phys.Vec3 getShipForward(Object s){return getShipNose(s);}
 }""")
 stub(P+'world/ExistingBlockEntities',"""public class ExistingBlockEntities {public static void forEachBox(net.minecraft.server.level.ServerLevel l,int a,int b,int c,int d,int e,int f,java.util.function.Consumer<net.minecraft.world.level.block.entity.BlockEntity> k){if(l.station!=null)k.accept(l.station);}}""")
-stub(P+'vs2/WorldShipRayHit','public record WorldShipRayHit(long shipId) {}')
+stub(P+'vs2/WorldShipRayHit','public record WorldShipRayHit(long shipId) {public net.minecraft.world.phys.Vec3 location(){return null;}}')
 stub(P+'vs2/WorldShipRayClip','public class WorldShipRayClip {public static WorldShipRayHit clip(net.minecraft.server.level.ServerLevel l,net.minecraft.world.phys.Vec3 f,net.minecraft.world.phys.Vec3 t,long h){return new WorldShipRayHit(l.friend?8:0);}}')
 stub(P+'IffRegistry','public class IffRegistry {public static boolean isFriend(net.minecraft.server.level.ServerLevel l,long a,long b){return l.friend;}}')
 stub(P+'deadlystrike/DsLaunchContext','public class DsLaunchContext {public static void begin(long t,boolean a,long h){}public static void end(){}}')
