@@ -22,7 +22,7 @@ import java.util.Map;
 final class CampaignSight {
     private CampaignSight() {}
 
-    static final double STEP = 8, END_SKIP = 12, UNDER = 2;
+    static final double STEP = 8, PATH_STEP = 4, END_SKIP = 12, UNDER = 2;
     static final long HOLD = 20;
     private static final Map<Long, long[]> CACHE = new HashMap<>();
 
@@ -30,7 +30,9 @@ final class CampaignSight {
         long key = (long) p.getId() * 0x9E3779B97F4A7C15L ^ u.contact;
         long[] hit = CACHE.get(key);
         if (hit != null && now - hit[0] < HOLD) return hit[1] != 0;
-        boolean clear = !terrainBlocks(l, eye, to) && l.clip(new ClipContext(eye, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p))
+        // A line through a chunk that is not loaded: VS's clip loaded it on the server thread (hitch 10-25: 2.3 s tick, getChunkBlocking under
+        // CampaignSight). Past the loaded area the player cannot see the unit anyway: not visible, no ray.
+        boolean clear = pathLoaded(l, eye, to) && !terrainBlocks(l, eye, to) && l.clip(new ClipContext(eye, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p))
                 .getType() == HitResult.Type.MISS;
         if (CACHE.size() > 4096) CACHE.clear();
         CACHE.put(key, new long[]{now, clear ? 1 : 0});
@@ -52,6 +54,22 @@ final class CampaignSight {
             else under = 0;
         }
         return false;
+    }
+
+    /** Every chunk the line crosses is loaded right now (sampled every PATH_STEP blocks plus the end). */
+    static boolean pathLoaded(ServerLevel l, Vec3 a, Vec3 b) {
+        double dx = b.x - a.x, dz = b.z - a.z, len = Math.sqrt(dx * dx + dz * dz);
+        int steps = Math.max(1, (int) Math.ceil(len / PATH_STEP));
+        long last = Long.MIN_VALUE;
+        for (int i = 0; i <= steps; i++) {
+            double f = (double) i / steps;
+            int cx = (int) Math.floor(a.x + dx * f) >> 4, cz = (int) Math.floor(a.z + dz * f) >> 4;
+            long key = ((long) cx << 32) ^ (cz & 0xffffffffL);
+            if (key == last) continue;
+            last = key;
+            if (l.getChunkSource().getChunkNow(cx, cz) == null) return false;
+        }
+        return true;
     }
 
     static void clear() { CACHE.clear(); }

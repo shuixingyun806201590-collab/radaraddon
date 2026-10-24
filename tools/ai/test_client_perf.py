@@ -71,5 +71,9 @@ check("static List<String> verdict(double intervalMs, double cpuMs, double gpuMs
       "probe report names the bottleneck (user 10-24 run: 9.05 ms frames, 4.40 ms render CPU, 1.10 ms GPU -> CPU)")
 check("->" not in icon and "::" not in icon and "->" not in probe and "::" not in probe,
       "no lambdas in the icon cache or the probe's render path")
+check("g.flush();" not in icon.split("public static boolean draw(")[1].split("\n\t}\n")[0],
+      "the cached icon does not flush the GUI batch per item (10-25 A/B: the flush made the cache slower than no cache)")
+glstate = (SRC / "client/display/FeedCaptureGlState.java").read_text(encoding="utf-8")
+check("if (mainShrunk(mc)) forceFullRestore(mc);" in glstate, "no main-target rebind every idle client tick")
 print(("PASS" if fails == 0 else "FAIL") + " client_perf")
 raise SystemExit(1 if fails else 0)

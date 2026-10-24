@@ -262,6 +262,13 @@ public final class CampaignFront {
             if(busy&&u.hostile!=null&&d.clock-u.trackSeen<=200)slot.lastTarget=d.clock;
             if(busy&&slot.arrivedAt>=0&&d.clock-slot.lastTarget>=CampaignSiege.noTargetTicks(s)){u.task="RETURN";u.hostile=null;busy=false;}
             if(!busy){s.ready[slot.type]=d.clock+CampaignSiege.cooldown(s,slot.type)/2;s.slots.remove(slot);if(!u.task.equals("RETURN"))u.task="RETURN";continue;}
+            // Data link (user 10-25 log: a gunship held 350 blocks off a stale point, "track 564060 ticks old", and never saw the player it was
+            // sent for): while players stand in the stronghold, an arrived slot aircraft without a fresh track of its own is vectored onto one of
+            // them; it still has to see them itself (CampaignIntel.enemySees) before it attacks.
+            if(u.kind==CampaignKind.HELI&&slot.arrivedAt>=0&&!in.isEmpty()&&d.clock-u.trackSeen>CampaignIntel.TRACK_HOLD){ // helicopters: the only ones that take on a person
+                ServerPlayer target=null;for(ServerPlayer p:in)if(p.getUUID().equals(u.hostile))target=p;
+                if(target==null){target=in.get(0);u.hostile=target.getUUID();}
+                u.lastKnown=CampaignIntel.playerPos(target);u.lastSeen=d.clock;}
             // Inbound: keep the track fresh so lost_contact does not turn it around on a long flight from another node.
             if(slot.arrivedAt<0&&u.task.equals("REINFORCE")){u.lastSeen=d.clock;u.lastKnown=approach(s,u);if(u.hostile==null&&!in.isEmpty())u.hostile=in.get(0).getUUID();}
         }

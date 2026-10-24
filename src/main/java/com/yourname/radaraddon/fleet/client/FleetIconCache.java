@@ -87,7 +87,8 @@ public final class FleetIconCache {
 		BakedModel model = mc.getItemRenderer().getModel(stack, level, entity, seed);
 		if (!model.isCustomRenderer()) return false;
 		int u = (cell % cols) * px, v = (cell / cols) * px;
-		g.flush(); // as the item's own flush: whatever was queued before it goes under the icon
+		// No flush of our own: under ImmediatelyFast's HUD batching one per icon broke the hotbar batch (10-25 /gpuprobe ab icons: cache
+		// on +0.7 ms GPU, +1.0 ms CPU); the blit goes through GuiGraphics like any other and keeps its place in the order.
 		g.pose().pushPose();
 		g.pose().translate(0, 0, 150 + (model.isGui3d() ? guiOffset : 0));
 		RenderSystem.enableDepthTest(); // the item itself is depth tested and leaves the test off

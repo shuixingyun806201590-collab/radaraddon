@@ -144,7 +144,19 @@ public final class FeedCaptureGlState {
                 || com.yourname.radaraddon.client.PeekCamClient.isCapturing()) {
             return;
         }
-        repairMainIfShrunk(mc);
+        // Size check only: the viewport is pinned every frame at render-tick start and vanilla binds the main target before each frame,
+        // so rebinding it here 20 times a second when nothing was wrong bought nothing (hitch 10-25: 5 % of this mod's client samples).
+        if (mainShrunk(mc)) forceFullRestore(mc);
+    }
+
+    /** The main target no longer matches the window (a capture left it shrunk). */
+    static boolean mainShrunk(Minecraft mc) {
+        if (mc == null || mc.getWindow() == null) return false;
+        RenderTarget main = mc.getMainRenderTarget();
+        if (main == null) return false;
+        int winW = Math.max(1, mc.getWindow().getWidth()), winH = Math.max(1, mc.getWindow().getHeight());
+        return Math.abs(main.width - winW) > 1 || Math.abs(main.height - winH) > 1
+                || Math.abs(main.viewWidth - winW) > 1 || Math.abs(main.viewHeight - winH) > 1;
     }
 
     /** 每帧绘制前再钉一次，吃掉丢目标瞬间的缩窗 */
