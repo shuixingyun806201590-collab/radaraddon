@@ -87,10 +87,11 @@ import static com.yourname.radaraddon.campaign.client.ThreatIcons.seg;
  *    ACTIVE", "HIT RALLY POINT").
  * Missile-cruiser side-mission cut-in "支线任务 · 摧毁敌方导弹舰" (user 10-24: draw it as you see fit; accented amber):
  *    through our submarine's periscope in high power, riding the swell - a Slava-class cruiser bow-quarter on at 1.5 km in
- *    true perspective (hull loft, twin AK-130, the sixteen P-500 tubes, tower foremast, funnels, mainmast with its ensign,
- *    Top Dome, hangar), the reticle and stadimeter over it; a wave washes over the lens; two torpedo wakes converge; a
- *    water column towers over the ship, its back breaks, secondary blasts at the launchers and the funnel, the halves sink
- *    trailing smoke ("SLAVA CG / RNG 1500 M", "TUBES 1 · 2", "RUN 0:xx", "HIT", "TARGET SINKING").
+ *    true perspective (hull loft with its red bottom, twin AK-130, the sixteen P-500 tubes, tower foremast, funnels,
+ *    mainmast with its ensign, Top Dome, hangar), the reticle and stadimeter over it; then (user: a sea-skimming anti-ship
+ *    missile attack) two Harpoons broach short of the lens, climb on their boosters and skim in; a wave washes over the
+ *    lens; chaff and AK-630 tracer; both hit above the waterline, the P-500 banks go up, the ship settles burning and lists
+ *    away until its red bottom shows ("SLAVA CG / RNG 1500 M", "HARPOON x2", "TTI 0:xx", "HIT x2", "TARGET SINKING").
  * Contest-lost cut-in "争夺失败 · 敌方加固据点" (user 10-24: in the middle distance a CH-53 Super Stallion, in 3D, circles
  *    and lowers a supply pallet; in the middle and near distance PAC launchers slowly raise): dusk, overcast, one fixed
  *    lens in true perspective; two M901 Patriot launching stations, the near one partly out of frame, raise their packs on
@@ -229,14 +230,16 @@ public final class ContestHud {
     static final int[] LOST_SKY = {0x1C232C, 0x343E4A, 0x5E6670, 0x7E7C76};
     /**
      * Missile-cruiser side-mission cut-in "支线任务 · 摧毁敌方导弹舰": through our submarine's periscope, a Slava-class cruiser
-     * torpedoed. Length (s); the periscope's focal length (px) and its height off the sea (m); the cruiser's range (m) and
-     * how far its bow is turned toward us; when the tubes fire, the hit, the back breaking, the secondary blasts, a wave
-     * over the lens (s); where the keel breaks (m from amidships); the hull's stations (x, half beam, deck height (m)); the
-     * sky light on its faces; overcast sky, the sea.
+     * sunk by two sea-skimming Harpoons. Length (s); the periscope's focal length (px) and its height off the sea (m); the
+     * cruiser's range (m) and how far its bow is turned toward us; the launches, the hits, chaff, the guns opening up, the
+     * secondary blast, the ship settling (s); a wave over the lens (s); where each missile broaches (x, depth (m)) and hits
+     * (ship coordinates); the hull's stations (x, half beam, deck height (m)); the sky light on its faces; overcast sky, the
+     * sea.
      */
     static final double SHIP_LEN = 6.6, SHIP_F = 1500, SHIP_CAM = 1.2, SHIP_Z = 1500, SHIP_YAW = Math.toRadians(25);
-    static final double SHIP_FIRE = 1.2, SHIP_HIT = 3.5, SHIP_BREAK = 3.7, SHIP_KEEL = -2;
-    static final double[] SHIP_BLASTS = {4.05, 4.6}, SHIP_WASH = {2, 2.75};
+    static final double SHIP_CHAFF = 2.3, SHIP_CIWS = 2.5, SHIP_BLAST = 4.05, SHIP_SETTLE = 3.8;
+    static final double[] SHIP_LAUNCH = {.6, .95}, SHIP_HITS = {3.3, 3.6}, SHIP_WASH = {1.6, 2.2};
+    static final double[][] SHIP_FROM = {{-10, 150}, {8, 160}}, SHIP_AT = {{24, 7.5, -10.4}, {-14, 7, -10.4}};
     static final double[][] SHIP_HULL = {{-93, 7, 9}, {-75, 9.5, 9}, {-50, 10, 9.2}, {-20, 10.2, 9.2}, {10, 10.2, 9.4}, {35, 9.4, 9.8}, {55, 8, 10.5}, {70, 6, 11.5}, {82, 3.6, 12.6}, {90, 1.4, 13.6}, {93, .2, 14.2}};
     static final double[] SHIP_LIGHT = {.5 / Math.sqrt(.9725), .75 / Math.sqrt(.9725), -.4 / Math.sqrt(.9725)};
     static final int[] SHIP_SKY = {0x5A6670, 0xA8B0B2}, SHIP_SEA = {0x6A777E, 0x3E4C54, 0x2C3940, 0x1C262C};
@@ -2460,7 +2463,9 @@ public final class ContestHud {
         if (h < .5) return 0;
         float al = (float) flicker(t, D - .4, D);
         double bob = 3.2 * Math.sin(t * 1.7) + 1.2 * Math.sin(t * 2.9 + 1), tilt = .8 * Math.sin(t * 1.3 + .4);   // the periscope riding the swell
-        double amp = .1 + 1.6 * Math.exp(-Math.pow((t - SHIP_HIT - .15) / .2, 2)) + .9 * Math.exp(-Math.pow((t - SHIP_BLASTS[0] - .1) / .12, 2));
+        double amp = .1 + 1.2 * Math.exp(-Math.pow((t - SHIP_BLAST - .1) / .15, 2));
+        for (double tl : SHIP_LAUNCH) amp += .7 * Math.exp(-Math.pow((t - tl - .05) / .08, 2));
+        for (double th2 : SHIP_HITS) amp += .6 * Math.exp(-Math.pow((t - th2 - .1) / .1, 2));
         double shx = amp * (Math.sin(t * 53) + .6 * Math.sin(t * 71 + 1.1)), shy = amp * (Math.sin(t * 61 + .4) + .6 * Math.sin(t * 79 + 2.6));
         g.enableScissor((int) Math.floor(cx - bw / 2), (int) Math.floor(top), (int) Math.ceil(cx + bw / 2), (int) Math.ceil(top + h));
         ThreatCanvas c = new ThreatCanvas(g.pose().last().pose(), minPx);
@@ -2481,12 +2486,24 @@ public final class ContestHud {
                 c.line(wx + len * .1, wy, wx + len * .8, wy - Math.min(1.5, .05 * sk), Math.max(.3, .07 * sk), 0xB8C6CA, .35f);
             }
         }
-        // the cruiser: rolling, then broken and sinking - funnel smoke behind it, the hull clipped at the waterline
-        double th = Math.toRadians(10) * ease(seg(t, SHIP_BREAK, D)), sink = 7 * ease(seg(t, SHIP_BREAK + .2, D)), roll = .02 * Math.sin(t * .9);
-        for (int k = 0; k < 8; k++) {
-            double a2 = (t * .35 + k / 8.0) % 1, r = (2 + 6 * a2) * SHIP_F / SHIP_Z * .5;
+        // the cruiser: rolling on the swell; hit, it settles by the stern and lists away until its red bottom shows
+        double dmg = ease(seg(t, SHIP_SETTLE, D)), th = .035 * dmg, sink = 2 * dmg, roll = .02 * Math.sin(t * .9) - .3 * dmg, k0 = SHIP_F / SHIP_Z;
+        for (int k = 0; k < 8; k++) {   // funnel smoke
+            double a2 = (t * .35 + k / 8.0) % 1, r = (2 + 6 * a2) * k0 * .5;
             double[] q = shipProj(cx, hz, shipW(-16 - 30 * a2, 26 + 14 * a2, 0, th, sink, roll));
             c.fill(ThreatCanvas.circle(q[0] - 6 * a2, q[1], r, r), 0x55595C, (float) (.35 * (1 - a2)));
+        }
+        double cd = t - SHIP_CHAFF;   // chaff: rockets up from either beam, blooming into drifting clouds over the ship
+        if (cd > 0) for (int k = 0; k < 4; k++) {
+            double[] r0 = shipW(-4, 18, 0, th, sink, roll);
+            double up = Math.min(1, cd / .35);
+            double[] q = shipProj(cx, hz, new double[]{r0[0] + (k - 1.5) * 26 * up, r0[1] + 40 * up + 6 * (k % 2), r0[2] - 20 * up});
+            if (cd < .35) c.fill(ThreatCanvas.circle(q[0], q[1], .9, .9), 0xFFE0A0, .9f);
+            else {
+                double g2 = cd - .35, rr = (6 + 22 * Math.min(1, g2 / 1.5)) * k0, fa = Math.max(0, 1 - g2 / 3.6);
+                c.fill(ThreatCanvas.circle(q[0] - 4 * g2, q[1] + 2 * g2, rr, rr), 0x8E969A, (float) (.45 * fa));
+                c.fill(ThreatCanvas.circle(q[0] - 4 * g2 + rr * .3, q[1] + 2 * g2 - rr * .2, rr * .7, rr * .7), 0xA8AFB2, (float) (.35 * fa));
+            }
         }
         double wl = shipProj(cx, hz, new double[]{0, -SHIP_CAM, SHIP_Z})[1];
         c.push();
@@ -2494,51 +2511,66 @@ public final class ContestHud {
         shipDraw(c, th, sink, roll, t, cx, hz);
         c.pop();
         double[] bw2 = shipProj(cx, hz, shipW(93, 0, 0, th, sink, roll));
-        c.fill(ThreatCanvas.circle(bw2[0] + 3, wl, 9, 1.2), 0xE4EAEC, (float) (.7 * (1 - seg(t, SHIP_HIT, SHIP_BREAK + 1))));   // the bow wave
-        // the torpedoes' wakes, converging on the ship from below the lens
-        double u = seg(t, SHIP_FIRE, SHIP_HIT);
-        if (u > 0) for (double sx : new double[]{-6, 6}) {
-            double[] bW = shipW(SHIP_KEEL, 0, -8, 0, 0, 0), prev = null;
-            for (int k = 0; k <= 20; k++) {
-                double f2 = u * k / 20.0;
-                double[] p = shipProj(cx, hz, new double[]{sx + (bW[0] - sx) * f2, -SHIP_CAM, 60 + (bW[2] - 60) * f2});
-                if (prev != null) {
-                    double age = (u - u * (k - 1) / 20.0) * (SHIP_HIT - SHIP_FIRE);
-                    c.line(prev[0], prev[1], p[0], p[1], Math.max(.4, 1.6 * SHIP_F / prev[2]), 0xDFE8EA, (float) (.45 * Math.max(0, 1 - age / 2.2) * (1 - seg(t, SHIP_HIT, SHIP_HIT + 1))));
-                }
-                prev = p;
+        c.fill(ThreatCanvas.circle(bw2[0] + 3, wl, 9, 1.2), 0xE4EAEC, (float) (.7 * (1 - dmg)));   // the bow wave
+        for (int i = 0; i < 2; i++) {   // the AK-630s hosing tracer at the incoming missiles
+            if (t < SHIP_CIWS || t > SHIP_HITS[i]) continue;
+            double[] m = shipProj(cx, hz, shipW(i == 1 ? -5 : 25, 14.5, -4.8, th, sink, roll)), mp = shipProj(cx, hz, shipMissile(i, seg(t, SHIP_LAUNCH[i], SHIP_HITS[i]), t));
+            for (int k = 0; k < 6; k++) {
+                double ff = (t * 6 + k / 6.0 + i * .3) % 1, ox = 4 * Math.sin(k * 2.7 + t * 13), oy = 2 * Math.sin(k * 1.9 + t * 11), f2 = Math.min(1, ff + .06);
+                c.line(m[0] + (mp[0] + ox - m[0]) * ff, m[1] + (mp[1] + oy - m[1]) * ff, m[0] + (mp[0] + ox - m[0]) * f2, m[1] + (mp[1] + oy - m[1]) * f2, .7, 0xFFC060, .9f);
             }
+            c.fill(ThreatCanvas.circle(m[0], m[1], 1.2, 1.2), 0xFFF0C0, (float) (.7 + .3 * Math.sin(t * 60)));
         }
-        // the hit: a water column towering over the ship, then falling back as spray; the shock ring on the water
-        if (t > SHIP_HIT) {
-            double d = t - SHIP_HIT, up = outCubic(Math.min(1, d / .7)), fall = ease(seg(d, .9, 2.6));
-            double[] base = shipProj(cx, hz, shipW(SHIP_KEEL, 0, -10, 0, 0, 0));
-            double k1 = SHIP_F / base[2], hgt = 95 * up * (1 - .6 * fall), wd = (14 + 30 * up + 25 * fall) * k1;
-            for (int k = 0; k < 9; k++) {
-                double ry = (hgt * (k + 1) / 9) * k1, rx = wd * (.35 + .65 * (k + 1) / 9) * .5;
-                c.fill(ThreatCanvas.circle(base[0] + Math.sin(k * 2.1) * 2, base[1] - ry + rx * .4, rx, rx * .7), k % 2 == 1 ? 0xE8EEF0 : 0xCFD8DC, (float) (.9 * (1 - .7 * fall)));
-            }
-            c.fill(ThreatCanvas.circle(base[0], base[1], wd * .8, 3 + 3 * fall), 0xF0F4F5, (float) (.8 * (1 - fall * .6)));
-            if (d < .25) { double r = 18 * (1 - d / .25); c.fill(ThreatCanvas.circle(base[0], base[1] - 4, r, r), 0xFFF6D8, .9f); }
-            double sr = Math.min(1, d / 1.2);
-            c.stroke(ThreatCanvas.circle(base[0], base[1] + 1, 20 + 140 * sr, 2 + 6 * sr), true, .6, 0xE4EAEC, (float) (.6 * (1 - sr)));
-        }
-        // the secondary blasts: the launchers, then the funnel; fires and smoke after
-        for (int i = 0; i < SHIP_BLASTS.length; i++) {
-            double d = t - SHIP_BLASTS[i];
+        // the hits: flash, fireball, flying debris, black smoke rising; the secondary blast at the P-500 banks; the fires after
+        double[][] blasts = {{SHIP_HITS[0], SHIP_AT[0][0], SHIP_AT[0][1], SHIP_AT[0][2], 1}, {SHIP_HITS[1], SHIP_AT[1][0], SHIP_AT[1][1], SHIP_AT[1][2], 1}, {SHIP_BLAST, 26, 15, -3, 1.9}};
+        for (double[] bl : blasts) {
+            double d = t - bl[0], big = bl[4];
             if (d < 0) continue;
-            double[] q = shipProj(cx, hz, shipW(i == 1 ? -12 : 26, i == 1 ? 22 : 15, -2, th, sink, roll));
-            double k1 = SHIP_F / q[2], r = (6 + 16 * outCubic(Math.min(1, d / .5))) * k1, sp = Math.min(1, d / .8);
-            if (d < 1.2) {
-                c.fill(ThreatCanvas.circle(q[0], q[1], r, r), 0xFFB347, (float) (.85 * (1 - d / 1.2)));
-                c.fill(ThreatCanvas.circle(q[0], q[1], r * .55, r * .55), 0xFFF2C0, (float) (.9 * Math.max(0, 1 - d / .8)));
+            double[] q = shipProj(cx, hz, shipW(bl[1], bl[2], bl[3], th, sink, roll));
+            double k1 = SHIP_F / q[2];
+            for (int k = 0; k < 10; k++) {
+                double a2 = (d * .4 + k / 10.0) % 1, sp = Math.min(1, d / .6), rs = (5 + 14 * a2) * k1 * big;
+                c.fill(ThreatCanvas.circle(q[0] - 26 * a2 * k1 - 3 * Math.sin(k), q[1] - 55 * a2 * k1 * sp * big, rs, rs), k % 2 == 1 ? 0x2A2C2E : 0x3A3C3E, (float) (.6 * (1 - a2) * sp));
             }
-            for (int k = 0; k < 9; k++) {
-                double a2 = (d * .45 + k / 9.0) % 1, rs = (4 + 12 * a2) * k1 * 2;
-                c.fill(ThreatCanvas.circle(q[0] - 10 * a2 * k1 * 3, q[1] - 40 * a2 * k1 * 3 * sp, rs, rs), 0x2A2C2E, (float) (.55 * (1 - a2) * sp));
+            if (d < .12) { double r = 14 * k1 * big; c.fill(ThreatCanvas.circle(q[0], q[1], r, r), 0xFFFFFF, .95f); }
+            if (d < 1.3) {
+                double r = (7 + 13 * outCubic(Math.min(1, d / .45))) * k1 * big;
+                c.fill(ThreatCanvas.circle(q[0], q[1] - r * .3, r, r), 0xFF9A3A, (float) (.85 * (1 - d / 1.3)));
+                c.fill(ThreatCanvas.circle(q[0], q[1] - r * .3, r * .55, r * .55), 0xFFE6A0, (float) (.9 * Math.max(0, 1 - d / .7)));
             }
-            double rf = 3 * k1 * (1 + .3 * Math.sin(t * 23 + i));
-            c.fill(ThreatCanvas.circle(q[0], q[1], rf, rf), 0xFF8A2A, (float) (.8 * Math.min(1, d / .3)));
+            if (d < .7) for (int k = 0; k < 9; k++) {
+                double ang = -Math.PI / 2 + (k - 4) * .32, d1 = (6 + 40 * d) * k1 * big, dropY = 20 * d * d * k1;
+                c.line(q[0] + Math.cos(ang) * d1 * .7, q[1] + Math.sin(ang) * d1 * .7 + dropY, q[0] + Math.cos(ang) * d1, q[1] + Math.sin(ang) * d1 + dropY, .6, 0xFFD890, (float) (1 - d / .7));
+            }
+            double rf = 3 * k1 * big * (1 + .3 * Math.sin(t * 23 + bl[0]));
+            c.fill(ThreatCanvas.circle(q[0], q[1], rf, rf), 0xFF7A24, (float) (.8 * Math.min(1, d / .3)));
+        }
+        // the Harpoons: broaching in a burst of spray, climbing on the booster's flame and smoke, pitching over to skim in
+        for (int i = 0; i < 2; i++) {
+            double tl = SHIP_LAUNCH[i], d = t - tl;
+            if (d < 0 || t > SHIP_HITS[i]) continue;
+            double u = seg(t, tl, SHIP_HITS[i]);
+            double[] q = shipProj(cx, hz, shipMissile(i, u, t)), b0 = shipProj(cx, hz, new double[]{SHIP_FROM[i][0], -SHIP_CAM, SHIP_FROM[i][1]});
+            double k1 = SHIP_F / q[2], kb = SHIP_F / b0[2];
+            if (d < 1) for (int k = 0; k < 7; k++) {   // the broach
+                double ry = (1 + 6 * Math.min(1, d / .3)) * kb * (k + 1) / 7, rx = (2.5 - k * .25) * kb;
+                c.fill(ThreatCanvas.circle(b0[0] + Math.sin(k * 2.3) * kb, b0[1] - ry, rx, rx * .8), k % 2 == 1 ? 0xE8EEF0 : 0xCFD8DC, (float) (.85 * (1 - d)));
+            }
+            double burn = Math.min(d, .9);
+            double[] prev = null;
+            double prevAge = 0;
+            for (int k = 0; k <= 12; k++) {   // the booster's smoke
+                double tk = tl + burn * k / 12;
+                double[] p = shipProj(cx, hz, shipMissile(i, seg(tk, tl, SHIP_HITS[i]), tk));
+                if (prev != null) c.line(prev[0], prev[1], p[0], p[1], Math.min(30, Math.max(.6, (1.2 + 2.5 * prevAge) * SHIP_F / prev[2])), 0xE6E8E8, (float) (.5 * Math.max(0, 1 - prevAge / 2.6)));
+                prev = p;
+                prevAge = t - tk;
+            }
+            double[] q2 = shipProj(cx, hz, shipMissile(i, Math.max(0, u - .01), t));
+            double dx = q[0] - q2[0], dy = q[1] - q2[1], dl = Math.max(1e-6, Math.hypot(dx, dy)), ln = Math.max(1.5, 4.6 * k1);
+            c.line(q[0] - dx / dl * ln, q[1] - dy / dl * ln, q[0], q[1], Math.max(.6, .4 * k1), 0xD8DCDC, 1f);
+            double fl = d < .9 ? Math.max(1.2, .9 * k1) : Math.max(.5, .3 * k1);
+            c.fill(ThreatCanvas.circle(q[0] - dx / dl * ln, q[1] - dy / dl * ln, fl, fl), d < .9 ? 0xFFF0B0 : 0xFFB070, .9f);
         }
         c.pop();
         // a wave washing over the lens: green water rising and draining, streaks running down
@@ -2569,17 +2601,28 @@ public final class ContestHud {
         double brg = 47 + tilt * .5;
         for (int k = -5; k <= 5; k++) { long v = Math.round(brg) + k; double xx = cx + (v - brg) * 9; c.line(xx, y + 31, xx, y + 31 + (v % 5 != 0 ? 2 : 4), .4, ink, .6f); }
         c.end();
-        int run = (int) Math.max(0, Math.ceil(42 * (1 - seg(t, SHIP_FIRE + .2, SHIP_HIT))));
-        boolean hit = t > SHIP_HIT;
+        int tti = (int) Math.max(0, Math.ceil(28 * (1 - seg(t, SHIP_LAUNCH[0], SHIP_HITS[0]))));
+        int hits = (t > SHIP_HITS[0] ? 1 : 0) + (t > SHIP_HITS[1] ? 1 : 0);
         if (t > .3) text(g, font, decode("SLAVA  CG", t - .3, .3), cx - 188 + shx, y + 12 + shy, 6, W, al, 0, 1.2);
         if (t > .45) text(g, font, decode("RNG 1500 M", t - .45, .3), cx - 188 + shx, y + 20 + shy, 6, W2, al, 0, 1.2);
-        if (t > SHIP_FIRE) text(g, font, decode("TUBES 1 · 2", t - SHIP_FIRE, .3), cx + 122 + shx, y + 70 + shy, 6, W2, al, 0, 1.2);
-        if (hit) text(g, font, decode("HIT", t - SHIP_HIT, .3), cx + 122 + shx, y + 78 + shy, 6, AMB, al, 0, 1.2);
-        else if (t > SHIP_FIRE + .2) text(g, font, decode(String.format(Locale.ROOT, "RUN 0:%02d", run), t - SHIP_FIRE - .2, .3), cx + 122 + shx, y + 78 + shy, 6, W, al, 0, 1.2);
-        if (t > SHIP_BREAK + .5) text(g, font, decode("TARGET SINKING", t - SHIP_BREAK - .5, .3), cx + 122 + shx, y + 86 + shy, 6, AMB, al, 0, 1.2);
+        if (t > SHIP_LAUNCH[0]) text(g, font, decode("HARPOON  ×2", t - SHIP_LAUNCH[0], .3), cx + 122 + shx, y + 70 + shy, 6, W2, al, 0, 1.2);
+        if (hits > 0) text(g, font, decode("HIT  ×" + hits, t - SHIP_HITS[0], .3), cx + 122 + shx, y + 78 + shy, 6, AMB, al, 0, 1.2);
+        else if (t > SHIP_LAUNCH[0] + .2) text(g, font, decode(String.format(Locale.ROOT, "TTI 0:%02d", tti), t - SHIP_LAUNCH[0] - .2, .3), cx + 122 + shx, y + 78 + shy, 6, W, al, 0, 1.2);
+        if (t > SHIP_BLAST + .4) text(g, font, decode("TARGET SINKING", t - SHIP_BLAST - .4, .3), cx + 122 + shx, y + 86 + shy, 6, AMB, al, 0, 1.2);
         if (t > .2) text(g, font, decode(String.format(Locale.ROOT, "%03d", Math.round(brg)), t - .2, .3), cx, y + 41, 5, ink, al * .8f, 1, .8);
         cutTitle(g, font, c, t, cx, bw, y, bh, top, h, al, open * (1 - close), "SIDE MISSION · SINK THE ENEMY MISSILE CRUISER", "支线任务 · 摧毁敌方导弹舰", AMB);
         return (int) Math.ceil(y + bh);
+    }
+
+    /** Missile i at u (0..1) of its run - broach, climb on the booster, pitch over, skim - in world metres. */
+    private static double[] shipMissile(int i, double u, double t) {
+        double[] f = SHIP_FROM[i], tg = shipW(SHIP_AT[i][0], SHIP_AT[i][1], SHIP_AT[i][2], 0, 0, 0);
+        double[][] cp = {{f[0], -SHIP_CAM, f[1]}, {f[0] * .9, 24, f[1] + 160}, {f[0] + (tg[0] - f[0]) * .35, 1.8 - SHIP_CAM + 1.2, f[1] + 420}, tg};
+        double v = 1 - u;
+        double[] p = new double[3];
+        for (int k = 0; k < 3; k++) p[k] = v * v * v * cp[0][k] + 3 * v * v * u * cp[1][k] + 3 * v * u * u * cp[2][k] + u * u * u * cp[3][k];
+        p[1] += .35 * Math.sin(t * 9 + i * 2) * seg(u, .5, .7);   // weaving over the swell
+        return p;
     }
 
     /** The periscope's lens: world metres to {screen x, screen y, depth}. */
@@ -2589,13 +2632,13 @@ public final class ContestHud {
     }
 
     /**
-     * The cruiser's frame (x to the bow, y up from the waterline, z across, + away from us) to world metres: the hull broken
-     * at SHIP_KEEL - each half turned up th about the break - settling by sink and rolling on the swell, turned SHIP_YAW
-     * bow toward us at SHIP_Z.
+     * The cruiser's frame (x to the bow, y up from the waterline, z across, + away from us) to world metres: trimmed bow-up
+     * by th about amidships, settled by sink, rolled by roll (- lists it away from us), turned SHIP_YAW bow toward us at
+     * SHIP_Z.
      */
     private static double[] shipW(double x, double y, double z, double th, double sink, double roll) {
-        double r = x > SHIP_KEEL ? th : -th, dx = x - SHIP_KEEL, c = Math.cos(r), s = Math.sin(r);
-        double bx = SHIP_KEEL + dx * c - y * s, by0 = dx * s + y * c - sink, by = by0 * Math.cos(roll) + z * Math.sin(roll), bz = z * Math.cos(roll) - by0 * Math.sin(roll);
+        double c = Math.cos(th), s = Math.sin(th);
+        double bx = x * c - y * s, by0 = x * s + y * c - sink, by = by0 * Math.cos(roll) + z * Math.sin(roll), bz = z * Math.cos(roll) - by0 * Math.sin(roll);
         double cs = Math.cos(SHIP_YAW), sn = Math.sin(SHIP_YAW);
         return new double[]{-bx * cs - bz * sn, by - SHIP_CAM, SHIP_Z - bx * sn + bz * cs};
     }
@@ -2657,6 +2700,7 @@ public final class ContestHud {
         for (int i = 0; i + 1 < SHIP_HULL.length; i++) {
             double[] s0 = SHIP_HULL[i], s1 = SHIP_HULL[i + 1];
             shipFace(items, new double[][]{shipW(s0[0], 0, -s0[1], th, sink, roll), shipW(s1[0], 0, -s1[1], th, sink, roll), shipW(s1[0], s1[2], -s1[1], th, sink, roll), shipW(s0[0], s0[2], -s0[1], th, sink, roll)}, 0x6C757C, null);
+            shipFace(items, new double[][]{shipW(s0[0], -6, -s0[1] * .6, th, sink, roll), shipW(s1[0], -6, -s1[1] * .6, th, sink, roll), shipW(s1[0], 0, -s1[1], th, sink, roll), shipW(s0[0], 0, -s0[1], th, sink, roll)}, 0x7A3A32, null);   // the red bottom
             shipFace(items, new double[][]{shipW(s0[0], 0, s0[1], th, sink, roll), shipW(s0[0], s0[2], s0[1], th, sink, roll), shipW(s1[0], s1[2], s1[1], th, sink, roll), shipW(s1[0], 0, s1[1], th, sink, roll)}, 0x6C757C, null);
         }
         shipSolid(items, sh, new double[]{60, 11.2, -2.6}, new double[]{67.5, 14.2, 2.6}, cGr);   // the forecastle's twin AK-130
