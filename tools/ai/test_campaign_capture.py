@@ -139,6 +139,7 @@ check("for(int i=0;i<CampaignSiege.airCap(s);i++)spawnSlot(l,d,s,0,in);" in fron
 # 3. bomber formation
 check("count=s.failures>0?CampaignSiege.FORMATION_PUNISHED:CampaignSiege.FORMATION" in front and "if(s.wave<2)return;" in front, "formation of 2 (3 after a failed side mission) from wave 2")
 check("ExplosionInteraction.NONE" in raids and "CampaignFront.egress(u)" in raids, "formation bombs keep the terrain; empty bombers fly on")
+check("new LittlebombEntity(" in raids and "MiluStrikeOps.NBT_NOGRIEF" in raids and "BombBallistics.impact(" in raids and "isPositionEntityTicking" in raids, "raid bombers drop real little bombs ahead of the target (formation ones break no blocks); no ticking chunk -> ground blast")
 check("u.pos.add(h.normalize().scale(800))" in front and "vanish(l,d,u)" in front, "egress 800 blocks then vanish")
 check("s.waveEnd+=CampaignSiege.extendTicks(s)" in front and "s.formationDropped&&!killed?d.clock" in front, "each successful drop extends the wave; untouched formation: next one at once")
 check("CampaignFront.formationHit(l,siege)" in raids and "if(s.formationDropped)return;s.formationDropped=true;if(s.endSent)return;" in front, "the extension comes with the first bomb, not after the formation has left")
