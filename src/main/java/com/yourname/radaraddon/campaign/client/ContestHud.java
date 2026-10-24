@@ -69,9 +69,10 @@ import static com.yourname.radaraddon.campaign.client.ThreatIcons.seg;
  *    wall rolling in at the lens with the heaviest shake of the set.
  * Side-mission-failed cut-in "支线任务失败 · 敌方提高支援预算" (user 10-24: the enemy raises its support budget - a command
  *    map table with pieces pushed onto it by the nodes, and the report signing): the budget request ticked APPROVED on
- *    the desk, then a hard cut to the plotting table from above under a lamp (sea, coast, contours, grid, red node marks):
- *    a long rake pushes three heaps of red pieces up from the table edge beside three nodes in turn; as each lands the
- *    table knocks, a grease-pencil ring goes round the node and "+n" pops beside it, while "SUPPORT BUDGET" counts up.
+ *    the desk (a six-item checklist down the left margin, ticked one by one), then a hard cut to the plotting table from
+ *    above under a lamp (sea, coast, contours, grid, one big red node): a long rake pushes three heaps of red pieces onto
+ *    the node from the left, the right and below in turn; as each lands the table knocks, a third of a grease-pencil ring
+ *    goes round the node and "+n" pops by the heap, while "SUPPORT BUDGET" counts up.
  * Animation only for now: the contest server logic feeds it through the static calls below; /contesthud demo plays a script.
  * Every look-and-feel constant is in the block right below, for tuning.
  */
@@ -147,11 +148,15 @@ public final class ContestHud {
     static final double ARM_BADGES = 1.25;
     /**
      * Side-mission-failed cut-in "支线任务失败 · 敌方提高支援预算": length (s), height, the cut from the desk to the map table
-     * (s). BUDGET_PUSH: the three pushes {node x from the band centre, node y from the band top, pieces, start (s from the
-     * cut)}, each PUSH_LEN long; PIECE_AT: a cluster's pieces {along the push, across it}.
+     * (s). BUDGET_NODE: the one node {x from the band centre, y from the band top}; BUDGET_PUSH: the three pushes onto it
+     * from different sides {start x, y, end x, y (all from the node), pieces, start (s from the cut), the centre angle of
+     * the ring third it draws (deg)}, each PUSH_LEN long; PIECE_AT: a cluster's pieces {along the push, across it}. The
+     * desk's checklist: LIST_N items, ticked from LIST_START, LIST_EACH apart (s).
      */
-    static final double BUDGET_LEN = 5.4, BUDGET_H = 92, BUDGET_CUT = 1.6, PUSH_LEN = .65;
-    static final double[][] BUDGET_PUSH = {{-120, 62, 4, .25}, {-10, 52, 3, 1.2}, {112, 64, 4, 2.15}};
+    static final double BUDGET_LEN = 5.4, BUDGET_H = 92, BUDGET_CUT = 1.6, PUSH_LEN = .65, LIST_START = .45, LIST_EACH = .12;
+    static final int LIST_N = 6;
+    static final double[] BUDGET_NODE = {5, 52};
+    static final double[][] BUDGET_PUSH = {{-235, 16, -32, 6, 4, .25, 180}, {235, 20, 32, 8, 4, 1, 0}, {-25, 85, -2, 24, 3, 1.75, 90}};
     static final double[][] PIECE_AT = {{0, 0}, {-7.4, -5.4}, {-7.4, 5.4}, {-14.8, 0}};
     private static final int[] HELI_CLOSE = {0, 1, 2, 3, 5};   // SIDE_HELI without its rocket pod: the swapped load goes there
     /** Strike band is taller than the frontline one: room for the altitude gap between the bomber stream and the two-ship. */
@@ -983,7 +988,7 @@ public final class ContestHud {
         if (desk) {
             // beat 1: the release request on a desk under a lamp; a pen ticks the approval box in red
             double pt = t;
-            desk(c, cx, y, bh, mid, pt, shx, shy);
+            desk(c, cx, y, bh, mid, pt, shx, shy, false);
             lx1 = cx + 98; ly1 = y + 44;
             a1 = "RELEASE REQUEST"; ta1 = pt - .1;
             if (pt < PEN_DONE) { a2 = "PENDING"; ta2 = pt - .25; ca2 = AMB; } else { a2 = "APPROVED"; ta2 = pt - PEN_DONE; ca2 = HOS; }
@@ -1146,7 +1151,7 @@ public final class ContestHud {
         float al = (float) flicker(t, D - .4, D);
         boolean onDesk = t < BUDGET_CUT;
         double mt = t - BUDGET_CUT, amp = .12;
-        if (!onDesk) for (double[] pu : BUDGET_PUSH) amp += .9 * Math.exp(-Math.pow((mt - pu[3] - PUSH_LEN) / .06, 2));   // a knock as each heap lands
+        if (!onDesk) for (double[] pu : BUDGET_PUSH) amp += .9 * Math.exp(-Math.pow((mt - pu[5] - PUSH_LEN) / .06, 2));   // a knock as each heap lands
         double shx = amp * (Math.sin(t * 53) + .6 * Math.sin(t * 71 + 1.1)), shy = amp * (Math.sin(t * 61 + .4) + .6 * Math.sin(t * 79 + 2.6));
         g.enableScissor((int) Math.floor(cx - bw / 2), (int) Math.floor(top), (int) Math.ceil(cx + bw / 2), (int) Math.ceil(top + h));
         ThreatCanvas c = new ThreatCanvas(g.pose().last().pose(), minPx);
@@ -1158,10 +1163,10 @@ public final class ContestHud {
         int c2;
         double[][] tags = new double[3][];   // {x, y, count, age} of each "+n", scene space
         if (onDesk) {
-            desk(c, cx, y, bh, mid, t, shx, shy);
+            double done = desk(c, cx, y, bh, mid, t, shx, shy, true);   // a checklist down the left margin, ticked item by item
             lx = cx + 98; ly = y + 44;
             r1 = "BUDGET REQUEST"; t1 = t - .1;
-            if (t < PEN_DONE) { r2 = "PENDING"; t2 = t - .25; c2 = AMB; } else { r2 = "APPROVED"; t2 = t - PEN_DONE; c2 = HOS; }
+            if (t < done) { r2 = "PENDING"; t2 = t - .25; c2 = AMB; } else { r2 = "APPROVED"; t2 = t - done; c2 = HOS; }
         } else {
             z = 1.04 + .05 * ease(seg(mt, 0, D - BUDGET_CUT)); rot = -1.5;
             c.push();
@@ -1180,17 +1185,17 @@ public final class ContestHud {
             for (int gx = -240; gx <= 240; gx += 40) c.line(cx + gx, y - 30, cx + gx, y + bh + 30, .3, 0xD8D0B0, .25f);   // grid
             for (int gy = -20; gy <= bh + 20; gy += 40) c.line(cx - 260, y + gy, cx + 260, y + gy, .3, 0xD8D0B0, .25f);
             c.fill(ThreatCanvas.circle(cx, mid + 10, 230, 70), 0xFFE2A8, .1f);   // lamp light
-            for (double[] pu : BUDGET_PUSH) {   // the node marks
-                double x = cx + pu[0], yy = y + pu[1];
-                c.fill(new double[]{x, yy - 3.4, x + 3.4, yy, x, yy + 3.4, x - 3.4, yy}, 0xC0281C, .95f);
-                c.stroke(ThreatCanvas.circle(x, yy, 6, 6), true, .5, 0xC0281C, .6f);
-            }
+            double x = cx + BUDGET_NODE[0], yy = y + BUDGET_NODE[1];   // the node: a big mark, rings round it
+            c.fill(new double[]{x, yy - 7, x + 7, yy, x, yy + 7, x - 7, yy}, 0xC0281C, .95f);
+            c.fill(ThreatCanvas.circle(x, yy, 2, 2), 0xECE6D8, .9f);
+            c.stroke(ThreatCanvas.circle(x, yy, 11, 11), true, .6, 0xC0281C, .7f);
+            c.stroke(ThreatCanvas.circle(x, yy, 15, 15), true, .4, 0xC0281C, .35f);
             for (int pi = 0; pi < BUDGET_PUSH.length; pi++) {
                 double[] pu = BUDGET_PUSH[pi];
-                double x = cx + pu[0], yy = y + pu[1], tx = x + 10, ty = yy + 9, sx = tx + 70, sy = y + bh + 40, d = mt - pu[3];
+                double tx = x + pu[2], ty = yy + pu[3], sx = x + pu[0], sy = yy + pu[1], d = mt - pu[5];
                 if (d < 0) continue;
                 double u = outCubic(seg(d, 0, PUSH_LEN)), px = sx + (tx - sx) * u, py = sy + (ty - sy) * u, len = Math.hypot(tx - sx, ty - sy), dx = (tx - sx) / len, dy = (ty - sy) / len;
-                for (int i = 0; i < (int) pu[2]; i++) piece(c, px + dx * PIECE_AT[i][0] - dy * PIECE_AT[i][1], py + dy * PIECE_AT[i][0] + dx * PIECE_AT[i][1]);   // the heap
+                for (int i = 0; i < (int) pu[4]; i++) piece(c, px + dx * PIECE_AT[i][0] - dy * PIECE_AT[i][1], py + dy * PIECE_AT[i][0] + dx * PIECE_AT[i][1]);   // the heap
                 double back = d < PUSH_LEN + .1 ? 0 : Math.pow(seg(d, PUSH_LEN + .1, PUSH_LEN + .45), 2) * 120;   // the rake: head behind the heap, handle off the table
                 double hx = px - dx * (20 + back), hy = py - dy * (20 + back);
                 if (back < 119) {
@@ -1198,15 +1203,15 @@ public final class ContestHud {
                     c.line(hx, hy, hx - dx * 230, hy - dy * 230, 1.4, 0x3A2A1C, 1f);
                     c.line(hx, hy - .5, hx - dx * 230, hy - dy * 230 - .5, .4, 0x8A6A48, .5f);
                 }
-                if (d > PUSH_LEN) {   // the grease-pencil ring and the count
-                    int n = (int) Math.floor(24 * seg(d, PUSH_LEN, PUSH_LEN + .3));
+                if (d > PUSH_LEN) {   // its third of the grease-pencil ring round the node, and the count by its heap
+                    int n = (int) Math.floor(12 * seg(d, PUSH_LEN, PUSH_LEN + .3));
                     double[] ring = new double[2 * (n + 1)];
                     for (int i = 0; i <= n; i++) {
-                        double ang = -2 + i / 24.0 * Math.PI * 2.15, rr = 15 + 1.2 * Math.sin(i * 1.7);
-                        ring[2 * i] = x + 4 + Math.cos(ang) * rr; ring[2 * i + 1] = yy + 4 + Math.sin(ang) * rr * .8;
+                        double ang = Math.toRadians(pu[6] - 65 + i / 12.0 * 130), rr = 24 + 1.5 * Math.sin(i * 1.7 + pu[6]);
+                        ring[2 * i] = x + Math.cos(ang) * rr; ring[2 * i + 1] = yy + Math.sin(ang) * rr * .85;
                     }
-                    if (n > 0) c.stroke(ring, false, 1.3, 0xD42A1E, .9f);
-                    tags[pi] = new double[]{x + 20, yy - 12, pu[2], d - PUSH_LEN};
+                    if (n > 0) c.stroke(ring, false, 1.4, 0xD42A1E, .9f);
+                    tags[pi] = new double[]{tx + Math.signum(pu[2]) * 12 - 4, ty - 12, pu[4], d - PUSH_LEN};
                 }
             }
             c.pop();
@@ -1243,8 +1248,12 @@ public final class ContestHud {
         c.line(x, y - 1.7, x, y + 1.2, .6, 0xECE6D8, .9f);
     }
 
-    /** A report on a desk under a lamp, its approval box ticked in red by a pen that comes in and lifts away (pt: s into the shot). */
-    private static void desk(ThreatCanvas c, double cx, double y, double bh, double mid, double pt, double shx, double shy) {
+    /**
+     * A report on a desk under a lamp, ticked in red by a pen that comes in and lifts away (pt: s into the shot). list
+     * false: one tick in the approval box at the bottom; list true: a LIST_N-item checklist down the page's left margin,
+     * ticked one after another. Returns when the last tick is done.
+     */
+    private static double desk(ThreatCanvas c, double cx, double y, double bh, double mid, double pt, double shx, double shy, boolean list) {
         double zoom = 1 + .06 * ease(seg(pt, 0, 1.7));
         c.push();
         c.translate(cx + shx, mid + shy); c.scale(zoom); c.translate(-cx, -mid);
@@ -1260,30 +1269,58 @@ public final class ContestHud {
             c.pop();
         }
         c.fill(rect(px0, py0, pw, bh), 0xECE6D8, 1f);
-        c.fill(rect(px0 + 10, py0 + 5, 68, 4), 0x2A2620, .8f);   // heading
         c.stroke(rect(px0 + 104, py0 + 3, 36, 10), true, .8, 0xC0281C, .85f);   // classification stamp
         c.fill(rect(px0 + 108, py0 + 7, 28, 2), 0xC0281C, .7f);
-        for (int i = 0; i < 3; i++) c.fill(rect(px0 + 10, py0 + 16 + i * 5, (pw - 20) * (.55 + .4 * Math.abs(Math.sin(i * 2.3 + 1))), 1.5), 0x5A554C, .55f);   // text lines
-        double bx = px0 + 69, by = py0 + 38;   // the approval box
-        c.fill(rect(px0 + 10, by - 1, 42, 2), 0x2A2620, .7f);
-        c.stroke(rect(bx - 9, by - 6, 18, 12), true, .7, 0x2A2620, .9f);
-        c.line(px0 + 84, by + 5, px0 + pw - 10, by + 5, .5, 0x2A2620, .6f);   // the signature line
-        double[] ink = tickPath(seg(pt, PEN_INK, PEN_DONE));
-        if (pt > PEN_INK) {
-            double[] pts = new double[ink.length];
-            for (int i = 0; i < ink.length; i += 2) { pts[i] = bx + ink[i]; pts[i + 1] = by + ink[i + 1]; }
-            c.stroke(pts, false, 1.8, 0xD42A1E, .95f);
-        }
-        // the pen: comes in from the lower right, writes, lifts away up and right; its shadow drifts off when it lifts
-        double ex = ink[ink.length - 2], ey = ink[ink.length - 1], fx = cx + 210, fy = y + bh + 50, gx = cx + 230, gy = y - 30, tx, ty, lift;
-        if (pt < PEN_INK) {
-            double u = outCubic(seg(pt, PEN_IN, PEN_INK));
-            tx = fx + (bx + TICK[0][0] - fx) * u; ty = fy + (by + TICK[0][1] - fy) * u; lift = 1 - u * .85;
-        } else if (pt < PEN_DONE) {
-            tx = bx + ex; ty = by + ey; lift = .1;
+        double[][] ticks;   // {x, y, scale, slot start, slot end}
+        if (list) {
+            c.fill(rect(px0 + 10, py0 + 3, 60, 3), 0x2A2620, .8f);   // heading
+            ticks = new double[LIST_N][];
+            for (int i = 0; i < LIST_N; i++) {   // the checklist: a box and a line of text per item, down the left margin
+                double ry = py0 + 11 + i * 7.3, lw = (pw - 60) * (.5 + .45 * Math.abs(Math.sin(i * 2.3 + 1)));
+                c.stroke(rect(px0 + 9, ry - 2.6, 5.2, 5.2), true, .5, 0x2A2620, .9f);
+                c.fill(rect(px0 + 19, ry - .7, lw, 1.4), 0x5A554C, .55f);
+                ticks[i] = new double[]{px0 + 11.6, ry, .5, LIST_START + i * LIST_EACH, LIST_START + (i + 1) * LIST_EACH};
+            }
         } else {
-            double u = Math.pow(seg(pt, PEN_DONE, PEN_OUT), 2);
-            tx = bx + ex + (gx - bx - ex) * u; ty = by + ey + (gy - by - ey) * u; lift = .1 + u;
+            c.fill(rect(px0 + 10, py0 + 5, 68, 4), 0x2A2620, .8f);   // heading
+            for (int i = 0; i < 3; i++) c.fill(rect(px0 + 10, py0 + 16 + i * 5, (pw - 20) * (.55 + .4 * Math.abs(Math.sin(i * 2.3 + 1))), 1.5), 0x5A554C, .55f);   // text lines
+            double bx = px0 + 69, by = py0 + 38;   // the approval box
+            c.fill(rect(px0 + 10, by - 1, 42, 2), 0x2A2620, .7f);
+            c.stroke(rect(bx - 9, by - 6, 18, 12), true, .7, 0x2A2620, .9f);
+            c.line(px0 + 84, by + 5, px0 + pw - 10, by + 5, .5, 0x2A2620, .6f);   // the signature line
+            ticks = new double[][]{{bx, by, 1, PEN_INK, PEN_DONE}};
+        }
+        // the ink: each tick drawn in the last three quarters of its slot (the first quarter the pen travels to it)
+        for (int j = 0; j < ticks.length; j++) {
+            double p = seg(pt, inkFrom(ticks, j), ticks[j][4]);
+            if (p <= 0) continue;
+            double[] ink = tickPath(p), pts = new double[ink.length];
+            for (int i = 0; i < ink.length; i += 2) { pts[i] = ticks[j][0] + ink[i] * ticks[j][2]; pts[i + 1] = ticks[j][1] + ink[i + 1] * ticks[j][2]; }
+            c.stroke(pts, false, 1.8 * Math.max(.7, ticks[j][2]), 0xD42A1E, .95f);
+        }
+        // the pen: comes in from the lower right, writes tick by tick (lifting a touch between them), lifts away up and right
+        int last = ticks.length - 1;
+        double done = ticks[last][4], out = done + .4, fx = cx + 210, fy = y + bh + 50, gx = cx + 230, gy = y - 30, tx, ty, lift;
+        double s0x = ticks[0][0] + TICK[0][0] * ticks[0][2], s0y = ticks[0][1] + TICK[0][1] * ticks[0][2];
+        if (pt < inkFrom(ticks, 0)) {
+            double u = outCubic(seg(pt, PEN_IN, inkFrom(ticks, 0)));
+            tx = fx + (s0x - fx) * u; ty = fy + (s0y - fy) * u; lift = 1 - u * .85;
+        } else if (pt < done) {
+            int j = 0;
+            while (j < last && pt >= ticks[j][4]) j++;
+            if (pt >= inkFrom(ticks, j)) {
+                double[] e = tickEnd(ticks[j], seg(pt, inkFrom(ticks, j), ticks[j][4]));
+                tx = e[0]; ty = e[1]; lift = .1;
+            } else {
+                double u = seg(pt, ticks[j][3], inkFrom(ticks, j));
+                double[] a = tickEnd(ticks[j - 1], 1);
+                double bx2 = ticks[j][0] + TICK[0][0] * ticks[j][2], by2 = ticks[j][1] + TICK[0][1] * ticks[j][2];
+                tx = a[0] + (bx2 - a[0]) * u; ty = a[1] + (by2 - a[1]) * u; lift = .1 + .3 * Math.sin(Math.PI * u);
+            }
+        } else {
+            double[] e = tickEnd(ticks[last], 1);
+            double u = Math.pow(seg(pt, done, out), 2);
+            tx = e[0] + (gx - e[0]) * u; ty = e[1] + (gy - e[1]) * u; lift = .1 + u;
         }
         for (int pass = 0; pass < 2; pass++) {   // shadow, then the pen
             boolean shadow = pass == 0;
@@ -1296,6 +1333,16 @@ public final class ContestHud {
             c.pop();
         }
         c.pop();
+        return done;
+    }
+
+    /** When tick j's ink starts: its slot's start for the first, a quarter into the slot after that (the pen travels first). */
+    private static double inkFrom(double[][] ticks, int j) { return j == 0 ? ticks[0][3] : ticks[j][3] + .25 * (ticks[j][4] - ticks[j][3]); }
+
+    /** Where the pen tip is on tick {x, y, scale, ...} at progress p. */
+    private static double[] tickEnd(double[] tk, double p) {
+        double[] ink = tickPath(p);
+        return new double[]{tk[0] + ink[ink.length - 2] * tk[2], tk[1] + ink[ink.length - 1] * tk[2]};
     }
 
     /** Where the ARM is, in the fighter's units, st seconds after the cut: hanging, dropping clear, then firing away forward. {x, y, motor lit}. */
