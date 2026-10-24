@@ -2,6 +2,7 @@ package com.yourname.radaraddon.campaign;
 
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.vs2.KinematicShipVelocity;
+import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VS2ShipOps;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.core.BlockPos;
@@ -57,6 +58,14 @@ public final class AcePilot {
 	 * widened every turn and overran the target.
 	 */
 	static final double BOOST_ACC = 12, BOOST_TOP = 115, BOOST_CONE = .8, BOOST_MIN = 250;
+	/** TAOV flight knobs for the ace (tune): ideal speed m/s, yaw / pitch rate (fighter-program units: gun dogfight 52 / 12 / 6). */
+	static final float TUNE_SPEED = 90, TUNE_YAW = 18, TUNE_PITCH = 10;
+	static final long RETUNE = 600;
+	/**
+	 * Terrain floor between figures (10-25 trace: TAOV nosed a fresh spawn from standstill into the ground, 243 m to 0 in 12 s): when
+	 * the hull would be under FLOOR_AGL within FLOOR_LOOK seconds, push up at FLOOR_ACC m/s^2 on top of gravity.
+	 */
+	static final double FLOOR_AGL = 35, FLOOR_LOOK = 3, FLOOR_ACC = 20;
 	/** Overshot (foe behind and opening, past REVERSE_MIN): back round over the top or under the bottom at once. */
 	static final double REVERSE_MIN = 120;
 
@@ -67,6 +76,7 @@ public final class AcePilot {
 	/** TAOV AI hulls of the ace blueprint (not campaign units): ship id to the game time AiFarKeep last noted it. */
 	private static final Map<Long, Long> NATIVE = new HashMap<>();
 	private static final Set<Long> LOGGED = new HashSet<>();
+	private static final Map<Long, Long> TUNED = new HashMap<>(), FLOORED = new HashMap<>();
 	private static final String[][] LINES = {
 			{"想咬我的尾巴？太嫩了。", "冲过头了吧，菜鸟。"},
 			{"看好了，这才叫飞行。", "转一圈你就跟丢了？"},
@@ -102,27 +112,57 @@ public final class AcePilot {
 			long sid = row.getKey();
 			Object ship = VsPhysics.shipById(l, sid);
 			if (ship == null) {
-				if (now - row.getValue() > 200) it.remove(); // another dimension's hull, or gone
+				if (now - row.getValue() > 200) it.remove(); // gone
 				continue;
 			}
+			// VS finds a ship from any level: fly it only in its own (10-25 trace: every hull flown once per dimension, six times a tick,
+			// with the other dimensions' terrain and players).
+			if (!VS2ReflectionHelper.isShipInDimension(ship, l)) continue;
 			if (now - row.getValue() > 200 || CampaignBodies.member(l, sid)) {
 				release(l, sid, ship);
 				it.remove();
 				continue;
 			}
-			tick(l, sid, ship, nearestFoe(l, VsPhysics.worldPos(ship)), true);
+			if (now >= TUNED.getOrDefault(sid, 0L)) {
+				if (TUNED.size() > 64) TUNED.clear();
+				TUNED.put(sid, now + RETUNE);
+				tune(l, sid);
+			}
+			tick(l, sid, ship, nearestFoe(l, VsPhysics.worldPos(ship), sid), true);
 		}
 	}
 
+	/**
+	 * TAOV's own flight limits for the ace (user 10-25 "给他更高的速度和加速度"; the 10-25 trace held 47-48 m/s, the default a noxes
+	 * program sets): ideal speed and yaw / pitch rate knobs written through DsTaovTuneApply, as a fighter program's CFG knobs are.
+	 * Again every RETUNE ticks in case TAOV writes its own back.
+	 */
+	private static void tune(ServerLevel l, long sid) {
+		java.util.List<com.yourname.radaraddon.deadlystrike.DsGraphNode> nodes = new java.util.ArrayList<>();
+		nodes.add(knob(1, com.yourname.radaraddon.deadlystrike.DsNodeKind.CFG_SPEED, TUNE_SPEED));
+		nodes.add(knob(2, com.yourname.radaraddon.deadlystrike.DsNodeKind.CFG_YAW_RATE, TUNE_YAW));
+		nodes.add(knob(3, com.yourname.radaraddon.deadlystrike.DsNodeKind.CFG_PITCH_RATE, TUNE_PITCH));
+		com.yourname.radaraddon.deadlystrike.DsTaovTuneApply.apply(l, sid, new com.yourname.radaraddon.deadlystrike.DsGraphProgram(nodes));
+	}
+
+	private static com.yourname.radaraddon.deadlystrike.DsGraphNode knob(int id, com.yourname.radaraddon.deadlystrike.DsNodeKind kind, float v) {
+		com.yourname.radaraddon.deadlystrike.DsGraphNode n = new com.yourname.radaraddon.deadlystrike.DsGraphNode(id, kind, 0, 0, -1, -1, 0, 0, v, new float[]{v});
+		n.ensureTune();
+		if (n.tune != null && n.tune.length > 0) n.tune[0] = v;
+		n.argVal = v;
+		return n;
+	}
+
 	/** The nearest player within NATIVE_FOE_RANGE: their VS vehicle when in one, else the player (on foot or in an entity vehicle). */
-	static Object nearestFoe(ServerLevel l, Vec3 from) {
+	static Object nearestFoe(ServerLevel l, Vec3 from, long self) {
 		if (from == null) return null;
 		Object best = null;
 		double bestD = NATIVE_FOE_RANGE * NATIVE_FOE_RANGE;
 		for (ServerPlayer p : l.players()) {
 			if (p.isSpectator() || !p.isAlive()) continue;
 			long ps = CampaignIntel.playerShip(p);
-			Object ship = ps == 0 ? null : VsPhysics.shipById(l, ps);
+			// Never itself: a player standing by a hull just spawned around them counts as "in" it (10-25 trace: foe at 0 m, our own speed).
+			Object ship = ps == 0 || ps == self ? null : VsPhysics.shipById(l, ps);
 			Object foe = ship != null && VsPhysics.worldPos(ship) != null ? ship : p;
 			Vec3 at = foePos(foe);
 			if (at == null) continue;
@@ -184,7 +224,14 @@ public final class AcePilot {
 			boost = d > BOOST_MIN && nose.dot(rel.scale(1 / d)) > BOOST_CONE;
 			if (boost) VsPhysics.applyForce(ship, nose.scale(VsPhysics.mass(ship) * BOOST_ACC));
 		}
-		if (now % AceTrace.SAMPLE == 0) AceTrace.fly(l, sid, "taov", -1, pos, vel, nose, local(ship, 1, 0, 0), agl(l, pos), foe, fp, foeVel(foe, fp), boost);
+		double aglNow = agl(l, pos);
+		if (vel.y < 0 && aglNow + vel.y * FLOOR_LOOK < FLOOR_AGL) {
+			VsPhysics.applyForce(ship, new Vec3(0, VsPhysics.mass(ship) * (9.81 + FLOOR_ACC), 0));
+			if (now - FLOORED.getOrDefault(sid, -100L) > 60) AceTrace.event(l, sid, "terrain floor: " + Math.round(aglNow) + " m above ground, sinking " + Math.round(-vel.y) + " m/s");
+			if (FLOORED.size() > 64) FLOORED.clear();
+			FLOORED.put(sid, now);
+		}
+		if (now % AceTrace.SAMPLE == 0) AceTrace.fly(l, sid, "taov", -1, pos, vel, nose, local(ship, 1, 0, 0), aglNow, foe, fp, foeVel(foe, fp), boost);
 		if (now % 5 != 0) return null;
 		guns(l, sid, ship, pos, nose, foe);
 		if (now - LAST.getOrDefault(sid, -GAP) < GAP) return null;
@@ -478,6 +525,8 @@ public final class AcePilot {
 		RADIO.clear();
 		STOCKED.clear();
 		TICKED.clear();
+		TUNED.clear();
+		FLOORED.clear();
 		HEADON.clear();
 		NATIVE.clear();
 		LOGGED.clear();

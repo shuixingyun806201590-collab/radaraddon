@@ -89,6 +89,7 @@ public class DsMountedGuns {
   if(l.addFreshEntity(body)){count++;com.yourname.radaraddon.deadlystrike.learn.DsLearnTrace.bind(body.getUUID(),"fixture-physical-gun","NONE");}}return count;
  }
 }"""
+STUBS["com/yourname/radaraddon/ai/AiGunStock.java"] = "package com.yourname.radaraddon.ai;public class AiGunStock {public static int rounds(net.minecraft.server.level.ServerLevel l,Object s){return com.yourname.radaraddon.deadlystrike.DsMountedGuns.ammunition(l,s);}}"
 STUBS["net/minecraft/server/level/ServerPlayer.java"] = "package net.minecraft.server.level;public class ServerPlayer extends net.minecraft.world.entity.Entity {}"
 STUBS["com/yourname/radaraddon/compat/taov/TaovAllyIff.java"] = STUBS["com/yourname/radaraddon/compat/taov/TaovAllyIff.java"].replace("public class TaovAllyIff {", "public class TaovAllyIff {public static boolean isFriendlyPlayer(net.minecraft.server.level.ServerLevel l,long h,net.minecraft.server.level.ServerPlayer p){return false;}")
 
