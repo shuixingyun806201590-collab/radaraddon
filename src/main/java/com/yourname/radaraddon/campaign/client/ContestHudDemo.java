@@ -19,7 +19,7 @@ import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT)
 public final class ContestHudDemo {
     /** Script times, seconds after start; step i runs {@link #step}(i). */
-    private static final double[] AT = {.5, 2.5, 4.2, 5, 8.5, 11, 12.5, 15, 15.8, 18, 21, 21.5, 27, 36.5, 39, 44.5, 47, 49.5, 59};
+    private static final double[] AT = {.5, 2.5, 4.2, 5, 8.5, 11, 12.5, 15, 15.8, 18, 21, 21.5, 27, 36.5, 39, 44.5, 47, 49.5, 57, 64.5};
     private static double start = -1;
     private static int next;
     private static int site = 3;
@@ -45,7 +45,7 @@ public final class ContestHudDemo {
         site = siteId;
         start = ContestHud.now();
         next = 0;
-        Minecraft.getInstance().gui.getChat().addMessage(Component.literal("§6[战役] 据点争夺 HUD 演示（只在本机播放，约 60 秒；/contesthud stop 停止）"));
+        Minecraft.getInstance().gui.getChat().addMessage(Component.literal("§6[战役] 据点争夺 HUD 演示（只在本机播放，约 66 秒；/contesthud stop 停止）"));
         return 1;
     }
 
@@ -82,6 +82,7 @@ public final class ContestHudDemo {
             case 13, 15, 16 -> ContestHud.levelUp(300);
             case 14 -> ContestHud.arm();
             case 17 -> ContestHud.nuclear();
+            case 18 -> ContestHud.lost();
             default -> ContestHud.close();
         }
     }

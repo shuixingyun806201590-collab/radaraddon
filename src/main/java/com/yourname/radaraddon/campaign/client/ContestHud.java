@@ -85,6 +85,12 @@ import static com.yourname.radaraddon.campaign.client.ThreatIcons.seg;
  *    ZONE RESUPPLY"); a hard cut to a low close-up of the T-72 side-on filling the band, exhaust smoking, chutes landing
  *    behind: its turret swings round until the gun points almost at the lens and stops with a jolt ("T-72 x3 / ARMOR
  *    ACTIVE", "HIT RALLY POINT").
+ * Contest-lost cut-in "争夺失败 · 敌方加固据点" (user 10-24: in the middle distance a CH-53 Super Stallion, in 3D, circles
+ *    and lowers a supply pallet; in the middle and near distance PAC launchers slowly raise): dusk, overcast, one fixed
+ *    lens in true perspective; two M901 Patriot launching stations, the near one partly out of frame, raise their packs on
+ *    the rams to the launch elevation and stop with a clunk; a CH-53E comes round in a banked orbit with a pallet slung
+ *    under it, slows into a hover, lowers the pallet into its downwash dust and lets it go ("PAC-2 x2 / ELEV", "CH-53E
+ *    INBOUND", "SLING LOAD", "SITE LOST").
  * Animation only for now: the contest server logic feeds it through the static calls below; /contesthud demo plays a script.
  * Every look-and-feel constant is in the block right below, for tuning.
  */
@@ -202,6 +208,19 @@ public final class ContestHud {
     static final String T72_TURRET = "M-13.6 -2.6 C-14.8 -6.4 -12.2 -9.3 -6 -10.4 C-1 -11.1 6 -11.1 11 -10.2 C16.2 -9.2 19.8 -6.6 20.9 -3.8 L20.6 -2.6 Z";
     static final double T72_WD = 36;
     static final double[] T72_WHEELS = {-22.2, -13.6, -5, 3.6, 12.2, 20.8};
+    /**
+     * Contest-lost cut-in "争夺失败 · 敌方加固据点": one fixed lens at dusk, two M901 Patriot launching stations (middle and
+     * near distance) raising their packs while a CH-53E circles, hovers and lowers a sling-loaded pallet. Length (s); the
+     * lens's height (m); the launch elevation (deg) and how long a raise takes (s); the launchers far to near (x, depth (m),
+     * when it starts raising (s)); the CH-53's orbit (centre x, depth, radius (m)), when it hovers, lowers and lets go (s);
+     * the launchers' turn toward the lens and the sky light on their faces; dusk sky.
+     */
+    static final double LOST_LEN = 6.6, LOST_CAM = 1.6, LOST_ELEV = 38, LOST_RAISE = 4.2, LOST_HOVER = 3, LOST_RELEASE = 5.1;
+    static final double[][] LOST_PACS = {{4, 34, 1.1}, {-8, 17, 1.5}};
+    static final double[] LOST_ORBIT = {38, 65, 13}, LOST_LOWER = {3.3, 4.9};
+    static final double PAC_YAW = Math.toRadians(18);
+    static final double[] PAC_LIGHT = {-.4 / Math.sqrt(1.0025), .8 / Math.sqrt(1.0025), -.45 / Math.sqrt(1.0025)};
+    static final int[] LOST_SKY = {0x1C232C, 0x343E4A, 0x5E6670, 0x7E7C76};
     private static final int[] HELI_CLOSE = {0, 1, 2, 3, 5};   // SIDE_HELI without its rocket pod: the swapped load goes there
     /** Strike band is taller than the frontline one: room for the altitude gap between the bomber stream and the two-ship. */
     static final double STRIKE_H = 92;
@@ -252,7 +271,7 @@ public final class ContestHud {
     private static boolean active;
     private static int level;
     private static int site;
-    private static double zoneAt = -99, setbackAt = -99, budgetAt = -99, nukeAt = -99, armAt = -99, raidAt = -99, strikeAt = -99, frontAt = -99, openAt = -99, closedAt = -99, levelAt = -99, waveEnd, extendAt = -99, extendBy, lastChange = -99, slotsChange = -99, bannerAt = -99, rollAt = -99;
+    private static double lostAt = -99, zoneAt = -99, setbackAt = -99, budgetAt = -99, nukeAt = -99, armAt = -99, raidAt = -99, strikeAt = -99, frontAt = -99, openAt = -99, closedAt = -99, levelAt = -99, waveEnd, extendAt = -99, extendBy, lastChange = -99, slotsChange = -99, bannerAt = -99, rollAt = -99;
     private static String rollFrom = "";
     private static final java.util.Random RNG = new java.util.Random();
 
@@ -303,6 +322,9 @@ public final class ContestHud {
 
     /** "支线任务 · 轰炸敌方集结点" cut-in (a side mission: strike the point where the enemy is massing and resupplying). */
     public static void warZone() { zoneAt = now(); }
+
+    /** "争夺失败 · 敌方加固据点" cut-in (the contest lost: the enemy resupplies the site and raises its air defence). */
+    public static void lost() { lostAt = now(); }
 
     public static void close() {
         if (!active) return;
@@ -401,7 +423,7 @@ public final class ContestHud {
     /** Overlay layer (campaign_contest), between the stronghold panel and the kill notice. */
     public static void render(GuiGraphics g, int w, int h) {
         double now = now();
-        if (!active && now - closedAt > .5 && INCOMING.isEmpty() && now - frontAt > FRONT_LEN && now - strikeAt > STRIKE_LEN && now - raidAt > RAID_LEN && now - armAt > ARM_LEN && now - nukeAt > NUKE_LEN && now - budgetAt > BUDGET_LEN && now - setbackAt > WIN_LEN && now - zoneAt > ZONE_LEN) return;
+        if (!active && now - closedAt > .5 && INCOMING.isEmpty() && now - frontAt > FRONT_LEN && now - strikeAt > STRIKE_LEN && now - raidAt > RAID_LEN && now - armAt > ARM_LEN && now - nukeAt > NUKE_LEN && now - budgetAt > BUDGET_LEN && now - setbackAt > WIN_LEN && now - zoneAt > ZONE_LEN && now - lostAt > LOST_LEN) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.options.hideGui || mc.player == null) return;
         float minPx = (float) (1.0 / mc.getWindow().getGuiScale());
@@ -421,6 +443,7 @@ public final class ContestHud {
         bottom = Math.max(bottom, budgetCut(g, font, now, w, minPx));
         bottom = Math.max(bottom, setbackCut(g, font, now, w, minPx));
         bottom = Math.max(bottom, zoneCut(g, font, now, w, minPx));
+        bottom = Math.max(bottom, lostCut(g, font, now, w, minPx));
         if (bottom > 0) CampaignFrontHud.bottom = Math.max(CampaignFrontHud.bottom, bottom);   // the kill notice stacks below
     }
 
@@ -1470,7 +1493,7 @@ public final class ContestHud {
             double[] r0 = c17W(c17At(ZONE_DROPS[i]), -31, 0, -4), to = ZONE_DROP_TO[i];
             double gl = 1 - Math.exp(-1.1 * d), fall = Math.min(d, .5), land = .5 + (r0[1] - 1.225 + ZONE_CAM - .55) / 4.4;
             double[] wp = {r0[0] + (to[0] - r0[0]) * gl + .5 * Math.sin(d * 1.7 + i), Math.max(r0[1] - 4.9 * fall * fall - Math.max(0, d - .5) * 4.4, .55 - ZONE_CAM), r0[2] + (to[1] - r0[2]) * gl};
-            zoneCargo(c, wp, .5 + .35 * Math.sin(d * 1.3 + i), outCubic(seg(d, .3, .7)), ease(seg(d, land, land + .9)), cx, hz);
+            zoneCargo(c, wp, .5 + .35 * Math.sin(d * 1.3 + i), outCubic(seg(d, .3, .7)), ease(seg(d, land, land + .9)), cx, hz, 1);
         }
         for (double tf : ZONE_FLARES) {   // the flares, three a side, arcing out and down on smoke trails
             double d0 = t - tf;
@@ -1960,11 +1983,11 @@ public final class ContestHud {
     /**
      * One A-22 bundle centred at wp (world metres) under its canopy, in true perspective: the canopy open by op and folding
      * over by fold once down - the dome in gores, its inside showing through the mouth from below - the rigging, and the
-     * box (turned by yaw) in its visible faces with the straps across them.
+     * box (turned by yaw, scaled by sz) in its visible faces with the straps across them.
      */
-    private static void zoneCargo(ThreatCanvas c, double[] wp, double yaw, double op, double fold, double cx, double hz) {
+    private static void zoneCargo(ThreatCanvas c, double[] wp, double yaw, double op, double fold, double cx, double hz, double sz) {
         double cy = Math.cos(yaw), sy = Math.sin(yaw);
-        double[] h = {.7, .55, .6};
+        double[] h = {.7 * sz, .55 * sz, .6 * sz};
         if (op > 0) {
             double r = 3.1 * op * (1 - .35 * fold), hd = 1.9 * op * (1 - .8 * fold);
             double ccx = wp[0] + 3.4 * fold, ccy = wp[1] + (4.4 * (1 - fold) + .4) * op, ccz = wp[2];
@@ -2012,6 +2035,398 @@ public final class ContestHud {
             c.line((pts[2] + pts[4]) / 2, (pts[3] + pts[5]) / 2, (pts[6] + pts[0]) / 2, (pts[7] + pts[1]) / 2, sw, 0x2A271C, .9f);
         }
     }
+
+    /** Contest-lost cut-in; returns its bottom edge while shown. */
+    private static int lostCut(GuiGraphics g, Font font, double now, int w, float minPx) {
+        double t = now - lostAt, D = LOST_LEN;
+        if (t < 0 || t > D) return 0;
+        double cx = w / 2.0, bw = FRONT_W, bh = 92, y = FRONT_Y, mid = y + bh / 2, hz = y + 56;
+        double open = outCubic(seg(t, 0, .3)), close = ease(seg(t, D - .4, D)), h = bh * open * (1 - close), top = y + (bh - h) / 2;
+        if (h < .5) return 0;
+        float al = (float) flicker(t, D - .4, D);
+        double amp = .15;
+        for (double[] pc : LOST_PACS) amp += .9 * Math.exp(-Math.pow((t - pc[2] - LOST_RAISE - .03) / .07, 2));   // a clunk as each pack stops
+        double shx = amp * (Math.sin(t * 53) + .6 * Math.sin(t * 71 + 1.1)), shy = amp * (Math.sin(t * 61 + .4) + .6 * Math.sin(t * 79 + 2.6));
+        g.enableScissor((int) Math.floor(cx - bw / 2), (int) Math.floor(top), (int) Math.ceil(cx + bw / 2), (int) Math.ceil(top + h));
+        ThreatCanvas c = new ThreatCanvas(g.pose().last().pose(), minPx);
+        c.begin();
+        skyBand(c, cx, bw, y, bh, LOST_SKY, al);
+        c.alpha = al;
+        c.push();
+        c.translate(cx + shx, mid + shy); c.rotate(2); c.translate(-cx, -mid);   // the fixed lens, a touch off level
+        for (int k = 0; k < 4; k++) c.fill(new double[]{cx - 260 + k * 37, y + 30 + k * 6, cx + 260 - k * 41, y + 26 + k * 5, cx + 260, y + 32 + k * 6, cx - 260, y + 36 + k * 6}, 0x2A323C, .25f);   // low cloud
+        double[] ridge = new double[2 * 29];
+        ridge[0] = cx - 260; ridge[1] = hz + 1;
+        for (int k = 0; k <= 26; k++) { ridge[2 + 2 * k] = cx - 260 + k * 20; ridge[3 + 2 * k] = hz - 2.5 - 2 * Math.abs(Math.sin(k * 1.9)) - (k % 3 == 0 ? 1.5 : 0); }
+        ridge[56] = cx + 260; ridge[57] = hz + 1;
+        c.fill(ridge, 0x283028, 1f);   // the far treeline
+        c.fill(new double[]{cx - 260, hz, cx + 260, hz, cx + 260, y + bh + 40, cx - 260, y + bh + 40}, 0x4C5244, 1f);   // the field
+        double[] pad = new double[8];
+        double[][] pc4 = {{-34, 9}, {12, 9}, {12, 48}, {-34, 48}};
+        for (int k = 0; k < 4; k++) { double[] q = zoneProj(cx, hz, pc4[k][0], -LOST_CAM, pc4[k][1]); pad[2 * k] = q[0]; pad[2 * k + 1] = q[1]; }
+        c.fill(pad, 0x666254, 1f);   // the gravel pad the launchers stand on
+        // the CH-53E: banked orbit, slowing into a hover; the pallet under it on the sling, lowered into its dust and let go
+        double[] hs = ch53At(t), pp = {hs[0], hs[1], hs[2]};
+        double hd = hs[3], roll = hs[4], ground = -LOST_CAM, sz = 2.2;
+        double[] hook = ch53W(pp, hd, roll, .4, 0, -1.6);
+        double down = hook[1] - ground - .55 * sz - .8, sling = 6;
+        boolean rel = t > LOST_RELEASE;
+        double lc = rel ? sling + (down - sling) * (1 - ease(seg(t, LOST_RELEASE, LOST_RELEASE + .7))) : sling + (down - sling) * ease(seg(t, LOST_LOWER[0], LOST_LOWER[1]));
+        double sp = 1 - outCubic(seg(t, 0, LOST_HOVER)), sw = Math.sin(t * 2.3) * .6 * (1 - seg(t, LOST_LOWER[0], LOST_LOWER[1]));
+        double[] ls = ch53At(LOST_RELEASE), lh = ch53W(new double[]{ls[0], ls[1], ls[2]}, ls[3], 0, .4, 0, -1.6);
+        double[] load = rel ? new double[]{lh[0], ground + .55 * sz, lh[2]}
+                : new double[]{hook[0] - Math.cos(hd) * 3 * sp + sw, Math.max(hook[1] - lc - .55 * sz, ground + .55 * sz), hook[2] - Math.sin(hd) * 3 * sp};
+        double low = hook[1] - ground;
+        if (low < 22) for (int k = 0; k < 10; k++) {   // the downwash's dust ring
+            double a2 = (t * .9 + k / 10.0) % 1, q = k / 10.0 * Math.PI * 2 + 1.3, r2 = 4 + 12 * a2;
+            double[] dp = zoneProj(cx, hz, pp[0] + Math.cos(q) * r2, ground + 1.2 * a2, pp[2] + Math.sin(q) * r2);
+            double rr = (1.5 + 3 * a2) * ZONE_F / dp[2];
+            c.fill(ThreatCanvas.circle(dp[0], dp[1], rr, rr), 0x8A887C, (float) (.32 * (1 - a2) * Math.min(1, (22 - low) / 6)));
+        }
+        if (!rel || t < LOST_RELEASE + .7) {
+            double[] hk = zoneProj(cx, hz, hook), cend = rel ? zoneProj(cx, hz, hook[0], hook[1] - lc, hook[2]) : zoneProj(cx, hz, load[0], load[1] + .55 * sz, load[2]);
+            c.line(hk[0], hk[1], cend[0], cend[1], .45, 0x141618, .9f);
+        }
+        zoneCargo(c, load, hd + .3, 0, 0, cx, hz, sz);
+        ch53Fly(c, pp, hd, roll, t, cx, hz);
+        // the launchers, far to near, in true perspective: each pack coming up slowly on the rams and stopping
+        for (double[] pc : LOST_PACS) pac3(c, pc[0], pc[1], Math.toRadians(LOST_ELEV) * ease(seg(t, pc[2], pc[2] + LOST_RAISE)), cx, hz);
+        c.pop();
+        c.end();
+        int elv = (int) Math.round(LOST_ELEV * ease(seg(t, LOST_PACS[0][2], LOST_PACS[0][2] + LOST_RAISE)));
+        if (t > .3) text(g, font, decode("PAC-2  ×2", t - .3, .3), cx - 188 + shx, y + 12 + shy, 6, W, al, 0, 1.2);
+        if (t > LOST_PACS[0][2]) text(g, font, decode("ELEV " + elv + "°", t - LOST_PACS[0][2], .3), cx - 188 + shx, y + 20 + shy, 6, HOS, al, 0, 1.2);
+        if (t > .4) text(g, font, decode("CH-53E  INBOUND", t - .4, .3), cx + 122 + shx, y + 70 + shy, 6, W2, al, 0, 1.2);
+        if (t > LOST_LOWER[0]) text(g, font, decode("SLING LOAD", t - LOST_LOWER[0], .3), cx + 122 + shx, y + 78 + shy, 6, W2, al, 0, 1.2);
+        if (t > LOST_RELEASE) text(g, font, decode("SITE LOST", t - LOST_RELEASE, .3), cx + 122 + shx, y + 86 + shy, 6, HOS, al, 0, 1.2);
+        cutTitle(g, font, c, t, cx, bw, y, bh, top, h, al, open * (1 - close), "CONTEST LOST · ENEMY FORTIFIES THE SITE", "争夺失败 · 敌方加固据点");
+        return (int) Math.ceil(y + bh);
+    }
+
+    /** The CH-53E at t: {x, y, z, heading (rad in x-z), bank (rad)} - a banked orbit slowing into a hover, then drifting off. */
+    private static double[] ch53At(double t) {
+        double u = outCubic(seg(t, 0, LOST_HOVER)), ph = -.3 + Math.PI * 1.15 * u, away = ease(seg(t, 5.5, LOST_LEN)), hd = ph + Math.PI / 2;
+        return new double[]{LOST_ORBIT[0] + LOST_ORBIT[2] * Math.cos(ph) + Math.cos(hd) * 14 * away, 9 - 4 * ease(seg(t, 2.2, 3.6)) + 6 * away,
+                LOST_ORBIT[1] + LOST_ORBIT[2] * Math.sin(ph) + Math.sin(hd) * 14 * away, hd, .3 * (1 - u)};
+    }
+
+    /** A point of the CH-53E at p (heading hd, bank roll) given in its own frame (a along the nose, b to the side, c up), in world metres. */
+    private static double[] ch53W(double[] p, double hd, double roll, double a, double b, double c) {
+        double fx = Math.cos(hd), fz = Math.sin(hd), s0x = Math.sin(hd), s0z = -Math.cos(hd), cr = Math.cos(roll), sr = Math.sin(roll);
+        double sx = s0x * cr, sy = sr, sz = s0z * cr, ux = -s0x * sr, uy = cr, uz = -s0z * sr;
+        return new double[]{p[0] + fx * a + sx * b + ux * c, p[1] + sy * b + uy * c, p[2] + fz * a + sz * b + uz * c};
+    }
+
+    /** A ring of the CH-53E across its axis at a (centre b, c; half-sizes rb, rc), projected; half: only its upper half. */
+    private static double[] ch53Ring(double[] p, double hd, double roll, double a, double b, double cc, double rb, double rc, int n, boolean half, double cx, double hz) {
+        int m = half ? n / 2 + 1 : n;
+        double[] o = new double[2 * m];
+        for (int k = 0; k < m; k++) {
+            double q = k / (double) n * Math.PI * 2;
+            double[] s = zoneProj(cx, hz, ch53W(p, hd, roll, a, b + rb * Math.cos(q), cc + rc * Math.sin(q)));
+            o[2 * k] = s[0]; o[2 * k + 1] = s[1];
+        }
+        return o;
+    }
+
+    /** Rings along the CH-53E from a0 to a1 at side b: kind 0 the fuselage and tail boom, 1 a sponson, 2 an engine, 3 the transmission fairing. */
+    private static void ch53Tube(List<double[]> polys, List<Integer> cols, double[] p, double hd, double roll, double a0, double a1, int n, double b, int kind, boolean half, int col, double cx, double hz) {
+        for (int i = 0; i <= n; i++) {
+            double a = a0 + (a1 - a0) * i / n, rb, rc, cc;
+            if (kind == 0) {
+                if (a > 7.5) { rb = 1.4 * Math.sqrt(Math.max(.04, 1 - Math.pow((a - 7.5) / 3.2, 2))); rc = 1.5 * Math.sqrt(Math.max(.04, 1 - Math.pow((a - 7.5) / 3.4, 2))); cc = -.15; }
+                else if (a < -4) { rb = Math.max(.32, 1.4 - .16 * (-4 - a)); rc = Math.max(.36, 1.5 - .17 * (-4 - a)); cc = .2 + .2 * (-4 - a); }
+                else { rb = 1.4; rc = 1.5; cc = 0; }
+            } else if (kind == 1) { rb = .6; rc = .55 - .1 * Math.abs(a) / 2.6; cc = -.9; }
+            else if (kind == 2) { rb = .45; rc = .45; cc = 1.8; }
+            else { rb = .95; rc = .55; cc = 1.45; }
+            polys.add(ch53Ring(p, hd, roll, a, b, cc, rb, rc, 14, half, cx, hz));
+            cols.add(col);
+        }
+    }
+
+    private static double[] ch53Quad(double[] p, double hd, double roll, double[][] local, double cx, double hz) {
+        double[] o = new double[2 * local.length];
+        for (int k = 0; k < local.length; k++) {
+            double[] s = zoneProj(cx, hz, ch53W(p, hd, roll, local[k][0], local[k][1], local[k][2]));
+            o[2 * k] = s[0]; o[2 * k + 1] = s[1];
+        }
+        return o;
+    }
+
+    /** The tail rotor's blur and blades, on the left of the pylon. */
+    private static void ch53TailRotor(ThreatCanvas c, double[] p, double hd, double roll, double t, double kz, double cx, double hz) {
+        double[] o = new double[36];
+        for (int k = 0; k < 18; k++) {
+            double q = k / 18.0 * Math.PI * 2;
+            double[] s = zoneProj(cx, hz, ch53W(p, hd, roll, -12.3 + 3 * Math.cos(q), -.5, 5.1 + 3 * Math.sin(q)));
+            o[2 * k] = s[0]; o[2 * k + 1] = s[1];
+        }
+        c.fill(o, 0x1E242A, .2f);
+        double[] c0 = zoneProj(cx, hz, ch53W(p, hd, roll, -12.3, -.5, 5.1));
+        for (int k = 0; k < 4; k++) {
+            double q = t * 31 + k * Math.PI / 2;
+            double[] s = zoneProj(cx, hz, ch53W(p, hd, roll, -12.3 + 3 * Math.cos(q), -.5, 5.1 + 3 * Math.sin(q)));
+            c.line(c0[0], c0[1], s[0], s[1], Math.max(.4, .3 * kz), 0x1A1F24, .5f);
+        }
+    }
+
+    /**
+     * The CH-53E at p in true perspective: the main rotor's blur and seven blades with their ghosts, the tail rotor; the far
+     * sponson and engine, the canted pylon and gull-winged stabiliser, the fuselage and tail boom as stacked rings (belly in
+     * shadow, upper half lit), the transmission fairing, the near sponson and engine, the last light along the upper edges;
+     * windscreen, side door and windows, intakes, the refuelling probe, gear, the anti-collision beacon.
+     */
+    private static void ch53Fly(ThreatCanvas c, double[] p, double hd, double roll, double t, double cx, double hz) {
+        double kz = ZONE_F / Math.max(p[2], 2), near = Math.signum(-(Math.sin(hd) * p[0] - Math.cos(hd) * p[2]));
+        if (near == 0) near = 1;
+        double[] disc = new double[56];
+        for (int k = 0; k < 28; k++) {
+            double q = k / 28.0 * Math.PI * 2;
+            double[] s = zoneProj(cx, hz, ch53W(p, hd, roll, .3 + 12 * Math.cos(q), 12 * Math.sin(q), 3));
+            disc[2 * k] = s[0]; disc[2 * k + 1] = s[1];
+        }
+        c.fill(disc, 0x1E242A, .16f);
+        c.stroke(disc, true, .4, 0x1E242A, .2f);
+        double[] hp = zoneProj(cx, hz, ch53W(p, hd, roll, .3, 0, 2.8));
+        float[] ga = {.6f, .25f, .1f};
+        for (int k = 0; k < 7; k++) for (int gi = 0; gi < 3; gi++) {
+            double q = t * 19 + k / 7.0 * Math.PI * 2 - gi * .1;
+            double[] s = zoneProj(cx, hz, ch53W(p, hd, roll, .3 + 12 * Math.cos(q), 12 * Math.sin(q), 2.55));
+            c.line(hp[0], hp[1], s[0], s[1], Math.max(.5, .45 * kz), 0x1A1F24, ga[gi]);
+        }
+        if (near > 0) ch53TailRotor(c, p, hd, roll, t, kz, cx, hz);
+        List<double[]> polys = new ArrayList<>();
+        List<Integer> cols = new ArrayList<>();
+        ch53Tube(polys, cols, p, hd, roll, -2.6, 2.6, 4, -1.9 * near, 1, false, 0x4C535B, cx, hz);   // the far sponson
+        ch53Tube(polys, cols, p, hd, roll, .5, 4.6, 3, -1.25 * near, 2, false, 0x4C535B, cx, hz);   // the far engine
+        polys.add(ch53Quad(p, hd, roll, new double[][]{{-10.4, 0, 1.2}, {-9.2, 0, 1.5}, {-11.5, 0, 5.8}, {-12.7, 0, 5.6}}, cx, hz)); cols.add(0x545B63);   // the canted tail pylon
+        polys.add(ch53Quad(p, hd, roll, new double[][]{{-11.9, 0, 4.7}, {-11.1, 0, 4.8}, {-11.2, 2.5, 5.5}, {-11.9, 2.5, 5.4}}, cx, hz)); cols.add(0x545B63);   // the gull-winged stabiliser
+        ch53Tube(polys, cols, p, hd, roll, -11, 10.6, 22, 0, 0, false, 0x4F565E, cx, hz);   // the fuselage and its tail boom, the belly in shadow
+        ch53Tube(polys, cols, p, hd, roll, -11, 10.6, 22, 0, 0, true, 0x69717A, cx, hz);   // its upper half in the light
+        ch53Tube(polys, cols, p, hd, roll, -1.6, 3.2, 3, 0, 3, false, 0x626A73, cx, hz);   // the transmission fairing
+        ch53Tube(polys, cols, p, hd, roll, -2.6, 2.6, 4, 1.9 * near, 1, false, 0x4C535B, cx, hz);   // the near sponson
+        ch53Tube(polys, cols, p, hd, roll, .5, 4.6, 3, 1.25 * near, 2, false, 0x545B63, cx, hz);   // the near engine
+        c.push(); c.translate(0, -.6);
+        for (double[] pp : polys) c.fill(pp, 0xC9B38A, .25f);   // the last light on the upper edges
+        c.pop();
+        for (int i = 0; i < polys.size(); i++) c.fill(polys.get(i), cols.get(i), 1f);
+        c.fill(ch53Quad(p, hd, roll, new double[][]{{8.6, -.95, .55}, {9.9, -.7, .25}, {9.9, .7, .25}, {8.6, .95, .55}, {8.2, .9, 1.1}, {8.2, -.9, 1.1}}, cx, hz), 0x151A1F, .9f);   // windscreen
+        double[] door = ch53Quad(p, hd, roll, new double[][]{{1.6, 1.43 * near, -1}, {3.3, 1.43 * near, -1}, {3.3, 1.43 * near, .9}, {1.6, 1.43 * near, .9}}, cx, hz);
+        c.fill(door, 0x474E56, 1f);
+        c.stroke(door, true, .3, 0x1A1E22, .7f);   // the side door
+        for (double a : new double[]{6.8, 3.4, .8, -1.6}) c.fill(ch53Quad(p, hd, roll, new double[][]{{a, 1.42 * near, .2}, {a + .9, 1.42 * near, .2}, {a + .9, 1.42 * near, .9}, {a, 1.42 * near, .9}}, cx, hz), 0x151A1F, .85f);
+        double r1 = Math.max(.4, .35 * kz);
+        for (int s = -1; s <= 1; s += 2) { double[] q = zoneProj(cx, hz, ch53W(p, hd, roll, 4.6, 1.25 * s, 1.8)); c.fill(ThreatCanvas.circle(q[0], q[1], r1, r1), 0x1A1E22, 1f); }   // the intakes
+        double[] pr1 = zoneProj(cx, hz, ch53W(p, hd, roll, 9.6, .95, .45)), pr2 = zoneProj(cx, hz, ch53W(p, hd, roll, 14.6, 1.15, .8));
+        c.line(pr1[0], pr1[1], pr2[0], pr2[1], Math.max(.4, .15 * kz), 0x3E454C, 1f);   // the refuelling probe
+        for (double[] gw : new double[][]{{8, 0}, {.2, 1.9}, {.2, -1.9}}) { double[] q = zoneProj(cx, hz, ch53W(p, hd, roll, gw[0], gw[1], -1.6)); c.fill(ThreatCanvas.circle(q[0], q[1], r1, r1), 0x16191C, 1f); }
+        if (((int) Math.floor(t * 1.4)) % 2 == 0) {   // the anti-collision beacon
+            double[] q = zoneProj(cx, hz, ch53W(p, hd, roll, -2, 0, 2.3));
+            double b1 = Math.max(.7, .3 * kz), b2 = Math.max(1.5, .5 * kz);
+            c.fill(ThreatCanvas.circle(q[0], q[1], b1, b1), 0xFF4A3A, .9f);
+            c.fill(ThreatCanvas.circle(q[0], q[1], b2, b2), 0xFF4A3A, .18f);
+        }
+        if (near < 0) ch53TailRotor(c, p, hd, roll, t, kz, cx, hz);
+    }
+
+    /** A point of the launcher at (ox, oz) (metres: x toward the gooseneck, y up from the ground, z across); pack: on the pack (x along it from the pivot, y up from its belly) raised el. */
+    private static double[] pacW(double ox, double oz, double el, boolean pack, double x, double y, double z) {
+        if (pack) { double u = x, v = y; x = -4.2 + u * Math.cos(el) - v * Math.sin(el); y = 1.55 + u * Math.sin(el) + v * Math.cos(el); }
+        double cyw = Math.cos(PAC_YAW), syw = Math.sin(PAC_YAW);
+        return new double[]{ox + x * cyw - z * syw, -LOST_CAM + y, oz + x * syw + z * cyw};
+    }
+
+    /** A box of the launcher, its faces that look at the lens queued shaded by the sky light: {0, distance², colour, detail, 12 coordinates}; det: a detail per face (-x +x -y +y -z +z). */
+    private static void pacBox(List<double[]> items, double ox, double oz, double el, boolean pack, double x0, double x1, double y0, double y1, double z0, double z1, int col, int[] det) {
+        double[] lo = {x0, y0, z0}, hi = {x1, y1, z1}, cb = pacW(ox, oz, el, pack, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+        int[][] cs = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+        for (int i = 0; i < 3; i++) for (int s = 0; s < 2; s++) {
+            int j = (i + 1) % 3, k = (i + 2) % 3;
+            double[] it = new double[16];
+            double fx = 0, fy = 0, fz = 0;
+            for (int q = 0; q < 4; q++) {
+                double[] lc = new double[3];
+                lc[i] = s == 1 ? hi[i] : lo[i]; lc[j] = cs[q][0] == 1 ? hi[j] : lo[j]; lc[k] = cs[q][1] == 1 ? hi[k] : lo[k];
+                double[] wp = pacW(ox, oz, el, pack, lc[0], lc[1], lc[2]);
+                it[4 + 3 * q] = wp[0]; it[5 + 3 * q] = wp[1]; it[6 + 3 * q] = wp[2];
+                fx += wp[0] / 4; fy += wp[1] / 4; fz += wp[2] / 4;
+            }
+            double nx = fx - cb[0], ny = fy - cb[1], nz = fz - cb[2], nl = Math.max(1e-6, Math.sqrt(nx * nx + ny * ny + nz * nz));
+            if (-(nx * fx + ny * fy + nz * fz) <= 0) continue;   // facing away from the lens
+            double lit = .62 + .38 * Math.max(0, (nx * PAC_LIGHT[0] + ny * PAC_LIGHT[1] + nz * PAC_LIGHT[2]) / nl);
+            it[0] = 0; it[1] = fx * fx + fy * fy + fz * fz; it[2] = mix(0x000000, col, lit); it[3] = det == null ? 0 : det[i * 2 + s];
+            items.add(it);
+        }
+    }
+
+    /** A bar of the launcher (a leg, a ram, a run of cable) from a to b, w metres thick: {1, distance², w, colour, 6 coordinates}. */
+    private static void pacBar(List<double[]> items, double[] a, double[] b, double w, int col) {
+        double mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, mz = (a[2] + b[2]) / 2;
+        items.add(new double[]{1, mx * mx + my * my + mz * mz - .5, w, col, a[0], a[1], a[2], b[0], b[1], b[2]});
+    }
+
+    /** A wheel at x along the launcher, z across, its outer face on side s (-1 near): {2, distance², outer?, hub xyz, 16 inner rim points, 16 outer}. */
+    private static void pacWheel(List<double[]> items, double ox, double oz, double x, double z, int s) {
+        double[] it = new double[6 + 96];
+        double[] c0 = pacW(ox, oz, 0, false, x, .55, z), hub = pacW(ox, oz, 0, false, x, .55, z + .17 * s);
+        it[0] = 2; it[1] = c0[0] * c0[0] + c0[1] * c0[1] + c0[2] * c0[2] + .3; it[2] = s < 0 ? 1 : 0; it[3] = hub[0]; it[4] = hub[1]; it[5] = hub[2];
+        for (int r = 0; r < 2; r++) for (int k = 0; k < 16; k++) {
+            double q = k / 16.0 * Math.PI * 2;
+            double[] wp = pacW(ox, oz, 0, false, x + .55 * Math.cos(q), .55 + .55 * Math.sin(q), z + (r == 0 ? -.17 : .17) * s);
+            System.arraycopy(wp, 0, it, 6 + 48 * r + 3 * k, 3);
+        }
+        items.add(it);
+    }
+
+    /**
+     * An M901 Patriot launching station at (ox, oz) in true perspective, turned PAC_YAW so its near side and back face the
+     * lens: the trailer's frame and gooseneck, the power and electronics housing (louvres, door, exhaust stack), fenders,
+     * the pack's mount, landing legs, outriggers on their pads, the tandem wheels; the four-canister pack on its pivot,
+     * raised el, ribbed and banded with its data plates, its frangible covers at the exit end; the two rams (barrel and
+     * chrome rod); the data cable sagging to it. Faces are shaded by a low sky light and drawn far to near.
+     */
+    private static void pac3(ThreatCanvas c, double ox, double oz, double el, double cx, double hz) {
+        final int cG = 0x66705A, cGd = 0x424A3A;
+        List<double[]> items = new ArrayList<>();
+        pacBox(items, ox, oz, el, false, -5, 2.2, .95, 1.25, -1.15, 1.15, cG, new int[]{0, 0, 0, 0, 1, 0});
+        pacBox(items, ox, oz, el, false, 1.9, 2.5, .95, 1.75, -1.15, 1.15, cG, null);
+        pacBox(items, ox, oz, el, false, 2.5, 5, 1.25, 1.75, -1.15, 1.15, cG, null);
+        pacBox(items, ox, oz, el, false, 2.9, 4.9, 1.75, 3.1, -1.1, 1.1, cG, new int[]{0, 0, 0, 4, 2, 3});
+        pacBox(items, ox, oz, el, false, 3.1, 3.45, 3.1, 3.55, .5, .85, cGd, null);   // the exhaust stack
+        pacBox(items, ox, oz, el, false, -4, -1.7, 1.25, 1.36, -1.27, -.86, cGd, null);   // fenders
+        pacBox(items, ox, oz, el, false, -4, -1.7, 1.25, 1.36, .86, 1.27, cGd, null);
+        pacBox(items, ox, oz, el, false, -4.7, -3.6, 1.25, 1.7, -.8, .8, cGd, null);   // the pack's mount
+        for (double z : new double[]{-.8, .8}) {   // landing legs
+            pacBox(items, ox, oz, el, false, 4.3, 4.5, .08, 1.25, z - .1, z + .1, cGd, null);
+            pacBox(items, ox, oz, el, false, 4.15, 4.65, 0, .08, z - .25, z + .25, 0x22261C, null);
+        }
+        for (double[] xx : new double[][]{{-4.8, -5.5}, {1.9, 2.6}}) for (int s = -1; s <= 1; s += 2) {   // outriggers
+            pacBar(items, pacW(ox, oz, el, false, xx[0], 1, 1.15 * s), pacW(ox, oz, el, false, xx[1], .08, 2.3 * s), .16, cG);
+            pacBox(items, ox, oz, el, false, xx[1] - .25, xx[1] + .25, 0, .08, 2.3 * s - .25, 2.3 * s + .25, 0x22261C, null);
+        }
+        for (double x : new double[]{-3.4, -2.3}) { pacWheel(items, ox, oz, x, -1, -1); pacWheel(items, ox, oz, x, 1, 1); }
+        pacBox(items, ox, oz, el, true, 0, 6, 0, 1.95, -1, 1, cG, new int[]{9, 8, 0, 7, 5, 6});
+        for (double z : new double[]{-.55, .55}) {   // the rams: chrome rod, then the barrel over it
+            double[] a = pacW(ox, oz, el, false, -2.6, 1.25, z), b = pacW(ox, oz, el, true, 2.1, 0, z);
+            pacBar(items, a, b, .09, 0xB8BCB4);
+            pacBar(items, a, new double[]{a[0] + (b[0] - a[0]) * .55, a[1] + (b[1] - a[1]) * .55, a[2] + (b[2] - a[2]) * .55}, .2, cGd);
+        }
+        double[] ca = pacW(ox, oz, el, false, 2.9, 2, -1.1), cb = pacW(ox, oz, el, true, 1, .3, -1), prev = ca;
+        for (int k = 1; k <= 6; k++) {   // the data cable, sagging
+            double f = k / 6.0;
+            double[] q = {ca[0] + (cb[0] - ca[0]) * f, ca[1] + (cb[1] - ca[1]) * f - .8 * Math.sin(Math.PI * f), ca[2] + (cb[2] - ca[2]) * f};
+            pacBar(items, prev, q, .05, 0x1C2016);
+            prev = q;
+        }
+        for (int i = 1; i < items.size(); i++) for (int j = i; j > 0 && items.get(j)[1] > items.get(j - 1)[1]; j--) { double[] sw = items.get(j); items.set(j, items.get(j - 1)); items.set(j - 1, sw); }
+        for (double[] it : items) {
+            if (it[0] == 0) {
+                double[] q = new double[8];
+                double depth = 2;
+                for (int k = 0; k < 4; k++) { double[] s = zoneProj(cx, hz, it[4 + 3 * k], it[5 + 3 * k], it[6 + 3 * k]); q[2 * k] = s[0]; q[2 * k + 1] = s[1]; if (k == 0) depth = s[2]; }
+                c.fill(q, (int) it[2], 1f);
+                c.stroke(q, true, .3, 0x14170F, .6f);
+                pacDetail(c, (int) it[3], it, ZONE_F / depth, cx, hz);
+            } else if (it[0] == 1) {
+                double[] a = zoneProj(cx, hz, it[4], it[5], it[6]), b = zoneProj(cx, hz, it[7], it[8], it[9]);
+                c.line(a[0], a[1], b[0], b[1], Math.max(.4, it[2] * ZONE_F / ((a[2] + b[2]) / 2)), (int) it[3], 1f);
+            } else {
+                double[][] pts = new double[32][];
+                for (int k = 0; k < 32; k++) pts[k] = zoneProj(cx, hz, it[6 + 3 * k], it[7 + 3 * k], it[8 + 3 * k]);
+                c.fill(hull2(pts), 0x17181A, 1f);   // the tyre
+                double[] face = new double[32];
+                for (int k = 0; k < 16; k++) { face[2 * k] = pts[16 + k][0]; face[2 * k + 1] = pts[16 + k][1]; }
+                c.fill(face, 0x1E1F1C, 1f);
+                if (it[2] == 1) {   // the near wheels' hubs and lug nuts
+                    double[] hb = zoneProj(cx, hz, it[3], it[4], it[5]);
+                    double r = .3 * ZONE_F / hb[2], rh = r * 1.1, rl = Math.max(.25, r * .09), rc = r * .35;
+                    c.fill(ThreatCanvas.circle(hb[0], hb[1], rh, rh), 0x3E4434, 1f);
+                    for (int k = 0; k < 10; k++) { double q = k / 10.0 * Math.PI * 2; c.fill(ThreatCanvas.circle(hb[0] + Math.cos(q) * r * .75, hb[1] + Math.sin(q) * r * .75, rl, rl), 0x22261C, 1f); }
+                    c.fill(ThreatCanvas.circle(hb[0], hb[1], rc, rc), 0x2C3125, 1f);
+                }
+            }
+        }
+    }
+
+    /** A point f0 of the way along the face's first edge pair and f1 across, projected (the face's corners at it[4..15]). */
+    private static double[] pacFacePt(double[] it, double fa, double fb, double cx, double hz) {
+        double[] r = new double[3];
+        for (int d = 0; d < 3; d++) {
+            double p0 = it[4 + d], p1 = it[7 + d], p2 = it[10 + d], p3 = it[13 + d];
+            double e = p0 + (p1 - p0) * fa, f = p3 + (p2 - p3) * fa;
+            r[d] = e + (f - e) * fb;
+        }
+        return zoneProj(cx, hz, r);
+    }
+
+    /** Lines across a face: along A (between edges 0-1 and 3-2) or B (between 0-3 and 1-2) at the fractions fs. */
+    private static void pacRibs(ThreatCanvas c, double[] it, boolean alongA, double[] fs, int col, double w, double kp, double cx, double hz) {
+        for (double f : fs) {
+            double[] a = alongA ? pacFacePt(it, f, 0, cx, hz) : pacFacePt(it, 0, f, cx, hz), b = alongA ? pacFacePt(it, f, 1, cx, hz) : pacFacePt(it, 1, f, cx, hz);
+            c.line(a[0], a[1], b[0], b[1], Math.max(.3, w * .1 * kp), col, .85f);
+        }
+    }
+
+    /** A cell of a face from (a0, b0) to (a1, b1). */
+    private static double[] pacCell(double[] it, double a0, double a1, double b0, double b1, double cx, double hz) {
+        double[][] ab = {{a0, b0}, {a1, b0}, {a1, b1}, {a0, b1}};
+        double[] o = new double[8];
+        for (int k = 0; k < 4; k++) { double[] s = pacFacePt(it, ab[k][0], ab[k][1], cx, hz); o[2 * k] = s[0]; o[2 * k + 1] = s[1]; }
+        return o;
+    }
+
+    /**
+     * A launcher face's detail: 1 the frame's ribs, 2 the housing's near side (louvres, door, handle), 3 its far side's
+     * louvres, 4 its lid's seam, 5 and 6 the pack's sides (ribs, the seam between the canisters, the end bands, data
+     * plates), 7 its top, 8 the exit end's four frangible covers, 9 the rear end's.
+     */
+    private static void pacDetail(ThreatCanvas c, int code, double[] it, double kp, double cx, double hz) {
+        final int cGd = 0x424A3A, cDk = 0x22261C;
+        double[] louv = new double[9], ribs = new double[15];
+        for (int k = 0; k < 9; k++) louv[k] = .08 + k * .045;
+        for (int k = 1; k < 16; k++) ribs[k - 1] = k / 16.0;
+        if (code == 1) pacRibs(c, it, true, new double[]{.08, .2, .32, .44, .56, .68, .8, .92}, cGd, .25, kp, cx, hz);
+        else if (code == 2) {
+            pacRibs(c, it, true, louv, cGd, .4, kp, cx, hz);
+            c.fill(pacCell(it, .6, .95, .12, .88, cx, hz), 0x3E4534, .9f);
+            c.fill(pacCell(it, .9, .93, .45, .52, cx, hz), 0x1C2016, .9f);
+        } else if (code == 3) pacRibs(c, it, true, louv, cGd, .4, kp, cx, hz);
+        else if (code == 4) pacRibs(c, it, false, new double[]{.5}, cGd, .3, kp, cx, hz);
+        else if (code == 5 || code == 6) {
+            pacRibs(c, it, true, ribs, cGd, .35, kp, cx, hz);
+            pacRibs(c, it, false, new double[]{.5}, cDk, .6, kp, cx, hz);
+            if (code == 5) {
+                pacRibs(c, it, true, new double[]{.015, .985}, cDk, 1.2, kp, cx, hz);
+                c.fill(pacCell(it, .1, .2, .58, .78, cx, hz), 0xC8C4A8, .9f);
+                c.fill(pacCell(it, .1, .2, .08, .28, cx, hz), 0xC8C4A8, .9f);
+            }
+        } else if (code == 7) {
+            pacRibs(c, it, false, ribs, cGd, .35, kp, cx, hz);
+            pacRibs(c, it, true, new double[]{.5}, cDk, .6, kp, cx, hz);
+        } else if (code == 8 || code == 9) {
+            for (int r = 0; r < 2; r++) for (int k = 0; k < 2; k++) {
+                double[] q = pacCell(it, (r + .1) / 2, (r + .9) / 2, (k + .1) / 2, (k + .9) / 2, cx, hz);
+                c.fill(q, code == 8 ? 0x5C624D : 0x2C3226, 1f);
+                c.stroke(q, true, .3, 0x14170F, .7f);
+            }
+        }
+    }
+
+    /** The convex hull (monotone chain) of projected points, as a flat polygon. */
+    private static double[] hull2(double[][] p) {
+        double[][] q = p.clone();
+        for (int i = 1; i < q.length; i++) for (int j = i; j > 0 && (q[j][0] < q[j - 1][0] || (q[j][0] == q[j - 1][0] && q[j][1] < q[j - 1][1])); j--) { double[] s = q[j]; q[j] = q[j - 1]; q[j - 1] = s; }
+        double[][] h = new double[2 * q.length][];
+        int n = 0;
+        for (double[] v : q) { while (n >= 2 && hullCross(h[n - 2], h[n - 1], v) <= 0) n--; h[n++] = v; }
+        for (int i = q.length - 2, lo = n + 1; i >= 0; i--) { double[] v = q[i]; while (n >= lo && hullCross(h[n - 2], h[n - 1], v) <= 0) n--; h[n++] = v; }
+        double[] o = new double[2 * (n - 1)];
+        for (int k = 0; k < n - 1; k++) { o[2 * k] = h[k][0]; o[2 * k + 1] = h[k][1]; }
+        return o;
+    }
+
+    private static double hullCross(double[] o, double[] a, double[] b) { return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]); }
 
     /** The coastline on the map table: y of the k-th point. */
     private static double coastY(double y, int k) { return y + 34 + 6 * Math.sin(k * .9) + 3 * Math.sin(k * 2.3 + 1); }
