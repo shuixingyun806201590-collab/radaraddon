@@ -35,14 +35,15 @@ public final class CampaignFrontHud {
             if(st==1&&wst==0){show("据点占领 · "+tag+" · "+Math.max(1,s.getInt("waves"))+" 波全部守住"+pay(s),0xff58b7ff,t,140);ContestHud.close();ContestHud.won(s.contains("pay")?s.getInt("pay"):0);continue;} // the contest-won cut-in in place of the big title
             if(st!=0||wst!=0)continue;
             if(ph==2&&wph!=2){show("据点失守 · "+tag+" · 敌方节点武器修复后无敌 10:00",0xffff5a4a,t,140);ContestHud.close();ContestHud.lost();continue;}
+            // A failed side mission and the next wave arrive in one snapshot: the budget cut-in goes first, then the wave's.
+            if(s.getInt("failures")>was.getInt("failures")){show("支线失败 · "+s.getString("penalty"),0xffff5a4a,t,100);
+                ContestHud.budget(Math.max(0,s.getInt("airCap")-was.getInt("airCap")),Math.max(0,s.getInt("bomberCap")-was.getInt("bomberCap")));}
             if(s.getInt("wave")>was.getInt("wave")){show(tag+" 第 "+s.getInt("wave")+" 波开始 · 回到节点",0xffff8a5a,t,80);waveFlashUntil=t+60;
                 int wave=s.getInt("wave");ContestHud.resume(s.getInt("id"),wave,sec(s.getLong("waveLeft"))); // THREAT LEVEL n, then the wave's cut-in
                 if(wave==2)ContestHud.strike();else if(wave==3)ContestHud.arm();else if(wave>=5)ContestHud.nuclear();}
             if(ph==1&&wph==0){show("第 "+was.getInt("wave")+" 波守住"+pay(s)+(s.getList("side",10).isEmpty()?"":" · 支线开始"),0xff7ee07e,t,100);
                 if(!s.getList("side",10).isEmpty())ContestHud.warZone(s.getList("side",10).size(),sec(s.getLong("sideLeft")));} // the rally point = the side mission's air-defence zones
             if(ph==1&&!was.getList("side",10).isEmpty()&&s.getList("side",10).isEmpty()){show("支线完成 · 轰炸战区全部摧毁",0xff7ee07e,t,80);ContestHud.setback();}
-            if(s.getInt("failures")>was.getInt("failures")){show("支线失败 · "+s.getString("penalty"),0xffff5a4a,t,100);
-                ContestHud.budget(Math.max(0,s.getInt("airCap")-was.getInt("airCap")),Math.max(0,s.getInt("bomberCap")-was.getInt("bomberCap")));}
             if(s.getLong("waveLeft")>was.getLong("waveLeft")+40&&was.getLong("waveLeft")>=0){show("编队投弹成功 · 本波 +"+time(s.getLong("extend")),0xffff5a4a,t,50);extendFlashUntil=t+40;
                 ContestHud.extend(sec(s.getLong("extend")));ContestHud.raid();} // H5: the bombers over the site
             if(was.getBoolean("transport")&&!s.getBoolean("transport")&&ph!=2){if(was.getLong("hover")>0)blockedUntil=t+40;show("运输直升机被击落 · 投放阻止",0xff7ee07e,t,60);}

@@ -43,10 +43,17 @@ public final class CampaignFront {
     /** When each site's hover last counted a second (the pallet's descent runs on from there tick by tick; not saved). */
     private static final Map<Integer,Long> HOVER_AT=new HashMap<>();
     /** The transport switches to holding over the centre inside STATION_IN (m); the drop counts within DROP_R of it, settled to the drop height. */
-    static final double STATION_IN=80,DROP_R=15,DROP_AGL=35;
+    static final double STATION_IN=80,DROP_R=25,DROP_AGL=35;
+    /** When each site's transport first came over the centre: after STATION_WAIT the drop counts even if it has not settled to the height (TAOV may not sink it at zero speed; a transport that never drops stalls the wave). Not saved. */
+    private static final Map<Integer,Long> STATION_AT=new HashMap<>();
+    static final long STATION_WAIT=20*20;
     /** The height the transport settles to over the site's centre to lower the pallet: DROP_AGL over the ground there (user 10-24: "悬停在投放目标中心上，然后降落一点，然后投放"). */
     static double dropHeight(ServerLevel l,Vec3 c){BlockPos col=BlockPos.containing(c.x,0,c.z);return (l.hasChunkAt(col)?l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,col.getX(),col.getZ()):c.y)+DROP_AGL;}
-    private static boolean onStation(ServerLevel l,CampaignSite s,CampaignUnit t){return t.live()&&flat(t.pos,s.pos)<=DROP_R&&t.pos.y<=dropHeight(l,s.pos)+8;}
+    private static boolean onStation(ServerLevel l,CampaignSavedData d,CampaignSite s,CampaignUnit t){
+        if(!t.live()||flat(t.pos,s.pos)>DROP_R)return false;
+        long at=STATION_AT.computeIfAbsent(s.id,k->d.clock);
+        return t.pos.y<=dropHeight(l,s.pos)+8||d.clock-at>=STATION_WAIT;
+    }
 
     public static CampaignSite siteOfNode(CampaignSavedData d,int node){for(CampaignSite s:d.sites)if(s.node==node&&s.active())return s;return null;}
     /** 排队、争夺、占领期间原节点不在别处重建。 */
@@ -133,15 +140,22 @@ public final class CampaignFront {
     /**
      * 占领：据点这一侧整片脱离控制区（用户 10-24："不是中间挖个洞，而是让这片区域直接脱离控制区"）。沿控制区中心→据点的方向，在据点
      * CAPTURED_R 之前切一刀，越线的顶点沿该方向挪回线上（区域仍是 12 个顶点，存档格式不变）。据点离中心太近时最多切掉 65%，
-     * 剩下的仍靠洞盖住据点（返回 false）。
+     * 剩下的仍靠洞盖住据点（返回 false）。切掉的那侧有已布置/在打的节点或打击节点（搬不动）就不切，照旧挖洞；只有未布置的节点则切，
+     * 再把它们换址回本区。
      */
-    static boolean detach(CampaignSavedData d,CampaignSite s){
+    static boolean detach(ServerLevel l,CampaignSavedData d,CampaignSite s){
         if(s.zone<0||s.zone>=d.regions.size())return false;CampaignRegion r=d.regions.get(s.zone);int n=r.x.length;
         double cx=0,cz=0;for(int i=0;i<n;i++){cx+=r.x[i];cz+=r.z[i];}cx/=n;cz/=n;
         double ax=s.pos.x-cx,az=s.pos.z-cz,al=Math.hypot(ax,az);if(al<1)return false;ax/=al;az/=al;
         double lo=Double.POSITIVE_INFINITY,hi=Double.NEGATIVE_INFINITY;for(int i=0;i<n;i++){double p=(r.x[i]-cx)*ax+(r.z[i]-cz)*az;lo=Math.min(lo,p);hi=Math.max(hi,p);}
         double floor=lo+(hi-lo)*.35,cut=Math.max(al-CampaignSite.CAPTURED_R,floor);
+        List<CampaignNode> strand=new ArrayList<>();
+        for(CampaignNode o:d.nodes.values()){if(o.zone!=s.zone||o.id==s.node||(o.pos.x-cx)*ax+(o.pos.z-cz)*az<=cut-60)continue;
+            if(o.disabled&&o.blocks.isEmpty()&&!holdsNode(d,o.id))continue; // destroyed and cleared: CampaignRuntime.rebuild picks a new site inside the zone
+            if(!CampaignRuntime.idle(o)||o.strike())return false; // a laid or fighting node (or a strike node) would be left outside its zone: keep the hole
+            strand.add(o);}
         for(int i=0;i<n;i++){double p=(r.x[i]-cx)*ax+(r.z[i]-cz)*az;if(p>cut){r.x[i]-=ax*(p-cut);r.z[i]-=az*(p-cut);}}
+        for(CampaignNode o:strand)CampaignRuntime.relocate(l,d,o,"zone_detached");
         d.setDirty();return al-CampaignSite.CAPTURED_R>=floor;
     }
     public static void updateHoles(CampaignSavedData d){
@@ -180,7 +194,7 @@ public final class CampaignFront {
                 t.lastKnown=approach(s,t); // a save from before the altitude fix carries the ground-level aim point
                 // 只有实体化的运输机才算悬停（玩家看得见、打得着）；离开投放圈进度保留不清零。
                 // Counts once it holds over the centre, settled to the drop height (CampaignHeliSteer flies it there).
-                if(onStation(l,s,t)){
+                if(onStation(l,d,s,t)){
                     if(s.hover==0)all(l,"§c[战役] 敌方运输直升机正在据点 #"+s.id+" 上空投放物资托盘！"+CampaignSiege.hoverTicks(s)/20+" 秒内击落它！");
                     s.hover+=20;HOVER_AT.put(s.id,d.clock);
                     if(s.hover>=CampaignSiege.hoverTicks(s)){landPallet(l,s);fail(l,d,s,"敌方运输直升机放下了物资托盘");return false;}
@@ -294,7 +308,7 @@ public final class CampaignFront {
     private static void waveCleared(ServerLevel l,CampaignSavedData d,CampaignSite s){
         recall(l,d,s);boolean last=s.wave>=CampaignSiege.WAVES;pay(d,s,last?CampaignSiege.FINAL_POOL:CampaignSiege.WAVE_POOL);
         if(last){
-            s.state=CampaignSite.CAPTURED;s.phase=CampaignSite.WAVE;s.animateTo(detach(d,s)?0:CampaignSite.CAPTURED_R,d.clock);clearSide(l,d,s);d.setDirty();
+            s.state=CampaignSite.CAPTURED;s.phase=CampaignSite.WAVE;s.animateTo(detach(l,d,s)?0:CampaignSite.CAPTURED_R,d.clock);clearSide(l,d,s);d.setDirty();
             all(l,"§a[战役] 据点 #"+s.id+" "+CampaignSiege.WAVES+" 波全部守住，已占领！"+(s.zone+1)+" 区控制范围进一步收缩，敌方无法夺回。奖励 "+CampaignSiege.FINAL_POOL+" 券按坚守时长分配。");
             RadarAddonMod.LOGGER.info("Campaign site {} captured",s.id);return;
         }
@@ -401,7 +415,7 @@ public final class CampaignFront {
         return e!=null&&l.addFreshEntity(e)?e:null;
     }
     private static ListTag floats(float... v){ListTag t=new ListTag();for(float f:v)t.add(FloatTag.valueOf(f));return t;}
-    private static void dropGone(ServerLevel l,CampaignSite s){HOVER_AT.remove(s.id);UUID id=DROP.remove(s.id);if(id!=null){Entity e=l.getEntity(id);if(e!=null)e.discard();}}
+    private static void dropGone(ServerLevel l,CampaignSite s){HOVER_AT.remove(s.id);STATION_AT.remove(s.id);UUID id=DROP.remove(s.id);if(id!=null){Entity e=l.getEntity(id);if(e!=null)e.discard();}}
     /** 重启/崩溃留下的下落展示实体。 */
     private static void sweepDisplays(ServerLevel l,CampaignSite s){
         if(!l.hasChunkAt(BlockPos.containing(s.pos)))return;

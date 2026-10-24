@@ -424,9 +424,9 @@ public final class ContestHud {
         newLevel = Mth.clamp(newLevel, 1, 5);
         roll(now);
         if (newLevel > level) {
-            levelAt = now;
-            busyUntil = Math.max(busyUntil, now + CALLOUT_HOLD + .3);   // the THREAT LEVEL callout first
-            for (int k = 0; k < 6; k++) CHIME.add(new double[]{now + .22 * k, k % 2 == 0 ? .63 : .5, 1});   // klaxon: three low two-tone blasts
+            levelAt = Math.max(now, busyUntil);   // the THREAT LEVEL callout waits for a cut-in already playing (a failed side mission's budget)
+            busyUntil = levelAt + CALLOUT_HOLD + .3;   // the wave's own cut-in after it
+            for (int k = 0; k < 6; k++) CHIME.add(new double[]{levelAt + .22 * k, k % 2 == 0 ? .63 : .5, 1});   // klaxon: three low two-tone blasts
         }
         level = newLevel;
         waveEnd = now + remainSeconds;
@@ -573,7 +573,7 @@ public final class ContestHud {
         if (shown <= 0) return 0;
         double compact = ease(seg(now - lastChange, WAVE_COMPACT_AFTER, WAVE_COMPACT_AFTER + .6));
         float sc = (float) lerp(1, .85, compact), al = (float) (lerp(1, .7, compact) * shown * flicker(now - openAt, .1, .3));
-        double bt0 = now - levelAt, shake = level > 1 && bt0 < .45 ? (RNG.nextDouble() - .5) * 5 * (1 - bt0 / .45) : 0;   // jolts on a level up
+        double bt0 = now - levelAt, shake = level > 1 && bt0 >= 0 && bt0 < .45 ? (RNG.nextDouble() - .5) * 5 * (1 - bt0 / .45) : 0;   // jolts on a level up
         float cx = (float) (w / 2.0 + shake), y = (float) WAVE_Y;
         g.pose().pushPose();
         g.pose().translate(cx, y, 0); g.pose().scale(sc, sc, 1); g.pose().translate(-cx, -y, 0);
@@ -586,7 +586,7 @@ public final class ContestHud {
         band(c, cx - 80, cx + 80, y - 4, y + 32, .42f, false);
         for (int i = 0; i < 5; i++) {   // 局势烈度: the new star slams in red and flickers
             double sx = bx + i * gap;
-            boolean fresh = i == level - 1 && level > 1 && bt < .75;
+            boolean fresh = i == level - 1 && level > 1 && bt >= 0 && bt < .75;   // (levelAt may wait in the queue)
             if (i >= level) { double[] st = star(sx, by, R5); c.fill(st, W2, .06f); c.stroke(st, true, .45, W2, .55f); continue; }
             if (fresh) {
                 double[] st = star(sx, by, R5 * (1 + .9 * (1 - outCubic(seg(bt, 0, .15)))));
@@ -654,7 +654,7 @@ public final class ContestHud {
     private static int callout(GuiGraphics g, Font font, double now, int w, float minPx) {
         if (!active || level < 2) return 0;
         double bt = now - levelAt;
-        if (bt > CALLOUT_HOLD + .3) return 0;
+        if (bt < 0 || bt > CALLOUT_HOLD + .3) return 0;
         float al = (float) ((1 - seg(bt, CALLOUT_HOLD, CALLOUT_HOLD + .3)) * flicker(bt, .12, .4) * flicker(bt, CALLOUT_HOLD, CALLOUT_HOLD + .3));
         if (al <= .02f) return 0;
         float cx = w / 2f, y = (float) CALLOUT_Y, slam = (float) (1 + .7 * (1 - outCubic(seg(bt, 0, .12))));

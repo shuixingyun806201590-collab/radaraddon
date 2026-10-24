@@ -29,7 +29,7 @@ public final class CampaignBases {
         // only its own pad is laid, the standing components are not touched.
         else if(n.placed&&!n.placing&&!n.disabled&&d.clock>=n.seatRetryAt&&nearFlat(l,n.pos)<=Math.max(PLACE_DISTANCE,d.config.get("base_distance"))){
             Set<CampaignUnit> missing=new LinkedHashSet<>();
-            for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()&&u.alive()&&!n.blocks.containsValue(u.id))missing.add(u);
+            for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()&&u.alive()&&!n.blocks.containsValue(u.id)&&!CampaignFront.sideVehicle(u))missing.add(u); // side-mission vehicles kilometres out: laid by the branch below when a player nears them
             // Vehicles (200-800 blocks out) are laid one at a time: one on bad ground must not hold up the pads or the others.
             Set<CampaignUnit> pads=new LinkedHashSet<>();CampaignUnit vehicle=null;
             for(CampaignUnit u:missing)if(!CampaignVehicles.vehicle(u.kind))pads.add(u);else if(vehicle==null)vehicle=u;
