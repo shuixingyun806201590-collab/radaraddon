@@ -55,6 +55,7 @@ public final class BvrAirGhost {
 		if (!shouldRun(sl, pos, myId, gt)) return;
 		if (!DsAirPilotClaim.tryOnce(myId, gt)) return;
 		LAST_TICK.put(myId, gt);
+		com.yourname.radaraddon.deadlystrike.DsRtbWhy.seen(sl, myId);
 		FighterAirPilot pilot = PILOTS.computeIfAbsent(myId, k -> new FighterAirPilot());
 		WORLDS.put(myId, sl);
 		pilot.tick(sl, pos, ship, myId);
