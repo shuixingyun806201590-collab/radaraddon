@@ -532,14 +532,14 @@ public final class ContestHud {
         // screen centre: twice the size and pushed outward, so the band crops it and only part of the airframe shows); it
         // swings in near the right edge and leaves the frame still mid-roll rather than rolling level first.
         // The near side of the roll sits low, past the band's bottom edge and clear of the title.
-        double phi = 2 * Math.PI * ease(seg(t, 1.1, 3.3)), k = 1 / (1 + .5 * Math.sin(phi)), wx = cx - 760 + 330 * t + pan;
+        double phi = 2 * Math.PI * ease(seg(t, 1.1, 3.3)), wk = 1 / (1 + .5 * Math.sin(phi)), wx = cx - 760 + 330 * t + pan;
         double wy = y + 64 - climb - 9 * (1 - Math.cos(phi)) + 14 * Math.max(0, -Math.sin(phi)), lx = cx - 900 + 460 * t + pan, ly = y + 82 - climb;
-        if (k < 1.4) {   // in front of the leader when it swings in close
-            jet(c, cx + (wx - cx) * k, mid + (wy - mid) * k, 1.5 * k, t, phi);
+        if (wk < 1.4) {   // in front of the leader when it swings in close
+            jet(c, cx + (wx - cx) * wk, mid + (wy - mid) * wk, 1.5 * wk, t, phi);
             jet(c, lx, ly, 2.1, t + .3, 0);
         } else {
             jet(c, lx, ly, 2.1, t + .3, 0);
-            jet(c, cx + (wx - cx) * k, mid + (wy - mid) * k, 1.5 * k, t, phi);
+            jet(c, cx + (wx - cx) * wk, mid + (wy - mid) * wk, 1.5 * wk, t, phi);
         }
         for (int k = 0; k < 3; k++) puff(c, cx - 260 + k * 230 - 160 * t + pan * 1.6, y + bh * (.3 + .28 * k), 22, 0xE8EEF5, .18f, k + 20);   // wisps in front
         c.pop();
@@ -900,7 +900,7 @@ public final class ContestHud {
         else { s2 = "ARMED"; t2 = bt - armed; c2 = HOS; }
         if (t1 > 0) text(g, font, decode(s1, t1, .3), lx + shx, ly + shy, 6, W, al, 0, 1.2);
         if (t2 > 0) text(g, font, decode(s2, t2, .3), lx + shx, ly + shy + 8, 6, c2, al, 0, 1.2);
-        cutTitle(g, font, c, t, cx, bw, y, bh, top, h, al, open * (1 - close), "THREAT UPGRADE \u00b7 AGM ARMED", "敌方已获得批准更换高级装备");
+        cutTitle(g, font, c, t, cx, bw, y, bh, top, h, al, open * (1 - close), "ENEMY UPGRADE AUTHORIZED", "敌方已获得批准更换高级装备");
         return (int) Math.ceil(y + bh);
     }
 

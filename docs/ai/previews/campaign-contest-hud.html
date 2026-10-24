@@ -642,7 +642,7 @@ function drawArm() {
   ctx.globalAlpha = .07 * al; ctx.fillStyle = '#000'; for (let ly = top; ly < top + h; ly += 2) ctx.fillRect(cx - bw / 2, ly, bw, .7);
   K.alpha = 1;
   label.rows.forEach(([str, tt, col], j) => { if (tt > 0) text(decode(str, tt, .3), label[0] + shx, label[1] + shy + j * 8, 6, 600, col, al, 'left', true, 1.2); });   // readout rides with the shake
-  text(decode('THREAT UPGRADE · AGM ARMED', t - .25, .45), cx, y + 12, 6, 500, HOS, al, 'center', true, 1.6);
+  text(decode('ENEMY UPGRADE AUTHORIZED', t - .25, .45), cx, y + 12, 6, 500, HOS, al, 'center', true, 1.6);
   text(decode('敌方已获得批准更换高级装备', t - .35, .5), cx, y + 21, 14, 700, W, al, 'center');
   ctx.restore();
   K.alpha = al * open * (1 - close);
