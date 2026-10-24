@@ -61,3 +61,7 @@ python tools/ai/jar_ai_blueprint.py sync --game "<实例目录>" --world "<训�
   2026-10-24 起 `DsBundledAiSchematics.inject` 对内部键与文件名不一致的文件另按文件名登记一份（FOX2-2/FOX3-2 配对除外），`default:rseji-AGM` 与 `default:rsAGM` 都可用。原因：战役直升机 `HELI_BLUEPRINT=default:rseji-AGM` 找得到池行却没有蓝图，TAOV 生成到一半 "Failed to repair … Abort spawn"，把池里一格的 blank 空壳当成飞机全推力推走（日志 `excessive force … mass 100 kg`），其 AI 假玩家一路生成区块，TPS 1 后内存崩溃。战役生成前另查 `TaovAiBridge.schematicMissing`，缺蓝图走回退机型；失败生成若仍返回船号则删掉。
 - TAOV 不在本仓库编译依赖里可见源码；格式结论来自现有 10 份内置蓝图与 `DsBundledAiSchematics` 的反序列化调用（`SchematicKey/AISchematic.deserialize`）。
 - 蓝图是纯资源，不改 Registry ID / SavedData；不涉及网络协议。
+- 机体朝向约定（2026-10-24 由 noxes/il-28/rseji 归纳）：机身沿 Z、机头 +Z；ai_flight/ai_air/ai_weapon 与推进 jet 朝南（朝机头），ai_manager/ai_schematic 朝北。
+  不合约定的蓝图会侧飞（ch53 原沿 X、jet 朝北）。`python tools/ai/rotate_ai_blueprint.py IN OUT [--face 方块=朝向]` 顺时针转 90°（方块、方块实体坐标、KineticPos、
+  facing/axis、copycat 半层/台阶正负侧及多态材质随之转），四次旋转逐字节还原。转好的 ch53 另存为新键 `default:ch53-2`（`default-ch53-2.nbt`，jet 朝南，
+  ai_schematic 方块内名同改；用户 10-24：新名字免得实例文件夹里的旧 ch53 盖过 jar），原 `default-ch53.nbt` 保持不变；战役运输机用 ch53-2，缺时退回 ch53。

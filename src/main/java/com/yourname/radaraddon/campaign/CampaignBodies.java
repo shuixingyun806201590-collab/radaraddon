@@ -330,6 +330,7 @@ public final class CampaignBodies {
         if(template==null&&u.kind==CampaignKind.FIGHTER){String other=u.blueprint.endsWith("FOX3")?"default:noxes-FOX2":"default:noxes-FOX3";template=spawnable(other);if(template!=null)u.blueprint=other;}
         // Missing variant (an older bundle without the torpedo/mine/AGM il-28 or the AGM helicopter): fall back to the base airframe.
         if(template==null&&u.kind==CampaignKind.BOMBER&&!u.blueprint.equals(CampaignRuntime.BOMBER_RAID)){template=spawnable(CampaignRuntime.BOMBER_RAID);if(template!=null)u.blueprint=CampaignRuntime.BOMBER_RAID;}
+        if(template==null&&u.blueprint.equals(CampaignSiege.TRANSPORT)){template=spawnable(CampaignSiege.TRANSPORT_OLD);if(template!=null)u.blueprint=CampaignSiege.TRANSPORT_OLD;} // an older jar without ch53-2
         if(template==null&&u.kind==CampaignKind.HELI){template=spawnable(CampaignRuntime.HELI_FALLBACK);if(template!=null)u.blueprint=CampaignRuntime.HELI_FALLBACK;}
         if(template==null){u.diagnostic="missing_blueprint:"+u.blueprint;if(u.spawnFails==0)com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("Campaign unit {}: TAOV blueprint {} not found",u.id,u.blueprint);return false;}
         // TAOV spawns from its AI pool; an empty pool made spawns fail silently. Take a slot first (= /cai join taov blank, only when none is free).

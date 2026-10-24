@@ -30,6 +30,7 @@ public final class DsBundledAiSchematics {
 	/** 旧版硬编码清单，仅在 index.txt 缺失时使用。 */
 	public static final String[] FILES = {
 			"default-ch53.nbt",
+			"default-ch53-2.nbt",
 			"default-il-28AGM.nbt",
 			"default-il-28ARM.nbt",
 			"default-il-28bomb.nbt",

@@ -17,7 +17,7 @@ public final class CampaignSiege {
     /** 机种从第几波开放（定稿表）。 */
     static final int[] FROM_WAVE={1,2,1,3,2,3,4,5};
     static boolean bomber(int type){return type>=4;}
-    static final String TRANSPORT="default:ch53";
+    static final String TRANSPORT="default:ch53-2",TRANSPORT_OLD="default:ch53"; // ch53-2: the ch53 turned to the common layout (nose +Z, jets forward; 10-24 it flew sideways)
     /** The transport's campaign hit points as a multiple of a helicopter's. */
     static final int TRANSPORT_HP=2;
     static final int AIR_SLOTS=2,BOMBER_SLOTS=1,CD_STEP=15;
