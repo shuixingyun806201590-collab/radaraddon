@@ -222,9 +222,9 @@ check("CampaignFront.sideVehicle(u)" in rt and "CampaignFront.sideVehicle(u)" in
 # 6. blueprint, UI, channel
 res = ROOT / "src/main/resources/data/radaraddon"
 check("default-ch53.nbt" in (res / "ai_schematics/index.txt").read_text(encoding="utf-8") and (res / "ai_schematics/default-ch53.nbt").is_file()
-check("default-ch53-2.nbt" in (res / "ai_schematics/index.txt").read_text(encoding="utf-8") and '"name": "ch53-2"' in (res / "ai_vehicles/bundled.json").read_text(encoding="utf-8")
-      and "if(template==null&&u.blueprint.equals(CampaignSiege.TRANSPORT)){template=spawnable(CampaignSiege.TRANSPORT_OLD);" in bodies_src, "the transport flies the turned ch53-2 from the jar (an older jar: the old ch53)")
       and '"name":"ch53"' in (res / "ai_vehicles/bundled.json").read_text(encoding="utf-8"), "ch53 bundled")
+check("default-ch53-2.nbt" in (res / "ai_schematics/index.txt").read_text(encoding="utf-8") and '"name":"ch53-2"' in (res / "ai_vehicles/bundled.json").read_text(encoding="utf-8")
+      and "if(template==null&&u.blueprint.equals(CampaignSiege.TRANSPORT)){template=spawnable(CampaignSiege.TRANSPORT_OLD);" in bodies_src, "the transport flies the turned ch53-2 from the jar (an older jar: the old ch53)")
 cli = rd("client/CampaignClient.java")
 check("siteRadius(s,now)" in cli and "r.exclusions.add" in cli and '"排队 #"' in cli and 'getList("side",10)' in cli, "map: hole animation, queued sites, side zones")
 check('"campaign_front"' in rd("client/CampaignThreatHudEvents.java"), "front HUD overlay registered")
