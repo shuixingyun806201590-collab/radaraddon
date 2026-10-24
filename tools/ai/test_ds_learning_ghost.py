@@ -17,9 +17,11 @@ public class DsAirPilotClaim {public static boolean tryOnce(long id,long tick){r
 'com/yourname/radaraddon/deadlystrike/DsNoxesSpar.java': '''package com.yourname.radaraddon.deadlystrike;
 public class DsNoxesSpar {public static boolean ace(String s){return false;}public static String label(net.minecraft.server.level.ServerLevel l,long id){return "";}}''',
 'com/yourname/radaraddon/campaign/AcePilot.java': '''package com.yourname.radaraddon.campaign;
-public class AcePilot {public static final String BLUEPRINT_NAME="FV-80";public static void note(Object l,long id,String n){}}''',
+public class AcePilot {public static final String BLUEPRINT_NAME="FV-80";public static void note(Object l,long id,String n){}public static void drop(Object l,long id,Object s,String n){}}''',
 'com/yourname/radaraddon/ai/AiContraptions.java': '''package com.yourname.radaraddon.ai;
-public class AiContraptions {public static void ensure(Object l,long id,String n){}}''',
+public class AiContraptions {public static void ensure(Object l,long id,String n){}public static void strip(Object l,long id,String n){}}''',
+'com/yourname/radaraddon/ai/AiInfoName.java': '''package com.yourname.radaraddon.ai;
+public class AiInfoName {public static String of(Object ship){return "";}}''',
 'com/yourname/radaraddon/deadlystrike/DsRtbWhy.java': '''package com.yourname.radaraddon.deadlystrike;
 public class DsRtbWhy {public static void seen(net.minecraft.server.level.ServerLevel l,long id){}}''',
 'com/yourname/radaraddon/ai/BvrAirFitScan.java': '''package com.yourname.radaraddon.ai;

@@ -41,6 +41,10 @@ public final class DsRtbRefresh {
 		if (level == null || shipId <= 0L || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
 			return false;
 		}
+		// Never retire a hull parked in TAOV's pool: deleting it empties the pool /cai spawn draws from (user 10-25).
+		if (com.yourname.radaraddon.arena.TaovAiBridge.pooled(shipId)) {
+			return false;
+		}
         // V2 uses the returned ship from its own copy. The command path cannot name that ship.
         if (com.yourname.radaraddon.deadlystrike.v2.DsV2Bindings.engaged(shipId)) {
             return DsRtbExchange.start(level, shipId, worldPos, ship);

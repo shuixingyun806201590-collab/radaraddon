@@ -66,3 +66,7 @@
   - 证据：全程无 `Ace ship`/`Ace flight trace`/`AI contraptions` → AcePilot 未运行，ndjson 未创建。06:00:21–26、06:00:41–46 TAOV "AI Air Force Inducer applying excessive force" 1e9–1e10 N（质量 53044 kg，即抽搐）；`DsRtbRefresh.retireOld` 依次删除 313、314、338、339、340（每次 10–20 s），337 被 VSMasslessShipProcessor 删除。
   - 代码：返航由 DS 程序 RTB 意图触发；默认空战程序首个判断 IF_AMMO（`roundsLeft>0`，来自已装填挂架槽位扫描），否则 RTB → `DsRtbRefresh` 删旧船、`cai spawn` 原地重生 → 新船再判 → 循环。战斗机代码不读战役控制区，"控制区内正常"的真实条件未知（未定，不写成定论）。
   - 诊断（仅日志）：`deadlystrike/DsRtbWhy` 每船每 600 tick 一行 "RTB why"：模式、rounds、挂架槽位数/已装填数/槽内弹数、自首次飞行起的 tick、坐标、所在控制区；`AcePilot.note` 首次识别记 "Ace hull N recognised"。
+- 2026-10-25 用户 `478245d5-latest.log`（构建 86b18470）："有 ace 文件了，noxes 没法生成"。
+  - 证据：`Ace hull 315/344/156 recognised (FV-80)` 且 344、345 正发射 farmissile（noxes）→ 被当王牌飞并装上 FV-80 翼面。`RTB why: ship 313 (ai_313) … rounds 0, rack slots 0, age -1 … zone none`、314 同；313/314 每局同 id、在出生点旁、非 ghost 驾驶（大脑方块），推断为 TAOV 池船体（未直接证实，新日志 "pooled" 标记可证）。
+  - 根因：TAOV 池化复用船体 id，按 id 持久的 `DsPolicyStore` 名字（及 `DsNoxesSpar.label`）跟不上船体当前蓝图。
+  - 修复（编译/运行待验）：新 `ai/AiInfoName` 读船上实时 AI_INFO 名；BvrAirGhost 以它识别 FV-80，非 FV-80 时 `AcePilot.drop` 释放、`AiContraptions.strip` 每 200 tick 摘掉本类放上去的 flap 实体；`DsNoxesSpar.readLabel` 对非战役 TAOV 船优先实时名。`TaovAiBridge.pooled` （1 s 刷新 listAvailableAI）：池中船体 FighterAirPilot 不运行、`DsRtbRefresh.begin` 拒绝。"RTB why" 增加 TAOV 蓝图名与 pooled 标记。test_campaign_ace 24 通过；acm a1a2/a3a4/integration/train/bench、rwr_sense 与基线一致（r2_decoys、rwr 调和需 Windows JDK）。
