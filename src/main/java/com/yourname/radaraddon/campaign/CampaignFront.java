@@ -520,6 +520,23 @@ public final class CampaignFront {
             if(s.fast)b.append(" §d[快速测试]");}
         return b.toString();
     }
+    /** /campaign capture: the status line, then every unit a contested site sent and where it is stuck (10-24: "the transport and the rest never came"). */
+    public static String status(ServerLevel l,CampaignSavedData d){
+        StringBuilder b=new StringBuilder(status(d));
+        for(CampaignSite s:d.sites){if(s.state!=CampaignSite.CONTESTED)continue;
+            b.append("\n§7  #").append(s.id).append(" 节点内玩家 ").append(holders(l,d,s).size()).append(" · 实体生成 ").append(d.spawnWhy.isEmpty()?"可刷":d.spawnWhy);
+            for(SiegeSlot slot:s.slots)unitLine(l,s,b,CampaignSiege.NAME[slot.type],d.units.get(slot.unit));
+            if(s.transport!=null)unitLine(l,s,b,"运输直升机",d.units.get(s.transport));
+            if(s.formation!=0)for(CampaignUnit u:d.units.values())if(u.alive()&&u.group==s.formation)unitLine(l,s,b,"编队"+u.kind,u);}
+        return b.toString();
+    }
+    private static void unitLine(ServerLevel l,CampaignSite s,StringBuilder b,String name,CampaignUnit u){
+        b.append("\n§7  · ").append(name).append(' ');
+        if(u==null||!u.alive()){b.append("已毁");return;}
+        b.append(u.representation).append(' ').append(u.task).append(" 距据点 ").append((int)flat(u.pos,s.pos)).append(" 距玩家 ").append((int)Math.min(99999,CampaignRuntime.near(l,u.pos)));
+        if(!u.diagnostic.isEmpty())b.append(" §6").append(u.diagnostic);
+        if(u.spawnFails>0)b.append(" §c生成失败×").append(u.spawnFails);
+    }
     static String typeName(String t){return switch(t){case "PAC"->"防空";case "RADAR"->"雷达站";case "COASTAL"->"岸舰导弹";case "DEPOT"->"工兵补给点";default->"";};}
     static String duration(long ticks){long s=Math.max(0,ticks/20);return s>=3600?String.format(Locale.ROOT,"%d:%02d:%02d",s/3600,s/60%60,s%60):String.format(Locale.ROOT,"%d:%02d",s/60,s%60);}
     static double flat(Vec3 a,Vec3 b){return Math.hypot(a.x-b.x,a.z-b.z);}
