@@ -97,12 +97,14 @@ public final class CampaignBodies {
         CampaignUnit u=CampaignRuntime.unit(l,id);if(u==null)return false;
         if(CampaignWreck.falling(u))return true; // shot down: CampaignWreck flies the spiral; steering it here too fought it every tick
         var d=CampaignSavedData.get(l);if(!d.paused&&u.alive()&&u.task.equals("ENGAGE")&&attacker(u.kind)&&attacking(l,u)&&d.clock-u.trackSeen<=80)return false; // bombers attacking a ship fly TAOV's own attack run
-        // A transport over the stronghold hovers (zero forward speed) while it lowers the pallet; it slows down on the way in.
-        if(u.task.equals("SUPPLY")&&CampaignFront.flat(u.pos,u.lastKnown)<40){com.yourname.radaraddon.compat.taov.TaovAirFlightBridge.tickHoverYaw(l,ship,0);return true;}
-        if(u.kind!=CampaignKind.SHIP){double[] st;
-            if(u.task.equals("SUPPLY")){Vec3 to=liveGoal(d,u).subtract(u.pos);double hd=Math.hypot(to.x,to.z);Vec3 flat=hd<1?Vec3.ZERO:new Vec3(to.x/hd,0,to.z/hd);
-                Vec3 v=new Vec3(flat.x,CampaignSteer.climb(to.y),flat.z).normalize();st=new double[]{v.x,v.y,v.z,u.kind.speed*Math.max(.15,Math.min(1,hd/300))};}
-            else st=CampaignSteer.steer(d,u,liveGoal(d,u)); // level orbits / bombing passes / formation slots instead of diving at a point (10-23)
+        // Helicopters fly as helicopters (CampaignHeliSteer: nose round first, then forward). The transport comes in at cruise height, slows over
+        // the stronghold, holds over its centre and settles to the drop height while the pallet goes down (user 10-24).
+        if(u.kind==CampaignKind.HELI){
+            if(u.task.equals("SUPPLY")&&CampaignFront.flat(u.pos,u.lastKnown)<CampaignFront.STATION_IN)CampaignHeliSteer.fly(l,ship,u,new Vec3(u.lastKnown.x,CampaignFront.dropHeight(l,u.lastKnown),u.lastKnown.z),true);
+            else CampaignHeliSteer.fly(l,ship,u,liveGoal(d,u),false);
+            return true;
+        }
+        if(u.kind!=CampaignKind.SHIP){double[] st=CampaignSteer.steer(d,u,liveGoal(d,u)); // level orbits / bombing passes / formation slots instead of diving at a point (10-23)
             com.yourname.radaraddon.compat.taov.TaovAirFlightBridge.tickTakeover(l,ship,st[0],st[1],st[2],st[3]);}
         return true;
     }

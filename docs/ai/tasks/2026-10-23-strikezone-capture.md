@@ -159,3 +159,4 @@ ch53 蓝图：`.minecraft/versions/大冒险海权论V2.3 海猴V1.0/ai_schemati
   ⑧ 支线车跟宿主节点共享 10 分钟无敌、并让宿主部件全毁时不判毁 → 两处都排除支线车。
   ⑨ 被击落正在坠落的飞机仍被 `holdsPilot` 按任务航线接管，和 `CampaignWreck` 的打旋下坠抢飞控 → 坠落中直接交给 `CampaignWreck`。
   未改：失守提示"5 分钟后修复，控制区恢复"与代码一致（REPAIR 期间洞保留，修复完才收回），不算 bug。验证：严格 javac 无本模组错误，`test_campaign_*.py` 全过（capture 67 项）；未构建 jar、未进游戏，运行待验。
+- 2026-10-24 实机反馈（用户截图）：① 开启争夺/前线部队等切入没播——`ContestHud` 从未接服务端，已在 `CampaignFrontHud.onSnapshot` 按快照变化驱动（开启横幅+前线、升波烈度+第 2/3/5 波切入、支线开始/完成/失败、编队投弹=临空、失守、占领+分券），切入排队不叠。② ch53 侧着飞、低速大倾斜、投放后竖着滚一圈：战役按固定翼 `CampaignSteer`/直推方向飞它，且不给 `HeliAirHover` 脉冲（TAOV 按前向速度把偏航打成 0，机头转不过来只能斜着平移）→ 新增 `CampaignHeliSteer`，所有战役接管的直升机按 `FighterAirPilot.heliOrbit` 规矩飞：每 tick 脉冲、机头没对准先原地转、限速 28、小升降量；运输机进 80 格后飞到据点中心正上方、下降到离地 35 格（`CampaignFront.dropHeight`），在中心 15 格内且到高度才计悬停。③ 托盘下降卡顿：进度用 `hover + clock%20`，每秒结算点不在 clock%20==0 时会往回跳 → 从上次计秒时刻逐 tick 续推（`HOVER_AT`）。编译与测试通过，运行待验；ch53 的机头是否为船局部 +Z 未核实（若仍侧飞，请截 `/campaign debug` 与 F3 朝向）。

@@ -40,6 +40,13 @@ public final class CampaignFront {
     static final String PALLET_TAG="radaraddon_siege_pallet";
     /** 托盘下落的展示实体（不存档；重启后按标签清掉孤儿）。 */
     private static final Map<Integer,UUID> DROP=new HashMap<>();
+    /** When each site's hover last counted a second (the pallet's descent runs on from there tick by tick; not saved). */
+    private static final Map<Integer,Long> HOVER_AT=new HashMap<>();
+    /** The transport switches to holding over the centre inside STATION_IN (m); the drop counts within DROP_R of it, settled to the drop height. */
+    static final double STATION_IN=80,DROP_R=15,DROP_AGL=35;
+    /** The height the transport settles to over the site's centre to lower the pallet: DROP_AGL over the ground there (user 10-24: "悬停在投放目标中心上，然后降落一点，然后投放"). */
+    static double dropHeight(ServerLevel l,Vec3 c){BlockPos col=BlockPos.containing(c.x,0,c.z);return (l.hasChunkAt(col)?l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,col.getX(),col.getZ()):c.y)+DROP_AGL;}
+    private static boolean onStation(ServerLevel l,CampaignSite s,CampaignUnit t){return t.live()&&flat(t.pos,s.pos)<=DROP_R&&t.pos.y<=dropHeight(l,s.pos)+8;}
 
     public static CampaignSite siteOfNode(CampaignSavedData d,int node){for(CampaignSite s:d.sites)if(s.node==node&&s.active())return s;return null;}
     /** 排队、争夺、占领期间原节点不在别处重建。 */
@@ -116,7 +123,9 @@ public final class CampaignFront {
         for(CampaignSite s:d.sites){
             if(s.state!=CampaignSite.CONTESTED||s.transport==null||s.hover<=0)continue;
             CampaignUnit t=d.units.get(s.transport);if(t==null||!t.alive()||!t.live()||flat(t.pos,s.pos)>CampaignSiege.HOVER_RANGE)continue;
-            drop(l,s,t,Math.min(1,(s.hover+Math.floorMod(d.clock,20))/(double)CampaignSiege.hoverTicks(s)));
+            // Runs on from the last counted second: (hover + clock%20) jumped back every second whenever the per-second tick did not fall on clock%20==0.
+            Long at=HOVER_AT.get(s.id);double done=at==null?s.hover:s.hover-20+Math.min(20,d.clock-at);
+            drop(l,s,t,Math.max(0,Math.min(1,done/(double)CampaignSiege.hoverTicks(s))));
         }
     }
 
@@ -156,9 +165,10 @@ public final class CampaignFront {
             }else{
                 t.lastKnown=approach(s,t); // a save from before the altitude fix carries the ground-level aim point
                 // 只有实体化的运输机才算悬停（玩家看得见、打得着）；离开投放圈进度保留不清零。
-                if(t.live()&&flat(t.pos,s.pos)<=CampaignSiege.HOVER_RANGE){
+                // Counts once it holds over the centre, settled to the drop height (CampaignHeliSteer flies it there).
+                if(onStation(l,s,t)){
                     if(s.hover==0)all(l,"§c[战役] 敌方运输直升机正在据点 #"+s.id+" 上空投放物资托盘！"+CampaignSiege.hoverTicks(s)/20+" 秒内击落它！");
-                    s.hover+=20;
+                    s.hover+=20;HOVER_AT.put(s.id,d.clock);
                     if(s.hover>=CampaignSiege.hoverTicks(s)){landPallet(l,s);fail(l,d,s,"敌方运输直升机放下了物资托盘");return false;}
                 }
                 return true;
@@ -377,7 +387,7 @@ public final class CampaignFront {
         return e!=null&&l.addFreshEntity(e)?e:null;
     }
     private static ListTag floats(float... v){ListTag t=new ListTag();for(float f:v)t.add(FloatTag.valueOf(f));return t;}
-    private static void dropGone(ServerLevel l,CampaignSite s){UUID id=DROP.remove(s.id);if(id!=null){Entity e=l.getEntity(id);if(e!=null)e.discard();}}
+    private static void dropGone(ServerLevel l,CampaignSite s){HOVER_AT.remove(s.id);UUID id=DROP.remove(s.id);if(id!=null){Entity e=l.getEntity(id);if(e!=null)e.discard();}}
     /** 重启/崩溃留下的下落展示实体。 */
     private static void sweepDisplays(ServerLevel l,CampaignSite s){
         if(!l.hasChunkAt(BlockPos.containing(s.pos)))return;
