@@ -10,70 +10,133 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * 据点 HUD（用户 10-20）：控制区收缩/占领/夺回的提示条，以及靠近据点时的坚守面板
- * （进度、是否在据点内、下一波轰炸机 / 来袭、敌方工兵补给点与工兵着陆进度）。数据来自战役快照的 "sites"。
+ * 据点波次防守 HUD（用户 10-23，任务卡 H1–H11）。数据来自战役快照的 "sites"（CampaignSiegeView）；只在争夺中据点 8 km 内显示。
+ * 上方：横幅（H1/H5/H7/H9/H10）与波次条（H2）；右上：栏位面板（H3）；右侧：支线任务卡（H8）；屏幕边缘：来袭箭头（H4）；
+ * 中央：运输机悬停投放环（H6）、无人警告（H7）、结果大字（H11）。
  */
 public final class CampaignFrontHud {
     private CampaignFrontHud(){}
-    private static String toast="";private static int toastColor=0xffffffff;private static long toastUntil,bombFlashUntil;
+    static final String[] NAMES={"FOX2","FOX3","机炮直升机","AGM直升机","炸弹轰炸机","AGM轰炸机","反辐射轰炸机","精确制导轰炸机","运输直升机","轰炸机编队","护航战斗机"};
+    static final String[] SHORT={"F2","F3","直","直A","炸","炸A","反辐","精导"};
+    private static String toast="";private static int toastColor=0xffffffff;private static long toastUntil;
+    private static String big="",bigSub="";private static int bigColor;private static long bigUntil;
+    private static long waveFlashUntil,extendFlashUntil,blockedUntil;
 
-    /** 新快照到达：和上一份比较，状态变化出提示条，进度被扣出红闪。 */
+    /** 新快照到达：和上一份比较出横幅、闪烁与结果画面。 */
     public static void onSnapshot(CompoundTag old,CompoundTag next){
         var mc=Minecraft.getInstance();if(mc.level==null)return;long t=mc.level.getGameTime();
-        Map<Integer,CompoundTag> before=new HashMap<>();for(Tag a:old.getList("sites",10)){CompoundTag s=(CompoundTag)a;before.put(s.getInt("id"),s);}
         if(!old.contains("sites"))return; // first snapshot after login: no "news"
+        Map<Integer,CompoundTag> before=new HashMap<>();for(Tag a:old.getList("sites",10)){CompoundTag s=(CompoundTag)a;before.put(s.getInt("id"),s);}
         for(Tag a:next.getList("sites",10)){
-            CompoundTag s=(CompoundTag)a;CompoundTag was=before.get(s.getInt("id"));int st=s.getInt("state");
-            if(was==null&&st==0)show("控制区收缩 · "+(s.getInt("zone")+1)+" 区出现据点 #"+s.getInt("id"),0xffffc94a,t);
-            else if(was!=null&&was.getInt("state")!=st){
-                if(st==1)show("据点 #"+s.getInt("id")+" 已占领 · 控制区进一步收缩",0xff58b7ff,t);
-                else if(st==2&&was.getInt("state")==1)show("据点 #"+s.getInt("id")+" 被敌方工兵夺回 · 控制区恢复",0xffff6a5a,t);
-                else if(st==2)show("据点 #"+s.getInt("id")+" 无人坚守 · 控制区恢复",0xffb0b6bd,t);
-            }
-            else if(was!=null&&st==0&&s.getLong("hold")<was.getLong("hold"))bombFlashUntil=t+30;
-            if(was!=null&&st==1&&!was.getBoolean("depot")&&s.getBoolean("depot"))show("敌方建立了工兵补给点 · 准备夺回据点 #"+s.getInt("id"),0xffff6a5a,t);
+            CompoundTag s=(CompoundTag)a,was=before.get(s.getInt("id"));int st=s.getInt("state"),ph=s.getInt("phase");String tag="据点 #"+s.getInt("id");
+            if(st==0&&(was==null||was.getInt("state")!=0)){show(tag+" 争夺开始 · 第 1 波",0xffffc94a,t,60);waveFlashUntil=t+60;continue;}
+            if(was==null)continue;int wst=was.getInt("state"),wph=was.getInt("phase");
+            if(st==1&&wst==0){big("据点占领",tag+" · "+Math.max(1,s.getInt("waves"))+" 波全部守住"+pay(s),0xff58b7ff,t);continue;}
+            if(st!=0||wst!=0)continue;
+            if(ph==2&&wph!=2){big("据点失守",tag+" · 敌方节点武器修复后无敌 10:00",0xffff5a4a,t);continue;}
+            if(s.getInt("wave")>was.getInt("wave")){show(tag+" 第 "+s.getInt("wave")+" 波开始 · 回到节点",0xffff8a5a,t,80);waveFlashUntil=t+60;}
+            if(ph==1&&wph==0)show("第 "+was.getInt("wave")+" 波守住"+pay(s)+(s.getList("side",10).isEmpty()?"":" · 支线开始"),0xff7ee07e,t,100);
+            if(ph==1&&!was.getList("side",10).isEmpty()&&s.getList("side",10).isEmpty())show("支线完成 · 轰炸战区全部摧毁",0xff7ee07e,t,80);
+            if(s.getInt("failures")>was.getInt("failures"))show("支线失败 · "+s.getString("penalty"),0xffff5a4a,t,100);
+            if(s.getLong("waveLeft")>was.getLong("waveLeft")+40&&was.getLong("waveLeft")>=0){show("编队投弹成功 · 本波 +"+time(s.getLong("extend")),0xffff5a4a,t,50);extendFlashUntil=t+40;}
+            if(was.getBoolean("transport")&&!s.getBoolean("transport")&&ph!=2){if(was.getLong("hover")>0)blockedUntil=t+40;show("运输直升机被击落 · 投放阻止",0xff7ee07e,t,60);}
         }
     }
-    private static void show(String text,int color,long t){toast=text;toastColor=color;toastUntil=t+120;}
+    private static String pay(CompoundTag s){return s.contains("pay")?" · 你分得 "+s.getInt("pay")+" 券":"";}
+    private static void show(String text,int color,long t,int ticks){toast=text;toastColor=color;toastUntil=t+ticks;}
+    private static void big(String text,String sub,int color,long t){big=text;bigSub=sub;bigColor=color;bigUntil=t+100;}
 
-    /** Lowest GUI y drawn this frame (0 = nothing): the kill notice stacks below the stronghold panel. */
+    /** Lowest GUI y drawn this frame (0 = nothing): the kill notice stacks below. */
     static int bottom;
     public static void render(GuiGraphics g,int w,int h){
         bottom=0;
         var mc=Minecraft.getInstance();if(mc.level==null||mc.player==null||mc.options.hideGui)return;
         if(!CampaignClient.state.getString("dimension").equals(mc.level.dimension().location().toString()))return;
-        long t=mc.level.getGameTime();Font font=mc.font;int y=34;
-        if(t<toastUntil&&!toast.isEmpty()){int tw=font.width(toast)+16;g.fill(w/2-tw/2,y,w/2+tw/2,y+14,0xcc0b1218);g.fill(w/2-tw/2,y+13,w/2+tw/2,y+14,toastColor);g.drawCenteredString(font,toast,w/2,y+3,toastColor);y+=20;bottom=y;}
-        CompoundTag site=nearest(mc.player.getX(),mc.player.getZ());if(site==null)return;
-        double range=CampaignClient.state.getDouble("captureRadius"),dist=Math.hypot(mc.player.getX()-site.getDouble("x"),mc.player.getZ()-site.getDouble("z"));
-        long elapsed=Math.max(0,t-CampaignClient.received);int st=site.getInt("state");boolean inside=dist<=range;
-        int pw=232,x=w/2-pw/2,lines=st==0?3:2+(site.getBoolean("engineer")?1:0);
-        boolean flash=t<bombFlashUntil&&(t/4)%2==0;
-        g.fill(x,y,x+pw,y+15+lines*11+(st==0?8:0),flash?0xcc4a0d0d:0xb80b1218);bottom=y+15+lines*11+(st==0?8:0);
-        int head=st==0?0xffffc94a:0xff58b7ff;
-        g.drawString(font,"据点 #"+site.getInt("id")+" · "+(st==0?"争夺中":"已占领")+(site.getBoolean("fast")?" [测试]":""),x+6,y+4,head,false);
-        String where=inside?"§a在据点内":"§7距据点 "+(int)Math.max(0,dist-range)+" 格";g.drawString(font,where,x+pw-6-font.width(where),y+4,0xffffffff,false);
-        int ly=y+16;
-        if(st==0){
-            long hold=site.getLong("hold")+(inside?elapsed:0),need=Math.max(1,site.getLong("need"));double f=Math.min(1,hold/(double)need);
-            g.fill(x+6,ly,x+pw-6,ly+6,0xff1d2a33);g.fill(x+6,ly,x+6+(int)((pw-12)*f),ly+6,flash?0xffff5a4a:0xffffc94a);ly+=9;
-            g.drawString(font,"坚守 "+time(hold)+" / "+time(need)+(inside?"":"  §7（无人坚守，进度暂停）"),x+6,ly,0xffe1e8e9,false);ly+=11;
-            String wave=site.getBoolean("waveUp")?"§c敌方轰炸机编队来袭！升空拦截":"§7下一波轰炸机 "+time(Math.max(0,site.getLong("wave")-elapsed));
-            g.drawString(font,wave,x+6,ly,0xffffffff,false);
-        }else{
-            long due=site.getLong("depotDue");
-            String depot=site.getBoolean("depot")?"§c敌方工兵补给点已建立（摧毁它可阻止夺回）":due>=0?"§e敌方工兵补给点 "+time(Math.max(0,due-elapsed))+" 后建立":"§7本区没有敌方工兵补给点";
-            g.drawString(font,depot,x+6,ly,0xffffffff,false);ly+=11;
-            if(site.getBoolean("engineer")){long landing=site.getLong("landing"),landNeed=Math.max(1,site.getLong("landNeed"));
-                g.drawString(font,landing>0?"§c敌方工兵正在着陆 "+time(landing)+" / "+time(landNeed)+" — 回到据点阻止":"§c敌方工兵直升机来袭 — 击落它或守在据点内",x+6,ly,0xffffffff,false);ly+=11;}
-            g.drawString(font,"§7有人在据点内时工兵无法着陆夺回",x+6,ly,0xffffffff,false);
+        long t=mc.level.getGameTime();Font font=mc.font;int y=6;
+        if(ContestHud.active())return; // the contest HUD (H2 wave bar and cut-ins) replaces this panel while it runs
+        CompoundTag site=current(mc.player.getX(),mc.player.getZ());
+        long elapsed=Math.max(0,t-CampaignClient.received);
+        if(site!=null){y=waveBar(g,font,site,w,y,t,elapsed);slotPanel(g,font,site,w,t,elapsed);sideCard(g,font,site,w,h,mc.player.getX(),mc.player.getZ(),elapsed);
+            arrows(g,font,site,w,h,mc.player.getX(),mc.player.getZ(),mc.player.getYRot());centre(g,font,site,w,h,t,elapsed,mc.player.getX(),mc.player.getZ());}
+        if(t<toastUntil&&!toast.isEmpty()){int tw=font.width(toast)+16;g.fill(w/2-tw/2,y,w/2+tw/2,y+14,0xcc0b1218);g.fill(w/2-tw/2,y+13,w/2+tw/2,y+14,toastColor);g.drawCenteredString(font,toast,w/2,y+3,toastColor);y+=18;}
+        bottom=y;
+        if(t<bigUntil){float a=Math.min(1,(bigUntil-t)/20f);int alpha=((int)(a*255)<<24);
+            g.pose().pushPose();g.pose().translate(w/2f,h*.32f,0);g.pose().scale(3,3,1);g.drawCenteredString(font,big,0,0,(bigColor&0xffffff)|alpha);g.pose().popPose();
+            g.drawCenteredString(font,bigSub,w/2,(int)(h*.32f)+30,0xffffff|alpha);}
+    }
+
+    /** H2：5 格等级 + 本波剩余（或支线/修复），升波闪烁、延长时数字跳动。半透明，压在屏幕顶边不挡准星。 */
+    private static int waveBar(GuiGraphics g,Font font,CompoundTag s,int w,int y,long t,long elapsed){
+        int waves=Math.max(1,s.getInt("waves")),wave=s.getInt("wave"),ph=s.getInt("phase"),cell=14,gap=3,bw=waves*cell+(waves-1)*gap,x0=w/2-bw/2;
+        boolean flash=t<waveFlashUntil&&(t/5)%2==0;
+        for(int i=0;i<waves;i++){int x=x0+i*(cell+gap),col=i<wave-1?0xff7ee07e:i==wave-1?(flash?0xffffffff:0xffff8a5a):0x553a4650;g.fill(x,y,x+cell,y+5,col);}
+        String text;
+        if(ph==2){text="§c据点失守 · 节点 "+time(Math.max(0,s.getLong("repairLeft")-elapsed))+" 后修复";}
+        else if(ph==1){text="§e第 "+wave+" 波已守住 · 支线 "+time(Math.max(0,s.getLong("sideLeft")-elapsed));}
+        else{long left=s.getLong("waveLeft");text="§f第 "+wave+"/"+waves+" 波 · "+(left<0?"§c结尾运输机已出动":"结尾运输机 "+time(Math.max(0,left-elapsed)));}
+        int ty=y+8;boolean bump=t<extendFlashUntil;
+        g.pose().pushPose();float k=bump?1.15f:1f;g.pose().translate(w/2f,ty,0);g.pose().scale(k,k,1);
+        int tw=font.width(text);g.fill(-tw/2-4,-2,tw/2+4,10,0x880b1218);g.drawString(font,text,-tw/2,0,0xffffffff,false);g.pose().popPose();
+        return ty+16;
+    }
+    /** H3：空中/轰炸机栏位（在场机种或冷却），支线失败加出来的栏位标红边。 */
+    private static void slotPanel(GuiGraphics g,Font font,CompoundTag s,int w,long t,long elapsed){
+        if(s.getInt("phase")!=0)return;
+        int air=s.getInt("airCap"),bomb=s.getInt("bomberCap"),fails=s.getInt("failures"),x=w-118,y=6;
+        g.fill(x-4,y-3,w-4,y+30,0x880b1218);
+        row(g,font,s,false,air,fails>0?air-2:0,x,y,elapsed);row(g,font,s,true,bomb,fails>0?bomb-1:0,x,y+15,elapsed);
+    }
+    private static void row(GuiGraphics g,Font font,CompoundTag s,boolean bomber,int cap,int extra,int x,int y,long elapsed){
+        g.drawString(font,bomber?"轰炸":"空中",x,y+3,0xffb0b6bd,false);int cx=x+26;
+        java.util.List<String> flying=new java.util.ArrayList<>();for(Tag a:s.getList("slots",10)){CompoundTag r=(CompoundTag)a;if(r.getBoolean("b")==bomber)flying.add(SHORT[Math.max(0,Math.min(7,r.getInt("k")))]);}
+        long next=-1;for(Tag a:s.getList("cds",10)){CompoundTag r=(CompoundTag)a;if(r.getBoolean("b")!=bomber)continue;long left=Math.max(0,r.getLong("left")-elapsed);if(next<0||left<next)next=left;}
+        for(int i=0;i<Math.min(cap,6);i++){int bx=cx+i*15;boolean red=i>=cap-extra;
+            g.fill(bx,y,bx+13,y+12,red?0xffaa3a2a:0xff3a4650);g.fill(bx+1,y+1,bx+12,y+11,0xff141c22);
+            if(i<flying.size())g.drawCenteredString(font,flying.get(i),bx+7,y+2,0xffff7864);
+            else if(next>0){double f=1-Math.min(1,next/(20*360.0));g.fill(bx+1,y+11-(int)(10*f),bx+12,y+11,0x6658b7ff);}}
+        if(next>0&&flying.size()<cap)g.drawString(font,time(next),cx+Math.min(cap,6)*15+2,y+3,0xff8a9aa5,false);
+    }
+    /** H8：支线任务卡（倒计时 + 每个战区：道尔标注、距离、已摧毁打勾）。 */
+    private static void sideCard(GuiGraphics g,Font font,CompoundTag s,int w,int h,double px,double pz,long elapsed){
+        if(s.getInt("phase")!=1||s.getList("side",10).isEmpty())return;
+        int x=w-150,y=h/3,n=s.getList("side",10).size();g.fill(x-4,y-4,w-4,y+16+n*11,0xb80b1218);
+        g.drawString(font,"§e支线 · 摧毁轰炸战区  §f"+time(Math.max(0,s.getLong("sideLeft")-elapsed)),x,y,0xffffffff,false);int ly=y+13;
+        for(Tag a:s.getList("side",10)){CompoundTag r=(CompoundTag)a;boolean done=!r.getBoolean("alive");double dist=Math.hypot(px-r.getDouble("x"),pz-r.getDouble("z"));
+            g.drawString(font,(done?"§a✔ ":"§c□ ")+(r.getBoolean("tor")?"道尔战区":"猎豹战区")+(done?"":"  §7"+String.format(Locale.ROOT,"%.1f km",dist/1000)),x,ly,0xffffffff,false);ly+=11;}
+    }
+    /** H4：来袭敌机的方向箭头（屏幕边缘的圆上，按玩家朝向旋转）。 */
+    private static void arrows(GuiGraphics g,Font font,CompoundTag s,int w,int h,double px,double pz,float yaw){
+        double r=Math.min(w,h)*.42,cx=w/2.0,cy=h/2.0;
+        for(Tag a:s.getList("inbound",10)){
+            CompoundTag u=(CompoundTag)a;double dx=u.getDouble("px")-px,dz=u.getDouble("pz")-pz,dist=Math.hypot(dx,dz);if(dist<150)continue;
+            double bearing=Math.atan2(-dx,dz)*180/Math.PI,rel=Math.toRadians(bearing-yaw);double sx=cx+Math.sin(rel)*r,sy=cy-Math.cos(rel)*r;
+            int k=u.getInt("k"),col=k==8?0xffffd23a:k==9||k>=4&&k<=7?0xffff4a3a:0xffffffff;
+            if(k==9&&(Minecraft.getInstance().level.getGameTime()/5)%2==0)col=0xffff9a8a;
+            g.fill((int)sx-3,(int)sy-3,(int)sx+3,(int)sy+3,col);
+            String label=NAMES[Math.max(0,Math.min(NAMES.length-1,k))]+String.format(Locale.ROOT," %.1fkm",dist/1000);
+            g.drawCenteredString(font,label,(int)sx,(int)sy+5,col);
         }
     }
-    /** 最近的活动据点（玩家在坚守半径外 1000 格内才显示面板）。 */
-    private static CompoundTag nearest(double px,double pz){
-        CompoundTag best=null;double bestD=Double.MAX_VALUE,range=CampaignClient.state.getDouble("captureRadius")+1000;
-        for(Tag a:CampaignClient.state.getList("sites",10)){CompoundTag s=(CompoundTag)a;if(s.getInt("state")>1)continue;double dd=Math.hypot(px-s.getDouble("x"),pz-s.getDouble("z"));if(dd<=range&&dd<bestD){bestD=dd;best=s;}}
+    /** H6 运输机悬停投放环、H7 节点无人警告、W5 失守后的修复/无敌提示。 */
+    private static void centre(GuiGraphics g,Font font,CompoundTag s,int w,int h,long t,long elapsed,double px,double pz){
+        long hover=s.getLong("hover"),need=Math.max(1,s.getLong("hoverNeed"));
+        if(s.getBoolean("transport")&&hover>0){double f=Math.min(1,(hover+Math.min(elapsed,20))/(double)need);ring(g,w/2,(int)(h*.62),18,f,0xffffd23a);
+            g.drawCenteredString(font,"§e物资投放中 "+time(Math.max(0,need-hover-elapsed))+" — 击落运输直升机",w/2,(int)(h*.62)+24,0xffffffff);}
+        else if(t<blockedUntil){g.drawCenteredString(font,"§a投放阻止",w/2,(int)(h*.62),0xffffffff);}
+        long empty=s.getLong("emptyLeft"),grace=s.getLong("grace");
+        if(empty>=0){long left=Math.max(0,empty-elapsed);
+            if(left<=grace){if((t/6)%2==0){int c=0x88ff3a2a;g.fill(0,0,w,3,c);g.fill(0,h-3,w,h,c);g.fill(0,0,3,h,c);g.fill(w-3,0,w,h,c);}
+                g.drawCenteredString(font,"§c节点内无人！返回据点 "+time(left),w/2,(int)(h*.70),0xffffffff);}
+            else g.drawCenteredString(font,"§7返回节点坚守（"+time(left-grace)+" 后开始计时）",w/2,(int)(h*.70),0xffffffff);}
+    }
+    private static void ring(GuiGraphics g,int cx,int cy,int r,double f,int col){
+        int n=48;for(int i=0;i<n;i++){double a=-Math.PI/2+2*Math.PI*i/n;int x=cx+(int)Math.round(Math.cos(a)*r),y=cy+(int)Math.round(Math.sin(a)*r);g.fill(x-1,y-1,x+2,y+2,i<f*n?col:0x553a4650);}
+    }
+    /** 争夺中、8 km 内最近的据点。 */
+    private static CompoundTag current(double px,double pz){
+        CompoundTag best=null;double bestD=8000;
+        for(Tag a:CampaignClient.state.getList("sites",10)){CompoundTag s=(CompoundTag)a;if(s.getInt("state")!=0)continue;double dd=Math.hypot(px-s.getDouble("x"),pz-s.getDouble("z"));if(dd<=bestD){bestD=dd;best=s;}}
         return best;
     }
-    private static String time(long ticks){long s=Math.max(0,ticks/20);return s>=3600?String.format(Locale.ROOT,"%d:%02d:%02d",s/3600,s/60%60,s%60):String.format(Locale.ROOT,"%d:%02d",s/60,s%60);}
+    static String time(long ticks){long s=Math.max(0,ticks/20);return s>=3600?String.format(Locale.ROOT,"%d:%02d:%02d",s/3600,s/60%60,s%60):String.format(Locale.ROOT,"%d:%02d",s/60,s%60);}
 }

@@ -1,0 +1,30 @@
+{
+  "all_pass": true,
+  "source_hashes_verified": [
+    "gua_jia_.json",
+    "gua_jia_.png",
+    "rack.json"
+  ],
+  "obj_texture_paths": {
+    "s25o_mounted.mtl": [
+      "gua_jia_.png",
+      "s25o_atlas.png"
+    ],
+    "o25_launcher.mtl": [
+      "s25o_atlas.png"
+    ],
+    "s25o_flight.mtl": [
+      "s25o_atlas.png"
+    ],
+    "s25o_folded.mtl": [
+      "s25o_atlas.png"
+    ],
+    "o25_mounted_empty.mtl": [
+      "gua_jia_.png",
+      "s25o_atlas.png"
+    ]
+  },
+  "atlas_fully_opaque": true,
+  "six_glbs_browser_checked": true,
+  "five_blockbench_imports": true
+}

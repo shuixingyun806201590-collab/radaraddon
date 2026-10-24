@@ -1,0 +1,69 @@
+{
+  "status": "exterior_art_asset_not_runtime_registration",
+  "baseline": "build/latest-package-20261020@a7415bd3f957b26e330e34e875d99f036bd0231d",
+  "standalone_axes": "nose -X; Blender +Z up; GLB/BB +Y up",
+  "mounted_axes": "Minecraft north -Z; origin block corner; already includes half-block placement",
+  "standalone_blender_to_minecraft_north": "(x,y,z) -> (0.5+y, 0.29+z, 0.5+x)",
+  "blockbench_units_per_block": 16,
+  "center_y": 0.29,
+  "rack_underside_y": 0.5625,
+  "rack_scale": 1,
+  "tube_inner_radius": 0.157,
+  "folded_payload_max_radius_in_tube": 0.14724066631086705,
+  "minimum_radial_clearance": 0.008759333689132953,
+  "contact_lug_overlap": 0.004,
+  "facings": {
+    "north": {
+      "nose_marker_block": [
+        0.5,
+        0.29,
+        -1.38
+      ],
+      "forward": [
+        0,
+        0,
+        -1
+      ]
+    },
+    "east": {
+      "nose_marker_block": [
+        2.38,
+        0.29,
+        0.5
+      ],
+      "forward": [
+        1,
+        0,
+        0
+      ]
+    },
+    "south": {
+      "nose_marker_block": [
+        0.5,
+        0.29,
+        2.38
+      ],
+      "forward": [
+        0,
+        0,
+        1
+      ]
+    },
+    "west": {
+      "nose_marker_block": [
+        -1.38,
+        0.29,
+        0.5
+      ],
+      "forward": [
+        -1,
+        0,
+        0
+      ]
+    }
+  },
+  "animations": {
+    "tail_deploy": "four fixed wing-root pivots; 0.6 second artistic unfolding demonstration, no flight simulation"
+  },
+  "runtime_note": "Future flight renderer must apply the same pose convention and put center-authored rocket 1.88 units behind a nose-anchored entity. No Java registration or gameplay change included."
+}

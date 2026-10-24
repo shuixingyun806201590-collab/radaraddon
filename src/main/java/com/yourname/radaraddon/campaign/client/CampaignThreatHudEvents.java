@@ -14,6 +14,7 @@ public final class CampaignThreatHudEvents {
     public static void overlays(RegisterGuiOverlaysEvent e) {
         e.registerAboveAll("campaign_threat", new CampaignThreatOverlay());
         e.registerAboveAll("campaign_front", (gui, g, partial, w, h) -> CampaignFrontHud.render(g, w, h));
+        e.registerAboveAll("campaign_contest", (gui, g, partial, w, h) -> ContestHud.render(g, w, h));
         e.registerAboveAll("campaign_kill", (gui, g, partial, w, h) -> CampaignKillHud.render(g, w, h));
     }
 }

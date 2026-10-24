@@ -1736,6 +1736,7 @@ public class RadarAddonMod {
                   com.yourname.radaraddon.ordnance.OrdinanceTelNestOps.boot();
                   com.yourname.radaraddon.radar.RadarFeedOps.boot();
                   com.yourname.radaraddon.cannon.naval.NavalBreechMovement.boot();
+                  com.yourname.radaraddon.compat.create.RadarCreateMovement.boot();
                   RadarAddonNetwork.register();
                   com.yourname.radaraddon.network.RcwsNetwork.register();
                   com.yourname.radaraddon.network.ExtNetwork.register();

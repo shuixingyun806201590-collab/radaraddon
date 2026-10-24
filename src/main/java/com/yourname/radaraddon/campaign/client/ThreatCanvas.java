@@ -91,6 +91,11 @@ public final class ThreatCanvas {
     public void translate(double x, double y) { e += a * x + c * y; f += b * x + d * y; }
     public void scale(double sx, double sy) { a *= sx; b *= sx; c *= sy; d *= sy; }
     public void scale(double s) { scale(s, s); }
+    /** Re-bases the local axes: local x becomes (xx, xy), local y becomes (yx, yy), in the current coordinates (a shear/skew). */
+    public void transform(double xx, double xy, double yx, double yy) {
+        double na = a * xx + c * xy, nb = b * xx + d * xy, nc = a * yx + c * yy, nd = b * yx + d * yy;
+        a = na; b = nb; c = nc; d = nd;
+    }
     public void rotate(double deg) {
         double r = Math.toRadians(deg), cs = Math.cos(r), sn = Math.sin(r);
         double na = a * cs + c * sn, nb = b * cs + d * sn, nc = -a * sn + c * cs, nd = -b * sn + d * cs;

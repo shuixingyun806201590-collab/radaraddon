@@ -76,7 +76,9 @@ public class GasbombtansheEntity extends AbstractArrow implements ItemSupplier {
 
 	@Override
 	public void tick() {
+		com.yourname.radaraddon.munition.BombAero.before(this);
 		super.tick();
+		com.yourname.radaraddon.munition.BombAero.after(this, this.inGround);
 		com.yourname.radaraddon.bread.BombFallAudio.tick(this);
 		if (this.inGround) {
 			if (com.yourname.radaraddon.BreadMissileVsSafety.skipLaunchInGround(this)) {

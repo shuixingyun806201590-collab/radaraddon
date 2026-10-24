@@ -284,9 +284,11 @@ public final class CampaignCombat {
         s.shell.setPos(s.pos);s.shell.tickCount=(int)s.age;s.shell.getPersistentData().putInt("radar_eng_on",(int)s.age);FleetRound r=FleetRound.of(s.shell);NavalWarhead.explode(s.shell,s.pos,r==null?6:r.power);d.setDirty();
     }
     public static void damage(ServerLevel l,CampaignUnit u,double amount,UUID owner){
-        if(u==null||!u.alive()||!Double.isFinite(amount)||amount<=0)return;CampaignSavedData d=CampaignSavedData.get(l);double dealt=Math.min(u.hp,amount);u.hp-=dealt;u.lastHit=d.clock;
+        if(u==null||!u.alive()||!Double.isFinite(amount)||amount<=0)return;CampaignSavedData d=CampaignSavedData.get(l);
+        if(!u.kind.mobile()&&!CampaignFront.sideVehicle(u)){CampaignNode home=d.nodes.get(u.node);if(home!=null&&d.clock<home.invulnUntil)return;} // repaired after a lost stronghold: 10 minutes untouchable (not the side-mission vehicles hung on it)
+        double dealt=Math.min(u.hp,amount);u.hp-=dealt;u.lastHit=d.clock;
         if(owner!=null){u.damage.merge(owner,dealt,Double::sum);ServerPlayer p=l.getServer().getPlayerList().getPlayer(owner);if(p!=null)CampaignRuntime.engage(l,d,u,p,false);}
-        if(u.hp<=0){CampaignRewards.destroyed(l,d,u);CampaignCookoff.start(l,u);if(u.shipId>0&&!CampaignBodies.discarding(u.shipId)){com.yourname.radaraddon.munitions.AiCombatMass.discardAi(l,u.shipId);com.yourname.radaraddon.vs2.VS2ShipOps.deleteShipById(l,u.shipId);if(VsPhysics.shipById(l,u.shipId)==null){u.shipId=0;d.shipsChanged();}}CampaignBases.destroy(l,d,u);}d.setDirty();
+        if(u.hp<=0){CampaignRewards.destroyed(l,d,u);CampaignCookoff.start(l,u);if(u.shipId>0&&!CampaignBodies.discarding(u.shipId)&&!CampaignWreck.start(l,d,u)){com.yourname.radaraddon.munitions.AiCombatMass.discardAi(l,u.shipId);com.yourname.radaraddon.vs2.VS2ShipOps.deleteShipById(l,u.shipId);if(VsPhysics.shipById(l,u.shipId)==null){u.shipId=0;d.shipsChanged();}}CampaignBases.destroy(l,d,u);}d.setDirty();
     }
     /** Hull damage with no player owner (rack-launched rounds carry none): the player aboard the launching ship, as {@link #owner} falls back to. */
     static UUID crew(ServerLevel l,long ship){if(l==null||ship<=0)return null;for(ServerPlayer p:l.players())if(CampaignIntel.playerShip(p)==ship)return p.getUUID();return null;}

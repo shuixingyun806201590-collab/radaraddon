@@ -34,6 +34,20 @@ public final class AiFarKeep {
 			80
 	);
 	private static final int RADIUS = 3;
+	/**
+	 * Second ticket where the aircraft will be in LEAD_TICKS (hitch 10-23: TAOV's AiBoundFakePlayer and VS terrain loading waited
+	 * 0.4-1 s for chunks on the server thread). The follow ticket moves every 4-10 ticks with a 3-chunk radius; a fighter covers
+	 * that in about a second, and chunks still being generated were then loaded synchronously the moment the hull entered them.
+	 */
+	private static final TicketType<ChunkPos> LEAD_TICKET = TicketType.create(
+			"radaraddon_ai_air_lead",
+			Comparator.comparingLong(ChunkPos::toLong),
+			80
+	);
+	static final double LEAD_TICKS = 40, LEAD_MAX = 256, TELEPORT = 600;
+	private static final ConcurrentHashMap<Long, ChunkPos> LEADS = new ConcurrentHashMap<>();
+	/** {x, z, game time} of the last pulse per ship (velocity for the lead ticket). */
+	private static final ConcurrentHashMap<Long, double[]> LAST = new ConcurrentHashMap<>();
 	private static final ConcurrentHashMap<Long, ChunkPos> TICKETS = new ConcurrentHashMap<>();
 	private static final ConcurrentHashMap<Long, Integer> DIM = new ConcurrentHashMap<>();
 
@@ -55,6 +69,7 @@ public final class AiFarKeep {
 				} catch (Throwable ignored) {
 				}
 			}
+			dropLead(sl, id);
 			it.remove();
 		}
 	}
@@ -112,6 +127,8 @@ public final class AiFarKeep {
 	public static void release(ServerLevel sl, long shipId) {
 		ChunkPos pos = TICKETS.remove(shipId);
 		DIM.remove(shipId);
+		LAST.remove(shipId);
+		dropLead(sl, shipId);
 		if (sl == null || pos == null) return;
 		try {
 			sl.getChunkSource().removeRegionTicket(TICKET, pos, RADIUS, pos, true);
@@ -157,6 +174,39 @@ public final class AiFarKeep {
 			sl.getChunkSource().addRegionTicket(TICKET, next, RADIUS, next, true);
 			TICKETS.put(shipId, next);
 			DIM.put(shipId, dimKey);
+		} catch (Throwable ignored) {
+		}
+		lead(sl, shipId, x, z, next);
+	}
+
+	/** Moves the lead ticket to where the hull will be LEAD_TICKS from now (velocity from the last two pulses). */
+	private static void lead(ServerLevel sl, long shipId, double x, double z, ChunkPos here) {
+		long now = sl.getGameTime();
+		double[] last = LAST.get(shipId);
+		if (last != null && now == (long) last[2]) return; // several callers pulse in one tick
+		if (LAST.size() > 4096) LAST.values().removeIf(r -> now - r[2] > 1200);
+		LAST.put(shipId, new double[]{x, z, now});
+		if (last == null || now < last[2] || now - last[2] > 40) return;
+		double dt = now - last[2], dx = x - last[0], dz = z - last[1];
+		if (dx * dx + dz * dz > TELEPORT * TELEPORT) { dropLead(sl, shipId); return; } // spawn / pool teleport, not flight
+		double ax = dx / dt * LEAD_TICKS, az = dz / dt * LEAD_TICKS, len = Math.hypot(ax, az);
+		if (len > LEAD_MAX) { ax *= LEAD_MAX / len; az *= LEAD_MAX / len; }
+		ChunkPos next = new ChunkPos(Mth.floor(x + ax) >> 4, Mth.floor(z + az) >> 4);
+		if (Math.max(Math.abs(next.x - here.x), Math.abs(next.z - here.z)) <= 2
+				|| VS2ReflectionHelper.chunkRegionTouchesShipyard(sl, next.x, next.z, RADIUS)) { dropLead(sl, shipId); return; }
+		if (!next.equals(LEADS.get(shipId))) dropLead(sl, shipId); // re-adding the same ticket only refreshes its 80-tick lifespan
+		try {
+			sl.getChunkSource().addRegionTicket(LEAD_TICKET, next, RADIUS, next, true);
+			LEADS.put(shipId, next);
+		} catch (Throwable ignored) {
+		}
+	}
+
+	private static void dropLead(ServerLevel sl, long shipId) {
+		ChunkPos old = LEADS.remove(shipId);
+		if (old == null || sl == null) return;
+		try {
+			sl.getChunkSource().removeRegionTicket(LEAD_TICKET, old, RADIUS, old, true);
 		} catch (Throwable ignored) {
 		}
 	}

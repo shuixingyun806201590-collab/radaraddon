@@ -231,6 +231,7 @@ public final class BreadMissileVsSafety {
 		if (entity == null) {
 			return true;
 		}
+		if (entity instanceof com.yourname.radaraddon.fleet.S25RocketEntity) return true;
 		String n = entity.getClass().getSimpleName().toLowerCase();
 		if (n.contains("rocketstanshewu")) {
 			return true;

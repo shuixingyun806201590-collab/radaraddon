@@ -52,6 +52,8 @@ public final class BombDropSafe {
     /** 默认引信安全 2.0s；0～5s */
     public static final int FUSE_DEFAULT = 40;
     public static final int FUSE_MAX = 100;
+    /** Largest aircraft velocity a dropped bomb inherits, blocks/tick (500 m/s). */
+    public static final double RELEASE_SPEED_CAP = 25.0;
 
     private static final double EJECT_DOWN = 0.32;
     private static final double VEL_EMA = 0.18;
@@ -414,7 +416,9 @@ public final class BombDropSafe {
             sample = com;
         }
         Vec3 perTick = VS2ReflectionHelper.getPointWorldVelocity(ship, sample).scale(1.0 / 20.0);
-        double cap = 8.0;
+        // The bomb leaves with the aircraft's velocity, climb included, so a toss release flies on (user 10-23). The cap
+        // only guards against a bad VS reading; 8 blocks/tick (160 m/s) used to clip every fast jet's release.
+        double cap = RELEASE_SPEED_CAP;
         if (perTick.lengthSqr() > cap * cap) {
             perTick = perTick.normalize().scale(cap);
         }

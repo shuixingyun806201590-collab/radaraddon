@@ -79,7 +79,9 @@ public class HighresistancebombtansheEntity extends AbstractArrow implements Ite
 
 	@Override
 	public void tick() {
+		com.yourname.radaraddon.munition.BombAero.before(this);
 		super.tick();
+		com.yourname.radaraddon.munition.BombAero.after(this, this.inGround);
 		com.yourname.radaraddon.bread.BombFallAudio.tick(this);
 		HighresistancebombtrailProcedure.execute(this);
 		if (this.inGround) {

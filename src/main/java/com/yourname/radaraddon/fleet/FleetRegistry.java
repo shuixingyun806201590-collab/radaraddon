@@ -41,6 +41,7 @@ public final class FleetRegistry {
  public static final RegistryObject<EntityType<FleetCruisemissileEntity>> KH35U=cruise("kh35u_missile");
  public static final RegistryObject<EntityType<FleetCruisemissileEntity>> KH32=cruise("kh32_missile");
  public static final RegistryObject<EntityType<FleetCruisemissileEntity>> VIKHR=cruise("vikhr_missile");
+ public static final RegistryObject<EntityType<S25RocketEntity>> S25O=ENTITIES.register("s25o_rocket",()->EntityType.Builder.<S25RocketEntity>of(S25RocketEntity::new,MobCategory.MISC).sized(.42f,.42f).clientTrackingRange(24).updateInterval(1).build("s25o_rocket"));
  public static final RegistryObject<EntityType<NavalMineEntity>> CONTACT_MINE=mine("ww2_contact_mine_entity",1.0f,16);
  public static final RegistryObject<EntityType<NavalMineEntity>> MK62=mine("mk62_mine_entity",.45f,256);
  public static final RegistryObject<Item> CONTACT_AMMO=ITEMS.register("ww2_contact_mine",NavalMineItem::new);
@@ -63,7 +64,7 @@ public final class FleetRegistry {
  public static final RegistryObject<Block> PART=BLOCKS.register("fleet_collision_part",FleetPartBlock::new);
  public static final RegistryObject<BlockEntityType<FleetPartBlockEntity>> PART_BE=BES.register("fleet_collision_part",()->BlockEntityType.Builder.of(FleetPartBlockEntity::new,PART.get()).build(null));
  public static final RegistryObject<BlockEntityType<FleetLauncherBlockEntity>> LAUNCHER_BE=BES.register("fleet_launcher",()->BlockEntityType.Builder.of(FleetLauncherBlockEntity::new,LAUNCHERS.values().stream().map(RegistryObject::get).toArray(Block[]::new)).build(null));
- public static final RegistryObject<CreativeModeTab> TAB=TABS.register("fleet_missiles",()->CreativeModeTab.builder().title(Component.translatable("itemGroup.radaraddon.fleet_missiles")).icon(()->new ItemStack(AMMO.get(FleetRound.HARPOON).get())).displayItems((params,out)->{AMMO.values().forEach(i->out.accept(i.get()));out.accept(CONTACT_AMMO.get());SAM_COMPONENTS.forEach(i->out.accept(i.get()));MINE_RAILS.values().forEach(i->out.accept(i.get()));LAUNCHERS.forEach((k,b)->{if(!k.standardRack())out.accept(b.get());});}).build());
+ public static final RegistryObject<CreativeModeTab> TAB=TABS.register("fleet_missiles",()->CreativeModeTab.builder().title(Component.translatable("itemGroup.radaraddon.fleet_missiles")).icon(()->new ItemStack(AMMO.get(FleetRound.HARPOON).get())).displayItems((params,out)->{AMMO.values().forEach(i->out.accept(i.get()));out.accept(CONTACT_AMMO.get());SAM_COMPONENTS.forEach(i->out.accept(i.get()));MINE_RAILS.values().forEach(i->out.accept(i.get()));LAUNCHERS.forEach((k,b)->{if(!k.standardRack()||k==FleetLauncherKind.O25)out.accept(b.get());});}).build());
  private static RegistryObject<EntityType<FleetCruisemissileEntity>> cruise(String id){return ENTITIES.register(id,()->EntityType.Builder.<FleetCruisemissileEntity>of(FleetCruisemissileEntity::new,MobCategory.MISC).sized(.45f,.45f).clientTrackingRange(24).updateInterval(1).build(id));}
  private static void setup(net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent e){e.enqueueWork(()->{
   var behaviour=new FleetMovingInteraction();LAUNCHERS.values().forEach(b->com.simibubi.create.AllInteractionBehaviours.registerBehaviour(b.get(),behaviour));

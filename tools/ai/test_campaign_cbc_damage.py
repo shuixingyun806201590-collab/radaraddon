@@ -38,7 +38,7 @@ events = rd("campaign/CampaignEvents.java")
 
 # 1. explosions: distance-based, not only toBlow; blocks stay protected
 check("explosion(l,e.getExplosion(),e.getAffectedBlocks())" in prot, "Detonate routes through the shared explosion handler")
-check("blocks.removeIf(p->{CampaignUnit u=CampaignBases.at(l,p)" in prot, "component blocks are still removed from toBlow")
+check("blocks.removeIf(p->{if(CampaignFront.palletAt(l,p))return true;CampaignUnit u=CampaignBases.at(l,p)" in prot, "component blocks (and the stronghold pallet) are still removed from toBlow")
 check("double dist=direct.contains(u)?0:CampaignCollision.distance(u,at);if(dist>reach)continue;" in prot, "components near the blast are hit even if their block is blast-proof / CBC grief is off")
 check("double base=Math.max(20,Math.min(150,15*r)),reach=2*r;" in prot and "dist<=r?base:base*(2-dist/r)" in prot, "damage scales with radius (TNT r4 = old 60) and falls off to 2r")
 check("if(r<.5f)r=4;" in prot, "unreadable radius counts as TNT, never zero")

@@ -1,18 +1,23 @@
 package com.yourname.radaraddon.client;
 
 import com.yourname.radaraddon.RadarAddonMod;
-import com.yourname.radaraddon.init.ModParticles;
 import com.yourname.radaraddon.init.ModSounds;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.ParticleStatus;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
@@ -20,66 +25,64 @@ import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.registries.ForgeRegistries;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 
 /**
- * VS 船体加速越过音速时播一次音爆：冲击环一次，随后贴船体从机身后的顶点往外长白烟锥。
- * 滞回：过线立刻播；再播须先掉到复位线以下稳住约 5 秒。
- * 物理 TPS 卡顿造成的速度跳变不播、也不会在卡顿结束后补播。禁止内部类。
+ * Sonic booms and vapour cones, all client-side (user 10-23 redo; the old version played once when a hull crossed
+ * 340 m/s, and AI fighters also boomed from the server whenever they lit the afterburner).
+ * - Boom: every VS craft and this mod's rounds keep a 20 s flight path (SonicBoomTrack); the listener hears the shock
+ *   when the Mach cone of a supersonic stretch sweeps the camera, once per pass, as a double crack (N-wave head and tail),
+ *   loudness by Mach, body length and distance. The pilot of that craft hears nothing; subsonic bodies never boom.
+ * - Vapour: a transonic condensation cone rides the hull while it flies at about Mach 0.93-1.05, thicker in rain or
+ *   over water and thinner high up: a milky cone drawn by SonicVapourRenderer.
+ * - Dust: a low, fast pass throws up dust (spray over water) along its ground track (SonicDustParticle).
+ * Top-level class, no inner types.
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public final class SonicBoomClient {
 
-	/** 默认音速触发（m/s）。可用 /sonicboom 改。 */
-	public static final double DEFAULT_TRIGGER_MPS = 340.0;
-	private static double triggerMps = DEFAULT_TRIGGER_MPS;
-	private static double resetMps = 300.0;
-	private static final int ARM_HOLD_TICKS = 100;
-	private static final int SMOKE_TICKS = 18;
-	private static final int GROW_TICKS = 12;
-	private static final double SCAN_RANGE = 720.0;
-	private static final double SOUND_MPS = 340.0;
-	private static final int MAX_LIVE = 8;
+	/** Speed of sound, m/s (blocks/s). /sonicboom changes it (lower it to test with slow craft). */
+	public static final double DEFAULT_SOUND_MPS = 340.0;
+	private static double soundMps = DEFAULT_SOUND_MPS;
+	static boolean debug;
+	static final double SCAN = 4000.0, MIN_SPAN = 2.4, ROUND_LENGTH = 5.0, NEAR = 150.0, MID = 700.0;
+	static final int MAX_SHIPS = 64, FORGET_TICKS = 60;
+	/** "volume" of sonic_boom_near / mid / far in sounds.json. */
+	static final float[] BAND_JSON_VOLUME = {3.4f, 2.6f, 2.2f};
 
-	private static final Map<Long, SonicBoomFx> LIVE = new HashMap<>();
-	private static final Map<Long, Double> LAST_SPD = new HashMap<>();
-	private static final Map<Long, Vec3> LAST_POS = new HashMap<>();
-	private static final Map<Long, Boolean> ARMED = new HashMap<>();
-	private static final Map<Long, Integer> BELOW = new HashMap<>();
-	private static final Map<Long, Integer> HITCH = new HashMap<>();
+	private static final Map<Long, SonicBoomTrack> SHIPS = new HashMap<>();
+	private static final Map<Integer, SonicBoomTrack> ROUNDS = new HashMap<>();
+	private static final List<SonicBoomFx> CRACKS = new ArrayList<>();
+	private static final double[] PREV = new double[3];
+	private static double lastNow = Double.NaN;
+	private static long tick;
 
 	private SonicBoomClient() {}
 
-	public static double triggerMps() {
-		return triggerMps;
+	public static double soundMps() { return soundMps; }
+
+	public static double setSoundMps(double mps) {
+		soundMps = Mth.clamp(mps, 1.0, 2000.0);
+		return soundMps;
 	}
 
-	public static double resetMps() {
-		return resetMps;
-	}
+	public static boolean toggleDebug() { return debug = !debug; }
 
-	public static double setTriggerMps(double mps) {
-		triggerMps = Mth.clamp(mps, 1.0, 2000.0);
-		resetMps = Math.max(0.5, triggerMps * 0.88);
-		if (resetMps >= triggerMps - 0.5) resetMps = triggerMps * 0.7;
-		BELOW.clear();
-		ARMED.clear();
-		LAST_SPD.clear();
-		HITCH.clear();
-		return triggerMps;
-	}
+	/** Client tick counter (vapour state freshness). */
+	static long tick() { return tick; }
 
 	@SubscribeEvent
 	public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
-		LIVE.clear();
-		LAST_SPD.clear();
-		LAST_POS.clear();
-		ARMED.clear();
-		BELOW.clear();
-		HITCH.clear();
+		SHIPS.clear();
+		ROUNDS.clear();
+		CRACKS.clear();
+		lastNow = Double.NaN;
 	}
 
 	@SubscribeEvent
@@ -88,253 +91,197 @@ public final class SonicBoomClient {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.level == null || mc.player == null || mc.isPaused()) return;
 		if (!VS2ReflectionHelper.isLiveMinecraftLevel(mc.level)) return;
-		if (!VS2ReflectionHelper.isVS2Present()) return;
 		try {
-			tickShips(mc);
-			advanceFx(mc.level);
+			double now = System.nanoTime() / 1.0e9, from = Double.isNaN(lastNow) ? now : lastNow;
+			lastNow = now;
+			tick++;
+			Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
+			if (VS2ReflectionHelper.isVS2Present()) ships(mc.level, mc, cam, now, from);
+			rounds(mc.level, cam, now, from);
+			cracks(mc.level);
+			if (tick % 40 == 0) {
+				SHIPS.values().removeIf(t -> tick - t.seen > FORGET_TICKS);
+				ROUNDS.values().removeIf(t -> tick - t.seen > FORGET_TICKS);
+			}
 		} catch (Throwable ignored) {
 		}
 	}
 
-	private static void tickShips(Minecraft mc) {
-		ClientLevel level = mc.level;
-		Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
-		Player player = mc.player;
-		Object rideShip = VS2ReflectionHelper.getShipManagingPos(level, BlockPos.containing(player.position()));
+	private static void ships(ClientLevel level, Minecraft mc, Vec3 cam, double now, double from) {
+		Object rideShip = VS2ReflectionHelper.getShipManagingPos(level, BlockPos.containing(mc.player.position()));
 		long rideId = rideShip == null ? 0L : VS2ReflectionHelper.getShipId(rideShip);
-
 		int seen = 0;
 		for (Object ship : VS2ReflectionHelper.getAllShips(level)) {
-			if (seen++ > 64) break;
-			if (ship == null) continue;
+			if (ship == null || seen >= MAX_SHIPS) continue;
 			Vec3 pos = VS2ReflectionHelper.getShipPos(ship);
-			if (pos == null || !Double.isFinite(pos.x)) continue;
-			int cx = Mth.floor(pos.x) >> 4;
-			int cz = Mth.floor(pos.z) >> 4;
-			if (VS2ReflectionHelper.isOfficialShipyardChunk(level, cx, cz)) continue;
-			if (pos.distanceToSqr(cam) > SCAN_RANGE * SCAN_RANGE) continue;
-			AABB worldBox = VS2ReflectionHelper.getShipAABB(ship);
-			if (worldBox != null) {
-				double span = Math.max(worldBox.getXsize(), Math.max(worldBox.getYsize(), worldBox.getZsize()));
-				if (span < 2.4) continue;
-			}
+			if (pos == null || !Double.isFinite(pos.x) || pos.distanceToSqr(cam) > SCAN * SCAN) continue;
+			if (VS2ReflectionHelper.isOfficialShipyardChunk(level, Mth.floor(pos.x) >> 4, Mth.floor(pos.z) >> 4)) continue;
+			AABB yard = VS2ReflectionHelper.getShipyardAABB(ship), box = yard != null ? yard : VS2ReflectionHelper.getShipAABB(ship);
+			double sx = box == null ? 8 : box.getXsize(), sy = box == null ? 4 : box.getYsize(), sz = box == null ? 8 : box.getZsize();
+			double longest = Math.max(sx, Math.max(sy, sz));
+			if (longest < MIN_SPAN) continue;
+			seen++;
 			long id = VS2ReflectionHelper.getShipId(ship);
+			SonicBoomTrack t = SHIPS.computeIfAbsent(id, k -> new SonicBoomTrack());
+			t.length = longest;
+			t.seen = tick;
+			t.add(now, pos.x, pos.y, pos.z);
 			Vec3 vel = VS2ReflectionHelper.getShipVelocity(ship);
-			double spd = vel == null ? 0.0 : vel.length();
-			if (!Double.isFinite(spd)) spd = 0.0;
-			Vec3 lastPos = LAST_POS.put(id, pos);
-			Vec3 move = vel;
-			if (lastPos != null) {
-				Vec3 d = pos.subtract(lastPos);
-				double delta = d.length() * 20.0;
-				if (delta < 800.0 && delta > 0.05) {
-					spd = Math.max(spd, delta);
-					move = d;
-				}
-			}
-			Double lastSpd = LAST_SPD.get(id);
-			double snap = snapMps();
-			boolean dropSnap = lastSpd != null && lastSpd >= resetMps && (lastSpd - spd) > snap;
-			int hitch = HITCH.getOrDefault(id, 0);
-			if (dropSnap && hitch + 1 < ARM_HOLD_TICKS) {
-				HITCH.put(id, hitch + 1);
-			} else {
-				HITCH.put(id, 0);
-				if (dropSnap) {
-					ARMED.put(id, true);
-					BELOW.put(id, ARM_HOLD_TICKS);
-				}
-				lastSpd = LAST_SPD.put(id, spd);
-				if (!dropSnap) updateArm(id, spd, lastSpd);
-				boolean armed = Boolean.TRUE.equals(ARMED.get(id));
-				boolean crossed = lastSpd != null && spd >= triggerMps && lastSpd < triggerMps;
-				boolean hitchRecover = lastSpd != null && lastSpd < triggerMps * 0.45 && (spd - lastSpd) > snap;
-				if (hitchRecover) {
-					ARMED.put(id, false);
-					BELOW.put(id, 0);
-				} else if (!dropSnap && LIVE.get(id) == null && armed && crossed) {
-					ARMED.put(id, false);
-					BELOW.put(id, 0);
-					begin(level, id, pos, move, ship, worldBox, cam, rideId == id);
-				}
-			}
-
-			SonicBoomFx live = LIVE.get(id);
-			if (live != null && live.smokeLeft > 0) {
-				puffFollow(level, live, pos, move);
-			}
-		}
-		if (LIVE.isEmpty() && LAST_SPD.size() > 180) {
-			LAST_SPD.clear();
-			LAST_POS.clear();
-			ARMED.clear();
-			BELOW.clear();
-			HITCH.clear();
+			vapour(level, id, id == rideId, t, pos, vel, yard, sx, sy, sz);
+			dust(level, t, pos, sx, sy, sz);
+			if (id != rideId) listen(level, t, cam, now, from, "#" + id);
 		}
 	}
 
-	private static double snapMps() {
-		return Math.max(28.0, triggerMps * 0.30);
+	/** This mod's rounds (missiles, shells): a supersonic missile cracks as it passes. */
+	private static void rounds(ClientLevel level, Vec3 cam, double now, double from) {
+		for (Entity e : level.entitiesForRendering()) {
+			if (!(e instanceof Projectile) || e.isRemoved() || e.distanceToSqr(cam) > SCAN * SCAN) continue;
+			ResourceLocation key = ForgeRegistries.ENTITY_TYPES.getKey(e.getType());
+			if (key == null || !RadarAddonMod.MOD_ID.equals(key.getNamespace())) continue;
+			SonicBoomTrack t = ROUNDS.get(e.getId());
+			if (t == null) {
+				// Speed comes from the path, not getDeltaMovement(): the velocity packet is clamped to 3.9 blocks/tick (78 m/s).
+				ROUNDS.put(e.getId(), t = new SonicBoomTrack());
+				t.length = ROUND_LENGTH;
+			}
+			t.seen = tick;
+			t.add(now, e.getX(), e.getY(), e.getZ());
+			listen(level, t, cam, now, from, e.getType().toShortString());
+		}
 	}
 
-	private static void updateArm(long id, double spd, Double lastSpd) {
-		if (lastSpd == null) {
-			ARMED.put(id, spd < triggerMps);
-			BELOW.put(id, spd < resetMps ? 1 : 0);
-			return;
-		}
-		if (spd < resetMps) {
-			int n = BELOW.getOrDefault(id, 0) + 1;
-			BELOW.put(id, n);
-			if (n >= ARM_HOLD_TICKS) ARMED.put(id, true);
-		} else {
-			BELOW.put(id, 0);
+	private static void listen(ClientLevel level, SonicBoomTrack t, Vec3 cam, double now, double from, String who) {
+		if (!t.supersonicWithin(soundMps)) return;
+		double[] hit = t.boom(cam.x, cam.y, cam.z, from, now, soundMps);
+		if (hit == null) return;
+		double mach = hit[2], dist = hit[3], loud = SonicBoomTrack.loudness(mach, t.length, dist);
+		if (loud < 0.03) return;
+		byte band = dist < NEAR ? (byte) 0 : dist < MID ? (byte) 1 : (byte) 2;
+		// The sound engine multiplies by the sounds.json volume (3.4 / 2.6 / 2.2) and clamps at 1: divide it out, or
+		// nearly every boom plays at full volume and loudness by distance is lost.
+		float vol = (float) (Mth.clamp(loud, 0.08, 1.0) / BAND_JSON_VOLUME[band]);
+		float pitch = (float) (0.94 + level.random.nextFloat() * 0.1);
+		// Placed a few blocks from the camera toward the emission point: loudness is ours, not vanilla's distance falloff.
+		Vec3 dir = new Vec3(hit[4] - cam.x, hit[5] - cam.y, hit[6] - cam.z);
+		Vec3 at = dir.lengthSqr() < 1e-6 ? cam : cam.add(dir.normalize().scale(Math.min(8, dist)));
+		play(level, band, at.x, at.y, at.z, vol, pitch);
+		SonicBoomFx tail = new SonicBoomFx();
+		tail.dueTick = tick + SonicBoomTrack.crackGapTicks(t.length);
+		tail.x = at.x; tail.y = at.y; tail.z = at.z; tail.band = band; tail.volume = vol * 0.85f; tail.pitch = pitch * 0.97f;
+		CRACKS.add(tail);
+		if (loud > 0.6) ClientRecoilHandler.triggerScreenShake((float) Math.min(1.6, 0.9 * loud), band == 0 ? 12 : 6);
+		if (debug) {
+			String line = String.format(java.util.Locale.ROOT, "[SonicBoom] %s M%.2f 距航迹 %.0f 格 延迟 %.1f s 响度 %.2f", who, mach,
+					dist, hit[1] - hit[0], loud);
+			RadarAddonMod.LOGGER.info(line);
+			Minecraft.getInstance().gui.getChat().addMessage(Component.literal(line));
 		}
 	}
 
-	private static SonicBoomFx begin(ClientLevel level, long id, Vec3 pos, Vec3 vel, Object ship,
-									  AABB worldBox, Vec3 cam, boolean riding) {
-		Vec3 dir = unit(vel);
-		if (dir == null) return null;
-		AABB yard = VS2ReflectionHelper.getShipyardAABB(ship);
-		AABB box = yard != null ? yard : worldBox;
-		double sx = 8, sy = 4, sz = 8;
-		if (box != null) {
-			sx = Math.max(2.0, box.getXsize());
-			sy = Math.max(2.0, box.getYsize());
-			sz = Math.max(2.0, box.getZsize());
+	private static void cracks(ClientLevel level) {
+		for (Iterator<SonicBoomFx> it = CRACKS.iterator(); it.hasNext(); ) {
+			SonicBoomFx c = it.next();
+			if (tick < c.dueTick) continue;
+			play(level, c.band, c.x, c.y, c.z, c.volume, c.pitch);
+			it.remove();
 		}
+	}
+
+	private static void play(ClientLevel level, byte band, double x, double y, double z, float vol, float pitch) {
+		SoundEvent snd = band == 0 ? ModSounds.SONIC_BOOM_NEAR.get() : band == 1 ? ModSounds.SONIC_BOOM_MID.get() : ModSounds.SONIC_BOOM_FAR.get();
+		if (snd != null) level.playLocalSound(x, y, z, snd, SoundSource.WEATHER, vol, pitch, false);
+	}
+
+	/**
+	 * Transonic vapour cone near Mach 1: feeds {@link SonicVapourRenderer}, which draws it as one smooth milky bowl on the
+	 * hull (no particles: puffs read as lumps, user 10-23).
+	 */
+	private static void vapour(ClientLevel level, long id, boolean ridden, SonicBoomTrack t, Vec3 pos, Vec3 vel, AABB yard,
+							   double sx, double sy, double sz) {
+		double mach = t.speed() / soundMps;
+		boolean moving = vel != null && vel.lengthSqr() > 1e-4;
+		double strength = !moving || mach < 0.9 || mach > 1.08 ? 0
+				: SonicBoomTrack.vapour(mach, humidity(level, pos), pos.y - level.getSeaLevel());
+		if (strength < 0.05) strength = 0;
+		SonicVapourState s = strength > 0 ? SonicVapourRenderer.state(id) : SonicVapourRenderer.peek(id);
+		if (s == null) return;
 		double longest = Math.max(sx, Math.max(sy, sz));
-		double shortest = Math.min(sx, Math.min(sy, sz));
-		double mid = sx + sy + sz - longest - shortest;
-		double halfLen = Mth.clamp(longest * 0.46, 2.2, 32.0);
-		double hullR = Mth.clamp(0.52 * mid, 1.3, 14.0);
-		double puffScale = Mth.clamp(hullR * 1.35 + shortest * 0.35, 6.0, 24.0);
-
-		Vec3 shock = pos.add(dir.scale(halfLen * 0.85));
-		spawn(level, ModParticles.WARIUM_SHOCK_RING.get(), shock.x, shock.y, shock.z, 0, 0, 0);
-
-		if (LIVE.size() >= MAX_LIVE) {
-			Iterator<Map.Entry<Long, SonicBoomFx>> it = LIVE.entrySet().iterator();
-			if (it.hasNext()) it.remove();
+		s.target = strength;
+		s.tick = tick;
+		s.ridden = ridden;
+		s.length = longest;
+		s.span = sx + sy + sz - longest - Math.min(sx, Math.min(sy, sz));
+		s.wx = pos.x; s.wy = pos.y; s.wz = pos.z;
+		if (yard != null) {
+			Vec3 c = yard.getCenter();
+			s.yx = c.x; s.yy = c.y; s.yz = c.z;
+		} else {
+			s.yx = Double.NaN;
 		}
-		SonicBoomFx fx = new SonicBoomFx();
-		fx.shipId = id;
-		fx.smokeLeft = SMOKE_TICKS;
-		fx.puffPhase = 0;
-		fx.halfLen = halfLen;
-		fx.hullR = hullR;
-		fx.puffScale = puffScale;
-		fx.riding = riding;
-		fx.boomX = shock.x;
-		fx.boomY = shock.y;
-		fx.boomZ = shock.z;
-		fx.soundDelay = riding ? -1 : Mth.clamp((int) Math.round(pos.distanceTo(cam) / SOUND_MPS * 20.0), 0, 80);
-		fx.band = pos.distanceTo(cam) < 72.0 ? (byte) 0 : pos.distanceTo(cam) < 210.0 ? (byte) 1 : (byte) 2;
-		fx.soundDone = riding;
-		LIVE.put(id, fx);
-		return fx;
+		if (moving) {
+			Vec3 dir = vel.normalize();
+			s.dx = dir.x; s.dy = dir.y; s.dz = dir.z;
+		}
 	}
 
-	private static void puffFollow(ClientLevel level, SonicBoomFx fx, Vec3 pos, Vec3 vel) {
-		Vec3 dir = unit(vel);
-		if (dir == null) return;
-		double[] uv = basis(dir.x, dir.y, dir.z);
-		ParticleOptions vapor = ModParticles.SONIC_BOOM_VAPOR.get();
+	/**
+	 * Ground dust under a low, fast pass: from Mach 0.75 (full at 1.1) below max(30, 2.5 span) blocks of clearance,
+	 * stronger the lower. Puffs along this tick's ground track, thrown sideways fast enough that the band fans into a cone;
+	 * light tan tinted 20 % toward the ground block's map colour. Over water it is sea spray instead (user 10-23): white
+	 * puffs thrown higher that fall back, plus vanilla splash droplets.
+	 */
+	private static void dust(ClientLevel level, SonicBoomTrack t, Vec3 pos, double sx, double sy, double sz) {
+		double mach = t.speed() / soundMps, fast = Mth.clamp((mach - 0.75) / 0.35, 0, 1);
+		if (fast <= 0 || !t.previous(PREV)) return;
+		int gx = Mth.floor(pos.x), gz = Mth.floor(pos.z);
+		if (!level.hasChunk(gx >> 4, gz >> 4)) return;
+		double longest = Math.max(sx, Math.max(sy, sz)), span = sx + sy + sz - longest - Math.min(sx, Math.min(sy, sz));
+		double h = pos.y - level.getHeight(Heightmap.Types.MOTION_BLOCKING, gx, gz), hMax = Math.max(30, 2.5 * span);
+		if (h < -2 || h >= hMax) return;
+		double mx = pos.x - PREV[0], mz = pos.z - PREV[2], step = Math.sqrt(mx * mx + mz * mz);
+		if (step < 1e-3 || step > 200) return;
+		double strength = fast * (1 - Math.max(0, h) / hMax);
+		double ax = mx / step, az = mz / step, wide = 0.2 * span + 0.2 * Math.max(0, h);
 		RandomSource rng = level.random;
-		int age = SMOKE_TICKS - fx.smokeLeft;
-		float grow = Mth.clamp(age / (float) GROW_TICKS, 0.06f, 1.0f);
-		int phase = fx.puffPhase++;
-		int rings = age < 10 ? 2 : 3;
-		for (int i = 0; i < rings; i++) {
-			double t;
-			if (i == rings - 1) {
-				t = grow;
-			} else {
-				t = rng.nextDouble() * grow;
+		BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+		for (int i = (int) Math.round((8 + 30 * strength) * particleShare()); i > 0; i--) {
+			double u = rng.nextDouble(), side = rng.nextDouble() * 2 - 1, back = rng.nextDouble() * 0.5 * longest;
+			double x = PREV[0] + mx * u - ax * back - az * side * wide, z = PREV[2] + mz * u - az * back + ax * side * wide;
+			int bx = Mth.floor(x), bz = Mth.floor(z);
+			if (!level.hasChunk(bx >> 4, bz >> 4)) continue;
+			int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, bx, bz);
+			at.set(bx, top - 1, bz);
+			// Sideways at up to 45 % of the jet's speed: older puffs lie further back and further out (and have grown), so the
+			// band fans into a cone behind the jet (user 10-23).
+			double out = (0.15 + 0.85 * rng.nextDouble()) * 0.45 * step * Math.sqrt(strength) * Math.signum(side);
+			double along = 0.12 * step * rng.nextDouble(), vx = -az * out + ax * along, vz = ax * out + az * along;
+			if (level.getFluidState(at).is(FluidTags.WATER)) {
+				SonicDustParticle.spray(level, x, top + 0.2 + rng.nextDouble(), z, vx, (0.35 + 0.55 * rng.nextDouble()) * Math.sqrt(strength), vz,
+						(float) ((3 + 3 * rng.nextDouble()) * (0.7 + 0.6 * strength)));
+				// SplashParticle takes the horizontal speed and pops up on its own when vy is 0.
+				if (rng.nextDouble() < 0.6) level.addAlwaysVisibleParticle(ParticleTypes.SPLASH, true, x, top + 0.1, z, vx * 0.6, 0, vz * 0.6);
+				continue;
 			}
-			double s = Mth.lerp(t, fx.halfLen * 0.18, -fx.halfLen * 1.38);
-			double r = Mth.lerp(t, fx.hullR * 0.12, fx.hullR * 2.85);
-			int segs = t < 0.18 ? 5 : 10;
-			double puff = fx.puffScale * (0.55 + 0.55 * t);
-			for (int j = 0; j < segs; j++) {
-				double ang = (j / (double) segs) * Math.PI * 2.0 + phase * 0.13 + i * 0.27;
-				double ca = Math.cos(ang), sa = Math.sin(ang);
-				double jx = (rng.nextDouble() - 0.5) * r * 0.16;
-				double jy = (rng.nextDouble() - 0.5) * r * 0.12;
-				double jz = (rng.nextDouble() - 0.5) * r * 0.16;
-				double px = pos.x + dir.x * s + uv[0] * r * ca + uv[3] * r * sa + jx;
-				double py = pos.y + dir.y * s + uv[1] * r * ca + uv[4] * r * sa + jy;
-				double pz = pos.z + dir.z * s + uv[2] * r * ca + uv[5] * r * sa + jz;
-				spawn(level, vapor, px, py, pz, puff, 0, 0);
-			}
+			int c = level.getBlockState(at).getMapColor(level, at).col;
+			SonicDustParticle.spawn(level, x, top + 0.3 + 1.5 * rng.nextDouble(), z, vx, 0.15 + 0.35 * rng.nextDouble() * strength, vz,
+					(float) ((5 + 5 * rng.nextDouble()) * (0.7 + 0.6 * strength)),
+					0.656f + 0.2f * ((c >> 16 & 255) / 255f), 0.608f + 0.2f * ((c >> 8 & 255) / 255f), 0.512f + 0.2f * ((c & 255) / 255f));
 		}
 	}
 
-	private static void advanceFx(ClientLevel level) {
-		Iterator<Map.Entry<Long, SonicBoomFx>> it = LIVE.entrySet().iterator();
-		while (it.hasNext()) {
-			SonicBoomFx fx = it.next().getValue();
-			if (fx.smokeLeft > 0) fx.smokeLeft--;
-			if (!fx.soundDone) {
-				if (fx.soundDelay > 0) {
-					fx.soundDelay--;
-				} else {
-					playBoom(level, fx);
-					fx.soundDone = true;
-				}
-			}
-			if (fx.smokeLeft <= 0 && fx.soundDone) it.remove();
-		}
+	private static double particleShare() {
+		ParticleStatus p = Minecraft.getInstance().options.particles().get();
+		return p == ParticleStatus.ALL ? 1.0 : p == ParticleStatus.DECREASED ? 0.5 : 0.2;
 	}
 
-	private static void playBoom(ClientLevel level, SonicBoomFx fx) {
-		SoundEvent snd = fx.band == 0
-				? ModSounds.SONIC_BOOM_NEAR.get()
-				: fx.band == 1 ? ModSounds.SONIC_BOOM_MID.get() : ModSounds.SONIC_BOOM_FAR.get();
-		if (snd == null) return;
-		float vol = fx.band == 0 ? 1.15f : fx.band == 1 ? 0.95f : 0.88f;
-		float pitch = 0.96f + level.random.nextFloat() * 0.08f;
-		level.playLocalSound(fx.boomX, fx.boomY, fx.boomZ, snd, SoundSource.WEATHER, vol, pitch, false);
-		if (fx.band == 0) {
-			ClientRecoilHandler.triggerScreenShake(1.55f, 12);
-		} else if (fx.band == 1) {
-			ClientRecoilHandler.triggerScreenShake(0.45f, 6);
-		}
-	}
-
-	private static void spawn(ClientLevel level, ParticleOptions type,
-							   double x, double y, double z, double vx, double vy, double vz) {
-		if (type == null) return;
-		level.addAlwaysVisibleParticle(type, true, x, y, z, vx, vy, vz);
-	}
-
-	private static Vec3 unit(Vec3 v) {
-		if (v == null) return null;
-		double l = v.length();
-		if (l < 1.0e-4) return null;
-		return v.scale(1.0 / l);
-	}
-
-	private static double[] basis(double fx, double fy, double fz) {
-		double ax = Math.abs(fy) > 0.94 ? 1.0 : 0.0;
-		double ay = Math.abs(fy) > 0.94 ? 0.0 : 1.0;
-		double ux = fy * 0.0 - fz * ay;
-		double uy = fz * ax - fx * 0.0;
-		double uz = fx * ay - fy * ax;
-		double ul = Math.sqrt(ux * ux + uy * uy + uz * uz);
-		if (ul < 1.0e-6) {
-			ux = 0;
-			uy = 0;
-			uz = 1;
-			ul = 1;
-		}
-		ux /= ul;
-		uy /= ul;
-		uz /= ul;
-		double vx = fy * uz - fz * uy;
-		double vy = fz * ux - fx * uz;
-		double vz = fx * uy - fy * ux;
-		return new double[]{ux, uy, uz, vx, vy, vz};
+	/** 0..1: rain on the spot is saturated air, open water is moist, otherwise middling. */
+	private static double humidity(ClientLevel level, Vec3 pos) {
+		BlockPos at = BlockPos.containing(pos);
+		int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, at.getX(), at.getZ());
+		if (level.isRainingAt(at.atY(Math.max(at.getY(), top)))) return 1.0;
+		BlockPos sea = new BlockPos(at.getX(), level.getSeaLevel() - 1, at.getZ());
+		if (level.hasChunkAt(sea) && level.getFluidState(sea).is(FluidTags.WATER)) return 0.8;
+		return 0.55;
 	}
 }

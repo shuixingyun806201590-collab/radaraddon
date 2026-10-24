@@ -40,6 +40,8 @@ public final class WorldMapEngine {
     /** 机载左侧 GPS：只采面板视野，不走全屏地图的区块预算和远距扫描。 */
     public boolean hudPanel;
     private int hudScan;
+    /** Tiles that may still come off disk this tick (trySample). */
+    private int tileLoadsLeft;
 
     private double viewLeft, viewTop, viewRight, viewBottom;
     private int viewLod;
@@ -73,6 +75,7 @@ public final class WorldMapEngine {
             WorldMapPreview.onLogout();
         }
 
+        tileLoadsLeft = mapOpen ? 3 : 1;
         if (viewAge < 200) viewAge++;
         else hasView = false;
 
@@ -177,8 +180,14 @@ public final class WorldMapEngine {
     private boolean trySample(ClientLevel level, int cx, int cz, int dx, int dz) {
         LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);
         if (chunk == null || chunk.isEmpty()) return false;
-        WorldMapTile tile = getOrCreate(0, Math.floorDiv(cx, WorldMapCoords.CHUNKS),
-                Math.floorDiv(cz, WorldMapCoords.CHUNKS));
+        int trx = Math.floorDiv(cx, WorldMapCoords.CHUNKS), trz = Math.floorDiv(cz, WorldMapCoords.CHUNKS);
+        // A tile not in memory costs a disk read plus a full fold through up to 7 parent levels (each possibly another read):
+        // hitch 10-23 caught 230 ms in one client tick here. One such tile per tick; the rest of the chunks wait a tick.
+        if (peekResident(0, trx, trz) == null) {
+            if (tileLoadsLeft <= 0) return false;
+            tileLoadsLeft--;
+        }
+        WorldMapTile tile = getOrCreate(0, trx, trz);
         int lcx = Math.floorMod(cx, WorldMapCoords.CHUNKS);
         int lcz = Math.floorMod(cz, WorldMapCoords.CHUNKS);
         boolean near = Math.abs(dx) <= 1 && Math.abs(dz) <= 1 && refreshTick % 100 == 0;

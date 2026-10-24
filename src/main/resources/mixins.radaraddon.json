@@ -149,6 +149,7 @@
         "client.MixinModelBlockRendererRackShift",
         "client.MixinClientChunkCacheShipYardGuard",
         "client.MixinClientPacketListenerShipyardChunk",
+        "client.MixinClientPacketListenerMunitionSmooth",
         "client.MixinParticleShouldCull",
         "client.MixinEntityRenderDispatcherSeekerHide",
         "client.MixinSingleQuadParticleFarDepth",

@@ -23,6 +23,7 @@ public final class FleetClient {
   e.registerEntityRenderer(FleetRegistry.KH35U.get(),FleetMissileRenderer::new);
   e.registerEntityRenderer(FleetRegistry.KH32.get(),FleetMissileRenderer::new);
   e.registerEntityRenderer(FleetRegistry.VIKHR.get(),FleetMissileRenderer::new);
+  e.registerEntityRenderer(FleetRegistry.S25O.get(),FleetMissileRenderer::new);
 
   e.registerEntityRenderer(FleetRegistry.LD10.get(),FleetMissileRenderer::new);
   e.registerEntityRenderer(FleetRegistry.KH58.get(),FleetMissileRenderer::new);

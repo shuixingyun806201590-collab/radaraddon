@@ -123,7 +123,9 @@ public class MineDispenserTansheEntity extends AbstractArrow implements ItemSupp
 
     @Override
     public void tick() {
+        com.yourname.radaraddon.munition.BombAero.before(this);
         super.tick();
+        com.yourname.radaraddon.munition.BombAero.after(this, this.inGround);
         BombFallAudio.tick(this);
         if (this.level().isClientSide()) {
             return;
