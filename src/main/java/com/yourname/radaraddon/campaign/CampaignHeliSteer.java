@@ -24,8 +24,8 @@ public final class CampaignHeliSteer {
     /**
      * The hull's horizontal nose in the world as TAOV flies it: ship-local +Z, whatever its ai_flight block faces. It was read from the
      * ai_flight facing for the ch53 (built along X, facing east), but TAOV still flies that hull along its Z: steering by the facing made
-     * the hover turn and TAOV pull 90 degrees apart (10-24 log: "hover turn stalled ... dot -0.97" after 3 s, flying sideways). A ch53
-     * that looks right needs its blueprint rotated so the fuselage lies along Z like every other one.
+     * the hover turn and TAOV pull 90 degrees apart (10-24 log: "hover turn stalled ... dot -0.97" after 3 s, flying sideways). The ch53
+     * blueprint is now turned to the common layout (fuselage along Z, nose +Z, jets facing the nose: tools/ai/rotate_ai_blueprint.py).
      */
     static Vec3 nose(ServerLevel l,Object ship,long sid){
         Vec3 w=VS2ReflectionHelper.transformDirectionToWorld(ship,new Vec3(0,0,1));if(w==null)return new Vec3(0,0,1);
