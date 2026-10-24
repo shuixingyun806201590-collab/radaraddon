@@ -58,5 +58,6 @@ python tools/ai/jar_ai_blueprint.py sync --game "<实例目录>" --world "<训�
 - [2026-10-16 本机交接结果](tasks/2026-10-16-jar-ai-blueprints-local.md)：编译封存和隔离运行证据；用户已要求停止后续测试，仅上传 GitHub。
 - `default-rseji-AGM.nbt` 内部键是 `default:rsAGM`（文件名与键不一致，`check` 会 WARN）。生成池行 `default:rseji-AGM` 只有玩家文件夹自带该键才生效。
   旧文件按约定不改；要修就由用户决定：`add` 一份 `--name rseji-AGM --replace` 改写键。
+  2026-10-24 起 `DsBundledAiSchematics.inject` 对内部键与文件名不一致的文件另按文件名登记一份（FOX2-2/FOX3-2 配对除外），`default:rseji-AGM` 与 `default:rsAGM` 都可用。原因：战役直升机 `HELI_BLUEPRINT=default:rseji-AGM` 找得到池行却没有蓝图，TAOV 生成到一半 "Failed to repair … Abort spawn"，把池里一格的 blank 空壳当成飞机全推力推走（日志 `excessive force … mass 100 kg`），其 AI 假玩家一路生成区块，TPS 1 后内存崩溃。战役生成前另查 `TaovAiBridge.schematicMissing`，缺蓝图走回退机型；失败生成若仍返回船号则删掉。
 - TAOV 不在本仓库编译依赖里可见源码；格式结论来自现有 10 份内置蓝图与 `DsBundledAiSchematics` 的反序列化调用（`SchematicKey/AISchematic.deserialize`）。
 - 蓝图是纯资源，不改 Registry ID / SavedData；不涉及网络协议。

@@ -89,6 +89,17 @@ public final class DsBundledAiSchematics {
 					String want = file.contains("FOX3-2") ? "noxes-FOX3-2" : "noxes-FOX2-2";
 					key = keyClz.getConstructor(String.class, String.class).newInstance("default", want);
 				}
+				// A file whose inner key differs from its name (default-rseji-AGM.nbt is keyed default:rsAGM) is also put under the
+				// name: the pool row and the campaign helicopter ask for default:rseji-AGM, and TAOV spawning a row with no schematic
+				// leaves a one-block hull flying at full thrust (10-24, TPS 1). The inner key stays as it was.
+				Object named = fileKey(keyClz, file);
+				if (!pair && named != null && !named.equals(key) && loaded.get(named) == null) {
+					Object alias = bodyDecode.invoke(null, root.getCompound("schematicsContent"));
+					if (alias != null) {
+						loaded.put(named, alias);
+						added++;
+					}
+				}
 				Object existing = loaded.get(key);
 				if (existing != null && !pair) {
 					skip++;
@@ -112,6 +123,20 @@ public final class DsBundledAiSchematics {
 		}
 		if (added > 0 || skip > 0) {
 			RadarAddonMod.LOGGER.info("[radaraddon] bundled AI schematics added={} skipExisting={}", added, skip);
+		}
+	}
+
+	/** The key the file name spells, {@code <namespace>-<name>.nbt} (namespaces have no '-'); null if it does not parse. */
+	private static Object fileKey(Class<?> keyClz, String file) {
+		String base = file.substring(0, file.length() - 4);
+		int dash = base.indexOf('-');
+		if (dash <= 0 || dash == base.length() - 1) {
+			return null;
+		}
+		try {
+			return keyClz.getConstructor(String.class, String.class).newInstance(base.substring(0, dash), base.substring(dash + 1));
+		} catch (Throwable t) {
+			return null;
 		}
 	}
 

@@ -140,6 +140,14 @@ check("for(int i=0;i<CampaignSiege.airCap(s);i++)spawnSlot(l,d,s,0,in);" in fron
 check("count=s.failures>0?CampaignSiege.FORMATION_PUNISHED:CampaignSiege.FORMATION" in front and "if(s.wave<2)return;" in front, "formation of 2 (3 after a failed side mission) from wave 2")
 check("ExplosionInteraction.NONE" in raids and "CampaignFront.egress(u)" in raids, "formation bombs keep the terrain; empty bombers fly on")
 check("new LittlebombEntity(" in raids and "MiluStrikeOps.NBT_NOGRIEF" in raids and "BombBallistics.impact(" in raids and "isPositionEntityTicking" in raids, "raid bombers drop real little bombs ahead of the target (formation ones break no blocks); no ticking chunk -> ground blast")
+bodies_src = (ROOT / "src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java").read_text(encoding="utf-8")
+bundled_src = (ROOT / "src/main/java/com/yourname/radaraddon/deadlystrike/DsBundledAiSchematics.java").read_text(encoding="utf-8")
+bridge_src = (ROOT / "src/main/java/com/yourname/radaraddon/arena/TaovAiBridge.java").read_text(encoding="utf-8")
+check("public static boolean schematicMissing(" in bridge_src and "TaovAiBridge.schematicMissing(" in bodies_src
+      and "AIVehicleUnit template=spawnable(u.blueprint);" in bodies_src and "template=find(" not in bodies_src[bodies_src.index("private static boolean materialize("):bodies_src.index("static int countHull(")],
+      "campaign never spawns a pool row whose schematic TAOV has not loaded (falls back instead)")
+check("dropOrphan(l,result.id)" in bodies_src, "a failed spawn that still returns a hull id gets that hull removed")
+check("fileKey(keyClz, file)" in bundled_src and "loaded.put(named, alias)" in bundled_src, "bundled schematics also registered under their file-name key (default:rseji-AGM)")
 check("u.pos.add(h.normalize().scale(800))" in front and "vanish(l,d,u)" in front, "egress 800 blocks then vanish")
 check("s.waveEnd+=CampaignSiege.extendTicks(s)" in front and "s.formationDropped&&!killed?d.clock" in front, "each successful drop extends the wave; untouched formation: next one at once")
 check("CampaignFront.formationHit(l,siege)" in raids and "if(s.formationDropped)return;s.formationDropped=true;if(s.endSent)return;" in front, "the extension comes with the first bomb, not after the formation has left")
