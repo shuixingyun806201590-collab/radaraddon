@@ -147,6 +147,7 @@
         "client.MixinMinecraftShaderGui",
         "client.MixinScreenShaderGui",
         "client.MixinGuiGraphicsFleetIcon",
+        "client.MixinRenderSystemFlipProbe",
         "client.MixinBlockEntityRackModelData",
         "client.MixinModelBlockRendererRackShift",
         "client.MixinClientChunkCacheShipYardGuard",

@@ -106,6 +106,7 @@ public final class GpuProbe {
 		java.util.Arrays.fill(slotLive, false);
 		frames = 0;
 		dropped = 0;
+		flipNs = pollNs = flips = polls = flipStart = pollStart = 0;
 		cpuSum = 0;
 		frame = 0;
 		abMask = mask;
@@ -173,6 +174,37 @@ public final class GpuProbe {
 			slotCpu[slot] = System.nanoTime() - cpuStart;
 			slotLive[slot] = true;
 			inFrame = false;
+		}
+	}
+
+	/**
+	 * Present split (user 10-25: a laptop already on the discrete GPU at 25 FPS; hitch: a third of each frame in glfwPollEvents +
+	 * glfwSwapBuffers while the GPU was busy 18 %): RenderSystem.flipFrame and the window/input message pump inside it timed apart
+	 * (MixinRenderSystemFlipProbe). Render thread only; a static check while no run is on.
+	 */
+	private static long flipStart, pollStart, flipNs, pollNs, flips, polls;
+
+	public static void flipBegin() {
+		if (on) flipStart = System.nanoTime();
+	}
+
+	public static void flipEnd() {
+		if (on && flipStart != 0) {
+			flipNs += System.nanoTime() - flipStart;
+			flips++;
+			flipStart = 0;
+		}
+	}
+
+	public static void pollBegin() {
+		if (on) pollStart = System.nanoTime();
+	}
+
+	public static void pollEnd() {
+		if (on && pollStart != 0) {
+			pollNs += System.nanoTime() - pollStart;
+			polls++;
+			pollStart = 0;
 		}
 	}
 
@@ -247,6 +279,7 @@ public final class GpuProbe {
 		out.add(String.format(Locale.ROOT, "§eGPU 探针 %.1f s：%d 帧（未及时返回丢弃 %d）", seconds, frames, dropped));
 		if (frames == 0) return out;
 		out.addAll(verdict(seconds * 1000 / Math.max(1, frames + dropped), cpuSum / frames, secSum[FRAME] / frames));
+		if (flips > 0) out.addAll(present(flipNs / 1e6 / flips, pollNs / 1e6 / flips, polls / (double) flips));
 		for (int i = 0; i < SECTION.length; i++) {
 			if (secFrames[i] == 0) continue;
 			out.add(String.format(Locale.ROOT, "§f%s§7：GPU 平均 %.3f ms，最大 %.2f ms（%d 帧）",
@@ -270,6 +303,16 @@ public final class GpuProbe {
 	 * GPU. A GPU frame well under the CPU one means the GPU waits on the CPU; a GPU frame close to the whole frame interval means
 	 * the CPU waits on the GPU (spark 10-24: 56 % of the client thread waiting on the GPU, with shaders, in a fight).
 	 */
+	/** Frame hand-off: message pump (input and window events) vs giving the frame to the driver (swap: vsync, driver frame cap, queue). */
+	static List<String> present(double flipMs, double pollMs, double pollsPerFrame) {
+		List<String> out = new ArrayList<>();
+		double swapMs = Math.max(0, flipMs - pollMs);
+		out.add(String.format(Locale.ROOT, "§f交画面§7：%.2f ms/帧 = 处理输入/窗口消息 %.2f ms（每帧 %.1f 次）+ 交给驱动 %.2f ms", flipMs, pollMs, pollsPerFrame, swapMs));
+		if (pollMs >= 2) out.add("§c输入/窗口消息处理慢：鼠标回报率 4000/8000 Hz 改 1000 Hz，退出 RGB/宏/录屏叠加软件后再测；看鼠标静止时帧数是否明显回升");
+		if (swapMs >= 3) out.add("§c驱动在交画面时等待：游戏内关垂直同步、最大帧率调无限；N 卡面板关'最大帧速率'、'垂直同步'、'低延迟模式'，关 Whisper/电池优化");
+		return out;
+	}
+
 	static List<String> verdict(double intervalMs, double cpuMs, double gpuMs) {
 		List<String> out = new ArrayList<>();
 		out.add(String.format(Locale.ROOT, "§7帧间隔 %.2f ms（%.0f FPS），渲染段 CPU %.2f ms，整帧 GPU %.2f ms", intervalMs, 1000 / intervalMs, cpuMs, gpuMs));
