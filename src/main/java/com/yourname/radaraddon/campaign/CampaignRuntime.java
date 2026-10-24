@@ -28,38 +28,51 @@ public final class CampaignRuntime {
     @SubscribeEvent public static void tick(TickEvent.LevelTickEvent e){
         if(e.phase!=TickEvent.Phase.END||!(e.level instanceof ServerLevel l)||!VsPhysics.isLiveLevel(l)||l.dimension()!=Level.OVERWORLD)return;
         CampaignSavedData d=CampaignSavedData.get(l);if(!d.enabled)return;boolean held=d.paused||l.players().stream().noneMatch(p->!p.isSpectator()&&!(p instanceof net.minecraftforge.common.util.FakePlayer));CampaignBodies.holdAll(l,d,held);if(held){for(CampaignUnit unit:d.units.values())if(unit.kind==CampaignKind.RADAR)com.yourname.radaraddon.guidance.RadiatingEmitterIndex.remove(l,net.minecraft.core.BlockPos.containing(unit.pos));return;}
+        CampaignBudget.begin();
+        try{run(l,d);}finally{CampaignBudget.end(d.clock);}
+    }
+    /** One campaign tick; each part's time is charged to CampaignBudget (slow ticks log where it went). */
+    private static void run(ServerLevel l,CampaignSavedData d){
         d.clock++;
         com.yourname.radaraddon.munition.terrain.AmmoBaseHeightService.setEnabled(true);
         com.yourname.radaraddon.munition.terrain.AmmoBaseHeightService.prepare(l);
         com.yourname.radaraddon.munition.terrain.AmmoBaseHeightService.drain(l);
         if(!d.initialized)initialize(l,d);
-        CampaignCombat.tick(l,d);CampaignThreats.tick(l,d);boolean moved=false;
+        long t=System.nanoTime();
+        CampaignCombat.tick(l,d);t=CampaignBudget.mark(CampaignBudget.COMBAT,t);CampaignThreats.tick(l,d);t=CampaignBudget.mark(CampaignBudget.THREATS,t);boolean moved=false;
         for(CampaignUnit u:new ArrayList<>(d.units.values())){
             if(!u.alive()||!u.kind.mobile())continue;
             if(u.live()){if(u.shell)CampaignShell.tick(l,d,u);else CampaignBodies.update(l,d,u);moved=true;continue;}
             if(!u.representation.equals("VIRTUAL"))continue; // an interrupted transfer must reconcile before movement
             move(l,d,u);moved=true;
         }
+        t=CampaignBudget.mark(CampaignBudget.UNITS,t);
         CampaignFront.animate(l,d); // the supply pallet lowered under a hovering transport
+        t=CampaignBudget.mark(CampaignBudget.ANIMATE,t);
         CampaignWreck.tick(l,d); // shot-down aircraft spiral down before they are removed
+        t=CampaignBudget.mark(CampaignBudget.WRECK,t);
         if(d.clock%20!=0)return;
         if(d.nodes.values().stream().filter(n->!n.depot()).count()<12)createNode(l,d);
         if(d.clock%200==0)rebalance(l,d);
+        t=CampaignBudget.mark(CampaignBudget.NODES,t);
         for(CampaignNode n:d.nodes.values()){
             CampaignBases.tick(l,d,n);
+            t=CampaignBudget.mark(CampaignBudget.BASES,t);
             updateNode(l,d,n);
+            t=CampaignBudget.mark(CampaignBudget.NODES,t);
         }
-        CampaignFront.tick(l,d);
-        CampaignIntruders.tick(l,d);
-        CampaignBodies.schedule(l,d);
-        CampaignIntel.tick(l,d);
-        CampaignRaids.tick(l,d);
-        CampaignRewards.deliver(l,d);
+        CampaignFront.tick(l,d);t=CampaignBudget.mark(CampaignBudget.FRONT,t);
+        CampaignIntruders.tick(l,d);t=CampaignBudget.mark(CampaignBudget.INTRUDERS,t);
+        CampaignBodies.schedule(l,d);t=CampaignBudget.mark(CampaignBudget.SCHEDULE,t);
+        CampaignIntel.tick(l,d);t=CampaignBudget.mark(CampaignBudget.INTEL,t);
+        CampaignRaids.tick(l,d);t=CampaignBudget.mark(CampaignBudget.RAIDS,t);
+        CampaignRewards.deliver(l,d);t=CampaignBudget.mark(CampaignBudget.REWARDS,t);
+        CampaignPoolWarm.tick(l,d);CampaignBudget.mark(CampaignBudget.POOL,t);
         d.prune();
         // Moving units, live battles and node state changes persist; an idle campaign only persists its clock once a minute.
         if(moved||d.clock%1200==0||d.nodes.values().stream().anyMatch(n->n.battleStart>=0||n.inTransit!=null||n.placing))d.setDirty();
     }
-    @SubscribeEvent public static void unload(LevelEvent.Unload e){if(e.getLevel() instanceof ServerLevel l){CampaignIntel.clear(l);CampaignCombat.clear(l);com.yourname.radaraddon.vs2.KinematicShipVelocity.clear();CampaignEmcon.clear();java.util.Arrays.fill(COAST,null);java.util.Arrays.fill(SITE_MISSES,0);CampaignTerrain.clearCache();CampaignIntruders.clear();CampaignWreck.clear();CampaignFront.clearTransient();}}
+    @SubscribeEvent public static void unload(LevelEvent.Unload e){if(e.getLevel() instanceof ServerLevel l){CampaignIntel.clear(l);CampaignSight.clear();CampaignCombat.clear(l);com.yourname.radaraddon.vs2.KinematicShipVelocity.clear();CampaignEmcon.clear();java.util.Arrays.fill(COAST,null);java.util.Arrays.fill(SITE_MISSES,0);CampaignTerrain.clearCache();CampaignIntruders.clear();CampaignWreck.clear();CampaignFront.clearTransient();}}
     private static void initialize(ServerLevel l,CampaignSavedData d){
         // 单一敌对势力（用户 10-19）：四个地理战区同色，共 12 节点，每区 3 个。
         int[] colors={0xDE7164,0xDE7164,0xDE7164,0xDE7164};Random r=new Random(l.getSeed()^0x43414d504149474eL);

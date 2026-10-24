@@ -260,6 +260,7 @@ public final class CampaignBodies {
             // Physics full: only a unit that will be a shell (outside shell_near) may come in.
             if(physicsFull&&!(transportOver&&mustBeReal(d,u))&&!(CampaignShell.kind(u.kind)&&CampaignRuntime.near(l,u.pos)>d.config.get("shell_near")))continue;
             if(tries++>=3)break;
+            if(formation==0&&!CampaignBudget.take())break; // tick budget spent: next round (a formation's mates still come in together)
             // Spawned (live, or awaiting its ack) uses the slot.
             // A stronghold formation comes in together: the rest of it may spawn this same tick (it used to be one hull per spawn_gap, the lead
             // real and its wingmen still virtual when it reached the site; 10-24 "one plane in the sky").

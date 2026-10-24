@@ -257,6 +257,19 @@ camp_dir = ROOT / "src/main/java/com/yourname/radaraddon/campaign"
 leaks = [f.name for f in camp_dir.glob("*.java") if f.name != "CampaignChunks.java" and ".hasChunkAt(" in f.read_text(encoding="utf-8")]
 check(not leaks and "getChunkNow(p.getX()>>4,p.getZ()>>4)!=null" in rd("CampaignChunks.java"),
       "campaign guard-then-read checks use loaded-now chunks, not ticket-level hasChunkAt (hitch 10-25 sync loads) " + str(leaks))
+budget = rd("CampaignBudget.java"); rt = rd("CampaignRuntime.java")
+check("try{run(l,d);}finally{CampaignBudget.end(d.clock);}" in rt and "CampaignBodies.schedule(l,d);t=CampaignBudget.mark(CampaignBudget.SCHEDULE,t);" in rt
+      and "if (heavyDone && !room())" in budget and "heavyDone = true;" in budget,
+      "campaign tick budget: heavy work past 6 ms waits a round, one heavy op per tick always runs; slow ticks log per-part time")
+check("if(d.clock<n.seatRetryAt||!CampaignBudget.take())return;" in rd("CampaignBases.java") and "if(formation==0&&!CampaignBudget.take())break;" in bodies4,
+      "node placement and materialization ask the budget (formation mates still spawn together)")
+warm = rd("CampaignPoolWarm.java")
+check("TaovAiBridge.joinBlank(l)" in warm and "spare >= SPARE" in warm and "!quiet(d)" in warm and "getAverageTickTime() > TICK_MS" in warm
+      and "CampaignPoolWarm.tick(l,d);" in rt, "TAOV pool kept 3 blank hulls ahead of need, built only when quiet with a healthy tick")
+sight = rd("CampaignSight.java")
+check("CampaignSight.clear(l,p,u,playerPos(p).add(0,p.getEyeHeight(),0),u.pos,d.clock)" in rd("CampaignIntel.java") and "Heightmap.Types.OCEAN_FLOOR" in sight
+      and "if (++under >= 2) return true;" in sight and "for (double s = END_SKIP; s <= len - END_SKIP; s += STEP)" in sight and "now - hit[0] < HOLD" in sight,
+      "visual sighting: terrain screen on loaded heightmaps (two samples under, ends skipped), full clip otherwise, answer held 1 s")
 check('VERSION="9"' in rd("CampaignNetwork.java") and "CampaignSiegeView.site(" in rd("CampaignIntel.java"), "snapshot carries wave-defence sites (channel 9)")
 
 print(f"{'PASS' if FAIL == 0 else 'FAIL'} campaign_capture {PASS} passed, {FAIL} failed")

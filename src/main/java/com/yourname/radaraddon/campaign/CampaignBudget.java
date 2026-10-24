@@ -1,0 +1,72 @@
+package com.yourname.radaraddon.campaign;
+
+import com.yourname.radaraddon.RadarAddonMod;
+
+/**
+ * Time budget for one campaign tick (user 10-25 "技术突破类型的优化"; hitch 10-25: campaign ticks up to 2.6 s when node placement,
+ * materialization and sighting landed on the same 20-tick boundary). The light per-tick work always runs; each heavy operation
+ * (laying a node, materializing a hull, filling the TAOV pool) asks take() first: past BUDGET_NS it waits for the next round, but
+ * one heavy operation per tick always goes, so nothing starves. A tick over SLOW_LOG_NS logs where its time went. Top-level class.
+ */
+final class CampaignBudget {
+    private CampaignBudget() {}
+
+    static final long BUDGET_NS = 6_000_000L, SLOW_LOG_NS = 50_000_000L, LOG_GAP = 600;
+    static final int COMBAT = 0, THREATS = 1, UNITS = 2, ANIMATE = 3, WRECK = 4, BASES = 5, NODES = 6, FRONT = 7, INTRUDERS = 8,
+            SCHEDULE = 9, INTEL = 10, RAIDS = 11, REWARDS = 12, POOL = 13;
+    static final String[] PART = {"combat", "threats", "units", "pallet", "wreck", "bases", "nodes", "front", "intruders", "schedule",
+            "intel", "raids", "rewards", "pool"};
+    private static final long[] SPENT = new long[PART.length];
+    private static long start, lastLog = Long.MIN_VALUE / 2;
+    private static boolean heavyDone;
+    private static int deferred;
+
+    static void begin() {
+        start = System.nanoTime();
+        java.util.Arrays.fill(SPENT, 0);
+        heavyDone = false;
+        deferred = 0;
+    }
+
+    /** Charges the time since {@code since} to a part; returns now. */
+    static long mark(int part, long since) {
+        long now = System.nanoTime();
+        SPENT[part] += now - since;
+        return now;
+    }
+
+    static boolean room() {
+        return System.nanoTime() - start < BUDGET_NS;
+    }
+
+    /** May a heavy operation run now: inside the budget, or the first one this tick. False counts it as deferred. */
+    static boolean take() {
+        if (heavyDone && !room()) {
+            deferred++;
+            return false;
+        }
+        heavyDone = true;
+        return true;
+    }
+
+    /** Nothing heavy ran this tick and there is room: optional work (pool warm-up) only then. */
+    static boolean idle() {
+        return !heavyDone && room();
+    }
+
+    static void end(long clock) {
+        long total = System.nanoTime() - start;
+        if (total < SLOW_LOG_NS || clock - lastLog < LOG_GAP) return;
+        lastLog = clock;
+        StringBuilder b = new StringBuilder();
+        Integer[] order = new Integer[PART.length];
+        for (int i = 0; i < order.length; i++) order[i] = i;
+        java.util.Arrays.sort(order, new CampaignBudgetOrder(SPENT));
+        for (int i : order) {
+            if (SPENT[i] < 1_000_000L) break;
+            if (b.length() > 0) b.append(", ");
+            b.append(PART[i]).append(' ').append(SPENT[i] / 1_000_000L).append(" ms");
+        }
+        RadarAddonMod.LOGGER.warn("Campaign tick {} ms: {} (heavy work deferred this tick: {})", total / 1_000_000L, b, deferred);
+    }
+}

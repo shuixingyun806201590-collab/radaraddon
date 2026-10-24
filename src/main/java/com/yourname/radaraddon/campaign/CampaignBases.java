@@ -300,7 +300,7 @@ public final class CampaignBases {
     static final int SEAT_GIVE_UP=3;
     /** @param only null = lay the whole node; else just these (replacement) components next to the standing ones. */
     private static void place(ServerLevel l,CampaignSavedData d,CampaignNode n,Set<CampaignUnit> only){
-        if(d.clock<n.seatRetryAt)return;
+        if(d.clock<n.seatRetryAt||!CampaignBudget.take())return; // heavy (site search, clearing, foundations): next round once this tick's budget is spent
         boolean partial=only!=null;
         // A player's base appeared here after the node was planned: move the node instead of waiting forever (it would keep firing invisibly).
         if(!partial&&CampaignTerrain.protectedArea(l,n.pos.x,n.pos.z)){n.diagnostic="player_site_conflict";CampaignRuntime.relocate(l,d,n,"player_site_conflict");return;}
