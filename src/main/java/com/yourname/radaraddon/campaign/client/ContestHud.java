@@ -61,8 +61,9 @@ import static com.yourname.radaraddon.campaign.client.ThreatIcons.seg;
  *    stack of reports, the top one's approval box ticked in red by a pen that comes in and lifts away ("RELEASE REQUEST /
  *    PENDING → APPROVED"). A hard cut to a split screen. Left: a fighter in pure side view, the camera pushes in on the
  *    anti-radiation missile on its pylon; radar waves sweep in from an emitter off to the lower right, the seeker picks
- *    them up and locks ("ARM / EMITTER DETECTED → LOCK") while two badges hung under it show its interchangeable modules
- *    (a radar-wave icon on the seeker, a radiation trefoil on the warhead); the missile drops and fires away ("LAUNCH"), the camera eases
+ *    them up and locks ("ARM / EMITTER DETECTED → LOCK") while two badges at its seeker head show its interchangeable
+ *    modules (above: a radar dish struck through with a red X - anti-radiation; below: a radiation trefoil turning,
+ *    breathing a red glow and flashing - nuclear); the missile drops and fires away ("LAUNCH"), the camera eases
  *    back to the empty pylon. Right: the skyline, "TAC-NUC SUPPORT / T-3 T-2 T-1", a detonation - white-out spilling into
  *    the left half, a fireball climbing into a mushroom cloud with a condensation ring and base surge, and the dust shock
  *    wall rolling in at the lens with the heaviest shake of the set.
@@ -1075,13 +1076,13 @@ public final class ContestHud {
                 brackets(c, sx, sy, r, r, st > ARM_LOCK ? HOS : AMB, .9f);
             }
             if (st > ARM_BADGES && st < ARM_LAUNCH + .15) {   // the missile's two modules: an anti-radiation seeker, a nuclear warhead
-                double pop = outCubic(seg(st, ARM_BADGES, ARM_BADGES + .2)), ba = st < ARM_LAUNCH ? 1 : 1 - (st - ARM_LAUNCH) / .15;
-                double wx = aimX + (jx + js * (m[0] + 6 * as) - fx) * z, wy = aimY + (jy + js * m[1] - fy) * z;
-                int seekerEdge = st > ARM_LOCK ? HOS : st > ARM_DETECT ? AMB : W2;   // hung below the missile, over the cloud tops
-                c.line(sx - 3, sy + 2, sx + 4, sy + 17 - 6 * pop, .5, W2, (float) (.7 * ba));
-                badge(c, sx + 4, sy + 17, 0, seekerEdge, (float) ba, pop);
-                c.line(wx, wy + 2, wx - 12, wy + 17 - 6 * pop, .5, W2, (float) (.7 * ba));
-                badge(c, wx - 12, wy + 17, 1, HOS, (float) (ba * (.75 + .25 * Math.sin(t * 6))), pop);
+                double pop = outCubic(seg(st, ARM_BADGES, ARM_BADGES + .2)), fade = st < ARM_LAUNCH ? 1 : 1 - (st - ARM_LAUNCH) / .15, age = st - ARM_BADGES;
+                int seekerEdge = st > ARM_LOCK ? HOS : st > ARM_DETECT ? AMB : W2;
+                // both at the seeker head: the anti-radiation one above it, the warhead one below it
+                c.line(sx - 3, sy - 2, sx + 6, sy - 17 + 6 * pop, .5, W2, (float) (.7 * fade));
+                badge(c, sx + 6, sy - 17, 0, seekerEdge, (float) fade, pop, age);
+                c.line(sx - 3, sy + 2, sx + 6, sy + 17 - 6 * pop, .5, W2, (float) (.7 * fade));
+                badge(c, sx + 6, sy + 17, 1, HOS, (float) fade, pop, age);
             }
             if (st > ARM_LAUNCH + .1 && st < ARM_LAUNCH + .2) c.fill(rect(cx - bw / 2, y, pw2, bh), 0xFFF1C4, .25f);
             c.pop();
@@ -1176,28 +1177,42 @@ public final class ContestHud {
     }
 
     /**
-     * A module badge centred on (x, y): a dark tile with a coloured edge and its icon - kind 0 a radar emitter (a dot and
-     * two arcs: the anti-radiation seeker), kind 1 a radiation trefoil (the nuclear warhead). pop scales it in.
+     * A module badge centred on (x, y), age since it popped in (pop scales it in): a dark tile with a coloured edge and an
+     * animated icon. Kind 0, the anti-radiation seeker: a half-disc radar dish with its feed square to its face, on a stand, then two red slashes drawn across it
+     * (an X), pulsing. Kind 1, the nuclear warhead: a radiation trefoil turning slowly, a red glow breathing behind it, a
+     * bright flash running through it every 1.2 s.
      */
-    private static void badge(ThreatCanvas c, double x, double y, int kind, int edge, float a, double pop) {
+    private static void badge(ThreatCanvas c, double x, double y, int kind, int edge, float a, double pop, double age) {
         double r = 6 * pop;
         double[] tile = rect(x - r, y - r, 2 * r, 2 * r);
+        if (kind == 1) c.fill(ThreatCanvas.circle(x, y, r * 1.7, r * 1.7), HOS, (float) (a * .22 * (.5 + .5 * Math.sin(age * 4))));   // breathing glow
         c.fill(tile, 0x0B0F15, .85f * a);
         c.stroke(tile, true, .6, edge, a);
         if (kind == 0) {
-            double ox = x - 2.6 * pop, oy = y + 2.6 * pop, dot = .9 * pop;
-            c.fill(ThreatCanvas.circle(ox, oy, dot, dot), edge, a);
-            for (double rr : new double[]{2.6, 4.6}) {
-                double[] arc = new double[18];
-                for (int i = 0; i <= 8; i++) {
-                    double ang = -Math.PI / 2 + i / 8.0 * Math.PI / 2;
-                    arc[2 * i] = ox + Math.cos(ang) * rr * pop; arc[2 * i + 1] = oy + Math.sin(ang) * rr * pop;
-                }
-                c.stroke(arc, false, .6, edge, a);
+            // the dish: a half disc facing up and to the right, the feed standing straight out of its face, a stand behind it
+            double tilt = Math.toRadians(35), dr = 3.4 * pop, ox = x + .6 * pop, oy = y - .8 * pop, cs = Math.cos(tilt), sn = Math.sin(tilt);
+            double[] bowl = new double[26];
+            for (int i = 0; i <= 12; i++) {
+                double u = Math.PI * i / 12, px = Math.cos(u) * dr, py = Math.sin(u) * dr;
+                bowl[2 * i] = ox + px * cs - py * sn; bowl[2 * i + 1] = oy + px * sn + py * cs;
             }
+            c.fill(bowl, 0xC9CCD2, a);
+            double fx = ox + 3 * pop * sn, fy = oy - 3 * pop * cs, fd = .6 * pop;   // the feed: perpendicular to the dish's face
+            c.line(ox, oy, fx, fy, .6, 0xC9CCD2, a);
+            c.fill(ThreatCanvas.circle(fx, fy, fd, fd), 0xC9CCD2, a);
+            double bx = ox - dr * sn * .8, by = oy + dr * cs * .8;   // the dish's back, on its stand
+            c.line(bx, by, bx, y + 4.6 * pop, .6, 0xC9CCD2, a);
+            c.line(bx - 1.8 * pop, y + 4.6 * pop, bx + 1.8 * pop, y + 4.6 * pop, .6, 0xC9CCD2, a);
+            // the X, slash by slash, then pulsing
+            double s1 = seg(age, .3, .42), s2 = seg(age, .45, .57), k = 4.6 * pop;
+            float xa = (float) (a * (age < .6 ? 1 : .7 + .3 * Math.sin(age * 10)));
+            if (s1 > 0) c.line(x - k, y - k, x - k + 2 * k * s1, y - k + 2 * k * s1, 1.1, HOS, xa);
+            if (s2 > 0) c.line(x + k, y - k, x + k - 2 * k * s2, y - k + 2 * k * s2, 1.1, HOS, xa);
         } else {
+            double hi = Math.max(0, 1 - ((age + .4) % 1.2) / .25), rot = age * .7;   // a flash every 1.2 s; the trefoil turning
+            int col = mix(TRN, 0xFFFFFF, hi * .8);
             for (int b = 0; b < 3; b++) {   // three blades, 60 degrees wide, round a centre dot
-                double a0 = Math.toRadians(-90 + b * 120 - 30);
+                double a0 = Math.toRadians(-90 + b * 120 - 30) + rot;
                 double[] blade = new double[28];
                 for (int i = 0; i <= 6; i++) {
                     double ang = a0 + i / 6.0 * Math.PI / 3;
@@ -1205,10 +1220,11 @@ public final class ContestHud {
                     double back = a0 + (6 - i) / 6.0 * Math.PI / 3;
                     blade[14 + 2 * i] = x + Math.cos(back) * 1.5 * pop; blade[15 + 2 * i] = y + Math.sin(back) * 1.5 * pop;
                 }
-                c.fill(blade, TRN, a);
+                c.fill(blade, col, a);
             }
             double dot = .9 * pop;
-            c.fill(ThreatCanvas.circle(x, y, dot, dot), TRN, a);
+            c.fill(ThreatCanvas.circle(x, y, dot, dot), col, a);
+            if (hi > 0) c.fill(tile, 0xFFFFFF, (float) (a * .25 * hi));   // the flash on the tile
         }
     }
 
