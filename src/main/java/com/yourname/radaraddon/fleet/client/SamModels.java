@@ -16,6 +16,8 @@ public final class SamModels {
  private static final Map<String,java.util.concurrent.CompletableFuture<List<SamNode>>> LOADING=new java.util.concurrent.ConcurrentHashMap<>();
  /** Set by FleetItemRenderer while it draws an inventory icon (render thread only). */
  static boolean icon;
+ /** Set when an icon draw skipped a model still parsing: the icon cache does not keep that blank cell. */
+ static boolean missed;
  private SamModels(){}
  /**
   * True when the pose's origin is farther than dist blocks from the camera (the render pose is camera-relative, ship transforms
@@ -38,9 +40,9 @@ public final class SamModels {
  public static void raw(String id,int mask,float[] ages,PoseStack p,MultiBufferSource b,int light,int overlay){
   List<SamNode> model=MODELS.get(id);
   if(model==null){
-   // Icons wait for the background parse (blank for a moment); the world still loads on demand, as before.
-   if(!icon){model=MODELS.computeIfAbsent(id,SamModels::load);}
-   else{LOADING.computeIfAbsent(id,k->java.util.concurrent.CompletableFuture.supplyAsync(()->load(k),net.minecraft.Util.backgroundExecutor()).whenComplete((m,ex)->{if(m!=null)MODELS.putIfAbsent(k,m);else com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("SAM model {} failed to load: {}",k,String.valueOf(ex));}));return;}
+   // Icons (and the icon cache's bake) wait for the background parse (blank for a moment); the world still loads on demand, as before.
+   if(!icon&&!FleetIconCache.baking()){model=MODELS.computeIfAbsent(id,SamModels::load);}
+   else{missed=true;LOADING.computeIfAbsent(id,k->java.util.concurrent.CompletableFuture.supplyAsync(()->load(k),net.minecraft.Util.backgroundExecutor()).whenComplete((m,ex)->{if(m!=null)MODELS.putIfAbsent(k,m);else com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("SAM model {} failed to load: {}",k,String.valueOf(ex));}));return;}
   }
   var out=b.getBuffer(RenderType.entityCutoutNoCull(texture(id)));
   for(SamNode node:model)node.draw(p,out,light,overlay,mask,ages,icon);

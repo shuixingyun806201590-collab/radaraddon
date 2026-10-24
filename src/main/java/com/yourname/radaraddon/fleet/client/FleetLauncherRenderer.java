@@ -8,6 +8,7 @@ import com.mojang.math.Axis;
 public class FleetLauncherRenderer implements BlockEntityRenderer<FleetLauncherBlockEntity> {
  public FleetLauncherRenderer(BlockEntityRendererProvider.Context c){}
  @Override public void render(FleetLauncherBlockEntity be,float pt,PoseStack p,MultiBufferSource b,int light,int overlay){
+  if(com.yourname.radaraddon.client.perf.GpuProbe.off(com.yourname.radaraddon.client.perf.GpuProbe.AB_LAUNCHERS))return;
   SamModels.lod(SamModels.far(p,LOD_DIST));
   try{draw(be,pt,p,b,light,overlay);}finally{SamModels.lod(false);}
  }

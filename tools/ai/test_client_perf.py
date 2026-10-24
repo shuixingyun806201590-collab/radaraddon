@@ -29,5 +29,44 @@ check("if (n == 4 && strictlyConvex(xs, ys, area))" in canvas and "if (area > 0 
 check("if (s == clockSec && clockText != null) return clockText;" in hudc and "if (!rolling) text(g, font, str, x, y, size, col, al, 0, 0);" in hudc,
       "wave clock: text cached per second, drawn in one call unless a digit is rolling")
 check("INCOMING.removeIf" not in hudc, "no lambdas left in the contest HUD's render path for inbound markers")
+probe = (SRC / "client/perf/GpuProbe.java").read_text(encoding="utf-8")
+cmd = (SRC / "client/perf/GpuProbeClient.java").read_text(encoding="utf-8")
+check("GL33C.glQueryCounter(ids[slot][n], GL33C.GL_TIMESTAMP)" in probe and "GL_QUERY_RESULT_AVAILABLE) == 0" in probe
+      and "dropped++" in probe and "glGetQueryObjecti64" in probe,
+      "GPU probe: timestamp queries read RING frames later, never waited on (unavailable slot is dropped)")
+check("public static boolean off(int feature) {\n\t\treturn abFeature == feature && abOff;" in probe and "abOff = (block & 1) == 0;" in probe
+      and 'Commands.literal("gpuprobe")' in cmd,
+      "A/B runs switch one feature off every other block; off() is one comparison when no run is on")
+lau2 = (SRC / "fleet/client/FleetLauncherRenderer.java").read_text(encoding="utf-8")
+mis2 = (SRC / "fleet/client/FleetMissileRenderer.java").read_text(encoding="utf-8")
+trail = (SRC / "client/MissileFarTrail.java").read_text(encoding="utf-8")
+check("GpuProbe.off(com.yourname.radaraddon.client.perf.GpuProbe.AB_LAUNCHERS)" in lau2
+      and "GpuProbe.off(com.yourname.radaraddon.client.perf.GpuProbe.AB_MISSILES)" in mis2
+      and "GpuProbe.off(com.yourname.radaraddon.client.perf.GpuProbe.AB_TRAILS)" in trail
+      and "finally{com.yourname.radaraddon.client.perf.GpuProbe.end(com.yourname.radaraddon.client.perf.GpuProbe.TRAILS);}" in trail
+      and "if (GpuProbe.off(GpuProbe.AB_CONTEST)) return;" in hudc and "GpuProbe.end(GpuProbe.CONTEST);" in hudc,
+      "probe hooks on launchers, missiles, far trails and the contest HUD; timed sections always closed")
+icon = (SRC / "fleet/client/FleetIconCache.java").read_text(encoding="utf-8")
+mixin = (SRC / "mixin/client/MixinGuiGraphicsFleetIcon.java").read_text(encoding="utf-8")
+mixins = (ROOT / "src/main/resources/mixins.radaraddon.json").read_text(encoding="utf-8")
+item = (SRC / "fleet/client/FleetItemRenderer.java").read_text(encoding="utf-8")
+check('"m_280405_(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;IIII)V"' in mixin
+      and "remap = false, require = 0" in mixin and '"client.MixinGuiGraphicsFleetIcon"' in mixins,
+      "icon mixin on GuiGraphics.renderItem (SRG m_280405_), registered as a client mixin, optional")
+check("if (baking || failed || stack.isEmpty() || GpuProbe.off(GpuProbe.AB_ICONS)) return false;" in icon
+      and "if (scale <= 0 || !aligned(g.pose().last().pose())) return false;" in icon and "stack.hasFoil()" in icon
+      and "if (!model.isCustomRenderer()) return false;" in icon,
+      "icon cache falls back to normal rendering when it cannot reproduce the pixels (baking, failure, scaled pose, fractional scale, glint, replaced model)")
+check("px = CELL_GUI * scale;" in icon and "setOrtho(-MARGIN, 16 + MARGIN, 16 + MARGIN, -MARGIN, 1000F, far)" in icon
+      and "img.getPixelRGBA(x, px - 1 - y)" in icon and "(c >>> 24) == 0 ? 0 : c | 0xFF000000" in icon
+      and "g.blit(ATLAS, x - MARGIN, y - MARGIN, CELL_GUI, CELL_GUI, u, v, px, px, side, side);" in icon,
+      "cells are 1:1 pixels (GUI units x scale), flipped from GL row order, covered pixels opaque, blitted back cell for cell")
+check("mc.getMainRenderTarget().bindWrite(true);" in icon and "RenderSystem.restoreProjectionMatrix();" in icon
+      and "&&!FleetIconCache.baking()" in item and "FleetIconCache.invalidate();" in (SRC / "fleet/client/FleetIconReload.java").read_text(encoding="utf-8"),
+      "bake restores the main target and projection; baked from the full mesh; resource reload re-bakes")
+check("if (SamModels.missed) continue;" in icon and "SamModels.missed = false;" in icon,
+      "a model still parsing in the background is not baked as a blank icon (the bake uses the async parse, no render-thread load)")
+check("->" not in icon and "::" not in icon and "->" not in probe and "::" not in probe,
+      "no lambdas in the icon cache or the probe's render path")
 print(("PASS" if fails == 0 else "FAIL") + " client_perf")
 raise SystemExit(1 if fails else 0)

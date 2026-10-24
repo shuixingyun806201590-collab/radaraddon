@@ -64,7 +64,11 @@ public final class MissileFarTrail {
  @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut e){clear();}
  @SubscribeEvent public static void unload(LevelEvent.Unload e){if(e.getLevel()==world)clear();}
  @SubscribeEvent public static void render(RenderLevelStageEvent e){
-  if(e.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES||!ensureWorld()||TRACKS.isEmpty())return;
+  if(e.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES||!ensureWorld()||TRACKS.isEmpty()||com.yourname.radaraddon.client.perf.GpuProbe.off(com.yourname.radaraddon.client.perf.GpuProbe.AB_TRAILS))return;
+  com.yourname.radaraddon.client.perf.GpuProbe.begin(com.yourname.radaraddon.client.perf.GpuProbe.TRAILS);
+  try{trails(e);}finally{com.yourname.radaraddon.client.perf.GpuProbe.end(com.yourname.radaraddon.client.perf.GpuProbe.TRAILS);}
+ }
+ private static void trails(RenderLevelStageEvent e){
   if(!MESH.tryEnter())return;
   var pose=e.getPoseStack();pose.pushPose();
   int oldTexture=RenderSystem.getShaderTexture(0);

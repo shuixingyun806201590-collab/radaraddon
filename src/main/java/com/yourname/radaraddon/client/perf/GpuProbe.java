@@ -1,0 +1,273 @@
+package com.yourname.radaraddon.client.perf;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import org.lwjgl.opengl.GL;
+import org.lwjgl.opengl.GL15C;
+import org.lwjgl.opengl.GL33C;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * GPU cost of this mod's render work, measured instead of guessed (user 10-24 "这个优化能更技术突破一点吗"): GL timestamp queries
+ * around the frame and our immediate passes, read back RING frames later so the probe never waits on the GPU; and A/B runs that
+ * switch one buffered feature off every other 30-frame block and compare the frame's GPU time (buffered geometry is drawn in the
+ * vanilla batch, so only switching it off shows its cost). Off by default: every hook is a static boolean check until /gpuprobe.
+ * Top-level class, no lambdas in the render path.
+ */
+@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
+public final class GpuProbe {
+	public static final int FRAME = 0, GAME = 1, START_HOOKS = 2, END_HOOKS = 3, CONTEST = 4, TRAILS = 5, ICON_BAKE = 6;
+	static final String[] SECTION = {"整帧（开始→结束钩子）", "原版渲染（世界+界面）", "渲染开始钩子（含图标烘焙）",
+			"渲染结束钩子（含画中画回传）", "争夺 HUD（提交段）", "导弹远距尾迹", "舰队图标烘焙"};
+	public static final int AB_LAUNCHERS = 0, AB_MISSILES = 1, AB_TRAILS = 2, AB_CONTEST = 3, AB_ICONS = 4;
+	static final String[] FEATURE = {"launchers", "missiles", "trails", "contest", "icons"};
+	static final String[] FEATURE_ZH = {"发射架模型", "导弹模型", "导弹远距尾迹", "争夺 HUD", "舰队图标缓存"};
+	/** Results are read this many frames later; a slot still not available then is dropped, never waited on. */
+	private static final int RING = 5, MARKS = 64;
+	static final int BLOCK = 30;
+
+	private static int[][] ids;
+	private static final int[][] markSec = new int[RING][MARKS];
+	private static final boolean[][] markEnd = new boolean[RING][MARKS];
+	private static final int[] markN = new int[RING];
+	private static final boolean[] slotLive = new boolean[RING];
+	private static final int[] slotFeature = new int[RING];
+	private static final boolean[] slotOff = new boolean[RING];
+	private static final long[] slotCpu = new long[RING];
+	private static final long[] open = new long[SECTION.length];
+	private static final long[] dur = new long[SECTION.length];
+
+	private static boolean on, inFrame;
+	private static int slot, abMask, abFeature = -1;
+	private static boolean abOff;
+	private static long frame, untilNs, startedNs, cpuStart;
+
+	private static final double[] secSum = new double[SECTION.length];
+	private static final double[] secMax = new double[SECTION.length];
+	private static final int[] secFrames = new int[SECTION.length];
+	private static int frames, dropped;
+	private static double cpuSum;
+	private static final double[] onGpu = new double[FEATURE.length], offGpu = new double[FEATURE.length];
+	private static final double[] onCpu = new double[FEATURE.length], offCpu = new double[FEATURE.length];
+	private static final int[] onN = new int[FEATURE.length], offN = new int[FEATURE.length];
+
+	private GpuProbe() {}
+
+	public static boolean supported() {
+		try {
+			var caps = GL.getCapabilities();
+			return caps.OpenGL33 || caps.GL_ARB_timer_query;
+		} catch (Throwable t) {
+			return false;
+		}
+	}
+
+	public static boolean on() {
+		return on;
+	}
+
+	/** True while an A/B run has this feature switched off for the current frame. */
+	public static boolean off(int feature) {
+		return abFeature == feature && abOff;
+	}
+
+	public static void begin(int section) {
+		if (on && inFrame) mark(section, false);
+	}
+
+	public static void end(int section) {
+		if (on && inFrame) mark(section, true);
+	}
+
+	/** Starts a run (render thread). abMask: bit per AB_ feature to A/B, 0 = timings only. */
+	static boolean start(int seconds, int mask) {
+		if (!supported()) return false;
+		if (ids == null) {
+			ids = new int[RING][MARKS];
+			for (int i = 0; i < RING; i++) GL15C.glGenQueries(ids[i]);
+		}
+		java.util.Arrays.fill(secSum, 0);
+		java.util.Arrays.fill(secMax, 0);
+		java.util.Arrays.fill(secFrames, 0);
+		java.util.Arrays.fill(onGpu, 0);
+		java.util.Arrays.fill(offGpu, 0);
+		java.util.Arrays.fill(onCpu, 0);
+		java.util.Arrays.fill(offCpu, 0);
+		java.util.Arrays.fill(onN, 0);
+		java.util.Arrays.fill(offN, 0);
+		java.util.Arrays.fill(slotLive, false);
+		frames = 0;
+		dropped = 0;
+		cpuSum = 0;
+		frame = 0;
+		abMask = mask;
+		abFeature = -1;
+		startedNs = System.nanoTime();
+		untilNs = startedNs + seconds * 1_000_000_000L;
+		on = true;
+		return true;
+	}
+
+	static void stop() {
+		if (on) finish();
+	}
+
+	private static void mark(int section, boolean end) {
+		int n = markN[slot];
+		if (n >= MARKS) return;
+		GL33C.glQueryCounter(ids[slot][n], GL33C.GL_TIMESTAMP);
+		markSec[slot][n] = section;
+		markEnd[slot][n] = end;
+		markN[slot] = n + 1;
+	}
+
+	@SubscribeEvent(priority = EventPriority.HIGHEST)
+	public static void frameStart(TickEvent.RenderTickEvent e) {
+		if (!on) return;
+		if (e.phase == TickEvent.Phase.START) {
+			if (System.nanoTime() > untilNs) {
+				finish();
+				return;
+			}
+			frame++;
+			slot = (int) (frame % RING);
+			harvest(slot);
+			markN[slot] = 0;
+			abFeature = -1;
+			abOff = false;
+			if (abMask != 0) {
+				long block = frame / BLOCK;
+				int[] list = features(abMask);
+				abFeature = list[(int) ((block / 2) % list.length)];
+				abOff = (block & 1) == 0;
+			}
+			slotFeature[slot] = abFeature;
+			slotOff[slot] = abOff;
+			inFrame = true;
+			cpuStart = System.nanoTime();
+			mark(FRAME, false);
+			mark(START_HOOKS, false);
+		} else if (inFrame) {
+			mark(GAME, true);
+			mark(END_HOOKS, false);
+		}
+	}
+
+	@SubscribeEvent(priority = EventPriority.LOWEST)
+	public static void frameEnd(TickEvent.RenderTickEvent e) {
+		if (!on || !inFrame) return;
+		if (e.phase == TickEvent.Phase.START) {
+			mark(START_HOOKS, true);
+			mark(GAME, false);
+		} else {
+			mark(END_HOOKS, true);
+			mark(FRAME, true);
+			slotCpu[slot] = System.nanoTime() - cpuStart;
+			slotLive[slot] = true;
+			inFrame = false;
+		}
+	}
+
+	private static int[] features(int mask) {
+		int n = Integer.bitCount(mask), k = 0;
+		int[] out = new int[n];
+		for (int i = 0; i < FEATURE.length; i++) if ((mask & (1 << i)) != 0) out[k++] = i;
+		return out;
+	}
+
+	private static void harvest(int s) {
+		if (!slotLive[s]) return;
+		slotLive[s] = false;
+		int n = markN[s];
+		if (n == 0) return;
+		if (GL15C.glGetQueryObjecti(ids[s][n - 1], GL15C.GL_QUERY_RESULT_AVAILABLE) == 0) {
+			dropped++;
+			return;
+		}
+		java.util.Arrays.fill(open, -1);
+		java.util.Arrays.fill(dur, -1);
+		for (int i = 0; i < n; i++) {
+			long ts = GL33C.glGetQueryObjecti64(ids[s][i], GL15C.GL_QUERY_RESULT);
+			int sec = markSec[s][i];
+			if (!markEnd[s][i]) open[sec] = ts;
+			else if (open[sec] >= 0) {
+				dur[sec] = Math.max(0, dur[sec]) + (ts - open[sec]);
+				open[sec] = -1;
+			}
+		}
+		frames++;
+		double cpu = slotCpu[s] / 1e6;
+		cpuSum += cpu;
+		for (int i = 0; i < SECTION.length; i++) {
+			if (dur[i] < 0) continue;
+			double ms = dur[i] / 1e6;
+			secSum[i] += ms;
+			secMax[i] = Math.max(secMax[i], ms);
+			secFrames[i]++;
+		}
+		int f = slotFeature[s];
+		if (f >= 0 && dur[FRAME] >= 0) {
+			double gpu = dur[FRAME] / 1e6;
+			if (slotOff[s]) {
+				offGpu[f] += gpu;
+				offCpu[f] += cpu;
+				offN[f]++;
+			} else {
+				onGpu[f] += gpu;
+				onCpu[f] += cpu;
+				onN[f]++;
+			}
+		}
+	}
+
+	private static void finish() {
+		for (int i = 1; i <= RING; i++) harvest((slot + i) % RING); // what the GPU has finished by now
+		on = false;
+		inFrame = false;
+		abFeature = -1;
+		abOff = false;
+		List<String> out = report((System.nanoTime() - startedNs) / 1e9);
+		Minecraft mc = Minecraft.getInstance();
+		for (String line : out) {
+			RadarAddonMod.LOGGER.info("[radaraddon] gpuprobe {}", line.replaceAll("§.", ""));
+			if (mc.player != null) mc.gui.getChat().addMessage(Component.literal(line));
+		}
+	}
+
+	static List<String> report(double seconds) {
+		List<String> out = new ArrayList<>();
+		out.add(String.format(Locale.ROOT, "§eGPU 探针 %.1f s：%d 帧（未及时返回丢弃 %d）", seconds, frames, dropped));
+		if (frames == 0) return out;
+		out.add(String.format(Locale.ROOT, "§7CPU 渲染段平均 %.2f ms/帧（GPU 段远小于整帧 GPU 时说明卡在 CPU）", cpuSum / frames));
+		for (int i = 0; i < SECTION.length; i++) {
+			if (secFrames[i] == 0) continue;
+			out.add(String.format(Locale.ROOT, "§f%s§7：GPU 平均 %.3f ms，最大 %.2f ms（%d 帧）",
+					SECTION[i], secSum[i] / frames, secMax[i], secFrames[i]));
+		}
+		for (int f = 0; f < FEATURE.length; f++) {
+			if (onN[f] == 0 && offN[f] == 0) continue;
+			if (onN[f] == 0 || offN[f] == 0) {
+				out.add("§f" + FEATURE_ZH[f] + "§7：样本不足（开 " + onN[f] + " / 关 " + offN[f] + " 帧）");
+				continue;
+			}
+			double a = onGpu[f] / onN[f], b = offGpu[f] / offN[f];
+			out.add(String.format(Locale.ROOT, "§fA/B %s§7：开 %.2f ms / 关 %.2f ms → GPU 占 %.2f ms（%.1f%%），CPU %.2f→%.2f ms（开 %d / 关 %d 帧）",
+					FEATURE_ZH[f], a, b, a - b, a > 0 ? 100 * (a - b) / a : 0, onCpu[f] / onN[f], offCpu[f] / offN[f], onN[f], offN[f]));
+		}
+		return out;
+	}
+
+	static int feature(String name) {
+		for (int i = 0; i < FEATURE.length; i++) if (FEATURE[i].equals(name)) return i;
+		return -1;
+	}
+}

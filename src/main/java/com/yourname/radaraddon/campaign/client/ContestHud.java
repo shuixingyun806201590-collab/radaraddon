@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.campaign.client;
 
+import com.yourname.radaraddon.client.perf.GpuProbe;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -517,6 +518,16 @@ public final class ContestHud {
 
     /** Overlay layer (campaign_contest), between the stronghold panel and the kill notice. */
     public static void render(GuiGraphics g, int w, int h) {
+        if (GpuProbe.off(GpuProbe.AB_CONTEST)) return;
+        GpuProbe.begin(GpuProbe.CONTEST);
+        try {
+            draw(g, w, h);
+        } finally {
+            GpuProbe.end(GpuProbe.CONTEST);
+        }
+    }
+
+    private static void draw(GuiGraphics g, int w, int h) {
         double now = now();
         if (!active && now - closedAt > .5 && INCOMING.isEmpty() && now - bannerAt > BANNER_OUT + .35 && now - frontAt > FRONT_LEN && now - strikeAt > STRIKE_LEN && now - raidAt > RAID_LEN && now - armAt > ARM_LEN && now - nukeAt > NUKE_LEN && now - budgetAt > BUDGET_LEN && now - setbackAt > WIN_LEN && now - zoneAt > ZONE_LEN && now - lostAt > LOST_LEN && now - shipAt > SHIP_LEN && now - wonAt > WON_LEN && !ContestVoice.showing(now)) return;
         Minecraft mc = Minecraft.getInstance();

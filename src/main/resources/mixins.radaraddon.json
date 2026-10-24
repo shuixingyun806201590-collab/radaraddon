@@ -145,6 +145,7 @@
         "mapsyncer.MixinMapSyncerAutoSync",
         "client.MixinMinecraftShaderGui",
         "client.MixinScreenShaderGui",
+        "client.MixinGuiGraphicsFleetIcon",
         "client.MixinBlockEntityRackModelData",
         "client.MixinModelBlockRendererRackShift",
         "client.MixinClientChunkCacheShipYardGuard",
