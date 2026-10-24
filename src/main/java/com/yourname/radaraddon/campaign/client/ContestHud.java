@@ -61,7 +61,8 @@ import static com.yourname.radaraddon.campaign.client.ThreatIcons.seg;
  *    stack of reports, the top one's approval box ticked in red by a pen that comes in and lifts away ("RELEASE REQUEST /
  *    PENDING → APPROVED"). A hard cut to a split screen. Left: a fighter in pure side view, the camera pushes in on the
  *    anti-radiation missile on its pylon; radar waves sweep in from an emitter off to the lower right, the seeker picks
- *    them up and locks ("ARM / EMITTER DETECTED → LOCK"), the missile drops and fires away ("LAUNCH"), the camera eases
+ *    them up and locks ("ARM / EMITTER DETECTED → LOCK") while two badges hung under it show its interchangeable modules
+ *    (a radar-wave icon on the seeker, a radiation trefoil on the warhead); the missile drops and fires away ("LAUNCH"), the camera eases
  *    back to the empty pylon. Right: the skyline, "TAC-NUC SUPPORT / T-3 T-2 T-1", a detonation - white-out spilling into
  *    the left half, a fireball climbing into a mushroom cloud with a condensation ring and base surge, and the dust shock
  *    wall rolling in at the lens with the heaviest shake of the set.
@@ -136,6 +137,8 @@ public final class ContestHud {
             "M-15 -1.2 L-12.5 -1.2 L-14.5 -4 L-15.8 -4 Z", "M-15 1.2 L-12.5 1.2 L-14.5 4 L-15.8 4 Z"};
     static final String ARM_SEEKER = "M13 -1.2 C15.5 -1.2 17 -.6 17.5 0 C17 .6 15.5 1.2 13 1.2 Z";
     static final double[] ARM_ON_JET = {-3, 6.4, .6};
+    /** When the missile's two module badges pop in (s from the cut): the anti-radiation seeker and the nuclear warhead. */
+    static final double ARM_BADGES = 1.25;
     private static final int[] HELI_CLOSE = {0, 1, 2, 3, 5};   // SIDE_HELI without its rocket pod: the swapped load goes there
     /** Strike band is taller than the frontline one: room for the altitude gap between the bomber stream and the two-ship. */
     static final double STRIKE_H = 92;
@@ -1071,6 +1074,15 @@ public final class ContestHud {
                 double r = st > ARM_LOCK ? 5 + 6 * (1 - outCubic(Math.min(1, (st - ARM_LOCK) / .2))) : 12;
                 brackets(c, sx, sy, r, r, st > ARM_LOCK ? HOS : AMB, .9f);
             }
+            if (st > ARM_BADGES && st < ARM_LAUNCH + .15) {   // the missile's two modules: an anti-radiation seeker, a nuclear warhead
+                double pop = outCubic(seg(st, ARM_BADGES, ARM_BADGES + .2)), ba = st < ARM_LAUNCH ? 1 : 1 - (st - ARM_LAUNCH) / .15;
+                double wx = aimX + (jx + js * (m[0] + 6 * as) - fx) * z, wy = aimY + (jy + js * m[1] - fy) * z;
+                int seekerEdge = st > ARM_LOCK ? HOS : st > ARM_DETECT ? AMB : W2;   // hung below the missile, over the cloud tops
+                c.line(sx - 3, sy + 2, sx + 4, sy + 17 - 6 * pop, .5, W2, (float) (.7 * ba));
+                badge(c, sx + 4, sy + 17, 0, seekerEdge, (float) ba, pop);
+                c.line(wx, wy + 2, wx - 12, wy + 17 - 6 * pop, .5, W2, (float) (.7 * ba));
+                badge(c, wx - 12, wy + 17, 1, HOS, (float) (ba * (.75 + .25 * Math.sin(t * 6))), pop);
+            }
             if (st > ARM_LAUNCH + .1 && st < ARM_LAUNCH + .2) c.fill(rect(cx - bw / 2, y, pw2, bh), 0xFFF1C4, .25f);
             c.pop();
             lx1 = cx - 188; ly1 = y + 36;
@@ -1161,6 +1173,43 @@ public final class ContestHud {
         if (st < ARM_LAUNCH) return new double[]{x0, y0, 0};
         double d = st - ARM_LAUNCH, drop = 90 * Math.pow(Math.min(d, .15), 2) + (d > .15 ? 3 * (d - .15) : 0), go = d < .1 ? 0 : .5 * 650 * Math.pow(d - .1, 2);
         return new double[]{x0 + go, y0 + drop, d > .1 ? 1 : 0};
+    }
+
+    /**
+     * A module badge centred on (x, y): a dark tile with a coloured edge and its icon - kind 0 a radar emitter (a dot and
+     * two arcs: the anti-radiation seeker), kind 1 a radiation trefoil (the nuclear warhead). pop scales it in.
+     */
+    private static void badge(ThreatCanvas c, double x, double y, int kind, int edge, float a, double pop) {
+        double r = 6 * pop;
+        double[] tile = rect(x - r, y - r, 2 * r, 2 * r);
+        c.fill(tile, 0x0B0F15, .85f * a);
+        c.stroke(tile, true, .6, edge, a);
+        if (kind == 0) {
+            double ox = x - 2.6 * pop, oy = y + 2.6 * pop, dot = .9 * pop;
+            c.fill(ThreatCanvas.circle(ox, oy, dot, dot), edge, a);
+            for (double rr : new double[]{2.6, 4.6}) {
+                double[] arc = new double[18];
+                for (int i = 0; i <= 8; i++) {
+                    double ang = -Math.PI / 2 + i / 8.0 * Math.PI / 2;
+                    arc[2 * i] = ox + Math.cos(ang) * rr * pop; arc[2 * i + 1] = oy + Math.sin(ang) * rr * pop;
+                }
+                c.stroke(arc, false, .6, edge, a);
+            }
+        } else {
+            for (int b = 0; b < 3; b++) {   // three blades, 60 degrees wide, round a centre dot
+                double a0 = Math.toRadians(-90 + b * 120 - 30);
+                double[] blade = new double[28];
+                for (int i = 0; i <= 6; i++) {
+                    double ang = a0 + i / 6.0 * Math.PI / 3;
+                    blade[2 * i] = x + Math.cos(ang) * 4.4 * pop; blade[2 * i + 1] = y + Math.sin(ang) * 4.4 * pop;
+                    double back = a0 + (6 - i) / 6.0 * Math.PI / 3;
+                    blade[14 + 2 * i] = x + Math.cos(back) * 1.5 * pop; blade[15 + 2 * i] = y + Math.sin(back) * 1.5 * pop;
+                }
+                c.fill(blade, TRN, a);
+            }
+            double dot = .9 * pop;
+            c.fill(ThreatCanvas.circle(x, y, dot, dot), TRN, a);
+        }
     }
 
     /** A vertical gradient through the palette over a rectangle (no end fades: a half of a split screen). */
