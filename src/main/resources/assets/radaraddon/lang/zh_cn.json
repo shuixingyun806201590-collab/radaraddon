@@ -1725,5 +1725,18 @@
   "block.radaraddon.o25_launcher": "O-25 单管火箭发射筒",
   "entity.radaraddon.s25o_rocket": "S-25-O 火箭弹",
   "fleet.radaraddon.s25o_help": "无制导 · 单发 O-25 · 短时点火后弹道飞行；下降至地面约5格空爆，接触备用。",
-  "block.radaraddon.supply_pallet": "物资托盘（带货物）"
+  "block.radaraddon.supply_pallet": "物资托盘（带货物）",
+  "subtitles.radaraddon.contest_open": "据点争夺：开始",
+  "subtitles.radaraddon.contest_level_up": "据点争夺：战局烈度升级",
+  "subtitles.radaraddon.contest_wave2": "据点争夺：第二波 / 支线失败",
+  "subtitles.radaraddon.contest_wave3": "据点争夺：第三波",
+  "subtitles.radaraddon.contest_wave4": "据点争夺：第四波",
+  "subtitles.radaraddon.contest_wave5": "据点争夺：第五波",
+  "subtitles.radaraddon.contest_lost": "据点争夺：失败",
+  "subtitles.radaraddon.contest_won": "据点争夺：成功",
+  "subtitles.radaraddon.contest_dispatch_air": "敌方：派遣空中单位",
+  "subtitles.radaraddon.contest_dispatch_heli": "敌方：派遣直升机",
+  "subtitles.radaraddon.contest_dispatch_tactical": "敌方：派遣战术单位",
+  "subtitles.radaraddon.contest_dispatch_naval": "敌方：派遣海军单位",
+  "subtitles.radaraddon.contest_node_empty": "据点争夺：节点内无人"
 }

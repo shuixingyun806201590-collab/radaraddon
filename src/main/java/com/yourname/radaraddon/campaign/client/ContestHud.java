@@ -489,10 +489,12 @@ public final class ContestHud {
         active = false;
         closedAt = bannerAt = frontAt = strikeAt = raidAt = armAt = nukeAt = budgetAt = setbackAt = zoneAt = lostAt = shipAt = wonAt = busyUntil = -99;
         AIR.clear(); BOMB.clear(); INCOMING.clear(); CHIME.clear();
+        ContestVoice.clear();
     }
 
     /** Client tick: the transport chime and the klaxon play even with the HUD hidden. */
     static void tick() {
+        ContestVoice.tick();
         if (CHIME.isEmpty()) return;
         double now = now();
         for (Iterator<double[]> it = CHIME.iterator(); it.hasNext(); ) {

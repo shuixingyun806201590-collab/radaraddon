@@ -31,22 +31,29 @@ public final class CampaignFrontHud {
             CompoundTag s=(CompoundTag)a,was=before.get(s.getInt("id"));int st=s.getInt("state"),ph=s.getInt("phase");String tag="据点 #"+s.getInt("id");
             boolean hud=mc.player!=null&&Math.hypot(mc.player.getX()-s.getDouble("x"),mc.player.getZ()-s.getDouble("z"))<=HUD_RANGE; // the contest HUD and its cut-ins only near the site (toasts go to everyone)
             if(st==0&&(was==null||was.getInt("state")!=0)){show(tag+" 争夺开始 · 第 1 波",0xffffc94a,t,60);waveFlashUntil=t+60;
-                if(hud){ContestHud.open(s.getInt("id"),sec(s.getLong("waveLeft")));ContestHud.frontline();}continue;} // H1 banner, then the first wave's cut-in
+                if(hud){ContestHud.open(s.getInt("id"),sec(s.getLong("waveLeft")));ContestHud.frontline();ContestVoice.say(ContestVoice.OPEN);}continue;} // H1 banner, then the first wave's cut-in
             if(was==null)continue;int wst=was.getInt("state"),wph=was.getInt("phase");
-            if(st==1&&wst==0){show("据点占领 · "+tag+" · "+Math.max(1,s.getInt("waves"))+" 波全部守住"+pay(s),0xff58b7ff,t,140);if(hud){ContestHud.close();ContestHud.won(s.contains("pay")?s.getInt("pay"):0);}continue;} // the contest-won cut-in in place of the big title
+            if(st==1&&wst==0){show("据点占领 · "+tag+" · "+Math.max(1,s.getInt("waves"))+" 波全部守住"+pay(s),0xff58b7ff,t,140);if(hud){ContestHud.close();ContestHud.won(s.contains("pay")?s.getInt("pay"):0);ContestVoice.say(ContestVoice.WON);}continue;} // the contest-won cut-in in place of the big title
             if(st!=0||wst!=0)continue;
-            if(ph==2&&wph!=2){show("据点失守 · "+tag+" · 敌方节点武器修复后无敌 10:00",0xffff5a4a,t,140);if(hud){ContestHud.close();ContestHud.lost();}continue;}
+            if(ph==2&&wph!=2){show("据点失守 · "+tag+" · 敌方节点武器修复后无敌 10:00",0xffff5a4a,t,140);if(hud){ContestHud.close();ContestHud.lost();ContestVoice.say(ContestVoice.LOST);}continue;}
             // A failed side mission and the next wave arrive in one snapshot: the budget cut-in goes first, then the wave's.
-            if(s.getInt("failures")>was.getInt("failures")){show("支线失败 · "+s.getString("penalty"),0xffff5a4a,t,100);
+            boolean failed=s.getInt("failures")>was.getInt("failures");
+            if(failed){show("支线失败 · "+s.getString("penalty"),0xffff5a4a,t,100);
+                if(hud)ContestVoice.say(ContestVoice.WAVE2); // "开始第二波或者支线失败"
                 if(hud)ContestHud.budget(Math.max(0,s.getInt("airCap")-was.getInt("airCap")),Math.max(0,s.getInt("bomberCap")-was.getInt("bomberCap")));}
             if(s.getInt("wave")>was.getInt("wave")){show(tag+" 第 "+s.getInt("wave")+" 波开始 · 回到节点",0xffff8a5a,t,80);waveFlashUntil=t+60;
                 int wave=s.getInt("wave");if(hud){ContestHud.resume(s.getInt("id"),wave,sec(s.getLong("waveLeft"))); // THREAT LEVEL n, then the wave's cut-in
-                if(wave==2)ContestHud.strike();else if(wave==3)ContestHud.arm();else if(wave>=5)ContestHud.nuclear();}}
+                if(wave==2)ContestHud.strike();else if(wave==3)ContestHud.arm();else if(wave>=5)ContestHud.nuclear();
+                // The voice: "战局烈度升级" then the wave's line; after a failed side mission its line already said it (wave 2) or stands in for the level-up.
+                if(!failed)ContestVoice.say(ContestVoice.LEVEL_UP);
+                if(!(failed&&wave==2))ContestVoice.say(wave>=5?ContestVoice.WAVE5:wave==4?ContestVoice.WAVE4:wave==3?ContestVoice.WAVE3:ContestVoice.WAVE2);}}
             if(ph==1&&wph==0){show("第 "+was.getInt("wave")+" 波守住"+pay(s)+(s.getList("side",10).isEmpty()?"":" · 支线开始"),0xff7ee07e,t,100);
                 if(hud&&!s.getList("side",10).isEmpty())ContestHud.warZone(s.getList("side",10).size(),sec(s.getLong("sideLeft")));} // the rally point = the side mission's air-defence zones
             if(ph==1&&!was.getList("side",10).isEmpty()&&s.getList("side",10).isEmpty()){show("支线完成 · 轰炸战区全部摧毁",0xff7ee07e,t,80);if(hud)ContestHud.setback();}
             if(s.getLong("waveLeft")>was.getLong("waveLeft")+40&&was.getLong("waveLeft")>=0){show("编队投弹成功 · 本波 +"+time(s.getLong("extend")),0xffff5a4a,t,50);extendFlashUntil=t+40;
                 if(hud){ContestHud.extend(sec(s.getLong("extend")));ContestHud.raid();}} // H5: the bombers over the site
+            if(hud&&ph==0&&s.getLong("emptyLeft")>=0&&was.getLong("emptyLeft")<0)ContestVoice.say(ContestVoice.NODE_EMPTY); // nobody left in the node: the grace countdown starts
+            if(hud&&ph==0){int[] a0=inbound(was),a1=inbound(s);for(int k=0;k<3;k++)if(a1[k]>a0[k])ContestVoice.say(k==0?ContestVoice.AIR:k==1?ContestVoice.HELI:ContestVoice.TACTICAL);} // a new group heading for the site
             if(was.getBoolean("transport")&&!s.getBoolean("transport")&&ph!=2){if(was.getLong("hover")>0)blockedUntil=t+40;show("运输直升机被击落 · 投放阻止",0xff7ee07e,t,60);}
         }
         contestSync(next);
@@ -63,6 +70,12 @@ public final class CampaignFrontHud {
         long left=s.getLong("waveLeft");
         if(!ContestHud.active())ContestHud.resume(s.getInt("id"),Math.max(1,s.getInt("wave")),sec(left));
         else if(left>=0)ContestHud.syncClock(sec(left));
+    }
+    /** Inbound groups by voice kind: air (fighters, escorts), helicopters (slot helicopters, the transport), tactical (slot bombers, the formation). */
+    private static int[] inbound(CompoundTag s){
+        int[] n=new int[3];
+        for(Tag a:s.getList("inbound",10)){int k=((CompoundTag)a).getInt("k");if(k==0||k==1||k==10)n[0]++;else if(k==2||k==3||k==8)n[1]++;else if(k>=4&&k<=7||k==9)n[2]++;}
+        return n;
     }
     private static int sec(long ticks){return (int)Math.max(0,ticks/20);}
     private static String pay(CompoundTag s){return s.contains("pay")?" · 你分得 "+s.getInt("pay")+" 券":"";}

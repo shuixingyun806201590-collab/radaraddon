@@ -1661,5 +1661,18 @@
   "block.radaraddon.o25_launcher": "O-25 Single Rocket Launcher",
   "entity.radaraddon.s25o_rocket": "S-25-O Rocket",
   "fleet.radaraddon.s25o_help": "Unguided · Single-shot O-25 · Short boost then ballistic coast; descending airburst at ~5 blocks, contact backup.",
-  "block.radaraddon.supply_pallet": "Loaded Supply Pallet"
+  "block.radaraddon.supply_pallet": "Loaded Supply Pallet",
+  "subtitles.radaraddon.contest_open": "Stronghold contest: begins",
+  "subtitles.radaraddon.contest_level_up": "Stronghold contest: threat level up",
+  "subtitles.radaraddon.contest_wave2": "Stronghold contest: wave 2 / side mission failed",
+  "subtitles.radaraddon.contest_wave3": "Stronghold contest: wave 3",
+  "subtitles.radaraddon.contest_wave4": "Stronghold contest: wave 4",
+  "subtitles.radaraddon.contest_wave5": "Stronghold contest: wave 5",
+  "subtitles.radaraddon.contest_lost": "Stronghold contest: lost",
+  "subtitles.radaraddon.contest_won": "Stronghold contest: won",
+  "subtitles.radaraddon.contest_dispatch_air": "Enemy: air units dispatched",
+  "subtitles.radaraddon.contest_dispatch_heli": "Enemy: helicopters dispatched",
+  "subtitles.radaraddon.contest_dispatch_tactical": "Enemy: tactical units dispatched",
+  "subtitles.radaraddon.contest_dispatch_naval": "Enemy: naval units dispatched",
+  "subtitles.radaraddon.contest_node_empty": "Stronghold contest: nobody in the node"
 }
