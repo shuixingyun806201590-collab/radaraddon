@@ -37,7 +37,14 @@ events = src("CampaignThreatHudEvents.java")
 order = [events.find('"campaign_front"'), events.find('"campaign_contest"'), events.find('"campaign_kill"')]
 check(all(i >= 0 for i in order) and order == sorted(order), "overlay registered between the stronghold panel and the kill notice")
 check("ContestHud.clear()" in src("CampaignThreatHudLogout.java"), "contest HUD cleared on logout")
-check("if(ContestHud.active())return;" in src("CampaignFrontHud.java"), "stronghold panel steps aside for the wave bar")
+front = src("CampaignFrontHud.java")
+check("if(!ContestHud.active()||site.getLong(\"waveLeft\")<0)y=waveBar(" in front and "if(ContestHud.active())y=34;" in front, "stronghold wave bar steps aside for the contest wave clock (kept for side mission, repair, end transport out)")
+check("ContestHud.open(s.getInt(\"id\"),sec(s.getLong(\"waveLeft\")));ContestHud.frontline();" in front, "contest start: H1 banner, then the frontline cut-in (server-driven)")
+check("if(wave==2)ContestHud.strike();else if(wave==3)ContestHud.arm();else if(wave>=5)ContestHud.nuclear();" in front, "wave 2/3/5 cut-ins after the THREAT LEVEL callout")
+check("ContestHud.warZone(s.getList(\"side\",10).size(),sec(s.getLong(\"sideLeft\")))" in front and "ContestHud.setback();" in front and "ContestHud.budget(Math.max(0,s.getInt(\"airCap\")-was.getInt(\"airCap\"))" in front, "side mission start / done / failed cut-ins")
+check("ContestHud.extend(sec(s.getLong(\"extend\")));ContestHud.raid();" in front and "ContestHud.won(s.contains(\"pay\")?s.getInt(\"pay\"):0)" in front and "ContestHud.lost();" in front, "formation drop (raid), capture (won + pay), loss cut-ins")
+check("private static void contestSync(CompoundTag next)" in front and "ContestHud.resume(" in front and "ContestHud.syncClock(" in front, "contest HUD follows the nearest contested site (resume without banner, clock resync)")
+check("private static double queue(double delay, double len)" in hud and "frontAt = queue(0, FRONT_LEN)" in hud and "busyUntil = Math.max(busyUntil, now + CALLOUT_HOLD + .3)" in hud, "cut-ins queue behind the banner, the callout and each other")
 check("CampaignFrontHud.bottom = Math.max(CampaignFrontHud.bottom, bottom)" in hud, "kill notice stacks below the contest HUD")
 
 beats = {

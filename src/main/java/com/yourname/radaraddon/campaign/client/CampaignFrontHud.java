@@ -25,23 +25,45 @@ public final class CampaignFrontHud {
     /** 新快照到达：和上一份比较出横幅、闪烁与结果画面。 */
     public static void onSnapshot(CompoundTag old,CompoundTag next){
         var mc=Minecraft.getInstance();if(mc.level==null)return;long t=mc.level.getGameTime();
-        if(!old.contains("sites"))return; // first snapshot after login: no "news"
+        if(!old.contains("sites")){contestSync(next);return;} // first snapshot after login: no "news"
         Map<Integer,CompoundTag> before=new HashMap<>();for(Tag a:old.getList("sites",10)){CompoundTag s=(CompoundTag)a;before.put(s.getInt("id"),s);}
         for(Tag a:next.getList("sites",10)){
             CompoundTag s=(CompoundTag)a,was=before.get(s.getInt("id"));int st=s.getInt("state"),ph=s.getInt("phase");String tag="据点 #"+s.getInt("id");
-            if(st==0&&(was==null||was.getInt("state")!=0)){show(tag+" 争夺开始 · 第 1 波",0xffffc94a,t,60);waveFlashUntil=t+60;continue;}
+            if(st==0&&(was==null||was.getInt("state")!=0)){show(tag+" 争夺开始 · 第 1 波",0xffffc94a,t,60);waveFlashUntil=t+60;
+                ContestHud.open(s.getInt("id"),sec(s.getLong("waveLeft")));ContestHud.frontline();continue;} // H1 banner, then the first wave's cut-in
             if(was==null)continue;int wst=was.getInt("state"),wph=was.getInt("phase");
-            if(st==1&&wst==0){big("据点占领",tag+" · "+Math.max(1,s.getInt("waves"))+" 波全部守住"+pay(s),0xff58b7ff,t);continue;}
+            if(st==1&&wst==0){show("据点占领 · "+tag+" · "+Math.max(1,s.getInt("waves"))+" 波全部守住"+pay(s),0xff58b7ff,t,140);ContestHud.close();ContestHud.won(s.contains("pay")?s.getInt("pay"):0);continue;} // the contest-won cut-in in place of the big title
             if(st!=0||wst!=0)continue;
-            if(ph==2&&wph!=2){big("据点失守",tag+" · 敌方节点武器修复后无敌 10:00",0xffff5a4a,t);continue;}
-            if(s.getInt("wave")>was.getInt("wave")){show(tag+" 第 "+s.getInt("wave")+" 波开始 · 回到节点",0xffff8a5a,t,80);waveFlashUntil=t+60;}
-            if(ph==1&&wph==0)show("第 "+was.getInt("wave")+" 波守住"+pay(s)+(s.getList("side",10).isEmpty()?"":" · 支线开始"),0xff7ee07e,t,100);
-            if(ph==1&&!was.getList("side",10).isEmpty()&&s.getList("side",10).isEmpty())show("支线完成 · 轰炸战区全部摧毁",0xff7ee07e,t,80);
-            if(s.getInt("failures")>was.getInt("failures"))show("支线失败 · "+s.getString("penalty"),0xffff5a4a,t,100);
-            if(s.getLong("waveLeft")>was.getLong("waveLeft")+40&&was.getLong("waveLeft")>=0){show("编队投弹成功 · 本波 +"+time(s.getLong("extend")),0xffff5a4a,t,50);extendFlashUntil=t+40;}
+            if(ph==2&&wph!=2){show("据点失守 · "+tag+" · 敌方节点武器修复后无敌 10:00",0xffff5a4a,t,140);ContestHud.close();ContestHud.lost();continue;}
+            if(s.getInt("wave")>was.getInt("wave")){show(tag+" 第 "+s.getInt("wave")+" 波开始 · 回到节点",0xffff8a5a,t,80);waveFlashUntil=t+60;
+                int wave=s.getInt("wave");ContestHud.resume(s.getInt("id"),wave,sec(s.getLong("waveLeft"))); // THREAT LEVEL n, then the wave's cut-in
+                if(wave==2)ContestHud.strike();else if(wave==3)ContestHud.arm();else if(wave>=5)ContestHud.nuclear();}
+            if(ph==1&&wph==0){show("第 "+was.getInt("wave")+" 波守住"+pay(s)+(s.getList("side",10).isEmpty()?"":" · 支线开始"),0xff7ee07e,t,100);
+                if(!s.getList("side",10).isEmpty())ContestHud.warZone(s.getList("side",10).size(),sec(s.getLong("sideLeft")));} // the rally point = the side mission's air-defence zones
+            if(ph==1&&!was.getList("side",10).isEmpty()&&s.getList("side",10).isEmpty()){show("支线完成 · 轰炸战区全部摧毁",0xff7ee07e,t,80);ContestHud.setback();}
+            if(s.getInt("failures")>was.getInt("failures")){show("支线失败 · "+s.getString("penalty"),0xffff5a4a,t,100);
+                ContestHud.budget(Math.max(0,s.getInt("airCap")-was.getInt("airCap")),Math.max(0,s.getInt("bomberCap")-was.getInt("bomberCap")));}
+            if(s.getLong("waveLeft")>was.getLong("waveLeft")+40&&was.getLong("waveLeft")>=0){show("编队投弹成功 · 本波 +"+time(s.getLong("extend")),0xffff5a4a,t,50);extendFlashUntil=t+40;
+                ContestHud.extend(sec(s.getLong("extend")));ContestHud.raid();} // H5: the bombers over the site
             if(was.getBoolean("transport")&&!s.getBoolean("transport")&&ph!=2){if(was.getLong("hover")>0)blockedUntil=t+40;show("运输直升机被击落 · 投放阻止",0xff7ee07e,t,60);}
         }
+        contestSync(next);
     }
+    /**
+     * The contest HUD (ContestHud: wave clock, threat level, cut-ins) follows the contested site nearest the player: on in its wave phase
+     * (back on without the banner after a side mission or a login mid-contest), off in the side mission and repair; the clock put right
+     * when it drifts.
+     */
+    private static void contestSync(CompoundTag next){
+        var p=Minecraft.getInstance().player;if(p==null)return;
+        CompoundTag s=null;double bestD=8000;
+        for(Tag a:next.getList("sites",10)){CompoundTag c=(CompoundTag)a;if(c.getInt("state")!=0)continue;double dd=Math.hypot(p.getX()-c.getDouble("x"),p.getZ()-c.getDouble("z"));if(dd<=bestD){bestD=dd;s=c;}}
+        if(s==null||s.getInt("phase")!=0){ContestHud.close();return;}
+        long left=s.getLong("waveLeft");
+        if(!ContestHud.active())ContestHud.resume(s.getInt("id"),Math.max(1,s.getInt("wave")),sec(left));
+        else if(left>=0)ContestHud.syncClock(sec(left));
+    }
+    private static int sec(long ticks){return (int)Math.max(0,ticks/20);}
     private static String pay(CompoundTag s){return s.contains("pay")?" · 你分得 "+s.getInt("pay")+" 券":"";}
     private static void show(String text,int color,long t,int ticks){toast=text;toastColor=color;toastUntil=t+ticks;}
     private static void big(String text,String sub,int color,long t){big=text;bigSub=sub;bigColor=color;bigUntil=t+100;}
@@ -53,10 +75,10 @@ public final class CampaignFrontHud {
         var mc=Minecraft.getInstance();if(mc.level==null||mc.player==null||mc.options.hideGui)return;
         if(!CampaignClient.state.getString("dimension").equals(mc.level.dimension().location().toString()))return;
         long t=mc.level.getGameTime();Font font=mc.font;int y=6;
-        if(ContestHud.active())return; // the contest HUD (H2 wave bar and cut-ins) replaces this panel while it runs
         CompoundTag site=current(mc.player.getX(),mc.player.getZ());
         long elapsed=Math.max(0,t-CampaignClient.received);
-        if(site!=null){y=waveBar(g,font,site,w,y,t,elapsed);slotPanel(g,font,site,w,t,elapsed);sideCard(g,font,site,w,h,mc.player.getX(),mc.player.getZ(),elapsed);
+        if(ContestHud.active())y=34; // the contest wave clock and threat stars sit on top (ContestHud)
+        if(site!=null){if(!ContestHud.active()||site.getLong("waveLeft")<0)y=waveBar(g,font,site,w,y,t,elapsed); // its own bar: side mission, repair, the end transport outslotPanel(g,font,site,w,t,elapsed);sideCard(g,font,site,w,h,mc.player.getX(),mc.player.getZ(),elapsed);
             arrows(g,font,site,w,h,mc.player.getX(),mc.player.getZ(),mc.player.getYRot());centre(g,font,site,w,h,t,elapsed,mc.player.getX(),mc.player.getZ());}
         if(t<toastUntil&&!toast.isEmpty()){int tw=font.width(toast)+16;g.fill(w/2-tw/2,y,w/2+tw/2,y+14,0xcc0b1218);g.fill(w/2-tw/2,y+13,w/2+tw/2,y+14,toastColor);g.drawCenteredString(font,toast,w/2,y+3,toastColor);y+=18;}
         bottom=y;
