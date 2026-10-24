@@ -66,6 +66,9 @@ check("mc.getMainRenderTarget().bindWrite(true);" in icon and "RenderSystem.rest
       "bake restores the main target and projection; baked from the full mesh; resource reload re-bakes")
 check("if (SamModels.missed) continue;" in icon and "SamModels.missed = false;" in icon,
       "a model still parsing in the background is not baked as a blank icon (the bake uses the async parse, no render-thread load)")
+check("static List<String> verdict(double intervalMs, double cpuMs, double gpuMs)" in probe and "gpuMs >= .85 * intervalMs" in probe
+      and "gpuMs < .6 * cpuMs" in probe,
+      "probe report names the bottleneck (user 10-24 run: 9.05 ms frames, 4.40 ms render CPU, 1.10 ms GPU -> CPU)")
 check("->" not in icon and "::" not in icon and "->" not in probe and "::" not in probe,
       "no lambdas in the icon cache or the probe's render path")
 print(("PASS" if fails == 0 else "FAIL") + " client_perf")

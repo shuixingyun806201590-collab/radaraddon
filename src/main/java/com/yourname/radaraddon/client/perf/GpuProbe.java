@@ -26,8 +26,7 @@ import java.util.Locale;
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public final class GpuProbe {
 	public static final int FRAME = 0, GAME = 1, START_HOOKS = 2, END_HOOKS = 3, CONTEST = 4, TRAILS = 5, ICON_BAKE = 6;
-	static final String[] SECTION = {"整帧（开始→结束钩子）", "原版渲染（世界+界面）", "渲染开始钩子（含图标烘焙）",
-			"渲染结束钩子（含画中画回传）", "争夺 HUD（提交段）", "导弹远距尾迹", "舰队图标烘焙"};
+	static final String[] SECTION = {"整帧", "原版世界+界面", "开始钩子", "结束钩子（画中画）", "争夺 HUD", "远距尾迹", "图标烘焙"};
 	public static final int AB_LAUNCHERS = 0, AB_MISSILES = 1, AB_TRAILS = 2, AB_CONTEST = 3, AB_ICONS = 4;
 	static final String[] FEATURE = {"launchers", "missiles", "trails", "contest", "icons"};
 	static final String[] FEATURE_ZH = {"发射架模型", "导弹模型", "导弹远距尾迹", "争夺 HUD", "舰队图标缓存"};
@@ -247,7 +246,7 @@ public final class GpuProbe {
 		List<String> out = new ArrayList<>();
 		out.add(String.format(Locale.ROOT, "§eGPU 探针 %.1f s：%d 帧（未及时返回丢弃 %d）", seconds, frames, dropped));
 		if (frames == 0) return out;
-		out.add(String.format(Locale.ROOT, "§7CPU 渲染段平均 %.2f ms/帧（GPU 段远小于整帧 GPU 时说明卡在 CPU）", cpuSum / frames));
+		out.addAll(verdict(seconds * 1000 / Math.max(1, frames + dropped), cpuSum / frames, secSum[FRAME] / frames));
 		for (int i = 0; i < SECTION.length; i++) {
 			if (secFrames[i] == 0) continue;
 			out.add(String.format(Locale.ROOT, "§f%s§7：GPU 平均 %.3f ms，最大 %.2f ms（%d 帧）",
@@ -263,6 +262,20 @@ public final class GpuProbe {
 			out.add(String.format(Locale.ROOT, "§fA/B %s§7：开 %.2f ms / 关 %.2f ms → GPU 占 %.2f ms（%.1f%%），CPU %.2f→%.2f ms（开 %d / 关 %d 帧）",
 					FEATURE_ZH[f], a, b, a - b, a > 0 ? 100 * (a - b) / a : 0, onCpu[f] / onN[f], offCpu[f] / offN[f], onN[f], offN[f]));
 		}
+		return out;
+	}
+
+	/**
+	 * Which side limits the frame. The render CPU time is START to END of the render tick; the GPU frame is the same span on the
+	 * GPU. A GPU frame well under the CPU one means the GPU waits on the CPU; a GPU frame close to the whole frame interval means
+	 * the CPU waits on the GPU (spark 10-24: 56 % of the client thread waiting on the GPU, with shaders, in a fight).
+	 */
+	static List<String> verdict(double intervalMs, double cpuMs, double gpuMs) {
+		List<String> out = new ArrayList<>();
+		out.add(String.format(Locale.ROOT, "§7帧间隔 %.2f ms（%.0f FPS），渲染段 CPU %.2f ms，整帧 GPU %.2f ms", intervalMs, 1000 / intervalMs, cpuMs, gpuMs));
+		if (gpuMs >= .85 * intervalMs) out.add("§c瓶颈：GPU（显卡整帧都在忙，减画面负载才有用）");
+		else if (gpuMs < .6 * cpuMs) out.add(String.format(Locale.ROOT, "§a瓶颈：CPU（显卡每帧只忙 %.0f%%，其余在等 CPU 提交）", 100 * gpuMs / intervalMs));
+		else out.add("§e瓶颈不明显：CPU 与 GPU 都未打满，剩余时间在逻辑 tick / 交换缓冲");
 		return out;
 	}
 
