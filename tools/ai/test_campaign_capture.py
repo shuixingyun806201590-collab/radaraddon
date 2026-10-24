@@ -149,6 +149,7 @@ check("return t.pos.y<=dropHeight(l,s.pos)+8||d.clock-at>=STATION_WAIT;" in fron
 check("s.hover==0&&d.clock-t.born>CampaignSiege.transportTimeout(s)" in front and "if(!spawnTransport(l,d,s,end)){if(end)s.endSent=false;" in front, "a transport that never starts its drop is replaced, not left to fly until its fuel runs out (free wave)")
 check("STATION_AT.remove(s.id);return false;" in front and "CampaignFront.clearTransient();" in rt, "drop wait resets off the centre; per-site transient maps cleared on level unload")
 check("AiAltitude.floorAhead(l,u.pos.x,u.pos.z,nose.x,nose.z,nose.x,nose.z)+CRUISE_AGL" in rd("CampaignHeliSteer.java"), "campaign helicopters climb for the ground ahead")
+check("local=TaovAirFlightBridge.flightFacing(l,ship);" in rd("CampaignHeliSteer.java") and "Vec3 nose=nose(l,ship,sid);" in rd("CampaignHeliSteer.java"), "helicopter nose from its ai_flight facing (the ch53 is built along X: +Z flew it sideways)")
 check("double done=at==null?s.hover:s.hover-20+Math.min(20,d.clock-at);" in front, "the pallet goes down smoothly from the last counted second (no saw-tooth)")
 check("if(end){waveCleared(l,d,s);return false;}" in front, "shooting down the end transport clears the wave")
 check('u.task.equals("SUPPLY")||u.task.equals("EGRESS"))return;' in rt and "CampaignHeliSteer.fly(l,ship,u,new Vec3(u.lastKnown.x,CampaignFront.dropHeight(l,u.lastKnown),u.lastKnown.z),true)" in bodies, "transport never diverts; holds over the site's centre and settles to the drop height")
