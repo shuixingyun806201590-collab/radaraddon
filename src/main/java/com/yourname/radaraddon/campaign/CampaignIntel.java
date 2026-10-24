@@ -51,7 +51,11 @@ public final class CampaignIntel {
     /** 玩家是不是在飞：所乘载具船体底部离海面/地表超过 AIR_CLEARANCE 格算飞机，否则算水面/地面目标（船）；未乘载具按人离地高度。 */
     public static final double AIR_CLEARANCE=6;
     public static boolean airborne(ServerLevel l,ServerPlayer p){
-        Object ship=CampaignPlayerShip.ship(p);Vec3 pos=playerPos(p);var bounds=ship==null?null:VsPhysics.worldBounds(ship);
+        Object ship=CampaignPlayerShip.ship(p);
+        // On foot and standing on something (or swimming): not in the air. The height test below ignores leaves, so a player on a tall
+        // tree canopy was "in the air" and helicopters left them alone (10-24 debug: "你在空中" standing on tree tops at a node).
+        if(ship==null&&(p.onGround()||p.isInWater()))return false;
+        Vec3 pos=playerPos(p);var bounds=ship==null?null:VsPhysics.worldBounds(ship);
         double bottom=bounds!=null&&Double.isFinite(bounds.minY)?bounds.minY:pos.y-(ship==null?8:0);
         double floor=l.getSeaLevel();BlockPos b=BlockPos.containing(pos);
         if(l.hasChunkAt(b))floor=Math.max(floor,l.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,b.getX(),b.getZ()));

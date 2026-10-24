@@ -229,10 +229,10 @@ public final class CampaignFront {
                 return true;
             }
         }
-        // Transports and slot aircraft take off from the nearest intact node anywhere on the map (source), not only this zone's. With none
-        // left at all nothing can come: the opening/middle transports are skipped and at the wave's end it is held (10-24: "没有节点的话怎么飞";
-        // before, the end transport was retried every tick and the clock sat on 00:00 for good).
-        boolean none=source(d,s)==null;
+        // Stronghold aircraft come in from a random bearing ENTRY_R out (entry), owned by the nearest intact node or else the site's own
+        // node; only with neither can nothing come: the opening/middle transports are skipped and at the wave's end it is held (10-24:
+        // "没有节点的话怎么飞"; before, the end transport was retried every tick and the clock sat on 00:00 for good).
+        boolean none=owner(d,s)==null;
         if(!s.openSent){if(none)s.openSent=true;else if(spawnTransport(l,d,s,false)){s.openSent=true;for(int i=0;i<CampaignSiege.airCap(s);i++)spawnSlot(l,d,s,0,in);}} // opening: two fighters for air control
         else if(!s.midSent&&d.clock>=s.waveStart+CampaignSiege.waveTicks(s)/2){if(none||spawnTransport(l,d,s,false))s.midSent=true;}
         else if(s.midSent&&!s.endSent&&d.clock>=s.waveEnd){
@@ -241,14 +241,14 @@ public final class CampaignFront {
         return true;
     }
     private static boolean spawnTransport(ServerLevel l,CampaignSavedData d,CampaignSite s,boolean end){
-        CampaignNode from=source(d,s);if(from==null)return false;
-        CampaignUnit u=CampaignRuntime.newUnit(d,from,CampaignKind.HELI,from.pos.add(0,CampaignRuntime.HELI_ALT,0));u.blueprint=CampaignSiege.TRANSPORT;
+        CampaignNode from=owner(d,s);if(from==null)return false;Vec3 at=entry(l,s);
+        CampaignUnit u=CampaignRuntime.newUnit(d,from,CampaignKind.HELI,at.add(0,CampaignRuntime.HELI_ALT,0));u.blueprint=CampaignSiege.TRANSPORT;
         u.hp=CampaignKind.HELI.hp*CampaignSiege.TRANSPORT_HP; // a CH-53, not a gunship: one missile leaves it about half, like TAOV's own bar (10-24: shot down "at half health")
         aim(d,u,s,null,"SUPPLY");s.transport=u.id;s.transportEnd=end;s.hover=0;
         // 最后一波的运输机带两架 FOX3 护航（不占栏位）。
-        if(s.wave>=CampaignSiege.WAVES){UUID foe=anyHolder(l,d,s);for(int i=0;i<2&&foe!=null;i++){CampaignUnit e=CampaignRuntime.newUnit(d,from,CampaignKind.FIGHTER,from.pos.add((i*2-1)*60,226,0));e.blueprint=CampaignSiege.BLUEPRINT[1];aim(d,e,s,foe,"REINFORCE");}}
-        double eta=flat(from.pos,s.pos)/CampaignKind.HELI.speed;
-        all(l,"§4[战役] 敌方运输直升机从 "+(from.zone+1)+" 区节点起飞，目标据点 #"+s.id+(end?"（第 "+s.wave+" 波最后一架）":"")+"，约 "+Math.max(1,Math.round(eta/60))+" 分钟后抵达。击落它！");
+        if(s.wave>=CampaignSiege.WAVES){UUID foe=anyHolder(l,d,s);for(int i=0;i<2&&foe!=null;i++){CampaignUnit e=CampaignRuntime.newUnit(d,from,CampaignKind.FIGHTER,at.add((i*2-1)*60,226,0));e.blueprint=CampaignSiege.BLUEPRINT[1];aim(d,e,s,foe,"REINFORCE");}}
+        double eta=flat(at,s.pos)/CampaignKind.HELI.speed;
+        all(l,"§4[战役] 敌方运输直升机从据点 #"+s.id+" "+bearing(s,at)+"方向飞来"+(end?"（第 "+s.wave+" 波最后一架）":"")+"，约 "+Math.max(1,Math.round(eta/60))+" 分钟后抵达。击落它！");
         d.setDirty();return true;
     }
 
@@ -285,8 +285,8 @@ public final class CampaignFront {
         return best;
     }
     private static boolean spawnSlot(ServerLevel l,CampaignSavedData d,CampaignSite s,int type,List<ServerPlayer> in){
-        if(in.isEmpty())return false;CampaignNode from=source(d,s);if(from==null)return false;CampaignKind k=CampaignSiege.KIND[type];
-        CampaignUnit u=CampaignRuntime.newUnit(d,from,k,from.pos.add(0,k==CampaignKind.HELI?CampaignRuntime.HELI_ALT:k==CampaignKind.BOMBER?200:220,0));u.blueprint=CampaignSiege.BLUEPRINT[type];
+        if(in.isEmpty())return false;CampaignNode from=owner(d,s);if(from==null)return false;CampaignKind k=CampaignSiege.KIND[type];
+        CampaignUnit u=CampaignRuntime.newUnit(d,from,k,entry(l,s).add(0,k==CampaignKind.HELI?CampaignRuntime.HELI_ALT:k==CampaignKind.BOMBER?200:220,0));u.blueprint=CampaignSiege.BLUEPRINT[type];
         aim(d,u,s,in.get((int)Math.floorMod(u.contact,(long)in.size())).getUUID(),"REINFORCE");
         SiegeSlot slot=new SiegeSlot();slot.bomber=CampaignSiege.bomber(type);slot.type=type;slot.unit=u.id;slot.lastTarget=d.clock;s.slots.add(slot);d.setDirty();
         return true;
@@ -315,12 +315,12 @@ public final class CampaignFront {
             s.nextFormation=s.formationDropped&&!killed?d.clock:d.clock+CampaignSiege.formationCooldown(s);s.formation=0;s.formationDropped=false;d.setDirty();
         }
         if(s.endSent||d.clock<s.nextFormation||in.isEmpty())return;
-        CampaignNode from=source(d,s);if(from==null)return;
+        CampaignNode from=owner(d,s);if(from==null)return;Vec3 at=entry(l,s);
         int count=s.failures>0?CampaignSiege.FORMATION_PUNISHED:CampaignSiege.FORMATION,group=(int)d.nextId;
-        for(int i=0;i<count;i++){CampaignUnit u=CampaignRuntime.newUnit(d,from,CampaignKind.BOMBER,from.pos.add((i-1)*50,200+i*6,0));u.blueprint=CampaignRuntime.BOMBER_RAID;
+        for(int i=0;i<count;i++){CampaignUnit u=CampaignRuntime.newUnit(d,from,CampaignKind.BOMBER,at.add((i-1)*50,200+i*6,0));u.blueprint=CampaignRuntime.BOMBER_RAID;
             aim(d,u,s,in.get(0).getUUID(),"RAID");u.group=group;u.ammo=CampaignRaids.BOMBS;}
         s.formation=group;s.formationDropped=false;d.setDirty();
-        all(l,"§4[战役] 敌方轰炸机编队（"+count+" 架）起飞，目标据点 #"+s.id+"。投弹成功本波延长 "+span(CampaignSiege.extendTicks(s))+"——拦截它们！");
+        all(l,"§4[战役] 敌方轰炸机编队（"+count+" 架）从"+bearing(s,at)+"方向飞来，目标据点 #"+s.id+"。投弹成功本波延长 "+span(CampaignSiege.extendTicks(s))+"——拦截它们！");
     }
     /** 编队第一次投弹命中据点（CampaignRaids.overTarget）：本波立刻延长。原来等全编队离场才延长，期间本波结尾运输机已出发就被吞掉。 */
     static void formationHit(ServerLevel l,CampaignSite s){
@@ -505,6 +505,18 @@ public final class CampaignFront {
     }
     private static UUID anyHolder(ServerLevel l,CampaignSavedData d,CampaignSite s){List<ServerPlayer> in=holders(l,d,s);return in.isEmpty()?null:in.get(0).getUUID();}
     /** 敌机出发的节点：离据点最近的完好节点（不是据点本身、打击节点或工兵补给点）。 */
+    /**
+     * Where a stronghold aircraft appears: a random bearing ENTRY_R from the site (user 10-24: "随机方向驶来，不用等太久，也有随机性").
+     * They used to take off from the nearest intact node, often 5+ km away or across the map, and the first of them took minutes to arrive.
+     * Out past `materialize` (1800) so it is seen flying in, not popping up close; its home (RETURN, the hold axis) is this point.
+     */
+    static Vec3 entry(ServerLevel l,CampaignSite s){double a=l.random.nextDouble()*Math.PI*2;return new Vec3(s.pos.x+Math.cos(a)*ENTRY_R,s.pos.y,s.pos.z+Math.sin(a)*ENTRY_R);}
+    static final double ENTRY_R=2600;
+    /** The node a stronghold aircraft belongs to (bookkeeping: faction, zone): the nearest intact one, else the site's own node. */
+    static CampaignNode owner(CampaignSavedData d,CampaignSite s){CampaignNode n=source(d,s);return n!=null?n:d.nodes.get(s.node);}
+    /** Compass word for where p lies from the site (north = -Z). */
+    static String bearing(CampaignSite s,Vec3 p){double deg=Math.toDegrees(Math.atan2(p.x-s.pos.x,-(p.z-s.pos.z)));int i=(int)Math.floorMod(Math.round(deg/45),8);
+        return new String[]{"北","东北","东","东南","南","西南","西","西北"}[i];}
     static CampaignNode source(CampaignSavedData d,CampaignSite s){
         CampaignNode best=null;for(CampaignNode n:d.nodes.values())if(!n.disabled&&!n.strike()&&!n.depot()&&n.id!=s.node&&(best==null||flat(n.pos,s.pos)<flat(best.pos,s.pos)))best=n;
         if(best==null)for(CampaignNode n:d.nodes.values())if(!n.disabled&&n.id!=s.node&&(best==null||flat(n.pos,s.pos)<flat(best.pos,s.pos)))best=n;
