@@ -73,6 +73,12 @@ import static com.yourname.radaraddon.campaign.client.ThreatIcons.seg;
  *    above under a lamp (sea, coast, contours, grid, one big red node): a long rake pushes three heaps of red pieces onto
  *    the node from the left, the right and below in turn; as each lands the table knocks, a third of a grease-pencil ring
  *    goes round the node and "+n" pops by the heap, while "SUPPORT BUDGET" counts up.
+ * Side-mission-complete cut-in "支线任务完成 · 敌方支援受挫" (user 10-24: the enemy's support set back - a new design, not
+ *    the failure's mirror; accented amber): our targeting pod's white-hot picture looking down on a road, the camera
+ *    slowly orbiting; a four-truck supply convoy drives along it, the crosshair slews onto the lead truck and the track
+ *    box locks ("SUPPLY CONVOY / TRACKING → LASING", "TTI 3 2 1"); the bomb lands - a sensor white-out and a shock ring -
+ *    then secondary blasts run down the convoy, each truck left a white-hot burning wreck trailing grey smoke, the picture
+ *    jolting with each; "SPLASH", "DESTROYED", "ENEMY SUPPORT" counting down to -35%.
  * Animation only for now: the contest server logic feeds it through the static calls below; /contesthud demo plays a script.
  * Every look-and-feel constant is in the block right below, for tuning.
  */
@@ -156,6 +162,13 @@ public final class ContestHud {
     static final double BUDGET_LEN = 5.4, BUDGET_H = 92, BUDGET_CUT = 1.6, PUSH_LEN = .65, LIST_START = .45, LIST_EACH = .12;
     static final int LIST_N = 6;
     static final double[] BUDGET_NODE = {5, 52};
+    /**
+     * Side-mission-complete cut-in "支线任务完成 · 敌方支援受挫" (our targeting pod on an enemy supply convoy): length, the
+     * track box slewing in and locked, lasing, the time-to-impact count, each truck's hit (s); the lead truck's place on
+     * the road (0..1), its speed (/s), the spacing.
+     */
+    static final double WIN_LEN = 5, WIN_LOCK_IN = .2, WIN_LOCKED = .9, WIN_LASE = 1.2, WIN_TTI = 1.4, WIN_U0 = .5, WIN_SPEED = .012, WIN_GAP = .055;
+    static final double[] WIN_HITS = {2.3, 2.55, 2.8, 3.05};
     static final double[][] BUDGET_PUSH = {{-235, 16, -32, 6, 4, .25, 180}, {235, 20, 32, 8, 4, 1, 0}, {-25, 85, -2, 24, 3, 1.75, 90}};
     static final double[][] PIECE_AT = {{0, 0}, {-7.4, -5.4}, {-7.4, 5.4}, {-14.8, 0}};
     private static final int[] HELI_CLOSE = {0, 1, 2, 3, 5};   // SIDE_HELI without its rocket pod: the swapped load goes there
@@ -208,7 +221,7 @@ public final class ContestHud {
     private static boolean active;
     private static int level;
     private static int site;
-    private static double budgetAt = -99, nukeAt = -99, armAt = -99, raidAt = -99, strikeAt = -99, frontAt = -99, openAt = -99, closedAt = -99, levelAt = -99, waveEnd, extendAt = -99, extendBy, lastChange = -99, slotsChange = -99, bannerAt = -99, rollAt = -99;
+    private static double setbackAt = -99, budgetAt = -99, nukeAt = -99, armAt = -99, raidAt = -99, strikeAt = -99, frontAt = -99, openAt = -99, closedAt = -99, levelAt = -99, waveEnd, extendAt = -99, extendBy, lastChange = -99, slotsChange = -99, bannerAt = -99, rollAt = -99;
     private static String rollFrom = "";
     private static final java.util.Random RNG = new java.util.Random();
 
@@ -253,6 +266,9 @@ public final class ContestHud {
 
     /** "支线任务失败 · 敌方提高支援预算" cut-in (a side mission failed: the enemy raises its support budget). */
     public static void budget() { budgetAt = now(); }
+
+    /** "支线任务完成 · 敌方支援受挫" cut-in (a side mission completed: the enemy's support is set back). */
+    public static void setback() { setbackAt = now(); }
 
     public static void close() {
         if (!active) return;
@@ -328,7 +344,7 @@ public final class ContestHud {
 
     public static void clear() {
         active = false;
-        closedAt = bannerAt = frontAt = strikeAt = raidAt = armAt = nukeAt = budgetAt = -99;
+        closedAt = bannerAt = frontAt = strikeAt = raidAt = armAt = nukeAt = budgetAt = setbackAt = -99;
         AIR.clear(); BOMB.clear(); INCOMING.clear(); CHIME.clear();
     }
 
@@ -351,7 +367,7 @@ public final class ContestHud {
     /** Overlay layer (campaign_contest), between the stronghold panel and the kill notice. */
     public static void render(GuiGraphics g, int w, int h) {
         double now = now();
-        if (!active && now - closedAt > .5 && INCOMING.isEmpty() && now - frontAt > FRONT_LEN && now - strikeAt > STRIKE_LEN && now - raidAt > RAID_LEN && now - armAt > ARM_LEN && now - nukeAt > NUKE_LEN && now - budgetAt > BUDGET_LEN) return;
+        if (!active && now - closedAt > .5 && INCOMING.isEmpty() && now - frontAt > FRONT_LEN && now - strikeAt > STRIKE_LEN && now - raidAt > RAID_LEN && now - armAt > ARM_LEN && now - nukeAt > NUKE_LEN && now - budgetAt > BUDGET_LEN && now - setbackAt > WIN_LEN) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.options.hideGui || mc.player == null) return;
         float minPx = (float) (1.0 / mc.getWindow().getGuiScale());
@@ -369,6 +385,7 @@ public final class ContestHud {
         bottom = Math.max(bottom, armCut(g, font, now, w, minPx));
         bottom = Math.max(bottom, nukeCut(g, font, now, w, minPx));
         bottom = Math.max(bottom, budgetCut(g, font, now, w, minPx));
+        bottom = Math.max(bottom, setbackCut(g, font, now, w, minPx));
         if (bottom > 0) CampaignFrontHud.bottom = Math.max(CampaignFrontHud.bottom, bottom);   // the kill notice stacks below
     }
 
@@ -988,7 +1005,7 @@ public final class ContestHud {
         if (desk) {
             // beat 1: the release request on a desk under a lamp; a pen ticks the approval box in red
             double pt = t;
-            desk(c, cx, y, bh, mid, pt, shx, shy, false);
+            desk(c, cx, y, bh, mid, pt, shx, shy, 0);
             lx1 = cx + 98; ly1 = y + 44;
             a1 = "RELEASE REQUEST"; ta1 = pt - .1;
             if (pt < PEN_DONE) { a2 = "PENDING"; ta2 = pt - .25; ca2 = AMB; } else { a2 = "APPROVED"; ta2 = pt - PEN_DONE; ca2 = HOS; }
@@ -1163,7 +1180,7 @@ public final class ContestHud {
         int c2;
         double[][] tags = new double[3][];   // {x, y, count, age} of each "+n", scene space
         if (onDesk) {
-            double done = desk(c, cx, y, bh, mid, t, shx, shy, true);   // a checklist down the left margin, ticked item by item
+            double done = desk(c, cx, y, bh, mid, t, shx, shy, 1)[0];   // a checklist down the left margin, ticked item by item
             lx = cx + 98; ly = y + 44;
             r1 = "BUDGET REQUEST"; t1 = t - .1;
             if (t < done) { r2 = "PENDING"; t2 = t - .25; c2 = AMB; } else { r2 = "APPROVED"; t2 = t - done; c2 = HOS; }
@@ -1171,25 +1188,9 @@ public final class ContestHud {
             z = 1.04 + .05 * ease(seg(mt, 0, D - BUDGET_CUT)); rot = -1.5;
             c.push();
             c.translate(cx + shx, mid + shy); c.scale(z); c.rotate(rot); c.translate(-cx, -mid);
-            // the table: sea, a coast, land with contours, a grid, under a lamp
-            c.fill(rect(cx - 260, y - 30, 520, bh + 60), 0x22343A, 1f);
-            double[] land = new double[2 * 31];
-            for (int k = -14; k <= 14; k++) { land[2 * (k + 14)] = cx + k * 19; land[2 * (k + 14) + 1] = coastY(y, k); }
-            land[58] = cx + 270; land[59] = y + bh + 30; land[60] = cx - 270; land[61] = y + bh + 30;
-            c.fill(land, 0x5E5C44, 1f);
-            for (double d : new double[]{8, 18, 30}) {   // contours
-                double[] con = new double[2 * 29];
-                for (int k = -14; k <= 14; k++) { con[2 * (k + 14)] = cx + k * 19; con[2 * (k + 14) + 1] = coastY(y, k) + d + 3 * Math.sin(k * 1.4 + d); }
-                c.stroke(con, false, .4, 0x3F3E2C, .7f);
-            }
-            for (int gx = -240; gx <= 240; gx += 40) c.line(cx + gx, y - 30, cx + gx, y + bh + 30, .3, 0xD8D0B0, .25f);   // grid
-            for (int gy = -20; gy <= bh + 20; gy += 40) c.line(cx - 260, y + gy, cx + 260, y + gy, .3, 0xD8D0B0, .25f);
-            c.fill(ThreatCanvas.circle(cx, mid + 10, 230, 70), 0xFFE2A8, .1f);   // lamp light
-            double x = cx + BUDGET_NODE[0], yy = y + BUDGET_NODE[1];   // the node: a big mark, rings round it
-            c.fill(new double[]{x, yy - 7, x + 7, yy, x, yy + 7, x - 7, yy}, 0xC0281C, .95f);
-            c.fill(ThreatCanvas.circle(x, yy, 2, 2), 0xECE6D8, .9f);
-            c.stroke(ThreatCanvas.circle(x, yy, 11, 11), true, .6, 0xC0281C, .7f);
-            c.stroke(ThreatCanvas.circle(x, yy, 15, 15), true, .4, 0xC0281C, .35f);
+            table(c, cx, y, bh, mid);
+            double x = cx + BUDGET_NODE[0], yy = y + BUDGET_NODE[1];
+            node(c, x, yy, 0);
             for (int pi = 0; pi < BUDGET_PUSH.length; pi++) {
                 double[] pu = BUDGET_PUSH[pi];
                 double tx = x + pu[2], ty = yy + pu[3], sx = x + pu[0], sy = yy + pu[1], d = mt - pu[5];
@@ -1236,6 +1237,158 @@ public final class ContestHud {
         return (int) Math.ceil(y + bh);
     }
 
+    /** The plotting table from above under a lamp: sea, a coast, land with contours, a grid. */
+    private static void table(ThreatCanvas c, double cx, double y, double bh, double mid) {
+        c.fill(rect(cx - 260, y - 30, 520, bh + 60), 0x22343A, 1f);
+        double[] land = new double[2 * 31];
+        for (int k = -14; k <= 14; k++) { land[2 * (k + 14)] = cx + k * 19; land[2 * (k + 14) + 1] = coastY(y, k); }
+        land[58] = cx + 270; land[59] = y + bh + 30; land[60] = cx - 270; land[61] = y + bh + 30;
+        c.fill(land, 0x5E5C44, 1f);
+        for (double d : new double[]{8, 18, 30}) {   // contours
+            double[] con = new double[2 * 29];
+            for (int k = -14; k <= 14; k++) { con[2 * (k + 14)] = cx + k * 19; con[2 * (k + 14) + 1] = coastY(y, k) + d + 3 * Math.sin(k * 1.4 + d); }
+            c.stroke(con, false, .4, 0x3F3E2C, .7f);
+        }
+        for (int gx = -240; gx <= 240; gx += 40) c.line(cx + gx, y - 30, cx + gx, y + bh + 30, .3, 0xD8D0B0, .25f);   // grid
+        for (int gy = -20; gy <= bh + 20; gy += 40) c.line(cx - 260, y + gy, cx + 260, y + gy, .3, 0xD8D0B0, .25f);
+        c.fill(ThreatCanvas.circle(cx, mid + 10, 230, 70), 0xFFE2A8, .1f);   // lamp light
+    }
+
+    /** The one node on the table: a big red mark with rings round it, greying out by dim (0..1). */
+    private static void node(ThreatCanvas c, double x, double yy, double dim) {
+        int col = mix(0xC0281C, 0x6A6A66, dim);
+        c.fill(new double[]{x, yy - 7, x + 7, yy, x, yy + 7, x - 7, yy}, col, .95f);
+        c.fill(ThreatCanvas.circle(x, yy, 2, 2), 0xECE6D8, (float) (.9 - .4 * dim));
+        c.stroke(ThreatCanvas.circle(x, yy, 11, 11), true, .6, col, .7f);
+        c.stroke(ThreatCanvas.circle(x, yy, 15, 15), true, .4, col, .35f);
+    }
+
+    /** Side-mission-complete cut-in; returns its bottom edge while shown. */
+    private static int setbackCut(GuiGraphics g, Font font, double now, int w, float minPx) {
+        double t = now - setbackAt, D = WIN_LEN;
+        if (t < 0 || t > D) return 0;
+        double cx = w / 2.0, bw = FRONT_W, bh = 92, y = FRONT_Y, mid = y + bh / 2;
+        double open = outCubic(seg(t, 0, .3)), close = ease(seg(t, D - .4, D)), h = bh * open * (1 - close), top = y + (bh - h) / 2;
+        if (h < .5) return 0;
+        float al = (float) flicker(t, D - .4, D);
+        double amp = .15;
+        for (int i = 0; i < WIN_HITS.length; i++) amp += (i > 0 ? 1.2 : 2.6) * Math.exp(-Math.pow((t - WIN_HITS[i] - .03) / (i > 0 ? .07 : .12), 2));   // a jolt per blast
+        double shx = amp * (Math.sin(t * 53) + .6 * Math.sin(t * 71 + 1.1)), shy = amp * (Math.sin(t * 61 + .4) + .6 * Math.sin(t * 79 + 2.6));
+        double[] lead = roadAt(cx, y, convoyU(0, t));
+        double lock = ease(seg(t, WIN_LOCK_IN, WIN_LOCKED)), aimX = lead[0] + 34 * (1 - lock), aimY = lead[1] - 14 * (1 - lock);
+        double rot = -10 + 7 * seg(t, 0, D), z = 1.25 - .15 * ease(seg(t, 0, D));   // the slow orbit and pull-back
+        g.enableScissor((int) Math.floor(cx - bw / 2), (int) Math.floor(top), (int) Math.ceil(cx + bw / 2), (int) Math.ceil(top + h));
+        ThreatCanvas c = new ThreatCanvas(g.pose().last().pose(), minPx);
+        c.begin();
+        c.alpha = al;
+        c.push();
+        c.translate(cx + shx, mid + shy); c.scale(z); c.rotate(rot); c.translate(-aimX, -aimY);
+        // the ground in white-hot: cool dark earth, fields a shade apart, tree clumps, the road a little warmer
+        c.fill(rect(cx - 420, y - 160, 840, 410), 0x262A2B, 1f);
+        double[][] fields = {{-230, -60, 150, 90, 0x2E3334}, {-40, 40, 170, 70, 0x2A2F30}, {80, -90, 160, 80, 0x313637}, {-260, 60, 120, 80, 0x2C3132}};
+        for (double[] fd : fields)
+            c.fill(new double[]{cx + fd[0], y + fd[1], cx + fd[0] + fd[2], y + fd[1] + 8, cx + fd[0] + fd[2] - 10, y + fd[1] + fd[3], cx + fd[0] - 6, y + fd[1] + fd[3] - 6}, (int) fd[4], 1f);
+        for (int i = 0; i < 46; i++) {
+            double px = cx - 300 + (i * 97) % 600, py = y - 60 + (i * 53) % 220, r = 2 + 2.5 * Math.abs(Math.sin(i * 1.7));
+            c.fill(ThreatCanvas.circle(px, py, r, r), 0x353A3B, 1f);
+            c.fill(ThreatCanvas.circle(px + r * .6, py + r * .4, r * .7, r * .7), 0x3C4142, 1f);
+        }
+        double[] road = new double[2 * 41];
+        for (int i = 0; i <= 40; i++) { double[] rp = roadAt(cx, y, i / 40.0); road[2 * i] = rp[0]; road[2 * i + 1] = rp[1]; }
+        c.stroke(road, false, 8, 0x3F4546, 1f);
+        c.stroke(road, false, 5, 0x4A5051, 1f);
+        // the convoy: driving, then burning wrecks with smoke drifting off on the wind
+        for (int i = 3; i >= 0; i--) {
+            double[] tr = roadAt(cx, y, convoyU(i, t));
+            double x = tr[0], yy = tr[1], hd = tr[2], hit = t - WIN_HITS[i];
+            if (hit < 0) {
+                for (int k = 0; k < 4; k++) {   // warm exhaust
+                    double r = 1.2 + k * .6;
+                    c.fill(ThreatCanvas.circle(x - Math.cos(hd) * (7 + k * 3), yy - Math.sin(hd) * (7 + k * 3), r, r), 0x7A8080, (float) (.25 * (1 - k / 4.0)));
+                }
+                c.push(); c.translate(x, yy); c.rotate(Math.toDegrees(hd));
+                c.fill(rect(-6, -2.4, 10, 4.8), 0x8E9494, 1f);   // the box
+                c.fill(rect(4, -2.2, 3, 4.4), 0xE8EEEE, 1f);   // the hot cab
+                c.fill(rect(-6, -2.4, 1.5, 4.8), 0xB0B6B6, 1f);   // a warm axle
+                c.pop();
+            } else {
+                c.fill(ThreatCanvas.circle(x, yy, 9, 9), 0x1C1F20, .7f);   // scorch
+                for (int k = 0; k < 7; k++) {   // smoke
+                    double a2 = hit - k * .18;
+                    if (a2 < 0) continue;
+                    double r = 3 + 4 * a2;
+                    c.fill(ThreatCanvas.circle(x - 10 * a2 - k * 2, yy - 13 * a2 - k * 2.5, r, r), 0x8A9090, (float) (.35 * Math.max(0, 1 - a2 / 2.2)));
+                }
+                double fr = 7 + Math.sin(t * 23 + i);   // the fire, white-hot
+                c.fill(ThreatCanvas.circle(x, yy, fr, fr), 0xE8EEEE, (float) (.3 + .1 * Math.sin(t * 17 + i)));
+                c.fill(ThreatCanvas.circle(x, yy, 3.4, 3.4), 0xFFFFFF, 1f);
+                if (hit < .45) {   // blast, shock ring
+                    double rr = 6 + (i > 0 ? 30 : 55) * outCubic(hit / .45), cr = (i > 0 ? 10 : 16) * (1 - hit / .45);
+                    c.stroke(ThreatCanvas.circle(x, yy, rr, rr), true, 1.2, 0xFFFFFF, (float) (.8 * (1 - hit / .45)));
+                    c.fill(ThreatCanvas.circle(x, yy, cr, cr), 0xFFFFFF, (float) (.9 * (1 - hit / .45)));
+                }
+                if (hit < .5) for (int k = 0; k < 8; k++) {   // debris
+                    double ang = k * .8 + i, d1 = 8 + 50 * hit, d0 = d1 - 6;
+                    c.line(x + Math.cos(ang) * d0, yy + Math.sin(ang) * d0, x + Math.cos(ang) * d1, yy + Math.sin(ang) * d1, .7, 0xFFFFFF, (float) (1 - hit / .5));
+                }
+            }
+        }
+        c.pop();
+        if (t > WIN_HITS[0] && t < WIN_HITS[0] + .3) c.fill(rect(cx - bw / 2, y, bw, bh), 0xFFFFFF, (float) (1 - (t - WIN_HITS[0]) / .3));   // the sensor whites out
+        for (int i = 0; i < 3; i++) c.fill(rect(cx - bw / 2, y + (t * 37 + i * 31) % bh, bw, 1), 0xFFFFFF, .05f);   // a rolling band of sensor noise
+        // the pod's symbology, fixed on the screen
+        boolean hot = t > WIN_HITS[0];
+        double cxs = cx + shx * .3, mys = mid + shy * .3;
+        double[][] hair = {{-34, -9, 0, 0}, {9, 34, 0, 0}, {0, 0, -16, -7}, {0, 0, 7, 26}};
+        for (double[] hl : hair) c.line(cxs + hl[0], mys + hl[2], cxs + hl[1], mys + hl[3], .7, W, .9f);   // crosshair
+        if (!hot) {   // the track box: on the lead truck as it slews in, then locked at the centre
+            double dx = -34 * (1 - lock), dy = 14 * (1 - lock), rr = Math.toRadians(rot);
+            brackets(c, cx + shx + z * (dx * Math.cos(rr) - dy * Math.sin(rr)), mid + shy + z * (dx * Math.sin(rr) + dy * Math.cos(rr)), 7, 7, lock >= 1 ? AMB : W, .9f);
+        }
+        for (int q = 0; q < 4; q++) {   // the display's corners
+            double sx = q == 0 || q == 3 ? -1 : 1, sy = q < 2 ? -1 : 1, qx = cx + sx * (bw / 2 - 26), qy = y + (sy < 0 ? 6 : bh - 6);
+            c.line(qx, qy, qx - sx * 10, qy, .6, W2, .7f);
+            c.line(qx, qy, qx, qy - sy * 8, .6, W2, .7f);
+        }
+        c.end();
+        if (t > .15) text(g, font, decode("TGP  WHT", t - .15, .3), cx - 188, y + 36, 5.5, W2, al, 0, 1.2);
+        if (t > .2) text(g, font, decode("NFOV  x8", t - .2, .3), cx - 188, y + 44, 5.5, W2, al, 0, 1.2);
+        if (t > .3) text(g, font, decode("SUPPLY CONVOY", t - .3, .3), cx - 188, y + 66, 6, W, al, 0, 1.2);
+        String st;
+        double stT;
+        int stC;
+        if (t < WIN_LASE) { st = "TRACKING"; stT = t - WIN_LOCKED; stC = W2; }
+        else if (t < WIN_HITS[0]) { st = "LASING"; stT = t - WIN_LASE; stC = ((int) Math.floor(t * 6)) % 2 == 1 ? AMB : W; }
+        else { st = "DESTROYED"; stT = t - WIN_HITS[0]; stC = AMB; }
+        if (stT > 0) text(g, font, decode(st, stT, .3), cx - 188, y + 74, 6, stC, al, 0, 1.2);
+        if (t >= WIN_TTI) {
+            boolean splash = t >= WIN_HITS[0];
+            String tti = splash ? "SPLASH" : "TTI " + Math.max(1, 3 - (int) Math.floor((t - WIN_TTI) / .3));
+            text(g, font, tti, cx, y + 84, 6.5, splash ? AMB : W, al * (!splash || ((int) Math.floor(t * 5)) % 2 == 1 ? 1 : .55f), 1, 1.6);
+        }
+        text(g, font, String.format(java.util.Locale.ROOT, "RNG %.1f KM", 4.6 - .3 * Math.min(t, WIN_HITS[0])), cx + 110, y + 36, 5.5, W2, al, 0, 1.2);
+        if (hot) {
+            text(g, font, decode("ENEMY SUPPORT", t - WIN_HITS[0], .3), cx + 110, y + 66, 6, W, al, 0, 1.2);
+            text(g, font, Math.round(-35 * ease(seg(t, WIN_HITS[0], WIN_HITS[3] + .6))) + "%", cx + 110, y + 74, 6, AMB, al, 0, 1.2);
+        }
+        cutTitle(g, font, c, t, cx, bw, y, bh, top, h, al, open * (1 - close), "SIDE MISSION COMPLETE · ENEMY SUPPORT DISRUPTED", "支线任务完成 · 敌方支援受挫", AMB);
+        return (int) Math.ceil(y + bh);
+    }
+
+    /** The lead truck is 0: where truck i is on the road at t - driving until hit, then where it burns. */
+    private static double convoyU(int i, double t) { return WIN_U0 - i * WIN_GAP + WIN_SPEED * Math.min(t, WIN_HITS[i]); }
+
+    /** The road through the pod's picture: a cubic; {x, y, heading (rad)} at u (0..1). */
+    private static double[] roadAt(double cx, double y, double u) {
+        double[][] p = {{cx - 260, y + 74}, {cx - 80, y + 86}, {cx + 20, y + 18}, {cx + 260, y + 30}};
+        double v = 1 - u;
+        double x = v * v * v * p[0][0] + 3 * v * v * u * p[1][0] + 3 * v * u * u * p[2][0] + u * u * u * p[3][0];
+        double yy = v * v * v * p[0][1] + 3 * v * v * u * p[1][1] + 3 * v * u * u * p[2][1] + u * u * u * p[3][1];
+        double dx = 3 * v * v * (p[1][0] - p[0][0]) + 6 * v * u * (p[2][0] - p[1][0]) + 3 * u * u * (p[3][0] - p[2][0]);
+        double dy = 3 * v * v * (p[1][1] - p[0][1]) + 6 * v * u * (p[2][1] - p[1][1]) + 3 * u * u * (p[3][1] - p[2][1]);
+        return new double[]{x, yy, Math.atan2(dy, dx)};
+    }
+
     /** The coastline on the map table: y of the k-th point. */
     private static double coastY(double y, int k) { return y + 34 + 6 * Math.sin(k * .9) + 3 * Math.sin(k * 2.3 + 1); }
 
@@ -1249,11 +1402,12 @@ public final class ContestHud {
     }
 
     /**
-     * A report on a desk under a lamp, ticked in red by a pen that comes in and lifts away (pt: s into the shot). list
-     * false: one tick in the approval box at the bottom; list true: a LIST_N-item checklist down the page's left margin,
-     * ticked one after another. Returns when the last tick is done.
+     * A report on a desk under a lamp, ticked in red by a pen that comes in and lifts away (pt: s into the shot). mode 0:
+     * one tick in the approval box at the bottom; mode 1: a LIST_N-item checklist down the page's left margin, ticked one
+     * after another. Returns {when the last tick is done, -, -, the shot's zoom}.
      */
-    private static double desk(ThreatCanvas c, double cx, double y, double bh, double mid, double pt, double shx, double shy, boolean list) {
+    private static double[] desk(ThreatCanvas c, double cx, double y, double bh, double mid, double pt, double shx, double shy, int mode) {
+        boolean list = mode == 1;
         double zoom = 1 + .06 * ease(seg(pt, 0, 1.7));
         c.push();
         c.translate(cx + shx, mid + shy); c.scale(zoom); c.translate(-cx, -mid);
@@ -1333,7 +1487,7 @@ public final class ContestHud {
             c.pop();
         }
         c.pop();
-        return done;
+        return new double[]{done, 0, 0, zoom};
     }
 
     /** When tick j's ink starts: its slot's start for the first, a quarter into the slot after that (the pen travels first). */
@@ -1452,10 +1606,16 @@ public final class ContestHud {
     /** Scanlines, the two texts (scissored to the band, steady while the scene shakes), band edges and red ticks. */
     private static void cutTitle(GuiGraphics g, Font font, ThreatCanvas c, double t, double cx, double bw, double y, double bh,
                                  double top, double h, float al, double edge, String sub, String title) {
+        cutTitle(g, font, c, t, cx, bw, y, bh, top, h, al, edge, sub, title, HOS);
+    }
+
+    /** The same, with the small line and the ticks in an accent colour (red for the enemy's moves, amber for ours). */
+    private static void cutTitle(GuiGraphics g, Font font, ThreatCanvas c, double t, double cx, double bw, double y, double bh,
+                                 double top, double h, float al, double edge, String sub, String title, int accent) {
         c.begin();
         for (double ly = top; ly < top + h; ly += 2) c.fill(rect(cx - bw / 2, ly, bw, .7), 0x000000, .07f);
         c.end();
-        text(g, font, decode(sub, t - .25, .45), cx, y + 12, 6, HOS, al, 1, 1.6);
+        text(g, font, decode(sub, t - .25, .45), cx, y + 12, 6, accent, al, 1, 1.6);
         text(g, font, decode(title, t - .35, .5), cx, y + 21, 14, W, al, 1, 0);
         g.disableScissor();
         c.begin();
@@ -1463,8 +1623,8 @@ public final class ContestHud {
         c.line(cx - bw / 2 + 30, top, cx + bw / 2 - 30, top, .5, W2, .5f);
         c.line(cx - bw / 2 + 30, top + h, cx + bw / 2 - 30, top + h, .5, W2, .5f);
         double tick = Math.max(72, width(font, title, 14, 0) / 2 + 8);   // red ticks clear of a long title
-        c.line(cx - tick - 20, y + 27, cx - tick, y + 27, .8, HOS, 1f);
-        c.line(cx + tick, y + 27, cx + tick + 20, y + 27, .8, HOS, 1f);
+        c.line(cx - tick - 20, y + 27, cx - tick, y + 27, .8, accent, 1f);
+        c.line(cx + tick, y + 27, cx + tick + 20, y + 27, .8, accent, 1f);
         c.end();
     }
 

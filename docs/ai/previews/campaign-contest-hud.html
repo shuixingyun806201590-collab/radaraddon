@@ -62,6 +62,7 @@ td:first-child { font-family: var(--font-mono); color: var(--gold); white-space:
       <button id="arm">更换高级装备</button>
       <button id="nuke">战术武器支援</button>
       <button id="budget">支线失败：提高预算</button>
+      <button id="win">支线成功：支援受挫</button>
       <button id="raid">轰炸机群临空</button>
     </div>
     <div class="group"><span>来袭</span>
@@ -90,6 +91,7 @@ td:first-child { font-family: var(--font-mono); color: var(--gold); white-space:
         <tr><td>换装</td><td>第三波（烈度 3）"敌方已获得批准更换高级装备"：装备升级、冲突升级，两次空中换挂：① 贴着武装直升机短翼跟拍，翼下 6 发黑色火箭弹先被框出（RKT ×6 LOADED），脱钩下沉、往左下方移出画面（REMOVE），四联装地狱火发射架从同一方向滑进来、抬上挂架"咔"地装上（白闪 + 一震，MOUNT → MOUNTED），4 枚导引头逐个变红锁定（HELLFIRE ×4 ARMED）；② 硬切（白帧 + 撕裂扫描线）到轰炸机翼下，三枚普通炸弹的挂架同样取下移走（BOMB ×3），大型空地导弹从同方向滑入装上并解锁（AGM ×2 ARMED）；约 5.6 秒合上</td></tr>
         <tr><td>核支援</td><td>最后一波（烈度 5）"敌方已获得战术武器支援"：夜里。① 先是台灯下的桌面：一叠报告，笔从右下伸进来在最上面一张的批准框里打红勾、抬笔移走（RELEASE REQUEST / PENDING → APPROVED）；② 硬切成左右分屏。左：战斗机正侧面，镜头推近到挂架上的反辐射导弹，右下方远处雷达的电波一圈圈扫过来，弹头处上下弹出两个模块图标——上面是雷达锅天线、两道红线依次划成叉（反辐射导引头），下面是黄色辐射标志、慢转并带呼吸红光和周期高光闪（核弹头），导引头先变琥珀色（EMITTER DETECTED）再变红锁定（LOCK），导弹脱钩点火拖烟飞出画面（LAUNCH），镜头拉回看到空挂架；右：地平线城镇，TAC-NUC SUPPORT，倒数 T-3 T-2 T-1，核爆白屏（闪光溢到左半边）、蘑菇云升起（凝结环、底部涌浪），尘土冲击墙扑到镜头时全套最狠的一震（DETONATION）；约 6.9 秒合上</td></tr>
         <tr><td>支线失败</td><td>"支线任务失败 · 敌方提高支援预算"：① 桌上的预算申请（BUDGET REQUEST），笔在左侧一列六个勾选框里逐个打红勾，全部打完后 PENDING → APPROVED；② 硬切到俯视的作战地图桌：海、海岸线、等高线、方格和红色节点标记，台灯照着；一根地图中间一个大节点，长推杆从左、右、下三个方向依次把三堆红色棋子推到节点周围，每堆落定时桌面一震、红色油性笔补上围住节点的一段圈、堆旁弹出"+n"，左上读数 SUPPORT BUDGET 从 +0% 滚到 +40%；约 5.4 秒合上</td></tr>
+        <tr><td>支线成功</td><td>"支线任务完成 · 敌方支援受挫"（琥珀色，全新镜头，不复用失败那套）：我方吊舱的白热热成像画面俯视一条公路，镜头缓慢环绕；四辆补给卡车车队沿路行驶、发动机发白，十字线滑到头车、跟踪框锁定（SUPPLY CONVOY / TRACKING → LASING，TTI 3 2 1），炸弹命中：传感器白屏 + 冲击环，随后殉爆沿车队一辆辆炸开，每辆变成白热燃烧残骸拖着灰烟，每炸一次画面一震；读数 SPLASH、DESTROYED，ENEMY SUPPORT 滚到 -35%；约 5 秒合上</td></tr>
         <tr><td>临空</td><td>（备用，暂不在演示里）第三波（烈度 3）"敌方轰炸机群临空"：一个连续的地面机位，黄昏、灰红烟云天空、地平线上一排城镇剪影；三机轰炸机编队从地平线正对镜头飞来（真透视，起初很小，最后一秒猛冲），炸弹落在它们前方，所以地毯式爆炸由远及近朝镜头推进——远处小、近处大，每一发有闪光、火球、贴地尘环和留下的烟柱；天上高炮炸开黑烟；爆炸越近横条晃得越厉害，近弹时画面一白；高潮时长机从头顶压过，机腹占满横条从上边冲出；约 5.2 秒合上</td></tr>
         <tr><td>H4</td><td>边缘标记：折角箭头指向来袭方向，细线剪影机头朝你，角框从大到小锁定；代号 ×数量解码出现，下面距离（KM）和中文机种。战斗机、直升机白色；轰炸机编队红色双箭头、每秒硬闪两次；运输直升机黄色菱形标记并带提示音。</td></tr>
       </table>
@@ -105,10 +107,11 @@ td:first-child { font-family: var(--font-mono); color: var(--gold); white-space:
         <tr><td>11 / 12.5</td><td>敌方空中打击群出动；轰炸机编队 ×4 从后方来袭，轰炸机栏位占满</td></tr>
         <tr><td>15 / 15.8</td><td>本波延长 +5:00；支线任务失败 · 敌方提高支援预算</td></tr>
         <tr><td>18</td><td>运输直升机从左后方来袭（提示音）</td></tr>
-        <tr><td>21 / 23.5</td><td>一架战斗机被击落，空位开始冷却；升到第 3 波</td></tr>
-        <tr><td>26</td><td>"敌方已获得批准更换高级装备"（第 3 波：直升机、轰炸机挂 AGM）</td></tr>
-        <tr><td>31.5 / 34</td><td>升到第 4 波（4 级起屏幕边缘红色心跳常驻）、第 5 波（最后一波）</td></tr>
-        <tr><td>36.5 / 46</td><td>敌方已获得战术武器支援（批准报告 → 左：反辐射导弹 / 右：战术核打击）；争夺结束</td></tr>
+        <tr><td>21 / 21.5</td><td>一架战斗机被击落，空位开始冷却；支线任务完成 · 敌方支援受挫</td></tr>
+        <tr><td>29.5</td><td>升到第 3 波</td></tr>
+        <tr><td>32</td><td>"敌方已获得批准更换高级装备"（第 3 波：直升机、轰炸机挂 AGM）</td></tr>
+        <tr><td>37.5 / 40</td><td>升到第 4 波（4 级起屏幕边缘红色心跳常驻）、第 5 波（最后一波）</td></tr>
+        <tr><td>42.5 / 52</td><td>敌方已获得战术武器支援（批准报告 → 左：反辐射导弹 / 右：战术核打击）；争夺结束</td></tr>
       </table>
     </div>
   </div>
@@ -738,11 +741,12 @@ function armPos(st) {
   const d = st - ARM_LAUNCH, drop = 9 * Math.pow(Math.min(d, .15), 2) * 10 + (d > .15 ? 3 * (d - .15) : 0), go = d < .1 ? 0 : .5 * 650 * Math.pow(d - .1, 2);
   return [x0 + go, y0 + drop, d > .1 ? 1 : 0];
 }
-/* a report on a desk under a lamp, ticked in red by a pen that comes in and lifts away (pt: s into the shot). list
-   false: one tick in the approval box at the bottom; list true: a six-item checklist down the page's left margin,
-   ticked one after another. Returns when the last tick is done. */
+/* a report on a desk under a lamp, ticked in red by a pen that comes in and lifts away (pt: s into the shot). mode 0:
+   one tick in the approval box at the bottom; mode 1: a six-item checklist down the page's left margin, ticked one
+   after another. Returns {done: when the last tick is done}. */
 const LIST_N = 6, LIST_START = .45, LIST_EACH = .12;
-function drawDesk(cx, y, bh, mid, pt, shx, shy, al, list) {
+function drawDesk(cx, y, bh, mid, pt, shx, shy, al, mode) {
+  const list = mode === 1;
   const zoom = 1 + .06 * ease(seg(pt, 0, 1.7));
   push(); ctx.translate(cx + shx, mid + shy); ctx.scale(zoom, zoom); ctx.translate(-cx, -mid);
   fill(poly([cx - 260, y - 10, cx + 260, y - 10, cx + 260, y + bh + 10, cx - 260, y + bh + 10]), '#17120e', 1);
@@ -795,7 +799,7 @@ function drawDesk(cx, y, bh, mid, pt, shx, shy, al, list) {
     push(); ctx.translate(tx + ox, ty + oy); ctx.rotate(35 * Math.PI / 180); ctx.scale(1.25, 1.25); for (const d of PEN) fill(P(d), col, a2); if (col !== '#000') { fill(P(PEN_CLIP), '#9aa0a8', 1); line(22, -1.6, 68, -1.6, .5, .5, '#5a6068'); } pop();
   }
   pop();
-  return done;
+  return { done };
 }
 function drawNuke() {
   const f = S.nuke; if (!f) return;
@@ -813,7 +817,7 @@ function drawNuke() {
   if (desk) {
     // beat 1: the release request on a desk under a lamp; a pen ticks the approval box in red
     const pt = t;
-    drawDesk(cx, y, bh, mid, pt, shx, shy, al, false);
+    drawDesk(cx, y, bh, mid, pt, shx, shy, al, 0);
     readouts.push([cx + 98, y + 44, [['RELEASE REQUEST', pt - .1, W], pt < PEN_DONE ? ['PENDING', pt - .25, AMB] : ['APPROVED', pt - PEN_DONE, HOS]]]);
   } else {
     const lcx = cx - 98, rcx = cx + 98, PW2 = 193;   // the two halves, 4 px apart
@@ -932,6 +936,23 @@ function piece(x, y) {   // a red token from above: shadow, body, lit top, a whi
   fill(circ(x + 1.3, y + 1.7, 4.1), '#000', .4); fill(circ(x, y, 4.1), '#8a1c16', 1); fill(circ(x - .6, y - .6, 2.8), '#c8443a', 1);
   line(x - 1.9, y - .5, x + 1.9, y - .5, .6, .9, '#ece6d8'); line(x, y - 1.7, x, y + 1.2, .6, .9, '#ece6d8');
 }
+/* the plotting table from above under a lamp: sea, a coast, land with contours, a grid */
+function drawTable(cx, y, bh, mid) {
+  fill(poly([cx - 260, y - 30, cx + 260, y - 30, cx + 260, y + bh + 30, cx - 260, y + bh + 30]), '#22343a', 1);
+  const coast = [], cy = k => y + 34 + 6 * Math.sin(k * .9) + 3 * Math.sin(k * 2.3 + 1);
+  for (let k = -14; k <= 14; k++) coast.push(cx + k * 19, cy(k));
+  fill(poly([...coast, cx + 270, y + bh + 30, cx - 270, y + bh + 30]), '#5e5c44', 1);
+  for (const d of [8, 18, 30]) { const pth = new Path2D(); for (let k = -14; k <= 14; k++) { const xx = cx + k * 19, yy = cy(k) + d + 3 * Math.sin(k * 1.4 + d); k === -14 ? pth.moveTo(xx, yy) : pth.lineTo(xx, yy); } stroke(pth, .4, '#3f3e2c', .7); }   // contours
+  for (let gx = -240; gx <= 240; gx += 40) line(cx + gx, y - 30, cx + gx, y + bh + 30, .3, .25, '#d8d0b0');   // grid
+  for (let gy = -20; gy <= bh + 20; gy += 40) line(cx - 260, y + gy, cx + 260, y + gy, .3, .25, '#d8d0b0');
+  fill(ell(cx, mid + 10, 230, 70), '#ffe2a8', .1);   // lamp light
+}
+/* the one node on the table: a big red mark with rings round it, greying out by dim (0..1) */
+function drawNode(x, yy, dim) {
+  const col = mixHex('#c0281c', '#6a6a66', dim);
+  fill(poly([x, yy - 7, x + 7, yy, x, yy + 7, x - 7, yy]), col, .95); fill(circ(x, yy, 2), '#ece6d8', .9 - .4 * dim);
+  stroke(circ(x, yy, 11), .6, col, .7); stroke(circ(x, yy, 15), .4, col, .35);
+}
 function drawBudget() {
   const f = S.budget; if (!f) return;
   const t = sim - f.t0, D = BUDGET_D; if (t > D) { S.budget = null; return; }
@@ -946,23 +967,14 @@ function drawBudget() {
   K.alpha = al;
   const readouts = [], tags = [];
   if (desk) {
-    const done = drawDesk(cx, y, bh, mid, t, shx, shy, al, true);   // a checklist down the left margin, ticked item by item
+    const done = drawDesk(cx, y, bh, mid, t, shx, shy, al, 1).done;   // a checklist down the left margin, ticked item by item
     readouts.push([cx + 98, y + 44, [['BUDGET REQUEST', t - .1, W], t < done ? ['PENDING', t - .25, AMB] : ['APPROVED', t - done, HOS]]]);
   } else {
     const zoom = 1.04 + .05 * ease(seg(mt, 0, D - BUDGET_CUT));
     push(); ctx.translate(cx + shx, mid + shy); ctx.scale(zoom, zoom); ctx.rotate(-1.5 * Math.PI / 180); ctx.translate(-cx, -mid);
-    // the table: sea, a coast, land with contours, a grid, under a lamp
-    fill(poly([cx - 260, y - 30, cx + 260, y - 30, cx + 260, y + bh + 30, cx - 260, y + bh + 30]), '#22343a', 1);
-    const coast = [], cy = k => y + 34 + 6 * Math.sin(k * .9) + 3 * Math.sin(k * 2.3 + 1);
-    for (let k = -14; k <= 14; k++) coast.push(cx + k * 19, cy(k));
-    fill(poly([...coast, cx + 270, y + bh + 30, cx - 270, y + bh + 30]), '#5e5c44', 1);
-    for (const d of [8, 18, 30]) { const pth = new Path2D(); for (let k = -14; k <= 14; k++) { const xx = cx + k * 19, yy = cy(k) + d + 3 * Math.sin(k * 1.4 + d); k === -14 ? pth.moveTo(xx, yy) : pth.lineTo(xx, yy); } stroke(pth, .4, '#3f3e2c', .7); }   // contours
-    for (let gx = -240; gx <= 240; gx += 40) line(cx + gx, y - 30, cx + gx, y + bh + 30, .3, .25, '#d8d0b0');   // grid
-    for (let gy = -20; gy <= bh + 20; gy += 40) line(cx - 260, y + gy, cx + 260, y + gy, .3, .25, '#d8d0b0');
-    fill(ell(cx, mid + 10, 230, 70), '#ffe2a8', .1);   // lamp light
-    const x = cx + BUDGET_NODE[0], yy = y + BUDGET_NODE[1];   // the node: a big mark, rings round it
-    fill(poly([x, yy - 7, x + 7, yy, x, yy + 7, x - 7, yy]), '#c0281c', .95); fill(circ(x, yy, 2), '#ece6d8', .9);
-    stroke(circ(x, yy, 11), .6, '#c0281c', .7); stroke(circ(x, yy, 15), .4, '#c0281c', .35);
+    drawTable(cx, y, bh, mid);
+    const x = cx + BUDGET_NODE[0], yy = y + BUDGET_NODE[1];
+    drawNode(x, yy, 0);
     for (const [[s0x, s0y], [e0x, e0y], n, s0, ringAt] of BUDGET_PUSH) {
       const tx = x + e0x, ty = yy + e0y, sx = x + s0x, sy = yy + s0y, d = mt - s0;
       if (d < 0) continue;
@@ -1002,6 +1014,95 @@ function drawBudget() {
   line(cx - tick - 20, y + 27, cx - tick, y + 27, .8, open, HOS); line(cx + tick, y + 27, cx + tick + 20, y + 27, .8, open, HOS);
   K.alpha = 1;
 }
+/* "支线任务完成 · 敌方支援受挫" (side mission complete, user: the enemy's support is set back - "see how you'd draw it",
+   then "not a mirror of the failure, a new design"): our targeting pod's thermal picture, white-hot, looking down on a
+   road as the camera slowly orbits. A four-truck supply convoy drives along it, engines glowing; the crosshair slews
+   onto the lead truck and the track box locks ("SUPPLY CONVOY / TRACKING -> LASING", "TTI 3 2 1"); the bomb lands -
+   a sensor white-out and a shock ring - then secondary blasts run down the convoy, each truck left a white-hot burning
+   wreck trailing grey smoke, the picture jolting with each; "SPLASH", "DESTROYED", "ENEMY SUPPORT" counting down. */
+const WIN_D = 5, WIN_LOCK = [.2, .9], WIN_LASE = 1.2, WIN_TTI = 1.4, WIN_HITS = [2.3, 2.55, 2.8, 3.05];
+const WIN_U0 = .5, WIN_SPEED = .012, WIN_GAP = .055;   // the lead truck's place on the road (0..1), its speed (/s), the spacing
+function roadAt(cx, y, u) {   // the road: a cubic through the picture; {x, y, heading (rad)}
+  const P = [[cx - 260, y + 74], [cx - 80, y + 86], [cx + 20, y + 18], [cx + 260, y + 30]], v = 1 - u;
+  const x = v * v * v * P[0][0] + 3 * v * v * u * P[1][0] + 3 * v * u * u * P[2][0] + u * u * u * P[3][0];
+  const yy = v * v * v * P[0][1] + 3 * v * v * u * P[1][1] + 3 * v * u * u * P[2][1] + u * u * u * P[3][1];
+  const dx = 3 * v * v * (P[1][0] - P[0][0]) + 6 * v * u * (P[2][0] - P[1][0]) + 3 * u * u * (P[3][0] - P[2][0]);
+  const dy = 3 * v * v * (P[1][1] - P[0][1]) + 6 * v * u * (P[2][1] - P[1][1]) + 3 * u * u * (P[3][1] - P[2][1]);
+  return [x, yy, Math.atan2(dy, dx)];
+}
+function drawWin() {
+  const f = S.win; if (!f) return;
+  const t = sim - f.t0, D = WIN_D; if (t > D) { S.win = null; return; }
+  const cx = GW / 2, bw = 390, bh = 92, y = 56, mid = y + bh / 2;
+  const open = outCubic(seg(t, 0, .3)), close = ease(seg(t, D - .4, D)), h = bh * open * (1 - close), top = y + (bh - h) / 2;
+  if (h < .5) return;
+  const al = flicker(t, D - .4, D);
+  let amp = .15;
+  WIN_HITS.forEach((th, i) => { amp += (i ? 1.2 : 2.6) * Math.exp(-Math.pow((t - th - .03) / (i ? .07 : .12), 2)); });
+  const shx = amp * (Math.sin(t * 53) + .6 * Math.sin(t * 71 + 1.1)), shy = amp * (Math.sin(t * 61 + .4) + .6 * Math.sin(t * 79 + 2.6));
+  // the convoy's places: they drive until hit, then stay where they burn
+  const uOf = i => WIN_U0 - i * WIN_GAP + WIN_SPEED * Math.min(t, WIN_HITS[i]);
+  const [tx0, ty0] = roadAt(cx, y, uOf(0));
+  const lock = ease(seg(t, WIN_LOCK[0], WIN_LOCK[1])), aimX = tx0 + 34 * (1 - lock), aimY = ty0 - 14 * (1 - lock);
+  const rot = (-10 + 7 * seg(t, 0, D)) * Math.PI / 180, z = 1.25 - .15 * ease(seg(t, 0, D));   // the slow orbit and pull-back
+  ctx.save(); ctx.beginPath(); ctx.rect(cx - bw / 2, top, bw, h); ctx.clip();
+  K.alpha = al;
+  push(); ctx.translate(cx + shx, mid + shy); ctx.scale(z, z); ctx.rotate(rot); ctx.translate(-aimX, -aimY);
+  // the ground in white-hot: cool dark earth, fields a shade apart, tree clumps, the road a little warmer
+  fill(poly([cx - 420, y - 160, cx + 420, y - 160, cx + 420, y + 250, cx - 420, y + 250]), '#262a2b', 1);
+  for (const [fx, fy, fw, fh, fc] of [[-230, -60, 150, 90, '#2e3334'], [-40, 40, 170, 70, '#2a2f30'], [80, -90, 160, 80, '#313637'], [-260, 60, 120, 80, '#2c3132']]) fill(poly([cx + fx, y + fy, cx + fx + fw, y + fy + 8, cx + fx + fw - 10, y + fy + fh, cx + fx - 6, y + fy + fh - 6]), fc, 1);
+  for (let i = 0; i < 46; i++) { const px = cx - 300 + ((i * 97) % 600), py = y - 60 + ((i * 53) % 220), r = 2 + 2.5 * Math.abs(Math.sin(i * 1.7)); fill(circ(px, py, r), '#353a3b', 1); fill(circ(px + r * .6, py + r * .4, r * .7), '#3c4142', 1); }
+  const rp = new Path2D(); for (let i = 0; i <= 40; i++) { const [x, yy] = roadAt(cx, y, i / 40); i ? rp.lineTo(x, yy) : rp.moveTo(x, yy); }
+  ctx.globalAlpha = al; ctx.lineCap = 'round'; ctx.strokeStyle = '#3f4546'; ctx.lineWidth = 8; ctx.stroke(rp); ctx.strokeStyle = '#4a5051'; ctx.lineWidth = 5; ctx.stroke(rp);
+  // the convoy: driving, then burning wrecks with smoke drifting off on the wind
+  for (let i = 3; i >= 0; i--) {
+    const [x, yy, hd] = roadAt(cx, y, uOf(i)), hit = t - WIN_HITS[i];
+    if (hit < 0) {
+      for (let k = 0; k < 4; k++) fill(circ(x - Math.cos(hd) * (7 + k * 3), yy - Math.sin(hd) * (7 + k * 3), 1.2 + k * .6), '#7a8080', .25 * (1 - k / 4));   // warm exhaust
+      push(); ctx.translate(x, yy); ctx.rotate(hd);
+      fill(poly([-6, -2.4, 4, -2.4, 4, 2.4, -6, 2.4]), '#8e9494', 1); fill(poly([4, -2.2, 7, -2.2, 7, 2.2, 4, 2.2]), '#e8eeee', 1); fill(poly([-6, -2.4, -4.5, -2.4, -4.5, 2.4, -6, 2.4]), '#b0b6b6', 1);   // box, hot cab, warm axle
+      pop();
+    } else {
+      fill(circ(x, yy, 9), '#1c1f20', .7);   // scorch
+      for (let k = 0; k < 7; k++) { const a2 = hit - k * .18; if (a2 < 0) continue; fill(circ(x - 10 * a2 - k * 2, yy - 13 * a2 - k * 2.5, 3 + 4 * a2), '#8a9090', .35 * Math.max(0, 1 - a2 / 2.2)); }   // smoke
+      fill(circ(x, yy, 7 + Math.sin(t * 23 + i)), '#e8eeee', .3 + .1 * Math.sin(t * 17 + i)); fill(circ(x, yy, 3.4), '#ffffff', 1);   // the fire, white-hot
+      if (hit < .45) { stroke(circ(x, yy, 6 + (i ? 30 : 55) * outCubic(hit / .45)), 1.2, '#ffffff', .8 * (1 - hit / .45)); fill(circ(x, yy, (i ? 10 : 16) * (1 - hit / .45)), '#ffffff', .9 * (1 - hit / .45)); }   // blast, shock ring
+      if (hit < .5) for (let k = 0; k < 8; k++) { const ang = k * .8 + i, d1 = 8 + 50 * hit, d0 = d1 - 6; line(x + Math.cos(ang) * d0, yy + Math.sin(ang) * d0, x + Math.cos(ang) * d1, yy + Math.sin(ang) * d1, .7, 1 - hit / .5, '#ffffff'); }   // debris
+    }
+  }
+  pop();
+  if (t > WIN_HITS[0] && t < WIN_HITS[0] + .3) { ctx.globalAlpha = al * (1 - (t - WIN_HITS[0]) / .3); ctx.fillStyle = '#ffffff'; ctx.fillRect(cx - bw / 2, y, bw, bh); }   // the sensor whites out
+  for (let i = 0; i < 3; i++) { const ly = y + ((t * 37 + i * 31) % bh); ctx.globalAlpha = .05 * al; ctx.fillStyle = '#fff'; ctx.fillRect(cx - bw / 2, ly, bw, 1); }   // a rolling band of sensor noise
+  // the pod's symbology, fixed on the screen
+  const hot = t > WIN_HITS[0], cxs = cx + shx * .3, mys = mid + shy * .3;
+  K.alpha = al;
+  for (const [a0, a1, b0, b1] of [[-34, -9, 0, 0], [9, 34, 0, 0], [0, 0, -16, -7], [0, 0, 7, 26]]) line(cxs + a0, mys + b0, cxs + a1, mys + b1, .7, .9, W);   // crosshair
+  if (!hot) {   // the track box: slewing in, then locked on the lead truck
+    const dx = -34 * (1 - lock), dy = 14 * (1 - lock);   // the lead truck from the aim point, carried through the camera
+    bracketsAt(cx + shx + z * (dx * Math.cos(rot) - dy * Math.sin(rot)), mid + shy + z * (dx * Math.sin(rot) + dy * Math.cos(rot)), 7, lock >= 1 ? AMB : W, .9);
+  }
+  for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const qx = cx + sx * (bw / 2 - 26), qy = y + (sy < 0 ? 6 : bh - 6); line(qx, qy, qx - sx * 10, qy, .6, .7, W2); line(qx, qy, qx, qy - sy * 8, .6, .7, W2); }   // the display's corners
+  K.alpha = 1;
+  const tl = [['TGP  WHT', .15, W2], ['NFOV  x8', .2, W2]];
+  tl.forEach(([str, d], j) => { if (t > d) text(decode(str, t - d, .3), cx - 188, y + 36 + j * 8, 5.5, 600, W2, al, 'left', true, 1.2); });
+  const st = t < WIN_LASE ? ['TRACKING', t - WIN_LOCK[1], W2] : t < WIN_HITS[0] ? ['LASING', t - WIN_LASE, (Math.floor(t * 6) % 2) ? AMB : W] : ['DESTROYED', t - WIN_HITS[0], AMB];
+  text(decode('SUPPLY CONVOY', t - .3, .3), cx - 188, y + 66, 6, 600, W, al, 'left', true, 1.2);
+  if (st[1] > 0) text(decode(st[0], st[1], .3), cx - 188, y + 74, 6, 600, st[2], al, 'left', true, 1.2);
+  const tti = t < WIN_TTI ? '' : t < WIN_HITS[0] ? 'TTI ' + Math.max(1, 3 - Math.floor((t - WIN_TTI) / .3)) : 'SPLASH';
+  if (tti) text(tti, cx, y + 84, 6.5, 700, t < WIN_HITS[0] ? W : AMB, al * (t < WIN_HITS[0] || Math.floor(t * 5) % 2 ? 1 : .55), 'center', true, 1.6);
+  const v = Math.round(-35 * ease(seg(t, WIN_HITS[0], WIN_HITS[3] + .6)));
+  text('RNG ' + (4.6 - .3 * Math.min(t, WIN_HITS[0])).toFixed(1) + ' KM', cx + 110, y + 36, 5.5, 600, W2, al, 'left', true, 1.2);
+  if (hot) { text(decode('ENEMY SUPPORT', t - WIN_HITS[0], .3), cx + 110, y + 66, 6, 600, W, al, 'left', true, 1.2); text(v + '%', cx + 110, y + 74, 6, 600, AMB, al, 'left', true, 1.2); }
+  ctx.globalAlpha = .07 * al; ctx.fillStyle = '#000'; for (let ly2 = top; ly2 < top + h; ly2 += 2) ctx.fillRect(cx - bw / 2, ly2, bw, .7);
+  text(decode('SIDE MISSION COMPLETE · ENEMY SUPPORT DISRUPTED', t - .25, .45), cx, y + 12, 6, 500, AMB, al, 'center', true, 1.6);
+  text(decode('支线任务完成 · 敌方支援受挫', t - .35, .5), cx, y + 21, 14, 700, W, al, 'center');
+  ctx.restore();
+  K.alpha = al * open * (1 - close);
+  line(cx - bw / 2 + 30, top, cx + bw / 2 - 30, top, .5, .5, W2); line(cx - bw / 2 + 30, top + h, cx + bw / 2 - 30, top + h, .5, .5, W2);
+  const tick = Math.max(72, 14 * 13 / 2 + 8);
+  line(cx - tick - 20, y + 27, cx - tick, y + 27, .8, open, AMB); line(cx + tick, y + 27, cx + tick + 20, y + 27, .8, open, AMB);
+  K.alpha = 1;
+}
 function mixHex(a, b, k) {
   const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16), ch = sh => Math.round(((pa >> sh) & 255) * (1 - k) + ((pb >> sh) & 255) * k);
   return '#' + ((ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).padStart(6, '0');
@@ -1027,7 +1128,7 @@ function jet(x, y, fs, t, phi = 0) {
 
 /* ---------- model (mirrors ContestHud.java) ---------- */
 let sim = 0, speed = 1, yaw = 0;
-const S = { budget: null, nuke: null, arm: null, raid: null, strike: null, front: null, active: false, site: 3, level: 0, levelAt: -9, waveEnd: 0, extendAt: -9, extendBy: 0, rollFrom: '', rollAt: -9, openAt: -9, closedAt: -9, lastChange: -9, banner: null, air: [], bomb: [], slotsChange: -9, inc: [] };
+const S = { win: null, budget: null, nuke: null, arm: null, raid: null, strike: null, front: null, active: false, site: 3, level: 0, levelAt: -9, waveEnd: 0, extendAt: -9, extendBy: 0, rollFrom: '', rollAt: -9, openAt: -9, closedAt: -9, lastChange: -9, banner: null, air: [], bomb: [], slotsChange: -9, inc: [] };
 const change = () => { S.lastChange = sim; };
 const roll = () => { S.rollFrom = clock(S.waveEnd - sim); S.rollAt = sim; };
 function open(site, waveS) {
@@ -1041,6 +1142,7 @@ function raid() { S.raid = { t0: sim }; }
 function arm() { S.arm = { t0: sim }; }
 function nuke() { S.nuke = { t0: sim }; }
 function budget() { S.budget = { t0: sim }; }
+function win() { S.win = { t0: sim }; }
 function levelUp(waveS) { if (!S.active || S.level >= 5) return; roll(); S.level++; S.levelAt = sim; S.waveEnd = sim + waveS; change(); klaxon(); }
 function extend(s) { if (!S.active) return; roll(); S.waveEnd += s; S.extendAt = sim; S.extendBy = s; change(); }
 const slot = (kind, cdS) => ({ kind, cd0: sim, cd1: kind ? sim : sim + (cdS || 0), added: -9, filled: kind ? sim : -9 });
@@ -1308,14 +1410,15 @@ const SCRIPT = [
   [15.8, () => budget()],
   [18, () => incoming('transport', 1, -125, 2, 2.6, .1, 8)],
   [21, () => emptySlot('air', 0, 20)],
-  [23.5, () => levelUp(300)],
-  [26, () => arm()],
-  [31.5, () => levelUp(300)],
-  [34, () => levelUp(300)],
-  [36.5, () => nuke()],
-  [46, () => { S.active = false; S.closedAt = sim; }],
+  [21.5, () => win()],
+  [29.5, () => levelUp(300)],
+  [32, () => arm()],
+  [37.5, () => levelUp(300)],
+  [40, () => levelUp(300)],
+  [42.5, () => nuke()],
+  [52, () => { S.active = false; S.closedAt = sim; }],
 ];
-const LOOP = 47.5;
+const LOOP = 53.5;
 let auto = true, base = 0, idx = 0;
 function runAuto() {
   if (!auto) return;
@@ -1339,7 +1442,7 @@ function frame(now) {
   runAuto();
   ctx.setTransform(gs * dpr, 0, 0, gs * dpr, 0, 0);
   backdrop();
-  drawVignette(); drawWave(); drawSlots(); drawIncoming(); drawThreat(); drawBanner(); drawFront(); drawStrike(); drawRaid(); drawArm(); drawNuke(); drawBudget();
+  drawVignette(); drawWave(); drawSlots(); drawIncoming(); drawThreat(); drawBanner(); drawFront(); drawStrike(); drawRaid(); drawArm(); drawNuke(); drawBudget(); drawWin();
   ctx.globalAlpha = 1;
   requestAnimationFrame(frame);
 }
@@ -1357,6 +1460,7 @@ $('raid').addEventListener('click', () => { manual(); raid(); });
 $('arm').addEventListener('click', () => { manual(); arm(); });
 $('nuke').addEventListener('click', () => { manual(); nuke(); });
 $('budget').addEventListener('click', () => { manual(); budget(); });
+$('win').addEventListener('click', () => { manual(); win(); });
 $('slot').addEventListener('click', () => { manual(); if (!S.active) open(3, 300); addSlot(S.air.length <= S.bomb.length ? 'air' : 'bomb', 20); });
 const INC = { fighter: [2, 40, -1.5, 4.2, .22, 8.5], heli: [1, -70, 1, 3, .12, 7], bomber: [4, 170, -2, 6, .25, 9], transport: [1, -125, 2, 2.6, .1, 8] };
 document.querySelectorAll('button[data-inc]').forEach(b => b.addEventListener('click', () => { manual(); if (!S.active) open(3, 300); incoming(b.dataset.inc, ...INC[b.dataset.inc]); }));
