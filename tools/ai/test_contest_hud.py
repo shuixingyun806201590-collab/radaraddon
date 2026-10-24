@@ -38,6 +38,7 @@ order = [events.find('"campaign_front"'), events.find('"campaign_contest"'), eve
 check(all(i >= 0 for i in order) and order == sorted(order), "overlay registered between the stronghold panel and the kill notice")
 check("ContestHud.clear()" in src("CampaignThreatHudLogout.java"), "contest HUD cleared on logout")
 front = src("CampaignFrontHud.java")
+check("private static void comms(GuiGraphics g, Font font, double now, int h, float minPx)" in hud and "comms(g, font, now, h, minPx);" in hud and "!ContestVoice.showing(now)) return;" in hud and "speaking = kind;" in src("ContestVoice.java"), "comms panel while a voice line plays (RX, code, gist, level meter)")
 check('String str = endOut ? "--:--" : clock(remain);' in hud and "ContestHud.endTransport(left<0);" in front, "end transport out: the clock shows --:-- instead of sitting on 00:00")
 import json as _json, os as _os
 _snd = _json.load(open(_os.path.join(str(ROOT), "src/main/resources/assets/radaraddon/sounds.json"), encoding="utf-8"))

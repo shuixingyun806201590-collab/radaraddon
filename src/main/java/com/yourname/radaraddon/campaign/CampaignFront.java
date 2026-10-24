@@ -195,6 +195,8 @@ public final class CampaignFront {
         if(s.transport==null&&d.clock%100==0)sweepDisplays(l,s);
         d.setDirty();
     }
+    /** A duration for the chat: whole minutes, or seconds under a minute (fast test timings said "延长 0 分钟"). */
+    static String span(long ticks){long s=Math.max(0,ticks/20);return s>=60&&s%60==0?s/60+" 分钟":s>=60?s/60+" 分 "+s%60+" 秒":s+" 秒";}
     static long returnTicks(CampaignSite s){return s.fast?30*20:3*60*20;}
 
     /** 运输直升机：开场（第 1 波，带两架战斗机夺制空）、中段、结尾。返回 false = 本波已结束（守住或失守）。 */
@@ -309,12 +311,12 @@ public final class CampaignFront {
         for(int i=0;i<count;i++){CampaignUnit u=CampaignRuntime.newUnit(d,from,CampaignKind.BOMBER,from.pos.add((i-1)*50,200+i*6,0));u.blueprint=CampaignRuntime.BOMBER_RAID;
             aim(d,u,s,in.get(0).getUUID(),"RAID");u.group=group;u.ammo=CampaignRaids.BOMBS;}
         s.formation=group;s.formationDropped=false;d.setDirty();
-        all(l,"§4[战役] 敌方轰炸机编队（"+count+" 架）起飞，目标据点 #"+s.id+"。投弹成功本波延长 "+CampaignSiege.extendTicks(s)/1200+" 分钟——拦截它们！");
+        all(l,"§4[战役] 敌方轰炸机编队（"+count+" 架）起飞，目标据点 #"+s.id+"。投弹成功本波延长 "+span(CampaignSiege.extendTicks(s))+"——拦截它们！");
     }
     /** 编队第一次投弹命中据点（CampaignRaids.overTarget）：本波立刻延长。原来等全编队离场才延长，期间本波结尾运输机已出发就被吞掉。 */
     static void formationHit(ServerLevel l,CampaignSite s){
         if(s.formationDropped)return;s.formationDropped=true;if(s.endSent)return;
-        s.waveEnd+=CampaignSiege.extendTicks(s);all(l,"§c[战役] 轰炸机编队对据点 #"+s.id+" 投弹成功，第 "+s.wave+" 波延长 "+CampaignSiege.extendTicks(s)/1200+" 分钟。");
+        s.waveEnd+=CampaignSiege.extendTicks(s);all(l,"§c[战役] 轰炸机编队对据点 #"+s.id+" 投弹成功，第 "+s.wave+" 波延长 "+span(CampaignSiege.extendTicks(s))+"。");
     }
     /** 编队轰炸机投完：不返航，沿航向直飞 800 格后消失（CampaignRuntime.move / CampaignBodies.update 调 vanish）。 */
     public static CampaignSite formationSite(CampaignSavedData d,CampaignUnit u){if(u.group==0)return null;for(CampaignSite s:d.sites)if(s.state==CampaignSite.CONTESTED&&s.formation==u.group)return s;return null;}
@@ -331,13 +333,13 @@ public final class CampaignFront {
     private static void waveCleared(ServerLevel l,CampaignSavedData d,CampaignSite s){
         recall(l,d,s);boolean last=s.wave>=CampaignSiege.WAVES;pay(d,s,last?CampaignSiege.FINAL_POOL:CampaignSiege.WAVE_POOL);
         if(last){
-            s.state=CampaignSite.CAPTURED;s.phase=CampaignSite.WAVE;detach(l,d,s);s.animateTo(CampaignSite.CAPTURED_R,d.clock); // the hole grows as in W2 (shrinking it read as a loss on the map); with the cut it lies outside the zoneclearSide(l,d,s);d.setDirty();
+            s.state=CampaignSite.CAPTURED;s.phase=CampaignSite.WAVE;if(detach(l,d,s)){s.radius=0;s.fromRadius=0;s.changedAt=d.clock;}else s.animateTo(CampaignSite.CAPTURED_R,d.clock); // cut out of the zone: no hole ring left on the map (user 10-24: "结束了就不要那个蓝色圈"); kept only where the cut could not be madeclearSide(l,d,s);d.setDirty();
             all(l,"§a[战役] 据点 #"+s.id+" "+CampaignSiege.WAVES+" 波全部守住，已占领！"+(s.zone+1)+" 区控制范围进一步收缩，敌方无法夺回。奖励 "+CampaignSiege.FINAL_POOL+" 券按坚守时长分配。");
             RadarAddonMod.LOGGER.info("Campaign site {} captured",s.id);return;
         }
         s.phase=CampaignSite.SIDE;spawnSide(l,d,s);s.sideEnd=d.clock+(s.side.isEmpty()?CampaignSiege.sideBreak(s):CampaignSiege.sideTicks(s));d.setDirty();
         all(l,"§a[战役] 第 "+s.wave+" 波守住，"+CampaignSiege.WAVE_POOL+" 券按坚守时长分配。"+(s.side.isEmpty()?"":"§e支线：据点周边出现 "+s.side.size()+" 个敌方轰炸战区，"
-            +CampaignSiege.sideTicks(s)/1200+" 分钟内全部摧毁，否则下一波敌人更多。"));
+            +span(CampaignSiege.sideTicks(s))+"内全部摧毁，否则下一波敌人更多。"));
     }
     private static void pay(CampaignSavedData d,CampaignSite s,int pool){
         s.lastPay=new HashMap<>();s.lastPayWave=s.wave;long total=0;for(long v:s.presence.values())total+=v;if(total<=0)return;
@@ -349,7 +351,7 @@ public final class CampaignFront {
     }
     private static void fail(ServerLevel l,CampaignSavedData d,CampaignSite s,String why){
         recall(l,d,s);clearSide(l,d,s);s.phase=CampaignSite.REPAIR;s.repairAt=d.clock+CampaignSiege.repairTicks(s);s.hover=0;d.setDirty();
-        all(l,"§c[战役] 据点 #"+s.id+" 失守："+why+"。敌方节点武器 "+CampaignSiege.repairTicks(s)/1200+" 分钟后修复，控制区恢复。");
+        all(l,"§c[战役] 据点 #"+s.id+" 失守："+why+"。敌方节点武器 "+span(CampaignSiege.repairTicks(s))+"后修复，控制区恢复。");
         RadarAddonMod.LOGGER.info("Campaign site {} lost: {}",s.id,why);
     }
     private static void repaired(ServerLevel l,CampaignSavedData d,CampaignSite s){
@@ -357,7 +359,7 @@ public final class CampaignFront {
         if(n!=null&&n.disabled&&!n.blocks.isEmpty())return; // the wreck is still being cleared (CampaignBases.destroy leases its chunk): next second
         if(n!=null&&n.disabled&&!n.nuked&&!CampaignNuke.ruined(d,s.pos.x,s.pos.z)){CampaignRuntime.reset(l,d,n,s.zone,s.pos,s.nodeType);n.invulnUntil=d.clock+CampaignSiege.invulnTicks(s);}
         clearPallet(l,s);close(d,s);
-        all(l,"§c[战役] 敌方"+typeName(s.nodeType)+"节点在据点 #"+s.id+" 原址修复完毕，"+(s.zone+1)+" 区控制范围恢复；节点武器 "+CampaignSiege.invulnTicks(s)/1200+" 分钟内无敌。");
+        all(l,"§c[战役] 敌方"+typeName(s.nodeType)+"节点在据点 #"+s.id+" 原址修复完毕，"+(s.zone+1)+" 区控制范围恢复；节点武器 "+span(CampaignSiege.invulnTicks(s))+"内无敌。");
     }
     /** 本据点在空中的敌机全部撤回（编队里已投完的继续直飞消失）。 */
     private static void recall(ServerLevel l,CampaignSavedData d,CampaignSite s){

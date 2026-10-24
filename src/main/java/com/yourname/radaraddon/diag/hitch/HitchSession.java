@@ -29,6 +29,15 @@ public final class HitchSession {
     private static double frameSum, frameMax, tickSum, tickMax;
     private static int logged;
     private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("HH:mm:ss"), FILE = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
+    /**
+     * The report file, named when recording starts and rewritten every AUTOSAVE_S seconds by a daemon thread and once more by a shutdown
+     * hook (user 10-24: the game crashed and the whole recording was lost, it was only written on /hitch stop). A hard crash loses at
+     * most the last AUTOSAVE_S seconds.
+     */
+    private static Path file;
+    private static Thread autosave;
+    private static boolean hooked;
+    static final long AUTOSAVE_S = 30;
 
     private HitchSession() {}
 
@@ -51,7 +60,66 @@ public final class HitchSession {
         startedNs = System.nanoTime();
         gcAtStart = gcMillis();
         HitchSampler.start(renderThread);
+        file = null;
+        try {
+            Path dir = FMLPaths.GAMEDIR.get().resolve("radaraddon").resolve("hitch");
+            Files.createDirectories(dir);
+            file = dir.resolve("hitch-" + LocalDateTime.now().format(FILE) + ".txt");
+        } catch (Exception e) {
+            RadarAddonMod.LOGGER.warn("[Hitch] report folder not created: {}", e.toString());
+        }
         on = true;
+        if (!hooked) {
+            hooked = true;
+            Runtime.getRuntime().addShutdownHook(new Thread(HitchSession::saveRunning, "radaraddon-hitch-shutdown"));
+        }
+        Thread t = new Thread(HitchSession::autosaveLoop, "radaraddon-hitch-autosave");
+        t.setDaemon(true);
+        autosave = t;
+        t.start();
+    }
+
+    /** The autosave thread: the running report to its file every AUTOSAVE_S seconds until recording stops. */
+    private static void autosaveLoop() {
+        Thread me = Thread.currentThread();
+        while (true) {
+            try {
+                Thread.sleep(AUTOSAVE_S * 1000);
+            } catch (InterruptedException e) {
+                return;
+            }
+            if (autosave != me || !on) return;
+            saveRunning();
+        }
+    }
+
+    /** Writes the report so far (recording carries on); used by the autosave thread and the shutdown hook. */
+    private static void saveRunning() {
+        String report;
+        Path to;
+        synchronized (HitchSession.class) {
+            if (!on || file == null) return;
+            report = "（记录中，自动保存于 " + LocalDateTime.now().format(CLOCK) + "；/hitch stop 后为最终版。游戏崩溃时这就是最后一份）\n" + report();
+            to = file;
+        }
+        write(to, report);
+    }
+
+    /** Writes through a temporary file and a move, so a crash mid-write never leaves a half file in place of the last good one. */
+    private static boolean write(Path to, String text) {
+        try {
+            Path tmp = to.resolveSibling(to.getFileName() + ".tmp");
+            Files.writeString(tmp, text, StandardCharsets.UTF_8);
+            try {
+                Files.move(tmp, to, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+            } catch (java.nio.file.AtomicMoveNotSupportedException e) {
+                Files.move(tmp, to, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
+            return true;
+        } catch (Exception e) {
+            RadarAddonMod.LOGGER.warn("[Hitch] report file not written: {}", e.toString());
+            return false;
+        }
     }
 
     /** Total GC time of this JVM so far (ms). */
@@ -100,19 +168,13 @@ public final class HitchSession {
     public static synchronized Path stop() {
         if (!on) return null;
         on = false;
+        Thread t = autosave;
+        autosave = null;
+        if (t != null) t.interrupt();
         HitchSampler.stop();
         String report = report();
         RadarAddonMod.LOGGER.info("[Hitch] 报告\n{}", report);
-        try {
-            Path dir = FMLPaths.GAMEDIR.get().resolve("radaraddon").resolve("hitch");
-            Files.createDirectories(dir);
-            Path file = dir.resolve("hitch-" + LocalDateTime.now().format(FILE) + ".txt");
-            Files.writeString(file, report, StandardCharsets.UTF_8);
-            return file;
-        } catch (Exception e) {
-            RadarAddonMod.LOGGER.warn("[Hitch] report file not written: {}", e.toString());
-            return null;
-        }
+        return file != null && write(file, report) ? file : null;
     }
 
     public static synchronized String status() {

@@ -25,6 +25,13 @@ public final class ContestVoice {
     private static final List<int[]> QUEUE = new ArrayList<>();
     private static final double[] LAST = new double[KINDS];
     private static double busyUntil = -99;
+    /** The line being said, for ContestHud's intercept panel: its kind (-1 none), when it started and how long it runs (s). */
+    static int speaking = -1;
+    static double speakAt = -99, speakLen;
+    /** What the panel shows for each line: a code and its gist. */
+    static final String[] CODE = {"CONTEST", "THREAT +", "WAVE 2", "WAVE 3", "WAVE 4", "WAVE 5", "SITE LOST", "SITE TAKEN", "AIR", "HELO", "STRIKE", "NAVAL", "NODE"};
+    static final String[] GIST = {"开始争夺据点", "战局烈度升级", "第二波 · 增派兵力", "第三波来袭", "第四波来袭", "第五波 · 最后一波", "争夺失败 · 据点被夺回", "争夺成功 · 据点占领",
+            "派遣空中单位", "派遣直升机", "派遣战术单位", "派遣海军单位", "节点内无人防守"};
 
     static {
         java.util.Arrays.fill(LAST, -999);
@@ -64,11 +71,18 @@ public final class ContestVoice {
                     SoundInstance.Attenuation.NONE, 0, 0, 0, true));
         }
         busyUntil = now + LENGTH[kind] + GAP;
+        speaking = kind;
+        speakAt = now;
+        speakLen = LENGTH[kind];
     }
+
+    /** The intercept panel is up while a line plays and for a short tail after it. */
+    static boolean showing(double now) { return speaking >= 0 && now < speakAt + speakLen + .6; }
 
     public static void clear() {
         QUEUE.clear();
         busyUntil = -99;
+        speaking = -1;
     }
 
     private static SoundEvent event(int kind) {

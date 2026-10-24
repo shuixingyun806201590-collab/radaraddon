@@ -42,7 +42,8 @@ public class ClusterBurstParticle extends TextureSheetParticle {
         public Provider(SpriteSet spriteSet) { this.spriteSet = spriteSet; }
         @Override
         public Particle createParticle(SimpleParticleType type, ClientLevel level, double x, double y, double z, double vx, double vy, double vz) {
-            return new ClusterBurstParticle(level, x, y, z, vx, vy, vz, spriteSet);
+            // No sprites loaded (its particles/*.json was missing until 10-24): no particle, rather than a NullPointerException out of addParticle.
+            try { return new ClusterBurstParticle(level, x, y, z, vx, vy, vz, spriteSet); } catch (NullPointerException | IllegalStateException ex) { return null; }
         }
     }
 }

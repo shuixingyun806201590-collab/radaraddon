@@ -112,6 +112,8 @@ public final class ContestHud {
     /* ---------------- look and feel (tune here) ---------------- */
     static final int W = 0xE9EEF0, W2 = 0x97A3AB, AMB = 0xFFB547, HOS = 0xFF4A3D, TRN = 0xF2C94C, SHADE = 0x060A0E;
     /** Banner top, wave clock top, roster right margin / width / row height, edge band insets (GUI px). */
+    /** The comms panel's top edge (GUI px): under the cut-in band. */
+    static final double COMMS_Y = 156;
     static final double BANNER_Y = 64, WAVE_Y = 6, ROSTER_MARGIN = 10, ROSTER_W = 104, ROSTER_ROW = 10, EDGE_SIDE = 40, EDGE_TOP = 74, EDGE_BOTTOM = 52;
     /** Banner hold, wave-clock shrink delay, roster fold delay, red-clock threshold (s). */
     static final double BANNER_OUT = 3.4, WAVE_COMPACT_AFTER = 8, ROSTER_FOLD_AFTER = 10, LATE_S = 30;
@@ -516,7 +518,7 @@ public final class ContestHud {
     /** Overlay layer (campaign_contest), between the stronghold panel and the kill notice. */
     public static void render(GuiGraphics g, int w, int h) {
         double now = now();
-        if (!active && now - closedAt > .5 && INCOMING.isEmpty() && now - bannerAt > BANNER_OUT + .35 && now - frontAt > FRONT_LEN && now - strikeAt > STRIKE_LEN && now - raidAt > RAID_LEN && now - armAt > ARM_LEN && now - nukeAt > NUKE_LEN && now - budgetAt > BUDGET_LEN && now - setbackAt > WIN_LEN && now - zoneAt > ZONE_LEN && now - lostAt > LOST_LEN && now - shipAt > SHIP_LEN && now - wonAt > WON_LEN) return;
+        if (!active && now - closedAt > .5 && INCOMING.isEmpty() && now - bannerAt > BANNER_OUT + .35 && now - frontAt > FRONT_LEN && now - strikeAt > STRIKE_LEN && now - raidAt > RAID_LEN && now - armAt > ARM_LEN && now - nukeAt > NUKE_LEN && now - budgetAt > BUDGET_LEN && now - setbackAt > WIN_LEN && now - zoneAt > ZONE_LEN && now - lostAt > LOST_LEN && now - shipAt > SHIP_LEN && now - wonAt > WON_LEN && !ContestVoice.showing(now)) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.options.hideGui || mc.player == null) return;
         float minPx = (float) (1.0 / mc.getWindow().getGuiScale());
@@ -539,7 +541,41 @@ public final class ContestHud {
         bottom = Math.max(bottom, lostCut(g, font, now, w, minPx));
         bottom = Math.max(bottom, shipCut(g, font, now, w, minPx));
         bottom = Math.max(bottom, wonCut(g, font, now, w, minPx));
+        comms(g, font, now, h, minPx);
         if (bottom > 0) CampaignFrontHud.bottom = Math.max(CampaignFrontHud.bottom, bottom);   // the kill notice stacks below
+    }
+
+    /**
+     * The voice line on air (user 10-24: the recordings and the HUD felt apart, "add an animation that shows someone is talking"): a
+     * comms panel slides in at the left under the cut-in band - a blinking RX, "战区通讯 · COMMS" and the line's code decoding in, the
+     * line's gist, and a level meter that moves while it plays and settles when it ends; it flickers out just after.
+     */
+    private static void comms(GuiGraphics g, Font font, double now, int h, float minPx) {
+        if (!ContestVoice.showing(now)) return;
+        int kind = ContestVoice.speaking;
+        double t = now - ContestVoice.speakAt, len = ContestVoice.speakLen, in = outCubic(seg(t, 0, .2));
+        float al = (float) ((1 - seg(t, len + .3, len + .6)) * flicker(t, 0, .15) * flicker(t, len + .3, len + .6));
+        if (al <= .02f) return;
+        double pw = 132, ph = 36, x0 = 8 - 24 * (1 - in), y0 = Math.max(COMMS_Y, h * .42);
+        boolean live = t < len;
+        ThreatCanvas c = new ThreatCanvas(g.pose().last().pose(), minPx);
+        c.begin();
+        c.alpha = al;
+        c.fill(rect(x0, y0, pw, ph), SHADE, .55f);
+        c.fill(rect(x0, y0, 1.5, ph), AMB, .9f);
+        brackets(c, x0 + pw / 2, y0 + ph / 2, pw / 2, ph / 2, W2, .5f);
+        c.fill(ThreatCanvas.circle(x0 + 7, y0 + 6.5, 1.8, 1.8), HOS, live && ((int) Math.floor(t * 3)) % 2 == 0 ? 1f : .35f);
+        int n = 30;
+        double bx = x0 + 6, bw = pw - 12, mid = y0 + 29, rise = seg(t, 0, .15) * (1 - seg(t, len - .25, len));
+        for (int i = 0; i < n; i++) {   // the level meter: bars moving with the voice, flat between lines
+            double u = i / (double) (n - 1), lv = live ? .3 + .7 * Math.abs(Math.sin(t * 7.3 + i * .9) * Math.sin(t * 3.1 + i * 1.7 + kind)) : 0;
+            double hh = .6 + 4.2 * lv * rise * (1 - .5 * Math.abs(u * 2 - 1));
+            c.line(bx + u * bw, mid - hh, bx + u * bw, mid + hh, .9, live ? AMB : W2, .85f);
+        }
+        c.end();
+        text(g, font, "RX", x0 + 11, y0 + 3.5, 6, HOS, al, 0, .8);
+        text(g, font, decode("战区通讯 · COMMS  " + ContestVoice.CODE[kind], t - .05, .35), x0 + 26, y0 + 3.5, 6, W2, al, 0, .6);
+        text(g, font, decode(ContestVoice.GIST[kind], t - .15, .5), x0 + 6, y0 + 13, 8, W, al, 0, 0);
     }
 
     /** H1: returns its bottom edge while shown. */

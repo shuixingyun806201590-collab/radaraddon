@@ -161,6 +161,9 @@ def main():
           "costs nothing while not recording")
     for name in ("HitchRing", "HitchTrieNode", "HitchStats", "HitchSession", "HitchSampler", "HitchFrames"):
         check(re.search(r"^(public )?final class " + name + r"\b", rd("diag/hitch/" + name + ".java"), re.M) is not None, f"{name} is a top-level class")
+    sess = rd("diag/hitch/HitchSession.java")
+    check("Runtime.getRuntime().addShutdownHook(new Thread(HitchSession::saveRunning" in sess and "Thread.sleep(AUTOSAVE_S * 1000)" in sess
+          and "StandardCopyOption.ATOMIC_MOVE" in sess, "report autosaved every 30 s through a temp file, and once more on shutdown (a crash lost the whole recording)")
     return 1 if FAILS else 0
 
 
