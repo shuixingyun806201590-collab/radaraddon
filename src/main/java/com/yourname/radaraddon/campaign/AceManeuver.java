@@ -12,7 +12,7 @@ final class AceManeuver {
 	static final int COBRA = 0, KULBIT = 1, ROLL = 2, SPLIT_S = 3, IMMELMANN = 4, TYPES = 5;
 	static final String[] NAME = {"cobra", "kulbit", "defensive roll", "split-S", "immelmann"};
 	/** Ticks each figure takes. */
-	static final int[] LENGTH = {60, 80, 50, 70, 70};
+	static final int[] LENGTH = {56, 64, 44, 60, 56}; // quicker than first cut (user 10-25: bolder)
 
 	final int type;
 	final long start;

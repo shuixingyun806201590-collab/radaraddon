@@ -63,7 +63,10 @@ public final class BvrAirGhost {
 		}
 		BvrAirFitScan scan = BvrAirFitScan.scan(sl, pos);
 		FIT_AT.put(myId, gt);
-		if (scan.brain || !scan.gear) {
+		// The ace (FV-80) carries only a TAOV gun, no radaraddon racks or radar: our fighter AI flies it anyway (user 10-25: on TAOV's
+		// own AI it was "比较笨").
+		boolean ace = !scan.gear && com.yourname.radaraddon.deadlystrike.DsNoxesSpar.ace(com.yourname.radaraddon.deadlystrike.DsNoxesSpar.label(sl, myId));
+		if (scan.brain || !scan.gear && !ace) {
 			removePilot(myId, sl);
 			WORLDS.put(myId, sl);
 			FIT_AT.put(myId, gt);
