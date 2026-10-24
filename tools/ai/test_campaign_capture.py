@@ -248,6 +248,11 @@ check("int put=com.yourname.radaraddon.deadlystrike.DsMountedGuns.stock(l,ship,S
       and "GunAmmoInventory.isAmmo(item)" in guns_src, "gunship gun magazines are stocked by the campaign (bundled blueprints carry empty gun_ammo boxes)")
 check('why(l,ship,u,sid,fired>0?"firing":"in range, guns not firing",hd);' in heli3 and '"holding off: "+noRun(l,d,u)' in rd("CampaignBodies.java"),
       "gun-run state is logged on change: closing, firing, not firing (guns/rounds), holding off and why")
+bodies4 = rd("CampaignBodies.java")
+check("if(mustBeReal(d,u)){" in bodies4 and "if(n<=REPOOL_FAST){u.spawnRetryAt=d.clock+REPOOL_DELAY;" in bodies4 and "||repooled(d,u))&&" in bodies4,
+      "a formation bomber / transport pooled by TAOV in flight is rebuilt at once (inside the no-spawn ring too), at most twice per unit")
+check("TAOV_DESTROY.remove(id)" in bodies4 and "taovCaller()" in bodies4 and '"taov.MixinAIManagerDestroyNote"' in (ROOT / "src/main/resources/mixins.radaraddon.json").read_text(encoding="utf-8"),
+      "the pool log line names TAOV's destruction type and the TAOV frames that pooled the hull")
 check('VERSION="9"' in rd("CampaignNetwork.java") and "CampaignSiegeView.site(" in rd("CampaignIntel.java"), "snapshot carries wave-defence sites (channel 9)")
 
 print(f"{'PASS' if FAIL == 0 else 'FAIL'} campaign_capture {PASS} passed, {FAIL} failed")

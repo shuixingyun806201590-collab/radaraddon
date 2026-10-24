@@ -20,6 +20,7 @@
         "taov.MixinTaovAirTargeter",
         "taov.MixinAIManagerArenaKeep",
         "taov.MixinAIManagerFarKeep",
+        "taov.MixinAIManagerDestroyNote",
         "taov.MixinAIServerSchematics",
         "taov.MixinAIManagerCombatMass",
         "taov.MixinAIManagerClearItems",

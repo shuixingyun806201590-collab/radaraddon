@@ -155,7 +155,7 @@ def main():
     b5 = (SRC / "CampaignBodies.java").read_text(encoding="utf-8")
     # 10-22: the range comes from CampaignShell.spawnRange, which is `materialize` unless the shell prototype is on (test_campaign_shell)
     shell_src = (SRC / "CampaignShell.java").read_text(encoding="utf-8")
-    check('if(d.clock>=u.spawnRetryAt&&gap<=CampaignShell.spawnRange(d,u.kind)&&(u.kind==CampaignKind.SHIP||gap>=CampaignRuntime.SPAWN_MIN_AIR)&&(!CampaignRuntime.capped(u.kind)||CampaignRuntime.committed(u)||u.task.equals("SUPPLY")))candidates.add(u);' in b5 and "u.hostile==null||CampaignRuntime.near" not in b5
+    check('if(d.clock>=u.spawnRetryAt&&gap<=CampaignShell.spawnRange(d,u.kind)&&(u.kind==CampaignKind.SHIP||gap>=CampaignRuntime.SPAWN_MIN_AIR||repooled(d,u))&&(!CampaignRuntime.capped(u.kind)||CampaignRuntime.committed(u)||u.task.equals("SUPPLY")))candidates.add(u);' in b5 and "u.hostile==null||CampaignRuntime.near" not in b5
           and 'return on(d) && kind(k) ? Math.max(materialize, d.config.get("shell_far")) : materialize;' in shell_src, "virtual ships within materialize range become real TAOV vehicles; fighters/bombers once committed (caps) or a stronghold transport")
     check("static Vec3 liveGoal(" in b5 and "CampaignRuntime.acquire(l,d,u);" in b5, "live aircraft acquire players themselves and patrol instead of orbiting a stale point")
     check('getList("visible",10)' not in (SRC / "client/CampaignVisuals.java").read_text(encoding="utf-8"), "no block-silhouette stand-ins for virtual units")
