@@ -20,6 +20,8 @@ public class DsNoxesSpar {public static boolean ace(String s){return false;}publ
 public class AcePilot {public static final String BLUEPRINT_NAME="FV-80";public static void note(Object l,long id,String n){}}''',
 'com/yourname/radaraddon/ai/AiContraptions.java': '''package com.yourname.radaraddon.ai;
 public class AiContraptions {public static void ensure(Object l,long id,String n){}}''',
+'com/yourname/radaraddon/deadlystrike/DsRtbWhy.java': '''package com.yourname.radaraddon.deadlystrike;
+public class DsRtbWhy {public static void seen(net.minecraft.server.level.ServerLevel l,long id){}}''',
 'com/yourname/radaraddon/ai/BvrAirFitScan.java': '''package com.yourname.radaraddon.ai;
 public class BvrAirFitScan {public static boolean brain,gear=true;
 public static BvrAirFitScan scan(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return new BvrAirFitScan();}}''',

@@ -82,7 +82,7 @@ public final class AcePilot {
 	public static void note(Object level, long sid, String name) {
 		if (sid <= 0 || !BLUEPRINT_NAME.equals(name) || !(level instanceof ServerLevel)) return;
 		if (NATIVE.size() > 64) NATIVE.clear();
-		NATIVE.put(sid, ((ServerLevel) level).getGameTime());
+		if (NATIVE.put(sid, ((ServerLevel) level).getGameTime()) == null) RadarAddonMod.LOGGER.info("Ace hull {} recognised ({})", sid, name);
 	}
 
 	/** TAOV-spawned aces: flown here (campaign aces are flown from CampaignBodies.update instead). */

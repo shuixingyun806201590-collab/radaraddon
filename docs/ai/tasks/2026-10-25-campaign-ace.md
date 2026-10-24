@@ -62,3 +62,7 @@
   - 模拟发现（待实机印证）：默认眼镜蛇场景（追击者在后 230 格、快 18 m/s、转率 30°/s）机头压下时追击者不在 0.9 机炮锥内，0 次开火；库尔比特 4 次。
 - 2026-10-25 用户："眼镜蛇两个飞机穿模到一起"。原因在查看器的示意对手：纯追踪直接瞄王牌本体，眼镜蛇减速时从机身穿过。改为瞄准王牌上方 35 m、侧方 25 m 的点，1 s 内预计擦过 30 m 内则沿原方向侧开并保持 1.5 s；事件列出两机最近距离（全部机动 43 m 以上）。新增"对手距离"滑块。
   - 由此量出的游戏问题与改动（编译/运行待验）：① 原来只在眼镜蛇 t>55%、库尔比特 t>75% 开火，但冲过头的对手在机头上方 41–120°，眼镜蛇 0 发 → `GUN_FROM=.2` 起只要入锥就开火（库尔比特 100 m/s 时 2–4 次）。② 对手接近率 18 m/s 时，眼镜蛇只有对手在约 100–190 m 内（航速 80–130）才会被冲过头，原来 650 m 内都触发、远时只是掉速 → `cobraReach = .75×(接近率+.4×航速)×LENGTH/20`，之外 450 m 内（`KULBIT_RANGE`）改库尔比特，再远交给 TAOV。查看器在事件里显示"游戏在此距离会选"。test_campaign_ace 22 通过。
+- 2026-10-25 用户 `89fcafd9-latest.log`（构建 e568a15c 含 b35c44be）："没找到 ace_*.ndjson"；"noxes 战斗机只能在控制区内工作，其他地方召唤出来会抽搐，过几秒就刷掉"。
+  - 证据：全程无 `Ace ship`/`Ace flight trace`/`AI contraptions` → AcePilot 未运行，ndjson 未创建。06:00:21–26、06:00:41–46 TAOV "AI Air Force Inducer applying excessive force" 1e9–1e10 N（质量 53044 kg，即抽搐）；`DsRtbRefresh.retireOld` 依次删除 313、314、338、339、340（每次 10–20 s），337 被 VSMasslessShipProcessor 删除。
+  - 代码：返航由 DS 程序 RTB 意图触发；默认空战程序首个判断 IF_AMMO（`roundsLeft>0`，来自已装填挂架槽位扫描），否则 RTB → `DsRtbRefresh` 删旧船、`cai spawn` 原地重生 → 新船再判 → 循环。战斗机代码不读战役控制区，"控制区内正常"的真实条件未知（未定，不写成定论）。
+  - 诊断（仅日志）：`deadlystrike/DsRtbWhy` 每船每 600 tick 一行 "RTB why"：模式、rounds、挂架槽位数/已装填数/槽内弹数、自首次飞行起的 tick、坐标、所在控制区；`AcePilot.note` 首次识别记 "Ace hull N recognised"。

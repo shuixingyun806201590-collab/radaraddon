@@ -496,6 +496,7 @@ public final class FighterAirPilot {
 		}
 		drive(sl, ship, worldPosition);
 		if (graphDriven && graphKind == DsIntentKind.RTB) {
+			com.yourname.radaraddon.deadlystrike.DsRtbWhy.note(sl, myId, ship, roundsLeft, graphBvr ? "bvr" : graphFox2 ? "fox2" : "air");
 			if (DsRtbRefresh.begin(sl, myId, worldPosition, ship, graphArgVal)) {
 				return;
 			}
@@ -900,6 +901,7 @@ public final class FighterAirPilot {
 			phase = FighterAirPhase.COMMIT;
 		}
 		if (graphKind == DsIntentKind.RTB) {
+			com.yourname.radaraddon.deadlystrike.DsRtbWhy.note(sl, myId, ship, roundsLeft, "bomber");
 			if (DsRtbRefresh.begin(sl, myId, worldPosition, ship, graphArgVal)) {
 				return;
 			}
