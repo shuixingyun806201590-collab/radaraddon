@@ -116,7 +116,8 @@ public final class AiNoseGun {
         // DsMountedGuns.ammunition 扫最多 64 区块的方块实体；ACM/学习路径每拍都问，按 20 拍缓存一次。
         long now = level == null ? 0L : level.getGameTime();
         if (ship != ammoShip || now < ammoAt || now - ammoAt >= AMMO_RECHECK_TICKS) {
-            ammoCached = com.yourname.radaraddon.deadlystrike.DsMountedGuns.ammunition(level, ship) > 0;
+            // TAOV AI fighters' empty gun boxes are filled first (AiGunStock; user 10-25 "noxes 也不打机炮").
+            ammoCached = AiGunStock.rounds(level, ship) > 0;
             ammoShip = ship;
             ammoAt = now;
         }

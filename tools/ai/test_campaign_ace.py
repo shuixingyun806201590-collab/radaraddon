@@ -52,9 +52,9 @@ check('BLUEPRINT = "default:" + AcePilot.BLUEPRINT_NAME;' in camp and 'BLUEPRINT
       and (root / "ai_schematics/default-FV-80.nbt").exists() and "default-FV-80.nbt" in (root / "ai_schematics/index.txt").read_text(encoding="utf-8")
       and '"name":"FV-80"' in (root / "ai_vehicles/bundled.json").read_text(encoding="utf-8"), "the ace is the user's FV-80, bundled in the jar (/cai spawn default FV-80)")
 check("com.yourname.radaraddon.campaign.AcePilot.note(lvl, id, name);" in (ROOT / "src/main/java/com/yourname/radaraddon/ai/AiFarKeep.java").read_text(encoding="utf-8")
-      and "if (now - row.getValue() > 200 || CampaignBodies.member(l, sid)) {" in ace and "nearestFoe(l, VsPhysics.worldPos(ship))" in ace
+      and "if (now - row.getValue() > 200 || CampaignBodies.member(l, sid)) {" in ace and "nearestFoe(l, VsPhysics.worldPos(ship), sid)" in ace and "ps == 0 || ps == self ? null" in ace
       and "Object foe = ship != null && VsPhysics.worldPos(ship) != null ? ship : p;" in ace and "if (foe instanceof Entity e)" in ace
-      and "AcePilot.nearestFoe(l, u.pos)" in camp,
+      and "AcePilot.nearestFoe(l, u.pos, u.shipId)" in camp,
       "a /cai-spawned FV-80 flies the figures against the nearest player (their VS vehicle, else on foot); campaign aces are not flown twice")
 spar = (ROOT / "src/main/java/com/yourname/radaraddon/deadlystrike/DsNoxesSpar.java").read_text(encoding="utf-8")
 ghost = (ROOT / "src/main/java/com/yourname/radaraddon/ai/BvrAirGhost.java").read_text(encoding="utf-8")
@@ -72,7 +72,7 @@ check("boost = d > BOOST_MIN && nose.dot(rel.scale(1 / d)) > BOOST_CONE;" in ace
       and "if (ahead < -.2 && dist < NATIVE_FOE_RANGE && (dist >= CHASE_RANGE || closing <= 0 && dist > REVERSE_MIN)) {" in ace,
       "afterburner only with the foe ahead and far; figures more often; reversal onto a foe left behind or after an overshoot")
 trace = (ROOT / "src/main/java/com/yourname/radaraddon/campaign/AceTrace.java").read_text(encoding="utf-8")
-check('AceTrace.fly(l, sid, "taov", -1, pos, vel, nose, local(ship, 1, 0, 0), agl(l, pos), foe, fp, foeVel(foe, fp), boost);' in ace
+check('AceTrace.fly(l, sid, "taov", -1, pos, vel, nose, local(ship, 1, 0, 0), aglNow, foe, fp, foeVel(foe, fp), boost);' in ace
       and 'AceTrace.event(l, sid, "start "' in ace and 'AceTrace.event(l, sid, "end "' in ace and "AceTrace.close();" in ace
       and '"ace_" + LocalDateTime.now().format(FILE_TS) + ".ndjson"' in trace and "->" not in trace and "::" not in trace
       and "(now - m.start) % AceTrace.FIGURE_SAMPLE == 0" in ace and r'append(",\"w\":")' in trace,
@@ -112,6 +112,16 @@ check("network.getAttachedData().get(TaovAISpawningUtils.AI_INFO)" in info
 check("if (com.yourname.radaraddon.arena.TaovAiBridge.pooled(shipId)) {" in rtb and "TaovAiBridge.pooled(myId)) return;" in pilot
       and "listAvailableAI.invoke(manager)" in bridge[bridge.index("public static boolean pooled"):],
       "hulls parked in TAOV's pool get no fighter AI and are never retired by RTB refresh")
+nose = (ROOT / "src/main/java/com/yourname/radaraddon/ai/AiNoseGun.java").read_text(encoding="utf-8")
+check("if (!VS2ReflectionHelper.isShipInDimension(ship, l)) continue;" in ace
+      and ace.index("isShipInDimension(ship, l)) continue;") < ace.index("tick(l, sid, ship, nearestFoe(")
+      and "DsTaovTuneApply.apply(l, sid, new com.yourname.radaraddon.deadlystrike.DsGraphProgram(nodes));" in ace
+      and "TUNE_SPEED = 90" in ace and "if (vel.y < 0 && aglNow + vel.y * FLOOR_LOOK < FLOOR_AGL) {" in ace,
+      "ace flown once a tick in its own dimension, never against itself; TAOV speed / turn knobs raised; terrain floor between figures")
+stock = (ROOT / "src/main/java/com/yourname/radaraddon/ai/AiGunStock.java").read_text(encoding="utf-8")
+check("ammoCached = AiGunStock.rounds(level, ship) > 0;" in nose and "if (blueprint.isEmpty() || DsMountedGuns.stock(level, ship, MIN) <= 0) return rounds;" in stock
+      and "if (rounds != 0 || level == null) return rounds;" in stock,
+      "TAOV AI fighters' empty nose-gun magazines are stocked (players' ships are not)")
 # moving parts: every contraption row sits on a compact_flap controller of the TAOV blueprint
 sys.path.insert(0, str(ROOT / "tools/ai"))
 import jar_ai_blueprint as jb  # noqa: E402
