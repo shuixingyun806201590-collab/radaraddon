@@ -9,7 +9,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.util.Mth;
-import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.api.distmarker.Dist;
@@ -34,7 +33,7 @@ public final class ManpadsLauncherHud {
 	private static final ResourceLocation SIGHT_MARKS =
 			new ResourceLocation("radaraddon", "textures/screens/manpads_sight_marks");
 	private static final double AIM_FOV = 35.0;
-	/** 0 = not tried, 1 = ready, -1 = failed (plain sight). */
+	/** 0 = not tried, 2 = loading, 1 = ready, -1 = failed (plain sight). */
 	private static int sightState;
 
 	private ManpadsLauncherHud() {}
@@ -42,47 +41,36 @@ public final class ManpadsLauncherHud {
 	/**
 	 * Locked sight: the lock marks pulse red. It used to rewrite every mark pixel of the full-screen image and re-upload it each tick
 	 * (10-24 hitch: liveSight 11 % of this mod's client time plus the texture upload); now two textures are made once and the marks are
-	 * drawn with a pulsing colour.
+	 * drawn with a pulsing colour. The two images are made off the render thread (ManpadsSightLoader; 10-25 hitch: 200 ms on the first
+	 * aim), started as soon as a launcher is held; until they are ready the plain sight is drawn. State 2 = loading.
 	 */
+	private static ManpadsSightLoader loader;
+
+	private static void warmSight(Minecraft mc) {
+		if (sightState != 0) return;
+		loader = new ManpadsSightLoader(mc.getResourceManager(), SIGHT_UI);
+		sightState = 2;
+		net.minecraft.Util.backgroundExecutor().execute(loader);
+	}
+
 	private static boolean prepareSight(Minecraft mc) {
-		if (sightState != 0) {
-			return sightState > 0;
+		if (sightState == 1) return true;
+		if (sightState < 0) return false;
+		warmSight(mc);
+		ManpadsSightLoader l = loader;
+		if (l == null || !l.done) return false;
+		loader = null;
+		if (l.failed || l.rest == null || l.marks == null) {
+			sightState = -1;
+			return false;
 		}
-		sightState = -1;
 		try {
-			var res = mc.getResourceManager().getResource(SIGHT_UI).orElse(null);
-			if (res == null) {
-				return false;
-			}
-			NativeImage base;
-			try (var in = res.open()) {
-				base = NativeImage.read(in);
-			}
-			int w = base.getWidth();
-			int h = base.getHeight();
-			NativeImage rest = new NativeImage(w, h, false);
-			NativeImage marks = new NativeImage(w, h, true);
-			rest.copyFrom(base);
-			for (int y = 0; y < h; y++) {
-				for (int x = 0; x < w; x++) {
-					int px = base.getPixelRGBA(x, y);
-					int r = px & 255;
-					int g = (px >> 8) & 255;
-					int b = (px >> 16) & 255;
-					if (g > 80 && g > r + 30 && g > b + 30) {
-						rest.setPixelRGBA(x, y, 0);
-						marks.setPixelRGBA(x, y, (px & 0xFF000000) | 0x00FFFFFF);
-					} else {
-						marks.setPixelRGBA(x, y, 0);
-					}
-				}
-			}
-			base.close();
-			mc.getTextureManager().register(SIGHT_REST, new DynamicTexture(rest));
-			mc.getTextureManager().register(SIGHT_MARKS, new DynamicTexture(marks));
+			mc.getTextureManager().register(SIGHT_REST, new DynamicTexture(l.rest));
+			mc.getTextureManager().register(SIGHT_MARKS, new DynamicTexture(l.marks));
 			sightState = 1;
 			return true;
-		} catch (Throwable ignored) {
+		} catch (Throwable t) {
+			sightState = -1;
 			return false;
 		}
 	}
@@ -118,6 +106,10 @@ public final class ManpadsLauncherHud {
 
 	@SubscribeEvent(priority = EventPriority.HIGH)
 	public static void onHud(RenderGuiEvent.Pre event) {
+		if (sightState == 0) {
+			Minecraft warm = Minecraft.getInstance();
+			if (warm.player != null && ManpadsLauncherOps.isLauncher(warm.player.getMainHandItem())) warmSight(warm); // ready before the first aim
+		}
 		if (!aimingFirstPerson()) {
 			return;
 		}
