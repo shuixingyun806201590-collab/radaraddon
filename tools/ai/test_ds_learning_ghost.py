@@ -26,8 +26,9 @@ public void tick(ServerLevel l,BlockPos p,Object ship,long id){if(lease==null)le
 public void onRemoved(ServerLevel l,BlockPos p){removed++;DsLearnPilot.retire(lease,l.getGameTime());}}''',
 'com/yourname/radaraddon/vs2/VS2ReflectionHelper.java': '''package com.yourname.radaraddon.vs2;
 import net.minecraft.server.level.ServerLevel; import net.minecraft.core.BlockPos;
-public class VS2ReflectionHelper {public static boolean loaded=true; public static boolean isLiveMinecraftLevel(ServerLevel l){return true;}
+public class VS2ReflectionHelper {public static boolean loaded=true, known=true; public static boolean isLiveMinecraftLevel(ServerLevel l){return true;}
 public static Object getShipManagingPos(ServerLevel l,BlockPos p){return new Object();} public static long getShipId(Object s){return 7;}
+public static Object getShipById(ServerLevel l,long id){return known?new Object():null;}
 public static Object getLoadedShipById(ServerLevel l,long id){return loaded?new Object():null;}}''',
 }
 HARNESS = r'''
@@ -50,9 +51,11 @@ public class GhostHarness {
   DsLearnPilot.close(a); BvrAirGhost.closeAll(); BvrAirFitScan.brain=false;
   ServerLevel b=new ServerLevel(); b.tick=1; DsLearnPilot.open(b); BvrAirGhost.tickFromAiBase(new TestBlock(b));
   b.tick=2; VS2ReflectionHelper.loaded=false; BvrAirGhost.prune(b);
-  check(!BvrAirGhost.isPiloted(7) && FighterAirPilot.removed==2,"unloaded ship pruning retires lease");
-  check(DsLearnPilot.attach(b,7,3)!=null,"unloaded ghost does not leak capacity");
-  DsLearnPilot.close(b); VS2ReflectionHelper.loaded=true;
+  check(BvrAirGhost.isPiloted(7) && FighterAirPilot.removed==1,"known unloaded ship keeps its ghost");
+  VS2ReflectionHelper.known=false; BvrAirGhost.prune(b);
+  check(!BvrAirGhost.isPiloted(7) && FighterAirPilot.removed==2,"removed ship pruning retires lease");
+  check(DsLearnPilot.attach(b,7,3)!=null,"removed ghost does not leak capacity");
+  DsLearnPilot.close(b); VS2ReflectionHelper.loaded=true; VS2ReflectionHelper.known=true;
   ServerLevel c=new ServerLevel(); c.tick=1; DsLearnPilot.open(c); BvrAirGhost.tickFromAiBase(new TestBlock(c));
   c.tick=60; BvrAirGhost.prune(c);
   check(!BvrAirGhost.isPiloted(7) && FighterAirPilot.removed==3,"inactive controller pruning retires lease");
