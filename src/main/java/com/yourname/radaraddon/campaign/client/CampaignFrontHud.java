@@ -123,8 +123,8 @@ public final class CampaignFrontHud {
         if(s.getInt("phase")!=1||s.getList("side",10).isEmpty())return;
         int x=w-150,y=h/3,n=s.getList("side",10).size();g.fill(x-4,y-4,w-4,y+16+n*11,0xb80b1218);
         g.drawString(font,"§e支线 · 摧毁轰炸战区  §f"+time(Math.max(0,s.getLong("sideLeft")-elapsed)),x,y,0xffffffff,false);int ly=y+13;
-        for(Tag a:s.getList("side",10)){CompoundTag r=(CompoundTag)a;boolean done=!r.getBoolean("alive");double dist=Math.hypot(px-r.getDouble("x"),pz-r.getDouble("z"));
-            g.drawString(font,(done?"§a✔ ":"§c□ ")+(r.getBoolean("tor")?"道尔战区":"猎豹战区")+(done?"":"  §7"+String.format(Locale.ROOT,"%.1f km",dist/1000)),x,ly,0xffffffff,false);ly+=11;}
+        int k=0;for(Tag a:s.getList("side",10)){CompoundTag r=(CompoundTag)a;boolean done=!r.getBoolean("alive");double dist=Math.hypot(px-r.getDouble("x"),pz-r.getDouble("z"));k++;
+            g.drawString(font,(done?"§a✔ ":"§c□ ")+"战区 "+k+(done?"":"  §7"+String.format(Locale.ROOT,"%.1f km",dist/1000)),x,ly,0xffffffff,false);ly+=11;}
     }
     /** H4：来袭敌机的方向箭头（屏幕边缘的圆上，按玩家朝向旋转）。 */
     private static void arrows(GuiGraphics g,Font font,CompoundTag s,int w,int h,double px,double pz,float yaw){

@@ -285,7 +285,7 @@ public final class CampaignFront {
             RadarAddonMod.LOGGER.info("Campaign site {} captured",s.id);return;
         }
         s.phase=CampaignSite.SIDE;spawnSide(l,d,s);s.sideEnd=d.clock+(s.side.isEmpty()?CampaignSiege.sideBreak(s):CampaignSiege.sideTicks(s));d.setDirty();
-        all(l,"§a[战役] 第 "+s.wave+" 波守住，"+CampaignSiege.WAVE_POOL+" 券按坚守时长分配。"+(s.side.isEmpty()?"":"§e支线：据点周边出现 "+s.side.size()+" 个敌方轰炸战区（其中一个有道尔防空），"
+        all(l,"§a[战役] 第 "+s.wave+" 波守住，"+CampaignSiege.WAVE_POOL+" 券按坚守时长分配。"+(s.side.isEmpty()?"":"§e支线：据点周边出现 "+s.side.size()+" 个敌方轰炸战区，"
             +CampaignSiege.sideTicks(s)/1200+" 分钟内全部摧毁，否则下一波敌人更多。"));
     }
     private static void pay(CampaignSavedData d,CampaignSite s,int pool){

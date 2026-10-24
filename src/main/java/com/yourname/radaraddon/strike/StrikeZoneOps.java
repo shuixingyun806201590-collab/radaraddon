@@ -885,7 +885,8 @@ public final class StrikeZoneOps {
 			double vz = Mth.nextDouble(sl.random, -0.95, 0.95);
 			for (ServerPlayer p : sl.players()) {
 				if (p.distanceToSqr(at) > r2) continue;
-				sl.sendParticles(p, smoke, true, zone.x + ox, y0 + oy, zone.z + oz, 0, vx, vy, vz, 0.0);
+				// count 0: (vx, vy, vz) is the velocity times the last argument; 0.0 sent every puff out motionless and the plumes piled up into one blob (10-24)
+				sl.sendParticles(p, smoke, true, zone.x + ox, y0 + oy, zone.z + oz, 0, vx, vy, vz, 1.0);
 			}
 		}
 	}

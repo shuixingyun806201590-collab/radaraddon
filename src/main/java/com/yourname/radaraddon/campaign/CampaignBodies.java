@@ -142,7 +142,9 @@ public final class CampaignBodies {
                 // home to a node 3300 blocks out sat inside dropRange 4100 for good, "实体上限 6/6", and nothing new became real near the player).
                 if(u.task.equals("RETURN")&&!u.shell&&distance>d.config.get("materialize")&&d.clock-u.lastHit>=QUIET_TICKS&&!CampaignCombat.engagedNear(l,u.pos,256)){if(virtualize(l,d,u))live--;continue;}
                 if(distance>CampaignShell.dropRange(d,u.kind)){if(u.farSince<0)u.farSince=d.clock;boolean wasShell=u.shell;
-                    if(d.clock-u.farSince>=d.config.ticks("virtualize_delay")&&d.clock-u.lastHit>=QUIET_TICKS&&!CampaignCombat.engagedNear(l,u.pos,256)&&virtualize(l,d,u)&&!wasShell)live--;
+                    // Why it is still real goes in its diagnostic (/campaign debug shows it in brackets): 10-24 five hulls 16 km out held every slot, none marked.
+                    if(d.clock-u.farSince<d.config.ticks("virtualize_delay"))u.diagnostic="far_wait";else if(d.clock-u.lastHit<QUIET_TICKS)u.diagnostic="far_recently_hit";else if(CampaignCombat.engagedNear(l,u.pos,256))u.diagnostic="far_round_nearby";
+                    else if(virtualize(l,d,u)&&!wasShell)live--;
                 }else{u.farSince=-1;
                     // A physics aircraft that has left the fight back out past shell_near (+400 hysteresis) becomes a shell again.
                     if(!u.shell&&CampaignShell.wants(l,d,u)&&distance>d.config.get("shell_near")+400&&d.clock-u.lastHit>=QUIET_TICKS&&!CampaignCombat.engagedNear(l,u.pos,256)){
@@ -175,6 +177,7 @@ public final class CampaignBodies {
         d.spawnWhy=candidates.isEmpty()?capWhy:d.clock<d.nextSpawn?"间隔中":live>=d.config.get("live_limit")?"实体上限 "+live+"/"+(int)d.config.get("live_limit"):"";
         // Slots full but a unit waits near a player: free the slot of the live unit farthest from every player (beyond `materialize`),
         // instead of waiting out its virtualize delay (units flying home or left behind used to hold all slots).
+        boolean transportOver=false;
         if(!candidates.isEmpty()&&live>=d.config.get("live_limit")){
             // A waiting stronghold transport may take the slot of any quiet live unit (it must be real to be shot down); never evict the transport itself,
             // a formation on its bomb run, or one within SPAWN_MIN_AIR of a player (it vanished in front of them).
@@ -183,14 +186,17 @@ public final class CampaignBodies {
             List<CampaignUnit> far=d.units.values().stream().filter(x->x.alive()&&x.kind.mobile()&&x.live()&&!x.shell&&!x.task.equals("SUPPLY")&&d.clock-x.lastHit>=QUIET_TICKS
                     &&(transportWaits?!x.task.equals("RAID")&&!x.task.equals("EGRESS")&&CampaignRuntime.near(l,x.pos)>CampaignRuntime.SPAWN_MIN_AIR:CampaignRuntime.near(l,x.pos)>d.config.get("materialize")))
                 .sorted(Comparator.comparingDouble((CampaignUnit x)->CampaignRuntime.near(l,x.pos)).reversed()).limit(3).toList();
-            for(CampaignUnit x:far)if(virtualize(l,d,x)){live--;break;}
+            boolean freed=false;for(CampaignUnit x:far)if(virtualize(l,d,x)){live--;freed=true;break;}
+            // Nothing could be freed: the transport comes in one over the physics budget rather than waiting virtual on the ring for good
+            // (10-24: "实体上限 6/6" held by five hulls 16 km out, the ch53 shown at 0.9 km and never there; a wave that cannot end).
+            if(!freed&&transportWaits){transportOver=true;for(CampaignUnit u:candidates)if(u.task.equals("SUPPLY"))u.diagnostic="over_live_limit";}
         }
         boolean physicsFull=live>=d.config.get("live_limit");
-        if(d.clock<d.nextSpawn||physicsFull&&!CampaignShell.room(d))return;
+        if(d.clock<d.nextSpawn||physicsFull&&!CampaignShell.room(d)&&!transportOver)return;
         int tries=0;
         for(CampaignUnit u:candidates){
             // Physics full: only a unit that will be a shell (outside shell_near) may come in.
-            if(physicsFull&&!(CampaignShell.kind(u.kind)&&CampaignRuntime.near(l,u.pos)>d.config.get("shell_near")))continue;
+            if(physicsFull&&!(transportOver&&u.task.equals("SUPPLY"))&&!(CampaignShell.kind(u.kind)&&CampaignRuntime.near(l,u.pos)>d.config.get("shell_near")))continue;
             if(tries++>=3)break;
             // Spawned (live, or awaiting its ack) uses the slot.
             if(materialize(l,d,u)||!u.representation.equals("VIRTUAL")){u.spawnFails=0;u.spawnHoldUntil=-1;d.nextSpawn=d.clock+d.config.ticks("spawn_gap");return;}
