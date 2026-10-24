@@ -17,6 +17,13 @@ public final class SamModels {
  /** Set by FleetItemRenderer while it draws an inventory icon (render thread only). */
  static boolean icon;
  private SamModels(){}
+ /**
+  * True when the pose's origin is farther than dist blocks from the camera (the render pose is camera-relative, ship transforms
+  * included). Far away the icon mesh (quads under 1/64 of the model dropped) is drawn instead of every authored quad.
+  */
+ static boolean far(PoseStack p,double dist){return p.last().pose().transformPosition(new org.joml.Vector3f()).lengthSquared()>dist*dist;}
+ /** Draw with the icon mesh while set (render thread only); FleetLauncherRenderer / FleetMissileRenderer set it by distance. */
+ static void lod(boolean on){icon=on;}
  public static void reset(){MODELS.clear();LOADING.clear();}
  public static ResourceLocation texture(String id){return new ResourceLocation("radaraddon","textures/sam/"+id+".png");}
  private static List<SamNode> load(String id){

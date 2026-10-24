@@ -28,78 +28,61 @@ public final class ManpadsLauncherHud {
 
 	private static final ResourceLocation SIGHT_UI =
 			new ResourceLocation("radaraddon", "textures/screens/dan_bing_fang_kong_dao_dan_fa_she_qi_ui.png");
-	private static final ResourceLocation SIGHT_LIVE =
-			new ResourceLocation("radaraddon", "textures/screens/manpads_sight_live");
+	/** The sight without its lock marks, and the lock marks alone in white: both uploaded once, the pulse is a draw colour. */
+	private static final ResourceLocation SIGHT_REST =
+			new ResourceLocation("radaraddon", "textures/screens/manpads_sight_rest");
+	private static final ResourceLocation SIGHT_MARKS =
+			new ResourceLocation("radaraddon", "textures/screens/manpads_sight_marks");
 	private static final double AIM_FOV = 35.0;
-	private static NativeImage sightBase;
-	private static NativeImage sightLive;
-	private static DynamicTexture sightTex;
-	private static boolean[] greenPx;
-	/** 脉冲只随 tickCount 变：同一 tick 不重写像素/不重复上传 */
-	private static int lastPulseTick = Integer.MIN_VALUE;
+	/** 0 = not tried, 1 = ready, -1 = failed (plain sight). */
+	private static int sightState;
 
 	private ManpadsLauncherHud() {}
 
-	private static ResourceLocation liveSight(Minecraft mc) {
-		if (!prepareSight(mc) || sightTex == null || greenPx == null) {
-			return SIGHT_UI;
-		}
-		int tick = mc.player.tickCount;
-		if (tick == lastPulseTick) {
-			return SIGHT_LIVE;
-		}
-		lastPulseTick = tick;
-		float pulse = 0.42f + 0.58f * (0.5f + 0.5f * Mth.sin(tick * 0.28f));
-		int rv = Mth.clamp((int) (255 * pulse), 90, 255);
-		int w = sightBase.getWidth();
-		int h = sightBase.getHeight();
-		for (int i = 0; i < greenPx.length; i++) {
-			if (!greenPx[i]) {
-				continue;
-			}
-			int x = i % w;
-			int y = i / w;
-			int src = sightBase.getPixelRGBA(x, y);
-			int a = (src >>> 24) & 255;
-			sightLive.setPixelRGBA(x, y, (a << 24) | (24 << 16) | (28 << 8) | rv);
-		}
-		sightTex.upload();
-		return SIGHT_LIVE;
-	}
-
+	/**
+	 * Locked sight: the lock marks pulse red. It used to rewrite every mark pixel of the full-screen image and re-upload it each tick
+	 * (10-24 hitch: liveSight 11 % of this mod's client time plus the texture upload); now two textures are made once and the marks are
+	 * drawn with a pulsing colour.
+	 */
 	private static boolean prepareSight(Minecraft mc) {
-		if (sightBase != null) {
-			return true;
+		if (sightState != 0) {
+			return sightState > 0;
 		}
+		sightState = -1;
 		try {
 			var res = mc.getResourceManager().getResource(SIGHT_UI).orElse(null);
 			if (res == null) {
 				return false;
 			}
+			NativeImage base;
 			try (var in = res.open()) {
-				sightBase = NativeImage.read(in);
+				base = NativeImage.read(in);
 			}
-			int w = sightBase.getWidth();
-			int h = sightBase.getHeight();
-			sightLive = new NativeImage(w, h, false);
-			sightLive.copyFrom(sightBase);
-			greenPx = new boolean[w * h];
+			int w = base.getWidth();
+			int h = base.getHeight();
+			NativeImage rest = new NativeImage(w, h, false);
+			NativeImage marks = new NativeImage(w, h, true);
+			rest.copyFrom(base);
 			for (int y = 0; y < h; y++) {
 				for (int x = 0; x < w; x++) {
-					int px = sightBase.getPixelRGBA(x, y);
+					int px = base.getPixelRGBA(x, y);
 					int r = px & 255;
 					int g = (px >> 8) & 255;
 					int b = (px >> 16) & 255;
 					if (g > 80 && g > r + 30 && g > b + 30) {
-						greenPx[y * w + x] = true;
+						rest.setPixelRGBA(x, y, 0);
+						marks.setPixelRGBA(x, y, (px & 0xFF000000) | 0x00FFFFFF);
+					} else {
+						marks.setPixelRGBA(x, y, 0);
 					}
 				}
 			}
-			sightTex = new DynamicTexture(sightLive);
-			mc.getTextureManager().register(SIGHT_LIVE, sightTex);
+			base.close();
+			mc.getTextureManager().register(SIGHT_REST, new DynamicTexture(rest));
+			mc.getTextureManager().register(SIGHT_MARKS, new DynamicTexture(marks));
+			sightState = 1;
 			return true;
 		} catch (Throwable ignored) {
-			sightBase = null;
 			return false;
 		}
 	}
@@ -156,7 +139,18 @@ public final class ManpadsLauncherHud {
 		if (ManpadsLauncherOps.isLauncher(held)) {
 			locked = held.getOrCreateTag().getBoolean(ManpadsLauncherOps.NBT_LOCKED_VIEW);
 		}
-		event.getGuiGraphics().blit(locked ? liveSight(mc) : SIGHT_UI, 0, 0, 0, 0, w, h, w, h);
+		if (locked && prepareSight(mc)) {
+			event.getGuiGraphics().blit(SIGHT_REST, 0, 0, 0, 0, w, h, w, h);
+			float t = mc.player.tickCount + event.getPartialTick();
+			float pulse = Mth.clamp(0.42f + 0.58f * (0.5f + 0.5f * Mth.sin(t * 0.28f)), 90 / 255f, 1f);
+			event.getGuiGraphics().flush(); // HUD batching (ImmediatelyFast) must not carry the tint over to other quads
+			RenderSystem.setShaderColor(pulse, 28 / 255f, 24 / 255f, 1f);
+			event.getGuiGraphics().blit(SIGHT_MARKS, 0, 0, 0, 0, w, h, w, h);
+			event.getGuiGraphics().flush();
+			RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
+		} else {
+			event.getGuiGraphics().blit(SIGHT_UI, 0, 0, 0, 0, w, h, w, h);
+		}
 		String status = locked ? "§aLOCKED" : "§eSEARCHING";
 		event.getGuiGraphics().drawCenteredString(mc.font, status, w / 2, h / 2 + 28, 0xFFFFFF);
 		RenderSystem.depthMask(true);
