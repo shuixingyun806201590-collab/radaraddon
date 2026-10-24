@@ -1,6 +1,14 @@
 package com.yourname.radaraddon.campaign;
 
+import com.yourname.radaraddon.BombDropSafe;
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.bread.entity.LittlebombEntity;
+import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities;
+import com.yourname.radaraddon.bread.procedures.McreatorArrow;
+import com.yourname.radaraddon.deadlystrike.DsLittleBombBallistics;
+import com.yourname.radaraddon.munition.BombBallistics;
+import com.yourname.radaraddon.radionet.MiluStrikeOps;
+import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -30,6 +38,8 @@ public final class CampaignRaids {
     public static final int BOMBERS=3,ESCORTS=2,BOMBS=6,BOMB_GAP=8;
     public static final float BOMB_POWER=4f;
     public static final double BOMB_RADIUS=140;
+    /** How far out a bomber starts predicting its bombs' fall (a 200 m release carries them a few hundred blocks). */
+    static final double BOMB_LOOK=700;
     private static final DateTimeFormatter TIME=DateTimeFormatter.ofPattern("MM-dd HH:mm");
     private CampaignRaids(){}
 
@@ -91,17 +101,48 @@ public final class CampaignRaids {
         s.lastRaidMs=now;s.launchedClock=d.clock;s.group=group;s.clearPlan();s.nextProposalMs=now+INTERVAL_MS;d.setDirty();
     }
 
-    /** 空袭轰炸机每 tick 调用（虚拟与实体两路）：在基地上空 140 格内每 8 tick 投一枚；基地区块未加载则不投。 */
+    /**
+     * 空袭轰炸机每 tick 调用（虚拟与实体两路）：每 8 tick 看一次，预计落点在基地 140 格内就投一枚。
+     * 用户 10-24："投下的炸弹是假的"——原来直接在机下地面 explode。现在真投本模组小航弹 LittlebombEntity（带机速，按
+     * BombBallistics 预计落点提前投）；投放点或落点所在区块不跑实体时（附近没人，炸弹会悬在空中）才退回原来的地面爆炸。落点区块未加载则不投。
+     */
     public static void overTarget(ServerLevel l,CampaignSavedData d,CampaignUnit u){
         if(u.kind!=CampaignKind.BOMBER||!u.task.equals("RAID")||u.ammo<=0)return;
-        Vec3 base=u.lastKnown;if(Math.hypot(u.pos.x-base.x,u.pos.z-base.z)>BOMB_RADIUS||Math.floorMod(d.clock,BOMB_GAP)!=Math.floorMod(u.contact,BOMB_GAP))return;
-        BlockPos column=BlockPos.containing(u.pos.x,0,u.pos.z);if(!l.hasChunkAt(column))return;
-        int y=l.getHeight(Heightmap.Types.MOTION_BLOCKING,column.getX(),column.getZ());
+        if(Math.floorMod(d.clock,BOMB_GAP)!=Math.floorMod(u.contact,BOMB_GAP))return;
+        Vec3 base=u.lastKnown;if(Math.hypot(u.pos.x-base.x,u.pos.z-base.z)>BOMB_LOOK)return;
+        BlockPos baseCol=BlockPos.containing(base.x,0,base.z);if(!l.hasChunkAt(baseCol))return;
+        Vec3 from=releasePoint(l,u),v=u.vel.scale(.05);
+        if(v.lengthSqr()>BombDropSafe.RELEASE_SPEED_CAP*BombDropSafe.RELEASE_SPEED_CAP)v=v.normalize().scale(BombDropSafe.RELEASE_SPEED_CAP);
+        v=v.add(0,-DsLittleBombBallistics.EJECT_DOWN,0);
+        int groundY=l.getHeight(Heightmap.Types.MOTION_BLOCKING,baseCol.getX(),baseCol.getZ());
+        double[] hit=BombBallistics.impact(from.x,from.y,from.z,v.x,v.y,v.z,groundY,DsLittleBombBallistics.DRAG.k0,600);
+        if(hit==null||Math.hypot(hit[0]-base.x,hit[1]-base.z)>BOMB_RADIUS)return;
+        BlockPos column=BlockPos.containing(hit[0],0,hit[1]);if(!l.hasChunkAt(column))return;
         // A stronghold formation (CampaignFront, user 10-23) bombs without breaking terrain and, empty, flies on 800 blocks and vanishes.
         CampaignSite siege=CampaignFront.formationSite(d,u);
-        l.explode(null,column.getX()+.5,y+.5,column.getZ()+.5,BOMB_POWER,siege!=null?Level.ExplosionInteraction.NONE:Level.ExplosionInteraction.TNT);
+        if(!dropBomb(l,from,v,column,siege!=null)){
+            int y=l.getHeight(Heightmap.Types.MOTION_BLOCKING,column.getX(),column.getZ());
+            l.explode(null,column.getX()+.5,y+.5,column.getZ()+.5,BOMB_POWER,siege!=null?Level.ExplosionInteraction.NONE:Level.ExplosionInteraction.TNT);
+        }
         if(siege!=null)CampaignFront.formationHit(l,siege);
         u.ammo--;if(u.ammo<=0){if(siege!=null)CampaignFront.egress(u);else u.task="RETURN";}d.setDirty();
+    }
+    /** Just under the hull for a live bomber (its world bounds), a few blocks under the track for a virtual one. */
+    static Vec3 releasePoint(ServerLevel l,CampaignUnit u){
+        if(u.live()){Object ship=VsPhysics.shipById(l,u.shipId);net.minecraft.world.phys.AABB box=ship==null?null:VsPhysics.worldBounds(ship);
+            if(box!=null&&box.inflate(2).contains(u.pos))return new Vec3(u.pos.x,box.minY-1.5,u.pos.z);}
+        return u.pos.add(0,-4,0);
+    }
+    /** A real little bomb, falling with the bomber's speed; false when its chunks do not tick entities (it would hang in the air). */
+    static boolean dropBomb(ServerLevel l,Vec3 from,Vec3 v,BlockPos impact,boolean noGrief){
+        if(!l.isPositionEntityTicking(BlockPos.containing(from))||!l.isPositionEntityTicking(impact))return false;
+        LittlebombEntity bomb=new LittlebombEntity(MianbaosModernwarfareModEntities.LITTLEBOMB.get(),l);
+        McreatorArrow.of(bomb,20,5);
+        bomb.setPos(from.x,from.y,from.z);bomb.setDeltaMovement(v);
+        bomb.setYRot((float)Math.toDegrees(Math.atan2(v.x,v.z)));bomb.setXRot((float)Math.toDegrees(Math.atan2(v.y,Math.hypot(v.x,v.z))));
+        bomb.yRotO=bomb.getYRot();bomb.xRotO=bomb.getXRot();
+        if(noGrief)bomb.getPersistentData().putBoolean(MiluStrikeOps.NBT_NOGRIEF,true); // WeaponDestruction then breaks no blocks
+        return l.addFreshEntity(bomb);
     }
 
     // ---- commands (/vsphys baseraid ..., OP 3) ----

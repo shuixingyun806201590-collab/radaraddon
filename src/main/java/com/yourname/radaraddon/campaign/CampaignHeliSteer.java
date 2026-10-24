@@ -21,10 +21,20 @@ public final class CampaignHeliSteer {
     static final double ALIGN=.9;
     static final double CRUISE_MAX=28,CRUISE_AGL=50,STATION_R=5;
 
+    /** Ship-local nose per hull (the ai_flight block's facing; read once, it does not change). */
+    private static final java.util.Map<Long,Vec3> LOCAL_NOSE=new java.util.HashMap<>();
+    /** The hull's horizontal nose in the world: along its ai_flight facing, not local +Z (the ch53 is built along X and flew sideways). */
+    static Vec3 nose(ServerLevel l,Object ship,long sid){
+        Vec3 local=LOCAL_NOSE.get(sid);
+        if(local==null){local=TaovAirFlightBridge.flightFacing(l,ship);
+            if(local!=null&&Math.abs(local.y)<.5){if(LOCAL_NOSE.size()>256)LOCAL_NOSE.clear();LOCAL_NOSE.put(sid,local);}else local=new Vec3(0,0,1);} // only a real reading is kept (the network may not be up the tick it spawns)
+        Vec3 w=VS2ReflectionHelper.transformDirectionToWorld(ship,local);if(w==null)return new Vec3(0,0,1);
+        double h=Math.hypot(w.x,w.z);return h<1e-6?new Vec3(0,0,1):new Vec3(w.x/h,0,w.z/h);
+    }
     static void fly(ServerLevel l,Object ship,CampaignUnit u,Vec3 goal,boolean station){
         long sid=VS2ReflectionHelper.getShipId(ship);HeliAirHover.pulse(sid);
         com.yourname.radaraddon.ai.AiHeliRotor.keep(l,ship,sid); // FighterAirPilot spins the rotor only when it flies the hull itself
-        Vec3 nose=VS2ReflectionHelper.getShipForward(ship);if(nose==null)nose=new Vec3(0,0,1);
+        Vec3 nose=nose(l,ship,sid);
         double gy=goal.y;
         if(!station){BlockPos col=BlockPos.containing(u.pos.x,0,u.pos.z);if(l.hasChunkAt(col))gy=Math.max(gy,l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,col.getX(),col.getZ())+CRUISE_AGL);
             gy=Math.max(gy,com.yourname.radaraddon.ai.AiAltitude.floorAhead(l,u.pos.x,u.pos.z,nose.x,nose.z,nose.x,nose.z)+CRUISE_AGL);} // en route: over the ground here and ahead (heliOrbit's floorAhead), not into a ridge

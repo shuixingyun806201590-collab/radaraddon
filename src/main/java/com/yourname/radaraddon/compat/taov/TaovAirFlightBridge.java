@@ -79,6 +79,37 @@ public final class TaovAirFlightBridge {
 		return writeHoverYaw(net, yawOmega);
 	}
 
+	/**
+	 * The hull's ai_flight block facing, as a ship-local unit vector: TAOV flies the hull nose-first along it. Every bundled blueprint
+	 * has it facing south (+Z, the usual "nose"), but the ch53's faces east along its fuselage (10-24: steered by +Z it flew sideways).
+	 * Null when the hull has no ai_flight block or TAOV is absent.
+	 */
+	public static net.minecraft.world.phys.Vec3 flightFacing(ServerLevel level, Object ship) {
+		if (!ensure() || level == null || ship == null || flightClz == null) return null;
+		if (!VS2ReflectionHelper.isLiveMinecraftLevel(level)) return null;
+		Object loaded = VS2ReflectionHelper.asLoadedServerShip(ship);
+		if (loaded == null) loaded = ship;
+		final net.minecraft.world.phys.Vec3[] out = {null};
+		try {
+			Object net = networkGet.invoke(null, loaded);
+			if (net == null) return null;
+			Consumer<Object> op = be -> {
+				if (out[0] != null || !(be instanceof net.minecraft.world.level.block.entity.BlockEntity e)) return;
+				for (var p : e.getBlockState().getProperties()) {
+					if (p instanceof net.minecraft.world.level.block.state.properties.DirectionProperty dp && "facing".equals(dp.getName())) {
+						net.minecraft.core.Direction d = e.getBlockState().getValue(dp);
+						out[0] = new net.minecraft.world.phys.Vec3(d.getStepX(), d.getStepY(), d.getStepZ());
+						return;
+					}
+				}
+			};
+			forEachObject.invoke(net, flightClz, op);
+		} catch (Throwable ignored) {
+			return null;
+		}
+		return out[0];
+	}
+
 	private static void muteAir(Object net) {
 		muteClass(net, airClz, setShouldAITick, Boolean.FALSE);
 		muteClass(net, airExClz, setShouldAITickEx, Boolean.FALSE);

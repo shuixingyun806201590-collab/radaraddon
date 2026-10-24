@@ -38,6 +38,8 @@ order = [events.find('"campaign_front"'), events.find('"campaign_contest"'), eve
 check(all(i >= 0 for i in order) and order == sorted(order), "overlay registered between the stronghold panel and the kill notice")
 check("ContestHud.clear()" in src("CampaignThreatHudLogout.java"), "contest HUD cleared on logout")
 front = src("CampaignFrontHud.java")
+check("private static void comms(GuiGraphics g, Font font, double now, int h, float minPx)" in hud and "comms(g, font, now, h, minPx);" in hud and "!ContestVoice.showing(now)) return;" in hud and "speaking = kind;" in src("ContestVoice.java"), "comms panel while a voice line plays (RX, code, gist, level meter)")
+check('String str = endOut ? "--:--" : clock(remain);' in hud and "ContestHud.endTransport(left<0);" in front, "end transport out: the clock shows --:-- instead of sitting on 00:00")
 import json as _json, os as _os
 _snd = _json.load(open(_os.path.join(str(ROOT), "src/main/resources/assets/radaraddon/sounds.json"), encoding="utf-8"))
 _voice = ["contest_open", "contest_level_up", "contest_wave2", "contest_wave3", "contest_wave4", "contest_wave5", "contest_lost", "contest_won",
@@ -45,7 +47,7 @@ _voice = ["contest_open", "contest_level_up", "contest_wave2", "contest_wave3", 
 check(all(k in _snd and all(_os.path.exists(_os.path.join(str(ROOT), "src/main/resources/assets/radaraddon/sounds/" + s.split(":")[1] + ".ogg")) for s in _snd[k]["sounds"]) for k in _voice), "voice lines: 13 sound events, every take's ogg present")
 voice = src("ContestVoice.java")
 check("SoundSource.VOICE" in voice and "now - LAST[kind] < DISPATCH_GAP || backlog(now) > DISPATCH_BACKLOG" in voice and "ContestVoice.tick();" in hud, "voice lines one at a time on the voice slider; dispatch lines spaced and dropped behind a backlog")
-check("ContestVoice.say(ContestVoice.OPEN)" in front and "ContestVoice.say(ContestVoice.WON)" in front and "ContestVoice.say(ContestVoice.LOST)" in front and "if(!failed)ContestVoice.say(ContestVoice.LEVEL_UP);" in front and "ContestVoice.say(ContestVoice.NODE_EMPTY)" in front and "int[] a0=inbound(was),a1=inbound(s);" in front, "voice lines on open / waves / side failure / lost / won / node empty / new inbound")
+check("ContestVoice.say(ContestVoice.OPEN)" in front and "ContestVoice.say(ContestVoice.WON)" in front and "ContestVoice.say(ContestVoice.LOST)" in front and "if(hud)ContestVoice.say(ContestVoice.LEVEL_UP); // a wave held" in front and "if(!failed)ContestVoice.say(ContestVoice.LEVEL_UP);" not in front and "ContestVoice.say(ContestVoice.NODE_EMPTY)" in front and "int[] a0=inbound(was),a1=inbound(s);" in front, "voice lines on open / waves / side failure / lost / won / node empty / new inbound")
 check("if (code == 3) ContestVoice.say(ContestVoice.AIR);" in src("CampaignThreatHud.java"), "threat warnings FTR/BMR/NAV/HEL say their dispatch line")
 check("if(!ContestHud.active()||site.getLong(\"waveLeft\")<0)y=waveBar(" in front and "if(ContestHud.active())y=34;" in front, "stronghold wave bar steps aside for the contest wave clock (kept for side mission, repair, end transport out)")
 check("ContestHud.open(s.getInt(\"id\"),sec(s.getLong(\"waveLeft\")));ContestHud.frontline();" in front, "contest start: H1 banner, then the frontline cut-in (server-driven)")

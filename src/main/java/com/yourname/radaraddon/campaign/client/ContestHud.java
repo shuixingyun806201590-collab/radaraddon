@@ -112,6 +112,8 @@ public final class ContestHud {
     /* ---------------- look and feel (tune here) ---------------- */
     static final int W = 0xE9EEF0, W2 = 0x97A3AB, AMB = 0xFFB547, HOS = 0xFF4A3D, TRN = 0xF2C94C, SHADE = 0x060A0E;
     /** Banner top, wave clock top, roster right margin / width / row height, edge band insets (GUI px). */
+    /** The comms panel's top edge (GUI px): under the cut-in band. */
+    static final double COMMS_Y = 156;
     static final double BANNER_Y = 64, WAVE_Y = 6, ROSTER_MARGIN = 10, ROSTER_W = 104, ROSTER_ROW = 10, EDGE_SIDE = 40, EDGE_TOP = 74, EDGE_BOTTOM = 52;
     /** Banner hold, wave-clock shrink delay, roster fold delay, red-clock threshold (s). */
     static final double BANNER_OUT = 3.4, WAVE_COMPACT_AFTER = 8, ROSTER_FOLD_AFTER = 10, LATE_S = 30;
@@ -319,6 +321,9 @@ public final class ContestHud {
     private static int budgetAir = 1, budgetBmr = 1, wonReward = 15000, zoneCount = 3, zoneLimit = 480;
     private static double wonAt = -99, shipAt = -99, lostAt = -99, zoneAt = -99, setbackAt = -99, budgetAt = -99, nukeAt = -99, armAt = -99, raidAt = -99, strikeAt = -99, frontAt = -99, openAt = -99, closedAt = -99, levelAt = -99, waveEnd, extendAt = -99, extendBy, lastChange = -99, slotsChange = -99, bannerAt = -99, rollAt = -99;
     private static String rollFrom = "";
+    /** The wave's end transport is out: the clock shows --:-- instead of sitting on 00:00 until it is shot down or drops. */
+    private static boolean endOut;
+    public static void endTransport(boolean out) { endOut = out; }
     /** When the cut-in band is free again: cut-ins queue behind the banner, the level-up callout and each other instead of drawing over them. */
     private static double busyUntil = -99;
     private static final java.util.Random RNG = new java.util.Random();
@@ -490,6 +495,7 @@ public final class ContestHud {
         closedAt = bannerAt = frontAt = strikeAt = raidAt = armAt = nukeAt = budgetAt = setbackAt = zoneAt = lostAt = shipAt = wonAt = busyUntil = -99;
         AIR.clear(); BOMB.clear(); INCOMING.clear(); CHIME.clear();
         ContestVoice.clear();
+        endOut = false;
     }
 
     /** Client tick: the transport chime and the klaxon play even with the HUD hidden. */
@@ -512,7 +518,7 @@ public final class ContestHud {
     /** Overlay layer (campaign_contest), between the stronghold panel and the kill notice. */
     public static void render(GuiGraphics g, int w, int h) {
         double now = now();
-        if (!active && now - closedAt > .5 && INCOMING.isEmpty() && now - bannerAt > BANNER_OUT + .35 && now - frontAt > FRONT_LEN && now - strikeAt > STRIKE_LEN && now - raidAt > RAID_LEN && now - armAt > ARM_LEN && now - nukeAt > NUKE_LEN && now - budgetAt > BUDGET_LEN && now - setbackAt > WIN_LEN && now - zoneAt > ZONE_LEN && now - lostAt > LOST_LEN && now - shipAt > SHIP_LEN && now - wonAt > WON_LEN) return;
+        if (!active && now - closedAt > .5 && INCOMING.isEmpty() && now - bannerAt > BANNER_OUT + .35 && now - frontAt > FRONT_LEN && now - strikeAt > STRIKE_LEN && now - raidAt > RAID_LEN && now - armAt > ARM_LEN && now - nukeAt > NUKE_LEN && now - budgetAt > BUDGET_LEN && now - setbackAt > WIN_LEN && now - zoneAt > ZONE_LEN && now - lostAt > LOST_LEN && now - shipAt > SHIP_LEN && now - wonAt > WON_LEN && !ContestVoice.showing(now)) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.options.hideGui || mc.player == null) return;
         float minPx = (float) (1.0 / mc.getWindow().getGuiScale());
@@ -535,7 +541,41 @@ public final class ContestHud {
         bottom = Math.max(bottom, lostCut(g, font, now, w, minPx));
         bottom = Math.max(bottom, shipCut(g, font, now, w, minPx));
         bottom = Math.max(bottom, wonCut(g, font, now, w, minPx));
+        comms(g, font, now, h, minPx);
         if (bottom > 0) CampaignFrontHud.bottom = Math.max(CampaignFrontHud.bottom, bottom);   // the kill notice stacks below
+    }
+
+    /**
+     * The voice line on air (user 10-24: the recordings and the HUD felt apart, "add an animation that shows someone is talking"): a
+     * comms panel slides in at the left under the cut-in band - a blinking RX, "战区通讯 · COMMS" and the line's code decoding in, the
+     * line's gist, and a level meter that moves while it plays and settles when it ends; it flickers out just after.
+     */
+    private static void comms(GuiGraphics g, Font font, double now, int h, float minPx) {
+        if (!ContestVoice.showing(now)) return;
+        int kind = ContestVoice.speaking;
+        double t = now - ContestVoice.speakAt, len = ContestVoice.speakLen, in = outCubic(seg(t, 0, .2));
+        float al = (float) ((1 - seg(t, len + .3, len + .6)) * flicker(t, 0, .15) * flicker(t, len + .3, len + .6));
+        if (al <= .02f) return;
+        double pw = 132, ph = 36, x0 = 8 - 24 * (1 - in), y0 = Math.max(COMMS_Y, h * .42);
+        boolean live = t < len;
+        ThreatCanvas c = new ThreatCanvas(g.pose().last().pose(), minPx);
+        c.begin();
+        c.alpha = al;
+        c.fill(rect(x0, y0, pw, ph), SHADE, .55f);
+        c.fill(rect(x0, y0, 1.5, ph), AMB, .9f);
+        brackets(c, x0 + pw / 2, y0 + ph / 2, pw / 2, ph / 2, W2, .5f);
+        c.fill(ThreatCanvas.circle(x0 + 7, y0 + 6.5, 1.8, 1.8), HOS, live && ((int) Math.floor(t * 3)) % 2 == 0 ? 1f : .35f);
+        int n = 30;
+        double bx = x0 + 6, bw = pw - 12, mid = y0 + 29, rise = seg(t, 0, .15) * (1 - seg(t, len - .25, len));
+        for (int i = 0; i < n; i++) {   // the level meter: bars moving with the voice, flat between lines
+            double u = i / (double) (n - 1), lv = live ? .3 + .7 * Math.abs(Math.sin(t * 7.3 + i * .9) * Math.sin(t * 3.1 + i * 1.7 + kind)) : 0;
+            double hh = .6 + 4.2 * lv * rise * (1 - .5 * Math.abs(u * 2 - 1));
+            c.line(bx + u * bw, mid - hh, bx + u * bw, mid + hh, .9, live ? AMB : W2, .85f);
+        }
+        c.end();
+        text(g, font, "RX", x0 + 11, y0 + 3.5, 6, HOS, al, 0, .8);
+        text(g, font, decode("战区通讯 · COMMS  " + ContestVoice.CODE[kind], t - .05, .35), x0 + 26, y0 + 3.5, 6, W2, al, 0, .6);
+        text(g, font, decode(ContestVoice.GIST[kind], t - .15, .5), x0 + 6, y0 + 13, 8, W, al, 0, 0);
     }
 
     /** H1: returns its bottom edge while shown. */
@@ -574,22 +614,26 @@ public final class ContestHud {
         double shown = active ? seg(now - openAt, .1, .3) : 1 - seg(now - closedAt, 0, .3);
         if (shown <= 0) return 0;
         double compact = ease(seg(now - lastChange, WAVE_COMPACT_AFTER, WAVE_COMPACT_AFTER + .6));
-        float sc = (float) lerp(1, .85, compact), al = (float) (lerp(1, .7, compact) * shown * flicker(now - openAt, .1, .3));
+        // No shrinking when it settles (a 0.85 scale put the pixel font off the screen pixel grid again): it only dims a little.
+        float sc = 1, al = (float) (lerp(1, .85, compact) * shown * flicker(now - openAt, .1, .3));
         double bt0 = now - levelAt, shake = level > 1 && bt0 >= 0 && bt0 < .45 ? (RNG.nextDouble() - .5) * 5 * (1 - bt0 / .45) : 0;   // jolts on a level up
         float cx = (float) (w / 2.0 + shake), y = (float) WAVE_Y;
         g.pose().pushPose();
         g.pose().translate(cx, y, 0); g.pose().scale(sc, sc, 1); g.pose().translate(-cx, -y, 0);
         double remain = Math.max(0, waveEnd - now), et = now - extendAt, bt = now - levelAt;
         boolean late = remain < LATE_S;
-        double R5 = 4.6, gap = 11, total = 4 * gap, bx = cx - total / 2, by = y + 22;
+        double R5 = 4.6, gap = 11, total = 4 * gap, bx = cx - total / 2, by = y + 25;
         ThreatCanvas c = new ThreatCanvas(g.pose().last().pose(), minPx / Math.max(.1f, sc));
         c.begin();
         c.alpha = al;
-        band(c, cx - 80, cx + 80, y - 4, y + 32, .42f, false);
+        // A plain plate with corner ticks (the 16-strip soft band showed as vertical stripes over a bright sky).
+        c.fill(rect(cx - 64, y - 3, 128, 36), SHADE, .5f);
+        c.fill(rect(cx - 64, y - 3, 128, .6), W2, .35f);
+        brackets(c, cx, y + 15, 64, 18, W2, .7f);
         for (int i = 0; i < 5; i++) {   // 局势烈度: the new star slams in red and flickers
             double sx = bx + i * gap;
             boolean fresh = i == level - 1 && level > 1 && bt >= 0 && bt < .75;   // (levelAt may wait in the queue)
-            if (i >= level) { double[] st = star(sx, by, R5); c.fill(st, W2, .06f); c.stroke(st, true, .45, W2, .55f); continue; }
+            if (i >= level) { double[] st = star(sx, by, R5); c.fill(st, SHADE, .35f); c.stroke(st, true, .5, W2, .9f); continue; }
             if (fresh) {
                 double[] st = star(sx, by, R5 * (1 + .9 * (1 - outCubic(seg(bt, 0, .15)))));
                 if (bt < .15 || ((int) Math.floor((bt - .15) / .08)) % 2 == 0) { c.fill(st, HOS, 1f); c.stroke(st, true, .5, HOS, 1f); }
@@ -606,17 +650,17 @@ public final class ContestHud {
         }
         c.end();
         // the clock: changed digits roll; amber after an extension, red with a blinking colon near the end
-        String str = clock(remain);
-        if (late && ((int) Math.floor(now * 2)) % 2 == 1) str = str.replace(':', ' ');
-        int col = et < 1.2 ? AMB : late ? HOS : levelCol(level);
-        double size = 13, tw = width(font, "00:00", size, 0), x = cx - tw / 2, rp = seg(now - rollAt, 0, .32);
-        g.enableScissor((int) Math.floor(x - 4), (int) Math.floor(y - 1), (int) Math.ceil(x + tw + 4), (int) Math.ceil(y + 15));
+        String str = endOut ? "--:--" : clock(remain);
+        if (!endOut && late && ((int) Math.floor(now * 2)) % 2 == 1) str = str.replace(':', ' ');
+        int col = endOut ? HOS : et < 1.2 ? AMB : late ? HOS : levelCol(level);
+        double size = 16, tw = width(font, "00:00", size, 0), x = cx - tw / 2, rp = seg(now - rollAt, 0, .32);   // 16 px = the font at 2x: whole screen pixels
+        g.enableScissor((int) Math.floor(x - 4), (int) Math.floor(y - 1), (int) Math.ceil(x + tw + 4), (int) Math.ceil(y + 17));
         for (int i = 0; i < str.length(); i++) {
             String ch = str.substring(i, i + 1);
             if (rp < 1 && i < rollFrom.length() && rollFrom.charAt(i) != str.charAt(i)) {
                 double e = outCubic(rp);
-                text(g, font, rollFrom.substring(i, i + 1), x, y - 14 * e, size, col, al * (float) (1 - e), 0, 0);
-                text(g, font, ch, x, y + 14 * (1 - e), size, col, al * (float) e, 0, 0);
+                text(g, font, rollFrom.substring(i, i + 1), x, y - 17 * e, size, col, al * (float) (1 - e), 0, 0);
+                text(g, font, ch, x, y + 17 * (1 - e), size, col, al * (float) e, 0, 0);
             } else text(g, font, ch, x, y, size, col, al, 0, 0);
             x += width(font, ch, size, 0);
         }
@@ -625,7 +669,7 @@ public final class ContestHud {
         text(g, font, "局势烈度", bx - R5 - 6, by - 3.8, 6.5, W2, al, 2, 0);
         text(g, font, Math.max(1, level) + "/5", bx + total + R5 + 6, by - 3.4, 6.5, levelCol(level), al, 0, 0);
         g.pose().popPose();
-        return (int) Math.ceil(y + 32 * sc);
+        return (int) Math.ceil(y + 34 * sc);
     }
 
     static int levelCol(int l) { return l >= 5 ? HOS : l >= 3 ? AMB : W; }
@@ -3499,7 +3543,7 @@ public final class ContestHud {
 
     /** Horizontal shade, 16 strips: fading at both ends, or only toward the left (rightFade = false keeps both). */
     private static void band(ThreatCanvas c, double x0, double x1, double y0, double y1, float max, boolean toRight) {
-        int n = 16;
+        int n = 48;   // 16 strips showed as vertical stripes over a bright sky
         for (int i = 0; i < n; i++) {
             double u = (i + .5) / n, a = toRight ? u : 1 - Math.abs(u * 2 - 1);
             c.fill(rect(x0 + (x1 - x0) * i / n, y0, (x1 - x0) / n + .01, y1 - y0), SHADE, (float) (max * a));
@@ -3544,14 +3588,23 @@ public final class ContestHud {
 
     /** Width at a preview pixel size (8 = Minecraft's own), with extra tracking between characters. */
     private static double width(Font font, String s, double size, double track) {
-        return font.width(s) * size / 8.0 + track * Math.max(0, s.length() - 1);
+        return font.width(s) * fontScale(size) + track * Math.max(0, s.length() - 1);
+    }
+
+    /**
+     * The font's scale for a preview pixel size, snapped so each font pixel covers a whole number of screen pixels (user 10-24:
+     * the wave clock at 13 px was 1.625x the font, 4.875 screen pixels a font pixel at GUI scale 3, its strokes uneven and soft).
+     */
+    static float fontScale(double size) {
+        double gs = Math.max(1, Minecraft.getInstance().getWindow().getGuiScale());
+        return (float) (Math.max(1, Math.round(size / 8.0 * gs)) / gs);
     }
 
     /** Text at a preview pixel size; align 0 left, 1 centre, 2 right; track adds px between characters. */
     private static void text(GuiGraphics g, Font font, String s, double x, double y, double size, int rgb, float al, int align, double track) {
         int a = (int) (Math.min(1, al) * 255);
         if (a < 8 || s.isEmpty()) return;   // the font turns alpha < 4 opaque
-        float sc = (float) (size / 8.0);
+        float sc = fontScale(size);
         double wpx = width(font, s, size, track), cx = x + (align == 1 ? -wpx / 2 : align == 2 ? -wpx : 0);
         int color = (a << 24) | rgb;
         if (track == 0) { draw(g, font, s, cx, y, sc, color); return; }
@@ -3564,7 +3617,8 @@ public final class ContestHud {
 
     private static void draw(GuiGraphics g, Font font, String s, double x, double y, float sc, int color) {
         g.pose().pushPose();
-        g.pose().translate((float) x, (float) y, 0);
+        double gs = Math.max(1, Minecraft.getInstance().getWindow().getGuiScale());
+        g.pose().translate((float) (Math.round(x * gs) / gs), (float) (Math.round(y * gs) / gs), 0);   // on the screen pixel grid too
         g.pose().scale(sc, sc, 1);
         g.drawString(font, s, 0, 0, color, true);
         g.pose().popPose();
