@@ -39,6 +39,11 @@ public final class DsNoxesSpar {
 		if (!named(a) || !named(b)) {
 			return false;
 		}
+		// The ace (FV-80, user 10-25): the "-2" side (noxes2, noxes-FOX2-2, noxes-FOX3-2) hunts it and it hunts them; nothing else.
+		if (ace(a) || ace(b)) {
+			String other = ace(a) ? b : a;
+			return !ace(other) && (two(other) || fox2Two(other) || bvrTwo(other));
+		}
 		boolean hit;
 		if (fox2(a) && fox2(b)) {
 			hit = fox2Two(a) != fox2Two(b);
@@ -61,7 +66,12 @@ public final class DsNoxesSpar {
 	}
 
 	public static boolean one(String raw) {
-		return named(raw) && !two(raw) && !fox2(raw) && !bvr(raw);
+		return named(raw) && !ace(raw) && !two(raw) && !fox2(raw) && !bvr(raw);
+	}
+
+	/** The ace aircraft (com.yourname.radaraddon.campaign.AcePilot.BLUEPRINT_NAME). */
+	public static boolean ace(String raw) {
+		return raw != null && raw.toLowerCase(Locale.ROOT).contains("fv-80");
 	}
 
 	public static boolean fox2(String raw) {
@@ -128,7 +138,7 @@ public final class DsNoxesSpar {
 		if (raw == null || raw.isBlank()) {
 			return false;
 		}
-		return raw.toLowerCase(Locale.ROOT).contains("noxes");
+		return raw.toLowerCase(Locale.ROOT).contains("noxes") || ace(raw);
 	}
 
 	public static String label(ServerLevel sl, long shipId) {
@@ -176,7 +186,7 @@ public final class DsNoxesSpar {
 		}
 		String fromBe = schematicName(sl, ship);
 		if (named(fromBe)) {
-			DsPolicyStore.rememberSchematic(shipId, "default",
+			DsPolicyStore.rememberSchematic(shipId, "default", ace(fromBe) ? "FV-80" :
 					bvr(fromBe) ? (bvrTwo(fromBe) ? "noxes-FOX3-2" : "noxes-FOX3")
 							: (fox2(fromBe) ? (fox2Two(fromBe) ? "noxes-FOX2-2" : "noxes-FOX2")
 									: (two(fromBe) ? "noxes2" : "noxes")));

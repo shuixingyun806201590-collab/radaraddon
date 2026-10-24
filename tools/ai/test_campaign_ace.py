@@ -54,6 +54,34 @@ check('BLUEPRINT = "default:" + AcePilot.BLUEPRINT_NAME;' in camp and 'BLUEPRINT
 check("com.yourname.radaraddon.campaign.AcePilot.note(lvl, id, name);" in (ROOT / "src/main/java/com/yourname/radaraddon/ai/AiFarKeep.java").read_text(encoding="utf-8")
       and "if (now - row.getValue() > 200 || CampaignBodies.member(l, sid)) {" in ace and "nearestPlayerVehicle(l, VsPhysics.worldPos(ship))" in ace,
       "a /cai-spawned FV-80 flies the figures against the nearest player vehicle; campaign aces are not flown twice")
+spar = (ROOT / "src/main/java/com/yourname/radaraddon/deadlystrike/DsNoxesSpar.java").read_text(encoding="utf-8")
+ghost = (ROOT / "src/main/java/com/yourname/radaraddon/ai/BvrAirGhost.java").read_text(encoding="utf-8")
+check("return !ace(other) && (two(other) || fox2Two(other) || bvrTwo(other));" in spar and '|| ace(raw);' in spar
+      and "return named(raw) && !ace(raw) && !two(raw)" in spar, "noxes2 / noxes-FOX2-2 / noxes-FOX3-2 and the FV-80 are rivals; the other noxes leave it alone")
+check("if (scan.brain || !scan.gear && !ace) {" in ghost, "the fighter AI flies the FV-80 though it carries no radaraddon racks")
+check("if (vel.length() < BOOST_TOP) VsPhysics.applyForce(ship, nose.scale(VsPhysics.mass(ship) * BOOST_ACC));" in ace
+      and "GAP = 60, COOLDOWN = 220" in ace and "if (ahead < -.2 && dist >= CHASE_RANGE && dist < NATIVE_FOE_RANGE) {" in ace,
+      "afterburner between figures; figures more often; reversal onto a foe left behind")
+# moving parts: every contraption row sits on a compact_flap controller of the TAOV blueprint
+sys.path.insert(0, str(ROOT / "tools/ai"))
+import jar_ai_blueprint as jb  # noqa: E402
+import rotate_ai_blueprint as rb  # noqa: E402
+res = ROOT / "src/main/resources/data/radaraddon"
+_, bp = jb.read_nbt((res / "ai_schematics/default-FV-80.nbt").read_bytes())
+cc = bp["schematicsContent"][1]
+flapsat = {rb.unpack(e[1]["pos"][1]) for e in cc["block_data"][1].values() if e[0] == 10
+           and cc["offset_palette"][1][str(e[1]["paletteId"][1])][1]["Name"][1] == "vscontrolcraft:compact_flap"}
+_, ct = jb.read_nbt((res / "ai_contraptions/default-FV-80.nbt").read_bytes())
+rowsx = ct["entities"][1][1]
+import struct as _st  # noqa: E402
+ok = len(rowsx) == 4
+for row in rowsx:
+    xyz = [math.floor(_st.unpack(">d", row[k][1])[0]) for k in "xyz"]
+    cr = row["entity"][1]["ControllerRelative"][1]
+    ok = ok and (xyz[0] + cr["X"][1], xyz[1] + cr["Y"][1], xyz[2] + cr["Z"][1]) in flapsat and row["entity"][1]["id"][1] == "vscontrolcraft:flap_contraption"
+check(ok, "the FV-80's four flap contraptions each sit on a compact_flap controller of its TAOV blueprint")
+check("AiContraptions.ensure(lvl, id, name);" in (ROOT / "src/main/java/com/yourname/radaraddon/ai/AiFarKeep.java").read_text(encoding="utf-8"),
+      "moving parts are put back on hulls of that blueprint (/cai spawn and campaign)")
 # ---- figure geometry (model of CampaignAce.pose) ----
 def qmul(a, b):
     ax, ay, az, aw = a; bx, by, bz, bw = b
@@ -75,6 +103,7 @@ def sm(x):
 
 
 lengths = [int(x) for x in re.search(r"LENGTH = \{([^}]*)\}", man).group(1).split(",")]
+COBRA = float(re.search(r"COBRA_PITCH = ([0-9.]+)", ace).group(1))
 fwd = (0.6, 0, 0.8)
 lvl = rot('y', math.atan2(fwd[0], fwd[2]))
 
@@ -82,7 +111,8 @@ lvl = rot('y', math.atan2(fwd[0], fwd[2]))
 def pose(kind, t, s=50):
     q = lvl
     if kind == 0:
-        th = math.radians(110) * sm(t / .35) if t < .35 else (math.radians(110) if t < .55 else math.radians(110) * (1 - sm((t - .55) / .45)))
+        pk = math.radians(COBRA)
+        th = pk * sm(t / .35) if t < .35 else (pk if t < .55 else pk * (1 - sm((t - .55) / .45)))
         q = qmul(q, rot('x', -th)); sp = s * (1 - .6 * sm(t / .55)) if t < .55 else s * (.4 + .35 * sm((t - .55) / .45))
         return q, (fwd[0] * sp, 2 if t < .55 else 0, fwd[2] * sp)
     if kind == 1:
@@ -112,7 +142,7 @@ def near(a, b, e=.02):
 
 
 pos, nose, up, v, peak = run(0)
-check(105 < peak < 115 and near(nose, fwd) and near(up, (0, 1, 0)) and v[0] * fwd[0] + v[2] * fwd[2] > 0, "cobra: nose up to ~110 deg, flight path kept, ends level on the same heading")
+check(COBRA - 5 < peak < COBRA + 5 and COBRA >= 120 and near(nose, fwd) and near(up, (0, 1, 0)) and v[0] * fwd[0] + v[2] * fwd[2] > 0, "cobra: nose up past 120 deg, flight path kept, ends level on the same heading")
 pos, nose, up, v, peak = run(1)
 check(near(nose, fwd) and near(up, (0, 1, 0)) and peak > 170, "kulbit: a full back flip, ends level on the same heading")
 pos, nose, up, v, _ = run(3)

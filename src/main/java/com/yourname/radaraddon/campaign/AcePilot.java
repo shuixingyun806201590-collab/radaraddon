@@ -42,9 +42,16 @@ public final class AcePilot {
 	/** Blueprint name (TAOV AI_INFO name) of the ace aircraft. */
 	public static final String BLUEPRINT_NAME = "FV-80";
 	/** Figures: global gap, per-figure cooldown (ticks). */
-	static final long GAP = 100, COOLDOWN = 360, ROLL_COOLDOWN = 200, STALE = 40;
+	static final long GAP = 60, COOLDOWN = 220, ROLL_COOLDOWN = 120, STALE = 40;
 	/** Chased: target behind within CHASE_RANGE and closing. Head-on: guns inside HEADON_RANGE, immelmann once past. */
-	static final double CHASE_RANGE = 400, HEADON_RANGE = 600, GUN_CONE = .9, MISSILE_TTI = 2.5, MIN_AGL = 45, NATIVE_FOE_RANGE = 1500;
+	static final double CHASE_RANGE = 650, HEADON_RANGE = 700, GUN_CONE = .9, MISSILE_TTI = 2.5, MIN_AGL = 45, NATIVE_FOE_RANGE = 1500;
+	/** Cobra nose-up (degrees); figure speeds clamp (m/s). User 10-25: "机动也不大胆". */
+	static final double COBRA_PITCH = 125, FIGURE_SPEED_MAX = 130;
+	/**
+	 * Afterburner (user 10-25 "给他更高的速度和加速度"): between figures the hull gets BOOST_ACC m/s^2 more along its nose while slower
+	 * than BOOST_TOP m/s, on top of whatever TAOV / the fighter AI asks for.
+	 */
+	static final double BOOST_ACC = 12, BOOST_TOP = 115;
 
 	private static final Map<Long, AceManeuver> ACTIVE = new HashMap<>();
 	private static final Map<Long, long[]> READY = new HashMap<>();
@@ -133,10 +140,12 @@ public final class AcePilot {
 			}
 			return fly(l, sid, ship, m, foe, now) ? m : null;
 		}
-		if (!mayFly || now % 5 != 0) return null;
+		if (!mayFly) return null;
 		Vec3 pos = VsPhysics.worldPos(ship), vel = VsPhysics.pointVelocity(ship, pos);
 		if (pos == null || vel == null) return null;
 		Vec3 nose = nose(ship);
+		if (vel.length() < BOOST_TOP) VsPhysics.applyForce(ship, nose.scale(VsPhysics.mass(ship) * BOOST_ACC));
+		if (now % 5 != 0) return null;
 		guns(l, sid, ship, pos, nose, foe);
 		if (now - LAST.getOrDefault(sid, -GAP) < GAP) return null;
 		double agl = agl(l, pos);
@@ -160,10 +169,16 @@ public final class AcePilot {
 		Vec3 fv = VsPhysics.pointVelocity(foe, fp);
 		double closing = fv == null ? 0 : -fv.subtract(vel).dot(dir);
 		// Chased from behind (and closing): cobra, or kulbit when the cobra is resting; from above with height to spare: split-S.
-		if (ahead < -.5 && dist < CHASE_RANGE && closing > 0) {
+		if (ahead < -.35 && dist < CHASE_RANGE && closing > 0) {
 			if (rel.y > 25 && agl > splitDepth(vel.length()) + 40 && ready(sid, AceManeuver.SPLIT_S, now)) start(l, sid, ship, AceManeuver.SPLIT_S, pos, vel, 0, now);
 			else if (ready(sid, AceManeuver.COBRA, now)) start(l, sid, ship, AceManeuver.COBRA, pos, vel, 0, now);
 			else if (ready(sid, AceManeuver.KULBIT, now)) start(l, sid, ship, AceManeuver.KULBIT, pos, vel, 0, now);
+			return null;
+		}
+		// The foe well behind but out of chase range: turn on it over the top or under the bottom instead of a slow flat turn.
+		if (ahead < -.2 && dist >= CHASE_RANGE && dist < NATIVE_FOE_RANGE) {
+			int fig = agl > splitDepth(vel.length()) + 40 && rel.y < 0 ? AceManeuver.SPLIT_S : AceManeuver.IMMELMANN;
+			if (ready(sid, fig, now)) start(l, sid, ship, fig, pos, vel, 0, now);
 			return null;
 		}
 		// Head-on: armed while closing nose to nose; once past, come back round over the top.
@@ -199,7 +214,7 @@ public final class AcePilot {
 		Vec3 fwd = flat.lengthSqr() < 1 ? nose(ship).multiply(1, 0, 1) : flat;
 		if (fwd.lengthSqr() < 1e-6) return;
 		fwd = fwd.normalize();
-		double speed = Math.max(20, Math.min(90, vel.length()));
+		double speed = Math.max(25, Math.min(FIGURE_SPEED_MAX, vel.length()));
 		ACTIVE.put(sid, new AceManeuver(type, now, pos, fwd, speed, breakYaw));
 		LAST.put(sid, now);
 		long[] r = READY.get(sid);
@@ -248,7 +263,8 @@ public final class AcePilot {
 		Vec3 v;
 		switch (m.type) {
 			case AceManeuver.COBRA -> {
-				double th = t < .35 ? Math.toRadians(110) * smooth(t / .35) : t < .55 ? Math.toRadians(110) : Math.toRadians(110) * (1 - smooth((t - .55) / .45));
+				double peak = Math.toRadians(COBRA_PITCH);
+				double th = t < .35 ? peak * smooth(t / .35) : t < .55 ? peak : peak * (1 - smooth((t - .55) / .45));
 				double sp = t < .55 ? s * (1 - .6 * smooth(t / .55)) : s * (.4 + .35 * smooth((t - .55) / .45));
 				q.rotateX(-th);
 				v = m.fwd.scale(sp).add(0, t < .55 ? 2 : 0, 0);
@@ -284,7 +300,7 @@ public final class AcePilot {
 
 	/** Loop depth of a split-S at this speed (blocks): twice the loop radius. */
 	static double splitDepth(double speed) {
-		double s = Math.max(20, Math.min(90, speed)), loopSeconds = AceManeuver.LENGTH[AceManeuver.SPLIT_S] * .75 / 20.0;
+		double s = Math.max(25, Math.min(FIGURE_SPEED_MAX, speed)), loopSeconds = AceManeuver.LENGTH[AceManeuver.SPLIT_S] * .75 / 20.0;
 		return 2 * s * loopSeconds / Math.PI;
 	}
 
