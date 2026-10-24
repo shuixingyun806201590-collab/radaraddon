@@ -11,7 +11,7 @@ public class FleetItemRenderer extends BlockEntityWithoutLevelRenderer {
  public static FleetItemRenderer instance(){if(instance==null)instance=new FleetItemRenderer();return instance;}
  private FleetItemRenderer(){super(Minecraft.getInstance().getBlockEntityRenderDispatcher(),Minecraft.getInstance().getEntityModels());}
  @Override public void renderByItem(ItemStack s,ItemDisplayContext ctx,PoseStack p,MultiBufferSource b,int light,int overlay){
-  SamModels.icon=ctx==ItemDisplayContext.GUI;
+  SamModels.icon=ctx==ItemDisplayContext.GUI&&!FleetIconCache.baking(); // the cached icon is baked once from the full mesh
   try{draw(s,ctx,p,b,light,overlay);}finally{SamModels.icon=false;}
  }
  private void draw(ItemStack s,ItemDisplayContext ctx,PoseStack p,MultiBufferSource b,int light,int overlay){

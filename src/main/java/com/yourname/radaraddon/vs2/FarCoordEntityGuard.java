@@ -165,6 +165,7 @@ public final class FarCoordEntityGuard {
 			}
 
 			if (!VS2ShipOps.looksLikeShipyardCoord(entity.position())) {
+				if (fake && aiPilotOverUnloaded(sl, entity)) return true;
 				return lethalRider;
 			}
 			int cx = (int) Math.floor(entity.getX()) >> 4;
@@ -456,6 +457,32 @@ public final class FarCoordEntityGuard {
 				"[FarCoord] discarded {} at [{}, {}, {}] (lethal ship transform / fake player)",
 				kind, x, y, z);
 	}
+
+	/**
+	 * TAOV's AiBoundFakePlayer is teleported onto its hull every tick and ticked like a player; over a chunk that is not loaded yet that
+	 * tick loads and generates it on the server thread (10-24 hitch: AiBoundFakePlayer.tick 21 % of the server, waiting in
+	 * beforeAwaitChunk on fluid post-processing). Skip its tick until the 3x3 chunks around it are in: the teleport's player ticket loads
+	 * them in the background. Counted, and logged at most once a minute.
+	 */
+	private static boolean aiPilotOverUnloaded(ServerLevel sl, Entity entity) {
+		if (!entity.getClass().getSimpleName().equals("AiBoundFakePlayer")) return false;
+		int cx = (int) Math.floor(entity.getX()) >> 4, cz = (int) Math.floor(entity.getZ()) >> 4;
+		var src = sl.getChunkSource();
+		for (int x = cx - 1; x <= cx + 1; x++)
+			for (int z = cz - 1; z <= cz + 1; z++)
+				if (src.getChunkNow(x, z) == null) {
+					pilotSkips++;
+					long now = System.currentTimeMillis();
+					if (now - lastPilotLogMs >= 60_000L) {
+						lastPilotLogMs = now;
+						RadarAddonMod.LOGGER.info("[FarCoord] skipped {} TAOV AI pilot ticks over unloaded chunks (last at chunk [{}, {}])", pilotSkips, x, z);
+						pilotSkips = 0;
+					}
+					return true;
+				}
+		return false;
+	}
+	private static long pilotSkips, lastPilotLogMs;
 
 	private static void logSkip(Entity entity) {
 		long now = System.currentTimeMillis();

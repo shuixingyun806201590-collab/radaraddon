@@ -140,10 +140,10 @@ def main():
     check("if (peekResident(0, trx, trz) == null) {" in eng and "if (tileLoadsLeft <= 0) return false;" in eng and "tileLoadsLeft = mapOpen ? 3 : 1;" in eng,
           "sampling reads at most one non-resident tile from disk per tick with the map closed (hitch 10-23: 230 ms tick)")
     sam, node, item = rd("fleet/client/SamModels.java"), rd("fleet/client/SamNode.java"), rd("fleet/client/FleetItemRenderer.java")
-    check("supplyAsync(()->load(k),net.minecraft.Util.backgroundExecutor())" in sam and "if(!icon){model=MODELS.computeIfAbsent(id,SamModels::load);}" in sam,
+    check("supplyAsync(()->load(k),net.minecraft.Util.backgroundExecutor())" in sam and "if(!icon&&!FleetIconCache.baking()){model=MODELS.computeIfAbsent(id,SamModels::load);}" in sam and "else{missed=true;LOADING" in sam,
           "SAM icons parse their model in the background; world rendering still loads on demand")
-    check("n.lod(size/64f)" in sam and "icon&&iconQuads!=null?iconQuads:quads" in node and "SamModels.icon=ctx==ItemDisplayContext.GUI;" in item and "finally{SamModels.icon=false;}" in item,
-          "inventory icons skip quads under 1/64 of the model; held/placed models keep every quad")
+    check("n.lod(size/64f)" in sam and "icon&&iconQuads!=null?iconQuads:quads" in node and "SamModels.icon=ctx==ItemDisplayContext.GUI&&!FleetIconCache.baking();" in item and "finally{SamModels.icon=false;}" in item,
+          "inventory icons skip quads under 1/64 of the model (the cached atlas icon is baked from every quad); held/placed models keep every quad")
     far, bodies = rd("ai/AiFarKeep.java"), rd("campaign/CampaignBodies.java")
     check('"radaraddon_ai_air_lead"' in far and "lead(sl, shipId, x, z, next);" in far and "if (len > LEAD_MAX)" in far and "TELEPORT * TELEPORT" in far,
           "aircraft chunk tickets lead the hull by its velocity, capped, and ignore spawn/pool teleports (10-23 server stalls)")

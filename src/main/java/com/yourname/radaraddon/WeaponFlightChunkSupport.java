@@ -24,7 +24,6 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.registries.ForgeRegistries;
 
-import java.lang.reflect.Method;
 import java.util.Comparator;
 import java.util.Iterator;
 import java.util.Map;
@@ -34,7 +33,8 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * 面包导弹/航弹/火箭/鱼雷等在未加载区块继续飞行（对齐 CBC+RPL 思路）。
  * <ul>
- *   <li>优先反射调用 RitchiesProjectileLib.queueForceLoad（异步排队，不在主线程 getChunk）</li>
+ *   <li>不再排 RitchiesProjectileLib.queueForceLoad：它在 CBC 的世界 tick 里同步加载/生成区块（10-24 hitch：CBCCommonForgeEvents.onServerWorldTick
+ *       占服务端 26%，单 tick 1.1-1.4 s，栈底 beforeAwaitChunk + 流体生成）。只用下面的 TicketType 票（含前瞻格），区块异步加载</li>
  *   <li>TicketType 半径 4 → 中心 9×9 能 entity-tick，高速弹跨块不会被卸掉</li>
  *   <li>出生立刻挂票，不按 tick / 离开发射船再等</li>
  *   <li>卸到区块（UNLOADED_TO_CHUNK）时保留票，等 C2ME/票把块拉回来。已经超包线的导弹摘票，不再拉回来跳</li>
@@ -68,8 +68,6 @@ public final class WeaponFlightChunkSupport {
     /** per dimKey: [addsThisTick, dropsThisTick] */
     private static final Map<Integer, int[]> TICK_IO = new ConcurrentHashMap<>();
 
-    private static Method rplQueueForceLoad;
-    private static boolean rplResolved;
 
     private WeaponFlightChunkSupport() {}
 
@@ -493,8 +491,6 @@ public final class WeaponFlightChunkSupport {
         boolean touchYard = VS2ReflectionHelper.chunkRegionTouchesShipyard(level, cx, cz, r);
         if (!t.skipShipyardReject && touchYard) return;
 
-        tryRplQueue(level, cx, cz);
-
         double look = (t.skipShipyardReject || r > BOMB_RADIUS) ? 16.0 : 4.0;
         double lx = x + vx * look;
         double lz = z + vz * look;
@@ -506,7 +502,8 @@ public final class WeaponFlightChunkSupport {
                 if ((ncx != cx || ncz != cz)
                         && (t.skipShipyardReject
                         || !VS2ReflectionHelper.chunkRegionTouchesShipyard(level, ncx, ncz, 0))) {
-                    tryRplQueue(level, ncx, ncz);
+                    // look-ahead: the next chunk gets its own async ticket instead of an RPL synchronous load
+                    level.getChunkSource().addRegionTicket(TICKET, new ChunkPos(ncx, ncz), 1, new ChunkPos(ncx, ncz), true);
                 }
             }
         }
@@ -577,28 +574,4 @@ public final class WeaponFlightChunkSupport {
         level.getChunkSource().removeRegionTicket(TICKET, pos, r, pos, true);
     }
 
-    private static boolean tryRplQueue(ServerLevel level, int cx, int cz) {
-        if (VS2ReflectionHelper.isShipyardClaimChunk(level, cx, cz)) return false;
-        resolveRpl();
-        if (rplQueueForceLoad == null) return false;
-        try {
-            rplQueueForceLoad.invoke(null, level, cx, cz);
-            return true;
-        } catch (Throwable t) {
-            return false;
-        }
-    }
-
-    private static void resolveRpl() {
-        if (rplResolved) return;
-        rplResolved = true;
-        try {
-            Class<?> cl = Class.forName("rbasamoyai.ritchiesprojectilelib.RitchiesProjectileLib");
-            rplQueueForceLoad = cl.getMethod("queueForceLoad", ServerLevel.class, int.class, int.class);
-            RadarAddonMod.LOGGER.info("[WeaponFlight] RitchiesProjectileLib.queueForceLoad hooked");
-        } catch (Throwable t) {
-            rplQueueForceLoad = null;
-            RadarAddonMod.LOGGER.info("[WeaponFlight] RPL absent — using TicketType fallback");
-        }
-    }
 }

@@ -31,7 +31,9 @@ public final class CampaignCollision {
         if(!CampaignRuntime.enabled(l))return;
         CampaignSavedData d=CampaignSavedData.get(l);double radius=Math.max(2,power*2);
         for(CampaignUnit u:new java.util.ArrayList<>(d.units.values())){
-            if(!u.alive()||u.live())continue;CampaignNode n=d.nodes.get(u.node);boolean placed=!u.kind.mobile()&&n!=null&&n.placed;
+            if(!u.alive())continue;
+            if(u.live()){untracked(l,d,event,u,at,power,owner);continue;}
+            CampaignNode n=d.nodes.get(u.node);boolean placed=!u.kind.mobile()&&n!=null&&n.placed;
             AABB b=bounds(u);Vec3 closest=new Vec3(Math.max(b.minX,Math.min(at.x,b.maxX)),Math.max(b.minY,Math.min(at.y,b.maxY)),Math.max(b.minZ,Math.min(at.z,b.maxZ)));
             double distance=closest.distanceTo(at);if(distance>radius)continue;
             // A placed component dies when the blast takes its block (CampaignBases.tick), which carries no shooter: record the shooter's
@@ -43,6 +45,23 @@ public final class CampaignCollision {
             commit(l,receipt,u,Math.max(1,power*12*(1-distance/radius)),owner);
         }
     }
+    /**
+     * A live campaign hull TAOV does not count as one of its AI ships gets no mass-fraction channel (AiCombatMass.onBurst skips it), so a
+     * near burst that breaks no blocks did nothing (10-24 log: a ch53-2 in a recycled pool hull took five power-16 hits, "broken=0", no
+     * damage). The campaign charges such a hull the same share a TAOV AI hull would lose, falling off to half at the burst's edge; hulls
+     * TAOV does count keep their native channels only. Logged once per hull.
+     */
+    private static void untracked(ServerLevel l,CampaignSavedData d,UUID event,CampaignUnit u,Vec3 at,double power,UUID owner){
+        if(!u.kind.mobile()||u.shipId<=0||com.yourname.radaraddon.munitions.AiCombatMass.isTaovAi(u.shipId))return;
+        Object ship=com.yourname.radaraddon.vs2.VsPhysics.shipById(l,u.shipId);AABB box=ship==null?null:com.yourname.radaraddon.vs2.VsPhysics.worldBounds(ship);if(box==null)return;
+        double r=Math.max(4,power*.75),dist=new Vec3(Math.max(box.minX,Math.min(at.x,box.maxX)),Math.max(box.minY,Math.min(at.y,box.maxY)),Math.max(box.minZ,Math.min(at.z,box.maxZ))).distanceTo(at);
+        if(dist>r)return;
+        UUID receipt=UUID.nameUUIDFromBytes((event+":campaign:"+u.id).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        if(d.impacts.putIfAbsent(receipt,d.clock)!=null)return;
+        if(UNTRACKED.add(u.shipId))com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("Campaign unit {} ship {} is not a TAOV AI hull: blast damage charged by the campaign",u.blueprint,u.shipId);
+        CampaignCombat.damage(l,u,com.yourname.radaraddon.munitions.AiCombatMass.fractionForPower((float)power)*u.kind.hp*(1-.5*dist/r),owner);d.setDirty();
+    }
+    private static final java.util.Set<Long> UNTRACKED=java.util.concurrent.ConcurrentHashMap.newKeySet();
     public static void commit(ServerLevel l,UUID shot,CampaignUnit u,double damage,UUID owner){
         CampaignSavedData d=CampaignSavedData.get(l);
         if(d.impacts.putIfAbsent(shot,d.clock)!=null)return;

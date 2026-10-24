@@ -35,8 +35,30 @@ public final class CampaignHeliSteer {
     static final long TURN_LIMIT=60,FLY_ON=80;static final double TURN_SPEED=6;
     private static final java.util.Map<Long,Long> TURN_SINCE=new java.util.HashMap<>(),FLY_UNTIL=new java.util.HashMap<>();
     private static final java.util.Set<Long> STALL_LOGGED=new java.util.HashSet<>();
+    /**
+     * Gun run on a person on foot (user 10-24: "我是明确要求武装直升机是会攻击地面玩家的"; TAOV's own AI never fired on one). Fly at them
+     * nose-first RUN_ALT above, fire the guns while they sit inside FIRE_CONE of the gun line within FIRE_RANGE (DsMountedGuns slews the
+     * round onto the lead point), break past them at RUN_BREAK and come round again once RUN_RESET out.
+     */
+    static void strafe(ServerLevel l,Object ship,CampaignUnit u,Vec3 foe,Vec3 foeVel){
+        long sid=VS2ReflectionHelper.getShipId(ship),now=l.getGameTime();
+        double hd=Math.hypot(foe.x-u.pos.x,foe.z-u.pos.z);
+        boolean passing=PASSING.contains(sid);
+        if(!passing&&hd<RUN_BREAK){PASSING.add(sid);passing=true;}else if(passing&&hd>RUN_RESET){PASSING.remove(sid);passing=false;}
+        Vec3 goal=passing?u.pos.add(nose(l,ship,sid).scale(300)):new Vec3(foe.x,foe.y+RUN_ALT,foe.z);
+        fly(l,ship,u,goal,false);
+        if(passing||hd>FIRE_RANGE||now%FIRE_EVERY!=0)return;
+        double d=foe.distanceTo(u.pos);Vec3 aim=foe.add(0,1,0).add(foeVel.scale(d/ROUND_SPEED)); // lead for a round at about ROUND_SPEED blocks/tick
+        com.yourname.radaraddon.deadlystrike.DsMountedGuns.fire(l,ship,sid,aim,FIRE_CONE);
+    }
+    static final double RUN_ALT=35,RUN_BREAK=120,RUN_RESET=450,FIRE_RANGE=500,FIRE_CONE=.94,ROUND_SPEED=6;static final long FIRE_EVERY=2;
+    private static final java.util.Set<Long> PASSING=new java.util.HashSet<>();
+    /** Last tick each hull was flown here: a hull id is reused by later spawns, so an old turn timer must not carry over. */
+    private static final java.util.Map<Long,Long> LAST_FLOWN=new java.util.HashMap<>();
     static void fly(ServerLevel l,Object ship,CampaignUnit u,Vec3 goal,boolean station){
         long sid=VS2ReflectionHelper.getShipId(ship);HeliAirHover.pulse(sid);
+        Long last=LAST_FLOWN.put(sid,l.getGameTime());if(last==null||l.getGameTime()-last>40){TURN_SINCE.remove(sid);FLY_UNTIL.remove(sid);PASSING.remove(sid);}
+        if(LAST_FLOWN.size()>256)LAST_FLOWN.clear();
         com.yourname.radaraddon.ai.AiHeliRotor.keep(l,ship,sid); // FighterAirPilot spins the rotor only when it flies the hull itself
         Vec3 nose=nose(l,ship,sid);
         double gy=goal.y;
