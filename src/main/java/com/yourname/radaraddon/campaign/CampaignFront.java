@@ -211,6 +211,9 @@ public final class CampaignFront {
                 // Never got there (no live slot, a shell held out, stuck on terrain): replace it. Left alone it flew until its fuel ran out
                 // (about an hour), then counted as withdrawn - for the end transport a free "wave held".
                 boolean end=s.transportEnd;vanish(l,d,t);s.transport=null;s.hover=0;dropGone(l,s);d.setDirty();
+                // The wave's last transport: it did not drop, so the wave is held. Sending another kept the clock on 00:00 for good while
+                // nothing reached the site (10-24: "时间到0了也不会自动进入下一个波次").
+                if(end){all(l,"§a[战役] 据点 #"+s.id+" 的敌方运输直升机迟迟未到，物资未能投放。第 "+s.wave+" 波守住！");waveCleared(l,d,s);return false;}
                 all(l,"§4[战役] 据点 #"+s.id+" 的敌方运输直升机迟迟未到，敌方重新派出一架。");
                 if(!spawnTransport(l,d,s,end)){if(end)s.endSent=false;else if(s.openSent)s.midSent=false;} // no source now: the wave's own schedule retries it
                 return true;

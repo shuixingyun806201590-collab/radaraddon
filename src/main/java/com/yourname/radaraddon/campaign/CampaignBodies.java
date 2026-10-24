@@ -100,8 +100,16 @@ public final class CampaignBodies {
         if(u==null||u.kind!=CampaignKind.HELI||u.hostile==null)return null;ServerPlayer p=l.getServer().getPlayerList().getPlayer(u.hostile);
         return p!=null&&p.serverLevel()==l&&CampaignIntel.person(l,CampaignSavedData.get(l),p)?p:null;
     }
-    /** TAOV flies the attack run itself: on a ship focus, or a helicopter on a person. */
-    static boolean attacking(ServerLevel l,CampaignUnit u){return focus(l,u.shipId)>0||personFocus(l,u)!=null;}
+    /**
+     * TAOV flies the attack run itself: on a ship focus, or a helicopter on a person within HELI_ATTACK. A helicopter that saw a person on
+     * foot from 2-3 km (line of sight reaches 5 km) used to be handed to TAOV right there, and TAOV's AI hung about at that range, never
+     * closing in or firing (10-24: "nothing ever reaches the node"); out there the campaign flies it in.
+     */
+    static boolean attacking(ServerLevel l,CampaignUnit u){
+        if(focus(l,u.shipId)>0)return true;ServerPlayer p=personFocus(l,u);
+        return p!=null&&CampaignFront.flat(u.pos,CampaignIntel.playerPos(p))<=HELI_ATTACK;
+    }
+    static final double HELI_ATTACK=600;
     public static boolean holdsPilot(ServerLevel l,Object ship,long id){
         CampaignUnit u=CampaignRuntime.unit(l,id);if(u==null)return false;
         if(CampaignWreck.falling(u))return true; // shot down: CampaignWreck flies the spiral; steering it here too fought it every tick
