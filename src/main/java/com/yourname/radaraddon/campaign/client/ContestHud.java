@@ -316,7 +316,7 @@ public final class ContestHud {
     /** The moving camera (contest-won cut-in): on while that cut draws, its position (m) and yaw / pitch (rad); zoneProj and the launchers' faces go by it. */
     private static boolean camOn;
     private static double camX, camY, camZ, camYaw, camPitch;
-    private static int budgetAir = 1, budgetBmr = 1, wonReward = 15000;
+    private static int budgetAir = 1, budgetBmr = 1, wonReward = 15000, zoneCount = 3, zoneLimit = 480;
     private static double wonAt = -99, shipAt = -99, lostAt = -99, zoneAt = -99, setbackAt = -99, budgetAt = -99, nukeAt = -99, armAt = -99, raidAt = -99, strikeAt = -99, frontAt = -99, openAt = -99, closedAt = -99, levelAt = -99, waveEnd, extendAt = -99, extendBy, lastChange = -99, slotsChange = -99, bannerAt = -99, rollAt = -99;
     private static String rollFrom = "";
     private static final java.util.Random RNG = new java.util.Random();
@@ -369,8 +369,11 @@ public final class ContestHud {
     /** "支线任务完成 · 敌方支援受挫" cut-in (a side mission completed: the enemy's support is set back). */
     public static void setback() { setbackAt = now(); }
 
-    /** "支线任务 · 轰炸敌方集结点" cut-in (a side mission: strike the point where the enemy is massing and resupplying). */
-    public static void warZone() { zoneAt = now(); }
+    /** "支线任务 · 轰炸敌方集结点" cut-in (a side mission: strike the point where the enemy is massing and resupplying - the air-defence zones). */
+    public static void warZone() { warZone(3, 480); }
+
+    /** The rally-point cut-in for the server's side mission: zones strike zones (2-3) to destroy within limitSec. */
+    public static void warZone(int zones, int limitSec) { zoneAt = now(); zoneCount = zones; zoneLimit = limitSec; }
 
     /** "争夺失败 · 敌方加固据点" cut-in (the contest lost: the enemy resupplies the site and raises its air defence). */
     public static void lost() { lostAt = now(); }
@@ -1593,6 +1596,8 @@ public final class ContestHud {
         c.end();
         if (t > .3) text(g, font, decode("T-72B  ×2", t - .3, .3), cx - 188 + shx, y + 12 + shy, 6, W, al, 0, 1.2);
         if (t > .5) text(g, font, decode("ARMOR ACTIVE", t - .5, .3), cx - 188 + shx, y + 20 + shy, 6, HOS, al, 0, 1.2);
+        if (t > .7) text(g, font, decode("AD ZONES  ×" + zoneCount, t - .7, .3), cx + 122 + shx, y + 54 + shy, 6, W, al, 0, 1.2);   // the server's side mission: the zones to strike, the clock on it
+        if (t > .9) { int left = (int) Math.max(0, Math.floor(zoneLimit - (t - .9))); text(g, font, decode(String.format(Locale.ROOT, "TIME LIMIT %d:%02d", left / 60, left % 60), t - .9, .3), cx + 122 + shx, y + 62 + shy, 6, W, al, 0, 1.2); }
         if (t > ZONE_DROPS[0]) text(g, font, decode("C-17  AIRDROP", t - ZONE_DROPS[0], .3), cx + 122 + shx, y + 70 + shy, 6, W2, al, 0, 1.2);
         if (t > ZONE_FLARES[0]) text(g, font, decode("FLARES", t - ZONE_FLARES[0], .3), cx + 122 + shx, y + 78 + shy, 6, HOS, al, 0, 1.2);
         if (t > ZONE_TURN[0]) text(g, font, decode("HIT RALLY POINT", t - ZONE_TURN[0], .3), cx + 122 + shx, y + 86 + shy, 6, AMB, al, 0, 1.2);
