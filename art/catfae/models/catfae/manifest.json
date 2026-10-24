@@ -1,0 +1,41 @@
+{
+  "name": "catfae",
+  "triangles": 4872,
+  "meshes": 23,
+  "groups": 23,
+  "animations": [
+    "salvo",
+    "single_fire",
+    "idle"
+  ],
+  "finite": true,
+  "style": "Original Bread-inspired pixel art",
+  "scope": "stylized standalone CATFAE-inspired launcher; not a restored AAV installation",
+  "rounds": 21,
+  "rows": [
+    4,
+    3,
+    4,
+    3,
+    4,
+    3
+  ],
+  "bounds": {
+    "min": [
+      -1.4375,
+      0.0,
+      -1.9498212025044124
+    ],
+    "max": [
+      1.4375,
+      1.5629924056842348,
+      1.75
+    ]
+  },
+  "texels_per_block": 16,
+  "atlas": [
+    128,
+    128
+  ],
+  "game_integration": "NOT_IMPLEMENTED"
+}

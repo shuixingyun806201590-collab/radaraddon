@@ -1,0 +1,33 @@
+{
+  "scope": "Existing radaraddon preview FX pixels unchanged. Uniform square quads; game presentation only.",
+  "files": [
+    {
+      "file": "explosionsmall_atlas.png",
+      "sha256": "2a0f3905f58f6aff62f4faa6618a5d4dc2ebb91be045be0ae77675cd08e5be72",
+      "local_source": "art\\ur77\\preview\\fx\\explosionsmall_atlas.png",
+      "copy": "unchanged",
+      "lineage": "UR77 art commit 4e3d8db1; see art/ur77/preview/fx/sources.json"
+    },
+    {
+      "file": "jdam_explode_near.ogg",
+      "sha256": "ad351ddc74eb0ca168660643bed669493e69a66bf47776410a1d196041e4d884",
+      "local_source": "art\\ur77\\preview\\fx\\jdam_explode_near.ogg",
+      "copy": "unchanged",
+      "lineage": "UR77 art commit 4e3d8db1; see art/ur77/preview/fx/sources.json"
+    },
+    {
+      "file": "warium_frag.png",
+      "sha256": "575ed1fedd9854ddd916b2ba669ebf92f9b23d1af52d5748cdd03626ee34a246",
+      "local_source": "art\\ur77\\preview\\fx\\warium_frag.png",
+      "copy": "unchanged",
+      "lineage": "UR77 art commit 4e3d8db1; see art/ur77/preview/fx/sources.json"
+    },
+    {
+      "file": "warium_shock_ring_1.png",
+      "sha256": "dd249817d60b9ccb49b3eed69944a64ba73b62a712c11a80bb75c074c313decd",
+      "local_source": "art\\ur77\\preview\\fx\\warium_shock_ring_1.png",
+      "copy": "unchanged",
+      "lineage": "UR77 art commit 4e3d8db1; see art/ur77/preview/fx/sources.json"
+    }
+  ]
+}
