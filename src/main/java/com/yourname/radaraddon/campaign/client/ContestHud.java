@@ -57,13 +57,14 @@ import static com.yourname.radaraddon.campaign.client.ThreatIcons.seg;
  *    Hellfire quad slides in along the same line, lifts onto the pylon and snaps home (white flash, jolt), its seekers
  *    arm one by one. A hard glitch cut, then beat 2 under a bomber's wing: the iron-bomb rack out, a big AGM in, armed.
  * Final-wave cut-in "敌方已获得战术武器支援" (user 10-24: the enemy now has anti-radiation missiles and tactical nuclear
- *    support; then a report stack approved with a red tick between the two): night, three beats. Our SAM radar on a rise,
- *    dish turning, emission rings pulsing ("SAM RDR / EMITTING"); an ARM dives in homing on it along a red track line and
- *    hits - flash, fireball, debris, the rings stop ("EMITTER LOST"). A hard cut to a desk under a lamp: a stack of
- *    reports, the top one's approval box ticked in red by a pen that comes in and lifts away ("RELEASE REQUEST / PENDING →
- *    APPROVED"). A hard cut to the skyline, "TAC-NUC SUPPORT / T-3 T-2 T-1", then a detonation on it: a white-out, a
- *    fireball climbing into a mushroom cloud with a condensation ring and a base surge, the sky lit orange; the dust shock
- *    wall rolls in at the lens and hits with the heaviest shake of the set.
+ *    support; the approval first, then the ARM on the left and the nuke on the right): night. A desk under a lamp: a
+ *    stack of reports, the top one's approval box ticked in red by a pen that comes in and lifts away ("RELEASE REQUEST /
+ *    PENDING → APPROVED"). A hard cut to a split screen. Left: a fighter in pure side view, the camera pushes in on the
+ *    anti-radiation missile on its pylon; radar waves sweep in from an emitter off to the lower right, the seeker picks
+ *    them up and locks ("ARM / EMITTER DETECTED → LOCK"), the missile drops and fires away ("LAUNCH"), the camera eases
+ *    back to the empty pylon. Right: the skyline, "TAC-NUC SUPPORT / T-3 T-2 T-1", a detonation - white-out spilling into
+ *    the left half, a fireball climbing into a mushroom cloud with a condensation ring and base surge, and the dust shock
+ *    wall rolling in at the lens with the heaviest shake of the set.
  * Animation only for now: the contest server logic feeds it through the static calls below; /contesthud demo plays a script.
  * Every look-and-feel constant is in the block right below, for tuning.
  */
@@ -116,18 +117,25 @@ public final class ContestHud {
             "M-28 -2.2 L-22 -2.2 L-27 -7 L-29.5 -7 Z", "M-28 2.2 L-22 2.2 L-27 7 L-29.5 7 Z", "M-28 -1.6 L-30 -1.2 L-30 1.2 L-28 1.6 Z"};
     static final String AGM_L_SEEKER = "M24 -2.2 C28 -2.2 31 -1 32 0 C31 1 28 2.2 24 2.2 Z";
     /**
-     * Final-wave cut-in "敌方已获得战术武器支援": length (s), height, the two hard cuts, the ARM's impact (s), the detonation
-     * (s into beat 3); night sky colours top → horizon; RDR: our radar dish from the band centre and the horizon.
-     * The approval (beat 2): TICK the red tick's tip path from the approval box's centre; the pen comes in, inks, is done,
-     * is gone (s into the beat); PEN its side view, tip at the origin, body to +x (laid down-right at 35°).
+     * Final-wave cut-in "敌方已获得战术武器支援": length (s), height, the cut from the desk to the split screen (s). The split's
+     * beats (s from the cut): the camera in on the ARM, the first radar wave reaching it, lock, launch, the camera back out;
+     * the countdown and the detonation on the right. Night sky colours for the left (whole height) and the right (to the
+     * horizon). The approval (first): TICK the red tick's tip path from the approval box's centre; the pen comes in, inks,
+     * is done, is gone (s); PEN its side view, tip at the origin, body to +x (laid down-right at 35°). ARM_SHAPE the
+     * anti-radiation missile, side view nose +x (~33 units), and its seeker; ARM_ON_JET where it hangs in the fighter's
+     * units {x, y, scale}.
      */
-    static final double NUKE_LEN = 8.1, NUKE_H = 92, NUKE_CUT = 2.9, NUKE_CUT2 = 4.6, NUKE_HIT = 2.1, NUKE_DET = .9;
+    static final double NUKE_LEN = 6.9, NUKE_H = 92, NUKE_CUT = 1.7;
+    static final double ARM_ZOOM_IN = .5, ARM_ZOOMED = 1.4, ARM_DETECT = 1.4, ARM_LOCK = 1.9, ARM_LAUNCH = 2.3, ARM_BACK = 2.6, ARM_OUT = 3.6, NUKE_T3 = 2, NUKE_DET = 2.9;
+    static final int[] ARM_NIGHT = {0x0A0C12, 0x1A2232, 0x2E3444}, NUKE_SKY = {0x07080C, 0x121722, 0x2A2A33, 0x5A3A2C};
     static final double[][] TICK = {{-5, -1}, {-1, 4}, {11, -11}};
     static final double PEN_IN = .15, PEN_INK = .6, PEN_DONE = 1.05, PEN_OUT = 1.45;
     static final String[] PEN = {"M0 0 L6 -1.6 L6 1.6 Z", "M6 -2 L20 -2.4 L20 2.4 L6 2 Z", "M20 -2.6 L70 -2.6 C72 -2.6 73 -1.5 73 0 C73 1.5 72 2.6 70 2.6 L20 2.6 Z"};
     static final String PEN_CLIP = "M52 -2.6 L66 -4.4 L66 -3.4 L54 -2.6 Z";
-    static final int[] NUKE_SKY = {0x07080C, 0x121722, 0x2A2A33, 0x5A3A2C};
-    static final double[] RDR = {-90, -14};
+    static final String[] ARM_SHAPE = {"M-15 -1.2 L13 -1.2 C15.5 -1.2 17 -.6 17.5 0 C17 .6 15.5 1.2 13 1.2 L-15 1.2 Z", "M2 -1.2 L5 -1.2 L1 -4.6 L-.5 -4.6 Z", "M2 1.2 L5 1.2 L1 4.6 L-.5 4.6 Z",
+            "M-15 -1.2 L-12.5 -1.2 L-14.5 -4 L-15.8 -4 Z", "M-15 1.2 L-12.5 1.2 L-14.5 4 L-15.8 4 Z"};
+    static final String ARM_SEEKER = "M13 -1.2 C15.5 -1.2 17 -.6 17.5 0 C17 .6 15.5 1.2 13 1.2 Z";
+    static final double[] ARM_ON_JET = {-3, 6.4, .6};
     private static final int[] HELI_CLOSE = {0, 1, 2, 3, 5};   // SIDE_HELI without its rocket pod: the swapped load goes there
     /** Strike band is taller than the frontline one: room for the altitude gap between the bomber stream and the two-ship. */
     static final double STRIKE_H = 92;
@@ -933,31 +941,29 @@ public final class ContestHud {
     private static int nukeCut(GuiGraphics g, Font font, double now, int w, float minPx) {
         double t = now - nukeAt, D = NUKE_LEN;
         if (t < 0 || t > D) return 0;
-        double cx = w / 2.0, bw = FRONT_W, bh = NUKE_H, y = FRONT_Y, mid = y + bh / 2, hz = y + 76;
+        double cx = w / 2.0, bw = FRONT_W, bh = NUKE_H, y = FRONT_Y, mid = y + bh / 2;
         double open = outCubic(seg(t, 0, .3)), close = ease(seg(t, D - .4, D)), h = bh * open * (1 - close), top = y + (bh - h) / 2;
         if (h < .5) return 0;
         float al = (float) flicker(t, D - .4, D);
-        boolean desk = t >= NUKE_CUT && t < NUKE_CUT2, two = t >= NUKE_CUT2;
-        double pt = t - NUKE_CUT, bt = two ? t - NUKE_CUT2 : t, a = bt - NUKE_DET;   // a: time since the detonation
-        double amp = desk ? .12 : two ? .25 + (a > 0 ? 1.5 * Math.exp(-a / .12) : 0) + 5 * Math.exp(-Math.pow((t - NUKE_CUT2 - NUKE_DET - 1.15) / .25, 2))
-                : .2 + 3 * Math.exp(-Math.pow((t - NUKE_HIT - .04) / .12, 2));
+        boolean desk = t < NUKE_CUT;
+        double st = t - NUKE_CUT, a = st - NUKE_DET;   // a: time since the detonation
+        double amp = desk ? .12 : .2 + 1.6 * Math.exp(-Math.pow((st - ARM_LAUNCH - .12) / .12, 2)) + (a > 0 ? 1.2 * Math.exp(-a / .12) : 0)
+                + 5 * Math.exp(-Math.pow((st - NUKE_DET - 1.15) / .25, 2));
         double shx = amp * (Math.sin(t * 53) + .6 * Math.sin(t * 71 + 1.1)), shy = amp * (Math.sin(t * 61 + .4) + .6 * Math.sin(t * 79 + 2.6));
-        double zoom = desk ? 1 + .06 * ease(seg(pt, 0, NUKE_CUT2 - NUKE_CUT)) : two ? 1.02 + .05 * ease(seg(bt, 0, D - NUKE_CUT2)) : 1.1 - .06 * ease(seg(t, 0, NUKE_CUT));
-        double roll = desk ? 0 : .3 * Math.sin(t * 1.2);
         g.enableScissor((int) Math.floor(cx - bw / 2), (int) Math.floor(top), (int) Math.ceil(cx + bw / 2), (int) Math.ceil(top + h));
         ThreatCanvas c = new ThreatCanvas(g.pose().last().pose(), minPx);
         c.begin();
-        skyBand(c, cx, bw, y, hz - y, NUKE_SKY, al);
-        c.push();
-        c.translate(cx + shx, mid + shy); c.rotate(roll); c.scale(zoom); c.translate(-cx, -mid);
         c.alpha = al;
-        double lx, ly, armX = 0, armY = 0;   // readout anchor; the ARM's own tag (scene space)
-        String r1, r2;
-        double t1, t2;
-        int c2;
-        boolean armTag = false;
+        // readouts {x, y} and their two rows
+        double lx1, ly1, lx2 = 0, ly2 = 0;
+        String a1, a2, b1 = "", b2 = "";
+        double ta1, ta2, tb1 = 0, tb2 = 0;
+        int ca2, cb2 = W;
         if (desk) {
-            // beat 2: the release request on a desk under a lamp; a pen ticks the approval box in red
+            // beat 1: the release request on a desk under a lamp; a pen ticks the approval box in red
+            double pt = t, zoom = 1 + .06 * ease(seg(pt, 0, NUKE_CUT));
+            c.push();
+            c.translate(cx + shx, mid + shy); c.scale(zoom); c.translate(-cx, -mid);
             c.fill(rect(cx - 260, y - 10, 520, bh + 20), 0x17120E, 1f);
             c.fill(ThreatCanvas.circle(cx - 20, y + 64, 210, 60), 0x3A2A1C, .55f);   // the lamp's pool of light
             c.fill(ThreatCanvas.circle(cx - 20, y + 66, 130, 38), 0x5A4028, .35f);
@@ -1005,79 +1011,90 @@ public final class ContestHud {
                 }
                 c.pop();
             }
-            lx = cx + 98; ly = y + 44;
-            r1 = "RELEASE REQUEST"; t1 = pt - .1;
-            if (pt < PEN_DONE) { r2 = "PENDING"; t2 = pt - .25; c2 = AMB; } else { r2 = "APPROVED"; t2 = pt - PEN_DONE; c2 = HOS; }
-        } else if (!two) {
-            // beat 1: our radar on a rise, emitting; an ARM homes on it
-            double rx = cx + RDR[0], ry = hz + RDR[1], hit = t - NUKE_HIT;
-            for (int k = 0; k < 9; k++) c.fill(ThreatCanvas.circle(cx - 180 + k * 47, y + 6 + (k * 13) % 22, .5, .5), 0xC9D2E0, .5f);   // a few stars
-            c.fill(new double[]{cx - 260, hz + 2, cx - 160, hz - 4, cx - 110, hz - 7, cx - 60, hz - 5, cx + 20, hz - 1, cx + 120, hz - 3, cx + 260, hz + 1,
-                    cx + 260, y + bh + 6, cx - 260, y + bh + 6}, 0x0A0B0E, 1f);   // the rise and the plain
-            double[] cabin = {rx - 12, hz - 8, rx + 12, hz - 8, rx + 10, hz - 3, rx - 10, hz - 3};
-            if (hit < 0) {
-                for (int k = 0; k < 4; k++) {   // emission rings
-                    double r = (t * 42 + k * 26) % 104;
-                    c.stroke(ThreatCanvas.circle(rx, ry, r, r), true, .6, AMB, (float) (.45 * (1 - r / 104)));
-                }
-                c.fill(new double[]{rx - .9, ry, rx + .9, ry, rx + 1.2, hz - 8, rx - 1.2, hz - 8}, 0x0D0F12, 1f);   // mast
-                double sw = Math.cos(t * 3.2);   // the dish turning
-                c.fill(ThreatCanvas.circle(rx, ry, 1 + 9 * Math.abs(sw), 7), sw > 0 ? 0x2A2F38 : 0x14171C, 1f);
-                c.line(rx, ry, rx + 7 * sw, ry - 1, .5, 0x3A404A, 1f);
-                c.fill(cabin, 0x0D0F12, 1f);
-            } else {
-                c.fill(new double[]{rx - .9, hz - 8, rx + .9, hz - 8, rx + 2, ry + 9, rx - .5, ry + 7}, 0x0D0F12, 1f);   // the mast's stump
-                c.fill(cabin, 0x0D0F12, 1f);
-                for (int j = 4; j >= 0; j--) {   // smoke
-                    double k = Math.min(1, hit / 1.4), r = 6 * (.5 + .22 * j) * (.35 + .65 * k);
-                    c.fill(ThreatCanvas.circle(rx + j * 1.5 * hit, ry - 4 - 6 * (.5 + .95 * j) * k, r, r), 0x2A2022, (float) (.55 * (1 - j * .12)));
-                }
-                if (hit < .8) fireball(c, rx, ry + 4, 14, hit, 3.7);
-                if (hit < 1) for (int j = 0; j < 9; j++) {   // debris
-                    double ang = j * .7 + .3, v = 40 + 25 * Math.abs(Math.sin(j * 3.1)), ddx = Math.cos(ang + 3.3) * v * hit, ddy = -Math.abs(Math.sin(ang)) * v * hit + 60 * hit * hit;
-                    c.line(rx + ddx, ry + ddy, rx + ddx * .9, ry + ddy * .9 - 1.5, .7, 0xFFB15C, (float) (1 - hit));
-                }
-                if (hit < .15) {
-                    c.fill(ThreatCanvas.circle(rx, ry, 26, 26), 0xFFD9A0, (float) (.35 * (1 - hit / .15)));
-                    c.fill(ThreatCanvas.circle(rx, ry, 12, 12), 0xFFF4D6, (float) (1 - hit / .15));
-                }
-            }
-            if (t > .6 && hit < 0) {   // the ARM: from low on the right, diving onto the dish, motor burning, a thin trail behind it
-                double u = Math.pow(seg(t, .6, NUKE_HIT), 1.6);
-                double[] m = armCurve(cx, y, rx, ry, u), pv = armCurve(cx, y, rx, ry, Math.max(0, u - .02));
-                for (int q = 0; q < 14; q++) {
-                    double u0 = u - (q + 1) * .03;
-                    if (u0 < 0) break;
-                    double[] p0 = armCurve(cx, y, rx, ry, u0), p1 = armCurve(cx, y, rx, ry, Math.max(0, u - q * .03 - .01));
-                    c.line(p0[0], p0[1], p1[0], p1[1], .5 + q * .08, 0xC9C6BD, (float) (.4 * (1 - q / 14.0)));
-                }
-                c.line(m[0], m[1], rx, ry, .5, HOS, (float) (.35 + .25 * Math.sin(t * 30)));   // homing on the emitter
-                c.push(); c.translate(m[0], m[1]); c.rotate(Math.toDegrees(Math.atan2(m[1] - pv[1], m[0] - pv[0]))); c.scale(.7);
-                double fl = 8 + 4 * Math.abs(Math.sin(t * 43));
-                c.fill(new double[]{-15, -1, -15 - fl, 0, -15, 1}, 0xFFB15C, 1f);
-                for (String d : AGM_S) for (double[] part : ThreatPath.of(d).parts) c.fill(part, 0xD6D9DE, 1f);
-                c.pop();
-                double br = 4 + 5 * (1 - outCubic(seg(t, .6, .8)));
-                brackets(c, m[0], m[1], br, br, HOS, .9f);
-                armTag = true; armX = m[0] + 7; armY = m[1] - 9;
-            }
-            lx = rx + 22; ly = ry - 4;
-            c.line(rx + 10, ry, lx - 2, ly + 4, .5, W2, (float) (.6 * Math.min(1, Math.max(0, (t - .3) * 4))));
-            r1 = "SAM RDR"; t1 = t - .3;
-            if (hit < 0) { r2 = "EMITTING"; t2 = t - .45; c2 = AMB; } else { r2 = "EMITTER LOST"; t2 = hit; c2 = HOS; }
+            c.pop();
+            lx1 = cx + 98; ly1 = y + 44;
+            a1 = "RELEASE REQUEST"; ta1 = pt - .1;
+            if (pt < PEN_DONE) { a2 = "PENDING"; ta2 = pt - .25; ca2 = AMB; } else { a2 = "APPROVED"; ta2 = pt - PEN_DONE; ca2 = HOS; }
         } else {
-            // beat 2: the skyline, then a tactical nuclear detonation on it
-            double dx = cx + 150, h2 = hz - 4;
-            if (a > 0) c.fill(ThreatCanvas.circle(dx, h2 - 20, 150, 150), 0xFF7A2A, (float) (.28 * Math.exp(-a * .45)));   // the sky lit by the fireball
-            c.fill(rect(cx - bw / 2 - 20, h2, bw + 40, bh), 0x0A0B0E, 1f);   // skyline: a town, black against the glow
-            for (int k = -22; k <= 22; k++) {
+            double lcx = cx - 98, rcx = cx + 98, pw2 = 193;   // the two halves, 4 px apart
+            // ---- left: the fighter, the ARM, the radar waves, the launch ----
+            c.push();
+            c.clipRect(cx - bw / 2, top, cx - bw / 2 + pw2, top + h);
+            vgrad(c, cx - bw / 2, y, pw2, bh, ARM_NIGHT);
+            for (int k = 0; k < 6; k++) puff(c, ((lcx + 120 + k * 70 - 160 * st) % 420 + 420) % 420 + lcx - 210, y + 84 + 4 * Math.sin(k * 1.7), 10 + 3 * (k % 2), 0x3A4050, .5f, k + 40);   // cloud tops streaming past below
+            double js = 1.5, jx = lcx - 5 + shx, jy = y + 50 + 1.2 * Math.sin(st * 2.2) + shy, ax0 = ARM_ON_JET[0], ay0 = ARM_ON_JET[1], as = ARM_ON_JET[2];
+            double zin = ease(seg(st, ARM_ZOOM_IN, ARM_ZOOMED)), zout = ease(seg(st, ARM_BACK, ARM_OUT));
+            double z = 1 + 2 * zin - 1.7 * zout, foc = zin * (1 - zout);   // camera: push in on the pylon, then ease back out to the fighter
+            double fx = jx + js * (ax0 + 4) * foc, fy = jy + js * ay0 * foc, aimX = lcx, aimY = y + 50 + 16 * foc;   // the missile sits low in frame, the airframe above it
+            double[] m = armPos(st);
+            c.push();
+            c.translate(aimX, aimY); c.scale(z); c.translate(-fx, -fy);
+            c.push(); c.translate(jx, jy); c.scale(js);
+            for (int lit = 0; lit < 2; lit++) {   // moonlit rim, then the airframe
+                c.push(); c.translate(0, lit == 0 ? -.6 : 0);
+                for (String d : SIDE_JET) for (double[] part : ThreatPath.of(d).parts) c.fill(part, lit == 0 ? 0xB8CBE0 : 0x0B0F15, lit == 0 ? .7f : 1f);
+                c.pop();
+            }
+            for (double[] part : ThreatPath.of(SIDE_CANOPY).parts) c.fill(part, 0x2B3A4C, 1f);
+            c.fill(new double[]{-6, 3.4, 0, 3.6, -.5, 5.1, -5.5, 5.1}, 0x11151B, 1f);   // the pylon
+            double fl = 7 + 3 * Math.abs(Math.sin(t * 41));
+            c.fill(new double[]{-31, -1, -31 - fl, 0, -31, 1.2}, 0xFFB15C, .8f);   // afterburner
+            if (st > ARM_LAUNCH + .1) for (double te = ARM_LAUNCH + .1; te < st; te += .02) {   // the missile's smoke, left behind in the air streaming past
+                double[] pp = armPos(te);
+                double age = st - te, r = .5 + 2.4 * Math.pow(age, .7);
+                c.fill(ThreatCanvas.circle(pp[0] - 15 * as - 60 * age, pp[1] + .6 * Math.sin(te * 40) - 2 * age, r, r), 0x9A9AA0, (float) (.25 * Math.max(0, 1 - age / 1.2)));
+            }
+            c.push(); c.translate(m[0], m[1]); c.scale(as);
+            if (m[2] > 0) {
+                double f2 = 9 + 4 * Math.abs(Math.sin(t * 47));
+                c.fill(new double[]{-15, -1, -15 - f2, 0, -15, 1}, 0xFFB15C, 1f);
+                c.fill(new double[]{-15, -.5, -15 - f2 * .5, 0, -15, .5}, 0xFFF1C4, 1f);
+            }
+            for (int lit = 0; lit < 2; lit++) {   // a pale missile on the dark airframe
+                c.push(); c.translate(0, lit == 0 ? -.35 : 0);
+                for (String d : ARM_SHAPE) for (double[] part : ThreatPath.of(d).parts) c.fill(part, lit == 0 ? 0x9FB4CC : 0xC9CCD2, lit == 0 ? .4f : 1f);
+                c.pop();
+            }
+            boolean det = st > ARM_DETECT, lock = st > ARM_LOCK;
+            for (double[] part : ThreatPath.of(ARM_SEEKER).parts) c.fill(part, lock ? HOS : det ? AMB : 0x3A3E46, det && !lock ? (float) (.6 + .4 * Math.sin(t * 18)) : 1f);
+            c.pop();
+            c.pop(); c.pop();
+            if (st > .6 && st < ARM_LAUNCH + .6) {   // radar waves from an emitter off to the lower right, sweeping over the missile
+                double ex = cx - 2 + 200, ey = y + 150;
+                for (int k = 0; k < 6; k++) {
+                    double r = (st - .66 - k * .2) * 300;
+                    if (r > 0) c.stroke(ThreatCanvas.circle(ex, ey, r, r), true, .8, AMB, (float) (.7 * Math.max(0, 1 - Math.max(0, r - 250) / 80)));
+                }
+            }
+            double sx = aimX + (jx + js * (m[0] + 16 * as) - fx) * z, sy = aimY + (jy + js * m[1] - fy) * z;   // the seeker on screen
+            if (st > ARM_DETECT && st < ARM_LAUNCH + .25) {
+                double r = st > ARM_LOCK ? 5 + 6 * (1 - outCubic(Math.min(1, (st - ARM_LOCK) / .2))) : 12;
+                brackets(c, sx, sy, r, r, st > ARM_LOCK ? HOS : AMB, .9f);
+            }
+            if (st > ARM_LAUNCH + .1 && st < ARM_LAUNCH + .2) c.fill(rect(cx - bw / 2, y, pw2, bh), 0xFFF1C4, .25f);
+            c.pop();
+            lx1 = cx - 188; ly1 = y + 36;
+            a1 = "ARM"; ta1 = st - .1;
+            if (st < ARM_DETECT) { a2 = "SEEKER STANDBY"; ta2 = st - .2; ca2 = W2; }
+            else if (st < ARM_LOCK) { a2 = "EMITTER DETECTED"; ta2 = st - ARM_DETECT; ca2 = AMB; }
+            else if (st < ARM_LAUNCH) { a2 = "LOCK"; ta2 = st - ARM_LOCK; ca2 = HOS; }
+            else { a2 = "LAUNCH"; ta2 = st - ARM_LAUNCH; ca2 = HOS; }
+            // ---- right: the skyline, the countdown, the detonation ----
+            c.push();
+            c.clipRect(cx + 2, top, cx + 2 + pw2, top + h);
+            c.push(); c.translate(shx, shy);
+            double dx = rcx + 35, h2 = y + 72;
+            vgrad(c, cx + 2, y - 10, pw2, h2 - y + 10, NUKE_SKY);
+            if (a > 0) c.fill(ThreatCanvas.circle(dx, h2 - 20, 120, 120), 0xFF7A2A, (float) (.3 * Math.exp(-a * .45)));   // the sky lit by the fireball
+            c.fill(rect(cx + 2, h2, pw2, bh), 0x0A0B0E, 1f);
+            for (int k = -11; k <= 11; k++) {   // a town, black against the glow
                 double bwid = 6 + 3 * Math.abs(Math.sin(k * 2.1)), hh = 1.5 + 6 * Math.abs(Math.sin(k * 1.3 + .5));
-                c.fill(rect(cx + k * 9.5, h2 - hh, bwid, hh + .5), 0x0A0B0E, 1f);
+                c.fill(rect(rcx + k * 9.5, h2 - hh, bwid, hh + .5), 0x0A0B0E, 1f);
             }
             if (a > 0) {
-                double fA = Math.max(0, 1 - a / 2.6), surge = 10 + 80 * outCubic(Math.min(1, a / 2));
+                double fA = Math.max(0, 1 - a / 2.6), surge = 10 + 70 * outCubic(Math.min(1, a / 2));
                 c.fill(ThreatCanvas.circle(dx, h2, surge, 3 + 3 * a), 0x7A5038, (float) (.65 * fA + .2));   // base surge
-                double capR = 7 + 17 * outCubic(Math.min(1, a / 1.5)) + 2 * a, capY = h2 - 8 - 30 * outCubic(Math.min(1, a / 2.2)) - 2 * a, cool = Math.min(1, a / 2.5);
+                double capR = 7 + 15 * outCubic(Math.min(1, a / 1.5)) + 2 * a, capY = h2 - 8 - 28 * outCubic(Math.min(1, a / 2.2)) - 2 * a, cool = Math.min(1, a / 2.5);
                 if (a > .35) {   // the stem
                     double sw = 3 + 3 * Math.min(1, a / 1.5);
                     c.fill(new double[]{dx - sw * 2.2, h2, dx - sw, h2 - 8, dx - sw * .8, capY + capR * .2, dx + sw * .8, capY + capR * .2, dx + sw, h2 - 8, dx + sw * 2.2, h2},
@@ -1095,45 +1112,61 @@ public final class ContestHud {
                     double rr = capR * (1.2 + 1.4 * (a - .25));
                     c.stroke(ThreatCanvas.circle(dx, capY + capR * .1, rr, rr * .22), true, 1.2, W, (float) (.45 * (1 - (a - .25) / 1.05)));
                 }
-                c.fill(rect(cx - bw / 2 - 20, h2, bw + 40, bh), 0xFF7A2A, (float) (.25 * Math.exp(-a * 1.5)));   // the ground lit
+                c.fill(rect(cx + 2, h2, pw2, bh), 0xFF7A2A, (float) (.25 * Math.exp(-a * 1.5)));   // the ground lit
                 double fw = Math.min(1, a / 1.15), yf = h2 + (y + bh + 8 - h2) * fw * fw;   // the dust shock wall rolling in at the lens
                 if (a < 1.6) {
-                    double[] wall = new double[2 * 31];
-                    wall[0] = cx - 260; wall[1] = yf + 2;
-                    for (int k = -13; k <= 13; k++) {
-                        wall[2 * (k + 14)] = cx + k * 20;
-                        wall[2 * (k + 14) + 1] = yf - (5 + 34 * fw) * (.7 + .3 * Math.abs(Math.sin(k * 1.9 + a * 3)));
+                    double[] wl = new double[2 * 19];
+                    wl[0] = cx - 2; wl[1] = yf + 2;
+                    for (int k = -6; k <= 6; k++) {
+                        wl[2 * (k + 7)] = rcx + k * 18;
+                        wl[2 * (k + 7) + 1] = yf - (5 + 30 * fw) * (.7 + .3 * Math.abs(Math.sin(k * 1.9 + a * 3)));
                     }
-                    wall[56] = cx + 260; wall[57] = yf + 2;
-                    wall[58] = cx + 260; wall[59] = y + bh + 10;
-                    double[] wl = new double[2 * 32];
-                    System.arraycopy(wall, 0, wl, 0, 60);
-                    wl[60] = cx - 260; wl[61] = y + bh + 10;
-                    wl[62] = cx - 260; wl[63] = yf + 2;
-                    c.fill(wl, 0x6A4A35, (float) (.6 * Math.min(1, (1.6 - a) * 2)));
+                    wl[28] = cx + 200; wl[29] = yf + 2;
+                    wl[30] = cx + 200; wl[31] = y + bh + 10;
+                    wl[32] = cx - 2; wl[33] = y + bh + 10;
+                    c.fill(java.util.Arrays.copyOf(wl, 34), 0x6A4A35, (float) (.6 * Math.min(1, (1.6 - a) * 2)));
                 }
             }
-            lx = cx - 182; ly = y + 40;
-            r1 = "TAC-NUC SUPPORT"; t1 = bt - .1;
-            if (a >= 0) { r2 = "DETONATION"; t2 = a; c2 = HOS; }
-            else if (bt > .2) { r2 = "T-" + (3 - Math.min(2, (int) Math.floor((bt - .2) / .233))); t2 = bt - .2; c2 = AMB; }
-            else { r2 = ""; t2 = 0; c2 = W; }
+            c.pop();
+            if (a > 0) {   // the white-out, and the dust filling the lens when the wall arrives
+                c.fill(rect(cx + 2, y, pw2, bh), 0xFFF6E0, (float) (a < .08 ? 1 : .9 * Math.exp(-(a - .08) * 4)));
+                if (a > 1.1) c.fill(rect(cx + 2, y, pw2, bh), 0x6A4A35, (float) (.5 * Math.exp(-(a - 1.1) * 2.2)));
+            }
+            c.pop();
+            if (a > 0) c.fill(rect(cx - bw / 2, y, pw2, bh), 0xFFF6E0, (float) (.4 * (a < .08 ? 1 : Math.exp(-(a - .08) * 4))));   // the flash spills into the left half
+            c.fill(rect(cx - 2, y, 4, bh), 0x05060A, 1f);   // the split
+            lx2 = cx + 10; ly2 = y + 36;
+            b1 = "TAC-NUC SUPPORT"; tb1 = st - .2;
+            if (a > 0) { b2 = "DETONATION"; tb2 = a; cb2 = HOS; }
+            else if (st > NUKE_T3) { b2 = "T-" + (3 - Math.min(2, (int) Math.floor((st - NUKE_T3) / .3))); tb2 = st - NUKE_T3; cb2 = AMB; }
+            else { b2 = "STANDBY"; tb2 = st - .35; cb2 = W2; }
         }
-        c.pop();
-        if (two && a > 0) {   // the white-out, and the dust filling the lens when the wall arrives
-            c.fill(rect(cx - bw / 2, y, bw, bh), 0xFFF6E0, (float) (al * (a < .08 ? 1 : .9 * Math.exp(-(a - .08) * 4))));
-            if (a > 1.1) c.fill(rect(cx - bw / 2, y, bw, bh), 0x6A4A35, (float) (al * .5 * Math.exp(-(a - 1.1) * 2.2)));
-        }
-        for (double ct : new double[]{NUKE_CUT, NUKE_CUT2}) if (t > ct - .06 && t < ct + .1) {   // the hard cuts: a white frame and torn scanline slices
-            c.fill(rect(cx - bw / 2, y, bw, bh), W, .35f * al);
-            for (int k = 0; k < 6; k++) c.fill(rect(cx - bw / 2 + 40 * Math.sin(k * 7.1 + t * 90), y + bh * ((k * .37 + t * 5) % 1), bw, 2 + k % 3), k % 2 == 1 ? 0x0D0F12 : W, .5f * al);
+        if (t > NUKE_CUT - .06 && t < NUKE_CUT + .1) {   // the hard cut: a white frame and torn scanline slices
+            c.fill(rect(cx - bw / 2, y, bw, bh), W, .35f);
+            for (int k = 0; k < 6; k++) c.fill(rect(cx - bw / 2 + 40 * Math.sin(k * 7.1 + t * 90), y + bh * ((k * .37 + t * 5) % 1), bw, 2 + k % 3), k % 2 == 1 ? 0x0D0F12 : W, .5f);
         }
         c.end();
-        if (armTag) text(g, font, decode("ARM", t - .7, .3), armX + shx, armY + shy, 6, HOS, al, 0, 1.2);
-        if (!r1.isEmpty() && t1 > 0) text(g, font, decode(r1, t1, .3), lx + shx, ly + shy, 6, W, al, 0, 1.2);   // readout rides with the shake
-        if (!r2.isEmpty() && t2 > 0) text(g, font, decode(r2, t2, .3), lx + shx, ly + shy + 8, 6, c2, al, 0, 1.2);
+        // readouts ride with the shake
+        if (ta1 > 0) text(g, font, decode(a1, ta1, .3), lx1 + shx, ly1 + shy, 6, W, al, 0, 1.2);
+        if (ta2 > 0) text(g, font, decode(a2, ta2, .3), lx1 + shx, ly1 + shy + 8, 6, ca2, al, 0, 1.2);
+        if (tb1 > 0) text(g, font, decode(b1, tb1, .3), lx2 + shx, ly2 + shy, 6, W, al, 0, 1.2);
+        if (tb2 > 0) text(g, font, decode(b2, tb2, .3), lx2 + shx, ly2 + shy + 8, 6, cb2, al, 0, 1.2);
         cutTitle(g, font, c, t, cx, bw, y, bh, top, h, al, open * (1 - close), "TACTICAL WEAPONS SUPPORT AUTHORIZED", "敌方已获得战术武器支援");
         return (int) Math.ceil(y + bh);
+    }
+
+    /** Where the ARM is, in the fighter's units, st seconds after the cut: hanging, dropping clear, then firing away forward. {x, y, motor lit}. */
+    private static double[] armPos(double st) {
+        double x0 = ARM_ON_JET[0], y0 = ARM_ON_JET[1];
+        if (st < ARM_LAUNCH) return new double[]{x0, y0, 0};
+        double d = st - ARM_LAUNCH, drop = 90 * Math.pow(Math.min(d, .15), 2) + (d > .15 ? 3 * (d - .15) : 0), go = d < .1 ? 0 : .5 * 650 * Math.pow(d - .1, 2);
+        return new double[]{x0 + go, y0 + drop, d > .1 ? 1 : 0};
+    }
+
+    /** A vertical gradient through the palette over a rectangle (no end fades: a half of a split screen). */
+    private static void vgrad(ThreatCanvas c, double x, double y, double w, double h, int[] pal) {
+        int rows = 12;
+        for (int r = 0; r < rows; r++) c.fill(rect(x, y + h * r / rows, w, h / rows + .3), sky(pal, (r + .5) / rows), .97f);
     }
 
     /** The drawn part of the red tick at progress p (0..1): a polyline {x0, y0, x1, y1, ...} from the box's centre. */
@@ -1152,12 +1185,6 @@ public final class ContestHud {
             break;
         }
         return java.util.Arrays.copyOf(out, n);
-    }
-
-    /** The ARM's dive: a quadratic curve from low on the right of the band down onto the radar dish. */
-    private static double[] armCurve(double cx, double y, double rx, double ry, double u) {
-        double v = 1 - u;
-        return new double[]{v * v * (cx + 215) + 2 * v * u * (cx + 40) + u * u * rx, v * v * (y + 30) + 2 * v * u * (y + 22) + u * u * ry};
     }
 
     /** A blast: a cluster of lobes and a hot core, cooling to dark orange (a: age 0..0.8). */
