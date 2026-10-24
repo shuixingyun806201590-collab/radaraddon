@@ -18,6 +18,8 @@ public final class CampaignSiege {
     static final int[] FROM_WAVE={1,2,1,3,2,3,4,5};
     static boolean bomber(int type){return type>=4;}
     static final String TRANSPORT="default:ch53";
+    /** The transport's campaign hit points as a multiple of a helicopter's. */
+    static final int TRANSPORT_HP=2;
     static final int AIR_SLOTS=2,BOMBER_SLOTS=1,CD_STEP=15;
     /** 券池：每守住一波 5000，第 5 波 15000（按本波在节点内的时长分）。 */
     static final int WAVE_POOL=5000,FINAL_POOL=15000;

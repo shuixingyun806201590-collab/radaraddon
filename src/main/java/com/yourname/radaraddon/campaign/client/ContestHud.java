@@ -319,6 +319,9 @@ public final class ContestHud {
     private static int budgetAir = 1, budgetBmr = 1, wonReward = 15000, zoneCount = 3, zoneLimit = 480;
     private static double wonAt = -99, shipAt = -99, lostAt = -99, zoneAt = -99, setbackAt = -99, budgetAt = -99, nukeAt = -99, armAt = -99, raidAt = -99, strikeAt = -99, frontAt = -99, openAt = -99, closedAt = -99, levelAt = -99, waveEnd, extendAt = -99, extendBy, lastChange = -99, slotsChange = -99, bannerAt = -99, rollAt = -99;
     private static String rollFrom = "";
+    /** The wave's end transport is out: the clock shows --:-- instead of sitting on 00:00 until it is shot down or drops. */
+    private static boolean endOut;
+    public static void endTransport(boolean out) { endOut = out; }
     /** When the cut-in band is free again: cut-ins queue behind the banner, the level-up callout and each other instead of drawing over them. */
     private static double busyUntil = -99;
     private static final java.util.Random RNG = new java.util.Random();
@@ -490,6 +493,7 @@ public final class ContestHud {
         closedAt = bannerAt = frontAt = strikeAt = raidAt = armAt = nukeAt = budgetAt = setbackAt = zoneAt = lostAt = shipAt = wonAt = busyUntil = -99;
         AIR.clear(); BOMB.clear(); INCOMING.clear(); CHIME.clear();
         ContestVoice.clear();
+        endOut = false;
     }
 
     /** Client tick: the transport chime and the klaxon play even with the HUD hidden. */
@@ -610,9 +614,9 @@ public final class ContestHud {
         }
         c.end();
         // the clock: changed digits roll; amber after an extension, red with a blinking colon near the end
-        String str = clock(remain);
-        if (late && ((int) Math.floor(now * 2)) % 2 == 1) str = str.replace(':', ' ');
-        int col = et < 1.2 ? AMB : late ? HOS : levelCol(level);
+        String str = endOut ? "--:--" : clock(remain);
+        if (!endOut && late && ((int) Math.floor(now * 2)) % 2 == 1) str = str.replace(':', ' ');
+        int col = endOut ? HOS : et < 1.2 ? AMB : late ? HOS : levelCol(level);
         double size = 16, tw = width(font, "00:00", size, 0), x = cx - tw / 2, rp = seg(now - rollAt, 0, .32);   // 16 px = the font at 2x: whole screen pixels
         g.enableScissor((int) Math.floor(x - 4), (int) Math.floor(y - 1), (int) Math.ceil(x + tw + 4), (int) Math.ceil(y + 17));
         for (int i = 0; i < str.length(); i++) {

@@ -46,13 +46,15 @@ public final class CampaignFront {
     static final double STATION_IN=80,DROP_R=25,DROP_AGL=35;
     /** When each site's transport first came over the centre: after STATION_WAIT the drop counts even if it has not settled to the height (TAOV may not sink it at zero speed; a transport that never drops stalls the wave). Not saved. */
     private static final Map<Integer,Long> STATION_AT=new HashMap<>();
-    static final long STATION_WAIT=20*20;
+    static final long STATION_WAIT=20*20,STATION_GIVE_UP=45*20;
     /** The height the transport settles to over the site's centre to lower the pallet: DROP_AGL over the ground there (user 10-24: "悬停在投放目标中心上，然后降落一点，然后投放"). */
     static double dropHeight(ServerLevel l,Vec3 c){BlockPos col=BlockPos.containing(c.x,0,c.z);return (l.hasChunkAt(col)?l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,col.getX(),col.getZ()):c.y)+DROP_AGL;}
     private static boolean onStation(ServerLevel l,CampaignSavedData d,CampaignSite s,CampaignUnit t){
-        if(!t.live()||flat(t.pos,s.pos)>DROP_R){STATION_AT.remove(s.id);return false;} // off the centre: the wait starts again
-        long at=STATION_AT.computeIfAbsent(s.id,k->d.clock);
-        return t.pos.y<=dropHeight(l,s.pos)+8||d.clock-at>=STATION_WAIT;
+        if(!t.live()||flat(t.pos,s.pos)>CampaignSiege.HOVER_RANGE){STATION_AT.remove(s.id);return false;} // away from the site: the wait starts again
+        long waited=d.clock-STATION_AT.computeIfAbsent(s.id,k->d.clock);
+        // Over the centre at the drop height (or 20 s there); or 45 s anywhere over the site - holding at zero speed it may drift off the
+        // centre or not sink, and then it hovered over the site and never dropped (10-24).
+        return flat(t.pos,s.pos)<=DROP_R&&(t.pos.y<=dropHeight(l,s.pos)+8||waited>=STATION_WAIT)||waited>=STATION_GIVE_UP;
     }
 
     public static CampaignSite siteOfNode(CampaignSavedData d,int node){for(CampaignSite s:d.sites)if(s.node==node&&s.active())return s;return null;}
@@ -230,6 +232,7 @@ public final class CampaignFront {
     private static boolean spawnTransport(ServerLevel l,CampaignSavedData d,CampaignSite s,boolean end){
         CampaignNode from=source(d,s);if(from==null)return false;
         CampaignUnit u=CampaignRuntime.newUnit(d,from,CampaignKind.HELI,from.pos.add(0,CampaignRuntime.HELI_ALT,0));u.blueprint=CampaignSiege.TRANSPORT;
+        u.hp=CampaignKind.HELI.hp*CampaignSiege.TRANSPORT_HP; // a CH-53, not a gunship: one missile leaves it about half, like TAOV's own bar (10-24: shot down "at half health")
         aim(d,u,s,null,"SUPPLY");s.transport=u.id;s.transportEnd=end;s.hover=0;
         // 最后一波的运输机带两架 FOX3 护航（不占栏位）。
         if(s.wave>=CampaignSiege.WAVES){UUID foe=anyHolder(l,d,s);for(int i=0;i<2&&foe!=null;i++){CampaignUnit e=CampaignRuntime.newUnit(d,from,CampaignKind.FIGHTER,from.pos.add((i*2-1)*60,226,0));e.blueprint=CampaignSiege.BLUEPRINT[1];aim(d,e,s,foe,"REINFORCE");}}

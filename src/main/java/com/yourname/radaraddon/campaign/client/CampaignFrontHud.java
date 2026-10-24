@@ -68,6 +68,7 @@ public final class CampaignFrontHud {
         CompoundTag s=pick(next.getList("sites",10),p.getX(),p.getZ());
         if(s==null||s.getInt("phase")!=0){ContestHud.close();return;}
         long left=s.getLong("waveLeft");
+        ContestHud.endTransport(left<0); // the end transport is out: --:-- (its own bar below says so)
         if(!ContestHud.active())ContestHud.resume(s.getInt("id"),Math.max(1,s.getInt("wave")),sec(left));
         else if(left>=0)ContestHud.syncClock(sec(left));
     }
