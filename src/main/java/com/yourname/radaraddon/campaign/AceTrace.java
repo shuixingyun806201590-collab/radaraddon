@@ -13,42 +13,44 @@ import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
 /**
- * Flight trace of every ace hull (user 10-25: "要发你什么log…能看到他做了什么机动 在哪个位置什么速度矢量"): game directory
- * logs/radaraddon/ace_&lt;time&gt;.log, opened on the first ace of a session. A "fly" row every SAMPLE ticks per hull (who flies it,
- * position, velocity, nose, height above ground, the foe's range / bearing off the nose / closing speed, afterburner) and a row at
- * each figure's start and end. Top-level class.
+ * Flight trace of every ace hull (user 10-25: "要发你什么log…能看到他做了什么机动 在哪个位置什么速度矢量"; replayed in 3D by
+ * tools/ai/ace_viewer.html): game directory logs/radaraddon/ace_&lt;time&gt;.ndjson, opened on the first ace of a session, one JSON
+ * object per line.
+ * <pre>
+ * {"k":"fly","t":tick,"ship":id,"s":"taov"|figure,"ft":0..1,"p":[x,y,z],"v":[m/s],"n":[nose],"w":[right wing],"agl":m,
+ *  "f":[foe x,y,z],"fv":[foe m/s],"fk":"player"|"vs","boost":bool}      every SAMPLE ticks between figures, FIGURE_SAMPLE in one
+ * {"k":"ev","t":tick,"ship":id,"msg":"start cobra …"}                      figure start / end / pull-out
+ * </pre>
+ * Top-level class.
  */
 final class AceTrace {
 	private AceTrace() {}
 
-	static final int SAMPLE = 10, FLUSH = 20;
+	static final int SAMPLE = 5, FIGURE_SAMPLE = 2, FLUSH = 40;
 	private static final DateTimeFormatter FILE_TS = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss");
 
 	private static BufferedWriter writer;
 	private static boolean failed;
 	private static int unflushed;
 
-	/** state: taov (TAOV's AI flies) or the figure's name; foe null when none in range. */
-	static void fly(ServerLevel l, long sid, String state, Vec3 pos, Vec3 vel, Vec3 nose, double agl, Vec3 fp, Vec3 fv, boolean boost) {
-		StringBuilder b = new StringBuilder(220);
-		b.append(l.getGameTime()).append(" | ship ").append(sid).append(" | fly ").append(state)
-				.append(" | pos ").append(v(pos)).append(" | vel ").append(v(vel)).append(" ").append(f(vel.length())).append("m/s")
-				.append(" | nose ").append(v2(nose)).append(" | agl ").append(f(agl));
-		if (fp == null) b.append(" | foe none");
-		else {
-			Vec3 rel = fp.subtract(pos);
-			double d = Math.max(1e-6, rel.length());
-			Vec3 dir = rel.scale(1 / d);
-			double closing = fv == null ? 0 : -fv.subtract(vel).dot(dir);
-			b.append(" | foe ").append(v(fp)).append(" dist ").append(f(d)).append(" ahead ").append(f2(nose.dot(dir)))
-					.append(" closing ").append(f(closing));
+	/** state: taov (TAOV's AI flies) or the figure's name with ft its progress (-1 between figures); foe null when none in range. */
+	static void fly(ServerLevel l, long sid, String state, double ft, Vec3 pos, Vec3 vel, Vec3 nose, Vec3 wing, double agl, Object foe,
+			Vec3 fp, Vec3 fv, boolean boost) {
+		StringBuilder b = new StringBuilder(320);
+		b.append("{\"k\":\"fly\",\"t\":").append(l.getGameTime()).append(",\"ship\":").append(sid).append(",\"s\":\"").append(state).append('"');
+		if (ft >= 0) b.append(",\"ft\":").append(f3(ft));
+		b.append(",\"p\":").append(v(pos, false)).append(",\"v\":").append(v(vel, false)).append(",\"n\":").append(v(nose, true))
+				.append(",\"w\":").append(v(wing, true)).append(",\"agl\":").append(f1(agl));
+		if (fp != null) {
+			b.append(",\"f\":").append(v(fp, false)).append(",\"fk\":\"").append(AcePilot.foeKind(foe)).append('"');
+			if (fv != null) b.append(",\"fv\":").append(v(fv, false));
 		}
-		b.append(boost ? " | boost" : "");
+		b.append(",\"boost\":").append(boost).append('}');
 		write(l, b.toString());
 	}
 
 	static void event(ServerLevel l, long sid, String what) {
-		write(l, l.getGameTime() + " | ship " + sid + " | " + what);
+		write(l, "{\"k\":\"ev\",\"t\":" + l.getGameTime() + ",\"ship\":" + sid + ",\"msg\":\"" + what.replace("\\", "\\\\").replace("\"", "'") + "\"}");
 		flush();
 	}
 
@@ -78,11 +80,8 @@ final class AceTrace {
 		try {
 			Path dir = l.getServer().getServerDirectory().toPath().resolve("logs").resolve("radaraddon");
 			Files.createDirectories(dir);
-			Path file = dir.resolve("ace_" + LocalDateTime.now().format(FILE_TS) + ".log");
+			Path file = dir.resolve("ace_" + LocalDateTime.now().format(FILE_TS) + ".ndjson");
 			writer = Files.newBufferedWriter(file, StandardCharsets.UTF_8);
-			writer.write("# radaraddon ace flight trace " + LocalDateTime.now() + "\n");
-			writer.write("# gameTick | ship | fly <taov|figure> pos vel speed nose agl foe(pos dist ahead=cos off the nose closing m/s) boost"
-					+ " | or a figure start / end row\n");
 			RadarAddonMod.LOGGER.info("Ace flight trace: {}", file.toAbsolutePath());
 			return true;
 		} catch (Throwable t) {
@@ -105,19 +104,16 @@ final class AceTrace {
 		unflushed = 0;
 	}
 
-	private static String v(Vec3 p) {
-		return p == null ? "-" : f(p.x) + "," + f(p.y) + "," + f(p.z);
+	private static String v(Vec3 p, boolean unit) {
+		if (p == null) return "null";
+		return unit ? "[" + f3(p.x) + "," + f3(p.y) + "," + f3(p.z) + "]" : "[" + f1(p.x) + "," + f1(p.y) + "," + f1(p.z) + "]";
 	}
 
-	private static String v2(Vec3 p) {
-		return p == null ? "-" : f2(p.x) + "," + f2(p.y) + "," + f2(p.z);
+	private static String f1(double x) {
+		return Double.isFinite(x) ? String.format(Locale.ROOT, "%.1f", x) : "0";
 	}
 
-	private static String f(double x) {
-		return String.format(Locale.ROOT, "%.1f", x);
-	}
-
-	private static String f2(double x) {
-		return String.format(Locale.ROOT, "%.2f", x);
+	private static String f3(double x) {
+		return Double.isFinite(x) ? String.format(Locale.ROOT, "%.3f", x) : "0";
 	}
 }

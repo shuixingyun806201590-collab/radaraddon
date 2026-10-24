@@ -56,3 +56,7 @@
   - 目标：`AcePilot.nearestFoe` 玩家在 VS 载具则取载具，否则取玩家实体（步行/实体载具）；战役王牌无焦点船时同样回退。加力只在目标位于机头 37° 内且 >250 格时开（全程加力会把转弯半径撑大、冲过头）。冲过头（目标在后、远离、>120 格）也用殷麦曼/破 S 调头。
   - 诊断：新增 `campaign/AceTrace` → `logs/radaraddon/ace_<时间>.log`，每 0.5 s 一行（谁在飞 taov/机动名+进度、位置、速度矢量与速率、机头、离地高、目标位置/距离/机头夹角余弦/接近率、是否加力），机动开始/结束/拉起各一行；主日志首次飞行记 `Ace ship N flown by AcePilot (foe …)`；`AiContraptions` 每船每种原因记一次未恢复原因（无船坞框/无 ai_schematic/已在/被拒）。
   - test_campaign_ace 20 / campaign_capture 113 / jar_ai_blueprint 58 通过；test_ds_learning_ghost 补 AcePilot、AiContraptions 桩（Windows JDK，此处未跑）。编译待 Grok、运行待验。
+- 2026-10-25 用户要一个可视化的 3D 机动探测/回放系统（Artifact），参考图为带"机腹帘"缎带与速度/高度/过载标签的空战轨迹。
+  - 探针：`AceTrace` 改为 NDJSON `logs/radaraddon/ace_<时间>.ndjson`；机动外每 5 tick、机动中每 2 tick 一行，含位置、速度、机头、机翼（船体 +X，显示滚转）、机动进度 ft、离地、对手位置/速度/类型（player|vs）、加力；事件行 start/end/pull out。
+  - 查看器：`tools/ai/ace_viewer.html`（已发布为 Artifact）。"模拟"逐行移植 `AcePilot.pose` 与 `AceManeuver.LENGTH`，按 `AcePilot.fly` 逐 tick 积分（含离地 12 格拉起、眼镜蛇/库尔比特开火、桶滚热焰弹），对手为简单纯追踪模型（非游戏 AI，界面已注明）；"回放"读 NDJSON 与上一版文本 `ace_*.log`。过载由相邻采样速度差求得。test_campaign_ace 第 21 项校验查看器常数与公式和 Java 一致。
+  - 模拟发现（待实机印证）：默认眼镜蛇场景（追击者在后 230 格、快 18 m/s、转率 30°/s）机头压下时追击者不在 0.9 机炮锥内，0 次开火；库尔比特 4 次。

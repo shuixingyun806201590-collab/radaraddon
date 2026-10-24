@@ -175,7 +175,7 @@ public final class AcePilot {
 			boost = d > BOOST_MIN && nose.dot(rel.scale(1 / d)) > BOOST_CONE;
 			if (boost) VsPhysics.applyForce(ship, nose.scale(VsPhysics.mass(ship) * BOOST_ACC));
 		}
-		if (now % AceTrace.SAMPLE == 0) AceTrace.fly(l, sid, "taov", pos, vel, nose, agl(l, pos), fp, foeVel(foe, fp), boost);
+		if (now % AceTrace.SAMPLE == 0) AceTrace.fly(l, sid, "taov", -1, pos, vel, nose, local(ship, 1, 0, 0), agl(l, pos), foe, fp, foeVel(foe, fp), boost);
 		if (now % 5 != 0) return null;
 		guns(l, sid, ship, pos, nose, foe);
 		if (now - LAST.getOrDefault(sid, -GAP) < GAP) return null;
@@ -275,10 +275,10 @@ public final class AcePilot {
 		m.pos = next;
 		VS2ShipOps.teleportKinematic(l, ship, m.pos, m.rot, m.vel);
 		KinematicShipVelocity.put(sid, m.vel);
-		if ((now - m.start) % AceTrace.SAMPLE == 0) {
-			Vector3d n = m.rot.transform(new Vector3d(0, 0, 1));
+		if ((now - m.start) % AceTrace.FIGURE_SAMPLE == 0) {
+			Vector3d n = m.rot.transform(new Vector3d(0, 0, 1)), w = m.rot.transform(new Vector3d(1, 0, 0));
 			Vec3 fp = foePos(foe);
-			AceTrace.fly(l, sid, AceManeuver.NAME[m.type] + " t=" + Math.round(t * 100) + "%", m.pos, m.vel, new Vec3(n.x, n.y, n.z), agl(l, m.pos),
+			AceTrace.fly(l, sid, AceManeuver.NAME[m.type], t, m.pos, m.vel, new Vec3(n.x, n.y, n.z), new Vec3(w.x, w.y, w.z), agl(l, m.pos), foe,
 					fp, foeVel(foe, fp), false);
 		}
 		if (now % 2 == 0) vapour(l, ship, m);
@@ -354,10 +354,19 @@ public final class AcePilot {
 
 	/** Hull nose in the world (local +Z, the aircraft convention). */
 	private static Vec3 nose(Object ship) {
+		return local(ship, 0, 0, 1);
+	}
+
+	/** A hull-local direction in the world (+X: the wing the trace draws the ribbon along). */
+	private static Vec3 local(Object ship, double x, double y, double z) {
 		Quaterniond q = VsPhysics.rotation(ship);
-		if (q == null) return new Vec3(0, 0, 1);
-		Vector3d n = q.transform(new Vector3d(0, 0, 1));
+		if (q == null) return new Vec3(x, y, z);
+		Vector3d n = q.transform(new Vector3d(x, y, z));
 		return new Vec3(n.x, n.y, n.z);
+	}
+
+	static String foeKind(Object foe) {
+		return foe instanceof Entity ? "player" : "vs";
 	}
 
 	private static double agl(ServerLevel l, Vec3 p) {

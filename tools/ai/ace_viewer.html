@@ -1,0 +1,743 @@
+<title>FV-80 机动台</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: one-screen flight-analysis desk. 3D airspace left, instrument panel right, scrub timeline under both; stacks on phones. */
+:root {
+  color-scheme: dark;
+  --bg: #0a0f15;          /* night airspace */
+  --panel: #111922;
+  --raise: #17222e;
+  --line: #22303f;
+  --fg: #dbe5ef;
+  --muted: #7d91a6;
+  --ace: #7d98ff;         /* ace ribbon / tags */
+  --ace-ink: #0b1430;
+  --foe: #ff5c70;         /* chaser / missile */
+  --foe-ink: #2b070d;
+  --gun: #ffd56b;
+  --flare: #ff9a3c;
+  --display: "Barlow Condensed", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+  --body: system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--panel); }
+.app {
+  height: 100%; display: grid; box-sizing: border-box;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: "head head" "view side" "time time";
+}
+header {
+  grid-area: head; display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  padding-block: 10px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  background: var(--panel); border-bottom: 1px solid var(--line);
+}
+h1 { font-family: var(--display); font-weight: 700; font-size: 22px; letter-spacing: .04em; margin: 0; text-wrap: balance; }
+h1 small { font-weight: 500; color: var(--muted); font-size: 15px; letter-spacing: .02em; margin-left: 8px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.seg button { background: transparent; color: var(--muted); border: 0; padding: 6px 14px; font: 600 15px var(--display); letter-spacing: .06em; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--raise); color: var(--fg); box-shadow: inset 0 -2px 0 var(--ace); }
+.seg button:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--ace); outline-offset: 1px; }
+.spacer { flex: 1; }
+.src { font: 12px var(--mono); color: var(--muted); }
+
+#view { grid-area: view; position: relative; min-height: 0; overflow: hidden; }
+#view canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.tag {
+  position: absolute; left: 0; top: 0; pointer-events: none; white-space: nowrap;
+  font: 11.5px/1.35 var(--mono); padding: 4px 7px; border-radius: 3px; font-variant-numeric: tabular-nums;
+}
+.tag.ace { background: color-mix(in srgb, var(--fg) 88%, var(--ace)); color: var(--ace-ink); }
+.tag.foe { background: var(--foe); color: var(--foe-ink); }
+.tag.mark { background: transparent; color: var(--muted); font: 600 13px var(--display); letter-spacing: .05em; padding: 0; }
+.legend { position: absolute; left: 12px; bottom: 10px; display: flex; gap: 14px; font: 12px var(--mono); color: var(--muted); flex-wrap: wrap; pointer-events: none; }
+.legend i { display: inline-block; width: 18px; height: 3px; vertical-align: middle; margin-right: 6px; }
+.hint { position: absolute; right: 12px; top: 10px; font: 12px var(--mono); color: var(--muted); pointer-events: none; text-align: right; }
+
+aside {
+  grid-area: side; background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; min-height: 0;
+  padding: 14px 16px; display: flex; flex-direction: column; gap: 18px;
+}
+aside h2 { font: 600 13px var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+.figs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.figs button, .btn {
+  background: var(--raise); color: var(--fg); border: 1px solid var(--line); border-radius: 5px; padding: 7px 8px;
+  font: 600 15px var(--display); letter-spacing: .04em; cursor: pointer; text-align: left;
+}
+.figs button small { display: block; font: 11px var(--mono); color: var(--muted); letter-spacing: 0; }
+.figs button[aria-pressed="true"] { border-color: var(--ace); box-shadow: inset 3px 0 0 var(--ace); }
+.row { display: grid; grid-template-columns: 72px minmax(0, 1fr) 52px; align-items: center; gap: 8px; font-size: 13px; }
+.row output { font: 12px var(--mono); text-align: right; color: var(--fg); }
+.row label { color: var(--muted); }
+input[type=range] { width: 100%; accent-color: var(--ace); }
+.check { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }
+.trig { font-size: 12.5px; line-height: 1.55; color: var(--muted); background: var(--raise); border-radius: 5px; padding: 8px 10px; margin: 0; }
+.trig b { color: var(--fg); font-weight: 600; }
+dl.read { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 12px; margin: 0; font-size: 13px; }
+dl.read dt { color: var(--muted); }
+dl.read dd { margin: 0; font: 12.5px var(--mono); text-align: right; font-variant-numeric: tabular-nums; }
+.drop {
+  border: 1px dashed var(--line); border-radius: 6px; padding: 12px; font-size: 13px; color: var(--muted); line-height: 1.5;
+}
+.drop.over { border-color: var(--ace); color: var(--fg); }
+.drop code { font: 12px var(--mono); color: var(--fg); }
+textarea { width: 100%; box-sizing: border-box; min-height: 64px; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 5px; font: 11px var(--mono); padding: 6px; resize: vertical; }
+select { width: 100%; background: var(--raise); color: var(--fg); border: 1px solid var(--line); border-radius: 5px; padding: 6px; font: 13px var(--body); }
+.events { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 240px; overflow-y: auto; }
+.events button { width: 100%; text-align: left; background: transparent; border: 0; color: var(--fg); font: 12px var(--mono); padding: 4px 6px; border-radius: 4px; cursor: pointer; }
+.events button:hover { background: var(--raise); }
+.events time { color: var(--muted); margin-right: 8px; }
+.msg { font-size: 12.5px; color: var(--flare); margin: 6px 0 0; }
+.note { font-size: 12px; color: var(--muted); line-height: 1.5; margin: 0; }
+
+footer {
+  grid-area: time; background: var(--panel); border-top: 1px solid var(--line);
+  display: flex; align-items: center; gap: 12px;
+  padding-block: 8px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+#play { width: 40px; height: 32px; text-align: center; font-size: 16px; padding: 0; }
+#scrub { flex: 1; min-width: 0; }
+#clock { font: 13px var(--mono); min-width: 110px; text-align: right; font-variant-numeric: tabular-nums; }
+#rate { width: auto; }
+@media (max-width: 760px) {
+  .app { height: auto; min-height: 100%; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 56vh auto auto; grid-template-areas: "head" "view" "time" "side"; }
+  aside { border-left: 0; border-top: 1px solid var(--line); overflow: visible; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .hint { display: none; }
+}
+</style>
+
+<div class="app">
+  <header>
+    <h1>FV-80 机动台<small>赤蝎 · 王牌机动</small></h1>
+    <div class="seg" role="group" aria-label="数据来源">
+      <button id="modeSim" aria-pressed="true">模拟</button>
+      <button id="modeLog" aria-pressed="false">回放日志</button>
+    </div>
+    <span class="spacer"></span>
+    <span class="src" id="srcLabel">模拟 · 与 AcePilot.pose 同一套公式</span>
+  </header>
+
+  <div id="view">
+    <div class="hint">拖动旋转 · 滚轮缩放 · 右键平移</div>
+    <div class="legend">
+      <span><i style="background:var(--ace)"></i>王牌（机腹帘＝滚转姿态）</span>
+      <span><i style="background:var(--foe)"></i>敌机 / 导弹</span>
+      <span><i style="background:var(--gun)"></i>机炮</span>
+      <span><i style="background:var(--flare)"></i>热焰弹</span>
+    </div>
+  </div>
+
+  <aside>
+    <section id="simPanel">
+      <h2>机动</h2>
+      <div class="figs" id="figs"></div>
+      <p class="trig" id="trig"></p>
+    </section>
+    <section id="simParams">
+      <h2>进入条件</h2>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <div class="row"><label for="spd">进入速度</label><input id="spd" type="range" min="40" max="130" step="5" value="100"><output id="spdO">100 m/s</output></div>
+        <div class="row"><label for="alt">离地高度</label><input id="alt" type="range" min="60" max="600" step="10" value="260"><output id="altO">260 m</output></div>
+        <label class="check"><input id="foeOn" type="checkbox" checked> 示意对手（简单追踪模型，不是游戏 AI）</label>
+      </div>
+    </section>
+    <section id="logPanel" hidden>
+      <h2>加载日志</h2>
+      <div class="drop" id="drop">
+        把 <code>logs/radaraddon/ace_*.ndjson</code> 拖到这里，或
+        <input id="file" type="file" accept=".ndjson,.log,.txt,.json">
+        <p class="note" style="margin-top:6px">也可以把日志内容粘贴到下面。旧版 <code>ace_*.log</code> 文本格式同样能读。</p>
+      </div>
+      <textarea id="paste" placeholder="粘贴日志内容…"></textarea>
+      <p class="msg" id="logMsg" hidden></p>
+      <div id="shipBox" hidden style="margin-top:8px"><label class="note" for="ship">王牌机（按船 id）</label><select id="ship"></select></div>
+    </section>
+    <section>
+      <h2>当前</h2>
+      <dl class="read" id="read"></dl>
+    </section>
+    <section>
+      <h2>事件</h2>
+      <ul class="events" id="events"></ul>
+    </section>
+    <section>
+      <h2>视角</h2>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <label class="check"><input id="follow" type="checkbox" checked> 镜头跟随王牌</label>
+        <label class="check"><input id="whole" type="checkbox"> 显示整条航迹（不随时间揭开）</label>
+        <button class="btn" id="fit">重置视角</button>
+      </div>
+    </section>
+  </aside>
+
+  <footer>
+    <button class="btn" id="play" aria-label="播放">❚❚</button>
+    <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="时间">
+    <select id="rate" aria-label="播放速度"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+    <span id="clock">0.00 s</span>
+  </footer>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+"use strict";
+// ---- In-game figure model: a line-for-line port of AcePilot.pose / AceManeuver (keep in step; test_campaign_ace.py checks the constants).
+const LENGTH = [56, 64, 44, 60, 56];
+const COBRA_PITCH = 125, FIGURE_SPEED_MAX = 130;
+const NAME = ["cobra", "kulbit", "defensive roll", "split-S", "immelmann"];
+const ZH = ["眼镜蛇", "库尔比特", "防导弹桶滚", "破 S", "殷麦曼"];
+const TRIG = [
+  "<b>触发：</b>对手在身后（机头夹角 &gt;110°）、650 格内且在接近。机头抬起 125°，速度降到 40%，对手冲过头；t&gt;55% 机头压下，进入机炮锥（cos&gt;0.9、500 格内）即开火。",
+  "<b>触发：</b>同眼镜蛇，但眼镜蛇在冷却（220 tick）时用。整圈后空翻，t&gt;75% 机头回正开火。",
+  "<b>触发：</b>有带 target_ship 的导弹 2.5 秒内到达。一边滚转 360° 一边向远离导弹一侧偏航 60°，前 60% 每 4 tick 投两枚热焰弹。",
+  "<b>触发：</b>被从上方咬尾（对手高 25 格以上）且离地高度够一个半筋斗，或对手在身后下方较远。半滚倒扣后向下半筋斗，掉头并加速 20%。",
+  "<b>触发：</b>迎头对冲交错后 300 格内，或对手在身后较远 / 冲过头后在远离。向上半筋斗，顶点半滚改平，掉头。"
+];
+const V = THREE.Vector3, Q = THREE.Quaternion;
+const AX = new V(1, 0, 0), AY = new V(0, 1, 0), AZ = new V(0, 0, 1);
+const smooth = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+const qa = (axis, a) => new Q().setFromAxisAngle(axis, a);
+const rotY = (v, a) => { const c = Math.cos(a), s = Math.sin(a); return new V(v.x * c + v.z * s, v.y, -v.x * s + v.z * c); };
+
+function pose(m, t) {
+  const s = m.speed; let q = m.level.clone(), v;
+  switch (m.type) {
+    case 0: {
+      const peak = COBRA_PITCH * Math.PI / 180;
+      const th = t < .35 ? peak * smooth(t / .35) : t < .55 ? peak : peak * (1 - smooth((t - .55) / .45));
+      const sp = t < .55 ? s * (1 - .6 * smooth(t / .55)) : s * (.4 + .35 * smooth((t - .55) / .45));
+      q.multiply(qa(AX, -th));
+      v = m.fwd.clone().multiplyScalar(sp).add(new V(0, t < .55 ? 2 : 0, 0));
+      break;
+    }
+    case 1: {
+      const th = Math.PI * 2 * smooth(t);
+      q.multiply(qa(AX, -th));
+      v = m.fwd.clone().multiplyScalar(s * (1 - .65 * Math.sin(Math.PI * t))).add(new V(0, 3 * Math.sin(Math.PI * t), 0));
+      break;
+    }
+    case 2: {
+      const psi = m.breakYaw * smooth(t), phi = Math.PI * 2 * smooth(t);
+      q = qa(AY, Math.atan2(m.fwd.x, m.fwd.z) + psi).multiply(qa(AZ, phi));
+      const f = rotY(m.fwd, psi), side = new V(f.z, 0, -f.x);
+      const r = 6, w = Math.PI * 2 / (LENGTH[2] / 20);
+      v = f.clone().multiplyScalar(s).add(side.multiplyScalar(-r * w * Math.sin(phi))).add(new V(0, .5 * r * w * Math.cos(phi), 0));
+      break;
+    }
+    case 3: {
+      const phi = Math.PI * smooth(Math.min(1, t / .25)), th = t < .25 ? 0 : Math.PI * smooth((t - .25) / .75);
+      q.multiply(qa(AZ, phi)).multiply(qa(AX, -th));
+      const sp = s * (1 + .2 * smooth(t));
+      v = m.fwd.clone().multiplyScalar(sp * Math.cos(th)).add(new V(0, -sp * Math.sin(th), 0));
+      break;
+    }
+    default: {
+      const th = Math.PI * smooth(Math.min(1, t / .7)), phi = t < .7 ? 0 : Math.PI * smooth((t - .7) / .3);
+      q.multiply(qa(AX, -th)).multiply(qa(AZ, phi));
+      const sp = s * (1 - .2 * smooth(t));
+      v = m.fwd.clone().multiplyScalar(sp * Math.cos(th)).add(new V(0, sp * Math.sin(th), 0));
+    }
+  }
+  m.rot = q; m.vel = v;
+}
+
+// Velocity-aligned attitude (no roll) for hulls the model has no attitude for.
+function alongVel(v) {
+  const h = Math.atan2(v.x, v.z), p = Math.asin(Math.max(-1, Math.min(1, v.y / Math.max(1e-6, v.length()))));
+  return qa(AY, h).multiply(qa(AX, -p));
+}
+function turnToward(dir, want, maxRad) {
+  const a = dir.angleTo(want);
+  if (a < 1e-6) return dir.clone();
+  if (a <= maxRad) return want.clone();
+  const axis = new V().crossVectors(dir, want);
+  if (axis.lengthSq() < 1e-12) axis.set(0, 1, 0);
+  return dir.clone().applyAxisAngle(axis.normalize(), maxRad);
+}
+
+// ---- Offline run of one figure: 3 s of level flight, the figure tick by tick as AcePilot.fly does it, then 5 s handed back.
+function simulate(type, S, agl, withFoe) {
+  const dt = 1 / 20, PRE = 60, POST = 100;
+  const ace = [], foe = [], events = [], shots = [], flares = [];
+  let pos = new V(0, agl, -S * PRE * dt), vel = new V(0, 0, S), rot = new Q();
+  let tick = 0;
+  // the opponent for this figure
+  let fp = null, fv = null, fRate = 0, missile = false, decoy = null;
+  if (withFoe) {
+    if (type === 0 || type === 1) { fp = pos.clone().add(new V(6, 10, -230)); fv = new V(0, 0, S + 18); fRate = 30; }
+    else if (type === 3) { fp = pos.clone().add(new V(0, 90, -260)); fv = new V(0, -4, S + 15); fRate = 30; }
+    else if (type === 4) { fp = new V(10, agl + 4, 2 * S); fv = new V(0, 0, -S); fRate = 28; }
+    else { const ms = 260; fp = pos.clone().add(new V(-60, -25, -(ms - S) * 5.4)); fv = new V(0, 0, ms); fRate = 55; missile = true; }
+  }
+  const stepFoe = () => {
+    if (!fp) return;
+    const tgt = decoy ? decoy.p : pos;
+    const want = tgt.clone().sub(fp);
+    const d = want.length();
+    if (missile && d < 6) { events.push({ t: tick * dt, msg: decoy ? "导弹扑向热焰弹" : "导弹命中（示意）" }); fp = null; return; }
+    const sp = fv.length();
+    // pure pursuit, turn-rate limited; the head-on foe holds course until the pass
+    if (!(type === 4 && fp.z > pos.z)) fv = turnToward(fv.clone().normalize(), want.normalize(), fRate * Math.PI / 180 * dt).multiplyScalar(sp);
+    fp.add(fv.clone().multiplyScalar(dt));
+    foe.push({ t: tick * dt, p: fp.clone(), v: fv.clone(), q: alongVel(fv) });
+  };
+  const rec = (state, ft, boost) => ace.push({
+    t: tick * dt, p: pos.clone(), v: vel.clone(), q: rot.clone(), s: state, ft, agl: pos.y, boost,
+    f: fp ? fp.clone() : null, fv: fv ? fv.clone() : null
+  });
+  for (; tick < PRE; tick++) { rec("taov", -1, false); stepFoe(); pos.add(vel.clone().multiplyScalar(dt)); }
+  const fwd = new V(vel.x, 0, vel.z).normalize();
+  const m = { type, start: tick, pos: pos.clone(), fwd, level: qa(AY, Math.atan2(fwd.x, fwd.z)),
+    speed: Math.max(25, Math.min(FIGURE_SPEED_MAX, vel.length())), breakYaw: -1.05, vel: fwd.clone().multiplyScalar(S), rot: qa(AY, Math.atan2(fwd.x, fwd.z)) };
+  events.push({ t: tick * dt, msg: "start " + NAME[type] + " " + Math.round(m.speed) + " m/s" });
+  rec(NAME[type], 0, false);
+  for (let k = 1; k <= LENGTH[type]; k++) {
+    tick++;
+    const t = k / LENGTH[type];
+    pose(m, t);
+    const next = m.pos.clone().add(m.vel.clone().multiplyScalar(dt));
+    if (next.y < 12) {
+      m.vel.y = Math.abs(m.vel.y) + 10;
+      events.push({ t: tick * dt, msg: "pull out of " + NAME[type] + "：前方是地面" });
+      vel = m.vel.clone(); rot = m.rot.clone();
+      break;
+    }
+    m.pos = next; pos = next.clone(); vel = m.vel.clone(); rot = m.rot.clone();
+    stepFoe();
+    rec(NAME[type], t, false);
+    // guns as the nose comes back down (AcePilot.fly)
+    if ((type === 0 && t > .55 || type === 1 && t > .75) && tick % 2 === 0 && fp) {
+      const nose = AZ.clone().applyQuaternion(rot), rel = fp.clone().sub(pos), d = rel.length();
+      if (d < 500 && d > 5 && nose.dot(rel.normalize()) > .9) shots.push({ t: tick * dt, a: pos.clone(), b: pos.clone().add(nose.multiplyScalar(Math.min(d, 400))) });
+    }
+    if (type === 2 && t < .6 && k % 4 === 0) {
+      const back = m.vel.clone().normalize().multiplyScalar(-1);
+      for (const i of [-1, 1]) {
+        const dir = back.clone().add(new V(back.z, 0, -back.x).multiplyScalar(.6 * i)).add(new V(0, -.4, 0)).normalize();
+        const fl = { t0: tick * dt, p: pos.clone().add(dir.clone().multiplyScalar(4)), v: dir.multiplyScalar(8 * 20 / 20).add(m.vel.clone().multiplyScalar(.15)) };
+        flares.push(fl);
+        if (missile && !decoy) decoy = fl;
+      }
+    }
+    if (t >= 1) events.push({ t: tick * dt, msg: "end " + NAME[type] + "，出口 " + Math.round(m.vel.length()) + " m/s" });
+  }
+  // back to TAOV's controller: drawn as levelling off at the exit speed (TAOV's own steering is not modelled here)
+  for (let k = 0; k < POST; k++) {
+    tick++;
+    const sp = vel.length();
+    vel.y *= .93; vel.setLength(sp);
+    pos.add(vel.clone().multiplyScalar(dt));
+    rot.slerp(alongVel(vel), .12);
+    stepFoe();
+    rec("taov", -1, false);
+  }
+  // flares drift and fall
+  for (const fl of flares) {
+    fl.path = [];
+    let p = fl.p.clone(), v = fl.v.clone();
+    for (let i = 0; i < 80; i++) { fl.path.push({ t: fl.t0 + i * dt, p: p.clone() }); v.multiplyScalar(.95).add(new V(0, -.4, 0)); p.add(v.clone().multiplyScalar(dt)); }
+    if (decoy === fl) decoy.p = fl.path[Math.min(30, fl.path.length - 1)].p;
+  }
+  return { ace, foe, events, shots, flares, ground: 0, label: ZH[type] + " · 进入 " + S + " m/s · 离地 " + agl + " m" };
+}
+
+// ---- Trace files: NDJSON from AceTrace, or the first plain-text version (ace_*.log)
+function parseTrace(text) {
+  const ships = new Map();
+  const get = id => { if (!ships.has(id)) ships.set(id, { rows: [], events: [] }); return ships.get(id); };
+  const vec = a => a ? new V(+a[0], +a[1], +a[2]) : null;
+  const triple = s => { const m = s && s.match(/(-?[\d.]+),(-?[\d.]+),(-?[\d.]+)/); return m ? new V(+m[1], +m[2], +m[3]) : null; };
+  let bad = 0;
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line[0] === "#") continue;
+    if (line[0] === "{") {
+      let o; try { o = JSON.parse(line); } catch (e) { bad++; continue; }
+      const sh = get(String(o.ship));
+      if (o.k === "ev") sh.events.push({ tick: o.t, msg: o.msg });
+      else if (o.k === "fly") sh.rows.push({ tick: o.t, s: o.s, ft: o.ft == null ? -1 : o.ft, p: vec(o.p), v: vec(o.v), n: vec(o.n), w: vec(o.w), agl: o.agl, f: vec(o.f), fv: vec(o.fv), fk: o.fk, boost: !!o.boost });
+      continue;
+    }
+    const parts = line.split(" | ");
+    if (parts.length < 3 || !/^\d+$/.test(parts[0])) { bad++; continue; }
+    const tick = +parts[0], id = parts[1].replace("ship ", "").trim(), sh = get(id);
+    if (!parts[2].startsWith("fly ")) { sh.events.push({ tick, msg: parts.slice(2).join(" | ") }); continue; }
+    const st = parts[2].slice(4), mt = st.match(/^(.*) t=(\d+)%$/);
+    const row = { tick, s: mt ? mt[1] : st, ft: mt ? +mt[2] / 100 : -1, boost: false };
+    for (const p of parts.slice(3)) {
+      if (p.startsWith("pos ")) row.p = triple(p);
+      else if (p.startsWith("vel ")) row.v = triple(p);
+      else if (p.startsWith("nose ")) row.n = triple(p);
+      else if (p.startsWith("agl ")) row.agl = +p.slice(4);
+      else if (p.startsWith("foe ") && p !== "foe none") row.f = triple(p);
+      else if (p === "boost") row.boost = true;
+    }
+    if (row.p && row.v) sh.rows.push(row);
+  }
+  return { ships, bad };
+}
+
+function trackOf(sh) {
+  const rows = sh.rows.filter(r => r.p && r.v).sort((a, b) => a.tick - b.tick);
+  if (!rows.length) return null;
+  const t0 = rows[0].tick;
+  const ace = rows.map(r => {
+    let n = r.n && r.n.lengthSq() > 1e-6 ? r.n.clone().normalize() : (r.v.lengthSq() > 1e-6 ? r.v.clone().normalize() : AZ.clone());
+    let w = r.w && r.w.lengthSq() > 1e-6 ? r.w.clone().normalize() : new V().crossVectors(AY, n).normalize();
+    if (w.lengthSq() < 1e-6) w = AX.clone();
+    const up = new V().crossVectors(n, w).normalize();
+    const q = new Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(w, up, n));
+    return { t: (r.tick - t0) / 20, p: r.p, v: r.v, q, s: r.s, ft: r.ft, agl: r.agl, boost: r.boost, f: r.f, fv: r.fv };
+  });
+  const foe = ace.filter(a => a.f).map(a => ({ t: a.t, p: a.f, v: a.fv || new V(), q: alongVel(a.fv && a.fv.lengthSq() > 1 ? a.fv : new V(0, 0, 1)) }));
+  const events = sh.events.map(e => ({ t: (e.tick - t0) / 20, msg: e.msg }));
+  let ground = Infinity;
+  for (const a of ace) if (a.agl != null && a.agl < 900) ground = Math.min(ground, a.p.y - a.agl);
+  if (!isFinite(ground)) ground = Math.min(...ace.map(a => a.p.y)) - 40;
+  return { ace, foe, events, shots: [], flares: [], ground };
+}
+
+// ---- Scene
+const view = document.getElementById("view");
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+view.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0a0f15);
+scene.fog = new THREE.Fog(0x0a0f15, 1400, 3200);
+const camera = new THREE.PerspectiveCamera(50, 1, 1, 8000);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = .12;
+
+const C = { ace: new THREE.Color(0x7d98ff), aceHead: new THREE.Color(0xe7ecff), foe: new THREE.Color(0xff5c70), bg: new THREE.Color(0x0a0f15),
+  gun: 0xffd56b, flare: 0xff9a3c, grid: 0x1b2836, cross: 0x2c3e52 };
+
+let world = new THREE.Group();
+scene.add(world);
+
+function planeGeometry(len) {
+  const s = len / 12;
+  const P = [[0, 0, 6], [-5.5, 0, -3], [0, 0, -5.5], [5.5, 0, -3], [0, 2.4, -5], [0, 0, -1], [-2.2, 0, -5.8], [2.2, 0, -5.8]];
+  const T = [[0, 1, 2], [0, 2, 3], [2, 5, 4], [2, 6, 7]];
+  const pos = [];
+  for (const tri of T) for (const i of tri) pos.push(P[i][0] * s, P[i][1] * s, P[i][2] * s);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  return g;
+}
+
+// Ribbon: a curtain hanging along the hull's belly (−up). Level flight hangs straight down; a bank tilts it, a roll twists it.
+function makeRibbon(samples, color, depth) {
+  const n = samples.length;
+  const pos = new Float32Array(n * 2 * 3), col = new Float32Array(n * 2 * 3), idx = [], quadsBefore = new Int32Array(n);
+  const lp = new Float32Array(n * 3), lc = new Float32Array(n * 3);
+  let quads = 0;
+  for (let i = 0; i < n; i++) {
+    const s = samples[i], up = AY.clone().applyQuaternion(s.q);
+    const a = s.p, b = s.p.clone().add(up.multiplyScalar(-depth));
+    pos.set([a.x, a.y, a.z, b.x, b.y, b.z], i * 6);
+    lp.set([a.x, a.y, a.z], i * 3);
+    quadsBefore[i] = quads;
+    if (i + 1 < n && samples[i + 1].t - s.t < 2.5) {
+      const k = i * 2;
+      idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
+      quads++;
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  g.setIndex(idx);
+  const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: .78, depthWrite: false }));
+  const lg = new THREE.BufferGeometry();
+  lg.setAttribute("position", new THREE.BufferAttribute(lp, 3));
+  lg.setAttribute("color", new THREE.BufferAttribute(lc, 3));
+  const line = new THREE.Line(lg, new THREE.LineBasicMaterial({ vertexColors: true }));
+  return { mesh, line, samples, quadsBefore, color, update(iNow, tNow, whole) {
+    const last = whole ? n - 1 : iNow;
+    const tmp = new THREE.Color();
+    for (let i = 0; i <= last && i < n; i++) {
+      const age = Math.max(0, tNow - samples[i].t);
+      const k = whole && samples[i].t > tNow ? .25 : Math.max(.18, Math.exp(-age / 14));
+      tmp.copy(C.bg).lerp(color, k);
+      col[i * 6] = tmp.r; col[i * 6 + 1] = tmp.g; col[i * 6 + 2] = tmp.b;
+      tmp.copy(C.bg).lerp(color, k * .22);
+      col[i * 6 + 3] = tmp.r; col[i * 6 + 4] = tmp.g; col[i * 6 + 5] = tmp.b;
+      tmp.copy(C.bg).lerp(i === last ? C.aceHead : color, Math.min(1, k * 1.25));
+      lc[i * 3] = tmp.r; lc[i * 3 + 1] = tmp.g; lc[i * 3 + 2] = tmp.b;
+    }
+    g.attributes.color.needsUpdate = true;
+    lg.attributes.color.needsUpdate = true;
+    g.setDrawRange(0, quadsBefore[Math.min(last, n - 1)] * 6);
+    lg.setDrawRange(0, last + 1);
+  } };
+}
+
+function makeGround(y, cx, cz, size) {
+  const g = new THREE.Group();
+  const grid = new THREE.GridHelper(size, Math.round(size / 100), C.grid, C.grid);
+  grid.position.set(cx, y, cz);
+  grid.material.transparent = true; grid.material.opacity = .55;
+  g.add(grid);
+  const pts = [], step = 200, half = size / 2, arm = 18;
+  for (let x = -half; x <= half; x += step) for (let z = -half; z <= half; z += step) {
+    pts.push(cx + x - arm, y + .5, cz + z, cx + x + arm, y + .5, cz + z, cx + x, y + .5, cz + z - arm, cx + x, y + .5, cz + z + arm);
+  }
+  const cg = new THREE.BufferGeometry();
+  cg.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
+  g.add(new THREE.LineSegments(cg, new THREE.LineBasicMaterial({ color: C.cross })));
+  return g;
+}
+
+// ---- State
+const $ = id => document.getElementById(id);
+let track = null, rib = null, foeRib = null, aceGlyph = null, foeGlyph = null, shotLines = [], flarePts = null, flareSrc = [];
+let T = 0, duration = 1, playing = true, lastFrame = 0, logTracks = null;
+const tags = { ace: mkTag("ace"), foe: mkTag("foe") };
+let marks = [];
+function mkTag(cls) { const d = document.createElement("div"); d.className = "tag " + cls; d.hidden = true; view.appendChild(d); return d; }
+
+function gLoad(arr, i) {
+  const a = arr[Math.max(0, i - 1)], b = arr[Math.min(arr.length - 1, i + 1)];
+  const dt = b.t - a.t;
+  if (dt <= 1e-6) return 1;
+  const acc = b.v.clone().sub(a.v).multiplyScalar(1 / dt).add(new V(0, 9.81, 0));
+  return acc.length() / 9.81;
+}
+
+function load(tr, label) {
+  track = tr;
+  world.remove(...world.children);
+  marks.forEach(m => m.remove()); marks = [];
+  shotLines = [];
+  const all = tr.ace.map(a => a.p).concat(tr.foe.map(f => f.p));
+  const box = new THREE.Box3().setFromPoints(all);
+  const c = box.getCenter(new V()), sz = box.getSize(new V());
+  const size = Math.max(800, Math.ceil(Math.max(sz.x, sz.z) * 1.6 / 200) * 200);
+  world.add(makeGround(tr.ground, Math.round(c.x / 100) * 100, Math.round(c.z / 100) * 100, size));
+  tr.ace.forEach((a, i) => { a.g = gLoad(tr.ace, i); });
+  rib = makeRibbon(tr.ace, C.ace, 16);
+  world.add(rib.mesh, rib.line);
+  foeRib = tr.foe.length > 1 ? makeRibbon(tr.foe, C.foe, 9) : null;
+  if (foeRib) world.add(foeRib.mesh, foeRib.line);
+  aceGlyph = new THREE.Mesh(planeGeometry(26), new THREE.MeshBasicMaterial({ color: 0xd8e1ff, side: THREE.DoubleSide }));
+  foeGlyph = new THREE.Mesh(planeGeometry(18), new THREE.MeshBasicMaterial({ color: 0xff5c70, side: THREE.DoubleSide }));
+  world.add(aceGlyph); if (tr.foe.length) world.add(foeGlyph);
+  for (const s of tr.shots) {
+    const lg = new THREE.BufferGeometry().setFromPoints([s.a, s.b]);
+    const ln = new THREE.Line(lg, new THREE.LineBasicMaterial({ color: C.gun, transparent: true, opacity: .9 }));
+    ln.userData.t = s.t; world.add(ln); shotLines.push(ln);
+  }
+  flareSrc = tr.flares;
+  if (flareSrc.length) {
+    const fg = new THREE.BufferGeometry();
+    fg.setAttribute("position", new THREE.BufferAttribute(new Float32Array(flareSrc.length * 3), 3));
+    flarePts = new THREE.Points(fg, new THREE.PointsMaterial({ color: C.flare, size: 7, sizeAttenuation: true }));
+    world.add(flarePts);
+  } else flarePts = null;
+  for (const e of tr.events) if (/^start /.test(e.msg)) {
+    const key = e.msg.startsWith("start defensive roll") ? "defensive roll" : e.msg.split(" ")[1];
+    const d = document.createElement("div"); d.className = "tag mark"; d.dataset.label = ZH[NAME.indexOf(key)] || key;
+    d.dataset.t = e.t; d.hidden = true; view.appendChild(d); marks.push(d);
+    d._p = sampleAt(tr.ace, e.t).p.clone();
+  }
+  duration = Math.max(.1, tr.ace[tr.ace.length - 1].t);
+  T = 0;
+  $("srcLabel").textContent = label;
+  renderEvents();
+  fit();
+}
+
+function renderEvents() {
+  const ul = $("events"); ul.textContent = "";
+  if (!track.events.length) { const li = document.createElement("li"); li.className = "note"; li.textContent = "这段数据里没有机动事件。"; ul.appendChild(li); return; }
+  for (const e of track.events) {
+    const li = document.createElement("li"), b = document.createElement("button");
+    const tm = document.createElement("time"); tm.textContent = e.t.toFixed(2) + " s";
+    b.append(tm, document.createTextNode(e.msg));
+    b.addEventListener("click", () => { T = Math.max(0, e.t - .5); playing = true; syncPlay(); });
+    li.appendChild(b); ul.appendChild(li);
+  }
+}
+
+function index(arr, t) {
+  let lo = 0, hi = arr.length - 1;
+  if (t <= arr[0].t) return 0;
+  if (t >= arr[hi].t) return hi;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (arr[m].t <= t) lo = m; else hi = m; }
+  return lo;
+}
+function sampleAt(arr, t) {
+  const i = index(arr, t), a = arr[i], b = arr[Math.min(arr.length - 1, i + 1)];
+  const k = b.t > a.t ? Math.max(0, Math.min(1, (t - a.t) / (b.t - a.t))) : 0;
+  return { i, p: a.p.clone().lerp(b.p, k), q: a.q.clone().slerp(b.q, k), v: a.v.clone().lerp(b.v, k), a, gap: b.t - a.t > 2.5 };
+}
+
+function fit() {
+  const pts = track.ace.map(a => a.p);
+  const box = new THREE.Box3().setFromPoints(pts), c = box.getCenter(new V()), r = Math.max(150, box.getSize(new V()).length() * .55);
+  controls.target.copy(c);
+  camera.position.copy(c).add(new V(-r * 1.05, r * .55, -r * .35));
+  controls.update();
+}
+
+const esc = x => String(x).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const fmt = (x, d = 0) => (x == null || !isFinite(x)) ? "—" : x.toFixed(d);
+function readout(s) {
+  const a = s.a, v = s.v, sp = v.length(), nose = AZ.clone().applyQuaternion(s.q);
+  const aoa = sp > 1 ? Math.acos(Math.max(-1, Math.min(1, nose.dot(v.clone().normalize())))) * 180 / Math.PI : 0;
+  const bank = (() => { const up = AY.clone().applyQuaternion(s.q), w = AX.clone().applyQuaternion(s.q); return Math.atan2(-w.y, up.y) * 180 / Math.PI; })();
+  const pitch = Math.asin(Math.max(-1, Math.min(1, nose.y))) * 180 / Math.PI;
+  const rows = [
+    ["状态", a.s === "taov" ? "TAOV 飞控" + (a.boost ? " · 加力" : "") : (ZH[NAME.indexOf(a.s)] || a.s) + (a.ft >= 0 ? " " + Math.round(a.ft * 100) + "%" : "")],
+    ["速度", fmt(sp) + " m/s"], ["爬升率", fmt(v.y, 1) + " m/s"], ["离地", fmt(a.agl) + " m"], ["过载", fmt(a.g, 1) + " G"],
+    ["俯仰 / 滚转", fmt(pitch) + "° / " + fmt(bank) + "°"], ["迎角", fmt(aoa) + "°"],
+    ["坐标", fmt(s.p.x) + ", " + fmt(s.p.y) + ", " + fmt(s.p.z)]
+  ];
+  if (a.f) {
+    const rel = a.f.clone().sub(a.p), d = rel.length(), dir = rel.clone().normalize();
+    const closing = a.fv ? -a.fv.clone().sub(a.v).dot(dir) : null;
+    rows.push(["对手距离", fmt(d) + " m"], ["对手方位", fmt(Math.acos(Math.max(-1, Math.min(1, AZ.clone().applyQuaternion(a.q).dot(dir)))) * 180 / Math.PI) + "° 离机头"], ["接近率", fmt(closing) + " m/s"]);
+  }
+  const dl = $("read"); dl.textContent = "";
+  for (const [k, val] of rows) { const dt = document.createElement("dt"), dd = document.createElement("dd"); dt.textContent = k; dd.textContent = val; dl.append(dt, dd); }
+  return { sp, a };
+}
+
+function place(tag, p, html) {
+  const v = p.clone().project(camera);
+  if (v.z > 1) { tag.hidden = true; return; }
+  const w = view.clientWidth, h = view.clientHeight;
+  tag.hidden = false;
+  tag.innerHTML = html;
+  tag.style.transform = `translate(${Math.round((v.x * .5 + .5) * w + 16)}px, ${Math.round((-v.y * .5 + .5) * h - 18)}px)`;
+}
+
+const prevTarget = new V();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = lastFrame ? Math.min(.1, (now - lastFrame) / 1000) : 0;
+  lastFrame = now;
+  if (!track) return;
+  if (playing) { T += dt * +$("rate").value; if (T >= duration) { T = duration; playing = false; syncPlay(); } }
+  const whole = $("whole").checked;
+  const s = sampleAt(track.ace, T);
+  rib.update(s.i, T, whole);
+  aceGlyph.position.copy(s.p); aceGlyph.quaternion.copy(s.q);
+  const r = readout(s);
+  const a = s.a;
+  place(tags.ace, s.p, `${fmt(r.sp)} ${a.v.y >= 0 ? "↑" : "↓"} ${fmt(Math.abs(a.v.y))}<br>ALT ${fmt(a.agl)}<br>G ${fmt(a.g, 1)}${a.s !== "taov" ? "<br>" + esc(ZH[NAME.indexOf(a.s)] || a.s) : a.boost ? "<br>加力" : ""}`);
+  if (foeRib && track.foe.length) {
+    const fs = sampleAt(track.foe, T);
+    const live = T >= track.foe[0].t - .05 && T <= track.foe[track.foe.length - 1].t + .05;
+    foeRib.update(fs.i, T, whole);
+    foeGlyph.visible = live;
+    foeGlyph.position.copy(fs.p); foeGlyph.quaternion.copy(fs.q);
+    if (live) place(tags.foe, fs.p, `${fmt(fs.p.distanceTo(s.p))} m<br>${fmt(fs.v.length())} m/s`); else tags.foe.hidden = true;
+  } else tags.foe.hidden = true;
+  for (const ln of shotLines) ln.visible = T >= ln.userData.t && T < ln.userData.t + .15;
+  if (flarePts) {
+    const arr = flarePts.geometry.attributes.position.array;
+    flareSrc.forEach((fl, i) => {
+      const k = Math.floor((T - fl.t0) * 20);
+      const p = k < 0 ? null : fl.path[Math.min(fl.path.length - 1, k)];
+      if (p && k < fl.path.length) arr.set([p.p.x, p.p.y, p.p.z], i * 3); else arr.set([0, -1e5, 0], i * 3);
+    });
+    flarePts.geometry.attributes.position.needsUpdate = true;
+  }
+  for (const m of marks) { if (+m.dataset.t <= T || whole) place(m, m._p, esc(m.dataset.label)); else m.hidden = true; }
+  if ($("follow").checked) {
+    const d = s.p.clone().sub(controls.target);
+    controls.target.add(d); camera.position.add(d);
+  }
+  controls.update();
+  $("scrub").value = Math.round(T / duration * 1000);
+  $("clock").textContent = T.toFixed(2) + " / " + duration.toFixed(1) + " s";
+  renderer.render(scene, camera);
+}
+
+function resize() {
+  const w = view.clientWidth, h = view.clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h); camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(view);
+
+function syncPlay() { $("play").textContent = playing ? "❚❚" : "▶"; $("play").setAttribute("aria-label", playing ? "暂停" : "播放"); }
+$("play").addEventListener("click", () => { if (!playing && T >= duration) T = 0; playing = !playing; syncPlay(); });
+$("scrub").addEventListener("input", e => { T = e.target.value / 1000 * duration; playing = false; syncPlay(); });
+$("fit").addEventListener("click", fit);
+
+// ---- Simulator panel
+let fig = 0;
+function buildFigs() {
+  const box = $("figs");
+  ZH.forEach((zh, i) => {
+    const b = document.createElement("button");
+    b.innerHTML = `${zh}<small>${NAME[i]} · ${LENGTH[i]} tick</small>`;
+    b.setAttribute("aria-pressed", i === fig);
+    b.addEventListener("click", () => { fig = i; [...box.children].forEach((c, j) => c.setAttribute("aria-pressed", j === fig)); runSim(); });
+    box.appendChild(b);
+  });
+}
+function runSim() {
+  const S = +$("spd").value, A = +$("alt").value;
+  $("spdO").textContent = S + " m/s"; $("altO").textContent = A + " m";
+  $("trig").innerHTML = TRIG[fig];
+  const tr = simulate(fig, S, A, $("foeOn").checked);
+  load(tr, "模拟 · " + tr.label);
+  playing = true; syncPlay();
+}
+["spd", "alt"].forEach(id => $(id).addEventListener("input", runSim));
+$("foeOn").addEventListener("change", runSim);
+
+// ---- Log panel
+function setMode(log) {
+  $("modeSim").setAttribute("aria-pressed", !log); $("modeLog").setAttribute("aria-pressed", log);
+  $("simPanel").hidden = log; $("simParams").hidden = log; $("logPanel").hidden = !log;
+  if (!log) runSim();
+  else if (logTracks) showShip($("ship").value);
+}
+$("modeSim").addEventListener("click", () => setMode(false));
+$("modeLog").addEventListener("click", () => setMode(true));
+
+function ingest(text, name) {
+  const msg = $("logMsg");
+  const { ships, bad } = parseTrace(text);
+  const ids = [...ships.keys()].filter(id => ships.get(id).rows.length > 1);
+  if (!ids.length) { msg.hidden = false; msg.textContent = "没读到王牌飞行记录。请确认是 logs/radaraddon/ace_*.ndjson（或 ace_*.log），而不是 latest.log。"; return; }
+  logTracks = new Map(ids.map(id => [id, { tr: trackOf(ships.get(id)), n: ships.get(id).rows.length }]));
+  const sel = $("ship"); sel.textContent = "";
+  for (const id of ids) { const o = document.createElement("option"); o.value = id; o.textContent = `ship ${id} · ${logTracks.get(id).n} 个采样 · ${logTracks.get(id).tr.events.length} 个事件`; sel.appendChild(o); }
+  $("shipBox").hidden = false;
+  msg.hidden = !bad; msg.textContent = bad ? `跳过 ${bad} 行无法识别的内容。` : "";
+  logName = name;
+  showShip(ids[0]);
+}
+let logName = "";
+function showShip(id) {
+  const e = logTracks && logTracks.get(id);
+  if (!e) return;
+  load(e.tr, "日志 · " + logName + " · ship " + id);
+  playing = true; syncPlay();
+}
+$("ship").addEventListener("change", e => showShip(e.target.value));
+function readFile(f) { const r = new FileReader(); r.onload = () => ingest(String(r.result), f.name); r.readAsText(f); }
+$("file").addEventListener("change", e => { if (e.target.files[0]) readFile(e.target.files[0]); });
+const drop = $("drop");
+["dragenter", "dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", e => { const f = e.dataTransfer.files[0]; if (f) readFile(f); });
+$("paste").addEventListener("input", e => { if (e.target.value.trim().length > 20) ingest(e.target.value, "粘贴内容"); });
+
+buildFigs();
+resize();
+runSim();
+requestAnimationFrame(frame);
+</script>

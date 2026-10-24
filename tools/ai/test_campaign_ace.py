@@ -70,10 +70,26 @@ check("boost = d > BOOST_MIN && nose.dot(rel.scale(1 / d)) > BOOST_CONE;" in ace
       and "if (ahead < -.2 && dist < NATIVE_FOE_RANGE && (dist >= CHASE_RANGE || closing <= 0 && dist > REVERSE_MIN)) {" in ace,
       "afterburner only with the foe ahead and far; figures more often; reversal onto a foe left behind or after an overshoot")
 trace = (ROOT / "src/main/java/com/yourname/radaraddon/campaign/AceTrace.java").read_text(encoding="utf-8")
-check('AceTrace.fly(l, sid, "taov", pos, vel, nose, agl(l, pos), fp, foeVel(foe, fp), boost);' in ace
+check('AceTrace.fly(l, sid, "taov", -1, pos, vel, nose, local(ship, 1, 0, 0), agl(l, pos), foe, fp, foeVel(foe, fp), boost);' in ace
       and 'AceTrace.event(l, sid, "start "' in ace and 'AceTrace.event(l, sid, "end "' in ace and "AceTrace.close();" in ace
-      and '"ace_" + LocalDateTime.now().format(FILE_TS) + ".log"' in trace and "->" not in trace and "::" not in trace,
-      "flight trace logs/radaraddon/ace_*.log: position, velocity, nose, foe every half second; figure start / end")
+      and '"ace_" + LocalDateTime.now().format(FILE_TS) + ".ndjson"' in trace and "->" not in trace and "::" not in trace
+      and "(now - m.start) % AceTrace.FIGURE_SAMPLE == 0" in ace and r'append(",\"w\":")' in trace,
+      "flight trace logs/radaraddon/ace_*.ndjson: position, velocity, nose, wing, foe (every 5 ticks, every 2 in a figure); figure start / end")
+# the 3D viewer (tools/ai/ace_viewer.html) simulates the figures with a port of AcePilot.pose: its constants and formulas must stay in step
+viewer = (ROOT / "tools/ai/ace_viewer.html").read_text(encoding="utf-8")
+maneuver = (ROOT / "src/main/java/com/yourname/radaraddon/campaign/AceManeuver.java").read_text(encoding="utf-8")
+lengths = re.search(r"LENGTH = \{([^}]*)\}", maneuver).group(1).replace(" ", "")
+same = [
+    "peak * (1 - smooth((t - .55) / .45))", "s * (.4 + .35 * smooth((t - .55) / .45))", "s * (1 - .65 * Math.sin(Math.PI * t))",
+    "Math.PI * smooth(Math.min(1, t / .25))", "s * (1 + .2 * smooth(t))", "Math.PI * smooth(Math.min(1, t / .7))", "s * (1 - .2 * smooth(t))",
+    "side.multiplyScalar(-r * w * Math.sin(phi))".replace("side.multiplyScalar", "side.scale"),
+]
+check("const LENGTH = [" + lengths.replace(",", ", ") + "];" in viewer
+      and "COBRA_PITCH = " + re.search(r"COBRA_PITCH = (\d+)", ace).group(1) + "," in viewer
+      and "FIGURE_SPEED_MAX = " + re.search(r"FIGURE_SPEED_MAX = (\d+)", ace).group(1) + ";" in viewer
+      and all(f in ace for f in same) and all(f.replace("side.scale", "side.multiplyScalar") in viewer for f in same)
+      and 'o.k === "fly"' in viewer and 'o.k === "ev"' in viewer and "o.w" in viewer and "o.ft" in viewer,
+      "3D viewer: figure model in step with AcePilot.pose / AceManeuver.LENGTH; reads the NDJSON trace")
 # moving parts: every contraption row sits on a compact_flap controller of the TAOV blueprint
 sys.path.insert(0, str(ROOT / "tools/ai"))
 import jar_ai_blueprint as jb  # noqa: E402
