@@ -313,11 +313,11 @@ public final class CampaignBodies {
             Vec3 at=u.pos;boolean clear=false;if(u.kind!=CampaignKind.SHIP)for(int up=16;up<=64&&!clear;up+=16){u.pos=at.add(0,up,0);clear=clearSpawn(l,u);}
             if(!clear){u.pos=at;u.diagnostic="spawn_volume_not_clear";return false;}
         }
-        AIVehicleUnit template=find(u.blueprint);
-        if(template==null&&u.kind==CampaignKind.FIGHTER){String other=u.blueprint.endsWith("FOX3")?"default:noxes-FOX2":"default:noxes-FOX3";template=find(other);if(template!=null)u.blueprint=other;}
+        AIVehicleUnit template=spawnable(u.blueprint);
+        if(template==null&&u.kind==CampaignKind.FIGHTER){String other=u.blueprint.endsWith("FOX3")?"default:noxes-FOX2":"default:noxes-FOX3";template=spawnable(other);if(template!=null)u.blueprint=other;}
         // Missing variant (an older bundle without the torpedo/mine/AGM il-28 or the AGM helicopter): fall back to the base airframe.
-        if(template==null&&u.kind==CampaignKind.BOMBER&&!u.blueprint.equals(CampaignRuntime.BOMBER_RAID)){template=find(CampaignRuntime.BOMBER_RAID);if(template!=null)u.blueprint=CampaignRuntime.BOMBER_RAID;}
-        if(template==null&&u.kind==CampaignKind.HELI){template=find(CampaignRuntime.HELI_FALLBACK);if(template!=null)u.blueprint=CampaignRuntime.HELI_FALLBACK;}
+        if(template==null&&u.kind==CampaignKind.BOMBER&&!u.blueprint.equals(CampaignRuntime.BOMBER_RAID)){template=spawnable(CampaignRuntime.BOMBER_RAID);if(template!=null)u.blueprint=CampaignRuntime.BOMBER_RAID;}
+        if(template==null&&u.kind==CampaignKind.HELI){template=spawnable(CampaignRuntime.HELI_FALLBACK);if(template!=null)u.blueprint=CampaignRuntime.HELI_FALLBACK;}
         if(template==null){u.diagnostic="missing_blueprint:"+u.blueprint;if(u.spawnFails==0)com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("Campaign unit {}: TAOV blueprint {} not found",u.id,u.blueprint);return false;}
         // TAOV spawns from its AI pool; an empty pool made spawns fail silently. Take a slot first (= /cai join taov blank, only when none is free).
         if(!com.yourname.radaraddon.arena.TaovAiBridge.ensurePoolSlot(l)){u.diagnostic="taov_pool_empty";return false;}
@@ -325,7 +325,7 @@ public final class CampaignBodies {
         try{
             AIVehicleBlackboard bb=info(u);bb.generateDistance=4000;
             AISpawnResult result=TaovAISpawningUtils.spawnVehicleFromUnit(template,u.pos,l,bb);
-            if(result==null||result.status!=AISpawnResult.Status.SUCCESS||result.id<=0){u.diagnostic="spawn_rejected";u.representation="VIRTUAL";return false;}
+            if(result==null||result.status!=AISpawnResult.Status.SUCCESS||result.id<=0){u.diagnostic="spawn_rejected";u.representation="VIRTUAL";if(result!=null&&result.id>0)dropOrphan(l,result.id);return false;}
             u.shipId=result.id;d.shipsChanged();Object ship=VsPhysics.shipById(l,u.shipId);
             if(ship==null){u.diagnostic="awaiting_spawn_ack";return false;}
             return bind(l,d,u,ship);
@@ -410,6 +410,28 @@ public final class CampaignBodies {
         // A ship only needs the volume above the waterline clear (the seabed check is done when it is placed: CampaignTerrain.spawnShip).
         for(BlockPos b:BlockPos.betweenClosed(p.offset(-x,-y,-z),p.offset(x,y,z))){if(u.kind==CampaignKind.SHIP&&b.getY()<l.getSeaLevel()-1)continue;var chunk=l.getChunkSource().getChunkNow(b.getX()>>4,b.getZ()>>4);if(chunk==null)return false;var state=chunk.getBlockState(b);if(!state.isAir()&&!(u.kind==CampaignKind.SHIP&&!state.getFluidState().isEmpty()))return false;}
         return true;
+    }
+    /**
+     * find(), unless TAOV has no schematic for that row: spawning it anyway made TAOV abort halfway and leave the pool's one-block blank
+     * hull flying as the aircraft (10-24: helicopters were default:rseji-AGM, whose bundled file is keyed default:rsAGM; "has no schematic
+     * loaded", then a 100 kg hull under 7e7 N, its AI fake player generating chunks after it, TPS 1, out of memory). Null sends the
+     * caller down its fallback chain.
+     */
+    static AIVehicleUnit spawnable(String key){
+        AIVehicleUnit t=find(key);
+        if(t!=null&&com.yourname.radaraddon.arena.TaovAiBridge.schematicMissing(t.namespace+"-"+t.name)){
+            if(MISSING_LOGGED.add(key))com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("Campaign: TAOV pool row {} has no loaded schematic; not spawning it",key);
+            return null;
+        }
+        return t;
+    }
+    private static final java.util.Set<String> MISSING_LOGGED=new java.util.HashSet<>();
+    /** A hull a failed TAOV spawn still handed back: take it out of the AI pool and delete it, so it cannot fly off as a husk. */
+    static void dropOrphan(ServerLevel l,long id){
+        TEARDOWN.add(id);
+        try{com.yourname.radaraddon.munitions.AiCombatMass.discardAi(l,id);com.yourname.radaraddon.vs2.VS2ShipOps.deleteShipById(l,id);}
+        catch(RuntimeException ex){com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("Campaign: could not remove failed spawn hull {}: {}",id,ex.toString());}
+        finally{TEARDOWN.remove(id);}
     }
     public static AIVehicleUnit find(String key){
         for(String cat:new String[]{AIVehicleUnitList.COMMON_AIRCRAFT,AIVehicleUnitList.RAIDS,"taov_core:common_ship","taov_core:riot","taov_core:common_island"}){

@@ -310,13 +310,20 @@ def collect(repo: Repo) -> tuple[list[str], list[str], list[tuple]]:
         except ToolError as e:
             errors.append(f"{f}: {e}")
             continue
+        alias = None
         if f != file_name(ns, name):
-            # TAOV 只认 schematicsKey，文件名不参与；旧文件不改，只提示（新文件由 add 保证一致）
-            warns.append(f"{f}: 内部键是 {ns}:{name}，与文件名不一致；游戏里要用 {ns}:{name}")
+            # TAOV 只认 schematicsKey；DsBundledAiSchematics.inject 另按文件名登记一份（10-24：池行 default:rseji-AGM 无蓝图，
+            # TAOV 生成失败留下一格空壳全推力飞走，TPS 1）。旧文件不改，只提示（新文件由 add 保证一致）
+            base = f[:-4]
+            if "-" in base and not ("FOX2-2" in f or "FOX3-2" in f):
+                alias = tuple(base.split("-", 1))
+                seen.setdefault(alias, f)
+            warns.append(f"{f}: 内部键是 {ns}:{name}，与文件名不一致；游戏里 {ns}:{name}"
+                         + (f" 和 {alias[0]}:{alias[1]}（注入时按文件名另登记）" if alias else "") + " 都可用")
         if (ns, name) in seen:
             errors.append(f"{f}: 键 {ns}:{name} 与 {seen[(ns, name)]} 重复")
         seen[(ns, name)] = f
-        has_pool = (ns, name) in pooled
+        has_pool = (ns, name) in pooled or (alias is not None and alias in pooled)
         if not has_pool:
             warns.append(f"{f}: 生成池没有对应行（只能用 /cai spawn 或竞技场按键调用）")
         rows.append((f, f"{ns}:{name}", has_pool))

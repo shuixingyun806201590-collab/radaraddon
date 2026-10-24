@@ -164,6 +164,22 @@ public final class TaovAiBridge {
     }
 
     /**
+     * True only when TAOV is there and says this schematic is not loaded (false when the bridge cannot tell).
+     * A spawn from a pool row whose schematic is missing does not just fail: TAOV logs "Failed to repair AI ship ... Abort spawn" and
+     * leaves the pool's one-block blank hull flying as that aircraft, its full thrust on 100 kg (10-24: TPS 1, then out of memory).
+     */
+    public static boolean schematicMissing(String fullKey) {
+        ensure();
+        if (!present) return false;
+        try {
+            Object key = makeKey(fullKey);
+            return key != null && getLoaded.invoke(schematicsField.get(null), key) == null;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /**
      * 在指定维度生成 AI 舰，并强制传送到该维度坐标。
      */
     public static long spawn(ServerLevel level, String fullKey, Vec3 pos, String[] errOut) {
