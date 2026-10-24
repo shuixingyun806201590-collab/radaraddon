@@ -8,7 +8,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 C = ROOT / "src/main/java/com/yourname/radaraddon/campaign"
-ace = (C / "CampaignAce.java").read_text(encoding="utf-8")
+camp = (C / "CampaignAce.java").read_text(encoding="utf-8")
+ace = (C / "AcePilot.java").read_text(encoding="utf-8")
 man = (C / "AceManeuver.java").read_text(encoding="utf-8")
 PASS = FAIL = 0
 
@@ -26,17 +27,18 @@ def rd(n):
     return (C / n).read_text(encoding="utf-8")
 
 
-check("if (in.isEmpty() || s.wave < CampaignSiege.WAVES || s.aceWave == s.wave) return;" in ace and "s.aceWave = s.wave;" in ace,
+check("if (in.isEmpty() || s.wave < CampaignSiege.WAVES || s.aceWave == s.wave) return;" in camp and "s.aceWave = s.wave;" in camp,
       "one ace per stronghold, at the final wave")
-check("u.hp = CampaignKind.FIGHTER.hp * HP_MULT;" in ace and "HP_MULT = 2, REWARD_MULT = 3" in ace
+check("u.hp = CampaignKind.FIGHTER.hp * HP_MULT;" in camp and "HP_MULT = 2, REWARD_MULT = 3" in camp
       and "int bounty=u.ace?CampaignAce.REWARD_MULT:1;" in rd("CampaignRewards.java"), "twice the hit points, three times the bounty")
 check('if(ace)t.putBoolean("ace",true);' in rd("CampaignUnit.java") and 'u.ace=t.getBoolean("ace");' in rd("CampaignUnit.java")
       and 't.putInt("aceWave",aceWave);' in rd("CampaignSite.java") and 's.aceWave=t.getInt("aceWave");' in rd("CampaignSite.java"),
       "ace flag and ace wave saved (additive keys; old saves read false / 0)")
 check("CampaignAce.site(l,d,s,in);" in rd("CampaignFront.java") and "if(u.ace)CampaignAce.tick(l,d,u,ship);" in rd("CampaignBodies.java")
-      and "CampaignAce.clear();" in rd("CampaignRuntime.java") and "else if(u.ace)VsPhysics.setStatic(ship,false);" in rd("CampaignWreck.java"),
+      and "public static void onUnload(LevelEvent.Unload e) {" in ace and "else if(u.ace)VsPhysics.setStatic(ship,false);" in rd("CampaignWreck.java"),
       "hooked into the siege, the live-unit tick, level unload and the shot-down fall")
-check("VsPhysics.setStatic(ship, true);" in ace and "VsPhysics.setStatic(ship, false);" in ace and "if (SEEN.add(sid) && !ACTIVE.containsKey(u.id)) VsPhysics.setStatic(ship, false);" in ace,
+check("VsPhysics.setStatic(ship, true);" in ace and "if (ticked == null || now - ticked > STALE) {" in ace and "forget(sid);\n\t\t\tVsPhysics.setStatic(ship, false);" in ace
+      and "end(l, sid, ship, m, false);" in ace,
       "figures hold the hull static and always give it back (also after a restart mid-figure)")
 check("next.y < l.getHeight(Heightmap.Types.MOTION_BLOCKING, col.getX(), col.getZ()) + 12" in ace and "agl < MIN_AGL" in ace
       and "agl > splitDepth(vel.length()) + 40" in ace, "never flies a figure into the ground; split-S only with the loop depth to spare")
@@ -45,6 +47,13 @@ check("DecoyCloudIndex.spawn(l, at, v, com.yourname.radaraddon.guidance.aam.Coun
 check("->" not in ace.replace("case AceManeuver.COBRA ->", "").replace("case AceManeuver.KULBIT ->", "").replace("case AceManeuver.ROLL ->", "")
       .replace("case AceManeuver.SPLIT_S ->", "").replace("default ->", "") and "::" not in ace, "no lambdas in the tick path")
 
+root = ROOT / "src/main/resources/data/radaraddon"
+check('BLUEPRINT = "default:" + AcePilot.BLUEPRINT_NAME;' in camp and 'BLUEPRINT_NAME = "FV-80";' in ace
+      and (root / "ai_schematics/default-FV-80.nbt").exists() and "default-FV-80.nbt" in (root / "ai_schematics/index.txt").read_text(encoding="utf-8")
+      and '"name":"FV-80"' in (root / "ai_vehicles/bundled.json").read_text(encoding="utf-8"), "the ace is the user's FV-80, bundled in the jar (/cai spawn default FV-80)")
+check("com.yourname.radaraddon.campaign.AcePilot.note(lvl, id, name);" in (ROOT / "src/main/java/com/yourname/radaraddon/ai/AiFarKeep.java").read_text(encoding="utf-8")
+      and "if (now - row.getValue() > 200 || CampaignBodies.member(l, sid)) {" in ace and "nearestPlayerVehicle(l, VsPhysics.worldPos(ship))" in ace,
+      "a /cai-spawned FV-80 flies the figures against the nearest player vehicle; campaign aces are not flown twice")
 # ---- figure geometry (model of CampaignAce.pose) ----
 def qmul(a, b):
     ax, ay, az, aw = a; bx, by, bz, bw = b

@@ -65,3 +65,4 @@ python tools/ai/jar_ai_blueprint.py sync --game "<实例目录>" --world "<训�
   不合约定的蓝图会侧飞（ch53 原沿 X、jet 朝北）。`python tools/ai/rotate_ai_blueprint.py IN OUT [--face 方块=朝向]` 顺时针转 90°（方块、方块实体坐标、KineticPos、
   facing/axis、copycat 半层/台阶正负侧及多态材质随之转），四次旋转逐字节还原。转好的 ch53 另存为新键 `default:ch53-2`（`default-ch53-2.nbt`，jet 朝南，
   ai_schematic 方块内名同改；用户 10-24：新名字免得实例文件夹里的旧 ch53 盖过 jar），原 `default-ch53.nbt` 保持不变；战役运输机用 ch53-2，缺时退回 ch53。
+- `default:FV-80`（用户 10-25 提供的王牌战斗机，weight 0 不自然刷新）：核对通过——机身沿 Z（Z -17..8、X -4..4），机头 +Z；ai_flight/ai_air/ai_weapon 与 6 台推进 jet 朝南，6 台升力 jet 朝上，jet_rudder 在尾部朝北，ai_manager/ai_schematic 朝北；机炮 (2,1,-4) 链接弹药箱 (0,1,-6)（偏移 -2,0,-2），弹药箱空由王牌飞控补弹。战役据点第 5 波的王牌与 `/cai spawn default FV-80` 召唤的都由 `AcePilot` 飞特技机动。

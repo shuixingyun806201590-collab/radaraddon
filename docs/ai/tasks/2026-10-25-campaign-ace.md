@@ -43,3 +43,4 @@
 ## 7 未定与风险
 - 运动学逐 tick 传送在客户端的平滑度、出口时 TAOV 接手瞬间的姿态跳变：待实机。
 - 用户将提供王牌机蓝图（核对：机身 Z 向、机头 +Z、ai_flight/ai_air/ai_weapon/发动机朝南、ai_manager/ai_schematic 朝北、炮与弹药箱链接），届时替换 `BLUEPRINT` 并入 jar。
+- 2026-10-25 用户发来 `default-FV-80.nbt` 核对摆放并要求 `/cai spawn` 也能直接召出：核对全部通过（见 JAR-AI-BLUEPRINTS）；`jar_ai_blueprint.py add --type aircraft --weight 0 --strength 120`，FILES 与中英文名同步。飞控拆为 `campaign/AcePilot`（按船 id、`l.getGameTime()` 计时；同 id 40 tick 未飞即重置并解除静态，防复用 id 与读档冻结），战役王牌经 `CampaignAce.tick` 调用；TAOV 原生 FV-80 由 `AiFarKeep.keepFromManager` 按 AI_INFO 名登记（`AcePilot.note`），世界 tick 中以最近的玩家 VS 载具（1500 格内）为目标飞同样的机动，战役单位跳过（不双飞）。注意：FV-80 只有一门机炮、无导弹挂架——王牌打法以机炮为主。test_campaign_ace 14 / test_jar_ai_blueprint 58 通过；编译待 Grok、运行待验。

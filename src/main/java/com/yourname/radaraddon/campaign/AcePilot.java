@@ -1,0 +1,398 @@
+package com.yourname.radaraddon.campaign;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.vs2.KinematicShipVelocity;
+import com.yourname.radaraddon.vs2.VS2ShipOps;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.level.LevelEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import org.joml.Quaterniond;
+import org.joml.Vector3d;
+
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * The ace's flying on top of the fighter AI (user 10-25 "王牌机…学习皇牌空战"), per hull: a cobra or kulbit when chased from behind
+ * (the chaser overshoots; the nose comes down and the guns open), a defensive barrel roll with flares when a missile is about to
+ * arrive, a split-S when pressed from above, guns on a head-on pass and an immelmann back round after it. TAOV's flight controller
+ * fights any nose-up past the flight path, so during a figure the hull is held static and posed each tick (AceManeuver), with vapour
+ * at the wingtips, then handed back to physics at the exit velocity. Flies the campaign's ace (CampaignAce) and any TAOV AI spawned
+ * from the ace blueprint (user 10-25: "/cai spawn 也能直接召唤出来"; AiFarKeep notes those hulls, the target is the nearest player
+ * in a VS vehicle). Keyed by ship id; a hull id not flown for STALE ticks starts fresh (ids are reused). Top-level class, no lambdas.
+ */
+@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class AcePilot {
+	private AcePilot() {}
+
+	/** Blueprint name (TAOV AI_INFO name) of the ace aircraft. */
+	public static final String BLUEPRINT_NAME = "FV-80";
+	/** Figures: global gap, per-figure cooldown (ticks). */
+	static final long GAP = 100, COOLDOWN = 360, ROLL_COOLDOWN = 200, STALE = 40;
+	/** Chased: target behind within CHASE_RANGE and closing. Head-on: guns inside HEADON_RANGE, immelmann once past. */
+	static final double CHASE_RANGE = 400, HEADON_RANGE = 600, GUN_CONE = .9, MISSILE_TTI = 2.5, MIN_AGL = 45, NATIVE_FOE_RANGE = 1500;
+
+	private static final Map<Long, AceManeuver> ACTIVE = new HashMap<>();
+	private static final Map<Long, long[]> READY = new HashMap<>();
+	private static final Map<Long, Long> LAST = new HashMap<>(), RADIO = new HashMap<>(), STOCKED = new HashMap<>(), TICKED = new HashMap<>();
+	private static final Set<Long> HEADON = new HashSet<>();
+	/** TAOV AI hulls of the ace blueprint (not campaign units): ship id to the game time AiFarKeep last noted it. */
+	private static final Map<Long, Long> NATIVE = new HashMap<>();
+	private static final String[][] LINES = {
+			{"想咬我的尾巴？太嫩了。", "冲过头了吧，菜鸟。"},
+			{"看好了，这才叫飞行。", "转一圈你就跟丢了？"},
+			{"导弹？给我滚开。", "这种东西也想打中我？"},
+			{"想从上面压我？做梦。", "高度换速度，懂吗。"},
+			{"对头？你先眨眼。", "再来一次，这次你跑不掉。"}};
+
+	static boolean flying(long sid) {
+		return ACTIVE.containsKey(sid);
+	}
+
+	/** AiFarKeep: a TAOV AI manager of this blueprint name is alive on this hull. */
+	public static void note(Object level, long sid, String name) {
+		if (sid <= 0 || !BLUEPRINT_NAME.equals(name) || !(level instanceof ServerLevel)) return;
+		if (NATIVE.size() > 64) NATIVE.clear();
+		NATIVE.put(sid, ((ServerLevel) level).getGameTime());
+	}
+
+	/** TAOV-spawned aces: flown here (campaign aces are flown from CampaignBodies.update instead). */
+	@SubscribeEvent
+	public static void onLevelTick(TickEvent.LevelTickEvent e) {
+		if (e.phase != TickEvent.Phase.END || !(e.level instanceof ServerLevel l) || NATIVE.isEmpty()) return;
+		long now = l.getGameTime();
+		for (Iterator<Map.Entry<Long, Long>> it = NATIVE.entrySet().iterator(); it.hasNext(); ) {
+			Map.Entry<Long, Long> row = it.next();
+			long sid = row.getKey();
+			Object ship = VsPhysics.shipById(l, sid);
+			if (ship == null) {
+				if (now - row.getValue() > 200) it.remove(); // another dimension's hull, or gone
+				continue;
+			}
+			if (now - row.getValue() > 200 || CampaignBodies.member(l, sid)) {
+				release(l, sid, ship);
+				it.remove();
+				continue;
+			}
+			tick(l, sid, ship, nearestPlayerVehicle(l, VsPhysics.worldPos(ship)), true);
+		}
+	}
+
+	private static Object nearestPlayerVehicle(ServerLevel l, Vec3 from) {
+		if (from == null) return null;
+		Object best = null;
+		double bestD = NATIVE_FOE_RANGE * NATIVE_FOE_RANGE;
+		for (ServerPlayer p : l.players()) {
+			if (p.isSpectator()) continue;
+			long ps = CampaignIntel.playerShip(p);
+			Object ship = ps == 0 ? null : VsPhysics.shipById(l, ps);
+			Vec3 at = ship == null ? null : VsPhysics.worldPos(ship);
+			if (at == null) continue;
+			double d = at.distanceToSqr(from);
+			if (d < bestD) {
+				bestD = d;
+				best = ship;
+			}
+		}
+		return best;
+	}
+
+	/**
+	 * One tick for an ace hull. Returns the figure being flown this tick (the caller mirrors its pose), else null.
+	 * mayFly false (shot down, retired, a teleported shell): any figure ends and the hull goes back to physics.
+	 */
+	static AceManeuver tick(ServerLevel l, long sid, Object ship, Object foe, boolean mayFly) {
+		long now = l.getGameTime();
+		Long ticked = TICKED.put(sid, now);
+		if (TICKED.size() > 256) TICKED.clear();
+		if (ticked == null || now - ticked > STALE) {
+			// A new hull on a reused id, or the first tick after a restart: VS saves "static" with the ship, so a hull saved mid-figure
+			// would stay frozen in the air.
+			forget(sid);
+			VsPhysics.setStatic(ship, false);
+		}
+		AceManeuver m = ACTIVE.get(sid);
+		if (m != null) {
+			if (!mayFly) {
+				end(l, sid, ship, m, false);
+				return null;
+			}
+			return fly(l, sid, ship, m, foe, now) ? m : null;
+		}
+		if (!mayFly || now % 5 != 0) return null;
+		Vec3 pos = VsPhysics.worldPos(ship), vel = VsPhysics.pointVelocity(ship, pos);
+		if (pos == null || vel == null) return null;
+		Vec3 nose = nose(ship);
+		guns(l, sid, ship, pos, nose, foe);
+		if (now - LAST.getOrDefault(sid, -GAP) < GAP) return null;
+		double agl = agl(l, pos);
+		if (agl < MIN_AGL) return null;
+		// A missile about to arrive: roll and flare, breaking away from it.
+		Entity missile = incoming(l, sid, pos, vel);
+		if (missile != null && ready(sid, AceManeuver.ROLL, now)) {
+			Vec3 to = missile.position().subtract(pos);
+			double side = nose.x * to.z - nose.z * to.x;
+			start(l, sid, ship, AceManeuver.ROLL, pos, vel, side > 0 ? -1.05 : 1.05, now);
+			return null;
+		}
+		if (foe == null) return null;
+		Vec3 fp = VsPhysics.worldPos(foe);
+		if (fp == null) return null;
+		Vec3 rel = fp.subtract(pos);
+		double dist = rel.length();
+		if (dist < 1) return null;
+		Vec3 dir = rel.scale(1 / dist);
+		double ahead = nose.dot(dir);
+		Vec3 fv = VsPhysics.pointVelocity(foe, fp);
+		double closing = fv == null ? 0 : -fv.subtract(vel).dot(dir);
+		// Chased from behind (and closing): cobra, or kulbit when the cobra is resting; from above with height to spare: split-S.
+		if (ahead < -.5 && dist < CHASE_RANGE && closing > 0) {
+			if (rel.y > 25 && agl > splitDepth(vel.length()) + 40 && ready(sid, AceManeuver.SPLIT_S, now)) start(l, sid, ship, AceManeuver.SPLIT_S, pos, vel, 0, now);
+			else if (ready(sid, AceManeuver.COBRA, now)) start(l, sid, ship, AceManeuver.COBRA, pos, vel, 0, now);
+			else if (ready(sid, AceManeuver.KULBIT, now)) start(l, sid, ship, AceManeuver.KULBIT, pos, vel, 0, now);
+			return null;
+		}
+		// Head-on: armed while closing nose to nose; once past, come back round over the top.
+		if (ahead > .9 && dist < HEADON_RANGE && closing > 0) HEADON.add(sid);
+		else if (HEADON.contains(sid) && ahead < 0 && dist < 300) {
+			HEADON.remove(sid);
+			if (ready(sid, AceManeuver.IMMELMANN, now)) start(l, sid, ship, AceManeuver.IMMELMANN, pos, vel, 0, now);
+		}
+		return null;
+	}
+
+	/** Ends any figure on this hull and gives it back to physics where it is. */
+	static void release(ServerLevel l, long sid, Object ship) {
+		AceManeuver m = ACTIVE.get(sid);
+		if (m != null) end(l, sid, ship, m, false);
+	}
+
+	private static void forget(long sid) {
+		ACTIVE.remove(sid);
+		READY.remove(sid);
+		LAST.remove(sid);
+		HEADON.remove(sid);
+		KinematicShipVelocity.remove(sid);
+	}
+
+	private static boolean ready(long sid, int type, long now) {
+		long[] r = READY.get(sid);
+		return r == null || now >= r[type];
+	}
+
+	private static void start(ServerLevel l, long sid, Object ship, int type, Vec3 pos, Vec3 vel, double breakYaw, long now) {
+		Vec3 flat = new Vec3(vel.x, 0, vel.z);
+		Vec3 fwd = flat.lengthSqr() < 1 ? nose(ship).multiply(1, 0, 1) : flat;
+		if (fwd.lengthSqr() < 1e-6) return;
+		fwd = fwd.normalize();
+		double speed = Math.max(20, Math.min(90, vel.length()));
+		ACTIVE.put(sid, new AceManeuver(type, now, pos, fwd, speed, breakYaw));
+		LAST.put(sid, now);
+		long[] r = READY.get(sid);
+		if (r == null) {
+			r = new long[AceManeuver.TYPES];
+			READY.put(sid, r);
+		}
+		r[type] = now + (type == AceManeuver.ROLL ? ROLL_COOLDOWN : COOLDOWN);
+		VsPhysics.setStatic(ship, true);
+		radio(l, sid, type, now);
+		RadarAddonMod.LOGGER.info("Ace ship {}: {} at {} m/s", sid, AceManeuver.NAME[type], Math.round(speed));
+	}
+
+	/** One tick of a figure: next pose along its path, terrain check, vapour, flares, guns. False when it ended this tick. */
+	private static boolean fly(ServerLevel l, long sid, Object ship, AceManeuver m, Object foe, long now) {
+		double t = m.t(now);
+		pose(m, t);
+		Vec3 next = m.pos.add(m.vel.scale(1 / 20.0));
+		BlockPos col = BlockPos.containing(next);
+		if (CampaignChunks.loaded(l, col) && next.y < l.getHeight(Heightmap.Types.MOTION_BLOCKING, col.getX(), col.getZ()) + 12) {
+			m.vel = new Vec3(m.vel.x, Math.abs(m.vel.y) + 10, m.vel.z); // pull out: never into the ground
+			end(l, sid, ship, m, true);
+			return false;
+		}
+		m.pos = next;
+		VS2ShipOps.teleportKinematic(l, ship, m.pos, m.rot, m.vel);
+		KinematicShipVelocity.put(sid, m.vel);
+		if (now % 2 == 0) vapour(l, ship, m);
+		if (m.type == AceManeuver.ROLL && t < .6 && (now - m.start) % 4 == 0) flares(l, sid, m);
+		// Nose coming down at the end of a cobra / kulbit: the chaser who overshot is in front of the guns.
+		if ((m.type == AceManeuver.COBRA && t > .55 || m.type == AceManeuver.KULBIT && t > .75) && now % 2 == 0) {
+			Vector3d n = m.rot.transform(new Vector3d(0, 0, 1));
+			guns(l, sid, ship, m.pos, new Vec3(n.x, n.y, n.z), foe);
+		}
+		if (t >= 1) {
+			end(l, sid, ship, m, true);
+			return false;
+		}
+		return true;
+	}
+
+	/** Pose and velocity at t (0..1) of the figure, in its level frame (tools/ai/test_campaign_ace.py models this). */
+	static void pose(AceManeuver m, double t) {
+		double s = m.speed;
+		Quaterniond q = new Quaterniond(m.level);
+		Vec3 v;
+		switch (m.type) {
+			case AceManeuver.COBRA -> {
+				double th = t < .35 ? Math.toRadians(110) * smooth(t / .35) : t < .55 ? Math.toRadians(110) : Math.toRadians(110) * (1 - smooth((t - .55) / .45));
+				double sp = t < .55 ? s * (1 - .6 * smooth(t / .55)) : s * (.4 + .35 * smooth((t - .55) / .45));
+				q.rotateX(-th);
+				v = m.fwd.scale(sp).add(0, t < .55 ? 2 : 0, 0);
+			}
+			case AceManeuver.KULBIT -> {
+				double th = Math.PI * 2 * smooth(t);
+				q.rotateX(-th);
+				v = m.fwd.scale(s * (1 - .65 * Math.sin(Math.PI * t))).add(0, 3 * Math.sin(Math.PI * t), 0);
+			}
+			case AceManeuver.ROLL -> {
+				double psi = m.breakYaw * smooth(t), phi = Math.PI * 2 * smooth(t);
+				q = new Quaterniond().rotationY(Math.atan2(m.fwd.x, m.fwd.z) + psi).rotateZ(phi);
+				Vec3 f = rotY(m.fwd, psi), side = new Vec3(f.z, 0, -f.x);
+				double r = 6, w = Math.PI * 2 / (m.length() / 20.0); // helix round the flight path
+				v = f.scale(s).add(side.scale(-r * w * Math.sin(phi))).add(0, .5 * r * w * Math.cos(phi), 0); // flattened vertically
+			}
+			case AceManeuver.SPLIT_S -> {
+				double phi = Math.PI * smooth(Math.min(1, t / .25)), th = t < .25 ? 0 : Math.PI * smooth((t - .25) / .75);
+				q.rotateZ(phi).rotateX(-th);
+				double sp = s * (1 + .2 * smooth(t));
+				v = m.fwd.scale(sp * Math.cos(th)).add(0, -sp * Math.sin(th), 0);
+			}
+			default -> { // IMMELMANN
+				double th = Math.PI * smooth(Math.min(1, t / .7)), phi = t < .7 ? 0 : Math.PI * smooth((t - .7) / .3);
+				q.rotateX(-th).rotateZ(phi);
+				double sp = s * (1 - .2 * smooth(t));
+				v = m.fwd.scale(sp * Math.cos(th)).add(0, sp * Math.sin(th), 0);
+			}
+		}
+		m.rot = q;
+		m.vel = v;
+	}
+
+	/** Loop depth of a split-S at this speed (blocks): twice the loop radius. */
+	static double splitDepth(double speed) {
+		double s = Math.max(20, Math.min(90, speed)), loopSeconds = AceManeuver.LENGTH[AceManeuver.SPLIT_S] * .75 / 20.0;
+		return 2 * s * loopSeconds / Math.PI;
+	}
+
+	private static void end(ServerLevel l, long sid, Object ship, AceManeuver m, boolean flyOn) {
+		ACTIVE.remove(sid);
+		KinematicShipVelocity.remove(sid);
+		VsPhysics.setStatic(ship, false);
+		if (flyOn) VS2ShipOps.teleportKinematic(l, ship, m.pos, m.rot, m.vel);
+	}
+
+	/** Hull nose in the world (local +Z, the aircraft convention). */
+	private static Vec3 nose(Object ship) {
+		Quaterniond q = VsPhysics.rotation(ship);
+		if (q == null) return new Vec3(0, 0, 1);
+		Vector3d n = q.transform(new Vector3d(0, 0, 1));
+		return new Vec3(n.x, n.y, n.z);
+	}
+
+	private static double agl(ServerLevel l, Vec3 p) {
+		BlockPos col = BlockPos.containing(p);
+		if (!CampaignChunks.loaded(l, col)) return 1000;
+		return p.y - l.getHeight(Heightmap.Types.MOTION_BLOCKING, col.getX(), col.getZ());
+	}
+
+	/** A guided round aimed at this hull that arrives within MISSILE_TTI seconds (radaraddon missiles carry target_ship). */
+	private static Entity incoming(ServerLevel l, long sid, Vec3 pos, Vec3 vel) {
+		for (Entity e : l.getEntities((Entity) null, new AABB(pos, pos).inflate(300))) {
+			if (e.getPersistentData().getLong("target_ship") != sid) continue;
+			Vec3 to = pos.subtract(e.position());
+			double dist = to.length();
+			double closing = e.getDeltaMovement().scale(20).subtract(vel).dot(to.scale(1 / Math.max(1, dist)));
+			if (closing > 1 && dist / closing < MISSILE_TTI) return e;
+		}
+		return null;
+	}
+
+	/** Guns at the foe when it sits inside GUN_CONE of the nose within gun range; magazines kept stocked as for gunships. */
+	private static void guns(ServerLevel l, long sid, Object ship, Vec3 pos, Vec3 nose, Object foe) {
+		if (foe == null) return;
+		Vec3 fp = VsPhysics.worldPos(foe);
+		if (fp == null) return;
+		Vec3 rel = fp.subtract(pos);
+		double dist = rel.length();
+		if (dist > 500 || dist < 5 || nose.dot(rel.scale(1 / dist)) < GUN_CONE) return;
+		long now = l.getGameTime();
+		if (now >= STOCKED.getOrDefault(sid, 0L)) {
+			if (STOCKED.size() > 256) STOCKED.clear();
+			STOCKED.put(sid, now + 100);
+			com.yourname.radaraddon.deadlystrike.DsMountedGuns.stock(l, ship, 16);
+		}
+		Vec3 fv = VsPhysics.pointVelocity(foe, fp);
+		Vec3 aim = fp.add(fv == null ? Vec3.ZERO : fv.scale(dist / 300.0)); // lead for a round at about 15 blocks/tick
+		com.yourname.radaraddon.deadlystrike.DsMountedGuns.fire(l, ship, sid, aim, GUN_CONE);
+	}
+
+	/** Condensation off both wingtips while pulling. */
+	private static void vapour(ServerLevel l, Object ship, AceManeuver m) {
+		AABB local = VsPhysics.localBounds(ship);
+		double half = local == null ? 6 : Math.max(2, Math.min(20, local.getXsize() / 2));
+		Vector3d r = m.rot.transform(new Vector3d(1, 0, 0));
+		for (int side = -1; side <= 1; side += 2) {
+			l.sendParticles(ParticleTypes.CLOUD, m.pos.x + r.x * half * side, m.pos.y + r.y * half * side, m.pos.z + r.z * half * side,
+					1, 0, 0, 0, 0);
+		}
+	}
+
+	/** Two flares behind and below, through the countermeasure index IR seekers already read. */
+	private static void flares(ServerLevel l, long sid, AceManeuver m) {
+		Vec3 back = m.vel.lengthSqr() < 1e-6 ? m.fwd.scale(-1) : m.vel.normalize().scale(-1);
+		for (int i = -1; i <= 1; i += 2) {
+			Vec3 dir = back.add(new Vec3(back.z, 0, -back.x).scale(.6 * i)).add(0, -.4, 0).normalize();
+			Vec3 at = m.pos.add(dir.scale(4));
+			Vec3 v = com.yourname.radaraddon.guidance.aam.DecoyCloudIndex.shootVel(l, dir, 1.2f, 8f).add(m.vel.scale(1 / 20.0));
+			com.yourname.radaraddon.guidance.aam.DecoyCloudIndex.spawn(l, at, v, com.yourname.radaraddon.guidance.aam.CountermeasureCloud.TYPE_FLARE, sid);
+			l.sendParticles(ParticleTypes.FLAME, at.x, at.y, at.z, 4, .3, .3, .3, .02);
+		}
+	}
+
+	/** A taunt in chat, at most one every 15 s per hull. */
+	private static void radio(ServerLevel l, long sid, int type, long now) {
+		if (now - RADIO.getOrDefault(sid, -1000L) < 300) return;
+		if (RADIO.size() > 256) RADIO.clear();
+		RADIO.put(sid, now);
+		String[] lines = LINES[type];
+		String line = lines[(int) Math.floorMod(now / 5, (long) lines.length)];
+		l.getServer().getPlayerList().broadcastSystemMessage(Component.literal("§6[无线电] 「" + CampaignAce.CALLSIGN + "」：§f" + line), false);
+	}
+
+	private static double smooth(double x) {
+		x = Math.max(0, Math.min(1, x));
+		return x * x * (3 - 2 * x);
+	}
+
+	private static Vec3 rotY(Vec3 v, double a) {
+		double c = Math.cos(a), s = Math.sin(a);
+		return new Vec3(v.x * c + v.z * s, v.y, -v.x * s + v.z * c);
+	}
+
+	@SubscribeEvent
+	public static void onUnload(LevelEvent.Unload e) {
+		if (!(e.getLevel() instanceof ServerLevel)) return;
+		ACTIVE.clear();
+		READY.clear();
+		LAST.clear();
+		RADIO.clear();
+		STOCKED.clear();
+		TICKED.clear();
+		HEADON.clear();
+		NATIVE.clear();
+	}
+}
