@@ -61,6 +61,7 @@ td:first-child { font-family: var(--font-mono); color: var(--gold); white-space:
       <button id="strike">空中打击群出动</button>
       <button id="arm">更换高级装备</button>
       <button id="nuke">战术武器支援</button>
+      <button id="budget">支线失败：提高预算</button>
       <button id="raid">轰炸机群临空</button>
     </div>
     <div class="group"><span>来袭</span>
@@ -88,6 +89,7 @@ td:first-child { font-family: var(--font-mono); color: var(--gold); white-space:
         <tr><td>打击群</td><td>第二波（烈度 2）"敌方空中打击群出动"：横条加高，冷色高空、太阳眩光、云海；高处 9 架轰炸机（三个楔队）按真透视分在近、中、远三处（近队大在左、中队居中、远队小在右贴近地平线），从下方能看到后掠翼和四个发动机吊舱，每架四条尾迹向远处汇聚，远机带雾色；低处贴着云顶一组战斗机双机与轰炸机同向从左往右：僚机落后约一个机身、在后上方，绕飞行轴做一圈滚筒（先爬升翻过顶、露机背，再朝镜头甩近到被横条裁掉一部分、露机腹，带着滚转直接冲出画面）；掠过时横条内画面震动（文字不动）；近处薄云飘过；约 4.8 秒合上</td></tr>
         <tr><td>换装</td><td>第三波（烈度 3）"敌方已获得批准更换高级装备"：装备升级、冲突升级，两次空中换挂：① 贴着武装直升机短翼跟拍，翼下 6 发黑色火箭弹先被框出（RKT ×6 LOADED），脱钩下沉、往左下方移出画面（REMOVE），四联装地狱火发射架从同一方向滑进来、抬上挂架"咔"地装上（白闪 + 一震，MOUNT → MOUNTED），4 枚导引头逐个变红锁定（HELLFIRE ×4 ARMED）；② 硬切（白帧 + 撕裂扫描线）到轰炸机翼下，三枚普通炸弹的挂架同样取下移走（BOMB ×3），大型空地导弹从同方向滑入装上并解锁（AGM ×2 ARMED）；约 5.6 秒合上</td></tr>
         <tr><td>核支援</td><td>最后一波（烈度 5）"敌方已获得战术武器支援"：夜里。① 先是台灯下的桌面：一叠报告，笔从右下伸进来在最上面一张的批准框里打红勾、抬笔移走（RELEASE REQUEST / PENDING → APPROVED）；② 硬切成左右分屏。左：战斗机正侧面，镜头推近到挂架上的反辐射导弹，右下方远处雷达的电波一圈圈扫过来，弹头处上下弹出两个模块图标——上面是雷达锅天线、两道红线依次划成叉（反辐射导引头），下面是黄色辐射标志、慢转并带呼吸红光和周期高光闪（核弹头），导引头先变琥珀色（EMITTER DETECTED）再变红锁定（LOCK），导弹脱钩点火拖烟飞出画面（LAUNCH），镜头拉回看到空挂架；右：地平线城镇，TAC-NUC SUPPORT，倒数 T-3 T-2 T-1，核爆白屏（闪光溢到左半边）、蘑菇云升起（凝结环、底部涌浪），尘土冲击墙扑到镜头时全套最狠的一震（DETONATION）；约 6.9 秒合上</td></tr>
+        <tr><td>支线失败</td><td>"支线任务失败 · 敌方提高支援预算"：① 桌上的预算申请（BUDGET REQUEST）被笔打红勾批准（PENDING → APPROVED）；② 硬切到俯视的作战地图桌：海、海岸线、等高线、方格和红色节点标记，台灯照着；一根长推杆把三堆红色棋子从桌边依次推到三个节点旁，每堆落定时桌面一震、节点被红色油性笔圈上、旁边弹出"+n"，左上读数 SUPPORT BUDGET 从 +0% 滚到 +40%；约 5.4 秒合上</td></tr>
         <tr><td>临空</td><td>（备用，暂不在演示里）第三波（烈度 3）"敌方轰炸机群临空"：一个连续的地面机位，黄昏、灰红烟云天空、地平线上一排城镇剪影；三机轰炸机编队从地平线正对镜头飞来（真透视，起初很小，最后一秒猛冲），炸弹落在它们前方，所以地毯式爆炸由远及近朝镜头推进——远处小、近处大，每一发有闪光、火球、贴地尘环和留下的烟柱；天上高炮炸开黑烟；爆炸越近横条晃得越厉害，近弹时画面一白；高潮时长机从头顶压过，机腹占满横条从上边冲出；约 5.2 秒合上</td></tr>
         <tr><td>H4</td><td>边缘标记：折角箭头指向来袭方向，细线剪影机头朝你，角框从大到小锁定；代号 ×数量解码出现，下面距离（KM）和中文机种。战斗机、直升机白色；轰炸机编队红色双箭头、每秒硬闪两次；运输直升机黄色菱形标记并带提示音。</td></tr>
       </table>
@@ -101,7 +103,7 @@ td:first-child { font-family: var(--font-mono); color: var(--gold); white-space:
         <tr><td>5.0</td><td>空中空位补上武装直升机，左侧来袭</td></tr>
         <tr><td>8.5</td><td>升到第 2 波，空中栏位 +1</td></tr>
         <tr><td>11 / 12.5</td><td>敌方空中打击群出动；轰炸机编队 ×4 从后方来袭，轰炸机栏位占满</td></tr>
-        <tr><td>15</td><td>本波延长 +5:00</td></tr>
+        <tr><td>15 / 15.8</td><td>本波延长 +5:00；支线任务失败 · 敌方提高支援预算</td></tr>
         <tr><td>18</td><td>运输直升机从左后方来袭（提示音）</td></tr>
         <tr><td>21 / 23.5</td><td>一架战斗机被击落，空位开始冷却；升到第 3 波</td></tr>
         <tr><td>26</td><td>"敌方已获得批准更换高级装备"（第 3 波：直升机、轰炸机挂 AGM）</td></tr>
@@ -736,6 +738,39 @@ function armPos(st) {
   const d = st - ARM_LAUNCH, drop = 9 * Math.pow(Math.min(d, .15), 2) * 10 + (d > .15 ? 3 * (d - .15) : 0), go = d < .1 ? 0 : .5 * 650 * Math.pow(d - .1, 2);
   return [x0 + go, y0 + drop, d > .1 ? 1 : 0];
 }
+/* a report on a desk under a lamp, its approval box ticked in red by a pen that comes in and lifts away (pt: s into the shot) */
+function drawDesk(cx, y, bh, mid, pt, shx, shy, al) {
+  const zoom = 1 + .06 * ease(seg(pt, 0, 1.7));
+  push(); ctx.translate(cx + shx, mid + shy); ctx.scale(zoom, zoom); ctx.translate(-cx, -mid);
+  fill(poly([cx - 260, y - 10, cx + 260, y - 10, cx + 260, y + bh + 10, cx - 260, y + bh + 10]), '#17120e', 1);
+  fill(ell(cx - 20, y + 64, 210, 60), '#3a2a1c', .55); fill(ell(cx - 20, y + 66, 130, 38), '#5a4028', .35);   // the lamp's pool of light
+  const PX = cx - 95, PY = y + 36, PW = 150;   // the top sheet runs off the bottom of the band
+  fill(poly([PX + 4, PY + 5, PX + PW + 6, PY + 5, PX + PW + 6, y + bh + 20, PX + 4, y + bh + 20]), '#000', .35);   // the stack's shadow
+  for (const [ox, oy, rot, col] of [[8, -5, 2.6, '#bdb4a2'], [-7, -3, -1.8, '#cfc6b3'], [3, -1.5, .9, '#ddd5c3']]) {   // the sheets under it, a little askew
+    push(); ctx.translate(PX + PW / 2 + ox, PY + 40 + oy); ctx.rotate(rot * Math.PI / 180); fill(poly([-PW / 2, -40, PW / 2, -40, PW / 2, 60, -PW / 2, 60]), col, 1); pop();
+  }
+  fill(poly([PX, PY, PX + PW, PY, PX + PW, y + bh + 20, PX, y + bh + 20]), '#ece6d8', 1);
+  fill(poly([PX + 10, PY + 5, PX + 78, PY + 5, PX + 78, PY + 9, PX + 10, PY + 9]), '#2a2620', .8);   // heading
+  stroke(poly([PX + 104, PY + 3, PX + 140, PY + 3, PX + 140, PY + 13, PX + 104, PY + 13]), .8, '#c0281c', .85);   // classification stamp
+  fill(poly([PX + 108, PY + 7, PX + 136, PY + 7, PX + 136, PY + 9, PX + 108, PY + 9]), '#c0281c', .7);
+  for (let i = 0; i < 3; i++) { const w = (PW - 20) * (.55 + .4 * Math.abs(Math.sin(i * 2.3 + 1))); fill(poly([PX + 10, PY + 16 + i * 5, PX + 10 + w, PY + 16 + i * 5, PX + 10 + w, PY + 17.5 + i * 5, PX + 10, PY + 17.5 + i * 5]), '#5a554c', .55); }   // text lines
+  const bx = PX + 69, by = PY + 38;   // the approval box
+  fill(poly([PX + 10, by - 1, PX + 52, by - 1, PX + 52, by + 1, PX + 10, by + 1]), '#2a2620', .7);
+  stroke(poly([bx - 9, by - 6, bx + 9, by - 6, bx + 9, by + 6, bx - 9, by + 6]), .7, '#2a2620', .9);
+  line(PX + 84, by + 5, PX + PW - 10, by + 5, .5, .6, '#2a2620');   // the signature line
+  const ink = tickAt(seg(pt, PEN_INK, PEN_DONE));
+  if (pt > PEN_INK) { const pth = new Path2D(); ink.forEach(([x0, y0], i) => i ? pth.lineTo(bx + x0, by + y0) : pth.moveTo(bx + x0, by + y0)); ctx.globalAlpha = .95 * al; ctx.strokeStyle = '#d42a1e'; ctx.lineWidth = 1.8; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke(pth); }
+  // the pen: comes in from the lower right, writes, lifts away up and right; its shadow drifts off when it lifts
+  const end = ink[ink.length - 1], from = [cx + 210, y + bh + 50], to = [cx + 230, y - 30];
+  let tx, ty, lift;
+  if (pt < PEN_INK) { const u = outCubic(seg(pt, PEN_IN, PEN_INK)); tx = from[0] + (bx + TICK[0][0] - from[0]) * u; ty = from[1] + (by + TICK[0][1] - from[1]) * u; lift = 1 - u * .85; }
+  else if (pt < PEN_DONE) { tx = bx + end[0]; ty = by + end[1]; lift = .1; }
+  else { const u = Math.pow(seg(pt, PEN_DONE, PEN_OUT), 2); tx = bx + end[0] + (to[0] - bx - end[0]) * u; ty = by + end[1] + (to[1] - by - end[1]) * u; lift = .1 + u; }
+  for (const [ox, oy, col, a2] of [[3 + 6 * lift, 4 + 8 * lift, '#000', .3], [0, 0, '#0d0f12', 1]]) {
+    push(); ctx.translate(tx + ox, ty + oy); ctx.rotate(35 * Math.PI / 180); ctx.scale(1.25, 1.25); for (const d of PEN) fill(P(d), col, a2); if (col !== '#000') { fill(P(PEN_CLIP), '#9aa0a8', 1); line(22, -1.6, 68, -1.6, .5, .5, '#5a6068'); } pop();
+  }
+  pop();
+}
 function drawNuke() {
   const f = S.nuke; if (!f) return;
   const t = sim - f.t0, D = NUKE_D; if (t > D) { S.nuke = null; return; }
@@ -751,36 +786,8 @@ function drawNuke() {
   const readouts = [];   // [x, y, rows] in screen space, riding with the shake
   if (desk) {
     // beat 1: the release request on a desk under a lamp; a pen ticks the approval box in red
-    const pt = t, zoom = 1 + .06 * ease(seg(pt, 0, NUKE_CUT));
-    push(); ctx.translate(cx + shx, mid + shy); ctx.scale(zoom, zoom); ctx.translate(-cx, -mid);
-    fill(poly([cx - 260, y - 10, cx + 260, y - 10, cx + 260, y + bh + 10, cx - 260, y + bh + 10]), '#17120e', 1);
-    fill(ell(cx - 20, y + 64, 210, 60), '#3a2a1c', .55); fill(ell(cx - 20, y + 66, 130, 38), '#5a4028', .35);   // the lamp's pool of light
-    const PX = cx - 95, PY = y + 36, PW = 150;   // the top sheet runs off the bottom of the band
-    fill(poly([PX + 4, PY + 5, PX + PW + 6, PY + 5, PX + PW + 6, y + bh + 20, PX + 4, y + bh + 20]), '#000', .35);   // the stack's shadow
-    for (const [ox, oy, rot, col] of [[8, -5, 2.6, '#bdb4a2'], [-7, -3, -1.8, '#cfc6b3'], [3, -1.5, .9, '#ddd5c3']]) {   // the sheets under it, a little askew
-      push(); ctx.translate(PX + PW / 2 + ox, PY + 40 + oy); ctx.rotate(rot * Math.PI / 180); fill(poly([-PW / 2, -40, PW / 2, -40, PW / 2, 60, -PW / 2, 60]), col, 1); pop();
-    }
-    fill(poly([PX, PY, PX + PW, PY, PX + PW, y + bh + 20, PX, y + bh + 20]), '#ece6d8', 1);
-    fill(poly([PX + 10, PY + 5, PX + 78, PY + 5, PX + 78, PY + 9, PX + 10, PY + 9]), '#2a2620', .8);   // heading
-    stroke(poly([PX + 104, PY + 3, PX + 140, PY + 3, PX + 140, PY + 13, PX + 104, PY + 13]), .8, '#c0281c', .85);   // classification stamp
-    fill(poly([PX + 108, PY + 7, PX + 136, PY + 7, PX + 136, PY + 9, PX + 108, PY + 9]), '#c0281c', .7);
-    for (let i = 0; i < 3; i++) { const w = (PW - 20) * (.55 + .4 * Math.abs(Math.sin(i * 2.3 + 1))); fill(poly([PX + 10, PY + 16 + i * 5, PX + 10 + w, PY + 16 + i * 5, PX + 10 + w, PY + 17.5 + i * 5, PX + 10, PY + 17.5 + i * 5]), '#5a554c', .55); }   // text lines
-    const bx = PX + 69, by = PY + 38;   // the approval box
-    fill(poly([PX + 10, by - 1, PX + 52, by - 1, PX + 52, by + 1, PX + 10, by + 1]), '#2a2620', .7);
-    stroke(poly([bx - 9, by - 6, bx + 9, by - 6, bx + 9, by + 6, bx - 9, by + 6]), .7, '#2a2620', .9);
-    line(PX + 84, by + 5, PX + PW - 10, by + 5, .5, .6, '#2a2620');   // the signature line
-    const ink = tickAt(seg(pt, PEN_INK, PEN_DONE));
-    if (pt > PEN_INK) { const pth = new Path2D(); ink.forEach(([x0, y0], i) => i ? pth.lineTo(bx + x0, by + y0) : pth.moveTo(bx + x0, by + y0)); ctx.globalAlpha = .95 * al; ctx.strokeStyle = '#d42a1e'; ctx.lineWidth = 1.8; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke(pth); }
-    // the pen: comes in from the lower right, writes, lifts away up and right; its shadow drifts off when it lifts
-    const end = ink[ink.length - 1], from = [cx + 210, y + bh + 50], to = [cx + 230, y - 30];
-    let tx, ty, lift;
-    if (pt < PEN_INK) { const u = outCubic(seg(pt, PEN_IN, PEN_INK)); tx = from[0] + (bx + TICK[0][0] - from[0]) * u; ty = from[1] + (by + TICK[0][1] - from[1]) * u; lift = 1 - u * .85; }
-    else if (pt < PEN_DONE) { tx = bx + end[0]; ty = by + end[1]; lift = .1; }
-    else { const u = Math.pow(seg(pt, PEN_DONE, PEN_OUT), 2); tx = bx + end[0] + (to[0] - bx - end[0]) * u; ty = by + end[1] + (to[1] - by - end[1]) * u; lift = .1 + u; }
-    for (const [ox, oy, col, a2] of [[3 + 6 * lift, 4 + 8 * lift, '#000', .3], [0, 0, '#0d0f12', 1]]) {
-      push(); ctx.translate(tx + ox, ty + oy); ctx.rotate(35 * Math.PI / 180); ctx.scale(1.25, 1.25); for (const d of PEN) fill(P(d), col, a2); if (col !== '#000') { fill(P(PEN_CLIP), '#9aa0a8', 1); line(22, -1.6, 68, -1.6, .5, .5, '#5a6068'); } pop();
-    }
-    pop();
+    const pt = t;
+    drawDesk(cx, y, bh, mid, pt, shx, shy, al);
     readouts.push([cx + 98, y + 44, [['RELEASE REQUEST', pt - .1, W], pt < PEN_DONE ? ['PENDING', pt - .25, AMB] : ['APPROVED', pt - PEN_DONE, HOS]]]);
   } else {
     const lcx = cx - 98, rcx = cx + 98, PW2 = 193;   // the two halves, 4 px apart
@@ -883,6 +890,92 @@ function drawNuke() {
   line(cx - tick - 20, y + 27, cx - tick, y + 27, .8, open, HOS); line(cx + tick, y + 27, cx + tick + 20, y + 27, .8, open, HOS);
   K.alpha = 1;
 }
+/* "支线任务失败 · 敌方提高支援预算" (side mission failed, user: the enemy raises its support budget - a command map table,
+   a heap of pieces pushed onto the map by the nodes, and the report signing). 1) the budget request ticked APPROVED on
+   the desk; 2) a hard cut to the plotting table from above under a lamp: sea, coastline, contours, grid and the red
+   node marks; a long rake pushes three clusters of red pieces up from the table edge onto the map beside three nodes
+   in turn; as each lands, a grease-pencil ring is drawn round its node and "+n" pops beside it, while the readout
+   "SUPPORT BUDGET" counts up. */
+const BUDGET_D = 5.4, BUDGET_H = 92, BUDGET_CUT = 1.6;
+/* the three pushes: node (from the band centre, from the band top), pieces, start (s from the cut) */
+const BUDGET_PUSH = [[-120, 62, 4, .25], [-10, 52, 3, 1.2], [112, 64, 4, 2.15]], PUSH_LEN = .65;
+const PIECE_AT = [[0, 0], [-7.4, -5.4], [-7.4, 5.4], [-14.8, 0]];   // a cluster: along the push, across it
+function piece(x, y) {   // a red token from above: shadow, body, lit top, a white unit mark
+  fill(circ(x + 1.3, y + 1.7, 4.1), '#000', .4); fill(circ(x, y, 4.1), '#8a1c16', 1); fill(circ(x - .6, y - .6, 2.8), '#c8443a', 1);
+  line(x - 1.9, y - .5, x + 1.9, y - .5, .6, .9, '#ece6d8'); line(x, y - 1.7, x, y + 1.2, .6, .9, '#ece6d8');
+}
+function drawBudget() {
+  const f = S.budget; if (!f) return;
+  const t = sim - f.t0, D = BUDGET_D; if (t > D) { S.budget = null; return; }
+  const cx = GW / 2, bw = 390, bh = BUDGET_H, y = 56, mid = y + bh / 2;
+  const open = outCubic(seg(t, 0, .3)), close = ease(seg(t, D - .4, D)), h = bh * open * (1 - close), top = y + (bh - h) / 2;
+  if (h < .5) return;
+  const al = flicker(t, D - .4, D), desk = t < BUDGET_CUT, mt = t - BUDGET_CUT;
+  let amp = .12;
+  if (!desk) for (const [, , , s0] of BUDGET_PUSH) amp += .9 * Math.exp(-Math.pow((mt - s0 - PUSH_LEN) / .06, 2));   // a knock as each heap lands
+  const shx = amp * (Math.sin(t * 53) + .6 * Math.sin(t * 71 + 1.1)), shy = amp * (Math.sin(t * 61 + .4) + .6 * Math.sin(t * 79 + 2.6));
+  ctx.save(); ctx.beginPath(); ctx.rect(cx - bw / 2, top, bw, h); ctx.clip();
+  K.alpha = al;
+  const readouts = [], tags = [];
+  if (desk) {
+    drawDesk(cx, y, bh, mid, t, shx, shy, al);
+    readouts.push([cx + 98, y + 44, [['BUDGET REQUEST', t - .1, W], t < PEN_DONE ? ['PENDING', t - .25, AMB] : ['APPROVED', t - PEN_DONE, HOS]]]);
+  } else {
+    const zoom = 1.04 + .05 * ease(seg(mt, 0, D - BUDGET_CUT));
+    push(); ctx.translate(cx + shx, mid + shy); ctx.scale(zoom, zoom); ctx.rotate(-1.5 * Math.PI / 180); ctx.translate(-cx, -mid);
+    // the table: sea, a coast, land with contours, a grid, under a lamp
+    fill(poly([cx - 260, y - 30, cx + 260, y - 30, cx + 260, y + bh + 30, cx - 260, y + bh + 30]), '#22343a', 1);
+    const coast = [], cy = k => y + 34 + 6 * Math.sin(k * .9) + 3 * Math.sin(k * 2.3 + 1);
+    for (let k = -14; k <= 14; k++) coast.push(cx + k * 19, cy(k));
+    fill(poly([...coast, cx + 270, y + bh + 30, cx - 270, y + bh + 30]), '#5e5c44', 1);
+    for (const d of [8, 18, 30]) { const pth = new Path2D(); for (let k = -14; k <= 14; k++) { const xx = cx + k * 19, yy = cy(k) + d + 3 * Math.sin(k * 1.4 + d); k === -14 ? pth.moveTo(xx, yy) : pth.lineTo(xx, yy); } stroke(pth, .4, '#3f3e2c', .7); }   // contours
+    for (let gx = -240; gx <= 240; gx += 40) line(cx + gx, y - 30, cx + gx, y + bh + 30, .3, .25, '#d8d0b0');   // grid
+    for (let gy = -20; gy <= bh + 20; gy += 40) line(cx - 260, y + gy, cx + 260, y + gy, .3, .25, '#d8d0b0');
+    fill(ell(cx, mid + 10, 230, 70), '#ffe2a8', .1);   // lamp light
+    for (const [nx, ny] of BUDGET_PUSH) {   // the node marks
+      const x = cx + nx, yy = y + ny;
+      fill(poly([x, yy - 3.4, x + 3.4, yy, x, yy + 3.4, x - 3.4, yy]), '#c0281c', .95); stroke(circ(x, yy, 6), .5, '#c0281c', .6);
+    }
+    let added = 0;
+    for (const [nx, ny, n, s0] of BUDGET_PUSH) {
+      const x = cx + nx, yy = y + ny, tx = x + 10, ty = yy + 9, sx = tx + 70, sy = y + bh + 40, d = mt - s0;
+      if (d < 0) continue;
+      const u = outCubic(seg(d, 0, PUSH_LEN)), px = sx + (tx - sx) * u, py = sy + (ty - sy) * u, len = Math.hypot(tx - sx, ty - sy), dx = (tx - sx) / len, dy = (ty - sy) / len;
+      for (let i = 0; i < n; i++) { const [al2, ac] = PIECE_AT[i]; piece(px + dx * al2 - dy * ac, py + dy * al2 + dx * ac); }   // the heap
+      const back = d < PUSH_LEN + .1 ? 0 : Math.pow(seg(d, PUSH_LEN + .1, PUSH_LEN + .45), 2) * 120;   // the rake: head behind the heap, handle off the table
+      const hx = px - dx * (20 + back), hy = py - dy * (20 + back);
+      if (back < 119) {
+        line(hx - dy * 13, hy + dx * 13, hx + dy * 13, hy - dx * 13, 2, 1, '#2a1c12');
+        line(hx, hy, hx - dx * 230, hy - dy * 230, 1.4, 1, '#3a2a1c'); line(hx, hy - .5, hx - dx * 230, hy - dy * 230 - .5, .4, .5, '#8a6a48');
+      }
+      if (d > PUSH_LEN) {   // the grease-pencil ring and the count
+        const r = seg(d, PUSH_LEN, PUSH_LEN + .3), pth = new Path2D();
+        for (let i = 0; i <= 24 * r; i++) { const ang = -2 + i / 24 * Math.PI * 2.15, rr = 15 + 1.2 * Math.sin(i * 1.7); i ? pth.lineTo(x + 4 + Math.cos(ang) * rr, yy + 4 + Math.sin(ang) * rr * .8) : pth.moveTo(x + 4 + Math.cos(ang) * rr, yy + 4 + Math.sin(ang) * rr * .8); }
+        ctx.globalAlpha = .9 * al; ctx.strokeStyle = '#d42a1e'; ctx.lineWidth = 1.3; ctx.lineCap = 'round'; ctx.stroke(pth);
+        tags.push([x + 20, yy - 12, '+' + n, d - PUSH_LEN]); added += n;
+      }
+    }
+    pop();
+    const pct = Math.round(40 * ease(seg(mt, .2, 3)));
+    readouts.push([cx - 188, y + 36, [['SUPPORT BUDGET', mt - .1, W], ['+' + pct + '%', mt - .2, AMB]]]);
+  }
+  if (t > BUDGET_CUT - .06 && t < BUDGET_CUT + .1) {   // the hard cut: a white frame and torn scanline slices
+    ctx.globalAlpha = .35 * al; ctx.fillStyle = '#e9eef0'; ctx.fillRect(cx - bw / 2, y, bw, bh);
+    for (let k = 0; k < 6; k++) { ctx.globalAlpha = .5 * al; ctx.fillStyle = k % 2 ? '#0d0f12' : '#e9eef0'; ctx.fillRect(cx - bw / 2 + 40 * Math.sin(k * 7.1 + t * 90), y + bh * ((k * .37 + t * 5) % 1), bw, 2 + k % 3); }
+  }
+  ctx.globalAlpha = .07 * al; ctx.fillStyle = '#000'; for (let ly2 = top; ly2 < top + h; ly2 += 2) ctx.fillRect(cx - bw / 2, ly2, bw, .7);
+  K.alpha = 1;
+  for (const [lx, ly, rows] of readouts) rows.forEach(([str, tt, col], j) => { if (str && tt > 0) text(decode(str, tt, .3), lx + shx, ly + shy + j * 8, 6, 600, col, al, 'left', true, 1.2); });
+  for (const [lx, ly, str, tt] of tags) text(decode(str, tt, .2), lx + shx, ly + shy, 8, 700, HOS, al, 'left', true, .5);
+  text(decode('SIDE MISSION FAILED · ENEMY SUPPORT BUDGET RAISED', t - .25, .45), cx, y + 12, 6, 500, HOS, al, 'center', true, 1.6);
+  text(decode('支线任务失败 · 敌方提高支援预算', t - .35, .5), cx, y + 21, 14, 700, W, al, 'center');
+  ctx.restore();
+  K.alpha = al * open * (1 - close);
+  line(cx - bw / 2 + 30, top, cx + bw / 2 - 30, top, .5, .5, W2); line(cx - bw / 2 + 30, top + h, cx + bw / 2 - 30, top + h, .5, .5, W2);
+  const tick = Math.max(72, 14 * 15 / 2 + 8);
+  line(cx - tick - 20, y + 27, cx - tick, y + 27, .8, open, HOS); line(cx + tick, y + 27, cx + tick + 20, y + 27, .8, open, HOS);
+  K.alpha = 1;
+}
 function mixHex(a, b, k) {
   const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16), ch = sh => Math.round(((pa >> sh) & 255) * (1 - k) + ((pb >> sh) & 255) * k);
   return '#' + ((ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).padStart(6, '0');
@@ -908,7 +1001,7 @@ function jet(x, y, fs, t, phi = 0) {
 
 /* ---------- model (mirrors ContestHud.java) ---------- */
 let sim = 0, speed = 1, yaw = 0;
-const S = { nuke: null, arm: null, raid: null, strike: null, front: null, active: false, site: 3, level: 0, levelAt: -9, waveEnd: 0, extendAt: -9, extendBy: 0, rollFrom: '', rollAt: -9, openAt: -9, closedAt: -9, lastChange: -9, banner: null, air: [], bomb: [], slotsChange: -9, inc: [] };
+const S = { budget: null, nuke: null, arm: null, raid: null, strike: null, front: null, active: false, site: 3, level: 0, levelAt: -9, waveEnd: 0, extendAt: -9, extendBy: 0, rollFrom: '', rollAt: -9, openAt: -9, closedAt: -9, lastChange: -9, banner: null, air: [], bomb: [], slotsChange: -9, inc: [] };
 const change = () => { S.lastChange = sim; };
 const roll = () => { S.rollFrom = clock(S.waveEnd - sim); S.rollAt = sim; };
 function open(site, waveS) {
@@ -921,6 +1014,7 @@ function strike() { S.strike = { t0: sim }; }
 function raid() { S.raid = { t0: sim }; }
 function arm() { S.arm = { t0: sim }; }
 function nuke() { S.nuke = { t0: sim }; }
+function budget() { S.budget = { t0: sim }; }
 function levelUp(waveS) { if (!S.active || S.level >= 5) return; roll(); S.level++; S.levelAt = sim; S.waveEnd = sim + waveS; change(); klaxon(); }
 function extend(s) { if (!S.active) return; roll(); S.waveEnd += s; S.extendAt = sim; S.extendBy = s; change(); }
 const slot = (kind, cdS) => ({ kind, cd0: sim, cd1: kind ? sim : sim + (cdS || 0), added: -9, filled: kind ? sim : -9 });
@@ -1185,6 +1279,7 @@ const SCRIPT = [
   [11, () => strike()],
   [12.5, () => { incoming('bomber', 4, 170, -2, 6, .25, 9); fillSlot('bomb', 0, 'bomber'); }],
   [15, () => extend(300)],
+  [15.8, () => budget()],
   [18, () => incoming('transport', 1, -125, 2, 2.6, .1, 8)],
   [21, () => emptySlot('air', 0, 20)],
   [23.5, () => levelUp(300)],
@@ -1218,7 +1313,7 @@ function frame(now) {
   runAuto();
   ctx.setTransform(gs * dpr, 0, 0, gs * dpr, 0, 0);
   backdrop();
-  drawVignette(); drawWave(); drawSlots(); drawIncoming(); drawThreat(); drawBanner(); drawFront(); drawStrike(); drawRaid(); drawArm(); drawNuke();
+  drawVignette(); drawWave(); drawSlots(); drawIncoming(); drawThreat(); drawBanner(); drawFront(); drawStrike(); drawRaid(); drawArm(); drawNuke(); drawBudget();
   ctx.globalAlpha = 1;
   requestAnimationFrame(frame);
 }
@@ -1235,6 +1330,7 @@ $('strike').addEventListener('click', () => { manual(); strike(); });
 $('raid').addEventListener('click', () => { manual(); raid(); });
 $('arm').addEventListener('click', () => { manual(); arm(); });
 $('nuke').addEventListener('click', () => { manual(); nuke(); });
+$('budget').addEventListener('click', () => { manual(); budget(); });
 $('slot').addEventListener('click', () => { manual(); if (!S.active) open(3, 300); addSlot(S.air.length <= S.bomb.length ? 'air' : 'bomb', 20); });
 const INC = { fighter: [2, 40, -1.5, 4.2, .22, 8.5], heli: [1, -70, 1, 3, .12, 7], bomber: [4, 170, -2, 6, .25, 9], transport: [1, -125, 2, 2.6, .1, 8] };
 document.querySelectorAll('button[data-inc]').forEach(b => b.addEventListener('click', () => { manual(); if (!S.active) open(3, 300); incoming(b.dataset.inc, ...INC[b.dataset.inc]); }));

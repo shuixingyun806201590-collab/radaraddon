@@ -67,6 +67,11 @@ import static com.yourname.radaraddon.campaign.client.ThreatIcons.seg;
  *    back to the empty pylon. Right: the skyline, "TAC-NUC SUPPORT / T-3 T-2 T-1", a detonation - white-out spilling into
  *    the left half, a fireball climbing into a mushroom cloud with a condensation ring and base surge, and the dust shock
  *    wall rolling in at the lens with the heaviest shake of the set.
+ * Side-mission-failed cut-in "支线任务失败 · 敌方提高支援预算" (user 10-24: the enemy raises its support budget - a command
+ *    map table with pieces pushed onto it by the nodes, and the report signing): the budget request ticked APPROVED on
+ *    the desk, then a hard cut to the plotting table from above under a lamp (sea, coast, contours, grid, red node marks):
+ *    a long rake pushes three heaps of red pieces up from the table edge beside three nodes in turn; as each lands the
+ *    table knocks, a grease-pencil ring goes round the node and "+n" pops beside it, while "SUPPORT BUDGET" counts up.
  * Animation only for now: the contest server logic feeds it through the static calls below; /contesthud demo plays a script.
  * Every look-and-feel constant is in the block right below, for tuning.
  */
@@ -140,6 +145,14 @@ public final class ContestHud {
     static final double[] ARM_ON_JET = {-3, 6.4, .6};
     /** When the missile's two module badges pop in (s from the cut): the anti-radiation seeker and the nuclear warhead. */
     static final double ARM_BADGES = 1.25;
+    /**
+     * Side-mission-failed cut-in "支线任务失败 · 敌方提高支援预算": length (s), height, the cut from the desk to the map table
+     * (s). BUDGET_PUSH: the three pushes {node x from the band centre, node y from the band top, pieces, start (s from the
+     * cut)}, each PUSH_LEN long; PIECE_AT: a cluster's pieces {along the push, across it}.
+     */
+    static final double BUDGET_LEN = 5.4, BUDGET_H = 92, BUDGET_CUT = 1.6, PUSH_LEN = .65;
+    static final double[][] BUDGET_PUSH = {{-120, 62, 4, .25}, {-10, 52, 3, 1.2}, {112, 64, 4, 2.15}};
+    static final double[][] PIECE_AT = {{0, 0}, {-7.4, -5.4}, {-7.4, 5.4}, {-14.8, 0}};
     private static final int[] HELI_CLOSE = {0, 1, 2, 3, 5};   // SIDE_HELI without its rocket pod: the swapped load goes there
     /** Strike band is taller than the frontline one: room for the altitude gap between the bomber stream and the two-ship. */
     static final double STRIKE_H = 92;
@@ -190,7 +203,7 @@ public final class ContestHud {
     private static boolean active;
     private static int level;
     private static int site;
-    private static double nukeAt = -99, armAt = -99, raidAt = -99, strikeAt = -99, frontAt = -99, openAt = -99, closedAt = -99, levelAt = -99, waveEnd, extendAt = -99, extendBy, lastChange = -99, slotsChange = -99, bannerAt = -99, rollAt = -99;
+    private static double budgetAt = -99, nukeAt = -99, armAt = -99, raidAt = -99, strikeAt = -99, frontAt = -99, openAt = -99, closedAt = -99, levelAt = -99, waveEnd, extendAt = -99, extendBy, lastChange = -99, slotsChange = -99, bannerAt = -99, rollAt = -99;
     private static String rollFrom = "";
     private static final java.util.Random RNG = new java.util.Random();
 
@@ -232,6 +245,9 @@ public final class ContestHud {
 
     /** "敌方已获得战术武器支援" cut-in (final wave: anti-radiation missiles, the release approved, a tactical nuclear strike). */
     public static void nuclear() { nukeAt = now(); }
+
+    /** "支线任务失败 · 敌方提高支援预算" cut-in (a side mission failed: the enemy raises its support budget). */
+    public static void budget() { budgetAt = now(); }
 
     public static void close() {
         if (!active) return;
@@ -307,7 +323,7 @@ public final class ContestHud {
 
     public static void clear() {
         active = false;
-        closedAt = bannerAt = frontAt = strikeAt = raidAt = armAt = nukeAt = -99;
+        closedAt = bannerAt = frontAt = strikeAt = raidAt = armAt = nukeAt = budgetAt = -99;
         AIR.clear(); BOMB.clear(); INCOMING.clear(); CHIME.clear();
     }
 
@@ -330,7 +346,7 @@ public final class ContestHud {
     /** Overlay layer (campaign_contest), between the stronghold panel and the kill notice. */
     public static void render(GuiGraphics g, int w, int h) {
         double now = now();
-        if (!active && now - closedAt > .5 && INCOMING.isEmpty() && now - frontAt > FRONT_LEN && now - strikeAt > STRIKE_LEN && now - raidAt > RAID_LEN && now - armAt > ARM_LEN && now - nukeAt > NUKE_LEN) return;
+        if (!active && now - closedAt > .5 && INCOMING.isEmpty() && now - frontAt > FRONT_LEN && now - strikeAt > STRIKE_LEN && now - raidAt > RAID_LEN && now - armAt > ARM_LEN && now - nukeAt > NUKE_LEN && now - budgetAt > BUDGET_LEN) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.options.hideGui || mc.player == null) return;
         float minPx = (float) (1.0 / mc.getWindow().getGuiScale());
@@ -347,6 +363,7 @@ public final class ContestHud {
         bottom = Math.max(bottom, raidCut(g, font, now, w, minPx));
         bottom = Math.max(bottom, armCut(g, font, now, w, minPx));
         bottom = Math.max(bottom, nukeCut(g, font, now, w, minPx));
+        bottom = Math.max(bottom, budgetCut(g, font, now, w, minPx));
         if (bottom > 0) CampaignFrontHud.bottom = Math.max(CampaignFrontHud.bottom, bottom);   // the kill notice stacks below
     }
 
@@ -965,57 +982,8 @@ public final class ContestHud {
         int ca2, cb2 = W;
         if (desk) {
             // beat 1: the release request on a desk under a lamp; a pen ticks the approval box in red
-            double pt = t, zoom = 1 + .06 * ease(seg(pt, 0, NUKE_CUT));
-            c.push();
-            c.translate(cx + shx, mid + shy); c.scale(zoom); c.translate(-cx, -mid);
-            c.fill(rect(cx - 260, y - 10, 520, bh + 20), 0x17120E, 1f);
-            c.fill(ThreatCanvas.circle(cx - 20, y + 64, 210, 60), 0x3A2A1C, .55f);   // the lamp's pool of light
-            c.fill(ThreatCanvas.circle(cx - 20, y + 66, 130, 38), 0x5A4028, .35f);
-            double px0 = cx - 95, py0 = y + 36, pw = 150;   // the top sheet runs off the bottom of the band
-            c.fill(rect(px0 + 4, py0 + 5, pw + 2, bh), 0x000000, .35f);   // the stack's shadow
-            double[][] under = {{8, -5, 2.6, 0xBDB4A2}, {-7, -3, -1.8, 0xCFC6B3}, {3, -1.5, .9, 0xDDD5C3}};   // the sheets under it, a little askew
-            for (double[] u : under) {
-                c.push(); c.translate(px0 + pw / 2 + u[0], py0 + 40 + u[1]); c.rotate(u[2]);
-                c.fill(rect(-pw / 2, -40, pw, 100), (int) u[3], 1f);
-                c.pop();
-            }
-            c.fill(rect(px0, py0, pw, bh), 0xECE6D8, 1f);
-            c.fill(rect(px0 + 10, py0 + 5, 68, 4), 0x2A2620, .8f);   // heading
-            c.stroke(rect(px0 + 104, py0 + 3, 36, 10), true, .8, 0xC0281C, .85f);   // classification stamp
-            c.fill(rect(px0 + 108, py0 + 7, 28, 2), 0xC0281C, .7f);
-            for (int i = 0; i < 3; i++) c.fill(rect(px0 + 10, py0 + 16 + i * 5, (pw - 20) * (.55 + .4 * Math.abs(Math.sin(i * 2.3 + 1))), 1.5), 0x5A554C, .55f);   // text lines
-            double bx = px0 + 69, by = py0 + 38;   // the approval box
-            c.fill(rect(px0 + 10, by - 1, 42, 2), 0x2A2620, .7f);
-            c.stroke(rect(bx - 9, by - 6, 18, 12), true, .7, 0x2A2620, .9f);
-            c.line(px0 + 84, by + 5, px0 + pw - 10, by + 5, .5, 0x2A2620, .6f);   // the signature line
-            double[] ink = tickPath(seg(pt, PEN_INK, PEN_DONE));
-            if (pt > PEN_INK) {
-                double[] pts = new double[ink.length];
-                for (int i = 0; i < ink.length; i += 2) { pts[i] = bx + ink[i]; pts[i + 1] = by + ink[i + 1]; }
-                c.stroke(pts, false, 1.8, 0xD42A1E, .95f);
-            }
-            // the pen: comes in from the lower right, writes, lifts away up and right; its shadow drifts off when it lifts
-            double ex = ink[ink.length - 2], ey = ink[ink.length - 1], fx = cx + 210, fy = y + bh + 50, gx = cx + 230, gy = y - 30, tx, ty, lift;
-            if (pt < PEN_INK) {
-                double u = outCubic(seg(pt, PEN_IN, PEN_INK));
-                tx = fx + (bx + TICK[0][0] - fx) * u; ty = fy + (by + TICK[0][1] - fy) * u; lift = 1 - u * .85;
-            } else if (pt < PEN_DONE) {
-                tx = bx + ex; ty = by + ey; lift = .1;
-            } else {
-                double u = Math.pow(seg(pt, PEN_DONE, PEN_OUT), 2);
-                tx = bx + ex + (gx - bx - ex) * u; ty = by + ey + (gy - by - ey) * u; lift = .1 + u;
-            }
-            for (int pass = 0; pass < 2; pass++) {   // shadow, then the pen
-                boolean shadow = pass == 0;
-                c.push(); c.translate(tx + (shadow ? 3 + 6 * lift : 0), ty + (shadow ? 4 + 8 * lift : 0)); c.rotate(35); c.scale(1.25);
-                for (String d : PEN) for (double[] part : ThreatPath.of(d).parts) c.fill(part, shadow ? 0x000000 : 0x0D0F12, shadow ? .3f : 1f);
-                if (!shadow) {
-                    for (double[] part : ThreatPath.of(PEN_CLIP).parts) c.fill(part, 0x9AA0A8, 1f);
-                    c.line(22, -1.6, 68, -1.6, .5, 0x5A6068, .5f);
-                }
-                c.pop();
-            }
-            c.pop();
+            double pt = t;
+            desk(c, cx, y, bh, mid, pt, shx, shy);
             lx1 = cx + 98; ly1 = y + 44;
             a1 = "RELEASE REQUEST"; ta1 = pt - .1;
             if (pt < PEN_DONE) { a2 = "PENDING"; ta2 = pt - .25; ca2 = AMB; } else { a2 = "APPROVED"; ta2 = pt - PEN_DONE; ca2 = HOS; }
@@ -1166,6 +1134,168 @@ public final class ContestHud {
         if (tb2 > 0) text(g, font, decode(b2, tb2, .3), lx2 + shx, ly2 + shy + 8, 6, cb2, al, 0, 1.2);
         cutTitle(g, font, c, t, cx, bw, y, bh, top, h, al, open * (1 - close), "TACTICAL WEAPONS SUPPORT AUTHORIZED", "敌方已获得战术武器支援");
         return (int) Math.ceil(y + bh);
+    }
+
+    /** Side-mission-failed cut-in; returns its bottom edge while shown. */
+    private static int budgetCut(GuiGraphics g, Font font, double now, int w, float minPx) {
+        double t = now - budgetAt, D = BUDGET_LEN;
+        if (t < 0 || t > D) return 0;
+        double cx = w / 2.0, bw = FRONT_W, bh = BUDGET_H, y = FRONT_Y, mid = y + bh / 2;
+        double open = outCubic(seg(t, 0, .3)), close = ease(seg(t, D - .4, D)), h = bh * open * (1 - close), top = y + (bh - h) / 2;
+        if (h < .5) return 0;
+        float al = (float) flicker(t, D - .4, D);
+        boolean onDesk = t < BUDGET_CUT;
+        double mt = t - BUDGET_CUT, amp = .12;
+        if (!onDesk) for (double[] pu : BUDGET_PUSH) amp += .9 * Math.exp(-Math.pow((mt - pu[3] - PUSH_LEN) / .06, 2));   // a knock as each heap lands
+        double shx = amp * (Math.sin(t * 53) + .6 * Math.sin(t * 71 + 1.1)), shy = amp * (Math.sin(t * 61 + .4) + .6 * Math.sin(t * 79 + 2.6));
+        g.enableScissor((int) Math.floor(cx - bw / 2), (int) Math.floor(top), (int) Math.ceil(cx + bw / 2), (int) Math.ceil(top + h));
+        ThreatCanvas c = new ThreatCanvas(g.pose().last().pose(), minPx);
+        c.begin();
+        c.alpha = al;
+        double lx, ly, z = 1, rot = 0;
+        String r1, r2;
+        double t1, t2;
+        int c2;
+        double[][] tags = new double[3][];   // {x, y, count, age} of each "+n", scene space
+        if (onDesk) {
+            desk(c, cx, y, bh, mid, t, shx, shy);
+            lx = cx + 98; ly = y + 44;
+            r1 = "BUDGET REQUEST"; t1 = t - .1;
+            if (t < PEN_DONE) { r2 = "PENDING"; t2 = t - .25; c2 = AMB; } else { r2 = "APPROVED"; t2 = t - PEN_DONE; c2 = HOS; }
+        } else {
+            z = 1.04 + .05 * ease(seg(mt, 0, D - BUDGET_CUT)); rot = -1.5;
+            c.push();
+            c.translate(cx + shx, mid + shy); c.scale(z); c.rotate(rot); c.translate(-cx, -mid);
+            // the table: sea, a coast, land with contours, a grid, under a lamp
+            c.fill(rect(cx - 260, y - 30, 520, bh + 60), 0x22343A, 1f);
+            double[] land = new double[2 * 31];
+            for (int k = -14; k <= 14; k++) { land[2 * (k + 14)] = cx + k * 19; land[2 * (k + 14) + 1] = coastY(y, k); }
+            land[58] = cx + 270; land[59] = y + bh + 30; land[60] = cx - 270; land[61] = y + bh + 30;
+            c.fill(land, 0x5E5C44, 1f);
+            for (double d : new double[]{8, 18, 30}) {   // contours
+                double[] con = new double[2 * 29];
+                for (int k = -14; k <= 14; k++) { con[2 * (k + 14)] = cx + k * 19; con[2 * (k + 14) + 1] = coastY(y, k) + d + 3 * Math.sin(k * 1.4 + d); }
+                c.stroke(con, false, .4, 0x3F3E2C, .7f);
+            }
+            for (int gx = -240; gx <= 240; gx += 40) c.line(cx + gx, y - 30, cx + gx, y + bh + 30, .3, 0xD8D0B0, .25f);   // grid
+            for (int gy = -20; gy <= bh + 20; gy += 40) c.line(cx - 260, y + gy, cx + 260, y + gy, .3, 0xD8D0B0, .25f);
+            c.fill(ThreatCanvas.circle(cx, mid + 10, 230, 70), 0xFFE2A8, .1f);   // lamp light
+            for (double[] pu : BUDGET_PUSH) {   // the node marks
+                double x = cx + pu[0], yy = y + pu[1];
+                c.fill(new double[]{x, yy - 3.4, x + 3.4, yy, x, yy + 3.4, x - 3.4, yy}, 0xC0281C, .95f);
+                c.stroke(ThreatCanvas.circle(x, yy, 6, 6), true, .5, 0xC0281C, .6f);
+            }
+            for (int pi = 0; pi < BUDGET_PUSH.length; pi++) {
+                double[] pu = BUDGET_PUSH[pi];
+                double x = cx + pu[0], yy = y + pu[1], tx = x + 10, ty = yy + 9, sx = tx + 70, sy = y + bh + 40, d = mt - pu[3];
+                if (d < 0) continue;
+                double u = outCubic(seg(d, 0, PUSH_LEN)), px = sx + (tx - sx) * u, py = sy + (ty - sy) * u, len = Math.hypot(tx - sx, ty - sy), dx = (tx - sx) / len, dy = (ty - sy) / len;
+                for (int i = 0; i < (int) pu[2]; i++) piece(c, px + dx * PIECE_AT[i][0] - dy * PIECE_AT[i][1], py + dy * PIECE_AT[i][0] + dx * PIECE_AT[i][1]);   // the heap
+                double back = d < PUSH_LEN + .1 ? 0 : Math.pow(seg(d, PUSH_LEN + .1, PUSH_LEN + .45), 2) * 120;   // the rake: head behind the heap, handle off the table
+                double hx = px - dx * (20 + back), hy = py - dy * (20 + back);
+                if (back < 119) {
+                    c.line(hx - dy * 13, hy + dx * 13, hx + dy * 13, hy - dx * 13, 2, 0x2A1C12, 1f);
+                    c.line(hx, hy, hx - dx * 230, hy - dy * 230, 1.4, 0x3A2A1C, 1f);
+                    c.line(hx, hy - .5, hx - dx * 230, hy - dy * 230 - .5, .4, 0x8A6A48, .5f);
+                }
+                if (d > PUSH_LEN) {   // the grease-pencil ring and the count
+                    int n = (int) Math.floor(24 * seg(d, PUSH_LEN, PUSH_LEN + .3));
+                    double[] ring = new double[2 * (n + 1)];
+                    for (int i = 0; i <= n; i++) {
+                        double ang = -2 + i / 24.0 * Math.PI * 2.15, rr = 15 + 1.2 * Math.sin(i * 1.7);
+                        ring[2 * i] = x + 4 + Math.cos(ang) * rr; ring[2 * i + 1] = yy + 4 + Math.sin(ang) * rr * .8;
+                    }
+                    if (n > 0) c.stroke(ring, false, 1.3, 0xD42A1E, .9f);
+                    tags[pi] = new double[]{x + 20, yy - 12, pu[2], d - PUSH_LEN};
+                }
+            }
+            c.pop();
+            lx = cx - 188; ly = y + 36;
+            r1 = "SUPPORT BUDGET"; t1 = mt - .1;
+            r2 = "+" + Math.round(40 * ease(seg(mt, .2, 3))) + "%"; t2 = mt - .2; c2 = AMB;
+        }
+        if (t > BUDGET_CUT - .06 && t < BUDGET_CUT + .1) {   // the hard cut: a white frame and torn scanline slices
+            c.fill(rect(cx - bw / 2, y, bw, bh), W, .35f);
+            for (int k = 0; k < 6; k++) c.fill(rect(cx - bw / 2 + 40 * Math.sin(k * 7.1 + t * 90), y + bh * ((k * .37 + t * 5) % 1), bw, 2 + k % 3), k % 2 == 1 ? 0x0D0F12 : W, .5f);
+        }
+        c.end();
+        if (t1 > 0) text(g, font, decode(r1, t1, .3), lx + shx, ly + shy, 6, W, al, 0, 1.2);
+        if (t2 > 0) text(g, font, decode(r2, t2, .3), lx + shx, ly + shy + 8, 6, c2, al, 0, 1.2);
+        double cr = Math.cos(Math.toRadians(rot)), sr = Math.sin(Math.toRadians(rot));
+        for (double[] tg : tags) {   // the counts, carried through the table's camera to the screen
+            if (tg == null) continue;
+            double ox = tg[0] - cx, oy = tg[1] - mid;
+            text(g, font, decode("+" + (int) tg[2], tg[3], .2), cx + shx + z * (ox * cr - oy * sr), mid + shy + z * (ox * sr + oy * cr), 8, HOS, al, 0, .5);
+        }
+        cutTitle(g, font, c, t, cx, bw, y, bh, top, h, al, open * (1 - close), "SIDE MISSION FAILED \u00b7 ENEMY SUPPORT BUDGET RAISED", "支线任务失败 · 敌方提高支援预算");
+        return (int) Math.ceil(y + bh);
+    }
+
+    /** The coastline on the map table: y of the k-th point. */
+    private static double coastY(double y, int k) { return y + 34 + 6 * Math.sin(k * .9) + 3 * Math.sin(k * 2.3 + 1); }
+
+    /** A red token from above: shadow, body, lit top, a white unit mark. */
+    private static void piece(ThreatCanvas c, double x, double y) {
+        c.fill(ThreatCanvas.circle(x + 1.3, y + 1.7, 4.1, 4.1), 0x000000, .4f);
+        c.fill(ThreatCanvas.circle(x, y, 4.1, 4.1), 0x8A1C16, 1f);
+        c.fill(ThreatCanvas.circle(x - .6, y - .6, 2.8, 2.8), 0xC8443A, 1f);
+        c.line(x - 1.9, y - .5, x + 1.9, y - .5, .6, 0xECE6D8, .9f);
+        c.line(x, y - 1.7, x, y + 1.2, .6, 0xECE6D8, .9f);
+    }
+
+    /** A report on a desk under a lamp, its approval box ticked in red by a pen that comes in and lifts away (pt: s into the shot). */
+    private static void desk(ThreatCanvas c, double cx, double y, double bh, double mid, double pt, double shx, double shy) {
+        double zoom = 1 + .06 * ease(seg(pt, 0, 1.7));
+        c.push();
+        c.translate(cx + shx, mid + shy); c.scale(zoom); c.translate(-cx, -mid);
+        c.fill(rect(cx - 260, y - 10, 520, bh + 20), 0x17120E, 1f);
+        c.fill(ThreatCanvas.circle(cx - 20, y + 64, 210, 60), 0x3A2A1C, .55f);   // the lamp's pool of light
+        c.fill(ThreatCanvas.circle(cx - 20, y + 66, 130, 38), 0x5A4028, .35f);
+        double px0 = cx - 95, py0 = y + 36, pw = 150;   // the top sheet runs off the bottom of the band
+        c.fill(rect(px0 + 4, py0 + 5, pw + 2, bh), 0x000000, .35f);   // the stack's shadow
+        double[][] under = {{8, -5, 2.6, 0xBDB4A2}, {-7, -3, -1.8, 0xCFC6B3}, {3, -1.5, .9, 0xDDD5C3}};   // the sheets under it, a little askew
+        for (double[] u : under) {
+            c.push(); c.translate(px0 + pw / 2 + u[0], py0 + 40 + u[1]); c.rotate(u[2]);
+            c.fill(rect(-pw / 2, -40, pw, 100), (int) u[3], 1f);
+            c.pop();
+        }
+        c.fill(rect(px0, py0, pw, bh), 0xECE6D8, 1f);
+        c.fill(rect(px0 + 10, py0 + 5, 68, 4), 0x2A2620, .8f);   // heading
+        c.stroke(rect(px0 + 104, py0 + 3, 36, 10), true, .8, 0xC0281C, .85f);   // classification stamp
+        c.fill(rect(px0 + 108, py0 + 7, 28, 2), 0xC0281C, .7f);
+        for (int i = 0; i < 3; i++) c.fill(rect(px0 + 10, py0 + 16 + i * 5, (pw - 20) * (.55 + .4 * Math.abs(Math.sin(i * 2.3 + 1))), 1.5), 0x5A554C, .55f);   // text lines
+        double bx = px0 + 69, by = py0 + 38;   // the approval box
+        c.fill(rect(px0 + 10, by - 1, 42, 2), 0x2A2620, .7f);
+        c.stroke(rect(bx - 9, by - 6, 18, 12), true, .7, 0x2A2620, .9f);
+        c.line(px0 + 84, by + 5, px0 + pw - 10, by + 5, .5, 0x2A2620, .6f);   // the signature line
+        double[] ink = tickPath(seg(pt, PEN_INK, PEN_DONE));
+        if (pt > PEN_INK) {
+            double[] pts = new double[ink.length];
+            for (int i = 0; i < ink.length; i += 2) { pts[i] = bx + ink[i]; pts[i + 1] = by + ink[i + 1]; }
+            c.stroke(pts, false, 1.8, 0xD42A1E, .95f);
+        }
+        // the pen: comes in from the lower right, writes, lifts away up and right; its shadow drifts off when it lifts
+        double ex = ink[ink.length - 2], ey = ink[ink.length - 1], fx = cx + 210, fy = y + bh + 50, gx = cx + 230, gy = y - 30, tx, ty, lift;
+        if (pt < PEN_INK) {
+            double u = outCubic(seg(pt, PEN_IN, PEN_INK));
+            tx = fx + (bx + TICK[0][0] - fx) * u; ty = fy + (by + TICK[0][1] - fy) * u; lift = 1 - u * .85;
+        } else if (pt < PEN_DONE) {
+            tx = bx + ex; ty = by + ey; lift = .1;
+        } else {
+            double u = Math.pow(seg(pt, PEN_DONE, PEN_OUT), 2);
+            tx = bx + ex + (gx - bx - ex) * u; ty = by + ey + (gy - by - ey) * u; lift = .1 + u;
+        }
+        for (int pass = 0; pass < 2; pass++) {   // shadow, then the pen
+            boolean shadow = pass == 0;
+            c.push(); c.translate(tx + (shadow ? 3 + 6 * lift : 0), ty + (shadow ? 4 + 8 * lift : 0)); c.rotate(35); c.scale(1.25);
+            for (String d : PEN) for (double[] part : ThreatPath.of(d).parts) c.fill(part, shadow ? 0x000000 : 0x0D0F12, shadow ? .3f : 1f);
+            if (!shadow) {
+                for (double[] part : ThreatPath.of(PEN_CLIP).parts) c.fill(part, 0x9AA0A8, 1f);
+                c.line(22, -1.6, 68, -1.6, .5, 0x5A6068, .5f);
+            }
+            c.pop();
+        }
+        c.pop();
     }
 
     /** Where the ARM is, in the fighter's units, st seconds after the cut: hanging, dropping clear, then firing away forward. {x, y, motor lit}. */

@@ -19,7 +19,7 @@ import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT)
 public final class ContestHudDemo {
     /** Script times, seconds after start; step i runs {@link #step}(i). */
-    private static final double[] AT = {.5, 2.5, 4.2, 5, 8.5, 11, 12.5, 15, 18, 21, 23.5, 26, 31.5, 34, 36.5, 46};
+    private static final double[] AT = {.5, 2.5, 4.2, 5, 8.5, 11, 12.5, 15, 15.8, 18, 21, 23.5, 26, 31.5, 34, 36.5, 46};
     private static double start = -1;
     private static int next;
     private static int site = 3;
@@ -74,11 +74,12 @@ public final class ContestHudDemo {
             case 5 -> ContestHud.strike();
             case 6 -> { group(ContestIncoming.BOMBER, 4, 170, 6000, 250, -2, 9); ContestHud.fillSlot(true, 0, ContestSlot.BOMBER); }
             case 7 -> ContestHud.extend(300);
-            case 8 -> group(ContestIncoming.TRANSPORT, 1, -125, 2600, 100, 2, 8);
-            case 9 -> ContestHud.emptySlot(false, 0, 20);
-            case 10, 12, 13 -> ContestHud.levelUp(300);
-            case 14 -> ContestHud.nuclear();
-            case 11 -> ContestHud.arm();
+            case 8 -> ContestHud.budget();
+            case 9 -> group(ContestIncoming.TRANSPORT, 1, -125, 2600, 100, 2, 8);
+            case 10 -> ContestHud.emptySlot(false, 0, 20);
+            case 11, 13, 14 -> ContestHud.levelUp(300);
+            case 12 -> ContestHud.arm();
+            case 15 -> ContestHud.nuclear();
             default -> ContestHud.close();
         }
     }
