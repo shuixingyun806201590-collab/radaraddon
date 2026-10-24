@@ -50,7 +50,7 @@ import static com.yourname.radaraddon.campaign.client.ThreatIcons.seg;
  *    so the carpet of blasts walks towards the camera - far ones small, near ones big, each a flash, a fireball, a dust
  *    ring, a lingering fire and smoke column; flak pops in the sky; the shake grows with every nearer blast, and the lead
  *    bomber roars overhead, out the top.
- * AGM-upgrade cut-in "敌方换装空地导弹" (third wave, user 10-23: helicopters and bombers now carry AGMs; "take the six
+ * AGM-upgrade cut-in "敌方已获得批准更换高级装备" (third wave, user 10-23: helicopters and bombers now carry AGMs; "take the six
  *    black rockets off, move them away, a quad Hellfire comes in from there and mounts; the bomber swaps its bombs for
  *    missiles likewise"): two loadout swaps in flight. Beat 1 tracks along an attack helicopter's stub wing, ground and
  *    wisps streaming past, rotor shadow flicking: the rocket rack is bracketed, unclips and slides off down and back, a
@@ -90,7 +90,7 @@ public final class ContestHud {
     static final String[] FRONT_BMR = {"M3.2 0 C3.2 1.77 1.77 3.2 0 3.2 C-1.77 3.2 -3.2 1.77 -3.2 0 C-3.2 -1.77 -1.77 -3.2 0 -3.2 C1.77 -3.2 3.2 -1.77 3.2 0 Z", "M2.5 -1.6 L44 1.4 L44 2.4 L2.5 1 Z", "M-2.5 -1.6 L-44 1.4 L-44 2.4 L-2.5 1 Z", "M14.6 2.6 C14.6 3.48 13.88 4.2 13 4.2 C12.12 4.2 11.4 3.48 11.4 2.6 C11.4 1.72 12.12 1 13 1 C13.88 1 14.6 1.72 14.6 2.6 Z", "M-11.4 2.6 C-11.4 3.48 -12.12 4.2 -13 4.2 C-13.88 4.2 -14.6 3.48 -14.6 2.6 C-14.6 1.72 -13.88 1 -13 1 C-12.12 1 -11.4 1.72 -11.4 2.6 Z", "M28.5 3.2 C28.5 4.03 27.83 4.7 27 4.7 C26.17 4.7 25.5 4.03 25.5 3.2 C25.5 2.37 26.17 1.7 27 1.7 C27.83 1.7 28.5 2.37 28.5 3.2 Z", "M-25.5 3.2 C-25.5 4.03 -26.17 4.7 -27 4.7 C-27.83 4.7 -28.5 4.03 -28.5 3.2 C-28.5 2.37 -27.83 1.7 -27 1.7 C-26.17 1.7 -25.5 2.37 -25.5 3.2 Z", "M-.6 -3 L-.4 -15 L.4 -15 L.6 -3 Z", "M0 -2 L15 -1.4 L15 -.8 L0 -1 Z", "M0 -2 L-15 -1.4 L-15 -.8 L0 -1 Z"};
     private static final double[][] RAID_BLASTS = new double[64][3], RAID_BOMBS = new double[16][3];
     /**
-     * AGM-upgrade cut-in "敌方换装空地导弹" (third wave): length (s), height, sky colours top → horizon, the hard cut (s).
+     * AGM-upgrade cut-in "敌方已获得批准更换高级装备" (third wave): length (s), height, sky colours top → horizon, the hard cut (s).
      * SWAP_HELI / SWAP_BMR: the loadout swap's beats (s from the beat's start): bracket the old load, unclip, gone, slid
      * in, snapped home, first seeker armed. SWAP_DIR: off down and back, and in from there. Side views, nose +x: RKT the
      * helicopter's unguided rocket (~26 units), AGM_S the Hellfire (~31), IRON_BOMB the bomber's iron bomb (~35), AGM_L its big
@@ -194,7 +194,7 @@ public final class ContestHud {
     /** "敌方轰炸机群临空" cut-in (third wave). */
     public static void raid() { raidAt = now(); }
 
-    /** "敌方换装空地导弹" cut-in (third wave: helicopters and bombers now carry AGMs). */
+    /** "敌方已获得批准更换高级装备" cut-in (third wave: helicopters and bombers now carry AGMs). */
     public static void arm() { armAt = now(); }
 
     public static void close() {
@@ -900,7 +900,7 @@ public final class ContestHud {
         else { s2 = "ARMED"; t2 = bt - armed; c2 = HOS; }
         if (t1 > 0) text(g, font, decode(s1, t1, .3), lx + shx, ly + shy, 6, W, al, 0, 1.2);
         if (t2 > 0) text(g, font, decode(s2, t2, .3), lx + shx, ly + shy + 8, 6, c2, al, 0, 1.2);
-        cutTitle(g, font, c, t, cx, bw, y, bh, top, h, al, open * (1 - close), "THREAT UPGRADE \u00b7 AGM ARMED", "敌方换装空地导弹");
+        cutTitle(g, font, c, t, cx, bw, y, bh, top, h, al, open * (1 - close), "THREAT UPGRADE \u00b7 AGM ARMED", "敌方已获得批准更换高级装备");
         return (int) Math.ceil(y + bh);
     }
 
@@ -926,8 +926,9 @@ public final class ContestHud {
         c.alpha = al * (float) edge;
         c.line(cx - bw / 2 + 30, top, cx + bw / 2 - 30, top, .5, W2, .5f);
         c.line(cx - bw / 2 + 30, top + h, cx + bw / 2 - 30, top + h, .5, W2, .5f);
-        c.line(cx - 92, y + 27, cx - 72, y + 27, .8, HOS, 1f);
-        c.line(cx + 72, y + 27, cx + 92, y + 27, .8, HOS, 1f);
+        double tick = Math.max(72, width(font, title, 14, 0) / 2 + 8);   // red ticks clear of a long title
+        c.line(cx - tick - 20, y + 27, cx - tick, y + 27, .8, HOS, 1f);
+        c.line(cx + tick, y + 27, cx + tick + 20, y + 27, .8, HOS, 1f);
         c.end();
     }
 
