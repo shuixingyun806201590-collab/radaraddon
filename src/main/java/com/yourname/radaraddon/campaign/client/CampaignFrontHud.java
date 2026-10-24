@@ -72,7 +72,36 @@ public final class CampaignFrontHud {
         ContestHud.endTransport(left<0); // the end transport is out: --:-- (its own bar below says so)
         if(!ContestHud.active())ContestHud.resume(s.getInt("id"),Math.max(1,s.getInt("wave")),sec(left));
         else if(left>=0)ContestHud.syncClock(sec(left));
+        incoming(s);
     }
+    /** Inbound groups by ContestIncoming kind: last count and centroid, for the show window and a velocity estimate. */
+    private static final int[] IN_COUNT=new int[4];
+    private static final double[][] IN_LAST=new double[4][];
+    private static double showUntil=-99,nextShow=-99;
+    static final double SHOW_NEW=6,SHOW_AGAIN=5,SHOW_EVERY=120;
+    /**
+     * H4 inbound markers through ContestHud's edge markers (caret, silhouette, lock brackets, code ×n, distance, type), one per kind with its
+     * count, instead of a label per aircraft that piled up into an unreadable heap (user 10-24: "美化一下，不要一直显示，过几分钟显示几秒"):
+     * shown SHOW_NEW s when a new group appears, then SHOW_AGAIN s every SHOW_EVERY s while anything is inbound.
+     */
+    private static void incoming(CompoundTag s){
+        double now=ContestHud.now();int[] n=new int[4];double[][] c=new double[4][3];
+        if(s.getInt("phase")==0)for(Tag a:s.getList("inbound",10)){CompoundTag r=(CompoundTag)a;int k=kindOf(r.getInt("k"));if(k<0)continue;
+            n[k]++;c[k][0]+=r.getDouble("px");c[k][1]+=r.getDouble("pz");}
+        boolean fresh=false,any=false;
+        for(int k=0;k<4;k++){if(n[k]>IN_COUNT[k])fresh=true;if(n[k]>0)any=true;}
+        if(fresh){showUntil=now+SHOW_NEW;nextShow=now+SHOW_EVERY;}
+        else if(any&&now>=nextShow){showUntil=now+SHOW_AGAIN;nextShow=now+SHOW_EVERY;}
+        for(int k=0;k<4;k++){
+            if(n[k]==0){IN_COUNT[k]=0;IN_LAST[k]=null;continue;}
+            double x=c[k][0]/n[k],z=c[k][1]/n[k],vx=0,vz=0;double[] p=IN_LAST[k];
+            if(p!=null&&now-p[2]>.2&&now-p[2]<5){vx=(x-p[0])/(now-p[2]);vz=(z-p[1])/(now-p[2]);}
+            IN_LAST[k]=new double[]{x,z,now};IN_COUNT[k]=n[k];
+            if(now<showUntil)ContestHud.incoming(k,n[k],x,z,vx,vz,Math.max(1.5,showUntil-now));
+        }
+    }
+    /** Snapshot inbound code -> ContestIncoming kind: slot fighters and escorts, helicopters, slot bombers and the formation, the transport. */
+    private static int kindOf(int code){return code==0||code==1||code==10?ContestIncoming.FIGHTER:code==2||code==3?ContestIncoming.HELI:code>=4&&code<=7||code==9?ContestIncoming.BOMBER:code==8?ContestIncoming.TRANSPORT:-1;}
     /** Inbound groups by voice kind: air (fighters, escorts), helicopters (slot helicopters, the transport), tactical (slot bombers, the formation). */
     private static int[] inbound(CompoundTag s){
         int[] n=new int[3];
@@ -96,7 +125,7 @@ public final class CampaignFrontHud {
         if(ContestHud.active())y=34; // the contest wave clock and threat stars sit on top (ContestHud)
         if(site!=null){if(!ContestHud.active()||site.getLong("waveLeft")<0)y=waveBar(g,font,site,w,y,t,elapsed); // its own bar: side mission, repair, the end transport out
             slotPanel(g,font,site,w,t,elapsed);sideCard(g,font,site,w,h,mc.player.getX(),mc.player.getZ(),elapsed);
-            arrows(g,font,site,w,h,mc.player.getX(),mc.player.getZ(),mc.player.getYRot());centre(g,font,site,w,h,t,elapsed,mc.player.getX(),mc.player.getZ());}
+            centre(g,font,site,w,h,t,elapsed,mc.player.getX(),mc.player.getZ());}
         if(t<toastUntil&&!toast.isEmpty()){int tw=font.width(toast)+16;g.fill(w/2-tw/2,y,w/2+tw/2,y+14,0xcc0b1218);g.fill(w/2-tw/2,y+13,w/2+tw/2,y+14,toastColor);g.drawCenteredString(font,toast,w/2,y+3,toastColor);y+=18;}
         bottom=y;
         if(t<bigUntil){float a=Math.min(1,(bigUntil-t)/20f);int alpha=((int)(a*255)<<24);
@@ -142,19 +171,6 @@ public final class CampaignFrontHud {
         g.drawString(font,"§e支线 · 摧毁轰炸战区  §f"+time(Math.max(0,s.getLong("sideLeft")-elapsed)),x,y,0xffffffff,false);int ly=y+13;
         int k=0;for(Tag a:s.getList("side",10)){CompoundTag r=(CompoundTag)a;boolean done=!r.getBoolean("alive");double dist=Math.hypot(px-r.getDouble("x"),pz-r.getDouble("z"));k++;
             g.drawString(font,(done?"§a✔ ":"§c□ ")+"战区 "+k+(done?"":"  §7"+String.format(Locale.ROOT,"%.1f km",dist/1000)),x,ly,0xffffffff,false);ly+=11;}
-    }
-    /** H4：来袭敌机的方向箭头（屏幕边缘的圆上，按玩家朝向旋转）。 */
-    private static void arrows(GuiGraphics g,Font font,CompoundTag s,int w,int h,double px,double pz,float yaw){
-        double r=Math.min(w,h)*.42,cx=w/2.0,cy=h/2.0;
-        for(Tag a:s.getList("inbound",10)){
-            CompoundTag u=(CompoundTag)a;double dx=u.getDouble("px")-px,dz=u.getDouble("pz")-pz,dist=Math.hypot(dx,dz);if(dist<150)continue;
-            double bearing=Math.atan2(-dx,dz)*180/Math.PI,rel=Math.toRadians(bearing-yaw);double sx=cx+Math.sin(rel)*r,sy=cy-Math.cos(rel)*r;
-            int k=u.getInt("k"),col=k==8?0xffffd23a:k==9||k>=4&&k<=7?0xffff4a3a:0xffffffff;
-            if(k==9&&(Minecraft.getInstance().level.getGameTime()/5)%2==0)col=0xffff9a8a;
-            g.fill((int)sx-3,(int)sy-3,(int)sx+3,(int)sy+3,col);
-            String label=NAMES[Math.max(0,Math.min(NAMES.length-1,k))]+String.format(Locale.ROOT," %.1fkm",dist/1000);
-            g.drawCenteredString(font,label,(int)sx,(int)sy+5,col);
-        }
     }
     /** H6 运输机悬停投放环、H7 节点无人警告、W5 失守后的修复/无敌提示。 */
     private static void centre(GuiGraphics g,Font font,CompoundTag s,int w,int h,long t,long elapsed,double px,double pz){

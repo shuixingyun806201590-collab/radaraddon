@@ -150,6 +150,8 @@ check("s.hover==0&&d.clock-t.born>CampaignSiege.transportTimeout(s)" in front an
 check("||waited>=STATION_GIVE_UP;" in front and "STATION_GIVE_UP=45*20" in front, "45 s anywhere over the site starts the drop (a transport drifting off the centre or not sinking never dropped)")
 check("int blocks=countHull(l,ship);if(blocks>100)u.hullBlocks=blocks;" in bodies and "CampaignBodies.countHull(e.level,ship)+(int)Math.round(e.amount)" in rd("CampaignEvents.java"), "block damage scaled by the real hull size (it stayed at 100: 100 blocks off any hull killed it)")
 check("new Vec3(g.x+off.x/r*HELI_STANDOFF,g.y,g.z+off.z/r*HELI_STANDOFF)" in bodies, "a held helicopter that may not attack stands off instead of hovering on the player")
+check("Vec3[] fs=CampaignSteer.slot(d,u);" in rt and "static Vec3[] slot(CampaignSavedData d,CampaignUnit u)" in rd("CampaignSteer.java"), "the formation flies its slots while still virtual (forms up soon after take-off)")
+check("SHOW_NEW=6,SHOW_AGAIN=5,SHOW_EVERY=120" in rd("client/CampaignFrontHud.java") and "if(now<showUntil)ContestHud.incoming(" in rd("client/CampaignFrontHud.java"), "inbound markers: 6 s for a new group, then 5 s every 2 min")
 check("u.hp=CampaignKind.HELI.hp*CampaignSiege.TRANSPORT_HP;" in front and "TRANSPORT_HP=2" in siege, "the transport takes two missiles (one left it at half on TAOV's own bar but dead in the campaign)")
 check("STATION_AT.remove(s.id);return false;" in front and "CampaignFront.clearTransient();" in rt, "drop wait resets off the centre; per-site transient maps cleared on level unload")
 check("AiAltitude.floorAhead(l,u.pos.x,u.pos.z,nose.x,nose.z,nose.x,nose.z)+CRUISE_AGL" in rd("CampaignHeliSteer.java"), "campaign helicopters climb for the ground ahead")
@@ -203,7 +205,7 @@ cli = rd("client/CampaignClient.java")
 check("siteRadius(s,now)" in cli and "r.exclusions.add" in cli and '"排队 #"' in cli and 'getList("side",10)' in cli, "map: hole animation, queued sites, side zones")
 check('"campaign_front"' in rd("client/CampaignThreatHudEvents.java"), "front HUD overlay registered")
 hud = rd("client/CampaignFrontHud.java")
-for key, what in (("waveBar", "H2 wave bar"), ("slotPanel", "H3 slots"), ("arrows", "H4 inbound arrows"), ("物资投放中", "H6 hover ring"), ("节点内无人", "H7 empty warning"),
+for key, what in (("waveBar", "H2 wave bar"), ("slotPanel", "H3 slots"), ("ContestHud.incoming(k,n[k],x,z,vx,vz,", "H4 inbound markers (ContestHud edge markers, shown a few seconds)"), ("物资投放中", "H6 hover ring"), ("节点内无人", "H7 empty warning"),
                   ("sideCard", "H8 side card"), ("支线失败", "H9 penalty"), ("你分得", "H10 pay"), ("据点占领", "H11 captured"), ("据点失守", "H11 lost")):
     check(key in hud, "HUD " + what)
 check('VERSION="9"' in rd("CampaignNetwork.java") and "CampaignSiegeView.site(" in rd("CampaignIntel.java"), "snapshot carries wave-defence sites (channel 9)")
