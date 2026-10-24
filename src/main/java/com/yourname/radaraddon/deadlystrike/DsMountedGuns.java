@@ -42,6 +42,26 @@ public final class DsMountedGuns {
         return nativeProvider;
     }
 
+    /** Tops every native gun magazine on the hull up to min rounds (campaign gunships, DsTaovGuns.stockMagazine); rounds put in. */
+    public static int stock(ServerLevel level, Object ship, int min) {
+        DsPhysicalGunProvider nativeGuns = nativeGuns();
+        var observed = stations(level, ship);
+        if (nativeGuns == null || observed == null) return 0;
+        int added = 0;
+        for (BlockEntity block : observed) if (nativeGuns.recognizes(block)) added += nativeGuns.stock(block, min);
+        return added;
+    }
+
+    /** Native guns on the hull (diagnostics). */
+    public static int guns(ServerLevel level, Object ship) {
+        DsPhysicalGunProvider nativeGuns = nativeGuns();
+        var observed = stations(level, ship);
+        if (observed == null) return -1;
+        int n = 0;
+        for (BlockEntity block : observed) if (block instanceof RcwsStationBlockEntity || nativeGuns != null && nativeGuns.recognizes(block)) n++;
+        return n;
+    }
+
     public static int ammunition(ServerLevel level, Object ship) {
         int rounds = 0;
         var observed = stations(level, ship);

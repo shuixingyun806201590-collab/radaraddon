@@ -106,6 +106,16 @@ public final class CampaignBodies {
      * TAOV flies the attack run itself on a ship focus. A helicopter on a person on foot is not handed over: TAOV's AI hung about 2-3 km
      * out and never fired on one (10-24); the campaign flies the gun run itself (CampaignHeliSteer.strafe).
      */
+    /** Why a helicopter with a hostile is not on a gun run (diagnostics). */
+    static String noRun(ServerLevel l,CampaignSavedData d,CampaignUnit u){
+        ServerPlayer p=u.hostile==null?null:l.getServer().getPlayerList().getPlayer(u.hostile);
+        if(p==null||p.serverLevel()!=l)return "hostile not in this world";
+        if(CampaignIntel.exempt(d,p))return "hostile exempt (creative/spectator, engage_creative off)";
+        if(CampaignIntel.playerShip(p)!=0)return "hostile aboard a VS vehicle (helicopters attack it as a ship)";
+        if(CampaignIntel.airborne(l,p))return "hostile in the air";
+        if(!u.task.equals("ENGAGE"))return "task "+u.task;
+        return "track "+(d.clock-u.trackSeen)+" ticks old (over "+STRAFE_TRACK+")";
+    }
     static boolean attacking(ServerLevel l,CampaignUnit u){return focus(l,u.shipId)>0;}
     public static boolean holdsPilot(ServerLevel l,Object ship,long id){
         CampaignUnit u=CampaignRuntime.unit(l,id);if(u==null)return false;
@@ -118,6 +128,7 @@ public final class CampaignBodies {
             else if(personFocus(l,u)!=null&&u.task.equals("ENGAGE")&&d.clock-u.trackSeen<=STRAFE_TRACK){ServerPlayer prey=personFocus(l,u);
                 CampaignHeliSteer.strafe(l,ship,u,CampaignIntel.playerPos(prey),prey.getDeltaMovement());}
             else if(u.hostile!=null&&!u.task.equals("SUPPLY")&&!u.task.equals("RETURN")){
+                CampaignHeliSteer.why(l,null,u,com.yourname.radaraddon.vs2.VS2ReflectionHelper.getShipId(ship),"holding off: "+noRun(l,d,u),-1);
                 // A helicopter held by the campaign has nobody it may attack (a player in the air: helicopters only take on ships and people,
                 // user 10-19): it stands off HELI_STANDOFF on its own bearing instead of hovering on top of the player (10-24: "flies strangely").
                 Vec3 g=liveGoal(d,u),off=new Vec3(u.pos.x-g.x,0,u.pos.z-g.z);double r=off.length();

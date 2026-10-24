@@ -242,6 +242,12 @@ hud = rd("client/CampaignFrontHud.java")
 for key, what in (("waveBar", "H2 wave bar"), ("slotPanel", "H3 slots"), ("ContestHud.incoming(k,n[k],x,z,vx,vz,", "H4 inbound markers (ContestHud edge markers, shown a few seconds)"), ("物资投放中", "H6 hover ring"), ("节点内无人", "H7 empty warning"),
                   ("sideCard", "H8 side card"), ("支线失败", "H9 penalty"), ("你分得", "H10 pay"), ("据点占领", "H11 captured"), ("据点失守", "H11 lost")):
     check(key in hud, "HUD " + what)
+guns_src = (ROOT / "src/main/java/com/yourname/radaraddon/deadlystrike/DsTaovGuns.java").read_text(encoding="utf-8")
+heli3 = rd("CampaignHeliSteer.java")
+check("int put=com.yourname.radaraddon.deadlystrike.DsMountedGuns.stock(l,ship,STOCK_MIN);" in heli3 and "public static int stockMagazine(GunAmmoBlockEntity store, int min)" in guns_src
+      and "GunAmmoInventory.isAmmo(item)" in guns_src, "gunship gun magazines are stocked by the campaign (bundled blueprints carry empty gun_ammo boxes)")
+check('why(l,ship,u,sid,fired>0?"firing":"in range, guns not firing",hd);' in heli3 and '"holding off: "+noRun(l,d,u)' in rd("CampaignBodies.java"),
+      "gun-run state is logged on change: closing, firing, not firing (guns/rounds), holding off and why")
 check('VERSION="9"' in rd("CampaignNetwork.java") and "CampaignSiegeView.site(" in rd("CampaignIntel.java"), "snapshot carries wave-defence sites (channel 9)")
 
 print(f"{'PASS' if FAIL == 0 else 'FAIL'} campaign_capture {PASS} passed, {FAIL} failed")
