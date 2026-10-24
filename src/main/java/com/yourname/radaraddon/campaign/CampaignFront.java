@@ -130,6 +130,20 @@ public final class CampaignFront {
     }
 
     /** 控制区上的洞（服务器即时；CampaignRegion.contains 会避开它们：敌方不在占领区选址、不当作本区）。排队中的据点不挖洞。 */
+    /**
+     * 占领：据点这一侧整片脱离控制区（用户 10-24："不是中间挖个洞，而是让这片区域直接脱离控制区"）。沿控制区中心→据点的方向，在据点
+     * CAPTURED_R 之前切一刀，越线的顶点沿该方向挪回线上（区域仍是 12 个顶点，存档格式不变）。据点离中心太近时最多切掉 65%，
+     * 剩下的仍靠洞盖住据点（返回 false）。
+     */
+    static boolean detach(CampaignSavedData d,CampaignSite s){
+        if(s.zone<0||s.zone>=d.regions.size())return false;CampaignRegion r=d.regions.get(s.zone);int n=r.x.length;
+        double cx=0,cz=0;for(int i=0;i<n;i++){cx+=r.x[i];cz+=r.z[i];}cx/=n;cz/=n;
+        double ax=s.pos.x-cx,az=s.pos.z-cz,al=Math.hypot(ax,az);if(al<1)return false;ax/=al;az/=al;
+        double lo=Double.POSITIVE_INFINITY,hi=Double.NEGATIVE_INFINITY;for(int i=0;i<n;i++){double p=(r.x[i]-cx)*ax+(r.z[i]-cz)*az;lo=Math.min(lo,p);hi=Math.max(hi,p);}
+        double floor=lo+(hi-lo)*.35,cut=Math.max(al-CampaignSite.CAPTURED_R,floor);
+        for(int i=0;i<n;i++){double p=(r.x[i]-cx)*ax+(r.z[i]-cz)*az;if(p>cut){r.x[i]-=ax*(p-cut);r.z[i]-=az*(p-cut);}}
+        d.setDirty();return al-CampaignSite.CAPTURED_R>=floor;
+    }
     public static void updateHoles(CampaignSavedData d){
         for(CampaignRegion r:d.regions)r.holes.clear();
         for(CampaignSite s:d.sites)if(s.active()&&s.radius>0&&s.zone>=0&&s.zone<d.regions.size())d.regions.get(s.zone).holes.add(new Vec3(s.pos.x,s.radius,s.pos.z));
@@ -280,7 +294,7 @@ public final class CampaignFront {
     private static void waveCleared(ServerLevel l,CampaignSavedData d,CampaignSite s){
         recall(l,d,s);boolean last=s.wave>=CampaignSiege.WAVES;pay(d,s,last?CampaignSiege.FINAL_POOL:CampaignSiege.WAVE_POOL);
         if(last){
-            s.state=CampaignSite.CAPTURED;s.phase=CampaignSite.WAVE;s.animateTo(CampaignSite.CAPTURED_R,d.clock);clearSide(l,d,s);d.setDirty();
+            s.state=CampaignSite.CAPTURED;s.phase=CampaignSite.WAVE;s.animateTo(detach(d,s)?0:CampaignSite.CAPTURED_R,d.clock);clearSide(l,d,s);d.setDirty();
             all(l,"§a[战役] 据点 #"+s.id+" "+CampaignSiege.WAVES+" 波全部守住，已占领！"+(s.zone+1)+" 区控制范围进一步收缩，敌方无法夺回。奖励 "+CampaignSiege.FINAL_POOL+" 券按坚守时长分配。");
             RadarAddonMod.LOGGER.info("Campaign site {} captured",s.id);return;
         }

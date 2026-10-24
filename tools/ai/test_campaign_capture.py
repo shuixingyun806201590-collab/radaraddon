@@ -183,7 +183,7 @@ check("d.clock-s.emptySince>=CampaignSiege.graceTicks(s)" in front and 'fail(l,d
 check("int want=2+r.nextInt(2);" in front and "boolean tor=k==0;" in front and "StrikeZoneOps.beginCampaignZone(l,id,p.x,p.z)" in front, "2-3 side strike zones, one with a Tor")
 check("if(s.failures==1){s.airExtra" in front and "l.random.nextBoolean()" in front, "first failure: both slots +1; later: a random one")
 check("n.invulnUntil=d.clock+CampaignSiege.invulnTicks(s)" in front and "d.clock<home.invulnUntil)return;" in rd("CampaignCombat.java"), "lost: node repaired in place, 10 min invulnerable")
-check("s.animateTo(CampaignSite.CAPTURED_R,d.clock)" in front and "RETAKE" not in front.split("private static void waveCleared")[1].split("private static void pay")[0], "wave 5 captures for good (no retake)")
+check("s.animateTo(detach(d,s)?0:CampaignSite.CAPTURED_R,d.clock)" in front and "double floor=lo+(hi-lo)*.35,cut=Math.max(al-CampaignSite.CAPTURED_R,floor);" in front and "RETAKE" not in front.split("private static void waveCleared")[1].split("private static void pay")[0], "wave 5 captures for good (no retake)")
 check("WAVE_POOL=5000,FINAL_POOL=15000" in siege and "pool*(double)e.getValue()/total" in front, "5000 a wave, 15000 for wave 5, split by time in the node")
 check('literal("expand")' in rd("CampaignCommands.java") and "s.node=-1;" in front, "/campaign capture expand pushes the zone elsewhere and frees the node")
 check("CampaignFront.sideVehicle(u)" in rt and "CampaignFront.sideVehicle(u)" in rd("CampaignBases.java"), "side-mission air defence is laid where it stands and never rebuilt")
