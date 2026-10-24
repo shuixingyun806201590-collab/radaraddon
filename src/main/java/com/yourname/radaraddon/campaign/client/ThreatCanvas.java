@@ -167,10 +167,17 @@ public final class ThreatCanvas {
         double area = 0;
         for (int k = 0; k < n; k++) { xs[k] = tx(pts[2 * k], pts[2 * k + 1]); ys[k] = ty(pts[2 * k], pts[2 * k + 1]); }
         for (int k = 0; k < n; k++) { int j = (k + 1) % n; area += xs[k] * ys[j] - xs[j] * ys[k]; }
+        float aa = al * alpha;
+        // Strictly convex quads (rectangles, bands, bars: most HUD fills) split into two triangles straight away: the same pixels as
+        // ear clipping covers, without its search and allocations each frame (user 10-24: optimise the contest HUD, same look).
+        if (n == 4 && strictlyConvex(xs, ys, area)) {
+            tri(xs[0], ys[0], xs[1], ys[1], xs[2], ys[2], rgb, aa);
+            tri(xs[0], ys[0], xs[2], ys[2], xs[3], ys[3], rgb, aa);
+            return;
+        }
         int[] idx = new int[n];
         for (int k = 0; k < n; k++) idx[k] = area > 0 ? k : n - 1 - k;
         int m = n, guard = 0;
-        float aa = al * alpha;
         while (m > 3 && guard++ < 4 * n) {
             boolean cut = false;
             for (int k = 0; k < m; k++) {
@@ -200,6 +207,16 @@ public final class ThreatCanvas {
         double[] p = clip.length < 6 ? t : clipPoly(t, clip);
         if (clip.length < 6 || p.length < 6) return;
         for (int k = 1; k + 1 < p.length / 2; k++) { vtx(p[0], p[1], rgb, aa); vtx(p[2 * k], p[2 * k + 1], rgb, aa); vtx(p[2 * k + 2], p[2 * k + 3], rgb, aa); }
+    }
+    /** Every corner turns the same way as the polygon's winding, none straight (a degenerate corner keeps the general path). */
+    private static boolean strictlyConvex(double[] xs, double[] ys, double area) {
+        if (area == 0) return false;
+        for (int k = 0; k < 4; k++) {
+            int p0 = (k + 3) % 4, p2 = (k + 1) % 4;
+            double cross = (xs[k] - xs[p0]) * (ys[p2] - ys[p0]) - (ys[k] - ys[p0]) * (xs[p2] - xs[p0]);
+            if (area > 0 ? cross <= 0 : cross >= 0) return false;
+        }
+        return true;
     }
     private static boolean inTri(double px, double py, double ax, double ay, double bx, double by, double cx, double cy) {
         double d1 = (px - bx) * (ay - by) - (ax - bx) * (py - by), d2 = (px - cx) * (by - cy) - (bx - cx) * (py - cy), d3 = (px - ax) * (cy - ay) - (cx - ax) * (py - ay);

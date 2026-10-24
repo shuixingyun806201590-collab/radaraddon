@@ -483,7 +483,7 @@ public final class ContestHud {
         for (ContestIncoming i : INCOMING) {
             if (i.kind == kind && now < i.until) { i.count = count; i.set(x, z, vx, vz, now, lifeS); return; }
         }
-        INCOMING.removeIf(i -> i.kind == kind);
+        for (Iterator<ContestIncoming> it = INCOMING.iterator(); it.hasNext(); ) if (it.next().kind == kind) it.remove();
         INCOMING.add(new ContestIncoming(kind, count, x, z, vx, vz, now, lifeS));
         if (kind == ContestIncoming.TRANSPORT) {
             for (int k = 0; k < 4; k++) CHIME.add(new double[]{now + .16 * k, k % 2 == 0 ? 1.0 : 1.335, 0});
@@ -655,7 +655,11 @@ public final class ContestHud {
         int col = endOut ? HOS : et < 1.2 ? AMB : late ? HOS : levelCol(level);
         double size = 16, tw = width(font, "00:00", size, 0), x = cx - tw / 2, rp = seg(now - rollAt, 0, .32);   // 16 px = the font at 2x: whole screen pixels
         g.enableScissor((int) Math.floor(x - 4), (int) Math.floor(y - 1), (int) Math.ceil(x + tw + 4), (int) Math.ceil(y + 17));
-        for (int i = 0; i < str.length(); i++) {
+        // No digit rolling: the whole clock in one draw (same pixels: every advance is whole screen pixels, see fontScale).
+        boolean rolling = false;
+        if (rp < 1) for (int i = 0; i < str.length() && !rolling; i++) rolling = i < rollFrom.length() && rollFrom.charAt(i) != str.charAt(i);
+        if (!rolling) text(g, font, str, x, y, size, col, al, 0, 0);
+        else for (int i = 0; i < str.length(); i++) {
             String ch = str.substring(i, i + 1);
             if (rp < 1 && i < rollFrom.length() && rollFrom.charAt(i) != str.charAt(i)) {
                 double e = outCubic(rp);
@@ -3465,7 +3469,7 @@ public final class ContestHud {
 
     /** H4. */
     private static void incoming(GuiGraphics g, Font font, Minecraft mc, double now, int w, int h, float minPx) {
-        INCOMING.removeIf(i -> now >= i.until + .3);
+        for (Iterator<ContestIncoming> it = INCOMING.iterator(); it.hasNext(); ) if (now >= it.next().until + .3) it.remove();
         if (INCOMING.isEmpty()) return;
         double cx = w / 2.0, cy = h / 2.0, L = EDGE_SIDE, R = w - EDGE_SIDE, T = Math.min(EDGE_TOP, cy - 12), B = Math.max(h - EDGE_BOTTOM, cy + 12);
         double px = mc.player.getX(), pz = mc.player.getZ();
@@ -3583,8 +3587,12 @@ public final class ContestHud {
 
     private static String clock(double seconds) {
         long s = (long) Math.ceil(Math.max(0, seconds));
-        return String.format(Locale.ROOT, "%02d:%02d", s / 60, s % 60);
+        if (s == clockSec && clockText != null) return clockText;   // drawn every frame; the text changes once a second
+        clockSec = s;
+        return clockText = String.format(Locale.ROOT, "%02d:%02d", s / 60, s % 60);
     }
+    private static long clockSec = -1;
+    private static String clockText;
 
     /** Width at a preview pixel size (8 = Minecraft's own), with extra tracking between characters. */
     private static double width(Font font, String s, double size, double track) {
