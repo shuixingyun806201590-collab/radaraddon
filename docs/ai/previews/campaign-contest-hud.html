@@ -60,6 +60,7 @@ td:first-child { font-family: var(--font-mono); color: var(--gold); white-space:
       <button id="front">前线部队行动</button>
       <button id="strike">空中打击群出动</button>
       <button id="arm">更换高级装备</button>
+      <button id="nuke">反辐射与战术核支援</button>
       <button id="raid">轰炸机群临空</button>
     </div>
     <div class="group"><span>来袭</span>
@@ -86,6 +87,7 @@ td:first-child { font-family: var(--font-mono); color: var(--gold); white-space:
         <tr><td>前线</td><td>"敌方前线部队开始行动"：屏幕上方偏中一条宽银幕横条从中间张开，里面是暗红黄昏天空和远山，宣告来袭，不是空战：横条里暗红黄昏天空和两层远山，三架侧面直升机远小慢、近大快地从左向右飞过，各自轻轻起伏、点头，最近一架几乎贴着镜头掠过（2.8 倍、下半截出画）、微微侧倾，掠过时横条里的画面跟着抖（文字不抖），中间一架缓缓爬升；镜头缓慢推进 + 平移 + 手持感轻晃；机身有落日橙色轮廓光，横条带细扫描线；文字一开始就解码出现；约 4.6 秒合上。</td></tr>
         <tr><td>打击群</td><td>第二波（烈度 2）"敌方空中打击群出动"：横条加高，冷色高空、太阳眩光、云海；高处 9 架轰炸机（三个楔队）按真透视分在近、中、远三处（近队大在左、中队居中、远队小在右贴近地平线），从下方能看到后掠翼和四个发动机吊舱，每架四条尾迹向远处汇聚，远机带雾色；低处贴着云顶一组战斗机双机与轰炸机同向从左往右：僚机落后约一个机身、在后上方，绕飞行轴做一圈滚筒（先爬升翻过顶、露机背，再朝镜头甩近到被横条裁掉一部分、露机腹，带着滚转直接冲出画面）；掠过时横条内画面震动（文字不动）；近处薄云飘过；约 4.8 秒合上</td></tr>
         <tr><td>换装</td><td>第三波（烈度 3）"敌方已获得批准更换高级装备"：装备升级、冲突升级，两次空中换挂：① 贴着武装直升机短翼跟拍，翼下 6 发黑色火箭弹先被框出（RKT ×6 LOADED），脱钩下沉、往左下方移出画面（REMOVE），四联装地狱火发射架从同一方向滑进来、抬上挂架"咔"地装上（白闪 + 一震，MOUNT → MOUNTED），4 枚导引头逐个变红锁定（HELLFIRE ×4 ARMED）；② 硬切（白帧 + 撕裂扫描线）到轰炸机翼下，三枚普通炸弹的挂架同样取下移走（BOMB ×3），大型空地导弹从同方向滑入装上并解锁（AGM ×2 ARMED）；约 5.6 秒合上</td></tr>
+        <tr><td>核支援</td><td>最后一波（烈度 5）"敌方获得反辐射导弹与战术核支援"：夜里两拍。① 我方防空雷达立在小坡上，天线转动、往外一圈圈发射波（SAM RDR / EMITTING），一枚反辐射导弹从右上高空俯冲下来、红色追踪线锁着雷达，命中：闪光、火球、碎片、冒烟，发射波停止（EMITTER LOST）；② 硬切到地平线和城镇剪影，读数 TAC-NUC SUPPORT / T-3 T-2 T-1，地平线上战术核爆：整条横条白屏，火球升起成蘑菇云（凝结环、底部涌浪），天空被映成橙色，尘土冲击墙朝镜头滚来、撞上时全套最狠的一震（DETONATION）；约 6.4 秒合上</td></tr>
         <tr><td>临空</td><td>（备用，暂不在演示里）第三波（烈度 3）"敌方轰炸机群临空"：一个连续的地面机位，黄昏、灰红烟云天空、地平线上一排城镇剪影；三机轰炸机编队从地平线正对镜头飞来（真透视，起初很小，最后一秒猛冲），炸弹落在它们前方，所以地毯式爆炸由远及近朝镜头推进——远处小、近处大，每一发有闪光、火球、贴地尘环和留下的烟柱；天上高炮炸开黑烟；爆炸越近横条晃得越厉害，近弹时画面一白；高潮时长机从头顶压过，机腹占满横条从上边冲出；约 5.2 秒合上</td></tr>
         <tr><td>H4</td><td>边缘标记：折角箭头指向来袭方向，细线剪影机头朝你，角框从大到小锁定；代号 ×数量解码出现，下面距离（KM）和中文机种。战斗机、直升机白色；轰炸机编队红色双箭头、每秒硬闪两次；运输直升机黄色菱形标记并带提示音。</td></tr>
       </table>
@@ -103,7 +105,8 @@ td:first-child { font-family: var(--font-mono); color: var(--gold); white-space:
         <tr><td>18</td><td>运输直升机从左后方来袭（提示音）</td></tr>
         <tr><td>21 / 23.5</td><td>一架战斗机被击落，空位开始冷却；升到第 3 波</td></tr>
         <tr><td>26</td><td>"敌方已获得批准更换高级装备"（第 3 波：直升机、轰炸机挂 AGM）</td></tr>
-        <tr><td>31.5 / 34</td><td>升到第 4 波（4 级起屏幕边缘红色心跳常驻）；争夺结束</td></tr>
+        <tr><td>31.5 / 34</td><td>升到第 4 波（4 级起屏幕边缘红色心跳常驻）、第 5 波（最后一波）</td></tr>
+        <tr><td>36.5 / 44</td><td>敌方获得反辐射导弹与战术核支援；争夺结束</td></tr>
       </table>
     </div>
   </div>
@@ -651,6 +654,129 @@ function drawArm() {
   line(cx - tick - 20, y + 27, cx - tick, y + 27, .8, open, HOS); line(cx + tick, y + 27, cx + tick + 20, y + 27, .8, open, HOS);
   K.alpha = 1;
 }
+/* "敌方获得反辐射导弹与战术核支援" (final wave, user: the enemy now has anti-radiation missiles and tactical nuclear
+   support). Night, two beats in the same band. 1) our SAM radar on a rise, dish turning, emission rings pulsing out
+   ("SAM RDR / EMITTING"): an ARM dives in from the sky homing on it along a red track line and hits - flash, fireball,
+   debris, the rings stop, "EMITTER LOST". 2) a hard cut to the horizon, "TAC-NUC / T-3 T-2 T-1", then a detonation on
+   the skyline: a white-out, a fireball that climbs into a mushroom cloud with a condensation ring and a base surge, the
+   sky lit orange; the dust shock wall rolls in at the lens and hits with the heaviest shake of the set. */
+const NUKE_D = 6.4, NUKE_H = 92, NUKE_CUT = 2.9, NUKE_HIT = 2.1, NUKE_DET = .9;   // length, height, the cut, ARM impact (s), detonation (s into beat 2)
+const RDR = [-90, -14];   // the radar dish, from the band centre and the horizon
+function fireball(x, y, sz, a, seed) {   // a cluster of lobes, hot core, cooling to dark orange (a: age 0..0.8)
+  const k = outCubic(Math.min(1, a / .35)), lift = sz * (.5 * k + .5 * a);
+  for (let j = 0; j < 6; j++) {
+    const ang = seed + j * 2.4, rr = sz * (.35 + .25 * Math.abs(Math.sin(seed * 1.3 + j))) * (.5 + .9 * k);
+    fill(circ(x + Math.cos(ang) * sz * .55 * k, y - lift - Math.abs(Math.sin(ang)) * sz * .7 * k, rr), mixHex('#ffb347', '#8a2a0c', a / .8), .9 * (1 - a / .8));
+  }
+  fill(circ(x, y - lift, sz * .5 * (1 - a / .8) * (.6 + .4 * k)), '#fff1b8', .9 * (1 - a / .8));
+}
+function drawNuke() {
+  const f = S.nuke; if (!f) return;
+  const t = sim - f.t0, D = NUKE_D; if (t > D) { S.nuke = null; return; }
+  const cx = GW / 2, bw = 390, bh = NUKE_H, y = 56, mid = y + bh / 2, H = y + 76;
+  const open = outCubic(seg(t, 0, .3)), close = ease(seg(t, D - .4, D)), h = bh * open * (1 - close), top = y + (bh - h) / 2;
+  if (h < .5) return;
+  const al = flicker(t, D - .4, D), two = t >= NUKE_CUT, bt = two ? t - NUKE_CUT : t, a = bt - NUKE_DET;   // a: time since the detonation
+  const kick = (c, w, k) => k * Math.exp(-Math.pow((t - c) / w, 2));
+  const amp = two ? .25 + (a > 0 ? 1.5 * Math.exp(-a / .12) : 0) + kick(NUKE_CUT + NUKE_DET + 1.15, .25, 5) : .2 + kick(NUKE_HIT + .04, .12, 3);
+  const shx = amp * (Math.sin(t * 53) + .6 * Math.sin(t * 71 + 1.1)), shy = amp * (Math.sin(t * 61 + .4) + .6 * Math.sin(t * 79 + 2.6));
+  const zoom = two ? 1.02 + .05 * ease(seg(bt, 0, D - NUKE_CUT)) : 1.1 - .06 * ease(seg(t, 0, NUKE_CUT)), roll = .3 * Math.sin(t * 1.2);
+  ctx.save(); ctx.beginPath(); ctx.rect(cx - bw / 2, top, bw, h); ctx.clip();
+  const gr = ctx.createLinearGradient(0, y, 0, H);
+  gr.addColorStop(0, '#07080c'); gr.addColorStop(.5, '#121722'); gr.addColorStop(.85, '#2a2a33'); gr.addColorStop(1, '#5a3a2c');
+  ctx.fillStyle = gr;
+  for (let i = 0; i < 64; i++) { const u = (i + .5) / 64, fa = Math.min(1, (1 - Math.abs(u * 2 - 1)) * 2.2); ctx.globalAlpha = .97 * fa * al; ctx.fillRect(cx - bw / 2 + bw * i / 64, y, bw / 64, bh); }
+  push(); ctx.translate(cx + shx, mid + shy); ctx.rotate(roll * Math.PI / 180); ctx.scale(zoom, zoom); ctx.translate(-cx, -mid);
+  K.alpha = al;
+  let rows, lx, ly;   // the readout: its rows and anchor (scene space)
+  if (!two) {
+    // beat 1: our radar on a rise, emitting; an ARM homes on it
+    const rx = cx + RDR[0], ry = H + RDR[1], hit = t - NUKE_HIT;
+    for (let k = 0; k < 9; k++) fill(circ(cx - 180 + k * 47, y + 6 + (k * 13) % 22, .5), '#c9d2e0', .5);   // a few stars
+    fill(poly([cx - 260, H + 2, cx - 160, H - 4, cx - 110, H - 7, cx - 60, H - 5, cx + 20, H - 1, cx + 120, H - 3, cx + 260, H + 1, cx + 260, y + bh + 6, cx - 260, y + bh + 6]), '#0a0b0e', 1);   // the rise and the plain
+    if (hit < 0) {
+      for (let k = 0; k < 4; k++) { const r = (t * 42 + k * 26) % 104; stroke(circ(rx, ry, r), .6, '#ffb547', .45 * (1 - r / 104)); }   // emission rings
+      fill(poly([rx - .9, ry, rx + .9, ry, rx + 1.2, H - 8, rx - 1.2, H - 8]), '#0d0f12', 1);   // mast
+      const sw = Math.cos(t * 3.2);   // the dish turning
+      fill(ell(rx, ry, 1 + 9 * Math.abs(sw), 7), sw > 0 ? '#2a2f38' : '#14171c', 1); line(rx, ry, rx + 7 * sw, ry - 1, .5, 1, '#3a404a');
+      fill(poly([rx - 12, H - 8, rx + 12, H - 8, rx + 10, H - 3, rx - 10, H - 3]), '#0d0f12', 1);   // the cabin
+    } else {
+      fill(poly([rx - .9, H - 8, rx + .9, H - 8, rx + 2, ry + 9, rx - .5, ry + 7]), '#0d0f12', 1);   // the mast's stump
+      fill(poly([rx - 12, H - 8, rx + 12, H - 8, rx + 10, H - 3, rx - 10, H - 3]), '#0d0f12', 1);
+      for (let j = 4; j >= 0; j--) { const k = Math.min(1, hit / 1.4), r = 6 * (.5 + .22 * j) * (.35 + .65 * k); fill(circ(rx + j * 1.5 * hit, ry - 4 - 6 * (.5 + .95 * j) * k, r), '#2a2022', .55 * (1 - j * .12)); }   // smoke
+      if (hit < .8) fireball(rx, ry + 4, 14, hit, 3.7);
+      for (let j = 0; j < 9; j++) { const ang = j * .7 + .3, v = 40 + 25 * Math.abs(Math.sin(j * 3.1)), dx = Math.cos(ang + 3.3) * v * hit, dy = -Math.abs(Math.sin(ang)) * v * hit + 60 * hit * hit; if (hit < 1) line(rx + dx, ry + dy, rx + dx * .9, ry + dy * .9 - 1.5, .7, 1 - hit, '#ffb15c'); }   // debris
+      if (hit < .15) { fill(circ(rx, ry, 26), '#ffd9a0', .35 * (1 - hit / .15)); fill(circ(rx, ry, 12), '#fff4d6', 1 - hit / .15); }
+    }
+    if (t > .6 && hit < 0) {   // the ARM: from high on the right, diving at the emitter, motor burning, a thin trail behind it
+      const B = (u) => { const v = 1 - u; return [v * v * (cx + 215) + 2 * v * u * (cx + 40) + u * u * rx, v * v * (y + 30) + 2 * v * u * (y + 22) + u * u * ry]; };
+      const u = Math.pow(seg(t, .6, NUKE_HIT), 1.6), [mx, my] = B(u), [px, py] = B(Math.max(0, u - .02));   // (B: a curve from low on the right down onto the dish)
+      for (let q = 0; q < 14; q++) { const u0 = u - (q + 1) * .03, u1 = u - q * .03; if (u0 < 0) break; const [x0, y0] = B(u0), [x1, y1] = B(Math.max(0, u1 - .01)); line(x0, y0, x1, y1, .5 + q * .08, .4 * (1 - q / 14), '#c9c6bd'); }
+      line(mx, my, rx, ry, .5, .35 + .25 * Math.sin(t * 30), HOS);   // homing on the emitter
+      push(); ctx.translate(mx, my); ctx.rotate(Math.atan2(my - py, mx - px)); ctx.scale(.7, .7);
+      const fl = 8 + 4 * Math.abs(Math.sin(t * 43)); fill(poly([-15, -1, -15 - fl, 0, -15, 1]), '#ffb15c', 1);
+      for (const d of AGM_S) fill(P(d), '#d6d9de', 1); pop();
+      bracketsAt(mx, my, 4 + 5 * (1 - outCubic(seg(t, .6, .8))), HOS, .9);
+      text(decode('ARM', t - .7, .3), mx + 7 + shx, my - 9 + shy, 6, 600, HOS, al, 'left', true, 1.2);
+    }
+    rows = [['SAM RDR', t - .3, W], hit < 0 ? ['EMITTING', t - .45, AMB] : ['EMITTER LOST', hit, HOS]];
+    lx = rx + 22; ly = ry - 4;
+    line(rx + 10, ry, lx - 2, ly + 4, .5, .6 * Math.min(1, (t - .3) * 4), W2);
+  } else {
+    // beat 2: the skyline, then a tactical nuclear detonation on it
+    const dx = cx + 150, H2 = H - 4;
+    if (a > 0) fill(circ(dx, H2 - 20, 150), '#ff7a2a', .28 * Math.exp(-a * .45));   // the sky lit by the fireball
+    // skyline: hills and a town, black against the glow
+    ctx.globalAlpha = al; ctx.fillStyle = '#0a0b0e'; ctx.fillRect(cx - bw / 2 - 20, H2, bw + 40, bh);
+    for (let k = -22; k <= 22; k++) { const w = 6 + 3 * Math.abs(Math.sin(k * 2.1)), hh = 1.5 + 6 * Math.abs(Math.sin(k * 1.3 + .5)); ctx.fillRect(cx + k * 9.5, H2 - hh, w, hh + .5); }
+    if (a > 0) {
+      const fA = Math.max(0, 1 - a / 2.6);
+      fill(ell(dx, H2, 10 + 80 * outCubic(Math.min(1, a / 2)), 3 + 3 * a), '#7a5038', .65 * fA + .2);   // base surge
+      const capR = 7 + 17 * outCubic(Math.min(1, a / 1.5)) + 2 * a, capY = H2 - 8 - 30 * outCubic(Math.min(1, a / 2.2)) - 2 * a, cool = Math.min(1, a / 2.5);
+      if (a > .35) {   // the stem
+        const sw = 3 + 3 * Math.min(1, a / 1.5);
+        fill(poly([dx - sw * 2.2, H2, dx - sw, H2 - 8, dx - sw * .8, capY + capR * .2, dx + sw * .8, capY + capR * .2, dx + sw, H2 - 8, dx + sw * 2.2, H2]), mixHex('#ff9a3a', '#5a3020', cool), .9);
+      }
+      for (let j = 0; j < 9; j++) {   // the cap: a rolling flattened ring of lobes, lit from below
+        const ang = j / 9 * Math.PI * 2 + a * .6, low = Math.sin(ang) > 0;
+        fill(circ(dx + Math.cos(ang) * capR * .8, capY + Math.sin(ang) * capR * .28, capR * .48), mixHex(low ? '#ffb347' : '#c0501c', low ? '#7a3a1c' : '#3a2018', cool), .95);
+      }
+      fill(circ(dx, capY, capR * .5), '#fff1b8', .9 * Math.max(0, 1 - a / 1.2));   // the hot core
+      if (a > .25 && a < 1.3) stroke(ell(dx, capY + capR * .1, capR * (1.2 + 1.4 * (a - .25)), capR * (1.2 + 1.4 * (a - .25)) * .22), 1.2, '#e9eef0', .45 * (1 - (a - .25) / 1.05));   // condensation ring
+      fill(poly([cx - bw / 2 - 20, H2, cx + bw / 2 + 20, H2, cx + bw / 2 + 20, H2 + bh, cx - bw / 2 - 20, H2 + bh]), '#ff7a2a', .25 * Math.exp(-a * 1.5));   // the ground lit
+      const fw = Math.min(1, a / 1.15), yf = H2 + (y + bh + 8 - H2) * fw * fw;   // the dust shock wall rolling in at the lens
+      if (a < 1.6) {
+        const pts = [cx - 260, yf + 2];
+        for (let k = -13; k <= 13; k++) pts.push(cx + k * 20, yf - (5 + 34 * fw) * (.7 + .3 * Math.abs(Math.sin(k * 1.9 + a * 3))));
+        pts.push(cx + 260, yf + 2, cx + 260, y + bh + 10, cx - 260, y + bh + 10);
+        fill(poly(pts), '#6a4a35', .6 * Math.min(1, (1.6 - a) * 2));
+      }
+    }
+    const det = bt >= NUKE_DET;
+    rows = [['TAC-NUC SUPPORT', bt - .1, W], det ? ['DETONATION', a, HOS] : bt > .2 ? ['T-' + (3 - Math.min(2, Math.floor((bt - .2) / .233))), bt - .2, AMB] : ['', 0, W]];
+    lx = cx - 182; ly = y + 40;
+  }
+  pop();
+  if (two && a > 0) {   // the white-out, and the dust filling the lens when the wall arrives
+    ctx.globalAlpha = al * (a < .08 ? 1 : .9 * Math.exp(-(a - .08) * 4)); ctx.fillStyle = '#fff6e0'; ctx.fillRect(cx - bw / 2, y, bw, bh);
+    if (a > 1.1) { ctx.globalAlpha = al * .5 * Math.exp(-(a - 1.1) * 2.2); ctx.fillStyle = '#6a4a35'; ctx.fillRect(cx - bw / 2, y, bw, bh); }
+  }
+  if (t > NUKE_CUT - .06 && t < NUKE_CUT + .1) {   // the hard cut: a white frame and torn scanline slices
+    ctx.globalAlpha = .35 * al; ctx.fillStyle = '#e9eef0'; ctx.fillRect(cx - bw / 2, y, bw, bh);
+    for (let k = 0; k < 6; k++) { ctx.globalAlpha = .5 * al; ctx.fillStyle = k % 2 ? '#0d0f12' : '#e9eef0'; ctx.fillRect(cx - bw / 2 + 40 * Math.sin(k * 7.1 + t * 90), y + bh * ((k * .37 + t * 5) % 1), bw, 2 + k % 3); }
+  }
+  ctx.globalAlpha = .07 * al; ctx.fillStyle = '#000'; for (let ly2 = top; ly2 < top + h; ly2 += 2) ctx.fillRect(cx - bw / 2, ly2, bw, .7);
+  K.alpha = 1;
+  rows.forEach(([str, tt, col], j) => { if (str && tt > 0) text(decode(str, tt, .3), lx + shx, ly + shy + j * 8, 6, 600, col, al, 'left', true, 1.2); });   // readout rides with the shake
+  text(decode('SEAD & TACTICAL NUCLEAR SUPPORT AUTHORIZED', t - .25, .45), cx, y + 12, 6, 500, HOS, al, 'center', true, 1.6);
+  text(decode('敌方获得反辐射导弹与战术核支援', t - .35, .5), cx, y + 21, 14, 700, W, al, 'center');
+  ctx.restore();
+  K.alpha = al * open * (1 - close);
+  line(cx - bw / 2 + 30, top, cx + bw / 2 - 30, top, .5, .5, W2); line(cx - bw / 2 + 30, top + h, cx + bw / 2 - 30, top + h, .5, .5, W2);
+  const tick = 14 * 15 / 2 + 8;   // red ticks clear of the long title
+  line(cx - tick - 20, y + 27, cx - tick, y + 27, .8, open, HOS); line(cx + tick, y + 27, cx + tick + 20, y + 27, .8, open, HOS);
+  K.alpha = 1;
+}
 function mixHex(a, b, k) {
   const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16), ch = sh => Math.round(((pa >> sh) & 255) * (1 - k) + ((pb >> sh) & 255) * k);
   return '#' + ((ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).padStart(6, '0');
@@ -676,7 +802,7 @@ function jet(x, y, fs, t, phi = 0) {
 
 /* ---------- model (mirrors ContestHud.java) ---------- */
 let sim = 0, speed = 1, yaw = 0;
-const S = { arm: null, raid: null, strike: null, front: null, active: false, site: 3, level: 0, levelAt: -9, waveEnd: 0, extendAt: -9, extendBy: 0, rollFrom: '', rollAt: -9, openAt: -9, closedAt: -9, lastChange: -9, banner: null, air: [], bomb: [], slotsChange: -9, inc: [] };
+const S = { nuke: null, arm: null, raid: null, strike: null, front: null, active: false, site: 3, level: 0, levelAt: -9, waveEnd: 0, extendAt: -9, extendBy: 0, rollFrom: '', rollAt: -9, openAt: -9, closedAt: -9, lastChange: -9, banner: null, air: [], bomb: [], slotsChange: -9, inc: [] };
 const change = () => { S.lastChange = sim; };
 const roll = () => { S.rollFrom = clock(S.waveEnd - sim); S.rollAt = sim; };
 function open(site, waveS) {
@@ -688,6 +814,7 @@ function frontline() { S.front = { t0: sim }; }
 function strike() { S.strike = { t0: sim }; }
 function raid() { S.raid = { t0: sim }; }
 function arm() { S.arm = { t0: sim }; }
+function nuke() { S.nuke = { t0: sim }; }
 function levelUp(waveS) { if (!S.active || S.level >= 5) return; roll(); S.level++; S.levelAt = sim; S.waveEnd = sim + waveS; change(); klaxon(); }
 function extend(s) { if (!S.active) return; roll(); S.waveEnd += s; S.extendAt = sim; S.extendBy = s; change(); }
 const slot = (kind, cdS) => ({ kind, cd0: sim, cd1: kind ? sim : sim + (cdS || 0), added: -9, filled: kind ? sim : -9 });
@@ -957,9 +1084,11 @@ const SCRIPT = [
   [23.5, () => levelUp(300)],
   [26, () => arm()],
   [31.5, () => levelUp(300)],
-  [34, () => { S.active = false; S.closedAt = sim; }],
+  [34, () => levelUp(300)],
+  [36.5, () => nuke()],
+  [44, () => { S.active = false; S.closedAt = sim; }],
 ];
-const LOOP = 35.5;
+const LOOP = 45.5;
 let auto = true, base = 0, idx = 0;
 function runAuto() {
   if (!auto) return;
@@ -983,7 +1112,7 @@ function frame(now) {
   runAuto();
   ctx.setTransform(gs * dpr, 0, 0, gs * dpr, 0, 0);
   backdrop();
-  drawVignette(); drawWave(); drawSlots(); drawIncoming(); drawThreat(); drawBanner(); drawFront(); drawStrike(); drawRaid(); drawArm();
+  drawVignette(); drawWave(); drawSlots(); drawIncoming(); drawThreat(); drawBanner(); drawFront(); drawStrike(); drawRaid(); drawArm(); drawNuke();
   ctx.globalAlpha = 1;
   requestAnimationFrame(frame);
 }
@@ -999,6 +1128,7 @@ $('front').addEventListener('click', () => { manual(); frontline(); });
 $('strike').addEventListener('click', () => { manual(); strike(); });
 $('raid').addEventListener('click', () => { manual(); raid(); });
 $('arm').addEventListener('click', () => { manual(); arm(); });
+$('nuke').addEventListener('click', () => { manual(); nuke(); });
 $('slot').addEventListener('click', () => { manual(); if (!S.active) open(3, 300); addSlot(S.air.length <= S.bomb.length ? 'air' : 'bomb', 20); });
 const INC = { fighter: [2, 40, -1.5, 4.2, .22, 8.5], heli: [1, -70, 1, 3, .12, 7], bomber: [4, 170, -2, 6, .25, 9], transport: [1, -125, 2, 2.6, .1, 8] };
 document.querySelectorAll('button[data-inc]').forEach(b => b.addEventListener('click', () => { manual(); if (!S.active) open(3, 300); incoming(b.dataset.inc, ...INC[b.dataset.inc]); }));
