@@ -61,7 +61,7 @@ public final class VsDenseTerrainFast {
                         chunkPos.x(), chunkPos.y(), chunkPos.z());
                 return null;
             }
-            i = 0;
+            int i = 0;
             for (int x = 0; x < 16; x++) {
                 for (int y = 0; y < 16; y++) {
                     for (int z = 0; z < 16; z++) {
