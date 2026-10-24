@@ -29,23 +29,24 @@ public final class CampaignFrontHud {
         Map<Integer,CompoundTag> before=new HashMap<>();for(Tag a:old.getList("sites",10)){CompoundTag s=(CompoundTag)a;before.put(s.getInt("id"),s);}
         for(Tag a:next.getList("sites",10)){
             CompoundTag s=(CompoundTag)a,was=before.get(s.getInt("id"));int st=s.getInt("state"),ph=s.getInt("phase");String tag="据点 #"+s.getInt("id");
+            boolean hud=mc.player!=null&&Math.hypot(mc.player.getX()-s.getDouble("x"),mc.player.getZ()-s.getDouble("z"))<=HUD_RANGE; // the contest HUD and its cut-ins only near the site (toasts go to everyone)
             if(st==0&&(was==null||was.getInt("state")!=0)){show(tag+" 争夺开始 · 第 1 波",0xffffc94a,t,60);waveFlashUntil=t+60;
-                ContestHud.open(s.getInt("id"),sec(s.getLong("waveLeft")));ContestHud.frontline();continue;} // H1 banner, then the first wave's cut-in
+                if(hud){ContestHud.open(s.getInt("id"),sec(s.getLong("waveLeft")));ContestHud.frontline();}continue;} // H1 banner, then the first wave's cut-in
             if(was==null)continue;int wst=was.getInt("state"),wph=was.getInt("phase");
-            if(st==1&&wst==0){show("据点占领 · "+tag+" · "+Math.max(1,s.getInt("waves"))+" 波全部守住"+pay(s),0xff58b7ff,t,140);ContestHud.close();ContestHud.won(s.contains("pay")?s.getInt("pay"):0);continue;} // the contest-won cut-in in place of the big title
+            if(st==1&&wst==0){show("据点占领 · "+tag+" · "+Math.max(1,s.getInt("waves"))+" 波全部守住"+pay(s),0xff58b7ff,t,140);if(hud){ContestHud.close();ContestHud.won(s.contains("pay")?s.getInt("pay"):0);}continue;} // the contest-won cut-in in place of the big title
             if(st!=0||wst!=0)continue;
-            if(ph==2&&wph!=2){show("据点失守 · "+tag+" · 敌方节点武器修复后无敌 10:00",0xffff5a4a,t,140);ContestHud.close();ContestHud.lost();continue;}
+            if(ph==2&&wph!=2){show("据点失守 · "+tag+" · 敌方节点武器修复后无敌 10:00",0xffff5a4a,t,140);if(hud){ContestHud.close();ContestHud.lost();}continue;}
             // A failed side mission and the next wave arrive in one snapshot: the budget cut-in goes first, then the wave's.
             if(s.getInt("failures")>was.getInt("failures")){show("支线失败 · "+s.getString("penalty"),0xffff5a4a,t,100);
-                ContestHud.budget(Math.max(0,s.getInt("airCap")-was.getInt("airCap")),Math.max(0,s.getInt("bomberCap")-was.getInt("bomberCap")));}
+                if(hud)ContestHud.budget(Math.max(0,s.getInt("airCap")-was.getInt("airCap")),Math.max(0,s.getInt("bomberCap")-was.getInt("bomberCap")));}
             if(s.getInt("wave")>was.getInt("wave")){show(tag+" 第 "+s.getInt("wave")+" 波开始 · 回到节点",0xffff8a5a,t,80);waveFlashUntil=t+60;
-                int wave=s.getInt("wave");ContestHud.resume(s.getInt("id"),wave,sec(s.getLong("waveLeft"))); // THREAT LEVEL n, then the wave's cut-in
-                if(wave==2)ContestHud.strike();else if(wave==3)ContestHud.arm();else if(wave>=5)ContestHud.nuclear();}
+                int wave=s.getInt("wave");if(hud){ContestHud.resume(s.getInt("id"),wave,sec(s.getLong("waveLeft"))); // THREAT LEVEL n, then the wave's cut-in
+                if(wave==2)ContestHud.strike();else if(wave==3)ContestHud.arm();else if(wave>=5)ContestHud.nuclear();}}
             if(ph==1&&wph==0){show("第 "+was.getInt("wave")+" 波守住"+pay(s)+(s.getList("side",10).isEmpty()?"":" · 支线开始"),0xff7ee07e,t,100);
-                if(!s.getList("side",10).isEmpty())ContestHud.warZone(s.getList("side",10).size(),sec(s.getLong("sideLeft")));} // the rally point = the side mission's air-defence zones
-            if(ph==1&&!was.getList("side",10).isEmpty()&&s.getList("side",10).isEmpty()){show("支线完成 · 轰炸战区全部摧毁",0xff7ee07e,t,80);ContestHud.setback();}
+                if(hud&&!s.getList("side",10).isEmpty())ContestHud.warZone(s.getList("side",10).size(),sec(s.getLong("sideLeft")));} // the rally point = the side mission's air-defence zones
+            if(ph==1&&!was.getList("side",10).isEmpty()&&s.getList("side",10).isEmpty()){show("支线完成 · 轰炸战区全部摧毁",0xff7ee07e,t,80);if(hud)ContestHud.setback();}
             if(s.getLong("waveLeft")>was.getLong("waveLeft")+40&&was.getLong("waveLeft")>=0){show("编队投弹成功 · 本波 +"+time(s.getLong("extend")),0xffff5a4a,t,50);extendFlashUntil=t+40;
-                ContestHud.extend(sec(s.getLong("extend")));ContestHud.raid();} // H5: the bombers over the site
+                if(hud){ContestHud.extend(sec(s.getLong("extend")));ContestHud.raid();}} // H5: the bombers over the site
             if(was.getBoolean("transport")&&!s.getBoolean("transport")&&ph!=2){if(was.getLong("hover")>0)blockedUntil=t+40;show("运输直升机被击落 · 投放阻止",0xff7ee07e,t,60);}
         }
         contestSync(next);
@@ -57,8 +58,7 @@ public final class CampaignFrontHud {
      */
     private static void contestSync(CompoundTag next){
         var p=Minecraft.getInstance().player;if(p==null)return;
-        CompoundTag s=null;double bestD=8000;
-        for(Tag a:next.getList("sites",10)){CompoundTag c=(CompoundTag)a;if(c.getInt("state")!=0)continue;double dd=Math.hypot(p.getX()-c.getDouble("x"),p.getZ()-c.getDouble("z"));if(dd<=bestD){bestD=dd;s=c;}}
+        CompoundTag s=pick(next.getList("sites",10),p.getX(),p.getZ());
         if(s==null||s.getInt("phase")!=0){ContestHud.close();return;}
         long left=s.getLong("waveLeft");
         if(!ContestHud.active())ContestHud.resume(s.getInt("id"),Math.max(1,s.getInt("wave")),sec(left));
@@ -79,7 +79,8 @@ public final class CampaignFrontHud {
         CompoundTag site=current(mc.player.getX(),mc.player.getZ());
         long elapsed=Math.max(0,t-CampaignClient.received);
         if(ContestHud.active())y=34; // the contest wave clock and threat stars sit on top (ContestHud)
-        if(site!=null){if(!ContestHud.active()||site.getLong("waveLeft")<0)y=waveBar(g,font,site,w,y,t,elapsed); // its own bar: side mission, repair, the end transport outslotPanel(g,font,site,w,t,elapsed);sideCard(g,font,site,w,h,mc.player.getX(),mc.player.getZ(),elapsed);
+        if(site!=null){if(!ContestHud.active()||site.getLong("waveLeft")<0)y=waveBar(g,font,site,w,y,t,elapsed); // its own bar: side mission, repair, the end transport out
+            slotPanel(g,font,site,w,t,elapsed);sideCard(g,font,site,w,h,mc.player.getX(),mc.player.getZ(),elapsed);
             arrows(g,font,site,w,h,mc.player.getX(),mc.player.getZ(),mc.player.getYRot());centre(g,font,site,w,h,t,elapsed,mc.player.getX(),mc.player.getZ());}
         if(t<toastUntil&&!toast.isEmpty()){int tw=font.width(toast)+16;g.fill(w/2-tw/2,y,w/2+tw/2,y+14,0xcc0b1218);g.fill(w/2-tw/2,y+13,w/2+tw/2,y+14,toastColor);g.drawCenteredString(font,toast,w/2,y+3,toastColor);y+=18;}
         bottom=y;
@@ -156,9 +157,14 @@ public final class CampaignFrontHud {
         int n=48;for(int i=0;i<n;i++){double a=-Math.PI/2+2*Math.PI*i/n;int x=cx+(int)Math.round(Math.cos(a)*r),y=cy+(int)Math.round(Math.sin(a)*r);g.fill(x-1,y-1,x+2,y+2,i<f*n?col:0x553a4650);}
     }
     /** 争夺中、8 km 内最近的据点。 */
-    private static CompoundTag current(double px,double pz){
-        CompoundTag best=null;double bestD=8000;
-        for(Tag a:CampaignClient.state.getList("sites",10)){CompoundTag s=(CompoundTag)a;if(s.getInt("state")!=0)continue;double dd=Math.hypot(px-s.getDouble("x"),pz-s.getDouble("z"));if(dd<=bestD){bestD=dd;best=s;}}
+    private static CompoundTag current(double px,double pz){return pick(CampaignClient.state.getList("sites",10),px,pz);}
+    static final double HUD_RANGE=8000;
+    /** The contested site this player's HUD follows: the nearest within HUD_RANGE, one still fighting before one under repair (a lost site's 5-minute repair must not hide the queued site that opened next to it). */
+    private static CompoundTag pick(net.minecraft.nbt.ListTag sites,double px,double pz){
+        CompoundTag best=null;double bestD=0;
+        for(Tag a:sites){CompoundTag s=(CompoundTag)a;if(s.getInt("state")!=0)continue;double dd=Math.hypot(px-s.getDouble("x"),pz-s.getDouble("z"));if(dd>HUD_RANGE)continue;
+            boolean rep=s.getInt("phase")==2,bestRep=best!=null&&best.getInt("phase")==2;
+            if(best==null||bestRep&&!rep||rep==bestRep&&dd<bestD){best=s;bestD=dd;}}
         return best;
     }
     static String time(long ticks){long s=Math.max(0,ticks/20);return s>=3600?String.format(Locale.ROOT,"%d:%02d:%02d",s/3600,s/60%60,s%60):String.format(Locale.ROOT,"%d:%02d",s/60,s%60);}

@@ -50,7 +50,7 @@ public final class CampaignFront {
     /** The height the transport settles to over the site's centre to lower the pallet: DROP_AGL over the ground there (user 10-24: "悬停在投放目标中心上，然后降落一点，然后投放"). */
     static double dropHeight(ServerLevel l,Vec3 c){BlockPos col=BlockPos.containing(c.x,0,c.z);return (l.hasChunkAt(col)?l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,col.getX(),col.getZ()):c.y)+DROP_AGL;}
     private static boolean onStation(ServerLevel l,CampaignSavedData d,CampaignSite s,CampaignUnit t){
-        if(!t.live()||flat(t.pos,s.pos)>DROP_R)return false;
+        if(!t.live()||flat(t.pos,s.pos)>DROP_R){STATION_AT.remove(s.id);return false;} // off the centre: the wait starts again
         long at=STATION_AT.computeIfAbsent(s.id,k->d.clock);
         return t.pos.y<=dropHeight(l,s.pos)+8||d.clock-at>=STATION_WAIT;
     }
@@ -139,25 +139,38 @@ public final class CampaignFront {
     /** 控制区上的洞（服务器即时；CampaignRegion.contains 会避开它们：敌方不在占领区选址、不当作本区）。排队中的据点不挖洞。 */
     /**
      * 占领：据点这一侧整片脱离控制区（用户 10-24："不是中间挖个洞，而是让这片区域直接脱离控制区"）。沿控制区中心→据点的方向，在据点
-     * CAPTURED_R 之前切一刀，越线的顶点沿该方向挪回线上（区域仍是 12 个顶点，存档格式不变）。据点离中心太近时最多切掉 65%，
-     * 剩下的仍靠洞盖住据点（返回 false）。切掉的那侧有已布置/在打的节点或打击节点（搬不动）就不切，照旧挖洞；只有未布置的节点则切，
-     * 再把它们换址回本区。
+     * CAPTURED_R 之前切一刀：越线的每一串顶点，首尾放到两条边与切线的交点上，中间的沿切线均分——正好是多边形与半平面的交（区域仍是
+     * 12 个顶点，存档格式不变）。据点离中心太近时最多切掉 65%，剩下的仍靠洞盖住据点（返回 false）。只有一个顶点越线（12 个顶点切不准）、
+     * 或切完有已布置/在打的节点、打击节点落到区外（搬不动）就不切，照旧挖洞；落到区外的只有未布置的节点则切，再把它们换址回本区。
      */
     static boolean detach(ServerLevel l,CampaignSavedData d,CampaignSite s){
         if(s.zone<0||s.zone>=d.regions.size())return false;CampaignRegion r=d.regions.get(s.zone);int n=r.x.length;
         double cx=0,cz=0;for(int i=0;i<n;i++){cx+=r.x[i];cz+=r.z[i];}cx/=n;cz/=n;
         double ax=s.pos.x-cx,az=s.pos.z-cz,al=Math.hypot(ax,az);if(al<1)return false;ax/=al;az/=al;
-        double lo=Double.POSITIVE_INFINITY,hi=Double.NEGATIVE_INFINITY;for(int i=0;i<n;i++){double p=(r.x[i]-cx)*ax+(r.z[i]-cz)*az;lo=Math.min(lo,p);hi=Math.max(hi,p);}
+        double[] p=new double[n];double lo=Double.POSITIVE_INFINITY,hi=Double.NEGATIVE_INFINITY;
+        for(int i=0;i<n;i++){p[i]=(r.x[i]-cx)*ax+(r.z[i]-cz)*az;lo=Math.min(lo,p[i]);hi=Math.max(hi,p[i]);}
         double floor=lo+(hi-lo)*.35,cut=Math.max(al-CampaignSite.CAPTURED_R,floor);
+        int first=-1;for(int i=0;i<n;i++)if(p[i]<=cut&&p[(i+1)%n]>cut){first=(i+1)%n;break;} // the start of a run past the line
+        if(first<0)return al-CampaignSite.CAPTURED_R>=floor; // nothing past the line (or all of it, impossible past the 35% floor)
+        double[] nx=r.x.clone(),nz=r.z.clone();
+        for(int k=0;k<n;){int i=(first+k)%n;if(p[i]<=cut){k++;continue;}
+            int len=0;while(len<n&&p[(i+len)%n]>cut)len++;if(len<2)return false; // one vertex past the line: no exact cut with 12 vertices
+            int a=(i-1+n)%n,b=(i+len-1)%n,c=(i+len)%n;
+            double ta=(cut-p[a])/(p[i]-p[a]),tb=(cut-p[b])/(p[c]-p[b]);
+            double axs=r.x[a]+(r.x[i]-r.x[a])*ta,azs=r.z[a]+(r.z[i]-r.z[a])*ta,bxs=r.x[b]+(r.x[c]-r.x[b])*tb,bzs=r.z[b]+(r.z[c]-r.z[b])*tb;
+            for(int j=0;j<len;j++){double f=j/(double)(len-1);nx[(i+j)%n]=axs+(bxs-axs)*f;nz[(i+j)%n]=azs+(bzs-azs)*f;}
+            k+=len;}
         List<CampaignNode> strand=new ArrayList<>();
-        for(CampaignNode o:d.nodes.values()){if(o.zone!=s.zone||o.id==s.node||(o.pos.x-cx)*ax+(o.pos.z-cz)*az<=cut-60)continue;
+        for(CampaignNode o:d.nodes.values()){if(o.zone!=s.zone||o.id==s.node||inside(nx,nz,o.pos.x,o.pos.z))continue;
             if(o.disabled&&o.blocks.isEmpty()&&!holdsNode(d,o.id))continue; // destroyed and cleared: CampaignRuntime.rebuild picks a new site inside the zone
             if(!CampaignRuntime.idle(o)||o.strike())return false; // a laid or fighting node (or a strike node) would be left outside its zone: keep the hole
             strand.add(o);}
-        for(int i=0;i<n;i++){double p=(r.x[i]-cx)*ax+(r.z[i]-cz)*az;if(p>cut){r.x[i]-=ax*(p-cut);r.z[i]-=az*(p-cut);}}
+        System.arraycopy(nx,0,r.x,0,n);System.arraycopy(nz,0,r.z,0,n);
         for(CampaignNode o:strand)CampaignRuntime.relocate(l,d,o,"zone_detached");
         d.setDirty();return al-CampaignSite.CAPTURED_R>=floor;
     }
+    /** Point in polygon (same rule as CampaignRegion.contains, without its holes). */
+    private static boolean inside(double[] x,double[] z,double px,double pz){boolean in=false;for(int i=0,j=x.length-1;i<x.length;j=i++)if((z[i]>pz)!=(z[j]>pz)&&px<(x[j]-x[i])*(pz-z[i])/(z[j]-z[i])+x[i])in=!in;return in;}
     public static void updateHoles(CampaignSavedData d){
         for(CampaignRegion r:d.regions)r.holes.clear();
         for(CampaignSite s:d.sites)if(s.active()&&s.radius>0&&s.zone>=0&&s.zone<d.regions.size())d.regions.get(s.zone).holes.add(new Vec3(s.pos.x,s.radius,s.pos.z));
@@ -190,6 +203,13 @@ public final class CampaignFront {
                 boolean end=s.transportEnd,killed=t==null||t.destroyed||t.hp<=0;s.transport=null;s.hover=0;dropGone(l,s);d.setDirty();
                 all(l,"§a[战役] 据点 #"+s.id+" 的敌方运输直升机"+(killed?"被击落":"撤离")+"，物资未能投放"+(end?"。第 "+s.wave+" 波守住！":"。"));
                 if(end){waveCleared(l,d,s);return false;}
+            }else if(s.hover==0&&d.clock-t.born>CampaignSiege.transportTimeout(s)){
+                // Never got there (no live slot, a shell held out, stuck on terrain): replace it. Left alone it flew until its fuel ran out
+                // (about an hour), then counted as withdrawn - for the end transport a free "wave held".
+                boolean end=s.transportEnd;vanish(l,d,t);s.transport=null;s.hover=0;dropGone(l,s);d.setDirty();
+                all(l,"§4[战役] 据点 #"+s.id+" 的敌方运输直升机迟迟未到，敌方重新派出一架。");
+                if(!spawnTransport(l,d,s,end)){if(end)s.endSent=false;else if(s.openSent)s.midSent=false;} // no source now: the wave's own schedule retries it
+                return true;
             }else{
                 t.lastKnown=approach(s,t); // a save from before the altitude fix carries the ground-level aim point
                 // 只有实体化的运输机才算悬停（玩家看得见、打得着）；离开投放圈进度保留不清零。
@@ -308,7 +328,7 @@ public final class CampaignFront {
     private static void waveCleared(ServerLevel l,CampaignSavedData d,CampaignSite s){
         recall(l,d,s);boolean last=s.wave>=CampaignSiege.WAVES;pay(d,s,last?CampaignSiege.FINAL_POOL:CampaignSiege.WAVE_POOL);
         if(last){
-            s.state=CampaignSite.CAPTURED;s.phase=CampaignSite.WAVE;s.animateTo(detach(l,d,s)?0:CampaignSite.CAPTURED_R,d.clock);clearSide(l,d,s);d.setDirty();
+            s.state=CampaignSite.CAPTURED;s.phase=CampaignSite.WAVE;detach(l,d,s);s.animateTo(CampaignSite.CAPTURED_R,d.clock); // the hole grows as in W2 (shrinking it read as a loss on the map); with the cut it lies outside the zoneclearSide(l,d,s);d.setDirty();
             all(l,"§a[战役] 据点 #"+s.id+" "+CampaignSiege.WAVES+" 波全部守住，已占领！"+(s.zone+1)+" 区控制范围进一步收缩，敌方无法夺回。奖励 "+CampaignSiege.FINAL_POOL+" 券按坚守时长分配。");
             RadarAddonMod.LOGGER.info("Campaign site {} captured",s.id);return;
         }
@@ -415,6 +435,8 @@ public final class CampaignFront {
         return e!=null&&l.addFreshEntity(e)?e:null;
     }
     private static ListTag floats(float... v){ListTag t=new ListTag();for(float f:v)t.add(FloatTag.valueOf(f));return t;}
+    /** Level unload (CampaignRuntime.unload): site ids restart in another world, so per-site transient state must not carry over. */
+    static void clearTransient(){DROP.clear();HOVER_AT.clear();STATION_AT.clear();}
     private static void dropGone(ServerLevel l,CampaignSite s){HOVER_AT.remove(s.id);STATION_AT.remove(s.id);UUID id=DROP.remove(s.id);if(id!=null){Entity e=l.getEntity(id);if(e!=null)e.discard();}}
     /** 重启/崩溃留下的下落展示实体。 */
     private static void sweepDisplays(ServerLevel l,CampaignSite s){
