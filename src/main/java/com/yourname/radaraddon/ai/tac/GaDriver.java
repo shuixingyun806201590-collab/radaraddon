@@ -12,19 +12,25 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Flies the {@link GaRoster} aircraft once a tick in their own dimension (GA-1), as TacDriver does for the tactical AI: every SCAN ticks
  * named hulls and hulls of a listed blueprint that are eligible join, the rest go back to TAOV / their old brain. Eligible = TacDriver's
- * rules (loaded, writable ai_flight, not a campaign unit, raid or pooled hull) and not flown by the tactical AI. Top-level class.
+ * rules (loaded, writable ai_flight, not a campaign unit, raid or pooled hull) and not flown by the tactical AI. A nuke ship (GA-7) that has
+ * let go and flown clear is removed (GaPilot.gone; AiCombatMass.discardAi + VS2ShipOps.deleteShipById, as the campaign removes its hulls)
+ * and never taken again ({@code SPENT}); {@link #nukeAt} gives one a fixed strike point (a campaign node's centre). Top-level class.
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class GaDriver {
 	static final long SCAN = 40;
 	private static final Map<Long, GaPilot> PILOTS = new HashMap<>();
 	private static final Map<Long, String> WORLD = new HashMap<>();
+	/** Nuke ships done with: removed, and not flown again should the removal not have gone through. */
+	private static final Set<Long> SPENT = new HashSet<>();
 
 	private GaDriver() {
 	}
@@ -48,8 +54,34 @@ public final class GaDriver {
 				it.remove();
 				continue;
 			}
-			row.getValue().tick(l, ship);
+			GaPilot p = row.getValue();
+			p.tick(l, ship);
+			if (p.gone()) {
+				p.release(l, ship, "核弹任务完成，撤离后移除");
+				GaRoster.activate(sid, false);
+				WORLD.remove(sid);
+				it.remove();
+				SPENT.add(sid);
+				com.yourname.radaraddon.munitions.AiCombatMass.discardAi(l, sid);
+				com.yourname.radaraddon.vs2.VS2ShipOps.deleteShipById(l, sid);
+				RadarAddonMod.LOGGER.info("Ground-attack AI: nuke run done, ship {} removed", sid);
+			}
 		}
+	}
+
+	/**
+	 * Hook for the campaign's control-zone side mission (user 10-25 "要留打击节点中心"): the nuke ship {@code sid} (jh17-nuke, flown by this
+	 * AI) attacks the fixed point {@code center} (a CampaignNode's pos) instead of what it sees, and its bomb strikes the campaign
+	 * (AiNukeTag.NODE: CampaignNuke). Returns why not, or null.
+	 */
+	public static String nukeAt(ServerLevel l, long sid, net.minecraft.world.phys.Vec3 center) {
+		if (center == null || !Double.isFinite(center.lengthSqr())) return "坐标无效";
+		GaPilot p = PILOTS.get(sid);
+		if (p == null) return "船" + sid + " 不由对地攻击 AI 驾驶";
+		if (!p.nuke) return "船" + sid + " 不是核弹型（jh17-nuke）";
+		if (p.nukesLeft <= 0) return "船" + sid + " 的核弹已投出";
+		p.strikeAt(center);
+		return null;
 	}
 
 	/** Why this hull may not be flown by the ground-attack AI, or null when it may. */
@@ -65,7 +97,7 @@ public final class GaDriver {
 			if (sid <= 0L || !VS2ReflectionHelper.isShipInDimension(ship, l)) continue;
 			boolean have = PILOTS.containsKey(sid);
 			boolean want = GaRoster.named(sid) || GaRoster.listed(AiInfoName.of(ship));
-			if (want && !have && refusal(l, ship, sid) == null) {
+			if (want && !have && !SPENT.contains(sid) && refusal(l, ship, sid) == null) {
 				PILOTS.put(sid, new GaPilot(sid, GaRoster.loadout(AiInfoName.of(ship))));
 				WORLD.put(sid, world);
 				GaRoster.activate(sid, true);
@@ -87,6 +119,7 @@ public final class GaDriver {
 	public static String start(ServerLevel l, long sid) {
 		GaRoster.name(sid, true);
 		Object ship = VsPhysics.shipById(l, sid);
+		if (SPENT.contains(sid)) return "核弹已投，任务已结束";
 		String no = refusal(l, ship, sid);
 		if (no != null || PILOTS.containsKey(sid)) return no;
 		PILOTS.put(sid, new GaPilot(sid, GaRoster.loadout(AiInfoName.of(ship))));
@@ -107,6 +140,7 @@ public final class GaDriver {
 	public static void onStop(ServerStoppingEvent e) {
 		PILOTS.clear();
 		WORLD.clear();
+		SPENT.clear();
 		GaRoster.reset();
 	}
 }

@@ -8,6 +8,7 @@ import com.yourname.radaraddon.bread.cannon.RocketpodOps;
 import com.yourname.radaraddon.bread.entity.HighresistancebombtansheEntity;
 import com.yourname.radaraddon.bread.entity.Jdam2TansheEntity;
 import com.yourname.radaraddon.bread.entity.MissiletansheEntity;
+import com.yourname.radaraddon.bread.entity.NuclearbombtansheEntity;
 import com.yourname.radaraddon.bread.entity.RocketstanshewuEntity;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities;
 import com.yourname.radaraddon.bread.procedures.McreatorArrow;
@@ -15,6 +16,7 @@ import com.yourname.radaraddon.bread.procedures.RackVsLaunch;
 import com.yourname.radaraddon.deadlystrike.DsLaunchContext;
 import com.yourname.radaraddon.fleet.FleetLaunch;
 import com.yourname.radaraddon.fleet.FleetRound;
+import com.yourname.radaraddon.munitions.AiNukeTag;
 import com.yourname.radaraddon.munitions.TaovHeBlast;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import net.minecraft.core.BlockPos;
@@ -191,6 +193,31 @@ final class GaWeapons {
 			return sl.addFreshEntity(bomb);
 		} catch (Throwable ignored) {
 			return false;
+		}
+	}
+
+	/**
+	 * The one virtual nuclear bomb (GA-7): the rack's own nuclear bomb entity (its blast, BombAero LOW), from under the hull with our velocity
+	 * (RackVsLaunch.tagBombDrop without a rack: the toss throws it), marked as the AI's (AiNukeTag: no announcement, no player credited, no
+	 * TAOV settlement), and as aimed at a campaign node when {@code node} (then it strikes the campaign). Null when nothing spawned.
+	 */
+	static Projectile nuke(ServerLevel sl, Object ship, boolean node) {
+		BlockPos brain = TacSense.brainPos(ship);
+		Vec3 center = VS2ReflectionHelper.getShipPos(ship);
+		if (brain == null || center == null) return null;
+		AABB box = VS2ReflectionHelper.getShipAABB(ship);
+		Vec3 at = new Vec3(center.x, (box == null ? center.y - 4 : box.minY) - 2.0, center.z);
+		try {
+			Projectile bomb = McreatorArrow.of(new NuclearbombtansheEntity(MianbaosModernwarfareModEntities.NUCLEARBOMBTANSHE.get(), sl), 20, 5);
+			bomb.setPos(at.x, at.y, at.z);
+			RackVsLaunch.tagBombDrop(bomb, sl, brain, null);
+			CompoundTag nbt = bomb.getPersistentData();
+			nbt.putBoolean("ai_controlled", true);
+			nbt.putBoolean(AiNukeTag.AI, true);
+			if (node) nbt.putBoolean(AiNukeTag.NODE, true);
+			return sl.addFreshEntity(bomb) ? bomb : null;
+		} catch (Throwable ignored) {
+			return null;
 		}
 	}
 

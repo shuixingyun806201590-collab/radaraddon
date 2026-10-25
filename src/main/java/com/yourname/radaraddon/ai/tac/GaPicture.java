@@ -33,6 +33,9 @@ public final class GaPicture {
 	/** Low-level high-drag bomb loadout (jh17-bomb / noxes-bomb, GA-6), and its bombs left this pass (GaPlanner.BOMB_STICK a pass). */
 	public boolean bomb;
 	public int bombs;
+	/** Nuke loadout (jh17-nuke, GA-7), and its nukes left (one; 0 = let go: fly out and never come back). */
+	public boolean nuke;
+	public int nukes;
 	/** Nearest missile coming at us, if any. */
 	public boolean hasThreat;
 	public TacV mpos = TacV.ZERO, mvel = TacV.ZERO;

@@ -45,10 +45,10 @@ def javac():
     return None, None
 
 
-MODES = ["PATROL", "APPROACH", "DIVE", "EGRESS", "ORBIT", "SEPARATE", "DEFEND_MISSILE", "FLOOR", "LOFT", "UTURN"]
+MODES = ["PATROL", "APPROACH", "DIVE", "EGRESS", "ORBIT", "SEPARATE", "DEFEND_MISSILE", "FLOOR", "LOFT", "UTURN", "TOSS"]
 PIC = ["t", "px", "py", "pz", "vx", "vy", "vz", "nx", "ny", "nz", "agl", "aglAhead", "cruise", "hasTarget", "tx", "ty", "tz", "tvx", "tvy", "tvz",
        "hasAgm", "ax", "ay", "az", "agm", "gun", "hasThreat", "mx", "my", "mz", "mvx", "mvy", "mvz",
-       "hasNear", "nx2", "ny2", "nz2", "nvx", "nvy", "nvz", "nearGap", "aglNear", "blocked", "breakSide", "light", "heavy", "jdam", "bomb", "bombs"]
+       "hasNear", "nx2", "ny2", "nz2", "nvx", "nvy", "nvz", "nearGap", "aglNear", "blocked", "breakSide", "light", "heavy", "jdam", "bomb", "bombs", "nuke", "nukes"]
 MEM = ["mode", "phase", "modeSince", "phaseSince", "lastAgm", "lastFlare", "lastTarget", "passHeading", "attackBearing", "orbitSide",
        "anchorSet", "anx", "any", "anz", "passes", "agmPass", "sideBreak", "diveBearing", "loftFrom", "uturnSide"]
 
@@ -132,13 +132,31 @@ def random_case(rng):
             pic[PIC.index("px")], pic[PIC.index("pz")] = 0, 0
             pic[PIC.index("tx"):PIC.index("tz") + 1] = [rng.uniform(-40, 40), 0, rr]
             pic[PIC.index("hasTarget")] = 1
+    # GA-7 nuke loadout on a quarter of the rest: the run in, the over-the-shoulder loop at any flight-path angle, spent and flying out
+    nk = not jd and not bm and rng.random() < 0.33
+    pic += [1, rng.choice([0, 1, 1])] if nk else [0, 0]
+    if nk:
+        mem[1] = rng.choice([0, 1, 2, 3, 4, 9, 10, 10, 10])
+        if mem[1] == 10 or rng.random() < 0.3:
+            fpa, sp = math.radians(rng.uniform(-10, 170)), rng.uniform(60, 110)
+            hd = rng.uniform(-math.pi, math.pi)
+            h = [math.sin(hd), 0, math.cos(hd)]
+            agl = rng.uniform(60, 400)
+            pic[PIC.index("py")], pic[PIC.index("agl")], pic[PIC.index("aglAhead")], pic[PIC.index("aglNear")] = agl, agl, agl, agl
+            pic[PIC.index("px")], pic[PIC.index("pz")] = 0, 0
+            pic[PIC.index("vx"):PIC.index("vz") + 1] = [h[0] * math.cos(fpa) * sp, math.sin(fpa) * sp, h[2] * math.cos(fpa) * sp]
+            pic[PIC.index("nx"):PIC.index("nz") + 1] = unitv(pic[PIC.index("vx"):PIC.index("vz") + 1])
+            rr = rng.uniform(-300, 300)
+            pic[PIC.index("tx"):PIC.index("tz") + 1] = [h[0] * rr + rng.uniform(-40, 40), 0, h[2] * rr + rng.uniform(-40, 40)]
+            pic[PIC.index("hasTarget")] = 1
+            mem[7] = hd
     return pic, mem
 
 
 DIVE_NOSE = unitv([0, -300, 700])
 BASE = dict(t=100, px=0, py=500, pz=0, vx=0, vy=0, vz=48, nx=0, ny=0, nz=1, agl=500, aglAhead=500, cruise=48, hasTarget=1, tx=0, ty=0, tz=3000,
             tvx=0, tvy=0, tvz=0, hasAgm=1, ax=0, ay=0, az=3000, agm=8, gun=1, hasThreat=0, mx=0, my=0, mz=0, mvx=0, mvy=0, mvz=0,
-            hasNear=0, nx2=0, ny2=0, nz2=0, nvx=0, nvy=0, nvz=0, nearGap=30, aglNear=500, blocked=0, breakSide=1, light=1, heavy=0, jdam=0, bomb=0, bombs=0)
+            hasNear=0, nx2=0, ny2=0, nz2=0, nvx=0, nvy=0, nvz=0, nearGap=30, aglNear=500, blocked=0, breakSide=1, light=1, heavy=0, jdam=0, bomb=0, bombs=0, nuke=0, nukes=0)
 BMEM = dict(mode=0, phase=0, modeSince=-1e9, phaseSince=-1e9, lastAgm=-1e9, lastFlare=-1e9, lastTarget=-1e9, passHeading=0, attackBearing=0,
             orbitSide=1, anchorSet=1, anx=0, any=500, anz=0, passes=0, agmPass=-1, sideBreak=0, diveBearing=0, loftFrom=0, uturnSide=1)
 P = MODES.index
@@ -211,7 +229,23 @@ def bomb_at(stick_m, bombs=6, **kw):
     return dict(dict(BM, tz=BOMB_THROW - stick_m, bombs=bombs), **kw)
 
 
+def toss_at(fpa_deg, tz, **kw):
+    """In the nuke loop: 170 m up, 100 m/s along the run in (north) at flight-path angle fpa_deg, the target tz m along the run in."""
+    a = math.radians(fpa_deg)
+    v = [0, 100 * math.sin(a), 100 * math.cos(a)]
+    return dict(dict(NK, py=170, agl=170, aglAhead=170, aglNear=170, vx=0, vy=v[1], vz=v[2], nx=0, ny=math.sin(a), nz=math.cos(a), tz=tz), **kw)
+
+
+def lands_back(fpa_deg, tz):
+    """Would a low-drag bomb let go now in toss_at(fpa_deg, tz) land on or behind the target along the run in (GaPlanner's release test)?"""
+    a = math.radians(fpa_deg)
+    imp = bb_impact([0, 167, 0], [0, 100 * math.sin(a), 100 * math.cos(a)], 0, LOW_K0)
+    return imp[1] - tz <= 0
+
+
 deg = math.degrees
+# GA-7 nuke over-the-shoulder toss: 100 m, 93 m/s north (the boost), one nuke
+NK = dict(nuke=1, nukes=1, light=0, gun=0, hasAgm=0, agm=0, py=100, agl=100, aglAhead=100, aglNear=100, vz=93)
 # GA-6 low-level high-drag bombs: 80 m, boosted, 6 a pass
 BM = dict(bomb=1, bombs=6, light=0, gun=0, hasAgm=0, agm=0, py=80, agl=80, aglAhead=80, aglNear=80, vz=93)
 # GA-5 JDAM toss: level at 250 m, 48 m/s north, target on the ground ahead
@@ -254,6 +288,38 @@ TARGETED = [
     ("bomb: missile in the run in - beam, the pass flies on", bomb_at(-200, hasThreat=1, mx=600, my=80, mz=0, mvx=-200), dict(phase=P("DIVE")),
      lambda c: c["mode"] == "DEFEND_MISSILE" and c["mem"]["phase"] == "EGRESS" and not c["fireBomb"]),
     ("jh17 (rockets) never bombs or boosts", dive_at(380), dict(phase=P("DIVE")), lambda c: not c["fireBomb"] and not c["boost"] and c["bombAim"] is None),
+    ("nuke: run in at 100 m, boosted, straight at the target, nothing fired", dict(NK, tz=1000), dict(phase=P("DIVE")),
+     lambda c: c["mode"] == "DIVE" and c["boost"] and abs(c["speed"] - 93) < 1e-9 and abs(c["dir"][1]) < 0.05 and c["dir"][2] > 0.99
+     and not (c["fireNuke"] or c["fireBomb"] or c["fireJdam"] or c["fireGun"] or c["fireRockets"] or c["fireAgm"])),
+    ("nuke: run in from 250 m comes down to 100 m", dict(NK, py=250, agl=250, aglAhead=250, aglNear=250, tz=1500), dict(phase=P("DIVE")),
+     lambda c: c["mode"] == "DIVE" and c["dir"][1] < -0.2),
+    ("nuke: a moving target is led across the loop (aim where it will be when the bomb comes down)", dict(NK, tz=1000, tvx=5), dict(phase=P("DIVE")),
+     lambda c: c["mode"] == "DIVE" and c["dir"][0] > 0.1),
+    ("nuke: over the target the loop starts (user: 过肩抛投)", dict(NK, tz=20), dict(phase=P("DIVE")),
+     lambda c: c["mode"] == "TOSS" and c["mem"]["phase"] == "TOSS" and abs(c["mem"]["passHeading"]) < 1e-9 and c["mem"]["loftFrom"] == 100
+     and c["dir"][1] > 0.8 and not c["fireNuke"]),
+    ("nuke: passed 150 m abeam with the target behind: the loop starts anyway", dict(NK, tx=150, tz=-10), dict(phase=P("DIVE")), lambda c: c["mode"] == "TOSS"),
+    ("nuke: below the vertical no release, the pull goes on over the top", toss_at(80, -70), dict(phase=P("TOSS"), phaseSince=99, loftFrom=100),
+     lambda c: c["mode"] == "TOSS" and not c["fireNuke"] and c["dir"][2] < 0 and c["dir"][1] > 0.5),
+    (f"nuke: just past the vertical it would not yet land back on the target ({'back' if lands_back(90.5, -70) else 'not back'}): no release",
+     toss_at(90.5, -70), dict(phase=P("TOSS"), phaseSince=99, loftFrom=100), lambda c: c["mode"] == "TOSS" and not c["fireNuke"]),
+    ("nuke: 100 degrees, a bomb let go now falls back onto the target: release, then out the way we came", toss_at(100, -70),
+     dict(phase=P("TOSS"), phaseSince=99, loftFrom=100),
+     lambda c: c["fireNuke"] and c["nukeAim"] == [0, 0, -70] and c["mem"]["phase"] == "EGRESS" and c["mem"]["passes"] == 1
+     and abs(abs(c["mem"]["passHeading"]) - math.pi) < 1e-9),
+    ("nuke: 130 degrees with the target far behind: still no release", toss_at(130, -3000), dict(phase=P("TOSS"), phaseSince=99, loftFrom=100), lambda c: not c["fireNuke"]),
+    ("nuke: release at the latest 135 degrees", toss_at(136, -3000), dict(phase=P("TOSS"), phaseSince=99, loftFrom=100), lambda c: c["fireNuke"]),
+    ("nuke: release at the latest 8 s into the loop", toss_at(60, -3000), dict(phase=P("TOSS"), phaseSince=91.5, loftFrom=100), lambda c: c["fireNuke"]),
+    ("nuke: a missile during the loop does not break it off (flares)", toss_at(60, -70, hasThreat=1, mx=300, my=170, mz=0, mvx=-300),
+     dict(phase=P("TOSS"), phaseSince=99, loftFrom=100), lambda c: c["mode"] == "TOSS" and c["flare"]),
+    ("nuke: a missile in the run in turns it round, the nuke kept", dict(NK, tz=900, hasThreat=1, mx=600, my=100, mz=0, mvx=-200), dict(phase=P("DIVE")),
+     lambda c: c["mode"] == "DEFEND_MISSILE" and c["mem"]["phase"] == "UTURN"),
+    ("nuke gone: out the way we came, boosted, never round again (user: 撤离后消失)", dict(NK, nukes=0, vz=-93, nz=-1, tz=-500),
+     dict(phase=P("ORBIT"), phaseSince=90, passHeading=math.pi),
+     lambda c: c["mode"] == "EGRESS" and c["dir"][2] < -0.95 and c["boost"] and abs(c["speed"] - 93) < 1e-9 and c["mem"]["phase"] == "EGRESS"),
+    ("nuke gone, no target: still flying out", dict(NK, nukes=0, hasTarget=0, vz=-93, nz=-1), dict(phase=P("EGRESS"), phaseSince=90, passHeading=math.pi),
+     lambda c: c["mode"] == "EGRESS" and c["dir"][2] < -0.95),
+    ("jh17 (rockets) never fires a nuke", dive_at(380), dict(phase=P("DIVE")), lambda c: not c["fireNuke"] and c["nukeAim"] is None),
     ("JDAM: U-turn keeps turning one way, diving back down (not over the target)", dict(JD, py=450, agl=450, aglAhead=450, aglNear=450, tz=450),
      dict(phase=P("UTURN"), phaseSince=99, passHeading=math.pi, uturnSide=1), lambda c: c["mode"] == "UTURN" and c["dir"][1] < -0.25 and abs(c["dir"][0]) > 0.9),
     ("JDAM: egress dives back to 250 m and runs out", dict(JD, py=450, agl=450, aglAhead=450, aglNear=450, vz=-48, nz=-1, tz=500), dict(phase=P("EGRESS"), phaseSince=99, passHeading=math.pi),
@@ -363,7 +429,7 @@ public class GaHarness {
    p.hasAgm=d[k++]!=0; p.apos=new TacV(d[k++],d[k++],d[k++]); p.agm=(int)d[k++]; p.gun=d[k++]!=0; p.hasThreat=d[k++]!=0;
    p.mpos=new TacV(d[k++],d[k++],d[k++]); p.mvel=new TacV(d[k++],d[k++],d[k++]);
    p.hasNear=d[k++]!=0; p.npos=new TacV(d[k++],d[k++],d[k++]); p.nvel=new TacV(d[k++],d[k++],d[k++]); p.nearGap=d[k++];
-   p.aglNear=d[k++]; p.blocked=d[k++]!=0; p.breakSide=(int)d[k++]; p.light=d[k++]!=0; p.heavy=(int)d[k++]; p.jdam=d[k++]!=0; p.bomb=d[k++]!=0; p.bombs=(int)d[k++];
+   p.aglNear=d[k++]; p.blocked=d[k++]!=0; p.breakSide=(int)d[k++]; p.light=d[k++]!=0; p.heavy=(int)d[k++]; p.jdam=d[k++]!=0; p.bomb=d[k++]!=0; p.bombs=(int)d[k++]; p.nuke=d[k++]!=0; p.nukes=(int)d[k++];
    GaMemory m=new GaMemory(); m.mode=GaMode.values()[(int)d[k++]]; m.phase=GaMode.values()[(int)d[k++]]; m.modeSince=d[k++]; m.phaseSince=d[k++];
    m.lastAgm=d[k++]; m.lastFlare=d[k++]; m.lastTarget=d[k++]; m.passHeading=d[k++]; m.attackBearing=d[k++]; m.orbitSide=(int)d[k++];
    boolean an=d[k++]!=0; TacV a=new TacV(d[k++],d[k++],d[k++]); m.anchor=an?a:null; m.passes=(int)d[k++]; m.agmPass=(int)d[k++]; m.sideBreak=d[k++]!=0; m.diveBearing=d[k++];
@@ -376,6 +442,7 @@ public class GaHarness {
     .append(",\"fireHeavy\":").append(c.fireHeavy).append(",\"heavyAim\":").append(v(c.heavyAim))
     .append(",\"fireJdam\":").append(c.fireJdam).append(",\"jdamAim\":").append(v(c.jdamAim))
     .append(",\"fireBomb\":").append(c.fireBomb).append(",\"bombAim\":").append(v(c.bombAim)).append(",\"boost\":").append(c.boost)
+    .append(",\"fireNuke\":").append(c.fireNuke).append(",\"nukeAim\":").append(v(c.nukeAim))
     .append(",\"mem\":{\"mode\":\"").append(m.mode.name()).append("\",\"phase\":\"").append(m.phase.name()).append("\",\"modeSince\":").append(m.modeSince)
     .append(",\"phaseSince\":").append(m.phaseSince).append(",\"lastAgm\":").append(m.lastAgm).append(",\"lastFlare\":").append(m.lastFlare)
     .append(",\"lastTarget\":").append(m.lastTarget).append(",\"passHeading\":").append(m.passHeading).append(",\"attackBearing\":").append(m.attackBearing)
@@ -400,14 +467,14 @@ for (const line of fs.readFileSync(process.argv[2], "utf8").split("\n")) {
   p.hasAgm = d[k++] !== 0; p.apos = [d[k++], d[k++], d[k++]]; p.agm = d[k++]; p.gun = d[k++] !== 0; p.hasThreat = d[k++] !== 0;
   p.mpos = [d[k++], d[k++], d[k++]]; p.mvel = [d[k++], d[k++], d[k++]];
   p.hasNear = d[k++] !== 0; p.npos = [d[k++], d[k++], d[k++]]; p.nvel = [d[k++], d[k++], d[k++]]; p.nearGap = d[k++];
-  p.aglNear = d[k++]; p.blocked = d[k++] !== 0; p.breakSide = d[k++]; p.light = d[k++] !== 0; p.heavy = d[k++]; p.jdam = d[k++] !== 0; p.bomb = d[k++] !== 0; p.bombs = d[k++];
+  p.aglNear = d[k++]; p.blocked = d[k++] !== 0; p.breakSide = d[k++]; p.light = d[k++] !== 0; p.heavy = d[k++]; p.jdam = d[k++] !== 0; p.bomb = d[k++] !== 0; p.bombs = d[k++]; p.nuke = d[k++] !== 0; p.nukes = d[k++];
   const m = GA.newMemory(); m.mode = MODES[d[k++]]; m.phase = MODES[d[k++]]; m.modeSince = d[k++]; m.phaseSince = d[k++];
   m.lastAgm = d[k++]; m.lastFlare = d[k++]; m.lastTarget = d[k++]; m.passHeading = d[k++]; m.attackBearing = d[k++]; m.orbitSide = d[k++];
   const an = d[k++] !== 0; const a = [d[k++], d[k++], d[k++]]; m.anchor = an ? a : null; m.passes = d[k++]; m.agmPass = d[k++]; m.sideBreak = d[k++] !== 0; m.diveBearing = d[k++];
   m.loftFrom = d[k++]; m.uturnSide = d[k++];
   const c = GA.plan(p, m);
   out.push({ mode: c.mode, dir: c.dir, speed: c.speed, fireAgm: c.fireAgm, fireRockets: c.fireRockets, fireGun: c.fireGun, flare: c.flare,
-    rocketAim: c.rocketAim, gunAim: c.gunAim, fireHeavy: c.fireHeavy, heavyAim: c.heavyAim, fireJdam: c.fireJdam, jdamAim: c.jdamAim, fireBomb: c.fireBomb, bombAim: c.bombAim, boost: c.boost, mem: { mode: m.mode, phase: m.phase, modeSince: m.modeSince, phaseSince: m.phaseSince, lastAgm: m.lastAgm,
+    rocketAim: c.rocketAim, gunAim: c.gunAim, fireHeavy: c.fireHeavy, heavyAim: c.heavyAim, fireJdam: c.fireJdam, jdamAim: c.jdamAim, fireBomb: c.fireBomb, bombAim: c.bombAim, boost: c.boost, fireNuke: c.fireNuke, nukeAim: c.nukeAim, mem: { mode: m.mode, phase: m.phase, modeSince: m.modeSince, phaseSince: m.phaseSince, lastAgm: m.lastAgm,
       lastFlare: m.lastFlare, lastTarget: m.lastTarget, passHeading: m.passHeading, attackBearing: m.attackBearing, orbitSide: m.orbitSide,
       anchor: m.anchor, passes: m.passes, shotsAgm: m.shotsAgm, agmPass: m.agmPass, sideBreak: m.sideBreak, diveBearing: m.diveBearing,
       loftFrom: m.loftFrom, uturnSide: m.uturnSide } });
@@ -490,15 +557,16 @@ def run():
               f"Java and the viewer decide the same on {len(cases)} pictures" + ("" if not bad else f" ({len(bad)} differ; first #{bad[0]}: {java[bad[0]]} vs {js[bad[0]]})"))
         seen = {c["mode"] for c in java}
         check(seen == set(MODES), "every mode reached: " + ", ".join(sorted(seen)) + ("" if seen == set(MODES) else "; missing " + str(set(MODES) - seen)))
-        flags = [sum(1 for c in java if c[k]) for k in ("fireAgm", "fireRockets", "fireGun", "flare", "fireJdam", "fireBomb", "boost")]
+        flags = [sum(1 for c in java if c[k]) for k in ("fireAgm", "fireRockets", "fireGun", "flare", "fireJdam", "fireBomb", "boost", "fireNuke")]
         check(all(f > 5 for f in flags), f"weapons decided in the random set: AGM {flags[0]}, rockets {flags[1]}, gun {flags[2]}, flares {flags[3]}, "
-              f"JDAM {flags[4]}, bombs {flags[5]}, boost {flags[6]}")
+              f"JDAM {flags[4]}, bombs {flags[5]}, boost {flags[6]}, nuke {flags[7]}")
         finite = all(all(math.isfinite(x) for x in c["dir"]) and abs(math.sqrt(sum(x * x for x in c["dir"])) - 1) < 1e-9 and math.isfinite(c["speed"]) for c in java)
         cr = lambda i: cases[i][0][PIC.index("cruise")] if cases[i][0][PIC.index("cruise")] > 1 else 48
         speeds = all(max(25, 0.55 * cr(i)) - 1e-9 <= c["speed"] <= cr(i) + (45 if c["boost"] else 25) + 1e-9 for i, c in enumerate(java))
-        lone = all(cases[i][0][PIC.index("bomb")] or not (c["boost"] or c["fireBomb"]) for i, c in enumerate(java))
-        check(finite and speeds and lone, "always a finite unit direction and a speed inside [max(25, cruise x 0.55), cruise + 25] (+45 only on a bomb boost); "
-              "only the bomb loadout bombs or boosts")
+        lone = all((cases[i][0][PIC.index("bomb")] or cases[i][0][PIC.index("nuke")] or not c["boost"]) and (cases[i][0][PIC.index("bomb")] or not c["fireBomb"])
+                   and (cases[i][0][PIC.index("nuke")] or not c["fireNuke"]) for i, c in enumerate(java))
+        check(finite and speeds and lone, "always a finite unit direction and a speed inside [max(25, cruise x 0.55), cruise + 25] (+45 only on a bomb / nuke boost); "
+              "only the bomb loadout bombs, only the nuke loadout nukes, only those two boost")
         base = len(cases) - len(TARGETED)
         for k, (name, _, _, want) in enumerate(TARGETED):
             check(bool(want(java[base + k])), f"targeted: {name} ({java[base + k]['mode']})")
@@ -520,7 +588,7 @@ def run():
         check(salvo and max(salvo) <= 605 and min(salvo) >= 245, f"AGM only from 600 m in: {len(salvo)} salvos at {min(salvo):.0f}-{max(salvo):.0f} m")
         fire = max(v["stats"]["fireMaxR"] for v in res.values())
         check(0 < fire <= 405, f"rockets and gun only from 400 m in (first fire at most {fire:.0f} m)")
-        pulls = [p_ for k, v in res.items() if not k.startswith(("ga_tower", "ga_ridge", "ga_jdam", "ga_bomb")) and k.endswith("/0") for p_ in v["stats"]["pulls"]]
+        pulls = [p_ for k, v in res.items() if not k.startswith(("ga_tower", "ga_ridge", "ga_jdam", "ga_bomb", "ga_nuke")) and k.endswith("/0") for p_ in v["stats"]["pulls"]]
         clean = [p_ for p_ in pulls if not p_["side"]]
         check(clean and all(150 <= p_["r"] <= 206 for p_ in clean) and sorted(p_["fire"] for p_ in clean)[len(clean) // 2] >= 2.0,
               f"clear front: pulls out {min(p_['r'] for p_ in clean):.0f}-{max(p_['r'] for p_ in clean):.0f} m from the target (200 m), "
@@ -541,7 +609,7 @@ def run():
               f"diving at a player with a VS vehicle beside him: AGMs only at the vehicle ({mx['agm']}), rockets {mx['rockets']}")
         reps = []
         for k, v in res.items():
-            if k.startswith(("ga_jdam", "ga_bomb")):
+            if k.startswith(("ga_jdam", "ga_bomb", "ga_nuke")):
                 continue
             st = v["stats"]
             b = st["diveBearings"]
@@ -598,6 +666,18 @@ def run():
         bh = {sc: res[sc + "/0"]["stats"] for sc in ("ga_bomb_one", "ga_bomb_player", "ga_bomb_two")}
         check(all(bh[sc]["bombHits"] >= len(bh[sc]["bombPass"]) for sc in ("ga_bomb_one", "ga_bomb_player")),
               "high-drag bomb hits (within 8 m): " + ", ".join(f"{sc} {bh[sc]['bombHits']}/{bh[sc]['bombs']}" for sc in bh) + " (still targets: at least one a pass)")
+        # GA-7 nuke over-the-shoulder toss (user 10-25 "做JH17的核炸弹抛投", "JH17核弹只有一发", 过肩抛投, "撤离后消失")
+        for sc in ("ga_nuke_one", "ga_nuke_moving", "ga_nuke_node"):
+            for inc in (0, 1):
+                st = res[f"{sc}/{inc}"]["stats"]
+                ok = (st["nukes"] == 1 and len(st["nukeFpa"]) == 1 and 90 <= st["nukeFpa"][0] <= 135 and st["nukePullR"] and st["nukePullR"][0] <= 200
+                      and st["nukeMiss"] and st["nukeMiss"][0] <= 60 and st["nukeStandoff"][0] >= 1000 and st["goneT"] is not None
+                      and (st["goneD"] or 0) >= 3000 and st["minClear"] > 30 and st["booms"] == 0
+                      and st["rockets"] == 0 and st["gunTime"] == 0 and st["agm"] == 0 and st["jdam"] == 0 and st["bombs"] == 0)
+                check(ok, f"{sc}{' (missile)' if inc else ''}: loop {st['nukePullR'][0]:.0f} m from the target, one nuke at "
+                          f"{st['nukeFpa'][0]:.0f} deg ({st['nukeAgl'][0]:.0f} m up), {st['nukeTof'][0]:.1f} s fall, lands {st['nukeMiss'][0]:.0f} m off, "
+                          f"we are {st['nukeStandoff'][0]:.0f} m out at the blast (kill +-100, fire +-200), removed at {st['goneT']:.0f} s "
+                          f"{st['goneD']:.0f} m clear; nothing else fired, no sonic boom" if st["nukes"] and st["nukeMiss"] and st["goneT"] and st["goneD"] else f"{sc}/{inc}: {st}")
         lt = res["ga_one/0"]["stats"]
         check(lt["heavy"] == 0 and lt["rockets"] > 20, "jh17 keeps its pod rockets and fires no S-25O")
         inc = [res[k] for k in res if k.endswith("/1")]
@@ -691,11 +771,11 @@ check(ok, "jh17's six ControlCraft flaps (from JF-17_Block2.vschem) each sit on 
 # GA-3 jh17-s25
 check('DEFAULT_BLUEPRINTS = List.of("jh17", "jh17-s25", ' in ros and 'HEAVY_BLUEPRINTS = Set.of("jh17-s25");' in ros
       and "new GaPilot(sid, GaRoster.loadout(AiInfoName.of(ship)))" in gd and gd.count("GaRoster.loadout(") == 2
-      and "HEAVY_BLUEPRINTS.contains(k) ? S25 : JDAM_BLUEPRINTS.contains(k) ? JDAM : BOMB_BLUEPRINTS.contains(k) ? BOMB : POD" in ros,
+      and "HEAVY_BLUEPRINTS.contains(k) ? S25 : JDAM_BLUEPRINTS.contains(k) ? JDAM : BOMB_BLUEPRINTS.contains(k) ? BOMB" in ros,
       "jh17-s25 flown by default with the S-25O loadout (by its live blueprint name)")
 check("FleetLaunch.create(sl, FleetRound.S25O)" in gw and "FleetLaunch.spawn(sl, round, brain," in gw
       and "if (memory.phase == GaMode.DIVE && lastPhase != GaMode.DIVE) { // a new pass: four S-25O, six bombs\n\t\t\theavyLeft = HEAVY_ROUNDS;" in gp
-      and "p.light = !heavy && !jdam && !bomb;" in gp,
+      and "p.light = !heavy && !jdam && !bomb && !nuke;" in gp,
       "S-25O: the fleet's own round and launch (launch-ship stamp, inertia, fuze), four reloaded each pass, pod rockets off")
 _, s25 = __import__("jar_ai_blueprint").read_nbt((res / "ai_schematics/default-jh17-s25.nbt").read_bytes())
 be = s25["schematicsContent"][1]["saved_be_tags"][1]
@@ -728,7 +808,7 @@ check("new Jdam2TansheEntity(" in gw and "TaovHeBlast.JDAM2_POWER" in gw and "Ai
 check("JDAM_TRACK = 60;" in gp and "JDAM_LEAD_MIN = 20;" in gp
       and "Math.hypot(g.pos.x - bp.x, g.pos.z - bp.z) / Math.max(JDAM_LEAD_MIN, Math.hypot(bv.x, bv.z) * 20.0)" in gp
       and gp.count("dropJdam(l, ship,") == 1 and "JDAM_SECOND" not in gp
-      and "now <= b.until" in gp and "p.gun = !jdam && !bomb;" in gp and "p.agm = jdam || bomb ? 0 : agm;" in gp
+      and "now <= b.until" in gp and "p.gun = !jdam && !bomb && !nuke;" in gp and "p.agm = jdam || bomb || nuke ? 0 : agm;" in gp
       and "const JDAM_TRACK = 60, JDAM_LEAD_MIN = 20, BOMB_STICK = 6, BOMB_WING = 3;" in VIEWER.read_text(encoding="utf-8")
       and "hlen(sub(b.g.p, b.p)) / Math.max(JDAM_LEAD_MIN, hlen(b.v) * 20)" in VIEWER.read_text(encoding="utf-8"),
       "JDAM: one a release at the pass target, GPS point follows the target led by the bomb's own time to it (horizontal distance / its "
@@ -746,23 +826,70 @@ check("G = 9.81 / 400.0;" in _bb and "LIFT_PER_DRAG = 8.0, MAX_LATERAL = 4 * G;"
       and "const BB = { G: 9.81 / 400.0, LOW: 3.2e-5, NORMAL: 6.3e-5, HIGH: 7.0e-4, LIFT_PER_DRAG: 8.0, MAX_LATERAL: 4 * (9.81 / 400.0) };" in VIEWER.read_text(encoding="utf-8")
       and "Math.max(.05, Math.exp(-Math.max(0, y - 63) / 2300))" in VIEWER.read_text(encoding="utf-8"),
       "viewer bombs (JDAM and high-drag) fly BombBallistics' own drag classes, gravity and air density; the planner's toss / stick solution is the same integration")
+# GA-7 nuke wiring
+check('NUKE_BLUEPRINTS = Set.of("jh17-nuke");' in ros and '"jh17-nuke");' in ros.split("DEFAULT_BLUEPRINTS = ")[1].split("\n")[0]
+      and "NUKE_BLUEPRINTS.contains(k) ? NUKE : POD" in ros and "this.nuke = loadout == GaRoster.NUKE;" in gp,
+      "jh17-nuke flown by default with the nuke loadout (by its live blueprint name)")
+check("new NuclearbombtansheEntity(MianbaosModernwarfareModEntities.NUCLEARBOMBTANSHE.get(), sl)" in gw and "nbt.putBoolean(AiNukeTag.AI, true);" in gw
+      and "if (node) nbt.putBoolean(AiNukeTag.NODE, true);" in gw and gw.count("RackVsLaunch.tagBombDrop(bomb, sl, brain, null);") == 3
+      and "nukeBomb = GaWeapons.nuke(l, ship, fixed != null);" in gp and "nukesLeft = 0;" in gp and "int nukesLeft = 1;" in gp
+      and "p.nukes = nuke ? nukesLeft : 0;" in gp and "p.gun = !jdam && !bomb && !nuke;" in gp and "if (!nuke || g.shipId > 0)" in gp,
+      "nuke: one virtual nuclear bomb (its own blast, BombAero LOW) from under the hull with our velocity, marked as the AI's, never reloaded; "
+      "VS hulls only (\"先做成打击VS船\"); no AGM / rockets / gun")
+check("boost(l, bomb && c.boost, own);" in gp, "the boost's sonic boom and vapour stay the bomb loadout's (the nuke run in is boosted silently)")
+gdr = (SRC / "ai/tac/GaDriver.java").read_text(encoding="utf-8")
+check("NUKE_GONE = 3000, NUKE_GONE_T = 90;" in gp and "burstAt != null && own.distanceTo(burstAt) >= NUKE_GONE || now - nukeAt > NUKE_GONE_T * 20" in gp
+      and "if (p.gone()) {" in gdr and "AiCombatMass.discardAi(l, sid);" in gdr and "VS2ShipOps.deleteShipById(l, sid);" in gdr
+      and gdr.index("p.release(l, ship,") < gdr.index("VS2ShipOps.deleteShipById(l, sid);") and "SPENT.add(sid);" in gdr
+      and "!SPENT.contains(sid)" in gdr and "if (SPENT.contains(sid)) return" in gdr and "SPENT.clear();" in gdr
+      and "const NUKE_GONE = 3000, NUKE_GONE_T = 90," in VIEWER.read_text(encoding="utf-8"),
+      "nuke ship: once its bomb has burst and it is 3 km clear (90 s at the latest) it is handed back and removed (discardAi + deleteShipById, "
+      "as the campaign removes hulls) and never taken again (\"撤离后消失\"); viewer the same")
+nst = (SRC / "munitions/TaovNukeStrike.java").read_text(encoding="utf-8")
+ntag = (SRC / "munitions/AiNukeTag.java").read_text(encoding="utf-8")
+ngd = (SRC / "munitions/NukeDetonationGuard.java").read_text(encoding="utf-8")
+ntr = (SRC / "munitions/NukeDetonationTrack.java").read_text(encoding="utf-8")
+ndy = (SRC / "bread/procedures/Nuke_dynamite_explodeProcedure.java").read_text(encoding="utf-8")
+ai_blk = nst[nst.index("if (aiNuke) {"):nst.index("ServerPlayer actor = actorOf(sl, bomb, at);")] if "if (aiNuke) {" in nst else ""
+check(bool(ai_blk) and "return;" in ai_blk and "CampaignNuke.strike(sl, event, at, null," in ai_blk and ai_blk.index("if (aiNode) {") < ai_blk.index("CampaignNuke.strike(")
+      and "actorOf(" not in ai_blk and "sinkAiShips(" not in ai_blk and "finishBattle(" not in ai_blk
+      and "onNuclearBomb(world, x, y, z, bomb, detonationId, AiNukeTag.ai(bomb), AiNukeTag.node(bomb));" in nst
+      and 'AI = "radaraddon_ai_nuke", NODE = "radaraddon_ai_nuke_node";' in ntag and "import com.verr1" not in ntag,
+      "AI nuke (\"只算爆炸，不记到玩家头上\"): no player taken as the bomber, no TAOV battle / island settlement, no AI ships sunk; only a node strike "
+      "(GaDriver.nukeAt) strikes the campaign, with no owner")
+check("execute(world,x,y,z,!com.yourname.radaraddon.munitions.AiNukeTag.ai(source)," in ndy and "tr.airbomb&&!tr.ai" in ngd
+      and "TaovNukeStrike.onNuclearBomb(level, p.x, p.y, p.z, entity, tr.id, tr.ai, tr.aiNode);" in ngd
+      and "this.ai = AiNukeTag.ai(e);" in ntr and "this.aiNode = AiNukeTag.node(e);" in ntr,
+      "AI nuke: not announced to the server (\"有人投下了核炸弹\"), the blast itself unchanged; the flight track keeps the marks for a detonation "
+      "after the entity is gone")
+gtg = (SRC / "ai/tac/GaTarget.java").read_text(encoding="utf-8")
+gcm = (SRC / "ai/tac/GaCommands.java").read_text(encoding="utf-8")
+check("static GaTarget point(Vec3 at, double dist)" in gtg and "if (g.point) return GaTarget.point(g.pos, g.pos.distanceTo(own));" in gs
+      and "public static String nukeAt(ServerLevel l, long sid, net.minecraft.world.phys.Vec3 center)" in gdr and "p.strikeAt(center);" in gdr
+      and "if (fixed != null) {" in gp and 'Commands.literal("nuke")' in gcm and "GaDriver.nukeAt(src.getLevel(), sid," in gcm,
+      "node strike hook (\"要留打击节点中心\"): GaDriver.nukeAt gives a nuke ship a fixed point (a CampaignNode's pos) it attacks instead of what "
+      "it sees; /radar_ai strike nuke <ship> x y z (OP)")
+_nk = re.search(r"NUKE_AGL = (\d+), NUKE_PULL = (\d+), NUKE_ABEAM = (\d+), NUKE_LEAD = (\d+) \* DEG, NUKE_RELEASE_MIN = (\d+) \* DEG, NUKE_RELEASE_MAX = (\d+) \* DEG,\s+NUKE_TOSS_MAX = (\d+), NUKE_TOF = (\d+);", gpl)
+check(bool(_nk) and f"NUKE_AGL: {_nk.group(1)}, NUKE_PULL: {_nk.group(2)}, NUKE_ABEAM: {_nk.group(3)}, NUKE_LEAD: {_nk.group(4)} * DEG, NUKE_RELEASE_MIN: {_nk.group(5)} * DEG, "
+      f"NUKE_RELEASE_MAX: {_nk.group(6)} * DEG, NUKE_TOSS_MAX: {_nk.group(7)}, NUKE_TOF: {_nk.group(8)}," in viewer_txt and _nk.group(5) == "90",
+      "nuke toss numbers the same in GaPlanner and the viewer; release no sooner than past the vertical (over the shoulder)")
 # GA-6 low-level high-drag bomb wiring
-check('BOMB_BLUEPRINTS = Set.of("jh17-bomb", "noxes-bomb");' in ros and '"jh17-bomb", "noxes-bomb");' in ros.split("DEFAULT_BLUEPRINTS = ")[1].split("\n")[0]
+check('BOMB_BLUEPRINTS = Set.of("jh17-bomb", "noxes-bomb");' in ros and '"jh17-bomb", "noxes-bomb"' in ros.split("DEFAULT_BLUEPRINTS = ")[1].split("\n")[0]
       and "this.bomb = loadout == GaRoster.BOMB;" in gp, "jh17-bomb and noxes-bomb flown by default with the bomb loadout (by their live blueprint names)")
 check("new HighresistancebombtansheEntity(MianbaosModernwarfareModEntities.HIGHRESISTANCEBOMBTANSHE.get(), sl)" in gw
-      and gw.count("RackVsLaunch.tagBombDrop(bomb, sl, brain, null);") == 2 and "center.add(right.scale(WING_OFF * side))" in gw and "WING_OFF = 3.0;" in gw
+      and gw.count("RackVsLaunch.tagBombDrop(bomb, sl, brain, null);") == 3 and "center.add(right.scale(WING_OFF * side))" in gw and "WING_OFF = 3.0;" in gw
       and "TaovHeBlast.HIGHRES_POWER" in gw and "wing = -wing;" in gp and "GaWeapons.bomb(l, ship, nose, wing)" in gp
       and "BOMB_ROUNDS = GaPlanner.BOMB_STICK" in gp and "bombsLeft = BOMB_ROUNDS;" in gp and "int bombsLeft = BOMB_ROUNDS," in gp
       and "let bombLeft = BOMB_STICK," in VIEWER.read_text(encoding="utf-8") and "p.bombs = bomb ? bombsLeft : 0;" in gp,
       "bombs: the virtual high-resistance bomb (its own blast, BombAero HIGH) from under alternate wings 3 m out with our velocity, six reloaded each pass")
-check("if (on && !boosting) {" in gp and "crackAt = now + BOOM_GAP;" in gp and "boost(l, c.boost, own);" in gp
+check("if (on && !boosting) {" in gp and "crackAt = now + BOOM_GAP;" in gp and "boost(l, bomb && c.boost, own);" in gp
       and all(x in gp for x in ("ModSounds.SONIC_BOOM_NEAR", "ModSounds.SONIC_BOOM_MID", "ModSounds.SONIC_BOOM_FAR", "BOOM_NEAR = 360, BOOM_MID = 900, BOOM_FAR = 2000"))
       and "if (!on || ticks % VAPOUR_EVERY != 0) return;" in gp and "ModParticles.SONIC_BOOM_VAPOR.get(), true," in gp,
       "boost: a sonic boom (near / mid / far by each player's distance, as SonicBoomClient's bands, and a second crack) when it starts; vapour only while it lasts")
 _snd = (SRC / "init/ModSounds.java").read_text(encoding="utf-8")
 check('registerFixed("sonic_boom_near", 360f)' in _snd and 'registerFixed("sonic_boom_mid", 900f)' in _snd and 'registerFixed("sonic_boom_far", 2000f)' in _snd,
       "the three sonic boom sounds' hearing ranges are the bands GaPilot picks by")
-for new, src_ in (("jh17-jdam", "jh17"), ("noxes-jdam", "noxes"), ("jh17-bomb", "jh17"), ("noxes-bomb", "noxes")):
+for new, src_ in (("jh17-jdam", "jh17"), ("noxes-jdam", "noxes"), ("jh17-bomb", "jh17"), ("noxes-bomb", "noxes"), ("jh17-nuke", "jh17")):
     _, bp = __import__("jar_ai_blueprint").read_nbt((res / f"ai_schematics/default-{new}.nbt").read_bytes())
     _, og = __import__("jar_ai_blueprint").read_nbt((res / f"ai_schematics/default-{src_}.nbt").read_bytes())
     be = bp["schematicsContent"][1]["saved_be_tags"][1]
@@ -771,7 +898,7 @@ for new, src_ in (("jh17-jdam", "jh17"), ("noxes-jdam", "noxes"), ("jh17-bomb", 
     check(bp["schematicsKey"][1]["name"][1] == new and names == [new] and bp["schematicsContent"][1]["block_data"] == og["schematicsContent"][1]["block_data"]
           and f"default-{new}.nbt" in idx and rows and rows[0]["weight"] == 0 and not __import__("re").search(r"il-?_?28|bomber|ye28|beagle", new),
           f"{new} in the jar: {src_}'s hull under its own key and ai_schematic name, pool row weight 0")
-check(all((res / f"ai_contraptions/default-{n_}.nbt").read_bytes() == (res / "ai_contraptions/default-jh17.nbt").read_bytes() for n_ in ("jh17-jdam", "jh17-bomb")),
-      "jh17-jdam and jh17-bomb keep jh17's six flaps")
+check(all((res / f"ai_contraptions/default-{n_}.nbt").read_bytes() == (res / "ai_contraptions/default-jh17.nbt").read_bytes() for n_ in ("jh17-jdam", "jh17-bomb", "jh17-nuke")),
+      "jh17-jdam, jh17-bomb and jh17-nuke keep jh17's six flaps")
 print(f"{'PASS' if FAIL == 0 else 'FAIL'} ga_planner {PASS} passed, {FAIL} failed")
 sys.exit(1 if FAIL else 0)

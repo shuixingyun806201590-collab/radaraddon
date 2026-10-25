@@ -70,6 +70,13 @@
   - 修正 bug：首轮从进场直接转入通场时弹量尚未装填，计划器当成投完而空过一轮（GaPilot 与机动台都改为起始满载）。
   - 机动台（3 局炸弹 + 4 局 JDAM，200 s）：炸弹 每轮 6 颗 ×3 轮，投弹离地 82–85 m，落点沿航线约 −20…+37 m、横向 ±5 m，8 m 内命中 静止车 12/18、玩家 9/18、两艘移动船 11/18；加速到 100 m/s、拉开后回 55，每轮一次音爆，自弹爆点离本机 ≥ 144 m。JDAM 投弹时比拉起点高 105–198 m，投后离目标 ≥ 390 m；命中 静止车 3/3、玩家 3/3、移动车 0/2（差 10/52 m）、两艘移动船 0/2（差 35/24 m）——移动目标低速时尾翼修不过来，如实报告。
   - `test_ga_planner` 159/159（变异：机动台 `STICK_STEP` 10→12、`BOOST_ADD` 45→40 → 对拍 FAIL）；`test_heli_planner` 68/68（javac 补 BombBallistics/BombDrag）；回归全过；`jar_ai_blueprint check` 0 错误。编译待 Grok，运行待验（加速到 100 m/s 能否真飞到、音爆/蒸汽观感需实测）。
+- Opus 10-25 第 10 轮 GA-7（用户："做JH17的核炸弹抛投 这个你可以上网查怎么抛投战术武器 同样也是复制ai蓝图"、"JH17核弹只有一发"；拍板：过肩抛投、投完撤离后消失、AI 核弹只算爆炸不记到玩家头上、"这个是给控制区的争夺的支线任务做的 当然你可以先做成打击VS船 但是要留打击节点中心"）：`jh17-nuke`（jh17 机体 + 同 6 片舵面）进 jar（weight 0），默认驾驶（`GaRoster.NUKE`）。
+  - 飞法（公开资料的 LABS 过肩抛投）：250 m 进场 → 降到 100 m、巡航 +45 m/s 直奔目标（瞄准"炸弹落地时目标所在处"，移动目标横向也有提前量）→ 到目标上空（或目标已在侧后 200 m 内）进入 `TOSS`，在进入航向的竖直面内连续拉筋斗 → 过垂直后每 tick 用低阻弹道预测，炸弹会回落到目标提前量即投（保底 135° 或拉起 8 s）→ 越顶改平、加速从来路撤离、放干扰弹，不再回头。拉筋斗中来弹不中断（只放干扰弹），之前来弹/贴地则掉头保留核弹。
+  - 核弹：虚空 `NuclearbombtansheEntity`，一发不补；打 `AiNukeTag` 标记：爆炸伤害/火焰/闪光照常，不全服广播，`TaovNukeStrike` 不再把最近的玩家当投弹者，不做 TAOV 战斗/岛屿结算、不击沉 AI 船（飞行票 `NukeDetonationTrack` 也记下标记，实体丢失后引爆同样处理）。只打 VS 船，不打玩家。
+  - 撤离后消失：核爆后离爆心 ≥ 3 km（或投弹后 90 s）交还 TAOV 并删除船（`AiCombatMass.discardAi` + `VS2ShipOps.deleteShipById`），记入 SPENT 不再接管。
+  - 节点打击接口：`GaDriver.nukeAt(level, ship, center)` 让核弹机改打固定点（`GaTarget.point`，传 `CampaignNode.pos`），这枚核弹带 NODE 标记，爆炸时走 `CampaignNuke.strike`（owner 为空）；测试命令 `/radar_ai strike nuke <ship> x y z`。
+  - 机动台 3 局 × 有无来弹：目标上空 25–30 m 拉起（移动船按提前量 151 m），投弹航迹角 92°、离地 173 m，炸弹飞 21.6 s，落点离目标 18–22 m（爆心伤害 ±100、着火 ±200），核爆时本机离爆心约 2.07 km，投弹后约 30 s 飞到 3 km 外移除。
+  - `test_ga_planner` 190/190（变异：机动台 `NUKE_LEAD` 60°→45° → 对拍 FAIL；`NUKE_RELEASE_MIN` 90°→80° → 常量检查 FAIL）；`test_campaign_nuke` 22/22（探针改指玩家路径的 `CampaignNuke.strike`，AI 分支在它之前）；其余回归全过。编译待 Grok，运行待验：游戏里 TAOV 能否以约 70 m 半径拉完筋斗（机动台模型如此），不行则 TOSS 段改运动学摆位（同王牌）。
 
 ## 8 审查结论
 （Fable 填）

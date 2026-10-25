@@ -30,7 +30,8 @@ import java.util.List;
  * side-break; the gun fires continuously (AiNoseGun.continuous);
  * AGM_ROUNDS virtual rounds refilled after REFILL_IDLE s without a target. Rockets every ROCKET_EVERY ticks while the planner says so,
  * unlimited (jh17-s25: HEAVY_ROUNDS S-25O a pass instead, GaWeapons.heavy; jh17-jdam / noxes-jdam: one JDAM a toss; jh17-bomb /
- * noxes-bomb: BOMB_ROUNDS high-drag bombs a low pass, wings alternating, with the boost's sonic boom and vapour); gun unlimited; flares. Cruise is fixed at CRUISE m/s (user 10-25 "强行给他数值为55m/s"), not the hull's own idealSpeed.
+ * noxes-bomb: BOMB_ROUNDS high-drag bombs a low pass, wings alternating, with the boost's sonic boom and vapour; jh17-nuke: one nuke,
+ * tossed over the shoulder at a VS hull or a fixed point, then out and removed); gun unlimited; flares. Cruise is fixed at CRUISE m/s (user 10-25 "强行给他数值为55m/s"), not the hull's own idealSpeed.
  * Top-level class.
  */
 public final class GaPilot {
@@ -54,6 +55,12 @@ public final class GaPilot {
 	 */
 	static final int BOMB_ROUNDS = GaPlanner.BOMB_STICK, BOOM_GAP = 3, VAPOUR_EVERY = 2;
 	static final double BOOM_NEAR = 360, BOOM_MID = 900, BOOM_FAR = 2000, VAPOUR_RANGE = 512;
+	/**
+	 * Nuke loadout (GA-7, user 10-25 "JH17核弹只有一发", "撤离后消失", "先做成打击VS船 但是要留打击节点中心"): one nuke, never reloaded, at VS
+	 * hulls only (or the fixed point GaDriver.nukeAt gives); once it has burst and we are NUKE_GONE m from it, or NUKE_GONE_T s after the
+	 * release whatever happened, {@link #gone} and GaDriver removes the hull.
+	 */
+	static final double NUKE_GONE = 3000, NUKE_GONE_T = 90;
 
 	final long shipId;
 	final GaMemory memory = new GaMemory();
@@ -91,12 +98,21 @@ public final class GaPilot {
 	int bombsLeft = BOMB_ROUNDS, wing = 1;
 	long bombShots, booms, crackAt = -1;
 	boolean boosting;
+	/** Nuke loadout: nukes left (one), when it went (game tick), the bomb, where it burst, the fixed strike point if any. */
+	final boolean nuke;
+	int nukesLeft = 1;
+	long nukeAt = -1;
+	net.minecraft.world.entity.Entity nukeBomb;
+	Vec3 burstAt;
+	GaTarget fixed;
+	private boolean gone;
 
 	GaPilot(long shipId, int loadout) {
 		this.shipId = shipId;
 		this.heavy = loadout == GaRoster.S25;
 		this.jdam = loadout == GaRoster.JDAM;
 		this.bomb = loadout == GaRoster.BOMB;
+		this.nuke = loadout == GaRoster.NUKE;
 		gun.continuous(true); // user 10-25 "做成连续的扫射": no 3 s burst / 5 s cool-down while the planner holds the trigger
 	}
 
@@ -157,24 +173,26 @@ public final class GaPilot {
 			p.tpos = TacSense.v(target.pos);
 			p.tvel = TacSense.v(target.vel);
 		}
-		p.hasAgm = agmT != null && !jdam && !bomb;
+		p.hasAgm = agmT != null && !jdam && !bomb && !nuke;
 		if (agmT != null) p.apos = TacSense.v(agmT.pos);
 		if (!p.hasTarget && p.t - memory.lastTarget > REFILL_IDLE && agm < AGM_ROUNDS) {
 			agm = AGM_ROUNDS;
 			note(l, "补满 AGM（" + Math.round(REFILL_IDLE) + " 秒无目标）");
 		}
-		p.agm = jdam || bomb ? 0 : agm;
+		p.agm = jdam || bomb || nuke ? 0 : agm;
 		if (memory.phase == GaMode.DIVE && lastPhase != GaMode.DIVE) { // a new pass: four S-25O, six bombs
 			heavyLeft = HEAVY_ROUNDS;
 			bombsLeft = BOMB_ROUNDS;
 		}
 		lastPhase = memory.phase;
-		p.light = !heavy && !jdam && !bomb;
+		p.light = !heavy && !jdam && !bomb && !nuke;
 		p.heavy = heavy ? heavyLeft : 0;
 		p.jdam = jdam;
 		p.bomb = bomb;
 		p.bombs = bomb ? bombsLeft : 0;
-		p.gun = !jdam && !bomb;
+		p.nuke = nuke;
+		p.nukes = nuke ? nukesLeft : 0;
+		p.gun = !jdam && !bomb && !nuke;
 		p.hasThreat = tp.hasThreat;
 		p.mpos = tp.mpos;
 		p.mvel = tp.mvel;
@@ -229,7 +247,20 @@ public final class GaPilot {
 				if (bombsLeft == 0) note(l, "高阻炸弹六颗投完，" + Math.round(tp.agl) + " m 高，" + (target == null ? "" : target.label()));
 			}
 		}
-		boost(l, c.boost, own);
+		boost(l, bomb && c.boost, own);
+		if (nuke && c.fireNuke && nukesLeft > 0) {
+			nukeBomb = GaWeapons.nuke(l, ship, fixed != null);
+			if (nukeBomb != null) {
+				nukesLeft = 0;
+				nukeAt = now;
+				note(l, "过肩抛投投下核弹 → " + (target == null ? "" : target.label() + "，") + Math.round(tp.agl) + " m 高，撤离");
+			}
+		}
+		if (nukeBomb != null && burstAt == null && !nukeBomb.isAlive()) {
+			burstAt = nukeBomb.position();
+			note(l, "核弹已爆，离爆心 " + Math.round(own.distanceTo(burstAt)) + " m");
+		}
+		if (nukeAt >= 0 && (burstAt != null && own.distanceTo(burstAt) >= NUKE_GONE || now - nukeAt > NUKE_GONE_T * 20)) gone = true;
 		if (c.fireGun && c.gunAim != null) gunRounds += TacWeapons.gun(gun, l, ship, shipId, new Vec3(c.gunAim.x, c.gunAim.y, c.gunAim.z));
 		else gun.rest();
 		if (c.flare) {
@@ -239,9 +270,29 @@ public final class GaPilot {
 		lastCmd = c;
 	}
 
-	/** Holds the pass target through a dive and its egress (while it is still a legal target), else takes the nearest. */
+	/** The nuke run is over: GaDriver removes the hull. */
+	boolean gone() {
+		return gone;
+	}
+
+	/** GaDriver.nukeAt: attack this fixed point from now on (a campaign node's centre), not what we see. */
+	void strikeAt(Vec3 center) {
+		fixed = GaTarget.point(center, Double.MAX_VALUE);
+		target = null;
+	}
+
+	/**
+	 * Holds the pass target through a dive and its egress (while it is still a legal target), else takes the nearest; the nuke loadout
+	 * takes VS hulls only, or its fixed point when it has one.
+	 */
 	private void pick(ServerLevel l, Vec3 own) {
-		boolean inPass = memory.phase == GaMode.DIVE || memory.phase == GaMode.EGRESS || memory.phase == GaMode.LOFT || memory.phase == GaMode.UTURN;
+		if (fixed != null) {
+			if (target == null) note(l, "攻击目标 " + fixed.label());
+			target = GaSense.now(l, fixed, own);
+			return;
+		}
+		boolean inPass = memory.phase == GaMode.DIVE || memory.phase == GaMode.EGRESS || memory.phase == GaMode.LOFT || memory.phase == GaMode.UTURN
+				|| memory.phase == GaMode.TOSS;
 		GaTarget keep = null;
 		if (target != null) {
 			for (GaTarget g : seen) {
@@ -251,7 +302,14 @@ public final class GaPilot {
 				}
 			}
 		}
-		GaTarget want = inPass && keep != null ? keep : seen.isEmpty() ? null : seen.get(0);
+		GaTarget first = null;
+		for (GaTarget g : seen) {
+			if (!nuke || g.shipId > 0) {
+				first = g;
+				break;
+			}
+		}
+		GaTarget want = inPass && keep != null ? keep : first;
 		if (want != null && !want.same(target)) note(l, "攻击目标 " + want.label() + "，" + Math.round(want.dist) + " m");
 		target = GaSense.now(l, want, own);
 	}
@@ -348,7 +406,8 @@ public final class GaPilot {
 		out.add("  目标 " + (target == null ? "无" : target.label() + " " + Math.round(target.dist) + " m") + "，视野内地面目标 " + seen.size()
 				+ "，AGM " + agm + "/" + AGM_ROUNDS + (heavy ? "，S-25O 本轮剩 " + heavyLeft + "/" + HEAVY_ROUNDS : "")
 				+ (bomb ? "，高阻弹本轮剩 " + bombsLeft + "/" + BOMB_ROUNDS + (boosting ? "，加速中" : "") : "") + "；累计 AGM " + shotsAgm
-				+ (heavy ? " S-25O " + heavyShots : jdam ? " JDAM " + jdamShots : bomb ? " 高阻弹 " + bombShots + " 音爆 " + booms : " 火箭 " + rockets) + " 炮弹 " + gunRounds + " 干扰 " + flares);
+				+ (heavy ? " S-25O " + heavyShots : jdam ? " JDAM " + jdamShots : bomb ? " 高阻弹 " + bombShots + " 音爆 " + booms
+				: nuke ? " 核弹 " + (1 - nukesLeft) + (burstAt != null ? "（已爆）" : "") : " 火箭 " + rockets) + " 炮弹 " + gunRounds + " 干扰 " + flares);
 		for (String s : log) out.add("  " + s);
 		return out;
 	}

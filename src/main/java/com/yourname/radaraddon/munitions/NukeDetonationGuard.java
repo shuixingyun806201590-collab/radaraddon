@@ -230,8 +230,8 @@ public final class NukeDetonationGuard {
 		tr.detonated = true;
 		Vec3 p = entity != null && entity.isAlive() ? entity.position() : tr.pos;
 		ensureBlastChunks(level, p.x, p.z);
-        Nuke_dynamite_explodeProcedure.execute(level,p.x,p.y,p.z,tr.airbomb,tr.id,true);
-		TaovNukeStrike.onNuclearBomb(level, p.x, p.y, p.z, entity, tr.id);
+        Nuke_dynamite_explodeProcedure.execute(level,p.x,p.y,p.z,tr.airbomb&&!tr.ai,tr.id,true);
+		TaovNukeStrike.onNuclearBomb(level, p.x, p.y, p.z, entity, tr.id, tr.ai, tr.aiNode);
         com.yourname.radaraddon.munition.terrain.AmmoChunkLeases.release(level,tr.id,com.yourname.radaraddon.munition.terrain.LeasePurpose.EVENT);
 		if (entity != null && entity.isAlive()) {
 			entity.discard();

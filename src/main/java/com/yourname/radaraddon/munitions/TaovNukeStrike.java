@@ -87,6 +87,11 @@ public final class TaovNukeStrike {
     }
 
     public static void onNuclearBomb(LevelAccessor world,double x,double y,double z,@Nullable Entity bomb,UUID detonationId) {
+		onNuclearBomb(world, x, y, z, bomb, detonationId, AiNukeTag.ai(bomb), AiNukeTag.node(bomb));
+	}
+
+	/** aiNuke / aiNode: the bomb's AiNukeTag marks (passed in so a detonation after the entity is gone still knows them). */
+	public static void onNuclearBomb(LevelAccessor world, double x, double y, double z, @Nullable Entity bomb, UUID detonationId, boolean aiNuke, boolean aiNode) {
 		if (!(world instanceof ServerLevel sl) || sl.isClientSide()) return;
 		if (!ModList.get().isLoaded(MOD)) return;
 		if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)) return;
@@ -97,6 +102,18 @@ public final class TaovNukeStrike {
         if (!com.yourname.radaraddon.destruction.WeaponDestructionService.get(sl).claimTerminal(event)) return;
 
 		Vec3 at = new Vec3(x, y, z);
+		if (aiNuke) {
+			// GA-7, user 10-25 "只算爆炸，不记到玩家头上": the ground-attack AI's nuke credits no player (actorOf would take the nearest one), settles
+			// no TAOV battle / island and sinks no AI ships; only one aimed at a campaign node (GaDriver.nukeAt) strikes the campaign
+			if (aiNode) {
+				try {
+					com.yourname.radaraddon.campaign.CampaignNuke.strike(sl, event, at, null, TaovHeBlast.aiNukeScale(bomb));
+				} catch (Throwable t) {
+					com.yourname.radaraddon.RadarAddonMod.LOGGER.error("[radaraddon/nuke] AI node strike failed", t);
+				}
+			}
+			return;
+		}
 		ServerPlayer actor = actorOf(sl, bomb, at);
 		String actorTeam = playerDataKey(actor);
 		// Campaign nodes are blocks and virtual units: the nuke's TAOV settlement below never touched them (user 10-20).

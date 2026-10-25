@@ -106,6 +106,7 @@ final class GaSense {
 	/** The target where it is now (positions in the scan are up to GaPilot.SCAN_EVERY ticks old); null when gone. */
 	static GaTarget now(ServerLevel l, GaTarget g, Vec3 own) {
 		if (g == null || own == null) return null;
+		if (g.point) return GaTarget.point(g.pos, g.pos.distanceTo(own));
 		if (g.shipId > 0) {
 			Object s = VsPhysics.shipById(l, g.shipId);
 			Vec3 p = s == null ? null : VsPhysics.worldPos(s);
