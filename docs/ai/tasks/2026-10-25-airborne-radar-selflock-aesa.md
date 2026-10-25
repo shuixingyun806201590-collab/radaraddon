@@ -38,6 +38,13 @@
 - 开销缓解：扫描按方块坐标错峰；载机移动中 128 格粗桶内 5 s 复用地形网格（原每次扫描约 2.6 万次高度采样）。未做游戏内性能采样：扫描频率 AESA 6×、机械 3×，每架约 0.1–0.3 ms/tick 为估算。
 - 影响面：舰载/地面雷达 procGain=1、multiPrf=false，内核行为不变；僚机 forWingman 未改（后续可同步）。
 
+## 3. 近距（~10 m）串台：机载雷达 HUD / 火控（已修，运行待验）
+用户描述“10 m 内串台”，未给复现细节；按代码查到三处会把邻机数据接到自己画面/操作上：
+1. `AirborneFcrBlockEntity` 机组快照 `CrewBusSyncPacket` 用 `sendToNearbyPlayers`（TRACKING_CHUNK，视距内所有人），客户端 `CrewBusClient` 只有一份全局状态 → 邻机的武器官黄框、驾驶员锁定、视线、投弹提示覆盖自己的 HUD。改：只发本机组（`sendToHudCrew`：本 FCR 的 HUD/GUI、配对雷达的头瞄与雷达 GUI）；客户端坐着席位时只收同一架飞机的包。
+2. `ExistingBlockEntities.shipContaining`：玩家脚下不是船块（世界坐标）时取“外扩 8 格盒内离盒心最近”的船；两机十来米时盒子重叠，常选到邻机，世界坐标换算到邻机船坞——同蓝图两机相对坐标相同，正好命中邻机雷达 → 锁定/模式/画面请求落到邻机。改：先判玩家周围换算进各船船坞是否有实心方块，再按到船体表面距离。
+3. `AirborneRadarScreen` 自己画面未到时接“最近 10 分钟任意雷达画面”，HUD `bindSoleRecent` 接“唯一近期画面”。改：只接同一架飞机（同船 id，或世界坐标换算进该船船坞落在雷达方块上）。
+- 验证：compileJava 通过；需游戏双机并排（同蓝图）各自上座验证。
+
 ## 交付与复核
 - 检查：test_airborne_self_exclusion 22/22；compileJava 与 reobfJar 通过；**sealCores 失败**：自检 `AEADBadTagException: Tag mismatch`（ewSealKeyFile 与 SealLoad 内嵌密钥不一致，与上次相同；未探查密钥），无可交付封存包。日志 scratchpad build1.log。
 - 运行验收：未运行。
