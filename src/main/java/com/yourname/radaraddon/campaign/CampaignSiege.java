@@ -51,7 +51,7 @@ public final class CampaignSiege {
     static final int FORMATION=2,FORMATION_PUNISHED=3;
 
     // ---- 时长（tick），快速测试另一套 ----
-    static long waveTicks(CampaignSite s){return s.fast?3*60*20:20*60*20;}
+    static long waveTicks(CampaignSite s){return s.fast?3*60*20:12*60*20;} // 12 min (user 10-25, was 20); a running wave is clamped on load
     static long hoverTicks(CampaignSite s){return s.fast?10*20:30*20;}
     /** A transport that has not started its drop this long after taking off is replaced (it can never get there: no live slot, stuck on terrain). */
     static long transportTimeout(CampaignSite s){return s.fast?4*60*20:12*60*20;}

@@ -19,6 +19,8 @@
 - `nearestZone` 关着时只跳过非战役战区；`campaignZoneHp` → 快照 `side[].hp` → 支线卡每个战区显示剩余 %。
 - 扳手微调本来就按位置存在 `RackTuneStorage`，投后不丢；只更正 `HeavyBombDrop.emptyRack` 的错误注释。
 
+- 追加（用户 10-25）：据点波次 20 分钟 → 12 分钟（`CampaignSiege.waveTicks`；半程运输机随之 6 分钟；进行中的波次读档后被夹到 12 分钟）。
+
 ## 4 验收（不许删改）
 1. 飞机挂 FAB-3000 / FAB-9000 / GBU-57：机载雷达 HUD 挂点栏出现（BOMB / PEN），逗号 / N 能选中，X 能投。
 2. FAB 不需锁定，CCRP 提示可用；GBU-57 能按 GPS 点或吊舱激光命中；激光吊舱选中 GBU-57 能投。

@@ -86,7 +86,7 @@ public class SiteProbe { static int n; static void ok(boolean b,String s){n++;if
   ok(w1==240*20&&w3==(240-30)*20,"FOX2 4 min, -15 s per wave, stacked");
   w.wave=1;ok(CampaignSiege.cooldown(w,2)==180*20&&CampaignSiege.cooldown(w,1)==360*20&&CampaignSiege.cooldown(w,4)==180*20&&CampaignSiege.cooldown(w,7)==360*20,"heli gun 3 min, FOX3 6, bomb 3, JDAM 6");
   w.airExtra=1;w.bomberExtra=1;ok(CampaignSiege.airCap(w)==3&&CampaignSiege.bomberCap(w)==2,"failed side mission adds slots");
-  ok(CampaignSiege.waveTicks(w)==24000&&CampaignSiege.hoverTicks(w)==600&&CampaignSiege.sideTicks(w)==9600&&CampaignSiege.repairTicks(w)==6000&&CampaignSiege.invulnTicks(w)==12000,"20 min waves, 30 s hover, 8 min side, 5 min repair, 10 min invulnerable");
+  ok(CampaignSiege.waveTicks(w)==14400&&CampaignSiege.hoverTicks(w)==600&&CampaignSiege.sideTicks(w)==9600&&CampaignSiege.repairTicks(w)==6000&&CampaignSiege.invulnTicks(w)==12000,"12 min waves, 30 s hover, 8 min side, 5 min repair, 10 min invulnerable");
   w.failures=0;long e0=CampaignSiege.extendTicks(w);w.failures=1;ok(e0==6000&&CampaignSiege.extendTicks(w)==8400,"formation drop extends 5 min (7 after a failed side mission)");
   System.out.println("SITE "+n+" checks");
  } }""",
