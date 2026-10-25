@@ -64,7 +64,8 @@ public final class CampaignSiegeView {
         // Side mission.
         a.putLong("sideLeft",s.phase==CampaignSite.SIDE?Math.max(0,s.sideEnd-now):-1);
         ListTag side=new ListTag();for(int i=0;i<s.side.size();i++){CompoundTag r=new CompoundTag();r.putDouble("x",s.sidePos.get(i).x);r.putDouble("z",s.sidePos.get(i).z);r.putBoolean("tor",s.side.get(i)[1]==1);
-            r.putBoolean("alive",com.yourname.radaraddon.strike.StrikeZoneOps.campaignZoneAlive(l,s.side.get(i)[0]));side.add(r);}a.put("side",side);
+            r.putBoolean("alive",com.yourname.radaraddon.strike.StrikeZoneOps.campaignZoneAlive(l,s.side.get(i)[0]));
+            r.putFloat("hp",com.yourname.radaraddon.strike.StrikeZoneOps.campaignZoneHp(l,s.side.get(i)[0]));side.add(r);}a.put("side",side); // hp 0..1 (optional key: older clients ignore it)
         return a;
     }
 }

@@ -111,7 +111,7 @@ def main():
              "bread/entity/NuclearbombtansheEntity", "bread/entity/HighresistancebombtansheEntity", "bread/entity/BombtansheEntity",
              "bread/entity/MediumBombtansheEntity", "bread/entity/LittlebombEntity", "bread/entity/Littlebomb2Entity",
              "bread/entity/ClusterbombtansheEntity", "bread/entity/FireBombtansheEntity", "bread/entity/GasbombtansheEntity",
-             "minefield/MineDispenserTansheEntity"]
+             "minefield/MineDispenserTansheEntity", "munitions/heavy/HeavyBombEntity"]
     for b in bombs:
         s = rd(b + ".java")
         ok = re.search(r"BombAero\.before\(this\);\s*super\.tick\(\);\s*com\.yourname\.radaraddon\.munition\.BombAero\.after\(this, this\.inGround\);", s) is not None

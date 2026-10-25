@@ -201,11 +201,13 @@ public final class StrikeZoneOps {
 		if (!(level instanceof ServerLevel sl) || !VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return null;
 		if (sl.dimension() != Level.OVERWORLD) return null;
 		StrikeZoneSavedData data = StrikeZoneSavedData.get(sl);
-		if (!data.enabled || data.zones.isEmpty()) return null;
+		if (data.zones.isEmpty()) return null;
 		StrikeZoneState best = null;
 		double bestD2 = Double.POSITIVE_INFINITY;
 		for (StrikeZoneState zone : data.zones) {
-			if (zone == null || zone.hp <= 0f) continue;
+			// Campaign zones (strike nodes, the stronghold's side mission) live whether or not standalone zones are on. 10-25: with
+			// /strikezone off (the default) this returned null for them too, so no bomb ever hurt a side-mission zone.
+			if (zone == null || zone.hp <= 0f || (!data.enabled && !zone.campaign())) continue;
 			double pad = Math.max(extra, zone.radius * 0.25);
 			double reach = zone.radius + pad;
 			double dx = x - zone.x;
@@ -960,6 +962,14 @@ public final class StrikeZoneOps {
 		if (sl == null) return false;
 		for (StrikeZoneState z : StrikeZoneSavedData.get(sl).zones) if (z != null && z.campaignNode == node && z.hp > 0f) return true;
 		return false;
+	}
+
+	/** Hit points left of a campaign zone, 0..1, or -1 when it has none (gone or never started). */
+	public static float campaignZoneHp(ServerLevel sl, int node) {
+		if (sl == null) return -1f;
+		for (StrikeZoneState z : StrikeZoneSavedData.get(sl).zones)
+			if (z != null && z.campaignNode == node && z.hp > 0f) return z.maxHp > 0f ? Mth.clamp(z.hp / z.maxHp, 0f, 1f) : 1f;
+		return -1f;
 	}
 
 	/** Remove a campaign zone without payout (node relocated or campaign reset). */

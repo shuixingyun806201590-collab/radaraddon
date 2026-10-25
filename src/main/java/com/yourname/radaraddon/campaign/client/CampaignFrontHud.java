@@ -189,7 +189,8 @@ public final class CampaignFrontHud {
         int x=w-150,y=h/3,n=s.getList("side",10).size();g.fill(x-4,y-4,w-4,y+16+n*11,0xb80b1218);
         g.drawString(font,"§e支线 · 摧毁轰炸战区  §f"+time(Math.max(0,s.getLong("sideLeft")-elapsed)),x,y,0xffffffff,false);int ly=y+13;
         int k=0;for(Tag a:s.getList("side",10)){CompoundTag r=(CompoundTag)a;boolean done=!r.getBoolean("alive");double dist=Math.hypot(px-r.getDouble("x"),pz-r.getDouble("z"));k++;
-            g.drawString(font,(done?"§a✔ ":"§c□ ")+"战区 "+k+(done?"":"  §7"+String.format(Locale.ROOT,"%.1f km",dist/1000)),x,ly,0xffffffff,false);ly+=11;}
+            float hp=r.contains("hp")?r.getFloat("hp"):-1f; // 10-25: hits now show as the zone's HP going down
+            g.drawString(font,(done?"§a✔ ":"§c□ ")+"战区 "+k+(done?"":"  §7"+String.format(Locale.ROOT,"%.1f km",dist/1000)+(hp>=0?"  §6"+Math.round(hp*100)+"%":"")),x,ly,0xffffffff,false);ly+=11;}
     }
     /** H6 运输机悬停投放环、H7 节点无人警告、W5 失守后的修复/无敌提示。 */
     private static void centre(GuiGraphics g,Font font,CompoundTag s,int w,int h,long t,long elapsed,double px,double pz){

@@ -198,6 +198,7 @@ public final class LaserSpotGuidance {
                     == com.yourname.radaraddon.ordnance.OrdinanceKind.GUIDE_LASER;
         }
         if (e.getPersistentData().getBoolean(NBT_FROM_POD)) return true;
+        if (e instanceof com.yourname.radaraddon.munitions.heavy.HeavyBombEntity h) return h.kind().guided; // GBU-57 only; FABs fall free
         String n = e.getClass().getSimpleName().toLowerCase();
         if (n.contains("groundmissile") || n.contains("cruise") || n.contains("agm")) return false;
         return n.contains("farrocketlaser") || n.equals("missiletansheentity")

@@ -748,6 +748,11 @@ public final class LaserPodRackScan {
                 || b instanceof EarthpenetratorbombrackBlock) {
             return new Slot(p, true, 1, (byte) 6);
         }
+        if (b instanceof com.yourname.radaraddon.munitions.heavy.HeavyBombRackBlock hb) {
+            // HB-2 (user 10-25: FAB-3000/9000 not in the airborne radar HUD). No new kind, protocol unchanged: the GBU-57 rides the
+            // earth penetrator's kind 6 (GPS, or laser when lased), the FABs the free-fall bomb's 23 (no lock, CCRP).
+            return new Slot(p, true, 1, hb.type.guided ? (byte) 6 : (byte) 23);
+        }
         if (b == MianbaosModernwarfareModBlocks.AGM_MISSILE_1RACK.get()
                 || b instanceof AgmMissile1rackBlock) {
             return new Slot(p, true, 1, (byte) 7);
@@ -967,6 +972,10 @@ public final class LaserPodRackScan {
         if (b == MianbaosModernwarfareModBlocks.EARTHPENETRATORBOMBRACK.get()
                 || b instanceof EarthpenetratorbombrackBlock) {
             EarthpenetratorBombrackgoProcedure.execute(sl, rackPos.getX(), rackPos.getY(), rackPos.getZ());
+            return true;
+        }
+        if (b instanceof com.yourname.radaraddon.munitions.heavy.HeavyBombRackBlock hb) {
+            com.yourname.radaraddon.munitions.heavy.HeavyBombDrop.execute(sl, rackPos, hb.type); // same drop as the redstone path
             return true;
         }
         if (b == MianbaosModernwarfareModBlocks.AGM_MISSILE_1RACK.get()

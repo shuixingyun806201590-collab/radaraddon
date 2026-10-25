@@ -542,8 +542,8 @@ public class MissileGuidanceSystem {
                 TRACK_DATA.put(uuid, new MissileTrackSnap(track.dimension(), track.shipId(), track.className(), fadongjiKeep, track.lostTicks()));
                 continue;
             }
-            // 钻地弹 GPS：走 JdamGpsSteer 落点，不要 VS 锁舰 AABB 顶面把弹拐走
-            if (track.className().contains("earthpenetrator")
+            // 钻地弹 / GBU-57 GPS：走 JdamGpsSteer 落点，不要 VS 锁舰 AABB 顶面把弹拐走
+            if ((track.className().contains("earthpenetrator") || track.className().contains("heavybombentity"))
                     && (missile.getPersistentData().getBoolean("radaraddon_gps_only")
                     || com.yourname.radaraddon.guidance.JdamGpsSteer.coordMode(missile))) {
                 int fadongjiKeep = track.fadongji() + 1;
