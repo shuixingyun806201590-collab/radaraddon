@@ -55,6 +55,7 @@ public final class GaDriver {
 	/** Why this hull may not be flown by the ground-attack AI, or null when it may. */
 	public static String refusal(ServerLevel l, Object ship, long sid) {
 		if (TacRoster.tacActive(sid)) return "战术 AI 在飞";
+		if (HeliRoster.flies(sid)) return "攻击直升机 AI 在飞";
 		return TacDriver.eligible(l, ship, sid);
 	}
 

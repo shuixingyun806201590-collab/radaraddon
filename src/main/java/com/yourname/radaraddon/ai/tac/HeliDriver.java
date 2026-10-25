@@ -1,0 +1,151 @@
+package com.yourname.radaraddon.ai.tac;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.ai.AiInfoName;
+import com.yourname.radaraddon.compat.taov.TaovAirFlightBridge;
+import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.server.ServerStoppingEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Flies the {@link HeliRoster} helicopters once a tick in their own dimension (HA-1), as GaDriver does for the ground-attack AI: every
+ * SCAN ticks named hulls and hulls of a listed blueprint that are eligible on two scans in a row join, the rest go back to physics and
+ * TAOV / their old brain.
+ * Eligible = TacDriver's rules (loaded, writable ai_flight, not a campaign unit, raid or pooled hull: campaign helicopters are never
+ * taken) and not flown by the tactical / ground-attack AI. A hull whose rotors or ai_flight were shot off (HeliPilot.dead) is let fall and
+ * not taken again until the server restarts. Server stop hands every hull back first, so no save keeps one static in the air. Top-level class.
+ */
+@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class HeliDriver {
+	static final long SCAN = 40;
+	private static final Map<Long, HeliPilot> PILOTS = new HashMap<>();
+	private static final Map<Long, String> WORLD = new HashMap<>();
+	private static final Set<Long> DOWN = new HashSet<>();
+	/** Eligible on the last scan: a hull is taken on its second eligible scan, so a campaign helicopter (rseji-AGM) is a unit before we look twice. */
+	private static final Map<String, Set<Long>> SEEN = new HashMap<>();
+
+	private HeliDriver() {
+	}
+
+	@SubscribeEvent
+	public static void onLevelTick(TickEvent.LevelTickEvent e) {
+		if (e.phase != TickEvent.Phase.END || !(e.level instanceof ServerLevel l)) return;
+		if (!VS2ReflectionHelper.isLiveMinecraftLevel(l)) return;
+		if (!HeliRoster.anyWanted() && PILOTS.isEmpty()) return;
+		String world = TaovAirFlightBridge.worldKey(l);
+		if (l.getGameTime() % SCAN == 0) enrol(l, world);
+		for (Iterator<Map.Entry<Long, HeliPilot>> it = PILOTS.entrySet().iterator(); it.hasNext(); ) {
+			Map.Entry<Long, HeliPilot> row = it.next();
+			long sid = row.getKey();
+			if (!world.equals(WORLD.get(sid))) continue;
+			Object ship = VsPhysics.shipById(l, sid);
+			if (ship == null || !VS2ReflectionHelper.isShipInDimension(ship, l)) {
+				row.getValue().release(l, null, "船不在");
+				HeliRoster.activate(sid, false);
+				WORLD.remove(sid);
+				it.remove();
+				continue;
+			}
+			HeliPilot p = row.getValue();
+			p.tick(l, ship);
+			if (p.dead) {
+				p.release(l, ship, p.rotors == 0 ? "旋翼被毁，坠落" : "飞控被毁，坠落");
+				RadarAddonMod.LOGGER.info("Attack helicopter {} lost its {}: back to physics", sid, p.rotors == 0 ? "rotors" : "ai_flight");
+				DOWN.add(sid);
+				HeliRoster.activate(sid, false);
+				WORLD.remove(sid);
+				it.remove();
+			}
+		}
+	}
+
+	/** Why this hull may not be flown by the attack-helicopter AI, or null when it may. */
+	public static String refusal(ServerLevel l, Object ship, long sid) {
+		if (TacRoster.tacActive(sid)) return "战术 AI 在飞";
+		if (GaRoster.flies(sid)) return "对地攻击 AI 在飞";
+		if (DOWN.contains(sid)) return "已被击毁坠落（重启前不再接管）";
+		return TacDriver.eligible(l, ship, sid);
+	}
+
+	static void enrol(ServerLevel l, String world) {
+		Set<Long> seen = new HashSet<>();
+		for (Object ship : VS2ReflectionHelper.getAllShips(l)) {
+			long sid = VS2ReflectionHelper.getShipId(ship);
+			if (sid <= 0L || !VS2ReflectionHelper.isShipInDimension(ship, l)) continue;
+			boolean have = PILOTS.containsKey(sid);
+			String name = AiInfoName.of(ship);
+			boolean want = HeliRoster.named(sid) || HeliRoster.listed(name);
+			if (want && !have && refusal(l, ship, sid) == null) {
+				seen.add(sid);
+				if (!SEEN.getOrDefault(world, Set.of()).contains(sid)) continue;
+				PILOTS.put(sid, new HeliPilot(sid, HeliRoster.kind(name)));
+				WORLD.put(sid, world);
+				HeliRoster.activate(sid, true);
+				RadarAddonMod.LOGGER.info("Attack-helicopter AI takes ship {} ({}, {})", sid, name, HeliPilot.kindLabel(HeliRoster.kind(name)));
+			} else if (have && world.equals(WORLD.get(sid)) && (!want || refusal(l, ship, sid) != null)) {
+				drop(l, sid, ship, want ? refusal(l, ship, sid) : "已从名单移除");
+			}
+		}
+		SEEN.put(world, seen);
+	}
+
+	static void drop(ServerLevel l, long sid, Object ship, String why) {
+		HeliPilot p = PILOTS.remove(sid);
+		if (p != null) p.release(l, ship, why);
+		WORLD.remove(sid);
+		HeliRoster.activate(sid, false);
+	}
+
+	/** /radar_ai heli on: name the hull and start now; returns the refusal (the name is kept) or null. */
+	public static String start(ServerLevel l, long sid) {
+		HeliRoster.name(sid, true);
+		Object ship = VsPhysics.shipById(l, sid);
+		String no = refusal(l, ship, sid);
+		if (no != null || PILOTS.containsKey(sid)) return no;
+		PILOTS.put(sid, new HeliPilot(sid, HeliRoster.kind(AiInfoName.of(ship))));
+		WORLD.put(sid, TaovAirFlightBridge.worldKey(l));
+		HeliRoster.activate(sid, true);
+		return null;
+	}
+
+	public static void stop(ServerLevel l, long sid) {
+		drop(l, sid, VsPhysics.shipById(l, sid), "指令关闭");
+	}
+
+	public static HeliPilot pilot(long sid) {
+		return PILOTS.get(sid);
+	}
+
+	/** Every hull back to physics before the world saves (VS saves "static" with the ship), then the defaults. */
+	@SubscribeEvent
+	public static void onStop(ServerStoppingEvent e) {
+		MinecraftServer server = e.getServer();
+		for (Map.Entry<Long, HeliPilot> row : PILOTS.entrySet()) {
+			Object ship = null;
+			for (ServerLevel l : server.getAllLevels()) {
+				if (!TaovAirFlightBridge.worldKey(l).equals(WORLD.get(row.getKey()))) continue;
+				ship = VsPhysics.shipById(l, row.getKey());
+				if (ship != null) {
+					row.getValue().release(l, ship, "服务器关闭");
+					break;
+				}
+			}
+		}
+		PILOTS.clear();
+		WORLD.clear();
+		DOWN.clear();
+		SEEN.clear();
+		HeliRoster.reset();
+	}
+}

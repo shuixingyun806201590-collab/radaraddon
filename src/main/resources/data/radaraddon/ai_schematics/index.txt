@@ -19,3 +19,5 @@ default-ch53-2.nbt
 default-FV-80.nbt
 default-jh17.nbt
 default-jh17-s25.nbt
+default-rseji-aa.nbt
+default-rseji-rk.nbt

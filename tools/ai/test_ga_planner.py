@@ -513,7 +513,7 @@ check("default-jh17.nbt" in idx and (res / "ai_schematics/default-jh17.nbt").exi
 tr = (SRC / "ai/tac/TacRoster.java").read_text(encoding="utf-8")
 td = (SRC / "ai/tac/TacDriver.java").read_text(encoding="utf-8")
 gd = (SRC / "ai/tac/GaDriver.java").read_text(encoding="utf-8")
-check("return ACTIVE.contains(shipId) || GaRoster.flies(shipId);" in tr and 'if (GaRoster.flies(sid)) return "对地攻击 AI 在飞";' in td
+check("return ACTIVE.contains(shipId) || GaRoster.flies(shipId) || HeliRoster.flies(shipId);" in tr and 'if (GaRoster.flies(sid)) return "对地攻击 AI 在飞";' in td
       and 'if (TacRoster.tacActive(sid)) return "战术 AI 在飞";' in gd and "return TacDriver.eligible(l, ship, sid);" in gd,
       "old brains stand down for ground-attack hulls; one new AI per hull; same eligibility (campaign, raid, pool, ai_flight)")
 check("GaRoster.reset();" in gd and "ServerStoppingEvent" in gd, "back to the default list on server stop")

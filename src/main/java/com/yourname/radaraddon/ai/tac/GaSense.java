@@ -71,19 +71,25 @@ final class GaSense {
 	 * heading (atan2(x, z)) rises more than CORRIDOR_RISE m above the target's ground within CORRIDOR m.
 	 */
 	static boolean blocked(ServerLevel l, Vec3 own, Vec3 tgt, double heading) {
+		if (!clear(l, own, tgt)) return true;
+		double base = TacSense.ground(l, tgt.x, tgt.z), sx = Math.sin(heading), sz = Math.cos(heading);
+		for (double s = CORRIDOR_STEP; s <= CORRIDOR; s += CORRIDOR_STEP) {
+			if (TacSense.ground(l, tgt.x + sx * s, tgt.z + sz * s) > base + CORRIDOR_RISE) return true;
+		}
+		return false;
+	}
+
+	/** The line from own to tgt stays over the loaded ground (MOTION_BLOCKING heights, every LOS_STEP m, the last LOS_SHORT m not checked). */
+	static boolean clear(ServerLevel l, Vec3 own, Vec3 tgt) {
 		double dx = tgt.x - own.x, dz = tgt.z - own.z, h = Math.hypot(dx, dz);
 		int steps = Math.max(4, (int) (h / LOS_STEP));
 		for (int i = 1; i < steps; i++) {
 			double t = i / (double) steps;
 			if (h * (1 - t) < LOS_SHORT) break;
 			double x = own.x + dx * t, z = own.z + dz * t, y = own.y + (tgt.y - own.y) * t;
-			if (TacSense.ground(l, x, z) > y) return true;
+			if (TacSense.ground(l, x, z) > y) return false;
 		}
-		double base = TacSense.ground(l, tgt.x, tgt.z), sx = Math.sin(heading), sz = Math.cos(heading);
-		for (double s = CORRIDOR_STEP; s <= CORRIDOR; s += CORRIDOR_STEP) {
-			if (TacSense.ground(l, tgt.x + sx * s, tgt.z + sz * s) > base + CORRIDOR_RISE) return true;
-		}
-		return false;
+		return true;
 	}
 
 	/** Side to break to off a blocked pass: +1 = heading + SIDE_BREAK, -1 = heading - SIDE_BREAK, whichever has the lower highest point. */
