@@ -30,6 +30,9 @@ public class Agm3tansheRenderer extends EntityRenderer<Agm3tansheEntity> {
 		poseStack.pushPose();
 		poseStack.mulPose(Axis.YP.rotationDegrees(Mth.lerp(partialTicks, entityIn.yRotO, entityIn.getYRot()) - 90));
 		poseStack.mulPose(Axis.ZP.rotationDegrees(90 + Mth.lerp(partialTicks, entityIn.xRotO, entityIn.getXRot())));
+		// Exterior scale from tools/ai/bread_scale/catalog.py; launch origin stays unchanged.
+		poseStack.translate(0.000053091, 0.000000557, -0.000055387);
+		poseStack.scale(0.829732855f, 0.829732855f, 0.829732855f);
 		model.renderToBuffer(poseStack, vb, packedLightIn, OverlayTexture.NO_OVERLAY, 1, 1, 1, 1);
 		poseStack.popPose();
 		super.render(entityIn, entityYaw, partialTicks, poseStack, bufferIn, packedLightIn);

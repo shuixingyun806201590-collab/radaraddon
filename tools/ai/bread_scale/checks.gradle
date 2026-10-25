@@ -1,0 +1,20 @@
+allprojects {
+    afterEvaluate {
+        tasks.register('compileBreadModelProbe', JavaCompile) {
+            dependsOn tasks.named('compileJava')
+            source project.file('tools/ai/bread_scale/ModelBakeProbe.java')
+            classpath = sourceSets.main.output.classesDirs + sourceSets.main.compileClasspath
+            destinationDirectory = layout.buildDirectory.dir('bread-model-probe')
+            options.encoding = 'UTF-8'
+            sourceCompatibility = '17'
+            targetCompatibility = '17'
+        }
+        tasks.register('breadModelProbe', JavaExec) {
+            dependsOn tasks.named('compileBreadModelProbe')
+            classpath = files(layout.buildDirectory.dir('bread-model-probe')) + sourceSets.main.output.classesDirs + sourceSets.main.compileClasspath
+            mainClass = 'ModelBakeProbe'
+            workingDir = project.projectDir
+            maxHeapSize = '512m'
+        }
+    }
+}

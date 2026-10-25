@@ -1,5 +1,5 @@
 {
-  "parent": "radaraddon:custom/ning_gu_qi_you_dan_",
+  "parent": "radaraddon:custom/airmine_canister_unscaled",
   "textures": {
     "1": "radaraddon:block/ning_gu_qi_you_dan_",
     "particle": "radaraddon:item/ning_gu_qi_you_dan_"
