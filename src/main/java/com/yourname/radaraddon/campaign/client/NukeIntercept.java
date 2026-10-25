@@ -88,7 +88,7 @@ public final class NukeIntercept {
     static void follow(CompoundTag s) {
         if (demo >= 0) return;
         if (s == null || !s.contains("nk")) {
-            if (state != NONE) { if (state != DONE) NukeSirenSound.stop(); state = NONE; }   // after a win the wind-down plays out
+            if (state != NONE) { if (state != DONE) NukeSirenSound.stopAll(); state = NONE; }   // after a win the wind-down plays out
             return;
         }
         CompoundTag nk = s.getCompound("nk");
@@ -137,12 +137,12 @@ public final class NukeIntercept {
             NukeSirenSound.end();
         } else if (to == FAILED) {
             failAt = now;
-            NukeSirenSound.stop();
+            NukeSirenSound.stopAll();
         } else if (to == AWAY) {
             tickKey = Integer.MIN_VALUE;
             ticks = 0;
         }
-        if (to == NONE) NukeSirenSound.stop();
+        if (to == NONE) NukeSirenSound.stopAll();
     }
 
     @SubscribeEvent
@@ -176,7 +176,7 @@ public final class NukeIntercept {
 
     /** Logout: everything off. */
     public static void clear() {
-        NukeSirenSound.stop();
+        NukeSirenSound.stopAll();
         state = NONE;
         site = 0;
         up = false;
