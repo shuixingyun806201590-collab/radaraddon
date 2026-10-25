@@ -1,0 +1,779 @@
+<title>战术AI机动台</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Same flight-analysis desk as ace_viewer.html: 3D airspace left, panel right, mode strip + scrubber under both; stacks on phones. */
+:root {
+  color-scheme: dark;
+  --bg: #0a0f15;
+  --panel: #111922;
+  --raise: #17222e;
+  --line: #22303f;
+  --fg: #dbe5ef;
+  --muted: #7d91a6;
+  --blue: #6fa8ff;        /* the tactical AI */
+  --blue-ink: #08152b;
+  --red: #ff5c70;         /* opponent / its missiles */
+  --red-ink: #2b070d;
+  --gun: #ffd56b;
+  --flare: #ff9a3c;
+  --m-attack: #6fa8ff; --m-press: #3d6fd1; --m-guns: #ffd56b; --m-bvr: #58c7c2;
+  --m-defend: #ff5c70; --m-extend: #ff9a3c; --m-idle: #4a5b6d; --m-floor: #b48cff;
+  --display: "Barlow Condensed", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+  --body: system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--panel); }
+.app {
+  height: 100%; display: grid; box-sizing: border-box;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: "head head" "view side" "time time";
+}
+header {
+  grid-area: head; display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  padding-block: 10px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  background: var(--panel); border-bottom: 1px solid var(--line);
+}
+h1 { font-family: var(--display); font-weight: 700; font-size: 22px; letter-spacing: .04em; margin: 0; text-wrap: balance; }
+h1 small { font-weight: 500; color: var(--muted); font-size: 15px; letter-spacing: .02em; margin-left: 8px; }
+.spacer { flex: 1; }
+.src { font: 12px var(--mono); color: var(--muted); }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+
+#view { grid-area: view; position: relative; min-height: 0; overflow: hidden; }
+#view canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.tag { position: absolute; left: 0; top: 0; pointer-events: none; white-space: nowrap; font: 11.5px/1.35 var(--mono); padding: 4px 7px; border-radius: 3px; font-variant-numeric: tabular-nums; }
+.tag.blue { background: color-mix(in srgb, var(--fg) 86%, var(--blue)); color: var(--blue-ink); }
+.tag.red { background: var(--red); color: var(--red-ink); }
+.legend { position: absolute; left: 12px; bottom: 10px; display: flex; gap: 14px; font: 12px var(--mono); color: var(--muted); flex-wrap: wrap; pointer-events: none; }
+.legend i { display: inline-block; width: 18px; height: 3px; vertical-align: middle; margin-right: 6px; }
+.hint { position: absolute; right: 12px; top: 10px; font: 12px var(--mono); color: var(--muted); pointer-events: none; text-align: right; }
+
+aside { grid-area: side; background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; min-height: 0; padding: 14px 16px; display: flex; flex-direction: column; gap: 18px; }
+aside h2 { font: 600 13px var(--display); letter-spacing: .12em; color: var(--muted); margin: 0 0 8px; }
+.picks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.picks button, .btn { background: var(--raise); color: var(--fg); border: 1px solid var(--line); border-radius: 5px; padding: 7px 8px; font: 600 15px var(--display); letter-spacing: .04em; cursor: pointer; text-align: left; }
+.picks button[aria-pressed="true"] { border-color: var(--blue); box-shadow: inset 3px 0 0 var(--blue); }
+.check { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }
+.row { display: grid; grid-template-columns: 72px minmax(0, 1fr) 52px; align-items: center; gap: 8px; font-size: 13px; }
+.row output { font: 12px var(--mono); text-align: right; }
+.row label { color: var(--muted); }
+input[type=range] { width: 100%; accent-color: var(--blue); }
+select { width: 100%; background: var(--raise); color: var(--fg); border: 1px solid var(--line); border-radius: 5px; padding: 6px; font: 13px var(--body); }
+dl.read { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 12px; margin: 0; font-size: 13px; }
+dl.read dt { color: var(--muted); }
+dl.read dd { margin: 0; font: 12.5px var(--mono); text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.tile { background: var(--raise); border-radius: 5px; padding: 6px 8px; }
+.tile b { display: block; font: 600 20px var(--display); letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+.tile span { font-size: 11.5px; color: var(--muted); }
+.events { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 260px; overflow-y: auto; }
+.events button { width: 100%; text-align: left; background: transparent; border: 0; color: var(--fg); font: 12px var(--mono); padding: 4px 6px; border-radius: 4px; cursor: pointer; }
+.events button:hover { background: var(--raise); }
+.events time { color: var(--muted); margin-right: 8px; }
+.events .shot { color: var(--blue); } .events .hit { color: var(--gun); } .events .enemy { color: var(--red); } .events .flare { color: var(--flare); }
+.note { font-size: 12px; color: var(--muted); line-height: 1.55; margin: 0; }
+.keys { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 11.5px; color: var(--muted); }
+.keys i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; margin-right: 4px; }
+
+footer { grid-area: time; background: var(--panel); border-top: 1px solid var(--line); display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 6px 12px; align-items: center;
+  padding-block: 8px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+#strip { grid-column: 2 / 3; height: 12px; display: flex; border-radius: 3px; overflow: hidden; background: var(--raise); }
+#strip span { height: 100%; }
+#play { width: 40px; height: 32px; text-align: center; font-size: 16px; padding: 0; grid-row: 2; }
+#scrub { grid-row: 2; grid-column: 2; min-width: 0; }
+#rate { width: auto; grid-row: 2; }
+#clock { font: 13px var(--mono); min-width: 110px; text-align: right; font-variant-numeric: tabular-nums; grid-row: 2; }
+@media (max-width: 760px) {
+  .app { height: auto; min-height: 100%; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 56vh auto auto; grid-template-areas: "head" "view" "time" "side"; }
+  aside { border-left: 0; border-top: 1px solid var(--line); overflow: visible; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .hint { display: none; }
+}
+</style>
+
+<div class="app">
+  <header>
+    <h1>战术AI机动台<small>新空战 AI · 虚空武器 · 按名单启用</small></h1>
+    <span class="spacer"></span>
+    <span class="src">双方都由游戏同一套 TAOV 0.7.21 飞控方程驾驶 · 蓝方决策 = TacPlanner.java 同一份规则</span>
+  </header>
+
+  <div id="view">
+    <div class="hint">拖动旋转 · 滚轮缩放 · 右键平移</div>
+    <div class="legend">
+      <span><i style="background:var(--blue)"></i>战术 AI（蓝）</span>
+      <span><i style="background:var(--red)"></i>对手 / 来袭导弹</span>
+      <span><i style="background:var(--gun)"></i>机炮开火</span>
+      <span><i style="background:var(--flare)"></i>干扰弹</span>
+    </div>
+  </div>
+
+  <aside>
+    <section>
+      <h2>开局</h2>
+      <div class="picks" id="scenes"></div>
+    </section>
+    <section>
+      <h2>对手</h2>
+      <div class="picks" id="foes"></div>
+    </section>
+    <section>
+      <h2>选项</h2>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <label class="check"><input id="incoming" type="checkbox"> 第 3 秒一枚导弹从右前方 2 km 来袭</label>
+        <div class="row"><label for="secs">时长</label><input id="secs" type="range" min="20" max="120" step="10" value="60"><output id="secsO">60 s</output></div>
+        <label class="check"><input id="follow" type="checkbox" checked> 镜头跟随蓝方</label>
+        <label class="check"><input id="whole" type="checkbox"> 显示整条航迹</label>
+      </div>
+    </section>
+    <section>
+      <h2>此刻</h2>
+      <dl class="read" id="read"></dl>
+    </section>
+    <section>
+      <h2>本局</h2>
+      <div class="tiles" id="tiles"></div>
+    </section>
+    <section>
+      <h2>模式</h2>
+      <div class="keys" id="keys"></div>
+    </section>
+    <section>
+      <h2>事件</h2>
+      <ul class="events" id="events"></ul>
+    </section>
+    <p class="note">导弹与干扰弹只是示意（比例导引；横切 60–120° 时投放干扰弹会骗走来弹），用来看决策与机动，不代表游戏里的导弹性能。地面为 y = 0 的平地。</p>
+  </aside>
+
+  <footer>
+    <span></span><div id="strip" aria-label="模式时间线"></div><span></span><span></span>
+    <button class="btn" id="play" aria-label="播放">❚❚</button>
+    <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="时间">
+    <select id="rate" aria-label="播放速度"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
+    <span id="clock">0.00 s</span>
+  </footer>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+// BEGIN taov_flight_model
+// TAOV 0.7.21's flight law (AIAirForceInducer.aiAirControlLinear + AirController, decompiled), the same code as
+// tools/ai/taov_flight_model.py; test_taov_flight_model.py flies both and compares. Java double semantics kept.
+const TAOV = (() => {
+  const TICK = 0.05, PHYS = 1 / 60, G = 10, RATE_GAIN = 30, WM_KNEE = 0.75, WF_V_KNEE = 0.5, WF_W_KNEE = 0.8, EXCESSIVE = 1000;
+  const ANTI_GRAV = [2, 10];
+  const DEFAULTS = { general_gain: 0.7, gain_yaw: 3, gain_pitch: 8, gain_aggressive_roll: 15, gain_leveling_roll: 3, angle_tolerance: 40,
+    max_twist_omega: 8, max_yaw_omega: 1, max_pitch_omega: 1.2, ideal_speed: 0, max_delta_velocity: 1, gain_velocity: 10,
+    w2v_extra_drag: 0.05, basic_fwd_drag: 0.05, speed: 0 };
+  // noxes / il-28 / FV-80 blueprint ai_flight; "gun" = what DsTaovTuneApply writes for the gun-dogfight program (52, 12/5, 6/5)
+  const BLUEPRINT = { general_gain: 0.7, gain_yaw: 3, gain_pitch: 8, gain_aggressive_roll: 15, gain_leveling_roll: 3, angle_tolerance: 40,
+    max_twist_omega: 8, max_yaw_omega: 1, max_pitch_omega: 1, ideal_speed: 48, max_delta_velocity: 1.4, gain_velocity: 15,
+    w2v_extra_drag: 0.05, basic_fwd_drag: 0.05, speed: 48 };
+  const TUNES = { blueprint: BLUEPRINT, gun: Object.assign({}, BLUEPRINT, { ideal_speed: 52, speed: 52, max_yaw_omega: 2.4, max_pitch_omega: 1.2 }) };
+  const params = knobs => { const o = Object.assign({}, DEFAULTS); for (const k in knobs || {}) if (k in o) o[k] = +knobs[k]; return o; };
+  const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const len = a => Math.sqrt(dot(a, a)), nonNan = v => v.some(c => Number.isNaN(c)) ? [0, 0, 0] : v.slice();
+  const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x)), clampAbs = (x, m) => { m = Math.abs(m); return clamp(x, -m, m); };
+  const lerp = (t, a, b) => a + t * (b - a), rlerp = (a, b, v) => a === b ? 0 : (v - a) / (b - a);
+  const safeDiv = (x, y) => Math.abs(y) < 1e-10 && Math.abs(x) < 1e-10 ? 0 : Math.abs(y) < 1e-10 ? (x > 0 ? 1e20 : -1e20) : x / y;
+  const between = (v, lo, hi) => { if (v < lo || v > hi) throw new Error("Value " + v + " out of range"); };
+  const jangle = (a, b) => { const den = Math.sqrt(dot(a, a) * dot(b, b)); let c = den !== 0 ? dot(a, b) / den : NaN;
+    c = c < 1 ? c : 1; c = c > -1 ? c : -1; return Number.isNaN(c) ? NaN : Math.acos(c); };
+  const qmul = (a, b) => [a[0] * b[0] - a[1] * b[1] - a[2] * b[2] - a[3] * b[3], a[0] * b[1] + a[1] * b[0] + a[2] * b[3] - a[3] * b[2],
+    a[0] * b[2] - a[1] * b[3] + a[2] * b[0] + a[3] * b[1], a[0] * b[3] + a[1] * b[2] - a[2] * b[1] + a[3] * b[0]];
+  const qconj = q => [q[0], -q[1], -q[2], -q[3]];
+  const qrot = (q, v) => { const r = qmul(qmul(q, [0, v[0], v[1], v[2]]), qconj(q)); return [r[1], r[2], r[3]]; };
+  const qnorm = q => { const n = Math.sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]); return q.map(c => c / n); };
+  function fromAxes(r, u, f) {
+    const m00 = r[0], m01 = u[0], m02 = f[0], m10 = r[1], m11 = u[1], m12 = f[1], m20 = r[2], m21 = u[2], m22 = f[2];
+    const tr = m00 + m11 + m22;
+    let s, q;
+    if (tr > 0) { s = Math.sqrt(tr + 1) * 2; q = [0.25 * s, (m21 - m12) / s, (m02 - m20) / s, (m10 - m01) / s]; }
+    else if (m00 > m11 && m00 > m22) { s = Math.sqrt(1 + m00 - m11 - m22) * 2; q = [(m21 - m12) / s, 0.25 * s, (m01 + m10) / s, (m02 + m20) / s]; }
+    else if (m11 > m22) { s = Math.sqrt(1 + m11 - m00 - m22) * 2; q = [(m02 - m20) / s, (m01 + m10) / s, 0.25 * s, (m12 + m21) / s]; }
+    else { s = Math.sqrt(1 + m22 - m00 - m11) * 2; q = [(m10 - m01) / s, (m02 + m20) / s, (m12 + m21) / s, 0.25 * s]; }
+    return qnorm(q);
+  }
+  function fromNose(nose, wing) {
+    let f = nose.slice(); const fl = len(f); f = fl > 1e-9 ? mul(f, 1 / fl) : [0, 0, 1];
+    if (!wing || len(wing) < 1e-9) { wing = cross([0, 1, 0], f); if (len(wing) < 1e-9) wing = [1, 0, 0]; }
+    let r = sub(wing, mul(f, dot(wing, f))); r = mul(r, 1 / len(r));
+    return fromAxes(r, cross(f, r), f);
+  }
+  const newState = ({ pos = [0, 200, 0], vel = [0, 0, 0], nose = [0, 0, 1], wing = null, omega = [0, 0, 0] } = {}) =>
+    ({ p: pos.slice(), v: vel.slice(), w: omega.slice(), q: fromNose(nose, wing), t: 0, target: [0, 0, 1], manual: false, ryp: [0, 0, 0] });
+  const noseOf = s => qrot(s.q, [0, 0, 1]);
+  function command(s, p, d, sp) { if (d != null) s.target = nonNan(d); if (sp != null) p.speed = Math.min(p.ideal_speed, sp); }
+  const coerceZ = v => v[2] > 0 ? v.slice() : [v[0], Math.sqrt(v[1] * v[1] + v[2] * v[2]) * (v[1] === 0 ? 0 : Math.sign(v[1])), 0];
+  function computeRYP(view, q, p) {
+    const g = p.general_gain, cv = coerceZ(view);
+    const yaw = p.gain_yaw * g * cv[0], pitch = -p.gain_pitch * g * cv[1], ag = -p.gain_aggressive_roll * g * cv[0];
+    const lv = -p.gain_leveling_roll * g * qrot(q, [1, 0, 0])[1];
+    const rate = clamp(rlerp(0, p.angle_tolerance * Math.PI / 180, jangle(cv, [0, 0, 1])), 0, 1);
+    return [lerp(rate, lv, ag), yaw, pitch];
+  }
+  function nextView(s, p) {
+    if (s.manual) return;
+    let d = s.target.slice();
+    d = dot(d, d) < 1e-8 ? [0, 0, 1] : mul(d, 1 / len(d));
+    if (d[0] === 0 && d[2] === 0) { s.ryp = [NaN, NaN, NaN]; return; }
+    const vs = qrot(qconj(s.q), d);
+    s.ryp = computeRYP(mul(vs, 1 / len(vs)), s.q, p);
+  }
+  function wmScalar(v, vm, vth, wm0) { const r = Math.abs(safeDiv(clampAbs(v, vm), vm)); between(r, 0, 1); between(vth, 0, 1); return r < vth ? (r / vth) ** 2 * wm0 : wm0; }
+  const wm = (s, p) => wmScalar(clamp(qrot(qconj(s.q), s.v)[2], 0, p.ideal_speed), p.ideal_speed, WM_KNEE, Math.hypot(p.max_pitch_omega, p.max_yaw_omega));
+  function mInduced(vr, vth, extra, base) { between(vr, 0, 1); between(vth, 0, 1); const r1 = (vr - vth) / (1 - vth); return vr < vth ? lerp(vr, 0, base) : lerp(r1, base, base + extra); }
+  function spline(x, x0, y0, x1, y1, x2, y2) {
+    between(x, x0, x2);
+    const h0 = x1 - x0, h1 = x2 - x1, d0 = (y1 - y0) / h0, d1 = (y2 - y1) / h1, m0 = 0, m2 = 0, m1 = 3 * (d1 - d0) / (h0 + h1);
+    if (x >= x0 && x < x1) { const dx = x - x0; return y0 + (d0 - h0 * (2 * m0 + m1) / 6) * dx + m0 / 2 * dx * dx + (m1 - m0) / (6 * h0) * dx ** 3; }
+    if (x >= x1 && x <= x2) { const dx = x - x1; return y1 + (d1 - h1 * (2 * m1 + m2) / 6) * dx + m1 / 2 * dx * dx + (m2 - m1) / (6 * h1) * dx ** 3; }
+    throw new Error("unreachable");
+  }
+  function wInduced(w, wmax, wth1, ri1) { const wth0 = wth1 * 2 / 3, ri0 = ri1 / 3; between(w, 0, wmax); between(wth0, 0, wmax); between(wth1, 0, wmax);
+    return w < wth1 ? spline(w, 0, 0, wth0, ri0, wth1, ri1) : ri1; }
+  function wf(s, p) {
+    const w2s = qconj(s.q), wxy = qrot(w2s, s.w); wxy[2] = 0;
+    const vz = clamp(qrot(w2s, s.v)[2], 0, p.ideal_speed), vr = Math.abs(safeDiv(vz, p.ideal_speed)), wmax = wm(s, p);
+    return wInduced(clamp(len(wxy), 0, wmax), wmax, wmax * WF_W_KNEE, mInduced(vr, WF_V_KNEE, p.w2v_extra_drag, p.gain_velocity));
+  }
+  const caps = (s, p) => { const x = wm(s, p); return [p.max_twist_omega * x / p.max_pitch_omega, p.max_yaw_omega * x / p.max_pitch_omega, x]; };
+  function control(s, p, mass = 1, inertia = 1) {
+    const w2s = qconj(s.q), vsc = qrot(w2s, s.v), wsc = qrot(w2s, s.w), vz = vsc[2];
+    let wmax, wdrag;
+    try { nextView(s, p); wmax = wm(s, p); wdrag = wf(s, p); } catch (e) { return [[0, 0, 0], [0, 0, 0], "assert"]; }
+    const anti = lerp(clampAbs(Math.abs(vz / p.ideal_speed), 1), ANTI_GRAV[0], ANTI_GRAV[1]);
+    const lim = [p.max_twist_omega * wmax / p.max_pitch_omega, p.max_yaw_omega * wmax / p.max_pitch_omega, wmax];
+    const ryp = [0, 1, 2].map(i => clampAbs(s.ryp[i], lim[i]));
+    const wdragZ = [0, 0, clampAbs(0 - vz, p.max_delta_velocity) * mass * wdrag];
+    const driveZ = [0, 0, clampAbs(p.speed - vz, p.max_delta_velocity) * mass * p.gain_velocity];
+    const turn = mul(cross(wsc, vsc), mass); turn[2] = 0;
+    const dragXY = mul(vsc, -1 * p.basic_fwd_drag * mass * len(vsc)); dragXY[2] = 0;
+    const torque = mul(sub(qrot(s.q, [ryp[2], ryp[1], ryp[0]]), s.w), RATE_GAIN * inertia);
+    const force = add(qrot(s.q, add(add(add(driveZ, wdragZ), dragXY), turn)), [0, mass * anti, 0]);
+    if (len(force) / mass > EXCESSIVE) return [[0, 0, 0], [0, 0, 0], "force"];
+    if (len(torque) / inertia > EXCESSIVE) return [[0, 0, 0], [0, 0, 0], "torque"];
+    return [nonNan(force), nonNan(torque), null];
+  }
+  function physicsStep(s, p, dt = PHYS) {
+    const [force, torque, why] = control(s, p);
+    const a = add(force, [0, -G, 0]);
+    s.v = add(s.v, mul(a, dt)); s.w = add(s.w, mul(torque, dt)); s.p = add(s.p, mul(s.v, dt));
+    const dq = qmul([0, s.w[0], s.w[1], s.w[2]], s.q);
+    s.q = qnorm([0, 1, 2, 3].map(i => s.q[i] + 0.5 * dt * dq[i])); s.t += dt;
+    return why;
+  }
+  function simulate(knobs, commandOf, seconds, state) {
+    const p = params(knobs), s = state || newState(), out = [], steps = Math.round(TICK / PHYS);
+    for (let k = 0; k <= Math.round(seconds / TICK); k++) {
+      const [d, sp] = commandOf(s, s.t);
+      command(s, p, d, sp);
+      out.push({ t: s.t, p: s.p.slice(), v: s.v.slice(), w: s.w.slice(), q: s.q.slice(), nose: noseOf(s), why: [] });
+      for (let i = 0; i < steps; i++) { const why = physicsStep(s, p); if (why) out[out.length - 1].why.push(why); }
+    }
+    return out;
+  }
+  return { TICK, PHYS, TUNES, params, newState, noseOf, command, caps, control, physicsStep, simulate };
+})();
+// END taov_flight_model
+// BEGIN tac_planner
+// The tactical fighter AI (TAC-1), line for line the same as src/main/java/com/yourname/radaraddon/ai/tac/TacPlanner.java (+ TacV,
+// TaovFlightEnvelope.caps); tools/ai/test_tac_planner.py runs both on the same pictures and compares.
+const TAC = (() => {
+  const DEG = Math.PI / 180;
+  const C = { FLOOR_AGL: 60, FLOOR_LOOK: 4, FLOOR_CLIMB: 0.4, HARD_FLOOR: 30, PATROL_AGL_LO: 160, PATROL_AGL_HI: 320, PATROL_RADIUS: 700,
+    DEFEND_TTI: 6, FLARE_TTI: 4, FLARE_GAP: 1.0, FAR_MIN: 800, FAR_MAX: 2200, FAR_CONE: 25 * DEG, FAR_GAP: 8, CRANK_DEG: 50 * DEG, CRANK_TIME: 6,
+    CLOSE_MIN: 85, CLOSE_MAX: 800, CLOSE_CONE: 18 * DEG, CLOSE_GAP: 4, GUN_MAX: 320, GUN_CONE: 6 * DEG, BULLET: 280, BULLET_DROP: 10, TOF_MAX: 1.0,
+    WVR: 1300, MIN_SEP: 70, SEP_EXTEND: 3, GUN_HOLD: 120, ALT_ADV: 120, LEAD_MAX: 2.0, LAG_S: 1.0, INTERCEPT_MAX_S: 20, OVERSHOOT_VC: 35, SLOW: 0.6, EXTEND_TIME: 6, EXTEND_MAX: 20, BREAK_MAX: 5,
+    DEFEND_GUN_RANGE: 900, DEFEND_GUN_ATA: 110 * DEG, DEFEND_GUN_NOSE: 25 * DEG, SPEED_MAX_ADD: 25, SPEED_MIN_K: 0.55, TURN_ANGLE: 20 * DEG,
+    CLIMB_MAX: 0.35, WM_KNEE: 0.75 };
+  const LABEL = { PATROL: "巡逻", INTERCEPT: "拦截", CRANK: "偏置", MERGE: "接敌", LEAD: "提前追", LAG: "滞后追", YOYO: "高摇", GUNS: "机炮",
+    EXTEND: "拉开", SEPARATE: "避撞", DEFEND_MISSILE: "规避导弹", DEFEND_GUNS: "急转摆脱", FLOOR: "拉起" };
+  const ZERO = [0, 0, 0], UP = [0, 1, 0];
+  const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const scale = (a, k) => [a[0] * k, a[1] * k, a[2] * k], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const len = a => Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
+  const unit = a => { const l = len(a); return l < 1e-9 ? ZERO : scale(a, 1 / l); };
+  const flat = a => [a[0], 0, a[2]], finite = a => a.every(Number.isFinite);
+  const angle = (a, b) => { const la = len(a), lb = len(b); if (la < 1e-9 || lb < 1e-9) return 0; return Math.acos(Math.max(-1, Math.min(1, dot(a, b) / (la * lb)))); };
+  const yaw = (a, r) => { const c = Math.cos(r), s = Math.sin(r); return [a[0] * c + a[2] * s, a[1], -a[0] * s + a[2] * c]; };
+  const clamp = (v, lo, hi) => v < lo ? lo : v > hi ? hi : v;
+  const round = Math.round;
+  function safeDiv(x, y) { if (Math.abs(y) < 1e-10 && Math.abs(x) < 1e-10) return 0; if (Math.abs(y) < 1e-10) return x > 0 ? 1e20 : -1e20; return x / y; }
+  function wm(maxPitch, maxYaw, ideal, vz) {
+    const v = Math.max(0, Math.min(ideal, vz)), r = Math.abs(safeDiv(Math.max(-ideal, Math.min(ideal, v)), ideal)), wm0 = Math.hypot(maxPitch, maxYaw);
+    return r < C.WM_KNEE ? (r / C.WM_KNEE) * (r / C.WM_KNEE) * wm0 : wm0;
+  }
+  function caps(maxPitch, maxYaw, maxTwist, ideal, vz) { const w = wm(maxPitch, maxYaw, ideal, vz); return [maxTwist * w / maxPitch, maxYaw * w / maxPitch, w]; }
+  const cmd = (mode, dir, speed, why) => ({ mode, dir, speed, fireFar: false, fireClose: false, fireGun: false, flare: false, gunAim: null, why });
+  const cruiseOf = p => p.cruise > 1 ? p.cruise : 48;
+  const newMemory = () => ({ mode: "PATROL", modeSince: -1e9, lastFar: -1e9, lastClose: -1e9, lastFlare: -1e9, crankUntil: -1e9, crankSide: 1,
+    extendUntil: -1e9, extendTo: 0, anchor: null, lastTarget: -1e9, shotsFar: 0, shotsClose: 0 });
+  const noseOf = p => len(unit(p.nose)) < 0.5 ? [0, 0, 1] : unit(p.nose);
+
+  function plan(p, m) {
+    const c = guard(p, decide(p, m));
+    if (c.mode !== m.mode) { m.mode = c.mode; m.modeSince = p.t; }
+    if (p.hasTarget) m.lastTarget = p.t;
+    return c;
+  }
+
+  function decide(p, m) {
+    if (m.anchor == null) m.anchor = p.pos;
+    const cruise = cruiseOf(p), vmax = cruise + C.SPEED_MAX_ADD, speedNow = len(p.vel);
+    const nose = noseOf(p);
+    let flare = false, tti = Infinity, mrel = ZERO;
+    if (p.hasThreat) {
+      mrel = sub(p.mpos, p.pos);
+      const closing = -dot(sub(p.mvel, p.vel), unit(mrel));
+      if (closing > 1) tti = len(mrel) / closing;
+      if (tti < C.FLARE_TTI && p.t - m.lastFlare >= C.FLARE_GAP) { flare = true; m.lastFlare = p.t; }
+    }
+    if (p.agl < C.HARD_FLOOR || p.aglAhead < C.FLOOR_AGL) {
+      let h = unit(flat(nose));
+      if (len(h) < 0.5) h = unit(flat(p.vel));
+      if (len(h) < 0.5) h = [0, 0, 1];
+      const c = cmd("FLOOR", add(scale(h, Math.sqrt(1 - C.FLOOR_CLIMB * C.FLOOR_CLIMB)), scale(UP, C.FLOOR_CLIMB)), cruise,
+        "离地 " + round(p.agl) + " m，前方最低 " + round(p.aglAhead) + " m");
+      c.flare = flare; return c;
+    }
+    if (tti < C.DEFEND_TTI) {
+      const los = unit(flat(mrel)), a = yaw(los, 90 * DEG), b = yaw(los, -90 * DEG);
+      let beam = dot(a, nose) >= dot(b, nose) ? a : b;
+      if (p.agl > 3 * C.FLOOR_AGL) beam = unit(add(scale(beam, 0.95), [0, -0.3, 0]));
+      const c = cmd("DEFEND_MISSILE", beam, vmax, "来弹 " + tti.toFixed(1) + " s，横切");
+      c.flare = flare; return c;
+    }
+    if (!p.hasTarget) {
+      const to = flat(sub(m.anchor, p.pos)), d = len(to), inn = unit(to);
+      let dirH;
+      if (d < 1) dirH = unit(flat(nose));
+      else if (d > C.PATROL_RADIUS * 1.5) dirH = inn;
+      else dirH = unit(add(yaw(inn, 90 * DEG), scale(inn, (d - C.PATROL_RADIUS) / C.PATROL_RADIUS)));
+      if (len(dirH) < 0.5) dirH = [0, 0, 1];
+      const y = p.agl < C.PATROL_AGL_LO ? 0.25 : p.agl > C.PATROL_AGL_HI ? -0.15 : 0;
+      const c = cmd("PATROL", unit(add(dirH, [0, y, 0])), cruise, "无目标，盘旋");
+      c.flare = flare; return c;
+    }
+    const los = sub(p.tpos, p.pos), losU = unit(los);
+    const r = len(los), ata = angle(nose, los), tSpeed = len(p.tvel);
+    const vc = -dot(sub(p.tvel, p.vel), losU);
+    const tna = tSpeed > 1 ? angle(p.tvel, sub(p.pos, p.tpos)) : Math.PI;
+    const vz = Math.max(0, dot(p.vel, nose));
+    const cp = caps(p.maxPitch, p.maxYaw, p.maxTwist, cruise, vz);
+    const rate = Math.max(cp[1], cp[2]);
+    const radius = rate > 1e-6 && Number.isFinite(rate) ? Math.max(speedNow, 30) / rate : 1e9;
+    const gunAim = gunLead(p.pos, p.tpos, p.tvel);
+    let fireFar = false, fireClose = false, fireGun = false;
+    if (p.far > 0 && r >= C.FAR_MIN && r <= C.FAR_MAX && ata < C.FAR_CONE && p.t - m.lastFar >= C.FAR_GAP) {
+      fireFar = true; m.lastFar = p.t; m.shotsFar++; m.crankSide = -m.crankSide; m.crankUntil = p.t + C.CRANK_TIME;
+    } else if (p.close > 0 && p.targetAir && r >= C.CLOSE_MIN && r <= C.CLOSE_MAX && ata < C.CLOSE_CONE && p.t - m.lastClose >= C.CLOSE_GAP) {
+      fireClose = true; m.lastClose = p.t; m.shotsClose++;
+    }
+    if (p.gun && r < C.GUN_MAX && angle(nose, sub(gunAim, p.pos)) < C.GUN_CONE) fireGun = true;
+    const c = steer(p, m, nose, los, losU, r, ata, tSpeed, vc, tna, speedNow, cruise, vmax, radius, gunAim);
+    c.fireFar = fireFar; c.fireClose = fireClose; c.fireGun = fireGun; c.flare = flare;
+    if (fireGun || c.mode === "GUNS") c.gunAim = gunAim;
+    return c;
+  }
+
+  function steer(p, m, nose, los, losU, r, ata, tSpeed, vc, tna, speedNow, cruise, vmax, radius, gunAim) {
+    if (p.t < m.extendUntil || m.extendTo > 0 && r < m.extendTo && p.t < m.extendUntil + C.EXTEND_MAX) {
+      const away = unit(flat(sub(p.pos, p.tpos)));
+      const y = p.agl > 2 * C.FLOOR_AGL ? -0.05 : 0.05;
+      return cmd("EXTEND", unit(add(away, [0, y, 0])), vmax, m.extendTo > 0 ? "加速拉开到 " + round(m.extendTo) + " m" : "拉开加速");
+    }
+    m.extendTo = 0;
+    if (r < C.DEFEND_GUN_RANGE && ata > C.DEFEND_GUN_ATA && tna < C.DEFEND_GUN_NOSE && tSpeed > 10) {
+      const since = m.mode === "DEFEND_GUNS" ? m.modeSince : p.t;
+      if (p.t - since > C.BREAK_MAX) {
+        m.extendUntil = p.t + C.EXTEND_TIME;
+        m.extendTo = C.DEFEND_GUN_RANGE + 100;
+        const away = unit(flat(sub(p.pos, p.tpos)));
+        return cmd("EXTEND", away, vmax, "急转 " + round(C.BREAK_MAX) + " s 甩不掉，加速拉开");
+      }
+      const h = unit(flat(nose)), a = yaw(h, 85 * DEG), b = yaw(h, -85 * DEG);
+      const brk = dot(a, losU) >= dot(b, losU) ? a : b;
+      const y = speedNow > cruise * 1.1 ? 0.2 : p.agl > 3 * C.FLOOR_AGL ? -0.15 : 0;
+      return cmd("DEFEND_GUNS", unit(add(brk, [0, y, 0])), vmax, "被咬尾 " + round(r) + " m，急转");
+    }
+    if (p.t < m.crankUntil && r > C.CLOSE_MAX) {
+      const h = yaw(unit(flat(losU)), m.crankSide * C.CRANK_DEG);
+      const y = clamp((p.tpos[1] + C.ALT_ADV - p.pos[1]) / Math.max(r, 1), -C.CLIMB_MAX, C.CLIMB_MAX);
+      return cmd("CRANK", unit(add(h, [0, y, 0])), cruise + 10, "发射后偏置 " + round(C.CRANK_DEG / DEG) + "°");
+    }
+    if (r > C.WVR) {
+      const aim = add(intercept(p.pos, vmax, p.tpos, p.tvel), [0, C.ALT_ADV, 0]);
+      let d = unit(sub(aim, p.pos));
+      d = unit([d[0], clamp(d[1], -C.CLIMB_MAX, C.CLIMB_MAX), d[2]]);
+      return cmd("INTERCEPT", d, vmax, "拦截 " + round(r) + " m");
+    }
+    if (r < C.MIN_SEP && (vc > 3 || r < C.MIN_SEP * 0.5)) {
+      let side = yaw(unit(flat(losU)), 90 * DEG);
+      if (dot(side, nose) < 0) side = scale(side, -1);
+      let away = unit(flat(sub(p.pos, p.tpos)));
+      if (len(away) < 0.5) away = side;
+      m.extendUntil = p.t + C.SEP_EXTEND;
+      return cmd("SEPARATE", unit(add(add(away, side), [0, 0.3, 0])), vmax, "太近 " + round(r) + " m，侧向拉开");
+    }
+    if (speedNow < C.SLOW * cruise && ata > 45 * DEG) {
+      m.extendUntil = p.t + C.EXTEND_TIME;
+      const away = unit(flat(sub(p.pos, p.tpos)));
+      return cmd("EXTEND", away, vmax, "速度 " + round(speedNow) + " m/s 太慢，拉开");
+    }
+    if (vc > C.OVERSHOOT_VC && r < 3 * radius && ata < 60 * DEG && tna > 60 * DEG) {
+      const aim = add(sub(p.tpos, scale(p.tvel, C.LAG_S)), [0, radius * 0.6, 0]);
+      return cmd("YOYO", unit(sub(aim, p.pos)), Math.max(tSpeed, cruise * 0.8), "接近 " + round(vc) + " m/s，防冲前");
+    }
+    if (r < C.GUN_MAX * 1.5 && ata < 30 * DEG) {
+      const c = cmd("GUNS", unit(sub(gunAim, p.pos)), clamp(tSpeed + clamp((r - C.GUN_HOLD) / 10, -10, 8), cruise * 0.7, vmax), "机炮瞄准 " + round(r) + " m");
+      c.gunAim = gunAim; return c;
+    }
+    if (ata > 60 * DEG && r < 2 * radius) {
+      const aim = sub(p.tpos, scale(p.tvel, C.LAG_S));
+      return cmd("LAG", unit(sub(aim, p.pos)), speedNow / C.WM_KNEE, "目标偏离机头 " + round(ata / DEG) + "°，滞后追");
+    }
+    const lead = Math.min(r / Math.max(speedNow, 30), C.LEAD_MAX);
+    const aim = add(p.tpos, scale(p.tvel, lead));
+    return cmd(r > C.CLOSE_MAX ? "MERGE" : "LEAD", unit(sub(aim, p.pos)), clamp(tSpeed + 15, cruise * 0.75, vmax),
+      (r > C.CLOSE_MAX ? "接敌 " : "提前追 ") + round(r) + " m");
+  }
+
+  function guard(p, c) {
+    const nose = noseOf(p);
+    let d = c.dir == null || !finite(c.dir) || len(c.dir) < 1e-6 ? nose : unit(c.dir);
+    if (c.mode !== "FLOOR") {
+      const v = Math.max(len(p.vel), 30);
+      let minY = p.agl < C.FLOOR_AGL * 1.5 ? 0 : -1;
+      if (p.agl + d[1] * v * C.FLOOR_LOOK < C.FLOOR_AGL) minY = Math.max(minY, 0.1);
+      if (d[1] < minY) {
+        let h = unit(flat(d));
+        if (len(h) < 0.5) h = unit(flat(nose));
+        if (len(h) < 0.5) h = [0, 0, 1];
+        d = add(scale(h, Math.sqrt(1 - minY * minY)), [0, minY, 0]);
+      }
+    }
+    c.dir = d;
+    const cruise = cruiseOf(p);
+    let s = Number.isFinite(c.speed) ? c.speed : cruise;
+    const vz = dot(p.vel, nose);
+    if (angle(nose, d) > C.TURN_ANGLE && vz > 20) s = Math.min(s, vz / C.WM_KNEE);
+    c.speed = clamp(s, Math.max(25, cruise * C.SPEED_MIN_K), cruise + C.SPEED_MAX_ADD);
+    return c;
+  }
+
+  function gunLead(own, tpos, tvel) {
+    let s = Math.min(len(sub(tpos, own)) / C.BULLET, C.TOF_MAX), aim = tpos;
+    for (let i = 0; i < 3; i++) {
+      aim = add(add(tpos, scale(tvel, s)), [0, C.BULLET_DROP * s * s, 0]);
+      s = Math.min(len(sub(aim, own)) / C.BULLET, C.TOF_MAX);
+    }
+    return aim;
+  }
+
+  function intercept(own, s, tpos, tvel) {
+    const d = sub(tpos, own);
+    const a = dot(tvel, tvel) - s * s, b = 2 * dot(d, tvel), c = dot(d, d);
+    let t = -1;
+    if (Math.abs(a) < 1e-9) { if (Math.abs(b) > 1e-9) t = -c / b; }
+    else {
+      const disc = b * b - 4 * a * c;
+      if (disc >= 0) {
+        const q = Math.sqrt(disc), t1 = (-b - q) / (2 * a), t2 = (-b + q) / (2 * a);
+        const lo = Math.min(t1, t2), hi = Math.max(t1, t2);
+        t = lo > 0 ? lo : hi;
+      }
+    }
+    if (!(t > 0)) t = len(d) / Math.max(s, 1);
+    return add(tpos, scale(tvel, Math.min(t, C.INTERCEPT_MAX_S)));
+  }
+
+  return { C, LABEL, plan, newMemory, caps, gunLead, intercept };
+})();
+// END tac_planner
+// BEGIN tac_sim
+// Closed loop for the demo and the tests: both aircraft are flown by TAOV's law (block above, 3 physics steps per tick); blue is
+// steered by TAC.plan every tick and its command is written the way TaovAirFlightBridge writes it (idealSpeed = speed = command).
+// Red is a target: straight, turning, the old AI's lead pursuit, or TAC itself. Missiles and decoys are illustrative (PN guidance,
+// a beam + flares decoys a seeker), not the game's missile physics. Ground is flat at y = 0.
+const TACSIM = (() => {
+  const TICK = TAOV.TICK, STEPS = Math.round(TAOV.TICK / TAOV.PHYS);
+  const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const scale = (a, k) => [a[0] * k, a[1] * k, a[2] * k], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const len = a => Math.sqrt(dot(a, a)), unit = a => { const l = len(a); return l < 1e-9 ? [0, 0, 0] : scale(a, 1 / l); };
+  const angle = (a, b) => { const la = len(a), lb = len(b); return la < 1e-9 || lb < 1e-9 ? 0 : Math.acos(Math.max(-1, Math.min(1, dot(a, b) / (la * lb)))); };
+  const yawv = (a, r) => { const c = Math.cos(r), s = Math.sin(r); return [a[0] * c + a[2] * s, a[1], -a[0] * s + a[2] * c]; };
+  const MISSILE = { far: { speed: 320, life: 14, accel: 250 }, close: { speed: 280, life: 8, accel: 350 }, red: { speed: 300, life: 12, accel: 300 } };
+  const HIT = 12, DECOY_MIN = 60 * Math.PI / 180, DECOY_MAX = 120 * Math.PI / 180;
+  // start geometries (blue at the origin heading +Z at `alt`)
+  const SCENES = {
+    headon: { label: "迎头 3 km", red: (alt, s) => ({ pos: [60, alt + 40, 3000], vel: [0, 0, -s], nose: [0, 0, -1] }) },
+    behind: { label: "我在敌后 800 m", red: (alt, s) => ({ pos: [0, alt, 800], vel: [0, 0, s], nose: [0, 0, 1] }) },
+    tailed: { label: "敌在我后 500 m", red: (alt, s) => ({ pos: [0, alt + 20, -500], vel: [0, 0, s], nose: [0, 0, 1] }) },
+    beam: { label: "侧向 1.5 km", red: (alt, s) => ({ pos: [1500, alt, 800], vel: [-s, 0, 0], nose: [-1, 0, 0] }) },
+    low: { label: "低空俯冲（地形）", red: (alt, s) => ({ pos: [0, 400, 2500], vel: [0, 0, -s], nose: [0, 0, -1] }), blue: { pos: [0, 90, 0], vel: [0, -18, 46], nose: [0, -0.37, 0.93] } }
+  };
+  const FOES = { straight: "直飞靶机", turn: "持续盘旋", pursuit: "旧 AI 提前追", tac: "战术 AI 对战术 AI" };
+
+  function plane(init, knobs) {
+    const s = TAOV.newState(init), p = TAOV.params(knobs);
+    return { s, p, mem: TAC.newMemory(), far: 4, close: 4, alive: true, hits: 0 };
+  }
+
+  function picture(t, me, foe, threat) {
+    const s = me.s, nose = TAOV.noseOf(s);
+    let ahead = s.p[1];
+    for (let k = 1; k <= TAC.C.FLOOR_LOOK; k++) ahead = Math.min(ahead, s.p[1] + s.v[1] * k);
+    return { t, pos: s.p.slice(), vel: s.v.slice(), nose, agl: s.p[1], aglAhead: ahead, maxPitch: me.p.max_pitch_omega, maxYaw: me.p.max_yaw_omega,
+      maxTwist: me.p.max_twist_omega, cruise: 48, hasTarget: !!foe, tpos: foe ? foe.s.p.slice() : [0, 0, 0], tvel: foe ? foe.s.v.slice() : [0, 0, 0],
+      targetAir: true, hasThreat: !!threat, mpos: threat ? threat.p.slice() : [0, 0, 0], mvel: threat ? threat.v.slice() : [0, 0, 0],
+      far: me.far, close: me.close, gun: true };
+  }
+
+  // TaovAirFlightBridge.writeFlight: setIdealSpeed(spd); overrideTargetDirection(dir); setSpeed(spd)
+  function write(me, c) { me.p.ideal_speed = c.speed; TAOV.command(me.s, me.p, c.dir, c.speed); }
+
+  function launch(list, from, target, kind, owner, t) {
+    const m = MISSILE[kind], dir = unit(TAOV.noseOf(from.s));
+    list.push({ kind, owner, target, p: add(from.s.p, scale(dir, 6)), v: add(from.s.v, scale(dir, m.speed * 0.6)), born: t, life: m.life, accel: m.accel,
+      top: m.speed, done: null, trail: [] });
+  }
+
+  function flyMissile(mi, t, decoyAt) {
+    if (mi.done) return;
+    const goal = mi.decoy ? mi.decoy : mi.target.s.p, gv = mi.decoy ? [0, 0, 0] : mi.target.s.v;
+    const r = sub(goal, mi.p), rl = len(r), vrel = sub(gv, mi.v);
+    const omega = scale([r[1] * vrel[2] - r[2] * vrel[1], r[2] * vrel[0] - r[0] * vrel[2], r[0] * vrel[1] - r[1] * vrel[0]], 1 / Math.max(rl * rl, 1));
+    const vu = unit(mi.v), vm = mi.v;
+    // true proportional navigation, N = 4: a = N (LOS rate x missile velocity)
+    let a = scale([omega[1] * vm[2] - omega[2] * vm[1], omega[2] * vm[0] - omega[0] * vm[2], omega[0] * vm[1] - omega[1] * vm[0]], 4);
+    if (len(a) > mi.accel) a = scale(unit(a), mi.accel);
+    const sp = len(mi.v), boost = sp < mi.top ? scale(vu, 120) : [0, 0, 0];
+    mi.v = add(mi.v, scale(add(a, boost), TICK));
+    mi.p = add(mi.p, scale(mi.v, TICK));
+    if (!mi.decoy && rl < HIT) { mi.done = "hit"; mi.target.hits++; }
+    else if (mi.decoy && rl < 5) mi.done = "decoyed";
+    else if (t - mi.born > mi.life || mi.p[1] < 0) mi.done = mi.decoy ? "decoyed" : "miss";
+  }
+
+  function run(o) {
+    o = Object.assign({ scene: "headon", foe: "straight", incoming: false, seconds: 60, alt: 600, speed: 48 }, o || {});
+    const sc = SCENES[o.scene] || SCENES.headon;
+    const blueInit = sc.blue || { pos: [0, o.alt, 0], vel: [0, 0, o.speed], nose: [0, 0, 1] };
+    const blue = plane(blueInit, TAOV.TUNES.blueprint), red = plane(sc.red(o.alt, o.speed), TAOV.TUNES.blueprint);
+    const missiles = [], frames = [], events = [], modes = [];
+    const stats = { far: 0, close: 0, gunTime: 0, minAgl: Infinity, hitsOnRed: 0, hitsOnBlue: 0, flares: 0, defeated: 0, firstShot: null };
+    let lastMode = null, redLaunched = false, turnSide = 1;
+    for (let k = 0; k <= Math.round(o.seconds / TICK); k++) {
+      const t = k * TICK;
+      const threat = missiles.filter(m => !m.done && m.target === blue && !m.decoy).sort((a, b) => len(sub(a.p, blue.s.p)) - len(sub(b.p, blue.s.p)))[0];
+      const c = TAC.plan(picture(t, blue, red, threat), blue.mem);
+      write(blue, c);
+      if (c.mode !== lastMode) { modes.push({ t, mode: c.mode }); events.push({ t, kind: "mode", msg: TAC.LABEL[c.mode] + "：" + c.why }); lastMode = c.mode; }
+      if (c.fireFar && blue.far > 0) { blue.far--; stats.far++; launch(missiles, blue, red, "far", blue, t); events.push({ t, kind: "shot", msg: "发射雷达弹（剩 " + blue.far + "）" }); stats.firstShot ??= t; }
+      if (c.fireClose && blue.close > 0) { blue.close--; stats.close++; launch(missiles, blue, red, "close", blue, t); events.push({ t, kind: "shot", msg: "发射红外弹（剩 " + blue.close + "）" }); stats.firstShot ??= t; }
+      if (c.fireGun) stats.gunTime += TICK;
+      if (c.flare) {
+        stats.flares++;
+        events.push({ t, kind: "flare", msg: "投放干扰弹" });
+        for (const m of missiles) if (!m.done && !m.decoy && m.target === blue) {
+          const look = angle(m.v, blue.s.v);
+          if (look > DECOY_MIN && look < DECOY_MAX && len(sub(m.p, blue.s.p)) < 1500) { m.decoy = blue.s.p.slice(); stats.defeated++; events.push({ t, kind: "flare", msg: "来弹被干扰（横切 " + Math.round(look * 180 / Math.PI) + "°）" }); }
+        }
+      }
+      // red
+      if (o.foe === "tac") {
+        const rthreat = missiles.filter(m => !m.done && m.target === red && !m.decoy)[0];
+        const rc = TAC.plan(picture(t, red, blue, rthreat), red.mem);
+        write(red, rc);
+        if (rc.fireFar && red.far > 0) { red.far--; launch(missiles, red, blue, "far", red, t); events.push({ t, kind: "enemy", msg: "敌方发射雷达弹" }); }
+        if (rc.fireClose && red.close > 0) { red.close--; launch(missiles, red, blue, "close", red, t); events.push({ t, kind: "enemy", msg: "敌方发射红外弹" }); }
+        if (rc.flare) for (const m of missiles) if (!m.done && !m.decoy && m.target === red) { const look = angle(m.v, red.s.v); if (look > DECOY_MIN && look < DECOY_MAX) m.decoy = red.s.p.slice(); }
+      } else {
+        const rn = TAOV.noseOf(red.s);
+        let d = rn;
+        if (o.foe === "turn") d = yawv([rn[0], 0, rn[2]], turnSide * 0.6);
+        else if (o.foe === "pursuit") d = sub(add(blue.s.p, scale(blue.s.v, 1)), red.s.p);
+        if (red.s.p[1] < 120) d = [d[0], Math.abs(d[1]) + 0.5, d[2]];
+        TAOV.command(red.s, red.p, d, 48);
+      }
+      if (o.incoming && !redLaunched && t >= 3) {
+        redLaunched = true;
+        const from = { s: { p: add(blue.s.p, [1400, 150, 1400]), v: [-150, -10, -150], q: TAOV.newState({ nose: [-1, -0.05, -1] }).q } };
+        launch(missiles, from, blue, "red", null, t);
+        events.push({ t, kind: "enemy", msg: "来袭导弹（2 km，右前方）" });
+      }
+      for (const m of missiles) { const was = m.done; flyMissile(m, t); if (!was && m.done) {
+        if (m.done === "hit" && m.target === red) stats.hitsOnRed++;
+        if (m.done === "hit" && m.target === blue) stats.hitsOnBlue++;
+        events.push({ t, kind: m.done === "hit" ? "hit" : "miss", msg: (m.target === red ? "我方" : "来袭") + "导弹" + (m.done === "hit" ? "命中" : m.done === "decoyed" ? "被干扰" : "未中") });
+      } }
+      stats.minAgl = Math.min(stats.minAgl, blue.s.p[1]);
+      frames.push({ t, blue: blue.s.p.slice(), bnose: TAOV.noseOf(blue.s), bv: len(blue.s.v), red: red.s.p.slice(), rnose: TAOV.noseOf(red.s), rv: len(red.s.v),
+        mode: c.mode, why: c.why, gun: c.fireGun, speedCmd: c.speed, range: len(sub(red.s.p, blue.s.p)), missiles: missiles.filter(m => !m.done).map(m => ({ p: m.p.slice(), mine: m.owner === blue })) });
+      for (let i = 0; i < STEPS; i++) { TAOV.physicsStep(blue.s, blue.p); TAOV.physicsStep(red.s, red.p); }
+    }
+    return { frames, events, modes, stats, opts: o };
+  }
+
+  return { run, SCENES, FOES };
+})();
+// END tac_sim
+// ---- page
+const $ = id => document.getElementById(id);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const MODE_COLOR = { PATROL: "--m-idle", INTERCEPT: "--m-bvr", CRANK: "--m-bvr", MERGE: "--m-press", LEAD: "--m-attack", LAG: "--m-press", YOYO: "--m-press",
+  GUNS: "--m-guns", EXTEND: "--m-extend", SEPARATE: "--m-extend", DEFEND_MISSILE: "--m-defend", DEFEND_GUNS: "--m-defend", FLOOR: "--m-floor" };
+const state = { scene: "headon", foe: "straight", run: null, idx: 0, playing: true, acc: 0 };
+
+function picks(box, items, key) {
+  box.innerHTML = "";
+  for (const [k, label] of Object.entries(items)) {
+    const b = document.createElement("button");
+    b.textContent = label; b.setAttribute("aria-pressed", String(state[key] === k));
+    b.onclick = () => { state[key] = k; for (const x of box.children) x.setAttribute("aria-pressed", "false"); b.setAttribute("aria-pressed", "true"); runSim(); };
+    box.appendChild(b);
+  }
+}
+picks($("scenes"), Object.fromEntries(Object.entries(TACSIM.SCENES).map(([k, v]) => [k, v.label])), "scene");
+picks($("foes"), TACSIM.FOES, "foe");
+$("keys").innerHTML = Object.entries(TAC.LABEL).map(([k, v]) => `<span><i style="background:var(${MODE_COLOR[k]})"></i>${v}</span>`).join("");
+
+// three.js scene
+const view = $("view");
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+view.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(css("--bg"));
+scene.fog = new THREE.Fog(css("--bg"), 3000, 9000);
+const camera = new THREE.PerspectiveCamera(50, 1, 1, 30000);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+const sun = new THREE.DirectionalLight(0xffffff, 0.6); sun.position.set(1, 2, 1); scene.add(sun);
+const grid = new THREE.GridHelper(12000, 60, 0x2a3a4c, 0x182330); scene.add(grid);
+
+function plane(color) {
+  const g = new THREE.ConeGeometry(10, 42, 4); g.rotateX(Math.PI / 2);
+  const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color }));
+  const wing = new THREE.Mesh(new THREE.BoxGeometry(48, 1.5, 9), m.material); m.add(wing);
+  scene.add(m); return m;
+}
+const blueMesh = plane(css("--blue")), redMesh = plane(css("--red"));
+function trail(color) {
+  const geo = new THREE.BufferGeometry(); const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color })); scene.add(line); return line;
+}
+const blueTrail = trail(css("--blue")), redTrail = trail(css("--red"));
+const gunLine = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: css("--gun") })); scene.add(gunLine);
+const missilePts = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ size: 14, vertexColors: true, sizeAttenuation: true })); scene.add(missilePts);
+const tagB = document.createElement("div"), tagR = document.createElement("div");
+tagB.className = "tag blue"; tagR.className = "tag red"; view.appendChild(tagB); view.appendChild(tagR);
+
+function resize() {
+  const w = view.clientWidth, h = view.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / Math.max(h, 1); camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(view);
+
+function setTrail(line, pts) {
+  const arr = new Float32Array(pts.length * 3);
+  pts.forEach((p, i) => { arr[i * 3] = p[0]; arr[i * 3 + 1] = p[1]; arr[i * 3 + 2] = p[2]; });
+  line.geometry.setAttribute("position", new THREE.BufferAttribute(arr, 3)); line.geometry.computeBoundingSphere();
+}
+
+function runSim() {
+  const r = TACSIM.run({ scene: state.scene, foe: state.foe, incoming: $("incoming").checked, seconds: +$("secs").value });
+  state.run = r; state.idx = 0; state.acc = 0;
+  setTrail(blueTrail, r.frames.map(f => f.blue)); setTrail(redTrail, r.frames.map(f => f.red));
+  $("scrub").max = r.frames.length - 1; $("scrub").value = 0;
+  // mode strip
+  const total = r.opts.seconds, strip = $("strip"); strip.innerHTML = "";
+  r.modes.forEach((m, i) => {
+    const end = i + 1 < r.modes.length ? r.modes[i + 1].t : total, s = document.createElement("span");
+    s.style.width = (100 * (end - m.t) / total) + "%"; s.style.background = `var(${MODE_COLOR[m.mode]})`; s.title = TAC.LABEL[m.mode] + " " + m.t.toFixed(1) + "–" + end.toFixed(1) + " s";
+    strip.appendChild(s);
+  });
+  const st = r.stats;
+  const tiles = [[st.far, "雷达弹"], [st.close, "红外弹"], [st.gunTime.toFixed(1) + " s", "机炮开火"], [st.hitsOnRed, "命中对手"], [st.hitsOnBlue, "被命中"],
+    [Math.round(st.minAgl) + " m", "最低离地"]];
+  $("tiles").innerHTML = tiles.map(([v, k]) => `<div class="tile"><b>${v}</b><span>${k}</span></div>`).join("");
+  const ev = $("events"); ev.innerHTML = "";
+  for (const e of r.events) {
+    const li = document.createElement("li"), b = document.createElement("button");
+    b.innerHTML = `<time>${e.t.toFixed(1)} s</time><span class="${e.kind}"></span>`; b.lastChild.textContent = e.msg;
+    b.onclick = () => seek(Math.round(e.t / TAOV.TICK)); li.appendChild(b); ev.appendChild(li);
+  }
+  fit(); draw();
+}
+
+function fit() {
+  const f = state.run.frames[0];
+  const mid = [(f.blue[0] + f.red[0]) / 2, (f.blue[1] + f.red[1]) / 2, (f.blue[2] + f.red[2]) / 2];
+  controls.target.set(mid[0], mid[1], mid[2]);
+  camera.position.set(mid[0] - 1400, mid[1] + 900, mid[2] - 1200);
+}
+
+function seek(i) { state.idx = Math.max(0, Math.min(state.run.frames.length - 1, i)); $("scrub").value = state.idx; draw(); }
+
+function orient(mesh, p, n) {
+  mesh.position.set(p[0], p[1], p[2]);
+  mesh.lookAt(p[0] + n[0], p[1] + n[1], p[2] + n[2]);
+}
+
+function project(mesh, tag, text) {
+  const v = mesh.position.clone().project(camera), w = view.clientWidth, h = view.clientHeight;
+  tag.style.display = v.z < 1 ? "" : "none";
+  tag.style.transform = `translate(${(v.x * 0.5 + 0.5) * w + 14}px, ${(-v.y * 0.5 + 0.5) * h - 10}px)`;
+  tag.textContent = text;
+}
+
+function draw() {
+  const r = state.run; if (!r) return;
+  const f = r.frames[state.idx], n = state.idx + 1;
+  const whole = $("whole").checked;
+  blueTrail.geometry.setDrawRange(0, whole ? r.frames.length : n); redTrail.geometry.setDrawRange(0, whole ? r.frames.length : n);
+  orient(blueMesh, f.blue, f.bnose); orient(redMesh, f.red, f.rnose);
+  if (f.gun) setTrail(gunLine, [f.blue, [f.blue[0] + f.bnose[0] * 300, f.blue[1] + f.bnose[1] * 300, f.blue[2] + f.bnose[2] * 300]]);
+  gunLine.visible = !!f.gun;
+  const mp = new Float32Array(f.missiles.length * 3), mc = new Float32Array(f.missiles.length * 3), cb = new THREE.Color(css("--blue")), cr = new THREE.Color(css("--red"));
+  f.missiles.forEach((m, i) => { mp.set(m.p, i * 3); const c = m.mine ? cb : cr; mc[i * 3] = c.r; mc[i * 3 + 1] = c.g; mc[i * 3 + 2] = c.b; });
+  missilePts.geometry.setAttribute("position", new THREE.BufferAttribute(mp, 3)); missilePts.geometry.setAttribute("color", new THREE.BufferAttribute(mc, 3));
+  if ($("follow").checked) {
+    const d = camera.position.clone().sub(controls.target);
+    controls.target.set(f.blue[0], f.blue[1], f.blue[2]); camera.position.copy(controls.target.clone().add(d));
+  }
+  controls.update(); renderer.render(scene, camera);
+  project(blueMesh, tagB, `蓝 ${TAC.LABEL[f.mode]} ${Math.round(f.bv)} m/s`);
+  project(redMesh, tagR, `红 ${Math.round(f.rv)} m/s · ${Math.round(f.range)} m`);
+  $("clock").textContent = f.t.toFixed(2) + " s";
+  const rows = [["模式", TAC.LABEL[f.mode]], ["原因", f.why], ["距离", Math.round(f.range) + " m"], ["蓝速 / 指令", Math.round(f.bv) + " / " + Math.round(f.speedCmd) + " m/s"],
+    ["红速", Math.round(f.rv) + " m/s"], ["蓝离地", Math.round(f.blue[1]) + " m"], ["空中导弹", f.missiles.length]];
+  $("read").innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd></dd>`).join("");
+  [...$("read").querySelectorAll("dd")].forEach((dd, i) => { dd.textContent = String(rows[i][1]); });
+}
+
+$("scrub").oninput = e => { state.playing = false; $("play").textContent = "▶"; seek(+e.target.value); };
+$("play").onclick = () => { state.playing = !state.playing; $("play").textContent = state.playing ? "❚❚" : "▶"; if (state.playing && state.idx >= state.run.frames.length - 1) seek(0); };
+$("incoming").onchange = runSim;
+$("secs").oninput = e => { $("secsO").textContent = e.target.value + " s"; };
+$("secs").onchange = runSim;
+$("whole").onchange = draw;
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (state.playing && state.run) {
+    state.acc += dt * +$("rate").value;
+    const step = Math.floor(state.acc / TAOV.TICK);
+    if (step > 0) { state.acc -= step * TAOV.TICK; seek(Math.min(state.run.frames.length - 1, state.idx + step)); if (state.idx >= state.run.frames.length - 1) { state.playing = false; $("play").textContent = "▶"; } }
+  } else { controls.update(); renderer.render(scene, camera); }
+  requestAnimationFrame(loop);
+}
+resize(); runSim(); requestAnimationFrame(loop);
+</script>

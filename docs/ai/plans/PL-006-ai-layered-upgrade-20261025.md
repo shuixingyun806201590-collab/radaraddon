@@ -4,7 +4,7 @@
 
 - 类型：疑难决策 / 版本路线
 - 策划：Claude Fable 5.1 / 最高｜拍板：用户｜复核：Claude Opus 5.5 / 高（只查可行性与成本，不改方向）
-- 状态：暂停，等用户定（10-25 解析已完成：TAOV 0.7.21/ControlCraft 2.25.6 反编译在 `research/taov-controlcraft-ai-20261025@36b8bfea`，Opus 结论见[报告](../reports/2026-10-25-taov-ai-control.md)第 6–9 节；[TAOV-DN](../tasks/2026-10-25-taov-decompile-notes.md) 被替代关闭。用户 10-25 定"全部做完"：S0 持杆者 + 九项修复见 [AI-S0](../tasks/2026-10-25-ai-s0-pilot-authority.md)；下一层 = 新移动攻击逻辑，按 AI-S0 第 6b 段接入）
+- 状态：暂停，等用户定（10-25 解析已完成：TAOV 0.7.21/ControlCraft 2.25.6 反编译在 `research/taov-controlcraft-ai-20261025@36b8bfea`，Opus 结论见[报告](../reports/2026-10-25-taov-ai-control.md)第 6–9 节；[TAOV-DN](../tasks/2026-10-25-taov-decompile-notes.md) 被替代关闭。用户 10-25 定"全部做完"：S0 持杆者 + 九项修复见 [AI-S0](../tasks/2026-10-25-ai-s0-pilot-authority.md)；新移动攻击逻辑第一版 = [TAC-1](../tasks/2026-10-25-tac1-tactical-fighter-ai.md)（写死规则 + 机动台，战斗机、虚空武器、默认关），运行待验）
 
 ## 1 问题（开卡人填）
 旧 AI（10-18 前的虚空挂架）"基本上能用"，用户要分层升级、不影响已有 AI 载具、不再猜。要回答：在 TAOV 的 AI 之上，我们的飞行/战斗 AI 应怎样分层（观测、身份、弹药、持杆、战术、王牌），每层怎么验证、默认怎么开关，先做哪层；并"解析透控制学和 TAOV 是怎么制作 AI 和飞机 AI 的"，让后续每张卡都站在已证事实上。

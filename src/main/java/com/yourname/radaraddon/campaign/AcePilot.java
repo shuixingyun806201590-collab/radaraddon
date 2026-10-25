@@ -133,6 +133,10 @@ public final class AcePilot {
 			// VS finds a ship from any level: fly it only in its own (10-25 trace: every hull flown once per dimension, six times a tick,
 			// with the other dimensions' terrain and players).
 			if (!VS2ReflectionHelper.isShipInDimension(ship, l)) continue;
+			if (com.yourname.radaraddon.ai.tac.TacRoster.flies(sid)) { // TAC-1: the tactical AI flies it; no figures, no ace pursuit
+				release(l, sid, ship);
+				continue;
+			}
 			if (now - row.getValue() > 200 || CampaignBodies.member(l, sid)) {
 				release(l, sid, ship);
 				it.remove();

@@ -321,6 +321,7 @@ public final class FighterAirPilot {
 	public void tick(ServerLevel sl, BlockPos worldPosition, Object ship, long myId) {
 		if (sl == null || worldPosition == null || myId == 0L) return;
 		taovShipId = myId;
+		if (com.yourname.radaraddon.ai.tac.TacRoster.flies(myId)) return; // TAC-1: the tactical AI flies this hull (/radar_ai tac)
         if(com.yourname.radaraddon.campaign.CampaignBodies.holdsPilot(sl,ship,myId))return;
 		if (!VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return;
 		if (com.yourname.radaraddon.deadlystrike.v2.DsStagingGate.blocks(myId)) return;

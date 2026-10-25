@@ -35,7 +35,7 @@
 任务卡写明 owner/基线/文件范围；文件交接不是互斥锁。
 
 ## 最近结果（最多 3 条）
-- 10-25 Opus：[AI-LR1](docs/ai/tasks/2026-10-25-ai-legacy-restore.md)虚空武器+feud、[AI-S0](docs/ai/tasks/2026-10-25-ai-s0-pilot-authority.md)持杆者+九项修复已推，待Grok构建实测。
+- 10-25 Opus：AI-LR1、[AI-S0](docs/ai/tasks/2026-10-25-ai-s0-pilot-authority.md)、[TAC-1](docs/ai/tasks/2026-10-25-tac1-tactical-fighter-ai.md)新战术AI(`/radar_ai tac`)已推，待Grok实测。
 
 ## 去哪里查
 - 经验：[索引](工作经验/INDEX.md)。旧交接：[归档说明](docs/ai/ARCHIVE.md)。

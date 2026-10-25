@@ -50,6 +50,7 @@
 - 每艘 TAOV 飞机一个持杆者（`TaovPilotAuthority`）：先写 ai_flight 再静音；交还只限持杆者，复原接管前理想速度/速度/manual/原 AI 是否在跑，方向对准机头；超时类 owner 停驾 5 s 自动交还；旧脑 LEGACY 在 `onRemoved` 交还。
 - 直升机包线按船（`HeliAirHover.allowsId`）；俯仰旋钮 0 = 不写；王牌 72 m/s、偏航=俯仰 14；TAOV 整步不施力按船计数（`TaovStepWatch`）；`/radar_ai pilot`、`target_players`。
 - `FighterManeuver` LEAD/LAG 单位错位（疑点 a）为 10-18 前旧逻辑，按用户规则不改；新层用秒制。
+- 10-25 [TAC-1](../../docs/ai/tasks/2026-10-25-tac1-tactical-fighter-ai.md)：新战术空战 AI 按此底座接入（PROGRAM 持杆、按 `TaovFlightEnvelope` 规划、虚空武器、`/radar_ai tac` 默认关）；旧脑对名单内的船停手。
 
 ## 回归保护
 - `tools/ai/test_ai_legacy_restore.py`、`tools/ai/test_ai_feud.py`、`tools/ai/test_campaign_ace.py`、`tools/ai/test_taov_flight_model.py`（蓝图参数 + 飞控律机理 + 轨迹回放 + JS 对拍）、`tools/ai/test_taov_pilot_authority.py`（持杆账本 + 生产桥接在 TAOV 形状桩上运行）。
