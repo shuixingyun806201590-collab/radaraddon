@@ -31,12 +31,17 @@ static boolean near(double a,double b){return Math.abs(a-b)<1e-6;}static Vec3 R=
 static boolean same(float[] a,float[] b){for(int i=0;i<3;i++)if(!near(a[i],b[i]))return false;return true;}
 public static void main(String[] args)throws Exception{
  ok(near(MissileTrailStyle.fade(1200),1),"minute hold");ok(near(MissileTrailStyle.fade(1300),.5),"smooth fade midpoint");ok(MissileTrailStyle.fade(1400)==0,"fade end");
- for(double d:new double[]{0,50,500,1000,1850,1950,1999}){
+ // user 10-25: trail drawn out to 5000 m (was 2000)
+ for(double d:new double[]{0,50,500,1000,1850,1950,1999,2500,3500,4500,4840,4999}){
   ok(MissileTrailStyle.range(d)>0,"visible inside radius "+d);
-  ok(MissileTrailStyle.width(1400,d)<4.5,"width cap "+d);
+  if(d<=2000)ok(MissileTrailStyle.width(1400,d)<4.5,"width cap "+d);
+  else ok(MissileTrailStyle.width(1400,d)/d>=.0015&&MissileTrailStyle.width(1400,d)<10,"far trail stays over a pixel wide, bounded "+d);
   for(double age:new double[]{0,80,500,1200,1300,1400})ok(MissileTrailStyle.ribbonAlpha(age,d)>=0&&MissileTrailStyle.ribbonAlpha(age,d)<.3,"bounded alpha");
  }
- ok(MissileTrailStyle.range(2000)==0&&MissileTrailStyle.range(2100)==0,"outside range");
+ ok(MissileTrailStyle.range(5000)==0&&MissileTrailStyle.range(5100)==0,"outside range");
+ for(double d=0;d<=2000;d+=50)for(double age:new double[]{0,80,500,1400}){double g=Math.sqrt(age)*.15;
+  ok(near(MissileTrailStyle.width(age,d),(.18+2.15*(1-Math.exp(-g/2.15)))*Math.min(1.9,1+d/1500)),"width unchanged inside 2000 m "+d);}
+ ok(MissileTrailStyle.billows(40,2,4900)>0&&MissileTrailStyle.billows(40,2,5000)==0,"billow detail out to the radius");
  ok(MissileTrailStyle.billows(100000,2,100)<=8,"long segment cap");ok(MissileTrailStyle.billows(Double.NaN,2,100)==0,"bad geometry no detail");
  for(int setting=0;setting<3;setting++){int budget=MissileTrailStyle.detailBudget(setting),used=0;for(int i=0;i<2048;i++){int n=Math.min(budget,MissileTrailStyle.billows(40,2,100));budget-=n;used+=n;}ok(used==MissileTrailStyle.detailBudget(setting),"global budget");}
  ok(MissileTrailStyle.detailBudget(2)<MissileTrailStyle.detailBudget(1)&&MissileTrailStyle.detailBudget(1)<MissileTrailStyle.detailBudget(0),"particle tiers");
@@ -55,6 +60,20 @@ public static void main(String[] args)throws Exception{
  ok(old1.vertices.size()>v1.vertices.size()+8*6,"textured detail uses fewer vertices than old billows");
  for(int lane=0;lane<5;lane++)ok(same(v1.vertices.get(lane*6+2),v2.vertices.get(lane*6+1))&&same(v1.vertices.get(lane*6+5),v2.vertices.get(lane*6)),"shared join lane "+lane);
  var billow=new BufferBuilder();MissileTrailMesh.billows(billow,M,s1,R,U,8);ok(billow.vertices.size()==48,"billow vertex bound");
+ // far-plane pull: a 4 km segment drawn with a 1000-block cap keeps every vertex on its own view ray, inside the cap
+ var far=new MissileTrailSegment(a.scale(40),b.scale(40),na,nb,30,60,8,9,b.scale(40).lengthSqr(),23);
+ var raw=new BufferBuilder();MissileTrailMesh.smoke(raw,M,far);MissileTrailMesh.billows(raw,M,far,R,U,4);
+ MissileTrailMesh.farCap(1000);var pulled=new BufferBuilder();MissileTrailMesh.smoke(pulled,M,far);MissileTrailMesh.billows(pulled,M,far,R,U,4);
+ MissileTrailMesh.farCap(Double.POSITIVE_INFINITY);var again=new BufferBuilder();MissileTrailMesh.smoke(again,M,far);MissileTrailMesh.billows(again,M,far,R,U,4);
+ ok(raw.vertices.size()==pulled.vertices.size()&&raw.vertices.size()==again.vertices.size(),"pull keeps the vertex count");
+ for(int i=0;i<raw.vertices.size();i++){
+  float[] r=raw.vertices.get(i),q=pulled.vertices.get(i);double lr=Math.sqrt(r[0]*r[0]+r[1]*r[1]+r[2]*r[2]),lq=Math.sqrt(q[0]*q[0]+q[1]*q[1]+q[2]*q[2]);
+  if(lq>1000.01)throw new AssertionError("vertex past the cap "+lq);
+  for(int k=0;k<3;k++)if(Math.abs(r[k]/lr-q[k]/lq)>1e-5)throw new AssertionError("vertex left its view ray");
+  for(int k=3;k<9;k++)if(r[k]!=q[k])throw new AssertionError("pull changed colour/uv");
+  if(!same(r,again.vertices.get(i)))throw new AssertionError("cap off: vertices unchanged");
+ }
+ ok(true,"far-plane pull: on its view ray, inside the cap, colour and uv kept; off again = unchanged");
  for(var v:billow.vertices){for(float f:v)if(!Float.isFinite(f))throw new AssertionError("nonfinite vertex");if(v[6]<0||v[6]>1||v[7]<0||v[7]>1||v[8]<0||v[8]>1)throw new AssertionError("bad UV/alpha");}ok(true,"finite textured geometry");
  var t=new MissileFarTrailTrack(UUID.fromString("00000000-0000-0000-0000-000000000013"));
  t.push(0,0,0,true,0,0);t.push(10,0,0,true,2,2);ok(t.joined[t.prev(0)],"continuous emission");
@@ -94,6 +113,7 @@ legacy=subprocess.check_output(['git','show','c5a4f2b9:'+base+'MissileTrailMesh.
 p=OUT/'src/com/yourname/radaraddon/client/LegacyTrailMesh.java';p.parent.mkdir(parents=True,exist_ok=True);p.write_text(legacy.replace('MissileTrailMesh','LegacyTrailMesh'),encoding='utf8')
 sources=list((OUT/'src').rglob('*.java'))+[ROOT/base/(n+'.java') for n in ['MissileFarTrailTrack','MissileTrailStyle','MissileTrailCurve','MissileTrailSegment','MissileTrailMesh']]
 jdk=Path(os.environ['JAVA_HOME'])/'bin'
-subprocess.run([str(jdk/'javac.exe'),'-encoding','UTF-8','-d',str(OUT/'classes'),*map(str,sources)],check=True)
-result=subprocess.check_output([str(jdk/'java.exe'),'-cp',str(OUT/'classes'),'Probe',str(OUT/'meshes')],text=True)
+exe='.exe' if (jdk/'javac.exe').exists() else ''
+subprocess.run([str(jdk/('javac'+exe)),'-encoding','UTF-8','-d',str(OUT/'classes'),*map(str,sources)],check=True)
+result=subprocess.check_output([str(jdk/('java'+exe)),'-cp',str(OUT/'classes'),'Probe',str(OUT/'meshes')],text=True)
 print(result,end='');(OUT/'result.txt').write_text(result,encoding='utf8')

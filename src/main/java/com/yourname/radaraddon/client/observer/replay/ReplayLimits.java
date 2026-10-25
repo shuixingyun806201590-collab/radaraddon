@@ -1,0 +1,21 @@
+package com.yourname.radaraddon.client.observer.replay;
+
+/** Shared decoder/recorder bounds. Estimated retained heap is capped well below 256 MiB. */
+public final class ReplayLimits {
+    public static final int VERSION = 1;
+    public static final int MAX_BODIES = 128;
+    public static final int MAX_BLOCKS = 65_536;
+    public static final int MAX_BLOCKS_PER_BODY = 16_384;
+    public static final int MAX_FRAMES = 6_001;
+    public static final int MAX_PROJECTILES = 256;
+    public static final long MAX_DURATION_MS = 600_000;
+    public static final long MAX_MEMORY_BYTES = 96L * 1024 * 1024;
+    public static final long MAX_DECODED_BYTES = 128L * 1024 * 1024;
+    public static final long MAX_FILE_BYTES = 96L * 1024 * 1024;
+    public static final int MAX_DIRECTORY_FILES = 128;
+    public static final int MAX_SCAN_CELLS = 2_000_000;
+    public static final int SCAN_CELLS_PER_TICK = 2_048;
+    public static final int GEOMETRY_SYNC_GRACE_TICKS = 100;
+    public static final double MAX_WORLD_COORD = 30_000_000;
+    private ReplayLimits() {}
+}

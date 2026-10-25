@@ -30,6 +30,9 @@ public class GlidebombtansheRenderer extends EntityRenderer<GlidebombtansheEntit
 		poseStack.pushPose();
 		poseStack.mulPose(Axis.YP.rotationDegrees(Mth.lerp(partialTicks, entityIn.yRotO, entityIn.getYRot()) - 90));
 		poseStack.mulPose(Axis.ZP.rotationDegrees(90 + Mth.lerp(partialTicks, entityIn.xRotO, entityIn.getXRot())));
+		// Exterior scale from tools/ai/bread_scale/catalog.py; launch origin stays unchanged.
+		poseStack.translate(-0.000238511, 0.076432584, -0.000023384);
+		poseStack.scale(0.777651149f, 0.777651149f, 0.777651149f);
 		model.renderToBuffer(poseStack, vb, packedLightIn, OverlayTexture.NO_OVERLAY, 1, 1, 1, 1);
 		poseStack.popPose();
 		super.render(entityIn, entityYaw, partialTicks, poseStack, bufferIn, packedLightIn);

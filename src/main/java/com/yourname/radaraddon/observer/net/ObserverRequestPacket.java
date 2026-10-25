@@ -1,0 +1,35 @@
+package com.yourname.radaraddon.observer.net;
+
+import com.yourname.radaraddon.observer.ObserverServer;
+import io.netty.handler.codec.DecoderException;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraftforge.network.NetworkEvent;
+import java.util.function.Supplier;
+
+/** Client supplies an action and roster ID only. Camera coordinates never control the server player's position. */
+public record ObserverRequestPacket(int action, long shipId) {
+    public static final int START = 0, STOP = 1, SELECT = 2, HEARTBEAT = 3;
+
+    public boolean valid() {
+        return action >= START && action <= HEARTBEAT && shipId >= 0
+                && (action != SELECT || shipId > 0);
+    }
+
+    public static void encode(ObserverRequestPacket p, FriendlyByteBuf b) {
+        if (!p.valid()) throw new IllegalArgumentException("Invalid observer request");
+        b.writeByte(p.action); b.writeLong(p.shipId);
+    }
+
+    public static ObserverRequestPacket decode(FriendlyByteBuf b) {
+        if (b.readableBytes() != 9) throw new DecoderException("Observer request must contain 9 bytes");
+        ObserverRequestPacket p = new ObserverRequestPacket(b.readUnsignedByte(), b.readLong());
+        if (!p.valid()) throw new DecoderException("Invalid observer action or target");
+        return p;
+    }
+
+    public static void handle(ObserverRequestPacket p, Supplier<NetworkEvent.Context> context) {
+        NetworkEvent.Context c = context.get();
+        c.enqueueWork(() -> { if (c.getSender() != null) ObserverServer.request(c.getSender(), p); });
+        c.setPacketHandled(true);
+    }
+}

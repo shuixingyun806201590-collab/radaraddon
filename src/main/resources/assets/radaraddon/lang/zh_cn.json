@@ -1093,6 +1093,7 @@
   "key.radaraddon.myship": "打开船只管理 (C)",
   "key.radaraddon.portableantiairmissilelauncherlockbutton": "导弹发射器、火箭筒瞄准",
   "key.radaraddon.ppi_replay": "墙屏 PPI 回放 (P)",
+  "key.radaraddon.observer": "战地观战菜单 / 退出观战",
   "radaraddon.ponder.airborne_radar/intro.header": "机载雷达",
   "radaraddon.ponder.airborne_radar/intro.text_1": "机载雷达座舱 — 朝机头放置，装在飞机 / VS 载具上",
   "radaraddon.ponder.airborne_radar/intro.text_2": "TWS 广域扫描；SCR 扇区加密；STT 单目标照射",
@@ -1741,5 +1742,17 @@
   "subtitles.radaraddon.contest_dispatch_heli": "敌方：派遣直升机",
   "subtitles.radaraddon.contest_dispatch_tactical": "敌方：派遣战术单位",
   "subtitles.radaraddon.contest_dispatch_naval": "敌方：派遣海军单位",
-  "subtitles.radaraddon.contest_node_empty": "据点争夺：节点内无人"
+  "subtitles.radaraddon.contest_node_empty": "据点争夺：节点内无人",
+  "subtitles.radaraddon.nuke_siren": "防空警报：核打击",
+  "subtitles.radaraddon.nuke_fall_clock": "核弹落地倒计时：滴答",
+  "item.radaraddon.fab3000": "FAB-3000 M54 航弹",
+  "item.radaraddon.fab9000": "FAB-9000 M54 航弹",
+  "item.radaraddon.gbu57": "GBU-57A/B 巨型钻地弹",
+  "block.radaraddon.fab3000_rack": "挂架（FAB-3000）",
+  "block.radaraddon.fab9000_rack": "挂架（FAB-9000）",
+  "block.radaraddon.gbu57_rack": "挂架（GBU-57）",
+  "entity.radaraddon.heavy_bomb": "重型航弹",
+  "itemGroup.radaraddon.heavy_bombs": "重型航弹",
+  "item.radaraddon.heavy_bomb.stats": "重 %s kg · 装药 %s kg · 威力 %s",
+  "item.radaraddon.heavy_bomb.load": "手持右键空挂架装弹；红石信号投放"
 }

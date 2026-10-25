@@ -1044,5 +1044,25 @@
   "contest_node_empty": {
     "sounds": ["radaraddon:contest/node_empty_1", "radaraddon:contest/node_empty_2", "radaraddon:contest/node_empty_3", "radaraddon:contest/node_empty_4"],
     "subtitle": "subtitles.radaraddon.contest_node_empty"
+  },
+  "nuke_siren_start": {
+    "sounds": [{ "name": "radaraddon:nuke_siren_start", "stream": true }],
+    "subtitle": "subtitles.radaraddon.nuke_siren"
+  },
+  "nuke_siren_loop": {
+    "sounds": [{ "name": "radaraddon:nuke_siren_loop", "stream": true }],
+    "subtitle": "subtitles.radaraddon.nuke_siren"
+  },
+  "nuke_siren_end": {
+    "sounds": [{ "name": "radaraddon:nuke_siren_end", "stream": true }],
+    "subtitle": "subtitles.radaraddon.nuke_siren"
+  },
+  "nuke_fall_tick": {
+    "sounds": [{ "name": "radaraddon:nuke_fall_tick", "stream": false }],
+    "subtitle": "subtitles.radaraddon.nuke_fall_clock"
+  },
+  "nuke_fall_tock": {
+    "sounds": [{ "name": "radaraddon:nuke_fall_tock", "stream": false }],
+    "subtitle": "subtitles.radaraddon.nuke_fall_clock"
   }
 }

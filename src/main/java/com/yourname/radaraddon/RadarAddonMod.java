@@ -1703,6 +1703,7 @@ public class RadarAddonMod {
       com.yourname.radaraddon.campaign.CampaignNetwork.init();
       IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
       com.yourname.radaraddon.fleet.FleetRegistry.register(bus);
+      com.yourname.radaraddon.munitions.heavy.HeavyBombRegistry.register(bus);
       ModParticles.PARTICLE_TYPES.register(bus);
       ModSounds.SOUND_EVENTS.register(bus);
       BLOCKS.register(bus);
@@ -1741,6 +1742,7 @@ public class RadarAddonMod {
                   com.yourname.radaraddon.network.RcwsNetwork.register();
                   com.yourname.radaraddon.network.ExtNetwork.register();
                   com.yourname.radaraddon.munition.runtime.net.MunitionNetwork.register();
+                  com.yourname.radaraddon.observer.net.ObserverNetwork.register();
                   com.yourname.radaraddon.eo.net.EoNetwork.register();
                   com.yourname.radaraddon.deadlystrike.DsPolicyChannel.register();
                   com.yourname.radaraddon.deadlystrike.DsAssetChannel.register();

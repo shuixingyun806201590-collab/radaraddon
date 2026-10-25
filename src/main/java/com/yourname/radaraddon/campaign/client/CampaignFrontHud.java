@@ -17,7 +17,7 @@ import java.util.Map;
 public final class CampaignFrontHud {
     private CampaignFrontHud(){}
     static final String[] NAMES={"FOX2","FOX3","机炮直升机","AGM直升机","炸弹轰炸机","AGM轰炸机","反辐射轰炸机","精确制导轰炸机","运输直升机","轰炸机编队","护航战斗机"};
-    static final String[] SHORT={"F2","F3","直","直A","炸","炸A","反辐","精导"};
+    static final String[] SHORT={"F2","F3","直","直A","炸","炸A","反辐","精导","攻","攻S","火直","防直","低炸","JD"};
     private static String toast="";private static int toastColor=0xffffffff;private static long toastUntil;
     private static String big="",bigSub="";private static int bigColor;private static long bigUntil;
     private static long waveFlashUntil,extendFlashUntil,blockedUntil;
@@ -33,8 +33,11 @@ public final class CampaignFrontHud {
             if(st==0&&(was==null||was.getInt("state")!=0)){show(tag+" 争夺开始 · 第 1 波",0xffffc94a,t,60);waveFlashUntil=t+60;
                 if(hud){ContestHud.open(s.getInt("id"),sec(s.getLong("waveLeft")));ContestHud.frontline();ContestVoice.say(ContestVoice.OPEN);}continue;} // H1 banner, then the first wave's cut-in
             if(was==null)continue;int wst=was.getInt("state"),wph=was.getInt("phase");
+            NukeIntercept.onSite(was,s,hud); // CZ-1: the nuke-intercept cut-ins and siren on its state changes
             if(st==1&&wst==0){show("据点占领 · "+tag+" · "+Math.max(1,s.getInt("waves"))+" 波全部守住"+pay(s),0xff58b7ff,t,140);if(hud){ContestHud.close();ContestHud.won(s.contains("pay")?s.getInt("pay"):0);ContestVoice.say(ContestVoice.WON);}continue;} // the contest-won cut-in in place of the big title
             if(st!=0||wst!=0)continue;
+            boolean nuked=s.contains("nk")&&s.getCompound("nk").getInt("s")==NukeIntercept.FAILED;
+            if(ph==2&&wph!=2&&nuked){show("核打击 · "+tag+" 争夺失败 · 敌方 PAC 系统 "+time(s.getLong("repairLeft"))+" 后重建",0xffff5a4a,t,160);if(hud)ContestHud.close();continue;} // NukeInterceptCut plays the failure
             if(ph==2&&wph!=2){show("据点失守 · "+tag+" · 敌方节点武器修复后无敌 10:00",0xffff5a4a,t,140);if(hud){ContestHud.close();ContestHud.lost();ContestVoice.say(ContestVoice.LOST);}continue;}
             // A failed side mission and the next wave arrive in one snapshot: the budget cut-in goes first, then the wave's.
             boolean failed=s.getInt("failures")>was.getInt("failures");
@@ -47,7 +50,7 @@ public final class CampaignFrontHud {
                 // The voice: the wave's own line ("战局烈度升级（下一波）" was said when the last wave was held); after a failed side mission
                 // its "第二波或支线失败" line already said wave 2.
                 if(!(failed&&wave==2))ContestVoice.say(wave>=5?ContestVoice.WAVE5:wave==4?ContestVoice.WAVE4:wave==3?ContestVoice.WAVE3:ContestVoice.WAVE2);}}
-            if(ph==1&&wph==0){show("第 "+was.getInt("wave")+" 波守住"+pay(s)+(s.getList("side",10).isEmpty()?"":" · 支线开始"),0xff7ee07e,t,100);
+            if(ph==1&&wph==0){show("第 "+was.getInt("wave")+" 波守住"+pay(s)+(s.contains("nk")?" · 支线：拦截敌方核弹机":s.getList("side",10).isEmpty()?"":" · 支线开始"),s.contains("nk")?0xffff5a4a:0xff7ee07e,t,100);
                 if(hud)ContestVoice.say(ContestVoice.LEVEL_UP); // a wave held: "战局烈度升级（下一波）" (user 10-24: after a round, not at the next wave's start)
                 if(hud&&!s.getList("side",10).isEmpty())ContestHud.warZone(s.getList("side",10).size(),sec(s.getLong("sideLeft")));} // the rally point = the side mission's air-defence zones
             if(ph==1&&!was.getList("side",10).isEmpty()&&s.getList("side",10).isEmpty()){show("支线完成 · 轰炸战区全部摧毁",0xff7ee07e,t,80);if(hud)ContestHud.setback();}
@@ -67,6 +70,7 @@ public final class CampaignFrontHud {
     private static void contestSync(CompoundTag next){
         var p=Minecraft.getInstance().player;if(p==null)return;
         CompoundTag s=pick(next.getList("sites",10),p.getX(),p.getZ());
+        NukeIntercept.follow(s); // the nuke-intercept HUD follows the same site, in the side mission and the repair too
         if(s==null||s.getInt("phase")!=0){ContestHud.close();return;}
         long left=s.getLong("waveLeft");
         ContestHud.endTransport(left<0); // the end transport is out: --:-- (its own bar below says so)
@@ -100,10 +104,14 @@ public final class CampaignFrontHud {
             if(now<showUntil)ContestHud.incoming(k,n[k],x,z,vx,vz,Math.max(1.5,showUntil-now));
         }
     }
-    /** Snapshot inbound code -> ContestIncoming kind: slot fighters and escorts, helicopters, slot bombers and the formation, the transport. */
-    private static int kindOf(int code){return code==0||code==1||code==10?ContestIncoming.FIGHTER:code==2||code==3?ContestIncoming.HELI:code>=4&&code<=7||code==9?ContestIncoming.BOMBER:code==8?ContestIncoming.TRANSPORT:-1;}
-    /** Voice kind of an inbound code: 0 air (fighters, escorts), 1 helicopters (slot helicopters, the transport), 2 tactical (slot bombers, the formation). */
-    private static int voiceKind(int k){return k==0||k==1||k==10?0:k==2||k==3||k==8?1:k>=4&&k<=7||k==9?2:-1;}
+    /**
+     * Snapshot inbound code -> ContestIncoming kind: slot fighters, the attack jets (8, 9, 12, 13: jets whatever slot they take) and escorts;
+     * helicopters; slot bombers and the formation; the transport. The nuke bomber (103) has its own marker (NukeInterceptHud).
+     */
+    static int kindOf(int code){return code==0||code==1||code==8||code==9||code==12||code==13||code==102?ContestIncoming.FIGHTER:code==2||code==3||code==10||code==11?ContestIncoming.HELI
+            :code>=4&&code<=7||code==101?ContestIncoming.BOMBER:code==100?ContestIncoming.TRANSPORT:-1;}
+    /** Voice kind of an inbound code: 0 air (fighters, attack jets, escorts), 1 helicopters (slot helicopters, the transport), 2 tactical (slot bombers, the formation). */
+    static int voiceKind(int k){return k==0||k==1||k==8||k==9||k==12||k==13||k==102?0:k==2||k==3||k==10||k==11||k==100?1:k>=4&&k<=7||k==101?2:-1;}
     /** Units already announced (snapshot row "u" = the unit's contact number). */
     private static final java.util.Set<Long> ANNOUNCED=new java.util.HashSet<>();
     /**
@@ -133,7 +141,8 @@ public final class CampaignFrontHud {
         CompoundTag site=current(mc.player.getX(),mc.player.getZ());
         long elapsed=Math.max(0,t-CampaignClient.received);
         if(ContestHud.active())y=34; // the contest wave clock and threat stars sit on top (ContestHud)
-        if(site!=null){if(!ContestHud.active()||site.getLong("waveLeft")<0)y=waveBar(g,font,site,w,y,t,elapsed); // its own bar: side mission, repair, the end transport out
+        if(NukeIntercept.showing())y=Math.max(y,(int)(NukeInterceptHud.PANEL_Y+NukeInterceptHud.PANEL_H)+6); // toasts below the nuke-intercept panel
+        if(site!=null){if((!ContestHud.active()||site.getLong("waveLeft")<0)&&!NukeIntercept.showing())y=waveBar(g,font,site,w,y,t,elapsed); // its own bar: side mission, repair, the end transport out (the nuke panel has the top centre)
             slotPanel(g,font,site,w,t,elapsed);sideCard(g,font,site,w,h,mc.player.getX(),mc.player.getZ(),elapsed);
             centre(g,font,site,w,h,t,elapsed,mc.player.getX(),mc.player.getZ());}
         if(t<toastUntil&&!toast.isEmpty()){int tw=font.width(toast)+16;g.fill(w/2-tw/2,y,w/2+tw/2,y+14,0xcc0b1218);g.fill(w/2-tw/2,y+13,w/2+tw/2,y+14,toastColor);g.drawCenteredString(font,toast,w/2,y+3,toastColor);y+=18;}
@@ -166,7 +175,7 @@ public final class CampaignFrontHud {
     }
     private static void row(GuiGraphics g,Font font,CompoundTag s,boolean bomber,int cap,int extra,int x,int y,long elapsed){
         g.drawString(font,bomber?"轰炸":"空中",x,y+3,0xffb0b6bd,false);int cx=x+26;
-        java.util.List<String> flying=new java.util.ArrayList<>();for(Tag a:s.getList("slots",10)){CompoundTag r=(CompoundTag)a;if(r.getBoolean("b")==bomber)flying.add(SHORT[Math.max(0,Math.min(7,r.getInt("k")))]);}
+        java.util.List<String> flying=new java.util.ArrayList<>();for(Tag a:s.getList("slots",10)){CompoundTag r=(CompoundTag)a;if(r.getBoolean("b")==bomber)flying.add(SHORT[Math.max(0,Math.min(SHORT.length-1,r.getInt("k")))]);}
         long next=-1;for(Tag a:s.getList("cds",10)){CompoundTag r=(CompoundTag)a;if(r.getBoolean("b")!=bomber)continue;long left=Math.max(0,r.getLong("left")-elapsed);if(next<0||left<next)next=left;}
         for(int i=0;i<Math.min(cap,6);i++){int bx=cx+i*15;boolean red=i>=cap-extra;
             g.fill(bx,y,bx+13,y+12,red?0xffaa3a2a:0xff3a4650);g.fill(bx+1,y+1,bx+12,y+11,0xff141c22);

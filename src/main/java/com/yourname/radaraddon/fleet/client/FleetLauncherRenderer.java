@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.fleet.client;
 
+import com.yourname.radaraddon.aam.RackVisualShift;
 import com.yourname.radaraddon.fleet.*;
 import net.minecraft.client.renderer.blockentity.*;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -15,10 +16,17 @@ public class FleetLauncherRenderer implements BlockEntityRenderer<FleetLauncherB
  /** Beyond this many blocks launchers draw the icon mesh (10-24 hitch: launcher meshes were the main client cost of this mod). */
  static final double LOD_DIST=48;
  private void draw(FleetLauncherBlockEntity be,float pt,PoseStack p,MultiBufferSource b,int light,int overlay){
+  if(!be.intact())return; // a launcher entity left under another block (a contraption swap, KH38 crash 10-25): nothing to draw
   float[] a=new float[16];for(int i=0;i<be.kind().cells;i++)a[i]=be.kind().sam()?be.launchAge(i,pt):be.hatch(i,pt);
-  p.pushPose();p.translate(.5,0,.5);p.mulPose(Axis.YP.rotationDegrees(180-be.getBlockState().getValue(FleetLauncherBlock.FACING).toYRot()));p.translate(-.5,0,-.5);
+  p.pushPose();shift(be,p);p.translate(.5,0,.5);p.mulPose(Axis.YP.rotationDegrees(180-be.getBlockState().getValue(FleetLauncherBlock.FACING).toYRot()));p.translate(-.5,0,-.5);
   if(be.kind().sam())SamModels.launcher(be.kind(),be.mask(),a,p,b,light,overlay);
   else FleetModels.launcher(be.kind(),be.mask(),a,be.capGone(),p,b,light,overlay);p.popPose();
+ }
+ /** Wrench nudge (RackVisualShift): world-axis pixels before facing rotation, same as the baked-model racks. */
+ private static void shift(FleetLauncherBlockEntity be,PoseStack p){
+  if(!RackVisualShift.isTunable(be.getBlockState()))return;
+  int packed=RackVisualShift.readForge(be);if(packed==0)packed=RackVisualShift.cachedPacked(be.getBlockPos());if(packed==0)return;
+  p.translate(RackVisualShift.unpackX(packed)/16.0,RackVisualShift.unpackY(packed)/16.0,RackVisualShift.unpackZ(packed)/16.0);
  }
  @Override public int getViewDistance(){return 256;}
 }

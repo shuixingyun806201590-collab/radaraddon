@@ -38,8 +38,11 @@ public class HeadTrackLockPacket {
 
             long bestShip = 0;
             double bestAngle = 5.0;
+            long own = com.yourname.radaraddon.radar.ScanContext.ownShipId(sl, radarPos);
+            long[] ownIds = com.yourname.radaraddon.radar.OwnAirframe.members(sl, own);
 
             for (Object ship : VS2ReflectionHelper.getAllShips(sl)) {
+                if (com.yourname.radaraddon.sensor.AirframeGraph.contains(ownIds, VS2ReflectionHelper.getShipId(ship))) continue;
                 Vec3 shipPos = VS2ReflectionHelper.getShipPos(ship);
                 if (shipPos == null) continue;
                 Vec3 toShip = shipPos.subtract(eye);

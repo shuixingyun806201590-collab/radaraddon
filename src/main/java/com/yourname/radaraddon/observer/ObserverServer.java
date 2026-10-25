@@ -1,0 +1,287 @@
+package com.yourname.radaraddon.observer;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.compat.ControlCraftCameras;
+import com.yourname.radaraddon.compat.taov.TaovAirFlightBridge;
+import com.yourname.radaraddon.observer.net.ObserverNetwork;
+import com.yourname.radaraddon.observer.net.ObserverRequestPacket;
+import com.yourname.radaraddon.observer.net.ObserverStatePacket;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import net.minecraft.core.Direction;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.event.server.ServerStoppingEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * Real spectator follow: the server moves only the approved observer, keeping normal terrain/entity/VS subscriptions.
+ * No ship teleports, loaded-chunk scans, force tickets, or arbitrary client camera coordinates are accepted.
+ */
+@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class ObserverServer {
+    private static final Map<UUID, ObserverSession> SESSIONS = new HashMap<>();
+    private static final Map<UUID, Long> REQUEST_TICKS = new HashMap<>();
+    private static final HashSet<UUID> STOP_ACK_DUE = new HashSet<>();
+    private static final int HEARTBEAT_TIMEOUT = 100;
+    private ObserverServer() {}
+
+    /** Network handler calls this on the server main thread. STOP is always allowed and never rate-limited. */
+    public static void request(ServerPlayer player, ObserverRequestPacket request) {
+        if (player == null || !request.valid()) return;
+        UUID id = player.getUUID();
+        if (request.action() == ObserverRequestPacket.STOP) {
+            // One explicit acknowledgement per START/cancel cycle, including rejected or rate-limited STARTs.
+            // Duplicate idle STOPs neither create late acknowledgements nor amplify an idle packet flood.
+            boolean acknowledge = STOP_ACK_DUE.remove(id) || SESSIONS.containsKey(id);
+            stop(player, "", false);
+            if (acknowledge) ObserverNetwork.send(player, new ObserverStatePacket(false, "已退出观战", 0, List.of(), true));
+            return;
+        }
+        long now = player.server.getTickCount();
+        boolean newStart = request.action() == ObserverRequestPacket.START && STOP_ACK_DUE.add(id);
+        Long previous = REQUEST_TICKS.get(id);
+        if (previous != null && now - previous < 2) {
+            if (newStart) deny(player, "操作过快，请稍后重试");
+            return;
+        }
+        REQUEST_TICKS.put(id, now);
+        ObserverSession session = SESSIONS.get(id);
+        if (request.action() == ObserverRequestPacket.START) {
+            if (session != null) { send(player, session, "正在观战"); return; }
+            start(player, request.shipId(), now);
+        } else if (session != null && request.action() == ObserverRequestPacket.HEARTBEAT) {
+            session.lastHeartbeat = now;
+        } else if (session != null && request.action() == ObserverRequestPacket.SELECT) {
+            boolean listed = session.targets.stream().anyMatch(t -> t.shipId() == request.shipId());
+            if (!listed) { send(player, session, "该载具不在观战清单中"); return; }
+            Object ship = VsPhysics.loadedShipById(player.serverLevel(), request.shipId());
+            if (ship == null) { stop(player, "目标已卸载或删除，已退出观战", true); return; }
+            session.selectedId = request.shipId(); session.lastHeartbeat = now;
+            send(player, session, "已切换观战载具");
+            if (!follow(player, ship, true)) stop(player, "目标位置不可用，已退出观战", true);
+        }
+    }
+
+    private static void start(ServerPlayer player, long requested, long now) {
+        if (!player.isAlive() || player.isRemoved()) return;
+        if (!player.hasPermissions(2) && !player.isSpectator()) {
+            deny(player, "仅旁观者或管理员可启用观战"); return;
+        }
+        if (player.isPassenger()) { deny(player, "请先离开座椅或载具再进入观战"); return; }
+        // A surviving marker means a prior crash/disconnect still has a return to finish; never overwrite it.
+        if (player.getPersistentData().contains(ObserverSession.RETURN_TAG)) {
+            recover(player, false); deny(player, "已恢复上次观战返回点，请再次进入"); return;
+        }
+        ObserverSession session = new ObserverSession(player, now);
+        session.targets = roster(player.serverLevel(), player.position(), requested);
+        ObserverTarget selected = null;
+        if (requested > 0) {
+            for (ObserverTarget t : session.targets) if (t.shipId() == requested) { selected = t; break; }
+        } else {
+            double nearest = Double.POSITIVE_INFINITY;
+            for (ObserverTarget t : session.targets) {
+                double distance = player.distanceToSqr(t.x(), t.y(), t.z());
+                if (distance < nearest) { nearest = distance; selected = t; }
+            }
+        }
+        if (selected == null) { deny(player, "当前维度没有可观战的已加载载具"); return; }
+        Object ship = VsPhysics.loadedShipById(player.serverLevel(), selected.shipId());
+        if (ship == null) { deny(player, "目标已卸载，请重试"); return; }
+        session.selectedId = selected.shipId(); session.save(player);
+        SESSIONS.put(player.getUUID(), session);
+        ControlCraftCameras.resetServer(player.getUUID());
+        player.setCamera(player);
+        player.setGameMode(GameType.SPECTATOR);
+        send(player, session, "观战已开启");
+        if (!follow(player, ship, true)) stop(player, "目标位置不可用，已退出观战", true);
+    }
+
+    @SubscribeEvent
+    public static void onTick(TickEvent.ServerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || SESSIONS.isEmpty()) return;
+        MinecraftServer server = event.getServer(); long now = server.getTickCount();
+        for (UUID id : List.copyOf(SESSIONS.keySet())) {
+            ObserverSession session = SESSIONS.get(id);
+            ServerPlayer player = server.getPlayerList().getPlayer(id);
+            if (session == null) continue;
+            if (player == null) { SESSIONS.remove(id); REQUEST_TICKS.remove(id); continue; }
+            if (!player.isAlive() || player.isRemoved()) { stop(player, "观战已结束", true); continue; }
+            if (!player.level().dimension().equals(session.watchDimension)) {
+                stop(player, "维度已变化，已返回观战起点", true); continue;
+            }
+            if (!player.isSpectator()) { stop(player, "游戏模式已变化，观战结束", true); continue; }
+            if (now - session.lastHeartbeat > HEARTBEAT_TIMEOUT) {
+                stop(player, "观战连接超时，已返回", true); continue;
+            }
+            Object ship = VsPhysics.loadedShipById(player.serverLevel(), session.selectedId);
+            if (ship == null || !follow(player, ship, false)) {
+                stop(player, "目标已卸载或删除，已退出观战", true); continue;
+            }
+            if (now - session.lastRoster >= 20) {
+                session.lastRoster = now;
+                session.targets = roster(player.serverLevel(), player.position(), session.selectedId);
+                if (session.targets.stream().noneMatch(t -> t.shipId() == session.selectedId)) {
+                    stop(player, "目标位置不可用，已退出观战", true); continue;
+                }
+                send(player, session, "");
+            }
+        }
+    }
+
+    /** Actual player position is a server-selected subscription anchor; client cinema framing is independent. */
+    private static boolean follow(ServerPlayer player, Object ship, boolean selectionChanged) {
+        Vec3 at = VsPhysics.worldPos(ship);
+        if (at == null || !ObserverTarget.finite(at.x, at.y, at.z)
+                || Math.abs(at.x) >= 29_999_000 || Math.abs(at.z) >= 29_999_000) return false;
+        player.setCamera(player);
+        player.setDeltaMovement(Vec3.ZERO);
+        player.fallDistance = 0;
+        if (selectionChanged) {
+            player.teleportTo(at.x, at.y + 16, at.z);
+        } else {
+            // ServerPlayer.teleportTo increments an acknowledgement ID and sends a position packet each time.
+            // Continuous tracking must not create 20 teleport handshakes/s. The independent client camera also
+            // makes vanilla LocalPlayer.sendPosition skip body movement packets (isControlledCamera == false).
+            player.setPos(at.x, at.y + 16, at.z);
+            player.connection.resetPosition();
+        }
+        // Updates entity trackers, cache centre, existing terrain and VS subscriptions from the authoritative anchor.
+        // With spectatorsGenerateChunks=false vanilla only sends already-ticking chunks; we keep that rule intact.
+        player.serverLevel().getChunkSource().move(player);
+        return true;
+    }
+
+    /** Metadata only, once per second while watching. No enumeration of block entities or forced chunk loads. */
+    private static List<ObserverTarget> roster(ServerLevel level, Vec3 origin, long selected) {
+        List<ObserverTarget> candidates = new ArrayList<>();
+        Map<Long, Object> loaded = new HashMap<>();
+        for (Object candidate : VsPhysics.allShips(level)) {
+            long id = VsPhysics.shipId(candidate);
+            if (loaded.containsKey(id)) continue;
+            // This facade is strict about the current dimension; VS's ship world itself is shared across dimensions.
+            Object ship = VsPhysics.loadedShipById(level, id);
+            if (ship == null) continue;
+            Vec3 at = VsPhysics.worldPos(ship);
+            if (at == null) continue;
+            ObserverTarget cheap = new ObserverTarget(id, "", at.x, at.y, at.z, 1, 1, 1, 3);
+            if (!cheap.valid()) continue;
+            loaded.put(id, ship); candidates.add(cheap);
+        }
+        // Freeze positions once: comparator must never perform reflection/VS lookups O(N log N) times.
+        candidates.sort(Comparator.<ObserverTarget>comparingInt(t -> t.shipId() == selected ? 0 : 1)
+                .thenComparingDouble(t -> { double x=t.x()-origin.x,y=t.y()-origin.y,z=t.z()-origin.z; return x*x+y*y+z*z; })
+                .thenComparingLong(ObserverTarget::shipId));
+        List<ObserverTarget> out = new ArrayList<>();
+        for (ObserverTarget candidate : candidates) {
+            if (out.size() >= ObserverStatePacket.MAX_TARGETS) break;
+            long id = candidate.shipId();
+            Object ship = loaded.get(id);
+            AABB bounds = VsPhysics.localBounds(ship);
+            if (bounds == null) continue;
+            double sx = bounds.getXsize(), sy = bounds.getYsize(), sz = bounds.getZsize();
+            Vec3 localFacing = TaovAirFlightBridge.flightFacing(level, ship);
+            Direction facing = localFacing == null || localFacing.lengthSqr() < 1.0e-8
+                    ? (sx > sz ? Direction.EAST : Direction.SOUTH)
+                    : Direction.getNearest(localFacing.x, localFacing.y, localFacing.z);
+            boolean xAxis = facing.getAxis() == Direction.Axis.X;
+            String name = VsPhysics.shipName(ship);
+            if (name == null || name.isBlank()) name = "载具 #" + id;
+            name = name.replaceAll("[\\p{Cntrl}§]", "");
+            if (name.length() > ObserverTarget.MAX_NAME) name = name.substring(0, ObserverTarget.MAX_NAME);
+            ObserverTarget target = new ObserverTarget(id, name, candidate.x(), candidate.y(), candidate.z(),
+                    Math.max(.5, (xAxis ? sz : sx) * .5), Math.max(.5, sy * .5), Math.max(.5, (xAxis ? sx : sz) * .5), facing.get3DDataValue());
+            if (target.valid()) out.add(target);
+        }
+        out.sort(Comparator.comparingLong(ObserverTarget::shipId));
+        return List.copyOf(out);
+    }
+
+    private static void deny(ServerPlayer p, String message) {
+        ObserverNetwork.send(p, new ObserverStatePacket(false, message, 0, List.of()));
+    }
+    private static void send(ServerPlayer p, ObserverSession s, String message) {
+        ObserverNetwork.send(p, new ObserverStatePacket(true, message, s.selectedId, s.targets));
+    }
+
+    private static void stop(ServerPlayer p, String message, boolean notify) {
+        ObserverSession session = SESSIONS.remove(p.getUUID());
+        if (session == null) session = ObserverSession.load(p);
+        if (session != null && p.isAlive() && !p.isRemoved()) restore(p, session);
+        // If dead, leave the saved marker for Clone/Respawn. Never resurrect or switch a dead entity's mode.
+        if (notify) deny(p, message);
+    }
+
+    private static void restore(ServerPlayer p, ObserverSession session) {
+        ServerLevel destination = p.server.getLevel(session.originDimension);
+        // Remove before teleport: PlayerChangedDimensionEvent can synchronously re-enter this handler.
+        p.getPersistentData().remove(ObserverSession.RETURN_TAG);
+        p.setCamera(p); p.setDeltaMovement(Vec3.ZERO); p.fallDistance = 0;
+        if (destination != null) {
+            p.teleportTo(destination, session.origin.x, session.origin.y, session.origin.z, session.yaw, session.pitch);
+        } else {
+            // A removed custom dimension must not leave a survival player at the last airborne camera anchor.
+            ServerLevel fallback = p.server.overworld();
+            var spawn = fallback.getSharedSpawnPos();
+            p.teleportTo(fallback, spawn.getX() + .5, spawn.getY() + 1, spawn.getZ() + .5, session.yaw, session.pitch);
+            RadarAddonMod.LOGGER.warn("[Observer] return dimension unavailable for {}; restored mode at overworld spawn", p.getUUID());
+        }
+        p.setGameMode(session.mode);
+    }
+
+    private static void recover(ServerPlayer p, boolean notify) {
+        ObserverSession saved = ObserverSession.load(p);
+        if (saved == null) {
+            if (p.getPersistentData().contains(ObserverSession.RETURN_TAG)) {
+                p.getPersistentData().remove(ObserverSession.RETURN_TAG);
+                RadarAddonMod.LOGGER.warn("[Observer] invalid return marker for {}; not guessing a game mode", p.getUUID());
+            }
+            return;
+        }
+        if (p.isAlive() && !p.isRemoved()) {
+            restore(p, saved);
+            if (notify) deny(p, "已恢复观战前的位置和模式");
+        }
+    }
+
+    @SubscribeEvent public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getEntity() instanceof ServerPlayer p) {
+            stop(p, "", false); REQUEST_TICKS.remove(p.getUUID()); STOP_ACK_DUE.remove(p.getUUID());
+        }
+    }
+    @SubscribeEvent public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer p) { SESSIONS.remove(p.getUUID()); REQUEST_TICKS.remove(p.getUUID()); STOP_ACK_DUE.remove(p.getUUID()); recover(p, true); }
+    }
+    @SubscribeEvent public static void onDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
+        if (event.getEntity() instanceof ServerPlayer p && SESSIONS.containsKey(p.getUUID())) stop(p, "维度已变化，观战结束", true);
+    }
+    @SubscribeEvent public static void onClone(PlayerEvent.Clone event) {
+        if (!(event.getEntity() instanceof ServerPlayer p)) return;
+        var previous = event.getOriginal().getPersistentData();
+        if (previous.contains(ObserverSession.RETURN_TAG, 10))
+            p.getPersistentData().put(ObserverSession.RETURN_TAG, previous.getCompound(ObserverSession.RETURN_TAG).copy());
+        SESSIONS.remove(p.getUUID());
+    }
+    @SubscribeEvent public static void onRespawn(PlayerEvent.PlayerRespawnEvent event) {
+        if (event.getEntity() instanceof ServerPlayer p) recover(p, true);
+    }
+    @SubscribeEvent public static void onStopping(ServerStoppingEvent event) {
+        for (ServerPlayer p : List.copyOf(event.getServer().getPlayerList().getPlayers())) stop(p, "", false);
+        SESSIONS.clear(); REQUEST_TICKS.clear(); STOP_ACK_DUE.clear();
+    }
+    @SubscribeEvent public static void onStopped(ServerStoppedEvent event) { SESSIONS.clear(); REQUEST_TICKS.clear(); STOP_ACK_DUE.clear(); }
+}

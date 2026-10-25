@@ -84,7 +84,7 @@ public final class CampaignFront {
             +" 波即可占领：节点内要一直有人，击落敌方运输直升机，别让它放下物资托盘。");
     }
     private static void startWave(ServerLevel l,CampaignSavedData d,CampaignSite s,int wave){
-        clearSide(l,d,s);
+        clearSide(l,d,s);s.nukeState=NukeMission.NONE;s.nukeUnit=null;
         s.wave=wave;s.phase=CampaignSite.WAVE;s.waveStart=d.clock;s.waveEnd=d.clock+CampaignSiege.waveTicks(s);s.openSent=wave!=1;s.midSent=false;s.endSent=false;
         s.presence.clear();s.emptySince=-1;s.formation=0;s.formationDropped=false;s.nextFormation=d.clock;s.hover=0;s.slots.clear();Arrays.fill(s.ready,0);d.setDirty();
         if(wave>1)all(l,"§c[战役] 据点 #"+s.id+" 第 "+wave+"/"+CampaignSiege.WAVES+" 波开始（空中栏位 "+CampaignSiege.airCap(s)+"、轰炸机栏位 "+CampaignSiege.bomberCap(s)+"）。3 分钟内回到节点。");
@@ -104,13 +104,14 @@ public final class CampaignFront {
     }
     private static void fast(CampaignSavedData d,CampaignSite s){
         s.fast=true;
-        if(s.state==CampaignSite.CONTESTED){s.waveEnd=Math.min(s.waveEnd,s.waveStart+CampaignSiege.waveTicks(s));s.sideEnd=Math.min(s.sideEnd,d.clock+CampaignSiege.sideTicks(s));s.repairAt=Math.min(s.repairAt,d.clock+CampaignSiege.repairTicks(s));}
+        if(s.state==CampaignSite.CONTESTED){s.waveEnd=Math.min(s.waveEnd,s.waveStart+CampaignSiege.waveTicks(s));s.sideEnd=Math.min(s.sideEnd,d.clock+CampaignSiege.sideTicks(s));s.repairAt=Math.min(s.repairAt,d.clock+(s.nukeState==NukeMission.FAILED?NukeMission.repair(true):CampaignSiege.repairTicks(s)));}
         d.setDirty();
     }
     /** /campaign capture next：跳过当前阶段（测试）：波次 → 当作结尾运输机被击落；支线 → 立即结算。 */
     public static String next(ServerLevel l,CampaignSavedData d){
         CampaignSite s=current(d);if(s==null)return "§c当前没有争夺中的据点";
         if(s.phase==CampaignSite.WAVE){waveCleared(l,d,s);return "§a已跳过第 "+s.wave+" 波";}
+        if(s.phase==CampaignSite.SIDE&&NukeMission.active(s.nukeState)){nukeOver(l,d,s,"测试跳过");return "§a核弹机支线已跳过";}
         if(s.phase==CampaignSite.SIDE){s.sideEnd=d.clock;return "§a支线即将结算";}
         return "§e据点在修复中";
     }
@@ -260,7 +261,7 @@ public final class CampaignFront {
             if(u==null||!u.alive()){s.ready[slot.type]=d.clock+CampaignSiege.cooldown(s,slot.type);s.slots.remove(slot);continue;}
             boolean busy=u.task.equals("REINFORCE")||u.task.equals("ENGAGE")||u.task.equals("INVESTIGATE");
             if(busy&&slot.arrivedAt<0&&flat(u.pos,s.pos)<=CampaignSiege.ARRIVE){slot.arrivedAt=d.clock;slot.lastTarget=d.clock;}
-            if(busy&&u.hostile!=null&&d.clock-u.trackSeen<=200)slot.lastTarget=d.clock;
+            if(busy&&(u.hostile!=null&&d.clock-u.trackSeen<=200||CampaignAiPilots.hasTarget(u.shipId)))slot.lastTarget=d.clock; // a new-AI hull reports its own target (CZ-1)
             if(busy&&slot.arrivedAt>=0&&d.clock-slot.lastTarget>=CampaignSiege.noTargetTicks(s)){u.task="RETURN";u.hostile=null;busy=false;}
             if(!busy){s.ready[slot.type]=d.clock+CampaignSiege.cooldown(s,slot.type)/2;s.slots.remove(slot);if(!u.task.equals("RETURN"))u.task="RETURN";continue;}
             // Data link (user 10-25 log: a gunship held 350 blocks off a stale point, "track 564060 ticks old", and never saw the player it was
@@ -274,11 +275,29 @@ public final class CampaignFront {
             if(slot.arrivedAt<0&&u.task.equals("REINFORCE")){u.lastSeen=d.clock;u.lastKnown=approach(s,u);if(u.hostile==null&&!in.isEmpty())u.hostile=in.get(0).getUUID();}
         }
         if(in.isEmpty())return;
-        int air=0,bombers=0;for(SiegeSlot slot:s.slots)if(slot.bomber)bombers++;else air++;
-        while(air<CampaignSiege.airCap(s)){int t=pick(s,false,d.clock);if(t<0||!spawnSlot(l,d,s,t,in))break;air++;}
-        while(bombers<CampaignSiege.bomberCap(s)){int t=pick(s,true,d.clock);if(t<0||!spawnSlot(l,d,s,t,in))break;bombers++;}
+        int air=0,bombers=0,roles=roles(l,d,s);for(SiegeSlot slot:s.slots)if(slot.bomber)bombers++;else air++;
+        while(air<CampaignSiege.airCap(s)){int t=pick(s,false,d.clock,roles);if(t<0||!spawnSlot(l,d,s,t,in))break;air++;}
+        while(bombers<CampaignSiege.bomberCap(s)){int t=pick(s,true,d.clock,roles);if(t<0||!spawnSlot(l,d,s,t,in))break;bombers++;}
     }
-    static int pick(CampaignSite s,boolean bomber,long clock){
+    /** Within ROLE_RANGE of the site now: players flying VS aircraft (ROLE_AIR), players on foot or in ground / sea VS vehicles (ROLE_GROUND). */
+    static final double ROLE_RANGE=3000;
+    static int roles(ServerLevel l,CampaignSavedData d,CampaignSite s){
+        int r=0;
+        for(ServerPlayer p:l.players()){
+            if(CampaignIntel.exempt(d,p)||flat(p.position(),s.pos)>ROLE_RANGE)continue;
+            r|=CampaignIntel.airborne(l,p)?CampaignSiege.ROLE_AIR:CampaignSiege.ROLE_GROUND;
+        }
+        return r;
+    }
+    /**
+     * The next type for a free slot: among the types open this wave and off cooldown (one of each, unless there are more slots than open
+     * types), one that can attack what is there now first (CZ-1, user 10-25: a fighter that left for want of an airborne player is
+     * replaced by a ground-attack type; a player taking off brings fighters back), then the earliest ready. With nothing there
+     * (roles 0) it is the earliest ready, as before.
+     */
+    /** How well type t answers the targets there now: 2 made for them (fighters for a player in the air), 1 can take them on too (rseji-aa), 0 not at all. */
+    static int fit(int t,int roles){int r=CampaignSiege.ROLE[t];return (r&roles)==0?0:(r&~roles)==0?2:1;}
+    static int pick(CampaignSite s,boolean bomber,long clock,int roles){
         int best=-1,open=0,used=0;
         for(int t=0;t<CampaignSiege.TYPES;t++)if(CampaignSiege.bomber(t)==bomber&&CampaignSiege.FROM_WAVE[t]<=s.wave)open++;
         for(SiegeSlot slot:s.slots)if(slot.bomber==bomber)used++;
@@ -288,13 +307,14 @@ public final class CampaignFront {
         for(int t=0;t<CampaignSiege.TYPES;t++){
             if(CampaignSiege.bomber(t)!=bomber||CampaignSiege.FROM_WAVE[t]>s.wave||s.ready[t]>clock)continue;
             boolean flying=false;for(SiegeSlot slot:s.slots)if(slot.type==t){flying=true;break;}
-            if((!flying||doubles)&&(best<0||s.ready[t]<s.ready[best]))best=t;
+            int fit=fit(t,roles),bestFit=best<0?-1:fit(best,roles);
+            if((!flying||doubles)&&(best<0||fit>bestFit||fit==bestFit&&s.ready[t]<s.ready[best]))best=t;
         }
         return best;
     }
     private static boolean spawnSlot(ServerLevel l,CampaignSavedData d,CampaignSite s,int type,List<ServerPlayer> in){
         if(in.isEmpty())return false;CampaignNode from=owner(d,s);if(from==null)return false;CampaignKind k=CampaignSiege.KIND[type];
-        CampaignUnit u=CampaignRuntime.newUnit(d,from,k,entry(l,s).add(0,k==CampaignKind.HELI?CampaignRuntime.HELI_ALT:k==CampaignKind.BOMBER?200:220,0));u.blueprint=CampaignSiege.BLUEPRINT[type];
+        CampaignUnit u=CampaignRuntime.newUnit(d,from,k,entry(l,s).add(0,k==CampaignKind.HELI?CampaignRuntime.HELI_ALT:k==CampaignKind.BOMBER?200:220,0));u.blueprint=CampaignSiege.blueprint(type,u.contact);
         aim(d,u,s,in.get((int)Math.floorMod(u.contact,(long)in.size())).getUUID(),"REINFORCE");
         SiegeSlot slot=new SiegeSlot();slot.bomber=CampaignSiege.bomber(type);slot.type=type;slot.unit=u.id;slot.lastTarget=d.clock;s.slots.add(slot);d.setDirty();
         return true;
@@ -354,28 +374,33 @@ public final class CampaignFront {
             all(l,"§a[战役] 据点 #"+s.id+" "+CampaignSiege.WAVES+" 波全部守住，已占领！"+(s.zone+1)+" 区控制范围进一步收缩，敌方无法夺回。奖励 "+CampaignSiege.FINAL_POOL+" 券按坚守时长分配。");
             RadarAddonMod.LOGGER.info("Campaign site {} captured",s.id);return;
         }
+        if(s.wave==NukeMission.AT_WAVE){s.phase=CampaignSite.SIDE;nukeStart(l,d,s);d.setDirty();
+            all(l,"§a[战役] 第 "+s.wave+" 波守住，"+CampaignSiege.WAVE_POOL+" 券按坚守时长分配。§c§l支线：敌方核弹机来袭！§r§c在 JH-17 抛投核弹前将其击落，否则据点遭核打击、本次争夺失败。");return;}
         s.phase=CampaignSite.SIDE;spawnSide(l,d,s);s.sideEnd=d.clock+(s.side.isEmpty()?CampaignSiege.sideBreak(s):CampaignSiege.sideTicks(s));d.setDirty();
         all(l,"§a[战役] 第 "+s.wave+" 波守住，"+CampaignSiege.WAVE_POOL+" 券按坚守时长分配。"+(s.side.isEmpty()?"":"§e支线：据点周边出现 "+s.side.size()+" 个敌方轰炸战区，"
             +span(CampaignSiege.sideTicks(s))+"内全部摧毁，否则下一波敌人更多。"));
     }
-    private static void pay(CampaignSavedData d,CampaignSite s,int pool){
+    private static void pay(CampaignSavedData d,CampaignSite s,int pool){pay(d,s,pool,"siege");}
+    private static void pay(CampaignSavedData d,CampaignSite s,int pool,String tag){
         s.lastPay=new HashMap<>();s.lastPayWave=s.wave;long total=0;for(long v:s.presence.values())total+=v;if(total<=0)return;
         List<Map.Entry<UUID,Long>> rows=new ArrayList<>(s.presence.entrySet());rows.sort(Map.Entry.comparingByKey());int left=pool;
         for(int i=0;i<rows.size();i++){var e=rows.get(i);int m=i==rows.size()-1?left:(int)Math.floor(pool*(double)e.getValue()/total);left-=m;if(m<=0)continue;
-            UUID id=UUID.nameUUIDFromBytes(("siege:"+s.id+":"+s.wave+":"+e.getKey()).getBytes(StandardCharsets.UTF_8));
+            UUID id=UUID.nameUUIDFromBytes((tag+":"+s.id+":"+s.wave+":"+e.getKey()).getBytes(StandardCharsets.UTF_8));
             CompoundTag w=new CompoundTag();w.putUUID("player",e.getKey());w.putInt("money",m);w.putInt("rp",0);w.putBoolean("paid",false);d.rewards.putIfAbsent(id,w);s.lastPay.put(e.getKey(),m);}
         d.setDirty();
     }
     private static void fail(ServerLevel l,CampaignSavedData d,CampaignSite s,String why){
-        recall(l,d,s);clearSide(l,d,s);s.phase=CampaignSite.REPAIR;s.repairAt=d.clock+CampaignSiege.repairTicks(s);s.hover=0;d.setDirty();
-        all(l,"§c[战役] 据点 #"+s.id+" 失守："+why+"。敌方节点武器 "+span(CampaignSiege.repairTicks(s))+"后修复，控制区恢复。");
+        // the nuke (CZ-1): the node rebuilds later (NukeMission.repair), user 10-25 "只不过会晚一点再重新建立PAC系统"
+        long repair=s.nukeState==NukeMission.FAILED?NukeMission.repair(s.fast):CampaignSiege.repairTicks(s);
+        recall(l,d,s);clearSide(l,d,s);s.phase=CampaignSite.REPAIR;s.repairAt=d.clock+repair;s.hover=0;d.setDirty();
+        all(l,"§c[战役] 据点 #"+s.id+" 失守："+why+"。敌方节点武器 "+span(repair)+"后修复，控制区恢复。");
         RadarAddonMod.LOGGER.info("Campaign site {} lost: {}",s.id,why);
     }
     private static void repaired(ServerLevel l,CampaignSavedData d,CampaignSite s){
         CampaignNode n=d.nodes.get(s.node);
         if(n!=null&&n.disabled&&!n.blocks.isEmpty())return; // the wreck is still being cleared (CampaignBases.destroy leases its chunk): next second
         if(n!=null&&n.disabled&&!n.nuked&&!CampaignNuke.ruined(d,s.pos.x,s.pos.z)){CampaignRuntime.reset(l,d,n,s.zone,s.pos,s.nodeType);n.invulnUntil=d.clock+CampaignSiege.invulnTicks(s);}
-        clearPallet(l,s);close(d,s);
+        clearPallet(l,s);close(d,s);s.nukeState=NukeMission.NONE;s.nukeUnit=null;
         all(l,"§c[战役] 敌方"+typeName(s.nodeType)+"节点在据点 #"+s.id+" 原址修复完毕，"+(s.zone+1)+" 区控制范围恢复；节点武器 "+span(CampaignSiege.invulnTicks(s))+"内无敌。");
     }
     /** 本据点在空中的敌机全部撤回（编队里已投完的继续直飞消失）。 */
@@ -390,6 +415,7 @@ public final class CampaignFront {
 
     // ---------------- 支线 ----------------
     private static void side(ServerLevel l,CampaignSavedData d,CampaignSite s){
+        if(s.nukeState!=NukeMission.NONE){nukeSide(l,d,s);if(s.phase==CampaignSite.SIDE&&s.nukeState==NukeMission.DONE&&d.clock>=s.sideEnd)startWave(l,d,s,s.wave+1);return;}
         if(!s.side.isEmpty()){
             boolean left=false;for(int[] z:s.side)if(StrikeZoneOps.campaignZoneAlive(l,z[0])){left=true;break;}
             if(!left){s.side.clear();s.sidePos.clear();s.sideEnd=Math.min(s.sideEnd,d.clock+CampaignSiege.sideBreak(s));d.setDirty();
@@ -432,6 +458,63 @@ public final class CampaignFront {
         for(CampaignUnit u:new ArrayList<>(d.units.values()))if(sideVehicle(u)&&u.group==group(s)&&u.alive()){u.hp=0;CampaignBases.destroy(l,d,u);}
         d.setDirty();
     }
+    // ---------------- 拦截核弹机支线（CZ-1，NukeMission） ----------------
+    /** 第 4 波守住后：一架 jh17-nuke 从 6 km 外进场（新 AI 驾驶：低空突防、过肩抛投据点中心）。 */
+    private static void nukeStart(ServerLevel l,CampaignSavedData d,CampaignSite s){
+        s.nukeState=NukeMission.INBOUND;s.nukeStart=d.clock;s.nukeImpact=0;s.nukeVirtual=false;s.nukeWon=false;s.nukeUnit=null;
+        s.sideEnd=d.clock+NukeMission.timeout(s.fast)+NukeMission.TOF+NukeMission.DUD+CampaignSiege.sideBreak(s); // nukeSide ends it as it goes
+        CampaignNode from=owner(d,s);
+        if(from==null){nukeOver(l,d,s,"没有出发节点");return;}
+        double a=l.random.nextDouble()*Math.PI*2;
+        CampaignUnit u=CampaignRuntime.newUnit(d,from,CampaignKind.FIGHTER,new Vec3(s.pos.x+Math.cos(a)*NukeMission.ENTRY_R,s.pos.y+NukeMission.ENTRY_ALT,s.pos.z+Math.sin(a)*NukeMission.ENTRY_R));
+        u.blueprint=NukeMission.BLUEPRINT;u.hp*=NukeMission.HP_SCALE;aim(d,u,s,anyHolder(l,d,s),"REINFORCE");s.nukeUnit=u.id;d.setDirty();
+        RadarAddonMod.LOGGER.info("Campaign site {} nuke mission: bomber {} from {} km {}",s.id,u.contact,Math.round(NukeMission.ENTRY_R/100)/10.0,bearing(s,u.pos));
+    }
+    /** 每秒：按 NukeMission.step 推进，处理状态变化。 */
+    private static void nukeSide(ServerLevel l,CampaignSavedData d,CampaignSite s){
+        if(!NukeMission.active(s.nukeState))return;
+        CampaignUnit u=s.nukeUnit==null?null:d.units.get(s.nukeUnit);
+        boolean live=u!=null&&u.live();int ai=live?com.yourname.radaraddon.ai.tac.GaDriver.nukeStatus(u.shipId):-1;
+        int was=s.nukeState,now=NukeMission.step(was,u!=null&&u.destroyed,u==null||!u.alive(),live,ai==2,ai==1,u==null?1e9:flat(u.pos,s.pos),d.clock,s.nukeStart,s.nukeImpact,s.nukeVirtual,s.fast);
+        if(now==was)return;
+        s.nukeState=now;d.setDirty();
+        if(now==NukeMission.RUNIN&&was<NukeMission.RUNIN)all(l,"§c[战役] 核弹机转入低空突防，距据点 #"+s.id+" "+Math.round(flat(u.pos,s.pos)/100)/10.0+" km！");
+        else if(now==NukeMission.AWAY){s.nukeImpact=d.clock+NukeMission.TOF;s.nukeVirtual=!live;if(u!=null&&!live&&u.alive())egress(u);
+            all(l,"§4§l[战役] 核弹已投下！§r§c约 "+NukeMission.TOF/20+" 秒后落在据点 #"+s.id+"。");
+            RadarAddonMod.LOGGER.info("Campaign site {} nuke away ({})",s.id,live?"live toss":"virtual");}
+        else if(now==NukeMission.FAILED)nukeFail(l,d,s,"敌方核弹在据点爆炸");
+        else if(now==NukeMission.DONE){
+            if(NukeMission.won(was,u!=null&&u.destroyed)){s.nukeWon=true;pay(d,s,NukeMission.POOL,"nuke");s.sideEnd=d.clock+CampaignSiege.sideBreak(s);
+                all(l,"§a[战役] 支线完成："+(was==NukeMission.AWAY?"核弹未起爆！":"核弹机已击落！")+"奖励 "+NukeMission.POOL+" 券按坚守时长分配。第 "+(s.wave+1)+" 波 "+CampaignSiege.sideBreak(s)/20+" 秒后开始。");}
+            else nukeOver(l,d,s,u==null||u.alive()?"核弹机撤离":"核弹机已离场");
+        }
+    }
+    /** 支线结束、不给奖励（超时撤离、单位没了、测试跳过）：核弹机直飞离场。 */
+    private static void nukeOver(ServerLevel l,CampaignSavedData d,CampaignSite s,String why){
+        s.nukeState=NukeMission.DONE;s.sideEnd=d.clock+CampaignSiege.sideBreak(s);
+        CampaignUnit u=s.nukeUnit==null?null:d.units.get(s.nukeUnit);if(u!=null&&u.alive()&&!u.task.equals("EGRESS"))egress(u);d.setDirty();
+        all(l,"§e[战役] 拦截核弹机支线结束（"+why+"），无奖励。第 "+(s.wave+1)+" 波 "+CampaignSiege.sideBreak(s)/20+" 秒后开始。");
+    }
+    /** 核爆：本次争夺失败，PAC 晚一点重建（NukeMission.repair）；不走 CampaignNuke，不留核污染区。 */
+    private static void nukeFail(ServerLevel l,CampaignSavedData d,CampaignSite s,String why){
+        s.nukeState=NukeMission.FAILED;
+        CampaignUnit u=s.nukeUnit==null?null:d.units.get(s.nukeUnit);if(u!=null&&u.alive()&&!u.task.equals("EGRESS"))egress(u);
+        fail(l,d,s,why);
+    }
+    /**
+     * The ground-attack AI's nuke aimed at a campaign node went off (TaovNukeStrike, AiNukeTag.NODE): the contest whose nuke mission is
+     * running is lost. Not CampaignNuke.strike: no permanent ruin, the node rebuilds (user 10-25).
+     */
+    public static void nukeHit(ServerLevel l,Vec3 at){
+        CampaignSavedData d=CampaignSavedData.get(l);
+        for(CampaignSite s:d.sites)if(s.state==CampaignSite.CONTESTED&&NukeMission.active(s.nukeState)){
+            RadarAddonMod.LOGGER.info("Campaign site {}: AI nuke went off at ({}, {}, {}), {} m from the node",s.id,Math.round(at.x),Math.round(at.y),Math.round(at.z),Math.round(flat(at,s.pos)));
+            nukeFail(l,d,s,"敌方核弹在据点爆炸");d.setDirty();return;
+        }
+        RadarAddonMod.LOGGER.info("AI node nuke at ({}, {}, {}): no stronghold nuke mission running",Math.round(at.x),Math.round(at.y),Math.round(at.z));
+    }
+    /** The unit is a stronghold's nuke bomber (CampaignRewards: bounty x NukeMission.KILL_MULT; CampaignBodies: must become real). */
+    public static boolean nukeBomber(CampaignSavedData d,CampaignUnit u){for(CampaignSite s:d.sites)if(s.nukeUnit!=null&&s.nukeUnit.equals(u.id))return true;return false;}
     /**
      * 据点支线防空车（CampaignRuntime.repairComponents 不补建、节点无敌和节点存活都不算它们）。按 group 认，不按 task：
      * 宿主雷达一看到玩家，CampaignRuntime.engage 就把固定单位的 task 改成 ENGAGE/INVESTIGATE，原来按 "SIDE" 认之后清不掉、还会被原地重建。

@@ -24,6 +24,7 @@ public final class CampaignWreck {
     static boolean start(ServerLevel l,CampaignSavedData d,CampaignUnit u){
         if(u.shipId<=0||u.kind==CampaignKind.SHIP||!u.kind.mobile())return false;
         Object ship=VsPhysics.shipById(l,u.shipId);if(ship==null)return false;
+        CampaignAiPilots.release(l,u.shipId,ship,"战役击落"); // CZ-1: the new AI (helicopters: their static pose) lets go before the wreck flies it
         if(u.shell){VsPhysics.setStatic(ship,false);u.shell=false;} // a teleported shell gets its physics back to fall
         else if(u.ace)VsPhysics.setStatic(ship,false); // shot down mid-figure (CampaignAce holds the hull static while posing it)
         FALLING.put(u.id,d.clock);return true;

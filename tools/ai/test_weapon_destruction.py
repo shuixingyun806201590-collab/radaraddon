@@ -95,6 +95,9 @@ public class WeaponDestructionService {
  private static final DestructionCell EMPTY=new DestructionCell(new DamageCellRef("test:world",0,0),new BlockState(true),0,0,List.of(),false);
  public boolean unknown,layer,rawHardness;public int axis;public double hardness=1,toughness=0;public int depth=7;
  public final Map<DamageCellRef,Integer> damage=new HashMap<>();
+ /** Cells committed through the absolute zone (destroyed outright in production). */
+ public final Set<DamageCellRef> absolute=new HashSet<>();
+ boolean loadedNow(ServerLevel l,DestructionDomain d,BlockPos p){return !unknown;}
  /** OP-01 scenes: explicit voxels, everything else air. {toughness, hardness (<0 = unbreakable), fluid, pre-bored}. */
  public Map<Long,double[]> world;
  DestructionCell sample(ServerLevel level,DestructionJob job,DestructionDomain d,BlockPos p){
@@ -119,7 +122,7 @@ public class WeaponDestructionService {
  void secondary(ServerLevel l,DestructionJob j){}
  boolean prepareCookoff(ServerLevel l,DestructionJob j){throw new AssertionError("cookoff preparation belongs to live-level integration");}
  boolean resolveDomains(ServerLevel l,DestructionJob j){return false;}
- boolean commit(ServerLevel l,DestructionJob j,DestructionCell c){if(unknown)return false;if(!c.stale)damage.merge(c.ref,(int)c.dose,Integer::sum);return true;}
+ boolean commit(ServerLevel l,DestructionJob j,DestructionCell c){if(unknown)return false;if(!c.stale){damage.merge(c.ref,(int)c.dose,Integer::sum);if(c.absolute)absolute.add(c.ref);}return true;}
 }''',
 })
 
@@ -198,6 +201,24 @@ public class DestructionTest {
  }
  static double doseAt(DestructionJob j,int x,int y,int z){var c=j.cells.get(new DamageCellRef("test:world",0,new net.minecraft.core.BlockPos(x,y,z).asLong()));return c==null?0:c.dose;}
  static double layerDose(DestructionJob j,int x){double d=0;for(var c:j.cells.values())if(c.ref.pos().getX()==x)d+=c.dose;return d;}
+ /** ABS fixture: a sourced p blast at (-.25,.5,.5) with the absolute zone armed, 128 rays. */
+ static DestructionJob absJob(double power,DestructionDomain frame){
+  Vec3 p=new Vec3(-.25,.5,.5);
+  var j=new DestructionJob(new DestructionRequest(new UUID(21,(long)(power*100)),new UUID(5,5),null,17,p,new Vec3(1,0,0),new WarheadDestructionProfile(power,Math.min(48,power*1.6),128,0),new Vec3(1,0,0)),0);
+  j.domains.add(frame==null?DestructionDomain.terrain(level,p):frame);j.armAbsolute(DestructionMath.absoluteRadius(power));return j;
+ }
+ /** Every breakable, non-fluid voxel whose world centre is within r is absolute and committed; nothing else is. */
+ static int checkAbsolute(DestructionJob j,WeaponDestructionService s,DestructionDomain frame,long ship,String tag){
+  double r=j.absoluteRadius;int inside=0;
+  for(var e:s.world.entrySet()){
+   var pos=net.minecraft.core.BlockPos.of(e.getKey());
+   boolean in=frame.worldOffset(Vec3.atCenterOf(pos)).lengthSqr()<=r*r,breakable=e.getValue()[1]>=0&&e.getValue()[2]==0;
+   var cell=j.cells.get(new DamageCellRef("test:world",ship,e.getKey()));
+   if(in&&breakable){inside++;check(cell!=null&&cell.absolute&&s.absolute.contains(cell.ref),tag+" every breakable cell inside r is destroyed "+pos);}
+   else check(cell==null||!cell.absolute,tag+" nothing outside r, no unbreakable or fluid "+pos);
+  }
+  return inside;
+ }
  static DestructionJob finish(DestructionJob j,WeaponDestructionService s,int quantum,boolean reboot){
   int steps=0;boolean restored=false;
   while(true){for(int i=0;i<quantum;i++){
@@ -730,7 +751,43 @@ public class DestructionTest {
    check(doseRatio>=.90&&doseRatio<=1.10,"f3 "+(layer?"thin":"wall")+" he("+pw+") dose ratio "+doseRatio);
    check(brokenRatio>=.85&&brokenRatio<=1.15,"f3 "+(layer?"thin":"wall")+" he("+pw+") broken ratio "+brokenRatio);
   }
-  System.out.println("PASS "+checks+" actual-job/math/codec assertions; scenes=wall,reboot,commit-cursor,far-ship,rotation,hardness,ray-budget,overlap-queue,schema1,contact,claim,index,isolation"+" cells="+baseline.damage.size()+" crater1536="+crater+" crater128="+coarseCrater+" upper/lower="+upper/lower+" front/back="+front/back);
+  // ABS (2026-10-25): absolute destruction radius.
+  check(DestructionMath.absoluteRadius(4)==1&&Math.abs(DestructionMath.absoluteRadius(10)-2.2)<1e-9&&Math.abs(DestructionMath.absoluteRadius(18)-3.96)<1e-9
+   &&DestructionMath.absoluteRadius(40)==5.5&&DestructionMath.absoluteRadius(0)==0&&DestructionMath.absoluteRadius(Double.NaN)==0,"abs radius table");
+  for(double pw=.5;pw<=40;pw+=.5)check(DestructionMath.absoluteRadius(pw)<DestructionMath.coreRadius(pw),"abs stays absInside the core radius p="+pw);
+  {
+   // Toughness 1000, hardness 40: rays and core alone break nothing here.
+   java.util.function.Supplier<WeaponDestructionService> absArmour=()->{var w=new WeaponDestructionService();w.world=stack(6,1000,0);
+    put(w.world,0,0,1,60,-1,false);put(w.world,1,1,0,0,0,true);return w;};
+   var sAbs=absArmour.get();var jAbs=finish(absJob(18,null),sAbs,97,false);
+   int absInside=checkAbsolute(jAbs,sAbs,jAbs.domains.get(0),0,"abs terrain");
+   check(absInside>=60&&jAbs.absoluteCells==absInside,"abs p18 hole in T1000 absArmour: "+absInside);
+   // Control: without the zone only the exposed core face (x=0) reaches the T1000 break line; the zone goes deeper.
+   var absPlain=absArmour.get();var jp=absJob(18,null);jp.armAbsolute(0);finish(jp,absPlain,97,false);
+   long ctrl=absPlain.damage.entrySet().stream().filter(e->e.getValue()>=10000&&e.getKey().pos().getX()>=1).count();
+   long deep=sAbs.absolute.stream().filter(k->k.pos().getX()>=1).count();
+   check(absPlain.absolute.isEmpty()&&ctrl==0&&deep>=30,"abs control: behind the face T1000 holds without the zone ("+ctrl+"), not with it ("+deep+")");
+   check(DestructionJob.load(jAbs.save(),level).commits.stream().filter(x->x.absolute).count()==absInside,"abs flag survives the commit table");
+   // Reload in the middle of the absolute phase (full snapshot) gives the same hole.
+   var sMid=absArmour.get();var jMid=absJob(18,null);for(int i=0;i<25;i++)jMid.step(sMid,level);
+   check(jMid.absolutePending&&jMid.absoluteIndex>0,"abs fixture paused absInside the phase");
+   jMid=DestructionJob.load(jMid.save(),level);check(jMid.absolutePending&&jMid.absoluteRadius==jAbs.absoluteRadius,"abs phase cursor survives a snapshot");
+   finish(jMid,sMid,97,false);check(sMid.absolute.equals(sAbs.absolute),"abs mid-phase reload invariant");
+   // Old saves (no absR) resume without the zone; unknown chunks are skipped, never waited on.
+   var old=absJob(18,null);old.armAbsolute(0);check(!DestructionJob.load(old.save(),level).absolutePending,"abs absent in an old save");
+   var sCold=absArmour.get();sCold.unknown=true;var jCold=absJob(18,null);for(int i=0;i<5;i++)jCold.step(sCold,level);
+   check(!jCold.absolutePending&&jCold.absoluteCells==0,"abs skips unloaded chunks without waiting");
+   // Ship hull at shipyard coordinates, rotated 90 degrees about Y: the sphere is the world one around the hit point.
+   Vec3 o=new Vec3(28672000.3,64.4,12288000.6);
+   var hull=new DestructionDomain(7,"test:world",o,new Vec3(0,0,1),new Vec3(0,1,0),new Vec3(-1,0,0),new AABB(o.x-8,o.y-8,o.z-8,o.x+8,o.y+8,o.z+8));
+   var sShip=new WeaponDestructionService();sShip.world=new HashMap<>();
+   for(int x=-5;x<=5;x++)for(int y=-5;y<=5;y++)for(int z=-5;z<=5;z++)
+    sShip.world.put(net.minecraft.core.BlockPos.containing(o).offset(x,y,z).asLong(),new double[]{1000,40,0,0});
+   var jShip=finish(absJob(22,hull),sShip,97,false);
+   int hullCells=checkAbsolute(jShip,sShip,hull,7,"abs ship");
+   check(hullCells>=300&&jShip.cells.keySet().stream().allMatch(k->k.shipId()==7),"abs ship hull holed in its own frame: "+hullCells);
+  }
+  System.out.println("PASS "+checks+" actual-job/math/codec assertions; scenes=wall,reboot,commit-cursor,far-ship,rotation,hardness,ray-budget,overlap-queue,schema1,contact,claim,index,isolation,absolute"+" cells="+baseline.damage.size()+" crater1536="+crater+" crater128="+coarseCrater+" upper/lower="+upper/lower+" front/back="+front/back);
  }
 }'''
 

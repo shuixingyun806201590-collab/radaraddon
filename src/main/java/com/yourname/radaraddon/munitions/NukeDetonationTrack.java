@@ -13,6 +13,8 @@ public final class NukeDetonationTrack {
     public final java.util.UUID id;
 	public final ResourceKey<Level> dim;
 	public final boolean airbomb;
+	/** The ground-attack AI's nuke, and one aimed at a campaign node (AiNukeTag): kept here for a detonation after the entity is gone. */
+	public final boolean ai, aiNode;
 	public Vec3 pos;
 	public Vec3 vel;
 	public ChunkPos ticket;
@@ -25,6 +27,8 @@ public final class NukeDetonationTrack {
         this.id=e.getUUID();
 		this.dim = level.dimension();
 		this.airbomb = TaovNukeStrike.isNuclearAirbomb(e);
+		this.ai = AiNukeTag.ai(e);
+		this.aiNode = AiNukeTag.node(e);
 		this.pos = e.position();
 		this.vel = e.getDeltaMovement();
 		refreshFuse(level, e);

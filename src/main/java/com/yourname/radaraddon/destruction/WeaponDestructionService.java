@@ -52,7 +52,7 @@ public final class WeaponDestructionService extends SavedData {
     private final DestructionShipIndex shipIndex=new DestructionShipIndex();
     private final long[] timings=new long[512];
     private int timingCount,timingCursor;
-    long submitted,finished,duplicates,unknown,applied,stale,lastNanos,maxNanos,lastVisits,lastCommits,maxDelay;
+    long submitted,finished,duplicates,unknown,applied,absolute,stale,lastNanos,maxNanos,lastVisits,lastCommits,maxDelay;
     private final Map<String,ServerLevel> levelCache=new HashMap<>();
     private CompoundTag foreign;
 
@@ -131,6 +131,8 @@ public final class WeaponDestructionService extends SavedData {
             job.ray=request.profile().rays();jobs.add(job);submitted++;setDirty();return true;
         }
         captureShips(level,job);
+        // Every weapon blast submitted here gets the absolute zone (cook-offs and contacts build their jobs elsewhere).
+        job.armAbsolute(DestructionMath.absoluteRadius(request.profile().power()));
         jobs.add(job);submitted++;setDirty();return true;
     }
 
@@ -259,6 +261,12 @@ public final class WeaponDestructionService extends SavedData {
         INDEX.add(domain.dimension,pos.asLong(),cell,this);return cell;
     }
 
+    /** The cell's chunk is loaded right now; never asks for a lease (absolute zone: loaded chunks only). */
+    boolean loadedNow(ServerLevel root,DestructionDomain domain,BlockPos pos){
+        ServerLevel level=domain.bound!=null?domain.bound:dimension(root,domain.dimension);
+        return level!=null&&!level.isOutsideBuildHeight(pos)&&level.getChunkSource().getChunkNow(pos.getX()>>4,pos.getZ()>>4)!=null;
+    }
+
     private boolean ready(ServerLevel level,DestructionJob job,long shipId,BlockPos pos){
         if(level.getChunkSource().getChunkNow(pos.getX()>>4,pos.getZ()>>4)!=null)return true;
         unknown++;
@@ -308,27 +316,32 @@ public final class WeaponDestructionService extends SavedData {
             world=VsPhysics.pointToWorld(ship,world,false);if(world==null)return false;
         }
         if(!MiluStrikeOps.mayBreakAt(root,world)||StrikeZoneOps.protectsBlocks(root,world.x,world.z)
-            ||cell.state.getDestroySpeed(level,pos)<0||cell.fluid||cell.dose<1)return true;
+            ||cell.state.getDestroySpeed(level,pos)<0||cell.fluid||!cell.absolute&&cell.dose<1)return true;
         int added=(int)Math.min(Integer.MAX_VALUE/4,Math.floor(cell.dose));
         WeaponFxGate.enterBlockFx();DestructionParticleBudget.enter();
         try{
+            // Absolute zone: destroyed outright, no CBC health roll (and no magazine HP absorb on the CBC path).
+            // Protection, Forge filtering and the stale check above still apply.
+            if(cell.absolute){destroy(level,pos,job,cell);absolute++;}
             // CBC owns accumulated health, crack sync, restoration and recovery. Standard destroy
             // retains BE cleanup, container drops, neighbour notifications and VS collision updates.
-            CreateBigCannons.BLOCK_DAMAGE.damageBlock(pos,added,cell.state,level,(l,p)->{
-                if(cell.kinetic)com.yourname.radaraddon.magazine.MagazineBreakCause.markAp(p);
-                else com.yourname.radaraddon.magazine.MagazineBreakCause.markBlast(p);
-                // Container contents still spill (block removal); the block itself drops only like vanilla
-                // explosion decay, capped per blast. Dropping every block left tens of thousands of items.
-                if(cell.ref.shipId()==0)com.yourname.radaraddon.campaign.CampaignScars.noteBreak(level,p,cell.state); // craters at campaign nodes are put back later
-                boolean drop=DestructionDrops.roll(cell.ref.shipId(),job.request.profile().power(),job.drops,l.random.nextDouble());
-                if(drop)job.drops++;
-                job.broken++;if(cell.ref.shipId()!=0)job.shipBroken++;
-                l.destroyBlock(p,drop);
-            });
+            else CreateBigCannons.BLOCK_DAMAGE.damageBlock(pos,added,cell.state,level,(l,p)->destroy(l,p,job,cell));
             applied++;
             job.noteBlock(cell.ref.shipId());
         }finally{DestructionParticleBudget.leave();WeaponFxGate.leaveBlockFx();}
         return true;
+    }
+
+    private void destroy(net.minecraft.world.level.Level l,BlockPos p,DestructionJob job,DestructionCell cell){
+        if(cell.kinetic)com.yourname.radaraddon.magazine.MagazineBreakCause.markAp(p);
+        else com.yourname.radaraddon.magazine.MagazineBreakCause.markBlast(p);
+        // Container contents still spill (block removal); the block itself drops only like vanilla
+        // explosion decay, capped per blast. Dropping every block left tens of thousands of items.
+        if(cell.ref.shipId()==0&&l instanceof ServerLevel level)com.yourname.radaraddon.campaign.CampaignScars.noteBreak(level,p,cell.state); // craters at campaign nodes are put back later
+        boolean drop=DestructionDrops.roll(cell.ref.shipId(),job.request.profile().power(),job.drops,l.random.nextDouble());
+        if(drop)job.drops++;
+        job.broken++;if(cell.ref.shipId()!=0)job.shipBroken++;
+        l.destroyBlock(p,drop);
     }
 
     /** Shared protection check for fire/poison surface state changes. */
@@ -438,6 +451,7 @@ public final class WeaponDestructionService extends SavedData {
         Vec3 inc=r.incident();
         line=DestructionTrace.withImpact(line,inc!=null,inc==null?0:inc.x,inc==null?0:inc.y,inc==null?0:inc.z,r.snapshot());
         if(line==null)return;
+        if(job.absoluteRadius>0)line+=String.format(java.util.Locale.ROOT," absR=%.1f abs=%d",job.absoluteRadius,job.absoluteCells);
         // An all-faint ground blast (no ship, nothing committed): at most one line a minute, like refusal().
         if(ships.length()==0&&dropped.length()==0&&dosed==0){
             long now=level.getGameTime();
@@ -491,7 +505,7 @@ public final class WeaponDestructionService extends SavedData {
     public boolean completed(UUID id){return completed.contains(id);}
     @SubscribeEvent public static void stop(ServerStoppedEvent event){LIVE.clear();roundRobin=0;INDEX.clear();}
 
-    public String diagnostics(){long[] sorted=Arrays.copyOf(timings,timingCount);Arrays.sort(sorted);long p95=timingCount==0?0:sorted[(int)Math.ceil(timingCount*.95)-1];return "jobs="+jobs.size()+" submitted="+submitted+" finished="+finished+" duplicate="+duplicates+" unknown="+unknown+" applied="+applied+" stale="+stale+" visits="+lastVisits+" commits="+lastCommits+" globalUs="+lastNanos/1000+" activeP95Us="+p95/1000+" maxUs="+maxNanos/1000+" maxDelayTicks="+maxDelay;}
+    public String diagnostics(){long[] sorted=Arrays.copyOf(timings,timingCount);Arrays.sort(sorted);long p95=timingCount==0?0:sorted[(int)Math.ceil(timingCount*.95)-1];return "jobs="+jobs.size()+" submitted="+submitted+" finished="+finished+" duplicate="+duplicates+" unknown="+unknown+" applied="+applied+" absolute="+absolute+" stale="+stale+" visits="+lastVisits+" commits="+lastCommits+" globalUs="+lastNanos/1000+" activeP95Us="+p95/1000+" maxUs="+maxNanos/1000+" maxDelayTicks="+maxDelay;}
 
     @Override public CompoundTag save(CompoundTag n){
         if(foreign!=null){n.merge(foreign);return n;}

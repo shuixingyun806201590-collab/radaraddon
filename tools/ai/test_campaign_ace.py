@@ -30,7 +30,7 @@ def rd(n):
 check("if (in.isEmpty() || s.wave < CampaignSiege.WAVES || s.aceWave == s.wave) return;" in camp and "s.aceWave = s.wave;" in camp,
       "one ace per stronghold, at the final wave")
 check("u.hp = CampaignKind.FIGHTER.hp * HP_MULT;" in camp and "HP_MULT = 2, REWARD_MULT = 3" in camp
-      and "int bounty=u.ace?CampaignAce.REWARD_MULT:1;" in rd("CampaignRewards.java"), "twice the hit points, three times the bounty")
+      and "int bounty=u.ace?CampaignAce.REWARD_MULT:CampaignFront.nukeBomber(d,u)?NukeMission.KILL_MULT:1;" in rd("CampaignRewards.java"), "twice the hit points, three times the bounty")
 check('if(ace)t.putBoolean("ace",true);' in rd("CampaignUnit.java") and 'u.ace=t.getBoolean("ace");' in rd("CampaignUnit.java")
       and 't.putInt("aceWave",aceWave);' in rd("CampaignSite.java") and 's.aceWave=t.getInt("aceWave");' in rd("CampaignSite.java"),
       "ace flag and ace wave saved (additive keys; old saves read false / 0)")
@@ -273,5 +273,7 @@ check("COBRA_AIM_RANGE = 600, COBRA_AIM_MAX = Math.toRadians(150);" in ace and "
 d = (.3, .5, -.81); L = math.sqrt(sum(x * x for x in d)); d = tuple(x / L for x in d)
 qa_ = qmul(rot('y', math.atan2(d[0], d[2])), rot('x', -math.asin(d[1])))
 check(near(tr(qa_, (0, 0, 1)), d, 1e-9) and near(tr(qa_, (1, 0, 0))[1:2], (0,), 1e-9), "on-target attitude: nose on the point, wings level")
+check("broadcastSystemMessage" not in ace and "LINES" not in ace and "radio(" not in ace,
+      "FV-80 says nothing in chat (user 10-25 \"FV80 不要台词\"): no radio taunts; the campaign's own alert / shot-down notices stay in CampaignAce")
 print(f"{'PASS' if FAIL == 0 else 'FAIL'} campaign_ace {PASS} passed, {FAIL} failed")
 sys.exit(1 if FAIL else 0)

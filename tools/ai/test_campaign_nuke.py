@@ -33,7 +33,7 @@ taov = (ROOT / "src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.j
 
 # 1. hook: the TAOV nuke settlement calls the campaign, with the bomber as owner, never breaking TAOV's own handling
 check("CampaignNuke.strike(sl, event, at, owner, TaovHeBlast.aiNukeScale(bomb))" in taov, "onNuclearBomb hands the blast to the campaign")
-hook = taov.split("CampaignNuke.strike")[0][-600:]
+hook = taov.split("CampaignNuke.strike(sl, event, at, owner,")[0][-600:]  # the player path (the GA-7 AI nuke branch above it strikes with no owner)
 check("actor != null ? actor.getUUID() : com.yourname.radaraddon.campaign.CampaignCombat.owner(bomb)" in hook, "kill credit goes to the bomber")
 check("catch (Throwable t)" in taov.split("CampaignNuke.strike")[1][:200], "a campaign failure cannot break TAOV's nuke settlement")
 

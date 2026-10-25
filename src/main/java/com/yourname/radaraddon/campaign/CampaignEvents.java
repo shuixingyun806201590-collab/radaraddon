@@ -54,6 +54,7 @@ public final class CampaignEvents {
         if(ship==0)ship=com.yourname.radaraddon.BreadMissileVsSafety.launchShipId(e.getEntity());
         CampaignUnit u=CampaignRuntime.unit(l,ship);
         if(u==null||!(e.getEntity() instanceof net.minecraft.world.entity.projectile.Projectile))return;
+        if(CampaignAiPilots.flies(ship))return; // CZ-1: the new AI's virtual rounds: its own rules (GaSense / HeliSense campaign filter), no campaign ammunition
         // Missiles/rockets only (forEntity never returns null, so every cannon shell used to be gated and debited as a missile).
         if(!com.yourname.radaraddon.BreadMissileVsSafety.isMunition(e.getEntity()))return;
         long target=n.getLong("target_ship");

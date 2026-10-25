@@ -25,6 +25,17 @@ public final class GaPicture {
 	public boolean blocked;
 	public int breakSide = 1;
 	public boolean gun = true;
+	/** Pod rockets carried (jh17), and S-25O heavy rockets left this pass (jh17-s25; 0 = none carried). */
+	public boolean light = true;
+	public int heavy;
+	/** JDAM toss loadout (jh17-jdam / noxes-jdam, GA-5): no dive, no guns; loft at GaPlanner.LOFT_RANGE m and U-turn away. */
+	public boolean jdam;
+	/** Low-level high-drag bomb loadout (jh17-bomb / noxes-bomb, GA-6), and its bombs left this pass (GaPlanner.BOMB_STICK a pass). */
+	public boolean bomb;
+	public int bombs;
+	/** Nuke loadout (jh17-nuke, GA-7), and its nukes left (one; 0 = let go: fly out and never come back). */
+	public boolean nuke;
+	public int nukes;
 	/** Nearest missile coming at us, if any. */
 	public boolean hasThreat;
 	public TacV mpos = TacV.ZERO, mvel = TacV.ZERO;

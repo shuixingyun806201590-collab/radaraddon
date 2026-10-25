@@ -1,0 +1,938 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>核弹机拦截 HUD</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@500;700&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Same look as campaign-contest-hud.html: one 16:9 "game screen" stage, controls, spec sheet. Single dark look by choice (HUD on a game screen). */
+:root {
+  color-scheme: dark;
+  --bg: #0f1216;
+  --panel: #171b21;
+  --line: #2a3038;
+  --fg: #e9e4dc;
+  --muted: #98a0aa;
+  --gold: #ffc94a;
+  --red: #ff4a3d;
+  --font-body: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); }
+.wrap { max-width: 1040px; margin: 0 auto; padding-block: 20px 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 16px; }
+header { display: grid; gap: 4px; }
+h1 { font-size: 20px; margin: 0; font-weight: 700; text-wrap: balance; }
+header p { margin: 0; color: var(--muted); font-size: 13px; max-width: 72ch; line-height: 1.6; }
+.stage { position: relative; width: 100%; max-width: 100%; aspect-ratio: 16 / 9; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; background: #1b222b; }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.group > span { color: var(--muted); font-size: 12px; margin-right: 2px; }
+button { font: 500 13px/1 var(--font-body); color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 3px; padding: 8px 11px; cursor: pointer; }
+button:hover { border-color: var(--gold); }
+button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+button[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); background: #241e0f; }
+button.siren[aria-pressed="true"] { border-color: var(--red); color: var(--red); background: #2a1210; }
+.sheet { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 14px 16px; min-width: 0; }
+.card h2 { font-size: 12px; letter-spacing: .08em; color: var(--gold); margin: 0 0 10px; font-weight: 700; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+td { padding: 5px 0; border-top: 1px solid var(--line); vertical-align: top; line-height: 1.55; }
+td:first-child { font-family: var(--font-mono); color: var(--gold); white-space: nowrap; padding-right: 12px; font-variant-numeric: tabular-nums; font-size: 12px; }
+.note { color: var(--muted); font-size: 12px; margin: 0; line-height: 1.6; }
+.note a { color: var(--gold); }
+</style>
+</head><body>
+
+<div class="wrap">
+  <header>
+    <h1>核弹机拦截 HUD</h1>
+    <p>争夺战第 4 波守住后的支线任务：敌方 JH-17 携一枚战术核弹直扑据点，玩家必须在它过肩抛投前把它打下来。第二版：开场改成四镜头过场，成功 / 失败结局加重，HUD 各阶段都有动态。点「警报声」听真实民防警报（公有领域录音，开始 → 循环 → 收尾三段）。</p>
+  </header>
+
+  <div class="stage"><canvas id="stage" aria-label="核弹机拦截 HUD 动画预览"></canvas></div>
+
+  <div class="controls">
+    <div class="group"><span>任务</span>
+      <button id="start">支线开始</button>
+      <button id="runin">低空突防</button>
+      <button id="toss">拉起抛投</button>
+    </div>
+    <div class="group"><span>结局</span>
+      <button id="kill">击落（成功）</button>
+      <button id="boom">核爆（失败）</button>
+    </div>
+    <div class="group"><span>播放</span>
+      <button id="auto" aria-pressed="true">自动演示</button>
+      <button id="slow" aria-pressed="false">慢放 ×0.25</button>
+      <button id="sound" class="siren" aria-pressed="false">警报声</button>
+    </div>
+  </div>
+
+  <div class="sheet">
+    <div class="card">
+      <h2>开场过场（10.6 s，四个镜头）</h2>
+      <table>
+        <tr><td>ORDER</td><td>台灯下的核打击命令：目标、武器、机型逐行打出，红章「批准」砸下，纸面一震。</td></tr>
+        <tr><td>ARMING</td><td>钠灯机库，红色旋转警灯；挂弹车把核弹顶上机腹，卡锁合拢闪光，SAFE → ARM。</td></tr>
+        <tr><td>INGRESS</td><td>甩镜追上贴海低飞的 JH-17，浪花飞掠，机腹核弹被框住。</td></tr>
+        <tr><td>DETECT</td><td>雷达扫到单机 → 敌对 → 载荷核弹 ×1，整条画面闪红，「AIR RAID WARNING / 防空警报」砸出，警报拉响。</td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <h2>任务中 HUD</h2>
+      <table>
+        <tr><td>PANEL</td><td>顶部居中：扫描线入场、迷你雷达、阶段标签（换阶段时面板一震、锁定框收缩）、航迹条、滚动数字的距离与 ETA。</td></tr>
+        <tr><td>MARKER</td><td>屏幕边缘红色箭头（向外跑的人字纹）+ 核标志 + 距离；视野内改为呼吸的锁定框。</td></tr>
+        <tr><td>RUN-IN</td><td>横幅从屏幕中下方扫过「低空突防 · 1.5 KM」。</td></tr>
+        <tr><td>PULL-UP</td><td>上下滚动的警戒条纹 +「NUCLEAR RELEASE IMMINENT / 核弹即将投放」闪烁。</td></tr>
+        <tr><td>AWAY</td><td>屏幕中央倒计时圆盘 IMPACT T-n、红色脉冲、「远离爆心 2 KM」。</td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <h2>结局</h2>
+      <table>
+        <tr><td>成功 8 s</td><td>导弹追尾特写 → 命中定格白闪 → 机体断成两截翻滚坠海、核弹脱落落水未起爆（WEAPON SAFE）→ 琥珀色 INTERCEPTED 砸出、核标志划掉、奖励数字滚动。</td></tr>
+        <tr><td>失败 13 s</td><td>白屏 → 地平线上火球升起成蘑菇云、凝结环扩散、冲击墙扫向镜头（最重的震动）→ 红色横幅「核打击 · 争夺失败」+ PAC 重建进度条与倒计时（演示 15:00，暂定）。</td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <h2>警报音源</h2>
+      <p class="note">Wikimedia Commons：<a href="https://commons.wikimedia.org/wiki/File:Civil-defense-siren-waver.ogg" target="_blank" rel="noopener">Civil-defense-siren-waver.ogg</a>，作者 Techtonic，<b>公有领域</b>。原始 76 s 单声道民防「升降调」警报；响度归一到 −16 LUFS；在 13.85 s / 49.75 s 切成开始 / 循环 / 收尾三段，核弹机存活期间循环。</p>
+      <p class="note"><b>3D 警报塔</b>：据点周围 260–340 m 一圈 5 座（地平线上标 SIREN），每座一个定位音源，起转错开 0–1.2 s、音高略有差别，再加声音传播的延迟，此起彼伏；预览用耳机听方向感最明显，左右转动视角（自动演示里镜头会缓慢左右摆）。游戏里按节点中心在客户端布同样 5 个定位音源，传播距离约 1.5 km。</p>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+const cv = document.getElementById('stage'), ctx = cv.getContext('2d');
+const FONT = '"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
+const MONO = '"JetBrains Mono",ui-monospace,monospace';
+const GW = 640, GH = 360;
+let gs = 1, dpr = 1, sim = 0, speed = 1, yaw = 0, soundOn = false;
+
+/* ---------- ThreatCanvas port (same helpers as the contest HUD preview) ---------- */
+const K = { alpha: 1, ink: '#E9EEF0', fillA: .2 };
+const AS = [];
+const push = () => { ctx.save(); AS.push([K.alpha, K.ink, K.fillA]); };
+const pop = () => { ctx.restore(); [K.alpha, K.ink, K.fillA] = AS.pop(); };
+const PC = new Map();
+const P = d => { let p = PC.get(d); if (!p) { p = new Path2D(d); PC.set(d, p); } return p; };
+const unitScale = () => { const m = ctx.getTransform(); return Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)) / dpr; };
+function stroke(p, w, col, al) {
+  const a = al * K.alpha; if (a <= .01) return;
+  const min = 1 / unitScale(), px = Math.max(w, min);
+  ctx.strokeStyle = col; ctx.lineJoin = 'round'; ctx.lineCap = 'butt';
+  ctx.globalAlpha = Math.min(1, a * .22); ctx.lineWidth = Math.max(px * 3, min * 3); ctx.stroke(p);
+  ctx.globalAlpha = Math.min(1, a); ctx.lineWidth = px; ctx.stroke(p);
+}
+function fill(p, col, al) { const a = al * K.alpha; if (a <= .01) return; ctx.globalAlpha = Math.min(1, a); ctx.fillStyle = col; ctx.fill(p); }
+const poly = pts => { const p = new Path2D(); p.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) p.lineTo(pts[i], pts[i + 1]); p.closePath(); return p; };
+function line(x1, y1, x2, y2, w, al, col) { const p = new Path2D(); p.moveTo(x1, y1); p.lineTo(x2, y2); stroke(p, w, col || K.ink, al); }
+function circ(cx, cy, r) { const p = new Path2D(); p.arc(cx, cy, Math.max(r, .01), 0, Math.PI * 2); p.closePath(); return p; }
+function ell(cx, cy, rx, ry) { const p = new Path2D(); p.ellipse(cx, cy, Math.max(rx, .01), Math.max(ry, .01), 0, 0, Math.PI * 2); p.closePath(); return p; }
+const ring = (cx, cy, r, w, al, col) => stroke(circ(cx, cy, r), w, col || K.ink, al);
+function arc(cx, cy, r, a0, a1, w, al, col) { const p = new Path2D(); p.arc(cx, cy, r, a0, a1); stroke(p, w, col || K.ink, al); }
+function rect(x, y, w, h) { const p = new Path2D(); p.rect(x, y, w, h); return p; }
+const seg = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));
+const ease = x => x < .5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
+const outCubic = x => 1 - Math.pow(1 - x, 3);
+const outBack = x => 1 + 2.2 * Math.pow(x - 1, 3) + 1.2 * Math.pow(x - 1, 2);
+const lerp = (a, b, t) => a + (b - a) * t;
+const hash = n => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
+
+/* ---------- palette ---------- */
+const W = '#E9EEF0', W2 = '#97A3AB', SUB = '#C4CAD1', AMB = '#FFB547', HOS = '#FF4A3D', PANEL = 'rgba(11,18,24,';
+const GLYPHS = '#%&@$*0123456789ABCDEFX/<>';
+function shadowOf(hex) { const n = parseInt(hex.slice(1), 16); return `rgb(${(n >> 16 & 255) >> 2},${(n >> 8 & 255) >> 2},${(n & 255) >> 2})`; }
+const fontOf = (w, s, mono) => `${w} ${s}px ${mono ? MONO : FONT}`;
+function width(str, size, weight, mono, track = 0) { ctx.font = fontOf(weight, size, mono); return ctx.measureText(str).width + track * Math.max(0, str.length - 1); }
+function text(str, x, y, size, weight, col, al, align = 'left', mono = false, track = 0) {
+  if (al <= .02 || !str) return;
+  const w = width(str, size, weight, mono, track);
+  let cx = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
+  ctx.font = fontOf(weight, size, mono); ctx.textBaseline = 'top'; ctx.textAlign = 'left'; ctx.globalAlpha = Math.min(1, al * K.alpha);
+  for (const ch of (track ? [...str] : [str])) {
+    ctx.fillStyle = shadowOf(col); ctx.fillText(ch, cx + size / 9, y + size / 9);
+    ctx.fillStyle = col; ctx.fillText(ch, cx, y);
+    cx += ctx.measureText(ch).width + track;
+  }
+}
+function decode(str, t, dur) {
+  if (t <= 0) return '';
+  if (t >= dur) return str;
+  const chars = [...str], n = chars.length;
+  return chars.map((c, i) => c === ' ' ? ' ' : t >= dur * (i + 1) / n ? c : GLYPHS[Math.floor(Math.random() * GLYPHS.length)]).join('');
+}
+const clock = s => { s = Math.max(0, Math.ceil(s)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
+const flicker = (t, a, b) => t > a && t < b ? (Math.floor(t * 25) % 2 ? .15 : 1) : 1;
+function brackets(cx, cy, hx, al, col, hy = hx) {
+  const k = Math.max(2.5, Math.min(hx, hy) * .45);
+  for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const p = new Path2D(); p.moveTo(cx + sx * hx, cy + sy * (hy - k)); p.lineTo(cx + sx * hx, cy + sy * hy); p.lineTo(cx + sx * (hx - k), cy + sy * hy); stroke(p, .6, col, al); }
+}
+function trefoil(x, y, r, col, al, rot = 0) {
+  for (let b = 0; b < 3; b++) {
+    const a0 = (-90 + b * 120 - 30) * Math.PI / 180 + rot, pts = [];
+    for (let i = 0; i <= 6; i++) { const ang = a0 + i / 6 * Math.PI / 3; pts.push(x + Math.cos(ang) * r, y + Math.sin(ang) * r); }
+    for (let i = 6; i >= 0; i--) { const ang = a0 + i / 6 * Math.PI / 3; pts.push(x + Math.cos(ang) * r * .34, y + Math.sin(ang) * r * .34); }
+    fill(poly(pts), col, al);
+  }
+  fill(circ(x, y, r * .2), col, al);
+}
+/** Rolling digits: characters that changed since the last value slide up and out, the new ones up from below (H2 style). */
+const ROLL = new Map();
+function rollText(key, str, x, y, size, col, al, align = 'left', track = 0) {
+  let r = ROLL.get(key);
+  if (!r) { r = { cur: str, prev: str, at: -9 }; ROLL.set(key, r); }
+  if (r.cur !== str) { r.prev = r.cur; r.cur = str; r.at = sim; }
+  const p = seg(sim - r.at, 0, .18), w = width(str, size, 500, true, track);
+  let cx = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
+  ctx.font = fontOf(500, size, true);
+  push(); ctx.beginPath(); ctx.rect(cx - 2, y - 1, w + 6, size + 3); ctx.clip();
+  for (let i = 0; i < str.length; i++) {
+    const c = str[i], o = r.prev.length === str.length ? r.prev[i] : c, cw = ctx.measureText(c).width;
+    if (c !== o && p < 1) { text(o, cx, y - size * p, size, 500, col, al * (1 - p), 'left', true); text(c, cx, y + size * (1 - p), size, 500, col, al * p, 'left', true); }
+    else text(c, cx, y, size, 500, col, al, 'left', true);
+    cx += cw + track;
+  }
+  pop();
+}
+/** A hard cut: a white frame and torn slices for 0.12 s at `at`. */
+function cutFx(t, at, x, y, w, h) {
+  if (t < at - .04 || t > at + .1) return;
+  ctx.globalAlpha = .9 * K.alpha; ctx.fillStyle = '#fff'; ctx.fillRect(x, y, w, h);
+  for (let i = 0; i < 6; i++) { const yy = y + Math.random() * h, hh = 2 + Math.random() * 7; ctx.globalAlpha = .7 * K.alpha; ctx.fillStyle = i % 2 ? HOS : '#000'; ctx.fillRect(x + (Math.random() - .5) * 40, yy, w, hh); }
+}
+function scan(x, y, w, h) { ctx.globalAlpha = .09 * K.alpha; ctx.fillStyle = '#000'; for (let yy = y; yy < y + h; yy += 2) ctx.fillRect(x, yy, w, 1); }
+/** Letterbox band: rules run out from the centre, the scene clipped inside. */
+function band(t, D, y, h, col, draw) {
+  const bx = (GW - BW) / 2, open = outCubic(seg(t, 0, .3)), al = flicker(t, D - .4, D), hh = h * open, mid = y + h / 2;
+  push(); K.alpha = al; ctx.beginPath(); ctx.rect(bx, mid - hh / 2, BW, hh); ctx.clip(); draw(bx, al); scan(bx, y, BW, h); pop();
+  push(); K.alpha = al;
+  line(bx + BW / 2 * (1 - open), mid - hh / 2, bx + BW / 2 * (1 + open), mid - hh / 2, .6, .9, col);
+  line(bx + BW / 2 * (1 - open), mid + hh / 2, bx + BW / 2 * (1 + open), mid + hh / 2, .6, .9, col);
+  pop();
+  return al;
+}
+
+/* ---------- silhouettes ---------- */
+const JET = 'M24 1.2 C24.9 3.4 25.3 6 25.4 8.6 L25.7 12.2 L28.4 13.6 L39.6 19.4 L39.6 21 L26.3 19.8 L26.1 22.8 L31.4 26.4 L31.4 27.8 L25.6 26.5 L24 28.4 L22.4 26.5 L16.6 27.8 L16.6 26.4 L21.9 22.8 L21.7 19.8 L8.4 21 L8.4 19.4 L19.6 13.6 L22.3 12.2 L22.6 8.6 C22.7 6 23.1 3.4 24 1.2 Z';
+const SIDE_JET = ['M-28 0 L-24 -2.2 L-6 -3 L4 -3.2 L12 -5.6 L18 -5.8 L22 -3.6 L34 -1.2 L38 0 L34 1 L10 2.2 L-24 2.4 Z',
+  'M-22 -2.4 L-28 -12 L-23.5 -12 L-14 -2.8 Z', 'M-26 1 L-31 3 L-22 2.2 Z', 'M-14 1.4 L6 1.6 L-4 4.2 L-16 3.4 Z', 'M-28 -1.6 L-31 -1.2 L-31 1.4 L-28 1.8 Z'];
+const SIDE_CANOPY = 'M12 -5.6 C14 -8.2 19 -8.4 22 -3.6 Z';
+const NUKE_STORE = 'M-9 -2 C-4 -2.8 4 -2.8 8 -2 C10 -1.4 10.6 -.6 10.6 -.2 C10.6 .2 10 1 8 1.6 C4 2.4 -4 2.4 -9 1.6 Z';
+const STORE_FINS = 'M-9 -2 L-12.4 -3.2 L-12.4 2.8 L-9 1.6 Z';
+const STORE_Y = 5.4;   // the store's axis under the side jet
+function store(x, y, s, al, rot = 0, rim = '#d7dbe0', lit = [0, .3]) {   // lit: the rim's offset (screen, store units): light from that side
+  for (const [ox, oy, c, a] of [[lit[0], lit[1], rim, .6], [0, 0, '#151a20', 1]]) {
+    push(); ctx.translate(x + ox * s, y + oy * s); ctx.rotate(rot); ctx.scale(s, s); fill(P(NUKE_STORE), c, al * a); fill(P(STORE_FINS), c, al * a); pop();
+  }
+  push(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(s, s);
+  line(-2, -2.6, -2, 2.2, .35, al * .7, '#f2c94c'); line(-.6, -2.6, -.6, 2.2, .35, al * .7, '#f2c94c');
+  pop();
+}
+function sideJet(rim, al, withStore = true) {
+  for (const d of SIDE_JET) { fill(P(d), '#0b0d12', al); stroke(P(d), .5, rim, al * .9); }
+  fill(P(SIDE_CANOPY), '#1c2532', al); stroke(P(SIDE_CANOPY), .4, rim, al * .7);
+  if (withStore) { line(0, 2.4, 0, STORE_Y - 2.2, .5, al, '#d7dbe0'); store(0, STORE_Y, 1, al); }
+}
+
+/* ---------- state ---------- */
+const BW = 440, BH = 116, BY = 44;
+const PULL_R = 1500, ENTRY_R = 6000, CRUISE = 55, RUN = 100, TOF = 21.6, WARP = 8, REBUILD = 900;
+const S = { m: null, open: null, win: null, fail: null };
+function startMission() { S.m = { phase: 'INBOUND', at: sim, d: ENTRY_R, impact: 0, bearing: 38 * Math.PI / 180, shownAt: null }; S.open = { t0: sim }; S.win = S.fail = null; sirenStart(); beep(420); }
+function runIn() { if (!S.m) startMission(); S.open = null; S.m.d = Math.min(S.m.d, PULL_R); setPhase('RUNIN'); }
+function toss() { if (!S.m) startMission(); S.open = null; S.m.d = 0; setPhase('TOSS'); }
+function setPhase(p) { if (!S.m || S.m.phase === p) return; S.m.phase = p; S.m.at = sim; beep(p === 'AWAY' ? 880 : 620); if (p === 'AWAY') S.m.impact = TOF; }
+function kill() { if (!S.m) startMission(); if (S.m.phase === 'AWAY') return; S.win = { t0: sim }; S.m = null; S.open = null; sirenEnd(); beep(760); }
+function boom() { if (!S.m) startMission(); S.fail = { t0: sim }; S.m = null; S.open = null; sirenCut(); boomSound(); }
+function stepMission(dt) {
+  const m = S.m; if (!m || S.open) return;
+  if (m.phase === 'INBOUND') { m.d -= CRUISE * WARP * dt; if (m.d <= PULL_R) { m.d = PULL_R; setPhase('RUNIN'); } }
+  else if (m.phase === 'RUNIN') { m.d -= RUN * dt; if (m.d <= 0) { m.d = 0; setPhase('TOSS'); } }
+  else if (m.phase === 'TOSS') { if (sim - m.at > 2.2) setPhase('AWAY'); }
+  else if (m.phase === 'AWAY') {
+    m.impact -= dt;
+    // the fall clock (user 10-25 "时钟的滴答滴答或者节拍器"): tick / tock each second, every half second in the last 10 s (user 10-25 "剩下10秒就变成半秒一次")
+    const left = Math.max(0, m.impact), key = left > HALF_TICK ? Math.ceil(left) : 100 + Math.ceil(left * 2);
+    if (m.tickKey !== undefined && key !== m.tickKey) { m.ticks = (m.ticks || 0) + 1; m.tickAt = sim; clockTick(m.ticks % 2 === 1, left <= HALF_TICK); }
+    m.tickKey = key;
+    if (m.impact <= 0) boom();
+  }
+}
+const etaOf = m => m.phase === 'INBOUND' ? (m.d - PULL_R) / CRUISE + PULL_R / RUN : m.phase === 'RUNIN' ? m.d / RUN : 0;
+
+/* ---------- backdrop: the player's view from the node ---------- */
+function backdrop() {
+  const g = ctx.createLinearGradient(0, 0, 0, GH);
+  g.addColorStop(0, '#1f2a3a'); g.addColorStop(.5, '#6b7b8c'); g.addColorStop(.505, '#3a4436'); g.addColorStop(1, '#20271f');
+  ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.fillRect(-20, -20, GW + 40, GH + 40);
+  ctx.fillStyle = 'rgba(28,36,30,.85)';
+  for (let i = 0; i < 6; i++) { const x = ((i * 137 - yaw * 4) % (GW + 120) + GW + 120) % (GW + 120) - 60; ctx.beginPath(); ctx.moveTo(x - 50, GH * .505); ctx.lineTo(x, GH * .46 - (i % 3) * 6); ctx.lineTo(x + 60, GH * .505); ctx.fill(); }
+  ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(GW / 2 - 4.5, GH / 2 - .5, 9, 1); ctx.fillRect(GW / 2 - .5, GH / 2 - 4.5, 1, 9);
+  const hw = 182, hx = GW / 2 - hw / 2, hy = GH - 23;
+  ctx.fillStyle = 'rgba(20,20,20,.55)'; ctx.fillRect(hx, hy, hw, 22);
+  ctx.strokeStyle = 'rgba(150,150,150,.6)'; ctx.lineWidth = 1;
+  for (let i = 0; i < 9; i++) ctx.strokeRect(hx + 1 + i * 20 + .5, hy + 1.5, 19, 19);
+}
+
+/* ---------- red screen edges ---------- */
+function drawEdges() {
+  const m = S.m; if (!m) return;
+  const per = m.phase === 'INBOUND' ? 1.4 : m.phase === 'RUNIN' ? .8 : .42, base = m.phase === 'INBOUND' ? .07 : m.phase === 'RUNIN' ? .12 : .2;
+  let a = base * (1 + .9 * (.5 + .5 * Math.sin(sim * 2 * Math.PI / per)));
+  a = Math.max(a, .5 * Math.max(0, Math.sin(Math.PI * seg(sim - m.at, 0, .4))));
+  const d = 72, edges = [[0, 0, GW, d, 0, 0, 0, d], [0, GH - d, GW, d, 0, GH, 0, GH - d], [0, 0, d, GH, 0, 0, d, 0], [GW - d, 0, d, GH, GW, 0, GW - d, 0]];
+  for (const [x, y, w, h, x0, y0, x1, y1] of edges) {
+    const gr = ctx.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, 'rgba(255,40,30,1)'); gr.addColorStop(1, 'rgba(255,40,30,0)');
+    ctx.globalAlpha = a; ctx.fillStyle = gr; ctx.fillRect(x, y, w, h);
+  }
+  if (m.phase === 'AWAY') { ctx.globalAlpha = .06 + .06 * Math.max(0, Math.sin(sim * 2 * Math.PI / .42)); ctx.fillStyle = '#ff2a1e'; ctx.fillRect(0, 0, GW, GH); }
+  ctx.globalAlpha = 1;
+}
+
+/* =====================================================================================
+   CUT-INS, house style (campaign-contest-hud.html: the AGM-upgrade and tactical-weapons cut-ins): a 390 x 92 band, at most one hard
+   cut, the camera tight on one detail and moving (push / pull / track), a single warm or cold rim light, shake kicks on each event,
+   readouts that ride the shake with leader lines, the title inside the band, rules and red ticks outside.
+   ===================================================================================== */
+const CB = { y: 56, w: 390, h: 92 };
+function mixHex(a, b, k) {
+  const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16), ch = sh => Math.round(((pa >> sh) & 255) * (1 - k) + ((pb >> sh) & 255) * k);
+  return '#' + ((ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).padStart(6, '0');
+}
+function puffCloud(x, y, r, col, a, seed) {
+  for (let i = 0; i < 6; i++) {
+    const ox = (i - 2.5) * r * .42 + Math.sin(seed * 7 + i * 2.1) * r * .15, oy = -Math.abs(Math.sin(seed * 3 + i * 1.3)) * r * .35, rr = r * (.45 + .25 * Math.abs(Math.sin(seed + i)));
+    fill(circ(x + ox, y + oy, rr), col, a);
+  }
+}
+function bracketsAt(x, y, r, col, a, ry = r) {
+  const k = Math.min(r, ry) * .5;
+  for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { line(x + sx * r, y + sy * ry, x + sx * (r - k), y + sy * ry, .6, a, col); line(x + sx * r, y + sy * ry, x + sx * r, y + sy * (ry - k), .6, a, col); }
+}
+/** The band's backdrop: a vertical gradient faded out towards both ends (64 columns). */
+function fadeFill(cx, y, bw, bh, stops, al) {
+  const gr = ctx.createLinearGradient(0, y, 0, y + bh); for (const [k, c] of stops) gr.addColorStop(k, c);
+  ctx.fillStyle = gr;
+  for (let i = 0; i < 64; i++) { const u = (i + .5) / 64, fa = Math.min(1, (1 - Math.abs(u * 2 - 1)) * 2.2); ctx.globalAlpha = .97 * fa * al; ctx.fillRect(cx - bw / 2 + bw * i / 64 - .3, y - 10, bw / 64 + .6, bh + 20); }
+}
+const shakeXY = (t, amp) => [amp * (Math.sin(t * 53) + .6 * Math.sin(t * 71 + 1.1)), amp * (Math.sin(t * 61 + .4) + .6 * Math.sin(t * 79 + 2.6))];
+function hardCut(t, at, cx, y, bw, bh, al) {
+  if (t < at - .06 || t > at + .1) return;
+  ctx.globalAlpha = .35 * al; ctx.fillStyle = '#e9eef0'; ctx.fillRect(cx - bw / 2, y, bw, bh);
+  for (let k = 0; k < 6; k++) { ctx.globalAlpha = .5 * al; ctx.fillStyle = k % 2 ? '#0d0f12' : '#e9eef0'; ctx.fillRect(cx - bw / 2 + 40 * Math.sin(k * 7.1 + t * 90), y + bh * ((k * .37 + t * 5) % 1), bw, 2 + k % 3); }
+}
+/** The frame round a cut-in: clip, scene, scanlines, readouts riding the shake, the title; rules and ticks outside. */
+function cutIn(t, D, top1, title, accent, scene, hold = 0) {
+  const cx = GW / 2, bw = CB.w, bh = CB.h, y = CB.y, mid = y + bh / 2;
+  const open = outCubic(seg(t, 0, .3)), close = ease(seg(t, D - .4, D)), h = bh * open * (1 - close), top = y + (bh - h) / 2;
+  if (h < .5) return;
+  const al = flicker(t, D - .4, D);
+  ctx.save(); ctx.beginPath(); ctx.rect(cx - bw / 2, top, bw, h); ctx.clip();
+  K.alpha = al;
+  const r = scene(cx, y, bw, bh, mid, al) || { rows: [], sh: [0, 0] };
+  ctx.globalAlpha = .07 * al; ctx.fillStyle = '#000'; for (let ly = top; ly < top + h; ly += 2) ctx.fillRect(cx - bw / 2, ly, bw, .7);
+  K.alpha = 1;
+  for (const [lx, ly, rows] of r.rows) rows.forEach(([str, tt, col], j) => { if (str && tt > 0) text(decode(str, tt, .3), lx + r.sh[0], ly + r.sh[1] + j * 8, 6, 600, col, al, 'left', true, 1.2); });
+  if (t > hold + .25) text(decode(top1, t - hold - .25, .45), cx, y + 12, 6, 500, accent, al, 'center', true, 1.6);
+  if (t > hold + .35) text(decode(title, t - hold - .35, .5), cx, y + 21, 14, 700, W, al, 'center');
+  ctx.restore();
+  K.alpha = al * open * (1 - close);
+  line(cx - bw / 2 + 30, top, cx + bw / 2 - 30, top, .5, .5, W2); line(cx - bw / 2 + 30, top + h, cx + bw / 2 - 30, top + h, .5, .5, W2);
+  const tick = Math.max(72, 14 * [...title].length / 2 + 8);
+  const tk = open * seg(t, hold, hold + .2);
+  line(cx - tick - 20, y + 27, cx - tick, y + 27, .8, tk, accent); line(cx + tick, y + 27, cx + tick + 20, y + 27, .8, tk, accent);
+  K.alpha = 1;
+}
+
+/* =====================================================================================
+   OPENING "敌方核弹机来袭" (6.8 s). Night on the flight line, under the JH-17's belly, the nuke filling the frame: the camera tracks along
+   it; a hand yanks the REMOVE BEFORE FLIGHT pin (its streamer whips off out of frame), the fuze light goes amber → red, ARMED.
+   Hard cut. Dusk, a tight chase on the JH-17 skimming the sea, the store under its belly at the centre of frame, waves and spray
+   streaming past; the camera pulls back to the whole aircraft, then our radar locks it.
+   ===================================================================================== */
+const OPEN_D = 6.8, OPEN_CUT = 2.9, PIN_PULL = .95, ARM_AT = 1.65, LOCK_AT = 2.25;
+function drawOpen() {
+  const f = S.open; if (!f) return;
+  const t = sim - f.t0; if (t > OPEN_D) { S.open = null; S.m && (S.m.at = sim); return; }
+  cutIn(t, OPEN_D, 'NUCLEAR STRIKE AIRCRAFT INBOUND', '敌方核弹机来袭', HOS, (cx, y, bw, bh, mid, al) => {
+    const rows = [];
+    if (t < OPEN_CUT) {
+      // ---- beat 1: under the belly, the store filling the frame ----
+      const kick = (c, w, k) => k * Math.exp(-Math.pow((t - c) / w, 2));
+      const [shx, shy] = shakeXY(t, .15 + kick(PIN_PULL, .06, .9) + kick(ARM_AT, .08, 1.2));
+      fadeFill(cx, y, bw, bh, [[0, '#07080b'], [.55, '#14151a'], [.85, '#2a2419'], [1, '#4a3a24']], al);
+      const beacon = .5 + .5 * Math.cos(t * 5.5);
+      fill(rect(cx - bw / 2, y, bw, bh), HOS, .07 * beacon);   // the red beacon sweeping the flight line
+      const S5 = 5.4, zoom = 1.1 - .08 * ease(seg(t, 0, OPEN_CUT));
+      const sx0 = cx + 26 - 46 * ease(seg(t, 0, OPEN_CUT)), sy0 = y + 61;   // the camera tracks along the store, nose to fins
+      push(); ctx.translate(cx + shx, mid + shy); ctx.scale(zoom, zoom); ctx.translate(-cx, -mid);
+      // the apron far below: sodium pools on wet concrete, the store's warm reflection in them
+      fill(rect(cx - 260, y + 82, 520, 30), '#120f0c', 1);
+      for (let k = 0; k < 5; k++) fill(ell(cx - 200 + k * 100 + 14 * Math.sin(k * 2.3), y + 88, 34, 3.2), '#d98a4a', .16);
+      fill(ell(sx0 + 5, y + 86, 46, 1.6), '#ffb070', .12);
+      // the belly runs out of the top of frame, sodium light catching its lower edge
+      fill(poly([cx - 260, y - 20, cx + 260, y - 20, cx + 260, y + 18, cx + 80, y + 24, cx - 120, y + 26, cx - 260, y + 22]), '#0b0c10', 1);
+      fill(poly([cx - 260, y + 22, cx - 120, y + 26, cx + 80, y + 24, cx + 260, y + 18, cx + 260, y + 19.2, cx + 80, y + 25.2, cx - 120, y + 27.2, cx - 260, y + 23.2]), '#d98a4a', .55);
+      for (let k = 0; k < 7; k++) line(cx - 220 + k * 70, y + 23 - k * .6, cx - 220 + k * 70, y + 10, .4, .25, '#3a3530');   // panel lines
+      push(); ctx.translate(sx0, sy0); ctx.scale(S5, S5);
+      fill(poly([-4, -5.9, 4, -5.9, 3, -2.6, -3, -2.6]), '#101114', 1);   // the pylon
+      for (const [oy, c, a2] of [[-.22, '#ffb070', .55], [0, '#191d24', 1]]) { push(); ctx.translate(0, oy); fill(P(NUKE_STORE), c, a2); fill(P(STORE_FINS), c, a2); pop(); }   // sodium rim, then the casing
+      line(-2, -2.6, -2, 2.2, .3, .8, '#f2c94c'); line(-.6, -2.6, -.6, 2.2, .3, .8, '#f2c94c');
+      const armed = t > ARM_AT, flash = armed ? Math.max(0, 1 - (t - ARM_AT) / .2) : 0;
+      trefoil(3.2, -.2, 1.25, armed ? mixHex('#f2c94c', '#ff4a3d', .6) : '#c9a63a', armed ? .75 + .25 * Math.sin(t * 9) : .7, 0);   // the stencil, glowing once armed
+      const fuze = armed ? HOS : '#ffb547', fz = armed ? .7 + .3 * Math.sin(t * 14) : .8;
+      fill(circ(10.1, -.2, .45), fuze, fz); fill(circ(10.1, -.2, 1.1), fuze, .18 * fz);
+      if (flash > 0) { fill(P(NUKE_STORE), '#ffffff', .4 * flash); }
+      // the safety pin's streamer: fluttering, then yanked away down and back by its lanyard (the crewman off frame, lower left)
+      const pull = seg(t, PIN_PULL, PIN_PULL + .35), pin = [5.2, 1.6];
+      if (pull < 1) {
+        const ex = pin[0] - 18 * pull * pull, ey = pin[1] + 22 * pull * pull, sag = 3 * (1 - seg(t, PIN_PULL - .25, PIN_PULL)) + .4 * Math.sin(t * 9);
+        let lx = ex, ly = ey;
+        for (let k = 1; k <= 8; k++) { const u = k / 8, nx = ex + (-16 - ex) * u, ny = ey + (20 - ey) * u + sag * Math.sin(Math.PI * u); line(lx, ly, nx, ny, .18, .8, '#8a8f96'); lx = nx; ly = ny; }
+        push(); ctx.translate(pin[0] - 18 * pull * pull, pin[1] + 22 * pull * pull); ctx.rotate(.25 * Math.sin(t * 11) + 1.4 * pull);
+        const fl = Math.sin(t * 17) * .6;
+        fill(poly([0, 0, .9, 0, .9 + fl * .3, 6.5, fl * .3, 6.5]), '#c4231a', 1); fill(poly([-.12, 0, 0, 0, fl * .3, 6.5, fl * .3 - .12, 6.5]), '#ff7a5a', .7);
+        for (let k = 1; k < 3; k++) line(fl * .1 * k, k * 2.2, .9 + fl * .1 * k, k * 2.2, .2, .9, '#e9e4dc');
+        pop();
+      }
+      pop();
+      // a crewman crossing close to the lens, out of focus: the wipe into the cut
+      const wp = seg(t, OPEN_CUT - .6, OPEN_CUT + .05);
+      if (wp > 0) { const wx = lerp(cx + bw / 2 + 70, cx - 40, wp * wp * (3 - 2 * wp)); for (const [ox, a2] of [[-3, .35], [3, .35], [0, .95]]) { fill(circ(wx + ox, y + 30, 20), '#050506', a2); fill(poly([wx + ox - 46, y + bh + 20, wx + ox - 34, y + 50, wx + ox + 34, y + 50, wx + ox + 46, y + bh + 20]), '#050506', a2); } fill(rect(wx - 30, y + 64, 60, 3), '#c9b24a', .35); }
+      pop();
+      const scr = (lx, ly) => [cx + (sx0 + S5 * lx - cx) * zoom + shx, mid + (sy0 + S5 * ly - mid) * zoom + shy];
+      const [px, py] = scr(5.8, 4), [fx, fy] = scr(10.1, -.2);
+      if (t > .3 && t < PIN_PULL + .1) bracketsAt(px, py, 9 + 6 * (1 - outCubic(seg(t, .3, .5))), W, .8, 14);
+      if (t > ARM_AT) { const a = t - ARM_AT, r = 4 + 8 * (1 - outCubic(Math.min(1, a / .2))); bracketsAt(fx, fy, r, a < .2 ? W : HOS, .9); line(fx + 6, fy - 2, cx + 112 + shx, y + 47 + shy, .5, .6, W2); }
+      rows.push([cx + 114, y + 40, [['TAC-NUC ×1', t - .15, W], t < PIN_PULL ? ['SAFETY PIN IN', t - .3, W2] : t < ARM_AT ? ['PIN PULLED', t - PIN_PULL, AMB] : ['ARMED', t - ARM_AT, HOS]]]);
+      rows.push([cx - 186, y + 40, [['FLIGHT LINE', t - .2, W2], ['JH-17 #0471', t - .4, W]]]);
+      return { rows, sh: [shx, shy] };
+    }
+    // ---- beat 2: dusk, a tight chase on the JH-17 skimming the sea ----
+    const st = t - OPEN_CUT, lock = st > LOCK_AT;
+    const [shx, shy] = shakeXY(t, .35 + (lock ? .5 * Math.exp(-(st - LOCK_AT) / .12) : 0));
+    const hz = y + 50;
+    fadeFill(cx, y, bw, bh, [[0, '#120e1a'], [.45, '#3e1e26'], [.56, '#b0582e'], [.57, '#1a1416'], [1, '#07090c']], al);
+    for (let i = 0; i < 70; i++) {   // the sea streaming past, faster nearer the lens
+      const dep = (i % 9 + 1) / 9, wy = hz + 2 + dep * dep * (bh - 50 + 6), v = 120 + 900 * dep * dep, ln = 3 + 30 * dep;
+      const wx = cx + bw / 2 + 40 - ((i * 83.7 + st * v) % (bw + 120));
+      line(wx, wy, wx + ln, wy, .3 + .5 * dep, .12 + .3 * dep, '#c9805a');
+    }
+    const JS = lerp(4.4, 2.3, ease(seg(st, .1, 3.0))), roll = (1.5 * Math.sin(st * 1.1)) * Math.PI / 180;
+    const focus = lerp(0, 1, ease(seg(st, .1, 3.0)));   // from the store to the whole aircraft
+    const ax = cx - 20 + shx, ay = y + 44 + 1.4 * Math.sin(st * 2.3) + shy;   // where the focus point sits on screen
+    const fpx = lerp(0, 4, focus), fpy = lerp(STORE_Y, 0, focus);   // the focus point in jet units
+    push(); ctx.translate(ax, ay); ctx.rotate(roll); ctx.scale(JS, JS); ctx.translate(-fpx, -fpy);
+    for (let k = 0; k < 8; k++) line(-31 - k * 3, -.2 + .25 * Math.sin(st * 30 + k), -33 - k * 3, -.2 + .25 * Math.sin(st * 30 + k + 1), .4, .3 * (1 - k / 8), '#ffd2a0');   // heat haze
+    const fl = 6 + 3 * Math.abs(Math.sin(t * 41)); fill(poly([-31, -1, -31 - fl, -.1, -31, 1]), '#ffb15c', .85); fill(poly([-31, -.5, -31 - fl * .5, -.1, -31, .5]), '#fff1c4', .9);
+    for (const [oy, c, a2] of [[.3, '#ff8a4a', .6], [0, '#0b0d12', 1]]) { push(); ctx.translate(0, oy); for (const d of SIDE_JET) fill(P(d), c, a2); pop(); }   // the low sun's rim from below, then the airframe
+    fill(P(SIDE_CANOPY), '#2a2030', 1);
+    line(0, 2.4, 0, STORE_Y - 2.2, .5, 1, '#3a3d44');
+    for (const [oy, c, a2] of [[.25, '#ff8a4a', .5], [0, '#1a1f26', 1]]) { push(); ctx.translate(0, STORE_Y + oy); fill(P(NUKE_STORE), c, a2); fill(P(STORE_FINS), c, a2); pop(); }
+    trefoil(3.2, STORE_Y - .2, 1.25, HOS, .7 + .3 * Math.sin(t * 6), 0);
+    pop();
+    for (let i = 0; i < 18; i++) {   // the rooster tail of spray thrown up behind it
+      const k = ((st * 2.2 + i / 18) % 1), px = ax - 20 - k * 150, py = hz + 3 - 14 * Math.sin(k * Math.PI) * (1 - focus * .5);
+      fill(circ(px, py, 1 + 4 * k), '#e8d6c8', .28 * (1 - k));
+    }
+    const sx2 = (lx, ly) => [ax + (lx - fpx) * JS, ay + (ly - fpy) * JS];
+    const [kx, ky] = sx2(3, -1), [nx, ny] = sx2(0, STORE_Y);
+    if (st < LOCK_AT) { bracketsAt(nx, ny, 12 * JS / 4, W, .7, 4 * JS / 4); line(nx + 14 * JS / 4, ny, cx + 110 + shx, y + 44 + shy, .5, .55, W2); }
+    else { const a = st - LOCK_AT, r = 46 + 60 * (1 - outCubic(Math.min(1, a / .25))); bracketsAt(kx, ky, r, a < .2 ? W : HOS, .95, r * .32); if (a < .25) fill(rect(cx - bw / 2, y, bw, bh), HOS, .25 * (1 - a / .25)); }
+    rows.push([cx + 112, y + 40, lock ? [['TRK 0471', st - LOCK_AT, HOS], ['IFF HOSTILE', st - LOCK_AT - .15, HOS], ['NUC ×1 · ALT 100 M', st - LOCK_AT - .3, AMB]] : [['LOW LEVEL', st - .3, W], ['STORE  TAC-NUC', st - .5, W2]]]);
+    rows.push([cx - 186, y + 40, [['TARGET', st - .8, W2], ['据点 #3', st - 1, AMB]]]);
+    return { rows, sh: [shx, shy] };
+  });
+  // the mission line under the band
+  const tt = t - OPEN_CUT - 1.2;
+  if (tt > 0) {
+    const al = flicker(t, OPEN_D - .4, OPEN_D), ty = CB.y + CB.h + 8, chip = '支线任务', cw = width(chip, 6.5, 700) + 8, msg = '在 JH-17 抛投前将其击落', tw = width(msg, 8, 700), x0 = GW / 2 - (cw + 6 + tw) / 2;
+    push(); K.alpha = al;
+    fill(rect(x0, ty + 1, cw * outCubic(seg(tt, 0, .2)), 11), AMB, .9); text(chip, x0 + 4, ty + 2.5, 6.5, 700, '#1a1206', seg(tt, .15, .25));
+    text(decode(msg, tt - .1, .6), x0 + cw + 6, ty + 1.5, 8, 700, W, 1);
+    pop();
+  }
+}
+
+/* =====================================================================================
+   IN-MISSION HUD
+   ===================================================================================== */
+const PH = { INBOUND: ['INBOUND', '接近中', W], RUNIN: ['RUN-IN', '低空突防', AMB], TOSS: ['PULL-UP', '拉起抛投', HOS], AWAY: ['WEAPON AWAY', '核弹已投下', HOS] };
+function drawPanel() {
+  const m = S.m; if (!m || S.open) return;
+  m.shownAt ??= sim;
+  const t = sim - m.shownAt, pt = sim - m.at, cx = GW / 2, w = 262, x0 = cx - w / 2;
+  const kick = Math.exp(-pt / .12) * (pt < .5 ? 1 : 0), y = 8 + (Math.random() - .5) * 3 * kick;
+  const open = outCubic(seg(t, 0, .3));
+  push(); ctx.translate((Math.random() - .5) * 3 * kick, 0);
+  fill(rect(cx - w / 2 * open, y, w * open, 50), PANEL + '.66)', 1);
+  fill(rect(cx - w / 2 * open, y, w * open, 50), '#ffffff', .25 * kick);
+  line(cx - w / 2 * open, y, cx + w / 2 * open, y, .7, 1, HOS);
+  line(cx - w / 2 * open, y + 50, cx + w / 2 * open, y + 50, .4, .5, W2);
+  if (open < 1) { pop(); return; }
+  // a scan sweep across the panel every 3 s
+  const sp = ((sim - m.shownAt) % 3) / .6;
+  if (sp < 1) { const sxp = x0 + w * sp, gr = ctx.createLinearGradient(sxp - 30, 0, sxp, 0); gr.addColorStop(0, 'rgba(255,74,61,0)'); gr.addColorStop(1, 'rgba(255,74,61,.22)'); ctx.globalAlpha = K.alpha; ctx.fillStyle = gr; ctx.fillRect(Math.max(x0, sxp - 30), y + 1, Math.min(30, sxp - x0), 48); }
+  const tt = t - .3;
+  // mini radar, left
+  const rcx = x0 + 22, rcy = y + 27, rr = 15, sw = sim * 2 * Math.PI / 1.6;
+  ring(rcx, rcy, rr, .4, .5, W2); ring(rcx, rcy, rr / 2, .3, .35, W2);
+  for (let i = 0; i < 12; i++) { const a = sw - i * .06; line(rcx, rcy, rcx + Math.cos(a) * rr, rcy + Math.sin(a) * rr, .5, .4 * (1 - i / 12), W); }
+  const br = m.bearing - Math.PI / 2, rd = m.phase === 'AWAY' ? 0 : rr * Math.min(1, m.d / ENTRY_R);
+  fill(circ(rcx + Math.cos(br) * rd, rcy + Math.sin(br) * rd, 1.6), HOS, .6 + .4 * Math.sin(sim * 8)); fill(poly([rcx, rcy - 1.5, rcx + 1.5, rcy, rcx, rcy + 1.5, rcx - 1.5, rcy]), AMB, 1);
+  // header
+  const hx = x0 + 44;
+  trefoil(hx + 4, y + 9.5, 4.5, HOS, .8 + .2 * Math.sin(sim * 5), sim * .6);
+  text(decode('INTERCEPT', tt, .35), hx + 12, y + 5, 8.5, 500, HOS, 1, 'left', true, 1);
+  text(decode('拦截核弹机', tt - .15, .35), hx + 12 + width('INTERCEPT', 8.5, 500, true, 1) + 6, y + 6, 7, 700, SUB, 1);
+  // phase tag: brackets contract onto it on change, the tag decodes
+  const [code, zh, col] = PH[m.phase], blink = m.phase === 'TOSS' || m.phase === 'AWAY' ? (Math.floor(sim * 4) % 2 ? 1 : .55) : 1;
+  const tw = Math.max(width(code, 6.5, 500, true, .6), width(zh, 5.5, 700)), tx = x0 + w - 10 - tw, s = 1 + 1.6 * Math.max(0, 1 - pt / .18);
+  brackets(tx + tw / 2, y + 10, (tw / 2 + 5) * s, blink, col, 7 * s);
+  text(decode(code, pt, .3), tx, y + 4, 6.5, 500, col, blink, 'left', true, .6);
+  text(zh, tx, y + 11.5, 5.5, 700, col, .85 * blink);
+  if (m.phase === 'AWAY') {
+    const left = Math.max(0, m.impact), fl = left < 6 ? (Math.floor(sim * 6) % 2 ? 1 : .35) : 1;
+    rollText('impact', 'IMPACT T-' + String(Math.ceil(left)).padStart(2, '0'), cx + 10, y + 22, 12, HOS, fl, 'center', 1.2);
+    text('核弹下落中 · 立即远离据点 2 km 以上', cx + 10, y + 38, 6, 700, SUB, 1, 'center');
+  } else {
+    const lx0 = hx, lx1 = x0 + w - 26, ly = y + 28, p = 1 - Math.min(1, m.d / ENTRY_R), bxp = lerp(lx0, lx1, p);
+    line(lx0, ly, bxp, ly, .6, .9, HOS);
+    const dash = (sim * 12) % 5;
+    for (let x = bxp + 3 + dash; x < lx1 - 3; x += 5) line(x, ly, Math.min(x + 2.5, lx1 - 3), ly, .4, .55, W2);
+    line(lx0, ly - 2.5, lx0, ly + 2.5, .5, .7, W2);
+    const pr = poly([lx1, ly - 4, lx1 + 4, ly, lx1, ly + 4, lx1 - 4, ly]), np = .5 + .5 * Math.sin(sim * 6);
+    fill(pr, AMB, .2 + .2 * np); stroke(pr, .6, AMB, 1); ring(lx1, ly, 5 + 4 * ((sim * 1.2) % 1), .4, 1 - (sim * 1.2) % 1, AMB);
+    text('#3', lx1 + 7, ly - 3.5, 6, 500, AMB, 1, 'left', true);
+    const tick = PULL_R / ENTRY_R; line(lerp(lx0, lx1, 1 - tick), ly - 2, lerp(lx0, lx1, 1 - tick), ly + 2, .4, .6, AMB);
+    push(); ctx.translate(bxp, ly); ctx.rotate(Math.PI / 2); ctx.scale(.3, .3); ctx.translate(-24, -15); fill(P(JET), HOS, .25); stroke(P(JET), 1.6, HOS, 1); pop();
+    rollText('dist', 'DIST ' + (m.d / 1000).toFixed(1) + ' km', lx0, y + 36, 6.5, W2, 1, 'left', .4);
+    rollText('eta', 'ETA ' + clock(etaOf(m)), lx1 + 14, y + 35, 8.5, m.phase === 'RUNIN' ? HOS : AMB, 1, 'right', .6);
+    if (m.phase === 'INBOUND') text('演示 ×' + WARP, cx + 18, y + 37, 5, 500, W2, .6, 'center');
+  }
+  pop();
+}
+function drawMarker() {
+  const m = S.m; if (!m || S.open || m.phase === 'AWAY') return;
+  let rel = m.bearing - yaw * Math.PI / 180; rel = Math.atan2(Math.sin(rel), Math.cos(rel));
+  const fov = 35 * Math.PI / 180, dist = m.phase === 'TOSS' ? '拉起中' : (m.d / 1000).toFixed(1) + ' km', blink = m.phase !== 'INBOUND' ? (Math.floor(sim * 5) % 2 ? 1 : .4) : 1;
+  const elev = m.phase === 'TOSS' ? 40 : 6 + 10 * Math.min(1, m.d / ENTRY_R);
+  if (Math.abs(rel) < fov) {
+    const x = GW / 2 + rel / fov * GW / 2 * .92, y = GH * .5 - elev - 4, br = 7 + 1.5 * Math.sin(sim * 6);
+    brackets(x, y, br, 1, HOS); trefoil(x + 13, y - 8, 3.5, HOS, blink, sim * .6);
+    text('JH-17 ×1', x + 19, y - 11, 6, 500, HOS, 1, 'left', true, .5); text(dist, x + 19, y - 3.5, 6, 500, W, 1, 'left', true, .3);
+    return;
+  }
+  const side = rel > 0 ? 1 : -1, x = side > 0 ? GW - 16 : 16, y = GH * .42;
+  for (let k = 0; k < 3; k++) {   // chevrons running outward
+    const ph = ((sim * 1.8) + k / 3) % 1, kx = x - side * (16 - ph * 14), a = Math.sin(Math.PI * ph) * blink;
+    const p = poly([kx + side * 5, y, kx - side * 2, y - 6, kx - side * 2, y + 6]); fill(p, HOS, .35 * a); stroke(p, .7, HOS, a);
+  }
+  const lx = side > 0 ? x - 26 : x + 26;
+  trefoil(lx, y - 11, 4, HOS, blink, sim * .6);
+  text('JH-17 ×1', lx, y + 9, 6, 500, HOS, 1, side > 0 ? 'right' : 'left', true, .5);
+  rollText('mdist', dist, lx, y + 17, 6.5, W, 1, side > 0 ? 'right' : 'left', .3);
+  text('核弹机', lx, y + 25.5, 5.5, 700, SUB, .9, side > 0 ? 'right' : 'left');
+}
+// RUN-IN: a warning strip sweeps across the lower middle
+function drawRunInStrip() {
+  const m = S.m; if (!m || S.open || m.phase !== 'RUNIN') return;
+  const t = sim - m.at; if (t > 2.6) return;
+  const y = 232, x = lerp(GW + 20, -GW * .9, ease(seg(t, 0, 2.6))), w = GW * .9;
+  push();
+  fill(rect(x, y, w, 20), 'rgba(40,24,6,1)', .8);
+  for (let i = 0; i < w / 12; i++) fill(poly([x + i * 12, y, x + i * 12 + 6, y, x + i * 12 + 2, y + 3, x + i * 12 - 4, y + 3]), AMB, .8);
+  text('LOW-LEVEL RUN-IN  ·  低空突防  ·  1.5 KM  ·  ETA 00:15', x + w / 2, y + 7, 8, 500, AMB, 1, 'center', true, .8);
+  pop();
+}
+// PULL-UP: hazard stripes top and bottom, the release warning in the middle
+function drawTossAlarm() {
+  const m = S.m; if (!m || S.open || m.phase !== 'TOSS') return;
+  const t = sim - m.at, h = 9;
+  push();
+  for (const y of [0, GH - h]) {
+    fill(rect(0, y, GW, h), '#160303', .8);
+    for (let i = -2; i < GW / 14 + 2; i++) { const x = i * 14 + (sim * 50) % 14 * (y ? -1 : 1); fill(poly([x, y, x + 7, y, x + 7 - h, y + h, x - h, y + h]), HOS, .85); }
+  }
+  const s = lerp(1.6, 1, outCubic(seg(t, 0, .15))), fl = Math.floor(sim * 5) % 2 ? 1 : .45;
+  push(); ctx.translate(GW / 2, GH * .66); ctx.scale(s, s);
+  fill(rect(-150, -14, 300, 30), '#200403', .6);
+  text('NUCLEAR RELEASE IMMINENT', 0, -11, 11, 500, HOS, fl, 'center', true, 1.6);
+  text('核弹即将投放 · 隐蔽', 0, 4, 8, 700, '#ffffff', fl, 'center');
+  pop();
+  pop();
+}
+// WEAPON AWAY: the impact dial in the middle of the screen
+function drawImpactDial() {
+  const m = S.m; if (!m || S.open || m.phase !== 'AWAY') return;
+  const t = sim - m.at, left = Math.max(0, m.impact), f = left / TOF, cx = GW / 2, cy = GH * .64, R = 26, pop0 = outBack(seg(t, 0, .3));
+  push(); ctx.translate(cx, cy); ctx.scale(pop0, pop0); ctx.translate(-cx, -cy);
+  fill(circ(cx, cy, R + 6), '#1a0302', .55);
+  const tk = m.tickAt === undefined ? 0 : Math.max(0, 1 - (sim - m.tickAt) / .18);   // each tick of the clock
+  if (tk > 0) ring(cx, cy, R + 6 + 5 * (1 - tk), .8, .7 * tk, left <= HALF_TICK ? HOS : W);
+  ring(cx, cy, R, .5, .4, W2);
+  arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * f, 2, 1, HOS);
+  for (let i = 0; i < 22; i++) { const a = -Math.PI / 2 + i / 22 * 2 * Math.PI; line(cx + Math.cos(a) * (R + 3), cy + Math.sin(a) * (R + 3), cx + Math.cos(a) * (R + 5.5), cy + Math.sin(a) * (R + 5.5), .5, i / 22 < f ? .9 : .25, HOS); }
+  const fl = left < 6 ? (Math.floor(sim * 6) % 2 ? 1 : .4) : 1;
+  rollText('dial', String(Math.ceil(left)).padStart(2, '0'), cx, cy - 9, 16, HOS, fl, 'center', 1);
+  text('IMPACT', cx, cy + 9, 5.5, 500, W2, 1, 'center', true, .8);
+  trefoil(cx, cy - R - 12, 5, HOS, fl, sim);
+  text('TAKE COVER · 远离爆心 2 KM', cx, cy + R + 9, 7, 700, '#ffffff', fl, 'center');
+  pop();
+}
+
+/* =====================================================================================
+   SUCCESS "核弹机已击落" (5.8 s), one continuous shot. Dusk, high: tight on the JH-17's tail as a missile closes from behind through its
+   flares; the hit (white flash, the heaviest kick), the tail section tears away tumbling, fire streaming; the store rips off its
+   pylon and the camera follows it down, tumbling, into the sea - a splash, no flash: WEAPON SAFE.
+   ===================================================================================== */
+const WIN_D = 5.8, HIT = 1.5, RIP = 1.9, SPLASH = 4.1;
+function drawWin() {
+  const f = S.win; if (!f) return;
+  const t = sim - f.t0; if (t > WIN_D) { S.win = null; return; }
+  cutIn(t, WIN_D, 'TARGET DESTROYED', '核弹机已击落', AMB, (cx, y, bw, bh, mid, al) => {
+    const rows = [], a = t - HIT;
+    const [shx, shy] = shakeXY(t, .3 + (a > 0 ? 2.2 * Math.exp(-a / .15) : 0) + (t > SPLASH ? .8 * Math.exp(-(t - SPLASH) / .2) : 0));
+    // world: the jet flies right at the origin (scene units = jet units), the sea 70 units below; the camera follows the tail, then the store
+    const SEA = 70, sp = .26 + .18 * (1 - seg(t, HIT, HIT + .3));   // the store's fall (jet units): ripped off at RIP, tumbling into the sea
+    const fallT = Math.max(0, t - RIP), fall = [Math.min(30, 9 * fallT) , STORE_Y + 3 * fallT + 12 * fallT * fallT, fallT * 2.6];
+    const follow = ease(seg(t, RIP, RIP + 1.1)), Z = lerp(3.6, 2.6, ease(seg(t, 0, RIP))) * lerp(1, .85, follow);
+    const fx = lerp(-16, fall[0], follow), fy = lerp(0, Math.min(SEA - 6, fall[1]), follow);
+    const ax = cx - 8 + shx, ay = mid + 2 + shy;
+    const W2S = (lx, ly) => [ax + (lx - fx) * Z, ay + (ly - fy) * Z];
+    const hzY = W2S(0, SEA)[1];
+    fadeFill(cx, y, bw, bh, [[0, '#141826'], [1, '#6d3a26']], al);
+    if (hzY < y + bh + 10) {
+      fill(ell(cx + 40, hzY, 260, 14), '#ff9a5a', .22);   // the sun just down, glowing along the horizon
+      ctx.globalAlpha = al; ctx.fillStyle = '#0a0d12'; ctx.fillRect(cx - bw / 2, hzY, bw, y + bh + 20 - hzY); fill(rect(cx - bw / 2, hzY - .5, bw, 1), '#ffb07a', .5);
+      for (let i = 0; i < 60; i++) {   // the swell streaming past, faster nearer the lens
+        const dep = (i % 8 + 1) / 8, wy = hzY + 1.5 + dep * dep * (y + bh + 10 - hzY), v = 60 + 500 * dep * dep, ln = 3 + 24 * dep;
+        const wx = cx + bw / 2 + 40 - ((i * 83.7 + t * v) % (bw + 120));
+        line(wx, wy, wx + ln, wy, .3 + .5 * dep, .1 + .28 * dep, '#c9805a');
+      }
+    }
+    for (let k = 0; k < 7; k++) puffCloud(((cx + 260 + k * 75 - 120 * t) % 540 + 540) % 540 + cx - 270, W2S(0, 40 + (k % 3) * 9)[1], 12 + 4 * (k % 2), '#7a5a5a', .35, k + 50);
+    push(); ctx.translate(ax, ay); ctx.scale(Z, Z); ctx.translate(-fx, -fy);
+    // flares popping (the decoy that fails)
+    for (let i = 0; i < 5; i++) { const ft = t - .25 - i * .18; if (ft > 0 && ft < 1.6) fill(circ(-20 - ft * 22, 3 + ft * 9 + ft * ft * 4, .8 + ft * .6), '#fff6c8', 1 - ft / 1.6); }
+    // the missile from behind, its smoke trail
+    if (t < HIT) {
+      const p = Math.pow(seg(t, 0, HIT), 1.6), mx = lerp(-150, -30, p), my = lerp(26, .5, p);
+      for (let i = 0; i < 26; i++) { const k = i / 26, px = lerp(-200, mx, k), py = lerp(36, my, k) + Math.sin(i * 1.3 + t * 4) * .6; fill(circ(px, py, .6 + 2.2 * (1 - k)), '#c9c3bb', .32 * k); }
+      push(); ctx.translate(mx, my); ctx.rotate(Math.atan2(-25.5, 120)); fill(rect(-5, -.5, 8, 1), '#e8e8e8', 1); fill(poly([3, -.5, 4.6, 0, 3, .5]), '#fff', 1); fill(circ(-5.6, 0, .9 + .4 * Math.random()), '#ffd27a', 1); pop();
+      for (const [oy, c, a2] of [[.3, '#ff8a4a', .55], [0, '#0b0d12', 1]]) { push(); ctx.translate(0, oy); for (const d of SIDE_JET) fill(P(d), c, a2); pop(); }
+      fill(P(SIDE_CANOPY), '#2a2030', 1); line(0, 2.4, 0, STORE_Y - 2.2, .5, 1, '#3a3d44'); store(0, STORE_Y, 1, 1, 0, '#ff9a6a');
+      const flm = 6 + 3 * Math.abs(Math.sin(t * 41)); fill(poly([-31, -1, -31 - flm, -.1, -31, 1]), '#ffb15c', .85);
+    } else {
+      // the break: the front pitching down and away, the tail tumbling back, fire and smoke from the break
+      const pitch = .25 * a + .08 * a * a;
+      for (const [part, dx, dy, rot, clip] of [['front', 6 * a, 4 * a + 5 * a * a, pitch, 1], ['tail', -10 * a, 2 * a + 7 * a * a, -1.6 * a, -1]]) {
+        push(); ctx.translate(-12 + dx, dy); ctx.rotate(rot); ctx.translate(12, 0);
+        ctx.beginPath(); clip > 0 ? ctx.rect(-12, -20, 60, 40) : ctx.rect(-60, -20, 48, 40); ctx.clip();
+        for (const [oy, c, a2] of [[.3, '#ff7a3a', .6], [0, '#0b0d12', 1]]) { push(); ctx.translate(0, oy); for (const d of SIDE_JET) fill(P(d), c, a2); pop(); }
+        pop();
+        for (let i = 0; i < 22; i++) { const k = i / 22, ta = a - k * .9; if (ta < 0) continue; const px = -12 + (part === 'front' ? 6 : -10) * ta - k * 26 * clip, py = (part === 'front' ? 4 * ta + 5 * ta * ta : 2 * ta + 7 * ta * ta) - k * 3; fill(circ(px + .8 * Math.sin(i * 2.7), py + .6 * Math.cos(i * 1.9), (i < 3 ? 2 : 1.4) + 4.6 * k), i < 3 ? mixHex('#fff1b8', '#ff8a3a', i / 3) : mixHex('#5a4a42', '#2a2626', k), (1 - k) * (i < 3 ? .8 : .55)); }
+      }
+      // the store: on its pylon until RIP, then ripped away and tumbling down to the sea
+      const [ssx, ssy, srot] = fall;
+      if (ssy < SEA - 1) {
+        for (let i = 1; i < 10; i++) { const tb = fallT - i * .06; if (tb < 0) break; fill(circ(Math.min(30, 9 * tb), STORE_Y + 3 * tb + 12 * tb * tb, .35), '#cfd3d8', .35 * (1 - i / 10)); }
+        store(ssx, ssy, 1, 1, srot, '#ff9a6a'); trefoil(ssx + Math.cos(srot) * 3.2, ssy + Math.sin(srot) * 3.2, 1.1, HOS, .8, 0);
+      }
+      for (let i = 0; i < 12; i++) {   // debris streaks thrown out of the break, falling
+        const ang = i * 2.39 + .3, v = 26 * (.5 + .5 * Math.abs(Math.sin(i * 4.1))), d0 = v * Math.max(0, a - .04), d1 = v * a;
+        const p0 = [-12 + Math.cos(ang) * d0 - 6 * a, Math.sin(ang) * d0 + 9 * Math.max(0, a - .04) ** 2], p1 = [-12 + Math.cos(ang) * d1 - 6 * a, Math.sin(ang) * d1 + 9 * a * a];
+        if (a < 1.1) line(p0[0], p0[1], p1[0], p1[1], .35, 1 - a / 1.1, '#ffd27a');
+      }
+      const grow = outCubic(Math.min(1, a / .5)), fade = 1 - seg(a, 1.1, 2.4);
+      for (let i = 0; i < 16; i++) {   // the fireball: lobes rolling out and streaming back, white -> orange -> smoke
+        const ang = i * 2.4, r = (1.5 + 6 * grow) * (.4 + .6 * Math.abs(Math.sin(i * 3.1))), heat = Math.min(1, a / 1.2 + (i % 4) * .08);
+        const col = heat < .25 ? mixHex('#fff1b8', '#ffb347', heat / .25) : heat < .6 ? mixHex('#ffb347', '#c0501c', (heat - .25) / .35) : mixHex('#c0501c', '#2e2a28', (heat - .6) / .4);
+        fill(circ(-12 + Math.cos(ang) * r - 7 * a, Math.sin(ang) * r * .7 - 1.2 * a, (1 + 3.4 * grow) * (.7 + .3 * Math.sin(i * 1.7))), col, .92 * fade);
+      }
+      fill(circ(-12 - 7 * a, -1.2 * a, 3 * grow), '#fff6d8', .9 * Math.max(0, 1 - a / .5));   // the hot core
+      fill(circ(-12, 0, 18 * Math.exp(-a / .18) + 2), '#fff4d8', Math.exp(-a / .15));   // the flash
+    }
+    pop();
+    if (t > SPLASH) {   // the splash: a white column, a ring, no flash
+      const st = t - SPLASH, [wx, wy] = W2S(Math.min(30, 9 * (SPLASH - RIP)), SEA), hh = 44 * Math.sin(Math.PI * Math.min(1, st / 1.4)), fa = Math.max(0, 1 - st / 1.7);
+      for (let j = 0; j < 9; j++) { const u = j / 8; puffCloud(wx + 2 * Math.sin(j * 1.7 + st), wy - hh * u * 1.3, (6 + 9 * (1 - u * .6)) * (.6 + .4 * Math.min(1, st / .3)), '#e8eef2', .55 * fa * (1 - u * .4), j + 90); }
+      for (let i = 0; i < 18; i++) { const ang = -Math.PI / 2 + (i / 17 - .5) * 1.9, v = 34 + 12 * Math.sin(i * 3.3), dx2 = Math.cos(ang) * v * st, dy2 = Math.sin(ang) * v * st + 40 * st * st; if (dy2 < 0) fill(circ(wx + dx2, wy + dy2, 1.1), '#f2f6f8', .8 * fa); }
+      fill(ell(wx, wy, 12 + 34 * st, 2 + 2.4 * st), '#cfd8de', .5 * fa); stroke(ell(wx, wy, 18 + 50 * st, 3 + 3 * st), .6, '#e8eef2', .4 * fa);
+      fill(circ(wx, wy - 4, 20), '#ffd9a0', .25 * Math.exp(-st / .12));   // a glint as it hits
+      bracketsAt(wx, wy - 8, 10 + 8 * (1 - outCubic(Math.min(1, st / .2))), AMB, .9, 12);
+      line(wx + 14, wy - 14, cx + 110 + shx, y + 54 + shy, .5, .6, W2);
+    }
+    if (a > 0 && a < .1) fill(rect(cx - bw / 2, y, bw, bh), '#fff4d8', .6 * (1 - a / .1));
+    rows.push([cx - 186, y + 40, t < HIT ? [['FOX 2', t - .1, W], ['TRK 0471', t - .3, HOS]] : [['SPLASH ONE', a, AMB], ['TRK 0471', a + 1, W2]]]);
+    rows.push([cx + 112, y + 46, t > SPLASH ? [['WEAPON SAFE', t - SPLASH, AMB], ['核弹未起爆', t - SPLASH - .2, W]] : t > RIP ? [['STORE SEPARATED', t - RIP, W2]] : []]);
+    return { rows, sh: [shx, shy] };
+  }, HIT);
+  const tt = t - SPLASH;
+  if (tt > 0) {
+    const al = flicker(t, WIN_D - .4, WIN_D), ty = CB.y + CB.h + 8, n = Math.round(8000 * outCubic(seg(tt, .2, 1.2)));
+    push(); K.alpha = al;
+    text(decode('支线任务完成 · 第 5 波即将开始', tt, .6), GW / 2, ty, 8, 700, W, 1, 'center');
+    text('奖励 +' + n.toLocaleString('en-US') + ' 点券 · 按在场时长分', GW / 2, ty + 13, 7, 700, AMB, seg(tt, .1, .3), 'center');
+    pop();
+  }
+}
+
+/* =====================================================================================
+   FAILURE "据点 #3 遭核打击" (7.4 s, then the strike banner): close on the falling store, nose down, clouds streaking up past it,
+   IMPACT T-3 T-2 T-1; hard cut into the white-out; the stronghold's skyline (PAC launchers, the radar mast) black against the glow,
+   a fireball climbing into a mushroom of lobes lit from below, a condensation ring, the base surge, the ground lit, and the dust
+   shock wall rolling in at the lens with the heaviest shake (the same art as the tactical-weapons cut-in, the full band wide).
+   ===================================================================================== */
+const FAIL_D = 13, FALL_CUT = 1.8, DET_D = 7.4;
+function failShake() {
+  const f = S.fail; if (!f) return 0; const a = sim - f.t0 - FALL_CUT;
+  return a > 0 && a < 4 ? 2.5 * Math.exp(-a / .4) + (a > 2.6 ? 4 * Math.exp(-Math.pow((a - 2.9) / .3, 2)) : 0) : 0;
+}
+function drawFail() {
+  const f = S.fail; if (!f) return;
+  const t = sim - f.t0; if (t > FAIL_D) { S.fail = null; return; }
+  if (t < DET_D) cutIn(t, DET_D, 'NUCLEAR STRIKE', '据点 #3 遭核打击', HOS, (cx, y, bw, bh, mid, al) => {
+    const rows = [];
+    if (t < FALL_CUT) {
+      const [shx, shy] = shakeXY(t, .5);
+      fadeFill(cx, y, bw, bh, [[0, '#2a1a1a'], [1, '#6a3a26']], al);
+      for (let k = 0; k < 9; k++) puffCloud(cx - 180 + k * 46 + 10 * Math.sin(k), ((y + bh + 20 + k * 37 - 160 * t) % (bh + 60) + bh + 60) % (bh + 60) + y - 30, 10 + 5 * (k % 3), '#9a6a5a', .3, k + 70);   // clouds streaking up: we fall with it
+      for (let k = 0; k < 16; k++) { const lx = cx - 190 + ((k * 61) % 380), ly = ((y + k * 23 - 400 * t) % (bh + 40) + bh + 40) % (bh + 40) + y - 20; line(lx, ly, lx, ly + 10, .4, .25, '#e8d0c0'); }
+      const Z = 5.6 + .4 * t, sx = cx - 10 + shx, sy = mid + 4 + shy, rot = Math.PI / 2 + .12 * Math.sin(t * 3.1);
+      store(sx, sy, Z, 1, rot, '#ffb070', [-.35, 0]);   // the sunset rim on its left flank
+      trefoil(sx + Math.cos(rot) * 3.2 * Z, sy + Math.sin(rot) * 3.2 * Z, 1.3 * Z, HOS, .75 + .25 * Math.sin(t * 10), 0);
+      bracketsAt(sx, sy + 8, 20, HOS, .9, 56);
+      const n = 3 - Math.min(2, Math.floor(t / (FALL_CUT / 3)));
+      rows.push([cx + 100, y + 38, [['IMPACT', t - .1, W2], ['T-' + n, .5, HOS]]]);
+      rows.push([cx - 186, y + 38, [['TAC-NUC ×1', t - .1, HOS], ['GROUND ZERO  据点 #3', t - .3, W]]]);
+      return { rows, sh: [shx, shy] };
+    }
+    const a = t - FALL_CUT, kick = (c, w, k) => k * Math.exp(-Math.pow((a - c) / w, 2));
+    const [shx, shy] = shakeXY(t, .2 + 1.2 * Math.exp(-a / .12) + kick(2.9, .25, 5));
+    push(); ctx.translate(shx, shy);
+    fadeFill(cx, y, bw, bh, [[0, '#07080c'], [.5, '#121722'], [.85, '#2a2a33'], [1, '#5a3a2c']], al);
+    const dx = cx + 18, h2 = y + 74;
+    fill(circ(dx, h2 - 20, 220), '#ff7a2a', .32 * Math.exp(-a * .4));   // the sky lit by the fireball
+    ctx.globalAlpha = al; ctx.fillStyle = '#0a0b0e'; ctx.fillRect(cx - bw / 2 - 10, h2, bw + 20, bh);
+    // the stronghold's skyline: PAC launchers with raised tubes, a radar mast, sheds
+    for (let k = -9; k <= 9; k++) {
+      const bx2 = cx + k * 21 + 6 * Math.sin(k * 1.7), kind = (k + 20) % 4;
+      if (kind === 0) { fill(rect(bx2, h2 - 4, 14, 4), '#0a0b0e', 1); fill(poly([bx2 + 3, h2 - 4, bx2 + 6, h2 - 4, bx2 + 15, h2 - 12, bx2 + 12, h2 - 12]), '#0a0b0e', 1); }
+      else if (kind === 1) { fill(rect(bx2 + 5, h2 - 18, 1.5, 18), '#0a0b0e', 1); fill(poly([bx2 + 1, h2 - 20, bx2 + 11, h2 - 20, bx2 + 9, h2 - 16, bx2 + 3, h2 - 16]), '#0a0b0e', 1); }
+      else fill(rect(bx2, h2 - 3 - 3 * Math.abs(Math.sin(k)), 10 + 4 * (kind - 2), 6), '#0a0b0e', 1);
+    }
+    const fA = Math.max(0, 1 - a / 3);
+    fill(ell(dx, h2, 14 + 120 * outCubic(Math.min(1, a / 2.4)), 3 + 4 * Math.min(1, a / 2)), '#7a5038', .65 * fA + .2);   // base surge
+    const capR = 10 + 24 * outCubic(Math.min(1, a / 1.8)) + 2.5 * a, capY = h2 - 10 - 40 * outCubic(Math.min(1, a / 2.6)) - 2 * a, cool = Math.min(1, a / 3);
+    if (a > .35) { const sw = 4 + 4 * Math.min(1, a / 1.5); fill(poly([dx - sw * 2.4, h2, dx - sw, h2 - 10, dx - sw * .8, capY + capR * .2, dx + sw * .8, capY + capR * .2, dx + sw, h2 - 10, dx + sw * 2.4, h2]), mixHex('#ff9a3a', '#5a3020', cool), .9); }
+    for (let j = 0; j < 11; j++) {   // the cap: a rolling flattened ring of lobes, lit from below
+      const ang = j / 11 * Math.PI * 2 + a * .6, low = Math.sin(ang) > 0;
+      fill(circ(dx + Math.cos(ang) * capR * .82, capY + Math.sin(ang) * capR * .3, capR * .5), mixHex(low ? '#ffb347' : '#c0501c', low ? '#7a3a1c' : '#3a2018', cool), .95);
+    }
+    fill(circ(dx, capY, capR * .52), '#fff1b8', .9 * Math.max(0, 1 - a / 1.3));   // the hot core
+    if (a > .3 && a < 1.6) stroke(ell(dx, capY + capR * .1, capR * (1.2 + 1.6 * (a - .3)), capR * (1.2 + 1.6 * (a - .3)) * .22), 1.3, '#e9eef0', .5 * (1 - (a - .3) / 1.3));   // condensation ring
+    fill(rect(cx - bw / 2 - 10, h2, bw + 20, bh), '#ff7a2a', .25 * Math.exp(-a * 1.3));   // the ground lit
+    const fw = Math.min(1, Math.max(0, (a - 1.4) / 1.4)), yf = h2 + (y + bh + 10 - h2) * fw * fw;   // the dust shock wall rolling in at the lens
+    if (a > 1.4 && a < 3.4) {
+      const pts = [cx - bw / 2 - 10, yf + 2];
+      for (let k = -10; k <= 10; k++) pts.push(cx + k * 20, yf - (5 + 40 * fw) * (.7 + .3 * Math.abs(Math.sin(k * 1.9 + a * 3))));
+      pts.push(cx + bw / 2 + 10, yf + 2, cx + bw / 2 + 10, y + bh + 14, cx - bw / 2 - 10, y + bh + 14);
+      fill(poly(pts), '#6a4a35', .7 * Math.min(1, (3.4 - a) * 1.5));
+    }
+    pop();
+    ctx.globalAlpha = al * (a < .08 ? 1 : .9 * Math.exp(-(a - .08) * 3.5)); ctx.fillStyle = '#fff6e0'; ctx.fillRect(cx - bw / 2, y, bw, bh);   // the white-out
+    if (a > 2.8) { ctx.globalAlpha = al * .55 * Math.exp(-(a - 2.8) * 1.6); ctx.fillStyle = '#6a4a35'; ctx.fillRect(cx - bw / 2, y, bw, bh); }   // dust over the lens
+    rows.push([cx - 186, y + 40, [['DETONATION', a - .2, HOS], ['GROUND ZERO  据点 #3', a - .4, W]]]);
+    return { rows, sh: [shx, shy] };
+  });
+  // the white-out spills over the whole screen at the detonation; the dust when the wall arrives
+  const a = t - FALL_CUT;
+  if (a > 0 && a < 3) { ctx.globalAlpha = .55 * (a < .1 ? 1 : Math.exp(-(a - .1) * 2.2)); ctx.fillStyle = '#fff6e0'; ctx.fillRect(-20, -20, GW + 40, GH + 40); }
+  if (a > 2.8 && a < 6) { ctx.globalAlpha = .35 * Math.exp(-(a - 2.8) * 1.2); ctx.fillStyle = '#6a4a35'; ctx.fillRect(-20, -20, GW + 40, GH + 40); }
+  // the strike banner and the rebuild clock
+  const tt = t - DET_D; if (tt <= 0) return;
+  const al = flicker(t, FAIL_D - .4, FAIL_D), bx = (GW - BW) / 2, bh = 66, y = 66, open = outCubic(seg(tt, 0, .3));
+  push(); K.alpha = al;
+  fill(rect(GW / 2 - BW / 2 * open, y, BW * open, bh), 'rgba(40,6,6,1)', .82);
+  line(GW / 2 - BW / 2 * open, y, GW / 2 + BW / 2 * open, y, .7, 1, HOS);
+  line(GW / 2 - BW / 2 * open, y + bh, GW / 2 + BW / 2 * open, y + bh, .7, 1, HOS);
+  trefoil(bx + 28, y + bh / 2, 14, HOS, .8 + .2 * Math.sin(sim * 4), sim * .4);
+  text(decode('NUCLEAR STRIKE', tt - .1, .4), bx + 54, y + 7, 9, 500, HOS, 1, 'left', true, 1.2);
+  text(decode('核打击 · 据点 #3 争夺失败', tt - .3, .6), bx + 54, y + 20, 13, 700, W, 1);
+  text(decode('敌方 PAC 系统重建中', tt - .8, .6), bx + 54, y + 38, 7, 700, SUB, 1);
+  if (tt > 1.2) {
+    const left = REBUILD - (tt - 1.2) * 20, pr = 1 - left / REBUILD;   // the demo runs the clock ×20
+    rollText('rebuild', 'REBUILD ' + clock(left), bx + BW - 12, y + 36, 8.5, AMB, 1, 'right', .6);
+    const px = bx + 54, pw = BW - 66, py = y + 52;
+    fill(rect(px, py, pw, 3), '#000', .5); fill(rect(px, py, pw * pr, 3), AMB, .9);
+    for (let i = 0; i < 12; i++) line(px + pw * i / 12, py - 1, px + pw * i / 12, py + 4, .3, .5, W2);
+  }
+  pop();
+}
+
+/* ---------- audio: siren towers round the node (3D), start → loop → end ---------- */
+// User 10-25: "在据点300m附近有好几个音源的那种3D音效效果". Five towers on a ring 260-340 m round the node, each its own
+// positional source (HRTF), started 0-1.2 s apart and a touch off pitch like separate motor sirens; the listener turns with the view.
+let actx = null, sirenBuf = null, towers = [];
+const LOOP_A = 13.85, LOOP_B = 49.75;
+const TOWERS = [[20, 300, .0, 1.00], [95, 270, .7, .985], [160, 335, .35, 1.015], [235, 285, 1.15, .99], [305, 320, .5, 1.01]];   // {bearing deg, m, start lag s, pitch}
+function audioOn() {
+  if (!actx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; actx = new C(); }
+  if (actx.state === 'suspended') actx.resume();
+  if (!sirenBuf && !audioOn.loading) {
+    audioOn.loading = true;
+    try {
+      const b64 = document.getElementById('siren').textContent.trim(), bin = atob(b64), u8 = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      actx.decodeAudioData(u8.buffer, buf => { sirenBuf = buf; if (S.m && soundOn && !towers.length) sirenStart(LOOP_A); }, () => {});
+    } catch (e) { /* no audio in this copy */ }
+  }
+  return actx;
+}
+const towerPos = ([b, r]) => [Math.sin(b * Math.PI / 180) * r, 12, -Math.cos(b * Math.PI / 180) * r];
+function towerNode(offset, loop, gainTo, tw) {
+  const src = actx.createBufferSource(), g = actx.createGain(), pan = actx.createPanner(), now = actx.currentTime, [x, y, z] = towerPos(tw);
+  pan.panningModel = 'HRTF'; pan.distanceModel = 'inverse'; pan.refDistance = 120; pan.rolloffFactor = 1;
+  if (pan.positionX) { pan.positionX.value = x; pan.positionY.value = y; pan.positionZ.value = z; } else pan.setPosition(x, y, z);
+  src.buffer = sirenBuf; src.loop = loop; src.loopStart = LOOP_A; src.loopEnd = LOOP_B; src.playbackRate.value = tw[3];
+  g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(gainTo, now + .3);
+  src.connect(g).connect(pan).connect(actx.destination);
+  src.start(now + tw[2] + Math.hypot(x, z) / 343, offset);   // each tower a little late, plus the sound's travel time
+  return { src, g };
+}
+function sirenStart(offset = 0) {
+  if (!soundOn || !audioOn() || !sirenBuf) return;
+  sirenStop(.2);
+  towers = TOWERS.map(tw => towerNode(offset, true, .5, tw));
+}
+function sirenStop(fade) {
+  if (!towers.length || !actx) return;
+  const now = actx.currentTime;
+  for (const { src, g } of towers) { g.gain.cancelScheduledValues(now); g.gain.setValueAtTime(g.gain.value, now); g.gain.linearRampToValueAtTime(0, now + fade); try { src.stop(now + fade + .05); } catch (e) {} }
+  towers = [];
+}
+function sirenEnd() {   // every tower winds down from its last rise
+  if (!towers.length || !actx || !sirenBuf) return;
+  sirenStop(.6);
+  for (const tw of TOWERS) towerNode(LOOP_B, false, .5, tw);
+}
+function sirenCut() { sirenStop(.08); }
+/** The listener at the node, turning with the view. */
+function listen() {
+  if (!actx) return;
+  const a = yaw * Math.PI / 180, L = actx.listener, fx = Math.sin(a), fz = -Math.cos(a);
+  if (L.forwardX) { L.forwardX.value = fx; L.forwardY.value = 0; L.forwardZ.value = fz; L.upX.value = 0; L.upY.value = 1; L.upZ.value = 0; L.positionX.value = 0; L.positionY.value = 2; L.positionZ.value = 0; }
+  else { L.setOrientation(fx, 0, fz, 0, 1, 0); L.setPosition(0, 2, 0); }
+}
+/** The siren towers on the horizon while the alarm sounds (thin masts, a pulsing ring when in view). */
+function drawTowers() {
+  if (!S.m && !S.win || S.open) return;
+  const fov = 35 * Math.PI / 180;
+  for (const [b, r] of TOWERS) {
+    let rel = b * Math.PI / 180 - yaw * Math.PI / 180; rel = Math.atan2(Math.sin(rel), Math.cos(rel));
+    if (Math.abs(rel) > fov) continue;
+    const x = GW / 2 + rel / fov * GW / 2 * .92, base = GH * .505, h = 10 * 300 / r;
+    line(x, base, x, base - h, .6, .8, '#c9ccd2'); fill(rect(x - 2, base - h - 2.5, 4, 2.5), '#c9ccd2', .9);
+    if (S.m) for (let k = 0; k < 2; k++) { const p = (sim * .8 + k / 2) % 1; arc(x, base - h - 1, 3 + 10 * p, Math.PI * 1.1, Math.PI * 1.9, .5, (1 - p) * .7, HOS); }
+    text('SIREN', x, base - h - 10, 4.5, 500, W2, .7, 'center', true, .4);
+  }
+}
+/** The fall clock ticks every half second from here on (s left). */
+const HALF_TICK = 10;
+const CLOCK = {};
+function clockBuf(hi) {   // a mechanical clock's escapement; the game's nuke_fall_tick / tock are the same recipe
+  if (CLOCK[hi]) return CLOCK[hi];
+  const sr = actx.sampleRate, n = Math.floor(sr * .09), b = actx.createBuffer(1, n, sr), d = b.getChannelData(0), f1 = hi ? 3150 : 2250, f2 = hi ? 5200 : 3900;
+  for (let i = 0; i < n; i++) { const t = i / sr; d[i] = .6 * (Math.random() * 2 - 1) * Math.exp(-t / .0015) + Math.sin(2 * Math.PI * f1 * t) * Math.exp(-t / .012) + .55 * Math.sin(2 * Math.PI * f2 * t + 1) * Math.exp(-t / .025) + .25 * Math.sin(2 * Math.PI * f1 * 2.71 * t) * Math.exp(-t / .006); }
+  const k = Math.floor(sr * .009); for (let i = n - 1; i >= k; i--) d[i] += .35 * d[i - k] * Math.exp(-(i - k) / sr / .004);   // the pallet's second click
+  let mx = 0; for (let i = 0; i < n; i++) mx = Math.max(mx, Math.abs(d[i])); for (let i = 0; i < n; i++) d[i] *= .89 / mx;
+  return CLOCK[hi] = b;
+}
+function clockTick(hi, urgent) {
+  if (!soundOn || !audioOn()) return;
+  const src = actx.createBufferSource(), g = actx.createGain();
+  src.buffer = clockBuf(hi); src.playbackRate.value = urgent ? 1.12 : 1; g.gain.value = urgent ? .55 : .35;
+  src.connect(g).connect(actx.destination); src.start();
+}
+function beep(freq) {
+  if (!soundOn || !audioOn()) return;
+  const t0 = actx.currentTime, o = actx.createOscillator(), g = actx.createGain();
+  o.type = 'square'; o.frequency.value = freq;
+  g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.05, t0 + .01); g.gain.setValueAtTime(.05, t0 + .12); g.gain.linearRampToValueAtTime(0, t0 + .15);
+  o.connect(g).connect(actx.destination); o.start(t0); o.stop(t0 + .16);
+}
+function boomSound() {
+  if (!soundOn || !audioOn()) return;
+  const t0 = actx.currentTime, n = actx.sampleRate * 5, buf = actx.createBuffer(1, n, actx.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (actx.sampleRate * 1.1));
+  const src = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
+  f.type = 'lowpass'; f.frequency.setValueAtTime(1000, t0); f.frequency.exponentialRampToValueAtTime(50, t0 + 4.5);
+  g.gain.value = .9; src.buffer = buf; src.connect(f).connect(g).connect(actx.destination); src.start(t0);
+}
+
+/* ---------- demo script ---------- */
+const SCRIPT = [
+  [.5, () => startMission()],
+  [24, () => runIn()],
+  [30, () => kill()],
+  [40, () => startMission()],
+  [63, () => runIn()],
+  [78.5, () => {}],
+];
+const LOOP = 120;
+let auto = true, base = 0, idx = 0;
+function runAuto() {
+  if (!auto) return;
+  while (idx < SCRIPT.length && sim - base >= SCRIPT[idx][0]) SCRIPT[idx++][1]();
+  if (sim - base >= LOOP) { base = sim; idx = 0; }
+}
+
+function resize() {
+  const r = cv.getBoundingClientRect();
+  dpr = Math.min(window.devicePixelRatio || 1, 3);
+  cv.width = Math.max(1, Math.round(r.width * dpr)); cv.height = Math.max(1, Math.round(r.height * dpr));
+  gs = r.width / GW;
+}
+new ResizeObserver(resize).observe(cv); resize();
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(.1, (now - last) / 1000) * speed; last = now;
+  sim += dt;
+  yaw = 30 * Math.sin(sim * .15);
+  runAuto(); stepMission(dt); listen();
+  const sh = failShake();
+  ctx.setTransform(gs * dpr, 0, 0, gs * dpr, 0, 0);
+  ctx.translate((Math.random() - .5) * sh, (Math.random() - .5) * sh);
+  backdrop(); drawTowers(); drawEdges(); drawMarker(); drawRunInStrip(); drawTossAlarm(); drawImpactDial(); drawPanel(); drawOpen(); drawWin(); drawFail();
+  ctx.globalAlpha = 1;
+  requestAnimationFrame(frame);
+}
+
+/* ---------- controls ---------- */
+const $ = id => document.getElementById(id);
+const press = (el, on) => el.setAttribute('aria-pressed', on ? 'true' : 'false');
+const manual = () => { if (auto) { auto = false; press($('auto'), false); } };
+$('start').addEventListener('click', () => { manual(); startMission(); });
+$('runin').addEventListener('click', () => { manual(); runIn(); });
+$('toss').addEventListener('click', () => { manual(); toss(); });
+$('kill').addEventListener('click', () => { manual(); kill(); });
+$('boom').addEventListener('click', () => { manual(); boom(); });
+$('auto').addEventListener('click', e => { auto = !auto; press(e.currentTarget, auto); if (auto) { base = sim; idx = 0; S.m = S.open = S.win = S.fail = null; sirenStop(.3); } });
+$('slow').addEventListener('click', e => { speed = speed === 1 ? .25 : 1; press(e.currentTarget, speed !== 1); });
+$('sound').addEventListener('click', e => {
+  soundOn = !soundOn; press(e.currentTarget, soundOn);
+  if (soundOn) { audioOn(); if (S.m) sirenStart(LOOP_A); } else sirenStop(.3);
+});
+if (matchMedia('(prefers-reduced-motion: reduce)').matches) { auto = false; press($('auto'), false); }
+(document.fonts ? document.fonts.ready : Promise.resolve()).then(() => requestAnimationFrame(t => { last = t; frame(t); }));
+})();
+</script>
+<script type="text/plain" id="siren">__SIREN_B64__</script>
+</body></html>

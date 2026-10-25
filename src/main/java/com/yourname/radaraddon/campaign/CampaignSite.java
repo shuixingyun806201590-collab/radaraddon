@@ -52,6 +52,8 @@ public final class CampaignSite {
     public transient Map<UUID,Integer> lastPay=new HashMap<>();public transient int lastPayWave;
     /** 最近一次支线失败加的栏位（HUD H9，不存档）。 */
     public transient String lastPenalty="";
+    /** 第 4 波后的拦截核弹机支线（CZ-1，NukeMission）：核弹机单位、状态、开始时刻、预计落地时刻、是否虚拟投弹、是否拦截成功（可选存档键）。 */
+    public UUID nukeUnit;public int nukeState;public long nukeStart,nukeImpact;public boolean nukeVirtual,nukeWon;
     /** 落地的物资托盘方块（节点修复后拆掉）。 */
     public final List<BlockPos> pallet=new ArrayList<>();
 
@@ -70,6 +72,7 @@ public final class CampaignSite {
         ListTag ss=new ListTag();for(SiegeSlot s:slots)ss.add(s.save());t.put("slots",ss);t.putLongArray("ready",ready);
         t.putInt("aceWave",aceWave);t.putInt("formation",formation);t.putLong("nextFormation",nextFormation);t.putBoolean("formationDropped",formationDropped);t.putLong("emptySince",emptySince);t.putLong("repairAt",repairAt);
         ListTag who=new ListTag();presence.forEach((u,v)->{CompoundTag a=new CompoundTag();a.putUUID("u",u);a.putLong("t",v);who.add(a);});t.put("presence",who);
+        if(nukeState!=NukeMission.NONE){t.putInt("nukeState",nukeState);if(nukeUnit!=null)t.putUUID("nukeUnit",nukeUnit);t.putLong("nukeStart",nukeStart);t.putLong("nukeImpact",nukeImpact);t.putBoolean("nukeVirtual",nukeVirtual);t.putBoolean("nukeWon",nukeWon);}
         t.putLongArray("pallet",pallet.stream().mapToLong(BlockPos::asLong).toArray());return t;}
     public static CampaignSite load(CompoundTag t){CampaignSite s=new CampaignSite();s.id=t.getInt("id");s.node=t.getInt("node");s.zone=t.getInt("zone");s.state=t.getInt("state");s.nodeType=t.getString("type");s.pos=CampaignUnit.vector(t,"p");
         s.radius=t.getDouble("r");s.fromRadius=t.getDouble("r0");s.changedAt=t.getLong("changed");s.createdAt=t.getLong("created");s.fast=t.getBoolean("fast");
@@ -84,6 +87,8 @@ public final class CampaignSite {
         s.aceWave=t.getInt("aceWave");s.formation=t.getInt("formation");s.nextFormation=t.getLong("nextFormation");s.formationDropped=t.getBoolean("formationDropped");s.emptySince=t.contains("emptySince")?t.getLong("emptySince"):-1;s.repairAt=t.getLong("repairAt");
         for(Tag a:t.getList("presence",Tag.TAG_COMPOUND)){CompoundTag c=(CompoundTag)a;if(c.hasUUID("u")&&s.presence.size()<64)s.presence.put(c.getUUID("u"),Math.max(0,c.getLong("t")));}
         for(long p:t.getLongArray("pallet"))if(s.pallet.size()<16)s.pallet.add(BlockPos.of(p));
+        s.nukeState=t.getInt("nukeState");if(t.hasUUID("nukeUnit"))s.nukeUnit=t.getUUID("nukeUnit");s.nukeStart=t.getLong("nukeStart");s.nukeImpact=t.getLong("nukeImpact");s.nukeVirtual=t.getBoolean("nukeVirtual");s.nukeWon=t.getBoolean("nukeWon");
+        if(s.nukeState<NukeMission.NONE||s.nukeState>NukeMission.FAILED)s.nukeState=NukeMission.NONE; // an unknown state from a newer build: the mission is dropped, not the site
         if(s.zone<0||s.zone>=4||s.state<0||s.state>QUEUED||s.phase<0||s.phase>REPAIR||s.wave<0||s.wave>CampaignSiege.WAVES||s.failures<0||s.airExtra<0||s.bomberExtra<0||s.airExtra>8||s.bomberExtra>8
                 ||!Double.isFinite(s.pos.lengthSqr())||!Double.isFinite(s.radius)||!Double.isFinite(s.fromRadius)||!CampaignNode.validType(s.nodeType))
             throw new IllegalArgumentException("Invalid campaign site");return s;}

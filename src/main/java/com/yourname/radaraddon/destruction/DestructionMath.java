@@ -108,6 +108,20 @@ public final class DestructionMath {
         if(!Double.isFinite(power)||power<=0)return 0;
         return Math.max(2,Math.min(6,1.5+.2*power));
     }
+    /**
+     * Absolute destruction radius (user 2026-10-25: PvP hulls must hole). Inside it every solid cell except
+     * unbreakables (destroy speed < 0, bedrock-like) and fluids is destroyed, whatever its hardness, blast resistance
+     * or CBC toughness; the rays and core keep the outer ring. 0.22p is 80% of the calibrated iron crater (p18 ~ r5);
+     * the 5.5 cap keeps it under {@link #coreRadius} (1.5+0.2p) for every power up to 40.
+     * p4 -> 1.0, p10 -> 2.2, p12 -> 2.6, p18 -> 4.0, p22 -> 4.8, p>=25 -> 5.5.
+     */
+    public static double absoluteRadius(double power){
+        if(!Double.isFinite(power)||power<=0)return 0;
+        return Math.max(ABSOLUTE_MIN,Math.min(ABSOLUTE_MAX,ABSOLUTE_PER_POWER*power));
+    }
+    public static final double ABSOLUTE_PER_POWER=.22,ABSOLUTE_MIN=1,ABSOLUTE_MAX=5.5;
+    /** Per-event cap over all domains (a 5.5 sphere is ~700 cells; several ships overlap at most a few of those). */
+    public static final int ABSOLUTE_MAX_CELLS=2048;
     /** Integer cell offsets whose centres can lie within r of a point inside the origin cell, nearest first. */
     public static java.util.List<int[]> coreOffsets(double r){
         int n=(int)Math.ceil(r)+1;java.util.List<int[]> out=new java.util.ArrayList<>();

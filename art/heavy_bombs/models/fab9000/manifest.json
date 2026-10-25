@@ -1,0 +1,14 @@
+{
+  "name": "fab9000",
+  "triangles": 476,
+  "meshes": 4,
+  "groups": 4,
+  "animations": [],
+  "finite": true,
+  "length_m": 5.05,
+  "body_diameter_m": 1.38,
+  "dimension_status": "Exterior silhouette rebuilt from user side-view drawing; diameter 1.38 m is artistic image proportion at 5.05 m display length, NOT a verified real-world specification",
+  "label": "FAB-9000 M54",
+  "texels_per_metre": 32,
+  "scope": "Original semi-realistic exterior art; not game integration"
+}

@@ -137,6 +137,16 @@ public class ModSounds {
     public static final RegistryObject<SoundEvent> WARIUM_CRACK3 = register("warium_crack3");
     public static final RegistryObject<SoundEvent> WARIUM_BOUNCE = register("warium_bounce");
 
+    /**
+     * 核弹机拦截支线（CZ-1）：防空警报（公有领域录音 Civil-defense-siren-waver，见 sounds/ATTRIBUTION.txt），起转 / 循环 / 收尾三段，
+     * 据点周围 5 座塔各放一份（NukeSirenSound，固定听距 1500 格）；核弹下落 22 秒倒计时的时钟滴答（自合成）。
+     */
+    public static final RegistryObject<SoundEvent> NUKE_SIREN_START = registerFixed("nuke_siren_start", 1500f);
+    public static final RegistryObject<SoundEvent> NUKE_SIREN_LOOP = registerFixed("nuke_siren_loop", 1500f);
+    public static final RegistryObject<SoundEvent> NUKE_SIREN_END = registerFixed("nuke_siren_end", 1500f);
+    public static final RegistryObject<SoundEvent> NUKE_FALL_TICK = register("nuke_fall_tick");
+    public static final RegistryObject<SoundEvent> NUKE_FALL_TOCK = register("nuke_fall_tock");
+
     private static RegistryObject<SoundEvent> register(String name) {
         return SOUND_EVENTS.register(name, () -> SoundEvent.createVariableRangeEvent(
             new ResourceLocation(RadarAddonMod.MOD_ID, name)));

@@ -1,0 +1,73 @@
+"""Visual reference choices, not claims that generic Bread names identify real weapons.
+
+All dimensions in metres. Only exterior geometry is used; gameplay is untouched.
+"""
+SOURCES = {
+ 'maverick':'https://www.navy.mil/Resources/Fact-Files/Display-FactFiles/Article/2168374/agm-65-maverick-guided-missile/',
+ 'sidewinder':'https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104557/aim-9-sidewinder/',
+ 'amraam':'https://www.af.mil/News/Fact-Sheets/Display/Article/104576/aim-120-amraam/',
+ 'phoenix':'https://www.navair.navy.mil/node/12701',
+ 'hellfire':'https://www.navy.gov.au/capabilities/weapons/agm-114n-hellfire',
+ 'mk81':'https://mapsairmuseum.org/wp-content/uploads/2024/02/Mark-81-250-lb-Bomb.pdf',
+ 'mk82':'https://mapsairmuseum.org/wp-content/uploads/2024/02/Mark-82-500-lb-Bomb.pdf',
+ 'usaf2003':'https://www.bulletpicker.com/pdf/Weapons-File-2003.pdf',
+ 'paveway':'https://www.af.mil/News/Art/igtag/bombs/',
+ 'sdb':'https://www.boeing.com/content/dam/boeing/boeingdotcom/defense/weapons-weapons/images/small_diameter_bomb_product_card.pdf',
+ 'alcm':'https://www.afnwc.af.mil/Weapon-Systems/ALCM-AGM-86/',
+ 'mk46':'https://www.navy.mil/DesktopModules/ArticleCS/Print.aspx?Article=2167898&ModuleId=724&PortalId=1',
+ 'fire':'https://www.bulletpicker.com/pdf/TM-9-1325-200.pdf',
+ 'fab500':'https://wki.istmat.org/node/58586',
+ 'hydra':'https://www.gd-ots.com/wp-content/uploads/2017/12/GDOTS-Hydra70-10-18-16-1.pdf',
+ 'harm':'https://www.navair.navy.mil/product/AQM-88A',
+ 'gbu15':'https://www.af.mil/AboutUs/FactSheets/Display/tabid/224/Article/104578/gbu-15.aspx',
+ 'grad':'https://vexcron.com/wp-content/uploads/2024/07/VEXCRON-COMPANY-PROFILE.pdf',
+}
+
+# key, reference, overall length, body width, renderer, visual inference
+ROWS = [
+ ('arm_missile','AGM-88 外形家族',4.1656,.254,'Armmissiletanshe','尖鼻、前部控制翼与反辐射词条，按 HARM 家族推测；尺寸采用 NAVAIR 同壳体 AQM-88A 的英制外廓，避开部分网页错误换算。','harm'),
+ ('tvguidedmissile','GBU-15 外形级别',3.91,.457,'Tvguidedtanshe','光学头与大滑翔翼、人在回路词条；按 GBU-15 外形尺寸推测，不修改游戏动力。','gbu15'),
+ ('farrocketsexplosion','122 mm GRAD 外形级别',2.87,.122,'Farrocketexplosiontanshe','长杆弹体、尾部稳定翼，作为可挂载远程火箭按 GRAD 尺度推测；不改变独立发射器。','grad'),
+ ('farrocketsfire','122 mm GRAD 同壳体外形级别',2.87,.122,'Farrocketfiretanshe','沿用高爆火箭同壳体尺寸；涂装和玩法不对应某一实物变型。','grad'),
+ ('farrocketswp','122 mm GRAD 同壳体外形级别',2.87,.122,'Farrocketwptanshe','沿用同壳体外观尺度；不参考或实现真实载荷。','grad'),
+ ('farrocketscluster','122 mm GRAD 同壳体外形级别',2.87,.122,'Farrocketclustertanshe','沿用同壳体外观尺度；不对应某一实物变型。','grad'),
+ ('farrocketlaserguided','122 mm GRAD 同壳体外形级别',2.87,.122,'Farrocketlaserguidedtanshe','游戏激光制导版本仍沿用同壳体外廓，不宣称为现实型号。','grad'),
+ ('bombitem','FAB-500 尺寸级别（早期圆柱外形）',2.5,.45,'Bombtanshe','钝头圆柱与箱形尾翼更像早期苏式炸弹，不按流线 Mk 84 拉长；依据 1941 年公开外廓上限作风格化尺寸参考，非 M-54/M-62 的精确复刻。','fab500'),
+ ('nuclearbombitem','同壳体重型炸弹外形级别',2.5,.45,'Nuclearbombtanshe','与重型航弹完全同形的虚构涂装版，沿用同壳体尺度；不声称对应现实核武器型号。','fab500'),
+ ('gasbombitem','CBU-87 形状级别的圆柱容器',2.3368,.39624,'Gasbombtanshe','白色平头圆柱与尾翼；仅用常规撒布器外廓作美术参照，不将游戏毒气弹认定为现实化学武器型号。','usaf2003'),
+ ('highresistancebomb','Mk 82 炸弹家族（收拢尾部）',2.22,.273,'Highresistancebombtanshe','细长通用弹体与收拢阻力尾部，按 Mk 82 尺寸级别推测；保持旧尾部状态，不声称尾部附件与某实际批次一致。','mk82'),
+ ('rockets','70 mm 航空火箭尺寸级别',1.84375,.06985,'Rocketstanshewu','小口径折叠尾翼火箭；只校准 2.75 英寸级口径，弹头组合不明，保留原总长（不是实物长度断言）。','hydra'),
+ ('agmmissile_1','AGM-65 Maverick',2.4892,.3048,'Agm1tanshe','黑色光学头、长弦三角翼，外形接近 Maverick。','maverick'),
+ ('agmmissile_2','AGM-65 外形家族',2.4892,.3048,'Agm2tanshe','与一型共用外形，仅按同壳体家族推测；攻顶玩法不代表实际 AGM-65。','maverick'),
+ ('agmmissile_3','AGM-65 尺寸级别',2.4892,.3048,'Agm3tanshe','光学头与短翼混合造型，型号低置信度；以同系列 Maverick 尺寸级别统一。','maverick'),
+ ('agmmissile_4','AGM-65 尺寸级别',2.4892,.3048,'Agm4tanshe','三型的攻顶版本；同壳体家族推测，非真实型号确认。','maverick'),
+ ('closemissile_1','AIM-9 家族',2.87,.13,'Closemissile1tanshe','细长红外弹与尾翼，保留旧翼形；尺寸参考 AIM-9，不能确定具体批次。','sidewinder'),
+ ('closemissile_2','AIM-9M 家族',2.87,.13,'Closemissile2tanshe','前舵、尾翼与光学头更接近 Sidewinder。','sidewinder'),
+ ('medium_missile','AIM-120 家族',3.66,.1778,'Missile2tanshe','尖锥头、两组小翼；实体使用历史 Missile2 模型，独立测量。','amraam'),
+ ('far_missile_1','AIM-120 尺寸级别',3.66,.1778,'Farmissile1tanshe','与中距弹相近的尖锥小翼外形，远距名称不能确定型号；采用同家族尺度。','amraam'),
+ ('far_missile_2','AIM-54A Phoenix',3.96,.38,'Farmissile2tanshe','较粗弹体与长弦翼，接近 Phoenix；采用 A 型公开外廓。','phoenix'),
+ ('medium_bombitem','Mk 82',2.22,.273,'MediumBombtanshe','普通航空炸弹的尖头、尾翼与 500 磅级外形；实体原长与物品不同，分别校准。','mk82'),
+ ('littlebombitem','Mk 81',1.88,.229,'Littlebomb','小型通用炸弹，按 250 磅级 Mk 81 推测；保留旧尾翼。','mk81'),
+ ('clusterbombitem','CBU-87/B 外壳',2.3368,.39624,'Clusterbombtanshe','平头圆柱撒布器与尾部稳定翼；采用 USAF 2003 外廓数据。','usaf2003'),
+ ('earthpenetratorbombitem','BLU-109 低阻完整弹外形',3.7338,.3683,'Earthpenetratorbombtanshe','长圆柱穿透弹，按带低阻尾翼的完整外形参考，不把裸弹体长度当总长。','usaf2003'),
+ ('fire_bombitem','BLU-27/B 外形级别',3.302,.4699,'FireBombtanshe','银色长罐与稳定尾翼；参考公开完整弹外廓，非其内部结构。','fire'),
+ ('jdam_1','GBU-12 Paveway II',3.2766,.2794,'Jdam1tanshe','名称虽叫 JDAM，模型具有前部激光导引头/舵面，应按 Paveway 外形参考。','paveway'),
+ ('jdam_2','GBU-10 Paveway II 尺寸级别',4.4958,.4572,'Jdam2Tanshe','大弹体、激光头和大尾翼；采用 USAF 插图标注的 14 ft 9 in 版本，不混用其它尾翼批次长度。','paveway'),
+ ('glidebombitem','GBU-39/B SDB',1.79832,.19,'Glidebombtanshe','折叠滑翔翼与细长弹体；挂载折翼与飞行展翼保留不同状态。','sdb'),
+ ('cruisemissileitem','AGM-86 外形级别',6.3246,.6223,'Cruisemissiletanshe','圆柱巡航弹、折翼和进气外形，按空射 ALCM 大小推测；原型识别低置信度。','alcm'),
+ ('nuclearcruisemissileitem','AGM-86B 外形级别',6.3246,.6223,'Nuclearcruisemissiletanshe','与普通巡航弹同壳体，保持两者外廓一致；仅外观尺寸。','alcm'),
+ ('laser_guided_missile','AGM-114N Hellfire',1.63,.18,'Missiletanshe','黑色小口径弹体、导引头与十字翼，最接近 Hellfire。','hellfire'),
+ ('highexplosivetorpedoitem','Mk 46 外形级别',2.60096,.32385,'Highexplosivetorpedotanshe','轻型空投鱼雷的圆鼻与尾部推进组件，采用 Mk 46 外廓。','mk46'),
+ ('highexplosiveguidedtorpedoitem','Mk 46 外形级别',2.60096,.32385,'Highexplosiveguidedtorpedotanshe','同壳体不同涂装与玩法，外廓与普通版一致。','mk46'),
+]
+
+EXCLUDED = {
+ 'medium_ai_mmissile_2':'遗留资源未注册，没有现行装填/发射链；不把它误报为已接入武器。',
+ 'laserguidedmissilesecond':'遗留资源未注册。',
+ 'highexplosivevisualguidedtorpedoitem':'遗留资源未注册。',
+ 'rocketpod':'发射器壳体；排除主动改尺寸，保留现有挂架基准。',
+ 'rocketpodsecond':'发射器壳体。',
+ 'mediumrocketpod':'发射器壳体。',
+ 'heavy_rocketpod':'发射器壳体。',
+ 'heavy_rocket':'新增自研多方块重型火箭；物品是二维图标，RocketRackBlockEntity 发射 HEAVY_ROCKET_ENTITY，不是旧面包挂载弹，排除。',
+}

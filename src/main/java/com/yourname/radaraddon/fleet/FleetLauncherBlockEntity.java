@@ -40,12 +40,20 @@ public class FleetLauncherBlockEntity extends BlockEntity implements com.yournam
  @Override public void setRemoved(){com.yourname.radaraddon.thermal.ThermalEmitters.removed(this);super.setRemoved();}
  @Override public void onChunkUnloaded(){com.yourname.radaraddon.thermal.ThermalEmitters.removed(this);super.onChunkUnloaded();}
  @Override public void onLoad(){super.onLoad();com.yourname.radaraddon.thermal.ThermalEmitters.loaded(this);if(structured&&level instanceof ServerLevel&&com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(level)&&level.getBlockEntity(worldPosition)==this){repairOnCheck=true;level.scheduleTick(worldPosition,getBlockState().getBlock(),20);}}
- public FleetLauncherKind kind(){return ((FleetLauncherBlock)getBlockState().getBlock()).kind;}
+ /**
+  * The block here is a launcher. False for a launcher entity left under another block (a contraption swap that carried its NBT onto a
+  * bread rack: player crash 10-25, the EO pod's rack check cast it every tick); such an entity does nothing, and kind() answers the last
+  * launcher kind seen instead of throwing.
+  */
+ public boolean intact(){return getBlockState().getBlock() instanceof FleetLauncherBlock;}
+ private FleetLauncherKind lastKind=FleetLauncherKind.values()[0];
+ public FleetLauncherKind kind(){if(getBlockState().getBlock() instanceof FleetLauncherBlock b)lastKind=b.kind;return lastKind;}
  public int selected(){return selected;}
  public boolean busy(){return pendingCell>=0;}
  public int ammo(){reconcile();return Integer.bitCount(mask);}
  public int mask(){reconcile();return mask;}
  private void reconcile(){
+  if(!intact())return;
   int count=Math.min(kind().cells,getBlockState().getValue(FleetLauncherBlock.AMMO));
   mask=FleetMagazine.sanitize(mask,kind().cells);
   while(Integer.bitCount(mask)<count){int old=mask;mask=FleetMagazine.load(mask,selected,kind().cells);resetLoadedCell(old);}
@@ -116,7 +124,7 @@ public class FleetLauncherBlockEntity extends BlockEntity implements com.yournam
  public void campaignAmmo(int amount){if(level==null||busy())return;int desired=Math.max(0,Math.min(kind().cells,amount));if(ammo()==desired)return;mask=desired==0?0:(1<<desired)-1;setCount(null,worldPosition);}
  public static void tickWorld(Level l,BlockPos p,BlockState s,FleetLauncherBlockEntity be){be.advance(null,p,p);}
  public void advance(AbstractContraptionEntity ace,BlockPos local,BlockPos original){
-  if(!(level instanceof ServerLevel sl)||!busy()||!com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(level))return;
+  if(!(level instanceof ServerLevel sl)||!intact()||!busy()||!com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(level))return;
   if(pending.getCompound("ForgeData").getLong("CampaignSource")!=0 && !com.yourname.radaraddon.campaign.CampaignBases.authorized(sl,pending)){cancel(ace,local);return;}
   if(kind().ejectsCap()&&(capGone&(1<<pendingCell))==0&&!ejectCap(pendingCell,ace,local,original))return;
   if(remaining>0){

@@ -29,3 +29,18 @@
 - Author: Joseph Sardin
 - License: CC0
 - URL: https://bigsoundbank.com/walkie-talkie-start-s0589.html
+
+## nuke_siren_start.ogg / nuke_siren_loop.ogg / nuke_siren_end.ogg
+- Source: Wikimedia Commons — File:Civil-defense-siren-waver.ogg (a Thunderbolt-style civil-defence siren, wail/waver)
+- Author: Techtonic (Wikimedia Commons)
+- License: Public domain
+- URL: https://commons.wikimedia.org/wiki/File:Civil-defense-siren-waver.ogg
+- Notes: loudness-normalised to -16 LUFS, mono 44.1 kHz, cut at 13.85 s / 49.75 s into wind-up / loop / wind-down (end faded over
+  its last 2.5 s); streamed. CZ-1 nuke-intercept side mission (NukeSirenSound, 5 towers round the stronghold).
+
+## nuke_fall_tick.ogg / nuke_fall_tock.ogg
+- Source: original synthesized mechanical clock escapement (noise transient + two damped resonances 3150/5200 Hz tick,
+  2250/3900 Hz tock, a second pallet click; a muffled version was tried and the user kept this one)
+- Author: radaraddon
+- License: CC0
+- Notes: ~90 ms each, not streamed. The nuke fall countdown (user 10-25 "时钟的滴答滴答或者节拍器").

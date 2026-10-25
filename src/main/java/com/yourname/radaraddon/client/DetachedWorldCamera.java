@@ -20,6 +20,7 @@ public final class DetachedWorldCamera {
 	private DetachedWorldCamera() {}
 
 	public static boolean skipVsShipMountedCamera() {
+		if (com.yourname.radaraddon.client.observer.ObserverController.active()) return true;
 		if (LaserPodClientController.isActive()) return true;
 		if (MissileChaseCamController.isActive()) return true;
 		if (PeriscopeClientController.isActive && !PeriscopeClientController.isExiting()) return true;

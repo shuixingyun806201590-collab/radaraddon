@@ -1,0 +1,232 @@
+package com.yourname.radaraddon.client.observer.replay;
+
+import java.io.*;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CodingErrorAction;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.zip.GZIPInputStream;
+import java.util.zip.GZIPOutputStream;
+
+/** Versioned bounded codec. No Minecraft classes: files remain readable after leaving the original world. */
+public final class ReplayIO {
+    private static final int MAGIC = 0x52415250; // RARP
+    private static final ExecutorService IO = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "radaraddon-replay-io"); t.setDaemon(true); return t;
+    });
+    private static final DateTimeFormatter FILE_TIME = DateTimeFormatter.ofPattern("uuuuMMdd-HHmmss").withZone(ZoneOffset.UTC);
+    private ReplayIO() {}
+
+    public static Path directory(Path gameDir) { return gameDir.resolve("radaraddon").resolve("replays"); }
+
+    /** Bounded directory scan. Does not recurse, follow symlinks, or inspect world saves. */
+    public static List<Path> list(Path gameDir) throws IOException {
+        Path dir = directory(gameDir);
+        if (!Files.isDirectory(dir, LinkOption.NOFOLLOW_LINKS)) return List.of();
+        List<Path> paths = new ArrayList<>();
+        int entries = 0;
+        try (DirectoryStream<Path> stream = Files.newDirectoryStream(dir)) {
+            for (Path p : stream) {
+                if (++entries > 1024) throw new IOException("录像目录项目超过 1024，请先整理目录");
+                if (p.getFileName().toString().endsWith(".rarpl") && Files.isRegularFile(p, LinkOption.NOFOLLOW_LINKS)) paths.add(p);
+            }
+        }
+        paths.sort(Comparator.comparing((Path p) -> p.getFileName().toString()).reversed());
+        return List.copyOf(paths.subList(0, Math.min(paths.size(), ReplayLimits.MAX_DIRECTORY_FILES)));
+    }
+
+    public static CompletableFuture<List<Path>> listAsync(Path gameDir) {
+        return CompletableFuture.supplyAsync(() -> { try { return list(gameDir); } catch (IOException e) { throw new java.util.concurrent.CompletionException(e); } }, IO);
+    }
+    public static CompletableFuture<ReplayClip> readAsync(Path file) {
+        return CompletableFuture.supplyAsync(() -> { try { return read(file); } catch (IOException e) { throw new java.util.concurrent.CompletionException(e); } }, IO);
+    }
+    public static CompletableFuture<Path> saveAsync(Path gameDir, ReplayClip clip) {
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                if (list(gameDir).size() >= ReplayLimits.MAX_DIRECTORY_FILES) throw new IOException("本地录像已达 128 份，请先移走旧录像");
+                Path file = directory(gameDir).resolve(FILE_TIME.format(Instant.ofEpochMilli(clip.startedAtEpochMs()))
+                        + "-" + UUID.randomUUID().toString().substring(0, 8) + ".rarpl");
+                write(file, clip); return file;
+            } catch (IOException e) { throw new java.util.concurrent.CompletionException(e); }
+        }, IO);
+    }
+
+    public static ReplayClip read(Path file) throws IOException {
+        if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) || Files.size(file) > ReplayLimits.MAX_FILE_BYTES)
+            throw new IOException("录像不存在或文件过大");
+        try (InputStream raw = Files.newInputStream(file);
+             DataInputStream in = new DataInputStream(new ReplayLimitedInput(new GZIPInputStream(raw)))) {
+            ReplayReadBudget budget = new ReplayReadBudget();
+            if (in.readInt() != MAGIC) throw new IOException("不是 radaraddon 录像");
+            int version = in.readInt();
+            if (version != ReplayLimits.VERSION) throw new IOException("不支持的录像版本 " + version);
+            String dimension = string(in, 256, budget);
+            long started = in.readLong();
+            String reason = string(in, 1024, budget);
+            if (!ReplayClip.SCOPE_NOTE.equals(string(in, 1024, budget))) throw new IOException("录像采样范围标记无效");
+            int bodyCount = count(in, ReplayLimits.MAX_BODIES, "载具");
+            List<ReplayBody> bodies = new ArrayList<>(bodyCount);
+            Set<Long> ids = new HashSet<>();
+            int totalBlocks = 0;
+            for (int i = 0; i < bodyCount; i++) {
+                budget.add(384);
+                long id = in.readLong();
+                if (id <= 0 || !ids.add(id)) throw new IOException("载具编号重复或无效");
+                String name = string(in, 256, budget);
+                double sx = in.readDouble(), sy = in.readDouble(), sz = in.readDouble();
+                int facing = in.readInt();
+                ReplayVec3 origin = vector(in);
+                boolean complete = in.readBoolean();
+                String note = string(in, 1024, budget);
+                int blocks = count(in, ReplayLimits.MAX_BLOCKS_PER_BODY, "外观块");
+                if ((totalBlocks += blocks) > ReplayLimits.MAX_BLOCKS) throw new IOException("外观总量超过上限");
+                List<ReplayBlock> model = new ArrayList<>(blocks);
+                for (int b = 0; b < blocks; b++) {
+                    budget.add(80);
+                    model.add(new ReplayBlock(in.readInt(), in.readInt(), in.readInt(), string(in, 1024, budget)));
+                }
+                bodies.add(new ReplayBody(id, name, sx, sy, sz, facing, origin, model, complete, note));
+            }
+            int frameCount = count(in, ReplayLimits.MAX_FRAMES, "帧");
+            List<ReplayFrame> frames = new ArrayList<>(frameCount);
+            long previous = -1;
+            for (int f = 0; f < frameCount; f++) {
+                budget.add(160);
+                long time = in.readLong();
+                if (time <= previous || time > ReplayLimits.MAX_DURATION_MS) throw new IOException("录像时间不递增或超时");
+                previous = time;
+                int poseCount = count(in, ReplayLimits.MAX_BODIES, "姿态");
+                budget.add(poseCount * 256L);
+                List<ReplayPose> poses = new ArrayList<>(poseCount);
+                for (int p = 0; p < poseCount; p++) poses.add(new ReplayPose(in.readLong(), vector(in), vector(in), vector(in), vector(in)));
+                int shotCount = count(in, ReplayLimits.MAX_PROJECTILES, "弹药");
+                budget.add(shotCount * 176L);
+                List<ReplayProjectile> shots = new ArrayList<>(shotCount);
+                for (int p = 0; p < shotCount; p++) {
+                    UUID id = new UUID(in.readLong(), in.readLong());
+                    shots.add(new ReplayProjectile(id, string(in, 256, budget), vector(in)));
+                }
+                frames.add(new ReplayFrame(time, poses, shots));
+            }
+            if (in.read() != -1) throw new IOException("录像末尾有多余数据"); // Also forces gzip CRC/trailer validation.
+            ReplayClip clip = new ReplayClip(version, dimension, started, reason, bodies, frames);
+            validate(clip);
+            return clip;
+        } catch (IllegalArgumentException | NullPointerException e) { throw new IOException("录像数据损坏", e); }
+    }
+
+    /** The final path only appears after the complete gzip stream has closed successfully. */
+    public static void write(Path file, ReplayClip clip) throws IOException {
+        validate(clip);
+        Path target = file.toAbsolutePath().normalize();
+        if (!target.getFileName().toString().endsWith(".rarpl")) throw new IOException("录像扩展名必须为 .rarpl");
+        Files.createDirectories(target.getParent());
+        if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)) throw new IOException("不覆盖已有录像");
+        Path temp = target.resolveSibling(target.getFileName() + "." + UUID.randomUUID() + ".partial");
+        try {
+            try (OutputStream raw = Files.newOutputStream(temp, StandardOpenOption.CREATE_NEW);
+                 DataOutputStream out = new DataOutputStream(new GZIPOutputStream(raw))) {
+                out.writeInt(MAGIC); out.writeInt(clip.version()); string(out, clip.dimension());
+                out.writeLong(clip.startedAtEpochMs()); string(out, clip.stopReason()); string(out, clip.scopeNote()); out.writeInt(clip.bodies().size());
+                for (ReplayBody body : clip.bodies()) {
+                    out.writeLong(body.id()); string(out, body.name());
+                    out.writeDouble(body.sizeX()); out.writeDouble(body.sizeY()); out.writeDouble(body.sizeZ()); out.writeInt(body.facing());
+                    vector(out, body.originOffset()); out.writeBoolean(body.appearanceComplete()); string(out, body.appearanceNote());
+                    out.writeInt(body.blocks().size());
+                    for (ReplayBlock b : body.blocks()) { out.writeInt(b.x()); out.writeInt(b.y()); out.writeInt(b.z()); string(out, b.state()); }
+                }
+                out.writeInt(clip.frames().size());
+                for (ReplayFrame frame : clip.frames()) {
+                    out.writeLong(frame.timeMillis()); out.writeInt(frame.poses().size());
+                    for (ReplayPose p : frame.poses()) { out.writeLong(p.id()); vector(out, p.position()); vector(out, p.axisX()); vector(out, p.axisY()); vector(out, p.axisZ()); }
+                    out.writeInt(frame.projectiles().size());
+                    for (ReplayProjectile p : frame.projectiles()) {
+                        out.writeLong(p.id().getMostSignificantBits()); out.writeLong(p.id().getLeastSignificantBits()); string(out, p.kind()); vector(out, p.position());
+                    }
+                }
+            }
+            if (Files.size(temp) > ReplayLimits.MAX_FILE_BYTES) throw new IOException("录像文件超过上限");
+            // An unsupported atomic move is a visible failure, never a partially published recording.
+            Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE);
+        } finally { Files.deleteIfExists(temp); }
+    }
+
+    public static void validate(ReplayClip clip) throws IOException {
+        try {
+            if (clip.version() != ReplayLimits.VERSION || clip.startedAtEpochMs() < 0) throw new IOException("录像版本/时间无效");
+            ReplayReadBudget budget = new ReplayReadBudget();
+            text(clip.dimension(), 256, budget);
+            if (!clip.dimension().matches("[a-z0-9_.-]+:[a-z0-9/._-]+")) throw new IOException("录像维度无效");
+            text(clip.stopReason(), 1024, budget);
+            if (clip.bodies().size() > ReplayLimits.MAX_BODIES || clip.frames().size() > ReplayLimits.MAX_FRAMES) throw new IOException("录像目录超过上限");
+            Set<Long> ids = new HashSet<>();
+            int blocks = 0;
+            for (ReplayBody body : clip.bodies()) {
+                budget.add(384);
+                if (body.id() <= 0 || !ids.add(body.id())) throw new IOException("载具编号重复或无效");
+                text(body.name(), 256, budget); text(body.appearanceNote(), 1024, budget);
+                size(body.sizeX()); size(body.sizeY()); size(body.sizeZ()); vec(body.originOffset(), 4096);
+                if (body.facing() < 0 || body.facing() > 5) throw new IOException("载具朝向无效");
+                if (body.blocks().size() > ReplayLimits.MAX_BLOCKS_PER_BODY || (blocks += body.blocks().size()) > ReplayLimits.MAX_BLOCKS) throw new IOException("外观总量超过上限");
+                Set<String> positions = new HashSet<>();
+                for (ReplayBlock b : body.blocks()) {
+                    budget.add(80); text(b.state(), 1024, budget);
+                    if (b.x() < 0 || b.y() < 0 || b.z() < 0 || b.x() > 4096 || b.y() > 4096 || b.z() > 4096
+                            || !positions.add(b.x() + "/" + b.y() + "/" + b.z())) throw new IOException("外观块坐标重复或无效");
+                }
+            }
+            long previous = -1;
+            for (ReplayFrame frame : clip.frames()) {
+                budget.add(160);
+                if (frame.timeMillis() <= previous || frame.timeMillis() > ReplayLimits.MAX_DURATION_MS) throw new IOException("录像时间不递增或超时");
+                previous = frame.timeMillis();
+                if (frame.poses().size() > ReplayLimits.MAX_BODIES || frame.projectiles().size() > ReplayLimits.MAX_PROJECTILES) throw new IOException("单帧数量超过上限");
+                Set<Long> present = new HashSet<>();
+                for (ReplayPose p : frame.poses()) {
+                    budget.add(256);
+                    if (!ids.contains(p.id()) || !present.add(p.id())) throw new IOException("姿态载具缺失或重复");
+                    vec(p.position(), ReplayLimits.MAX_WORLD_COORD); vec(p.axisX(), 100); vec(p.axisY(), 100); vec(p.axisZ(), 100);
+                    double determinant = p.axisX().x() * (p.axisY().y() * p.axisZ().z() - p.axisY().z() * p.axisZ().y())
+                            - p.axisX().y() * (p.axisY().x() * p.axisZ().z() - p.axisY().z() * p.axisZ().x())
+                            + p.axisX().z() * (p.axisY().x() * p.axisZ().y() - p.axisY().y() * p.axisZ().x());
+                    if (!Double.isFinite(determinant) || determinant < 1e-9) throw new IOException("载具坐标轴退化");
+                }
+                Set<UUID> shots = new HashSet<>();
+                for (ReplayProjectile p : frame.projectiles()) {
+                    budget.add(176); text(p.kind(), 256, budget); vec(p.position(), ReplayLimits.MAX_WORLD_COORD);
+                    if (p.id() == null || !shots.add(p.id())) throw new IOException("弹药编号重复或无效");
+                }
+            }
+        } catch (IllegalArgumentException | NullPointerException e) { throw new IOException("录像数据损坏", e); }
+    }
+
+    private static void size(double n) throws IOException { if (!Double.isFinite(n) || n <= 0 || n > 4096) throw new IOException("载具尺寸无效"); }
+    private static void vec(ReplayVec3 p, double limit) throws IOException {
+        if (p == null || !p.finite() || Math.abs(p.x()) > limit || Math.abs(p.y()) > limit || Math.abs(p.z()) > limit) throw new IOException("录像坐标无效");
+    }
+    private static int count(DataInputStream in, int max, String what) throws IOException {
+        int n = in.readInt(); if (n < 0 || n > max) throw new IOException(what + "数量越界"); return n;
+    }
+    private static ReplayVec3 vector(DataInputStream in) throws IOException { return new ReplayVec3(in.readDouble(), in.readDouble(), in.readDouble()); }
+    private static void vector(DataOutputStream out, ReplayVec3 p) throws IOException { out.writeDouble(p.x()); out.writeDouble(p.y()); out.writeDouble(p.z()); }
+    private static void text(String s, int max, ReplayReadBudget budget) throws IOException {
+        if (s == null || s.length() > max || s.getBytes(StandardCharsets.UTF_8).length > max) throw new IOException("录像文本过长");
+        budget.add(48L + s.length() * 2L);
+    }
+    private static String string(DataInputStream in, int max, ReplayReadBudget budget) throws IOException {
+        int length = count(in, max, "文本"); budget.add(48L + length * 2L);
+        byte[] bytes = in.readNBytes(length); if (bytes.length != length) throw new EOFException("录像文本被截断");
+        try { return StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(bytes)).toString(); }
+        catch (CharacterCodingException e) { throw new IOException("录像文本编码无效", e); }
+    }
+    private static void string(DataOutputStream out, String s) throws IOException { byte[] bytes = s.getBytes(StandardCharsets.UTF_8); out.writeInt(bytes.length); out.write(bytes); }
+}

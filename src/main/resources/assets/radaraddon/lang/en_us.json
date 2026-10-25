@@ -1039,6 +1039,7 @@
   "key.radaraddon.myship": "Open Ship Yard (C)",
   "key.radaraddon.portableantiairmissilelauncherlockbutton": "MISSILE LAUNCHER AIMMING",
   "key.radaraddon.ppi_replay": "Wall PPI Replay (P)",
+  "key.radaraddon.observer": "Battle observer menu / leave observation",
   "radaraddon.ponder.airborne_radar/intro.header": "Airborne Radar",
   "radaraddon.ponder.airborne_radar/intro.text_1": "Airborne radar cockpit — face the nose; mount in the aircraft / VS craft",
   "radaraddon.ponder.airborne_radar/intro.text_2": "TWS scans wide; SCR densifies a sector; STT stares a single lock",
@@ -1677,5 +1678,17 @@
   "subtitles.radaraddon.contest_dispatch_heli": "Enemy: helicopters dispatched",
   "subtitles.radaraddon.contest_dispatch_tactical": "Enemy: tactical units dispatched",
   "subtitles.radaraddon.contest_dispatch_naval": "Enemy: naval units dispatched",
-  "subtitles.radaraddon.contest_node_empty": "Stronghold contest: nobody in the node"
+  "subtitles.radaraddon.contest_node_empty": "Stronghold contest: nobody in the node",
+  "subtitles.radaraddon.nuke_siren": "Air-raid siren: nuclear strike",
+  "subtitles.radaraddon.nuke_fall_clock": "Nuke impact countdown ticks",
+  "item.radaraddon.fab3000": "FAB-3000 M54",
+  "item.radaraddon.fab9000": "FAB-9000 M54",
+  "item.radaraddon.gbu57": "GBU-57A/B MOP",
+  "block.radaraddon.fab3000_rack": "Rack (FAB-3000)",
+  "block.radaraddon.fab9000_rack": "Rack (FAB-9000)",
+  "block.radaraddon.gbu57_rack": "Rack (GBU-57)",
+  "entity.radaraddon.heavy_bomb": "Heavy bomb",
+  "itemGroup.radaraddon.heavy_bombs": "Heavy Bombs",
+  "item.radaraddon.heavy_bomb.stats": "Mass %s kg · fill %s kg · power %s",
+  "item.radaraddon.heavy_bomb.load": "Right-click an empty rack to load; redstone drops it"
 }

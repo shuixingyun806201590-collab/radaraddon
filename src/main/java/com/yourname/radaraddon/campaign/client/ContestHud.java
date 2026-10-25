@@ -3297,7 +3297,7 @@ public final class ContestHud {
     }
 
     /** A vertical gradient through the palette over a rectangle (no end fades: a half of a split screen). */
-    private static void vgrad(ThreatCanvas c, double x, double y, double w, double h, int[] pal) {
+    static void vgrad(ThreatCanvas c, double x, double y, double w, double h, int[] pal) {
         int rows = 12;
         for (int r = 0; r < rows; r++) c.fill(rect(x, y + h * r / rows, w, h / rows + .3), sky(pal, (r + .5) / rows), .97f);
     }
@@ -3321,7 +3321,7 @@ public final class ContestHud {
     }
 
     /** A blast: a cluster of lobes and a hot core, cooling to dark orange (a: age 0..0.8). */
-    private static void fireball(ThreatCanvas c, double x, double y, double sz, double a, double seed) {
+    static void fireball(ThreatCanvas c, double x, double y, double sz, double a, double seed) {
         double k = outCubic(Math.min(1, a / .35)), lift = sz * (.5 * k + .5 * a);
         for (int j = 0; j < 6; j++) {
             double ang = seed + j * 2.4, rr = sz * (.35 + .25 * Math.abs(Math.sin(seed * 1.3 + j))) * (.5 + .9 * k);
@@ -3332,7 +3332,7 @@ public final class ContestHud {
     }
 
     /** Sky gradient across the cut-in band, fading at both ends. */
-    private static void skyBand(ThreatCanvas c, double cx, double bw, double y, double bh, int[] pal, float al) {
+    static void skyBand(ThreatCanvas c, double cx, double bw, double y, double bh, int[] pal, float al) {
         int cols = 64, rows = 12;
         for (int i = 0; i < cols; i++) {
             double fa = Math.min(1, (1 - Math.abs((i + .5) / cols * 2 - 1)) * 2.2);
@@ -3341,13 +3341,13 @@ public final class ContestHud {
     }
 
     /** Scanlines, the two texts (scissored to the band, steady while the scene shakes), band edges and red ticks. */
-    private static void cutTitle(GuiGraphics g, Font font, ThreatCanvas c, double t, double cx, double bw, double y, double bh,
+    static void cutTitle(GuiGraphics g, Font font, ThreatCanvas c, double t, double cx, double bw, double y, double bh,
                                  double top, double h, float al, double edge, String sub, String title) {
         cutTitle(g, font, c, t, cx, bw, y, bh, top, h, al, edge, sub, title, HOS);
     }
 
     /** The same, with the small line and the ticks in an accent colour (red for the enemy's moves, amber for ours). */
-    private static void cutTitle(GuiGraphics g, Font font, ThreatCanvas c, double t, double cx, double bw, double y, double bh,
+    static void cutTitle(GuiGraphics g, Font font, ThreatCanvas c, double t, double cx, double bw, double y, double bh,
                                  double top, double h, float al, double edge, String sub, String title, int accent) {
         c.begin();
         for (double ly = top; ly < top + h; ly += 2) c.fill(rect(cx - bw / 2, ly, bw, .7), 0x000000, .07f);
@@ -3366,7 +3366,7 @@ public final class ContestHud {
     }
 
     /** A cloud puff: a cluster of six soft discs. */
-    private static void puff(ThreatCanvas c, double x, double y, double r, int col, float al, double seed) {
+    static void puff(ThreatCanvas c, double x, double y, double r, int col, float al, double seed) {
         for (int i = 0; i < 6; i++) {
             double ox = (i - 2.5) * r * .42 + Math.sin(seed * 7 + i * 2.1) * r * .15, oy = -Math.abs(Math.sin(seed * 3 + i * 1.3)) * r * .35;
             double rr = r * (.45 + .25 * Math.abs(Math.sin(seed + i)));
@@ -3375,7 +3375,7 @@ public final class ContestHud {
     }
 
     /** One hill layer across the band, shifted by the camera pan times depth d. */
-    private static void hills(ThreatCanvas c, double cx, double pan, double base, double d, double step, double amp, double seed, int col, float al) {
+    static void hills(ThreatCanvas c, double cx, double pan, double base, double d, double step, double amp, double seed, int col, float al) {
         int k1 = (int) Math.ceil(640 / step) + 2, n = k1 + 3;
         double[] p = new double[2 * (n + 2)];
         p[0] = cx - 320 - 2 * step + pan * d; p[1] = base + 30;
@@ -3388,13 +3388,13 @@ public final class ContestHud {
         c.fill(p, col, al);
     }
 
-    private static int sky(int[] pal, double v) {
+    static int sky(int[] pal, double v) {
         double p = v * (pal.length - 1);
         int i = Math.min(pal.length - 2, (int) p);
         return mix(pal[i], pal[i + 1], p - i);
     }
 
-    private static int mix(int a, int b, double k) {
+    static int mix(int a, int b, double k) {
         int r = (int) (((a >> 16) & 255) + (((b >> 16) & 255) - ((a >> 16) & 255)) * k);
         int g = (int) (((a >> 8) & 255) + (((b >> 8) & 255) - ((a >> 8) & 255)) * k);
         int bl = (int) ((a & 255) + ((b & 255) - (a & 255)) * k);
@@ -3567,11 +3567,11 @@ public final class ContestHud {
 
     /* ---------------- helpers ---------------- */
 
-    private static double outCubic(double x) { return 1 - Math.pow(1 - x, 3); }
-    private static double lerp(double a, double b, double t) { return a + (b - a) * t; }
+    static double outCubic(double x) { return 1 - Math.pow(1 - x, 3); }
+    static double lerp(double a, double b, double t) { return a + (b - a) * t; }
     /** Hard on/off at 25 Hz between a and b, 1 elsewhere (no fades). */
-    private static double flicker(double t, double a, double b) { return t > a && t < b && ((int) Math.floor(t * 25)) % 2 == 1 ? .15 : 1; }
-    private static double[] rect(double x, double y, double w, double h) { return new double[]{x, y, x + w, y, x + w, y + h, x, y + h}; }
+    static double flicker(double t, double a, double b) { return t > a && t < b && ((int) Math.floor(t * 25)) % 2 == 1 ? .15 : 1; }
+    static double[] rect(double x, double y, double w, double h) { return new double[]{x, y, x + w, y, x + w, y + h, x, y + h}; }
 
     /** Five-pointed star, point up. */
     static double[] star(double cx, double cy, double r) {
@@ -3585,7 +3585,7 @@ public final class ContestHud {
     }
 
     /** Decrypt: characters settle left to right over dur seconds; the rest are random glyphs each frame. */
-    private static String decode(String s, double t, double dur) {
+    static String decode(String s, double t, double dur) {
         if (t <= 0) return "";
         if (t >= dur) return s;
         StringBuilder b = new StringBuilder(s.length());
@@ -3606,7 +3606,7 @@ public final class ContestHud {
     private static String clockText;
 
     /** Width at a preview pixel size (8 = Minecraft's own), with extra tracking between characters. */
-    private static double width(Font font, String s, double size, double track) {
+    static double width(Font font, String s, double size, double track) {
         return font.width(s) * fontScale(size) + track * Math.max(0, s.length() - 1);
     }
 
@@ -3620,7 +3620,7 @@ public final class ContestHud {
     }
 
     /** Text at a preview pixel size; align 0 left, 1 centre, 2 right; track adds px between characters. */
-    private static void text(GuiGraphics g, Font font, String s, double x, double y, double size, int rgb, float al, int align, double track) {
+    static void text(GuiGraphics g, Font font, String s, double x, double y, double size, int rgb, float al, int align, double track) {
         int a = (int) (Math.min(1, al) * 255);
         if (a < 8 || s.isEmpty()) return;   // the font turns alpha < 4 opaque
         float sc = fontScale(size);
@@ -3634,7 +3634,7 @@ public final class ContestHud {
         }
     }
 
-    private static void draw(GuiGraphics g, Font font, String s, double x, double y, float sc, int color) {
+    static void draw(GuiGraphics g, Font font, String s, double x, double y, float sc, int color) {
         g.pose().pushPose();
         double gs = Math.max(1, Minecraft.getInstance().getWindow().getGuiScale());
         g.pose().translate((float) (Math.round(x * gs) / gs), (float) (Math.round(y * gs) / gs), 0);   // on the screen pixel grid too

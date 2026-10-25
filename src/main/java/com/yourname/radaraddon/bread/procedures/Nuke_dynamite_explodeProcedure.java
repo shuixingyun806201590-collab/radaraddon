@@ -44,7 +44,8 @@ public class Nuke_dynamite_explodeProcedure {
     public static void executeAirbomb(LevelAccessor world,double x,double y,double z){execute(world,x,y,z,true,null,false);}
     public static void execute(LevelAccessor world,double x,double y,double z,boolean announceDrop){execute(world,x,y,z,announceDrop,null,false);}
     public static void execute(LevelAccessor world,double x,double y,double z,Entity source){execute(world,x,y,z,false,source==null?null:source.getUUID(),false);}
-    public static void executeAirbomb(LevelAccessor world,double x,double y,double z,Entity source){execute(world,x,y,z,true,source==null?null:source.getUUID(),false);}
+    /** The ground-attack AI's nuke (GA-7, AiNukeTag) blasts the same but is not announced. */
+    public static void executeAirbomb(LevelAccessor world,double x,double y,double z,Entity source){execute(world,x,y,z,!com.yourname.radaraddon.munitions.AiNukeTag.ai(source),source==null?null:source.getUUID(),false);}
     public static void execute(LevelAccessor world,double x,double y,double z,boolean announceDrop,java.util.UUID eventId,boolean guaranteedKill){
         if(!(world instanceof ServerLevel sl)||!Double.isFinite(x)||!Double.isFinite(y)||!Double.isFinite(z))return;
         java.util.UUID id=eventId==null?java.util.UUID.randomUUID():eventId;

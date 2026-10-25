@@ -4,7 +4,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.network.*;
 import net.minecraftforge.network.simple.SimpleChannel;
 public final class CampaignNetwork {
-    private static final String VERSION="9"; // 7: snapshot "sites" (strongholds) and DEPOT nodes; 8: kill notice (message 2); 9: wave-defence sites (CampaignSiegeView)
+    private static final String VERSION="10"; // 7: snapshot "sites" (strongholds) and DEPOT nodes; 8: kill notice (message 2); 9: wave-defence sites (CampaignSiegeView); 10: 14 slot types, inbound specials 100+, the nuke mission "nk" (CZ-1)
     private static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(new ResourceLocation("radaraddon","campaign"),()->VERSION,VERSION::equals,VERSION::equals);
     private CampaignNetwork(){}
     public static void init(){CHANNEL.registerMessage(0,CampaignSnapshotPacket.class,CampaignSnapshotPacket::encode,CampaignSnapshotPacket::decode,CampaignSnapshotPacket::handle,java.util.Optional.of(NetworkDirection.PLAY_TO_CLIENT));

@@ -48,7 +48,7 @@ public class SetHudCuesPacket {
 
     public static void encode(SetHudCuesPacket pkt, FriendlyByteBuf buf) {
         buf.writeBlockPos(pkt.pos);
-        int n = Math.min(3, pkt.ids.size());
+        int n = Math.min(8, pkt.ids.size());
         buf.writeByte(n);
         for (int i = 0; i < n; i++) buf.writeLong(pkt.ids.get(i));
         buf.writeBoolean(pkt.irObserve);

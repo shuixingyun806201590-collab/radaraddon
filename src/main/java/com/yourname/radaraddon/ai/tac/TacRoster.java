@@ -21,9 +21,12 @@ public final class TacRoster {
 	private TacRoster() {
 	}
 
-	/** True while the tactical AI or the ground-attack AI (GaRoster, GA-1) flies the hull: the old brains stand down for it. */
+	/**
+	 * True while the tactical AI, the ground-attack AI (GaRoster, GA-1) or the attack-helicopter AI (HeliRoster, HA-1) flies the hull:
+	 * the old brains stand down for it.
+	 */
 	public static synchronized boolean flies(long shipId) {
-		return ACTIVE.contains(shipId) || GaRoster.flies(shipId);
+		return ACTIVE.contains(shipId) || GaRoster.flies(shipId) || HeliRoster.flies(shipId);
 	}
 
 	/** The tactical AI itself flies the hull (not the ground-attack AI). */

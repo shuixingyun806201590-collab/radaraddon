@@ -21,6 +21,8 @@ public final class RadarQuery {
     public double gain = 28;
     public int rayBudget = 48;
     public long ownId;
+    /** 本机机体全部 id（主船 + 附属船），见 {@link AirframeGraph}。空时只排除 {@link #ownId}。 */
+    public long[] ownIds = AirframeGraph.NONE;
     public int seaLevel = 63;
     public long worldTick;
     public long worldSeed;
@@ -46,6 +48,14 @@ public final class RadarQuery {
     public int jamOwnIff;
     /** AI ground jam already decided outside the kernel. */
     public boolean jamForcedBlind;
+    /** 相干积累/信号处理增益（线性乘 SNR）。机载 PD/AESA 用，其余 1。 */
+    public double procGain = 1.0;
+    /** 多重 PRF 解模糊：不折叠距离、无盲速；零多普勒凹口只在下视主瓣杂波里生效。 */
+    public boolean multiPrf;
+
+    public boolean isOwn(long id) {
+        return id != 0L && (id == ownId || AirframeGraph.contains(ownIds, id));
+    }
 
     public RadarQuery copy() {
         RadarQuery q = new RadarQuery();
@@ -65,6 +75,7 @@ public final class RadarQuery {
         q.gain = gain;
         q.rayBudget = rayBudget;
         q.ownId = ownId;
+        q.ownIds = ownIds;
         q.seaLevel = seaLevel;
         q.worldTick = worldTick;
         q.worldSeed = worldSeed;
@@ -84,6 +95,8 @@ public final class RadarQuery {
         q.jamAirPlatform = jamAirPlatform;
         q.jamOwnIff = jamOwnIff;
         q.jamForcedBlind = jamForcedBlind;
+        q.procGain = procGain;
+        q.multiPrf = multiPrf;
         return q;
     }
 }

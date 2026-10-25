@@ -146,6 +146,7 @@ public class ServerEvents {
             } catch (Throwable ignored) {}
         });
         unloadClear(() -> com.yourname.radaraddon.radar.AntennaIndex.clearDimension(dim));
+        unloadClear(() -> com.yourname.radaraddon.radar.OwnAirframe.clearDimension(dim));
         unloadClear(() -> com.yourname.radaraddon.navalfc.NavalFcSlewBridge.clearDimension());
         unloadClear(() -> com.yourname.radaraddon.navalfc.CounterBatteryOps.clearDimension(dim));
         unloadClear(() -> com.yourname.radaraddon.munitions.NukeDetonationGuard.clearDimension(dim));

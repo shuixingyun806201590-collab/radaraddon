@@ -444,6 +444,7 @@ public final class ContraptionRackAccess {
                 if (nbt != null && nbt.contains("ForgeData")) fresh.put("ForgeData",nbt.getCompound("ForgeData").copy());
                 nbt = fresh;
             }
+			nbt = com.yourname.radaraddon.contraption.ContraptionBlockEntitySwap.fit(local, next, nbt);   // never another block's entity NBT (KH38 crash 10-25)
 			ace.setBlock(local, new StructureBlockInfo(local, next, nbt));
 			// Create keeps the old block entity on setBlock: swap it, or a fleet round stays a bread rack (user 10-21).
 			com.yourname.radaraddon.contraption.ContraptionBlockEntitySwap.sync(ace.getContraption(), ace.level(), local, next, nbt);
@@ -604,6 +605,7 @@ public final class ContraptionRackAccess {
 		if (nbt != null) {
 			nbt = nbt.copy();
 		}
+		if (next.getBlock() != hit.info().state().getBlock()) nbt = com.yourname.radaraddon.contraption.ContraptionBlockEntitySwap.fit(hit.local(), next, nbt);
 		hit.ace().setBlock(hit.local(), new StructureBlockInfo(hit.local(), next, nbt));
 		com.yourname.radaraddon.munition.MunitionLoad.onFired(sl, hit.original());
 		return true;
@@ -735,7 +737,16 @@ public final class ContraptionRackAccess {
 		if (hit == null) {
 			return null;
 		}
-		return hit.contraption().presentBlockEntities.get(hit.local());
+		BlockEntity be = hit.contraption().presentBlockEntities.get(hit.local());
+		if (be != null && !be.getType().isValid(hit.info().state()) && !level.isClientSide) {
+			// Another block's entity under this block (a launcher's NBT carried onto a bread rack, player crash 10-25 KH38): rebuild it
+			// for the block there, and store the fitted NBT so the contraption does not rebuild the wrong one on reload.
+			CompoundTag nbt = com.yourname.radaraddon.contraption.ContraptionBlockEntitySwap.fit(hit.local(), hit.info().state(), hit.info().nbt());
+			hit.ace().setBlock(hit.local(), new StructureBlockInfo(hit.local(), hit.info().state(), nbt));
+			com.yourname.radaraddon.contraption.ContraptionBlockEntitySwap.sync(hit.contraption(), level, hit.local(), hit.info().state(), nbt);
+			be = hit.contraption().presentBlockEntities.get(hit.local());
+		}
+		return be;
 	}
 
 	public static void flushBe(ServerLevel sl, BlockPos originalPos) {
