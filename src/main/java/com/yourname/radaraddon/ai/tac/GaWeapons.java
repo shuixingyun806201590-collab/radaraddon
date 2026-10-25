@@ -1,0 +1,140 @@
+package com.yourname.radaraddon.ai.tac;
+
+import com.yourname.radaraddon.BreadMissileVsSafety;
+import com.yourname.radaraddon.MissileGuidanceSystem;
+import com.yourname.radaraddon.ai.BvrShotWindow;
+import com.yourname.radaraddon.airborne.PendingPgBind;
+import com.yourname.radaraddon.bread.cannon.RocketpodOps;
+import com.yourname.radaraddon.bread.entity.MissiletansheEntity;
+import com.yourname.radaraddon.bread.entity.RocketstanshewuEntity;
+import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities;
+import com.yourname.radaraddon.bread.procedures.McreatorArrow;
+import com.yourname.radaraddon.bread.procedures.RackVsLaunch;
+import com.yourname.radaraddon.deadlystrike.DsLaunchContext;
+import com.yourname.radaraddon.munitions.TaovHeBlast;
+import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.registries.ForgeRegistries;
+
+/**
+ * The ground-attack AI's virtual weapons (GA-1; user 10-25 "虚空弹", rockets unlimited): racks and pods on the hull are never used.
+ * AGM: the virtual laser-guided round the helicopters fire (AiHeliAgmLegacy.spawn's entity, tags and guidance, guided at the ship; that
+ * class must stay a verbatim pre-10-18 copy, so the launch is repeated here). Rockets: the rocket pod's own
+ * projectile (RocketpodOps.spawnRocket's entity, damage, motor cap and default 8-tick fuse), spawned outside the hull beside the nose.
+ * Gun and flares: TacWeapons. Top-level class.
+ */
+final class GaWeapons {
+	private static final ResourceLocation ROCKET_SOUND = new ResourceLocation("radaraddon", "rocket_launcher");
+	private static final ResourceLocation AGM_SOUND = new ResourceLocation("radaraddon", "missile_launcher");
+
+	private GaWeapons() {
+	}
+
+	/** One AGM at the VS hull from in front of the nose (AiHeliAgmLegacy.spawn); false when the hull is behind us or nothing spawned. */
+	static boolean agm(ServerLevel sl, Object ship, long myId, GaTarget t) {
+		if (t == null || t.shipId <= 0L) return false;
+		long tgtId = t.shipId;
+		double tx = t.pos.x, ty = t.pos.y, tz = t.pos.z;
+		BlockPos brain = TacSense.brainPos(ship);
+		Vec3 center = VS2ReflectionHelper.getShipPos(ship);
+		if (center == null) return false;
+		Vec3 nose = VS2ReflectionHelper.getShipNose(ship);
+		if (nose == null) nose = VS2ReflectionHelper.getShipForward(ship);
+		nose = nose == null || nose.lengthSqr() < 1.0e-8 ? new Vec3(0, 0, 1) : nose.normalize();
+		double hx = tx - center.x, hz = tz - center.z, horiz = Math.hypot(hx, hz), nh = Math.hypot(nose.x, nose.z);
+		if (horiz > 1.0 && nh > 1.0e-4 && (nose.x * hx + nose.z * hz) / (nh * horiz) < 0.0) return false;
+		double along = 10.0;
+		AABB box = VS2ReflectionHelper.getShipAABB(ship);
+		if (box != null) along = Math.abs(nose.x) * box.getXsize() * 0.5 + Math.abs(nose.y) * box.getYsize() * 0.5 + Math.abs(nose.z) * box.getZsize() * 0.5 + 8.0;
+		Vec3 spawn = VS2ReflectionHelper.ejectOutsideShipWorld(sl, center.add(nose.scale(along)), nose);
+		spawn = spawn == null ? center.add(nose.scale(along)) : spawn.add(nose.scale(2.0));
+		Vec3 d = new Vec3(tx - spawn.x, ty - spawn.y, tz - spawn.z);
+		if (d.length() < 1.0e-3) return false;
+		d = d.normalize();
+		if (d.y < -0.35) {
+			double h = Math.hypot(d.x, d.z), k = h > 1.0e-4 ? Math.sqrt(Math.max(1.0e-6, 1.0 - 0.35 * 0.35)) / h : 0;
+			d = new Vec3(d.x * k, -0.35, d.z * k);
+		}
+		DsLaunchContext.begin(tgtId, false);
+		try {
+			Projectile missile = McreatorArrow.of(new MissiletansheEntity(MianbaosModernwarfareModEntities.MISSILETANSHE.get(), sl), 20, 5);
+			missile.setPos(spawn.x, spawn.y, spawn.z);
+			missile.shoot(d.x, d.y, d.z, 2.8f, 0.0f);
+			BvrShotWindow.lookAlong(missile, d);
+			if (missile instanceof AbstractArrow arrow) {
+				arrow.pickup = AbstractArrow.Pickup.DISALLOWED;
+				arrow.setNoGravity(true);
+			}
+			CompoundTag nbt = missile.getPersistentData();
+			nbt.putBoolean("ai_controlled", true);
+			nbt.putLong("ai_target_ship", tgtId);
+			nbt.putLong("target_ship", tgtId);
+			nbt.putLong("radaraddon_host_ship", myId);
+			nbt.putString("radaraddon_guidance", "PROPORTIONAL");
+			nbt.putBoolean("radaraddon_guided", true);
+			nbt.putBoolean("radaraddon_gps_only", true);
+			nbt.putFloat(TaovHeBlast.NBT_AI_HE, TaovHeBlast.AGM1_POWER);
+			nbt.putBoolean("\u5750\u6807\u6A21\u5F0F", true);
+			nbt.putBoolean("\u9501\u5B9A\u6A21\u5F0D", false);
+			nbt.putDouble("target_x", tx);
+			nbt.putDouble("target_y", ty);
+			nbt.putDouble("target_z", tz);
+			nbt.putDouble("x_target", tx);
+			nbt.putDouble("y_target", ty);
+			nbt.putDouble("z_target", tz);
+			if (brain != null) RackVsLaunch.stampShipVelocityBeforeSpawn(missile, sl, brain);
+			sl.addFreshEntity(missile);
+			missile.setDeltaMovement(d.x * 2.8, d.y * 2.8, d.z * 2.8);
+			DsLaunchContext.stampIfPending(missile);
+			PendingPgBind.onSpawned(missile);
+			MissileGuidanceSystem.register(missile, tgtId);
+			var sound = ForgeRegistries.SOUND_EVENTS.getValue(AGM_SOUND);
+			if (sound != null) sl.playSound(null, spawn.x, spawn.y, spawn.z, sound, SoundSource.BLOCKS, 4.5f, 0.85f);
+			return true;
+		} catch (Throwable ignored) {
+			return false;
+		} finally {
+			DsLaunchContext.end();
+		}
+	}
+
+	/** One pod rocket at the aim point from beside the nose (side -1 / +1 alternates the wing). */
+	static boolean rocket(ServerLevel sl, Object ship, Vec3 own, Vec3 nose, Vec3 aim, int side) {
+		if (own == null || aim == null) return false;
+		Vec3 n = nose == null || nose.lengthSqr() < 1.0e-8 ? new Vec3(0, 0, 1) : nose.normalize();
+		Vec3 dir = aim.subtract(own);
+		dir = dir.lengthSqr() < 1.0e-6 ? n : dir.normalize();
+		double along = 10.0;
+		AABB box = VS2ReflectionHelper.getShipAABB(ship);
+		if (box != null) along = Math.abs(n.x) * box.getXsize() * 0.5 + Math.abs(n.y) * box.getYsize() * 0.5 + Math.abs(n.z) * box.getZsize() * 0.5 + 6.0;
+		Vec3 right = new Vec3(-n.z, 0, n.x);
+		right = right.lengthSqr() < 1.0e-6 ? new Vec3(1, 0, 0) : right.normalize();
+		Vec3 at = own.add(n.scale(along)).add(right.scale(2.5 * side));
+		Vec3 clear = VS2ReflectionHelper.ejectOutsideShipWorld(sl, at, n);
+		if (clear != null) at = clear.add(n);
+		RocketstanshewuEntity r = new RocketstanshewuEntity(MianbaosModernwarfareModEntities.ROCKETSTANSHEWU.get(), sl);
+		r.setBaseDamage(16);
+		r.setKnockback(4);
+		r.setSilent(true);
+		r.setNoGravity(true);
+		r.pickup = AbstractArrow.Pickup.DISALLOWED;
+		r.setPos(at.x, at.y, at.z);
+		r.getPersistentData().putFloat(RocketpodOps.NBT_MOTOR_CAP, RocketpodOps.LIGHT_MOTOR_CAP);
+		r.getPersistentData().putInt(BreadMissileVsSafety.NBT_ARM_TICKS, 8);
+		r.shoot(dir.x, dir.y, dir.z, RocketpodOps.LIGHT_SPEED, 0.5F);
+		BlockPos brain = TacSense.brainPos(ship);
+		if (brain != null) RackVsLaunch.stampShipVelocityBeforeSpawn(r, sl, brain, false);
+		if (!sl.addFreshEntity(r)) return false;
+		var sound = side > 0 ? ForgeRegistries.SOUND_EVENTS.getValue(ROCKET_SOUND) : null;
+		if (sound != null) sl.playSound(null, at.x, at.y, at.z, sound, SoundSource.BLOCKS, 5.0F, 0.8F);
+		return true;
+	}
+}

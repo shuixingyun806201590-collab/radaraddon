@@ -97,9 +97,9 @@ footer { grid-area: time; background: var(--panel); border-top: 1px solid var(--
 
 <div class="app">
   <header>
-    <h1>战术AI机动台<small>新空战 AI · 虚空武器 · 按名单启用</small></h1>
+    <h1>战术AI机动台<small>新空战 AI · 对地攻击 AI · 虚空武器</small></h1>
     <span class="spacer"></span>
-    <span class="src">双方都由游戏同一套 TAOV 0.7.21 飞控方程驾驶 · 蓝方决策 = TacPlanner.java 同一份规则</span>
+    <span class="src">飞机都由游戏同一套 TAOV 0.7.21 飞控方程驾驶 · 蓝方决策 = TacPlanner.java / GaPlanner.java 同一份规则</span>
   </header>
 
   <div id="view">
@@ -117,15 +117,19 @@ footer { grid-area: time; background: var(--panel); border-top: 1px solid var(--
       <h2>开局</h2>
       <div class="picks" id="scenes"></div>
     </section>
-    <section>
+    <section id="foeBox">
       <h2>对手</h2>
       <div class="picks" id="foes"></div>
+    </section>
+    <section>
+      <h2>对地攻击（jh17 默认）</h2>
+      <div class="picks" id="gascenes"></div>
     </section>
     <section>
       <h2>选项</h2>
       <div style="display:flex;flex-direction:column;gap:8px">
         <label class="check"><input id="incoming" type="checkbox"> 第 3 秒一枚导弹从右前方 2 km 来袭</label>
-        <div class="row"><label for="secs">时长</label><input id="secs" type="range" min="20" max="120" step="10" value="60"><output id="secsO">60 s</output></div>
+        <div class="row"><label for="secs">时长</label><input id="secs" type="range" min="20" max="240" step="10" value="60"><output id="secsO">60 s</output></div>
         <label class="check"><input id="follow" type="checkbox" checked> 镜头跟随蓝方</label>
         <label class="check"><input id="whole" type="checkbox"> 显示整条航迹</label>
       </div>
@@ -146,7 +150,7 @@ footer { grid-area: time; background: var(--panel); border-top: 1px solid var(--
       <h2>事件</h2>
       <ul class="events" id="events"></ul>
     </section>
-    <p class="note">导弹与干扰弹只是示意（比例导引；横切 60–120° 时投放干扰弹会骗走来弹），用来看决策与机动，不代表游戏里的导弹性能。地面为 y = 0 的平地。</p>
+    <p class="note">导弹、火箭弹与干扰弹只是示意（比例导引；横切 60–120° 时投放干扰弹会骗走来弹；火箭弹直线飞、8 m 内算命中），用来看决策与机动，不代表游戏里的弹药性能。地面为 y = 0 的平地。对地攻击：红块 = 当前攻击目标，红点 = 其他地面目标。</p>
   </aside>
 
   <footer>
@@ -642,25 +646,388 @@ const TACSIM = (() => {
   return { run, SCENES, FOES, BODY_GAP };
 })();
 // END tac_sim
+// BEGIN ga_planner
+// The ground-attack AI (GA-1), line for line the same as src/main/java/com/yourname/radaraddon/ai/tac/GaPlanner.java (uses TAC.gunLead
+// and TAC.C.WM_KNEE from the block above); tools/ai/test_ga_planner.py runs both on the same pictures and compares.
+const GA = (() => {
+  const DEG = Math.PI / 180;
+  const C = { FLOOR_AGL: 50, FLOOR_LOOK: 4, FLOOR_CLIMB: 0.4, HARD_FLOOR: 25, PATROL_AGL_LO: 250, PATROL_AGL_HI: 500, PATROL_RADIUS: 700,
+    DEFEND_TTI: 6, FLARE_TTI: 4, FLARE_GAP: 1.0, APPROACH_AGL: 500, HOLD_BAND: 60, APPROACH_ADD: 10,
+    AGM_MIN: 1500, AGM_MAX: 4000, AGM_CONE: 35 * DEG, AGM_GAP: 12, DIVE_START: 1500, DIVE_MAX: 35 * DEG, BAD_ANGLE: 60 * DEG, MISSED: 100 * DEG, MISS_RANGE: 500,
+    ROCKET_MIN: 300, ROCKET_MAX: 1200, ROCKET_CONE: 4 * DEG, ROCKET_SPEED: 80, GUN_MIN: 120, GUN_MAX: 900, GUN_CONE: 4 * DEG, ROCKET_STEER: 540,
+    PULL_RANGE: 300, PULL_FLOOR: 80, EGRESS_RANGE: 800, EGRESS_CLIMB: 0.2, EGRESS_FLARE_TIME: 3, EGRESS_FLARE_GAP: 0.7, EGRESS_MAX: 25,
+    ORBIT_RADIUS: 800, ORBIT_AGL: 450, ORBIT_MIN: 4, ORBIT_MAX: 40, REATTACK_TURN: 90 * DEG, TURN_IN_TOL: 20 * DEG,
+    MIN_CLEAR: 40, SEP_LEAD: 1.0, SPEED_MAX_ADD: 25, SPEED_MIN_K: 0.55, TURN_ANGLE: 20 * DEG };
+  const LABEL = { PATROL: "巡逻", APPROACH: "进场", DIVE: "俯冲攻击", EGRESS: "飞越脱离", ORBIT: "盘旋找角度", SEPARATE: "避撞",
+    DEFEND_MISSILE: "规避导弹", FLOOR: "拉起" };
+  const ZERO = [0, 0, 0], UP = [0, 1, 0];
+  const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const scale = (a, k) => [a[0] * k, a[1] * k, a[2] * k], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const len = a => Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
+  const unit = a => { const l = len(a); return l < 1e-9 ? ZERO : scale(a, 1 / l); };
+  const flat = a => [a[0], 0, a[2]], finite = a => a.every(Number.isFinite);
+  const angle = (a, b) => { const la = len(a), lb = len(b); if (la < 1e-9 || lb < 1e-9) return 0; return Math.acos(Math.max(-1, Math.min(1, dot(a, b) / (la * lb)))); };
+  const yaw = (a, r) => { const c = Math.cos(r), s = Math.sin(r); return [a[0] * c + a[2] * s, a[1], -a[0] * s + a[2] * c]; };
+  const clamp = (v, lo, hi) => v < lo ? lo : v > hi ? hi : v;
+  const round = Math.round;
+  const cmd = (mode, dir, speed, why) => ({ mode, dir, speed, fireAgm: false, fireRockets: false, fireGun: false, flare: false, rocketAim: null, gunAim: null, why });
+  const cruiseOf = p => p.cruise > 1 ? p.cruise : 48;
+  const newMemory = () => ({ mode: "PATROL", phase: "PATROL", modeSince: -1e9, phaseSince: -1e9, lastAgm: -1e9, lastFlare: -1e9, lastTarget: -1e9,
+    passHeading: 0, attackBearing: 0, orbitSide: 1, anchor: null, passes: 0, shotsAgm: 0, agmPass: -1 });
+  const noseOf = p => len(unit(p.nose)) < 0.5 ? [0, 0, 1] : unit(p.nose);
+
+  function plan(p, m) {
+    const c = guard(p, decide(p, m));
+    if (c.mode !== m.mode) { m.mode = c.mode; m.modeSince = p.t; }
+    if (p.hasTarget) m.lastTarget = p.t;
+    return c;
+  }
+
+  function decide(p, m) {
+    if (m.anchor == null) m.anchor = p.pos;
+    const nose = noseOf(p);
+    let flare = false, tti = Infinity, mrel = ZERO;
+    if (p.hasThreat) {
+      mrel = sub(p.mpos, p.pos);
+      const closing = -dot(sub(p.mvel, p.vel), unit(mrel));
+      if (closing > 1) tti = len(mrel) / closing;
+      if (tti < C.FLARE_TTI && p.t - m.lastFlare >= C.FLARE_GAP) { flare = true; m.lastFlare = p.t; }
+    }
+    let fireAgm = false;
+    if (p.hasAgm && p.agm > 0 && m.agmPass !== m.passes && p.t - m.lastAgm >= C.AGM_GAP && len(flat(nose)) > 0.3) {
+      const arel = sub(p.apos, p.pos), ra = len(arel);
+      if (ra >= C.AGM_MIN && ra <= C.AGM_MAX && angle(flat(nose), flat(arel)) < C.AGM_CONE) { fireAgm = true; m.lastAgm = p.t; m.agmPass = m.passes; m.shotsAgm++; }
+    }
+    const c = steer(p, m, nose, tti, mrel);
+    c.fireAgm = fireAgm;
+    if (flare) c.flare = true;
+    return c;
+  }
+
+  function steer(p, m, nose, tti, mrel) {
+    const cruise = cruiseOf(p), vmax = cruise + C.SPEED_MAX_ADD;
+    if (p.agl < C.HARD_FLOOR || p.aglAhead < C.FLOOR_AGL) {
+      if (m.phase === "DIVE") endPass(p, m, nose);
+      let h = unit(flat(nose));
+      if (len(h) < 0.5) h = unit(flat(p.vel));
+      if (len(h) < 0.5) h = [0, 0, 1];
+      return cmd("FLOOR", add(scale(h, Math.sqrt(1 - C.FLOOR_CLIMB * C.FLOOR_CLIMB)), scale(UP, C.FLOOR_CLIMB)), cruise,
+        "离地 " + round(p.agl) + " m，前方最低 " + round(p.aglAhead) + " m");
+    }
+    if (tti < C.DEFEND_TTI) {
+      if (m.phase === "DIVE") endPass(p, m, nose);
+      const los = unit(flat(mrel)), a = yaw(los, 90 * DEG), b = yaw(los, -90 * DEG);
+      let beam = dot(a, nose) >= dot(b, nose) ? a : b;
+      if (p.agl > 3 * C.FLOOR_AGL) beam = unit(add(scale(beam, 0.95), [0, -0.3, 0]));
+      return cmd("DEFEND_MISSILE", beam, vmax, "来弹 " + tti.toFixed(1) + " s，横切");
+    }
+    if (p.hasNear) {
+      const nrel = sub(p.npos, p.pos);
+      const clear = len(nrel) - p.nearGap, nvc = -dot(sub(p.nvel, p.vel), unit(nrel));
+      if (clear < C.MIN_CLEAR + Math.max(0, nvc) * C.SEP_LEAD && (nvc > 1 || clear < C.MIN_CLEAR * 0.5)) {
+        let away = unit(flat(sub(p.pos, p.npos))), side = yaw(unit(flat(nrel)), 90 * DEG);
+        if (dot(side, nose) < 0) side = scale(side, -1);
+        if (len(away) < 0.5) away = side;
+        return cmd("SEPARATE", unit(add(add(away, side), [0, 0.3, 0])), cruise, "邻机只隔 " + round(clear) + " m，避让");
+      }
+    }
+    if (!p.hasTarget) {
+      setPhase(m, "PATROL", p.t);
+      const to = flat(sub(m.anchor, p.pos)), d = len(to), inn = unit(to);
+      let dirH;
+      if (d < 1) dirH = unit(flat(nose));
+      else if (d > C.PATROL_RADIUS * 1.5) dirH = inn;
+      else dirH = unit(add(yaw(inn, 90 * DEG), scale(inn, (d - C.PATROL_RADIUS) / C.PATROL_RADIUS)));
+      if (len(dirH) < 0.5) dirH = [0, 0, 1];
+      const y = p.agl < C.PATROL_AGL_LO ? 0.25 : p.agl > C.PATROL_AGL_HI ? -0.15 : 0;
+      return cmd("PATROL", unit(add(dirH, [0, y, 0])), cruise, "无地面目标，盘旋");
+    }
+    const rel = sub(p.tpos, p.pos), relH = flat(rel);
+    const r = len(rel), rh = len(relH), offNose = angle(flat(nose), relH);
+    const bearing = Math.atan2(-relH[0], -relH[2]);
+    if (m.phase === "PATROL") {
+      if (rh > C.ORBIT_RADIUS * 1.5) setPhase(m, "APPROACH", p.t);
+      else if (rh < C.DIVE_START && offNose < C.BAD_ANGLE && p.agl > 2 * C.PULL_FLOOR) setPhase(m, "DIVE", p.t);
+      else startOrbit(p, m, bearing);
+    }
+    if (m.phase === "APPROACH") {
+      if (rh < C.DIVE_START) {
+        if (offNose < C.BAD_ANGLE) setPhase(m, "DIVE", p.t);
+        else startOrbit(p, m, bearing);
+      } else {
+        const d = unit(add(unit(relH), [0, hold(p.agl, C.APPROACH_AGL), 0]));
+        return cmd("APPROACH", d, cruise + C.APPROACH_ADD, "进场 " + round(rh) + " m");
+      }
+    }
+    if (m.phase === "DIVE") {
+      const rAim = rocketLead(p.pos, p.vel, p.tpos, p.tvel), gAim = TAC.gunLead(p.pos, p.tpos, p.tvel);
+      const pull = r < C.PULL_RANGE || p.agl + Math.min(0, p.vel[1]) * C.FLOOR_LOOK < C.PULL_FLOOR;
+      const missed = rh > 1 && rh < C.MISS_RANGE && offNose > C.MISSED;
+      if (pull || missed) endPass(p, m, nose);
+      else {
+        let d = unit(sub(r > C.ROCKET_STEER ? rAim : gAim, p.pos));
+        const minY = -Math.sin(C.DIVE_MAX);
+        if (d[1] < minY) {
+          let h = unit(flat(d));
+          if (len(h) < 0.5) h = unit(flat(nose));
+          if (len(h) < 0.5) h = [0, 0, 1];
+          d = add(scale(h, Math.cos(C.DIVE_MAX)), [0, minY, 0]);
+        }
+        const c = cmd("DIVE", d, cruise, "俯冲攻击 " + round(r) + " m");
+        c.rocketAim = rAim;
+        c.gunAim = gAim;
+        c.fireRockets = r >= C.ROCKET_MIN && r <= C.ROCKET_MAX && angle(nose, sub(rAim, p.pos)) < C.ROCKET_CONE;
+        c.fireGun = p.gun && r >= C.GUN_MIN && r <= C.GUN_MAX && angle(nose, sub(gAim, p.pos)) < C.GUN_CONE;
+        return c;
+      }
+    }
+    let out = unit(scale(relH, -1));
+    if (len(out) < 0.5) out = unit(flat(nose));
+    if (len(out) < 0.5) out = [0, 0, 1];
+    if (m.phase === "EGRESS") {
+      const h = [Math.sin(m.passHeading), 0, Math.cos(m.passHeading)];
+      if (rh > C.EGRESS_RANGE && dot(relH, h) < 0 || p.t - m.phaseSince > C.EGRESS_MAX) startOrbit(p, m, bearing);
+      else {
+        const c = cmd("EGRESS", unit(add(h, [0, C.EGRESS_CLIMB, 0])), vmax, "飞越脱离 " + round(rh) + " m");
+        if (p.t - m.phaseSince < C.EGRESS_FLARE_TIME && p.t - m.lastFlare >= C.EGRESS_FLARE_GAP) { c.flare = true; m.lastFlare = p.t; }
+        return c;
+      }
+    }
+    const since = p.t - m.phaseSince, diff = wrap(m.attackBearing - bearing);
+    if (since >= C.ORBIT_MIN && rh > C.ORBIT_RADIUS * 0.6 && (Math.abs(diff) < C.TURN_IN_TOL || since > C.ORBIT_MAX)) {
+      setPhase(m, "DIVE", p.t);
+      return cmd("DIVE", unit(add(unit(relH), [0, -0.2, 0])), cruise, "找到角度，转入攻击");
+    }
+    const tangent = scale([out[2], 0, -out[0]], m.orbitSide);
+    const dirH = unit(add(tangent, scale(out, (C.ORBIT_RADIUS - rh) / C.ORBIT_RADIUS)));
+    return cmd("ORBIT", unit(add(dirH, [0, hold(p.agl, C.ORBIT_AGL), 0])), cruise,
+      "盘旋 " + round(rh) + " m，离进入角还差 " + round(Math.abs(diff) / DEG) + "°");
+  }
+
+  function setPhase(m, phase, t) { if (m.phase !== phase) { m.phase = phase; m.phaseSince = t; } }
+
+  function endPass(p, m, nose) {
+    let h = flat(p.vel);
+    if (len(h) < 1) h = flat(nose);
+    m.passHeading = Math.atan2(h[0], h[2]);
+    m.passes++;
+    setPhase(m, "EGRESS", p.t);
+  }
+
+  function startOrbit(p, m, bearing) {
+    m.orbitSide = -m.orbitSide;
+    m.attackBearing = wrap(bearing + m.orbitSide * C.REATTACK_TURN);
+    setPhase(m, "ORBIT", p.t);
+  }
+
+  const hold = (agl, want) => agl < want - C.HOLD_BAND ? 0.2 : agl > want + 2 * C.HOLD_BAND ? -0.12 : 0;
+  const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+
+  function rocketLead(own, vel, tpos, tvel) {
+    const rs = len(vel) + C.ROCKET_SPEED;
+    let s = len(sub(tpos, own)) / rs, aim = tpos;
+    for (let i = 0; i < 2; i++) { aim = add(tpos, scale(tvel, s)); s = len(sub(aim, own)) / rs; }
+    return aim;
+  }
+
+  function guard(p, c) {
+    const nose = noseOf(p);
+    let d = c.dir == null || !finite(c.dir) || len(c.dir) < 1e-6 ? nose : unit(c.dir);
+    if (c.mode !== "FLOOR") {
+      const v = Math.max(len(p.vel), 30);
+      let minY = p.agl < C.FLOOR_AGL * 1.5 ? 0 : -1;
+      if (p.agl + d[1] * v * C.FLOOR_LOOK < C.FLOOR_AGL) minY = Math.max(minY, 0.1);
+      if (d[1] < minY) {
+        let h = unit(flat(d));
+        if (len(h) < 0.5) h = unit(flat(nose));
+        if (len(h) < 0.5) h = [0, 0, 1];
+        d = add(scale(h, Math.sqrt(1 - minY * minY)), [0, minY, 0]);
+      }
+    }
+    c.dir = d;
+    const cruise = cruiseOf(p);
+    let s = Number.isFinite(c.speed) ? c.speed : cruise;
+    const vz = dot(p.vel, nose);
+    if (angle(nose, d) > C.TURN_ANGLE && vz > 20) s = Math.min(s, vz / TAC.C.WM_KNEE);
+    c.speed = clamp(s, Math.max(25, cruise * C.SPEED_MIN_K), cruise + C.SPEED_MAX_ADD);
+    return c;
+  }
+
+  return { C, LABEL, plan, newMemory, rocketLead };
+})();
+// END ga_planner
+// BEGIN ga_sim
+// Ground-attack closed loop (GA-1): blue flown by TAOV's law (3 physics steps per tick) and steered by GA.plan every tick, written the way
+// TaovAirFlightBridge writes it. Targets sit on flat ground / sea at y = 0. The glue is GaPilot's: the pass target is the nearest target,
+// held through a dive and its egress; the AGM salvo is two rounds 20 ticks apart, the second at the second-nearest VS hull in range (or the
+// same one); rockets every ROCKET_EVERY ticks at the rocket lead point, unlimited; cruise fixed at CRUISE m/s. AGMs, rockets and the incoming missile are illustrative.
+const GASIM = (() => {
+  const TICK = TAOV.TICK, STEPS = Math.round(TAOV.TICK / TAOV.PHYS);
+  const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const scale = (a, k) => [a[0] * k, a[1] * k, a[2] * k], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const len = a => Math.sqrt(dot(a, a)), unit = a => { const l = len(a); return l < 1e-9 ? [0, 0, 0] : scale(a, 1 / l); };
+  const hlen = a => Math.hypot(a[0], a[2]);
+  const angle = (a, b) => { const la = len(a), lb = len(b); return la < 1e-9 || lb < 1e-9 ? 0 : Math.acos(Math.max(-1, Math.min(1, dot(a, b) / (la * lb)))); };
+  // GaPilot: AGM_ROUNDS virtual AGMs, second round SALVO_GAP ticks after the first; rockets every ROCKET_EVERY ticks
+  const AGM_ROUNDS = 8, SALVO_GAP = 20, ROCKET_EVERY = 3, CRUISE = 55;
+  const AGM = { speed: 250, life: 25, accel: 120 }, RED = { speed: 300, life: 12, accel: 300 };
+  const HIT = 8, DECOY_MIN = 60 * Math.PI / 180, DECOY_MAX = 120 * Math.PI / 180;
+  const ship = (x, z, vx, vz) => ({ kind: "ship", p: [x, 3, z], v: [vx || 0, 0, vz || 0], hits: 0 });
+  const player = (x, z) => ({ kind: "player", p: [x, 1, z], v: [0, 0, 0], hits: 0 });
+  const SCENES = {
+    ga_two: { label: "海面两艘 VS 船 4 km", targets: () => [ship(-80, 3800, 4, 0), ship(110, 3950, -3, 2)] },
+    ga_one: { label: "地面一辆 VS 车 3.5 km", targets: () => [ship(150, 3500, 0, 6)] },
+    ga_player: { label: "地面玩家 2.5 km（无 VS）", targets: () => [player(200, 2500)] },
+    ga_mixed: { label: "玩家 + VS 车", targets: () => [player(0, 3000), ship(320, 3400, 5, 0)] },
+    ga_close: { label: "目标在侧后 700 m", targets: () => [ship(600, -350, 0, 0)] }
+  };
+
+  function picture(t, s, tgt, agmT, threat, agmLeft) {
+    let ahead = s.p[1];
+    for (let k = 1; k <= GA.C.FLOOR_LOOK; k++) ahead = Math.min(ahead, s.p[1] + s.v[1] * k);
+    return { t, pos: s.p.slice(), vel: s.v.slice(), nose: TAOV.noseOf(s), agl: s.p[1], aglAhead: ahead, cruise: CRUISE,
+      hasTarget: !!tgt, tpos: tgt ? tgt.p.slice() : [0, 0, 0], tvel: tgt ? tgt.v.slice() : [0, 0, 0],
+      hasAgm: !!agmT, apos: agmT ? agmT.p.slice() : [0, 0, 0], agm: agmLeft, gun: true,
+      hasThreat: !!threat, mpos: threat ? threat.p.slice() : [0, 0, 0], mvel: threat ? threat.v.slice() : [0, 0, 0],
+      hasNear: false, npos: [0, 0, 0], nvel: [0, 0, 0], nearGap: 30 };
+  }
+
+  function guide(mi, goal, gv) {
+    const r = sub(goal, mi.p), rl = len(r), vrel = sub(gv, mi.v);
+    const omega = scale([r[1] * vrel[2] - r[2] * vrel[1], r[2] * vrel[0] - r[0] * vrel[2], r[0] * vrel[1] - r[1] * vrel[0]], 1 / Math.max(rl * rl, 1));
+    const vm = mi.v;
+    let a = scale([omega[1] * vm[2] - omega[2] * vm[1], omega[2] * vm[0] - omega[0] * vm[2], omega[0] * vm[1] - omega[1] * vm[0]], 4);
+    if (len(a) > mi.accel) a = scale(unit(a), mi.accel);
+    const boost = len(mi.v) < mi.top ? scale(unit(mi.v), 120) : [0, 0, 0];
+    mi.v = add(mi.v, scale(add(a, boost), TICK));
+    mi.p = add(mi.p, scale(mi.v, TICK));
+    return rl;
+  }
+
+  function run(o) {
+    o = Object.assign({ scene: "ga_two", incoming: false, seconds: 120, alt: 500, speed: CRUISE }, o || {});
+    const sc = SCENES[o.scene] || SCENES.ga_two, targets = sc.targets();
+    const s = TAOV.newState({ pos: [0, o.alt, 0], vel: [0, 0, o.speed], nose: [0, 0, 1] }), kn = TAOV.params(TAOV.TUNES.blueprint);
+    const mem = GA.newMemory();
+    const frames = [], events = [], modes = [], missiles = [], rockets = [];
+    const stats = { agm: 0, agmHits: 0, agmLocks: [], rockets: 0, rocketHits: 0, gunTime: 0, flares: 0, passes: 0, minAgl: Infinity,
+      maxOut: 0, diveBearings: [], firstAgm: null, defeated: 0, hitsOnBlue: 0 };
+    let lastMode = null, lastPhase = "PATROL", cur = null, agmLeft = AGM_ROUNDS, pending = null, lastRocket = -99, redLaunched = false, side = 1;
+    for (let k = 0; k <= Math.round(o.seconds / TICK); k++) {
+      const t = k * TICK;
+      // targets move; the pass target is held through a dive and its egress
+      for (const g of targets) g.p = add(g.p, scale(g.v, TICK));
+      const near = (list) => list.slice().sort((a, b) => len(sub(a.p, s.p)) - len(sub(b.p, s.p)));
+      if (!cur || !(mem.phase === "DIVE" || mem.phase === "EGRESS")) cur = near(targets)[0] || null;
+      const ships = near(targets.filter(g => g.kind === "ship" && len(sub(g.p, s.p)) <= GA.C.AGM_MAX));
+      const threat = missiles.filter(m => !m.done && m.target === "blue" && !m.decoy)[0];
+      const c = GA.plan(picture(t, s, cur, ships[0], threat, agmLeft), mem);
+      kn.ideal_speed = c.speed; TAOV.command(s, kn, c.dir, c.speed);
+      if (c.mode !== lastMode) { modes.push({ t, mode: c.mode }); events.push({ t, kind: "mode", msg: GA.LABEL[c.mode] + "：" + c.why }); lastMode = c.mode; }
+      if (mem.phase !== lastPhase) {
+        if (mem.phase === "DIVE" && cur) stats.diveBearings.push(Math.atan2(s.p[0] - cur.p[0], s.p[2] - cur.p[2]) * 180 / Math.PI);
+        lastPhase = mem.phase;
+      }
+      stats.passes = mem.passes;
+      const nose = TAOV.noseOf(s);
+      const launch = (g) => {
+        agmLeft--; stats.agm++; stats.firstAgm ??= t; stats.agmLocks.push(targets.indexOf(g));
+        missiles.push({ kind: "agm", target: g, p: add(s.p, scale(nose, 8)), v: add(s.v, scale(nose, 40)), born: t, life: AGM.life, accel: AGM.accel, top: AGM.speed, done: null });
+        events.push({ t, kind: "shot", msg: "AGM → " + (g.kind === "ship" ? "VS 目标 " : "目标 ") + (targets.indexOf(g) + 1) + "，" + Math.round(len(sub(g.p, s.p))) + " m，剩 " + agmLeft });
+      };
+      if (c.fireAgm && agmLeft > 0 && ships.length) { launch(ships[0]); pending = { at: k + SALVO_GAP, g: ships[1] || ships[0] }; }
+      if (pending && k >= pending.at) { if (agmLeft > 0) launch(pending.g); pending = null; }
+      if (c.fireRockets && k - lastRocket >= ROCKET_EVERY) {
+        lastRocket = k; stats.rockets++; side = -side;
+        const dir = unit(sub(c.rocketAim, s.p)), right = unit([dir[2], 0, -dir[0]]);
+        rockets.push({ p: add(add(s.p, scale(nose, 8)), scale(right, 2 * side)), v: add(s.v, scale(dir, GA.C.ROCKET_SPEED)), born: t, done: null });
+      }
+      if (c.fireGun) stats.gunTime += TICK;
+      if (c.flare) {
+        stats.flares++;
+        events.push({ t, kind: "flare", msg: "投放干扰弹" });
+        for (const m of missiles) if (!m.done && !m.decoy && m.target === "blue") {
+          const look = angle(m.v, s.v);
+          if (look > DECOY_MIN && look < DECOY_MAX && len(sub(m.p, s.p)) < 1500) { m.decoy = s.p.slice(); stats.defeated++; events.push({ t, kind: "flare", msg: "来弹被干扰" }); }
+        }
+      }
+      if (o.incoming && !redLaunched && t >= 3) {
+        redLaunched = true;
+        missiles.push({ kind: "red", target: "blue", p: add(s.p, [1400, 150, 1400]), v: [-150, -10, -150], born: t, life: RED.life, accel: RED.accel, top: RED.speed, done: null });
+        events.push({ t, kind: "enemy", msg: "来袭导弹（2 km，右前方）" });
+      }
+      for (const m of missiles) {
+        if (m.done) continue;
+        const toBlue = m.target === "blue";
+        const goal = m.decoy ? m.decoy : toBlue ? s.p : m.target.p, gv = m.decoy || toBlue ? (m.decoy ? [0, 0, 0] : s.v) : m.target.v;
+        const rl = guide(m, goal, gv);
+        if (!m.decoy && rl < HIT) {
+          m.done = "hit";
+          if (toBlue) stats.hitsOnBlue++; else { stats.agmHits++; m.target.hits++; }
+          events.push({ t, kind: "hit", msg: toBlue ? "来袭导弹命中" : "AGM 命中目标 " + (targets.indexOf(m.target) + 1) });
+        } else if (m.decoy && rl < 5) m.done = "decoyed";
+        else if (t - m.born > m.life || m.p[1] < 0) { m.done = "miss"; if (!toBlue) events.push({ t, kind: "miss", msg: "AGM 未中" }); }
+      }
+      for (const r of rockets) {
+        if (r.done) continue;
+        const was = r.p.slice();
+        r.p = add(r.p, scale(r.v, TICK));
+        for (const g of targets) {
+          // closest approach of this tick's segment to the target
+          const seg = sub(r.p, was), w = sub(g.p, was), u = Math.max(0, Math.min(1, dot(w, seg) / Math.max(dot(seg, seg), 1e-9)));
+          if (len(sub(add(was, scale(seg, u)), g.p)) < HIT) { r.done = "hit"; g.hits++; stats.rocketHits++; break; }
+        }
+        if (!r.done && (r.p[1] < 0 || t - r.born > 12)) r.done = "ground";
+      }
+      stats.minAgl = Math.min(stats.minAgl, s.p[1]);
+      if (cur && (mem.phase === "EGRESS" || mem.phase === "ORBIT")) stats.maxOut = Math.max(stats.maxOut, hlen(sub(cur.p, s.p)));
+      const live = missiles.filter(m => !m.done).map(m => ({ p: m.p.slice(), mine: m.target !== "blue" })).concat(rockets.filter(r => !r.done).map(r => ({ p: r.p.slice(), mine: true })));
+      const tp = cur ? cur.p : [0, 0, 0];
+      frames.push({ t, blue: s.p.slice(), bnose: nose, bv: len(s.v), red: tp.slice(), rnose: [0, 0, 1], rv: cur ? len(cur.v) : 0, mode: c.mode, why: c.why,
+        gun: c.fireGun, speedCmd: c.speed, gap: cur ? hlen(sub(tp, s.p)) : 0, range: cur ? len(sub(tp, s.p)) : 0, missiles: live,
+        others: targets.filter(g => g !== cur).map(g => g.p.slice()), phase: mem.phase });
+      for (let i = 0; i < STEPS; i++) TAOV.physicsStep(s, kn);
+    }
+    return { frames, events, modes, stats, opts: o, targets };
+  }
+
+  return { run, SCENES, AGM_ROUNDS, SALVO_GAP, ROCKET_EVERY, CRUISE };
+})();
+// END ga_sim
 // ---- page
 const $ = id => document.getElementById(id);
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const MODE_COLOR = { PATROL: "--m-idle", INTERCEPT: "--m-bvr", CRANK: "--m-bvr", MERGE: "--m-press", LEAD: "--m-attack", LAG: "--m-press", YOYO: "--m-press",
-  GUNS: "--m-guns", EXTEND: "--m-extend", SEPARATE: "--m-extend", DEFEND_MISSILE: "--m-defend", DEFEND_GUNS: "--m-defend", FLOOR: "--m-floor" };
-const state = { scene: "headon", foe: "straight", run: null, idx: 0, playing: true, acc: 0 };
+  GUNS: "--m-guns", EXTEND: "--m-extend", SEPARATE: "--m-extend", DEFEND_MISSILE: "--m-defend", DEFEND_GUNS: "--m-defend", FLOOR: "--m-floor",
+  APPROACH: "--m-bvr", DIVE: "--m-guns", EGRESS: "--m-extend", ORBIT: "--m-press" };
+const LABELS = Object.assign({}, TAC.LABEL, GA.LABEL);
+const state = { kind: "tac", scene: "headon", foe: "straight", gascene: "ga_two", run: null, idx: 0, playing: true, acc: 0 };
 
 function picks(box, items, key) {
   box.innerHTML = "";
   for (const [k, label] of Object.entries(items)) {
     const b = document.createElement("button");
     b.textContent = label; b.setAttribute("aria-pressed", String(state[key] === k));
-    b.onclick = () => { state[key] = k; for (const x of box.children) x.setAttribute("aria-pressed", "false"); b.setAttribute("aria-pressed", "true"); runSim(); };
+    b.onclick = () => {
+      state[key] = k; for (const x of box.children) x.setAttribute("aria-pressed", "false"); b.setAttribute("aria-pressed", "true");
+      if (key !== "foe") { state.kind = key === "gascene" ? "ga" : "tac"; mark(); }
+      runSim();
+    };
     box.appendChild(b);
   }
 }
 picks($("scenes"), Object.fromEntries(Object.entries(TACSIM.SCENES).map(([k, v]) => [k, v.label])), "scene");
 picks($("foes"), TACSIM.FOES, "foe");
-$("keys").innerHTML = Object.entries(TAC.LABEL).map(([k, v]) => `<span><i style="background:var(${MODE_COLOR[k]})"></i>${v}</span>`).join("");
+picks($("gascenes"), Object.fromEntries(Object.entries(GASIM.SCENES).map(([k, v]) => [k, v.label])), "gascene");
+// one start is pressed at a time across the two start groups; the opponent group only applies to air combat
+function mark() {
+  for (const b of $("scenes").children) b.setAttribute("aria-pressed", String(state.kind === "tac" && b.textContent === TACSIM.SCENES[state.scene].label));
+  for (const b of $("gascenes").children) b.setAttribute("aria-pressed", String(state.kind === "ga" && b.textContent === GASIM.SCENES[state.gascene].label));
+  $("foeBox").style.opacity = state.kind === "ga" ? "0.45" : "";
+  const lab = state.kind === "ga" ? GA.LABEL : TAC.LABEL;
+  $("keys").innerHTML = Object.entries(lab).map(([k, v]) => `<span><i style="background:var(${MODE_COLOR[k]})"></i>${v}</span>`).join("");
+}
+mark();
 
 // three.js scene
 const view = $("view");
@@ -690,6 +1057,8 @@ function trail(color) {
 const blueTrail = trail(css("--blue")), redTrail = trail(css("--red"));
 const gunLine = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: css("--gun") })); scene.add(gunLine);
 const missilePts = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ size: 14, vertexColors: true, sizeAttenuation: true })); scene.add(missilePts);
+const groundMesh = new THREE.Mesh(new THREE.BoxGeometry(24, 8, 36), new THREE.MeshLambertMaterial({ color: css("--red") })); scene.add(groundMesh);
+const otherPts = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ size: 26, color: css("--red"), sizeAttenuation: true })); scene.add(otherPts);
 const tagB = document.createElement("div"), tagR = document.createElement("div");
 tagB.className = "tag blue"; tagR.className = "tag red"; view.appendChild(tagB); view.appendChild(tagR);
 
@@ -706,7 +1075,9 @@ function setTrail(line, pts) {
 }
 
 function runSim() {
-  const r = TACSIM.run({ scene: state.scene, foe: state.foe, incoming: $("incoming").checked, seconds: +$("secs").value });
+  const ga = state.kind === "ga";
+  const r = ga ? GASIM.run({ scene: state.gascene, incoming: $("incoming").checked, seconds: +$("secs").value })
+    : TACSIM.run({ scene: state.scene, foe: state.foe, incoming: $("incoming").checked, seconds: +$("secs").value });
   state.run = r; state.idx = 0; state.acc = 0;
   setTrail(blueTrail, r.frames.map(f => f.blue)); setTrail(redTrail, r.frames.map(f => f.red));
   $("scrub").max = r.frames.length - 1; $("scrub").value = 0;
@@ -714,12 +1085,14 @@ function runSim() {
   const total = r.opts.seconds, strip = $("strip"); strip.innerHTML = "";
   r.modes.forEach((m, i) => {
     const end = i + 1 < r.modes.length ? r.modes[i + 1].t : total, s = document.createElement("span");
-    s.style.width = (100 * (end - m.t) / total) + "%"; s.style.background = `var(${MODE_COLOR[m.mode]})`; s.title = TAC.LABEL[m.mode] + " " + m.t.toFixed(1) + "–" + end.toFixed(1) + " s";
+    s.style.width = (100 * (end - m.t) / total) + "%"; s.style.background = `var(${MODE_COLOR[m.mode]})`; s.title = LABELS[m.mode] + " " + m.t.toFixed(1) + "–" + end.toFixed(1) + " s";
     strip.appendChild(s);
   });
   const st = r.stats;
   const med = a => { if (!a.length) return NaN; const b = a.slice().sort((x, y) => x - y); return b[Math.floor(b.length / 2)]; };
-  const tiles = [[st.far, "雷达弹"], [st.close, "红外弹"], [st.gunTime.toFixed(1) + " s", "机炮开火"], [st.hitsOnRed, "命中对手"], [st.hitsOnBlue, "被命中"],
+  const tiles = ga ? [[st.agm + " / " + st.agmHits, "AGM 发射 / 命中"], [st.rockets + " / " + st.rocketHits, "火箭弹 / 命中"], [st.gunTime.toFixed(1) + " s", "机炮扫射"],
+    [st.passes, "攻击轮数"], [Math.round(st.maxOut) + " m", "最远拉开"], [Math.round(st.minAgl) + " m", "最低离地"], [st.flares, "干扰弹"],
+    [st.diveBearings.length ? st.diveBearings.map(b => Math.round((b + 360) % 360) + "°").join(" ") : "—", "各轮进入方位"], [st.hitsOnBlue, "被命中"]] : [[st.far, "雷达弹"], [st.close, "红外弹"], [st.gunTime.toFixed(1) + " s", "机炮开火"], [st.hitsOnRed, "命中对手"], [st.hitsOnBlue, "被命中"],
     [Math.round(st.minAgl) + " m", "最低离地"], [Number.isFinite(med(st.gunGap)) ? Math.round(med(st.gunGap)) + " m" : "—", "开炮时机身间隙"], [Math.round(st.minGap) + " m", "最近机身间隙"]];
   $("tiles").innerHTML = tiles.map(([v, k]) => `<div class="tile"><b>${v}</b><span>${k}</span></div>`).join("");
   const ev = $("events"); ev.innerHTML = "";
@@ -758,6 +1131,13 @@ function draw() {
   const whole = $("whole").checked;
   blueTrail.geometry.setDrawRange(0, whole ? r.frames.length : n); redTrail.geometry.setDrawRange(0, whole ? r.frames.length : n);
   orient(blueMesh, f.blue, f.bnose); orient(redMesh, f.red, f.rnose);
+  const ga = !!f.others;
+  redMesh.visible = !ga; redTrail.visible = !ga; groundMesh.visible = ga; otherPts.visible = ga;
+  if (ga) {
+    groundMesh.position.set(f.red[0], f.red[1] + 4, f.red[2]);
+    const op = new Float32Array(f.others.length * 3); f.others.forEach((p, i) => op.set(p, i * 3));
+    otherPts.geometry.setAttribute("position", new THREE.BufferAttribute(op, 3)); otherPts.geometry.computeBoundingSphere();
+  }
   if (f.gun) setTrail(gunLine, [f.blue, [f.blue[0] + f.bnose[0] * 300, f.blue[1] + f.bnose[1] * 300, f.blue[2] + f.bnose[2] * 300]]);
   gunLine.visible = !!f.gun;
   const mp = new Float32Array(f.missiles.length * 3), mc = new Float32Array(f.missiles.length * 3), cb = new THREE.Color(css("--blue")), cr = new THREE.Color(css("--red"));
@@ -768,10 +1148,11 @@ function draw() {
     controls.target.set(f.blue[0], f.blue[1], f.blue[2]); camera.position.copy(controls.target.clone().add(d));
   }
   controls.update(); renderer.render(scene, camera);
-  project(blueMesh, tagB, `蓝 ${TAC.LABEL[f.mode]} ${Math.round(f.bv)} m/s`);
-  project(redMesh, tagR, `红 ${Math.round(f.rv)} m/s · ${Math.round(f.range)} m`);
+  project(blueMesh, tagB, `蓝 ${LABELS[f.mode]} ${Math.round(f.bv)} m/s`);
+  project(ga ? groundMesh : redMesh, tagR, ga ? `目标 · ${Math.round(f.range)} m` : `红 ${Math.round(f.rv)} m/s · ${Math.round(f.range)} m`);
   $("clock").textContent = f.t.toFixed(2) + " s";
-  const rows = [["模式", TAC.LABEL[f.mode]], ["原因", f.why], ["距离 / 机身间隙", Math.round(f.range) + " / " + Math.round(f.gap) + " m"], ["蓝速 / 指令", Math.round(f.bv) + " / " + Math.round(f.speedCmd) + " m/s"],
+  const rows = ga ? [["模式", LABELS[f.mode]], ["原因", f.why], ["攻击阶段", GA.LABEL[f.phase] || "—"], ["距目标 / 水平", Math.round(f.range) + " / " + Math.round(f.gap) + " m"],
+    ["蓝速 / 指令", Math.round(f.bv) + " / " + Math.round(f.speedCmd) + " m/s"], ["蓝离地", Math.round(f.blue[1]) + " m"], ["空中弹药", f.missiles.length]] : [["模式", TAC.LABEL[f.mode]], ["原因", f.why], ["距离 / 机身间隙", Math.round(f.range) + " / " + Math.round(f.gap) + " m"], ["蓝速 / 指令", Math.round(f.bv) + " / " + Math.round(f.speedCmd) + " m/s"],
     ["红速", Math.round(f.rv) + " m/s"], ["蓝离地", Math.round(f.blue[1]) + " m"], ["空中导弹", f.missiles.length]];
   $("read").innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd></dd>`).join("");
   [...$("read").querySelectorAll("dd")].forEach((dd, i) => { dd.textContent = String(rows[i][1]); });

@@ -58,6 +58,12 @@ public final class TacDriver {
 
 	/** Why this hull may not be flown by TAC, or null when it may. */
 	public static String refusal(ServerLevel l, Object ship, long sid) {
+		if (GaRoster.flies(sid)) return "对地攻击 AI 在飞";
+		return eligible(l, ship, sid);
+	}
+
+	/** The rules both new AIs share (TAC-1, GA-1): loaded here, not a campaign unit / raid / pooled hull, has a writable ai_flight. */
+	static String eligible(ServerLevel l, Object ship, long sid) {
 		if (ship == null || !VS2ReflectionHelper.isShipInDimension(ship, l)) return "船未加载或不在本维度";
 		if (CampaignBodies.member(l, sid)) return "战役单位用实体武器，战术 AI 只用虚空武器";
 		if (BomberRaidOps.isMember(sid)) return "正在轰炸突袭";
