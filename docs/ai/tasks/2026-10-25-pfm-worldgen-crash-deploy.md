@@ -14,7 +14,7 @@
 `mixin/pfm/MixinPfmWorldGenNeighborRead`（@Pseudo，19 个 PFM 类）+ `RadarMixinPlugin` `.pfm.` 门控 + `mixins.radaraddon.json` 登记。只在原本必崩的越界读取返回空气。
 
 ## 3 产物
-- 见第 5 段（构建后填写 jar 路径、大小、SHA256、build 标识）。
+- 见第 5 段。
 - 注意：专服崩溃时跑的是 `build=d57c17368723`（主通道 363）；本包基于 release 线最新，含其后 236 个提交（主通道 364，与三包最近 deploy-log 一致）。专服与客户端须同包全退再进。
 
 ## 4 部署步骤（Grok）
@@ -23,3 +23,7 @@
 3. 启动专服，日志不得有本 mixin 应用失败；让 NOVA0369 上线或 tp 到 (9200, ~, 21688)，区块生成完不崩 → 运行已验。仍崩则收集新崩溃报告，不要回退成吞异常。
 
 ## 5 构建记录
+- 2026-10-25 16:12 `reobfJar --offline` 含 sealCores 通过（2m09s），worktree `D:/5/.claude/worktrees/sharp-cartwright-a9ac4c`，源码提交 `0b865d2d`。
+- 候选 `D:/5/.claude/worktrees/sharp-cartwright-a9ac4c/build/release-candidates/0.1.2-0b865d2d/early-warning-0.1.2.jar`，66928030 bytes；SHA256 `5FA5F9DDDCA4C737F46A774576D4A7D9B31E148C4DD1CAF40A1BE9A7D5D0F82E`。
+- jar 内 `commit=0b865d2de92f dirty=false seal=aes-gcm sealKey=c1cd4be4`；f/r/p.dat 在，Work.class 缺席；mixin 已 reobf（`WorldGenRegion.m_7232_`、`BlockGetter.m_8055_`）。
+- 编译通过；运行未验（未进游戏/专服）。worktree 被清理前请先复制候选 jar；也可从本分支重建。
