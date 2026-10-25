@@ -308,11 +308,11 @@ function simulate(type, S, agl, withFoe, gap = 150) {
     // turn-rate limited; the head-on foe holds course until the pass
     if (!(type === 4 && fp.z > pos.z)) fv = turnToward(dir, want, rate * Math.PI / 180 * dt).multiplyScalar(sp);
     fp.add(fv.clone().multiplyScalar(dt));
-    foe.push({ t: tick * dt, p: fp.clone(), v: fv.clone(), q: alongVel(fv) });
+    foe.push({ t: tick * dt, p: fp.clone(), v: fv.clone(), q: alongVel(fv), fl: missile ? "导弹（示意）" : "noxes2（示意）" });
   };
   const rec = (state, ft, boost) => ace.push({
     t: tick * dt, p: pos.clone(), v: vel.clone(), q: rot.clone(), s: state, ft, agl: pos.y, boost,
-    f: fp ? fp.clone() : null, fv: fv ? fv.clone() : null
+    f: fp ? fp.clone() : null, fv: fv ? fv.clone() : null, fl: fp ? (missile ? "导弹（示意）" : "noxes2（示意）") : ""
   });
   for (; tick < PRE; tick++) { rec("taov", -1, false); stepFoe(); pos.add(vel.clone().multiplyScalar(dt)); }
   const fwd = new V(vel.x, 0, vel.z).normalize();
@@ -392,7 +392,7 @@ function parseTrace(text) {
       let o; try { o = JSON.parse(line); } catch (e) { bad++; continue; }
       const sh = get(String(o.ship));
       if (o.k === "ev") sh.events.push({ tick: o.t, msg: o.msg });
-      else if (o.k === "fly") sh.rows.push({ tick: o.t, s: o.s, ft: o.ft == null ? -1 : o.ft, p: vec(o.p), v: vec(o.v), n: vec(o.n), w: vec(o.w), agl: o.agl, f: vec(o.f), fv: vec(o.fv), fk: o.fk, boost: !!o.boost });
+      else if (o.k === "fly") sh.rows.push({ tick: o.t, s: o.s, ft: o.ft == null ? -1 : o.ft, p: vec(o.p), v: vec(o.v), n: vec(o.n), w: vec(o.w), agl: o.agl, f: vec(o.f), fv: vec(o.fv), fk: o.fk, fl: o.fl || (o.fk === "player" ? "玩家" : ""), boost: !!o.boost });
       continue;
     }
     const parts = line.split(" | ");
@@ -424,9 +424,9 @@ function trackOf(sh) {
     if (w.lengthSq() < 1e-6) w = AX.clone();
     const up = new V().crossVectors(n, w).normalize();
     const q = new Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(w, up, n));
-    return { t: (r.tick - t0) / 20, p: r.p, v: r.v, q, s: r.s, ft: r.ft, agl: r.agl, boost: r.boost, f: r.f, fv: r.fv };
+    return { t: (r.tick - t0) / 20, p: r.p, v: r.v, q, s: r.s, ft: r.ft, agl: r.agl, boost: r.boost, f: r.f, fv: r.fv, fl: r.fl || "" };
   });
-  const foe = ace.filter(a => a.f).map(a => ({ t: a.t, p: a.f, v: a.fv || new V(), q: alongVel(a.fv && a.fv.lengthSq() > 1 ? a.fv : new V(0, 0, 1)) }));
+  const foe = ace.filter(a => a.f).map(a => ({ t: a.t, p: a.f, v: a.fv || new V(), fl: a.fl, q: alongVel(a.fv && a.fv.lengthSq() > 1 ? a.fv : new V(0, 0, 1)) }));
   const events = sh.events.map(e => ({ t: (e.tick - t0) / 20, msg: e.msg }));
   let ground = Infinity;
   for (const a of ace) if (a.agl != null && a.agl < 900) ground = Math.min(ground, a.p.y - a.agl);
@@ -635,6 +635,7 @@ function readout(s) {
   if (a.f) {
     const rel = a.f.clone().sub(a.p), d = rel.length(), dir = rel.clone().normalize();
     const closing = a.fv ? -a.fv.clone().sub(a.v).dot(dir) : null;
+    if (a.fl) rows.push(["对手", a.fl]);
     rows.push(["对手距离", fmt(d) + " m"], ["对手方位", fmt(Math.acos(Math.max(-1, Math.min(1, AZ.clone().applyQuaternion(a.q).dot(dir)))) * 180 / Math.PI) + "° 离机头"], ["接近率", fmt(closing) + " m/s"]);
   }
   const dl = $("read"); dl.textContent = "";
@@ -671,7 +672,7 @@ function frame(now) {
     foeRib.update(fs.i, T, whole);
     foeGlyph.visible = live;
     foeGlyph.position.copy(fs.p); foeGlyph.quaternion.copy(fs.q);
-    if (live) place(tags.foe, fs.p, `${fmt(fs.p.distanceTo(s.p))} m<br>${fmt(fs.v.length())} m/s`); else tags.foe.hidden = true;
+    if (live) place(tags.foe, fs.p, `${fs.a.fl ? esc(fs.a.fl) + "<br>" : ""}${fmt(fs.p.distanceTo(s.p))} m<br>${fmt(fs.v.length())} m/s`); else tags.foe.hidden = true;
   } else tags.foe.hidden = true;
   for (const ln of shotLines) ln.visible = T >= ln.userData.t && T < ln.userData.t + .15;
   if (flarePts) {
