@@ -342,6 +342,7 @@ public final class AiMissileTargeting {
 		if (!inRange(level, origin, otherId, minRange, maxRange)) return false;
 		if (JammingRegistry.isJamming(level, otherId, origin, maxRange)) return false;
 		if (isInPool(otherId)) return false;
+		if (AiFeud.active(level, myShipId, otherId)) return true; // /radar_ai feud (user 10-25): past IFF, team and TAOV faction
 		if (IffRegistry.isFriend(level, myShipId, otherId)) return false;
 		if (TaovAllyIff.isSameTeamOrAlly(level, myShipId, otherId)) return false;
 		if (self.hasBoard) {

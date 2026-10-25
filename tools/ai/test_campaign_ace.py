@@ -58,15 +58,13 @@ check("com.yourname.radaraddon.campaign.AcePilot.note(lvl, id, name);" in (ROOT 
       "a /cai-spawned FV-80 flies the figures against the nearest player (their VS vehicle, else on foot); campaign aces are not flown twice")
 spar = (ROOT / "src/main/java/com/yourname/radaraddon/deadlystrike/DsNoxesSpar.java").read_text(encoding="utf-8")
 ghost = (ROOT / "src/main/java/com/yourname/radaraddon/ai/BvrAirGhost.java").read_text(encoding="utf-8")
-check("return !ace(other) && (two(other) || fox2Two(other) || bvrTwo(other));" in spar and '|| ace(raw);' in spar
-      and "return named(raw) && !ace(raw) && !two(raw)" in spar, "noxes2 / noxes-FOX2-2 / noxes-FOX3-2 and the FV-80 are rivals; the other noxes leave it alone")
-check("if (scan.brain || !scan.gear && !hunter) {" in ghost
-      and "String blueprint = AiInfoName.of(ship);" in ghost and "AcePilot.BLUEPRINT_NAME.equals(blueprint)" in ghost
+check(not re.search(r"\bace\(", spar) and "AiInfoName" not in spar and "FV-80" not in spar,
+      "user 10-25 layered upgrade: DsNoxesSpar back to 10-23 (no FV-80 rival branch, no live-label read); ace hostility comes from the feud layer")
+check("String blueprint = AiInfoName.of(ship);" in ghost and "AcePilot.BLUEPRINT_NAME.equals(blueprint)" in ghost
       and "AcePilot.note(sl, myId, blueprint);" in ghost and "AiContraptions.ensure(sl, myId, blueprint);" in ghost
-      and "AcePilot.drop(sl, myId, ship, blueprint);" in ghost and "AiContraptions.strip(sl, myId, blueprint);" in ghost
-      and "DsNoxesSpar.ace(com.yourname.radaraddon.deadlystrike.DsNoxesSpar.label(sl, myId))" not in ghost
-      and ghost.index("AiContraptions.ensure(sl, myId") < ghost.index("boolean run = shouldRun(sl, pos, myId, gt);"),
-      "the every-tick ai_air hook notes the FV-80 for figures and flaps by its live blueprint; gear-less hulls fly TAOV unless hunting the ace")
+      and "hunter" not in ghost and "AiContraptions.strip" not in ghost and "AcePilot.drop" not in ghost and "AiGunWhy" not in ghost
+      and ghost.index("AiContraptions.ensure(sl, myId") < ghost.index("if (!shouldRun(sl, pos, myId, gt)) return;"),
+      "the every-tick ai_air hook notes the FV-80 by its live blueprint; every other hull runs exactly as on 10-23")
 check("boost = d > BOOST_MIN && nose.dot(rel.scale(1 / d)) > BOOST_CONE;" in ace and "if (boost) VsPhysics.applyForce(" in ace
       and "GAP = 60, COOLDOWN = 220" in ace
       and "if (ahead < -.2 && dist < NATIVE_FOE_RANGE && (dist >= CHASE_RANGE || closing <= 0 && dist > REVERSE_MIN)) {" in ace,
@@ -104,29 +102,35 @@ bridge = (ROOT / "src/main/java/com/yourname/radaraddon/arena/TaovAiBridge.java"
 rtb = (ROOT / "src/main/java/com/yourname/radaraddon/deadlystrike/DsRtbRefresh.java").read_text(encoding="utf-8")
 pilot = (ROOT / "src/main/java/com/yourname/radaraddon/ai/FighterAirPilot.java").read_text(encoding="utf-8")
 contr = (ROOT / "src/main/java/com/yourname/radaraddon/ai/AiContraptions.java").read_text(encoding="utf-8")
-check("network.getAttachedData().get(TaovAISpawningUtils.AI_INFO)" in info
-      and "CampaignBodies.member(sl, shipId) ? \"\"" in spar and "AiInfoName.of(VS2ReflectionHelper.getLoadedShipById(sl, shipId))" in spar
-      and spar.index("AiInfoName.of(") < spar.index("String host = DsPolicyStore.hostName(shipId);")
-      and "if (!rows(\"default-\" + name + \".nbt\").isEmpty()) return;" in contr and "e.discard();" in contr,
-      "pooled hulls reuse ids: the ace and noxes labels come from TAOV's live AI_INFO name; flaps come off a hull no longer an FV-80")
-check("if (com.yourname.radaraddon.arena.TaovAiBridge.pooled(shipId)) {" in rtb and "TaovAiBridge.pooled(myId)) return;" in pilot
-      and "listAvailableAI.invoke(manager)" in bridge[bridge.index("public static boolean pooled"):],
-      "hulls parked in TAOV's pool get no fighter AI and are never retired by RTB refresh")
+check("network.getAttachedData().get(TaovAISpawningUtils.AI_INFO)" in info and "strip(" not in contr and "e.discard();" not in contr,
+      "the FV-80 is recognised by TAOV's live AI_INFO name; no flap stripping on reused hulls (reverted 10-25)")
+check("TaovAiBridge.pooled" not in rtb and "TaovAiBridge.pooled(myId)) return;" not in pilot and "everArmed" not in pilot and "virtualMag" not in pilot,
+      "user 10-25: my pool / armed / magazine guards on the shared fighter AI are reverted (noxes fired before them)")
 nose = (ROOT / "src/main/java/com/yourname/radaraddon/ai/AiNoseGun.java").read_text(encoding="utf-8")
 check("if (!VS2ReflectionHelper.isShipInDimension(ship, l)) continue;" in ace
       and ace.index("isShipInDimension(ship, l)) continue;") < ace.index("AceManeuver fig = tick(l, sid, ship, rival != null ? rival : nearestFoe(")
       and "DsTaovTuneApply.apply(l, sid, new com.yourname.radaraddon.deadlystrike.DsGraphProgram(nodes));" in ace
-      and "TUNE_SPEED = 90" in ace and "if (vel.y < 0 && aglNow + vel.y * FLOOR_LOOK < FLOOR_AGL && now - FLOORED.getOrDefault(sid, -100L) >= FLOOR_EVERY) {" in ace,
+      and "TUNE_SPEED = 72" in ace and "if (vel.y < 0 && aglNow + vel.y * FLOOR_LOOK < FLOOR_AGL && now - FLOORED.getOrDefault(sid, -100L) >= FLOOR_EVERY) {" in ace,
       "ace flown once a tick in its own dimension, never against itself; TAOV speed / turn knobs raised; terrain floor between figures")
-stock = (ROOT / "src/main/java/com/yourname/radaraddon/ai/AiGunStock.java").read_text(encoding="utf-8")
-check("ammoCached = AiGunStock.rounds(level, ship) > 0;" in nose and "if (blueprint.isEmpty() || DsMountedGuns.stock(level, ship, MIN) <= 0) return rounds;" in stock
-      and "if (rounds != 0 || level == null) return rounds;" in stock,
-      "TAOV AI fighters' empty nose-gun magazines are stocked (players' ships are not)")
-gunwhy = (ROOT / "src/main/java/com/yourname/radaraddon/ai/AiGunWhy.java").read_text(encoding="utf-8")
-check('AiGunWhy.note(sl, myId, ship, blueprint, run ? "the fighter AI" : "TAOV");' in ghost and "int rounds = AiGunStock.rounds(level, ship);" in gunwhy
-      and "if (onBoard != null && onBoard.contains(p.position())) continue;" in ace
+mode = (ROOT / "src/main/java/com/yourname/radaraddon/ai/AiWeaponMode.java").read_text(encoding="utf-8")
+check("return level == null || shipId <= 0L || !CampaignBodies.member(level, shipId);" in mode
+      and not (ROOT / "src/main/java/com/yourname/radaraddon/ai/AiGunStock.java").exists()
+      and not (ROOT / "src/main/java/com/yourname/radaraddon/ai/AiVirtualAam.java").exists()
+      and not (ROOT / "src/main/java/com/yourname/radaraddon/ai/AiGunWhy.java").exists(),
+      "user 10-25 baseline 'before 10-18': every non-campaign AI fires virtual weapons; campaign units keep the real mounts")
+check("if (virtual) {\n\t\t\tboolean ap = spawnAlong(sl, spawn, nose, myId, true);" in nose and "stationless" not in nose and "AiGunStock" not in nose
+      and "boolean virtual = AiWeaponMode.legacyVirtual(sl, myId);" in pilot and "if (!legacyWeapons) refreshPhysicalStock(sl, myId);" in pilot
+      and "weaponsVirtual(false); // joint tasks / V2 brains / ACM" in pilot,
+      "virtual mode: unlimited spawned nose-gun rounds and the old graph magazine; joint / V2 / ACM layers keep the real mounts")
+legacy_launch = pilot[pilot.index("private boolean launchLegacy("):pilot.index("private void spendRound(")]
+check("if (legacyWeapons) return launchLegacy(sl, worldPosition, close, fox2, radarPos, targetPos, ship, nose);" in pilot
+      and pilot.index("if (legacyWeapons) return launchLegacy(") < pilot.index("if (!DsFireGate.tryAirRackExact(sl, worldPosition, targetShipId, close || fox2)) return false;")
+      and '"\\u9501\\u5B9A\\u6A21\\u5F0D"' in legacy_launch and "MissileGuidanceSystem.register(missile, targetShipId);" in legacy_launch
+      and "spendRound(close);" in legacy_launch,
+      "user 10-25 '虚空挂架': noxes fire from the AI's own magazine (pre-8eb16ce7 launch), decorative racks ignored; campaign keeps physical racks")
+check("if (onBoard != null && onBoard.contains(p.position())) continue;" in ace
       and "if (vel.length() < LAUNCH_BELOW && LAUNCHED.add(sid)) {" in ace and "VS2ShipOps.teleportKinematic(l, ship, pos, q, out);" in ace,
-      "every TAOV AI aircraft's empty gun boxes are filled whoever flies it, with a gun line; the ace ignores riders, is launched level, and the floor sets the climb")
+      "the ace ignores riders, is launched level, and the floor sets the climb")
 # moving parts: every contraption row sits on a compact_flap controller of the TAOV blueprint
 sys.path.insert(0, str(ROOT / "tools/ai"))
 import jar_ai_blueprint as jb  # noqa: E402
@@ -215,10 +219,11 @@ check(near(nose, (-fwd[0], 0, -fwd[2])) and near(up, (0, 1, 0)) and pos[1] < -50
 pos, nose, up, v, _ = run(4)
 check(near(nose, (-fwd[0], 0, -fwd[2])) and near(up, (0, 1, 0)) and pos[1] > 40, "immelmann: half loop up, rolls out upright on the reverse heading and higher")
 
-check("Object rival = rival(l, sid, ship, now);" in ace and "if (id <= 0 || id == sid || !DsNoxesSpar.rivals(l, sid, id)) continue;" in ace
-      and "if (fig == null && rival != null) dogfight(l, sid, ship, rival);" in ace and "TaovAirFlightBridge.tickTakeover(l, ship, dir.x, dir.y, dir.z, speed);" in ace
-      and "if (d < SEPARATION) aim = aim.add(0, 40, 0);" in ace and "boolean hunter = !scan.brain && !scan.gear && aceRival(sl, myId)" in ghost
-      and "AcePilot.aceNear(sl," in ghost and 'String fl = AcePilot.foeLabel(l, foe);' in trace and "fl: o.fl ||" in viewer,
-      "user 10-25: the FV-80 hunts the noxes '-2' side (we steer the pursuit, TAOV leaves one team alone) and they hunt it; the trace names the foe")
+check("Object rival = rival(l, sid, now);" in ace and "long peer = com.yourname.radaraddon.ai.AiFeud.peer(l, sid);" in ace
+      and "DsNoxesSpar.rivals" not in ace and "aceNear" not in ace
+      and "if (fig == null && rival != null) dogfight(l, sid, ship, rival);" in ace and "TaovAirFlightBridge.tickTakeover(l, ship, TaovPilotOwner.ACE, dir.x, dir.y, dir.z, speed);" in ace
+      and "if (d < SEPARATION) aim = aim.add(0, 40, 0);" in ace and 'String fl = AcePilot.foeLabel(l, foe);' in trace and "fl: o.fl ||" in viewer
+      and "String live = com.yourname.radaraddon.ai.AiInfoName.of(foe);" in ace,
+      "user 10-25: the FV-80 hunts its /radar_ai feud enemy (we steer the pursuit, TAOV leaves one team alone); the trace names the foe by its live blueprint")
 print(f"{'PASS' if FAIL == 0 else 'FAIL'} campaign_ace {PASS} passed, {FAIL} failed")
 sys.exit(1 if FAIL else 0)

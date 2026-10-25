@@ -192,7 +192,7 @@ check("double done=at==null?s.hover:s.hover-20+Math.min(20,d.clock-at);" in fron
 check("if(end){waveCleared(l,d,s);return false;}" in front, "shooting down the end transport clears the wave")
 check('u.task.equals("SUPPLY")||u.task.equals("EGRESS"))return;' in rt and "CampaignHeliSteer.fly(l,ship,u,new Vec3(u.lastKnown.x,CampaignFront.dropHeight(l,u.lastKnown),u.lastKnown.z),true)" in bodies, "transport never diverts; holds over the site's centre and settles to the drop height")
 heli = rd("CampaignHeliSteer.java")
-check("HeliAirHover.pulse(sid)" in heli and "if(dot<ALIGN&&now>=FLY_UNTIL.getOrDefault(sid,0L)){" in heli and "tickHoverYaw(l,ship,Math.copySign(Math.min(1,Math.abs(diff)/18),diff))" in heli and "if(u.kind==CampaignKind.HELI){" in bodies, "campaign helicopters fly as helicopters: yaw allowed, nose round before moving (no crabbing, no fixed-wing loops)")
+check("HeliAirHover.pulse(sid)" in heli and "if(dot<ALIGN&&now>=FLY_UNTIL.getOrDefault(sid,0L)){" in heli and "tickHoverYaw(l,ship,com.yourname.radaraddon.compat.taov.TaovPilotOwner.CAMPAIGN,Math.copySign(Math.min(1,Math.abs(diff)/18),diff))" in heli and "if(u.kind==CampaignKind.HELI){" in bodies, "campaign helicopters fly as helicopters: yaw allowed, nose round before moving (no crabbing, no fixed-wing loops)")
 check('u.task.equals("SUPPLY")||u.kind==CampaignKind.BOMBER' in bodies, "the transport gets a live slot first")
 check("CampaignFront.palletAt(l,p)" in rd("CampaignProtection.java"), "the pallet cannot be broken or blown up")
 # 10-23 in game: the ch53 was torn down as the "idle" fighter-cap unit and then flew virtually onto the player, never spawning.

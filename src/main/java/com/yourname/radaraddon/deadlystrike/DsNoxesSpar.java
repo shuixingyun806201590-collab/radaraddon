@@ -32,17 +32,13 @@ public final class DsNoxesSpar {
 		if (sl == null || a == 0L || b == 0L || a == b) {
 			return false;
 		}
+		if (com.yourname.radaraddon.ai.AiFeud.active(sl, a, b)) return true; // /radar_ai feud (user 10-25)
 		return rivals(label(sl, a), label(sl, b));
 	}
 
 	public static boolean rivals(String a, String b) {
 		if (!named(a) || !named(b)) {
 			return false;
-		}
-		// The ace (FV-80, user 10-25): the "-2" side (noxes2, noxes-FOX2-2, noxes-FOX3-2) hunts it and it hunts them; nothing else.
-		if (ace(a) || ace(b)) {
-			String other = ace(a) ? b : a;
-			return !ace(other) && (two(other) || fox2Two(other) || bvrTwo(other));
 		}
 		boolean hit;
 		if (fox2(a) && fox2(b)) {
@@ -66,12 +62,7 @@ public final class DsNoxesSpar {
 	}
 
 	public static boolean one(String raw) {
-		return named(raw) && !ace(raw) && !two(raw) && !fox2(raw) && !bvr(raw);
-	}
-
-	/** The ace aircraft (com.yourname.radaraddon.campaign.AcePilot.BLUEPRINT_NAME). */
-	public static boolean ace(String raw) {
-		return raw != null && raw.toLowerCase(Locale.ROOT).contains("fv-80");
+		return named(raw) && !two(raw) && !fox2(raw) && !bvr(raw);
 	}
 
 	public static boolean fox2(String raw) {
@@ -138,7 +129,7 @@ public final class DsNoxesSpar {
 		if (raw == null || raw.isBlank()) {
 			return false;
 		}
-		return raw.toLowerCase(Locale.ROOT).contains("noxes") || ace(raw);
+		return raw.toLowerCase(Locale.ROOT).contains("noxes");
 	}
 
 	public static String label(ServerLevel sl, long shipId) {
@@ -161,14 +152,6 @@ public final class DsNoxesSpar {
 	}
 
 	private static String readLabel(ServerLevel sl, long shipId) {
-		// A TAOV AI hull: the blueprint TAOV put on it now wins over names saved by ship id, which outlive it (TAOV pools hulls and
-		// reuses ids for other blueprints; user 10-25: noxes on old FV-80 hulls were taken for the ace).
-		// Campaign hulls keep the old reading (their AI_INFO name is the campaign template's).
-		String live = com.yourname.radaraddon.campaign.CampaignBodies.member(sl, shipId) ? ""
-				: com.yourname.radaraddon.ai.AiInfoName.of(VS2ReflectionHelper.getLoadedShipById(sl, shipId));
-		if (!live.isEmpty()) {
-			return live;
-		}
 		String host = DsPolicyStore.hostName(shipId);
 		if (named(host)) {
 			// #region agent log
@@ -194,7 +177,7 @@ public final class DsNoxesSpar {
 		}
 		String fromBe = schematicName(sl, ship);
 		if (named(fromBe)) {
-			DsPolicyStore.rememberSchematic(shipId, "default", ace(fromBe) ? "FV-80" :
+			DsPolicyStore.rememberSchematic(shipId, "default",
 					bvr(fromBe) ? (bvrTwo(fromBe) ? "noxes-FOX3-2" : "noxes-FOX3")
 							: (fox2(fromBe) ? (fox2Two(fromBe) ? "noxes-FOX2-2" : "noxes-FOX2")
 									: (two(fromBe) ? "noxes2" : "noxes")));

@@ -2,6 +2,7 @@ package com.yourname.radaraddon.campaign;
 
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.compat.taov.TaovAirFlightBridge;
+import com.yourname.radaraddon.compat.taov.TaovPilotOwner;
 import com.yourname.radaraddon.deadlystrike.DsNoxesSpar;
 import com.yourname.radaraddon.vs2.KinematicShipVelocity;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
@@ -60,8 +61,17 @@ public final class AcePilot {
 	 * widened every turn and overran the target.
 	 */
 	static final double BOOST_ACC = 12, BOOST_TOP = 115, BOOST_CONE = .8, BOOST_MIN = 250;
-	/** TAOV flight knobs for the ace (tune): ideal speed m/s, yaw / pitch rate (fighter-program units: gun dogfight 52 / 12 / 6). */
-	static final float TUNE_SPEED = 90, TUNE_YAW = 18, TUNE_PITCH = 10;
+	/**
+	 * TAOV flight knobs for the ace (tune): ideal speed m/s, yaw / pitch rate (fighter-program units, / 5 = rad/s; gun dogfight 52 / 12 /
+	 * 6). 10-25 (TK-006 fix #6): 90 m/s left noxes2 (48-52) no way to stay with it (tools/ai/ace_viewer.html, TAOV law); 72 keeps the
+	 * ace the faster one but inside a turning fight. Yaw = pitch: TAOV caps yaw at maxYaw x wm / maxPitch and roll at
+	 * twist x wm / maxPitch, so 18 / 10 put the yaw cap at 7.4 rad/s (14 / 14: every axis 4.0, roll 11).
+	 */
+	static final float TUNE_SPEED = 72, TUNE_YAW = 14, TUNE_PITCH = 14;
+	/** Figure exit speed cap (m/s, fix #5): back to physics no faster than the far pursuit speed. */
+	static final double EXIT_SPEED_MAX = TUNE_SPEED + 20;
+	/** After a figure, count TAOV's dropped physics steps (TaovStepWatch) for this many ticks and trace them. */
+	static final long EXIT_WATCH = 40;
 	static final long RETUNE = 600;
 	/**
 	 * Terrain floor between figures (10-25 trace: TAOV nosed a fresh spawn from standstill into the ground, 243 m to 0 in 12 s): when
@@ -72,8 +82,7 @@ public final class AcePilot {
 	static final long FLOOR_EVERY = 10;
 	/** Launch of a fresh spawn: below LAUNCH_BELOW m/s on its first flown tick, set level at LAUNCH_SPEED. */
 	static final double LAUNCH_BELOW = 20, LAUNCH_SPEED = 60;
-	/** Rival pursuit (dogfight): look-up period (ticks), pass-above distance and lowest height we steer down from (m). */
-	static final long RIVAL_EVERY = 20;
+	/** Feud pursuit (dogfight): pass-above distance and lowest height we steer down from (m). */
 	static final double SEPARATION = 90, DOGFIGHT_FLOOR = 80;
 	/** Overshot (foe behind and opening, past REVERSE_MIN): back round over the top or under the bottom at once. */
 	static final double REVERSE_MIN = 120;
@@ -88,6 +97,8 @@ public final class AcePilot {
 	private static final Map<Long, Long> TUNED = new HashMap<>(), FLOORED = new HashMap<>();
 	private static final Set<Long> LAUNCHED = new HashSet<>(), STEERING = new HashSet<>();
 	private static final Map<Long, long[]> RIVAL = new HashMap<>();
+	/** Ship id to {game time the figure ended, TaovStepWatch count then, figure type}. */
+	private static final Map<Long, long[]> EXIT = new HashMap<>();
 	private static final String[][] LINES = {
 			{"想咬我的尾巴？太嫩了。", "冲过头了吧，菜鸟。"},
 			{"看好了，这才叫飞行。", "转一圈你就跟丢了？"},
@@ -106,13 +117,6 @@ public final class AcePilot {
 		if (NATIVE.put(sid, ((ServerLevel) level).getGameTime()) == null) RadarAddonMod.LOGGER.info("Ace hull {} recognised ({})", sid, name);
 	}
 
-	/** BvrAirGhost: TAOV now carries another blueprint on this hull (pooled and reused): stop flying it as the ace at once. */
-	public static void drop(Object level, long sid, Object ship, String name) {
-		if (!(level instanceof ServerLevel l) || NATIVE.remove(sid) == null) return;
-		release(l, sid, ship);
-		RadarAddonMod.LOGGER.info("Ace hull {} now carries {}: no longer flown as the ace", sid, name);
-	}
-
 	/** TAOV-spawned aces: flown here (campaign aces are flown from CampaignBodies.update instead). */
 	@SubscribeEvent
 	public static void onLevelTick(TickEvent.LevelTickEvent e) {
@@ -129,6 +133,10 @@ public final class AcePilot {
 			// VS finds a ship from any level: fly it only in its own (10-25 trace: every hull flown once per dimension, six times a tick,
 			// with the other dimensions' terrain and players).
 			if (!VS2ReflectionHelper.isShipInDimension(ship, l)) continue;
+			if (com.yourname.radaraddon.ai.tac.TacRoster.flies(sid)) { // TAC-1: the tactical AI flies it; no figures, no ace pursuit
+				release(l, sid, ship);
+				continue;
+			}
 			if (now - row.getValue() > 200 || CampaignBodies.member(l, sid)) {
 				release(l, sid, ship);
 				it.remove();
@@ -139,12 +147,12 @@ public final class AcePilot {
 				TUNED.put(sid, now + RETUNE);
 				tune(l, sid);
 			}
-			// The "-2" side first (user 10-25: "本来就是让 FV80 打 noxes2"; TAOV leaves AIs of one team alone, both are pirates): we fly the
-			// pursuit ourselves; the nearest player only when no such rival is near.
-			Object rival = rival(l, sid, ship, now);
+			// A /radar_ai feud enemy first (user 10-25: hostility by command, AiFeud; TAOV leaves AIs of one team alone, so we fly the
+			// pursuit ourselves); the nearest player when the ace has no feud.
+			Object rival = rival(l, sid, now);
 			AceManeuver fig = tick(l, sid, ship, rival != null ? rival : nearestFoe(l, VsPhysics.worldPos(ship), sid), true);
 			if (fig == null && rival != null) dogfight(l, sid, ship, rival);
-			else if (STEERING.remove(sid)) TaovAirFlightBridge.release(l, ship);
+			else if (STEERING.remove(sid)) TaovAirFlightBridge.release(l, ship, TaovPilotOwner.ACE);
 		}
 	}
 
@@ -169,36 +177,24 @@ public final class AcePilot {
 		return n;
 	}
 
-	/** The nearest "-2" hull (DsNoxesSpar.rivals: noxes2, noxes-FOX2-2, noxes-FOX3-2) within NATIVE_FOE_RANGE, looked up every RIVAL_EVERY ticks. */
-	private static Object rival(ServerLevel l, long sid, Object ship, long now) {
+	/** The ship this ace has a live /radar_ai feud with (AiFeud.peer), or null; logged when it changes. */
+	private static Object rival(ServerLevel l, long sid, long now) {
+		long peer = com.yourname.radaraddon.ai.AiFeud.peer(l, sid);
 		long[] seen = RIVAL.get(sid);
-		if (seen == null || now - seen[1] >= RIVAL_EVERY || now < seen[1]) {
-			long best = 0;
-			Vec3 from = VsPhysics.worldPos(ship);
-			double bestD = NATIVE_FOE_RANGE * NATIVE_FOE_RANGE;
-			if (from != null) {
-				for (Object other : VS2ReflectionHelper.getAllShips(l)) {
-					long id = VS2ReflectionHelper.getShipId(other);
-					if (id <= 0 || id == sid || !DsNoxesSpar.rivals(l, sid, id)) continue;
-					Vec3 at = VsPhysics.worldPos(other);
-					if (at == null) continue;
-					double d = at.distanceToSqr(from);
-					if (d < bestD) {
-						bestD = d;
-						best = id;
-					}
-				}
-			}
+		long was = seen == null ? 0 : seen[0];
+		Object foe = peer == 0 ? null : VsPhysics.shipById(l, peer);
+		if (peer != was) {
 			if (RIVAL.size() > 64) RIVAL.clear();
-			long was = seen == null ? 0 : seen[0];
-			seen = new long[]{best, now};
-			RIVAL.put(sid, seen);
-			if (best != 0 && best != was) {
-				RadarAddonMod.LOGGER.info("Ace ship {} engages ship {} ({})", sid, best, DsNoxesSpar.label(l, best));
-				AceTrace.event(l, sid, "engage ship " + best + " (" + DsNoxesSpar.label(l, best) + ")");
+			RIVAL.put(sid, new long[]{peer, now});
+			if (peer != 0) {
+				String name = foeLabel(l, foe);
+				RadarAddonMod.LOGGER.info("Ace ship {} engages feud ship {} ({})", sid, peer, name);
+				AceTrace.event(l, sid, "engage feud ship " + peer + " (" + name + ")");
+			} else {
+				AceTrace.event(l, sid, "feud with ship " + was + " over");
 			}
 		}
-		return seen[0] == 0 ? null : VsPhysics.shipById(l, seen[0]);
+		return foe;
 	}
 
 	/**
@@ -218,8 +214,9 @@ public final class AcePilot {
 		if (dir.lengthSqr() < 1e-6) return;
 		dir = dir.normalize();
 		if (agl(l, pos) < DOGFIGHT_FLOOR && dir.y < .3) dir = new Vec3(dir.x, .3, dir.z).normalize();
-		double speed = d > 600 ? TUNE_SPEED + 20 : Math.max(60, Math.min(TUNE_SPEED + 20, fv.length() + 20));
-		TaovAirFlightBridge.tickTakeover(l, ship, dir.x, dir.y, dir.z, speed);
+		// Close: a little faster than the rival (it was +20: the ace overran it, fix #6).
+		double speed = d > 600 ? TUNE_SPEED + 20 : Math.max(55, Math.min(TUNE_SPEED + 20, fv.length() + 10));
+		TaovAirFlightBridge.tickTakeover(l, ship, TaovPilotOwner.ACE, dir.x, dir.y, dir.z, speed);
 		STEERING.add(sid);
 	}
 
@@ -276,6 +273,7 @@ public final class AcePilot {
 			forget(sid);
 			VsPhysics.setStatic(ship, false);
 		}
+		watchExit(l, sid, now);
 		AceManeuver m = ACTIVE.get(sid);
 		if (m != null) {
 			if (!mayFly) {
@@ -378,12 +376,13 @@ public final class AcePilot {
 	static void release(ServerLevel l, long sid, Object ship) {
 		AceManeuver m = ACTIVE.get(sid);
 		if (m != null) end(l, sid, ship, m, false);
-		if (STEERING.remove(sid)) TaovAirFlightBridge.release(l, ship);
+		if (STEERING.remove(sid)) TaovAirFlightBridge.release(l, ship, TaovPilotOwner.ACE);
 		RIVAL.remove(sid);
 	}
 
 	private static void forget(long sid) {
 		ACTIVE.remove(sid);
+		EXIT.remove(sid);
 		READY.remove(sid);
 		LAST.remove(sid);
 		HEADON.remove(sid);
@@ -517,7 +516,25 @@ public final class AcePilot {
 		ACTIVE.remove(sid);
 		KinematicShipVelocity.remove(sid);
 		VsPhysics.setStatic(ship, false);
-		if (flyOn) VS2ShipOps.teleportKinematic(l, ship, m.pos, m.rot, m.vel);
+		if (flyOn) {
+			if (m.vel.length() > EXIT_SPEED_MAX) m.vel = m.vel.normalize().scale(EXIT_SPEED_MAX);
+			// teleportKinematic sets angular velocity 0: TAOV's next step sees no omega x v from the posed figure.
+			VS2ShipOps.teleportKinematic(l, ship, m.pos, m.rot, m.vel);
+		}
+		if (EXIT.size() > 64) EXIT.clear();
+		EXIT.put(sid, new long[]{l.getGameTime(), com.yourname.radaraddon.ship.TaovStepWatch.count(sid), m.type});
+	}
+
+	/** EXIT_WATCH ticks after a figure: how many physics steps TAOV dropped (no thrust, no anti-gravity), traced when any. */
+	private static void watchExit(ServerLevel l, long sid, long now) {
+		long[] e = EXIT.get(sid);
+		if (e == null || now - e[0] < EXIT_WATCH) return;
+		EXIT.remove(sid);
+		long dropped = com.yourname.radaraddon.ship.TaovStepWatch.count(sid) - e[1];
+		if (dropped <= 0) return;
+		String name = AceManeuver.NAME[(int) Math.max(0, Math.min(AceManeuver.TYPES - 1, e[2]))];
+		RadarAddonMod.LOGGER.warn("Ace ship {}: TAOV dropped {} physics steps in the {} ticks after {}", sid, dropped, EXIT_WATCH, name);
+		AceTrace.event(l, sid, "TAOV dropped " + dropped + " physics steps after " + name);
 	}
 
 	/** Hull nose in the world (local +Z, the aircraft convention). */
@@ -537,22 +554,13 @@ public final class AcePilot {
 		return foe instanceof Entity ? "player" : "vs";
 	}
 
-	/** The foe's name for the trace: the player's, or the hull's label (noxes2 …). */
+	/** The foe's name for the trace: the player's, else the blueprint TAOV carries on the hull now (noxes2 …), else its stored label. */
 	static String foeLabel(ServerLevel l, Object foe) {
 		if (foe instanceof Entity e) return e.getName().getString();
 		long id = foe == null ? 0 : VS2ReflectionHelper.getShipId(foe);
-		return id <= 0 ? "" : DsNoxesSpar.label(l, id);
-	}
-
-	/** An ace hull flown here lies within range of pos (BvrAirGhost: the "-2" side flies our fighter AI to hunt it). */
-	public static boolean aceNear(ServerLevel l, Vec3 pos, double range) {
-		if (pos == null || NATIVE.isEmpty()) return false;
-		for (long sid : NATIVE.keySet()) {
-			Object ship = VsPhysics.shipById(l, sid);
-			Vec3 at = ship == null ? null : VsPhysics.worldPos(ship);
-			if (at != null && at.distanceToSqr(pos) < range * range) return true;
-		}
-		return false;
+		if (id <= 0) return "";
+		String live = com.yourname.radaraddon.ai.AiInfoName.of(foe);
+		return live.isEmpty() ? DsNoxesSpar.label(l, id) : live;
 	}
 
 	private static double agl(ServerLevel l, Vec3 p) {

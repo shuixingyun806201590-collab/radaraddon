@@ -153,7 +153,7 @@ public final class BomberRaidOps {
 				dy = -0.08;
 			}
 		}
-		TaovAirFlightBridge.tickTakeover(sl, ship, hx, dy, hz, SPEED_MPS);
+		TaovAirFlightBridge.tickTakeover(sl, ship, com.yourname.radaraddon.compat.taov.TaovPilotOwner.BOMBER_RAID, hx, dy, hz, SPEED_MPS);
 	}
 
 	public static void noteHit(ServerLevel sl, long shipId, @Nullable Entity source) {

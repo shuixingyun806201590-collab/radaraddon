@@ -43,9 +43,6 @@ public final class AiContraptions {
 	private static final Map<Long, Long> NEXT = new HashMap<>();
 	private static final Map<Long, Boolean> LOGGED = new HashMap<>();
 	private static final Map<Long, String> NOTED = new HashMap<>();
-	private static final Map<Long, Long> STRIP_NEXT = new HashMap<>();
-	/** Entity types this class ever puts on a hull (every ai_contraptions file holds only these). */
-	static final String[] TYPES = {"vscontrolcraft:flap_contraption"};
 
 	/** AiFarKeep.keepFromManager: a TAOV AI manager of blueprint `name` (default namespace) is alive on hull `sid`. */
 	public static void ensure(Object level, long sid, String name) {
@@ -61,44 +58,6 @@ public final class AiContraptions {
 			restore(l, sid, name, rows);
 		} catch (Throwable t) {
 			RadarAddonMod.LOGGER.warn("AI contraptions for {} on ship {} not restored: {}", name, sid, t.toString());
-		}
-	}
-
-	/**
-	 * A TAOV AI hull whose current blueprint has no moving parts: take off any we put on it under an earlier blueprint (TAOV pools
-	 * hulls and reuses the id; user 10-25 log: FV-80 flaps on noxes hulls 344 / 156). TAOV blueprints hold no entities, so such a
-	 * contraption on an AI hull can only be ours. Checked every CHECK ticks per hull.
-	 */
-	public static void strip(Object level, long sid, String name) {
-		if (!(level instanceof ServerLevel l) || sid <= 0 || name == null || name.isEmpty()) return;
-		if (!rows("default-" + name + ".nbt").isEmpty()) return;
-		long now = l.getGameTime();
-		Long next = STRIP_NEXT.get(sid);
-		if (next != null && now < next && next - now <= CHECK) return;
-		if (STRIP_NEXT.size() > 256) STRIP_NEXT.clear();
-		STRIP_NEXT.put(sid, now + CHECK);
-		try {
-			Object ship = VsPhysics.shipById(l, sid);
-			AABB yardBox = ship == null ? null : VS2ReflectionHelper.getShipyardAABB(ship);
-			if (yardBox == null) return;
-			ServerLevel yard = VS2ReflectionHelper.resolveShipyardLevel(ship, l);
-			if (yard == null) yard = l;
-			int removed = 0;
-			for (Entity e : yard.getEntities((Entity) null, yardBox.inflate(8))) {
-				ResourceLocation key = ForgeRegistries.ENTITY_TYPES.getKey(e.getType());
-				if (key == null) continue;
-				String type = key.toString();
-				for (String t : TYPES) {
-					if (t.equals(type)) {
-						e.discard();
-						removed++;
-						break;
-					}
-				}
-			}
-			if (removed > 0) RadarAddonMod.LOGGER.info("AI contraptions: {} moving part(s) taken off ship {} (now {})", removed, sid, name);
-		} catch (Throwable t) {
-			RadarAddonMod.LOGGER.warn("AI contraptions on ship {} ({}) not stripped: {}", sid, name, t.toString());
 		}
 	}
 

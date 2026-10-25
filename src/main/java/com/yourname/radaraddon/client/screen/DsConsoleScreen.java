@@ -804,7 +804,10 @@ public class DsConsoleScreen extends Screen {
 			wrap(g, "每拍从这里开始。绿口可接多条，点线断一条。保存程序（Ctrl+S），写入上船。",
 					ix, ty, INS_W - 4, RadarWorkstationUi.MIL_MUTED);
 		} else if (node.kind.tune()) {
-			wrap(g, "写入或热改动会改船上对应方块。本模弹种不改 TAOV 弹种。", ix, ty, INS_W - 4, RadarWorkstationUi.MIL_MUTED);
+			String tip = node.kind == DsNodeKind.CFG_YAW_RATE || node.kind == DsNodeKind.CFG_PITCH_RATE
+					? "本模航向按 度/拍 转；写入 TAOV 飞控时 ÷5 = rad/s 上限，低于理想速度 3/4 时按速度平方降，静止为 0。俯仰 0 = 关，不写飞控。"
+					: "写入或热改动会改船上对应方块。本模弹种不改 TAOV 弹种。";
+			wrap(g, tip, ix, ty, INS_W - 4, RadarWorkstationUi.MIL_MUTED);
 			node.ensureTune();
 			int i = DsTuneSheet.clampIndex(node.kind, node.arg1);
 			g.drawString(font, DsTuneSheet.name(node.kind, i), ix, top + 152, RadarWorkstationUi.MIL_PHOS, false);

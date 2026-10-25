@@ -54,7 +54,7 @@ public final class CampaignBodies {
     static final java.util.Map<Long,String> TAOV_DESTROY=new java.util.concurrent.ConcurrentHashMap<>();
     public static void noteTaovDestroy(long id,String type){
         var server=net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();if(server==null||id<=0)return;ServerLevel l=server.overworld();
-        if(l==null||!member(l,id))return;if(TAOV_DESTROY.size()>256)TAOV_DESTROY.clear();TAOV_DESTROY.put(id,String.valueOf(type));
+        if(l==null)return;if(TAOV_DESTROY.size()>256)TAOV_DESTROY.clear();TAOV_DESTROY.put(id,String.valueOf(type)); // any hull: the pool line below names it
     }
     /** The TAOV frames that led to AIPool.discard (which check pooled the hull). */
     static String taovCaller(){
@@ -67,6 +67,11 @@ public final class CampaignBodies {
     }
     public static boolean blocksPoolDiscard(long id){
         var server=net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();if(server==null)return false;ServerLevel l=server.overworld();
+        // Any other AI hull TAOV takes back (user 10-25: noxes from /cai spawn "几秒就消失", no ship-remove line): say which and why. Log only.
+        if(l!=null&&!member(l,id)){Object hull=VsPhysics.shipById(l,id);String why=TAOV_DESTROY.remove(id);
+            com.yourname.radaraddon.RadarAddonMod.LOGGER.info("TAOV takes ship {} ({}) back into its pool: {} (via {})",id,
+                    hull==null?"?":com.yourname.radaraddon.ai.AiInfoName.of(hull),why==null?"no TAOV destruction message":why,taovCaller());
+            return false;}
         if(l==null||!CampaignRuntime.enabled(l)||TEARDOWN.contains(id))return false;
         // A weapon kill (fleet warhead air kill, nuke) discards the hull straight after noting its damage; the notes only reach the campaign
         // on the ledger flush. Settle them first so the kill counts instead of the unit going back to virtual at full health (log 10-22).
@@ -164,7 +169,7 @@ public final class CampaignBodies {
             return true;
         }
         if(u.kind!=CampaignKind.SHIP){double[] st=CampaignSteer.steer(d,u,liveGoal(d,u)); // level orbits / bombing passes / formation slots instead of diving at a point (10-23)
-            com.yourname.radaraddon.compat.taov.TaovAirFlightBridge.tickTakeover(l,ship,st[0],st[1],st[2],st[3]);}
+            com.yourname.radaraddon.compat.taov.TaovAirFlightBridge.tickTakeover(l,ship,com.yourname.radaraddon.compat.taov.TaovPilotOwner.CAMPAIGN,st[0],st[1],st[2],st[3]);}
         return true;
     }
     /** Where a live aircraft flies while the campaign holds its stick (same intent as the virtual mover; no stale lastKnown orbit). */
@@ -339,7 +344,7 @@ public final class CampaignBodies {
         // Hulls without a radaraddon ghost pilot (e.g. the il-28 without racks/radar) were never steered by the campaign: steer them here,
         // and hand them back to TAOV's own attack AI when the campaign releases the stick.
         if(u.kind!=CampaignKind.SHIP&&!com.yourname.radaraddon.ai.BvrAirGhost.isPiloted(u.shipId)){
-            if(holdsPilot(l,ship,u.shipId))u.taovMuted=true;else if(u.taovMuted&&com.yourname.radaraddon.compat.taov.TaovAirFlightBridge.release(l,ship))u.taovMuted=false;}
+            if(holdsPilot(l,ship,u.shipId))u.taovMuted=true;else if(u.taovMuted&&com.yourname.radaraddon.compat.taov.TaovAirFlightBridge.release(l,ship,com.yourname.radaraddon.compat.taov.TaovPilotOwner.CAMPAIGN))u.taovMuted=false;}
         // Keep the flight ticket with a fast aircraft (lease() runs once a second with a 3-chunk radius).
         if(d.clock%10==0)com.yourname.radaraddon.ai.AiFarKeep.pulse(l,u.shipId,p.x,p.y,p.z);
         CampaignRaids.overTarget(l,d,u);

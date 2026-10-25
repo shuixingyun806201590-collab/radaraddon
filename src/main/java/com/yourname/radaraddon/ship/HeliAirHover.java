@@ -4,7 +4,7 @@ import java.lang.reflect.Method;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 物理线程可读：AI 直升机脉冲后，{@code AIAirForceInducer.wm} 不再按前向速度把偏航打成 0。
+ * 物理线程可读：AI 直升机脉冲后，这艘直升机的 {@code AIAirForceInducer.wm} 不再按前向速度把偏航打成 0。
  */
 public final class HeliAirHover {
 
@@ -20,18 +20,11 @@ public final class HeliAirHover {
         UNTIL.put(shipId, System.currentTimeMillis() + 400L);
     }
 
-    public static boolean anyLive() {
-        long now = System.currentTimeMillis();
-        for (Long until : UNTIL.values()) {
-            if (until != null && until >= now) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    public static boolean allows(Object ship) {
-        long id = shipId(ship);
+    /**
+     * 物理线程按船判断（{@code IPhysObject.getId()} = VS 船号）。10-25 前用全局 {@code anyLive}：任一直升机脉冲，
+     * 所有固定翼的 wm 也被放开（TK-006 疑点 b）。
+     */
+    public static boolean allowsId(long id) {
         if (id <= 0L) {
             return false;
         }
@@ -39,12 +32,15 @@ public final class HeliAirHover {
         if (until == null) {
             return false;
         }
-        long now = System.currentTimeMillis();
-        if (until < now) {
+        if (until < System.currentTimeMillis()) {
             UNTIL.remove(id, until);
             return false;
         }
         return true;
+    }
+
+    public static boolean allows(Object ship) {
+        return allowsId(shipId(ship));
     }
 
     public static void noteOmega(double orig, double used) {

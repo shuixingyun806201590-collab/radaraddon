@@ -91,7 +91,7 @@ public final class CampaignHeliSteer {
             gy=Math.max(gy,com.yourname.radaraddon.ai.AiAltitude.floorAhead(l,u.pos.x,u.pos.z,nose.x,nose.z,nose.x,nose.z)+CRUISE_AGL);} // en route: over the ground here and ahead (heliOrbit's floorAhead), not into a ridge
         double dy=Math.max(-.4,Math.min(.5,(gy-u.pos.y)*.04));
         double fx=goal.x-u.pos.x,fz=goal.z-u.pos.z,hd=Math.hypot(fx,fz);
-        if(hd<(station?STATION_R:30)){TaovAirFlightBridge.tickTakeover(l,ship,nose.x,dy,nose.z,0);return;} // over the spot: hold, settle to the height (and no spinning on a point)
+        if(hd<(station?STATION_R:30)){TaovAirFlightBridge.tickTakeover(l,ship,com.yourname.radaraddon.compat.taov.TaovPilotOwner.CAMPAIGN,nose.x,dy,nose.z,0);return;} // over the spot: hold, settle to the height (and no spinning on a point)
         fx/=Math.max(1e-6,hd);fz/=Math.max(1e-6,hd);
         double dot=nose.x*fx+nose.z*fz;
         long now=l.getGameTime();
@@ -99,7 +99,7 @@ public final class CampaignHeliSteer {
             Long started=TURN_SINCE.get(sid);if(started==null){if(TURN_SINCE.size()>256){TURN_SINCE.clear();FLY_UNTIL.clear();}TURN_SINCE.put(sid,now);started=now;}long since=started;
             if(now-since<TURN_LIMIT){
                 double diff=Math.toDegrees(Math.atan2(fx,fz))-Math.toDegrees(Math.atan2(nose.x,nose.z));diff=((diff%360)+540)%360-180; // same sign convention as heliOrbit
-                TaovAirFlightBridge.tickHoverYaw(l,ship,Math.copySign(Math.min(1,Math.abs(diff)/18),diff));return;}
+                TaovAirFlightBridge.tickHoverYaw(l,ship,com.yourname.radaraddon.compat.taov.TaovPilotOwner.CAMPAIGN,Math.copySign(Math.min(1,Math.abs(diff)/18),diff));return;}
             // Still not lined up after TURN_LIMIT: the hover turn is not getting there (TAOV not yawing it, or the nose read the wrong way).
             // 10-24: the transport and the slot helicopters turned on the spot 3 km out for minutes, nothing reached the node. Fly on
             // instead for a while (TAOV turns it as it goes, slowly), then try the hover turn again.
@@ -110,6 +110,6 @@ public final class CampaignHeliSteer {
         if(dot>=ALIGN)TURN_SINCE.remove(sid);
         double speed=station?Math.max(1.5,Math.min(22,hd/5)):Math.max(4,Math.min(CRUISE_MAX,hd/8));
         if(dot<ALIGN)speed=Math.min(speed,TURN_SPEED); // flying on while still turning: slowly
-        TaovAirFlightBridge.tickTakeover(l,ship,fx,dy,fz,speed);
+        TaovAirFlightBridge.tickTakeover(l,ship,com.yourname.radaraddon.compat.taov.TaovPilotOwner.CAMPAIGN,fx,dy,fz,speed);
     }
 }
