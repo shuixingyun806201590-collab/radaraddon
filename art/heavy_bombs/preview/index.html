@@ -1,0 +1,45 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>重型航弹 · 三款模型预览</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#252f2c;color:#eeeade;font:14px system-ui}aside{position:absolute;left:0;top:0;width:282px;height:100%;z-index:2;background:#19221ff5;border-right:1px solid #4a584a;padding:28px 22px;overflow:auto}small{font-size:10px;letter-spacing:2px;color:#aeb78e}h1{font-size:26px;line-height:1.3;margin:14px 0 12px}p{font-size:12px;color:#adb8a8;line-height:1.8}.models button{width:100%;display:block;text-align:left;margin:7px 0;padding:13px 14px}.models span{display:block;font-size:10px;font-weight:400;margin-top:5px;opacity:.7}button,a.link{border:1px solid #59634e;background:#2d3b30;color:#e5e7d8;border-radius:3px;padding:9px 12px;cursor:pointer;font:12px system-ui}button:hover{background:#42533b}button.active{color:#20291f;background:#c2bc8c;border-color:#c2bc8c}hr{height:1px;border:0;background:#43513f;margin:20px 0}.views{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}label{display:block;margin:13px 0;font-size:12px;color:#cad0bd}input{accent-color:#c2bc8c}#info{font:11px monospace;line-height:1.9;color:#aebd9d}#badge{position:absolute;right:24px;top:24px;font:11px monospace;text-align:right;color:#d6ddc8;line-height:1.9;pointer-events:none}footer{position:absolute;left:306px;bottom:20px;color:#d5d6bf;font-size:12px;pointer-events:none}.downloads a{font-size:11px;color:#d1c48c;margin-right:12px}.muted{font-size:11px;color:#91a18d}canvas{display:block}@media(max-width:700px){aside{width:220px;padding:20px 14px}h1{font-size:22px}footer{left:236px;font-size:10px}}
+</style></head><body>
+<aside><small>RADARADDON / ART STUDY 02</small><h1>重型航弹</h1><p>圆润弹体 · 克制的像素细节<br>向模组现有挂架导弹风格靠拢</p>
+<div class="models"><button data-model="all" class="active">三款同尺度对照<span>1 场景单位 = 1 米 = 1 格</span></button><button data-model="fab3000">FAB-3000 M54<span>短粗弹身 / 鼻环 / 尾部稳定环</span></button><button data-model="fab9000">FAB-9000 M54<span>更宽大的弹身 / 大型尾部组件</span></button><button data-model="moab">GBU-43/B MOAB<span>长弹身 / 黄色鼻部 / 开放格栅尾翼</span></button></div>
+<hr><div class="views"><button data-view="hero">斜视</button><button data-view="side">侧面</button><button data-view="top">俯视</button><button data-view="front">弹头</button><button data-view="rear">尾部</button><button data-view="detail">近看</button></div>
+<label><input id="gray" type="checkbox"> 灰模：检查轮廓</label><label><input id="spin" type="checkbox"> 自动旋转</label><label><input id="grid" type="checkbox" checked> 显示 1 格网格</label><label><input id="stands" type="checkbox" checked> 显示展示支座</label>
+<hr><div id="info">正在载入…</div><p>拖动旋转 · 滚轮缩放 · 右键平移</p><div class="downloads" id="downloads"></div><p class="muted">仅模型预览，尚未接入游戏。<br>俄式细节按公开展品外形简化。<br>支座是预览布景，不是武器挂架。</p></aside>
+<div id="badge">HEAVY ORDNANCE / REVISION 02<br>FAB-3000 · FAB-9000 · MOAB</div><footer>同尺度展示 · 格线间距 1 m · 外观模型预览</footer>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+<script type="module">
+import * as T from 'three';import{OrbitControls}from'./vendor/OrbitControls.js';import{GLTFLoader}from'./vendor/GLTFLoader.js';
+const $=s=>document.querySelector(s),scene=new T.Scene();scene.background=new T.Color('#354239');
+const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.toneMapping=T.NoToneMapping;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;document.body.appendChild(renderer.domElement);
+const camera=new T.PerspectiveCamera(35,1,.03,200),controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.dampingFactor=.12;controls.minDistance=.5;controls.maxDistance=60;controls.autoRotateSpeed=.7;
+scene.add(new T.HemisphereLight(0xffffff,0x849579,2));const sun=new T.DirectionalLight(0xfff5dc,2.2);sun.position.set(-7,12,4);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-12,right:12,top:12,bottom:-12,far:40});sun.shadow.normalBias=.025;scene.add(sun);
+const floor=new T.Mesh(new T.PlaneGeometry(120,120),new T.MeshLambertMaterial({color:0x57624e}));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+const grid=new T.GridHelper(60,60,0x9da88e,0x74836a);grid.material.transparent=true;grid.material.opacity=.3;grid.position.y=.002;scene.add(grid);
+const specs=await(await fetch('../manifest.json')).json(),models={},supports={},labels={},original=new Map();let selected='all',currentView='hero';
+function label(text){const c=document.createElement('canvas');c.width=512;c.height=96;const ctx=c.getContext('2d');ctx.fillStyle='#1a241ff0';ctx.fillRect(0,0,512,96);ctx.fillStyle='#dfd9ad';ctx.font='bold 34px monospace';ctx.textAlign='center';ctx.fillText(text,256,61);const sprite=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c),depthTest:false,transparent:true}));sprite.scale.set(2.7,.506,1);return sprite}
+for(const [i,s]of specs.entries()){
+ const g=await new GLTFLoader().loadAsync('../models/'+s.name+'/model.glb'),m=g.scene;models[s.name]=m;scene.add(m);
+ m.traverse(n=>{if(n.isMesh){const old=n.material;n.material=new T.MeshLambertMaterial({map:old.map,side:T.DoubleSide});original.set(n,n.material);n.castShadow=true;n.receiveShadow=true}});
+ const st=new T.Group();supports[s.name]=st;scene.add(st);
+ for(const x of [-s.length_m*.22,s.length_m*.20]){
+  const height=1.35-s.body_diameter_m*.46;
+  for(const [y,w,h,d,color]of [[height/2,.24,height,s.body_diameter_m+.25,0x4e4939],[.08,.55,.16,s.body_diameter_m+.5,0x333b32]]){const b=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshLambertMaterial({color}));b.position.set(x,y,0);b.castShadow=true;b.receiveShadow=true;st.add(b)}
+ }
+ const tag=label(s.label);labels[s.name]=tag;scene.add(tag);
+}
+function resize(){const left=innerWidth<=700?220:282;renderer.setSize(innerWidth,innerHeight);renderer.setViewport(left,0,Math.max(100,innerWidth-left),innerHeight);camera.aspect=Math.max(100,innerWidth-left)/innerHeight;camera.updateProjectionMatrix()}
+function view(name){currentView=name;const all=selected==='all',s=specs.find(s=>s.name===selected),l=all?10:s.length_m,d=all?13:l*1.3,target=new T.Vector3(0,1.2,0);let pos;
+ if(name==='side')pos=[0,1.65,d*1.65];else if(name==='top')pos=[0,d*1.6,.001];else if(name==='front')pos=[-d,1.7,0];else if(name==='rear')pos=[d,1.7,0];else if(name==='detail'){target.x=all?0:l*.35;pos=[target.x+3,3,3.2]}else pos=[-d*.75,d*.62,d*.9];
+ camera.position.set(...pos);controls.target.copy(target);controls.update();document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===name));
+}
+function select(name){selected=name;for(const [i,s]of specs.entries()){const visible=name==='all'||name===s.name,z=name==='all'?(i-1)*3.2:0;models[s.name].visible=visible;models[s.name].position.set(0,1.35,z);supports[s.name].visible=visible&&$('#stands').checked;supports[s.name].position.z=z;labels[s.name].visible=visible&&name==='all';labels[s.name].position.set(0,.1,z+1.15)}
+ document.querySelectorAll('[data-model]').forEach(b=>b.classList.toggle('active',b.dataset.model===name));const s=specs.find(s=>s.name===name);
+ $('#info').innerHTML=s?`长度 ${s.length_m.toFixed(2)} m<br>弹体直径 ${s.body_diameter_m.toFixed(2)} m<br>${s.triangles} 三角面 · ${s.meshes} 材质网格`:'FAB-3000　3.30 m / Ø 0.82 m<br>FAB-9000　5.05 m / Ø 1.20 m<br>MOAB　　 9.14 m / Ø 1.03 m';
+ $('#downloads').innerHTML=s?`<a href="../models/${name}/model.glb">GLB 模型</a><a href="../models/${name}/model.bbmodel">Blockbench 工程</a>`:'';view('hero');
+}
+document.querySelectorAll('[data-model]').forEach(b=>b.onclick=()=>select(b.dataset.model));document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>view(b.dataset.view));
+const gray=new T.MeshLambertMaterial({color:0xadb4a1,side:T.DoubleSide});$('#gray').onchange=e=>{for(const [n,m]of original)n.material=e.target.checked?gray:m};$('#spin').onchange=e=>controls.autoRotate=e.target.checked;$('#grid').onchange=e=>grid.visible=e.target.checked;$('#stands').onchange=()=>{for(const id in supports)supports[id].visible=models[id].visible&&$('#stands').checked};
+addEventListener('resize',resize);resize();const p=new URLSearchParams(location.search);select(models[p.get('model')]?p.get('model'):'all');view(p.get('view')||'hero');
+function frame(){requestAnimationFrame(frame);controls.update();renderer.render(scene,camera)}frame();Object.assign(window,{ready:true,scene,renderer,camera,controls,models,specs,select,view,T});
+</script></body></html>

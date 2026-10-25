@@ -1,0 +1,44 @@
+[
+  {
+    "name": "fab3000",
+    "triangles": 876,
+    "meshes": 4,
+    "groups": 4,
+    "animations": [],
+    "finite": true,
+    "length_m": 3.3,
+    "body_diameter_m": 0.82,
+    "dimension_status": "public reference proportions; primary dimensional sheet not verified",
+    "label": "FAB-3000 M54",
+    "texels_per_metre": 32,
+    "scope": "Original semi-realistic exterior art; not game integration"
+  },
+  {
+    "name": "fab9000",
+    "triangles": 876,
+    "meshes": 4,
+    "groups": 4,
+    "animations": [],
+    "finite": true,
+    "length_m": 5.05,
+    "body_diameter_m": 1.2,
+    "dimension_status": "public reference proportions; primary dimensional sheet not verified",
+    "label": "FAB-9000 M54",
+    "texels_per_metre": 32,
+    "scope": "Original semi-realistic exterior art; not game integration"
+  },
+  {
+    "name": "moab",
+    "triangles": 1044,
+    "meshes": 5,
+    "groups": 5,
+    "animations": [],
+    "finite": true,
+    "length_m": 9.144,
+    "body_diameter_m": 1.0287,
+    "dimension_status": "Air Force Armament Museum: 30 ft / 40.5 in; fin details stylized",
+    "label": "GBU-43/B MOAB",
+    "texels_per_metre": 32,
+    "scope": "Original semi-realistic exterior art; not game integration"
+  }
+]

@@ -1,0 +1,14 @@
+{
+  "name": "fab9000",
+  "triangles": 876,
+  "meshes": 4,
+  "groups": 4,
+  "animations": [],
+  "finite": true,
+  "length_m": 5.05,
+  "body_diameter_m": 1.2,
+  "dimension_status": "public reference proportions; primary dimensional sheet not verified",
+  "label": "FAB-9000 M54",
+  "texels_per_metre": 32,
+  "scope": "Original semi-realistic exterior art; not game integration"
+}

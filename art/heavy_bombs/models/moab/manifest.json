@@ -1,0 +1,14 @@
+{
+  "name": "moab",
+  "triangles": 1044,
+  "meshes": 5,
+  "groups": 5,
+  "animations": [],
+  "finite": true,
+  "length_m": 9.144,
+  "body_diameter_m": 1.0287,
+  "dimension_status": "Air Force Armament Museum: 30 ft / 40.5 in; fin details stylized",
+  "label": "GBU-43/B MOAB",
+  "texels_per_metre": 32,
+  "scope": "Original semi-realistic exterior art; not game integration"
+}
