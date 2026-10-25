@@ -59,7 +59,7 @@
   6. EO 吊舱全屏下仍见拦截 HUD；登出后无残留警报。
 
 ## 5 自检
-- [x] 已推送，提交号：见第 6 段
+- [x] 已推送，提交号：`d68d10c0`（feat/arm-seeker，已快进 integrate-20261014）
 - [ ] 编译通过：本机无 MC 依赖，只做 javac 语法检查 + 纯规则带桩编译；**全量编译待 Grok**
 - [x] 相关测试全跑，见第 6 段
 - [x] 新增静态状态：`CampaignAiPilots.FLOWN` 停服清（ServerStoppedEvent）；`GaDriver/HeliDriver.ADOPTED` 停服清；客户端登出清
