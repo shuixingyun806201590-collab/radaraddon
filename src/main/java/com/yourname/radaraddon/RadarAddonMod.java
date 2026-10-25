@@ -1741,6 +1741,7 @@ public class RadarAddonMod {
                   com.yourname.radaraddon.network.RcwsNetwork.register();
                   com.yourname.radaraddon.network.ExtNetwork.register();
                   com.yourname.radaraddon.munition.runtime.net.MunitionNetwork.register();
+                  com.yourname.radaraddon.observer.net.ObserverNetwork.register();
                   com.yourname.radaraddon.eo.net.EoNetwork.register();
                   com.yourname.radaraddon.deadlystrike.DsPolicyChannel.register();
                   com.yourname.radaraddon.deadlystrike.DsAssetChannel.register();

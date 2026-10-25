@@ -9,6 +9,7 @@ public final class EoMouseInput {
     private EoMouseInput() {}
 
     public static boolean capture(double yaw, double pitch) {
+        if (com.yourname.radaraddon.client.observer.ObserverController.captureMouse(yaw * .15, pitch * .15)) return true;
         // An uncaged rack seeker (cockpit corner tile) owns the mouse until it is released with I.
         if (RackSeekerTile.captureMouse(yaw * 0.15, pitch * 0.15)) return true;
         if (!LaserPodClientController.isActive() && !MissileChaseCamController.isActive()) return false;

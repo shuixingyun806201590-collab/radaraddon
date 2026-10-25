@@ -87,6 +87,23 @@ public final class VsPhysics {
    }
 
    @Nullable
+   public static Object loadedShipById(Level level, long id) {
+      if (!isLiveLevel(level) || id <= 0) return null;
+      Object ship = VS2ReflectionHelper.getLoadedShipById(level, id);
+      if (ship == null) return null;
+      // ShipWorld spans dimensions. Observer authorization must fail closed when either identity is unavailable.
+      try {
+         Method claim = ReflectCache.publicMethod(ship.getClass(), "getChunkClaimDimension");
+         Method current = ReflectCache.publicMethod(level.getClass(), "getDimensionId");
+         if (claim == null || current == null) return null;
+         Object a = claim.invoke(ship), b = current.invoke(level);
+         return a instanceof String && b instanceof String && a.equals(b) ? ship : null;
+      } catch (ReflectiveOperationException | RuntimeException unavailable) { return null; }
+   }
+
+   public static String shipName(Object ship) { return ship == null ? "" : VS2ReflectionHelper.getShipSlug(ship); }
+
+   @Nullable
    public static AABB worldBounds(Object ship) { return ship == null ? null : VS2ReflectionHelper.getShipAABB(ship); }
    @Nullable
    public static AABB localBounds(Object ship) { return ship == null ? null : VS2ReflectionHelper.getShipyardAABB(ship); }

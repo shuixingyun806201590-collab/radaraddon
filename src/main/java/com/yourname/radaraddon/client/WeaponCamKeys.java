@@ -88,6 +88,7 @@ public final class WeaponCamKeys {
     /** No other camera view is in charge (the head-track HUD and sonar are not cameras: flying needs them). */
     static boolean free(Minecraft mc) {
         return mc.screen == null
+                && !com.yourname.radaraddon.client.observer.ObserverController.active()
                 && !LaserPodClientController.isActive()
                 && !DesignatorRtsHudRenderer.rtsModeActive
                 && !PeriscopeClientController.isActive

@@ -1,0 +1,321 @@
+package com.yourname.radaraddon.client.observer;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.client.*;
+import com.yourname.radaraddon.client.display.*;
+import com.yourname.radaraddon.client.observer.replay.ReplayRecorder;
+import com.yourname.radaraddon.entity.PeriscopeCameraEntity;
+import com.yourname.radaraddon.observer.*;
+import com.yourname.radaraddon.observer.net.*;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import com.yourname.radaraddon.vs2.WorldShipRayClip;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.commands.Commands;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.*;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import org.lwjgl.glfw.GLFW;
+import java.util.List;
+
+/** One main-world render, a server-authorized spectator anchor, and a render-transform camera. */
+@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class ObserverController {
+    private static final Minecraft MC = Minecraft.getInstance();
+    private static final ObserverLifecycle lifecycle = new ObserverLifecycle();
+    private static boolean watching, pending, letterbox;
+    private static ClientLevel level;
+    private static Entity previousEntity;
+    private static CameraType previousType;
+    private static PeriscopeCameraEntity lens;
+    private static List<ObserverTarget> targets = List.of();
+    private static long selected, frameNs, messageUntil;
+    private static int ticks, waiting, page;
+    private static ObserverView view = ObserverView.CHASE;
+    private static double distance = 1, fov = 62, orbit, elevation, orbitClock;
+    private static Vec3 position, look, lastCenter;
+    private static double sphereYaw, spherePitch, sphereRadius;
+    private static float yaw, pitch, roll;
+    private static String message = "";
+    private static Object ship;
+    static { ObserverClientBridge.install(ObserverController::accept); }
+    private ObserverController() {}
+
+    public static boolean active() { return watching; }
+    public static List<ObserverTarget> targets() { return targets; }
+    public static ObserverView view() { return view; }
+    public static String viewName(ObserverView v) {
+        return switch (v) {
+            case CHASE -> "第三人称跟随"; case WING_LEFT -> "左翼下"; case WING_RIGHT -> "右翼下";
+            case FRONT -> "正前方"; case SIDE_LEFT -> "左侧伴飞"; case SIDE_RIGHT -> "右侧伴飞";
+            case TOP -> "俯视"; case ORBIT -> "环绕";
+        };
+    }
+    public static void start() {
+        if (watching || pending || MC.player == null || MC.level == null) return;
+        if (lifecycle.awaitingStopAck()) { tell("正在结束上次观战，请稍候再进入"); return; }
+        if (conflict() || MC.player.isPassenger()) { tell("请先退出其他摄像机，并离开座椅"); return; }
+        if (!lifecycle.start()) return;
+        pending = true; waiting = 0;
+        ObserverNetwork.send(new ObserverRequestPacket(ObserverRequestPacket.START, 0));
+        MC.setScreen(null);
+    }
+    public static void stop() {
+        if (MC.getConnection() == null) lifecycle.disconnected();
+        else if (lifecycle.stop())
+            ObserverNetwork.send(new ObserverRequestPacket(ObserverRequestPacket.STOP, 0));
+        restore();
+    }
+    private static void accept(ObserverStatePacket state) {
+        if (!state.active()) {
+            if (!lifecycle.inactiveReply(state.stopAck())) return;
+            restore(); if (!state.message().isBlank()) tell(state.message()); return;
+        }
+        // Cancellation stays closed until its explicit STOP acknowledgement; late active replies never reopen it.
+        int reply = lifecycle.activeReply();
+        if (reply == ObserverLifecycle.IGNORE) return;
+        if (reply == ObserverLifecycle.SEND_STOP) {
+            ObserverNetwork.send(new ObserverRequestPacket(ObserverRequestPacket.STOP, 0)); restore(); return;
+        }
+        if (!watching) {
+            if (MC.level == null || MC.player == null || conflict()) { stop(); return; }
+            previousEntity = MC.getCameraEntity(); previousType = MC.options.getCameraType(); level = MC.level;
+            lens = new PeriscopeCameraEntity(level);
+            lens.snapTo(MC.player.getEyePosition(), MC.player.getYRot(), MC.player.getXRot());
+            MC.setCameraEntity(lens); MC.options.setCameraType(CameraType.FIRST_PERSON);
+            watching = true; pending = false; ticks = 0;
+        }
+        targets = state.targets();
+        if (selected != state.selectedId()) { selected = state.selectedId(); resetMotion(); waiting = 0; }
+        page = Mth.clamp(page, 0, Math.max(0, (targets.size() - 1) / 9));
+        if (!state.message().isBlank()) tell(state.message());
+    }
+    private static void restore() {
+        if (watching) {
+            boolean owned = MC.getCameraEntity() == lens || (!conflict() && (MC.getCameraEntity() == MC.player || MC.getCameraEntity() == null));
+            if (MC.getCameraEntity() == lens) MC.setCameraEntity(previousEntity != null && !previousEntity.isRemoved()
+                    && previousEntity.level() == MC.level ? previousEntity : MC.player);
+            if (owned && !conflict() && previousType != null) MC.options.setCameraType(previousType);
+        }
+        watching = pending = false; targets = List.of(); selected = 0; lens = null; ship = null; level = null;
+        previousEntity = null; previousType = null; waiting = ticks = page = 0; resetMotion();
+        if (ReplayRecorder.isRecording()) saveRecording();
+    }
+    private static void resetMotion() { position = look = lastCenter = null; frameNs = 0; ship = null; }
+    private static boolean conflict() {
+        return LaserPodClientController.isActive() || MissileChaseCamController.isActive()
+                || PeriscopeClientController.isActive || CarrierTacticalController.active
+                || DesignatorRtsHudRenderer.rtsModeActive || RtsHudRenderer.rtsModeActive
+                || WingmanTacticalCam.active || CannonScopeClientController.isActive
+                || BatteryTelescopeClientController.isActive || ControlCraftCameraCompat.isLinked()
+                || NavalLandingPodCabinClient.inside();
+    }
+    private static boolean feed() {
+        return RcwsFeedCapture.isCapturing() || DesignatorFeedCapture.isCapturing() || FcrBarrelFeedCapture.isCapturing()
+                || WingmanEoFeedCapture.isCapturing() || PeriscopeFeedCapture.isCapturing() || MissileChaseFeedCapture.isCapturing();
+    }
+    public static boolean captureMouse(double dx, double dy) {
+        if (!watching) return false;
+        if (MC.screen == null) { orbit += dx; elevation = Mth.clamp(elevation + dy, -65, 65); }
+        return true;
+    }
+    public static void chooseView(ObserverView next) { view = next; orbit = elevation = 0; }
+    public static void choose(int index) {
+        if (index >= 0 && index < targets.size())
+            ObserverNetwork.send(new ObserverRequestPacket(ObserverRequestPacket.SELECT, targets.get(index).shipId()));
+    }
+    public static void recording() {
+        if (ReplayRecorder.isRecording()) { saveRecording(); return; }
+        if (!watching || MC.level == null) { tell("请先进入实时观战再开始录像"); return; }
+        tell(ReplayRecorder.start(MC.level) ? "录像开始：记录已同步载具与弹药" : ReplayRecorder.status());
+    }
+    private static void saveRecording() {
+        ReplayRecorder.stop().whenComplete((path, error) -> MC.execute(() -> {
+            if (error != null) { RadarAddonMod.LOGGER.error("[Observer] replay save failed", error); tell("录像保存失败，请查看日志"); }
+            else if (path != null) tell("录像已保存：" + path.getFileName());
+        }));
+    }
+    public static void tell(String text) {
+        message = text; messageUntil = System.nanoTime() + 5_000_000_000L;
+        if (MC.player != null) MC.player.displayClientMessage(Component.literal(text), false);
+    }
+    @SubscribeEvent public static void command(RegisterClientCommandsEvent event) {
+        event.getDispatcher().register(Commands.literal("observer").executes(c -> { MC.setScreen(new ObserverMenuScreen(null)); return 1; }));
+    }
+    @SubscribeEvent public static void title(ScreenEvent.Init.Post event) {
+        if (event.getScreen() instanceof TitleScreen screen)
+            event.addListener(Button.builder(Component.literal("战地回放"), b -> MC.setScreen(new ReplayLibraryScreen(screen)))
+                    .bounds(6, 6, 88, 20).build());
+    }
+    @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) return;
+        while (ObserverKeys.MENU.consumeClick()) {
+            if (watching || pending) stop(); else if (MC.screen == null) MC.setScreen(new ObserverMenuScreen(null));
+        }
+        if (pending && ++waiting > 100) { stop(); tell("服务器未响应观战请求"); }
+        if (!watching) return;
+        if (MC.level != level || MC.player == null || !MC.player.isAlive() || conflict()) { stop(); return; }
+        if (++ticks % 20 == 0) ObserverNetwork.send(new ObserverRequestPacket(ObserverRequestPacket.HEARTBEAT, 0));
+        ship = VsPhysics.loadedShipById(level, selected);
+        if (ship == null) {
+            if (++waiting == 80) tell("正在等待目标和周边区块同步…");
+            if (waiting > 200) { stop(); tell("目标未能同步，已返回"); }
+        } else {
+            waiting = 0;
+            // Mirror only the server-selected subscription anchor. The independent camera prevents LocalPlayer
+            // movement packets; this keeps client chunk guards centred on the same world area as the server.
+            Vec3 anchor = VsPhysics.worldPos(ship);
+            if (anchor != null) { MC.player.setPos(anchor.x, anchor.y + 16, anchor.z); MC.player.setDeltaMovement(Vec3.ZERO); }
+        }
+        if (ReplayRecorder.isRecording()) ReplayRecorder.captureTick(level, targets);
+    }
+    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event) { lifecycle.disconnected(); restore(); }
+    @SubscribeEvent public static void frame(TickEvent.RenderTickEvent event) {
+        if (event.phase != TickEvent.Phase.START || !watching || feed() || level != MC.level || lens == null) return;
+        ObserverTarget target = targets.stream().filter(t -> t.shipId() == selected).findFirst().orElse(null);
+        if (target == null || ship == null) return;
+        AABB bounds = VsPhysics.localBounds(ship);
+        if (bounds == null) return;
+        Vec3 center = VsPhysics.pointToWorld(ship, bounds.getCenter(), true);
+        Direction facing = Direction.from3DDataValue(target.facing());
+        Vec3 forward = VsPhysics.directionToWorld(ship, Vec3.atLowerCornerOf(facing.getNormal()), true);
+        Vec3 up = VsPhysics.directionToWorld(ship, new Vec3(0, 1, 0), true);
+        Vec3 across = VsPhysics.directionToWorld(ship, facing.getAxis() == Direction.Axis.X
+                ? new Vec3(0, 0, 1) : new Vec3(1, 0, 0), true);
+        if (center == null || forward == null || up == null || across == null) return;
+        // VS render basis includes scale; framing and fallback clearance must use world-sized extents.
+        double halfWidth = target.halfWidth() * across.length();
+        double halfHeight = target.halfHeight() * up.length();
+        double halfLength = target.halfLength() * forward.length();
+        if (!Double.isFinite(halfWidth + halfHeight + halfLength) || Math.min(halfWidth, Math.min(halfHeight, halfLength)) <= 0) return;
+        long now = System.nanoTime();
+        double dt = frameNs == 0 ? 1.0 / 60 : Mth.clamp((now - frameNs) * 1.0e-9, 0, .1); frameNs = now;
+        if (MC.isPaused()) dt = 0;
+        if (view == ObserverView.ORBIT && MC.screen == null) orbitClock += dt * 10;
+        ObserverPose wanted = ObserverRig.solve(view, center.x, center.y, center.z, forward.x, forward.y, forward.z,
+                up.x, up.y, up.z, halfWidth, halfHeight, halfLength, distance,
+                orbitClock, fov);
+        Vec3 offset = new Vec3(wanted.x(), wanted.y(), wanted.z()).subtract(center);
+        double wantYaw = Math.toDegrees(Math.atan2(-offset.x, offset.z)) + orbit;
+        double wantPitch = Mth.clamp(Math.toDegrees(Math.atan2(-offset.y, Math.hypot(offset.x, offset.z))) + elevation, -88, 88);
+        if (position == null || lastCenter == null || center.distanceToSqr(lastCenter) > 512 * 512) {
+            sphereYaw = wantYaw; spherePitch = wantPitch; sphereRadius = offset.length();
+        } else {
+            sphereYaw = ObserverRig.smoothAngle(sphereYaw, wantYaw, dt, .10);
+            spherePitch = ObserverRig.smooth(spherePitch, wantPitch, dt, .10);
+            sphereRadius = ObserverRig.smooth(sphereRadius, offset.length(), dt, .12);
+        }
+        Vec3 desired = center.add(Vec3.directionFromRotation((float) spherePitch, (float) sphereYaw).scale(sphereRadius));
+        // Arc interpolation may cross a long hull's corners. Push out in the ship's own coordinates first.
+        Vec3 local = VsPhysics.pointToLocal(ship, desired, true);
+        if (local != null && bounds.inflate(1).contains(local)) {
+            Vec3 d = local.subtract(bounds.getCenter());
+            double scale = Math.min((bounds.getXsize() * .5 + 1) / Math.max(1.0e-9, Math.abs(d.x)),
+                    Math.min((bounds.getYsize() * .5 + 1) / Math.max(1.0e-9, Math.abs(d.y)),
+                            (bounds.getZsize() * .5 + 1) / Math.max(1.0e-9, Math.abs(d.z))));
+            Vec3 outside = VsPhysics.pointToWorld(ship, bounds.getCenter().add(d.scale(scale)), true);
+            if (outside != null) desired = outside;
+        }
+        // Terrain clipping can push a low wing camera back inside a landed hull. Resolve both constraints,
+        // with a small, bounded set of elevated alternatives; never push an occluded lens through terrain.
+        double radius = Math.sqrt(halfWidth * halfWidth + halfHeight * halfHeight + halfLength * halfLength);
+        desired = ObserverCollision.resolve(center, desired, radius, candidate -> {
+            var hit = WorldShipRayClip.clipWorld(level, center, candidate);
+            return hit != null && !hit.miss() ? hit.location().add(center.subtract(candidate).normalize().scale(.35)) : candidate;
+        }, candidate -> {
+            Vec3 hull = VsPhysics.pointToLocal(ship, candidate, true);
+            return hull == null || bounds.inflate(1).contains(hull);
+        });
+        if (desired == null) { stop(); tell("镜头空间被遮挡，已安全返回；可换到开阔位置观战"); return; }
+        position = desired; lastCenter = center;
+        look = new Vec3(wanted.lookX(), wanted.lookY(), wanted.lookZ());
+        Vec3 d = look.subtract(position);
+        if (d.lengthSqr() > 1.0e-9) {
+            yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
+            pitch = (float) Math.toDegrees(Math.atan2(-d.y, Math.hypot(d.x, d.z)));
+        }
+        roll = (float) ObserverRig.smoothAngle(roll, wanted.rollDegrees(), dt, .12);
+        lens.snapTo(position, yaw, pitch);
+        if (MC.getCameraEntity() != lens) MC.setCameraEntity(lens);
+    }
+    @SubscribeEvent(priority = EventPriority.LOWEST) public static void camera(ViewportEvent.ComputeCameraAngles event) {
+        if (!watching || position == null || feed()) return;
+        event.setYaw(yaw); event.setPitch(pitch); event.setRoll(roll);
+        try { ObserverCameraAccess.position(event.getCamera(), position); }
+        catch (ReflectiveOperationException | RuntimeException e) {
+            RadarAddonMod.LOGGER.error("[Observer] camera access failed", e); stop(); tell("观战相机不可用，已安全退出");
+        }
+    }
+    @SubscribeEvent(priority = EventPriority.LOWEST) public static void fov(ViewportEvent.ComputeFov event) {
+        if (watching && !feed()) event.setFOV(fov);
+    }
+    @SubscribeEvent(priority = EventPriority.HIGHEST) public static void key(InputEvent.Key event) {
+        // Forge emits this event after vanilla has opened the pause menu for Escape.
+        if ((watching || pending) && event.getKey() == GLFW.GLFW_KEY_ESCAPE && event.getAction() == GLFW.GLFW_PRESS
+                && (MC.screen == null || MC.screen instanceof net.minecraft.client.gui.screens.PauseScreen)) { stop(); return; }
+        if (!watching || MC.screen != null || event.getAction() != GLFW.GLFW_PRESS) return;
+        int key = event.getKey(); boolean ctrl = (event.getModifiers() & GLFW.GLFW_MOD_CONTROL) != 0;
+        if (key >= GLFW.GLFW_KEY_1 && key <= GLFW.GLFW_KEY_9) {
+            int n = key - GLFW.GLFW_KEY_1;
+            if (ctrl && n < ObserverView.values().length) chooseView(ObserverView.values()[n]); else if (!ctrl) choose(page * 9 + n);
+            while (MC.options.keyHotbarSlots[n].consumeClick()) {} MC.options.keyHotbarSlots[n].setDown(false);
+        } else if (key == GLFW.GLFW_KEY_LEFT_BRACKET) page = Math.max(0, page - 1);
+        else if (key == GLFW.GLFW_KEY_RIGHT_BRACKET) page = Math.min(Math.max(0, (targets.size() - 1) / 9), page + 1);
+        else if (key == GLFW.GLFW_KEY_R && ctrl) recording();
+        else if (key == GLFW.GLFW_KEY_L && ctrl) letterbox = !letterbox;
+        else if (key == GLFW.GLFW_KEY_0) { orbit = elevation = 0; distance = 1; fov = 62; }
+    }
+    @SubscribeEvent(priority = EventPriority.HIGHEST) public static void scroll(InputEvent.MouseScrollingEvent event) {
+        if (!watching || MC.screen != null) return;
+        event.setCanceled(true);
+        if (net.minecraft.client.gui.screens.Screen.hasControlDown()) fov = Mth.clamp(fov - event.getScrollDelta() * 3, 35, 95);
+        else distance = Mth.clamp(distance * Math.pow(.9, event.getScrollDelta()), .65, 5);
+    }
+    @SubscribeEvent(priority = EventPriority.HIGHEST) public static void click(InputEvent.InteractionKeyMappingTriggered event) {
+        if (watching) { event.setCanceled(true); event.setSwingHand(false); }
+    }
+    @SubscribeEvent public static void movement(MovementInputUpdateEvent event) {
+        if (!watching) return;
+        event.getInput().leftImpulse = event.getInput().forwardImpulse = 0;
+        event.getInput().jumping = event.getInput().shiftKeyDown = false;
+    }
+    @SubscribeEvent public static void hand(RenderHandEvent event) { if (watching && !feed()) event.setCanceled(true); }
+    @SubscribeEvent public static void overlays(RenderGuiOverlayEvent.Pre event) {
+        if (watching && event.getOverlay().id().equals(net.minecraftforge.client.gui.overlay.VanillaGuiOverlay.CROSSHAIR.id())) event.setCanceled(true);
+    }
+    @SubscribeEvent public static void hud(RenderGuiEvent.Post event) {
+        if (!watching || MC.options.hideGui || MC.screen != null) return;
+        GuiGraphics g = event.getGuiGraphics(); int w = MC.getWindow().getGuiScaledWidth(), h = MC.getWindow().getGuiScaledHeight();
+        if (letterbox) { int band = Math.max(8, h / 14); g.fill(0, 0, w, band, 0xFF000000); g.fill(0, h - band, w, h, 0xFF000000); }
+        int panelW = Math.min(300, w - 16), y = 10;
+        g.fill(6, y - 4, panelW, y + 45, 0xBD0B1420);
+        g.drawString(MC.font, "观战  /  " + viewName(view), 12, y, 0xA9DBFF, false);
+        g.drawString(MC.font, "1–9 载具 · Ctrl+1–8 镜头 · [ ] 翻页", 12, y + 13, 0xDEE7F0, false);
+        g.drawString(MC.font, "滚轮距离 · Ctrl+R 录像 · F8 退出", 12, y + 26, 0xB5C3D2, false);
+        int count = Math.min(9, targets.size() - page * 9), rowY = h - 24 - Math.max(0, count) * 12;
+        for (int i = 0; i < count; i++) {
+            ObserverTarget t = targets.get(page * 9 + i); int c = t.shipId() == selected ? 0x8DE4FF : 0xB8C6D1;
+            String s = (i + 1) + "  " + t.name();
+            g.fill(6, rowY - 1, 208, rowY + 11, 0xA6101820);
+            g.drawString(MC.font, MC.font.plainSubstrByWidth(s, 194), 11, rowY, c, false); rowY += 12;
+        }
+        String footer = (page + 1) + "/" + Math.max(1, (targets.size() + 8) / 9)
+                + (ReplayRecorder.isRecording() ? "  ● REC  " + ReplayRecorder.status() : "  Ctrl+L 遮幅 · F1 隐藏界面");
+        g.drawString(MC.font, MC.font.plainSubstrByWidth(footer, w - 20), 10, h - 18, 0xDDDDDD, false);
+        if (waiting > 0) g.drawCenteredString(MC.font, "正在同步目标画面…", w / 2, h / 2, 0xFFFFFF);
+        if (System.nanoTime() < messageUntil) g.drawCenteredString(MC.font, MC.font.plainSubstrByWidth(message, w - 30), w / 2, 68, 0xFFFFFF);
+    }
+}

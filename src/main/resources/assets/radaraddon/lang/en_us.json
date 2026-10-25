@@ -1039,6 +1039,7 @@
   "key.radaraddon.myship": "Open Ship Yard (C)",
   "key.radaraddon.portableantiairmissilelauncherlockbutton": "MISSILE LAUNCHER AIMMING",
   "key.radaraddon.ppi_replay": "Wall PPI Replay (P)",
+  "key.radaraddon.observer": "Battle observer menu / leave observation",
   "radaraddon.ponder.airborne_radar/intro.header": "Airborne Radar",
   "radaraddon.ponder.airborne_radar/intro.text_1": "Airborne radar cockpit — face the nose; mount in the aircraft / VS craft",
   "radaraddon.ponder.airborne_radar/intro.text_2": "TWS scans wide; SCR densifies a sector; STT stares a single lock",
