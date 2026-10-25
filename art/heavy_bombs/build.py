@@ -34,7 +34,8 @@ class Builder:
     d.rectangle((w//3,1,w//3+2,1),fill=c[3]);d.rectangle((w-10,h-2,w-8,h-2),fill=c[2])
   if ':label' in style:
    glyphs={'F':['111','100','110','100','100'],'A':['010','101','111','101','101'],'B':['110','101','110','101','110'],'M':['101','111','111','101','101'],'O':['111','101','101','101','111'],'3':['110','001','010','001','110'],'9':['111','101','111','001','111'],'0':['111','101','101','101','111'],'-':['000','000','111','000','000']}
-   text='MOAB' if self.name=='moab' else ('3000' if self.name=='fab3000' else '9000')
+   glyphs.update({'G':['111','100','101','101','111'],'U':['101','101','101','101','111'],'5':['111','100','110','001','110'],'7':['111','001','010','010','010']})
+   text='GBU-57' if self.name=='gbu57' else ('3000' if self.name=='fab3000' else '9000')
    xx=max(3,(w-len(text)*4)//2);yy=max(0,(h-5)//2)
    for char in text:
     for j,line in enumerate(glyphs[char]):
@@ -112,28 +113,32 @@ def fab(name,L,D):
  for xx in [a+.34*L,a+.55*L]:b.lug(xx,r*.924,'metal')
  return b.save({'length_m':L,'body_diameter_m':D,'dimension_status':'public reference proportions; primary dimensional sheet not verified'})
 
-def moab():
- b=Builder('moab','GBU-43/B MOAB');L=9.144;r=1.0287/2;a=-L/2;z=L/2
- b.lathe([(a,.035),(a+.18,.105),(a+.42,.215),(a+.72,.335),(a+1.02,.432),(a+1.28,.49),(a+1.5,r)],'yellow','nose')
- b.lathe([(a+1.5,r),(a+1.7,r),(z-1.35,r),(z-.9,.48),(z-.42,.31),(z,.21)],'green:body',label=True)
- # Fixed narrow fins at the aft shoulder.
- for ang in [math.pi/2,3*math.pi/2]:b.fin([(z-3.0,.42),(z-2.45,.86),(z-1.4,.86),(z-1.15,.42)],ang,.04,'green','fins')
+def mop():
+ b=Builder('gbu57','GBU-57 MOP');L=6.2484;r=.8001/2;a=-L/2;z=L/2
+ # Rebuilt MOP exterior, not a rescaled MOAB. Public overall proportions only.
+ b.lathe([(a,.045),(a+.14,.12),(a+.32,.235),(a+.52,.33),(a+.70,.385),(a+.86,r)],'green','nose')
+ b.lathe([(a+.86,r),(a+1.02,r),(z-1.3,r),(z-1.12,.395)],'green:body',label=True)
+ b.ring(a+.90,a+.95,r+.006,.018,'yellow','marking_band')
+ b.lathe([(z-1.12,.395),(z-.91,.35),(z-.66,.285),(z-.34,.22),(z,.185)],'dark','tail')
+ # Restrained longitudinal stabilizing surfaces at the aft body.
+ for n in range(4):
+  ang=n*math.pi/2+math.pi/4
+  b.fin([(z-2.05,.38),(z-1.72,.56),(z-.68,.56),(z-.32,.22)],ang,.035,'green','fins')
  # Grid openings face the airflow. Bars have real axial depth, unlike flat side lattices.
  for n in range(4):
   angle=n*math.pi/2+math.pi/4
   def gridbar(rr,tt,sr,st):
-   old=len(b.parts);b.box([z-.5,rr,tt],[.22,sr,st],'metal','grid_fins')
+   old=len(b.parts);b.box([z-.23,rr,tt],[.18,sr,st],'metal','grid_fins')
    for p in b.parts[old:]:
     for key in ['vertices','normals']:
      v=p[key];yy=v[:,1].copy();zz=v[:,2].copy();v[:,1]=yy*math.cos(angle)-zz*math.sin(angle);v[:,2]=yy*math.sin(angle)+zz*math.cos(angle)
-  for rr in [.40,.62,.84,1.06,1.28]:gridbar(rr,0,.04,.84)
-  for tt in [-.40,-.20,0,.20,.40]:gridbar(.84,tt,.92,.04)
-  gridbar(.34,0,.24,.14)
- for xx in [-.6,1.25]:b.lug(xx,r*.924,'green')
- # Simplified externally visible longitudinal fairing.
- b.box([.25,r*.924+.025,0],[2.4,.08,.14],'green','fittings')
- return b.save({'length_m':L,'body_diameter_m':2*r,'dimension_status':'Air Force Armament Museum: 30 ft / 40.5 in; fin details stylized'})
+  for rr in [.27,.46,.65,.84]:gridbar(rr,0,.032,.59)
+  for tt in [-.28,-.093,.093,.28]:gridbar(.555,tt,.602,.032)
+  gridbar(.25,0,.20,.12)
+ for xx in [-.68,.48]:b.lug(xx,r*.98,'green')
+ b.box([-.10,r*.98+.022,0],[1.9,.065,.10],'green','fittings')
+ return b.save({'length_m':L,'body_diameter_m':2*r,'dimension_status':'Public exterior proportions: 20.5 ft / 31.5 in; photographic details simplified, not an engineering drawing','reference':'https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104614/massive-ordnance-penetrator/'})
 
 if __name__=='__main__':
- reports=[fab('fab3000',3.3,.82),fab('fab9000',5.05,1.2),moab()]
+ reports=[fab('fab3000',3.3,.82),fab('fab9000',5.05,1.2),mop()]
  (ROOT/'manifest.json').write_text(json.dumps(reports,ensure_ascii=False,indent=2),encoding='utf8');print(json.dumps(reports,ensure_ascii=False,indent=2))

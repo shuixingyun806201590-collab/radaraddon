@@ -7,7 +7,7 @@ const fs=require('fs'),path=require('path');
  await page.goto('http://127.0.0.1:8790/preview/');await page.waitForFunction(()=>window.ready);
  const stats=await page.evaluate(()=>Object.entries(models).map(([id,m])=>{m.updateMatrixWorld(true);let bad=0,degenerate=0,uvBad=0,triangles=0;const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
   m.traverse(n=>{if(!n.isMesh)return;const p=n.geometry.attributes.position,u=n.geometry.attributes.uv;for(let i=0;i<p.count;i++){let v=new T.Vector3().fromBufferAttribute(p,i);for(let k=0;k<3;k++){const x=v.getComponent(k);if(!Number.isFinite(x))bad++;min[k]=Math.min(min[k],x);max[k]=Math.max(max[k],x)}if(u.getX(i)<0||u.getX(i)>1||u.getY(i)<0||u.getY(i)>1)uvBad++}for(let i=0;i<p.count;i+=3){const a=new T.Vector3().fromBufferAttribute(p,i),b=new T.Vector3().fromBufferAttribute(p,i+1),c=new T.Vector3().fromBufferAttribute(p,i+2);if(b.sub(a).cross(c.sub(a)).length()<1e-9)degenerate++;triangles++}});return{id,bad,degenerate,uvBad,triangles,length:max[0]-min[0]}}));
- for(const [id,v]of [['all','hero'],['all','side'],['fab3000','hero'],['fab3000','rear'],['fab9000','hero'],['fab9000','side'],['moab','hero'],['moab','detail'],['moab','rear']]){
+ for(const [id,v]of [['all','hero'],['all','side'],['fab3000','hero'],['fab3000','rear'],['fab9000','hero'],['fab9000','side'],['gbu57','hero'],['gbu57','detail'],['gbu57','rear']]){
   await page.evaluate(([id,v])=>{select(id);view(v)},[id,v]);await page.waitForTimeout(220);await page.screenshot({path:path.join(__dirname,'preview',id+'-'+v+'.png')});
  }
  await page.getByLabel('灰模：检查轮廓').check();await page.evaluate(()=>{select('all');view('hero')});await page.waitForTimeout(180);await page.screenshot({path:path.join(__dirname,'preview/gray.png')});
