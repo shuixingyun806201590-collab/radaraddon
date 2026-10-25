@@ -11,6 +11,7 @@
         "MixinLivingAppliedDamage",
         "MixinDestructionParticles",
         "cbc.MixinOwnCannonDestruction",
+        "pfm.MixinPfmWorldGenNeighborRead",
         "taov.MixinAIBigCannonTargeting",
         "taov.MixinTaovAiCannonWeather",
         "taov.MixinExperimentalBigCannonGasAim",
