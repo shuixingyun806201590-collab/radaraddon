@@ -183,21 +183,22 @@ def mop():
  return b.save({'length_m':L,'body_diameter_m':2*r,'dimension_status':'Public exterior proportions: 20.5 ft / 31.5 in; photographic details simplified, not an engineering drawing','reference':'https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104614/massive-ordnance-penetrator/'})
 
 def fab9000():
- # Independently authored from the user's museum photograph: truncation and shoulder
- # flange are silhouette features, not the FAB-3000's rounded nose copied at a new scale.
- L=5.05;r=.60;a=-L/2;z=L/2;b=Builder('fab9000','FAB-9000 M54')
- b.lathe([(a,.055),(a+.065,.12),(a+.55,.27)],'pale','nose')
- # Broad sloping annular shoulder with a crisp front lip and narrowing aft step.
- b.lathe([(a+.55,.27),(a+.70,.60)],'pale','shoulder')
- b.ring(a+.70,a+.75,.60,.025,'pale','shoulder')
- b.lathe([(a+.75,.60),(a+1.02,.53),(a+1.24,r)],'pale','shoulder')
- b.lathe([(a+1.24,r),(a+1.32,r),(z-1.78,r),(z-1.65,.57)],'pale:body',label=True)
- b.lathe([(z-1.65,.57),(z-1.30,.48),(z-.68,.32),(z-.14,.25),(z-.04,.24)],'pale','tail')
- for ang in [math.pi/4,3*math.pi/4,5*math.pi/4,7*math.pi/4]:
-  b.fin([(z-1.64,.54),(z-.68,.64),(z,.64),(z,.24)],ang,.027,'pale','tail_fins')
- b.ring(z-.65,z,.64,.028,'pale','tail_ring')
+ # Rebuild from the supplied side silhouette, rather than editing the previous
+ # FAB-3000-derived surfaces. Axial stations follow the drawing from nose to tail.
+ # Its proportions are art reference, not an independently verified dimensional sheet.
+ L=5.05;r=.69;a=-L/2;z=L/2;b=Builder('fab9000','FAB-9000 M54')
+ b.lathe([(a,.025),(a+.065,.215),(a+.535,.385)],'pale','nose')
+ b.lathe([(a+.535,.385),(a+.690,.690)],'pale','shoulder_front')
+ # The shoulder is a shallow waist behind the nose collar, not a separate flat disc.
+ b.lathe([(a+.690,.690),(a+.735,.690),(a+.990,.605),(a+1.185,r)],'pale','shoulder_waist')
+ b.lathe([(a+1.185,r),(a+3.245,r)],'pale','body')
+ # Large tail root and broad, shallow cone continue into the stabilizer cage.
+ b.lathe([(a+3.245,r),(a+3.53,.625),(a+4.37,.465),(z-.025,.405)],'pale','tail')
+ for ang in [0,math.pi/2,math.pi,3*math.pi/2]:
+  b.fin([(a+3.24,.675),(a+4.37,.745),(z,.745),(z,.395)],ang,.028,'pale','tail_fins')
+ b.ring(z-.675,z,.745,.025,'pale','tail_ring')
  for xx in [-L*.16,L*.05]:b.lug(xx,r*.924,'pale')
- return b.save({'length_m':L,'body_diameter_m':2*r,'dimension_status':'User photograph silhouette; public nominal body dimensions, shoulder wider than body'})
+ return b.save({'length_m':L,'body_diameter_m':2*r,'dimension_status':'Exterior silhouette rebuilt from user side-view drawing; diameter 1.38 m is artistic image proportion at 5.05 m display length, NOT a verified real-world specification'})
 
 if __name__=='__main__':
  reports=[fab('fab3000',3.3,.82),fab9000(),mop()]

@@ -1,4 +1,4 @@
-# 三款重型航弹与现有挂架适配 · 第五版
+# 三款重型航弹与现有挂架适配 · 第六版
 
 FAB-3000 M54、FAB-9000 M54、GBU-57 MOP。原创网格与贴图，公开照片仅作外形参考。
 
@@ -18,7 +18,7 @@ python art/heavy_bombs/build.py
 python -m http.server 8790 --bind 127.0.0.1 --directory art/heavy_bombs
 ```
 
-访问 http://127.0.0.1:8790/preview/?rev=existing-rack-5 。`check-preview.cjs` 使用本机 Playwright 和 Edge 检查资源/几何/截图，输出在 preview/；需要其他机器运行时调整脚本的依赖与浏览器路径。
+访问 http://127.0.0.1:8790/preview/?rev=silhouette-rebuild-6 。`check-preview.cjs` 使用本机 Playwright 和 Edge 检查资源/几何/截图，输出在 preview/；需要其他机器运行时调整脚本的依赖与浏览器路径。
 
 ## 来源与边界
 
@@ -39,3 +39,6 @@ python -m http.server 8790 --bind 127.0.0.1 --directory art/heavy_bombs
 
 
 第五版按用户纠正，撤下第四版新造挂架，改为导入模组现有 `custom/gua_jia_`、原 UV 和 `textures/block/gua_jia_.png`；三款适配保持挂架 1:1，仅平移位置。来源指纹写入 mount.json。后续实际接入沿用已有空架方块，不注册新空架。FAB-9000 再按新侧视图修改：缩短收尖弹头、延长尾段、加宽尾环。浏览器状态检查、游戏格式交叉检查，以及原挂架尺寸/贴图像素一致性通过；仍未注册进游戏。
+
+
+第六版：用户仍不认可 FAB-9000，重新按最后侧视图的轴向轮廓点制作整套表面。改为更饱满的弹身、浅收腰肩部、更粗的长尾锥、沿轴对齐的四翼与宽尾环，移除重复装饰条纹。为忠实参考图外观，展示长度保留 5.05 m，直径采用图示比例 1.38 m，明确是美术比例而非已核验现实参数，不能用于物理或伤害标定。弹体 708 三角面，含现有挂架 960 三角面。新增低透视的“参考侧视”，与用户参考图同为弹头朝右；链接可加 `&model=fab9000&mode=projectile&view=profile&clean=1&gray=1` 查看无遮挡灰模。FAB-3000、GBU-57 和原挂架保持不变。此版本仍仅模型与接入暂存资源。
