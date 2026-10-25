@@ -1037,9 +1037,16 @@ public final class AirborneHmdHud {
         int sh = mc.getWindow().getGuiScaledHeight();
         long best = 0;
         double bestD = Double.MAX_VALUE;
+        // 客户端读不到伺服/铰接连接：和本机包围盒贴在一起的船按自己的襟翼/舵面处理（服务端按连接图再拒一次）。
+        net.minecraft.world.phys.AABB ownBox = ownShip != null ? VS2ReflectionHelper.getShipAABB(ownShip) : null;
+        if (ownBox != null) ownBox = ownBox.inflate(2.0);
         for (Object ship : VS2ReflectionHelper.getAllShips(mc.level)) {
             long id = VS2ReflectionHelper.getShipId(ship);
             if (id == 0 || id == own) continue;
+            if (ownBox != null) {
+                net.minecraft.world.phys.AABB box = VS2ReflectionHelper.getShipAABB(ship);
+                if (box != null && ownBox.intersects(box)) continue;
+            }
             if (isFeedFriend(radarPos, id)) continue;
             Vec3 pin = visorCenter(mc, id, null);
             if (pin == null) continue;

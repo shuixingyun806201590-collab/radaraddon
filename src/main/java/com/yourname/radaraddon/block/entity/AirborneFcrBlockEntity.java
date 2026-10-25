@@ -398,10 +398,11 @@ public class AirborneFcrBlockEntity extends BlockEntity implements MenuProvider 
         Vec3 eye = player.getEyePosition(1.0f);
         Vec3 look = player.getLookAngle();
         long own = ScanContext.ownShipId(sl, worldPosition);
+        long[] ownIds = com.yourname.radaraddon.radar.OwnAirframe.members(sl, own);
         long best = 0L;
         double bestScore = Double.MAX_VALUE;
         for (VsShipCache.CachedShip ship : VsShipCache.queryAround(sl, eye, 500, Double.NEGATIVE_INFINITY)) {
-            if (ship.id() == own) continue;
+            if (ship.id() == own || com.yourname.radaraddon.sensor.AirframeGraph.contains(ownIds, ship.id())) continue;
             Vec3 to = ship.pos().subtract(eye);
             double dist = to.length();
             if (dist < 3 || dist > 500) continue;
@@ -499,8 +500,9 @@ public class AirborneFcrBlockEntity extends BlockEntity implements MenuProvider 
             double yaw = VS2ReflectionHelper.getShipYawRadians(ownShip);
             if (!Double.isNaN(yaw)) ownHdg = wrap360((float) Math.toDegrees(yaw) + 180f);
         }
+        long[] ownIds = com.yourname.radaraddon.radar.OwnAirframe.members(sl, own);
         for (RadiatingEmitterEntry e : RadiatingEmitterIndex.all(sl).values()) {
-            if (e.shipId() == own) continue;
+            if (e.shipId() == own || com.yourname.radaraddon.sensor.AirframeGraph.contains(ownIds, e.shipId())) continue;
             Vec3 wp = RadiatingEmitterIndex.worldPos(sl, e.rf());
             double dist = wp.distanceTo(origin);
             if (dist < 8 || dist > 8000) continue;
@@ -704,11 +706,8 @@ public class AirborneFcrBlockEntity extends BlockEntity implements MenuProvider 
         if (fp == lastSyncFp && tickCounter % 40 != 0 && !missionDirty) return;
         lastSyncFp = fp;
         RadarAddonNetwork.sendToNearbyPlayers(sl, worldPosition, buildFcrPacket(sl));
-        CrewBusSyncPacket crew = buildCrewPacket(sl);
-        RadarAddonNetwork.sendToNearbyPlayers(sl, worldPosition, crew);
-        if (pairedRadarPos != null) {
-            RadarAddonNetwork.sendToNearbyPlayers(sl, pairedRadarPos, crew);
-        }
+        // 机组快照客户端只存一份：发给视距内所有人会把旁边飞机的 HUD 覆盖成这架的（串台）
+        sendToHudCrew(sl, buildCrewPacket(sl));
         var esm = buildEsmPacket(sl);
         RadarAddonNetwork.sendToNearbyPlayers(sl, worldPosition, esm);
         if (pairedRadarPos != null) {
@@ -744,6 +743,10 @@ public class AirborneFcrBlockEntity extends BlockEntity implements MenuProvider 
         for (ServerPlayer p : sl.players()) {
             if (sent.contains(p.getUUID())) continue;
             if (p.containerMenu instanceof AirborneFcrMenu m && worldPosition.equals(m.getBlockPos())) {
+                RadarAddonNetwork.sendToClient(p, packet);
+            } else if (pairedRadarPos != null
+                    && p.containerMenu instanceof com.yourname.radaraddon.menu.AirborneRadarMenu rm
+                    && pairedRadarPos.equals(rm.getBlockPos())) {
                 RadarAddonNetwork.sendToClient(p, packet);
             }
         }

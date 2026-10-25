@@ -67,11 +67,17 @@ public final class RadarKernelWork {
         float minClear = (q.mode == RadarQueryMode.STT || q.mode == RadarQueryMode.PITBULL)
                 ? RadarKernel.LOCK_MIN : RadarKernel.DETECT_MIN;
 
+        RadarQuery mtiQ = q;
+        if (q.multiPrf) {
+            // 多 PRF 没有盲速：只留零多普勒凹口
+            mtiQ = q.copy();
+            mtiQ.prfHz = 0;
+        }
         SensorBody[] extra = q.overlay != null ? q.overlay : new SensorBody[0];
         int nBody = snap.bodies.length + extra.length;
         for (int bi = 0; bi < nBody; bi++) {
             SensorBody b = bi < snap.bodies.length ? snap.bodies[bi] : extra[bi - snap.bodies.length];
-            if (b == null || b.id == q.ownId) continue;
+            if (b == null || q.isOwn(b.id)) continue;
             boolean iffFriend = b.friend || (q.ownIff != 0 && b.iffCode != 0 && q.ownIff == b.iffCode);
             if (q.focusId != 0 && (q.mode == RadarQueryMode.STT || q.mode == RadarQueryMode.PITBULL)
                     && b.id != q.focusId) continue;
@@ -142,6 +148,7 @@ public final class RadarKernelWork {
 
             double snrLin = K_EQ * q.peakPower * (q.gain * q.gain) * (q.lambda * q.lambda) * sigma
                     / Math.max(1.0, R * R * R * R);
+            if (q.procGain > 0.0 && q.procGain != 1.0) snrLin *= q.procGain;
             snrLin *= SensorMath.elGain(el, q);
             snrLin *= seaMultipath(snap, q, R, x, y, z, el);
             snrLin *= PropagationChannel.rainMul(snap, q, R);
@@ -156,7 +163,9 @@ public final class RadarKernelWork {
             double thresh = q.detectSnr * PropagationChannel.lightningThreshMul(snap, q);
             if (lookDownCell) thresh *= 1.0 + cellClut * 3.2;
             if (inShadow) thresh *= 1.8;
-            snrLin *= PropagationChannel.mtiMul(snap, q, b.vx, b.vy, b.vz, dx, dy, dz, lookDownCell);
+            if (!q.multiPrf || lookDownCell) {
+                snrLin *= PropagationChannel.mtiMul(snap, mtiQ, b.vx, b.vy, b.vz, dx, dy, dz, lookDownCell);
+            }
             snrLin /= 1.0 + jamAt(snap, q, x, y, z);
             float cfar = cfarMean(clut, ab, rb, azBins, rngBins, q.cfarWindow);
             thresh *= 1.0 + q.cfarK * cfar;
@@ -165,7 +174,7 @@ public final class RadarKernelWork {
             double reportR = R;
             double spanMin = minR;
             double spanMax = maxR;
-            if (rUnamb > 80 && R > rUnamb) {
+            if (!q.multiPrf && rUnamb > 80 && R > rUnamb) {
                 reportR = R % rUnamb;
                 if (reportR < 12) reportR = Math.max(16, rUnamb * 0.12);
                 snrLin *= 0.48;

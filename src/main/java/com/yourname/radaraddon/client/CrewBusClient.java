@@ -37,6 +37,7 @@ public final class CrewBusClient {
     private CrewBusClient() {}
 
     public static void accept(CrewBusSyncPacket p) {
+        if (!mine(p)) return;
         fcrPos = p.fcrPos;
         radarPos = p.radarPos;
         paired = p.paired;
@@ -72,5 +73,20 @@ public final class CrewBusClient {
 
     public static boolean fresh() {
         return updatedAtMs != 0L && System.currentTimeMillis() - updatedAtMs < 4000L;
+    }
+
+    /**
+     * 机组快照是全局单份。坐着机载雷达/FCR 时只收自己这套机组的包，旁边飞机的包会把武器官提示、锁定、
+     * 视线全换成别人的（串台）。没开任何席位时照收（世界图等只读用途）。
+     */
+    private static boolean mine(CrewBusSyncPacket p) {
+        BlockPos radar = HeadTrackRenderer.activeRadarPos;
+        BlockPos fcr = HeadTrackRenderer.activeFcrPos;
+        if (radar == null && fcr == null) return true;
+        if (radar != null && p.radarPos != null
+                && com.yourname.radaraddon.client.display.SensorFeedCache.sameAirframe(radar, p.radarPos)) return true;
+        if (fcr != null && p.fcrPos != null
+                && com.yourname.radaraddon.client.display.SensorFeedCache.sameAirframe(fcr, p.fcrPos)) return true;
+        return false;
     }
 }

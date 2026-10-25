@@ -854,7 +854,7 @@ public final class HudRadarScope {
         if (isCue(aim) || (feed.candidates != null && feed.candidates.contains(aim)) || !scr) {
             selectedShipId = aim;
             if (!isCue(aim) && !scr) {
-                if (cueIds.size() >= 3) cueIds.remove(0);
+                if (cueIds.size() >= twsCueMax(feed)) cueIds.remove(0);
                 if (!cueIds.contains(aim)) cueIds.add(aim);
             }
             return sendLock(radarPos, aim);
@@ -905,7 +905,7 @@ public final class HudRadarScope {
             }
             return;
         }
-        int max = mode == AirborneRadarBlockEntity.AirborneMode.STT ? 1 : 3;
+        int max = mode == AirborneRadarBlockEntity.AirborneMode.STT ? 1 : twsCueMax(feed);
         Vec3 cam = com.yourname.radaraddon.client.ControlCraftCameraCompat.eyePos(mc);
         Vec3 look = com.yourname.radaraddon.client.ControlCraftCameraCompat.lookVec(mc);
         final Vec3 camPos = cam;
@@ -964,6 +964,11 @@ public final class HudRadarScope {
         lastSentCues.clear();
         lastSentCues.addAll(cueIds);
         RadarAddonNetwork.INSTANCE.sendToServer(new SetHudCuesPacket(radarPos, List.copyOf(cueIds)));
+    }
+
+    /** 与服务端 AirborneRadarBlockEntity#getMaxCandidates 一致：AESA 8、机械 PD 4。 */
+    private static int twsCueMax(SensorFeedCache.AirborneFeed feed) {
+        return feed != null && feed.aesa ? 8 : 4;
     }
 
     private static double lookDot(Minecraft mc, AirborneRadarTarget t, Vec3 cam, Vec3 look) {
