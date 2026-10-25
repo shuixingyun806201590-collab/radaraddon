@@ -1,6 +1,7 @@
 """Regression checks for summaries: grouping must not hide distinct root causes."""
 import gzip
 import io
+import re
 import sys
 import tempfile
 import unittest
@@ -144,10 +145,17 @@ class DeployLogTests(unittest.TestCase):
             failed = self._run('abc123def45699', root, ['p'], log)
             self.assertFalse(failed)
             text = log.read_text(encoding='utf-8')
-            self.assertIn('eo=4', text)
+            java = Path(__file__).resolve().parents[2] / 'src/main/java/com/yourname/radaraddon'
+            for channel, path, field in (
+                ('eo', 'eo/net/EoNetwork.java', 'VERSION'),
+                ('main', 'network/RadarAddonNetwork.java', 'PROTOCOL_VERSION'),
+                ('bread', 'bread/MianbaosModernwarfareMod.java', 'PROTOCOL_VERSION'),
+            ):
+                source = (java / path).read_text(encoding='utf-8')
+                match = re.search(r'\b' + field + r'\s*=\s*"([^"]+)"', source)
+                self.assertIsNotNone(match, f'{channel} protocol declaration missing')
+                self.assertIn(f'{channel}={match.group(1)}', text)
             self.assertIn('abc123def45699', text)
-            self.assertIn('main=357', text)
-            self.assertIn('bread=1', text)
 
     def test_rejects_seal_none(self):
         with tempfile.TemporaryDirectory() as folder:
