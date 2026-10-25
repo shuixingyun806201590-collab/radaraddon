@@ -54,7 +54,7 @@ public final class CampaignBodies {
     static final java.util.Map<Long,String> TAOV_DESTROY=new java.util.concurrent.ConcurrentHashMap<>();
     public static void noteTaovDestroy(long id,String type){
         var server=net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();if(server==null||id<=0)return;ServerLevel l=server.overworld();
-        if(l==null||!member(l,id))return;if(TAOV_DESTROY.size()>256)TAOV_DESTROY.clear();TAOV_DESTROY.put(id,String.valueOf(type));
+        if(l==null)return;if(TAOV_DESTROY.size()>256)TAOV_DESTROY.clear();TAOV_DESTROY.put(id,String.valueOf(type)); // any hull: the pool line below names it
     }
     /** The TAOV frames that led to AIPool.discard (which check pooled the hull). */
     static String taovCaller(){
@@ -67,6 +67,11 @@ public final class CampaignBodies {
     }
     public static boolean blocksPoolDiscard(long id){
         var server=net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();if(server==null)return false;ServerLevel l=server.overworld();
+        // Any other AI hull TAOV takes back (user 10-25: noxes from /cai spawn "几秒就消失", no ship-remove line): say which and why. Log only.
+        if(l!=null&&!member(l,id)){Object hull=VsPhysics.shipById(l,id);String why=TAOV_DESTROY.remove(id);
+            com.yourname.radaraddon.RadarAddonMod.LOGGER.info("TAOV takes ship {} ({}) back into its pool: {} (via {})",id,
+                    hull==null?"?":com.yourname.radaraddon.ai.AiInfoName.of(hull),why==null?"no TAOV destruction message":why,taovCaller());
+            return false;}
         if(l==null||!CampaignRuntime.enabled(l)||TEARDOWN.contains(id))return false;
         // A weapon kill (fleet warhead air kill, nuke) discards the hull straight after noting its damage; the notes only reach the campaign
         // on the ledger flush. Settle them first so the kill counts instead of the unit going back to virtual at full health (log 10-22).
