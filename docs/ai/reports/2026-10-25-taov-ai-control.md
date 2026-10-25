@@ -234,3 +234,14 @@ noxes 全系、il-28 全系、FV-80、krwqm、rseji 的 `ai_flight` 完全相同
 | d 力被清零导致抽搐 | **部分证实**：ControlCraft 全部推力都过我们的削峰；FV-80 舵面的气动力也在其中；TAOV 飞控是否也走 `PhysShipWrapper` 待 TAOV-DN 第 5 问。日志 1e9–1e10 N / 53 t ≈ 2e4–2e5 m/s²，若走这条路必被清零 | `MixinPhysShipWrapperForceScale.scale`、`ShipQosManager.isRunawayForce` | 若成立：TAOV 满推力那一步整个丢掉，下一步再满推 → 抖 |
 | e 新建俯仰速率节点默认 0 | **证实**：默认 0 → 写 omega 0.05 rad/s（2.9°/s），蓝图是 1.0 | `DsTuneSheet` CFG_PITCH_RATE 默认 0；`DsTaovTuneApply` `pitch <= 0.01 ? 0.05` | 玩家在 DS 程序里加了俯仰速率节点却没填值 → 飞机几乎拉不起来 |
 | f `release` 不清 override | 我们代码**证实**；TAOV 是否锁存待 TAOV-DN 第 7 问。ControlCraft 的同作者范式是控制上下文停刷后约 5 s 才失效 | `TaovAirFlightBridge.release` | 交还 TAOV 后，最后一个方向可能还管几秒 |
+
+## 8. 修复建议（未实施，等用户挑；旧 AI 默认行为不变的优先）
+| # | 问题 | 改法 | 玩家能感到的变化 | 风险 / 前提 |
+|---|---|---|---|---|
+| 1 | e 俯仰速率节点未填 → 0.05 rad/s | `DsTaovTuneApply`：≤0.01 视为"未设置"，不写俯仰 omega（保留蓝图 1.0） | DS 程序里加了俯仰节点没填值的飞机不再拉不起来 | 低；只影响带这种节点的程序 |
+| 2 | d 超限力整步清零 | `MixinPhysShipWrapperForceScale`：力超 质量×5000 时按比例缩到上限，不再清零（力矩不变） | 若 TAOV 飞控确实走这条路：满推那一步不再"丢掉"，抖动减轻 | 中；影响所有 ControlCraft 船，需先由 TAOV-DN 第 5 问证实 TAOV 走这里 |
+| 3 | b 直升机包线全局放开 | `MixinAIAirHoverYaw` 在 `aiAirControlLinear` 入口记下当前船，`wm` 改问按船的 `HeliAirHover.allows` | 有直升机在场时，固定翼不再获得零速偏航 | 中；物理线程 Mixin，需实测 |
+| 4 | f 交还 TAOV 后旧方向残留 | `TaovAirFlightBridge.release` 同时 `setManual(false)` 并交还方向 | 战役/王牌放手后不再按旧方向多飞几秒 | 需 TAOV-DN 第 7 问证实锁存 |
+| 5 | a 旧 LEAD/LAG 20 s / 28 s | 不改旧路径（用户"旧 AI 基本能用"）；新层一律用 `AcmGeometry` 的秒制拦截点 | 无 | 无 |
+| 6 | c 非战役 TAOV 空中 AI 不打人 | 现状是有意的；若要它打徒步玩家，加一个默认关的开关 | 开了才变 | 低 |
+| 7 | omega "÷5" 约定 | DS 界面把 `CFG_YAW_RATE`/`CFG_PITCH_RATE` 注明为"×0.2 rad/s"，数值不变 | 调参时知道真实转速 | 无 |
