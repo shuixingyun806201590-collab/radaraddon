@@ -4,9 +4,13 @@ import java.util.List;
 
 /** A bounded local visual recording, not a simulation or a full world backup. */
 public record ReplayClip(int version, String dimension, long startedAtEpochMs, String stopReason,
-                         List<ReplayBody> bodies, List<ReplayFrame> frames) {
+                         List<ReplayBody> bodies, List<ReplayFrame> frames, String mapKey) {
     public static final String SCOPE_NOTE = "客户端已同步载具姿态、初始方块外观及 Projectile 实体轨迹；不含服务端逻辑弹药、地形、烟雾、爆炸、破坏过程和方块实体动画";
-    public ReplayClip { bodies = List.copyOf(bodies); frames = List.copyOf(frames); }
+    public ReplayClip { bodies = List.copyOf(bodies); frames = List.copyOf(frames); mapKey = mapKey == null ? "" : mapKey; }
+    public ReplayClip(int version, String dimension, long startedAtEpochMs, String stopReason,
+                      List<ReplayBody> bodies, List<ReplayFrame> frames) {
+        this(version, dimension, startedAtEpochMs, stopReason, bodies, frames, "");
+    }
 
     public String scopeNote() { return SCOPE_NOTE; }
 

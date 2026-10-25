@@ -68,11 +68,12 @@ public final class ReplayIO {
             ReplayReadBudget budget = new ReplayReadBudget();
             if (in.readInt() != MAGIC) throw new IOException("不是 radaraddon 录像");
             int version = in.readInt();
-            if (version != ReplayLimits.VERSION) throw new IOException("不支持的录像版本 " + version);
+            if (version < 1 || version > ReplayLimits.VERSION) throw new IOException("不支持的录像版本 " + version);
             String dimension = string(in, 256, budget);
             long started = in.readLong();
             String reason = string(in, 1024, budget);
             if (!ReplayClip.SCOPE_NOTE.equals(string(in, 1024, budget))) throw new IOException("录像采样范围标记无效");
+            String mapKey = version >= 2 ? string(in, 256, budget) : "";
             int bodyCount = count(in, ReplayLimits.MAX_BODIES, "载具");
             List<ReplayBody> bodies = new ArrayList<>(bodyCount);
             Set<Long> ids = new HashSet<>();
@@ -118,7 +119,7 @@ public final class ReplayIO {
                 frames.add(new ReplayFrame(time, poses, shots));
             }
             if (in.read() != -1) throw new IOException("录像末尾有多余数据"); // Also forces gzip CRC/trailer validation.
-            ReplayClip clip = new ReplayClip(version, dimension, started, reason, bodies, frames);
+            ReplayClip clip = new ReplayClip(version, dimension, started, reason, bodies, frames, mapKey);
             validate(clip);
             return clip;
         } catch (IllegalArgumentException | NullPointerException e) { throw new IOException("录像数据损坏", e); }
@@ -136,7 +137,9 @@ public final class ReplayIO {
             try (OutputStream raw = Files.newOutputStream(temp, StandardOpenOption.CREATE_NEW);
                  DataOutputStream out = new DataOutputStream(new GZIPOutputStream(raw))) {
                 out.writeInt(MAGIC); out.writeInt(clip.version()); string(out, clip.dimension());
-                out.writeLong(clip.startedAtEpochMs()); string(out, clip.stopReason()); string(out, clip.scopeNote()); out.writeInt(clip.bodies().size());
+                out.writeLong(clip.startedAtEpochMs()); string(out, clip.stopReason()); string(out, clip.scopeNote());
+                if (clip.version() >= 2) string(out, clip.mapKey());
+                out.writeInt(clip.bodies().size());
                 for (ReplayBody body : clip.bodies()) {
                     out.writeLong(body.id()); string(out, body.name());
                     out.writeDouble(body.sizeX()); out.writeDouble(body.sizeY()); out.writeDouble(body.sizeZ()); out.writeInt(body.facing());
@@ -162,8 +165,11 @@ public final class ReplayIO {
 
     public static void validate(ReplayClip clip) throws IOException {
         try {
-            if (clip.version() != ReplayLimits.VERSION || clip.startedAtEpochMs() < 0) throw new IOException("录像版本/时间无效");
+            if (clip.version() < 1 || clip.version() > ReplayLimits.VERSION || clip.startedAtEpochMs() < 0) throw new IOException("录像版本/时间无效");
             ReplayReadBudget budget = new ReplayReadBudget();
+            text(clip.mapKey(), 256, budget);
+            if (!clip.mapKey().isEmpty() && (!clip.mapKey().matches("[\\p{L}\\p{N}_-]+") || clip.version() < 2))
+                throw new IOException("地图分组标记无效");
             text(clip.dimension(), 256, budget);
             if (!clip.dimension().matches("[a-z0-9_.-]+:[a-z0-9/._-]+")) throw new IOException("录像维度无效");
             text(clip.stopReason(), 1024, budget);

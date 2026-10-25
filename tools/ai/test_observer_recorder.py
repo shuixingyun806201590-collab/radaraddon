@@ -10,6 +10,7 @@ JAVA_ROOT = ROOT / "src/main/java"
 PKG = JAVA_ROOT / "com/yourname/radaraddon/client/observer/replay"
 
 STUBS = {
+"com/yourname/radaraddon/client/worldmap/WorldMapEngine.java": '''package com.yourname.radaraddon.client.worldmap; public class WorldMapEngine {public static String replayMapKey(net.minecraft.client.Minecraft mc){return "server_测试";}}''',
 "com/yourname/radaraddon/RadarAddonMod.java": '''package com.yourname.radaraddon; public class RadarAddonMod { public static final Log LOGGER=new Log(); public static class Log { public void warn(String s,Throwable t) {} } }''',
 "net/minecraft/world/phys/Vec3.java": '''package net.minecraft.world.phys;
 public class Vec3 { public final double x,y,z; public Vec3(double a,double b,double c){x=a;y=b;z=c;}
@@ -70,6 +71,7 @@ public class RecorderProbe {
         Path root=Path.of(args[0]);
         ClientLevel w=world(root,"empty");ok(ReplayRecorder.start(w),"start empty");ReplayClip empty=finish();
         ok(empty.frames().isEmpty()&&empty.bodies().isEmpty(),"immediate stop saves honest empty clip");
+        ok(empty.version()==2&&empty.mapKey().equals("server_测试"),"new recorder stores GPS group in v2 metadata");
         ok(empty.scopeNote().contains("Projectile")&&empty.scopeNote().contains("不含"),"persisted limited recording scope");
 
         w=world(root,"switch");ship(new AABB(28000000,10,28000000,28000002,12,28000002));
