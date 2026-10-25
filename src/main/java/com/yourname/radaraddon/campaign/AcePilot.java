@@ -10,7 +10,6 @@ import com.yourname.radaraddon.vs2.VS2ShipOps;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -112,7 +111,7 @@ public final class AcePilot {
 
 	private static final Map<Long, AceManeuver> ACTIVE = new HashMap<>();
 	private static final Map<Long, long[]> READY = new HashMap<>();
-	private static final Map<Long, Long> LAST = new HashMap<>(), RADIO = new HashMap<>(), STOCKED = new HashMap<>(), TICKED = new HashMap<>();
+	private static final Map<Long, Long> LAST = new HashMap<>(), STOCKED = new HashMap<>(), TICKED = new HashMap<>();
 	private static final Set<Long> HEADON = new HashSet<>();
 	/** TAOV AI hulls of the ace blueprint (not campaign units): ship id to the game time AiFarKeep last noted it. */
 	private static final Map<Long, Long> NATIVE = new HashMap<>();
@@ -127,12 +126,6 @@ public final class AcePilot {
 	private static final Map<Long, Long> BREAK = new HashMap<>();
 	/** Ship id to {game time the figure ended, TaovStepWatch count then, figure type}. */
 	private static final Map<Long, long[]> EXIT = new HashMap<>();
-	private static final String[][] LINES = {
-			{"想咬我的尾巴？太嫩了。", "冲过头了吧，菜鸟。"},
-			{"看好了，这才叫飞行。", "转一圈你就跟丢了？"},
-			{"导弹？给我滚开。", "这种东西也想打中我？"},
-			{"想从上面压我？做梦。", "高度换速度，懂吗。"},
-			{"对头？你先眨眼。", "再来一次，这次你跑不掉。"}};
 
 	static boolean flying(long sid) {
 		return ACTIVE.containsKey(sid);
@@ -521,7 +514,6 @@ public final class AcePilot {
 		}
 		r[type] = now + (type == AceManeuver.ROLL ? ROLL_COOLDOWN : COOLDOWN);
 		VsPhysics.setStatic(ship, true);
-		radio(l, sid, type, now);
 		RadarAddonMod.LOGGER.info("Ace ship {}: {} at {} m/s", sid, AceManeuver.NAME[type], Math.round(speed));
 		AceTrace.event(l, sid, "start " + AceManeuver.NAME[type] + " at " + Math.round(speed) + " m/s, pos " + Math.round(pos.x) + "," + Math.round(pos.y)
 				+ "," + Math.round(pos.z) + ", heading " + Math.round(Math.toDegrees(Math.atan2(fwd.x, fwd.z))));
@@ -738,16 +730,6 @@ public final class AcePilot {
 		}
 	}
 
-	/** A taunt in chat, at most one every 15 s per hull. */
-	private static void radio(ServerLevel l, long sid, int type, long now) {
-		if (now - RADIO.getOrDefault(sid, -1000L) < 300) return;
-		if (RADIO.size() > 256) RADIO.clear();
-		RADIO.put(sid, now);
-		String[] lines = LINES[type];
-		String line = lines[(int) Math.floorMod(now / 5, (long) lines.length)];
-		l.getServer().getPlayerList().broadcastSystemMessage(Component.literal("§6[无线电] 「" + CampaignAce.CALLSIGN + "」：§f" + line), false);
-	}
-
 	private static double smooth(double x) {
 		x = Math.max(0, Math.min(1, x));
 		return x * x * (3 - 2 * x);
@@ -764,7 +746,6 @@ public final class AcePilot {
 		ACTIVE.clear();
 		READY.clear();
 		LAST.clear();
-		RADIO.clear();
 		STOCKED.clear();
 		TICKED.clear();
 		TUNED.clear();
