@@ -35,6 +35,7 @@
 任务卡写明 owner/基线/文件范围；文件交接不是互斥锁。
 
 ## 最近结果（最多 3 条）
+- 10-25 Claude：机载自锁/AESA性能 [卡](docs/ai/tasks/2026-10-25-airborne-radar-selflock-aesa.md)；替身过，未部署。
 - 10-25：[WR-1](docs/ai/tasks/2026-10-25-wrench-fleet-launchers.md)扳手调Fleet小发射架，待部署
 - 10-25 Opus：AI-LR1、[AI-S0](docs/ai/tasks/2026-10-25-ai-s0-pilot-authority.md)、[TAC-1](docs/ai/tasks/2026-10-25-tac1-tactical-fighter-ai.md)+王牌、[GA-1](docs/ai/tasks/2026-10-25-ga1-ground-attack-ai.md)jh17、[HA-1](docs/ai/tasks/2026-10-25-ha1-attack-helicopter-ai.md)直升机待测
 

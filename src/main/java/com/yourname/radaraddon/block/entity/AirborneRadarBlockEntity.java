@@ -104,7 +104,9 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
     private static final int SEARCH_RANGE = 8000;
     /** 本船装了光电吊舱时，这个距离内不看雷达波束，按光电锁定直接上图。 */
     public static final double EO_FORCE_RANGE = 500.0;
-    private static final int SCAN_INTERVAL = 60;
+    /** 一帧刷新：AESA 电扫 0.5 s，机械 PD 1 s（原先统一 3 s）。 */
+    private static final int AESA_SCAN_INTERVAL = 10;
+    private static final int MECH_SCAN_INTERVAL = 20;
     private final List<AirborneRadarTarget> searchResults = new ArrayList<>();
 
     // ???????????????????????????
@@ -120,9 +122,11 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
     private double antennaAngle = 0;
     public static final double HMS_RANGE = 500.0;
     private static final double HMS_LOCK_COS = 0.9781; // ~12°
-    private static final double LOCK_RANGE = 7000.0;
-    private static final double EXTENDED_LOCK_RANGE = 7000.0;
-    private static final double SCR_LOCK_RANGE = 7000.0;
+    /** 上锁距离 = 战斗机探测距离的 90%（AESA 约 5 km、机械 PD 约 3 km，见 sensor.AirborneRf）。 */
+    public static final double AESA_LOCK_RANGE = 4500.0;
+    public static final double MECH_LOCK_RANGE = 2700.0;
+    /** 已上的锁放宽到这个倍数才因超距掉锁，免得在门限附近反复丢锁。 */
+    private static final double LOCK_HOLD_MUL = 1.15;
     private static final double LOCK_FOV = 15.0;
     private static final double BURN_THROUGH_FOV = 30.0;
     private static final double BURN_THROUGH_DIST = 100.0;
@@ -187,6 +191,8 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
     private BlockPos boundAnt;
     private boolean antennaExclusive;
     private boolean chunkUnloading;
+    /** 本 tick 的射频块是 AESA 阵面（tick 里随 rfBlockOf 刷新）。 */
+    private boolean aesaBound;
 
     public AirborneRadarBlockEntity(BlockPos pos, BlockState state) {
         super(RadarAddonMod.AIRBORNE_RADAR_ENTITY.get(), pos, state);
@@ -385,6 +391,7 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
         if (e.tickCounter % 80 == 0) e.rebindIffRegistry();
         BlockPos rf = AntennaIndex.rfBlockOf(sl, pos);
         if (rf == null) {
+            e.aesaBound = false;
             com.yourname.radaraddon.guidance.RadiatingEmitterIndex.remove(sl, pos);
             DataLinkRegistry.unregister(sl, pos);
             e.searchResults.removeIf(t -> !t.iffFriend());
@@ -402,6 +409,7 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
             if (e.tickCounter % 20 == 0) e.cleanupHeadTrack(sl);
             return;
         }
+        e.aesaBound = AntennaIndex.getAesaIfPresent(sl, rf) != null;
         long sid = ScanContext.ownShipId(sl, pos);
         e.refreshJam(sl, pos);
         if (com.yourname.radaraddon.sensor.RadarJamRules.lockState(e.getLastJam())
@@ -412,7 +420,8 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
                 com.yourname.radaraddon.guidance.RadiatingEmitterKind.AIRBORNE, true, rf);
         e.driveAntenna(sl);
 
-        if (e.mode != AirborneMode.HMS && e.tickCounter % SCAN_INTERVAL == 0) e.performScan(sl, pos);
+        int scanEvery = e.aesaBound ? AESA_SCAN_INTERVAL : MECH_SCAN_INTERVAL;
+        if (e.mode != AirborneMode.HMS && e.tickCounter % scanEvery == 0) e.performScan(sl, pos);
         else if (e.tickCounter % 20 == 0) {
             ScanContext ictx = ScanContext.forAirborne(e, sl, pos);
             e.refreshIffFriends(sl, ictx);
@@ -426,7 +435,7 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
         if (e.tickCounter % 40 == 0) e.refreshLinkedLaserPod(sl);
         e.tickScanCue(sl);
         // ????+ ??????20tick / ?? 10tick??????????????40tick??
-        int syncEvery = e.lockedShipIds.isEmpty() ? 20 : 10;
+        int syncEvery = e.lockedShipIds.isEmpty() && !e.aesaBound ? 20 : 10;
         if (e.tickCounter % syncEvery == 0) e.maybeSyncToClients(sl, e.tickCounter % 40 == 0);
         if (e.tickCounter % 20 == 0) e.cleanupHeadTrack(sl);
     }
@@ -823,15 +832,7 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
                 continue;
             }
 
-            boolean isAircraft = targetPos.y > 80 || targetVel.length() > 40;
-            double maxRange;
-            if (mode == AirborneMode.SCR) {
-                maxRange = SCR_LOCK_RANGE;
-            } else if (mode == AirborneMode.STT) {
-                maxRange = EXTENDED_LOCK_RANGE;
-            } else {
-                maxRange = isAircraft ? EXTENDED_LOCK_RANGE : LOCK_RANGE;
-            }
+            double maxRange = lockRange() * LOCK_HOLD_MUL;
 
             // 已点名的锁不走 kernelSees/射频遮挡拆锁：SCAN 波束扫走、TWS 瞬时漏回波
             // 大约 2.5–5s 就会 miss≥10。1.5.0beta 起点名锁只认超距/干扰/诱饵。
@@ -933,8 +934,18 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
         lastJam = com.yourname.radaraddon.radar.SensorScanOps.jamVerdict(level, q);
     }
 
+    /** TWS 边扫边跟的黄框数：AESA 8、机械 PD 4；其他模式 1。 */
     public int getMaxCandidates() {
-        return (mode == AirborneMode.TWS) ? 3 : 1;
+        if (mode != AirborneMode.TWS) return 1;
+        return aesaBound ? 8 : 4;
+    }
+
+    public boolean isAesaBound() {
+        return aesaBound;
+    }
+
+    public double lockRange() {
+        return aesaBound ? AESA_LOCK_RANGE : MECH_LOCK_RANGE;
     }
 
     // === TWS?????????????????===
@@ -1057,6 +1068,8 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
         if (shipId == 0L) return;
         ServerLevel home = this.level instanceof ServerLevel sl ? sl : level;
         if (home == null) return;
+        Vec3 tp = getTargetWorldPos(home, shipId);
+        if (tp != null && tp.distanceTo(airborneOrigin(home)) > lockRange()) return;
         if (AntennaIndex.rfBlockOf(home, this.worldPosition) != null) {
             // Still within lock range (user 10-21: one VS ship re-locked at any distance; the track loop then
             // dropped it after RANGE_MISS and the next press locked it again).

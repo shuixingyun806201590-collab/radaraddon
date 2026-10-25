@@ -1,6 +1,7 @@
-"""Airborne radar own-airframe exclusion: ControlCraft flap / servo companion ships of the own aircraft
-must never come back as contacts, and the kernel must extrapolate a body from its sample tick.
-Compiles the production sensor + seal packages only (no Minecraft types) and runs the real kernel."""
+"""Airborne radar: own-airframe exclusion (ControlCraft flap / servo companion ships of the own aircraft
+must never come back as contacts), sample-tick extrapolation, and the AESA / mechanical PD range
+calibration (fighter 12x4x12 head-on ~5 km / ~3 km). Compiles the production sensor + seal packages only
+(no Minecraft types) and runs the real kernel."""
 from pathlib import Path
 import os, shutil, subprocess, tempfile
 
@@ -25,6 +26,18 @@ public class SelfExclusionTest {
   q.halfAzDeg=60;q.halfElDeg=20;q.elBelowDeg=20;q.elPattern=RadarQuery.EL_PENCIL;q.maxRange=8000;
   q.mode=RadarQueryMode.TWS;q.ownId=1;q.seaLevel=63;q.worldTick=tick;q.worldSeed=7;q.prfHz=8000;q.lambda=0.03;
   q.peakPower=1.0;q.gain=30;q.rayBudget=8;q.minRange=16;return q;}
+ // Airborne set-up as ScanContext builds it: X band, aEff 9 (peak 0.35, 18 dB), TWS pencil, PRF 8000.
+ static int maxR(double pg,boolean multiPrf,double vx,double vz,double ty,double prf,double elDown){
+  int last=0;
+  for(int R=250;R<=8000;R+=125){
+   SensorBody b=new SensorBody(5,R,ty,0,vx,0,vz,12,4,12,100,SensorAabbFaces.box(12,4,12),false,false,false,null);
+   SensorSnapshot s=new SensorSnapshot(0,1,1,1,100,7,63,new SensorBody[]{b},SensorHeightGrid.empty(63),new SensorJamSource[0]);
+   RadarQuery q=query(100);q.peakPower=0.35;q.gain=18;q.halfElDeg=multiPrf?20:12;q.elBelowDeg=elDown;q.prfHz=prf;
+   q.procGain=pg;q.multiPrf=multiPrf;
+   RadarSpan sp=RadarKernelWork.query(s,q).spanOf(5);
+   if(sp!=null&&sp.pd>=0.28f)last=R;
+  }
+  return last;}
  public static void main(String[] a){
   // Graph: flap hangs off a servo that hangs off the main hull; radar may sit on any of them.
   AirframeGraph g=new AirframeGraph();
@@ -62,7 +75,21 @@ public class SelfExclusionTest {
   RadarSpan sp=RadarKernelWork.query(s2,query(tick)).spanOf(3);
   check(sp!=null,"fast target seen");
   check(Math.abs(sp.cx-930)<12,"extrapolated from sample tick: cx="+sp.cx);
-  System.out.println("self exclusion checks "+n);
+
+  // Range calibration (pd>=0.28 like toAirborne). Old airborne setup: ~750-875 m on a fighter.
+  int oldAesa=maxR(1,false,-200,0,1000,8000,6),aesa=maxR(AirborneRf.AESA_PROC_GAIN,true,-200,0,1000,8000,15);
+  int beam=maxR(AirborneRf.AESA_PROC_GAIN,true,0,150,1000,8000,15);
+  int mech=maxR(AirborneRf.MECH_PD_PROC_GAIN,false,-200,0,1000,8000,6);
+  int blind=maxR(AirborneRf.MECH_PD_PROC_GAIN,false,-240,0,1000,8000,6),blindAesa=maxR(AirborneRf.AESA_PROC_GAIN,true,-240,0,1000,8000,15);
+  int down=maxR(AirborneRf.AESA_PROC_GAIN,true,-200,0,400,8000,15);
+  System.out.println("fighter head-on: old "+oldAesa+" AESA "+aesa+" (beam "+beam+", 240 m/s "+blindAesa+", look-down "+down+") mech PD "+mech+" (240 m/s blind "+blind+")");
+  check(oldAesa<1200,"old setup reproduces short range");
+  check(aesa>=4500&&aesa<=6500,"AESA ~5 km: "+aesa);
+  check(mech>=2500&&mech<=3600,"mech PD ~3 km (60%): "+mech);
+  check(beam>=aesa-750,"AESA look-up beaming not notched: "+beam);
+  check(blindAesa>=aesa-750,"AESA multi-PRF has no 120 m/s blind speed: "+blindAesa);
+  check(down>0,"AESA wider elevation sees a look-down target");
+  System.out.println("airborne radar checks "+n);
  }
 }
 '''

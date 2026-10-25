@@ -239,7 +239,11 @@ public final class SensorScanOps {
         q.lookDown = ctx != null && (ctx.pitchDeg - ctx.elBelowDeg) < -2;
         q.maxRange = range;
         q.ownId = ctx != null ? ctx.ownShipId : 0;
-        if (ctx != null) q.ownIds = ctx.ownIds();
+        if (ctx != null) {
+            q.ownIds = ctx.ownIds();
+            q.procGain = ctx.procGain;
+            q.multiPrf = ctx.multiPrf;
+        }
         q.seaLevel = ctx != null ? ctx.seaLevel : 63;
         if (sl != null) {
             q.worldTick = sl.getGameTime();
@@ -314,6 +318,8 @@ public final class SensorScanOps {
         q.maxRange = ctx.maxRange;
         q.ownId = ctx.ownShipId;
         q.ownIds = ctx.ownIds();
+        q.procGain = ctx.procGain;
+        q.multiPrf = ctx.multiPrf;
         q.seaLevel = ctx.seaLevel;
         q.worldTick = sl.getGameTime();
         q.worldSeed = sl.getSeed();

@@ -34,6 +34,7 @@
 - `DsNdjson debug-7be50b D:/5 主线程同步日志` → [发行热路径禁止写死盘符](lessons/sync-debug-log.md)；调用已删，kind3/滑翔弹运行待验。
 - `log刷屏 VMod Copycats 蓝图预览 AssertionError` → 当前待修记录在 [项目待验任务](../docs/ai/tasks/2026-10-12-stability-followup.md)，尚不写成已验证修复经验。
 
+- `机载雷达自锁 锁到自己 附属船 襟翼 AESA看不到 750m 处理增益` → [本机机体与机载探测距离](lessons/airborne-own-airframe.md)；2026-10-25 真实内核替身通过，游戏待验。
 - `激光挂架 无BE 离轴 MITL 白屏 镜头位置 热像 大块体素` → [光电实测/热像表面](lessons/eo-field-thermal.md)；GPU/生产类回归通过，游戏画面待验。
 
 ## 旧笔记
