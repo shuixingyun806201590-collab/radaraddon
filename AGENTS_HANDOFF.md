@@ -35,7 +35,7 @@
 任务卡写明 owner/基线/文件范围；文件交接不是互斥锁。
 
 ## 最近结果（最多 3 条）
-- 2026-10-21 Opus（`feat/arm-seeker`→integrate）：反辐射/火箭巢/Kh-35U/Kh-32/旋风/战役车辆/天线/TK-005/穿船引信/垂发GPS/性能（见经验索引）。主协议363/fleet14/ext5，待Grok打包实测。
+- 2026-10-25 Opus（`feat/arm-seeker`→integrate）：[AI-LR1](docs/ai/tasks/2026-10-25-ai-legacy-restore.md) 非战役AI恢复10-18前虚空武器，撤回10-24/25共享AI改动；仇恨指令等待做。待Grok实测。
 
 ## 去哪里查
 - 经验：[索引](工作经验/INDEX.md)。旧交接：[归档说明](docs/ai/ARCHIVE.md)。
