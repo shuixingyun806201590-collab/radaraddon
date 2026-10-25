@@ -3,7 +3,7 @@
 历史≠已修；[模板](../docs/ai/templates/lesson.md)、[技术卡](tech/INDEX.md)。
 
 ## 高频定位
-- `观战/回放` → [录像边界](lessons/observer-replay-boundaries.md)；游戏待验。
+- `观战/回放` → [录像边界](lessons/observer-replay-boundaries.md)。
 - 战役身份/增援/回收 → [收据](lessons/campaign-identity.md)；岸舰/RWR → [链路](lessons/campaign-asm-chain.md)。
 - `阵面朝向 收放卡住 BB动画 倾斜拼接 紫黑缺材质` → [可动阵面](lessons/fixed-array-modeling.md)；游戏待验。
 - `ECS 天线 余迹` → [观测授权](lessons/ecs-observation-authority.md)。
