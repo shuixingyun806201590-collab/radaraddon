@@ -57,7 +57,9 @@ public final class BvrAirGhost {
 			com.yourname.radaraddon.campaign.AcePilot.drop(sl, myId, ship, blueprint);
 			AiContraptions.strip(sl, myId, blueprint);
 		}
-		if (!shouldRun(sl, pos, myId, gt)) return;
+		boolean run = shouldRun(sl, pos, myId, gt);
+		AiGunWhy.note(sl, myId, ship, blueprint, run ? "the fighter AI" : "TAOV");
+		if (!run) return;
 		if (!DsAirPilotClaim.tryOnce(myId, gt)) return;
 		LAST_TICK.put(myId, gt);
 		com.yourname.radaraddon.deadlystrike.DsRtbWhy.seen(sl, myId);

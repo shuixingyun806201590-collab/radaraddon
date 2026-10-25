@@ -63,9 +63,13 @@ public final class AcePilot {
 	static final long RETUNE = 600;
 	/**
 	 * Terrain floor between figures (10-25 trace: TAOV nosed a fresh spawn from standstill into the ground, 243 m to 0 in 12 s): when
-	 * the hull would be under FLOOR_AGL within FLOOR_LOOK seconds, push up at FLOOR_ACC m/s^2 on top of gravity.
+	 * the hull would be under FLOOR_AGL within FLOOR_LOOK seconds, set it level, climbing FLOOR_CLIMB m/s at FLOOR_SPEED or more (at most
+	 * once every FLOOR_EVERY ticks).
 	 */
-	static final double FLOOR_AGL = 35, FLOOR_LOOK = 3, FLOOR_ACC = 20;
+	static final double FLOOR_AGL = 35, FLOOR_LOOK = 3, FLOOR_SPEED = 60, FLOOR_CLIMB = 12;
+	static final long FLOOR_EVERY = 10;
+	/** Launch of a fresh spawn: below LAUNCH_BELOW m/s on its first flown tick, set level at LAUNCH_SPEED. */
+	static final double LAUNCH_BELOW = 20, LAUNCH_SPEED = 60;
 	/** Overshot (foe behind and opening, past REVERSE_MIN): back round over the top or under the bottom at once. */
 	static final double REVERSE_MIN = 120;
 
@@ -77,6 +81,7 @@ public final class AcePilot {
 	private static final Map<Long, Long> NATIVE = new HashMap<>();
 	private static final Set<Long> LOGGED = new HashSet<>();
 	private static final Map<Long, Long> TUNED = new HashMap<>(), FLOORED = new HashMap<>();
+	private static final Set<Long> LAUNCHED = new HashSet<>();
 	private static final String[][] LINES = {
 			{"想咬我的尾巴？太嫩了。", "冲过头了吧，菜鸟。"},
 			{"看好了，这才叫飞行。", "转一圈你就跟丢了？"},
@@ -158,8 +163,14 @@ public final class AcePilot {
 		if (from == null) return null;
 		Object best = null;
 		double bestD = NATIVE_FOE_RANGE * NATIVE_FOE_RANGE;
+		Object own = VsPhysics.shipById(l, self);
+		AABB onBoard = own == null ? null : VS2ReflectionHelper.getShipAABB(own);
+		if (onBoard != null) onBoard = onBoard.inflate(4);
 		for (ServerPlayer p : l.players()) {
 			if (p.isSpectator() || !p.isAlive()) continue;
+			// Not a rider: /cai spawn builds the hull around the player, who is then carried on it (10-25 trace: "foe" 1-2 m away for
+			// 140 s, a cobra flown against the player standing on the wing).
+			if (onBoard != null && onBoard.contains(p.position())) continue;
 			long ps = CampaignIntel.playerShip(p);
 			// Never itself: a player standing by a hull just spawned around them counts as "in" it (10-25 trace: foe at 0 m, our own speed).
 			Object ship = ps == 0 || ps == self ? null : VsPhysics.shipById(l, ps);
@@ -216,6 +227,18 @@ public final class AcePilot {
 			if (LOGGED.size() > 256) LOGGED.clear();
 			RadarAddonMod.LOGGER.info("Ace ship {} flown by AcePilot (foe {})", sid, foe == null ? "none in range" : foe instanceof Entity ? "player" : "VS vehicle");
 		}
+		// A fresh spawn hangs at standstill and TAOV noses it down to gain speed (10-25 traces: into the ground from 240 m both times):
+		// launch it level at LAUNCH_SPEED along its heading once.
+		if (vel.length() < LAUNCH_BELOW && LAUNCHED.add(sid)) {
+			if (LAUNCHED.size() > 256) LAUNCHED.clear();
+			Vec3 flat = new Vec3(nose.x, 0, nose.z);
+			if (flat.lengthSqr() > 1e-4) {
+				flat = flat.normalize();
+				VS2ShipOps.teleportKinematic(l, ship, pos, new Quaterniond().rotationY(Math.atan2(flat.x, flat.z)), flat.scale(LAUNCH_SPEED));
+				AceTrace.event(l, sid, "launch: level at " + Math.round(LAUNCH_SPEED) + " m/s");
+				return null;
+			}
+		}
 		Vec3 fp = foePos(foe);
 		boolean boost = false;
 		if (fp != null && vel.length() < BOOST_TOP) {
@@ -225,9 +248,18 @@ public final class AcePilot {
 			if (boost) VsPhysics.applyForce(ship, nose.scale(VsPhysics.mass(ship) * BOOST_ACC));
 		}
 		double aglNow = agl(l, pos);
-		if (vel.y < 0 && aglNow + vel.y * FLOOR_LOOK < FLOOR_AGL) {
-			VsPhysics.applyForce(ship, new Vec3(0, VsPhysics.mass(ship) * (9.81 + FLOOR_ACC), 0));
-			if (now - FLOORED.getOrDefault(sid, -100L) > 60) AceTrace.event(l, sid, "terrain floor: " + Math.round(aglNow) + " m above ground, sinking " + Math.round(-vel.y) + " m/s");
+		if (vel.y < 0 && aglNow + vel.y * FLOOR_LOOK < FLOOR_AGL && now - FLOORED.getOrDefault(sid, -100L) >= FLOOR_EVERY) {
+			// A force lost to TAOV's own controller (10-25: floor at 109 m, ground 4 s later): set the climb outright, nose level along the
+			// heading, at least FLOOR_SPEED forward.
+			Vec3 flat = new Vec3(vel.x, 0, vel.z);
+			if (flat.lengthSqr() < 1e-4) flat = new Vec3(nose.x, 0, nose.z);
+			if (flat.lengthSqr() > 1e-4) {
+				Vec3 dir = flat.normalize();
+				Vec3 out = dir.scale(Math.max(FLOOR_SPEED, flat.length())).add(0, FLOOR_CLIMB, 0);
+				Quaterniond q = new Quaterniond().rotationY(Math.atan2(dir.x, dir.z)).rotateX(-Math.toRadians(10));
+				VS2ShipOps.teleportKinematic(l, ship, pos, q, out);
+				AceTrace.event(l, sid, "terrain floor: " + Math.round(aglNow) + " m above ground, sinking " + Math.round(-vel.y) + " m/s; pulled level, climbing");
+			}
 			if (FLOORED.size() > 64) FLOORED.clear();
 			FLOORED.put(sid, now);
 		}
@@ -288,6 +320,7 @@ public final class AcePilot {
 		READY.remove(sid);
 		LAST.remove(sid);
 		HEADON.remove(sid);
+		LAUNCHED.remove(sid);
 		KinematicShipVelocity.remove(sid);
 	}
 
@@ -527,6 +560,7 @@ public final class AcePilot {
 		TICKED.clear();
 		TUNED.clear();
 		FLOORED.clear();
+		LAUNCHED.clear();
 		HEADON.clear();
 		NATIVE.clear();
 		LOGGED.clear();

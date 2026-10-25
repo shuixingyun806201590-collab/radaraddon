@@ -22,6 +22,8 @@ public class AcePilot {public static final String BLUEPRINT_NAME="FV-80";public 
 public class AiContraptions {public static void ensure(Object l,long id,String n){}public static void strip(Object l,long id,String n){}}''',
 'com/yourname/radaraddon/ai/AiInfoName.java': '''package com.yourname.radaraddon.ai;
 public class AiInfoName {public static String of(Object ship){return "";}}''',
+'com/yourname/radaraddon/ai/AiGunWhy.java': '''package com.yourname.radaraddon.ai;
+public class AiGunWhy {public static void note(net.minecraft.server.level.ServerLevel l,long id,Object s,String b,String p){}}''',
 'com/yourname/radaraddon/deadlystrike/DsRtbWhy.java': '''package com.yourname.radaraddon.deadlystrike;
 public class DsRtbWhy {public static void seen(net.minecraft.server.level.ServerLevel l,long id){}}''',
 'com/yourname/radaraddon/ai/BvrAirFitScan.java': '''package com.yourname.radaraddon.ai;
