@@ -4,7 +4,7 @@
 
 - 类型：疑难决策 / 版本路线
 - 策划：Claude Fable 5.1 / 最高｜拍板：用户｜复核：Claude Opus 5.5 / 高（只查可行性与成本，不改方向）
-- 状态：暂停（用户 10-25 改口"算了还是你来解析TAOV和控制学"：解析由 Opus 做，TAOV 反编译要点交 Grok 本机出 [TAOV-DN](../tasks/2026-10-25-taov-decompile-notes.md)；解析完成后再定架构是否仍交 Fable）
+- 状态：暂停，等用户定（10-25 解析已完成：TAOV 0.7.21/ControlCraft 2.25.6 反编译在 `research/taov-controlcraft-ai-20261025@36b8bfea`，Opus 结论见[报告](../reports/2026-10-25-taov-ai-control.md)第 6–9 节；[TAOV-DN](../tasks/2026-10-25-taov-decompile-notes.md) 被替代关闭。下一步由用户挑修复项（报告第 8 节，推荐 S0：#2+#3+#4），再定架构是否仍交 Fable）
 
 ## 1 问题（开卡人填）
 旧 AI（10-18 前的虚空挂架）"基本上能用"，用户要分层升级、不影响已有 AI 载具、不再猜。要回答：在 TAOV 的 AI 之上，我们的飞行/战斗 AI 应怎样分层（观测、身份、弹药、持杆、战术、王牌），每层怎么验证、默认怎么开关，先做哪层；并"解析透控制学和 TAOV 是怎么制作 AI 和飞机 AI 的"，让后续每张卡都站在已证事实上。
@@ -16,7 +16,7 @@
 - 技术卡索引命中：[TK-006](../../../工作经验/tech/TK-006-taov-ai-flight-control.md)（本轮新建，含不变量与无效试法）
 - 已做：[AI-LR1](../tasks/2026-10-25-ai-legacy-restore.md)（非战役 AI 恢复虚空武器、仇恨指令；直升机/导弹船/轰炸兜底待做）；[王牌卡](../tasks/2026-10-25-campaign-ace.md)；工具 `tools/ai/ace_viewer.html`（3D 机动回放，读 `logs/radaraddon/ace_*.ndjson`）。
 - Codex 实体武器线：[ACM-R2](../tasks/2026-10-18-acm-r2-weapon-outcomes.md)（战役/联合/V2/ACM 仍用实体）。
-- 限制：云端容器没有 TAOV jar；反编译只能在 D:/5 本机做（Grok），报告第 4 节列了要看的类。
+- 反编译源码与 GPT 20 篇分析（含 S0–S4 路线）：`research/taov-controlcraft-ai-20261025@36b8bfea`；离线飞控模型 `tools/ai/taov_flight_model.py` + 3D 机动台。
 
 ## 3 现状判断（策划填）
 

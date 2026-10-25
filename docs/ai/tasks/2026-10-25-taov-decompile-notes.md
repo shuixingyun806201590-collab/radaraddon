@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的做法已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：已审（写卡人即审查者，用户 10-25 指定 Grok 本机反编译）
+- 状态：关闭（被替代：用户另让 GPT/Codex 完成完整反编译，见第 6 段；Grok 未执行）
 - 来源：用户 10-25："算了还是你来解析TAOV和控制学"；jar 方式拍板"让 Grok 本机反编译"
 - 执行：Grok 4.6 / xhigh；允许替代：Grok 4.7 / xhigh
 - 准入：本机有运行用 jar `The Adventure of Valkyrien-Skies Forge-1.20.1-0.7.21-all.jar`（整合包 mods 目录）、能跑 Java 17+ 与 Python、能推 GitHub
@@ -57,9 +57,11 @@
 - [ ] `git show --stat` 只含笔记与本卡
 
 ## 6 结果（执行者填）
+- 10-25 本卡未由 Grok 执行。用户另让 GPT/Codex 把 TAOV 0.7.21（SHA-256 `81911adf…`）与 ControlCraft 2.25.6（运行版）完整反编译并按用户要求存档在私有分支 `research/taov-controlcraft-ai-20261025@36b8bfea`（1,844 + 807 个 Java 文件、20 篇分析）。这与本卡"只交笔记"的限制不同，是用户的决定；该分支不并入 `feat/arm-seeker`/`integrate-*`。
+- 第 4 段验收项保持原文未改；本卡按"被替代"关闭，不按验收打勾。12 问的答案见该分支 `docs/ai/reviews/taov-controlcraft-20261025/` 与本仓库[解析报告](../reports/2026-10-25-taov-ai-control.md)第 6–7 节。
 
 ## 7 风险与未知
 - 0.7.21 可能改了包名或混淆；按类名搜不到时如实写。
 
 ## 8 审查结论
-（Opus 填）
+- Opus 10-25：用 research 分支源码逐式核对 `AIAirForceInducer.aiAirControlLinear`、`AirController`、`AIFlightBlockEntity`、`PhysShipExtension`，已移植为 `tools/ai/taov_flight_model.py`（测试 12/12，轨迹回放与 JS 对拍通过）。第 4 段最后一条（能据此写出等价实现）由 research 分支满足；其余条目针对"只交笔记"做法，不适用。本卡关闭。

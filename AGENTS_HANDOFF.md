@@ -35,7 +35,7 @@
 任务卡写明 owner/基线/文件范围；文件交接不是互斥锁。
 
 ## 最近结果（最多 3 条）
-- 10-25 Opus：[AI-LR1](docs/ai/tasks/2026-10-25-ai-legacy-restore.md) 非战役AI恢复虚空武器+`/radar_ai feud`，待Grok实测；TAOV解析由Opus做，Grok先出[TAOV-DN](docs/ai/tasks/2026-10-25-taov-decompile-notes.md)。
+- 10-25 Opus：[AI-LR1](docs/ai/tasks/2026-10-25-ai-legacy-restore.md) 虚空武器+`/radar_ai feud` 待Grok实测；TAOV/控制学解析完（[报告](docs/ai/reports/2026-10-25-taov-ai-control.md)§6–9），修复待用户挑。
 
 ## 去哪里查
 - 经验：[索引](工作经验/INDEX.md)。旧交接：[归档说明](docs/ai/ARCHIVE.md)。

@@ -198,7 +198,7 @@ B. `FighterAirPilot.tick` 内的顺序（FighterAirPilot.java:316-581）
 
 标记：【反编译证实】= ControlCraft 2.24.13（Modrinth 公开版，SHA-256 `2af29ccf…742a`，与 build.gradle 编译依赖同版）CFR 反编译，产物只在本地；【蓝图证实】= 读仓库内 TAOV 蓝图 NBT；【轨迹拟合】= `tools/ai/fixtures/ace` 两份实测轨迹（每 5 tick 一点，速率粗）；【源码证实】= 我们自己的代码。TAOV 内部算法仍待 [TAOV-DN](../tasks/2026-10-25-taov-decompile-notes.md)。
 
-### 6.1 控制学（ControlCraft，`vscontrolcraft`）怎么施力、怎么控制【反编译证实】
+### 6.1 控制学（ControlCraft，`vscontrolcraft`）怎么施力、怎么控制【反编译证实；运行版 2.25.6 逐条复核一致】
 - 施力链：VS 每个物理步调用各附件的 `ShipForcesInducer.applyForces(PhysShip)`；ControlCraft 所有施力附件（Jet / Flap / Propeller / Spatial / Anchor / DynamicMotor / DynamicSlider）都先 `PhysShipWrapper.of(physShip)` 再施力。`PhysShipWrapper` 只是 VS `PhysShipImpl` 的薄包装（record），`applyInvariantForce/Torque/ToPos`、`applyRotDependent*` 直通 VS。→ 我们的 `MixinPhysShipWrapperForceScale` 作用于**全部** ControlCraft 推力：力 > 质量×5000 m/s²（或 ≥1e12 N）整个清零；力矩只拦 ≥1e12 与非有限值。
 - 物理步长：控制器一律按 `ts = 0.01667 s`（60 Hz）离散。
 - 控制上下文寿命：`ExpirableForceInducer.replace(pos, provider)` 每次刷新给 10 条命；每 30 个物理步扣 1 条 → 停止刷新后**约 5 s**（300 物理步）才失效。
@@ -210,38 +210,59 @@ B. `FighterAirPilot.tick` 内的顺序（FighterAirPilot.java:316-581）
 ### 6.2 TAOV 飞机的飞控参数【蓝图证实】
 noxes 全系、il-28 全系、FV-80、krwqm、rseji 的 `ai_flight` 完全相同：理想速度 48 m/s、最大偏航/俯仰 omega 1.0、最大扭转 8、总增益 0.7、偏航增益 3、俯仰增益 8、激进横滚 15、平衡横滚 3、角度容差 40、速度增益 15、最大速度增量 1.4、角阻 0.05、前进阻 0.05。TAOV 自带 sparrow：35 m/s、1.0/1.2；goliah：39 m/s、0.5/0.62。`ai_air` 的理想速度也是 48。
 
-### 6.3 轨迹给出的事实【轨迹拟合】（`tools/ai/test_taov_flight_model.py` 固定为测试）
-| 现象 | 07:49（蓝图参数） | 08:16（王牌调参 90 / 偏航 3.6 / 俯仰 2.0） | 结论 |
-|---|---|---|---|
-| 巡航速度 | 47.6 m/s | 直线段到 89.7 m/s；转弯掉到 45–60 | 巡航 = 理想速度；转弯会掉速 |
-| 起步加速度（离目标 >24 m/s 时） | 26–30 m/s² | — | = 最大速度增量 1.4 × 20 tick/s：**每服务器 tick 1.4 m/s** |
-| 接近目标速度 | 一阶，约 1.2 /s | 约 1.1 /s | |
-| 20 m/s 以上机头角速度 p90 | 0.84 rad/s | 1.44 rad/s | omega 是 **rad/s** 的上限，调参确实生效 |
-| 静止时偏航 | ≈0 | ≈0 | 零速不能偏航（与 `wm()` 注释一致） |
-| 机头与速度夹角中位 | 1.7° | 2.7° | 速度几乎贴着机头走 |
-- 两次"开局撞地"的直接原因：07:49 对手距离 0 m（当时把自己当敌人），08:16 对手 2 m（坐在机上的玩家）——TAOV 朝"敌人"位置低头 40–45° 俯冲到地面。两处已在 10-25 修掉（`nearestFoe` 跳过自己和机上乘员）。
-- 速度换算：我们的 `CFG_YAW_RATE`/`CFG_PITCH_RATE` 按 "÷5" 写 omega，而 omega 实为 rad/s：机炮格斗程序的 12 / 6 → 2.4 / 1.2 rad/s（137° / 69° 每秒），是蓝图 1.0 的 2.4 倍和 1.2 倍；王牌 18 / 10 → 3.6 / 2.0 rad/s。
+### 6.3 TAOV 飞机飞控律【反编译证实：TAOV 0.7.21，`research/taov-controlcraft-ai-20261025@36b8bfea`】
+源码：`foundation/vs/attachments/AIAirForceInducer`、`foundation/ai/context/air/AirController`、`blocks/ai_flight/AIFlightBlockEntity`、`foundation/vs/PhysShipExtension`（同分支 `docs/ai/reference/decompiled/taov-0.7.21/`）。
+- **指令**（服务器 tick 写，物理步读）：目标方向写入后**一直保持、无超时**；manual 时改用写入的角速度。机体系视线 v（目标在身后时 `coerceZ` 压到侧面）：偏航 = gainYaw·g·v.x，俯仰 = −gainPitch·g·v.y，横滚在视线角 0→angleTolerance 之间从"回平 −gainLevelingRoll·g·右翼高度"过渡到"激进 −gainAggressiveRoll·g·v.x"。蓝图值（g=0.7）即 P 增益 2.1 / 5.6 / 10.5（回平 2.1）。
+- **上限** `wm`：hypot(maxPitchOmega, maxYawOmega)，机头方向速度低于 0.75×理想速度时再乘 (v / 0.75 理想)²；俯仰限 wm，偏航限 maxYaw·wm/maxPitch，横滚限 maxTwist·wm/maxPitch。蓝图 1.0/1.0 → 1.41 / 1.41 / 11.3 rad/s；静止时全部为 0（所以刚刷出的飞机转不动）。
+- **力**（每个 VS 物理步 60 Hz，各项都 ∝ 质量，所以与质量无关）：
+  - 前向推力 clamp(目标速度 − vz, ±maxΔv)·gainVel → 最多 1.4×15 = 21 m/s²。
+  - 转弯诱导阻力 clamp(−vz, ±maxΔv)·wf；转得越猛 wf 越接近 gainVel，硬转时与推力抵消 → 稳定在"目标速度 − 1.4"。
+  - ω×v 转弯力（z 分量清零）→ 速度矢量贴着机头。
+  - 横/竖向阻尼 −0.05·|v|·v_xy。
+  - 抗重力 2→10 m/s²（随 vz/理想速度）→ 理想速度平飞恰好不掉高，静止时净下沉 8 m/s²。
+  - 力矩 = (ω目标 − ω)·30·I00（速率环，时间常数约 33 ms；只用 I00，真实惯量张量会让三轴响应不同）。
+- **保护**：合加速度或角加速度 > 1000 时只记日志（"applying excessive force/torque"，torque 那条打印的是力的数值），**整步什么都不施加，连抗重力也没有**。
+- **施力入口**：TAOV 自己的 `PhysShipExtension`，**不经过** ControlCraft `PhysShipWrapper` → 我们的削峰不作用于 TAOV 飞控。
+- `setSpeed(s) = min(idealSpeed, s)`；我们的 `writeSpeed` 同时写 idealSpeed 与 speed。
 
-### 6.4 离线飞控模型
-`tools/ai/taov_flight_model.py`：读蓝图飞控参数、读/量轨迹、按上面的锚点走一步（`LAW = "provisional"`：限 omega 的机头转向、零速不偏航、每 tick ≤1.4 m/s 的一阶调速、速度贴机头；无重力/地面）。12 条测试全过；把转向上限改成 2 倍即 FAIL。拿到 TAOV-DN 后换成 `aiAirControlLinear` + `wm()` 移植（`LAW = "taov-0.7.21"`），再接 3D 机动台。
+### 6.4 与实测轨迹对照（`tools/ai/test_taov_flight_model.py`）
+- 07:49（蓝图参数、TAOV 自飞）从 2.5 s 起，以记录的下一时刻机头为目标方向回放移植模型：速度误差 ≤1.9 m/s、爬升率 ≤3.9 m/s、俯仰 ≤4.3°。移植与游戏一致。
+- **未解**：两份轨迹从静止起步的前 ~2 s，加速度约 30 m/s²，比方程上限 21 m/s² 多约 12 m/s²（不是王牌加力，轨迹里 boost 全为 false）。候选：FV-80 的 12 个 ControlCraft 喷口（蓝图存 thrust=0，但机上 Lua 电路可能驱动）、15 片舵面气动力。一条 noxes2（4 喷口 thrust=0、无 Lua）的轨迹即可区分。
+- **更正上一轮【轨迹拟合】**：① 起步加速度不是"1.4 × 20 tick"，方程是 1.4 × gainVelocity 15 = 21，多出部分见上；② 蓝图转速上限是 √2 = 1.41 rad/s，不是 1.0；07:49 机头角速度 p90 0.84 只是指令没到上限。
+- 调参换算：王牌 18/10 → omega 3.6/2.0 → wm 4.12，偏航限 7.4、横滚限 16.5；机炮格斗程序 12/6 → 2.4/1.2 → wm 2.68，偏航限 5.4、横滚限 17.9。P 增益不变，所以实际偏航速率由 2.1×视线 x 封顶（≤2.1 rad/s）。
 
-## 7. 六个疑点结论（10-25）
+### 6.5 离线模型与 3D 机动台
+- `tools/ai/taov_flight_model.py`：`LAW = "taov-0.7.21"`，逐行移植（保留 Java 的 NaN/除零语义、断言、超限跳过）；12 条测试全过；把 `WM_KNEE` 0.75 改 0.70 即 FAIL。
+- `tools/ai/ace_viewer.html` 内嵌同一份 JavaScript（`taov_flight_model` 块），node 对拍与 Python 最大差 5.7e-14。对手 noxes2 现由这套方程驾驶，可选"蓝图 48 m/s · 1.0/1.0"或"机炮程序 52 m/s · 2.4/1.2"；导弹仍是示意。
+- 机动台给出的事实：进入速度 100 m/s 时 noxes2（48/52 m/s）被甩开，距离 150 → ~360 m、以约 50 m/s 拉开。也就是说**王牌调到 90 m/s 后 noxes 追不上它**，眼镜蛇/库尔比特"让对手冲过头"的前提在这组参数下不成立。
+- 不含：真实惯量张量、坠毁分支、ControlCraft 舵面/喷口、碰撞与地面。
+
+## 7. 六个疑点结论（终版，10-25）
 | 疑点 | 结论 | 依据 | 影响 |
 |---|---|---|---|
-| a `FighterManeuver` LEAD/LAG 速度 ×20/×28 | **证实**：v 是 VS 速度 m/s（`VsShipCache.get`→`getShipVelocity`；轨迹巡航 48 = 理想 48 m/s 也证明 VS 速度是 m/s），所以 LEAD 瞄 20 s 后、LAG 瞄 28 s 前的位置（50 m/s 目标 = 1000 / 1400 m） | `ai/FighterManeuver.java:71-77`、`FighterAirPilot.java` drive | 旧图路径近战时机头几乎只看目标速度方向；属 10-18 前"能用"的旧逻辑，按用户规则不改 |
-| b 直升机悬停包线全局放开 | **证实**（我们代码） | `MixinAIAirHoverYaw` 反射调 `ship/HeliAirHover.anyLive`（全局），按船的 `allows(ship)` 未用 | 任一 AI 直升机在飞时，所有固定翼零速也能偏航；会不会抖待实测 |
-| c 非战役时 TAOV 空中索敌拿不到玩家 | **证实**（我们 Mixin 在 HEAD 返回空表，10-12 导入仓库时就如此，看来是有意只让空中 AI 打船；战役时换成战役名单）；TAOV 是否另有打人来源待 TAOV-DN 第 8 问 | `MixinTaovAirTargeter.java:67-71` | 非战役时 TAOV 原生空中 AI 打不了徒步/非 VS 载具里的人；坐在 VS 船里的人仍按船算 |
-| d 力被清零导致抽搐 | **部分证实**：ControlCraft 全部推力都过我们的削峰；FV-80 舵面的气动力也在其中；TAOV 飞控是否也走 `PhysShipWrapper` 待 TAOV-DN 第 5 问。日志 1e9–1e10 N / 53 t ≈ 2e4–2e5 m/s²，若走这条路必被清零 | `MixinPhysShipWrapperForceScale.scale`、`ShipQosManager.isRunawayForce` | 若成立：TAOV 满推力那一步整个丢掉，下一步再满推 → 抖 |
-| e 新建俯仰速率节点默认 0 | **证实**：默认 0 → 写 omega 0.05 rad/s（2.9°/s），蓝图是 1.0 | `DsTuneSheet` CFG_PITCH_RATE 默认 0；`DsTaovTuneApply` `pitch <= 0.01 ? 0.05` | 玩家在 DS 程序里加了俯仰速率节点却没填值 → 飞机几乎拉不起来 |
-| f `release` 不清 override | 我们代码**证实**；TAOV 是否锁存待 TAOV-DN 第 7 问。ControlCraft 的同作者范式是控制上下文停刷后约 5 s 才失效 | `TaovAirFlightBridge.release` | 交还 TAOV 后，最后一个方向可能还管几秒 |
+| a `FighterManeuver` LEAD/LAG ×20/×28 | **证实**：VS 速度为 m/s → 瞄 20 s 后 / 28 s 前的位置 | `ai/FighterManeuver.java:71-77`；巡航 48 = 理想 48 m/s | 旧图路径近战机头几乎只看目标速度方向；10-18 前旧逻辑，按用户规则不改 |
+| b 直升机悬停包线全局放开 | **证实**（GPT 03c 第 1 条同结论） | `MixinAIAirHoverYaw` 反射调全局 `HeliAirHover.anyLive`，按船 `allows` 未用；被替换的正是上面的 `wm` | 有直升机在飞时，所有固定翼低速/静止也能满速转 |
+| c 非战役 TAOV 空中 AI 拿不到玩家 | **证实**（10-12 导入时就如此，有意只打船） | `MixinTaovAirTargeter.java:67-71` | 打不了徒步/非 VS 载具里的人；坐在 VS 船里的人按船算 |
+| d 力被削峰清零导致抽搐 | **对 TAOV 飞控否定**：TAOV 用自己的 `PhysShipExtension`；日志里的 excessive force 是 TAOV 自己 >1000 m/s² 整步跳过。**对 ControlCraft 舵面/喷口成立**（>5000 m/s² 清零） | 6.3、6.1 | 王牌运动学摆位结束时 ω×v 突跳 → TAOV 整步不施力（含抗重力） |
+| e 俯仰速率节点默认 0 | **更正**：omega 0.05 时俯仰上限仍 ≈ hypot(0.05, 偏航) ≈ 偏航值，偏航上限 ×20、横滚上限 ×160 → 不是"拉不起来"，而是偏航/横滚几乎不限幅，只靠 P 增益兜底 | 6.3 上限公式；`DsTaovTuneApply` `pitch <= 0.01 ? 0.05` | 带空俯仰节点的程序：偏航可到 2.1 rad/s、横滚 10.5 rad/s |
+| f 交还后方向残留 | **证实**：AirController 的目标方向无超时，release 不清不复原 | `AirController`、`TaovAirFlightBridge.release` | 放手后 TAOV 行为树重新写入前，飞机按最后方向飞 |
+| （GPT 03c 第 2 条）接管顺序 | **证实**：`tickTakeover` 先静音原 AI，再写飞控；写失败时原 AI 已停、无人驾驶 | `TaovAirFlightBridge.java:49-63` | 缺 ai_flight 或反射失败时飞机"无人驾驶"，可能就是部分抽搐/坠落 |
 
-## 8. 修复建议（未实施，等用户挑；旧 AI 默认行为不变的优先）
-| # | 问题 | 改法 | 玩家能感到的变化 | 风险 / 前提 |
+## 8. 修复建议（更新；均未实施，等用户挑）
+| # | 问题 | 改法 | 玩家能感到的变化 | 风险 |
 |---|---|---|---|---|
-| 1 | e 俯仰速率节点未填 → 0.05 rad/s | `DsTaovTuneApply`：≤0.01 视为"未设置"，不写俯仰 omega（保留蓝图 1.0） | DS 程序里加了俯仰节点没填值的飞机不再拉不起来 | 低；只影响带这种节点的程序 |
-| 2 | d 超限力整步清零 | `MixinPhysShipWrapperForceScale`：力超 质量×5000 时按比例缩到上限，不再清零（力矩不变） | 若 TAOV 飞控确实走这条路：满推那一步不再"丢掉"，抖动减轻 | 中；影响所有 ControlCraft 船，需先由 TAOV-DN 第 5 问证实 TAOV 走这里 |
-| 3 | b 直升机包线全局放开 | `MixinAIAirHoverYaw` 在 `aiAirControlLinear` 入口记下当前船，`wm` 改问按船的 `HeliAirHover.allows` | 有直升机在场时，固定翼不再获得零速偏航 | 中；物理线程 Mixin，需实测 |
-| 4 | f 交还 TAOV 后旧方向残留 | `TaovAirFlightBridge.release` 同时 `setManual(false)` 并交还方向 | 战役/王牌放手后不再按旧方向多飞几秒 | 需 TAOV-DN 第 7 问证实锁存 |
-| 5 | a 旧 LEAD/LAG 20 s / 28 s | 不改旧路径（用户"旧 AI 基本能用"）；新层一律用 `AcmGeometry` 的秒制拦截点 | 无 | 无 |
-| 6 | c 非战役 TAOV 空中 AI 不打人 | 现状是有意的；若要它打徒步玩家，加一个默认关的开关 | 开了才变 | 低 |
-| 7 | omega "÷5" 约定 | DS 界面把 `CFG_YAW_RATE`/`CFG_PITCH_RATE` 注明为"×0.2 rad/s"，数值不变 | 调参时知道真实转速 | 无 |
+| 1 | e 空俯仰节点 | `DsTaovTuneApply`：≤0.01 视为未设置，不写俯仰 omega | 带空俯仰节点的程序不再出现极快偏航/横滚 | 低 |
+| 2 | 接管顺序 | `TaovAirFlightBridge.tickTakeover`：先确认 ai_flight 存在且写入成功，再静音原 AI | 缺飞控块/反射失败时 TAOV 继续自己飞，不再"无人驾驶" | 低–中；所有接管路径都经过它 |
+| 3 | f 交还残留 | release 时把方向设为当前机头、恢复进入前的 manual/速度（只恢复自己保存的值） | 战役/王牌/ACM 放手后不再朝旧方向多飞 | 中；需按持杆者记录 |
+| 4 | b 直升机包线全局 | `MixinAIAirHoverYaw` 按当前船判断 | 有直升机在场时固定翼行为不变 | 中；物理线程 |
+| 5 | 王牌出口突跳 | AcePilot 机动结束交还 TAOV 前把角速度归零、速度限到合理值 | 机动结束后不再"那一步失重下坠" | 低；只影响 FV-80 |
+| 6 | 王牌太快 | 若要 FV-80 与 noxes2 缠斗：王牌理想速度回到 48–60，或给 noxes 调速 | 双方能真正咬尾 | 设计取舍，用户定 |
+| 7 | a 旧 LEAD/LAG | 不改旧路径；新层用 `AcmGeometry` 秒制拦截点 | 无 | 无 |
+| 8 | c 不打人 | 现状有意；要它打徒步玩家时加默认关开关 | 开了才变 | 低 |
+| 9 | ÷5 约定 | DS 界面注明 `CFG_YAW_RATE`/`CFG_PITCH_RATE` ×0.2 = rad/s，且实际上限还要乘 wm 比例 | 调参时知道真实转速 | 无 |
+
+## 9. 对 GPT S0–S4 建议的看法
+- **同意先做 S0（控制权唯一 + 失败恢复）**：第 7 节的 b、f 和接管顺序都是"谁在握杆、交还后剩什么"，也是抽搐的头号嫌疑；修好之前训练没有意义。
+- S1 武器合同要尊重用户 10-25 的两种模式：非战役虚空武器（[AI-LR1](../tasks/2026-10-25-ai-legacy-restore.md)）、战役实体武器；GPT 03c 第 6 条也要求按模式分桶。
+- S2"按机型校准方向/速度响应"可直接用本次的离线模型 + 机动台（参数从蓝图读，再用轨迹回放校）。
+- 建议下一张卡 = S0 最小闭环：第 8 节 #2 + #3 + #4，对旧 AI 默认行为无变化，用持杆日志（谁、何时、写了什么、写成功否）验收。等用户拍板。

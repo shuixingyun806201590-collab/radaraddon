@@ -1,6 +1,6 @@
 # TK-006 TAOV AI 与飞控：谁造 AI、谁握杆、哪些是猜的
 
-- 状态：部分核实（ControlCraft 已反编译；TAOV 内部待 TAOV-DN）｜首次：2026-10-25｜最近复发：2026-10-25｜耗时：约 3 轮（10-24/25 noxes、FV-80 王牌）
+- 状态：已核实（TAOV 0.7.21 + ControlCraft 2.25.6 反编译 + 轨迹回放；修复未实施）｜首次：2026-10-25｜最近复发：2026-10-25｜耗时：约 4 轮（10-24/25 noxes、FV-80 王牌、反编译解析）
 - 关键词：TAOV AI、ai_air、ai_flight、ai_manager、AIPool、池船体、AI_INFO、AIBlockNetwork、蓝图名、tickTakeover、overrideTargetDirection、setMaxYawOmega、wm()、AIAirForceInducer、ControlCraft、控制学、抽搐、撞地、同队不打、虚空挂架、RTB 刷掉
 - 牵涉模块：`compat/taov`、`mixin/taov`、`ai/FighterAirPilot`、`ai/acm`、`campaign/AcePilot`、`campaign/CampaignBodies`
 - 相关任务卡 / 经验：[AI-LR1](../../docs/ai/tasks/2026-10-25-ai-legacy-restore.md)、[王牌卡](../../docs/ai/tasks/2026-10-25-campaign-ace.md)、[PL-006](../../docs/ai/plans/PL-006-ai-layered-upgrade-20261025.md)；全文解析：[报告](../../docs/ai/reports/2026-10-25-taov-ai-control.md)
@@ -12,16 +12,16 @@
 - 10-18 Codex `8eb16ce7`/`ce02f963` 把非战役 AI 改为只认实体挂架；noxes 的挂架是装饰 → 无弹 → RTB 删除。已按用户基线恢复虚空武器（AI-LR1）。
 - TAOV 把每艘 AI 船做成 `AIBlockNetwork` + 黑板，身份在 `AI_INFO`（team/allies/hired/isFriendly/name），船体在 `AIPool` 按 ship id 复用；按 id 持久的名字会过期（`ai/AiInfoName.java`）。
 - 同队 AI 互为友军（`compat/taov/TaovAllyIff.java` `isSameTeamOrAlly`）；FV-80 与 noxes 同属海盗。
-- 飞控在 VS 物理线程 `AIAirForceInducer.aiAirControlLinear`（`mixin/taov/MixinAIAirHoverYaw.java`），是力/力矩闭环；`wm()` 按前向速度给角速度上限（零速偏航上限 0）。
+- 飞控在 VS 物理线程 `AIAirForceInducer.aiAirControlLinear`（60 Hz；我们的 `mixin/taov/MixinAIAirHoverYaw.java` 替换其中 `wm`），是力/力矩闭环；`wm()` 按前向速度给角速度上限（零速时全部为 0）。
 - 我们接管 = mute ai_air（`setShouldAITick(false)`）+ 每拍写 ai_flight `overrideTargetDirection`/速度（`compat/taov/TaovAirFlightBridge.java`）；`release` 不清 override、不改 manual。
-- 单位：TAOV 速度格/秒（=m/s）；ACM 契约格/拍，`tickAcm` 处 ×20；omega 真实单位未知，"CFG÷5" 只是约定比例。
+- 单位：TAOV 速度格/秒（=m/s）；ACM 契约格/拍，`tickAcm` 处 ×20；omega 为 rad/s（反编译证实），"CFG÷5" 只是约定比例。
 - "控制学"在本项目也指 ControlCraft 模组（`com.verr1.controlcraft`，TAOV 同作者的底座，build.gradle 注释）。
 
 ## 不变量（以后改代码不能破坏）
 - 识别某艘 TAOV 船"现在是什么蓝图"只读实时 `AI_INFO`（`AiInfoName.of`），不读按 id 存的名字。
 - 非战役 AI 的武器走 `AiWeaponMode.legacyVirtual`：虚空（自记弹数、自生成）；战役/联合/V2/ACM 走实体；两条路径的方法文本互不改写（`test_ai_legacy_restore`）。
 - 让两艘同队 AI 互打只经 `AiFeud`（`TaovAllyIff` 一处 + `DsNoxesSpar.rivals` + `isLegalBvr`），不写死蓝图名对手。
-- 不改 TAOV 自身选敌（`nativeTargets`/targeter 内部），除非反编译证实其行为。
+- 不改 TAOV 自身选敌（`nativeTargets`/targeter 内部）；反编译已在 research 分支，改前先读对应分析篇。
 - 新飞行层不改旧 `FighterManeuver`/旧图路径的默认行为；新行为默认关、按名单开。
 
 ## 无效试法
@@ -29,23 +29,27 @@
 - `DsNoxesSpar` 写死 FV-80 对手 + 实时标签读取 → 改了共享判断，影响全体 noxes，已撤回。
 - 逐个闸门加仇恨判断 → 桩测试因新依赖编译失败；改为 `TaovAllyIff` 单点。
 
-## 10-25 第二轮核实（详见[报告](../../docs/ai/reports/2026-10-25-taov-ai-control.md)第 6–7 节）
-- 控制学（ControlCraft 2.24.13 反编译）：所有推力经 `PhysShipWrapper` → 全部受我们削峰（>质量×5000 m/s² 清零）；控制器 60 Hz；控制上下文停刷约 5 s 失效；空间锚是四元数姿态 PD；舵面升力 ∝ sin2α·v²。
-- TAOV 飞机参数（蓝图）：noxes/il-28/FV-80 同一套，理想 48 m/s、omega 1.0/1.0、每 tick 最大速度增量 1.4。
-- 轨迹：omega 单位 rad/s；起步加速度 ≈28 m/s²；零速不偏航；速度贴机头（≈2°）。
-- 六疑点：a、b、e 证实；c、f 我们代码证实、TAOV 侧待 TAOV-DN；d 部分证实。
-- 新增不变量：omega 写入值按 rad/s 理解（÷5 只是旧约定比例）；新建 `CFG_PITCH_RATE` 节点必须给值，0 会把俯仰限到 0.05 rad/s。
+## 10-25 第二轮核实（详见[报告](../../docs/ai/reports/2026-10-25-taov-ai-control.md)第 6–9 节）
+- 依据：TAOV 0.7.21 与 ControlCraft 2.25.6（运行版）完整反编译在 `research/taov-controlcraft-ai-20261025@36b8bfea`（GPT/Codex，用户要求存档，不并入其他分支）。
+- 控制学：所有推力经 `PhysShipWrapper` → 全部受我们削峰（>质量×5000 m/s² 清零）；控制器 60 Hz；控制上下文停刷约 5 s 失效；空间锚是四元数姿态 PD；舵面升力 ∝ sin2α·v²。
+- TAOV 飞控律（`AIAirForceInducer.aiAirControlLinear` + `AirController`）：机体系视线 P 控（偏航 3、俯仰 8、横滚在回平/激进间按 视线角/angleTolerance 插值）；角速度上限 `wm = hypot(俯仰,偏航)·min(1,(v/0.75理想)²)`，偏航/横滚上限再 ×偏航/俯仰、×twist/俯仰；推力 `clamp(速度差,±maxΔv)·m·gainVel`；抗重力 `m·lerp(|v/理想|,2,10)`；力矩 `(ω目标−ω)·30·I`；>1000 m/s² 或 rad/s² 整步不施力。施力走 TAOV 自己的 `PhysShipExtension`，**不经** `PhysShipWrapper`。方向写入后一直保持（无超时）。
+- 蓝图参数：noxes/il-28/FV-80 同一套，理想 48 m/s、omega 1.0/1.0（实际上限 √2≈1.41 rad/s）、maxΔv 1.4、gainVel 15。
+- 离线模型 `tools/ai/taov_flight_model.py` 逐式移植；07:49 轨迹 2.5 s 后回放误差 速度 <2.5 m/s、爬升率 <5 m/s、俯仰 <6°；3D 机动台的 noxes2 由同一套方程驾驶（JS/Python 对拍 <1e-6）。
+- 六疑点终版：a、b、c、f 证实；d 对 TAOV 否定、对 CC 舵面成立；e 更正（见下）；另证实 `tickTakeover` 先静音后写飞控（写失败 = 无人驾驶）。
+- 新增不变量：omega 写入值按 rad/s 理解（÷5 只是旧约定比例），实际上限还要乘 wm 比例；俯仰 omega 不可写成近 0 值（会让偏航/横滚上限 ÷它暴涨）；削峰 Mixin 只管控制学，管不到 TAOV 飞控。
 
-## 待验证的疑点（只登记，未改）
-- `FighterManeuver` LEAD/LAG 把 m/s 速度 ×20/×28，疑似单位错位（=提前 20 s/滞后 28 s）。
-- `HeliAirHover.anyLive` 全局：任一 AI 直升机活着，所有固定翼低速偏航上限放开；按船的 `allows()` 未用。
-- 非战役时 `MixinTaovAirTargeter` 让 `getTargetablePlayers` 返回空表，与"TAOV 原生 AI 会打玩家"冲突。
-- `PhysShipWrapper` Mixin 把超 mass×5000 的力清零；若 TAOV 飞控经此施力，可能"满推→清零"跳变（抽搐）。
-- 新建 `CFG_PITCH_RATE` 节点默认 0 → 俯仰 omega 0.05，几乎拉不起来。
-- 反编译清单见[报告](../../docs/ai/reports/2026-10-25-taov-ai-control.md)第 4 节（`AIAirForceInducer`、`AIFlightBlockEntity` 优先，对运行用 0.7.21 jar）。
+## 已纠正的旧结论（不要再引用）
+- "起步加速度 ≈28 = 1.4×20"：巧合。真实为 1.4×gainVel(15)=21 m/s² 加俯冲重力分量；前 2 s 仍多约 12 m/s² 未解释（嫌疑 FV-80 喷口电路/舵面，需 noxes2 轨迹区分）。
+- "俯仰 omega 0.05 → 拉不起来"：错。俯仰上限仍 ≈ 偏航值，偏航上限 ×20、横滚 ×160。
+- "削峰 → 满推→清零跳变（抽搐）"：对 TAOV 飞控不成立；日志 excessive force 是 TAOV 自己整步跳过。
+- "omega 1.0 = 上限 1.0 rad/s"：上限是 hypot(俯仰,偏航)=√2。
+
+## 待用户挑的修复（未实施，报告第 8 节 #1–#9）
+- 推荐 S0 最小闭环：#2 接管先确认写入再静音、#3 交还复原、#4 直升机包线按船。
+- `FighterManeuver` LEAD/LAG 单位错位（疑点 a）为 10-18 前旧逻辑，按用户规则不改；新层用秒制。
 
 ## 回归保护
-- `tools/ai/test_ai_legacy_restore.py`、`tools/ai/test_ai_feud.py`、`tools/ai/test_campaign_ace.py`、`tools/ai/test_taov_flight_model.py`（蓝图参数 + 轨迹锚点 + 离线模型）。
+- `tools/ai/test_ai_legacy_restore.py`、`tools/ai/test_ai_feud.py`、`tools/ai/test_campaign_ace.py`、`tools/ai/test_taov_flight_model.py`（蓝图参数 + 飞控律机理 + 轨迹回放 + JS 对拍）。
 
 ## 复发记录
 - 2026-10-25｜noxes 不发弹被删、FV-80 不打 noxes2｜AI-LR1。
