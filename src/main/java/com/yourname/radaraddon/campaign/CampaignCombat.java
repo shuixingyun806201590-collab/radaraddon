@@ -148,9 +148,22 @@ public final class CampaignCombat {
             // Proximity fuse against a player vehicle measures to its hull box, not its centre (a wing-tip pass used to be a clean miss).
             net.minecraft.world.phys.AABB hull=null;if(s.intercept==null&&s.targetPlayer==null&&target==null&&s.target!=0){Object ts=VsPhysics.shipById(l,s.target);hull=ts==null?null:VsPhysics.worldBounds(ts);}
             double tHit=hull!=null?segmentToBox(s.pos,next,hull,FleetRound.of(e)==FleetRound.ONIKS?ASM_FUSE:SHIP_FUSE):segmentT(s.pos.subtract(actual),next.subtract(actual.add(fuzeVelocity.scale(.05))),radius);
+            // MF-1 (user 10-25 "ai的导弹总是提前引爆 导致伤害不了玩家载具"): the box test burst every round on the 6-block shell round the ship's
+            // world AABB (mostly air on a turned hull), out of reach of its 5-10 power warhead. Inside that shell, go off on the real hull
+            // (direct voxel hit, or the hull within SHIP_FUSE of the shell point / segment end); no hull in reach: keep flying.
+            Vec3 hullAt=null;
+            if(hull!=null&&tHit>=0&&FleetRound.of(e)!=FleetRound.ONIKS){
+                var direct=com.yourname.radaraddon.vs2.ShipAimContact.raycast(l,s.target,s.pos,next);
+                hullAt=direct!=null?direct.worldLocation():null;
+                for(double tq:new double[]{tHit,1}){if(hullAt!=null)break;
+                    Vec3 q=s.pos.add(next.subtract(s.pos).scale(tq));hullAt=com.yourname.radaraddon.vs2.ShipHullRange.contactToward(l,s.target,q,SHIP_FUSE);}
+                if(hullAt==null)tHit=-1;
+                else{Vec3 seg=next.subtract(s.pos);double len2=seg.lengthSqr();tHit=len2<1e-9?0:Math.max(0,Math.min(1,hullAt.subtract(s.pos).dot(seg)/len2));
+                    Vec3 back=s.pos.subtract(hullAt);if(back.lengthSqr()>1e-6)hullAt=hullAt.add(back.normalize().scale(.5));} // just outside the plating
+            }
             // The earlier of fuze and terrain wins (a low pass used to hit the ground first even with the target right there).
             double tTerrain=terrainHit?s.pos.distanceTo(terrain.hit().location())/Math.max(1e-6,v.length()):2;
-            if(tHit>=0&&tHit<=tTerrain){Vec3 burst=s.pos.add(next.subtract(s.pos).scale(tHit)); // burst at the point of closest approach
+            if(tHit>=0&&tHit<=tTerrain){Vec3 burst=hullAt!=null?hullAt:s.pos.add(next.subtract(s.pos).scale(tHit)); // burst at the point of closest approach (on the hull for a player ship)
                 TerrainResult confirmation=AmmoTerrainProvider.queryFlight(l,s.pos,burst,BreadMissileVsSafety.launchShipId(e),false,null);
                 if(!confirmation.exact()){for(var cp:confirmation.requiredChunks())AmmoChunkLeases.request(l,s.id,cp,LeasePurpose.COLLISION);if(++s.waitTicks>200)s.ended=true;return;}
                 if(confirmation.hasHit()&&!(s.age<OWN_GRACE&&ownBlock(l,confirmation.hit().location(),v))){s.pos=confirmation.hit().location();impact(l,d,s,null);return;}
@@ -253,7 +266,7 @@ public final class CampaignCombat {
         return new Vec3(pos.x+tx/th*ahead,cruise,pos.z+tz/th*ahead);
     }
     public static final double ASM_LANE=150,ASM_LANE_RISE=4,ASM_LANE_POP=15;
-    /** 近炸半径：对人 8 格；对玩家载具按船体包围盒外 6 格。 */
+    /** 近炸半径：对人 8 格；对玩家载具：进入船体包围盒外 6 格后，真实船体在 6 格内才起爆，爆点贴船（MF-1）。 */
     public static final double PERSON_FUSE=8,SHIP_FUSE=6;
     /** Active seeker reach of a shell-launched air-to-air round (blocks). */
     static final double AAM_SEEKER=1200;

@@ -99,7 +99,7 @@ public final class IrSeekerFlight {
             s.outcome=step.outcome;s.aimDir=step.aimDir;s.aimRange=step.range;s.aimVel=step.aimVel;s.lastStep=now;
             if(step.outcome==IrSeekerStep.TRACK&&step.primary!=null&&!step.primary.decoy()){
                 if(fuze(l,m,s,step.primary,pos,spec)){IrSeekerStore.save(t,s);return true;}
-            }else s.minDist=Double.MAX_VALUE;
+            }else{s.minDist=Double.MAX_VALUE;s.minAt=null;}
         }
         campaignContact(l,m,pos,vel);
         if(!m.isAlive()){return true;}
@@ -149,12 +149,35 @@ public final class IrSeekerFlight {
 
     /** 近炸：主热源（非诱饵）进入引信半径，或已逼近后开始远离（掠过）即起爆。 */
     private static boolean fuze(ServerLevel l,Entity m,IrSeekerState s,IrHeatSource h,Vec3 pos,IrSeekerSpec spec){
-        if(!h.key.equals(s.fuzeKey)){s.fuzeKey=h.key;s.minDist=Double.MAX_VALUE;}
+        if(!h.key.equals(s.fuzeKey)){s.fuzeKey=h.key;s.minDist=Double.MAX_VALUE;s.minAt=null;}
+        if(h.kind==IrHeatSource.SHIP)return fuzeShip(l,m,s,h,pos,spec);
         double d=surfaceDistance(l,h,pos);
         boolean pass=s.minDist<=spec.fuseRadius*3&&d>s.minDist+1.0;
         s.minDist=Math.min(s.minDist,d);
         if(d>spec.fuseRadius&&!pass)return false;
         if(h.kind==IrHeatSource.CAMPAIGN)hitCampaign(l,m,h.contact);
+        MissileGuidanceSystem.explodeNow(m,l);return true;
+    }
+    /**
+     * MF-1 (user 10-25 "ai的导弹总是提前引爆 导致伤害不了玩家载具"): against a VS hull the fuze used the ship's world AABB and a "pass" rule
+     * armed anywhere within 3 fuse radii of it, so a lagging turn or a banking target (its AABB re-shapes) burst the round up to 15 blocks
+     * off the box, further off the blocks, beyond its 16-power warhead. Now: direct voxel contact, else the range to the real hull
+     * (ShipHullRange) within the fuse radius; a pass only counts after coming within 1.6 fuse radii of the blocks, and the round then
+     * goes off where it was closest.
+     */
+    private static boolean fuzeShip(ServerLevel l,Entity m,IrSeekerState s,IrHeatSource h,Vec3 pos,IrSeekerSpec spec){
+        if(com.yourname.radaraddon.vs2.ShipAimContact.placeAtDirectContact(l,m,h.shipId)){MissileGuidanceSystem.explodeNow(m,l);return true;}
+        double box=surfaceDistance(l,h,pos);
+        if(box>spec.fuseRadius*3){   // far from the hull's box: nothing to measure, unless a close pass happened between seeker steps
+            if(s.minAt==null||s.minDist>spec.fuseRadius*1.6)return false;
+            m.setPos(s.minAt.x,s.minAt.y,s.minAt.z);MissileGuidanceSystem.explodeNow(m,l);return true;
+        }
+        double d=com.yourname.radaraddon.vs2.ShipHullRange.toHull(l,h.shipId,pos,box+spec.fuseRadius*4);
+        boolean pass=s.minDist<=spec.fuseRadius*1.6&&d>s.minDist+1.0&&s.minAt!=null;
+        if(d<s.minDist){s.minDist=d;s.minAt=pos;}
+        if(d<=spec.fuseRadius){MissileGuidanceSystem.explodeNow(m,l);return true;}
+        if(!pass)return false;
+        m.setPos(s.minAt.x,s.minAt.y,s.minAt.z);   // closest approach of the pass
         MissileGuidanceSystem.explodeNow(m,l);return true;
     }
     private static double surfaceDistance(ServerLevel l,IrHeatSource h,Vec3 pos){

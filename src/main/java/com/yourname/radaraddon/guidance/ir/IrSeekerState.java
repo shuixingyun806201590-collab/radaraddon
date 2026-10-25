@@ -16,4 +16,6 @@ public final class IrSeekerState {
     public double minDist=Double.MAX_VALUE;
     /** minDist 属于哪个热源；主热源一换就重置，免得把上一个目标的最近距离当成"掠过"。 */
     public String fuzeKey="";
+    /** Where the missile was at minDist (a passing burst goes off there, not where the range started to open); null = none yet. */
+    public Vec3 minAt;
 }
