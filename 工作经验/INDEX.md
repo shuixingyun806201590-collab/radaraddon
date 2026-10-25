@@ -3,7 +3,7 @@
 历史≠已修；[模板](../docs/ai/templates/lesson.md)、[技术卡](tech/INDEX.md)。
 
 ## 高频定位
-- `观战 回放 Escape 热栏 翼下穿地 Fabulous 玻璃 缓存重烘` → [观战与录像边界](lessons/observer-replay-boundaries.md)；专项/代码已验，游戏/GL待验。
+- `观战/回放` → [录像边界](lessons/observer-replay-boundaries.md)；游戏待验。
 - 战役身份/增援/回收 → [收据](lessons/campaign-identity.md)；岸舰/RWR → [链路](lessons/campaign-asm-chain.md)。
 - `阵面朝向 收放卡住 BB动画 倾斜拼接 紫黑缺材质` → [可动阵面](lessons/fixed-array-modeling.md)；游戏待验。
 - `ECS 天线 余迹` → [观测授权](lessons/ecs-observation-authority.md)。
@@ -32,17 +32,17 @@
 - `xgetl 烟雾弹 邻船 蓝图方块` → 导弹船认船（未入树）；只认本船 schematic BE。
 - `VarInt too big 锁定掉线 256 registerMessage 协议` → [网络容量](lessons/network-capacity.md)；2026-10-13 末包已迁出，实机未验。
 - `DsNdjson debug-7be50b D:/5 主线程同步日志` → [发行热路径禁止写死盘符](lessons/sync-debug-log.md)；调用已删，kind3/滑翔弹运行待验。
-- `log刷屏 VMod Copycats 蓝图预览 AssertionError` → 当前待修记录在 [项目待验任务](../docs/ai/tasks/2026-10-12-stability-followup.md)，尚不写成已验证修复经验。
+- `log刷屏 VMod Copycats 蓝图预览 AssertionError` → [待修记录](../docs/ai/tasks/2026-10-12-stability-followup.md)；未验。
 
 - `激光挂架 无BE 离轴 MITL 白屏 镜头位置 热像 大块体素` → [光电实测/热像表面](lessons/eo-field-thermal.md)；GPU/生产类回归通过，游戏画面待验。
 
 ## 旧笔记
 
-[历史经验入口](legacy-index.md)：世界tick、火控、飞行弹、远距加固与旧交接；仅按需追溯。
+[历史入口](legacy-index.md)：世界tick、火控、飞行弹、远距与旧交接；按需追溯。
 
 ## 维护
-- 未验假设留任务卡；保留反例、失败记录与版本，编译不等于运行验证。
-- 普适重要约束放 AGENTS；经验 ≤3 KiB、索引 ≤6 KiB；归档保留证据与复发判据。
+- 未验留卡，保留反例/版本；编译不等于运行。
+- 共用约束见AGENTS；经验≤3KiB、索引≤6KiB；归档保留证据。
 - `吊舱手感 甩鼠标丢输入 跟踪跳动 视场跟玩家FOV 热像剪纸` → [吊舱手感](lessons/eo-tgp-feel.md)；纯函数过，游戏待验。
 - `吊舱稳像 准星漂 狂按F 丢锁 天顶天底狂转` → [吊舱稳像/跟踪/过顶](lessons/eo-gimbal-stab-track.md)；2026-10-14 纯函数/生产类替身通过，游戏待验。
 - [导弹打船不破坏方块（船坞坐标爆心）；薄 copycat 外壳不破](lessons/destruction-ship-coords.md)

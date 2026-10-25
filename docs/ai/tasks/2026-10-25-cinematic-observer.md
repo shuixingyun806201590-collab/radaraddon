@@ -66,5 +66,9 @@
 
 ## 发行与实机
 
-- 待补完整构建、源码提交、产物hash和实际部署目标。
+- 源码提交 `710d8af6ef3baa8bc65e79dcd49295f2fe0fd301`，已推 `feat/cinematic-observer-20261025`。未合入整合线；下次按整合线组包须明确保留本分支。
+- `reobfJar --offline` 与 `sealCores` 成功（2m18s；84条既有编译警告）；`build.properties` 为version=0.1.2、commit=710d8af6ef3b、dirty=false。CRC、41个新增源码类型对应class、双语JSON、三份seal以及无明文Work核心检查通过。
+- 发行包67247802字节，SHA256 `9F8E59E7A00D138D9C3FCEC18DFC410B8245816D8B7CDCA0F82A2FF1CDBA7250`。
+- 游戏进程退出后已覆盖海猴 `mods/early-warning-0.1.2.jar`；旧10BC6D7B包已核hash备份到 `radaraddon-backups/20261025-175748-observer/early-warning-0.1.2.jar`。复制后hash一致。既定TAOV2 Sea Power与2.3c目录不存在，专服未同步；只记录实际部署的海猴。
+- 部署记录调用现有workspace.deploy_log并限定实际存在的海猴目标，验证产物提交后写入 `docs/ai/deploy-log.md`。新observer通道双方均须此包；重新启动游戏生效，蓝图无需重新入库。
 - 游戏、真实VS远距同步、客户端/专服断线恢复、Oculus/BSL实际画面、透明材质和10分钟性能全部 **运行待验**。
