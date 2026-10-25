@@ -449,12 +449,18 @@ public final class SensorFeedCache {
 
     /** 最近几秒内真正的机载雷达包。面板坐标和方块坐标不一致时，用它把画面接上。 */
     public static BlockPos newestRadarPos(long maxAgeMs) {
+        return newestRadarPos(maxAgeMs, null);
+    }
+
+    /** 同上，但只接 view 所在这架飞机上的雷达；旁边飞机的画面不能接过来（串台）。 */
+    public static BlockPos newestRadarPos(long maxAgeMs, @org.jetbrains.annotations.Nullable BlockPos view) {
         long now = System.currentTimeMillis();
         BlockPos best = null;
         long bestAt = Long.MIN_VALUE;
         for (AirborneFeed f : AIRBORNE.values()) {
             if (f == null || !f.fromRadar || f.pos == null) continue;
             if (now - f.updatedAtMs > maxAgeMs) continue;
+            if (view != null && !sameAirframe(view, f.pos)) continue;
             if (f.updatedAtMs >= bestAt) {
                 bestAt = f.updatedAtMs;
                 best = f.pos;
@@ -585,11 +591,32 @@ public final class SensorFeedCache {
         for (AirborneFeed f : AIRBORNE.values()) {
             if (f == null || !f.fromRadar || f.pos == null) continue;
             if (now - f.updatedAtMs > maxAgeMs) continue;
+            if (!sameAirframe(view, f.pos)) continue;
             n++;
             only = f.pos;
             if (n > 1) return;
         }
         if (only != null) aliasAirborne(view, only);
+    }
+
+    /**
+     * 面板坐标 view 与雷达方块 real 是否同一架飞机。view 可能是船坞坐标，也可能是客户端算出的世界坐标；
+     * 认不出时按不同处理，宁可等服务端补画面也不接别人的。
+     */
+    public static boolean sameAirframe(BlockPos view, BlockPos real) {
+        if (view == null || real == null) return false;
+        if (view.equals(real)) return true;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || mc.level == null || !VS2ReflectionHelper.isVS2Present()) return false;
+        Object realShip = VS2ReflectionHelper.getShipManagingPos(mc.level, real);
+        if (realShip == null) return false;
+        Object viewShip = VS2ReflectionHelper.getShipManagingPos(mc.level, view);
+        if (viewShip != null) {
+            return VS2ReflectionHelper.getShipId(viewShip) == VS2ReflectionHelper.getShipId(realShip);
+        }
+        // 世界坐标：换到雷达那条船的船坞里，落在同一块方块上才算
+        BlockPos yard = VS2ReflectionHelper.worldToShipyard(realShip, view);
+        return yard != null && yard.distManhattan(real) <= 1;
     }
 
     /** 最近三十秒里的机载画面坐标，给诊断日志用。 */

@@ -706,11 +706,8 @@ public class AirborneFcrBlockEntity extends BlockEntity implements MenuProvider 
         if (fp == lastSyncFp && tickCounter % 40 != 0 && !missionDirty) return;
         lastSyncFp = fp;
         RadarAddonNetwork.sendToNearbyPlayers(sl, worldPosition, buildFcrPacket(sl));
-        CrewBusSyncPacket crew = buildCrewPacket(sl);
-        RadarAddonNetwork.sendToNearbyPlayers(sl, worldPosition, crew);
-        if (pairedRadarPos != null) {
-            RadarAddonNetwork.sendToNearbyPlayers(sl, pairedRadarPos, crew);
-        }
+        // 机组快照客户端只存一份：发给视距内所有人会把旁边飞机的 HUD 覆盖成这架的（串台）
+        sendToHudCrew(sl, buildCrewPacket(sl));
         var esm = buildEsmPacket(sl);
         RadarAddonNetwork.sendToNearbyPlayers(sl, worldPosition, esm);
         if (pairedRadarPos != null) {
@@ -746,6 +743,10 @@ public class AirborneFcrBlockEntity extends BlockEntity implements MenuProvider 
         for (ServerPlayer p : sl.players()) {
             if (sent.contains(p.getUUID())) continue;
             if (p.containerMenu instanceof AirborneFcrMenu m && worldPosition.equals(m.getBlockPos())) {
+                RadarAddonNetwork.sendToClient(p, packet);
+            } else if (pairedRadarPos != null
+                    && p.containerMenu instanceof com.yourname.radaraddon.menu.AirborneRadarMenu rm
+                    && pairedRadarPos.equals(rm.getBlockPos())) {
                 RadarAddonNetwork.sendToClient(p, packet);
             }
         }
