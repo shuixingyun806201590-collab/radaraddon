@@ -1,0 +1,230 @@
+package com.yourname.radaraddon.client.observer.replay;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.observer.ObserverTarget;
+import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.NbtUtils;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+import java.nio.file.Path;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import java.util.concurrent.CompletableFuture;
+
+/** Local visual recorder. All world reads stay on the client thread; only immutable data reaches disk IO. */
+public final class ReplayRecorder {
+    private static final Map<Long, ReplayBodyCapture> BODIES = new LinkedHashMap<>();
+    private static final List<ReplayFrame> FRAMES = new ArrayList<>();
+    private static final Map<BlockState, String> STATES = new HashMap<>();
+    private static ClientLevel level;
+    private static long firstTick, lastTick, lastModelTick, startedAt, estimatedBytes;
+    private static int capturedBlocks, modelCursor;
+    private static Path gameDir;
+    private static String dimension;
+    private static volatile String message = "未录制";
+    private static volatile CompletableFuture<Path> save = CompletableFuture.completedFuture(null);
+    private static volatile boolean savePending;
+    private static ReplayClip failedClip;
+
+    private ReplayRecorder() {}
+
+    public static boolean start(ClientLevel world) {
+        if (level != null || savePending || !save.isDone() || world == null || !VsPhysics.isLiveLevel(world)) return false;
+        if (failedClip != null) {
+            message = "上次保存失败，先重试保存或明确丢弃后再录制";
+            return false;
+        }
+        clearData();
+        level = world; firstTick = world.getGameTime(); lastTick = firstTick - 2; lastModelTick = Long.MIN_VALUE;
+        startedAt = System.currentTimeMillis(); gameDir = Minecraft.getInstance().gameDirectory.toPath();
+        dimension = world.dimension().location().toString(); message = "录制中：仅客户端可见载具/弹药，最长 10 分钟";
+        return true;
+    }
+
+    public static boolean isRecording() { return level != null; }
+    public static String status() { return message; }
+    public static CompletableFuture<Path> lastSave() { return save; }
+    public static long durationMillis() { return FRAMES.isEmpty() ? 0 : FRAMES.get(FRAMES.size() - 1).timeMillis(); }
+
+    /** Caller may invoke every client tick. Sampling is capped at 10 Hz and never changes simulation state. */
+    public static void captureTick(ClientLevel world, List<ObserverTarget> visible) {
+        if (level == null) return;
+        if (world != level || !VsPhysics.isLiveLevel(world)) { finish("世界已切换/离开，自动保存"); return; }
+        long tick = world.getGameTime();
+        if (tick < lastTick) { finish("世界时间回退，自动保存"); return; }
+        if (tick == lastTick) return;
+        // Geometry is incrementally sampled at most once per tick, even if two callers share this API.
+        try {
+            if (tick != lastModelTick) { lastModelTick = tick; captureModels(world); }
+        } catch (RuntimeException e) {
+            RadarAddonMod.LOGGER.warn("[ObserverReplay] appearance capture stopped", e);
+            finish("外观采样异常，已保存此前数据：" + e.getClass().getSimpleName()); return;
+        }
+        if (tick - lastTick < 2) return;
+        long millis = (tick - firstTick) * 50L;
+        if (millis > ReplayLimits.MAX_DURATION_MS || FRAMES.size() >= ReplayLimits.MAX_FRAMES) { finish("达到 10 分钟录制上限，自动保存"); return; }
+        lastTick = tick;
+        try {
+            Map<Long, ObserverTarget> wanted = new LinkedHashMap<>();
+            if (visible != null) for (ObserverTarget target : visible) {
+                if (target != null && target.valid()) wanted.putIfAbsent(target.shipId(), target);
+                if (wanted.size() > ReplayLimits.MAX_BODIES) { finish("同屏载具超过 128，已保存此前录像"); return; }
+            }
+            List<ReplayPose> poses = new ArrayList<>();
+            for (ObserverTarget target : wanted.values()) {
+                long id = target.shipId();
+                Object ship = VsPhysics.loadedShipById(world, id);
+                if (ship == null || !VS2ReflectionHelper.isShipInDimension(ship, world)) continue;
+                ReplayBodyCapture body = BODIES.get(id);
+                if (body == null) {
+                    if (BODIES.size() == ReplayLimits.MAX_BODIES) { finish("累计载具达到 128，自动保存"); return; }
+                    AABB bounds = VsPhysics.localBounds(ship);
+                    if (!validBounds(bounds)) continue;
+                    body = new ReplayBodyCapture(target, bounds);
+                    BODIES.put(id, body); estimatedBytes += 2048;
+                }
+                Vec3 p = VsPhysics.pointToWorld(ship, body.anchor, true);
+                Vec3 x = VsPhysics.pointToWorld(ship, body.anchor.add(1, 0, 0), true);
+                Vec3 y = VsPhysics.pointToWorld(ship, body.anchor.add(0, 1, 0), true);
+                Vec3 z = VsPhysics.pointToWorld(ship, body.anchor.add(0, 0, 1), true);
+                if (!worldPosition(p) || !finite(x) || !finite(y) || !finite(z)) continue;
+                Vec3 ax = x.subtract(p), ay = y.subtract(p), az = z.subtract(p);
+                double det = ax.dot(ay.cross(az));
+                if (!Double.isFinite(det) || det < 1e-9 || ax.lengthSqr() > 10000 || ay.lengthSqr() > 10000 || az.lengthSqr() > 10000) continue;
+                poses.add(new ReplayPose(id, vec(p), vec(ax), vec(ay), vec(az)));
+            }
+            List<ReplayProjectile> shots = new ArrayList<>();
+            int inspected = 0;
+            for (Entity e : world.entitiesForRendering()) {
+                if (++inspected > 16_384) { finish("可见实体扫描达到预算，已保存此前录像"); return; }
+                if (!e.isAlive() || e.isRemoved() || !(e instanceof Projectile)) continue;
+                Vec3 p = e.position(); if (!worldPosition(p)) continue;
+                if (shots.size() == ReplayLimits.MAX_PROJECTILES) { finish("同屏弹药超过 256，已保存此前录像"); return; }
+                String kind = BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).toString();
+                shots.add(new ReplayProjectile(e.getUUID(), kind, vec(p)));
+            }
+            long bytes = 256L + poses.size() * 320L + shots.size() * 800L;
+            if (estimatedBytes + bytes > ReplayLimits.MAX_MEMORY_BYTES) { finish("达到 96 MiB 录像内存预算，自动保存"); return; }
+            estimatedBytes += bytes;
+            FRAMES.add(new ReplayFrame(millis, poses, shots));
+            message = String.format(Locale.ROOT, "录制 %d:%02d · 载具 %d · 可见弹药 %d · 初始外观块 %d", millis / 60000, millis / 1000 % 60, poses.size(), shots.size(), capturedBlocks);
+            if (millis == ReplayLimits.MAX_DURATION_MS) finish("达到 10 分钟录制上限，自动保存");
+        } catch (RuntimeException e) {
+            RadarAddonMod.LOGGER.warn("[ObserverReplay] capture stopped", e);
+            finish("采样异常，已保存此前数据：" + e.getClass().getSimpleName());
+        }
+    }
+
+    public static CompletableFuture<Path> stop() { return finish("用户停止录制"); }
+    public static CompletableFuture<Path> stop(String reason) { return finish(reason); }
+
+    /** Failed clips are retained instead of silently discarded. UI may expose retry and explicit discard. */
+    public static CompletableFuture<Path> retrySave() {
+        if (failedClip == null || savePending || !save.isDone()) return save;
+        ReplayClip clip = failedClip; failedClip = null;
+        return submit(clip);
+    }
+    public static boolean hasFailedSave() { return failedClip != null; }
+    public static void discardFailedSave() { if (!savePending && save.isDone()) { failedClip = null; message = "已丢弃未保存录像"; } }
+
+    private static CompletableFuture<Path> finish(String reason) {
+        if (level == null) return save;
+        List<ReplayBody> bodies = new ArrayList<>();
+        for (ReplayBodyCapture body : BODIES.values()) bodies.add(body.snapshot());
+        ReplayClip clip = new ReplayClip(ReplayLimits.VERSION, dimension, startedAt, reason, bodies, FRAMES);
+        level = null; clearData();
+        return submit(clip);
+    }
+
+    private static CompletableFuture<Path> submit(ReplayClip clip) {
+        message = "正在后台保存录像…";
+        savePending = true;
+        save = ReplayIO.saveAsync(gameDir, clip);
+        save.whenComplete((path, error) -> Minecraft.getInstance().execute(() -> {
+            if (error == null) message = "录像已保存：" + path.getFileName() + "（" + clip.stopReason() + "）";
+            else {
+                failedClip = clip;
+                Throwable cause = error.getCause() != null ? error.getCause() : error;
+                message = "录像保存失败，数据仍保留可重试：" + cause.getMessage();
+                RadarAddonMod.LOGGER.warn("[ObserverReplay] save failed", error);
+            }
+            savePending = false;
+            if (Minecraft.getInstance().player != null) Minecraft.getInstance().player.displayClientMessage(Component.literal(message), false);
+        }));
+        return save;
+    }
+
+    private static void clearData() { BODIES.clear(); FRAMES.clear(); STATES.clear(); capturedBlocks = 0; modelCursor = 0; estimatedBytes = 0; }
+
+    private static void captureModels(ClientLevel world) {
+        if (BODIES.isEmpty()) return;
+        List<ReplayBodyCapture> pending = new ArrayList<>();
+        for (ReplayBodyCapture b : BODIES.values()) if (!b.done()) pending.add(b);
+        if (pending.isEmpty()) return;
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        int spent = 0, index = Math.floorMod(modelCursor++, pending.size());
+        while (spent < ReplayLimits.SCAN_CELLS_PER_TICK && !pending.isEmpty()) {
+            ReplayBodyCapture body = pending.get(index % pending.size());
+            int allotment = Math.min(128, ReplayLimits.SCAN_CELLS_PER_TICK - spent);
+            boolean waiting = false;
+            for (int n = 0; n < allotment && !body.done(); n++) {
+                spent++;
+                if (capturedBlocks >= ReplayLimits.MAX_BLOCKS || estimatedBytes > ReplayLimits.MAX_MEMORY_BYTES - 4096) {
+                    body.capped = true; body.error = "全局外观/内存预算已满"; break;
+                }
+                long cell = body.cursor;
+                int y = (int) (cell % body.ny);
+                int x = (int) (cell / body.ny % body.nx);
+                int z = (int) (cell / body.ny / body.nx);
+                pos.set(body.minX + x, body.minY + y, body.minZ + z);
+                LevelChunk chunk = world.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+                if (chunk == null) {
+                    if (body.missingSinceTick == Long.MIN_VALUE) body.missingSinceTick = world.getGameTime();
+                    if (world.getGameTime() - body.missingSinceTick < ReplayLimits.GEOMETRY_SYNC_GRACE_TICKS) {
+                        // Streaming the remote ship often trails its pose. Do not permanently skip that hull yet.
+                        body.waitingForChunks = true; waiting = true; break;
+                    }
+                    body.waitingForChunks = false; body.missingCells++; body.cursor++; continue;
+                }
+                body.waitingForChunks = false;
+                body.cursor++;
+                if (world.isOutsideBuildHeight(pos)) { body.missingCells++; continue; }
+                BlockState state = chunk.getBlockState(pos);
+                if (state.isAir()) continue;
+                String encoded = STATES.get(state);
+                if (encoded == null) {
+                    encoded = NbtUtils.writeBlockState(state).toString();
+                    if (encoded.getBytes(StandardCharsets.UTF_8).length > 1024) { body.error = "方块状态超过编码上限"; break; }
+                    if (STATES.size() < 4096) STATES.put(state, encoded);
+                }
+                body.blocks.add(new ReplayBlock(x, y, z, encoded)); capturedBlocks++;
+                estimatedBytes += 160L + encoded.length() * 4L;
+                if (body.blocks.size() >= ReplayLimits.MAX_BLOCKS_PER_BODY) body.capped = true;
+            }
+            if (body.done() || waiting) { pending.remove(index % pending.size()); if (pending.isEmpty()) break; }
+            else index++;
+        }
+    }
+
+    private static boolean validBounds(AABB b) {
+        return b != null && finite(b.getCenter()) && b.getXsize() > 0 && b.getYsize() > 0 && b.getZsize() > 0
+                && b.getXsize() <= 4096 && b.getYsize() <= 4096 && b.getZsize() <= 4096
+                && Math.abs(b.minX) < 2_000_000_000 && Math.abs(b.maxX) < 2_000_000_000
+                && Math.abs(b.minY) < 2_000_000_000 && Math.abs(b.maxY) < 2_000_000_000
+                && Math.abs(b.minZ) < 2_000_000_000 && Math.abs(b.maxZ) < 2_000_000_000;
+    }
+    private static boolean finite(Vec3 p) { return p != null && Double.isFinite(p.x) && Double.isFinite(p.y) && Double.isFinite(p.z); }
+    private static boolean worldPosition(Vec3 p) { return finite(p) && Math.abs(p.x) <= ReplayLimits.MAX_WORLD_COORD && Math.abs(p.y) <= ReplayLimits.MAX_WORLD_COORD && Math.abs(p.z) <= ReplayLimits.MAX_WORLD_COORD; }
+    private static ReplayVec3 vec(Vec3 p) { return new ReplayVec3(p.x, p.y, p.z); }
+}

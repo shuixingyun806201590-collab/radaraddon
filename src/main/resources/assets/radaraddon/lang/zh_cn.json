@@ -1093,6 +1093,7 @@
   "key.radaraddon.myship": "打开船只管理 (C)",
   "key.radaraddon.portableantiairmissilelauncherlockbutton": "导弹发射器、火箭筒瞄准",
   "key.radaraddon.ppi_replay": "墙屏 PPI 回放 (P)",
+  "key.radaraddon.observer": "战地观战菜单 / 退出观战",
   "radaraddon.ponder.airborne_radar/intro.header": "机载雷达",
   "radaraddon.ponder.airborne_radar/intro.text_1": "机载雷达座舱 — 朝机头放置，装在飞机 / VS 载具上",
   "radaraddon.ponder.airborne_radar/intro.text_2": "TWS 广域扫描；SCR 扇区加密；STT 单目标照射",

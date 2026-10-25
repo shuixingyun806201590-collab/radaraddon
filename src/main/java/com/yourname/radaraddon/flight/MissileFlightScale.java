@@ -3,7 +3,10 @@ package com.yourname.radaraddon.flight;
 /** Immutable operator tuning. Never scales an entity's current velocity or remaining fuel. */
 public record MissileFlightScale(double speed, double acceleration) {
     public static final double MIN = 0.1, MAX = 16.0;
+    /** Neutral scale for excluded entities and solver identity checks; not the world preset. */
     public static final MissileFlightScale DEFAULT = new MissileFlightScale(1, 1);
+    /** New saves and /radarmissile reset use this balance preset. Explicit saved settings win. */
+    public static final MissileFlightScale WORLD_DEFAULT = new MissileFlightScale(2.5, 2);
     public MissileFlightScale {
         if (!valid(speed) || !valid(acceleration)) throw new IllegalArgumentException("倍率须为 0.1–16 的有限数值");
     }

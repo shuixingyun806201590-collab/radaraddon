@@ -15,7 +15,7 @@ public final class MissileTuningCommands {
         var root = Commands.literal("radarmissile").requires(s -> s.hasPermission(2))
                 .executes(c -> status(c.getSource(), false))
                 .then(Commands.literal("reset").executes(c -> {
-                    MissileTuningData.get(c.getSource().getLevel()).set(MissileFlightScale.DEFAULT);
+                    MissileTuningData.get(c.getSource().getLevel()).set(MissileFlightScale.WORLD_DEFAULT);
                     return status(c.getSource(), true);
                 }));
         for (String name : new String[]{"speed", "acceleration"}) {
