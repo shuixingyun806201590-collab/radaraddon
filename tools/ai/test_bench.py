@@ -738,14 +738,7 @@ def source_checks() -> int:
     for name in W3_PURE:
         text = (BENCH / name).read_text(encoding='utf-8')
         ok(not re.search(r'import\s+(net\.minecraft|net\.minecraftforge|com\.verr1)', text), name + ' is pure')
-    cmds = (BENCH / 'BenchCommands.java').read_text(encoding='utf-8')
-    ok('Commands.literal("duel")' in cmds and cmds.count('StringArgumentType.greedyString()') == 3,
-       'BenchCommands: run/probe inline units + duel take a greedy tail')
-    probe = cmds[cmds.index('private static int probe('):]
-    ok(probe.index('base.withUnits(') < probe.index('base.unitsUnset()'),
-       'probe applies inline units before the unset check')
-    ok('.executes(c -> run(c.getSource(), "s1_2v2_fighter"))' in cmds and '.executes(c -> probe(c.getSource(), null))' in cmds,
-       'run/probe without args keep the old behaviour')
+    ok(not (BENCH / 'BenchCommands.java').exists(), '/radar_bench removed (10-25 cleanup); the bench package stays for the AI fire gates')
     runner = (BENCH / 'BenchRunner.java').read_text(encoding='utf-8')
     ok('public static synchronized String startDriven(' in runner and 'return start(server, operator, scene, null);' in runner,
        'BenchRunner.start unchanged for plain runs; startDriven for training')

@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * /gpuprobe: times RenderSystem.flipFrame (hand the frame to the driver) and the pollEvents inside it (window/input messages) apart.
+ * GpuProbe (idle since /gpuprobe was removed 10-25): times RenderSystem.flipFrame (hand the frame to the driver) and the pollEvents inside it (window/input messages) apart.
  * Both names are unobfuscated at runtime (hitch stacks show RenderSystem.flipFrame / RenderSystem.pollEvents). Observation only;
  * optional (require = 0). Top-level mixin, no inner types.
  */

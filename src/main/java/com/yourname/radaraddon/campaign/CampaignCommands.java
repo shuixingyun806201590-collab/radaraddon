@@ -19,17 +19,11 @@ public final class CampaignCommands {
         .then(Commands.literal("debug").requires(s->s.hasPermission(2)).executes(c->CampaignDebug.report(c.getSource())))
         .then(Commands.literal("raid").executes(c->{c.getSource().sendSuccess(()->Component.literal(CampaignRaids.playerView(c.getSource().getServer())),false);return 1;}))
         .then(Commands.literal("status").requires(s->s.hasPermission(2)).executes(c->status(c.getSource())))
-        .then(Commands.literal("inspect").requires(s->s.hasPermission(2)).executes(c->{for(var u:CampaignSavedData.get(c.getSource().getServer().overworld()).units.values())if(u.alive())c.getSource().sendSuccess(()->Component.literal(u.contact+" "+u.kind+" "+u.task+" "+u.representation+" ammo="+u.ammo),false);return 1;}).then(Commands.argument("id",LongArgumentType.longArg()).suggests((c,b)->{for(var u:CampaignSavedData.get(c.getSource().getServer().overworld()).units.values())if(u.alive())b.suggest(Long.toString(u.contact));return b.buildFuture();}).executes(c->{var s=c.getSource();var u=CampaignRuntime.unit(s.getServer().overworld(),LongArgumentType.getLong(c,"id"));if(u==null)return 0;s.sendSuccess(()->Component.literal(u.id+" "+u.kind+" "+u.task+" "+u.representation+" hp="+u.hp+" ammo="+u.ammo+" ship="+u.shipId+" lastSeen="+u.lastSeen+" fuel="+u.fuel+" decoys="+u.decoys+" "+u.diagnostic),false);return 1;})))
         .then(Commands.literal("pause").requires(s->s.hasPermission(2)).executes(c->pause(c.getSource(),true)))
         .then(Commands.literal("resume").requires(s->s.hasPermission(2)).executes(c->pause(c.getSource(),false)))
-        // 据点（用户 10-20）：/campaign capture 查看；start = 最近节点当场判毁并开 2 分钟快速测试据点；fast = 最近据点改快速节奏。
+        // 据点（用户 10-20）：/campaign capture 查看据点。测试用 start/fast/next 已在 10-25 清理中删除。
         .then(Commands.literal("capture").executes(c->{var d=CampaignSavedData.get(c.getSource().getServer().overworld());String text=CampaignFront.status(c.getSource().getServer().overworld(),d);c.getSource().sendSuccess(()->Component.literal(text),false);return 1;})
-            .then(Commands.literal("start").requires(s->s.hasPermission(2)).executes(c->{var l=c.getSource().getServer().overworld();var d=CampaignSavedData.get(l);if(!d.enabled){c.getSource().sendFailure(Component.literal("战役未启用"));return 0;}
-                String text=CampaignFront.startTest(l,d,c.getSource().getPosition());c.getSource().sendSuccess(()->Component.literal(text),true);return 1;}))
-            .then(Commands.literal("fast").requires(s->s.hasPermission(2)).executes(c->{var d=CampaignSavedData.get(c.getSource().getServer().overworld());
-                String text=CampaignFront.fastNearest(d,c.getSource().getPosition());c.getSource().sendSuccess(()->Component.literal(text),true);return 1;}))
-            // 波次防守（用户 10-23）：next = 跳过当前波/支线（测试）；expand <据点> [格] = 占领后让敌方控制区往别处扩张、原节点换址重建。
-            .then(Commands.literal("next").requires(s->s.hasPermission(2)).executes(c->{var l=c.getSource().getServer().overworld();String text=CampaignFront.next(l,CampaignSavedData.get(l));c.getSource().sendSuccess(()->Component.literal(text),true);return 1;}))
+            // expand <据点> [格] = 占领后让敌方控制区往别处扩张、原节点换址重建。
             .then(Commands.literal("expand").requires(s->s.hasPermission(2)).then(Commands.argument("site",com.mojang.brigadier.arguments.IntegerArgumentType.integer(1))
                 .executes(c->expand(c.getSource(),com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c,"site"),2000))
                 .then(Commands.argument("blocks",com.mojang.brigadier.arguments.IntegerArgumentType.integer(200,20000))

@@ -73,6 +73,7 @@
 - 运行待验：第 4 段游戏内 1–6 全部。
 - 预览：`docs/ai/previews/campaign-nuke-intercept.html`（警报音以 `__SIREN_B64__` 占位，发布版注入）。
 - 10-25 补修“据点周围听不到警报”：客户端可听距离 = max(音量,1) × sounds.json `attenuation_distance`（缺省 16 格），`registerFixed` 1500 只管服务端广播范围；塔在 270–335 m 外 → 三条警报加 `attenuation_distance: 1200`，音量源 WEATHER → AMBIENT。nuke_mission 测试 80/80（含塔距×2 断言）。运行待验：据点中心能听到 5 座塔，约 1 km 渐弱。
+- 10-25 晚 [FIN-1](2026-10-25-fin1-nuke-clock-command-cleanup.md)：实测投弹到爆约 295 tick，`TOF` 22 s → 15 s，倒计时从真实投弹 tick 起算；第 4 段第 5 条的“22 s”按用户“差了7秒”改为 15 s 验；`/nukehud` 演示已删，改用真实第 4 波验证。
 
 ## 7 风险与未知
 - 远处核弹机在未加载区块只能虚拟飞行；1.5 km 内仍虚拟按已投弹处理（玩家在节点时它会在 spawnRange 内成真船）。

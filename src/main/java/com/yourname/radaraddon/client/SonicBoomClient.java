@@ -47,7 +47,7 @@ import java.util.Map;
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public final class SonicBoomClient {
 
-	/** Speed of sound, m/s (blocks/s). /sonicboom changes it (lower it to test with slow craft). */
+	/** Speed of sound, m/s (blocks/s). */
 	public static final double DEFAULT_SOUND_MPS = 340.0;
 	private static double soundMps = DEFAULT_SOUND_MPS;
 	static boolean debug;

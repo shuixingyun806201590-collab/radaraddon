@@ -27,7 +27,6 @@ import java.util.List;
  * <li>{@code strike near <blueprint> [radius=1500]}: name every loaded hull of that TAOV blueprint around the caller</li>
  * <li>{@code strike blueprint add|remove <name>}</li>
  * <li>{@code strike show <ship>}: mode, reason, target, magazine, recent decisions</li>
- * <li>{@code strike nuke <ship> <x> <y> <z>}: a jh17-nuke attacks that fixed point (GaDriver.nukeAt, the campaign node hook; GA-7)</li>
  * </ul>
  * Top-level class.
  */
@@ -58,12 +57,7 @@ public final class GaCommands {
 								.then(Commands.literal("remove").then(Commands.argument("name", StringArgumentType.string())
 										.executes(c -> blueprint(c.getSource(), StringArgumentType.getString(c, "name"), false)))))
 						.then(Commands.literal("show").then(Commands.argument("ship", LongArgumentType.longArg(1L))
-								.executes(c -> show(c.getSource(), LongArgumentType.getLong(c, "ship")))))
-						.then(Commands.literal("nuke").then(Commands.argument("ship", LongArgumentType.longArg(1L))
-								.then(Commands.argument("x", DoubleArgumentType.doubleArg()).then(Commands.argument("y", DoubleArgumentType.doubleArg())
-										.then(Commands.argument("z", DoubleArgumentType.doubleArg())
-												.executes(c -> nuke(c.getSource(), LongArgumentType.getLong(c, "ship"), DoubleArgumentType.getDouble(c, "x"),
-														DoubleArgumentType.getDouble(c, "y"), DoubleArgumentType.getDouble(c, "z"))))))))));
+								.executes(c -> show(c.getSource(), LongArgumentType.getLong(c, "ship")))))));
 	}
 
 	private static void say(CommandSourceStack src, String msg, boolean broadcast) {
@@ -76,16 +70,6 @@ public final class GaCommands {
 		say(src, "对地攻击 AI 在飞 " + active.size() + " 架" + (active.isEmpty() ? "" : "：" + active)
 				+ "；名单蓝图 " + (bps.isEmpty() ? "无" : String.join("、", bps)) + "（重启后恢复默认 " + String.join("、", GaRoster.DEFAULT_BLUEPRINTS) + "）", false);
 		return active.size();
-	}
-
-	private static int nuke(CommandSourceStack src, long sid, double x, double y, double z) {
-		String no = GaDriver.nukeAt(src.getLevel(), sid, new net.minecraft.world.phys.Vec3(x, y, z));
-		if (no != null) {
-			src.sendFailure(Component.literal(no));
-			return 0;
-		}
-		say(src, "船" + sid + " 改为核打击固定点 " + Math.round(x) + " " + Math.round(y) + " " + Math.round(z) + "（过肩抛投，战役节点打击）", true);
-		return 1;
 	}
 
 	private static int on(CommandSourceStack src, long sid) {

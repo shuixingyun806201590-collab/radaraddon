@@ -240,7 +240,7 @@ public final class ArenaOps {
         ArenaRoom.get().devToolsEnabled = enabled;
         syncAll(player.server);
         return enabled
-                ? "§a[DEV] 开发者模式已开启 · 可用 DEV单人测 / /arena dev solo"
+                ? "§a[DEV] 开发者模式已开启 · 可用大厅里的 DEV单人测"
                 : "§e[DEV] 开发者模式已关闭 · 普通玩家无法单人测试";
     }
 
@@ -296,7 +296,7 @@ public final class ArenaOps {
     /** 单人开发测试：需开发者模式 + 权限3；保留当前席位意图与选中的船 */
     public static String devSolo(ServerPlayer player) {
         if (!canUseDevTools(player)) {
-            return "§c单人测试不可用：需 OP3 执行 /arena devmode on，且自身权限≥3";
+            return "§c单人测试不可用：需 OP3 执行 /vsphys arena devmode on，且自身权限≥3";
         }
         ArenaRoom room = ArenaRoom.get();
         ArenaParticipant prev = room.get(player.getUUID());

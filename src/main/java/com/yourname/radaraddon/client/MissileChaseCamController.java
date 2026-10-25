@@ -859,8 +859,6 @@ public final class MissileChaseCamController {
             try {
                 while (KeyBindings.HUD_CUE_LOCK.consumeClick()) {}
                 KeyBindings.HUD_CUE_LOCK.setDown(false);
-                while (KeyBindings.MOCAP_MARK.consumeClick()) {}
-                KeyBindings.MOCAP_MARK.setDown(false);
             } catch (Throwable ignored) {}
         }
 

@@ -30,13 +30,12 @@ check("if (s == clockSec && clockText != null) return clockText;" in hudc and "i
       "wave clock: text cached per second, drawn in one call unless a digit is rolling")
 check("INCOMING.removeIf" not in hudc, "no lambdas left in the contest HUD's render path for inbound markers")
 probe = (SRC / "client/perf/GpuProbe.java").read_text(encoding="utf-8")
-cmd = (SRC / "client/perf/GpuProbeClient.java").read_text(encoding="utf-8")
 check("GL33C.glQueryCounter(ids[slot][n], GL33C.GL_TIMESTAMP)" in probe and "GL_QUERY_RESULT_AVAILABLE) == 0" in probe
       and "dropped++" in probe and "glGetQueryObjecti64" in probe,
       "GPU probe: timestamp queries read RING frames later, never waited on (unavailable slot is dropped)")
 check("public static boolean off(int feature) {\n\t\treturn abFeature == feature && abOff;" in probe and "abOff = (block & 1) == 0;" in probe
-      and 'Commands.literal("gpuprobe")' in cmd,
-      "A/B runs switch one feature off every other block; off() is one comparison when no run is on")
+      and not (SRC / "client/perf/GpuProbeClient.java").exists(),
+      "A/B runs switch one feature off every other block; off() is one comparison when no run is on; /gpuprobe removed (10-25), the probe stays idle")
 lau2 = (SRC / "fleet/client/FleetLauncherRenderer.java").read_text(encoding="utf-8")
 mis2 = (SRC / "fleet/client/FleetMissileRenderer.java").read_text(encoding="utf-8")
 trail = (SRC / "client/MissileFarTrail.java").read_text(encoding="utf-8")
@@ -78,7 +77,7 @@ check("if (mainShrunk(mc)) forceFullRestore(mc);" in glstate, "no main-target re
 flip = (SRC / "mixin/client/MixinRenderSystemFlipProbe.java").read_text(encoding="utf-8")
 check('method = "flipFrame"' in flip and 'method = "pollEvents"' in flip and "require = 0" in flip
       and '"client.MixinRenderSystemFlipProbe"' in mixins and "out.addAll(present(flipNs / 1e6 / flips, pollNs / 1e6 / flips" in probe,
-      "/gpuprobe splits the frame hand-off: input/window message pump vs swap to the driver")
+      "the GPU probe splits the frame hand-off: input/window message pump vs swap to the driver")
 loader = (SRC / "client/ManpadsSightLoader.java").read_text(encoding="utf-8")
 check("net.minecraft.Util.backgroundExecutor().execute(loader);" in hud and "NativeImage.read(in)" in loader and "NativeImage.read" not in hud
       and "if (l == null || !l.done) return false;" in hud,

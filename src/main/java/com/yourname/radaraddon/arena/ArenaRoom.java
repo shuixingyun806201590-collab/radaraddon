@@ -24,7 +24,7 @@ public final class ArenaRoom {
     public String lastResult = "";
     /** 单人开发局：不要求红方，不因空队秒判胜负 */
     public boolean devMatch = false;
-    /** 单人开发测试总开关（需 OP3 /arena devmode on） */
+    /** 单人开发测试总开关（需 OP3 /vsphys arena devmode on） */
     public boolean devToolsEnabled = false;
     /** PVE：玩家只能 BLUE/SPEC；RED 仅 AI */
     public boolean pveMode = false;

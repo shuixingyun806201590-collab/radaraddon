@@ -75,7 +75,7 @@ public final class AcmTrainer implements BenchRoundDriver {
 
 	public static synchronized String start(MinecraftServer server, ServerPlayer operator, String args) {
 		if (active != null) return "training already running: " + active.state.describe();
-		if (BenchRunner.running()) return "bench busy (/radar_bench status)";
+		if (BenchRunner.running()) return "bench busy";
 		AcmTrainConfig probe = AcmTrainConfig.parse(args, "");
 		AcmTrainConfig cfg = AcmTrainConfig.parse(args, newRunId(probe.seed));
 		AcmTierBook book = AcmTierBook.current();
@@ -87,7 +87,7 @@ public final class AcmTrainer implements BenchRoundDriver {
 
 	public static synchronized String resume(MinecraftServer server, ServerPlayer operator, String runId) {
 		if (active != null) return "training already running: " + active.state.describe();
-		if (BenchRunner.running()) return "bench busy (/radar_bench status)";
+		if (BenchRunner.running()) return "bench busy";
 		Path dir = AcmTrainFiles.runDir(world(server), runId);
 		AcmTrainState st;
 		try {

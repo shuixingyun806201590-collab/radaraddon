@@ -210,7 +210,6 @@ public class HeadTrackRenderer {
             while (KeyBindings.HUD_GUN.consumeClick()) {}
             if (mc.screen instanceof com.yourname.radaraddon.client.screen.AirborneRadarScreen) {
                 while (KeyBindings.HUD_CUE_LOCK.consumeClick()) {}
-                while (KeyBindings.MOCAP_MARK.consumeClick()) {}
             }
             return;
         }
@@ -317,17 +316,13 @@ public class HeadTrackRenderer {
     }
 
     private static void tickFcrKeys(Minecraft mc) {
-        boolean mocapF = CarrierMocapClientKeys.mocapHotkeysArmed();
         while (KeyBindings.HEADTRACK_LOCK.consumeClick()) {
             flashTicks = 8;
             com.yourname.radaraddon.client.hmd.AirborneFcrHud.designate(mc, activeFcrPos);
         }
-        if (!mocapF) {
-            while (KeyBindings.HUD_CUE_LOCK.consumeClick()) {
-                flashTicks = 8;
-                com.yourname.radaraddon.client.hmd.AirborneFcrHud.designate(mc, activeFcrPos);
-            }
-            while (KeyBindings.MOCAP_MARK.consumeClick()) {}
+        while (KeyBindings.HUD_CUE_LOCK.consumeClick()) {
+            flashTicks = 8;
+            com.yourname.radaraddon.client.hmd.AirborneFcrHud.designate(mc, activeFcrPos);
         }
         while (KeyBindings.HUD_RADAR_MODE.consumeClick()) {
             if (com.yourname.radaraddon.client.LaserPointerClient.isLasingHeld()) continue;
@@ -367,16 +362,12 @@ public class HeadTrackRenderer {
     private static boolean lockKeyHeld;
 
     private static void tickRadarKeys(Minecraft mc) {
-        boolean mocapF = CarrierMocapClientKeys.mocapHotkeysArmed();
         // Press edge only: key-repeat while F is held sent lock / unlock of the same ship every 280 ms (user 10-21).
         int presses = 0;
         while (KeyBindings.HEADTRACK_LOCK.consumeClick()) presses++;
         boolean lockDown = KeyBindings.HEADTRACK_LOCK.isDown();
-        if (!mocapF) {
-            while (KeyBindings.HUD_CUE_LOCK.consumeClick()) presses++;
-            lockDown |= KeyBindings.HUD_CUE_LOCK.isDown();
-            while (KeyBindings.MOCAP_MARK.consumeClick()) {}
-        }
+        while (KeyBindings.HUD_CUE_LOCK.consumeClick()) presses++;
+        lockDown |= KeyBindings.HUD_CUE_LOCK.isDown();
         if (presses > 0 && !lockKeyHeld) {
             flashTicks = 8;
             HudRadarScope.cueOrLock(mc, activeRadarPos);

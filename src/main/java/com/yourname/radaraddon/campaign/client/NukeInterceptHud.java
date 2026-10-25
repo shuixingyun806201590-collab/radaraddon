@@ -278,9 +278,10 @@ public final class NukeInterceptHud {
         if (tk > 0) { double rr = R + 6 + 5 * (1 - tk); c.stroke(circle(cx, cy, rr, rr, 48), true, .8, left <= NukeIntercept.HALF_TICK ? HOS : W, (float) (.7 * tk)); }
         c.stroke(circle(cx, cy, R, R, 48), true, .5, W2, .4f);
         if (f > 0) c.stroke(arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * f, 48), false, 2, HOS, 1f);
-        for (int i = 0; i < 22; i++) {
-            double a = -Math.PI / 2 + i / 22.0 * 2 * Math.PI;
-            c.line(cx + Math.cos(a) * (R + 3), cy + Math.sin(a) * (R + 3), cx + Math.cos(a) * (R + 5.5), cy + Math.sin(a) * (R + 5.5), .5, HOS, i / 22.0 < f ? .9f : .25f);
+        int marks = (int) NukeIntercept.TOF; // one mark per second of the fall
+        for (int i = 0; i < marks; i++) {
+            double a = -Math.PI / 2 + i / (double) marks * 2 * Math.PI;
+            c.line(cx + Math.cos(a) * (R + 3), cy + Math.sin(a) * (R + 3), cx + Math.cos(a) * (R + 5.5), cy + Math.sin(a) * (R + 5.5), .5, HOS, i / (double) marks < f ? .9f : .25f);
         }
         trefoil(c, cx, cy - R - 12, 5, HOS, fl, now);
         c.pop();

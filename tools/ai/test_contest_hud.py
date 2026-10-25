@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Stronghold contest HUD (user 10-23: "先做动画就行", then "帅一点" + "压迫感"): static checks for the animation-only client side.
 
-- ContestHud / ContestSlot / ContestIncoming / ContestHudDemo are top-level and hold no inner types (render/tick path);
+- ContestHud / ContestSlot / ContestIncoming / ContestHudTick are top-level and hold no inner types (render/tick path);
 - the overlay is registered between the stronghold panel and the kill notice, and cleared on logout;
 - the stronghold panel steps aside while the contest wave bar (H2) is up;
 - the four elements and their key beats are in the code (banner hold, 3 blinks, +extension, fold timers, edge colours);
-- /contesthud demo exists and drives only the public data calls; the preview page exists.
+- the /contesthud demo is gone (10-25 cleanup); ContestHudTick still ticks ContestHud; the preview page exists.
 """
 import pathlib
 import re
@@ -26,8 +26,8 @@ def src(name):
     return (CLI / name).read_text(encoding="utf-8")
 
 
-hud, demo = src("ContestHud.java"), src("ContestHudDemo.java")
-for name in ["ContestHud.java", "ContestSlot.java", "ContestIncoming.java", "ContestHudDemo.java"]:
+hud, ticker = src("ContestHud.java"), src("ContestHudTick.java")
+for name in ["ContestHud.java", "ContestSlot.java", "ContestIncoming.java", "ContestHudTick.java"]:
     body = src(name)
     tops = re.findall(r"^(?:public |final )*(?:final )?class (\w+)", body, re.M)
     inner = re.findall(r"^\s+(?:public |private |protected |static |final )*(?:class|record|interface|enum) \w+", body, re.M)
@@ -84,18 +84,15 @@ beats = {
 for name, needles in beats.items():
     check(all(n in hud for n in needles), name)
 
-check("ContestHud.warZone()" in demo and "now - zoneAt > ZONE_LEN" in hud and "zoneCut(g, font, now, w, minPx)" in hud, "war-zone cut-in played in the demo and kept alive while shown")
-check("ContestHud.missileShip()" in demo and "now - shipAt > SHIP_LEN" in hud and "shipCut(g, font, now, w, minPx)" in hud, "missile-cruiser cut-in played in the demo and kept alive while shown")
-check("ContestHud.won()" in demo and "now - wonAt > WON_LEN" in hud and "wonCut(g, font, now, w, minPx)" in hud, "contest-won cut-in played in the demo before the close and kept alive while shown")
-check("ContestHud.lost()" in demo and "now - lostAt > LOST_LEN" in hud and "lostCut(g, font, now, w, minPx)" in hud, "contest-lost cut-in played in the demo before the close and kept alive while shown")
-check("ContestHud.setback()" in demo and "now - setbackAt > WIN_LEN" in hud and "setbackCut(g, font, now, w, minPx)" in hud, "side-mission-complete cut-in played in the demo and kept alive while shown")
-check("ContestHud.budget()" in demo and "now - budgetAt > BUDGET_LEN" in hud and "budgetCut(g, font, now, w, minPx)" in hud, "side-mission-failed cut-in played in the demo and kept alive while shown")
-times = [float(x) for x in re.search(r"AT = \{([^}]*)\}", demo).group(1).split(",")]
-check(all(a < b for a, b in zip(times, times[1:])), "demo script times ascend (the demo steps through them in order)")
-check("ContestHud.nuclear()" in demo and "now - nukeAt > NUKE_LEN" in hud and "nukeCut(g, font, now, w, minPx)" in hud, "final-wave cut-in played in the demo after wave 5 and kept alive while shown")
-check("ContestHud.arm()" in demo and "now - armAt > ARM_LEN" in hud and "armCut(g, font, now, w, minPx)" in hud and "raidCut(g, font, now, w, minPx)" in hud, "AGM cut-in played in the demo after wave 3 (raid kept as a spare), both kept alive while shown")
-check('literal("contesthud")' in demo and 'literal("demo")' in demo and 'literal("stop")' in demo, "/contesthud demo | stop")
-check(not re.search(r"ContestHud\.(AIR|BOMB|INCOMING)", demo), "demo drives only the public data calls")
+check("ContestHud.tick();" in ticker and not (CLI / "ContestHudDemo.java").exists(), "ContestHudTick ticks ContestHud; the /contesthud demo is removed")
+check("now - zoneAt > ZONE_LEN" in hud and "zoneCut(g, font, now, w, minPx)" in hud, "war-zone cut-in kept alive while shown")
+check("now - shipAt > SHIP_LEN" in hud and "shipCut(g, font, now, w, minPx)" in hud, "missile-cruiser cut-in kept alive while shown")
+check("now - wonAt > WON_LEN" in hud and "wonCut(g, font, now, w, minPx)" in hud, "contest-won cut-in kept alive while shown")
+check("now - lostAt > LOST_LEN" in hud and "lostCut(g, font, now, w, minPx)" in hud, "contest-lost cut-in kept alive while shown")
+check("now - setbackAt > WIN_LEN" in hud and "setbackCut(g, font, now, w, minPx)" in hud, "side-mission-complete cut-in kept alive while shown")
+check("now - budgetAt > BUDGET_LEN" in hud and "budgetCut(g, font, now, w, minPx)" in hud, "side-mission-failed cut-in kept alive while shown")
+check("now - nukeAt > NUKE_LEN" in hud and "nukeCut(g, font, now, w, minPx)" in hud, "final-wave cut-in kept alive while shown")
+check("now - armAt > ARM_LEN" in hud and "armCut(g, font, now, w, minPx)" in hud and "raidCut(g, font, now, w, minPx)" in hud, "AGM cut-in (after wave 3) (raid kept as a spare), both kept alive while shown")
 check("motion streaks" not in hud, "no streak bars trailing the near helicopter (user: '唐突')")
 check("double whip" not in hud and "rt < 0 || rt > 1.2" not in hud, "no whip-pan / rocket shots: an announcement, not a dogfight (user)")
 check("-31 - fl" in hud and hud.count("c.scale(-1, 1)") == 0, "strike fighters fly the bombers' heading (user: '方向一样')")

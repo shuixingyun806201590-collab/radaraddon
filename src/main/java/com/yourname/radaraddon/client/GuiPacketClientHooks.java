@@ -211,12 +211,11 @@ public final class GuiPacketClientHooks {
                 ? com.yourname.radaraddon.carrier.CarrierMocapStudio.ClipKind.LAND
                 : com.yourname.radaraddon.carrier.CarrierMocapStudio.ClipKind.ATTACK;
         com.yourname.radaraddon.carrier.CarrierMocapStudio.get().open(kind);
-        CarrierMocapClientKeys.setStudioKeysArmed(true);
         Minecraft.getInstance().setScreen(new com.yourname.radaraddon.client.screen.CarrierMocapStudioScreen());
     }
 
+    /** The mocap hot keys went with /carrier rec (10-25 cleanup); the packet stays registered (protocol ids unchanged). */
     public static void mocapHotkeysArm(com.yourname.radaraddon.network.CarrierMocapActionPacket pkt) {
-        CarrierMocapClientKeys.setHotkeysArmed(pkt.action == com.yourname.radaraddon.network.CarrierMocapActionPacket.ARM_KEYS);
     }
 
     public static void aiIslandSnapshot(com.yourname.radaraddon.network.AiIslandSnapshotPacket pkt) {

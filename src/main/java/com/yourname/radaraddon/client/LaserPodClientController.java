@@ -1730,7 +1730,6 @@ public final class LaserPodClientController {
             drain(mc.options.keyCommand);
             for (KeyMapping hot : mc.options.keyHotbarSlots) drain(hot);
             drain(KeyBindings.HUD_CUE_LOCK);
-            drain(KeyBindings.MOCAP_MARK);
             drain(KeyBindings.HUD_EO);
         }
         try {

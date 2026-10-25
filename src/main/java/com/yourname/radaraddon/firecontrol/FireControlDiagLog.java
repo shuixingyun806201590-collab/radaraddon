@@ -16,7 +16,7 @@ import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * 火控诊断日志：{@code logs/radaraddon/firecontrol_*.log}
- * 命令：{@code /fclog on|off|status|flush}
+ * 原 /fclog 命令已在 10-25 清理中移除；默认关闭。
  */
 public final class FireControlDiagLog {
 
@@ -25,7 +25,7 @@ public final class FireControlDiagLog {
     private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS");
     private static final DateTimeFormatter FILE_TS = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss");
 
-    /** 默认关：FLY 每 10 tick 打 latest.log 会在交火时拖死专用服。需要时 {@code /fclog on}。 */
+    /** 默认关：FLY 每 10 tick 打 latest.log 会在交火时拖死专用服。 */
     private static volatile boolean enabled = false;
     private static Path logFile;
     private static BufferedWriter writer;
@@ -55,7 +55,6 @@ public final class FireControlDiagLog {
             writer = Files.newBufferedWriter(logFile, StandardCharsets.UTF_8,
                     StandardOpenOption.CREATE, StandardOpenOption.APPEND);
             writeRaw("# radaraddon firecontrol diag " + LocalDateTime.now());
-            writeRaw("# /fclog on|off|status|flush — shell SPAWN/FLY/IMPACT + PROBE/SOLVE");
             RadarAddonLog.info("Firecontrol diag log → " + logFile.toAbsolutePath());
         } catch (IOException e) {
             RadarAddonLog.error("FireControlDiagLog open failed", e);

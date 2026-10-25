@@ -32,34 +32,10 @@ public class KeyBindings {
             "key.categories.radaraddon"
     );
 
-    /** mocap：循环阶段标签 takeoff→orbit→strike→orbit2→land */
-    public static final KeyMapping MOCAP_TAG = new KeyMapping(
-            "key.radaraddon.mocap_tag",
-            InputConstants.Type.KEYSYM,
-            GLFW.GLFW_KEY_V,
-            "key.categories.radaraddon"
-    );
-
-    /** mocap：标记投弹 release */
-    public static final KeyMapping MOCAP_MARK = new KeyMapping(
-            "key.radaraddon.mocap_mark",
-            InputConstants.Type.KEYSYM,
-            GLFW.GLFW_KEY_F,
-            "key.categories.radaraddon"
-    );
-
     public static final KeyMapping MYSHIP = new KeyMapping(
             "key.radaraddon.myship",
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_C,
-            "key.categories.radaraddon"
-    );
-
-    /** mocap 工作室：默认不绑定，需 /carrier studio 后才启用（可自行改键） */
-    public static final KeyMapping MOCAP_STUDIO = new KeyMapping(
-            "key.radaraddon.mocap_studio",
-            InputConstants.Type.KEYSYM,
-            InputConstants.UNKNOWN.getValue(),
             "key.categories.radaraddon"
     );
 
@@ -202,10 +178,7 @@ public class KeyBindings {
         event.register(HEADTRACK_LOCK);
         event.register(ARENA_HUD);
         event.register(PPI_REPLAY);
-        event.register(MOCAP_TAG);
-        event.register(MOCAP_MARK);
         event.register(MYSHIP);
-        event.register(MOCAP_STUDIO);
         event.register(HUD_RADAR_MODE);
         event.register(HUD_RADAR_RANGE);
         event.register(HUD_SCAN_LEFT);

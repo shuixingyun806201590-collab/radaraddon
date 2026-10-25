@@ -76,7 +76,7 @@ public class NukeProbe { static int n; static void ok(boolean b,String s){n++;if
   ok(step(A,false,false,false,false,false,0,imp-1,0,imp,true,false)==A&&step(A,false,false,false,false,false,0,imp,0,imp,true,false)==F,"a virtual bomb goes off at its impact time");
   ok(step(D,false,false,true,true,true,0,99999,0,0,false,false)==D&&step(F,false,false,true,false,false,0,99999,0,0,false,false)==F&&step(NukeMission.NONE,true,true,true,true,true,0,1,0,0,false,false)==NukeMission.NONE,"terminal states stay");
   ok(NukeMission.repair(false)==15*60*20&&NukeMission.repair(true)==90*20&&NukeMission.repair(false)>CampaignSiege.repairTicks(new CampaignSite()),"the node rebuilds later after a nuke (15 min, fast 90 s) than after a normal loss");
-  ok(NukeMission.AT_WAVE==4&&NukeMission.ENTRY_R>=6000&&NukeMission.TOF==22*20&&NukeMission.BLUEPRINT.equals("default:jh17-nuke"),"after wave 4, 6 km out, 22 s fall, jh17-nuke");
+  ok(NukeMission.AT_WAVE==4&&NukeMission.ENTRY_R>=6000&&NukeMission.TOF==15*20&&NukeMission.BLUEPRINT.equals("default:jh17-nuke"),"after wave 4, 6 km out, 15 s fall (10-25 log: about 295 ticks), jh17-nuke");
   // save / load
   CampaignSite s=new CampaignSite();s.id=4;s.zone=1;s.state=CampaignSite.CONTESTED;s.nodeType="PAC";s.wave=4;s.phase=CampaignSite.SIDE;
   s.nukeState=A;s.nukeUnit=java.util.UUID.randomUUID();s.nukeStart=500;s.nukeImpact=940;s.nukeVirtual=true;s.nukeWon=false;
@@ -145,6 +145,8 @@ helisense = rd(TAC / "HeliSense.java")
 tacd = rd(TAC / "TacDriver.java")
 check("public static String adopt(ServerLevel l, long sid, int loadout)" in ga and "public static String adopt(ServerLevel l, long sid, int kind)" in heli, "both drivers adopt a campaign hull")
 check("ADOPTED.contains(sid)) continue;" in ga and "ADOPTED.contains(sid)) continue;" in heli, "the scan never drops (or takes) an adopted hull")
+check("return p == null || !p.nuke ? -1 : p.nukeAt;" in ga and "GaDriver.nukeReleasedAt(u.shipId)" in front
+      and "s.nukeImpact=d.clock+NukeMission.TOF-late;" in front, "the fall clock runs from the real release tick, not the once-a-second check")
 check("TacDriver.eligible" not in ga.split("public static String adopt")[1].split("public static void disown")[0], "adopt skips the campaign refusal (TacDriver.eligible) on purpose")
 check("CampaignBodies.member(l, sid)" in tacd, "the roster scan still refuses campaign units")
 check("if (ADOPTED.remove(sid)) drop(l, sid, ship, why);" in ga and "if (ADOPTED.remove(sid)) drop(l, sid, ship, why);" in heli, "disown hands only adopted hulls back")

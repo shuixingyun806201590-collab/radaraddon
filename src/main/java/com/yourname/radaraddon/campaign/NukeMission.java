@@ -26,8 +26,11 @@ public final class NukeMission {
     public static final double RUNIN_R=2500,VIRTUAL_DROP_R=1500;
     /** The bomber's hit points against a normal fighter's. */
     public static final double HP_SCALE=1.5;
-    /** Bomb flight time (GaPlanner.NUKE_TOF 22 s) and the wait after it before the bomb counts as stopped (ticks). */
-    public static final long TOF=22*20,DUD=60*20;
+    /**
+     * Bomb flight time from release to burst and the wait after it before the bomb counts as stopped (ticks). 10-25 log: released
+     * 20:47:30.4, burst 20:47:48.9 at about 16 TPS = about 295 ticks; the 22 s first guess (GaPlanner.NUKE_TOF) left 7 s on the clock.
+     */
+    public static final long TOF=15*20,DUD=60*20;
     /** Reward pool (cheques, split by presence) and the killer's bounty multiplier. */
     public static final int POOL=8000,KILL_MULT=3;
 
