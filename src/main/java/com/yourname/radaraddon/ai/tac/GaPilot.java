@@ -4,8 +4,6 @@ import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.ai.AiFarKeep;
 import com.yourname.radaraddon.ai.AiNoseGun;
 import com.yourname.radaraddon.compat.taov.TaovAirFlightBridge;
-import com.yourname.radaraddon.compat.taov.TaovPilotAuthority;
-import com.yourname.radaraddon.compat.taov.TaovPilotLease;
 import com.yourname.radaraddon.compat.taov.TaovPilotOwner;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
@@ -20,11 +18,12 @@ import java.util.List;
  * The pass target is held through a dive and its egress, else the nearest. AGM salvo (user 10-25): two rounds SALVO_GAP ticks apart,
  * the first at the nearest VS hull in range, the second at the next one in range ahead of us, or the same hull when there is only one;
  * AGM_ROUNDS virtual rounds refilled after REFILL_IDLE s without a target. Rockets every ROCKET_EVERY ticks while the planner says so,
- * unlimited; gun unlimited; flares. Cruise = the hull's own idealSpeed before the first takeover. Top-level class.
+ * unlimited; gun unlimited; flares. Cruise is fixed at CRUISE m/s (user 10-25 "强行给他数值为55m/s"), not the hull's own idealSpeed.
+ * Top-level class.
  */
 public final class GaPilot {
 	static final int AGM_ROUNDS = 8, SALVO_GAP = 20, ROCKET_EVERY = 3, SCAN_EVERY = 10, LOG_KEEP = 24;
-	static final double REFILL_IDLE = 30, SECOND_CONE = Math.toRadians(60);
+	static final double REFILL_IDLE = 30, SECOND_CONE = Math.toRadians(60), CRUISE = 55;
 
 	final long shipId;
 	final GaMemory memory = new GaMemory();
@@ -36,7 +35,7 @@ public final class GaPilot {
 	long salvoAt = -1, lastRocket = Long.MIN_VALUE / 4;
 	GaTarget salvoSecond;
 	int side = 1;
-	double cruise = Double.NaN;
+	final double cruise = CRUISE;
 	long ticks;
 	GaCommand lastCmd;
 	TacPicture last;
@@ -54,7 +53,6 @@ public final class GaPilot {
 		tp.t = now / 20.0;
 		if (!TacSense.own(l, ship, tp)) return;
 		if (ticks % 20 == 1) AiFarKeep.touch(l, ship, shipId, TacSense.brainPos(ship));
-		if (!Double.isFinite(cruise)) cruise = nativeCruise(l, ship);
 		Vec3 own = new Vec3(tp.pos.x, tp.pos.y, tp.pos.z), nose = new Vec3(tp.nose.x, tp.nose.y, tp.nose.z);
 		if (ticks % SCAN_EVERY == 1) seen = GaSense.scan(l, ship, shipId, own);
 		pick(l, own);
@@ -175,14 +173,6 @@ public final class GaPilot {
 		shotsAgm++;
 		note(l, "发射 AGM → " + t.label() + "，" + Math.round(t.dist) + " m，剩 " + agm);
 		return true;
-	}
-
-	/** The hull's own cruise: idealSpeed in the lease snapshot (TAOV's value before anyone took it), else ai_flight now, else 48. */
-	private double nativeCruise(ServerLevel l, Object ship) {
-		TaovPilotLease lease = TaovPilotAuthority.holder(TaovAirFlightBridge.worldKey(l), shipId);
-		if (lease != null && lease.snapshot != null && lease.snapshot.idealSpeed > 1) return lease.snapshot.idealSpeed;
-		double[] fp = TaovAirFlightBridge.flightParams(l, ship);
-		return fp != null && fp[3] > 1 ? fp[3] : 48;
 	}
 
 	void release(ServerLevel l, Object ship, String why) {

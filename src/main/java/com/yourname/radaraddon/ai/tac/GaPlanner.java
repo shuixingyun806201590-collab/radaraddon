@@ -12,7 +12,7 @@ import com.yourname.radaraddon.compat.taov.TaovFlightEnvelope;
  * <li>APPROACH from afar at APPROACH_AGL straight at the target; DIVE when DIVE_START m out with the target ahead (else ORBIT to set up).</li>
  * <li>DIVE at the rocket lead point (no steeper than DIVE_MAX): rockets ROCKET_MIN..ROCKET_MAX m out with the lead inside ROCKET_CONE,
  * gun GUN_MIN..GUN_MAX m with its lead inside GUN_CONE. Pull out inside PULL_RANGE m or when the descent would reach PULL_FLOOR m above
- * the ground within FLOOR_LOOK s (or the target fell behind): the pass ends.</li>
+ * the ground within FLOOR_LOOK s (or the target fell behind us inside MISS_RANGE m): the pass ends.</li>
  * <li>EGRESS: fly on over the target on the pass heading, climbing, at full speed, flares every EGRESS_FLARE_GAP s for EGRESS_FLARE_TIME
  * s, until EGRESS_RANGE (800) m beyond it.</li>
  * <li>ORBIT at ORBIT_RADIUS m and ORBIT_AGL, alternately one way and the other, until the bearing from the target is REATTACK_TURN off
@@ -32,7 +32,7 @@ public final class GaPlanner {
 	static final double DEFEND_TTI = 6, FLARE_TTI = 4, FLARE_GAP = 1.0;
 	static final double APPROACH_AGL = 500, HOLD_BAND = 60, APPROACH_ADD = 10;
 	static final double AGM_MIN = 1500, AGM_MAX = 4000, AGM_CONE = 35 * DEG, AGM_GAP = 12;
-	static final double DIVE_START = 1500, DIVE_MAX = 35 * DEG, BAD_ANGLE = 60 * DEG, MISSED = 100 * DEG;
+	static final double DIVE_START = 1500, DIVE_MAX = 35 * DEG, BAD_ANGLE = 60 * DEG, MISSED = 100 * DEG, MISS_RANGE = 500;
 	static final double ROCKET_MIN = 300, ROCKET_MAX = 1200, ROCKET_CONE = 4 * DEG, ROCKET_SPEED = 80;
 	static final double GUN_MIN = 120, GUN_MAX = 900, GUN_CONE = 4 * DEG, ROCKET_STEER = 540;
 	static final double PULL_RANGE = 300, PULL_FLOOR = 80;
@@ -151,7 +151,8 @@ public final class GaPlanner {
 		if (m.phase == GaMode.DIVE) {
 			TacV rAim = rocketLead(p.pos, p.vel, p.tpos, p.tvel), gAim = TacPlanner.gunLead(p.pos, p.tpos, p.tvel);
 			boolean pull = r < PULL_RANGE || p.agl + Math.min(0, p.vel.y) * FLOOR_LOOK < PULL_FLOOR;
-			boolean missed = rh > 1 && offNose > MISSED;
+			// overflown: the target is behind us and close (not the turn-in from the orbit, where the nose is still coming round)
+			boolean missed = rh > 1 && rh < MISS_RANGE && offNose > MISSED;
 			if (pull || missed) endPass(p, m, nose);
 			else {
 				TacV d = (r > ROCKET_STEER ? rAim : gAim).sub(p.pos).unit();

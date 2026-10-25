@@ -146,6 +146,8 @@ TARGETED = [
     ("pull out when the descent would reach 80 m", dict(DIVE, agl=150, aglAhead=150, vy=-30), dict(phase=P("DIVE")),
      lambda c: c["mode"] == "EGRESS" and c["mem"]["passes"] == 1),
     ("target fell behind in the dive: egress", dict(tz=-400, hasAgm=0), dict(phase=P("DIVE")), lambda c: c["mode"] == "EGRESS"),
+    ("turn-in from the orbit: the dive holds while the nose comes round", dict(px=800, pz=0, tx=0, tz=0, py=450, agl=450, aglAhead=450, vx=15, vz=-45,
+     nx=0.3, ny=0, nz=-0.954, hasAgm=0), dict(phase=P("DIVE"), phaseSince=99), lambda c: c["mode"] == "DIVE" and c["mem"]["passes"] == 0),
     ("egress flies on over the target, climbing", dict(tz=-300, hasAgm=0), dict(phase=P("EGRESS"), phaseSince=99, passHeading=0),
      lambda c: c["mode"] == "EGRESS" and c["dir"][2] > 0.9 and c["dir"][1] > 0.1),
     ("egress flares every 0.7 s for 3 s", dict(tz=-300, hasAgm=0), dict(phase=P("EGRESS"), phaseSince=99, lastFlare=99.2), lambda c: c["flare"]),
@@ -364,14 +366,17 @@ def run():
         # the viewer glue matches GaPilot's
         gp = (SRC / "ai/tac/GaPilot.java").read_text(encoding="utf-8")
         m = re.search(r"AGM_ROUNDS = (\d+), SALVO_GAP = (\d+), ROCKET_EVERY = (\d+)", gp)
-        check(m and f"AGM_ROUNDS = {m.group(1)}, SALVO_GAP = {m.group(2)}, ROCKET_EVERY = {m.group(3)};" in sim and m.group(2) == "20",
-              "viewer glue: same magazine, 20-tick (1 s) salvo spacing and rocket cadence as GaPilot")
+        c = re.search(r"CRUISE = (\d+);", gp)
+        check(m and c and f"AGM_ROUNDS = {m.group(1)}, SALVO_GAP = {m.group(2)}, ROCKET_EVERY = {m.group(3)}, CRUISE = {c.group(1)};" in sim and m.group(2) == "20",
+              "viewer glue: same magazine, 20-tick (1 s) salvo spacing, rocket cadence and cruise as GaPilot")
 
 
 run()
 
 # --- wiring (static)
 gp = (SRC / "ai/tac/GaPilot.java").read_text(encoding="utf-8")
+check("CRUISE = 55;" in gp and "final double cruise = CRUISE;" in gp and "p.cruise = cruise;" in gp and "nativeCruise" not in gp,
+      "cruise forced to 55 m/s (user 10-25 \"强行给他数值为55m/s\"), not the hull's own idealSpeed")
 check("TaovAirFlightBridge.tickTakeover(l, ship, TaovPilotOwner.PROGRAM," in gp and "TaovAirFlightBridge.release(l, ship, TaovPilotOwner.PROGRAM)" in gp
       and "AiFarKeep.touch(l, ship, shipId, TacSense.brainPos(ship))" in gp, "steers and releases as PROGRAM (S0) and keeps the flight ticket")
 check("salvoAt = now + SALVO_GAP;" in gp and "fireAgm(l, ship, GaSense.now(l, salvoSecond, own))" in gp and "!g.same(agmT)" in gp

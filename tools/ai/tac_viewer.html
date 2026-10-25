@@ -653,7 +653,7 @@ const GA = (() => {
   const DEG = Math.PI / 180;
   const C = { FLOOR_AGL: 50, FLOOR_LOOK: 4, FLOOR_CLIMB: 0.4, HARD_FLOOR: 25, PATROL_AGL_LO: 250, PATROL_AGL_HI: 500, PATROL_RADIUS: 700,
     DEFEND_TTI: 6, FLARE_TTI: 4, FLARE_GAP: 1.0, APPROACH_AGL: 500, HOLD_BAND: 60, APPROACH_ADD: 10,
-    AGM_MIN: 1500, AGM_MAX: 4000, AGM_CONE: 35 * DEG, AGM_GAP: 12, DIVE_START: 1500, DIVE_MAX: 35 * DEG, BAD_ANGLE: 60 * DEG, MISSED: 100 * DEG,
+    AGM_MIN: 1500, AGM_MAX: 4000, AGM_CONE: 35 * DEG, AGM_GAP: 12, DIVE_START: 1500, DIVE_MAX: 35 * DEG, BAD_ANGLE: 60 * DEG, MISSED: 100 * DEG, MISS_RANGE: 500,
     ROCKET_MIN: 300, ROCKET_MAX: 1200, ROCKET_CONE: 4 * DEG, ROCKET_SPEED: 80, GUN_MIN: 120, GUN_MAX: 900, GUN_CONE: 4 * DEG, ROCKET_STEER: 540,
     PULL_RANGE: 300, PULL_FLOOR: 80, EGRESS_RANGE: 800, EGRESS_CLIMB: 0.2, EGRESS_FLARE_TIME: 3, EGRESS_FLARE_GAP: 0.7, EGRESS_MAX: 25,
     ORBIT_RADIUS: 800, ORBIT_AGL: 450, ORBIT_MIN: 4, ORBIT_MAX: 40, REATTACK_TURN: 90 * DEG, TURN_IN_TOL: 20 * DEG,
@@ -762,7 +762,7 @@ const GA = (() => {
     if (m.phase === "DIVE") {
       const rAim = rocketLead(p.pos, p.vel, p.tpos, p.tvel), gAim = TAC.gunLead(p.pos, p.tpos, p.tvel);
       const pull = r < C.PULL_RANGE || p.agl + Math.min(0, p.vel[1]) * C.FLOOR_LOOK < C.PULL_FLOOR;
-      const missed = rh > 1 && offNose > C.MISSED;
+      const missed = rh > 1 && rh < C.MISS_RANGE && offNose > C.MISSED;
       if (pull || missed) endPass(p, m, nose);
       else {
         let d = unit(sub(r > C.ROCKET_STEER ? rAim : gAim, p.pos));
@@ -860,7 +860,7 @@ const GA = (() => {
 // Ground-attack closed loop (GA-1): blue flown by TAOV's law (3 physics steps per tick) and steered by GA.plan every tick, written the way
 // TaovAirFlightBridge writes it. Targets sit on flat ground / sea at y = 0. The glue is GaPilot's: the pass target is the nearest target,
 // held through a dive and its egress; the AGM salvo is two rounds 20 ticks apart, the second at the second-nearest VS hull in range (or the
-// same one); rockets every ROCKET_EVERY ticks at the rocket lead point, unlimited. AGMs, rockets and the incoming missile are illustrative.
+// same one); rockets every ROCKET_EVERY ticks at the rocket lead point, unlimited; cruise fixed at CRUISE m/s. AGMs, rockets and the incoming missile are illustrative.
 const GASIM = (() => {
   const TICK = TAOV.TICK, STEPS = Math.round(TAOV.TICK / TAOV.PHYS);
   const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -869,7 +869,7 @@ const GASIM = (() => {
   const hlen = a => Math.hypot(a[0], a[2]);
   const angle = (a, b) => { const la = len(a), lb = len(b); return la < 1e-9 || lb < 1e-9 ? 0 : Math.acos(Math.max(-1, Math.min(1, dot(a, b) / (la * lb)))); };
   // GaPilot: AGM_ROUNDS virtual AGMs, second round SALVO_GAP ticks after the first; rockets every ROCKET_EVERY ticks
-  const AGM_ROUNDS = 8, SALVO_GAP = 20, ROCKET_EVERY = 3;
+  const AGM_ROUNDS = 8, SALVO_GAP = 20, ROCKET_EVERY = 3, CRUISE = 55;
   const AGM = { speed: 250, life: 25, accel: 120 }, RED = { speed: 300, life: 12, accel: 300 };
   const HIT = 8, DECOY_MIN = 60 * Math.PI / 180, DECOY_MAX = 120 * Math.PI / 180;
   const ship = (x, z, vx, vz) => ({ kind: "ship", p: [x, 3, z], v: [vx || 0, 0, vz || 0], hits: 0 });
@@ -885,7 +885,7 @@ const GASIM = (() => {
   function picture(t, s, tgt, agmT, threat, agmLeft) {
     let ahead = s.p[1];
     for (let k = 1; k <= GA.C.FLOOR_LOOK; k++) ahead = Math.min(ahead, s.p[1] + s.v[1] * k);
-    return { t, pos: s.p.slice(), vel: s.v.slice(), nose: TAOV.noseOf(s), agl: s.p[1], aglAhead: ahead, cruise: 48,
+    return { t, pos: s.p.slice(), vel: s.v.slice(), nose: TAOV.noseOf(s), agl: s.p[1], aglAhead: ahead, cruise: CRUISE,
       hasTarget: !!tgt, tpos: tgt ? tgt.p.slice() : [0, 0, 0], tvel: tgt ? tgt.v.slice() : [0, 0, 0],
       hasAgm: !!agmT, apos: agmT ? agmT.p.slice() : [0, 0, 0], agm: agmLeft, gun: true,
       hasThreat: !!threat, mpos: threat ? threat.p.slice() : [0, 0, 0], mvel: threat ? threat.v.slice() : [0, 0, 0],
@@ -905,7 +905,7 @@ const GASIM = (() => {
   }
 
   function run(o) {
-    o = Object.assign({ scene: "ga_two", incoming: false, seconds: 120, alt: 500, speed: 48 }, o || {});
+    o = Object.assign({ scene: "ga_two", incoming: false, seconds: 120, alt: 500, speed: CRUISE }, o || {});
     const sc = SCENES[o.scene] || SCENES.ga_two, targets = sc.targets();
     const s = TAOV.newState({ pos: [0, o.alt, 0], vel: [0, 0, o.speed], nose: [0, 0, 1] }), kn = TAOV.params(TAOV.TUNES.blueprint);
     const mem = GA.newMemory();
@@ -991,7 +991,7 @@ const GASIM = (() => {
     return { frames, events, modes, stats, opts: o, targets };
   }
 
-  return { run, SCENES, AGM_ROUNDS, SALVO_GAP, ROCKET_EVERY };
+  return { run, SCENES, AGM_ROUNDS, SALVO_GAP, ROCKET_EVERY, CRUISE };
 })();
 // END ga_sim
 // ---- page
