@@ -127,6 +127,13 @@ check("stationless = com.yourname.radaraddon.deadlystrike.DsMountedGuns.guns(lev
       and "if (!everArmed) {\n            roundsLeft = BvrRadarGate.ROUNDS;\n            return;" in pilot
       and "if (far + close + agm + pgm + arm + torpedo + mine > 0) everArmed = true;" in pilot,
       "user 10-25: noxes (CBC cannon, racks the scan never sees loaded) fire the projectile nose gun and keep full rounds instead of RTB-deleted")
+vaam = (ROOT / "src/main/java/com/yourname/radaraddon/ai/AiVirtualAam.java").read_text(encoding="utf-8")
+check("virtualMag = AiVirtualAam.flies(sl, VS2ReflectionHelper.getShipManagingPos(sl, worldPosition));" in pilot
+      and "if (virtualMag) return; // the AI's own magazine" in pilot and "spendRound(close);" in pilot
+      and pilot.index("if (virtualMag) {\n            if (!AiVirtualAam.launch(") < pilot.index("if (!DsFireGate.tryAirRackExact(sl, worldPosition, targetShipId, close || fox2)) return false;")
+      and 'name.toLowerCase(java.util.Locale.ROOT).contains("noxes")' in vaam and "CampaignBodies.member(sl" in vaam
+      and '"\\u9501\\u5B9A\\u6A21\\u5F0D"' in vaam and "MissileGuidanceSystem.register(missile, targetShipId);" in vaam,
+      "user 10-25 '虚空挂架': noxes fire from the AI's own magazine (pre-8eb16ce7 launch), decorative racks ignored; campaign keeps physical racks")
 gunwhy = (ROOT / "src/main/java/com/yourname/radaraddon/ai/AiGunWhy.java").read_text(encoding="utf-8")
 check('AiGunWhy.note(sl, myId, ship, blueprint, run ? "the fighter AI (ai_air hook)" : "TAOV or its own brain block");' in ghost and "int rounds = AiGunStock.rounds(level, ship);" in gunwhy
       and "if (onBoard != null && onBoard.contains(p.position())) continue;" in ace

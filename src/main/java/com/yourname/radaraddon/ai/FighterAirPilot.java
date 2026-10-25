@@ -165,6 +165,8 @@ public final class FighterAirPilot {
 	private int roundsLeft = BvrRadarGate.ROUNDS;
 	/** The loadout scan has seen at least one loaded rack on this hull (refreshPhysicalStock). */
 	private boolean everArmed;
+	/** A noxes hull flying the AI's own magazine (AiVirtualAam.flies): counts here, missiles spawned, racks ignored. */
+	private boolean virtualMag, virtualChecked, virtualOn;
 	private int sign = 1;
 	private int move = FighterManeuver.LEAD;
 	private boolean overshoot;
@@ -1027,7 +1029,28 @@ public final class FighterAirPilot {
 				heliAgm.reset();
 			}
 		}
-        bvrAmmoOn = graphBvr; // Inventory comes from the real mounts, never from a graph preset.
+        if ((tickCounter & 31) == 0 || !virtualChecked) {
+            virtualChecked = true;
+            virtualMag = AiVirtualAam.flies(sl, VS2ReflectionHelper.getShipManagingPos(sl, worldPosition));
+        }
+        if (virtualMag) {
+            // noxes: the AI's own magazine (user 10-25 "虚空挂架"), the pre-8eb16ce7 preset; their racks are decoration.
+            if (graphBvr) {
+                if (!virtualOn) {
+                    virtualOn = true;
+                    if (!bvrAmmoLoaded) {
+                        farLeft = BVR_FAR_ROUNDS;
+                        foxLeft = BVR_FOX_ROUNDS;
+                    }
+                }
+                if (farLeft > BVR_FAR_ROUNDS) farLeft = BVR_FAR_ROUNDS;
+                if (foxLeft > BVR_FOX_ROUNDS) foxLeft = BVR_FOX_ROUNDS;
+                roundsLeft = farLeft + foxLeft;
+            } else if (graphFox2 && roundsLeft > FOX2_ROUNDS) {
+                roundsLeft = FOX2_ROUNDS;
+            }
+        }
+        bvrAmmoOn = graphBvr; // Physical hulls: inventory comes from the real mounts, never from a graph preset.
 
 		DsGraphNode gun = DsGraphProgram.tailGunNode((DsGraphProgram) prog);
 		graphTailGun = gun != null;
@@ -1463,13 +1486,35 @@ public final class FighterAirPilot {
         if (!AiMissilePath.clear(sl, radarPos, targetPos)) {
             farArm = 0; lockTicks = 0; move = FighterManeuver.CLIMB; return false;
         }
+        if (virtualMag) {
+            if (!AiVirtualAam.launch(sl, worldPosition, ship, radarPos, targetPos, nose, targetShipId, close, fox2, graphBvr,
+                    learnLease(sl, shipIdOf(sl, worldPosition)))) return false;
+            spendRound(close);
+            dryTicks = 0; noseDownTicks = 0;
+            return true;
+        }
         if (!DsFireGate.tryAirRackExact(sl, worldPosition, targetShipId, close || fox2)) return false;
         refreshPhysicalStock(sl, shipIdOf(sl, worldPosition));
         dryTicks = 0; noseDownTicks = 0;
         return true;
     }
 
+	/** Virtual magazine (noxes): one round off the pilot's own count (the pre-8eb16ce7 rule). */
+	private void spendRound(boolean close) {
+		if (graphBvr) {
+			if (close) {
+				foxLeft = Math.max(0, foxLeft - 1);
+			} else {
+				farLeft = Math.max(0, farLeft - 1);
+			}
+			roundsLeft = farLeft + foxLeft;
+			return;
+		}
+		roundsLeft--;
+	}
+
 	private void refreshPhysicalStock(ServerLevel level, long host) {
+        if (virtualMag) return; // the AI's own magazine: the racks on a noxes are decoration
         int far = 0, close = 0, agm = 0, pgm = 0, arm = 0, torpedo = 0, mine = 0;
         for (var slot : com.yourname.radaraddon.deadlystrike.DsLoadoutScan.of(level, host).slots) {
             if (!slot.loaded || slot.ammunition <= 0) continue;
