@@ -209,6 +209,12 @@ for n, stream in (("nuke_siren_start", True), ("nuke_siren_loop", True), ("nuke_
     check(e is not None and e["sounds"][0]["stream"] == stream and (RES / "sounds" / (n + ".ogg")).exists(), n + ": sounds.json + ogg")
     check('"' + n + '"' in ms, n + " registered")
 check('registerFixed("nuke_siren_loop", 1500f)' in ms, "siren events have a fixed 1500-block range")
+# the client hears a positional sound only out to sounds.json's attenuation_distance (default 16): the towers stand 270-335 m out
+far = max(int(m) for m in re.findall(r"\{\d+, (\d+), [.\d]+, [.\d]+\}", rd(CL / "NukeSirenSound.java")))
+for n in ("nuke_siren_start", "nuke_siren_loop", "nuke_siren_end"):
+    e = sounds.get(n, {"sounds": [{}]})["sounds"][0]
+    check(e.get("attenuation_distance", 16) >= 2 * far, f"{n}: audible out to at least twice the farthest tower ({far} m) (user 10-25: no siren heard)")
+check("SoundSource.AMBIENT" in rd(CL / "NukeSirenSound.java"), "siren on the ambient volume, not weather")
 ffprobe = shutil.which("ffprobe")
 if ffprobe:
     def dur(n):

@@ -11,7 +11,9 @@ import net.minecraftforge.api.distmarker.OnlyIn;
 
 /**
  * The nuke-intercept siren (CZ-1, user 10-25 "在据点300m附近有好几个音源的那种3D音效效果"): five towers round the stronghold, each a
- * positional sound (linear fall-off over the events' fixed 1500-block range), at TOWERS' bearing (turned by the site id, so each
+ * positional sound (linear fall-off over sounds.json's attenuation_distance 1200; the client hears a sound only that far, the event's
+ * fixed range is the server's broadcast range: without it the default 16 blocks left the 270-335 m towers silent, user 10-25),
+ * at TOWERS' bearing (turned by the site id, so each
  * stronghold has its own layout) and distance, 12 m over the node. Each tower winds up (nuke_siren_start), then loops
  * (nuke_siren_loop); on a win it winds down (nuke_siren_end), on a detonation it is cut off (the blast takes over). The towers start a
  * little apart (start lag) and late by the sound's travel time to the player, at slightly different pitches, so they beat against each
@@ -34,7 +36,7 @@ public final class NukeSirenSound extends AbstractTickableSoundInstance {
     private double fadeFrom;
 
     private NukeSirenSound(SoundEvent ev, NukeSirenTower t, boolean loop, boolean fadeIn) {
-        super(ev, SoundSource.WEATHER, SoundInstance.createUnseededRandom());
+        super(ev, SoundSource.AMBIENT, SoundInstance.createUnseededRandom());   // a warning, not weather: players who mute rain still hear it
         this.x = t.x; this.y = t.y; this.z = t.z;
         this.looping = loop;
         this.delay = 0;
