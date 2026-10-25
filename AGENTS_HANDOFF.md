@@ -36,7 +36,7 @@
 
 ## 最近结果（最多 3 条）
 - 10-25：[WR-1](docs/ai/tasks/2026-10-25-wrench-fleet-launchers.md)扳手调Fleet小发射架，待部署
-- 10-25 Opus：TAC-1/GA-1/HA-1(tasks/2026-10-25-*)、[CZ-1](docs/ai/tasks/2026-10-25-cz1-campaign-new-aircraft-nuke-intercept.md)核弹拦截(战役通道10)待测
+- 10-25 Opus：TAC/GA/HA-1、[CZ-1](docs/ai/tasks/2026-10-25-cz1-campaign-new-aircraft-nuke-intercept.md)通道10待测
 
 ## 去哪里查
 - 经验：[索引](工作经验/INDEX.md)。旧交接：[归档说明](docs/ai/ARCHIVE.md)。
