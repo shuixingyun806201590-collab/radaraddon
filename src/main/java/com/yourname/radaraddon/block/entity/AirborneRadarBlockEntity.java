@@ -1036,7 +1036,7 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
     private boolean inLockRange(ServerLevel level, long shipId) {
         var ship = VsShipCache.get(level, shipId);
         if (ship.isEmpty()) return true;
-        double reach = Math.max(LOCK_RANGE, Math.max(EXTENDED_LOCK_RANGE, SCR_LOCK_RANGE));
+        double reach = lockRange();
         return ship.get().predictedPos(level.getGameTime()).distanceToSqr(airborneOrigin(level)) <= reach * reach;
     }
 
