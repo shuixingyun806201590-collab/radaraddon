@@ -100,6 +100,10 @@ def main():
         src = tmp / 'src/com/yourname/radaraddon'
         (src / 'sensor').mkdir(parents=True)
         shutil.copytree(SRC / 'seal', src / 'seal')
+        # SensorCore reports tick occupancy (release line); the probe is plain JDK code.
+        (src / 'debug').mkdir(parents=True)
+        for name in ('TickOccupancyProbe', 'DebugProbe'):
+            shutil.copy(SRC / 'debug' / (name + '.java'), src / 'debug' / (name + '.java'))
         for f in (SRC / 'sensor').glob('*.java'):
             shutil.copy(f, src / 'sensor' / f.name)
         (src / 'sensor/SelfExclusionTest.java').write_text(HARNESS, encoding='utf-8')
