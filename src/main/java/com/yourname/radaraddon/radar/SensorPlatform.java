@@ -29,6 +29,11 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class SensorPlatform {
     private static final ConcurrentHashMap<Long, Long> TERRAIN_TICK = new ConcurrentHashMap<>();
     private static final ConcurrentHashMap<Long, Long> INGEST_TICK = new ConcurrentHashMap<>();
+    /** 本 tick 快照覆盖的原点 x,y,z 与半径；同 tick 别处的雷达不能复用它（船体/地形只取了那附近）。 */
+    private static final ConcurrentHashMap<Long, double[]> INGEST_COVER = new ConcurrentHashMap<>();
+    /** 地形网格按 32 格原点桶缓存；以前命中时返回“当前快照的地形”，可能是别处雷达的网格。 */
+    private static final ConcurrentHashMap<Long, SensorHeightGrid> TERRAIN_GRID = new ConcurrentHashMap<>();
+    private static final double COVER_SLACK = 64.0;
 
     private SensorPlatform() {}
 
@@ -44,11 +49,13 @@ public final class SensorPlatform {
         long dim = dimKey(sl);
         long gt = sl.getGameTime();
         Long lastIngest = INGEST_TICK.get(dim);
-        if (lastIngest != null && lastIngest == gt) {
+        double[] cover = INGEST_COVER.get(dim);
+        if (lastIngest != null && lastIngest == gt && covers(cover, origin, range)) {
             SeenTerrainAtlas.stampAround(sl, origin.x, origin.z, RadarSeaMask.seaLevel(sl, origin), gt);
             return;
         }
         INGEST_TICK.put(dim, gt);
+        INGEST_COVER.put(dim, new double[]{origin.x, origin.y, origin.z, range});
         int sea = RadarSeaMask.seaLevel(sl, origin);
         List<SensorBody> bodies = new ArrayList<>();
         for (VsShipCache.CachedShip ship : VsShipCache.queryAround(sl, origin, range, Double.NEGATIVE_INFINITY)) {
@@ -68,6 +75,14 @@ public final class SensorPlatform {
                 SeenTerrainAtlas.freeze(dim),
                 EmClimateAtlas.freeze(dim));
         SensorCore.publish(snap);
+    }
+
+    /** 同 tick 已有快照的船体半径与地形原点是否也覆盖这次查询。 */
+    static boolean covers(double[] cover, Vec3 origin, double range) {
+        if (cover == null || origin == null) return false;
+        double dx = origin.x - cover[0], dy = origin.y - cover[1], dz = origin.z - cover[2];
+        double d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        return d <= COVER_SLACK && range + d <= cover[3] + 1e-6;
     }
 
     public static void ingestShips(ServerLevel sl) {
@@ -182,10 +197,15 @@ public final class SensorPlatform {
         int half = Math.min(80, Math.max(8, (int) (Math.min(range, 1280) / cell)));
         int originCx = Math.floorDiv(qox, cell);
         int originCz = Math.floorDiv(qoz, cell);
-        if (last != null && gt - last < 20) {
-            return SensorCore.snapshot(dim).terrain;
+        SensorHeightGrid cached = TERRAIN_GRID.get(tKey);
+        if (last != null && gt >= last && gt - last < 20 && cached != null && cached.half >= half) {
+            return cached;
         }
         TERRAIN_TICK.put(tKey, gt);
+        if (TERRAIN_GRID.size() > 256) {
+            TERRAIN_TICK.entrySet().removeIf(en -> gt - en.getValue() >= 20);
+            TERRAIN_GRID.keySet().removeIf(k -> !TERRAIN_TICK.containsKey(k));
+        }
         int side = half * 2 + 1;
         short[] h = new short[side * side];
         for (int iz = -half; iz <= half; iz++) {
@@ -198,6 +218,8 @@ public final class SensorPlatform {
                 h[(iz + half) * side + (ix + half)] = (short) v;
             }
         }
-        return new SensorHeightGrid(originCx, originCz, half, sea, h);
+        SensorHeightGrid grid = new SensorHeightGrid(originCx, originCz, half, sea, h);
+        TERRAIN_GRID.put(tKey, grid);
+        return grid;
     }
 }

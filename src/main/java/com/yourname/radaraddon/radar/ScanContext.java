@@ -56,6 +56,10 @@ public final class ScanContext {
     public float feedHpbw = RadarFeedOps.DEFAULT_HPBW;
     public int apW = 1;
     public int apH = 1;
+    /** 机载相干积累增益，见 {@link RadarQuery#procGain}。 */
+    public double procGain = 1.0;
+    /** 机载 AESA 多重 PRF，见 {@link RadarQuery#multiPrf}。 */
+    public boolean multiPrf;
 
     /** CHL / WT 搜索灯半角（度）。孔径更大也不把 RWS 做成全向。 */
     public static final float SEARCH_DWELL_HALF = 8.0f;
@@ -73,6 +77,9 @@ public final class ScanContext {
     public static final float AIR_SCR_EL_UP = 14.0f;
     public static final float AIR_SCR_EL_DOWN = 8.0f;
     public static final float AIR_STT_EL = 8.0f;
+    /** AESA 电扫俯仰行：比机械天线的 TWS 俯仰覆盖宽。 */
+    public static final float AESA_TWS_EL_UP = 20.0f;
+    public static final float AESA_TWS_EL_DOWN = 15.0f;
 
     private ScanContext(ServerLevel level, BlockPos radarBlock, Vec3 origin, long ownShipId, int seaLevel,
                         RadarBand band, double headingDeg, double halfAngleDeg, double maxRange,
@@ -279,25 +286,31 @@ public final class ScanContext {
                 }
             }
             heading = headingOf(beam);
-            return new ScanContext(level, pos, origin, shipId, sea, RadarBand.X, heading,
+            return aesaRf(new ScanContext(level, pos, origin, shipId, sea, RadarBand.X, heading,
                     AesaArrayBlockEntity.STT_HALF, 8000.0, beam,
                     true, true, false, antPos, true, 9, AesaArrayBlockEntity.STT_HALF,
-                    Float.NaN, AIR_STT_EL, AIR_STT_EL, RadarQuery.EL_PENCIL);
+                    Float.NaN, AIR_STT_EL, AIR_STT_EL, RadarQuery.EL_PENCIL));
         }
         if (scr) {
             double yawOff = normalizeAngle(be.getScrScanAngle() - heading);
             yawOff = Mth.clamp(yawOff, -AesaArrayBlockEntity.FOV_HALF, AesaArrayBlockEntity.FOV_HALF);
             double pitch = Mth.clamp(be.getScrScanEl(), -AesaArrayBlockEntity.GIMBAL_MAX, AesaArrayBlockEntity.GIMBAL_MAX);
             Vec3 beam = steer(bore, yawOff, pitch);
-            return new ScanContext(level, pos, origin, shipId, sea, RadarBand.X, headingOf(beam),
+            return aesaRf(new ScanContext(level, pos, origin, shipId, sea, RadarBand.X, headingOf(beam),
                     AesaArrayBlockEntity.SCR_HALF, 8000.0, beam,
                     true, true, false, antPos, true, 9, AesaArrayBlockEntity.SCR_HALF,
-                    Float.NaN, AIR_SCR_EL_UP, AIR_SCR_EL_DOWN, RadarQuery.EL_PENCIL);
+                    Float.NaN, AIR_SCR_EL_UP, AIR_SCR_EL_DOWN, RadarQuery.EL_PENCIL));
         }
-        return new ScanContext(level, pos, origin, shipId, sea, RadarBand.X, heading,
+        return aesaRf(new ScanContext(level, pos, origin, shipId, sea, RadarBand.X, heading,
                 AesaArrayBlockEntity.FOV_HALF, 8000.0, bore,
                 false, true, false, antPos, true, 9, AesaArrayBlockEntity.FOV_HALF,
-                Float.NaN, AIR_TWS_EL_UP, AIR_TWS_EL_DOWN, RadarQuery.EL_PENCIL);
+                Float.NaN, AESA_TWS_EL_UP, AESA_TWS_EL_DOWN, RadarQuery.EL_PENCIL));
+    }
+
+    private static ScanContext aesaRf(ScanContext ctx) {
+        ctx.procGain = com.yourname.radaraddon.sensor.AirborneRf.AESA_PROC_GAIN;
+        ctx.multiPrf = true;
+        return ctx;
     }
 
     /** 变换失败时 worldCenter 可能落在船坞 1e5+，搜索会把全世界判成超距。 */
@@ -353,27 +366,32 @@ public final class ScanContext {
                 }
             }
             double heading = headingOf(beam);
-            return stampRf(new ScanContext(level, pos, origin, shipId, sea, airBand, heading,
+            return mechPd(stampRf(new ScanContext(level, pos, origin, shipId, sea, airBand, heading,
                     12.0, maxR, beam,
                     false, dish, false, antPos, feedOk, aperture, physHalf,
-                    Float.NaN, AIR_STT_EL, AIR_STT_EL, RadarQuery.EL_PENCIL), ant, freqGhz, aEff);
+                    Float.NaN, AIR_STT_EL, AIR_STT_EL, RadarQuery.EL_PENCIL), ant, freqGhz, aEff));
         }
         if (scr) {
             double heading = be.getScrScanAngle();
             Vec3 face = ant != null ? ant.viewVectorWorld() : headingToDir(heading);
             Vec3 beam = dirFromHeadingPitch(heading, pitchOf(face));
-            return stampRf(new ScanContext(level, pos, origin, shipId, sea, airBand, heading,
+            return mechPd(stampRf(new ScanContext(level, pos, origin, shipId, sea, airBand, heading,
                     20.0, maxR, beam,
                     false, dish, false, antPos, feedOk, aperture, physHalf,
-                    Float.NaN, AIR_SCR_EL_UP, AIR_SCR_EL_DOWN, RadarQuery.EL_PENCIL), ant, freqGhz, aEff);
+                    Float.NaN, AIR_SCR_EL_UP, AIR_SCR_EL_DOWN, RadarQuery.EL_PENCIL), ant, freqGhz, aEff));
         }
         double heading = dish ? ant.headingDegWorld() : RadarAntennaMotion.spinHeading(level.getGameTime());
         Vec3 beam = dish ? ant.viewVectorWorld() : headingToDir(heading);
         double half = Math.max(5.0, Math.min(physHalf, SEARCH_DWELL_HALF));
-        return stampRf(new ScanContext(level, pos, origin, shipId, sea, airBand, heading,
+        return mechPd(stampRf(new ScanContext(level, pos, origin, shipId, sea, airBand, heading,
                 half, maxR, beam,
                 dish, dish, true, antPos, feedOk, aperture, physHalf,
-                be.peekLastScanHeading(), AIR_TWS_EL_UP, AIR_TWS_EL_DOWN, RadarQuery.EL_PENCIL), ant, freqGhz, aEff);
+                be.peekLastScanHeading(), AIR_TWS_EL_UP, AIR_TWS_EL_DOWN, RadarQuery.EL_PENCIL), ant, freqGhz, aEff));
+    }
+
+    private static ScanContext mechPd(ScanContext ctx) {
+        if (ctx != null) ctx.procGain = com.yourname.radaraddon.sensor.AirborneRf.MECH_PD_PROC_GAIN;
+        return ctx;
     }
 
     private static ScanContext stampRf(ScanContext ctx, @Nullable RadarAntennaBlockEntity ant, float ghz, float aEff) {
