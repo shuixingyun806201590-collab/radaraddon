@@ -253,7 +253,9 @@ public final class ObserverController {
         }
         // Sweep both the moving target's translation and the relative camera motion. Keep a safe,
         // revalidated previous point when obstructed instead of jumping to a fixed overhead fallback.
-        double radius = Math.sqrt(halfWidth * halfWidth + halfHeight * halfHeight + halfLength * halfLength);
+        // Use the current collision box, including per-axis clearance, rather than a stale network size.
+        double radius = Math.hypot(Math.hypot(clearance.getXsize() * .5 * scaleX,
+                clearance.getYsize() * .5 * up.length()), clearance.getZsize() * .5 * scaleZ);
         Vec3 requested = desired;
         Vec3 previousOffset = cut ? null : position.subtract(lastCenter);
         desired = ObserverCollision.resolve(center, desired, radius, previousOffset, cut ? null : position, dt,

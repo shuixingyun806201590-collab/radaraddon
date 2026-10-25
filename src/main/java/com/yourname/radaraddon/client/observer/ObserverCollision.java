@@ -171,7 +171,9 @@ public final class ObserverCollision {
     private static Vec3 radialExit(Vec3 center, Vec3 previous, double outerRadius, Predicate<Vec3> insideHull) {
         Vec3 d = previous.subtract(center); double r = length(d);
         if (!Double.isFinite(r) || r < .01) return null;
-        double lo = r, hi = Math.max(r + .35, outerRadius + .35);
+        // outerRadius describes the unpadded world hull. Inflation is .35 on EACH axis, so its diagonal
+        // grows by up to sqrt(3)*.35, not .35. A two-block bracket safely encloses that shell before bisection.
+        double lo = r, hi = Math.max(r + 2, outerRadius + 2);
         Vec3 outside = center.add(d.x * hi/r, d.y * hi/r, d.z * hi/r);
         if (!finite(outside) || insideHull.test(outside)) return null;
         // The followed hull is a convex transformed AABB; a bounded bisection finds its radial exit.

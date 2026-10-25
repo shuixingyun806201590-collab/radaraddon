@@ -52,6 +52,14 @@ public class ObserverCameraPathChecks {
   for(double side:new double[]{-1,1}){Vec3 requested=cube.center.add(side*5.8,0,0),out=cube.resolve(cube.project(requested),null);
    check(finite(out)&&side*(out.x-cube.center.x)>6,"strictly past inclusive/exclusive face");
    check(Math.abs(out.y-cube.center.y)<1e-8&&Math.abs(out.z-cube.center.z)<1e-8,"negative face does not jump to top");}
+  Ship unit=new Ship(0,0,0,1,1,1,1,1,1);Vec3 engulfed=unit.center.add(.5,.5,.5);
+  Vec3 recovered=ObserverCollision.resolve(unit.center,unit.center.add(3,3,3),unit.radius(),engulfed.subtract(unit.center),engulfed,0,ObserverCameraPathChecks::air,unit::inside,unit::cross);
+  check(finite(recovered)&&!unit.inside(recovered),"radial recovery upper bound covers three-axis inflated corner");
+  Vec3 r=recovered.subtract(unit.center);check(Math.abs(r.x-r.y)<1e-6&&Math.abs(r.y-r.z)<1e-6,"corner recovery stays on original radial direction");
+  Vec3 farGoal=unit.center.add(10000,0,0);
+  Vec3 shortened=ObserverCollision.resolve(unit.center,farGoal,unit.radius(),null,null,0,(from,to)->distance(from,to)>2048?null:to,unit::inside,unit::cross);
+  check(finite(shortened)&&shortened.x>unit.center.x&&shortened.x-unit.center.x<=2048,"initial over-budget zoom finds a shorter verified ray");
+  check(Math.abs(shortened.y-unit.center.y)<1e-8&&Math.abs(shortened.z-unit.center.z)<1e-8,"initial zoom shortening does not change requested heading");
   // A physical path must make progress around the complete hull, not merely validate isolated endpoints.
   Ship ship=ships[0];Vec3 old=null;
   for(int angle=0;angle<=360;angle+=15){Vec3 goal=ship.goal(ObserverView.WING_LEFT,ObserverRig.MIN_DISTANCE_SCALE,angle);int ticks=0;
