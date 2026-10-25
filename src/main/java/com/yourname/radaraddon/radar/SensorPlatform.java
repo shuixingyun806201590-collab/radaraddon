@@ -34,6 +34,10 @@ public final class SensorPlatform {
     /** 地形网格按 32 格原点桶缓存；以前命中时返回“当前快照的地形”，可能是别处雷达的网格。 */
     private static final ConcurrentHashMap<Long, SensorHeightGrid> TERRAIN_GRID = new ConcurrentHashMap<>();
     private static final double COVER_SLACK = 64.0;
+    /** 快速移动的载机每 2 tick 换一个 32 格桶；128 格粗桶内、5 s 内的网格直接复用（地形不会变，偏心 ≤~180 m）。 */
+    private static final ConcurrentHashMap<Long, SensorHeightGrid> TERRAIN_COARSE = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<Long, Long> TERRAIN_COARSE_TICK = new ConcurrentHashMap<>();
+    private static final long TERRAIN_REUSE_TICKS = 100L;
 
     private SensorPlatform() {}
 
@@ -226,7 +230,19 @@ public final class SensorPlatform {
         if (last != null && gt >= last && gt - last < 20 && cached != null && cached.half >= half) {
             return cached;
         }
+        int cox = (int) Math.floor(origin.x / 128.0);
+        int coz = (int) Math.floor(origin.z / 128.0);
+        long cKey = dim ^ (((long) cox) << 24) ^ (coz & 0xFFFFFFL) ^ 0x5DEECE66DL;
+        Long cAt = TERRAIN_COARSE_TICK.get(cKey);
+        SensorHeightGrid coarse = TERRAIN_COARSE.get(cKey);
+        if (cAt != null && coarse != null && gt >= cAt && gt - cAt < TERRAIN_REUSE_TICKS && coarse.half >= half) {
+            return coarse;
+        }
         TERRAIN_TICK.put(tKey, gt);
+        if (TERRAIN_COARSE.size() > 256) {
+            TERRAIN_COARSE_TICK.entrySet().removeIf(en -> gt - en.getValue() >= TERRAIN_REUSE_TICKS);
+            TERRAIN_COARSE.keySet().removeIf(k -> !TERRAIN_COARSE_TICK.containsKey(k));
+        }
         if (TERRAIN_GRID.size() > 256) {
             TERRAIN_TICK.entrySet().removeIf(en -> gt - en.getValue() >= 20);
             TERRAIN_GRID.keySet().removeIf(k -> !TERRAIN_TICK.containsKey(k));
@@ -245,6 +261,8 @@ public final class SensorPlatform {
         }
         SensorHeightGrid grid = new SensorHeightGrid(originCx, originCz, half, sea, h);
         TERRAIN_GRID.put(tKey, grid);
+        TERRAIN_COARSE.put(cKey, grid);
+        TERRAIN_COARSE_TICK.put(cKey, gt);
         return grid;
     }
 }
