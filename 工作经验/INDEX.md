@@ -10,7 +10,7 @@
 - `实物弹药 实扣伤害 断链补位 无挂架投弹 假发射 跨世界武备` → [R2武器事实](lessons/ds-weapon-facts.md)；替身过，整层/游戏待验。
 - `远距尾烟 硬色带 余烟` → [尾烟柔边](lessons/missile-far-trail.md)。
 - `模型透明/缺面 负缩放 悬盖 开翼 挂架 多方块 红石不发射 锁定坠地 垂发不转弯 翻转 黑影` → [模型渲染与占位](lessons/fleet-model-rendering.md)；替身过，游戏待验。
-- `半球坑 480 限额 船心补炸 穿甲方洞 核爆拉块 接触存档` → [破坏边界](lessons/weapon-destruction.md)；PvP打船没坑→[绝对半径](lessons/absolute-destruction-radius.md)
+- `半球坑 480 限额 船心补炸 穿甲方洞 核爆拉块 接触存档` → [破坏边界](lessons/weapon-destruction.md)；PvP打船没坑→[绝对半径](lessons/absolute-destruction-radius.md)；重弹接入→[卡](../docs/ai/tasks/2026-10-25-heavy-bombs-ingame.md)
 - `光电卡手 假锁 解锁误发 无人机横滚 串弹` → [光电观测与发射边界](lessons/eo-observation-authority.md)；替身回归，实机待验。
 - `导弹过靶 AGM回追 关车悬停` → [气动能量](lessons/missile-aero-energy.md)。
 - `工坊 上传 下载串包 付费重放 dsDeploy 船坞坐标 假发射` → [部署与传输](lessons/ds-workbench-deployment.md)；生产接缝已修，V2缺口未放行。
@@ -23,32 +23,30 @@
 - `滑翔定速 舵角存档 预测过期 未知高度 封存测试` → [控制与预测边界](lessons/munition-control-prediction.md)；G2替身过，滑翔弹实机未验。
 - `逻辑弹 重复UUID 存档复活 代次 区块就绪 弹轴` → [逻辑弹药边界](lessons/munition-runtime.md)；替身过，游戏待验。
 - `EVENT 169 租约全表扫描 等待永不过期 owns kind3` → [EVENT一票与等待过期](lessons/munition-event-leases.md)；替身过，G1/G2待验。
-- `远距停飞 近似1835 等待1937 前探票 船坞缺块` → [远距续飞与租约](lessons/munition-farflight.md)；10-12替身回归，实机待验。
+- `远距停飞 近似1835 等待1937 前探票 船坞缺块` → [远距续飞与租约](lessons/munition-farflight.md)；替身过，实机待验。
 - `虚拟弹无特效 烟预算超限 高度任务代次 ID冲突` → [特效与高度任务](lessons/munition-fx-height.md)；替身过，游戏待验。
 - `CNF NoClassDefFoundError FakeLevel getBlockEntity Already building Tesselator` → [运行边界](lessons/runtime-boundaries.md)。
 - `CBC TAOV 炮弹消失 鱼雷 船坞 pin discard` → [飞行弹坐标](lessons/projectile-shipyard.md)。
 - `GPS 火控只剩地图 scissor depth GUI` → [界面状态泄漏](lessons/gui-state.md)。
 - `所有船消失 industry dropShips claim 维度` → [跨维度删船](lessons/ship-dimension.md)。
-- `ordinance_missile kind5 CORE ord_fuel` → 模块弹压测（未入树）；salvo 须盖 HE+油。
-- `xgetl 烟雾弹 邻船 蓝图方块` → 导弹船认船（未入树）；只认本船 schematic BE。
-- `VarInt too big 锁定掉线 256 registerMessage 协议` → [网络容量](lessons/network-capacity.md)；2026-10-13 末包已迁出，实机未验。
+- `VarInt too big 锁定掉线 256 registerMessage 协议` → [网络容量](lessons/network-capacity.md)；末包已迁出，实机未验。
 - `DsNdjson debug-7be50b D:/5 主线程同步日志` → [发行热路径禁止写死盘符](lessons/sync-debug-log.md)；调用已删，kind3/滑翔弹运行待验。
 - `log刷屏 VMod Copycats 蓝图预览 AssertionError` → [待修记录](../docs/ai/tasks/2026-10-12-stability-followup.md)；未验。
-
+- `机载雷达自锁 附属船 AESA看不到 近距串台` → [机载本机与探测距离](lessons/airborne-own-airframe.md)；替身过，游戏待验。
 - `激光挂架 无BE 离轴 MITL 白屏 镜头位置 热像 大块体素` → [光电实测/热像表面](lessons/eo-field-thermal.md)；回归过，画面待验。
 
 ## 旧笔记
 
-[历史入口](legacy-index.md)：世界tick、火控、飞行弹、远距与旧交接；按需追溯。
+[历史入口](legacy-index.md)：世界tick、火控、飞行弹、远距、旧交接、未入树笔记。
 
 ## 维护
 - 未验留卡，保留反例/版本；编译不等于运行。
 - 共用约束见AGENTS；经验≤3KiB、索引≤6KiB；归档保留证据。
 - `吊舱手感 甩鼠标丢输入 跟踪跳动 视场跟玩家FOV 热像剪纸` → [吊舱手感](lessons/eo-tgp-feel.md)；纯函数过，游戏待验。
 - `吊舱稳像 准星漂 狂按F 丢锁 天顶天底狂转` → [吊舱稳像/跟踪/过顶](lessons/eo-gimbal-stab-track.md)；替身过，游戏待验。
-- [导弹打船不破坏方块（船坞坐标爆心）；薄 copycat 外壳不破](lessons/destruction-ship-coords.md)
+- `导弹打船不破坏 船坞坐标爆心 copycat外壳` → [船坐标破坏](lessons/destruction-ship-coords.md)
 - 舰载模型落地/整合缺类 → [接入](lessons/naval-model-integration.md)、[目录](lessons/fleet-catalog-runtime.md)、[水雷轨道与旋翼](lessons/fleet-visual-rework.md)。
 
-- `AcmPromotion 跨代高分 红方不开火 同拍抢先` → [配对晋级](lessons/acm-promotion-validation.md)；回归通过，实机待验。
+- `AcmPromotion 跨代高分 红方不开火 同拍抢先` → [配对晋级](lessons/acm-promotion-validation.md)；回归过，实机待验。
 - Krunch：[计数](tech/TK-ACM-native-lifetime.md) / [排队快照](lessons/vs-krunch-voxel-remove.md)，运行待验。
 - 常规冲击环/水雾/纯展示 → [接线与介质](lessons/conventional-shockwave.md)。

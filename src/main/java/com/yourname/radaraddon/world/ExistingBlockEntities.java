@@ -212,25 +212,54 @@ public final class ExistingBlockEntities {
 		return ship;
 	}
 
-	/** 脚下那一格不属于船时，用已经缓存的船体世界盒。 */
+	/**
+	 * 脚下那一格不属于船时，用船体世界盒找玩家所在的船。
+	 * 以前取“外扩 8 格的盒子里离盒心最近”的船：两架飞机相距十来米时盒子重叠，驾驶员常更靠近邻机盒心，
+	 * 画面、锁定、模式包就落到邻机雷达上（同一蓝图的两架飞机船坞相对坐标相同，换算后正好命中对方雷达）。
+	 * 现在先看玩家脚下/身边换算到各船船坞里有没有实心方块，再按到船体表面的距离，最后才看盒心。
+	 */
 	@Nullable
 	private static Object shipContaining(net.minecraft.server.level.ServerLevel level, net.minecraft.world.phys.Vec3 pos) {
 		if (level == null || pos == null) return null;
 		java.util.List<Object> ships = com.yourname.radaraddon.vs2.VS2ReflectionHelper.getAllShips(level);
 		if (ships == null || ships.isEmpty()) return null;
 		Object best = null;
-		double bestD = Double.MAX_VALUE;
+		double bestScore = Double.MAX_VALUE;
 		for (Object ship : ships) {
 			if (ship == null) continue;
 			net.minecraft.world.phys.AABB box = com.yourname.radaraddon.vs2.VS2ReflectionHelper.getShipAABB(ship);
 			if (box == null || !box.inflate(8.0).contains(pos)) continue;
-			double d = pos.distanceToSqr(box.getCenter());
-			if (d < bestD) {
-				bestD = d;
+			double score;
+			if (standsOn(level, ship, pos)) {
+				score = pos.distanceToSqr(box.getCenter()) * 1.0e-9;
+			} else {
+				double hull = com.yourname.radaraddon.vs2.VS2ReflectionHelper.distanceToShipHull(pos, ship);
+				score = 1.0 + (Double.isFinite(hull) ? hull : 64.0);
+			}
+			if (score < bestScore) {
+				bestScore = score;
 				best = ship;
 			}
 		}
 		return best;
+	}
+
+	/** 玩家脚下一格到头顶、左右一格内，换算进这条船的船坞后有没有非空气方块（只读已加载区块）。 */
+	private static boolean standsOn(net.minecraft.server.level.ServerLevel level, Object ship, net.minecraft.world.phys.Vec3 pos) {
+		net.minecraft.server.level.ServerLevel yard =
+				com.yourname.radaraddon.vs2.VS2ReflectionHelper.resolveShipyardLevel(ship, level);
+		if (yard == null) yard = level;
+		for (int dy = -1; dy <= 1; dy++) {
+			for (int dx = -1; dx <= 1; dx++) {
+				for (int dz = -1; dz <= 1; dz++) {
+					BlockPos w = BlockPos.containing(pos.x + dx, pos.y + dy - 0.2, pos.z + dz);
+					BlockPos y = com.yourname.radaraddon.vs2.VS2ReflectionHelper.worldToShipyard(ship, w);
+					if (y == null || y.equals(w)) continue;
+					if (!blockState(yard, y).isAir()) return true;
+				}
+			}
+		}
+		return false;
 	}
 
 	/**

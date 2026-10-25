@@ -1,0 +1,75 @@
+[
+  {
+    "name": "fab3000",
+    "triangles": 876,
+    "meshes": 4,
+    "groups": 4,
+    "animations": [],
+    "finite": true,
+    "length_m": 3.3,
+    "body_diameter_m": 0.82,
+    "dimension_status": "public reference proportions; primary dimensional sheet not verified",
+    "label": "FAB-3000 M54",
+    "texels_per_metre": 32,
+    "scope": "Original semi-realistic exterior art; not game integration",
+    "variants": {
+      "empty": "fab3000_rack",
+      "loaded": "fab3000_loaded",
+      "projectile": "fab3000"
+    },
+    "mount_block_anchor_m": [
+      -0.1815,
+      0.89462185,
+      0
+    ]
+  },
+  {
+    "name": "fab9000",
+    "triangles": 476,
+    "meshes": 4,
+    "groups": 4,
+    "animations": [],
+    "finite": true,
+    "length_m": 5.05,
+    "body_diameter_m": 1.38,
+    "dimension_status": "Exterior silhouette rebuilt from user side-view drawing; diameter 1.38 m is artistic image proportion at 5.05 m display length, NOT a verified real-world specification",
+    "label": "FAB-9000 M54",
+    "texels_per_metre": 32,
+    "scope": "Original semi-realistic exterior art; not game integration",
+    "variants": {
+      "empty": "fab9000_rack",
+      "loaded": "fab9000_loaded",
+      "projectile": "fab9000"
+    },
+    "mount_block_anchor_m": [
+      -0.27774999999999994,
+      1.16924165,
+      0
+    ]
+  },
+  {
+    "name": "gbu57",
+    "triangles": 1148,
+    "meshes": 7,
+    "groups": 7,
+    "animations": [],
+    "finite": true,
+    "length_m": 6.2484,
+    "body_diameter_m": 0.8001,
+    "dimension_status": "Public exterior proportions: 20.5 ft / 31.5 in; photographic details simplified, not an engineering drawing",
+    "reference": "https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104614/massive-ordnance-penetrator/",
+    "label": "GBU-57 MOP",
+    "texels_per_metre": 32,
+    "scope": "Original semi-realistic exterior art; not game integration",
+    "variants": {
+      "empty": "gbu57_rack",
+      "loaded": "gbu57_loaded",
+      "projectile": "gbu57"
+    },
+    "mount_block_anchor_m": [
+      -0.535,
+      0.8848630392500001,
+      0
+    ]
+  }
+]

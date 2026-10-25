@@ -1,0 +1,460 @@
+<title>Heavy Bomb Range</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: range-control console — 3D range on the left, ordnance card and settings on the right; stacks on phones. */
+:root{
+  --bg:#eef0ec; --panel:#f8f9f6; --fg:#1d2420; --muted:#5d6861; --line:#cfd5cf;
+  --accent:#b8521d; --abs:#c62f2f; --crater:#d9822b; --ref:#3d6f8e;
+  --scene-sky:#c9d3d6; --scene-fog:#c9d3d6;
+  --display:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#141917; --panel:#1b211e; --fg:#e4e9e4; --muted:#97a39b; --line:#2f3833;
+  --accent:#e2834a; --abs:#ff6b61; --crater:#f0a24c; --ref:#7fb2d3;
+  --scene-sky:#26302f; --scene-fog:#26302f; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141917; --panel:#1b211e; --fg:#e4e9e4; --muted:#97a39b; --line:#2f3833;
+  --accent:#e2834a; --abs:#ff6b61; --crater:#f0a24c; --ref:#7fb2d3;
+  --scene-sky:#26302f; --scene-fog:#26302f; color-scheme:dark}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:14px;line-height:1.5}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;min-height:100%;box-sizing:border-box;
+  padding-block:16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.stage{position:relative;min-width:0;min-height:520px;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--scene-sky)}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hud{position:absolute;left:12px;top:10px;right:12px;display:flex;justify-content:space-between;gap:12px;pointer-events:none;
+  font-family:var(--mono);font-size:12px;color:var(--fg)}
+.hud span{background:color-mix(in srgb,var(--panel) 82%,transparent);padding:3px 8px;border-radius:3px}
+.legend{position:absolute;left:12px;bottom:10px;display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;
+  background:color-mix(in srgb,var(--panel) 85%,transparent);padding:6px 10px;border-radius:4px}
+.legend i{display:inline-block;width:14px;height:3px;margin-right:6px;vertical-align:middle}
+aside{display:flex;flex-direction:column;gap:14px;min-width:0}
+h1{font-family:var(--display);font-weight:700;font-size:30px;letter-spacing:.02em;line-height:1.05;margin:0;text-wrap:balance}
+.sub{color:var(--muted);margin:4px 0 0}
+.pick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.pick button{font:600 15px/1.2 var(--display);letter-spacing:.04em;text-align:left;padding:8px 10px;border-radius:4px;
+  border:1px solid var(--line);background:var(--panel);color:var(--fg);cursor:pointer}
+.pick button small{display:block;font:400 11px/1.3 var(--mono);color:var(--muted);letter-spacing:0}
+.pick button[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pick button:focus-visible,.go:focus-visible,label:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px 14px}
+.card h2{font:700 20px/1.1 var(--display);letter-spacing:.03em;margin:0 0 8px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:0;font-variant-numeric:tabular-nums}
+dt{color:var(--muted);font-size:12.5px}
+dd{margin:0;font-family:var(--mono);font-size:12.5px;text-align:right}
+.note{font-size:12px;color:var(--muted);margin:8px 0 0}
+.go{font:700 18px/1 var(--display);letter-spacing:.08em;padding:12px;border-radius:4px;border:0;background:var(--accent);color:#fff;cursor:pointer}
+.go:disabled{opacity:.55;cursor:default}
+.opts{display:flex;flex-direction:column;gap:6px}
+.opts label{display:flex;gap:8px;align-items:center;cursor:pointer}
+.formula{font-family:var(--mono);font-size:12px;line-height:1.6;color:var(--fg)}
+.formula b{color:var(--accent);font-weight:500}
+@media (max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}.stage{min-height:62vh}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+
+<div class="wrap">
+  <section class="stage" aria-label="3D 靶场">
+    <canvas id="view"></canvas>
+    <div class="hud"><span id="phase">挂架就绪</span><span id="readout">高度 60 m · 速度 0 m/s</span></div>
+    <div class="legend" aria-hidden="true">
+      <span><i style="background:var(--abs)"></i>绝对破坏区（除基岩外全破）</span>
+      <span><i style="background:var(--crater)"></i>常规弹坑（随材质）</span>
+      <span id="lgRef"><i style="background:var(--ref)"></i>现有钻地弹坑口（对照）</span>
+    </div>
+  </section>
+
+  <aside>
+    <header>
+      <h1>重型航弹靶场</h1>
+      <p class="sub">FAB-3000 · FAB-9000 · GBU-57，沿用钻地弹流程：先钻、再按装药立方根放大爆炸。</p>
+    </header>
+    <div class="pick" role="group" aria-label="弹种" id="pick"></div>
+    <button class="go" id="go">投 弹</button>
+    <div class="card" id="stats"></div>
+    <div class="card">
+      <h2>设置</h2>
+      <div class="opts">
+        <label><input type="checkbox" id="optCut" checked> 剖面视图（切掉前半块地形）</label>
+        <label><input type="checkbox" id="optBunker" checked> 地下掩体（铁当量 8 的厚墙）</label>
+        <label><input type="checkbox" id="optRef" checked> 显示钻地弹坑口对照圈</label>
+        <label><input type="checkbox" id="optFollow" checked> 镜头跟随炸弹</label>
+      </div>
+    </div>
+    <div class="card">
+      <h2>放大方式</h2>
+      <div class="formula">
+        倍率 s = ∛(装药 / 306 kg)<br>
+        威力 = <b>32·s</b>　伤害 = 140·s　半径 = 28·s m<br>
+        单次破坏上限 40 → 中心 p40 + 外圈 n 发<br>
+        外圈距离 d = (32·s − p外)/3<br>
+        绝对半径 = clamp(0.22·p, 1, 5.5)，每发各算
+      </div>
+      <p class="note">弹坑半径按破坏服务校准的近似：泥土 0.5·p、石头 0.33·p、厚铁 0.12·p。游戏里实际坑形由射线结算，这里只示意范围。</p>
+    </div>
+  </aside>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+const GLB = /*__GLB__*/;
+
+// Numbers mirror HeavyBombType.java (fill, ring count/power, iron layers) and the earth penetrator reference.
+const BASE = {fill:306, power:32, damage:140, radius:28};
+const TYPES = {
+  fab3000:{name:'FAB-3000 M54', mass:3067, fill:1387, layers:2, ring:4, ringPower:32, guided:false, glb:'fab3000', len:3.3},
+  fab9000:{name:'FAB-9000 M54', mass:9407, fill:4297, layers:3, ring:6, ringPower:40, guided:false, glb:'fab9000', len:5.05},
+  gbu57:  {name:'GBU-57A/B MOP', mass:13608, fill:2404, layers:14, ring:5, ringPower:36, guided:true, glb:'gbu57', len:6.25},
+  pen:    {name:'钻地弹（现有）', mass:null, fill:306, layers:7, ring:0, ringPower:0, guided:true, glb:'gbu57', len:4.0, ref:true},
+};
+for (const t of Object.values(TYPES)) {
+  t.scale = Math.cbrt(t.fill / BASE.fill);
+  t.power = BASE.power * t.scale;
+  t.damage = BASE.damage * t.scale;
+  t.dmgR = BASE.radius * t.scale;
+  t.ringD = t.ring ? Math.max(0, (t.power - t.ringPower) / 3) : 0;
+}
+const absR = p => Math.max(1, Math.min(5.5, 0.22 * p));
+
+// ---------- voxel range ----------
+const NX = 81, NY = 34, NZ = 81, OX = 40, OZ = 40, TOP = 0, BOTTOM = -33;
+const AIR = 0, DIRT = 1, STONE = 2, IRON = 3, BEDROCK = 4;
+const COLORS = {[DIRT]:0x7a5a3a, [STONE]:0x8b8f8c, [IRON]:0x5f6f7a, [BEDROCK]:0x2c2c2e};
+const GRASS = 0x5f8a3c;
+const vox = new Uint8Array(NX * NY * NZ);
+const idx = (x, y, z) => ((y - BOTTOM) * NZ + (z + OZ)) * NX + (x + OX);
+const inside = (x, y, z) => x >= -OX && x <= OX && z >= -OZ && z <= OZ && y >= BOTTOM && y <= TOP;
+const get = (x, y, z) => inside(x, y, z) ? vox[idx(x, y, z)] : AIR;
+const set = (x, y, z, v) => { if (inside(x, y, z)) vox[idx(x, y, z)] = v; };
+const ironEq = m => m === DIRT ? 0.25 : m === STONE ? 1 : m === IRON ? 8 : 99;
+const craterK = m => m === DIRT ? 0.5 : m === STONE ? 0.33 : m === IRON ? 0.12 : 0;
+
+function buildTerrain(bunker) {
+  for (let y = BOTTOM; y <= TOP; y++) for (let z = -OZ; z <= OZ; z++) for (let x = -OX; x <= OX; x++)
+    set(x, y, z, y === BOTTOM ? BEDROCK : y >= -3 ? DIRT : STONE);
+  if (bunker) {
+    // Hollow box: 2-thick iron-equivalent walls, roof at y -8/-9, floor at y -18/-19, inside 6 blocks each way.
+    for (let y = -19; y <= -8; y++) for (let z = -8; z <= 8; z++) for (let x = -8; x <= 8; x++) {
+      const shell = Math.abs(x) >= 7 || Math.abs(z) >= 7 || y >= -9 || y <= -18;
+      set(x, y, z, shell ? IRON : AIR);
+    }
+  }
+}
+
+// ---------- three.js scene ----------
+const canvas = document.getElementById('view');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true});
+renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.shadowMap.enabled = true;
+const scene = new THREE.Scene();
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function applyTheme() {
+  scene.background = new THREE.Color(css('--scene-sky'));
+  scene.fog = new THREE.Fog(new THREE.Color(css('--scene-fog')), 160, 420);
+  refreshOverlays();
+}
+const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 1200);
+const controls = new THREE.OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.target.set(0, -6, 0);
+camera.position.set(92, 52, 104);
+scene.add(new THREE.HemisphereLight(0xdfe8ee, 0x4a4036, 0.85));
+const sun = new THREE.DirectionalLight(0xffffff, 0.9);
+sun.position.set(60, 120, 40);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, {left:-70, right:70, top:70, bottom:-70, near:10, far:300});
+scene.add(sun);
+
+const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+const voxMat = new THREE.MeshLambertMaterial();
+let voxMesh = null;
+const flash = new Map(); // voxel index -> colour override while a blast resolves
+
+function rebuild() {
+  const cut = document.getElementById('optCut').checked;
+  const list = [];
+  for (let y = BOTTOM; y <= TOP; y++) for (let z = -OZ; z <= (cut ? 0 : OZ); z++) for (let x = -OX; x <= OX; x++) {
+    const m = get(x, y, z);
+    if (!m) continue;
+    const open = !get(x + 1, y, z) || !get(x - 1, y, z) || !get(x, y + 1, z) || !get(x, y - 1, z) || !get(x, y, z + 1) || !get(x, y, z - 1)
+      || (cut && z === 0) || Math.abs(x) === OX || Math.abs(z) === OZ;
+    if (open) list.push(x, y, z, m);
+  }
+  if (voxMesh) { scene.remove(voxMesh); voxMesh.dispose(); }
+  const n = list.length / 4;
+  voxMesh = new THREE.InstancedMesh(boxGeo, voxMat, n);
+  voxMesh.receiveShadow = true;
+  const mtx = new THREE.Matrix4(), col = new THREE.Color();
+  for (let i = 0; i < n; i++) {
+    const x = list[i*4], y = list[i*4+1], z = list[i*4+2], m = list[i*4+3];
+    mtx.makeTranslation(x, y - 0.5, z);
+    voxMesh.setMatrixAt(i, mtx);
+    const f = flash.get(idx(x, y, z));
+    const shade = 0.9 + 0.1 * (((x * 73856093) ^ (y * 19349663) ^ (z * 83492791)) & 7) / 7;
+    col.setHex(f ?? (m === DIRT && y === TOP && !get(x, y + 1, z) ? GRASS : COLORS[m]));
+    if (f == null) col.multiplyScalar(shade);
+    voxMesh.setColorAt(i, col);
+  }
+  scene.add(voxMesh);
+}
+
+// Aircraft deck (a VS ship slab) with the existing rack + loaded bomb under it.
+const H = 60, VX = 26, G = 9.8;
+const deck = new THREE.Mesh(new THREE.BoxGeometry(12, 1, 7), new THREE.MeshLambertMaterial({color:0x6c767c}));
+deck.castShadow = true;
+scene.add(deck);
+const rackGroup = new THREE.Group();
+scene.add(rackGroup);
+let rackModel = null, bombModel = null, falling = null;
+const loader = new THREE.GLTFLoader();
+const models = {};
+function b64(s) { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; }
+function load(key) {
+  if (models[key]) return Promise.resolve(models[key]);
+  return new Promise((res, rej) => loader.parse(b64(GLB[key]), '', g => {
+    g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; if (o.material.map) o.material.map.magFilter = THREE.NearestFilter; } });
+    models[key] = g.scene; res(g.scene);
+  }, rej));
+}
+
+// ---------- overlays ----------
+const overlay = new THREE.Group();
+scene.add(overlay);
+function ring(r, color, y, dashed) {
+  const pts = [];
+  for (let i = 0; i <= 96; i++) { const a = i / 96 * Math.PI * 2; pts.push(new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r)); }
+  const geo = new THREE.BufferGeometry().setFromPoints(pts);
+  const mat = dashed ? new THREE.LineDashedMaterial({color, dashSize:1.4, gapSize:1, depthTest:false})
+                     : new THREE.LineBasicMaterial({color, depthTest:false});
+  const line = new THREE.Line(geo, mat);
+  if (dashed) line.computeLineDistances();
+  line.renderOrder = 5;
+  return line;
+}
+let lastBurst = null;
+function refreshOverlays() {
+  overlay.clear();
+  if (!lastBurst) return;
+  const {at, t} = lastBurst, y = TOP + 0.6;
+  const blasts = burstList(t, at);
+  for (const b of blasts) {
+    const g = new THREE.Group();
+    g.position.set(b.x, 0, b.z);
+    g.add(ring(absR(b.p), new THREE.Color(css('--abs')), y, false));
+    g.add(ring(b.p * 0.33, new THREE.Color(css('--crater')), y, false));
+    overlay.add(g);
+  }
+  if (document.getElementById('optRef').checked) {
+    const g = new THREE.Group(); g.position.set(at.x, 0, at.z);
+    g.add(ring(TYPES.pen.power * 0.33, new THREE.Color(css('--ref')), y + 0.05, true));
+    overlay.add(g);
+  }
+}
+
+// ---------- flight, penetration, burst ----------
+let current = 'fab9000', state = 'ready', simT = 0, fallStart = 0;
+function burstList(t, at) {
+  const list = [{x:at.x, y:at.y, z:at.z, p:Math.min(40, t.power)}];
+  for (let i = 0; i < t.ring; i++) {
+    const a = 0.7 + i * Math.PI * 2 / t.ring;
+    list.push({x:at.x + Math.cos(a) * t.ringD, y:at.y, z:at.z + Math.sin(a) * t.ringD, p:t.ringPower});
+  }
+  return list;
+}
+
+async function arm() {
+  const t = TYPES[current];
+  const tFall = Math.sqrt(2 * H / G), x0 = VX * tFall;
+  deck.position.set(x0, H + 1.35, 0);
+  rackGroup.clear();
+  rackGroup.position.set(x0, H, 0);
+  const [rack, bomb] = await Promise.all([load(t.glb + '_rack'), load(t.glb)]);
+  rackModel = rack.clone(); bombModel = bomb.clone();
+  rackGroup.add(rackModel, bombModel);
+  if (t.ref) bombModel.scale.set(4.0 / 6.25, 1, 1); // the current penetrator, drawn as a shortened GBU-57 shape
+  falling = null; state = 'ready';
+  phase('挂架就绪');
+}
+
+function drop() {
+  if (state !== 'ready') return;
+  const t = TYPES[current];
+  falling = {obj:bombModel, pos:rackGroup.position.clone(), vel:new THREE.Vector3(-VX, 0, 0), t};
+  rackGroup.remove(bombModel);
+  scene.add(bombModel);
+  bombModel.position.copy(falling.pos);
+  state = 'falling'; fallStart = simT;
+  document.getElementById('go').disabled = true;
+  phase('投放');
+}
+
+function phase(s) { document.getElementById('phase').textContent = s; }
+
+function penetrate(f) {
+  // EarthPenetratorOps: walk the impact line, each solid cell costs its iron equivalent; stop when the budget can't pay.
+  let budget = f.t.layers, p = f.pos.clone();
+  const dir = f.vel.clone().normalize();
+  let last = null, cells = 0;
+  for (let s = 0; s < 400; s++) {
+    const c = new THREE.Vector3(Math.round(p.x), Math.ceil(p.y), Math.round(p.z));
+    const key = c.x + ',' + c.y + ',' + c.z;
+    if (key !== last) {
+      last = key;
+      const m = get(c.x, c.y, c.z);
+      if (m) {
+        const eq = ironEq(m);
+        if (eq >= 90 || budget < eq) return {at:c, cells};
+        set(c.x, c.y, c.z, AIR); budget -= eq; cells++;
+        if (budget <= 0) return {at:c, cells};
+      }
+    }
+    p.addScaledVector(dir, 0.25);
+    if (p.y < BOTTOM) break;
+  }
+  return {at:new THREE.Vector3(Math.round(p.x), Math.ceil(p.y), Math.round(p.z)), cells};
+}
+
+const fx = [];
+function fireball(x, y, z, r, delay) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.MeshBasicMaterial({color:0xffb347, transparent:true, opacity:0.9, depthWrite:false}));
+  m.position.set(x, y + 0.5, z); m.scale.setScalar(0.01); m.visible = false;
+  scene.add(m);
+  fx.push({m, r, start:simT + delay, life:1.1});
+}
+
+function blastStep(b, delay) {
+  setTimeout(() => {
+    const R = Math.ceil(b.p * 0.5) + 1, A = absR(b.p);
+    const hits = [];
+    for (let y = Math.max(BOTTOM, b.y - R); y <= Math.min(TOP, b.y + R); y++)
+      for (let z = Math.round(b.z) - R; z <= Math.round(b.z) + R; z++)
+        for (let x = Math.round(b.x) - R; x <= Math.round(b.x) + R; x++) {
+          const m = get(x, y, z);
+          if (!m || m === BEDROCK) continue;
+          const d = Math.hypot(x - b.x, y - b.y, z - b.z);
+          if (d <= A) hits.push([x, y, z, 'abs']);
+          else if (d <= b.p * craterK(m)) hits.push([x, y, z, 'crater']);
+        }
+    const absCol = new THREE.Color(css('--abs')).getHex(), crCol = new THREE.Color(css('--crater')).getHex();
+    for (const [x, y, z, k] of hits) flash.set(idx(x, y, z), k === 'abs' ? absCol : crCol);
+    rebuild();
+    setTimeout(() => {
+      for (const [x, y, z] of hits) { set(x, y, z, AIR); flash.delete(idx(x, y, z)); }
+      rebuild();
+    }, 380);
+  }, delay * 1000);
+}
+
+function burst(at) {
+  const t = falling.t;
+  scene.remove(falling.obj);
+  lastBurst = {at, t};
+  const list = burstList(t, at);
+  // The destruction service runs overlapping blasts one after another: centre first, then the ring.
+  list.forEach((b, i) => { fireball(b.x, b.y, b.z, b.p * 0.33, i * 0.55); blastStep(b, i * 0.55); });
+  phase(`起爆：中心 p${Math.round(list[0].p)}` + (t.ring ? ` + 外圈 ${t.ring}×p${t.ringPower}` : ''));
+  refreshOverlays();
+  setTimeout(() => { state = 'done'; document.getElementById('go').disabled = false; document.getElementById('go').textContent = '重 置'; }, list.length * 550 + 900);
+}
+
+// ---------- UI ----------
+function renderPick() {
+  const box = document.getElementById('pick');
+  box.innerHTML = '';
+  for (const [k, t] of Object.entries(TYPES)) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.id = 'pick-' + k;
+    b.setAttribute('aria-pressed', k === current);
+    b.innerHTML = `${t.name}<small>${t.mass ? t.mass.toLocaleString('en') + ' kg' : '对照'} · p${t.power.toFixed(0)}</small>`;
+    b.onclick = () => { current = k; reset(); };
+    box.append(b);
+  }
+}
+function renderStats() {
+  const t = TYPES[current];
+  const rows = [
+    ['全重', t.mass ? t.mass.toLocaleString('en') + ' kg' : '—（GBU-28 级）'],
+    ['装药', t.fill.toLocaleString('en') + ' kg'],
+    ['放大倍率 s', t.scale.toFixed(3)],
+    ['威力（AI/冲量）', t.power.toFixed(1)],
+    ['破坏事件', t.ring ? `中心 p40 + ${t.ring} × p${t.ringPower}` : 'p32 单发'],
+    ['外圈半径', t.ring ? t.ringD.toFixed(1) + ' m' : '—'],
+    ['绝对破坏半径', absR(Math.min(40, t.power)).toFixed(1) + ' m / 每发'],
+    ['钻穿预算', t.layers + ' 层铁当量'],
+    ['人员杀伤', `${t.damage.toFixed(0)} / ${t.dmgR.toFixed(1)} m`],
+    ['制导', t.guided ? '激光 / MITL / 坐标（入土前）' : '无，自由落体'],
+    ['VS 挂架质量', t.mass ? (t.mass + 100).toLocaleString('en') + ' kg' : '原版'],
+  ];
+  document.getElementById('stats').innerHTML = `<h2>${t.name}</h2><dl>${rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>`;
+}
+function reset() {
+  for (const f of fx) scene.remove(f.m);
+  fx.length = 0; flash.clear(); lastBurst = null; overlay.clear();
+  if (falling) scene.remove(falling.obj);
+  buildTerrain(document.getElementById('optBunker').checked);
+  rebuild(); renderPick(); renderStats();
+  const go = document.getElementById('go'); go.disabled = false; go.textContent = '投 弹';
+  controls.target.set(0, -6, 0);
+  arm();
+}
+document.getElementById('go').onclick = () => state === 'done' ? reset() : drop();
+for (const id of ['optCut', 'optBunker']) document.getElementById(id).onchange = () => id === 'optCut' ? rebuild() : reset();
+document.getElementById('optRef').onchange = refreshOverlays;
+try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme); } catch (e) {}
+new MutationObserver(applyTheme).observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
+
+// ---------- loop ----------
+function resize() {
+  const r = canvas.parentElement.getBoundingClientRect();
+  renderer.setSize(r.width, r.height, false);
+  camera.aspect = r.width / Math.max(1, r.height); camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(canvas.parentElement);
+const clock = new THREE.Clock();
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function tick() {
+  const dt = Math.min(0.05, clock.getDelta());
+  simT += dt;
+  if (state === 'falling' && falling) {
+    const f = falling, steps = 4;
+    for (let i = 0; i < steps; i++) {
+      f.vel.y -= G * dt / steps * 1.0;
+      f.pos.addScaledVector(f.vel, dt / steps);
+      if (get(Math.round(f.pos.x), Math.ceil(f.pos.y), Math.round(f.pos.z))) {
+        const r = penetrate(f);
+        phase(`入土：钻穿 ${r.cells} 格`);
+        state = 'burst'; burst(r.at); rebuild(); break;
+      }
+    }
+    f.obj.position.copy(f.pos);
+    f.obj.rotation.set(0, 0, Math.atan2(-f.vel.y, -f.vel.x));
+    document.getElementById('readout').textContent = `高度 ${Math.max(0, f.pos.y).toFixed(0)} m · 速度 ${f.vel.length().toFixed(0)} m/s`;
+    if (document.getElementById('optFollow').checked && !reduce) controls.target.lerp(new THREE.Vector3(f.pos.x * 0.5, Math.max(-6, f.pos.y * 0.5), 0), 0.06);
+  } else if (state !== 'falling') {
+    controls.target.lerp(new THREE.Vector3(0, -6, 0), 0.04);
+  }
+  for (const f of fx) {
+    const k = (simT - f.start) / f.life;
+    f.m.visible = k >= 0 && k <= 1;
+    if (!f.m.visible) continue;
+    f.m.scale.setScalar(Math.max(0.01, f.r * Math.sqrt(k)));
+    f.m.material.opacity = 0.9 * (1 - k);
+    f.m.material.color.setHSL(0.09 - 0.06 * k, 1, 0.6 - 0.25 * k);
+  }
+  controls.update();
+  renderer.render(scene, camera);
+  requestAnimationFrame(tick);
+}
+applyTheme();
+resize();
+reset();
+tick();
+</script>

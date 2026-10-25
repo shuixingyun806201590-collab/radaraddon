@@ -23,7 +23,6 @@
 - 弹药 G0–G4 已交付无占用：[归档](docs/ai/archive/2026-10-14-handoff-completed.md)。
 - 动共享文件前核对变化；不以旧职责表当实时锁。
 
-- 写卡 / Claude Opus（10-15）：EW-01…EW-14 + R6 已拆卡；W3/UI-002 待作者改卡，详见[归档](docs/ai/archive/2026-10-14-handoff-completed.md)。
 
 ## 运行/发布基线
 - 三包身份与协议：[deploy-log](docs/ai/deploy-log.md)，核对 [G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md)。
@@ -35,6 +34,7 @@
 任务卡写明 owner/基线/文件范围；文件交接不是互斥锁。
 
 ## 最近结果（最多 3 条）
+- 10-25 Claude：机载自锁/AESA性能 [卡](docs/ai/tasks/2026-10-25-airborne-radar-selflock-aesa.md)；替身过，未部署。
 - 10-25：[WR-1](docs/ai/tasks/2026-10-25-wrench-fleet-launchers.md)扳手调Fleet小发射架，待部署
 - 10-25 Opus：TAC/GA/HA-1、[CZ-1](docs/ai/tasks/2026-10-25-cz1-campaign-new-aircraft-nuke-intercept.md)通道10待测
 

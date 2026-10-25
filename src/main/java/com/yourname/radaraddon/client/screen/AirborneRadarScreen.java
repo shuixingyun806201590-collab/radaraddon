@@ -342,7 +342,7 @@ public class AirborneRadarScreen extends AbstractContainerScreen<AirborneRadarMe
     public void render(GuiGraphics g, int mx, int my, float pt) {
         if (com.yourname.radaraddon.client.ClientDisconnectGuard.closeIfSessionGone()) return;
         if (SensorFeedCache.getAirborne(menu.getBlockPos()) == null) {
-            BlockPos newest = SensorFeedCache.newestRadarPos(600_000L);
+            BlockPos newest = SensorFeedCache.newestRadarPos(600_000L, menu.getBlockPos());
             if (newest != null) SensorFeedCache.aliasAirborne(menu.getBlockPos(), newest);
         }
         if (SensorFeedCache.getAirborne(menu.getBlockPos()) == null) {

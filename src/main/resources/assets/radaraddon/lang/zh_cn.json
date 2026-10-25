@@ -1744,5 +1744,15 @@
   "subtitles.radaraddon.contest_dispatch_naval": "敌方：派遣海军单位",
   "subtitles.radaraddon.contest_node_empty": "据点争夺：节点内无人",
   "subtitles.radaraddon.nuke_siren": "防空警报：核打击",
-  "subtitles.radaraddon.nuke_fall_clock": "核弹落地倒计时：滴答"
+  "subtitles.radaraddon.nuke_fall_clock": "核弹落地倒计时：滴答",
+  "item.radaraddon.fab3000": "FAB-3000 M54 航弹",
+  "item.radaraddon.fab9000": "FAB-9000 M54 航弹",
+  "item.radaraddon.gbu57": "GBU-57A/B 巨型钻地弹",
+  "block.radaraddon.fab3000_rack": "挂架（FAB-3000）",
+  "block.radaraddon.fab9000_rack": "挂架（FAB-9000）",
+  "block.radaraddon.gbu57_rack": "挂架（GBU-57）",
+  "entity.radaraddon.heavy_bomb": "重型航弹",
+  "itemGroup.radaraddon.heavy_bombs": "重型航弹",
+  "item.radaraddon.heavy_bomb.stats": "重 %s kg · 装药 %s kg · 威力 %s",
+  "item.radaraddon.heavy_bomb.load": "手持右键空挂架装弹；红石信号投放"
 }

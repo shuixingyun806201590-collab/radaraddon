@@ -1,0 +1,5 @@
+__pycache__/
+reference/
+preview/*.png
+preview/validation.json
+preview/server*.log
