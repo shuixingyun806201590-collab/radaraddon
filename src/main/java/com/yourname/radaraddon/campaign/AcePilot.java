@@ -1,6 +1,8 @@
 package com.yourname.radaraddon.campaign;
 
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.compat.taov.TaovAirFlightBridge;
+import com.yourname.radaraddon.deadlystrike.DsNoxesSpar;
 import com.yourname.radaraddon.vs2.KinematicShipVelocity;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VS2ShipOps;
@@ -70,6 +72,9 @@ public final class AcePilot {
 	static final long FLOOR_EVERY = 10;
 	/** Launch of a fresh spawn: below LAUNCH_BELOW m/s on its first flown tick, set level at LAUNCH_SPEED. */
 	static final double LAUNCH_BELOW = 20, LAUNCH_SPEED = 60;
+	/** Rival pursuit (dogfight): look-up period (ticks), pass-above distance and lowest height we steer down from (m). */
+	static final long RIVAL_EVERY = 20;
+	static final double SEPARATION = 90, DOGFIGHT_FLOOR = 80;
 	/** Overshot (foe behind and opening, past REVERSE_MIN): back round over the top or under the bottom at once. */
 	static final double REVERSE_MIN = 120;
 
@@ -81,7 +86,8 @@ public final class AcePilot {
 	private static final Map<Long, Long> NATIVE = new HashMap<>();
 	private static final Set<Long> LOGGED = new HashSet<>();
 	private static final Map<Long, Long> TUNED = new HashMap<>(), FLOORED = new HashMap<>();
-	private static final Set<Long> LAUNCHED = new HashSet<>();
+	private static final Set<Long> LAUNCHED = new HashSet<>(), STEERING = new HashSet<>();
+	private static final Map<Long, long[]> RIVAL = new HashMap<>();
 	private static final String[][] LINES = {
 			{"想咬我的尾巴？太嫩了。", "冲过头了吧，菜鸟。"},
 			{"看好了，这才叫飞行。", "转一圈你就跟丢了？"},
@@ -133,7 +139,12 @@ public final class AcePilot {
 				TUNED.put(sid, now + RETUNE);
 				tune(l, sid);
 			}
-			tick(l, sid, ship, nearestFoe(l, VsPhysics.worldPos(ship), sid), true);
+			// The "-2" side first (user 10-25: "本来就是让 FV80 打 noxes2"; TAOV leaves AIs of one team alone, both are pirates): we fly the
+			// pursuit ourselves; the nearest player only when no such rival is near.
+			Object rival = rival(l, sid, ship, now);
+			AceManeuver fig = tick(l, sid, ship, rival != null ? rival : nearestFoe(l, VsPhysics.worldPos(ship), sid), true);
+			if (fig == null && rival != null) dogfight(l, sid, ship, rival);
+			else if (STEERING.remove(sid)) TaovAirFlightBridge.release(l, ship);
 		}
 	}
 
@@ -156,6 +167,60 @@ public final class AcePilot {
 		if (n.tune != null && n.tune.length > 0) n.tune[0] = v;
 		n.argVal = v;
 		return n;
+	}
+
+	/** The nearest "-2" hull (DsNoxesSpar.rivals: noxes2, noxes-FOX2-2, noxes-FOX3-2) within NATIVE_FOE_RANGE, looked up every RIVAL_EVERY ticks. */
+	private static Object rival(ServerLevel l, long sid, Object ship, long now) {
+		long[] seen = RIVAL.get(sid);
+		if (seen == null || now - seen[1] >= RIVAL_EVERY || now < seen[1]) {
+			long best = 0;
+			Vec3 from = VsPhysics.worldPos(ship);
+			double bestD = NATIVE_FOE_RANGE * NATIVE_FOE_RANGE;
+			if (from != null) {
+				for (Object other : VS2ReflectionHelper.getAllShips(l)) {
+					long id = VS2ReflectionHelper.getShipId(other);
+					if (id <= 0 || id == sid || !DsNoxesSpar.rivals(l, sid, id)) continue;
+					Vec3 at = VsPhysics.worldPos(other);
+					if (at == null) continue;
+					double d = at.distanceToSqr(from);
+					if (d < bestD) {
+						bestD = d;
+						best = id;
+					}
+				}
+			}
+			if (RIVAL.size() > 64) RIVAL.clear();
+			long was = seen == null ? 0 : seen[0];
+			seen = new long[]{best, now};
+			RIVAL.put(sid, seen);
+			if (best != 0 && best != was) {
+				RadarAddonMod.LOGGER.info("Ace ship {} engages ship {} ({})", sid, best, DsNoxesSpar.label(l, best));
+				AceTrace.event(l, sid, "engage ship " + best + " (" + DsNoxesSpar.label(l, best) + ")");
+			}
+		}
+		return seen[0] == 0 ? null : VsPhysics.shipById(l, seen[0]);
+	}
+
+	/**
+	 * Gun pursuit of a rival hull through TAOV's flight controller (TaovAirFlightBridge, as the fighter AI steers): nose at where it will
+	 * be after the rounds' flight time; inside SEPARATION aim above it so the two hulls pass rather than meet; never down near the ground;
+	 * fast while far, its speed plus a margin when close. The guns fire from tick() when it sits in the cone.
+	 */
+	private static void dogfight(ServerLevel l, long sid, Object ship, Object foe) {
+		Vec3 pos = VsPhysics.worldPos(ship), fp = VsPhysics.worldPos(foe);
+		if (pos == null || fp == null) return;
+		Vec3 fv = VsPhysics.pointVelocity(foe, fp);
+		if (fv == null) fv = Vec3.ZERO;
+		double d = fp.distanceTo(pos);
+		Vec3 aim = fp.add(fv.scale(Math.min(1.5, d / 300.0)));
+		if (d < SEPARATION) aim = aim.add(0, 40, 0);
+		Vec3 dir = aim.subtract(pos);
+		if (dir.lengthSqr() < 1e-6) return;
+		dir = dir.normalize();
+		if (agl(l, pos) < DOGFIGHT_FLOOR && dir.y < .3) dir = new Vec3(dir.x, .3, dir.z).normalize();
+		double speed = d > 600 ? TUNE_SPEED + 20 : Math.max(60, Math.min(TUNE_SPEED + 20, fv.length() + 20));
+		TaovAirFlightBridge.tickTakeover(l, ship, dir.x, dir.y, dir.z, speed);
+		STEERING.add(sid);
 	}
 
 	/** The nearest player within NATIVE_FOE_RANGE: their VS vehicle when in one, else the player (on foot or in an entity vehicle). */
@@ -313,6 +378,8 @@ public final class AcePilot {
 	static void release(ServerLevel l, long sid, Object ship) {
 		AceManeuver m = ACTIVE.get(sid);
 		if (m != null) end(l, sid, ship, m, false);
+		if (STEERING.remove(sid)) TaovAirFlightBridge.release(l, ship);
+		RIVAL.remove(sid);
 	}
 
 	private static void forget(long sid) {
@@ -470,6 +537,24 @@ public final class AcePilot {
 		return foe instanceof Entity ? "player" : "vs";
 	}
 
+	/** The foe's name for the trace: the player's, or the hull's label (noxes2 …). */
+	static String foeLabel(ServerLevel l, Object foe) {
+		if (foe instanceof Entity e) return e.getName().getString();
+		long id = foe == null ? 0 : VS2ReflectionHelper.getShipId(foe);
+		return id <= 0 ? "" : DsNoxesSpar.label(l, id);
+	}
+
+	/** An ace hull flown here lies within range of pos (BvrAirGhost: the "-2" side flies our fighter AI to hunt it). */
+	public static boolean aceNear(ServerLevel l, Vec3 pos, double range) {
+		if (pos == null || NATIVE.isEmpty()) return false;
+		for (long sid : NATIVE.keySet()) {
+			Object ship = VsPhysics.shipById(l, sid);
+			Vec3 at = ship == null ? null : VsPhysics.worldPos(ship);
+			if (at != null && at.distanceToSqr(pos) < range * range) return true;
+		}
+		return false;
+	}
+
 	private static double agl(ServerLevel l, Vec3 p) {
 		BlockPos col = BlockPos.containing(p);
 		if (!CampaignChunks.loaded(l, col)) return 1000;
@@ -561,6 +646,8 @@ public final class AcePilot {
 		TUNED.clear();
 		FLOORED.clear();
 		LAUNCHED.clear();
+		STEERING.clear();
+		RIVAL.clear();
 		HEADON.clear();
 		NATIVE.clear();
 		LOGGED.clear();

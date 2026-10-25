@@ -18,7 +18,7 @@ import java.util.Locale;
  * object per line.
  * <pre>
  * {"k":"fly","t":tick,"ship":id,"s":"taov"|figure,"ft":0..1,"p":[x,y,z],"v":[m/s],"n":[nose],"w":[right wing],"agl":m,
- *  "f":[foe x,y,z],"fv":[foe m/s],"fk":"player"|"vs","boost":bool}      every SAMPLE ticks between figures, FIGURE_SAMPLE in one
+ *  "f":[foe x,y,z],"fv":[foe m/s],"fk":"player"|"vs","fl":foe name,"boost":bool}      every SAMPLE ticks between figures, FIGURE_SAMPLE in one
  * {"k":"ev","t":tick,"ship":id,"msg":"start cobra …"}                      figure start / end / pull-out
  * </pre>
  * Top-level class.
@@ -43,6 +43,8 @@ final class AceTrace {
 				.append(",\"w\":").append(v(wing, true)).append(",\"agl\":").append(f1(agl));
 		if (fp != null) {
 			b.append(",\"f\":").append(v(fp, false)).append(",\"fk\":\"").append(AcePilot.foeKind(foe)).append('"');
+			String fl = AcePilot.foeLabel(l, foe);
+			if (!fl.isEmpty()) b.append(",\"fl\":\"").append(fl.replace("\\", "").replace("\"", "'")).append('"');
 			if (fv != null) b.append(",\"fv\":").append(v(fv, false));
 		}
 		b.append(",\"boost\":").append(boost).append('}');

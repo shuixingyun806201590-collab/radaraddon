@@ -78,7 +78,11 @@ public final class BvrAirGhost {
 		}
 		BvrAirFitScan scan = BvrAirFitScan.scan(sl, pos);
 		FIT_AT.put(myId, gt);
-		if (scan.brain || !scan.gear) {
+		// The "-2" side hunts the ace (user 10-25 "本来就是让 FV80 打 noxes2"): a gun-only noxes2 has no racks, so TAOV flew it, and TAOV
+		// leaves AIs of its own team alone; with an ace within ACE_HUNT our fighter AI flies it (it picks DsNoxesSpar rivals first).
+		boolean hunter = !scan.brain && !scan.gear && aceRival(sl, myId)
+				&& com.yourname.radaraddon.campaign.AcePilot.aceNear(sl, VS2ReflectionHelper.getShipPos(VS2ReflectionHelper.getShipManagingPos(sl, pos)), ACE_HUNT);
+		if (scan.brain || !scan.gear && !hunter) {
 			removePilot(myId, sl);
 			WORLDS.put(myId, sl);
 			FIT_AT.put(myId, gt);
@@ -87,6 +91,13 @@ public final class BvrAirGhost {
 		}
 		FIT.put(myId, FIT_RUN);
 		return true;
+	}
+
+	static final double ACE_HUNT = 2000;
+
+	private static boolean aceRival(ServerLevel sl, long myId) {
+		String me = com.yourname.radaraddon.deadlystrike.DsNoxesSpar.label(sl, myId);
+		return com.yourname.radaraddon.deadlystrike.DsNoxesSpar.rivals(me, com.yourname.radaraddon.campaign.AcePilot.BLUEPRINT_NAME);
 	}
 
 	private static boolean isAirClass(Object be) {

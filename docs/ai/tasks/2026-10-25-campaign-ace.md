@@ -76,3 +76,5 @@
 - 2026-10-25 用户 `ace_20261025_081605.ndjson` + 截图："没看出来王牌在哪里，noxes2 也没使用机炮"。
   - 轨迹证据：每 tick 1 行（维度修复生效）；速度 80–90 m/s（旋钮生效）；"对手 player" 全程 1–2 m 且随机体升降 → 玩家被 `/cai spawn` 生成的机体兜在机身上一路带飞（截图一即站在机上）；唯一一次眼镜蛇是对背上的玩家做的。生成后 0 速俯冲，第 6.4 s 地形下限（施力）被 TAOV 抵消，第 12 s 落地。日志无 "AI fighter nose gun" → noxes2 未走本模组机头炮（推测由 TAOV 驾驶）。
   - 修复（编译/运行待验）：`nearestFoe` 跳过站在自身船体 AABB(+4) 内的玩家；首次以 <20 m/s 飞行时水平弹射到 60 m/s；地形下限改为直接设速度（水平 ≥60 m/s、+12 m/s 爬升、机头抬 10°，每 10 tick 至多一次）。新 `ai/AiGunWhy`：每个 TAOV AI 航空器每 200 tick 经 AiGunStock 补空弹箱（不论谁驾驶），每 600 tick 记 "AI fighter guns: … flown by … gun stations … rounds … last miss"。test_campaign_ace 27 通过。
+- 2026-10-25 用户："本来就是让 FV80 打 noxes2"；"敌机也抓的是 noxes2"（机动台回放里红色对手是背上的玩家）。我误把王牌对手做成了玩家。
+  - 改动（编译/运行待验）：`AcePilot.rival` 每 20 tick 在 1500 格内找最近的 `DsNoxesSpar.rivals`（noxes2 / FOX2-2 / FOX3-2），有则以它为对手（机动、机炮、加力都对它），机动间隙由 `dogfight` 经 `TaovAirFlightBridge.tickTakeover` 自己驾驶：机头指向对手 + 速度×飞行时间（≤1.5 s）的提前点；90 m 内瞄其上方 40 m 交错不相撞；离地 <80 m 不下压；远时 110 m/s、近时对手速度 +20（60–110）。无对手时释放回 TAOV、找玩家。BvrAirGhost：无挂架的 "-2" 方在 2000 格内有王牌时由本模组战斗机 AI 驾驶（TAOV 不打同队 AI）。轨迹新增 "fl" 对手名，机动台红标与面板显示（模拟对手标 "noxes2（示意）"）。test_campaign_ace 28 通过。
