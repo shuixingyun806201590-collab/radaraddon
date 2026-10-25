@@ -199,6 +199,7 @@ public abstract class MixinAbstractArrowMunitionLife {
         Entity target = hit.getEntity();
         if (!MunitionAirburst.canBeStruck(target)) return;
         AbstractArrow self = (AbstractArrow) (Object) this;
+        if (MunitionAirburst.sameLauncher(self, target)) return; // own salvo (also kept out by MixinProjectileSameLauncher)
         if (MunitionAirburst.isVulnerableMunition(self)) {
             MunitionAirburst.detonate(target);
             return;

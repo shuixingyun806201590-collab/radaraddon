@@ -11,15 +11,17 @@ import com.yourname.radaraddon.compat.taov.TaovFlightEnvelope;
  * <ol>
  * <li>APPROACH from afar at APPROACH_AGL straight at the target; DIVE when DIVE_START m out with the target ahead (else ORBIT to set up).</li>
  * <li>DIVE at the rocket lead point (no steeper than DIVE_MAX): rockets ROCKET_MIN..ROCKET_MAX m out with the lead inside ROCKET_CONE,
- * gun GUN_MIN..GUN_MAX m with its lead inside GUN_CONE. Pull out inside PULL_RANGE m or when the descent would reach PULL_FLOOR m above
- * the ground within FLOOR_LOOK s (or the target fell behind us inside MISS_RANGE m): the pass ends.</li>
+ * gun GUN_MIN..GUN_MAX m with its lead inside GUN_CONE (user 10-25: "离400m的时候再打火箭弹和机炮"). Pull out inside PULL_RANGE m ("200m
+ * 拉起"), BLOCK_EARLY m sooner when terrain / a building is in front (GaPicture.blocked: "提前100m拉开侧飞"), or when the descent would
+ * reach PULL_FLOOR m above the ground within DIVE_LOOK s (or the target fell behind us inside MISS_RANGE m): the pass ends. In a dive the
+ * ground checks look DIVE_LOOK s ahead (GaPicture.aglNear), not FLOOR_LOOK: the 4 s look ended an 18-35 degree dive 330-480 m out.</li>
  * <li>EGRESS: fly on over the target on the pass heading, climbing, at full speed, flares every EGRESS_FLARE_GAP s for EGRESS_FLARE_TIME
- * s, until EGRESS_RANGE (800) m beyond it.</li>
+ * s, until EGRESS_RANGE (800) m beyond it; after a blocked pass the heading is SIDE_BREAK off to GaPicture.breakSide, climbing BLOCK_CLIMB.</li>
  * <li>ORBIT at ORBIT_RADIUS m and ORBIT_AGL, alternately one way and the other, until the bearing from the target is REATTACK_TURN off
  * the one we left by (a new angle every pass), then DIVE again.</li>
  * </ol>
- * AGM (user: "远处如果有VS海面和地面单位就会发射两颗AGM"): from the current nose whatever the phase, at the nearest VS hull on the ground
- * / sea AGM_MIN..AGM_MAX m out inside AGM_CONE (horizontal), one salvo per pass, AGM_GAP s apart at least. Speed: the same band and full-turn-cap rule as
+ * AGM (user: "两颗AGM", "600m的时候就打AGM"): from the current nose whatever the phase, at the pass target if it is a VS hull on the
+ * ground / sea, else the nearest one, AGM_MIN..AGM_MAX m out inside AGM_CONE, one salvo per pass, AGM_GAP s apart at least. Speed: the same band and full-turn-cap rule as
  * TacPlanner.guard.
  */
 public final class GaPlanner {
@@ -27,15 +29,15 @@ public final class GaPlanner {
 	}
 
 	static final double DEG = Math.PI / 180.0;
-	static final double FLOOR_AGL = 50, FLOOR_LOOK = 4, FLOOR_CLIMB = 0.4, HARD_FLOOR = 25;
+	static final double FLOOR_AGL = 50, FLOOR_LOOK = 4, FLOOR_CLIMB = 0.4, HARD_FLOOR = 25, DIVE_LOOK = 1.5;
 	static final double PATROL_AGL_LO = 250, PATROL_AGL_HI = 500, PATROL_RADIUS = 700;
 	static final double DEFEND_TTI = 6, FLARE_TTI = 4, FLARE_GAP = 1.0;
 	static final double APPROACH_AGL = 500, HOLD_BAND = 60, APPROACH_ADD = 10;
-	static final double AGM_MIN = 1500, AGM_MAX = 4000, AGM_CONE = 35 * DEG, AGM_GAP = 12;
+	static final double AGM_MIN = 250, AGM_MAX = 600, AGM_CONE = 30 * DEG, AGM_GAP = 12;
 	static final double DIVE_START = 1500, DIVE_MAX = 35 * DEG, BAD_ANGLE = 60 * DEG, MISSED = 100 * DEG, MISS_RANGE = 500;
-	static final double ROCKET_MIN = 300, ROCKET_MAX = 1200, ROCKET_CONE = 4 * DEG, ROCKET_SPEED = 80;
-	static final double GUN_MIN = 120, GUN_MAX = 900, GUN_CONE = 4 * DEG, ROCKET_STEER = 540;
-	static final double PULL_RANGE = 300, PULL_FLOOR = 80;
+	static final double ROCKET_MIN = 200, ROCKET_MAX = 400, ROCKET_CONE = 4 * DEG, ROCKET_SPEED = 80;
+	static final double GUN_MIN = 200, GUN_MAX = 400, GUN_CONE = 8 * DEG, ROCKET_STEER = 300;
+	static final double PULL_RANGE = 200, PULL_FLOOR = 40, BLOCK_EARLY = 100, SIDE_BREAK = 75 * DEG, BLOCK_CLIMB = 0.35;
 	static final double EGRESS_RANGE = 800, EGRESS_CLIMB = 0.2, EGRESS_FLARE_TIME = 3, EGRESS_FLARE_GAP = 0.7, EGRESS_MAX = 25;
 	static final double ORBIT_RADIUS = 800, ORBIT_AGL = 450, ORBIT_MIN = 4, ORBIT_MAX = 40, REATTACK_TURN = 90 * DEG, TURN_IN_TOL = 20 * DEG;
 	static final double MIN_CLEAR = 40, SEP_LEAD = 1.0;
@@ -74,7 +76,7 @@ public final class GaPlanner {
 		if (p.hasAgm && p.agm > 0 && m.agmPass != m.passes && p.t - m.lastAgm >= AGM_GAP && nose.flat().len() > 0.3) {
 			TacV arel = p.apos.sub(p.pos);
 			double ra = arel.len();
-			if (ra >= AGM_MIN && ra <= AGM_MAX && nose.flat().angle(arel.flat()) < AGM_CONE) {
+			if (ra >= AGM_MIN && ra <= AGM_MAX && nose.angle(arel) < AGM_CONE) {
 				fireAgm = true;
 				m.lastAgm = p.t;
 				m.agmPass = m.passes;
@@ -89,18 +91,19 @@ public final class GaPlanner {
 
 	static GaCommand steer(GaPicture p, GaMemory m, TacV nose, double tti, TacV mrel) {
 		double cruise = cruise(p), vmax = cruise + SPEED_MAX_ADD;
-		// 1 ground (a dive that gets here has ended its pass)
-		if (p.agl < HARD_FLOOR || p.aglAhead < FLOOR_AGL) {
-			if (m.phase == GaMode.DIVE) endPass(p, m, nose);
+		// 1 ground (a dive that gets here has ended its pass; in a dive the look is DIVE_LOOK s)
+		double ahead = m.phase == GaMode.DIVE ? p.aglNear : p.aglAhead;
+		if (p.agl < HARD_FLOOR || ahead < FLOOR_AGL) {
+			if (m.phase == GaMode.DIVE) endPass(p, m, nose, false);
 			TacV h = nose.flat().unit();
 			if (h.len() < 0.5) h = p.vel.flat().unit();
 			if (h.len() < 0.5) h = new TacV(0, 0, 1);
 			return new GaCommand(GaMode.FLOOR, h.scale(Math.sqrt(1 - FLOOR_CLIMB * FLOOR_CLIMB)).add(TacV.UP.scale(FLOOR_CLIMB)), cruise,
-					"离地 " + Math.round(p.agl) + " m，前方最低 " + Math.round(p.aglAhead) + " m");
+					"离地 " + Math.round(p.agl) + " m，前方最低 " + Math.round(ahead) + " m");
 		}
 		// 2 missile: beam it (a dive is abandoned)
 		if (tti < DEFEND_TTI) {
-			if (m.phase == GaMode.DIVE) endPass(p, m, nose);
+			if (m.phase == GaMode.DIVE) endPass(p, m, nose, false);
 			TacV los = mrel.flat().unit(), a = los.yaw(90 * DEG), b = los.yaw(-90 * DEG);
 			TacV beam = a.dot(nose) >= b.dot(nose) ? a : b;
 			if (p.agl > 3 * FLOOR_AGL) beam = beam.scale(0.95).add(new TacV(0, -0.3, 0)).unit();
@@ -136,12 +139,12 @@ public final class GaPlanner {
 		// 5 a new target: start a pass
 		if (m.phase == GaMode.PATROL) {
 			if (rh > ORBIT_RADIUS * 1.5) setPhase(m, GaMode.APPROACH, p.t);
-			else if (rh < DIVE_START && offNose < BAD_ANGLE && p.agl > 2 * PULL_FLOOR) setPhase(m, GaMode.DIVE, p.t);
+			else if (rh < DIVE_START && offNose < BAD_ANGLE && p.agl > 2 * PULL_FLOOR) startDive(p, m, bearing);
 			else startOrbit(p, m, bearing);
 		}
 		if (m.phase == GaMode.APPROACH) {
 			if (rh < DIVE_START) {
-				if (offNose < BAD_ANGLE) setPhase(m, GaMode.DIVE, p.t);
+				if (offNose < BAD_ANGLE) startDive(p, m, bearing);
 				else startOrbit(p, m, bearing);
 			} else {
 				TacV d = relH.unit().add(new TacV(0, hold(p.agl, APPROACH_AGL), 0)).unit();
@@ -150,10 +153,10 @@ public final class GaPlanner {
 		}
 		if (m.phase == GaMode.DIVE) {
 			TacV rAim = rocketLead(p.pos, p.vel, p.tpos, p.tvel), gAim = TacPlanner.gunLead(p.pos, p.tpos, p.tvel);
-			boolean pull = r < PULL_RANGE || p.agl + Math.min(0, p.vel.y) * FLOOR_LOOK < PULL_FLOOR;
+			boolean pull = r < PULL_RANGE + (p.blocked ? BLOCK_EARLY : 0) || p.agl + Math.min(0, p.vel.y) * DIVE_LOOK < PULL_FLOOR;
 			// overflown: the target is behind us and close (not the turn-in from the orbit, where the nose is still coming round)
 			boolean missed = rh > 1 && rh < MISS_RANGE && offNose > MISSED;
-			if (pull || missed) endPass(p, m, nose);
+			if (pull || missed) endPass(p, m, nose, p.blocked && !missed);
 			else {
 				TacV d = (r > ROCKET_STEER ? rAim : gAim).sub(p.pos).unit();
 				double minY = -Math.sin(DIVE_MAX);
@@ -178,7 +181,8 @@ public final class GaPlanner {
 			TacV h = new TacV(Math.sin(m.passHeading), 0, Math.cos(m.passHeading));
 			if (rh > EGRESS_RANGE && relH.dot(h) < 0 || p.t - m.phaseSince > EGRESS_MAX) startOrbit(p, m, bearing);
 			else {
-				GaCommand c = new GaCommand(GaMode.EGRESS, h.add(new TacV(0, EGRESS_CLIMB, 0)).unit(), vmax, "飞越脱离 " + Math.round(rh) + " m");
+				GaCommand c = new GaCommand(GaMode.EGRESS, h.add(new TacV(0, m.sideBreak ? BLOCK_CLIMB : EGRESS_CLIMB, 0)).unit(), vmax,
+						(m.sideBreak ? "前方有遮挡，侧飞脱离 " : "飞越脱离 ") + Math.round(rh) + " m");
 				if (p.t - m.phaseSince < EGRESS_FLARE_TIME && p.t - m.lastFlare >= EGRESS_FLARE_GAP) {
 					c.flare = true;
 					m.lastFlare = p.t;
@@ -189,7 +193,7 @@ public final class GaPlanner {
 		// ORBIT: round the target until the bearing comes to the new attack angle, then turn in
 		double since = p.t - m.phaseSince, diff = wrap(m.attackBearing - bearing);
 		if (since >= ORBIT_MIN && rh > ORBIT_RADIUS * 0.6 && (Math.abs(diff) < TURN_IN_TOL || since > ORBIT_MAX)) {
-			setPhase(m, GaMode.DIVE, p.t);
+			startDive(p, m, bearing);
 			return new GaCommand(GaMode.DIVE, relH.unit().add(new TacV(0, -0.2, 0)).unit(), cruise, "找到角度，转入攻击");
 		}
 		TacV tangent = new TacV(out.z, 0, -out.x).scale(m.orbitSide);
@@ -205,19 +209,38 @@ public final class GaPlanner {
 		}
 	}
 
-	/** The pass is over: fly on along the heading we had. */
-	static void endPass(GaPicture p, GaMemory m, TacV nose) {
+	/** The pass is over: fly on along the heading we had, or SIDE_BREAK off it to breakSide when something is in front (side). */
+	static void endPass(GaPicture p, GaMemory m, TacV nose, boolean side) {
 		TacV h = p.vel.flat();
 		if (h.len() < 1) h = nose.flat();
-		m.passHeading = Math.atan2(h.x, h.z);
+		m.passHeading = Math.atan2(h.x, h.z) + (side ? (p.breakSide < 0 ? -1 : 1) * SIDE_BREAK : 0);
+		m.sideBreak = side;
 		m.passes++;
 		setPhase(m, GaMode.EGRESS, p.t);
 	}
 
-	/** Orbit the other way from last time; attack next from REATTACK_TURN further round. */
+	static void startDive(GaPicture p, GaMemory m, double bearing) {
+		m.diveBearing = bearing;
+		setPhase(m, GaMode.DIVE, p.t);
+	}
+
+	/**
+	 * Before any pass: orbit the other way from last time and attack from REATTACK_TURN further round. After a pass: attack from
+	 * REATTACK_TURN either side of the bearing we last dived from, the nearer round the orbit (on a tie, the other way from last time),
+	 * so the new angle holds after a side-break too (10-25 tower run: 22 degrees off when measured from where the break left us).
+	 */
 	static void startOrbit(GaPicture p, GaMemory m, double bearing) {
-		m.orbitSide = -m.orbitSide;
-		m.attackBearing = wrap(bearing + m.orbitSide * REATTACK_TURN);
+		if (m.passes == 0) {
+			m.orbitSide = -m.orbitSide;
+			m.attackBearing = wrap(bearing + m.orbitSide * REATTACK_TURN);
+		} else {
+			double d1 = wrap(m.diveBearing + REATTACK_TURN - bearing), d2 = wrap(m.diveBearing - REATTACK_TURN - bearing);
+			double a1 = Math.abs(d1), a2 = Math.abs(d2);
+			double other = m.orbitSide > 0 ? (d1 < 0 ? d1 : d2) : (d1 >= 0 ? d1 : d2);
+			double d = a1 < a2 - 1e-9 ? d1 : a2 < a1 - 1e-9 ? d2 : other;
+			m.orbitSide = d >= 0 ? 1 : -1;
+			m.attackBearing = wrap(bearing + d);
+		}
 		setPhase(m, GaMode.ORBIT, p.t);
 	}
 
@@ -245,9 +268,9 @@ public final class GaPlanner {
 		TacV nose = p.nose.unit().len() < 0.5 ? new TacV(0, 0, 1) : p.nose.unit();
 		TacV d = c.dir == null || !c.dir.finite() || c.dir.len() < 1e-6 ? nose : c.dir.unit();
 		if (c.mode != GaMode.FLOOR) {
-			double v = Math.max(p.vel.len(), 30);
+			double v = Math.max(p.vel.len(), 30), look = c.mode == GaMode.DIVE ? DIVE_LOOK : FLOOR_LOOK;
 			double minY = p.agl < FLOOR_AGL * 1.5 ? 0 : -1;
-			if (p.agl + d.y * v * FLOOR_LOOK < FLOOR_AGL) minY = Math.max(minY, 0.1);
+			if (p.agl + d.y * v * look < FLOOR_AGL) minY = Math.max(minY, 0.1);
 			if (d.y < minY) {
 				TacV h = d.flat().unit();
 				if (h.len() < 0.5) h = nose.flat().unit();

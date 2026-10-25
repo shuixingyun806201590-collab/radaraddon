@@ -169,7 +169,8 @@ public final class WeaponDestructionService extends SavedData {
 
     void secondary(ServerLevel level,DestructionJob job){
         Entity source=job.request.source()==null?null:level.getEntity(job.request.source());
-        com.yourname.radaraddon.combat.MunitionAirburst.onBlast(level,job.request.center(),(float)job.request.profile().power(),source);
+        Long launch=LAUNCH.get(job.request.id());
+        com.yourname.radaraddon.combat.MunitionAirburst.onBlast(level,job.request.center(),(float)job.request.profile().power(),source,launch==null?0L:launch,job.request.owner());
         com.yourname.radaraddon.strike.StrikeZoneOps.onForgeExplosion(level,descriptor(level,job.request,job.request.center()));
     }
 

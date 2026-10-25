@@ -74,7 +74,18 @@ public final class MunitionAirburst {
         onBlast(sl, explosion.getPosition(), Math.max(radius, 3f), explosion.getExploder());
     }
 
+    /** Blast whose launcher is read off the exploder (its launch ship, else its owner / itself); see {@link #sameLauncher}. */
     public static void onBlast(ServerLevel sl, Vec3 epicenter, float radius, @Nullable Entity exploder) {
+        onBlast(sl, epicenter, radius, exploder, ShipDamageEvents.launchShipOf(exploder), shooterOf(exploder));
+    }
+
+    /**
+     * A blast never sets off munitions from its own launcher (launchShip, else owner): one round's impact set off the next in the same
+     * salvo 2 m behind it, and so on back up the stream (user 10-25: pod rockets "总是会被其他火箭弹近炸打爆", "几乎所有的弹都这样").
+     * launchShip / owner = the blast round's (WeaponDestructionService.LAUNCH and the request owner when the round is already gone).
+     * Munitions from any other launcher are struck as before.
+     */
+    public static void onBlast(ServerLevel sl, Vec3 epicenter, float radius, @Nullable Entity exploder, long launchShip, @Nullable UUID owner) {
         if (sl == null || epicenter == null || radius < 0.4f) return;
         int depth = DEPTH.get();
         if (depth >= 6) return;
@@ -87,11 +98,11 @@ public final class MunitionAirburst {
             AABB box = AABB.ofSize(epicenter, reach * 2.0, reach * 2.0, reach * 2.0);
             // 禁止 getEntities(exploder)：飞弹当查询实体会被 VS 拖进船坞。
             for (Entity e : sl.getEntities((Entity) null, box, MunitionAirburst::canBeStruck)) {
-                applyBlast(e, epicenter, radius, reach, exploder, seen);
+                applyBlast(e, epicenter, radius, reach, exploder, launchShip, owner, seen);
             }
             for (var entry : ActiveMissileIndex.query(sl, epicenter, reach + 4.0)) {
                 Entity e = com.yourname.radaraddon.ActiveMissileIndex.resolve(sl, entry.id());
-                if (e != null) applyBlast(e, epicenter, radius, reach, exploder, seen);
+                if (e != null) applyBlast(e, epicenter, radius, reach, exploder, launchShip, owner, seen);
             }
         } finally {
             DEPTH.set(depth);
@@ -99,9 +110,38 @@ public final class MunitionAirburst {
         }
     }
 
+    /**
+     * Munition e came from this launcher: the same launch ship (ShipDamageEvents.launchShipOf: host ship / launch_ship), or, for rounds
+     * fired by hand, the same owner. A launcher's rounds never set each other off (blasts, sweeps, collisions); 0 / null = unknown.
+     */
+    public static boolean sameLauncher(@Nullable Entity e, long launchShip, @Nullable UUID owner) {
+        if (e == null || launchShip <= 0 && owner == null) return false;
+        if (launchShip > 0 && ShipDamageEvents.launchShipOf(e) == launchShip) return true;
+        return owner != null && owner.equals(ownerOf(e));
+    }
+
+    /** Both munitions from one launcher (see {@link #sameLauncher(Entity, long, UUID)}). */
+    public static boolean sameLauncher(@Nullable Entity a, @Nullable Entity b) {
+        return a != null && b != null && a != b && sameLauncher(b, ShipDamageEvents.launchShipOf(a), ownerOf(a));
+    }
+
+    @Nullable
+    private static UUID ownerOf(@Nullable Entity e) {
+        Entity o = e instanceof Projectile p ? p.getOwner() : null;
+        return o == null ? null : o.getUUID();
+    }
+
+    /** Who fired the blast: a round's owner, else the exploding entity itself (a weapon whose explosion names the shooter). */
+    @Nullable
+    private static UUID shooterOf(@Nullable Entity exploder) {
+        if (exploder == null) return null;
+        return exploder instanceof Projectile ? ownerOf(exploder) : exploder.getUUID();
+    }
+
     private static void applyBlast(Entity e, Vec3 epicenter, float radius, double reach,
-                                   @Nullable Entity exploder, Set<UUID> seen) {
+                                   @Nullable Entity exploder, long launchShip, @Nullable UUID owner, Set<UUID> seen) {
         if (!canBeStruck(e)) return;
+        if (sameLauncher(e, launchShip, owner)) return;
         if (exploder != null && (exploder == e || exploder.getUUID().equals(e.getUUID()))) return;
         // A campaign round's burst never sets off the campaign's own rounds nearby (a PAC salvo converging on one target chain-exploded).
         if (exploder != null && exploder.getPersistentData().getLong("CampaignSource") != 0 && e.getPersistentData().getLong("CampaignSource") != 0) return;
@@ -157,7 +197,7 @@ public final class MunitionAirburst {
     }
 
     private static boolean trySegmentHit(Entity shell, @Nullable Entity m, Vec3 from, Vec3 to, double pad) {
-        if (!canBeStruck(m) || m == shell) return false;
+        if (!canBeStruck(m) || m == shell || sameLauncher(shell, m)) return false;
         AABB box = m.getBoundingBox().inflate(pad);
         if (box.clip(from, to).isEmpty() && !box.intersects(shell.getBoundingBox().inflate(pad * 0.35))) {
             return false;

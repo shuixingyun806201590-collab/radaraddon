@@ -32,6 +32,8 @@ public abstract class MixinAbstractCannonProjectileMunition {
     @Unique
     private static Method radar$isBig;
     @Unique
+    private static Method radar$sameLauncher;
+    @Unique
     private static Float radar$autoHits;
     @Unique
     private static Float radar$bigHits;
@@ -54,6 +56,9 @@ public abstract class MixinAbstractCannonProjectileMunition {
                 return;
             }
             Entity self = (Entity) (Object) this;
+            if (radar$sameLauncher != null && Boolean.TRUE.equals(radar$sameLauncher.invoke(null, self, entity))) {
+                return;
+            }
             float dmg = radar$autoHits != null ? radar$autoHits : 4.0f;
             if (radar$isBig != null && Boolean.TRUE.equals(radar$isBig.invoke(null, self)) && radar$bigHits != null) {
                 dmg = radar$bigHits;
@@ -67,11 +72,13 @@ public abstract class MixinAbstractCannonProjectileMunition {
     }
 
     @Unique
-    private static void radaraddon$canHitMunition(Entity other, CallbackInfoReturnable<Boolean> cir) {
+    private void radaraddon$canHitMunition(Entity other, CallbackInfoReturnable<Boolean> cir) {
         try {
             radar$resolve();
             if (radar$canBeStruck != null && Boolean.TRUE.equals(radar$canBeStruck.invoke(null, other))) {
-                cir.setReturnValue(true);
+                // a shell never strikes a munition from its own launcher (MunitionAirburst.sameLauncher, user 10-25)
+                boolean own = radar$sameLauncher != null && Boolean.TRUE.equals(radar$sameLauncher.invoke(null, (Entity) (Object) this, other));
+                cir.setReturnValue(!own);
             }
         } catch (Throwable ignored) {
         }
@@ -88,6 +95,7 @@ public abstract class MixinAbstractCannonProjectileMunition {
             Class<?> burst = Class.forName("com.yourname.radaraddon.combat.MunitionAirburst", true, cl);
             radar$canBeStruck = burst.getMethod("canBeStruck", Entity.class);
             radar$applyHits = burst.getMethod("applyHits", Entity.class, float.class, boolean.class, Entity.class);
+            radar$sameLauncher = burst.getMethod("sameLauncher", Entity.class, Entity.class);
         } catch (Throwable ignored) {
         }
         try {

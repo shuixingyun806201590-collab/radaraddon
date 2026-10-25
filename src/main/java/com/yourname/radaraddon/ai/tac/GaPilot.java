@@ -16,14 +16,17 @@ import java.util.List;
  * One aircraft flown by the ground-attack AI (GA-1): sense ground / sea targets (GaSense, every SCAN_EVERY ticks), {@link GaPlanner#plan},
  * steer through TaovAirFlightBridge as {@link TaovPilotOwner#PROGRAM}, fire the virtual weapons ({@link GaWeapons}, TacWeapons).
  * The pass target is held through a dive and its egress, else the nearest. AGM salvo (user 10-25): two rounds SALVO_GAP ticks apart,
- * the first at the nearest VS hull in range, the second at the next one in range ahead of us, or the same hull when there is only one;
+ * the first at the pass target if it is a VS hull (else the nearest in range), the second at the next one in range ahead of us, or the
+ * same hull when there is only one; in a dive, terrain / buildings in front are checked every 5 ticks (GaSense.blocked) for an early
+ * side-break; the gun fires continuously (AiNoseGun.continuous);
  * AGM_ROUNDS virtual rounds refilled after REFILL_IDLE s without a target. Rockets every ROCKET_EVERY ticks while the planner says so,
  * unlimited; gun unlimited; flares. Cruise is fixed at CRUISE m/s (user 10-25 "强行给他数值为55m/s"), not the hull's own idealSpeed.
  * Top-level class.
  */
 public final class GaPilot {
 	static final int AGM_ROUNDS = 8, SALVO_GAP = 20, ROCKET_EVERY = 3, SCAN_EVERY = 10, LOG_KEEP = 24;
-	static final double REFILL_IDLE = 30, SECOND_CONE = Math.toRadians(60), CRUISE = 55;
+	/** The second AGM may lock a hull out to SECOND_MAX m (the first round leaves at most GaPlanner.AGM_MAX m from the nearer one). */
+	static final double REFILL_IDLE = 30, SECOND_CONE = Math.toRadians(60), SECOND_MAX = 900, CRUISE = 55, BLOCK_RANGE = 1000;
 
 	final long shipId;
 	final GaMemory memory = new GaMemory();
@@ -42,8 +45,12 @@ public final class GaPilot {
 	boolean steering;
 	long shotsAgm, rockets, gunRounds, flares;
 
+	boolean blocked;
+	int breakSide = 1;
+
 	GaPilot(long shipId) {
 		this.shipId = shipId;
+		gun.continuous(true); // user 10-25 "做成连续的扫射": no 3 s burst / 5 s cool-down while the planner holds the trigger
 	}
 
 	void tick(ServerLevel l, Object ship) {
@@ -56,12 +63,11 @@ public final class GaPilot {
 		Vec3 own = new Vec3(tp.pos.x, tp.pos.y, tp.pos.z), nose = new Vec3(tp.nose.x, tp.nose.y, tp.nose.z);
 		if (ticks % SCAN_EVERY == 1) seen = GaSense.scan(l, ship, shipId, own);
 		pick(l, own);
-		GaTarget agmT = null;
+		// AGM first lock: the pass target when it is a VS hull, else the nearest VS hull in range
+		GaTarget agmT = target != null && target.shipId > 0 ? target : null;
 		for (GaTarget g : seen) {
-			if (g.shipId > 0 && g.dist <= GaPlanner.AGM_MAX) {
-				agmT = g;
-				break;
-			}
+			if (agmT != null) break;
+			if (g.shipId > 0 && g.dist <= GaPlanner.AGM_MAX) agmT = g;
 		}
 		if (ticks % TacSense.THREAT_EVERY == 0 || last == null) {
 			TacSense.near(l, ship, shipId, target == null ? 0L : target.shipId, tp);
@@ -87,6 +93,17 @@ public final class GaPilot {
 		p.nose = tp.nose;
 		p.agl = tp.agl;
 		p.aglAhead = tp.aglAhead;
+		p.aglNear = GaSense.aglNear(l, tp.pos, tp.vel);
+		// terrain / buildings in front of the dive or over its fly-over, every 5 ticks while diving within BLOCK_RANGE
+		if (memory.phase != GaMode.DIVE || target == null || target.dist > BLOCK_RANGE) blocked = false;
+		else if (ticks % 5 == 0) {
+			Vec3 hv = tp.vel.len() > 1 ? new Vec3(tp.vel.x, 0, tp.vel.z) : new Vec3(tp.nose.x, 0, tp.nose.z);
+			double heading = Math.atan2(hv.x, hv.z);
+			blocked = GaSense.blocked(l, own, target.pos, heading);
+			if (blocked) breakSide = GaSense.breakSide(l, target.pos, heading);
+		}
+		p.blocked = blocked;
+		p.breakSide = breakSide;
 		p.cruise = cruise;
 		p.hasTarget = target != null;
 		if (target != null) {
@@ -114,7 +131,7 @@ public final class GaPilot {
 		if (c.fireAgm && agm > 0 && agmT != null) {
 			GaTarget second = agmT;
 			for (GaTarget g : seen) {
-				if (g.shipId > 0 && !g.same(agmT) && g.dist <= GaPlanner.AGM_MAX && ahead(nose, own, g.pos)) {
+				if (g.shipId > 0 && !g.same(agmT) && g.dist <= SECOND_MAX && ahead(nose, own, g.pos)) {
 					second = g;
 					break;
 				}

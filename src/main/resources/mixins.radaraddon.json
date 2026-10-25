@@ -127,6 +127,7 @@
         "MixinProjectileImpactSnapshot",
         "MixinEntityFlameOverheat",
         "MixinEntityMunitionPickable",
+        "MixinProjectileSameLauncher",
         "MixinBlockStateWeakFire",
         "MixinFlammableCriticalMine",
         "MixinHorizontalFacingRotate",

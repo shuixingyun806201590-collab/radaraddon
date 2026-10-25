@@ -14,9 +14,10 @@
 
 ## 1 目标与玩家可见结果
 - jh17（`/cai spawn default jh17`，weight 0 不自然刷新）一出现就由对地攻击 AI 驾驶；其他蓝图/船号用 `/radar_ai strike on|near|blueprint add`；`off` / `off all` / `blueprint remove` 交还旧 AI（重启恢复默认 jh17）；`/radar_ai strike show <船号>` 看模式、目标、弹数、最近 24 条决策。
-- 一轮攻击：远处 500 m 高度进场 → 1.5–4 km 机头 35° 内有地面/海面 VS 船就双发 AGM（相隔 1 秒；第二发锁范围内机头前方的第二艘，没有就同一艘；每轮一次齐射）→ 1.5 km 内俯冲（不陡于 35°）：300–1200 m 火箭弹连射、120–900 m 机炮扫射 → 300 m 内或离地将低于 80 m 时拉起 → 沿原航向飞越目标、爬升、全速，前 3 秒每 0.7 秒放干扰弹 → 越过目标 800 m 后在 800 m 半径、450 m 高度盘旋，绕到与上一轮相差 90° 的方位再俯冲（每轮新角度）。
+- 一轮攻击（第 3 轮按用户实测改）：500 m 高度进场 → 1.5 km 内俯冲（不陡于 35°）→ **600 m 内**机头 30° 内有 VS 船就双发 AGM（相隔 1 秒；第一发锁本轮俯冲目标若它是 VS 船，否则最近的；第二发锁 900 m 内机头前方的另一艘，没有就同一艘；每轮一次）→ **400 m 内**火箭弹连射 + 机炮**连续**扫射 → **200 m** 拉起飞越、爬升、全速，前 3 秒每 0.7 秒放干扰弹；**前方有地形/建筑遮挡**（到目标的视线被挡，或目标后 300 m 内高出 40 m）时 **300 m** 拉起并向较低一侧转 75° 侧飞 → 越过/离开 800 m 后在 800 m 半径、450 m 高度盘旋，从与上一轮俯冲方向相差 90° 的方位再进（每轮新角度）。
 - 目标：敌对的地面/海面 VS 船（离地 < 25 m）与地面/水中的玩家（含创造模式；观察者、假人、友军不算；坐载具的交给其载具）；选最近，攻击中途不换。来弹 6 秒内横切 + 4 秒内放干扰弹；贴地/将撞地拉起。
-- 武器全虚空：AGM 8 发（直升机同款激光制导弹实体，30 s 无目标补满）、火箭弹无限（火箭巢同款弹）、机炮无限（虚空机炮）、干扰弹为虚空诱饵云；从不用挂架/火箭巢/发射器。
+- 武器全虚空：AGM 8 发（直升机同款激光制导弹实体，30 s 无目标补满）、火箭弹无限（火箭巢同款弹；极速叠加本机速度、同机火箭弹互不引爆）、机炮无限且连续（虚空机炮，无 3 s 点射/5 s 冷却）、干扰弹为虚空诱饵云；从不用挂架/火箭巢/发射器。
+- 控制学舵面：jh17 刷出后由 `AiContraptions` 按 `ai_contraptions/default-jh17.nbt`（从用户 `JF-17_Block2.vschem` 提取的 6 个 flap_contraption）装回。
 
 ## 2 已证事实
 - 【我们代码】直升机虚空 AGM `AiHeliAgmLegacy.spawn`（逐字旧版，`test_ai_legacy_restore` 守着，只能照抄不能改）；火箭巢弹 `RocketpodOps.spawnRocket`（16 伤害、电机上限 4.6、默认 8 tick 引信）；选敌合法性 `AiMissileTargeting.stillLegalBvr` / `stillLegalBvrPlayer`（后者不排除创造模式）。
@@ -36,15 +37,24 @@
 - 编译：改动文件只剩缺 MC/Forge/TAOV 依赖的错误。
 - 运行（Grok）：①`/cai spawn default jh17 ~ ~200 ~-3000` 后 2 秒内日志 "Ground-attack AI takes ship"，`/radar_ai strike show` 有模式；②前方 1.5–4 km 地面/海面敌方 VS 船：两发 AGM 相隔 1 秒（两艘时分别锁定）；③俯冲时火箭弹连射 + 机炮，对地面玩家（含创造模式）同样瞄准；④拉起飞越、放干扰弹、拉开约 800 m 盘旋后从新方向再攻；⑤不撞地；⑥`strike off all` 后 5 秒内旧 AI 接手。
 
+- （第 3 轮补充，用户 10-25 改需求，上面各条保留）运行：⑦ AGM 在俯冲中 600 m 内才发（不再 1.5–4 km）；⑧ 火箭弹/机炮 400 m 内才开火，机炮连续不断；⑨ 200 m 拉起，前方有山/楼时约 300 m 拉起并侧转离开；⑩ 火箭弹连射不再互相引爆；⑪ jh17 有控制学舵面在动。
+
 ## 5 自检
 - [x] 已推送，提交号：见第 6 段
-- [x] 新测试 64/64，变异演示 FAIL
+- [x] 新测试 83/83，变异演示 FAIL
 - [x] 回归同第 4 段
 - [ ] 运行验收（Grok）
 
 ## 6 结果（执行者填）
 - Opus 10-25：按第 3 段实现。编译通过（口径同上）；`test_ga_planner` 62/62；回归全过；机动台截图无报错、手机宽度无横向滚动。运行待验。
 - Opus 10-25 第 2 轮：用户"你强行给他数值为55m/s就行"→ 巡航固定 55 m/s（`GaPilot.CRUISE`，不再读船自身 idealSpeed；速度带 30–80 m/s）。55 m/s 闭环暴露一处错：盘旋转入俯冲时机头还偏 100° 以上，被"目标已在身后"判成错过、白耗一轮；改为只在目标 500 m 内才算错过（`MISS_RANGE`），定向局面旧规则 FAIL、新规则 PASS。`test_ga_planner` 64/64，回归全过。运行待验。
+- Opus 10-25 第 3 轮（用户实测："还是旧的那套攻击流程就行 只不过开火是离400m的时候再打火箭弹和机炮 600m的时候就打AGM"、"200m拉起"、遮挡"提前100m拉开侧飞"、"没有兼容控制学的部分结构"、"火箭弹总是会被其他火箭弹近炸打爆"、"做成连续的扫射"）：
+  - 开火/拉起按上面第 1 段；俯冲中离地保护改用 1.5 s 预判（`GaPicture.aglNear`；原 4 s 预判在 18–35° 俯冲里 330–480 m 就拉起，开不了火）；遮挡判断 `GaSense.blocked/breakSide`（只读已加载高度图，含建筑）；新一轮进入角按上一轮俯冲方位 ±90°（侧飞后原规则只差 22°）。
+  - 火箭弹【根因，我们代码】不是近炸引信：前一发命中/撞地的爆炸一 tick 后经 `WeaponDestructionService.secondary → MunitionAirburst.onBlast` 打 4.8 m 内的空中弹药（2.2 m 内直接引爆），爆炸源已消失、同机不排除，沿弹流往回连锁；且电机上限 4.6 b/t 含本机速度，3 tick 一发只隔约 6 m。改：GA 火箭弹打 `radaraddon_ga_rocket` 标记，同一发射船的空爆与碰撞都跳过（`MunitionAirburst.sameSalvo`、`RocketstanshewuEntity.canHitEntity`）；极速叠本机速度（间距约 14 m）。其他弹药不变（玩家火箭巢同样问题，未改）。
+  - 机炮【根因】`AiNoseGun` 每次最多 3 s 点射、再 5 s 冷却；加实例开关 `continuous`，只在 GaPilot 打开；GA 机炮锥 4°→8°。
+  - 舵面：`tools/ai/vmod_contraptions.py` 从 `JF-17_Block2.vschem` 提取 6 个 flap_contraption（332 方块对上 325，全部落在 compact_flap 上）。
+  - `test_ga_planner` 83/83（对拍 747 局面；变异 `PULL_RANGE` 250 → FAIL）；回归全过；`test_legacy_blast_shield`、`test_munition_client_fx/farflight_runtime/g4_runtime` 在基线同样失败（与本轮无关）。运行待验。
+- Opus 10-25 第 4 轮（用户："玩家火箭巢的互炸也一起修了吧 而且不止这一个弹 几乎所有的弹都这样 都修了"）：GA 专用标记改为全体弹药同一条规则 `MunitionAirburst.sameLauncher`——同一发射船（`ShipDamageEvents.launchShipOf`：host/launch_ship），否则同一主人，的弹药互不引爆。覆盖：爆炸空爆（`WeaponDestructionService.secondary` 传船号+主人；Forge/CBC 爆炸从爆炸体读）、炮弹线段扫描、任意 Projectile 碰撞（新 `MixinProjectileSameLauncher`，canHitEntity）、我们的箭类互撞钩子、CBC 炮弹（反射）。别家的弹照旧能打爆。`test_munition_same_launcher` 15/15，`test_ga_planner` 82/82，弹药/破坏回归全过。运行待验：火箭巢连射、导弹齐射、炸弹串投不再互相引爆；敌方弹仍可被拦截。
 
 ## 7 风险与未知
 - 巡航按用户要求固定 55 m/s（拉开时 80 m/s）；jh17 的转速上限未实测，机动台用蓝图通用转速，一轮约 50 s。

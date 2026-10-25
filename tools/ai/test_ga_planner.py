@@ -48,9 +48,9 @@ def javac():
 MODES = ["PATROL", "APPROACH", "DIVE", "EGRESS", "ORBIT", "SEPARATE", "DEFEND_MISSILE", "FLOOR"]
 PIC = ["t", "px", "py", "pz", "vx", "vy", "vz", "nx", "ny", "nz", "agl", "aglAhead", "cruise", "hasTarget", "tx", "ty", "tz", "tvx", "tvy", "tvz",
        "hasAgm", "ax", "ay", "az", "agm", "gun", "hasThreat", "mx", "my", "mz", "mvx", "mvy", "mvz",
-       "hasNear", "nx2", "ny2", "nz2", "nvx", "nvy", "nvz", "nearGap"]
+       "hasNear", "nx2", "ny2", "nz2", "nvx", "nvy", "nvz", "nearGap", "aglNear", "blocked", "breakSide"]
 MEM = ["mode", "phase", "modeSince", "phaseSince", "lastAgm", "lastFlare", "lastTarget", "passHeading", "attackBearing", "orbitSide",
-       "anchorSet", "anx", "any", "anz", "passes", "agmPass"]
+       "anchorSet", "anx", "any", "anz", "passes", "agmPass", "sideBreak", "diveBearing"]
 
 
 def unitv(v):
@@ -82,14 +82,15 @@ def random_case(rng):
     pic = [t] + pos + vel + nose + [agl, ahead, rng.choice([48.0, 60.0, 0.0]), 1 if rng.random() < 0.9 else 0] + tpos + tvel + \
           [1 if has_a else 0] + apos + [rng.choice([0, 1, 8]), 1 if rng.random() < 0.9 else 0, 1 if has_m else 0] + \
           [pos[k] + mdir[k] * mdist for k in range(3)] + [-mdir[k] * rng.uniform(150, 350) for k in range(3)] + \
-          [1 if has_n else 0] + [pos[k] + ndir[k] * nd for k in range(3)] + [rng.uniform(-60, 60) for _ in range(3)] + [rng.choice([24.0, 30.0])]
+          [1 if has_n else 0] + [pos[k] + ndir[k] * nd for k in range(3)] + [rng.uniform(-60, 60) for _ in range(3)] + [rng.choice([24.0, 30.0])] + \
+          [agl - rng.choice([0, rng.uniform(0, 120)]), 1 if rng.random() < 0.25 else 0, rng.choice([-1, 1])]
     anchor = rng.random() < 0.7
     passes = rng.choice([0, 1, 2])
     phase = rng.choice([0, 1, 2, 3, 4])
-    if rng.random() < 0.3:
-        # diving with the nose near the target, 150-1400 m out (the weapons windows)
+    if rng.random() < 0.35:
+        # diving with the nose near the target, 150-1000 m out (the AGM / rocket / gun windows and both pull-outs)
         phase = 2
-        rr = rng.uniform(150, 1400)
+        rr = rng.uniform(150, 1000)
         ang = math.radians(rng.uniform(10, 34))
         tpos = [pos[0], pos[1] - rr * math.sin(ang), pos[2] + rr * math.cos(ang)]
         agl = pos[1] - tpos[1]
@@ -97,54 +98,79 @@ def random_case(rng):
         sp = rng.uniform(40, 80)
         pic[1 + 3:1 + 6] = [nose[k] * sp for k in range(3)]
         pic[1 + 6:1 + 9] = nose
-        pic[10], pic[11] = agl, agl - rng.uniform(0, 100)
+        pic[10], pic[11] = agl, agl - rng.uniform(0, 160)
         pic[14:17] = tpos
         pic[13] = 1
         pic[25] = 1
+        pic[PIC.index("aglNear")] = agl - rng.uniform(0, 70)
+        if rng.random() < 0.5:
+            pic[PIC.index("hasAgm")] = 1
+            pic[PIC.index("ax"):PIC.index("az") + 1] = tpos
     mem = [rng.randrange(len(MODES)), phase, t - rng.uniform(0, 10), t - rng.choice([rng.uniform(0, 6), rng.uniform(0, 50)]),
            t - rng.uniform(0, 30), t - rng.uniform(0, 3), t - rng.uniform(0, 60), rng.uniform(-math.pi, math.pi), rng.uniform(-math.pi, math.pi),
            rng.choice([-1, 1]), 1 if anchor else 0] + ([pos[0] + rng.uniform(-1500, 1500), pos[1], pos[2] + rng.uniform(-1500, 1500)] if anchor else [0, 0, 0]) + \
-          [passes, rng.choice([-1, passes, passes - 1])]
+          [passes, rng.choice([-1, passes, passes - 1]), 1 if rng.random() < 0.3 else 0, rng.uniform(-math.pi, math.pi)]
     return pic, mem
 
 
 DIVE_NOSE = unitv([0, -300, 700])
 BASE = dict(t=100, px=0, py=500, pz=0, vx=0, vy=0, vz=48, nx=0, ny=0, nz=1, agl=500, aglAhead=500, cruise=48, hasTarget=1, tx=0, ty=0, tz=3000,
             tvx=0, tvy=0, tvz=0, hasAgm=1, ax=0, ay=0, az=3000, agm=8, gun=1, hasThreat=0, mx=0, my=0, mz=0, mvx=0, mvy=0, mvz=0,
-            hasNear=0, nx2=0, ny2=0, nz2=0, nvx=0, nvy=0, nvz=0, nearGap=30)
+            hasNear=0, nx2=0, ny2=0, nz2=0, nvx=0, nvy=0, nvz=0, nearGap=30, aglNear=500, blocked=0, breakSide=1)
 BMEM = dict(mode=0, phase=0, modeSince=-1e9, phaseSince=-1e9, lastAgm=-1e9, lastFlare=-1e9, lastTarget=-1e9, passHeading=0, attackBearing=0,
-            orbitSide=1, anchorSet=1, anx=0, any=500, anz=0, passes=0, agmPass=-1)
+            orbitSide=1, anchorSet=1, anx=0, any=500, anz=0, passes=0, agmPass=-1, sideBreak=0, diveBearing=0)
 P = MODES.index
-DIVE = dict(py=300, agl=300, aglAhead=300, vx=0, vy=DIVE_NOSE[1] * 55, vz=DIVE_NOSE[2] * 55, nx=0, ny=DIVE_NOSE[1], nz=DIVE_NOSE[2], tz=700, hasAgm=0)
+DIVE = dict(py=300, agl=300, aglAhead=300, aglNear=300, vx=0, vy=DIVE_NOSE[1] * 55, vz=DIVE_NOSE[2] * 55, nx=0, ny=DIVE_NOSE[1], nz=DIVE_NOSE[2],
+            tz=700, hasAgm=0)
+
+
+def dive_at(r, **kw):
+    """Diving along DIVE_NOSE with the target r m out on the nose (agl = height above it)."""
+    h, z = r * -DIVE_NOSE[1], r * DIVE_NOSE[2]
+    return dict(dict(DIVE, py=h, agl=h, aglAhead=h, aglNear=h, tz=z), **kw)
+
+
+AGM_AT = lambda r, **kw: dive_at(r, **dict(dict(hasAgm=1, ax=0, ay=0, az=r * DIVE_NOSE[2]), **kw))
 deg = math.degrees
 TARGETED = [
-    ("far, VS hull ahead: approach and fire the AGM salvo", {}, {}, lambda c: c["mode"] == "APPROACH" and c["fireAgm"] and c["mem"]["agmPass"] == 0
-     and c["mem"]["phase"] == "APPROACH"),
-    ("one salvo per pass", {}, dict(phase=P("APPROACH"), agmPass=0), lambda c: not c["fireAgm"]),
-    ("salvos at least 12 s apart", {}, dict(phase=P("APPROACH"), passes=1, agmPass=0, lastAgm=95), lambda c: not c["fireAgm"]),
-    ("next pass may fire again", {}, dict(phase=P("APPROACH"), passes=1, agmPass=0), lambda c: c["fireAgm"]),
-    ("AGM not past 4 km", dict(tz=4500, az=4500), {}, lambda c: not c["fireAgm"]),
-    ("AGM not inside 1.5 km", dict(tz=1400, az=1400), {}, lambda c: not c["fireAgm"]),
-    ("AGM not off the nose", dict(ax=3000, az=0), {}, lambda c: not c["fireAgm"]),
-    ("no VS hull (a player): no AGM", dict(hasAgm=0), {}, lambda c: not c["fireAgm"] and c["mode"] == "APPROACH"),
-    ("no rounds left: no AGM", dict(agm=0), {}, lambda c: not c["fireAgm"]),
+    ("AGM salvo 590 m out in the dive (user: 600 m)", AGM_AT(590), dict(phase=P("DIVE")), lambda c: c["mode"] == "DIVE" and c["fireAgm"]
+     and c["mem"]["agmPass"] == 0),
+    ("no AGM 650 m out", AGM_AT(650), dict(phase=P("DIVE")), lambda c: not c["fireAgm"]),
+    ("no AGM inside 250 m", AGM_AT(235), dict(phase=P("DIVE")), lambda c: not c["fireAgm"]),
+    ("no AGM from afar any more (3 km)", {}, {}, lambda c: c["mode"] == "APPROACH" and not c["fireAgm"]),
+    ("one salvo per pass", AGM_AT(500), dict(phase=P("DIVE"), agmPass=0), lambda c: not c["fireAgm"]),
+    ("salvos at least 12 s apart", AGM_AT(500), dict(phase=P("DIVE"), passes=1, agmPass=0, lastAgm=95), lambda c: not c["fireAgm"]),
+    ("next pass may fire again", AGM_AT(500), dict(phase=P("DIVE"), passes=1, agmPass=0), lambda c: c["fireAgm"]),
+    ("AGM not off the nose", AGM_AT(500, ax=400), dict(phase=P("DIVE")), lambda c: not c["fireAgm"]),
+    ("no VS hull (a player): no AGM", dive_at(500), dict(phase=P("DIVE")), lambda c: not c["fireAgm"] and c["mode"] == "DIVE"),
+    ("no rounds left: no AGM", AGM_AT(500, agm=0), dict(phase=P("DIVE")), lambda c: not c["fireAgm"]),
     ("approach climbs back to 500 m", dict(agl=300, aglAhead=300, py=300), {}, lambda c: c["mode"] == "APPROACH" and c["dir"][1] > 0.15),
     ("approach comes down to 500 m", dict(agl=750, aglAhead=750, py=750), {}, lambda c: c["mode"] == "APPROACH" and c["dir"][1] < -0.1),
     ("dive starts 1.5 km out with the target ahead", dict(tz=1400, hasAgm=0), dict(phase=P("APPROACH")), lambda c: c["mode"] == "DIVE"
      and c["mem"]["phase"] == "DIVE" and c["dir"][1] < -0.2),
-    ("dive: rockets and gun 760 m out on the nose", DIVE, dict(phase=P("DIVE")), lambda c: c["mode"] == "DIVE" and c["fireRockets"] and c["fireGun"]
-     and c["gunAim"] is not None and c["rocketAim"] is not None),
-    ("dive: rockets but no gun 1.1 km out", dict(DIVE, py=440, agl=440, aglAhead=440, tz=1030), dict(phase=P("DIVE")),
-     lambda c: c["mode"] == "DIVE" and c["fireRockets"] and not c["fireGun"]),
-    ("dive: nothing 1.4 km out", dict(DIVE, py=560, agl=560, aglAhead=560, tz=1300), dict(phase=P("DIVE")),
-     lambda c: c["mode"] == "DIVE" and not c["fireRockets"] and not c["fireGun"]),
-    ("dive: no fire off the cone", dict(DIVE, tx=120), dict(phase=P("DIVE")), lambda c: not c["fireRockets"] and not c["fireGun"]),
-    ("dive no steeper than 35 deg", dict(py=900, agl=900, aglAhead=900, tz=300, hasAgm=0), dict(phase=P("DIVE")),
+    ("dive: rockets and gun 380 m out on the nose (user: 400 m)", dive_at(380), dict(phase=P("DIVE")), lambda c: c["mode"] == "DIVE"
+     and c["fireRockets"] and c["fireGun"] and c["gunAim"] is not None and c["rocketAim"] is not None),
+    ("dive: rockets and gun still 210 m out", dive_at(210), dict(phase=P("DIVE")), lambda c: c["mode"] == "DIVE" and c["fireRockets"] and c["fireGun"]),
+    ("dive: no rockets or gun 450 m out", dive_at(450), dict(phase=P("DIVE")), lambda c: c["mode"] == "DIVE" and not c["fireRockets"] and not c["fireGun"]),
+    ("dive: no fire off the cone", dive_at(380, tx=120), dict(phase=P("DIVE")), lambda c: not c["fireRockets"] and not c["fireGun"]),
+    ("dive no steeper than 35 deg", dict(py=900, agl=900, aglAhead=900, aglNear=900, tz=300, hasAgm=0), dict(phase=P("DIVE")),
      lambda c: c["mode"] == "DIVE" and c["dir"][1] >= -math.sin(math.radians(35)) - 1e-9),
-    ("pull out inside 300 m: egress, pass counted, flares", dict(DIVE, py=120, agl=200, aglAhead=200, tz=230, vy=-5, vz=55), dict(phase=P("DIVE")),
-     lambda c: c["mode"] == "EGRESS" and c["mem"]["phase"] == "EGRESS" and c["mem"]["passes"] == 1 and c["flare"] and c["speed"] > 65),
-    ("pull out when the descent would reach 80 m", dict(DIVE, agl=150, aglAhead=150, vy=-30), dict(phase=P("DIVE")),
+    ("pull out inside 200 m: egress over the target, pass counted, flares", dive_at(190), dict(phase=P("DIVE")),
+     lambda c: c["mode"] == "EGRESS" and c["mem"]["phase"] == "EGRESS" and c["mem"]["passes"] == 1 and c["flare"] and not c["mem"]["sideBreak"]
+     and abs(c["mem"]["passHeading"]) < 1e-9),
+    ("no pull-out 230 m out with a clear front", dive_at(230), dict(phase=P("DIVE")), lambda c: c["mode"] == "DIVE"),
+    ("something in front: pull out 100 m sooner (290 m) and break to the clear side", dive_at(290, blocked=1, breakSide=-1), dict(phase=P("DIVE")),
+     lambda c: c["mode"] == "EGRESS" and c["mem"]["sideBreak"] and abs(c["mem"]["passHeading"] + math.radians(75)) < 1e-9),
+    ("blocked, other side", dive_at(290, blocked=1, breakSide=1), dict(phase=P("DIVE")), lambda c: abs(c["mem"]["passHeading"] - math.radians(75)) < 1e-9),
+    ("blocked but 320 m out: still diving", dive_at(320, blocked=1), dict(phase=P("DIVE")), lambda c: c["mode"] == "DIVE"),
+    ("side-break egress turns away and climbs harder", dict(tz=-100, hasAgm=0), dict(phase=P("EGRESS"), phaseSince=99, passHeading=-math.radians(75), sideBreak=1),
+     lambda c: c["mode"] == "EGRESS" and c["dir"][0] < -0.85 and c["dir"][1] > 0.3),
+    ("in a dive the 4 s look does not end it (aglAhead 20, aglNear 120)", dive_at(380, aglAhead=20, aglNear=120), dict(phase=P("DIVE")),
+     lambda c: c["mode"] == "DIVE" and c["fireRockets"]),
+    ("in a dive the 1.5 s look does (aglNear 30)", dive_at(380, aglNear=30), dict(phase=P("DIVE")), lambda c: c["mode"] == "FLOOR" and c["mem"]["phase"] == "EGRESS"),
+    ("pull out when the descent would reach 40 m within 1.5 s", dict(DIVE, agl=60, aglAhead=60, aglNear=60, vy=-30), dict(phase=P("DIVE")),
      lambda c: c["mode"] == "EGRESS" and c["mem"]["passes"] == 1),
+    ("out of a dive the 4 s look still rules", dict(aglAhead=40), dict(phase=P("APPROACH")), lambda c: c["mode"] == "FLOOR"),
     ("target fell behind in the dive: egress", dict(tz=-400, hasAgm=0), dict(phase=P("DIVE")), lambda c: c["mode"] == "EGRESS"),
     ("turn-in from the orbit: the dive holds while the nose comes round", dict(px=800, pz=0, tx=0, tz=0, py=450, agl=450, aglAhead=450, vx=15, vz=-45,
      nx=0.3, ny=0, nz=-0.954, hasAgm=0), dict(phase=P("DIVE"), phaseSince=99), lambda c: c["mode"] == "DIVE" and c["mem"]["passes"] == 0),
@@ -154,6 +180,9 @@ TARGETED = [
     ("egress flares not after 3 s", dict(tz=-300, hasAgm=0), dict(phase=P("EGRESS"), phaseSince=96, lastFlare=90), lambda c: not c["flare"]),
     ("egress ends 800 m beyond: orbit, new attack angle 90 deg round", dict(tz=-850, hasAgm=0), dict(phase=P("EGRESS"), phaseSince=90),
      lambda c: c["mode"] == "ORBIT" and c["mem"]["phase"] == "ORBIT" and c["mem"]["orbitSide"] == -1 and abs(c["mem"]["attackBearing"] + math.pi / 2) < 1e-9),
+    ("after a pass the new angle is 90 deg off the last dive, not off where the break left us", dict(tx=0, tz=0, px=-850, pz=-200, hasAgm=0),
+     dict(phase=P("EGRESS"), phaseSince=90, passes=1, diveBearing=math.pi, passHeading=-math.radians(105), sideBreak=1),
+     lambda c: c["mode"] == "ORBIT" and min(abs(math.remainder(c["mem"]["attackBearing"] - math.pi - s_ * math.pi / 2, 2 * math.pi)) for s_ in (1, -1)) < 1e-9),
     ("egress 600 m beyond: still egress", dict(tz=-600, hasAgm=0), dict(phase=P("EGRESS"), phaseSince=90), lambda c: c["mode"] == "EGRESS"),
     ("orbit flies round at 800 m", dict(px=800, pz=0, tx=0, tz=0, py=450, agl=450, aglAhead=450, vx=0, vz=48, hasAgm=0), dict(phase=P("ORBIT"), phaseSince=99, attackBearing=3),
      lambda c: c["mode"] == "ORBIT" and abs(c["dir"][0]) < 0.1),
@@ -201,9 +230,10 @@ public class GaHarness {
    p.hasAgm=d[k++]!=0; p.apos=new TacV(d[k++],d[k++],d[k++]); p.agm=(int)d[k++]; p.gun=d[k++]!=0; p.hasThreat=d[k++]!=0;
    p.mpos=new TacV(d[k++],d[k++],d[k++]); p.mvel=new TacV(d[k++],d[k++],d[k++]);
    p.hasNear=d[k++]!=0; p.npos=new TacV(d[k++],d[k++],d[k++]); p.nvel=new TacV(d[k++],d[k++],d[k++]); p.nearGap=d[k++];
+   p.aglNear=d[k++]; p.blocked=d[k++]!=0; p.breakSide=(int)d[k++];
    GaMemory m=new GaMemory(); m.mode=GaMode.values()[(int)d[k++]]; m.phase=GaMode.values()[(int)d[k++]]; m.modeSince=d[k++]; m.phaseSince=d[k++];
    m.lastAgm=d[k++]; m.lastFlare=d[k++]; m.lastTarget=d[k++]; m.passHeading=d[k++]; m.attackBearing=d[k++]; m.orbitSide=(int)d[k++];
-   boolean an=d[k++]!=0; TacV a=new TacV(d[k++],d[k++],d[k++]); m.anchor=an?a:null; m.passes=(int)d[k++]; m.agmPass=(int)d[k++];
+   boolean an=d[k++]!=0; TacV a=new TacV(d[k++],d[k++],d[k++]); m.anchor=an?a:null; m.passes=(int)d[k++]; m.agmPass=(int)d[k++]; m.sideBreak=d[k++]!=0; m.diveBearing=d[k++];
    GaCommand c=GaPlanner.plan(p,m);
    if(!first)out.append(",\n"); first=false;
    out.append("{\"mode\":\"").append(c.mode.name()).append("\",\"dir\":").append(v(c.dir)).append(",\"speed\":").append(c.speed)
@@ -213,7 +243,7 @@ public class GaHarness {
     .append(",\"phaseSince\":").append(m.phaseSince).append(",\"lastAgm\":").append(m.lastAgm).append(",\"lastFlare\":").append(m.lastFlare)
     .append(",\"lastTarget\":").append(m.lastTarget).append(",\"passHeading\":").append(m.passHeading).append(",\"attackBearing\":").append(m.attackBearing)
     .append(",\"orbitSide\":").append(m.orbitSide).append(",\"anchor\":").append(v(m.anchor)).append(",\"passes\":").append(m.passes)
-    .append(",\"shotsAgm\":").append(m.shotsAgm).append(",\"agmPass\":").append(m.agmPass).append("}}");
+    .append(",\"shotsAgm\":").append(m.shotsAgm).append(",\"agmPass\":").append(m.agmPass).append(",\"sideBreak\":").append(m.sideBreak).append(",\"diveBearing\":").append(m.diveBearing).append("}}");
   }
   System.out.println(out.append("]"));
  }
@@ -232,14 +262,15 @@ for (const line of fs.readFileSync(process.argv[2], "utf8").split("\n")) {
   p.hasAgm = d[k++] !== 0; p.apos = [d[k++], d[k++], d[k++]]; p.agm = d[k++]; p.gun = d[k++] !== 0; p.hasThreat = d[k++] !== 0;
   p.mpos = [d[k++], d[k++], d[k++]]; p.mvel = [d[k++], d[k++], d[k++]];
   p.hasNear = d[k++] !== 0; p.npos = [d[k++], d[k++], d[k++]]; p.nvel = [d[k++], d[k++], d[k++]]; p.nearGap = d[k++];
+  p.aglNear = d[k++]; p.blocked = d[k++] !== 0; p.breakSide = d[k++];
   const m = GA.newMemory(); m.mode = MODES[d[k++]]; m.phase = MODES[d[k++]]; m.modeSince = d[k++]; m.phaseSince = d[k++];
   m.lastAgm = d[k++]; m.lastFlare = d[k++]; m.lastTarget = d[k++]; m.passHeading = d[k++]; m.attackBearing = d[k++]; m.orbitSide = d[k++];
-  const an = d[k++] !== 0; const a = [d[k++], d[k++], d[k++]]; m.anchor = an ? a : null; m.passes = d[k++]; m.agmPass = d[k++];
+  const an = d[k++] !== 0; const a = [d[k++], d[k++], d[k++]]; m.anchor = an ? a : null; m.passes = d[k++]; m.agmPass = d[k++]; m.sideBreak = d[k++] !== 0; m.diveBearing = d[k++];
   const c = GA.plan(p, m);
   out.push({ mode: c.mode, dir: c.dir, speed: c.speed, fireAgm: c.fireAgm, fireRockets: c.fireRockets, fireGun: c.fireGun, flare: c.flare,
     rocketAim: c.rocketAim, gunAim: c.gunAim, mem: { mode: m.mode, phase: m.phase, modeSince: m.modeSince, phaseSince: m.phaseSince, lastAgm: m.lastAgm,
       lastFlare: m.lastFlare, lastTarget: m.lastTarget, passHeading: m.passHeading, attackBearing: m.attackBearing, orbitSide: m.orbitSide,
-      anchor: m.anchor, passes: m.passes, shotsAgm: m.shotsAgm, agmPass: m.agmPass } });
+      anchor: m.anchor, passes: m.passes, shotsAgm: m.shotsAgm, agmPass: m.agmPass, sideBreak: m.sideBreak, diveBearing: m.diveBearing } });
 }
 console.log(JSON.stringify(out));
 """
@@ -336,12 +367,27 @@ def run():
             check(False, "closed-loop sim runs: " + r.stderr[-800:])
             return
         res = json.loads(r.stdout)
-        worst = min(v["stats"]["minAgl"] for v in res.values())
-        check(worst > 80 and not any(v["nan"] for v in res.values()), f"{len(res)} closed-loop runs of 200 s: never below {worst:.0f} m, no NaN")
+        worst = min(v["stats"]["minClear"] for v in res.values())
+        check(worst > 30 and not any(v["nan"] for v in res.values()), f"{len(res)} closed-loop runs of 200 s: never closer than {worst:.0f} m to the ground / a block, no NaN")
         two = res["ga_two/0"]
         locks, ts = two["stats"]["agmLocks"], two["agmT"]
-        check(len(locks) >= 2 and locks[0] != locks[1] and abs(ts[1] - ts[0] - 1.0) < 1e-6 and two["stats"]["firstAgm"] < 10,
-              f"two VS hulls 4 km out: AGM salvo at {two['stats']['firstAgm']:.1f} s, locks {locks[:2]}, second round {ts[1] - ts[0]:.2f} s later")
+        check(len(locks) >= 2 and locks[0] != locks[1] and abs(ts[1] - ts[0] - 1.0) < 1e-6,
+              f"two VS hulls: AGM salvo at {two['stats']['firstAgm']:.1f} s, locks {locks[:2]}, second round {ts[1] - ts[0]:.2f} s later")
+        salvo = [r_ for v in res.values() for r_ in v["stats"]["salvoR"]]
+        check(salvo and max(salvo) <= 605 and min(salvo) >= 245, f"AGM only from 600 m in: {len(salvo)} salvos at {min(salvo):.0f}-{max(salvo):.0f} m")
+        fire = max(v["stats"]["fireMaxR"] for v in res.values())
+        check(0 < fire <= 405, f"rockets and gun only from 400 m in (first fire at most {fire:.0f} m)")
+        pulls = [p_ for k, v in res.items() if not k.startswith(("ga_tower", "ga_ridge")) and k.endswith("/0") for p_ in v["stats"]["pulls"]]
+        clean = [p_ for p_ in pulls if not p_["side"]]
+        check(clean and all(150 <= p_["r"] <= 202 for p_ in clean) and sorted(p_["fire"] for p_ in clean)[len(clean) // 2] >= 2.0,
+              f"clear front: pulls out {min(p_['r'] for p_ in clean):.0f}-{max(p_['r'] for p_ in clean):.0f} m from the target (200 m), "
+              f"fires {sorted(p_['fire'] for p_ in clean)[len(clean) // 2]:.1f} s a pass (median)")
+        for sc in ("ga_tower", "ga_ridge"):
+            bl = [p_ for p_ in res[sc + "/0"]["stats"]["pulls"] if p_["side"]]
+            check(bl and all(250 <= p_["r"] <= 302 and (p_["turn"] is None or p_["turn"] >= 45) for p_ in bl)
+                  and res[sc + "/0"]["stats"]["minClear"] > 20,
+                  f"{sc}: blocked passes pull out at {', '.join(str(round(p_['r'])) for p_ in bl)} m (300) and break "
+                  f"{', '.join(str(round(p_['turn'] or 0)) for p_ in bl)} deg aside, never within 20 m of the block")
         one = res["ga_one/0"]["stats"]["agmLocks"]
         check(len(one) >= 2 and one[0] == one[1] == 0, f"one VS hull: both rounds on it ({one[:2]})")
         pl = res["ga_player/0"]["stats"]
@@ -349,7 +395,7 @@ def run():
               f"player on the ground: no AGM, {pl['rockets']} rockets ({pl['rocketHits']} hits), guns {pl['gunTime']:.0f} s")
         mx = res["ga_mixed/0"]["stats"]
         check(mx["agm"] >= 2 and all(i == res["ga_mixed/0"]["kinds"].index("ship") for i in mx["agmLocks"]) and mx["rockets"] > 20,
-              f"player + VS vehicle: AGMs only at the vehicle ({mx['agm']}), rockets {mx['rockets']}")
+              f"diving at a player with a VS vehicle beside him: AGMs only at the vehicle ({mx['agm']}), rockets {mx['rockets']}")
         reps = []
         for k, v in res.items():
             st = v["stats"]
@@ -366,16 +412,21 @@ def run():
         # the viewer glue matches GaPilot's
         gp = (SRC / "ai/tac/GaPilot.java").read_text(encoding="utf-8")
         m = re.search(r"AGM_ROUNDS = (\d+), SALVO_GAP = (\d+), ROCKET_EVERY = (\d+)", gp)
-        c = re.search(r"CRUISE = (\d+);", gp)
-        check(m and c and f"AGM_ROUNDS = {m.group(1)}, SALVO_GAP = {m.group(2)}, ROCKET_EVERY = {m.group(3)}, CRUISE = {c.group(1)};" in sim and m.group(2) == "20",
-              "viewer glue: same magazine, 20-tick (1 s) salvo spacing, rocket cadence and cruise as GaPilot")
+        c = re.search(r"SECOND_MAX = (\d+), CRUISE = (\d+), BLOCK_RANGE = (\d+);", gp)
+        gs_ = (SRC / "ai/tac/GaSense.java").read_text(encoding="utf-8")
+        g = re.search(r"CORRIDOR = (\d+), CORRIDOR_STEP = (\d+), CORRIDOR_RISE = (\d+), LOS_STEP = (\d+), LOS_SHORT = (\d+), BREAK_LOOK = (\d+);", gs_)
+        check(m and c and g and f"AGM_ROUNDS = {m.group(1)}, SALVO_GAP = {m.group(2)}, ROCKET_EVERY = {m.group(3)}, CRUISE = {c.group(2)}, "
+              f"BLOCK_RANGE = {c.group(3)}, SECOND_CONE = 60 * Math.PI / 180, SECOND_MAX = {c.group(1)};" in sim
+              and f"CORRIDOR = {g.group(1)}, CORRIDOR_STEP = {g.group(2)}, CORRIDOR_RISE = {g.group(3)}, LOS_STEP = {g.group(4)}, LOS_SHORT = {g.group(5)}, "
+              f"BREAK_LOOK = {g.group(6)};" in sim and m.group(2) == "20",
+              "viewer glue: same magazine, 20-tick (1 s) salvo, rocket cadence, cruise, second-lock reach and obstruction sensing as GaPilot / GaSense")
 
 
 run()
 
 # --- wiring (static)
 gp = (SRC / "ai/tac/GaPilot.java").read_text(encoding="utf-8")
-check("CRUISE = 55;" in gp and "final double cruise = CRUISE;" in gp and "p.cruise = cruise;" in gp and "nativeCruise" not in gp,
+check("CRUISE = 55," in gp and "final double cruise = CRUISE;" in gp and "p.cruise = cruise;" in gp and "nativeCruise" not in gp,
       "cruise forced to 55 m/s (user 10-25 \"强行给他数值为55m/s\"), not the hull's own idealSpeed")
 check("TaovAirFlightBridge.tickTakeover(l, ship, TaovPilotOwner.PROGRAM," in gp and "TaovAirFlightBridge.release(l, ship, TaovPilotOwner.PROGRAM)" in gp
       and "AiFarKeep.touch(l, ship, shipId, TacSense.brainPos(ship))" in gp, "steers and releases as PROGRAM (S0) and keeps the flight ticket")
@@ -410,6 +461,31 @@ check("GaRoster.reset();" in gd and "ServerStoppingEvent" in gd, "back to the de
 cmd = (SRC / "ai/tac/GaCommands.java").read_text(encoding="utf-8")
 check(all(s in cmd for s in ('Commands.literal("strike")', 'Commands.literal("on")', 'Commands.literal("off")', 'Commands.literal("near")',
                              'Commands.literal("blueprint")', 'Commands.literal("show")', "hasPermission(2)")), "/radar_ai strike on|off|near|blueprint|show (OP)")
+# GA-2 (user 10-25): continuous strafe, rockets not setting each other off, control surfaces
+nose = (SRC / "ai/AiNoseGun.java").read_text(encoding="utf-8")
+check("gun.continuous(true);" in gp and "if (!continuous) {\n\t\t\tburstLeft--;" in nose and nose.count("if (!continuous) acc = 0.0f;") == 3
+      and "continuous(true)" not in (SRC / "ai/tac/TacPilot.java").read_text(encoding="utf-8")
+      and "continuous(" not in (SRC / "ai/FighterAirPilot.java").read_text(encoding="utf-8"),
+      "continuous strafe: no 3 s burst / 5 s cool-down for the ground-attack gun only (\"做成连续的扫射\")")
+check("LIGHT_MOTOR_CAP + (float) BreadMissileVsSafety.launchSpeedStackBpt(r)" in gw
+      and gw.index("stampShipVelocityBeforeSpawn(r, sl, brain, false)") < gw.index("LIGHT_MOTOR_CAP + (float) BreadMissileVsSafety.launchSpeedStackBpt(r)"),
+      "ground-attack rockets: top speed adds ours after the launch stamp (stream ~14 m apart, not ~6 m); salvo exclusion is the general rule (test_munition_same_launcher)")
+_, flaps = __import__("jar_ai_blueprint").read_nbt((res / "ai_contraptions/default-jh17.nbt").read_bytes()) if (res / "ai_contraptions/default-jh17.nbt").exists() else (None, None)
+_, jbp = __import__("jar_ai_blueprint").read_nbt((res / "ai_schematics/default-jh17.nbt").read_bytes())
+ok = False
+if flaps:
+    import struct as _st
+    import rotate_ai_blueprint as _rb
+    cc = jbp["schematicsContent"][1]
+    ctrls = {_rb.unpack(e[1]["pos"][1]) for k_, e in cc["block_data"][1].items() if k_ != "size"
+             and cc["offset_palette"][1][str(e[1]["paletteId"][1])][1]["Name"][1] == "vscontrolcraft:compact_flap"}
+    rows = flaps["entities"][1][1]
+    ok = len(rows) == 6
+    for row in rows:
+        xyz = [math.floor(_st.unpack(">d", row[k_][1])[0]) for k_ in "xyz"]
+        cr = row["entity"][1]["ControllerRelative"][1]
+        ok = ok and (xyz[0] + cr["X"][1], xyz[1] + cr["Y"][1], xyz[2] + cr["Z"][1]) in ctrls and row["entity"][1]["id"][1] == "vscontrolcraft:flap_contraption"
+check(ok, "jh17's six ControlCraft flaps (from JF-17_Block2.vschem) each sit on a compact_flap of its blueprint (\"没有兼容控制学的部分结构\")")
 gpl = (SRC / "ai/tac/GaPlanner.java").read_text(encoding="utf-8")
 tpl = (SRC / "ai/tac/TacPlanner.java").read_text(encoding="utf-8")
 check(re.search(r"FLOOR_LOOK = (\d+)", gpl).group(1) == re.search(r"FLOOR_LOOK = (\d+)", tpl).group(1),
